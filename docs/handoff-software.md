@@ -41,7 +41,7 @@
 
 ## งานถัดไป
 
-1. `/software/register/[registrationNo]` หน้ารายละเอียดของรายการ ยังธีมเดิม ยังไม่มี mockup: `[registrationNo]/page.tsx` `register-detail-header.tsx` `register-status-badge.tsx` `register-single-print.tsx` `register-qr.tsx` `register-attachments-panel.tsx`
+1. หน้าของหมวดลิขสิทธิ์ซอฟต์แวร์เข้าธีม nx ครบทุกหน้าแล้ว — หน้ารายละเอียดของรายการ `/software/register/[registrationNo]` ทำแบบ A "ใบจดทะเบียน" (`docs/mockups/software-register-detail-nx-minimal.html` · `components/software/software-register-detail-nx-view.tsx` · CSS ต่อท้าย `nx-software-register.css` · ใช้โครง `.nxsw-cert`/`.nxsw-dt` ร่วมกับ `/software/[id]`): หลักฐานอนุมัติอยู่บนสุดของคอลัมน์หลัก ลบไฟล์ต้องยืนยันก่อน (เดิมลบทันที) · พิมพ์ใช้ `printSoftwareRegisterEntry(row)` · ลบ `register-detail-header.tsx` `register-status-badge.tsx` `register-qr.tsx` `register-attachments-panel.tsx` แล้ว · ยกเลิก/เปิดใช้งานอีกครั้งยังอยู่ในหน้าต่างแก้ไข (ถามผู้ใช้แล้ว ไม่ได้ตอบ)
 2. หน้าต่าง `software-form-dialog.tsx` `license-keys-dialog.tsx` `register-form-dialog.tsx` ยังไม่ได้ใส่ `NX_DIALOG` (ต้นแบบหน้าต่างฟอร์มยาวของธีม: `components/pm/nx-pm-dialogs.css` ตัวย่อ `nxpw-`)
 3. แถบแท็บ `SoftwareSubnav` ยังเป็นภาษาอังกฤษ ("Software Licenses (SAM)", "Compliance Report") ขณะที่หัวหน้าใช้ "ลิขสิทธิ์ซอฟต์แวร์" — ถามผู้ใช้ไปแล้วตอนส่ง mockup ของ Compliance ผู้ใช้ตอบแค่ "โอเค" จึงคงไว้ตามเดิม
 4. ข้อมูลของผู้ใช้ในทะเบียน ISO: 14 รายการวันหมดอายุเลยมา 161–626 วัน (น่าจะต่ออายุแล้วแต่ยังไม่ได้แก้วันที่) และ 6 รายการยังไม่แนบหลักฐาน — ไม่ได้แตะ

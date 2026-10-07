@@ -1,0 +1,157 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายการทะเบียนซอฟต์แวร์ nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบจดทะเบียน" — หน้ารายละเอียดของรายการในทะเบียนซอฟต์แวร์ ISO
+   หนึ่งรายการ = แบบฟอร์มการจดทะเบียน Software (FM-IT-12) ฉบับดิจิทัล: เลขทะเบียน ชื่อ ใช้ทำอะไร สิทธิ์แบบไหน ติดตั้งเมื่อไร หมดอายุเมื่อไร หน่วยงานไหนใช้ และมีลายเซ็นอนุมัติ
+   คนเปิดหน้านี้มาเพื่อ: ยืนยันว่าโปรแกรมนี้ขึ้นทะเบียนถูกต้อง (มีหลักฐานอนุมัติไหม) · ดูว่าสิทธิ์ยังไม่ขาด · แก้ข้อมูล/แนบเอกสาร · พิมพ์ใบจดทะเบียน
+     1. ใบจดทะเบียน          → ต้นขั้ว (โลโก้ ชื่อ เลขทะเบียนคัดลอกได้ สถานะ) + อายุสิทธิ์ + ข้อมูลตามลำดับช่องของแบบฟอร์มกระดาษ
+     2. หลักฐานอนุมัติ        → อยู่บนสุดของคอลัมน์หลัก ถ้ายังไม่มีจะเตือนและบอกว่าต้องแนบอะไร
+     3. ใครใช้ / ผูกกับอะไร   → คอลัมน์ขวา: หน่วยงานที่ใช้โปรแกรม · ใบสิทธิ์ที่ผูกไว้ · QR ของหน้านี้ (จอแคบหน่วยงานขึ้นก่อน)
+     4. ประวัติ               → เส้นเวลาการเปลี่ยนแปลง ท้ายคอลัมน์หลัก */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+/*__NX_SW__*/
+/*__NX_SG__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.mk-ctl .nx-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.mk-ctl .nx-seg button { white-space: nowrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+
+/*__NXSGD_START__*/
+/* หน้ารายละเอียดของรายการในทะเบียน /software/register/[registrationNo] — ใช้โครงใบสิทธิ์ .nxsw-cert/.nxsw-dt ร่วมกับหน้า /software/[id] */
+.nxsg-regno { display: inline-flex; align-items: center; gap: 4px; font-family: var(--nxsw-mono); font-size: 14.5px; color: var(--nx-soft); }
+.nxsg-regno b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxsg-copy { width: 44px; height: 44px; margin: -10px 0 -10px -4px; border-radius: 50%; display: grid; place-items: center; color: var(--nx-muted); }
+.nasx .nxsg-copy:hover { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxsg-stubfoot { display: grid; gap: 12px; justify-items: start; }
+.nxsg-void { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; padding: 14px 22px; border-radius: 20px; border: 1px dashed var(--nx-line-hi); font-size: 14.5px; color: var(--nx-soft); }
+.nxsg-void b { font-weight: 500; color: var(--nx-text); }
+.nxsg-cert .nxsw-ct { align-items: start; }
+.nxsg-cert .nxsw-life .left { font-size: 34px; }
+.nxsg-cert .nxsw-facts > div { grid-template-columns: 148px minmax(0, 1fr); }
+
+/* หลักฐานอนุมัติ */
+.nxsg-proof { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.nxsg-file { position: relative; display: grid; gap: 6px; }
+.nasx .nxsg-file a { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.nxsg-thumb { aspect-ratio: 4 / 3; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); display: grid; place-items: center; color: var(--nx-muted); font-size: 13px; overflow: hidden; }
+.nxsg-thumb.doc { background: repeating-linear-gradient(180deg, rgb(var(--nx-w) / 0.1) 0 2px, transparent 2px 11px), rgb(var(--nx-w) / 0.04); background-clip: content-box, border-box; padding: 16px 14px; }
+.nxsg-file small { font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; line-height: 1.35; }
+.nasx .nxsg-file .rm { position: absolute; top: -8px; right: -8px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--nx-muted); }
+.nxsg-file .rm i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: var(--nx-card-b); display: grid; place-items: center; font-style: normal; }
+.nasx .nxsg-file .rm:hover { color: var(--nx-crit); }
+.nxsg-noproof { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--nx-warn) 55%, var(--nx-line-hi)); background: color-mix(in srgb, var(--nx-warn) 6%, transparent); }
+.nxsg-noproof b { font-weight: 500; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+.nxsg-noproof b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-warn); }
+.nxsg-noproof span { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; }
+
+/* หน่วยงาน · ใบสิทธิ์ · QR */
+.nxsg-depts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxsg-depts span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.nxsg-lic { display: grid; gap: 12px; }
+.nasx .nxsg-lic > a { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; font-size: 15.5px; }
+.nxsg-lic .nxsw-plan { grid-template-columns: minmax(0, 1fr) auto; padding: 0; }
+.nxsg-qr { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: center; }
+.nxsg-qr .code { width: 112px; height: 112px; border-radius: 12px; background: #fff; padding: 8px; }
+.nxsg-qr .code i { display: block; width: 100%; height: 100%; background: conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0) 0 0 / 16px 16px; }
+.nxsg-qr p { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; }
+
+/* ประวัติการเปลี่ยนแปลง */
+.nxsg-log { display: grid; }
+.nxsg-log li { position: relative; display: grid; gap: 2px; padding: 0 0 16px 22px; }
+.nxsg-log li::before { content: ""; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--nx-soft); }
+.nxsg-log li::after { content: ""; position: absolute; left: 4px; top: 20px; bottom: -4px; width: 1px; background: var(--nx-line-hi); }
+.nxsg-log li:last-child { padding-bottom: 0; } .nxsg-log li:last-child::after { display: none; }
+.nxsg-log p { font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.nxsg-log small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxsg-quiet { font-size: 14px; color: var(--nx-muted); }
+
+@container nxr (max-width: 700px) {
+  .nxsg-cert .nxsw-facts > div { grid-template-columns: minmax(0, 1fr); }
+  .nxsg-cert .nxsw-life .left { font-size: 30px; }
+  .nxsw-acts { width: 100%; } .nxsw-acts .nxr-btn { flex: 1 1 auto; }
+  .nxsg-qr { grid-template-columns: 96px minmax(0, 1fr); } .nxsg-qr .code { width: 96px; height: 96px; }
+}
+/*__NXSGD_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ใบจดทะเบียน</b> — หน้านี้คือแบบฟอร์มจดทะเบียน Software (FM-IT-12) ฉบับดิจิทัล: ต้นขั้วกับอายุสิทธิ์และข้อมูลตามลำดับช่องของกระดาษ · หลักฐานอนุมัติอยู่บนสุดของคอลัมน์หลัก · หน่วยงานที่ใช้ ใบสิทธิ์ที่ผูก และ QR อยู่คอลัมน์ขวา</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ตัวอย่างรายการ" id="pick"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg"><div class="nxr nxrp nxsw"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=p=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const I={back:svg('<path d="m14 6-6 6 6 6"/>'),pr:svg('<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>'),edit:svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),copy:svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),clip:svg('<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8L9.5 17a1.8 1.8 0 0 1-2.5-2.5L14.5 7"/>')};
+const TODAY=Date.UTC(2026,9,7),DAY=864e5,TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const fmt=s=>{const d=new Date(s+"T00:00:00Z");return d.getUTCDate()+" "+TM[d.getUTCMonth()]+" "+(d.getUTCFullYear()+543)};
+const ALL=["แผนงาน","การตลาด","เทคโนโลยีสารสนเทศ","ส่งเสริมสุขภาพ","บริหาร","อาชีวอนามัย","วิทยาศาสตร์การแพทย์","หน่วยแพทย์","ทะเบียน","รังสีวิทยา","ประมวลผลและวิเคราะห์ข้อมูล","บัญชีและการเงิน","แผนงานและการพยาบาล","ตรวจสอบและประกันคุณภาพ"];
+/* รายการจริงจากระบบ (อ่าน 7 ต.ค. 2569) เลือกมาให้เห็นครบทุกสถานะ · รายการสุดท้ายเติมใบสิทธิ์สมมติเพื่อดูการ์ด "ใบสิทธิ์ที่ผูกไว้" */
+const E=[
+ {tab:"หมดอายุแล้ว",no:"EXT-UTL-2569-0002",kind:"ภายนอก · Utility",name:"Sangfor Endpoint Secure",desc:"โปรแกรมแอนตี้ไวรัส",lt:"ลิขสิทธิ์รายปี",ins:"2025-01-01",approx:1,exp:"2026-04-04",price:null,on:[],dp:ALL,files:["EXT-UTL-2569-0002-scan.png"],
+  notes:"นำเข้าจากเอกสารสแกน FM-IT-12 (แบบฟอร์มลงวันที่ 6 พ.ค. 2568) — เลขทะเบียนบนกระดาษเขียนว่า EXT-UTL-2568-0002 (เลขไม่ต่อเนื่องกับที่มีในระบบ) จึงออกเลขทะเบียนใหม่ให้แทน แผนกที่ใช้อ้างอิงจากรายการแอนตี้ไวรัสตัวก่อน (Xcitium) เพราะกระดาษระบุแค่ \"ทุกแผนก\" ดูไฟล์แนบเอกสารต้นฉบับด้านล่าง",
+  logs:[["เพิ่มทะเบียน","เพิ่มทะเบียนซอฟต์แวร์ EXT-UTL-2569-0002 — Sangfor Endpoint Secure (นำเข้าจากเอกสารสแกนที่เพิ่งพบ ไม่เคยอยู่ในระบบมาก่อน)","itsemed@semed.co.th · 1 ก.ย. 2569 16:02"]]},
+ {tab:"ใช้งานอยู่ มีวันหมดอายุ",no:"EXT-APP-2567-0007",kind:"ภายนอก · แอพพลิเคชั่น",name:"Thaibulksms",desc:"โปรแกรมควบคุมการใช้งานระบบส่ง SMS",lt:"เติมเงิน",ins:"2024-01-01",approx:1,exp:"2027-08-02",price:"30k",on:["Cloud"],dp:["เทคโนโลยีสารสนเทศ"],files:["EXT-APP-2567-0007-scan.png"],notes:null,logs:[]},
+ {tab:"ตลอดชีพ",no:"EXT-APP-2557-0002",kind:"ภายนอก · แอพพลิเคชั่น",name:"Google Chrome",desc:"เข้าเว็บไซต์เบราเซอร์",lt:"ฟรี",ins:"2014-01-01",approx:1,perp:1,price:"-",on:["PC"],dp:ALL,files:["EXT-APP-2557-0002-scan.png"],notes:null,logs:[]},
+ {tab:"ยังไม่แนบหลักฐาน",no:"INT-APP-2567-0001",kind:"ภายใน · แอพพลิเคชั่น",name:"Health Checkup Report",desc:"ระบบดูผลตรวจสุขภาพออนไลน์",lt:"ตลอดชีพ",ins:"2024-01-01",approx:1,perp:1,price:null,on:["Cloud"],dp:["เทคโนโลยีสารสนเทศ"],files:[],notes:null,logs:[]},
+ {tab:"ยกเลิกใช้งาน",no:"INT-APP-2554-0004",kind:"ภายใน · แอพพลิเคชั่น",name:"SEMed V.2011-57-7-22",desc:"โปรแกรมตลาดทำใบเสนอราคา",lt:"ตลอดชีพ",ins:"2011-01-01",approx:1,perp:1,price:null,on:["Cloud"],dp:["การตลาด"],files:["INT-APP-2554-0004-scan.png"],notes:null,logs:[],canc:1},
+ {tab:"ผูกใบสิทธิ์ (สมมติ)",no:"EXT-UTL-2569-0002",kind:"ภายนอก · Utility",name:"Sangfor Endpoint Secure",desc:"โปรแกรมแอนตี้ไวรัส",lt:"ลิขสิทธิ์รายปี",ins:"2026-04-15",exp:"2027-04-04",price:"102,000 บาทต่อปี",on:["PC","Server"],dp:ALL,files:["EXT-UTL-2569-0002-scan.png","ใบสั่งซื้อ-2569.pdf"],notes:null,
+  lic:{name:"Sangfor Athena EPP",used:105,total:120,exp:"2027-04-04"},
+  logs:[["แก้ไข","แก้ไขทะเบียนซอฟต์แวร์ EXT-UTL-2569-0002 — เปลี่ยนวันหมดอายุเป็น 4 เม.ย. 2570 และผูกใบสิทธิ์ Sangfor Athena EPP","ตัวอย่าง · 7 ต.ค. 2569 10:15"],["เพิ่มทะเบียน","เพิ่มทะเบียนซอฟต์แวร์ EXT-UTL-2569-0002 — Sangfor Endpoint Secure","itsemed@semed.co.th · 1 ก.ย. 2569 16:02"]]}];
+let cur=0;
+function page(){const e=E[cur],d=e.exp?Math.round((Date.parse(e.exp)-TODAY)/DAY):null;
+ const st=e.canc?["ยกเลิกใช้งาน","var(--nx-muted)"]:e.perp||d==null?["ใช้งานอยู่","var(--nx-ok)"]:d<0?["หมดอายุแล้ว","var(--nx-crit)"]:d<=90?["ใกล้หมดอายุ","var(--nx-warn)"]:["ใช้งานอยู่","var(--nx-ok)"];
+ const tone=e.canc||d==null?null:d<0||d<=30?"var(--nx-crit)":d<=90?"var(--nx-warn)":null,i=e.no.lastIndexOf("-",e.no.lastIndexOf("-")-1);
+ const insL=fmt(e.ins)+(e.approx?" (ทราบเฉพาะปี)":"");let life;
+ if(e.perp)life='<p class="left">ตลอดชีพ</p><div class="nxsw-span none"></div><div class="dates"><span>ติดตั้ง '+insL+'</span><span>ไม่มีวันหมดอายุ</span></div>';
+ else{const s=Date.parse(e.ins),x=Date.parse(e.exp),el=Math.max(0,Math.min(100,(TODAY-s)/(x-s)*100));
+  life='<p class="left"'+(tone?' style="color:'+tone+'"':'')+'>'+(d<0?"เลยมา "+(-d)+" วัน":"เหลือ "+d+" วัน")+'</p><div class="nxsw-span'+(d<0?" exp":"")+'" role="img" aria-label="อายุสิทธิ์">'+(d>=0?'<i style="left:'+el+'%'+(tone?';--c:'+tone:'')+'"></i><u style="left:'+el+'%"></u>':'')+'</div><div class="dates"><span>ติดตั้ง '+insL+'</span><span>หมดอายุ '+fmt(e.exp)+'</span></div>'}
+ const fact=(k,v)=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>',dash='<span style="color:var(--nx-muted)">ไม่ได้ระบุ</span>';
+ return '<div class="nxsw-back nx-still"><div class="nxsw-crumb"><a href="#" class="nxr-btn">'+I.back+'ทะเบียนซอฟต์แวร์</a><b>'+e.no+'</b></div><div class="nxsw-acts"><button type="button" class="nxr-btn">'+I.pr+'พิมพ์ใบจดทะเบียน</button><button type="button" class="nxr-btn pri">'+I.edit+'แก้ไขรายการ</button></div></div>'
+ +(e.canc?'<p class="nxsg-void nx-still"><b>รายการนี้ยกเลิกใช้งานแล้ว</b><span>วันที่ยกเลิก: ไม่ได้ระบุ</span><span>เหตุผล: ไม่ได้ระบุ</span></p>':'')
+ +'<section class="nx-card nxsw-cert nxsg-cert nx-still"><div class="nxsw-stub"><div class="nxsw-id"><span class="nxsw-logo" aria-hidden="true">'+esc(e.name.slice(0,2).toUpperCase())+'</span><div><h1>'+esc(e.name)+'</h1><p>'+e.kind+'</p></div></div><div class="nxsg-stubfoot"><span class="nxsg-regno">'+e.no.slice(0,i+1)+'<b>'+e.no.slice(i+1)+'</b><button type="button" class="nxsg-copy" aria-label="คัดลอกเลขทะเบียน '+e.no+'">'+I.copy+'</button></span><span class="nxsw-verdict" style="--c:'+st[1]+'">'+st[0]+'</span></div></div>'
+ +'<div class="nxsw-cb"><div class="nxsw-ct"><div class="nxsw-life"><p class="nxsw-h"><span>อายุสิทธิ์</span></p>'+life+'</div>'
+ +'<dl class="nxsw-facts">'+fact("รายละเอียดการใช้งาน",e.desc?esc(e.desc):dash)+fact("ประเภทสิทธิ์การใช้งาน",e.lt?esc(e.lt):dash)+fact("ราคาค่าบริการ",e.price&&e.price!=="-"?esc(e.price):dash)+fact("ใช้งานบน",e.on.length?'<span class="nxsg-on">'+e.on.map(o=>'<span>'+o+'</span>').join("")+'</span>':dash)+'</dl></div></div></section>'
+ +'<div class="nxsw-dt nx-still"><div class="nxsw-col">'
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>หลักฐานอนุมัติ</h2><span><b>'+e.files.length+'</b> ไฟล์ · สแกนเอกสารที่มีลายเซ็นผู้อนุมัติ</span></div>'
+ +(e.files.length?'<div class="nxsg-proof">'+e.files.map(f=>'<div class="nxsg-file"><a href="#" aria-label="เปิดไฟล์ '+esc(f)+'"><span class="nxsg-thumb'+(f.endsWith(".pdf")?"":" doc")+'">'+(f.endsWith(".pdf")?"PDF":"")+'</span><small>'+esc(f)+'</small></a><button type="button" class="rm" aria-label="ลบไฟล์ '+esc(f)+'"><i>✕</i></button></div>').join("")+'</div>':'<p class="nxsg-noproof"><b>ยังไม่มีหลักฐานอนุมัติ</b><span>แนบสแกนแบบฟอร์มจดทะเบียนที่มีลายเซ็นผู้ตรวจสอบและผู้อนุมัติ รายการนี้จะหลุดจากกลุ่ม “ยังไม่แนบหลักฐาน” ในทะเบียน</span></p>')
+ +'<div class="nxsw-cfoot"><button type="button" class="nxr-btn">'+I.clip+'แนบไฟล์</button></div></section>'
+ +(e.notes?'<section class="nx-card"><div class="nxsw-ch"><h2>หมายเหตุ</h2></div><p class="nxsw-note">'+esc(e.notes)+'</p></section>':'')
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>ประวัติการเปลี่ยนแปลง</h2>'+(e.logs.length?'<span><b>'+e.logs.length+'</b> ครั้ง</span>':'')+'</div>'+(e.logs.length?'<ol class="nxsg-log">'+e.logs.map(l=>'<li><p>'+esc(l[1])+'</p><small>'+l[0]+' · '+esc(l[2])+'</small></li>').join("")+'</ol>':'<p class="nxsg-quiet">ยังไม่มีประวัติการเปลี่ยนแปลง</p>')+'</section></div>'
+ +'<div class="nxsw-col"><section class="nx-card nxsw-first"><div class="nxsw-ch"><h2>หน่วยงานที่ใช้โปรแกรม</h2><span><b>'+e.dp.length+'</b> แผนก</span></div><div class="nxsg-depts">'+e.dp.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div></section>'
+ +(e.lic?'<section class="nx-card"><div class="nxsw-ch"><h2>ใบสิทธิ์ที่ผูกไว้</h2></div><div class="nxsg-lic"><a href="#" class="nxsw-lnk">'+esc(e.lic.name)+'</a><div class="nxsw-plan"><span class="nxsw-meter" role="img" aria-label="ใช้ '+e.lic.used+' จากสิทธิ์ '+e.lic.total+'"><i style="width:'+e.lic.used/(e.lic.total*1.04)*100+'%"></i><u style="left:'+100/1.04+'%"></u></span><span class="pv">'+e.lic.used+' / '+e.lic.total+'<small>ว่าง '+(e.lic.total-e.lic.used)+'</small></span></div><p class="nxsg-quiet">สิทธิ์ถึง '+fmt(e.lic.exp)+'</p></div></section>':'')
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>QR ของรายการนี้</h2></div><div class="nxsg-qr"><span class="code" role="img" aria-label="QR code (ภาพตัวอย่างใน mockup)"><i></i></span><p>สแกนเพื่อเปิดหน้านี้ ใช้ติดคู่กับแบบฟอร์มกระดาษหรือแฟ้มทะเบียน</p></div></section></div></div>'}
+function render(){$("page").innerHTML=page();$("pick").innerHTML=E.map((e,i)=>'<button type="button" data-i="'+i+'" aria-pressed="'+(i===cur)+'">'+e.tab+'</button>').join("")}
+$("pick").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b){cur=+b.dataset.i;render()}});
+$("page").addEventListener("click",e=>{if(e.target.closest("a"))e.preventDefault()});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>

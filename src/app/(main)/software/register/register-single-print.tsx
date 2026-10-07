@@ -1,8 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { Printer } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { FormSpec } from "@/lib/export/form-document";
 import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
@@ -67,24 +64,9 @@ function buildSingleEntrySpec(r: RegisterRow): FormSpec {
   };
 }
 
-export function RegisterSinglePrintButton({ row }: { row: RegisterRow }) {
-  const [busy, setBusy] = useState(false);
-  async function handlePrint() {
-    setBusy(true);
-    try {
-      const spec = buildSingleEntrySpec(row);
-      const { generateFormPdf } = await import("@/lib/export/form-document");
-      const { printPdfBlob } = await import("@/lib/export/csv");
-      const blob = await generateFormPdf(spec);
-      printPdfBlob(blob);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Button variant="outline" size="sm" disabled={busy} onClick={handlePrint}>
-      <Printer className="mr-1 h-3.5 w-3.5" />
-      {busy ? "กำลังสร้าง…" : "พิมพ์ใบทะเบียนนี้"}
-    </Button>
-  );
+/** พิมพ์แบบฟอร์มการจดทะเบียน Software (FM-IT-12) ของรายการเดียว */
+export async function printSoftwareRegisterEntry(row: RegisterRow) {
+  const { generateFormPdf } = await import("@/lib/export/form-document");
+  const { printPdfBlob } = await import("@/lib/export/csv");
+  printPdfBlob(await generateFormPdf(buildSingleEntrySpec(row)));
 }

@@ -111,3 +111,59 @@
   .nxsg-acts { width: 100%; } .nxsg-acts .nxr-btn { flex: 1 1 auto; }
   .nxsg-pager div { width: 100%; } .nxsg-pager .pg { flex: 1; min-width: 0; } .nxsg-pager .nxr-btn { padding: 0 10px; }
 }
+
+/* หน้ารายละเอียดของรายการในทะเบียน /software/register/[registrationNo] — ใช้โครงใบสิทธิ์ .nxsw-cert/.nxsw-dt ร่วมกับหน้า /software/[id] */
+.nxsg-regno { display: inline-flex; align-items: center; gap: 4px; font-family: var(--nxsw-mono); font-size: 14.5px; color: var(--nx-soft); }
+.nxsg-regno b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxsg-copy { width: 44px; height: 44px; margin: -10px 0 -10px -4px; border-radius: 50%; display: grid; place-items: center; color: var(--nx-muted); }
+.nasx .nxsg-copy:hover { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxsg-stubfoot { display: grid; gap: 12px; justify-items: start; }
+.nxsg-void { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; padding: 14px 22px; border-radius: 20px; border: 1px dashed var(--nx-line-hi); font-size: 14.5px; color: var(--nx-soft); }
+.nxsg-void b { font-weight: 500; color: var(--nx-text); }
+.nxsg-cert .nxsw-ct { align-items: start; }
+.nxsg-cert .nxsw-life .left { font-size: 34px; }
+.nxsg-cert .nxsw-facts > div { grid-template-columns: 148px minmax(0, 1fr); }
+
+/* หลักฐานอนุมัติ */
+.nxsg-proof { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.nxsg-file { position: relative; display: grid; gap: 6px; }
+.nasx .nxsg-file a { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.nxsg-thumb { aspect-ratio: 4 / 3; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); display: grid; place-items: center; color: var(--nx-muted); font-size: 13px; overflow: hidden; }
+.nxsg-thumb.doc { background: repeating-linear-gradient(180deg, rgb(var(--nx-w) / 0.1) 0 2px, transparent 2px 11px), rgb(var(--nx-w) / 0.04); background-clip: content-box, border-box; padding: 16px 14px; }
+.nxsg-file small { font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; line-height: 1.35; }
+.nasx .nxsg-file .rm { position: absolute; top: -8px; right: -8px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--nx-muted); }
+.nxsg-file .rm i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: var(--nx-card-b); display: grid; place-items: center; font-style: normal; }
+.nasx .nxsg-file .rm:hover { color: var(--nx-crit); }
+.nxsg-noproof { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--nx-warn) 55%, var(--nx-line-hi)); background: color-mix(in srgb, var(--nx-warn) 6%, transparent); }
+.nxsg-noproof b { font-weight: 500; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+.nxsg-noproof b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-warn); }
+.nxsg-noproof span { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; }
+
+/* หน่วยงาน · ใบสิทธิ์ · QR */
+.nxsg-depts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxsg-depts span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.nxsg-lic { display: grid; gap: 12px; }
+.nasx .nxsg-lic > a { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; font-size: 15.5px; }
+.nxsg-lic .nxsw-plan { grid-template-columns: minmax(0, 1fr) auto; padding: 0; }
+.nxsg-qr { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: center; }
+.nxsg-qr .code { width: 112px; height: 112px; border-radius: 12px; background: #fff; padding: 6px; }
+.nxsg-qr p { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; }
+
+/* ประวัติการเปลี่ยนแปลง */
+.nxsg-log { display: grid; }
+.nxsg-log li { position: relative; display: grid; gap: 2px; padding: 0 0 16px 22px; }
+.nxsg-log li::before { content: ""; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--nx-soft); }
+.nxsg-log li::after { content: ""; position: absolute; left: 4px; top: 20px; bottom: -4px; width: 1px; background: var(--nx-line-hi); }
+.nxsg-log li:last-child { padding-bottom: 0; } .nxsg-log li:last-child::after { display: none; }
+.nxsg-log p { font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.nxsg-log small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxsg-quiet { font-size: 14px; color: var(--nx-muted); }
+
+@container nxr (max-width: 700px) {
+  .nxsg-cert .nxsw-facts > div { grid-template-columns: minmax(0, 1fr); }
+  .nxsg-cert .nxsw-life .left { font-size: 30px; }
+  .nxsw-acts { width: 100%; } .nxsw-acts .nxr-btn { flex: 1 1 auto; }
+  .nxsg-qr { grid-template-columns: 96px minmax(0, 1fr); } .nxsg-qr .code { width: 96px; height: 96px; }
+}
+.nxsg-unset { color: var(--nx-muted); }
+.nxsg-thumb img { width: 100%; height: 100%; object-fit: cover; }

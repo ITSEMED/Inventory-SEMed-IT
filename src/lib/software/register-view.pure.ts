@@ -126,7 +126,7 @@ export function sortRegister<T extends RegisterItem>(rows: T[], sort: RegisterSo
 
 // ── ข้อความในแถว ──
 
-export const platformsOf = (r: RegisterItem) => [r.onPc && "PC", r.onCloud && "Cloud", r.onServer && "Server"].filter((v): v is string => !!v);
+export const platformsOf = (r: Pick<RegisterItem, "onPc" | "onCloud" | "onServer">) => [r.onPc && "PC", r.onCloud && "Cloud", r.onServer && "Server"].filter((v): v is string => !!v);
 
 /** บรรทัดอายุสิทธิ์ใต้ประเภทสิทธิ์ */
 export function termText(r: RegisterItem): string {
