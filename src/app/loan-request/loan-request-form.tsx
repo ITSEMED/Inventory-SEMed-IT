@@ -139,7 +139,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   }
 
   return (
-    <form id={SERVICE_FORM_ID} onSubmit={submit} className="nxsf-form">
+    <form id={SERVICE_FORM_ID} onSubmit={submit} className="nxsf-form" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <section className="nxsf-sec">

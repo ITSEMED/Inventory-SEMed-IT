@@ -426,3 +426,6 @@
 .nasx .nxsf-pick.on i { border-color: var(--c); background: var(--c); color: var(--nx-bg); }
 .nasx .nxsf-pick:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 14px; }
 @container (max-width: 520px) { .nasx .nxsf-opts:has(.nxsf-opt:nth-child(5)) { grid-template-columns: minmax(0, 1fr); } }
+/* Input/Select กลางบนจอกว้างเตี้ยลงเหลือ 36px (sm:min-h-[36px]) และปุ่มของเนื้อในเดิม — ในฟอร์มสาธารณะแตะง่ายทุกขนาดจอ */
+.nasx.nxsf-root [class~="sm:min-h-[36px]"] { min-height: 48px; font-size: 16px; border-radius: 14px; }
+.nasx .nxsf-form button:not([class*="nx"]):not([role="combobox"]):not([role="option"]) { min-height: 44px; min-width: 44px; }
