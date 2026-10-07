@@ -81,12 +81,13 @@ function LogoMark({ size }: { size: string }) {
         alt="SEMed"
         className="label-logo-img"
         onError={() => setErrored(true)}
-        style={{ height: size, width: "auto", objectFit: "contain" }}
+        // กรอบสี่เหลี่ยมจัตุรัส + contain เหมือน st.logo ใน label-pdf.tsx — โลโก้แนวนอนจะย่อให้พอดีกรอบ ไม่กินที่ข้อความ
+        style={{ height: size, width: size, objectFit: "contain" }}
       />
     );
   }
   return (
-    <div className="flex flex-col items-center justify-center leading-none" style={{ height: size }}>
+    <div className="flex flex-col items-center justify-center leading-none" style={{ height: size, width: size }}>
       <div className="flex items-center gap-0.5">
         <span
           className="flex items-center justify-center rounded-sm bg-green-600 font-bold text-white"
@@ -439,7 +440,7 @@ export function LabelGenerator({ rows, categories }: Props) {
                   <div className="nxlb-bar label-barcode">
                     {barcodeDataUrls[r.assetId]
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={barcodeDataUrls[r.assetId]} alt={r.assetId} className="label-barcode-img" style={{ height: mm(labelFit.barMm) }} />
+                      ? <img src={barcodeDataUrls[r.assetId]} alt={r.assetId} className="label-barcode-img" style={{ height: mm(labelFit.barMm), width: "100%", maxWidth: "100%", objectFit: "contain" }} />
                       : <i style={{ height: mm(labelFit.barMm) }} />}
                   </div>
                 </div>
