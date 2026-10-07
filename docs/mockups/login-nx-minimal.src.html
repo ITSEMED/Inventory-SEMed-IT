@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
 <script>document.documentElement.classList.add("dark");</script>
 <style>
-/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 6: โครงข่ายอยู่ในกล่องจัตุรัส ไม่ยืดตามจอ · จุดดาวทั้งหน้าและเส้นบางแตกต่อไปทั่วหน้าแบบบาน Nexus ของแบบ B · ลูกเล่นรอบ 5 ครบ)
+/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 7: ไอคอนชุดใหม่เส้นบางในวงแหวน · โมดูลกระจายห่างขึ้น · ของรอบ 5–6 ครบ)
    หน้านี้ต่อจากหน้าเลือกระบบ: ผู้ใช้เพิ่งกดบาน Nexus เข้ามา จึงใช้ฉากเดียวกับในบานนั้น ขยายเต็มจอ
      - ซ้าย  = แผนที่โมดูลกับเส้นแสงชุดเดียวกับบาน Nexus + ชื่อระบบตัวใหญ่บาง
      - ขวา   = แผ่นกระจกถือฟอร์ม (ฟอร์มคือพระเอกของหน้า ปุ่มสีทึบมีปุ่มเดียวคือ "เข้าสู่ระบบ")
@@ -30,19 +30,20 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlg-scene { position: relative; display: flex; flex-direction: column; padding: 0 20px; min-width: 0; }
 .nxlg-map { position: relative; height: 0; visibility: hidden; }
 .nxlg-nd { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; }
-.nxlg-nd i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgb(var(--nx-w) / 0.4); background: linear-gradient(180deg, #1a1c21, #0e0f12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 10px 22px -10px rgb(0 0 0 / 0.9); color: var(--nx-text); }
-.nxlg-nd span { position: absolute; top: 48px; padding: 1px 8px; border-radius: 999px; background: rgb(6 7 9 / 0.72); font-size: 14px; font-weight: 500; color: var(--nx-text); white-space: nowrap; }
-.nxlg-chip { position: absolute; left: var(--x); top: var(--y); width: 66px; height: 66px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 17px; border: 1px solid rgb(var(--nx-w) / 0.75); background: linear-gradient(180deg, #23262c, #121317); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 9px rgb(var(--nx-w) / 0.035), 0 0 54px 6px rgb(200 212 235 / 0.2), 0 18px 34px -14px rgb(0 0 0 / 0.95); }
+.nxlg-nd i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.5); background: radial-gradient(circle at 34% 26%, #1d2026, #0b0c0f 72%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 5px rgb(6 7 9 / 0.55); color: var(--nx-text); }
+.nxlg svg .d { fill: currentColor; stroke: none; }
+.nxlg-nd span { position: absolute; top: 56px; padding: 1px 8px; border-radius: 999px; background: rgb(6 7 9 / 0.72); font-size: 14px; font-weight: 500; color: var(--nx-text); white-space: nowrap; }
+.nxlg-chip { position: absolute; left: var(--x); top: var(--y); width: 72px; height: 72px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.8); background: radial-gradient(circle at 34% 26%, #2a2d34, #101114 72%); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 10px rgb(var(--nx-w) / 0.035), 0 0 54px 6px rgb(200 212 235 / 0.2), 0 18px 34px -14px rgb(0 0 0 / 0.95); }
 .nxlg-chip svg { animation: nx-breathe 2.6s ease-in-out infinite; }
-.nxlg-nd.s i { width: 34px; height: 34px; border-radius: 10px; border-color: rgb(var(--nx-w) / 0.3); }
-.nxlg-nd.s span { top: 41px; font-size: 13px; font-weight: 400; color: var(--nx-soft); }
+.nxlg-nd.s i { width: 38px; height: 38px; border-color: rgb(var(--nx-w) / 0.3); color: var(--nx-soft); }
+.nxlg-nd.s span { top: 45px; font-size: 13px; font-weight: 400; color: var(--nx-soft); }
 /* ลูกเล่น: โมดูลผุดขึ้นไล่ลำดับตอนเปิดหน้า · ชี้โมดูลแล้วเส้นทางของมันสว่าง ที่เหลือหรี่ · ชิปสว่างขึ้นตอนกำลังกรอกฟอร์ม */
 .nxlg-nd, .nxlg-chip { animation: nxlg-pop .8s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(.5s + var(--i, 0) * .06s); transition: opacity .35s; }
 .nxlg-chip { animation-delay: .1s; transition: box-shadow .6s, border-color .6s; }
 @keyframes nxlg-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } }
 .nxlg-nd i { transition: border-color .3s, box-shadow .3s; }
 .nxlg-map.hov .nxlg-nd:not(.on) { opacity: .34; }
-.nxlg-nd.on i { border-color: rgb(var(--nx-w) / 0.95); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 5px rgb(var(--nx-w) / 0.07), 0 0 26px rgb(200 212 235 / 0.4); }
+.nxlg-nd.on i { border-color: rgb(var(--nx-w) / 0.95); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 5px rgb(var(--nx-w) / 0.07), 0 0 26px rgb(200 212 235 / 0.4); }
 .nxlg-nd.on span { color: var(--nx-text); }
 .nxlg-map.awake .nxlg-chip { border-color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 0 0 11px rgb(var(--nx-w) / 0.06), 0 0 80px 14px rgb(200 212 235 / 0.34), 0 18px 34px -14px rgb(0 0 0 / 0.95); }
 .nxlg .nxlg-caps { display: flex; gap: 8px; align-items: center; color: var(--nx-warn); font-size: 13.5px; }
@@ -112,7 +113,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   .nxlg-scene { grid-row: 1; padding: 18px clamp(28px, 4vw, 56px) 0; }
   /* nxlg-stars-done · กล่องโครงข่ายเป็นจัตุรัส ด้าน = ด้านสั้นของฉาก จึงกลมเท่ากันทุกจอ ไม่ยืดเป็นวงรีบนจอกว้าง */
   .nxlg-scene { container-type: size; }
-  .nxlg-map { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); visibility: visible; }
+  .nxlg-map { position: absolute; inset: 0; margin: auto; width: min(100cqw, 124cqh); height: min(80.6cqw, 100cqh); visibility: visible; }
   .nxlg-id { position: relative; display: grid; gap: 10px; margin-top: auto; align-self: flex-start; }
   .nxlg .nxlg-lede { max-width: 34ch; }
   .nxlg-pub { grid-row: 2; grid-column: 1; gap: 12px; padding: 22px clamp(28px, 4vw, 56px) 30px; }
@@ -137,19 +138,19 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 
   <section class="nxlg-scene">
     <div class="nxlg-map" aria-hidden="true">
-      <span class="nxlg-nd s" style="--x:9%;--y:20%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></i><span>ยืม-คืน</span></span>
-      <span class="nxlg-nd s" style="--x:11%;--y:47%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg></i><span>ซอฟต์แวร์</span></span>
-      <span class="nxlg-nd s" style="--x:30%;--y:7%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg></i><span>เครือข่าย</span></span>
-      <span class="nxlg-nd s" style="--x:57%;--y:7%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></i><span>คำร้อง</span></span>
-      <span class="nxlg-nd s" style="--x:91%;--y:15%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><span>PM</span></span>
-      <span class="nxlg-nd s" style="--x:94%;--y:41%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></i><span>KPI</span></span>
-      <span class="nxlg-nd s" style="--x:95%;--y:67%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></i><span>โครงการ</span></span>
-      <span class="nxlg-nd s" style="--x:88%;--y:85%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></i><span>คลัง</span></span>
-      <span class="nxlg-nd" style="--x:31%;--y:30%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span>อุปกรณ์</span></span>
-      <span class="nxlg-nd" style="--x:69%;--y:27%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></i><span>งานซ่อม</span></span>
-      <span class="nxlg-nd" style="--x:79%;--y:57%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></i><span>งบประมาณ</span></span>
-      <span class="nxlg-nd" style="--x:63%;--y:74%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12h11l2-8H6"/></svg></i><span>จัดซื้อ</span></span>
-      <i class="nxlg-chip" style="--x:50%;--y:46%"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i>
+      <span class="nxlg-nd s" style="--x:6%;--y:13%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11.2a7 7 0 0 1 12.6-3.4M19 12.8a7 7 0 0 1-12.6 3.4"/><path d="M17.9 4.3v3.6h-3.6M6.1 19.7v-3.6h3.6"/></svg></i><span>ยืม-คืน</span></span>
+      <span class="nxlg-nd s" style="--x:5%;--y:46%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.6"/><path d="M4 9.6h16"/><circle class="d" cx="7.1" cy="7.3" r=".95"/></svg></i><span>ซอฟต์แวร์</span></span>
+      <span class="nxlg-nd s" style="--x:33%;--y:5%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="2.1"/><circle cx="6" cy="17.5" r="2.1"/><circle cx="18" cy="17.5" r="2.1"/><path d="M10.9 7.9 7.1 15.6M13.1 7.9l3.8 7.7M8.1 17.5h7.8"/></svg></i><span>เครือข่าย</span></span>
+      <span class="nxlg-nd s" style="--x:57%;--y:5%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5h14v9.6h-7.4L8 19.6v-3.5H5z"/><path d="M9 11.3h6"/></svg></i><span>คำร้อง</span></span>
+      <span class="nxlg-nd s" style="--x:94%;--y:9%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5.5" width="15" height="14" rx="2.6"/><path d="M4.5 10h15M8.5 3.5v3.2M15.5 3.5v3.2M9.4 14.7l1.8 1.8 3.5-3.5"/></svg></i><span>PM</span></span>
+      <span class="nxlg-nd s" style="--x:96%;--y:39%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5h14M8 16v-3.8M12 16V8M16 16v-6"/><circle class="d" cx="12" cy="5" r="1.1"/></svg></i><span>KPI</span></span>
+      <span class="nxlg-nd s" style="--x:96%;--y:77%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 20V4.5"/><path d="M6.5 5.5h10.2l-2.3 3.3 2.3 3.2H6.5"/></svg></i><span>โครงการ</span></span>
+      <span class="nxlg-nd s" style="--x:81%;--y:92%"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8 19 7.6v8.8l-7 3.8-7-3.8V7.6z"/><path d="m5 7.6 7 3.8 7-3.8M12 11.4v8.8"/></svg></i><span>คลัง</span></span>
+      <span class="nxlg-nd" style="--x:27%;--y:27%"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2.6"/><path d="M9 20h6"/><circle class="d" cx="12" cy="10.5" r="1.25"/></svg></i><span>อุปกรณ์</span></span>
+      <span class="nxlg-nd" style="--x:72%;--y:24%"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="8" r="3.7"/><path d="M13.3 10.7 5 19"/><circle class="d" cx="16" cy="8" r="1.25"/></svg></i><span>งานซ่อม</span></span>
+      <span class="nxlg-nd" style="--x:80%;--y:61%"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="7.5" rx="6.5" ry="2.8"/><path d="M5.5 7.5v4.5c0 1.55 2.9 2.8 6.5 2.8s6.5-1.25 6.5-2.8V7.5M5.5 12v4.5c0 1.55 2.9 2.8 6.5 2.8s6.5-1.25 6.5-2.8V12"/></svg></i><span>งบประมาณ</span></span>
+      <span class="nxlg-nd" style="--x:58%;--y:80%"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5h12l-.9 11H6.9z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/><circle class="d" cx="12" cy="13.5" r="1.25"/></svg></i><span>จัดซื้อ</span></span>
+      <i class="nxlg-chip" style="--x:50%;--y:47%"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.8"/><circle class="d" cx="12" cy="12" r="1.7"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21"/></svg></i>
     </div>
     <div class="nxlg-id">
       <div>
@@ -163,10 +164,10 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   <aside class="nxlg-pub">
     <p>ไม่ใช่เจ้าหน้าที่ IT? ใช้ได้เลยโดยไม่ต้องเข้าสู่ระบบ</p>
     <nav aria-label="บริการสำหรับพนักงาน">
-      <a href="#report" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>แจ้งปัญหา</a>
-      <a href="#loan" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>ยืมอุปกรณ์</a>
-      <a href="#proc" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>ขอเบิก / จัดซื้อ</a>
-      <a href="#track" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ติดตามคำขอ</a>
+      <a href="#report" data-mock><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="8" r="3.7"/><path d="M13.3 10.7 5 19"/><circle class="d" cx="16" cy="8" r="1.25"/></svg>แจ้งปัญหา</a>
+      <a href="#loan" data-mock><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2.6"/><path d="M9 20h6"/><circle class="d" cx="12" cy="10.5" r="1.25"/></svg>ยืมอุปกรณ์</a>
+      <a href="#proc" data-mock><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5h12l-.9 11H6.9z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/><circle class="d" cx="12" cy="13.5" r="1.25"/></svg>ขอเบิก / จัดซื้อ</a>
+      <a href="#track" data-mock><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4.4 4.4"/><circle class="d" cx="11" cy="11" r="1.25"/></svg>ติดตามคำขอ</a>
     </nav>
   </aside>
 
@@ -214,7 +215,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   /* โครงข่ายแบบบาน Nexus ของหน้าเลือกระบบ (แบบ B): ชิปกลาง → โมดูลหลัก 4 ตัว → โมดูลย่อย → จุดปลาย
      เส้นจึงหักที่โมดูลหลัก มีใยเชื่อมโมดูลย่อยรอบนอก วงโคจรหมุนรอบชิป และสัญญาณวิ่งจากโมดูลย่อยผ่านโมดูลหลักเข้าชิป */
   var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, TAU = Math.PI * 2, TAIL = 70, seed = 11;
-  var HUB = [50,46], PRIM = [[31,30],[69,27],[79,57],[63,74]], SEC = [[9,20,0],[11,47,0],[30,7,0],[57,7,1],[91,15,1],[94,41,2],[95,67,2],[88,85,3]];
+  var HUB = [50,47], PRIM = [[27,27],[72,24],[80,61],[58,80]], SEC = [[6,13,0],[5,46,0],[33,5,0],[57,5,1],[94,9,1],[96,39,2],[96,77,2],[81,92,3]];
   var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], outs = [], stars = [], web2 = [], R = 0, on = false;
   var hov = null, wake = 0, wakeT = 0, bursts = [], ox = 0, oy = 0, tox = 0, toy = 0, orb = 0, last = 0, t0 = performance.now();
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
