@@ -1,0 +1,258 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>อุปกรณ์ตามห้อง nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "คิวงานระบุห้อง" — ออกแบบจากวิธีที่คนใช้หน้านี้ทำงานจริง
+   คนที่เปิดหน้านี้มี 2 งาน: (1) ทำให้เครื่องที่ยังไม่มีห้อง มีห้อง  (2) เปิดใบตรวจนับของห้องไปเดินตรวจ
+   ตอนนี้งาน (1) ค้าง 869 จาก 870 เครื่อง แบบ B จึงทำให้หน้านี้เป็นโต๊ะทำงานของงานนั้น
+     - 869 เครื่องถูกจัดเป็น "กอง" ที่ปิดได้ทีละกอง: สถานที่ (จากช่องสถานที่เดิม) × แผนก
+     - แต่ละกองทำจบในแถวเดียว: เลือกห้อง → กดระบุ · ตัวเลขทุกตัวในหน้าลดลงตาม
+     - ชั้นที่ยังไม่มีห้อง ไม่ต้องออกไปวาดผังก่อน: พิมพ์ชื่อห้องในกองนั้นได้เลย (ใช้ action เพิ่มห้องที่มีอยู่แล้ว)
+     - กองที่ระบบเดาห้องให้ไม่ได้ (หน้างาน ไม่มีเบาะแส สาขาอื่น) อยู่ท้ายคิว เปิดรายการไปไล่ทีละเครื่อง
+     - ด้านขวา = ผลของงาน: ห้องที่มีเครื่องแล้ว กดเปิดใบตรวจนับ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXRM_START__*/
+/* อุปกรณ์ตามห้อง แบบ B · ตัวย่อ class: nxrm- · รากใช้ .nxr (container) + .nxr-wrap ร่วมกับคำร้อง
+   ความกว้างของเนื้อหา: >1000 คิวซ้าย + ห้องที่มีเครื่องขวา · ≤1000 เรียงลงคอลัมน์เดียว · ≤640 แถวของกองเรียงเป็น 3 บรรทัด */
+.nasx .nxrm :is(button, input, select, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxrm a { color: inherit; text-decoration: none; }
+.nasx .nxrm ::selection { background: rgb(var(--nx-w) / .22); }
+.nxrm .nxr-wrap { gap: 20px; }
+
+/* หัวหน้า: จำนวนที่เหลือ + เส้นความคืบหน้า */
+.nxrm-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }
+.nxrm-hero { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.nxrm-hero b { font-size: clamp(56px, 9cqi, 76px); font-weight: 200; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nasx .nxrm-hero h1 { margin: 0; font-size: 19px; font-weight: 500; line-height: 1.3; }
+.nxrm-hero span { display: block; margin-top: 4px; font-size: 14px; color: var(--nx-muted); }
+.nxrm-prog { flex: 1 1 240px; max-width: 420px; display: grid; gap: 8px; padding-bottom: 6px; }
+.nxrm-prog span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrm-prog span b { font-weight: 500; color: var(--nx-text); }
+.nxrm-prog i { display: block; height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / .12); overflow: hidden; }
+.nxrm-prog i::after { content: ""; display: block; height: 100%; width: max(6px, var(--p)); border-radius: inherit; background: var(--nx-fill-b); transition: width .6s cubic-bezier(.16, 1, .3, 1); }
+
+/* ตัวกรองคิว: ทุกปุ่มคือจำนวนเครื่องของกองชนิดนั้น */
+.nxrm-flt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxrm .nxrm-fb { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); font-size: 13.5px; box-shadow: var(--nx-sh-btn); }
+.nasx .nxrm .nxrm-fb:hover { background: rgb(var(--nx-w) / .1); }
+.nasx .nxrm .nxrm-fb[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nxrm-fb em { font-style: normal; font-variant-numeric: tabular-nums; opacity: .72; }
+
+.nxrm-lay { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+
+/* คิว: 1 กลุ่ม = 1 สถานที่ · 1 แถว = 1 แผนกในสถานที่นั้น */
+.nxrm .nxrm-q { padding: 0; border-radius: 24px; overflow: hidden; }
+.nxrm-g + .nxrm-g { border-top: 1px solid var(--nx-line); }
+.nasx .nxrm .nxrm-g h2 { font: inherit; color: inherit; letter-spacing: 0; }
+.nasx .nxrm .nxrm-gh { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; min-height: 64px; padding: 10px 20px; text-align: left; border-radius: 0; }
+.nasx .nxrm .nxrm-gh:hover { background: rgb(var(--nx-w) / .045); }
+.nxrm-gh svg { width: 18px; height: 18px; color: var(--nx-muted); transition: rotate .25s cubic-bezier(.16, 1, .3, 1); }
+.nxrm-gh[aria-expanded="true"] svg { rotate: 90deg; }
+.nxrm-gn { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.nxrm-gn b { font-weight: 500; font-size: 15px; line-height: 1.4; }
+.nxrm-st { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxrm-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.nxrm-st.ok { --c: var(--nx-ok); }
+.nxrm-st.wn { --c: var(--nx-warn); }
+.nxrm-gc { text-align: right; white-space: nowrap; font-size: 13px; color: var(--nx-muted); }
+.nxrm-gc b { font-size: 20px; font-weight: 300; color: var(--nx-text); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.nxrm-gb { padding: 0 20px 20px 52px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+/* เพิ่มห้องในกอง */
+.nxrm-add { display: grid; gap: 6px; }
+.nxrm-add label { font-size: 13.5px; color: var(--nx-soft); }
+.nxrm-addr { display: flex; gap: 8px; }
+.nxrm-in { width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 14px; caret-color: var(--nx-text); }
+.nxrm-in::placeholder { color: var(--nx-muted); }
+.nxrm-in[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxrm-err { font-size: 13px; color: var(--nx-crit); }
+.nxrm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxrm-chips span { padding: 3px 11px; border-radius: 999px; background: rgb(var(--nx-w) / .07); font-size: 13px; color: var(--nx-soft); }
+
+.nxrm-rows { display: grid; grid-template-columns: minmax(0, 1fr); }
+.nxrm-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(170px, 250px) 132px; gap: 12px; align-items: center; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+.nxrm-row > b { font-weight: 400; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.nxrm-row > em { font-style: normal; text-align: right; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxrm-row > em b { font-size: 16px; font-weight: 400; color: var(--nx-text); font-variant-numeric: tabular-nums; margin-right: 5px; }
+.nxrm-row .nxrm-wide { grid-column: 3 / -1; display: flex; justify-content: flex-end; }
+.nasx .nxrm .nxrm-do { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; font-weight: 500; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.nasx .nxrm .nxrm-do:hover { background: rgb(var(--nx-w) / .08); }
+.nasx .nxrm .nxrm-do.rdy { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); box-shadow: var(--nx-sh-btn); }
+.nasx .nxrm .nxrm-do.rdy:hover { opacity: .9; }
+.nxrm-lk { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxrm a.nxrm-lk:hover, .nasx .nxrm button.nxrm-lk:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nasx .nxrm button.nxrm-lk { border: 1px solid var(--nx-line-hi); color: var(--nx-text); flex: none; }
+.nxrm-row.done { animation: nxrm-done .7s cubic-bezier(.16, 1, .3, 1); }
+.nxrm-row.done > b, .nxrm-row.done > em b { color: var(--nx-muted); }
+.nxrm-donet { grid-column: 3 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13.5px; color: var(--nx-soft); text-align: right; }
+.nxrm-donet::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+@keyframes nxrm-done { from { background: rgb(var(--nx-w) / .12); } }
+.nxrm-hint { font-size: 13.5px; color: var(--nx-muted); }
+.nxrm-empty { padding: 32px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* ด้านขวา: ห้องที่มีเครื่องแล้ว */
+.nxrm .nxrm-as { padding: 20px; border-radius: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nxrm-ash { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nxrm-as .nx-seg button { min-height: 44px; padding: 0 14px; }
+.nxrm-rl { display: grid; grid-template-columns: minmax(0, 1fr); }
+.nxrm-rm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; min-height: 56px; padding: 8px 10px; margin-inline: -10px; border-radius: 12px; border-bottom: 1px solid var(--nx-line); }
+.nasx .nxrm a.nxrm-rm:hover { background: rgb(var(--nx-w) / .06); }
+.nxrm-rm b { font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrm-rm small { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+.nxrm-rm em { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxrm-rm em b { font-size: 19px; font-weight: 300; color: var(--nx-text); font-variant-numeric: tabular-nums; margin-right: 5px; }
+.nxrm-rm.new { animation: nxrm-done .9s cubic-bezier(.16, 1, .3, 1); }
+.nxrm-rm.z b { font-weight: 400; color: var(--nx-soft); }
+
+@container nxr (max-width: 1000px) {
+  .nxrm-lay { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 640px) {
+  .nasx .nxrm .nxrm-gh { padding: 10px 16px; gap: 10px; }
+  .nxrm-gb { padding: 0 16px 16px; }
+  .nxrm-row { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0; }
+  .nxrm-row > select, .nxrm-row > .nxrm-do, .nxrm-row .nxrm-wide, .nxrm-donet { grid-column: 1 / -1; }
+  .nxrm-row .nxrm-wide, .nxrm-donet { justify-content: flex-start; text-align: left; }
+  .nxrm-row .nxrm-wide .nxrm-lk { width: 100%; }
+  .nxrm-prog { max-width: none; flex-basis: 100%; }
+  .nxrm-flt { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .nasx .nxrm .nxrm-fb { flex: none; }
+  .nxrm-addr { flex-wrap: wrap; }
+  .nasx .nxrm .nxrm-addr button.nxrm-lk { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .nxrm-row.done, .nxrm-rm.new { animation: none; } }
+/*__NXRM_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>คิวงานระบุห้อง</b> — 869 เครื่องจัดเป็นกองตามสถานที่และแผนก ปิดได้ทีละแถว: เลือกห้อง แล้วกดระบุ · ชั้นที่ยังไม่มีห้อง พิมพ์ชื่อห้องเพิ่มได้ในกองนั้นเลย · ลองกดได้จริง ตัวเลขทุกตัวจะลดลงตาม และห้องจะขึ้นทางขวา · ข้อมูลจริง ณ 7 ต.ค. 2569</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrm">
+        <div class="nxr-wrap nx-enter">
+          <header class="nxrm-top">
+            <div class="nxrm-hero"><b id="left">869</b><div><h1>อุปกรณ์ตามห้อง</h1><span>เครื่องยังไม่ระบุห้อง</span></div></div>
+            <div class="nxrm-prog" id="prog"></div>
+          </header>
+          <div class="nxrm-flt" id="flt" role="group" aria-label="กรองคิวตามชนิดของกอง"></div>
+          <div class="nxrm-lay">
+            <section class="nx-card nxrm-q" id="q" aria-label="คิวงานระบุห้อง"></section>
+            <aside class="nx-card nxrm-as" id="as" aria-label="ห้อง"></aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const CHEV='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5 11.5 9 7 13.5"/></svg>';
+const TOTAL=870;
+const R111=["ห้องฉุกเฉิน","ห้องเก็บความเย็น","ห้องทำงานแลป","ห้องเก็บตัวอย่าง","ห้องเก็บเครื่องมือ","ห้องทำงานแลป","ห้องจ่ายยา","ห้องการเงิน","ห้องเก็บของ","ห้องพักผู้ป่วย","ห้องน้ำชาย","ห้องน้ำหญิง","ห้องน้ำผู้พิการ","ห้องพบแพทย์","ห้องเวชระเบียน","ห้องตรวจการได้ยิน","ห้องแลป","ห้องเก็บตัวอย่าง","ห้องทำงานพยาบาล","ห้องควบคุมไฟฟ้า","ห้องพักเวร","ห้องโถง"];
+// floor = กองที่ระบุทั้งแผนกได้ · list = กองที่ต้องเปิดรายการไปไล่ทีละเครื่อง
+const fl=(b,no,note,rooms,depts,rest)=>({id:b+"/"+no,t:"floor",name:`อาคาร ${b} · ชั้น ${no}`,note,rooms:rooms.map(n=>({n,c:n==="ห้องเวชระเบียน"?1:0})),rows:depts.map(d=>({n:d[0],c:d[1]})).concat(rest?[{n:"แผนกอื่น",c:rest,link:1}]:[])});
+const G=[
+ fl("111",1,"",R111,[["วิทยาศาสตร์การแพทย์",25],["ทะเบียน",11],["แผนงานและการพยาบาล",6],["เทคโนโลยีสารสนเทศ",3],["อาชีวอนามัย",2],["บริหาร",2]],1),
+ fl("115",3,"Server Room + IT",[],[["เทคโนโลยีสารสนเทศ",38],["การตลาด",30],["ประมวลผลและวิเคราะห์ข้อมูล",13],["บัญชีและการเงิน",12],["ควบคุมและประกันคุณภาพ",5],["บริหาร",5]],18),
+ fl("115",4,"",[],[["ประมวลผลและวิเคราะห์ข้อมูล",31],["ส่งเสริมสุขภาพ",27],["เทคโนโลยีสารสนเทศ",15],["รังสีวิทยา",11],["ควบคุมและประกันคุณภาพ",3],["แผนงาน",1]],2),
+ fl("111",2,"",[],[["วิทยาศาสตร์การแพทย์",9],["เทคโนโลยีสารสนเทศ",5],["อาชีวอนามัย",3],["รังสีวิทยา",3],["บริหาร",2],["ส่งเสริมสุขภาพ",2]],7),
+ fl("115",1,"ห้อง Control CCTV + NVR",[],[["เทคโนโลยีสารสนเทศ",6],["ฝึกอบรมและกิจกรรมพิเศษ",5],["อาชีวอนามัย",2]],0),
+ fl("115",5,"",[],[["เทคโนโลยีสารสนเทศ",6],["การตลาด",1]],0),
+ fl("123",1,"",[],[["เทคโนโลยีสารสนเทศ",4],["หน่วยแพทย์",2]],0),
+ fl("123",2,"",[],[["เทคโนโลยีสารสนเทศ",4],["บริหาร",1]],0),
+ fl("115",2,"",[],[["เทคโนโลยีสารสนเทศ",4]],0),
+ {id:"bld",t:"list",f:"bld",name:"บอกอาคาร แต่ไม่บอกชั้น",st:"ต้องเลือกชั้นเองทีละเครื่อง",rows:[{n:"อาคาร 115",c:27},{n:"อาคาร 111",c:12},{n:"อาคาร 123",c:7}]},
+ {id:"unk",t:"list",f:"unk",name:"ช่องสถานที่เดิมไม่บอกห้อง",st:"ต้องไล่ทีละเครื่อง",rows:[{n:"ช่องสถานที่ว่าง หรือ N/A",c:234},{n:"หน้างาน / ออกหน่วย",c:148},{n:"ข้อความอื่น เช่น IT · คลัง IT · ชื่อคน",c:44}]},
+ {id:"br",t:"list",f:"br",name:"สาขาอื่น",st:"ยังไม่มีผังชั้น",rows:[{n:"คลินิกลาดกระบัง",c:31},{n:"คลินิกสาขานวนคร",c:18},{n:"คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์",c:12},{n:"คลินิกโรจนะ",c:7},{n:"โรงเรียนซีเมดการบริบาล",c:2}]},
+];
+let filter="all",open=new Set(["111/1"]),pick={},err={},fresh="",asAll=false;
+const sum=g=>g.rows.reduce((a,r)=>a+(r.done?0:r.c),0);
+const kind=g=>g.t==="list"?g.f:(g.rooms.length?"rdy":"need");
+const left=()=>G.reduce((a,g)=>a+sum(g),0);
+const FL=[["all","ทั้งหมด"],["rdy","พร้อมระบุ"],["need","ต้องเพิ่มห้องก่อน"],["bld","ไม่บอกชั้น"],["unk","ไม่บอกห้อง"],["br","สาขาอื่น"]];
+
+function render(){
+ const keep=document.activeElement&&document.activeElement.id;
+ const L=left(),done=TOTAL-L;
+ $("left").textContent=L;
+ $("prog").innerHTML=`<span><b>ระบุแล้ว ${done}</b> จาก ${TOTAL} เครื่อง</span><i style="--p:${(done/TOTAL*100).toFixed(2)}%" role="img" aria-label="ระบุห้องแล้ว ${done} จาก ${TOTAL} เครื่อง"></i>`;
+ $("flt").innerHTML=FL.map(([k,l])=>{const n=k==="all"?L:G.filter(g=>kind(g)===k).reduce((a,g)=>a+sum(g),0);return `<button type="button" class="nxrm-fb" data-fl="${k}" aria-pressed="${filter===k}">${l}<em>${n}</em></button>`}).join("");
+ const list=G.filter(g=>filter==="all"||kind(g)===filter).sort((a,b)=>(kind(a)==="rdy"?0:kind(a)==="need"?1:2)-(kind(b)==="rdy"?0:kind(b)==="need"?1:2));
+ $("q").innerHTML=list.length?list.map(group).join(""):`<p class="nxrm-empty">ไม่มีกองในกลุ่มนี้</p>`;
+ aside();
+ if(keep&&$(keep))$(keep).focus();
+}
+function group(g){
+ const k=kind(g),on=open.has(g.id),n=sum(g);
+ const st=g.t==="list"?`<span class="nxrm-st">${g.st}</span>`:k==="rdy"?`<span class="nxrm-st ok">พร้อมระบุ · ${g.rooms.length} ห้อง</span>`:`<span class="nxrm-st wn">ต้องเพิ่มห้องก่อน</span>`;
+ return `<div class="nxrm-g"><h2><button type="button" class="nxrm-gh" data-g="${g.id}" aria-expanded="${on}" aria-controls="b-${g.id}">${CHEV}<span class="nxrm-gn"><b>${g.name}${g.note?" · "+g.note:""}</b>${st}</span><span class="nxrm-gc"><b>${n}</b>เครื่อง</span></button></h2>${on?`<div class="nxrm-gb" id="b-${g.id}">${g.t==="floor"?floorBody(g):`<div class="nxrm-rows">${g.rows.map(r=>`<div class="nxrm-row"><b>${esc(r.n)}</b><em><b>${r.c}</b>เครื่อง</em><span class="nxrm-wide"><a class="nxrm-lk" href="#">เปิดรายการ ${r.c} เครื่อง</a></span></div>`).join("")}</div>`}</div>`:""}</div>`;
+}
+function floorBody(g){
+ const has=g.rooms.length>0,e=err[g.id];
+ const add=`<div class="nxrm-add"><label for="add-${g.id}">${has?"เพิ่มห้องของชั้นนี้":"ชั้นนี้ยังไม่มีห้อง พิมพ์ชื่อห้องเพื่อเริ่มระบุ"}</label><div class="nxrm-addr"><input class="nxrm-in" id="add-${g.id}" data-add="${g.id}" placeholder="เช่น ห้องการตลาด" autocomplete="off" aria-invalid="${!!e}"><button type="button" class="nxrm-lk" data-addgo="${g.id}">เพิ่มห้อง</button></div>${e?`<span class="nxrm-err">${e}</span>`:""}</div>`;
+ const chips=has&&g.rooms.length<=8?`<div class="nxrm-chips" aria-label="ห้องของชั้นนี้">${g.rooms.map(r=>`<span>${esc(r.n)}</span>`).join("")}</div>`:"";
+ const rows=`<div class="nxrm-rows">${g.rows.map((r,i)=>{
+  const key=g.id+"#"+i;
+  if(r.done)return `<div class="nxrm-row done"><b>${esc(r.n)}</b><em><b>${r.c}</b>เครื่อง</em><span class="nxrm-donet">ระบุแล้วที่ ${esc(r.done)}</span></div>`;
+  if(r.link)return `<div class="nxrm-row"><b>${esc(r.n)}</b><em><b>${r.c}</b>เครื่อง</em><span class="nxrm-wide"><a class="nxrm-lk" href="#">เปิดรายการ ${r.c} เครื่อง</a></span></div>`;
+  if(!has)return `<div class="nxrm-row"><b>${esc(r.n)}</b><em><b>${r.c}</b>เครื่อง</em><span class="nxrm-wide"><span class="nxrm-hint">รอห้อง</span></span></div>`;
+  const p=pick[key]??"";
+  return `<div class="nxrm-row"><b>${esc(r.n)}</b><em><b>${r.c}</b>เครื่อง</em><select class="nxrm-in" id="s-${key}" data-pick="${key}" aria-label="ห้องของแผนก${esc(r.n)}"><option value="">เลือกห้อง</option>${g.rooms.map((x,j)=>`<option value="${j}"${String(j)===p?" selected":""}>${esc(x.n)}</option>`).join("")}</select><button type="button" class="nxrm-do${p!==""?" rdy":""}" id="d-${key}" data-do="${key}">ระบุ ${r.c} เครื่อง</button>${err[key]?`<span class="nxrm-err" style="grid-column:1/-1;text-align:right">${err[key]}</span>`:""}</div>`}).join("")}</div>`;
+ return (has?"":add)+chips+rows+(has?add:"");
+}
+function aside(){
+ const all=G.filter(g=>g.t==="floor").flatMap(g=>g.rooms.map(r=>({...r,place:g.name})));
+ const used=all.filter(r=>r.c).sort((a,b)=>b.c-a.c),show=asAll?all:used;
+ $("as").innerHTML=`<div class="nxrm-ash"><h2>ห้อง · กดเพื่อเปิดใบตรวจนับ</h2></div><div class="nx-seg" role="group" aria-label="ห้องที่แสดง"><button type="button" data-as="0" aria-pressed="${!asAll}">มีเครื่องแล้ว ${used.length}</button><button type="button" data-as="1" aria-pressed="${asAll}">ทั้งหมด ${all.length}</button></div><div class="nxrm-rl">${show.map(r=>`<a class="nxrm-rm${r.c?"":" z"}${fresh===r.place+r.n?" new":""}" href="#"><b>${esc(r.n)}</b><small>${r.place}</small><em>${r.c?`<b>${r.c}</b>เครื่อง`:"ยังไม่มีเครื่อง"}</em></a>`).join("")}</div>`;
+}
+render();
+
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-fl],[data-g],[data-addgo],[data-do],[data-as],a[href='#']");if(!t)return;
+ if(t.matches("a"))return e.preventDefault();
+ if(t.dataset.fl){filter=t.dataset.fl}
+ else if(t.dataset.g){const id=t.dataset.g;open.has(id)?open.delete(id):open.add(id)}
+ else if(t.dataset.as){asAll=t.dataset.as==="1"}
+ else if(t.dataset.addgo){const g=G.find(x=>x.id===t.dataset.addgo),v=$("add-"+g.id).value.trim();
+  if(!v)err[g.id]="กรอกชื่อห้องก่อน";else if(g.rooms.some(r=>r.n.toLowerCase()===v.toLowerCase()))err[g.id]=`มีห้องชื่อ "${v}" อยู่แล้วในชั้นนี้`;else{g.rooms.push({n:v,c:0});err[g.id]=""}}
+ else if(t.dataset.do){const key=t.dataset.do,[gid,i]=key.split("#"),g=G.find(x=>x.id===gid),r=g.rows[+i],p=pick[key];
+  if(p==null||p===""){err[key]="เลือกห้องก่อน"}else{const rm=g.rooms[+p];rm.c+=r.c;r.done=rm.n;err[key]="";fresh=g.name+rm.n}}
+ render();fresh="";
+});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.pick){pick[t.dataset.pick]=t.value;err[t.dataset.pick]="";render()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.add){document.querySelector(`[data-addgo="${e.target.dataset.add}"]`).click()}});
+
+const mode=d=>{R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)};
+$("m-light").onclick=()=>mode(false);$("m-dark").onclick=()=>mode(true);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+if(new URLSearchParams(location.search).get("frame"))$("fr").click();
+mode(!new URLSearchParams(location.search).get("light"));
+// ใน mockup เปิดกองที่ใหญ่สุดของ "ต้องเพิ่มห้องก่อน" ไว้ด้วย เพื่อให้เห็นช่องเพิ่มห้องทันที
+open.add("115/3");render();
+</script>
