@@ -23,11 +23,14 @@ export type LocationClue =
   | { kind: "other" }
   | { kind: "none" };
 
-/** อ่านช่องสถานที่เดิม เช่น "อาคาร 115 ชั้น 3" → อาคาร 115 ชั้น 3 · "หน้างาน" → เครื่องที่ไม่อยู่ประจำห้อง */
+/**
+ * อ่านช่องสถานที่เดิม เช่น "อาคาร 115 ชั้น 3" → อาคาร 115 ชั้น 3 · "หน้างาน" → เครื่องที่ไม่อยู่ประจำห้อง
+ * ชั้นเขียนได้ทั้ง "ชั้น 3" และ "FL3" (มีจริงในข้อมูล เช่น "อาคาร 115 FL3(Auto)" — ผู้ใช้ยืนยัน 2569-10-07)
+ */
 export function parseLocationClue(location: string | null | undefined): LocationClue {
   const loc = (location ?? "").trim();
   if (!loc || loc === "-" || /^n\/?a$/i.test(loc)) return { kind: "none" };
-  const floor = loc.match(/อาคาร\s*(\d+)\s*ชั้น\s*(\d+)/);
+  const floor = loc.match(/อาคาร\s*(\d+)\s*(?:ชั้น|FL\.?)\s*(\d+)/i);
   if (floor) return { kind: "floor", building: floor[1], floorNo: Number(floor[2]) };
   const building = loc.match(/อาคาร\s*(\d+)/);
   if (building) return { kind: "building", building: building[1] };

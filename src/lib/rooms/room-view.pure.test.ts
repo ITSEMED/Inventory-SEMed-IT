@@ -23,6 +23,11 @@ describe("parseLocationClue", () => {
     assert.deepEqual(parseLocationClue("อาคาร 115 ชั้น 3"), { kind: "floor", building: "115", floorNo: 3 });
     assert.deepEqual(parseLocationClue(" อาคาร115ชั้น4 ห้องบัญชี "), { kind: "floor", building: "115", floorNo: 4 });
   });
+  it("ชั้นที่เขียนแบบ FL", () => {
+    assert.deepEqual(parseLocationClue("อาคาร 115 FL3"), { kind: "floor", building: "115", floorNo: 3 });
+    assert.deepEqual(parseLocationClue("อาคาร 115 FL3(Auto)"), { kind: "floor", building: "115", floorNo: 3 });
+    assert.deepEqual(parseLocationClue("อาคาร 115 fl.1"), { kind: "floor", building: "115", floorNo: 1 });
+  });
   it("บอกแค่อาคาร", () => {
     assert.deepEqual(parseLocationClue("อาคาร 111 LAB"), { kind: "building", building: "111" });
   });
