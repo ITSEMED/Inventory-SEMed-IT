@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
 <script>document.documentElement.classList.add("dark");</script>
 <style>
-/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 7: ไอคอนชุดใหม่เส้นบางในวงแหวน · โมดูลกระจายห่างขึ้น · ของรอบ 5–6 ครบ)
+/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 8: ฟอร์มครบทุกสถานะของหน้าจริง · แผ่นฟอร์มมีแสงวิ่งรอบขอบ จุดเชื่อมกับโครงข่าย และคำทัก)
    หน้านี้ต่อจากหน้าเลือกระบบ: ผู้ใช้เพิ่งกดบาน Nexus เข้ามา จึงใช้ฉากเดียวกับในบานนั้น ขยายเต็มจอ
      - ซ้าย  = แผนที่โมดูลกับเส้นแสงชุดเดียวกับบาน Nexus + ชื่อระบบตัวใหญ่บาง
      - ขวา   = แผ่นกระจกถือฟอร์ม (ฟอร์มคือพระเอกของหน้า ปุ่มสีทึบมีปุ่มเดียวคือ "เข้าสู่ระบบ")
@@ -86,7 +86,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlg-in input { width: 100%; height: 52px; padding: 0 48px 0 46px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 16px; caret-color: var(--nx-text); transition: border-color .2s, background .2s; }
 .nxlg-in input::placeholder { color: var(--nx-muted); }
 .nxlg-in input:hover { background: rgb(var(--nx-w) / 0.06); }
-.nxlg-in input:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 16px; border-color: transparent; }
+.nxlg-in input:focus-visible { outline: none; border-color: rgb(var(--nx-w) / 0.8); background: rgb(var(--nx-w) / 0.07); box-shadow: 0 0 0 4px rgb(var(--nx-w) / 0.08), 0 0 26px rgb(200 212 235 / 0.12); }
 .nxlg-in input[aria-invalid="true"] { border-color: var(--nx-crit); }
 .nxlg .nxlg-eye { position: absolute; right: 6px; top: 4px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--nx-muted); }
 .nxlg .nxlg-eye:hover { color: var(--nx-text); }
@@ -98,6 +98,25 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlg .nxlg-go:active { transform: translateY(1px) scale(.99); }
 .nxlg-go svg { transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
 .nxlg-go:hover svg { transform: translateX(4px); }
+/* กล่องแจ้งของทั้งฟอร์ม (เหนือปุ่ม): เหลือง = แจ้งข่าว (เซสชันหมดเวลา / ตั้งรหัสใหม่แล้ว / ส่งลิงก์รีเซ็ตแล้ว) · แดง = ผิดพลาดรวม */
+.nxlg .nxlg-alert { --tone: var(--nx-warn); display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); background: color-mix(in srgb, var(--tone) 10%, transparent); color: var(--nx-text); font-size: 14px; }
+.nxlg .nxlg-alert[data-tone="error"] { --tone: var(--nx-crit); }
+.nxlg .nxlg-alert[hidden] { display: none; }
+.nxlg-alert svg { flex: none; margin-top: 3px; color: var(--tone); }
+/* ── ตกแต่งแผ่นฟอร์ม ──
+   1) แสงวิ่งรอบขอบแผ่นช้า ๆ (เร็วขึ้นตอนกำลังตรวจและตอนผ่าน)
+   2) จุดเชื่อมที่ขอบซ้ายของแผ่น มีเส้นจากชิปกลางต่อเข้ามา = ฟอร์มนี้คือทางเข้าสู่โครงข่าย
+   3) ช่องกรอกตอนโฟกัส: ขอบสว่าง มีวงแสงจางรอบช่อง ไอคอนหน้าช่องสว่างขึ้น
+   4) คำทักตามช่วงเวลาเหนือหัวข้อ (แบบเดียวกับหน้าเลือกระบบ) */
+@property --nxlg-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.nxlg-edge { position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: .65; background: conic-gradient(from var(--nxlg-ang), transparent 0 76%, rgb(255 255 255 / .8) 90%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: nxlg-edge 11s linear infinite; transition: opacity .4s; }
+@keyframes nxlg-edge { to { --nxlg-ang: 360deg; } }
+.nxlg.busy .nxlg-edge, .nxlg.ok .nxlg-edge { opacity: 1; animation-duration: 2.4s; }
+.nxlg-port { display: none; }
+.nxlg .nxlg-hi { color: var(--nx-soft); font-size: 15px; margin-bottom: 2px; }
+.nxlg-in:focus-within > svg { color: var(--nx-text); }
+.nxlg-in > svg { transition: color .2s; }
+.nxlg.ok .nxlg-card { border-color: rgb(var(--nx-w) / 0.34); }
 .nxlg-or { display: flex; align-items: center; gap: 14px; color: var(--nx-muted); font-size: 13px; }
 .nxlg-or::before, .nxlg-or::after { content: ""; flex: 1; height: 1px; background: var(--nx-line); }
 .nxlg-ms { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); text-decoration: none; font-size: 15px; font-weight: 500; transition: background .2s; }
@@ -120,6 +139,10 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   .nxlg-side { grid-column: 2; grid-row: 1 / span 2; padding: 24px 24px 24px 0; display: grid; }
   .nxlg .nxlg-card { padding: clamp(26px, 2.3vw, 36px); justify-content: center; gap: 26px; }
   .nxlg-back { position: absolute; top: clamp(28px, 2.6vw, 40px); left: clamp(28px, 2.6vw, 40px); }
+  .nxlg-port { display: block; position: absolute; left: -17px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.55); background: radial-gradient(circle at 34% 26%, #23262c, #0c0d10 72%); box-shadow: 0 0 0 5px rgb(6 7 9 / 0.6); transition: border-color .4s, box-shadow .4s; }
+  .nxlg-port::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--nx-text); opacity: .7; transition: opacity .4s, box-shadow .4s; }
+  .nxlg.awake .nxlg-port, .nxlg.ok .nxlg-port { border-color: #fff; }
+  .nxlg.awake .nxlg-port::after, .nxlg.ok .nxlg-port::after { opacity: 1; box-shadow: 0 0 16px rgb(200 212 235 / 0.9); }
   .nxlg-org { position: absolute; left: 0; right: 0; bottom: clamp(24px, 2.4vw, 34px); margin: 0; }
   .nxlg .nxlg-card h1 { font-size: 36px; }
   .mk { left: auto; right: 40px; bottom: auto; top: 0; }
@@ -173,7 +196,10 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   <div class="nxlg-side">
     <main class="nx-card nxlg-card">
       <a class="nxlg-back" href="#home" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>หน้าหลัก</a>
+      <i class="nxlg-edge" aria-hidden="true"></i>
+      <i class="nxlg-port" aria-hidden="true"></i>
       <div>
+        <p class="nxlg-hi" id="nxlg-greet">สวัสดี</p>
         <h1>เข้าสู่ระบบ</h1>
         <p>สำหรับเจ้าหน้าที่แผนกสารสนเทศเท่านั้น</p>
       </div>
@@ -182,19 +208,20 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
           <div><label for="nxlg-email">อีเมล</label></div>
           <div class="nxlg-in">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-            <input id="nxlg-email" type="email" autocomplete="username" placeholder="name@semed.co.th">
+            <input id="nxlg-email" type="email" autocomplete="username" placeholder="name@semed.co.th" aria-describedby="nxlg-err-email">
           </div>
+          <p class="nxlg-err" id="nxlg-err-email" role="alert" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.6M12 15.8v.1"/></svg><span></span></p>
         </div>
         <div class="nxlg-fld">
           <div><label for="nxlg-pass">รหัสผ่าน</label><button type="button" class="nxlg-link">ลืมรหัสผ่าน?</button></div>
           <div class="nxlg-in">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
-            <input id="nxlg-pass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" aria-describedby="nxlg-err">
+            <input id="nxlg-pass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน">
             <button type="button" class="nxlg-eye" id="nxlg-eye" aria-label="แสดงรหัสผ่าน"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
           <p class="nxlg-caps" id="nxlg-caps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 13h4v4h8v-4h4z"/><path d="M8 21h8"/></svg><span>เปิด Caps Lock อยู่</span></p>
-          <p class="nxlg-err" id="nxlg-err" role="alert" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>อีเมลหรือรหัสผ่านไม่ถูกต้อง (ข้อความตัวอย่าง)</span></p>
         </div>
+        <div class="nxlg-alert" id="nxlg-alert" data-tone="warn" role="status" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.6M12 15.8v.1"/></svg><span></span></div>
         <button type="submit" class="nxlg-go">เข้าสู่ระบบ<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
         <div class="nxlg-or">หรือ</div>
         <a class="nxlg-ms" href="#sso" data-mock><svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="0" y="0" width="10" height="10" fill="#f25022"/><rect x="11" y="0" width="10" height="10" fill="#7fba00"/><rect x="0" y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>เข้าสู่ระบบด้วย Microsoft 365</a>
@@ -203,7 +230,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     </main>
   </div>
 
-  <button type="button" class="nx-chip mk" id="mk-err">mockup: ดูตัวอย่างข้อความผิดพลาด</button>
+  <button type="button" class="nx-chip mk" id="mk-err">mockup: สถานะ ปกติ (กดเพื่อสลับ)</button>
 </div>
 
 <script>
@@ -216,6 +243,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, TAU = Math.PI * 2, TAIL = 70, seed = 11;
   var HUB = [50,50], PRIM = [[27,31],[72,29],[80,63],[58,81]], SEC = [[6,19,0],[5,49,0],[33,12,0],[57,12,1],[94,15,1],[96,42,2],[96,78,2],[81,92,3]];
   var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], outs = [], stars = [], web2 = [], R = 0, on = false;
+  var success = false, dock = null, port = root.querySelector(".nxlg-port");
   var hov = null, wake = 0, wakeT = 0, bursts = [], ox = 0, oy = 0, tox = 0, toy = 0, orb = 0, last = 0, t0 = performance.now();
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function mk(pts, i) {
@@ -255,6 +283,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     /* ใยชั้นนอกสุด: เชื่อมจุดปลายชั้นแรกเข้าหากันรอบหน้า · จุดดาว: สุ่มครั้งเดียว ตำแหน่งเป็นสัดส่วนของหน้า */
     web2 = dust.filter(function (d) { return !d.far; }).map(function (d) { return d.to; }).sort(function (a, b) { return Math.atan2(a[1] - hub[1], a[0] - hub[0]) - Math.atan2(b[1] - hub[1], b[0] - hub[0]); });
     if (!stars.length) for (i = 0; i < 170; i++) stars.push({ x: rnd(), y: rnd(), z: 0.25 + rnd() * 0.75, ph: rnd() * 6.3 });
+    /* จุดเชื่อมที่ขอบซ้ายของแผ่นฟอร์ม (มีเฉพาะจอกว้าง) */
+    var pr = port.getBoundingClientRect(); dock = on && pr.width ? [pr.left + pr.width / 2 - rr.left, pr.top + pr.height / 2 - rr.top] : null;
     /* ทางเดินของสัญญาณ: โมดูลย่อย → โมดูลหลัก → ชิป */
     SEC.forEach(function (q, k) { if (on) { flows.push(mk([Q[k], P[q[2]], hub], k)); outs.push(mk([hub, P[q[2]], Q[k]], k)); } });
   }
@@ -283,8 +313,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
      ผู้ใช้ที่ตั้งลดการเคลื่อนไหว: ไม่มีข้อ 1, 4, 5, 6 และไม่มีสัญญาณวิ่ง */
   var ndEls = [].slice.call(map.querySelectorAll(".nxlg-nd")), NS = SEC.length;
   function related(k, j) { if (k === j) return true; if (k < NS) return j === NS + SEC[k][2]; return j < NS && SEC[j][2] === k - NS; }
-  function litSec(i) { return hov !== null && (hov === i || (hov >= NS && SEC[i][2] === hov - NS)); }
-  function litPrim(i) { return hov !== null && (hov === NS + i || (hov < NS && SEC[hov][2] === i)); }
+  function litSec(i) { return success || hov !== null && (hov === i || (hov >= NS && SEC[i][2] === hov - NS)); }
+  function litPrim(i) { return success || hov !== null && (hov === NS + i || (hov < NS && SEC[hov][2] === i)); }
   function setHov(k) {
     hov = k; map.classList.toggle("hov", k !== null);
     ndEls.forEach(function (el, j) { el.classList.toggle("on", k !== null && related(k, j)); });
@@ -303,7 +333,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
     wake += (wakeT - wake) * 0.06; ox += (tox - ox) * 0.06; oy += (toy - oy) * 0.06; orb += dt * (1 + wake * 2.2);
     map.style.transform = "translate(" + ox.toFixed(2) + "px," + oy.toFixed(2) + "px)";
-    var boost = 1 + wake * 0.7, some = hov !== null;
+    var boost = 1 + wake * 0.7, some = hov !== null && !success;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round";
     /* จุดดาว: ลึกไม่เท่ากัน กะพริบเบา ๆ ลอยขึ้นช้า ๆ และเลื่อนสวนเมาส์ตามความลึก */
     for (i = 0; i < stars.length; i++) {
@@ -349,6 +379,14 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
       }
     }
     c.restore();
+    /* เส้นจากชิปกลางเข้าจุดเชื่อมของแผ่นฟอร์ม: ปกติมีสัญญาณวิ่งออกเป็นระยะ · ตอนผ่านสว่างค้างและวิ่งถี่ */
+    if (dock && p > 0.5) {
+      var h2 = [hub[0] + ox, hub[1] + oy], mid = [dock[0] - 70, dock[1]], da = Math.hypot(mid[0] - h2[0], mid[1] - h2[1]), db = Math.hypot(dock[0] - mid[0], dock[1] - mid[1]);
+      var ua = (success ? 0.85 : 0.2 + wake * 0.25) * sg(p, 0.5, 1);
+      ln(h2, mid, ua, success ? 1.6 : 1); ln(mid, dock, ua, success ? 1.6 : 1);
+      c.fillStyle = "rgba(255,255,255," + Math.min(1, ua + 0.2).toFixed(3) + ")"; c.beginPath(); c.arc(mid[0], mid[1], 2, 0, TAU); c.fill();
+      if (!reduce && p >= 1) pulse({ pts: [h2, mid, dock], cum: [0, da, da + db], total: da + db }, (t * (success ? 460 : 150 + wake * 120)) % (da + db + TAIL + (success ? 50 : 700 - wake * 450)), success ? 1 : 0.75);
+    }
     if (!reduce) requestAnimationFrame(draw);
   }
   build();
@@ -358,8 +396,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   /* ฟอร์มคุยกับโครงข่าย */
   var fields = [document.getElementById("nxlg-email"), document.getElementById("nxlg-pass")];
   fields.forEach(function (el) {
-    el.addEventListener("focus", function () { wakeT = 1; map.classList.add("awake"); });
-    el.addEventListener("blur", function () { setTimeout(function () { if (fields.indexOf(document.activeElement) < 0) { wakeT = 0; map.classList.remove("awake"); } }, 0); });
+    el.addEventListener("focus", function () { wakeT = 1; map.classList.add("awake"); root.classList.add("awake"); });
+    el.addEventListener("blur", function () { setTimeout(function () { if (fields.indexOf(document.activeElement) < 0) { wakeT = success ? 1 : 0; map.classList.toggle("awake", success); root.classList.remove("awake"); } }, 0); });
     el.addEventListener("input", function () { if (!reduce && outs.length && bursts.length < 14) bursts.push({ p: outs[Math.floor(Math.random() * outs.length)], t0: performance.now(), dur: 620 }); });
   });
   root.addEventListener("pointermove", function (e) {
@@ -373,20 +411,43 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     card.style.setProperty("--mx", (e.clientX - r.left) + "px"); card.style.setProperty("--my", (e.clientY - r.top) + "px");
   });
 
-  /* ของ mockup: ปุ่มดูรหัส ตัวอย่างข้อผิดพลาด และลิงก์ที่ไม่พาไปไหน */
-  var pass = document.getElementById("nxlg-pass"), eye = document.getElementById("nxlg-eye"), err = document.getElementById("nxlg-err"), mkb = document.getElementById("mk-err");
-  eye.addEventListener("click", function () { var show = pass.type === "password"; pass.type = show ? "text" : "password"; eye.setAttribute("aria-label", show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"); });
-  function setErr(on) { err.hidden = !on; pass.setAttribute("aria-invalid", on ? "true" : "false"); mkb.textContent = on ? "mockup: ซ่อนข้อความผิดพลาด" : "mockup: ดูตัวอย่างข้อความผิดพลาด"; }
-  mkb.addEventListener("click", function () { setErr(err.hidden); });
-  var go = root.querySelector(".nxlg-go"), goText = go.firstChild, caps = document.getElementById("nxlg-caps");
-  document.getElementById("nxlg-form").addEventListener("submit", function (e) {
-    e.preventDefault(); setErr(false);
-    if (!reduce) flows.forEach(function (f, k) { bursts.push({ p: f, t0: performance.now() + k * 45, dur: 850 }); });
-    go.classList.add("busy"); goText.textContent = "กำลังตรวจสอบ…";
-    setTimeout(function () { go.classList.remove("busy"); goText.textContent = "เข้าสู่ระบบ"; setErr(true); }, 1500);
-  });
+  /* ── ฟอร์ม: สถานะทั้งหมดของหน้าจริง (ข้อความเดียวกับ login-client.tsx) ──
+     field  = ผิดที่ช่องอีเมล (ตรวจฝั่งเบราว์เซอร์ก่อนส่ง) → ข้อความอยู่ใต้ช่อง
+     error  = ผิดพลาดรวมจากเซิร์ฟเวอร์ / Microsoft 365 → กล่องแดงเหนือปุ่ม
+     notice = แจ้งข่าว → กล่องเหลืองเหนือปุ่ม
+     busy   = กำลังตรวจ · ok = ผ่านแล้ว กำลังพาเข้า Dashboard (โครงข่ายสว่างทั้งหมด) */
+  var email = fields[0], pass = fields[1], eye = document.getElementById("nxlg-eye"), caps = document.getElementById("nxlg-caps");
+  var go = root.querySelector(".nxlg-go"), goText = go.firstChild, alertEl = document.getElementById("nxlg-alert"), errEmail = document.getElementById("nxlg-err-email"), mkb = document.getElementById("mk-err");
+  var hNow = +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Bangkok" }).format(new Date()) % 24;
+  document.getElementById("nxlg-greet").textContent = hNow >= 5 && hNow < 12 ? "อรุณสวัสดิ์" : hNow >= 12 && hNow < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
+  function burstIn() { if (!reduce) flows.forEach(function (f, k) { bursts.push({ p: f, t0: performance.now() + k * 45, dur: 850 }); }); }
+  function show(state, msg) {
+    var box = state === "notice" || state === "error";
+    alertEl.hidden = !box; alertEl.dataset.tone = state === "error" ? "error" : "warn"; alertEl.setAttribute("role", state === "error" ? "alert" : "status"); alertEl.lastElementChild.textContent = box ? msg : "";
+    errEmail.hidden = state !== "field"; errEmail.lastElementChild.textContent = state === "field" ? msg : ""; email.setAttribute("aria-invalid", state === "field" ? "true" : "false");
+    success = state === "ok"; root.classList.toggle("ok", success); root.classList.toggle("busy", state === "busy");
+    go.classList.toggle("busy", state === "busy" || success); goText.textContent = state === "busy" ? "กำลังตรวจสอบ…" : success ? "กำลังเข้าสู่ Nexus…" : "เข้าสู่ระบบ";
+    var focused = fields.indexOf(document.activeElement) >= 0; wakeT = success || focused ? 1 : 0; map.classList.toggle("awake", success || focused);
+    if (reduce) draw(performance.now());
+  }
+  eye.addEventListener("click", function () { var sh = pass.type === "password"; pass.type = sh ? "text" : "password"; eye.setAttribute("aria-label", sh ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"); });
   ["keydown", "keyup"].forEach(function (ev) { pass.addEventListener(ev, function (e) { if (e.getModifierState) caps.hidden = !e.getModifierState("CapsLock"); }); });
   pass.addEventListener("blur", function () { caps.hidden = true; });
+  document.getElementById("nxlg-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var em = email.value.trim();
+    if (!em || !pass.value) { show("field", "กรุณากรอกอีเมลและรหัสผ่าน"); email.focus(); return; }
+    if (!/^\S+@\S+\.\S+$/.test(em)) { show("field", "รูปแบบอีเมลไม่ถูกต้อง"); email.focus(); return; }
+    show("busy"); burstIn();
+    setTimeout(function () { show("ok"); burstIn(); setTimeout(function () { show(""); }, 3600); }, 1300);
+  });
+  root.querySelector(".nxlg-link").addEventListener("click", function () {
+    if (!email.value.trim()) { show("field", "กรอกอีเมลก่อน แล้วกด “ลืมรหัสผ่าน?”"); email.focus(); return; }
+    show("notice", "ถ้าอีเมลนี้มีอยู่ในระบบ จะได้รับลิงก์รีเซ็ตรหัส — เช็คอีเมล (รวมสแปม)");
+  });
+  /* ของ mockup เท่านั้น: ปุ่มสลับดูสถานะ */
+  var DEMO = [["", "", "ปกติ"], ["notice", "เซสชันหมดเวลา กรุณาเข้าสู่ระบบใหม่", "แจ้งข่าว"], ["error", "อีเมลหรือรหัสผ่านไม่ถูกต้อง", "ผิดพลาดรวม"], ["field", "รูปแบบอีเมลไม่ถูกต้อง", "ผิดที่ช่องอีเมล"], ["busy", "", "กำลังตรวจ"], ["ok", "", "ผ่านแล้ว"]], di = 0;
+  mkb.addEventListener("click", function () { di = (di + 1) % DEMO.length; show(DEMO[di][0], DEMO[di][1]); mkb.textContent = "mockup: สถานะ " + DEMO[di][2] + " (กดเพื่อสลับ)"; if (DEMO[di][0] === "ok" || DEMO[di][0] === "busy") burstIn(); });
   document.querySelectorAll("[data-mock]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
 })();
 </script>
