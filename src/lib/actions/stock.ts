@@ -132,6 +132,10 @@ export async function createStockItem(input: {
       }
       return created;
     });
+    await logAudit({
+      entity: "stock_item", entityId: item.id, entityRef: item.name, action: "create", byEmail: email,
+      summary: `เพิ่มรายการคลัง ${item.name}${item.onHand > 0 ? ` (ยอดยกมา ${item.onHand} ${item.unit})` : ""}`,
+    });
     revalidateStock();
     revalidateStockLookups();
     return { ok: true, id: item.id };
@@ -146,11 +150,12 @@ export async function updateStockItem(input: {
   data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; categoryId?: number | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
-    await requireCap("stock:update");
+    const { email } = await requireCap("stock:update");
     if (input.data.name !== undefined && !input.data.name.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     if (input.data.unit != null && /^\d+$/.test(input.data.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
     if (input.data.canConvertToAsset && !input.data.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
-    await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
+    const updated = await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
+    await logAudit({ entity: "stock_item", entityId: input.id, entityRef: updated.name, action: "update", byEmail: email, summary: `แก้ไขรายการคลัง ${updated.name}` });
     revalidateStock(input.id);
     revalidateStockLookups();
     return { ok: true };
