@@ -91,6 +91,14 @@ export function groupCheckState(targets: LabelRow[], selected: ReadonlySet<numbe
   return { state: picked === 0 ? "false" : picked === targets.length ? "true" : "mixed", picked };
 }
 
+/**
+ * บรรทัดใต้รหัสอุปกรณ์บนดวงสติ๊กเกอร์: ชื่อเครื่อง → ไม่มีชื่อใช้ที่ตั้ง → ไม่มีที่ตั้งใช้หมวด
+ * (เดิมเครื่องที่ไม่มีชื่อพิมพ์รหัสซ้ำสองบรรทัด — ผู้ใช้สั่งแก้ 2569-10-07) ใช้ทั้งภาพตัวอย่างบนจอและ PDF
+ */
+export function labelSecondLine(r: Pick<LabelRow, "name" | "location" | "category">): string {
+  return r.name.trim() || r.location.trim() || r.category;
+}
+
 /** ม้วนจริง 80×30 มม. แบ่ง 2 ดวงต่อแถว (pm-label-pdf.tsx) — จำนวนคี่ = แถวสุดท้ายเหลือว่าง 1 ช่อง */
 export function rollOf(count: number): { rows: number; blank: number } {
   return { rows: Math.ceil(count / 2), blank: count % 2 };

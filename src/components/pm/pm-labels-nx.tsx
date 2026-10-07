@@ -12,7 +12,7 @@ import { getOrCreatePmPublicTokens } from "@/lib/actions/pm-labels";
 import { withTimeout } from "@/lib/export/csv";
 import { fitDeviceName } from "@/lib/export/pm-label-layout";
 import {
-  groupCheckState, groupLabelRows, groupTargets, LABEL_FILTERS, LABEL_GROUP_BY, matchLabelFilter, matchLabelSearch, rollOf, selectionMix,
+  groupCheckState, groupLabelRows, groupTargets, LABEL_FILTERS, labelSecondLine, LABEL_GROUP_BY, matchLabelFilter, matchLabelSearch, rollOf, selectionMix,
   type LabelFilter, type LabelGroupBy, type LabelRow,
 } from "@/lib/pm/pm-labels-view.pure";
 import "@/styles/nx-theme.css";
@@ -63,7 +63,7 @@ function SampleLabel({ row }: { row: LabelRow | null }) {
       <SampleQr seed={row.assetId} />
       <div>
         <b>{row.assetId}</b>
-        {fitDeviceName(row.name || row.assetId).map((line, i) => <span key={i}>{line}</span>)}
+        {fitDeviceName(labelSecondLine(row)).map((line, i) => <span key={i}>{line}</span>)}
         <em>สแกนดูประวัติ<br />การตรวจเช็ค</em>
       </div>
     </div>
@@ -118,7 +118,7 @@ export function PmLabelsNx({ rows }: { rows: LabelRow[] }) {
       if (!token) continue; // ออกรหัสไม่สำเร็จ — ข้ามเครื่องนี้ ไม่ทำให้ทั้งชุดพัง
       const url = `${SITE_URL.replace(/\/+$/, "")}/pm/${token}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 480, margin: 2, errorCorrectionLevel: "M" });
-      items.push({ assetId: row.assetId, deviceName: row.name || row.assetId, qrDataUrl });
+      items.push({ assetId: row.assetId, deviceName: labelSecondLine(row), qrDataUrl });
     }
     return items;
   }
