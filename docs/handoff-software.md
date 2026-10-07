@@ -27,7 +27,11 @@
 
 - รายงาน Compliance: ตรรกะอยู่ที่ `lib/software/compliance.pure.ts` มีเทสต์ 8 ข้อ — ข้อตรวจ 3 ข้อ `checkLicense()` (ที่นั่ง · อายุสิทธิ์ · หลักฐาน) ผลรวมของใบ `licenseResult()` สิ่งที่ตรวจพบ `buildFindings()` ใช้ `isExpired`/`isExpiring` ของ `license-view.pure.ts` ไม่คิดซ้ำ · "ไม่ผ่าน" มีได้จากใช้เกินสิทธิ์กับหมดอายุเท่านั้น หลักฐานที่ขาด (ไม่มีสัญญาและคีย์ หรือยังไม่ผูกทะเบียน ISO) และไม่ระบุจำนวนสิทธิ์เป็น "ข้อสังเกต" · รายงานไม่นับใบในถังขยะและใบที่ยกเลิกแล้ว แผนย่อยรวมกับใบแม่ วันที่ออกรายงานคิดฝั่ง server · PDF/CSV สร้างจากข้อมูลชุดเดียวกับหน้าจอ (`NxPdfActions`) · ตัด "มูลค่ารวม License" ออก
 
+- ทะเบียน ISO หน้ารายการ `/software/register` เข้าธีมแล้ว (แบบ A "สมุดทะเบียน" `docs/mockups/software-register-nx-minimal.html` · `components/software/software-register-nx-view.tsx` + `nx-software-register.css` ตัวย่อ `nxsg-` · ตรรกะ `lib/software/register-view.pure.ts` มีเทสต์ 7 ข้อ): สถานะและวันคงเหลือคิดฝั่ง server ด้วย `deriveRegisterStatus()` แล้วส่งมาในแถว · ชนิด `RegisterRow` ย้ายไป `register/register-types.ts` (ลบ `register-table.tsx`) · `RegisterFormDialog` รับ `open`/`onOpenChange` ได้ · พิมพ์ใช้ `printSoftwareRegister(rows)` · ไม่ใช้ `DataTable` แล้ว (ไม่มีซ่อนคอลัมน์/ตัวกรองรายคอลัมน์/สถานะใน URL)
+
 ## ผู้ใช้ตัดสินแล้ว ไม่ต้องถามซ้ำ
+
+- ทะเบียน ISO: ต้องมีส่งออก Excel (ส่งออกตามที่กรองอยู่ ครบทุกช่องของรายการ) · เอาช่องนับ "ยังไม่แนบหลักฐาน" (รายการที่ยังใช้งานและไม่มีไฟล์เอกสารอนุมัติ)
 
 - หน้าตาต้อง "เหมาะกับระบบ license": เล่าเป็นสิทธิ์ที่ซื้อเทียบกับที่ใช้จริง อายุสิทธิ์ และสิ่งที่ยืนยันสิทธิ์ ไม่ใช่แดชบอร์ดค่าใช้จ่าย (แบบ A ที่เป็นแดชบอร์ดถูกปฏิเสธ)
 - แผนกต้องมีทุกใบ ใบที่นับจากเครื่องใช้แผนกของเครื่อง
@@ -37,10 +41,11 @@
 
 ## งานถัดไป
 
-1. `/software/register` + `/software/register/[registrationNo]` — ทะเบียน ISO 82 รายการ: `register/page.tsx` `register-table.tsx` `register-form-dialog.tsx` `register-print.tsx` `register-single-print.tsx` `register-qr.tsx` `register-attachments-panel.tsx`
+1. `/software/register/[registrationNo]` หน้ารายละเอียดของรายการ ยังธีมเดิม ยังไม่มี mockup: `[registrationNo]/page.tsx` `register-detail-header.tsx` `register-status-badge.tsx` `register-single-print.tsx` `register-qr.tsx` `register-attachments-panel.tsx`
 2. หน้าต่าง `software-form-dialog.tsx` `license-keys-dialog.tsx` `register-form-dialog.tsx` ยังไม่ได้ใส่ `NX_DIALOG` (ต้นแบบหน้าต่างฟอร์มยาวของธีม: `components/pm/nx-pm-dialogs.css` ตัวย่อ `nxpw-`)
 3. แถบแท็บ `SoftwareSubnav` ยังเป็นภาษาอังกฤษ ("Software Licenses (SAM)", "Compliance Report") ขณะที่หัวหน้าใช้ "ลิขสิทธิ์ซอฟต์แวร์" — ถามผู้ใช้ไปแล้วตอนส่ง mockup ของ Compliance ผู้ใช้ตอบแค่ "โอเค" จึงคงไว้ตามเดิม
-4. ข้อมูลจริงทั้ง 2 ใบยังไม่ได้ผูกกับรายการในทะเบียน ISO (`SoftwareRegisterEntry.softwareLicenseId`) รายงาน Compliance จึงขึ้นข้อสังเกต 2 ข้อ — เป็นงานข้อมูลของผู้ใช้ ไม่ใช่บั๊ก
+4. ข้อมูลของผู้ใช้ในทะเบียน ISO: 14 รายการวันหมดอายุเลยมา 161–626 วัน (น่าจะต่ออายุแล้วแต่ยังไม่ได้แก้วันที่) และ 6 รายการยังไม่แนบหลักฐาน — ไม่ได้แตะ
+5. ข้อมูลจริงทั้ง 2 ใบยังไม่ได้ผูกกับรายการในทะเบียน ISO (`SoftwareRegisterEntry.softwareLicenseId`) รายงาน Compliance จึงขึ้นข้อสังเกต 2 ข้อ — เป็นงานข้อมูลของผู้ใช้ ไม่ใช่บั๊ก
 
 ## ยังไม่ได้ทดสอบ
 

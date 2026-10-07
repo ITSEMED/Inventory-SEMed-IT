@@ -1,13 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Printer } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { FormSpec, FormTableRow } from "@/lib/export/form-document";
 import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
-import type { RegisterRow } from "./register-table";
+import type { RegisterRow } from "./register-types";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
   const tableRows: FormTableRow[] = rows.map((r) => ({
@@ -49,26 +46,9 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
   };
 }
 
-export function RegisterPrintButton({ rows }: { rows: RegisterRow[] }) {
-  const [busy, setBusy] = useState(false);
-
-  async function handlePrint() {
-    setBusy(true);
-    try {
-      const spec = buildSpec(rows);
-      const { generateFormPdf } = await import("@/lib/export/form-document");
-      const { printPdfBlob } = await import("@/lib/export/csv");
-      const blob = await generateFormPdf(spec);
-      printPdfBlob(blob);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Button variant="outline" disabled={busy || rows.length === 0} onClick={handlePrint}>
-      <Printer className="mr-1 h-4 w-4" />
-      {busy ? "กำลังสร้าง…" : "พิมพ์ทะเบียน"}
-    </Button>
-  );
+/** พิมพ์ทะเบียน FM-IT-14 ของแถวที่ส่งมา (หน้า list ส่งเฉพาะแถวที่กรองอยู่) */
+export async function printSoftwareRegister(rows: RegisterRow[]) {
+  const { generateFormPdf } = await import("@/lib/export/form-document");
+  const { printPdfBlob } = await import("@/lib/export/csv");
+  printPdfBlob(await generateFormPdf(buildSpec(rows)));
 }

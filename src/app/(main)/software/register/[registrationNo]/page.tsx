@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { RegisterFormDialog } from "../register-form-dialog";
-import type { RegisterRow } from "../register-table";
+import type { RegisterRow } from "../register-types";
 import { deriveRegisterStatus, daysToRegisterExpiry } from "@/lib/utils/software-register-status";
 import { RegisterStatusBadge } from "../register-status-badge";
 import { RegisterDetailHeader } from "../register-detail-header";

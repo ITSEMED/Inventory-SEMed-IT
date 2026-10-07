@@ -7,7 +7,7 @@ import type { FormSpec } from "@/lib/export/form-document";
 import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_ENTRY_DOC_META } from "@/lib/utils/software-register-doc-meta";
-import type { RegisterRow } from "./register-table";
+import type { RegisterRow } from "./register-types";
 
 /** ลำดับ/รายการฟิลด์ตรงกับแบบฟอร์มกระดาษจริง FM-IT-12/0 ทุกช่อง — ห้ามสลับลำดับ
  *  (หมายเลขทะเบียน → ชื่อโปรแกรม → รายละเอียดการใช้งาน → ประเภทสิทธิ์การใช้งาน → วันที่ติดตั้ง →

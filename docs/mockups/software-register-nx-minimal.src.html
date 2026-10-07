@@ -1,0 +1,224 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทะเบียนซอฟต์แวร์ ISO nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สมุดทะเบียน" — ออกแบบจากสิ่งที่ทะเบียนซอฟต์แวร์เป็น
+   นี่คือเอกสารควบคุม FM-IT-14 ของ ISO 9001: บัญชีของทุกโปรแกรมที่อนุมัติให้ใช้ในองค์กร ไม่ใช่ทะเบียนสิทธิ์ที่ซื้อ (นั่นคือ /software)
+   งานของคนเปิดหน้านี้: หาว่าโปรแกรมนี้ขึ้นทะเบียนหรือยัง เลขอะไร · ขึ้นทะเบียนโปรแกรมใหม่ · ตามรายการที่เลยวันหมดอายุหรือยังไม่มีหลักฐานอนุมัติ · พิมพ์ทะเบียนให้ผู้ตรวจ
+   ของเฉพาะเรื่องนี้: เลขทะเบียนบอก ภายนอก/ภายใน - หมวด - ปีที่ขึ้นทะเบียน - ลำดับ · ใช้งานบน PC/Cloud/Server · แผนกที่ใช้ · หลักฐานอนุมัติ
+     1. ทะเบียนมีอะไร        → ตัวเลขพระเอก = โปรแกรมที่ใช้งานอยู่ คู่กับองค์ประกอบของทะเบียน (กลุ่มตามเลขทะเบียน + จำนวนที่ขึ้นทะเบียนรายปี) กดแล้วกรอง
+     2. ต้องตามอะไร          → แถบช่องนับที่กดกรองได้: หมดอายุแล้ว · ใกล้หมดอายุ · รอต่ออายุ · ยังไม่แนบหลักฐาน · ยกเลิก
+     3. หา/เปิดรายการ         → ตารางทะเบียน ค้นหา กรองตามที่ใช้งานและแผนก แบ่งหน้า 20 รายการ กดทั้งแถวเปิดรายการ */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+/*__NX_SW__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1560px; margin: 0 auto 18px; }
+.mk-tabs span { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs span.on { color: var(--nx-text); border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+
+/*__NXSG_START__*/
+/* ทะเบียนซอฟต์แวร์ ISO /software/register — ตัวย่อ nxsg- (ใช้คู่กับ nxr-/nxrp-/nxsw-) */
+.nxsg-doc { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; font-size: 14px; color: var(--nx-muted); }
+.nxsg-doc b { font-weight: 500; color: var(--nx-text); font-family: var(--nxsw-mono); font-size: 13.5px; }
+.nxsg-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* องค์ประกอบของทะเบียน: กลุ่มตามเลขทะเบียน + จำนวนที่ขึ้นทะเบียนรายปี */
+.nxsg-make { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 16px; }
+.nxsg-make > * { min-width: 0; }
+.nxsg-prop { display: flex; gap: 3px; height: 14px; }
+.nxsg-prop i { border-radius: 4px; min-width: 6px; background: rgb(var(--nx-w) / var(--o, 0.82)); }
+.nxsg-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.nasx .nxsg-kind { display: grid; gap: 2px; min-height: 60px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--nx-line); text-align: left; transition: background 0.2s, border-color 0.2s; }
+.nasx .nxsg-kind:hover, .nasx .nxsg-kind[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); border-color: var(--nx-line-hi); }
+.nxsg-kind b { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.nxsg-kind span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--nx-muted); line-height: 1.35; }
+.nxsg-kind span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; flex: none; background: rgb(var(--nx-w) / var(--o, 0.82)); }
+.nxsg-kind[aria-pressed="true"] span { color: var(--nx-text); }
+.nxsg-yh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13px; color: var(--nx-muted); margin-bottom: 6px; }
+.nxsg-years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; overflow-x: auto; scrollbar-width: thin; align-items: end; }
+.nasx .nxsg-yr { display: grid; grid-template-rows: 20px 64px 20px; justify-items: center; align-items: end; padding: 2px 0; border-radius: 10px; transition: background 0.2s; }
+.nasx .nxsg-yr:hover, .nasx .nxsg-yr[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.07); }
+.nxsg-yr b { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxsg-yr i { width: min(26px, 60%); border-radius: 5px 5px 2px 2px; background: rgb(var(--nx-w) / 0.6); min-height: 2px; }
+.nxsg-yr[aria-pressed="true"] i { background: var(--nx-text); }
+.nxsg-yr.zero i { background: var(--nx-line-hi); }
+.nxsg-yr.zero b { visibility: hidden; }
+.nxsg-yr span { font-family: var(--nxsw-mono); font-size: 12.5px; color: var(--nx-muted); }
+
+/* แถบช่องนับที่กดกรองได้ */
+.nxsg-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; overflow: hidden; border-radius: 22px; }
+.nasx .nxsg-strip > button { display: grid; gap: 2px; min-height: 64px; padding: 10px 18px; text-align: left; border-left: 1px solid var(--nx-line); transition: background 0.2s; }
+.nasx .nxsg-strip > button:first-child { border-left: 0; }
+.nasx .nxsg-strip > button:hover, .nasx .nxsg-strip > button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxsg-strip b { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.nxsg-strip span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--nx-muted); }
+.nxsg-strip span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsg-strip button[aria-pressed="true"] span { color: var(--nx-text); }
+
+/* ตารางทะเบียน */
+.nxsg-book { padding: 0; overflow: hidden; }
+.nxsg-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 22px 28px 16px; }
+.nxsg-tools .nxr-search { flex: 1 1 260px; max-width: 380px; }
+.nxsg-tools .nxr-search input { height: 44px; }
+.nxsg-tools .nxrp-sel { min-height: 44px; background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; max-width: 100%; }
+.nxsg-tools .cnt { margin-left: auto; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxsg-tools .cnt b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxsg-clear { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--nx-line-hi); }
+.nxsg-hd, .nasx .nxsg-row { display: grid; grid-template-columns: 176px minmax(0, 1.7fr) minmax(0, 1fr) 132px minmax(0, 0.9fr) 148px; gap: 4px 24px; padding: 10px 28px; border-top: 1px solid var(--nx-line); align-items: center; }
+.nxsg-hd { font-size: 13px; color: var(--nx-muted); background: rgb(var(--nx-w) / 0.025); }
+.nasx .nxsg-row { min-height: 64px; color: inherit; text-decoration: none; transition: background 0.2s; }
+.nasx .nxsg-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxsg-row.off > :not(.st) { opacity: 0.55; }
+.nxsg-no { font-family: var(--nxsw-mono); font-size: 13.5px; letter-spacing: 0.01em; white-space: nowrap; color: var(--nx-soft); }
+.nxsg-no b { font-weight: 500; color: var(--nx-text); }
+.nxsg-nm { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.nxsg-nm small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsg-lt { min-width: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.nxsg-lt small { display: block; font-size: 13px; color: var(--c, var(--nx-muted)); font-variant-numeric: tabular-nums; }
+.nxsg-on { display: flex; flex-wrap: wrap; gap: 4px; }
+.nxsg-on span { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.nxsg-dp { min-width: 0; font-size: 14px; color: var(--nx-soft); line-height: 1.4; overflow-wrap: anywhere; }
+.nxsg-row .st { display: grid; gap: 2px; justify-items: start; order: 6; }
+.nxsg-st { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.nxsg-st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-ok)); flex: none; }
+.nxsg-row .st small { font-size: 13px; color: var(--nx-muted); padding-left: 16px; }
+.nxsg-row .st small.miss { color: var(--nx-warn); }
+.nxsg-none { padding: 40px 20px; text-align: center; color: var(--nx-muted); font-size: 15px; border-top: 1px solid var(--nx-line); }
+.nxsg-pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 14px 28px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxsg-pager b { font-weight: 500; color: var(--nx-text); }
+.nxsg-pager div { display: flex; gap: 8px; align-items: center; }
+.nxsg-pager .nxr-btn { min-height: 44px; }
+.nxsg-pager .pg { min-width: 84px; text-align: center; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+@container nxr (max-width: 1040px) {
+  .nxsg-hd, .nasx .nxsg-row { grid-template-columns: 168px minmax(0, 1.7fr) minmax(0, 1fr) 118px 140px; gap: 4px 16px; padding-inline: 24px; }
+  .nxsg-hd > :nth-child(5), .nxsg-row .nxsg-dp { display: none; }
+}
+@container nxr (max-width: 860px) {
+  .nxsg-row .nxsg-dp { display: block; }
+  .nxsg-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nasx .nxsg-strip > button:nth-child(n + 4) { border-top: 1px solid var(--nx-line); }
+  .nasx .nxsg-strip > button:nth-child(4) { border-left: 0; }
+  .nxsg-tools, .nxsg-pager { padding-inline: 24px; }
+  .nxsg-hd { display: none; }
+  .nasx .nxsg-row { grid-template-columns: minmax(0, 1fr) auto; padding: 16px 24px; gap: 6px 20px; align-items: start; }
+  .nxsg-row .st { order: 0; grid-column: 2; grid-row: 1 / span 2; justify-items: end; text-align: right; }
+  .nxsg-row .st small { padding-left: 0; }
+  .nxsg-nm { grid-column: 1; }
+  .nxsg-lt, .nxsg-dp { grid-column: 1 / -1; }
+  .nxsg-lt small { display: inline; margin-left: 8px; }
+  .nxsg-on { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 700px) {
+  .nxsg-years { grid-auto-columns: 44px; }
+  .nxsg-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsg-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nasx .nxsg-strip > button { padding: 10px 14px; }
+  .nasx .nxsg-strip > button:nth-child(n + 3) { border-top: 1px solid var(--nx-line); }
+  .nasx .nxsg-strip > button:nth-child(odd) { border-left: 0; }
+  .nasx .nxsg-strip > button:nth-child(4) { border-left: 1px solid var(--nx-line); }
+  .nxsg-tools, .nxsg-pager { padding-inline: 20px; }
+  .nxsg-tools .nxr-search { max-width: none; flex-basis: 100%; }
+  .nxsg-tools .nxrp-sel { flex: 1 1 140px; }
+  .nxsg-tools .cnt { margin-left: 0; flex-basis: 100%; }
+  .nasx .nxsg-row { padding: 16px 20px; grid-template-columns: minmax(0, 1fr); }
+  .nxsg-row .st { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; grid-auto-flow: column; gap: 12px; justify-content: start; align-items: center; }
+  .nxsg-acts { width: 100%; } .nxsg-acts .nxr-btn { flex: 1 1 auto; }
+  .nxsg-pager div { width: 100%; } .nxsg-pager .pg { flex: 1; }
+}
+/*__NXSG_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>สมุดทะเบียน</b> — บนสุดคือจำนวนโปรแกรมในทะเบียน คู่กับองค์ประกอบของทะเบียน (กลุ่มตามเลขทะเบียน และจำนวนที่ขึ้นทะเบียนรายปี) · แถบช่องนับบอกรายการที่ต้องตาม · ตารางทะเบียนค้นหา กรอง แบ่งหน้า 20 รายการ · ทุกชิ้นกดแล้วกรองตาราง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg">
+      <div class="mk-tabs" aria-hidden="true"><span>Software Licenses (SAM)</span><span>Compliance Report</span><span class="on">ทะเบียนซอฟต์แวร์ ISO</span></div>
+      <div class="nxr nxrp nxsw"><div class="nxr-wrap" id="page"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ข้อมูลจริงทั้ง 82 รายการ (อ่านจากระบบ 7 ต.ค. 2569) — [เลขทะเบียน, ชื่อ, ประเภทสิทธิ์, วันหมดอายุ, ตลอดชีพ, ใช้งานบน, ยกเลิก, แจ้งต่ออายุ, แผนก, จำนวนไฟล์แนบ, รายละเอียด] */
+const RAW={"depts":["เทคโนโลยีสารสนเทศ","ทะเบียน","รังสีวิทยา","ส่งเสริมสุขภาพ","วิทยาศาสตร์การแพทย์","บริหาร","หน่วยแพทย์","แผนงาน","ประมวลผลและวิเคราะห์ข้อมูล","ตรวจสอบและประกันคุณภาพ","อาชีวอนามัย","การตลาด","แผนงานและการพยาบาล","บัญชีและการเงิน","ทรัพยากรบุคคลและธุรการ","สื่อสารองค์กรและกิจกรรมพิเศษ"],"rows":[["EXT-APP-2554-0001","Seagate Crystal Report","ไม่มีลิขสิทธิ์","",1,"P",0,0,[0,1,2],1,"โปรแกรมสำหรับออก Report"],["EXT-APP-2556-0001","Nero Express","ไม่มีลิขสิทธิ์","",1,"P",0,0,[2],1,"โปรแกรมไลท์แผ่นซีดี"],["EXT-APP-2557-0001","Microsoft office Word,Excel,Powerpoint,Access","ไม่มีลิขสิทธิ์","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"จัดทำเอกสาร,ฐานข้อมูล"],["EXT-APP-2557-0002","Google Chrome","ฟรี","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"เข้าเว็บไซต์เบราเซอร์"],["EXT-APP-2560-0001","Line","ฟรี","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"ติดต่อสื่อสารและส่งไฟล์งาน"],["EXT-APP-2562-0001","Express","ลิขสิทธิ์","",1,"S",0,0,[0,13],1,"โปรแกรมบัญชี"],["EXT-APP-2562-0002","Vmware Cloud Director","ลิขสิทธิ์ 3 เดือน","2025-01-31",0,"C",0,0,[0],1,"โปรแกรมจัดการ Cloud ของ Inet"],["EXT-APP-2563-0001","Adobe Ilustrator","ไม่มีลิขสิทธิ์","",1,"P",0,0,[3,0,11],1,"โปรแกรมออกแบบโปสเตอร์ สื่อสิ่งพิมพ์"],["EXT-APP-2563-0002","Adobe Photoshop","ไม่มีลิขสิทธิ์","",1,"P",0,0,[0,11],1,"โปรแกรมออกแบบและตัดต่อภาพ"],["EXT-APP-2563-0003","Adobe Lightroom","ไม่มีลิขสิทธิ์","",1,"P",0,0,[0,11],1,"โปรแกรมแต่งภาพถ่าย"],["EXT-APP-2563-0004","Adobe Premier Pro","ไม่มีลิขสิทธิ์","",1,"P",0,0,[0,11],1,"โปรแกรมตัดต่อวีดีโอ"],["EXT-APP-2563-0005","Wordpress","ลิขสิทธิ์ 1 ปี","2025-11-26",0,"C",0,0,[0],1,"โปรแกรมปรับแต่งเว็บไซต์บริษัท"],["EXT-APP-2563-0006","Direct Admin","ลิขสิทธิ์ 1 ปี","2025-11-26",0,"C",0,0,[0],1,"ปรับแต่งฐานข้อมูลบนเว็บไซต์"],["EXT-APP-2564-0001","line Officail Account","ลิขสิทธิ์รายปี","2026-01-08",0,"P",0,0,[11],1,"ให้บริการติดต่อลูกค้า เป็นแอคเคาท์บริษัท"],["EXT-APP-2565-0001","Foxit pdf Editor","ไม่มีลิขสิทธิ์","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"อ่านไฟล์,แก้ไข PDF"],["EXT-APP-2565-0002","Zktime.net","ฟรี","",1,"P",0,0,[0],1,"ควบควมอุปกรณ์ระบบสแกนนิ้ว"],["EXT-APP-2565-0004","Vmix","ไม่มีลิขสิทธิ์","",1,"P",0,0,[0],1,"โปรแกรมคุมหน้าจอห้องประชุม"],["EXT-APP-2565-0005","Kingcut","ลิขสิทธิ์","",1,"P",0,0,[3],1,"โปรแกรมตัดกระดาษสติ๊กเกอร์"],["EXT-APP-2565-0006","Ruijie Cloud","ฟรี","",1,"C",0,0,[0],1,"โปรแกรมควบคุมระบบ Network Ruijie"],["EXT-APP-2565-0007","Google Business = Office,Drive,Meet,Gmail","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[3,0,13,4,5,6,7,8,9,1,10,11,12,2],1,"รวมโปรแกรมของ Google"],["EXT-APP-2565-0008","Visual Studio Code","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมเขียนโค้ด"],["EXT-APP-2566-0001","Anydesk","ฟรี","",1,"P",0,0,[0,2],1,"โปรแกรมควบคุมคอมพิวเตอร์จากระยะไกล"],["EXT-APP-2566-0002","Nipa Cloud Space","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],1,"โปรแกรมจัดการ Cloud ของ Nipa"],["EXT-APP-2566-0003","Odoo","ฟรี","",1,"C",0,0,[0],1,"โปรแกรมควบคุมจัดเก็บผลการตรวจโควิดจากแผนกห้องปฎิบัติการ"],["EXT-APP-2567-0001","Power Automate","ฟรี","",1,"P",0,0,[0],1,"ออโตเมชั่นการทำงานของโปรแกรมต่างๆ"],["EXT-APP-2567-0002","OBS Studio","ฟรี","",1,"P",0,0,[0],1,"สำหรับบันทึกภาพวีดีโอ และถ่ายทอดสด"],["EXT-APP-2567-0003","Microsoft Team","ฟรี","",1,"PC",0,0,[0],1,"สำหรับประชุมออนไลน์"],["EXT-APP-2567-0004","GetmyCrm","ลิขสิทธิ์ 6 เดือน","2025-01-19",0,"C",0,0,[0,11],1,"โปรแกรมการตลาด"],["EXT-APP-2567-0005","Humansoft","ลิขสิทธิ์รายปี","2025-09-15",0,"C",0,0,[5],1,"โปรแกรมทรัพยากรบุคคล"],["EXT-APP-2567-0006","Chatgpt","ลิขสิทธิ์รายปี","",0,"C",0,0,[0,4,5,7,8],1,"โปรแกรม Chat AI"],["EXT-APP-2567-0007","Thaibulksms","เติมเงิน","2027-08-02",0,"C",0,0,[0],1,"โปรแกรมควบคุมการใช้งานระบบส่ง SMS"],["EXT-APP-2567-0008","Peak Account","ลิขสิทธิ์รายปี","2025-06-14",0,"C",0,0,[0,13],1,"โปรแกรมบัญชี"],["EXT-APP-2567-0009","Microsoft Azure","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],1,"ระบบฐานข้อมูลสำหรับทำผลตรวจสุขภาพออนไลน์"],["EXT-APP-2567-0010","Clickup","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0,4,8,9,1,11,2],1,"โปรแกรมดูสถานะระบบงาน"],["EXT-APP-2567-0011","Cursor","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],1,"โปรแกรมช่วยเขียนโค้ด"],["EXT-APP-2567-0012","Github Desktop","ฟรี","",1,"PC",0,0,[0],1,"โปรแกรมเก็บโค้ดไว้บน Cloud"],["EXT-APP-2567-0013","Figma","ฟรี","",1,"PC",0,0,[0],1,"โปรแกรมออกแบบหน้าตา UX/UI"],["EXT-APP-2567-0014","Responsively","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมจำลองการแสดงผลหน้าจอ คอมพิวเตอร์,แทปเล็ต,โทรศัพท์"],["EXT-APP-2567-0015","Postman","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมใช้พัฒนาและทดสอบการทำ API"],["EXT-APP-2567-0016","postgresql","ฟรี","",1,"PC",0,0,[0],1,"โปรแกรมฐานข้อมูล"],["EXT-APP-2567-0017","Canva Teams","ลิขสิทธิ์รายปี","2025-12-24",0,"C",0,0,[0,11],1,"โปรแกรมออกแบบสื่อต่างๆ ออนไลน์"],["EXT-APP-2568-0001","APSX Platform","ลิขสิทธิ์รายปี","2026-01-08",0,"C",0,0,[0],1,"โปรแกรมบริหารโรงพยาบาลลงทะเบียนออนไลน์"],["EXT-APP-2569-0001","Autodesk","Free","",1,"P",0,0,[],0,""],["EXT-SYS-2562-0001","Windows Server 2008 r2","ไม่มีลิขสิทธิ์","",1,"S",0,0,[0,13],1,"OS Server Account"],["EXT-SYS-2563-0001","Windows","ไม่มีลิขสิทธิ์","",1,"S",0,0,[0],1,"OS Server market"],["EXT-SYS-2563-0002","Microsoft SQL Server 2012 R2","ไม่มีลิขสิทธิ์","",1,"S",0,0,[0],1,"สำหรับเซิฟเวอร์ตลาด"],["EXT-SYS-2565-0001","Windows Pro","ลิขสิทธิ์","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"OS"],["EXT-SYS-2568-0001","Windows server 2022","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],1,"OS Server ฐานข้อมูลแรงงานต่างด้าว"],["EXT-SYS-2568-0002","Windows server 2022 (Cloud VPS)","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],0,"เซิฟเวอร์บนคลาวด์สำหรับระบบลงทะเบียนแรงงานต่างด้าวออนไลน์"],["EXT-UTL-2554-0001","Winrar","ฟรี","",1,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"โปรแกรมแตกไฟล์,รวมไฟล์ นามสกุล .rar"],["EXT-UTL-2562-0001","Hikshare","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมแชร์หน้าจอขึ้นบอร์ดทีวี Hikvision"],["EXT-UTL-2563-0001","FileZilla Client","ฟรี","",1,"P",0,0,[0],1,"สำหรับอัพไฟล์ขึ้นบนเว็บไซต์"],["EXT-UTL-2565-0001","Xcitium Client Security","ลิขสิทธิ์รายปี","2025-03-01",0,"PC",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"รักษาความปลอดภัยของคอมพิวเตอร์จากภัยคุกคามต่างๆ"],["EXT-UTL-2565-0002","Advance ip scanner","ฟรี","",1,"P",0,0,[0],1,"ค้นหา เลข IP ในวงเครือข่าย"],["EXT-UTL-2565-0003","COMODO Endpoint Manager","ลิขสิทธิ์รายปี","2025-03-01",0,"P",0,0,[3,0,4,5,6,7,8,9,1,10,11,12,13,2],1,"ควบคุมอุปกรณ์และรักษาความปลอดภัยของคอมพิวเตอร์"],["EXT-UTL-2565-0004","IVMS-4200","ฟรี","",1,"P",0,0,[0],1,"สำหรับดูภาพกล้องวงจรปิดออนไลน์"],["EXT-UTL-2565-0005","Fortigate Web App","ลิขสิทธิ์รายปี","2025-04-04",0,"C",0,0,[0],1,"โปรแกรมควบคุม Firewall Fortigate"],["EXT-UTL-2566-0001","Bitwarden","ฟรี","",1,"P",0,0,[0],1,"บันทึกรหัสผ่านโปรแกรมต่างๆ"],["EXT-UTL-2566-0002","PrintConductor","ลิขสิทธิ์","",1,"",0,0,[8],1,"โปรแกรมจัดการการปริ้นเอกสาร"],["EXT-UTL-2566-0006","MicroDicom DICOM Viewer","ลิขสิทธิ์","",1,"P",0,0,[2],1,"สำหรับอ่านฟิล์มภาพ Xray"],["EXT-UTL-2567-0001","Forticlient VPN","ฟรี","",1,"P",0,0,[0,1],1,"เชื่อมต่อเข้าเครือข่ายจากนอกสถานที่"],["EXT-UTL-2567-0002","FolderMill","ลิขสิทธิ์","",1,"P",0,0,[8],1,"สำหรับต่อไฟล์ PDF และรูปภาพ ที่ชื่อเหมือนกันมาต่อกัน"],["EXT-UTL-2567-0003","Docker","ฟรี","",1,"PS",0,0,[0],1,"โปรแกรมจำลองการติดตั้ง ทดสอบระบบ"],["EXT-UTL-2567-0004","DbGate","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมจัดการฐานข้อมูล"],["EXT-UTL-2567-0005","pgAdmin","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมจัดการควบคุมฐานข้อมูล"],["EXT-UTL-2567-0006","Gitbash","ฟรี","",1,"P",0,0,[0],1,"โปรแกรมจำลองในการเขียนโค้ด"],["EXT-UTL-2568-0001","Docker Plesk Extention","ลิขสิทธิ์รายเดือน","",0,"C",0,0,[0],1,"โปรแกรมจำลองข้อมูล บนเซิฟเวอร์"],["EXT-UTL-2569-0001","Sophos Mobile Management","ลิขสิทธิ์รายปี","2026-04-29",0,"",0,0,[0],1,"โปรแกรมควบคุมและติดตามอุปกรณ์เคลื่อนที่ Mobile / Tablet"],["EXT-UTL-2569-0002","Sangfor Endpoint Secure","ลิขสิทธิ์รายปี","2026-04-04",0,"",0,0,[7,11,0,3,5,10,4,6,1,2,8,13,12,9],1,"โปรแกรมแอนตี้ไวรัส"],["INT-APP-2554-0001","KeyFront, SEMedEvaluate","ตลอดชีพ","",1,"C",0,0,[3,8,9],1,"คีย์ข้อมูลของแผนกประมวล"],["INT-APP-2554-0002","SEMed Register","ตลอดชีพ","",1,"P",0,0,[1],1,"โปรแกรมลงทะเบียนของแผนกทะเบียน"],["INT-APP-2554-0003","SEMed Register NO PE","ตลอดชีพ","",1,"P",0,0,[1],1,"โปรแกรมลงทะเบียนของแผนกทะเบียน (สติ๊กเกอร์)"],["INT-APP-2554-0004","SEMed V.2011-57-7-22","ตลอดชีพ","",1,"C",1,0,[11],1,"โปรแกรมตลาดทำใบเสนอราคา"],["INT-APP-2554-0005","SentOut","ตลอดชีพ","",1,"C",0,0,[2],1,"โปรแกรมนำส่งฟิล์ม"],["INT-APP-2559-0001","CheckSpecial V.2016","ตลอดชีพ","",1,"P",0,0,[1],1,"โปรแกรมขายตรวจพิเศษ"],["INT-APP-2567-0001","Health Checkup Report","ตลอดชีพ","",1,"C",0,0,[0],0,"ระบบดูผลตรวจสุขภาพออนไลน์"],["INT-APP-2568-0001","SEMed Checkup","ตลอดชีพ","",1,"C",0,0,[0],1,"ระบบลงทะเบียนแรงงานต่างด้าวออนไลน์"],["INT-APP-2568-0002","SEMed Event Check-in","","",0,"",0,0,[],0,""],["INT-APP-2569-0001","SEMed CRM","","",0,"",0,0,[],0,""],["INT-APP-2569-0002","SEMed HIS","","",0,"",0,0,[],0,""],["INT-APP-2569-0003","Semedcheckup (Alien)","ภายใน","",1,"",0,0,[1,8,9,0,2,13,4],1,"โปรแกรมสำหรับลงทะเบียนตรวจแรงงานต่างด้าว"],["INT-APP-2569-0004","Semed Parttime","ภายใน","",1,"",0,0,[0,14,15],1,"โปรแกรมสำหรับบริหารเจ้าหน้าที่พาร์ทไทม์"]]};
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=p=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const I={plus:svg('<path d="M12 5v14M5 12h14"/>'),pr:svg('<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>'),l:svg('<path d="m14 6-6 6 6 6"/>'),r:svg('<path d="m10 6 6 6-6 6"/>')};
+const TODAY=Date.UTC(2026,9,7),DAY=864e5,TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const fmt=s=>{const d=new Date(s+"T00:00:00Z");return d.getUTCDate()+" "+TM[d.getUTCMonth()]+" "+(d.getUTCFullYear()+543)};
+const ON={P:"PC",C:"Cloud",S:"Server"};
+const ROWS=RAW.rows.map(a=>{const [no,name,lt,exp,perp,on,canc,rr,dp,att,desc]=a,[t,c,y]=no.split("-"),d=exp?Math.round((Date.parse(exp)-TODAY)/DAY):null;
+ const st=canc?"cancelled":perp||!exp?"active":d<0?"expired":rr?"pendingRenewal":d<=90?"nearExpiry":"active";
+ return {no,name,lt,exp,perp,on:[...on],dp:dp.map(i=>RAW.depts[i]),att,desc,kind:t+"-"+c,year:+y,d,st}});
+const ST={active:["ใช้งานอยู่","var(--nx-ok)"],nearExpiry:["ใกล้หมดอายุ","var(--nx-warn)"],pendingRenewal:["รอต่ออายุ","var(--nxr-violet)"],expired:["หมดอายุแล้ว","var(--nx-crit)"],cancelled:["ยกเลิกใช้งาน","var(--nx-muted)"]};
+const KINDS=[["EXT-APP","ภายนอก · แอปพลิเคชัน",.82],["EXT-UTL","ภายนอก · Utility",.56],["EXT-SYS","ภายนอก · System",.36],["INT-APP","ภายใน · แอปพลิเคชัน",.2]];
+const STRIP=[["all","ทั้งหมด","var(--nx-muted)",r=>true],["expired","หมดอายุแล้ว","var(--nx-crit)",r=>r.st==="expired"],["nearExpiry","ใกล้หมดอายุ","var(--nx-warn)",r=>r.st==="nearExpiry"],["pendingRenewal","รอต่ออายุ","var(--nxr-violet)",r=>r.st==="pendingRenewal"],["noproof","ยังไม่แนบหลักฐาน","var(--nx-warn)",r=>r.st!=="cancelled"&&!r.att],["cancelled","ยกเลิกใช้งาน","var(--nx-muted)",r=>r.st==="cancelled"]];
+const PER=20;let f={s:"all",kind:null,year:null,on:"",dp:"",q:"",sort:"no",page:1};
+function rows(){const ql=f.q.trim().toLowerCase(),sf=STRIP.find(x=>x[0]===f.s)[3];
+ const out=ROWS.filter(r=>sf(r)&&(!f.kind||r.kind===f.kind)&&(!f.year||r.year===f.year)&&(!f.on||r.on.includes(f.on))&&(!f.dp||r.dp.includes(f.dp))&&(!ql||(r.no+" "+r.name+" "+r.desc+" "+r.lt).toLowerCase().includes(ql)));
+ if(f.sort==="name")out.sort((a,b)=>a.name.localeCompare(b.name));if(f.sort==="exp")out.sort((a,b)=>(a.exp?Date.parse(a.exp):Infinity)-(b.exp?Date.parse(b.exp):Infinity));return out}
+function row(r){const [sl,sc]=ST[r.st],[t,c,y,n]=r.no.split("-");
+ const term=r.perp?"ตลอดชีพ":r.exp?"ถึง "+fmt(r.exp)+(r.d<0?" · เลยมา "+(-r.d)+" วัน":" · เหลือ "+r.d+" วัน"):"ไม่ได้ระบุวันหมดอายุ",tc=r.exp&&!r.perp&&r.st!=="cancelled"?(r.d<0||r.d<=30?"var(--nx-crit)":r.d<=90?"var(--nx-warn)":null):null;
+ const dp=r.dp.length===0?"ไม่ได้ระบุแผนก":r.dp.length<=2?r.dp.join(" · "):r.dp[0]+" และอีก "+(r.dp.length-1)+" แผนก";
+ return '<a class="nxsg-row'+(r.st==="cancelled"?" off":"")+'" href="#" aria-label="เปิดทะเบียน '+r.no+" "+esc(r.name)+' สถานะ '+sl+'"><span class="nxsg-no">'+t+"-"+c+"-<b>"+y+"-"+n+'</b></span>'
+ +'<span class="st"><span class="nxsg-st" style="--c:'+sc+'">'+sl+'</span>'+(r.att?'<small>หลักฐาน '+r.att+' ไฟล์</small>':r.st!=="cancelled"?'<small class="miss">ยังไม่แนบหลักฐาน</small>':'')+'</span>'
+ +'<span class="nxsg-nm">'+esc(r.name)+(r.desc?'<small>'+esc(r.desc)+'</small>':'')+'</span>'
+ +'<span class="nxsg-lt">'+esc(r.lt||"ไม่ได้ระบุประเภทสิทธิ์")+'<small'+(tc?' style="--c:'+tc+'"':'')+'>'+term+'</small></span>'
+ +'<span class="nxsg-on">'+(r.on.length?r.on.map(o=>'<span>'+ON[o]+'</span>').join(""):'<span>ไม่ได้ระบุ</span>')+'</span>'
+ +'<span class="nxsg-dp">'+esc(dp)+'</span></a>'}
+function page(){const act=ROWS.filter(r=>r.st!=="cancelled"),list=rows(),pages=Math.max(1,Math.ceil(list.length/PER));f.page=Math.min(f.page,pages);const cut=list.slice((f.page-1)*PER,f.page*PER);
+ const bad=ROWS.filter(STRIP[1][3]).length,ys=ROWS.map(r=>r.year),y0=Math.min(...ys),y1=Math.max(...ys),yc={};ROWS.forEach(r=>yc[r.year]=(yc[r.year]||0)+1);const ymax=Math.max(...Object.values(yc));
+ let years="";for(let y=y0;y<=y1;y++){const n=yc[y]||0;years+='<button type="button" class="nxsg-yr'+(n?"":" zero")+'" data-year="'+y+'" aria-pressed="'+(f.year===y)+'" aria-label="ขึ้นทะเบียนปี '+y+' จำนวน '+n+' รายการ"'+(n?"":" disabled")+'><b>'+n+'</b><i style="height:'+(n?Math.max(6,n/ymax*64):2)+'px"></i><span>'+String(y).slice(2)+'</span></button>'}
+ const filtered=f.s!=="all"||f.kind||f.year||f.on||f.dp||f.q.trim();
+ return '<header class="nxrp-title nx-still"><div><h1>ทะเบียนซอฟต์แวร์</h1><p class="nxsg-doc"><span>เอกสารควบคุม ISO 9001</span><span>เลขที่เอกสาร <b>FM-IT-14</b></span><span>แก้ไขครั้งที่ <b>03</b></span><span>ประกาศใช้ <b>1 ต.ค. 2567</b></span></p></div><div class="nxsg-acts"><button type="button" class="nxr-btn">'+I.pr+'พิมพ์ทะเบียน'+(filtered?" ("+list.length+")":"")+'</button><button type="button" class="nxr-btn pri">'+I.plus+'ขึ้นทะเบียนโปรแกรม</button></div></header>'
+ +'<div class="nxsw-top nx-still"><section class="nx-hero" aria-label="สรุปทะเบียน"><p class="nx-k">โปรแกรมที่ใช้งานอยู่ในทะเบียน</p><p class="nx-num"><b>'+act.length+'</b><span>รายการ</span></p><p class="nx-sub">'+(bad?'<span style="color:var(--nx-crit)">เลยวันหมดอายุ '+bad+'</span>':'<span>ไม่มีรายการที่เลยวันหมดอายุ</span>')+'<span>ยกเลิกใช้งานแล้ว '+(ROWS.length-act.length)+'</span></p></section>'
+ +'<section class="nx-card nxsg-make"><div class="nxsw-th"><h2>ทะเบียนประกอบด้วย</h2><span>จัดกลุ่มตามเลขทะเบียน · กดเพื่อกรองตาราง</span></div><div><div class="nxsg-prop" aria-hidden="true">'+KINDS.map(k=>'<i style="flex:'+ROWS.filter(r=>r.kind===k[0]).length+';--o:'+k[2]+'"></i>').join("")+'</div><div class="nxsg-kinds">'+KINDS.map(k=>'<button type="button" class="nxsg-kind" data-kind="'+k[0]+'" aria-pressed="'+(f.kind===k[0])+'" style="--o:'+k[2]+'"><b>'+ROWS.filter(r=>r.kind===k[0]).length+'</b><span>'+k[1]+'</span></button>').join("")+'</div></div>'
+ +'<div><div class="nxsg-yh"><span>จำนวนที่ขึ้นทะเบียนรายปี (ปี พ.ศ. ในเลขทะเบียน)</span><span>'+y0+' ถึง '+y1+'</span></div><div class="nxsg-years" role="group" aria-label="กรองตามปีที่ขึ้นทะเบียน">'+years+'</div></div></section></div>'
+ +'<div class="nx-card nxsg-strip nx-still" role="group" aria-label="กรองตามสิ่งที่ต้องติดตาม">'+STRIP.map(s=>{const n=ROWS.filter(s[3]).length;return '<button type="button" data-s="'+s[0]+'" aria-pressed="'+(f.s===s[0])+'"><b>'+n+'</b><span style="--c:'+(n||s[0]==="all"?s[2]:"var(--nx-muted)")+'">'+s[1]+'</span></button>'}).join("")+'</div>'
+ +'<section class="nx-card nxsg-book nx-still" aria-label="ตารางทะเบียน"><div class="nxsg-tools"><label class="nxr-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="ค้นหาชื่อโปรแกรม หรือเลขทะเบียน" aria-label="ค้นหาในทะเบียน" value="'+esc(f.q)+'"></label>'
+ +'<select class="nxrp-sel" id="s-on" aria-label="ใช้งานบน"><option value="">ใช้งานบน: ทั้งหมด</option>'+Object.entries(ON).map(([k,v])=>'<option value="'+k+'"'+(f.on===k?" selected":"")+'>'+v+'</option>').join("")+'</select>'
+ +'<select class="nxrp-sel" id="s-dp" aria-label="แผนกที่ใช้"><option value="">แผนก: ทั้งหมด</option>'+[...RAW.depts].sort((a,b)=>a.localeCompare(b,"th")).map(d=>'<option'+(f.dp===d?" selected":"")+'>'+esc(d)+'</option>').join("")+'</select>'
+ +'<select class="nxrp-sel" id="s-sort" aria-label="เรียงตาม"><option value="no"'+(f.sort==="no"?" selected":"")+'>เรียงตามเลขทะเบียน</option><option value="name"'+(f.sort==="name"?" selected":"")+'>เรียงตามชื่อ</option><option value="exp"'+(f.sort==="exp"?" selected":"")+'>เรียงตามวันหมดอายุ</option></select>'
+ +(filtered?'<button type="button" class="nxsg-clear" id="clr">ล้างตัวกรอง</button>':'')+'<span class="cnt">พบ <b>'+list.length+'</b> จาก '+ROWS.length+' รายการ</span></div>'
+ +'<div class="nxsg-hd" aria-hidden="true"><span>เลขทะเบียน</span><span>โปรแกรม</span><span>สิทธิ์การใช้งาน</span><span>ใช้งานบน</span><span>แผนกที่ใช้</span><span>สถานะ</span></div>'
+ +(cut.length?cut.map(row).join(""):'<p class="nxsg-none">ไม่พบรายการที่ตรงกับตัวกรอง</p>')
+ +'<div class="nxsg-pager"><span>แสดง <b>'+(list.length?(f.page-1)*PER+1:0)+'–'+Math.min(f.page*PER,list.length)+'</b> จาก '+list.length+' รายการ</span><div><button type="button" class="nxr-btn" id="pv"'+(f.page<=1?" disabled":"")+'>'+I.l+'ก่อนหน้า</button><span class="pg">หน้า '+f.page+' / '+pages+'</span><button type="button" class="nxr-btn" id="nx"'+(f.page>=pages?" disabled":"")+'>ถัดไป'+I.r+'</button></div></div></section>'}
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);const yr=document.querySelector(".nxsg-years");if(yr)yr.scrollLeft=yr.scrollWidth;if(keep){const el=$(keep);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){}}}}
+$("page").addEventListener("click",e=>{const t=e.target,b=k=>t.closest("[data-"+k+"]");let x;
+ if(x=b("s")){f.s=f.s===x.dataset.s?"all":x.dataset.s;f.page=1;return render()}
+ if(x=b("kind")){f.kind=f.kind===x.dataset.kind?null:x.dataset.kind;f.page=1;return render()}
+ if(x=b("year")){const y=+x.dataset.year;f.year=f.year===y?null:y;f.page=1;return render()}
+ if(t.closest("#clr")){f={...f,s:"all",kind:null,year:null,on:"",dp:"",q:"",page:1};return render()}
+ if(t.closest("#pv")){f.page--;return render()} if(t.closest("#nx")){f.page++;return render()}
+ if(t.closest("a"))e.preventDefault()});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){f.q=e.target.value;f.page=1;render("q")}});
+$("page").addEventListener("change",e=>{const id=e.target.id;if(id==="s-on")f.on=e.target.value;else if(id==="s-dp")f.dp=e.target.value;else if(id==="s-sort")f.sort=e.target.value;else return;f.page=1;render()});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>

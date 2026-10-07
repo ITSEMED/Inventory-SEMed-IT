@@ -18,7 +18,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, uploadSoftwareRegisterLogo, removeSoftwareRegisterLogo, type SoftwareRegisterInput } from "@/lib/actions/software-register";
 import { formatDate, todayISOInThailand } from "@/lib/utils";
 import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
-import type { RegisterRow, RegisterLicenseOption } from "./register-table";
+import type { RegisterRow, RegisterLicenseOption } from "./register-types";
 
 const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string } = {
   type: "external", category: "APP", name: "", description: "", licenseType: "",
@@ -28,7 +28,7 @@ const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string
 };
 
 export function RegisterFormDialog({
-  init, departments, licenses, licenseTypes = [], trigger, triggerContent,
+  init, departments, licenses, licenseTypes = [], trigger, triggerContent, open: openProp, onOpenChange,
 }: {
   init?: RegisterRow;
   departments: { id: number; name: string }[];
@@ -36,10 +36,16 @@ export function RegisterFormDialog({
   licenseTypes?: string[];
   trigger: "add" | "edit";
   triggerContent?: React.ReactNode;
+  /** ส่ง open/onOpenChange = ให้หน้าที่เรียกเปิดปิดเอง (ไม่วาดปุ่มของตัวเอง) · ไม่ส่ง = วาดปุ่มเหมือนเดิม */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const editing = !!init?.id;
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => { if (controlled) onOpenChange?.(v); else setOpenState(v); };
   const [pending, start] = useTransition();
   const [f, setF] = useState(() => init ? {
     type: init.type, category: init.category, name: init.name, description: init.description ?? "",
@@ -135,9 +141,11 @@ export function RegisterFormDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
+      {!controlled && (
       <Button type="button" variant="default" size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
+      )}
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
