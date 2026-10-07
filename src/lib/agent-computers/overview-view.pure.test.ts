@@ -6,7 +6,7 @@ import {
 
 function dev(over: Partial<OverviewDevice> & { hostname: string }): OverviewDevice {
   return {
-    id: 1, tier: "online", silentMinutes: 5, osName: "Microsoft Windows 11 Pro", eos: false, osGenuine: true, officeGenuine: true,
+    id: 1, ipAddress: null, osRelease: null, tier: "online", silentMinutes: 5, osName: "Microsoft Windows 11 Pro", eos: false, osGenuine: true, officeGenuine: true,
     edrInstalled: true, stalePatch: false, patchDays: 10, blacklistedCount: 0, agentVersion: "1.7.4", agentOutdated: false,
     linked: true, deviceType: "PC", ramMb: 16384, batteryPresent: false, batteryHealth: null, scanDays: 0, ...over,
   };

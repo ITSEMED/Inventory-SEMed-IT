@@ -1,52 +1,32 @@
 export const dynamic = "force-dynamic";
-import { MonitorCheck, MonitorX } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
-import { Card, CardContent } from "@/components/ui/card";
-import { requireCap } from "@/lib/actions/_session";
-import { getRolloutCoverage } from "@/lib/agent-computers-query";
-import { RolloutCoverageTable } from "@/components/agent-computers/rollout-coverage-table";
-
-function CoverageStat({ icon: Icon, label, value, tone }: { icon: typeof MonitorCheck; label: string; value: number; tone: "good" | "bad" }) {
-  return (
-    <Card className={tone === "good" ? "border-primary/25" : "border-destructive/25"}>
-      <CardContent className="flex items-center gap-3 p-4">
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone === "good" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>
-          <Icon className="h-6 w-6" aria-hidden />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="kpi-value tabular-nums">{value} <span className="text-sm font-normal text-muted-foreground">เครื่อง</span></p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { requireCap, hasCap } from "@/lib/actions/_session";
+import { getRolloutCoverage, silentMinutesOf } from "@/lib/agent-computers-query";
+import { AgentRolloutNxView } from "@/components/agent-computers/agent-rollout-nx-view";
+import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 
 export default async function AgentRolloutPage() {
-  await requireCap("agent:view");
-  const { covered, total, rows } = await getRolloutCoverage();
-  const missingCount = total - covered;
-  const percent = total > 0 ? Math.round((covered / total) * 100) : 100;
+  const [, { rows }, canWrite] = await Promise.all([requireCap("agent:view"), getRolloutCoverage(), hasCap("agent:update")]);
 
   return (
-    <PageShell subnav={<AgentSubnav />} title="ความคืบหน้าติดตั้ง" subtitle="เครื่องคอมพิวเตอร์ที่ลง Agent แล้ว เทียบกับทั้งหมดในทะเบียน — เขียว = ติดตั้งแล้ว, แดง = ยังขาด">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CoverageStat icon={MonitorCheck} label="ติดตั้งแล้ว" value={covered} tone="good" />
-        <CoverageStat icon={MonitorX} label="ยังไม่ได้ติดตั้ง" value={missingCount} tone="bad" />
+    <PageShell subnav={<AgentSubnav />} title="ความคืบหน้าติดตั้ง" subtitle="เครื่องคอมพิวเตอร์ในทะเบียนที่ลง Agent แล้ว เทียบกับทั้งหมด">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <AgentRolloutNxView
+            // เวลาแปลงเป็นจำนวนนาทีตรงนี้ — ฝั่ง client ไม่ต้องรู้ว่า "ตอนนี้" คือเมื่อไร (กัน hydration ไม่ตรง)
+            rows={rows.map(({ lastHeartbeatAt, ...r }) => ({
+              ...r,
+              silentMinutes: silentMinutesOf(lastHeartbeatAt),
+            }))}
+            currentAgentVersion={AGENT_CURRENT_VERSION}
+            canWrite={canWrite}
+          />
+        </div>
       </div>
-      <div
-        className="h-2 w-full overflow-hidden rounded-full bg-destructive/15"
-        role="progressbar"
-        aria-label="ความคืบหน้าการติดตั้ง Agent"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
-      </div>
-      <p className="text-xs text-muted-foreground">ติดตั้งแล้ว {percent}% ของทั้งหมด {total} เครื่อง — คลิกการ์ด/แถวเพื่อดูรายละเอียดแต่ละเครื่อง</p>
-      <RolloutCoverageTable data={rows} />
     </PageShell>
   );
 }

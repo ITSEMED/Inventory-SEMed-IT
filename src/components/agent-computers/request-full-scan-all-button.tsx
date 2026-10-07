@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { requestFullScanAll } from "@/lib/actions/agent-computers";
 
 /** ขอสแกนข้อมูลล่าสุดทุกเครื่องพร้อมกัน — เหตุผล/กลไกเดียวกับ RequestFullScanButton แค่ทำทีเดียวทั้งกอง */
-export function RequestFullScanAllButton() {
+export function RequestFullScanAllButton({ nx = false }: { /** หน้าในธีม nx: ปุ่มแคปซูลของธีม (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ nx?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
 
@@ -23,9 +23,13 @@ export function RequestFullScanAllButton() {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <RefreshCw className="h-3.5 w-3.5" /> ขอสแกนข้อมูลล่าสุดทุกเครื่อง
-      </Button>
+      {nx ? (
+        <button type="button" className="nxag-btn" onClick={() => setOpen(true)}>ขอสแกนข้อมูลล่าสุดทุกเครื่อง</button>
+      ) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <RefreshCw className="h-3.5 w-3.5" /> ขอสแกนข้อมูลล่าสุดทุกเครื่อง
+        </Button>
+      )}
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

@@ -12,10 +12,12 @@ export type SilenceTier = "online" | "offline_under_24h" | "offline_24_48h" | "o
 export type OverviewDevice = {
   id: number;
   hostname: string;
+  ipAddress: string | null;
   tier: SilenceTier;
   /** นาทีตั้งแต่ heartbeat ล่าสุด · null = ไม่เคยรายงานตัว */
   silentMinutes: number | null;
   osName: string | null;
+  osRelease: string | null;
   eos: boolean;
   osGenuine: boolean | null;
   officeGenuine: boolean | null;

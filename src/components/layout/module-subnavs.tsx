@@ -54,7 +54,7 @@ export const AGENT_TABS: readonly SubnavTab[] = [
   { href: "/agent-computers/rollout", label: "ความคืบหน้าติดตั้ง", icon: ListChecks },
   { href: "/agent-computers/link", label: "ผูกเครื่อง", icon: Link2 },
   { href: "/agent-computers/changes", label: "การเปลี่ยนแปลงล่าสุด", icon: History },
-  { href: "/agent-computers/settings", label: "Blacklist / EDR Settings", icon: Settings },
+  { href: "/agent-computers/settings", label: "ตั้งค่า", icon: Settings },
 ];
 
 export const ROOM_TABS: readonly SubnavTab[] = [

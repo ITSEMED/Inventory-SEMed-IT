@@ -10,7 +10,7 @@ export type AssetHit = { id: number; assetId: string; label: string; serialNo: s
 /** ตัวเลือก asset หมวด Computer แบบพิมพ์ค้นหา — mirror ของ EmployeeCombobox
  * แยกออกมาจาก device-asset-link.tsx เดิม (2569-08-26) ให้หน้าผูกทีละหลายเครื่อง (bulk-device-link.tsx)
  * ใช้ตัวเดียวกันได้ */
-export function AssetPicker({ onPick, placeholder }: { onPick: (asset: AssetHit) => void; placeholder?: string }) {
+export function AssetPicker({ onPick, placeholder, triggerClassName }: { onPick: (asset: AssetHit) => void; placeholder?: string; /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มเดิมถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<AssetHit[]>([]);
@@ -48,9 +48,9 @@ export function AssetPicker({ onPick, placeholder }: { onPick: (asset: AssetHit)
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 w-full items-center justify-between rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+        className={triggerClassName ?? "flex h-9 w-full items-center justify-between rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"}
       >
-        <span className="text-muted-foreground">{placeholder ?? "พิมพ์เพื่อค้นหา asset_id / ชื่อเครื่อง / serial..."}</span>
+        <span className={triggerClassName ? undefined : "text-muted-foreground"}>{placeholder ?? "พิมพ์เพื่อค้นหา asset_id / ชื่อเครื่อง / serial..."}</span>
         <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
       </button>
       {open && (

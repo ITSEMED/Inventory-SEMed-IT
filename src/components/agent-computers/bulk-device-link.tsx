@@ -1,31 +1,36 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Check, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { bulkLinkAgentDevices } from "@/lib/actions/agent-computers";
 import { AssetPicker, type AssetHit } from "@/components/agent-computers/asset-picker";
+import { formatSilence } from "@/lib/agent-computers/overview-view.pure";
 import type { AssetLinkSuggestion } from "@/lib/agent-computers/asset-link";
+import "@/styles/nx-theme.css";
+import "./nx-agent.css";
 
+/**
+ * แท็บ "ผูกเครื่อง" ในธีม nx (docs/mockups/agent-tabs-nx-minimal.html)
+ * ซ้าย = เครื่องที่รายงานตัว · ขวา = เครื่องในทะเบียนที่ระบบเสนอ พร้อมเหตุผล · แถบยืนยันเกาะขอบล่าง
+ */
 const CONFIDENCE_LABEL: Record<AssetLinkSuggestion["confidence"], string> = {
   high: "มั่นใจสูง", medium: "น่าจะใช่", low: "อาจจะใช่",
 };
-const CONFIDENCE_CLASS: Record<AssetLinkSuggestion["confidence"], string> = {
-  high: "border-active/40 bg-active/5",
-  medium: "border-primary/30 bg-primary/5",
-  low: "border-border bg-muted/30",
-};
+const CONFIDENCE_TONE: Record<AssetLinkSuggestion["confidence"], string> = { high: "", medium: "warn", low: "mute" };
 
 export type UnlinkedDeviceRow = {
   id: number;
   hostname: string;
   ipAddress: string | null;
+  /** นาทีตั้งแต่ heartbeat ล่าสุด · null = ไม่เคยรายงานตัว */
+  silentMinutes: number | null;
+  online: boolean;
   topSuggestion: AssetLinkSuggestion | null;
 };
 
-type RowState = { checked: boolean; assetId: number | null; assetLabel: string | null };
+type RowState = { checked: boolean; assetId: number | null; assetCode: string | null; assetLabel: string | null; picked: boolean };
 
 export function BulkDeviceLink({ devices }: { devices: UnlinkedDeviceRow[] }) {
   const [pending, start] = useTransition();
@@ -37,7 +42,9 @@ export function BulkDeviceLink({ devices }: { devices: UnlinkedDeviceRow[] }) {
           // มั่นใจสูง (serial ตรงกัน) เท่านั้นที่ pre-check ให้ — medium/low ต้องรีวิวเองก่อน
           checked: d.topSuggestion?.confidence === "high",
           assetId: d.topSuggestion?.assetId ?? null,
-          assetLabel: d.topSuggestion ? `${d.topSuggestion.assetCode} ${d.topSuggestion.deviceName ?? ""}` : null,
+          assetCode: d.topSuggestion?.assetCode ?? null,
+          assetLabel: d.topSuggestion?.deviceName ?? null,
+          picked: false,
         },
       ])
     )
@@ -46,12 +53,12 @@ export function BulkDeviceLink({ devices }: { devices: UnlinkedDeviceRow[] }) {
 
   const selectedCount = Object.values(rowState).filter((r) => r.checked && r.assetId).length;
 
-  function toggle(id: number, checked: boolean) {
-    setRowState((s) => ({ ...s, [id]: { ...s[id], checked } }));
+  function toggle(id: number) {
+    setRowState((s) => ({ ...s, [id]: { ...s[id], checked: !s[id].checked } }));
   }
 
   function pickAsset(id: number, asset: AssetHit) {
-    setRowState((s) => ({ ...s, [id]: { checked: true, assetId: asset.id, assetLabel: `${asset.assetId} ${asset.label}` } }));
+    setRowState((s) => ({ ...s, [id]: { checked: true, assetId: asset.id, assetCode: asset.assetId, assetLabel: asset.label, picked: true } }));
   }
 
   function onConfirm() {
@@ -77,58 +84,69 @@ export function BulkDeviceLink({ devices }: { devices: UnlinkedDeviceRow[] }) {
   }
 
   if (devices.length === 0) {
-    return <p className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">ไม่มีเครื่องที่ยังไม่ได้ผูก — ทุกเครื่องผูกกับ Asset ครบแล้ว</p>;
+    return (
+      <div className="nxag">
+        <div className="nxag-wrap nx-enter">
+          <section className="nx-card">
+            <p className="nxag-okline">ทุกเครื่องที่รายงานตัวผูกกับทะเบียนครบแล้ว</p>
+            <div className="nxag-acts"><Link href="/agent-computers/devices" className="nxag-btn">ไปรายการเครื่อง</Link></div>
+          </section>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-3 pb-24">
-      <div className="space-y-2">
-        {devices.map((d) => {
-          const state = rowState[d.id];
-          const result = results?.[d.id];
-          return (
-            <div key={d.id} className={cn("rounded-xl border p-3", d.topSuggestion ? CONFIDENCE_CLASS[d.topSuggestion.confidence] : "border-border")}>
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={state.checked}
-                  disabled={!state.assetId}
-                  onChange={(e) => toggle(d.id, e.target.checked)}
-                  className="h-4 w-4 shrink-0 rounded border-border"
-                />
-                <div className="min-w-[10rem] flex-1">
-                  <p className="text-sm font-medium">{d.hostname}</p>
-                  <p className="text-xs text-muted-foreground">{d.ipAddress ?? "-"}</p>
+    <div className="nxag">
+      <div className="nxag-wrap nx-enter">
+        <div className="nxag-pairs">
+          {devices.map((d) => {
+            const state = rowState[d.id];
+            const result = results?.[d.id];
+            const sug = d.topSuggestion;
+            const done = result?.ok === true;
+            return (
+              <section key={d.id} className="nx-card nxag-pair">
+                <button
+                  type="button" className="nxag-ck" aria-pressed={state.checked && !!state.assetId} disabled={!state.assetId || done}
+                  aria-label={state.assetId ? `เลือกผูก ${d.hostname} กับ ${state.assetCode}` : `${d.hostname} ยังไม่ได้เลือกเครื่องในทะเบียน`}
+                  onClick={() => toggle(d.id)}
+                >
+                  <Check aria-hidden="true" />
+                </button>
+                <div className="side">
+                  <small>เครื่องที่รายงานตัว</small>
+                  <b>{d.hostname}</b>
+                  <span>{d.ipAddress ?? "ไม่ทราบ IP"} · {d.online ? "ออนไลน์" : d.silentMinutes == null ? "ไม่เคยรายงานตัว" : `เงียบ ${formatSilence(d.silentMinutes)}`}</span>
                 </div>
-                <div className="min-w-[14rem] flex-1">
-                  {state.assetLabel ? (
-                    <p className="text-sm">
-                      {state.assetLabel}
-                      {d.topSuggestion && (
-                        <span className="ml-1.5 text-xs text-muted-foreground">({CONFIDENCE_LABEL[d.topSuggestion.confidence]} — {d.topSuggestion.reason})</span>
-                      )}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">ไม่พบเครื่องที่น่าจะใช่ — ค้นหาเอง</p>
-                  )}
+                <ArrowRight className="nxag-ic arr" aria-hidden="true" />
+                {state.assetId ? (
+                  <div className="side">
+                    <small>{state.picked ? "เครื่องในทะเบียนที่เลือกเอง" : "เครื่องในทะเบียนที่ระบบเสนอ"}</small>
+                    <b>{state.assetCode}</b>
+                    {state.assetLabel && <span>{state.assetLabel}</span>}
+                    {!state.picked && sug && (
+                      <span className={`nxag-tag ${CONFIDENCE_TONE[sug.confidence]}`} style={{ marginTop: 4 }}>{CONFIDENCE_LABEL[sug.confidence]} — {sug.reason}</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="side"><small>เครื่องในทะเบียน</small><span>ไม่พบเครื่องที่น่าจะใช่ ต้องค้นหาเอง</span></div>
+                )}
+                <div className="pk">
+                  {!done && <AssetPicker onPick={(a) => pickAsset(d.id, a)} placeholder={state.assetId ? "เปลี่ยนเป็นเครื่องอื่น…" : "ค้นหารหัส / ชื่อเครื่อง…"} triggerClassName="nxag-pick-btn" />}
                 </div>
-                <div className="w-full max-w-xs sm:w-64">
-                  <AssetPicker onPick={(a) => pickAsset(d.id, a)} placeholder="เปลี่ยน / เลือกเอง..." />
-                </div>
-              </div>
-              {result && !result.ok && <p className="mt-2 text-xs text-destructive">ล้มเหลว: {result.error}</p>}
-              {result?.ok && <p className="mt-2 flex items-center gap-1 text-xs text-primary"><Check className="h-3 w-3" /> ผูกสำเร็จ</p>}
-            </div>
-          );
-        })}
-      </div>
+                {result && !result.ok && <p className="nxag-err res" role="alert">ผูกไม่สำเร็จ: {result.error}</p>}
+                {done && <p className="nxag-okmsg res"><Check className="nxag-ic" aria-hidden="true" />ผูกสำเร็จ</p>}
+              </section>
+            );
+          })}
+        </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-end gap-3 px-4">
-          <span className="text-sm text-muted-foreground">เลือกไว้ {selectedCount} เครื่อง</span>
-          <Button onClick={onConfirm} disabled={pending || selectedCount === 0} className="gap-1.5">
-            {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} ยืนยันที่เลือกไว้ ({selectedCount} เครื่อง)
-          </Button>
+        <div className="nxag-dock">
+          <span>เลือกไว้ <b>{selectedCount}</b> จาก {devices.length} เครื่อง · ผูกแล้วสเปกในทะเบียนจะอัปเดตตามที่ Agent เห็น</span>
+          <button type="button" className="nxag-btn pri" onClick={onConfirm} disabled={pending || selectedCount === 0}>
+            {pending && <Loader2 className="nxag-ic animate-spin" aria-hidden="true" />}ผูก {selectedCount} เครื่องที่เลือก
+          </button>
         </div>
       </div>
     </div>

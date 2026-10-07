@@ -23,7 +23,7 @@ import "./nx-agent.css";
 const DEVICES_HREF = "/agent-computers/devices";
 const Chev = () => <ChevronRight className="nxag-ic" aria-hidden="true" />;
 
-function Hosts({ list, sub, cap, tone }: { list: OverviewDevice[]; sub: (d: OverviewDevice) => string; cap: number; tone?: string }) {
+function Hosts({ list, sub, cap, tone, moreHref = DEVICES_HREF }: { list: OverviewDevice[]; sub: (d: OverviewDevice) => string; cap: number; tone?: string; /** ลิงก์ของ "อีก N เครื่อง" — ส่งตัวกรองของแท็บรายการเครื่องมาด้วยเมื่อมี */ moreHref?: string }) {
   return (
     <div className="nxag-hosts">
       {list.slice(0, cap).map((d) => (
@@ -33,7 +33,7 @@ function Hosts({ list, sub, cap, tone }: { list: OverviewDevice[]; sub: (d: Over
         </Link>
       ))}
       {list.length > cap && (
-        <Link href={DEVICES_HREF} className="nxag-more">อีก {list.length - cap} เครื่อง ในรายการเครื่อง<Chev /></Link>
+        <Link href={moreHref} className="nxag-more">อีก {list.length - cap} เครื่อง ในรายการเครื่อง<Chev /></Link>
       )}
     </div>
   );
@@ -218,7 +218,7 @@ export function AgentOverviewNxView({ data }: { data: AgentOverviewData }) {
                 <small>{tierKey === "online" ? "เรียงตามชื่อ" : "เงียบนานสุดขึ้นก่อน"}</small>
               </p>
               <Hosts
-                list={tiers[tierKey]} cap={dense ? 8 : 12}
+                list={tiers[tierKey]} cap={dense ? 8 : 12} moreHref={`${DEVICES_HREF}?f=${tierKey === "online" ? "online" : "silent"}`}
                 sub={(d) => (tierKey === "online" ? RESOLVED_DEVICE_TYPE_LABEL[d.deviceType] : d.silentMinutes == null ? "ไม่เคยรายงานตัว" : `ล่าสุด ${formatSilence(d.silentMinutes)}ที่แล้ว`)}
               />
             </div>
@@ -268,7 +268,7 @@ export function AgentOverviewNxView({ data }: { data: AgentOverviewData }) {
                   </button>
                 )}
                 {showMore && curCheck.devices.length > DETAIL_MAX && (
-                  <Link href={DEVICES_HREF} className="nxag-all">ดูทั้ง {curCheck.devices.length} เครื่องในรายการเครื่อง<Chev /></Link>
+                  <Link href={`${DEVICES_HREF}?f=${curCheck.key}`} className="nxag-all">ดูทั้ง {curCheck.devices.length} เครื่องในรายการเครื่อง<Chev /></Link>
                 )}
               </>
             ) : (
@@ -307,7 +307,7 @@ export function AgentOverviewNxView({ data }: { data: AgentOverviewData }) {
               {osGroup && (
                 <div className="nxag-pick" style={{ marginTop: 12 }}>
                   <p className="ph"><b>{osGroup.osName} · {osGroup.devices.length} เครื่อง</b><small>ออนไลน์ {osGroup.online}</small></p>
-                  <Hosts list={osGroup.devices} cap={8} sub={(d) => (d.tier === "online" ? "ออนไลน์" : d.silentMinutes == null ? "ไม่เคยรายงานตัว" : `เงียบ ${formatSilence(d.silentMinutes)}`)} />
+                  <Hosts list={osGroup.devices} cap={8} moreHref={osGroup.eos === osGroup.devices.length ? `${DEVICES_HREF}?f=eos` : DEVICES_HREF} sub={(d) => (d.tier === "online" ? "ออนไลน์" : d.silentMinutes == null ? "ไม่เคยรายงานตัว" : `เงียบ ${formatSilence(d.silentMinutes)}`)} />
                 </div>
               )}
             </div>

@@ -41,6 +41,16 @@ function isOnline(lastHeartbeatAt: Date | null): boolean {
   return diffMs < ONLINE_THRESHOLD_MINUTES * 60 * 1000;
 }
 
+/** นาทีตั้งแต่ heartbeat ล่าสุด (null = ไม่เคยรายงานตัว) — หน้าจอรับเป็นตัวเลขสำเร็จ ไม่คำนวณจากเวลาของเบราว์เซอร์ */
+export function silentMinutesOf(lastHeartbeatAt: Date | null, now: number = Date.now()): number | null {
+  return lastHeartbeatAt ? Math.max(0, Math.floor((now - lastHeartbeatAt.getTime()) / 60000)) : null;
+}
+
+/** เวลาปัจจุบันของ server (ms) — ส่งให้หน้าจอใช้คำนวณ "กี่นาทีที่แล้ว" ให้ตรงกันทั้ง server และ client */
+export function serverNowMs(): number {
+  return Date.now();
+}
+
 export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
   const devices = await prisma.agentDevice.findMany({
     select: {
@@ -165,6 +175,9 @@ export type AgentChangeFilter = {
   days?: number; // ย้อนหลังกี่วัน (ไม่ระบุ = ทั้งหมดที่ยังไม่ถูกลบตาม retention 90 วัน)
 };
 
+/** เพดานจำนวนแถวที่ getAgentChanges โหลด — หน้าจอใช้บอกว่าอาจมีรายการเก่ากว่านี้ที่ไม่ได้แสดง */
+export const AGENT_CHANGES_LIMIT = 500;
+
 /** สำหรับหน้า "การเปลี่ยนแปลงล่าสุด" ที่รวมทุกเครื่อง — ใช้ filter เดียวกับที่ UI เลือกได้ */
 export async function getAgentChanges(filter: AgentChangeFilter = {}): Promise<AgentChangeRow[]> {
   const where: Record<string, unknown> = {};
@@ -177,7 +190,7 @@ export async function getAgentChanges(filter: AgentChangeFilter = {}): Promise<A
     where,
     include: { device: { select: { hostname: true } } },
     orderBy: { createdAt: "desc" },
-    take: 500,
+    take: AGENT_CHANGES_LIMIT,
   });
 
   return changes.map((c) => ({
@@ -289,6 +302,46 @@ export type AgentOverviewData = {
   heartbeat: { startMs: number; counts: number[] };
 };
 
+/** แถวของเครื่องทุกเครื่องที่รายงานตัว พร้อมผลตัดสินกฎของโดเมนรายเครื่อง — JSON ล้วน ใช้ทั้งหน้าภาพรวมและแท็บรายการเครื่อง */
+export async function getAgentOverviewDevices(now: number = Date.now()): Promise<OverviewDevice[]> {
+  const HOUR = 60 * 60 * 1000;
+  const days = (d: Date | null) => (d ? Math.floor((now - d.getTime()) / (24 * HOUR)) : null);
+  const devices = await prisma.agentDevice.findMany({
+      select: {
+        id: true, hostname: true, ipAddress: true, osName: true, osRelease: true, osGenuine: true, officeGenuine: true, edrInstalled: true,
+        lastPatchAt: true, lastHeartbeatAt: true, lastFullScanAt: true, agentVersion: true, assetId: true,
+        chassisType: true, ramTotalMb: true, batteryPresent: true, batteryHealthPercent: true,
+        asset: { select: { computerSpecs: { select: { deviceType: true } } } },
+        _count: { select: { flags: { where: { kind: "blacklisted_software" } } } },
+      },
+      orderBy: { hostname: "asc" },
+    });
+  return devices.map((d) => ({
+      id: d.id,
+      hostname: d.hostname,
+      ipAddress: d.ipAddress,
+      tier: offlineTierOf(d.lastHeartbeatAt),
+      silentMinutes: d.lastHeartbeatAt ? Math.max(0, Math.floor((now - d.lastHeartbeatAt.getTime()) / 60000)) : null,
+      osName: d.osName,
+      osRelease: d.osRelease,
+      eos: osSupportStatus(d.osName, d.osRelease) === "eos",
+      osGenuine: d.osGenuine,
+      officeGenuine: d.officeGenuine,
+      edrInstalled: d.edrInstalled,
+      stalePatch: isStalePatch(d.lastPatchAt),
+      patchDays: days(d.lastPatchAt),
+      blacklistedCount: d._count.flags,
+      agentVersion: d.agentVersion,
+      agentOutdated: d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION,
+      linked: d.assetId != null,
+      deviceType: resolveDeviceType(d.asset?.computerSpecs?.deviceType, d.chassisType),
+      ramMb: d.ramTotalMb,
+      batteryPresent: d.batteryPresent === true,
+      batteryHealth: d.batteryHealthPercent,
+      scanDays: days(d.lastFullScanAt),
+    }));
+}
+
 /**
  * ข้อมูลทั้งหมดของหน้าภาพรวม — อ่านอย่างเดียว · **ค่าที่คืนต้องเป็น JSON ล้วน (ไม่มี Date/Set/Map)**
  * เพราะผู้เรียกครอบด้วย unstable_cache: เวลาทุกตัวแปลงเป็นจำนวนนาที/วัน/มิลลิวินาทีตรงนี้
@@ -301,16 +354,7 @@ export async function getAgentOverviewData(): Promise<AgentOverviewData> {
   const startMs = lastFullHour - 71 * HOUR;
 
   const [devices, setting, criticalChangesLast7d, registryTotal, registryInstalled, buckets] = await Promise.all([
-    prisma.agentDevice.findMany({
-      select: {
-        id: true, hostname: true, osName: true, osRelease: true, osGenuine: true, officeGenuine: true, edrInstalled: true,
-        lastPatchAt: true, lastHeartbeatAt: true, lastFullScanAt: true, agentVersion: true, assetId: true,
-        chassisType: true, ramTotalMb: true, batteryPresent: true, batteryHealthPercent: true,
-        asset: { select: { computerSpecs: { select: { deviceType: true } } } },
-        _count: { select: { flags: { where: { kind: "blacklisted_software" } } } },
-      },
-      orderBy: { hostname: "asc" },
-    }),
+    getAgentOverviewDevices(now),
     prisma.appSetting.findUnique({ where: { key: AGENT_HEALTH_THRESHOLDS_KEY }, select: { value: true } }),
     prisma.agentDeviceChange.count({ where: { severity: "critical", createdAt: { gte: new Date(now - 7 * 24 * HOUR) } } }),
     prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } } }),
@@ -329,31 +373,8 @@ export async function getAgentOverviewData(): Promise<AgentOverviewData> {
   }
   const counts = Array.from({ length: 72 }, (_, i) => perHour.get(startMs + i * HOUR)?.size ?? 0);
 
-  const days = (d: Date | null) => (d ? Math.floor((now - d.getTime()) / (24 * HOUR)) : null);
-
   return {
-    devices: devices.map((d) => ({
-      id: d.id,
-      hostname: d.hostname,
-      tier: offlineTierOf(d.lastHeartbeatAt),
-      silentMinutes: d.lastHeartbeatAt ? Math.max(0, Math.floor((now - d.lastHeartbeatAt.getTime()) / 60000)) : null,
-      osName: d.osName,
-      eos: osSupportStatus(d.osName, d.osRelease) === "eos",
-      osGenuine: d.osGenuine,
-      officeGenuine: d.officeGenuine,
-      edrInstalled: d.edrInstalled,
-      stalePatch: isStalePatch(d.lastPatchAt),
-      patchDays: days(d.lastPatchAt),
-      blacklistedCount: d._count.flags,
-      agentVersion: d.agentVersion,
-      agentOutdated: d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION,
-      linked: d.assetId != null,
-      deviceType: resolveDeviceType(d.asset?.computerSpecs?.deviceType, d.chassisType),
-      ramMb: d.ramTotalMb,
-      batteryPresent: d.batteryPresent === true,
-      batteryHealth: d.batteryHealthPercent,
-      scanDays: days(d.lastFullScanAt),
-    })),
+    devices,
     thresholds: parseAgentHealthThresholds(setting?.value ?? null),
     currentAgentVersion: AGENT_CURRENT_VERSION,
     registryTotal,

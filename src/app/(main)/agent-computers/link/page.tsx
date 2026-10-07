@@ -1,9 +1,12 @@
 export const dynamic = "force-dynamic";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { getBulkLinkSuggestions } from "@/lib/agent-computers/asset-link";
+import { offlineTierOf, silentMinutesOf } from "@/lib/agent-computers-query";
 import { BulkDeviceLink, type UnlinkedDeviceRow } from "@/components/agent-computers/bulk-device-link";
 
 export default async function AgentBulkLinkPage() {
@@ -11,7 +14,7 @@ export default async function AgentBulkLinkPage() {
 
   const unlinked = await prisma.agentDevice.findMany({
     where: { assetId: null },
-    select: { id: true, hostname: true, ipAddress: true, serialNo: true, baseboardSerial: true, loggedOnUser: true },
+    select: { id: true, hostname: true, ipAddress: true, serialNo: true, baseboardSerial: true, loggedOnUser: true, lastHeartbeatAt: true },
     orderBy: { hostname: "asc" },
   });
 
@@ -22,12 +25,20 @@ export default async function AgentBulkLinkPage() {
     unlinked.map((d) => ({ hostname: d.hostname, serialNo: d.serialNo, baseboardSerial: d.baseboardSerial, loggedOnUser: d.loggedOnUser }))
   );
   const devices: UnlinkedDeviceRow[] = unlinked.map((d, i) => ({
-    id: d.id, hostname: d.hostname, ipAddress: d.ipAddress, topSuggestion: suggestionsPerDevice[i][0] ?? null,
+    id: d.id, hostname: d.hostname, ipAddress: d.ipAddress,
+    silentMinutes: silentMinutesOf(d.lastHeartbeatAt),
+    online: offlineTierOf(d.lastHeartbeatAt) === "online",
+    topSuggestion: suggestionsPerDevice[i][0] ?? null,
   }));
 
   return (
-    <PageShell subnav={<AgentSubnav />} title="ผูกเครื่อง" subtitle={`เครื่องที่ยังไม่ได้ผูกกับ Asset ในทะเบียน — ${devices.length} เครื่อง`}>
-      <BulkDeviceLink devices={devices} />
+    <PageShell subnav={<AgentSubnav />} title="ผูกเครื่อง" subtitle={`เครื่องที่รายงานตัวแล้วแต่ยังไม่ได้ผูกกับเครื่องในทะเบียน — ${devices.length} เครื่อง`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <BulkDeviceLink devices={devices} />
+        </div>
+      </div>
     </PageShell>
   );
 }

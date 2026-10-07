@@ -1,0 +1,304 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Tabs nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A ของ 5 แท็บที่เหลือในหมวด Agent — ออกแบบจากงานของแต่ละแท็บ
+   รายการเครื่อง        = หาเครื่อง และดูว่าเครื่องไหนติดข้อไหน → ตัวกรองชุดเดียวกับ "ต้องจัดการ" ของหน้าภาพรวม + ผลตรวจรายเครื่องในแถว
+   ความคืบหน้าติดตั้ง   = งานไล่ติดตั้งให้ครบทะเบียน → ติดตั้งแล้วกี่เครื่อง · แผนก/สาขาไหนยังขาด · ไฟล์ติดตั้ง · รายการเครื่องที่ยังขาด (ค่าเริ่มต้น)
+   ผูกเครื่อง            = จับคู่เครื่องที่รายงานตัวกับเครื่องในทะเบียน → ซ้ายคือเครื่องที่รายงานตัว ขวาคือเครื่องในทะเบียนที่ระบบเสนอ
+   การเปลี่ยนแปลงล่าสุด = บันทึกเหตุการณ์ → รายการที่ซ้ำกันทุกวันรวมเป็นแถวเดียว (ข้อมูลจริง: 380 รายการ 90 วัน ส่วนใหญ่ซ้ำเดิมทุกรอบสแกน)
+   ตั้งค่า               = เกณฑ์ · คำใน Blacklist · ชื่อ EDR · secret กลาง */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_AGENT__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1320px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1320px; margin: 0 auto 18px; }
+.nasx .mk-tabs button { min-height: 44px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nasx .mk-tabs button[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+.mk-h { max-width: 1320px; margin: 0 auto 16px; }
+.mk-h b { display: block; font-size: 22px; font-weight: 500; }
+.mk-h span { font-size: 14px; color: var(--nx-muted); }
+
+/*__NXAG2_START__*/
+/* ── แท็บอื่นของหมวด Agent (รายการเครื่อง · ความคืบหน้าติดตั้ง · ผูกเครื่อง · การเปลี่ยนแปลง · ตั้งค่า) · แบบ docs/mockups/agent-tabs-nx-minimal.html ── */
+.nxag .nx-seg button { min-height: 44px; }
+.nxag-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nxag-tools .sp { flex: 1 1 0; }
+.nasx .nxag-fc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; white-space: nowrap; box-shadow: var(--nx-sh-btn); transition: background 0.2s; }
+.nasx .nxag-fc:hover { background: rgb(var(--nx-w) / 0.1); }
+.nasx .nxag-fc[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxag-fc i { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.nxag-fc.bad:not([aria-pressed="true"]) i { color: var(--nx-crit); opacity: 1; }
+.nasx :is(.nxag-in, .nxag-sel) { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
+.nasx .nxag-in::placeholder { color: var(--nx-muted); }
+.nasx .nxag-in.sq { border-radius: 14px; width: 100%; }
+.nxag-search { flex: 1 1 220px; max-width: 340px; }
+.nasx .nxag-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; white-space: nowrap; box-shadow: var(--nx-sh-btn); transition: background 0.2s; }
+.nasx .nxag-btn:hover { background: rgb(var(--nx-w) / 0.1); }
+.nasx .nxag-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nasx .nxag-btn.pri:hover { opacity: 0.9; }
+.nasx .nxag-btn:disabled { color: var(--nx-muted); background: none; box-shadow: none; cursor: not-allowed; }
+.nxag-btn small { font-size: 13px; opacity: 0.75; }
+
+/* ตาราง: จอกว้างเป็นแถวเส้นบาง · เนื้อหา ≤940px แถวละการ์ด กดได้ทั้งแถว */
+.nxag .nxag-tbl { padding: 0; overflow: hidden; }
+.nxag-th, .nasx .nxag-tr { display: grid; align-items: center; gap: 6px 20px; padding: 10px 24px; }
+.nxag-th { font-size: 13px; color: var(--nx-muted); background: rgb(var(--nx-w) / 0.025); border-bottom: 1px solid var(--nx-line); }
+.nasx .nxag-tr { min-height: 60px; border-top: 1px solid var(--nx-line); transition: background 0.2s; text-align: left; width: 100%; }
+.nasx .nxag-th + .nxag-tr { border-top: 0; }
+.nasx a.nxag-tr:hover { background: rgb(var(--nx-w) / 0.045); }
+.nxag-tr .lb { display: none; font-size: 13px; color: var(--nx-muted); }
+.nxag-tr .h b { display: block; font-family: var(--nx-mono); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.nxag-tr .h small, .nxag-tr small.s { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxag-tr .t { font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; line-height: 1.45; }
+.nxag-tr .nxag-ic { color: var(--nx-muted); justify-self: end; }
+.nxag-tags { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.nxag-tag { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxag-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-ok)); flex: none; }
+.nxag-tag.crit { --c: var(--nx-crit); color: var(--nx-text); } .nxag-tag.warn { --c: var(--nx-warn); color: var(--nx-text); } .nxag-tag.mute { --c: rgb(var(--nx-w) / 0.3); color: var(--nx-muted); }
+.nxag-dvt :is(.nxag-th, .nxag-tr) { grid-template-columns: minmax(150px, 1fr) 132px minmax(170px, 1.15fr) minmax(0, 1.9fr) 16px; }
+.nxag-rot :is(.nxag-th, .nxag-tr) { grid-template-columns: 104px minmax(110px, 0.8fr) minmax(0, 1.6fr) 110px 156px 16px; }
+.nxag-cgt :is(.nxag-th, .nxag-tr) { grid-template-columns: 132px 124px 112px 160px minmax(0, 1fr) 176px; }
+.nxag-rot .nxag-tr > .st { order: 5; }
+.nxag-rot .nxag-tr > .nxag-ic { order: 6; }
+.nxag-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 24px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxag-foot div { display: flex; gap: 8px; }
+.nxag-none { padding: 28px 24px; font-size: 14.5px; color: var(--nx-soft); }
+
+/* ความคืบหน้าติดตั้ง */
+.nxag-roh { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: stretch; }
+.nxag-roh .nx-hero { align-content: center; gap: 12px; padding: 8px 0; }
+.nxag-roh .nx-num b { font-size: clamp(88px, 13cqi, 148px); }
+.nxag-roh .nx-num span { font-size: clamp(20px, 3cqi, 30px); }
+.nxag-roh .nxag-meter { width: min(360px, 100%); }
+.nxag-steps { display: grid; gap: 0; margin-top: 4px; counter-reset: s; }
+.nxag-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-soft); list-style: none; line-height: 1.5; }
+.nxag-steps li:first-child { border-top: 0; }
+.nxag-steps li::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nxag-steps code, .nxag-set code { font-family: var(--nx-mono); font-size: 13px; padding: 1px 6px; border-radius: 6px; background: rgb(var(--nx-w) / 0.08); }
+.nxag-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.nxag-grp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.nasx .nxag-gr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 72px; align-items: center; gap: 4px 16px; min-height: 48px; padding: 6px 12px; margin-inline: -12px; border-top: 1px solid var(--nx-line); text-align: left; transition: background 0.2s; }
+.nasx .nxag-gr:is(:hover, [aria-pressed="true"]) { background: rgb(var(--nx-w) / 0.055); border-radius: 12px; border-top-color: transparent; }
+.nxag-gr .l { font-size: 14.5px; overflow-wrap: anywhere; line-height: 1.35; }
+.nxag-gr .n { justify-self: end; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--nx-soft); }
+.nxag-gr .nxag-meter { margin: 0; }
+
+/* ผูกเครื่อง */
+.nxag-pairs { display: grid; gap: 12px; padding-bottom: 96px; }
+.nxag .nxag-pair { display: grid; grid-template-columns: 44px minmax(0, 1fr) 28px minmax(0, 1.3fr) minmax(200px, 0.9fr); align-items: center; gap: 12px 20px; padding: 18px 24px; }
+.nxag-pair .side small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxag-pair .side b { display: block; font-family: var(--nx-mono); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxag-pair .side span { display: block; font-size: 13.5px; color: var(--nx-soft); line-height: 1.45; }
+.nxag-pair .side .nxag-tag { display: inline-flex; color: var(--nx-text); }
+.nxag-pair .arr { color: var(--nx-muted); width: 22px; height: 22px; }
+.nasx .nxag-ck { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); color: transparent; }
+.nasx .nxag-ck[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nasx .nxag-ck:disabled { border-style: dashed; cursor: not-allowed; }
+.nxag-ck svg { width: 18px; height: 18px; }
+.nxag-dock { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: -84px; padding: 12px 12px 12px 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); font-size: 14.5px; color: var(--nx-soft); }
+.nxag-dock b { font-weight: 500; color: var(--nx-text); }
+
+/* การเปลี่ยนแปลง */
+.nxag-days { display: flex; align-items: flex-end; gap: 2px; height: 64px; margin-top: 12px; }
+.nxag-days i { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: rgb(var(--nx-w) / 0.34); min-height: 1px; }
+.nxag-days i.z { background: rgb(var(--nx-w) / 0.1); }
+.nxag-days i:last-child { background: var(--nx-text); }
+.nxag-dax { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--nx-muted); }
+.nxag-rep { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); justify-self: end; white-space: nowrap; }
+
+/* ตั้งค่า */
+.nxag-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.nxag-set .nx-card { display: grid; gap: 14px; }
+.nxag-set .wide { grid-column: 1 / -1; }
+.nxag-set p.d { font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
+.nxag-flds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.nxag-fld { display: grid; gap: 6px; align-content: start; }
+.nxag-fld label { font-size: 14px; font-weight: 500; }
+.nxag-fld small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxag-kv { display: flex; flex-wrap: wrap; gap: 8px 40px; }
+.nxag-kv div small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxag-kv div b { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxag-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.nxag-add .nxag-fld { flex: 1 1 150px; }
+.nxag-kw { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--nx-line); }
+.nxag-kw b { font-family: var(--nx-mono); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.nxag-kw small { font-size: 13px; color: var(--nx-muted); margin-left: 8px; }
+.nasx .nxag-sw { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; color: var(--nx-muted); }
+.nxag-sw::before { content: ""; width: 40px; height: 24px; border-radius: 99px; background: rgb(var(--nx-w) / 0.16); box-shadow: inset 0 0 0 1px var(--nx-line-hi); transition: background 0.2s; }
+.nxag-sw::after { content: ""; position: absolute; }
+.nxag-sw { position: relative; }
+.nxag-sw i { position: absolute; left: 3px; top: 13px; width: 18px; height: 18px; border-radius: 50%; background: var(--nx-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); transition: transform 0.2s; }
+.nasx .nxag-sw[aria-checked="true"] { color: var(--nx-text); }
+.nxag-sw[aria-checked="true"]::before { background: var(--nx-ok); }
+.nxag-sw[aria-checked="true"] i { transform: translateX(16px); }
+.nasx .nxag-del { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--nx-muted); }
+.nasx .nxag-del:hover { color: var(--nx-crit); background: rgb(var(--nx-w) / 0.06); }
+.nxag-del svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+@container nxag (max-width: 940px) {
+  .nxag-th { display: none; }
+  .nasx .nxag-tr { grid-template-columns: minmax(0, 1fr) auto !important; padding: 16px 20px; gap: 8px 16px; align-items: start; }
+  .nxag-tr > * { grid-column: 1 / -1; }
+  .nxag-tr > .h { grid-column: 1; }
+  .nxag-tr > .st { grid-column: 2; grid-row: 1; justify-self: end; }
+  .nxag-tr > .nxag-ic { display: none; }
+  .nxag-tr .lb { display: block; }
+  .nxag-rep { justify-self: start; }
+  .nxag-roh, .nxag-set, .nxag-grp { grid-template-columns: minmax(0, 1fr); }
+  .nxag .nxag-pair { grid-template-columns: 44px minmax(0, 1fr); padding: 18px 20px; }
+  .nxag-pair .arr { display: none; }
+  .nxag-pair > .side:nth-of-type(2), .nxag-pair > .pk { grid-column: 2; }
+  .nxag-foot { padding-inline: 20px; }
+}
+@container nxag (max-width: 560px) {
+  .nxag-search { max-width: none; flex-basis: 100%; }
+  .nxag-tools .sp { display: none; }
+  .nxag-flds { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxag-gr { grid-template-columns: minmax(0, 1fr) 72px; }
+  .nxag-gr .nxag-meter { grid-column: 1 / -1; grid-row: 2; }
+  .nxag-dock { padding: 12px 16px; }
+  .nxag-dock .nxag-btn { flex: 1 1 100%; }
+  .nxag-acts .nxag-btn { flex: 1 1 100%; white-space: normal; text-align: center; padding-block: 8px; }
+}
+/*__NXAG2_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · 5 แท็บที่เหลือของหมวด Agent — <b>กดแท็บด้านล่างเพื่อสลับหน้า</b> · ข้อมูลจริงที่อ่านจากระบบ 7 ต.ค. 2569 (จุดที่เป็นตัวอย่างมีคำว่า "ตัวอย่าง" กำกับ)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg">
+      <div class="mk-tabs" id="tabs"></div>
+      <div class="mk-h" id="head"></div>
+      <div class="nxag"><div class="nxag-wrap" id="page"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const IC='<svg class="nxag-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',DL='<svg class="nxag-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>',CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',TR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+const CUR="1.7.4";
+const sil=m=>m==null?"ไม่เคยรายงานตัว":m<60?Math.max(1,m)+" นาที":m<1440?Math.floor(m/60)+" ชม.":Math.floor(m/1440)+" วัน";
+/* ── ข้อมูลจริง ── */
+const DV=[
+{h:"DESKTOP-ODLSGF8",ip:"192.168.1.33",os:"Windows 10 Pro",rel:"22H2",eos:1,wg:true,og:null,edr:0,pd:27,hb:1204,v:CUR,reg:0},
+{h:"LAPTOP-JDOUOQQ4",ip:"192.168.171.176",os:"Windows 11 Home Single Language",rel:"25H2",eos:0,wg:true,og:false,edr:0,pd:12,hb:15914,v:CUR,reg:0},
+{h:"NB-50-02",ip:"192.168.1.34",os:"Windows 11 Pro",rel:"25H2",eos:0,wg:true,og:true,edr:1,pd:47,hb:5913,v:CUR,reg:1},
+{h:"NB-50-03",ip:"192.168.1.140",os:"Windows 11 Pro",rel:"23H2",eos:1,wg:true,og:null,edr:1,pd:285,hb:6,v:CUR,reg:1},
+{h:"NB-81-19",ip:"192.168.0.103",os:"Windows 10 Home Single Language",rel:"22H2",eos:1,wg:true,og:false,edr:0,pd:28,hb:30307,v:CUR,reg:1},
+{h:"NB-81-20",ip:"192.168.0.105",os:"Windows 10 Home Single Language",rel:"22H2",eos:1,wg:true,og:null,edr:0,pd:1038,hb:30982,v:CUR,reg:1},
+{h:"NB-81-21",ip:"192.168.0.102",os:"Windows 10 Home Single Language",rel:"22H2",eos:1,wg:true,og:null,edr:0,pd:1038,hb:30227,v:CUR,reg:1},
+{h:"NB-81-22",ip:"192.168.0.101",os:"Windows 10 Home Single Language",rel:"22H2",eos:1,wg:true,og:false,edr:0,pd:22,hb:3283,v:CUR,reg:1},
+{h:"PC-22-02",ip:"192.168.1.191",os:"Windows 10 Pro",rel:"22H2",eos:1,wg:true,og:true,edr:1,pd:217,hb:172,v:CUR,reg:1},
+{h:"PC-40-11",ip:"192.168.1.75",os:"Windows 11 Home Single Language",rel:"25H2",eos:0,wg:true,og:false,edr:0,pd:21,hb:17,v:CUR,reg:1},
+{h:"PC-50-01",ip:"192.168.1.72",os:"Windows 10 Pro",rel:"22H2",eos:1,wg:true,og:true,edr:1,pd:28,hb:18,v:CUR,reg:1},
+{h:"PC-50-05",ip:"192.168.1.74",os:"Windows 11 Home Single Language",rel:"25H2",eos:0,wg:true,og:false,edr:0,pd:22,hb:15,v:CUR,reg:1},
+{h:"PC-50-23",ip:"192.168.1.104",os:"Windows 11 Home Single Language",rel:"25H2",eos:0,wg:true,og:false,edr:0,pd:37,hb:17679,v:CUR,reg:1},
+{h:"PC-50-32",ip:"192.168.1.159",os:"Windows 11 Home Single Language",rel:"25H2",eos:0,wg:true,og:false,edr:0,pd:16,hb:189,v:CUR,reg:1},
+{h:"PC-50-34",ip:"192.168.1.161",os:"Windows 11 Home",rel:"25H2",eos:0,wg:false,og:false,edr:1,pd:22,hb:0,v:CUR,reg:1},
+{h:"PC-CLICKUP",ip:"192.168.1.124",os:"Windows 11 Pro",rel:"24H2",eos:0,wg:true,og:false,edr:1,pd:216,hb:17,v:CUR,reg:1},
+{h:"RATCHANON-PC",ip:"192.168.1.43",os:"Windows 10 Pro",rel:null,eos:1,wg:true,og:null,edr:0,pd:null,hb:61852,v:"1.0.0",reg:0}];
+const FIL=[["all","ทั้งหมด",()=>true],["on","ออนไลน์",d=>d.hb<45],["off","เงียบ",d=>d.hb>=45],["edr","ไม่มี EDR",d=>!d.edr,1],["lic","ไม่แท้",d=>d.wg===false||d.og===false,1],["patch","ค้างแพตช์",d=>d.pd>60,1],["eos","Windows หมดการสนับสนุน",d=>d.eos,1],["ver","Agent เก่า",d=>d.v!==CUR,1]];
+const issues=d=>[!d.edr&&["crit","ไม่มี EDR"],(d.wg===false||d.og===false)&&["crit",[d.wg===false&&"Windows",d.og===false&&"Office"].filter(Boolean).join(" และ ")+" ไม่แท้"],d.pd>60&&["warn","ค้างแพตช์ "+d.pd.toLocaleString()+" วัน"],d.v!==CUR&&["warn","Agent รุ่น "+d.v]].filter(Boolean);
+/* ทะเบียน: [รหัส, ชื่อ, แผนก, สาขา, มีผู้ใช้, สถานะ, ติดตั้ง, นาทีตั้งแต่ heartbeat] */
+const HOS="โรงพยาบาลซีเมดลีฟวิ่งแคร์";
+const RO=[["12201002","PC-22-02","จัดซื้อจัดจ้าง",HOS,1,"active",1,203],["14001011","PC-40-11","การตลาด",HOS,1,"active",1,8],["15001001","PC-50-01","เทคโนโลยีสารสนเทศ",HOS,1,"active",1,9],["15001002","NB-50-02","เทคโนโลยีสารสนเทศ",HOS,0,"active",1,5944],["15001003","NB-50-03","เทคโนโลยีสารสนเทศ",HOS,0,"active",1,17],["15001013","PC-50-04","เทคโนโลยีสารสนเทศ",HOS,1,"active",1,8],["15001014","PC-50-05","เทคโนโลยีสารสนเทศ",HOS,1,"active",1,6],["15001032","PC-50-23","เทคโนโลยีสารสนเทศ","โรงเรียนซีเมดการบริบาล",1,"active",1,17710],["15001041","PC-50-32","เทคโนโลยีสารสนเทศ","คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์",0,"active",1,220],["15001043","PC-50-34","เทคโนโลยีสารสนเทศ",HOS,0,"active",1,11],["18101019","NB-81-19","ทะเบียน",HOS,0,"active",1,30338],["18101020","NB-81-20","ทะเบียน",HOS,0,"active",1,31013],["18101021","NB-81-21","ทะเบียน",HOS,0,"active",1,30258],["18101022","NB-81-22","ทะเบียน",HOS,0,"active",1,3314],
+["11001001","PC-10-01","ระบบคุณภาพ (ISO)",HOS,0,"active",0],["11001002","PC-10-02","บริหาร",HOS,1,"active",0],["11001003","PC-10-03","บริหาร",HOS,1,"active",0],["11001004","PC-10-04","บริหาร",HOS,1,"active",0],["11001005","NB-10-05","บริหาร",HOS,1,"active",0],["11001006","PC-10-05","บริหาร",HOS,1,"active",0],["11101001","PC-11-01","ทรัพยากรบุคคลและธุรการ",HOS,1,"active",0],["11101002","PC-11-02","ทรัพยากรบุคคลและธุรการ",HOS,1,"active",0],["11201001","NB-12-01","อาชีวอนามัย",HOS,1,"active",0],["11201002","NB-12-02","อาชีวอนามัย",HOS,0,"spare",0]];
+const BYSITE={[HOS]:[12,163],"คลินิกสาขานวนคร":[0,10],"คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์":[1,10],"คลินิกลาดกระบัง":[0,4],"คลินิกโรจนะ":[0,3],"โรงเรียนซีเมดการบริบาล":[1,1]};
+const BYDEPT={"เทคโนโลยีสารสนเทศ":[8,43],"ทะเบียน":[4,27],"ส่งเสริมสุขภาพ":[0,17],"รังสีวิทยา":[0,15],"วิทยาศาสตร์การแพทย์":[0,14],"การตลาด":[1,14],"หน่วยแพทย์":[0,13],"อาชีวอนามัย":[0,12],"ประมวลผลและวิเคราะห์ข้อมูล":[0,12],"บริหาร":[0,5],"แผนงานและการพยาบาล":[0,4],"แผนงาน":[0,3],"ควบคุมและประกันคุณภาพ":[0,3],"บัญชีและการเงิน":[0,3],"ทรัพยากรบุคคลและธุรการ":[0,2],"จัดซื้อจัดจ้าง":[1,1],"ระบบคุณภาพ (ISO)":[0,1],"ฝึกอบรมและกิจกรรมพิเศษ":[0,1],"คลังสินค้า":[0,1]};
+/* การเปลี่ยนแปลง 24 รายการล่าสุด: [เครื่อง, ประเภท, ระดับ, รายละเอียด, นาทีที่แล้ว] */
+const KIND={hardware_cpu:"ฮาร์ดแวร์ (CPU)",hardware_disk:"ฮาร์ดแวร์ (ดิสก์)",hardware_ram:"ฮาร์ดแวร์ (RAM)",hardware_gpu:"ฮาร์ดแวร์ (การ์ดจอ)",os_patch:"แพตช์ Windows"};
+const SEV={critical:["สำคัญ","crit"],warning:["ควรตรวจสอบ","warn"],info:["ทั่วไป","mute"]};
+const CH=[["PC-50-34","hardware_cpu","warning","ตรวจสอบ CPU ในทะเบียน — agent เห็น: Intel(R) Core(TM) i7-14700F · ในทะเบียนมี: LGA 1700",423],["PC-50-34","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",423],["PC-50-34","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — WD BLACK SN770",423],["PC-22-02","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",755],["PC-22-02","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — 16GB DDR4 3200MHz",755],["PC-50-01","hardware_disk","info","พบดิสก์ใหม่ (serial: WXB2E3055FJ3)",1063],["PC-50-05","hardware_disk","warning","ดิสก์ถูกถอดออก (serial: 0A7107109050)",1063],["PC-50-05","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",1063],["PC-50-05","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — LD5U16G56C46ST",1063],["PC-CLICKUP","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Seagate Expansion",1063],["PC-22-02","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",2193],["PC-22-02","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — 16GB DDR4 3200MHz",2193],["PC-50-05","hardware_disk","info","พบดิสก์ใหม่ (serial: 0A7107109050)",2503],["PC-50-05","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",2503],["PC-50-05","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — LD5U16G56C46ST",2503],["PC-CLICKUP","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Seagate Expansion",2503],["NB-81-22","os_patch","info","ติดตั้งแพตช์ใหม่: KB5071982",3527],["NB-81-22","hardware_gpu","warning","ตรวจสอบการ์ดจอในทะเบียน — agent เห็น: AMD Radeon(TM) Graphics",3527],["PC-CLICKUP","hardware_disk","warning","ดิสก์ถูกถอดออก (serial: 00000000NACHRW80)",3610],["PC-CLICKUP","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Seagate Expansion",3610],["PC-50-05","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",3628],["PC-50-05","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — LD5U16G56C46ST",3628],["PC-22-02","hardware_disk","warning","ไม่พบ Storage นี้ในเครื่องแล้ว — Kingston DataTraveler",3633],["PC-22-02","hardware_ram","warning","ไม่พบ RAM นี้ในเครื่องแล้ว — 16GB DDR4 3200MHz",3633]];
+const PERDAY=[11,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,3,10,4,1,26,6,8,5,7,8,5,7,7,8,17,17,6,3,18,13,14,7,7,7,5,10,7,7,7,7,8,5,7,11,8,7,8,10,5,8,6,10];
+const SEVN={critical:1,warning:254,info:125};
+const BL=["activator","bittorrent","crack","idm crack","keygen","kms auto","kms tools","kmspico","utorrent","windows loader","xforce"].map(k=>({k,c:"crack/kms/torrent",on:true}));
+const EDR=[{k:"sangfor",on:true},{k:"athena epp agent",on:true}];
+/* ── สถานะของแบบร่าง ── */
+const TABS=[["dv","รายการเครื่อง","เครื่องที่รายงานตัวทั้งหมด 17 เครื่อง · ออนไลน์ 6 เครื่อง"],["ro","ความคืบหน้าติดตั้ง","เครื่องคอมพิวเตอร์ในทะเบียนที่ลง Agent แล้ว เทียบกับทั้งหมด"],["lk","ผูกเครื่อง","เครื่องที่รายงานตัวแล้วแต่ยังไม่ได้ผูกกับเครื่องในทะเบียน"],["cg","การเปลี่ยนแปลงล่าสุด","สิ่งที่เปลี่ยนไปบนเครื่อง 90 วันล่าสุด"],["st","ตั้งค่า","เกณฑ์สุขภาพเครื่อง · Blacklist ซอฟต์แวร์ · รายชื่อ EDR · Secret กลาง"]];
+let tab="dv",f="all",q="",sort="issue",ro="miss",grp="dept",gsel=null,sev="all",merge=true,pick={0:false,1:false,2:false},first=true;
+/* ── รายการเครื่อง ── */
+function devices(){
+ const fx=FIL.find(x=>x[0]===f),rows=DV.filter(fx[2]).filter(d=>!q||(d.h+d.ip+d.os).toLowerCase().includes(q.toLowerCase()));
+ rows.sort(sort==="name"?(a,b)=>a.h.localeCompare(b.h):sort==="silent"?(a,b)=>b.hb-a.hb:(a,b)=>issues(b).length-issues(a).length||a.hb-b.hb);
+ return '<div class="nxag-tools" role="group" aria-label="กรองรายการเครื่อง">'+FIL.map(x=>{const n=DV.filter(x[2]).length;return '<button type="button" class="nxag-fc'+(x[3]&&n?" bad":"")+'" data-f="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+x[1]+'<i>'+n+'</i></button>'}).join("")+'</div>'
+ +'<div class="nxag-tools"><input class="nxag-in nxag-search" id="q" type="search" placeholder="ค้นหาชื่อเครื่อง / IP / Windows" aria-label="ค้นหาเครื่อง" value="'+esc(q)+'"><select class="nxag-sel" id="sort" aria-label="เรียงตาม"><option value="issue"'+(sort==="issue"?" selected":"")+'>เรียง: ข้อที่ต้องจัดการมากสุด</option><option value="silent"'+(sort==="silent"?" selected":"")+'>เรียง: เงียบนานสุด</option><option value="name"'+(sort==="name"?" selected":"")+'>เรียง: ชื่อเครื่อง</option></select><span class="sp"></span><button type="button" class="nxag-btn">ส่งออก CSV</button><button type="button" class="nxag-btn">ขอสแกนข้อมูลล่าสุดทุกเครื่อง</button></div>'
+ +'<section class="nx-card nxag-tbl nxag-dvt" aria-label="รายการเครื่อง"><div class="nxag-th" aria-hidden="true"><span>เครื่อง</span><span>สถานะ</span><span>Windows</span><span>ผลตรวจ</span><span></span></div>'
+ +(rows.length?rows.map(d=>{const is=issues(d);return '<a class="nxag-tr" href="#" aria-label="เปิดเครื่อง '+d.h+'"><span class="h"><b>'+d.h+'</b><small>'+d.ip+(d.reg?"":" · ยังไม่ผูกทะเบียน")+'</small></span><span class="st">'+(d.hb<45?'<span class="nxag-st on">ออนไลน์</span>':'<span class="nxag-st">เงียบ '+sil(d.hb)+'</span>')+'</span><span class="t">'+d.os+(d.rel?" · "+d.rel:"")+(d.eos?'<small class="s" style="color:var(--nx-crit)">หมดการสนับสนุน</small>':'')+'</span><span class="nxag-tags">'+(is.length?is.map(i=>'<span class="nxag-tag '+i[0]+'">'+i[1]+'</span>').join(""):'<span class="nxag-tag">ผ่านทุกข้อ</span>')+'</span>'+IC+'</a>'}).join(""):'<p class="nxag-none">ไม่มีเครื่องที่ตรงกับตัวกรองนี้</p>')
+ +'<div class="nxag-foot"><span>แสดง '+rows.length+' จาก '+DV.length+' เครื่อง · หน้าละ 25</span><div><button type="button" class="nxag-btn" disabled>ก่อนหน้า</button><button type="button" class="nxag-btn" disabled>ถัดไป</button></div></div></section>'}
+/* ── ความคืบหน้าติดตั้ง ── */
+function rollout(){
+ const G=grp==="dept"?BYDEPT:BYSITE,ge=Object.entries(G).sort((a,b)=>(b[1][1]-b[1][0])-(a[1][1]-a[1][0]));
+ let rows=RO.filter(r=>ro==="all"?true:ro==="miss"?!r[6]:r[6]);if(gsel)rows=rows.filter(r=>r[grp==="dept"?2:3]===gsel);
+ const tot=gsel?G[gsel][1]:191,ins=gsel?G[gsel][0]:14,cnt={miss:tot-ins,inst:ins,all:tot};
+ return '<div class="nxag-roh"><section class="nx-hero" aria-label="ความคืบหน้า"><p class="nx-k">ติดตั้ง Agent แล้ว</p><p class="nx-num"><b>14</b><span>จาก 191 เครื่อง</span></p><span class="nxag-meter" role="img" aria-label="ติดตั้งแล้ว 7%"><i style="width:7.3%"></i></span><p class="nx-sub"><span>ยังขาด <b>177</b> เครื่อง · 7% ของทะเบียน</span></p></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ติดตั้งเครื่องถัดไป</h2><span>Agent รุ่นล่าสุด '+CUR+'</span></div><ol class="nxag-steps"><li><span>เพิ่มข้อยกเว้นใน Sangfor ให้ไฟล์ติดตั้งก่อน ไม่เช่นนั้น EDR อาจกักไฟล์</span></li><li><span>แตกไฟล์ .zip แล้วดับเบิลคลิก <code>install.bat</code> ระบบจะขอสิทธิ์ผู้ดูแลเครื่องแล้วติดตั้งเอง</span></li><li><span>เครื่องจะขึ้นในแท็บ "รายการเครื่อง" ภายใน ~20 นาที และอัปเดตรุ่นเองหลังจากนั้น</span></li></ol><div class="nxag-acts"><a class="nxag-btn pri" href="#">'+DL+'ดาวน์โหลดไฟล์ติดตั้ง (.zip)</a><a class="nxag-btn" href="#">'+DL+'สคริปต์ติดตั้งหลายเครื่อง (.ps1)</a></div></section></div>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ยังขาดที่ไหน</h2><div class="nx-seg" role="group" aria-label="แบ่งตาม"><button type="button" data-grp="dept" aria-pressed="'+(grp==="dept")+'">ตามแผนก</button><button type="button" data-grp="site" aria-pressed="'+(grp==="site")+'">ตามสาขา</button></div></div><div class="nxag-grp" style="margin-top:12px">'
+ +ge.map(([n,[a,b]])=>'<button type="button" class="nxag-gr" data-g="'+esc(n)+'" aria-pressed="'+(gsel===n)+'"><span class="l">'+n+'</span><span class="nxag-meter" role="img" aria-label="ติดตั้งแล้ว '+a+' จาก '+b+'"><i style="width:'+a/b*100+'%;'+(a?"":"min-width:0")+'"></i></span><span class="n">'+a+' / '+b+'</span></button>').join("")+'</div></section>'
+ +'<div class="nxag-tools" role="group" aria-label="กรองรายการ">'+[["miss","ยังไม่ติดตั้ง"],["inst","ติดตั้งแล้ว"],["all","ทั้งหมด"]].map(([k,t])=>'<button type="button" class="nxag-fc" data-ro="'+k+'" aria-pressed="'+(ro===k)+'">'+t+'<i>'+cnt[k]+'</i></button>').join("")+(gsel?'<button type="button" class="nxag-fc" data-g="'+esc(gsel)+'" aria-pressed="true">'+gsel+' ✕</button>':'')+'<input class="nxag-in nxag-search" type="search" placeholder="ค้นหารหัส / ชื่อเครื่อง / ผู้ใช้งาน" aria-label="ค้นหาเครื่องในทะเบียน"><span class="sp"></span><button type="button" class="nxag-btn">ส่งออก CSV</button></div>'
+ +'<section class="nx-card nxag-tbl nxag-rot" aria-label="เครื่องในทะเบียน"><div class="nxag-th" aria-hidden="true"><span>รหัส</span><span>ชื่อเครื่อง</span><span>แผนก · สาขา</span><span>ผู้ใช้งาน</span><span>Agent</span><span></span></div>'
+ +(rows.length?rows.map(r=>'<a class="nxag-tr" href="#" aria-label="เปิด '+r[0]+'"><span class="h"><b>'+r[0]+'</b></span><span class="st">'+(r[6]?(r[7]<45?'<span class="nxag-st on">ออนไลน์</span>':'<span class="nxag-st">เงียบ '+sil(r[7])+'</span>'):'<span class="nxag-tag crit">ยังไม่ติดตั้ง</span>')+'</span><span class="t"><span class="lb">ชื่อเครื่อง</span>'+r[1]+(r[5]==="spare"?'<small class="s">เครื่องสำรอง</small>':'')+'</span><span class="t"><span class="lb">แผนก · สาขา</span>'+r[2]+'<small class="s">'+r[3]+'</small></span><span class="t"><span class="lb">ผู้ใช้งาน</span>'+(r[4]?"มีผู้ใช้งาน":"ไม่ระบุ")+'</span>'+IC+'</a>').join(""):'<p class="nxag-none">ไม่มีเครื่องในกลุ่มนี้ในแบบร่าง (แบบร่างมีข้อมูล 24 เครื่องแรกของทะเบียน)</p>')
+ +'<div class="nxag-foot"><span>ตัวอย่าง '+rows.length+' แถวแรก จาก '+cnt[ro]+' เครื่อง · หน้าละ 25</span><div><button type="button" class="nxag-btn" disabled>ก่อนหน้า</button><button type="button" class="nxag-btn">ถัดไป</button></div></div></section>'}
+/* ── ผูกเครื่อง ── */
+function link(){
+ const P=[{d:DV[0],s:["15001021","NB-50-12 · เทคโนโลยีสารสนเทศ","มั่นใจสูง","Serial ตรงกัน","ok"]},{d:DV[1],s:["14001007","NB-40-07 · การตลาด","น่าจะใช่","ชื่อผู้ใช้ที่ล็อกอินตรงกับผู้ถือครอง","warn"]},{d:DV[16],s:null}];
+ const n=Object.values(pick).filter(Boolean).length;
+ return '<div class="nxag-pairs">'+P.map((p,i)=>'<section class="nx-card nxag-pair"><button type="button" class="nxag-ck" data-pk="'+i+'" aria-pressed="'+pick[i]+'" aria-label="เลือกผูก '+p.d.h+'"'+(p.s?"":" disabled")+'>'+CK+'</button><div class="side"><small>เครื่องที่รายงานตัว</small><b>'+p.d.h+'</b><span>'+p.d.ip+' · '+(p.d.hb<45?"ออนไลน์":"เงียบ "+sil(p.d.hb))+'</span></div><svg class="nxag-ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m0 0-5-5m5 5-5 5"/></svg>'
+  +(p.s?'<div class="side"><small>เครื่องในทะเบียนที่ระบบเสนอ (ตัวอย่าง)</small><b>'+p.s[0]+'</b><span>'+p.s[1]+'</span><span class="nxag-tag '+(p.s[4]==="ok"?"":p.s[4])+'" style="margin-top:4px">'+p.s[2]+' — '+p.s[3]+'</span></div>':'<div class="side"><small>เครื่องในทะเบียน</small><span>ไม่พบเครื่องที่น่าจะใช่ ต้องค้นหาเอง</span></div>')
+  +'<div class="pk"><input class="nxag-in sq" type="search" placeholder="'+(p.s?"เปลี่ยนเป็นเครื่องอื่น…":"ค้นหารหัส / ชื่อเครื่อง…")+'" aria-label="ค้นหาเครื่องในทะเบียนสำหรับ '+p.d.h+'"></div></section>').join("")+'</div>'
+ +'<div class="nxag-dock"><span>เลือกไว้ <b>'+n+'</b> จาก 3 เครื่อง · ผูกแล้วสเปกในทะเบียนจะอัปเดตตามที่ Agent เห็น</span><button type="button" class="nxag-btn pri"'+(n?"":" disabled")+'>ผูก '+n+' เครื่องที่เลือก</button></div>'}
+/* ── การเปลี่ยนแปลง ── */
+function changes(){
+ let rows=CH.filter(c=>sev==="all"||c[2]===sev).map(c=>({c,n:1,first:c[4]}));
+ if(merge){const m=new Map();for(const r of rows){const k=r.c[0]+"|"+r.c[1]+"|"+r.c[3];if(m.has(k)){const o=m.get(k);o.n++;o.first=Math.max(o.first,r.c[4])}else m.set(k,r)}rows=[...m.values()]}
+ const mx=Math.max(...PERDAY);
+ return '<section class="nx-card"><div class="nxag-ch"><h2>90 วันล่าสุด · 380 รายการ</h2><span>1 แท่ง = 1 วัน · แท่งขวาสุดคือวันนี้ (10 รายการ)</span></div><div class="nxag-days" role="img" aria-label="จำนวนการเปลี่ยนแปลงรายวัน สูงสุด '+mx+' รายการ">'+PERDAY.map(v=>'<i class="'+(v?"":"z")+'" style="height:'+Math.max(2,v/mx*100)+'%"></i>').join("")+'</div><div class="nxag-dax" aria-hidden="true"><span>29 ก.ค.</span><span>31 ส.ค. · สูงสุด 26</span><span>วันนี้</span></div></section>'
+ +'<div class="nxag-tools" role="group" aria-label="กรองการเปลี่ยนแปลง">'+[["all","ทั้งหมด",380],["critical","สำคัญ",1],["warning","ควรตรวจสอบ",254],["info","ทั่วไป",125]].map(([k,t,n])=>'<button type="button" class="nxag-fc'+(k==="critical"?" bad":"")+'" data-sev="'+k+'" aria-pressed="'+(sev===k)+'">'+t+'<i>'+n+'</i></button>').join("")+'<select class="nxag-sel" aria-label="ประเภท"><option>ทุกประเภท</option>'+Object.values(KIND).map(k=>'<option>'+k+'</option>').join("")+'</select><input class="nxag-in nxag-search" type="search" placeholder="ค้นหาเครื่อง / รายละเอียด" aria-label="ค้นหาการเปลี่ยนแปลง"><span class="sp"></span><button type="button" class="nxag-fc" data-merge aria-pressed="'+merge+'">รวมรายการที่ซ้ำกัน</button></div>'
+ +'<section class="nx-card nxag-tbl nxag-cgt" aria-label="การเปลี่ยนแปลง"><div class="nxag-th" aria-hidden="true"><span>เครื่อง</span><span>ระดับ</span><span>ล่าสุด</span><span>ประเภท</span><span>รายละเอียด</span><span style="text-align:right">เกิดซ้ำ</span></div>'
+ +(rows.length?rows.map(r=>{const c=r.c;return '<a class="nxag-tr" href="#" aria-label="เปิดเครื่อง '+c[0]+'"><span class="h"><b>'+c[0]+'</b></span><span class="st"><span class="nxag-tag '+SEV[c[2]][1]+'">'+SEV[c[2]][0]+'</span></span><span class="t"><span class="lb">ล่าสุด</span>'+sil(c[4])+'ที่แล้ว</span><span class="t"><span class="lb">ประเภท</span>'+KIND[c[1]]+'</span><span class="t">'+esc(c[3])+'</span><span class="nxag-rep">'+(r.n>1?"× "+r.n+" · เริ่ม "+sil(r.first)+"ก่อน":"ครั้งเดียว")+'</span></a>'}).join(""):'<p class="nxag-none">ไม่มีรายการระดับนี้ใน 24 รายการล่าสุดของแบบร่าง</p>')
+ +'<div class="nxag-foot"><span>'+(merge?"24 รายการล่าสุดรวมเหลือ "+rows.length+" แถว":"24 รายการล่าสุด")+' · หน้าละ 50</span><div><button type="button" class="nxag-btn" disabled>ก่อนหน้า</button><button type="button" class="nxag-btn">ถัดไป</button></div></div></section>'}
+/* ── ตั้งค่า ── */
+function settings(){
+ const kw=(a,cat)=>a.map((b,i)=>'<div class="nxag-kw"><span><b>'+b.k+'</b>'+(cat&&b.c?'<small>'+b.c+'</small>':'')+'</span><button type="button" class="nxag-sw" role="switch" aria-checked="'+b.on+'" data-sw="'+(cat?"b":"e")+i+'"><i></i>'+(b.on?"ใช้อยู่":"ปิดไว้")+'</button><button type="button" class="nxag-del" aria-label="ลบ '+b.k+'">'+TR+'</button></div>').join("");
+ return '<div class="nxag-set"><section class="nx-card"><div class="nxag-ch"><h2>เกณฑ์สุขภาพเครื่อง</h2><span>ใช้กับการ์ดในหน้าภาพรวมเท่านั้น</span></div><div class="nxag-flds"><div class="nxag-fld"><label for="f1">สุขภาพแบตเตอรี่ต่ำกว่า (%)</label><input id="f1" class="nxag-in sq" inputmode="numeric" value="70"><small>70% คือเส้นที่ผู้ผลิตส่วนใหญ่แนะนำให้เปลี่ยน</small></div><div class="nxag-fld"><label for="f2">RAM น้อยกว่า (GB)</label><input id="f2" class="nxag-in sq" inputmode="numeric" value="8"><small>นับทุกเครื่อง ไม่แยกประเภท</small></div></div><div class="nxag-acts" style="justify-content:flex-end;margin:0"><button type="button" class="nxag-btn pri">บันทึกเกณฑ์</button></div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>Secret กลางของ Agent</h2><span>หมุนอัตโนมัติทุก 7 วัน</span></div><p class="d">ใช้ยืนยันตัวตนตอนเครื่องติดต่อครั้งแรกเท่านั้น เครื่องที่ติดตั้งแล้วไม่กระทบเมื่อหมุน</p><div class="nxag-kv"><div><small>สร้างเมื่อ</small><b>ตัวอย่าง 3 ต.ค. 2569 02:00</b></div><div><small>หมุนรอบถัดไป</small><b>ตัวอย่าง 10 ต.ค. 2569 02:00</b></div></div><div class="nxag-acts" style="margin:0"><button type="button" class="nxag-btn">หมุนตอนนี้ (เมื่อสงสัยว่า secret หลุด)</button></div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>Blacklist ซอฟต์แวร์</h2><span>'+BL.length+' คำ · พบคำเหล่านี้ในชื่อโปรแกรม = ต้องสงสัย</span></div><div class="nxag-add"><div class="nxag-fld"><label for="b1">คำค้น</label><input id="b1" class="nxag-in sq" placeholder="เช่น kmspico"></div><div class="nxag-fld"><label for="b2">หมวด (ไม่บังคับ)</label><input id="b2" class="nxag-in sq" placeholder="crack/kms/torrent"></div><button type="button" class="nxag-btn">เพิ่มคำ</button></div><div>'+kw(BL,1)+'</div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>รายชื่อ EDR</h2><span>'+EDR.length+' คำ · พบคำเหล่านี้ = เครื่องมี EDR</span></div><div class="nxag-add"><div class="nxag-fld"><label for="e1">ชื่อ EDR</label><input id="e1" class="nxag-in sq" placeholder="เช่น Sangfor"></div><button type="button" class="nxag-btn">เพิ่มชื่อ</button></div><div>'+kw(EDR,0)+'</div></section></div>'}
+const VIEW={dv:devices,ro:rollout,lk:link,cg:changes,st:settings};
+function render(keep){const y=window.scrollY,t=TABS.find(x=>x[0]===tab);
+ $("tabs").innerHTML='<button type="button" data-tab="ov" aria-pressed="false" disabled style="opacity:.5">ภาพรวม</button>'+TABS.map(x=>'<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(tab===x[0])+'">'+x[1]+'</button>').join("");
+ $("head").innerHTML='<b>'+t[1]+'</b><span>'+t[2]+'</span>';const p=$("page");p.classList.toggle("nx-enter",!keep);p.innerHTML=VIEW[tab]();
+ if(keep){window.scrollTo(0,y);if(keep==="q"){const i=$("q");i.focus();i.setSelectionRange(q.length,q.length)}}else window.scrollTo(0,0)}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b&&!b.disabled){tab=b.dataset.tab;render()}});
+$("page").addEventListener("click",e=>{const b=e.target.closest("button"),d=b&&b.dataset;
+ if(b){if(d.f)f=d.f;else if(d.ro)ro=d.ro;else if(d.grp){grp=d.grp;gsel=null}else if(d.g)gsel=gsel===d.g?null:d.g;else if(d.sev)sev=d.sev;else if("merge" in d)merge=!merge;else if(d.pk)pick[d.pk]=!pick[d.pk];
+  else if(d.sw){const a=d.sw[0]==="b"?BL:EDR,x=a[+d.sw.slice(1)];x.on=!x.on}else return;render(1);return}
+ if(e.target.closest("a"))e.preventDefault()});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("q")}});
+$("page").addEventListener("change",e=>{if(e.target.id==="sort"){sort=e.target.value;render(1)}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+pick[0]=true;setMode(true);render();
+</script>
