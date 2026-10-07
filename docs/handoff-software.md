@@ -17,12 +17,15 @@
 |---|---|---|
 | `/software` ทะเบียนใบสิทธิ์ | B `docs/mockups/software-nx-minimal-b.html` | `components/software/software-nx-view.tsx` |
 | `/software/[id]` ใบสิทธิ์ + บัญชีที่นั่งรายแผนก | C `docs/mockups/software-detail-nx-minimal-c.html` (ผู้ใช้ขอผสม A กับ B เอง) | `components/software/software-detail-nx-view.tsx` |
+| `/software/compliance` รายงาน Compliance แบบ "ใบตรวจ" (คอมมิต `062ad0d5`) | A `docs/mockups/software-compliance-nx-minimal.html` | `components/software/software-compliance-nx-view.tsx` + `nx-software-compliance.css` (ตัวย่อ `nxswc-`) |
 
 - CSS ไฟล์เดียว `components/software/nx-software.css` ตัวย่อ `nxsw-` · ชิ้นส่วนและกติกาเขียนไว้ใน `DESIGN.md` §15 (ค้นคำว่า `nxsw-`)
 - ตรรกะทั้งหมดอยู่ที่ `lib/software/license-view.pure.ts` มีเทสต์ 17 ข้อ: `licenseVerdict()` `summarizeLicenses()` `matchesLicenseFilter()` `groupLicensePlans()` `termWindow()`/`termBar()`/`termElapsedPct()` `buildSeatLedger()` `joinSeatBases()` · เกณฑ์ใกล้หมดอายุ `LICENSE_EXPIRING_DAYS = 90`
 - ค่าลิขสิทธิ์ต่อปีใช้ `annualCost()` (`lib/software/annual-cost.ts`) รายเดือน ×12 ซื้อขาดไม่นับ — ไม่ใช่ผลรวม `purchasePrice`
 - `loadSeatConsumers()` คืน `dept` `place` `manualId` เพิ่ม (ช่องเสริม จำนวนที่นับไม่เปลี่ยน) ผู้เรียกเดิมของ Compliance/ทะเบียน ISO/data-quality ใช้ `.length` อย่างเดียว ไม่กระทบ
 - หน้าต่างเดิม `SoftwareFormDialog` และ `LicenseKeysDialog` รับ `open`/`onOpenChange` ได้ (ไม่ส่ง = วาดปุ่มของตัวเองเหมือนเดิม) · ลบ/ยกเลิกใช้ hook `useDeleteSoftware(onDone?)` `useCancelSoftware()` ใน `software-row-actions.tsx`
+
+- รายงาน Compliance: ตรรกะอยู่ที่ `lib/software/compliance.pure.ts` มีเทสต์ 8 ข้อ — ข้อตรวจ 3 ข้อ `checkLicense()` (ที่นั่ง · อายุสิทธิ์ · หลักฐาน) ผลรวมของใบ `licenseResult()` สิ่งที่ตรวจพบ `buildFindings()` ใช้ `isExpired`/`isExpiring` ของ `license-view.pure.ts` ไม่คิดซ้ำ · "ไม่ผ่าน" มีได้จากใช้เกินสิทธิ์กับหมดอายุเท่านั้น หลักฐานที่ขาด (ไม่มีสัญญาและคีย์ หรือยังไม่ผูกทะเบียน ISO) และไม่ระบุจำนวนสิทธิ์เป็น "ข้อสังเกต" · รายงานไม่นับใบในถังขยะและใบที่ยกเลิกแล้ว แผนย่อยรวมกับใบแม่ วันที่ออกรายงานคิดฝั่ง server · PDF/CSV สร้างจากข้อมูลชุดเดียวกับหน้าจอ (`NxPdfActions`) · ตัด "มูลค่ารวม License" ออก
 
 ## ผู้ใช้ตัดสินแล้ว ไม่ต้องถามซ้ำ
 
@@ -34,20 +37,14 @@
 
 ## งานถัดไป
 
-1. `/software/compliance` — `compliance/page.tsx` (98 บรรทัด) + `compliance-report.tsx` (396 บรรทัด, มีพิมพ์/ดาวน์โหลด PDF ผ่าน `lib/export/report-document`)
-2. `/software/register` + `/software/register/[registrationNo]` — ทะเบียน ISO 82 รายการ: `register/page.tsx` `register-table.tsx` `register-form-dialog.tsx` `register-print.tsx` `register-single-print.tsx` `register-qr.tsx` `register-attachments-panel.tsx`
-3. หน้าต่าง `software-form-dialog.tsx` `license-keys-dialog.tsx` `register-form-dialog.tsx` ยังไม่ได้ใส่ `NX_DIALOG` (ต้นแบบหน้าต่างฟอร์มยาวของธีม: `components/pm/nx-pm-dialogs.css` ตัวย่อ `nxpw-`)
-4. แถบแท็บ `SoftwareSubnav` ยังเป็นภาษาอังกฤษ ("Software Licenses (SAM)", "Compliance Report") ขณะที่หัวหน้าใช้ "ลิขสิทธิ์ซอฟต์แวร์" — ยังไม่ได้ถามผู้ใช้
-
-## สิ่งที่เห็นในโค้ดของ Compliance แต่ยังไม่ได้แก้ (ตรวจกับโค้ดก่อนเชื่อ)
-
-- `compliance/page.tsx` ดึง `softwareLicense.findMany` **โดยไม่กรอง `deletedAt: null`** — ใบในถังขยะจะถูกนับ (ตอนนี้ไม่มีใบที่ถูกลบจึงยังไม่เห็นผล)
-- ไม่ตัดใบที่ยกเลิกแล้ว (`cancelledAt`) ออกจากคะแนน และนับแผนย่อยเป็นคนละรายการ (หน้า `/software` รวมเป็นใบเดียว) ตัวเลขสองหน้าจึงไม่ตรงกันได้
-- ค่าใช้จ่ายรวมใช้ผลรวม `purchasePrice` ไม่ใช่ `annualCost()`
-- `compliance-report.tsx` เรียก `formatDate(new Date())` ตอน render ฝั่ง client (ขัดกติกา "วันนี้คิดฝั่ง server")
-- สถานะของหน้านี้ (`compliant` / `over-deployed` / `untracked` + `expired`) ซ้อนกับ `licenseVerdict()` — ควรเรียกชุดเดียวกัน ไม่คิดซ้ำ
+1. `/software/register` + `/software/register/[registrationNo]` — ทะเบียน ISO 82 รายการ: `register/page.tsx` `register-table.tsx` `register-form-dialog.tsx` `register-print.tsx` `register-single-print.tsx` `register-qr.tsx` `register-attachments-panel.tsx`
+2. หน้าต่าง `software-form-dialog.tsx` `license-keys-dialog.tsx` `register-form-dialog.tsx` ยังไม่ได้ใส่ `NX_DIALOG` (ต้นแบบหน้าต่างฟอร์มยาวของธีม: `components/pm/nx-pm-dialogs.css` ตัวย่อ `nxpw-`)
+3. แถบแท็บ `SoftwareSubnav` ยังเป็นภาษาอังกฤษ ("Software Licenses (SAM)", "Compliance Report") ขณะที่หัวหน้าใช้ "ลิขสิทธิ์ซอฟต์แวร์" — ถามผู้ใช้ไปแล้วตอนส่ง mockup ของ Compliance ผู้ใช้ตอบแค่ "โอเค" จึงคงไว้ตามเดิม
+4. ข้อมูลจริงทั้ง 2 ใบยังไม่ได้ผูกกับรายการในทะเบียน ISO (`SoftwareRegisterEntry.softwareLicenseId`) รายงาน Compliance จึงขึ้นข้อสังเกต 2 ข้อ — เป็นงานข้อมูลของผู้ใช้ ไม่ใช่บั๊ก
 
 ## ยังไม่ได้ทดสอบ
+
+- รายงาน Compliance: ไฟล์ PDF และ CSV ที่ออกจริง · หน้าตาตอนมีข้อที่ไม่ผ่าน (เห็นเฉพาะใน mockup ยังไม่ได้สร้างใบทดสอบบน production) · โหมดสว่าง · มือถือจริง · ปุ่มสลับ "สี / ประหยัดหมึก" ของ `NxPdfActions` สูง 38px (เท่ากับหน้ารายงานอื่น)
 
 - หน้าต่าง "เพิ่มลิขสิทธิ์" และ "เพิ่มแผน" กดบันทึกจริง (ข้อมูลทดสอบรอบนี้สร้างตรงในฐานข้อมูล) · ผูกคีย์กับเครื่อง · ปุ่มแสดงคีย์ที่บันทึกในตัวลิขสิทธิ์ · เครื่องที่ไม่ระบุแผนก · มือถือจริง
 - ใบสิทธิ์ในหน้าทะเบียนยังไม่แบ่งหน้า (สูง 250–340px ต่อใบ จอแคบ 650–750px) ถ้ามีหลายสิบใบหน้าจะยาว

@@ -574,7 +574,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 > ไม่เล่าประวัติการแก้ (git log เก็บแล้ว) · กติกาที่ใช้ได้ถาวรให้ย้ายขึ้นหัวข้อ "กติกาถาวรและกับดัก" หรือ `DESIGN.md`/`CONTEXT.md`/ADR · งานที่จบแล้วลบออกจาก "งานค้าง"
 > ของเก่าที่ถูกเขียนทับ ถ้ายังอยากเก็บให้ต่อท้าย `docs/handoff-archive.md`
 
-### 2569-10-07 (รอบ 23) — หมวด PM ครบ · /software และ /software/[id] เข้าธีมแล้ว งานถัดไป: Compliance Report และทะเบียน ISO
+### 2569-10-07 (รอบ 23) — หมวด PM ครบ · /software และ /software/[id] เข้าธีมแล้ว Compliance Report เข้าธีมแล้ว งานถัดไป: ทะเบียน ISO
 
 **สถานะ**: push + deploy แล้ว คอมมิตโค้ดล่าสุดดูจาก `git log` (งานของรอบนี้: `e6354176` หน้าต่าง PM, `ec3afe7a` ใบรับแจ้ง PDF, `c1305b0f` + `495ed825` หน้า /software, `bbba9fad` + `8bf53f0d` หน้า /software/[id]) · `tsc` สะอาดใน `src` · `npm test` ผ่านทั้งหมด (1671) ทั้งเวลาไทยและ `TZ=UTC` · ไม่มี migration · ไม่มี dev server เปิดค้าง · ข้อมูลทดสอบบน production ลบครบ (ค้นทั้งแถวของ 172 ตารางแล้วไม่เหลือ): คำร้อง 28 ใบ · audit log 1836 แถว max id 2375 · `notify_logs` 353 แถว · ตาราง PM 0 แถว · `AssetInspection` 0 · เครื่องที่มีรหัส QR 12 — เท่าก่อนทดสอบทุกตัว
 
@@ -590,7 +590,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ฟอร์มแจ้งซ่อมที่ผูกเครื่อง (ของรอบ 20) ทดสอบผ่านหน้าจอครบแล้ว: กรอกจนส่งที่ 360px, แถว "เครื่องที่แจ้ง" ในหน้ารายละเอียดคำร้อง (1440 และ 360) และในใบรับแจ้ง PDF, หน้า `/track` ไม่หลุดชื่อหรือรหัสเครื่อง · ผู้ใช้ยืนยันว่าแถวเครื่องขึ้นในข้อความ Discord · ใบรับแจ้ง PDF: แถวเบอร์ติดต่อพิมพ์เฉพาะใบที่มีเบอร์ และช่องความเร่งด่วนเปลี่ยนเป็น "ความสำคัญ" ใช้ป้ายที่แอดมินตั้ง · ลบ `components/pm/pm-table.tsx` (ไม่มีใครใช้) แล้ว
 
 **งานถัดไป (ยังธีมเดิม ยังไม่มี mockup ยังไม่ได้อ่านโค้ด)**
-1. **อ่าน `docs/handoff-software.md` ก่อน** (handoff เฉพาะหมวดลิขสิทธิ์ซอฟต์แวร์ เขียน 2569-10-07) — หน้าย่อยของ `/software` ที่ยังธีมเดิม: `/software/compliance`, `/software/register` (+ `[registrationNo]`) และหน้าต่าง `software-form-dialog`, `license-keys-dialog` (ยังไม่ได้ใส่ `NX_DIALOG`)
+1. **อ่าน `docs/handoff-software.md` ก่อน** (handoff เฉพาะหมวดลิขสิทธิ์ซอฟต์แวร์ เขียน 2569-10-07) — `/software/compliance` เข้าธีมแล้ว (แบบ A "ใบตรวจ" คอมมิต `062ad0d5`, ตรรกะ `lib/software/compliance.pure.ts`, สิ่งที่ยังไม่ได้ทดสอบอยู่ในไฟล์นั้น) · หน้าย่อยของ `/software` ที่ยังธีมเดิม: `/software/register` (+ `[registrationNo]`) และหน้าต่าง `software-form-dialog`, `license-keys-dialog` (ยังไม่ได้ใส่ `NX_DIALOG`)
 1. หมวดทะเบียนอุปกรณ์มี session อื่นทำอยู่ (mockup `assets-list-nx-minimal*`) เช็ก `ListAgents`/`git log` ก่อนแตะ · แล้วคลัง & เบิก-ยืม → …
 2. ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` ยังธีมเดิม ใช้ `nxpf-` เป็นต้นแบบ · หน้าสาธารณะ: `/service` เข้าธีม nx แล้ว (2569-10-07 แบบ B "ป้ายบริการ" ตัวย่อ `nxhb-` ข้อยกเว้นเรื่องสีอยู่ใน `DESIGN.md` §15 — หลัง deploy ยังไม่ได้ทดสอบ: มือถือจริง, โปรแกรมอ่านจอ, กล่องเวลาทำการตอนพักและนอกเวลาบน production) · ที่เหลือ (`/report-issue`, `/track`, `/kb/[token]` ฯลฯ) ยังธีมเดิม และยังใช้สีบริการแบบสดของธีมเดิม
 
