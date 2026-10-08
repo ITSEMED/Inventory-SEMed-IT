@@ -587,8 +587,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
 | คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ครบ ทดสอบกดจริงบน production แล้ว · `/procurement` มี mockup แบบ A รอผู้ใช้เลือก | `docs/handoff-stock.md` |
-| ยืม-คืนอุปกรณ์ (`/loans` หน้าคิว) | ลงโค้ดแล้ว ยังไม่ได้ทดสอบบน production · ใบยืม ปฏิทิน ประวัติ รายงาน ยังธีมเดิม | `docs/handoff-loans.md` |
-| **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`, หน้าย่อยของ `/loans`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
+| ยืม-คืนอุปกรณ์ (`/loans`, `/loans/calendar`, `/loans/history`, `/loans/report`) | ครบ ยกเว้นหน้าใบยืม `/loans/[loanNo]` และหน้าพิมพ์ · `/loans` ทดสอบกดจริงบน production แล้ว | `docs/handoff-loans.md` |
+| **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`, `/loans/[loanNo]`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
 ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · `EventCalendar` 2 หน้า (`/repairs/calendar`, `/loans/calendar`) · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   addDays, boardBar, boardDays, countLoans, dayDiff, deviceState, elapsedPct, loanDays, loanGroup,
   matchesLoanFilter, shortDate, shortRange, sortQueue, BOARD_DAYS, type LoanSpan,
+  agendaEvents, busyDays, coversDay, lateDays, monthDays, occupiedEnd, spanBar,
 } from "./loan-view.pure";
 
 const TODAY = "2026-10-08";
@@ -122,5 +123,59 @@ describe("แถบช่วงยืม", () => {
     assert.equal(elapsedPct({ start: "2026-10-05", end: "2026-10-09" }, TODAY), 80);
     assert.equal(elapsedPct({ start: "2026-10-01", end: "2026-10-05" }, TODAY), 100);
     assert.equal(elapsedPct({ start: "2026-10-10", end: "2026-10-12" }, TODAY), 0);
+  });
+});
+
+describe("ปฏิทินทั้งเดือน", () => {
+  it("วันของเดือน: จำนวนวัน วันในสัปดาห์ และวันนี้", () => {
+    const oct = monthDays(2026, 9, TODAY);
+    assert.equal(oct.length, 31);
+    part(oct[0], { iso: "2026-10-01", dow: "พฤ", day: 1 });
+    assert.equal(oct[7].isToday, true);
+    assert.equal(monthDays(2027, 1, TODAY).length, 28);
+    assert.equal(monthDays(2028, 1, TODAY).length, 29);
+  });
+  it("ใบที่คืนแล้ว: แท่งจบที่วันรับคืนจริง ไม่มีก็ใช้กำหนดคืน", () => {
+    assert.equal(occupiedEnd({ status: "returned", start: "2026-10-01", end: "2026-10-03", returnedAt: "2026-10-05" }, TODAY), "2026-10-05");
+    assert.equal(occupiedEnd({ status: "returned", start: "2026-10-01", end: "2026-10-03" }, TODAY), "2026-10-03");
+    const bar = spanBar({ status: "returned", start: "2026-10-01", end: "2026-10-03", returnedAt: "2026-10-05" }, TODAY, "2026-10-01", 31);
+    part(bar, { kind: "done", leftPct: 0 });
+    assert.ok(Math.abs(bar!.widthPct - (5 / 31) * 100) < 1e-9);
+  });
+  it("ใบที่ยกเลิกไม่ถูกวาดและไม่นับว่ากินวัน", () => {
+    assert.equal(spanBar({ status: "cancelled", start: "2026-10-05", end: "2026-10-06" }, TODAY, "2026-10-01", 31), null);
+    assert.equal(coversDay({ status: "cancelled", start: "2026-10-05", end: "2026-10-06" }, "2026-10-05", TODAY), false);
+  });
+  it("ใบที่เกินกำหนดกินวันถึงวันนี้", () => {
+    const late = { status: "picked_up" as const, start: "2026-10-02", end: "2026-10-05" };
+    assert.equal(coversDay(late, "2026-10-07", TODAY), true);
+    assert.equal(coversDay(late, "2026-10-09", TODAY), false);
+  });
+  it("วันถูกจองนับวันซ้ำครั้งเดียว และตัดที่ขอบเดือน", () => {
+    const n = busyDays([
+      { status: "returned", start: "2026-09-29", end: "2026-10-02", returnedAt: "2026-10-02" },
+      { status: "approved", start: "2026-10-02", end: "2026-10-03" },
+      { status: "requested", start: "2026-10-30", end: "2026-11-02" },
+    ], "2026-10-01", 31, TODAY);
+    assert.equal(n, 5);
+  });
+});
+
+describe("ประวัติ", () => {
+  it("คืนช้า = วันรับคืนจริงเทียบกำหนดคืน · คืนก่อนกำหนดนับเป็นตรงเวลา", () => {
+    assert.equal(lateDays({ status: "returned", end: "2026-10-03", returnedAt: "2026-10-05" }), 2);
+    assert.equal(lateDays({ status: "returned", end: "2026-10-03", returnedAt: "2026-10-01" }), 0);
+  });
+  it("ไม่รู้ผลเมื่อยังไม่คืน ยกเลิก หรือไม่ได้บันทึกวันรับคืน", () => {
+    assert.equal(lateDays({ status: "returned", end: "2026-10-03", returnedAt: null }), null);
+    assert.equal(lateDays({ status: "cancelled", end: "2026-10-03" }), null);
+    assert.equal(lateDays({ status: "picked_up", end: "2026-10-03" }), null);
+  });
+});
+
+describe("รายวัน", () => {
+  it("ใบที่ยังไม่รับเครื่องมีทั้งวันนัดรับและวันครบกำหนด · ใบที่รับไปแล้วมีแค่วันครบกำหนด", () => {
+    const ev = agendaEvents([span("approved", "2026-10-08", "2026-10-10", 1), span("picked_up", "2026-10-05", "2026-10-08", 2)]);
+    assert.deepEqual(ev.map((e) => [e.date, e.type, e.loan.id]), [["2026-10-08", "pickup", 1], ["2026-10-08", "due", 2], ["2026-10-10", "due", 1]]);
   });
 });

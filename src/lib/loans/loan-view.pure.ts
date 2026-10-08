@@ -120,24 +120,85 @@ export function boardDays(today: string): BoardDay[] {
   });
 }
 
-export type BoardBarKind = "late" | "out" | "ok" | "req";
+export type BoardBarKind = "late" | "out" | "ok" | "req" | "done";
 export type BoardBar = { kind: BoardBarKind; leftPct: number; widthPct: number };
 
+export type AnyLoanStatus = OpenLoanStatus | "returned" | "cancelled";
+/** ใบยืมสำหรับวาดแท่ง — returnedAt มีเมื่อรับคืนแล้ว (ใบเก่าบางใบคืนแล้วแต่ไม่ได้บันทึกวันรับคืน) */
+export type BarLoan = { status: AnyLoanStatus; start: string; end: string; returnedAt?: string | null };
+
 /**
- * แท่งของใบยืมหนึ่งใบในตารางจอง — ตัดให้อยู่ในช่วงที่แสดง คืน null ถ้าอยู่นอกช่วงทั้งแท่ง
- * ใบที่เกินกำหนด: แท่งลากถึงวันนี้ (เครื่องยังไม่กลับ) ไม่ใช่หยุดที่กำหนดคืน
+ * วันสุดท้ายที่เครื่องถูกใช้/ถูกกันไว้ของใบนั้น
+ * คืนแล้ว = วันรับคืนจริง (ไม่มีก็ใช้กำหนดคืน) · ยังถืออยู่และเลยกำหนด = วันนี้ (เครื่องยังไม่กลับ) · นอกนั้น = กำหนดคืน
  */
-export function boardBar(l: LoanSpan, today: string): BoardBar | null {
-  const first = addDays(today, -BOARD_LEAD_DAYS);
-  const last = addDays(first, BOARD_DAYS - 1);
-  const late = l.status === "picked_up" && l.end < today;
+export function occupiedEnd(l: BarLoan, today: string): string {
+  if (l.status === "returned") return l.returnedAt ?? l.end;
+  if (l.status === "picked_up" && l.end < today) return today;
+  return l.end;
+}
+
+export function barKind(l: BarLoan, today: string): BoardBarKind {
+  if (l.status === "returned") return "done";
+  if (l.status === "picked_up") return l.end < today ? "late" : "out";
+  return l.status === "approved" ? "ok" : "req";
+}
+
+/** แท่งของใบยืมในช่วงวันที่กำหนดเอง (first นับเป็นวันแรก รวม days วัน) — คืน null ถ้าอยู่นอกช่วงหรือเป็นใบที่ยกเลิก */
+export function spanBar(l: BarLoan, today: string, first: string, days: number): BoardBar | null {
+  if (l.status === "cancelled") return null;
+  const last = addDays(first, days - 1);
+  const rawEnd = occupiedEnd(l, today);
   const start = l.start < first ? first : l.start;
-  const rawEnd = late ? today : l.end;
   const end = rawEnd > last ? last : rawEnd;
   if (end < first || start > last || end < start) return null;
-  const kind: BoardBarKind = late ? "late" : l.status === "picked_up" ? "out" : l.status === "approved" ? "ok" : "req";
-  return { kind, leftPct: (dayDiff(start, first) / BOARD_DAYS) * 100, widthPct: ((dayDiff(end, start) + 1) / BOARD_DAYS) * 100 };
+  return { kind: barKind(l, today), leftPct: (dayDiff(start, first) / days) * 100, widthPct: ((dayDiff(end, start) + 1) / days) * 100 };
 }
+
+/** แท่งของใบยืมหนึ่งใบในตารางจอง 14 วันของหน้า /loans */
+export function boardBar(l: BarLoan, today: string): BoardBar | null {
+  return spanBar(l, today, addDays(today, -BOARD_LEAD_DAYS), BOARD_DAYS);
+}
+
+/** วันของเดือน (month0 = 0–11) สำหรับหัวตารางปฏิทิน */
+export function monthDays(year: number, month0: number, today: string): BoardDay[] {
+  const n = new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, k) => {
+    const iso = `${year}-${String(month0 + 1).padStart(2, "0")}-${String(k + 1).padStart(2, "0")}`;
+    const dow = new Date(toUtc(iso)).getUTCDay();
+    return { iso, dow: TH_DOW[dow], day: k + 1, isToday: iso === today, isSunday: dow === 0 };
+  });
+}
+
+/** ใบนั้นกินวันนี้ไหม (ใช้กับช่องวันของตารางเดือน) */
+export function coversDay(l: BarLoan, iso: string, today: string): boolean {
+  return l.status !== "cancelled" && l.start <= iso && occupiedEnd(l, today) >= iso;
+}
+
+/** จำนวนวันที่เครื่องถูกจอง/ถูกใช้ในช่วง (นับวันซ้ำครั้งเดียว) */
+export function busyDays(loans: readonly BarLoan[], first: string, days: number, today: string): number {
+  let n = 0;
+  for (let k = 0; k < days; k++) { const iso = addDays(first, k); if (loans.some((l) => coversDay(l, iso, today))) n += 1; }
+  return n;
+}
+
+/** คืนช้ากว่ากำหนดกี่วัน — 0 = ตรงเวลา · null = ไม่รู้ (ยังไม่คืน หรือไม่ได้บันทึกวันรับคืน) */
+export function lateDays(l: { status: AnyLoanStatus; end: string; returnedAt?: string | null }): number | null {
+  if (l.status !== "returned" || !l.returnedAt) return null;
+  return Math.max(0, dayDiff(l.returnedAt, l.end));
+}
+
+/** เหตุการณ์รายวันของใบที่ยังเปิด: วันนัดรับ (ใบที่ยังไม่รับเครื่อง) และวันครบกำหนดคืน */
+export type AgendaEvent<T> = { date: string; type: "pickup" | "due"; loan: T };
+export function agendaEvents<T extends LoanSpan>(loans: readonly T[]): AgendaEvent<T>[] {
+  const out: AgendaEvent<T>[] = [];
+  for (const l of loans) {
+    if (l.status !== "picked_up") out.push({ date: l.start, type: "pickup", loan: l });
+    out.push({ date: l.end, type: "due", loan: l });
+  }
+  return out.sort((x, y) => x.date.localeCompare(y.date) || (x.type === y.type ? 0 : x.type === "pickup" ? -1 : 1));
+}
+
+export const TH_MONTHS_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 
 /** ร้อยละของช่วงยืมที่ผ่านไปแล้ว (นับวันนี้ด้วย) — ใช้กับแถบช่วงยืมในแถว */
 export function elapsedPct(l: { start: string; end: string }, today: string): number {

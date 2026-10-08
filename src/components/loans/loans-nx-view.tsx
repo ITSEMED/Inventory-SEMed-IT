@@ -67,7 +67,7 @@ const PER_PAGE = 20;
 const FILTER_LABEL: Record<Exclude<LoanFilter, "all">, string> = {
   requested: "รออนุมัติ", approved: "รอมารับเครื่อง", picked: "กำลังยืม", overdue: "เกินกำหนดคืน",
 };
-const BAR_LABEL = { out: "กำลังยืม", late: "เกินกำหนดคืน", ok: "อนุมัติแล้ว รอมารับ", req: "รออนุมัติ" } as const;
+const BAR_LABEL = { out: "กำลังยืม", late: "เกินกำหนดคืน", ok: "อนุมัติแล้ว รอมารับ", req: "รออนุมัติ", done: "คืนแล้ว" } as const;
 
 const firstName = (full: string) => full.split(" ")[0];
 
