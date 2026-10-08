@@ -1,77 +1,113 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { MovementsView, type MovEntry } from "@/components/movements/movements-view";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { MovementsNxView, type MoveRef, type MoveRow } from "@/components/movements/movements-nx-view";
 import { MOVEMENT_TYPE_LABEL_SHORT } from "@/lib/movement-type";
+import { STOCK_TXN_LABEL, kindOf, resolveMoveRange } from "@/lib/movements/movement-view.pure";
 import { requireAuth } from "@/lib/actions/_session";
+import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const ASSET_LABEL: Record<string, string> = MOVEMENT_TYPE_LABEL_SHORT;
-const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด", issue_cancelled: "เบิก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
-const ROW_CAP = 200;
+/** เพดานกันช่วงกำหนดเองที่กว้างมากดึงทั้งตาราง — ชนเมื่อไหร่หน้าบอกผู้ใช้ให้เลือกช่วงที่แคบลง */
+const ROW_CAP = 3000;
+const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TH_TIME_ZONE });
+const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
-export default async function MovementsPage() {
-  // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
-  // ทั้งที่มีฟิลด์ recipientOrg/dataCategory ที่ schema เองระบุว่าเป็น "PDPA log" (ข้อมูลลูกค้า)
+/**
+ * ประวัติเบิก-จ่าย — หน้าจอ: components/movements/movements-nx-view.tsx
+ * รวมความเคลื่อนไหวของอุปกรณ์ในทะเบียน (ไม่รวมส่งซ่อม ซึ่งอยู่ที่หมวดซ่อม และไม่รวมรายการที่ถูกยกเลิก) กับรับ-จ่ายของคลังสิ้นเปลือง
+ * ดึงตามช่วงวันที่ของ query (?range=&from=&to= — ค่าเริ่มต้น 90 วันล่าสุด) กรองที่ createdAt ตามเวลาไทย
+ */
+export default async function MovementsPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+  // หน้านี้มีฟิลด์ recipientOrg/dataCategory ที่ schema ระบุว่าเป็น "PDPA log" (ข้อมูลลูกค้า) — ตรวจสิทธิ์ที่นี่ด้วย ไม่พึ่ง proxy อย่างเดียว
   await requireAuth();
+  const range = resolveMoveRange(await searchParams);
+  const createdAt = { gte: range.from, lte: range.to };
+
   const [assetMoves, stockTxns] = await Promise.all([
     prisma.assetMovement.findMany({
-      where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] }, voidedAt: null }, // ไม่รวมซ่อม (อยู่แท็บซ่อม) · ไม่รวมรายการที่ยกเลิก
+      where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] }, voidedAt: null, createdAt },
       include: {
-        asset: { select: { assetId: true, deviceName: true, brand: true } },
+        asset: { select: { assetId: true, deviceName: true, brand: true, series: true, category: { select: { nameTh: true } } } },
         toEmployee: { select: { fullName: true } }, fromEmployee: { select: { fullName: true } },
-        toDepartment: { select: { name: true } },
+        toDepartment: { select: { name: true } }, fromDepartment: { select: { name: true } },
       },
-      orderBy: { createdAt: "desc" }, take: ROW_CAP,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: ROW_CAP,
     }),
     prisma.stockTransaction.findMany({
+      where: { createdAt },
       include: {
         stockItem: { select: { id: true, name: true, unit: true } },
         employee: { select: { fullName: true } }, department: { select: { name: true } },
-        approver: { select: { fullName: true } },
+        approver: { select: { fullName: true } }, vendor: { select: { name: true } },
+        repairTicket: { select: { ticketNo: true } },
       },
-      orderBy: { createdAt: "desc" }, take: ROW_CAP,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: ROW_CAP,
     }),
   ]);
-  // เดิมไม่มี indicator ว่าตัดข้อมูลไว้ — filter/search ในหน้านี้ทำงานบนแค่ 400 แถวล่าสุดเท่านั้น
-  // ค้นช่วงวันที่เก่ากว่านั้นจะเจอ "ไม่มีรายการ" ทั้งที่ข้อมูลมีจริง แค่ไม่เคยถูกดึงมา
-  const truncated = assetMoves.length >= ROW_CAP || stockTxns.length >= ROW_CAP;
 
-  const entries: MovEntry[] = [
-    // ── เบิก-จ่าย: asset ──
-    ...assetMoves.map((m): MovEntry => ({
-      key: `a${m.id}`, ts: m.createdAt.toISOString(), group: "issue",
-      type: ASSET_LABEL[m.movementType] ?? m.movementType, typeKey: m.movementType,
-      title: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? ""}`,
+  // เลขที่คำขอเบิก — StockTransaction เก็บแค่ id ของรายการ (ไม่มี Prisma relation) ต้องดึงตามทีหลัง แบบเดียวกับ stock/report/page.tsx
+  const procItemIds = [...new Set(stockTxns.map((t) => t.procurementRequestItemId).filter((id): id is number => id != null))];
+  const procItems = procItemIds.length
+    ? await prisma.procurementRequestItem.findMany({ where: { id: { in: procItemIds } }, select: { id: true, request: { select: { requestNo: true } } } })
+    : [];
+  const requestNoOf = new Map(procItems.map((i) => [i.id, i.request.requestNo]));
+
+  const rows: MoveRow[] = [
+    ...assetMoves.map((m) => ({
+      order: m.createdAt.getTime(),
+      key: `a${m.id}`, src: "a" as const, type: m.movementType, kind: kindOf("a", m.movementType),
+      label: MOVEMENT_TYPE_LABEL_SHORT[m.movementType] ?? m.movementType,
+      day: todayISOInThailand(m.createdAt), time: TIME.format(m.createdAt),
+      code: m.asset.assetId,
+      name: m.asset.deviceName ?? join([m.asset.brand, m.asset.series, m.asset.category?.nameTh]),
       href: `/assets/item/${m.asset.assetId}`,
-      detail: [
-        m.movementType === "assign" ? `→ ${m.toEmployee?.fullName ?? m.recipientName ?? "-"}` : "",
-        m.movementType === "return" ? `คืนจาก ${m.fromEmployee?.fullName ?? "-"}` : "",
-        m.toDepartment?.name ?? "", m.toLocation ?? "", m.notes ?? "",
-      ].filter(Boolean).join(" · "),
-      documentNo: m.documentNo, who: m.performedByEmail,
+      qty: null, unit: "",
+      from: join([m.fromEmployee?.fullName, m.fromDepartment?.name, m.fromLocation]),
+      to: join([m.toEmployee?.fullName ?? m.recipientName, m.toDepartment?.name, m.toLocation]),
+      note: m.notes ?? "",
+      refs: m.documentNo ? [{ label: m.documentNo, href: null }] : [],
+      who: m.performedByEmail ?? "",
     })),
-    // ── เบิก-จ่าย: stock ──
-    ...stockTxns.map((t): MovEntry => ({
-      key: `s${t.id}`, ts: t.createdAt.toISOString(), group: "issue",
-      type: `${STOCK_LABEL[t.txnType] ?? t.txnType} (สต๊อก)`, typeKey: `stock-${t.txnType}`,
-      title: `${t.stockItem.name} · ${t.quantity} ${t.stockItem.unit}`,
-      href: `/stock/${t.stockItem.id}`,
-      detail: t.issueType === "customer"
-        ? `ให้ลูกค้า: ${t.recipientOrg ?? "-"}${t.dataCategory ? ` (${t.dataCategory})` : ""}${t.approver ? ` · อนุมัติ ${t.approver.fullName}` : ""}`
-        : [t.employee?.fullName ?? t.recipientName ?? "", t.department?.name ?? "", t.note ?? ""].filter(Boolean).join(" · "),
-      documentNo: t.documentNo, who: t.performedByEmail,
-    })),
-  ].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+    ...stockTxns.map((t) => {
+      const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
+      const refs: MoveRef[] = [
+        t.documentNo ? { label: t.documentNo, href: null } : null,
+        requestNo ? { label: requestNo, href: `/procurement/${requestNo}` } : null,
+        t.repairTicket ? { label: t.repairTicket.ticketNo, href: `/repairs/${t.repairTicket.ticketNo}` } : null,
+      ].filter((r): r is MoveRef => r !== null);
+      const person = join([t.employee?.fullName ?? t.recipientName, t.department?.name]);
+      // ของเข้าคลัง (รับเข้า คืน ยกเลิกรายการเบิก) ปลายทางคือคลัง · ของออก ต้นทางคือคลัง · ปรับยอดไม่มีทิศ
+      const incoming = t.txnType === "receive" || t.txnType === "return" || t.txnType === "cancel";
+      const recipient = t.issueType === "customer"
+        ? join([`ลูกค้า: ${t.recipientOrg ?? "-"}`, t.dataCategory, t.approver ? `อนุมัติ ${t.approver.fullName}` : null])
+        : t.repairTicket ? "เข้าใบซ่อม" : person;
+      return {
+        order: t.createdAt.getTime(),
+        key: `s${t.id}`, src: "s" as const, type: t.txnType, kind: kindOf("s", t.txnType),
+        label: STOCK_TXN_LABEL[t.txnType] ?? t.txnType,
+        day: todayISOInThailand(t.createdAt), time: TIME.format(t.createdAt),
+        code: "", name: t.stockItem.name, href: `/stock/${t.stockItem.id}`,
+        qty: t.quantity, unit: t.stockItem.unit,
+        from: t.txnType === "adjust" ? "" : incoming ? (t.txnType === "receive" ? (t.vendor?.name ?? "") : person) : "คลัง",
+        to: t.txnType === "adjust" ? "" : incoming ? "คลัง" : recipient,
+        note: t.note ?? "", refs,
+        who: t.performedByEmail ?? "",
+      };
+    }),
+  ].sort((a, b) => b.order - a.order);
 
   return (
-    <PageShell title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และสต๊อกเท่านั้น · บันทึกระบบทั้งหมด (Audit Log) อยู่ที่ ตั้งค่า › บันทึกระบบ">
-      {truncated && (
-        <p className="mb-3 text-2xs text-muted-foreground">
-          แสดง {ROW_CAP.toLocaleString("th-TH")} รายการล่าสุดต่อประเภทเท่านั้น — ถ้าค้นหาช่วงวันที่เก่ากว่านี้แล้วไม่เจอ อาจเป็นเพราะยังไม่ได้ดึงข้อมูลถึงช่วงนั้น ไม่ใช่ว่าไม่มีรายการ
-        </p>
-      )}
-      <MovementsView entries={entries} hideTabs showSummary />
+    <PageShell title="ประวัติเบิก-จ่าย" subtitle="รายการเบิก-จ่ายอุปกรณ์และของในคลัง · บันทึกระบบทั้งหมด (Audit Log) อยู่ที่ ตั้งค่า › บันทึกระบบ">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <MovementsNxView rows={rows} rangeKey={range.key} fromDay={range.fromDay} toDay={range.toDay}
+            capped={assetMoves.length >= ROW_CAP || stockTxns.length >= ROW_CAP} />
+        </div>
+      </div>
     </PageShell>
   );
 }
