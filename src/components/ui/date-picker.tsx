@@ -98,22 +98,32 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
 
   // วางแผงแบบ fixed + พลิกขึ้นบนถ้าที่ด้านล่างไม่พอ + หนีบไม่ให้ล้นขอบจอ
   // (จำเป็นเพราะ DialogContent มี overflow-y-auto — absolute popover จะถูก clip)
+  // ความสูงจริงของแผง: PANEL_H เป็นค่าที่ขนาดตัวอักษรราก 16px — หน้าที่ตั้งรากใหญ่กว่า (ฟอร์มสาธารณะ 17px) แผงสูง ~383px
+  // ใช้ค่าที่วัดจากแผงเมื่อแผงอยู่บนจอแล้ว ก่อนหน้านั้นประมาณจากขนาดตัวอักษรราก (เคยทำให้แผงที่พลิกขึ้นทับช่อง 11px และล้นขอบล่าง 9px)
+  const panelHeight = React.useCallback(() => {
+    const measured = panelRef.current?.offsetHeight;
+    if (measured) return measured;
+    const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return Math.ceil((PANEL_H * rootPx) / 16);
+  }, []);
+
   const place = React.useCallback(() => {
     const el = triggerRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    const H = panelHeight();
     const below = window.innerHeight - r.bottom;
     // พลิกขึ้นบน "เมื่อบนมีที่พอจริง" ไม่ใช่ "เมื่อบนกว้างกว่าล่าง" — เงื่อนไขเดิม (r.top > below) มีช่องโหว่:
     // ถ้าล่างไม่พอแต่บนก็ไม่กว้างกว่าล่าง จะไม่พลิก แล้วตกไปเข้าเงื่อนไข Math.min(...) ซึ่งหนีบ top ให้
     // เท่ากับ innerHeight - PANEL_H - 8 — บนจอสูงราว 660px (Chrome Android แถบ URL โผล่) ค่านั้น ≈ 286
     // ช่องกรอกไหนที่ขอบล่างเลย ~280px ลงไป แผงจะถูกวางทับตัวช่องกรอกเอง (ผู้ใช้แจ้ง 2569-08-30)
-    const flip = below < PANEL_H + 12 && r.top > PANEL_H + 12;
+    const flip = below < H + 12 && r.top > H + 12;
     const top = flip
-      ? Math.max(8, r.top - PANEL_H - 6)
-      : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - PANEL_H - 8));
+      ? Math.max(8, r.top - H - 6)
+      : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - H - 8));
     const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - PANEL_W - 8));
     setPos({ top, left });
-  }, []);
+  }, [panelHeight]);
 
   /**
    * จอเตี้ย (มือถือ 360×686) แผงสูง 366px วางไม่ลงทั้งใต้และเหนือช่องเมื่อช่องอยู่กลางจอ — place() จึงหนีบแผง
@@ -125,7 +135,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     const el = triggerRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const need = PANEL_H + 12;
+    const need = panelHeight() + 12;
     if (window.innerHeight - r.bottom >= need || r.top > need) return;
     const delta = r.bottom - (window.innerHeight - need);
     if (delta <= 0 || r.top - delta < 8) return;
@@ -137,10 +147,13 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     }
     if (sc && sc !== document.body && sc !== document.documentElement) sc.scrollTop += delta;
     else window.scrollBy(0, delta);
-  }, []);
+  }, [panelHeight]);
 
   usePanelWheel(panelRef, open);
   React.useLayoutEffect(() => { if (open) place(); }, [open, place]);
+  // แผงขึ้นจอแล้ว (pos มีค่าครั้งแรก) วางซ้ำด้วยความสูงที่วัดได้จริง
+  const placed = pos !== null;
+  React.useLayoutEffect(() => { if (open && placed) place(); }, [open, placed, place]);
 
   React.useEffect(() => {
     if (!open) return;
