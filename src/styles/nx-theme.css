@@ -231,6 +231,9 @@ body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="
 body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
   background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
 }
+/* รายการที่ย้อนไม่ได้ในเมนู (className="text-destructive") — กฎสีข้างบนทับคลาสนี้ จึงต้องตั้งสีแดงของธีม nx ให้เอง ทั้งตอนปกติและตอนชี้ */
+body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #b32d2d !important; }
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #ff5d55 !important; }
 body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
 body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
 @media (max-width: 860px) {

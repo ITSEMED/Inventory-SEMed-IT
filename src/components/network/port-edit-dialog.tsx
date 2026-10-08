@@ -76,18 +76,28 @@ export function PortEditDialog({
               <DialogDescription>{portKind} · {switchLabel}</DialogDescription>
             </DialogHeader>
             {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+            {/* จัดช่องเป็นสองคอลัมน์ให้หน้าต่างเตี้ยพอสำหรับจอสูง ~700px — ปุ่มบันทึกต้องเห็นโดยไม่ต้องเลื่อน */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Wall Jack" hint="เช่น ห้องตรวจ 3"><Input value={wallJack} onChange={(e) => setWallJack(e.target.value)} autoFocus /></Field>
               <Field label="ห้อง/สถานที่" hint="ไม่บังคับ"><Combobox value={roomLabel} onChange={setRoomLabel} options={roomLabels} placeholder="เลือก/พิมพ์ห้อง" /></Field>
+              <Field label="สถานะ">
+                <Select value={status} onChange={(e) => setStatus(e.target.value as PortStatus)}>
+                  <option value="empty">ว่าง</option>
+                  <option value="in_use">ใช้งานอยู่</option>
+                  <option value="faulty">เสีย/มีปัญหา</option>
+                </Select>
+              </Field>
+              <Field label="โหมดพอร์ต">
+                <Select value={portMode} onChange={(e) => setPortMode(e.target.value as PortMode | "")}>
+                  <option value="">ไม่ระบุ</option>
+                  <option value="access">Access</option>
+                  <option value="trunk">Trunk</option>
+                  <option value="uplink">Uplink</option>
+                  <option value="other">อื่นๆ</option>
+                </Select>
+              </Field>
             </div>
-            <Field label="สถานะ" hint={status === "in_use" ? undefined : "เครื่องปลายทางบันทึกได้เฉพาะสถานะ “ใช้งานอยู่”"}>
-              <Select value={status} onChange={(e) => setStatus(e.target.value as PortStatus)}>
-                <option value="empty">ว่าง</option>
-                <option value="in_use">ใช้งานอยู่</option>
-                <option value="faulty">เสีย/มีปัญหา</option>
-              </Select>
-            </Field>
-            <Field label="เครื่องปลายทาง" hint={connected ? undefined : "ค้นหา Asset ID, ชื่อ, สถานที่, แผนก — ไม่บังคับ"}>
+            <Field label="เครื่องปลายทาง" hint={connected ? undefined : status === "in_use" ? "ค้นหา Asset ID, ชื่อ, สถานที่, แผนก — ไม่บังคับ" : "บันทึกได้เฉพาะสถานะ “ใช้งานอยู่” — เลือกเครื่องแล้วสถานะจะเปลี่ยนให้เอง"}>
               {connected ? (
                 <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                   <div className="min-w-0 flex-1">
@@ -101,21 +111,12 @@ export function PortEditDialog({
               )}
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="โหมดพอร์ต" hint="ไม่บังคับ">
-                <Select value={portMode} onChange={(e) => setPortMode(e.target.value as PortMode | "")}>
-                  <option value="">ไม่ระบุ</option>
-                  <option value="access">Access</option>
-                  <option value="trunk">Trunk</option>
-                  <option value="uplink">Uplink</option>
-                  <option value="other">อื่นๆ</option>
-                </Select>
-              </Field>
               <Field label="VLAN ID" hint={portMode === "trunk" ? "คั่นด้วยจุลภาค เช่น 10,20,30" : "เช่น 20"}>
                 <Input value={vlanIds} onChange={(e) => setVlanIds(e.target.value)} />
               </Field>
+              <Field label="ป้ายกำกับพอร์ต" hint="ไม่บังคับ"><Input value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
             </div>
-            <Field label="ป้ายกำกับพอร์ต" hint="ไม่บังคับ"><Input value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
-            <Field label="หมายเหตุ" hint="ไม่บังคับ"><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+            <Field label="หมายเหตุ"><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ไม่บังคับ" /></Field>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={close} disabled={pending}>ยกเลิก</Button>
               <Button type="submit" variant="primary" loading={pending}>บันทึกพอร์ต {port.portNumber}</Button>
