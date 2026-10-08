@@ -35,6 +35,8 @@ export type NasViewData = Pick<MappedNas, "model" | "name" | "bayCount" | "dsmVe
 
 /** ต้องมีค่ารายวันอย่างน้อยกี่วันถึงคิดอัตราโตจากข้อมูลจริง */
 const MIN_HISTORY_DAYS = 14;
+/** padding-bottom ของ .nx-stage (nas-dark.css) — ของที่วางทับภาพตัวเครื่องด้วย % ต้องหักออกก่อน ไม่งั้นเลื่อนต่ำกว่าช่องจริง */
+const STAGE_PAD = 30;
 const MONTH_MS = 30.44 * 86_400_000;
 const RAID_KEY: Record<string, RaidLevel> = { raid_5: "raid5", raid_6: "raid6", raid_1: "raid1", raid_10: "raid10", raid_0: "raid0", basic: "jbod", jbod: "jbod" };
 const tempTone = (c: number): Tone => (c <= 45 ? "ok" : c <= 55 ? "warn" : "crit");
@@ -515,7 +517,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
     const x = L.x0 + col * (L.bw + L.gx), y = L.y0 + row * (L.bh + L.gy);
     return {
       slot: firstEmpty + 1,
-      box: { left: `${(x / L.vw) * 100}%`, top: `${(y / L.vh) * 100}%`, width: `${(L.bw / L.vw) * 100}%`, height: `${(L.bh / L.vh) * 100}%` },
+      box: { left: `${(x / L.vw) * 100}%`, top: `calc((100% - ${STAGE_PAD}px) * ${y / L.vh})`, width: `${(L.bw / L.vw) * 100}%`, height: `calc((100% - ${STAGE_PAD}px) * ${L.bh / L.vh})` },
       usable: tbToTib(next.usable),
       gain: tbToTib(next.usable - now.usable),
     };
@@ -531,7 +533,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
   return (
     <div className="nasx">
       <NxFx />
-      <div className={`nx-wrap${intro ? " nx-intro" : ""}${level === "low" ? " nx-pulse" : ""}`} style={{ "--nx-tone": TONE[tone] } as CssVars}>
+      <div className={`nx-wrap nxn${intro ? " nx-intro" : ""}${level === "low" ? " nx-pulse" : ""}`} style={{ "--nx-tone": TONE[tone] } as CssVars}>
         <header className={`nx-top ${rv}`} style={style(0)}>
           <div>
             <p className="nx-name">{data.name ?? data.model}</p>
@@ -625,7 +627,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
         </section>
 
         <section className={`nx-cards ${rv}`} style={style(3)}>
-          <article className="nx-card" aria-labelledby="nx-tr">
+          <article className="nx-card nxn-tr" aria-labelledby="nx-tr">
             <h2 id="nx-tr">แนวโน้มการใช้พื้นที่</h2>
             <p className="nx-big" aria-live="polite">{chart.big}</p>
             <p className="nx-note">{chart.sub}</p>
@@ -636,7 +638,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
             </div>
             {!enoughHistory && <p className="nx-note">กำลังเก็บข้อมูลจริง {hist.length} / {MIN_HISTORY_DAYS} วัน — ระหว่างนี้เส้นประคือการคาดการณ์จากอัตราที่เลือกเอง</p>}
           </article>
-          <article className="nx-card" aria-labelledby="nx-rd">
+          <article className="nx-card nxn-rd" aria-labelledby="nx-rd">
             <h2 id="nx-rd">{raidLabel} · การป้องกัน</h2>
             <p className="nx-big">{raidTitle}</p>
             <p className="nx-note">{raidNote}</p>
@@ -665,7 +667,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
         </section>
 
         <section className={`nx-cards3 ${rv}`} style={style(4)}>
-          <article className="nx-card" aria-labelledby="nx-vl">
+          <article className="nx-card nxn-s3" aria-labelledby="nx-vl">
             <h2 id="nx-vl">{vol?.name ?? "วอลุ่ม"}{vol?.fsType ? ` · ${vol.fsType}` : ""}</h2>
             <p className="nx-big">{f1(usedTb)}<small>จาก {f1(totalTb)} TB</small></p>
             <p className="nx-note">หนึ่งช่องคือ {cellUnit} TB · ช่องลายแดงคือเขตเตือน {f1(thr)} TB สุดท้าย</p>
@@ -678,7 +680,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
             </p>
           </article>
 
-          <article className="nx-card" aria-labelledby="nx-tm">
+          <article className="nx-card nxn-s3" aria-labelledby="nx-tm">
             <h2 id="nx-tm">อุณหภูมิดิสก์</h2>
             {hottest ? (
               <>
@@ -691,7 +693,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
             )}
           </article>
 
-          <article className="nx-card" aria-labelledby="nx-sm">
+          <article className="nx-card nxn-s3" aria-labelledby="nx-sm">
             <h2 id="nx-sm">สุขภาพดิสก์ (SMART)</h2>
             <p className="nx-big">{smartBad === 0 ? "ดี" : "ควรตรวจ"}<small>{smartBad === 0 ? `ทั้ง ${smartDisks.length} ลูก` : `${smartBad} จาก ${smartDisks.length} ลูก`}</small></p>
             <p className="nx-note">
@@ -721,7 +723,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
             </div>
           </article>
 
-          <article className="nx-card" aria-labelledby="nx-ev">
+          <article className="nx-card nxn-ev" aria-labelledby="nx-ev">
             <h2 id="nx-ev">เหตุการณ์ 30 วัน</h2>
             <p className="nx-big">{events.length}<small>เหตุการณ์</small></p>
             <p className="nx-note">{evLine ? "เส้นคือพื้นที่ที่ใช้ จุดคือเหตุการณ์" : "เริ่มบันทึกตั้งแต่วันที่เชื่อม NAS — ยังไม่มีข้อมูลย้อนหลัง"}</p>
@@ -736,7 +738,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
           </article>
         </section>
 
-        <section className={rv} style={style(5)} aria-labelledby="nx-dk">
+        <section className={`nxn-disks ${rv}`} style={style(5)} aria-labelledby="nx-dk">
           <ul className="nx-list">
             <h2 id="nx-dk">ดิสก์ในเครื่อง</h2>
             {bays.filter((b) => b.st !== "empty").map((b) => (

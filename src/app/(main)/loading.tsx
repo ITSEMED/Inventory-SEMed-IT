@@ -1,6 +1,13 @@
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+
 /**
  * Route-level loading UI — Next.js แสดงทันทีที่คลิกไปหน้าอื่น ระหว่างที่
  * Server Component กำลังดึงข้อมูล ทำให้ "คลิกแล้วตอบสนองทันที" ไม่ค้างหน้าจอ
+ *
+ * โครงนี้โผล่ก่อน loading.tsx ของหน้าเสมอเมื่อข้ามหมวด: ด่านสิทธิ์ <RequireView> ใน layout.tsx ของหมวด
+ * อยู่นอกขอบเขต loading.tsx ของหมวดนั้น ระหว่างที่ด่านรอเช็กสิทธิ์ Next จึงตกมาใช้ไฟล์นี้
+ * → ต้องเป็นธีม nx สีกลางแบบเดียวกับโครงโหลดของหน้า ไม่งั้นเห็นธีมเดิมแวบหนึ่งทุกครั้งที่เปลี่ยนหมวด
  */
 export default function Loading() {
   return (
@@ -8,40 +15,22 @@ export default function Loading() {
       {/* topbar skeleton */}
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <div className="space-y-2">
-          <div className="h-5 w-48 skeleton rounded-md bg-foreground/10" />
-          <div className="h-3 w-64 skeleton rounded bg-foreground/[0.06]" />
+          <div className="h-5 w-48 rounded-md bg-foreground/10" />
+          <div className="h-3 w-64 rounded bg-foreground/[0.06]" />
         </div>
-        <div className="h-9 w-32 skeleton rounded-xl bg-foreground/[0.06]" />
+        <div className="h-9 w-32 rounded-xl bg-foreground/[0.06]" />
       </div>
 
-      <div className="flex-1 space-y-6 p-6">
-        {/* stat cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="surface space-y-3 p-5">
-              <div className="h-3 w-20 skeleton rounded bg-foreground/[0.06]" />
-              <div className="h-7 w-16 skeleton rounded-md bg-foreground/10" />
-              <div className="h-3 w-24 skeleton rounded bg-foreground/[0.05]" />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="mx-auto grid max-w-[1560px] grid-cols-1 gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span className="nx-sk h-20 w-64 max-w-full" />
+              <span className="nx-sk h-11 w-72 max-w-full" />
             </div>
-          ))}
-        </div>
-
-        {/* table / content block */}
-        <div className="surface overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border px-5 py-3">
-            <div className="h-4 w-40 skeleton rounded bg-foreground/10" />
-            <div className="h-8 w-24 skeleton rounded-lg bg-foreground/[0.06]" />
-          </div>
-          <div className="divide-y divide-border">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-3">
-                <div className="h-4 w-16 skeleton rounded bg-foreground/[0.08]" />
-                <div className="h-4 flex-1 skeleton rounded bg-foreground/[0.05]" />
-                <div className="h-4 w-24 skeleton rounded bg-foreground/[0.05]" />
-                <div className="h-4 w-20 skeleton rounded bg-foreground/[0.05]" />
-                <div className="h-6 w-16 skeleton rounded-full bg-foreground/[0.06]" />
-              </div>
-            ))}
+            <span className="nx-sk h-11" />
+            <span className="nx-sk h-[150px]" />
+            <span className="nx-sk h-[520px]" />
           </div>
         </div>
       </div>

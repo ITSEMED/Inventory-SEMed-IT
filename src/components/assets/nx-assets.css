@@ -30,6 +30,13 @@
 .nxas-catg { display: flex; align-items: center; gap: 4px; flex: none; }
 .nxas-catg + .nxas-catg { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--nx-line); }
 .nxas-catg:last-child { padding-right: 40px; }
+/* จอกว้างพอ (ใช้เมาส์เป็นหลัก): ขึ้นบรรทัดใหม่ให้เห็นครบทุกหมวด — แถวเดียวเลื่อนได้ซ่อนหมวดท้าย ๆ ไว้นอกจอโดยไม่มีแถบเลื่อนให้รู้ */
+@container nxr (min-width: 860px) {
+  .nxas-cats { flex-wrap: wrap; gap: 4px 20px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .nxas-catg { flex: 0 1 auto; flex-wrap: wrap; }
+  .nxas-catg + .nxas-catg { margin-left: 0; padding-left: 0; border-left: 0; }
+  .nxas-catg:last-child { padding-right: 0; }
+}
 .nasx .nxas-cat { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px; border: 1px solid transparent; color: var(--nx-soft); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; }
 .nasx .nxas-cat:hover { color: var(--nx-text); background: rgb(var(--nx-w) / .05); }
 .nasx .nxas-cat[aria-current="page"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }

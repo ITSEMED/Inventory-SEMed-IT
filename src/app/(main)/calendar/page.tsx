@@ -212,7 +212,7 @@ export default async function CalendarPage() {
 
   return (
     <PageShell title="ปฏิทินงาน" subtitle="งานช่าง · PM · ซ่อม · ยืม · สัญญา · ประกัน · ไลเซนส์ · SIM · กราฟิก · โครงการ · แบต UPS">
-      {/* ธีม nx (ADR 0025) — /repairs/calendar, /loans/calendar, PM ยังใช้ EventCalendar เดิม
+      {/* ธีม nx (ADR 0025) — /loans/calendar, PM ยังใช้ EventCalendar เดิม
           todayKey คิดฝั่ง server ตามเวลาไทย (Vercel เป็น UTC) ให้ server/client วาด "วันนี้" ตรงกัน */}
       <div className={nxFontVars}>
         <NxCalendar events={events} kindMeta={KIND_META} todayKey={todayKey} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />

@@ -40,6 +40,7 @@
 .nxlb-search { flex: 1 1 220px; min-width: 0; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; }
 .nxlb-search::placeholder { color: var(--nx-muted); }
 .nxlb-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+@container nxr (min-width: 860px) { .nxlb-chips { flex-wrap: wrap; overflow: visible; } }
 .nasx .nxlb-chip { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 14px; white-space: nowrap; }
 .nasx .nxlb-chip[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
 .nxlb-chip i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); margin-left: 6px; }

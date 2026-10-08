@@ -15,7 +15,7 @@ import "./nx-calendar.css";
 
 /**
  * หน้า /calendar ในธีม nx (ADR 0025) — แบบที่อนุมัติ: docs/mockups/calendar-nx-minimal-b.html
- * ต่างจาก EventCalendar (ที่หน้า /repairs/calendar, /loans/calendar, PM ยังใช้):
+ * ใช้ที่ /calendar และ /repairs/calendar · ต่างจาก EventCalendar (ที่หน้า /loans/calendar, PM ยังใช้):
  *  - สีของงาน = ความเร่ง (เลยกำหนด / ภายใน 30 วัน / ยังไม่ถึง) · ชนิดงานแยกด้วยไอคอน
  *  - งานหลายวันเป็นแถบเดียวพาดข้ามช่อง (จัดบรรทัดด้วย layoutWeek) ไม่ใช่ป้ายซ้ำทุกวัน
  *  - กดวัน = เลือกวัน (รายละเอียดขึ้นที่การ์ดขวา) · กดงาน = ป๊อปอัปรายละเอียดตัวเดิม (EventDetailDialog)
@@ -57,7 +57,7 @@ function dateLine(e: CalendarEvent): string {
   return en.getTime() > s.getTime() ? `${shortDate(s)} – ${shortDate(en)}` : `${DOW[s.getDay()]}. ${shortDate(s)}`;
 }
 
-type Props = { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; holidays: CalendarHoliday[]; /** วันนี้ตามเวลาไทย "yyyy-mm-dd" — คำนวณฝั่ง server ให้ server/client ตรงกัน (Vercel เป็น UTC) */ todayKey: string };
+type Props = { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; holidays: CalendarHoliday[]; /** วันนี้ตามเวลาไทย "yyyy-mm-dd" — คำนวณฝั่ง server ให้ server/client ตรงกัน (Vercel เป็น UTC) */ todayKey: string; /** ชื่อไฟล์ .ics ตอนส่งออก (ไม่ต้องใส่นามสกุล) — ไม่ใส่ = "ปฏิทินงาน" */ icsName?: string };
 
 export function NxCalendar(props: Props) {
   // useSearchParams ต้องมี Suspense ครอบ (แบบเดียวกับ EventCalendar)
@@ -73,7 +73,7 @@ function KindIcon({ meta }: { meta?: CalendarKindMeta }) {
   return <Icon aria-hidden="true" />;
 }
 
-function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
+function NxCalendarInner({ events, kindMeta, holidays, todayKey, icsName = "ปฏิทินงาน" }: Props) {
   const { params, set } = useUrlState();
   const today = useMemo(() => fromKey(todayKey), [todayKey]);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -170,7 +170,7 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
       visible.map((e) => ({ key: e.key, date: e.date, endDate: e.endDate, label: `[${kindMeta[e.kind]?.legendLabel ?? e.kind}] ${e.label}`, href: e.href, statusLabel: e.statusLabel, detail: e.detail })),
       { origin: window.location.origin },
     );
-    triggerDownload(new Blob([ics], { type: "text/calendar;charset=utf-8" }), "ปฏิทินงาน.ics");
+    triggerDownload(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${icsName}.ics`);
   }
 
   const outside = view === "week"

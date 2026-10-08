@@ -115,6 +115,24 @@
 .nx-calcbox a { color: #9ec1ff; }
 
 
+/* ───── จอกว้าง (≥1600px): จัดเป็นตาราง 12 คอลัมน์ — ตัวเลขพื้นที่เหลือคู่กับภาพตัวเครื่อง, การ์ดเสริม 3 ใบต่อแถว, เหตุการณ์คู่กับรายการดิสก์
+   .nx-cards/.nx-cards3 เป็น display: contents ให้การ์ดทุกใบเป็นลูกของตารางเดียวกัน · จอแคบกว่านี้เรียงแนวตั้งตามเดิม ───── */
+@media (min-width: 1600px) {
+  .nxn { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 28px 24px; }
+  .nxn > * { grid-column: 1 / -1; }
+  .nxn > .nx-hero { grid-column: 1 / span 5; align-self: center; }
+  .nxn > .nx-hero .nx-num b { font-size: clamp(88px, 9vw, 168px); }
+  .nxn > .nx-stagewrap { grid-column: 6 / -1; align-content: center; }
+  .nxn > .nx-cards, .nxn > .nx-cards3 { display: contents; }
+  /* กล่องแถวหายไปแล้ว (display: contents) การ์ดใบแรกของแถวจึงต้องลอยขึ้นเอง — ใบที่ 2 เป็นต้นไปมีกฎกลางของธีมอยู่แล้ว */
+  .nxn > :is(.nx-cards, .nx-cards3) > .nx-card:first-child { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+  .nxn .nxn-tr { grid-column: span 7; }
+  .nxn .nxn-rd, .nxn .nxn-ev { grid-column: span 5; }
+  .nxn .nxn-s3 { grid-column: span 4; }
+  .nxn > .nxn-disks { grid-column: span 7; }
+  .nxn .nx-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); row-gap: 14px; }
+}
+
 @media (prefers-reduced-motion: reduce) { .nx-cell, .nx-arc { animation: none !important; } }
 @media (max-width: 560px) {
   .nx-evl li { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }

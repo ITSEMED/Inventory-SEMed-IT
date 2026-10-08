@@ -1,15 +1,17 @@
 import { calendarWindowRange } from "@/lib/calendar-window";
-import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { RepairSubnav } from "@/components/layout/module-subnavs";
-import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
+import type { CalendarEvent, CalendarKindMeta } from "@/components/shared/event-calendar";
+import { NxCalendar } from "@/components/calendar/nx-calendar";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { todayISOInThailand } from "@/lib/utils";
 import { visitRoundEvents } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
   visit: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
-  expected: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "คาดว่าจะได้คืนจากร้าน" },
+  expected: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "คาดว่าจะได้คืนจากร้าน", icon: "repair" },
 };
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,7 @@ export default async function RepairCalendarPage() {
   const now = new Date();
   const { from, to } = calendarWindowRange(now);
 
-  const [visits, tickets] = await Promise.all([
+  const [visits, tickets, holidays] = await Promise.all([
     prisma.maintenanceVisit.findMany({
       // ⚠️ กรองด้วย "วันของรอบ" ไม่ใช่ visitDate หัวใบ — ใบที่นัดรอบแรกไว้เดือนก่อน
       // แต่ช่างมารอบ 2 เดือนนี้ ต้องยังโผล่ในเดือนนี้
@@ -42,6 +44,7 @@ export default async function RepairCalendarPage() {
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
+    prisma.orgHoliday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, name: true }, orderBy: { date: "asc" } }),
   ]);
 
   const events: CalendarEvent[] = [
@@ -68,8 +71,11 @@ export default async function RepairCalendarPage() {
 
   return (
     <PageShell subnav={<RepairSubnav />} title="ปฏิทินนัดซ่อม" subtitle="ช่างเข้าหน้างาน และวันคาดว่าจะได้เครื่องคืนจากร้าน">
-      <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
-      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} />
+      {/* ธีม nx — ใช้ปฏิทินตัวเดียวกับ /calendar (แบบที่อนุมัติ: docs/mockups/calendar-nx-minimal-b.html) ต่างกันแค่ชุดงานที่ส่งเข้าไป
+          todayKey คิดฝั่ง server ตามเวลาไทย (Vercel เป็น UTC) ให้ server/client วาด "วันนี้" ตรงกัน */}
+      <div className={nxFontVars}>
+        <NxCalendar events={events} kindMeta={KIND_META} todayKey={todayISOInThailand()} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} icsName="ปฏิทินนัดซ่อม" />
+      </div>
     </PageShell>
   );
 }
