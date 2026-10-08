@@ -1,0 +1,342 @@
+<title>Rack 3D ด้านหน้า</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ต้นแบบ D "3 มิติด้านหน้า" — /network/racks/[rackId] · three.js วาดเฉพาะแผ่นหน้าของอุปกรณ์ในตู้ (ไม่มีโมเดลทั้งตัว)
+   เรขาคณิตสร้างจากผังพอร์ตของรุ่น: แผ่นหน้าเจาะรูจริง → ช่อง RJ45 / กรง SFP ลึกเข้าไป → หัวสายและสายเสียบยื่นออกมาเข้าที่จัดสาย
+   ไฟ LED เป็นวัสดุเรืองแสง (Link ติดนิ่ง · Act กะพริบ · ไฟสถานะเครื่องเต้นเป็นจังหวะ · พอร์ตเสียกะพริบส้ม) — ภาพประกอบ ระบบไม่ได้อ่านทราฟฟิกจริง
+   กดได้และใช้คีย์บอร์ดได้: ทุกพอร์ตมีปุ่ม HTML โปร่งใสวางทับตำแหน่งที่ฉายจากฉาก 3 มิติ (ไม่พึ่งการยิงรังสีใน canvas)
+   ลดการเคลื่อนไหว: ไม่เอียงตามเมาส์ ไฟไม่กะพริบ วาดเฉพาะตอนมีการเปลี่ยนแปลง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+.r3 { max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.r3-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nasx .r3-head h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.r3-head span { font-size: 13.5px; color: var(--nx-muted); }
+.r3-pan { overflow-x: auto; border-radius: 18px; border: 1px solid var(--nx-line); background: #050607; box-shadow: var(--nx-sh-1); scrollbar-width: thin; }
+.r3-stage { position: relative; width: 100%; min-width: 1520px; aspect-ratio: 500 / 152; }
+.r3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.r3-ov { position: absolute; inset: 0; }
+.nasx .r3-ov button { position: absolute; border-radius: 6px; border: 2px solid transparent; }
+.nasx .r3-ov button:hover { border-color: rgb(120 170 255 / .55); background: rgb(120 170 255 / .08); }
+.nasx .r3-ov button[aria-pressed="true"] { border-color: #5aa0ff; box-shadow: 0 0 0 2px rgb(90 160 255 / .35), 0 0 18px rgb(90 160 255 / .5); }
+.nasx .r3-ov button:focus-visible { outline: 2px solid #9ec1ff; outline-offset: 2px; }
+.r3-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: #c8ced6; font-size: 14.5px; text-align: center; }
+.r3-sel { display: grid; gap: 12px; min-height: 76px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); align-content: center; }
+.r3-sel .hint { color: var(--nx-muted); font-size: 14px; }
+.r3-sel .p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.r3-sel .p b { font-family: var(--nx-mono); font-size: 20px; font-weight: 400; letter-spacing: -0.02em; }
+.r3-sel .p span { font-size: 13.5px; color: var(--nx-soft); }
+.r3-sel .p .bad { color: var(--nx-crit); font-weight: 500; }
+.r3-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px 24px; margin: 0; }
+.r3-facts dt { font-size: 13px; color: var(--nx-muted); }
+.r3-facts dd { margin: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.r3-note { font-size: 13.5px; color: var(--nx-muted); line-height: 1.7; }
+</style>
+
+<div class="mk-bar">
+  <p><b>ต้นแบบ D “3 มิติด้านหน้า”</b> — three.js วาดเฉพาะแผ่นหน้าของ FortiGate 121G, ที่จัดสาย และ Ruijie RG-NBS3200-24GT4XS-P · ข้อมูลตัวอย่าง (สมมุติ) · ขยับเมาส์บนภาพเพื่อเอียงดูความลึก · ปุ่มทางขวาไม่อยู่ในหน้าจริง</p>
+  <div class="mk-ctl">
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    <div class="nx-seg" role="group" aria-label="สาย"><button type="button" id="c-on" aria-pressed="true">แสดงสาย</button><button type="button" id="c-off" aria-pressed="false">ซ่อนสาย</button></div>
+    <div class="nx-seg" role="group" aria-label="ไฟ"><button type="button" id="b-on" aria-pressed="true">ไฟกะพริบ</button><button type="button" id="b-off" aria-pressed="false">ไฟนิ่ง</button></div>
+  </div>
+</div>
+
+<div class="nasx mk-wrap" id="frame">
+  <div class="r3">
+    <div class="r3-head"><h2>ผังหน้าตู้ 3 มิติ (ด้านหน้า)</h2><span>กดพอร์ตเพื่อดูว่าสายไปไหน · เลื่อนซ้าย-ขวาได้เมื่อจอแคบกว่าตัวเครื่อง</span></div>
+    <div class="r3-pan" id="pan">
+      <div class="r3-stage" id="stage">
+        <canvas id="cv" aria-hidden="true"></canvas>
+        <div class="r3-ov" id="ov" role="group" aria-label="พอร์ตของอุปกรณ์ในตู้"></div>
+        <div class="r3-fail" id="fail" hidden>เบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงภาพ 3 มิติไม่ได้ — หน้าจริงจะกลับไปใช้ผังหน้าเครื่องแบบ 2 มิติเอง</div>
+      </div>
+    </div>
+    <div class="r3-sel" id="sel" aria-live="polite"><p class="hint">กดพอร์ตบนภาพเพื่อดูว่าสายเส้นนั้นไปไหน</p></div>
+    <p class="r3-note">ที่ต่างจากแบบ C (วาดด้วย CSS): ช่องพอร์ตเป็นรูลึกจริง มีแสงเงาบนโลหะ ไฟ LED เรืองแสง หัวสายและสายยื่นออกมาเข้าที่จัดสาย และเห็นความลึกเมื่อเอียง · ตำแหน่งพอร์ตวางตามสัดส่วนจากรูปเครื่องจริง ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง (เล็ก) ชื่อพอร์ตอ่านจากแถบข้อมูลด้านล่างเมื่อกด</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ST = { use: "ใช้งานอยู่", empty: "ว่าง", bad: "เสีย/มีปัญหา" };
+const CABLE = { access: 0x2f7fe6, uplink: 0xf2b705, trunk: 0xf2b705, none: 0xb9c0c8 };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ───── ผังพอร์ตของรุ่น (หน่วย มม. จากกึ่งกลางหน้าเครื่อง · 1U = 440 × 43.6) ───── */
+const rooms = ["ห้องตรวจ 1", "ห้องตรวจ 2", "ห้องตรวจ 3", "เคาน์เตอร์เวชระเบียน", "ห้องยา", "การเงิน", "Nurse Station ชั้น 2", "ห้องประชุม", "ห้อง IT", "กายภาพบำบัด"];
+function pairs(cols, first, type, y = 7) { const out = []; cols.forEach((x, i) => { out.push({ n: first + i * 2, x, y, type }); out.push({ n: first + i * 2 + 1, x, y: -y, type, flip: true }); }); return out; }
+const FG = { id: "fg", y: 44.45, name: "FortiGate 121G", asset: "13001", body: 0xf3f4f5, housing: 0x7f868e, metal: 0.75,
+  ports: [{ n: 30, x: -79, y: 7, type: "rj", name: "HA" }, { n: 29, x: -79, y: -7, type: "rj", flip: true, name: "MGMT" },
+    ...pairs([-54, -38.6, -23.2, -7.8], 1, "rj"), ...pairs([29, 44.4, 59.8, 75.2], 9, "rj"),
+    ...pairs([99, 115], 25, "sfp").map((p, i) => ({ ...p, name: "X" + (i + 1), ten: true })), ...pairs([139, 157, 175, 193], 17, "sfp")],
+  data: { 1: ["use", "uplink", "wan1", null, "ห้อง Server", "ONU True (ISP หลัก)"], 2: ["use", "uplink", "wan2", null, "ห้อง Server", "ONU 3BB (ISP สำรอง)"], 5: ["use", "access", "dmz", "S3-05", "ห้อง Server", "11001 · SV-HIS-01"],
+    6: ["bad", "access", "dmz", "S3-06", "ห้อง Server", null], 25: ["use", "trunk", "FortiLink", null, "ห้อง Server", "13002 · RG-NBS3200-24GT4XS-P (25F)"], 29: ["use", "access", "mgmt", "S3-MG", "ห้อง IT", "14001001 · PC-40-01"] } };
+const RJ = { id: "rj", y: -44.45, name: "Ruijie RG-NBS3200-24GT4XS-P", asset: "13002", body: 0xd4d7db, housing: 0x17191c, metal: 0.15,
+  ports: [...pairs([-155, -139.5, -124, -108.5, -93, -77.5], 1, "rj"), ...pairs([-52, -36.5, -21, -5.5, 10, 25.5], 13, "rj"),
+    ...[52, 70, 88, 106].map((x, i) => ({ n: 25 + i, x, y: -8, type: "sfp", name: 25 + i + "F", ten: true }))],
+  data: {} };
+for (let i = 1; i <= 19; i++) RJ.data[i] = [i === 14 ? "bad" : "use", i % 9 === 0 ? "trunk" : "access", null, "A3-" + String(i).padStart(2, "0"), rooms[i % rooms.length], i % 3 ? `1400${String(1000 + i * 7).slice(1)}${i % 10} · PC-${10 + (i % 8) * 10}-${String(i).padStart(2, "0")}` : null];
+RJ.data[25] = ["use", "trunk", "Uplink", null, "ห้อง Server", "13001 · FortiGate 121G (X1)"];
+const DEVS = [FG, RJ];
+for (const d of DEVS) for (const p of d.ports) { const v = d.data[p.n] ?? ["empty"]; Object.assign(p, { st: v[0], mode: v[1] ?? null, label: v[2] ?? null, jack: v[3] ?? null, room: v[4] ?? null, dev: v[5] ?? null, name: p.name ?? String(p.n), d }); }
+
+/* ───── ฉาก ───── */
+const stage = $("stage"), canvas = $("cv"), ov = $("ov");
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { renderer = null; }
+if (!renderer) { $("fail").hidden = false; } else { init(); }
+
+function init() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const VIEW_W = 500, FOV = 16;
+  const camera = new THREE.PerspectiveCamera(FOV, 500 / 152, 10, 4000);
+
+  /* แสงสะท้อนของห้อง: แผงไฟเพดานสว่าง ผนังมืด — ทำเป็น environment map ให้โลหะมีเงาสะท้อน */
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.BoxGeometry(900, 900, 900), new THREE.MeshBasicMaterial({ color: 0x1a1c20, side: THREE.BackSide })));
+  const panel = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
+  panel(520, 200, 0, 400, 150, 0xffffff); panel(260, 420, -420, 60, 200, 0x9fb4d4); panel(200, 300, 430, 0, 220, 0x565d68); panel(600, 300, 0, -100, 440, 0x30343a);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(envScene, 0.03).texture;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+  const key = new THREE.DirectionalLight(0xffffff, 0.6);
+  key.position.set(-70, 190, 420); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -270, right: 270, top: 90, bottom: -90, near: 50, far: 800 }); key.shadow.bias = -0.0006; key.shadow.radius = 6;
+  scene.add(key);
+
+  const rack = new THREE.Group(); scene.add(rack);
+  const std = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
+  const box = (w, h, d, mat, x, y, z, parent = rack) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const rectPath = (x, y, w, h) => { const p = new THREE.Path(); p.moveTo(x - w / 2, y - h / 2); p.lineTo(x + w / 2, y - h / 2); p.lineTo(x + w / 2, y + h / 2); p.lineTo(x - w / 2, y + h / 2); p.closePath(); return p; };
+  const rectShape = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.closePath(); return s; };
+
+  /* ตู้: หลังตู้มืด เสา 19 นิ้ว ขอบบน-ล่าง */
+  const steel = std(0x191b1e, 0.6, 0.5), dark = std(0x08090a, 0.1, 0.9);
+  box(540, 190, 2, dark, 0, 0, -60);
+  box(26, 190, 4, steel, -237, 0, -3); box(26, 190, 4, steel, 237, 0, -3);
+  box(540, 14, 70, steel, 0, 80, -28); box(540, 14, 70, steel, 0, -80, -28);
+
+  /* เรขาคณิตที่ใช้ซ้ำ */
+  const RJW = 13.4, RJH = 11.6, SFW = 14.6, SFH = 9.6;
+  const rjShape = rectShape(RJW, RJH);
+  { const h = new THREE.Path(); h.moveTo(-5.5, -4.1); h.lineTo(5.5, -4.1); h.lineTo(5.5, 2.0); h.lineTo(2.3, 2.0); h.lineTo(2.3, 4.2); h.lineTo(-2.3, 4.2); h.lineTo(-2.3, 2.0); h.lineTo(-5.5, 2.0); h.closePath(); rjShape.holes.push(h); }
+  const rjGeo = new THREE.ExtrudeGeometry(rjShape, { depth: 11, bevelEnabled: false });
+  const sfShape = rectShape(SFW, SFH); sfShape.holes.push(rectPath(0, 0, SFW - 1.6, SFH - 1.6));
+  const sfGeo = new THREE.ExtrudeGeometry(sfShape, { depth: 14, bevelEnabled: false });
+  const gold = std(0xd4a437, 1, 0.3), pit = std(0x030304, 0, 1), clear = std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 });
+  const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const leds = [];
+  function led(parent, x, y, color, w = 1.7, h = 1.1) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, emissive: color, emissiveIntensity: 0, roughness: 0.4 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.7), mat); m.position.set(x, y, 1.25); parent.add(m);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sp.scale.set(5, 5, 1); sp.position.set(x, y, 2.2); parent.add(sp);
+    const o = { mat, sp, set(v) { mat.emissiveIntensity = v * 1.5; sp.material.opacity = v * 0.42; } };
+    leds.push(o); return o;
+  }
+
+  /* ลายพิมพ์บนแผ่นหน้า (โลโก้ เลขพอร์ต คำกำกับ) — canvas โปร่งใส 8 px/มม. */
+  function decal(d) {
+    const S = 8, W = 440, H = 43.6, c = document.createElement("canvas"); c.width = W * S; c.height = Math.round(H * S);
+    const g = c.getContext("2d"); g.scale(S, S); g.translate(W / 2, H / 2);
+    const text = (t, x, y, size, color = "#3d444c", align = "center", weight = "500") => { g.font = `${weight} ${size}px Arial, sans-serif`; g.fillStyle = color; g.textAlign = align; g.textBaseline = "middle"; g.fillText(t, x, -y); };
+    for (const p of d.ports) {
+      const up = p.y > 0, ly = p.type === "sfp" && d.id === "rj" ? p.y - 8.4 : up ? p.y + 9.6 : p.y - 9.6;
+      text(p.name, p.x, ly, 2.5, p.ten ? "#1d5fd0" : "#3d444c");
+    }
+    if (d.id === "fg") {
+      g.save(); g.transform(1, 0, -0.14, 1, 0, 0); g.fillStyle = "#8cc63f"; [0, 2.2, 4.4].forEach((o) => g.fillRect(-210 + o, -7, 1.5, 10)); g.restore();
+      text("F", -203.5, 5, 5.4, "#16191c", "left", "700");
+      g.fillStyle = "#da291c"; [[0, 0], [1.9, 0], [3.8, 0], [0, 1.9], [3.8, 1.9], [0, 3.8], [1.9, 3.8], [3.8, 3.8]].forEach(([a, b]) => g.fillRect(-199.6 + a, -7.4 + b, 1.4, 1.4));
+      text("RTINET", -194.3, 5, 5.4, "#16191c", "left", "700");
+      text("FortiGate 121G", -203.5, -0.6, 3, "#59626c", "left", "400");
+      ["STATUS", "ALARM", "HA", "POWER"].forEach((t, i) => text(t, -137.5, 6 - i * 4, 2.1, "#59626c", "left"));
+      text("USB", -114, 11.5, 2.1, "#59626c"); text("CONSOLE", -99, 3.2, 2.1, "#59626c");
+    } else {
+      text("Ruijie", -213, 13, 5, "#1b3a8a", "left", "700"); g.fillStyle = "#8a9099"; g.fillRect(-197.2, -15.6, 0.3, 5.4);
+      text("Reyee", -195.8, 13, 4.6, "#3d444c", "left", "400");
+      text("RESET", -206, -15.5, 2.1, "#59626c"); text("System", -196, -15.5, 2.1, "#59626c"); text("PoE", -186, -15.5, 2.1, "#59626c");
+      text("RG-NBS3200-24GT4XS-P", 214, 14, 3, "#3d444c", "right", "500");
+      text("10G SFP+", 79, 4.6, 2.1, "#59626c");
+    }
+    const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); m.position.z = 1.24; return m;
+  }
+
+  const cables = [];
+  function buildDevice(d) {
+    const G = new THREE.Group(); G.position.y = d.y; rack.add(G);
+    const bodyMat = std(d.body, 0.35, 0.42), housing = std(d.housing, d.metal, d.metal > 0.5 ? 0.32 : 0.55);
+    /* แผ่นหน้า (รวมหูยึด) เจาะรูทุกช่อง */
+    const plate = rectShape(482, 43.6);
+    for (const p of d.ports) plate.holes.push(rectPath(p.x, p.y, p.type === "rj" ? RJW : SFW, p.type === "rj" ? RJH : SFH));
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const o = new THREE.Path(); o.absellipse(sx * 231.5, sy * 13, 2.6, 4.2, 0, Math.PI * 2, false, 0); plate.holes.push(o); }
+    if (d.id === "fg") {
+      plate.holes.push(rectPath(-114, 0, 5.4, 13)); plate.holes.push(rectPath(-99, -7, RJW, RJH));
+      for (let r = 0; r < 7; r++) for (const vx of [6.5, 12]) plate.holes.push(rectPath(vx, -9 + r * 3, 3.6, 1.2));
+    } else { const o = new THREE.Path(); o.absarc(-206, -10, 0.9, 0, Math.PI * 2, false); plate.holes.push(o); }
+    const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(plate, { depth: 1.2, bevelEnabled: false }), bodyMat); pm.castShadow = pm.receiveShadow = true; G.add(pm);
+    box(440, 1.2, 46, bodyMat, 0, 21.2, -23, G); box(440, 1.2, 46, bodyMat, 0, -21.2, -23, G); box(438, 42, 2, pit, 0, 0, -16, G);
+    G.add(decal(d));
+
+    const rjJack = (x, y, flip, mat) => {
+      const h = new THREE.Mesh(rjGeo, mat); h.position.set(x, y, -9.6); if (flip) h.rotation.z = Math.PI; h.castShadow = h.receiveShadow = true; G.add(h);
+      box(RJW - 1, RJH - 1, 0.6, pit, x, y, -9.2, G);
+      for (let i = 0; i < 8; i++) box(0.55, 0.5, 6, gold, x - 3.15 + i * 0.9, y + (flip ? 2.9 : -2.9), -5.5, G);
+    };
+    if (d.id === "fg") {
+      rjJack(-99, -7, true, housing);
+      box(4.6, 12.2, 8, std(0x6d747c, 0.8, 0.3), -114, 0, -4.2, G); box(1.6, 10.4, 7, std(0x1f6fe0, 0.1, 0.5), -114, 0, -3.4, G);
+      [0x35d07f, 0xffb340, 0x35d07f, 0x35d07f].forEach((c, i) => { const l = led(G, -141, 6 - i * 4, c, 2.2, 1.3); l.role = ["status", bad(d) ? "alarm" : "off", "on", "on"][i]; });
+    } else {
+      const s = led(G, -196, -10, 0x35d07f, 1.8, 1.8); s.role = "status"; const pe = led(G, -186, -10, bad(d) ? 0xffb340 : 0x35d07f, 1.8, 1.8); pe.role = bad(d) ? "alarm" : "on";
+    }
+
+    for (const p of d.ports) {
+      const up = p.y >= 0 && !p.flip;
+      if (p.type === "rj") {
+        rjJack(p.x, p.y, !!p.flip, housing);
+        const ly = p.y + (up ? 7.2 : -7.2);
+        p.link = led(G, p.x - 3.6, ly, 0x35d07f); p.act = led(G, p.x + 3.6, ly, p.st === "bad" ? 0xffb340 : 0xffc24a);
+      } else {
+        const h = new THREE.Mesh(sfGeo, std(0xaab0b7, 0.9, 0.28)); h.position.set(p.x, p.y, -12.8); h.castShadow = h.receiveShadow = true; G.add(h);
+        box(SFW - 1.6, SFH - 1.6, 0.6, pit, p.x, p.y, -12.4, G);
+        const ly = d.id === "rj" ? p.y + 7 : p.y + (up ? 6.6 : -6.6);
+        p.link = led(G, p.x - 3.6, ly, 0x35d07f); p.act = led(G, p.x + 3.6, ly, p.st === "bad" ? 0xffb340 : 0xffc24a);
+      }
+      if (p.st !== "empty") cables.push(plug(G, d, p));
+    }
+    return G;
+  }
+  const bad = (d) => d.ports.some((p) => p.st === "bad");
+
+  /* หัวสายที่เสียบอยู่ + สายโค้งเข้าที่จัดสาย (ตู้กลาง y = 0) */
+  function plug(G, d, p) {
+    const g = new THREE.Group(); G.add(g);
+    const color = CABLE[p.mode ?? "none"], boot = std(color, 0, 0.55);
+    if (p.type === "rj") {
+      box(10.6, 5.9, 12, clear, p.x, p.y + (p.flip ? 0.9 : -0.9), -2.4, g);
+      box(9.4, 7.2, 9, boot, p.x, p.y + (p.flip ? 0.6 : -0.6), 7.6, g);
+    } else {
+      box(SFW - 2, SFH - 2, 14, std(0xc9ced4, 0.9, 0.3), p.x, p.y, -4.5, g);
+      box(SFW - 3, 2.2, 3, std(p.ten ? 0x1d5fd0 : 0x15171a, 0.2, 0.5), p.x, p.y + 2.6, 3.6, g);
+      box(8.5, 5.5, 8, boot, p.x, p.y - 0.4, 6.5, g);
+    }
+    const toY = -d.y + (d.y > 0 ? 9 : -9) + ((p.n * 7) % 5) - 2, z0 = p.type === "rj" ? 12 : 10.5, lift = 26 + ((p.n * 11) % 7);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(p.x, p.y, z0), new THREE.Vector3(p.x, p.y, z0 + 9), new THREE.Vector3(p.x + (p.n % 2 ? 0.8 : -0.8), p.y + (toY - p.y) * 0.45, lift), new THREE.Vector3(p.x, toY, lift - 6), new THREE.Vector3(p.x, toY, 9)]);
+    const t = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, p.type === "rj" ? 2.0 : 1.8, 10, false), std(color, 0, 0.62)); t.castShadow = true; g.add(t);
+    return t;
+  }
+
+  DEVS.forEach(buildDevice);
+  /* ที่จัดสาย 1U: แผ่นดำ + ห่วงโลหะ 5 ห่วง */
+  { const G = new THREE.Group(); rack.add(G); const blk = std(0x131416, 0.3, 0.6), ring = std(0x24262a, 0.7, 0.4);
+    const s = rectShape(482, 43.6); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const o = new THREE.Path(); o.absellipse(sx * 231.5, sy * 13, 2.6, 4.2, 0, Math.PI * 2, false, 0); s.holes.push(o); }
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: false }), blk); m.castShadow = m.receiveShadow = true; G.add(m);
+    for (const x of [-176, -88, 0, 88, 176]) for (const b of [box(3, 3, 34, ring, x, 15, 17, G), box(3, 3, 34, ring, x, -15, 17, G), box(3, 33, 3, ring, x, 0, 34, G)]) b.castShadow = false;
+  }
+
+  /* กรอบพอร์ตที่เลือก */
+  const hl = new THREE.Group(); hl.visible = false; rack.add(hl);
+  { const m = new THREE.MeshBasicMaterial({ color: 0x5aa0ff }); for (const [w, h, x, y] of [[16.4, 0.7, 0, 7.4], [16.4, 0.7, 0, -7.4], [0.7, 15.5, 8.2, 0], [0.7, 15.5, -8.2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), m); b.position.set(x, y, 1.6); hl.add(b); } }
+
+  /* ───── ปุ่ม HTML ทับตำแหน่งพอร์ต ───── */
+  const all = DEVS.flatMap((d) => d.ports);
+  let selected = null;
+  for (const p of all) {
+    const b = document.createElement("button"); b.type = "button";
+    b.setAttribute("aria-pressed", "false");
+    b.setAttribute("aria-label", `${p.d.name} พอร์ต ${p.name}${p.jack ? ": " + p.jack : ""}${p.room ? ` (${p.room})` : ""} — ${ST[p.st]}`);
+    b.title = b.getAttribute("aria-label");
+    b.addEventListener("click", () => select(selected === p ? null : p));
+    ov.appendChild(b); p.btn = b;
+  }
+  const v = new THREE.Vector3();
+  function layout() {
+    const w = stage.clientWidth, h = stage.clientHeight, ppm = w / VIEW_W;
+    rack.updateMatrixWorld(true);
+    for (const p of all) {
+      v.set(p.x, p.d.y + p.y, 1).applyMatrix4(rack.matrixWorld).project(camera);
+      const bw = Math.max(44, (p.type === "rj" ? 15.4 : 17.8) * ppm), bh = Math.max(44, 14.4 * ppm);
+      Object.assign(p.btn.style, { left: ((v.x + 1) / 2) * w - bw / 2 + "px", top: ((1 - v.y) / 2) * h - bh / 2 + "px", width: bw + "px", height: bh + "px" });
+    }
+  }
+  function select(p) {
+    if (selected) selected.btn.setAttribute("aria-pressed", "false");
+    selected = p; hl.visible = !!p;
+    if (p) { p.btn.setAttribute("aria-pressed", "true"); hl.position.set(p.x, p.d.y + p.y, 0); hl.scale.set(p.type === "rj" ? 1 : 1.08, p.type === "rj" ? 1 : 0.86, 1); }
+    const fact = (k, val) => `<div><dt>${k}</dt><dd>${val ? esc(val) : "—"}</dd></div>`;
+    $("sel").innerHTML = p ? `<div class="p"><b>พอร์ต ${esc(p.name)}</b><span>${esc(p.d.asset + " · " + p.d.name)}</span><span>${p.type === "rj" ? "GE RJ45" : p.ten ? "10G SFP+" : "GE SFP"}</span><span class="${p.st === "bad" ? "bad" : ""}">${ST[p.st]}</span></div>
+      <dl class="r3-facts">${fact("Wall Jack", p.jack)}${fact("ห้อง / สถานที่", p.room)}${fact("เครื่องปลายทาง", p.dev)}${fact("โหมด", p.mode)}${fact("ป้ายกำกับพอร์ต", p.label)}</dl>` : `<p class="hint">กดพอร์ตบนภาพเพื่อดูว่าสายเส้นนั้นไปไหน</p>`;
+    dirty = true;
+  }
+
+  /* ───── วาด ───── */
+  let dirty = true, blink = !reduce, tx = 0, ty = 0, rx = 0, ry = 0, last = 0;
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.position.set(0, 0, VIEW_W / camera.aspect / 2 / Math.tan((FOV * Math.PI) / 360)); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(stage); resize();
+  if (!reduce) {
+    stage.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const b = stage.getBoundingClientRect(), pb = $("pan").getBoundingClientRect(); tx = ((e.clientX - pb.left) / pb.width - 0.5) * 0.2; ty = ((e.clientY - b.top) / b.height - 0.5) * 0.16; });
+    stage.addEventListener("pointerleave", () => { tx = ty = 0; });
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const moving = Math.abs(tx - ry) > 0.0005 || Math.abs(ty - rx) > 0.0005;
+    if (!moving && !blink && !dirty) return;
+    if (blink && !moving && !dirty && t - last < 45) return;
+    last = t;
+    ry += (tx - ry) * 0.12; rx += (ty - rx) * 0.12; rack.rotation.set(rx, ry, 0);
+    const s = t / 1000;
+    for (const l of leds) if (l.role) l.set(l.role === "off" ? 0 : l.role === "on" ? 1 : l.role === "alarm" ? (!blink || s % 1.2 < 0.66 ? 1 : 0.1) : !blink ? 1 : s % 2.4 > 1.7 && s % 0.34 > 0.17 ? 0.15 : 1);
+    for (const p of all) {
+      if (p.st === "empty") { p.link.set(0); p.act.set(0); continue; }
+      if (p.st === "bad") { p.link.set(0); p.act.set(!blink || s % 1.6 < 0.9 ? 1 : 0.08); continue; }
+      p.link.set(1);
+      p.act.set(!blink ? 1 : Math.sin(s * (9 + (p.n % 7)) + p.n) + Math.sin(s * (2.3 + (p.n % 5) * 0.7) + p.n * 2) > 0.1 ? 1 : 0.06);
+    }
+    if (moving || dirty) layout();
+    renderer.render(scene, camera); dirty = false;
+  }
+  requestAnimationFrame(frame);
+
+  const pair = (a, b, fn) => { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); };
+  pair("c-on", "c-off", (on) => { cables.forEach((g) => { g.visible = on; }); dirty = true; });
+  pair("b-on", "b-off", (on) => { blink = on; dirty = true; });
+  if (reduce) { $("b-on").setAttribute("aria-pressed", "false"); $("b-off").setAttribute("aria-pressed", "true"); }
+  const H = location.hash;
+  if (H.includes("nocable")) $("c-off").click();
+  if (H.includes("port")) select(RJ.ports.find((p) => p.n === 14));
+  if (H.includes("fgx")) select(FG.ports.find((p) => p.n === 25));
+  window.__r3 = { layout, ready: true };
+}
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+</script>
