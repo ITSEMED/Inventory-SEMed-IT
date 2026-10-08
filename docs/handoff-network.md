@@ -9,7 +9,7 @@
 |---|---|---|
 | `/network/ipam` IPAM | **ครบ** — แบบ B "สมุดวง" ตัวย่อ `nxip-` มีชั้นข้อมูลจาก Agent | `docs/handoff-ipam.md` |
 | `/network/nas` NAS | **ครบ** (ทำก่อนรอบนี้) | `docs/handoff-nx-layout.md` + ADR 0026 |
-| `/network/racks`, `/network/racks/[rackId]` Rack & Port Mapping | **ลงโค้ดแล้ว** — แบบ B "ห้องเซิร์ฟเวอร์" ตัวย่อ `nxrk-` คงวัสดุจริง · **ยังไม่ได้เปิดดูหน้าจริง** (รอผู้ใช้ล็อกอิน) | `docs/handoff-racks.md` |
+| `/network/racks`, `/network/racks/[rackId]` Rack & Port Mapping | **ลงโค้ดแล้ว** — แบบ B "ห้องเซิร์ฟเวอร์" ตัวย่อ `nxrk-` คงวัสดุจริง · ตรวจและกดบันทึกจริงบน production แล้ว (ยกเว้นการลาก) | `docs/handoff-racks.md` |
 | `/network/floorplan` แผนผัง 3D อาคาร | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
 | `/network/phone-directory` ทะเบียนเบอร์โทรภายใน | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
 
