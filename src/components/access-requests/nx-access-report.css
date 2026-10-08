@@ -100,8 +100,9 @@
 .nxar-pg { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13.5px; }
 .nxar-pg > div { display: flex; gap: 8px; align-items: center; }
 .nasx .nxar-btn:disabled { opacity: .4; cursor: default; }
-@container nxar (max-width: 1100px) { .nxar-tbl .c-dept { display: none; } }
-@container nxar (max-width: 860px) {
+/* ตารางวัดจากความกว้างของฝั่งขวา (.nxar-main) ไม่ใช่ทั้งหน้า — มีรางซ้ายกิน 340px อยู่ ถ้าวัดจากทั้งหน้าตารางจะล้นการ์ดแล้วถูกตัดเงียบ ๆ */
+@container nxarm (max-width: 1150px) { .nxar-tbl .c-dept { display: none; } }
+@container nxarm (max-width: 940px) {
   .nxar-tools { padding: 16px; } .nxar-tools .nxar-in { width: 100%; } .nxar-pg { padding: 14px 16px; }
   .nxar-tbl thead { display: none; }
   .nxar-tbl, .nxar-tbl tbody { display: block; }
@@ -117,7 +118,7 @@
 .nxar-sum b { font-size: clamp(44px, 6cqi, 60px); }
 .nxar-cols { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
 .nxar-rail { position: sticky; top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.nxar-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.nxar-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; container-type: inline-size; container-name: nxarm; }
 .nxar .nxar-rail .nx-card { padding: 18px; border-radius: 22px; }
 .nxar-fs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
 .nasx .nxar-f { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 2px 8px; border-radius: 12px; text-align: left; font-size: 14.5px; color: var(--nx-soft); }
@@ -127,29 +128,27 @@
 .nxar-f.w { --c: var(--nx-warn); } .nxar-f.o { --c: var(--nx-ok); } .nxar-f.i { --c: var(--nx-info); } .nxar-f.x { --c: var(--nx-crit); }
 .nxar-f b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; color: var(--nx-text); }
 .nxar-f.zero b { color: var(--nx-muted); }
-.nxar-rail .nxar-donut { grid-template-columns: 104px minmax(0, 1fr); gap: 8px 14px; margin-top: 8px; }
+.nxar-rail .nxar-donut { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
+.nxar-rail .nxar-donut svg { max-width: 132px; margin-inline: auto; }
 .nasx .nxar-rail .nxar-kl { grid-template-columns: 12px minmax(0, 1fr) auto; min-height: 44px; font-size: 14px; }
 .nxar-rail .nxar-kl em { display: none; } .nxar-rail .nxar-kl i { width: 12px; height: 12px; }
-.nxar-fld { display: grid; gap: 10px; margin-top: 10px; }
-.nxar-fld label { display: grid; gap: 4px; color: var(--nx-muted); font-size: 13.5px; } .nxar-fld .nxar-in { width: 100%; }
-.nxar-fld .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .nxar-fld .nxar-in { min-width: 0; }
 .nxar-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 24px 16px; }
 .nasx .nxar-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); font-size: 14px; color: var(--nx-text); }
 .nxar-chip span { color: var(--nx-muted); }
 .nxar-main .nxar-grid > .c6 { grid-column: span 6; }
-@container nxar (min-width: 861px) { .nxar-tbl .nm { white-space: nowrap; } }
-@container nxar (max-width: 1100px) {
+@container nxarm (min-width: 941px) { .nxar-tbl .nm { white-space: nowrap; } }
+@container nxarm (max-width: 900px) { .nxar-main .nxar-grid > .c6 { grid-column: 1 / -1; } }
+/* รางซ้ายย้ายขึ้นไปอยู่เหนือตารางตั้งแต่ 1320px — ต่ำกว่านี้ฝั่งขวาเหลือไม่ถึง 980px ตารางไม่พอ */
+@container nxar (max-width: 1320px) {
   .nxar-cols { grid-template-columns: minmax(0, 1fr); }
   .nxar-rail { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nxar-fld { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; } .nxar-fld .two { grid-column: 1 / -1; }
-  .nxar-main .nxar-grid > .c6 { grid-column: 1 / -1; }
+  .nxar-fs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
 }
 @container nxar (max-width: 700px) {
   .nxar-rail { grid-template-columns: minmax(0, 1fr); }
   .nxar-fs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
-  .nxar-fld { grid-template-columns: minmax(0, 1fr); }
 }
-@container nxar (max-width: 860px) { .nxar-chips { padding: 0 16px 14px; } }
+@container nxarm (max-width: 940px) { .nxar-chips { padding: 0 16px 14px; } }
 /* แถบตัวกรองบนสุด: แผนก ผู้ขอ ช่วงวันที่ อยู่ในแถวเดียว เห็นและใช้ได้ทันทีโดยไม่ต้องเลื่อนหา */
 .nxar-top { padding: 12px 16px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); gap: 8px 16px; }
 .nxar-top select.nxar-in { min-width: 190px; }
