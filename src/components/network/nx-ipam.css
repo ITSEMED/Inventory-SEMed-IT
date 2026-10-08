@@ -1,0 +1,186 @@
+/* IPAM (/network/ipam) — ธีม nx แบบ B "สมุดวง" (docs/mockups/ipam-nx-minimal-b.html) · ตัวย่อ class: nxip-
+   ไฟล์นี้มาจาก mockup ตรง ๆ · เลย์เอาต์ใช้ @container: .nxip = ทั้งหน้า (รางวงเครือข่ายซ้าย/บน) · .nxip-main = คอลัมน์เนื้อหา (ผัง 32/16 ช่องต่อแถว ตารางเป็นบัตร)
+   ปุ่มทุกกฎขึ้นต้น .nxip เพื่อชนะ reset ของ .nasx :where(button) */
+.nxip { container-type: inline-size; max-width: 1560px; margin-inline: auto; }
+.nxip-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container (min-width: 1380px) { .nxip-lay { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; } }
+.nxip-main { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.nxip-mono { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxip .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.nxip .nxip-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; white-space: nowrap; }
+.nxip .nxip-btn:hover { opacity: .9; }
+.nxip .nxip-btn:active { transform: translateY(1px) scale(.985); }
+.nxip-bar { display: flex; height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.nxip-bar i { display: block; height: 100%; }
+.nxip-bar .reg { background: var(--nx-fill-b); }
+.nxip-bar .agent { background: var(--nx-info); }
+.nxip-bar .check { background: var(--nx-warn); }
+
+/* วงเครือข่าย — รายการวงทุกสาขา */
+.nxip-rail { display: grid; gap: 12px; min-width: 0; }
+.nxip-railh { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.nasx .nxip-railh h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxip-nets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+@container (min-width: 1380px) { .nxip-nets { grid-template-columns: minmax(0, 1fr); } .nxip-rail { position: sticky; top: 16px; } }
+.nxip .nxip-net { display: grid; gap: 6px; text-align: left; padding: 14px 16px; min-width: 0; border-radius: 16px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); transition: border-color .15s, background .15s; }
+.nxip .nxip-net:hover { border-color: var(--nx-line-hi); }
+.nxip .nxip-net[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .07); }
+.nxip-net .s { font-size: 13.5px; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxip-net .c { font-family: var(--nx-mono); font-size: 16px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxip-net .n { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* ข้อมูลของวง */
+.nxip-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 48px; }
+@container (min-width: 860px) { .nxip-sheet { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: center; } }
+.nxip-id { display: grid; gap: 14px; min-width: 0; }
+.nxip-cidr { font-family: var(--nx-mono); font-weight: 300; font-size: clamp(32px, 8.6cqw, 62px); letter-spacing: -0.045em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxip-cidr span { color: var(--nx-muted); }
+.nxip-use { display: grid; gap: 8px; max-width: 520px; }
+.nxip-use .nxip-bar { height: 8px; border-radius: 4px; }
+.nxip-use p { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxip-use p b { font-weight: 500; color: var(--nx-text); }
+.nxip-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; font-size: 14px; }
+.nxip-kv dt, .nxip-kv dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--nx-line); }
+.nxip-kv dt { padding-right: 24px; color: var(--nx-muted); font-size: 13.5px; white-space: nowrap; }
+.nxip-kv dd { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; text-align: right; overflow-wrap: anywhere; }
+.nxip-kv dd small { font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 13px; letter-spacing: 0; color: var(--nx-muted); margin-left: 8px; }
+.nxip-kv dt:first-of-type, .nxip-kv dd:first-of-type { border-top: 0; padding-top: 0; }
+.nxip-kv .next { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; font-size: 17px; padding-bottom: 0; }
+.nxip-kv .next.full { font-family: inherit; font-size: 14.5px; color: var(--nx-crit); }
+.nxip-kv dt.nextk { align-self: center; padding-bottom: 0; }
+
+/* แถบสถานะของวง — ทุกช่องเป็นปุ่มกรองทั้งพื้นที่ address และตาราง */
+.nxip-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxip .nxip-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 14px 18px 12px; min-height: 84px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
+.nxip .nxip-strip button:first-child { border-left: 0; }
+.nxip .nxip-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nxip .nxip-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxip-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxip-strip .v { font-size: 28px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) {
+  .nxip-strip { grid-auto-flow: row; }
+  .nxip .nxip-strip button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 16px; border-left: 0; border-bottom: 0; border-top: 1px solid var(--nx-line); box-shadow: inset 3px 0 0 transparent; }
+  .nxip .nxip-strip button:first-child { border-top: 0; }
+  .nxip .nxip-strip button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
+  .nxip-strip .v { font-size: 20px; }
+}
+/* ตัวอย่างสีของสถานะ — ชุดเดียวกันทั้งแถบ พื้นที่ address และตาราง */
+.nxip-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-line-hi); }
+.nxip-sw.reg { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxip-sw.agent { background: color-mix(in srgb, var(--nx-info) 26%, transparent); border-color: var(--nx-info); }
+.nxip-sw.check { background: var(--nx-inv); border-color: var(--nx-warn); box-shadow: 0 0 0 2px var(--nx-warn); }
+.nxip-sw.free { background: transparent; }
+.nxip-sw.sys { border-style: dashed; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .14) 0 2px, transparent 2px 4px); }
+.nxip-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; white-space: nowrap; color: var(--nx-soft); }
+.nxip-tag.check { color: var(--nx-warn); font-weight: 500; }
+
+/* พื้นที่ address — แบ่งบล็อก /27 (จอกลาง /28) */
+.nxip-maph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; }
+.nasx .nxip-maph h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxip-maph h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxip .nxip-tg[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxip-grid { display: grid; grid-template-columns: 56px repeat(16, minmax(0, 1fr)) 48px; gap: 4px; align-items: center; }
+.nxip-grid .r32 { display: none; }
+@container (min-width: 1040px) {
+  .nxip-grid { grid-template-columns: 56px repeat(32, minmax(0, 1fr)) 48px; gap: 3px; row-gap: 6px; }
+  .nxip-grid .r16 { display: none; }
+  .nxip-grid .r32 { display: block; }
+}
+.nxip-rl { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; white-space: nowrap; }
+.nxip-rc { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; text-align: right; white-space: nowrap; }
+.nxip-rc.on { color: var(--nx-text); }
+.nxip .nxip-cell { display: grid; place-items: center; min-width: 0; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--nx-line); font-family: var(--nx-mono); font-size: 13px; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; color: var(--nx-muted); transition: background .15s, opacity .2s, transform .12s; }
+.nxip .nxip-cell:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxip .nxip-cell.reg { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nxip .nxip-cell.agent { background: color-mix(in srgb, var(--nx-info) 20%, transparent); border-color: var(--nx-info); color: var(--nx-text); }
+.nxip .nxip-cell.check { background: var(--nx-inv); border-color: var(--nx-warn); color: var(--nx-inv-text); font-weight: 500; box-shadow: 0 0 0 2px var(--nx-warn); }
+.nxip .nxip-cell.sys { border-style: dashed; border-color: var(--nx-line-hi); background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .09) 0 3px, transparent 3px 6px); color: var(--nx-soft); }
+.nxip .nxip-cell.dim { opacity: .22; }
+.nxip .nxip-cell[aria-pressed="true"] { outline: 2px solid var(--nx-info); outline-offset: 2px; transform: translateY(-1px); }
+/* จอแคบ: ภาพรวมอย่างเดียว (ช่อง ~17px เล็กเกินจะกดแม่น) ดูรายละเอียดจากตาราง address */
+.nxip-pic { display: none; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.nxip-pic i { aspect-ratio: 1; border-radius: 3px; border: 1px solid var(--nx-line); }
+.nxip-pic i.reg { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxip-pic i.agent { background: color-mix(in srgb, var(--nx-info) 30%, transparent); border-color: var(--nx-info); }
+.nxip-pic i.check { background: var(--nx-warn); border-color: var(--nx-warn); }
+.nxip-pic i.sys { border-style: dashed; border-color: var(--nx-line-hi); }
+.nxip-pic i.dim { opacity: .22; }
+.nxip-ends { display: none; justify-content: space-between; margin-top: 8px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+@container (max-width: 620px) { .nxip-grid, .nxip-sel { display: none; } .nxip-pic { display: grid; } .nxip-ends { display: flex; } }
+/* address ที่เลือก — สูงคงที่ ผังไม่ขยับตอนกด */
+.nxip-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; min-height: 76px; margin-top: 18px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxip-sel .ip { font-family: var(--nx-mono); font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxip-sel .who { flex: 1 1 280px; min-width: 0; display: grid; gap: 2px; }
+.nxip-sel .who b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxip-sel .who span { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxip-sel .hint { color: var(--nx-muted); font-size: 14px; }
+
+/* ตาราง address */
+.nxip-box { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxip-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px; }
+.nasx .nxip-bh h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxip-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxip-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxip-in, .nxip-sort { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxip-in { width: 280px; max-width: 100%; }
+.nxip-in::placeholder { color: var(--nx-muted); }
+.nxip-sort { display: none; }
+.nxip-scroll { overflow-x: auto; }
+.nxip-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxip-tbl th { padding: 0 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxip-tbl th:first-child, .nxip-tbl td:first-child { padding-left: 20px; }
+.nxip-tbl th:last-child, .nxip-tbl td:last-child { padding-right: 20px; }
+.nxip .nxip-tbl th button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-weight: 500; white-space: nowrap; }
+.nxip-tbl th button::after { content: "↕"; opacity: .4; font-size: 13px; }
+.nxip-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxip-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxip-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxip-tbl th.plain { height: 44px; }
+.nxip-tbl td { padding: 4px 12px; height: 53px; border-top: 1px solid var(--nx-line); vertical-align: middle; color: var(--nx-soft); }
+.nxip-tbl tbody tr.dev { cursor: pointer; transition: background .15s; }
+.nxip-tbl tbody tr.dev:hover, .nxip-tbl tbody tr.hl { background: rgb(var(--nx-w) / .05); }
+.nxip-tbl tr.gap td { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+.nxip-tbl .c-ip { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--nx-text); white-space: nowrap; }
+.nxip-tbl .c-ip small { font-size: 13px; color: var(--nx-muted); }
+.nxip-tbl tr.gap .c-ip, .nxip-tbl tr.sys .c-ip { color: var(--nx-soft); }
+.nxip-tbl .c-dev a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; color: var(--nx-text); text-decoration: none; font-weight: 500; }
+.nxip-tbl .c-dev a small { font-family: var(--nx-mono); font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxip-tbl .c-mac, .nxip-tbl .c-seen { font-family: var(--nx-mono); font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.nxip-tbl .c-st, .nxip-tbl .c-loc, .nxip-tbl tr.gap .nx-chip { white-space: nowrap; }
+.nxip-tbl .c-meta { display: none; }
+.nxip-none { padding: 28px 20px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 14px; text-align: center; }
+.nxip-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxip-pg div { display: flex; gap: 8px; }
+@container (max-width: 980px) { .nxip-tbl .c-mac, .nxip-tbl th.h-mac { display: none; } }
+@container (max-width: 760px) {
+  .nxip-sort { display: block; flex: 1 1 160px; }
+  .nxip-in { flex: 1 1 200px; width: auto; }
+  .nxip-tools { width: 100%; }
+  .nxip-tbl thead { display: none; }
+  .nxip-tbl, .nxip-tbl tbody { display: block; }
+  .nxip-tbl tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 10px 20px; border-top: 1px solid var(--nx-line); }
+  .nxip-tbl td, .nxip-tbl td:first-child, .nxip-tbl td:last-child { display: block; height: auto; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; background: none; }
+  .nxip-tbl td.c-kind, .nxip-tbl td.c-mac, .nxip-tbl td.c-loc, .nxip-tbl td.c-seen, .nxip-tbl td.c-fill { display: none; }
+  .nxip-tbl td.c-ip { order: 1; flex: 1 1 auto; font-size: 15px; min-height: 28px; display: flex; align-items: center; gap: 2px; }
+  .nxip-tbl td.c-st { order: 2; }
+  .nxip-tbl td.c-dev { order: 3; flex: 0 0 100%; }
+  .nxip-tbl .c-dev a { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 10px; }
+  .nxip-tbl td.c-meta { display: block; order: 4; flex: 0 0 100%; font-size: 13.5px; }
+  .nxip-tbl td:empty { display: none; }
+  .nxip-tbl tr.gap { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+}
+
+/* ยังไม่ได้กรอก IP — ลิงก์ไปหมวดในทะเบียน */
+.nxip-gaps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+.nxip-gaps p { flex: 1 1 240px; font-size: 14px; color: var(--nx-soft); }
+.nxip-gaps p b { font-weight: 500; color: var(--nx-text); }
+.nxip-gaps div { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxip-gaps a b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ไม่มีข้อมูล */
+.nxip-empty { display: grid; gap: 14px; justify-items: center; text-align: center; padding-block: 56px; }
+.nxip-empty b { font-size: 18px; font-weight: 500; }
+.nxip-empty p { color: var(--nx-soft); font-size: 14.5px; max-width: 46ch; }
+.nxip-empty div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+

@@ -1,0 +1,444 @@
+<title>IPAM ผังวง IP แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ผังวง" — /network/ipam
+   งานของหน้านี้: (1) หา IP ว่างให้เครื่องใหม่ (2) ดูว่า IP นี้ใครใช้อยู่ (3) เห็นว่าวงเต็มแค่ไหน ตรงไหนว่างเป็นช่วง
+   ลำดับ: สาขา/วง → IP ว่างตัวถัดไป + ช่วงที่ว่าง → แถบสถานะ (กดกรอง) → ผังวง 256 ตำแหน่ง (1 ช่อง = 1 IP กดได้ทุกช่อง) → ตารางอุปกรณ์ → ที่ยังไม่ได้กรอก IP
+   ฟังก์ชันเดิมอยู่ครบ: เลือกสาขา · เลือกวง · ใช้งาน/ว่าง/% · ช่วง IP ว่าง + คัดลอกตัวแรก · ผัง 256 ช่อง กดดูรายละเอียด → เปิดหน้าอุปกรณ์
+     · รายการแบ่งหน้า 25 · แก้ชื่อสาขา · เพิ่มสาขา · หน้าตาตอนไม่มีข้อมูล (ลิงก์ 3 หมวด) · มือถือ: ผังเป็นภาพรวม ดูรายละเอียดจากรายการ
+   ของใหม่: ชั้นข้อมูลจาก Agent (เครื่องที่ Agent เห็นที่ IP ในวงนี้) · กดช่องว่างเพื่อคัดลอก IP นั้น · กดช่วงว่างเพื่อคัดลอก IP แรกของช่วง
+     · ค้นหา + เรียงคอลัมน์ในตาราง · คอลัมน์ที่ตั้ง · รายการ "ยังไม่ได้กรอก IP" */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+.mk-wrap.inapp { max-width: calc(100vw - 370px - 32px); margin-inline: auto; }
+@media (max-width: 1023px) { .mk-wrap.inapp { max-width: none; } }
+.mk-toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); max-width: calc(100vw - 32px); }
+
+/*__IPAM_START__*/
+/* IPAM — ตัวย่อ class: nxip- */
+.nxip { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1560px; margin-inline: auto; }
+.nxip-mono { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxip .nx-seg { flex-wrap: wrap; border-radius: 24px; }
+.nxip .nx-seg button { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.nxip .nx-seg button small { font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }
+.nxip .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.nxip .nxip-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; }
+.nxip .nxip-btn:hover { opacity: .9; }
+.nxip .nxip-btn:active { transform: translateY(1px) scale(.985); }
+
+/* แถวบน: สาขา · วง · จัดการสาขา */
+.nxip-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.nxip-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.nxip-menu { position: relative; }
+.nxip-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 260px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxip .nxip-pop button { min-height: 44px; padding: 0 14px; border-radius: 12px; text-align: left; font-size: 14px; }
+.nxip .nxip-pop button:hover { background: rgb(var(--nx-w) / .07); }
+
+/* IP ว่างตัวถัดไป + ช่วงที่ว่าง */
+.nxip-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; }
+@container (min-width: 900px) { .nxip-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; } }
+.nxip-next { display: grid; gap: 14px; justify-items: start; }
+.nxip-ip { font-family: var(--nx-mono); font-weight: 300; font-size: clamp(34px, 9cqw, 60px); letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxip-ip b { font-weight: 300; color: var(--nx-text); }
+.nxip-ip.full { font-family: inherit; font-size: clamp(26px, 6cqw, 40px); color: var(--nx-crit); letter-spacing: -0.02em; }
+.nxip-use { display: grid; gap: 7px; width: 100%; max-width: 420px; }
+.nxip-use i { display: block; height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.nxip-use i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 3px; background: var(--c, var(--nx-fill-b)); }
+.nxip-use span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxip-free { display: grid; gap: 12px; min-width: 0; }
+.nxip-rgs { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxip .nxip-rg { display: inline-flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); font-family: var(--nx-mono); font-size: 14px; font-variant-numeric: tabular-nums; align-items: center; transition: background .15s; }
+.nxip .nxip-rg:hover { background: rgb(var(--nx-w) / .1); }
+.nxip-rg small { font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 13px; color: var(--nx-muted); }
+
+/* แถบสถานะของวง — ทุกช่องเป็นปุ่มกรองทั้งผังและตาราง */
+.nxip-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxip .nxip-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 14px 18px 12px; min-height: 84px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
+.nxip .nxip-strip button:first-child { border-left: 0; }
+.nxip .nxip-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nxip .nxip-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxip-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxip-strip .v { font-size: 28px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) {
+  .nxip-strip { grid-auto-flow: row; }
+  .nxip .nxip-strip button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 16px; border-left: 0; border-bottom: 0; border-top: 1px solid var(--nx-line); box-shadow: inset 3px 0 0 transparent; }
+  .nxip .nxip-strip button:first-child { border-top: 0; }
+  .nxip .nxip-strip button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
+  .nxip-strip .v { font-size: 20px; }
+}
+/* ตัวอย่างสีของสถานะ — ใช้ชุดเดียวกันทั้งแถบ ผัง และตาราง */
+.nxip-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-line-hi); }
+.nxip-sw.reg { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxip-sw.agent { background: color-mix(in srgb, var(--nx-info) 26%, transparent); border-color: var(--nx-info); }
+.nxip-sw.check { background: var(--nx-inv); border-color: var(--nx-warn); box-shadow: 0 0 0 2px var(--nx-warn); }
+.nxip-sw.free { background: transparent; }
+.nxip-sw.sys { border-style: dashed; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .14) 0 2px, transparent 2px 4px); }
+
+/* ผังวง */
+.nxip-maph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; }
+.nasx .nxip-maph h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxip-maph h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxip .nxip-tg[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxip-grid { display: grid; grid-template-columns: 38px repeat(16, minmax(0, 1fr)); gap: 4px; align-items: center; }
+@container (min-width: 1040px) { .nxip-grid { grid-template-columns: 38px repeat(32, minmax(0, 1fr)); gap: 3px; } .nxip-grid .r16 { display: none; } }
+@container (max-width: 1039px) { .nxip-grid .r32:not(.r16) { display: none; } }
+.nxip-rl { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxip .nxip-cell { display: grid; place-items: center; min-width: 0; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--nx-line); font-family: var(--nx-mono); font-size: 13px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--nx-muted); transition: background .15s, opacity .2s, transform .12s; }
+.nxip .nxip-cell:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxip .nxip-cell.reg { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nxip .nxip-cell.agent { background: color-mix(in srgb, var(--nx-info) 20%, transparent); border-color: var(--nx-info); color: var(--nx-text); }
+.nxip .nxip-cell.check { background: var(--nx-inv); border-color: var(--nx-warn); color: var(--nx-inv-text); font-weight: 500; box-shadow: 0 0 0 2px var(--nx-warn); }
+.nxip .nxip-cell.sys { border-style: dashed; border-color: var(--nx-line-hi); background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .09) 0 3px, transparent 3px 6px); color: var(--nx-soft); }
+.nxip .nxip-cell.dim { opacity: .22; }
+.nxip .nxip-cell[aria-pressed="true"] { outline: 2px solid var(--nx-info); outline-offset: 2px; transform: translateY(-1px); }
+/* จอแคบ: ผังเป็นภาพรวมอย่างเดียว (ช่อง ~17px เล็กเกินจะกดแม่น) ดูรายละเอียดจากตารางด้านล่าง */
+.nxip-pic { display: none; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.nxip-pic i { aspect-ratio: 1; border-radius: 3px; border: 1px solid var(--nx-line); }
+.nxip-pic i.reg { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxip-pic i.agent { background: color-mix(in srgb, var(--nx-info) 30%, transparent); border-color: var(--nx-info); }
+.nxip-pic i.check { background: var(--nx-warn); border-color: var(--nx-warn); }
+.nxip-pic i.sys { border-style: dashed; border-color: var(--nx-line-hi); }
+.nxip-pic i.dim { opacity: .22; }
+.nxip-ends { display: none; justify-content: space-between; margin-top: 8px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+@container (max-width: 620px) { .nxip-grid, .nxip-sel { display: none; } .nxip-pic { display: grid; } .nxip-ends { display: flex; } }
+/* ช่องที่เลือก — สูงคงที่ ผังไม่ขยับตอนกด */
+.nxip-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; min-height: 76px; margin-top: 18px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxip-sel .ip { font-family: var(--nx-mono); font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxip-sel .who { flex: 1 1 280px; min-width: 0; display: grid; gap: 2px; }
+.nxip-sel .who b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxip-sel .who span { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxip-sel .hint { color: var(--nx-muted); font-size: 14px; }
+.nxip-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.nxip-tag.warn { color: var(--nx-warn); }
+
+/* ตารางอุปกรณ์ในวง */
+.nxip-box { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxip-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px; }
+.nasx .nxip-bh h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxip-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxip-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxip-in, .nxip-sort { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxip-in { width: 260px; max-width: 100%; }
+.nxip-in::placeholder { color: var(--nx-muted); }
+.nxip-sort { display: none; }
+.nxip-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxip-tbl th { padding: 0 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxip-tbl th:first-child, .nxip-tbl td:first-child { padding-left: 20px; }
+.nxip-tbl th:last-child, .nxip-tbl td:last-child { padding-right: 20px; }
+.nxip .nxip-tbl th button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-weight: 500; white-space: nowrap; }
+.nxip-tbl th button::after { content: "↕"; opacity: .4; font-size: 13px; }
+.nxip-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxip-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxip-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxip-tbl td { padding: 4px 12px; border-top: 1px solid var(--nx-line); vertical-align: middle; color: var(--nx-soft); }
+.nxip-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxip-tbl tbody tr:hover, .nxip-tbl tbody tr.hl { background: rgb(var(--nx-w) / .05); }
+.nxip-tbl .c-ip { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nxip-tbl .c-dev a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; color: var(--nx-text); text-decoration: none; font-weight: 500; }
+.nxip-tbl .c-dev a small { font-family: var(--nx-mono); font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxip-tbl .c-src { white-space: nowrap; }
+.nxip-tbl .c-meta, .nxip-tbl .c-dev .m-ip { display: none; }
+.nxip-none { padding: 28px 20px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 14px; text-align: center; }
+.nxip-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxip-pg div { display: flex; gap: 8px; }
+@container (max-width: 760px) {
+  .nxip-sort { display: block; flex: 1 1 160px; }
+  .nxip-in { flex: 1 1 200px; width: auto; }
+  .nxip-tools { width: 100%; }
+  .nxip-tbl thead { display: none; }
+  .nxip-tbl, .nxip-tbl tbody { display: block; }
+  .nxip-tbl tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 10px 20px; border-top: 1px solid var(--nx-line); }
+  .nxip-tbl td, .nxip-tbl td:first-child, .nxip-tbl td:last-child { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .nxip-tbl td.c-ip, .nxip-tbl td.c-kind, .nxip-tbl td.c-loc, .nxip-tbl td.c-dept { display: none; }
+  .nxip-tbl .c-dev { order: 1; flex: 1 1 0; }
+  .nxip-tbl .c-dev a { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 10px; }
+  .nxip-tbl .c-dev .m-ip { display: inline; font-family: var(--nx-mono); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .nxip-tbl .c-src { order: 2; }
+  .nxip-tbl .c-meta { display: block; order: 3; flex: 0 0 100%; font-size: 13.5px; }
+  .nxip-tbl td:empty { display: none; }
+}
+
+/* ยังไม่ได้กรอก IP — ลิงก์ไปหมวดในทะเบียน */
+.nxip-gaps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+.nxip-gaps p { flex: 1 1 240px; font-size: 14px; color: var(--nx-soft); }
+.nxip-gaps p b { font-weight: 500; color: var(--nx-text); }
+.nxip-gaps div { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxip-gaps a { text-decoration: none; }
+.nxip-gaps a b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ไม่มีข้อมูล */
+.nxip-empty { display: grid; gap: 14px; justify-items: center; text-align: center; padding-block: 56px; }
+.nxip-empty b { font-size: 18px; font-weight: 500; }
+.nxip-empty p { color: var(--nx-soft); font-size: 14.5px; max-width: 46ch; }
+.nxip-empty div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nxip-empty a { text-decoration: none; }
+
+/* หน้าต่างแก้ชื่อ/เพิ่มสาขา (ของจริงใช้ Dialog กลาง — วาดไว้ให้เห็นช่อง) */
+.nxip-ov { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .5); }
+.nxip-dlg { display: grid; gap: 16px; width: min(440px, 100%); padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxip-dlg h2 { font-size: 18px; font-weight: 500; color: var(--nx-text); }
+.nxip-dlg label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxip-dlg .nxip-in { width: 100%; border-radius: 14px; }
+.nxip-dlg p { font-size: 13.5px; color: var(--nx-muted); }
+.nxip-dlg footer { display: flex; justify-content: flex-end; gap: 8px; }
+/*__IPAM_END__*/
+</style>
+
+<div class="mk-bar">
+  <p><b>IPAM แบบ A “ผังวง”</b> — ข้อมูลจริงจากระบบ ณ 8 ต.ค. 2569 (โรงพยาบาล 33 เครื่อง · ลาดกระบัง 5 เครื่อง) ปุ่มทางขวาใช้ดูสภาพต่าง ๆ ของ mockup เท่านั้น ไม่อยู่ในหน้าจริง</p>
+  <div class="mk-ctl">
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    <div class="nx-seg" role="group" aria-label="ความกว้าง"><button type="button" id="w-full" aria-pressed="true">เต็มจอ</button><button type="button" id="w-app" aria-pressed="false">ในกรอบแอป</button></div>
+    <div class="nx-seg" role="group" aria-label="ข้อมูล"><button type="button" id="d-real" aria-pressed="true">มีข้อมูล</button><button type="button" id="d-none" aria-pressed="false">ไม่มีข้อมูล</button></div>
+  </div>
+</div>
+
+<div class="nasx mk-wrap" id="frame">
+  <div class="nxip nx-enter" id="page">
+    <div class="nxip-top">
+      <div class="nxip-pick">
+        <div class="nx-seg" role="group" aria-label="เลือกสาขา" id="sites"></div>
+        <div class="nx-seg" role="group" aria-label="เลือกวง" id="subnets" hidden></div>
+      </div>
+      <div class="nxip-menu">
+        <button type="button" class="nx-chip" id="menu-btn" aria-haspopup="menu" aria-expanded="false">จัดการสาขา ▾</button>
+        <div class="nxip-pop" id="menu" role="menu" hidden>
+          <button type="button" role="menuitem" id="act-rename">แก้ชื่อสาขานี้</button>
+          <button type="button" role="menuitem" id="act-add">เพิ่มสาขา</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="nx-card nxip-hero" aria-labelledby="h-next">
+      <div class="nxip-next">
+        <h2 id="h-next">IP ว่างตัวถัดไป</h2>
+        <div class="nxip-ip" id="next-ip"></div>
+        <button type="button" class="nxip-btn" id="copy-next"></button>
+        <div class="nxip-use"><i id="use-bar"></i><span id="use-txt"></span></div>
+      </div>
+      <div class="nxip-free">
+        <h2>ช่วงที่ว่าง — กดเพื่อคัดลอก IP แรกของช่วง</h2>
+        <div class="nxip-rgs" id="ranges"></div>
+      </div>
+    </section>
+
+    <div class="nxip-strip" role="group" aria-label="กรองตามสถานะ" id="strip"></div>
+
+    <section class="nx-card" aria-labelledby="h-map">
+      <div class="nxip-maph">
+        <h2 id="h-map">ผังวง <span class="nxip-mono" id="map-sub"></span></h2>
+        <button type="button" class="nx-chip nxip-tg" id="agent-tg" aria-pressed="true">รวมเครื่องที่ Agent เห็น</button>
+      </div>
+      <div class="nxip-grid" id="grid"></div>
+      <div class="nxip-pic" id="pic" role="img"></div>
+      <div class="nxip-ends"><span>.0</span><span>.255</span></div>
+      <div class="nxip-sel" id="sel" aria-live="polite"></div>
+    </section>
+
+    <section class="nxip-box" aria-labelledby="h-list">
+      <div class="nxip-bh">
+        <h2 id="h-list">อุปกรณ์ในวงนี้ <span id="list-n"></span></h2>
+        <div class="nxip-tools">
+          <input class="nxip-in" id="q" type="search" placeholder="ค้นหา IP ชื่อ รหัส ที่ตั้ง" aria-label="ค้นหาในวงนี้">
+          <select class="nxip-sort" id="sort-sel" aria-label="เรียงตาม">
+            <option value="ip">เรียงตาม IP</option><option value="name">เรียงตามชื่อ</option><option value="kind">เรียงตามประเภท</option><option value="loc">เรียงตามที่ตั้ง</option><option value="src">เรียงตามที่มา</option>
+          </select>
+        </div>
+      </div>
+      <table class="nxip-tbl">
+        <thead><tr>
+          <th data-k="ip" aria-sort="ascending"><button type="button">IP</button></th>
+          <th data-k="name"><button type="button">อุปกรณ์</button></th>
+          <th data-k="kind"><button type="button">ประเภท</button></th>
+          <th data-k="loc"><button type="button">ที่ตั้ง</button></th>
+          <th data-k="dept"><button type="button">แผนก</button></th>
+          <th data-k="src"><button type="button">ที่มา</button></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="nxip-none" id="none" hidden>ไม่มีอุปกรณ์ที่ตรงกับตัวกรอง</div>
+      <div class="nxip-pg"><span id="pg-txt"></span><div><button type="button" class="nx-chip" id="pg-prev">ก่อนหน้า</button><button type="button" class="nx-chip" id="pg-next">ถัดไป</button></div></div>
+    </section>
+
+    <div class="nxip-gaps" id="gaps"></div>
+  </div>
+
+  <div class="nxip nx-enter" id="empty" hidden>
+    <div class="nx-card nxip-empty">
+      <b>ยังไม่มี IP ในทะเบียน</b>
+      <p>ผังวงสร้างจากช่อง IP Address ของอุปกรณ์ กรอก IP ให้อุปกรณ์ในหมวดด้านล่างแล้วกลับมาที่หน้านี้</p>
+      <div><a class="nx-chip" href="#">อุปกรณ์เครือข่าย</a><a class="nx-chip" href="#">Access Point</a><a class="nx-chip" href="#">ระบบควบคุมการเข้าออก</a></div>
+    </div>
+  </div>
+
+  <div class="nxip nxip-ov" id="ov" hidden>
+    <form class="nxip-dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
+      <h2 id="dlg-h"></h2>
+      <label id="dlg-code-l">รหัสสาขา<input class="nxip-in" id="dlg-code" placeholder="เช่น LKB"></label>
+      <label>ชื่อสาขา<input class="nxip-in" id="dlg-name"></label>
+      <p id="dlg-note"></p>
+      <footer><button type="button" class="nx-chip" id="dlg-x">ยกเลิก</button><button type="submit" class="nxip-btn">บันทึก</button></footer>
+    </form>
+  </div>
+</div>
+<div class="mk-toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const IT = "เทคโนโลยีสารสนเทศ";
+
+/* ข้อมูลจริงจากทะเบียน (AssetNetworkDetail.ipAddress) และจาก Agent (AgentDevice.ipAddress) */
+const apFloor = ["ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 2","ชั้น 2","ชั้น 2","ชั้น 2","ชั้น 3","ชั้น 3","ชั้น 3","ชั้น 4","ชั้น 4","ชั้น 4","ชั้น 5","ชั้น 5","ชั้น 5","ดาดฟ้า"];
+const apName = ["FL1-01","FL1-02","FL1-03","FL1-04","FL1-05","FL2-06","FL2-07","FL2-08","FL2-09","FL3-10","FL3-11","FL3-12","FL4-13","FL4-14","FL4-15","FL5-16","FL5-17","FL5-18","FLR-19"];
+const hosReg = apName.map((n, i) => ({ o: 30 + i, id: String(11009 + i), name: n, kind: "Access Point Wifi", model: "Reyee", loc: "อาคาร 115 " + apFloor[i], dept: IT }));
+hosReg.push({ o: 56, id: "13002", name: "Ruijie Switch POE", kind: "อุปกรณ์เครือข่าย", model: "Ruijie Switch POE", loc: "อาคาร 123 ชั้น 1", dept: IT });
+[[80,"1007","อาคาร 115 CCTV"],[81,"1008","อาคาร 115 FL1"],[82,"1003","อาคาร 115 FL3"],[83,"1006","อาคาร 115 FL3(Auto)"],[84,"1002","อาคาร 115 IT"],[85,"1004","อาคาร 115 Server"],[88,"1016","อาคาร 115 Document"],[89,"1018","อาคาร 115 ชั้น 5"],[90,"1014","อาคาร 123"],[93,"1015","อาคาร 115 MD"],[94,"1010","อาคาร 111 ชั้น 2"],[95,"1012","อาคาร 111"],[96,"1017","อาคาร 111 LAB"]]
+  .forEach(([o, id, loc]) => hosReg.push({ o, id, name: o === 89 ? "ZKTeco Time Attendance" : "ZKTeco Access Control", kind: "ระบบควบคุมการเข้าออก", model: "ZKTeco", loc, dept: IT }));
+const hosAgent = [[34,"NB-50-02",true,"7 ต.ค."],[72,"PC-50-01",false,"8 ต.ค."],[74,"PC-50-05",false,"8 ต.ค."],[75,"PC-40-11",false,"8 ต.ค."],[104,"PC-50-23",true,"7 ต.ค."],[124,"PC-CLICKUP",true,"8 ต.ค."],[140,"NB-50-03",true,"8 ต.ค."],[159,"PC-50-32",true,"7 ต.ค."],[161,"PC-50-34",false,"8 ต.ค."],[191,"PC-22-02",true,"8 ต.ค."]]
+  .map(([o, name, dhcp, seen]) => ({ o, name, dhcp, seen, kind: "เครื่องคอมพิวเตอร์" }));
+const lkbReg = [{ o: 9, id: "1019", name: "ZKTeco Access Control", kind: "ระบบควบคุมการเข้าออก", model: "ZKTeco", loc: "", dept: IT }]
+  .concat([1,2,3,4].map((n) => ({ o: 10 + n, id: String(11027 + n), name: "AP-0" + n, kind: "Access Point Wifi", model: "Reyee", loc: "", dept: IT })));
+const SITES = [
+  { key: "HOSPITAL", name: "โรงพยาบาลซีเมดลีฟวิ่งแคร์", short: "โรงพยาบาล", subnets: [{ net: "192.168.1", reg: hosReg, agent: hosAgent }], gaps: [["อุปกรณ์เครือข่าย", 10], ["Access Point", 8], ["ระบบควบคุมการเข้าออก", 1]] },
+  { key: "LKB", name: "คลินิกลาดกระบัง", short: "คลินิกลาดกระบัง", subnets: [{ net: "192.168.1", reg: lkbReg, agent: [] }], gaps: [["อุปกรณ์เครือข่าย", 3]] },
+];
+const PAGE = 25, SYS = new Set([0, 1, 254, 255]);
+const S = { site: 0, sub: 0, agent: true, filter: null, sel: null, q: "", sort: "ip", dir: 1, page: 1 };
+const LABEL = { reg: "ลงทะเบียนแล้ว", agent: "Agent เห็น ยังไม่ลงทะเบียน", check: "ต้องตรวจ", free: "ว่าง", sys: "Gateway และสงวน" };
+
+function model() {
+  const sn = SITES[S.site].subnets[S.sub], map = new Map();
+  for (const r of sn.reg) map.set(r.o, { o: r.o, st: "reg", reg: r });
+  if (S.agent) for (const a of sn.agent) {
+    const cur = map.get(a.o);
+    if (cur) { cur.st = "check"; cur.ag = a; } else map.set(a.o, { o: a.o, st: "agent", ag: a });
+  }
+  const cells = [];
+  for (let o = 0; o < 256; o++) cells.push(map.get(o) ?? { o, st: SYS.has(o) ? "sys" : "free" });
+  const ranges = [];
+  for (let o = 2; o <= 253; o++) { if (cells[o].st !== "free") continue; const l = ranges[ranges.length - 1]; if (l && l[1] === o - 1) l[1] = o; else ranges.push([o, o]); }
+  const n = { reg: 0, agent: 0, check: 0, free: 0, sys: 0 };
+  for (const c of cells) n[c.st] += 1;
+  return { net: sn.net, cells, ranges, n, used: 252 - n.free };
+}
+function rowsOf(m) {
+  return m.cells.filter((c) => c.st === "reg" || c.st === "agent" || c.st === "check").map((c) => {
+    const r = c.reg, a = c.ag;
+    return { o: c.o, st: c.st, name: r ? r.name : a.name, id: r ? r.id : "", kind: r ? r.kind : a.kind, loc: r ? r.loc : "", dept: r ? r.dept : "",
+      src: c.st === "reg" ? "ทะเบียน" : c.st === "check" ? "ต้องตรวจ" : a.dhcp ? "Agent · DHCP" : "Agent · IP คงที่" };
+  });
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2200); }
+function copy(ip) { const ok = () => toast("คัดลอก " + ip + " แล้ว"); try { navigator.clipboard.writeText(ip).then(ok, () => toast("คัดลอกไม่ได้ — IP คือ " + ip)); } catch { toast("คัดลอกไม่ได้ — IP คือ " + ip); } }
+
+function render() {
+  const site = SITES[S.site], m = model();
+  $("sites").innerHTML = SITES.map((s, i) => `<button type="button" data-i="${i}" aria-pressed="${i === S.site}">${esc(s.short)} <small>${s.subnets.reduce((n, x) => n + x.reg.length, 0)}</small></button>`).join("");
+  $("subnets").hidden = site.subnets.length < 2;
+  $("subnets").innerHTML = site.subnets.map((s, i) => `<button type="button" data-i="${i}" aria-pressed="${i === S.sub}">${s.net}.0/24 <small>${s.reg.length}</small></button>`).join("");
+
+  const first = m.ranges[0]?.[0] ?? null;
+  $("next-ip").className = "nxip-ip" + (first === null ? " full" : "");
+  $("next-ip").innerHTML = first === null ? "วงนี้เต็มแล้ว" : `${m.net}.<b>${first}</b>`;
+  $("copy-next").hidden = first === null;
+  $("copy-next").textContent = "คัดลอก " + m.net + "." + first;
+  $("copy-next").onclick = () => copy(m.net + "." + first);
+  const pct = Math.round((m.used / 252) * 100);
+  $("use-bar").style.setProperty("--p", pct + "%");
+  $("use-bar").style.setProperty("--c", pct >= 80 ? "var(--nx-crit)" : pct >= 60 ? "var(--nx-warn)" : "var(--nx-fill-b)");
+  $("use-txt").textContent = `ใช้ไป ${m.used} จาก 252 ตำแหน่งที่แจกได้ (${pct}%) · วง ${m.net}.0/24`;
+  $("ranges").innerHTML = m.ranges.map(([a, b]) => `<button type="button" class="nxip-rg" data-a="${a}">.${a}${a !== b ? "–." + b : ""} <small>${b - a + 1} IP</small></button>`).join("");
+
+  const keys = S.agent ? ["reg", "agent", "check", "free", "sys"] : ["reg", "free", "sys"];
+  if (S.filter && !keys.includes(S.filter)) S.filter = null;
+  $("strip").innerHTML = keys.map((k) => `<button type="button" data-k="${k}" aria-pressed="${S.filter === k}"><span class="l"><i class="nxip-sw ${k}"></i>${LABEL[k]}</span><span class="v">${m.n[k]}</span></button>`).join("");
+
+  $("map-sub").textContent = m.net + ".0/24";
+  const cell = (c) => `<button type="button" class="nxip-cell ${c.st}${S.filter && S.filter !== c.st ? " dim" : ""}" data-o="${c.o}" aria-pressed="${S.sel === c.o}" aria-label="${m.net}.${c.o} ${LABEL[c.st]}">${c.o}</button>`;
+  let g = "";
+  for (let o = 0; o < 256; o++) { if (o % 16 === 0) g += `<span class="nxip-rl ${o % 32 === 0 ? "r32 r16" : "r16"}">.${o}</span>`; g += cell(m.cells[o]); }
+  $("grid").innerHTML = g;
+  $("pic").innerHTML = m.cells.map((c) => `<i class="${c.st}${S.filter && S.filter !== c.st ? " dim" : ""}"></i>`).join("");
+  $("pic").setAttribute("aria-label", `ผังวง ${m.net}.0/24 ใช้ไป ${m.used} จาก 252 ตำแหน่ง รายชื่อเครื่องอยู่ในตารางด้านล่าง`);
+  renderSel(m);
+
+  let rows = rowsOf(m);
+  if (S.filter && S.filter !== "free" && S.filter !== "sys") rows = rows.filter((r) => r.st === S.filter);
+  const q = S.q.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => [m.net + "." + r.o, r.name, r.id, r.kind, r.loc, r.dept, r.src].join(" ").toLowerCase().includes(q));
+  rows.sort((a, b) => (S.sort === "ip" ? a.o - b.o : String(a[S.sort]).localeCompare(String(b[S.sort]), "th") || a.o - b.o) * S.dir);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); S.page = Math.min(S.page, pages);
+  const from = (S.page - 1) * PAGE, part = rows.slice(from, from + PAGE);
+  $("list-n").textContent = rows.length + " รายการ";
+  $("rows").innerHTML = part.map((r) => `<tr data-o="${r.o}" class="${S.sel === r.o ? "hl" : ""}"><td class="c-ip">${m.net}.${r.o}</td><td class="c-dev"><a href="#"><span class="m-ip">${m.net}.${r.o}</span><span>${esc(r.name)}</span>${r.id ? `<small>${r.id}</small>` : ""}</a></td><td class="c-kind">${esc(r.kind)}</td><td class="c-loc">${esc(r.loc)}</td><td class="c-dept">${esc(r.dept)}</td><td class="c-meta">${[r.kind, r.loc, r.dept].filter(Boolean).map(esc).join(" · ")}</td><td class="c-src"><span class="nxip-tag${r.st === "check" ? " warn" : ""}"><i class="nxip-sw ${r.st}"></i>${r.src}</span></td></tr>`).join("");
+  $("none").hidden = rows.length > 0;
+  $("pg-txt").textContent = rows.length ? `แสดง ${from + 1}–${from + part.length} จาก ${rows.length} · หน้า ${S.page} / ${pages}` : "";
+  $("pg-prev").disabled = S.page <= 1; $("pg-next").disabled = S.page >= pages;
+  document.querySelectorAll(".nxip-tbl th").forEach((th) => { if (th.dataset.k === S.sort) th.setAttribute("aria-sort", S.dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
+  $("sort-sel").value = ["ip", "name", "kind", "loc", "src"].includes(S.sort) ? S.sort : "ip";
+
+  const total = site.gaps.reduce((n, x) => n + x[1], 0);
+  $("gaps").innerHTML = `<p><b>ยังไม่ได้กรอก IP ${total} เครื่อง</b> ในสาขานี้ จึงยังไม่ขึ้นในผัง</p><div>${site.gaps.map(([k, n]) => `<a class="nx-chip" href="#">${k} <b>${n}</b></a>`).join("")}</div>`;
+}
+function renderSel(m) {
+  const el = $("sel");
+  if (S.sel === null) { el.innerHTML = `<span class="hint">กดช่องในผังเพื่อดูว่า IP นั้นใครใช้อยู่ หรือคัดลอก IP ที่ว่าง</span>`; return; }
+  const c = m.cells[S.sel], ip = m.net + "." + c.o, tag = `<span class="nxip-tag${c.st === "check" ? " warn" : ""}"><i class="nxip-sw ${c.st}"></i>${LABEL[c.st]}</span>`;
+  let who = "", act = "";
+  if (c.st === "free") { who = `<b>ยังไม่มีเครื่องใช้</b><span>ไม่อยู่ในทะเบียน${S.agent ? " และ Agent ไม่เห็นเครื่องที่ IP นี้" : ""}</span>`; act = `<button type="button" class="nx-chip" data-copy="${ip}">คัดลอก IP นี้</button>`; }
+  else if (c.st === "sys") who = c.o === 0 || c.o === 255 ? `<b>${c.o === 0 ? "หมายเลขของวง" : "Broadcast"}</b><span>แจกให้เครื่องไม่ได้</span>` : `<b>Gateway</b><span>กันไว้ให้เราเตอร์ตามธรรมเนียมของทุกวง (.1 และ .254)</span>`;
+  else if (c.st === "reg") { const r = c.reg; who = `<b>${esc(r.name)}</b><span>${[r.id, r.kind, r.loc, r.dept].filter(Boolean).map(esc).join(" · ")}</span>`; act = `<a class="nx-chip" href="#">เปิดหน้าอุปกรณ์</a>`; }
+  else if (c.st === "agent") { const a = c.ag; who = `<b>${esc(a.name)}</b><span>${a.kind} · ${a.dhcp ? "ได้ IP จาก DHCP" : "ตั้ง IP คงที่ในเครื่อง ยังไม่ได้กรอกในทะเบียน"} · Agent เห็นล่าสุด ${a.seen}</span>`; act = `<a class="nx-chip" href="#">เปิดหน้าเครื่อง</a>`; }
+  else { const r = c.reg, a = c.ag; who = `<b>ทะเบียน: ${esc(r.name)} (${r.id})</b><span>แต่ Agent เห็น ${esc(a.name)} ที่ IP นี้เมื่อ ${a.seen} ${a.dhcp ? "(DHCP)" : "(IP คงที่)"} — ตรวจว่า IP ในทะเบียนถูกหรือไม่</span>`; act = `<a class="nx-chip" href="#">เปิดหน้าอุปกรณ์</a>`; }
+  el.innerHTML = `<span class="ip">${ip}</span>${tag}<span class="who">${who}</span>${act}`;
+}
+
+$("sites").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; Object.assign(S, { site: +b.dataset.i, sub: 0, sel: null, filter: null, page: 1 }); render(); });
+$("subnets").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; Object.assign(S, { sub: +b.dataset.i, sel: null, page: 1 }); render(); });
+$("ranges").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) copy(model().net + "." + b.dataset.a); });
+$("strip").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.filter = S.filter === b.dataset.k ? null : b.dataset.k; S.page = 1; render(); });
+$("grid").addEventListener("click", (e) => { const b = e.target.closest(".nxip-cell"); if (!b) return; const o = +b.dataset.o; S.sel = S.sel === o ? null : o; render(); $("grid").querySelector(`[data-o="${o}"]`)?.focus(); });
+$("sel").addEventListener("click", (e) => { const b = e.target.closest("[data-copy]"); if (b) copy(b.dataset.copy); });
+$("agent-tg").addEventListener("click", () => { S.agent = !S.agent; S.sel = null; $("agent-tg").setAttribute("aria-pressed", String(S.agent)); render(); });
+$("q").addEventListener("input", (e) => { S.q = e.target.value; S.page = 1; render(); });
+$("sort-sel").addEventListener("change", (e) => { S.sort = e.target.value; S.dir = 1; render(); });
+document.querySelector(".nxip-tbl thead").addEventListener("click", (e) => { const th = e.target.closest("th"); if (!th) return; if (S.sort === th.dataset.k) S.dir *= -1; else { S.sort = th.dataset.k; S.dir = 1; } render(); });
+$("rows").addEventListener("click", (e) => { e.preventDefault(); const tr = e.target.closest("tr"); if (tr) toast("เปิดหน้าอุปกรณ์ของ " + model().net + "." + tr.dataset.o); });
+$("pg-prev").addEventListener("click", () => { S.page -= 1; render(); });
+$("pg-next").addEventListener("click", () => { S.page += 1; render(); });
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href="#"]'); if (a) e.preventDefault(); if (!e.target.closest(".nxip-menu")) { $("menu").hidden = true; $("menu-btn").setAttribute("aria-expanded", "false"); } });
+$("menu-btn").addEventListener("click", () => { const open = $("menu").hidden; $("menu").hidden = !open; $("menu-btn").setAttribute("aria-expanded", String(open)); });
+function dialog(add) {
+  $("menu").hidden = true; $("ov").hidden = false;
+  $("dlg-h").textContent = add ? "เพิ่มสาขา" : "แก้ชื่อสาขา";
+  $("dlg-code-l").hidden = !add; $("dlg-code").value = "";
+  $("dlg-name").value = add ? "" : SITES[S.site].name;
+  $("dlg-note").textContent = add ? "เพิ่มเป็นสาขา ถ้าต้องการเพิ่มอาคารในโรงพยาบาลให้ไปที่ ตั้งค่า › สาขาและอาคาร" : "ชื่อนี้ใช้ทุกหน้าที่แสดงสาขา";
+  (add ? $("dlg-code") : $("dlg-name")).focus();
+}
+$("act-rename").addEventListener("click", () => dialog(false));
+$("act-add").addEventListener("click", () => dialog(true));
+$("dlg-x").addEventListener("click", () => { $("ov").hidden = true; });
+$("dlg").addEventListener("submit", (e) => { e.preventDefault(); $("ov").hidden = true; toast("บันทึกแล้ว (mockup ไม่ได้บันทึกจริง)"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("ov").hidden = true; $("menu").hidden = true; } });
+
+function pair(a, b, fn) { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); }
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+pair("w-full", "w-app", (full) => $("frame").classList.toggle("inapp", !full));
+pair("d-real", "d-none", (real) => { $("page").hidden = !real; $("empty").hidden = real; });
+render();
+</script>
