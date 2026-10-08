@@ -161,3 +161,20 @@
 .nxsr-chips a svg { width: 14px; height: 14px; color: var(--nx-muted); }
 .nxsr-chips a.clr { border-color: transparent; background: none; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 4px; }
 .nxsr-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+
+/* เครื่องมือของตาราง: ค้นหา · เรียง (หัวคอลัมน์ หรือตัวเลือกบนจอแคบ) · ส่งออก Excel */
+.nxsr-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxsr-find, .nxsr-find { min-height: 44px; width: 250px; max-width: 100%; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxsr-find::placeholder { color: var(--nx-muted); }
+.nxsr .nxsr-tools .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; }
+.nxsr .nxsr-tools .nxr-btn svg { width: 15px; height: 15px; }
+.nxsr-sortsel { display: none; }
+.nasx .nxsr-tbl th button, .nxsr-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.nxsr-tbl th button:hover, .nxsr-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxsr-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxsr-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxsr-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+@container nxr (max-width: 720px) {
+  .nxsr-tools { width: 100%; } .nxsr-find { flex: 1 1 100%; width: 100%; }
+  .nasx .nxsr-sortsel, .nxsr-sortsel { display: block; flex: 1 1 0; min-width: 0; }
+}

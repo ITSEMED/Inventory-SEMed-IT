@@ -193,10 +193,14 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
           <div className="nxsk">
             <div className="nxsk-page nx-enter">
               <header className="nxsk-head">
-                <div>
+                {/* รูปของรายการอยู่บนสุดคู่กับชื่อ — เปิดหน้ามาเห็นทันที (ผู้ใช้สั่ง 2569-10-08: หน้าที่มีรูปประจำเครื่องให้รูปอยู่บน) */}
+                <div className="nxsk-hero">
                   <Link className="nxsk-back" href="/stock"><ArrowLeft aria-hidden="true" />คลังอุปกรณ์สิ้นเปลือง</Link>
-                  <h1>{item.name}</h1>
-                  <p>{[item.brand, item.model, item.variantLabel].filter(Boolean).join(" · ") || "ไม่ระบุยี่ห้อ/รุ่น"} · {item.category?.nameTh ?? "ไม่ระบุหมวด"}</p>
+                  <div className="nxsk-legacy nxsk-hero-img"><StockItemImage id={item.id} name={item.name} imageUrl={imageUrl} /></div>
+                  <div className="nxsk-hero-txt">
+                    <h1>{item.name}</h1>
+                    <p>{[item.brand, item.model, item.variantLabel].filter(Boolean).join(" · ") || "ไม่ระบุยี่ห้อ/รุ่น"} · {item.category?.nameTh ?? "ไม่ระบุหมวด"}</p>
+                  </div>
                 </div>
                 {headActions}
               </header>
@@ -231,8 +235,6 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                       ))}
                     </dl>
                   </section>
-
-                  <div className="nxsk-legacy"><StockItemImage id={item.id} name={item.name} imageUrl={imageUrl} /></div>
 
                   {siblingVariants.length > 0 && (
                     <section className="nx-card nxsk-side-card">

@@ -2,9 +2,9 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signed, type FlowKey } from "@/lib/stock/stock-report.pure";
 import { STOCK_LEVEL_LABEL, type StockLevel } from "@/lib/stock/stock-view.pure";
+import { TableTools, Th, useTableTools, type SortCol } from "./stock-report-table-tools";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -39,6 +39,8 @@ export type ReportMoveRow = {
   side: 1 | -1 | 0;
   voided: boolean;
   quantity: number; balanceAfter: number;
+  /** ลำดับเวลา — มาก = ใหม่กว่า (ใช้เรียงคอลัมน์วันที่) */
+  order: number;
   refs: { label: string; href: string }[];
 };
 
@@ -51,19 +53,28 @@ const num = (n: number) => n.toLocaleString("en-US");
 const FLOW_LABEL: Record<FlowKey | "all", string> = { all: "ทุกชนิด", in: "รับเข้า", int: "จ่ายใช้ในองค์กร", cus: "จ่ายให้ลูกค้า", oth: "คืน · ปรับยอด · ยกเลิก" };
 const LEVEL_COLOR: Record<StockLevel, string> = { out: "var(--nx-crit)", low: "var(--nx-warn)", ok: "var(--nx-ok)" };
 
-/** สลับระหว่างรายงานสองหน้าของคลัง — คงช่วงเวลาที่เลือกไว้ */
-export function StockReportSwitch({ current, query }: { current: "all" | "dept"; query: string }) {
-  const router = useRouter();
-  return (
-    <div className="nx-seg" role="group" aria-label="รายงานของคลัง">
-      <button type="button" aria-pressed={current === "all"} onClick={() => { if (current !== "all") router.push(`/stock/report${query}`); }}>รับ-จ่ายทั้งคลัง</button>
-      <button type="button" aria-pressed={current === "dept"} onClick={() => { if (current !== "dept") router.push(`/stock/report/by-department${query}`); }}>เบิกรายแผนก / รายคน</button>
-    </div>
-  );
-}
+const STATEMENT_COLS: SortCol<StatementViewRow>[] = [
+  { key: "out", label: "จ่ายออก", value: (s) => s.issuedInternal + s.issuedCustomer, numeric: true },
+  { key: "name", label: "รายการ", value: (s) => s.name },
+  { key: "opening", label: "ยกมา", value: (s) => s.opening, numeric: true },
+  { key: "received", label: "รับเข้า", value: (s) => s.received, numeric: true },
+  { key: "int", label: "จ่ายในองค์กร", value: (s) => s.issuedInternal, numeric: true },
+  { key: "cus", label: "จ่ายลูกค้า", value: (s) => s.issuedCustomer, numeric: true },
+  { key: "other", label: "คืน · ปรับ", value: (s) => s.other, numeric: true },
+  { key: "closing", label: "คงเหลือปลายงวด", value: (s) => s.closing, numeric: true },
+  { key: "value", label: "มูลค่าที่จ่าย", value: (s) => s.issuedValue, numeric: true },
+];
+const MOVE_COLS: SortCol<ReportMoveRow>[] = [
+  { key: "date", label: "วันที่", value: (m) => m.order, numeric: true },
+  { key: "item", label: "รายการ", value: (m) => m.itemName },
+  { key: "label", label: "ชนิด", value: (m) => m.label },
+  { key: "in", label: "รับ", value: (m) => (m.side === 1 ? m.quantity : 0), numeric: true },
+  { key: "out", label: "จ่าย", value: (m) => (m.side === -1 ? m.quantity : 0), numeric: true },
+  { key: "balance", label: "คงเหลือ", value: (m) => m.balanceAfter, numeric: true },
+];
 
-export function StockReportNxView({ toolbar, switchQuery, periodLabel, rangeLabel, generatedAt, flows, other, statement, moves, months, top }: {
-  toolbar: ReactNode; switchQuery: string;
+export function StockReportNxView({ toolbar, periodLabel, rangeLabel, generatedAt, flows, other, statement, moves, months, top }: {
+  toolbar: ReactNode;
   periodLabel: string; rangeLabel: string; generatedAt: string;
   flows: Record<FlowKey, FlowSummary>;
   other: { returns: number; adjusts: number; cancels: number };
@@ -79,9 +90,13 @@ export function StockReportNxView({ toolbar, switchQuery, periodLabel, rangeLabe
   const [page, setPage] = useState(1);
 
   const pick = (k: FlowKey | "all") => { setFlow(flow === k ? "all" : k); setPage(1); };
-  const rows = statement.filter((s) => !movedOnly || s.lines > 0);
+  const st = useTableTools(statement.filter((s) => !movedOnly || s.lines > 0), STATEMENT_COLS, { defaultKey: "out", searchText: (s) => s.name });
+  const rows = st.shown;
   const total = (f: (s: StatementViewRow) => number) => rows.reduce((s, r) => s + f(r), 0);
-  const list = flow === "all" ? moves : moves.filter((m) => m.flow === flow);
+  const mv = useTableTools(flow === "all" ? moves : moves.filter((m) => m.flow === flow), MOVE_COLS, {
+    defaultKey: "date", searchText: (m) => [m.itemName, m.label, m.where, m.date, ...m.refs.map((r) => r.label)].join(" "),
+  });
+  const list = mv.shown;
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const current = Math.min(page, pages);
   const issuedQty = flows.int.qty + flows.cus.qty;
@@ -100,7 +115,6 @@ export function StockReportNxView({ toolbar, switchQuery, periodLabel, rangeLabe
       <div className="nxr-wrap nx-enter">
         {toolbar}
         <div className="nxsr-head">
-          <StockReportSwitch current="all" query={switchQuery} />
           <p>ช่วง <b>{periodLabel}</b> · {rangeLabel}<br />ข้อมูล ณ {generatedAt}</p>
         </div>
 
@@ -162,16 +176,20 @@ export function StockReportNxView({ toolbar, switchQuery, periodLabel, rangeLabe
         <div className="nxsr-box nx-still">
           <div className="nxsr-bh">
             <h2>งบรับ-จ่ายรายรายการ<span>{num(rows.length)} รายการ</span></h2>
-            <div className="nx-seg" role="group" aria-label="รายการที่แสดง">
-              <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(true)}>เฉพาะที่เคลื่อนไหว</button>
-              <button type="button" aria-pressed={!movedOnly} onClick={() => setMovedOnly(false)}>ทุกรายการ</button>
+            <div className="nxsr-tools">
+              <div className="nx-seg" role="group" aria-label="รายการที่แสดง">
+                <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(true)}>เฉพาะที่เคลื่อนไหว</button>
+                <button type="button" aria-pressed={!movedOnly} onClick={() => setMovedOnly(false)}>ทุกรายการ</button>
+              </div>
+              <TableTools tools={st} cols={STATEMENT_COLS} placeholder="ค้นหาชื่อรายการ" exportName="stock-statement"
+                exportRows={(list) => list.map((s) => ({ "รายการ": s.name, "หน่วย": s.unit, "ยกมา": s.opening, "รับเข้า": s.received, "จ่ายในองค์กร": s.issuedInternal, "จ่ายลูกค้า": s.issuedCustomer, "คืน · ปรับ": s.other, "คงเหลือปลายงวด": s.closing, "สถานะ": STOCK_LEVEL_LABEL[s.level], "มูลค่าที่จ่าย": s.issuedValue }))} />
             </div>
           </div>
           {rows.length === 0 ? (
-            <div className="nxsr-none"><b>ไม่มีรายการที่เคลื่อนไหวในช่วงนี้</b>ลองเลือกช่วงเวลาที่กว้างขึ้น หรือกด “ทุกรายการ” เพื่อดูยอดคงเหลือ</div>
+            <div className="nxsr-none"><b>{st.query.trim() ? "ไม่พบรายการที่ชื่อมีคำนี้" : "ไม่มีรายการที่เคลื่อนไหวในช่วงนี้"}</b>{st.query.trim() ? "ลองพิมพ์คำอื่น หรือกด “ทุกรายการ”" : "ลองเลือกช่วงเวลาที่กว้างขึ้น หรือกด “ทุกรายการ” เพื่อดูยอดคงเหลือ"}</div>
           ) : (
             <table className="nxsr-tbl">
-              <thead><tr><th>รายการ</th><th className="num">ยกมา</th><th className="num">รับเข้า</th><th className="num">จ่ายในองค์กร</th><th className="num">จ่ายลูกค้า</th><th className="num">คืน · ปรับ</th><th className="num">คงเหลือปลายงวด</th><th className="num w-val">มูลค่าที่จ่าย</th></tr></thead>
+              <thead><tr><Th tools={st} k="name" label="รายการ" /><Th tools={st} k="opening" label="ยกมา" className="num" /><Th tools={st} k="received" label="รับเข้า" className="num" /><Th tools={st} k="int" label="จ่ายในองค์กร" className="num" /><Th tools={st} k="cus" label="จ่ายลูกค้า" className="num" /><Th tools={st} k="other" label="คืน · ปรับ" className="num" /><Th tools={st} k="closing" label="คงเหลือปลายงวด" className="num" /><Th tools={st} k="value" label="มูลค่าที่จ่าย" className="num w-val" /></tr></thead>
               <tbody>
                 {rows.map((s) => (
                   <tr key={s.id}>
@@ -206,16 +224,20 @@ export function StockReportNxView({ toolbar, switchQuery, periodLabel, rangeLabe
         </div>
 
         <div className="nxsr-box nx-still">
-          <div className="nxsr-bh"><h2>รายการเคลื่อนไหว<span>{num(list.length)} บรรทัด · {FLOW_LABEL[flow]} · ใหม่สุดอยู่บน</span></h2></div>
+          <div className="nxsr-bh">
+            <h2>รายการเคลื่อนไหว<span>{num(list.length)} บรรทัด · {FLOW_LABEL[flow]}</span></h2>
+            <TableTools tools={mv} cols={MOVE_COLS} placeholder="ค้นหารายการ ผู้รับ เลขที่อ้างอิง" exportName="stock-movements"
+              exportRows={(rs) => rs.map((m) => ({ "วันที่": m.date, "เวลา": m.time, "รายการ": m.itemName, "ชนิด": m.label, "ไปไหน / มาจากไหน": m.where, "รับ": m.side === 1 ? m.quantity : "", "จ่าย": m.side === -1 ? m.quantity : "", "หน่วย": m.unit, "คงเหลือ": m.balanceAfter, "อ้างอิง": m.refs.map((r) => r.label).join(", ") }))} />
+          </div>
           {list.length === 0 ? (
             <div className="nxsr-none">
-              <b>{moves.length ? "ไม่มีรายการชนิดนี้ในช่วงนี้" : "ไม่มีการเคลื่อนไหวในช่วงนี้"}</b>
-              {moves.length ? "กดช่อง “รายการเคลื่อนไหว” ในแถบด้านบนเพื่อดูทุกชนิด" : "ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้"}
+              <b>{mv.query.trim() ? "ไม่พบรายการที่ตรงกับคำค้น" : moves.length ? "ไม่มีรายการชนิดนี้ในช่วงนี้" : "ไม่มีการเคลื่อนไหวในช่วงนี้"}</b>
+              {mv.query.trim() ? "ลองพิมพ์คำอื่น" : moves.length ? "กดช่อง “รายการเคลื่อนไหว” ในแถบด้านบนเพื่อดูทุกชนิด" : "ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้"}
             </div>
           ) : (
             <>
               <table className="nxsr-tbl">
-                <thead><tr><th>วันที่</th><th>รายการ</th><th>ชนิด · ไปไหน / มาจากไหน</th><th className="num">รับ</th><th className="num">จ่าย</th><th className="num">คงเหลือ</th><th>อ้างอิง</th></tr></thead>
+                <thead><tr><Th tools={mv} k="date" label="วันที่" /><Th tools={mv} k="item" label="รายการ" /><Th tools={mv} k="label" label="ชนิด · ไปไหน / มาจากไหน" /><Th tools={mv} k="in" label="รับ" className="num" /><Th tools={mv} k="out" label="จ่าย" className="num" /><Th tools={mv} k="balance" label="คงเหลือ" className="num" /><th>อ้างอิง</th></tr></thead>
                 <tbody>
                   {list.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((m) => (
                     <tr key={m.id}>

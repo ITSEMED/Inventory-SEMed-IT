@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { StockReportSwitch } from "./stock-report-nx-view";
+import { TableTools, Th, useTableTools, type SortCol } from "./stock-report-table-tools";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -15,9 +15,17 @@ import "./nx-stock-report.css";
  * ตัวเลขทั้งหมดคิดที่ฝั่ง server ไฟล์นี้แบ่งหน้าอย่างเดียว
  */
 export type DeptRankRow = { name: string; times: number; qty: number; value: number; href?: string; active?: boolean };
-export type DeptIssueRow = { id: number; date: string; person: string; department: string; itemId: number; itemName: string; quantity: number; unit: string; value: number; refs: { label: string; href: string }[] };
+export type DeptIssueRow = { id: number; date: string; /** ลำดับเวลา — มาก = ใหม่กว่า */ order: number; person: string; department: string; itemId: number; itemName: string; quantity: number; unit: string; value: number; refs: { label: string; href: string }[] };
 
 const PER_PAGE = 25;
+const ISSUE_COLS: SortCol<DeptIssueRow>[] = [
+  { key: "date", label: "วันที่", value: (r) => r.order, numeric: true },
+  { key: "person", label: "ผู้เบิก", value: (r) => r.person },
+  { key: "department", label: "แผนก", value: (r) => r.department },
+  { key: "item", label: "รายการ", value: (r) => r.itemName },
+  { key: "quantity", label: "จำนวน", value: (r) => r.quantity, numeric: true },
+  { key: "value", label: "มูลค่า", value: (r) => r.value, numeric: true },
+];
 const RANK_LIMIT = 8;
 const baht = (n: number) => `฿${Math.round(n).toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
@@ -49,8 +57,8 @@ function Rank({ title, note, rows }: { title: string; note: string; rows: DeptRa
   );
 }
 
-export function StockDeptReportNxView({ toolbar, switchQuery, periodLabel, rangeLabel, generatedAt, totals, chips, clearHref, byDepartment, byPerson, byItem, rows, filtered }: {
-  toolbar: ReactNode; switchQuery: string;
+export function StockDeptReportNxView({ toolbar, periodLabel, rangeLabel, generatedAt, totals, chips, clearHref, byDepartment, byPerson, byItem, rows, filtered }: {
+  toolbar: ReactNode;
   periodLabel: string; rangeLabel: string; generatedAt: string;
   totals: { times: number; qty: number; value: number };
   chips: { label: string; value: string; href: string }[];
@@ -61,7 +69,9 @@ export function StockDeptReportNxView({ toolbar, switchQuery, periodLabel, range
   filtered: boolean;
 }) {
   const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const tools = useTableTools(rows, ISSUE_COLS, { defaultKey: "date", searchText: (r) => [r.person, r.department, r.itemName, r.date, ...r.refs.map((x) => x.label)].join(" ") });
+  const list = tools.shown;
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const current = Math.min(page, pages);
 
   return (
@@ -69,7 +79,6 @@ export function StockDeptReportNxView({ toolbar, switchQuery, periodLabel, range
       <div className="nxr-wrap nx-enter">
         {toolbar}
         <div className="nxsr-head">
-          <StockReportSwitch current="dept" query={switchQuery} />
           <p>ช่วง <b>{periodLabel}</b> · {rangeLabel}<br />ข้อมูล ณ {generatedAt}</p>
         </div>
 
@@ -99,15 +108,19 @@ export function StockDeptReportNxView({ toolbar, switchQuery, periodLabel, range
         </div>
 
         <div className="nxsr-box nx-still">
-          <div className="nxsr-bh"><h2>{filtered ? "รายการที่เบิก (ตามตัวกรอง)" : "รายการที่เบิกทั้งหมด"}<span>{num(rows.length)} บรรทัด · ใหม่สุดอยู่บน</span></h2></div>
-          {rows.length === 0 ? (
-            <div className="nxsr-none"><b>ไม่มีการเบิกใช้ในองค์กรในช่วงนี้</b>ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้</div>
+          <div className="nxsr-bh">
+            <h2>{filtered ? "รายการที่เบิก (ตามตัวกรอง)" : "รายการที่เบิกทั้งหมด"}<span>{num(list.length)} บรรทัด</span></h2>
+            <TableTools tools={tools} cols={ISSUE_COLS} placeholder="ค้นหาผู้เบิก รายการ เลขที่อ้างอิง" exportName="stock-issue-txns"
+              exportRows={(rs) => rs.map((r) => ({ "วันที่": r.date, "ผู้เบิก": r.person, "แผนก": r.department, "รายการ": r.itemName, "จำนวน": r.quantity, "หน่วย": r.unit, "มูลค่า": r.value, "อ้างอิง": r.refs.map((x) => x.label).join(", ") }))} />
+          </div>
+          {list.length === 0 ? (
+            <div className="nxsr-none"><b>{tools.query.trim() ? "ไม่พบรายการที่ตรงกับคำค้น" : "ไม่มีการเบิกใช้ในองค์กรในช่วงนี้"}</b>{tools.query.trim() ? "ลองพิมพ์คำอื่น" : "ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้"}</div>
           ) : (
             <>
               <table className="nxsr-tbl">
-                <thead><tr><th>วันที่</th><th>ผู้เบิก · แผนก</th><th>รายการ</th><th className="num">จำนวน</th><th className="num">มูลค่า</th><th>อ้างอิง</th></tr></thead>
+                <thead><tr><Th tools={tools} k="date" label="วันที่" /><Th tools={tools} k="person" label="ผู้เบิก · แผนก" /><Th tools={tools} k="item" label="รายการ" /><Th tools={tools} k="quantity" label="จำนวน" className="num" /><Th tools={tools} k="value" label="มูลค่า" className="num" /><th>อ้างอิง</th></tr></thead>
                 <tbody>
-                  {rows.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((r) => (
+                  {list.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((r) => (
                     <tr key={r.id}>
                       <td className="dt">{r.date}</td>
                       <td className="what" style={{ width: "28%" }} title={`${r.person} · ${r.department}`}>{r.person} <span className="sub">· {r.department}</span></td>
@@ -120,16 +133,16 @@ export function StockDeptReportNxView({ toolbar, switchQuery, periodLabel, range
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td className="nm full" colSpan={3}>รวม {num(rows.length)} บรรทัด</td>
-                    <td className="num" data-l="จำนวน">{num(totals.qty)}</td>
-                    <td className="num" data-l="มูลค่า">{baht(totals.value)}</td>
+                    <td className="nm full" colSpan={3}>รวม {num(list.length)} บรรทัด</td>
+                    <td className="num" data-l="จำนวน">{num(list.reduce((s, r) => s + r.quantity, 0))}</td>
+                    <td className="num" data-l="มูลค่า">{baht(list.reduce((s, r) => s + r.value, 0))}</td>
                     <td className="ref" />
                   </tr>
                 </tfoot>
               </table>
               {pages > 1 && (
                 <div className="nxsr-pager">
-                  <span>{num((current - 1) * PER_PAGE + 1)}–{num(Math.min(current * PER_PAGE, rows.length))} จาก {num(rows.length)}</span>
+                  <span>{num((current - 1) * PER_PAGE + 1)}–{num(Math.min(current * PER_PAGE, list.length))} จาก {num(list.length)}</span>
                   <div>
                     <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>ก่อนหน้า</button>
                     <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)}>ถัดไป</button>

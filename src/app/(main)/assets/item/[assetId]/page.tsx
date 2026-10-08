@@ -922,6 +922,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                         </div>
 
                         <aside className="nxai-col">
+                          {/* รูปอยู่บนสุดของแถบข้าง (จอแคบแถบข้างขึ้นก่อนเนื้อหา) — เปิดหน้ามาเห็นทันที ผู้ใช้สั่ง 2569-10-08 */}
+                          <AssetSection title="รูปประจำเครื่อง">
+                            <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
+                          </AssetSection>
                           <AssetTodo items={todo} />
                           <AssetHolder holder={holderView} typedName={typedHolder} />
                           {/* ห้อง + ยืม-คืน: ค่าที่คนเดินตรวจแก้บ่อย อยู่แถบข้างให้เห็นตั้งแต่จอแรก */}
@@ -948,9 +952,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               )}
                             </dl>
                             <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
-                          </AssetSection>
-                          <AssetSection title="รูปประจำเครื่อง">
-                            <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
                           </AssetSection>
                         </aside>
                       </div>

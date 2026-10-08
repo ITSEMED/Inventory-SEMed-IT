@@ -86,10 +86,11 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   const totalQty = shown.reduce((s, t) => s + t.quantity, 0);
   const totalValue = shown.reduce((s, t) => s + lineValue(t), 0);
 
-  const rows: DeptIssueRow[] = shown.map((t) => {
+  const rows: DeptIssueRow[] = shown.map((t, idx) => {
     const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
     return {
       id: t.id,
+      order: shown.length - idx,
       // จัดรูปที่ server แล้วส่งเป็นข้อความ — Vercel รัน UTC ถ้าให้ client จัดรูปเองจะได้ผลต่างกัน
       date: SHORT_DATE.format(t.txnDate),
       person: personKey(t),
@@ -188,7 +189,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
           <NxFx />
           <StockDeptReportNxView
             toolbar={<NxReportToolbar basePath="/stock/report/by-department" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-by-department" keepParams={{ person: activeFilter.person, dept: activeFilter.dept }} />}
-            switchQuery={`?${baseQs}`} periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
+            periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
             totals={{ times: shown.length, qty: totalQty, value: totalValue }}
             chips={chips} clearHref={clearHref}
             byDepartment={rank(byDepartment, "dept")} byPerson={rank(byPerson, "person")} byItem={byItem}

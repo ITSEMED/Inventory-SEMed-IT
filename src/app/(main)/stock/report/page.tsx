@@ -99,7 +99,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
 
   // รายการเคลื่อนไหว
   const recipient = (t: (typeof txns)[number]) => t.issueType === "customer" ? (t.recipientOrg ?? "") : [t.employee?.fullName ?? t.recipientName, t.department?.name].filter(Boolean).join(" · ");
-  const moves: ReportMoveRow[] = txns.map((t) => {
+  const moves: ReportMoveRow[] = txns.map((t, idx) => {
     const isIssue = t.txnType === "issue" || t.txnType === "issue_cancelled";
     const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
     const refs = [
@@ -118,7 +118,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
       date: SHORT_DATE.format(t.txnDate), time: TIME.format(t.createdAt),
       side: t.txnType === "adjust" ? 0 : isIssue ? -1 : 1,
       voided: t.txnType === "issue_cancelled",
-      quantity: t.quantity, balanceAfter: t.balanceAfter, refs,
+      quantity: t.quantity, balanceAfter: t.balanceAfter, order: txns.length - idx, refs,
     };
   });
 
@@ -185,8 +185,6 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     },
   };
 
-  const switchQuery = `?period=${encodeURIComponent(range.period)}${sp.from ? `&from=${encodeURIComponent(sp.from)}` : ""}${sp.to ? `&to=${encodeURIComponent(sp.to)}` : ""}`;
-
   return (
     <PageShell subnav={<StockSubnav />} title="รายงานรับ-จ่ายของคลัง" subtitle={`${periodLabel} · ${range.label}`}>
       <div className={nxFontVars}>
@@ -194,7 +192,7 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
           <NxFx />
           <StockReportNxView
             toolbar={<NxReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-report" />}
-            switchQuery={switchQuery} periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
+            periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
             flows={flows} other={other} statement={statement} moves={moves} months={months} top={byItem.slice(0, 6)}
           />
         </div>
