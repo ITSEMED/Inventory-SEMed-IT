@@ -6,12 +6,11 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Pencil, ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
@@ -21,7 +20,10 @@ import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValu
 import { ReceiveStockDialog } from "./receive-stock-dialog";
 import { ReturnStockDialog } from "./return-stock-dialog";
 import { EditStockItem, type EditStockItemData } from "./edit-stock-item";
-import { adjustStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
+import { adjustStock, issueStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
+import { cn } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { QtyStepper, StockMath, StockPlate } from "./stock-dialog-parts";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -73,17 +75,19 @@ export function StockRowActions({
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
   const [note, setNote] = useState("");
+  const [adjustError, setAdjustError] = useState("");
   // ฟอร์มเบิก (ใช้ร่วมกับ procurement) — เติมวันหมดประกันล่าสุดที่รับเข้าให้ตั้งแต่แรก แทนช่องว่างเปล่าเดิม
   const emptyIssueForm = useMemo<IssueFormValue>(
-    () => ({ ...EMPTY_ISSUE_FORM, extras: emptyIssueExtras("new", warrantyEnd ?? "") }),
-    [warrantyEnd]
+    // ของที่ตั้งค่าให้ออกเลขครุภัณฑ์เปิดมาที่ "ใช้ในองค์กร" · ของสิ้นเปลืองทั่วไปเปิดมาที่ "ของสิ้นเปลือง" (ตัดคลังอย่างเดียว)
+    () => ({ ...EMPTY_ISSUE_FORM, mode: canConvertToAsset ? "internal" : "consumable", qty: "1", extras: emptyIssueExtras("new", warrantyEnd ?? "") }),
+    [warrantyEnd, canConvertToAsset]
   );
   const [issueForm, setIssueForm] = useState<IssueFormValue>(emptyIssueForm);
   const [issueErrors, setIssueErrors] = useState<Record<string, string>>({});
   const issueSummaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
-    setNewOnHand(""); setNote("");
+    setNewOnHand(""); setNote(""); setAdjustError("");
     setIssueForm(emptyIssueForm); setIssueErrors({});
   }
 
@@ -103,14 +107,29 @@ export function StockRowActions({
   const isDirtyAdjust = open === "adjust" && (newOnHand !== String(onHand) || note !== "");
   const guardCloseAdjust = useUnsavedChangesGuard(isDirtyAdjust, confirm);
 
+  // จำนวนที่จ่าย (ของสิ้นเปลือง / ให้ลูกค้า) — null = กรอกไม่ถูก · ใช้ในองค์กรออกเลขครุภัณฑ์ทีละเครื่อง ตัดคลัง 1 เสมอ
+  const issueQtyNum = Number(issueForm.qty);
+  const issueQty = issueForm.qty !== "" && Number.isInteger(issueQtyNum) && issueQtyNum >= 1 && issueQtyNum <= onHand ? issueQtyNum : null;
+  const issueCut = issueForm.mode === "internal" ? 1 : issueQty;
+  const adjustNum = newOnHand !== "" && Number.isInteger(Number(newOnHand)) && Number(newOnHand) >= 0 ? Number(newOnHand) : null;
+
   function submitIssue(e: React.FormEvent) {
     e.preventDefault();
     const errs = validateIssueForm(issueForm);
+    if (issueForm.mode !== "internal" && issueQty == null) errs.qty = onHand > 0 ? `จ่ายได้ 1–${onHand.toLocaleString()} ${unit}` : "ของหมด จ่ายออกไม่ได้";
     setIssueErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: issueSummaryRef }); return; }
-    if (issueForm.mode === "customer") {
+    if (issueForm.mode === "consumable") {
+      // ตัดคลังอย่างเดียว ไม่สร้างอุปกรณ์ — ทางเดียวกับที่คำขอเบิกใช้จ่ายของสิ้นเปลือง (issueStock)
+      run(() => issueStock({
+        stockItemId, quantity: issueQty!,
+        employeeId: issueForm.emp?.id ?? null,
+        departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+      }), "บันทึกการจ่ายของเรียบร้อย");
+    } else if (issueForm.mode === "customer") {
       run(() => issueStockToCustomer({
-        stockItemId, quantity: Number(issueForm.qty) || 1, recipientOrg: issueForm.recipientOrg,
+        stockItemId, quantity: issueQty!, recipientOrg: issueForm.recipientOrg,
         dataCategory: issueForm.dataCategory || null,
         employeeId: issueForm.emp?.id ?? null,
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
@@ -138,8 +157,10 @@ export function StockRowActions({
 
   function submitAdjust(e: React.FormEvent) {
     e.preventDefault();
+    // เดิมช่องว่างถูกส่งเป็น 0 (Number("") = 0) กดยืนยันเปล่า ๆ แล้วยอดกลายเป็นศูนย์ — ต้องกรอกตัวเลขก่อน
+    if (adjustNum == null) { setAdjustError("กรุณาระบุยอดที่นับได้จริง (ตัวเลข 0 ขึ้นไป)"); return; }
     run(() => adjustStock({
-      stockItemId, newOnHand: Number(newOnHand), note: note || null,
+      stockItemId, newOnHand: adjustNum, note: note || null,
     }), "ปรับยอดเรียบร้อย");
   }
 
@@ -297,22 +318,30 @@ export function StockRowActions({
 
       {/* เบิก */}
       <Dialog open={open === "issue"} onOpenChange={(o) => { if (!pending) guardCloseIssue(o, (v) => setOpen(v ? "issue" : null)); }}>
-        <DialogContent>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[680px]")}>
           <DialogHeader>
-            <DialogTitle>เบิกของออกจากคลัง</DialogTitle>
-            <DialogDescription>คงเหลือ {onHand} {unit}</DialogDescription>
+            <DialogTitle>จ่ายของออกจากคลัง</DialogTitle>
+            <DialogDescription>ตัดยอดในคลัง และบันทึกว่าของไปอยู่กับใคร</DialogDescription>
           </DialogHeader>
+          <StockPlate name={itemName} onHand={onHand} unit={unit} />
           <form onSubmit={submitIssue} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
               vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} />
-
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => guardCloseIssue(false, (v) => setOpen(v ? "issue" : null))} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" variant="primary" loading={pending}>
-                {issueForm.mode === "customer" ? "ยืนยันส่งมอบ" : "ยืนยันเบิก + สร้าง Asset"}
-              </Button>
-            </DialogFooter>
+            <StockMath from={onHand} to={issueCut == null ? null : onHand - issueCut} warn
+              note={issueCut != null && onHand - issueCut <= 0 ? "ของจะหมดคลัง" : undefined} />
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span>ตัดคลัง <b className={issueCut == null ? "no" : undefined}>{issueCut == null ? "จำนวนไม่ถูกต้อง" : `${issueCut.toLocaleString()} ${unit}`}</b></span>
+                <span>{issueForm.mode === "internal" ? <>สร้างอุปกรณ์ <b>{issueForm.extras.pieces.length} เครื่อง</b></> : issueForm.mode === "customer" ? "ส่งมอบให้ลูกค้า" : "ไม่ออกเลขครุภัณฑ์"}</span>
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardCloseIssue(false, (v) => setOpen(v ? "issue" : null))} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>
+                  {issueForm.mode === "customer" ? "ยืนยันส่งมอบ" : issueForm.mode === "internal" ? "ยืนยันเบิกและสร้างอุปกรณ์" : "ยืนยันจ่าย"}
+                </Button>
+              </div>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
@@ -321,38 +350,47 @@ export function StockRowActions({
       <ReceiveStockDialog
         open={open === "receive"}
         onOpenChange={(o) => setOpen(o ? "receive" : null)}
-        stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames}
+        stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames} itemName={itemName}
       />
 
       {/* คืนของ */}
       <ReturnStockDialog
         open={open === "return"}
         onOpenChange={(o) => setOpen(o ? "return" : null)}
-        stockItemId={stockItemId} unit={unit} onHand={onHand}
+        stockItemId={stockItemId} unit={unit} onHand={onHand} itemName={itemName}
       />
 
       {/* ปรับยอด */}
       <Dialog open={open === "adjust"} onOpenChange={(o) => { if (!pending) guardCloseAdjust(o, (v) => setOpen(v ? "adjust" : null)); }}>
-        <DialogContent>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[520px]")}>
           <DialogHeader>
             <DialogTitle>ปรับยอดคงเหลือ</DialogTitle>
-            <DialogDescription>ตั้งค่ายอดคงเหลือใหม่ (เช่น หลังตรวจนับสต๊อก)</DialogDescription>
+            <DialogDescription>ใช้เมื่อนับของจริงแล้วไม่ตรงกับระบบ — ระบบบันทึกส่วนต่างเป็นรายการปรับยอด</DialogDescription>
           </DialogHeader>
+          <StockPlate name={itemName} onHand={onHand} unit={unit} />
           <form onSubmit={submitAdjust} className="contents">
-            <div className="grid gap-3">
-              <Field label={`ยอดคงเหลือใหม่ (${unit})`}>
-                <Input type="number" min={0} value={newOnHand} onChange={(e) => setNewOnHand(e.target.value)} />
+            <section className="nxpw-sec">
+              <Field label={`นับได้จริงกี่${unit}`} required error={adjustError} id="f-newOnHand">
+                <div className="nxqd-qty">
+                  <QtyStepper value={newOnHand} onChange={(v) => { setNewOnHand(v); if (adjustError) setAdjustError(""); }} min={0} label="ยอดที่นับได้จริง" />
+                  <span>ระบบบันทึกไว้ {onHand.toLocaleString()} {unit}</span>
+                </div>
               </Field>
-              <Field label="เหตุผล">
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+              <Field label="เหตุผล" hint="ผู้ตรวจย้อนหลังเห็นข้อความนี้ในประวัติรับ-จ่าย">
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="เช่น นับสต็อกสิ้นเดือน ของหาย 2 ชิ้น" />
               </Field>
+            </section>
+            <StockMath from={onHand} to={adjustNum} warn={adjustNum !== onHand}
+              note={adjustNum === onHand ? "ยอดตรงกับระบบอยู่แล้ว ไม่มีอะไรต้องปรับ" : adjustNum === 0 ? "ของจะหมดคลัง" : undefined} />
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span>{adjustNum == null ? <b className="no">ยังไม่ได้กรอกยอด</b> : adjustNum === onHand ? "ไม่มีการเปลี่ยนแปลง" : <>ปรับยอด <b>{adjustNum > onHand ? "+" : "−"}{Math.abs(adjustNum - onHand).toLocaleString()} {unit}</b></>}</span>
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardCloseAdjust(false, (v) => setOpen(v ? "adjust" : null))} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>ยืนยันปรับยอด{adjustNum != null ? `เป็น ${adjustNum.toLocaleString()}` : ""}</Button>
+              </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => guardCloseAdjust(false, (v) => setOpen(v ? "adjust" : null))} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" variant="primary" loading={pending}>
-                ยืนยันปรับยอด
-              </Button>
-            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

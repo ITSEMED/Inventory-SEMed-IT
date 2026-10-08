@@ -3,8 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
@@ -13,14 +12,20 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { returnStock } from "@/lib/actions/stock";
+import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { QtyStepper, StockMath, StockPlate } from "./stock-dialog-parts";
 
 /**
  * Dialog "คืนของ" — พนักงานคืนของที่เบิกไปแล้วแต่ไม่ได้ใช้ กลับเข้าคลัง
  * แยกออกมาจาก StockRowActions ให้ควบคุมเปิด/ปิดจากภายนอกได้ เหมือน ReceiveStockDialog
  */
-export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHand, onSuccess }: {
+export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHand, itemName, onSuccess }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   stockItemId: number; unit: string; onHand: number;
+  /** ชื่อรายการ — แสดงที่ป้ายหัวหน้าต่าง */
+  itemName?: string | null;
   onSuccess?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -31,8 +36,11 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
+  const [noteOpen, setNoteOpen] = useState(false);
+  const qtyNum = qty !== "" && Number.isInteger(Number(qty)) && Number(qty) > 0 ? Number(qty) : null;
+
   function reset() {
-    setQty(""); setEmp(null); setNote(""); setErrors({});
+    setQty(""); setEmp(null); setNote(""); setErrors({}); setNoteOpen(false);
   }
 
   const isDirty = open && (qty !== "" || emp !== null || note !== "");
@@ -62,28 +70,40 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
   return (
     <>
     <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { if (!v) reset(); onOpenChange(v); }); }}>
-      <DialogContent>
+      <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[520px]")}>
         <DialogHeader>
           <DialogTitle>คืนของเข้าคลัง</DialogTitle>
-          <DialogDescription>คงเหลือปัจจุบัน {onHand} {unit}</DialogDescription>
+          <DialogDescription>ของที่เบิกไปแล้วเอากลับมาคืน — ของซื้อใหม่ให้ใช้ “รับเข้า”</DialogDescription>
         </DialogHeader>
+        <StockPlate name={itemName} onHand={onHand} unit={unit} />
         <form onSubmit={submit} className="contents">
-          <div className="grid gap-3">
-            <FormErrorSummary ref={summaryRef} errors={errors} />
-            <Field label={`จำนวนที่คืน (${unit})`} required error={errors.qty} id="f-qty">
-              <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+          <section className="nxpw-sec">
+            <Field label="จำนวนที่คืน" required error={errors.qty} id="f-qty">
+              <div className="nxqd-qty">
+                <QtyStepper value={qty} onChange={setQty} min={1} label="จำนวนที่คืน" />
+                <span>{unit}</span>
+              </div>
             </Field>
-            <Field label="ผู้คืน (ไม่บังคับ)">
+            <Field label="ผู้คืน" hint="เว้นว่างได้">
               <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} placeholder="เลือกผู้คืน..." />
             </Field>
-            <Field label="หมายเหตุ">
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
-            </Field>
+          </section>
+          {noteOpen || note ? (
+            <Field label="หมายเหตุ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} autoFocus={noteOpen && !note} /></Field>
+          ) : (
+            <button type="button" className="nxpw-more" onClick={() => setNoteOpen(true)}><Plus className="nxpw-ico" aria-hidden /> เพิ่มหมายเหตุ</button>
+          )}
+          <StockMath from={onHand} to={qtyNum == null ? null : onHand + qtyNum} />
+          <div className="nxpw-foot">
+            <div className="nxpw-out">
+              <span>คืนเข้าคลัง <b className={qtyNum == null ? "no" : undefined}>{qtyNum == null ? "ยังไม่ได้กรอกจำนวน" : `${qtyNum.toLocaleString()} ${unit}`}</b></span>
+            </div>
+            <div className="nxpw-acts">
+              <Button type="button" variant="outline" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>ยืนยันคืน{qtyNum != null ? ` ${qtyNum.toLocaleString()} ${unit}` : ""}</Button>
+            </div>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending}>ยืนยันคืนของ</Button>
-          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -445,7 +445,7 @@ export function StockNxView({
       {receiving && (
         <ReceiveStockDialog
           open onOpenChange={(o) => { if (!o) setReceiving(null); }}
-          stockItemId={receiving.stockItemId} unit={receiving.unit} onHand={receiving.onHand} vendorNames={vendorNames}
+          stockItemId={receiving.stockItemId} unit={receiving.unit} onHand={receiving.onHand} vendorNames={vendorNames} itemName={receiving.name}
           onSuccess={() => setReceiving(null)}
         />
       )}

@@ -3,10 +3,10 @@
 import { useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
-import { Plus, Info } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -17,6 +17,10 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createStockItem } from "@/lib/actions/stock";
+import { cn } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 
 // html5-qrcode (~250KB) อยู่หลัง BarcodeCaptureField — ทุกแถวในตาราง /stock render EditStockItem
 // เดียวกันนี้ ทำให้ static import เดิมดึงไลบรารีนี้เข้า initial JS ของหน้า /stock ทั้งที่ไดอะล็อกกล้อง
@@ -99,106 +103,90 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[760px]")}>
           <DialogHeader>
-            <DialogTitle>เพิ่มรายการสต๊อกสิ้นเปลือง</DialogTitle>
-            <DialogDescription>ของที่นับเป็นจำนวน (เช่น สายไฟ, USB, หัวชาร์จ)</DialogDescription>
+            <DialogTitle>เพิ่มรายการเข้าคลัง</DialogTitle>
+            <DialogDescription>ของที่นับเป็นจำนวน เช่น สายไฟ แฟลชไดรฟ์ หัวชาร์จ</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="contents">
-          <div className="grid gap-3">
             <FormErrorSummary ref={summaryRef} errors={errors} />
-            <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
-              <Input value={name} onChange={(e) => { setName(e.target.value); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} placeholder="เช่น สาย HDMI 1.5m" />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="ยี่ห้อ">
-                <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>ของชิ้นนี้คืออะไร</h3></div>
+              <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
+                <Input value={name} onChange={(e) => { setName(e.target.value); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} placeholder="เช่น สาย HDMI 1.5m" />
               </Field>
-              <Field label="รุ่น">
-                <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
-              </Field>
+              <div className="nxqd-g3">
+                <Field label="ยี่ห้อ">
+                  <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
+                </Field>
+                <Field label="รุ่น">
+                  <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
+                </Field>
+                <Field label="สี / ตัวเลือก" hint="รุ่นเดียวกันคนละสีหรือขนาด ให้เพิ่มเป็นรายการแยก">
+                  <Combobox value={variantLabel} onChange={setVariantLabel} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น สีดำ" />
+                </Field>
+              </div>
+            </section>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>นับและเก็บ</h3></div>
+              <div className="nxqd-g3">
+                <Field label="หน่วย" required error={errors.unit} id="f-unit">
+                  <Combobox value={unit} onChange={(v) => { setUnit(v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+                </Field>
+                <Field label="จุดสั่งซื้อ" hint="เหลือเท่านี้ระบบเตือนให้สั่ง">
+                  <Input type="number" min={0} value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} />
+                </Field>
+                <Field label="ราคาต่อหน่วย">
+                  <Input type="number" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
+                </Field>
+              </div>
+              <div className="nxpw-g2">
+                <Field label="ที่จัดเก็บ">
+                  <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ เช่น ห้องไอที" />
+                </Field>
+                <Field label="ยอดยกมา" hint="ของเดิมที่มีอยู่ก่อนเข้าระบบ · ของซื้อใหม่ให้เว้นว่างแล้วกด “รับเข้า” หลังบันทึก เพื่อเก็บร้านและราคาไว้เป็นประวัติ">
+                  <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
+                </Field>
+              </div>
               <Field
-                label={
-                  <span className="inline-flex items-end gap-1">
-                    <span>สี/ตัวเลือก</span>
-                    <span className="inline-flex shrink-0" title="สินค้ารุ่นเดียวกันแต่คนละสี/ขนาด ให้เพิ่มเป็นรายการแยก ใส่ช่องนี้ต่างกัน — ระบบจะไม่ตีว่าซ้ำ และจะลิงก์หากันในหน้ารายละเอียด">
-                      <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                    </span>
-                  </span>
-                }
+                label="หมวดหมู่"
+                required={canConvertToAsset}
+                error={errors.categoryId}
+                id="f-categoryId"
+                hint={canConvertToAsset ? "ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"}
               >
-                <Combobox value={variantLabel} onChange={setVariantLabel} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น สีดำ" />
+                <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                </Select>
               </Field>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="รหัส (SKU)">
-                <Input value={sku} onChange={(e) => setSku(e.target.value)} />
-              </Field>
-              <Field label="บาร์โค้ด" className="sm:col-span-2">
-                <BarcodeCaptureField value={barcode} onChange={setBarcode} />
-              </Field>
-            </div>
-            <Field label="หน่วย" error={errors.unit} id="f-unit">
-              <Combobox value={unit} onChange={(v) => { setUnit(v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field
-                label={
-                  <span className="inline-flex items-end gap-1">
-                    <span>ยอดยกมา (ถ้ามีของเดิมอยู่แล้วก่อนเข้าระบบ)</span>
-                    <span
-                      className="inline-flex shrink-0"
-                      title='เพิ่งซื้อของนี้มาใหม่? เว้นว่างไว้ (=0) แล้วกด "รับเข้า" หลังบันทึกรายการ เพื่อบันทึกร้านค้า/ราคา/เลขที่เอกสารให้ครบ'
-                    >
-                      <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                    </span>
-                  </span>
-                }
-              >
-                <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
-              </Field>
-              <Field label="จุดสั่งซื้อ">
-                <Input type="number" min={0} value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} />
-              </Field>
-              <Field label="ราคา/หน่วย">
-                <Input type="number" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
-              </Field>
-            </div>
-            <Field label="ที่จัดเก็บ">
-              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ เช่น ห้องไอที" />
-            </Field>
-            <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
-              <input
-                type="checkbox"
-                checked={canConvertToAsset}
-                onChange={(e) => setCanConvertToAsset(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-primary"
-              />
-              <span className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">แปลงเป็น Asset ได้เมื่อเบิกใช้ในองค์กร</span>
-                <br />
-                เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดร์ฟ — เมื่อพนักงานเบิกไปใช้เอง (ไม่ใช่ให้ลูกค้า) ระบบจะสร้าง Asset ID ให้อัตโนมัติ
-              </span>
+            </section>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>รหัสสำหรับค้นหาและสแกน</h3></div>
+              <div className="nxpw-g2">
+                <Field label="รหัส (SKU)" hint="รหัสภายใน ใช้อ้างอิงในคลัง">
+                  <Input value={sku} onChange={(e) => setSku(e.target.value)} />
+                </Field>
+                <Field label="บาร์โค้ด" hint="รหัสบนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ">
+                  <BarcodeCaptureField value={barcode} onChange={setBarcode} />
+                </Field>
+              </div>
+            </section>
+            <label className="nxqd-check">
+              <input type="checkbox" checked={canConvertToAsset} onChange={(e) => setCanConvertToAsset(e.target.checked)} />
+              <b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b>
+              <small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small>
             </label>
-            <Field
-              label="หมวดหมู่"
-              required={canConvertToAsset}
-              error={errors.categoryId}
-              id="f-categoryId"
-              hint={canConvertToAsset ? "ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น"}
-            >
-              <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
-                <option value="">— ไม่ระบุ —</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending}>
-              เพิ่มรายการ
-            </Button>
-          </DialogFooter>
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span>ยอดเริ่มต้น <b>{(Number(initialQty) || 0).toLocaleString()}{unit ? ` ${unit}` : ""}</b></span>
+                <span>{canConvertToAsset ? "ออกเลขครุภัณฑ์ได้" : "ของสิ้นเปลือง"}</span>
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>เพิ่มรายการ</Button>
+              </div>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

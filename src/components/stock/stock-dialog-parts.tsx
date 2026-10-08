@@ -1,0 +1,64 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
+import { useFieldControl } from "@/components/ui/field";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
+
+/**
+ * ชิ้นส่วนที่หน้าต่างของหน้าคลังใช้ร่วมกัน (จ่ายออก · รับเข้า · คืนของ · ปรับยอด) — แบบ docs/mockups/stock-forms-nx-minimal.html
+ * CSS อยู่ที่ components/procurement/nx-procurement-dialogs.css (nxqd-) · ใช้ในหน้าต่างที่ใส่ NX_DIALOG + "nxpw nxqd" เท่านั้น
+ */
+
+/** ช่องจำนวนแบบกดเพิ่มลด — ค่าเป็นข้อความเพื่อให้พิมพ์เองได้ (ผู้เรียกตรวจความถูกต้องตอนส่ง) · วางใน <Field> แล้วป้ายผูกให้เอง */
+export function QtyStepper({ value, onChange, min = 1, max, label, id }: {
+  value: string;
+  onChange: (v: string) => void;
+  min?: number;
+  /** ไม่ส่ง = ไม่มีเพดาน */
+  max?: number;
+  /** ชื่อของจำนวนนี้สำหรับปุ่มเพิ่มลด เช่น "จำนวนที่รับเข้า" */
+  label: string;
+  id?: string;
+}) {
+  const control = useFieldControl(id);
+  const n = Number(value);
+  const valid = value !== "" && Number.isFinite(n);
+  const clamp = (v: number) => String(Math.max(min, max != null ? Math.min(max, v) : v));
+  return (
+    <div className="nxqd-step">
+      <button type="button" aria-label={`ลด${label}`} disabled={!valid || n <= min} onClick={() => onChange(clamp(n - 1))}><Minus className="nxpw-ico mx-auto" aria-hidden /></button>
+      <input {...control} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" autoComplete="off" />
+      <button type="button" aria-label={`เพิ่ม${label}`} disabled={valid && max != null && n >= max} onClick={() => onChange(valid ? clamp(n + 1) : String(min))}><Plus className="nxpw-ico mx-auto" aria-hidden /></button>
+    </div>
+  );
+}
+
+/** ป้ายของรายการที่กำลังทำ: ชื่อ + รายละเอียด + คงเหลือในคลัง */
+export function StockPlate({ name, sub, onHand, unit }: { name?: string | null; sub?: ReactNode; onHand: number; unit: string }) {
+  return (
+    <div className="nxqd-item">
+      <div>
+        <b>{name || "รายการในคลัง"}</b>
+        {sub && <><br /><span>{sub}</span></>}
+      </div>
+      <div className={onHand > 0 ? "stk" : "stk out"}><b>{onHand.toLocaleString()}</b><span>{unit}ในคลัง</span></div>
+    </div>
+  );
+}
+
+/** ผลของการกด: คงเหลือเดิม → คงเหลือใหม่ ตัวเลขใหญ่ · to = null เมื่อจำนวนที่กรอกยังใช้ไม่ได้ */
+export function StockMath({ from, to, note, warn }: { from: number; to: number | null; note?: ReactNode; warn?: boolean }) {
+  const delta = to == null ? 0 : to - from;
+  return (
+    <div className="nxqd-math" aria-live="polite">
+      <span>คงเหลือ</span>
+      <b className="dim">{from.toLocaleString()}</b>
+      <ArrowRight aria-hidden />
+      <b>{to == null ? "—" : to.toLocaleString()}</b>
+      {to != null && <i className={delta > 0 ? "up" : delta < 0 ? "down" : undefined}>{delta === 0 ? "ไม่เปลี่ยน" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toLocaleString()}`}</i>}
+      {note && <small className={warn ? "w" : undefined}>{note}</small>}
+    </div>
+  );
+}

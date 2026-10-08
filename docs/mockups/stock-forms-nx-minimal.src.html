@@ -1,0 +1,200 @@
+<title>หน้าต่างของหน้าคลัง แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — หน้าต่างของหน้าคลังอุปกรณ์สิ้นเปลือง 6 ตัว: จ่ายออก · รับเข้า · คืนของ · ปรับยอด · เพิ่มรายการ · แก้ไขรายการ
+   แนวเดียวกับหน้าต่างย่อยของคำขอเบิก (docs/mockups/procurement-forms-nx-minimal.html) ใช้ชิ้นส่วน nxqd- ชุดเดิม + ของใหม่ 3 อย่าง
+     .nxqd-math  ยอดเดิม → ยอดใหม่ ตัวเลขใหญ่ (ทุกหน้าต่างที่ขยับยอด)
+     .nxqd-pcs   ตาราง S/N รายชิ้น (จ่ายออกแบบออกเลขครุภัณฑ์)
+     .nxqd-check ตัวเลือกแบบติ๊กที่มีคำอธิบาย
+   ฟอร์มจ่ายออก (IssueStockForm) ใช้ร่วมกับหน้าต่างจ่ายรายการของคำขอเบิก — ออกแบบใหม่แล้วได้ทั้งสองที่
+   ช่องกรอกครบเท่าของเดิมทุกช่อง · ช่องที่เว้นว่างได้และใช้น้อย (เลขที่เอกสาร ผู้อนุมัติ หมายเหตุ) พับไว้ */
+/*__NX_THEME__*/
+/*__CSS:src/components/pm/nx-pm-dialogs.css__*/
+/*__CSS:src/components/procurement/nx-procurement-dialogs.css__*/
+
+/* ── ของ mockup เท่านั้น: ฉาก แถบควบคุม และตัวควบคุมกลางจำลอง ── */
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --mk-bg: #eef1f5; --destructive: 2 62% 40%; --warm: 28 90% 31%; --btn-inv: #151a22; --btn-inv-fg: #ffffff; --btn-w: 15 20 30; --ov: rgb(15 20 30 / .38); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); } }
+:root[data-theme="dark"] { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); }
+body { background: var(--mk-bg); margin: 0; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+.mk-root.nasx { padding: 0; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; flex: 1 1 300px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 18px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-stage { background: var(--ov); padding: 24px 16px 64px; min-height: 82dvh; }
+.dialog-content { position: relative; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.dialog-content :where(ul, ol) { list-style: none; }
+.dialog-content :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.dialog-content .nxpw-foot { bottom: 0; }
+.mk-x { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: hsl(var(--muted-foreground)); }
+.mk-x svg { width: 18px; height: 18px; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > label, .mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > label b, .mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-in, .mk-sel { width: 100%; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+textarea.mk-in { padding: 11px 14px; resize: vertical; min-height: 72px; display: block; }
+.mk-in::placeholder { color: hsl(var(--muted-foreground)); }
+.mk-sel { appearance: none; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+.mk-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mk-date span { color: hsl(var(--muted-foreground)); font-size: 13px; }
+@media (max-width: 639px) { .mk-in, .mk-sel { font-size: 16px; } }
+.dialog-content .mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); }
+.dialog-content .mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 12px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); }
+
+/*__STOCKFORM_START__ ของที่เพิ่มสำหรับหน้าต่างของหน้าคลัง — ต่อท้าย nx-procurement-dialogs.css ตอนลงโค้ด (ตัวย่อ nxqd- เดิม) */
+/* ผลของการกด: ยอดเดิม → ยอดใหม่ ตัวเลขใหญ่ อ่านได้จากระยะไกล */
+.nxqd-math { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 12px 16px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.03); font-variant-numeric: tabular-nums; }
+.nxqd-math span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-math b { font-size: 26px; font-weight: 400; line-height: 1.1; }
+.nxqd-math b.dim { color: hsl(var(--muted-foreground)); }
+.nxqd-math i { font-style: normal; font-size: 15px; font-weight: 500; }
+.nxqd-math i.up { color: hsl(var(--ok, 152 60% 32%)); } .nxqd-math i.down { color: hsl(var(--destructive)); }
+.nxqd-math svg { width: 18px; height: 18px; align-self: center; color: hsl(var(--muted-foreground)); }
+.nxqd-math small { flex: 1 1 100%; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-math small.w { color: hsl(var(--warm)); }
+/* S/N รายชิ้นของของที่ออกเลขครุภัณฑ์ */
+.nxqd-pcs { border: 1px solid hsl(var(--border)); border-radius: 16px; }
+.nxqd-pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px) 44px; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxqd-pc:first-child { border-top: 0; }
+.nxqd-pcs.set .nxqd-pc { grid-template-columns: minmax(0, 140px) minmax(0, 1fr) minmax(0, 150px) 44px; }
+.nxqd-pc .mk-in { border-radius: 12px; }
+.nxqd-pcs > .nxpw-more { margin: 2px 8px 4px; }
+/* ตัวเลือกแบบติ๊ก ที่มีคำอธิบาย */
+.nxqd-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: start; min-height: 44px; padding: 12px 14px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.02); cursor: pointer; }
+.nxqd-check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: hsl(var(--foreground)); }
+.nxqd-check b { font-weight: 500; }
+.nxqd-check small { grid-column: 2; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+@media (max-width: 760px) {
+  .nxqd-pcs.set .nxqd-pc { grid-template-columns: minmax(0, 1fr) 44px; } .nxqd-pcs.set .nxqd-pc > :nth-child(1) { grid-column: 1; } .nxqd-pcs.set .nxqd-pc > :nth-child(2), .nxqd-pcs.set .nxqd-pc > :nth-child(3) { grid-column: 1; } .nxqd-pcs.set .nxqd-pc > .nxpw-rm { grid-column: 2; grid-row: 1; }
+  .nxqd-pc { grid-template-columns: minmax(0, 1fr); } .nxqd-pc > .nxpw-rm { display: none; }
+}
+/*__STOCKFORM_END__*/
+</style>
+
+<div class="nxs">
+ <div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A</b> · <b>หน้าต่างของหน้าคลัง 6 ตัว</b> · แนวเดียวกับหน้าต่างย่อยของคำขอเบิก · ข้อมูลตัวอย่าง · กดเพิ่มลดจำนวนได้จริง ตัวเลข “ยอดเดิม → ยอดใหม่” และแถบล่างจะเปลี่ยนตาม · ปุ่มอื่นกดแล้วบอกว่าหน้าจริงทำอะไร</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าต่าง" id="dsel">
+        <button type="button" data-dlg="issue" aria-pressed="true">จ่ายออก</button><button type="button" data-dlg="receive" aria-pressed="false">รับเข้า</button><button type="button" data-dlg="ret" aria-pressed="false">คืนของ</button><button type="button" data-dlg="adjust" aria-pressed="false">ปรับยอด</button><button type="button" data-dlg="add" aria-pressed="false">เพิ่มรายการ</button><button type="button" data-dlg="edit" aria-pressed="false">แก้ไขรายการ</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage"><div class="dialog-content nx-dlg nxpw nxqd" role="dialog" aria-labelledby="dt" id="dlg"></div></div>
+  <div class="mk-toast" id="toast" role="status" hidden></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',XI=X.replace("<svg",'<svg class="nxpw-ico"');
+const PLUS='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHEV='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const ARR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></svg>';
+const f=(label,inner,req,hint)=>'<div class="mk-f"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(hint?'<small>'+hint+'</small>':'')+'</div>';
+const inp=(v,ph)=>'<input class="mk-in" value="'+(v||"")+'" placeholder="'+(ph||"")+'">';
+const sel=(opts,cur)=>'<select class="mk-sel">'+opts.map(o=>'<option'+(o===cur?" selected":"")+'>'+o+'</option>').join("")+'</select>';
+const date=v=>'<button type="button" class="mk-in mk-date" data-x="date">'+(v||"<span>เลือกวันที่</span>")+'<span>ปฏิทิน</span></button>';
+const seg=(opts,cur,name)=>'<div class="nxqd-seg" role="group" aria-label="'+name+'">'+opts.map(o=>'<button type="button" data-seg="'+name+'" data-v="'+o+'" aria-pressed="'+(o===cur)+'">'+o+'</button>').join("")+'</div>';
+const step=(k,v,min,max,label)=>'<div class="nxqd-step"><button type="button" data-n="'+k+'" data-d="-1" aria-label="ลด'+label+'"'+(v<=min?" disabled":"")+'>−</button><input inputmode="numeric" value="'+v+'" aria-label="'+label+'"><button type="button" data-n="'+k+'" data-d="1" aria-label="เพิ่ม'+label+'"'+(max!=null&&v>=max?" disabled":"")+'>+</button></div>';
+const close='<button type="button" class="mk-x" data-x="close" aria-label="ปิดหน้าต่าง">'+X+'</button>';
+const fold=(key,title,sub,inner)=>open[key]?'<section class="nxpw-sec">'+inner+'</section>':'<button type="button" class="nxpw-dis slim" data-open="'+key+'" aria-expanded="false"><span class="a"><b>'+title+'</b><small>'+sub+'</small></span>'+CHEV+'</button>';
+const DEPTS=["เทคโนโลยีสารสนเทศ","ประมวลผลและวิเคราะห์ข้อมูล","การตลาด","บัญชีและการเงิน"],CATS=["— ไม่ระบุ —","03 · คีย์บอร์ด / เมาส์","04 · อุปกรณ์เสริม","16 · อะไหล่"],KINDS=["เบิกใหม่","ทดแทนของเสีย","ทดแทนของหาย"];
+const ITEM={name:"แฟลชไดรฟ์ DataTraveler Exodia 64 GB",sub:"Kingston · สีดำ · ตู้ IT ชั้น 2",stock:5,reorder:3,unit:"ชิ้น",price:235};
+const plate=()=>'<div class="nxqd-item"><div><b>'+ITEM.name+'</b><br><span>'+ITEM.sub+' · จุดสั่งซื้อ <i>'+ITEM.reorder+'</i></span></div><div class="stk"><b>'+ITEM.stock+'</b><span>'+ITEM.unit+'ในคลัง</span></div></div>';
+const math=(after,deltaTxt,cls,note,warn)=>'<div class="nxqd-math"><span>คงเหลือ</span><b class="dim">'+ITEM.stock+'</b>'+ARR+'<b>'+after+'</b><i class="'+cls+'">'+deltaTxt+'</i>'+(note?'<small'+(warn?' class="w"':"")+'>'+note+'</small>':"")+'</div>';
+const acts=(label,x)=>'<div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="'+x+'">'+label+'</button></div>';
+const low=n=>n<=0?"ของจะหมดคลัง":n<=ITEM.reorder?"จะถึงจุดสั่งซื้อ ("+ITEM.reorder+")":"";
+
+let dlg="issue",mode="emp",n={cus:2,recv:10,ret:1,adj:3},open={},pcs=1,segs={"รูปแบบการเบิก":"เบิกใหม่"},conv=true;
+
+function issue(){
+ const q=mode==="emp"?1:n.cus,after=ITEM.stock-q;
+ const body=mode==="emp"
+  ?'<section class="nxpw-sec">'+f("ผู้เบิก",inp("","ค้นหาพนักงาน"),true,"เลือกแล้วแผนกเติมให้เอง")+'<div class="nxpw-g2">'+f("แผนก",sel(["— เลือกแผนก —"].concat(DEPTS),"— เลือกแผนก —"))+f("สาขา",sel(["— ไม่ระบุ —","HOSPITAL","SCHOOL","NAWANAKORN"],"— ไม่ระบุ —"))+'</div></section>'
+   +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>S/N และเลขประกัน</h3><span>ยิงบาร์โค้ดที่ช่อง S/N ได้ · Enter = ชิ้นถัดไป</span></div><div class="nxqd-pcs'+(pcs>1?" set":"")+'">'
+    +Array.from({length:pcs},(_,i)=>'<div class="nxqd-pc">'+(pcs>1?'<input class="mk-in" placeholder="ชิ้น เช่น คีย์บอร์ด" aria-label="ชื่อของชิ้นที่ '+(i+1)+'">':"")+'<input class="mk-in" placeholder="'+(pcs>1?"S/N ชิ้นที่ "+(i+1):"S/N (สแกนหรือพิมพ์)")+'" aria-label="S/N ชิ้นที่ '+(i+1)+'"><input class="mk-in" placeholder="เลขประกัน" aria-label="เลขประกันชิ้นที่ '+(i+1)+'"><button type="button" class="nxpw-rm" data-pcs="-1" aria-label="ลบชิ้นที่ '+(i+1)+'"'+(pcs>1?"":" disabled")+'>'+XI+'</button></div>').join("")
+    +'<button type="button" class="nxpw-more" data-pcs="1">'+PLUS+' เพิ่มชิ้น (ของที่เป็นชุด เช่น คีย์บอร์ด + เมาส์)</button></div>'
+    +'<div class="nxpw-g2">'+f("ร้านที่ซื้อ",inp("","เลือกหรือพิมพ์ร้าน"))+f("วันหมดประกัน",date("12 ส.ค. 2570"),false,"เติมจากล็อตล่าสุดที่รับเข้า")+'</div>'
+    +f("รูปแบบการเบิก",seg(KINDS,segs["รูปแบบการเบิก"],"รูปแบบการเบิก"))
+    +(segs["รูปแบบการเบิก"]!=="เบิกใหม่"?f("อุปกรณ์เดิมที่จะปลดระวาง",inp("","ค้นหาจากรหัสหรือชื่อผู้ใช้"),true,"ระบบตั้งเครื่องเดิมเป็น"+(segs["รูปแบบการเบิก"]==="ทดแทนของหาย"?"สูญหาย":"ชำรุด")+"ให้ตอนยืนยัน"):"")+'</section>'
+   +fold("more","รายละเอียดเพิ่มเติม","ผู้อนุมัติ · เลขที่เอกสาร · หมายเหตุ — เว้นว่างได้",'<div class="nxpw-g2">'+f("ผู้อนุมัติ",inp("","เลือกเจ้าหน้าที่ IT"))+f("เลขที่เอกสาร",inp())+'</div>'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>'))
+  :'<section class="nxpw-sec">'+f("จ่ายกี่"+ITEM.unit,'<div class="nxqd-qty">'+step("cus",n.cus,1,ITEM.stock,"จำนวนที่จ่าย")+'<span>มีในคลัง '+ITEM.stock+' '+ITEM.unit+'</span></div>')
+    +'<div class="nxpw-g2">'+f("บริษัท / ลูกค้าที่รับ",inp("","เช่น บริษัท เอบีซี จำกัด"),true)+f("ประเภทข้อมูลที่ส่ง (PDPA)",inp("","เช่น ผลตรวจสุขภาพ, รูป X-ray"))+'</div>'
+    +'<div class="nxpw-g2">'+f("ผู้ดำเนินการส่งมอบ",inp("","ค้นหาพนักงาน"))+f("แผนกผู้เบิก",sel(["— เลือกแผนก —"].concat(DEPTS),"— เลือกแผนก —"))+'</div></section>'
+   +fold("more","รายละเอียดเพิ่มเติม","ผู้อนุมัติ · เลขที่เอกสาร · หมายเหตุ — เว้นว่างได้",'<div class="nxpw-g2">'+f("ผู้อนุมัติ",inp("","เลือกเจ้าหน้าที่ IT"))+f("เลขที่เอกสาร",inp())+'</div>'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>'));
+ return close+'<div class="mk-hd"><h2 id="dt">จ่ายของออกจากคลัง</h2><p>ตัดยอดในคลัง และบันทึกว่าของไปอยู่กับใคร</p></div>'+plate()
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>จ่ายให้ใคร</h3></div><div class="nxqd-opts" style="--n:2" role="radiogroup" aria-label="จ่ายให้ใคร">'
+   +'<button type="button" class="nxqd-opt" role="radio" data-mode="emp" aria-checked="'+(mode==="emp")+'"><b>ใช้ในองค์กร</b><small>ออกเลขครุภัณฑ์ ผูกกับผู้เบิก · ครั้งละ 1 '+ITEM.unit+'</small></button>'
+   +'<button type="button" class="nxqd-opt" role="radio" data-mode="cus" aria-checked="'+(mode==="cus")+'"><b>ให้ลูกค้า</b><small>ไม่ออกเลขครุภัณฑ์ · บันทึกชื่อลูกค้าและประเภทข้อมูล (PDPA)</small></button></div></section>'
+  +body+math(after,"−"+q,"down",low(after),true)
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>ตัดคลัง <b>'+q+' '+ITEM.unit+'</b></span><span>'+(mode==="emp"?'สร้างอุปกรณ์ <b>'+pcs+' เครื่อง</b>':'ส่งมอบให้ลูกค้า')+'</span></div>'+acts(mode==="emp"?"ยืนยันเบิกและสร้างอุปกรณ์":"ยืนยันส่งมอบ "+q+" "+ITEM.unit,"issue")+'</div>';
+}
+function receive(){
+ const after=ITEM.stock+n.recv;
+ return close+'<div class="mk-hd"><h2 id="dt">รับของเข้าคลัง</h2><p>ของที่ซื้อมาใหม่ — เก็บร้าน ราคา และวันหมดประกันของล็อตนี้ไว้เป็นประวัติ</p></div>'+plate()
+  +'<section class="nxpw-sec">'+f("จำนวนที่รับเข้า",'<div class="nxqd-qty">'+step("recv",n.recv,1,null,"จำนวนที่รับเข้า")+'<span>'+ITEM.unit+'</span></div>',true)
+   +f("ร้านที่ซื้อ",inp("","เลือกหรือพิมพ์ร้าน"),false,"ใช้ดูประวัติการซื้อและเทียบราคาแต่ละร้าน")
+   +'<div class="nxpw-g2">'+f("ราคาต่อหน่วย",inp("","เช่น 235"),false,"ราคาล่าสุด ฿"+ITEM.price+" — เว้นว่างถ้าเท่าเดิม")+f("วันหมดประกันของล็อตนี้",date())+'</div></section>'
+  +fold("more","รายละเอียดเพิ่มเติม","เลขที่เอกสาร · หมายเหตุ — เว้นว่างได้",f("เลขที่เอกสาร",inp("","เช่น เลขใบส่งของ"))+f("หมายเหตุ",'<textarea class="mk-in"></textarea>'))
+  +math(after,"+"+n.recv,"up","มีคำขอเบิกที่รอของชิ้นนี้อยู่ 1 ใบ — รับเข้าแล้วระบบจะแจ้งให้ไปจ่าย")
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>รับเข้า <b>'+n.recv+' '+ITEM.unit+'</b></span><span>มูลค่า <b>฿'+(n.recv*ITEM.price).toLocaleString()+'</b></span></div>'+acts("ยืนยันรับเข้า "+n.recv+" "+ITEM.unit,"receive")+'</div>';
+}
+function ret(){
+ const after=ITEM.stock+n.ret;
+ return close+'<div class="mk-hd"><h2 id="dt">คืนของเข้าคลัง</h2><p>ของที่เบิกไปแล้วเอากลับมาคืน (ไม่ใช่ของซื้อใหม่ — ของซื้อใหม่ใช้ “รับเข้า”)</p></div>'+plate()
+  +'<section class="nxpw-sec">'+f("จำนวนที่คืน",'<div class="nxqd-qty">'+step("ret",n.ret,1,null,"จำนวนที่คืน")+'<span>'+ITEM.unit+'</span></div>',true)+f("ผู้คืน",inp("","ค้นหาพนักงาน"),false,"เว้นว่างได้")+'</section>'
+  +(open.note?'<section class="nxpw-sec">'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>')+'</section>':'<button type="button" class="nxpw-more" data-open="note">'+PLUS+' เพิ่มหมายเหตุ</button>')
+  +math(after,"+"+n.ret,"up")
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>คืนเข้าคลัง <b>'+n.ret+' '+ITEM.unit+'</b></span></div>'+acts("ยืนยันคืน "+n.ret+" "+ITEM.unit,"ret")+'</div>';
+}
+function adjust(){
+ const d=n.adj-ITEM.stock;
+ return close+'<div class="mk-hd"><h2 id="dt">ปรับยอดคงเหลือ</h2><p>ใช้เมื่อนับของจริงแล้วไม่ตรงกับระบบ — ระบบบันทึกส่วนต่างเป็นรายการปรับยอด</p></div>'+plate()
+  +'<section class="nxpw-sec">'+f("นับได้จริงกี่"+ITEM.unit,'<div class="nxqd-qty">'+step("adj",n.adj,0,null,"ยอดที่นับได้จริง")+'<span>ระบบบันทึกไว้ '+ITEM.stock+' '+ITEM.unit+'</span></div>',true)
+   +f("เหตุผล",'<textarea class="mk-in" placeholder="เช่น นับสต็อกสิ้นเดือน ของหาย 2 ชิ้น"></textarea>',false,"ผู้ตรวจย้อนหลังเห็นข้อความนี้ในประวัติรับ-จ่าย")+'</section>'
+  +math(n.adj,d===0?"ไม่เปลี่ยน":(d>0?"+":"−")+Math.abs(d),d>0?"up":d<0?"down":"",d===0?"ยอดตรงกับระบบอยู่แล้ว ไม่มีอะไรต้องปรับ":low(n.adj),true)
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>'+(d===0?"ไม่มีการเปลี่ยนแปลง":"ปรับยอด <b>"+(d>0?"+":"−")+Math.abs(d)+" "+ITEM.unit+"</b>")+'</span></div>'+acts("ยืนยันปรับยอดเป็น "+n.adj,"adjust")+'</div>';
+}
+function form(isNew){
+ return close+'<div class="mk-hd"><h2 id="dt">'+(isNew?"เพิ่มรายการเข้าคลัง":"แก้ไขรายการ")+'</h2><p>'+(isNew?"ของที่นับเป็นจำนวน เช่น สายไฟ แฟลชไดรฟ์ หัวชาร์จ":ITEM.name)+'</p></div>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>ของชิ้นนี้คืออะไร</h3></div>'+f("ชื่อรายการ",inp(isNew?"":ITEM.name,"เช่น สาย HDMI 1.5m"),true)
+   +'<div class="nxqd-g3">'+f("ยี่ห้อ",inp(isNew?"":"Kingston","เลือกหรือพิมพ์ยี่ห้อ"))+f("รุ่น",inp(isNew?"":"DataTraveler Exodia","เช่น Cat6"))+f("สี / ตัวเลือก",inp(isNew?"":"สีดำ","เช่น สีดำ"),false,"รุ่นเดียวกันคนละสีให้เพิ่มเป็นรายการแยก")+'</div></section>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>นับและเก็บ</h3></div><div class="nxqd-g3">'+f("หน่วย",inp(isNew?"":"ชิ้น","เลือกหรือพิมพ์หน่วยนับ"),true)+f("จุดสั่งซื้อ",inp(isNew?"":"3","0"),false,"เหลือเท่านี้ระบบเตือนให้สั่ง")+f("ราคาต่อหน่วย",inp(isNew?"":"235","บาท"))+'</div>'
+   +'<div class="nxpw-g2">'+f("ที่จัดเก็บ",inp(isNew?"":"ตู้ IT ชั้น 2","เช่น ห้องไอที"))+(isNew?f("ยอดยกมา",inp("","0"),false,"ของเดิมที่มีอยู่ก่อนเข้าระบบ · ของซื้อใหม่ให้เว้นว่างแล้วกด “รับเข้า”"):f("หมวดหมู่",sel(CATS,CATS[2]),conv,conv?"ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง":"ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"))+'</div>'
+   +(isNew?f("หมวดหมู่",sel(CATS,CATS[0]),conv,conv?"ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง":"ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"):"")+'</section>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>รหัสสำหรับค้นหาและสแกน</h3></div><div class="nxpw-g2">'+f("รหัส (SKU)",inp(isNew?"":"USB-64-K"),false,"รหัสภายใน ใช้อ้างอิงในคลัง")+f("บาร์โค้ด",'<div class="nxqd-scan">'+inp(isNew?"":"0740617309102","ยิงหรือพิมพ์")+'<button type="button" class="mk-btn" data-x="scan">สแกนด้วยกล้อง</button></div>',false,"รหัสบนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ")+'</div></section>'
+  +'<label class="nxqd-check"><input type="checkbox" data-conv="1"'+(conv?" checked":"")+'><b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b><small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small></label>'
+  +'<div class="nxpw-foot"><div class="nxpw-out">'+(isNew?'<span>ยอดเริ่มต้น <b>0</b></span><span>'+(conv?"ออกเลขครุภัณฑ์ได้":"ของสิ้นเปลือง")+'</span>':'<span>คงเหลือ <b>'+ITEM.stock+' '+ITEM.unit+'</b> ไม่เปลี่ยน</span><span>แก้ยอดให้ใช้ “ปรับยอด”</span>')+'</div>'+acts(isNew?"เพิ่มรายการ":"บันทึก","save")+'</div>';
+}
+const W={issue:680,receive:560,ret:520,adjust:520,add:760,edit:760};
+function draw(){const el=$("dlg");el.style.maxWidth=W[dlg]+"px";el.innerHTML=({issue,receive,ret,adjust,add:()=>form(true),edit:()=>form(false)})[dlg]();for(const b of $("dsel").children)b.setAttribute("aria-pressed",String(b.dataset.dlg===dlg))}
+const XMSG={close:"หน้าจริง: ปิดหน้าต่าง (ถ้าแก้ค้างไว้จะถามก่อนทิ้ง)",issue:"หน้าจริง: ตัดคลัง บันทึกการจ่าย และสร้างอุปกรณ์ (ถ้าเป็นแบบใช้ในองค์กร) แล้วแจ้งเลขครุภัณฑ์",receive:"หน้าจริง: เพิ่มยอดในคลัง เก็บร้าน ราคา วันหมดประกันของล็อตนี้ และเตือนถ้ามีคำขอที่รอของ",ret:"หน้าจริง: เพิ่มยอดในคลังเป็นรายการคืน",adjust:"หน้าจริง: ตั้งยอดคงเหลือใหม่ บันทึกส่วนต่างพร้อมเหตุผล",save:"หน้าจริง: บันทึกรายการ (กรอกไม่ครบ ข้อความขึ้นใต้ช่องที่ผิด)",date:"หน้าจริง: เปิดปฏิทินตัวกลางของระบบ",scan:"หน้าจริง: เปิดกล้องสแกนบาร์โค้ด (ตัวเดิม)"};
+let tt;function toast(m){const el=$("toast");el.textContent=m;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3000)}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let el;
+ if(el=c("[data-dlg]")){dlg=el.dataset.dlg;open={};draw();return}
+ if(el=c("[data-mode]")){mode=el.dataset.mode;open={};draw();return}
+ if(el=c("[data-n]")){const k=el.dataset.n;n[k]=Math.max(k==="adj"?0:1,n[k]+Number(el.dataset.d));if(k==="cus")n[k]=Math.min(ITEM.stock,n[k]);draw();return}
+ if(el=c("[data-open]")){open[el.dataset.open]=true;draw();return}
+ if(el=c("[data-pcs]")){pcs=Math.max(1,pcs+Number(el.dataset.pcs));draw();return}
+ if(el=c("[data-seg]")){segs[el.dataset.seg]=el.dataset.v;draw();return}
+ if(el=c("[data-x]")){e.preventDefault();toast(XMSG[el.dataset.x]);return}});
+document.addEventListener("change",e=>{if(e.target.dataset.conv){conv=e.target.checked;draw()}});
+function mode2(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode2(true));$("m-light").addEventListener("click",()=>mode2(false));
+const dt=R.getAttribute("data-theme");mode2(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+draw();
+</script>

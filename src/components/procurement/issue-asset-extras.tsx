@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, ScanLine } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox } from "@/components/ui/combobox";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 
 export type { OldAssetHit };
 export type IssuePiece = { label: string; serialNo: string; warrantyAdvice: string };
@@ -30,9 +31,9 @@ export const emptyIssueExtras = (mode: IssueMode = "new", warrantyEnd: string = 
 });
 
 const MODE_LABEL: Record<IssueMode, string> = {
-  new: "เบิกใหม่ (ไม่เคยมี)",
-  broken: "ทดแทน–ของเก่าเสีย",
-  lost: "ทดแทน–ของเก่าหาย",
+  new: "เบิกใหม่",
+  broken: "ทดแทนของเสีย",
+  lost: "ทดแทนของหาย",
 };
 
 /**
@@ -81,9 +82,37 @@ export function IssueAssetExtras({
   }
 
   return (
-    <div className="space-y-3">
+    <>
+      {/* S/N + เลขประกัน รายชิ้น — แบบ docs/mockups/stock-forms-nx-minimal.html */}
+      <div className="nxpw-sh"><h3>S/N และเลขประกัน</h3><span>ยิงบาร์โค้ดที่ช่อง S/N ได้ · Enter = ชิ้นถัดไป</span></div>
+      <div className={isSet ? "nxqd-pcs set" : "nxqd-pcs"}>
+        {value.pieces.map((p, i) => (
+          <div key={i} className="nxqd-pc">
+            {isSet && (
+              <Input placeholder="ชิ้น เช่น คีย์บอร์ด" aria-label={`ชื่อของชิ้นที่ ${i + 1}`}
+                value={p.label} onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+            )}
+            <Input
+              ref={(el) => { snRefs.current[i] = el; }}
+              autoFocus={i === 0}
+              placeholder={isSet ? `S/N ชิ้นที่ ${i + 1}` : "S/N (สแกนหรือพิมพ์)"} aria-label={`S/N ชิ้นที่ ${i + 1}`}
+              value={p.serialNo}
+              onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, serialNo: e.target.value } : x))}
+              onKeyDown={(e) => onSnKeyDown(e, i)}
+            />
+            <Input placeholder="เลขประกัน" aria-label={`เลขประกันชิ้นที่ ${i + 1}`}
+              value={p.warrantyAdvice} onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, warrantyAdvice: e.target.value } : x))} />
+            <button type="button" className="nxpw-rm" aria-label={`ลบชิ้นที่ ${i + 1}`} disabled={!isSet}
+              onClick={() => setPieces(value.pieces.filter((_, j) => j !== i))}><X className="nxpw-ico" aria-hidden /></button>
+          </div>
+        ))}
+        <button type="button" className="nxpw-more" onClick={() => setPieces([...value.pieces, { label: "", serialNo: "", warrantyAdvice: "" }])}>
+          <Plus className="nxpw-ico" aria-hidden /> เพิ่มชิ้น (ของที่เป็นชุด เช่น คีย์บอร์ด + เมาส์)
+        </button>
+      </div>
+
       {/* ร้านค้า + วันหมดประกัน (ระดับใบเบิก) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="nxpw-g2">
         <Field label="ร้านที่ซื้อ">
           <Combobox value={value.vendorName} onChange={(v) => set({ vendorName: v })} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
         </Field>
@@ -92,50 +121,10 @@ export function IssueAssetExtras({
         </Field>
       </div>
 
-      {/* SN + เลขประกัน รายชิ้น */}
-      <Field label="SN / เลขประกัน (ยิงบาร์โค้ดที่ช่อง SN ได้)">
-        <div className="space-y-2">
-          {value.pieces.map((p, i) => (
-            <div key={i} className="flex items-center gap-2">
-              {isSet && (
-                <Input className="w-24 shrink-0" placeholder="ชิ้น เช่น คีย์บอร์ด"
-                  value={p.label} onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
-              )}
-              <div className="relative flex-1">
-                <ScanLine className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  ref={(el) => { snRefs.current[i] = el; }}
-                  className="pl-8"
-                  autoFocus={i === 0}
-                  placeholder={isSet ? `SN ชิ้นที่ ${i + 1}` : "SN (สแกน/พิมพ์)"}
-                  value={p.serialNo}
-                  onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, serialNo: e.target.value } : x))}
-                  onKeyDown={(e) => onSnKeyDown(e, i)}
-                />
-              </div>
-              <Input className="w-32 shrink-0" placeholder="เลขประกัน"
-                value={p.warrantyAdvice} onChange={(e) => setPieces(value.pieces.map((x, j) => j === i ? { ...x, warrantyAdvice: e.target.value } : x))} />
-              {isSet && (
-                <button type="button" aria-label="ลบชิ้น" className="shrink-0 text-muted-foreground hover:text-foreground"
-                  onClick={() => setPieces(value.pieces.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></button>
-              )}
-            </div>
-          ))}
-          <button type="button" onClick={() => setPieces([...value.pieces, { label: "", serialNo: "", warrantyAdvice: "" }])}
-            className="text-xs text-primary hover:underline">+ เพิ่มชิ้น (ชุด เช่น คีย์บอร์ด+เมาส์ → SN แยกชิ้น)</button>
-        </div>
-      </Field>
-
-      {/* โหมด 3 ทาง */}
       <Field label="รูปแบบการเบิก">
-        <div className="flex gap-1.5 rounded-lg border border-border bg-muted/20 p-1">
+        <div className="nxqd-seg" role="group" aria-label="รูปแบบการเบิก">
           {modes.map((m) => (
-            <button key={m} type="button"
-              onClick={() => set({ mode: m, oldAsset: null })}
-              className={cn("flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
-                value.mode === m ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40")}>
-              {MODE_LABEL[m]}
-            </button>
+            <button key={m} type="button" aria-pressed={value.mode === m} onClick={() => set({ mode: m, oldAsset: null })}>{MODE_LABEL[m]}</button>
           ))}
         </div>
       </Field>
@@ -143,12 +132,12 @@ export function IssueAssetExtras({
       {/* ค้น/สแกนของเก่า (เมื่อทดแทน) */}
       {value.mode !== "new" && (
         <Field label="อุปกรณ์เดิมที่จะปลดระวาง" required error={oldAssetError} id="f-oldAsset"
-          className="rounded-lg border border-warm/25 bg-warm/[0.06] p-3">
+          hint={`ระบบตั้งเครื่องเดิมเป็น${value.mode === "lost" ? "สูญหาย" : "ชำรุด"}ให้ตอนยืนยัน`}>
           <OldAssetPicker value={value.oldAsset} onChange={(a) => set({ oldAsset: a })}
             dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} employeeId={employeeId} />
         </Field>
       )}
-    </div>
+    </>
   );
 }
 

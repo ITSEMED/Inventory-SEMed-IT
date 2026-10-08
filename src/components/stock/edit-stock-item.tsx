@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
@@ -17,6 +17,10 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { updateStockItem } from "@/lib/actions/stock";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { cn } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 
 // html5-qrcode (~250KB) อยู่หลัง BarcodeCaptureField — ตารางคลังทั้งหน้า /stock render EditStockItem
 // ต่อแถว ทำให้ static import เดิมดึงไลบรารีนี้เข้า initial JS ของหน้าเสมอ ทั้งที่ไดอะล็อกกล้องเปิด
@@ -128,60 +132,79 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent onClick={(e) => e.stopPropagation()}>
-          <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[760px]")} onClick={(e) => e.stopPropagation()}>
+          <DialogHeader>
+            <DialogTitle>แก้ไขรายการ</DialogTitle>
+            <DialogDescription>{item.name}</DialogDescription>
+          </DialogHeader>
           <form onSubmit={submit} className="contents">
-          <div className="grid gap-3">
             <FormErrorSummary ref={summaryRef} errors={errors} />
-            {nameField()}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="ยี่ห้อ">
-                <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
-              </Field>
-              {field("รุ่น", "model")}
-              <Field label="สี/ตัวเลือก">
-                <Combobox value={f.variantLabel} onChange={(v) => set("variantLabel", v)} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น ดำ, ขาว" />
-              </Field>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="รหัส (SKU)" hint="รหัสภายในระบบ ใช้อ้างอิงในคลัง">
-                <Input value={f.sku} onChange={(e) => set("sku", e.target.value)} />
-              </Field>
-              <Field label="บาร์โค้ด" hint="รหัส UPC/EAN บนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ" className="sm:col-span-2">
-                <BarcodeCaptureField value={f.barcode} onChange={(v) => set("barcode", v)} />
-              </Field>
-            </div>
-            <Field label="หน่วย" error={errors.unit} id="f-unit">
-              <Combobox value={f.unit} onChange={(v) => { set("unit", v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {field("จุดสั่งซื้อ", "reorderLevel", "number")}
-              {field("ราคา/หน่วย", "unitPrice", "number")}
-              <Field label="ที่จัดเก็บ">
-                <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
-              </Field>
-            </div>
-            <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
-              <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
-              <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>ของชิ้นนี้คืออะไร</h3></div>
+              {nameField()}
+              <div className="nxqd-g3">
+                <Field label="ยี่ห้อ">
+                  <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
+                </Field>
+                {field("รุ่น", "model")}
+                <Field label="สี / ตัวเลือก">
+                  <Combobox value={f.variantLabel} onChange={(v) => set("variantLabel", v)} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น ดำ, ขาว" />
+                </Field>
+              </div>
+            </section>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>นับและเก็บ</h3></div>
+              <div className="nxqd-g3">
+                <Field label="หน่วย" required error={errors.unit} id="f-unit">
+                  <Combobox value={f.unit} onChange={(v) => { set("unit", v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+                </Field>
+                {field("จุดสั่งซื้อ", "reorderLevel", "number")}
+                {field("ราคา/หน่วย", "unitPrice", "number")}
+              </div>
+              <div className="nxpw-g2">
+                <Field label="ที่จัดเก็บ">
+                  <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
+                </Field>
+                <Field
+                  label="หมวดหมู่"
+                  required={f.canConvertToAsset}
+                  error={errors.categoryId}
+                  id="f-categoryId"
+                  hint={f.canConvertToAsset ? "ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"}
+                >
+                  <Select value={f.categoryId} onChange={(e) => { set("categoryId", e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+                    <option value="">— ไม่ระบุ —</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            </section>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>รหัสสำหรับค้นหาและสแกน</h3></div>
+              <div className="nxpw-g2">
+                <Field label="รหัส (SKU)" hint="รหัสภายใน ใช้อ้างอิงในคลัง">
+                  <Input value={f.sku} onChange={(e) => set("sku", e.target.value)} />
+                </Field>
+                <Field label="บาร์โค้ด" hint="รหัสบนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ">
+                  <BarcodeCaptureField value={f.barcode} onChange={(v) => set("barcode", v)} />
+                </Field>
+              </div>
+            </section>
+            <label className="nxqd-check">
+              <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} />
+              <b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b>
+              <small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small>
             </label>
-            <Field
-              label="หมวดหมู่"
-              required={f.canConvertToAsset}
-              error={errors.categoryId}
-              id="f-categoryId"
-              hint={f.canConvertToAsset ? "ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น"}
-            >
-              <Select value={f.categoryId} onChange={(e) => { set("categoryId", e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
-                <option value="">— ไม่ระบุ —</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
-          </DialogFooter>
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span>ยอดคงเหลือไม่เปลี่ยน</span>
+                <span>แก้ยอดให้ใช้ “ปรับยอด”</span>
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
+              </div>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
