@@ -41,7 +41,7 @@ export async function createRack(input: { name: string; siteId: number; floorPla
 /**
  * แก้ไขตู้ Rack — เดิมมีแค่เพิ่ม/ลบ ตั้งชื่อ/สาขา/จำนวน U ผิดต้องลบตู้ทิ้งสร้างใหม่ทั้งตู้
  * (ลบตู้ = อุปกรณ์ที่วางอยู่ถูกถอดออกด้วย ดู deleteRack) กันหด totalU ต่ำกว่าตำแหน่งอุปกรณ์ที่วางอยู่จริง
- * ไม่งั้นอุปกรณ์จะ "หลุดจอ" อยู่นอกผังที่วาดได้ (rack-cabinet/rack-elevation คำนวณตำแหน่งจาก totalU)
+ * ไม่งั้นอุปกรณ์จะ "หลุดจอ" อยู่นอกผังที่วาดได้ (ผังหน้าตู้คำนวณตำแหน่งจาก totalU — lib/racks/rack-view.pure.ts)
  */
 export async function updateRack(input: {
   id: number; name: string; siteId: number; totalU: number; location?: string | null; notes?: string | null;

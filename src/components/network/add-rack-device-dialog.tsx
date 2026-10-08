@@ -11,22 +11,31 @@ import { Field } from "@/components/ui/field";
 import { AssetPicker, AssetHitStatus, assetHitWhere, type AssetHit } from "@/components/assets/asset-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { addRackDevice } from "@/lib/actions/racks";
 
 // ค้นหาอุปกรณ์ผ่าน AssetPicker กลาง (ค้นจาก server) — เดิมหน้าตู้ Rack โหลดอุปกรณ์ทั้งทะเบียนมาให้กรองเอง
 // และแต่ละแถวโชว์แค่ "รหัส · ยี่ห้อ" แยกเครื่องรุ่นเดียวกันไม่ออก
-export function AddRackDeviceDialog({ rackId, totalU }: { rackId: number; totalU: number }) {
+// โหมดควบคุมจากภายนอก (open/onOpenChange + hideTrigger) — ใช้เมื่อเปิดจากหน้าธีม nx · defaultStartU = ช่อง U ว่างที่ผู้ใช้กดในผังหน้าตู้
+export function AddRackDeviceDialog({
+  rackId, totalU, defaultStartU = 1, open: openProp, onOpenChange, hideTrigger = false,
+}: {
+  rackId: number; totalU: number; defaultStartU?: number; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const baseU = String(defaultStartU);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<AssetHit | null>(null);
-  const [startU, setStartU] = useState("1");
+  const [startU, setStartU] = useState(baseU);
   const [heightU, setHeightU] = useState("1");
   const [pickError, setPickError] = useState<string | null>(null);
 
-  function reset() { setPicked(null); setStartU("1"); setHeightU("1"); }
+  function reset() { setPicked(null); setStartU(baseU); setHeightU("1"); }
 
-  const isDirty = open && (picked != null || startU !== "1" || heightU !== "1");
+  const isDirty = open && (picked != null || startU !== baseU || heightU !== "1");
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
@@ -44,11 +53,13 @@ export function AddRackDeviceDialog({ rackId, totalU }: { rackId: number; totalU
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์เข้าตู้
-      </Button>
+      {!hideTrigger && (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์เข้าตู้
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (pending) return; guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์เข้าตู้ Rack</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

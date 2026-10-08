@@ -1,0 +1,777 @@
+<title>Rack ห้องเซิร์ฟเวอร์ แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "ห้องเซิร์ฟเวอร์" — /network/racks และ /network/racks/[rackId] · เน้นความสมจริงของอุปกรณ์ ใช้วัสดุเดิมของหน้า (--rk-*: โลหะตู้ สกรู ช่อง RJ45 หน้าสัมผัสทอง ไฟ LED)
+   หน้ารายการ: ทางเดินหน้าตู้ — ตู้ยืนบนพื้น มีประตูตะแกรง (ชี้แล้วเปิดเห็นอุปกรณ์ข้างใน) ไฟสถานะบนตู้ แสงสะท้อนพื้น ป้ายข้อมูลข้างตู้ + "ตามสาย" ค้นพอร์ตข้ามทุกตู้
+   หน้าในตู้: จอสถานะของตู้ · ตัวตู้จริง ราง 19 นิ้วมีรูน็อตและเลข U · อุปกรณ์เป็นแผ่นหน้าโลหะตามชนิด (สวิตช์/เซิร์ฟเวอร์/NAS/UPS) · หน้าเครื่องสวิตช์ 1U พอร์ตที่ใช้งานมีหัวสายเสียบอยู่
+     · "เส้นทางสาย" พอร์ต → Wall Jack → เครื่องปลายทาง · ตารางพอร์ต
+   เอฟเฟกต์: อุปกรณ์เลื่อนเข้าตู้ตอนเปิดหน้า · เงาสะท้อนบนตัวเครื่องตามเมาส์ · สายวิ่งออกจากพอร์ตตอนเลือก · ไฟพอร์ตเสียกะพริบ (ไฟพอร์ตปกติไม่กะพริบ เพราะระบบไม่ได้อ่านทราฟฟิกจริง) · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว
+   ฟังก์ชันเดิมและของใหม่: เหมือนแบบ A ทุกข้อ (racks-nx-minimal.src.html) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+.mk-wrap.inapp { max-width: calc(100vw - 370px - 32px); margin-inline: auto; }
+@media (max-width: 1023px) { .mk-wrap.inapp { max-width: none; } }
+.mk-toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); max-width: calc(100vw - 32px); }
+
+/*__RACK_START__*/
+/* ตู้ Rack — ตัวย่อ class: nxrk- · ปุ่มทุกกฎขึ้นต้น .nxrk เพื่อชนะ reset ของ .nasx :where(button) */
+.nxrk { container-type: inline-size; max-width: 1560px; margin-inline: auto; }
+.nxrk-pg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxrk-mono { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxrk .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+.nxrk .nx-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxrk .nxrk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; white-space: nowrap; }
+.nxrk .nxrk-btn:hover { opacity: .9; }
+.nxrk .nxrk-btn:active { transform: translateY(1px) scale(.985); }
+.nxrk .nxrk-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; line-height: 1; color: var(--nx-soft); }
+.nxrk .nxrk-ic:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxrk-in { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; max-width: 100%; }
+.nxrk-in::placeholder { color: var(--nx-muted); }
+.nxrk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nasx .nxrk-head h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxrk-head h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxrk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxrk-box { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxrk-bh { padding: 14px 20px; }
+.nxrk-menu { position: relative; z-index: 2; }
+.nxrk-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; min-width: 220px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxrk .nxrk-pop button { min-height: 44px; padding: 0 14px; border-radius: 12px; text-align: left; font-size: 14px; white-space: nowrap; }
+.nxrk .nxrk-pop button:hover { background: rgb(var(--nx-w) / .07); }
+.nxrk .nxrk-pop button.danger { color: var(--nx-crit); }
+
+/* ตัวอย่างสีของสถานะพอร์ต — ชุดเดียวกันทั้งแถบ หน้าเครื่อง และตาราง */
+.nxrk-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-line-hi); }
+.nxrk-sw.use { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxrk-sw.bad { background: color-mix(in srgb, var(--nx-crit) 30%, transparent); border-color: var(--nx-crit); }
+.nxrk-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; white-space: nowrap; color: var(--nx-soft); }
+.nxrk-tag.bad { color: var(--nx-crit); font-weight: 500; }
+.nxrk-mode { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+
+/* รายการตู้ — แถวละตู้ ภาพย่อวาดตามตำแหน่ง U จริง */
+.nxrk-rk { position: relative; display: grid; grid-template-columns: 44px minmax(0, 8fr) minmax(0, 5fr) minmax(0, 6fr) 44px; gap: 6px 24px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--nx-line); transition: background .15s; }
+.nxrk-rk:first-child { border-top: 0; }
+.nxrk-rk:hover { background: rgb(var(--nx-w) / .04); }
+.nxrk-thumb { position: relative; width: 44px; border-radius: 6px; border: 1px solid var(--nx-line-hi); background: repeating-linear-gradient(180deg, transparent 0 5px, rgb(var(--nx-w) / .07) 5px 6px); }
+.nxrk-thumb i { position: absolute; left: 4px; right: 4px; border-radius: 2px; background: var(--nx-inv); }
+.nxrk-rk .who { min-width: 0; display: grid; }
+.nxrk-rk a.go { display: flex; align-items: center; min-height: 44px; color: var(--nx-text); font-size: 16px; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrk-rk a.go::after { content: ""; position: absolute; inset: 0; }
+.nxrk-rk .who span { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxrk-rk .cell { min-width: 0; display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-rk .cell b { font-weight: 500; color: var(--nx-text); }
+.nxrk-rk .cell .tags { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.nxrk-ubar { height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; max-width: 220px; }
+.nxrk-ubar i { display: block; height: 100%; background: var(--nx-fill-b); }
+@container (max-width: 860px) {
+  .nxrk-rk { grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: start; }
+  .nxrk-rk .thumbc { grid-row: 1 / span 3; }
+  .nxrk-rk .who { grid-column: 2; }
+  .nxrk-rk .nxrk-menu { grid-column: 3; grid-row: 1; }
+  .nxrk-rk .cell { grid-column: 2 / -1; }
+}
+
+/* แถบสถานะ — ทุกช่องเป็นปุ่มกรอง */
+.nxrk-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxrk .nxrk-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 12px 18px 10px; min-height: 76px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
+.nxrk .nxrk-strip button:first-child { border-left: 0; }
+.nxrk .nxrk-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nxrk .nxrk-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxrk-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxrk-strip .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxrk-strip .v.bad { color: var(--nx-crit); }
+@container (max-width: 620px) {
+  .nxrk-strip { grid-auto-flow: row; }
+  .nxrk .nxrk-strip button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 16px; border-left: 0; border-bottom: 0; border-top: 1px solid var(--nx-line); box-shadow: inset 3px 0 0 transparent; }
+  .nxrk .nxrk-strip button:first-child { border-top: 0; }
+  .nxrk .nxrk-strip button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
+  .nxrk-strip .v { font-size: 20px; }
+}
+
+/* ตาราง (ตามสาย / พอร์ตของเครื่อง) */
+.nxrk-scroll { overflow-x: auto; }
+.nxrk-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxrk-tbl th { padding: 0 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrk-tbl th:first-child, .nxrk-tbl td:first-child { padding-left: 20px; }
+.nxrk-tbl th:last-child, .nxrk-tbl td:last-child { padding-right: 20px; }
+.nxrk .nxrk-tbl th button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; font-weight: 500; white-space: nowrap; }
+.nxrk-tbl th button::after { content: "↕"; opacity: .4; font-size: 13px; }
+.nxrk-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxrk-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxrk-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxrk-tbl td { padding: 4px 12px; height: 53px; border-top: 1px solid var(--nx-line); vertical-align: middle; color: var(--nx-soft); overflow-wrap: break-word; }
+.nxrk-tbl tbody tr.row { cursor: pointer; transition: background .15s; }
+.nxrk-tbl tbody tr.row:hover, .nxrk-tbl tbody tr.hl { background: rgb(var(--nx-w) / .05); }
+.nxrk-tbl tr.gap td { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+.nxrk-tbl .c-n { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nxrk-tbl .c-main { color: var(--nx-text); font-weight: 500; }
+.nxrk-tbl .c-main small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxrk-tbl .c-st, .nxrk-tbl .c-md { white-space: nowrap; }
+.nxrk-tbl .c-meta { display: none; }
+.nxrk-none { padding: 28px 20px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 14px; text-align: center; }
+.nxrk-pgr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-pgr div { display: flex; gap: 8px; }
+.nxrk-search { width: 300px; }
+@container (max-width: 900px) {
+  .nxrk-search { flex: 1 1 200px; width: auto; }
+  .nxrk-tools.wide { width: 100%; }
+  .nxrk-tbl thead { display: none; }
+  .nxrk-tbl, .nxrk-tbl tbody { display: block; }
+  .nxrk-tbl tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 10px 20px; border-top: 1px solid var(--nx-line); }
+  .nxrk-tbl td, .nxrk-tbl td:first-child, .nxrk-tbl td:last-child { display: block; height: auto; padding: 0; border: 0; min-width: 0; background: none; }
+  .nxrk-tbl td.c-hide { display: none; }
+  .nxrk-tbl td.c-n { order: 1; flex: 1 1 auto; font-size: 15px; min-height: 28px; display: flex; align-items: center; }
+  .nxrk-tbl td.c-st { order: 2; }
+  .nxrk-tbl td.c-main { order: 3; flex: 0 0 100%; }
+  .nxrk-tbl td.c-meta { display: block; order: 4; flex: 0 0 100%; font-size: 13.5px; }
+  .nxrk-tbl td.c-fill { order: 3; flex: 0 0 100%; }
+  .nxrk-tbl td:empty { display: none; }
+  .nxrk-tbl tr.gap { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+}
+
+/* หน้าในตู้ */
+.nxrk-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nxrk-title .t { min-width: 0; display: grid; gap: 2px; flex: 1 1 280px; }
+.nxrk-title .t b { font-size: clamp(22px, 5cqw, 30px); font-weight: 300; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.nxrk-title .t span { font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container (min-width: 980px) { .nxrk-lay { grid-template-columns: 320px minmax(0, 1fr); gap: 24px; } }
+.nxrk-side { display: grid; gap: 12px; min-width: 0; }
+.nxrk-main { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+
+/* ผังหน้าตู้ — 1 แถว = 1U (44px) U สูงสุดอยู่บน · ช่วงว่างยาวยุบเป็นแถบเดียว */
+.nxrk-elev { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 3px 0; padding: 10px 0; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); box-shadow: var(--nx-sh-1); }
+.nxrk-un { display: grid; place-items: center; min-height: 44px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.nxrk .nxrk-dv { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; text-align: left; padding: 6px 12px; min-height: 44px; border-radius: 8px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, rgb(var(--nx-w) / .11), rgb(var(--nx-w) / .06)); box-shadow: var(--nx-sh-btn); transition: border-color .15s, background .15s; cursor: grab; }
+.nxrk .nxrk-dv:hover { border-color: var(--nx-soft); }
+.nxrk .nxrk-dv[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .16); box-shadow: inset 3px 0 0 var(--nx-text), var(--nx-sh-btn); }
+.nxrk-dv .nm { min-width: 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-dv .id { grid-column: 1; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); letter-spacing: -0.02em; }
+.nxrk-dv .hu { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxrk-dv.one { grid-template-columns: auto minmax(0, 1fr) auto; }
+.nxrk-dv.one .id { grid-column: auto; }
+.nxrk-dv.one .hu { grid-column: auto; grid-row: auto; }
+.nxrk .nxrk-eu { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; min-height: 44px; border-radius: 8px; border: 1px dashed var(--nx-line); font-size: 13px; color: var(--nx-muted); text-align: left; transition: background .15s, border-color .15s, color .15s; }
+.nxrk .nxrk-eu::after { content: "+ วางอุปกรณ์"; opacity: 0; transition: opacity .15s; }
+.nxrk .nxrk-eu:hover, .nxrk .nxrk-eu:focus-visible { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .05); color: var(--nx-text); }
+.nxrk .nxrk-eu:hover::after, .nxrk .nxrk-eu:focus-visible::after { opacity: 1; }
+.nxrk .nxrk-band { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-inline: 8px; padding: 0 12px; min-height: 44px; border-radius: 8px; border: 1px dashed var(--nx-line); background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .04) 0 6px, transparent 6px 12px); font-size: 13.5px; color: var(--nx-soft); }
+.nxrk .nxrk-band:hover { border-color: var(--nx-line-hi); color: var(--nx-text); }
+.nxrk-band span:last-child { color: var(--nx-muted); font-size: 13px; }
+
+/* อุปกรณ์ที่เลือก + หน้าเครื่อง */
+.nxrk-dh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxrk-dh .t { min-width: 0; display: grid; gap: 2px; flex: 1 1 260px; }
+.nxrk-dh .t b { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrk-dh .t span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nxrk-presets .k { font-size: 13.5px; color: var(--nx-muted); margin-right: 4px; }
+.nxrk-face { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .035); }
+.nxrk-plate { display: grid; gap: 0; min-width: 0; max-width: 150px; padding-right: 14px; border-right: 1px solid var(--nx-line); align-self: stretch; align-content: center; }
+.nxrk-plate b { font-family: var(--nx-mono); font-size: 14px; font-weight: 500; letter-spacing: 0.08em; }
+.nxrk-plate span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-grp { display: grid; grid-template-columns: repeat(2, 44px); gap: 2px 3px; }
+.nxrk-sfp { display: flex; gap: 3px; padding-left: 14px; border-left: 1px solid var(--nx-line); }
+.nxrk .nxrk-jk { display: grid; justify-items: center; align-content: center; gap: 2px; width: 44px; height: 46px; padding: 0; border-radius: 8px; font-family: var(--nx-mono); font-size: 13px; line-height: 15px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--nx-muted); transition: background .15s, opacity .2s; cursor: grab; }
+.nxrk .nxrk-jk:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxrk-jk svg { display: block; width: 30px; height: 21px; overflow: visible; }
+.nxrk-jk.b svg { transform: scaleY(-1); }
+.nxrk-jk path, .nxrk-jk rect { fill: transparent; stroke: var(--nx-line-hi); stroke-width: 1.5; }
+.nxrk-jk.use { color: var(--nx-text); }
+.nxrk-jk.use path, .nxrk-jk.use rect { fill: var(--nx-inv); stroke: var(--nx-inv); }
+.nxrk-jk.bad { color: var(--nx-crit); font-weight: 500; }
+.nxrk-jk.bad path, .nxrk-jk.bad rect { fill: color-mix(in srgb, var(--nx-crit) 26%, transparent); stroke: var(--nx-crit); }
+.nxrk .nxrk-jk.dim { opacity: .22; }
+.nxrk .nxrk-jk[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); outline: 2px solid var(--nx-info); outline-offset: 1px; }
+.nxrk-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--nx-muted); }
+
+/* พอร์ตที่เลือก */
+.nxrk-sel { display: grid; gap: 12px; min-height: 76px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); align-content: center; }
+.nxrk-sel .hint { color: var(--nx-muted); font-size: 14px; }
+.nxrk-sel .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nxrk-sel .top .p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
+.nxrk-sel .top .p b { font-family: var(--nx-mono); font-size: 20px; font-weight: 400; letter-spacing: -0.02em; }
+.nxrk-sel .top .p span { font-size: 13.5px; color: var(--nx-soft); }
+.nxrk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px 24px; margin: 0; }
+.nxrk-facts div { min-width: 0; }
+.nxrk-facts dt { font-size: 13px; color: var(--nx-muted); }
+.nxrk-facts dd { margin: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxrk-facts dd.na { color: var(--nx-muted); }
+.nxrk-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 16px; }
+.nxrk-form label { display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxrk-form label small { font-size: 13px; color: var(--nx-muted); }
+.nxrk-form .nxrk-in { width: 100%; }
+.nxrk-form .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* ไม่มีข้อมูล */
+.nxrk-empty { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 56px 20px; }
+.nxrk-empty b { font-size: 18px; font-weight: 500; }
+.nxrk-empty p { color: var(--nx-soft); font-size: 14.5px; max-width: 46ch; }
+/* ═══ แบบ B "ห้องเซิร์ฟเวอร์" — วัสดุจริง (--rk-* ชุดเดียวกับ .room-scope ใน globals.css) ═══ */
+.dark .nxrk-mat {
+  --rk-backdrop: 240 17% 4%; --rk-backdrop-top: 225 14% 6%; --rk-haze-warm: 21 100% 62%; --rk-haze-warm-a: 0.10; --rk-haze-cool: 157 71% 55%; --rk-haze-cool-a: 0.06; --rk-floor-line: 0 0% 100%; --rk-floor-line-a: 0.03;
+  --rk-cab-1: 222 8% 37%; --rk-cab-2: 222 9% 19%; --rk-cab-3: 220 11% 10%; --rk-cab-4: 225 17% 5%; --rk-edge: 0 0% 0%;
+  --rk-dev-hi: 222 8% 58%; --rk-dev-lo: 222 8% 32%; --rk-dev-ink: 225 17% 8%; --rk-dev-ink-dim-a: 0.65; --rk-screw-hi: 214 14% 88%; --rk-screw-lo: 220 6% 44%;
+  --rk-chassis-1: 220 7% 17%; --rk-chassis-2: 220 8% 10%; --rk-chassis-3: 218 12% 7%; --rk-chassis-4: 216 8% 14%; --rk-bezel-hi: 220 6% 20%; --rk-bezel-lo: 220 8% 11%;
+  --rk-chassis-ink: 210 6% 91%; --rk-chassis-ink-dim: 218 7% 55%; --rk-recess-1: 210 12% 6%; --rk-recess-2: 216 11% 10%;
+  --rk-jack-hi: 220 6% 28%; --rk-jack-lo: 220 7% 18%; --rk-jack-hole-1: 220 6% 11%; --rk-jack-hole-2: 240 9% 2%; --rk-pin: 41 46% 55%;
+  --rk-led-off: 220 8% 18%; --rk-led-ok: 137 63% 51%; --rk-led-warn: 33 100% 59%; --rk-led-err: 0 84% 61%; --rk-led-idle: 240 4% 46%; --rk-glow-a: 0.70;
+  --rk-hatch: .22; --rk-cable-a: 213 88% 60%; --rk-cable-u: 45 95% 56%; --rk-cable-n: 220 10% 78%;
+}
+:root:not(.dark) .nxrk-mat {
+  --rk-backdrop: 220 18% 93%; --rk-backdrop-top: 220 24% 97%; --rk-haze-warm: 26 80% 52%; --rk-haze-warm-a: 0.10; --rk-haze-cool: 160 45% 45%; --rk-haze-cool-a: 0.07; --rk-floor-line: 225 20% 20%; --rk-floor-line-a: 0.06;
+  --rk-cab-1: 220 12% 88%; --rk-cab-2: 220 10% 78%; --rk-cab-3: 220 9% 66%; --rk-cab-4: 220 10% 54%; --rk-edge: 220 14% 46%;
+  --rk-dev-hi: 220 14% 94%; --rk-dev-lo: 220 10% 76%; --rk-dev-ink: 225 20% 13%; --rk-dev-ink-dim-a: 0.70; --rk-screw-hi: 0 0% 100%; --rk-screw-lo: 220 9% 56%;
+  --rk-chassis-1: 220 12% 89%; --rk-chassis-2: 220 10% 80%; --rk-chassis-3: 220 9% 74%; --rk-chassis-4: 220 12% 86%; --rk-bezel-hi: 220 11% 85%; --rk-bezel-lo: 220 9% 71%;
+  --rk-chassis-ink: 220 16% 18%; --rk-chassis-ink-dim: 220 10% 38%; --rk-recess-1: 220 12% 70%; --rk-recess-2: 220 10% 76%;
+  --rk-jack-hi: 220 9% 82%; --rk-jack-lo: 220 8% 68%; --rk-jack-hole-1: 220 10% 24%; --rk-jack-hole-2: 220 14% 12%; --rk-pin: 41 52% 40%;
+  --rk-led-off: 220 8% 62%; --rk-led-ok: 142 68% 34%; --rk-led-warn: 28 92% 36%; --rk-led-err: 0 72% 40%; --rk-led-idle: 220 8% 46%; --rk-glow-a: 0.28;
+  --rk-hatch: .06; --rk-cable-a: 213 80% 46%; --rk-cable-u: 42 90% 44%; --rk-cable-n: 220 10% 60%;
+}
+.nxrk-mat { --rk-screw: radial-gradient(circle at 35% 35%, hsl(var(--rk-screw-hi)), hsl(var(--rk-screw-lo)) 70%); --rk-face: linear-gradient(180deg, hsl(var(--rk-dev-hi)), hsl(var(--rk-dev-lo))); --rk-cabinet: linear-gradient(180deg, hsl(var(--rk-cab-1)) 0%, hsl(var(--rk-cab-2)) 12%, hsl(var(--rk-cab-3)) 60%, hsl(var(--rk-cab-4)) 100%); --rk-pit: linear-gradient(180deg, hsl(var(--rk-recess-1)), hsl(var(--rk-recess-2))); }
+
+/* ห้อง — ทางเดินหน้าตู้ */
+.nxrk-room { position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--nx-line); padding: 18px 24px 0; box-shadow: var(--nx-sh-1);
+  background: radial-gradient(ellipse 60% 40% at 30% 0%, hsl(var(--rk-haze-warm) / var(--rk-haze-warm-a)), transparent 60%), radial-gradient(ellipse 50% 35% at 80% 10%, hsl(var(--rk-haze-cool) / var(--rk-haze-cool-a)), transparent 60%), linear-gradient(180deg, hsl(var(--rk-backdrop-top)), hsl(var(--rk-backdrop))); }
+.nxrk-tray { height: 8px; border-radius: 4px; background: linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3))); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+.nxrk-aisle { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 40px 44px; padding: 26px 8px 0; }
+.nxrk-bay { position: relative; display: flex; align-items: flex-end; gap: 18px; min-width: 0; padding-bottom: 14px; }
+.nxrk-cab { --led: var(--rk-led-idle); position: relative; flex: none; width: 168px; border-radius: 7px; border: 1px solid hsl(var(--rk-edge)); background: var(--rk-cabinet); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 18px 28px -14px rgb(0 0 0 / .75), 0 0 22px 1px hsl(var(--led) / .26); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.nxrk-cab.ok { --led: var(--rk-led-ok); } .nxrk-cab.warn { --led: var(--rk-led-warn); } .nxrk-cab.err { --led: var(--rk-led-err); }
+.nxrk-bay:hover .nxrk-cab { transform: translateY(-5px); }
+.nxrk-cab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -12px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, hsl(var(--led) / .4), transparent 70%); filter: blur(6px); pointer-events: none; }
+.nxrk-cab .cord { position: absolute; top: -27px; left: 50%; width: 3px; height: 27px; margin-left: -1px; border-radius: 2px; background: linear-gradient(180deg, hsl(var(--rk-cable-a) / .95), hsl(var(--rk-cable-a) / .25)); }
+.nxrk-cab .vent { position: absolute; top: 8px; left: 16px; right: 28px; height: 13px; background: repeating-linear-gradient(180deg, rgb(0 0 0 / .45) 0 2px, transparent 2px 5px); border-radius: 2px; }
+.nxrk-cab .led { position: absolute; top: 10px; right: 11px; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--led)); box-shadow: 0 0 2px hsl(var(--led)), 0 0 9px 2px hsl(var(--led) / var(--rk-glow-a)); }
+.nxrk-cab .slots { position: absolute; inset: 30px 14px 32px; border-radius: 3px; background: var(--rk-pit); box-shadow: inset 0 2px 8px rgb(0 0 0 / .7); }
+.nxrk-cab .slots i { position: absolute; left: 3px; right: 3px; border-radius: 2px; background: var(--rk-face); box-shadow: 0 1px 2px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / .2); }
+.nxrk-cab .slots i::after { content: ""; position: absolute; right: 5px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: -7px 0 0 hsl(var(--rk-led-ok)), 0 0 5px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-cab .slots i.sw::before { content: ""; position: absolute; left: 6px; right: 26px; top: 50%; height: 4px; margin-top: -2px; background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 4px, transparent 4px 6px); }
+.nxrk-cab .door { position: absolute; inset: 26px 8px 28px; border-radius: 4px; border: 1px solid rgb(255 255 255 / .07); background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .07) 46%, transparent 58%), radial-gradient(circle, rgb(0 0 0 / .6) 1px, transparent 1.4px) 0 0 / 5px 5px; transition: opacity .4s; }
+.nxrk-bay:hover .nxrk-cab .door, .nxrk-bay:focus-within .nxrk-cab .door { opacity: .1; }
+.nxrk-cab .plate { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); padding: 0 9px; border-radius: 3px; border: 1px solid hsl(var(--rk-edge) / .4); background: hsl(var(--rk-recess-2) / .92); color: hsl(var(--rk-chassis-ink)); font-family: var(--nx-mono); font-size: 13px; line-height: 19px; }
+.nxrk-spec { display: grid; gap: 6px; width: 250px; max-width: 100%; padding: 12px 14px 12px 16px; border-radius: 14px; border: 1px solid var(--nx-line); background: color-mix(in srgb, var(--nx-surface) 82%, transparent); box-shadow: var(--nx-sh-1); }
+.nxrk-spec .hd { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; gap: 4px; }
+.nxrk-spec a.go { display: flex; align-items: center; min-height: 44px; color: var(--nx-text); font-size: 15.5px; font-weight: 500; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.nxrk-spec a.go::after { content: ""; position: absolute; inset: 0; }
+.nxrk-spec .w { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; margin-top: -6px; }
+.nxrk-spec dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 4px 0 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.nxrk-spec dt { color: var(--nx-muted); } .nxrk-spec dd { margin: 0; color: var(--nx-soft); } .nxrk-spec dd b { font-weight: 500; color: var(--nx-text); }
+.nxrk-spec dd.bad { color: var(--nx-crit); font-weight: 500; }
+.nxrk-floor { height: 44px; margin: 0 -24px; border-top: 1px solid hsl(var(--rk-floor-line) / calc(var(--rk-floor-line-a) * 4)); background: repeating-linear-gradient(90deg, hsl(var(--rk-floor-line) / var(--rk-floor-line-a)) 0 1px, transparent 1px 44px), linear-gradient(180deg, hsl(var(--rk-recess-2) / .5), transparent); }
+@container (max-width: 520px) { .nxrk-room { padding-inline: 14px; } .nxrk-aisle { padding-inline: 0; } .nxrk-bay { flex-direction: column; align-items: center; width: 100%; } .nxrk-spec { width: 100%; } }
+
+/* จอสถานะของตู้ */
+.nxrk-lcd { position: relative; display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 8px 14px; border-radius: 8px; border: 1px solid #1d2b22; background: #08110c; box-shadow: inset 0 0 14px rgb(0 0 0 / .85), 0 0 16px rgb(80 255 160 / .07); font-family: var(--nx-mono); font-size: 13.5px; letter-spacing: 0.01em; color: #6fcf9a; text-shadow: 0 0 7px rgb(110 255 170 / .4); overflow: hidden; }
+.nxrk-lcd::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .22) 2px 3px); pointer-events: none; }
+.nxrk-lcd b { font-weight: 500; color: #b6ffd6; } .nxrk-lcd .al b { color: #ffc35a; text-shadow: 0 0 7px rgb(255 190 80 / .5); }
+
+/* ผังหน้าตู้ — ตัวตู้จริง ราง 19 นิ้ว รูน็อต 3 รูต่อ U */
+@container (min-width: 980px) { .nxrk-lay { grid-template-columns: 390px minmax(0, 1fr); } }
+.nxrk-elev.nxrk-cabx { position: relative; padding: 32px 0 24px; gap: 2px 0; border-radius: 12px; border: 1px solid hsl(var(--rk-edge)); background: var(--rk-cabinet); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 28px 42px -24px rgb(0 0 0 / .85); }
+.nxrk-cabx::before { content: ""; position: absolute; top: 10px; left: 52px; right: 52px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(180deg, rgb(0 0 0 / .45) 0 2px, transparent 2px 5px); }
+.nxrk-cabx::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 8px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .4) 0 3px, transparent 3px 7px); }
+.nxrk-cabx .nxrk-un { justify-items: end; padding-right: 7px; color: hsl(var(--rk-chassis-ink-dim)); background: radial-gradient(circle at 9px 50%, hsl(var(--rk-jack-hole-2)) 2px, transparent 2.6px) 0 0 / 100% 33.34%, linear-gradient(90deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); }
+.nxrk-cabx .nxrk-un[aria-hidden] { justify-items: start; padding: 0 0 0 7px; background: radial-gradient(circle at calc(100% - 9px) 50%, hsl(var(--rk-jack-hole-2)) 2px, transparent 2.6px) 0 0 / 100% 33.34%, linear-gradient(270deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); }
+.nxrk .nxrk-cabx .nxrk-dv { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 3px 22px; border-radius: 3px; border: 1px solid hsl(var(--rk-edge) / .55); background: var(--rk-face); color: hsl(var(--rk-dev-ink)); box-shadow: 0 2px 4px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nxrk-cabx .nxrk-dv::before, .nxrk-cabx .nxrk-dv::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--rk-screw); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .45); }
+.nxrk-cabx .nxrk-dv::before { left: 6px; } .nxrk-cabx .nxrk-dv::after { right: 6px; }
+.nxrk .nxrk-cabx .nxrk-dv:hover { border-color: hsl(var(--rk-edge)); filter: brightness(1.08); }
+.nxrk .nxrk-cabx .nxrk-dv[aria-pressed="true"] { background: var(--rk-face); border-color: var(--nx-info); box-shadow: 0 0 0 2px var(--nx-info), 0 0 22px 2px hsl(var(--rk-led-ok) / .28), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nxrk-cabx .nxrk-dv .tx { min-width: 0; display: grid; }
+.nxrk-cabx .nxrk-dv .nm { color: hsl(var(--rk-dev-ink)); }
+.nxrk-cabx .nxrk-dv .id { color: hsl(var(--rk-dev-ink) / .82); }
+.nxrk-cabx .nxrk-dv.one .tx { grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.nxrk-deco { position: relative; display: block; width: 78px; height: 20px; border-radius: 2px; }
+.nxrk-dv:not(.one) .nxrk-deco { height: 46px; }
+.nxrk-deco::after { content: ""; position: absolute; right: 0; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: 0 0 2px hsl(var(--rk-led-ok)), 0 0 7px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-deco.sw { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 50% / 64px 9px no-repeat; }
+.nxrk-dv:not(.one) .nxrk-deco.sw { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 30% / 64px 9px no-repeat, repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 70% / 64px 9px no-repeat; }
+.nxrk-deco.srv { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1)) 0 15px, transparent 15px 18px) 0 0 / 66px 100% no-repeat; box-shadow: inset 0 0 0 0 transparent; }
+.nxrk-deco.nas { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1)) 0 9px, transparent 9px 11px) 0 0 / 66px 100% no-repeat; }
+.nxrk-deco.ups { background: linear-gradient(#0a130e, #0a130e) 0 50% / 42px 70% no-repeat, radial-gradient(circle at 56px 50%, hsl(var(--rk-jack-hole-1)) 4px, transparent 4.5px); }
+.nxrk-deco.ups::before { content: ""; position: absolute; left: 6px; top: 50%; width: 26px; height: 2px; background: #6fcf9a; box-shadow: 0 0 6px rgb(110 255 170 / .7); }
+.nxrk-deco.gen { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1) / .8) 0 2px, transparent 2px 6px) 0 50% / 64px 70% no-repeat; }
+.nxrk .nxrk-cabx .nxrk-eu { border-radius: 2px; border: 1px solid hsl(var(--rk-edge) / .4); background: var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .55); color: hsl(var(--rk-chassis-ink-dim)); }
+.nxrk .nxrk-cabx .nxrk-eu:hover, .nxrk .nxrk-cabx .nxrk-eu:focus-visible { border-color: var(--nx-info); background: var(--rk-pit); color: hsl(var(--rk-chassis-ink)); }
+.nxrk .nxrk-cabx .nxrk-band { margin-inline: 38px; border-radius: 2px; border: 1px solid hsl(var(--rk-edge) / .4); background: repeating-linear-gradient(135deg, rgb(0 0 0 / var(--rk-hatch)) 0 6px, transparent 6px 12px), var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .55); color: hsl(var(--rk-chassis-ink)); }
+.nxrk-cabx .nxrk-band span:last-child { color: hsl(var(--rk-chassis-ink-dim)); }
+@keyframes nxrk-slide { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+.fresh .nxrk-dv { animation: nxrk-slide .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+
+/* หน้าเครื่องสวิตช์ — ตัวเครื่อง 1U หูยึดแร็ค ช่อง RJ45 มีหน้าสัมผัสทอง · พอร์ตที่ใช้งานมีหัวสายเสียบอยู่ */
+.nxrk-pan { overflow-x: auto; padding: 4px 2px 16px; scrollbar-width: thin; }
+.nxrk-panhint { font-size: 13px; color: var(--nx-muted); }
+.nxrk-chas { --mx: 50%; position: relative; display: flex; width: max-content; min-width: 100%; align-items: stretch; overflow: hidden; border-radius: 5px; background: linear-gradient(180deg, hsl(var(--rk-chassis-4)), hsl(var(--rk-chassis-3)) 45%, hsl(var(--rk-chassis-2)) 60%, hsl(var(--rk-chassis-1))); box-shadow: 0 22px 34px -18px rgb(0 0 0 / .75), 0 0 0 1px hsl(var(--rk-edge) / .6); }
+.nxrk-chas::after { content: ""; position: absolute; inset: 0; background: radial-gradient(220px 120px at var(--mx) 0%, rgb(255 255 255 / .09), transparent 70%); pointer-events: none; }
+.nxrk-chas .ear { display: flex; flex: none; width: 46px; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 0; background: linear-gradient(180deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); border-inline: 1px solid hsl(var(--rk-edge) / .6); }
+.nxrk-chas .ear i { width: 14px; height: 14px; border-radius: 50%; background: var(--rk-screw); box-shadow: inset 0 1px 2px rgb(0 0 0 / .9), 0 1px 0 rgb(255 255 255 / .08); }
+.nxrk-chas .body { display: flex; flex: 1; align-items: center; gap: 18px; padding: 12px 18px; background: linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)) 55%, hsl(var(--rk-chassis-3))); }
+.nxrk-chas .nxrk-plate { max-width: 150px; gap: 5px; padding-right: 16px; border-right: 1px solid hsl(var(--rk-edge) / .25); align-self: center; }
+.nxrk-chas .nxrk-plate b { font-family: var(--font-geist), sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0.16em; color: hsl(var(--rk-chassis-ink)); }
+.nxrk-chas .nxrk-plate span { color: hsl(var(--rk-chassis-ink-dim)); font-family: var(--nx-mono); }
+.nxrk-chas .nxrk-plate em { display: flex; gap: 9px; margin-top: 2px; }
+.nxrk-chas .nxrk-plate em i { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: 0 0 2px hsl(var(--rk-led-ok)), 0 0 8px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-chas .nxrk-plate em i.off { background: hsl(var(--rk-led-off)); box-shadow: none; }
+.nxrk-chas .nxrk-plate em i.alm { background: hsl(var(--rk-led-warn)); box-shadow: 0 0 2px hsl(var(--rk-led-warn)), 0 0 8px hsl(var(--rk-led-warn) / var(--rk-glow-a)); animation: nxrk-blink 1.6s steps(1) infinite; }
+.nxrk-bank { display: flex; flex: none; gap: 12px; padding: 7px 10px; border-radius: 4px; background: var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .85); }
+.nxrk-chas .nxrk-grp { grid-template-columns: repeat(2, 46px); gap: 1px 4px; }
+.nxrk-chas .nxrk-sfp { gap: 5px; padding: 0; border: 0; }
+.nxrk-chas .grille { flex: 1; min-width: 44px; height: 46px; border-radius: 3px; background: repeating-linear-gradient(90deg, hsl(var(--rk-recess-1)) 0 2px, hsl(var(--rk-chassis-3)) 2px 6px); box-shadow: inset 0 1px 3px rgb(0 0 0 / .8); }
+.nxrk .nxrk-chas .nxrk-jk { --pl: var(--rk-led-off); --cable: var(--rk-cable-n); width: 46px; height: 60px; gap: 3px; border: 1px solid transparent; border-radius: 6px; color: hsl(var(--rk-chassis-ink-dim)); line-height: 14px; }
+.nxrk .nxrk-chas .nxrk-jk:hover { background: rgb(255 255 255 / .07); border-color: hsl(var(--rk-chassis-ink-dim)); color: hsl(var(--rk-chassis-ink)); }
+.nxrk .nxrk-chas .nxrk-jk[aria-pressed="true"] { background: rgb(255 255 255 / .1); border-color: var(--nx-info); outline: 0; box-shadow: 0 0 0 2px var(--nx-info), 0 0 16px hsl(var(--rk-led-ok) / .3); }
+.nxrk-chas .nxrk-jk.use { --pl: var(--rk-led-ok); color: hsl(var(--rk-chassis-ink)); }
+.nxrk-chas .nxrk-jk.bad { --pl: var(--rk-led-warn); color: hsl(var(--rk-led-warn)); }
+.nxrk-chas .nxrk-jk.m-access { --cable: var(--rk-cable-a); } .nxrk-chas .nxrk-jk.m-uplink, .nxrk-chas .nxrk-jk.m-trunk { --cable: var(--rk-cable-u); }
+.nxrk-jk .leds { display: flex; gap: 14px; }
+.nxrk-jk .leds i { width: 5px; height: 5px; border-radius: 1px; background: hsl(var(--rk-led-off)); }
+.nxrk-jk.use .leds i:first-child, .nxrk-jk.bad .leds i:first-child { background: hsl(var(--pl)); box-shadow: 0 0 2px hsl(var(--pl)), 0 0 7px hsl(var(--pl) / var(--rk-glow-a)); }
+.nxrk-jk.bad .leds i:first-child { animation: nxrk-blink 1.6s steps(1) infinite; }
+@keyframes nxrk-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+.nxrk-jk .hole { position: relative; display: block; width: 38px; height: 32px; background: linear-gradient(180deg, hsl(var(--rk-jack-hi)), hsl(var(--rk-jack-lo))); clip-path: polygon(0 0, 38px 0, 38px 23px, 24px 23px, 24px 32px, 14px 32px, 14px 23px, 0 23px); }
+.nxrk-jk .hole::before { content: ""; position: absolute; left: 3px; top: 3px; width: 32px; height: 26px; background: radial-gradient(120% 100% at 50% 0%, hsl(var(--rk-jack-hole-1)), hsl(var(--rk-jack-hole-2))); clip-path: polygon(0 0, 32px 0, 32px 18px, 21px 18px, 21px 26px, 11px 26px, 11px 18px, 0 18px); }
+.nxrk-jk .hole::after { content: ""; position: absolute; left: 10px; top: 5px; width: 18px; height: 7px; opacity: .85; background: repeating-linear-gradient(90deg, hsl(var(--rk-pin)) 0 1.4px, transparent 1.4px 2.6px); }
+.nxrk-jk.b .hole { transform: scaleY(-1); }
+/* หัวสายที่เสียบอยู่: ตัวหัวใส + ปลอกสีตามชนิดสาย */
+.nxrk-jk .plug { position: absolute; left: 5px; top: 5px; z-index: 1; width: 28px; height: 22px; clip-path: polygon(0 0, 28px 0, 28px 15px, 19px 15px, 19px 22px, 9px 22px, 9px 15px, 0 15px); background: linear-gradient(180deg, rgb(255 255 255 / .75) 0 26%, rgb(255 255 255 / .25) 26% 34%, transparent 34%), hsl(var(--cable)); box-shadow: inset 0 -3px 4px rgb(0 0 0 / .35); }
+.nxrk-jk.cage .hole { width: 50px; height: 30px; clip-path: none; border-radius: 2px; background: linear-gradient(180deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); box-shadow: inset 0 0 0 2px hsl(var(--rk-bezel-hi)); transform: none; }
+.nxrk-jk.cage .hole::before { left: 4px; top: 6px; width: 42px; height: 18px; clip-path: none; border-radius: 1px; background: var(--rk-pit); box-shadow: inset 0 2px 5px rgb(0 0 0 / .9); }
+.nxrk-jk.cage .hole::after { display: none; }
+.nxrk-jk.cage .plug { left: 6px; top: 8px; width: 38px; height: 14px; clip-path: none; border-radius: 1px; background: linear-gradient(90deg, transparent 0 62%, hsl(var(--cable)) 62% 100%), linear-gradient(180deg, hsl(var(--rk-dev-hi)), hsl(var(--rk-dev-lo))); }
+.nxrk .nxrk-chas .nxrk-jk.cage { width: 58px; }
+@container (max-width: 700px) { .nxrk-chas .ear, .nxrk-chas .grille { display: none; } .nxrk-chas .body { gap: 12px; padding-inline: 12px; } }
+
+/* เส้นทางสาย — พอร์ตสวิตช์ → Wall Jack → เครื่องปลายทาง */
+.nxrk-trace { --cable: var(--rk-cable-n); display: flex; align-items: center; gap: 0; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxrk-trace.m-access { --cable: var(--rk-cable-a); } .nxrk-trace.m-uplink, .nxrk-trace.m-trunk { --cable: var(--rk-cable-u); }
+.nxrk-nd { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; min-width: 0; max-width: 32%; }
+.nxrk-nd svg { grid-row: 1 / span 2; width: 38px; height: 38px; fill: none; stroke: var(--nx-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.nxrk-nd svg .f { fill: hsl(var(--cable)); stroke: none; }
+.nxrk-nd b { font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrk-nd small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrk-nd.na b { color: var(--nx-muted); font-weight: 400; } .nxrk-nd.na svg { stroke: var(--nx-muted); stroke-dasharray: 3 3; }
+.nxrk-wire { flex: 1 1 40px; min-width: 28px; height: 7px; margin: 0 12px; border-radius: 4px; background: linear-gradient(180deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--cable)); box-shadow: 0 2px 4px rgb(0 0 0 / .4); transform-origin: left center; animation: nxrk-wire .55s cubic-bezier(.2, .8, .2, 1) both; }
+.nxrk-wire + .nxrk-nd + .nxrk-wire { animation-delay: .25s; }
+.nxrk-wire.na { height: 0; border-top: 2px dashed var(--nx-line-hi); background: none; box-shadow: none; border-radius: 0; }
+@keyframes nxrk-wire { from { transform: scaleX(0); opacity: .3; } to { transform: none; opacity: 1; } }
+@container (max-width: 760px) {
+  .nxrk-trace { flex-direction: column; align-items: flex-start; }
+  .nxrk-nd { max-width: 100%; }
+  .nxrk-wire { flex: none; width: 7px; height: 26px; min-width: 0; margin: 6px 0 6px 15px; transform-origin: center top; background: linear-gradient(90deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--cable)); }
+  .nxrk-wire.na { width: 0; height: 26px; border-top: 0; border-left: 2px dashed var(--nx-line-hi); }
+  @keyframes nxrk-wire { from { transform: scaleY(0); opacity: .3; } to { transform: none; opacity: 1; } }
+}
+.nxrk-cablelg { display: inline-flex; align-items: center; gap: 8px; }
+.nxrk-cablelg i { width: 22px; height: 6px; border-radius: 3px; background: linear-gradient(180deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--c)); }
+
+/*__RACK_END__*/
+</style>
+
+<div class="mk-bar">
+  <p><b>ตู้ Rack แบบ B “ห้องเซิร์ฟเวอร์”</b> — ข้อมูลจริงจากระบบ ณ 8 ต.ค. 2569 (มีตู้เดียว) สลับเป็น “ตัวอย่าง” เพื่อดูตอนมีหลายตู้ · ปุ่มทางขวาใช้ดูสภาพต่าง ๆ ของ mockup เท่านั้น ไม่อยู่ในหน้าจริง · หน้าต่างเพิ่ม/แก้ไขใช้ของเดิม mockup แสดงเป็นข้อความแทน</p>
+  <div class="mk-ctl">
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    <div class="nx-seg" role="group" aria-label="ความกว้าง"><button type="button" id="w-full" aria-pressed="true">เต็มจอ</button><button type="button" id="w-app" aria-pressed="false">ในกรอบแอป</button></div>
+    <div class="nx-seg" role="group" aria-label="ข้อมูล"><button type="button" data-d="real" aria-pressed="true">ข้อมูลจริง</button><button type="button" data-d="sample" aria-pressed="false">ตัวอย่าง</button><button type="button" data-d="none" aria-pressed="false">ไม่มีตู้</button></div>
+    <div class="nx-seg" role="group" aria-label="หน้า"><button type="button" data-s="list" aria-pressed="true">รายการตู้</button><button type="button" data-s="rack" aria-pressed="false">ในตู้</button></div>
+  </div>
+</div>
+
+<div class="nasx mk-wrap nxrk-mat" id="frame">
+  <!-- ═══ /network/racks ═══ -->
+  <div class="nxrk" id="scr-list">
+    <div class="nxrk-pg nx-enter">
+      <div class="nxrk-head">
+        <h2>ตู้ Rack <span id="l-count"></span></h2>
+        <div class="nxrk-tools">
+          <select class="nxrk-in" id="l-site" aria-label="กรองตามสาขา"></select>
+          <button type="button" class="nxrk-btn" id="l-add">+ เพิ่มตู้ Rack</button>
+        </div>
+      </div>
+      <div class="nxrk-room" id="l-racks"></div>
+
+      <div class="nxrk-head" id="l-traceh">
+        <h2>ตามสาย <span>พอร์ตที่บันทึกไว้ทุกตู้ — กดแถวเพื่อเปิดพอร์ตนั้นในตู้</span></h2>
+      </div>
+      <div class="nxrk-strip" id="l-strip" role="group" aria-label="กรองพอร์ตตามสถานะ"></div>
+      <div class="nxrk-box" id="l-trace">
+        <div class="nxrk-head nxrk-bh">
+          <h2>พอร์ต <span id="l-tn"></span></h2>
+          <div class="nxrk-tools wide"><input class="nxrk-in nxrk-search" id="l-q" type="search" placeholder="ค้น Wall Jack, ห้อง, เครื่องปลายทาง, ป้ายพอร์ต" aria-label="ค้นหาพอร์ต"></div>
+        </div>
+        <div class="nxrk-scroll"><table class="nxrk-tbl"><thead id="l-th"></thead><tbody id="l-tb"></tbody></table></div>
+        <div id="l-tnone" class="nxrk-none" hidden></div>
+        <div class="nxrk-pgr" id="l-pg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ /network/racks/[rackId] ═══ -->
+  <div class="nxrk" id="scr-rack" hidden>
+    <div class="nxrk-pg nx-enter">
+      <div class="nxrk-title">
+        <button type="button" class="nx-chip" id="r-back">‹ ตู้ Rack ทั้งหมด</button>
+        <div class="t"><b id="r-name"></b><span id="r-sub"></span></div>
+        <div class="nxrk-lcd" id="r-lcd" role="status" aria-label="สถานะของตู้"></div>
+        <div class="nxrk-tools"><button type="button" class="nx-chip" id="r-edit">แก้ไขตู้</button></div>
+      </div>
+      <div class="nxrk-lay">
+        <aside class="nxrk-side" aria-labelledby="r-eh">
+          <div class="nxrk-head"><h2 id="r-eh">ผังหน้าตู้ <span id="r-ec"></span></h2><button type="button" class="nx-chip" id="r-add">+ เพิ่มอุปกรณ์เข้าตู้</button></div>
+          <div class="nxrk-elev nxrk-cabx" id="r-elev"></div>
+        </aside>
+        <div class="nxrk-main" id="r-main"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ไม่มีตู้ -->
+  <div class="nxrk" id="scr-none" hidden>
+    <div class="nxrk-box nxrk-empty">
+      <b>ยังไม่มีตู้ Rack</b>
+      <p>เพิ่มตู้ Rack แล้ววางอุปกรณ์ (สวิตช์ / เซิร์ฟเวอร์) ลงตามตำแหน่ง U จริง จากนั้นบันทึกว่าพอร์ตไหนต่อไปห้องไหน</p>
+      <button type="button" class="nxrk-btn" id="n-add">+ เพิ่มตู้ Rack</button>
+    </div>
+  </div>
+</div>
+<div class="mk-toast nasx" id="toast" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ST = { use: "ใช้งานอยู่", empty: "ว่าง", bad: "เสีย/มีปัญหา" };
+const MODE = { access: "Access", trunk: "Trunk", uplink: "Uplink", other: "อื่นๆ" };
+const PRESETS = [{ t: 24, s: 0, l: "24 พอร์ต" }, { t: 28, s: 4, l: "24 + 4 SFP" }, { t: 48, s: 0, l: "48 พอร์ต" }, { t: 52, s: 4, l: "48 + 4 SFP" }];
+const RJ = '<svg viewBox="0 0 30 21" aria-hidden="true"><path d="M1 1h28v13h-8v6H9v-6H1z"/></svg>';
+const SF = '<svg viewBox="0 0 30 21" aria-hidden="true"><rect x="1" y="4" width="28" height="13" rx="2"/></svg>';
+
+/* ข้อมูลจริง (Rack + RackDevice + NetworkPort ณ 8 ต.ค. 2569) */
+const REAL = [{ id: 1, name: "Rack ชั้น 3 ห้อง server IT", site: "อาคาร 115", loc: null, totalU: 10, devs: [
+  { id: 1, asset: "13010", name: "Rujie RG-NBS3100-8GT2SFP-P-V2", kind: "อุปกรณ์เครือข่าย", u: 6, h: 2, ports: [
+    { n: 1, st: "use", mode: "access", vlan: "1", label: "PC-40-01", jack: "โต๊ะพี่ไอซ์", room: "แผนกการตลาด", dev: "14001001 · PC-40-01" },
+  ] },
+] }];
+
+/* ข้อมูลตัวอย่าง (สมมุติ) — ไว้ดูหน้าตาตอนมีหลายตู้ หลายอุปกรณ์ และมีพอร์ตเสีย */
+const rooms = ["ห้องตรวจ 1", "ห้องตรวจ 2", "ห้องตรวจ 3", "เคาน์เตอร์เวชระเบียน", "ห้องยา", "การเงิน", "Nurse Station ชั้น 2", "ห้องประชุม", "ห้อง IT", "กายภาพบำบัด"];
+function gen(prefix, n, bad, uplinks) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    const up = uplinks.includes(i);
+    out.push({ n: i, st: bad.includes(i) ? "bad" : "use", mode: up ? "uplink" : i % 9 === 0 ? "trunk" : "access", vlan: up ? "1,10,20" : i % 9 === 0 ? "10,20" : i % 2 ? "10" : "20",
+      label: up ? "Uplink" : null, jack: up ? null : `${prefix}-${String(i).padStart(2, "0")}`, room: up ? "ห้อง Server" : rooms[i % rooms.length],
+      dev: up ? "13001 · Firewall" : i % 3 ? `1400${String(1000 + i * 7).slice(1)}${i % 10} · PC-${String(10 + (i % 8) * 10)}-${String(i).padStart(2, "0")}` : null, notes: bad.includes(i) ? "ไฟไม่ติด รอเปลี่ยนสาย" : null });
+  }
+  return out;
+}
+const SAMPLE = [
+  { id: 101, name: "Rack A ห้อง Server (ตัวอย่าง)", site: "อาคาร 115", loc: "ชั้น 3 ห้อง Server", totalU: 42, devs: [
+    { id: 11, asset: "13001", name: "Firewall FortiGate 100F", kind: "อุปกรณ์เครือข่าย", u: 41, h: 1, ports: gen("FW", 4, [], [1, 2]) },
+    { id: 12, asset: "13002", name: "Core Switch RG-NBS3100-48GT4SFP", kind: "อุปกรณ์เครือข่าย", u: 39, h: 1, preset: 52, ports: gen("A3", 41, [17, 33], [49]).concat([{ n: 49, st: "use", mode: "uplink", vlan: "1,10,20", label: "Uplink ไปอาคาร 123", room: "ห้อง Server", dev: "13004 · Switch POE" }]) },
+    { id: 13, asset: "13004", name: "Switch POE ชั้น 3", kind: "อุปกรณ์เครือข่าย", u: 37, h: 1, preset: 28, ports: gen("P3", 18, [5], [18]) },
+    { id: 14, asset: "11001", name: "SV-HIS-01", kind: "คอมพิวเตอร์ (Server)", u: 20, h: 2, ports: [] },
+    { id: 15, asset: "13020", name: "NAS Synology RS1221+", kind: "อุปกรณ์เครือข่าย", u: 17, h: 2, ports: [] },
+    { id: 16, asset: "15003", name: "UPS APC SRT 3000", kind: "เครื่องสำรองไฟ", u: 1, h: 2, ports: [] },
+  ] },
+  { id: 102, name: "Rack ชั้น 1 เวชระเบียน (ตัวอย่าง)", site: "อาคาร 123", loc: "ชั้น 1 หลังเคาน์เตอร์", totalU: 12, devs: [
+    { id: 21, asset: "13006", name: "Switch RG-ES224GC", kind: "อุปกรณ์เครือข่าย", u: 10, h: 1, ports: gen("B1", 14, [], [24]) },
+  ] },
+  { id: 103, name: "Rack คลินิกลาดกระบัง (ตัวอย่าง)", site: "คลินิกลาดกระบัง", loc: null, totalU: 9, devs: [] },
+];
+const S = { data: "real", screen: "list", rackId: 1, devId: null, port: null, editing: false, pf: "all", pq: "", ppage: 0, psort: ["n", 1], tf: "all", tq: "", tsort: ["rack", 1], tpage: 0, site: "", open: new Set(), menu: null };
+const racks = () => (S.data === "real" ? REAL : S.data === "sample" ? SAMPLE : []);
+const cnt = (ps) => ({ use: ps.filter((p) => p.st === "use").length, bad: ps.filter((p) => p.st === "bad").length });
+const usedU = (r) => r.devs.reduce((n, d) => n + d.h, 0);
+const where = (r) => r.site + (r.loc ? " · " + r.loc : "");
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
+const tag = (st) => `<span class="nxrk-tag ${st === "bad" ? "bad" : ""}"><i class="nxrk-sw ${st}"></i>${ST[st]}</span>`;
+const modeTag = (p) => (p.mode ? `<span class="nxrk-mode">${MODE[p.mode]}${p.vlan ? " · VLAN " + esc(p.vlan) : ""}</span>` : p.vlan ? "VLAN " + esc(p.vlan) : "");
+function sortBtn(key, label, cur) { const on = cur[0] === key; return `<th${on ? ` aria-sort="${cur[1] > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-k="${key}">${label}</button></th>`; }
+const cmp = (a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "th", { numeric: true }));
+
+/* ───── หน้ารายการตู้ ───── */
+function renderList() {
+  const all = racks();
+  const sites = [...new Set(all.map((r) => r.site))];
+  $("l-site").innerHTML = `<option value="">ทุกสาขา</option>` + sites.map((s) => `<option${S.site === s ? " selected" : ""}>${esc(s)}</option>`).join("");
+  const rs = all.filter((r) => !S.site || r.site === S.site);
+  $("l-count").textContent = `${rs.length} ตู้ · ${rs.reduce((n, r) => n + r.devs.length, 0)} อุปกรณ์`;
+  const devKind = (d) => (/ups/i.test(d.name) ? "ups" : /nas/i.test(d.name) ? "nas" : /^sv-|server/i.test(d.name + d.kind) ? "srv" : /switch|nbs|forti|firewall|router/i.test(d.name) ? "sw" : "gen");
+  $("l-racks").innerHTML = rs.length ? `<div class="nxrk-tray" aria-hidden="true"></div><div class="nxrk-aisle">` + rs.map((r) => {
+    const ps = r.devs.flatMap((d) => d.ports), c = cnt(ps), u = usedU(r), h = Math.min(430, Math.max(220, r.totalU * 11));
+    const led = !ps.length ? "" : c.bad / ps.length > 0.15 ? "err" : c.bad ? "warn" : "ok";
+    return `<div class="nxrk-bay">
+      <div class="nxrk-cab ${led}" style="height:${h}px" aria-hidden="true"><span class="cord"></span><span class="vent"></span><span class="led"></span>
+        <div class="slots">${r.devs.map((d) => `<i class="${devKind(d)}" style="bottom:${((d.u - 1) / r.totalU) * 100}%;height:max(6px, calc(${(d.h / r.totalU) * 100}% - 1px))"></i>`).join("")}</div>
+        <span class="door"></span><span class="plate">${r.totalU}U</span></div>
+      <div class="nxrk-spec">
+        <div class="hd"><a class="go" href="#" data-rack="${r.id}">${esc(r.name)}</a>
+          <div class="nxrk-menu"><button type="button" class="nxrk-ic" data-menu="${r.id}" aria-haspopup="menu" aria-expanded="${S.menu === r.id}" aria-label="จัดการตู้ ${esc(r.name)}">⋯</button>
+          ${S.menu === r.id ? `<div class="nxrk-pop" role="menu"><button type="button" role="menuitem" data-act="แก้ไขตู้ ${esc(r.name)}">แก้ไขตู้</button><button type="button" role="menuitem" class="danger" data-act="ลบตู้ ${esc(r.name)}${r.devs.length ? ` — อุปกรณ์ ${r.devs.length} ชิ้นจะถูกถอดออกจากตู้` : ""}">ลบตู้</button></div>` : ""}</div></div>
+        <span class="w">${esc(where(r))}</span>
+        <dl><dt>พื้นที่ U</dt><dd>ใช้ <b>${u}</b> / ${r.totalU}U</dd><dt>อุปกรณ์</dt><dd><b>${r.devs.length}</b> ชิ้น</dd>
+          <dt>พอร์ต</dt>${ps.length ? `<dd>ใช้งานอยู่ <b>${c.use}</b></dd>${c.bad ? `<dt>ต้องตรวจ</dt><dd class="bad">เสีย/มีปัญหา ${c.bad} พอร์ต</dd>` : ""}` : `<dd>ยังไม่ได้บันทึก</dd>`}</dl>
+      </div></div>`;
+  }).join("") + `</div><div class="nxrk-floor" aria-hidden="true"></div>` : `<div class="nxrk-none" style="border-top:0;padding-bottom:46px">ไม่มีตู้ในสาขานี้</div>`;
+
+
+  /* ตามสาย */
+  let rows = rs.flatMap((r) => r.devs.flatMap((d) => d.ports.map((p) => ({ ...p, rack: r.name, rackId: r.id, devId: d.id, sw: d.asset + " · " + d.name }))));
+  const c = cnt(rows);
+  $("l-strip").innerHTML = [["all", "บันทึกไว้ทั้งหมด", rows.length, ""], ["use", "ใช้งานอยู่", c.use, "use"], ["bad", "เสีย/มีปัญหา", c.bad, "bad"]]
+    .map(([k, l, v, sw]) => `<button type="button" data-tf="${k}" aria-pressed="${S.tf === k}"><span class="l">${sw ? `<i class="nxrk-sw ${sw}"></i>` : ""}${l}</span><span class="v ${k === "bad" && v ? "bad" : ""}">${v}</span></button>`).join("");
+  if (S.tf !== "all") rows = rows.filter((p) => p.st === S.tf);
+  const q = S.tq.trim().toLowerCase();
+  if (q) rows = rows.filter((p) => [p.jack, p.room, p.dev, p.label, p.rack, p.sw, p.vlan].some((v) => v && String(v).toLowerCase().includes(q)));
+  const [k, dir] = S.tsort;
+  rows.sort((a, b) => (cmp(a[k], b[k]) || cmp(a.rack, b.rack) || cmp(a.sw, b.sw) || a.n - b.n) * dir);
+  $("l-tn").textContent = `${rows.length} พอร์ต`;
+  $("l-th").innerHTML = `<tr>${sortBtn("rack", "ตู้ / สวิตช์", S.tsort)}${sortBtn("n", "พอร์ต", S.tsort)}${sortBtn("jack", "Wall Jack", S.tsort)}${sortBtn("room", "ห้อง / สถานที่", S.tsort)}${sortBtn("dev", "เครื่องปลายทาง", S.tsort)}${sortBtn("vlan", "โหมด / VLAN", S.tsort)}${sortBtn("st", "สถานะ", S.tsort)}</tr>`;
+  const per = 25, pages = Math.max(1, Math.ceil(rows.length / per));
+  S.tpage = Math.min(S.tpage, pages - 1);
+  const pageRows = rows.slice(S.tpage * per, S.tpage * per + per);
+  $("l-tb").innerHTML = pageRows.map((p) => `<tr class="row" data-rack="${p.rackId}" data-dev="${p.devId}" data-port="${p.n}" tabindex="0">
+    <td class="c-main c-hide">${esc(p.rack)}<small>${esc(p.sw)}</small></td>
+    <td class="c-n">พอร์ต ${p.n}${p.label ? ` <span style="font-family:var(--font-geist),var(--font-noto-thai),sans-serif;color:var(--nx-muted);margin-left:8px">${esc(p.label)}</span>` : ""}</td>
+    <td class="c-main">${esc(p.jack || "—")}</td><td class="c-hide">${esc(p.room || "—")}</td><td class="c-hide">${esc(p.dev || "—")}</td><td class="c-md c-hide">${modeTag(p) || "—"}</td>
+    <td class="c-st">${tag(p.st)}</td>
+    <td class="c-meta">${[p.room, p.dev, p.rack].filter(Boolean).map(esc).join(" · ")}</td></tr>`).join("");
+  $("l-tnone").hidden = pageRows.length > 0;
+  $("l-tnone").textContent = q || S.tf !== "all" ? "ไม่พบพอร์ตที่ตรงกับตัวกรอง" : "ยังไม่มีพอร์ตที่บันทึกไว้ — เปิดตู้แล้วกดพอร์ตบนหน้าเครื่องเพื่อบันทึกว่าสายไปไหน";
+  $("l-pg").hidden = rows.length <= per;
+  $("l-pg").innerHTML = `<span>${S.tpage * per + 1}–${Math.min(rows.length, S.tpage * per + per)} จาก ${rows.length}</span><div><button type="button" class="nx-chip" data-pg="-1"${S.tpage === 0 ? " disabled" : ""}>ก่อนหน้า</button><button type="button" class="nx-chip" data-pg="1"${S.tpage >= pages - 1 ? " disabled" : ""}>ถัดไป</button></div>`;
+}
+
+/* ───── หน้าในตู้ ───── */
+const devKind2 = (d) => (/ups/i.test(d.name) ? "ups" : /nas/i.test(d.name) ? "nas" : /^sv-|server/i.test(d.name + d.kind) ? "srv" : /switch|nbs|forti|firewall|router/i.test(d.name) ? "sw" : "gen");
+function elevation(r) {
+  const top = new Map(r.devs.map((d) => [d.u + d.h - 1, d]));
+  const occ = new Set(); r.devs.forEach((d) => { for (let u = d.u; u < d.u + d.h; u++) occ.add(u); });
+  const collapse = r.totalU > 16;
+  let html = "", row = 1, i = 0;
+  const un = (u, rw) => `<span class="nxrk-un" style="grid-row:${rw};grid-column:1">${u}</span><span class="nxrk-un" style="grid-row:${rw};grid-column:3" aria-hidden="true">${u}</span>`;
+  for (let u = r.totalU; u >= 1;) {
+    const d = top.get(u);
+    if (d) {
+      for (let k = 0; k < d.h; k++) html += un(u - k, row + k);
+      html += `<button type="button" class="nxrk-dv${d.h === 1 ? " one" : ""}" draggable="true" style="grid-row:${row} / span ${d.h};grid-column:2;--i:${i++}" data-dev="${d.id}" aria-pressed="${S.devId === d.id}" aria-label="${esc(d.asset + " " + d.name)} ตำแหน่ง U${d.u}${d.h > 1 ? "–U" + (d.u + d.h - 1) : ""}">
+        <span class="tx">${d.h === 1 ? `<span class="id">${esc(d.asset)}</span><span class="nm">${esc(d.name)}</span>` : `<span class="nm">${esc(d.name)}</span><span class="id">${esc(d.asset)} · ${d.h}U</span>`}</span><span class="nxrk-deco ${devKind2(d)}" aria-hidden="true"></span></button>`;
+      row += d.h; u -= d.h; continue;
+    }
+    let end = u; while (end - 1 >= 1 && !occ.has(end - 1)) end--;
+    const len = u - end + 1;
+    if (collapse && len > 3 && !S.open.has(u)) {
+      html += `<button type="button" class="nxrk-band" style="grid-row:${row}" data-open="${u}" aria-label="U${end} ถึง U${u} ว่าง ${len}U กดเพื่อกางทีละ U"><span class="nxrk-mono">U${u}–U${end}</span><span>ว่าง ${len}U · กดเพื่อกาง</span></button>`;
+      row += 1;
+    } else {
+      for (let x = u; x >= end; x--) { html += un(x, row) + `<button type="button" class="nxrk-eu" style="grid-row:${row};grid-column:2" data-addu="${x}" aria-label="วางอุปกรณ์ที่ U${x}">ว่าง</button>`; row += 1; }
+    }
+    u = end - 1;
+  }
+  return html;
+}
+function faceplate(d, preset) {
+  const by = new Map(d.ports.map((p) => [p.n, p]));
+  const cells = Array.from({ length: preset.t }, (_, i) => by.get(i + 1) ?? { n: i + 1, st: "empty" });
+  const gig = cells.slice(0, preset.t - preset.s), sfp = cells.slice(preset.t - preset.s);
+  const jk = (p, bottom, isSfp) => {
+    const dim = S.pf !== "all" && p.st !== S.pf;
+    const num = `<span>${p.n}${p.st === "bad" ? "!" : ""}</span>`, leds = `<span class="leds" aria-hidden="true"><i></i><i></i></span>`;
+    const hole = `<span class="hole" aria-hidden="true">${p.st !== "empty" ? `<span class="plug"></span>` : ""}</span>`;
+    const title = `${isSfp ? "SFP" : "พอร์ต"} ${p.n}${p.jack ? ": " + p.jack : ""}${p.room ? ` (${p.room})` : ""} — ${ST[p.st]}`;
+    return `<button type="button" draggable="true" class="nxrk-jk ${p.st}${p.mode ? " m-" + p.mode : ""}${isSfp ? " cage" : ""}${bottom && !isSfp ? " b" : ""}${dim ? " dim" : ""}" data-port="${p.n}" aria-pressed="${S.port === p.n}" title="${esc(title)}" aria-label="${esc(title)}">${bottom && !isSfp ? num + hole + leds : leds + hole + num}</button>`;
+  };
+  const bad = cells.some((p) => p.st === "bad");
+  let html = `<span class="ear" aria-hidden="true"><i></i><i></i></span><div class="body"><div class="nxrk-plate" aria-hidden="true"><b>SEMED</b><span>${esc(d.asset)}</span><em><i></i><i></i><i class="${bad ? "alm" : "off"}"></i></em></div><div class="nxrk-bank">`;
+  for (let i = 0; i < gig.length; i += 4) { const g = gig.slice(i, i + 4); html += `<div class="nxrk-grp">${jk(g[0])}${g[2] ? jk(g[2]) : "<span></span>"}${g[1] ? jk(g[1], true) : ""}${g[3] ? jk(g[3], true) : ""}</div>`; }
+  html += `</div>`;
+  if (sfp.length) html += `<div class="nxrk-bank"><div class="nxrk-sfp" role="group" aria-label="SFP ${sfp[0].n}–${sfp[sfp.length - 1].n}">${sfp.map((p) => jk(p, false, true)).join("")}</div></div>`;
+  html += `<span class="grille" aria-hidden="true"></span></div><span class="ear" aria-hidden="true"><i></i><i></i></span>`;
+  return { html, cells, gigN: gig.length };
+}
+const ICO = {
+  port: '<svg viewBox="0 0 38 38" aria-hidden="true"><rect x="4" y="7" width="30" height="24" rx="3"/><path d="M10 12h18v9h-5v5h-8v-5h-5z"/></svg>',
+  wall: '<svg viewBox="0 0 38 38" aria-hidden="true"><rect x="8" y="3" width="22" height="32" rx="3"/><path d="M13 13h12v7h-3.5v3.5h-5V20H13z"/><circle cx="19" cy="7.5" r="1"/><circle cx="19" cy="30.5" r="1"/></svg>',
+  dev: '<svg viewBox="0 0 38 38" aria-hidden="true"><rect x="4" y="6" width="30" height="20" rx="2.5"/><path d="M14 32h10M19 26v6"/><rect class="f" x="8" y="10" width="22" height="12" rx="1"/></svg>',
+};
+function traceHtml(sel, d) {
+  const on = sel.st !== "empty";
+  const nd = (ico, main, sub, na) => `<div class="nxrk-nd${na ? " na" : ""}">${ICO[ico]}<b>${esc(main)}</b><small>${esc(sub)}</small></div>`;
+  const wire = (ok) => `<span class="nxrk-wire${ok ? "" : " na"}" aria-hidden="true"></span>`;
+  const label = `เส้นทางสาย: พอร์ต ${sel.n} ของ ${d.asset} ไป ${sel.jack || "Wall Jack ยังไม่ได้บันทึก"} ไป ${sel.dev || "เครื่องปลายทางยังไม่ได้บันทึก"}`;
+  return `<div class="nxrk-trace${sel.mode ? " m-" + sel.mode : ""}" role="group" aria-label="${esc(label)}">
+    ${nd("port", "พอร์ต " + sel.n, d.asset + " · " + d.name)}${wire(on && sel.jack)}
+    ${nd("wall", sel.jack || "ยังไม่ได้บันทึก Wall Jack", sel.room ? "Wall Jack · " + sel.room : "Wall Jack", !sel.jack)}${wire(on && sel.dev)}
+    ${nd("dev", sel.dev || "ยังไม่ได้บันทึกเครื่องปลายทาง", "เครื่องปลายทาง", !sel.dev)}</div>`;
+}
+
+function renderRack() {
+  const r = racks().find((x) => x.id === S.rackId) ?? racks()[0];
+  if (!r) return;
+  S.rackId = r.id;
+  if (!r.devs.some((d) => d.id === S.devId)) { S.devId = [...r.devs].sort((a, b) => b.u - a.u)[0]?.id ?? null; S.port = null; }
+  const u = usedU(r);
+  $("r-name").textContent = r.name;
+  $("r-sub").textContent = `${where(r)} · ${r.totalU}U · ใช้ ${u}U ว่าง ${r.totalU - u}U`;
+  $("r-ec").textContent = `${r.devs.length} อุปกรณ์`;
+  { const all = r.devs.flatMap((x) => x.ports), cc = cnt(all), z = (n) => String(n).padStart(2, "0");
+    $("r-lcd").innerHTML = `<span>ใช้ <b>${z(u)}/${z(r.totalU)}U</b></span><span>อุปกรณ์ <b>${z(r.devs.length)}</b></span><span>พอร์ตใช้งาน <b>${z(cc.use)}</b></span><span class="${cc.bad ? "al" : ""}">เสีย <b>${z(cc.bad)}</b></span>`; }
+  $("r-elev").innerHTML = elevation(r);
+  const d = r.devs.find((x) => x.id === S.devId);
+  if (!d) { $("r-main").innerHTML = `<div class="nxrk-box nxrk-empty"><b>ยังไม่มีอุปกรณ์ในตู้นี้</b><p>เพิ่มอุปกรณ์ (สวิตช์ / เซิร์ฟเวอร์) ลงในตู้ก่อน แล้วกดเลือกจากผังหน้าตู้เพื่อดูและบันทึกผังพอร์ต</p><button type="button" class="nxrk-btn" data-act="เพิ่มอุปกรณ์เข้าตู้">+ เพิ่มอุปกรณ์เข้าตู้</button></div>`; return; }
+  const maxN = d.ports.reduce((m, p) => Math.max(m, p.n), 0);
+  const preset = PRESETS.find((p) => p.t === d.preset) ?? PRESETS.find((p) => p.t >= Math.max(24, maxN)) ?? PRESETS[3];
+  d.preset = preset.t;
+  const fp = faceplate(d, preset), c = cnt(fp.cells), empty = fp.cells.length - c.use - c.bad;
+  const sel = S.port != null ? fp.cells.find((p) => p.n === S.port) : null;
+  const kind = sel ? (fp.cells.indexOf(sel) >= fp.gigN ? "SFP" : "Gigabit RJ45") : "";
+  const fact = (k, v) => `<div><dt>${k}</dt><dd class="${v ? "" : "na"}">${v || "—"}</dd></div>`;
+  let selHtml = `<p class="hint">กดพอร์ตบนหน้าเครื่อง หรือแถวในตาราง เพื่อดูว่าสายเส้นนั้นไปไหน</p>`;
+  if (sel && !S.editing) selHtml = `<div class="top"><div class="p"><b>พอร์ต ${sel.n}</b><span>${kind}</span>${tag(sel.st)}</div><div class="nxrk-tools"><button type="button" class="nx-chip" data-edit="1">แก้ไขพอร์ตนี้</button><button type="button" class="nxrk-ic" data-unsel="1" aria-label="ปิดข้อมูลพอร์ต ${sel.n}">✕</button></div></div>
+    ${traceHtml(sel, d)}
+    <dl class="nxrk-facts">${fact("ห้อง / สถานที่", esc(sel.room))}${fact("โหมด / VLAN", modeTag(sel))}${fact("ป้ายกำกับพอร์ต", esc(sel.label))}${fact("หมายเหตุ", esc(sel.notes))}</dl>`;
+  if (sel && S.editing) selHtml = `<div class="top"><div class="p"><b>แก้ไขพอร์ต ${sel.n}</b><span>${kind}</span></div></div>
+    <form class="nxrk-form" id="pf">
+      <label>Wall Jack <input class="nxrk-in" value="${esc(sel.jack)}" placeholder="เช่น ห้องตรวจ 3"></label>
+      <label>ห้อง / สถานที่ <input class="nxrk-in" value="${esc(sel.room)}" placeholder="เลือก/พิมพ์ห้อง"></label>
+      <label>สถานะ <select class="nxrk-in"><option${sel.st === "empty" ? " selected" : ""}>ว่าง</option><option${sel.st === "use" ? " selected" : ""}>ใช้งานอยู่</option><option${sel.st === "bad" ? " selected" : ""}>เสีย/มีปัญหา</option></select></label>
+      <label>เครื่องปลายทาง <input class="nxrk-in" value="${esc(sel.dev)}" placeholder="ค้น Asset ID, ชื่อ, สถานที่, แผนก"></label>
+      <label>โหมดพอร์ต <select class="nxrk-in"><option>ไม่ระบุ</option>${Object.entries(MODE).map(([k, v]) => `<option${sel.mode === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>VLAN ID <input class="nxrk-in" value="${esc(sel.vlan)}" placeholder="เช่น 20"></label>
+      <label>ป้ายกำกับพอร์ต <input class="nxrk-in" value="${esc(sel.label)}"></label>
+      <label>หมายเหตุ <input class="nxrk-in" value="${esc(sel.notes)}"></label>
+      <div class="act"><button type="button" class="nx-chip" data-edit="0">ยกเลิก</button><button type="submit" class="nxrk-btn">บันทึกพอร์ต ${sel.n}</button></div>
+    </form>`;
+
+  /* ตารางพอร์ต — เรียงตามเลขพอร์ตและไม่ได้ค้นหา = ทั้งเครื่อง ช่วงที่ยังไม่บันทึกยุบเป็นแถวเดียว */
+  const q = S.pq.trim().toLowerCase(), [k, dir] = S.psort;
+  const recorded = (p) => p.st !== "empty" || p.jack || p.room || p.dev || p.label;
+  let list = fp.cells.filter((p) => S.pf === "all" || p.st === S.pf);
+  const full = !q && k === "n" && dir > 0;
+  let body = "", items = [];
+  const rowHtml = (p) => `<tr class="row${S.port === p.n ? " hl" : ""}" data-port="${p.n}" tabindex="0"><td class="c-n">${p.n}</td><td class="c-hide">${esc(p.label || "—")}</td><td class="c-main">${esc(p.jack || "—")}</td><td class="c-hide">${esc(p.room || "—")}</td><td class="c-hide">${esc(p.dev || "—")}</td><td class="c-md c-hide">${modeTag(p) || "—"}</td><td class="c-st">${tag(p.st)}</td><td class="c-meta">${[p.room, p.dev].filter(Boolean).map(esc).join(" · ")}</td></tr>`;
+  if (full) {
+    for (let i = 0; i < list.length;) {
+      if (recorded(list[i])) { items.push(rowHtml(list[i])); i++; continue; }
+      let j = i; while (j + 1 < list.length && !recorded(list[j + 1]) && list[j + 1].n === list[j].n + 1) j++;
+      const a = list[i].n, b = list[j].n;
+      items.push(`<tr class="gap"><td class="c-n">${a === b ? a : `${a}–${b}`}</td><td class="c-fill" colspan="5">ว่าง ยังไม่ได้บันทึก${a === b ? "" : ` ${b - a + 1} พอร์ต`}</td><td class="c-st"><button type="button" class="nx-chip" data-rec="${a}">บันทึกพอร์ต ${a}</button></td></tr>`);
+      i = j + 1;
+    }
+  } else {
+    list = list.filter(recorded).filter((p) => !q || [p.jack, p.room, p.dev, p.label, p.vlan, String(p.n)].some((v) => v && String(v).toLowerCase().includes(q)));
+    list.sort((a, b) => (cmp(a[k], b[k]) || a.n - b.n) * dir);
+    items = list.map(rowHtml);
+  }
+  const per = 25, pages = Math.max(1, Math.ceil(items.length / per));
+  S.ppage = Math.min(S.ppage, pages - 1);
+  body = items.slice(S.ppage * per, S.ppage * per + per).join("");
+  const pager = items.length > per ? `<div class="nxrk-pgr"><span>${S.ppage * per + 1}–${Math.min(items.length, S.ppage * per + per)} จาก ${items.length} แถว</span><div><button type="button" class="nx-chip" data-ppg="-1"${S.ppage === 0 ? " disabled" : ""}>ก่อนหน้า</button><button type="button" class="nx-chip" data-ppg="1"${S.ppage >= pages - 1 ? " disabled" : ""}>ถัดไป</button></div></div>` : "";
+  $("r-main").innerHTML = `
+    <div class="nxrk-dh">
+      <div class="t"><b>${esc(d.name)}</b><span><span class="nxrk-mono">${esc(d.asset)}</span> · ${esc(d.kind)} · U${d.u}${d.h > 1 ? "–U" + (d.u + d.h - 1) : ""} · สูง ${d.h}U</span></div>
+      <div class="nxrk-tools"><a class="nx-chip" href="#" data-act="เปิดหน้าอุปกรณ์ ${esc(d.asset)}">เปิดหน้าอุปกรณ์ ›</a>
+        <div class="nxrk-menu"><button type="button" class="nxrk-ic" data-menu="d" aria-haspopup="menu" aria-expanded="${S.menu === "d"}" aria-label="จัดการ ${esc(d.name)} ในตู้">⋯</button>
+        ${S.menu === "d" ? `<div class="nxrk-pop" role="menu"><button type="button" role="menuitem" data-act="ย้ายตำแหน่ง U ของ ${esc(d.name)}">ย้ายตำแหน่ง U…</button><button type="button" role="menuitem" class="danger" data-act="เอา ${esc(d.name)} ออกจากตู้ — ตัวอุปกรณ์ยังอยู่ในระบบ ผังพอร์ตไม่ถูกลบ">เอาออกจากตู้</button></div>` : ""}</div></div>
+    </div>
+    <div class="nxrk-strip" role="group" aria-label="กรองพอร์ตตามสถานะ">${[["all", "ทุกพอร์ต", fp.cells.length, ""], ["use", "ใช้งานอยู่", c.use, "use"], ["empty", "ว่าง", empty, "empty"], ["bad", "เสีย/มีปัญหา", c.bad, "bad"]]
+      .map(([kk, l, v, sw]) => `<button type="button" data-pf="${kk}" aria-pressed="${S.pf === kk}"><span class="l">${sw ? `<i class="nxrk-sw ${sw}"></i>` : ""}${l}</span><span class="v ${kk === "bad" && v ? "bad" : ""}">${v}</span></button>`).join("")}</div>
+    <div class="nxrk-box nxrk-bh" style="display:grid;gap:14px">
+      <div class="nxrk-head"><h2>หน้าเครื่อง <span>เรียงเหมือนเครื่องจริง บน = เลขคี่ ล่าง = เลขคู่ · ลากสลับตำแหน่งได้</span></h2>
+        <div class="nxrk-presets" role="group" aria-label="รูปแบบหน้าเครื่อง">${PRESETS.map((p) => `<button type="button" class="nx-chip" data-preset="${p.t}" aria-pressed="${p.t === preset.t}">${p.l}</button>`).join("")}</div></div>
+      <div class="nxrk-pan" id="pan"><div class="nxrk-chas" id="sw">${fp.html}</div></div>
+      <div class="nxrk-legend"><span class="nxrk-cablelg"><i style="--c:var(--rk-cable-a)"></i>สายฟ้า = Access</span><span class="nxrk-cablelg"><i style="--c:var(--rk-cable-u)"></i>สายเหลือง = Uplink / Trunk</span><span class="nxrk-cablelg"><i style="--c:var(--rk-cable-n)"></i>สายเทา = ไม่ระบุโหมด</span><span>ไฟส้มกะพริบ + “!” = เสีย/มีปัญหา</span><span class="nxrk-panhint" id="panhint" hidden>‹ เลื่อนซ้าย-ขวาเพื่อดูทั้งเครื่อง ›</span></div>
+      <div class="nxrk-sel" aria-live="polite">${selHtml}</div>
+    </div>
+    <div class="nxrk-box">
+      <div class="nxrk-head nxrk-bh"><h2>ตารางพอร์ต <span>${c.use + c.bad} จาก ${fp.cells.length} พอร์ตใช้อยู่หรือมีปัญหา</span></h2>
+        <div class="nxrk-tools wide"><input class="nxrk-in nxrk-search" id="p-q" type="search" value="${esc(S.pq)}" placeholder="ค้น Wall Jack, ห้อง, เครื่องปลายทาง" aria-label="ค้นหาพอร์ตของเครื่องนี้"></div></div>
+      <div class="nxrk-scroll"><table class="nxrk-tbl"><thead id="p-th"><tr>${sortBtn("n", "#", S.psort)}${sortBtn("label", "ป้ายกำกับ", S.psort)}${sortBtn("jack", "Wall Jack", S.psort)}${sortBtn("room", "ห้อง / สถานที่", S.psort)}${sortBtn("dev", "เครื่องปลายทาง", S.psort)}${sortBtn("vlan", "โหมด / VLAN", S.psort)}${sortBtn("st", "สถานะ", S.psort)}</tr></thead><tbody>${body}</tbody></table></div>
+      ${body ? pager : `<div class="nxrk-none">ไม่พบพอร์ตที่ตรงกับตัวกรอง</div>`}
+    </div>`;
+}
+
+function render(keepFocus) {
+  const none = S.data === "none";
+  $("scr-none").hidden = !none; $("scr-list").hidden = none || S.screen !== "list"; $("scr-rack").hidden = none || S.screen !== "rack";
+  document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === S.screen)));
+  document.querySelectorAll("[data-d]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.d === S.data)));
+  if (none) return;
+  if (S.screen === "list") renderList(); else renderRack();
+  const pan = $("pan");
+  if (pan && S.screen === "rack") { $("panhint").hidden = pan.scrollWidth <= pan.clientWidth + 2; const on = pan.querySelector('[aria-pressed="true"]'); if (on) pan.scrollLeft = on.offsetLeft - pan.clientWidth / 2; else if (render.pl != null) pan.scrollLeft = render.pl; }
+  if (keepFocus) { const el = $(keepFocus); if (el) { el.focus(); const v = el.value; el.value = ""; el.value = v; } }
+}
+document.addEventListener("pointermove", (e) => { const sw = $("sw"); if (sw) { const b = sw.getBoundingClientRect(); sw.style.setProperty("--mx", e.clientX - b.left + "px"); } });
+document.addEventListener("scroll", (e) => { if (e.target.id === "pan") render.pl = e.target.scrollLeft; }, true);
+function fresh() { const el = $("r-elev"); el.classList.add("fresh"); clearTimeout(fresh.t); fresh.t = setTimeout(() => el.classList.remove("fresh"), 1400); }
+function go(rackId, devId, port) { fresh(); S.screen = "rack"; S.rackId = rackId; S.devId = devId ?? null; S.port = port ?? null; S.editing = false; S.pf = "all"; S.pq = ""; S.menu = null; render(); scrollTo(0, 0); }
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-d],[data-s],[data-rack],[data-menu],[data-act],[data-tf],[data-k],[data-pg],[data-dev],[data-open],[data-addu],[data-port],[data-pf],[data-preset],[data-edit],[data-unsel],[data-rec],[data-ppg]");
+  if (!t) { if (S.menu != null) { S.menu = null; render(); } return; }
+  const d = t.dataset;
+  if (d.d) { S.data = d.d; S.rackId = racks()[0]?.id; S.devId = null; S.port = null; S.site = ""; S.tpage = 0; S.open.clear(); }
+  else if (d.s) { S.screen = d.s; if (d.s === "rack") fresh(); }
+  else if (d.menu) { S.menu = S.menu == d.menu || String(S.menu) === d.menu ? null : (d.menu === "d" ? "d" : Number(d.menu)); render(); return; }
+  else if (d.act) { e.preventDefault(); S.menu = null; toast(d.act + " (mockup ไม่ได้ทำจริง)"); }
+  else if (d.rack && d.port && t.closest("#l-tb")) { go(Number(d.rack), Number(d.dev), Number(d.port)); return; }
+  else if (d.rack) { e.preventDefault(); go(Number(d.rack)); return; }
+  else if (d.tf) { S.tf = d.tf; S.tpage = 0; }
+  else if (d.pg) { S.tpage += Number(d.pg); }
+  else if (d.ppg) { S.ppage += Number(d.ppg); }
+  else if (d.k) { const cur = t.closest("#l-th") ? "tsort" : "psort"; S[cur] = S[cur][0] === d.k ? [d.k, -S[cur][1]] : [d.k, 1]; }
+  else if (d.dev) { S.devId = Number(d.dev); S.port = null; S.editing = false; S.pf = "all"; S.pq = ""; }
+  else if (d.open) { S.open.add(Number(d.open)); }
+  else if (d.addu) { toast(`เปิดหน้าต่างเพิ่มอุปกรณ์ที่ U${d.addu} (mockup ไม่ได้ทำจริง)`); return; }
+  else if (d.rec) { S.port = Number(d.rec); S.editing = true; }
+  else if (d.port) { S.port = S.port === Number(d.port) ? null : Number(d.port); S.editing = false; }
+  else if (d.pf) { S.pf = d.pf; S.ppage = 0; }
+  else if (d.preset) { const r = racks().find((x) => x.id === S.rackId); r.devs.find((x) => x.id === S.devId).preset = Number(d.preset); S.port = null; }
+  else if (d.edit) { S.editing = d.edit === "1"; }
+  else if (d.unsel) { S.port = null; }
+  S.menu = null;
+  render();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.menu != null) { S.menu = null; render(); }
+  if (e.key === "Enter" && e.target.matches("tr.row")) e.target.click();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "l-q") { S.tq = e.target.value; S.tpage = 0; renderList(); }
+  if (e.target.id === "p-q") { S.pq = e.target.value; S.ppage = 0; render("p-q"); }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "l-site") { S.site = e.target.value; S.tpage = 0; renderList(); } });
+document.addEventListener("submit", (e) => { e.preventDefault(); S.editing = false; render(); toast("บันทึกแล้ว (mockup ไม่ได้บันทึกจริง)"); });
+$("l-add").addEventListener("click", () => toast("เปิดหน้าต่างเพิ่มตู้ Rack (mockup ไม่ได้ทำจริง)"));
+$("n-add").addEventListener("click", () => toast("เปิดหน้าต่างเพิ่มตู้ Rack (mockup ไม่ได้ทำจริง)"));
+$("r-add").addEventListener("click", () => toast("เปิดหน้าต่างเพิ่มอุปกรณ์เข้าตู้ (mockup ไม่ได้ทำจริง)"));
+$("r-edit").addEventListener("click", () => toast("เปิดหน้าต่างแก้ไขตู้ (mockup ไม่ได้ทำจริง)"));
+$("r-back").addEventListener("click", () => { S.screen = "list"; S.menu = null; render(); });
+
+function pair(a, b, fn) { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); }
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+pair("w-full", "w-app", (full) => $("frame").classList.toggle("inapp", !full));
+/* เปิดสภาพเริ่มต้นจาก #hash ได้ (ใช้ตอนวัดขนาดจอ): #rack #sample #none #port */
+const H = location.hash;
+if (H.includes("sample")) { S.data = "sample"; S.rackId = 101; }
+if (H.includes("none")) S.data = "none";
+if (H.includes("rack")) S.screen = "rack";
+if (H.includes("port")) { S.devId = S.data === "sample" ? 12 : 1; S.port = S.data === "sample" ? 17 : 1; }
+if (H.includes("edit")) S.editing = true;
+if (H.includes("app")) $("frame").classList.add("inapp");
+render();
+</script>

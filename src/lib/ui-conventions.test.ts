@@ -499,7 +499,7 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
  *   - QR code ต้องมี quiet zone ขาวล้วนให้สแกนเนอร์อ่านได้ (qr-button)
  *   - กล้อง/สแกนเนอร์ใช้ scrim ดำทึบเป็นพื้นหลังวิดีโอ ไม่ใช่สีความหมาย (barcode-scanner, count-screen)
  *   - ห้องเซิร์ฟเวอร์แบบจำลองวัสดุจริง (โลหะ/สกรู/เงา) ใช้ระบบสี --rk-* ของตัวเอง ไม่ใช่ token ของธีม
- *     (rack-cabinet, rack-elevation, racks-view, floor-editor, floorplan-viewer — HUD ในหน้านี้
+ *     (floor-editor, floorplan-viewer — HUD ในหน้านี้
  *      จับคู่กับสี s.color ต่อหมวดจาก floor-shared.tsx ซึ่งเป็นคนละระบบ)
  *   - ปุ่ม/ลูกบิดสลับสถานะบนพื้นสีทึบ (toggle knob) ใช้ขาวคงที่ตามธีมเดิม เพื่อคอนทราสต์แน่นอน
  *     (asset-card-grid, loanable-toggle)
@@ -518,9 +518,6 @@ const PALETTE_PENDING = new Set<string>([
   // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-nx.css เป็นตัวแปร CSS ของธีม nx ไม่ใช่ utility)
   "src/components/assets/asset-card-grid.tsx",
   "src/components/kb/qr-button.tsx",
-  "src/components/network/rack-cabinet.tsx",
-  "src/components/network/rack-elevation.tsx",
-  "src/components/network/racks-view.tsx",
   "src/components/profile/signature-card.tsx",
   "src/components/repairs/signature-pad.tsx",
   "src/components/scan/barcode-scanner.tsx",

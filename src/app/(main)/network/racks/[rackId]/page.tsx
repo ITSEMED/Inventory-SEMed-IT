@@ -1,78 +1,41 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackButton } from "@/components/assets/back-button";
-import { RackDetailView, type RackDetailDevice } from "@/components/network/rack-detail-view";
-import { EditRackDialog } from "@/components/network/edit-rack-dialog";
-import type { PortInfo } from "@/components/network/port-panel";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { NxRackDetail } from "@/components/network/nx-rack-detail";
+import { getRackSites, getRackView } from "@/lib/racks/rack-data";
 
 export const dynamic = "force-dynamic";
 
-export default async function RackDetailPage({ params }: { params: Promise<{ rackId: string }> }) {
-  const { rackId } = await params;
+const positiveInt = (v: string | string[] | undefined) => {
+  const n = Number(Array.isArray(v) ? v[0] : v);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+};
+
+/**
+ * หน้าในตู้ Rack — หน้าจอ: components/network/nx-rack-detail.tsx · ข้อมูล: lib/racks/rack-data.ts
+ * ?device=<Asset.id>&port=<เลขพอร์ต> เปิดอุปกรณ์และพอร์ตนั้นไว้ให้ (ลิงก์จาก "ตามสาย" ในหน้ารายการตู้)
+ */
+export default async function RackDetailPage({
+  params, searchParams,
+}: {
+  params: Promise<{ rackId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ rackId }, sp] = await Promise.all([params, searchParams]);
   const id = Number(rackId);
   if (!Number.isInteger(id)) notFound();
 
-  const rack = await prisma.rack.findUnique({
-    where: { id },
-    include: {
-      site: { select: { name: true } },
-      devices: {
-        include: { asset: { select: { id: true, assetId: true, deviceName: true, brand: true } } },
-        orderBy: { startU: "desc" },
-      },
-    },
-  });
+  const [rack, sites] = await Promise.all([getRackView(id), getRackSites()]);
   if (!rack) notFound();
 
-  const switchAssetIds = rack.devices.map((d) => d.assetId);
-  // ไม่โหลดอุปกรณ์ทั้งทะเบียนแล้ว — หน้าต่างเพิ่มอุปกรณ์เข้าตู้/ต่อพอร์ตใช้ AssetPicker ค้นจาก server
-  const [ports, sites] = await Promise.all([
-    switchAssetIds.length
-      ? prisma.networkPort.findMany({
-          where: { switchAssetId: { in: switchAssetIds } },
-          include: { connectedAsset: { select: { assetId: true, deviceName: true, brand: true } } },
-          orderBy: { portNumber: "asc" },
-        })
-      : Promise.resolve([]),
-    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-  ]);
-
-  const portsByAsset = new Map<number, PortInfo[]>();
-  for (const p of ports) {
-    const arr = portsByAsset.get(p.switchAssetId) ?? [];
-    arr.push({
-      portNumber: p.portNumber, label: p.label, wallJack: p.wallJack, roomLabel: p.roomLabel,
-      connectedAssetId: p.connectedAssetId,
-      connectedAssetLabel: p.connectedAsset ? `${p.connectedAsset.assetId} · ${p.connectedAsset.deviceName ?? p.connectedAsset.brand ?? ""}` : null,
-      status: p.status, portMode: p.portMode, vlanIds: p.vlanIds, notes: p.notes, slotIndex: p.slotIndex,
-    });
-    portsByAsset.set(p.switchAssetId, arr);
-  }
-
-  const devices: RackDetailDevice[] = rack.devices.map((d) => ({
-    id: d.id, assetId: d.assetId,
-    assetLabel: `${d.asset.assetId} · ${d.asset.deviceName ?? d.asset.brand ?? ""}`,
-    startU: d.startU, heightU: d.heightU,
-    ports: portsByAsset.get(d.assetId) ?? [],
-    defaultPortCount: 24,
-  }));
-
   return (
-    <PageShell title={rack.name} subtitle={`${rack.site.name}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
-        <EditRackDialog
-          rackId={rack.id}
-          initial={{ name: rack.name, siteId: rack.siteId, totalU: rack.totalU, location: rack.location, notes: rack.notes }}
-          sites={sites}
-        />
+    <PageShell title={rack.name} subtitle={`${rack.siteName}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <NxRackDetail rack={rack} sites={sites} initialDevice={positiveInt(sp.device)} initialPort={positiveInt(sp.port)} />
+        </div>
       </div>
-      <RackDetailView
-        rackId={rack.id}
-        totalU={rack.totalU}
-        devices={devices}
-      />
     </PageShell>
   );
 }

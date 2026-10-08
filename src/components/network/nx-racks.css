@@ -1,0 +1,307 @@
+/* Rack & Port Mapping (/network/racks, /network/racks/[rackId]) — ธีม nx แบบ B "ห้องเซิร์ฟเวอร์" (docs/mockups/racks-nx-minimal-b.html) · ตัวย่อ class: nxrk-
+   ไฟล์นี้มาจาก mockup ตรง ๆ · วัสดุของตู้/สวิตช์ใช้ --rk-* จาก .room-scope ที่ network/layout.tsx ครอบไว้ (ค่าคู่สว่าง/มืดอยู่ใน globals.css)
+   เลย์เอาต์ใช้ @container: .nxrk = ทั้งหน้า · .nxrk-main = คอลัมน์ของอุปกรณ์ที่เลือก (ตารางเป็นบัตร เส้นทางสายเป็นแนวตั้ง)
+   ปุ่มทุกกฎขึ้นต้น .nxrk เพื่อชนะ reset ของ .nasx :where(button) · อย่าใช้ชื่อ .nxrk-sw กับอย่างอื่น (เป็นตัวอย่างสีของสถานะ) ตัวเครื่องสวิตช์คือ .nxrk-chas */
+.nxrk { container-type: inline-size; max-width: 1560px; margin-inline: auto; }
+.nxrk-pg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxrk-mono { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxrk .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+.nxrk .nx-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxrk .nxrk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; white-space: nowrap; }
+.nxrk .nxrk-btn:hover { opacity: .9; }
+.nxrk .nxrk-btn:active { transform: translateY(1px) scale(.985); }
+.nxrk .nxrk-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; line-height: 1; color: var(--nx-soft); }
+.nxrk .nxrk-ic:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxrk-in { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; max-width: 100%; }
+.nxrk-in::placeholder { color: var(--nx-muted); }
+.nxrk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nasx .nxrk-head h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxrk-head h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxrk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxrk-box { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxrk-bh { padding: 14px 20px; }
+.nxrk-menu { position: relative; z-index: 2; }
+.nxrk-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; min-width: 220px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxrk .nxrk-pop button { min-height: 44px; padding: 0 14px; border-radius: 12px; text-align: left; font-size: 14px; white-space: nowrap; }
+.nxrk .nxrk-pop button:hover { background: rgb(var(--nx-w) / .07); }
+.nxrk .nxrk-pop button.danger { color: var(--nx-crit); }
+
+/* ตัวอย่างสีของสถานะพอร์ต — ชุดเดียวกันทั้งแถบ หน้าเครื่อง และตาราง */
+.nxrk-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-line-hi); }
+.nxrk-sw.use { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxrk-sw.bad { background: color-mix(in srgb, var(--nx-crit) 30%, transparent); border-color: var(--nx-crit); }
+.nxrk-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; white-space: nowrap; color: var(--nx-soft); }
+.nxrk-tag.bad { color: var(--nx-crit); font-weight: 500; }
+.nxrk-mode { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+
+/* รายการตู้ — แถวละตู้ ภาพย่อวาดตามตำแหน่ง U จริง */
+
+/* แถบสถานะ — ทุกช่องเป็นปุ่มกรอง */
+.nxrk-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxrk .nxrk-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 12px 18px 10px; min-height: 76px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
+.nxrk .nxrk-strip button:first-child { border-left: 0; }
+.nxrk .nxrk-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nxrk .nxrk-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxrk-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxrk-strip .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxrk-strip .v.bad { color: var(--nx-crit); }
+@container (max-width: 620px) {
+  .nxrk-strip { grid-auto-flow: row; }
+  .nxrk .nxrk-strip button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 48px; padding: 8px 16px; border-left: 0; border-bottom: 0; border-top: 1px solid var(--nx-line); box-shadow: inset 3px 0 0 transparent; }
+  .nxrk .nxrk-strip button:first-child { border-top: 0; }
+  .nxrk .nxrk-strip button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
+  .nxrk-strip .v { font-size: 20px; }
+}
+
+/* ตาราง (ตามสาย / พอร์ตของเครื่อง) */
+.nxrk-scroll { overflow-x: auto; }
+.nxrk-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxrk-tbl th { padding: 0 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrk-tbl th:first-child, .nxrk-tbl td:first-child { padding-left: 20px; }
+.nxrk-tbl th:last-child, .nxrk-tbl td:last-child { padding-right: 20px; }
+.nxrk .nxrk-tbl th button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; font-weight: 500; white-space: nowrap; }
+.nxrk-tbl th button::after { content: "↕"; opacity: .4; font-size: 13px; }
+.nxrk-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxrk-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxrk-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxrk-tbl td { padding: 4px 12px; height: 53px; border-top: 1px solid var(--nx-line); vertical-align: middle; color: var(--nx-soft); overflow-wrap: break-word; }
+.nxrk-tbl tbody tr.row { cursor: pointer; transition: background .15s; }
+.nxrk-tbl tbody tr.row:hover, .nxrk-tbl tbody tr.hl { background: rgb(var(--nx-w) / .05); }
+.nxrk-tbl tr.gap td { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+.nxrk-tbl .c-n { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nxrk-tbl .c-main { color: var(--nx-text); font-weight: 500; }
+.nxrk-tbl .c-main small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxrk-tbl .c-st, .nxrk-tbl .c-md { white-space: nowrap; }
+.nxrk-tbl .c-meta { display: none; }
+.nxrk-none { padding: 28px 20px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 14px; text-align: center; }
+.nxrk-pgr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-pgr div { display: flex; gap: 8px; }
+.nxrk-search { width: 300px; }
+@container (max-width: 900px) {
+  .nxrk-search { flex: 1 1 200px; width: auto; }
+  .nxrk-tools.wide { width: 100%; }
+  .nxrk-tbl thead { display: none; }
+  .nxrk-tbl, .nxrk-tbl tbody { display: block; }
+  .nxrk-tbl tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 10px 20px; border-top: 1px solid var(--nx-line); }
+  .nxrk-tbl td, .nxrk-tbl td:first-child, .nxrk-tbl td:last-child { display: block; height: auto; padding: 0; border: 0; min-width: 0; background: none; }
+  .nxrk-tbl td.c-hide { display: none; }
+  .nxrk-tbl td.c-n { order: 1; flex: 1 1 auto; font-size: 15px; min-height: 28px; display: flex; align-items: center; }
+  .nxrk-tbl td.c-st { order: 2; }
+  .nxrk-tbl td.c-main { order: 3; flex: 0 0 100%; }
+  .nxrk-tbl td.c-meta { display: block; order: 4; flex: 0 0 100%; font-size: 13.5px; }
+  .nxrk-tbl td.c-fill { order: 3; flex: 0 0 100%; }
+  .nxrk-tbl td:empty { display: none; }
+  .nxrk-tbl tr.gap { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .028) 0 6px, transparent 6px 12px); }
+}
+
+/* หน้าในตู้ */
+.nxrk-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nxrk-title .t { min-width: 0; display: grid; gap: 2px; flex: 1 1 280px; }
+.nxrk-title .t b { font-size: clamp(22px, 5cqw, 30px); font-weight: 300; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.nxrk-title .t span { font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container (min-width: 980px) { .nxrk-lay { grid-template-columns: 320px minmax(0, 1fr); gap: 24px; } }
+.nxrk-side { display: grid; gap: 12px; min-width: 0; }
+.nxrk-main { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+
+/* ผังหน้าตู้ — 1 แถว = 1U (44px) U สูงสุดอยู่บน · ช่วงว่างยาวยุบเป็นแถบเดียว */
+.nxrk-elev { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 3px 0; padding: 10px 0; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); box-shadow: var(--nx-sh-1); }
+.nxrk-un { display: grid; place-items: center; min-height: 44px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.nxrk .nxrk-dv { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; text-align: left; padding: 6px 12px; min-height: 44px; border-radius: 8px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, rgb(var(--nx-w) / .11), rgb(var(--nx-w) / .06)); box-shadow: var(--nx-sh-btn); transition: border-color .15s, background .15s; cursor: grab; }
+.nxrk .nxrk-dv:hover { border-color: var(--nx-soft); }
+.nxrk .nxrk-dv[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .16); box-shadow: inset 3px 0 0 var(--nx-text), var(--nx-sh-btn); }
+.nxrk-dv .nm { min-width: 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-dv .id { grid-column: 1; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); letter-spacing: -0.02em; }
+.nxrk-dv .hu { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxrk-dv.one { grid-template-columns: auto minmax(0, 1fr) auto; }
+.nxrk-dv.one .id { grid-column: auto; }
+.nxrk-dv.one .hu { grid-column: auto; grid-row: auto; }
+.nxrk .nxrk-eu { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; min-height: 44px; border-radius: 8px; border: 1px dashed var(--nx-line); font-size: 13px; color: var(--nx-muted); text-align: left; transition: background .15s, border-color .15s, color .15s; }
+.nxrk .nxrk-eu::after { content: "+ วางอุปกรณ์"; opacity: 0; transition: opacity .15s; }
+.nxrk .nxrk-eu:hover, .nxrk .nxrk-eu:focus-visible { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .05); color: var(--nx-text); }
+.nxrk .nxrk-eu:hover::after, .nxrk .nxrk-eu:focus-visible::after { opacity: 1; }
+.nxrk .nxrk-band { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-inline: 8px; padding: 0 12px; min-height: 44px; border-radius: 8px; border: 1px dashed var(--nx-line); background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .04) 0 6px, transparent 6px 12px); font-size: 13.5px; color: var(--nx-soft); }
+.nxrk .nxrk-band:hover { border-color: var(--nx-line-hi); color: var(--nx-text); }
+.nxrk-band span:last-child { color: var(--nx-muted); font-size: 13px; }
+
+/* อุปกรณ์ที่เลือก + หน้าเครื่อง */
+.nxrk-dh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxrk-dh .t { min-width: 0; display: grid; gap: 2px; flex: 1 1 260px; }
+.nxrk-dh .t b { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrk-dh .t span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nxrk-grp { display: grid; grid-template-columns: repeat(2, 44px); gap: 2px 3px; }
+.nxrk .nxrk-jk { display: grid; justify-items: center; align-content: center; gap: 2px; width: 44px; height: 46px; padding: 0; border-radius: 8px; font-family: var(--nx-mono); font-size: 13px; line-height: 15px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--nx-muted); transition: background .15s, opacity .2s; cursor: grab; }
+.nxrk .nxrk-jk:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxrk .nxrk-jk.dim { opacity: .22; }
+.nxrk .nxrk-jk[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); outline: 2px solid var(--nx-info); outline-offset: 1px; }
+.nxrk-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--nx-muted); }
+
+/* พอร์ตที่เลือก */
+.nxrk-sel { display: grid; gap: 12px; min-height: 76px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); align-content: center; }
+.nxrk-sel .hint { color: var(--nx-muted); font-size: 14px; }
+.nxrk-sel .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nxrk-sel .top .p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
+.nxrk-sel .top .p b { font-family: var(--nx-mono); font-size: 20px; font-weight: 400; letter-spacing: -0.02em; }
+.nxrk-sel .top .p span { font-size: 13.5px; color: var(--nx-soft); }
+.nxrk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px 24px; margin: 0; }
+.nxrk-facts div { min-width: 0; }
+.nxrk-facts dt { font-size: 13px; color: var(--nx-muted); }
+.nxrk-facts dd { margin: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxrk-facts dd.na { color: var(--nx-muted); }
+
+/* ไม่มีข้อมูล */
+.nxrk-empty { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 56px 20px; }
+.nxrk-empty b { font-size: 18px; font-weight: 500; }
+.nxrk-empty p { color: var(--nx-soft); font-size: 14.5px; max-width: 46ch; }
+
+/* ── วัสดุ: ตัวแปรที่หน้านี้เพิ่มจากชุด --rk-* ของ .room-scope (globals.css) ── */
+.dark .nxrk { --rk-hatch: .22; --rk-cable-a: 213 88% 60%; --rk-cable-u: 45 95% 56%; --rk-cable-n: 220 10% 78%; }
+:root:not(.dark) .nxrk { --rk-hatch: .06; --rk-cable-a: 213 80% 46%; --rk-cable-u: 42 90% 44%; --rk-cable-n: 220 10% 60%; }
+.nxrk { --rk-screw: radial-gradient(circle at 35% 35%, hsl(var(--rk-screw-hi)), hsl(var(--rk-screw-lo)) 70%); --rk-face: linear-gradient(180deg, hsl(var(--rk-dev-hi)), hsl(var(--rk-dev-lo))); --rk-cabinet: linear-gradient(180deg, hsl(var(--rk-cab-1)) 0%, hsl(var(--rk-cab-2)) 12%, hsl(var(--rk-cab-3)) 60%, hsl(var(--rk-cab-4)) 100%); --rk-pit: linear-gradient(180deg, hsl(var(--rk-recess-1)), hsl(var(--rk-recess-2))); }
+
+/* ห้อง — ทางเดินหน้าตู้ */
+.nxrk-room { position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--nx-line); padding: 18px 24px 0; box-shadow: var(--nx-sh-1);
+  background: radial-gradient(ellipse 60% 40% at 30% 0%, hsl(var(--rk-haze-warm) / var(--rk-haze-warm-a)), transparent 60%), radial-gradient(ellipse 50% 35% at 80% 10%, hsl(var(--rk-haze-cool) / var(--rk-haze-cool-a)), transparent 60%), linear-gradient(180deg, hsl(var(--rk-backdrop-top)), hsl(var(--rk-backdrop))); }
+.nxrk-tray { height: 8px; border-radius: 4px; background: linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3))); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+.nxrk-aisle { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 40px 44px; padding: 26px 8px 0; }
+.nxrk-bay { position: relative; display: flex; align-items: flex-end; gap: 18px; min-width: 0; padding-bottom: 14px; }
+.nxrk-cab { --led: var(--rk-led-idle); position: relative; flex: none; width: 168px; border-radius: 7px; border: 1px solid hsl(var(--rk-edge)); background: var(--rk-cabinet); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 18px 28px -14px rgb(0 0 0 / .75), 0 0 22px 1px hsl(var(--led) / .26); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.nxrk-cab.ok { --led: var(--rk-led-ok); } .nxrk-cab.warn { --led: var(--rk-led-warn); } .nxrk-cab.err { --led: var(--rk-led-err); }
+.nxrk-bay:hover .nxrk-cab { transform: translateY(-5px); }
+.nxrk-cab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -12px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, hsl(var(--led) / .4), transparent 70%); filter: blur(6px); pointer-events: none; }
+.nxrk-cab .cord { position: absolute; top: -27px; left: 50%; width: 3px; height: 27px; margin-left: -1px; border-radius: 2px; background: linear-gradient(180deg, hsl(var(--rk-cable-a) / .95), hsl(var(--rk-cable-a) / .25)); }
+.nxrk-cab .vent { position: absolute; top: 8px; left: 16px; right: 28px; height: 13px; background: repeating-linear-gradient(180deg, rgb(0 0 0 / .45) 0 2px, transparent 2px 5px); border-radius: 2px; }
+.nxrk-cab .led { position: absolute; top: 10px; right: 11px; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--led)); box-shadow: 0 0 2px hsl(var(--led)), 0 0 9px 2px hsl(var(--led) / var(--rk-glow-a)); }
+.nxrk-cab .slots { position: absolute; inset: 30px 14px 32px; border-radius: 3px; background: var(--rk-pit); box-shadow: inset 0 2px 8px rgb(0 0 0 / .7); }
+.nxrk-cab .slots i { position: absolute; left: 3px; right: 3px; border-radius: 2px; background: var(--rk-face); box-shadow: 0 1px 2px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / .2); }
+.nxrk-cab .slots i::after { content: ""; position: absolute; right: 5px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: -7px 0 0 hsl(var(--rk-led-ok)), 0 0 5px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-cab .slots i.sw::before { content: ""; position: absolute; left: 6px; right: 26px; top: 50%; height: 4px; margin-top: -2px; background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 4px, transparent 4px 6px); }
+.nxrk-cab .door { position: absolute; inset: 26px 8px 28px; border-radius: 4px; border: 1px solid rgb(255 255 255 / .07); background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .07) 46%, transparent 58%), radial-gradient(circle, rgb(0 0 0 / .6) 1px, transparent 1.4px) 0 0 / 5px 5px; transition: opacity .4s; }
+.nxrk-bay:hover .nxrk-cab .door, .nxrk-bay:focus-within .nxrk-cab .door { opacity: .1; }
+.nxrk-cab .plate { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); padding: 0 9px; border-radius: 3px; border: 1px solid hsl(var(--rk-edge) / .4); background: hsl(var(--rk-recess-2) / .92); color: hsl(var(--rk-chassis-ink)); font-family: var(--nx-mono); font-size: 13px; line-height: 19px; }
+.nxrk-spec { display: grid; gap: 6px; width: 250px; max-width: 100%; padding: 12px 14px 12px 16px; border-radius: 14px; border: 1px solid var(--nx-line); background: color-mix(in srgb, var(--nx-surface) 82%, transparent); box-shadow: var(--nx-sh-1); }
+.nxrk-spec .hd { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; gap: 4px; }
+.nxrk-spec a.go { display: flex; align-items: center; min-height: 44px; color: var(--nx-text); font-size: 15.5px; font-weight: 500; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.nxrk-spec a.go::after { content: ""; position: absolute; inset: 0; }
+.nxrk-spec .w { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; margin-top: -6px; }
+.nxrk-spec dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 4px 0 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.nxrk-spec dt { color: var(--nx-muted); } .nxrk-spec dd { margin: 0; color: var(--nx-soft); } .nxrk-spec dd b { font-weight: 500; color: var(--nx-text); }
+.nxrk-spec dd.bad { color: var(--nx-crit); font-weight: 500; }
+.nxrk-floor { height: 44px; margin: 0 -24px; border-top: 1px solid hsl(var(--rk-floor-line) / calc(var(--rk-floor-line-a) * 4)); background: repeating-linear-gradient(90deg, hsl(var(--rk-floor-line) / var(--rk-floor-line-a)) 0 1px, transparent 1px 44px), linear-gradient(180deg, hsl(var(--rk-recess-2) / .5), transparent); }
+@container (max-width: 520px) { .nxrk-room { padding-inline: 14px; } .nxrk-aisle { padding-inline: 0; } .nxrk-bay { flex-direction: column; align-items: center; width: 100%; } .nxrk-spec { width: 100%; } }
+
+/* จอสถานะของตู้ */
+.nxrk-lcd { position: relative; display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 8px 14px; border-radius: 8px; border: 1px solid #1d2b22; background: #08110c; box-shadow: inset 0 0 14px rgb(0 0 0 / .85), 0 0 16px rgb(80 255 160 / .07); font-family: var(--nx-mono); font-size: 13.5px; letter-spacing: 0.01em; color: #6fcf9a; text-shadow: 0 0 7px rgb(110 255 170 / .4); overflow: hidden; }
+.nxrk-lcd::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .22) 2px 3px); pointer-events: none; }
+.nxrk-lcd b { font-weight: 500; color: #b6ffd6; } .nxrk-lcd .al b { color: #ffc35a; text-shadow: 0 0 7px rgb(255 190 80 / .5); }
+
+/* ผังหน้าตู้ — ตัวตู้จริง ราง 19 นิ้ว รูน็อต 3 รูต่อ U */
+@container (min-width: 980px) { .nxrk-lay { grid-template-columns: 390px minmax(0, 1fr); } }
+.nxrk-elev.nxrk-cabx { position: relative; padding: 32px 0 24px; gap: 2px 0; border-radius: 12px; border: 1px solid hsl(var(--rk-edge)); background: var(--rk-cabinet); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 28px 42px -24px rgb(0 0 0 / .85); }
+.nxrk-cabx::before { content: ""; position: absolute; top: 10px; left: 52px; right: 52px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(180deg, rgb(0 0 0 / .45) 0 2px, transparent 2px 5px); }
+.nxrk-cabx::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 8px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .4) 0 3px, transparent 3px 7px); }
+.nxrk-cabx .nxrk-un { justify-items: end; padding-right: 7px; color: hsl(var(--rk-chassis-ink-dim)); background: radial-gradient(circle at 9px 50%, hsl(var(--rk-jack-hole-2)) 2px, transparent 2.6px) 0 0 / 100% 33.34%, linear-gradient(90deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); }
+.nxrk-cabx .nxrk-un[aria-hidden] { justify-items: start; padding: 0 0 0 7px; background: radial-gradient(circle at calc(100% - 9px) 50%, hsl(var(--rk-jack-hole-2)) 2px, transparent 2.6px) 0 0 / 100% 33.34%, linear-gradient(270deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); }
+.nxrk .nxrk-cabx .nxrk-dv { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 3px 22px; border-radius: 3px; border: 1px solid hsl(var(--rk-edge) / .55); background: var(--rk-face); color: hsl(var(--rk-dev-ink)); box-shadow: 0 2px 4px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nxrk-cabx .nxrk-dv::before, .nxrk-cabx .nxrk-dv::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--rk-screw); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .45); }
+.nxrk-cabx .nxrk-dv::before { left: 6px; } .nxrk-cabx .nxrk-dv::after { right: 6px; }
+.nxrk .nxrk-cabx .nxrk-dv:hover { border-color: hsl(var(--rk-edge)); filter: brightness(1.08); }
+.nxrk .nxrk-cabx .nxrk-dv[aria-pressed="true"] { background: var(--rk-face); border-color: var(--nx-info); box-shadow: 0 0 0 2px var(--nx-info), 0 0 22px 2px hsl(var(--rk-led-ok) / .28), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nxrk-cabx .nxrk-dv .tx { min-width: 0; display: grid; }
+.nxrk-cabx .nxrk-dv .nm { color: hsl(var(--rk-dev-ink)); }
+.nxrk-cabx .nxrk-dv .id { color: hsl(var(--rk-dev-ink) / .82); }
+.nxrk-cabx .nxrk-dv.one .tx { grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.nxrk-deco { position: relative; display: block; width: 78px; height: 20px; border-radius: 2px; }
+.nxrk-dv:not(.one) .nxrk-deco { height: 46px; }
+.nxrk-deco::after { content: ""; position: absolute; right: 0; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: 0 0 2px hsl(var(--rk-led-ok)), 0 0 7px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-deco.sw { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 50% / 64px 9px no-repeat; }
+.nxrk-dv:not(.one) .nxrk-deco.sw { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 30% / 64px 9px no-repeat, repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-2)) 0 6px, transparent 6px 9px) 0 70% / 64px 9px no-repeat; }
+.nxrk-deco.srv { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1)) 0 15px, transparent 15px 18px) 0 0 / 66px 100% no-repeat; box-shadow: inset 0 0 0 0 transparent; }
+.nxrk-deco.nas { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1)) 0 9px, transparent 9px 11px) 0 0 / 66px 100% no-repeat; }
+.nxrk-deco.ups { background: linear-gradient(#0a130e, #0a130e) 0 50% / 42px 70% no-repeat, radial-gradient(circle at 56px 50%, hsl(var(--rk-jack-hole-1)) 4px, transparent 4.5px); }
+.nxrk-deco.ups::before { content: ""; position: absolute; left: 6px; top: 50%; width: 26px; height: 2px; background: #6fcf9a; box-shadow: 0 0 6px rgb(110 255 170 / .7); }
+.nxrk-deco.gen { background: repeating-linear-gradient(90deg, hsl(var(--rk-jack-hole-1) / .8) 0 2px, transparent 2px 6px) 0 50% / 64px 70% no-repeat; }
+.nxrk .nxrk-cabx .nxrk-eu { border-radius: 2px; border: 1px solid hsl(var(--rk-edge) / .4); background: var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .55); color: hsl(var(--rk-chassis-ink-dim)); }
+.nxrk .nxrk-cabx .nxrk-eu:hover, .nxrk .nxrk-cabx .nxrk-eu:focus-visible { border-color: var(--nx-info); background: var(--rk-pit); color: hsl(var(--rk-chassis-ink)); }
+.nxrk .nxrk-cabx .nxrk-band { margin-inline: 38px; border-radius: 2px; border: 1px solid hsl(var(--rk-edge) / .4); background: repeating-linear-gradient(135deg, rgb(0 0 0 / var(--rk-hatch)) 0 6px, transparent 6px 12px), var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .55); color: hsl(var(--rk-chassis-ink)); }
+.nxrk-cabx .nxrk-band span:last-child { color: hsl(var(--rk-chassis-ink-dim)); }
+@keyframes nxrk-slide { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+.fresh .nxrk-dv { animation: nxrk-slide .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+
+/* หน้าเครื่องสวิตช์ — ตัวเครื่อง 1U หูยึดแร็ค ช่อง RJ45 มีหน้าสัมผัสทอง · พอร์ตที่ใช้งานมีหัวสายเสียบอยู่ */
+.nxrk-pan { overflow-x: auto; padding: 4px 2px 16px; scrollbar-width: thin; }
+.nxrk-panhint { font-size: 13px; color: var(--nx-muted); }
+.nxrk-chas { --mx: 50%; position: relative; display: flex; width: max-content; min-width: 100%; align-items: stretch; overflow: hidden; border-radius: 5px; background: linear-gradient(180deg, hsl(var(--rk-chassis-4)), hsl(var(--rk-chassis-3)) 45%, hsl(var(--rk-chassis-2)) 60%, hsl(var(--rk-chassis-1))); box-shadow: 0 22px 34px -18px rgb(0 0 0 / .75), 0 0 0 1px hsl(var(--rk-edge) / .6); }
+.nxrk-chas::after { content: ""; position: absolute; inset: 0; background: radial-gradient(220px 120px at var(--mx) 0%, rgb(255 255 255 / .09), transparent 70%); pointer-events: none; }
+.nxrk-chas .ear { display: flex; flex: none; width: 46px; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 0; background: linear-gradient(180deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); border-inline: 1px solid hsl(var(--rk-edge) / .6); }
+.nxrk-chas .ear i { width: 14px; height: 14px; border-radius: 50%; background: var(--rk-screw); box-shadow: inset 0 1px 2px rgb(0 0 0 / .9), 0 1px 0 rgb(255 255 255 / .08); }
+.nxrk-chas .body { display: flex; flex: 1; align-items: center; gap: 18px; padding: 12px 18px; background: linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)) 55%, hsl(var(--rk-chassis-3))); }
+.nxrk-chas .nxrk-plate { display: grid; min-width: 0; max-width: 150px; gap: 5px; padding-right: 16px; border-right: 1px solid hsl(var(--rk-edge) / .25); align-self: center; }
+.nxrk-chas .nxrk-plate b { font-family: var(--font-geist), sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0.16em; color: hsl(var(--rk-chassis-ink)); }
+.nxrk-chas .nxrk-plate span { color: hsl(var(--rk-chassis-ink-dim)); font-family: var(--nx-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-chas .nxrk-plate em { display: flex; gap: 9px; margin-top: 2px; }
+.nxrk-chas .nxrk-plate em i { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--rk-led-ok)); box-shadow: 0 0 2px hsl(var(--rk-led-ok)), 0 0 8px hsl(var(--rk-led-ok) / var(--rk-glow-a)); }
+.nxrk-chas .nxrk-plate em i.off { background: hsl(var(--rk-led-off)); box-shadow: none; }
+.nxrk-chas .nxrk-plate em i.alm { background: hsl(var(--rk-led-warn)); box-shadow: 0 0 2px hsl(var(--rk-led-warn)), 0 0 8px hsl(var(--rk-led-warn) / var(--rk-glow-a)); animation: nxrk-blink 1.6s steps(1) infinite; }
+.nxrk-bank { display: flex; flex: none; gap: 12px; padding: 7px 10px; border-radius: 4px; background: var(--rk-pit); box-shadow: inset 0 2px 6px rgb(0 0 0 / .85); }
+.nxrk-chas .nxrk-grp { grid-template-columns: repeat(2, 46px); gap: 1px 4px; }
+.nxrk-chas .nxrk-sfp { display: flex; gap: 5px; }
+.nxrk-chas .grille { flex: 1; min-width: 44px; height: 46px; border-radius: 3px; background: repeating-linear-gradient(90deg, hsl(var(--rk-recess-1)) 0 2px, hsl(var(--rk-chassis-3)) 2px 6px); box-shadow: inset 0 1px 3px rgb(0 0 0 / .8); }
+.nxrk .nxrk-chas .nxrk-jk { --pl: var(--rk-led-off); --cable: var(--rk-cable-n); width: 46px; height: 60px; gap: 3px; border: 1px solid transparent; border-radius: 6px; color: hsl(var(--rk-chassis-ink-dim)); line-height: 14px; }
+.nxrk .nxrk-chas .nxrk-jk:hover { background: rgb(255 255 255 / .07); border-color: hsl(var(--rk-chassis-ink-dim)); color: hsl(var(--rk-chassis-ink)); }
+.nxrk .nxrk-chas .nxrk-jk[aria-pressed="true"] { background: rgb(255 255 255 / .1); border-color: var(--nx-info); outline: 0; box-shadow: 0 0 0 2px var(--nx-info), 0 0 16px hsl(var(--rk-led-ok) / .3); }
+.nxrk-chas .nxrk-jk.use { --pl: var(--rk-led-ok); color: hsl(var(--rk-chassis-ink)); }
+.nxrk-chas .nxrk-jk.bad { --pl: var(--rk-led-warn); color: hsl(var(--rk-led-warn)); }
+.nxrk-chas .nxrk-jk.m-access { --cable: var(--rk-cable-a); } .nxrk-chas .nxrk-jk.m-uplink, .nxrk-chas .nxrk-jk.m-trunk { --cable: var(--rk-cable-u); }
+.nxrk-jk .leds { display: flex; gap: 14px; }
+.nxrk-jk .leds i { width: 5px; height: 5px; border-radius: 1px; background: hsl(var(--rk-led-off)); }
+.nxrk-jk.use .leds i:first-child, .nxrk-jk.bad .leds i:first-child { background: hsl(var(--pl)); box-shadow: 0 0 2px hsl(var(--pl)), 0 0 7px hsl(var(--pl) / var(--rk-glow-a)); }
+.nxrk-jk.bad .leds i:first-child { animation: nxrk-blink 1.6s steps(1) infinite; }
+@keyframes nxrk-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+.nxrk-jk .hole { position: relative; display: block; width: 38px; height: 32px; background: linear-gradient(180deg, hsl(var(--rk-jack-hi)), hsl(var(--rk-jack-lo))); clip-path: polygon(0 0, 38px 0, 38px 23px, 24px 23px, 24px 32px, 14px 32px, 14px 23px, 0 23px); }
+.nxrk-jk .hole::before { content: ""; position: absolute; left: 3px; top: 3px; width: 32px; height: 26px; background: radial-gradient(120% 100% at 50% 0%, hsl(var(--rk-jack-hole-1)), hsl(var(--rk-jack-hole-2))); clip-path: polygon(0 0, 32px 0, 32px 18px, 21px 18px, 21px 26px, 11px 26px, 11px 18px, 0 18px); }
+.nxrk-jk .hole::after { content: ""; position: absolute; left: 10px; top: 5px; width: 18px; height: 7px; opacity: .85; background: repeating-linear-gradient(90deg, hsl(var(--rk-pin)) 0 1.4px, transparent 1.4px 2.6px); }
+.nxrk-jk.b .hole { transform: scaleY(-1); }
+/* หัวสายที่เสียบอยู่: ตัวหัวใส + ปลอกสีตามชนิดสาย */
+.nxrk-jk .plug { position: absolute; left: 5px; top: 5px; z-index: 1; width: 28px; height: 22px; clip-path: polygon(0 0, 28px 0, 28px 15px, 19px 15px, 19px 22px, 9px 22px, 9px 15px, 0 15px); background: linear-gradient(180deg, rgb(255 255 255 / .75) 0 26%, rgb(255 255 255 / .25) 26% 34%, transparent 34%), hsl(var(--cable)); box-shadow: inset 0 -3px 4px rgb(0 0 0 / .35); }
+.nxrk-jk.cage .hole { width: 50px; height: 30px; clip-path: none; border-radius: 2px; background: linear-gradient(180deg, hsl(var(--rk-bezel-hi)), hsl(var(--rk-bezel-lo))); box-shadow: inset 0 0 0 2px hsl(var(--rk-bezel-hi)); transform: none; }
+.nxrk-jk.cage .hole::before { left: 4px; top: 6px; width: 42px; height: 18px; clip-path: none; border-radius: 1px; background: var(--rk-pit); box-shadow: inset 0 2px 5px rgb(0 0 0 / .9); }
+.nxrk-jk.cage .hole::after { display: none; }
+.nxrk-jk.cage .plug { left: 6px; top: 8px; width: 38px; height: 14px; clip-path: none; border-radius: 1px; background: linear-gradient(90deg, transparent 0 62%, hsl(var(--cable)) 62% 100%), linear-gradient(180deg, hsl(var(--rk-dev-hi)), hsl(var(--rk-dev-lo))); }
+.nxrk .nxrk-chas .nxrk-jk.cage { width: 58px; }
+@container (max-width: 700px) { .nxrk-chas .ear, .nxrk-chas .grille { display: none; } .nxrk-chas .body { gap: 12px; padding-inline: 12px; } }
+
+/* เส้นทางสาย — พอร์ตสวิตช์ → Wall Jack → เครื่องปลายทาง */
+.nxrk-trace { --cable: var(--rk-cable-n); display: flex; align-items: center; gap: 0; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxrk-trace.m-access { --cable: var(--rk-cable-a); } .nxrk-trace.m-uplink, .nxrk-trace.m-trunk { --cable: var(--rk-cable-u); }
+.nxrk-nd { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; min-width: 0; max-width: 32%; }
+.nxrk-nd svg { grid-row: 1 / span 2; width: 38px; height: 38px; fill: none; stroke: var(--nx-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.nxrk-nd svg .f { fill: hsl(var(--cable)); stroke: none; }
+.nxrk-nd b { font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
+.nxrk-nd small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrk-nd.na b { color: var(--nx-muted); font-weight: 400; } .nxrk-nd.na svg { stroke: var(--nx-muted); stroke-dasharray: 3 3; }
+.nxrk-wire { flex: 1 1 40px; min-width: 28px; height: 7px; margin: 0 12px; border-radius: 4px; background: linear-gradient(180deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--cable)); box-shadow: 0 2px 4px rgb(0 0 0 / .4); transform-origin: left center; animation: nxrk-wire .55s cubic-bezier(.2, .8, .2, 1) both; }
+.nxrk-wire + .nxrk-nd + .nxrk-wire { animation-delay: .25s; }
+.nxrk-wire.na { height: 0; border-top: 2px dashed var(--nx-line-hi); background: none; box-shadow: none; border-radius: 0; }
+@keyframes nxrk-wire { from { transform: scaleX(0); opacity: .3; } to { transform: none; opacity: 1; } }
+@container (max-width: 760px) {
+  .nxrk-trace { flex-direction: column; align-items: flex-start; }
+  .nxrk-nd { max-width: 100%; }
+  .nxrk-wire { flex: none; width: 7px; height: 26px; min-width: 0; margin: 6px 0 6px 15px; transform-origin: center top; background: linear-gradient(90deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--cable)); }
+  .nxrk-wire.na { width: 0; height: 26px; border-top: 0; border-left: 2px dashed var(--nx-line-hi); }
+  @keyframes nxrk-wire { from { transform: scaleY(0); opacity: .3; } to { transform: none; opacity: 1; } }
+}
+.nxrk-cablelg { display: inline-flex; align-items: center; gap: 8px; }
+.nxrk-cablelg i { width: 22px; height: 6px; border-radius: 3px; background: linear-gradient(180deg, rgb(255 255 255 / .5), transparent 55%), hsl(var(--c)); }
+
+/* ── ของที่หน้าจริงเพิ่มจาก mockup ── */
+.nxrk-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxrk-plabel { margin-left: 8px; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; letter-spacing: 0; color: var(--nx-muted); }
+.nasx .nxrk-notes { margin-top: -8px; font-size: 14px; color: var(--nx-soft); white-space: pre-line; overflow-wrap: anywhere; }
+.nxrk-cablelg i.a { --c: var(--rk-cable-a); } .nxrk-cablelg i.u { --c: var(--rk-cable-u); } .nxrk-cablelg i.n { --c: var(--rk-cable-n); }
+.nxrk-nd.na svg .f { fill: none; }
+/* เป้าวางตอนลาก (ย้ายตำแหน่ง U / สลับตำแหน่งพอร์ต) และตอนกำลังบันทึก */
+.nxrk .nxrk-cabx .nxrk-dv.over, .nxrk .nxrk-cabx .nxrk-eu.over { border-color: var(--nx-info); box-shadow: 0 0 0 2px var(--nx-info); }
+.nxrk .nxrk-chas .nxrk-jk.over { border-color: var(--nx-info); background: rgb(255 255 255 / .1); }
+.nxrk-cabx.busy, .nxrk-chas.busy { opacity: .7; pointer-events: none; }

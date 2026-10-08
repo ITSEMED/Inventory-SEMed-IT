@@ -15,6 +15,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { updateRack } from "@/lib/actions/racks";
 import { listRackLocations } from "@/lib/actions/lookups";
 
@@ -84,7 +85,7 @@ export function EditRackDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>แก้ไขตู้ Rack</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">

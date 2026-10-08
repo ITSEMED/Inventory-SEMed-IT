@@ -15,14 +15,22 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { createRack } from "@/lib/actions/racks";
 import { listRackLocations } from "@/lib/actions/lookups";
 
 type SiteOption = { id: number; name: string };
 
-export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]; defaultSiteId?: number }) {
+/** โหมดควบคุมจากภายนอก (open/onOpenChange + hideTrigger) — ใช้เมื่อปุ่มเปิดอยู่ในหน้าธีม nx ซึ่งวาดปุ่มเอง */
+export function CreateRackDialog({
+  sites, defaultSiteId, open: openProp, onOpenChange, hideTrigger = false,
+}: {
+  sites: SiteOption[]; defaultSiteId?: number; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [siteId, setSiteId] = useState(defaultSiteId ? String(defaultSiteId) : "");
@@ -62,11 +70,13 @@ export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เพิ่มตู้ Rack
-      </Button>
+      {!hideTrigger && (
+        <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มตู้ Rack
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>เพิ่มตู้ Rack ใหม่</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
