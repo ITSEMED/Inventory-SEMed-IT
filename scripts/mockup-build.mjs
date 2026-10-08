@@ -4,7 +4,7 @@
  *
  *   node scripts/mockup-build.mjs <ชื่อไฟล์ใน docs/mockups ไม่มีนามสกุล> [คลาสรากของหน้า เช่น .nxsk]
  *
- * อ่าน docs/mockups/<ชื่อ>.src.html → แทน /*__NX_THEME__*​/ ด้วย src/styles/nx-theme.css ทั้งไฟล์ → เขียน docs/mockups/<ชื่อ>.html
+ * อ่าน docs/mockups/<ชื่อ>.src.html → แทน /*__NX_THEME__*​/ ด้วย src/styles/nx-theme.css ทั้งไฟล์ และ /*__CSS:<พาธ>__*​/ ด้วยไฟล์ CSS นั้น → เขียน docs/mockups/<ชื่อ>.html
  * (ไฟล์ .html คือไฟล์ที่เผยแพร่เป็น Artifact ได้เลย: ไม่มี <html>/<body> ของตัวเอง ตามข้อกำหนดของ Artifact)
  * แล้วเปิดด้วย Playwright ที่ 1920/1440/1280/1024/768/360 ทั้งโหมดมืดและสว่าง รายงาน: ล้นแนวนอน ปุ่ม/ลิงก์/ช่องกรอกเตี้ยกว่า 44px
  * ตัวอักษรเล็กกว่า 13px และ error ของสคริปต์ในหน้า · ถ่ายภาพจอ 1440 กับ 360 (โหมดมืด) ไว้ที่ไดเรกทอรีชั่วคราวของระบบ
@@ -26,7 +26,9 @@ const srcPath = path.join(root, "docs/mockups", `${name}.src.html`);
 const src = fs.readFileSync(srcPath, "utf8");
 if (!src.includes("/*__NX_THEME__*/")) { console.error(`${srcPath} ไม่มี /*__NX_THEME__*/`); process.exit(1); }
 const theme = fs.readFileSync(path.join(root, "src/styles/nx-theme.css"), "utf8");
-const out = src.replace("/*__NX_THEME__*/", () => theme);
+// ไฟล์ CSS จริงอื่นที่หน้าใช้ร่วม: /*__CSS:src/components/.../x.css__*/ (พาธจากรากของรีโป)
+const out = src.replace("/*__NX_THEME__*/", () => theme)
+  .replace(/\/\*__CSS:([^*]+?)__\*\//g, (_, rel) => fs.readFileSync(path.join(root, rel.trim()), "utf8"));
 fs.writeFileSync(path.join(root, "docs/mockups", `${name}.html`), out);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nx-mockup-"));
