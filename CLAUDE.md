@@ -591,6 +591,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | ยืม-คืนอุปกรณ์ (`/loans`, `/loans/calendar`, `/loans/history`, `/loans/report`, `/loans/[loanNo]`) | ครบ (หน้าพิมพ์ใบยืมคงเดิม ใช้ตัวแสดงเอกสารกลาง) · `/loans` ทดสอบกดจริงบน production แล้ว | `docs/handoff-loans.md` |
 | **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
+ของที่ใช้ร่วมกันหลายหน้า (ความกว้างมาตรฐาน 1560px · โครงโหลดกลาง `(main)/loading.tsx` · `NxCalendar` · แถวปุ่มที่เลื่อนแนวนอน · ตาราง 12 คอลัมน์ของ NAS) และรายการหน้าที่ปรับรอบ 2569-10-08: `docs/handoff-nx-layout.md` — อ่านก่อนแก้ไฟล์กลุ่มนี้
+
 ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 
 ### งานค้างที่ไม่มีไฟล์ของหมวด
