@@ -1,25 +1,38 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { resolveRange, PERIOD_LABEL, trailingMonthsRangeTh, trailingMonthKeysTh, monthKeyTh } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { ReportStatCard } from "@/components/reports/report-stat-card";
+import { PageShell } from "@/components/layout/page-shell";
 import { StockSubnav } from "@/components/layout/module-subnavs";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { resolveRange, PERIOD_LABEL, trailingMonthsRangeTh, trailingMonthKeysTh, monthKeyTh } from "@/lib/report-range";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { StockReportNxView, type FlowSummary, type ReportMoveRow, type StatementViewRow } from "@/components/stock/stock-report-nx-view";
+import { buildStatement, flowOf, txnValue, type FlowKey } from "@/lib/stock/stock-report.pure";
+import { stockLevel } from "@/lib/stock/stock-view.pure";
 import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 
-const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืน", adjust: "ปรับยอด", issue_cancelled: "เบิกออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
+const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "เบิกออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
+const TXN_COLOR: Record<string, string> = { receive: "var(--nx-ok)", issue: "var(--nx-text)", return: "var(--nx-info)", adjust: "var(--nx-warn)", issue_cancelled: "var(--nx-muted)", cancel: "var(--nx-info)" };
+const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
+const TIME = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 
+/**
+ * รายงานรับ-จ่ายของคลังอุปกรณ์สิ้นเปลือง — หน้าจอ: components/stock/stock-report-nx-view.tsx
+ * ตัวเลขของแถบสรุป งบรายรายการ และ PDF มาจาก lib/stock/stock-report.pure.ts ชุดเดียวกัน
+ * ยกมา/ปลายงวดใช้ balanceAfter ที่บันทึกไว้กับรายการ (ดู buildStatement)
+ */
 export default async function StockReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
 
   const trendWindow = trailingMonthsRangeTh(12);
-  const [operator, txns, trendTxns] = await Promise.all([
+  const [operator, items, txns, openingRows, trendTxns] = await Promise.all([
     getOperator(),
+    prisma.stockItem.findMany({ select: { id: true, name: true, unit: true, unitPrice: true, reorderLevel: true, isActive: true }, orderBy: { name: "asc" } }),
     prisma.stockTransaction.findMany({
       where: { txnDate: { gte: range.from, lte: range.to } },
       include: {
@@ -27,12 +40,21 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
         employee: { select: { fullName: true } },
         department: { select: { name: true } },
         createdAsset: { select: { assetId: true } },
+        vendor: { select: { name: true } },
+        repairTicket: { select: { ticketNo: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ txnDate: "desc" }, { id: "desc" }],
+    }),
+    // ยกมา = คงเหลือหลังรายการสุดท้ายก่อนช่วง — เรียงใหม่สุดก่อนแล้วเก็บแถวแรกของแต่ละรายการ
+    prisma.stockTransaction.findMany({
+      where: { txnDate: { lt: range.from } },
+      distinct: ["stockItemId"],
+      select: { stockItemId: true, balanceAfter: true },
+      orderBy: [{ txnDate: "desc" }, { id: "desc" }],
     }),
     prisma.stockTransaction.findMany({
       where: { txnDate: { gte: trendWindow.from, lte: trendWindow.to } },
-      select: { txnDate: true, txnType: true, issueType: true, quantity: true, stockItem: { select: { unitPrice: true } } },
+      select: { txnDate: true, txnType: true, quantity: true },
     }),
   ]);
 
@@ -45,71 +67,99 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     : [];
   const requestNoOf = new Map(procItems.map((i) => [i.id, i.request.requestNo]));
 
-  function fmtTime(d: Date) {
-    return new Date(d).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
+  const priceOf = new Map(items.map((i) => [i.id, i.unitPrice != null ? Number(i.unitPrice) : null]));
+  const valueOf = (t: (typeof txns)[number]) => txnValue(t.quantity, t.unitPrice != null ? Number(t.unitPrice) : null, priceOf.get(t.stockItemId) ?? null);
+
+  // แถบสรุป
+  const flows: Record<FlowKey, FlowSummary> = { in: { count: 0, qty: 0, value: 0 }, int: { count: 0, qty: 0, value: 0 }, cus: { count: 0, qty: 0, value: 0 }, oth: { count: 0, qty: 0, value: 0 } };
+  for (const t of txns) {
+    const f = flows[flowOf(t)];
+    f.count += 1; f.qty += t.quantity; f.value += valueOf(t);
   }
+  const other = {
+    returns: txns.filter((t) => t.txnType === "return").length,
+    adjusts: txns.filter((t) => t.txnType === "adjust").length,
+    cancels: txns.filter((t) => t.txnType === "cancel").length,
+  };
 
-  const issues = txns.filter((t) => t.txnType === "issue");
-  const internal = issues.filter((t) => t.issueType !== "customer").length;
-  const customer = issues.filter((t) => t.issueType === "customer").length;
-  const received = txns.filter((t) => t.txnType === "receive").reduce((s, t) => s + t.quantity, 0);
-  const issuedQty = issues.reduce((s, t) => s + t.quantity, 0);
+  // งบรายรายการ — รายการที่ใช้งานอยู่ทั้งหมด และรายการที่เลิกใช้แล้วแต่ขยับในช่วงนี้
+  const openingByItem = new Map<number, number>();
+  for (const r of openingRows) if (!openingByItem.has(r.stockItemId)) openingByItem.set(r.stockItemId, r.balanceAfter);
+  const movedIds = new Set(txns.map((t) => t.stockItemId));
+  const listed = items.filter((i) => i.isActive || movedIds.has(i.id));
+  const itemOf = new Map(listed.map((i) => [i.id, i]));
+  const statement: StatementViewRow[] = buildStatement(
+    listed.map((i) => i.id),
+    txns.map((t) => ({ id: t.id, stockItemId: t.stockItemId, txnType: t.txnType, issueType: t.issueType, quantity: t.quantity, balanceAfter: t.balanceAfter, day: t.txnDate.getTime(), value: valueOf(t) })),
+    openingByItem,
+  ).map((s) => {
+    const it = itemOf.get(s.stockItemId)!;
+    return { id: it.id, name: it.name, unit: it.unit, opening: s.opening, received: s.received, issuedInternal: s.issuedInternal, issuedCustomer: s.issuedCustomer, other: s.other, closing: s.closing, issuedValue: s.issuedValue, lines: s.lines, level: stockLevel(s.closing, it.reorderLevel) };
+  }).sort((a, b) => (b.issuedInternal + b.issuedCustomer) - (a.issuedInternal + a.issuedCustomer) || b.received - a.received || a.name.localeCompare(b.name, "th"));
 
-  // มูลค่า (ประมาณจากราคาต่อหน่วยปัจจุบันของแต่ละรายการ — บางรายการไม่มีราคาคิดเป็น 0)
-  const lineValue = (t: (typeof txns)[number]) => t.quantity * Number(t.stockItem?.unitPrice ?? 0);
-  const receivedValue = txns.filter((t) => t.txnType === "receive").reduce((s, t) => s + lineValue(t), 0);
-  const issuedValueInternal = issues.filter((t) => t.issueType !== "customer").reduce((s, t) => s + lineValue(t), 0);
-  const issuedValueCustomer = issues.filter((t) => t.issueType === "customer").reduce((s, t) => s + lineValue(t), 0);
-  // แนวโน้มรายเดือน 12 เดือนล่าสุด — bucket ตาม txnDate เดียวกับตัวกรองช่วงเวลาของหน้า
-  const trendMonths = trailingMonthKeysTh(12);
-  const monthIndex = new Map(trendMonths.map((m, i) => [m.key, i]));
-  const zeroSeries = () => trendMonths.map(() => 0);
-  const txnSeries = zeroSeries(), issueSeries = zeroSeries(), internalSeries = zeroSeries(), customerSeries = zeroSeries();
-  const receivedQtySeries = zeroSeries(), receivedValueSeries = zeroSeries(), issuedValueInternalSeries = zeroSeries(), issuedValueCustomerSeries = zeroSeries();
+  // รายการเคลื่อนไหว
+  const recipient = (t: (typeof txns)[number]) => t.issueType === "customer" ? (t.recipientOrg ?? "") : [t.employee?.fullName ?? t.recipientName, t.department?.name].filter(Boolean).join(" · ");
+  const moves: ReportMoveRow[] = txns.map((t) => {
+    const isIssue = t.txnType === "issue" || t.txnType === "issue_cancelled";
+    const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
+    const refs = [
+      requestNo ? { label: requestNo, href: `/procurement/${requestNo}` } : null,
+      t.repairTicket ? { label: t.repairTicket.ticketNo, href: `/repairs/${t.repairTicket.ticketNo}` } : null,
+      t.createdAsset ? { label: t.createdAsset.assetId, href: `/assets/item/${t.createdAsset.assetId}` } : null,
+    ].filter((r): r is { label: string; href: string } => r !== null);
+    return {
+      id: t.id, itemId: t.stockItemId, itemName: t.stockItem?.name ?? "-", unit: t.stockItem?.unit ?? "",
+      flow: flowOf(t),
+      label: t.txnType === "adjust" ? `ปรับยอดเป็น ${t.balanceAfter.toLocaleString("en-US")}`
+        : t.txnType === "issue" ? (t.issueType === "customer" ? "จ่ายให้ลูกค้า" : "จ่ายใช้ในองค์กร")
+        : t.txnType === "issue_cancelled" ? "จ่ายออก (ยกเลิกแล้ว)" : (TXN_TH[t.txnType] ?? t.txnType),
+      where: isIssue ? (t.repairTicket && t.issueType !== "customer" ? "เข้าใบซ่อม" : recipient(t)) : [t.vendor?.name, t.employee?.fullName, t.note].filter(Boolean).join(" · "),
+      color: t.txnType === "issue" && t.issueType === "customer" ? "var(--nxr-violet)" : (TXN_COLOR[t.txnType] ?? "var(--nx-muted)"),
+      date: SHORT_DATE.format(t.txnDate), time: TIME.format(t.createdAt),
+      side: t.txnType === "adjust" ? 0 : isIssue ? -1 : 1,
+      voided: t.txnType === "issue_cancelled",
+      quantity: t.quantity, balanceAfter: t.balanceAfter, refs,
+    };
+  });
+
+  // รับ-จ่ายรายเดือน 12 เดือนล่าสุด — bucket ตาม txnDate เดียวกับตัวกรองช่วงเวลาของหน้า แสดงเฉพาะเดือนที่มีรายการ
+  const monthAgg = new Map<string, { received: number; issued: number; lines: number }>();
   for (const t of trendTxns) {
-    const idx = monthIndex.get(monthKeyTh(t.txnDate).key);
-    if (idx === undefined) continue;
-    const value = t.quantity * Number(t.stockItem?.unitPrice ?? 0);
-    txnSeries[idx]++;
-    if (t.txnType === "issue") {
-      issueSeries[idx]++;
-      if (t.issueType === "customer") { customerSeries[idx]++; issuedValueCustomerSeries[idx] += value; }
-      else { internalSeries[idx]++; issuedValueInternalSeries[idx] += value; }
-    } else if (t.txnType === "receive") {
-      receivedQtySeries[idx] += t.quantity;
-      receivedValueSeries[idx] += value;
-    }
+    const key = monthKeyTh(t.txnDate).key;
+    const m = monthAgg.get(key) ?? { received: 0, issued: 0, lines: 0 };
+    m.lines += 1;
+    if (t.txnType === "receive") m.received += t.quantity;
+    else if (t.txnType === "issue") m.issued += t.quantity;
+    monthAgg.set(key, m);
   }
-  const toTrend = (series: number[]) => trendMonths.map((m, i) => ({ key: m.key, label: m.label, value: series[i] }));
+  const months = trailingMonthKeysTh(12).filter((m) => monthAgg.has(m.key)).map((m) => ({ key: m.key, label: m.label, ...monthAgg.get(m.key)! })).reverse();
 
-  const valueCards = [
-    { label: "มูลค่ารับเข้า", value: formatCurrency(receivedValue), accent: "hsl(var(--violet))", trend: toTrend(receivedValueSeries), direction: "neutral" as const },
-    { label: "มูลค่าเบิก · ในองค์กร", value: formatCurrency(issuedValueInternal), accent: "hsl(var(--primary))", trend: toTrend(issuedValueInternalSeries), direction: "neutral" as const },
-    { label: "มูลค่าเบิก · ลูกค้า", value: formatCurrency(issuedValueCustomer), accent: "hsl(var(--violet))", trend: toTrend(issuedValueCustomerSeries), direction: "neutral" as const },
-  ];
+  // จ่ายออกมากสุดในช่วง
+  const byItem = statement.filter((s) => s.issuedInternal + s.issuedCustomer > 0)
+    .map((s) => ({ id: s.id, name: s.name, unit: s.unit, qty: s.issuedInternal + s.issuedCustomer, value: s.issuedValue }))
+    .sort((a, b) => b.qty - a.qty);
 
-  // เบิกออกแยกตามรายการ
-  const itemMap = new Map<string, number>();
-  for (const t of issues) { const k = t.stockItem?.name ?? "-"; itemMap.set(k, (itemMap.get(k) ?? 0) + t.quantity); }
-  const byItem = Array.from(itemMap.entries()).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty);
-
-  const summary: { label: string; value: string; accent: string; trend?: ReturnType<typeof toTrend>; direction?: "goodUp" | "goodDown" | "neutral" }[] = [
-    { label: "รายการเคลื่อนไหว", value: `${txns.length}`, accent: "hsl(var(--violet))", trend: toTrend(txnSeries), direction: "neutral" },
-    { label: "เบิกออก (ครั้ง)", value: `${issues.length}`, accent: "hsl(var(--warm))", trend: toTrend(issueSeries), direction: "neutral" },
-    { label: "ใช้ในองค์กร", value: `${internal}`, accent: "hsl(var(--primary))", trend: toTrend(internalSeries), direction: "neutral" },
-    { label: "ให้ลูกค้า", value: `${customer}`, accent: "hsl(var(--violet))", trend: toTrend(customerSeries), direction: "neutral" },
-    { label: "รับเข้า (หน่วย)", value: `${received}`, accent: "hsl(var(--violet))", trend: toTrend(receivedQtySeries), direction: "goodUp" },
-  ];
-
+  const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
+  const generatedAt = formatDateTime(new Date());
+  const closingUnits = statement.reduce((s, r) => s + r.closing, 0);
   const pdfSpec = {
     title: "รายงานคลังอุปกรณ์สิ้นเปลือง",
     org: ORG,
     docSlug: "stock",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
-    generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    generatedAt,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
     logo: true,
-    kpis: [...summary, ...valueCards].map((s) => ({ label: s.label, value: s.value })),
+    kpis: [
+      { label: "รายการเคลื่อนไหว", value: `${txns.length}` },
+      { label: "รับเข้า (หน่วย)", value: `${flows.in.qty}` },
+      { label: "จ่ายใช้ในองค์กร (หน่วย)", value: `${flows.int.qty}` },
+      { label: "จ่ายให้ลูกค้า (หน่วย)", value: `${flows.cus.qty}` },
+      { label: "คงเหลือปลายงวด (หน่วย)", value: `${closingUnits}` },
+      { label: "มูลค่ารับเข้า", value: formatCurrency(flows.in.value) },
+      { label: "มูลค่าจ่าย · ในองค์กร", value: formatCurrency(flows.int.value) },
+      { label: "มูลค่าจ่าย · ลูกค้า", value: formatCurrency(flows.cus.value) },
+    ],
     callouts: topOutlierInsight(byItem.map((i) => ({ name: i.name, value: i.qty })), { subject: "รายการที่เบิกถี่ผิดปกติ" }),
     charts: byItem.length ? [{ type: "ranked" as const, heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,
     appendix: true,
@@ -118,154 +168,37 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
       heading: `รายการเคลื่อนไหว (${txns.length})`,
       columns: ["วันที่", "รายการ", "ยี่ห้อ/รุ่น", "ประเภท", "จำนวน", "ราคา/หน่วย", "ผู้รับ/ปลายทาง", "Asset ID", "เลขที่คำขอ"],
       colFlex: [1.1, 1.6, 1.3, 1.1, 0.7, 1, 1.6, 1.1, 1.1],
-      rows: txns.map((t) => [
-        formatDate(t.txnDate),
-        t.stockItem?.name ?? "-",
-        [t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-",
-        `${TXN_TH[t.txnType] ?? t.txnType}${t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}`,
-        `${t.quantity} ${t.stockItem?.unit ?? ""}`.trim(),
-        t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-",
-        t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-"),
-        t.createdAsset?.assetId ?? "-",
-        (t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : null) ?? "-",
-      ]),
+      rows: txns.map((t) => {
+        const unitPrice = t.unitPrice != null ? Number(t.unitPrice) : priceOf.get(t.stockItemId) ?? null;
+        return [
+          formatDate(t.txnDate),
+          t.stockItem?.name ?? "-",
+          [t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-",
+          `${TXN_TH[t.txnType] ?? t.txnType}${t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}`,
+          `${t.quantity} ${t.stockItem?.unit ?? ""}`.trim(),
+          unitPrice != null ? formatCurrency(unitPrice) : "-",
+          t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-"),
+          t.createdAsset?.assetId ?? "-",
+          (t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : null) ?? "-",
+        ];
+      }),
     },
   };
 
+  const switchQuery = `?period=${encodeURIComponent(range.period)}${sp.from ? `&from=${encodeURIComponent(sp.from)}` : ""}${sp.to ? `&to=${encodeURIComponent(sp.to)}` : ""}`;
+
   return (
-    <div className="flex flex-col p-6">
-      <div className="no-print mb-3"><StockSubnav /></div>
-      <ReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-report" />
-
-      <div className="print-root mt-4 overflow-hidden rounded-xl border border-border bg-card text-foreground print:border-0">
-        {/* Header band */}
-        <div className="relative overflow-hidden border-b-4 border-primary/60 bg-gradient-to-r from-primary/10 via-card to-card px-6 py-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary print:border print:border-primary/30">
-                <span className="text-xl">📦</span>
-              </div>
-              <div>
-                <h1 className="font-manrope text-xl font-bold tracking-tight">รายงานคลังอุปกรณ์สิ้นเปลือง</h1>
-                <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-            </div>
-            <div className="text-right text-xs text-muted-foreground">
-              <p className="inline-block rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs font-medium text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</p>
-              <p className="mt-1">{range.label}</p>
-              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6">
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {summary.map((s) => (
-            <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
-          ))}
-        </div>
-
-        {/* มูลค่า (ประมาณการ) */}
-        <div className="mb-1.5 flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold">มูลค่า</h2>
-          <span className="text-2xs text-muted-foreground">* ประมาณจากราคาต่อหน่วยปัจจุบัน · รายการที่ไม่ระบุราคาคิดเป็น 0</span>
-        </div>
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {valueCards.map((s) => (
-            <ReportStatCard key={s.label} label={s.label} value={s.value} accent={s.accent} trend={s.trend} direction={s.direction} />
-          ))}
-        </div>
-
-        {byItem.length > 0 && (
-          <div className="mb-5">
-            <h2 className="mb-2 text-sm font-semibold">เบิกออกมากสุด (รวม {issuedQty} หน่วย)</h2>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[280px] text-xs">
-                <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground"><th className="px-3 py-2">รายการ</th><th className="px-3 py-2 text-right">จำนวนเบิก</th></tr></thead>
-                <tbody>
-                  {byItem.slice(0, 15).map((i, idx) => (
-                    <tr key={i.name} className={idx % 2 ? "bg-foreground/[0.015]" : ""}><td className="px-3 py-2">{i.name}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{i.qty}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <h2 className="mb-2 text-sm font-semibold">รายการเคลื่อนไหว ({txns.length})</h2>
-        {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); print ใช้ตารางเสมอ */}
-        <div className="hidden overflow-x-auto rounded-xl border border-border sm:block print:block">
-          <table className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-foreground/[0.03] text-left text-2xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 whitespace-nowrap">วันที่ / เวลา</th>
-              <th className="px-3 py-2">รายการ</th>
-              <th className="px-3 py-2">ยี่ห้อ / รุ่น</th>
-              <th className="px-3 py-2">ประเภท</th>
-              <th className="px-3 py-2 text-center">จำนวน</th>
-              <th className="px-3 py-2 text-right">ราคา/หน่วย</th>
-              <th className="px-3 py-2">ผู้รับ / ปลายทาง</th>
-              <th className="px-3 py-2">Asset ID</th>
-              <th className="px-3 py-2">เลขที่คำขอ</th>
-            </tr></thead>
-            <tbody>
-              {txns.map((t, idx) => (
-                <tr key={t.id} className={`align-top ${idx % 2 ? "bg-foreground/[0.015]" : ""}`}>
-                  <td className="px-3 py-2 whitespace-nowrap">{formatDate(t.txnDate)}<span className="ml-1 text-muted-foreground">{fmtTime(t.createdAt)}</span></td>
-                  <td className="px-3 py-2 font-medium">{t.stockItem?.name ?? "-"}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</td>
-                  <td className="px-3 py-2">
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-warm/15 text-warm" : t.txnType === "receive" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-                      {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-center font-semibold tabular-nums">{t.quantity} <span className="font-normal text-muted-foreground">{t.stockItem?.unit ?? ""}</span></td>
-                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-"}</td>
-                  <td className="px-3 py-2">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</td>
-                  <td className="px-3 py-2 font-mono text-primary">{t.createdAsset?.assetId ?? "-"}</td>
-                  <td className="px-3 py-2 font-mono">
-                    {t.procurementRequestItemId != null && requestNoOf.get(t.procurementRequestItemId) ? (
-                      <Link href={`/procurement/${requestNoOf.get(t.procurementRequestItemId)}`} className="text-primary hover:underline">{requestNoOf.get(t.procurementRequestItemId)}</Link>
-                    ) : "-"}
-                  </td>
-                </tr>
-              ))}
-              {txns.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</td></tr>}
-            </tbody>
-          </table>
-        </div>
-
-        {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง ไม่พิมพ์ (มีตารางให้พิมพ์แล้วด้านบน) */}
-        <div className="no-print space-y-2 sm:hidden">
-          {txns.length === 0 ? (
-            <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่มีการเคลื่อนไหวในช่วงนี้</p>
-          ) : (
-            txns.map((t) => (
-              <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-2xs text-muted-foreground">{formatDate(t.txnDate)} {fmtTime(t.createdAt)}</span>
-                  <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${t.txnType === "issue" ? "bg-warm/15 text-warm" : t.txnType === "receive" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-                    {TXN_TH[t.txnType] ?? t.txnType}{t.txnType === "issue" ? (t.issueType === "customer" ? " · ลูกค้า" : " · ในองค์กร") : ""}
-                  </span>
-                </div>
-                <p className="text-xs font-medium text-foreground">{t.stockItem?.name ?? "-"}</p>
-                <p className="text-2xs text-muted-foreground">{[t.stockItem?.brand, t.stockItem?.model].filter(Boolean).join(" ") || "-"}</p>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-xs">
-                  <span className="font-semibold tabular-nums text-foreground">{t.quantity} <span className="font-normal text-muted-foreground">{t.stockItem?.unit ?? ""}</span></span>
-                  <span className="tabular-nums text-muted-foreground">{t.stockItem?.unitPrice != null ? formatCurrency(Number(t.stockItem.unitPrice)) : "-"}</span>
-                </div>
-                <p className="text-2xs text-muted-foreground">{t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-")}</p>
-                {t.createdAsset?.assetId && <p className="font-mono text-2xs text-primary">{t.createdAsset.assetId}</p>}
-                {t.procurementRequestItemId != null && requestNoOf.get(t.procurementRequestItemId) && (
-                  <Link href={`/procurement/${requestNoOf.get(t.procurementRequestItemId)}`} className="block font-mono text-2xs text-primary hover:underline">
-                    {requestNoOf.get(t.procurementRequestItemId)}
-                  </Link>
-                )}
-              </div>
-            ))
-          )}
-        </div>
+    <PageShell subnav={<StockSubnav />} title="รายงานรับ-จ่ายของคลัง" subtitle={`${periodLabel} · ${range.label}`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <StockReportNxView
+            toolbar={<NxReportToolbar basePath="/stock/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="stock-report" />}
+            switchQuery={switchQuery} periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
+            flows={flows} other={other} statement={statement} moves={moves} months={months} top={byItem.slice(0, 6)}
+          />
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
