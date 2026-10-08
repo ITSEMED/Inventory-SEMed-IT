@@ -128,11 +128,13 @@ export function StockNxView({
   const reorderById = useMemo(() => new Map(reorder.rows.map((r) => [r.stockItemId, r])), [reorder.rows]);
 
   const q = query.trim().toLowerCase();
+  // พิมพ์ค้นหาในมุมมองเริ่มต้น = ค้นทั้งคลังรวมของหมด — ไม่งั้นรายการที่เพิ่งเพิ่ม (คงเหลือ 0) หรือของที่หมดจะหาไม่เจอทั้งที่มีอยู่
+  const activeFilter: StockFilter = q && filter === "instock" ? "all" : filter;
   const shown = useMemo(() => rows
-    .filter((r) => matchesStockFilter(r, filter)
+    .filter((r) => matchesStockFilter(r, activeFilter)
       && (!category || (r.categoryName ?? "ไม่ระบุหมวด") === category)
       && (!q || [r.name, r.sku, r.barcode, r.brand, r.model, r.variantLabel, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ").toLowerCase().includes(q)))
-    .sort(compareStock(sort)), [rows, filter, category, q, sort]);
+    .sort(compareStock(sort)), [rows, activeFilter, category, q, sort]);
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   const current = Math.min(page, pages);
   const slice = shown.slice((current - 1) * PER_PAGE, current * PER_PAGE);
@@ -266,8 +268,8 @@ export function StockNxView({
           </div>
           {view === "shelf" && (
             <div className="nxsk-filters">
-              <button type="button" className="nxsk-pick" aria-pressed={filter === "instock"} onClick={() => { setFilter("instock"); setPage(1); }}>มีของ<i>{(counts.ok + counts.low).toLocaleString()}</i></button>
-              <button type="button" className="nxsk-pick" aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setPage(1); }}>ทั้งหมด<i>{rows.length.toLocaleString()}</i></button>
+              <button type="button" className="nxsk-pick" aria-pressed={activeFilter === "instock"} onClick={() => { setFilter("instock"); setPage(1); }}>มีของ<i>{(counts.ok + counts.low).toLocaleString()}</i></button>
+              <button type="button" className="nxsk-pick" aria-pressed={activeFilter === "all"} onClick={() => { setFilter("all"); setPage(1); }}>ทั้งหมด<i>{rows.length.toLocaleString()}</i></button>
               {filter !== "instock" && filter !== "all" && (
                 <button type="button" className="nxsk-clear" onClick={() => { setFilter("instock"); setPage(1); }}>กำลังดู: {filterName[filter]} · ล้าง</button>
               )}
