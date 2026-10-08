@@ -205,7 +205,8 @@ export const getAssetCategoryCounts = unstable_cache(
   async (): Promise<Record<string, number>> => {
     const [cats, groups] = await Promise.all([
       prisma.assetCategory.findMany({ select: { id: true, code: true } }),
-      prisma.asset.groupBy({ by: ["categoryId"], _count: { _all: true } }),
+      // ไม่นับเครื่องที่โอนออกนอกองค์กร — ตัวเลขบนแท็บหมวดต้องตรงกับยอดรวมหัวหน้า
+      prisma.asset.groupBy({ by: ["categoryId"], where: { status: { not: "transferred" } }, _count: { _all: true } }),
     ]);
     const byId = new Map(groups.map((g) => [g.categoryId, g._count._all]));
     return Object.fromEntries(cats.map((c) => [c.code, byId.get(c.id) ?? 0]));

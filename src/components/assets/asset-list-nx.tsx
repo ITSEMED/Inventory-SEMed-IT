@@ -321,7 +321,7 @@ export function AssetListNx({
               <input type="search" value={s.q} onChange={(e) => filter({ q: e.target.value })} placeholder="ค้นหาชื่อ รหัส ยี่ห้อ ผู้ใช้ แผนก ที่ตั้ง" aria-label="ค้นหาอุปกรณ์" />
             </label>
             <div className="nxas-sts" role="group" aria-label="กรองตามสถานะ">
-              <button type="button" className="nxas-chip" aria-pressed={!s.st} onClick={() => filter({ st: "" })}>ทั้งหมด <i>{rows.length}</i></button>
+              <button type="button" className="nxas-chip" aria-pressed={!s.st} onClick={() => filter({ st: "" })}>ทั้งหมด <i>{ownedCount}</i></button>
               {statuses.map((st) => (
                 <button key={st} type="button" className="nxas-chip" aria-pressed={s.st === st} onClick={() => filter({ st })}>{statusLabel(st)} <i>{countOf(st)}</i></button>
               ))}
@@ -374,7 +374,7 @@ export function AssetListNx({
 
           {tags.length > 0 && (
             <p className="nxas-now" aria-live="polite">
-              <span>แสดง <b>{visible.length}</b> จาก {rows.length} {unit}</span>
+              <span>แสดง <b>{visible.length}</b> จาก {s.st === "transferred" || s.q.trim() ? rows.length : ownedCount} {unit}</span>
               {tags.map((t) => (
                 <button key={t.id} type="button" className="nxas-x" aria-label={`เอาตัวกรอง ${t.label} ออก`} onClick={t.clear}>{t.label}<X aria-hidden="true" /></button>
               ))}

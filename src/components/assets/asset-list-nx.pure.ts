@@ -226,7 +226,8 @@ export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant,
   const rule = f.care ? careItems(variant).find((c) => c.key === f.care) : undefined;
   const more = moreFiltersFor(variant).filter((m) => f.more[m.key]);
   return rows.filter((r) =>
-    (!f.st || r.status === f.st) &&
+    // ไม่เลือกสถานะ = ทรัพย์สินขององค์กร: เครื่องที่โอนออกแล้วไม่ขึ้น เว้นแต่กำลังค้นหา (ตามหาเครื่องที่ยกให้ไปแล้วได้)
+    (f.st ? r.status === f.st : r.status !== "transferred" || f.q.trim() !== "") &&
     (!f.type || matchMix(variant, r, f.type, mix, axis)) &&
     (!rule || rule.match(r, nowMs)) &&
     more.every((m) => matchMore(r, m, f.more[m.key])) &&

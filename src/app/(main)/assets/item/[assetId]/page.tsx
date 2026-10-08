@@ -457,6 +457,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const headName = (!isBlankValue(asset.deviceName) ? asset.deviceName!.trim() : "") || [asset.brand, asset.series].filter((v) => !isBlankValue(v)).join(" ") || asset.assetId;
   const typeText = (isComputer ? spec?.deviceType : asset.itemType) ?? null;
   const warNow = warrantyNow(asset.warrantyEnd, nowMs);
+  // รายละเอียดการโอนออกครั้งล่าสุด — มีความหมายเฉพาะตอนสถานะเป็น transferred (รับกลับแล้วเหลือเป็นประวัติ)
+  const transferOut = asset.status === "transferred" ? asset.disposals.find((d) => d.kind !== "scrap") ?? null : null;
   const agentLite: AgentLite | null = agentDevice;
   const life = lifeline({
     nowMs, dateAdded: asset.dateAdded, osInstalledAt: agentDevice?.osInstalledAt, warrantyEnd: asset.warrantyEnd,
@@ -722,15 +724,31 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 </div>
 
                 <section className="nx-card nxai-now" aria-label="สถานะตอนนี้">
+                  {transferOut || asset.status === "transferred" ? (
+                    // เครื่องโอนออกแล้ว — ที่อยู่ในทะเบียนคือที่เดิมก่อนส่งมอบ ไม่ใช่ที่อยู่ตอนนี้
+                    <NowCell
+                      title="ออกไปอยู่กับ"
+                      head={transferOut?.destination ?? "หน่วยงานนอกองค์กร"}
+                      lines={[
+                        transferOut ? `${transferOut.kind === "sell" ? "ขาย" : "ยกให้"} · ส่งมอบ ${formatDate(transferOut.handoverDate ?? transferOut.createdAt)}` : null,
+                        placeText ? `เดิมอยู่ที่ ${placeText}` : null,
+                      ]}
+                    />
+                  ) : (
+                    <NowCell
+                      title={holderName ? "อยู่กับ" : "อยู่ที่"}
+                      head={holderName ?? placeText ?? asset.department?.name ?? "ยังไม่ระบุที่อยู่"}
+                      lines={[
+                        [holderName ? placeText : null, holderName || placeText ? asset.department?.name : null].filter(Boolean).join(" · "),
+                        asset.site?.name,
+                      ]}
+                    />
+                  )}
                   <NowCell
-                    title={holderName ? "อยู่กับ" : "อยู่ที่"}
-                    head={holderName ?? placeText ?? asset.department?.name ?? "ยังไม่ระบุที่อยู่"}
-                    lines={[
-                      [holderName ? placeText : null, holderName || placeText ? asset.department?.name : null].filter(Boolean).join(" · "),
-                      asset.site?.name,
-                    ]}
+                    title={isComputer ? "ประกันตัวเครื่อง" : "ประกัน"} head={warNow.head}
+                    tone={asset.status === "transferred" ? undefined : warNow.tone}
+                    lines={asset.status === "transferred" ? [...warNow.lines, "เครื่องอยู่กับผู้รับแล้ว"] : warNow.lines}
                   />
-                  <NowCell title={isComputer ? "ประกันตัวเครื่อง" : "ประกัน"} head={warNow.head} tone={warNow.tone} lines={warNow.lines} />
                   {agentDevice ? (
                     <NowCell
                       title="สภาพจาก Agent"
@@ -771,7 +789,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
                 {/* แถบ "ออกจากองค์กรแล้ว" — เครื่องที่โอนออก (ยกให้/ขาย) บอกว่าไปอยู่กับใคร เมื่อไร จากแถว disposal ล่าสุดที่เป็นการโอน */}
                 {asset.status === "transferred" && (() => {
-                  const t = asset.disposals.find((d) => d.kind !== "scrap");
+                  const t = transferOut;
                   return (
                     <div className="nxai-ban" role="status">
                       <b>ออกจากองค์กรแล้ว</b>
@@ -784,7 +802,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                           {t.kind === "sell" && t.salePrice != null && <span>ราคาขาย {Number(t.salePrice).toLocaleString("th-TH")} บาท</span>}
                         </>
                       ) : <span>ไม่มีรายละเอียดการส่งมอบ</span>}
-                      <Link href="#movements">ดูประวัติ</Link>
+                      <Link href={`/assets/item/${asset.assetId}?tab=history#movements`}>ดูประวัติ</Link>
                     </div>
                   );
                 })()}
