@@ -29,9 +29,13 @@ export function useUrlTab<T extends string>(keys: readonly T[], defaultKey: T): 
   // ลิงก์ในหน้าเดียวกันที่ชี้ ?tab=…#ส่วน (เช่น "ดูประวัติ" บนแถบของหน้าอุปกรณ์) เปลี่ยน URL ผ่าน router
   // ไม่ผ่าน select() และไม่ยิง popstate — ตามค่าใน URL แล้วเลื่อนไปส่วนที่ระบุ (ตอนเบราว์เซอร์เลื่อนตาม # แท็บยังซ่อนอยู่)
   const urlTab = searchParams.get("tab");
-  const mountedRef = useRef(false);
+  const seenUrlTabRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (!mountedRef.current) { mountedRef.current = true; return; }
+    // ครั้งแรก (mount) และตอนที่ effect รันซ้ำเพราะ keys เปลี่ยนโดย URL เท่าเดิม ไม่ต้องทำอะไร
+    const first = seenUrlTabRef.current === undefined;
+    if (seenUrlTabRef.current === urlTab) return;
+    seenUrlTabRef.current = urlTab;
+    if (first) return;
     // อ่านจาก URL จริงเสมอ — ค่าจาก useSearchParams อาจตามไม่ทัน pushState/replaceState ของ select()
     setActive(as(new URLSearchParams(window.location.search).get("tab")));
     const id = window.location.hash.slice(1);
