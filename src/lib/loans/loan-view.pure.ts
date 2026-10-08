@@ -1,0 +1,147 @@
+/**
+ * ตรรกะของหน้า /loans (ธีม nx) — ฟังก์ชันล้วน ไม่แตะ DB/เวลาเครื่อง
+ * วันที่ทุกตัวเป็นข้อความ yyyy-mm-dd (คอลัมน์ `@db.Date` ตัดด้วย toISOString().slice(0, 10) ได้ตรง ๆ)
+ * และ "วันนี้" ต้องส่งเข้ามาจาก server (`todayISOInThailand()`) — ห้ามหาวันนี้เองในไฟล์นี้
+ */
+
+export type OpenLoanStatus = "requested" | "approved" | "picked_up";
+/** กลุ่มของคิว = สิ่งที่ต้องทำกับใบนั้น เรียงตามความเร่ง */
+export type LoanGroup = "overdue" | "requested" | "approved" | "out";
+/** ตัวกรองจากแถบขั้นของงาน — "picked" รวมทั้งที่เกินกำหนดและยังไม่เกิน */
+export type LoanFilter = "all" | "requested" | "approved" | "picked" | "overdue";
+
+export type LoanSpan = { status: OpenLoanStatus; start: string; end: string };
+
+export const LOAN_GROUPS: readonly { key: LoanGroup; label: string; tone: "crit" | "info" | "warn" | "ok" }[] = [
+  { key: "overdue", label: "เกินกำหนดคืน", tone: "crit" },
+  { key: "requested", label: "รออนุมัติ", tone: "info" },
+  { key: "approved", label: "รอมารับเครื่อง", tone: "warn" },
+  { key: "out", label: "กำลังยืม", tone: "ok" },
+];
+
+const DAY_MS = 86400000;
+const toUtc = (iso: string) => Date.parse(`${iso}T00:00:00.000Z`);
+
+/** จำนวนวันจาก `from` ถึง `to` (to − from) */
+export function dayDiff(to: string, from: string): number {
+  return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
+}
+
+export function addDays(iso: string, n: number): string {
+  return new Date(toUtc(iso) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const TH_DOW = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+
+/** "9 ต.ค." — ไม่มีปี ใช้ในแถวที่วันอยู่ใกล้วันนี้ */
+export function shortDate(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d} ${TH_MONTHS[m - 1]}`;
+}
+
+export function shortRange(start: string, end: string): string {
+  return start === end ? shortDate(start) : `${shortDate(start)} – ${shortDate(end)}`;
+}
+
+/** จำนวนวันที่ยืม นับทั้งวันแรกและวันสุดท้าย */
+export function loanDays(l: { start: string; end: string }): number {
+  return dayDiff(l.end, l.start) + 1;
+}
+
+export function loanGroup(l: { status: OpenLoanStatus; end: string }, today: string): LoanGroup {
+  if (l.status !== "picked_up") return l.status;
+  return l.end < today ? "overdue" : "out";
+}
+
+export function matchesLoanFilter(l: { status: OpenLoanStatus; end: string }, filter: LoanFilter, today: string): boolean {
+  if (filter === "all") return true;
+  if (filter === "picked") return l.status === "picked_up";
+  return loanGroup(l, today) === filter;
+}
+
+export type LoanCounts = Record<LoanGroup, number> & { dueToday: number; pickupDue: number };
+
+export function countLoans(loans: readonly LoanSpan[], today: string): LoanCounts {
+  const c: LoanCounts = { overdue: 0, requested: 0, approved: 0, out: 0, dueToday: 0, pickupDue: 0 };
+  for (const l of loans) {
+    const g = loanGroup(l, today);
+    c[g] += 1;
+    if (g === "out" && l.end === today) c.dueToday += 1;
+    if (g === "approved" && l.start <= today) c.pickupDue += 1;
+  }
+  return c;
+}
+
+/** เรียงในกลุ่ม: ใบที่รอ (ขอ/อนุมัติ) เรียงตามวันเริ่ม · ใบที่เครื่องออกไปแล้วเรียงตามกำหนดคืน */
+export function compareInGroup<T extends LoanSpan & { id: number }>(a: T, b: T): number {
+  const key = (l: T) => (l.status === "picked_up" ? l.end : l.start);
+  return key(a).localeCompare(key(b)) || a.id - b.id;
+}
+
+/** เรียงทั้งคิว: ตามลำดับกลุ่มใน LOAN_GROUPS แล้วตาม compareInGroup */
+export function sortQueue<T extends LoanSpan & { id: number }>(loans: readonly T[], today: string): T[] {
+  const rank = (l: T) => LOAN_GROUPS.findIndex((g) => g.key === loanGroup(l, today));
+  return [...loans].sort((a, b) => rank(a) - rank(b) || compareInGroup(a, b));
+}
+
+/**
+ * สถานะของเครื่องหนึ่งเครื่อง ณ วันนี้ จากใบยืมที่ยังเปิดของเครื่องนั้น
+ * - out/late: มีคนถือเครื่องอยู่ (late = เลยกำหนดคืน)
+ * - waiting: เครื่องอยู่ที่ IT แต่มีใบอนุมัติแล้วที่ถึงวันนัดรับ — ไม่ควรปล่อยให้คนอื่น
+ * - free: ให้ยืมได้ (`until` = วันสุดท้ายที่ว่างก่อนถึงการจองถัดไป ถ้ามี)
+ */
+export type DeviceState<T extends LoanSpan> =
+  | { kind: "late" | "out"; holder: T }
+  | { kind: "waiting"; next: T }
+  | { kind: "free"; next: T | null; until: string | null };
+
+export function deviceState<T extends LoanSpan>(loans: readonly T[], today: string): DeviceState<T> {
+  const holder = loans.find((l) => l.status === "picked_up");
+  if (holder) return { kind: holder.end < today ? "late" : "out", holder };
+  const upcoming = loans.filter((l) => l.status !== "picked_up").sort((a, b) => a.start.localeCompare(b.start));
+  const due = upcoming.find((l) => l.status === "approved" && l.start <= today);
+  if (due) return { kind: "waiting", next: due };
+  const next = upcoming[0] ?? null;
+  return { kind: "free", next, until: next && next.start > today ? addDays(next.start, -1) : null };
+}
+
+/** ตารางจอง: ช่วงที่แสดง เริ่มก่อนวันนี้ 2 วัน รวม 14 วัน */
+export const BOARD_LEAD_DAYS = 2;
+export const BOARD_DAYS = 14;
+
+export type BoardDay = { iso: string; dow: string; day: number; isToday: boolean; isSunday: boolean };
+
+export function boardDays(today: string): BoardDay[] {
+  return Array.from({ length: BOARD_DAYS }, (_, k) => {
+    const iso = addDays(today, k - BOARD_LEAD_DAYS);
+    const dow = new Date(toUtc(iso)).getUTCDay();
+    return { iso, dow: TH_DOW[dow], day: Number(iso.slice(8)), isToday: iso === today, isSunday: dow === 0 };
+  });
+}
+
+export type BoardBarKind = "late" | "out" | "ok" | "req";
+export type BoardBar = { kind: BoardBarKind; leftPct: number; widthPct: number };
+
+/**
+ * แท่งของใบยืมหนึ่งใบในตารางจอง — ตัดให้อยู่ในช่วงที่แสดง คืน null ถ้าอยู่นอกช่วงทั้งแท่ง
+ * ใบที่เกินกำหนด: แท่งลากถึงวันนี้ (เครื่องยังไม่กลับ) ไม่ใช่หยุดที่กำหนดคืน
+ */
+export function boardBar(l: LoanSpan, today: string): BoardBar | null {
+  const first = addDays(today, -BOARD_LEAD_DAYS);
+  const last = addDays(first, BOARD_DAYS - 1);
+  const late = l.status === "picked_up" && l.end < today;
+  const start = l.start < first ? first : l.start;
+  const rawEnd = late ? today : l.end;
+  const end = rawEnd > last ? last : rawEnd;
+  if (end < first || start > last || end < start) return null;
+  const kind: BoardBarKind = late ? "late" : l.status === "picked_up" ? "out" : l.status === "approved" ? "ok" : "req";
+  return { kind, leftPct: (dayDiff(start, first) / BOARD_DAYS) * 100, widthPct: ((dayDiff(end, start) + 1) / BOARD_DAYS) * 100 };
+}
+
+/** ร้อยละของช่วงยืมที่ผ่านไปแล้ว (นับวันนี้ด้วย) — ใช้กับแถบช่วงยืมในแถว */
+export function elapsedPct(l: { start: string; end: string }, today: string): number {
+  const total = loanDays(l);
+  const done = dayDiff(today, l.start) + 1;
+  return Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+}

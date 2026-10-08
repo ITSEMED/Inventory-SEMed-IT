@@ -23,7 +23,7 @@ type DepartmentOption = { id: number; name: string };
 /** แก้ไขข้อมูลผู้ยืม/วัตถุประสงค์/หมายเหตุ — เดิมกรอกผิดตอนสร้างใบยืมแล้วแก้ไม่ได้เลย
  *  ไม่แตะ assetId/วันที่/สถานะ (มีปุ่มเฉพาะของตัวเองอยู่แล้ว) */
 export function EditLoanDialog({
-  loanId, initial, departments,
+  loanId, initial, departments, controlled,
 }: {
   loanId: number;
   initial: {
@@ -31,9 +31,13 @@ export function EditLoanDialog({
     departmentId: number | null; purpose: string; note: string | null;
   };
   departments: DepartmentOption[];
+  /** ส่งมาเมื่อผู้เรียกเปิด/ปิดหน้าต่างเอง (เช่น เปิดจากรายการในเมนู ซึ่งต้องวาดหน้าต่างนอกเมนู) — ไม่วาดปุ่มเปิดของตัวเอง */
+  controlled?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlled?.open ?? innerOpen;
+  const setOpen = controlled?.onOpenChange ?? setInnerOpen;
   const [pending, start] = useTransition();
 
   const [borrowerName, setBorrowerName] = useState(initial.borrowerName);
@@ -77,11 +81,13 @@ export function EditLoanDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
+      {!controlled && (
       <DialogTrigger asChild>
         <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไขข้อมูลผู้ยืม
         </button>
       </DialogTrigger>
+      )}
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

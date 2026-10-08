@@ -31,12 +31,21 @@ function todayISO(): string {
  * ต่างจากฟอร์มสาธารณะตรงที่ตัดลายเซ็นผู้ยืมกับ honeypot กันบอทออก เพราะเป็น flow ภายในที่ IT กรอกเอง
  * ไม่มีผู้ยืมมานั่งเซ็นตรงหน้า และผู้ใช้เป็นพนักงานที่ login แล้วอยู่แล้ว
  */
-export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsset[]; departments: DepartmentOption[] }) {
+export function CreateLoanDialog({ assets, departments, controlled, presetAssetId = null }: {
+  assets: LoanableAsset[]; departments: DepartmentOption[];
+  /** ส่งมาเมื่อผู้เรียกเปิด/ปิดหน้าต่างเอง (เช่น เปิดจากรายการในเมนู ซึ่งต้องวาดหน้าต่างนอกเมนู) — ไม่วาดปุ่มเปิดของตัวเอง */
+  controlled?: { open: boolean; onOpenChange: (open: boolean) => void };
+  /** เครื่องที่เลือกไว้ให้ตั้งแต่เปิด (กด "ให้ยืม" จากตารางจอง) — ผู้เรียกต้องเปลี่ยน key เมื่อค่านี้เปลี่ยน */
+  presetAssetId?: number | null;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlled?.open ?? innerOpen;
+  const setOpen = controlled?.onOpenChange ?? setInnerOpen;
   const [pending, start] = useTransition();
 
-  const [assetIds, setAssetIds] = useState<Set<number>>(new Set());
+  const presetIds = () => new Set<number>(presetAssetId != null ? [presetAssetId] : []);
+  const [assetIds, setAssetIds] = useState<Set<number>>(presetIds);
   function toggleAsset(id: number) {
     setAssetIds((prev) => {
       const next = new Set(prev);
@@ -56,12 +65,12 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
   const summaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
-    setAssetIds(new Set()); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
+    setAssetIds(presetIds()); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
     setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote(""); setErrors({});
   }
 
   const isDirty = open && (
-    assetIds.size > 0 ||
+    assetIds.size !== (presetAssetId != null ? 1 : 0) || (presetAssetId != null && !assetIds.has(presetAssetId)) ||
     borrowerName !== "" || borrowerSurname !== "" || borrowerPhone !== "" ||
     departmentId !== "" || purpose !== "" || startDate !== todayISO() || endDate !== "" || note !== ""
   );
@@ -106,9 +115,11 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
 
   return (
     <>
+      {!controlled && (
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> สร้างรายการยืม
       </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>สร้างรายการยืม</DialogTitle></DialogHeader>

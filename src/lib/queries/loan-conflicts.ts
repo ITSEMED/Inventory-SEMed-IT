@@ -57,6 +57,7 @@ export async function getLoanableAssetsWithBookings() {
       categoryCode: a.category.code,
       categoryNameTh: a.category.nameTh,
       itemType: a.itemType,
+      deviceName: a.deviceName,
       sublabel: loanDeviceSublabel({ brand: a.brand, series: a.series, screenSize: a.screenSize, deviceName: a.deviceName }),
       imagePath: a.imageUrl,
       bookedUntil: current ? current.endDate.toISOString() : null,

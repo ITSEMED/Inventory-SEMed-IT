@@ -25,10 +25,16 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
 /** ปุ่มลัด — คนขอต่อมักคิดเป็น "อีกกี่วัน" ไม่ใช่ "วันที่เท่าไหร่" */
 const QUICK = [3, 7, 14] as const;
 
-export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; currentEnd: string | Date }) {
+export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
+  loanId: number; currentEnd: string | Date;
+  /** ส่งมาเมื่อผู้เรียกเปิด/ปิดหน้าต่างเอง (เช่น เปิดจากรายการในเมนู ซึ่งต้องวาดหน้าต่างนอกเมนู) — ไม่วาดปุ่มเปิดของตัวเอง */
+  controlled?: { open: boolean; onOpenChange: (open: boolean) => void };
+}) {
   const router = useRouter();
   const end = typeof currentEnd === "string" ? new Date(currentEnd) : currentEnd;
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlled?.open ?? innerOpen;
+  const setOpen = controlled?.onOpenChange ?? setInnerOpen;
   const initialDate = iso(addDays(end, 7));
   const [date, setDate] = useState(initialDate);
   const [reason, setReason] = useState("");
@@ -60,11 +66,13 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
+      {!controlled && (
       <DialogTrigger asChild>
         <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> ต่ออายุการยืม
         </button>
       </DialogTrigger>
+      )}
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
