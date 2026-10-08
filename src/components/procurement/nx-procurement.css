@@ -182,3 +182,7 @@
 .nxpq-token { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
 .nxpq-spin { animation: nxpq-spin .8s linear infinite; } @keyframes nxpq-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .nxpq-spin { animation: none; } }
+/* ชื่อของในแผงของที่ต้องเตรียมเป็นลิงก์ไปบัตรของรายการ — เป้ากดสูง 44px โดยไม่ดันความสูงของแถว */
+.nxpq-prep .n:has(a) { overflow: visible; }
+.nxpq-prep .n a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 44px; margin-block: -12px; }
+.nxpq-prep .n a:hover { text-decoration: underline !important; text-underline-offset: 4px; }
