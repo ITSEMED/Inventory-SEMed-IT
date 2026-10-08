@@ -193,6 +193,17 @@
   .nxd.bal #nxd-h .nxd-stack { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
 
+/* ════ ความหนาแน่น "เต็ม" — ตัวเลขรวมขึ้นก่อนการ์ด "ต้องดำเนินการ" · ระยะห่างระหว่างส่วนเท่ากันทั้งหน้า ════ */
+/* แถบข้อความวิ่งเกาะใต้หัว (เป็นของหัว ไม่ใช่ส่วนแยก) · ช่องว่างระหว่างแถวของการ์ดเท่ากับช่องว่างระหว่างคอลัมน์ */
+.nxd.full .nx-wrap { --nxd-g: clamp(40px, 4.4vw, 64px); gap: var(--nxd-g); }
+.nxd.full .nxd-tick { margin-top: calc(24px - var(--nxd-g)); }
+.nxd.full .nx-hero { gap: 14px; animation-delay: 110ms; }
+.nxd.full .nx-hero .nxd-seg { margin-top: 18px; }
+.nxd.full .nx-hero .nxd-legend { margin-top: 4px; }
+.nxd.full .nxd-pods { order: 1; animation-delay: 220ms; }
+.nxd.full .nxd-board { order: 2; gap: 24px; }
+.nxd.full .nxd-row2 { gap: 24px; }
+
 @media (prefers-reduced-motion: reduce) {
   .nxd-tick { overflow-x: auto; }
   .nxd-tick-track { animation: none; }
