@@ -1,0 +1,454 @@
+<title>รายงานคลัง แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "งบรับ-จ่ายของคลัง ฉบับปรับ" — ปรับจากแบบ A ด้วย ui-ux-pro-max (ผู้ใช้ขอ 2569-10-08)
+   แนวทางจากฐานข้อมูลของ skill: Minimalism & Swiss · ข้อมูลแน่น · ไม่ตกแต่งเกิน · กราฟต้องมีตัวเลขกำกับและมีตารางคู่ ไม่สื่อด้วยสีอย่างเดียว · ตารางเรียงได้จากหัวคอลัมน์
+   ที่ต่างจาก A:
+     1. แถบบนสุดเป็นสมการของคลัง: ยกมา + รับเข้า − จ่ายในองค์กร − จ่ายลูกค้า ± คืน·ปรับ = คงเหลือปลายงวด (4 ช่องกลางกดกรองรายการเคลื่อนไหว)
+     2. งบรายรายการขึ้นมาอยู่ถัดจากแถบ มีช่องค้นหา หัวคอลัมน์กดเรียงได้ และป้ายสถานะปลายงวด (หมด / ถึงจุดสั่งซื้อ) เป็นคำ
+     3. กราฟแท่งรายเดือนเป็นตารางรายเดือนที่มีแท่งในแถว (เดือนที่ไม่มีรายการไม่แสดง) — ตัวเลขอ่านได้ตรง ๆ
+     4. หน้ารายแผนก: อันดับสลับเรียง "ตามมูลค่า / ตามจำนวน" ได้ (รายการที่ไม่มีราคาทำให้อันดับตามมูลค่าไม่ครบ)
+     5. มุมโค้งเล็กลง ไม่มีแสงเรืองด้านหลัง
+   ── คำอธิบายเดิมของแบบ A ── /stock/report และ /stock/report/by-department
+   หน้า 1 รับ-จ่ายทั้งคลัง: แถบช่วงเวลา + ออกเอกสาร → แถบกระแสของ 5 ช่อง (กดกรองรายการเคลื่อนไหว) → รับ-จ่ายรายเดือน + จ่ายออกมากสุด
+     → งบรับ-จ่ายรายรายการ (ยกมา | รับ | จ่ายในองค์กร | จ่ายลูกค้า | คืน·ปรับ | คงเหลือปลายงวด | มูลค่าที่จ่าย) → รายการเคลื่อนไหว
+   หน้า 2 เบิกรายแผนก / รายคน: แถบตัวเลข → 3 อันดับ (แผนก · ผู้เบิก · รายการ) แถวของแผนกและผู้เบิกกดกรองได้ → รายการที่เบิก
+   แถบเครื่องมือเป็นของจริงตัวเดียวกับ /repairs/report (NxReportToolbar) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.nxsr-bg { border-radius: 20px; }
+
+/*__STOCK_REPORT_START__*/
+/* รายงานคลังอุปกรณ์สิ้นเปลือง — ตัวย่อ class: nxsr- (วางบน .nxr ของ nx-requests.css และแถบ .nxrp-bar ของ nx-repair-report.css) */
+.nxsr .nxr-wrap { gap: 20px; }
+.nxsr .nxr-chip, .nxsr .nxrp-sel, .nxsr .nxrp-out .nxr-btn, .nxsr .nx-seg button, .nxsr .nxrp-custom input, .nxsr .nxrp-custom .nxr-btn { min-height: 44px; }
+.nxsr-id { font-family: var(--nx-mono); font-size: 13px; }
+.nxsr-mu { color: var(--nx-muted); }
+
+/* หัวรายงาน: ชื่อ + สลับรายงาน (ซ้าย) · ช่วงวันที่ (ขวา) */
+.nxsr-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.nasx .nxsr-head h1 { margin: 0 0 12px; font-size: clamp(24px, 3.4cqi, 34px); font-weight: 300; letter-spacing: -.02em; line-height: 1.2; }
+.nxsr-head p { margin: 0; font-size: 13.5px; color: var(--nx-muted); text-align: right; line-height: 1.6; }
+.nxsr-head p b { font-weight: 500; color: var(--nx-text); }
+
+/* แถบกระแสของ — การ์ดเดียวแบ่งด้วยเส้น ทุกช่องเป็นปุ่มกรองรายการเคลื่อนไหว */
+.nxsr-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.nasx .nxsr-flow button, .nxsr-flow button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 14px 18px 13px; min-height: 92px; border: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: background .15s; }
+.nxsr-flow button:first-child { border-left: 0; }
+.nxsr-flow button:hover { background: rgb(var(--nx-w) / .04); }
+.nasx .nxsr-flow button[aria-pressed="true"], .nxsr-flow button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxsr-flow .l { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxsr-flow .l::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsr-flow .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsr-flow .v small { font-size: 13.5px; font-weight: 400; letter-spacing: 0; color: var(--nx-soft); margin-left: 6px; }
+.nxsr-flow .s { font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxsr-cap { margin: -10px 0 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+
+/* แถบตัวเลขของรายงานรายแผนก (ไม่ใช่ปุ่ม — ตัวกรองอยู่ที่อันดับด้านล่าง) */
+.nxsr-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; margin: 0; overflow: hidden; }
+.nxsr-nums > div { padding: 14px 18px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxsr-nums > div:first-child { border-left: 0; }
+.nxsr-nums dt { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxsr-nums dd { margin: 2px 0 0; font-size: 26px; font-weight: 300; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* การ์ดกราฟและอันดับ */
+.nxsr-pair { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 16px; align-items: stretch; }
+.nxsr-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.nxsr-card { padding: 18px 20px; border-radius: 20px; display: grid; gap: 14px; align-content: start; }
+.nxsr-card h2 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14.5px !important; font-weight: 500; color: var(--nx-text) !important; letter-spacing: 0; }
+.nxsr-card h2 span { font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxsr-cols { display: flex; gap: 6px; align-items: end; min-height: 150px; }
+.nxsr-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; height: 150px; }
+.nxsr-col div { display: flex; gap: 3px; align-items: end; justify-content: center; }
+.nxsr-col i { width: 42%; max-width: 20px; height: var(--h); min-height: 2px; border-radius: 4px 4px 1px 1px; background: var(--nx-ok); }
+.nxsr-col i + i { background: rgb(var(--nx-w) / .55); }
+.nxsr-col i.z { background: rgb(var(--nx-w) / .12); }
+.nxsr-col span { font-size: 13px; color: var(--nx-muted); text-align: center; white-space: nowrap; overflow: hidden; }
+.nxsr-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--nx-soft); }
+.nxsr-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.nxsr-leg span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.nxsr-rank { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.nxsr-rank li > *, .nasx .nxsr-rank li > button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 14px; align-items: baseline; width: 100%; min-height: 44px; padding: 6px 10px; margin-inline: -10px; box-sizing: content-box; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; }
+.nxsr-rank li > button { cursor: pointer; }
+.nxsr-rank li > button:hover { background: rgb(var(--nx-w) / .05); }
+.nasx .nxsr-rank li > button[aria-pressed="true"] { background: rgb(var(--nx-w) / .09); box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxsr-rank .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsr-rank .q { font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsr-rank b { font-weight: 500; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; white-space: nowrap; }
+.nxsr-rank em { grid-column: 1 / -1; display: block; height: 5px; border-radius: 3px; background: rgb(var(--nx-w) / .08); overflow: hidden; }
+.nxsr-rank em::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 3px; background: rgb(var(--nx-w) / .4); }
+.nxsr-none { display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 110px; padding: 20px; font-size: 14px; color: var(--nx-muted); text-align: center; }
+.nxsr-none b { font-weight: 500; font-size: 15px; color: var(--nx-text); }
+
+/* ตัวกรองที่ใช้อยู่ */
+.nxsr-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.nasx .nxsr-chips button, .nxsr-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .05); color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.nxsr-chips button span { color: var(--nx-muted); }
+.nxsr-chips button svg { width: 14px; height: 14px; color: var(--nx-muted); }
+.nasx .nxsr-chips button.clr, .nxsr-chips button.clr { border-color: transparent; background: none; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ตาราง — แถวเตี้ย ตัวเลขชิดขวา มีแถวรวมท้ายตาราง */
+.nxsr-box { border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxsr-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; }
+.nxsr-bh h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxsr-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxsr-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxsr-tbl th { padding: 9px 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; vertical-align: bottom; }
+.nxsr-tbl td { padding: 0 10px; height: 44px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxsr-tbl th:first-child, .nxsr-tbl td:first-child { padding-left: 18px; }
+.nxsr-tbl th:last-child, .nxsr-tbl td:last-child { padding-right: 18px; }
+.nxsr-tbl tbody tr:hover { background: rgb(var(--nx-w) / .035); }
+.nxsr-tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsr-tbl .in { color: var(--nx-ok); font-weight: 500; }
+.nxsr-tbl .out { font-weight: 500; }
+.nxsr-tbl .bal { font-weight: 600; }
+.nxsr-tbl .z { color: var(--nx-muted); font-weight: 400; }
+.nxsr-tbl .sub { color: var(--nx-muted); font-size: 13.5px; }
+.nxsr-tbl .void { text-decoration: line-through; opacity: .6; }
+.nxsr-tbl .nm { max-width: 0; width: 34%; }
+.nxsr-tbl .nm a, .nxsr-tbl .ref a { display: flex; align-items: center; min-height: 44px; color: var(--nx-text); text-decoration: none; }
+.nxsr-tbl .nm a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsr-tbl .nm a:hover span, .nxsr-tbl .ref a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxsr-tbl .ref a { color: var(--nx-soft); white-space: nowrap; }
+.nxsr-tbl .what { max-width: 0; width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsr-tbl .dt { white-space: nowrap; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxsr-tbl .u { margin-left: 4px; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxsr-tbl tfoot td { height: 46px; font-weight: 500; background: rgb(var(--nx-w) / .03); }
+.nxsr-tag { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.nxsr-tag::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsr-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxsr-pager div { display: flex; gap: 8px; }
+.nasx .nxsr-pager button, .nxsr-pager button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.nxsr-pager button:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+.nxsr-foot { margin: -6px 0 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+
+@container nxr (max-width: 1100px) {
+  .nxsr-tbl .w-val { display: none; }
+  .nxsr-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxsr-trio > :last-child { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 900px) {
+  .nxsr-flow { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .nxsr-flow button { grid-column: span 2; } .nxsr-flow button:nth-child(-n+2) { grid-column: span 3; }
+  .nxsr-flow button:nth-child(3), .nxsr-flow button:nth-child(1) { border-left: 0; } .nxsr-flow button:nth-child(n+3) { border-top: 1px solid var(--nx-line); }
+  .nxsr-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nxsr-nums > div:nth-child(4) { border-left: 0; } .nxsr-nums > div:nth-child(n+4) { border-top: 1px solid var(--nx-line); }
+  .nxsr-pair { grid-template-columns: minmax(0, 1fr); }
+  .nxsr-head p { text-align: left; }
+}
+@container nxr (max-width: 720px) {
+  .nxsr-trio { grid-template-columns: minmax(0, 1fr); }
+  .nxsr-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsr-flow button, .nxsr-flow button:nth-child(-n+2) { grid-column: auto; padding: 12px 14px; min-height: 84px; border-left: 1px solid var(--nx-line); border-top: 1px solid var(--nx-line); }
+  .nxsr-flow button:first-child { grid-column: 1 / -1; min-height: 64px; border-top: 0; }
+  .nxsr-flow button:nth-child(even), .nxsr-flow button:first-child { border-left: 0; }
+  .nxsr-flow .v { font-size: 22px; }
+  .nxsr-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsr-nums > div { border-left: 1px solid var(--nx-line); border-top: 1px solid var(--nx-line); padding: 12px 14px; }
+  .nxsr-nums > div:nth-child(odd) { border-left: 0; } .nxsr-nums > div:nth-child(-n+2) { border-top: 0; }
+  .nxsr-nums > div:last-child { grid-column: 1 / -1; }
+  .nxsr-nums dd { font-size: 22px; }
+  .nxsr-col span { font-size: 13px; } .nxsr-col:nth-child(even) span { visibility: hidden; }
+  /* ตารางเป็นบัตรซ้อน: ชื่ออยู่บน ตัวเลขเรียงเป็นบรรทัดมีคำกำกับ */
+  .nxsr-tbl thead { display: none; }
+  .nxsr-tbl, .nxsr-tbl tbody, .nxsr-tbl tfoot { display: block; }
+  .nxsr-tbl tr { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; padding: 10px 16px; border-top: 1px solid var(--nx-line); }
+  .nxsr-tbl td, .nxsr-tbl tfoot td { display: block; height: auto; padding: 0 !important; border: 0; background: none; text-align: left; }
+  .nxsr-tbl tfoot tr { background: rgb(var(--nx-w) / .03); }
+  .nxsr-tbl .nm, .nxsr-tbl .what, .nxsr-tbl .full { flex: 1 1 100%; max-width: none; width: auto; white-space: normal; }
+  .nxsr-tbl .nm a span { white-space: normal; }
+  .nxsr-tbl .w-val { display: block; }
+  .nxsr-tbl td.num:empty, .nxsr-tbl td.ref:empty { display: none; }
+  .nxsr-tbl td[data-l]::before { content: attr(data-l) " "; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+  .nxsr-tbl .ref a { min-height: 44px; }
+  .nxrp-out { width: 100%; } .nxrp-out .nxr-btn { flex: 1 1 auto; }
+}
+
+/* ───── แบบ B: ทับของแบบ A ───── */
+.nxsr .nx-card, .nxsr-box, .nxsr-card { border-radius: 14px; }
+.nxsr .nxr-chip, .nxsr .nxr-btn, .nxsr .nxrp-sel { border-radius: 12px; }
+.nxsr .nx-seg { border-radius: 14px; } .nxsr .nx-seg button { border-radius: 11px; }
+/* สมการของคลัง */
+.nxsr-eq { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.nxsr-eq > * { position: relative; }
+.nxsr-eq .end { display: grid; gap: 2px; align-content: start; padding: 14px 18px 13px; min-width: 0; border-left: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxsr-eq .end:first-child { border-left: 0; }
+.nxsr-eq .end:last-child { background: rgb(var(--nx-w) / .07); }
+.nxsr-eq .end:last-child .v { font-weight: 500; }
+.nxsr-eq .op { position: absolute; left: -11px; top: 50%; translate: 0 -50%; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: var(--page-bg); font-size: 14px; line-height: 1; color: var(--nx-soft); }
+/* เครื่องมือของตาราง */
+.nxsr-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxsr-find, .nxsr-find { min-height: 44px; width: 240px; max-width: 100%; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxsr-find::placeholder { color: var(--nx-muted); }
+.nasx .nxsr-tbl th button, .nxsr-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.nxsr-tbl th button:hover { color: var(--nx-text); }
+.nxsr-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxsr-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxsr-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxsr-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxsr-flag { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 1px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); font-size: 13px; font-weight: 500; white-space: nowrap; vertical-align: middle; }
+/* ตารางรายเดือนมีแท่งในแถว */
+.nxsr-mon { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxsr-mon th { padding: 6px 8px; text-align: right; font-size: 13px; font-weight: 500; color: var(--nx-muted); white-space: nowrap; }
+.nxsr-mon th:first-child, .nxsr-mon td:first-child { text-align: left; padding-left: 0; white-space: nowrap; }
+.nxsr-mon td { padding: 7px 8px; border-top: 1px solid var(--nx-line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsr-mon td:last-child, .nxsr-mon th:last-child { padding-right: 0; }
+.nxsr-mon .bar { width: 46%; padding-inline: 12px; }
+.nxsr-mon .bar div { display: grid; gap: 3px; }
+.nxsr-mon .bar i { display: block; height: 6px; width: var(--p); min-width: 2px; border-radius: 2px; background: var(--nx-ok); }
+.nxsr-mon .bar i + i { background: rgb(var(--nx-w) / .55); }
+.nxsr-mon .in { color: var(--nx-ok); font-weight: 500; } .nxsr-mon .out { font-weight: 500; }
+@container nxr (max-width: 900px) {
+  .nxsr-eq { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsr-eq > *, .nxsr-eq button:nth-child(-n+2), .nxsr-eq button { grid-column: auto !important; border-left: 1px solid var(--nx-line) !important; border-top: 1px solid var(--nx-line) !important; min-height: 84px; }
+  .nxsr-eq > :nth-child(odd) { border-left: 0 !important; } .nxsr-eq > :nth-child(-n+2) { border-top: 0 !important; }
+  .nxsr-eq .op { left: 8px; top: 0; translate: 0 -50%; }
+  .nxsr-eq > :nth-child(-n+2) .op { display: none; }
+}
+@container nxr (max-width: 720px) { .nxsr-find { width: 100%; } .nxsr-tools { width: 100%; } .nxsr-mon .bar { display: none; } .nxsr-flag { margin-left: 0; } }
+/*__STOCK_REPORT_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ B</b> (ปรับจาก A ด้วย ui-ux-pro-max) · <b>รายงานคลังอุปกรณ์สิ้นเปลือง 2 หน้า</b> · ข้อมูลจริง ณ 8 ต.ค. 2569 (คลัง 10 รายการ รับ-จ่าย 13 บรรทัด) · หน้าจริงเปิดมาที่ "เดือนนี้" ซึ่งยังไม่มีรายการ จึงเปิด mockup ไว้ที่ "ปีนี้" · กดช่องในแถบสรุป แถวของแผนก หรือชื่อผู้เบิก เพื่อกรองได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูลที่แสดง"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริง</button><button type="button" id="d-big" aria-pressed="false">ตัวอย่างตอนข้อมูลเยอะ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="nasx nxsr-bg">
+    <div class="nxr nxsr">
+      <div class="nxr-wrap nx-enter">
+        <div class="nxrp-bar">
+          <div class="nxrp-period" role="group" aria-label="ช่วงเวลาของรายงาน" id="period"></div>
+          <div class="nxrp-out">
+            <select class="nxrp-sel" aria-label="ขนาดตัวอักษรใน PDF"><option>ตัวอักษรเล็ก 8pt</option><option selected>ตัวอักษรปกติ 9pt</option><option>ตัวอักษรใหญ่ 10pt</option></select>
+            <div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" id="ink-c" aria-pressed="true">สี</button><button type="button" id="ink-s" aria-pressed="false">ประหยัดหมึก</button></div>
+            <button type="button" class="nxr-btn" data-x="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>พิมพ์</button>
+            <button type="button" class="nxr-btn pri" data-x="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>ดาวน์โหลด PDF</button>
+          </div>
+        </div>
+        <div class="nxrp-custom nx-still" id="custom" hidden>
+          <label>ตั้งแต่วันที่<input type="date" id="cf" value="2026-08-01"></label>
+          <label>ถึงวันที่<input type="date" id="ct" value="2026-08-31"></label>
+          <button type="button" class="nxr-btn" id="capply" style="padding:0 18px">ใช้ช่วงนี้</button>
+        </div>
+
+        <div class="nxsr-head">
+          <div>
+            <h1 id="title"></h1>
+            <div class="nx-seg" role="group" aria-label="รายงานของคลัง"><button type="button" id="p-all" aria-pressed="true">รับ-จ่ายทั้งคลัง</button><button type="button" id="p-dept" aria-pressed="false">เบิกรายแผนก / รายคน</button></div>
+          </div>
+          <p id="rng"></p>
+        </div>
+
+        <div id="body" style="display:grid;grid-template-columns:minmax(0,1fr);gap:20px"></div>
+        <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TODAY=new Date(2026,9,8);
+const PERIOD=[["today","วันนี้"],["week","สัปดาห์นี้"],["month","เดือนนี้"],["quarter","ไตรมาสนี้"],["year","ปีนี้"],["fiscal","ปีงบประมาณ"],["custom","กำหนดเอง"]];
+const X_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+// ───── ข้อมูลจริง ณ 8 ต.ค. 2569 ─────
+// รายการ: [id, ชื่อ, หน่วย, ราคาต่อหน่วยปัจจุบัน]
+const REAL_ITEMS=[[3,"USB TO RJ45 Gigabit Ethernet Network Adapter","ชิ้น",590,1],[5,"แฟลช์ไดร์ฟ DataTraveler Exodia USB 3.2 64 GB","ชิ้น",235,5],[6,"สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร","ชิ้น",80,1],[7,"หัวแลน RJ45 CAT6","กล่อง",100,1],[8,"Plug boots CAT6","กล่อง",60,1],[12,"หัวพิมพ์ความร้อน TSC TTP244/Plus/244PRO เทียบแท้","ชิ้น",1250,1],[13,"USB TO RJ45 Gigabit Ethernet Network Adapter","กล่อง",590,1],[15,"SET Mouse + Keyboard AOC KM230","ชิ้น",null,0],[16,"เมาส์ RAPOO X130PRO","ชิ้น",null,0],[17,"เมาส์ไร้สาย Signo WM-121","ชิ้น",null,0]];
+// รับ-จ่าย: [id, รายการ, ชนิด, จำนวน, คงเหลือหลังรายการ, วันที่, เวลา, ชนิดการจ่าย, ผู้รับ, แผนก, ลูกค้า, ร้าน, ราคาที่บันทึก, อ้างอิง, ลิงก์อ้างอิง, หมายเหตุ]
+const REAL_TX=[
+ [19,5,"receive",10,10,"2026-08-12","14:27",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น"],
+ [20,6,"receive",1,1,"2026-08-12","15:08",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น"],
+ [21,7,"receive",2,2,"2026-08-12","15:09",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น"],
+ [22,8,"receive",2,2,"2026-08-12","15:10",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น"],
+ [23,12,"receive",3,3,"2026-08-24","14:24",null,null,null,null,"IPS Shop Online",1250,null,null,null],
+ [28,12,"issue",1,1,"2026-08-25","00:05","internal",null,null,null,null,null,"RP-2569-0013","repair",null],
+ [29,13,"receive",1,1,"2026-08-31","15:50",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น"],
+ [31,12,"issue",1,1,"2026-09-01","15:16","internal",null,null,null,null,1250,"RP-2569-0012","repair",null],
+ [33,15,"receive",16,16,"2026-09-05","13:24",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น — ย้ายจากทะเบียนอุปกรณ์"],
+ [34,16,"receive",1,1,"2026-09-05","13:24",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น — ย้ายจากทะเบียนอุปกรณ์"],
+ [35,17,"receive",1,1,"2026-09-05","13:24",null,null,null,null,null,null,null,null,"ยอดยกมาเริ่มต้น — ย้ายจากทะเบียนอุปกรณ์"],
+ [36,17,"issue",1,0,"2026-09-17","15:25","internal","เนติพงศ์ เพชรมณี","วิทยาศาสตร์การแพทย์",null,null,null,"PR-20260917-0001","pr",null,"3084"],
+ [39,5,"issue",2,8,"2026-09-21","14:03","customer","ยศสุนทร ศรีสมศักดิ์","ประมวลผลและวิเคราะห์ข้อมูล","สลากกินแบ่งรัฐบาล",null,null,"PR-20260921-0001","pr",null]
+];
+const mk=(I,T)=>({items:I.map(a=>({id:a[0],name:a[1],unit:a[2],price:a[3],ro:a[4]||0})),tx:T.map(a=>({id:a[0],item:a[1],type:a[2],q:a[3],bal:a[4],d:new Date(a[5]+"T00:00"),time:a[6],it:a[7],who:a[8],dept:a[9],org:a[10],vend:a[11],price:a[12],ref:a[13],refK:a[14],note:a[15],asset:a[16]||null}))});
+
+// ───── ตัวอย่างตอนข้อมูลเยอะ (สุ่มแบบคงที่ ไม่ใช่ข้อมูลจริง) ─────
+function bigData(){let s=20261008;const rnd=()=>(s=(s*1103515245+12345)%2147483648)/2147483648,pick=a=>a[Math.floor(rnd()*a.length)];
+ const names=[["หมึกพิมพ์ HP 107A","ตลับ",1890],["หมึกพิมพ์ Canon GI-71 สีดำ","ขวด",290],["หมึกพิมพ์ Brother TN-2480","ตลับ",2150],["กระดาษสติกเกอร์ความร้อน 100×150","ม้วน",185],["ริบบอนแว็กซ์ 110×300","ม้วน",240],["แฟลช์ไดร์ฟ 64 GB","ชิ้น",235],["เมาส์ไร้สาย Logitech M190","ชิ้น",390],["คีย์บอร์ด Logitech K120","ชิ้น",290],["สาย LAN CAT6 3 เมตร","เส้น",95],["สาย HDMI 2 เมตร","เส้น",150],["หัวแลน RJ45 CAT6","กล่อง",100],["แบตเตอรี่ UPS 12V 7.8Ah","ลูก",690],["แบตเตอรี่ CR2032","ก้อน",35],["ปลั๊กพ่วง 5 ช่อง 3 เมตร","ชิ้น",420],["อะแดปเตอร์ USB-C to HDMI","ชิ้น",490],["SSD SATA 480 GB","ชิ้น",1290],["แรม DDR4 8 GB","แผง",890],["พาวเวอร์ซัพพลาย 550W","ชิ้น",1350],["หัวพิมพ์ความร้อน TSC","ชิ้น",1250],["ฟิล์มกันรอยแท็บเล็ต 10.9 นิ้ว","แผ่น",250],["เคสแท็บเล็ตกันกระแทก","ชิ้น",350],["สายชาร์จ USB-C 1 เมตร","เส้น",120],["ถ่าน AA อัลคาไลน์","แพ็ก",85],["น้ำยาทำความสะอาดจอ","ขวด",110]];
+ const depts=["พยาบาล","เภสัชกรรม","บัญชี","ทรัพยากรบุคคลและธุรการ","การตลาด","กายภาพบำบัดและกีฬาเวชศาสตร์","คลังสินค้า","เทคโนโลยีสารสนเทศ"];
+ const ppl=["กมลชนก ศรีวงษ์","ธนากร ใจดี","พิมพ์ชนก แก้วมณี","สุรเชษฐ์ บุญมา","อรทัย ทองสุข","วีรภัทร จันทร์เพ็ญ","ณัฐธิดา พรหมมา","ศุภชัย อินทร์แก้ว","ปิยะนุช สายทอง","จิราพร มั่นคง","อนุชา ศรีสวัสดิ์","กิตติพงษ์ รุ่งเรือง","สุดารัตน์ วงศ์ใหญ่","ชลธิชา นาคสุข","ภานุวัฒน์ เพชรรัตน์","มณีรัตน์ ทองดี"].map((n,i)=>[n,depts[i%depts.length]]);
+ const orgs=["บริษัท ไทยประกันสุขภาพ จำกัด","โรงงานนวนคร อินดัสทรี","บริษัท โรจนะ พาร์ท จำกัด"],vends=["Advice","JIB","IPS Shop Online","Banana IT"];
+ const I=names.map((n,i)=>[i+1,n[0],n[1],i%9===8?null:n[2],i%5===4?0:3+(i%4)]),bal=I.map(()=>0),T=[];let id=100,pr=1,rp=30;
+ const push=(d,i,type,q,o={})=>{bal[i]+=(type==="issue"||type==="issue_cancelled")?-q:q;T.push([id++,i+1,type,q,bal[i],d,String(8+Math.floor(rnd()*9)).padStart(2,"0")+":"+String(Math.floor(rnd()*60)).padStart(2,"0"),o.it??null,o.who??null,o.dept??null,o.org??null,o.vend??null,o.price??null,o.ref??null,o.refK??null,o.note??null,o.asset??null])};
+ const day=(m,dd)=>"2026-"+String(m+1).padStart(2,"0")+"-"+String(dd).padStart(2,"0");
+ I.forEach((it,i)=>push("2026-01-05",i,"receive",4+Math.floor(rnd()*14),{note:"ยอดยกมาเริ่มต้น"}));
+ for(let m=0;m<10;m++){const last=m===9?8:27;const ev=[];
+  for(let k=0;k<3+Math.floor(rnd()*3);k++)ev.push([1+Math.floor(rnd()*last),"r"]);
+  for(let k=0;k<13+Math.floor(rnd()*8);k++)ev.push([1+Math.floor(rnd()*last),"i"]);
+  if(m%3===1)ev.push([1+Math.floor(rnd()*last),"t"]);if(m%4===2)ev.push([1+Math.floor(rnd()*last),"a"]);if(m===8)ev.push([20,"c"]);
+  ev.sort((a,b)=>a[0]-b[0]).forEach(([dd,k])=>{const i=Math.floor(rnd()*rnd()*I.length),d=day(m,dd);
+   if(k==="r")push(d,i,"receive",5+Math.floor(rnd()*16),{vend:pick(vends),price:I[i][3]});
+   else if(k==="t"){const p=pick(ppl);push(d,i,"return",1,{who:p[0],dept:p[1],note:"เบิกเกิน คืนของที่ไม่ได้ใช้"})}
+   else if(k==="a"){T.push([id++,i+1,"adjust",1,(bal[i]=Math.max(0,bal[i]-1)),d,"16:40",null,null,null,null,null,null,null,null,"นับจริงได้น้อยกว่าในระบบ",null])}
+   else if(k==="c"){const p=pick(ppl);if(bal[i]<2)return;push(d,i,"issue_cancelled",2,{it:"internal",who:p[0],dept:p[1]});push(d,i,"cancel",2,{note:"ยกเลิกรายการเบิก #"+(id-1)})}
+   else{const q=Math.min(bal[i],1+Math.floor(rnd()*rnd()*5));if(q<1)return;const r=rnd();
+    if(r<.12)push(d,i,"issue",q,{it:"customer",org:pick(orgs),ref:"PR-2026"+String(m+1).padStart(2,"0")+String(dd).padStart(2,"0")+"-"+String(pr++).padStart(4,"0"),refK:"pr"});
+    else if(r<.24)push(d,i,"issue",1,{it:"internal",ref:"RP-2569-"+String(rp++).padStart(4,"0"),refK:"repair",price:I[i][3]});
+    else{const p=pick(ppl);push(d,i,"issue",q,{it:"internal",who:p[0],dept:p[1],ref:r<.5?"PR-2026"+String(m+1).padStart(2,"0")+String(dd).padStart(2,"0")+"-"+String(pr++).padStart(4,"0"):null,refK:"pr"})}}})}
+ return mk(I,T)}
+const DATA={real:mk(REAL_ITEMS,REAL_TX),big:bigData()};
+
+let data="real",page="all",period="year",cf="2026-08-01",ct="2026-08-31",flow="all",moved=true,pg=1,fDept=null,fPerson=null,q="",sortK="out",sortD=-1,rankBy="v";
+const PER=25;
+const D=()=>DATA[data],item=id=>D().items.find(i=>i.id===id);
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const fmtL=d=>d.getDate()+" "+MON[d.getMonth()]+" "+(d.getFullYear()+543);
+const n0=n=>Math.round(n).toLocaleString("en-US"),baht=n=>"฿"+n0(n);
+const ym=d=>d.getFullYear()*12+d.getMonth();
+function range(){const y=TODAY.getFullYear(),m=TODAY.getMonth(),d=TODAY.getDate();let f;
+ if(period==="today")f=new Date(y,m,d);else if(period==="week")f=new Date(y,m,d-((TODAY.getDay()+6)%7));else if(period==="month")f=new Date(y,m,1);
+ else if(period==="quarter")f=new Date(y,Math.floor(m/3)*3,1);else if(period==="year")f=new Date(y,0,1);else if(period==="fiscal")f=new Date(m>=9?y:y-1,9,1);
+ else return [new Date(cf+"T00:00"),new Date(ct+"T23:59")];return [f,new Date(y,m,d,23,59)]}
+const val=t=>t.q*(t.price??item(t.item).price??0);
+const isIn=t=>t.type==="receive",isInt=t=>t.type==="issue"&&t.it!=="customer",isCus=t=>t.type==="issue"&&t.it==="customer",isOth=t=>!isIn(t)&&t.type!=="issue";
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const TYPE={receive:["รับเข้า","var(--nx-ok)"],issue:["จ่ายออก","var(--nx-text)"],return:["คืนเข้าคลัง","var(--nx-info)"],adjust:["ปรับยอด","var(--nx-warn)"],issue_cancelled:["จ่ายออก (ยกเลิกแล้ว)","var(--nx-muted)"],cancel:["ยกเลิกรายการเบิก","var(--nx-info)"]};
+const person=t=>t.who||"ไม่ระบุผู้รับ",dept=t=>t.dept||"ไม่ระบุแผนก";
+
+function draw(){
+ const [f,t]=range();
+ $("period").innerHTML=PERIOD.map(([k,l])=>'<button type="button" class="nxr-chip" data-p="'+k+'" aria-pressed="'+(period===k)+'">'+l+'</button>').join("");
+ $("custom").hidden=period!=="custom";
+ $("p-all").setAttribute("aria-pressed",String(page==="all"));$("p-dept").setAttribute("aria-pressed",String(page==="dept"));
+ $("title").textContent=page==="all"?"รายงานรับ-จ่ายของคลัง":"การเบิกใช้ในองค์กร รายแผนก / รายคน";
+ $("rng").innerHTML='ช่วง <b>'+PERIOD.find(p=>p[0]===period)[1]+'</b> · '+(fmtL(f)===fmtL(t)?fmtL(f):fmtL(f)+' – '+fmtL(t))+'<br>ข้อมูล ณ 8 ต.ค. 2569 10:42 น.';
+ const all=D().tx,v=all.filter(x=>x.d>=f&&x.d<=t);
+ $("body").innerHTML=page==="all"?pageAll(all,v,f,t):pageDept(v);
+}
+
+function pageAll(all,v,f,t){
+ const g={in:v.filter(isIn),int:v.filter(isInt),cus:v.filter(isCus),oth:v.filter(isOth)};
+ const sg=n=>n>0?'+'+n0(n):n<0?'−'+n0(-n):'';
+ // งบรายรายการ: ยกมา = คงเหลือหลังรายการสุดท้ายก่อนช่วง · ปลายงวด = คงเหลือหลังรายการสุดท้ายในช่วง
+ const st=D().items.map(it=>{const mine=all.filter(x=>x.item===it.id),before=mine.filter(x=>x.d<f),inr=mine.filter(x=>x.d>=f&&x.d<=t);
+  const open=before.length?before[before.length-1].bal:0,close=inr.length?inr[inr.length-1].bal:open;
+  const a=sum(inr.filter(isIn),x=>x.q),b=sum(inr.filter(isInt),x=>x.q),c=sum(inr.filter(isCus),x=>x.q);
+  return {it,name:it.name,open,a,b,c,out:b+c,o:close-open-a+b+c,close,v:sum(inr.filter(x=>x.type==="issue"),val),n:inr.length}});
+ const part=a=>n0(a.length)+" ครั้ง"+(sum(a,val)?" · "+baht(sum(a,val)):"");
+ const cell=(k,op,l,c,big,sub)=>'<button type="button" data-flow="'+k+'" aria-pressed="'+(flow===k)+'" style="--c:'+c+'"><i class="op" aria-hidden="true">'+op+'</i><span class="l">'+l+'</span><span class="v">'+big+'</span><span class="s">'+sub+'</span></button>';
+ const net=sum(st,s=>s.o);
+ let h='<div class="nx-card nxsr-flow nxsr-eq nx-still" role="group" aria-label="สมการของคลังในช่วงนี้ — กดช่องกลางเพื่อกรองรายการเคลื่อนไหว">'+
+  '<div class="end"><span class="l" style="--c:var(--nx-soft)">ยกมาต้นงวด</span><span class="v">'+n0(sum(st,s=>s.open))+'<small>หน่วย</small></span><span class="s">ณ '+fmtD(f)+'</span></div>'+
+  cell("in","+","รับเข้า","var(--nx-ok)",n0(sum(g.in,x=>x.q))+'<small>หน่วย</small>',part(g.in))+
+  cell("int","−","จ่ายใช้ในองค์กร","var(--nx-text)",n0(sum(g.int,x=>x.q))+'<small>หน่วย</small>',part(g.int))+
+  cell("cus","−","จ่ายให้ลูกค้า","var(--nxr-violet)",n0(sum(g.cus,x=>x.q))+'<small>หน่วย</small>',part(g.cus))+
+  cell("oth","±","คืน · ปรับยอด · ยกเลิก","var(--nx-info)",(sg(net)||"0")+'<small>หน่วย</small>',"คืน "+g.oth.filter(x=>x.type==="return").length+" · ปรับ "+g.oth.filter(x=>x.type==="adjust").length+" · ยกเลิก "+g.oth.filter(x=>x.type==="cancel").length)+
+  '<div class="end"><i class="op" aria-hidden="true">=</i><span class="l" style="--c:var(--nx-text)">คงเหลือปลายงวด</span><span class="v">'+n0(sum(st,s=>s.close))+'<small>หน่วย</small></span><span class="s">'+st.filter(s=>s.close===0).length+' รายการหมด · '+st.filter(s=>s.close>0&&s.it.ro>0&&s.close<=s.it.ro).length+' ถึงจุดสั่งซื้อ</span></div></div>'+
+  '<p class="nxsr-cap">จำนวนหน่วยรวมทุกรายการของคลัง (หน่วยนับต่างกันได้) · มูลค่าคิดจากราคาที่บันทึกไว้กับรายการนั้น ถ้าไม่ได้บันทึกใช้ราคาต่อหน่วยปัจจุบัน · รายการที่ไม่มีราคาคิดเป็น 0</p>';
+
+ const ql=q.trim().toLowerCase();
+ const shown=st.filter(s=>(!moved||s.n)&&(!ql||s.name.toLowerCase().includes(ql))).sort((x,y)=>sortK==="name"?sortD*x.name.localeCompare(y.name,"th"):sortD*(x[sortK]-y[sortK])||x.name.localeCompare(y.name,"th"));
+ const th=(k,l,cls)=>'<th'+(cls?' class="'+cls+'"':'')+(sortK===k?' aria-sort="'+(sortD<0?"descending":"ascending")+'"':'')+'><button type="button" data-sort="'+k+'">'+l+'</button></th>';
+ const flag=s=>s.close===0?'<span class="nxsr-flag" style="--c:var(--nx-crit)">หมด</span>':s.it.ro>0&&s.close<=s.it.ro?'<span class="nxsr-flag" style="--c:var(--nx-warn)">ถึงจุดสั่งซื้อ</span>':'';
+ h+='<div class="nxsr-box nx-still"><div class="nxsr-bh"><h2>งบรับ-จ่ายรายรายการ<span>'+shown.length+' รายการ</span></h2><div class="nxsr-tools"><input type="search" class="nxsr-find" id="q" placeholder="ค้นหาชื่อรายการ" aria-label="ค้นหาชื่อรายการในงบ" value="'+esc(q)+'"><div class="nx-seg" role="group" aria-label="รายการที่แสดง"><button type="button" data-moved="1" aria-pressed="'+moved+'">เฉพาะที่เคลื่อนไหว</button><button type="button" data-moved="0" aria-pressed="'+!moved+'">ทุกรายการ</button></div></div></div>'+
+  (shown.length?'<table class="nxsr-tbl"><thead><tr>'+th("name","รายการ")+th("open","ยกมา","num")+th("a","รับเข้า","num")+th("b","จ่ายในองค์กร","num")+th("c","จ่ายลูกค้า","num")+th("o","คืน · ปรับ","num")+th("close","คงเหลือปลายงวด","num")+th("v","มูลค่าที่จ่าย","num w-val")+'</tr></thead><tbody>'+
+   shown.map(s=>'<tr><td class="nm"><a href="#" data-x="item"><span title="'+esc(s.name)+'">'+esc(s.name)+'</span></a></td>'+
+    '<td class="num'+(s.open?'':' z')+'" data-l="ยกมา">'+n0(s.open)+'</td><td class="num in" data-l="รับเข้า">'+(s.a?'+'+n0(s.a):'')+'</td><td class="num out" data-l="จ่ายในองค์กร">'+(s.b?'−'+n0(s.b):'')+'</td><td class="num out" data-l="จ่ายลูกค้า">'+(s.c?'−'+n0(s.c):'')+'</td><td class="num" data-l="คืน · ปรับ">'+sg(s.o)+'</td>'+
+    '<td class="num bal" data-l="คงเหลือปลายงวด">'+flag(s)+' '+n0(s.close)+'<span class="u">'+esc(s.it.unit)+'</span></td><td class="num w-val sub" data-l="มูลค่าที่จ่าย">'+(s.v?baht(s.v):'')+'</td></tr>').join("")+
+   '</tbody><tfoot><tr><td class="nm full">รวม '+shown.length+' รายการ</td><td class="num" data-l="ยกมา">'+n0(sum(shown,s=>s.open))+'</td><td class="num in" data-l="รับเข้า">+'+n0(sum(shown,s=>s.a))+'</td><td class="num" data-l="จ่ายในองค์กร">−'+n0(sum(shown,s=>s.b))+'</td><td class="num" data-l="จ่ายลูกค้า">−'+n0(sum(shown,s=>s.c))+'</td><td class="num" data-l="คืน · ปรับ">'+(sg(sum(shown,s=>s.o))||"0")+'</td><td class="num bal" data-l="คงเหลือปลายงวด">'+n0(sum(shown,s=>s.close))+'</td><td class="num w-val" data-l="มูลค่าที่จ่าย">'+baht(sum(shown,s=>s.v))+'</td></tr></tfoot></table>'
+   :'<div class="nxsr-none"><b>'+(ql?"ไม่พบรายการที่ชื่อมีคำนี้":"ไม่มีรายการที่เคลื่อนไหวในช่วงนี้")+'</b>'+(ql?"ลองพิมพ์คำอื่น หรือกดทุกรายการ":"ลองเลือกช่วงเวลาที่กว้างขึ้น หรือกดทุกรายการเพื่อดูยอดคงเหลือ")+'</div>')+'</div>';
+
+ // รายเดือน 12 เดือนล่าสุด — ตารางที่มีแท่งในแถว แสดงเฉพาะเดือนที่มีรายการ
+ const ms=[];for(let i=0;i<12;i++){const k=ym(TODAY)-i,a=all.filter(x=>ym(x.d)===k);if(a.length)ms.push([k,sum(a.filter(isIn),x=>x.q),sum(a.filter(x=>x.type==="issue"),x=>x.q),a.length])}
+ const mx=Math.max(1,...ms.map(m=>Math.max(m[1],m[2])));
+ const top=new Map();v.filter(x=>x.type==="issue").forEach(x=>{const c=top.get(x.item)||{q:0,v:0};c.q+=x.q;c.v+=val(x);top.set(x.item,c)});
+ const tops=[...top.entries()].sort((a,b)=>b[1].q-a[1].q).slice(0,6),tx=Math.max(1,...tops.map(x=>x[1].q));
+ h+='<div class="nxsr-pair"><section class="nx-card nxsr-card"><h2>รับ-จ่ายรายเดือน<span>12 เดือนล่าสุด · จำนวนหน่วย · ไม่ขึ้นกับช่วงที่เลือก</span></h2>'+
+  (ms.length?'<table class="nxsr-mon"><thead><tr><th>เดือน</th><th class="bar"><span class="nx-sr">สัดส่วน</span></th><th>รับเข้า</th><th>จ่ายออก</th><th>สุทธิ</th><th>บรรทัด</th></tr></thead><tbody>'+
+   ms.map(([k,a,b,n])=>'<tr><td>'+MON[k%12]+' '+String(Math.floor(k/12)+543).slice(2)+'</td><td class="bar"><div aria-hidden="true"><i style="--p:'+(a/mx*100)+'%"></i><i style="--p:'+(b/mx*100)+'%"></i></div></td><td class="in">+'+n0(a)+'</td><td class="out">−'+n0(b)+'</td><td>'+(sg(a-b)||"0")+'</td><td class="nxsr-mu">'+n+'</td></tr>').join("")+'</tbody></table>'+
+   '<div class="nxsr-leg"><span style="--c:var(--nx-ok)">รับเข้า</span><span style="--c:rgb(var(--nx-w) / .55)">จ่ายออก</span></div>'
+   :'<div class="nxsr-none"><b>12 เดือนล่าสุดยังไม่มีการรับหรือจ่าย</b></div>')+'</section>'+
+  '<section class="nx-card nxsr-card"><h2>จ่ายออกมากสุด<span>ในช่วงที่เลือก · รวม '+n0(sum(v.filter(x=>x.type==="issue"),x=>x.q))+' หน่วย</span></h2>'+
+  (tops.length?'<ul class="nxsr-rank">'+tops.map(([id,c])=>'<li><div><span class="n" title="'+esc(item(id).name)+'">'+esc(item(id).name)+'</span><span class="q">'+(c.v?baht(c.v):"")+'</span><b>'+n0(c.q)+' <span class="nxsr-mu" style="font-weight:400;font-size:13px">'+esc(item(id).unit)+'</span></b><em style="--p:'+(c.q/tx*100)+'%"></em></div></li>').join("")+'</ul>'
+   :'<div class="nxsr-none"><b>ไม่มีการจ่ายออกในช่วงนี้</b></div>')+'</section></div>';
+
+ // รายการเคลื่อนไหว (กรองด้วยแถบด้านบน)
+ const fl=(flow==="all"?v:g[flow]).slice().sort((x,y)=>y.d-x.d||y.id-x.id),pages=Math.max(1,Math.ceil(fl.length/PER));pg=Math.min(pg,pages);
+ const FL={all:"ทุกชนิด",in:"รับเข้า",int:"จ่ายใช้ในองค์กร",cus:"จ่ายให้ลูกค้า",oth:"คืน · ปรับยอด · ยกเลิก"};
+ h+='<div class="nxsr-box nx-still" id="moves"><div class="nxsr-bh"><h2>รายการเคลื่อนไหว<span>'+n0(fl.length)+' บรรทัด · ใหม่สุดอยู่บน</span></h2>'+(flow!=="all"?'<div class="nxsr-chips"><button type="button" data-flow="'+flow+'" aria-label="เลิกกรองชนิด '+FL[flow]+'"><span>ชนิด</span>'+FL[flow]+X_SVG+'</button></div>':'')+'</div>'+
+  (fl.length?'<table class="nxsr-tbl"><thead><tr><th>วันที่</th><th>รายการ</th><th>ชนิด · ไปไหน / มาจากไหน</th><th class="num">รับ</th><th class="num">จ่าย</th><th class="num">คงเหลือ</th><th>อ้างอิง</th></tr></thead><tbody>'+
+   fl.slice((pg-1)*PER,pg*PER).map(x=>{const it=item(x.item),ty=TYPE[x.type],plus=x.type==="receive"||x.type==="return"||x.type==="cancel",adj=x.type==="adjust";
+    const where=x.type==="issue"||x.type==="issue_cancelled"?(x.it==="customer"?x.org||"":x.refK==="repair"?"เข้าใบซ่อม":[x.who,x.dept].filter(Boolean).join(" · ")):[x.vend,x.who,x.note].filter(Boolean).join(" · ");
+    const label=adj?"ปรับยอดเป็น "+n0(x.bal):x.type==="issue"?(x.it==="customer"?"จ่ายให้ลูกค้า":"จ่ายใช้ในองค์กร"):ty[0];
+    return '<tr><td class="dt">'+fmtD(x.d)+' <span class="nxsr-mu">'+x.time+'</span></td><td class="nm" style="width:26%"><a href="#" data-x="item"><span title="'+esc(it.name)+'">'+esc(it.name)+'</span></a></td>'+
+    '<td class="what" title="'+esc(label+(where?" · "+where:""))+'"><span class="nxsr-tag" style="--c:'+(x.it==="customer"?"var(--nxr-violet)":ty[1])+'">'+label+'</span>'+(where?' <span class="sub">· '+esc(where)+'</span>':'')+'</td>'+
+    '<td class="num in" data-l="รับ">'+(plus?'+'+n0(x.q)+'<span class="u">'+esc(it.unit)+'</span>':'')+'</td><td class="num out'+(x.type==="issue_cancelled"?' void':'')+'" data-l="จ่าย">'+(plus||adj?'':'−'+n0(x.q)+'<span class="u">'+esc(it.unit)+'</span>')+'</td><td class="num" data-l="คงเหลือ">'+n0(x.bal)+'</td>'+
+    '<td class="ref">'+(x.ref?'<a href="#" data-x="'+x.refK+'" class="nxsr-id" translate="no">'+x.ref+(x.asset?' → '+x.asset:'')+'</a>':'')+'</td></tr>'}).join("")+'</tbody></table>'+
+   (pages>1?'<div class="nxsr-pager"><span>'+((pg-1)*PER+1)+'–'+Math.min(pg*PER,fl.length)+' จาก '+n0(fl.length)+'</span><div><button type="button" data-pg="-1"'+(pg===1?' disabled':'')+'>ก่อนหน้า</button><button type="button" data-pg="1"'+(pg===pages?' disabled':'')+'>ถัดไป</button></div></div>':'')
+   :'<div class="nxsr-none"><b>'+(v.length?"ไม่มีรายการชนิดนี้ในช่วงนี้":"ไม่มีการเคลื่อนไหวในช่วงนี้")+'</b>'+(v.length?'กดช่องเดิมในแถบด้านบนอีกครั้งเพื่อดูทุกชนิด':'ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้')+'</div>')+'</div>';
+ return h}
+
+function pageDept(v){
+ const base=v.filter(isInt),shown=base.filter(x=>(!fDept||dept(x)===fDept)&&(!fPerson||person(x)===fPerson));
+ const agg=key=>{const m=new Map();shown.forEach(x=>{const k=key(x),c=m.get(k)||{name:k,times:0,q:0,v:0};c.times++;c.q+=x.q;c.v+=val(x);m.set(k,c)});return [...m.values()].sort((a,b)=>rankBy==='v'?b.v-a.v||b.q-a.q:b.q-a.q||b.v-a.v)};
+ const bd=agg(dept),bp=agg(person),bi=agg(x=>item(x.item).name);
+ let h='<dl class="nx-card nxsr-nums nx-still">'+[["ครั้งที่เบิก",n0(shown.length)],["จำนวนรวม (หน่วย)",n0(sum(shown,x=>x.q))],["มูลค่ารวม",baht(sum(shown,val))],["แผนก",n0(bd.length)],["ผู้เบิก",n0(bp.length)]].map(([l,x])=>'<div><dt>'+l+'</dt><dd>'+x+'</dd></div>').join("")+'</dl>'+
+  '<p class="nxsr-cap">นับเฉพาะการจ่าย "ใช้ในองค์กร" ที่ยังมีผล (ไม่รวมที่ให้ลูกค้าและรายการที่ยกเลิกแล้ว) · มูลค่าคิดจากราคาที่บันทึกไว้กับรายการ ถ้าไม่มีใช้ราคาต่อหน่วยปัจจุบัน</p>';
+ if(fDept||fPerson)h+='<div class="nxsr-chips"><span class="nxsr-mu">กำลังกรอง</span>'+(fDept?'<button type="button" data-clr="dept" aria-label="เลิกกรองแผนก '+esc(fDept)+'"><span>แผนก</span>'+esc(fDept)+X_SVG+'</button>':'')+(fPerson?'<button type="button" data-clr="person" aria-label="เลิกกรองผู้เบิก '+esc(fPerson)+'"><span>ผู้เบิก</span>'+esc(fPerson)+X_SVG+'</button>':'')+(fDept&&fPerson?'<button type="button" class="clr" data-clr="all">ล้างตัวกรองทั้งหมด</button>':'')+'</div>';
+ const rank=(title,note,rows,key,cur)=>{const mv=r=>rankBy==='v'?r.v:r.q,mx=Math.max(1,...rows.map(mv)),lim=rows.slice(0,8);
+  return '<section class="nx-card nxsr-card"><h2>'+title+'<span>'+note+'</span></h2>'+(rows.length?'<ul class="nxsr-rank">'+lim.map(r=>{const inner='<span class="n" title="'+esc(r.name)+'">'+esc(r.name)+'</span><span class="q">'+n0(r.times)+' ครั้ง · '+n0(r.q)+' หน่วย</span><b>'+(r.v?baht(r.v):"ไม่มีราคา")+'</b><em style="--p:'+(mv(r)/mx*100)+'%"></em>';
+   return '<li>'+(key?'<button type="button" data-f="'+key+'" data-v="'+esc(r.name)+'" aria-pressed="'+(cur===r.name)+'">'+inner+'</button>':'<div>'+inner+'</div>')+'</li>'}).join("")+'</ul>'+(rows.length>lim.length?'<span class="nxsr-mu" style="font-size:13px">และอีก '+(rows.length-lim.length)+' รายการ — ดูครบในไฟล์ PDF</span>':'')
+   :'<div class="nxsr-none"><b>ไม่มีการเบิกในช่วงนี้</b></div>')+'</section>'};
+ h+='<div class="nxsr-bh" style="padding:0"><h2>อันดับการเบิก<span>แถบยาวตาม'+(rankBy==='v'?'มูลค่า':'จำนวนหน่วย')+'</span></h2><div class="nx-seg" role="group" aria-label="เรียงอันดับตาม"><button type="button" data-rank="v" aria-pressed="'+(rankBy==='v')+'">ตามมูลค่า</button><button type="button" data-rank="q" aria-pressed="'+(rankBy==='q')+'">ตามจำนวน</button></div></div><div class="nxsr-trio" style="margin-top:-8px">'+rank("รายแผนก",bd.length+" แผนก · กดเพื่อกรอง",bd,"dept",fDept)+rank("รายคน",bp.length+" คน · กดเพื่อกรอง",bp,"person",fPerson)+rank("รายการที่ถูกเบิกมากสุด",bi.length+" รายการ",bi,null,null)+'</div>';
+ const rows=shown.slice().sort((x,y)=>y.d-x.d||y.id-x.id),pages=Math.max(1,Math.ceil(rows.length/PER));pg=Math.min(pg,pages);
+ h+='<div class="nxsr-box nx-still"><div class="nxsr-bh"><h2>'+(fDept||fPerson?"รายการที่เบิก (ตามตัวกรอง)":"รายการที่เบิกทั้งหมด")+'<span>'+n0(rows.length)+' บรรทัด · ใหม่สุดอยู่บน</span></h2></div>'+
+  (rows.length?'<table class="nxsr-tbl"><thead><tr><th>วันที่</th><th>ผู้เบิก · แผนก</th><th>รายการ</th><th class="num">จำนวน</th><th class="num">มูลค่า</th><th>อ้างอิง</th></tr></thead><tbody>'+
+   rows.slice((pg-1)*PER,pg*PER).map(x=>{const it=item(x.item);return '<tr><td class="dt">'+fmtD(x.d)+'</td><td class="what" style="width:28%" title="'+esc(person(x)+" · "+dept(x))+'">'+esc(person(x))+' <span class="sub">· '+esc(dept(x))+'</span></td>'+
+    '<td class="nm" style="width:30%"><a href="#" data-x="item"><span title="'+esc(it.name)+'">'+esc(it.name)+'</span></a></td><td class="num out" data-l="จำนวน">'+n0(x.q)+'<span class="u">'+esc(it.unit)+'</span></td><td class="num sub" data-l="มูลค่า">'+(val(x)?baht(val(x)):'')+'</td>'+
+    '<td class="ref">'+(x.ref?'<a href="#" data-x="'+x.refK+'" class="nxsr-id" translate="no">'+x.ref+(x.asset?' → '+x.asset:'')+'</a>':'')+'</td></tr>'}).join("")+
+   '</tbody><tfoot><tr><td class="nm full" colspan="3">รวม '+n0(rows.length)+' บรรทัด</td><td class="num" data-l="จำนวน">'+n0(sum(rows,x=>x.q))+'</td><td class="num" data-l="มูลค่า">'+baht(sum(rows,val))+'</td><td class="ref"></td></tr></tfoot></table>'+
+   (pages>1?'<div class="nxsr-pager"><span>'+((pg-1)*PER+1)+'–'+Math.min(pg*PER,rows.length)+' จาก '+n0(rows.length)+'</span><div><button type="button" data-pg="-1"'+(pg===1?' disabled':'')+'>ก่อนหน้า</button><button type="button" data-pg="1"'+(pg===pages?' disabled':'')+'>ถัดไป</button></div></div>':'')
+   :'<div class="nxsr-none"><b>ไม่มีการเบิกใช้ในองค์กรในช่วงนี้</b>ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้</div>')+'</div>'+
+  '<p class="nxsr-foot">รายงานนี้นับเฉพาะของสิ้นเปลืองที่จ่ายจากคลัง · อุปกรณ์ที่ขึ้นทะเบียนเป็นทรัพย์สินโดยตรง (เช่น คอมพิวเตอร์ที่จ่ายให้พนักงาน) ไม่ผ่านคลัง ดูได้ที่ประวัติเบิก-จ่าย</p>';
+ return h}
+
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3000)}
+const XMSG={pdf:"ในแอปจริงจะสร้างไฟล์ PDF ของรายงานนี้ (เอกสารเดียวกับที่ใช้อยู่ตอนนี้)",item:"ในแอปจริงจะเปิดบัตรของรายการนี้ (/stock/[id])",pr:"ในแอปจริงจะเปิดคำขอเบิกใบนี้",repair:"ในแอปจริงจะเปิดใบซ่อมใบนี้"};
+document.addEventListener("click",e=>{const t=e.target,c=s=>t.closest(s);let el;
+ if(el=c("[data-p]")){period=el.dataset.p;pg=1;draw();return}
+ if(t.id==="capply"){cf=$("cf").value;ct=$("ct").value;pg=1;draw();return}
+ if(t.id==="ink-c"||t.id==="ink-s"){$("ink-c").setAttribute("aria-pressed",String(t.id==="ink-c"));$("ink-s").setAttribute("aria-pressed",String(t.id==="ink-s"));return}
+ if(t.id==="p-all"||t.id==="p-dept"){page=t.id==="p-all"?"all":"dept";pg=1;draw();return}
+ if(t.id==="d-real"||t.id==="d-big"){data=t.id==="d-real"?"real":"big";$("d-real").setAttribute("aria-pressed",String(data==="real"));$("d-big").setAttribute("aria-pressed",String(data==="big"));fDept=fPerson=null;flow="all";pg=1;draw();return}
+ if(el=c("[data-flow]")){flow=flow===el.dataset.flow?"all":el.dataset.flow;pg=1;draw();return}
+ if(el=c("[data-moved]")){moved=el.dataset.moved==="1";draw();return}
+ if(el=c("[data-sort]")){const k=el.dataset.sort;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==="name"?1:-1}draw();return}
+ if(el=c("[data-rank]")){rankBy=el.dataset.rank;draw();return}
+ if(el=c("[data-pg]")){pg+=Number(el.dataset.pg);draw();return}
+ if(el=c("[data-f]")){const k=el.dataset.f,val=el.dataset.v;if(k==="dept")fDept=fDept===val?null:val;else fPerson=fPerson===val?null:val;pg=1;draw();return}
+ if(el=c("[data-clr]")){const k=el.dataset.clr;if(k!=="person")fDept=null;if(k!=="dept")fPerson=null;pg=1;draw();return}
+ if(el=c("[data-x]")){e.preventDefault();toast(XMSG[el.dataset.x]);return}});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+document.addEventListener("input",e=>{if(e.target.id!=="q")return;q=e.target.value;const p=e.target.selectionStart;draw();const n=$("q");n.focus();n.setSelectionRange(p,p)});
+draw();
+</script>
