@@ -12,7 +12,8 @@ import "./nx-stock.css";
  */
 export type StockLedgerRow = {
   id: number;
-  type: "receive" | "issue" | "return" | "adjust";
+  /** issue_cancelled = รายการเบิกที่ถูกยกเลิกแล้ว (คงแถวและคงเหลือที่บันทึกไว้) · cancel = บรรทัดยกเลิกที่คืนยอดเข้าคลัง */
+  type: "receive" | "issue" | "return" | "adjust" | "issue_cancelled" | "cancel";
   quantity: number;
   balanceAfter: number;
   date: string;
@@ -26,7 +27,7 @@ export type StockLedgerRow = {
   extra: string | null;
 };
 
-const TYPE_LABEL: Record<StockLedgerRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด" };
+const TYPE_LABEL: Record<StockLedgerRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "จ่ายออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
 const PER_PAGE = 20;
 type Filter = "all" | "out" | "in";
 
@@ -65,8 +66,8 @@ export function StockLedgerNx({ rows }: { rows: StockLedgerRow[] }) {
               {shown.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((r) => {
                 // ปรับยอดเก็บขนาดของส่วนต่างโดยไม่มีทิศทาง — ใช้ทิศที่คิดจากคงเหลือของบรรทัดก่อนหน้า ถ้าไม่รู้ไม่ใส่ในคอลัมน์รับ/จ่าย
                 const adjust = r.type === "adjust";
-                const plus = adjust ? r.adjustSign === 1 : r.type === "receive" || r.type === "return";
-                const minus = adjust ? r.adjustSign === -1 : r.type === "issue";
+                const plus = adjust ? r.adjustSign === 1 : r.type === "receive" || r.type === "return" || r.type === "cancel";
+                const minus = adjust ? r.adjustSign === -1 : r.type === "issue" || r.type === "issue_cancelled";
                 const n = Math.abs(r.quantity).toLocaleString();
                 return (
                   <tr key={r.id}>
@@ -77,7 +78,7 @@ export function StockLedgerNx({ rows }: { rows: StockLedgerRow[] }) {
                       {r.extra && <div className="mu">{r.extra}</div>}
                     </td>
                     <td className="num in" data-l="รับ">{plus ? `+${n}` : ""}</td>
-                    <td className="num out" data-l="จ่าย">{minus ? `−${n}` : ""}</td>
+                    <td className="num out" data-l="จ่าย" style={r.type === "issue_cancelled" ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{minus ? `−${n}` : ""}</td>
                     <td className="num bal" data-l="คงเหลือ">{r.balanceAfter.toLocaleString()}</td>
                   </tr>
                 );

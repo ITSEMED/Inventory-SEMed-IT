@@ -38,7 +38,7 @@ const getCachedStockData = unstable_cache(
         orderBy: { createdAt: "desc" },
         take: 40,
         select: {
-          id: true, txnType: true, quantity: true, balanceAfter: true, issueType: true, txnDate: true, recipientName: true, recipientOrg: true, stockItemId: true,
+          id: true, txnType: true, quantity: true, balanceAfter: true, note: true, issueType: true, txnDate: true, recipientName: true, recipientOrg: true, stockItemId: true,
           stockItem: { select: { name: true, unit: true } },
           employee: { select: { fullName: true } },
           department: { select: { name: true } },
@@ -88,7 +88,7 @@ const getCachedStockData = unstable_cache(
       unit: t.stockItem?.unit ?? "",
       itemId: t.stockItemId,
       itemName: t.stockItem?.name ?? "รายการที่ถูกลบ",
-      detail: (t.txnType === "issue"
+      detail: (t.txnType === "cancel" ? [t.note] : t.txnType === "issue" || t.txnType === "issue_cancelled"
         ? [t.issueType === "customer" ? `ให้ลูกค้า ${t.recipientOrg ?? ""}`.trim() : "ใช้ในองค์กร", t.employee?.fullName ?? t.recipientName, t.department?.name, t.createdAsset ? `ขึ้นทะเบียนเป็น ${t.createdAsset.assetId}` : null]
         : [t.vendor?.name, t.employee?.fullName]).filter(Boolean).join(" · "),
       date: formatDate(t.txnDate),

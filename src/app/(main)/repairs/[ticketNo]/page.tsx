@@ -49,7 +49,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       approver: { select: { fullName: true } },
       attachments: true,
       comments: { orderBy: { createdAt: "desc" } },
-      stockTransactions: { include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
+      // เฉพาะรายการเบิกที่ยังมีผล — รายการที่ยกเลิกแล้วคงแถวไว้ในสมุดของคลัง (issue_cancelled) แต่ไม่ใช่อะไหล่ของใบนี้แล้ว
+      stockTransactions: { where: { txnType: "issue" }, include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
       assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true, status: true } },
       // คำร้องต้นทาง — จากใบซ่อมต้องกลับไปหาผู้แจ้ง/แผนกได้
       sourceRequest: {

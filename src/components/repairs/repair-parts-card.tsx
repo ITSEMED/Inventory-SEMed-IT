@@ -141,7 +141,7 @@ export function RepairPartsCard(
   async function cancelIssued(p: IssuedPart) {
     const ok = await confirm({
       title: "ยกเลิกรายการเบิกนี้?",
-      description: `จะลบรายการเบิก "${p.stockItemName}" ${p.quantity} ${p.unit} ออกจากใบซ่อม และคืนยอด ${p.quantity} ${p.unit} กลับเข้าสต็อก`,
+      description: `จะเอารายการเบิก "${p.stockItemName}" ${p.quantity} ${p.unit} ออกจากใบซ่อม และคืนยอด ${p.quantity} ${p.unit} กลับเข้าสต็อก`,
       confirmLabel: "ยกเลิกรายการ",
     });
     if (!ok) return;

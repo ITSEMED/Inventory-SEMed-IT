@@ -12,6 +12,7 @@ import { LOOKUP_TAGS } from "@/lib/lookups";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
+import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -41,16 +42,6 @@ async function atomicDecrementOnHand(tx: Prisma.TransactionClient, stockItemId: 
     Prisma.sql`UPDATE stock_items SET on_hand = on_hand - ${quantity} WHERE id = ${stockItemId} AND on_hand >= ${quantity} RETURNING on_hand`
   );
   return rows[0]?.on_hand ?? null;
-}
-
-/** คู่ตรงข้ามของ atomicDecrementOnHand — คืนยอดเข้าสต็อกในคำสั่งเดียว (ไม่ต้องเช็คเงื่อนไข เพราะบวกอย่างเดียว
- * ไม่มีทางติดลบ) ใช้ตอนย้อนรายการเบิกที่ถูกลบ ถ้าอ่าน onHand มาบวกใน JS แล้วเขียนกลับ รายการเบิกที่เกิดพร้อมกัน
- * จะถูกเขียนทับหายไป */
-async function atomicIncrementOnHand(tx: Prisma.TransactionClient, stockItemId: number, quantity: number): Promise<number> {
-  const rows = await tx.$queryRaw<{ on_hand: number }[]>(
-    Prisma.sql`UPDATE stock_items SET on_hand = on_hand + ${quantity} WHERE id = ${stockItemId} RETURNING on_hand`
-  );
-  return rows[0]?.on_hand ?? 0;
 }
 
 /** เรียกทุกจุดที่เขียน brand/unit/location ของ StockItem กัน Combobox ในฟอร์มเพิ่ม/แก้ไม่เห็นค่าล่าสุด */
@@ -199,8 +190,9 @@ export async function deleteStockItemPermanently(id: number): Promise<ActionResu
   }
 }
 
-/** ยกเลิกรายการเบิก (undo) — คืนยอดเข้าสต็อกแล้วลบแถวธุรกรรมทิ้ง
- *  รองรับเฉพาะ txnType = "issue" เพราะเป็นจุดเดียวที่มีปุ่มลบ (ลิสต์ "การเบิกจ่ายล่าสุด")
+/** ยกเลิกรายการเบิก (undo) — คืนยอดเข้าสต็อกและลงบรรทัด "ยกเลิก" ในสมุด ไม่ลบแถวเดิม (ดู cancelIssueInTx)
+ *  ชื่อฟังก์ชันคงไว้ตามเดิมเพราะมีผู้เรียกหลายจุด
+ *  รองรับเฉพาะ txnType = "issue" เพราะเป็นจุดเดียวที่มีปุ่มยกเลิก
  *  ชนิดอื่นต้องย้อนผลข้างเคียงคนละแบบ (receive คืนราคาซื้อ, adjust ไม่มีค่าเดิมให้ย้อน) จึงปฏิเสธไว้ก่อน */
 export async function deleteStockTransaction(id: number): Promise<ActionResult> {
   try {
@@ -210,18 +202,17 @@ export async function deleteStockTransaction(id: number): Promise<ActionResult> 
       select: { id: true, txnType: true, quantity: true, stockItemId: true, createdAssetId: true, stockItem: { select: { name: true, unit: true } } },
     });
     if (!txn) return { ok: false, error: "ไม่พบรายการนี้" };
-    if (txn.txnType !== "issue") return { ok: false, error: "ลบได้เฉพาะรายการเบิกเท่านั้น (รับเข้า/คืน/ปรับยอด ต้องแก้ด้วยการปรับยอดแทน)" };
-    // เบิกแล้วกลายเป็น Asset จริง — ลบรายการเบิกทิ้งเฉย ๆ จะเหลือ Asset ลอยที่ไม่มีที่มา
-    if (txn.createdAssetId) return { ok: false, error: "รายการนี้สร้างอุปกรณ์ (Asset) ไปแล้ว — ต้องปลดระวางอุปกรณ์นั้นก่อน จึงจะลบรายการเบิกได้" };
+    if (txn.txnType === "issue_cancelled") return { ok: false, error: "รายการนี้ถูกยกเลิกไปแล้ว" };
+    if (txn.txnType !== "issue") return { ok: false, error: "ยกเลิกได้เฉพาะรายการเบิกเท่านั้น (รับเข้า/คืน/ปรับยอด ต้องแก้ด้วยการปรับยอดแทน)" };
+    // เบิกแล้วกลายเป็น Asset จริง — ยกเลิกรายการเบิกเฉย ๆ จะเหลือ Asset ลอยที่ไม่มีที่มา
+    if (txn.createdAssetId) return { ok: false, error: "รายการนี้สร้างอุปกรณ์ (Asset) ไปแล้ว — ต้องปลดระวางอุปกรณ์นั้นก่อน จึงจะยกเลิกรายการเบิกได้" };
 
-    await prisma.$transaction(async (tx) => {
-      await atomicIncrementOnHand(tx, txn.stockItemId, txn.quantity);
-      await tx.stockTransaction.delete({ where: { id: txn.id } });
-    });
+    const balance = await prisma.$transaction((tx) => cancelIssueInTx(tx, txn, email));
+    if (balance == null) return { ok: false, error: "รายการนี้ถูกยกเลิกไปแล้ว" };
     await syncLowStockAlert(txn.stockItemId);
     await logAudit({
       entity: "stock_txn", entityId: txn.id, entityRef: txn.stockItem?.name ?? `#${txn.stockItemId}`,
-      action: "delete", byEmail: email,
+      action: "update", byEmail: email,
       summary: `ยกเลิกรายการเบิก ${txn.stockItem?.name ?? ""} ${txn.quantity} ${txn.stockItem?.unit ?? ""} (คืนยอดเข้าสต็อก)`,
     });
     revalidateStock(txn.stockItemId);

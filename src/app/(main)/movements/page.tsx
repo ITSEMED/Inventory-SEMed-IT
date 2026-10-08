@@ -7,7 +7,7 @@ import { requireAuth } from "@/lib/actions/_session";
 export const dynamic = "force-dynamic";
 
 const ASSET_LABEL: Record<string, string> = MOVEMENT_TYPE_LABEL_SHORT;
-const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด" };
+const STOCK_LABEL: Record<string, string> = { receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด", issue_cancelled: "เบิก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
 const ROW_CAP = 200;
 
 export default async function MovementsPage() {

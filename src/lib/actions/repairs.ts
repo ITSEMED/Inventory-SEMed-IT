@@ -16,6 +16,7 @@ import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE, REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 
@@ -447,19 +448,15 @@ export async function closeRepair(input: {
   }
 }
 
-/** คืนอะไหล่ที่เบิกไปให้ใบซ่อมนี้กลับเข้าสต็อก แล้วลบแถวธุรกรรมเบิกทิ้ง — เรียกจาก "ใน" transaction เดียวกับ
+/** คืนอะไหล่ที่เบิกไปให้ใบซ่อมนี้กลับเข้าสต็อก โดยลงบรรทัดยกเลิกในสมุด (ไม่ลบแถวเบิกเดิม — cancelIssueInTx) — เรียกจาก "ใน" transaction เดียวกับ
  *  cancelRepair ตั้งสถานะ cancelled (atomic) ไม่งั้นอะไหล่ที่เบิกไปจะหายจากสต็อกถาวรทั้งที่งานถูกยกเลิกไม่ได้ใช้จริง
- *  ก็อปตรรกะ atomic increment มาจาก stock.ts ตรงๆ (คนละไฟล์ action ไม่ import ข้าม)
  *  คืน stockItemId ที่ถูกแก้ ให้ผู้เรียกไป sync low-stock alert/revalidate หน้าคลังต่อ */
-async function releaseRepairPartsInTx(tx: Prisma.TransactionClient, repairTicketId: number): Promise<number[]> {
+async function releaseRepairPartsInTx(tx: Prisma.TransactionClient, repairTicketId: number, byEmail: string | null, reason: string): Promise<number[]> {
   const parts = await tx.stockTransaction.findMany({
     where: { repairTicketId, txnType: "issue" },
     select: { id: true, stockItemId: true, quantity: true },
   });
-  for (const p of parts) {
-    await tx.$queryRaw(Prisma.sql`UPDATE stock_items SET on_hand = on_hand + ${p.quantity} WHERE id = ${p.stockItemId}`);
-  }
-  if (parts.length) await tx.stockTransaction.deleteMany({ where: { id: { in: parts.map((p) => p.id) } } });
+  for (const p of parts) await cancelIssueInTx(tx, p, byEmail, reason);
   return [...new Set(parts.map((p) => p.stockItemId))];
 }
 
@@ -490,7 +487,7 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
         where: { id: input.id },
         data: { status: "cancelled", cost: null, estimatedCost: null },
       });
-      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id);
+      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id, email, `ยกเลิกใบซ่อม ${ticket.ticketNo}`);
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน — ต้องเช็คก่อนลบ movement ด้านล่าง
@@ -661,7 +658,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
     await prisma.$transaction(async (tx) => {
       // ลบใบทิ้งถาวรก็ต้องคืนอะไหล่ที่เบิกไปเหมือน cancelRepair — ไม่งั้นอะไหล่หายจากสต็อกถาวร
       // (StockTransaction.repairTicketId เป็น onDelete: SetNull เฉย ๆ ไม่คืน on_hand ให้เอง)
-      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id);
+      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id, email, `ลบใบซ่อม ${ticket.ticketNo}`);
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน ทำให้ asset.status เป็น "repair"
       // จากใบอื่น — ต้องเช็คก่อนลบ movement ด้านล่าง ไม่งั้นจะหาไม่เจอเสมอ

@@ -35,7 +35,8 @@ type SiteOpt = { id: number; code: string; name: string };
 
 export type StockMoveRow = {
   id: number;
-  type: "receive" | "issue" | "return" | "adjust";
+  /** issue_cancelled = รายการเบิกที่ถูกยกเลิกแล้ว (คงแถวไว้) · cancel = บรรทัดยกเลิกที่คืนยอดเข้าคลัง */
+  type: "receive" | "issue" | "return" | "adjust" | "issue_cancelled" | "cancel";
   quantity: number;
   unit: string;
   itemId: number;
@@ -49,7 +50,7 @@ export type StockMoveRow = {
 
 type View = "shelf" | "order" | "moves";
 const PER_PAGE = 25;
-const MOVE_LABEL: Record<StockMoveRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด" };
+const MOVE_LABEL: Record<StockMoveRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "จ่ายออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
 const REASON_LABEL: Record<ReorderRow["reason"], string> = { waiting: "มีคนรอ", out: "หมด", low: "ถึงจุดสั่งซื้อ" };
 const REASON_LEVEL: Record<ReorderRow["reason"], StockLevel | "info"> = { waiting: "info", out: "out", low: "low" };
 
@@ -192,7 +193,7 @@ export function StockNxView({
     // ถามให้จบก่อนค่อยเริ่ม transition — เรียก confirm() ใน startTransition แล้วหน้าต่างไม่เปิด (React 19)
     const ok = await confirm({
       title: "ยกเลิกรายการเบิกนี้?",
-      description: `จะลบรายการจ่ายออก “${m.itemName}” ${m.quantity} ${m.unit} ออกจากประวัติ และคืนยอด ${m.quantity} ${m.unit} กลับเข้าคลัง`,
+      description: `จะคืนยอด ${m.quantity} ${m.unit} ของ “${m.itemName}” กลับเข้าคลัง รายการจ่ายออกเดิมยังอยู่ในประวัติโดยขึ้นว่ายกเลิกแล้ว`,
       confirmLabel: "ยกเลิกรายการ",
     });
     if (!ok) return;
@@ -408,7 +409,8 @@ export function StockNxView({
                 <thead><tr><th>วันที่</th><th>รายการ</th><th>ใคร / ไปไหน</th><th className="num">รับ</th><th className="num">จ่าย</th><th><span className="nx-sr">เพิ่มเติม</span></th></tr></thead>
                 <tbody>
                   {moves.map((m) => {
-                    const plus = m.type === "receive" || m.type === "return";
+                    const plus = m.type === "receive" || m.type === "return" || m.type === "cancel";
+                    const voided = m.type === "issue_cancelled";
                     const adjust = m.type === "adjust";
                     const n = Math.abs(m.quantity).toLocaleString();
                     return (
@@ -417,7 +419,7 @@ export function StockNxView({
                         <td className="c2"><Link href={`/stock/${m.itemId}`} style={{ color: "inherit" }}>{m.itemName}</Link></td>
                         <td className="c2 mu">{[adjust ? `ปรับยอดเป็น ${m.balanceAfter.toLocaleString()} ${m.unit}` : MOVE_LABEL[m.type], m.detail].filter(Boolean).join(" · ")}</td>
                         <td className="num in" data-l="รับ">{plus ? `+${n} ${m.unit}` : ""}</td>
-                        <td className="num out" data-l="จ่าย">{plus || adjust ? "" : `−${n} ${m.unit}`}</td>
+                        <td className="num out" data-l="จ่าย" style={voided ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{plus || adjust ? "" : `−${n} ${m.unit}`}</td>
                         <td className="act">
                           {m.type === "issue" && (
                             <DropdownMenu>

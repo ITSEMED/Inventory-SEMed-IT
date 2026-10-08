@@ -23,6 +23,7 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
       assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
       // อะไหล่ที่เบิกเข้าใบนี้ — ราคาต่อหน่วยเป็น snapshot ณ วันที่เบิก (ดู CONTEXT.md "Parts Cost")
       stockTransactions: {
+        where: { txnType: "issue" },
         select: { stockItemId: true, quantity: true, unitPrice: true, partWarrantyEnd: true, stockItem: { select: { name: true, unit: true } } },
         orderBy: { createdAt: "asc" },
       },

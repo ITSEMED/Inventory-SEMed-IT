@@ -72,7 +72,7 @@ const getCachedProcurementData = unstable_cache(
         : Promise.resolve([]),
       itemIds.length
         ? prisma.stockTransaction.findMany({
-            where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
+            where: { procurementRequestItemId: { in: itemIds }, txnType: "issue", issueType: "customer" },
             select: { procurementRequestItemId: true, recipientOrg: true },
           })
         : Promise.resolve([]),

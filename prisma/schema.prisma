@@ -149,6 +149,8 @@ enum StockTxnType {
   issue // เบิก (−)
   return // คืนเข้าคลัง (+)
   adjust // ปรับยอด (±)
+  issue_cancelled // รายการเบิกที่ถูกยกเลิกแล้ว — คงแถวไว้ในสมุด ไม่นับเป็นยอดเบิก (ดู src/lib/stock/cancel-issue.ts)
+  cancel // บรรทัดยกเลิกรายการเบิก คืนยอดเข้าคลัง (+)
 }
 
 enum StockIssueType {
