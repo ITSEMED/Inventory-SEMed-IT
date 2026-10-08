@@ -1,0 +1,1536 @@
+<meta charset="utf-8">
+<title>แผนที่ระบบ Inventory SEMed IT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์: คอลัมน์เดียวกว้าง 1240px · แถบนำทางเกาะบน · แต่ละหัวข้อ = แผนภาพ 1 ภาพ + ตารางข้อมูลใต้ภาพ (ธีม nx ของระบบ มืดเป็นหลัก) */
+:root {
+  color-scheme: dark;
+  --w: 255 255 255;
+  --bg: #060709; --surface: #0e0f12;
+  --text: #f4f5f7; --soft: #b9bec8; --muted: #8a8f99;
+  --ok: #34d399; --warn: #ffb340; --crit: #ff5d55; --info: #9ec1ff;
+  --inv: #f4f5f7; --inv-text: #0a0a0a;
+  --num-a: #ffffff; --num-b: #8a90a0;
+  --card-a: rgb(255 255 255 / 0.045); --card-b: rgb(255 255 255 / 0.012);
+  --top-hi: rgb(255 255 255 / 0.16);
+  --sh: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --line: rgb(var(--w) / 0.12); --line-hi: rgb(var(--w) / 0.24);
+  --sans: "Geist", "IBM Plex Sans Thai", system-ui, "Segoe UI", "Leelawadee UI", Tahoma, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --w: 15 20 30;
+    --bg: #f3f5f8; --surface: #ffffff;
+    --text: #0f1419; --soft: #394352; --muted: #566070;
+    --ok: #096848; --warn: #914d00; --crit: #b32d2d; --info: #1d5fd0;
+    --inv: #151a22; --inv-text: #ffffff;
+    --num-a: #0b0f16; --num-b: #657083;
+    --card-a: #ffffff; --card-b: #f7f9fc;
+    --top-hi: rgb(255 255 255 / 0.9);
+    --sh: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --w: 15 20 30;
+  --bg: #f3f5f8; --surface: #ffffff;
+  --text: #0f1419; --soft: #394352; --muted: #566070;
+  --ok: #096848; --warn: #914d00; --crit: #b32d2d; --info: #1d5fd0;
+  --inv: #151a22; --inv-text: #ffffff;
+  --num-a: #0b0f16; --num-b: #657083;
+  --card-a: #ffffff; --card-b: #f7f9fc;
+  --top-hi: rgb(255 255 255 / 0.9);
+  --sh: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.6; padding-inline: clamp(16px, 2.4vw, 40px); padding-block: 0 80px; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+a { color: var(--info); }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 3px; border-radius: 8px; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+code { padding: 1px 6px; border-radius: 6px; background: rgb(var(--w) / 0.07); overflow-wrap: anywhere; }
+.wrap { max-width: 2200px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(48px, 7vw, 84px); }
+
+/* แถบนำทาง */
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; margin-inline: calc(-1 * clamp(16px, 2.4vw, 40px)); padding: 10px clamp(16px, 2.4vw, 40px); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.nav ul { list-style: none; display: flex; gap: 6px; overflow-x: auto; max-width: 2200px; margin-inline: auto; scrollbar-width: none; }
+.nav a { display: block; white-space: nowrap; padding: 9px 15px; border-radius: 999px; border: 1px solid transparent; color: var(--soft); text-decoration: none; font-size: 13.5px; }
+.nav a:hover { background: rgb(var(--w) / 0.07); color: var(--text); border-color: var(--line); }
+
+/* หัวหน้า */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 28px; }
+.name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.meta { color: var(--muted); font-size: 13px; }
+.hero { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.k { color: var(--muted); font-size: 14px; letter-spacing: 0.06em; }
+.num { display: flex; align-items: baseline; justify-content: center; gap: 14px; line-height: 0.95; flex-wrap: wrap; }
+.num b { font-weight: 200; font-size: clamp(84px, 17vw, 176px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--num-a) 25%, var(--num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.num span { font-weight: 300; font-size: clamp(22px, 4vw, 38px); color: var(--muted); }
+.sub { color: var(--soft); font-size: clamp(15px, 2.1vw, 18px); max-width: 62ch; text-wrap: balance; }
+.sub b { font-weight: 500; color: var(--text); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); overflow: hidden; }
+.stat { padding: 20px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; }
+.stat b { display: block; font-weight: 300; font-size: 34px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat span { color: var(--muted); font-size: 13px; }
+
+/* หัวข้อ */
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.sh { display: grid; gap: 6px; max-width: 70ch; }
+.sh h2 { font-weight: 400; font-size: clamp(24px, 3.4vw, 34px); letter-spacing: -0.025em; line-height: 1.2; text-wrap: balance; }
+.sh p { color: var(--soft); }
+h3 { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; }
+.card { min-width: 0; padding: clamp(18px, 2.6vw, 28px); border-radius: 28px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--card-a), var(--card-b)); box-shadow: inset 0 1px 0 var(--top-hi), var(--sh); }
+.card > h3 { margin-bottom: 14px; }
+figure { margin: 0; }
+.scroll { overflow-x: auto; }
+figcaption { color: var(--muted); font-size: 13px; margin-top: 14px; max-width: 80ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+
+/* แผนภาพ SVG */
+svg.dg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.dg .bx { fill: var(--surface); stroke: var(--line-hi); stroke-width: 1; }
+.dg .grp { fill: rgb(var(--w) / 0.03); stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+.dg .hub { fill: var(--inv); stroke: none; }
+.dg .tx { fill: var(--text); font-size: 12.5px; }
+.dg .tb { fill: var(--text); font-size: 13px; font-weight: 500; }
+.dg .ti { fill: var(--inv-text); font-size: 14px; font-weight: 600; }
+.dg .mu { fill: var(--muted); font-size: 11px; }
+.dg .mm { fill: var(--soft); font-size: 10.5px; font-family: var(--mono); }
+.dg .ln { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.dg .lf { stroke: rgb(var(--w) / 0.22); stroke-width: 1; fill: none; }
+.dg .ah { fill: var(--muted); }
+.dg .gate { fill: rgb(var(--w) / 0.08); stroke: var(--line-hi); }
+.dg .s-ok { stroke: var(--ok); } .dg .s-warn { stroke: var(--warn); } .dg .s-crit { stroke: var(--crit); }
+
+/* ตาราง */
+.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 10px 14px; border-bottom: 1px solid var(--line-hi); white-space: nowrap; }
+.tbl td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.tbl th.n { text-align: right; }
+.tbl td b { font-weight: 500; }
+.tbl .d { color: var(--muted); font-size: 12.5px; display: block; }
+.list { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); overflow: hidden; }
+.list > .scroll > .tbl { min-width: 720px; }
+
+/* ป้ายสถานะ */
+.st { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--c, var(--ok)); white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.st.warn { --c: var(--warn); } .st.crit { --c: var(--crit); } .st.mute { --c: var(--muted); } .st.info { --c: var(--info); }
+
+/* ลำดับขั้น */
+.flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.flow { min-width: 0; padding: 20px 22px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 12px; align-content: start; }
+.flow h4 { margin: 0; font-size: 15px; font-weight: 500; }
+.flow h4 small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
+.steps { display: flex; flex-wrap: wrap; gap: 8px 4px; align-items: center; list-style: none; }
+.steps li { display: inline-flex; align-items: center; gap: 4px; }
+.steps li + li::before { content: "→"; color: var(--muted); padding-inline: 2px; }
+.steps span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-hi); background: rgb(var(--w) / 0.04); font-size: 13px; }
+.steps .end span { background: var(--inv); color: var(--inv-text); border-color: transparent; font-weight: 500; }
+.steps .bad span { border-color: color-mix(in srgb, var(--crit) 55%, transparent); color: var(--crit); }
+.steps .side span { border-style: dashed; color: var(--soft); }
+.flow p { color: var(--soft); font-size: 13.5px; }
+.flow p b { color: var(--text); font-weight: 500; }
+
+details { border-top: 1px solid var(--line); }
+details:first-of-type { border-top: 0; }
+summary { cursor: pointer; padding: 14px 22px; display: flex; gap: 14px; align-items: baseline; min-height: 48px; }
+summary:hover { background: rgb(var(--w) / 0.045); }
+summary b { font-weight: 500; flex: 1; min-width: 0; }
+summary i { font-style: normal; font-family: var(--mono); font-size: 13px; color: var(--soft); }
+details > div { padding: 0 22px 18px; color: var(--soft); font-size: 13.5px; display: grid; gap: 8px; }
+details .mono { color: var(--text); line-height: 1.9; overflow-wrap: anywhere; }
+
+pre.mermaid { margin: 0; padding: 0; background: none; color: var(--text); font-family: var(--sans); font-size: 13px; white-space: pre; min-width: 640px; text-align: center; }
+.mm-wide pre.mermaid { min-width: 1100px; }
+/* ผังรวม + แถบซูม */
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.btn, .bar select, .bar input { font: inherit; font-size: 13.5px; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line-hi); background: rgb(var(--w) / 0.04); color: var(--text); }
+.btn { cursor: pointer; }
+.btn:hover { background: rgb(var(--w) / 0.1); }
+.bar input { min-width: 0; width: 220px; flex: 1 1 180px; max-width: 320px; }
+.bar select { max-width: 100%; background-color: var(--surface); }
+.bar select option, .bar select optgroup { background-color: var(--surface); color: var(--text); }
+.bar .sp { flex: 1; }
+.zbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.zbar span { color: var(--muted); font-size: 13px; font-family: var(--mono); min-width: 52px; text-align: center; }
+.sysmap { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.sysmap svg { display: block; width: 100%; height: min(84vh, 1100px); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--sans); }
+.sysmap.full { position: fixed; inset: 0; z-index: 20; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top, 0px); }
+.sysmap.full svg { flex: 1; height: auto; min-height: 0; touch-action: none; }
+.sysmap-info { padding: 12px 18px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13.5px; min-height: 48px; overflow-wrap: anywhere; }
+.sysmap-info b { color: var(--text); font-weight: 500; }
+.sysmap .cl { fill: rgb(var(--w) / 0.03); stroke: var(--line-hi); stroke-width: 1.5; }
+.sysmap .c { cursor: zoom-in; }
+.sysmap .ct { fill: var(--text); font-size: 24px; font-weight: 500; }
+.sysmap .cc { fill: var(--muted); font-size: 15px; }
+.sysmap .n { cursor: pointer; }
+.sysmap .n rect { fill: var(--surface); stroke: var(--line-hi); stroke-width: 1; }
+.sysmap .n text { fill: var(--text); font-size: 11px; font-family: var(--mono); }
+.sysmap .n.hub rect { fill: var(--inv); stroke: none; }
+.sysmap .n.hub text { fill: var(--inv-text); font-weight: 500; }
+.sysmap .xo rect { fill: rgb(var(--w) / 0.08); stroke: var(--line-hi); stroke-width: 1.5; }
+.sysmap .xo text { fill: var(--text); font-size: 17px; font-family: var(--sans); font-weight: 500; }
+.sysmap .e { fill: none; stroke: var(--muted); stroke-width: 1; opacity: 0.38; }
+.sysmap .e.x { stroke-dasharray: 7 6; stroke-width: 1.6; opacity: 0.5; }
+.sysmap .sel .e { opacity: 0.05; }
+.sysmap .sel .n, .sysmap .sel .c { opacity: 0.28; }
+.sysmap .sel .e.on { opacity: 1; stroke: var(--info); stroke-width: 2.4; }
+.sysmap .sel .n.on, .sysmap .sel .c.on { opacity: 1; }
+.sysmap .sel .n.pick rect { stroke: var(--info); stroke-width: 3; }
+.note { color: var(--muted); font-size: 13px; }
+.bul { list-style: none; display: grid; gap: 10px; }
+.bul li { padding-left: 18px; position: relative; color: var(--soft); }
+.bul li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.bul b { color: var(--text); font-weight: 500; }
+.foot { text-align: center; color: var(--muted); font-size: 13px; }
+</style>
+
+<nav class="nav" aria-label="หัวข้อ">
+  <ul>
+    <li><a href="#overview">ภาพรวม</a></li>
+    <li><a href="#progress">ทำไปแค่ไหน</a></li>
+    <li><a href="#map">ผังรวมทั้งระบบ</a></li>
+    <li><a href="#sitemap">ผังเว็บ</a></li>
+    <li><a href="#arch">สถาปัตยกรรม</a></li>
+    <li><a href="#dfd">DFD</a></li>
+    <li><a href="#data">กลุ่มข้อมูล</a></li>
+    <li><a href="#erd">ER Diagram</a></li>
+    <li><a href="#lifecycle">วงจรอุปกรณ์</a></li>
+    <li><a href="#flows">ลำดับงาน</a></li>
+    <li><a href="#chains">งานข้ามโมดูล</a></li>
+    <li><a href="#flowchart">Flowchart</a></li>
+    <li><a href="#sequence">Sequence</a></li>
+    <li><a href="#alerts">แจ้งเตือน</a></li>
+    <li><a href="#integrate">จุดเชื่อมต่อ</a></li>
+    <li><a href="#gaps">ที่ยังไม่ได้ตรวจ</a></li>
+  </ul>
+</nav>
+
+<div class="wrap">
+
+<header id="overview" style="display:grid;gap:clamp(36px,6vw,64px)">
+  <div class="top">
+    <div class="name">แผนที่ระบบ Inventory SEMed IT</div>
+    <div class="meta">อ่านจากโค้ด ณ 8 ต.ค. 2569 · commit <span class="mono">a324cee9</span> · เอกสารภายใน</div>
+  </div>
+  <div class="hero">
+    <div class="k">จากไฟล์ Excel FM-IT-18 จำนวน 15 ชีต</div>
+    <div class="num"><b>171</b><span>ตารางข้อมูล</span></div>
+    <p class="sub">ระบบเริ่มจากทะเบียนอุปกรณ์ แล้วขยายเป็น <b>24 กลุ่มข้อมูล</b> ครอบคลุมงานบริการ ซ่อมบำรุง คลัง เครือข่าย งบประมาณ และตัวชี้วัด โดยมีตาราง <b>Asset</b> เป็นศูนย์กลาง</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>210</b><span>หน้าเว็บ (185 หลังล็อกอิน + 25 สาธารณะ)</span></div>
+    <div class="stat"><b>103</b><span>ไฟล์ Server Action</span></div>
+    <div class="stat"><b>37</b><span>Route Handler (32 ใต้ /api + 5)</span></div>
+    <div class="stat"><b>78</b><span>enum ใน schema</span></div>
+    <div class="stat"><b>40</b><span>รายการในเมนู 9 กลุ่ม</span></div>
+    <div class="stat"><b>19</b><span>โมดูลสิทธิ์ × ดู/เพิ่ม/แก้/ลบ</span></div>
+    <div class="stat"><b>41</b><span>หมวดแจ้งเตือน</span></div>
+    <div class="stat"><b>12</b><span>บริการภายนอกที่ระบบเรียกออก</span></div>
+  </div>
+</header>
+
+<section id="progress">
+  <div class="sh">
+    <h2>ทำไปแค่ไหนแล้ว</h2>
+    <p>แบ่งตามกลุ่มเมนูของระบบ จำนวนหน้าและตารางนับจากโค้ด ส่วนสถานะธีม nx มาจากบันทึก handoff ใน CLAUDE.md ไม่ได้ตรวจทีละหน้า</p>
+  </div>
+  <div class="list"><div class="scroll">
+    <table class="tbl" id="tbl-groups">
+      <thead><tr><th>กลุ่มเมนู</th><th>มีอะไรบ้าง</th><th class="n">หน้า</th><th class="n">ตาราง</th><th>ธีม nx</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div></div>
+  <div class="two">
+    <div class="card">
+      <h3>ที่ยังค้างตามบันทึก</h3>
+      <ul class="bul">
+        <li><b>คลัง &amp; เบิก-ยืม</b> เหลือ <code>/movements</code> หน้าต่าง "จ่าย / จัดการ" และหน้าพิมพ์ของคำขอเบิก</li>
+        <li><b>NAS</b> ยังไม่มีบันทึกเหตุการณ์และการพยากรณ์วันที่พื้นที่เต็ม</li>
+        <li><b>API สำหรับเว็บอื่น</b> มีแค่ 3 ชุดข้อมูล อ่านได้อย่างเดียว</li>
+        <li><b>M365</b> โค้ดเชื่อม Graph ครบ แต่ยังไม่เคยทดสอบกับ tenant จริง (ตามบันทึก)</li>
+        <li><b>Web push</b> รอตั้งค่า <code>VAPID_*</code> บน Vercel</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>ของที่ไม่ตรงกับโค้ดแล้ว</h3>
+      <ul class="bul">
+        <li><code>DATABASE_SCHEMA.md</code> อธิบาย 17 ตาราง ขณะที่ schema จริงมี 171</li>
+        <li>คอมเมนต์ใน <code>sidebar.tsx</code> เขียนว่า 29 ลิงก์ ของจริงมี 40</li>
+        <li>ADR เลข 0015 ถูกใช้ซ้ำ 2 ไฟล์</li>
+        <li>สถานะ <code>approved</code> <code>ordered</code> <code>received</code> ของคำขอเบิกยังอยู่ใน enum แต่ไม่มีทางเขียนได้แล้ว</li>
+        <li><code>@anthropic-ai/sdk</code> อยู่ใน package.json แต่ไม่มีไฟล์ไหนเรียกใช้</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="map">
+  <div class="sh">
+    <h2>ผังรวมทั้งระบบ</h2>
+    <p>ตารางทั้ง 171 ตัวใน 24 กลุ่ม กับ foreign key ทุกเส้น และผู้เรียกกับบริการภายนอก 9 ฝ่าย อยู่ในผังเดียว กดที่ตารางเพื่อดูเฉพาะเส้นของมัน กดที่ชื่อกลุ่มเพื่อซูมเข้า</p>
+  </div>
+  <div class="sysmap" id="sysmap">
+    <div class="bar">
+      <input id="sysmap-q" type="search" list="sysmap-names" placeholder="ค้นชื่อตาราง เช่น RepairTicket" aria-label="ค้นชื่อตาราง">
+      <datalist id="sysmap-names"></datalist>
+      <select id="sysmap-dom" aria-label="ไปที่กลุ่ม"><option value="">ไปที่กลุ่ม…</option></select>
+      <span class="sp"></span>
+      <button class="btn" id="sysmap-out" type="button" aria-label="ซูมออก">−</button>
+      <button class="btn" id="sysmap-in" type="button" aria-label="ซูมเข้า">+</button>
+      <button class="btn" id="sysmap-fit" type="button">ดูทั้งผัง</button>
+      <button class="btn" id="sysmap-full" type="button">ขยายเต็มหน้า</button>
+    </div>
+    <svg id="sysmap-svg" role="img" aria-label="ผังรวมของตาราง 171 ตัวใน 24 กลุ่ม เชื่อมกันด้วย foreign key โดยมี Asset Employee Department Site Vendor และ RepairTicket เป็นตารางที่ถูกอ้างถึงมากที่สุด">
+      <g id="sysmap-g"></g>
+    </svg>
+    <div class="sysmap-info" id="sysmap-info" aria-live="polite">ลากเพื่อเลื่อน · ปุ่ม + − หรือ Ctrl + ล้อเมาส์เพื่อซูม · เส้นทึบ = foreign key · เส้นประ = ข้อมูลเข้าออกนอกระบบ · กล่องทึบ = ตารางที่ถูกอ้างถึงมากที่สุด</div>
+  </div>
+</section>
+
+<section id="sitemap">
+  <div class="sh">
+    <h2>ผังเว็บ</h2>
+    <p>เมนู 9 กลุ่ม 40 รายการ ตามที่ประกาศใน <code>sidebar.tsx</code> กับหน้าสาธารณะที่ไม่ต้องล็อกอิน</p>
+  </div>
+  <figure class="card mm-wide"><div class="scroll">
+<pre class="mermaid">
+mindmap
+  root((Inventory SEMed IT))
+    ภาพรวม
+      Dashboard
+      งานประจำวัน
+      ปฏิทินงาน
+      การแจ้งเตือน
+      ผู้ช่วย AI
+    Service Desk
+      ภาพรวมงานบริการ
+      คำร้องแจ้งปัญหา
+      คำร้อง HIS
+      คำร้อง CRM
+      กระดานมอบหมายงาน
+      งานสั่งทำกราฟิก
+      ขอและยกเลิกสิทธิ์
+      คลังความรู้
+    ซ่อมบำรุง
+      งานซ่อมและเคลม
+      อุปกรณ์ชำรุด
+      เหตุขัดข้องของระบบ
+      RCA และ CAPA
+      ช่างเข้าซ่อมบำรุง
+      แผน PM
+    ทะเบียนอุปกรณ์
+      อุปกรณ์ 14 หมวด
+      ลิขสิทธิ์ซอฟต์แวร์
+      อุปกรณ์ตามห้อง
+      ตรวจนับประจำปี
+      Agent เก็บข้อมูลเครื่อง
+    คลังและเบิกยืม
+      คำขอเบิกอุปกรณ์
+      คลังสิ้นเปลือง
+      ประวัติเบิกจ่าย
+      ยืมคืนอุปกรณ์
+    เครือข่ายและผัง
+      IPAM
+      Rack และ Port
+      NAS
+      ผัง 3 มิติ
+      เบอร์โทรภายใน
+    งบประมาณและจัดซื้อ
+      งบประมาณ IT
+      ผู้ให้บริการและสัญญา
+      ไอเดียปรับปรุง
+    เครื่องมือ IT
+      เปรียบเทียบราคา
+      คำนวณ RAID
+      คำนวณพื้นที่ Backup
+    รายงาน
+      ตัวชี้วัด KPI
+      ศูนย์รายงาน 17 หน้า
+    หน้าสาธารณะ
+      ศูนย์บริการ service
+      ฟอร์ม 6 แบบ
+      ติดตามสถานะ
+      อนุมัติสิทธิ์ผ่านลิงก์
+      บทความ KB ผ่าน QR
+      ประวัติ PM ผ่าน QR
+</pre>
+  </div><figcaption>กลุ่มสุดท้ายอยู่นอกเมนู เปิดได้โดยไม่ล็อกอินตาม allowlist ใน <code>src/proxy.ts</code> · ตั้งค่าและระบบอีก 29 หน้าเข้าจากเมนูโปรไฟล์</figcaption></figure>
+</section>
+
+<section id="arch">
+  <div class="sh">
+    <h2>สถาปัตยกรรม</h2>
+    <p>ทุกคำขอผ่านด่านเดียวคือ <code>src/proxy.ts</code> ผู้เรียก 7 แบบยืนยันตัวตนต่างกัน และแอปเป็นตัวเดียวที่แตะฐานข้อมูล</p>
+  </div>
+  <figure class="card">
+    <div class="scroll">
+    <svg class="dg" style="min-width:880px" viewBox="0 0 1100 500" role="img" aria-label="ผู้เรียก 7 แบบเข้าทาง proxy.ts ไปยังหน้าเว็บ Server Actions และ Route Handlers ซึ่งใช้ Prisma ต่อ Supabase Postgres และเรียกบริการภายนอก 6 กลุ่ม">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+      <text class="mu" x="20" y="30">ผู้เรียก</text>
+      <g>
+        <rect class="bx" x="20" y="50" width="220" height="44" rx="12"/><text class="tx" x="34" y="77">เจ้าหน้าที่ IT (เบราว์เซอร์)</text>
+        <rect class="bx" x="20" y="106" width="220" height="44" rx="12"/><text class="tx" x="34" y="133">พนักงาน · ฟอร์มสาธารณะ / QR</text>
+        <rect class="bx" x="20" y="162" width="220" height="44" rx="12"/><text class="tx" x="34" y="189">ผู้อนุมัติ · ลิงก์ / LINE</text>
+        <rect class="bx" x="20" y="218" width="220" height="44" rx="12"/><text class="tx" x="34" y="245">Agent บนเครื่อง PC</text>
+        <rect class="bx" x="20" y="274" width="220" height="44" rx="12"/><text class="tx" x="34" y="301">ตัวส่งข้อมูล NAS (ในวง LAN)</text>
+        <rect class="bx" x="20" y="330" width="220" height="44" rx="12"/><text class="tx" x="34" y="357">Vercel Cron 2 ตัว</text>
+        <rect class="bx" x="20" y="386" width="220" height="44" rx="12"/><text class="tx" x="34" y="413">เว็บอื่น</text>
+      </g>
+      <g>
+        <line class="ln" x1="240" y1="72" x2="360" y2="72" marker-end="url(#a1)"/><text class="mm" x="300" y="65" text-anchor="middle">cookie</text>
+        <line class="ln" x1="240" y1="128" x2="360" y2="128" marker-end="url(#a1)"/><text class="mm" x="300" y="121" text-anchor="middle">ไม่ล็อกอิน</text>
+        <line class="ln" x1="240" y1="184" x2="360" y2="184" marker-end="url(#a1)"/><text class="mm" x="300" y="177" text-anchor="middle">token ใน URL</text>
+        <line class="ln" x1="240" y1="240" x2="360" y2="240" marker-end="url(#a1)"/><text class="mm" x="300" y="233" text-anchor="middle">Bearer รายเครื่อง</text>
+        <line class="ln" x1="240" y1="296" x2="360" y2="296" marker-end="url(#a1)"/><text class="mm" x="300" y="289" text-anchor="middle">Bearer ราย NAS</text>
+        <line class="ln" x1="240" y1="352" x2="360" y2="352" marker-end="url(#a1)"/><text class="mm" x="300" y="345" text-anchor="middle">CRON_SECRET</text>
+        <line class="ln" x1="240" y1="408" x2="360" y2="408" marker-end="url(#a1)"/><text class="mm" x="300" y="401" text-anchor="middle">คีย์ sxk_</text>
+      </g>
+      <rect class="grp" x="350" y="30" width="350" height="420" rx="20"/>
+      <text class="mu" x="366" y="468">Next.js 16 บน Vercel (hnd1)</text>
+      <rect class="gate" x="362" y="50" width="44" height="380" rx="12"/>
+      <text class="tb" transform="translate(389 240) rotate(-90)" text-anchor="middle">proxy.ts · ด่านตรวจ</text>
+      <rect class="bx" x="426" y="56" width="260" height="50" rx="12"/><text class="tb" x="442" y="86">Prisma ORM</text><text class="mu" x="670" y="86" text-anchor="end">171 ตาราง</text>
+      <rect class="bx" x="426" y="126" width="260" height="70" rx="12"/><text class="tb" x="442" y="155">หน้าเว็บ</text><text class="mu" x="442" y="176">210 หน้า · Server Components</text>
+      <rect class="bx" x="426" y="216" width="260" height="70" rx="12"/><text class="tb" x="442" y="245">Server Actions</text><text class="mu" x="442" y="266">103 ไฟล์ · requireCap + logAudit</text>
+      <rect class="bx" x="426" y="306" width="260" height="70" rx="12"/><text class="tb" x="442" y="335">Route Handlers</text><text class="mu" x="442" y="356">ฟอร์มสาธารณะ · รับข้อมูล · PDF · cron</text>
+      <text class="mu" x="426" y="410">แคช: unstable_cache + tag</text>
+      <rect class="grp" x="800" y="30" width="284" height="160" rx="20"/>
+      <text class="mu" x="816" y="52">Supabase</text>
+      <rect class="bx" x="812" y="64" width="125" height="50" rx="12"/><text class="tx" x="874" y="94" text-anchor="middle">Postgres</text>
+      <rect class="bx" x="947" y="64" width="125" height="50" rx="12"/><text class="tx" x="1009" y="94" text-anchor="middle">Auth</text>
+      <rect class="bx" x="812" y="124" width="125" height="50" rx="12"/><text class="tx" x="874" y="154" text-anchor="middle">Storage</text>
+      <rect class="bx" x="947" y="124" width="125" height="50" rx="12"/><text class="tx" x="1009" y="154" text-anchor="middle">Realtime</text>
+      <line class="ln" x1="686" y1="81" x2="812" y2="81" marker-end="url(#a1)"/><text class="mm" x="750" y="74" text-anchor="middle">SQL</text>
+      <line class="ln" x1="686" y1="150" x2="800" y2="150" marker-end="url(#a1)"/><text class="mm" x="745" y="143" text-anchor="middle">session · ไฟล์</text>
+      <text class="mu" x="800" y="222">บริการที่ระบบเรียกออก</text>
+      <rect class="bx" x="800" y="232" width="284" height="34" rx="10"/><text class="tx" x="814" y="254">Discord · Telegram</text>
+      <rect class="bx" x="800" y="274" width="284" height="34" rx="10"/><text class="tx" x="814" y="296">LINE Messaging</text>
+      <rect class="bx" x="800" y="316" width="284" height="34" rx="10"/><text class="tx" x="814" y="338">Microsoft Graph (M365)</text>
+      <rect class="bx" x="800" y="358" width="284" height="34" rx="10"/><text class="tx" x="814" y="380">Google Gemini</text>
+      <rect class="bx" x="800" y="400" width="284" height="34" rx="10"/><text class="tx" x="814" y="422">Web Push</text>
+      <rect class="bx" x="800" y="442" width="284" height="34" rx="10"/><text class="tx" x="814" y="464">S3 สำรอง · Google Maps</text>
+      <path class="ln" d="M700 341 H760"/>
+      <path class="ln" d="M760 249 V459"/>
+      <line class="ln" x1="760" y1="249" x2="800" y2="249" marker-end="url(#a1)"/>
+      <line class="ln" x1="760" y1="291" x2="800" y2="291" marker-end="url(#a1)"/>
+      <line class="ln" x1="760" y1="333" x2="800" y2="333" marker-end="url(#a1)"/>
+      <line class="ln" x1="760" y1="375" x2="800" y2="375" marker-end="url(#a1)"/>
+      <line class="ln" x1="760" y1="417" x2="800" y2="417" marker-end="url(#a1)"/>
+      <line class="ln" x1="760" y1="459" x2="800" y2="459" marker-end="url(#a1)"/>
+    </svg>
+    </div>
+    <figcaption>ไม่มีระบบอื่นต่อฐานข้อมูลตรง ทุกทางเข้าต้องผ่านแอป · ระบบไม่ส่งอีเมลเอง อีเมลเดียวที่มีคืออีเมลรีเซ็ตรหัสของ Supabase Auth · งานยิงออกจาก Route Handler ห่อด้วย <code>after()</code></figcaption>
+  </figure>
+</section>
+
+<section id="dfd">
+  <div class="sh">
+    <h2>Data Flow Diagram</h2>
+    <p>ระดับ 0 แสดงระบบเป็นกล่องเดียวกับผู้ที่แลกเปลี่ยนข้อมูลด้วย ระดับ 1 แตกเป็น 8 กระบวนการกับที่เก็บข้อมูล 8 แหล่ง</p>
+  </div>
+  <figure class="card mm-wide"><h3>ระดับ 0 · Context Diagram</h3><div class="scroll">
+<pre class="mermaid">
+flowchart LR
+  emp["พนักงาน"]
+  staff["เจ้าหน้าที่ IT"]
+  appr["ผู้อนุมัติ"]
+  agent["Agent บนเครื่อง PC"]
+  nas["NAS"]
+  ext["เว็บอื่น"]
+  sys(("ระบบ Inventory SEMed IT"))
+  chat["Discord / Telegram / LINE"]
+  m365["Microsoft 365"]
+  ai["Google Gemini"]
+  emp -- "คำร้อง คำขอเบิก ขอยืม ขอสิทธิ์ ไอเดีย" --> sys
+  sys -- "เลขติดตาม สถานะ ใบรับแจ้ง" --> emp
+  staff -- "ทะเบียน งานซ่อม สต็อก งบ ตั้งค่า" --> sys
+  sys -- "กระดานงาน รายงาน KPI เอกสารพิมพ์" --> staff
+  appr -- "ผลอนุมัติ" --> sys
+  sys -- "คำขอให้อนุมัติ" --> appr
+  agent -- "สเปก ซอฟต์แวร์ สัญญาณชีพ" --> sys
+  sys -- "สคริปต์รุ่นใหม่ คำสั่งสแกน" --> agent
+  nas -- "สถานะดิสก์และพื้นที่" --> sys
+  ext -- "คำขออ่านข้อมูลพร้อมคีย์" --> sys
+  sys -- "พนักงาน แผนก สาขา" --> ext
+  sys -- "ข้อความแจ้งเตือน" --> chat
+  chat -- "ปุ่มอนุมัติจาก LINE" --> sys
+  sys -- "สร้างบัญชี ผูกลิขสิทธิ์" --> m365
+  m365 -- "รายการบัญชีและลิขสิทธิ์" --> sys
+  sys -- "คำถาม" --> ai
+  ai -- "คำตอบ ร่างบทความ" --> sys
+</pre>
+  </div></figure>
+  <figure class="card mm-wide"><h3>ระดับ 1</h3><div class="scroll">
+<pre class="mermaid">
+flowchart TB
+  emp["พนักงาน"]
+  staff["เจ้าหน้าที่ IT"]
+  appr["ผู้อนุมัติ"]
+  agent["Agent / NAS"]
+  out["Discord / Telegram / LINE"]
+  m365["Microsoft 365"]
+
+  p1(["1 รับคำร้อง"])
+  p2(["2 ซ่อมและบำรุงรักษา"])
+  p3(["3 จัดการทะเบียนอุปกรณ์"])
+  p4(["4 คลัง เบิก ยืม"])
+  p5(["5 อนุมัติสิทธิ์"])
+  p6(["6 เก็บข้อมูลเครื่อง"])
+  p7(["7 แจ้งเตือน"])
+  p8(["8 KPI และรายงาน"])
+
+  d1[("D1 คำร้อง")]
+  d2[("D2 ใบซ่อม PM เหตุขัดข้อง")]
+  d3[("D3 อุปกรณ์และประวัติ")]
+  d4[("D4 สต็อกและใบเบิกยืม")]
+  d5[("D5 ใบขอสิทธิ์")]
+  d6[("D6 ข้อมูลเครื่องและ NAS")]
+  d7[("D7 ค่า KPI")]
+  d8[("D8 Audit Log")]
+
+  emp -- "ฟอร์มแจ้งปัญหา" --> p1
+  p1 -- "คำร้องใหม่" --> d1
+  p1 -- "เลขติดตาม" --> emp
+  d1 -- "คำร้องที่ต้องซ่อม" --> p2
+  staff -- "ผลซ่อม ผล PM" --> p2
+  p2 -- "ใบซ่อม ผลตรวจ" --> d2
+  p2 -- "เปลี่ยนสถานะ" --> d3
+  p2 -- "ตัดอะไหล่" --> d4
+  staff -- "เพิ่ม แก้ จ่าย คืน" --> p3
+  p3 -- "อุปกรณ์ ประวัติเคลื่อนย้าย" --> d3
+  emp -- "คำขอเบิก ขอยืม" --> p4
+  p4 -- "ใบเบิก ใบยืม รายการสต็อก" --> d4
+  p4 -- "ของที่กลายเป็นอุปกรณ์" --> d3
+  emp -- "ฟอร์มขอสิทธิ์" --> p5
+  appr -- "อนุมัติ ไม่อนุมัติ" --> p5
+  p5 -- "ใบและขั้นอนุมัติ" --> d5
+  p5 -- "สร้างบัญชี" --> m365
+  agent -- "ผลสแกน สถานะ" --> p6
+  p6 -- "สเปก ซอฟต์แวร์ ดิสก์" --> d6
+  p6 -- "รายการชิ้นส่วน" --> d3
+  d3 -- "วันหมดประกัน" --> p7
+  d4 -- "ของต่ำกว่าจุดสั่ง" --> p7
+  d6 -- "เครื่องผิดปกติ" --> p7
+  p7 -- "สรุปรายวัน" --> out
+  p7 -- "กระดิ่งและงานประจำวัน" --> staff
+  d1 -- "เวลาตอบรับและแก้เสร็จ" --> p8
+  d2 -- "เวลาเริ่มดำเนินการ" --> p8
+  p8 -- "ค่าที่ล็อกแล้ว" --> d7
+  p8 -- "รายงาน PDF Excel" --> staff
+  p1 -. "ทุกการเขียน" .-> d8
+  p2 -.-> d8
+  p3 -.-> d8
+  p4 -.-> d8
+  p5 -.-> d8
+</pre>
+  </div><figcaption>กล่องมน = กระบวนการ · ทรงกระบอก = ที่เก็บข้อมูล · เส้นประ = บันทึก Audit Log ซึ่งทุก mutation เขียนผ่าน <code>logAudit</code></figcaption></figure>
+</section>
+
+<section id="data">
+  <div class="sh">
+    <h2>กลุ่มข้อมูล</h2>
+    <p>Asset เป็นศูนย์กลาง 14 กลุ่มอ้างถึงมันโดยตรง กลุ่มที่ไม่อ้างเลยคือ KPI คลังความรู้ ขอสิทธิ์ และเปรียบเทียบราคา</p>
+  </div>
+  <figure class="card">
+    <div class="scroll">
+    <svg class="dg" style="min-width:900px" viewBox="0 0 1100 500" role="img" aria-label="ตาราง Asset อยู่ตรงกลาง มีเส้นเชื่อมไปยัง 14 กลุ่มข้อมูลที่อ้างถึง และตารางหลัก 4 ตัวคือ Employee Department Site Vendor">
+      <g id="hub-lines"></g>
+      <rect class="hub" x="460" y="220" width="180" height="60" rx="16"/>
+      <text class="ti" x="550" y="246" text-anchor="middle">Asset</text>
+      <text x="550" y="265" text-anchor="middle" style="fill:var(--inv-text);font-size:11.5px;opacity:.7">ทะเบียนอุปกรณ์ · 20 ตาราง</text>
+      <rect class="bx" x="40" y="200" width="170" height="40" rx="12"/><text class="tb" x="56" y="225">Employee</text><text class="mu" x="196" y="225" text-anchor="end">ผู้ถือ</text>
+      <rect class="bx" x="40" y="260" width="170" height="40" rx="12"/><text class="tb" x="56" y="285">Department</text><text class="mu" x="196" y="285" text-anchor="end">แผนก</text>
+      <rect class="bx" x="890" y="200" width="170" height="40" rx="12"/><text class="tb" x="906" y="225">Site</text><text class="mu" x="1046" y="225" text-anchor="end">สาขา</text>
+      <rect class="bx" x="890" y="260" width="170" height="40" rx="12"/><text class="tb" x="906" y="285">Vendor</text><text class="mu" x="1046" y="285" text-anchor="end">ร้าน</text>
+      <line class="ln" x1="460" y1="240" x2="210" y2="220"/><line class="ln" x1="460" y1="260" x2="210" y2="280"/>
+      <line class="ln" x1="640" y1="240" x2="890" y2="220"/><line class="ln" x1="640" y1="260" x2="890" y2="280"/>
+      <g id="hub-nodes"></g>
+    </svg>
+    </div>
+    <figcaption>เส้นแต่ละเส้นคือ foreign key ที่ชี้เข้า Asset · Employee Department Site Vendor เป็นตารางหลักที่กลุ่มอื่นเกือบทั้งหมดอ้างถึงเช่นกัน · ผู้กระทำ (เช่น <code>createdByEmail</code>) เก็บเป็นอีเมล ไม่ใช่ foreign key</figcaption>
+  </figure>
+  <div class="list" id="domains"></div>
+</section>
+
+<section id="erd">
+  <div class="sh">
+    <h2>ER Diagram</h2>
+    <p>6 ภาพตามกลุ่มงาน ป้ายบนเส้นคือชื่อคอลัมน์ foreign key จริงจาก <code>prisma/schema.prisma</code> ไม่แสดงคอลัมน์อื่น</p>
+  </div>
+  <figure class="card mm-wide"><h3>1 · แกนกลาง: ข้อมูลหลักและทะเบียนอุปกรณ์</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  Site ||--o{ BranchLocation : "branchId"
+  Site |o--o{ Department : "siteId"
+  Employee |o--o{ Department : "headEmployeeId"
+  Department |o--o{ Employee : "departmentId"
+  Employee |o--o{ AppUser : "employeeId"
+  Vendor ||--o{ VendorContact : "vendorId"
+  AssetCategory ||--o{ Asset : "categoryId"
+  AssetCategory ||--o{ CategoryFieldDef : "categoryId"
+  Site |o--o{ Asset : "siteId"
+  Department |o--o{ Asset : "departmentId"
+  Employee |o--o{ Asset : "assignedTo"
+  Vendor |o--o{ Asset : "vendorId"
+  FloorRoom |o--o{ Asset : "floorRoomId"
+  Asset |o--o{ Asset : "parentAssetId"
+  Asset ||--o| AssetComputerSpec : "assetId"
+  Asset ||--o| AssetUpsDetail : "assetId"
+  Asset ||--o| AssetMobileDetail : "assetId"
+  Asset ||--o| AssetNetworkDetail : "assetId"
+  Asset ||--o| AssetPhoneDetail : "assetId"
+  Asset ||--o| AssetTvDetail : "assetId"
+  Asset ||--o| AssetPrinterDetail : "assetId"
+  Asset ||--o{ AssetComponent : "assetId"
+  Asset ||--o{ AssetAttachment : "assetId"
+  Asset ||--o{ AssetProblemNote : "assetId"
+  Asset ||--o{ AssetDisposal : "assetId"
+  Asset ||--o{ AssetInspection : "assetId"
+  Employee |o--o{ AssetInspection : "inspectedBy"
+  Asset ||--o{ AssetMovement : "assetId"
+  Employee |o--o{ AssetMovement : "fromEmployeeId toEmployeeId performedBy"
+  Department |o--o{ AssetMovement : "fromDepartmentId toDepartmentId"
+  AssetMovement ||--o{ MovementAttachment : "movementId"
+  Asset |o--o{ Sim : "assetId"
+  Employee |o--o{ Sim : "holderEmployeeId"
+</pre>
+  </div></figure>
+  <figure class="card mm-wide"><h3>2 · คำร้อง ใบซ่อม PM เหตุขัดข้อง RCA</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  RequestStream ||--o{ RepairRequest : "streamId"
+  Department |o--o{ RepairRequest : "departmentId"
+  RepairRequest ||--o{ RepairRequestPause : "requestId"
+  RepairTicket |o--o{ RepairRequest : "convertedTicketId"
+  RepairRequest |o--o{ RepairComment : "repairRequestId"
+  RepairTicket |o--o{ RepairComment : "repairTicketId"
+  Asset ||--o{ RepairTicket : "assetId"
+  Vendor |o--o{ RepairTicket : "vendorId"
+  AssetComponent |o--o{ RepairTicket : "assetComponentId"
+  Employee |o--o{ RepairTicket : "approvedBy handedOverByEmployeeId"
+  RepairTicket ||--o{ RepairAttachment : "repairTicketId"
+  RepairTicket |o--o{ UpsBatteryReplacement : "repairTicketId"
+  RepairTicket |o--o{ PrinterTonerReplacement : "repairTicketId"
+  Asset ||--o{ UpsBatteryReplacement : "assetId"
+  Asset ||--o{ PrinterTonerReplacement : "assetId"
+  Asset ||--o{ MaintenanceVisit : "assetId"
+  Vendor |o--o{ MaintenanceVisit : "vendorId"
+  MaintenanceVisit ||--o{ MaintenanceVisitRound : "visitId"
+  MaintenanceVisit ||--o{ MaintenancePart : "visitId"
+  MaintenanceVisit ||--o{ MaintenanceSigner : "visitId"
+  PmBatch |o--o{ PmSchedule : "batchId"
+  PmChecklistTemplate |o--o{ PmSchedule : "templateId"
+  PmChecklistTemplate ||--o{ PmChecklistTemplateItem : "templateId"
+  Asset |o--o{ PmSchedule : "assetId"
+  Employee |o--o{ PmSchedule : "assignedToId"
+  PmSchedule ||--o{ PmChecklistItem : "scheduleId"
+  PmChecklistItem ||--o{ PmChecklistItemEvent : "itemId"
+  RepairTicket |o--o{ PmChecklistItem : "repairTicketId"
+  RepairRequest |o--o{ SystemIncident : "repairRequestId"
+  RepairTicket |o--o{ SystemIncident : "repairTicketId"
+  Vendor |o--o{ SystemIncident : "vendorId"
+  SystemIncident |o--o{ RcaCase : "incidentId"
+  RepairRequest |o--o{ RcaCase : "repairRequestId"
+  RepairTicket |o--o{ RcaCase : "repairTicketId"
+  Asset |o--o{ RcaCase : "assetId"
+  RcaCase |o--o{ RcaCase : "parentCaseId"
+  RcaCase ||--o{ CapaAction : "rcaCaseId"
+  RcaCase |o--o{ FmeaItem : "rcaCaseId"
+  CapaAction ||--o{ CapaAttachment : "capaActionId"
+</pre>
+  </div></figure>
+  <figure class="card mm-wide"><h3>3 · คลัง เบิก ยืม ตรวจนับ</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  AssetCategory |o--o{ StockItem : "categoryId"
+  Site |o--o{ StockItem : "siteId"
+  StockItem ||--o{ StockTransaction : "stockItemId"
+  Employee |o--o{ StockTransaction : "employeeId performedBy approvedBy"
+  Department |o--o{ StockTransaction : "departmentId"
+  Asset |o--o{ StockTransaction : "createdAssetId"
+  Vendor |o--o{ StockTransaction : "vendorId"
+  RepairTicket |o--o{ StockTransaction : "repairTicketId"
+  AssetCategory ||--o{ StockCountSession : "categoryId"
+  StockCountSession ||--o{ StockCountLine : "sessionId"
+  StockItem ||--o{ StockCountLine : "stockItemId"
+  StockTransaction |o--o{ StockCountLine : "adjustTxnId"
+  Department |o--o{ ProcurementRequest : "departmentId"
+  Employee |o--o{ ProcurementRequest : "requesterEmployeeId"
+  Asset |o--o{ ProcurementRequest : "oldAssetId"
+  Vendor |o--o{ ProcurementRequest : "vendorId"
+  ProcurementRequest ||--o{ ProcurementRequestItem : "requestId"
+  StockItem |o--o{ ProcurementRequestItem : "stockItemId"
+  AssetCategory |o--o{ ProcurementRequestItem : "categoryId"
+  Asset ||--o{ AssetLoan : "assetId"
+  Department |o--o{ AssetLoan : "departmentId"
+  Employee |o--o{ AssetLoan : "approvedBy handoverBy handoverTo returnedBy returnedTo"
+  AssetLoan ||--o{ LoanExtension : "loanId"
+  AssetLoan ||--o{ AssetLoanAttachment : "loanId"
+  StocktakeSession ||--o{ StocktakeScan : "sessionId"
+  Asset |o--o{ StocktakeScan : "assetId"
+  AssetMovement |o--o{ StocktakeScan : "movementId"
+  Asset |o--o{ AlertNotification : "assetId"
+  StockItem |o--o{ AlertNotification : "stockItemId"
+</pre>
+  </div></figure>
+  <figure class="card mm-wide"><h3>4 · ขอสิทธิ์ ผู้ใช้ บทบาท และคีย์ API</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  Employee |o--o{ AccessRequest : "employeeId supervisorEmployeeId"
+  Department |o--o{ AccessRequest : "departmentId"
+  AccessRequest ||--o{ AccessRequestSystem : "requestId"
+  AccessSystemOption ||--o{ AccessRequestSystem : "systemOptionId"
+  AccessSystemOption ||--o{ AccessSystemOptionVariant : "systemOptionId"
+  AccessRequest ||--o{ AccessRequestAccount : "requestId"
+  AccessRequest ||--o{ AccessRequestStep : "requestId"
+  Employee |o--o{ AccessRequestStep : "decidedByEmployeeId"
+  AccessRequestStep ||--o{ AccessApprovalToken : "stepId"
+  AccessRequest ||--o{ AccessApprovalToken : "requestId"
+  AccessRequest ||--o{ AccessProvisionTask : "requestId"
+  AccessApprovalTemplate ||--o{ AccessApprovalTemplateStep : "templateId"
+  AccessFormTemplate ||--o{ AccessFormFieldPlacement : "templateId"
+  Employee |o--o{ AppUser : "employeeId"
+  AppUser ||--o{ UserRoleAssignment : "userId"
+  Role ||--o{ UserRoleAssignment : "roleId"
+  Role ||--o{ RoleCapability : "roleId"
+  AppUser |o--o{ LineLinkCode : "appUserId"
+  Employee |o--o{ LineLinkCode : "employeeId"
+  ExternalApiKey |o--o{ ExternalApiCall : "keyId"
+</pre>
+  </div><figcaption>ขั้นอนุมัติของใบ (AccessRequestStep) คัดลอกมาจากแม่แบบตอนสร้าง จึงไม่มี foreign key กลับไปที่ AccessApprovalTemplate</figcaption></figure>
+  <figure class="card mm-wide"><h3>5 · งบประมาณ โครงการ สัญญา ลิขสิทธิ์ KPI</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  BudgetPlan ||--o{ BudgetLine : "planId"
+  BudgetCategory ||--o{ BudgetLine : "categoryId"
+  BudgetPlan ||--o{ BudgetPlanChangeRequest : "planId"
+  BudgetCategory ||--o{ Expense : "categoryId"
+  Vendor |o--o{ Expense : "vendorId"
+  Asset |o--o{ Expense : "assetId"
+  BudgetProject |o--o{ Expense : "projectId"
+  MaintenanceVisit |o--o{ Expense : "visitId"
+  Department |o--o{ BudgetProject : "departmentId"
+  ImprovementIdea |o--o{ BudgetProject : "ideaId"
+  Employee ||--o{ ImprovementIdea : "reporterEmployeeId"
+  ImprovementIdea ||--o{ IdeaSupporter : "ideaId"
+  BudgetProject ||--o{ BudgetProjectActivity : "projectId"
+  BudgetProjectActivity |o--o{ BudgetProjectActivity : "dependsOnActivityId"
+  BudgetProjectActivity ||--o{ BudgetProjectWeek : "activityId"
+  BudgetProject ||--o{ BudgetProjectIssue : "projectId"
+  BudgetProject ||--o{ BudgetProjectChangeRequest : "projectId"
+  BudgetProject ||--o{ BudgetProjectAttachment : "projectId"
+  Vendor |o--o{ Contract : "vendorId"
+  Site |o--o{ Contract : "siteId"
+  Contract ||--o{ ContractAsset : "contractId"
+  Asset ||--o{ ContractAsset : "assetId"
+  Contract ||--o{ ContractAttachment : "contractId"
+  Contract |o--o{ SoftwareLicense : "contractId"
+  Department |o--o{ SoftwareLicense : "departmentId"
+  SoftwareLicense |o--o{ SoftwareLicense : "parentLicenseId"
+  SoftwareLicense ||--o{ LicenseKey : "licenseId"
+  Asset |o--o{ LicenseKey : "assetDbId"
+  SoftwareLicense ||--o{ LicenseManualSeat : "licenseId"
+  SoftwareLicense |o--o{ SoftwareRegisterEntry : "softwareLicenseId"
+  SoftwareRegisterEntry ||--o{ SoftwareRegisterDepartment : "entryId"
+  KpiMetric ||--o{ KpiMetricInput : "metricId"
+  KpiMetric ||--o{ KpiEntry : "metricId"
+  KpiMetric ||--o{ KpiPeriodLock : "metricId"
+  KpiMetric ||--o{ KpiPeriodNote : "metricId"
+  KpiMetric ||--o{ KpiPrintArchive : "metricId"
+</pre>
+  </div></figure>
+  <figure class="card mm-wide"><h3>6 · เครือข่าย ผังชั้น Agent NAS</h3><div class="scroll">
+<pre class="mermaid">
+erDiagram
+  Site ||--o{ FloorPlan : "siteId"
+  FloorPlan ||--o{ FloorRoom : "floorPlanId"
+  FloorPlan ||--o{ DevicePlacement : "floorPlanId"
+  Asset ||--o{ DevicePlacement : "assetId"
+  FloorRoom |o--o{ Asset : "floorRoomId"
+  Site ||--o{ Rack : "siteId"
+  FloorPlan |o--o{ Rack : "floorPlanId"
+  Rack ||--o{ RackDevice : "rackId"
+  Asset ||--o{ RackDevice : "assetId"
+  Asset ||--o{ NetworkPort : "switchAssetId"
+  Asset |o--o{ NetworkPort : "connectedAssetId"
+  Site |o--o{ PhoneDirectoryEntry : "siteId"
+  Department |o--o{ PhoneDirectoryEntry : "departmentId"
+  Asset |o--o{ AgentDevice : "assetId"
+  AgentDevice ||--o{ AgentDeviceDisk : "deviceId"
+  AgentDevice ||--o{ AgentDeviceRamModule : "deviceId"
+  AgentDevice ||--o{ AgentDeviceNetworkAdapter : "deviceId"
+  AgentDevice ||--o{ AgentDeviceSoftware : "deviceId"
+  AgentDevice ||--o{ AgentDevicePatch : "deviceId"
+  AgentDevice ||--o{ AgentDeviceFlag : "deviceId"
+  AgentDevice ||--o{ AgentDeviceChange : "deviceId"
+  AgentDevice ||--o{ AgentHeartbeatBucket : "deviceId"
+  Asset |o--o{ NasDevice : "assetId"
+  NasDevice ||--o{ NasDisk : "nasId"
+  NasDevice ||--o{ NasPool : "nasId"
+  NasDevice ||--o{ NasVolume : "nasId"
+  NasVolume ||--o{ NasVolumeSnapshot : "volumeId"
+</pre>
+  </div><figcaption>AgentDevice มีตารางลูกอีก 6 ตัวที่ไม่ได้วาด (Gpu, Peripheral, Volume, Monitor, LocalAdmin, Autostart) ผูกด้วย <code>deviceId</code> แบบเดียวกัน · สาขา HOSPITAL กับอาคาร 111/115/123/PERFECT อยู่ในตาราง Site เดียวกัน ผังชั้นและแร็คผูกกับอาคาร ส่วนอุปกรณ์ผูกกับสาขา</figcaption></figure>
+</section>
+
+<section id="lifecycle">
+  <div class="sh">
+    <h2>วงจรชีวิตอุปกรณ์</h2>
+    <p>อุปกรณ์มี 5 สถานะ ทุกครั้งที่เปลี่ยนสถานะ ระบบเขียนประวัติ 1 แถวใน AssetMovement</p>
+  </div>
+  <figure class="card">
+    <div class="scroll">
+    <svg class="dg" style="min-width:760px" viewBox="0 0 900 290" role="img" aria-label="อุปกรณ์รับเข้าเป็นสำรอง จ่ายให้ผู้ใช้เป็นใช้งาน ส่งซ่อมแล้วกลับมา และจบที่ปลดระวางหรือสูญหาย">
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+      <circle cx="50" cy="145" r="6" class="ah"/>
+      <line class="ln" x1="58" y1="145" x2="150" y2="145" marker-end="url(#a3)"/><text class="mm" x="104" y="137" text-anchor="middle">receive</text>
+      <rect class="bx s-warn" x="150" y="120" width="140" height="50" rx="14"/><text class="tb" x="220" y="143" text-anchor="middle">spare</text><text class="mu" x="220" y="159" text-anchor="middle">สำรอง / รอจ่าย</text>
+      <rect class="bx s-ok" x="420" y="120" width="140" height="50" rx="14"/><text class="tb" x="490" y="143" text-anchor="middle">active</text><text class="mu" x="490" y="159" text-anchor="middle">ใช้งานอยู่</text>
+      <rect class="bx" x="420" y="24" width="140" height="50" rx="14"/><text class="tb" x="490" y="47" text-anchor="middle">repair</text><text class="mu" x="490" y="63" text-anchor="middle">ส่งซ่อม</text>
+      <rect class="bx s-crit" x="700" y="56" width="140" height="50" rx="14"/><text class="tb" x="770" y="79" text-anchor="middle">lost</text><text class="mu" x="770" y="95" text-anchor="middle">สูญหาย</text>
+      <rect class="bx" x="700" y="184" width="140" height="50" rx="14"/><text class="tb" x="770" y="207" text-anchor="middle">retired</text><text class="mu" x="770" y="223" text-anchor="middle">ปลดระวาง</text>
+      <line class="ln" x1="290" y1="135" x2="420" y2="135" marker-end="url(#a3)"/><text class="mm" x="355" y="128" text-anchor="middle">assign</text>
+      <line class="ln" x1="420" y1="157" x2="290" y2="157" marker-end="url(#a3)"/><text class="mm" x="355" y="172" text-anchor="middle">return</text>
+      <line class="ln" x1="470" y1="120" x2="470" y2="74" marker-end="url(#a3)"/><text class="mm" x="463" y="101" text-anchor="end">repair_out</text>
+      <line class="ln" x1="510" y1="74" x2="510" y2="120" marker-end="url(#a3)"/><text class="mm" x="517" y="101">repair_in</text>
+      <path class="ln" d="M420 49 H220 V120" marker-end="url(#a3)"/><text class="mm" x="320" y="42" text-anchor="middle">ยกเลิก / ลบใบซ่อม</text>
+      <line class="ln" x1="560" y1="135" x2="700" y2="88" marker-end="url(#a3)"/><text class="mm" x="622" y="100" text-anchor="middle">lost</text>
+      <line class="ln" x1="560" y1="157" x2="700" y2="202" marker-end="url(#a3)"/><text class="mm" x="622" y="198" text-anchor="middle">retire</text>
+      <path class="ln" d="M220 170 V262 H770 V234" marker-end="url(#a3)"/><text class="mm" x="495" y="255" text-anchor="middle">retire</text>
+    </svg>
+    </div>
+    <figcaption>คำบนเส้นคือชนิดของ AssetMovement ที่ถูกเขียน · สถานะ spare retired lost ล้างชื่อผู้ถือให้อัตโนมัติ (<code>src/lib/asset-status-rules.ts</code>) · โค้ดไม่มีตารางบังคับว่าเปลี่ยนจากสถานะไหนไปไหนได้ เส้นในภาพคือทางที่หน้าจอพาไป</figcaption>
+  </figure>
+</section>
+
+<section id="flows">
+  <div class="sh">
+    <h2>ลำดับงานของแต่ละสาย</h2>
+    <p>14 สายงานที่มีลำดับสถานะในโค้ด ป้ายทึบคือจุดจบปกติ ป้ายแดงคือจบแบบไม่ผ่าน ป้ายเส้นประคือทางแยก</p>
+  </div>
+  <div class="flows" id="flow-list"></div>
+</section>
+
+<section id="chains">
+  <div class="sh">
+    <h2>งานเดินข้ามโมดูลอย่างไร</h2>
+    <p>จุดที่ข้อมูลของโมดูลหนึ่งสร้างหรือเปลี่ยนข้อมูลของอีกโมดูล 8 เส้นทาง</p>
+  </div>
+  <div class="flows" id="chain-list"></div>
+</section>
+
+<section id="flowchart">
+  <div class="sh">
+    <h2>Flowchart</h2>
+    <p>4 กระบวนการที่มีจุดตัดสินใจมากที่สุด วาดตามเงื่อนไขในโค้ด</p>
+  </div>
+  <figure class="card"><h3>ทุกคำขอผ่านด่านตรวจสิทธิ์อย่างไร</h3><div class="scroll">
+<pre class="mermaid">
+flowchart TD
+  a(["คำขอเข้ามา"]) --> b{"อยู่ใน allowlist ของ proxy.ts"}
+  b -- "ใช่" --> c["ผ่านโดยไม่ต้องล็อกอิน"]
+  c --> c2{"เป็นเส้นทางสำหรับเครื่องเรียก"}
+  c2 -- "ใช่" --> c3["ตรวจคีย์ รหัสรายเครื่อง หรือลายเซ็นเอง"]
+  c2 -- "ไม่" --> c4["หน้าหรือฟอร์มสาธารณะ จำกัดอัตราต่อ IP"]
+  b -- "ไม่" --> d{"session ถูกต้องและยังไม่หมดเวลา"}
+  d -- "ไม่" --> e["ส่งไปหน้า login"]
+  d -- "ใช่" --> f{"หน้าอยู่ใต้โมดูลที่ต้องมีสิทธิ์ดู"}
+  f -- "ไม่" --> h["แสดงหน้า"]
+  f -- "ใช่" --> g{"บทบาทมีสิทธิ์ view ของโมดูล"}
+  g -- "ไม่" --> g2["แจ้งว่าไม่มีสิทธิ์"]
+  g -- "ใช่" --> h
+  h --> i(["ผู้ใช้กดบันทึก เรียก Server Action"])
+  i --> j{"requireCap ผ่าน"}
+  j -- "ไม่" --> g2
+  j -- "ใช่" --> k["เขียนฐานข้อมูล"]
+  k --> l["logAudit"]
+  l --> m["ล้างแคชด้วย tag"]
+  m --> n(["ส่งสัญญาณ Realtime ให้จออื่นรีเฟรช"])
+</pre>
+  </div></figure>
+  <figure class="card"><h3>แจ้งปัญหา IT จนปิดงาน</h3><div class="scroll">
+<pre class="mermaid">
+flowchart TD
+  a(["พนักงานส่งฟอร์มแจ้งปัญหา"]) --> b{"ผ่านกับดักบอตและไม่เกิน 5 ครั้งใน 10 นาที"}
+  b -- "ไม่" --> b2["ปฏิเสธ"]
+  b -- "ใช่" --> c["สร้างคำร้อง สถานะ new พร้อมเลขติดตาม"]
+  c --> d["คำนวณความสำคัญจากผลกระทบและโอกาสลาม แล้วตั้งเส้นตาย"]
+  d --> e["แจ้ง Discord และ Web Push"]
+  e --> f["IT รับเรื่อง สถานะ reviewing บันทึกเวลาตอบรับ"]
+  f --> g{"รับทำหรือไม่"}
+  g -- "ไม่รับ" --> g2["บันทึกเหตุผล ปิดเป็นใบที่ไม่รับ"]
+  g -- "รับ" --> h{"ต้องซ่อมตัวอุปกรณ์หรือไม่"}
+  h -- "ไม่" --> i["แก้ไขให้ผู้แจ้งโดยตรง"]
+  i --> i2{"ต้องรออะไหล่"}
+  i2 -- "ใช่" --> i3["สถานะ waiting_parts หยุดนับเวลา"]
+  i3 --> i
+  i2 -- "ไม่" --> p
+  h -- "ใช่" --> j["เปิดใบซ่อม คำร้องเป็น converted นาฬิกา SLA หยุด"]
+  j --> k["อุปกรณ์เป็น repair เขียนประวัติ repair_out"]
+  k --> l["ซ่อมเอง ส่งร้าน หรือเคลมประกัน"]
+  l --> m["ปิดใบซ่อม ระบุผลและค่าใช้จ่ายจริง"]
+  m --> n{"ผลการซ่อม"}
+  n -- "ซ่อมได้" --> o["อุปกรณ์กลับเป็น active หรือ spare"]
+  n -- "ได้ของทดแทน" --> o2["บันทึก S/N ใหม่"]
+  n -- "ซ่อมไม่ได้" --> o3["ปลดระวางอุปกรณ์"]
+  o2 --> o
+  o --> p["ปิดคำร้อง"]
+  o3 --> p
+  p --> q(["ผู้แจ้งยืนยันและให้คะแนนผ่านลิงก์ติดตาม"])
+</pre>
+  </div><figcaption>ผลของกระบวนการนี้คือ KPI M2: คำร้อง IT ที่แก้เสร็จภายในเส้นตาย นับเป็นนาทีทำการ</figcaption></figure>
+  <figure class="card"><h3>ขอสิทธิ์ใช้งานระบบ</h3><div class="scroll">
+<pre class="mermaid">
+flowchart TD
+  a(["ส่งฟอร์มขอ แก้ไข หรือยกเลิกสิทธิ์"]) --> b["สร้างใบ สถานะ pending"]
+  b --> c["คัดลอกขั้นอนุมัติจากแม่แบบ"]
+  c --> d["แจ้งผู้อนุมัติของขั้นถัดไปทาง LINE หรือลิงก์"]
+  d --> e{"ผู้อนุมัติตัดสิน"}
+  e -- "ไม่อนุมัติ" --> f["ใบเป็น rejected"]
+  e -- "อนุมัติ" --> g{"ครบทุกขั้นแล้ว"}
+  g -- "ยัง" --> d
+  g -- "ครบ" --> h["ใบเป็น approved ล็อกเนื้อหา"]
+  h --> i["IT ทำงานเปิดสิทธิ์ทีละระบบ สถานะ provisioning"]
+  i --> j{"มีระบบ Microsoft 365"}
+  j -- "มี" --> k["สร้างบัญชีและผูกลิขสิทธิ์ผ่าน Graph"]
+  j -- "ไม่มี" --> l
+  k --> l["ออกใบแจ้งผล สถานะ completed"]
+  l --> m(["พิมพ์ทับแบบฟอร์ม FM-IT-01 09 10"])
+</pre>
+  </div></figure>
+  <figure class="card"><h3>คำขอเบิกอุปกรณ์</h3><div class="scroll">
+<pre class="mermaid">
+flowchart TD
+  a(["พนักงานส่งคำขอเบิก"]) --> b["ใบสถานะ requested"]
+  b --> c["IT ตรวจสอบ สถานะ verified"]
+  c --> d{"พิจารณาทีละรายการ"}
+  d -- "มีของในคลัง" --> e["จ่ายของ ตัดสต็อก รายการเป็น issued"]
+  d -- "ของหมด" --> f["รายการเป็น awaiting_stock"]
+  f --> f2["รับของเข้าคลัง"]
+  f2 --> e
+  d -- "ไม่ให้" --> g["รายการเป็น rejected หรือ cancelled"]
+  e --> h{"ยังมีรายการค้างอยู่"}
+  g --> h
+  h -- "มี" --> d
+  h -- "ไม่มี" --> i{"มีรายการที่จ่ายไปแล้ว"}
+  i -- "มี" --> j(["ใบปิดเป็น issued"])
+  i -- "ไม่มี" --> k{"มีรายการ rejected"}
+  k -- "มี" --> l(["ใบปิดเป็น rejected"])
+  k -- "ไม่มี" --> m(["ใบปิดเป็น cancelled"])
+</pre>
+  </div><figcaption>สถานะปิดของใบไม่มีใครกดเอง ระบบคำนวณจากรายการด้วย <code>rollupRequestStatus()</code></figcaption></figure>
+</section>
+
+<section id="sequence">
+  <div class="sh">
+    <h2>Sequence Diagram</h2>
+    <p>4 เส้นทางที่ระบบคุยกับสิ่งที่อยู่นอกตัวเอง เรียงตามลำดับเวลา</p>
+  </div>
+  <figure class="card"><h3>เว็บอื่นดึงข้อมูลผ่าน API</h3><div class="scroll">
+<pre class="mermaid">
+sequenceDiagram
+  participant X as เซิร์ฟเวอร์ของเว็บอื่น
+  participant A as /api/external/v1
+  participant G as withExternalApi
+  participant D as ฐานข้อมูล
+  X->>A: GET employees พร้อม Bearer sxk_
+  A->>G: ตรวจคีย์
+  G->>D: ค้นคีย์จากค่า sha256
+  D-->>G: คีย์ ขอบเขต สถานะเพิกถอน
+  alt คีย์ผิด ถูกเพิกถอน หรือไม่มีขอบเขต
+    G-->>X: 401 หรือ 403
+  else เกิน 60 ครั้งต่อนาที
+    G-->>X: 429
+  else ผ่าน
+    G->>D: อ่านข้อมูล
+    D-->>G: รายการ
+    G->>D: บันทึก ExternalApiCall
+    G-->>X: 200 JSON
+  end
+</pre>
+  </div></figure>
+  <figure class="card"><h3>ส่งฟอร์มแจ้งปัญหา</h3><div class="scroll">
+<pre class="mermaid">
+sequenceDiagram
+  participant B as เบราว์เซอร์ของพนักงาน
+  participant R as /api/report-issue
+  participant D as ฐานข้อมูล
+  participant S as Supabase Storage
+  participant N as Discord และ Web Push
+  B->>R: อัปโหลดรูปแนบ
+  R->>S: เก็บไฟล์
+  B->>R: ส่งฟอร์ม
+  R->>D: นับคำขอจาก IP นี้
+  R->>D: สร้าง RepairRequest และเลขติดตาม
+  R->>D: ล้างแคชด้วย revalidateTag
+  R-->>B: เลขที่ใบและลิงก์ติดตาม
+  Note over R,N: หลังตอบกลับแล้ว ทำงานใน after
+  R->>N: แจ้งทีม IT
+  B->>R: เปิดหน้า track ด้วยรหัส 8 ตัว
+</pre>
+  </div></figure>
+  <figure class="card"><h3>Agent ส่งข้อมูลเครื่อง</h3><div class="scroll">
+<pre class="mermaid">
+sequenceDiagram
+  participant P as Agent บนเครื่อง PC
+  participant H as /api/agent
+  participant D as ฐานข้อมูล
+  P->>H: heartbeat พร้อมรหัสร่วม
+  H->>D: บันทึกเครื่องใหม่
+  H-->>P: รหัสประจำเครื่อง
+  loop ทุกรอบ
+    P->>H: heartbeat พร้อมรหัสประจำเครื่อง
+    H->>D: บันทึก CPU RAM รุ่น
+    H-->>P: รุ่นล่าสุด และคำสั่งสแกนเต็ม
+  end
+  opt ถึงรอบสแกนเต็มหรือถูกสั่ง
+    P->>H: full-scan
+    H->>D: อัปเดตสเปก ซอฟต์แวร์ แพตช์
+    H->>D: ปรับรายการชิ้นส่วนของอุปกรณ์
+  end
+  opt มีรุ่นใหม่
+    P->>H: latest-script
+    H-->>P: สคริปต์รุ่นใหม่
+  end
+</pre>
+  </div><figcaption>รหัสร่วมหมุนทุก 7 วัน มีช่วงผ่อนผัน 14 วัน · ตัวส่งข้อมูล NAS ใช้รูปแบบเดียวกันแต่มีเส้นทางเดียวคือ <code>/api/nas/report</code></figcaption></figure>
+  <figure class="card"><h3>อนุมัติสิทธิ์ผ่าน LINE</h3><div class="scroll">
+<pre class="mermaid">
+sequenceDiagram
+  participant S as ระบบ
+  participant L as LINE
+  participant U as ผู้อนุมัติ
+  participant M as Microsoft Graph
+  S->>L: ส่งข้อความพร้อมปุ่มอนุมัติ
+  L->>U: แจ้งเตือน
+  U->>L: กดอนุมัติ
+  L->>S: POST line-webhook พร้อมลายเซ็น
+  S->>S: ตรวจลายเซ็น HMAC และรหัสของขั้น
+  S->>S: บันทึกผลของขั้น คำนวณสถานะใบ
+  alt ยังมีขั้นถัดไป
+    S->>L: ส่งให้ผู้อนุมัติคนถัดไป
+  else ครบทุกขั้น
+    S->>M: สร้างบัญชีและผูกลิขสิทธิ์
+    M-->>S: ผลลัพธ์
+  end
+  S->>L: ตอบกลับผู้อนุมัติ
+</pre>
+  </div></figure>
+</section>
+
+<section id="alerts">
+  <div class="sh">
+    <h2>การแจ้งเตือนและงานตามเวลา</h2>
+    <p>Vercel ให้ cron ได้ 2 ตัว งานประจำอื่นทั้งหมดจึงพ่วงอยู่ใน 2 ตัวนี้</p>
+  </div>
+  <div class="two">
+    <div class="flow">
+      <h4>08:00 น. ทุกวัน<small>/api/cron/notify · 0 1 * * * UTC</small></h4>
+      <ol class="steps"><li><span>ล้างข้อมูล Agent ที่เก่าเกิน</span></li><li><span>ซิงก์ลิขสิทธิ์ M365</span></li><li><span>เก็บกวาดการรับทราบ</span></li><li class="end"><span>สรุปแจ้งเตือนเข้า Discord / Telegram</span></li></ol>
+      <p>เกณฑ์เตือนล่วงหน้า <b>90 / 60 / 30 / 14 / 7 / 3 / 1 / 0 วัน</b> จาก <code>ESCALATION_DAYS</code> ครอบคลุม 41 หมวด เช่น ประกัน แบตเตอรี่ UPS ซิม ลิขสิทธิ์ สถานะ NAS</p>
+    </div>
+    <div class="flow">
+      <h4>18:00 น. ทุกวัน<small>/api/cron/backup · 0 11 * * * UTC</small></h4>
+      <ol class="steps"><li><span>สำรองทุกตารางเป็น JSON</span></li><li><span>ลบชุดเก่า (7 วัน)</span></li><li><span>ส่งสำเนาไป S3 ถ้าตั้งค่าไว้</span></li><li class="end"><span>แจ้งผลเข้า Discord / Telegram</span></li></ol>
+      <p><b>วันอาทิตย์</b> ล้างไฟล์กำพร้าใน Storage · <b>วันพุธ</b> ทดสอบว่าไฟล์สำรองอ่านได้ · <b>ทุกวัน</b> หมุนรหัสร่วมของ Agent เมื่อครบ 7 วัน</p>
+    </div>
+  </div>
+  <div class="list"><div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>ช่องทาง</th><th>ส่งเมื่อ</th><th>ตั้งค่าที่</th></tr></thead>
+      <tbody>
+        <tr><td><b>กระดิ่งในเว็บ + /alerts + /today</b></td><td>คำนวณสดทุกครั้งที่เปิดหน้า</td><td><span class="d">alerts/registry.ts</span></td></tr>
+        <tr><td><b>Discord</b></td><td>มีคนส่งฟอร์มสาธารณะ · สรุปรายวัน · ผลสำรองข้อมูล · ผู้แจ้งตอบกลับ</td><td>/settings/notify-channels (แยกช่องตามหมวดได้)</td></tr>
+        <tr><td><b>Telegram</b></td><td>สรุปรายวัน · ผลสำรองข้อมูล</td><td>/settings/notify-channels</td></tr>
+        <tr><td><b>LINE</b></td><td>มีขั้นอนุมัติใหม่ของใบขอสิทธิ์ ผู้อนุมัติกดอนุมัติใน LINE ได้เลย</td><td>/settings/notify-channels</td></tr>
+        <tr><td><b>Web Push</b></td><td>คำร้องใหม่ · งานกราฟิกใหม่ · popup แจ้งเตือน</td><td>ต้องตั้ง VAPID_* ครบ 3 ตัว</td></tr>
+        <tr><td><b>Realtime</b></td><td>หลัง Server Action เขียนข้อมูล เบราว์เซอร์ที่เปิดอยู่รีเฟรชเอง</td><td>อัตโนมัติ</td></tr>
+      </tbody>
+    </table>
+  </div></div>
+</section>
+
+<section id="integrate">
+  <div class="sh">
+    <h2>เว็บอื่นเชื่อมกับระบบได้ตรงไหน</h2>
+    <p>แบ่งตาม 4 ทิศทาง แยกว่าอะไรใช้ได้วันนี้ และอะไรต้องสร้างเพิ่ม</p>
+  </div>
+  <div class="list"><div class="scroll">
+    <table class="tbl" id="tbl-int">
+      <thead><tr><th>ทิศทาง</th><th>จุดเชื่อม</th><th>ยืนยันตัวตน</th><th>สถานะ</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div></div>
+
+  <div class="two">
+    <div class="card">
+      <h3>ทางที่ตรงที่สุด: ต่อยอด API ที่มีอยู่</h3>
+      <ul class="bul">
+        <li>ทางเข้าคือ <code>/api/external/v1/*</code> ทุกเส้นทางครอบด้วย <code>withExternalApi</code> ใน <code>src/lib/external-api-auth.ts</code></li>
+        <li>แอดมินออกคีย์ที่ <code>/settings/api-keys</code> เลือกขอบเขตต่อคีย์ได้ เพิกถอนได้ เห็นเวลาใช้ล่าสุด</li>
+        <li>จำกัด 60 ครั้งต่อนาทีต่อคีย์ ทุกการเรียกบันทึกลง <code>ExternalApiCall</code> เก็บ 90 วัน</li>
+        <li>เพิ่มชุดข้อมูลใหม่ = เพิ่ม route 1 ไฟล์ + ขอบเขต 1 ตัว โครงยืนยันตัวตนไม่ต้องแตะ</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>ลำดับที่แนะนำ ถ้าจะเปิดให้เชื่อมมากขึ้น</h3>
+      <ul class="bul">
+        <li><b>1. เพิ่มข้อมูลอ่านอย่างเดียว</b> อุปกรณ์ ใบซ่อม สต็อก การแจ้งเตือน งานน้อยและเสี่ยงต่ำ</li>
+        <li><b>2. เปิดทางเขียน 1 จุด</b> ให้ระบบอื่นเปิดคำร้องหรือเหตุขัดข้องด้วยคีย์ ไม่ผ่านฟอร์มสาธารณะ</li>
+        <li><b>3. ส่งเหตุการณ์ออก</b> เมื่อใบปิดหรือสถานะเปลี่ยน จุดต่อคือ <code>src/lib/notify.ts</code></li>
+        <li><b>4. ล็อกอินร่วม</b> ผ่าน Microsoft 365 ให้ทุกเว็บใช้ผู้ให้บริการตัวเดียวกัน</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="flow">
+    <h4>ตัวอย่างจริง: เว็บตรวจระบบ IT ประจำวัน<small>semed-it-daily-check · FM-IT-04/05/06/07</small></h4>
+    <ol class="steps"><li><span>วันนี้: ลิงก์หากัน 2 ทาง</span></li><li class="side"><span>ฐานข้อมูลคนละชุด</span></li><li class="side"><span>บัญชีผู้ใช้คนละชุด</span></li><li class="bad"><span>ไม่มีข้อมูลวิ่งถึงกัน</span></li></ol>
+    <p>เว็บนั้นเป็น <code>index.html</code> ไฟล์เดียว คุย Supabase อีกโปรเจกต์ตรงจากเบราว์เซอร์ <b>เชื่อมได้ 3 ระดับ</b>: ดึงรายชื่อพนักงานและแผนกผ่าน API ที่มีอยู่ (ต้องเรียกจากฝั่ง server เพราะ API ไม่เปิด CORS และคีย์ห้ามอยู่ในเบราว์เซอร์) · ใช้ Microsoft 365 ล็อกอินทั้งสองเว็บ · ให้ผลตรวจที่ไม่ผ่านเปิดเหตุขัดข้องในระบบนี้ ซึ่งต้องสร้างทางเขียนตามข้อ 2 ก่อน</p>
+  </div>
+
+  <div class="list"><div class="scroll">
+    <table class="tbl" id="tbl-routes">
+      <thead><tr><th>เส้นทางสำหรับเครื่องเรียก</th><th>ทำอะไร</th><th>ยืนยันตัวตน</th><th>จำกัด</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div></div>
+
+  <div class="card">
+    <h3>ลิงก์ที่เว็บอื่นชี้เข้ามาได้เลย</h3>
+    <ul class="bul">
+      <li><b>ไม่ต้องล็อกอิน</b> <code>/service</code> <code>/report-issue</code> <code>/procurement-request</code> <code>/loan-request</code> <code>/access-request</code> <code>/design-request</code> <code>/improvement-ideas</code> <code>/track</code></li>
+      <li><b>ไม่ต้องล็อกอิน แต่ต้องมีรหัสในลิงก์</b> <code>/track/[token]</code> <code>/pm/[token]</code> <code>/kb/[token]</code> <code>/kb/category/[code]</code> <code>/approve-access/[token]</code></li>
+      <li><b>ต้องล็อกอิน</b> <code>/assets/item/[assetId]</code> <code>/repairs/[ticketNo]</code> <code>/repairs/requests/[requestId]</code> <code>/loans/[loanNo]</code> <code>/procurement/[requestNo]</code> <code>/contracts/[contractNo]</code> <code>/rca/[caseNo]</code></li>
+    </ul>
+  </div>
+</section>
+
+<section id="gaps">
+  <div class="sh">
+    <h2>ที่ยังไม่ได้ตรวจ</h2>
+    <p>เอกสารนี้อ่านจากโค้ดอย่างเดียว ไม่ได้เปิดระบบจริงและไม่ได้อ่านค่าที่ตั้งบน Vercel</p>
+  </div>
+  <div class="card">
+    <ul class="bul">
+      <li>ค่าที่ตั้งจริงบน production: Azure, VAPID, S3 สำรอง, Gemini, Telegram, LINE และ Microsoft 365 ถูกเปิดใน Supabase Auth หรือไม่</li>
+      <li>ลำดับสถานะของ ช่างเข้าซ่อมบำรุง, PM และสถานะความคืบหน้าของโครงการงบ มาจาก enum และป้ายชื่อ ไม่ได้อ่านโค้ดเปลี่ยนสถานะ</li>
+      <li>ใบซ่อมเริ่มที่ <code>open</code> เมื่อไร และเข้า <code>waiting_parts</code> ทางไหน · อะไรเขียนสถานะ <code>draft</code> ของใบขอสิทธิ์</li>
+      <li>Server Action รายตัวไม่ได้ตรวจว่ามี <code>requireCap</code> ครบทุกตัว · จำนวนฟังก์ชันต่อไฟล์เป็นค่าประมาณ</li>
+      <li>ตัวเลขจำกัดอัตราของฟอร์มเบิก งานกราฟิก และไอเดีย · ระบบฝังใน iframe ของเว็บอื่นได้หรือไม่</li>
+      <li>สถานะธีม nx ในตารางแรกมาจากบันทึก ไม่ได้เปิดดูหน้าจริง</li>
+      <li>ER Diagram: เส้นและชื่อคอลัมน์มาจาก schema จริง แต่ความสัมพันธ์แบบ 1 ต่อ 1 ของตารางรายละเอียดอุปกรณ์ 7 ตัวอนุมานจากชื่อ ไม่ได้ตรวจ <code>@unique</code></li>
+      <li>Flowchart และ Sequence: รายละเอียดการลงทะเบียนเครื่องครั้งแรกของ Agent และรหัสตอบกลับของ API วาดจากสรุปของโค้ด ไม่ได้ไล่ทีละบรรทัด</li>
+    </ul>
+  </div>
+</section>
+
+<p class="foot">แผนที่ระบบ Inventory SEMed IT · ภาพ ณ 8 ต.ค. 2569 · ไม่มีค่าลับใดอยู่ในหน้านี้</p>
+</div>
+
+<script>
+/* วิธีอัปเดตหน้านี้เมื่อระบบเปลี่ยน (นับใหม่จากโค้ดทุกครั้ง อย่าแก้ตัวเลขจากความจำ)
+   1. ตัวเลขหัวหน้า + วันที่/commit: นับ `^model ` และ `^enum ` ใน prisma/schema.prisma, page.tsx ใต้ src/app,
+      ไฟล์ใน src/lib/actions, route.ts ใต้ src/app/api, navGroups ใน components/layout/sidebar.tsx
+   2. groups   = ตาราง "ทำไปแค่ไหน" (หน้า/ตาราง/สถานะธีม nx ต่อกลุ่มเมนู — สถานะธีมมาจากตาราง handoff ใน CLAUDE.md)
+   3. domains  = 24 กลุ่มข้อมูลกับชื่อตาราง — ผังรวมและรายการกลุ่มข้อมูลสร้างจากตัวนี้ ตารางใหม่ต้องเพิ่มที่นี่
+   4. FK       = "ลูก:แม่,แม่;..." ของผังรวม สร้างจากบรรทัด `@relation(fields:` ใน schema · กลุ่มใหม่ต้องเพิ่มใน rowsDef
+   5. บล็อก erDiagram 6 ภาพ, flows/chains (ลำดับสถานะ), ints/routes (จุดเชื่อมต่อ), mindmap ผังเว็บ
+   6. รายการ "ที่ยังไม่ได้ตรวจ" ท้ายหน้า
+   เผยแพร่ซ้ำไปที่ Artifact เดิม (ลิงก์อยู่ใน CLAUDE.md) · ตัวโหลด Mermaid สำรองท้ายสคริปต์ทำให้ไฟล์ที่เปิดจากดิสก์วาดแผนภาพได้ ห้ามลบ */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ── ทำไปแค่ไหน ──
+  var groups = [
+    ["ภาพรวม", "Dashboard · งานประจำวัน · ปฏิทินงาน · การแจ้งเตือน · ผู้ช่วย AI", 5, 6, "ok", "ครบ (Dashboard, /today, ปฏิทิน)"],
+    ["Service Desk", "คำร้อง IT / HIS / CRM · กระดานมอบหมาย · งานกราฟิก · ขอสิทธิ์ · คลังความรู้ + หน้าสาธารณะ 25 หน้า", 22, 27, "ok", "ครบ"],
+    ["ซ่อมบำรุง", "งานซ่อม/เคลม · อุปกรณ์ชำรุด · เหตุขัดข้อง · RCA/CAPA · ช่างเข้าซ่อม · PM", 23, 21, "ok", "ครบ"],
+    ["ทะเบียนอุปกรณ์", "อุปกรณ์ 14 หมวด · ลิขสิทธิ์ซอฟต์แวร์ · อุปกรณ์ตามห้อง · ตรวจนับประจำปี · Agent", 38, 49, "ok", "ครบ"],
+    ["คลัง & เบิก-ยืม", "คำขอเบิก · คลังสิ้นเปลือง · ประวัติเบิก-จ่าย · ยืม-คืน", 17, 10, "warn", "เกือบครบ เหลือ /movements และหน้าต่าง"],
+    ["เครือข่าย & ผัง", "IPAM · Rack & Port · NAS · ผัง 3 มิติ · เบอร์โทรภายใน", 6, 12, "warn", "NAS ครบ ที่เหลือยังธีมเดิม"],
+    ["งบประมาณ & จัดซื้อ", "งบประมาณ IT + โครงการ · ผู้ให้บริการ/สัญญา · ไอเดียปรับปรุง", 17, 14, "mute", "ยังธีมเดิม"],
+    ["เครื่องมือ IT", "เปรียบเทียบราคา · คำนวณ RAID · คำนวณพื้นที่ Backup", 5, 5, "mute", "ยังธีมเดิม"],
+    ["รายงาน", "KPI · ศูนย์รายงาน 17 หน้า · ผลงานทีม · สุขภาพข้อมูล", 23, 11, "warn", "รายงานคำขอสิทธิ์ครบ ที่เหลือยังธีมเดิม"],
+    ["ตั้งค่า & ระบบ", "ตั้งค่า 25 หน้า · สิทธิ์ · Audit Log · เซสชัน · สำรองข้อมูล · ถังขยะ", 29, 16, "mute", "ยังธีมเดิม"]
+  ];
+  $("tbl-groups").tBodies[0].innerHTML = groups.map(function (g) {
+    return "<tr><td><b>" + g[0] + "</b></td><td>" + g[1] + "</td><td class='n'>" + g[2] + "</td><td class='n'>" + g[3] + "</td><td><span class='st " + (g[4] === "ok" ? "" : g[4]) + "'>" + g[5] + "</span></td></tr>";
+  }).join("") + "<tr><td><b>รวม</b></td><td><span class='d'>ทุกกลุ่มใช้งานได้บน production แล้ว คอลัมน์ธีมบอกเฉพาะหน้าตา</span></td><td class='n'>185</td><td class='n'>171</td><td></td></tr>";
+
+  // ── แผนภาพศูนย์กลาง ──
+  var topRow = [["Agent", 18], ["NAS", 5], ["ใบซ่อม", 7], ["PM", 9], ["เหตุขัดข้อง / RCA", 5], ["ยืม-คืน", 3], ["ตรวจนับ", 2]];
+  var botRow = [["คลังสิ้นเปลือง", 4], ["คำขอเบิก", 3], ["ลิขสิทธิ์", 6], ["สัญญา", 3], ["แร็ค / ผังชั้น", 7], ["งบประมาณ", 11], ["แจ้งเตือน", 6]];
+  var lines = "", nodes = "";
+  function row(arr, y, fromY, toY) {
+    arr.forEach(function (d, i) {
+      var x = 18 + i * 154, cx = x + 70;
+      lines += "<line class='lf' x1='550' y1='" + fromY + "' x2='" + cx + "' y2='" + toY + "'/>";
+      nodes += "<rect class='bx' x='" + x + "' y='" + y + "' width='140' height='56' rx='14'/>" +
+        "<text class='tb' x='" + cx + "' y='" + (y + 24) + "' text-anchor='middle'>" + d[0] + "</text>" +
+        "<text class='mu' x='" + cx + "' y='" + (y + 42) + "' text-anchor='middle'>" + d[1] + " ตาราง</text>";
+    });
+  }
+  row(topRow, 30, 220, 86);
+  row(botRow, 414, 280, 414);
+  $("hub-lines").innerHTML = lines;
+  $("hub-nodes").innerHTML = nodes;
+
+  // ── กลุ่มข้อมูล ──
+  var domains = [
+    ["ข้อมูลหลัก", 9, "Site, BranchLocation, Department, Position, Employee, Vendor, VendorContact, OrgHoliday, AppSetting", "ทุกกลุ่มอ้างถึง"],
+    ["ทะเบียนอุปกรณ์", 20, "AssetCategory, CategoryCustomField, CategoryFieldDef, Asset, AssetComputerSpec, AssetUpsDetail, AssetMobileDetail, AssetNetworkDetail, AssetPhoneDetail, AssetTvDetail, AssetPrinterDetail, AssetComponent, AssetAttachment, AssetProblemNote, AssetMovement, MovementAttachment, AssetDisposal, AssetInspection, DeletedAssetSnapshot, Sim", "Asset → หมวด ห้อง แผนก สาขา ผู้ถือ ร้าน"],
+    ["แบตเตอรี่ UPS และหมึกพิมพ์", 3, "UpsBatteryReplacement, UpsBattery, PrinterTonerReplacement", "→ Asset, Vendor, Employee, RepairTicket"],
+    ["ตรวจนับทรัพย์สินประจำปี", 2, "StocktakeSession, StocktakeScan", "→ Asset, AssetMovement"],
+    ["คลังสิ้นเปลือง", 4, "StockItem, StockTransaction, StockCountSession, StockCountLine", "StockTransaction → Asset, RepairTicket, Employee, Vendor"],
+    ["ยืม-คืน", 3, "AssetLoan, LoanExtension, AssetLoanAttachment", "→ Asset, Department, Employee"],
+    ["คำขอเบิก", 3, "ProcurementRequest, ProcurementRequestItem, ProcurementRequestRead", "→ StockItem, Asset, Department, Vendor"],
+    ["เปรียบเทียบราคา", 5, "PriceComparison, PriceComparisonItem, PriceQuote, PriceQuoteLine, PriceQuoteAttachment", "ไม่ผูกกับกลุ่มอื่น (ADR 0022)"],
+    ["รับคำร้อง (Service Desk)", 9, "RequestStream, RepairRequest, RepairRequestPause, TicketField, DesignRequest, DesignRequestPause, ImprovementIdea, IdeaSupporter, RepairComment", "RepairRequest → RepairTicket เมื่อเปิดใบซ่อม"],
+    ["ใบซ่อมและช่างเข้าซ่อม", 7, "RepairTicket, RepairAttachment, MaintenanceVisit, MaintenanceVisitRound, MaintenanceSigner, MaintenanceAttachment, MaintenancePart", "→ Asset, AssetComponent, Vendor"],
+    ["PM", 9, "PmBatch, PmSchedule, PmChecklistItem, PmChecklistItemEvent, PmChecklistTemplate, PmChecklistTemplateItem, PmFormTemplate, PmFormFieldPlacement, PmPrintArchive", "PmSchedule → Asset · PmChecklistItem → RepairTicket"],
+    ["เหตุขัดข้อง / RCA / CAPA", 5, "SystemIncident, RcaCase, FmeaItem, CapaAction, CapaAttachment", "→ RepairRequest, RepairTicket, Asset"],
+    ["เครือข่ายและผัง", 7, "Rack, RackDevice, NetworkPort, FloorPlan, FloorRoom, DevicePlacement, PhoneDirectoryEntry", "IPAM ไม่มีตารางของตัวเอง อ่านจาก Asset + AgentDevice"],
+    ["NAS", 5, "NasDevice, NasDisk, NasPool, NasVolume, NasVolumeSnapshot", "NasDevice → Asset"],
+    ["Agent เก็บข้อมูลเครื่อง", 18, "AgentSharedSecret, AgentDevice, AgentDeviceDisk, AgentDeviceGpu, AgentDeviceNetworkAdapter, AgentDevicePeripheral, AgentDeviceRamModule, AgentDeviceVolume, AgentDeviceMonitor, AgentDeviceLocalAdmin, AgentDeviceAutostart, AgentDevicePatch, AgentDeviceSoftware, AgentDeviceFlag, AgentDeviceChange, AgentHeartbeatBucket, SoftwareBlacklistEntry, EdrProductName", "AgentDevice → Asset"],
+    ["ลิขสิทธิ์ซอฟต์แวร์", 6, "SoftwareLicense, LicenseKey, LicenseManualSeat, SoftwareRegisterEntry, SoftwareRegisterAttachment, SoftwareRegisterDepartment", "LicenseKey → Asset · SoftwareLicense → Contract"],
+    ["สัญญา", 3, "Contract, ContractAsset, ContractAttachment", "→ Vendor, Site, Asset"],
+    ["ขอสิทธิ์ใช้งานระบบ", 13, "AccessSystemOption, AccessSystemOptionVariant, AccessApprovalTemplate, AccessApprovalTemplateStep, AccessProvisionTaskTemplate, AccessRequest, AccessRequestSystem, AccessRequestAccount, AccessRequestStep, AccessApprovalToken, AccessProvisionTask, AccessFormTemplate, AccessFormFieldPlacement", "→ Employee, Department"],
+    ["งบประมาณและโครงการ", 11, "BudgetCategory, BudgetPlan, BudgetLine, Expense, BudgetProject, BudgetProjectAttachment, BudgetProjectActivity, BudgetProjectWeek, BudgetProjectIssue, BudgetProjectChangeRequest, BudgetPlanChangeRequest", "Expense → Asset, Vendor, MaintenanceVisit · BudgetProject → ImprovementIdea"],
+    ["KPI", 8, "KpiMetric, KpiMetricInput, KpiEntry, KpiPeriodNote, KpiPeriodLock, KpiFormTemplate, KpiFormFieldPlacement, KpiPrintArchive", "ไม่มี foreign key ออกนอกกลุ่ม คำนวณจากข้อมูลกลุ่มอื่น"],
+    ["ผลงานทีมและวันลา", 3, "PerformanceSkill, EmployeeSkillLevel, LeaveEntry", "→ Employee"],
+    ["คลังความรู้", 5, "KbCategory, KbArticle, KbTag, KbArticleTag, KbAttachment", "ไม่มี foreign key ออกนอกกลุ่ม"],
+    ["การแจ้งเตือน", 6, "AlertNotification, AlertAck, NotifyLog, NotifyState, PushSubscription, LineLinkCode", "→ Asset, StockItem, Employee, AppUser"],
+    ["ผู้ใช้ สิทธิ์ บันทึก และ API ภายนอก", 7, "AppUser, Role, RoleCapability, UserRoleAssignment, AuditLog, ExternalApiKey, ExternalApiCall", "AppUser → Employee · AuditLog อ้างด้วยชื่อ ไม่ใช่ foreign key"]
+  ];
+  $("domains").innerHTML = domains.map(function (d) {
+    return "<details><summary><b>" + d[0] + "</b><i>" + d[1] + " ตาราง</i></summary><div><span class='mono'>" + d[2] + "</span><span>เชื่อมกับ: " + d[3] + "</span></div></details>";
+  }).join("");
+
+  // ── ผังรวมทั้งระบบ ──
+  (function () {
+    var FK = "BranchLocation:Site;Department:Site,Employee;Employee:Department;VendorContact:Vendor;CategoryCustomField,CategoryFieldDef:AssetCategory;" +
+      "Asset:AssetCategory,FloorRoom,Department,Site,Employee,Vendor;" +
+      "AssetComputerSpec,AssetUpsDetail,AssetMobileDetail,AssetNetworkDetail,AssetPhoneDetail,AssetTvDetail,AssetPrinterDetail,AssetDisposal,AssetProblemNote,AssetAttachment:Asset;" +
+      "AgentDevice:Asset;AgentDeviceDisk,AgentDeviceGpu,AgentDeviceNetworkAdapter,AgentDevicePeripheral,AgentDeviceRamModule,AgentDeviceVolume,AgentDeviceMonitor,AgentDeviceLocalAdmin,AgentDeviceAutostart,AgentDevicePatch,AgentDeviceSoftware,AgentDeviceFlag,AgentDeviceChange,AgentHeartbeatBucket:AgentDevice;" +
+      "UpsBatteryReplacement,PrinterTonerReplacement:Asset,Vendor,Employee,RepairTicket;UpsBattery:UpsBatteryReplacement,Asset;" +
+      "AssetComponent:Asset,Vendor;PhoneDirectoryEntry:Department,Site;Sim:Employee,Asset;AssetMovement:Asset,Employee,Department;MovementAttachment:AssetMovement;AssetInspection:Asset,Employee;" +
+      "Contract:Vendor,Site;ContractAsset:Contract,Asset;ContractAttachment:Contract;" +
+      "Rack:Site,FloorPlan;RackDevice:Rack,Asset;NetworkPort:Asset;FloorPlan:Site;FloorRoom:FloorPlan;DevicePlacement:FloorPlan,Asset;" +
+      "AssetLoan:Asset,Department,Employee;LoanExtension,AssetLoanAttachment:AssetLoan;" +
+      "KbArticle:KbCategory;KbArticleTag:KbArticle,KbTag;KbAttachment:KbArticle;" +
+      "RepairTicket:Asset,Vendor,Employee,Department,AssetComponent;RepairComment:RepairTicket,RepairRequest;RepairAttachment:RepairTicket;" +
+      "MaintenanceVisit:Asset,Vendor;MaintenanceVisitRound,MaintenanceSigner,MaintenanceAttachment,MaintenancePart:MaintenanceVisit;" +
+      "RoleCapability:Role;UserRoleAssignment:AppUser,Role;AppUser:Employee;LineLinkCode:Employee,AppUser;ExternalApiCall:ExternalApiKey;" +
+      "RepairRequest:Department,RequestStream,RepairTicket;RepairRequestPause:RepairRequest;DesignRequest:Department;DesignRequestPause:DesignRequest;ImprovementIdea:Department,Employee;IdeaSupporter:ImprovementIdea,Employee;" +
+      "ProcurementRequest:Department,AssetCategory,Asset,StockItem,Employee,Vendor;ProcurementRequestItem:ProcurementRequest,StockItem,AssetCategory;" +
+      "PmBatch:Department,Employee;PmSchedule:PmChecklistTemplate,PmBatch,Asset,Employee;PmChecklistItem:PmSchedule,RepairTicket;PmChecklistItemEvent:PmChecklistItem;PmChecklistTemplateItem:PmChecklistTemplate;PmFormFieldPlacement:PmFormTemplate;PmPrintArchive:PmSchedule;" +
+      "AlertNotification:Asset,StockItem;SoftwareLicense:Department,Contract;LicenseKey:SoftwareLicense,Asset;LicenseManualSeat:SoftwareLicense;SoftwareRegisterEntry:SoftwareLicense;SoftwareRegisterAttachment:SoftwareRegisterEntry;SoftwareRegisterDepartment:SoftwareRegisterEntry,Department;" +
+      "StockItem:AssetCategory,Site;StockTransaction:StockItem,Employee,Department,Asset,Site,Vendor,RepairTicket;StockCountSession:AssetCategory;StockCountLine:StockCountSession,StockItem,StockTransaction;StocktakeScan:StocktakeSession,Asset,AssetMovement;" +
+      "BudgetLine:BudgetPlan,BudgetCategory;Expense:Vendor,BudgetCategory,Asset,BudgetProject,MaintenanceVisit;BudgetProject:Department,ImprovementIdea;BudgetProjectAttachment,BudgetProjectActivity,BudgetProjectIssue,BudgetProjectChangeRequest:BudgetProject;BudgetProjectWeek:BudgetProjectActivity;BudgetPlanChangeRequest:BudgetPlan;" +
+      "EmployeeSkillLevel:Employee,PerformanceSkill;LeaveEntry:Employee;" +
+      "AccessSystemOptionVariant:AccessSystemOption;AccessApprovalTemplateStep:AccessApprovalTemplate;AccessRequest:Employee,Department;AccessRequestSystem:AccessRequest,AccessSystemOption;AccessRequestAccount,AccessProvisionTask:AccessRequest;AccessRequestStep:AccessRequest,Employee;AccessApprovalToken:AccessRequest,AccessRequestStep;AccessFormFieldPlacement:AccessFormTemplate;" +
+      "KpiMetricInput,KpiEntry,KpiPeriodNote,KpiPeriodLock,KpiPrintArchive:KpiMetric;KpiFormFieldPlacement:KpiFormTemplate;" +
+      "SystemIncident:Vendor,RepairRequest,RepairTicket;RcaCase:Asset,RepairTicket,RepairRequest,SystemIncident,AssetProblemNote;FmeaItem,CapaAction:RcaCase;CapaAttachment:CapaAction;" +
+      "PriceComparisonItem,PriceQuote:PriceComparison;PriceQuoteLine:PriceQuote,PriceComparisonItem;PriceQuoteAttachment:PriceQuote;" +
+      "NasDevice:Asset;NasDisk,NasPool,NasVolume:NasDevice;NasVolumeSnapshot:NasVolume";
+    var OUT = [["พนักงาน · ฟอร์มสาธารณะ", [8, 6, 5, 17]], ["ผู้อนุมัติ · LINE", [17]], ["Agent บน PC", [14]], ["ตัวส่งข้อมูล NAS", [13]], ["เว็บอื่น · API", [0, 23]], ["Microsoft 365", [17, 15, 0]], ["Discord · Telegram", [22]], ["Google Gemini", [21, 19]], ["Vercel Cron", [22, 14]]];
+    var rowsDef = [[14, 13, 12, 15, 16, 22], [8, 9, 1, 0, 4, 5, 6], [10, 11, 2, 3, 17, 23], [18, 19, 20, 21, 7]];
+    var HUBS = { Asset: 1, Employee: 1, Department: 1, Site: 1, Vendor: 1, RepairTicket: 1 };
+    var NW = 190, NH = 24, GX = 10, GY = 6, PAD = 14, HEAD = 54, GAPX = 90, GAPY = 120;
+    var svg = $("sysmap-svg"), g = $("sysmap-g"), box = $("sysmap"), info = $("sysmap-info");
+    var infoDefault = info.innerHTML;
+    function cols(n) { return n <= 5 ? 1 : n <= 12 ? 2 : 3; }
+
+    var rowBoxes = rowsDef.map(function (r) {
+      return r.map(function (i) {
+        var names = domains[i][2].split(", "), c = cols(names.length), rws = Math.ceil(names.length / c);
+        return { i: i, names: names, c: c, w: c * NW + (c - 1) * GX + 2 * PAD, h: HEAD + rws * (NH + GY) + PAD };
+      });
+    });
+    function rowW(r) { return r.reduce(function (s, b) { return s + b.w; }, 0) + (r.length - 1) * GAPX; }
+    var W = Math.max.apply(null, rowBoxes.map(rowW));
+    var cl = [], P = {}, y = 190;
+    rowBoxes.forEach(function (r) {
+      var x = (W - rowW(r)) / 2, rh = Math.max.apply(null, r.map(function (b) { return b.h; }));
+      r.forEach(function (b) {
+        b.x = x; b.y = y + (rh - b.h) / 2; x += b.w + GAPX; cl[b.i] = b;
+        b.names.forEach(function (nm, k) {
+          P[nm] = { x: b.x + PAD + (k % b.c) * (NW + GX), y: b.y + HEAD + Math.floor(k / b.c) * (NH + GY), d: b.i };
+        });
+      });
+      y += rh + GAPY;
+    });
+    var H = y - GAPY + 30;
+
+    var E = [];
+    FK.split(";").forEach(function (s) {
+      var p = s.split(":");
+      p[0].split(",").forEach(function (c) { p[1].split(",").forEach(function (t) { if (P[c] && P[t] && c !== t) E.push([c, t]); }); });
+    });
+
+    var h = "";
+    cl.forEach(function (b, i) {
+      h += "<g class='c' data-id='c" + i + "'><rect class='cl' x='" + b.x + "' y='" + b.y + "' width='" + b.w + "' height='" + b.h + "' rx='22'/>" +
+        "<text class='ct' x='" + (b.x + PAD + 2) + "' y='" + (b.y + 34) + "'>" + domains[i][0] + "</text>" +
+        "<text class='cc' x='" + (b.x + b.w - PAD) + "' y='" + (b.y + 34) + "' text-anchor='end'>" + b.names.length + "</text></g>";
+    });
+    var OW = 250, OH = 46, ogap = (W - OUT.length * OW) / (OUT.length - 1);
+    OUT.forEach(function (o, k) {
+      var ox = k * (OW + ogap) + OW / 2;
+      o[1].forEach(function (ci) {
+        var b = cl[ci], tx = b.x + b.w / 2, my = (OH + b.y) / 2;
+        h += "<path class='e x' data-a='x" + k + "' data-b='c" + ci + "' d='M" + ox + " " + OH + " C" + ox + " " + my + " " + tx + " " + my + " " + tx + " " + b.y + "'/>";
+      });
+    });
+    E.forEach(function (e) {
+      var a = P[e[0]], b = P[e[1]], x1 = a.x + NW / 2, y1 = a.y + NH / 2, x2 = b.x + NW / 2, y2 = b.y + NH / 2, d;
+      if (Math.abs(y1 - y2) < 40) { var lift = 16 + Math.abs(x1 - x2) * 0.08; d = "M" + x1 + " " + y1 + " C" + x1 + " " + (y1 - lift) + " " + x2 + " " + (y2 - lift) + " " + x2 + " " + y2; }
+      else { var my = (y1 + y2) / 2; d = "M" + x1 + " " + y1 + " C" + x1 + " " + my + " " + x2 + " " + my + " " + x2 + " " + y2; }
+      h += "<path class='e' data-a='" + e[0] + "' data-b='" + e[1] + "' d='" + d + "'/>";
+    });
+    Object.keys(P).forEach(function (nm) {
+      var p = P[nm];
+      h += "<g class='n" + (HUBS[nm] ? " hub" : "") + "' data-id='" + nm + "'><rect x='" + p.x + "' y='" + p.y + "' width='" + NW + "' height='" + NH + "' rx='7'/>" +
+        "<text x='" + (p.x + NW / 2) + "' y='" + (p.y + 16) + "' text-anchor='middle'>" + nm + "</text></g>";
+    });
+    OUT.forEach(function (o, k) {
+      var ox = k * (OW + ogap);
+      h += "<g class='n xo' data-id='x" + k + "'><rect x='" + ox + "' y='0' width='" + OW + "' height='" + OH + "' rx='23'/><text x='" + (ox + OW / 2) + "' y='29' text-anchor='middle'>" + o[0] + "</text></g>";
+    });
+    g.innerHTML = h;
+
+    var els = {}, edgeEls = Array.prototype.slice.call(g.querySelectorAll(".e"));
+    Array.prototype.forEach.call(g.querySelectorAll("[data-id]"), function (el) { els[el.getAttribute("data-id")] = el; });
+
+    $("sysmap-names").innerHTML = Object.keys(P).sort().map(function (n) { return "<option value='" + n + "'>"; }).join("");
+    $("sysmap-dom").innerHTML += domains.map(function (d, i) { return "<option value='" + i + "'>" + d[0] + " (" + d[1] + ")</option>"; }).join("");
+
+    // เลื่อนและซูม
+    var view = { x: 0, y: 0, k: 1 }, touched = false, drag = null;
+    function apply() { g.setAttribute("transform", "translate(" + view.x + " " + view.y + ") scale(" + view.k + ")"); }
+    function size() { var r = svg.getBoundingClientRect(); return [r.width || 800, r.height || 600]; }
+    function zoomTo(bx, by, bw, bh, maxK) {
+      var s = size(), k = Math.min(s[0] / bw, s[1] / bh) * 0.94;
+      if (maxK) k = Math.min(k, maxK);
+      view.k = k; view.x = s[0] / 2 - (bx + bw / 2) * k; view.y = s[1] / 2 - (by + bh / 2) * k; apply();
+    }
+    function fit() { zoomTo(0, 0, W, H); }
+    function zoomBy(f, cx, cy) {
+      var s = size(); if (cx == null) { cx = s[0] / 2; cy = s[1] / 2; }
+      var k = Math.max(0.08, Math.min(3, view.k * f));
+      view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; touched = true; apply();
+    }
+    function zoomCluster(i) { var b = cl[i]; touched = true; zoomTo(b.x - 40, b.y - 40, b.w + 80, b.h + 80, 1.5); }
+
+    function select(id) {
+      Array.prototype.forEach.call(g.querySelectorAll(".on, .pick"), function (el) { el.classList.remove("on"); el.classList.remove("pick"); });
+      if (!id || !els[id]) { g.classList.remove("sel"); info.innerHTML = infoDefault; return; }
+      g.classList.add("sel"); els[id].classList.add("on"); els[id].classList.add("pick");
+      var to = [], from = [];
+      edgeEls.forEach(function (el) {
+        var a = el.getAttribute("data-a"), b = el.getAttribute("data-b");
+        if (a === id) { el.classList.add("on"); if (els[b]) els[b].classList.add("on"); to.push(b); }
+        else if (b === id) { el.classList.add("on"); if (els[a]) els[a].classList.add("on"); from.push(a); }
+      });
+      if (P[id]) {
+        els["c" + P[id].d].classList.add("on");
+        info.innerHTML = "<b>" + id + "</b> · กลุ่ม " + domains[P[id].d][0] +
+          " · อ้างถึง " + to.length + (to.length ? ": " + to.join(", ") : "") +
+          " · ถูกอ้างโดย " + from.length + (from.length ? ": " + from.join(", ") : "");
+      } else {
+        info.innerHTML = "<b>" + els[id].textContent + "</b> · แลกเปลี่ยนข้อมูลกับกลุ่ม: " + to.map(function (c) { return domains[+c.slice(1)][0]; }).join(", ");
+      }
+    }
+
+    svg.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, m: false, t: e.target };
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    svg.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) { drag.m = true; touched = true; }
+      if (drag.m) { view.x = drag.vx + dx; view.y = drag.vy + dy; apply(); }
+    });
+    svg.addEventListener("pointerup", function () {
+      if (!drag) return;
+      if (!drag.m) {
+        var n = drag.t.closest ? drag.t.closest("[data-id]") : null, id = n ? n.getAttribute("data-id") : null;
+        if (id && /^c\d+$/.test(id)) zoomCluster(+id.slice(1)); else select(id);
+      }
+      drag = null;
+    });
+    svg.addEventListener("pointercancel", function () { drag = null; });
+    svg.addEventListener("wheel", function (e) {
+      if (!e.ctrlKey && !e.metaKey && !box.classList.contains("full")) return;
+      e.preventDefault();
+      var r = svg.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    $("sysmap-in").addEventListener("click", function () { zoomBy(1.35); });
+    $("sysmap-out").addEventListener("click", function () { zoomBy(1 / 1.35); });
+    $("sysmap-fit").addEventListener("click", function () { touched = false; select(null); fit(); });
+    $("sysmap-full").addEventListener("click", function () {
+      var on = box.classList.toggle("full");
+      this.textContent = on ? "ย่อกลับ" : "ขยายเต็มหน้า";
+      requestAnimationFrame(function () { if (!touched) fit(); });
+    });
+    $("sysmap-dom").addEventListener("change", function () { if (this.value !== "") zoomCluster(+this.value); });
+    $("sysmap-q").addEventListener("change", function () {
+      var v = this.value.trim().toLowerCase(), hit = null;
+      Object.keys(P).forEach(function (n) { if (!hit && n.toLowerCase() === v) hit = n; });
+      if (!hit) Object.keys(P).forEach(function (n) { if (!hit && v && n.toLowerCase().indexOf(v) >= 0) hit = n; });
+      if (!hit) { info.innerHTML = "ไม่พบตารางชื่อ <b>" + this.value.replace(/[<>&]/g, "") + "</b> ลองพิมพ์บางส่วนของชื่อ เช่น Repair"; return; }
+      select(hit); touched = true;
+      zoomTo(P[hit].x - 500, P[hit].y - 300, NW + 1000, NH + 600, 1.3);
+    });
+    window.addEventListener("resize", function () { if (!touched) fit(); });
+    fit();
+    requestAnimationFrame(function () { if (!touched) fit(); });
+  })();
+
+  // ── ปุ่มขยายของแผนภาพ Mermaid ──
+  Array.prototype.forEach.call(document.querySelectorAll("figure.card"), function (fig, idx) {
+    var sc = fig.querySelector(".scroll");
+    if (!sc || !fig.querySelector("pre.mermaid")) return;
+    var isErd = !!fig.closest("#erd"), scale = isErd ? 1 : 0, nat = 0;
+    var bar = document.createElement("div");
+    bar.className = "zbar";
+    bar.innerHTML = "<button class='btn' type='button' aria-label='ย่อแผนภาพ'>−</button><span></span><button class='btn' type='button' aria-label='ขยายแผนภาพ'>+</button><button class='btn' type='button'>พอดีกรอบ</button>";
+    fig.insertBefore(bar, sc);
+    var b = bar.querySelectorAll("button"), lab = bar.querySelector("span");
+    function paint() {
+      var s = sc.querySelector("svg");
+      lab.textContent = scale ? Math.round(scale * 100) + "%" : "พอดี";
+      if (!s) return;
+      if (!nat) nat = (s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width) || s.getBoundingClientRect().width;
+      if (scale && nat) { s.style.maxWidth = "none"; s.style.width = Math.round(nat * scale) + "px"; s.style.height = "auto"; }
+      else { s.style.maxWidth = ""; s.style.width = ""; s.style.height = ""; }
+    }
+    b[0].addEventListener("click", function () { scale = Math.max(0.5, (scale || 1) - 0.25); paint(); });
+    b[1].addEventListener("click", function () { scale = Math.min(4, (scale || 1) + 0.25); paint(); });
+    b[2].addEventListener("click", function () { scale = 0; paint(); });
+    paint();
+    if (window.MutationObserver) {
+      var seen = false;
+      new MutationObserver(function () {
+        var s = sc.querySelector("svg");
+        if (s && !seen) { seen = true; nat = 0; setTimeout(paint, 50); }
+      }).observe(sc, { childList: true, subtree: true });
+    }
+  });
+
+  // ── เปิดไฟล์นอกหน้า Artifact: ไม่มีตัววาด Mermaid ให้ จึงโหลดมาวาดเอง ──
+  setTimeout(function () {
+    var left = Array.prototype.filter.call(document.querySelectorAll("pre.mermaid"), function (p) {
+      return !p.querySelector("svg") && !p.hasAttribute("data-processed");
+    });
+    if (!left.length || window.mermaid) return;
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js";
+    s.onload = function () {
+      var dark = getComputedStyle(document.documentElement).colorScheme.indexOf("dark") >= 0;
+      try {
+        window.mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose", fontFamily: "Geist, 'IBM Plex Sans Thai', system-ui, sans-serif", er: { useMaxWidth: true }, flowchart: { useMaxWidth: true } });
+        window.mermaid.run({ nodes: left });
+      } catch (err) {}
+    };
+    s.onerror = function () {
+      left.forEach(function (p) { p.insertAdjacentHTML("beforebegin", "<p class='note'>โหลดตัววาดแผนภาพไม่ได้ (ต้องต่ออินเทอร์เน็ต) ด้านล่างคือโค้ดของแผนภาพ</p>"); });
+    };
+    document.head.appendChild(s);
+  }, 2500);
+
+  // ── ลำดับงาน ──
+  function flowHtml(f) {
+    var steps = f.s.map(function (s) {
+      var c = "", t = s;
+      if (s.charAt(0) === "!") { c = "bad"; t = s.slice(1); }
+      else if (s.charAt(0) === "*") { c = "end"; t = s.slice(1); }
+      else if (s.charAt(0) === "~") { c = "side"; t = s.slice(1); }
+      return "<li class='" + c + "'><span>" + t + "</span></li>";
+    }).join("");
+    return "<div class='flow'><h4>" + f.n + (f.w ? "<small>" + f.w + "</small>" : "") + "</h4><ol class='steps'>" + steps + "</ol><p>" + f.p + "</p></div>";
+  }
+  var flows = [
+    { n: "คำร้อง IT", w: "RequestStatus · repairs/requests/shared.ts", s: ["new", "reviewing", "~waiting_parts", "converted", "*closed"], p: "<b>converted</b> เกิดจากการเปิดใบซ่อมเท่านั้น และเป็นจุดที่นาฬิกา SLA หยุด · ช่วงรออะไหล่ถูกหักออกจากเวลา · ความสำคัญคำนวณจากผลกระทบ × โอกาสลาม ไม่มีใครเลือกเอง" },
+    { n: "คำร้อง HIS / CRM", w: "programmer-workflow.ts", s: ["new", "reviewing", "testing", "*closed"], p: "นาฬิกาหยุดที่ <b>testing</b> · ใช้ตารางเดียวกับคำร้อง IT แยกด้วยช่องรับงาน (ADR 0010) · ผู้แจ้งยืนยันว่าใช้ได้แล้วได้ แต่ปิดใบเองไม่ได้ (ADR 0011)" },
+    { n: "ใบซ่อม / เคลม", w: "RepairStatus · actions/repairs.ts", s: ["open", "in_progress", "~waiting_parts", "*returned", "!cancelled"], p: "เปิดใบ → อุปกรณ์เป็น repair · ปิดใบต้องระบุผล: ซ่อมได้ / ซ่อมไม่ได้ / ได้ของทดแทน (ต้องมี S/N ใหม่) / คืนโดยไม่ซ่อม · สถานะใบซ่อมย้อนไปอัปเดตคำร้องต้นทาง" },
+    { n: "ยืม-คืนอุปกรณ์", w: "LoanStatus · actions/loans.ts", s: ["requested", "approved", "picked_up", "*returned", "!cancelled"], p: "ใบที่ IT คีย์เองเริ่มที่ <b>approved</b> · ยกเลิกได้ก่อนรับของเท่านั้น · ขยายเวลาเพิ่มแถว LoanExtension โดยสถานะไม่เปลี่ยน" },
+    { n: "คำขอเบิกอุปกรณ์", w: "ProcurementStatus · lib/procurement.ts", s: ["requested", "verified", "~รอของ (รายการ)", "*issued", "!rejected / cancelled"], p: "คนกดได้แค่ requested ↔ verified · สถานะปิดของใบ<b>คำนวณจากรายการ</b>: จ่ายไปแล้วแม้บางส่วน = issued (ADR 0020 คำขอเบิกคือการตัดสต็อก)" },
+    { n: "ขอ / แก้ไข / ยกเลิกสิทธิ์", w: "AccessRequestStatus · access-request-flow.ts", s: ["pending", "อนุมัติทีละขั้น", "approved", "provisioning", "*completed", "!rejected"], p: "ขั้นอนุมัติคัดลอกจากแม่แบบตอนสร้างใบ · อนุมัติได้ 3 ทาง: ในเว็บ ลิงก์ไม่ต้องล็อกอิน และปุ่มใน LINE · ใบที่เสร็จแล้วสร้างใบยกเลิกสิทธิ์ต่อได้" },
+    { n: "เอกสารงบและโครงการ", w: "BudgetDocStatus · budget-project-flow.ts", s: ["draft", "submitted", "reviewing", "*approved"], p: "เดินหน้าได้ทีละขั้น ถอยกลับได้ทุกขั้น · <b>approved</b> ล็อกเอกสาร แก้ได้ผ่านคำขอแก้ไขเท่านั้น · ความคืบหน้าของงานเป็นอีกชุด: pending / in_progress / done / delayed" },
+    { n: "ไอเดียปรับปรุง", w: "IdeaStatus · improvement-ideas.pure.ts", s: ["new", "reviewing", "~parked", "*promoted", "!rejected"], p: "<b>promoted</b> เกิดจากการยกเป็นโครงการเท่านั้น และสร้าง BudgetProject ให้ทันที" },
+    { n: "งานสั่งทำกราฟิก", w: "DesignRequestStatus · design-requests.pure.ts", s: ["new", "accepted", "in_progress", "~waiting_info", "review", "*delivered", "!cancelled"], p: "ต้องรับงานก่อน ซึ่งเป็นการยืนยันวันส่ง · ช่วงรอข้อมูลหยุดนาฬิกาและเลื่อนกำหนดส่ง (เพดาน 10 วันทำการต่อครั้ง)" },
+    { n: "RCA", w: "RcaStatus · rca/rca.pure.ts", s: ["analyzing", "actioning", "*closed", "!cancelled"], p: "ไปขั้นลงมือได้เมื่อมีสาเหตุรากและงานแก้ไขอย่างน้อย 1 งาน · ปิดได้เฉพาะแอดมิน เมื่อทุกงานจบและมีอย่างน้อย 1 งานที่ตรวจผลแล้ว · เปิดใหม่ได้โดยต้องระบุเหตุผล" },
+    { n: "งานแก้ไข / ป้องกัน (CAPA)", w: "CapaStatus · rca/rca.pure.ts", s: ["pending", "in_progress", "done_pending_verify", "*verified", "!cancelled"], p: "ส่งตรวจต้องแนบหลักฐาน · งานเชิงป้องกันต้องมีเกณฑ์ความสำเร็จก่อนตรวจผ่าน · งานถูกแช่แข็งเมื่อเคสปิดหรือยกเลิก" },
+    { n: "เหตุขัดข้องของระบบ", w: "SystemIncident · ADR 0019", s: ["detectedAt", "actionStartedAt", "mitigatedAt", "*restoredAt"], p: "ไม่มีสถานะ ใช้เวลา 4 จุดแทน · KPI M3 วัดจากจุดที่ 1 ถึงจุดที่ 2 · แบ่งเป็น network / server / cloud และระบุว่าเป็นความรับผิดชอบภายในหรือภายนอก" },
+    { n: "ตรวจนับทรัพย์สิน และนับสต็อก", w: "StocktakeStatus · StockCountStatus", s: ["open", "*closed"], p: "เปิดรอบตรวจนับได้ครั้งละ 1 รอบ · ผลสแกนมี 3 แบบ: ตรง / ไม่ตรง / ไม่อยู่ในทะเบียน · ปิดรอบแล้วเก็บภาพข้อมูลไว้และแก้ไม่ได้" },
+    { n: "PM", w: "PmStatus · PmItemResult", s: ["pending", "in_progress", "*done"], p: "รอบ: รายเดือน / รายไตรมาส / รายปี / เฉพาะกิจ · แต่ละข้อให้ผล ผ่าน / ไม่ผ่าน / ไม่เกี่ยว · บางข้อติ๊กอัตโนมัติจากข้อมูล Agent (ADR 0009)" }
+  ];
+  $("flow-list").innerHTML = flows.map(flowHtml).join("");
+
+  var chains = [
+    { n: "แจ้งปัญหา → ซ่อม → คืนเครื่อง", s: ["ฟอร์มสาธารณะ", "RepairRequest", "RepairTicket", "StockTransaction (อะไหล่)", "*AssetMovement repair_in"], p: "อะไหล่เฉพาะงานต้องผ่านคลัง (ADR 0017) · เปลี่ยนแบต UPS หรือหมึกจากใบซ่อมจะเขียนประวัติของอุปกรณ์นั้นด้วย" },
+    { n: "คำร้อง → เหตุขัดข้อง → แก้ที่ราก", s: ["RepairRequest", "SystemIncident", "RcaCase", "*CapaAction"], p: "คำร้องที่ยกระดับเป็นเหตุขัดข้องแล้วย้ายช่องรับงานไม่ได้ · RCA เปิดจากใบซ่อม อุปกรณ์ หรือบันทึกปัญหาของอุปกรณ์ได้เช่นกัน" },
+    { n: "ไอเดีย → โครงการ → เงิน → KPI", s: ["ImprovementIdea", "BudgetProject", "Expense", "*KPI Y1"], p: "Y1 นับโครงการที่ done และเอกสาร approved ภายในปี เฉพาะแผนกที่ตั้งไว้" },
+    { n: "ขอสิทธิ์ → สร้างบัญชี", s: ["AccessRequest", "AccessRequestStep", "AccessProvisionTask", "*Microsoft 365"], p: "เมื่ออนุมัติครบ ระบบสร้างบัญชีและผูกลิขสิทธิ์ผ่าน Graph ให้ · จำนวนที่นั่งของ /software นับจาก Employee.m365Plan" },
+    { n: "เบิกของ → ตัดสต็อก", s: ["ฟอร์มสาธารณะ", "ProcurementRequest", "StockTransaction", "*ประวัติเบิก-จ่าย"], p: "ของต่ำกว่าจุดสั่งซื้อจะขึ้นแจ้งเตือน · ผลนับสต็อกที่ไม่ตรงสร้างรายการปรับยอดให้" },
+    { n: "PM → ซ่อม", s: ["PmSchedule", "PmChecklistItem ไม่ผ่าน", "*RepairTicket"], p: "ประวัติ PM ของเครื่องเปิดดูได้จาก QR บนเครื่องโดยไม่ต้องล็อกอิน" },
+    { n: "Agent → ทะเบียน → PM", s: ["สแกนเครื่อง", "AgentDevice", "AssetComponent (BOM)", "*ติ๊ก PM อัตโนมัติ"], p: "เมื่อเริ่มติดตามด้วย BOM แล้ว สเปกของเครื่องมาจาก BOM ที่เดียว (ADR 0007) · IPAM อ่าน IP จากข้อมูลชุดนี้" },
+    { n: "งานประจำวัน → ตัวชี้วัด", s: ["คำร้อง IT → M2", "HIS/CRM → P1", "เหตุขัดข้อง → M3", "กราฟิก → G1, G3", "*สำรองข้อมูล → Q1"], p: "ทุกสูตรอยู่ที่ src/lib/kpi/compute.ts · งวดที่ล็อกแล้วใช้ตัวเลขที่บันทึกไว้ รายการย่อยคำนวณสด (ADR 0013)" }
+  ];
+  $("chain-list").innerHTML = chains.map(flowHtml).join("");
+
+  // ── จุดเชื่อมต่อ ──
+  var HAVE = "<span class='st'>ใช้ได้วันนี้</span>", BUILD = "<span class='st warn'>ต้องสร้างเพิ่ม</span>", OWN = "<span class='st info'>มี แต่ใช้ภายใน</span>", UNK = "<span class='st mute'>ยังไม่ได้ตรวจ</span>";
+  var ints = [
+    ["เว็บอื่นดึงข้อมูลจากเรา", "รายชื่อพนักงาน แผนก สาขา<span class='d'>GET /api/external/v1/employees · departments · sites</span>", "คีย์ sxk_ + ขอบเขตต่อคีย์", HAVE],
+    ["", "ตรวจว่าระบบยังทำงาน<span class='d'>GET /api/health</span>", "ไม่ต้อง", HAVE],
+    ["", "ส่งออก CSV / Excel / PDF จากหน้าจอ และไฟล์สำรองทั้งระบบ<span class='d'>คนกดเอง ไม่ใช่ระบบเรียก</span>", "ล็อกอิน", HAVE],
+    ["", "อุปกรณ์ ใบซ่อม สต็อก การแจ้งเตือน เป็น JSON", "", BUILD],
+    ["", "แจ้งระบบอื่นเมื่อมีเหตุการณ์ (webhook ขาออก) · ปฏิทินแบบ subscribe", "", BUILD],
+    ["เว็บอื่นส่งข้อมูลเข้าเรา", "ฟอร์มสาธารณะ 6 แบบ<span class='d'>POST /api/report-issue · procurement-request · access-request · loan-request · design-request · improvement-ideas</span>", "ไม่ต้อง มีกับดักบอตและจำกัดต่อ IP", OWN],
+    ["", "ข้อมูลเครื่องจาก Agent และสถานะ NAS<span class='d'>POST /api/agent/* · /api/nas/report</span>", "รหัสรายเครื่อง", OWN],
+    ["", "ปุ่มอนุมัติและผูกบัญชีจาก LINE<span class='d'>POST /api/line-webhook</span>", "ลายเซ็น HMAC ของ LINE", OWN],
+    ["", "นำเข้า Excel ของอุปกรณ์ พนักงาน และกิจกรรมโครงการ<span class='d'>คนอัปโหลดเอง</span>", "ล็อกอิน + สิทธิ์ import", HAVE],
+    ["", "ให้ระบบอื่นเปิดคำร้อง / เหตุขัดข้อง / ปรับสต็อกด้วยคีย์", "", BUILD],
+    ["ล็อกอินร่วม", "เข้าด้วยบัญชี Microsoft 365<span class='d'>/auth/sso → Supabase → Azure</span>", "OAuth", HAVE],
+    ["", "ล็อกอินครั้งเดียวข้ามเว็บ<span class='d'>แต่ละเว็บมีบัญชีและบทบาทของตัวเอง</span>", "", BUILD],
+    ["ลิงก์และฝังหน้า", "ลิงก์ตรงไปหน้าของรายการ และหน้าสาธารณะที่ใช้รหัสในลิงก์", "ตามชนิดหน้า", HAVE],
+    ["", "การ์ดในหน้าเลือกระบบ <code>/</code> ชี้ไปเว็บอื่น<span class='d'>ตอนนี้มีเว็บตรวจระบบประจำวัน</span>", "ไม่ต้อง", HAVE],
+    ["", "ฝังหน้าของระบบนี้ใน iframe ของเว็บอื่น", "", UNK]
+  ];
+  $("tbl-int").tBodies[0].innerHTML = ints.map(function (r) {
+    return "<tr><td>" + (r[0] ? "<b>" + r[0] + "</b>" : "") + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>";
+  }).join("");
+
+  var routes = [
+    ["GET /api/external/v1/employees", "รายชื่อพนักงาน (ไม่มีข้อมูลอ่อนไหว)", "Bearer sxk_ ขอบเขต employees", "60/นาที/คีย์"],
+    ["GET /api/external/v1/departments", "แผนกพร้อมสาขา", "Bearer sxk_ ขอบเขต departments", "60/นาที/คีย์"],
+    ["GET /api/external/v1/sites", "สาขา (ไม่รวมอาคาร)", "Bearer sxk_ ขอบเขต sites", "60/นาที/คีย์"],
+    ["POST /api/agent/heartbeat", "สัญญาณชีพจากเครื่อง PC", "รหัสรายเครื่อง หรือรหัสร่วมที่หมุนทุก 7 วัน", "30/5 นาที/IP · 64 KB"],
+    ["POST /api/agent/full-scan", "ฮาร์ดแวร์และซอฟต์แวร์ทั้งเครื่อง", "เหมือนข้างบน", "2 MB"],
+    ["GET /api/agent/latest-script", "Agent อัปเดตตัวเอง", "เหมือนข้างบน", "30/5 นาที/IP"],
+    ["POST /api/nas/report", "สถานะ NAS ทุกชั่วโมง", "รหัสราย NAS", "ใช้ตัวจำกัดเดียวกับ Agent"],
+    ["POST /api/line-webhook", "อนุมัติใบขอสิทธิ์ · ผูกบัญชี LINE", "X-Line-Signature", ""],
+    ["GET /api/cron/notify · backup · gc", "งานตามเวลา (gc เรียกเองเท่านั้น)", "Bearer CRON_SECRET", ""],
+    ["GET /api/health", "ตรวจฐานข้อมูล ตอบแค่ ok / fail", "ไม่ต้อง", ""],
+    ["POST /api/track/[token]/confirm · comment · rate", "ผู้แจ้งยืนยัน ตอบกลับ ให้คะแนน", "รหัสติดตาม 8 ตัว", "5/10 นาที (comment)"],
+    ["POST /api/chat", "ผู้ช่วย AI ถามข้อมูลอุปกรณ์", "ล็อกอิน", "20/5 นาที/คน"]
+  ];
+  $("tbl-routes").tBodies[0].innerHTML = routes.map(function (r) {
+    return "<tr><td><span class='mono'>" + r[0] + "</span></td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>";
+  }).join("");
+})();
+</script>

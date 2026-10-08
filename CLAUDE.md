@@ -483,6 +483,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | เหตุผลของการตัดสินใจเชิงโครงสร้าง | `docs/adr/` (0001–0026) |
 | ผลตรวจ UX รายหน้า + สถานะ | `docs/ux-review-backlog.md` |
 | แบบที่ผู้ใช้อนุมัติ (mockup) | `docs/mockups/` |
+| แผนที่ระบบทั้งหมด (ผังรวม 171 ตาราง, DFD, ER, Flowchart, Sequence, จุดเชื่อมต่อ) — ผู้ใช้ขอข้อมูล flow/แผนภาพอีกเมื่อไร **ให้อัปเดตต่อในไฟล์นี้และ Artifact เดิม ห้ามสร้างหน้าใหม่** (วิธีอัปเดตอยู่ในคอมเมนต์หัวสคริปต์ของไฟล์) | `docs/system-map.html` · https://claude.ai/artifact/WkWSpmwtgQ1rWqDk1Ah1zz |
 | **handoff เก่าทั้งหมด (ก.ค.–4 ต.ค. 2569)** — ค้นด้วย `grep` เมื่อต้องการที่มาของงานเก่า ห้ามอ่านทั้งไฟล์ (~950 KB) | `docs/handoff-archive.md` |
 
 คอมเมนต์ในโค้ด/migration ที่เขียนว่า "ดู CLAUDE.md handoff …" หรืออ้างหัวข้อที่ไม่มีในไฟล์นี้ (เช่น "แยกหน้า HIS/CRM", "กลไกหยุดนาฬิกา", "โมดูล KPI ส่วนที่ 3") — เนื้อหานั้นอยู่ใน `docs/handoff-archive.md` ค้นด้วยคำในคอมเมนต์ · ห้ามแก้ไฟล์ migration เก่าเพื่อเปลี่ยนคอมเมนต์ (checksum)
