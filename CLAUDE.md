@@ -586,7 +586,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | Agent เก็บข้อมูลเครื่อง (`/agent-computers` 6 แท็บ + รายละเอียดเครื่อง) | ครบ | `docs/handoff-agent.md` |
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
-| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ลงโค้ดแล้ว ยังไม่ได้ทดสอบกดจริง | `docs/handoff-stock.md` |
+| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ครบ ทดสอบกดจริงบน production แล้ว · `/procurement` มี mockup แบบ A รอผู้ใช้เลือก | `docs/handoff-stock.md` |
 | ยืม-คืนอุปกรณ์ (`/loans` หน้าคิว) | ลงโค้ดแล้ว ยังไม่ได้ทดสอบบน production · ใบยืม ปฏิทิน ประวัติ รายงาน ยังธีมเดิม | `docs/handoff-loans.md` |
 | **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`, หน้าย่อยของ `/loans`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
