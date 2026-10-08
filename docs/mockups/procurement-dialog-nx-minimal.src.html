@@ -1,0 +1,154 @@
+<title>หน้าต่างจ่ายของ แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — หน้าต่าง "จ่าย / จัดการ" ของหน้ารายการคำขอเบิก /procurement
+   แนวคิด: หน้าต่าง = ใบเดียวกับหน้าเต็ม /procurement/[requestNo] ที่ตัดเหลือเฉพาะงานที่ทำที่เคาน์เตอร์ (ของที่ขอ + ปุ่มตัดสินรายบรรทัด)
+   ใช้ชิ้นส่วนและ CSS จริงชุดเดียวกับหน้าเต็ม (nx-stock.css · nx-procurement.css · nx-procurement-detail.css) — ลงโค้ดแล้วเหลือตรรกะที่เดียวคือ ProcurementTicketNx
+   ที่ไม่อยู่ในหน้าต่าง (ดูได้จาก "เปิดเต็มหน้า"): เส้นทางของใบ บันทึกการดำเนินการ ประวัติการแก้ไข พิมพ์ใบเบิก */
+:root { --page-bg: #eef1f5; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --dlg-bg: linear-gradient(180deg, #ffffff, #f7f9fc); --dlg-line: rgb(15 20 30 / .16); --dlg-sh: 0 4px 10px rgb(15 20 30 / .10), 0 34px 70px -20px rgb(15 20 30 / .42); --ov: rgb(15 20 30 / .38); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #07080a; --page-fg: #f4f5f7; color-scheme: dark; --dlg-bg: linear-gradient(180deg, #17191d, #101114); --dlg-line: rgb(255 255 255 / .16); --dlg-sh: 0 1px 0 rgb(255 255 255 / .07) inset, 0 40px 90px -24px rgb(0 0 0 / 1); --ov: rgb(0 0 0 / .6); } }
+:root[data-theme="dark"] { --page-bg: #07080a; --page-fg: #f4f5f7; color-scheme: dark; --dlg-bg: linear-gradient(180deg, #17191d, #101114); --dlg-line: rgb(255 255 255 / .16); --dlg-sh: 0 1px 0 rgb(255 255 255 / .07) inset, 0 40px 90px -24px rgb(0 0 0 / 1); --ov: rgb(0 0 0 / .6); }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+/*__CSS:src/components/procurement/nx-procurement.css__*/
+/*__CSS:src/components/procurement/nx-procurement-detail.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 86ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-root.nasx { padding: 0; }
+.mk-stage { position: relative; padding: 24px 16px 56px; background: var(--ov); min-height: 80dvh; }
+.mk-dlg { position: relative; max-width: 980px; margin: 0 auto; border-radius: 26px; border: 1px solid var(--dlg-line); background: var(--dlg-bg); box-shadow: var(--dlg-sh); padding: 26px; }
+.mk-x { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--nx-muted); }
+.mk-x:hover { background: rgb(var(--nx-w) / .06); color: var(--nx-text); }
+.mk-x svg { width: 18px; height: 18px; }
+.mk-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 12px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); }
+@media (max-width: 640px) { .mk-stage { padding: 12px 8px 40px; } .mk-dlg { padding: 18px; border-radius: 22px; } }
+
+/* เฉพาะ mockup: หน้านี้เลื่อนทั้งหน้า (หน้าต่างจริงเลื่อนข้างในกล่อง) */
+.mk-dlg .nxpd-dfoot { bottom: 0; }
+/*__DIALOG_START__ ของเฉพาะหน้าต่าง — ต่อท้าย nx-procurement-detail.css ตอนลงโค้ด */
+/* กล่องของหน้าต่างใส่คลาส .nasx เอง (หน้าต่างถูกวาดนอกหน้า) จึงใช้ --nx-* และชิ้นส่วนของหน้าเต็มได้ทั้งหมด */
+.nasx.nxpd-dlg { padding: 0; }
+.nxpd-dlg .nxsk-page { gap: 16px; }
+.nxpd-dh { display: grid; gap: 6px; padding-right: 44px; }
+.nasx .nxpd-dh h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 22px; font-weight: 400; letter-spacing: -.01em; color: var(--nx-text); }
+.nxpd-dh h2 .nxpq-id { font-size: 1em; }
+.nxpd-dh h2 .nxsk-st, .nxpd-dh h2 .nxpq-urg { font-size: 14px; }
+.nxpd-dh p { margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxpd-dh p b { font-weight: 500; color: var(--nx-text); }
+.nxpd-dh p .late { color: var(--nx-crit); font-weight: 500; }
+.nxpd-dh a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -12px; color: var(--nx-soft); font-size: 14px; text-underline-offset: 4px; }
+.nxpd-dh a svg { width: 15px; height: 15px; }
+/* ข้อเท็จจริงของคำขอ บรรทัดเดียว */
+.nxpd-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; margin: 0; font-size: 14px; }
+.nxpd-facts div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.nxpd-facts dt { flex: none; font-size: 13.5px; color: var(--nx-muted); }
+.nxpd-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.nxpd-facts .nxsk-btn { margin-left: 4px; }
+/* แถบล่างเกาะขอบหน้าต่าง: ปิดเรื่องอยู่ซ้าย ปิดหน้าต่างอยู่ขวา */
+.nxpd-dfoot { position: sticky; bottom: -26px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 0 -26px -26px; padding: 14px 26px; border-top: 1px solid var(--nx-line); border-radius: 0 0 26px 26px; background: var(--nxpd-foot, var(--nx-surface)); }
+.nxpd-dfoot > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxpd-dfoot .grow { flex: 1 1 320px; }
+.nxpd-dfoot .nxsk-in { flex: 1 1 220px; border-radius: 12px; }
+/* จอแคบ: ปุ่มปิดเรื่องมีหลายปุ่ม แถบล่างไม่เกาะขอบ (ไม่บังของที่ขอ) */
+@media (max-width: 640px) { .nxpd-dfoot { position: static; margin: 0 -18px -18px; padding: 12px 18px; border-radius: 0 0 22px 22px; } .nxpd-dfoot .nxsk-btn { flex: 1 1 auto; } }
+/*__DIALOG_END__*/
+</style>
+
+<div class="nxs">
+ <div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A</b> · <b>หน้าต่าง "จ่าย / จัดการ" ของหน้ารายการคำขอเบิก</b> · เป็นใบเดียวกับหน้าเต็มของคำขอ ตัดเหลือเฉพาะงานที่ทำที่เคาน์เตอร์ · ข้อมูลตัวอย่าง (ตอนนี้ระบบจริงไม่มีใบที่ยังเปิดอยู่) · ปุ่มในบรรทัดกดแล้วบอกว่าหน้าจริงทำอะไร</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สภาพของใบ"><button type="button" id="s-open" aria-pressed="true">ใบที่ยังเปิด</button><button type="button" id="s-verify" aria-pressed="false">กำลังตรวจของชำรุด</button><button type="button" id="s-closed" aria-pressed="false">ใบที่ปิดแล้ว</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage">
+    <div class="mk-dlg" role="dialog" aria-labelledby="dt">
+      <button type="button" class="mk-x" data-x="close" aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="nasx nxpd-dlg">
+        <div class="nxsk nxpq nxpd">
+          <div class="nxsk-page" id="body"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mk-toast" id="toast" role="status" hidden></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const OUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+const LINK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
+
+// บรรทัดตัวอย่าง: [#, ชื่อ, รายละเอียด, ขอ, จ่ายแล้ว, ในคลัง(null=ไม่ผูกคลัง), สถานะ go|short|wait|done|rej|cut, เหตุผล, ประวัติการจ่าย]
+const OPEN=[
+ [1,"เมาส์ไร้สาย Signo WM-121","Signo WM-121 · สิ้นเปลือง · ฿290 / ชิ้น",3,0,5,"go"],
+ [2,"แฟลชไดรฟ์ DataTraveler Exodia 64 GB","Kingston · สิ้นเปลือง · ฿235 / ชิ้น",4,2,1,"short",null,["6 ต.ค. 2569 · จ่าย <b>2</b> · ผู้เบิก ยศสุนทร ศรีสมศักดิ์ (ประมวลผลและวิเคราะห์ข้อมูล) · บันทึกโดย admin@semed.co.th","รวมที่จ่าย <b>฿470.00</b>"]],
+ [3,"จอมอนิเตอร์ 24 นิ้ว","ครุภัณฑ์ · จอมอนิเตอร์",1,0,null,"go"],
+ [4,"หัวแลน RJ45 CAT6","สิ้นเปลือง · ฿100 / กล่อง",2,0,0,"wait"],
+ [5,"สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร","สิ้นเปลือง · ฿80 / ชิ้น",1,1,0,"done",null,["5 ต.ค. 2569 · จ่าย <b>1</b> · ผู้เบิก ยศสุนทร ศรีสมศักดิ์ · บันทึกโดย admin@semed.co.th"]],
+ [6,"คีย์บอร์ดเกมมิ่ง RGB","สิ้นเปลือง",1,0,null,"rej","มีคีย์บอร์ดสำรองในคลังให้ใช้แทนแล้ว"],
+];
+const CLOSED=OPEN.map(l=>{const c=l.slice();if(["go","short","wait"].includes(c[6])){c[6]=c[4]>0?"cut":"cut";c[7]="ยกเลิกคำขอ: ผู้ขอแจ้งว่าไม่ต้องการแล้ว"}return c});
+const LS={go:["go","จ่ายได้เลย"],wait:["wait","รอของเข้า"],done:["ok","จ่ายครบ"],rej:["drop","ไม่อนุมัติ"],cut:["drop","ตัดออก"]};
+let state="open",rejecting=false;
+
+function line(l,closed){
+ const [no,name,sub,qty,issued,stock,st,why,hist]=l,left=qty-issued,dropped=st==="rej"||st==="cut";
+ const label=st==="short"?(stock?"ของไม่พอ มี "+stock:"ของหมด"):LS[st][1],cls=st==="short"?"short":LS[st][0];
+ const actionable=!closed&&!dropped&&left>0,canGive=st==="go"||(st==="short"&&stock>0);
+ return '<div class="nxpd-line'+(dropped?" off drop":left===0?" off":"")+'"><div class="nxpd-lt"><span class="no">'+no+'</span><span class="nm"><b>'+esc(name)+'</b><small>'+esc(sub)+'</small></span>'
+  +'<span class="num" data-l="ขอ">'+qty+'</span><span class="num" data-l="จ่ายแล้ว">'+issued+'</span><span class="num b" data-l="ค้าง">'+(dropped?"—":left)+'</span><span class="num" data-l="ในคลัง">'+(stock==null?'<span class="nxpd-mu">ไม่ผูกคลัง</span>':stock)+'</span>'
+  +'<span class="st"><span class="nxpq-ls '+cls+'">'+label+'</span></span></div>'
+  +(dropped&&why?'<p class="nxpd-note">เหตุผล: <b>'+esc(why)+'</b></p>':"")
+  +(hist?'<ul class="nxpd-hist" aria-label="ประวัติการจ่าย">'+hist.map(h=>'<li><span>'+h+'</span></li>').join("")+'</ul>':"")
+  +(actionable?'<div class="nxpd-la"><button type="button" class="nxsk-btn sm'+(canGive?" solid":"")+'" data-x="give">'+(issued>0?"จ่ายที่เหลือ ("+left+")":"จ่าย")+'</button>'
+    +(st==="wait"?'<a class="nxsk-btn sm" href="#" data-x="reorder">ดูยอดต้องสั่ง</a>':'<button type="button" class="nxsk-btn sm" data-x="await">ของหมด รอของเข้า</button>')
+    +(issued===0?'<button type="button" class="nxsk-btn sm" data-x="rej">ไม่อนุมัติ</button>':'<button type="button" class="nxsk-btn sm" data-x="cut">ตัดส่วนที่เหลือออก</button>')
+    +'<button type="button" class="nxsk-btn sm" data-x="edit">แก้รายการ</button></div>':"")
+  +'</div>'}
+const group=(t,h,c,items,closed)=>items.length?'<div class="nxpd-grp '+c+'"><h3>'+t+'<b>'+items.length+'</b><small>'+h+'</small></h3>'+items.map(l=>line(l,closed)).join("")+'</div>':"";
+
+function draw(){
+ const closed=state==="closed",verify=state==="verify",L=closed?CLOSED:OPEN;
+ const todo=L.filter(l=>l[6]==="go"||l[6]==="short"),wait=L.filter(l=>l[6]==="wait"),fin=L.filter(l=>["done","rej","cut"].includes(l[6]));
+ const total=L.filter(l=>l[6]!=="rej").reduce((s,l)=>s+l[3],0),issued=L.reduce((s,l)=>s+l[4],0),left=closed?0:todo.concat(wait).reduce((s,l)=>s+l[3]-l[4],0),waitQty=wait.reduce((s,l)=>s+l[3]-l[4],0);
+ $("body").innerHTML=
+  '<div class="nxpd-dh"><h2 id="dt"><span class="nxpq-id" translate="no">PR-20261006-0002</span><span class="nxsk-st '+(closed?"ok":verify?"low":"none")+'">'+(closed?"จ่ายแล้ว":verify?"ตรวจของชำรุด":"รอพิจารณา")+'</span><span class="nxpq-urg">เร่งด่วน</span></h2>'
+  +'<p><b>ยศสุนทร ศรีสมศักดิ์</b> · ประมวลผลและวิเคราะห์ข้อมูล · ฟอร์มพนักงาน · ต้องการภายใน '+(closed?"7 ต.ค. 69":'<span class="late">7 ต.ค. 69 (เลยมา 1 วัน)</span>')+' &nbsp; <a href="#" data-x="full">'+OUT+'เปิดเต็มหน้า</a></p></div>'
+  +'<div class="nxpd-bar" role="img" aria-label="จ่ายแล้ว '+issued+' จาก '+total+' ชิ้น"><i style="--p:'+(issued/total*100)+'%"></i><span>จ่ายแล้ว '+issued+' จาก '+total+' ชิ้น'+(left?" · ค้าง "+left:"")+(waitQty&&!closed?" · รอของ "+waitQty:"")+' · ไม่อนุมัติ 1 รายการ'+(closed?" · ตัดออก 4 รายการ":"")+'</span></div>'
+  +'<dl class="nxpd-facts"><div><dt>เหตุผล</dt><dd>อุปกรณ์สำหรับพนักงานใหม่ 3 คน เริ่มงาน 8 ต.ค.</dd></div><div><dt>รหัสติดตาม</dt><dd><span class="nxpq-id" translate="no">K7QM-2XPA</span><button type="button" class="nxsk-btn sm" data-x="copy">'+LINK+'ลิงก์ติดตาม</button></dd></div></dl>'
+  +(verify?'<section class="nxpd-box"><div class="nxpd-bh"><h2>ตรวจของชำรุด<span>กำลังตรวจของเก่าก่อนจ่าย</span></h2></div><div class="nxpd-pad nxpd-verify"><label>ผลตรวจของชำรุด (ไม่บังคับ)<input type="text" class="nxsk-in" placeholder="เช่น เมาส์ตัวเดิมปุ่มซ้ายเสีย ใช้ต่อไม่ได้"></label><div class="nxpd-row"><button type="button" class="nxsk-btn sm" data-x="vsave">บันทึกผลตรวจ</button><button type="button" class="nxsk-btn sm" data-x="vback">ไม่ต้องตรวจแล้ว</button></div></div></section>':"")
+  +'<section class="nxpd-box"><div class="nxpd-bh"><h2>ของที่ขอ<span>'+L.length+' รายการ'+(left?" · ค้างจ่าย "+left+" ชิ้น":"")+'</span></h2>'+(closed?"":'<button type="button" class="nxsk-btn sm" data-x="add">'+PLUS+'เพิ่มรายการ</button>')+'</div>'
+  +'<div class="nxpd-lh nxpd-lt" aria-hidden="true"><span>#</span><span>ของที่ขอ</span><span>ขอ</span><span>จ่ายแล้ว</span><span>ค้าง</span><span>ในคลัง</span><span>จ่ายได้ไหม</span></div>'
+  +group("ต้องจ่าย","ของที่ยังค้างและไม่ได้รอของ","go",todo,closed)+group("รอของเข้า","ของหมด รอรับเข้าคลัง","wait",wait,closed)+group("จบแล้ว","จ่ายครบ ไม่อนุมัติ หรือตัดออก","fin",fin,closed)+'</section>'
+  +'<div class="nxpd-dfoot">'+(closed
+    ?'<div><button type="button" class="nxsk-btn sm" data-x="delete">ลบคำขอ</button></div>'
+    :rejecting
+     ?'<div class="grow"><input type="text" class="nxsk-in" placeholder="เหตุผลที่ไม่อนุมัติ (ผู้ขอเห็นข้อความนี้)" aria-label="เหตุผลที่ไม่อนุมัติคำขอ"><button type="button" class="nxsk-btn sm solid" data-x="rejall">ยืนยันไม่อนุมัติ</button><button type="button" class="nxsk-btn sm" data-rej="0">ยกเลิก</button></div>'
+     :'<div><button type="button" class="nxsk-btn sm" data-x="head">'+PEN+'แก้ข้อมูลคำขอ</button>'+(verify?"":'<button type="button" class="nxsk-btn sm" data-x="verify">ตรวจของชำรุดก่อนจ่าย</button>')+'<button type="button" class="nxsk-btn sm" data-rej="1">ไม่อนุมัติทั้งใบ</button><button type="button" class="nxsk-btn sm" data-x="cancel">ยกเลิกคำขอ</button></div>')
+   +(rejecting&&!closed?"":'<div><button type="button" class="nxsk-btn sm" data-x="close">ปิด</button></div>')+'</div>';
+}
+const XMSG={give:"หน้าจริง: เปิดหน้าต่างจ่ายของของบรรทัดนี้ (ตัวเดิม) จ่ายเสร็จแล้วหน้าต่างนี้ยังเปิดอยู่และตัวเลขอัปเดต",await:"หน้าจริง: ตั้งบรรทัดนี้เป็น “รอของเข้า” แล้วย้ายไปกลุ่มรอของเข้า",reorder:"หน้าจริง: ไปหน้าคลัง มุมมองต้องสั่ง",rej:"หน้าจริง: ถามเหตุผล แล้วไม่อนุมัติเฉพาะบรรทัดนี้",cut:"หน้าจริง: ถามเหตุผล แล้วปิดเฉพาะส่วนที่ยังไม่ได้จ่าย",edit:"หน้าจริง: เปิดหน้าต่างแก้รายการ (ตัวเดิม)",add:"หน้าจริง: เปิดหน้าต่างเพิ่มรายการ (ตัวเดิม)",head:"หน้าจริง: เปิดหน้าต่างแก้ผู้ขอ แผนก วันที่ต้องการ (ตัวเดิม)",verify:"หน้าจริง: ถามยืนยัน แล้วตั้งใบเป็น “ตรวจของชำรุด” (ดูสภาพนี้ได้จากปุ่มด้านบน)",vsave:"หน้าจริง: บันทึกผลตรวจของชำรุด",vback:"หน้าจริง: ถามยืนยัน แล้วกลับไป “รอพิจารณา”",cancel:"หน้าจริง: ถามเหตุผล แล้วยกเลิกคำขอ (ของที่จ่ายไปแล้วคงเดิม) และปิดหน้าต่าง",rejall:"หน้าจริง: ไม่อนุมัติทั้งใบ แล้วปิดหน้าต่าง · ไม่กรอกเหตุผลจะมีข้อความใต้ช่อง",delete:"หน้าจริง: ถามยืนยัน แล้วย้ายคำขอไปถังขยะ",copy:"หน้าจริง: คัดลอกลิงก์ติดตามของผู้ขอ",full:"หน้าจริง: เปิดหน้าเต็มของใบ (เส้นทางของใบ บันทึก ประวัติการแก้ไข พิมพ์ใบเบิก)",close:"หน้าจริง: ปิดหน้าต่าง กลับไปหน้ารายการ"};
+let tt;function toast(m){const el=$("toast");el.textContent=m;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3200)}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let el;
+ if(el=c("[data-x]")){e.preventDefault();toast(XMSG[el.dataset.x]);return}
+ if(el=c("[data-rej]")){rejecting=el.dataset.rej==="1";draw();return}
+ const b=c("button");if(!b)return;
+ if(b.id.startsWith("s-")){state=b.id.slice(2);rejecting=false;for(const k of ["open","verify","closed"])$("s-"+k).setAttribute("aria-pressed",String(k===state));draw()}});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+draw();
+</script>

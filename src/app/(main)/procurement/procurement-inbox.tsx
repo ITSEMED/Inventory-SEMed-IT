@@ -30,7 +30,9 @@ import { ProcurementNxBoard } from "@/components/procurement/procurement-nx-boar
 import "@/styles/nx-theme.css";
 import "@/components/stock/nx-stock.css";
 import "@/components/procurement/nx-procurement.css";
-import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
+import "@/components/procurement/nx-procurement-detail.css";
+import { ProcurementTicketNx } from "@/components/procurement/procurement-ticket-nx";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { createProcurementRequest, setProcStatus, markProcurementRequestRead } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "@/lib/queries/procurement-request-row";
 export type { ProcItemRow, ProcRow } from "@/lib/queries/procurement-request-row";
@@ -43,27 +45,11 @@ type Cat = { id: number; code: string; nameTh: string };
 type StockPick = PickItem & { canConvertToAsset: boolean };
 
 const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
-const PRIORITY_CLASS: Record<RequestPriority, string> = {
-  low: "bg-muted text-muted-foreground",
-  medium: "bg-violet/10 text-violet",
-  high: "bg-destructive/10 text-destructive",
-};
-const STATUS_CLASS: Record<ProcurementStatus, string> = {
-  requested: "bg-muted text-muted-foreground",
-  verified: "bg-violet/10 text-violet",
-  // approved/ordered/received ไม่มีทางตั้งได้แล้ว (สั่งซื้ออยู่นอกระบบ) — คงสีไว้ให้แถวเก่าถ้ามี
-  approved: "bg-violet/10 text-violet",
-  ordered: "bg-violet/10 text-violet",
-  received: "bg-violet/10 text-violet",
-  issued: "bg-primary/10 text-primary",
-  rejected: "bg-destructive/10 text-destructive",
-  cancelled: "bg-muted text-muted-foreground",
-};
-
 type DialogState =
   | null
   | { type: "create" }
-  | { type: "ticket"; row: ProcRow };
+  /** เก็บแค่ id — ตัวใบอ่านจากรายการล่าสุดทุกครั้ง จ่ายหรือตัดสินรายบรรทัดแล้วตัวเลขในหน้าต่างจึงอัปเดตตาม */
+  | { type: "ticket"; id: number };
 
 export function ProcurementInbox({
   requests, departments, sites, categories, stockPick, vendorNames = [], unreadIds = [], allClosed = false,
@@ -178,9 +164,9 @@ export function ProcurementInbox({
   function open(state: DialogState) {
     if (!state || state.type !== "ticket") reset();
     setDialog(state);
-    if (state?.type === "ticket" && unread.has(state.row.id)) {
-      setUnread((s) => { const n = new Set(s); n.delete(state.row.id); return n; });
-      markProcurementRequestRead(state.row.id).catch(() => {}); // ไม่บล็อก UI ถ้า mark read พลาด — แค่จุดจะไม่หายรอบหน้า
+    if (state?.type === "ticket" && unread.has(state.id)) {
+      setUnread((s) => { const n = new Set(s); n.delete(state.id); return n; });
+      markProcurementRequestRead(state.id).catch(() => {}); // ไม่บล็อก UI ถ้า mark read พลาด — แค่จุดจะไม่หายรอบหน้า
     }
   }
 
@@ -198,7 +184,8 @@ export function ProcurementInbox({
     });
   }
 
-  const trow = dialog?.type === "ticket" ? dialog.row : null;
+  const ticketId = dialog?.type === "ticket" ? dialog.id : null;
+  const trow = ticketId != null ? optimisticRows.find((r) => r.id === ticketId) ?? null : null;
 
   const onDropCard = (id: number, col: ProcColumnKey) => {
     const row = rows.find((r) => r.id === id);
@@ -208,7 +195,7 @@ export function ProcurementInbox({
     // คอลัมน์ที่ไม่ใช่ "สถานะใบ" (จ่ายแล้ว/รอของเข้า/ไม่อนุมัติ) เกิดจากการตัดสินรายรายการเท่านั้น
     // ลากเข้าไปจึงเปิดใบให้ตัดสินแทน ไม่เปลี่ยนสถานะเงียบ ๆ
     if (!PROC_DROPPABLE.includes(col)) {
-      open({ type: "ticket", row });
+      open({ type: "ticket", id: row.id });
       toast.info(
         col === "issued" ? "เปิดใบเพื่อจ่ายรายการ"
         : col === "awaiting" ? "เปิดใบเพื่อตั้งรายการเป็น \"รอของเข้า\""
@@ -294,7 +281,7 @@ export function ProcurementInbox({
           <ProcurementNxBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
         ) : (
           <ProcurementNxList rows={rows} allRows={searchedRows} sort={sort} onHandById={onHandById} unreadIds={unread}
-            hasFilter={filter !== "all" || prio !== "all" || q !== ""} onOpen={(row) => open({ type: "ticket", row })} />
+            hasFilter={filter !== "all" || prio !== "all" || q !== ""} onOpen={(row) => open({ type: "ticket", id: row.id })} />
         )}
 
         {/* ใบที่ปิดเกิน 30 วันไม่โหลดมาโดยปริยาย (หน้าเบา) — ลิงก์นี้คือทางเดียวที่หาใบเก่าเจอจากหน้านี้ */}
@@ -356,26 +343,19 @@ export function ProcurementInbox({
       </Dialog>
 
       {/* ── ใบคำขอ (ticket) — รายละเอียด + สถานะ + รายการ ── */}
-      <Dialog open={dialog?.type === "ticket"} onOpenChange={(o) => !o && setDialog(null)}>
-        <DialogContent className="sm:max-w-2xl">
+      {/* ใบเดียวกับหน้าเต็ม /procurement/[requestNo] (ProcurementTicketNx โหมดหน้าต่าง) — กล่อง .nasx ให้ตัวแปรสีของธีมกับเนื้อหาที่ถูกวาดนอกหน้า */}
+      <Dialog open={trow !== null} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className={cn(NX_DIALOG, "nxpd-dlgbox sm:max-w-[980px]")}>
           {trow && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-base">{trow.requestNo}</span>
-                  <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[trow.status])}>{PROC_STATUS_TH[trow.status]}</span>
-                  <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[trow.priority])}>{PRIORITY_TH[trow.priority]}</span>
-                  <Link href={`/procurement/${trow.requestNo}`} className="ml-auto inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground hover:text-primary">
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" /> เปิดเต็มหน้า
-                  </Link>
-                </DialogTitle>
-                <DialogDescription>ผู้ขอ: {trow.reporterName} · {trow.items.length} รายการ</DialogDescription>
+              <DialogHeader className="sr-only">
+                <DialogTitle>คำขอเบิก {trow.requestNo}</DialogTitle>
+                <DialogDescription>ผู้ขอ {trow.reporterName} · {trow.items.length} รายการ · {PROC_STATUS_TH[trow.status]}</DialogDescription>
               </DialogHeader>
-
-              <ProcurementTicketBody
-                row={trow} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendorNames}
-                onClose={() => setDialog(null)}
-              />
+              <div className="nasx nxpd-dlg">
+                <ProcurementTicketNx key={trow.id} variant="dialog" row={trow} departments={departments} sites={sites} categories={categories}
+                  stockPick={stockPick} vendorNames={vendorNames} onClose={() => setDialog(null)} />
+              </div>
             </>
           )}
         </DialogContent>

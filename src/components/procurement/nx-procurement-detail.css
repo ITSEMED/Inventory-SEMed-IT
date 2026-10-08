@@ -100,3 +100,33 @@
 .nxpd-grp h3::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); align-self: center; }
 .nxpd-grp.go { --c: var(--nx-ok); } .nxpd-grp.wait { --c: var(--nx-warn); }
 .nxpd-hist li:first-child { border-top: 1px dashed var(--nx-line); }
+
+/* ── หน้าต่าง "จ่าย / จัดการ" ของหน้ารายการ (ProcurementTicketNx variant="dialog") — แบบ docs/mockups/procurement-dialog-nx-minimal.html ──
+   หน้าต่างถูกวาดนอกหน้า ผู้เรียกครอบเนื้อหาด้วย .nasx.nxpd-dlg จึงใช้ --nx-* และชิ้นส่วนของหน้าเต็มได้ทั้งหมด
+   กฎหัวข้อของหน้าต่างใน nx-theme.css (body:has(.nasx) .dialog-content h2) เจาะจงกว่ากฎของหน้า ตัวเลือกข้างล่างจึงขึ้นต้นด้วย .nasx.nxpd-dlg */
+.nasx.nxpd-dlg { padding: 0; min-width: 0; }
+.nxpd-dlg .nxsk-page { gap: 16px; }
+.nxpd-dh { display: grid; gap: 6px; padding-right: 36px; }
+body .nasx.nxpd-dlg .nxpd-dh h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 22px; font-weight: 400; letter-spacing: -.01em; color: var(--nx-text); }
+.nxpd-dh h2 .nxpq-id { font-size: 1em; }
+.nxpd-dh h2 .nxsk-st, .nxpd-dh h2 .nxpq-urg { font-size: 14px; }
+.nxpd-dh p { margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxpd-dh p b { font-weight: 500; color: var(--nx-text); }
+.nxpd-dh p .late { color: var(--nx-crit); font-weight: 500; }
+.nxpd-dh a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -12px; margin-left: 8px; color: var(--nx-soft); font-size: 14px; text-underline-offset: 4px; }
+.nxpd-dh a svg { width: 15px; height: 15px; }
+body .nasx.nxpd-dlg .nxpd-bh h2 { font-size: 15px; font-weight: 500; }
+/* ข้อเท็จจริงของคำขอ บรรทัดเดียว */
+.nxpd-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; margin: 0; font-size: 14px; }
+.nxpd-facts div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.nxpd-facts dt { flex: none; font-size: 13.5px; color: var(--nx-muted); }
+.nxpd-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.nxpd-facts .nxsk-btn { margin-left: 10px; }
+/* แถบล่างเกาะขอบหน้าต่าง: ปิดเรื่องอยู่ซ้าย ปิดหน้าต่างอยู่ขวา (ระยะติดลบ = padding 26px ของหน้าต่างในธีม) */
+.nxpd-dfoot { position: sticky; bottom: -26px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 0 -26px -26px; padding: 14px 26px; border-top: 1px solid var(--nx-line); border-radius: 0 0 26px 26px; background: var(--nx-surface); }
+.nxpd-dfoot > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxpd-dfoot .grow { flex: 1 1 320px; }
+.nxpd-dfoot .nxsk-in { flex: 1 1 220px; border-radius: 12px; }
+.nxpd-dfoot .nxpd-err { flex: 1 1 100%; }
+/* จอแคบ: ปุ่มปิดเรื่องมีหลายปุ่ม แถบล่างไม่เกาะขอบ (ไม่บังของที่ขอ) */
+@media (max-width: 640px) { .nxpd-dfoot { position: static; } .nxpd-dfoot .nxsk-btn { flex: 1 1 auto; } }

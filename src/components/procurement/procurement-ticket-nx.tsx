@@ -4,14 +4,15 @@ import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Link2, Pencil, Plus, Printer } from "lucide-react";
+import { ExternalLink, Link2, Pencil, Plus, Printer } from "lucide-react";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import {
-  PROC_CLOSED, PROC_STATUS_TH, procColumnOf, outstandingQty, outstandingSummary, isDropped, isPartiallyIssued, pendingReason, lineIssueState,
+  PROC_CLOSED, PROC_STATUS_TH, procColumnOf, outstandingQty, outstandingSummary, isDropped, isPartiallyIssued, isPastNeeded, pendingReason, lineIssueState,
   type ProcColumnKey, type LineIssueState,
 } from "@/lib/procurement";
+import { procItemSummary } from "@/lib/procurement-flow";
 import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { IssueItemDialog, type IssueItem } from "@/app/(main)/procurement/issue-item-dialog";
@@ -32,8 +33,9 @@ import "./nx-procurement-detail.css";
  * แบบที่ผู้ใช้เลือก (2569-10-08): A docs/mockups/procurement-detail-nx-minimal.html + การแบ่งกลุ่มของที่ขอของแบบ B
  * (ต้องจ่าย · รอของเข้า · จบแล้ว) · ขั้น "ตรวจของชำรุด" คงไว้
  *
- * ตรรกะการสั่งงาน (จ่าย รอของ ไม่อนุมัติ ตัดออก ยกเลิก เปิดเคสใหม่ ลบ) เป็นชุดเดียวกับ procurement-ticket-body.tsx
- * ซึ่งยังใช้ในหน้าต่าง "จ่าย / จัดการ" ของหน้ารายการ — แก้กติกาที่ไฟล์หนึ่งต้องแก้อีกไฟล์ด้วย
+ * variant="dialog" = หน้าต่าง "จ่าย / จัดการ" ของหน้ารายการ /procurement (แบบ docs/mockups/procurement-dialog-nx-minimal.html)
+ * เป็นใบเดียวกัน ตัดเหลืองานที่ทำที่เคาน์เตอร์: ของที่ขอ + ปุ่มตัดสิน — ไม่มีเส้นทางของใบ บันทึก และประวัติการแก้ไข (ดูได้จาก "เปิดเต็มหน้า")
+ * ตรรกะการสั่งงาน (จ่าย รอของ ไม่อนุมัติ ตัดออก ยกเลิก เปิดเคสใหม่ ลบ) มีที่นี่ที่เดียว ใช้ทั้งหน้าเต็มและหน้าต่าง
  * สถานะ "จ่ายได้ไหม" ของบรรทัดมาจาก lineIssueState() ตัวเดียวกับหน้ารายการ
  */
 type Dept = { id: number; name: string };
@@ -56,13 +58,16 @@ const STATUS_TONE: Record<ProcColumnKey, string> = { requested: "none", verified
 const PRIORITY_TH: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", wait: "wait", done: "ok", dropped: "drop" };
 
-export function ProcurementTicketNx({ row, departments, sites, categories, stockPick, vendorNames, openIssueItemId, track, facts, oldAssets, audit }: {
+/** หน้าต่างถูกวาดนอกหน้า — ผู้เรียกครอบด้วยกล่อง .nasx.nxpd-dlg เพื่อให้ตัวแปรสีของธีมใช้ได้ (ดู procurement-inbox.tsx) */
+type PageOnly = { variant?: "page"; track: TicketTrack; facts: TicketFact[]; oldAssets: { assetId: string; label: string | null }[]; audit: TicketAudit[]; onClose?: undefined };
+type DialogOnly = { variant: "dialog"; onClose: () => void; track?: undefined; facts?: undefined; oldAssets?: undefined; audit?: undefined };
+
+export function ProcurementTicketNx({ row, departments, sites, categories, stockPick, vendorNames, openIssueItemId, track, facts, oldAssets, audit, variant = "page", onClose }: {
   row: ProcRow;
   departments: Dept[]; sites: SiteOpt[]; categories: Cat[]; stockPick: StockPick[]; vendorNames: string[];
   /** เปิดกล่องจ่ายของรายการนี้ทันที — มาจากลิงก์ "ไปจ่าย" หลังรับของเข้าคลัง */
   openIssueItemId?: number | null;
-  track: TicketTrack; facts: TicketFact[]; oldAssets: { assetId: string; label: string | null }[]; audit: TicketAudit[];
-}) {
+} & (PageOnly | DialogOnly)) {
   const { confirm, dialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
   const router = useRouter();
@@ -109,10 +114,12 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
     if (!(await confirm({ title, description: "ยืนยันเพื่อดำเนินการต่อ" }))) return;
     run(fn, msg);
   }
+  /** งานที่ปิดทั้งใบ: ในหน้าต่าง = โหลดรายการใหม่แล้วปิดหน้าต่าง · ในหน้าเต็ม = โหลดหน้าใหม่ตามปกติ */
+  const afterClose = onClose ? () => { router.refresh(); onClose(); } : undefined;
   async function runDelete() {
     if (!(await confirm({ title: `ลบคำขอ ${row.requestNo}?`, description: "ย้ายไปถังขยะ กู้คืนได้ภายหลังจากหน้าตั้งค่า", tone: "destructive" }))) return;
-    // หลังลบ URL ของหน้านี้จะ 404 — ออกไปหน้ารายการแทนการ refresh
-    run(() => deleteRequest(row.id), "ลบคำขอแล้ว", () => router.push("/procurement"));
+    // หลังลบ URL ของหน้าเต็มจะ 404 — ออกไปหน้ารายการแทนการ refresh
+    run(() => deleteRequest(row.id), "ลบคำขอแล้ว", afterClose ?? (() => router.push("/procurement")));
   }
   async function copyLink() {
     if (!row.trackToken) return;
@@ -147,7 +154,7 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
       description: "รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด (ที่จ่ายไปแล้วคงเดิม) — ใช้เมื่อผู้ขอถอนเรื่อง",
       label: "เหตุผลที่ยกเลิก", confirmLabel: "ยกเลิกคำขอ",
     });
-    if (reason != null) run(() => cancelRequest(row.id, reason), "ยกเลิกคำขอแล้ว");
+    if (reason != null) run(() => cancelRequest(row.id, reason), "ยกเลิกคำขอแล้ว", afterClose);
   }
 
   const line = (it: ProcItemRow) => {
@@ -212,6 +219,150 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
     </div>
   );
 
+  const addItemButton = !closed && (
+    <button type="button" className="nxsk-btn sm"
+      onClick={() => setEditing({ id: null, lineNo: 0, itemDescription: "", quantity: 1, stockItemId: null, categoryId: null, requestKind: "new", oldAssetId: null, oldAssetLabel: null })}>
+      <Plus aria-hidden="true" />เพิ่มรายการ
+    </button>
+  );
+  const itemsBox = (
+    <section className="nxpd-box nx-still">
+      <div className="nxpd-bh">
+        <h2>ของที่ขอ<span>{row.items.length} รายการ{!closed && outstanding.qty > 0 ? ` · ค้างจ่าย ${outstanding.qty.toLocaleString()} ชิ้น${outstanding.awaitingStock > 0 ? ` · รอของ ${outstanding.awaitingStock.toLocaleString()}` : ""}` : ""}</span></h2>
+        {addItemButton}
+      </div>
+      {row.items.length === 0 ? (
+        <div className="nxpd-pad"><div className="nxsk-empty"><b>ใบนี้ยังไม่มีรายการ</b>{closed ? "" : "กด “เพิ่มรายการ” เพื่อใส่ของที่ขอ"}</div></div>
+      ) : (
+        <>
+          <div className="nxpd-lh nxpd-lt" aria-hidden="true"><span>#</span><span>ของที่ขอ</span><span>ขอ</span><span>จ่ายแล้ว</span><span>ค้าง</span><span>ในคลัง</span><span>จ่ายได้ไหม</span></div>
+          {group("ต้องจ่าย", "ของที่ยังค้างและไม่ได้รอของ", "go", todo)}
+          {group("รอของเข้า", "ของหมด รอรับเข้าคลัง", "wait", waiting)}
+          {group("จบแล้ว", "จ่ายครบ ไม่อนุมัติ หรือตัดออก", "fin", finished)}
+        </>
+      )}
+    </section>
+  );
+  const startVerify = () => confirmRun(`เริ่มตรวจของชำรุดของ ${row.requestNo}?`, () => setProcStatus(row.id, "verified"), "ตั้งเป็นตรวจของชำรุดแล้ว");
+  const verifyForm = (
+    <div className="nxpd-pad nxpd-verify">
+      <label>ผลตรวจของชำรุด (ไม่บังคับ)
+        <input type="text" className="nxsk-in" value={verifyNote} onChange={(e) => setVerifyNote(e.target.value)} placeholder="เช่น เมาส์ตัวเดิมปุ่มซ้ายเสีย ใช้ต่อไม่ได้" />
+      </label>
+      <div className="nxpd-row">
+        <button type="button" className="nxsk-btn sm" disabled={pending} onClick={() => run(() => setProcStatus(row.id, "verified", verifyNote), "บันทึกผลตรวจแล้ว")}>{pending ? "กำลังบันทึก…" : "บันทึกผลตรวจ"}</button>
+        <button type="button" className="nxsk-btn sm" onClick={() => confirmRun("ยกเลิกขั้นตรวจของชำรุด กลับไปรอพิจารณา?", () => setProcStatus(row.id, "requested"), "กลับไปรอพิจารณาแล้ว")}>ไม่ต้องตรวจแล้ว</button>
+      </div>
+    </div>
+  );
+  const rejectForm = (
+    <>
+      <input type="text" className="nxsk-in" autoFocus value={rejectReason} placeholder="เหตุผลที่ไม่อนุมัติ (ผู้ขอเห็นข้อความนี้)" aria-label="เหตุผลที่ไม่อนุมัติคำขอ" aria-invalid={rejectError ? true : undefined}
+        onChange={(e) => { setRejectReason(e.target.value); if (rejectError) setRejectError(""); }} />
+      <button type="button" className="nxsk-btn sm solid" disabled={pending}
+        onClick={() => {
+          if (!rejectReason.trim()) { setRejectError("กรุณาระบุเหตุผลที่ไม่อนุมัติ"); return; }
+          run(() => rejectRequest(row.id, rejectReason), "ไม่อนุมัติคำขอแล้ว", afterClose);
+        }}>{pending ? "กำลังบันทึก…" : "ยืนยันไม่อนุมัติ"}</button>
+      <button type="button" className="nxsk-btn sm" onClick={() => { setRejecting(false); setRejectReason(""); setRejectError(""); }}>ยกเลิก</button>
+    </>
+  );
+  const closedActions = (
+    <>
+      {(row.status === "rejected" || row.status === "cancelled") && (
+        <button type="button" className="nxsk-btn sm" onClick={() => confirmRun(`เปิดเคส ${row.requestNo} ใหม่? สถานะจะกลับไป "รอพิจารณา" และรายการที่ปิดไว้จะเปิดให้จ่ายได้อีก`, () => reopenProcRequest(row.id), "เปิดเคสใหม่แล้ว")}>เปิดเคสใหม่</button>
+      )}
+      <button type="button" className="nxsk-btn sm" onClick={runDelete}>ลบคำขอ</button>
+    </>
+  );
+  const modals = (
+    <>
+      {issuing && (
+        <IssueItemDialog item={issuing}
+          stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
+          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
+          onClose={() => setIssuing(null)}
+          onDone={() => { setIssuing(null); router.refresh(); }} />
+      )}
+      {editing && (
+        <RequestItemEditDialog item={editing} requestId={row.id} stockPick={stockPick} categories={categories}
+          onClose={() => setEditing(null)}
+          onDone={() => { setEditing(null); router.refresh(); }} />
+      )}
+      {editingHeader && (
+        <RequestHeaderEditDialog row={row} departments={departments}
+          onClose={() => setEditingHeader(false)}
+          onDone={() => { setEditingHeader(false); router.refresh(); }} />
+      )}
+      {dialog}
+      {promptDialog}
+    </>
+  );
+  const statusPills = (
+    <>
+      <span className={`nxsk-st ${STATUS_TONE[col]}`}>{col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[row.status]}</span>
+      {row.priority === "high" ? <span className="nxpq-urg">เร่งด่วน</span> : <span className="nxsk-st none">{PRIORITY_TH[row.priority] ?? row.priority}</span>}
+    </>
+  );
+
+  if (variant === "dialog") {
+    const sum = procItemSummary(row.items);
+    const late = isPastNeeded(row);
+    return (
+      <div className="nxsk nxpq nxpd">
+        <div className="nxsk-page">
+          <header className="nxpd-dh">
+            <h2><span className="nxpq-id" translate="no">{row.requestNo}</span>{statusPills}</h2>
+            <p>
+              <b>{row.reporterName}</b> · {row.departmentName ?? "ไม่ระบุแผนก"} · {row.source === "public" ? "ฟอร์มพนักงาน" : "IT คีย์เอง"} · ต้องการภายใน{" "}
+              {row.neededByDate ? <span className={late ? "late" : undefined}>{formatDate(row.neededByDate)}{late ? " (เลยกำหนด)" : ""}</span> : "ไม่ได้ระบุ"}
+              {" "}<Link href={`/procurement/${row.requestNo}`}><ExternalLink aria-hidden="true" />เปิดเต็มหน้า</Link>
+            </p>
+          </header>
+          {sum.qtyTotal > 0 && (
+            <div className="nxpd-bar" role="img" aria-label={`จ่ายแล้ว ${sum.qtyIssued} จาก ${sum.qtyTotal} ชิ้น`}>
+              <i style={{ "--p": `${(sum.qtyIssued / sum.qtyTotal) * 100}%` } as CSSProperties} />
+              <span>
+                จ่ายแล้ว {sum.qtyIssued.toLocaleString()} จาก {sum.qtyTotal.toLocaleString()} ชิ้น
+                {sum.qtyTotal > sum.qtyIssued ? ` · ค้าง ${(sum.qtyTotal - sum.qtyIssued).toLocaleString()}` : ""}
+                {!closed && outstanding.awaitingStock > 0 ? ` · รอของ ${outstanding.awaitingStock.toLocaleString()}` : ""}
+                {sum.rejected > 0 ? ` · ไม่อนุมัติ ${sum.rejected} รายการ` : ""}
+                {sum.cancelled > 0 ? ` · ตัดออก ${sum.cancelled} รายการ` : ""}
+              </span>
+            </div>
+          )}
+          <dl className="nxpd-facts">
+            <div><dt>เหตุผล</dt><dd>{row.reason || <span className="nxpd-mu">ไม่ได้ระบุ</span>}</dd></div>
+            {row.trackToken && (
+              <div><dt>รหัสติดตาม</dt><dd><span className="nxpq-id" translate="no">{formatTrackToken(row.trackToken)}</span><button type="button" className="nxsk-btn sm" onClick={copyLink}><Link2 aria-hidden="true" />{copied ? "คัดลอกแล้ว" : "ลิงก์ติดตาม"}</button></dd></div>
+            )}
+          </dl>
+          {!closed && row.status === "verified" && (
+            <section className="nxpd-box"><div className="nxpd-bh"><h2>ตรวจของชำรุด<span>กำลังตรวจของเก่าก่อนจ่าย</span></h2></div>{verifyForm}</section>
+          )}
+          {itemsBox}
+          <div className="nxpd-dfoot">
+            {closed ? <div>{closedActions}</div> : rejecting ? (
+              <div className="grow">{rejectForm}{rejectError && <p className="nxpd-err" role="alert">{rejectError}</p>}</div>
+            ) : (
+              <div>
+                <button type="button" className="nxsk-btn sm" onClick={() => setEditingHeader(true)}><Pencil aria-hidden="true" />แก้ข้อมูลคำขอ</button>
+                {row.status !== "verified" && <button type="button" className="nxsk-btn sm" onClick={startVerify}>ตรวจของชำรุดก่อนจ่าย</button>}
+                <button type="button" className="nxsk-btn sm" onClick={() => setRejecting(true)}>ไม่อนุมัติทั้งใบ</button>
+                <button type="button" className="nxsk-btn sm" onClick={cancelAll}>ยกเลิกคำขอ</button>
+              </div>
+            )}
+            {(closed || !rejecting) && <div><button type="button" className="nxsk-btn sm" onClick={onClose}>ปิด</button></div>}
+          </div>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  // โหมดหน้าเต็มต้องมีข้อมูลเส้นทางของใบครบ (ชนิดของ props บังคับไว้แล้ว — บรรทัดนี้ให้ TypeScript รู้หลังแตกตัวแปร)
+  if (!track || !facts || !oldAssets || !audit) return null;
+
   return (
     <div className="nxsk nxpq nxpd">
       <div className="nxsk-page nx-enter">
@@ -223,8 +374,7 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
           <div>
             <h1>
               <span className="nxpq-id" translate="no">{row.requestNo}</span>
-              <span className={`nxsk-st ${STATUS_TONE[col]}`}>{col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[row.status]}</span>
-              {row.priority === "high" ? <span className="nxpq-urg">เร่งด่วน</span> : <span className="nxsk-st none">{PRIORITY_TH[row.priority] ?? row.priority}</span>}
+              {statusPills}
             </h1>
             <p><b>{row.reporterName}</b> · {row.departmentName ?? "ไม่ระบุแผนก"} · {row.source === "public" ? "ฟอร์มพนักงาน" : "IT คีย์เอง"}</p>
           </div>
@@ -260,47 +410,17 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
 
         <div className="nxpd-cols">
           <div className="nxpd-col">
-            <section className="nxpd-box nx-still">
-              <div className="nxpd-bh">
-                <h2>ของที่ขอ<span>{row.items.length} รายการ{!closed && outstanding.qty > 0 ? ` · ค้างจ่าย ${outstanding.qty.toLocaleString()} ชิ้น${outstanding.awaitingStock > 0 ? ` · รอของ ${outstanding.awaitingStock.toLocaleString()}` : ""}` : ""}</span></h2>
-                {!closed && (
-                  <button type="button" className="nxsk-btn sm"
-                    onClick={() => setEditing({ id: null, lineNo: 0, itemDescription: "", quantity: 1, stockItemId: null, categoryId: null, requestKind: "new", oldAssetId: null, oldAssetLabel: null })}>
-                    <Plus aria-hidden="true" />เพิ่มรายการ
-                  </button>
-                )}
-              </div>
-              {row.items.length === 0 ? (
-                <div className="nxpd-pad"><div className="nxsk-empty"><b>ใบนี้ยังไม่มีรายการ</b>{closed ? "" : "กด “เพิ่มรายการ” เพื่อใส่ของที่ขอ"}</div></div>
-              ) : (
-                <>
-                  <div className="nxpd-lh nxpd-lt" aria-hidden="true"><span>#</span><span>ของที่ขอ</span><span>ขอ</span><span>จ่ายแล้ว</span><span>ค้าง</span><span>ในคลัง</span><span>จ่ายได้ไหม</span></div>
-                  {group("ต้องจ่าย", "ของที่ยังค้างและไม่ได้รอของ", "go", todo)}
-                  {group("รอของเข้า", "ของหมด รอรับเข้าคลัง", "wait", waiting)}
-                  {group("จบแล้ว", "จ่ายครบ ไม่อนุมัติ หรือตัดออก", "fin", finished)}
-                </>
-              )}
-            </section>
+            {itemsBox}
 
             {!closed && (
               <section className="nxpd-box nx-still">
                 <div className="nxpd-bh">
                   <h2>ตรวจของชำรุด<span>{row.status === "verified" ? "กำลังตรวจของเก่าก่อนจ่าย" : "ใช้เมื่อเบิกของใหม่แทนของเดิมที่เสีย"}</span></h2>
                   {row.status !== "verified" && (
-                    <button type="button" className="nxsk-btn sm" onClick={() => confirmRun(`เริ่มตรวจของชำรุดของ ${row.requestNo}?`, () => setProcStatus(row.id, "verified"), "ตั้งเป็นตรวจของชำรุดแล้ว")}>ตรวจของชำรุดก่อนจ่าย</button>
+                    <button type="button" className="nxsk-btn sm" onClick={startVerify}>ตรวจของชำรุดก่อนจ่าย</button>
                   )}
                 </div>
-                {row.status === "verified" && (
-                  <div className="nxpd-pad nxpd-verify">
-                    <label>ผลตรวจของชำรุด (ไม่บังคับ)
-                      <input type="text" className="nxsk-in" value={verifyNote} onChange={(e) => setVerifyNote(e.target.value)} placeholder="เช่น เมาส์ตัวเดิมปุ่มซ้ายเสีย ใช้ต่อไม่ได้" />
-                    </label>
-                    <div className="nxpd-row">
-                      <button type="button" className="nxsk-btn sm" disabled={pending} onClick={() => run(() => setProcStatus(row.id, "verified", verifyNote), "บันทึกผลตรวจแล้ว")}>{pending ? "กำลังบันทึก…" : "บันทึกผลตรวจ"}</button>
-                      <button type="button" className="nxsk-btn sm" onClick={() => confirmRun("ยกเลิกขั้นตรวจของชำรุด กลับไปรอพิจารณา?", () => setProcStatus(row.id, "requested"), "กลับไปรอพิจารณาแล้ว")}>ไม่ต้องตรวจแล้ว</button>
-                    </div>
-                  </div>
-                )}
+                {row.status === "verified" && verifyForm}
               </section>
             )}
 
@@ -308,24 +428,10 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
               <div className="nxpd-bh"><h2>ปิดเรื่อง<span>{closed ? "ใบนี้ปิดแล้ว" : "ปิดทั้งใบโดยไม่จ่ายของที่เหลือ"}</span></h2></div>
               <div className="nxpd-pad">
                 {closed ? (
-                  <div className="nxpd-row">
-                    {(row.status === "rejected" || row.status === "cancelled") && (
-                      <button type="button" className="nxsk-btn sm" onClick={() => confirmRun(`เปิดเคส ${row.requestNo} ใหม่? สถานะจะกลับไป "รอพิจารณา" และรายการที่ปิดไว้จะเปิดให้จ่ายได้อีก`, () => reopenProcRequest(row.id), "เปิดเคสใหม่แล้ว")}>เปิดเคสใหม่</button>
-                    )}
-                    <button type="button" className="nxsk-btn sm" onClick={runDelete}>ลบคำขอ</button>
-                  </div>
+                  <div className="nxpd-row">{closedActions}</div>
                 ) : rejecting ? (
                   <>
-                    <div className="nxpd-row">
-                      <input type="text" className="nxsk-in" autoFocus value={rejectReason} placeholder="เหตุผลที่ไม่อนุมัติ (ผู้ขอเห็นข้อความนี้)" aria-label="เหตุผลที่ไม่อนุมัติคำขอ" aria-invalid={rejectError ? true : undefined}
-                        onChange={(e) => { setRejectReason(e.target.value); if (rejectError) setRejectError(""); }} />
-                      <button type="button" className="nxsk-btn sm solid" disabled={pending}
-                        onClick={() => {
-                          if (!rejectReason.trim()) { setRejectError("กรุณาระบุเหตุผลที่ไม่อนุมัติ"); return; }
-                          run(() => rejectRequest(row.id, rejectReason), "ไม่อนุมัติคำขอแล้ว");
-                        }}>{pending ? "กำลังบันทึก…" : "ยืนยันไม่อนุมัติ"}</button>
-                      <button type="button" className="nxsk-btn sm" onClick={() => { setRejecting(false); setRejectReason(""); setRejectError(""); }}>ยกเลิก</button>
-                    </div>
+                    <div className="nxpd-row">{rejectForm}</div>
                     {rejectError && <p className="nxpd-err" role="alert">{rejectError}</p>}
                   </>
                 ) : (
@@ -380,25 +486,7 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
         </div>
       </div>
 
-      {issuing && (
-        <IssueItemDialog item={issuing}
-          stock={issuing.stockItemId != null ? (() => { const s = stockById.get(issuing.stockItemId!); return s ? { canConvertToAsset: s.canConvertToAsset, onHand: s.onHand ?? 0 } : null; })() : null}
-          departments={departments} sites={sites} categories={categories.map((c) => ({ code: c.code, nameTh: c.nameTh }))} vendorNames={vendorNames}
-          onClose={() => setIssuing(null)}
-          onDone={() => { setIssuing(null); router.refresh(); }} />
-      )}
-      {editing && (
-        <RequestItemEditDialog item={editing} requestId={row.id} stockPick={stockPick} categories={categories}
-          onClose={() => setEditing(null)}
-          onDone={() => { setEditing(null); router.refresh(); }} />
-      )}
-      {editingHeader && (
-        <RequestHeaderEditDialog row={row} departments={departments}
-          onClose={() => setEditingHeader(false)}
-          onDone={() => { setEditingHeader(false); router.refresh(); }} />
-      )}
-      {dialog}
-      {promptDialog}
+      {modals}
     </div>
   );
 }
