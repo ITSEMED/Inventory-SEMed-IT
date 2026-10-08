@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronLeft, Columns3, Download, Search } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -55,12 +55,22 @@ const PER_PAGE = 25;
 const CONDITION: Record<NonNullable<LoanHistoryNxRow["condition"]>, string> = { good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด" };
 const FILTER_LABEL: Record<Exclude<Filter, "all">, string> = { ret: "คืนแล้ว", month: "คืนเดือนนี้", late: "คืนช้ากว่ากำหนด", bad: "มีตำหนิ / ชำรุด", can: "ยกเลิก" };
 
-function readHiddenColumns(): SortKey[] {
+/* คอลัมน์ที่ซ่อนไว้เก็บใน localStorage — อ่านผ่าน useSyncExternalStore (ฝั่ง server ได้ "[]" เสมอ จึงไม่เกิด hydration mismatch) */
+const COLS_EVENT = "loan-history-cols-change";
+function subscribeHiddenColumns(onChange: () => void): () => void {
+  window.addEventListener(COLS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => { window.removeEventListener(COLS_EVENT, onChange); window.removeEventListener("storage", onChange); };
+}
+function hiddenColumnsSnapshot(): string {
+  try { return window.localStorage.getItem(COLS_STORAGE_KEY) ?? "[]"; } catch { return "[]"; }
+}
+function parseHiddenColumns(raw: string): SortKey[] {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(COLS_STORAGE_KEY) ?? "[]") as unknown;
+    const saved = JSON.parse(raw) as unknown;
     return Array.isArray(saved) ? saved.filter((k): k is SortKey => COLUMNS.some((c) => c.hideable && c.key === k)) : [];
   } catch {
-    return []; // ไม่มีที่เก็บ / ข้อมูลเสีย — ใช้ค่าเริ่มต้น (แสดงทุกคอลัมน์)
+    return []; // ข้อมูลเสีย — ใช้ค่าเริ่มต้น (แสดงทุกคอลัมน์)
   }
 }
 
@@ -89,15 +99,12 @@ export function LoanHistoryNxView({ rows, today, capped }: {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<Sort>({ key: "date", dir: -1 });
-  const [hidden, setHidden] = useState<SortKey[]>([]);
-  // อ่านคอลัมน์ที่ซ่อนไว้หลัง mount (อ่านตอน render แรกทำให้ HTML ฝั่ง server กับ client ไม่ตรงกัน)
-  useEffect(() => setHidden(readHiddenColumns()), []);
+  const hiddenRaw = useSyncExternalStore(subscribeHiddenColumns, hiddenColumnsSnapshot, () => "[]");
+  const hidden = useMemo(() => parseHiddenColumns(hiddenRaw), [hiddenRaw]);
   function toggleColumn(key: SortKey) {
-    setHidden((cur) => {
-      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
-      try { window.localStorage.setItem(COLS_STORAGE_KEY, JSON.stringify(next)); } catch { /* ไม่มีที่เก็บ */ }
-      return next;
-    });
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    try { window.localStorage.setItem(COLS_STORAGE_KEY, JSON.stringify(next)); } catch { /* ไม่มีที่เก็บ — ซ่อนคอลัมน์ไม่ได้ในเบราว์เซอร์นี้ */ }
+    window.dispatchEvent(new Event(COLS_EVENT));
   }
   const visible = COLUMNS.filter((c) => !hidden.includes(c.key));
   const show = (key: SortKey) => !hidden.includes(key);
