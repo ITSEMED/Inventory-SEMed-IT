@@ -29,6 +29,13 @@
 .nxip-net .c { font-family: var(--nx-mono); font-size: 16px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .nxip-net .n { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
 
+/* จอแคบ: การ์ดวงเตี้ยลง (ซ่อนแท่ง ชื่อวงกับจำนวนอยู่บรรทัดเดียว) ไม่ให้รายการวงดันข้อมูลของวงตกจอแรก */
+@container (max-width: 520px) {
+  .nxip .nxip-net { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 14px; align-items: center; }
+  .nxip-net .s { grid-column: 1 / -1; }
+  .nxip-net .nxip-bar { display: none; }
+}
+
 /* ข้อมูลของวง */
 .nxip-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 48px; }
 @container (min-width: 860px) { .nxip-sheet { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: center; } }

@@ -589,6 +589,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
 | คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ครบ ทดสอบกดจริงบน production แล้ว · `/procurement` หน้ารายการ (`nxpq-`) และหน้ารายละเอียดของใบ (`nxpd-`) ครบ ทดสอบกดจริงบน production แล้ว · หน้าพิมพ์และหน้าต่างยังธีมเดิม | `docs/handoff-stock.md` |
 | ยืม-คืนอุปกรณ์ (`/loans`, `/loans/calendar`, `/loans/history`, `/loans/report`, `/loans/[loanNo]`) | ครบ (หน้าพิมพ์ใบยืมคงเดิม ใช้ตัวแสดงเอกสารกลาง) · `/loans` ทดสอบกดจริงบน production แล้ว | `docs/handoff-loans.md` |
+| IPAM (`/network/ipam`, `nxip-`, แบบ B "สมุดวง") — มีชั้นข้อมูลจาก Agent | ครบ ทดสอบบน production แล้ว (ยกเว้นกดบันทึกแก้ชื่อ/เพิ่มสาขา) · Rack, แผนผัง 3D, ทะเบียนเบอร์โทร ยังธีมเดิม | `docs/handoff-ipam.md` |
 | **คลัง & เบิก-ยืม** (ที่เหลือ: `/movements` · หน้าต่าง "จ่าย / จัดการ" และหน้าพิมพ์ของคำขอเบิก · หน้าต่างของหมวดคลัง) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
 ของที่ใช้ร่วมกันหลายหน้า (ความกว้างมาตรฐาน 1560px · โครงโหลดกลาง `(main)/loading.tsx` · `NxCalendar` · แถวปุ่มที่เลื่อนแนวนอน · ตาราง 12 คอลัมน์ของ NAS) และรายการหน้าที่ปรับรอบ 2569-10-08: `docs/handoff-nx-layout.md` — อ่านก่อนแก้ไฟล์กลุ่มนี้

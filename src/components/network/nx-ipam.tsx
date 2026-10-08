@@ -259,7 +259,7 @@ function Picked({ base, cell, model, withAgent }: { base: string; cell: IpamCell
     } else {
       const bits = [row.assetId, row.kind, row.model, row.loc, row.port ? `พอร์ต ${row.port}` : "", row.mac ? `MAC ${row.mac}` : "",
         cell.state === "agent" ? (cell.agents[0].dhcp === false ? "ตั้ง IP คงที่ในเครื่อง ยังไม่ได้กรอกในทะเบียน" : cell.agents[0].dhcp ? "ได้ IP จาก DHCP" : "") : "",
-        row.seen ? `เห็นล่าสุด ${row.seen}` : ""].filter(Boolean);
+        row.seen ? `เห็นล่าสุด ${cell.state === "agent" ? cell.agents[0].seenLabel : row.seen}` : ""].filter(Boolean);
       who = <><b>{row.label}</b><span>{bits.join(" · ")}</span></>;
     }
     act = <Link className="nx-chip" href={row.href}>{cell.state === "agent" ? "เปิดหน้าเครื่อง" : "เปิดหน้าอุปกรณ์"}</Link>;
