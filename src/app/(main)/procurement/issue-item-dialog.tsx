@@ -340,7 +340,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             {/* ช่องจำนวน — หัวใจของการจ่ายบางส่วน วางไว้เหนือฟอร์มเพราะต้องตัดสินใจก่อนกรอกอย่างอื่น */}
             {remaining > 1 && !oneAtATime && (
               <Field label={`จ่ายกี่ชิ้น (เหลือ ${remaining})`} error={issueErrors.qty} id="f-qty"
-                hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือจะขึ้นเป็น "รอของเข้า"`}>
+                hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือค้างไว้จ่ายต่อ (ของในคลังหมดจะขึ้นเป็น "รอของเข้า")`}>
                 <Input
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
