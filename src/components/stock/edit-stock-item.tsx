@@ -72,6 +72,10 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   };
   const [f, setF] = useState(initialF);
+  // ค่าในฟอร์มต้องตามข้อมูลล่าสุดของรายการเมื่อหน้าต่างปิดอยู่ — เดิมจำค่าตอน mount ไว้ตลอด รับเข้าด้วยราคาใหม่แล้วเปิดแก้ไข ฟอร์มยังเป็นราคาเก่า กดบันทึกแล้วราคาถูกเขียนทับกลับ
+  const itemKey = JSON.stringify(initialF);
+  const [syncedKey, setSyncedKey] = useState(itemKey);
+  if (!open && syncedKey !== itemKey) { setSyncedKey(itemKey); setF(initialF); }
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const unitIsNumeric = NUMERIC_ONLY.test(f.unit.trim());
   const missingCategoryForAsset = f.canConvertToAsset && !f.categoryId;
