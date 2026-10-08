@@ -48,7 +48,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   const handoverList = parseAccessories(loan.handoverAccessories);
 
   // ตัวเลขเวลาทั้งหมดคิดฝั่ง server ครั้งเดียว (lib/loan-progress.ts — มีเทสต์) แล้วส่งเป็นข้อความลง client
-  const p = loanProgress({ startDate: loan.startDate, endDate: loan.endDate, status: loan.status, returnedAt: loan.returnedAt, now: new Date() });
+  const p = loanProgress({ startDate: loan.startDate, endDate: loan.endDate, status: loan.status, returnedAt: loan.returnedAt, now: new Date(), inclusive: true });
   const headline =
     p.tone === "overdue" ? `เกินกำหนดคืน ${p.daysOverdue} วัน`
     : p.tone === "due-soon" ? (p.daysLeft === 0 ? "ครบกำหนดคืนวันนี้" : `ใกล้ถึงกำหนด — เหลืออีก ${p.daysLeft} วัน`)

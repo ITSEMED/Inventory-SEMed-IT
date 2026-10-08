@@ -1,0 +1,172 @@
+<title>หน้าพิมพ์เอกสาร แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* แบบ A ของกรอบแสดงเอกสารพิมพ์ — components/assets/document-preview.tsx (ตัวย่อ nxdp-)
+   ใช้ร่วมกัน 10 หน้า: ใบยืม · ใบเบิก · ใบซ่อม · ใบรับแจ้ง · ใบส่งมอบ · RMA · ใบขอสิทธิ์ · สัญญา · RCA · ใบเทียบราคา — เปลี่ยนที่เดียวได้ทุกหน้า
+   ตัวกระดาษ PDF ไม่เปลี่ยน (เอกสารพื้นขาวสำหรับพิมพ์) เปลี่ยนเฉพาะกรอบรอบเอกสาร:
+     1. แถบบน: ลิงก์กลับไปใบต้นทาง ชื่อเอกสาร เลขที่ · สลับ สี/ประหยัดหมึก · พิมพ์ · ดาวน์โหลด PDF (ปุ่มสูง 44px — ของเดิม 34px)
+     2. ซ่อนแถบเครื่องมือของตัวอ่าน PDF ในเบราว์เซอร์ ซึ่งมีปุ่มพิมพ์/ดาวน์โหลดซ้ำกับแถบของแอป
+     3. แผง "ลายเซ็นในเอกสาร" (ของใหม่): ช่องไหนเซ็นแล้ว รับรองในระบบแล้ว หรือยังว่างต้องเซ็นด้วยปากกา — รู้ก่อนกดพิมพ์
+     4. มือถือ: เบราว์เซอร์มือถือส่วนใหญ่ไม่แสดง PDF ในหน้า — แสดงสรุปเอกสาร + ปุ่มเปิดเต็มจอ/ดาวน์โหลดแทนกรอบว่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+
+/*__DP_START__*/
+/* กรอบแสดงเอกสารพิมพ์ — ตัวย่อ class: nxdp- */
+.nxdp { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; gap: 16px; }
+.nxdp svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nxdp-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.nxdp-ttl { min-width: 0; }
+.nxdp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-decoration: none; }
+.nxdp-back:hover { color: var(--nx-text); }
+.nasx .nxdp-ttl h1 { margin: 0; font-size: clamp(22px, 3.4cqi, 30px); font-weight: 300; letter-spacing: -.02em; line-height: 1.2; }
+.nxdp-ttl p { margin: 4px 0 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxdp-ttl p code { font: 500 13.5px var(--nx-mono); color: var(--nx-soft); }
+.nxdp-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxdp-acts .nx-seg button { min-height: 44px; }
+.nxdp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font-size: 14.5px; font-weight: 500; text-decoration: none; white-space: nowrap; box-shadow: var(--nx-sh-btn); }
+.nxdp-btn:hover { background: rgb(var(--nx-w) / .1); }
+.nxdp-btn.solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxdp-btn:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; opacity: .7; }
+/* เอกสาร + แผงข้าง */
+.nxdp-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 1000px) { .nxdp-body { grid-template-columns: minmax(0, 1fr) 320px; } }
+.nxdp-stage { position: relative; display: grid; place-items: start center; min-height: 420px; padding: 24px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .04); overflow: hidden; }
+.nxdp-stage iframe { width: 100%; height: 100%; border: 0; }
+.nxdp-state { display: grid; gap: 10px; place-items: center; align-self: center; text-align: center; font-size: 14px; color: var(--nx-muted); padding: 40px 16px; }
+.nxdp-state b { font-size: 15.5px; font-weight: 500; color: var(--nx-text); }
+.nxdp-spin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--nx-line-hi); border-top-color: var(--nx-text); animation: nxdp-spin .9s linear infinite; }
+@keyframes nxdp-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .nxdp-spin { animation: none; } }
+.nxdp-side { display: grid; gap: 16px; min-width: 0; }
+.nxdp-card { border: 1px solid var(--nx-line); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nxdp-ch { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding: 16px 16px 12px; }
+.nasx .nxdp-ch h2 { margin: 0; font-size: 16px; font-weight: 500; color: var(--nx-text); }
+.nxdp-ch span { font-size: 13.5px; color: var(--nx-muted); }
+.nxdp-sig { display: grid; gap: 2px; padding: 11px 16px; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxdp-sig small { font-size: 13px; color: var(--nx-muted); }
+.nxdp-sig b { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; font-size: 13.5px; color: var(--c, var(--nx-muted)); }
+.nxdp-sig b::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxdp-sig.ok { --c: var(--nx-ok); } .nxdp-sig.sys { --c: var(--nx-info); } .nxdp-sig.blank b { font-weight: 400; }
+.nxdp-note { margin: 0; padding: 12px 16px 16px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.nxdp-facts { display: grid; margin: 0; padding: 0 16px 8px; }
+.nxdp-facts div { display: flex; gap: 16px; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxdp-facts dt { color: var(--nx-muted); font-size: 13.5px; flex: none; }
+.nxdp-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+/* มือถือ: ไม่ฝัง PDF — สรุป + ปุ่มใหญ่ */
+.nxdp-mob { display: none; }
+@container (max-width: 700px) {
+  .nxdp-stage { display: none; }
+  .nxdp-mob { display: grid; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); }
+  .nxdp-mob p { margin: 0; font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
+  .nxdp-mob .nxdp-btn { width: 100%; }
+  .nxdp-acts { width: 100%; }
+  .nxdp-acts .nx-seg { flex: 1 1 100%; }
+  .nxdp-acts .nxdp-btn { flex: 1 1 0; }
+}
+/*__DP_END__*/
+
+/* ตัวแทนกระดาษ A4 ใน mockup (ของจริงคือ PDF ในกรอบ) */
+.mk-paper { width: min(100%, 620px); aspect-ratio: 210 / 297; background: #fff; color: #1a1a1a; border-radius: 3px; box-shadow: 0 10px 40px rgb(0 0 0 / .35); padding: 5.5% 6.5%; display: grid; grid-template-rows: auto auto 1fr auto; gap: 3%; font-family: "Sarabun", "Noto Sans Thai", sans-serif; font-size: clamp(8px, 1.55cqi, 12.5px); line-height: 1.5; container-type: inline-size; }
+.mk-paper.ink { filter: grayscale(1); }
+.mk-ph { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 2.5%; border-bottom: 2px solid #7A4DBF; }
+.mk-ph b { display: block; font-size: 1.45em; font-weight: 600; color: #7A4DBF; }
+.mk-ph span { text-align: right; color: #555; }
+.mk-pf { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2% 6%; align-content: start; }
+.mk-pf div { display: flex; gap: 8px; border-bottom: 1px dotted #bbb; padding-bottom: 2px; }
+.mk-pf i { font-style: normal; color: #666; flex: none; }
+.mk-pf .w { grid-column: 1 / -1; }
+.mk-ps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5% 4%; align-content: end; }
+.mk-ps div { display: grid; gap: 2px; justify-items: center; text-align: center; }
+.mk-ps u { display: block; width: 86%; height: 2.2em; border-bottom: 1px solid #444; text-decoration: none; position: relative; }
+.mk-ps u.s::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 3px; height: 1.3em; border: 1.5px solid #234; border-color: #234 transparent transparent; border-radius: 50%; rotate: -8deg; }
+.mk-ps u.e { border: 1px solid #7A4DBF; border-radius: 3px; background: #f5f0fb; }
+.mk-ps small { color: #666; font-size: .9em; }
+.mk-foot { color: #888; font-size: .85em; border-top: 1px solid #ddd; padding-top: 1.5%; }
+</style>
+
+<div class="mk-wrap nasx" style="padding:0">
+  <div class="mk-bar">
+    <p><b>แบบ A ของกรอบแสดงเอกสารพิมพ์</b> · ตัวอย่างคือใบยืม LN-2569-0003 (ข้อมูลจริง) — กระดาษในภาพเป็นตัวแทนของ PDF จริง ซึ่งไม่เปลี่ยน กรอบนี้ใช้ร่วมกัน 10 หน้าพิมพ์ของแอป</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สภาพ">
+        <button type="button" data-st="ok" aria-pressed="true">แสดงเอกสาร</button>
+        <button type="button" data-st="load" aria-pressed="false">กำลังสร้าง</button>
+        <button type="button" data-st="err" aria-pressed="false">สร้างไม่สำเร็จ</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี">
+        <button type="button" data-th="dark" aria-pressed="false">มืด</button>
+        <button type="button" data-th="light" aria-pressed="false">สว่าง</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="nasx">
+  <div class="nxdp nx-enter" id="app"></div>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, state = { st: "ok", ink: false };
+  var IC = { back: '<path d="M15 6l-6 6 6 6"/>', print: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>', dl: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', open: '<path d="M14 5h5v5M19 5l-8 8M11 7H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5"/>', retry: '<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/>' };
+  function ic(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>'; }
+  // ช่องลายเซ็นของใบจริง LN-2569-0003
+  var SIGS = [
+    ["ผู้ขอยืม", "ะำะ ะำะ", "ok", "มีลายเซ็น", "เซ็นตอนส่งคำขอ"],
+    ["ผู้อนุมัติ", "", "blank", "ยังว่าง", "ไม่ได้บันทึกผู้อนุมัติ — เซ็นด้วยปากกาหลังพิมพ์"],
+    ["ผู้ส่งมอบอุปกรณ์", "รัชชานนท์ เสือสิงห์", "sys", "รับรองในระบบ", "1 ส.ค. 2569"],
+    ["ผู้รับอุปกรณ์", "ะำะ ะำะ", "ok", "มีลายเซ็น", "เซ็นตอนรับเครื่อง"],
+    ["ผู้ส่งคืนอุปกรณ์", "aa", "ok", "มีลายเซ็น", "เซ็นตอนคืนเครื่อง"],
+    ["ผู้รับคืนอุปกรณ์", "ณภัทร แย้มบู่", "sys", "รับรองในระบบ", "1 ส.ค. 2569"]
+  ];
+  function paper() {
+    return '<div class="mk-paper' + (state.ink ? " ink" : "") + '" role="img" aria-label="ตัวอย่างเอกสาร ใบยืม-คืนอุปกรณ์ IT">' +
+      '<div class="mk-ph"><div><b>ใบยืม-คืนอุปกรณ์ IT</b>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</div><span>LN-2569-0003<br>1 ส.ค. 2569</span></div>' +
+      '<div class="mk-pf"><div><i>อุปกรณ์</i>11001003 · PC-10-03</div><div><i>Serial No.</i>2J7P4T3</div><div><i>ผู้ยืม</i>ะำะ ะำะ</div><div><i>แผนก</i>-</div><div><i>เบอร์ติดต่อ</i>-</div><div><i>ช่วงที่ยืม</i>1 ส.ค. 2569 – 2 ส.ค. 2569</div><div><i>สถานะปัจจุบัน</i>คืนแล้ว</div><div class="w"><i>วัตถุประสงค์</i>ทด</div></div>' +
+      '<div class="mk-ps">' + SIGS.map(function (s) { return '<div><u class="' + (s[2] === "ok" ? "s" : s[2] === "sys" ? "e" : "") + '"></u><span>( ' + (s[1] || "................................") + ' )</span><small>' + s[0] + '</small></div>'; }).join("") + '</div>' +
+      '<div class="mk-foot">LN-2569-0003 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus</div></div>';
+  }
+  function screen() {
+    var busy = state.st !== "ok", done = SIGS.filter(function (s) { return s[2] !== "blank"; }).length;
+    var stage = state.st === "load" ? '<div class="nxdp-state" role="status"><span class="nxdp-spin" aria-hidden="true"></span><b>กำลังสร้างเอกสาร…</b>ใช้เวลาไม่กี่วินาที</div>'
+      : state.st === "err" ? '<div class="nxdp-state" role="alert"><b>สร้างเอกสารไม่สำเร็จ</b>โหลดฟอนต์ของเอกสารไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง<button type="button" class="nxdp-btn">' + ic("retry") + 'ลองใหม่</button></div>'
+      : paper();
+    return '<header class="nxdp-bar"><div class="nxdp-ttl"><a class="nxdp-back" href="#">' + ic("back") + 'ใบยืม LN-2569-0003</a><h1>ใบยืม-คืนอุปกรณ์ IT</h1><p><code>LN-2569-0003</code> · A4 แนวตั้ง · 1 หน้า</p></div>' +
+      '<div class="nxdp-acts"><div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" data-ink="0" aria-pressed="' + !state.ink + '">สี</button><button type="button" data-ink="1" aria-pressed="' + state.ink + '">ประหยัดหมึก</button></div>' +
+      '<button type="button" class="nxdp-btn"' + (busy ? " disabled" : "") + '>' + ic("print") + 'พิมพ์</button><button type="button" class="nxdp-btn solid"' + (busy ? " disabled" : "") + '>' + ic("dl") + 'ดาวน์โหลด PDF</button></div></header>' +
+      '<div class="nxdp-body"><div><section class="nxdp-stage" aria-label="ตัวอย่างเอกสาร">' + stage + '</section>' +
+      '<section class="nxdp-mob" aria-label="เอกสาร"><p>' + (state.st === "load" ? "กำลังสร้างเอกสาร…" : state.st === "err" ? "สร้างเอกสารไม่สำเร็จ — ลองใหม่อีกครั้ง" : "เอกสารพร้อมแล้ว · เบราว์เซอร์บนมือถือแสดง PDF ในหน้านี้ไม่ได้ เปิดเต็มจอหรือดาวน์โหลดเพื่อดู") + '</p>' +
+      (state.st === "err" ? '<button type="button" class="nxdp-btn">' + ic("retry") + 'ลองใหม่</button>' : '<button type="button" class="nxdp-btn solid"' + (busy ? " disabled" : "") + '>' + ic("open") + 'เปิดเอกสารเต็มจอ</button>') + '</section></div>' +
+      '<aside class="nxdp-side"><section class="nxdp-card" aria-label="ลายเซ็นในเอกสาร"><div class="nxdp-ch"><h2>ลายเซ็นในเอกสาร</h2><span>ครบแล้ว ' + done + ' จาก ' + SIGS.length + ' ช่อง</span></div>' +
+      SIGS.map(function (s) { return '<div class="nxdp-sig ' + s[2] + '"><span>' + s[0] + (s[1] ? " · " + s[1] : "") + '</span><b>' + s[3] + '</b><small>' + s[4] + '</small></div>'; }).join("") +
+      '<p class="nxdp-note">ช่องที่ยังว่างจะพิมพ์ออกมาเป็นเส้นให้เซ็นด้วยปากกา</p></section>' +
+      '<section class="nxdp-card" aria-label="เกี่ยวกับเอกสาร"><div class="nxdp-ch"><h2>เกี่ยวกับเอกสารนี้</h2></div><dl class="nxdp-facts"><div><dt>เลขที่เอกสาร</dt><dd>LN-2569-0003</dd></div><div><dt>ลงวันที่</dt><dd>1 ส.ค. 2569</dd></div><div><dt>ชื่อไฟล์</dt><dd>loan-LN-2569-0003.pdf</dd></div></dl></section></aside></div>';
+  }
+  var app = document.getElementById("app");
+  function render() { app.innerHTML = screen(); document.querySelectorAll("[data-st]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.st === state.st); }); }
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-st],[data-th],[data-ink],a[href='#']");
+    if (!el) return;
+    if (el.tagName === "A") e.preventDefault();
+    if (el.dataset.th) { root.setAttribute("data-theme", el.dataset.th); return sync(); }
+    if (el.dataset.st) { state.st = el.dataset.st; return render(); }
+    if (el.dataset.ink) { state.ink = el.dataset.ink === "1"; return render(); }
+  });
+  function isDark() { var t = root.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+  function sync() { var d = isDark(); root.classList.toggle("dark", d); document.querySelectorAll("[data-th]").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.th === "dark") === d); }); }
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  sync(); render();
+})();
+</script>

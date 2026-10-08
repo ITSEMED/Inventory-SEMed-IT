@@ -48,17 +48,24 @@ export function loanProgress(input: {
   status: LoanStatus;
   returnedAt: Date | null;
   now: Date;
+  /**
+   * นับจำนวนวันแบบรวมทั้งวันแรกและวันสุดท้าย (ยืม 1–2 ส.ค. = 2 วัน · วันที่รับเครื่อง = ใช้ไป 1 วัน)
+   * ใบยืมใช้แบบนี้ทุกหน้า (ผู้ใช้ตัดสิน 2569-10-08) ให้ตรงกับ loanDays() ใน lib/loans/loan-view.pure.ts
+   * ค่าเริ่มต้น false = นับส่วนต่างของวัน ซึ่งผู้เรียกอื่น (คำขอเบิก: วันที่ขอ → วันที่ต้องการของ) ยังใช้อยู่
+   */
+  inclusive?: boolean;
 }): LoanProgress {
   const { startDate, endDate, status, returnedAt, now } = input;
+  const inc = input.inclusive ? 1 : 0;
 
-  const totalDays = Math.max(0, dayDiff(endDate, startDate));
+  const totalDays = Math.max(0, dayDiff(endDate, startDate)) + inc;
   const empty = { totalDays, elapsedDays: 0, daysLeft: Math.max(0, dayDiff(endDate, now)), daysOverdue: 0, lateDays: 0, pct: 0, overflowPct: 0, showBar: false };
 
   if (status === "cancelled") return { tone: "cancelled", ...empty };
 
   if (status === "returned") {
     const lateDays = returnedAt ? Math.max(0, dayDiff(returnedAt, endDate)) : 0;
-    const used = returnedAt ? Math.max(0, dayDiff(returnedAt, startDate)) : totalDays;
+    const used = returnedAt ? Math.max(0, dayDiff(returnedAt, startDate) + inc) : totalDays;
     // แถบของใบที่คืนแล้วสะท้อน "ใช้จริงกี่วัน" ไม่ใช่เวลาปัจจุบัน — เรื่องมันจบไปแล้ว
     const { pct, overflowPct } = splitBar(used, totalDays);
     return {
@@ -70,7 +77,7 @@ export function loanProgress(input: {
   // requested / approved — ของยังไม่ออกจากมือ IT จึงยังไม่มีอะไรให้จับเวลา
   if (status !== "picked_up") return { tone: "pending", ...empty };
 
-  const elapsedDays = Math.max(0, dayDiff(now, startDate));
+  const elapsedDays = Math.max(0, dayDiff(now, startDate) + inc);
   const remaining = dayDiff(endDate, now);
   const daysOverdue = remaining < 0 ? -remaining : 0;
   const { pct, overflowPct } = splitBar(elapsedDays, totalDays);
