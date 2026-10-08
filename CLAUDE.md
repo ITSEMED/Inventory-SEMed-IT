@@ -522,7 +522,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - สิทธิ์ใหม่ต้องมี migration เติมให้บทบาทเดิม
 
 ### หมวดแจ้งเตือน — เพิ่ม 1 หมวดต้องแก้ครบทุกจุด (commit แยก)
-`alerts/registry.ts` + `registry.test.ts` (ตัวเลขจำนวนหมวด ตอนนี้ 38) · `alerts.ts` (ชนิด `Alerts` + query — ให้เขียนเป็น **query แยกหลัง `Promise.all`** แบบ `waitingPartsRows`; ถ้าจะใส่ใน `Promise.all` ต้องต่อท้ายเป็นตัวสุดท้ายเท่านั้น เพราะ destructuring เป็น positional) · `components/alerts/nx-alerts.tsx` (type `AlertsData`) · `alerts/page.tsx` · `today-board.tsx` + `today/page.tsx` · `actions/alerts.ts` (`getAlertPulse`) · `dashboard/page.tsx` — ห้ามเพิ่ม cron ตัวที่ 3 (Vercel จำกัด 2)
+`alerts/registry.ts` + `registry.test.ts` (ตัวเลขจำนวนหมวด ตอนนี้ 41) · `alerts.ts` (ชนิด `Alerts` + query — ให้เขียนเป็น **query แยกหลัง `Promise.all`** แบบ `waitingPartsRows`; ถ้าจะใส่ใน `Promise.all` ต้องต่อท้ายเป็นตัวสุดท้ายเท่านั้น เพราะ destructuring เป็น positional) · `components/alerts/nx-alerts.tsx` (type `AlertsData`) · `alerts/page.tsx` · `today-board.tsx` + `today/page.tsx` · `actions/alerts.ts` (`getAlertPulse`) · `dashboard/page.tsx` — ห้ามเพิ่ม cron ตัวที่ 3 (Vercel จำกัด 2)
 
 ### เวลา, SLA, คำร้อง (นิยามเต็มใน `CONTEXT.md` → Service desk)
 - เวลาทำการ: `src/lib/business-hours.ts` เป็นแหล่งเดียว · ค่าจริงอยู่ใน AppSetting ตั้งที่ `/settings/service-desk` (ตอนนี้ จ.–ส. 09:00–17:00 พัก 12:00–13:00 = 420 นาที/วัน; ค่า default ในโค้ดคือ 08:00–17:00 ไม่มีพัก ใช้เมื่อไม่มีค่าใน DB) · วันหยุดองค์กรกรอกที่หน้าเดียวกัน **ห้ามคำนวณเวลา SLA เองหรือ hardcode วันหยุด/จำนวนนาทีต่อวัน** (ใช้ `minutesPerDay(cfg)`)
@@ -597,7 +597,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - `/` (แบบ F, `components/portal/`) และ `/login` (`app/login/` + `components/auth/login-network.tsx`) ผู้ใช้ยืนยันแบบแล้ว · ยังไม่ได้ทดสอบ: ปุ่ม Microsoft 365, ส่งอีเมลรีเซ็ตรหัสจริง, ข้อความ Caps Lock, เครื่องช้า/มือถือจริง, โหมดลดการเคลื่อนไหว, Firefox/Safari
 - KB (ฝั่งเจ้าหน้าที่) ยังไม่ได้ทดสอบกด: ร่างบทความด้วย AI จริง, ครอปรูปก่อนแนบ, ลากวางไฟล์, ปุ่มพิมพ์บทความ, สร้างหมวดใหม่จากฟอร์ม
 - คำร้อง: ยังไม่ได้กด "เปิดใบซ่อม" จนจบบน production · การ์ด "งานนี้ปิดแล้ว" ยืดสูงเกิน · โค้ดไม่มีใครใช้ยังไม่ลบ (`.nxr-steps`, `components/repairs/request-tracker.tsx`, `wf.cardTabs`)
-- NAS (ADR 0026): ผู้ใช้ต้องวาง `scripts/nas-collector/nas-status.sh` บน DSM + รัน `setup.ps1` บนเครื่อง 192.168.1.72 · ยังไม่ทำ: แจ้งเตือน (`nasLowSpace`/`nasDegraded`/`nasOffline`), บันทึกเหตุการณ์, พยากรณ์วันเต็ม
+- NAS (ADR 0026): เชื่อมต่อจริงแล้ว 2569-10-08 (ตัวส่งรันทุกชั่วโมง ข้อมูลเข้าครบ) · แจ้งเตือน 3 หมวดทำแล้ว (`nasDegraded`/`nasOffline`/`nasLowSpace` — กติกาที่ `src/lib/nas/nas-alerts.ts`, เกณฑ์ขาดการติดต่อ `NAS_STALE_HOURS`) ยังไม่เคยเห็นขึ้นจริงเพราะ NAS ปกติ · ยังไม่ทำ: บันทึกเหตุการณ์, พยากรณ์วันเต็ม
 - มาตรฐานฟอร์ม: เทสต์ T6 (หาคอลัมน์ตาย) ยังเปิดไม่ได้ — รอตัดสินคอลัมน์ตาย ~14 ตัว
 - ปุ่มของตัวควบคุมกลางในหน้าต่างยังเล็กกว่า 44px บนจอ ≥640px (ทุกหน้าต่างของแอป ยังไม่ได้แก้): ปุ่มปิด ✕ 26px · ปุ่มล้างวันที่ของ `DatePicker` 30px · ปุ่มสแกนของ `AssetPicker` 38px · ลิงก์ในกล่องสรุปข้อผิดพลาด 25px
 - React #418 ที่หน้าอุปกรณ์ (เกิดซ้ำไม่ได้)

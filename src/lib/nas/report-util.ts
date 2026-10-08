@@ -6,6 +6,8 @@ const TH_OFFSET_MS = 7 * 3_600_000;
 /** NAS ที่นาฬิกาเดินล้ำหน้าเกินนี้ ถือว่าเวลาเก็บข้อมูลเชื่อไม่ได้ (ไม่งั้นรายงานถัด ๆ ไปจะถูกมองว่า "เก่ากว่า" ตลอด) */
 const MAX_FUTURE_SKEW_MS = 10 * 60_000;
 export const NAS_REPORT_MAX_BYTES = 512 * 1024;
+/** ไม่มีข้อมูลใหม่เกินกี่ชั่วโมงถือว่า "ขาดการติดต่อ" — แหล่งเดียวของหน้า NAS และหมวดแจ้งเตือน nasOffline (ตัวส่งรันทุกชั่วโมง) */
+export const NAS_STALE_HOURS = 24;
 
 /** วันตามปฏิทินไทยของเวลานั้น เก็บเป็น UTC เที่ยงคืน (ตรงกับคอลัมน์ DATE ของ NasVolumeSnapshot.day) */
 export function thaiDayUtc(d: Date): Date {

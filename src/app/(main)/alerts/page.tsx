@@ -56,6 +56,9 @@ export default async function AlertsPage() {
           pendingProcurementRequests: a.pendingProcurementRequests,
           pendingLoanRequests: a.pendingLoanRequests,
           procurementStockArrived: a.procurementStockArrived,
+          nasDegraded: a.nasDegraded,
+          nasOffline: a.nasOffline,
+          nasLowSpace: a.nasLowSpace,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

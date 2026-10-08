@@ -18,6 +18,7 @@ import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessMinutes } from "@/lib/business-hours";
+import { buildNasAlerts } from "@/lib/nas/nas-alerts";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -84,6 +85,9 @@ export type Alerts = {
   pendingProcurementRequests: AlertItem[]; // คำขอเบิกของใหม่รอ IT ตรวจสอบ (ยังมีรายการ pending — ครอบใบที่ตรวจของชำรุดแล้วด้วย)
   pendingLoanRequests: AlertItem[]; // คำขอยืมของใหม่รออนุมัติ (status="requested")
   procurementStockArrived: AlertItem[]; // รายการ "รอของเข้า" ที่คลังมีของแล้ว — IT จ่ายต่อได้ทันที
+  nasDegraded: AlertItem[];   // NAS ที่ดิสก์/RAID/วอลุ่มผิดปกติ (NasDevice.health = degraded)
+  nasOffline: AlertItem[];    // NAS ที่ไม่มีข้อมูลชุดใหม่เกิน NAS_STALE_HOURS
+  nasLowSpace: AlertItem[];   // วอลุ่มของ NAS ที่พื้นที่เหลือต่ำกว่าเกณฑ์
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -551,6 +555,17 @@ export async function getAlerts(): Promise<Alerts> {
     };
   });
 
+  // NAS (ADR 0026) — query แยกเช่นกัน มีไม่กี่เครื่อง ไม่ดึง lastPayload · กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
+  const nasRows = await prisma.nasDevice.findMany({
+    select: {
+      id: true, name: true, lowSpaceThresholdGb: true, health: true, reasons: true,
+      lastReportAt: true, collectedAt: true, lastCollectorError: true, createdAt: true,
+      volumes: { select: { id: true, name: true, sizeGb: true, freeGb: true, isLowSpace: true }, orderBy: { id: "asc" } },
+    },
+    orderBy: { id: "asc" },
+  });
+  const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
+
   // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
   const kpiPendingRows = await listPendingKpiPeriods(now);
   const kpiPending: AlertItem[] = kpiPendingRows.map((k) => ({
@@ -659,6 +674,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
+    nasDegraded, nasOffline, nasLowSpace,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

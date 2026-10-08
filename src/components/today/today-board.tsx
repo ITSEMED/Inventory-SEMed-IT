@@ -40,6 +40,9 @@ export type TodayData = {
   pendingProcurementRequests: AlertItem[];
   pendingLoanRequests: AlertItem[];
   procurementStockArrived: AlertItem[];
+  nasDegraded: AlertItem[];
+  nasOffline: AlertItem[];
+  nasLowSpace: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -57,8 +60,11 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "projectOverdue", title: "โครงการเลยกำหนดแต่ยังไม่เสร็จ", urgency: "overdue" },
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", urgency: "today" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", urgency: "today" },
+  { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", urgency: "today", tone: "crit" },
+  { key: "nasOffline", title: "NAS ขาดการติดต่อเกิน 24 ชม.", urgency: "today" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด", urgency: "backlog", tone: "crit" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", urgency: "backlog", tone: "warn" },
+  { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", urgency: "backlog", tone: "warn" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", urgency: "backlog" },
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", urgency: "backlog" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", urgency: "backlog" },

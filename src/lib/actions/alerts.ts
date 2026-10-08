@@ -11,6 +11,7 @@ import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
+import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
 
 /**
  * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
@@ -49,6 +50,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
+    const nasStaleBefore = new Date(now.getTime() - NAS_STALE_HOURS * 3_600_000);
 
     // ป๊อปอัปกลางจอ/Web Push ใช้ baseline "ล้างการแจ้งเตือนล่าสุด" ของผู้ใช้คนนี้ (sync ทุกเครื่อง
     // ที่ล็อกอินบัญชีเดียวกัน — เก็บใน DB ไม่ใช่ localStorage) แยกจาก redCount โดยสิ้นเชิง: redCount
@@ -62,7 +64,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const [
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
-      procurementPending, loanPending,
+      procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace,
       unreadIt, unreadHis, unreadCrm, unreadDesign,
       latestIt, latestHis, latestCrm, latestDesign,
     ] = await Promise.all([
@@ -88,6 +90,10 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         // ต้องตรงกับ pendingProcurementRequests ใน lib/alerts.ts — มีรายการรอตัดสิน ไม่ใช่แค่ status="requested"
         prisma.procurementRequest.count({ where: { status: { in: ["requested", "verified"] }, deletedAt: null, items: { some: { status: "pending" } } } }),
         prisma.assetLoan.count({ where: { status: "requested" } }),
+        // NAS 3 หมวด — เงื่อนไขต้องตรงกับ buildNasAlerts() ใน lib/nas/nas-alerts.ts
+        prisma.nasDevice.count({ where: { health: "degraded" } }),
+        prisma.nasDevice.count({ where: { OR: [{ collectedAt: { lt: nasStaleBefore } }, { collectedAt: null, createdAt: { lt: nasStaleBefore } }] } }),
+        prisma.nasVolume.count({ where: { isLowSpace: true } }),
         // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
         // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
         subscribed.includes("pendingRequests")
@@ -138,7 +144,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
       outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests +
       hisPending + crmPending + designPendingRequests + designOverdue +
-      procurementPending + loanPending;
+      procurementPending + loanPending + nasDegraded + nasOffline + nasLowSpace;
 
     // จุดแดงต่อเมนู — คนละหมวดจากป๊อปอัป/กระดิ่ง (นั่นคือ "ใหม่ตั้งแต่ล้างล่าสุด" ที่ผู้ใช้ล้างได้)
     // ตัวนี้คือ "ยังค้างอยู่ตอนนี้" เหมือน newRequests เดิม — หายเองเมื่อมีคนกดรับ ไม่ใช่หายเมื่อกดล้าง
@@ -217,6 +223,9 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("pm", "PM เกินกำหนด", "amber", "today", "/pm", a.pmOverdue),
       g("pmToday", "PM ครบกำหนดวันนี้", "amber", "today", "/pm", a.pmDueToday),
       g("outofstock", "ของสิ้นเปลืองหมด", "red", "today", "/stock", a.outOfStock),
+      g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", a.nasDegraded),
+      g("nasOffline", "NAS ขาดการติดต่อเกิน 24 ชม.", "amber", "today", "/network/nas", a.nasOffline),
+      g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", a.nasLowSpace),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
       g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [
         ...a.warranty.filter((w) => isRedTier(w.days)),

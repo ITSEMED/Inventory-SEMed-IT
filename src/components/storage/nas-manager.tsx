@@ -15,11 +15,12 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { formatDateTime } from "@/lib/utils";
 import { createNasDevice, deleteNasDevice, regenerateNasToken, remapNasPayload, updateNasDevice } from "@/lib/actions/nas";
 import type { NasAdminInfo } from "@/lib/nas/nas-page-data";
+import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
 
 type Caps = { create: boolean; update: boolean; remove: boolean };
 type Errors = Record<string, string>;
 
-const STALE_MS = 24 * 3_600_000;
+const STALE_MS = NAS_STALE_HOURS * 3_600_000;
 const gbToTb = (gb: number) => String(Math.round((gb / 1024) * 10) / 10);
 /** รับค่าเป็น "TB ตามที่ DSM แสดง" (= TiB) → GiB จำนวนเต็ม */
 function tbToGb(text: string): number | null {

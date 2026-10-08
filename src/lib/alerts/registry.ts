@@ -3,6 +3,7 @@ import {
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
+  HardDrive, ServerCrash, Unplug,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -32,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -67,7 +68,10 @@ export type AlertCategoryKey =
   | "waitingPartsLong"
   | "pendingProcurementRequests"
   | "pendingLoanRequests"
-  | "procurementStockArrived";
+  | "procurementStockArrived"
+  | "nasDegraded"
+  | "nasOffline"
+  | "nasLowSpace";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -130,6 +134,11 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // เพิ่ม (รับเข้า/คืน/ปรับยอด/สร้างรายการใหม่) ไม่ต้องพึ่งจังหวะกดรับเข้า (แก้ 2569-09-23)
   { key: "procurementStockArrived", title: "ของเข้าแล้ว รอจ่ายตามคำขอ", digestLabel: "📦 ของเข้าแล้ว รอจ่ายตามคำขอ", icon: PackageCheck, severity: "warning", empty: "ไม่มีคำขอที่ของเข้าแล้วแต่ยังไม่จ่าย", href: "/procurement", surfaces: ALL, kind: "state", entity: "procurement_request", redRule: "always" },
   { key: "pendingLoanRequests", title: "คำขอยืมของรออนุมัติ", digestLabel: "📅 คำขอยืมของรออนุมัติ", icon: CalendarPlus, severity: "info", empty: "ไม่มีคำขอยืมของค้าง", href: "/loans", surfaces: ALL, kind: "state", entity: "loan", redRule: "always" },
+  // NAS (ADR 0026) — ที่เก็บข้อมูลกลางขององค์กร มีไม่กี่เครื่อง ทุกรายการคือเหตุที่ต้องลงมือ จึงเข้าเลขแดงทั้ง 3 หมวด
+  // (ต่างจาก agentOffline ที่เป็นเครื่องพนักงานหลักร้อย ปิดเครื่องพักก็ขึ้น) · รายการสร้างที่ src/lib/nas/nas-alerts.ts
+  { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", digestLabel: "🚨 NAS ดิสก์หรือ RAID ผิดปกติ", icon: ServerCrash, severity: "critical", empty: "NAS ทุกเครื่องสถานะปกติ", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas", redRule: "always" },
+  { key: "nasOffline", title: "NAS ขาดการติดต่อเกิน 24 ชม.", digestLabel: "🔌 NAS ขาดการติดต่อเกิน 24 ชม.", icon: Unplug, severity: "warning", empty: "NAS ทุกเครื่องรายงานสถานะตามปกติ", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas", redRule: "always" },
+  { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", digestLabel: "💾 NAS พื้นที่เหลือต่ำกว่าเกณฑ์", icon: HardDrive, severity: "warning", empty: "พื้นที่ NAS ยังเหลือเกินเกณฑ์", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas_volume", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
   { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { formatDateTime } from "@/lib/utils";
 import { formatGib } from "@/lib/format-capacity";
 import type { DiskHealth, MappedDisk, MappedNas } from "@/lib/nas/dsm-map";
+import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
 import { calcRaid, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
 
 /** ข้อมูลที่หน้าจอใช้ — ทุกฟิลด์เป็นชนิดที่ serialize ได้ (ส่งจาก server component ได้ตรง ๆ) */
@@ -61,7 +62,7 @@ type Tone = "ok" | "warn" | "crit";
 type CssVars = React.CSSProperties & { [k: `--${string}`]: string | number };
 
 const TONE: Record<Tone, string> = { ok: "var(--nx-ok)", warn: "var(--nx-warn)", crit: "var(--nx-crit)" };
-const STALE_HOURS = 24;
+const STALE_HOURS = NAS_STALE_HOURS;
 const TZ = "Asia/Bangkok";
 
 const f1 = (n: number) => n.toFixed(1);
