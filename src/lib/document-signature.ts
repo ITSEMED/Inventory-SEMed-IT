@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { getApproverSignatureImageUrl } from "@/lib/approver-signature";
-import { formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import type { SignatureBlockData } from "@/lib/export/pdf-signature";
 
 /**
@@ -16,6 +16,11 @@ export async function buildApprovalSignature(opts: {
   jobTitle?: string | null;
   email?: string | null;
   approvedAt?: Date | null;
+  /**
+   * approvedAt มาจากคอลัมน์วันที่ล้วน (`@db.Date` เช่น วันส่งมอบ/วันรับคืนของใบยืม) — พิมพ์เฉพาะวันที่
+   * ไม่งั้นตราประทับขึ้นเวลา 07:00 เสมอ (เที่ยงคืน UTC ของวันนั้นตามเวลาไทย) ซึ่งไม่ใช่เวลาที่ทำจริง
+   */
+  dateOnly?: boolean;
   docNo: string;
   /** URL หน้า track สาธารณะ ให้คนถือกระดาษสแกนตรวจสอบย้อนหลังได้ — ไม่ใส่ = ไม่มี QR */
   trackUrl?: string | null;
@@ -32,7 +37,7 @@ export async function buildApprovalSignature(opts: {
     mode: "eapproval",
     nameValue: opts.name.trim(),
     jobTitle: opts.jobTitle ?? undefined,
-    signedAt: formatDateTime(opts.approvedAt),
+    signedAt: opts.dateOnly ? formatDate(opts.approvedAt) : formatDateTime(opts.approvedAt),
     docNo: opts.docNo,
     qrDataUrl,
     signatureImageUrl: signatureImageUrl ?? undefined,

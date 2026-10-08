@@ -48,11 +48,11 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
     }),
     buildApprovalSignature({
       role: "ผู้ส่งมอบอุปกรณ์", name: loan.handoverByName, jobTitle: loan.handoverBy?.jobTitle,
-      email: loan.handoverBy?.email, approvedAt: loan.handoverAt, docNo, trackUrl,
+      email: loan.handoverBy?.email, approvedAt: loan.handoverAt, dateOnly: true, docNo, trackUrl,
     }),
     buildApprovalSignature({
       role: "ผู้รับคืนอุปกรณ์", name: loan.returnedByName, jobTitle: loan.returnedBy?.jobTitle,
-      email: loan.returnedBy?.email, approvedAt: loan.returnedAt, docNo, trackUrl,
+      email: loan.returnedBy?.email, approvedAt: loan.returnedAt, dateOnly: true, docNo, trackUrl,
     }),
   ]);
 

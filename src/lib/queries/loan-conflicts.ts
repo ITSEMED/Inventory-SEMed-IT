@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { hasLoanConflict } from "@/lib/utils/loan-overlap";
+import { currentHold, hasLoanConflict } from "@/lib/utils/loan-overlap";
+import { thTodayDate } from "@/lib/utils";
 import { loanDeviceSublabel } from "@/lib/utils/loan-device-label";
 
 const ACTIVE_STATUSES = ["requested", "approved", "picked_up"] as const;
@@ -42,15 +43,16 @@ export async function getLoanableAssetsWithBookings() {
       category: { select: { code: true, nameTh: true } },
       loans: {
         where: { status: { in: [...ACTIVE_STATUSES] } },
-        select: { endDate: true, purpose: true },
+        select: { status: true, startDate: true, endDate: true, purpose: true },
         orderBy: { endDate: "asc" },
       },
     },
     orderBy: { assetId: "asc" },
   });
-  const now = new Date();
+  const today = thTodayDate();
   return assets.map((a) => {
-    const current = a.loans.find((l) => l.endDate >= now);
+    // ป้าย "ติดจองถึง" = ไม่ว่างวันนี้เท่านั้น (ดู currentHold) — การจองล่วงหน้าไม่ทำให้เครื่องขึ้นว่าติดจอง
+    const current = currentHold(a.loans as { status: "requested" | "approved" | "picked_up"; startDate: Date; endDate: Date; purpose: string }[], today);
     return {
       id: a.id,
       assetId: a.assetId,
@@ -60,8 +62,8 @@ export async function getLoanableAssetsWithBookings() {
       deviceName: a.deviceName,
       sublabel: loanDeviceSublabel({ brand: a.brand, series: a.series, screenSize: a.screenSize, deviceName: a.deviceName }),
       imagePath: a.imageUrl,
-      bookedUntil: current ? current.endDate.toISOString() : null,
-      bookedPurpose: current ? current.purpose : null,
+      bookedUntil: current ? current.until.toISOString() : null,
+      bookedPurpose: current ? current.loan.purpose : null,
     };
   });
 }
