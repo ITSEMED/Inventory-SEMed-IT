@@ -62,6 +62,8 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   vendor: { label: "ผู้ขาย", icon: Store },
   movement: { label: "การเคลื่อนไหว", icon: ArrowLeftRight },
   floorplan: { label: "ผังชั้น", icon: Map },
+  rack: { label: "ตู้ Rack", icon: Map },
+  network_port: { label: "พอร์ตสวิตช์", icon: Map },
   alert: { label: "การแจ้งเตือน", icon: Bell },
   role: { label: "สิทธิ์ผู้ใช้", icon: Shield },
   pm: { label: "แผน PM", icon: ListChecks },
