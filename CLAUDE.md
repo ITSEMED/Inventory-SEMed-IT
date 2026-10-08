@@ -586,8 +586,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | Agent เก็บข้อมูลเครื่อง (`/agent-computers` 6 แท็บ + รายละเอียดเครื่อง) | ครบ | `docs/handoff-agent.md` |
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
-| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ ตรวจบน production แล้วแบบอ่านอย่างเดียว · นับสต็อก 3 หน้ายังธีมเดิม | `docs/handoff-stock.md` |
-| **คลัง & เบิก-ยืม** (ที่เหลือ: `/stock/count*`, `/procurement`, `/movements`, `/loans`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
+| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ลงโค้ดแล้ว ยังไม่ได้ทดสอบกดจริง | `docs/handoff-stock.md` |
+| **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`, `/loans` — `/loans` มี session อื่นทำ mockup อยู่ ณ 2569-10-08) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
 ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · `EventCalendar` 2 หน้า (`/repairs/calendar`, `/loans/calendar`) · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 

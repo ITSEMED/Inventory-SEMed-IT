@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { closeCountSession } from "@/lib/actions/stock-count";
 
-export function CloseCountSessionButton({ sessionId, uncountedCount }: { sessionId: number; uncountedCount: number }) {
+export function CloseCountSessionButton({ sessionId, uncountedCount, triggerClassName }: { sessionId: number; uncountedCount: number; /** ปุ่มในหน้าธีม nx */ triggerClassName?: string }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
   const [pending, start] = useTransition();
@@ -37,10 +37,16 @@ export function CloseCountSessionButton({ sessionId, uncountedCount }: { session
   return (
     <>
       {dialog}
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={handleClose} disabled={pending}>
+          {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Lock aria-hidden="true" />}ปิดรอบ
+        </button>
+      ) : (
       <Button variant="outline" className="gap-1.5" onClick={handleClose} disabled={pending}>
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
         ปิดรอบ
       </Button>
+      )}
     </>
   );
 }

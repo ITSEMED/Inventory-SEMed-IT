@@ -12,14 +12,24 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { openCountSession } from "@/lib/actions/stock-count";
 
-export function OpenCountSessionDialog({ categories }: { categories: { id: number; nameTh: string }[] }) {
+export function OpenCountSessionDialog({ categories, presetCategoryId, triggerClassName, triggerLabel = "เปิดรอบนับใหม่", hideIcon }: {
+  categories: { id: number; nameTh: string }[];
+  /** เลือกหมวดนี้ไว้ให้ตอนเปิดหน้าต่าง (ปุ่ม "เปิดรอบ" ของการ์ดหมวด) */
+  presetCategoryId?: number;
+  /** ส่งมาเมื่อปุ่มอยู่ในหน้าธีม nx — วาดเป็น <button> ธรรมดาด้วยคลาสนี้ (reset ของ .nasx ล้างสไตล์ของ <Button> กลาง) */
+  triggerClassName?: string;
+  triggerLabel?: string;
+  hideIcon?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const guardClose = useUnsavedChangesGuard(open && categoryId !== "", confirm);
+  const preset = presetCategoryId != null ? String(presetCategoryId) : "";
+  const guardClose = useUnsavedChangesGuard(open && categoryId !== preset, confirm);
+  const openDialog = () => { setCategoryId(preset); setCategoryError(""); setOpen(true); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,9 +52,13 @@ export function OpenCountSessionDialog({ categories }: { categories: { id: numbe
 
   return (
     <>
-      <Button variant="primary" className="gap-1.5 shrink-0" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" /> เปิดรอบนับใหม่
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={openDialog}>{!hideIcon && <Plus aria-hidden="true" />}{triggerLabel}</button>
+      ) : (
+        <Button variant="primary" className="gap-1.5 shrink-0" onClick={openDialog}>
+          <Plus className="h-4 w-4" /> {triggerLabel}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, setOpen); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

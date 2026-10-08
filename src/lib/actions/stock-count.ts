@@ -7,7 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { resolveScan } from "./lookups";
 import { adjustStock } from "./stock";
-import { latestLineByItem, validateCountedQty, categoryMismatch } from "./stock-count.pure";
+import { latestLineByItem, validateCountedQty, categoryMismatch, sessionProgress } from "./stock-count.pure";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -43,18 +43,43 @@ export type StockCountSessionRow = Prisma.StockCountSessionGetPayload<{
   include: { category: { select: { nameTh: true } } };
 }>;
 
-export async function listCountSessions(): Promise<StockCountSessionRow[]> {
+/** รอบนับ + ความคืบหน้า: total = รายการที่ใช้งานอยู่ของหมวด ณ ตอนนี้ (รอบที่ปิดแล้วใช้ค่าไม่ต่ำกว่าที่นับไป) */
+export type CountSessionListRow = StockCountSessionRow & { total: number; counted: number; variance: number };
+
+export async function listCountSessions(): Promise<CountSessionListRow[]> {
   await requireCap("stock:update");
-  return prisma.stockCountSession.findMany({
-    include: { category: { select: { nameTh: true } } },
-    orderBy: { openedAt: "desc" },
+  const [sessions, lines, itemCounts] = await Promise.all([
+    prisma.stockCountSession.findMany({
+      include: { category: { select: { nameTh: true } } },
+      orderBy: { openedAt: "desc" },
+    }),
+    prisma.stockCountLine.findMany({ select: { sessionId: true, stockItemId: true, countedQty: true, systemOnHand: true }, orderBy: { countedAt: "asc" } }),
+    prisma.stockItem.groupBy({ by: ["categoryId"], where: { isActive: true }, _count: true }),
+  ]);
+  const totalOf = new Map(itemCounts.map((c) => [c.categoryId, c._count]));
+  const linesOf = new Map<number, typeof lines>();
+  for (const l of lines) {
+    const arr = linesOf.get(l.sessionId);
+    if (arr) arr.push(l); else linesOf.set(l.sessionId, [l]);
+  }
+  return sessions.map((s) => {
+    const p = sessionProgress(linesOf.get(s.id) ?? []);
+    return { ...s, ...p, total: Math.max(totalOf.get(s.categoryId) ?? 0, p.counted) };
   });
+}
+
+/** จำนวนรายการที่ใช้งานอยู่ของแต่ละหมวด — หน้ารอบนับใช้แสดงหมวดที่มีของให้นับ */
+export async function countStockItemsByCategory(): Promise<{ categoryId: number; count: number }[]> {
+  await requireCap("stock:update");
+  const rows = await prisma.stockItem.groupBy({ by: ["categoryId"], where: { isActive: true, categoryId: { not: null } }, _count: true });
+  return rows.map((r) => ({ categoryId: r.categoryId as number, count: r._count }));
 }
 
 export type CountSessionItemRow = {
   stockItemId: number;
   name: string;
   unit: string;
+  location: string | null;
   systemOnHand: number;
   latestLine: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean; confirmedByEmail: string | null } | null;
   history: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean; confirmedByEmail: string | null }[];
@@ -97,6 +122,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
       stockItemId: it.id,
       name: it.name,
       unit: it.unit,
+      location: it.location,
       systemOnHand: it.onHand,
       latestLine: latest
         ? { id: latest.id, countedQty: latest.countedQty, systemOnHand: latest.systemOnHand, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed, confirmedByEmail: latest.confirmedByEmail }

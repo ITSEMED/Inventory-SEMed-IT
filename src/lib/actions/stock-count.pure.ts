@@ -22,6 +22,25 @@ export function countItemStatus(latest: CountLineLike | null): CountItemStatus {
   return latest.confirmed ? "confirmed" : "pending_confirm";
 }
 
+/** สถานะของหนึ่งรายการในใบนับ — แถบสรุปและป้ายในแถวใช้ชุดเดียวกัน
+ *  none = ยังไม่นับ · match = นับแล้วตรง รอยืนยัน · diff = นับแล้วไม่ตรง รอยืนยัน · done = ยืนยันแล้ว */
+export type SheetStatus = "none" | "match" | "diff" | "done";
+
+export function sheetStatus(latest: { countedQty: number; systemOnHand: number; confirmed: boolean } | null): SheetStatus {
+  if (!latest) return "none";
+  if (latest.confirmed) return "done";
+  return latest.countedQty === latest.systemOnHand ? "match" : "diff";
+}
+
+/** ความคืบหน้าของรอบจากแถวนับทั้งหมด (เรียงเก่า→ใหม่): จำนวนรายการที่นับแล้ว และที่ยอดนับล่าสุดไม่ตรงยอดระบบ */
+export function sessionProgress(linesAscending: { stockItemId: number; countedQty: number; systemOnHand: number }[]): { counted: number; variance: number } {
+  const latest = new Map<number, { countedQty: number; systemOnHand: number }>();
+  for (const l of linesAscending) latest.set(l.stockItemId, l);
+  let variance = 0;
+  for (const l of latest.values()) if (l.countedQty !== l.systemOnHand) variance += 1;
+  return { counted: latest.size, variance };
+}
+
 /** จำนวนที่นับต้องเป็นจำนวนเต็มไม่ติดลบ */
 export function validateCountedQty(qty: number): string | null {
   if (!Number.isInteger(qty) || qty < 0) return "จำนวนต้องเป็นเลขจำนวนเต็มไม่ติดลบ";

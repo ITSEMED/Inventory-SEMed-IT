@@ -10,15 +10,19 @@ import type { CountSessionItemRow } from "@/lib/actions/stock-count";
 
 /** ปุ่มดูประวัติการนับก่อนหน้า — โผล่เฉพาะรายการที่ถูกนับมากกว่า 1 ครั้งในรอบเดียวกัน (append-only)
  *  ตามที่ design spec สัญญาไว้ว่า "นับซ้ำชิ้นเดิม...ยังดูประวัติการนับก่อนหน้าได้" */
-export function CountHistoryButton({ item }: { item: CountSessionItemRow }) {
+export function CountHistoryButton({ item, triggerClassName }: { item: CountSessionItemRow; /** ปุ่มในหน้าธีม nx */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   if (item.history.length <= 1) return null;
 
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground" onClick={() => setOpen(true)}>
-        <History className="h-3.5 w-3.5" /> ประวัติ ({item.history.length})
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>ประวัติ ({item.history.length})</button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground" onClick={() => setOpen(true)}>
+          <History className="h-3.5 w-3.5" /> ประวัติ ({item.history.length})
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

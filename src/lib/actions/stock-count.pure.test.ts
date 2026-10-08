@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { latestLineByItem, countItemStatus, validateCountedQty, categoryMismatch, type CountLineLike } from "./stock-count.pure";
+import { latestLineByItem, countItemStatus, validateCountedQty, categoryMismatch, sheetStatus, sessionProgress, type CountLineLike } from "./stock-count.pure";
 
 function line(p: Partial<CountLineLike> & { id: number; stockItemId: number }): CountLineLike {
   return { countedQty: 0, countedAt: new Date(2026, 0, 1), countedByEmail: null, confirmed: false, ...p };
@@ -58,4 +58,21 @@ test("categoryMismatch: หมวดต่างกัน → true", () => {
 
 test("categoryMismatch: item ไม่มีหมวดเลย (null) ก็ถือว่าไม่ตรงกับหมวดที่กำลังนับ", () => {
   assert.equal(categoryMismatch(null, 4), true);
+});
+
+test("sheetStatus: ยังไม่นับ / ตรง / ไม่ตรง / ยืนยันแล้ว", () => {
+  assert.equal(sheetStatus(null), "none");
+  assert.equal(sheetStatus({ countedQty: 5, systemOnHand: 5, confirmed: false }), "match");
+  assert.equal(sheetStatus({ countedQty: 4, systemOnHand: 5, confirmed: false }), "diff");
+  assert.equal(sheetStatus({ countedQty: 4, systemOnHand: 5, confirmed: true }), "done");
+});
+
+test("sessionProgress: นับซ้ำใช้ครั้งล่าสุด และนับเฉพาะรายการที่ยอดล่าสุดไม่ตรง", () => {
+  const p = sessionProgress([
+    { stockItemId: 1, countedQty: 3, systemOnHand: 5 },
+    { stockItemId: 1, countedQty: 5, systemOnHand: 5 },
+    { stockItemId: 2, countedQty: 1, systemOnHand: 2 },
+  ]);
+  assert.deepEqual(p, { counted: 2, variance: 1 });
+  assert.deepEqual(sessionProgress([]), { counted: 0, variance: 0 });
 });

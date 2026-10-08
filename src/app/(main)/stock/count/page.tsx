@@ -1,61 +1,50 @@
-import Link from "next/link";
-import { ListChecks } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StockSubnav } from "@/components/layout/module-subnavs";
-import { EmptyState } from "@/components/ui/empty-state";
-import { listCountSessions } from "@/lib/actions/stock-count";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { listCountSessions, countStockItemsByCategory } from "@/lib/actions/stock-count";
 import { listCategories } from "@/lib/actions/lookups";
-import { formatDate } from "@/lib/utils";
-import { OpenCountSessionDialog } from "@/components/stock-count/open-count-session-dialog";
+import { StockCountListNx, type CountCategoryCard, type CountSessionView } from "@/components/stock-count/stock-count-list-nx";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
+
+/** รอบนับสต็อก — หน้าจอ: components/stock-count/stock-count-list-nx.tsx */
 export default async function StockCountPage() {
-  const [sessions, categories] = await Promise.all([listCountSessions(), listCategories()]);
-  const categoryOptions = categories.map((c) => ({ id: c.id, nameTh: c.nameTh }));
+  const [sessions, categories, itemCounts] = await Promise.all([listCountSessions(), listCategories(), countStockItemsByCategory()]);
+  const nameOf = new Map(categories.map((c) => [c.id, c.nameTh]));
+
+  // listCountSessions เรียงเปิดล่าสุดก่อน — รอบแรกที่เจอของแต่ละหมวดจึงเป็นรอบล่าสุด
+  const cards: CountCategoryCard[] = itemCounts
+    .map((c) => {
+      const mine = sessions.filter((s) => s.categoryId === c.categoryId);
+      const open = mine.find((s) => s.status === "open");
+      const lastClosed = mine.find((s) => s.status === "closed" && s.closedAt);
+      return {
+        id: c.categoryId, name: nameOf.get(c.categoryId) ?? `หมวด ${c.categoryId}`, items: c.count,
+        openSessionId: open?.id ?? null, openedLabel: open ? SHORT_DATE.format(open.openedAt) : null,
+        lastClosedLabel: lastClosed?.closedAt ? SHORT_DATE.format(lastClosed.closedAt) : null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "th"));
+
+  const views: CountSessionView[] = sessions.map((s, idx) => ({
+    id: s.id, categoryName: s.category.nameTh, open: s.status === "open",
+    openedLabel: SHORT_DATE.format(s.openedAt), closedLabel: s.closedAt ? SHORT_DATE.format(s.closedAt) : null, openedBy: s.openedByEmail,
+    order: sessions.length - idx, total: s.total, counted: s.counted, variance: s.variance,
+  }));
+  const openCount = views.filter((v) => v.open).length;
 
   return (
-    <PageShell title="นับสต็อกเป็นรอบ" subtitle="เปิดรอบนับตามหมวดสินค้า เทียบยอดจริงกับระบบ">
-      <StockSubnav />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">เลือกหมวดแล้วเดินนับ ยืนยันปรับยอดทีละรายการที่มีส่วนต่าง</p>
-        <OpenCountSessionDialog categories={categoryOptions} />
-      </div>
-
-      {sessions.length === 0 ? (
-        <EmptyState
-          icon={<ListChecks className="h-8 w-8" />}
-          title="ยังไม่เคยเปิดรอบนับสต็อก"
-          description="เปิดรอบแรกเพื่อเริ่มนับของหมวดใดหมวดหนึ่ง"
-          action={<OpenCountSessionDialog categories={categoryOptions} />}
-        />
-      ) : (
-        <div className="space-y-2">
-          {sessions.map((s) => (
-            <Link
-              key={s.id}
-              href={`/stock/count/${s.id}`}
-              className="surface flex items-center justify-between gap-3 rounded-xl p-4 transition-colors hover:border-primary/30"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{s.category.nameTh}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  เปิดเมื่อ {formatDate(s.openedAt)}{s.openedByEmail ? ` โดย ${s.openedByEmail}` : ""}
-                </p>
-              </div>
-              <span
-                className={
-                  s.status === "open"
-                    ? "shrink-0 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
-                    : "shrink-0 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
-                }
-              >
-                {s.status === "open" ? "กำลังนับ" : "ปิดรอบแล้ว"}
-              </span>
-            </Link>
-          ))}
+    <PageShell subnav={<StockSubnav />} title="นับสต็อกเป็นรอบ" subtitle={`${views.length} รอบ${openCount ? ` · กำลังนับ ${openCount} รอบ` : ""}`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <StockCountListNx categories={cards} allCategories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh }))} sessions={views} />
         </div>
-      )}
+      </div>
     </PageShell>
   );
 }
