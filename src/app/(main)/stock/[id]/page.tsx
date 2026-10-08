@@ -7,7 +7,6 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { QrButton } from "@/components/kb/qr-button";
 import { StockRowActions } from "@/components/stock/stock-row-actions";
-import { EditStockItem } from "@/components/stock/edit-stock-item";
 import { StockItemImage } from "@/components/stock/stock-item-image";
 import { StockBullet } from "@/components/stock/stock-nx-view";
 import { StockLedgerNx, type StockLedgerRow } from "@/components/stock/stock-ledger-nx";
@@ -122,7 +121,10 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     .filter((t) => t.issueType === "internal" && t.createdAsset != null)
     .map((t) => ({ id: t.id, assetId: t.createdAsset!.assetId, employeeName: t.employee?.fullName ?? null, txnDate: t.txnDate }));
 
-  const ledger: StockLedgerRow[] = item.transactions.map((t) => {
+  const ledger: StockLedgerRow[] = item.transactions.map((t, idx) => {
+    // รายการเรียงใหม่สุดก่อน บรรทัดถัดไปในอาร์เรย์คือรายการก่อนหน้าตามเวลา
+    const prev = item.transactions[idx + 1];
+    const adjustSign = t.txnType !== "adjust" ? null : !prev ? null : (Math.sign(t.balanceAfter - prev.balanceAfter) as 1 | -1 | 0);
     const detail = t.issueType === "customer"
       ? `ให้ลูกค้า ${t.recipientOrg ?? ""}${t.dataCategory ? ` (${t.dataCategory})` : ""}`.trim()
       : t.createdAsset ? `ขึ้นทะเบียนเป็น ${t.createdAsset.assetId}${t.employee ? ` · ${t.employee.fullName}` : ""}`
@@ -136,6 +138,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       quantity: t.quantity,
       balanceAfter: t.balanceAfter,
       date: formatDate(t.txnDate),
+      adjustSign,
       detail,
       href: t.createdAsset ? `/assets/item/${t.createdAsset.assetId}` : t.repairTicket ? `/repairs/${t.repairTicket.ticketNo}` : null,
       extra: [
@@ -154,19 +157,16 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))}
       sites={sites} itemName={item.name} warrantyEnd={item.warrantyEnd ? item.warrantyEnd.toISOString().slice(0, 10) : null}
       vendorNames={vendorList.map((v) => v.name)}
-      extraMenuItems={
-        <EditStockItem
-          asMenuItem
-          item={{
+      edit={{
+          item: {
             id: item.id, name: item.name, brand: item.brand, model: item.model, variantLabel: item.variantLabel,
             sku: item.sku, barcode: item.barcode, categoryId: item.categoryId,
             unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
             unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
             canConvertToAsset: item.canConvertToAsset,
-          }}
-          categories={categories} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
-        />
-      }
+          },
+          categories, brands: stockBrands, units: unitOptions, locations: stockLocations, variantLabels: stockVariantLabels,
+      }}
     />
   );
 

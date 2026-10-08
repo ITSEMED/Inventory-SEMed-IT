@@ -20,6 +20,8 @@ export type StockLedgerRow = {
   detail: string | null;
   /** ลิงก์ของ detail (อุปกรณ์ที่ขึ้นทะเบียน หรือใบซ่อม) */
   href: string | null;
+  /** ทิศทางของ "ปรับยอด" เทียบกับคงเหลือของบรรทัดก่อนหน้า — null = ไม่รู้ (เป็นบรรทัดแรกสุดที่โหลดมา) · ชนิดอื่นไม่ใช้ */
+  adjustSign: 1 | -1 | 0 | null;
   /** เลขที่เอกสาร ราคา ประกัน หมายเหตุ ผู้บันทึก */
   extra: string | null;
 };
@@ -61,18 +63,21 @@ export function StockLedgerNx({ rows }: { rows: StockLedgerRow[] }) {
             <thead><tr><th>วันที่</th><th>รายการ</th><th className="num">รับ</th><th className="num">จ่าย</th><th className="num">คงเหลือ</th></tr></thead>
             <tbody>
               {shown.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((r) => {
-                const plus = r.type === "receive" || r.type === "return" || (r.type === "adjust" && r.quantity > 0);
+                // ปรับยอดเก็บขนาดของส่วนต่างโดยไม่มีทิศทาง — ใช้ทิศที่คิดจากคงเหลือของบรรทัดก่อนหน้า ถ้าไม่รู้ไม่ใส่ในคอลัมน์รับ/จ่าย
+                const adjust = r.type === "adjust";
+                const plus = adjust ? r.adjustSign === 1 : r.type === "receive" || r.type === "return";
+                const minus = adjust ? r.adjustSign === -1 : r.type === "issue";
                 const n = Math.abs(r.quantity).toLocaleString();
                 return (
                   <tr key={r.id}>
                     <td className="c2 mu">{r.date}</td>
                     <td className="c2">
-                      {TYPE_LABEL[r.type]}
+                      {adjust ? `ปรับยอดเป็น ${r.balanceAfter.toLocaleString()}` : TYPE_LABEL[r.type]}
                       {r.detail && <div className="mu">{r.href ? <Link href={r.href} style={{ color: "inherit", textUnderlineOffset: 3 }}>{r.detail}</Link> : r.detail}</div>}
                       {r.extra && <div className="mu">{r.extra}</div>}
                     </td>
                     <td className="num in" data-l="รับ">{plus ? `+${n}` : ""}</td>
-                    <td className="num out" data-l="จ่าย">{plus ? "" : `−${n}`}</td>
+                    <td className="num out" data-l="จ่าย">{minus ? `−${n}` : ""}</td>
                     <td className="num bal" data-l="คงเหลือ">{r.balanceAfter.toLocaleString()}</td>
                   </tr>
                 );

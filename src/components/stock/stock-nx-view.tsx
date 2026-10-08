@@ -16,7 +16,6 @@ import {
   STOCK_LEVEL_LABEL, STOCK_SORT_LABEL, type StockFilter, type StockLevel, type StockRow, type StockSort,
 } from "@/lib/stock/stock-view.pure";
 import { NewStockItem } from "./new-stock-item";
-import { EditStockItem } from "./edit-stock-item";
 import { StockRowActions } from "./stock-row-actions";
 import { StockScanButton } from "./stock-scan-button";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
@@ -44,6 +43,8 @@ export type StockMoveRow = {
   /** ผู้รับ / ร้าน / หมายเหตุ รวมเป็นบรรทัดเดียว */
   detail: string;
   date: string;
+  /** คงเหลือหลังรายการ — ใช้กับ "ปรับยอด" ซึ่งเก็บขนาดของส่วนต่างโดยไม่มีทิศทาง */
+  balanceAfter: number;
 };
 
 type View = "shelf" | "order" | "moves";
@@ -317,7 +318,7 @@ export function StockNxView({
                     <StockRowActions
                       variant="nx" stockItemId={r.id} unit={r.unit} onHand={r.onHand} itemName={r.name} warrantyEnd={r.warrantyEnd}
                       departments={departments} canConvertToAsset={r.canConvertToAsset} employees={employees} sites={sites} vendorNames={vendorNames}
-                      extraMenuItems={<EditStockItem asMenuItem item={r} categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />}
+                      edit={{ item: r, categories, brands, units, locations, variantLabels }}
                     />
                   </article>
                 );
@@ -407,15 +408,16 @@ export function StockNxView({
                 <thead><tr><th>วันที่</th><th>รายการ</th><th>ใคร / ไปไหน</th><th className="num">รับ</th><th className="num">จ่าย</th><th><span className="nx-sr">เพิ่มเติม</span></th></tr></thead>
                 <tbody>
                   {moves.map((m) => {
-                    const plus = m.type === "receive" || m.type === "return" || (m.type === "adjust" && m.quantity > 0);
+                    const plus = m.type === "receive" || m.type === "return";
+                    const adjust = m.type === "adjust";
                     const n = Math.abs(m.quantity).toLocaleString();
                     return (
                       <tr key={m.id}>
                         <td className="c2 mu">{m.date}</td>
                         <td className="c2"><Link href={`/stock/${m.itemId}`} style={{ color: "inherit" }}>{m.itemName}</Link></td>
-                        <td className="c2 mu">{[MOVE_LABEL[m.type], m.detail].filter(Boolean).join(" · ")}</td>
+                        <td className="c2 mu">{[adjust ? `ปรับยอดเป็น ${m.balanceAfter.toLocaleString()} ${m.unit}` : MOVE_LABEL[m.type], m.detail].filter(Boolean).join(" · ")}</td>
                         <td className="num in" data-l="รับ">{plus ? `+${n} ${m.unit}` : ""}</td>
-                        <td className="num out" data-l="จ่าย">{plus ? "" : `−${n} ${m.unit}`}</td>
+                        <td className="num out" data-l="จ่าย">{plus || adjust ? "" : `−${n} ${m.unit}`}</td>
                         <td className="act">
                           {m.type === "issue" && (
                             <DropdownMenu>

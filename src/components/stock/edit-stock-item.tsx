@@ -37,8 +37,17 @@ const NUMERIC_ONLY = /^\d+$/;
  * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
  * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
  */
-export function EditStockItem({ item, label, asMenuItem, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: {
+export type EditStockItemData = {
+  item: EditableStock;
+  categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+};
+
+export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: {
   item: EditableStock; label?: string;
+  /** ส่งคู่กับ onOpenChange = ควบคุมจากข้างนอกและไม่วาดปุ่มเปิดเอง — ใช้เมื่อปุ่มเปิดอยู่ในเมนูของ <StockRowActions variant="nx">
+   *  (หน้าต่างต้องอยู่นอกเมนู: ถ้าวางไว้ใต้ DropdownMenuContent มันจะถูกถอดออกพร้อมเมนูตอนเมนูปิด เปิดไม่ขึ้นหรือขึ้นแล้วหาย — เจอบน production 2569-10-08) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** true = render trigger เป็น <DropdownMenuItem> แทนปุ่มในตัว — ใช้รวม "แก้ไข" เข้าเมนู "⋮ เพิ่มเติม"
    *  ของ <StockRowActions> แทนที่จะเป็นไอคอนดินสอแยกท้ายแถว (เดิมเป็นไอคอนที่ 6 ต่อจากปุ่มจัดการอื่นๆ
    *  ในตาราง /stock ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก) ไดอะล็อกแก้ไขยังเปิด/ปิดด้วย state ภายใน
@@ -47,7 +56,10 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
   categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = onOpenChange !== undefined;
+  const open = controlled ? !!openProp : innerOpen;
+  const setOpen = (v: boolean) => { if (controlled) onOpenChange(v); else setInnerOpen(v); };
   const [pending, start] = useTransition();
   const initialF = {
     name: item.name, brand: item.brand ?? "", model: item.model ?? "", variantLabel: item.variantLabel ?? "",
@@ -102,7 +114,7 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
 
   return (
     <>
-      {asMenuItem ? (
+      {controlled ? null : asMenuItem ? (
         <DropdownMenuItem onSelect={() => setOpen(true)}>
           <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> แก้ไข
         </DropdownMenuItem>

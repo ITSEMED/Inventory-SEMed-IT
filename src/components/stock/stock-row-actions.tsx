@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -20,6 +20,7 @@ import { buildIssuePayload, emptyIssueExtras } from "@/components/procurement/is
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
 import { ReturnStockDialog } from "./return-stock-dialog";
+import { EditStockItem, type EditStockItemData } from "./edit-stock-item";
 import { adjustStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
 
 type Dept = { id: number; name: string };
@@ -40,6 +41,7 @@ export function StockRowActions({
   warrantyEnd = null,
   variant = "compact",
   extraMenuItems,
+  edit,
 }: {
   stockItemId: number;
   unit: string;
@@ -55,6 +57,8 @@ export function StockRowActions({
   /** compact = แถวปุ่มเล็กในตาราง/แถบล่างมือถือ (ของเดิม) · grid = การ์ดปุ่มใหญ่ 2x2 สำหรับ "การจัดการด่วน" หน้ารายละเอียด */
   /** nx / nx-head = ปุ่มของธีม nx (หน้าคลังแบบ C): แถวรายการ / หัวหน้าบัตรของรายการ — คืนของและปรับยอดอยู่ในเมนู */
   variant?: "compact" | "grid" | "nx" | "nx-head";
+  /** ข้อมูลของหน้าต่างแก้ไข — ส่งมาแล้วเมนูของ variant nx จะมี "แก้ไข" และหน้าต่างถูกวาดนอกเมนู (เป็นข้อมูลล้วน ส่งจาก server component ได้) */
+  edit?: EditStockItemData;
   /**
    * รายการเมนูเพิ่มเติม (เช่นปุ่ม "แก้ไข") ที่อยากรวมเข้าเมนู "⋮ เพิ่มเติม" เดียวกัน — ใช้ในตาราง /stock
    * ที่เดิมปุ่ม "แก้ไข" แยกอยู่นอกกลุ่มเป็นไอคอนที่ 6 ท้ายแถว ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก
@@ -65,6 +69,7 @@ export function StockRowActions({
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [open, setOpen] = useState<null | "receive" | "return" | "issue" | "adjust">(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
   const [note, setNote] = useState("");
@@ -224,6 +229,11 @@ export function StockRowActions({
               <DropdownMenuItem onSelect={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
                 <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปรับยอดให้ตรงของจริง
               </DropdownMenuItem>
+              {edit && (
+                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> แก้ไข
+                </DropdownMenuItem>
+              )}
               {extraMenuItems}
               {itemName && (
                 <>
@@ -282,6 +292,7 @@ export function StockRowActions({
           {moreMenu}
         </div>
       )}
+      {edit && <EditStockItem {...edit} open={editOpen} onOpenChange={setEditOpen} />}
       {confirmDialog}
 
       {/* เบิก */}
