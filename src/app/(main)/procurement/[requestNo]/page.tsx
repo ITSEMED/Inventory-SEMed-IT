@@ -1,39 +1,21 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
-import { cn, formatDateTime } from "@/lib/utils";
-import { PROC_STATUS_TH, procColumnOf } from "@/lib/procurement";
-import { Printer, ScrollText } from "lucide-react";
-import { SectionCard } from "@/components/ui/section-card";
-import { AuditTrailList } from "@/components/audit/audit-trail-list";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { buildProcSteps, procItemSummary } from "@/lib/procurement-flow";
+import { loanProgress } from "@/lib/loan-progress";
 import { toProcRow, type ProcIssueEvent } from "@/lib/queries/procurement-request-row";
-import { ProcurementTicketBody, RequestInfo } from "@/components/procurement/procurement-ticket-body";
-import { ProcurementTracker } from "@/components/procurement/procurement-tracker";
-import { Breadcrumb } from "@/components/layout/breadcrumb";
-import type { ProcurementStatus, RequestPriority } from "@prisma/client";
+import { ProcurementTicketNx, type TicketFact, type TicketTrack } from "@/components/procurement/procurement-ticket-nx";
 
 export const dynamic = "force-dynamic";
 
-const PRIORITY_TH: Record<RequestPriority, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
-const PRIORITY_CLASS: Record<RequestPriority, string> = {
-  low: "bg-muted text-muted-foreground",
-  medium: "bg-violet/10 text-violet",
-  high: "bg-destructive/10 text-destructive",
-};
-const STATUS_CLASS: Record<ProcurementStatus, string> = {
-  requested: "bg-muted text-muted-foreground",
-  verified: "bg-violet/10 text-violet",
-  approved: "bg-violet/10 text-violet",
-  ordered: "bg-violet/10 text-violet",
-  received: "bg-violet/10 text-violet",
-  issued: "bg-primary/10 text-primary",
-  rejected: "bg-destructive/10 text-destructive",
-  cancelled: "bg-muted text-muted-foreground",
-};
-
+/**
+ * หน้ารายละเอียดของคำขอเบิก — หน้าจอ: components/procurement/procurement-ticket-nx.tsx
+ * หน้านี้ดึงข้อมูล จัดรูปวันที่ตามเวลาไทย และคิดเส้นทางของใบ (ขั้น เส้นตาย ความคืบหน้า) ให้เสร็จก่อนส่งลง client
+ */
 export default async function ProcurementDetailPage({ params, searchParams }: {
   params: Promise<{ requestNo: string }>;
   searchParams: Promise<{ issue?: string }>;
@@ -140,104 +122,64 @@ export default async function ProcurementDetailPage({ params, searchParams }: {
   }
 
   const row = toProcRow(request, assetById, companyByItemId, issuesByItemId);
-  const col = procColumnOf(request.status, request.items);
   const oldAssets = request.items
     .map((i) => (i.oldAssetId != null ? assetById.get(i.oldAssetId) : null))
     .filter((a): a is NonNullable<typeof a> => a != null);
 
+  // ── เส้นทางของใบ: ขั้น + เส้นตาย + ความคืบหน้านับเป็นชิ้น (ตรรกะเดียวกับ ProcurementTracker เดิม) ──
+  const summary = procItemSummary(request.items);
+  const dead = request.status === "rejected" || request.status === "cancelled";
+  const done = request.status === "issued";
+  const p = request.neededByDate
+    ? loanProgress({ startDate: request.createdAt, endDate: request.neededByDate, status: dead ? "cancelled" : done ? "returned" : "picked_up", returnedAt: request.closedAt, now: new Date() })
+    : null;
+  const headline =
+    dead ? `คำขอนี้${request.status === "rejected" ? "ไม่ได้รับการอนุมัติ" : "ถูกยกเลิก"}แล้ว`
+    : done ? (p?.lateDays ? `จ่ายอุปกรณ์ครบแล้ว แต่ช้ากว่าที่ต้องการ ${p.lateDays} วัน` : "จ่ายอุปกรณ์ครบแล้ว")
+    : !p ? "ยังไม่ได้ระบุวันที่ต้องการของ — ไม่มีเส้นตายให้ติดตาม"
+    : p.tone === "overdue" ? `เลยวันที่ต้องการของมาแล้ว ${p.daysOverdue} วัน`
+    : p.daysLeft === 0 ? "ต้องการของภายในวันนี้"
+    : `ยังทันกำหนด — ต้องการของภายใน ${p.daysLeft} วัน`;
+  const track: TicketTrack = {
+    headline,
+    tone: dead || (!done && p?.tone === "overdue") ? "late" : done ? "ok" : "",
+    neededLabel: request.neededByDate ? formatDate(request.neededByDate) : "ไม่ได้ระบุ",
+    steps: buildProcSteps(request, request.items).map((s) => {
+      const at = s.key === "requested" ? request.createdAt : s.key === "review" ? request.verifiedAt : s.key === "issued" && done ? request.closedAt : null;
+      const who = s.key === "requested" ? request.reporterName
+        : s.key === "review" ? request.verifiedByEmail
+        : s.key === "awaiting" && summary.awaitingStock > 0 ? `${summary.awaitingStock} รายการ`
+        : s.key === "issued" && summary.qtyTotal > 0 ? `${summary.qtyIssued}/${summary.qtyTotal} ชิ้น` : null;
+      // ใบเก่าที่คีย์ก่อนแก้บั๊กบันทึกเวลา — บอกตรง ๆ ห้าม backfill ด้วย createdAt (จะเป็นเวลาปลอม)
+      const when = at ? formatDateTime(at) : s.state === "done" && s.key !== "review" && s.key !== "awaiting" ? "ไม่ได้บันทึกเวลา" : s.state === "done" ? null : "รอดำเนินการ";
+      return { key: s.key, label: s.label, state: dead && s.key === "issued" ? "dead" : s.state, sub: [when, who].filter(Boolean).join(" · ") };
+    }),
+    qtyIssued: summary.qtyIssued, qtyTotal: summary.qtyTotal, rejected: summary.rejected, cancelled: summary.cancelled,
+  };
+
+  // บันทึกการดำเนินการ — ไม่มีเวลาก็บอกตรง ๆ ไม่เดาจาก createdAt · อนุมัติจัดซื้อ/สั่งของเป็นข้อมูลจาก flow เดิมก่อน 2569-09-23
+  const fact = (label: string, when: Date | null, by: string | null, note: string | null): TicketFact | null =>
+    !when && !note ? null : { label, when: when ? formatDateTime(when) : "ไม่ได้บันทึกเวลา", by, note };
+  const facts = [
+    fact("ตรวจของชำรุด", request.verifiedAt, request.verifiedByEmail, request.verifyNote),
+    fact("อนุมัติจัดซื้อ (ข้อมูลเดิม)", request.approvedAt, request.approvedByEmail, request.approveNote),
+    fact("สั่งของ (ข้อมูลเดิม)", request.orderedAt, null, [request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null),
+    fact("ปิดเรื่อง", request.closedAt, null, request.resolutionNote),
+  ].filter((f): f is TicketFact => f !== null);
+
   return (
-
-    <PageShell title={`คำขอเบิก ${row.requestNo}`} subtitle={`ผู้ขอ: ${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`}
-
-    >
-        <Breadcrumb items={[{ label: "คำขอเบิกอุปกรณ์", href: "/procurement" }, { label: row.requestNo }]} />
-        <BackLink href="/procurement" label="กลับหน้าคำขอเบิกอุปกรณ์" />
-
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
-          <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
-          <div className="relative flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-lg tracking-tight text-primary">{row.requestNo}</span>
-              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", col === "awaiting" ? STATUS_CLASS.ordered : STATUS_CLASS[row.status])}>{col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[row.status]}</span>
-              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[row.priority])}>{PRIORITY_TH[row.priority]}</span>
-            </div>
-            <Link href={`/procurement/${row.requestNo}/print`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:min-h-0">
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" /> พิมพ์ใบเบิก
-            </Link>
-          </div>
+    <PageShell title={`คำขอเบิก ${row.requestNo}`} subtitle={`ผู้ขอ: ${row.reporterName}${row.departmentName ? ` · ${row.departmentName}` : ""}`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <ProcurementTicketNx
+            row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)}
+            openIssueItemId={openIssueItemId} track={track} facts={facts}
+            oldAssets={oldAssets.map((a) => ({ assetId: a.assetId, label: a.deviceName }))}
+            audit={auditLog.map((a) => ({ id: a.id, summary: a.summary ?? "", by: a.byEmail, when: formatDateTime(a.createdAt) }))}
+          />
         </div>
-
-        {/* ข้อมูลคำขออยู่ใต้เลข PR ทันที — เปิดใบมาต้องรู้ก่อนว่า "ใครขออะไร ต้องการเมื่อไหร่"
-            แล้วค่อยดูว่าเรื่องเดินไปถึงไหน เดิมข้อมูลชุดนี้อยู่ล่างสุดใต้ tracker + บันทึกการดำเนินการ */}
-        <RequestInfo row={row} />
-
-        {/* ตัวติดตามสถานะ — โครงเดียวกับใบยืม (FlowTracker) เส้นตายคือ "วันที่ต้องการของ"
-            เดิมของแบบนี้มีแต่บนหน้าติดตามสาธารณะ คนนอกจึงเห็นสถานะดีกว่าเจ้าหน้าที่ที่ทำงานกับใบ */}
-        <ProcurementTracker
-          req={{
-            status: request.status,
-            createdAt: request.createdAt,
-            neededByDate: request.neededByDate,
-            verifiedAt: request.verifiedAt,
-            verifiedByEmail: request.verifiedByEmail,
-            closedAt: request.closedAt,
-            reporterName: request.reporterName,
-            items: request.items.map((i) => ({ status: i.status, quantity: i.quantity, issuedQty: i.issuedQty })),
-          }}
-        />
-
-        {/* รายการ + ปุ่มจ่าย — งานหลักของหน้านี้ ต้องอยู่เหนือบันทึกการดำเนินการซึ่งเป็นข้อมูลอ้างอิง */}
-        <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} hideRequestInfo openIssueItemId={openIssueItemId} />
-
-        {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
-            (โรคเดียวกับ fromEmployee ของไทม์ไลน์อุปกรณ์) · ป็อปอัปใส่ไม่ไหว จึงอยู่เฉพาะหน้าเต็ม */}
-        {(request.verifiedAt || request.approvedAt || request.orderedAt || request.poNumber || request.closedAt || oldAssets.length > 0) && (
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-            <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h2>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-              <ProcFact label="ตรวจของชำรุด" when={request.verifiedAt} by={request.verifiedByEmail} note={request.verifyNote} />
-              {/* อนุมัติจัดซื้อ/สั่งของ — ข้อมูลจาก flow เดิมก่อน 2569-09-23 (ตอนนี้สั่งซื้ออยู่นอกระบบ)
-                  โชว์เฉพาะใบเก่าที่มีข้อมูลจริง ProcFact ซ่อนตัวเองถ้าว่าง */}
-              <ProcFact label="อนุมัติจัดซื้อ (ข้อมูลเดิม)" when={request.approvedAt} by={request.approvedByEmail} note={request.approveNote} />
-              <ProcFact label="สั่งของ (ข้อมูลเดิม)" when={request.orderedAt} by={null} note={[request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null} />
-              <ProcFact label="ปิดเรื่อง" when={request.closedAt} by={null} note={request.resolutionNote} />
-              {oldAssets.length > 0 && (
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <dt className="text-2xs text-muted-foreground">ของเก่าที่จะถูกแทนที่</dt>
-                  <dd className="mt-1 flex flex-wrap gap-1.5">
-                    {oldAssets.map((a) => (
-                      <Link key={a.id} href={`/assets/item/${a.assetId}`}
-                        className="rounded-lg border border-border bg-foreground/[0.03] px-2 py-1 font-mono text-2xs text-primary hover:underline">
-                        {a.assetId}{a.deviceName ? ` · ${a.deviceName}` : ""}
-                      </Link>
-                    ))}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        )}
-
-        <SectionCard title="ประวัติการแก้ไข" icon={<ScrollText className="h-4 w-4 text-muted-foreground" />}>
-          <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการเปลี่ยนแปลงในใบนี้" />
-        </SectionCard>
-
+      </div>
     </PageShell>
-
-  );
-}
-
-/** ช่องหนึ่งของบันทึกการดำเนินการ — ไม่มีเวลาก็บอกตรง ๆ ไม่เดาจาก createdAt */
-function ProcFact({ label, when, by, note }: { label: string; when: Date | null; by: string | null; note: string | null }) {
-  if (!when && !note) return null;
-  return (
-    <div>
-      <dt className="text-2xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-foreground">
-        <span className="tabular-nums">{when ? formatDateTime(when) : "ไม่ได้บันทึกเวลา"}</span>
-        {by && <span className="text-muted-foreground"> · {by}</span>}
-        {note && <span className="block text-2xs text-muted-foreground">{note}</span>}
-      </dd>
-    </div>
   );
 }

@@ -1,0 +1,102 @@
+/* ใบคำขอเบิก /procurement/[requestNo] — ตัวย่อ class: nxpd-
+   วางบน .nxsk + ใช้ .nxpq-id .nxpq-urg .nxpq-ls ของ nx-procurement.css (ต้อง import nx-stock.css และ nx-procurement.css ก่อนไฟล์นี้)
+   แบบที่ผู้ใช้เลือก (2569-10-08): A docs/mockups/procurement-detail-nx-minimal.html + การแบ่งกลุ่มของที่ขอของแบบ B */
+.nxpd .nxsk-btn svg { width: 16px; height: 16px; flex: none; }
+.nxpd-mu { color: var(--nx-muted); }
+.nasx .nxpd-head h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: clamp(26px, 4cqi, 36px); font-weight: 300; letter-spacing: -.02em; line-height: 1.2; }
+.nxpd-head h1 .nxpq-id { font-size: 1em; letter-spacing: -.01em; }
+.nxpd-head h1 .nxsk-st, .nxpd-head h1 .nxpq-urg { font-size: 14px; letter-spacing: 0; }
+.nxpd-head p b { font-weight: 500; color: var(--nx-text); }
+
+/* เส้นทางของใบ: ขั้น + เส้นตาย + ความคืบหน้านับเป็นชิ้น */
+.nxpd-track { display: grid; gap: 14px; padding: 16px 18px; border-radius: 14px; }
+.nxpd-th { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; justify-content: space-between; }
+.nxpd-th b { font-size: 16px; font-weight: 500; } .nxpd-th b.late { color: var(--nx-crit); } .nxpd-th b.ok { color: var(--nx-ok); }
+.nxpd-th span { font-size: 13.5px; color: var(--nx-soft); }
+.nxpd-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 0; list-style: none; }
+.nxpd-steps li { display: grid; gap: 3px; padding: 10px 12px 0 0; border-top: 3px solid rgb(var(--nx-w) / .12); font-size: 13.5px; min-width: 0; }
+.nxpd-steps li.done { border-top-color: var(--nx-ok); } .nxpd-steps li.now { border-top-color: var(--nx-text); } .nxpd-steps li.dead { border-top-color: var(--nx-crit); }
+.nxpd-steps b { font-weight: 500; } .nxpd-steps li:not(.done):not(.now):not(.dead) b { color: var(--nx-muted); font-weight: 400; }
+.nxpd-steps small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpd-bar { display: grid; gap: 6px; }
+.nxpd-bar i { display: block; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.nxpd-bar i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 4px; background: var(--nx-ok); }
+.nxpd-bar span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+.nxpd-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.nxpd-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.nxpd-box { border-radius: 14px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); min-width: 0; }
+.nxpd-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; }
+.nasx .nxpd-bh h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxpd-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxpd-pad { padding: 0 18px 16px; display: grid; gap: 12px; }
+
+/* ของที่ขอ — หนึ่งรายการหนึ่งบล็อก: บรรทัดตัวเลข + ปุ่มตัดสิน + ประวัติการจ่าย */
+.nxpd-line { border-top: 1px solid var(--nx-line); padding: 12px 18px; display: grid; gap: 8px; }
+.nxpd-lt { display: grid; grid-template-columns: 28px minmax(0, 1fr) repeat(4, 62px) 150px; gap: 4px 10px; align-items: baseline; }
+.nxpd-lh { padding: 6px 18px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxpd-lh.nxpd-lt > span, .nxpd-lt > .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpd-lh.nxpd-lt > span:nth-child(-n+2), .nxpd-lh.nxpd-lt > span:last-child { text-align: left; }
+.nxpd-lt .no { color: var(--nx-muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.nxpd-lt .nm b { display: block; font-weight: 500; font-size: 15px; }
+.nxpd-lt .nm small { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); }
+.nxpd-lt .nm a, .nxpd-kv a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -13px; text-underline-offset: 3px; }
+.nxpd-lt .nm a { color: var(--nx-soft); }
+.nxpd-lt .num.b { font-weight: 600; }
+.nxpd-line.off .nm b { font-weight: 400; color: var(--nx-muted); } .nxpd-line.drop .nm b { text-decoration: line-through; }
+.nxpd-la { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 38px; }
+.nxpd-note { margin: 0 0 0 38px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpd-note b { font-weight: 500; color: var(--nx-text); }
+.nxpd-hist { margin: 0 0 0 38px; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpd-hist li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 5px 0; border-top: 1px dashed var(--nx-line); }
+.nxpd-hist b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+.nxpd-verify { display: grid; gap: 10px; }
+.nxpd-verify label { font-size: 13.5px; color: var(--nx-soft); display: grid; gap: 6px; }
+.nxpd-verify .nxsk-in { width: 100%; border-radius: 12px; }
+.nxpd-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxpd-row .nxsk-in { flex: 1 1 240px; border-radius: 12px; }
+.nxpd-err { margin: 0; font-size: 13.5px; color: var(--nx-crit); }
+
+/* ข้อมูลคำขอ · บันทึก · ประวัติ */
+.nxpd-kv { margin: 0; display: grid; gap: 0; }
+.nxpd-kv > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxpd-kv > div:first-child { border-top: 0; padding-top: 0; }
+.nxpd-kv dt { color: var(--nx-muted); font-size: 13.5px; } .nxpd-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.nxpd-kv dd small { display: block; font-size: 13px; color: var(--nx-muted); margin-top: 2px; }
+.nxpd-kv dd.late { color: var(--nx-crit); font-weight: 500; }
+.nxpd-kv a { color: var(--nx-text); text-underline-offset: 3px; }
+.nxpd-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; font-size: 13.5px; }
+.nxpd-log li { display: grid; gap: 2px; padding: 9px 0; border-top: 1px solid var(--nx-line); }
+.nxpd-log li:first-child { border-top: 0; padding-top: 0; }
+.nxpd-log small { font-size: 13px; color: var(--nx-muted); }
+
+@container (max-width: 1100px) { .nxpd-cols { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 860px) {
+  .nxpd-steps { grid-auto-flow: row; grid-auto-columns: auto; gap: 0; }
+  .nxpd-steps li { border-top: 0; border-left: 3px solid rgb(var(--nx-w) / .12); padding: 6px 0 6px 12px; }
+  .nxpd-steps li.done { border-left-color: var(--nx-ok); } .nxpd-steps li.now { border-left-color: var(--nx-text); } .nxpd-steps li.dead { border-left-color: var(--nx-crit); }
+  .nxpd-lh { display: none !important; }
+  /* จอแคบ: ชื่ออยู่บน ตัวเลขเรียงต่อกันในบรรทัดเดียวมีคำกำกับ */
+  .nxpd-lt { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-left: 38px; align-items: baseline; }
+  .nxpd-lt .no { width: 28px; margin-left: -38px; }
+  .nxpd-lt .nm { flex: 1 1 calc(100% - 42px); min-width: 0; }
+  .nxpd-lt > .num { text-align: left; }
+  .nxpd-lt > .num::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); font-weight: 400; }
+  .nxpd-lt > .st { flex: 1 1 100%; }
+  .nxpd-la .nxsk-btn.solid { flex: 1 1 auto; }
+  .nxpd-kv > div { grid-template-columns: 104px minmax(0, 1fr); }
+  .nxsk-acts .nxsk-btn { flex: 1 1 auto; }
+}
+
+/* แถบบอกตำแหน่งของหน้า */
+.nxpd-crumb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; color: var(--nx-muted); margin-bottom: -12px; }
+.nxpd-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-soft); text-decoration: none; }
+.nxpd-crumb a:hover { color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; }
+/* ของที่ขอแบ่งกลุ่มตามสิ่งที่ต้องทำ (จากแบบ B) */
+.nxpd-grp h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 18px 8px; border-top: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); font-size: 14px; font-weight: 500; }
+.nxpd-grp h3 b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxpd-grp h3 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxpd-grp h3::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); align-self: center; }
+.nxpd-grp.go { --c: var(--nx-ok); } .nxpd-grp.wait { --c: var(--nx-warn); }
+.nxpd-hist li:first-child { border-top: 1px dashed var(--nx-line); }

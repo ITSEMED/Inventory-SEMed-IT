@@ -586,7 +586,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | Agent เก็บข้อมูลเครื่อง (`/agent-computers` 6 แท็บ + รายละเอียดเครื่อง) | ครบ | `docs/handoff-agent.md` |
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
-| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ครบ ทดสอบกดจริงบน production แล้ว · `/procurement` หน้ารายการ (`nxpq-`) ลงโค้ดแล้วตามแบบ B หน้ารายละเอียดของใบยังธีมเดิม | `docs/handoff-stock.md` |
+| คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้า (`nxsr-`) ครบ · นับสต็อก 3 หน้า (`nxct-`) ครบ ทดสอบกดจริงบน production แล้ว · `/procurement` หน้ารายการ (`nxpq-`) และหน้ารายละเอียดของใบ (`nxpd-`) ลงโค้ดแล้ว ยังไม่ได้ทดสอบกับใบที่เปิดอยู่ · หน้าพิมพ์และหน้าต่างยังธีมเดิม | `docs/handoff-stock.md` |
 | ยืม-คืนอุปกรณ์ (`/loans`, `/loans/calendar`, `/loans/history`, `/loans/report`, `/loans/[loanNo]`) | ครบ (หน้าพิมพ์ใบยืมคงเดิม ใช้ตัวแสดงเอกสารกลาง) · `/loans` ทดสอบกดจริงบน production แล้ว | `docs/handoff-loans.md` |
 | **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
