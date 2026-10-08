@@ -115,6 +115,30 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     setPos({ top, left });
   }, []);
 
+  /**
+   * จอเตี้ย (มือถือ 360×686) แผงสูง 366px วางไม่ลงทั้งใต้และเหนือช่องเมื่อช่องอยู่กลางจอ — place() จึงหนีบแผง
+   * ขึ้นมาทับช่องที่กำลังกรอก (ตรวจ /service 2569-10-08) ก่อนเปิดแผงให้เลื่อนตัวเลื่อนที่ครอบช่องอยู่ขึ้นเท่าที่ขาด
+   * แผงจะลงใต้ช่องได้พอดี · ทำครั้งเดียวตอนเปิด ไม่ทำใน place() (place ถูกเรียกทุกครั้งที่เลื่อน จะแย่งนิ้วผู้ใช้)
+   * เลื่อนไม่ได้ (สุดหน้าแล้ว) ก็ตกไปใช้การหนีบแบบเดิม
+   */
+  const makeRoom = React.useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const need = PANEL_H + 12;
+    if (window.innerHeight - r.bottom >= need || r.top > need) return;
+    const delta = r.bottom - (window.innerHeight - need);
+    if (delta <= 0 || r.top - delta < 8) return;
+    let sc: HTMLElement | null = el.parentElement;
+    while (sc && sc !== document.body && sc !== document.documentElement) {
+      const oy = getComputedStyle(sc).overflowY;
+      if ((oy === "auto" || oy === "scroll") && sc.scrollHeight > sc.clientHeight + 1) break;
+      sc = sc.parentElement;
+    }
+    if (sc && sc !== document.body && sc !== document.documentElement) sc.scrollTop += delta;
+    else window.scrollBy(0, delta);
+  }, []);
+
   usePanelWheel(panelRef, open);
   React.useLayoutEffect(() => { if (open) place(); }, [open, place]);
 
@@ -293,7 +317,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (!open) makeRoom(); setOpen((o) => !o); }}
         className={cn(
           "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
           // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx (2569-09-15 ดูคอมเมนต์เต็มที่นั่น)

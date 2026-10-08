@@ -1,0 +1,149 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ฟอร์มยืมและปฏิทินมือถือ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* จุดที่ 4 และ 5 จากการตรวจ /service (2569-10-08) — ทุกกรอบเป็นจอ 360×686 (มือถือของผู้ใช้)
+   1) ฟอร์มยืม: ป้ายและความสูงของช่องให้เท่าฟอร์มแจ้งซ่อม/กราฟิก/เบิก (ป้าย 15px ช่อง 55px มีดอกจันช่องบังคับ)
+   2) ปฏิทินบนมือถือ: แผงสูง ~380px วางไม่ลงทั้งเหนือและใต้ช่องเมื่อช่องอยู่กลางจอ จึงทับช่องตัวเอง
+        แบบ A — เลื่อนหน้าให้ช่องขึ้นไปอยู่บนจอก่อน แล้วเปิดแผงใต้ช่อง
+        แบบ B — จอแคบเปิดเป็นแผ่นจากขอบล่าง มีชื่อช่องบนหัวแผ่น ช่องวัน 44px
+   ตำแหน่งของหน้าและแผงในแต่ละกรอบคำนวณด้วยสคริปต์ท้ายไฟล์ตามกติกาเดียวกับ date-picker.tsx */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/public/nx-public.css__*/
+
+.nasx.mk-nasx { padding: 16px 16px 48px; min-height: 0; }
+.mk-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 1180px; margin: 0 auto; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar h1 { margin: 0; font-size: 20px; font-weight: 500; color: var(--nx-text); }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.mk-sec > h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--nx-text); }
+.mk-sec > p { margin: 0; max-width: 76ch; font-size: 14.5px; line-height: 1.65; color: var(--nx-soft); }
+.mk-row { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+.mk-fig { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; width: 360px; max-width: 100%; }
+.mk-fig figcaption { display: grid; gap: 3px; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.mk-fig figcaption b { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+.mk-fig figcaption b.pick { color: var(--nx-info); }
+
+/* กรอบจอมือถือ 360×686 */
+.mk-ph { position: relative; width: 100%; height: 686px; overflow: hidden; border-radius: 26px; border: 1px solid var(--nx-line-hi); container-type: inline-size; }
+.mk-ph .nasx.nxsf-root { min-height: 0; height: 100%; padding: 0 16px; }
+.mk-ph .mk-scroll { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); will-change: transform; }
+.mk-ph .nxsf-bar { position: absolute; left: 8px; right: 8px; bottom: 10px; margin: 0; z-index: 5; }
+
+/* ช่องจำลองของ Select / Combobox / DatePicker (ของจริงเป็นปุ่ม) */
+.mk-fld { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font-size: 16px; }
+.mk-fld span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-fld span.ph { color: var(--nx-muted); }
+.mk-fld svg { flex: none; width: 16px; height: 16px; color: var(--nx-muted); }
+.mk-fld.on { border-color: var(--c); outline: 2px solid color-mix(in srgb, var(--c) 35%, transparent); outline-offset: 1px; }
+.mk-area { min-height: 84px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.mk-sig { height: 132px; border-radius: 14px; background: #fff; }
+.mk-req { margin-left: 2px; font-style: normal; color: var(--nx-crit); }
+.mk-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* ฟอร์มยืมเดิม: ป้ายเล็กสีจาง ช่อง 45–48px */
+.mk-old .nxsf-lb { font-size: 13px; color: var(--nx-muted); }
+.mk-old .mk-fld { min-height: 45px; }
+.mk-old .mk-fld.sel { min-height: 48px; }
+/* ฟอร์มยืมใหม่: เท่าฟอร์มอื่น */
+.mk-new .mk-fld { min-height: 55px; }
+
+/* แผงปฏิทิน */
+.mk-cal { position: absolute; z-index: 20; left: 8px; right: 8px; max-width: 328px; margin-inline: auto; padding: 12px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); color: var(--nx-text); }
+.mk-cal .hd { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 28px; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 14.5px; font-weight: 600; }
+.mk-cal .hd i { display: grid; place-items: center; height: 28px; font-style: normal; color: var(--nx-muted); }
+.mk-cal .hd span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 8px; }
+.mk-cal .hd svg { width: 12px; height: 12px; }
+.mk-cal .gr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+.mk-cal .gr u { display: grid; place-items: center; height: 28px; text-decoration: none; font-size: 13px; color: var(--nx-muted); }
+.mk-cal .gr b { display: grid; place-items: center; width: 40px; max-width: 100%; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mk-cal .gr b.off { color: color-mix(in srgb, var(--nx-muted) 45%, transparent); }
+.mk-cal .gr b.today { font-weight: 600; color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.mk-cal .gr b.sel { background: var(--c); color: var(--nx-bg); font-weight: 600; }
+.mk-cal .ft { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--nx-line); }
+.mk-cal .ft span { display: grid; place-items: center; min-height: 32px; border-radius: 10px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+/* แบบ B: แผ่นจากขอบล่าง */
+.mk-dim { position: absolute; inset: 0; z-index: 15; background: rgb(0 0 0 / 0.5); }
+.mk-cal.sheet { left: 0; right: 0; bottom: 0; max-width: none; padding: 10px 16px 18px; border-radius: 22px 22px 0 0; border-width: 1px 0 0; }
+.mk-cal.sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--nx-line-hi); }
+.mk-cal.sheet .tt { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.mk-cal.sheet .tt b { font-size: 16px; font-weight: 600; }
+.mk-cal.sheet .tt span { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 12px; color: var(--nx-soft); font-size: 14.5px; }
+.mk-cal.sheet .gr b { width: 44px; height: 44px; font-size: 15.5px; }
+.mk-cal.sheet .ft span { min-height: 44px; font-size: 14.5px; }
+.mk-cal.sheet .hd i, .mk-cal.sheet .hd span { min-height: 44px; }
+.mk-cal.sheet .hd { grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
+</style>
+
+<div class="nasx mk-nasx" data-s="loan">
+  <div class="mk-page">
+    <div class="mk-bar">
+      <h1>ฟอร์มขอยืม และปฏิทินบนมือถือ</h1>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+
+    <section class="mk-sec">
+      <h2>1. ฟอร์มขอยืม: ขนาดช่องและป้าย</h2>
+      <p>ฟอร์มแจ้งซ่อม กราฟิก และเบิก ใช้ป้าย 15px กับช่องสูง 55px ฟอร์มยืมยังเป็นป้าย 13px สีจาง ช่องสูง 45–48px และไม่มีดอกจันบอกช่องบังคับ แบบใหม่ปรับให้เท่ากัน ไม่เพิ่มหรือลดช่อง</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-ph" data-v="old"></div><figcaption><b>เดิม</b>ป้ายเล็กสีจาง ช่องเตี้ย มองไม่ออกว่าช่องไหนบังคับ</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="new"></div><figcaption><b class="pick">ใหม่</b>ป้ายและช่องเท่าฟอร์มอื่น ดอกจันที่ชื่อผู้ขอ งานที่ใช้ วันที่จะใช้ และวันที่คืน</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="mk-sec">
+      <h2>2. ปฏิทินบนมือถือ</h2>
+      <p>แผงปฏิทินสูงประมาณ 380px บนจอสูง 686px ถ้าช่องวันที่อยู่กลางจอ แผงจะวางไม่ลงทั้งเหนือและใต้ช่อง ระบบจึงดันแผงขึ้นมาทับช่องที่กำลังกรอก ตัวปฏิทินเป็นชิ้นกลาง แบบที่เลือกจะมีผลกับช่องวันที่ทุกหน้าของแอปบนจอแคบ</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-ph" data-v="cal-old"></div><figcaption><b>เดิม</b>แผงทับช่อง “วันที่คืน” เหลือแต่ป้าย แถวปุ่มลัดชิดขอบล่างจอ</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="cal-a"></div><figcaption><b class="pick">แบบ A · เลื่อนช่องขึ้น</b>กดช่องแล้วหน้าเลื่อนให้ช่องขึ้นไปอยู่บนจอ แผงเปิดใต้ช่อง เห็นทั้งช่องและแผงครบ หน้าตาแผงเหมือนเดิม</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="cal-b"></div><figcaption><b>แบบ B · แผ่นจากขอบล่าง</b>จอแคบเปิดเป็นแผ่นเต็มความกว้าง หัวแผ่นบอกชื่อช่อง ช่องวันและปุ่มลัดสูง 44px หน้าไม่เลื่อน</figcaption></figure>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const R=document.documentElement;
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={down:I('<path d="m6 9 6 6 6-6"/>'),ud:I('<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>'),cal:I('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),x:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),send:I('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>')};
+const fld=(o)=>'<div class="nxsf-f"'+(o.t?' data-t="'+o.t+'"':'')+'><span class="nxsf-lb">'+o.lb+(o.req?'<i class="mk-req">*</i>':'')+(o.opt?' <small>'+o.opt+'</small>':'')+'</span>'+o.body+(o.help?'<p class="nxsf-help">'+o.help+'</p>':'')+'</div>';
+const box=(txt,ph,ic,cls)=>'<div class="mk-fld '+(cls||'')+'">'+(ic==="cal"?IC.cal:'')+'<span'+(ph?' class="ph"':'')+'>'+txt+'</span>'+(ic==="cal"?'':IC[ic])+'</div>';
+function form(neu,active){const r=neu;
+  return '<section class="nxsf-sec"><h2>ผู้ขอและการใช้งาน</h2>'
+   +fld({lb:"ชื่อผู้ขอ",req:r,body:box("เลือกชื่อพนักงาน หรือพิมพ์เอง…",1,"ud"),help:"เลือกจากรายชื่อ หรือพิมพ์ชื่อ-นามสกุลเอง"})
+   +fld({lb:"แผนก",opt:r?"ไม่บังคับ":"",body:box("— ไม่ระบุแผนก —",0,"down","sel"),help:r?"":"ไม่บังคับ"})
+   +fld({lb:"ใช้สำหรับงานอะไร",req:r,body:'<div class="mk-area"></div>'})
+   +'<div class="mk-pair">'+fld({lb:"วันที่จะใช้",req:r,body:box("8 ต.ค. 2569",0,"cal")})
+   +fld({lb:"วันที่คืน",req:r,t:"end",body:box("เลือกวันที่",1,"cal",active?"on":"")})+'</div>'
+   +fld({lb:"ลายเซ็นผู้ยืม",opt:"ไม่บังคับ",body:'<div class="mk-sig"></div>'})+'</section>';
+}
+const bar='<div class="nxsf-bar"><span class="nxsf-prog"><span>ส่งแล้วรอฝ่าย IT ตรวจสอบและอนุมัติ</span></span><span class="nxsf-send" style="pointer-events:none">ส่งคำขอยืม '+IC.send+'</span></div>';
+// ตุลาคม 2569 เริ่มวันพฤหัสบดี · วันนี้ 8 · วันก่อนวันที่จะใช้ (8) เลือกไม่ได้
+function grid(){const wd=["อา","จ","อ","พ","พฤ","ศ","ส"];let h=wd.map(d=>'<u>'+d+'</u>').join("");
+  [27,28,29,30].forEach(d=>h+='<b class="off">'+d+'</b>');
+  for(let d=1;d<=31;d++)h+='<b class="'+(d<8?"off":d===8?"today":"")+'">'+d+'</b>';
+  return '<div class="gr">'+h+'</div>';}
+const calIn='<div class="hd"><i>‹</i><span>ตุลาคม '+IC.down+'</span><span>2569 '+IC.down+'</span><i>›</i></div>'+grid()+'<div class="ft"><span>วันนี้</span><span>พรุ่งนี้</span><span>+7 วัน</span></div>';
+const shell=(inner,cls)=>'<div class="nasx nxsf-root" data-s="loan"><div class="mk-scroll '+cls+'">'+inner+'</div>'+bar+'</div>';
+
+document.querySelectorAll(".mk-ph").forEach(ph=>{const v=ph.dataset.v;
+  if(v==="old"||v==="new"){ph.innerHTML=shell(form(v==="new",false),v==="new"?"mk-new":"mk-old");ph.querySelector(".mk-scroll").style.transform="translateY(12px)";return;}
+  ph.innerHTML=shell(form(true,true),"mk-new");
+  const sc=ph.querySelector(".mk-scroll"),root=ph.querySelector(".nxsf-root"),H=ph.clientHeight;
+  const trig=()=>ph.querySelector('[data-t="end"] .mk-fld').getBoundingClientRect(),top0=()=>ph.getBoundingClientRect().top;
+  const scrollTo=(y)=>{sc.style.transform="translateY(0)";const d=trig().top-top0()-y;sc.style.transform="translateY("+(-d)+"px)";};
+  if(v==="cal-b"){scrollTo(320);root.insertAdjacentHTML("beforeend",'<div class="mk-dim"></div><div class="mk-cal sheet"><div class="tt"><b>วันที่คืน</b><span>ปิด</span></div>'+calIn+'</div>');return;}
+  root.insertAdjacentHTML("beforeend",'<div class="mk-cal">'+calIn+'</div>');
+  const cal=ph.querySelector(".mk-cal"),ch=cal.offsetHeight;
+  if(v==="cal-old"){scrollTo(320);cal.style.top=Math.max(8,Math.min(trig().bottom-top0()+6,H-ch-8))+"px";}
+  else{scrollTo(Math.max(72,H-ch-8-6-trig().height-140));cal.style.top=(trig().bottom-top0()+6)+"px";}
+});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);document.getElementById("m-dark").setAttribute("aria-pressed",dark);document.getElementById("m-light").setAttribute("aria-pressed",!dark);}
+document.getElementById("m-dark").onclick=()=>mode(true);document.getElementById("m-light").onclick=()=>mode(false);
+mode(new URLSearchParams(location.search).get("mode")!=="light");
+</script>

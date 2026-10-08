@@ -15,6 +15,9 @@ import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
+/** ช่องของฟอร์มนี้สูงและตัวอักษรเท่าฟอร์มแจ้งซ่อม กราฟิก เบิก (inputClass ของฟอร์มเหล่านั้น) */
+const CONTROL = "h-auto px-3.5 py-3 text-base";
+
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -156,21 +159,21 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       <section className="nxsf-sec">
       <h2>ผู้ขอและการใช้งาน</h2>
       <div id="f-borrowerName">
-        <Field label="ชื่อผู้ขอ" error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์ชื่อ-นามสกุลเอง">
-          <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" openDirection="down" />
+        <Field size="lg" label="ชื่อผู้ขอ" required error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์ชื่อ-นามสกุลเอง">
+          <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" openDirection="down" className={CONTROL} />
         </Field>
       </div>
       {/* ไม่ถามเบอร์โทรแล้ว (ผู้ใช้สั่ง 2569-09-28) — คอลัมน์ borrowerPhone ยังอยู่เพื่อข้อมูลเก่า */}
-      <Field label="แผนก" hint="ไม่บังคับ">
-        <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+      <Field size="lg" label="แผนก (ไม่บังคับ)">
+        <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={CONTROL}>
           <option value="">{DEPARTMENT_PLACEHOLDER_OPTIONAL}</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
         </Select>
       </Field>
-      <div id="f-purpose"><Field label="ใช้สำหรับงานอะไร" error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field></div>
+      <div id="f-purpose"><Field size="lg" label="ใช้สำหรับงานอะไร" required error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required className="px-3.5 py-3 text-base" /></Field></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div id="f-startDate"><Field label="วันที่จะใช้" error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} min={todayISO()} /></Field></div>
-        <div id="f-endDate"><Field label="วันที่คืน" error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} min={startDate || todayISO()} /></Field></div>
+        <div id="f-startDate"><Field size="lg" label="วันที่จะใช้" required error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} min={todayISO()} className={CONTROL} /></Field></div>
+        <div id="f-endDate"><Field size="lg" label="วันที่คืน" required error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} min={startDate || todayISO()} className={CONTROL} /></Field></div>
       </div>
 
       <div className="nxsf-f">
