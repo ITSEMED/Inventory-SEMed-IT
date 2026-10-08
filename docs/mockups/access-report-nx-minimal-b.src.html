@@ -1,0 +1,326 @@
+<title>รายงานคำขอสิทธิ์ แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "โต๊ะตรวจ" — /reports/access-requests · ทำด้วย ui-ux-pro-max (ผู้ใช้ขอมาเทียบกับแบบ A 2569-10-08)
+   แนวทางจากฐานข้อมูลของ skill: Data-Dense Dashboard (ตารางเป็นหลัก ช่องไฟแน่น เห็นข้อมูลมากที่สุด) · กราฟสัดส่วนไม่เกิน 5 ชิ้นต้องมีป้ายชื่อและจำนวนกำกับ ไม่สื่อด้วยสีอย่างเดียว · ปุ่ม ≥44px
+   ที่ต่างจาก A:
+     1. แถบตัวกรองบนสุด: แผนก ผู้ขอ ช่วงวันที่ (ผู้ใช้ขอย้ายขึ้นมาจากรางซ้าย 2569-10-08) · รางซ้าย (ติดจอตอนเลื่อน) เหลือสถานะครบ 7 ค่าพร้อมจำนวน กับวงกลมประเภท
+     2. ตารางรายการขึ้นมาอยู่บนสุดของฝั่งขวา — ผู้ตรวจเห็นใบจริงทันทีโดยไม่ต้องเลื่อนผ่านกราฟ
+     3. ตัวกรองที่ใช้อยู่ขึ้นเป็นป้ายเหนือตาราง กด ✕ เอาออกทีละตัวได้
+     4. แนวโน้ม อันดับแผนก อันดับผู้ขอ และปริ้นรวม อยู่ใต้ตาราง
+   ฟังก์ชันของหน้าเดิมอยู่ครบเท่าแบบ A (รวมกราฟวงกลมและแนวโน้มรายสัปดาห์) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 86ch; line-height: 1.6; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ex { font-size: 13px; font-family: var(--nx-mono); padding: 1px 7px; border-radius: 6px; border: 1px dashed var(--nx-line-hi); color: var(--nx-muted); white-space: nowrap; }
+.nxar-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); min-height: 80vh; padding-top: 8px; }
+
+/* ───── ของหน้านี้ (จะย้ายไป src/components/access-requests/nx-access-report.css) ───── */
+.nxar { container-type: inline-size; container-name: nxar; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxar .nx-seg button { min-height: 44px; }
+.nxar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font-size: 14px; white-space: nowrap; text-decoration: none; }
+.nasx .nxar-btn { border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); }
+.nasx .nxar-btn:hover { background: rgb(var(--nx-w) / .09); }
+.nasx .nxar-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nasx .nxar-btn.sm { padding: 0 12px; font-size: 13.5px; }
+.nxar-in { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14px; max-width: 100%; }
+
+/* หัวหน้า */
+.nxar-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
+.nxar-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+.nxar-sum b { font-weight: 200; font-size: clamp(56px, 9cqi, 88px); letter-spacing: -.04em; line-height: .95; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxar-sum span { font-size: 17px; font-weight: 500; }
+.nxar-sum small { flex-basis: 100%; color: var(--nx-muted); font-size: 14px; }
+.nxar-sum small b { all: unset; color: var(--nx-text); font-weight: 500; }
+.nxar-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxar-acts label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--nx-muted); font-size: 13.5px; }
+.nxar-acts label.chk { padding: 0 12px; border-radius: 22px; border: 1px solid var(--nx-line); color: var(--nx-soft); cursor: pointer; }
+.nxar-acts input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--nx-inv); }
+
+/* สายอนุมัติ */
+.nxar-flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.nasx .nxar-st { position: relative; display: grid; gap: 4px; align-content: start; text-align: left; min-height: 96px; padding: 14px 16px 16px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nasx .nxar-st:hover { border-color: var(--nx-line-hi); }
+.nasx .nxar-st[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--nx-text); }
+.nxar-st b { font-weight: 200; font-size: 34px; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nxar-st span { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxar-st span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.nxar-st i { position: absolute; left: 16px; right: 16px; bottom: 8px; height: 3px; border-radius: 2px; background: rgb(var(--nx-w) / .08); overflow: hidden; }
+.nxar-st i::after { content: ""; display: block; height: 100%; width: var(--p, 0%); background: var(--c, var(--nx-muted)); border-radius: 2px; }
+.nxar-st.w { --c: var(--nx-warn); } .nxar-st.o { --c: var(--nx-ok); } .nxar-st.i { --c: var(--nx-info); } .nxar-st.x { --c: var(--nx-crit); }
+.nxar-st.zero b { color: var(--nx-muted); }
+@container nxar (max-width: 1000px) { .nxar-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container nxar (max-width: 520px) { .nxar-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nasx .nxar-st { min-height: 84px; padding: 12px 14px 16px; } .nxar-st b { font-size: 28px; } }
+
+/* ตัวกรอง */
+.nxar-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxar-flt .nx-seg { flex-wrap: wrap; border-radius: 26px; }
+.nxar-flt .nx-seg button i { font-style: normal; font-family: var(--nx-mono); font-size: 13px; margin-left: 6px; opacity: .7; }
+.nxar-flt label { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13.5px; }
+@container nxar (max-width: 700px) { .nxar-flt > * { flex: 1 1 100%; } .nxar-flt label { display: grid; grid-template-columns: 64px minmax(0, 1fr); } .nxar-flt .nxar-in { width: 100%; } .nxar-flt .nx-seg button { flex: 1 1 auto; } }
+
+/* ตารางการ์ด 12 คอลัมน์ */
+.nxar-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+.nxar-grid > .c7 { grid-column: span 7; } .nxar-grid > .c5 { grid-column: span 5; } .nxar-grid > .c12 { grid-column: 1 / -1; }
+@container nxar (max-width: 1000px) { .nxar-grid > .c7, .nxar-grid > .c5 { grid-column: 1 / -1; } }
+.nxar .nx-card { padding: 24px; }
+.nxar-ch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nxar-empty { padding: 28px 0; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* แนวโน้ม: แท่งคู่ต่อช่วง มีตัวเลขบนแท่ง */
+.nxar-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 12px; align-items: stretch; height: 220px; margin-top: 18px; padding-bottom: 28px; position: relative; overflow-x: auto; scrollbar-width: thin; }
+.nxar-bars::before { content: ""; position: absolute; left: 0; right: 0; bottom: 27px; border-top: 1px solid var(--nx-line-hi); }
+.nxar-bg2 { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 6px; }
+.nxar-bg2 > div { flex: 0 1 30px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.nxar-bg2 > div > b { font-family: var(--nx-mono); font-weight: 500; font-size: 13px; color: var(--nx-soft); }
+.nxar-bg2 > div > span { flex: none; width: 100%; height: calc((100% - 24px) * var(--h)); min-height: 2px; border-radius: 8px 8px 2px 2px; background: var(--nx-inv); }
+.nxar-bg2 > div.dn > span { background: transparent; border: 1.5px solid var(--nx-ok); border-bottom-width: 0; background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-ok) 55%, transparent) 0 3px, transparent 3px 7px); }
+.nxar-bg2 > small { position: absolute; left: 0; right: 0; bottom: -26px; text-align: center; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxar-lgd i.dn { background: transparent; border: 1.5px solid var(--nx-ok); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-ok) 55%, transparent) 0 3px, transparent 3px 6px); }
+
+/* วงกลมแยกตามประเภท — สี + ป้ายชื่อ จำนวน และ % กำกับทุกชิ้น (ไม่สื่อด้วยสีอย่างเดียว) */
+.nxar-donut { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 12px 24px; align-items: center; margin-top: 14px; }
+.nxar-donut svg { width: 100%; height: auto; }
+.nxar-donut .tr { stroke: rgb(var(--nx-w) / .08); }
+.nxar-donut .k-grant { stroke: var(--nx-inv); } .nxar-donut .k-modify { stroke: var(--nx-info); } .nxar-donut .k-revoke { stroke: var(--nx-warn); }
+.nxar-donut .n { font-size: 26px; font-weight: 300; fill: var(--nx-text); } .nxar-donut .u { font-size: 13px; fill: var(--nx-muted); }
+.nxar-donut ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxar-donut li + li { border-top: 1px solid var(--nx-line); }
+.nasx .nxar-kl { width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; min-height: 52px; padding: 4px 6px; text-align: left; border-radius: 12px; font-size: 14.5px; }
+.nasx .nxar-kl:hover { background: rgb(var(--nx-w) / .05); } .nasx .nxar-kl[aria-pressed="true"] { background: rgb(var(--nx-w) / .08); }
+.nxar-kl i { width: 14px; height: 14px; border-radius: 4px; } .nxar-kl.k-grant i { background: var(--nx-inv); } .nxar-kl.k-modify i { background: var(--nx-info); } .nxar-kl.k-revoke i { background: var(--nx-warn); }
+.nxar-kl b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; } .nxar-kl em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); text-align: right; }
+@container nxar (max-width: 520px) { .nxar-donut { grid-template-columns: minmax(0, 1fr); } .nxar-donut svg { max-width: 170px; margin-inline: auto; } }
+
+/* อันดับ (แผนก / ผู้ขอ) */
+.nxar-rank { list-style: none; margin: 14px 0 0; padding: 0; display: grid; }
+.nxar-rank li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--nx-line); }
+.nasx .nxar-rk { flex: 1; min-width: 0; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-height: 52px; padding: 8px 6px; text-align: left; border-radius: 12px; }
+.nasx .nxar-rk:hover { background: rgb(var(--nx-w) / .05); }
+.nasx .nxar-rk[aria-pressed="true"] { background: rgb(var(--nx-w) / .08); }
+.nxar-rk > em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxar-rk > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.nxar-rk > b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; }
+.nxar-rk > i { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / .08); overflow: hidden; }
+.nxar-rk > i::after { content: ""; display: block; height: 100%; width: var(--p); background: var(--nx-fill-b); border-radius: 2px; }
+.dark .nxar-rk > i::after { background: var(--nx-fill-a); }
+
+/* ปริ้นรวมทั้งองค์กร */
+.nxar-bulk { display: grid; gap: 14px; margin-top: 14px; }
+.nxar-bulk > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxar-bulk label { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13.5px; }
+
+/* ตารางรายการ */
+.nxar-tblc { padding: 0 !important; overflow: hidden; }
+.nxar-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 18px 24px; }
+.nxar-tools h2 b { color: var(--nx-text); font-weight: 500; }
+.nxar-tools .nxar-in { width: 320px; }
+.nxar-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxar-tbl th { text-align: left; font-weight: 500; font-size: 13px; color: var(--nx-muted); padding: 0 12px; border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nasx .nxar-tbl th button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--nx-muted); font-size: 13px; }
+.nasx .nxar-tbl th button[aria-sort] { color: var(--nx-text); }
+.nxar-tbl td { padding: 10px 12px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxar-tbl th:first-child, .nxar-tbl td:first-child { padding-left: 24px; } .nxar-tbl th:last-child, .nxar-tbl td:last-child { padding-right: 24px; }
+.nxar-tbl tbody tr:hover { background: rgb(var(--nx-w) / .04); }
+.nxar-tbl .no { font-family: var(--nx-mono); font-size: 13px; white-space: nowrap; }
+.nxar-tbl .mu { color: var(--nx-muted); } .nxar-tbl .nw { white-space: nowrap; }
+.nxar-tbl .sys { max-width: 0; width: 26%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-muted); }
+.nxar-tbl .ra { text-align: right; white-space: nowrap; }
+.nxar-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--c, var(--nx-soft)); }
+.nxar-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxar-tag.w { --c: var(--nx-warn); } .nxar-tag.o { --c: var(--nx-ok); } .nxar-tag.i { --c: var(--nx-info); } .nxar-tag.x { --c: var(--nx-crit); }
+.nxar-pg { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13.5px; }
+.nxar-pg > div { display: flex; gap: 8px; align-items: center; }
+.nasx .nxar-btn:disabled { opacity: .4; cursor: default; }
+@container nxar (max-width: 1100px) { .nxar-tbl .c-dept { display: none; } }
+@container nxar (max-width: 860px) {
+  .nxar-tools { padding: 16px; } .nxar-tools .nxar-in { width: 100%; } .nxar-pg { padding: 14px 16px; }
+  .nxar-tbl thead { display: none; }
+  .nxar-tbl, .nxar-tbl tbody { display: block; }
+  .nxar-tbl tr { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--nx-line); }
+  .nxar-tbl td, .nxar-tbl td:first-child, .nxar-tbl td:last-child { display: block; padding: 0; border: 0; }
+  .nxar-tbl .c-dept { display: block; }
+  .nxar-tbl .nm { flex: 1 1 100%; font-weight: 500; order: -1; }
+  .nxar-tbl .sys { flex: 1 1 100%; max-width: none; width: auto; white-space: normal; }
+  .nxar-tbl .ra { flex: 1 1 100%; text-align: left; display: flex; gap: 8px; margin-top: 6px; }
+}
+@container nxar (max-width: 520px) { .nxar .nx-card { padding: 18px; } .nxar-acts > * { flex: 1 1 auto; } .nxar-bars { grid-auto-columns: minmax(44px, 1fr); gap: 8px; } .nxar-bg2 { gap: 3px; } .nxar-bg2 > small { font-family: inherit; } }
+
+/* ───── เฉพาะแบบ B ───── */
+.nxar-sum b { font-size: clamp(44px, 6cqi, 60px); }
+.nxar-cols { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxar-rail { position: sticky; top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxar-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.nxar .nxar-rail .nx-card { padding: 18px; border-radius: 22px; }
+.nxar-fs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+.nasx .nxar-f { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 2px 8px; border-radius: 12px; text-align: left; font-size: 14.5px; color: var(--nx-soft); }
+.nasx .nxar-f:hover { background: rgb(var(--nx-w) / .05); }
+.nasx .nxar-f[aria-pressed="true"] { background: rgb(var(--nx-w) / .09); color: var(--nx-text); font-weight: 500; }
+.nxar-f i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.nxar-f.w { --c: var(--nx-warn); } .nxar-f.o { --c: var(--nx-ok); } .nxar-f.i { --c: var(--nx-info); } .nxar-f.x { --c: var(--nx-crit); }
+.nxar-f b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; color: var(--nx-text); }
+.nxar-f.zero b { color: var(--nx-muted); }
+.nxar-rail .nxar-donut { grid-template-columns: 104px minmax(0, 1fr); gap: 8px 14px; margin-top: 8px; }
+.nasx .nxar-rail .nxar-kl { grid-template-columns: 12px minmax(0, 1fr) auto; min-height: 44px; font-size: 14px; }
+.nxar-rail .nxar-kl em { display: none; } .nxar-rail .nxar-kl i { width: 12px; height: 12px; }
+.nxar-fld { display: grid; gap: 10px; margin-top: 10px; }
+.nxar-fld label { display: grid; gap: 4px; color: var(--nx-muted); font-size: 13.5px; } .nxar-fld .nxar-in { width: 100%; }
+.nxar-fld .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .nxar-fld .nxar-in { min-width: 0; }
+.nxar-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 24px 16px; }
+.nasx .nxar-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); font-size: 14px; color: var(--nx-text); }
+.nxar-chip span { color: var(--nx-muted); }
+.nxar-main .nxar-grid > .c6 { grid-column: span 6; }
+@container nxar (min-width: 861px) { .nxar-tbl .nm { white-space: nowrap; } }
+@container nxar (max-width: 1100px) {
+  .nxar-cols { grid-template-columns: minmax(0, 1fr); }
+  .nxar-rail { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxar-fld { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; } .nxar-fld .two { grid-column: 1 / -1; }
+  .nxar-main .nxar-grid > .c6 { grid-column: 1 / -1; }
+}
+@container nxar (max-width: 700px) {
+  .nxar-rail { grid-template-columns: minmax(0, 1fr); }
+  .nxar-fs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
+  .nxar-fld { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxar (max-width: 860px) { .nxar-chips { padding: 0 16px 14px; } }
+/* แถบตัวกรองบนสุด: แผนก ผู้ขอ ช่วงวันที่ อยู่ในแถวเดียว เห็นและใช้ได้ทันทีโดยไม่ต้องเลื่อนหา */
+.nxar-top { padding: 12px 16px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); gap: 8px 16px; }
+.nxar-top select.nxar-in { min-width: 190px; }
+@container nxar (max-width: 700px) { .nxar-top select.nxar-in { min-width: 0; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B "โต๊ะตรวจ"</b> · <b style="color:var(--nx-text);font-weight:500">รายงานคำขอสิทธิ์ใช้งานระบบ</b> · ปรับตามที่ขอ: แผนก ผู้ขอ และช่วงวันที่ย้ายขึ้นมาเป็นแถบบนสุด · รางซ้ายเหลือสถานะกับประเภท ตารางอยู่บนสุดของฝั่งขวา ตัวกรองที่ใช้อยู่เป็นป้ายกดเอาออกได้ · ข้อมูลเป็น <span class="mk-ex">ตัวอย่าง</span> 46 ใบชุดเดียวกับแบบ A (ระบบจริงมี 2 ใบ) · กดได้จริง: สถานะ ประเภท ตัวกรอง ป้าย ✕ หัวคอลัมน์ ค้นหา เปลี่ยนหน้า แถวแผนก ชื่อผู้ขอ</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx nxar-bg">
+    <div class="nxar nx-enter" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const TS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const fmt = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${TS[m - 1]} ${String(y + 543).slice(2)}`; };
+
+/* ── ข้อมูลตัวอย่าง (สุ่มแบบกำหนดเมล็ด ได้ผลเดิมทุกครั้ง) ── */
+let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; const pick = (a) => a[Math.floor(rnd() * a.length)];
+const PEOPLE = [["สมหญิง ใจดี", "พยาบาล"], ["วิชัย ทองสุข", "บัญชี"], ["อรทัย ศรีสวัสดิ์", "พยาบาล"], ["ธนพล แก้วมณี", "เทคโนโลยีสารสนเทศ"], ["กมลวรรณ บุญมา", "ทรัพยากรบุคคลและธุรการ"], ["ปิยะ รุ่งเรือง", "เภสัชกรรม"], ["นภัสสร อินทร์แก้ว", "การตลาด"], ["ชัยวัฒน์ พรหมมา", "จัดซื้อ"], ["สุดารัตน์ วงศ์ไทย", "พยาบาล"], ["อนุชา สายทอง", "กายภาพบำบัดและกีฬาเวชศาสตร์"], ["พิมพ์ชนก นาคสุข", "บัญชี"], ["ศุภชัย มีสุข", "คลังสินค้า"], ["จิราพร ดวงดี", "แพทย์"], ["ณัฐพงษ์ เพชรรัตน์", "พยาบาล"]];
+const SYS = ["HIS", "CRM", "อีเมล Microsoft 365", "Network Attached Storage (NAS)", "Cloud Server file storage", "ลายนิ้วมือเครื่องสแกน ZKTeco"];
+const KIND = { grant: "ขอสิทธิ์", modify: "แก้ไขสิทธิ์", revoke: "ยกเลิกสิทธิ์" }, FORM = { grant: "01", modify: "09", revoke: "10" };
+const ST = { draft: ["ร่าง", ""], pending: ["รออนุมัติ", "w"], approved: ["อนุมัติแล้ว", "i"], provisioning: ["IT กำลังดำเนินการ", "w"], completed: ["เสร็จสิ้น", "o"], rejected: ["ไม่อนุมัติ", "x"], cancelled: ["ยกเลิกแล้ว", "x"] };
+const ROWS = []; const seq = { grant: 0, modify: 0, revoke: 0 };
+for (let i = 0; i < 46; i++) {
+  const p = PEOPLE[Math.floor(Math.pow(rnd(), 1.7) * PEOPLE.length)], kind = rnd() < .62 ? "grant" : rnd() < .6 ? "modify" : "revoke";
+  const m = 5 + Math.floor(Math.pow(rnd(), .7) * 5); let d = 1 + Math.floor(rnd() * 27); if (m === 9 && d > 8) d = 1 + Math.floor(rnd() * 8);
+  const created = `2026-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const r = rnd(), status = m >= 8 ? (r < .22 ? "pending" : r < .34 ? "approved" : r < .46 ? "provisioning" : r < .52 ? "draft" : r < .9 ? "completed" : "rejected") : (r < .82 ? "completed" : r < .92 ? "rejected" : "cancelled");
+  const n = 1 + Math.floor(rnd() * 3), sys = [...new Set(Array.from({ length: n }, () => pick(SYS)))];
+  const doneM = Math.min(9, m + (rnd() < .25 ? 1 : 0));
+  ROWS.push({ id: i + 1, no: `FM-IT-${FORM[kind]}-0-${String(++seq[kind]).padStart(4, "0")}`, kind, status, name: p[0], dept: p[1], sys: sys.join(", "), at: created, done: status === "completed" ? `2026-${String(doneM + 1).padStart(2, "0")}-15` : null, days: status === "draft" || status === "pending" ? null : .4 + rnd() * 2.6 });
+}
+ROWS.sort((a, b) => b.at.localeCompare(a.at));
+
+/* ── สถานะของหน้า ── */
+const F = { stage: "all", kind: "all", dept: "all", person: "all", from: "", to: "", q: "", sort: "at", dir: -1, page: 1, group: "month" };
+const STAGES = Object.entries(ST).map(([k, v]) => [k, v[0], v[1]]);
+const inStage = (r, s) => s === "all" || r.status === s;
+const base = (skip) => ROWS.filter((r) => (skip === "stage" || inStage(r, F.stage)) && (skip === "kind" || F.kind === "all" || r.kind === F.kind) && (skip === "dept" || F.dept === "all" || r.dept === F.dept) && (skip === "person" || F.person === "all" || r.name === F.person) && (!F.from || r.at >= F.from) && (!F.to || r.at <= F.to));
+const tally = (rows, f) => { const m = new Map(); for (const r of rows) m.set(f(r), (m.get(f(r)) ?? 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "th")); };
+const PER = 10;
+
+function render() {
+  const rows = base(), people = new Set(rows.map((r) => r.name)).size, dd = rows.filter((r) => r.days != null), avg = dd.length ? dd.reduce((a, r) => a + r.days, 0) / dd.length : null;
+  const forStage = base("stage"), forKind = base("kind"), anyFilter = F.stage !== "all" || F.kind !== "all" || F.dept !== "all" || F.person !== "all" || F.from || F.to;
+  const depts = tally(ROWS, (r) => r.dept).map((x) => x[0]).sort((a, b) => a.localeCompare(b, "th")), persons = tally(ROWS, (r) => r.name);
+
+  const head = `<header class="nxar-head">
+    <p class="nxar-sum"><b>${rows.length}</b><span>ใบ${anyFilter ? "ตามตัวกรอง" : "ทั้งหมด"}</span><small>ผู้ขอ <b>${people} คน</b> · เวลาอนุมัติเฉลี่ย <b>${avg == null ? "—" : avg.toFixed(1) + " วัน"}</b>${dd.length ? ` (จาก ${dd.length} ใบที่ตัดสินแล้ว)` : ""}</small></p>
+    <div class="nxar-acts">
+      <label>ตัวอักษรใน PDF <select class="nxar-in" aria-label="ขนาดตัวอักษรใน PDF"><option>9 pt</option><option selected>10 pt</option><option>11 pt</option><option>12 pt</option></select></label>
+      <label class="chk"><input type="checkbox"> ประหยัดหมึก</label>
+      <button type="button" class="nxar-btn" data-toast="ดาวน์โหลด CSV">CSV</button>
+      <button type="button" class="nxar-btn" data-toast="ดาวน์โหลด Excel">Excel</button>
+      <button type="button" class="nxar-btn pri" data-toast="ดาวน์โหลด PDF">ดาวน์โหลด PDF</button>
+    </div></header>`;
+
+  const statusCard = `<section class="nx-card" aria-labelledby="h-st"><h2 id="h-st">สถานะ</h2><ul class="nxar-fs">${STAGES.map(([k, l, t]) => { const n = forStage.filter((r) => inStage(r, k)).length; return `<li><button type="button" class="nxar-f ${t}${n ? "" : " zero"}" data-stage="${k}" aria-pressed="${F.stage === k}"><i></i><span>${l}</span><b>${n}</b></button></li>`; }).join("")}</ul></section>`;
+  const fltBar = `<div class="nxar-flt nxar-top" role="group" aria-label="ตัวกรอง">
+    <label>แผนก <select class="nxar-in" data-f="dept"><option value="all">ทุกแผนก</option>${depts.map((d) => `<option${F.dept === d ? " selected" : ""}>${esc(d)}</option>`).join("")}</select></label>
+    <label>ผู้ขอ <select class="nxar-in" data-f="person"><option value="all">ทุกคน (${persons.length} คน)</option>${persons.map(([n, c]) => `<option value="${esc(n)}"${F.person === n ? " selected" : ""}>${esc(n)} (${c} ใบ)</option>`).join("")}</select></label>
+    <label>ตั้งแต่ <input type="date" class="nxar-in" data-f="from" value="${F.from}"></label>
+    <label>ถึง <input type="date" class="nxar-in" data-f="to" value="${F.to}"></label>
+    ${anyFilter ? `<button type="button" class="nxar-btn" data-clear>ล้างตัวกรอง</button>` : ""}
+  </div>`;
+  const chipList = [F.stage !== "all" && ["stage", "สถานะ", ST[F.stage][0]], F.kind !== "all" && ["kind", "ประเภท", KIND[F.kind]], F.dept !== "all" && ["dept", "แผนก", F.dept], F.person !== "all" && ["person", "ผู้ขอ", F.person], F.from && ["from", "ตั้งแต่", fmt(F.from)], F.to && ["to", "ถึง", fmt(F.to)]].filter(Boolean);
+  const chips = chipList.length ? `<div class="nxar-chips" role="group" aria-label="ตัวกรองที่ใช้อยู่">${chipList.map(([k, l, v]) => `<button type="button" class="nxar-chip" data-drop="${k}" aria-label="เอาตัวกรอง ${l} ${esc(v)} ออก"><span>${l}</span>${esc(v)} ✕</button>`).join("")}</div>` : "";
+
+  /* แนวโน้ม */
+  const wk = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const gk = (iso) => F.group === "year" ? String(+iso.slice(0, 4) + 543) : F.group === "week" ? wk(iso) : iso.slice(0, 7);
+  const tm = new Map(); for (const r of rows) { const a = tm.get(gk(r.at)) ?? [0, 0]; a[0]++; tm.set(gk(r.at), a); if (r.done) { const b = tm.get(gk(r.done)) ?? [0, 0]; b[1]++; tm.set(gk(r.done), b); } }
+  const trend = [...tm.entries()].sort((a, b) => a[0].localeCompare(b[0])), tmax = Math.max(1, ...trend.flatMap(([, v]) => v));
+  const tl = (k) => F.group === "year" ? `พ.ศ. ${k}` : F.group === "week" ? `${+k.slice(8)} ${TS[+k.slice(5, 7) - 1]}` : `${TS[+k.slice(5) - 1]} ${String(+k.slice(0, 4) + 543).slice(2)}`;
+  const trendCard = `<article class="nx-card c12" aria-labelledby="h-tr"><div class="nxar-ch"><h2 id="h-tr">แนวโน้มคำขอ</h2><span class="nx-seg" role="group" aria-label="ช่วงของกราฟ">${[["week", "รายสัปดาห์"], ["month", "รายเดือน"], ["year", "รายปี"]].map(([k, l]) => `<button type="button" data-group="${k}" aria-pressed="${F.group === k}">${l}</button>`).join("")}</span></div>
+    ${trend.length ? `<div class="nxar-bars" role="img" aria-label="${trend.map(([k, v]) => `${tl(k)} ยื่นใหม่ ${v[0]} เสร็จสิ้น ${v[1]}`).join(" · ")}">${trend.map(([k, v]) => `<div class="nxar-bg2"><div style="--h:${v[0] / tmax}"><b>${v[0]}</b><span></span></div><div class="dn" style="--h:${v[1] / tmax}"><b>${v[1]}</b><span></span></div><small>${tl(k)}</small></div>`).join("")}</div>
+    <p class="nx-lgd nxar-lgd"><span><i class="nx-dp"></i>ยื่นใหม่</span><span><i class="dn"></i>เสร็จสิ้น (นับตามวันที่เสร็จ)</span></p>` : `<p class="nxar-empty">ไม่มีคำขอในช่วงที่เลือก</p>`}</article>`;
+
+  const C = 2 * Math.PI * 42; let off = 0;
+  const kindCard = `<article class="nx-card" aria-labelledby="h-kd"><h2 id="h-kd">ประเภทคำขอ</h2>
+    ${forKind.length ? `<div class="nxar-donut"><svg viewBox="0 0 120 120" role="img" aria-label="${Object.keys(KIND).map((k) => `${KIND[k]} ${forKind.filter((r) => r.kind === k).length} ใบ`).join(" · ")}"><circle cx="60" cy="60" r="42" fill="none" stroke-width="16" class="tr"/>${Object.keys(KIND).map((k) => { const n = forKind.filter((r) => r.kind === k).length, len = (n / forKind.length) * C, o = off; off += len; return n ? `<circle cx="60" cy="60" r="42" fill="none" stroke-width="16" class="k-${k}" stroke-dasharray="${Math.max(0, len - 2)} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"/>` : ""; }).join("")}<text x="60" y="58" text-anchor="middle" class="n">${forKind.length}</text><text x="60" y="76" text-anchor="middle" class="u">ใบ</text></svg>
+    <ul>${Object.keys(KIND).map((k) => { const n = forKind.filter((r) => r.kind === k).length; return `<li><button type="button" class="nxar-kl k-${k}" data-kind="${F.kind === k ? "all" : k}" aria-pressed="${F.kind === k}"><i></i><span>${KIND[k]}</span><b>${n} ใบ</b><em>${Math.round((n / forKind.length) * 100)}%</em></button></li>`; }).join("")}</ul></div>` : `<p class="nxar-empty">ไม่มีข้อมูล</p>`}</article>`;
+
+  const dp = tally(base("dept"), (r) => r.dept).slice(0, 8), dmax = dp[0]?.[1] ?? 1;
+  const deptCard = `<article class="nx-card c6" aria-labelledby="h-dp"><h2 id="h-dp">แผนกที่ขอมากที่สุด · กดเพื่อกรอง</h2>
+    ${dp.length ? `<ol class="nxar-rank">${dp.map(([n, c], i) => `<li><button type="button" class="nxar-rk" data-dept="${esc(n)}" aria-pressed="${F.dept === n}"><em>${i + 1}</em><span>${esc(n)}</span><b>${c} ใบ</b><i style="--p:${(c / dmax) * 100}%"></i></button></li>`).join("")}</ol>` : `<p class="nxar-empty">ไม่มีข้อมูล</p>`}</article>`;
+
+  const tp = tally(base("person"), (r) => r.name).slice(0, 8), pmax = tp[0]?.[1] ?? 1;
+  const topCard = `<article class="nx-card c6" aria-labelledby="h-tp"><h2 id="h-tp">ผู้ขอบ่อยที่สุด · กดชื่อเพื่อกรอง</h2>
+    ${tp.length ? `<ol class="nxar-rank">${tp.map(([n, c], i) => `<li><button type="button" class="nxar-rk" data-person="${esc(n)}" aria-pressed="${F.person === n}"><em>${i + 1}</em><span>${esc(n)}</span><b>${c} ใบ</b><i style="--p:${(c / pmax) * 100}%"></i></button><button type="button" class="nxar-btn sm" data-toast="รวมทุกใบของ ${esc(n)} เป็น PDF เดียว" aria-label="ปริ้นทุกใบของ ${esc(n)}">ปริ้นทุกใบ</button></li>`).join("")}</ol>` : `<p class="nxar-empty">ไม่มีข้อมูล</p>`}</article>`;
+
+  const bulkCard = `<article class="nx-card c12" aria-labelledby="h-bk"><h2 id="h-bk">ปริ้นรวมทั้งองค์กร (สำหรับ audit)</h2>
+    <p class="nx-note">รวมทุกใบของพนักงานทุกคนตามประเภทเป็น PDF เดียว — ไม่ขึ้นกับตัวกรองของหน้านี้</p>
+    <div class="nxar-bulk"><label>ปีที่ยื่น <select class="nxar-in" aria-label="ปีที่ยื่น สำหรับปริ้นรวม"><option>ทุกปี</option><option>พ.ศ. 2569</option></select></label>
+      <div>${[["grant", "ใบขอสิทธิ์ทั้งหมด"], ["modify", "ใบขอแก้ไขทั้งหมด"], ["revoke", "ใบยกเลิกทั้งหมด"]].map(([k, l]) => `<button type="button" class="nxar-btn" data-toast="กำลังรวมไฟล์ ${l}…">${l} <span style="font-family:var(--nx-mono);font-size:13px;color:var(--nx-muted)">${ROWS.filter((r) => r.kind === k).length}</span></button>`).join("")}</div></div></article>`;
+
+  /* ตาราง */
+  const q = F.q.trim().toLowerCase(), found = q ? rows.filter((r) => `${r.no} ${r.name} ${r.dept} ${r.sys}`.toLowerCase().includes(q)) : rows;
+  const val = { no: (r) => r.no, kind: (r) => KIND[r.kind], name: (r) => r.name, dept: (r) => r.dept, status: (r) => ST[r.status][0], at: (r) => r.at };
+  const sorted = [...found].sort((a, b) => String(val[F.sort](a)).localeCompare(String(val[F.sort](b)), "th") * F.dir);
+  const pages = Math.max(1, Math.ceil(sorted.length / PER)); F.page = Math.min(F.page, pages); const pg = sorted.slice((F.page - 1) * PER, F.page * PER);
+  const th = (k, l, c = "") => `<th class="${c}"><button type="button" data-sort="${k}"${F.sort === k ? ` aria-sort="${F.dir > 0 ? "ascending" : "descending"}"` : ""}>${l}${F.sort === k ? (F.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`;
+  const tbl = `<section class="nx-card nxar-tblc" aria-labelledby="h-tb"><div class="nxar-tools"><h2 id="h-tb">รายการที่ตรงกับตัวกรอง <b>${found.length} ใบ</b></h2><input type="search" class="nxar-in" id="q" placeholder="ค้นหาเลขที่ ผู้ขอ แผนก ระบบที่ขอ" aria-label="ค้นหาในรายการ" value="${esc(F.q)}"></div>${chips}
+    ${pg.length ? `<table class="nxar-tbl"><thead><tr>${th("no", "เลขที่")}${th("kind", "ประเภท")}${th("name", "ผู้ขอ")}${th("dept", "แผนก", "c-dept")}<th>ระบบที่ขอ</th>${th("status", "สถานะ")}${th("at", "วันที่ยื่น")}<th></th></tr></thead><tbody>${pg.map((r) => `<tr><td class="no">${r.no}</td><td class="mu nw">${KIND[r.kind]}</td><td class="nm">${esc(r.name)}</td><td class="mu c-dept">${esc(r.dept)}</td><td class="sys" title="${esc(r.sys)}">${esc(r.sys)}</td><td><span class="nxar-tag ${ST[r.status][1]}">${ST[r.status][0]}</span></td><td class="mu nw">${fmt(r.at)}</td><td class="ra"><button type="button" class="nxar-btn sm" data-toast="เปิดรายละเอียด ${r.no}" aria-label="ดูรายละเอียดคำขอ ${r.no}">ดู</button> <button type="button" class="nxar-btn sm" data-toast="เปิด PDF ${r.no}" aria-label="ดู PDF ของคำขอ ${r.no}">PDF</button></td></tr>`).join("")}</tbody></table>` : `<p class="nxar-empty">ไม่มีรายการที่ตรงกับตัวกรอง</p>`}
+    <div class="nxar-pg"><span>${sorted.length ? `${(F.page - 1) * PER + 1}–${Math.min(F.page * PER, sorted.length)} จาก ${sorted.length} ใบ` : "0 ใบ"}</span><div><button type="button" class="nxar-btn sm" data-page="-1"${F.page <= 1 ? " disabled" : ""}>ก่อนหน้า</button><span>หน้า ${F.page} / ${pages}</span><button type="button" class="nxar-btn sm" data-page="1"${F.page >= pages ? " disabled" : ""}>ถัดไป</button></div></div></section>`;
+
+  $("page").innerHTML = head + fltBar + `<div class="nxar-cols"><aside class="nxar-rail" aria-label="กรองตามสถานะและประเภท">${statusCard}${kindCard}</aside><div class="nxar-main">${tbl}<div class="nxar-grid">${trendCard}${deptCard}${topCard}${bulkCard}</div></div></div>`;
+}
+
+document.addEventListener("click", (e) => { const t = (s) => e.target.closest(s); let b;
+  if ((b = t("[data-stage]"))) { F.stage = F.stage === b.dataset.stage ? "all" : b.dataset.stage; F.page = 1; }
+  else if ((b = t("[data-kind]"))) { F.kind = b.dataset.kind; F.page = 1; }
+  else if ((b = t("[data-dept]"))) { F.dept = F.dept === b.dataset.dept ? "all" : b.dataset.dept; F.page = 1; }
+  else if ((b = t("[data-person]"))) { F.person = F.person === b.dataset.person ? "all" : b.dataset.person; F.page = 1; }
+  else if ((b = t("[data-group]"))) F.group = b.dataset.group;
+  else if ((b = t("[data-sort]"))) { const k = b.dataset.sort; F.dir = F.sort === k ? -F.dir : 1; F.sort = k; }
+  else if ((b = t("[data-page]"))) F.page += +b.dataset.page;
+  else if ((b = t("[data-drop]"))) { const k = b.dataset.drop; F[k] = k === "from" || k === "to" ? "" : "all"; F.page = 1; }
+  else if (t("[data-clear]")) Object.assign(F, { stage: "all", kind: "all", dept: "all", person: "all", from: "", to: "", page: 1 });
+  else return;
+  render(); });
+document.addEventListener("change", (e) => { const k = e.target.dataset.f; if (!k) return; F[k] = e.target.value; F.page = 1; render(); });
+document.addEventListener("input", (e) => { if (e.target.id !== "q") return; F.q = e.target.value; F.page = 1; const p = e.target.selectionStart; render(); $("q").focus(); $("q").setSelectionRange(p, p); });
+function mode(d) { R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", d); $("m-light").setAttribute("aria-pressed", !d); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : !matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>

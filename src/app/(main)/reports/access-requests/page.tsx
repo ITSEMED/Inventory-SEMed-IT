@@ -3,6 +3,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { AccessSubnav } from "@/components/layout/module-subnavs";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { AccessRequestsReport, type AccessRequestReportRow } from "./access-requests-report";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +16,7 @@ export default async function AccessRequestsReportPage() {
   const canAudit = await hasCap("access:audit");
   if (!canAudit) {
     return (
-      <PageShell title="รายงานคำขอสิทธิ์ใช้งานระบบ" subtitle="สำหรับผู้ที่ได้รับสิทธิ์ตรวจสอบ (audit) เท่านั้น">
-        <AccessSubnav />
+      <PageShell subnav={<AccessSubnav />} title="รายงานคำขอสิทธิ์ใช้งานระบบ" subtitle="สำหรับผู้ที่ได้รับสิทธิ์ตรวจสอบ (audit) เท่านั้น">
         <p className="text-sm text-muted-foreground">เฉพาะผู้ที่ได้รับสิทธิ์ตรวจสอบ (audit) เท่านั้น — ติดต่อผู้ดูแลระบบหากต้องใช้งานหน้านี้</p>
       </PageShell>
     );
@@ -57,12 +58,17 @@ export default async function AccessRequestsReportPage() {
 
   return (
     <PageShell
+      subnav={<AccessSubnav />}
       title="รายงานคำขอสิทธิ์ใช้งานระบบ"
       subtitle="ภาพรวม/แนวโน้มคำขอ-แก้ไข-ยกเลิกสิทธิ์ทั้งหมด + export สำหรับ audit — ปริ้นรวมทุกใบของแต่ละคนได้ที่นี่"
-      className="space-y-6 p-4 md:p-6"
     >
-      <AccessSubnav />
-      <AccessRequestsReport rows={rows} departments={departmentOptions} />
+      {/* ธีม nx — แบบที่ผู้ใช้เลือก: docs/mockups/access-report-nx-minimal-b.html */}
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <AccessRequestsReport rows={rows} departments={departmentOptions} />
+        </div>
+      </div>
     </PageShell>
   );
 }
