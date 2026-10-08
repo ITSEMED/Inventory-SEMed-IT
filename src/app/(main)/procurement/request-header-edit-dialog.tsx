@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import type { RequestPriority } from "@prisma/client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,14 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { updateRequestHeader } from "@/lib/actions/procurement-requests";
 import { sessionErrorToast } from "@/lib/session-error";
+import { cn } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 import type { ProcRow } from "@/lib/queries/procurement-request-row";
 
 type Dept = { id: number; name: string };
+const PRIORITIES: { value: RequestPriority; label: string }[] = [{ value: "low", label: "ไม่เร่ง" }, { value: "medium", label: "ปกติ" }, { value: "high", label: "เร่งด่วน" }];
 
 /**
  * แก้ข้อมูลหัวคำขอ (ผู้ขอ/แผนก/เบอร์/วันที่ต้องการ/ความเร่งด่วน/เหตุผล) — เดิมแก้ไม่ได้เลยหลังสร้าง
@@ -75,14 +80,14 @@ export function RequestHeaderEditDialog({ row, departments, onClose, onDone }: {
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[560px]")}>
           <DialogHeader>
             <DialogTitle>แก้ข้อมูลคำขอ {row.requestNo}</DialogTitle>
-            <DialogDescription>เลขที่ใบและลิงก์ติดตามของผู้ขอยังเหมือนเดิม — ทุกการแก้บันทึกในประวัติการแก้ไข</DialogDescription>
+            <DialogDescription>เลขที่ใบและลิงก์ติดตามของผู้ขอยังเหมือนเดิม</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="contents">
-            <div className="grid gap-3">
-              <FormErrorSummary ref={summaryRef} errors={errors} />
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+            <section className="nxpw-sec">
               <Field label="ชื่อผู้ขอ" required error={errors.emp} id="f-emp">
                 <EmployeeCombobox value={emp} onChange={(e) => {
                   setEmp(e);
@@ -90,7 +95,7 @@ export function RequestHeaderEditDialog({ row, departments, onClose, onDone }: {
                   if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setDept(String(d.id)); }
                 }} />
               </Field>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="nxpw-g2">
                 <Field label="แผนก">
                   <Select value={dept} onChange={(e) => setDept(e.target.value)}>
                     <option value="">— ไม่ระบุ —</option>
@@ -100,25 +105,28 @@ export function RequestHeaderEditDialog({ row, departments, onClose, onDone }: {
                 <Field label="เบอร์ติดต่อ">
                   <Input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </Field>
+              </div>
+              <div className="nxpw-g2">
                 <Field label="ต้องการภายใน">
                   <DatePicker value={neededBy} onChange={setNeededBy} placeholder="วันที่" />
                 </Field>
                 <Field label="ความเร่งด่วน">
-                  <Select value={priority} onChange={(e) => setPriority(e.target.value as RequestPriority)}>
-                    <option value="low">ไม่เร่ง</option>
-                    <option value="medium">ปกติ</option>
-                    <option value="high">เร่งด่วน</option>
-                  </Select>
+                  <div className="nxqd-seg" role="group" aria-label="ความเร่งด่วน">
+                    {PRIORITIES.map((p) => <button key={p.value} type="button" aria-pressed={priority === p.value} onClick={() => setPriority(p.value)}>{p.label}</button>)}
+                  </div>
                 </Field>
               </div>
               <Field label="เหตุผล / รายละเอียด">
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
+            </section>
+            <div className="nxpw-foot">
+              <div className="nxpw-out"><span>ทุกการแก้บันทึกในประวัติการแก้ไขของใบ</span></div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
+              </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
-            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

@@ -1,0 +1,229 @@
+<title>หน้าต่างคำขอเบิก แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — หน้าต่างย่อย 4 ตัวของคำขอเบิก: จ่ายรายการ · แก้/เพิ่มรายการ · แก้ข้อมูลคำขอ · สร้างคำขอ (IT คีย์เอง)
+   ยึดต้นแบบหน้าต่างของ PM (nxpw-, ผู้ใช้เลือกไว้ 2569-10-07): หัวสั้น → สิ่งที่ต้องตัดสินใจ → ของที่มีค่าตั้งต้นพับไว้ → แถบล่างเกาะขอบบอกผลของการกด + ปุ่มทึบปุ่มเดียว
+   หลักของแต่ละตัว
+     จ่ายรายการ   : วิธีจ่าย 3 ทางเห็นพร้อมกัน (เดิมซ่อนหลังปุ่ม "เปลี่ยนวิธี") · จำนวนกดเพิ่มลดได้ · แถบล่างบอก ตัดคลังเท่าไร คลังเหลือเท่าไร ค้างอีกเท่าไร
+     แก้/เพิ่มรายการ: ของที่เลือกเป็นป้ายพร้อมยอดในคลัง · ช่องที่เหลือแถวเดียว
+     แก้ข้อมูลคำขอ : ความเร่งด่วนเป็นปุ่ม 3 ปุ่ม (เดิมเป็นช่องเลือก)
+     สร้างคำขอ    : ของที่ขอเป็นตาราง แถวละรายการ (เดิมกล่องซ้อนกล่อง) · แถบล่างนับ รายการ / ชิ้น
+   ตัวควบคุมข้างใน (ช่องกรอก ช่องเลือก ค้นหาพนักงาน ปฏิทิน) คือของกลางชุดเดิม ไม่ได้ออกแบบใหม่ */
+/*__NX_THEME__*/
+/*__CSS:src/components/pm/nx-pm-dialogs.css__*/
+
+/* ── ของ mockup เท่านั้น: ฉาก แถบควบคุม และตัวควบคุมกลางจำลอง ── */
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --mk-bg: #eef1f5; --destructive: 2 62% 40%; --warm: 28 90% 31%; --btn-inv: #151a22; --btn-inv-fg: #ffffff; --btn-w: 15 20 30; --ov: rgb(15 20 30 / .38); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); } }
+:root[data-theme="dark"] { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); }
+body { background: var(--mk-bg); margin: 0; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+.mk-root.nasx { padding: 0; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; flex: 1 1 300px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 18px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-stage { background: var(--ov); padding: 24px 16px 64px; min-height: 82dvh; }
+.dialog-content { position: relative; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.dialog-content :where(ul, ol) { list-style: none; }
+.dialog-content :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.dialog-content .nxpw-foot { bottom: 0; }
+.mk-x { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: hsl(var(--muted-foreground)); }
+.mk-x svg { width: 18px; height: 18px; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > label, .mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > label b, .mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-in, .mk-sel { width: 100%; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+textarea.mk-in { padding: 11px 14px; resize: vertical; min-height: 72px; display: block; }
+.mk-in::placeholder { color: hsl(var(--muted-foreground)); }
+.mk-sel { appearance: none; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+.mk-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mk-date span { color: hsl(var(--muted-foreground)); font-size: 13px; }
+@media (max-width: 639px) { .mk-in, .mk-sel { font-size: 16px; } }
+.dialog-content .mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); }
+.dialog-content .mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 12px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); }
+
+/*__PROCFORM_START__ ของเฉพาะหน้าต่างคำขอเบิก — ตัวย่อ nxqd- · วางบน .nxpw ของ nx-pm-dialogs.css · ใช้ token กลางเท่านั้น (หน้าต่างอยู่นอก .nasx) */
+.nxqd { gap: 18px; }
+/* ป้ายของรายการที่กำลังทำ: ชื่อ + ตัวเลขขอ/จ่ายแล้ว/เหลือ + คงเหลือในคลัง */
+.nxqd-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px 16px; border-radius: 16px; border: 1px solid hsl(var(--border-strong)); background: hsl(var(--foreground) / 0.04); }
+.nxqd-item b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxqd-item span { font-size: 13px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.nxqd-item span i { font-style: normal; color: hsl(var(--foreground)); font-weight: 500; }
+.nxqd-item .stk { text-align: right; white-space: nowrap; }
+.nxqd-item .stk b { display: block; font-size: 22px; font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.nxqd-item .stk.out b { color: hsl(var(--destructive)); }
+/* ตัวเลือกแบบการ์ด (วิธีจ่าย · ทางเลือกของนอกคลัง) */
+.nxqd-opts { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+.dialog-content .nxqd-opt, .nxqd-opt { display: grid; gap: 2px; align-content: start; text-align: left; min-height: 76px; padding: 11px 14px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.02); }
+.nxqd-opt:hover { border-color: hsl(var(--border-strong)); }
+.dialog-content .nxqd-opt[aria-checked="true"], .dialog-content .nxqd-opt[aria-pressed="true"] { border-color: hsl(var(--foreground)); background: hsl(var(--foreground) / 0.06); box-shadow: inset 0 0 0 1px hsl(var(--foreground)); }
+.nxqd-opt b { font-weight: 500; }
+.nxqd-opt b em { font-style: normal; margin-left: 8px; padding: 1px 8px; border-radius: 999px; border: 1px solid hsl(var(--border-strong)); font-size: 13px; font-weight: 400; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.nxqd-opt small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-opt small.w { color: hsl(var(--warm)); }
+/* ช่องจำนวน: ลด · ตัวเลข · เพิ่ม · ทางลัดจ่ายทั้งหมด */
+.nxqd-qty { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxqd-step { display: inline-grid; grid-template-columns: 44px 72px 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); overflow: hidden; }
+.dialog-content .nxqd-step button { min-height: 44px; font-size: 18px; color: hsl(var(--foreground)); }
+.nxqd-step button:hover { background: hsl(var(--foreground) / 0.06); }
+.nxqd-step button:disabled { color: hsl(var(--muted-foreground)); opacity: .5; cursor: default; }
+.nxqd-step input { width: 100%; min-height: 44px; border: 0; border-inline: 1px solid hsl(var(--border)); background: none; color: hsl(var(--foreground)); font: inherit; font-size: 16px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
+.nxqd-qty > span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-info { padding: 10px 14px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.03); font-size: 13.5px; color: hsl(var(--muted-foreground)); }
+.nxqd-info b { font-weight: 500; color: hsl(var(--foreground)); }
+.nxqd-info.w { border-color: hsl(var(--warm) / 0.4); color: hsl(var(--warm)); }
+.nxqd-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* ปุ่มเลือก 3 ทาง (ความเร่งด่วน · รูปแบบการเบิก) */
+.nxqd-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 14px; border: 1px solid hsl(var(--input)); overflow: hidden; }
+.dialog-content .nxqd-seg button { min-height: 44px; padding: 0 10px; border-radius: 0; font-size: 14px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.dialog-content .nxqd-seg button[aria-pressed="true"] { background: hsl(var(--foreground)); color: hsl(var(--card)); font-weight: 500; }
+/* ของที่เลือกจากคลัง: ป้ายแทนช่องค้นหา */
+.nxqd-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0 4px 14px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); }
+.nxqd-pick b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxqd-pick span { font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxqd-pick span.out { color: hsl(var(--destructive)); }
+/* ของที่ขอในหน้าต่างสร้างคำขอ: แถวละรายการ */
+.nxqd-rows { border: 1px solid hsl(var(--border)); border-radius: 16px; }
+.nxqd-rh, .nxqd-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 76px 148px 170px 44px; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; }
+.nxqd-rh { padding-block: 9px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxqd-row { border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxqd-row > .no { font-size: 13px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.nxqd-row .mk-in, .nxqd-row .mk-sel, .nxqd-row .nxqd-pick { border-radius: 12px; }
+.nxqd-row .old { grid-column: 2 / -2; }
+.nxqd-rows > .nxpw-more { margin: 4px 10px 6px; }
+@media (max-width: 760px) {
+  .nxqd-opts { grid-template-columns: minmax(0, 1fr); } .nxqd-opt { min-height: 56px; }
+  .nxqd-g3 { grid-template-columns: minmax(0, 1fr); }
+  .nxqd-rh { display: none; }
+  .nxqd-row { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  .nxqd-row:first-of-type { border-top: 0; }
+  .nxqd-row > .p { grid-column: 2 / 4; } .nxqd-row > .x { grid-column: 4; grid-row: 1; }
+  .nxqd-row > .q { grid-column: 2; } .nxqd-row > .k { grid-column: 3; } .nxqd-row > .c { grid-column: 2 / 4; }
+  .nxqd-row .old { grid-column: 2 / 4; }
+}
+@media (max-width: 560px) { .nxqd-item { grid-template-columns: minmax(0, 1fr); } .nxqd-item .stk { text-align: left; } .nxqd-item .stk b { display: inline; font-size: 15px; font-weight: 500; margin-right: 6px; } }
+/*__PROCFORM_END__*/
+</style>
+
+<div class="nxs">
+ <div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A</b> · <b>หน้าต่างย่อยของคำขอเบิก 4 ตัว</b> · ยึดต้นแบบหน้าต่างของ PM ที่เลือกไว้ · ข้อมูลตัวอย่าง · เลือกวิธีจ่ายและกดเพิ่มลดจำนวนได้จริง แถบล่างจะเปลี่ยนตาม · ปุ่มอื่นกดแล้วบอกว่าหน้าจริงทำอะไร</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าต่าง" id="dsel">
+        <button type="button" data-dlg="issue" aria-pressed="true">จ่ายรายการ</button><button type="button" data-dlg="off" aria-pressed="false">จ่าย · ของนอกคลัง</button><button type="button" data-dlg="item" aria-pressed="false">แก้รายการ</button><button type="button" data-dlg="head" aria-pressed="false">แก้ข้อมูลคำขอ</button><button type="button" data-dlg="create" aria-pressed="false">สร้างคำขอ</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage"><div class="dialog-content nx-dlg nxpw nxqd" role="dialog" aria-labelledby="dt" id="dlg"></div></div>
+  <div class="mk-toast" id="toast" role="status" hidden></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const PLUS='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHEV='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const f=(label,inner,req,hint)=>'<div class="mk-f"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(hint?'<small>'+hint+'</small>':'')+'</div>';
+const inp=(v,ph)=>'<input class="mk-in" value="'+(v||"")+'" placeholder="'+(ph||"")+'">';
+const sel=(opts,cur)=>'<select class="mk-sel">'+opts.map(o=>'<option'+(o===cur?" selected":"")+'>'+o+'</option>').join("")+'</select>';
+const date=v=>'<button type="button" class="mk-in mk-date" data-x="date">'+(v||"<span>เลือกวันที่</span>")+'<span>ปฏิทิน</span></button>';
+const seg=(opts,cur,name)=>'<div class="nxqd-seg" role="group" aria-label="'+name+'">'+opts.map(o=>'<button type="button" data-seg="'+name+'" data-v="'+o+'" aria-pressed="'+(o===cur)+'">'+o+'</button>').join("")+'</div>';
+const DEPTS=["เทคโนโลยีสารสนเทศ","ประมวลผลและวิเคราะห์ข้อมูล","การตลาด","บัญชีและการเงิน"],CATS=["— ไม่ระบุ —","01 · เครื่องคอมพิวเตอร์","03 · คีย์บอร์ด / เมาส์","04 · อุปกรณ์เสริม"],KINDS=["เบิกใหม่","ทดแทนของเสีย","ทดแทนของหาย"];
+const close='<button type="button" class="mk-x" data-x="close" aria-label="ปิดหน้าต่าง">'+X+'</button>';
+
+let dlg="issue",mode="con",qty=2,more=false,off="none",segs={"ความเร่งด่วน":"เร่งด่วน","รูปแบบการเบิก":"เบิกใหม่"};
+const ITEM={name:"แฟลชไดรฟ์ DataTraveler Exodia 64 GB",ask:4,done:1,stock:5},REMAIN=ITEM.ask-ITEM.done;
+const MODES=[["con","ของสิ้นเปลือง","ตัดจากคลังอย่างเดียว ไม่มีอุปกรณ์"],["emp","จ่ายให้พนักงาน","ออกเลขครุภัณฑ์ ผูกกับผู้รับ"],["cus","ส่งมอบให้ลูกค้า","ไม่ออกเลขครุภัณฑ์ บันทึกชื่อลูกค้า (PDPA)"]];
+
+function issue(){
+ const q=mode==="emp"?1:qty,left=REMAIN-q,stockLeft=ITEM.stock-q;
+ const body=mode==="con"
+  ? '<section class="nxpw-sec">'+f("จ่ายกี่ชิ้น",'<div class="nxqd-qty"><div class="nxqd-step"><button type="button" data-q="-1" aria-label="ลดจำนวน"'+(qty<=1?" disabled":"")+'>−</button><input inputmode="numeric" value="'+qty+'" aria-label="จำนวนที่จ่าย"><button type="button" data-q="1" aria-label="เพิ่มจำนวน"'+(qty>=REMAIN?" disabled":"")+'>+</button></div>'+(qty<REMAIN?'<button type="button" class="mk-btn" data-q="all">จ่ายทั้งหมด '+REMAIN+'</button>':'<span>จ่ายครบส่วนที่เหลือ</span>')+'</div>')+'</section>'
+    +(more?'<section class="nxpw-sec">'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>')+'</section>':'<button type="button" class="nxpw-more" data-more="1">'+PLUS+' เพิ่มหมายเหตุ</button>')
+  : mode==="emp"
+  ? (REMAIN>1?'<p class="nxqd-info">วิธีนี้ออกเลขครุภัณฑ์ให้เครื่องละใบ จึง<b>จ่ายครั้งละ 1 ชิ้น</b> — กดจ่ายซ้ำอีก '+(REMAIN-1)+' ครั้งจนครบ</p>':"")
+    +'<section class="nxpw-sec"><div class="nxqd-g3">'+f("ผู้เบิก",inp("ยศสุนทร ศรีสมศักดิ์"),true,"ตั้งต้นจากผู้ขอของใบ")+f("แผนก",sel(DEPTS,DEPTS[1]))+f("สาขา",sel(["HOSPITAL","SCHOOL","NAWANAKORN"],"HOSPITAL"))+'</div>'
+     +'<div class="nxqd-g3">'+f("S/N (ยิงบาร์โค้ดได้)",inp("","เช่น 50026B7785A1"))+f("ร้านที่ซื้อ",inp("","พิมพ์เพื่อค้นหา"))+f("วันหมดประกัน",date())+'</div>'
+     +f("รูปแบบการเบิก",seg(KINDS,segs["รูปแบบการเบิก"],"รูปแบบการเบิก"))
+     +(segs["รูปแบบการเบิก"]!=="เบิกใหม่"?f("อุปกรณ์เดิมที่จะปลดระวาง",inp("","ค้นหาจากรหัสหรือชื่อผู้ใช้"),true,"ระบบจะปลดระวางเครื่องเดิมให้ตอนยืนยันจ่าย"):"")+'</section>'
+    +(more?'<section class="nxpw-sec"><div class="nxpw-g2">'+f("ผู้อนุมัติ",inp("","ค้นหาพนักงาน"))+f("เลขที่เอกสาร",inp())+'</div>'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>')+'</section>':'<button type="button" class="nxpw-dis slim" data-more="1" aria-expanded="false"><span class="a"><b>รายละเอียดเพิ่มเติม</b><small>ผู้อนุมัติ · เลขที่เอกสาร · หมายเหตุ — เว้นว่างได้</small></span>'+CHEV+'</button>')
+  : '<section class="nxpw-sec">'+f("จ่ายกี่ชิ้น",'<div class="nxqd-qty"><div class="nxqd-step"><button type="button" data-q="-1" aria-label="ลดจำนวน"'+(qty<=1?" disabled":"")+'>−</button><input inputmode="numeric" value="'+qty+'" aria-label="จำนวนที่จ่าย"><button type="button" data-q="1" aria-label="เพิ่มจำนวน"'+(qty>=REMAIN?" disabled":"")+'>+</button></div>'+(qty<REMAIN?'<button type="button" class="mk-btn" data-q="all">จ่ายทั้งหมด '+REMAIN+'</button>':'<span>จ่ายครบส่วนที่เหลือ</span>')+'</div>')
+     +'<div class="nxpw-g2">'+f("บริษัท / ลูกค้าที่รับ",inp("","เช่น สำนักงานสลากกินแบ่งรัฐบาล"),true)+f("ประเภทข้อมูลที่ส่ง (PDPA)",inp("","เช่น ผลตรวจสุขภาพประจำปี"))+'</div>'
+     +'<div class="nxpw-g2">'+f("ผู้ดำเนินการส่งมอบ",inp("ยศสุนทร ศรีสมศักดิ์"))+f("ผู้อนุมัติ",inp("","ค้นหาพนักงาน"))+'</div></section>'
+    +(more?'<section class="nxpw-sec">'+f("หมายเหตุ",'<textarea class="mk-in"></textarea>')+'</section>':'<button type="button" class="nxpw-more" data-more="1">'+PLUS+' เพิ่มหมายเหตุ</button>');
+ return close+'<div class="mk-hd"><h2 id="dt">จ่ายรายการ #2</h2><p>คำขอ PR-20261006-0002 · ผู้ขอ ยศสุนทร ศรีสมศักดิ์</p></div>'
+  +'<div class="nxqd-item"><div><b>'+ITEM.name+'</b><br><span>ขอ <i>'+ITEM.ask+'</i> · จ่ายแล้ว <i>'+ITEM.done+'</i> · เหลือ <i>'+REMAIN+'</i></span></div><div class="stk"><b>'+ITEM.stock+'</b><span>ชิ้นในคลัง</span></div></div>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>วิธีจ่าย</h3></div><div class="nxqd-opts" role="radiogroup" aria-label="วิธีจ่าย">'+MODES.map(([k,l,h])=>'<button type="button" class="nxqd-opt" role="radio" data-mode="'+k+'" aria-checked="'+(mode===k)+'"><b>'+l+(k==="con"?'<em>แนะนำ</em>':"")+'</b><small>'+h+'</small>'+(k==="emp"?'<small class="w">ของนี้ไม่ได้ตั้งค่าให้ออกเลขครุภัณฑ์</small>':"")+'</button>').join("")+'</div></section>'
+  +body
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>ตัดคลัง <b>'+q+' ชิ้น</b></span><span>คลังเหลือ <b>'+stockLeft+'</b></span><span>'+(left>0?'ค้างจ่ายอีก <b>'+left+'</b> · '+(stockLeft>0?"ของยังมี จ่ายต่อได้":'<span class="no">ของหมด จะขึ้นเป็นรอของเข้า</span>'):"<b>จ่ายครบ</b> รายการนี้ปิด")+'</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="issue">ยืนยันจ่าย '+q+' ชิ้น</button></div></div>';
+}
+function offStock(){
+ return close+'<div class="mk-hd"><h2 id="dt">จ่ายรายการ #3</h2><p>คำขอ PR-20261006-0002 · ผู้ขอ ยศสุนทร ศรีสมศักดิ์</p></div>'
+  +'<div class="nxqd-item"><div><b>เราเตอร์ 4G สำหรับออกหน่วย</b><br><span>ขอ <i>1</i> · จ่ายแล้ว <i>0</i> · เหลือ <i>1</i></span></div><div class="stk"><span>ผู้ขอพิมพ์ชื่อเอง<br>ยังไม่ได้อยู่ในคลัง</span></div></div>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>ของชิ้นนี้จะทำอย่างไร</h3></div><div class="nxqd-opts" style="--n:2"><button type="button" class="nxqd-opt" data-x="recv"><b>รับเข้าคลังก่อน</b><small>สร้างรายการคลังใหม่ แล้วกลับมาเลือกวิธีจ่าย — ของที่เก็บเป็นสต็อก</small></button><button type="button" class="nxqd-opt" data-off="direct" aria-pressed="'+(off==="direct")+'"><b>สร้างเป็นอุปกรณ์เลย</b><small>ออกเลขครุภัณฑ์ ผูกกับคำขอนี้ — ของซื้อตรง เช่น เราเตอร์</small></button></div></section>'
+  +(off==="direct"
+   ?'<section class="nxpw-sec"><div class="nxpw-g2">'+f("หมวดอุปกรณ์",sel(["13 · อุปกรณ์เครือข่าย","04 · อุปกรณ์เสริม"],"13 · อุปกรณ์เครือข่าย"),true)+f("เลขครุภัณฑ์",'<input class="mk-in" value="13021" style="font-family:var(--font-geist-mono),monospace">',true,"เติมเลขถัดไปของหมวดให้อัตโนมัติ")+'</div>'
+     +'<div class="nxqd-g3">'+f("ยี่ห้อ",inp())+f("รุ่น",inp())+f("S/N",inp())+'</div><div class="nxqd-g3">'+f("วันหมดประกัน",date())+f("ราคา",inp("","บาท"))+f("ผู้ขาย",inp("","พิมพ์เพื่อค้นหา"))+'</div>'
+     +f("ผู้ใช้งาน",inp("ยศสุนทร ศรีสมศักดิ์"),false,"เว้นว่างได้ — อุปกรณ์จะเป็นสถานะสำรอง")+'</section>'
+     +'<div class="nxpw-foot"><div class="nxpw-out"><span>สร้างอุปกรณ์ <b>13021</b></span><span>ผูกกับ <b>ยศสุนทร ศรีสมศักดิ์</b></span><span><b>จ่ายครบ</b> รายการนี้ปิด</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-off="none">ย้อนกลับ</button><button type="button" class="mk-btn pri" data-x="direct">สร้างอุปกรณ์และจ่าย</button></div></div>'
+   :'<div class="nxpw-foot"><div class="nxpw-out"><span>เลือกทางใดทางหนึ่งด้านบน</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ปิด</button></div></div>');
+}
+function item(){
+ const old=segs["รูปแบบการเบิก"]!=="เบิกใหม่";
+ return close+'<div class="mk-hd"><h2 id="dt">แก้รายการ #1</h2><p>แก้ได้จนกว่าจะจ่ายรายการนี้ · หน้าต่างเดียวกันใช้ตอน “เพิ่มรายการ”</p></div>'
+  +'<section class="nxpw-sec">'+f("อุปกรณ์",'<div class="nxqd-pick"><b>เมาส์ไร้สาย Signo WM-121</b><span>ในคลัง 5 ชิ้น</span><button type="button" class="nxpw-rm" data-x="unpick" aria-label="เปลี่ยนอุปกรณ์">'+X.replace("<svg",'<svg class="nxpw-ico"')+'</button></div>',true,"เลือกจากคลังเพื่อให้ระบบรู้ยอดและคำนวณของที่ต้องสั่งได้ · พิมพ์ชื่อเองก็ได้ถ้าไม่มีในคลัง")
+  +'<div class="nxpw-g2">'+f("จำนวน",inp("3"),true)+f("หมวดอุปกรณ์",sel(CATS,CATS[2]))+'</div>'
+  +f("รูปแบบการเบิก",seg(KINDS,segs["รูปแบบการเบิก"],"รูปแบบการเบิก"))
+  +(old?f("อุปกรณ์เดิมที่จะถูกแทน",inp("","ค้นหาจากรหัสหรือชื่อผู้ใช้"),false,"เว้นว่างได้ — เลือกตอนจ่ายได้"):"")+'</section>'
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>ผูกกับของในคลัง</span><span>ขอ <b>3</b> · มี <b>5</b> พอจ่าย</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="save">บันทึก</button></div></div>';
+}
+function head(){
+ return close+'<div class="mk-hd"><h2 id="dt">แก้ข้อมูลคำขอ PR-20261006-0002</h2><p>เลขที่ใบและลิงก์ติดตามของผู้ขอยังเหมือนเดิม</p></div>'
+  +'<section class="nxpw-sec">'+f("ชื่อผู้ขอ",inp("ยศสุนทร ศรีสมศักดิ์"),true)
+  +'<div class="nxpw-g2">'+f("แผนก",sel(DEPTS,DEPTS[1]))+f("เบอร์ติดต่อ",inp("","เว้นว่างได้"))+'</div>'
+  +'<div class="nxpw-g2">'+f("ต้องการภายใน",date("7 ต.ค. 2569"))+f("ความเร่งด่วน",seg(["ไม่เร่ง","ปกติ","เร่งด่วน"],segs["ความเร่งด่วน"],"ความเร่งด่วน"))+'</div>'
+  +f("เหตุผล / รายละเอียด",'<textarea class="mk-in">อุปกรณ์สำหรับพนักงานใหม่ 3 คน เริ่มงาน 8 ต.ค.</textarea>')+'</section>'
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>ทุกการแก้บันทึกในประวัติการแก้ไขของใบ</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="save">บันทึก</button></div></div>';
+}
+function create(){
+ const row=(n,pick,q,k,c,extra)=>'<div class="nxqd-row"><span class="no">'+n+'</span><div class="p">'+pick+'</div><div class="q"><input class="mk-in" value="'+q+'" inputmode="numeric" aria-label="จำนวนของรายการที่ '+n+'"></div><div class="k">'+sel(KINDS,k)+'</div><div class="c">'+sel(CATS,c)+'</div><button type="button" class="nxpw-rm x" data-x="rm" aria-label="ลบรายการที่ '+n+'">'+X.replace("<svg",'<svg class="nxpw-ico"')+'</button>'+(extra||"")+'</div>';
+ return close+'<div class="mk-hd"><h2 id="dt">สร้างคำขอเบิกอุปกรณ์</h2><p>IT คีย์คำขอแทนพนักงาน — ขอหลายอย่างในใบเดียวได้</p></div>'
+  +'<section class="nxpw-sec"><div class="nxpw-g2">'+f("ชื่อผู้ขอ",inp("ยศสุนทร ศรีสมศักดิ์"),true)+f("แผนก",sel(DEPTS,DEPTS[1]))+'</div></section>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>ของที่ขอ</h3><span><b>3</b> รายการ · <b>5</b> ชิ้น</span></div><div class="nxqd-rows">'
+  +'<div class="nxqd-rh" aria-hidden="true"><span>#</span><span>อุปกรณ์</span><span>จำนวน</span><span>รูปแบบ</span><span>หมวด</span><span></span></div>'
+  +row(1,'<div class="nxqd-pick"><b>เมาส์ไร้สาย Signo WM-121</b><span>มี 5</span><button type="button" class="nxpw-rm" data-x="unpick" aria-label="เปลี่ยนอุปกรณ์ของรายการที่ 1">'+X.replace("<svg",'<svg class="nxpw-ico"')+'</button></div>',3,KINDS[0],CATS[2])
+  +row(2,'<div class="nxqd-pick"><b>หัวแลน RJ45 CAT6</b><span class="out">ของหมด</span><button type="button" class="nxpw-rm" data-x="unpick" aria-label="เปลี่ยนอุปกรณ์ของรายการที่ 2">'+X.replace("<svg",'<svg class="nxpw-ico"')+'</button></div>',1,KINDS[0],CATS[3])
+  +row(3,'<input class="mk-in" value="จอมอนิเตอร์ 24 นิ้ว" aria-label="อุปกรณ์ของรายการที่ 3">',1,KINDS[1],CATS[0],'<div class="old"><input class="mk-in" placeholder="อุปกรณ์เดิมที่จะถูกแทน — ค้นหาจากรหัสหรือชื่อผู้ใช้ (เว้นว่างได้)" aria-label="อุปกรณ์เดิมของรายการที่ 3"></div>')
+  +'<button type="button" class="nxpw-more" data-x="addrow">'+PLUS+' เพิ่มรายการ</button></div></section>'
+  +'<section class="nxpw-sec"><div class="nxpw-g2">'+f("ความเร่งด่วน",seg(["ไม่เร่ง","ปกติ","เร่งด่วน"],segs["ความเร่งด่วน"],"ความเร่งด่วน"))+f("ต้องการภายใน",date())+'</div>'+f("เหตุผล / รายละเอียด",'<textarea class="mk-in" placeholder="เช่น ตัวเดิมเสีย"></textarea>')+'</section>'
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span><b>3</b> รายการ · <b>5</b> ชิ้น</span><span>ผูกคลัง <b>2</b> · พิมพ์ชื่อเอง <b>1</b></span><span class="no">ของหมด 1 รายการ</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="create">บันทึกคำขอ</button></div></div>';
+}
+const W={issue:680,off:680,item:560,head:560,create:900};
+function draw(){const el=$("dlg");el.style.maxWidth=W[dlg]+"px";el.innerHTML=({issue,off:offStock,item,head,create})[dlg]();for(const b of $("dsel").children)b.setAttribute("aria-pressed",String(b.dataset.dlg===dlg))}
+const XMSG={close:"หน้าจริง: ปิดหน้าต่าง (ถ้าแก้ค้างไว้จะถามก่อนทิ้ง)",issue:"หน้าจริง: ตัดคลังและบันทึกการจ่าย แล้วกลับไปที่ใบ ตัวเลขอัปเดตทันที",recv:"หน้าจริง: สร้างรายการคลังใหม่จากชื่อนี้ แล้วให้เลือกวิธีจ่าย",direct:"หน้าจริง: สร้างอุปกรณ์ ผูกผู้ใช้ และปิดรายการ",save:"หน้าจริง: บันทึก แล้วกลับไปที่ใบ",create:"หน้าจริง: สร้างคำขอ (ถ้ากรอกไม่ครบ ข้อความขึ้นใต้ช่องที่ผิด)",date:"หน้าจริง: เปิดปฏิทินตัวกลางของระบบ",unpick:"หน้าจริง: กลับเป็นช่องค้นหาอุปกรณ์ในคลัง (ตัวเดิม)",rm:"หน้าจริง: ลบรายการนี้ออกจากคำขอ",addrow:"หน้าจริง: เพิ่มแถวรายการใหม่ (สูงสุด 20)"};
+let tt;function toast(m){const el=$("toast");el.textContent=m;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3000)}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let el;
+ if(el=c("[data-dlg]")){dlg=el.dataset.dlg;more=false;draw();return}
+ if(el=c("[data-mode]")){mode=el.dataset.mode;more=false;draw();return}
+ if(el=c("[data-q]")){qty=el.dataset.q==="all"?REMAIN:Math.min(REMAIN,Math.max(1,qty+Number(el.dataset.q)));draw();return}
+ if(el=c("[data-more]")){more=true;draw();return}
+ if(el=c("[data-off]")){off=el.dataset.off==="direct"&&off!=="direct"?"direct":"none";draw();return}
+ if(el=c("[data-seg]")){segs[el.dataset.seg]=el.dataset.v;draw();return}
+ if(el=c("[data-x]")){e.preventDefault();toast(XMSG[el.dataset.x]);return}});
+function mode2(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode2(true));$("m-light").addEventListener("click",()=>mode2(false));
+const dt=R.getAttribute("data-theme");mode2(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+draw();
+</script>

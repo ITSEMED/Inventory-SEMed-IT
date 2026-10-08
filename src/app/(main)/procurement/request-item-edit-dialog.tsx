@@ -2,12 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { cn } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { ItemRowsEditor, type ProcItemDraft } from "./item-rows-editor";
+import { OldAssetPicker } from "@/components/procurement/old-asset-picker";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { REQUEST_KINDS, StockPickField, type ProcItemDraft } from "./item-rows-editor";
 import { validateItems } from "@/lib/procurement";
 import { updateRequestItem, addRequestItem } from "@/lib/actions/procurement-requests";
 import { sessionErrorToast } from "@/lib/session-error";
@@ -15,7 +21,7 @@ import { sessionErrorToast } from "@/lib/session-error";
 type Cat = { id: number; code: string; nameTh: string };
 type StockPick = PickItem & { canConvertToAsset: boolean };
 
-/** รายการที่แก้ได้ — ตรงกับสิ่งที่ ProcurementTicketBody มีอยู่แล้ว (row.items ตัวเต็ม) */
+/** รายการที่แก้ได้ — ตรงกับ row.items ตัวเต็มของ ProcurementTicketNx */
 export type EditableItem = {
   /** null = เพิ่มรายการใหม่เข้าใบเดิม (เรียก addRequestItem แทน updateRequestItem) */
   id: number | null; lineNo: number; itemDescription: string; quantity: number;
@@ -23,10 +29,20 @@ export type EditableItem = {
   requestKind: string; oldAssetId: number | null; oldAssetLabel: string | null;
 };
 
+const toDraft = (item: EditableItem): ProcItemDraft => ({
+  key: `edit-${item.id ?? "new"}`,
+  pick: { stockItemId: item.stockItemId, itemDescription: item.itemDescription },
+  quantity: String(item.quantity),
+  requestKind: (item.requestKind as ProcItemDraft["requestKind"]) ?? "new",
+  categoryId: item.categoryId != null ? String(item.categoryId) : "",
+  oldAsset: item.oldAssetId != null
+    ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, place: null, department: null, serialNo: null, needsDisposal: false }
+    : null,
+});
+
 /**
- * แก้รายการที่มีอยู่แล้วในคำขอ — เรียก updateRequestItem() (เดิมไม่มี UI เรียกเลย)
- * ใช้ <ItemRowsEditor> ตัวเดียวกับฟอร์มสร้างคำขอ (maxRows=1 ซ่อนปุ่ม "เพิ่มรายการ" อัตโนมัติ)
- * เพื่อไม่ให้ต้องคง markup ของแต่ละช่อง (StockItemPicker/OldAssetPicker/…) ไว้สองที่
+ * แก้รายการที่มีอยู่แล้วในคำขอ หรือเพิ่มรายการใหม่เข้าใบเดิม (item.id = null) — แบบ docs/mockups/procurement-forms-nx-minimal.html
+ * ช่องอุปกรณ์ใช้ StockPickField ตัวเดียวกับแถวของหน้าต่างสร้างคำขอ
  */
 export function RequestItemEditDialog({ item, requestId, stockPick, categories, onClose, onDone }: {
   item: EditableItem;
@@ -37,37 +53,24 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
   onDone: () => void;
 }) {
   const [pending, start] = useTransition();
-  const [draft, setDraft] = useState<ProcItemDraft>(() => ({
-    key: `edit-${item.id ?? "new"}`,
-    pick: { stockItemId: item.stockItemId, itemDescription: item.itemDescription },
-    quantity: String(item.quantity),
-    requestKind: (item.requestKind as ProcItemDraft["requestKind"]) ?? "new",
-    categoryId: item.categoryId != null ? String(item.categoryId) : "",
-    oldAsset: item.oldAssetId != null
-      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, place: null, department: null, serialNo: null, needsDisposal: false }
-      : null,
-  }));
+  const [initialDraft] = useState(() => toDraft(item));
+  const [draft, setDraft] = useState<ProcItemDraft>(initialDraft);
   const isNew = item.id == null;
   const [err, setErr] = useState<string | undefined>();
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const patch = (p: Partial<ProcItemDraft>) => { setDraft((d) => ({ ...d, ...p })); if (err) setErr(undefined); };
 
-  const initialDraft: ProcItemDraft = {
-    key: `edit-${item.id ?? "new"}`,
-    pick: { stockItemId: item.stockItemId, itemDescription: item.itemDescription },
-    quantity: String(item.quantity),
-    requestKind: (item.requestKind as ProcItemDraft["requestKind"]) ?? "new",
-    categoryId: item.categoryId != null ? String(item.categoryId) : "",
-    oldAsset: item.oldAssetId != null
-      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, place: null, department: null, serialNo: null, needsDisposal: false }
-      : null,
-  };
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialDraft);
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
   const applyOpen = (v: boolean) => { if (!v) onClose(); };
 
+  const picked = draft.pick.stockItemId != null ? stockPick.find((s) => s.id === draft.pick.stockItemId) : undefined;
+  const qtyNum = Number(draft.quantity) || 0;
+  const onHand = picked?.onHand ?? 0;
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const bad = validateItems([{ itemDescription: draft.pick.itemDescription, quantity: Number(draft.quantity) || 0 }]);
+    const bad = validateItems([{ itemDescription: draft.pick.itemDescription, quantity: qtyNum }]);
     if (bad) { setErr(bad); return; }
     setErr(undefined);
     start(async () => {
@@ -75,7 +78,7 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
         const payload = {
           itemDescription: draft.pick.itemDescription,
           stockItemId: draft.pick.stockItemId,
-          quantity: Number(draft.quantity) || 1,
+          quantity: qtyNum || 1,
           categoryId: draft.categoryId ? Number(draft.categoryId) : null,
           requestKind: draft.requestKind,
           oldAssetId: draft.requestKind !== "new" ? (draft.oldAsset?.id ?? null) : null,
@@ -91,30 +94,65 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[560px]")}>
         <DialogHeader>
           <DialogTitle>{isNew ? "เพิ่มรายการในคำขอ" : `แก้รายการ #${item.lineNo}`}</DialogTitle>
           <DialogDescription>
-            {isNew ? "เช่น ผู้ขอแจ้งเพิ่มภายหลัง — เลือกจากคลังเพื่อให้คำนวณยอดที่ต้องสั่งได้" : "แก้ได้จนกว่าจะจ่ายรายการนี้ — ผูกกับของในคลังได้ที่ช่องอุปกรณ์"}
+            {isNew ? "เช่น ผู้ขอแจ้งเพิ่มภายหลัง" : "แก้ได้จนกว่าจะจ่ายรายการนี้"}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="contents">
-          <ItemRowsEditor
-            value={[draft]}
-            onChange={([v]) => { setDraft(v); if (err) setErr(undefined); }}
-            stockItems={stockPick}
-            categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))}
-            showCategory
-            showOnHand
-            maxRows={1}
-          />
-          {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
+          <section className="nxpw-sec">
+            <Field label="อุปกรณ์" required error={err} hint="เลือกจากคลังเพื่อให้ระบบรู้ยอดและคำนวณของที่ต้องสั่งได้ · ไม่มีในคลังให้พิมพ์ชื่อแล้วกดยืนยัน">
+              <StockPickField value={draft.pick} stockItems={stockPick} showOnHand label="รายการนี้"
+                onChange={(v) => {
+                  const p = v.stockItemId != null ? stockPick.find((s) => s.id === v.stockItemId) : null;
+                  patch({ pick: v, categoryId: p?.categoryId != null ? String(p.categoryId) : draft.categoryId });
+                }} />
+            </Field>
+            <div className="nxpw-g2">
+              <Field label="จำนวน" required>
+                <Input value={draft.quantity} onChange={(e) => patch({ quantity: e.target.value })} inputMode="numeric" />
+              </Field>
+              <Field label="หมวดอุปกรณ์">
+                <Select value={draft.categoryId} onChange={(e) => patch({ categoryId: e.target.value })}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <Field label="รูปแบบการเบิก">
+              <div className="nxqd-seg" role="group" aria-label="รูปแบบการเบิก">
+                {REQUEST_KINDS.map((k) => (
+                  <button key={k.value} type="button" aria-pressed={draft.requestKind === k.value} onClick={() => patch({ requestKind: k.value })}>{k.label}</button>
+                ))}
+              </div>
+            </Field>
+            {draft.requestKind !== "new" && (
+              <Field label="อุปกรณ์เดิมที่จะถูกแทน" hint="เว้นว่างได้ — เลือกตอนจ่ายได้">
+                <OldAssetPicker value={draft.oldAsset} onChange={(v) => patch({ oldAsset: v })}
+                  dispositionLabel={draft.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} />
+              </Field>
+            )}
+          </section>
 
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
-          </DialogFooter>
+          <div className="nxpw-foot">
+            <div className="nxpw-out">
+              {picked ? (
+                <>
+                  <span>ผูกกับของในคลัง</span>
+                  <span>ขอ <b>{qtyNum.toLocaleString()}</b> · มี <b className={onHand >= qtyNum && onHand > 0 ? undefined : "no"}>{onHand.toLocaleString()}</b>{onHand >= qtyNum && onHand > 0 ? " พอจ่าย" : " ไม่พอ"}</span>
+                </>
+              ) : (
+                <span>{draft.pick.itemDescription.trim() ? "ไม่ผูกคลัง — ระบบไม่รู้ยอดของชิ้นนี้" : "ยังไม่ได้เลือกอุปกรณ์"}</span>
+              )}
+            </div>
+            <div className="nxpw-acts">
+              <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>{isNew ? "เพิ่มรายการ" : "บันทึก"}</Button>
+            </div>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

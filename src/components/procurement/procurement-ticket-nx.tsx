@@ -497,7 +497,7 @@ function toIssueItem(full: ProcItemRow, row: ProcRow): IssueItem {
     quantity: full.quantity, issuedQty: full.issuedQty,
     stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode,
     requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
-    requester: { employeeId: row.requesterEmployeeId, name: row.reporterName, departmentId: row.departmentId, departmentName: row.departmentName },
+    requester: { employeeId: row.requesterEmployeeId, name: row.reporterName, departmentId: row.departmentId, departmentName: row.departmentName }, requestNo: row.requestNo,
   };
 }
 

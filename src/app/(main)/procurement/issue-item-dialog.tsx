@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ChevronDown, PackagePlus, PackageCheck } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Minus, Plus } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -23,6 +23,9 @@ import { issueRequestItem, receiveItemToStock } from "@/lib/actions/procurement-
 import { nextAssetId } from "@/lib/actions/assets";
 import { ISSUE_MODE_TH, suggestIssueMode, type IssueMode } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -39,10 +42,15 @@ export type IssueItem = {
   /** ผู้ขอของใบนี้ — ตั้งเป็นผู้รับตั้งต้น (เคสส่วนใหญ่คนขอคือคนรับ) แก้ได้เสมอ
    *  เดิมเปิดมาว่างทุกครั้ง ต้องค้นชื่อซ้ำทั้งที่ใบบอกอยู่แล้วว่าใครขอ */
   requester?: { employeeId: number | null; name: string; departmentId: number | null; departmentName: string | null };
+  /** เลขที่คำขอ — แสดงที่หัวหน้าต่าง */
+  requestNo?: string;
 };
 
+/** ป้ายสั้นของวิธีจ่ายสำหรับการ์ดตัวเลือก (คำอธิบายเต็มอยู่ที่ ISSUE_MODE_TH) */
+const MODE_SHORT: Record<IssueMode, string> = { consumable: "ของสิ้นเปลือง", internal: "จ่ายให้พนักงาน", customer: "ส่งมอบให้ลูกค้า", direct_asset: "สร้างเป็นอุปกรณ์เลย" };
+
 // ของในคลัง จ่ายได้ 3 ทาง; ของนอกคลังใช้ 2 ทางเลือกแยก (รับเข้าคลัง / สร้างอุปกรณ์ตรง)
-const STOCK_MODES: IssueMode[] = ["internal", "customer", "consumable"];
+const STOCK_MODES: IssueMode[] = ["consumable", "internal", "customer"];
 
 export function IssueItemDialog({ item, stock, departments, sites, categories, vendorNames, onClose, onDone }: {
   item: IssueItem;
@@ -60,7 +68,6 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     return s === "direct_asset" ? "internal" : s; // clamp (direct จัดการแยกในสาขา !linked)
   }, [item.stockItemId, stock]);
   const [mode, setMode] = useState<IssueMode>(suggestion);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [pending, start] = useTransition();
 
   // ตั้งค่าตั้งต้นจากสิ่งที่ผู้ขอกรอกไว้: ทดแทนของเสีย/ของหาย + เครื่องเก่าที่ระบุมา
@@ -90,9 +97,10 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const [form, setForm] = useState<IssueFormValue>(initialForm);
   const [issueErrors, setIssueErrors] = useState<Record<string, string>>({});
   const issueSummaryRef = useRef<HTMLDivElement>(null);
-  const setMode2 = (m: IssueMode) => { setMode(m); setForm((f) => ({ ...f, mode: m === "customer" ? "customer" : "internal" })); setPickerOpen(false); };
+  const setMode2 = (m: IssueMode) => { setMode(m); setForm((f) => ({ ...f, mode: m === "customer" ? "customer" : "internal" })); };
 
   const [conNote, setConNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
   const [conReceiveQty, setConReceiveQty] = useState("");
 
   // ── จ่ายบางส่วน ──
@@ -232,151 +240,173 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     });
   };
 
+  // ── แถบล่าง: กดแล้วได้อะไร ──
+  const onHand = stock?.onHand ?? 0;
+  const receiveNum = Number(mode === "consumable" ? conReceiveQty : form.receiveQty) || 0;
+  const giveQty = oneAtATime ? Math.min(1, remaining) : qtyInvalid ? 0 : qtyNum;
+  const stockLeft = onHand + receiveNum - giveQty;
+  const leftAfter = remaining - giveQty;
+  const setQtyNum = (n: number) => setQty(String(Math.min(remaining, Math.max(1, n))));
+  const close = () => guardClose(false, (v) => !v && onClose());
+
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[680px]")}>
         <DialogHeader>
           <DialogTitle>จ่ายรายการ #{item.lineNo}</DialogTitle>
           <DialogDescription>
-            {item.itemDescription} × {item.quantity}
-            {/* จ่ายไปแล้วบางส่วน = ต้องเห็นตั้งแต่บรรทัดแรก ไม่งั้นจะจ่ายซ้ำจำนวนเดิม */}
-            {item.issuedQty > 0 && (
-              <span className="ml-1.5 font-medium text-warm">
-                · จ่ายแล้ว {item.issuedQty} · เหลืออีก {remaining}
-              </span>
-            )}
+            {[item.requestNo ? `คำขอ ${item.requestNo}` : null, item.requester?.name ? `ผู้ขอ ${item.requester.name}` : null].filter(Boolean).join(" · ") || "จ่ายของตามคำขอเบิก"}
           </DialogDescription>
         </DialogHeader>
 
+        {/* ป้ายของรายการ: จ่ายไปแล้วบางส่วนต้องเห็นตั้งแต่บรรทัดแรก ไม่งั้นจะจ่ายซ้ำจำนวนเดิม */}
+        <div className="nxqd-item">
+          <div>
+            <b>{item.itemDescription}</b><br />
+            <span>ขอ <i>{item.quantity.toLocaleString()}</i> · จ่ายแล้ว <i>{item.issuedQty.toLocaleString()}</i> · เหลือ <i>{remaining.toLocaleString()}</i></span>
+          </div>
+          {linked
+            ? <div className={onHand > 0 ? "stk" : "stk out"}><b>{onHand.toLocaleString()}</b><span>ชิ้นในคลัง</span></div>
+            : <div className="stk"><span>ผู้ขอพิมพ์ชื่อเอง<br />ยังไม่ได้อยู่ในคลัง</span></div>}
+        </div>
+
         {/* ── ของนอกคลัง: 2 ทางเลือก ── */}
         {!linked ? (
-          <div className="space-y-3">
-            <p className="rounded-lg border border-warm/30 bg-warm/[0.08] px-3 py-2 text-xs text-warm">
-              รายการนี้ยังไม่ได้อยู่ในคลัง (ผู้ขอพิมพ์ชื่อเอง) — เลือกวิธีดำเนินการ
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button type="button" onClick={receiveIntoStock} disabled={pending}
-                className="flex flex-col items-start gap-1 rounded-xl border border-border p-3 text-left transition-colors hover:border-primary/40 disabled:opacity-50">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><PackageCheck className="h-4 w-4" /> รับเข้าคลังก่อน</span>
-                <span className="text-2xs text-muted-foreground">สร้างรายการคลังใหม่ แล้วค่อยจ่าย (ของที่เก็บเป็นสต๊อก)</span>
-              </button>
-              <button type="button" onClick={() => setOffChoice(offChoice === "direct" ? "none" : "direct")} aria-pressed={offChoice === "direct"}
-                className={cn("flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
-                  offChoice === "direct" ? "border-primary/45 bg-primary/10" : "border-border hover:border-primary/40")}>
-                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><PackagePlus className="h-4 w-4" /> สร้างเป็นอุปกรณ์ตรง</span>
-                <span className="text-2xs text-muted-foreground">ออก Asset ID · ผูกคำขอ/PO อัตโนมัติ (ของซื้อตรง เช่น เราเตอร์)</span>
-              </button>
-            </div>
-
-            {offChoice === "direct" && (
-              <form onSubmit={submitDirect} className="contents">
-              <div className="grid gap-3 rounded-xl border border-border bg-muted/10 p-3">
-                <FormErrorSummary ref={directSummaryRef} errors={directErrors} idPrefix="fd-" />
-                {/* 8 ช่องนี้บีบ 2 คอลัมน์บนจอ 375px แล้วเหลือช่องละ ~150px — พิมพ์ S/N ยาว ๆ ไม่เห็นทั้งค่า */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="หมวดอุปกรณ์" required error={directErrors.catCode} id="fd-catCode">
-                    <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
-                      {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
-                    </Select>
-                  </Field>
-                  <Field label="Asset ID" required error={directErrors.assetId} id="fd-assetId" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
-                    <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" />
-                  </Field>
-                  <Field label="ยี่ห้อ"><Combobox value={brand} onChange={setBrand} options={[]} /></Field>
-                  <Field label="รุ่น"><Input value={series} onChange={(e) => setSeries(e.target.value)} /></Field>
-                  <Field label="S/N"><Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" /></Field>
-                  <Field label="วันหมดประกัน"><DatePicker value={warrantyEnd} onChange={setWarrantyEnd} /></Field>
-                  <Field label="ราคา"><Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></Field>
-                  <Field label="ผู้ขาย"><Combobox value={vendor} onChange={setVendor} options={vendorNames} /></Field>
-                </div>
-                <Field label="ผู้ใช้งาน (เว้นว่างได้ — อุปกรณ์จะเป็นสถานะสำรอง)">
-                  <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
-                </Field>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
-                  <Button type="submit" variant="primary" loading={pending}>สร้างอุปกรณ์ + ผูกคำขอ</Button>
-                </div>
+          <>
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>ของชิ้นนี้จะทำอย่างไร</h3></div>
+              <div className="nxqd-opts" style={{ "--n": 2 } as React.CSSProperties}>
+                <button type="button" className="nxqd-opt" onClick={receiveIntoStock} disabled={pending}>
+                  <b>รับเข้าคลังก่อน</b>
+                  <small>สร้างรายการคลังใหม่ แล้วกลับมาเลือกวิธีจ่าย — ของที่เก็บเป็นสต็อก</small>
+                </button>
+                <button type="button" className="nxqd-opt" aria-pressed={offChoice === "direct"} onClick={() => setOffChoice(offChoice === "direct" ? "none" : "direct")}>
+                  <b>สร้างเป็นอุปกรณ์เลย</b>
+                  <small>ออกเลขครุภัณฑ์ ผูกกับคำขอนี้ — ของซื้อตรง เช่น เราเตอร์</small>
+                </button>
               </div>
-              </form>
-            )}
+            </section>
 
-            {offChoice === "none" && (
-              <DialogFooter><Button variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ปิด</Button></DialogFooter>
+            {offChoice === "direct" ? (
+              <form onSubmit={submitDirect} className="contents">
+                <FormErrorSummary ref={directSummaryRef} errors={directErrors} idPrefix="fd-" />
+                <section className="nxpw-sec">
+                  <div className="nxpw-g2">
+                    <Field label="หมวดอุปกรณ์" required error={directErrors.catCode} id="fd-catCode">
+                      <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
+                        {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
+                      </Select>
+                    </Field>
+                    <Field label="Asset ID" required error={directErrors.assetId} id="fd-assetId" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
+                      <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" />
+                    </Field>
+                  </div>
+                  <div className="nxqd-g3">
+                    <Field label="ยี่ห้อ"><Combobox value={brand} onChange={setBrand} options={[]} /></Field>
+                    <Field label="รุ่น"><Input value={series} onChange={(e) => setSeries(e.target.value)} /></Field>
+                    <Field label="S/N"><Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" /></Field>
+                  </div>
+                  <div className="nxqd-g3">
+                    <Field label="วันหมดประกัน"><DatePicker value={warrantyEnd} onChange={setWarrantyEnd} /></Field>
+                    <Field label="ราคา"><Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></Field>
+                    <Field label="ผู้ขาย"><Combobox value={vendor} onChange={setVendor} options={vendorNames} /></Field>
+                  </div>
+                  <Field label="ผู้ใช้งาน" hint="เว้นว่างได้ — อุปกรณ์จะเป็นสถานะสำรอง">
+                    <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
+                  </Field>
+                </section>
+                <div className="nxpw-foot">
+                  <div className="nxpw-out">
+                    <span>สร้างอุปกรณ์ <b className={assetId.trim() ? undefined : "no"}>{assetId.trim() || "ยังไม่มีเลข"}</b></span>
+                    <span>{emp ? <>ผูกกับ <b>{emp.fullName}</b></> : "ไม่ผูกผู้ใช้ (สถานะสำรอง)"}</span>
+                    <span>{remaining > 1 ? <>ค้างจ่ายอีก <b>{remaining - 1}</b></> : <><b>จ่ายครบ</b> รายการนี้ปิด</>}</span>
+                  </div>
+                  <div className="nxpw-acts">
+                    <Button type="button" variant="outline" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
+                    <Button type="submit" variant="primary" loading={pending}>สร้างอุปกรณ์และจ่าย</Button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <div className="nxpw-foot">
+                <div className="nxpw-out"><span>เลือกทางใดทางหนึ่งด้านบน</span></div>
+                <div className="nxpw-acts"><Button type="button" variant="outline" onClick={close} disabled={pending}>ปิด</Button></div>
+              </div>
             )}
-          </div>
+          </>
         ) : (
-          /* ── ของในคลัง: 3 โหมดจ่าย ── */
+          /* ── ของในคลัง: 3 วิธีจ่าย เห็นพร้อมกัน ── */
           <form onSubmit={submitStock} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-3 py-2">
-              <span className="text-2xs text-muted-foreground">วิธีจ่าย</span>
-              <span className="min-w-0 truncate text-xs font-medium text-foreground">{ISSUE_MODE_TH[mode].label}</span>
-              <button type="button" onClick={() => setPickerOpen((v) => !v)} aria-expanded={pickerOpen}
-                className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-2xs font-medium text-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                เปลี่ยนวิธี <ChevronDown className={cn("h-3 w-3 transition-transform", pickerOpen && "rotate-180")} />
-              </button>
-            </div>
-
-            {pickerOpen && (
-              <div className="space-y-1.5" role="radiogroup" aria-label="วิธีจ่าย">
-                {STOCK_MODES.map((m) => {
-                  const suggested = m === suggestion;
-                  const reason = m === "internal" && stock && !stock.canConvertToAsset ? "ของนี้ไม่ได้ตั้งค่าให้ออก Asset ID" : null;
-                  return (
-                    <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode2(m)}
-                      className={cn("w-full rounded-xl border p-2.5 text-left transition-colors",
-                        mode === m ? "border-primary/45 bg-primary/10" : "border-border hover:border-primary/30",
-                        !suggested && mode !== m && "opacity-70")}>
-                      <p className="text-xs font-medium text-foreground">{ISSUE_MODE_TH[m].label}{suggested && <span className="ml-1.5 text-2xs text-primary">แนะนำ</span>}</p>
-                      <p className="text-2xs text-muted-foreground">{ISSUE_MODE_TH[m].hint}</p>
-                      {reason && <p className="mt-0.5 text-2xs text-warm">{reason}</p>}
-                    </button>
-                  );
-                })}
+            <section className="nxpw-sec">
+              <div className="nxpw-sh"><h3>วิธีจ่าย</h3></div>
+              <div className="nxqd-opts" role="radiogroup" aria-label="วิธีจ่าย">
+                {STOCK_MODES.map((m) => (
+                  <button key={m} type="button" className="nxqd-opt" role="radio" aria-checked={mode === m} onClick={() => setMode2(m)}>
+                    <b>{MODE_SHORT[m]}{m === suggestion && <em>แนะนำ</em>}</b>
+                    <small>{ISSUE_MODE_TH[m].hint}</small>
+                    {m === "internal" && stock && !stock.canConvertToAsset && <small className="w">ของนี้ไม่ได้ตั้งค่าให้ออกเลขครุภัณฑ์</small>}
+                  </button>
+                ))}
               </div>
-            )}
+            </section>
 
-            {/* ช่องจำนวน — หัวใจของการจ่ายบางส่วน วางไว้เหนือฟอร์มเพราะต้องตัดสินใจก่อนกรอกอย่างอื่น */}
+            {/* จำนวน — หัวใจของการจ่ายบางส่วน อยู่เหนือฟอร์มเพราะต้องตัดสินใจก่อนกรอกอย่างอื่น */}
             {remaining > 1 && !oneAtATime && (
-              <Field label={`จ่ายกี่ชิ้น (เหลือ ${remaining})`} error={issueErrors.qty} id="f-qty"
-                hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือค้างไว้จ่ายต่อ (ของในคลังหมดจะขึ้นเป็น "รอของเข้า")`}>
-                <Input
-                  value={qty}
-                  onChange={(e) => setQty(e.target.value)}
-                  inputMode="numeric"
-                  className="max-w-28"
-                />
+              <Field label="จ่ายกี่ชิ้น" error={issueErrors.qty} id="f-qty">
+                <div className="nxqd-qty">
+                  <div className="nxqd-step">
+                    <button type="button" aria-label="ลดจำนวน" disabled={qtyInvalid || qtyNum <= 1} onClick={() => setQtyNum(qtyNum - 1)}><Minus className="nxpw-ico mx-auto" aria-hidden /></button>
+                    <input id="f-qty" value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" aria-invalid={qtyInvalid || undefined} />
+                    <button type="button" aria-label="เพิ่มจำนวน" disabled={!qtyInvalid && qtyNum >= remaining} onClick={() => setQtyNum(qtyInvalid ? 1 : qtyNum + 1)}><Plus className="nxpw-ico mx-auto" aria-hidden /></button>
+                  </div>
+                  {qtyNum === remaining
+                    ? <span>จ่ายครบส่วนที่เหลือ</span>
+                    : <Button type="button" variant="outline" onClick={() => setQty(String(remaining))}>จ่ายทั้งหมด {remaining.toLocaleString()}</Button>}
+                </div>
               </Field>
             )}
             {oneAtATime && remaining > 1 && (
-              <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-2xs text-muted-foreground">
-                วิธีนี้ออกเลขครุภัณฑ์ให้เครื่องละใบ จึงจ่ายได้ครั้งละ 1 ชิ้น — กดจ่ายซ้ำอีก {remaining - 1} ครั้งจนครบ
-              </p>
+              <p className="nxqd-info">วิธีนี้ออกเลขครุภัณฑ์ให้เครื่องละใบ จึง<b>จ่ายครั้งละ 1 ชิ้น</b> — กดจ่ายซ้ำอีก {remaining - 1} ครั้งจนครบ</p>
             )}
 
             {(mode === "internal" || mode === "customer") && (
               <IssueStockForm value={form} onChange={setForm} departments={departments} sites={sites}
-                vendorNames={vendorNames} onHand={stock?.onHand ?? 0} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty
+                vendorNames={vendorNames} onHand={onHand} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty
                 errors={issueErrors} />
             )}
 
             {mode === "consumable" && (
-              <div className="grid gap-3">
-                <p className="text-xs text-muted-foreground">คงเหลือ {stock?.onHand ?? 0} ชิ้น · จะตัดสต๊อก {qtyInvalid ? "—" : qtyNum} ชิ้น</p>
-                {(stock?.onHand ?? 0) <= 0 && (
-                  <Field label="รับเข้าก่อนจ่าย (ชิ้น)">
-                    <Input value={conReceiveQty} onChange={(e) => setConReceiveQty(e.target.value)} inputMode="numeric" />
+              <>
+                {onHand <= 0 && (
+                  <Field label="รับเข้าก่อนจ่าย (ชิ้น)" hint="ของในคลังหมด — ใส่จำนวนที่เพิ่งได้รับมาเพื่อรับเข้าแล้วจ่ายในครั้งเดียว">
+                    <Input value={conReceiveQty} onChange={(e) => setConReceiveQty(e.target.value)} inputMode="numeric" className="max-w-40" />
                   </Field>
                 )}
-                <Field label="หมายเหตุ"><Textarea value={conNote} onChange={(e) => setConNote(e.target.value)} /></Field>
-              </div>
+                {noteOpen || conNote ? (
+                  <Field label="หมายเหตุ"><Textarea value={conNote} onChange={(e) => setConNote(e.target.value)} rows={2} autoFocus={noteOpen && !conNote} /></Field>
+                ) : (
+                  <button type="button" className="nxpw-more" onClick={() => setNoteOpen(true)}><Plus className="nxpw-ico" aria-hidden /> เพิ่มหมายเหตุ</button>
+                )}
+              </>
             )}
 
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" variant="primary" loading={pending}>ยืนยันจ่าย</Button>
-            </DialogFooter>
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span>ตัดคลัง <b className={giveQty > 0 ? undefined : "no"}>{giveQty > 0 ? `${giveQty.toLocaleString()} ชิ้น` : "จำนวนไม่ถูกต้อง"}</b></span>
+                <span>คลังเหลือ <b className={stockLeft >= 0 ? undefined : "no"}>{stockLeft.toLocaleString()}</b></span>
+                <span>
+                  {leftAfter > 0
+                    ? <>ค้างจ่ายอีก <b>{leftAfter.toLocaleString()}</b> · {stockLeft > 0 ? "ของยังมี จ่ายต่อได้" : <span className="no">ของหมด จะขึ้นเป็นรอของเข้า</span>}</>
+                    : <><b>จ่ายครบ</b> รายการนี้ปิด</>}
+                </span>
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={close} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>ยืนยันจ่าย{giveQty > 0 ? ` ${giveQty.toLocaleString()} ชิ้น` : ""}</Button>
+              </div>
+            </div>
           </form>
         )}
       </DialogContent>

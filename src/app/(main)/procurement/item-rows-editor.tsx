@@ -1,12 +1,12 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { StockItemPicker, type PickItem, type PickValue } from "@/components/procurement/stock-item-picker";
 import { OldAssetPicker, type OldAssetHit } from "@/components/procurement/old-asset-picker";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/procurement/nx-procurement-dialogs.css";
 
 export type ProcItemDraft = {
   key: string;
@@ -29,19 +29,60 @@ export const blankItemRow = (): ProcItemDraft => ({
 
 type Cat = { id: number; label: string };
 
-const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
+export const REQUEST_KINDS: { value: ProcItemDraft["requestKind"]; label: string }[] = [
+  { value: "new", label: "เบิกใหม่" },
+  { value: "replace_broken", label: "ทดแทนของเสีย" },
+  { value: "replace_lost", label: "ทดแทนของหาย" },
+];
 
+const PICKER_INPUT = "h-11 w-full rounded-xl border border-input bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
+
+/**
+ * ช่อง "อุปกรณ์" ของรายการในคำขอ — ของที่เลือกจากคลังแล้วแสดงเป็นป้ายพร้อมยอดคงเหลือ กด ✕ เพื่อกลับไปค้นหาใหม่
+ * ยังไม่ได้เลือก (หรือพิมพ์ชื่อเอง) = ช่องค้นหาตัวกลาง StockItemPicker
+ */
+export function StockPickField({ value, onChange, stockItems, showOnHand = false, disallowOutOfStock = false, label }: {
+  value: PickValue;
+  onChange: (v: PickValue) => void;
+  stockItems: PickItem[];
+  showOnHand?: boolean;
+  disallowOutOfStock?: boolean;
+  /** ชื่อของรายการสำหรับ aria-label ของปุ่มเปลี่ยน เช่น "รายการที่ 2" */
+  label: string;
+}) {
+  const picked = value.stockItemId != null ? stockItems.find((s) => s.id === value.stockItemId) : undefined;
+  if (!picked) {
+    return <StockItemPicker items={stockItems} value={value} onChange={onChange} showOnHand={showOnHand} disallowOutOfStock={disallowOutOfStock} inputClassName={PICKER_INPUT} />;
+  }
+  const onHand = picked.onHand ?? 0;
+  return (
+    <div className="nxqd-pick">
+      <b title={picked.name}>{picked.name}</b>
+      {showOnHand
+        ? <span className={onHand > 0 ? undefined : "out"}>{onHand > 0 ? `ในคลัง ${onHand.toLocaleString()}` : "ของหมด"}</span>
+        : <span className={picked.inStock ? undefined : "out"}>{picked.inStock ? "" : "ของหมด"}</span>}
+      <button type="button" className="nxpw-rm" aria-label={`เปลี่ยนอุปกรณ์ของ${label}`} onClick={() => onChange({ stockItemId: null, itemDescription: "", custom: false })}>
+        <X className="nxpw-ico" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * ของที่ขอในคำขอ แบบตาราง แถวละรายการ (หน้าต่างสร้างคำขอของฝั่ง IT) — แบบ docs/mockups/procurement-forms-nx-minimal.html
+ * ฟอร์มขอเบิกของพนักงานที่หน้าสาธารณะใช้ app/procurement-request/request-item-rows.tsx คนละไฟล์ (ใช้ ProcItemDraft / blankItemRow ชุดเดียวกัน)
+ */
 export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, disallowOutOfStock = false, maxRows = 20, employeeId = null }: {
   value: ProcItemDraft[];
   onChange: (v: ProcItemDraft[]) => void;
   stockItems: PickItem[];
   categories?: Cat[];
   showCategory?: boolean;
-  /** แสดงตัวค้นหาอุปกรณ์เดิม (ปิดในหน้า public เพื่อไม่ให้ค้น asset ได้) */
+  /** แสดงตัวค้นหาอุปกรณ์เดิม */
   showOldAsset?: boolean;
-  /** แสดงยอดคงเหลือจริงในรายการคลัง (เฉพาะฝั่ง IT — public โชว์แค่ "หมด") */
+  /** แสดงยอดคงเหลือจริงในรายการคลัง (เฉพาะฝั่ง IT) */
   showOnHand?: boolean;
-  /** ปิดไม่ให้กดเลือกของหมด (public form) — ฝั่ง IT ยังเลือกได้ตามเดิมเพื่อสั่งจัดหาล่วงหน้า */
+  /** ปิดไม่ให้กดเลือกของหมด — ฝั่ง IT ยังเลือกได้ตามเดิมเพื่อสั่งจัดหาล่วงหน้า */
   disallowOutOfStock?: boolean;
   maxRows?: number;
   /** พนักงานผู้ขอ (ถ้ารู้แล้ว) — ส่งต่อให้ OldAssetPicker เสนออุปกรณ์ที่ถือครองอยู่เป็นตัวเลือกหลัก */
@@ -52,64 +93,50 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
   const add = () => onChange([...value, blankItemRow()]);
 
   return (
-    <div className="space-y-2.5">
+    <div className={showCategory ? "nxqd-rows" : "nxqd-rows nocat"}>
+      <div className="nxqd-rh" aria-hidden="true">
+        <span>#</span><span>อุปกรณ์</span><span>จำนวน</span><span>รูปแบบ</span>{showCategory && <span>หมวด</span>}<span />
+      </div>
       {value.map((row, i) => (
-        <div key={row.key} className="space-y-2 rounded-xl border border-border bg-muted/10 p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-2xs font-medium text-muted-foreground">รายการที่ {i + 1}</span>
-            <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`} className="h-11 w-11 sm:h-7 sm:w-7"
-              disabled={value.length === 1} onClick={() => remove(i)}><Trash2 className="h-3.5 w-3.5" /></Button>
+        <div key={row.key} className="nxqd-row">
+          <span className="no">{i + 1}</span>
+          <div className="p">
+            <StockPickField value={row.pick} stockItems={stockItems} showOnHand={showOnHand} disallowOutOfStock={disallowOutOfStock} label={`รายการที่ ${i + 1}`}
+              onChange={(v) => {
+                const picked = v.stockItemId != null ? stockItems.find((s) => s.id === v.stockItemId) : null;
+                patch(i, { pick: v, categoryId: picked?.categoryId != null ? String(picked.categoryId) : row.categoryId });
+              }} />
           </div>
-
-          {/* อุปกรณ์ — เต็มความกว้าง */}
-          <StockItemPicker items={stockItems} value={row.pick}
-            onChange={(v) => {
-              const picked = v.stockItemId != null ? stockItems.find((s) => s.id === v.stockItemId) : null;
-              patch(i, { pick: v, categoryId: picked?.categoryId != null ? String(picked.categoryId) : row.categoryId });
-            }}
-            showOnHand={showOnHand} disallowOutOfStock={disallowOutOfStock} inputClassName={PICKER_INPUT} />
-
-          {/* จำนวน / ประเภท / หมวด */}
-          <div className={cn("grid gap-2", showCategory ? "grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[5rem_minmax(0,1fr)]")}>
-            <label className="space-y-0.5">
-              <span className="block text-2xs text-muted-foreground">จำนวน</span>
-              <Input value={row.quantity} onChange={(e) => patch(i, { quantity: e.target.value })} inputMode="numeric" className="h-9" />
-            </label>
-            <label className="space-y-0.5">
-              <span className="block text-2xs text-muted-foreground">ประเภท</span>
-              <Select value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })} className="h-9">
-                <option value="new">เบิกใหม่</option>
-                <option value="replace_broken">ทดแทนของเสีย</option>
-                <option value="replace_lost">ทดแทนของหาย</option>
+          <div className="q">
+            <Input value={row.quantity} onChange={(e) => patch(i, { quantity: e.target.value })} inputMode="numeric" placeholder="จำนวน" aria-label={`จำนวนของรายการที่ ${i + 1}`} />
+          </div>
+          <div className="k">
+            <Select value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })} aria-label={`รูปแบบการเบิกของรายการที่ ${i + 1}`}>
+              {REQUEST_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+            </Select>
+          </div>
+          {showCategory && (
+            <div className="c">
+              <Select value={row.categoryId} onChange={(e) => patch(i, { categoryId: e.target.value })} aria-label={`หมวดอุปกรณ์ของรายการที่ ${i + 1}`}>
+                <option value="">— ไม่ระบุหมวด —</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </Select>
-            </label>
-            {showCategory && (
-              <label className="space-y-0.5">
-                <span className="block text-2xs text-muted-foreground">หมวดอุปกรณ์</span>
-                <Select value={row.categoryId} onChange={(e) => patch(i, { categoryId: e.target.value })} className="h-9">
-                  <option value="">— ไม่ระบุ —</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </Select>
-              </label>
-            )}
-          </div>
-
+            </div>
+          )}
+          <button type="button" className="nxpw-rm x" aria-label={`ลบรายการที่ ${i + 1}`} disabled={value.length === 1} onClick={() => remove(i)}>
+            <X className="nxpw-ico" aria-hidden />
+          </button>
           {showOldAsset && row.requestKind !== "new" && (
-            <label className="space-y-0.5">
-              <span className="block text-2xs text-muted-foreground">อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — IT เลือกตอนจ่ายได้)</span>
+            <div className="old">
+              <small>อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — เลือกตอนจ่ายได้)</small>
               <OldAssetPicker value={row.oldAsset} onChange={(v) => patch(i, { oldAsset: v })}
                 dispositionLabel={row.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} employeeId={employeeId} />
-            </label>
+            </div>
           )}
         </div>
       ))}
-
-      {/* ปุ่มนี้ whitespace-normal: ข้อความยาวกว่ากล่องในหน้าต่างบนจอ 360px (ปุ่มดีฟอลต์ nowrap) ทำหน้าต่างเลื่อนซ้ายขวาได้ */}
-      {/* ฟอร์มแก้ไขรายการเดียว (maxRows=1) ไม่ต้องมีปุ่มนี้ — ไม่มีทางกดได้อยู่แล้วและทำให้ดูรกเปล่าๆ */}
-      {maxRows > 1 && (
-        <Button type="button" variant="ghost" onClick={add} disabled={value.length >= maxRows} className="h-auto min-h-11 gap-1.5 whitespace-normal text-left sm:min-h-0">
-          <Plus className="h-4 w-4 shrink-0" /> เพิ่มรายการ (ขอหลายอย่างในใบเดียวได้)
-        </Button>
+      {maxRows > 1 && value.length < maxRows && (
+        <button type="button" className="nxpw-more" onClick={add}><Plus className="nxpw-ico" aria-hidden /> เพิ่มรายการ</button>
       )}
     </div>
   );

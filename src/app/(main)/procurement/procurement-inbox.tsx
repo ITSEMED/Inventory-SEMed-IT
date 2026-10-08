@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
 import { Plus, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -185,6 +185,12 @@ export function ProcurementInbox({
   }
 
   const ticketId = dialog?.type === "ticket" ? dialog.id : null;
+  // สรุปของหน้าต่างสร้างคำขอ — นับเฉพาะแถวที่ระบุอุปกรณ์แล้ว
+  const cFilled = cItems.filter((r) => r.pick.itemDescription.trim() !== "");
+  const cQty = cFilled.reduce((n, r) => n + (Number(r.quantity) || 0), 0);
+  const cLinked = cFilled.filter((r) => r.pick.stockItemId != null);
+  const cOut = cLinked.filter((r) => (onHandById.get(r.pick.stockItemId!) ?? 0) <= 0).length;
+
   const trow = ticketId != null ? optimisticRows.find((r) => r.id === ticketId) ?? null : null;
 
   const onDropCard = (id: number, col: ProcColumnKey) => {
@@ -296,48 +302,52 @@ export function ProcurementInbox({
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
       <Dialog open={dialog?.type === "create"} onOpenChange={(o) => { if (!pending) guardCloseCreate(o, setCreateOpen); }}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[900px]")}>
           <DialogHeader>
             <DialogTitle>สร้างคำขอเบิกอุปกรณ์</DialogTitle>
             <DialogDescription>IT คีย์คำขอแทนพนักงาน — ขอหลายอย่างในใบเดียวได้</DialogDescription>
           </DialogHeader>
           <form onSubmit={submitCreate} className="contents">
-          <div className="grid max-h-[70dvh] gap-3 overflow-y-auto pr-1">
             <FormErrorSummary ref={cSummaryRef} errors={cErr} />
-            <div className="grid grid-cols-2 gap-3">
+            <section className="nxpw-sec"><div className="nxpw-g2">
               <Field label="ชื่อผู้ขอ" required error={cErr.emp} id="f-emp">
                 <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (cErr.emp) setCErr((p) => ({ ...p, emp: undefined })); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />
               </Field>
-              <Field label="แผนก" error={cErr.dept}>
+              <Field label="แผนก" required error={cErr.dept}>
                 <Select value={cDept} onChange={(e) => { setCDept(e.target.value); if (cErr.dept) setCErr((p) => ({ ...p, dept: undefined })); }}>
                   <option value="">— เลือกแผนก —</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </Select>
               </Field>
-            </div>
-            <div id="f-items">
+            </div></section>
+            <section className="nxpw-sec" id="f-items">
+              <div className="nxpw-sh"><h3>ของที่ขอ</h3><span><b>{cFilled.length}</b> รายการ · <b>{cQty.toLocaleString()}</b> ชิ้น</span></div>
               <ItemRowsEditor value={cItems} onChange={(v) => { setCItems(v); if (cErr.items) setCErr((p) => ({ ...p, items: undefined })); }} stockItems={stockPick}
                 categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} employeeId={cEmp?.id ?? null} />
-              {cErr.items && <p role="alert" className="mt-1 text-xs text-destructive">{cErr.items}</p>}
+              {cErr.items && <p role="alert" className="nxqd-err">{cErr.items}</p>}
+            </section>
+            <section className="nxpw-sec">
+              <div className="nxpw-g2">
+                <Field label="ความเร่งด่วน">
+                  <div className="nxqd-seg" role="group" aria-label="ความเร่งด่วน">
+                    {(["low", "medium", "high"] as const).map((p) => <button key={p} type="button" aria-pressed={cPriority === p} onClick={() => setCPriority(p)}>{PRIORITY_TH[p]}</button>)}
+                  </div>
+                </Field>
+                <Field label="ต้องการภายใน"><DatePicker value={cNeededBy} onChange={setCNeededBy} placeholder="วันที่" /></Field>
+              </div>
+              <Field label="เหตุผล / รายละเอียด"><Textarea value={cReason} onChange={(e) => setCReason(e.target.value)} placeholder="เช่น ตัวเดิมเสีย" /></Field>
+            </section>
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                <span><b>{cFilled.length}</b> รายการ · <b>{cQty.toLocaleString()}</b> ชิ้น</span>
+                {cFilled.length > 0 && <span>ผูกคลัง <b>{cLinked.length}</b> · พิมพ์ชื่อเอง <b>{cFilled.length - cLinked.length}</b></span>}
+                {cOut > 0 && <span className="no">ของหมด {cOut} รายการ</span>}
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => guardCloseCreate(false, setCreateOpen)} disabled={pending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={pending}>บันทึกคำขอ</Button>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="ความเร่งด่วน">
-                <Select value={cPriority} onChange={(e) => setCPriority(e.target.value as RequestPriority)}>
-                  <option value="low">ไม่เร่ง</option>
-                  <option value="medium">ปกติ</option>
-                  <option value="high">เร่งด่วน</option>
-                </Select>
-              </Field>
-              <Field label="ต้องการภายใน"><DatePicker value={cNeededBy} onChange={setCNeededBy} placeholder="วันที่" /></Field>
-            </div>
-            <Field label="เหตุผล / รายละเอียด"><Textarea value={cReason} onChange={(e) => setCReason(e.target.value)} placeholder="เช่น ตัวเดิมเสีย" /></Field>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => guardCloseCreate(false, setCreateOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending}>
-              บันทึกคำขอ
-            </Button>
-          </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
