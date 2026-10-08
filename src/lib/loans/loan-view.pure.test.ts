@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   addDays, boardBar, boardDays, countLoans, dayDiff, deviceState, elapsedPct, loanDays, loanGroup,
   matchesLoanFilter, shortDate, shortRange, sortQueue, BOARD_DAYS, type LoanSpan,
-  agendaEvents, busyDays, coversDay, lateDays, monthDays, occupiedEnd, spanBar,
+  agendaEvents, busyDays, coversDay, lateDays, mondayOf, monthDays, occupiedEnd, rangeDays, spanBar,
 } from "./loan-view.pure";
 
 const TODAY = "2026-10-08";
@@ -158,6 +158,20 @@ describe("ปฏิทินทั้งเดือน", () => {
       { status: "requested", start: "2026-10-30", end: "2026-11-02" },
     ], "2026-10-01", 31, TODAY);
     assert.equal(n, 5);
+  });
+});
+
+describe("มุมมองรายสัปดาห์", () => {
+  it("สัปดาห์เริ่มวันจันทร์ (วันอาทิตย์อยู่ท้ายสัปดาห์)", () => {
+    assert.equal(mondayOf("2026-10-08"), "2026-10-05");
+    assert.equal(mondayOf("2026-10-05"), "2026-10-05");
+    assert.equal(mondayOf("2026-10-11"), "2026-10-05");
+    assert.equal(mondayOf("2026-11-01"), "2026-10-26");
+  });
+  it("7 วันต่อเนื่องข้ามเดือนได้", () => {
+    const w = rangeDays("2026-10-26", 7, TODAY);
+    assert.deepEqual(w.map((d) => d.day), [26, 27, 28, 29, 30, 31, 1]);
+    part(w[6], { iso: "2026-11-01", dow: "อา", isSunday: true });
   });
 });
 

@@ -23,7 +23,7 @@ export type LoanReportRow = {
   end: string;
 };
 export type LoanRank = { name: string; count: number };
-export type LoanMonth = { key: string; label: string; count: number };
+export type LoanMonth = { key: string; label: string; count: number; returned: number; cancelled: number };
 
 type Filter = "all" | "ret" | "out" | "late" | "can";
 const PER_PAGE = 25;
@@ -55,9 +55,21 @@ export function LoanReportNxView({ toolbar, periodLabel, rangeLabel, generatedAt
   const monthMax = Math.max(1, ...months.map((m) => m.count));
   const pick = (f: Filter) => { setFilter((cur) => (cur === f || f === "all" ? "all" : f)); setPage(1); };
 
-  const cell = (f: Filter, label: string, value: number, note: string, crit = false) => (
+  /** เส้นแนวโน้ม 12 เดือนล่าสุด (ไม่ผูกกับช่วงที่เลือก) — จุดท้ายคือเดือนนี้ */
+  const spark = (series: number[], what: string) => {
+    const max = Math.max(1, ...series), W = 84, H = 30, step = W / Math.max(1, series.length - 1);
+    const pts = series.map((v, i) => [i * step, H - 2 - (v / max) * (H - 4)] as const);
+    const lastPt = pts[pts.length - 1];
+    return (
+      <svg className="nxln-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`แนวโน้ม${what} 12 เดือน: ${months.map((m, i) => `${m.label} ${series[i]}`).join(", ")}`}>
+        <polyline points={pts.map((p) => p.join(",")).join(" ")} />
+        <circle cx={lastPt[0]} cy={lastPt[1]} r="2.4" />
+      </svg>
+    );
+  };
+  const cell = (f: Filter, label: string, value: number, note: string, crit = false, trend?: ReactNode) => (
     <button type="button" className={`nxln-st${crit && value ? " crit on" : ""}`} aria-pressed={f !== "all" && filter === f} onClick={() => pick(f)}>
-      <small>{label}</small><b>{value.toLocaleString()}</b><span>{note}</span>
+      <small>{label}</small><b>{value.toLocaleString()}</b><span>{note}</span>{trend}
     </button>
   );
   const rankCard = (title: string, list: LoanRank[], crit = false) => {
@@ -88,11 +100,11 @@ export function LoanReportNxView({ toolbar, periodLabel, rangeLabel, generatedAt
         <div className="nxr">{toolbar}</div>
 
         <section className="nxln-flow c5" aria-label="สรุป — กดเพื่อกรองรายการยืมด้านล่าง">
-          {cell("all", "การยืมทั้งหมด", n.all, "ในช่วงที่เลือก")}
-          {cell("ret", "คืนแล้ว", n.ret, n.all ? `${Math.round((n.ret / n.all) * 100)}% ของทั้งหมด` : "ไม่มีข้อมูล")}
+          {cell("all", "การยืมทั้งหมด", n.all, "ในช่วงที่เลือก", false, spark(months.map((m) => m.count), "การยืมทั้งหมด"))}
+          {cell("ret", "คืนแล้ว", n.ret, n.all ? `${Math.round((n.ret / n.all) * 100)}% ของทั้งหมด` : "ไม่มีข้อมูล", false, spark(months.map((m) => m.returned), "คืนแล้ว"))}
           {cell("out", "กำลังยืม", n.out, "สถานะ ณ ตอนนี้")}
           {cell("late", "เกินกำหนดคืน", n.late, n.late ? "ยังถือเครื่องอยู่" : "ไม่มีของค้าง", true)}
-          {cell("can", "ยกเลิก", n.can, "ไม่ได้ดำเนินการต่อ")}
+          {cell("can", "ยกเลิก", n.can, "ไม่ได้ดำเนินการต่อ", false, spark(months.map((m) => m.cancelled), "ยกเลิก"))}
         </section>
 
         <section className="nxln-box" aria-label="การยืมรายเดือน">

@@ -174,7 +174,7 @@
 /* ── ส่วนที่ใช้ร่วมกันของ 3 หน้า ── */
 .nxln-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
 .nxln-tools > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nxln-nav b { min-width: 132px; text-align: center; font-size: 16px; font-weight: 500; }
+.nxln-nav b { min-width: var(--navw, 132px); text-align: center; font-size: 16px; font-weight: 500; }
 .nxln-lbl { font-size: 13.5px; color: var(--nx-muted); }
 .nxln-box { border: 1px solid var(--nx-line); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-1); min-width: 0; }
 .nxln-flow.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -239,3 +239,21 @@ a.nxln-bk:hover { filter: brightness(1.25); }
 .nxln-tools .nx-seg button, .nxln-head .nx-seg button { min-height: 44px; }
 .nxln-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-decoration: none; }
 .nxln-back:hover { color: var(--nx-text); }
+
+/* ── ของเดิมที่ผู้ใช้ขอคืน (2569-10-08): มุมมองรายสัปดาห์ · เรียงตามหัวคอลัมน์ + ซ่อนคอลัมน์ · เส้นแนวโน้มในการ์ดสรุป ── */
+/* ปฏิทิน: มุมมองรายสัปดาห์ — แถวเดียวกับ "ตามเครื่อง" แต่ 7 ช่อง แท่งสูงขึ้นและมีชื่อเครื่องผู้ยืมเต็ม */
+.nxln-month.wk .nxln-track { height: 44px; }
+.nxln-month.wk .nxln-bk { top: 6px; bottom: 6px; line-height: 30px; padding: 0 10px; }
+.nxln-month.wk .nxln-days span { font-size: 13.5px; }
+@container (max-width: 700px) { .nxln-month.wk .nxln-days span > span { display: block; } .nxln-month.wk .nxln-days span:not(:nth-child(7n + 1)):not(.now) { visibility: visible; } }
+/* ประวัติ: หัวคอลัมน์กดเรียงได้ · จำนวนคอลัมน์มาจาก --cols (ซ่อนคอลัมน์ได้) — จอแคบใช้กฎเดิมที่ระบุคอลัมน์ตรง ๆ */
+@container (min-width: 1001px) { .nxln-q.cols .nxln-hrow { grid-template-columns: var(--cols); } }
+.nxln-hrow.hd { padding-block: 0; }
+.nxln-th { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--nx-muted); text-align: left; }
+.nxln-th:hover, .nxln-th[aria-pressed="true"] { color: var(--nx-text); }
+.nxln-th svg { width: 14px; height: 14px; opacity: .8; }
+/* รายงาน: เส้นแนวโน้ม 12 เดือนในช่องสรุป */
+.nxln-st .nxln-spark { position: absolute; right: 14px; bottom: 14px; width: 84px; height: 30px; overflow: visible; fill: none; stroke: var(--nx-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.nxln-st .nxln-spark circle { fill: var(--nx-text); stroke: none; }
+@container (max-width: 1100px) { .nxln-st .nxln-spark { width: 56px; } }
+@container (max-width: 860px) { .nxln-st .nxln-spark { width: 72px; right: 12px; bottom: 12px; } }

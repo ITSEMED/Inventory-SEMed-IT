@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import {
-  agendaEvents, barKind, busyDays, coversDay, monthDays, shortDate, shortRange, spanBar, TH_MONTHS_FULL,
+  addDays, agendaEvents, barKind, busyDays, coversDay, mondayOf, monthDays, rangeDays, shortDate, shortRange, spanBar, TH_MONTHS_FULL,
   type AnyLoanStatus, type BoardBarKind, type OpenLoanStatus,
 } from "@/lib/loans/loan-view.pure";
 import type { LoanDeviceRow } from "@/lib/loans/loanable-options";
@@ -29,7 +29,7 @@ export type CalendarLoan = {
   returnedAt: string | null;
 };
 
-type View = "dev" | "grid" | "day";
+type View = "dev" | "week" | "grid" | "day";
 const KIND_LABEL: Record<BoardBarKind, string> = { out: "กำลังยืม", late: "เกินกำหนดคืน", ok: "อนุมัติแล้ว รอมารับ", req: "รออนุมัติ", done: "คืนแล้ว" };
 const DOW = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const firstName = (full: string) => full.split(" ")[0];
@@ -49,12 +49,25 @@ export function LoanCalendarNxView({ loans, devices, today, firstMonth, lastMont
 }) {
   const [ym, setYm] = useState(today.slice(0, 7));
   const [view, setView] = useState<View>("dev");
+  const [weekStart, setWeekStart] = useState(mondayOf(today));
   const [createKey, setCreateKey] = useState<number | null>(null);
 
   const year = Number(ym.slice(0, 4)), month0 = Number(ym.slice(5, 7)) - 1;
-  const days = useMemo(() => monthDays(year, month0, today), [year, month0, today]);
+  const isWeek = view === "week";
+  // มุมมองรายสัปดาห์ใช้ช่วง 7 วันของ weekStart · มุมมองอื่นใช้ทั้งเดือนของ ym — ตัวแปร days/first/last/n เป็นของช่วงที่กำลังดู
+  const days = useMemo(() => (isWeek ? rangeDays(weekStart, 7, today) : monthDays(year, month0, today)), [isWeek, weekStart, year, month0, today]);
   const first = days[0].iso, last = days[days.length - 1].iso, n = days.length;
-  const shift = (d: number) => { const x = new Date(Date.UTC(year, month0 + d, 1)); setYm(x.toISOString().slice(0, 7)); };
+  const windowFirst = `${firstMonth}-01`, windowLast = addDays(`${new Date(Date.UTC(Number(lastMonth.slice(0, 4)), Number(lastMonth.slice(5, 7)), 1)).toISOString().slice(0, 7)}-01`, -1);
+  const shift = (d: number) => {
+    if (isWeek) { const w = addDays(weekStart, d * 7); setWeekStart(w); setYm(w.slice(0, 7)); return; }
+    const x = new Date(Date.UTC(year, month0 + d, 1)).toISOString().slice(0, 7);
+    setYm(x); setWeekStart(mondayOf(x === today.slice(0, 7) ? today : `${x}-01`));
+  };
+  const goToday = () => { setYm(today.slice(0, 7)); setWeekStart(mondayOf(today)); };
+  const prevOff = isWeek ? addDays(weekStart, -1) < windowFirst : ym <= firstMonth;
+  const nextOff = isWeek ? addDays(weekStart, 7) > windowLast : ym >= lastMonth;
+  const atToday = isWeek ? weekStart === mondayOf(today) : ym === today.slice(0, 7);
+  const periodLabel = isWeek ? `${shortRange(first, last)} ${Number(last.slice(0, 4)) + 543}` : `${TH_MONTHS_FULL[month0]} ${year + 543}`;
 
   const inMonth = useMemo(() => loans.filter((l) => spanBar(l, today, first, n)), [loans, today, first, n]);
   const events = useMemo(
@@ -97,21 +110,21 @@ export function LoanCalendarNxView({ loans, devices, today, firstMonth, lastMont
         </header>
 
         <div className="nxln-tools">
-          <div className="nxln-nav">
-            <button type="button" className="nxln-btn ic" aria-label="เดือนก่อน" disabled={ym <= firstMonth} onClick={() => shift(-1)}><ChevronLeft aria-hidden="true" /></button>
-            <b aria-live="polite">{TH_MONTHS_FULL[month0]} {year + 543}</b>
-            <button type="button" className="nxln-btn ic" aria-label="เดือนถัดไป" disabled={ym >= lastMonth} onClick={() => shift(1)}><ChevronRight aria-hidden="true" /></button>
-            <button type="button" className="nxln-btn sm" disabled={ym === today.slice(0, 7)} onClick={() => setYm(today.slice(0, 7))}>วันนี้</button>
+          <div className="nxln-nav" style={isWeek ? ({ "--navw": "190px" } as React.CSSProperties) : undefined}>
+            <button type="button" className="nxln-btn ic" aria-label={isWeek ? "สัปดาห์ก่อน" : "เดือนก่อน"} disabled={prevOff} onClick={() => shift(-1)}><ChevronLeft aria-hidden="true" /></button>
+            <b aria-live="polite">{periodLabel}</b>
+            <button type="button" className="nxln-btn ic" aria-label={isWeek ? "สัปดาห์ถัดไป" : "เดือนถัดไป"} disabled={nextOff} onClick={() => shift(1)}><ChevronRight aria-hidden="true" /></button>
+            <button type="button" className="nxln-btn sm" disabled={atToday} onClick={goToday}>วันนี้</button>
           </div>
           <div className="nx-seg" role="group" aria-label="มุมมอง">
-            {([["dev", "ตามเครื่อง"], ["grid", "ตารางเดือน"], ["day", "รายวัน"]] as const).map(([k, label]) => (
+            {([["dev", "ตามเครื่อง"], ["week", "รายสัปดาห์"], ["grid", "ตารางเดือน"], ["day", "รายวัน"]] as const).map(([k, label]) => (
               <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>{label}</button>
             ))}
           </div>
         </div>
 
-        {view === "dev" && (
-          <section className="nxln-pool nxln-month" style={{ "--n": n } as React.CSSProperties} aria-label="ตารางจองทั้งเดือน">
+        {(view === "dev" || isWeek) && (
+          <section className={`nxln-pool nxln-month${isWeek ? " wk" : ""}`} style={{ "--n": n } as React.CSSProperties} aria-label={isWeek ? "ตารางจองรายสัปดาห์" : "ตารางจองทั้งเดือน"}>
             {devices.length === 0 ? (
               <div className="nxln-empty"><b>ยังไม่มีเครื่องที่เปิดให้ยืม</b>เปิดสวิตช์ “ให้ยืมได้” ที่หน้าของอุปกรณ์ แล้วเครื่องจะขึ้นที่นี่</div>
             ) : (
@@ -129,7 +142,7 @@ export function LoanCalendarNxView({ loans, devices, today, firstMonth, lastMont
                       <div className="nxln-bl">
                         <b><Link href={`/assets/item/${d.assetId}`}>{d.name}</Link></b>
                         <small>{d.sublabel}</small>
-                        <small>ถูกจอง {busyDays(mine, first, n, today)} จาก {n} วันของเดือนนี้</small>
+                        <small>ถูกจอง {busyDays(mine, first, n, today)} จาก {n} วันของ{isWeek ? "สัปดาห์นี้" : "เดือนนี้"}</small>
                       </div>
                       <div className="nxln-track">
                         {days.map((x) => <i key={x.iso} className={x.isToday ? "now" : undefined} />)}
@@ -138,7 +151,7 @@ export function LoanCalendarNxView({ loans, devices, today, firstMonth, lastMont
                           return bar && (
                             <Link key={l.id} href={`/loans/${l.loanNo}`} className={`nxln-bk ${bar.kind}`} style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }}
                               title={`${l.borrowerFullName} · ${shortRange(l.start, l.end)} · ${KIND_LABEL[bar.kind]}`} aria-label={`${l.loanNo} ${l.borrowerFullName} ${shortRange(l.start, l.end)} ${KIND_LABEL[bar.kind]}`}>
-                              {firstName(l.borrowerFullName)}
+                              {isWeek ? l.borrowerFullName : firstName(l.borrowerFullName)}
                             </Link>
                           );
                         })}

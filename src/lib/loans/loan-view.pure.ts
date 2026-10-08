@@ -169,6 +169,21 @@ export function monthDays(year: number, month0: number, today: string): BoardDay
   });
 }
 
+/** วันต่อเนื่อง n วันเริ่มที่ first — หัวตารางของมุมมองรายสัปดาห์ */
+export function rangeDays(first: string, n: number, today: string): BoardDay[] {
+  return Array.from({ length: n }, (_, k) => {
+    const iso = addDays(first, k);
+    const dow = new Date(toUtc(iso)).getUTCDay();
+    return { iso, dow: TH_DOW[dow], day: Number(iso.slice(8)), isToday: iso === today, isSunday: dow === 0 };
+  });
+}
+
+/** วันจันทร์ของสัปดาห์ที่มีวันนั้น (สัปดาห์เริ่มวันจันทร์ เหมือนช่วง "สัปดาห์นี้" ของรายงาน) */
+export function mondayOf(iso: string): string {
+  const dow = new Date(toUtc(iso)).getUTCDay();
+  return addDays(iso, -((dow + 6) % 7));
+}
+
 /** ใบนั้นกินวันนี้ไหม (ใช้กับช่องวันของตารางเดือน) */
 export function coversDay(l: BarLoan, iso: string, today: string): boolean {
   return l.status !== "cancelled" && l.start <= iso && occupiedEnd(l, today) >= iso;

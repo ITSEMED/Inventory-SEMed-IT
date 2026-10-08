@@ -37,7 +37,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
     }),
     prisma.assetLoan.findMany({
       where: loanReportWhere(trendWindow.from, trendWindow.to),
-      select: { createdAt: true },
+      select: { createdAt: true, status: true },
     }),
   ]);
 
@@ -68,10 +68,14 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   // การยืมรายเดือน 12 เดือนล่าสุด — bucket ตาม createdAt (วันที่ทำรายการ) เหมือน loanReportWhere ไม่ผูกกับช่วงที่เลือก
   const trendMonths = trailingMonthKeysTh(12);
   const monthIndex = new Map(trendMonths.map((m, i) => [m.key, i]));
-  const totalSeries = trendMonths.map(() => 0);
+  // "กำลังยืม"/"เกินกำหนดคืน" ไม่มีเส้นแนวโน้ม เพราะเป็นสถานะ ณ ปัจจุบัน ไม่ใช่เหตุการณ์รายเดือน
+  const totalSeries = trendMonths.map(() => 0), returnedSeries = trendMonths.map(() => 0), cancelledSeries = trendMonths.map(() => 0);
   for (const l of trendLoans) {
     const idx = monthIndex.get(monthKeyTh(l.createdAt).key);
-    if (idx !== undefined) totalSeries[idx]++;
+    if (idx === undefined) continue;
+    totalSeries[idx]++;
+    if (l.status === "returned") returnedSeries[idx]++;
+    if (l.status === "cancelled") cancelledSeries[idx]++;
   }
 
   const summary = [
@@ -135,7 +139,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
             toolbar={<NxReportToolbar basePath="/loans/report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="loan-report" />}
             periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
             rows={rows}
-            months={trendMonths.map((m, i) => ({ key: m.key, label: m.label, count: totalSeries[i] }))}
+            months={trendMonths.map((m, i) => ({ key: m.key, label: m.label, count: totalSeries[i], returned: returnedSeries[i], cancelled: cancelledSeries[i] }))}
             ranks={{ borrower: byBorrower, department: byDepartment, asset: byAsset, overdue: overdueByBorrower }}
           />
         </div>

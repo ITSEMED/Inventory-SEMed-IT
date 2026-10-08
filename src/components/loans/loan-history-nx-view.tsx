@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Download, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, Columns3, Download, Search } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { lateDays, loanDays, shortDate, shortRange } from "@/lib/loans/loan-view.pure";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { downloadCsv } from "@/lib/export/csv";
@@ -30,10 +31,38 @@ export type LoanHistoryNxRow = {
 };
 
 type Filter = "all" | "ret" | "month" | "late" | "bad" | "can";
-type Sort = "recent" | "who" | "device" | "late";
+type SortKey = "date" | "who" | "device" | "result" | "staff";
+type Sort = { key: SortKey; dir: 1 | -1 };
+/** คอลัมน์ของตาราง — คอลัมน์แรก (ผู้ยืม · เลขที่ใบ) ซ่อนไม่ได้ */
+const COLUMNS: { key: SortKey; label: string; width: string; hideable: boolean }[] = [
+  { key: "who", label: "ผู้ยืม · เลขที่ใบ", width: "minmax(0, 1.2fr)", hideable: false },
+  { key: "device", label: "อุปกรณ์", width: "minmax(0, 1fr)", hideable: true },
+  { key: "date", label: "ช่วงที่ยืม", width: "minmax(0, 190px)", hideable: true },
+  { key: "result", label: "ผลการคืน", width: "minmax(0, 170px)", hideable: true },
+  { key: "staff", label: "ผู้ส่งมอบ / ผู้รับคืน", width: "minmax(0, 1fr)", hideable: true },
+];
+const COLS_STORAGE_KEY = "loan-history-hidden-cols";
+/** ตัวเลือกเรียงสำเร็จรูป (ใช้บนจอแคบที่ไม่มีหัวคอลัมน์) */
+const SORT_PRESETS: { value: string; label: string; sort: Sort }[] = [
+  { value: "date:-1", label: "คืนล่าสุดก่อน", sort: { key: "date", dir: -1 } },
+  { value: "date:1", label: "คืนเก่าสุดก่อน", sort: { key: "date", dir: 1 } },
+  { value: "who:1", label: "ผู้ยืม ก–ฮ", sort: { key: "who", dir: 1 } },
+  { value: "device:1", label: "อุปกรณ์ ก–ฮ", sort: { key: "device", dir: 1 } },
+  { value: "result:-1", label: "คืนช้ามากก่อน", sort: { key: "result", dir: -1 } },
+  { value: "staff:1", label: "ผู้ส่งมอบ ก–ฮ", sort: { key: "staff", dir: 1 } },
+];
 const PER_PAGE = 25;
 const CONDITION: Record<NonNullable<LoanHistoryNxRow["condition"]>, string> = { good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด" };
 const FILTER_LABEL: Record<Exclude<Filter, "all">, string> = { ret: "คืนแล้ว", month: "คืนเดือนนี้", late: "คืนช้ากว่ากำหนด", bad: "มีตำหนิ / ชำรุด", can: "ยกเลิก" };
+
+function readHiddenColumns(): SortKey[] {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(COLS_STORAGE_KEY) ?? "[]") as unknown;
+    return Array.isArray(saved) ? saved.filter((k): k is SortKey => COLUMNS.some((c) => c.hideable && c.key === k)) : [];
+  } catch {
+    return []; // ไม่มีที่เก็บ / ข้อมูลเสีย — ใช้ค่าเริ่มต้น (แสดงทุกคอลัมน์)
+  }
+}
 
 const isBad = (r: LoanHistoryNxRow) => r.condition === "minor_flaw" || r.condition === "damaged";
 /** วันที่ใช้เรียงและกรองช่วง: วันรับคืนจริง ถ้าไม่มี (ยกเลิก/ไม่ได้บันทึก) ใช้กำหนดคืน */
@@ -59,7 +88,20 @@ export function LoanHistoryNxView({ rows, today, capped }: {
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [sort, setSort] = useState<Sort>("recent");
+  const [sort, setSort] = useState<Sort>({ key: "date", dir: -1 });
+  const [hidden, setHidden] = useState<SortKey[]>([]);
+  // อ่านคอลัมน์ที่ซ่อนไว้หลัง mount (อ่านตอน render แรกทำให้ HTML ฝั่ง server กับ client ไม่ตรงกัน)
+  useEffect(() => setHidden(readHiddenColumns()), []);
+  function toggleColumn(key: SortKey) {
+    setHidden((cur) => {
+      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+      try { window.localStorage.setItem(COLS_STORAGE_KEY, JSON.stringify(next)); } catch { /* ไม่มีที่เก็บ */ }
+      return next;
+    });
+  }
+  const visible = COLUMNS.filter((c) => !hidden.includes(c.key));
+  const show = (key: SortKey) => !hidden.includes(key);
+  const sortBy = (key: SortKey) => { setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 1 ? -1 : 1 } : { key, dir: key === "date" || key === "result" ? -1 : 1 })); setPage(1); };
   const [page, setPage] = useState(1);
 
   const monthStart = `${today.slice(0, 7)}-01`;
@@ -78,13 +120,15 @@ export function LoanHistoryNxView({ rows, today, capped }: {
     const list = rows.filter((r) => match(r, filter)
       && (!q || `${r.loanNo} ${r.assetId} ${r.deviceLabel} ${r.borrowerFullName} ${r.departmentName ?? ""}`.toLowerCase().includes(q))
       && (!from || closedOn(r) >= from) && (!to || closedOn(r) <= to));
-    const cmp: Record<Sort, (a: LoanHistoryNxRow, b: LoanHistoryNxRow) => number> = {
-      recent: (a, b) => closedOn(b).localeCompare(closedOn(a)) || b.id - a.id,
-      who: (a, b) => a.borrowerFullName.localeCompare(b.borrowerFullName, "th") || b.id - a.id,
-      device: (a, b) => a.deviceLabel.localeCompare(b.deviceLabel, "th") || b.id - a.id,
-      late: (a, b) => (lateDays(b) ?? -1) - (lateDays(a) ?? -1) || b.id - a.id,
+    // ทิศ 1 = น้อยไปมาก / ก–ฮ / เก่าก่อน
+    const cmp: Record<SortKey, (a: LoanHistoryNxRow, b: LoanHistoryNxRow) => number> = {
+      date: (a, b) => closedOn(a).localeCompare(closedOn(b)),
+      who: (a, b) => a.borrowerFullName.localeCompare(b.borrowerFullName, "th"),
+      device: (a, b) => a.deviceLabel.localeCompare(b.deviceLabel, "th"),
+      result: (a, b) => (lateDays(a) ?? -1) - (lateDays(b) ?? -1),
+      staff: (a, b) => (a.handoverByName ?? a.returnedByName ?? "").localeCompare(b.handoverByName ?? b.returnedByName ?? "", "th"),
     };
-    return list.sort(cmp[sort]);
+    return list.sort((a, b) => cmp[sort.key](a, b) * sort.dir || b.id - a.id);
     // match ใช้ monthStart ซึ่งมาจาก today — ใส่ today ใน deps แทนตัวฟังก์ชัน
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, query, from, to, sort, today]);
@@ -148,12 +192,22 @@ export function LoanHistoryNxView({ rows, today, capped }: {
             <input className="nxln-in" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="คืนตั้งแต่วันที่" />
             <span className="nxln-lbl">ถึง</span>
             <input className="nxln-in" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="คืนถึงวันที่" />
-            <select className="nxln-in" value={sort} onChange={(e) => { setSort(e.target.value as Sort); setPage(1); }} aria-label="เรียงตาม">
-              <option value="recent">เรียง: คืนล่าสุดก่อน</option>
-              <option value="who">เรียง: ผู้ยืม ก–ฮ</option>
-              <option value="device">เรียง: อุปกรณ์</option>
-              <option value="late">เรียง: คืนช้ามากก่อน</option>
+            <select className="nxln-in" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const p = SORT_PRESETS.find((x) => x.value === e.target.value); if (p) { setSort(p.sort); setPage(1); } }} aria-label="เรียงตาม">
+              {!SORT_PRESETS.some((p) => p.value === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>เรียง: ตามหัวคอลัมน์</option>}
+              {SORT_PRESETS.map((p) => <option key={p.value} value={p.value}>เรียง: {p.label}</option>)}
             </select>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="nxln-btn sm" aria-label="เลือกคอลัมน์ที่แสดง"><Columns3 aria-hidden="true" />คอลัมน์{hidden.length ? ` (ซ่อน ${hidden.length})` : ""}</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {COLUMNS.filter((c) => c.hideable).map((c) => (
+                  <DropdownMenuItem key={c.key} role="menuitemcheckbox" aria-checked={show(c.key)} onSelect={(e) => { e.preventDefault(); toggleColumn(c.key); }}>
+                    {show(c.key) ? "✓ " : "    "}{c.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {hasFilter && (
               <button type="button" className="nxln-clear" onClick={() => { setFilter("all"); setQuery(""); setFrom(""); setTo(""); setPage(1); }}>
                 {filter !== "all" ? `กำลังดู: ${FILTER_LABEL[filter]} ` : "พบ "}{shown.length.toLocaleString()} ใบ · ล้าง
@@ -162,14 +216,23 @@ export function LoanHistoryNxView({ rows, today, capped }: {
           </div>
         </div>
 
-        <section className="nxln-q" aria-label="ประวัติการยืม">
+        <section className="nxln-q cols" style={{ "--cols": visible.map((c) => c.width).join(" ") } as React.CSSProperties} aria-label="ประวัติการยืม">
           {slice.length === 0 ? (
             <div className="nxln-empty">
               {rows.length ? <><b>ไม่พบใบยืมตามที่ค้นหา</b>ลองพิมพ์คำอื่น หรือกดล้างตัวกรอง</> : <><b>ยังไม่มีใบยืมที่ปิดแล้ว</b>ใบที่รับคืนหรือยกเลิกจะมาอยู่ที่นี่</>}
             </div>
           ) : (
             <>
-              <div className="nxln-hrow hd" aria-hidden="true"><div>ผู้ยืม · เลขที่ใบ</div><div>อุปกรณ์</div><div>ช่วงที่ยืม</div><div>ผลการคืน</div><div>ผู้ส่งมอบ / ผู้รับคืน</div></div>
+              <div className="nxln-hrow hd">
+                {visible.map((c) => (
+                  <div key={c.key}>
+                    <button type="button" className="nxln-th" aria-pressed={sort.key === c.key} title={`เรียงตาม${c.label}`} onClick={() => sortBy(c.key)}>
+                      {c.label}
+                      {sort.key === c.key && (sort.dir === 1 ? <ArrowUp aria-label="น้อยไปมาก" /> : <ArrowDown aria-label="มากไปน้อย" />)}
+                    </button>
+                  </div>
+                ))}
+              </div>
               {slice.map((r) => {
                 const punctual = punctualText(r);
                 const tone = r.status === "cancelled" ? "plain" : r.condition === "damaged" ? "crit" : r.condition === "minor_flaw" || r.missing ? "warn" : "ok";
@@ -179,20 +242,20 @@ export function LoanHistoryNxView({ rows, today, capped }: {
                       <Link href={`/loans/${r.loanNo}`}>{r.borrowerFullName}<code>{r.loanNo}</code></Link>
                       {r.departmentName && <span>{r.departmentName}</span>}
                     </div>
-                    <div>{r.deviceLabel}<small>{r.assetId}</small></div>
-                    <div>
+                    {show("device") && <div>{r.deviceLabel}<small>{r.assetId}</small></div>}
+                    {show("date") && <div>
                       {shortRange(r.start, r.end)}
                       <small>{[`${loanDays(r)} วัน`, r.handoverAt ? `ส่งมอบ ${shortDate(r.handoverAt)}` : null, r.returnedAt ? `รับคืน ${shortDate(r.returnedAt)}` : null].filter(Boolean).join(" · ")}</small>
-                    </div>
-                    <div>
+                    </div>}
+                    {show("result") && <div>
                       <b className={`nxln-t ${tone}`}>{resultText(r)}</b>
                       {punctual && <small>{punctual}</small>}
-                    </div>
-                    <div>
+                    </div>}
+                    {show("staff") && <div>
                       {r.handoverByName || r.returnedByName
                         ? <>{r.handoverByName ?? "ไม่ได้บันทึก"}<small>รับคืน: {r.returnedByName ?? "ไม่ได้บันทึก"}</small></>
                         : <span className="nxln-lbl">ไม่ได้บันทึก</span>}
-                    </div>
+                    </div>}
                   </article>
                 );
               })}
