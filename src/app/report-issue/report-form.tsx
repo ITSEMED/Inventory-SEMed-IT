@@ -289,7 +289,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           // พิมพ์ค้นหา/เลือกจากทะเบียนพนักงานได้ (เลือกแล้วดึงแผนกให้อัตโนมัติ) แต่ยังพิมพ์ชื่อเองได้เสมอ
           // ถ้าหาไม่เจอในลิสต์ — allowCreate เปิดไว้ ต่างจาก procurement-request ที่บังคับเลือกจากลิสต์
           <Combobox id={`f-${f.key}`} value={getStr(f.key)} onChange={(v) => pickReporterName(f.key, v)}
-            options={employeeNames} placeholder={f.placeholder || "พิมพ์ค้นหา หรือเลือกชื่อ…"} openDirection="down" />
+            options={employeeNames} placeholder={f.placeholder || "พิมพ์ค้นหา หรือเลือกชื่อ…"} openDirection="down" className={inputClass(hasError)} />
         ) : (f.type === "text" || f.type === "tel") && (
           <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
             aria-invalid={hasError} aria-describedby={describedBy}

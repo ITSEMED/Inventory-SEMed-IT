@@ -198,7 +198,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
       <h2>ข้อมูลผู้ขอ</h2>
       <Field size="lg" id="f-requesterName" label="ชื่อ-นามสกุล" required error={errors.requesterName}>
         <Combobox id="f-requesterName" value={v.requesterName} onChange={pickRequesterName}
-          options={employeeNames} placeholder="พิมพ์ค้นหา หรือเลือกชื่อ…" openDirection="down" />
+          options={employeeNames} placeholder="พิมพ์ค้นหา หรือเลือกชื่อ…" openDirection="down" className={inputClass(!!errors.requesterName)} />
       </Field>
       <Field size="lg" id="f-departmentId" label="แผนก">
         <Select id="f-departmentId" aria-label="แผนก" value={v.departmentId} onChange={(e) => set("departmentId", e.target.value)} className={inputClass(false)}>

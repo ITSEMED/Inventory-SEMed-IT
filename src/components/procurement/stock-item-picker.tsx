@@ -156,6 +156,11 @@ export function NxStockItemPicker({ items, value, onChange, label }: {
   const raw = value.itemDescription.trim();
   const q = raw.toLowerCase();
   const byStockThenName = (a: PickItem, b: PickItem) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0) || a.name.localeCompare(b.name);
+  // รายการวางแบบ absolute ใต้ช่อง ไม่มีตัวช่วยหลบขอบจอ — ช่องอยู่ค่อนล่างของจอมือถือแล้วแถวท้ายตกขอบ เลื่อนหน้าให้เห็นทั้งรายการ
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) menuRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   // เลือกแล้ว (ชื่อในช่องคือรายการที่เลือก) เปิดรายการอีกครั้งให้เห็นทั้งคลัง ไม่กรองเหลือรายการเดียว
   const filtering = q !== "" && value.stockItemId == null;
   const matches = (filtering
@@ -191,7 +196,7 @@ export function NxStockItemPicker({ items, value, onChange, label }: {
       </span>
 
       {open && (
-        <div className="nxsf-menu" role="listbox" aria-label="ของในคลัง">
+        <div ref={menuRef} className="nxsf-menu" role="listbox" aria-label="ของในคลัง">
           {showConfirm && (
             <button type="button" className="new" onClick={() => { onChange({ stockItemId: null, itemDescription: raw, custom: true }); setOpen(false); }}>
               <span>

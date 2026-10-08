@@ -191,7 +191,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       <section className="nxsf-sec">
       <h2>ข้อมูลผู้ขอ</h2>
       <Field size="lg" id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
-        <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" openDirection="down" />
+        <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" openDirection="down" className={inputClass(!!errors.reporterName)} />
       </Field>
 
       <Field size="lg" id="departmentId" label="แผนก" required error={errors.departmentId}>

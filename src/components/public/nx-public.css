@@ -429,6 +429,8 @@
 /* Input/Select กลางบนจอกว้างเตี้ยลงเหลือ 36px (sm:min-h-[36px]) และปุ่มของเนื้อในเดิม — ในฟอร์มสาธารณะแตะง่ายทุกขนาดจอ */
 .nasx.nxsf-root [class~="sm:min-h-[36px]"] { min-height: 48px; font-size: 16px; border-radius: 14px; }
 .nasx .nxsf-form button:not([class*="nx"]):not([role="combobox"]):not([role="option"]) { min-height: 44px; min-width: 44px; }
+/* กฎข้างบนเจาะจงกว่ากฎ 48px ของช่องกรอก จึงกดปุ่มเปิดรายการแบบพิมพ์ค้นหา (Combobox) และปุ่มปฏิทินลงเหลือ 44px เตี้ยกว่า Select ที่อยู่ข้างกัน */
+.nasx.nxsf-root .nxsf-form button:is([aria-haspopup="listbox"], [aria-haspopup="dialog"]):not([class*="nx"]):not([role="option"]) { min-height: 48px; }
 
 /* ════ หน้าเสนอไอเดีย ════ */
 /*
@@ -705,7 +707,7 @@
 .nasx .nxsf-stock .end button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; color: var(--nx-muted); }
 .nasx .nxsf-stock .end button:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
 .nasx .nxsf-stock .end button svg { width: 17px; height: 17px; }
-.nasx .nxsf-menu { position: absolute; z-index: 30; left: 0; right: 0; top: 58px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxsf-menu { position: absolute; z-index: 30; left: 0; right: 0; top: 58px; max-height: min(320px, 42dvh); scroll-margin-block: 12px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
 .nasx .nxsf-menu > p { padding: 12px; color: var(--nx-soft); font-size: 14.5px; }
 .nasx .nxsf-menu button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 11px; color: var(--nx-text); text-align: left; }
 .nasx .nxsf-menu button > span { display: grid; min-width: 0; }
@@ -721,3 +723,6 @@
 .nasx .nxsf-menu button.new { margin-bottom: 4px; border: 1px dashed color-mix(in srgb, var(--c) 60%, var(--nx-line-hi)); }
 .nasx .nxsf-menu button.new b { font-weight: 500; }
 .nasx .nxsf-sig-paper[data-invalid] { border-color: var(--nx-crit); }
+
+/* รายการของ Select กลาง (portal ไปที่ body) บนจอแคบ: กว้างเท่าช่องเสมอ ชื่อยาวขึ้นบรรทัดใหม่ — เดิมกางตามชื่อที่ยาวที่สุดจนกว้างกว่าช่องและเยื้องซ้าย */
+@media (max-width: 640px) { body:has(.nxsf-root) [data-radix-popper-content-wrapper] > .surface-menu[role="listbox"] { max-width: var(--radix-select-trigger-width); } }
