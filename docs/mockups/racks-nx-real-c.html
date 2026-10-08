@@ -720,6 +720,57 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
 .nxrk-side { padding-bottom: 14px; }
 .nxrk-modelnote { font-size: 13.5px; color: var(--nx-muted); }
 
+/* ── แก้ตามรูปเครื่องจริง (ค้นรูปบนเว็บ 2569-10-08): FortiGate 120G/121G ตัวเครื่องสีขาว · Reyee NBS3200 สีเงินอ่อน · อุปกรณ์อื่นในตู้ส่วนใหญ่สีดำ ── */
+.nxrk-chas.real.fg .body { background: linear-gradient(180deg, #ffffff 0%, #f4f5f6 55%, #e3e6e9 100%); }
+.nxrk-chas.real.rj .body { background: linear-gradient(180deg, #eceef0 0%, #dadde0 55%, #c6cace 100%); }
+.nxrk-chas.real.fg .ear { background: linear-gradient(180deg, #fbfbfc, #dcdfe2); border-color: rgb(0 0 0 / .18); }
+.nxrk-chas.real.rj .ear { background: linear-gradient(180deg, #e4e6e9, #bfc3c8); border-color: rgb(0 0 0 / .22); }
+.nxrk-chas.real .ear i { background: #17191c; box-shadow: inset 0 1px 2px rgb(0 0 0 / .9), 0 1px 0 rgb(255 255 255 / .6); }
+.nxrk-chas.real::after { background: radial-gradient(240px 130px at var(--mx) 0%, rgb(255 255 255 / .5), transparent 70%); mix-blend-mode: soft-light; }
+.nxrk-chas.real .nxrk-brand { color: #1d2227; border-right-color: rgb(0 0 0 / .12); }
+.nxrk-chas.real .nxrk-brand .model { color: #4a525b; }
+.nxrk-chas.real .nxrk-brand .logo em { color: #5a636d; border-left-color: rgb(0 0 0 / .3); }
+.nxrk-chas.fg .nxrk-brand { grid-template-columns: auto auto; gap: 2px 8px; align-items: center; }
+.nxrk-chas.fg .nxrk-brand .bars { grid-row: 1 / span 2; width: 17px; height: 30px; background: linear-gradient(90deg, #8cc63f 0 4px, transparent 4px 6.5px, #8cc63f 6.5px 10.5px, transparent 10.5px 13px, #8cc63f 13px 17px); transform: skewX(-8deg); }
+.nxrk-chas.fg .nxrk-brand .logo { font-size: 16px; }
+.nxrk-chas.real .nxrk-sysleds, .nxrk-chas.real .nxrk-io, .nxrk-chas.real .nxrk-banklab { color: #4a525b; }
+.nxrk-chas.fg .nxrk-sysleds { grid-template-columns: auto; gap: 1px; font-size: 13px; line-height: 15px; }
+.nxrk-chas.real .nxrk-led { width: 7px; height: 7px; border-radius: 1px; }
+.nxrk-chas.real .nxrk-led.off { background: #c3c8ce; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.nxrk-chas.real .nxrk-io .usb { width: 13px; height: 30px; border-radius: 2px; background: linear-gradient(90deg, #14161a 0 30%, #2f6fd6 30% 62%, #14161a 62%); box-shadow: 0 0 0 2px #9aa1a9, inset 0 0 3px rgb(0 0 0 / .9); }
+.nxrk-chas.real .nxrk-io .pin { background: #0a0b0c; box-shadow: 0 0 0 2px #8d949c, inset 0 1px 2px rgb(0 0 0 / .9); }
+.nxrk-chas.real .nxrk-io .con { background: linear-gradient(180deg, #9aa1a9, #6b727a); }
+.nxrk-chas.real .nxrk-sep { background: rgb(0 0 0 / .12); }
+.nxrk-chas.real .nxrk-bank { background: linear-gradient(180deg, #3a3e44, #1d2024); box-shadow: 0 0 0 1px #8d949c, inset 0 2px 5px rgb(0 0 0 / .8); }
+.nxrk-chas.rj .nxrk-bank { background: linear-gradient(180deg, #202226, #0d0e10); box-shadow: 0 0 0 1px #5f666e, inset 0 2px 5px rgb(0 0 0 / .85); }
+.nxrk-vents { flex: none; width: 22px; height: 62px; background: repeating-linear-gradient(180deg, #23262a 0 3px, transparent 3px 8px) 0 0 / 9px 100% no-repeat, repeating-linear-gradient(180deg, #23262a 0 3px, transparent 3px 8px) 13px 0 / 9px 100% no-repeat; }
+.nxrk-chas.real .grille { display: none; }
+.nxrk-chas.real .nxrk-pad { flex: 1; min-width: 18px; }
+.nxrk-chas.rj .nxrk-brand { align-content: space-between; align-self: stretch; padding-block: 2px; }
+.nxrk-chas.rj .nxrk-brand .logo { font-size: 15px; letter-spacing: 0.01em; font-style: italic; font-weight: 600; }
+.nxrk-chas.rj .nxrk-brand .logo em { font-style: normal; }
+.nxrk-chas.rj .nxrk-brand .row { display: flex; align-items: center; gap: 8px; font-family: var(--nx-mono); font-size: 13px; letter-spacing: -0.04em; color: #4a525b; white-space: nowrap; }
+.nxrk-chas.rj .nxrk-brand .row .pin { width: 7px; height: 7px; border-radius: 50%; background: #0a0b0c; box-shadow: 0 0 0 2px #8d949c; margin-right: 2px; }
+.nxrk-chas.rj .rj-model { align-self: flex-start; flex: none; font-family: var(--font-geist), sans-serif; font-size: 13px; color: #4a525b; white-space: nowrap; }
+.nxrk-chas.rj .nxrk-bank.low { align-self: flex-end; }
+/* อุปกรณ์ที่ไม่มีแบบตามรุ่น: ตัวเครื่องสีดำเหมือนของจริง (แผงพักสาย ที่จัดสาย NAS เซิร์ฟเวอร์ UPS) */
+.nxrk .nxrk-cabx .nxrk-dv:not(.real) { background: linear-gradient(180deg, #2c2e32 0%, #1a1b1e 14%, #101113 100%); border-color: #000; color: #eceef0; box-shadow: 0 2px 5px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / .1); }
+.nxrk .nxrk-cabx .nxrk-dv:not(.real)[aria-pressed="true"] { background: linear-gradient(180deg, #2c2e32 0%, #1a1b1e 14%, #101113 100%); }
+.nxrk-cabx .nxrk-dv:not(.real) .nm { color: #eceef0; } .nxrk-cabx .nxrk-dv:not(.real) .id { color: #aab1b9; }
+.nxrk-cabx .nxrk-dv:not(.real)::before, .nxrk-cabx .nxrk-dv:not(.real)::after { background: radial-gradient(circle at 35% 35%, #d5dae0, #6b727a 70%); }
+.nxrk-deco.cm { width: 170px; height: 30px; background: radial-gradient(ellipse 11px 13px at 50% 50%, transparent 8px, #aab1b9 8.5px 10.5px, transparent 11px) 0 0 / 34px 30px; }
+.nxrk-deco.pp { width: 190px; height: 30px; background: linear-gradient(#f1f3f5, #f1f3f5) 0 2px / 100% 7px no-repeat, repeating-linear-gradient(90deg, #050506 0 5px, #6b727a 5px 6px, transparent 6px 8px) 0 14px / 100% 12px no-repeat; }
+.nxrk-deco.pp::after, .nxrk-deco.cm::after { display: none; }
+.nxrk-dv:not(.one) .nxrk-deco.nas { width: 200px; height: 60px; background: linear-gradient(#050506, #050506) 0 29px / 168px 2px no-repeat, repeating-linear-gradient(90deg, #26282c 0 39px, #050506 39px 42px) 0 0 / 168px 100% no-repeat; box-shadow: inset 0 0 0 1px #050506; }
+.nxrk-dv:not(.one) .nxrk-deco.nas::after { right: 8px; top: 12px; box-shadow: 0 0 2px hsl(var(--rk-led-ok)), 0 0 7px hsl(var(--rk-led-ok) / var(--rk-glow-a)), 0 12px 0 hsl(var(--rk-led-ok)), 0 24px 0 #2f6fd6; animation: nxrk-heart 2.4s ease-in-out infinite; }
+.nxrk-dv:not(.one) .nxrk-deco.srv { width: 200px; height: 60px; background: radial-gradient(circle, #050506 3.2px, transparent 3.8px) 0 0 / 11px 10px, linear-gradient(180deg, #2b2d31, #17181b); border-radius: 3px; box-shadow: inset 0 0 0 1px #000; }
+.nxrk-dv:not(.one) .nxrk-deco.srv::after { right: 6px; top: 6px; background: #2f8fff; box-shadow: 0 0 2px #2f8fff, 0 0 8px rgb(47 143 255 / .8); animation: nxrk-heart 3s ease-in-out infinite; }
+.nxrk-dv:not(.one) .nxrk-deco.ups { width: 200px; height: 60px; background: linear-gradient(#0d2a52, #0d2a52) 118px 12px / 60px 36px no-repeat, radial-gradient(circle, #050506 1.6px, transparent 2px) 0 0 / 7px 7px; background-size: 60px 36px, 7px 7px; background-repeat: no-repeat, repeat; box-shadow: inset 0 0 0 1px #000; border-radius: 3px; }
+.nxrk-dv:not(.one) .nxrk-deco.ups::before { left: 124px; top: 22px; width: 34px; height: 3px; background: #9fd0ff; box-shadow: 0 8px 0 #9fd0ff, 0 0 8px rgb(120 190 255 / .8); }
+.nxrk-dv:not(.one) .nxrk-deco.ups::after { right: 6px; top: 27px; }
+.nxrk-lock { position: absolute; right: 12px; top: 50%; width: 9px; height: 34px; margin-top: -17px; border-radius: 3px; background: linear-gradient(90deg, #5a5f66, #2a2c30); box-shadow: 0 1px 2px rgb(0 0 0 / .7); pointer-events: none; }
+.nxrk-lock::after { content: ""; position: absolute; left: 2px; top: 13px; width: 5px; height: 5px; border-radius: 50%; background: #0a0b0c; }
+
 .nxrk-chas.real { width: max-content; min-width: 100%; }
 .nxrk-mini .nxrk-chas.real { min-width: 0; }
 .nxrk .nxrk-cabx .nxrk-dv.real { display: grid; align-content: center; background: var(--rk-pit); }
@@ -841,6 +892,8 @@ const SAMPLE = [
     ] },
     { id: 12, asset: "13050", name: "ที่จัดสาย 1U", kind: "อุปกรณ์เสริม", face: "cm", u: 10, h: 1, ports: [] },
     { id: 13, asset: "13002", name: "Ruijie RG-NBS3200-24GT4XS-P", kind: "อุปกรณ์เครือข่าย (Switch POE)", model: "nbs3200", u: 9, h: 1, ports: gen("A3", 19, [14], []).concat([{ n: 25, st: "use", mode: "trunk", vlan: "1,10,20,30", label: "Uplink", jack: null, room: "ห้อง Server", dev: "13001 · FortiGate 121G (X1)" }]) },
+    { id: 16, asset: "13051", name: "Patch Panel 24 พอร์ต", kind: "อุปกรณ์เสริม", face: "pp", u: 8, h: 1, ports: [] },
+    { id: 17, asset: "13020", name: "NAS Synology RS1221+", kind: "อุปกรณ์เครือข่าย", u: 6, h: 2, ports: [] },
     { id: 14, asset: "11001", name: "SV-HIS-01", kind: "คอมพิวเตอร์ (Server)", u: 4, h: 2, ports: [] },
     { id: 15, asset: "15003", name: "UPS APC SRT 3000", kind: "เครื่องสำรองไฟ", u: 1, h: 2, ports: [] },
   ] },
@@ -944,7 +997,7 @@ function elevation(r) {
     }
     u = end - 1;
   }
-  return html + `<i class="nxrk-glass" aria-hidden="true"></i><i class="nxrk-foot l" aria-hidden="true"></i><i class="nxrk-foot r" aria-hidden="true"></i>`;
+  return html + `<i class="nxrk-glass" aria-hidden="true"></i><i class="nxrk-foot l" aria-hidden="true"></i><i class="nxrk-foot r" aria-hidden="true"></i><i class="nxrk-lock" aria-hidden="true"></i>`;
 }
 /* หน้าเครื่องตามรุ่น — mini = ภาพย่อในตู้ (ไม่มีปุ่ม กดไม่ได้) */
 function modelFace(d, mini) {
@@ -969,20 +1022,18 @@ function modelFace(d, mini) {
   const ear = `<span class="ear" aria-hidden="true"><i></i><i></i></span>`;
   let body = "";
   if (d.model === "fg121g") {
-    body = `<div class="nxrk-brand" aria-hidden="true"><span class="logo">F<i></i>RTINET</span><span class="model">FortiGate 121G</span></div>
-      <div class="nxrk-sysleds" aria-hidden="true"><span><i class="nxrk-led hb"></i>STATUS</span><span><i class="nxrk-led"></i>HA</span><span><i class="nxrk-led ${bad ? "alm" : "off"}"></i>ALARM</span><span><i class="nxrk-led"></i>POWER</span></div>
-      <div class="nxrk-io" aria-hidden="true"><i class="usb"></i><span>USB</span></div>
-      <div class="nxrk-io" aria-hidden="true"><i class="con"></i><span>CONSOLE</span></div>
-      <div class="nxrk-bank">${col(30, 29, "rj")}</div><i class="nxrk-sep" aria-hidden="true"></i>
-      <div class="nxrk-bank">${cols(1, 8, "rj")}</div><div class="nxrk-bank">${cols(9, 16, "rj")}</div><i class="nxrk-sep" aria-hidden="true"></i>
-      <div class="nxrk-bank" role="group" aria-label="GE SFP 17–24">${cols(17, 24, "sfp")}</div>
-      <div class="nxrk-bank" role="group" aria-label="10GE SFP+ X1–X4">${cols(25, 28, "sfpx")}</div><span class="grille" aria-hidden="true"></span>`;
+    body = `<div class="nxrk-brand" aria-hidden="true"><i class="bars"></i><span class="logo">F<i></i>RTINET</span><span class="model">FortiGate 121G</span></div>
+      <div class="nxrk-sysleds" aria-hidden="true"><span><i class="nxrk-led hb"></i>STATUS</span><span><i class="nxrk-led ${bad ? "alm" : "off"}"></i>ALARM</span><span><i class="nxrk-led"></i>HA</span><span><i class="nxrk-led"></i>POWER</span></div>
+      <div class="nxrk-io" aria-hidden="true"><span>USB</span><i class="usb"></i></div>
+      <div class="nxrk-io" aria-hidden="true"><span>CONSOLE</span><i class="con"></i></div>
+      <div class="nxrk-bank">${col(30, 29, "rj")}</div>
+      <div class="nxrk-bank">${cols(1, 8, "rj")}</div><i class="nxrk-vents" aria-hidden="true"></i><div class="nxrk-bank">${cols(9, 16, "rj")}</div>
+      <div class="nxrk-bank" role="group" aria-label="10GE SFP+ X1–X4">${cols(25, 28, "sfpx")}</div>
+      <div class="nxrk-bank" role="group" aria-label="GE SFP 17–24">${cols(17, 24, "sfp")}</div><span class="nxrk-pad" aria-hidden="true"></span>`;
   } else {
-    body = `<div class="nxrk-brand" aria-hidden="true"><span class="logo">Ruijie<em>Reyee</em></span><span class="model">RG-NBS3200-24GT4XS-P</span></div>
-      <div class="nxrk-sysleds" aria-hidden="true" style="grid-template-columns:auto"><span><i class="nxrk-led hb"></i>System</span><span><i class="nxrk-led ${bad ? "alm" : ""}"></i>PoE</span></div>
-      <div class="nxrk-io" aria-hidden="true"><i class="pin"></i><span>Reset</span></div>
-      <div class="nxrk-bank">${cols(1, 12, "rj")}</div><div class="nxrk-bank">${cols(13, 24, "rj")}</div><i class="nxrk-sep" aria-hidden="true"></i>
-      <div class="nxrk-bank" role="group" aria-label="10G SFP+ 25F–28F">${[25, 26, 27, 28].map((n) => jk(P(n), false, "sfpx")).join("")}</div><span class="grille" aria-hidden="true"></span>`;
+    body = `<div class="nxrk-brand" aria-hidden="true"><span class="logo">Ruijie<em>Reyee</em></span><span class="row"><i class="pin"></i>RESET</span><span class="row"><i class="nxrk-led hb"></i>System <i class="nxrk-led ${bad ? "alm" : ""}"></i>PoE</span></div>
+      <div class="nxrk-bank">${cols(1, 12, "rj")}</div><div class="nxrk-bank">${cols(13, 24, "rj")}</div>
+      <div class="nxrk-bank low" role="group" aria-label="10G SFP+ 25F–28F">${[25, 26, 27, 28].map((n) => jk(P(n), false, "sfpx")).join("")}</div><span class="nxrk-pad" aria-hidden="true"></span><span class="rj-model" aria-hidden="true">RG-NBS3200-24GT4XS-P</span>`;
   }
   return { html: `<div class="nxrk-chas real ${d.model === "fg121g" ? "fg" : "rj"}"${mini ? "" : ' id="sw"'}>${ear}<div class="body">${body}</div>${ear}</div>`, cells, gigN: 0, names: M.names, kindOf: M.kind, title: M.title };
 }
