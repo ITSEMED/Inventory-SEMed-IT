@@ -370,21 +370,8 @@
     position: relative;
     isolation: isolate;
   }
-  /* ฉากหลังห้องแบบ fixed เต็มจอ — ไม่พึ่งความสูงของ element
-     z-index:-1 อยู่ในสแต็กของ .room-scope เอง จึงอยู่ใต้เนื้อหาเสมอ */
-  .room-scope::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: hsl(var(--rk-backdrop));
-    background-image:
-      radial-gradient(ellipse 60% 40% at 30% 0%, hsl(var(--rk-haze-warm) / var(--rk-haze-warm-a)), transparent 60%),
-      radial-gradient(ellipse 50% 35% at 80% 10%, hsl(var(--rk-haze-cool) / var(--rk-haze-cool-a)), transparent 60%),
-      linear-gradient(180deg, hsl(var(--rk-backdrop-top)), transparent 75%);
-    background-repeat: no-repeat;
-  }
+  /* ไม่มีฉากหลังของห้องแล้ว (2569-10-08) — เดิม .room-scope::before วาดพื้นแบบ fixed เต็มจอทับพื้นของ shell
+     ทำให้ทั้งหมวดเครือข่ายสีพื้นไม่เหมือนหมวดอื่น ตอนนี้ใช้พื้นของ .nxs-main ร่วมกับทุกหน้า · --rk-backdrop* ยังประกาศไว้ให้ของที่อ้างถึง */
   .room-scope .surface:hover {
     border-color: hsl(var(--primary) / 0.45);
     box-shadow: var(--shadow-pop), 0 0 22px hsl(var(--primary) / 0.22);
