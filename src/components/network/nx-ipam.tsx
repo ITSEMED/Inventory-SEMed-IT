@@ -414,7 +414,7 @@ function SiteDialog({ mode, siteId, initialName, onClose }: { mode: "rename" | "
             <DialogHeader><DialogTitle>{mode === "add" ? "เพิ่มสาขา" : "แก้ชื่อสาขา"}</DialogTitle></DialogHeader>
             {mode === "add" && (
               <Field label="รหัสสาขา" required error={errors.code} hint="เช่น LKB">
-                <Input value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} autoFocus />
+                <Input value={code} onChange={(e) => setCode(e.target.value)} maxLength={10} autoFocus />
               </Field>
             )}
             <Field label="ชื่อสาขา" required error={errors.siteName}
