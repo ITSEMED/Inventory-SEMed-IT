@@ -30,6 +30,7 @@ const badgeVariants = cva(
         spare:       "border-violet/30 bg-violet/10 text-violet dark:bg-transparent dark:bg-gradient-to-b dark:from-violet/18 dark:to-violet/5 dark:shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
         repair:      "border-warm/30 bg-warm/10 text-warm dark:bg-transparent dark:bg-gradient-to-b dark:from-warm/18 dark:to-warm/5 dark:shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
         retired:     "border-border-strong/60 bg-gradient-to-b from-muted-foreground/12 to-transparent text-muted-foreground border-dashed",
+        transferred: "border-sky/30 bg-sky/10 text-sky border-dashed",
         lost:        "border-destructive/30 bg-destructive/10 text-destructive dark:bg-transparent dark:bg-gradient-to-b dark:from-destructive/18 dark:to-destructive/5 dark:shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
         nearExpiry:     "border-warm/30 bg-warm/10 text-warm dark:bg-transparent dark:bg-gradient-to-b dark:from-warm/18 dark:to-warm/5 dark:shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
         pendingRenewal: "border-violet/30 bg-violet/10 text-violet dark:bg-transparent dark:bg-gradient-to-b dark:from-violet/18 dark:to-violet/5 dark:shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",

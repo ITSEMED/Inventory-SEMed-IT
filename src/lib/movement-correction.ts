@@ -90,5 +90,7 @@ export function assetStateFromMovement(m: MovementFacts): AssetStatePatch {
       return { status: "retired", ...to };
     case "lost":
       return { status: "lost", ...to };
+    case "transfer_out":
+      return { status: "transferred", assignedTo: null, departmentId: to.departmentId, location: to.location };
   }
 }

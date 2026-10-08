@@ -420,6 +420,103 @@ export async function markLost(input: {
   return markAssetLost(input);
 }
 
+// ─── โอนออกนอกองค์กร (ยกให้ / ขาย) ─────────────────────────────────────
+/**
+ * อุปกรณ์ที่ยังใช้งานได้ถูกยกให้หรือขายให้หน่วยงานอื่น — คนละเรื่องกับ retireAsset (ชำรุด/ทำลาย):
+ * สถานะเป็น `transferred` ชนิดรายการ `transfer_out` จึงไม่ถูกนับในรายงานชำรุด/สูญหาย (นับจาก retire/lost)
+ * และไม่ถูกนับเป็นทรัพย์สินขององค์กร · ใช้ได้กับทุกหมวด · คอมพิวเตอร์บังคับหลักฐานล้างข้อมูลเหมือน retireAsset
+ * รายละเอียดของการส่งมอบเก็บใน AssetDisposal (kind = give/sell) แถวเดียวกับหลักฐานล้างข้อมูล
+ * ย้อนกลับ: คืนเข้าคลัง (returnAsset) หรือเบิกใหม่ (issueAsset) — ประวัติการโอนออกยังอยู่
+ */
+export async function transferOutAsset(input: {
+  assetId: number;
+  kind: "give" | "sell";
+  recipientOrg: string;
+  recipientPerson?: string | null;
+  handoverDate?: string | null; // ISO date
+  documentNo?: string | null;
+  salePrice?: number | null;
+  note?: string | null;
+  wipeMethod?: WipeMethod | null;
+  verifiedByEmail?: string | null;
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:update");
+    const org = input.recipientOrg?.trim();
+    if (!org) return { ok: false, error: "กรอกชื่อหน่วยงานที่รับเครื่อง" };
+    if (input.kind !== "give" && input.kind !== "sell") return { ok: false, error: "เลือกลักษณะการโอน" };
+    const price = input.kind === "sell" && input.salePrice != null ? Number(input.salePrice) : null;
+    if (price != null && (!Number.isFinite(price) || price < 0)) return { ok: false, error: "ราคาขายต้องเป็นตัวเลขไม่ติดลบ" };
+    const handover = input.handoverDate ? (parseDateInput(input.handoverDate) ?? thTodayDate()) : thTodayDate();
+    if (handover.getTime() > thTodayDate().getTime()) return { ok: false, error: "วันที่ส่งมอบต้องไม่เกินวันนี้ — บันทึกเมื่อส่งมอบเครื่องแล้ว" };
+    const person = input.recipientPerson?.trim() || null;
+    const documentNo = input.documentNo?.trim().slice(0, 50) || null;
+    const assetRef = await prisma.$transaction(async (tx) => {
+      const asset = await tx.asset.findUniqueOrThrow({
+        where: { id: input.assetId },
+        include: {
+          computerSpecs: { select: { assetId: true } },
+          repairTickets: { where: OPEN_TICKET_WHERE, select: { id: true }, take: 1 },
+          loans: { where: { status: { in: ["approved", "picked_up"] } }, select: { id: true }, take: 1 },
+        },
+      });
+      if (asset.status === "transferred") throw new Error("เครื่องนี้ถูกโอนออกไปแล้ว");
+      if (asset.status === "retired" || asset.status === "lost") throw new Error("เครื่องนี้ถูกยกเลิกหรือสูญหายอยู่ — รับกลับเข้าคลังก่อนจึงจะโอนออกได้");
+      if (asset.status === "repair" || asset.repairTickets.length > 0) throw new Error("เครื่องนี้มีใบซ่อมเปิดอยู่ — รับกลับจากซ่อมก่อนจึงจะโอนออกได้");
+      if (asset.loans.length > 0) throw new Error("เครื่องนี้มีใบยืมที่ยังไม่คืน — รับคืนก่อนจึงจะโอนออกได้");
+      const isComputer = asset.computerSpecs != null;
+      if (isComputer && (!input.wipeMethod || input.wipeMethod === "na")) {
+        throw new Error("อุปกรณ์นี้เป็นคอมพิวเตอร์ — เลือกวิธีล้างข้อมูลก่อนโอนออก");
+      }
+      await tx.assetMovement.create({
+        data: {
+          assetId: asset.id,
+          movementType: "transfer_out",
+          fromEmployeeId: asset.assignedTo,
+          fromDepartmentId: asset.departmentId,
+          fromLocation: asset.location,
+          toLocation: org.slice(0, 100),
+          recipientName: person?.slice(0, 120) ?? null,
+          movementDate: handover,
+          performedByEmail: email,
+          documentNo,
+          notes: input.note?.trim() || null,
+        },
+      });
+      await tx.assetDisposal.create({
+        data: {
+          assetId: asset.id,
+          kind: input.kind,
+          wipeMethod: isComputer ? (input.wipeMethod as WipeMethod) : "na",
+          destination: org.slice(0, 200),
+          recipientPerson: person?.slice(0, 160) ?? null,
+          handoverDate: handover,
+          documentNo: documentNo?.slice(0, 50) ?? null,
+          salePrice: price,
+          performedByEmail: email,
+          verifiedByEmail: input.verifiedByEmail?.trim() || null,
+          notes: input.note?.trim() || null,
+        },
+      });
+      await tx.asset.update({
+        where: { id: asset.id },
+        data: { status: "transferred", assignedTo: null, assignedDate: null },
+      });
+      return asset.assetId;
+    });
+    await logAudit({
+      entity: "asset", entityId: input.assetId, entityRef: assetRef, action: "update", byEmail: email,
+      summary: `โอนออกนอกองค์กร (${input.kind === "sell" ? "ขาย" : "ยกให้"}) ให้ ${org}${documentNo ? ` · เอกสาร ${documentNo}` : ""}`,
+    });
+    revalidate(input.revalidatePaths ?? []);
+    updateTag("dashboard-alerts");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 async function simpleStatusMove(
   input: { assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[] },
   movementType: "repair_out" | "repair_in" | "retire" | "lost",

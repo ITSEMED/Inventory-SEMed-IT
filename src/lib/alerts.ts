@@ -394,7 +394,7 @@ export async function getAlerts(): Promise<Alerts> {
     assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: `ประกันหมดใน ${daysTo(a.warrantyEnd!)} วัน`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
   }));
-  const upsBattery: AlertItem[] = upsRows.filter((u) => u.asset.status !== "retired").map((u) => ({
+  const upsBattery: AlertItem[] = upsRows.filter((u) => u.asset.status !== "retired" && u.asset.status !== "transferred").map((u) => ({
     entityId: u.assetId, conditionParts: ymd(u.nextBatteryChangeDate),
     assetId: u.asset.assetId, name: `${u.asset.assetId} · ${u.asset.deviceName ?? u.asset.brand ?? "UPS"}`,
     sub: u.nextBatteryChangeDate ? `เปลี่ยนแบตใน ${daysTo(u.nextBatteryChangeDate)} วัน` : "ถึงกำหนดเปลี่ยนแบต",
@@ -407,7 +407,7 @@ export async function getAlerts(): Promise<Alerts> {
       sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
       days: m.simExpiry ? daysTo(m.simExpiry) : 0,
     })),
-    ...netSimRows.filter((nrow) => nrow.asset.status !== "retired").map((nrow) => ({
+    ...netSimRows.filter((nrow) => nrow.asset.status !== "retired" && nrow.asset.status !== "transferred").map((nrow) => ({
       entityId: nrow.assetId, conditionParts: ymd(nrow.simRenewalDate),
       assetId: nrow.asset.assetId, name: `${nrow.asset.assetId} · ${nrow.asset.deviceName ?? nrow.asset.brand ?? "อุปกรณ์เครือข่าย"}`,
       sub: nrow.simRenewalDate ? `SIM หมดใน ${daysTo(nrow.simRenewalDate)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${nrow.asset.assetId}`,
@@ -477,7 +477,7 @@ export async function getAlerts(): Promise<Alerts> {
     entityId: p.id, conditionParts: ymd(p.dueDate),
     name: `${p.pmNo} · ${p.deviceName}`, sub: "ครบกำหนดวันนี้", href: `/pm`, days: 0,
   }));
-  const ispContract: AlertItem[] = ispRows.filter((r) => r.asset.status !== "retired").map((r) => ({
+  const ispContract: AlertItem[] = ispRows.filter((r) => r.asset.status !== "retired" && r.asset.status !== "transferred").map((r) => ({
     entityId: r.assetId, conditionParts: ymd(r.ispContractEnd),
     assetId: r.asset.assetId, name: `${r.asset.assetId} · ${r.asset.deviceName ?? r.asset.brand ?? "Router"}`,
     sub: r.ispContractEnd ? `สัญญา ISP หมดใน ${daysTo(r.ispContractEnd)} วัน` : "สัญญา ISP ใกล้หมด",

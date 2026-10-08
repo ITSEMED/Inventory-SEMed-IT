@@ -158,7 +158,8 @@ const getCachedCategoryAssets = unstable_cache(
   }));
 
   const stats = {
-    total: rows.length,
+    // เครื่องที่โอนออกนอกองค์กรยังอยู่ในรายการ (กรองดูได้) แต่ไม่นับเป็นทรัพย์สินขององค์กร
+    total: rows.filter((r) => r.status !== "transferred").length,
     active: rows.filter((r) => r.status === "active").length,
     spare: rows.filter((r) => r.status === "spare").length,
     repair: rows.filter((r) => r.openRepair != null).length,

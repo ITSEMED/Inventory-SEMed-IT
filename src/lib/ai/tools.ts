@@ -15,7 +15,7 @@ type AssetTool = {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const VALID_STATUSES = ["active", "spare", "repair", "retired", "lost"] as const;
+const VALID_STATUSES = ["active", "spare", "repair", "retired", "lost", "transferred"] as const;
 type AssetStatusValue = (typeof VALID_STATUSES)[number];
 
 function isValidStatus(s: unknown): s is AssetStatusValue {
@@ -54,7 +54,7 @@ export const assetTools: AssetTool[] = [
         },
         status: {
           type: "string",
-          enum: ["active", "spare", "repair", "retired", "lost"],
+          enum: ["active", "spare", "repair", "retired", "lost", "transferred"],
           description: "สถานะอุปกรณ์",
         },
         department: {

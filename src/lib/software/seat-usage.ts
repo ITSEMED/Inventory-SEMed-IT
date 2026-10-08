@@ -27,7 +27,7 @@ export type SeatConsumerIndex = (licenseId: number, seatSource: string | null) =
 export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
   const [edrComputers, m365Emps, manualSeats] = await Promise.all([
     prisma.asset.findMany({
-      where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost"] } },
+      where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost", "transferred"] } },
       select: { assetId: true, deviceName: true, location: true, department: { select: { name: true } }, assignedEmployee: { select: { fullName: true } } },
       orderBy: { assetId: "asc" },
     }),

@@ -20,7 +20,7 @@ const OS_LABEL: Record<string, string> = {
 };
 export const osLabel = (v: string | null | undefined): string | null => (v ? OS_LABEL[v] ?? v : null);
 
-export const STATUS_TONE: Record<string, Tone> = { active: "ok", spare: "info", repair: "warn", retired: "", lost: "crit" };
+export const STATUS_TONE: Record<string, Tone> = { active: "ok", spare: "info", repair: "warn", retired: "", lost: "crit", transferred: "info" };
 export const statusLabel = (s: string): string => (ASSET_STATUS_LABEL as Record<string, string>)[s] ?? s;
 
 /** คนที่ถือเครื่องอยู่ — พนักงานที่ผูกไว้ หรือชื่อผู้เบิกที่พิมพ์เองตอนเบิก (ไม่ได้ผูกกับพนักงานในระบบ) */

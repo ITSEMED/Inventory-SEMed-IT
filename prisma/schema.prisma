@@ -16,6 +16,8 @@ enum AssetStatus {
   repair
   retired
   lost
+  /// โอนออกนอกองค์กร (ยกให้/ขาย) — ไม่ใช่ทรัพย์สินขององค์กรแล้ว เครื่องไม่ได้เสีย จึงแยกจาก retired
+  transferred
 }
 
 /// วิธีได้มาของครุภัณฑ์ (สำหรับรายงานรับเข้า — แยกซื้อตรง/แปลงจากคลัง/บริจาค/โอน)
@@ -46,6 +48,8 @@ enum MovementType {
   retire
   transfer
   lost
+  /// โอนออกนอกองค์กร (คู่กับ AssetStatus.transferred) — คนละเรื่องกับ transfer ที่ย้ายภายใน
+  transfer_out
 }
 
 enum AlertType {
@@ -1446,6 +1450,13 @@ enum WipeMethod {
   na
 }
 
+/// อุปกรณ์ออกจากองค์กรด้วยเหตุใด — scrap = ชำรุด/ทำลาย (ค่าเดิมของทุกแถว) · give = ยกให้ · sell = ขาย
+enum DisposalKind {
+  scrap
+  give
+  sell
+}
+
 /// หลักฐานการปลดระวาง/ทำลายอุปกรณ์ — บันทึกก่อนเปลี่ยนสถานะเป็น retired จริง
 /// ไม่ unique ต่อ assetId เพราะเครื่องคืนกลับมาใช้ใหม่แล้ว retire ซ้ำได้ (เก็บประวัติทุกครั้ง ไม่ทับกัน)
 model AssetDisposal {
@@ -1456,6 +1467,12 @@ model AssetDisposal {
   performedByEmail String?    @map("performed_by_email") @db.VarChar(120)
   verifiedByEmail  String?    @map("verified_by_email") @db.VarChar(120) // free text ยืนยันเอง — ยังไม่บังคับสิทธิ์แยก
   notes            String?
+  /// give/sell = โอนออกนอกองค์กร: destination คือหน่วยงานผู้รับ และช่องข้างล่างนี้มีค่า
+  kind             DisposalKind @default(scrap)
+  recipientPerson  String?    @map("recipient_person") @db.VarChar(160)
+  handoverDate     DateTime?  @map("handover_date") @db.Date
+  documentNo       String?    @map("document_no") @db.VarChar(50)
+  salePrice        Decimal?   @map("sale_price") @db.Decimal(12, 2)
   createdAt        DateTime   @default(now()) @map("created_at")
 
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)

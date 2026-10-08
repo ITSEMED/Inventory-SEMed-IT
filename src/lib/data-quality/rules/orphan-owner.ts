@@ -15,7 +15,7 @@ const rule: Rule = {
   scope: "asset",
   async run() {
     const rows = await prisma.asset.findMany({
-      where: { status: { in: ["spare", "retired", "lost"] }, assignedTo: { not: null } },
+      where: { status: { in: ["spare", "retired", "lost", "transferred"] }, assignedTo: { not: null } },
       select: { assetId: true, deviceName: true, brand: true, status: true, assignedEmployee: { select: { fullName: true } } },
       orderBy: { assetId: "asc" },
     });

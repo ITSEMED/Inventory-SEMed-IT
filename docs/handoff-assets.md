@@ -38,6 +38,14 @@
 - ทำเพิ่มได้ถ้าผู้ใช้สั่ง: ปุ่มเกาะขอบล่างบนมือถือของหน้ารายละเอียด (`.nxai-dock` มีใน CSS ต้อง `createPortal` ตาม `DESIGN.md` §15) · ช่อง "ยังไม่ระบุ" ของการ์ดทะเบียนกดแล้วเปิดช่องแก้ไข
 - **รอผู้ใช้ตัดสิน** ลบไฟล์ที่ไม่มีหน้าไหนเรียกแล้วหรือไม่: `asset-info-fields.tsx` · `assigned-employee-card.tsx` · `asset-list-table.tsx` (ต้องคง type `AssetRow` ที่ไฟล์อื่น import) · `asset-row-view.tsx` · `asset-card-grid.tsx` · `computer-card-grid.tsx` · `asset-category-nav.tsx` (เทสต์ `nav-coverage` import `ASSET_CATEGORY_NAV_HREFS` จากไฟล์นี้) · `care-chips.tsx`
 
+## โอนออกนอกองค์กร (2569-10-08)
+
+ผู้ใช้เลือกแบบ A "ใบส่งมอบ" (`docs/mockups/asset-transfer-out-nx-minimal.html`) · นิยามอยู่ที่ `CONTEXT.md` → Transfer Out
+- สถานะ `transferred` + ชนิดรายการ `transfer_out` + `AssetDisposal.kind` (`scrap`/`give`/`sell`) และคอลัมน์ผู้รับมอบ วันที่ส่งมอบ เลขที่เอกสาร ราคาขาย (migration `20261008150000_asset_transfer_out` apply แล้ว)
+- คำสั่ง `transferOutAsset` (`lib/actions/assets.ts`) · หน้าต่าง `components/assets/transfer-out-dialog.tsx` · ปุ่ม `transferOut` / `takeBack` ใน `asset-action-rules.ts` (เฉพาะเครื่องสถานะใช้งาน/สำรอง · เครื่องที่โอนออกแล้วมี "รับกลับเข้าคลัง" กับ "เบิกใหม่")
+- ไม่นับเครื่องที่โอนออก: ยอดรวมและวงสถานะของ Dashboard, ยอดรวมของหน้าหมวด (แถวยังอยู่ กรองด้วยชิป "โอนออก") · จุดที่กรอง `retired` ทุกจุดเพิ่ม `transferred` แล้ว · จุดที่ใช้รายการอนุญาต (`active`/`spare`) ตัดออกเองอยู่แล้ว (แจ้งเตือน ตรวจนับ PM ตัวเลือกเครื่อง)
+- **ยังไม่ได้ทดสอบบนหน้าจริง** (ต้องล็อกอิน): กดบันทึกโอนออก แนบไฟล์ รับกลับเข้าคลัง ยกเลิก/แก้รายการในประวัติ หน้าต่างบนจอ 360px โหมดสว่าง · รายงานที่ยังไม่ได้ไล่: `/reports/builder` (มีตัวเลือกสถานะแล้ว), `/reports/showback` (ใช้รายการอนุญาต), แผนที่สาขา (`sites/map` นับเฉพาะ 5 สถานะเดิม)
+
 ## ยังไม่ได้ทดสอบ
 
 - หน้ารายการ: กดบันทึกในไดอะล็อกเพิ่มอุปกรณ์ ส่งซ่อม/เคลม สูญหาย แจ้งชำรุด (ไดอะล็อกเดิม) · โอนให้คนอื่น (ผ่านแค่เทสต์) · ปุ่มส่งออก Excel ด้วยมือผู้ใช้ (ตรวจจากไฟล์ที่หน้าสร้างเท่านั้น)

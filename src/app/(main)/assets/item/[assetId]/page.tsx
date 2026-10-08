@@ -769,6 +769,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                   );
                 })()}
 
+                {/* แถบ "ออกจากองค์กรแล้ว" — เครื่องที่โอนออก (ยกให้/ขาย) บอกว่าไปอยู่กับใคร เมื่อไร จากแถว disposal ล่าสุดที่เป็นการโอน */}
+                {asset.status === "transferred" && (() => {
+                  const t = asset.disposals.find((d) => d.kind !== "scrap");
+                  return (
+                    <div className="nxai-ban" role="status">
+                      <b>ออกจากองค์กรแล้ว</b>
+                      {t ? (
+                        <>
+                          <span>{t.kind === "sell" ? "ขายให้" : "ยกให้"} {t.destination ?? "-"}</span>
+                          <span>ส่งมอบ {formatDate(t.handoverDate ?? t.createdAt)}</span>
+                          {t.recipientPerson && <span>ผู้รับมอบ {t.recipientPerson}</span>}
+                          {t.documentNo && <span>เอกสาร <span className="nxai-mono">{t.documentNo}</span></span>}
+                          {t.kind === "sell" && t.salePrice != null && <span>ราคาขาย {Number(t.salePrice).toLocaleString("th-TH")} บาท</span>}
+                        </>
+                      ) : <span>ไม่มีรายละเอียดการส่งมอบ</span>}
+                      <Link href="#movements">ดูประวัติ</Link>
+                    </div>
+                  );
+                })()}
+
                 {life && <AssetLifeline events={life.events} okTo={life.okTo} outFrom={life.outFrom} />}
               </div>
             </div>
@@ -1371,13 +1391,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                           </div>
                           {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
                           {asset.disposals.length > 0 && (
-                            <AssetSection title="ประวัติการปลดระวาง" note={`${asset.disposals.length} ครั้ง`}>
+                            <AssetSection title="ประวัติการปลดระวาง / โอนออก" note={`${asset.disposals.length} ครั้ง`}>
                               <ul className="nxai-items">
                                 {asset.disposals.map((d) => (
                                   <li key={d.id}>
                                     <div className="nxai-item-m">
                                       <p><span>{WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}</span><span className="nxai-dim">{formatDateTime(d.createdAt)}</span></p>
-                                      {d.destination && <span>ปลายทาง: {d.destination}</span>}
+                                      {d.kind !== "scrap" && <span>{d.kind === "sell" ? "ขาย" : "ยกให้"}หน่วยงานนอกองค์กร{d.handoverDate ? ` · ส่งมอบ ${formatDate(d.handoverDate)}` : ""}{d.documentNo ? ` · เอกสาร ${d.documentNo}` : ""}{d.salePrice != null ? ` · ${Number(d.salePrice).toLocaleString("th-TH")} บาท` : ""}</span>}
+                                      {d.destination && <span>{d.kind !== "scrap" ? "ผู้รับ" : "ปลายทาง"}: {d.destination}{d.recipientPerson ? ` (${d.recipientPerson})` : ""}</span>}
                                       <span>ผู้ทำ {d.performedByEmail ?? "-"}{d.verifiedByEmail ? ` · ผู้ตรวจสอบ ${d.verifiedByEmail}` : ""}</span>
                                       {d.notes && <span>{d.notes}</span>}
                                     </div>

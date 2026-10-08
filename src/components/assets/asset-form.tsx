@@ -309,7 +309,7 @@ export function AssetForm({
     ) },
     { key: "status", defaultLabel: "สถานะ", gate: true, node: (l, req) => (
       <Field id="f-status" label={l} required={req} error={errors?.status}>
-        <Select value={value.status} onChange={(e) => set("status", e.target.value)}>{STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
+        <Select value={value.status} onChange={(e) => set("status", e.target.value)}>{STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}{/* "โอนออก" ตั้งได้จากปุ่มโอนออกเท่านั้น (ต้องมีผู้รับและหลักฐาน) — แสดงเป็นตัวเลือกเฉพาะเครื่องที่เป็นสถานะนี้อยู่ */}{value.status === "transferred" && <option value="transferred">โอนออก</option>}</Select>
       </Field>
     ) },
   ];

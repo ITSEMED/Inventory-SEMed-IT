@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import type { StatusFilter } from "@/components/ui/data-table";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 
-export const statusConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> = Object.fromEntries(
+export const statusConfig: Record<string, { label: string; variant: "active" | "spare" | "repair" | "retired" | "lost" | "transferred" }> = Object.fromEntries(
   (Object.keys(ASSET_STATUS_LABEL) as (keyof typeof ASSET_STATUS_LABEL)[]).map((k) => [k, { label: ASSET_STATUS_LABEL[k], variant: ASSET_STATUS_BADGE_VARIANT[k] }])
 );
 
@@ -21,5 +21,6 @@ export function buildStatusFilters(data: { status: string }[]): StatusFilter[] {
     { key: "spare", label: "สำรอง", count: count("spare") },
     { key: "repair", label: "ซ่อม", count: count("repair") },
     { key: "retired", label: "ยกเลิก", count: count("retired") },
+    ...(count("transferred") > 0 ? [{ key: "transferred", label: "โอนออก", count: count("transferred") }] : []),
   ];
 }

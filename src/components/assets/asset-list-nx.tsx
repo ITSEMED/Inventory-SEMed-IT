@@ -163,7 +163,9 @@ export function AssetListNx({
   const cur = curId != null ? visible.find((r) => r.id === curId) ?? null : null;
 
   const countOf = (st: string) => rows.filter((r) => r.status === st).length;
-  const statuses = (["active", "spare", "repair", "retired", "lost"] as const).filter((st) => countOf(st) > 0);
+  // เครื่องที่โอนออกนอกองค์กรยังอยู่ในรายการ (กรองดูได้) แต่ไม่นับในยอดรวมของหมวด
+  const ownedCount = rows.length - countOf("transferred");
+  const statuses = (["active", "spare", "repair", "retired", "lost", "transferred"] as const).filter((st) => countOf(st) > 0);
   // ตัวกรองที่มีตัวเลือกเดียว (ทั้งหมวดค่าเดียวกัน) ไม่ขึ้น — เลือกแล้วไม่ได้คัดอะไรออก
   const moreFilters = useMemo(
     () => moreFiltersFor(variant).map((f) => ({ ...f, options: filterOptions(rows, f) })).filter((f) => f.options.length >= 2),
@@ -245,7 +247,7 @@ export function AssetListNx({
       <div className="nxr-wrap nx-enter" ref={wrapRef}>
         <header className="nxas-top">
           <div className="nxas-hero">
-            <b>{rows.length}</b>
+            <b>{ownedCount}</b>
             <div>
               <strong>{title}</strong>
               <span>{statuses.length > 0 ? statuses.map((st) => `${statusLabel(st)} ${countOf(st)}`).join(" · ") : `ยังไม่มี${title}ในทะเบียน`}</span>

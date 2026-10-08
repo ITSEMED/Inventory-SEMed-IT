@@ -132,7 +132,8 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
       // ในช่วงนี้ — เช็คว่ามี AssetDisposal จริงไหม (retireAsset บังคับกรอกอยู่แล้ว คาดว่าจะครบ 100% เกือบ
       // เสมอ ยกเว้นทางเลี่ยงนอกแอป เช่น สคริปต์ import เขียน DB ตรง)
       const retiredComputerMovements = await prisma.assetMovement.findMany({
-        where: { movementType: "retire", movementDate: { gte: wipeStart, lt: endExclusive }, asset: { computerSpecs: { isNot: null } } },
+        // transfer_out = ยกให้/ขายคอมพิวเตอร์ออกนอกองค์กร ต้องมีหลักฐานล้างข้อมูลเหมือนกัน (transferOutAsset บังคับ)
+        where: { movementType: { in: ["retire", "transfer_out"] }, movementDate: { gte: wipeStart, lt: endExclusive }, asset: { computerSpecs: { isNot: null } } },
         select: { assetId: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
         orderBy: { movementDate: "desc" },
       });

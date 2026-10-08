@@ -7,6 +7,7 @@ import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTon
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AssetHit } from "@/components/assets/asset-picker";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
+import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -775,4 +776,42 @@ export async function searchStockItems(query: string, opts?: { allCategories?: b
     unitPrice: r.unitPrice != null ? Number(r.unitPrice) : null,
     warrantyEnd: r.warrantyEnd ? r.warrantyEnd.toISOString().slice(0, 10) : null,
   }));
+}
+
+/**
+ * ข้อมูลของเครื่องสำหรับหัวหน้าต่าง "โอนออกนอกองค์กร" — ดึงตอนเปิดหน้าต่าง (หน้ารายการมี AssetActions เป็นร้อยแถว)
+ * คืนเป็นข้อความที่จัดรูปแล้วทั้งหมด (วันที่คิดฝั่ง server ตามเวลาไทย) · todayISO ใช้เป็นเพดานของช่องวันที่ส่งมอบ
+ */
+export async function getTransferOutFacts(assetId: number): Promise<{
+  name: string; assetId: string; model: string; serialNo: string | null; place: string;
+  addedOn: string | null; price: string | null; warrantyEnd: string | null; warrantyActive: boolean;
+  holder: string | null; isComputer: boolean; todayISO: string;
+} | null> {
+  await requireAuth();
+  const a = await prisma.asset.findUnique({
+    where: { id: assetId },
+    select: {
+      assetId: true, deviceName: true, itemType: true, brand: true, series: true, serialNo: true, location: true,
+      dateAdded: true, purchasePrice: true, warrantyEnd: true,
+      site: { select: { name: true } }, category: { select: { nameTh: true } },
+      assignedEmployee: { select: { fullName: true } }, computerSpecs: { select: { assetId: true } },
+    },
+  });
+  if (!a) return null;
+  const model = [a.brand, a.series].filter(Boolean).join(" ");
+  const warrantyDays = daysUntil(a.warrantyEnd);
+  return {
+    name: a.deviceName?.trim() || model || a.assetId,
+    assetId: a.assetId,
+    model: [model, a.itemType || a.category?.nameTh].filter(Boolean).join(" · "),
+    serialNo: a.serialNo,
+    place: [a.site?.name, a.location].filter(Boolean).join(" "),
+    addedOn: a.dateAdded ? formatDate(a.dateAdded) : null,
+    price: a.purchasePrice != null ? `${Number(a.purchasePrice).toLocaleString("th-TH")} บาท` : null,
+    warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null,
+    warrantyActive: warrantyDays != null && warrantyDays >= 0,
+    holder: a.assignedEmployee?.fullName ?? null,
+    isComputer: a.computerSpecs != null,
+    todayISO: todayISOInThailand(),
+  };
 }

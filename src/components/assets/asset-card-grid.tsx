@@ -186,7 +186,7 @@ function MobileTile({ asset: r, variant, fields, nowMs }: { asset: AssetRow; var
   const sub = [show("brand") && model !== title ? model : null, show("department") ? r.department?.name : null].filter(Boolean).join(" · ");
 
   const warrantyDays = r.warrantyEnd ? Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / DAY_MS) : null;
-  const isRetired = r.status === "retired" || r.status === "lost";
+  const isRetired = r.status === "retired" || r.status === "lost" || r.status === "transferred";
   const warn: { label: string; tone: "bad" | "warn" }[] = [];
   if (variant === "computer" && r.edrInstalled === false && !isRetired) warn.push({ label: "ไม่มี EDR", tone: "bad" });
   if (warrantyDays !== null && !isRetired && warrantyDays <= WARRANTY_WARN_DAYS) {

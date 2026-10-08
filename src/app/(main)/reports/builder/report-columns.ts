@@ -40,7 +40,7 @@ export const NUMERIC_FIELDS = new Set<ColumnKey>(["purchasePrice", "ageYears", "
 // ฟิลด์ที่ใช้จัดกลุ่มสรุปได้
 export const GROUP_FIELDS: ColumnKey[] = ["category", "itemType", "status", "department", "site", "osLicense", "edr"];
 
-export const STATUS_OPTIONS = ["active", "spare", "repair", "retired", "lost"];
+export const STATUS_OPTIONS = ["active", "spare", "repair", "retired", "lost", "transferred"];
 export const STATUS_LABEL: Record<string, string> = ASSET_STATUS_LABEL;
 
 export type Operator = "eq" | "ne" | "contains" | "gt" | "lt";

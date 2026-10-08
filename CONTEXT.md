@@ -296,6 +296,18 @@ sending *that* dead part back to a vendor for a refund/RMA. `machineGoesToo` is 
 is attached to an asset anymore), and returning this kind of ticket never touches the BOM — Resolution
 is recorded purely as history on the ticket, regardless of which value is picked.
 
+**Transfer Out (โอนออกนอกองค์กร)**:
+A working Asset that permanently leaves the organisation because it was given away or sold — not
+because it broke. Its own status (`transferred`) and movement type (`transfer_out`), deliberately
+separate from retirement: it is not counted in the defect/lost report (which counts `retire`/`lost`
+movements) and not counted as an organisation asset (dashboard totals, category totals, stocktake,
+alerts). Available for every category. The handover details (recipient organisation, recipient
+person, handover date, document number, sale price) live on the same `AssetDisposal` row as the
+**Wipe Evidence**, distinguished by `kind` (`scrap | give | sell`); computers still require a wipe
+method. Only `transferOutAsset` may set the status — the edit form, bulk status change and import
+cannot. Reversible: returning the asset to stock or issuing it again moves it out of `transferred`,
+and the transfer stays in the history.
+
 **Wipe Evidence**:
 The record of how data was sanitized before an Asset or a BOM component permanently leaves service —
 method (`clear | purge | destroy | na`, NIST 800-88 vocabulary) plus who verified it was actually

@@ -37,7 +37,7 @@ export type EmployeeExportRow = {
 };
 
 const STATUS_TH: Record<string, string> = {
-  active: "active", spare: "spare", repair: "repair", retired: "retired", lost: "lost",
+  active: "active", spare: "spare", repair: "repair", retired: "retired", lost: "lost", transferred: "transferred",
 };
 
 /** ขอบเขตที่จะส่งออก — แยกได้เพื่อให้งานประจำวัน (แก้อุปกรณ์) ไม่ต้องแบกชีตพนักงานที่มีคอลัมน์ "ลบ"

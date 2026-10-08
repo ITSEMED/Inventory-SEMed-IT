@@ -20,7 +20,7 @@ export function planPmCopy(sources: CopySource[], openPmByAsset: Map<number, str
   const seenAssets = new Set<number>();
   for (const s of sources) {
     if (s.assetId != null) {
-      if (s.assetStatus === "retired") {
+      if (s.assetStatus === "retired" || s.assetStatus === "transferred") {
         skipped.push({ deviceName: s.deviceName, reason: "ปลดระวางแล้ว" });
         continue;
       }

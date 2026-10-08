@@ -1,0 +1,457 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>โอนอุปกรณ์ออก แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบส่งมอบ" — รายการใหม่ "โอนออก" ของปุ่มจัดการอุปกรณ์ (ยกให้/ขายให้หน่วยงานนอกองค์กร)
+   ออกแบบจากเครื่องจริง PC-50-32 (อ่านจากฐานข้อมูล 2569-10-08): Lenovo Ideacentre 24IRH9 · AIO · S/N MP2ZZ8FR · รหัส 15001041
+   สาขา TIWANON9 · ซื้อ 4 พ.ค. 2569 ราคา 19,900 บาท · ประกันถึง 31 ม.ค. 2572 · สถานะ ใช้งาน · ไม่มีผู้ถือครอง · ไม่มี UPS/ลิขสิทธิ์/ใบซ่อม/ใบยืมผูกอยู่
+   แนวคิด: หน้าต่างเรียงตามใบส่งมอบของจริง — ของชิ้นไหน → ให้ใคร → ล้างข้อมูลแล้วหรือยัง → หลักฐาน
+   ต่างจาก "แจ้งชำรุด": เครื่องไม่ได้เสีย จึงไม่นับในรายงานชำรุด/สูญหาย และมีผู้รับ เลขที่หนังสือ วันที่ส่งมอบเป็นช่องของตัวเอง */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; --ov: rgb(0 0 0 / .55); }
+:root.light { --page-bg: #eef1f5; --page-fg: #0f1419; color-scheme: light; --ov: rgb(15 20 30 / .34); }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*
+ * ธีมดาร์กมินิมอล (nx) — ส่วนกลางที่ทุกหน้าในธีมนี้ใช้ร่วมกัน (ADR 0025 · DESIGN.md §15)
+ * .nasx = รากของธีม (ชื่อมาจากหน้าแรกที่ใช้คือ /network/nas — คงชื่อไว้ ไม่เปลี่ยน) · ทุก class ขึ้นต้น nx-
+ * ตามโหมดสว่าง/มืดของแอป (.dark บน html) · สีสดมีไว้บอกสถานะเท่านั้น
+ * ไฟล์นี้มีเฉพาะ token + ชิ้นส่วนพื้นฐาน — ของเฉพาะหน้าอยู่ในไฟล์ของหน้านั้น
+ *   (components/storage/nas-dark.css, components/dashboard/nx-dashboard.css) และต้อง import ไฟล์นี้ก่อนเสมอ
+ * กับดัก: reset ปุ่มต้องเป็น :where(button) (specificity ต่ำ) · SVG ห้ามใส่ var() ใน presentation attribute ให้ใช้ style
+ */
+.nasx, .nxs {
+  /* โทนสว่าง (ค่าเริ่มต้น) ตามโหมดสว่างของแอป · ตัวเครื่อง NAS ยังเป็นไทเทเนียมเข้มทั้งสองโหมดเพราะเป็นภาพของ "ของจริง" */
+  color-scheme: light;
+  --nx-w: 15 20 30; /* สีฐานของการวางทับ: ดำเย็นในโหมดสว่าง / ขาวในโหมดมืด */
+  --nx-bg: #f3f5f8;
+  --nx-surface: #ffffff;
+  --nx-line: rgb(var(--nx-w) / 0.12);
+  --nx-line-hi: rgb(var(--nx-w) / 0.24);
+  --nx-text: #0f1419;
+  --nx-soft: #394352;
+  --nx-muted: #566070;
+  --nx-ok: #096848;
+  --nx-warn: #914d00;
+  --nx-crit: #b32d2d;
+  --nx-info: #1d5fd0;
+  --nx-inv: #151a22;
+  --nx-inv-text: #ffffff;
+  --nx-num-a: #0b0f16;
+  --nx-num-b: #657083;
+  --nx-num-watch-a: #6b3a00;
+  --nx-num-low-a: #7f1d1d;
+  --nx-fill-a: #9aa5b5;
+  --nx-fill-b: #1b2330;
+  --nx-card-a: #ffffff;
+  --nx-card-b: #f7f9fc;
+  --nx-card-edge: rgb(var(--nx-w) / 0.9);
+  --nx-halo: rgba(60, 100, 170, 0.12);
+  /* สีบนตัวเครื่อง (ไม่เปลี่ยนตามโหมด) */
+  --nx-d-text: #f4f5f7;
+  --nx-d-muted: #8a8f99;
+  --nx-d-ok: #34d399;
+  --nx-d-warn: #ffb340;
+  --nx-d-crit: #ff5d55;
+  --nx-d-info: #9ec1ff;
+  --nx-tone: var(--nx-ok);
+  --nx-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* ชั้นความสูงของพื้นผิว (แสง/เงา) — โหมดสว่างใช้เงาจริง โหมดมืดใช้เส้นแสงด้านบน + เงาดำ */
+  --nx-sh-c: 15 20 30;
+  --nx-sh-1: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  --nx-sh-2: 0 2px 4px rgb(15 20 30 / 0.07), 0 18px 40px -16px rgb(15 20 30 / 0.28);
+  --nx-sh-pop: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38);
+  --nx-sh-btn: 0 1px 2px rgb(15 20 30 / 0.10);
+  --nx-spot: rgb(40 90 200 / 0.05);
+  --nx-spot-edge: rgb(40 90 200 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.9);
+}
+.nasx {
+  /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
+  position: relative;
+  color: var(--nx-text);
+  padding: 16px clamp(0px, 2vw, 24px) 32px;
+  line-height: 1.6;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
+  font-size: 15px;
+}
+.dark .nasx, .dark .nxs {
+  color-scheme: dark;
+  --nx-w: 255 255 255;
+  --nx-bg: #060709;
+  --nx-surface: #0e0f12;
+  --nx-text: #f4f5f7;
+  --nx-soft: #b9bec8;
+  --nx-muted: #8a8f99;
+  --nx-ok: #34d399;
+  --nx-warn: #ffb340;
+  --nx-crit: #ff5d55;
+  --nx-info: #9ec1ff;
+  --nx-inv: #f4f5f7;
+  --nx-inv-text: #0a0a0a;
+  --nx-num-a: #ffffff;
+  --nx-num-b: #8a90a0;
+  --nx-num-watch-a: #fff3d6;
+  --nx-num-low-a: #ffe1de;
+  --nx-fill-a: #5d6370;
+  --nx-fill-b: #e9ecf2;
+  --nx-card-a: rgb(var(--nx-w) / 0.045);
+  --nx-card-b: rgb(var(--nx-w) / 0.012);
+  --nx-card-edge: rgb(var(--nx-w) / 0.06);
+  --nx-halo: rgba(150, 170, 210, 0.13);
+  --nx-sh-c: 0 0 0;
+  --nx-sh-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --nx-sh-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 22px 46px -18px rgb(0 0 0 / 0.95);
+  --nx-sh-pop: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --nx-sh-btn: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --nx-spot: rgb(255 255 255 / 0.055);
+  --nx-spot-edge: rgb(255 255 255 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.16);
+}
+.nasx * { box-sizing: border-box; }
+.nasx :where(h2, p, ul) { margin: 0; padding: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
+.nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1560px; margin-inline: auto; }
+
+.nx-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nx-name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.nx-meta { color: var(--nx-muted); font-size: 13px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; font-weight: 500; }
+.nx-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-tone); box-shadow: 0 0 10px var(--nx-tone); animation: nx-breathe 2.6s ease-in-out infinite; }
+
+.nx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.nx-k { color: var(--nx-muted); font-size: 14px; letter-spacing: 0.08em; }
+.nx-num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.nx-num b { font-weight: 200; font-size: clamp(88px, 20vw, 200px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nx-num.watch b { background-image: linear-gradient(180deg, var(--nx-num-watch-a) 20%, var(--nx-warn) 100%); }
+.nx-num.low b { background-image: linear-gradient(180deg, var(--nx-num-low-a) 20%, var(--nx-crit) 100%); }
+.nx-num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--nx-muted); }
+.nx-sub { color: var(--nx-soft); font-size: clamp(15px, 2.2vw, 18px); }
+.nx-sub b { font-weight: 500; color: var(--nx-text); }
+.nx-gap { color: var(--nx-muted); font-size: 14px; min-height: 22px; }
+
+.nx-banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--nx-surface)); font-weight: 500; }
+.nx-banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+
+.nx-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+.nx-seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); transition: background 0.2s, color 0.2s; }
+.nx-seg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nx-chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); transition: background 0.2s; }
+.nx-chip:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nx-chip:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+
+.nx-cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .nx-cards { grid-template-columns: minmax(0, 1fr); } }
+.nx-card { position: relative; isolation: isolate; min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); transition: box-shadow .3s; }
+@media (max-width: 560px) { .nx-card { padding: 20px; } }
+.nx-card h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nx-big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.nx-big small { font-size: 0.34em; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 10px; }
+.nx-note { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nx-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.nx-cgrid { stroke: rgb(var(--nx-w) / 0.06); stroke-width: 1; fill: none; }
+.nx-ax { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nx-crosst { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nx-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--nx-muted); font-size: 13px; }
+.nx-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nx-lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.nx-dp { background: var(--nx-inv); }
+.nx-dd { background: rgb(var(--nx-w) / 0.16); }
+.nx-dx { border: 1px dashed var(--nx-crit); }
+
+.nx-list { list-style: none; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nx-list h2 { padding: 22px 24px 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nx-row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nx-row:hover, .nx-row.hl { background: rgb(var(--nx-w) / 0.045); }
+.nx-rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nx-rm { flex: 1; min-width: 0; }
+.nx-rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nx-rm span { color: var(--nx-muted); font-size: 13px; }
+.nx-rt { flex: none; text-align: right; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); min-width: 52px; }
+.nx-rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--nx-ok)); }
+.nx-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.nx-rs.warn { --c: var(--nx-warn); }
+.nx-rs.crit { --c: var(--nx-crit); }
+@media (max-width: 560px) {
+  .nx-row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; }
+  .nx-rt { margin-left: auto; }
+  .nx-rs { min-width: 0; }
+  .nx-rm { flex-basis: calc(100% - 50px); }
+}
+.nx-foot { text-align: center; color: var(--nx-muted); font-size: 13px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.nx-rv { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(18px); } }
+/* ── เข้าหน้า (อัตโนมัติทุกหน้าในธีม) ──
+   ส่วนที่เป็นลูกโดยตรงของกล่องหน้า (.nx-wrap หรือกล่องที่ใส่ .nx-enter) ลอยขึ้นไล่ลำดับจากบนลงล่าง
+   การ์ดใบที่ 2 เป็นต้นไปในแถวเดียวกันเหลื่อมตามอีกเล็กน้อย · กำหนดลำดับเองได้ด้วย --i · ไม่เอาใส่ .nx-still
+   ใช้ :where() ให้ specificity ต่ำ — ไฟล์ของหน้าทับได้ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว (กฎด้านล่าง) */
+.nasx :where(.nx-wrap, .nx-enter) > :where(:not(.nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(2)) { --nx-row: 1; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(3)) { --nx-row: 2; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(4)) { --nx-row: 3; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(5)) { --nx-row: 4; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(6)) { --nx-row: 5; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(n + 7)) { --nx-row: 6; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 2):not(.nx-rv, .nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--nx-row, 0) * 110ms + 90ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 3):not(.nx-rv, .nx-still)) { animation-delay: calc(var(--nx-row, 0) * 110ms + 180ms); }
+@keyframes nx-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes nx-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .nasx *, .nasx *::before, .nasx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ตัวเลขพระเอกเต้นเบา ๆ เมื่อค่าเข้าเขตเตือน */
+.nx-pulse .nx-num b { animation: nx-pulse 2.4s ease-in-out infinite; }
+@keyframes nx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nx-pulse .nx-num b { animation: none !important; } }
+/* โครงร่างตอนกำลังโหลด (loading.tsx ของหน้าในธีมนี้) — แสงกวาดสีกลาง ไม่ใช้สี accent ของธีม Nexus */
+.nx-sk { display: block; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nx-sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--nx-w) / 0.07), transparent); animation: nx-sweep 1.6s ease-in-out infinite; }
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* ── แสงบนการ์ด: สปอตไลต์ตามเมาส์ (ขอบสว่างเฉพาะช่วงใกล้เคอร์เซอร์ + แสงจางในเนื้อการ์ด) ──
+   --mx/--my ตั้งโดย <NxFx /> (components/nx/nx-fx.tsx) · ไม่มีเมาส์/ลดการเคลื่อนไหว = ไม่ทำงาน */
+.nx-card::before, .nx-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nx-card::before { padding: 1px; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot-edge), transparent 62%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 2; }
+.nx-card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot), transparent 65%); z-index: 0; }
+@media (hover: hover) { .nx-card:hover::before, .nx-card:hover::after { opacity: 1; } .nx-card:hover { box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-2); } }
+@media (prefers-reduced-motion: reduce) { .nx-card::before, .nx-card::after { display: none; } }
+/* ปุ่ม/แคปซูลของธีม: นูนเล็กน้อย กดแล้วจม */
+.nx-chip, .nx-pill { box-shadow: var(--nx-sh-btn); }
+.nx-chip { transition: background .2s, transform .12s, box-shadow .2s; }
+.nx-chip:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+
+/* ── เมนูแบบเลื่อนลงของตัวควบคุมกลาง (ui/select, ui/dropdown-menu) เมื่ออยู่ในหน้าธีม nx ──
+   เมนูถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) และกำหนดสีเองในกฎนี้
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) */
+body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #ffffff; --nxp-line: rgb(15 20 30 / 0.14); --nxp-text: #0f1419; --nxp-muted: #566070; --nxp-hi: rgb(15 20 30 / 0.07);
+  background: var(--nxp-bg) !important; border: 1px solid var(--nxp-line) !important; border-radius: 18px !important; padding: 6px !important;
+  color: var(--nxp-text); backdrop-filter: none !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+}
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #15171b; --nxp-line: rgb(255 255 255 / 0.13); --nxp-text: #f4f5f7; --nxp-muted: #8a8f99; --nxp-hi: rgb(255 255 255 / 0.09);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) {
+  min-height: 38px; border-radius: 12px; font-size: 14px; color: var(--nxp-text);
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
+  background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
+@media (max-width: 860px) {
+  body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
+}
+
+/* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
+   ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน
+   วิธี: ตั้งค่า token ของธีมเดิม (--primary, --svc, --ring, --card, --border …) ใหม่เป็นสีกลางเฉพาะในกล่องนี้
+   ตัวควบคุมกลางข้างใน (Field, Input, Select, DatePicker, ปุ่ม) จึงเปลี่ยนตามเองโดยไม่ต้องแก้ทีละตัว
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) · แบบ: docs/mockups/design-nx-minimal.html */
+body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --svc: var(--primary); --svc-soft: var(--primary); --svc-ink: var(--primary-foreground);
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+  --nxp-line: rgb(15 20 30 / 0.16); --nxp-sh: 0 4px 10px rgb(15 20 30 / 0.10), 0 34px 70px -20px rgb(15 20 30 / 0.42);
+  background: linear-gradient(180deg, #ffffff, #f7f9fc) !important; backdrop-filter: none !important;
+  border: 1px solid var(--nxp-line) !important; box-shadow: var(--nxp-sh) !important;
+  color: hsl(var(--foreground));
+}
+.dark body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+  --nxp-line: rgb(255 255 255 / 0.16); --nxp-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 40px 90px -24px rgb(0 0 0 / 1);
+  background: linear-gradient(180deg, #17191d, #101114) !important;
+}
+body:has(.nasx) .dialog-content:not([class*="inset-y-0"]) { border-radius: 26px !important; padding: 26px; gap: 18px; }
+body:has(.nasx) .dialog-content::before { display: none; }
+body:has(.nasx) .dialog-content h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+body:has(.nasx) .dialog-content :is(.text-xs, .text-2xs) { font-size: 13px; }
+body:has(.nasx) .dialog-content :is(input, textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border-radius: 14px; }
+body:has(.nasx) .dialog-content :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"], button[aria-haspopup="dialog"]) { min-height: 44px; }
+body:has(.nasx) .dialog-overlay { background: rgb(15 20 30 / 0.38); backdrop-filter: blur(6px); }
+.dark body:has(.nasx) .dialog-overlay { background: rgb(0 0 0 / 0.6); }
+/* หน้าที่ส่งตัวแปรฟอนต์ของธีมมากับหน้าต่าง (className={nxFontVars}) ได้ฟอนต์เดียวกับหน้า */
+body:has(.nasx) .dialog-content.nx-dlg { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
+
+
+.nasx.mk-root { padding: 0 0 56px; min-height: 0; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar h1 { margin: 0; font-size: 18px; font-weight: 500; color: var(--nx-text); }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-stage { padding: 24px 16px 40px; }
+.mk-stage.dim { background: var(--ov); }
+
+/* ── หน้าต่าง ── */
+.mk-dlg { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 660px; margin: 0 auto; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); color: var(--nx-text); }
+.mk-dlg h2 { margin: 0; padding-right: 44px; font-size: 21px; font-weight: 500; letter-spacing: -.01em; }
+.mk-dlg .sub { margin: 4px 0 0; font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.mk-x { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--nx-muted); }
+.mk-x svg { width: 18px; height: 18px; }
+/* ของชิ้นไหน */
+.mk-dev { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.035); }
+.mk-dev .pic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); }
+.mk-dev .pic svg { width: 24px; height: 24px; }
+.mk-dev b { display: block; font-size: 17px; font-weight: 500; }
+.mk-dev span { display: block; font-size: 14px; color: var(--nx-soft); line-height: 1.55; overflow-wrap: anywhere; }
+.mk-dev .mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13.5px; }
+.mk-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: 14px; }
+.mk-facts div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.mk-facts dt { color: var(--nx-muted); font-size: 13.5px; }
+.mk-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+/* กลุ่มช่อง */
+.mk-grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.mk-grp > h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mk-grp > h3 small { margin-left: 8px; font-size: 13.5px; font-weight: 400; color: var(--nx-muted); }
+.mk-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f label, .mk-f .lb { font-size: 14px; font-weight: 500; color: var(--nx-text); }
+.mk-f label i, .mk-f .lb i { margin-left: 3px; font-style: normal; color: var(--nx-crit); }
+.mk-f label small, .mk-f .lb small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.mk-in { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px; border-radius: 13px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 15px; }
+textarea.mk-in { min-height: 76px; padding: 11px 14px; line-height: 1.55; resize: vertical; }
+select.mk-in { appearance: none; }
+.mk-in::placeholder { color: var(--nx-muted); }
+.mk-in:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.mk-f.bad .mk-in, .mk-f.bad .mk-seg2 { border-color: var(--nx-crit); }
+.mk-f .err { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--nx-crit); }
+.mk-f .help { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; }
+.mk-seg2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); }
+.mk-seg2 button { appearance: none; border: 0; background: none; font: inherit; cursor: pointer; display: grid; gap: 1px; justify-items: start; min-height: 46px; padding: 6px 12px; border-radius: 10px; color: var(--nx-soft); font-size: 15px; text-align: left; }
+.mk-seg2 button small { font-size: 13px; color: var(--nx-muted); }
+.mk-seg2 button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.09); color: var(--nx-text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.mk-file { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 13px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; }
+.mk-file svg { width: 17px; height: 17px; flex: none; }
+/* ผลที่จะเกิด */
+.mk-out { display: grid; gap: 8px; margin: 0; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); list-style: none; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.mk-out li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+.mk-out li svg { width: 16px; height: 16px; margin-top: 3px; color: var(--nx-ok); }
+.mk-out li.warn svg { color: var(--nx-warn); }
+.mk-out b { font-weight: 500; color: var(--nx-text); }
+.mk-sum { padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-crit) 45%, transparent); background: color-mix(in srgb, var(--nx-crit) 8%, var(--nx-surface)); color: var(--nx-crit); font-size: 14px; font-weight: 500; }
+.mk-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin: 0 -26px -26px; padding: 14px 26px; border-top: 1px solid var(--nx-line); border-radius: 0 0 26px 26px; background: var(--nx-surface); }
+.mk-btn { appearance: none; font: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font-size: 15px; font-weight: 500; }
+.mk-btn.solid { border-color: transparent; background: var(--nx-inv); color: var(--nx-inv-text); }
+.mk-btn svg { width: 17px; height: 17px; }
+@media (max-width: 600px) { .mk-stage { padding: 12px 8px 32px; } .mk-dlg { padding: 18px; border-radius: 22px; } .mk-two { grid-template-columns: minmax(0, 1fr); } .mk-foot { margin: 0 -18px -18px; padding: 12px 18px; border-radius: 0 0 22px 22px; } .mk-foot .mk-btn { flex: 1 1 auto; } }
+
+/* ── หลังบันทึก ── */
+.mk-after { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 980px; margin: 0 auto; }
+.mk-after h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--nx-text); }
+.mk-after h3 small { margin-left: 8px; font-size: 13.5px; font-weight: 400; color: var(--nx-muted); }
+.mk-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.mk-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.mk-head b { font-size: 24px; font-weight: 400; letter-spacing: -.01em; color: var(--nx-text); }
+.mk-st { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; font-weight: 500; color: var(--nx-soft); }
+.mk-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-info); }
+.mk-st.old::before { background: var(--nx-muted); }
+.mk-gone { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-info) 40%, var(--nx-line)); background: color-mix(in srgb, var(--nx-info) 7%, transparent); font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); }
+.mk-gone svg { width: 18px; height: 18px; margin-top: 3px; color: var(--nx-info); }
+.mk-gone b { font-weight: 500; color: var(--nx-text); }
+.mk-gone a { color: var(--nx-text); text-underline-offset: 3px; }
+.mk-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.mk-tl li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--nx-line); font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.mk-tl li:first-child { border-top: 0; }
+.mk-tl time { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.mk-tl b { font-weight: 500; color: var(--nx-text); }
+.mk-tl li.new b { color: var(--nx-info); }
+.mk-tbl { overflow-x: auto; }
+.mk-tbl table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+.mk-tbl th { padding: 8px 12px 8px 0; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line-hi); }
+.mk-tbl td { padding: 11px 12px 11px 0; vertical-align: top; line-height: 1.55; color: var(--nx-soft); border-bottom: 1px solid var(--nx-line); }
+.mk-tbl td:first-child { color: var(--nx-text); font-weight: 500; white-space: nowrap; }
+.mk-tbl td.old { color: var(--nx-muted); }
+</style>
+
+<div class="nasx mk-root">
+  <div class="mk-bar">
+    <h1>โอนอุปกรณ์ออกนอกองค์กร · แบบ A “ใบส่งมอบ”</h1>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าจอ" id="v-seg"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <p style="margin:0;padding:10px 16px 0;font-size:13.5px;color:var(--nx-muted)">ข้อมูลเครื่องเป็นของจริง (PC-50-32) · ชื่อผู้รับ เลขที่หนังสือ และราคาขายในตัวอย่างเป็นข้อมูลสมมติ</p>
+  <div class="mk-stage" id="stage"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={x:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),pc:I('<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',1.7),ok:I('<path d="M20 6 9 17l-5-5"/>',2.4),warn:I('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),clip:I('<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'),out:I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>')};
+const f=(o)=>'<div class="mk-f'+(o.err?" bad":"")+'"><label for="'+o.id+'">'+o.lb+(o.req?'<i>*</i>':'')+(o.opt?'<small>'+o.opt+'</small>':'')+'</label>'+o.body+(o.err?'<p class="err">'+o.err+'</p>':'')+(o.help?'<p class="help">'+o.help+'</p>':'')+'</div>';
+const inp=(id,v,ph)=>'<input class="mk-in" id="'+id+'" value="'+(v||"")+'" placeholder="'+(ph||"")+'">';
+
+const ST={
+ empty:{tab:"เปิดหน้าต่าง",org:"",person:"",kind:"give",date:"8 ต.ค. 2569",doc:"",wipe:"",ver:"",note:""},
+ full:{tab:"กรอกครบ",org:"โรงเรียนวัดบางพูด",person:"นายสมชาย ใจดี (ครูผู้ดูแลห้องคอมพิวเตอร์)",kind:"give",date:"10 ต.ค. 2569",doc:"SEMed-IT 2569/041",wipe:"purge",ver:"itsemed@semed.co.th",note:"ยกให้ตามมติผู้บริหาร เครื่องใช้งานได้ปกติ",file:"หนังสือส่งมอบ-PC-50-32.pdf"},
+ sell:{tab:"เลือก “ขาย”",org:"บริษัท รับซื้อคอมมือสอง จำกัด",person:"",kind:"sell",price:"6,500",date:"10 ต.ค. 2569",doc:"",wipe:"purge",ver:"",note:""},
+ bad:{tab:"กดบันทึกโดยไม่กรอก",org:"",person:"",kind:"give",date:"8 ต.ค. 2569",doc:"",wipe:"",ver:"",note:"",err:1}
+};
+const WIPE=[["","— เลือกวิธีล้างข้อมูล —"],["clear","ล้างแบบเขียนทับ (Clear)"],["purge","ล้างแบบกู้คืนไม่ได้ (Purge)"],["destroy","ทำลายตัวเก็บข้อมูล (Destroy)"]];
+function dialog(s){
+  const kind='<div class="mk-seg2" role="group" aria-label="ลักษณะการโอน"><button type="button" data-k="give" aria-pressed="'+(s.kind==="give")+'">ยกให้<small>ไม่คิดมูลค่า</small></button><button type="button" data-k="sell" aria-pressed="'+(s.kind==="sell")+'">ขาย<small>มีราคาขาย</small></button></div>';
+  return '<div class="mk-dlg" role="dialog" aria-label="โอนอุปกรณ์ออกนอกองค์กร"><span class="mk-x">'+IC.x+'</span>'
+  +'<div><h2>โอนอุปกรณ์ออกนอกองค์กร</h2><p class="sub">ใช้เมื่อยกให้หรือขายเครื่องที่ยังใช้งานได้ให้หน่วยงานอื่น เครื่องจะออกจากทะเบียนใช้งาน แต่ประวัติทั้งหมดยังอยู่</p></div>'
+  +(s.err?'<div class="mk-sum" role="alert">ยังบันทึกไม่ได้ กรอกให้ครบ 2 ช่อง: หน่วยงานผู้รับ และวิธีล้างข้อมูล</div>':'')
+  +'<div class="mk-dev"><span class="pic">'+IC.pc+'</span><div><b>PC-50-32</b><span>Lenovo Ideacentre 24IRH9 · AIO · คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์ ห้องสำนักงาน</span><span class="mono">15001041 · S/N MP2ZZ8FR</span></div></div>'
+  +'<dl class="mk-facts"><div><dt>ซื้อเมื่อ</dt><dd>4 พ.ค. 2569</dd></div><div><dt>ราคาซื้อ</dt><dd>19,900 บาท</dd></div><div><dt>ประกันถึง</dt><dd>31 ม.ค. 2572</dd></div><div><dt>ผู้ถือครอง</dt><dd>ไม่มี</dd></div></dl>'
+  +'<div class="mk-grp"><h3>ให้ใคร</h3>'
+   +f({id:"org",lb:"หน่วยงานผู้รับ",req:1,err:s.err&&"กรอกชื่อหน่วยงานที่รับเครื่อง",body:inp("org",s.org,"เช่น โรงเรียน มูลนิธิ บริษัท")})
+   +f({id:"person",lb:"ผู้รับมอบ",opt:"ไม่บังคับ",body:inp("person",s.person,"ชื่อและตำแหน่งของคนที่มารับเครื่อง")})
+   +'<div class="mk-two">'+f({id:"kind",lb:"ลักษณะการโอน",req:1,body:kind})
+   +(s.kind==="sell"?f({id:"price",lb:"ราคาขาย (บาท)",opt:"ไม่บังคับ",body:inp("price",s.price,"0")}):f({id:"doc",lb:"เลขที่หนังสือ / เอกสาร",opt:"ไม่บังคับ",body:inp("doc",s.doc,"เลขที่หนังสือส่งมอบ")}))+'</div>'
+   +'<div class="mk-two">'+f({id:"date",lb:"วันที่ส่งมอบ",req:1,body:inp("date",s.date)})
+   +(s.kind==="sell"?f({id:"doc",lb:"เลขที่หนังสือ / เอกสาร",opt:"ไม่บังคับ",body:inp("doc",s.doc,"เลขที่ใบเสร็จหรือหนังสือ")}):'<div></div>')+'</div>'
+  +'</div>'
+  +'<div class="mk-grp"><h3>ล้างข้อมูลก่อนส่งมอบ<small>บังคับ เพราะเครื่องนี้เป็นคอมพิวเตอร์</small></h3><div class="mk-two">'
+   +f({id:"wipe",lb:"วิธีล้างข้อมูล",req:1,err:s.err&&"เลือกวิธีที่ใช้ล้างข้อมูลในเครื่อง",body:'<select class="mk-in" id="wipe">'+WIPE.map(w=>'<option'+(w[0]===s.wipe?" selected":"")+'>'+w[1]+'</option>').join("")+'</select>'})
+   +f({id:"ver",lb:"ผู้ตรวจสอบ",opt:"ไม่บังคับ",body:inp("ver",s.ver,"คนที่ยืนยันว่าล้างแล้วจริง")})+'</div></div>'
+  +'<div class="mk-grp"><h3>หลักฐาน</h3>'
+   +f({id:"file",lb:"หนังสือส่งมอบ หรือใบรับของที่ผู้รับเซ็น",opt:"ไม่บังคับ",body:'<div class="mk-file">'+IC.clip+(s.file||"เลือกไฟล์รูปหรือ PDF")+'</div>'})
+   +f({id:"note",lb:"หมายเหตุ",opt:"ไม่บังคับ",body:'<textarea class="mk-in" id="note" placeholder="เช่น ยกให้ตามมติผู้บริหาร">'+(s.note||"")+'</textarea>'})+'</div>'
+  +'<ul class="mk-out" aria-label="เมื่อกดบันทึก"><li>'+IC.ok+'<span>สถานะเปลี่ยนเป็น <b>โอนออก</b> ผู้ถือครองถูกปลด และลงประวัติการเคลื่อนย้าย</span></li><li>'+IC.ok+'<span><b>ไม่นับ</b>ในรายงานอุปกรณ์ชำรุด/สูญหาย และไม่อยู่ในรายการตรวจนับ แจ้งเตือนประกัน/PM ของเครื่องนี้หยุด</span></li><li class="warn">'+IC.warn+'<span>ประกันยังเหลือถึง <b>31 ม.ค. 2572</b> แจ้งผู้รับได้ว่ายังเคลมกับผู้ผลิตได้</span></li></ul>'
+  +'<div class="mk-foot"><button type="button" class="mk-btn">ยกเลิก</button><button type="button" class="mk-btn solid">'+IC.out+'บันทึกการโอนออก</button></div></div>';
+}
+function after(){
+  return '<div class="mk-after">'
+  +'<h3>หน้าของเครื่องหลังบันทึก<small>ส่วนหัวและประวัติ</small></h3>'
+  +'<div class="mk-panel"><div class="mk-head"><b>PC-50-32</b><span class="mk-st">โอนออก</span></div>'
+   +'<div class="mk-gone">'+IC.out+'<span><b>ออกจากองค์กรแล้ว เมื่อ 10 ต.ค. 2569</b> · ยกให้ โรงเรียนวัดบางพูด · ผู้รับมอบ นายสมชาย ใจดี · หนังสือเลขที่ SEMed-IT 2569/041 · ล้างข้อมูลแบบกู้คืนไม่ได้ (Purge) ตรวจโดย itsemed@semed.co.th · <a href="#">เปิดหนังสือส่งมอบ</a></span></div>'
+   +'<ul class="mk-tl"><li class="new"><time>10 ต.ค. 2569</time><span><b>โอนออก</b> · ยกให้ โรงเรียนวัดบางพูด · จาก คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์ ห้องสำนักงาน · โดย itsemed@semed.co.th</span></li><li><time>28 ส.ค. 2569</time><span><b>โอนย้าย</b> · สำนักงาน → ห้องสำนักงาน</span></li><li><time>4 พ.ค. 2569</time><span><b>รับเข้าคลัง</b> · ซื้อ 19,900 บาท</span></li></ul></div>'
+  +'<h3>ที่อื่นในระบบ<small>เทียบกับการกด “แจ้งชำรุด” ที่ใช้อยู่ตอนนี้</small></h3>'
+  +'<div class="mk-panel"><div class="mk-tbl"><table><thead><tr><th>หน้า</th><th>โอนออก (ใหม่)</th><th>แจ้งชำรุด (เดิม)</th></tr></thead><tbody>'
+   +'<tr><td>ทะเบียนอุปกรณ์</td><td>ป้าย “โอนออก” และกรองสถานะนี้ได้</td><td class="old">ป้าย “ยกเลิก”</td></tr>'
+   +'<tr><td>ปุ่มจัดการอุปกรณ์</td><td>รายการ “โอนออก” อยู่ถัดจาก “แจ้งชำรุด”</td><td class="old">มีแต่ “แจ้งชำรุด”</td></tr>'
+   +'<tr><td>รายงานชำรุด / สูญหาย</td><td>ไม่นับ</td><td class="old">นับเป็นอุปกรณ์เสีย 1 เครื่อง</td></tr>'
+   +'<tr><td>ประวัติเบิก-จ่าย</td><td>ชนิดรายการ “โอนออก” มีผู้รับและเลขที่หนังสือ</td><td class="old">ชนิด “จำหน่าย / ยกเลิก”</td></tr>'
+   +'<tr><td>รายงานการล้างข้อมูล</td><td>นับเป็นเครื่องที่มีหลักฐานการล้าง เหมือนเดิม</td><td class="old">นับ</td></tr>'
+   +'<tr><td>แก้ไขภายหลัง</td><td>ย้อนกลับได้ด้วย “รับกลับเข้าคลัง” ถ้าคีย์ผิดเครื่อง</td><td class="old">เหมือนกัน</td></tr>'
+  +'</tbody></table></div></div></div>';
+}
+const VIEWS=[...Object.keys(ST).map(k=>[k,ST[k].tab]),["after","หลังบันทึก"]];
+let cur=new URLSearchParams(location.search).get("v")||"empty";
+function render(){const isDlg=cur!=="after";$("stage").className="mk-stage"+(isDlg?" dim":"");$("stage").innerHTML=isDlg?dialog(ST[cur]):after();
+  $("v-seg").innerHTML=VIEWS.map(v=>'<button type="button" data-v="'+v[0]+'" aria-pressed="'+(v[0]===cur)+'">'+v[1]+'</button>').join("");
+  $("v-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=b.dataset.v;render();});
+  document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{cur=b.dataset.k==="sell"?"sell":"full";render();});}
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+mode(new URLSearchParams(location.search).get("mode")!=="light");render();
+</script>

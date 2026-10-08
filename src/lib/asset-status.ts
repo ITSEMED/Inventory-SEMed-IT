@@ -13,11 +13,12 @@ export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
   repair: "ส่งซ่อม",
   retired: "ยกเลิก",
   lost: "สูญหาย",
+  transferred: "โอนออก",
 };
 
 /** ชื่อ variant ตรงกับ key ของ AssetStatus พอดีอยู่แล้ว (ตั้งชื่อ Badge variant ตาม status ไว้แต่แรก) */
 export const ASSET_STATUS_BADGE_VARIANT: Record<AssetStatus, AssetStatus> = {
-  active: "active", spare: "spare", repair: "repair", retired: "retired", lost: "lost",
+  active: "active", spare: "spare", repair: "repair", retired: "retired", lost: "lost", transferred: "transferred",
 };
 
 /**
@@ -34,4 +35,5 @@ export const ASSET_STATUS_COLOR: Record<AssetStatus, string> = {
   repair: "#f5a824",
   retired: "#8a9e8d",
   lost: "#f0493d",
+  transferred: "#7aa7d9",
 };

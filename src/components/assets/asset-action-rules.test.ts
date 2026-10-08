@@ -23,7 +23,17 @@ test("spare ที่ยังมีคนถือครอง = ใช้ง�
 });
 
 test("ใช้งานอยู่: คืน/โอน/ส่งซ่อม/สูญหาย/แจ้งชำรุด ครบ", () => {
-  assert.deepEqual(all("active"), ["return", "transfer", "repair", "lost", "retire"]);
+  assert.deepEqual(all("active"), ["return", "transfer", "repair", "lost", "retire", "transferOut"]);
+});
+
+test("โอนออกนอกองค์กร: ทำได้เฉพาะเครื่องที่อยู่กับเรา (ใช้งาน/สำรอง) — ไม่ใช่เครื่องที่ส่งซ่อม ยกเลิก หรือหาย", () => {
+  assert.ok(all("active").includes("transferOut"));
+  assert.ok(all("spare").includes("transferOut"));
+  for (const s of ["repair", "retired", "lost", "transferred"]) assert.ok(!all(s).includes("transferOut"), `${s} ไม่ควรมีปุ่มโอนออก`);
+});
+
+test("โอนออกแล้ว: รับกลับเข้าคลังหรือเบิกใหม่ได้ ไม่มีส่งซ่อม/แจ้งชำรุด (เครื่องไม่อยู่ที่เรา)", () => {
+  assert.deepEqual(planAssetActions("transferred", false), { lead: "takeBack", rest: ["reissue"] });
 });
 
 test("ยกเลิกใช้งาน (ชำรุด): ส่งซ่อม/เคลมได้", () => {

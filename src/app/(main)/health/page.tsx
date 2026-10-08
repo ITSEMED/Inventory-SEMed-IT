@@ -17,7 +17,7 @@ async function getRetiredWithOwner(): Promise<RuleGroupData> {
   try {
     // ตัวอย่างรายการนอกคะแนน: retired/lost ที่ยังมีข้อมูลค้าง (ดูอย่างเดียว)
     const rows = await prisma.asset.findMany({
-      where: { status: { in: ["retired", "lost"] } },
+      where: { status: { in: ["retired", "lost", "transferred"] } },
       select: { assetId: true, deviceName: true, brand: true, status: true, assignedTo: true, serialNo: true },
       orderBy: { assetId: "asc" },
     });

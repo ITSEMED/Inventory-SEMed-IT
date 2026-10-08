@@ -27,7 +27,7 @@ const OS_LICENSE_LABEL: Record<string, string> = {
 
 // สีของจุดสถานะ — มีข้อความกำกับเสมอ (ASSET_STATUS_LABEL)
 const STATUS_TONE: Record<AssetStatus, string> = {
-  active: "var(--nx-ok)", spare: "var(--nx-warn)", repair: "var(--nx-warn)", retired: "var(--nx-crit)", lost: "var(--nx-crit)",
+  active: "var(--nx-ok)", spare: "var(--nx-warn)", repair: "var(--nx-warn)", retired: "var(--nx-crit)", lost: "var(--nx-crit)", transferred: "var(--nx-info)",
 };
 
 function warranty(end: Date | null): { value: string; note: string } | null {

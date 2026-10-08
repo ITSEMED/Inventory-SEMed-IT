@@ -1,6 +1,6 @@
 import type { MovementType } from "@prisma/client";
 import type { LucideIcon } from "lucide-react";
-import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle } from "lucide-react";
+import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle, LogOut } from "lucide-react";
 
 /**
  * ป้ายภาษาไทยของ MovementType — แหล่งเดียว (เดิมประกาศซ้ำใน 3 ไฟล์ คำไทยไม่ตรงกัน เช่น
@@ -17,6 +17,7 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   retire: "จำหน่าย / ยกเลิก",
   transfer: "โอนย้าย",
   lost: "สูญหาย",
+  transfer_out: "โอนออกนอกองค์กร",
 };
 
 /** ป้ายสั้น — ใช้ในที่แคบ (badge/dashboard) */
@@ -29,6 +30,7 @@ export const MOVEMENT_TYPE_LABEL_SHORT: Record<MovementType, string> = {
   retire: "จำหน่าย",
   transfer: "โอนย้าย",
   lost: "สูญหาย",
+  transfer_out: "โอนออก",
 };
 
 export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
@@ -40,6 +42,7 @@ export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
   retire: Trash2,
   transfer: ArrowRightLeft,
   lost: HelpCircle,
+  transfer_out: LogOut,
 };
 
 /**
@@ -60,6 +63,7 @@ export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
   retire: "text-muted-foreground",
   transfer: "text-warm",
   lost: "text-destructive",
+  transfer_out: "text-sky",
 };
 
 /**
@@ -76,10 +80,11 @@ export const MOVEMENT_TYPE_PILL: Record<MovementType, string> = {
   retire: "text-muted-foreground border-border-strong/40 bg-muted",
   transfer: "text-warm border-warm/30 bg-warm/10",
   lost: "text-destructive border-destructive/30 bg-destructive/10",
+  transfer_out: "text-sky border-sky/30 bg-sky/10",
 };
 
 /** ใช้กับ <Badge variant=...> ที่ reuse สีสถานะ asset (active/spare/repair/retired/lost) */
-export const MOVEMENT_TYPE_BADGE_VARIANT: Record<MovementType, "active" | "spare" | "repair" | "retired" | "lost"> = {
+export const MOVEMENT_TYPE_BADGE_VARIANT: Record<MovementType, "active" | "spare" | "repair" | "retired" | "lost" | "transferred"> = {
   receive: "spare",
   assign: "active",
   return: "spare",
@@ -88,4 +93,5 @@ export const MOVEMENT_TYPE_BADGE_VARIANT: Record<MovementType, "active" | "spare
   retire: "retired",
   transfer: "active",
   lost: "lost",
+  transfer_out: "transferred",
 };

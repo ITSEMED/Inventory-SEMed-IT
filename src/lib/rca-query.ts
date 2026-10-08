@@ -127,7 +127,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
   // ── "ควรทำ RCA" + "เกิดซ้ำหลังปิด": ใช้ query ใบซ่อมชุดเดียวกัน (กวาดครั้งเดียว ห้ามเรียกต่อเครื่อง) ──
   const sinceKey = shiftDateKey(todayKey, -Math.max(settings.repeatWindowDays, settings.recurrenceWatchDays + 365));
   const tickets = await prisma.repairTicket.findMany({
-    where: { deletedAt: null, status: { not: "cancelled" }, createdAt: { gte: new Date(`${sinceKey}T00:00:00.000Z`) }, asset: { status: { not: "retired" } } },
+    where: { deletedAt: null, status: { not: "cancelled" }, createdAt: { gte: new Date(`${sinceKey}T00:00:00.000Z`) }, asset: { status: { notIn: ["retired", "transferred"] } } },
     select: { ticketNo: true, assetId: true, createdAt: true, sentDate: true },
   });
   const events = tickets.map((t) => ({ assetId: t.assetId, ticketNo: t.ticketNo, dateKey: thDateKey(t.sentDate ?? t.createdAt) }));

@@ -20,8 +20,8 @@ import { daysUntil, employeeDisplayName, formatDate, TH_TIME_ZONE } from "@/lib/
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
   const [statusCounts, categoryCounts, categories, reportedTotal, reportedDone, openRepairs] = await Promise.all([
-    prisma.asset.groupBy({ by: ["status"], _count: { status: true } }),
-    prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
+    prisma.asset.groupBy({ by: ["status"], where: { status: { not: "transferred" } }, _count: { status: true } }),
+    prisma.asset.groupBy({ by: ["categoryId"], where: { status: { not: "transferred" } }, _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
     prisma.assetCategory.findMany(),
     // การ์ด "แจ้งซ่อมทั้งหมด/เสร็จแล้ว" คือของ IT support โดยเฉพาะ — กันปนกับ HIS/CRM (เฟส 2 ของแผน)
     prisma.repairRequest.count({ where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),

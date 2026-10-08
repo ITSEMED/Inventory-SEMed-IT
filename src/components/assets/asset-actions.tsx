@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, LogOut, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +25,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
+import { TransferOutDialog } from "./transfer-out-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { listAssetLocations, listRepairReceiverNames } from "@/lib/actions/lookups";
@@ -91,6 +92,7 @@ export function AssetActions({
 }) {
   const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost" | "retire">(null);
   const [repairOpen, setRepairOpen] = useState(false);
+  const [transferOutOpen, setTransferOutOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   // issue form state
@@ -287,11 +289,18 @@ export function AssetActions({
       label: "แจ้งชำรุด", icon: AlertTriangle, run: () => setOpen("retire"), variant: "ghost", muted: true,
       title: "ตั้งสถานะชำรุด/ปลดระวาง — เปิดได้แม้เครื่องยกเลิก/สูญหายไปแล้ว เพื่อกรอก/แก้ข้อมูล disposal ย้อนหลัง",
     },
+    transferOut: {
+      label: "โอนออก", icon: LogOut, run: () => setTransferOutOpen(true), variant: "ghost", muted: true,
+      title: "ยกให้หรือขายเครื่องที่ยังใช้งานได้ให้หน่วยงานนอกองค์กร — ไม่นับเป็นชำรุด",
+    },
+    // ใช้หน้าต่าง "คืน" ตัวเดิม (returnAsset → สำรอง) — ประวัติการโอนออกยังอยู่ในไทม์ไลน์
+    takeBack: { label: "รับกลับเข้าคลัง", icon: Undo2, run: () => setOpen("return"), variant: "outline", title: "เครื่องกลับมาอยู่กับเรา (คีย์ผิดเครื่อง หรือผู้รับคืนมา)" },
   };
 
   const plan = planAssetActions(status, hasUser);
   const assetName = assetIdStr ?? assetLabel ?? String(assetId);
   const hasRepairAction = plan.lead === "repair" || plan.rest.includes("repair");
+  const hasTransferOutAction = plan.rest.includes("transferOut");
 
   /**
    * แถวปุ่ม 1 แถว — เขียนเป็นฟังก์ชันธรรมดา (ไม่ใช่คอมโพเนนต์ย่อย จะได้ไม่ remount ทุก render)
@@ -403,6 +412,11 @@ export function AssetActions({
           onOpenChange={setRepairOpen}
           departments={departments}
         />
+      )}
+
+      {/* โอนออกนอกองค์กร — วาดนอกเมนูเสมอ (หน้าต่างใต้ DropdownMenuContent เปิดแล้วหาย) และเฉพาะแถวที่มี action นี้ */}
+      {hasTransferOutAction && (
+        <TransferOutDialog assetId={assetId} open={transferOutOpen} onOpenChange={setTransferOutOpen} revalidatePaths={revalidatePaths} needsDisposal={needsDisposal} />
       )}
 
       {/* เบิก */}

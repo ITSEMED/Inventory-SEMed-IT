@@ -123,7 +123,7 @@ export type RolloutCoverageRow = {
  */
 export async function getRolloutCoverage(): Promise<{ covered: number; total: number; rows: RolloutCoverageRow[] }> {
   const assets = await prisma.asset.findMany({
-    where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } },
+    where: { category: { code: "01" }, status: { notIn: ["retired", "lost", "transferred"] } },
     select: {
       id: true,
       assetId: true,
@@ -357,8 +357,8 @@ export async function getAgentOverviewData(): Promise<AgentOverviewData> {
     getAgentOverviewDevices(now),
     prisma.appSetting.findUnique({ where: { key: AGENT_HEALTH_THRESHOLDS_KEY }, select: { value: true } }),
     prisma.agentDeviceChange.count({ where: { severity: "critical", createdAt: { gte: new Date(now - 7 * 24 * HOUR) } } }),
-    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } } }),
-    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] }, agentDevice: { isNot: null } } }),
+    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost", "transferred"] } } }),
+    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost", "transferred"] }, agentDevice: { isNot: null } } }),
     prisma.agentHeartbeatBucket.findMany({
       where: { hourBucket: { gte: new Date(startMs), lte: new Date(lastFullHour) } },
       select: { hourBucket: true, deviceId: true },

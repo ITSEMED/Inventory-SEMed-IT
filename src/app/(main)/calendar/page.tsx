@@ -124,15 +124,15 @@ export default async function CalendarPage() {
       select: { id: true, phoneNumber: true, carrier: true, expiryDate: true, assetId: true, holderEmployee: { select: { fullName: true } }, asset: { select: { assetId: true } } },
     }),
     prisma.assetMobileDetail.findMany({
-      where: { simExpiry: { gte: futureFrom, lte: to }, asset: { status: { not: "retired" } } },
+      where: { simExpiry: { gte: futureFrom, lte: to }, asset: { status: { notIn: ["retired", "transferred"] } } },
       select: { assetId: true, phoneNumber: true, simExpiry: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.assetNetworkDetail.findMany({
-      where: { simRenewalDate: { gte: futureFrom, lte: to }, asset: { status: { not: "retired" } } },
+      where: { simRenewalDate: { gte: futureFrom, lte: to }, asset: { status: { notIn: ["retired", "transferred"] } } },
       select: { assetId: true, simNumber: true, simRenewalDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.assetUpsDetail.findMany({
-      where: { nextBatteryChangeDate: { gte: from, lte: to }, asset: { status: { not: "retired" } } },
+      where: { nextBatteryChangeDate: { gte: from, lte: to }, asset: { status: { notIn: ["retired", "transferred"] } } },
       select: { batterySerialNo: true, nextBatteryChangeDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
   ]);
