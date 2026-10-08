@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   rollupRequestStatus, procColumnOf, procFilterCounts, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
   issuedQtyProgress, isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, outstandingAcrossRequests,
+  lineIssueState, issuableNowQty, prepList,
 } from "./procurement";
 
 const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected") => ({ status });
@@ -199,4 +200,37 @@ test("procFilterCounts: นับจากกติกาเดียวกั�
   assert.equal(c.verified, 0);
   assert.equal(c.overdue, 1);
   assert.equal(c.pending, 2);
+});
+
+const line = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected", quantity: number, issuedQty: number, stockItemId: number | null = null, itemDescription = "x") =>
+  ({ status, quantity, issuedQty, stockItemId, itemDescription });
+
+test("lineIssueState: จ่ายได้ / ของไม่พอ / รอของ / จ่ายครบ / ตัดออก", () => {
+  assert.equal(lineIssueState(line("pending", 3, 1), 2), "go");
+  assert.equal(lineIssueState(line("pending", 3, 1), 1), "short");
+  assert.equal(lineIssueState(line("pending", 3, 1), 0), "short");
+  assert.equal(lineIssueState(line("pending", 3, 0), null), "go"); // ไม่ผูกคลัง ระบบไม่รู้ยอด
+  assert.equal(lineIssueState(line("awaiting_stock", 2, 0), 10), "wait");
+  assert.equal(lineIssueState(line("issued", 2, 2), 0), "done");
+  assert.equal(lineIssueState(line("rejected", 2, 0), 10), "dropped");
+});
+
+test("issuableNowQty: นับเฉพาะบรรทัดที่ของในคลังพอ", () => {
+  const stock = new Map([[1, 5], [2, 0]]);
+  const items = [line("pending", 3, 1, 1), line("pending", 2, 0, 2), line("awaiting_stock", 4, 0, 1), line("pending", 1, 0, null), line("cancelled", 9, 0, 1)];
+  assert.equal(issuableNowQty(items, (id) => stock.get(id) ?? null), 3);
+});
+
+test("prepList: รวมข้ามใบตามของในคลัง ข้ามใบที่ปิดแล้ว เรียงที่ขาดไว้บน", () => {
+  const stock = new Map([[1, 10], [2, 1]]);
+  const rows = prepList([
+    { status: "requested", items: [line("pending", 2, 0, 1, "เมาส์"), line("pending", 2, 0, 2, "SSD")] },
+    { status: "verified", items: [line("pending", 3, 1, 1, "เมาส์ M190"), line("pending", 1, 0, null, "สายพิเศษ"), line("issued", 5, 5, 2, "SSD")] },
+    { status: "issued", items: [line("pending", 9, 0, 2, "SSD")] },
+  ], (id) => stock.get(id) ?? null);
+  assert.deepEqual(rows.map((r) => [r.name, r.need, r.requests, r.onHand, r.short]), [
+    ["SSD", 2, 1, 1, 1],
+    ["เมาส์", 4, 2, 10, 0],
+    ["สายพิเศษ", 1, 1, null, 0],
+  ]);
 });

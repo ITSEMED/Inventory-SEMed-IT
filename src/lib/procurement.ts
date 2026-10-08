@@ -206,6 +206,57 @@ export function outstandingSummary(items: OutstandingItem[]): { qty: number; lin
   return { qty, lines, ready, awaitingStock };
 }
 
+// ─── จ่ายได้ไหม (หน้ารายการคำขอ แบบ "เคาน์เตอร์จ่ายของ") ─────────────────
+// เทียบของที่ยังค้างของแต่ละบรรทัดกับคงเหลือในคลัง — onHand = null คือรายการที่ไม่ได้ผูกกับของในคลัง
+// (พนักงานพิมพ์ชื่อเอง) ซึ่งระบบไม่รู้ยอด จึงถือว่าจ่ายได้และให้ IT ตัดสินเอง
+
+export type LineIssueState = "go" | "short" | "wait" | "done" | "dropped";
+
+export function lineIssueState(item: OutstandingItem, onHand: number | null): LineIssueState {
+  if (isDropped(item.status)) return "dropped";
+  const left = outstandingQty(item);
+  if (left === 0) return "done";
+  if (item.status === "awaiting_stock") return "wait";
+  return onHand != null && onHand < left ? "short" : "go";
+}
+
+/** จำนวนชิ้นของใบนี้ที่จ่ายได้ตอนนี้ = ผลรวมของที่ค้างในบรรทัดที่ของในคลังพอ (ดูทีละบรรทัด ไม่หักกันข้ามบรรทัด) */
+export function issuableNowQty(items: (OutstandingItem & { stockItemId: number | null })[], onHandOf: (stockItemId: number) => number | null): number {
+  let n = 0;
+  for (const i of items) {
+    if (lineIssueState(i, i.stockItemId != null ? onHandOf(i.stockItemId) : null) === "go") n += outstandingQty(i);
+  }
+  return n;
+}
+
+export type PrepRow = { key: string; name: string; stockItemId: number | null; need: number; requests: number; onHand: number | null; short: number };
+
+/**
+ * ของที่ต้องเตรียม: รวมของที่ยังค้างจ่ายของทุกใบที่ยังไม่ปิด เทียบกับคงเหลือในคลัง
+ * รวมตามของในคลัง (stockItemId) · รายการที่ไม่ผูกคลังรวมตามชื่อที่พิมพ์ · เรียงที่ขาดมากไว้บน แล้วตามจำนวนที่ต้องจ่าย
+ */
+export function prepList(
+  requests: { status: ProcurementStatus; items: (OutstandingItem & { itemDescription: string; stockItemId: number | null })[] }[],
+  onHandOf: (stockItemId: number) => number | null,
+): PrepRow[] {
+  const m = new Map<string, PrepRow & { seen: Set<number> }>();
+  requests.forEach((r, idx) => {
+    if (PROC_CLOSED.includes(r.status)) return;
+    for (const i of r.items) {
+      const need = outstandingQty(i);
+      if (need === 0) continue;
+      const key = i.stockItemId != null ? `s${i.stockItemId}` : `n${i.itemDescription.trim().toLowerCase()}`;
+      const row = m.get(key) ?? { key, name: i.itemDescription, stockItemId: i.stockItemId, need: 0, requests: 0, onHand: i.stockItemId != null ? onHandOf(i.stockItemId) : null, short: 0, seen: new Set<number>() };
+      row.need += need;
+      row.seen.add(idx);
+      m.set(key, row);
+    }
+  });
+  return [...m.values()]
+    .map(({ seen, ...row }) => ({ ...row, requests: seen.size, short: row.onHand != null ? Math.max(0, row.need - row.onHand) : 0 }))
+    .sort((a, b) => b.short - a.short || b.need - a.need || a.name.localeCompare(b.name, "th"));
+}
+
 /** สรุปของค้างข้ามทั้งหน้า — ใบที่ปิดไปแล้ว (ตีกลับ/ยกเลิก) ไม่นับ ต่อให้มีรายการค้างค้างอยู่ */
 export function outstandingAcrossRequests(
   requests: { status: ProcurementStatus; neededByDate?: string | null; items: OutstandingItem[] }[],

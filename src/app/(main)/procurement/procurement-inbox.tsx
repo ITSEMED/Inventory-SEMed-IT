@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useTransition, useOptimistic } from "react";
+import { useState, useEffect, useMemo, useRef, useTransition, useOptimistic, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ExternalLink, LayoutGrid, List, Search } from "lucide-react";
+import { Plus, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -13,7 +13,6 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
@@ -21,15 +20,16 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import {
-  PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, PROC_DROPPABLE, procColumnOf, validateItems, procFilterCounts, matchesProcFilter,
+  PROC_STATUS_TH, PROC_CLOSED, PROC_DROPPABLE, procColumnOf, validateItems, procFilterCounts, matchesProcFilter, outstandingSummary,
   type ProcColumnKey, type ProcViewFilter,
 } from "@/lib/procurement";
-import { ProcurementStatCards } from "./procurement-stat-cards";
 import { sessionErrorToast } from "@/lib/session-error";
-import { KanbanColumnTabs } from "@/components/kanban/kanban-board";
-import { ProcurementBoard } from "./procurement-board";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "./item-rows-editor";
-import { RequisitionList } from "./requisition-list";
+import { ProcurementNxList, type ProcSort } from "@/components/procurement/procurement-nx-list";
+import { ProcurementNxBoard } from "@/components/procurement/procurement-nx-board";
+import "@/styles/nx-theme.css";
+import "@/components/stock/nx-stock.css";
+import "@/components/procurement/nx-procurement.css";
 import { ProcurementTicketBody } from "@/components/procurement/procurement-ticket-body";
 import { createProcurementRequest, setProcStatus, markProcurementRequestRead } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "@/lib/queries/procurement-request-row";
@@ -87,7 +87,6 @@ export function ProcurementInbox({
   const [pending, startTransition] = useTransition();
   const [, startRow] = useTransition();
   const [view, setView] = useState<"board" | "list">("list");
-  const [mobileColumn, setMobileColumn] = useState<ProcColumnKey>("requested");
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(new Set());
   const [optimisticRows, applyPatch] = useOptimistic(requests, (state: ProcRow[], patch: { id: number; status: ProcurementStatus }) =>
     state.map((r) => (r.id === patch.id ? { ...r, ...patch } : r))
@@ -102,11 +101,25 @@ export function ProcurementInbox({
     !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
   ), [optimisticRows, q]);
   const counts = useMemo(() => procFilterCounts(searchedRows), [searchedRows]);
-  const rows = useMemo(() => searchedRows.filter((r) => matchesProcFilter(r, filter)), [searchedRows, filter]);
-  const colCounts = useMemo(
-    () => Object.fromEntries(PROC_COLUMNS.map((x) => [x.key, counts[x.key]])) as Record<ProcColumnKey, number>,
-    [counts],
+  const [prio, setPrio] = useState<"all" | RequestPriority>("all");
+  const [sort, setSort] = useState<ProcSort>("needed");
+  const [refreshing, setRefreshing] = useState(false);
+  const rows = useMemo(
+    () => searchedRows.filter((r) => matchesProcFilter(r, filter) && (prio === "all" || r.priority === prio)),
+    [searchedRows, filter, prio],
   );
+  // ของค้างจ่ายรวม (ชิ้น) และส่วนที่ไม่ได้รอของเข้า — ใช้ outstandingSummary ชุดเดียวกับป้ายในแถว
+  const pendingQty = useMemo(() => searchedRows.filter((r) => !PROC_CLOSED.includes(r.status)).reduce((acc, r) => {
+    const o = outstandingSummary(r.items);
+    return { qty: acc.qty + o.qty, ready: acc.ready + o.ready };
+  }, { qty: 0, ready: 0 }), [searchedRows]);
+  const onHandById = useMemo(() => new Map(stockPick.map((s) => [s.id, s.onHand ?? 0])), [stockPick]);
+  const openCount = searchedRows.filter((r) => !PROC_CLOSED.includes(r.status)).length;
+  function refresh() {
+    setRefreshing(true);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 600);
+  }
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -219,69 +232,80 @@ export function ProcurementInbox({
     });
   };
 
+  const cell = (key: ProcViewFilter, label: string, color: string, value: number, sub: string, hot = false) => (
+    <button type="button" aria-pressed={filter === key} className={hot ? "hot" : undefined} style={{ "--c": color } as CSSProperties}
+      onClick={() => setFilter(filter === key ? "all" : key)}
+      aria-label={`${label} ${value} ใบ — ${filter === key ? "กดเพื่อล้างตัวกรอง" : "กดเพื่อกรอง"}`}>
+      <span className="l">{label}</span><span className="v">{value.toLocaleString()}<small>ใบ</small></span><span className="s">{sub}</span>
+    </button>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          {searchedRows.length === optimisticRows.length ? `${optimisticRows.length} คำขอ` : `พบ ${searchedRows.length} จาก ${optimisticRows.length} คำขอ`}
-        </p>
-        {/* เดิม flex เดียวไม่ wrap — บนจอ 375px ปุ่ม 3 กลุ่มยาวเกินความกว้างจอ ล้นออกขวาแบบมองไม่เห็น
-            (flex item ไม่ยอมหดต่ำกว่าความกว้างเนื้อหาข้างใน เหมือนปัญหา grid ที่ต้อง minmax(0,…))
-            มือถือ: สแตกเต็มบรรทัดตามลำดับความสำคัญ (สร้างคำขอ > เปิดฟอร์ม > สลับมุมมอง) */}
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-          <Button variant="primary" size="sm" className="w-full gap-1.5 sm:w-auto" onClick={() => open({ type: "create" })}>
-            <Plus className="h-4 w-4" /> สร้างคำขอ (IT คีย์เอง)
-          </Button>
-          <a href="/procurement-request" target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border-strong px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04] sm:min-h-0 sm:w-auto">
-            <ExternalLink className="h-4 w-4" /> เปิดฟอร์มพนักงาน
-          </a>
-          <div className="flex w-full items-center gap-0.5 rounded-xl border border-border-strong p-0.5 sm:w-auto" role="group" aria-label="รูปแบบการแสดงผล">
-            {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
-              <button key={v} type="button" onClick={() => switchView(v)} aria-pressed={view === v}
-                className={cn("flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0 sm:flex-none",
-                  view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
-                <Icon className="h-3.5 w-3.5" /> {label}
-              </button>
+    <div className="nxsk nxpq">
+      <div className="nxsk-page nx-enter">
+        <header className="nxsk-head">
+          <div>
+            <h1>คำขอเบิกอุปกรณ์</h1>
+            <p>{searchedRows.length === optimisticRows.length ? `${optimisticRows.length} คำขอ` : `พบ ${searchedRows.length} จาก ${optimisticRows.length} คำขอ`} · IT ตัดสินทีละรายการ: จ่าย / ไม่อนุมัติ / รอของเข้า</p>
+          </div>
+          <div className="nxsk-acts">
+            <a className="nxsk-btn" href="/procurement-request" target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />เปิดฟอร์มพนักงาน</a>
+            <button type="button" className="nxsk-btn solid" onClick={() => open({ type: "create" })}><Plus aria-hidden="true" />สร้างคำขอ (IT คีย์เอง)</button>
+          </div>
+        </header>
+
+        {/* แถบคิว — ตัวเลขทุกช่องมาจาก procFilterCounts ชุดเดียวกับบอร์ด กดช่องที่เลือกอยู่ซ้ำ = ล้างตัวกรอง */}
+        <div className="nx-card nxpq-strip nx-still" role="group" aria-label="กรองคำขอตามคิว">
+          {cell("all", "ทั้งหมด", "var(--nx-soft)", counts.all, `ยังไม่ปิด ${openCount} ใบ`)}
+          {cell("requested", "รอพิจารณา", "var(--nx-info)", counts.requested, "ยังไม่ได้ตัดสิน จ่าย / ไม่อนุมัติ")}
+          {cell("verified", "ตรวจของชำรุด", "var(--nx-warn)", counts.verified, "กำลังตรวจของเก่าก่อนจ่าย")}
+          {cell("awaiting", "รอของเข้า", "var(--nxr-violet, #b9a2ff)", counts.awaiting, "ของหมด รอรับเข้าคลัง")}
+          {cell("pending", "ค้างจ่าย", "var(--nx-ok)", counts.pending, `${pendingQty.qty.toLocaleString()} ชิ้น · พร้อมจ่าย ${pendingQty.ready.toLocaleString()}`)}
+          {cell("overdue", "เลยวันที่ต้องการ", "var(--nx-crit)", counts.overdue, counts.overdue > 0 ? "ยังไม่ปิด ต้องรีบตาม" : "ไม่มีใบที่เลยกำหนด", counts.overdue > 0)}
+        </div>
+
+        <div className="nxpq-tools">
+          <div className="grow">
+            <input type="search" className="nxsk-in" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่ ผู้ขอ แผนก อุปกรณ์" aria-label="ค้นหาคำขอ" />
+          </div>
+          <button type="button" className="nxpq-chip" aria-pressed={filter === "issued"} onClick={() => setFilter(filter === "issued" ? "all" : "issued")}>จ่ายแล้ว <b>{counts.issued}</b></button>
+          <button type="button" className="nxpq-chip" aria-pressed={filter === "rejected"} onClick={() => setFilter(filter === "rejected" ? "all" : "rejected")}>ไม่อนุมัติ / ยกเลิก <b>{counts.rejected}</b></button>
+          <div className="nx-seg" role="group" aria-label="ความเร่งด่วน">
+            {(["all", "high", "medium", "low"] as const).map((p) => (
+              <button key={p} type="button" aria-pressed={prio === p} onClick={() => setPrio(p)}>{p === "all" ? "ทุกความเร่ง" : PRIORITY_TH[p]}</button>
             ))}
           </div>
+          {view === "list" && (
+            <select className="nxpq-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as ProcSort)}>
+              <option value="needed">เรียง: วันที่ต้องการ (งานค้างก่อน)</option>
+              <option value="recent">เรียง: ล่าสุด</option>
+              <option value="who">เรียง: ผู้ขอ ก→ฮ</option>
+              <option value="left">เรียง: ค้างมากสุดก่อน</option>
+            </select>
+          )}
+          <button type="button" className="nxsk-btn" onClick={refresh} disabled={refreshing} title="โหลดรายการคำขอใหม่"><RefreshCw className={refreshing ? "nxpq-spin" : undefined} aria-hidden="true" />รีเฟรช</button>
+          <div className="nx-seg" role="group" aria-label="รูปแบบการแสดงผล">
+            <button type="button" aria-pressed={view === "list"} onClick={() => switchView("list")}>รายการ</button>
+            <button type="button" aria-pressed={view === "board"} onClick={() => switchView("board")}>บอร์ด</button>
+          </div>
         </div>
-      </div>
 
-      <ProcurementStatCards counts={counts} active={filter} onSelect={setFilter} />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…" aria-label="ค้นหาคำขอ" className="w-full pl-8" />
-        </div>
-        {view === "board" && filter !== "all" && (
-          <button type="button" onClick={() => setFilter("all")} className="neb-pill rounded-full border px-2.5 py-1 text-xs">
-            ล้างตัวกรอง
-          </button>
-        )}
-      </div>
-
-      {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) — เดิมไม่มี ต่างจากบอร์ด repairs/requests
-          ที่มีอยู่แล้ว ทำให้บนมือถือได้ 5 คอลัมน์ซ้อนกันยาวไม่มีทางกรอง (ผู้ใช้แจ้ง 2569-08-20) ---------- */}
-      {view === "board" && (
-        <KanbanColumnTabs columns={PROC_COLUMNS} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} />
-      )}
-
-      {view === "board" ? (
-        <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} mobileColumn={mobileColumn} />
-      ) : (
-        <RequisitionList rows={searchedRows} counts={counts} tab={filter} onTab={setFilter} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
-      )}
-
-      {/* ใบที่ปิดเกิน 30 วันไม่โหลดมาโดยปริยาย (หน้าเบา) — ลิงก์นี้คือทางเดียวที่หาใบเก่าเจอจากหน้านี้ */}
-      <p className="text-center text-xs text-muted-foreground">
-        {allClosed ? (
-          <>กำลังแสดงคำขอที่ปิดแล้วทั้งหมด · <Link href="/procurement" className="font-medium text-primary hover:underline">แสดงเฉพาะ 30 วันล่าสุด</Link></>
+        {view === "board" ? (
+          <ProcurementNxBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
         ) : (
-          <>คำขอที่ปิดแล้วแสดงเฉพาะ 30 วันล่าสุด · <Link href="/procurement?closed=all" className="font-medium text-primary hover:underline">แสดงทั้งหมด</Link></>
+          <ProcurementNxList rows={rows} allRows={searchedRows} sort={sort} onHandById={onHandById} unreadIds={unread}
+            hasFilter={filter !== "all" || prio !== "all" || q !== ""} onOpen={(row) => open({ type: "ticket", row })} />
         )}
-      </p>
+
+        {/* ใบที่ปิดเกิน 30 วันไม่โหลดมาโดยปริยาย (หน้าเบา) — ลิงก์นี้คือทางเดียวที่หาใบเก่าเจอจากหน้านี้ */}
+        <p className="nxpq-foot">
+          {allClosed ? (
+            <>กำลังแสดงคำขอที่ปิดแล้วทั้งหมด · <Link href="/procurement">แสดงเฉพาะ 30 วันล่าสุด</Link></>
+          ) : (
+            <>คำขอที่ปิดแล้วแสดงเฉพาะ 30 วันล่าสุด · <Link href="/procurement?closed=all">แสดงทั้งหมด</Link></>
+          )}
+        </p>
+      </div>
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
       <Dialog open={dialog?.type === "create"} onOpenChange={(o) => { if (!pending) guardCloseCreate(o, setCreateOpen); }}>

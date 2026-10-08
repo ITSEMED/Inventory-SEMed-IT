@@ -5,6 +5,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { getOperator } from "@/lib/actions/_session";
 import { ProcurementInbox } from "./procurement-inbox";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +109,12 @@ export default async function ProcurementPage({ searchParams }: { searchParams: 
 
   return (
     <PageShell title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกจากคลัง IT → IT ตัดสินทีละรายการ: จ่าย / ไม่อนุมัติ / ของหมด รอของเข้า">
-      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors} unreadIds={unreadIds} allClosed={allClosed} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors} unreadIds={unreadIds} allClosed={allClosed} />
+        </div>
+      </div>
     </PageShell>
   );
 }
