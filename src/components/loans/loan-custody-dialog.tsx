@@ -77,6 +77,8 @@ export function LoanCustodyDialog({
     loan.defaultAccessories.map((name) => ({ name, included: true }))
   );
   const [signature, setSignature] = useState<string | null>(null);
+  // วาดลายเซ็นไว้แต่ยังไม่ได้กด "บันทึกลายเซ็น" — ถ้าปล่อยให้ยืนยันได้ ลายเซ็นจะหายเงียบ ๆ (ใบถูกบันทึกแบบไม่มีลายเซ็น)
+  const [signaturePending, setSignaturePending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -97,6 +99,7 @@ export function LoanCustodyDialog({
       const missingNoReason = accessories.find((a) => !a.included && !a.reason?.trim());
       if (missingNoReason) next.accessories = `กรุณาระบุเหตุผลที่ไม่ได้คืน "${missingNoReason.name}"`;
     }
+    if (!signature && signaturePending) next.signature = "วาดลายเซ็นไว้แล้วแต่ยังไม่ได้กด “บันทึกลายเซ็น” — กดบันทึกลายเซ็นก่อน หรือกด “ล้าง” ถ้าไม่ต้องการลายเซ็น";
     return next;
   }
 
@@ -253,8 +256,9 @@ export function LoanCustodyDialog({
                   <button type="button" onClick={() => setSignature(null)} className="min-h-[44px] shrink-0 touch-manipulation text-xs text-muted-foreground hover:text-foreground sm:min-h-0">เซ็นใหม่</button>
                 </div>
               ) : (
-                <SignaturePad onSave={setSignature} />
+                <SignaturePad onSave={(v) => { setSignature(v); setSignaturePending(false); }} quietSave onPendingChange={setSignaturePending} />
               )}
+              {errors.signature && <p id="f-signature" role="alert" tabIndex={-1} className="mt-1.5 text-xs text-destructive">{errors.signature}</p>}
             </div>
           </div>
 

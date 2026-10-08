@@ -8,6 +8,13 @@ import { cn } from "@/lib/utils";
 interface SignaturePadProps {
   onSave: (dataUrl: string) => void;
   className?: string;
+  /**
+   * ปุ่ม "บันทึกลายเซ็น" เป็นปุ่มขอบ ไม่ใช่ปุ่มสีทึบ — ใช้ในหน้าต่างที่มีปุ่มยืนยันหลักของตัวเองอยู่แล้ว
+   * (หนึ่งหน้าต่างมีปุ่มสีทึบปุ่มเดียว — DESIGN.md §15) ค่าเริ่มต้นคงเป็นปุ่มสีทึบเหมือนเดิม
+   */
+  quietSave?: boolean;
+  /** แจ้งว่ามีเส้นที่วาดไว้แต่ยังไม่ได้กดบันทึก — ให้ฟอร์มที่ครอบอยู่กันการส่งทั้งที่ลายเซ็นยังไม่ถูกเก็บ */
+  onPendingChange?: (pending: boolean) => void;
 }
 
 /**
@@ -164,12 +171,13 @@ export function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400):
   return canvas.toDataURL("image/png");
 }
 
-export function SignaturePad({ onSave, className }: SignaturePadProps) {
+export function SignaturePad({ onSave, className, quietSave, onPendingChange }: SignaturePadProps) {
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [portrait, setPortrait] = useState(false);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const hasDrawn = strokes.length > 0;
+  useEffect(() => { onPendingChange?.(hasDrawn); }, [hasDrawn, onPendingChange]);
 
   // แนะนำให้หมุนจอตอนเซ็นเต็มจอ — iOS Safari ไม่รองรับการสั่งล็อกแนวจอด้วยโค้ด
   // (screen.orientation.lock ใช้ไม่ได้) จึงทำได้แค่บอกใบ้ และต้องเซ็นได้ทั้งสองแนวอยู่ดี
@@ -256,7 +264,10 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
         type="button"
         onClick={save}
         disabled={!hasDrawn}
-        className="flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          "flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50",
+          quietSave ? "border border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15" : "bg-primary text-primary-foreground hover:brightness-110",
+        )}
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         บันทึกลายเซ็น
