@@ -35,13 +35,36 @@ export function QtyStepper({ value, onChange, min = 1, max, label, id }: {
   );
 }
 
-/** ป้ายของรายการที่กำลังทำ: ชื่อ + รายละเอียด + คงเหลือในคลัง */
-export function StockPlate({ name, sub, onHand, unit }: { name?: string | null; sub?: ReactNode; onHand: number; unit: string }) {
+/** ข้อมูลของรายการที่หน้าต่างใช้แสดงป้ายและคำเตือน — ทุกช่องไม่บังคับ มีเท่าไหนแสดงเท่านั้น */
+export type StockPlateInfo = {
+  name?: string | null;
+  brand?: string | null; model?: string | null; variantLabel?: string | null; location?: string | null;
+  /** คำอธิบายสำเร็จรูป (ใช้แทน ยี่ห้อ/รุ่น/ตัวเลือก เมื่อผู้เรียกมีอยู่แล้ว) */
+  detail?: string | null;
+  reorderLevel?: number | null;
+  /** ราคาต่อหน่วยปัจจุบัน */
+  unitPrice?: number | null;
+};
+
+/** คำเตือนเมื่อยอดหลังทำรายการแตะจุดสั่งซื้อหรือหมด — undefined = ไม่มีอะไรต้องเตือน */
+export function lowStockNote(after: number | null, reorderLevel?: number | null): string | undefined {
+  if (after == null) return undefined;
+  if (after <= 0) return "ของจะหมดคลัง";
+  if (reorderLevel != null && reorderLevel > 0 && after <= reorderLevel) return `จะถึงจุดสั่งซื้อ (${reorderLevel.toLocaleString()})`;
+  return undefined;
+}
+
+/** ป้ายของรายการที่กำลังทำ: ชื่อ + ยี่ห้อ/ตัวเลือก/ที่เก็บ/จุดสั่งซื้อ + คงเหลือในคลัง */
+export function StockPlate({ info, onHand, unit }: { info?: StockPlateInfo; onHand: number; unit: string }) {
+  const parts = [info?.detail ?? ([info?.brand, info?.model].filter(Boolean).join(" ") || null), info?.detail ? null : info?.variantLabel, info?.location].filter(Boolean);
+  const reorder = info?.reorderLevel != null && info.reorderLevel > 0 ? info.reorderLevel : null;
   return (
     <div className="nxqd-item">
       <div>
-        <b>{name || "รายการในคลัง"}</b>
-        {sub && <><br /><span>{sub}</span></>}
+        <b>{info?.name || "รายการในคลัง"}</b>
+        {(parts.length > 0 || reorder != null) && (
+          <><br /><span>{parts.join(" · ")}{parts.length > 0 && reorder != null ? " · " : ""}{reorder != null && <>จุดสั่งซื้อ <i>{reorder.toLocaleString()}</i></>}</span></>
+        )}
       </div>
       <div className={onHand > 0 ? "stk" : "stk out"}><b>{onHand.toLocaleString()}</b><span>{unit}ในคลัง</span></div>
     </div>

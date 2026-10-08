@@ -23,7 +23,7 @@ import { EditStockItem, type EditStockItemData } from "./edit-stock-item";
 import { adjustStock, issueStock, issueStockToCustomer, issueStockToInternal, deactivateStockItem, deleteStockItemPermanently } from "@/lib/actions/stock";
 import { cn } from "@/lib/utils";
 import { NX_DIALOG } from "@/components/design/design-actions";
-import { QtyStepper, StockMath, StockPlate } from "./stock-dialog-parts";
+import { QtyStepper, StockMath, StockPlate, lowStockNote, type StockPlateInfo } from "./stock-dialog-parts";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -71,6 +71,8 @@ export function StockRowActions({
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [open, setOpen] = useState<null | "receive" | "return" | "issue" | "adjust">(null);
+  // ป้ายของในหัวหน้าต่าง: ผู้เรียกที่ส่งข้อมูลของหน้าต่างแก้ไขมา (edit) มีรายละเอียดครบ ไม่งั้นแสดงเท่าที่มีคือชื่อ
+  const info: StockPlateInfo = edit?.item ?? { name: itemName };
   const [editOpen, setEditOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
@@ -323,13 +325,13 @@ export function StockRowActions({
             <DialogTitle>จ่ายของออกจากคลัง</DialogTitle>
             <DialogDescription>ตัดยอดในคลัง และบันทึกว่าของไปอยู่กับใคร</DialogDescription>
           </DialogHeader>
-          <StockPlate name={itemName} onHand={onHand} unit={unit} />
+          <StockPlate info={info} onHand={onHand} unit={unit} />
           <form onSubmit={submitIssue} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
               vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} />
             <StockMath from={onHand} to={issueCut == null ? null : onHand - issueCut} warn
-              note={issueCut != null && onHand - issueCut <= 0 ? "ของจะหมดคลัง" : undefined} />
+              note={lowStockNote(issueCut == null ? null : onHand - issueCut, info.reorderLevel)} />
             <div className="nxpw-foot">
               <div className="nxpw-out">
                 <span>ตัดคลัง <b className={issueCut == null ? "no" : undefined}>{issueCut == null ? "จำนวนไม่ถูกต้อง" : `${issueCut.toLocaleString()} ${unit}`}</b></span>
@@ -350,14 +352,14 @@ export function StockRowActions({
       <ReceiveStockDialog
         open={open === "receive"}
         onOpenChange={(o) => setOpen(o ? "receive" : null)}
-        stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames} itemName={itemName}
+        stockItemId={stockItemId} unit={unit} onHand={onHand} vendorNames={vendorNames} info={info}
       />
 
       {/* คืนของ */}
       <ReturnStockDialog
         open={open === "return"}
         onOpenChange={(o) => setOpen(o ? "return" : null)}
-        stockItemId={stockItemId} unit={unit} onHand={onHand} itemName={itemName}
+        stockItemId={stockItemId} unit={unit} onHand={onHand} info={info}
       />
 
       {/* ปรับยอด */}
@@ -367,7 +369,7 @@ export function StockRowActions({
             <DialogTitle>ปรับยอดคงเหลือ</DialogTitle>
             <DialogDescription>ใช้เมื่อนับของจริงแล้วไม่ตรงกับระบบ — ระบบบันทึกส่วนต่างเป็นรายการปรับยอด</DialogDescription>
           </DialogHeader>
-          <StockPlate name={itemName} onHand={onHand} unit={unit} />
+          <StockPlate info={info} onHand={onHand} unit={unit} />
           <form onSubmit={submitAdjust} className="contents">
             <section className="nxpw-sec">
               <Field label={`นับได้จริงกี่${unit}`} required error={adjustError} id="f-newOnHand">
@@ -381,7 +383,7 @@ export function StockRowActions({
               </Field>
             </section>
             <StockMath from={onHand} to={adjustNum} warn={adjustNum !== onHand}
-              note={adjustNum === onHand ? "ยอดตรงกับระบบอยู่แล้ว ไม่มีอะไรต้องปรับ" : adjustNum === 0 ? "ของจะหมดคลัง" : undefined} />
+              note={adjustNum === onHand ? "ยอดตรงกับระบบอยู่แล้ว ไม่มีอะไรต้องปรับ" : lowStockNote(adjustNum, info.reorderLevel)} />
             <div className="nxpw-foot">
               <div className="nxpw-out">
                 <span>{adjustNum == null ? <b className="no">ยังไม่ได้กรอกยอด</b> : adjustNum === onHand ? "ไม่มีการเปลี่ยนแปลง" : <>ปรับยอด <b>{adjustNum > onHand ? "+" : "−"}{Math.abs(adjustNum - onHand).toLocaleString()} {unit}</b></>}</span>

@@ -15,17 +15,17 @@ import { returnStock } from "@/lib/actions/stock";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NX_DIALOG } from "@/components/design/design-actions";
-import { QtyStepper, StockMath, StockPlate } from "./stock-dialog-parts";
+import { QtyStepper, StockMath, StockPlate, type StockPlateInfo } from "./stock-dialog-parts";
 
 /**
  * Dialog "คืนของ" — พนักงานคืนของที่เบิกไปแล้วแต่ไม่ได้ใช้ กลับเข้าคลัง
  * แยกออกมาจาก StockRowActions ให้ควบคุมเปิด/ปิดจากภายนอกได้ เหมือน ReceiveStockDialog
  */
-export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHand, itemName, onSuccess }: {
+export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHand, info, onSuccess }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   stockItemId: number; unit: string; onHand: number;
-  /** ชื่อรายการ — แสดงที่ป้ายหัวหน้าต่าง */
-  itemName?: string | null;
+  /** ข้อมูลของรายการ — ป้ายหัวหน้าต่าง */
+  info?: StockPlateInfo;
   onSuccess?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -75,7 +75,7 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
           <DialogTitle>คืนของเข้าคลัง</DialogTitle>
           <DialogDescription>ของที่เบิกไปแล้วเอากลับมาคืน — ของซื้อใหม่ให้ใช้ “รับเข้า”</DialogDescription>
         </DialogHeader>
-        <StockPlate name={itemName} onHand={onHand} unit={unit} />
+        <StockPlate info={info} onHand={onHand} unit={unit} />
         <form onSubmit={submit} className="contents">
           <FormErrorSummary ref={summaryRef} errors={errors} />
           <section className="nxpw-sec">

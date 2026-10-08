@@ -316,6 +316,13 @@ async function findWaitingRequests(stockItemId: number): Promise<WaitingRequest[
   }));
 }
 
+/** คำขอเบิกที่รอของชิ้นนี้อยู่ — หน้าต่างรับเข้าเรียกตอนเปิด เพื่อบอกก่อนกดว่ารับแล้วมีใบไหนรอจ่าย (หลังรับเข้ายังมีข้อความเตือนเหมือนเดิม) */
+export async function getWaitingRequests(stockItemId: number): Promise<WaitingRequest[]> {
+  await requireCap("stock:view");
+  if (!Number.isInteger(stockItemId) || stockItemId <= 0) return [];
+  return findWaitingRequests(stockItemId);
+}
+
 export async function returnStock(input: {
   stockItemId: number; quantity: number; employeeId?: number | null; note?: string | null;
 }): Promise<ActionResult> {

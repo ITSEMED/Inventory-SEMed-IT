@@ -1,7 +1,7 @@
 "use client";
 
 import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -14,23 +14,23 @@ import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { receiveStock } from "@/lib/actions/stock";
+import { getWaitingRequests, receiveStock } from "@/lib/actions/stock";
 import { useRouter } from "next/navigation";
 import { notifyWaitingRequests } from "./waiting-requests-toast";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NX_DIALOG } from "@/components/design/design-actions";
-import { QtyStepper, StockMath, StockPlate } from "./stock-dialog-parts";
+import { QtyStepper, StockMath, StockPlate, type StockPlateInfo } from "./stock-dialog-parts";
 
 /**
  * Dialog "รับเข้า" — แยกออกมาจาก StockRowActions ให้ควบคุมเปิด/ปิดจากภายนอกได้
  * ใช้ทั้งจากปุ่มต่อแถวในตาราง และจากแถบ "ต้องเติมสต็อก"
  */
-export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHand, vendorNames = [], itemName, onSuccess }: {
+export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHand, vendorNames = [], info, onSuccess }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   stockItemId: number; unit: string; onHand: number; vendorNames?: string[];
-  /** ชื่อรายการ — แสดงที่ป้ายหัวหน้าต่าง */
-  itemName?: string | null;
+  /** ข้อมูลของรายการ — ป้ายหัวหน้าต่าง และราคาล่าสุดใต้ช่องราคา */
+  info?: StockPlateInfo;
   onSuccess?: () => void;
 }) {
   const router = useRouter();
@@ -44,6 +44,16 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // คำขอเบิกที่รอของชิ้นนี้ — ถามตอนเปิดหน้าต่าง ถามไม่ได้ก็ไม่แสดง (หลังรับเข้ายังมีข้อความเตือนตามเดิม)
+  const [waiting, setWaiting] = useState<{ requests: number; qty: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getWaitingRequests(stockItemId)
+      .then((rows) => { if (active) setWaiting(rows.length ? { requests: new Set(rows.map((r) => r.requestNo)).size, qty: rows.reduce((n, r) => n + r.qty, 0) } : null); })
+      .catch(() => { if (active) setWaiting(null); });
+    return () => { active = false; };
+  }, [open, stockItemId]);
   const qtyNum = qty !== "" && Number.isInteger(Number(qty)) && Number(qty) > 0 ? Number(qty) : null;
   const priceNum = receiveUnitPrice !== "" && Number(receiveUnitPrice) >= 0 ? Number(receiveUnitPrice) : null;
 
@@ -88,7 +98,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
           <DialogTitle>รับของเข้าคลัง</DialogTitle>
           <DialogDescription>ของที่ซื้อมาใหม่ — เก็บร้าน ราคา และวันหมดประกันของล็อตนี้ไว้เป็นประวัติ</DialogDescription>
         </DialogHeader>
-        <StockPlate name={itemName} onHand={onHand} unit={unit} />
+        <StockPlate info={info} onHand={onHand} unit={unit} />
         <form onSubmit={submit} className="contents">
           <FormErrorSummary ref={summaryRef} errors={errors} />
           <section className="nxpw-sec">
@@ -103,7 +113,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
               <VendorNameHint value={receiveVendor} options={vendorNames} onPick={setReceiveVendor} />
             </Field>
             <div className="nxpw-g2">
-              <Field label="ราคาต่อหน่วย" hint="เว้นว่างถ้าราคาเท่าเดิม">
+              <Field label="ราคาต่อหน่วย" hint={info?.unitPrice != null ? `ราคาล่าสุด ฿${info.unitPrice.toLocaleString()} — เว้นว่างถ้าเท่าเดิม` : "เว้นว่างถ้าราคาเท่าเดิม"}>
                 <Input type="number" min={0} value={receiveUnitPrice} onChange={(e) => setReceiveUnitPrice(e.target.value)} placeholder="เช่น 90" />
               </Field>
               <Field label="วันหมดประกันของล็อตนี้">
@@ -126,11 +136,12 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
               <ChevronDown className="nxpw-ico" aria-hidden />
             </button>
           )}
-          <StockMath from={onHand} to={qtyNum == null ? null : onHand + qtyNum} />
+          <StockMath from={onHand} to={qtyNum == null ? null : onHand + qtyNum}
+            note={waiting ? `มีคำขอเบิกที่รอของชิ้นนี้อยู่ ${waiting.requests.toLocaleString()} ใบ (${waiting.qty.toLocaleString()} ${unit}) — รับเข้าแล้วระบบจะแจ้งให้ไปจ่าย` : undefined} />
           <div className="nxpw-foot">
             <div className="nxpw-out">
               <span>รับเข้า <b className={qtyNum == null ? "no" : undefined}>{qtyNum == null ? "ยังไม่ได้กรอกจำนวน" : `${qtyNum.toLocaleString()} ${unit}`}</b></span>
-              {qtyNum != null && priceNum != null && <span>มูลค่า <b>฿{(qtyNum * priceNum).toLocaleString()}</b></span>}
+              {qtyNum != null && (priceNum ?? info?.unitPrice) != null && <span>มูลค่า <b>฿{(qtyNum * (priceNum ?? info!.unitPrice!)).toLocaleString()}</b></span>}
             </div>
             <div className="nxpw-acts">
               <Button type="button" variant="outline" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
