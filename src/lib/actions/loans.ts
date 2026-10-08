@@ -74,6 +74,9 @@ export async function createLoanDirect(input: {
     const endDate = new Date(input.endDate);
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
     if (endDate < startDate) return { success: false, error: "วันคืนต้องไม่ก่อนวันเริ่มยืม" };
+    // ใบที่ IT คีย์เองได้สถานะ "อนุมัติแล้ว" ทันที — คนคีย์คือผู้อนุมัติ ต้องบันทึกไว้ให้ดูย้อนหลังได้ว่าใครอนุมัติ เมื่อไร
+    // (เดิมไม่บันทึก เส้นเวลาของใบขึ้น "ไม่ได้บันทึกเวลา" และช่องผู้อนุมัติในใบพิมพ์ว่าง — ผู้ใช้สั่ง 2569-10-08)
+    const approver = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
 
     let createdId: number;
     try {
@@ -96,6 +99,7 @@ export async function createLoanDirect(input: {
                   departmentId: input.departmentId ?? null,
                   purpose: input.purpose.trim(), startDate, endDate,
                   status: "approved", note: input.note?.trim() || null, createdByEmail: op.email ?? null,
+                  approvedByEmployeeId: approver?.id ?? null, approvedByName: op.name ?? op.email ?? null, approvedAt: new Date(),
                 },
                 select: { id: true },
               });
