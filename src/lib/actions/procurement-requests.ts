@@ -28,9 +28,9 @@ export type ProcItemInput = {
 async function applyRollup(requestId: number): Promise<void> {
   const items = await prisma.procurementRequestItem.findMany({
     where: { requestId },
-    select: { status: true },
+    select: { status: true, issuedQty: true },
   });
-  const next = rollupRequestStatus(items as { status: ItemStatus }[]);
+  const next = rollupRequestStatus(items as { status: ItemStatus; issuedQty: number }[]);
   if (!next) return;
   await prisma.procurementRequest.update({
     where: { id: requestId },

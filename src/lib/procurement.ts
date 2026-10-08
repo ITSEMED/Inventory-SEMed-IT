@@ -103,10 +103,12 @@ export function isDropped(status: ItemStatus): boolean {
  * สถานะใบที่ควรเป็นหลังรายการเปลี่ยน — null = ไม่ต้องแตะสถานะใบ
  * มีรายการจ่ายจริงอย่างน้อย 1 = จ่ายแล้ว · ไม่มีเลยแต่มีรายการที่ IT ไม่อนุมัติ = ไม่อนุมัติ · ตัดออกล้วน = ยกเลิก
  */
-export function rollupRequestStatus(items: { status: ItemStatus }[]): "issued" | "rejected" | "cancelled" | null {
+export function rollupRequestStatus(items: { status: ItemStatus; issuedQty?: number }[]): "issued" | "rejected" | "cancelled" | null {
   if (items.length === 0) return null;
   if (items.some((i) => i.status === "pending" || i.status === "awaiting_stock")) return null;
-  if (items.some((i) => i.status === "issued")) return "issued";
+  // "จ่ายจริง" ดูจากของที่ออกไปแล้ว ไม่ใช่แค่สถานะของบรรทัด — บรรทัดที่จ่ายไปบางส่วนแล้วถูกตัดส่วนที่เหลือ/ยกเลิก
+  // มีสถานะ cancelled แต่ issuedQty > 0 · เดิมดูแค่ status === "issued" ใบที่ของออกไปแล้วจึงถูกปิดเป็น "ไม่อนุมัติ"/"ยกเลิก"
+  if (items.some((i) => i.status === "issued" || (i.issuedQty ?? 0) > 0)) return "issued";
   return items.some((i) => i.status === "rejected") ? "rejected" : "cancelled";
 }
 

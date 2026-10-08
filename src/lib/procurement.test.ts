@@ -29,6 +29,12 @@ test("rollupRequestStatus: จ่ายบางรายการ + ไม่�
   assert.equal(rollupRequestStatus([it("issued"), it("rejected")]), "issued");
 });
 
+test("rollupRequestStatus: จ่ายไปบางส่วนแล้วถูกยกเลิก/ตัดส่วนที่เหลือ → ใบเป็นจ่ายแล้ว เพราะของออกไปจริง", () => {
+  assert.equal(rollupRequestStatus([{ status: "cancelled", issuedQty: 2 }, { status: "rejected", issuedQty: 0 }]), "issued");
+  assert.equal(rollupRequestStatus([{ status: "cancelled", issuedQty: 1 }, { status: "cancelled", issuedQty: 0 }]), "issued");
+  assert.equal(rollupRequestStatus([{ status: "cancelled", issuedQty: 0 }, { status: "rejected", issuedQty: 0 }]), "rejected");
+});
+
 test("rollupRequestStatus: ยังมี pending → คงสถานะเดิม", () => {
   assert.equal(rollupRequestStatus([it("issued"), it("pending")]), null);
 });
