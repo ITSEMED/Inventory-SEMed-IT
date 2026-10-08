@@ -129,7 +129,8 @@ export function ProcurementInbox({
 
   const isDirtyCreate = dialog?.type === "create" && (
     cEmp !== null || cDept !== "" || cNeededBy !== "" || cReason !== "" || cPriority !== "medium" ||
-    JSON.stringify(cItems) !== JSON.stringify([blankItemRow()])
+    // เทียบเนื้อหาของแถว ไม่เทียบ key — blankItemRow() ออก key ใหม่ทุกครั้ง เดิมเทียบทั้งก้อนจึงถือว่าแก้ค้างเสมอ กดยกเลิกเฉย ๆ ก็ถูกถาม "ทิ้งการแก้ไข?"
+    cItems.length !== 1 || cItems.some((r) => r.pick.itemDescription !== "" || r.pick.stockItemId != null || r.quantity !== "1" || r.requestKind !== "new" || r.categoryId !== "" || r.oldAsset != null)
   );
   const guardCloseCreate = useUnsavedChangesGuard(isDirtyCreate, confirm);
   const setCreateOpen = (v: boolean) => setDialog(v ? { type: "create" } : null);

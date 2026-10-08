@@ -323,7 +323,8 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
                     <span>{remaining > 1 ? <>ค้างจ่ายอีก <b>{remaining - 1}</b></> : <><b>จ่ายครบ</b> รายการนี้ปิด</>}</span>
                   </div>
                   <div className="nxpw-acts">
-                    <Button type="button" variant="outline" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
+                    {/* ล้างเลขที่ระบบเติมให้ด้วย — ไม่งั้นย้อนกลับแล้วกดปิดจะถูกถาม "ทิ้งการแก้ไข?" ทั้งที่ยังไม่ได้กรอกอะไร */}
+                    <Button type="button" variant="outline" onClick={() => { setOffChoice("none"); setAssetId(""); }} disabled={pending}>ย้อนกลับ</Button>
                     <Button type="submit" variant="primary" loading={pending}>สร้างอุปกรณ์และจ่าย</Button>
                   </div>
                 </div>
