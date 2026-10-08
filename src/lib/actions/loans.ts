@@ -39,6 +39,12 @@ function revalidateAll() {
   revalidatePath("/today");
 }
 
+/** ลง audit ของใบยืม — entity "loan" อ้างด้วยเลขที่ใบ (เดิมการสร้าง/อนุมัติ/ยกเลิก/ส่งมอบ/รับคืน/ต่ออายุ/แก้ไข ไม่ลง audit เลย) */
+async function auditLoan(id: number, action: "create" | "update", summary: string, byEmail: string | null | undefined) {
+  const loan = await prisma.assetLoan.findUnique({ where: { id }, select: { loanNo: true } });
+  await logAudit({ entity: "loan", entityId: id, entityRef: loan?.loanNo ?? null, action, summary, byEmail: byEmail ?? null });
+}
+
 async function issueLoanNo(db: Prisma.TransactionClient, startDate: Date): Promise<string> {
   const buddhistYear = startDate.getFullYear() + 543;
   for (let attempt = 0; ; attempt++) {
@@ -108,6 +114,7 @@ export async function createLoanDirect(input: {
       }
       return { success: false, error: (e as Error).message };
     }
+    await auditLoan(createdId, "create", `สร้างรายการยืม (IT คีย์เอง) ผู้ยืม ${borrowerName} ${input.startDate}–${input.endDate}`, op.email);
     revalidateAll();
     return { success: true, id: createdId };
   } catch (e) {
@@ -115,7 +122,7 @@ export async function createLoanDirect(input: {
   }
 }
 
-async function setStatus(id: number, status: "approved" | "cancelled"): Promise<ActionResult> {
+async function setStatus(id: number, status: "approved" | "cancelled", byEmail?: string | null): Promise<ActionResult> {
   const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
   if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
   // ยกเลิกได้เฉพาะก่อนรับเครื่องจริง — ไม่งั้นยกเลิกใบที่รับเครื่องไปแล้ว/คืนแล้ว/ยกเลิกไปแล้วซ้ำได้เงียบๆ
@@ -123,6 +130,7 @@ async function setStatus(id: number, status: "approved" | "cancelled"): Promise<
     return { success: false, error: "ยกเลิกได้เฉพาะรายการที่ยังไม่ได้รับเครื่อง" };
   }
   await prisma.assetLoan.update({ where: { id }, data: { status } });
+  await auditLoan(id, "update", status === "cancelled" ? `ยกเลิกใบยืม (เดิม ${existing.status})` : "อนุมัติคำขอยืม", byEmail);
   revalidateAll();
   return { success: true };
 }
@@ -147,12 +155,13 @@ export async function approveLoan(id: number): Promise<ActionResult> {
         approvedAt: new Date(),
       },
     });
+    await auditLoan(id, "update", "อนุมัติคำขอยืม", op.email);
     revalidateAll();
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 export async function cancelLoan(id: number): Promise<ActionResult> {
-  try { await requireCap("asset:update"); return await setStatus(id, "cancelled"); }
+  try { const op = await requireCap("asset:update"); return await setStatus(id, "cancelled", op.email); }
   catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
@@ -179,7 +188,7 @@ function validateCustodyInput(input: LoanCustodyInput, phase: LoanCustodyPhase):
 /** ขั้น "รับเครื่องแล้ว" (approved → picked_up) พร้อมข้อมูลส่งมอบเต็มชุด */
 export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const op = await requireCap("asset:update");
     const err = validateCustodyInput(input, "handover");
     if (err) return { success: false, error: err };
     const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
@@ -208,6 +217,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
     }
+    await auditLoan(id, "update", `ส่งมอบเครื่องให้ ${input.to.trim()} สภาพ ${input.condition}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {
@@ -218,7 +228,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
 /** ขั้น "คืนแล้ว" (picked_up → returned) พร้อมข้อมูลรับคืนเต็มชุด */
 export async function markLoanReturned(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const op = await requireCap("asset:update");
     const err = validateCustodyInput(input, "returned");
     if (err) return { success: false, error: err };
     // ของที่ไม่ครบตอนคืนต้องมีเหตุผลกำกับเสมอ — เช็คซ้ำฝั่ง server กันเคส client ข้ามการตรวจ
@@ -250,6 +260,7 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
     }
+    await auditLoan(id, "update", `รับเครื่องคืนจาก ${input.to.trim()} สภาพ ${input.condition}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {
@@ -325,6 +336,7 @@ export async function extendLoan(input: { id: number; newEndDate: string; reason
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
+    await auditLoan(input.id, "update", `ต่ออายุการยืมถึง ${input.newEndDate} — ${reason}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {
@@ -343,7 +355,7 @@ export async function updateLoanBorrower(input: {
   departmentId?: number | null; purpose: string; note?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const op = await requireCap("asset:update");
     const borrowerName = input.borrowerName.trim();
     if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
     const purpose = input.purpose.trim();
@@ -360,6 +372,7 @@ export async function updateLoanBorrower(input: {
         note: input.note?.trim() || null,
       },
     });
+    await auditLoan(input.id, "update", `แก้ไขข้อมูลผู้ยืม/งานที่ใช้ (${borrowerName})`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {
