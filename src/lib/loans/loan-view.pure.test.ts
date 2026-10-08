@@ -4,6 +4,7 @@ import {
   addDays, boardBar, boardDays, countLoans, dayDiff, deviceState, elapsedPct, loanDays, loanGroup,
   matchesLoanFilter, shortDate, shortRange, sortQueue, BOARD_DAYS, type LoanSpan,
   agendaEvents, busyDays, coversDay, lateDays, mondayOf, monthDays, occupiedEnd, rangeDays, spanBar,
+  accessoryRows, accessorySummary, parseAccessories,
 } from "./loan-view.pure";
 
 const TODAY = "2026-10-08";
@@ -191,5 +192,32 @@ describe("รายวัน", () => {
   it("ใบที่ยังไม่รับเครื่องมีทั้งวันนัดรับและวันครบกำหนด · ใบที่รับไปแล้วมีแค่วันครบกำหนด", () => {
     const ev = agendaEvents([span("approved", "2026-10-08", "2026-10-10", 1), span("picked_up", "2026-10-05", "2026-10-08", 2)]);
     assert.deepEqual(ev.map((e) => [e.date, e.type, e.loan.id]), [["2026-10-08", "pickup", 1], ["2026-10-08", "due", 2], ["2026-10-10", "due", 1]]);
+  });
+});
+
+describe("ของที่ไปกับเครื่อง", () => {
+  const sent = [{ name: "เมาส์", included: true }, { name: "คีย์บอร์ด", included: true }, { name: "กระเป๋า", included: true }];
+  it("ยังไม่รับคืน: ทุกชิ้นรอรับคืน", () => {
+    assert.deepEqual(accessoryRows(sent, null).map((r) => r.returned), ["pending", "pending", "pending"]);
+  });
+  it("ใบจริง LN-2569-0003: กระเป๋าส่งไปด้วยแต่ไม่อยู่ในรายการรับคืน", () => {
+    const rows = accessoryRows(sent, [{ name: "เมาส์", included: true }, { name: "คีย์บอร์ด", included: true }]);
+    assert.deepEqual(rows.map((r) => [r.name, r.returned]), [["เมาส์", "back"], ["คีย์บอร์ด", "back"], ["กระเป๋า", "unlisted"]]);
+    assert.deepEqual(accessorySummary(rows), { sent: 3, back: 2, notBack: ["กระเป๋า"] });
+  });
+  it("ติ๊กว่าไม่ได้คืน: เก็บเหตุผล", () => {
+    const rows = accessoryRows(sent, [{ name: "เมาส์", included: false, reason: " ทำหาย " }, { name: "คีย์บอร์ด" }, { name: "กระเป๋า", included: true }]);
+    part(rows[0], { returned: "missing", reason: "ทำหาย" });
+    assert.equal(rows[1].returned, "back");
+    assert.deepEqual(accessorySummary(rows).notBack, ["เมาส์"]);
+  });
+  it("ของที่ไม่ได้ส่งไปแต่อยู่ในรายการรับคืนขึ้นเป็นแถวเพิ่ม ไม่นับในยอดที่ส่ง", () => {
+    const rows = accessoryRows([{ name: "ที่ชาร์จ" }], [{ name: "ที่ชาร์จ" }, { name: "สาย HDMI" }]);
+    part(rows[1], { name: "สาย HDMI", sent: false, returned: "extra" });
+    assert.deepEqual(accessorySummary(rows), { sent: 1, back: 1, notBack: [] });
+  });
+  it("ข้อมูล Json ที่ไม่ใช่รายการถูกทิ้ง", () => {
+    assert.deepEqual(parseAccessories(null), []);
+    assert.deepEqual(parseAccessories([{ name: "เมาส์" }, "x", { included: true }, null]), [{ name: "เมาส์" }]);
   });
 });

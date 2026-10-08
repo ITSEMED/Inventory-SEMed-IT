@@ -221,3 +221,51 @@ export function elapsedPct(l: { start: string; end: string }, today: string): nu
   const done = dayDiff(today, l.start) + 1;
   return Math.max(0, Math.min(100, Math.round((done / total) * 100)));
 }
+
+/* ── หน้าใบยืม: ของที่ไปกับเครื่อง เทียบส่งมอบกับรับคืน ── */
+
+/** รายการของที่บันทึกตอนส่งมอบ/รับคืน (คอลัมน์ Json ของ AssetLoan) — included ไม่มี = นับว่ามี */
+export type AccessoryEntry = { name: string; included?: boolean; reason?: string };
+/**
+ * ผลฝั่งรับคืนของของหนึ่งชิ้น
+ * - back: อยู่ในรายการรับคืนและติ๊กว่าได้คืน
+ * - missing: อยู่ในรายการรับคืนแต่ติ๊กว่าไม่ได้คืน (มีเหตุผลกำกับ)
+ * - unlisted: ส่งไปด้วยแต่ไม่อยู่ในรายการรับคืนเลย (ไม่มีบันทึกว่าได้คืนหรือไม่)
+ * - extra: ไม่ได้ส่งไปด้วย แต่โผล่ในรายการรับคืน
+ * - pending: ยังไม่ได้รับคืน
+ */
+export type AccessoryReturn = "back" | "missing" | "unlisted" | "extra" | "pending";
+export type AccessoryRow = { name: string; sent: boolean; returned: AccessoryReturn; reason: string | null };
+
+export function parseAccessories(json: unknown): AccessoryEntry[] {
+  if (!Array.isArray(json)) return [];
+  return json.filter((a): a is AccessoryEntry => !!a && typeof a === "object" && typeof (a as { name?: unknown }).name === "string");
+}
+
+/** แถวของตารางเทียบ — returned เป็น null เมื่อยังไม่ถึงขั้นรับคืน */
+export function accessoryRows(handover: readonly AccessoryEntry[], returned: readonly AccessoryEntry[] | null): AccessoryRow[] {
+  const sent = handover.filter((a) => a.included !== false);
+  const rows: AccessoryRow[] = sent.map((a) => {
+    if (!returned) return { name: a.name, sent: true, returned: "pending", reason: null };
+    const hit = returned.find((r) => r.name === a.name);
+    if (!hit) return { name: a.name, sent: true, returned: "unlisted", reason: null };
+    return hit.included === false
+      ? { name: a.name, sent: true, returned: "missing", reason: hit.reason?.trim() || null }
+      : { name: a.name, sent: true, returned: "back", reason: null };
+  });
+  for (const r of returned ?? []) {
+    if (sent.some((a) => a.name === r.name) || r.included === false) continue;
+    rows.push({ name: r.name, sent: false, returned: "extra", reason: null });
+  }
+  return rows;
+}
+
+/** จำนวนของที่ส่งไปด้วย / ได้คืน / กลับมาไม่ครบ (missing + unlisted) */
+export function accessorySummary(rows: readonly AccessoryRow[]): { sent: number; back: number; notBack: string[] } {
+  const sentRows = rows.filter((r) => r.sent);
+  return {
+    sent: sentRows.length,
+    back: sentRows.filter((r) => r.returned === "back").length,
+    notBack: sentRows.filter((r) => r.returned === "missing" || r.returned === "unlisted").map((r) => r.name),
+  };
+}
