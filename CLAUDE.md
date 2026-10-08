@@ -562,6 +562,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ใบรับแจ้ง PDF เป็น iframe `blob:` ที่ Chromium แบบ headless ไม่วาด — ตรวจโดยกดปุ่ม "ดาวน์โหลด PDF" แล้วอ่านไฟล์
 - heredoc ของ Git Bash พังกับอักษรไทยและเครื่องหมายคำพูด — สคริปต์และข้อความ commit ให้เขียนด้วย Write tool แล้วอ้างไฟล์ (`-F <ไฟล์>`) · ไฟล์ในรีโปหลายไฟล์เป็น CRLF
 - สคริปต์ทดสอบ: `<Select>` กลางเป็น Radix combobox (หาได้ด้วย `getByRole("combobox", { name: <ป้ายของ Field> })`) · รหัสแอดมินสำหรับทดสอบต้องถามผู้ใช้ใหม่ทุก session ห้ามเขียนลงไฟล์
+- **ทำ mockup ของธีม nx**: `node scripts/mockup-build.mjs <ชื่อ> <คลาสราก>` ประกอบ `docs/mockups/<ชื่อ>.src.html` กับ `nx-theme.css` แล้ววัด 6 ขนาดจอทั้งสองโหมดสี (ไม่ต้องเขียนสคริปต์ประกอบเองใน scratchpad อีก) · หน้าต่างที่เปิดจากรายการในเมนู (`DropdownMenuItem`) ต้องวาดนอกเมนูเสมอ — วางใต้ `DropdownMenuContent` แล้วเปิดไม่ขึ้นหรือขึ้นแล้วหาย โดย `tsc`/เทสต์ไม่ฟ้อง · ตรวจแบบอ่านอย่างเดียวไม่พอ ต้องกดบันทึกจริงด้วยข้อมูลติดป้ายหลัง deploy
 - **ทดสอบด้วย Claude in Chrome**: แท็บที่อยู่เบื้องหลังไม่ hydrate ทันทีและ timer ช้า — `navigate` → ถ่ายภาพ → รอ 3–4 วิ ก่อนรัน JS และแบ่งสคริปต์เป็นช่วงสั้น · หน้าต่างที่ปิดแล้วค้างใน DOM (`data-state="closed"`) และ Next เก็บหน้าก่อนหน้าไว้แบบซ่อน ให้กรอง `data-state="open"` กับ `getBoundingClientRect().width > 0` · เช็ก `location.pathname` ก่อนกดทุกครั้ง (session อื่นใช้กลุ่มแท็บเดียวกัน) · ย่อหน้าต่างไม่ได้ ให้ตั้ง `style.width` ที่รากของหน้า (เลย์เอาต์เป็น container query)
 - **ขั้นตอนที่ผู้ใช้ใช้ทุกหน้า**: อ่านหน้าเดิม + ดึงข้อมูลจริงแบบอ่านอย่างเดียว → mockup แบบ A ฝัง CSS จริง (`.src.html` + แทน `/*__NX_THEME__*/` ฯลฯ) วัด 6 ขนาดจอ → เผยแพร่เป็น Artifact → ผู้ใช้เลือก (ถ้าพิมพ์ `/impeccable` เฉย ๆ = ให้ทำแบบ B มาเทียบ) → ลงโค้ด → `tsc` + `npm test` สองเขตเวลา → commit → push → รอ Vercel → ทดสอบบน production 6 ขนาดจอ + กดจริงกับข้อมูลติดป้าย `[TEST-CLAUDE-ลบได้]` → ลบให้นับแถวเท่าเดิม → อัปเดต handoff · กติกาหน้าตา: ชิ้นสรุปกดกรองได้ · ไม่มีย่อหน้าสรุป · รายการยาวแบ่งหน้า · หน้าหนึ่งมีปุ่มสีทึบปุ่มเดียว · ปุ่ม ≥44px · ตัวอักษร ≥12.5px
 
@@ -586,7 +587,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
 | คลังอุปกรณ์สิ้นเปลือง (`/stock`, `/stock/[id]`) | ครบ ทดสอบกดบันทึกจริงบน production แล้ว · รายงาน 2 หน้าและนับสต็อก 3 หน้ายังธีมเดิม | `docs/handoff-stock.md` |
-| **คลัง & เบิก-ยืม** (ที่เหลือ: `/stock/report*`, `/stock/count*`, `/procurement`, `/movements`, `/loans`) | **งานถัดไป** — ยังไม่มี mockup | เช็ก `ListAgents`/`git log` ก่อนแตะ |
+| **คลัง & เบิก-ยืม** (ที่เหลือ: `/stock/report*`, `/stock/count*`, `/procurement`, `/movements`, `/loans`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
 ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · `EventCalendar` 2 หน้า (`/repairs/calendar`, `/loans/calendar`) · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 
