@@ -9,7 +9,7 @@
 |---|---|---|
 | `/network/ipam` IPAM | **ครบ** — แบบ B "สมุดวง" ตัวย่อ `nxip-` มีชั้นข้อมูลจาก Agent | `docs/handoff-ipam.md` |
 | `/network/nas` NAS | **ครบ** (ทำก่อนรอบนี้) | `docs/handoff-nx-layout.md` + ADR 0026 |
-| `/network/racks`, `/network/racks/[rackId]` Rack & Port Mapping | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
+| `/network/racks`, `/network/racks/[rackId]` Rack & Port Mapping | **ลงโค้ดแล้ว** — แบบ B "ห้องเซิร์ฟเวอร์" ตัวย่อ `nxrk-` คงวัสดุจริง · **ยังไม่ได้เปิดดูหน้าจริง** (รอผู้ใช้ล็อกอิน) | `docs/handoff-racks.md` |
 | `/network/floorplan` แผนผัง 3D อาคาร | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
 | `/network/phone-directory` ทะเบียนเบอร์โทรภายใน | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
 
@@ -21,8 +21,8 @@
 ## ของที่ใช้ร่วมกันทั้งหมวด — อ่านก่อนแก้
 
 - **`src/app/(main)/network/layout.tsx` ครอบทุกหน้าด้วย `<div className="room-scope">`** ตอนนี้ `.room-scope` เหลือหน้าที่เดียวคือประกาศตัวแปรวัสดุ `--rk-*` (หนังตู้แร็ค พอร์ต สกรู HUD) คู่ light/dark ใน `globals.css` — **ห้ามใส่ฉากหลังกลับที่ `.room-scope`** · คอมเมนต์หัวไฟล์ `layout.tsx` ที่พูดถึง "โทนอำพัน/ส้ม" ล้าสมัยแล้ว ยังไม่ได้แก้
-- **IPAM ไม่ใช้ `--rk-*` และ `src/lib/room-palette.ts` แล้ว** ที่ยังใช้: Rack (`rack-cabinet.tsx`, `racks-view.tsx`, `port-panel.tsx`, `rack-elevation.tsx`, `hud-panel.tsx`) และแผนผัง
-- **พื้น "ห้อง" ที่ยังอยู่โดยตั้งใจ** (เป็นภาพของของจริง อยู่ในกรอบของตัวเอง ไม่ใช่พื้นของหน้า): กรอบตู้แร็ค `ROOM_BG` ใน `rack-cabinet.tsx`/`racks-view.tsx` · ฉาก WebGL ของแผนผังอาคาร (`components/network/campus-3d/*` มืดคงที่ เป็นข้อยกเว้นถาวร `ROOM_ALLOW` ใน `ui-conventions.test.ts`) — ผู้ใช้ยังไม่ได้ตัดสินว่าจะให้เป็นสีกลางด้วยหรือไม่ ถามก่อนเปลี่ยน
+- **IPAM ไม่ใช้ `--rk-*` และ `src/lib/room-palette.ts`** · Rack ใช้ `--rk-*` ผ่าน CSS (`nx-racks.css`) ไม่ใช้ `room-palette.ts` แล้ว · ที่ยังใช้ `room-palette.ts`: แผนผัง (`hud-panel.tsx`, `classification-donut.tsx`, `campus-3d/*`)
+- **พื้น "ห้อง" ที่ยังอยู่โดยตั้งใจ** (เป็นภาพของของจริง อยู่ในกรอบของตัวเอง ไม่ใช่พื้นของหน้า): ทางเดินหน้าตู้ `.nxrk-room` ของหน้า Rack (ผู้ใช้เลือกคงวัสดุจริง 2569-10-08) · ฉาก WebGL ของแผนผังอาคาร (`components/network/campus-3d/*` มืดคงที่ เป็นข้อยกเว้นถาวร `ROOM_ALLOW` ใน `ui-conventions.test.ts`)
 - เทสต์ `ui-conventions.test.ts` ห้ามฮาร์ดโค้ดสี hex ในไฟล์ `.ts/.tsx` ใต้ `app/(main)/network` และ `components/network` (ไฟล์ CSS ไม่ถูกตรวจ) และตรวจว่าบล็อก `.dark .room-scope` / `:root:not(.dark) .room-scope` มี `--rk-cat-*` ครบ — ลบตัวแปร `--rk-*` ทิ้งต้องดูเทสต์นี้
 - สิทธิ์: ทั้งหมวดอยู่หลัง `network:view` (ใน `layout.tsx`) · action ใช้ `network:create/update/delete`
 
@@ -36,7 +36,6 @@
 
 | หน้า | ไฟล์หลัก | หมายเหตุ |
 |---|---|---|
-| Rack & Port Mapping | `app/(main)/network/racks/page.tsx` (52), `[rackId]/page.tsx` (78) · `components/network/racks-view.tsx` (118), `rack-cabinet.tsx` (174), `rack-detail-view.tsx` (55), `rack-elevation.tsx` (143), `port-panel.tsx` (605), `hud-panel.tsx`, `classification-donut.tsx` · ไดอะล็อก 3 ตัว (`create-rack`, `edit-rack`, `add-rack-device`) | ข้อมูลจริงตอนตรวจมีแร็ค 1 ตู้ — แบบต้องอ่านดีกับตู้เดียว · ตัวตู้และผังพอร์ตเป็นภาพวัสดุจริง (`--rk-*`) ต้องถามผู้ใช้ว่าจะคงภาพวัสดุหรือเปลี่ยนเป็นสีกลาง |
 | แผนผัง 3D อาคาร | `app/(main)/network/floorplan/page.tsx` (216), `floorplan-viewer.tsx` (704), `floor-editor.tsx` (473), `topology-board.tsx` (287), `floor-schematic-3d.tsx` (279), `floor-schematic.tsx` (166), `floorplan-workspace.tsx` (120) · `components/network/campus-3d/*` | ใหญ่ที่สุดของหมวด · ฉาก 3 มิติเป็นข้อยกเว้นถาวร (มืดคงที่) — ที่ย้ายได้คือแถบเครื่องมือ แผงข้าง และตัวแก้ไขผังชั้น · อ่าน `docs/adr/` ที่เกี่ยวกับ Floor Plan ก่อน |
 | ทะเบียนเบอร์โทรภายใน | `app/(main)/network/phone-directory/page.tsx` (125), `phone-directory-table.tsx` (239), `sim-section.tsx` (195), `sim-dialog.tsx` (174), `phone-entry-dialog.tsx` (116), `sim-detail-drawer.tsx` (78) | เล็กที่สุด เหมาะทำก่อน · มี 2 แท็บ (เบอร์ภายใน / SIM) ตอนตรวจมี 66 เบอร์ · ตารางเดิมมีค้นหา ตัวกรอง ส่งออก — ต้องคงไว้ครบ |
 
