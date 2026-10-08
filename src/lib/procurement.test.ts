@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  itemStatusAfterIssue,
   rollupRequestStatus, procColumnOf, procFilterCounts, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
   issuedQtyProgress, isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, outstandingAcrossRequests,
   lineIssueState, issuableNowQty, prepList,
@@ -239,4 +240,18 @@ test("prepList: รวมข้ามใบตามของในคลัง 
     ["เมาส์", 4, 2, 10, 0],
     ["สายพิเศษ", 1, 1, null, 0],
   ]);
+});
+
+test("itemStatusAfterIssue: จ่ายครบ → จ่ายแล้ว ไม่ว่าของในคลังเหลือเท่าไร", () => {
+  assert.equal(itemStatusAfterIssue(3, 3, 0), "issued");
+  assert.equal(itemStatusAfterIssue(3, 3, null), "issued");
+});
+test("itemStatusAfterIssue: จ่ายไม่ครบแต่ของในคลังยังมี → รอจ่ายต่อ ไม่ใช่รอของเข้า", () => {
+  assert.equal(itemStatusAfterIssue(2, 3, 3), "pending");
+});
+test("itemStatusAfterIssue: จ่ายไม่ครบและของในคลังหมด → รอของเข้า", () => {
+  assert.equal(itemStatusAfterIssue(1, 3, 0), "awaiting_stock");
+});
+test("itemStatusAfterIssue: จ่ายไม่ครบแบบไม่ตัดคลัง (ออกเลขครุภัณฑ์ทีละเครื่อง) → รอจ่ายต่อ", () => {
+  assert.equal(itemStatusAfterIssue(1, 2, null), "pending");
 });

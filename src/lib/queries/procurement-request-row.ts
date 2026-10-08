@@ -89,6 +89,41 @@ type ProcurementRequestForRow = {
   }[];
 };
 
+/** คอลัมน์ของ StockTransaction ที่ใช้ประกอบประวัติการจ่าย — ใช้คู่กับ groupIssueEvents() */
+export const ISSUE_EVENT_SELECT = {
+  id: true, procurementRequestItemId: true, recipientOrg: true, issueType: true,
+  txnDate: true, quantity: true, unitPrice: true, performedByEmail: true, approverName: true,
+  employee: { select: { fullName: true } },
+  department: { select: { name: true } },
+  approver: { select: { fullName: true } },
+} satisfies Prisma.StockTransactionSelect;
+type IssueTxn = Prisma.StockTransactionGetPayload<{ select: typeof ISSUE_EVENT_SELECT }>;
+
+/**
+ * ประวัติการจ่ายรายครั้งของแต่ละรายการในคำขอ จากรายการเบิกของคลังที่ผูก procurementRequestItemId
+ * ใช้ทั้งหน้าใบเต็มและหน้ารายการ (หน้าต่าง "จ่าย / จัดการ") · ค่าที่คืนไม่มี Date (เก็บใน unstable_cache ได้)
+ */
+export function groupIssueEvents(txns: IssueTxn[]): Map<number, ProcIssueEvent[]> {
+  const byItem = new Map<number, ProcIssueEvent[]>();
+  for (const t of txns) {
+    if (t.procurementRequestItemId == null) continue;
+    const list = byItem.get(t.procurementRequestItemId) ?? [];
+    list.push({
+      id: t.id,
+      txnDate: t.txnDate.toISOString(),
+      quantity: t.quantity,
+      unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null,
+      actorName: t.employee?.fullName ?? null,
+      actorDepartment: t.department?.name ?? null,
+      approverName: t.approver?.fullName ?? t.approverName ?? null,
+      performedByEmail: t.performedByEmail,
+      issueType: t.issueType,
+    });
+    byItem.set(t.procurementRequestItemId, list);
+  }
+  return byItem;
+}
+
 /** แปลง Prisma row → ProcRow — ใช้ร่วมกันทั้งหน้ารายการ (/procurement) และหน้าใบเต็ม (/procurement/[requestNo])
  *  companyByItemId: ชื่อบริษัทที่เบิกให้ ต่อ ProcurementRequestItem.id (batch-fetch จาก StockTransaction ก่อนเรียกฟังก์ชันนี้ — ดูคอมเมนต์ที่ ProcItemRow.companyName) */
 export function toProcRow(

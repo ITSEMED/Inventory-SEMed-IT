@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { toProcRow } from "@/lib/queries/procurement-request-row";
+import { ISSUE_EVENT_SELECT, groupIssueEvents, toProcRow } from "@/lib/queries/procurement-request-row";
 import { PageShell } from "@/components/layout/page-shell";
 import { getOperator } from "@/lib/actions/_session";
 import { ProcurementInbox } from "./procurement-inbox";
@@ -73,15 +73,18 @@ const getCachedProcurementData = unstable_cache(
         ? prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
         : Promise.resolve([]),
       itemIds.length
-        ? prisma.stockTransaction.findMany({
-            where: { procurementRequestItemId: { in: itemIds }, txnType: "issue", issueType: "customer" },
-            select: { procurementRequestItemId: true, recipientOrg: true },
+        ? // ทุกครั้งที่จ่าย — หน้าต่าง "จ่าย / จัดการ" แสดงประวัติการจ่ายใต้บรรทัดเหมือนหน้าใบเต็ม · ชื่อบริษัทกรองเอาเฉพาะแถว customer จากชุดเดียวกัน
+          prisma.stockTransaction.findMany({
+            where: { procurementRequestItemId: { in: itemIds }, txnType: "issue" },
+            select: ISSUE_EVENT_SELECT,
+            orderBy: { txnDate: "asc" },
           })
         : Promise.resolve([]),
     ]);
     const assetById = new Map(assets.map((a) => [a.id, a]));
-    const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
-    const rows = requests.map((r) => toProcRow(r, assetById, companyByItemId));
+    const companyByItemId = new Map(companyTxns.filter((t) => t.issueType === "customer" && t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
+    const issuesByItemId = groupIssueEvents(companyTxns);
+    const rows = requests.map((r) => toProcRow(r, assetById, companyByItemId, issuesByItemId));
 
     return { rows, departments, sites, stockPick, vendors: vendors.map((v) => v.name), categories };
   },

@@ -11,7 +11,7 @@ import { logAudit } from "./audit";
 import { issueStockToInternal, issueStockToCustomer, issueStock, receiveStock, createStockItem } from "./stock";
 import { createAsset, issueAsset } from "./assets";
 import { parseDateInput, todayISOInThailand } from "@/lib/utils";
-import { nextLineNo, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
+import { itemStatusAfterIssue, nextLineNo, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -464,6 +464,10 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
 
     const issuedQty = item.issuedQty + qty;
     const complete = issuedQty >= item.quantity;
+    // ยังจ่ายไม่ครบ: ดูของที่เหลือในคลังหลังตัดครั้งนี้ — ยังมี = รอจ่ายต่อ · หมด = รอของเข้า (itemStatusAfterIssue)
+    const onHandLeft = !complete && usedStockItemId != null
+      ? (await prisma.stockItem.findUnique({ where: { id: usedStockItemId }, select: { onHand: true } }))?.onHand ?? 0
+      : null;
     // เดิม read-then-write ธรรมดา — item.issuedQty ที่อ่านไว้บรรทัด 342 กับตอนเขียนนี้ไม่มี lock คั่นกลาง
     // สองคนเปิดใบเดียวกันพร้อมกัน (หรือกดปุ่มซ้ำเร็วๆ) จะอ่าน issuedQty เท่ากัน ตัดสต็อกจริงทั้งคู่
     // (จุดนั้น atomic แล้ว) แต่ค่า issuedQty ที่เขียนกลับจะเป็น lost update (ค่าใครเขียนทีหลังชนะ
@@ -473,9 +477,8 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       where: { id: itemId, issuedQty: item.issuedQty },
       data: {
         issuedQty,
-        // จ่ายไม่ครบ = ยังค้างอยู่ ใช้ awaiting_stock (รอของเข้า) ซึ่งเป็นเหตุผลจริงเกือบทุกครั้ง
-        // rollupRequestStatus นับ awaiting_stock ว่ายังไม่จบอยู่แล้ว ใบจึงไม่ถูกปิดก่อนเวลา
-        status: complete ? "issued" : "awaiting_stock",
+        // จ่ายไม่ครบ = ยังค้างอยู่ — rollupRequestStatus นับทั้ง pending และ awaiting_stock ว่ายังไม่จบ ใบจึงไม่ถูกปิดก่อนเวลา
+        status: itemStatusAfterIssue(issuedQty, item.quantity, onHandLeft),
         issueMode: input.mode,
         createdStockItemId: usedStockItemId,
         // อย่าล้างเครื่องที่เคยผูกไว้ทิ้งตอนจ่ายรอบถัดไปที่ไม่ได้สร้างเครื่อง

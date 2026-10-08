@@ -2591,7 +2591,7 @@ model ProcurementRequestItem {
   stockItemId     Int?   @map("stock_item_id")
   quantity        Int    @default(1)
   /// จ่ายไปแล้วกี่ชิ้น — รองรับ "ขอ 2 จ่ายได้ 1 อีก 1 รอของ" โดยไม่ต้องแตกบรรทัด
-  /// จ่ายครบ (issuedQty == quantity) → status = issued · ยังขาด → awaiting_stock
+  /// จ่ายครบ (issuedQty == quantity) → status = issued · ยังขาด: ของในคลังหมด → awaiting_stock, ยังมี → pending (itemStatusAfterIssue)
   issuedQty       Int    @default(0) @map("issued_qty")
   categoryId      Int?   @map("category_id")
   requestKind     String @default("new") @map("request_kind") @db.VarChar(20)

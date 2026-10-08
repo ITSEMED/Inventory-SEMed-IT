@@ -7,7 +7,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { buildProcSteps, procItemSummary } from "@/lib/procurement-flow";
 import { loanProgress } from "@/lib/loan-progress";
-import { toProcRow, type ProcIssueEvent } from "@/lib/queries/procurement-request-row";
+import { ISSUE_EVENT_SELECT, groupIssueEvents, toProcRow } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketNx, type TicketFact, type TicketTrack } from "@/components/procurement/procurement-ticket-nx";
 
 export const dynamic = "force-dynamic";
@@ -81,13 +81,7 @@ export default async function ProcurementDetailPage({ params, searchParams }: {
         // ใต้การ์ดแต่ละรายการ ส่วนชื่อบริษัทยังกรองเอาเฉพาะแถว customer เหมือนเดิมจากชุดเดียวกันนี้
         prisma.stockTransaction.findMany({
           where: { procurementRequestItemId: { in: itemIds }, txnType: "issue" },
-          select: {
-            id: true, procurementRequestItemId: true, recipientOrg: true, issueType: true,
-            txnDate: true, quantity: true, unitPrice: true, performedByEmail: true, approverName: true,
-            employee: { select: { fullName: true } },
-            department: { select: { name: true } },
-            approver: { select: { fullName: true } },
-          },
+          select: ISSUE_EVENT_SELECT,
           orderBy: { txnDate: "asc" },
         })
       : Promise.resolve([]),
@@ -103,23 +97,7 @@ export default async function ProcurementDetailPage({ params, searchParams }: {
   const companyByItemId = new Map(
     companyTxns.filter((t) => t.issueType === "customer" && t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!])
   );
-  const issuesByItemId = new Map<number, ProcIssueEvent[]>();
-  for (const t of companyTxns) {
-    const itemId = t.procurementRequestItemId!;
-    const list = issuesByItemId.get(itemId) ?? [];
-    list.push({
-      id: t.id,
-      txnDate: t.txnDate.toISOString(),
-      quantity: t.quantity,
-      unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null,
-      actorName: t.employee?.fullName ?? null,
-      actorDepartment: t.department?.name ?? null,
-      approverName: t.approver?.fullName ?? t.approverName ?? null,
-      performedByEmail: t.performedByEmail,
-      issueType: t.issueType,
-    });
-    issuesByItemId.set(itemId, list);
-  }
+  const issuesByItemId = groupIssueEvents(companyTxns);
 
   const row = toProcRow(request, assetById, companyByItemId, issuesByItemId);
   const oldAssets = request.items

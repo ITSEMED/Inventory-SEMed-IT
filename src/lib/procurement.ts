@@ -156,6 +156,16 @@ export function issuedQtyProgress(items: { status: ItemStatus; quantity: number;
   };
 }
 
+/**
+ * สถานะของบรรทัดหลังจ่ายหนึ่งครั้ง — ครบ = จ่ายแล้ว · ยังขาดและของในคลังหมด = รอของเข้า · ยังขาดแต่ของยังมี = รอจ่ายต่อ (pending)
+ * onHandLeft = คงเหลือในคลังหลังตัดครั้งนี้ · null = การจ่ายครั้งนี้ไม่ได้ตัดคลัง (ออกเลขครุภัณฑ์ใหม่ทีละเครื่อง) ระบบไม่รู้ยอด ถือว่าจ่ายต่อได้
+ * เดิมจ่ายไม่ครบตั้งเป็น "รอของเข้า" เสมอ ใบที่ของยังเหลือในคลังจึงขึ้นว่ารอของทั้งที่จ่ายต่อได้เลย (ผู้ใช้สั่งแก้ 2569-10-08)
+ */
+export function itemStatusAfterIssue(issuedQty: number, quantity: number, onHandLeft: number | null): "issued" | "pending" | "awaiting_stock" {
+  if (issuedQty >= quantity) return "issued";
+  return onHandLeft == null || onHandLeft > 0 ? "pending" : "awaiting_stock";
+}
+
 /** จ่ายไปแล้วบางส่วนแต่ยังไม่ครบ — ต้องแยกจาก "ยังไม่ได้เริ่มจ่ายเลย" ในการแสดงผล */
 export function isPartiallyIssued(item: { status: ItemStatus; quantity: number; issuedQty: number }): boolean {
   return !isDropped(item.status) && item.issuedQty > 0 && item.issuedQty < item.quantity;
