@@ -82,7 +82,9 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
     if (assetIds.size === 0) next.assetIds = "กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น";
     if (!borrowerName.trim()) next.borrowerName = "กรุณากรอกชื่อผู้ยืม";
     if (!purpose.trim()) next.purpose = "กรุณาระบุงานที่ใช้";
+    if (!startDate) next.startDate = "กรุณาเลือกวันที่จะใช้";
     if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
+    else if (startDate && endDate < startDate) next.endDate = "วันที่คืนต้องไม่ก่อนวันที่จะใช้";
     return next;
   }
 
@@ -94,14 +96,16 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
     start(async () => {
       // แต่ละเครื่องเป็นใบยืมแยกกัน (คนละ loanNo/trackToken) — ยิงทีละใบเหมือน /api/loan-request
       // ทำฝั่งสาธารณะ กันเครื่องหนึ่งจองไม่ผ่านแล้วดึงเครื่องอื่นที่จองผ่านแล้วให้พังไปด้วย
-      const results = await Promise.all(
-        Array.from(assetIds).map((id) =>
-          createLoanDirect({
-            assetId: id, borrowerName, borrowerSurname: borrowerSurname || null, borrowerPhone: borrowerPhone || null,
-            departmentId: departmentId ? Number(departmentId) : null, purpose, startDate, endDate, note: note || null,
-          }).then((r) => ({ id, r })),
-        ),
-      );
+      // ยิงทีละใบ ไม่ยิงพร้อมกัน — createLoanDirect ออกเลขที่ใบใน transaction แบบ Serializable ถ้ายิงพร้อมกัน
+      // หลายเครื่องจะแย่งเลขที่ใบเดียวกัน แล้วใบหลังล้มด้วย "มีคนกำลังจองเครื่องนี้พร้อมกัน" ทั้งที่ไม่มีใครจองชน
+      const results: { id: number; r: Awaited<ReturnType<typeof createLoanDirect>> }[] = [];
+      for (const id of assetIds) {
+        const r = await createLoanDirect({
+          assetId: id, borrowerName, borrowerSurname: borrowerSurname || null, borrowerPhone: borrowerPhone || null,
+          departmentId: departmentId ? Number(departmentId) : null, purpose, startDate, endDate, note: note || null,
+        });
+        results.push({ id, r });
+      }
       const failed = results.filter((x) => !x.r.success);
       const okCount = results.length - failed.length;
       if (okCount > 0) toast.success(`สร้างรายการยืมแล้ว ${okCount} เครื่อง`);
@@ -154,9 +158,9 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
               <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} />
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="วันที่จะใช้"><DatePicker value={startDate} onChange={setStartDate} /></Field>
+              <Field label="วันที่จะใช้" required error={errors.startDate} id="f-startDate"><DatePicker value={startDate} onChange={setStartDate} clearable={false} /></Field>
               <Field label="วันที่คืน" required error={errors.endDate} id="f-endDate">
-                <DatePicker value={endDate} onChange={setEndDate} />
+                <DatePicker value={endDate} onChange={setEndDate} min={startDate || undefined} />
               </Field>
             </div>
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
