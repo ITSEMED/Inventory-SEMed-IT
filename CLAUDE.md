@@ -579,7 +579,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | หมวด | สถานะ | อ่านก่อนแตะ |
 |---|---|---|
 | Service Desk (คำร้อง กระดานมอบหมาย ประวัติ) · NAS · Dashboard · `/today` | ครบ | `DESIGN.md` §15 |
-| ซ่อมบำรุง (`/repairs*`, `/defects`, `/incidents`, `/rca`, `/maintenance`) และ PM ทั้งหมวด | ครบ | `docs/handoff-pm.md` |
+| ซ่อมบำรุง (`/repairs*` รวมปฏิทินนัดซ่อม ซึ่งใช้ `NxCalendar` ตัวเดียวกับ `/calendar`, `/defects`, `/incidents`, `/rca`, `/maintenance`) และ PM ทั้งหมวด | ครบ | `docs/handoff-pm.md` |
+| รายงานคำขอสิทธิ์ `/reports/access-requests` (`nxar-`, แบบ B) | ครบ ทดสอบกดจริงบน production แล้ว (ยกเว้นการแบ่งหน้า — ข้อมูลจริงมี 2 ใบ) | `docs/handoff-access-report.md` |
 | หน้าสาธารณะหมวดบริการ 20 หน้า (`/service`, ฟอร์ม 6 ตัว, ติดตาม, อนุมัติสิทธิ์ผ่านลิงก์, KB สาธารณะ) | ครบ | `docs/handoff-service.md` |
 | ทะเบียนอุปกรณ์ (`/assets/*` 14 หมวด, หน้ารายละเอียด, พิมพ์ป้าย) | ครบ ห้ามทำซ้ำ | `docs/handoff-assets.md` |
 | ลิขสิทธิ์ซอฟต์แวร์ (`/software`, `[id]`, `compliance`, `register`, `register/[registrationNo]`, หน้าต่างฟอร์ม 3 ตัว) | ครบ | `docs/handoff-software.md` |
@@ -590,7 +591,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | ยืม-คืนอุปกรณ์ (`/loans`, `/loans/calendar`, `/loans/history`, `/loans/report`, `/loans/[loanNo]`) | ครบ (หน้าพิมพ์ใบยืมคงเดิม ใช้ตัวแสดงเอกสารกลาง) · `/loans` ทดสอบกดจริงบน production แล้ว | `docs/handoff-loans.md` |
 | **คลัง & เบิก-ยืม** (ที่เหลือ: `/procurement`, `/movements`) | **งานถัดไป** — ยังไม่มี mockup · เริ่มอ่านที่หัวข้อ "เริ่มตรงนี้" | `docs/handoff-stock.md` · เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
-ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · `EventCalendar` 2 หน้า (`/repairs/calendar`, `/loans/calendar`) · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
+ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 
 ### งานค้างที่ไม่มีไฟล์ของหมวด
 
