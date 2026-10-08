@@ -1,0 +1,370 @@
+<title>คำขอเบิก แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "เคาน์เตอร์จ่ายของ" — ปรับจากแบบ A ด้วย ui-ux-pro-max (ผู้ใช้ขอ 2569-10-08: ให้เหมาะกับระบบจ่ายสต็อก)
+   แนวทางจากฐานข้อมูลของ skill: "Inventory & Stock Management" = แบน ข้อมูลแน่น สีกลาง + สีสถานะแบบไฟจราจร และต้องบอกสถานะเป็นคำ ไม่ใช้สีอย่างเดียว
+   (ค้นเรื่องเลย์เอาต์รายการคู่แผงสรุปในฐานข้อมูลไม่เจอ — ส่วนนั้นออกแบบเองจากงานของหน้า)
+   ที่ต่างจาก A:
+     1. ใบที่ยังไม่ปิดกางของที่ขอเป็นตารางจ่ายของในแถว: ขอ | จ่ายแล้ว | ค้าง | ในคลัง | จ่ายได้ไหม (จ่ายได้เลย / ของไม่พอ / ของหมด / รอของเข้า / จ่ายครบ)
+     2. ปุ่มของใบบอกจำนวนที่จ่ายได้ตอนนี้ "จ่าย 4 ชิ้น" (ปุ่มทึบเฉพาะใบที่มีของพร้อมจ่าย) เปิดหน้าต่าง "จ่าย / จัดการ" เดิม
+     3. แผง "ของที่ต้องเตรียม" ด้านขวา: รวมของที่ค้างจ่ายของทุกใบ เทียบคงเหลือในคลัง ที่ขาดอยู่บน มีลิงก์ไปรายการต้องสั่งของหน้าคลัง
+     4. ใบที่ปิดแล้วย่อเหลือบรรทัดเดียว
+   ฟังก์ชันเดิมครบเหมือนแบบ A (ตัวกรอง 8 แบบ ความเร่ง ค้นหา เรียง รีเฟรช เลือกหลายใบ Excel ลบ จุดยังไม่อ่าน ลิงก์ติดตาม บอร์ด ลิงก์ใบเก่า หน้าต่างทั้งสอง)
+   ── คำอธิบายเดิมของแบบ A ── /procurement (หน้ารายการคำขอเบิก)
+   หัวหน้า → แถบคิว 6 ช่องกดกรอง (ทั้งหมด · รอพิจารณา · ตรวจของชำรุด · รอของเข้า · ค้างจ่าย · เลยวันที่ต้องการ) + ป้ายใบที่ปิดแล้ว 2 กลุ่ม
+   → ช่องค้นหา + ความเร่ง + เรียง + รีเฟรช + สลับ รายการ/บอร์ด → รายการ (แถวเตี้ย ของที่ขอเห็นเป็นบรรทัด บอกว่าค้างกี่ชิ้นเพราะอะไร ปุ่มอยู่ในแถว) หรือบอร์ด 5 คอลัมน์
+   ฟังก์ชันเดิมอยู่ครบ:
+     ปุ่ม: สร้างคำขอ (IT คีย์เอง) · เปิดฟอร์มพนักงาน · สลับบอร์ด/รายการ (จำค่าไว้) · รีเฟรช
+     ตัวกรอง 8 แบบชุดเดิม (procFilterCounts): ทั้งหมด ค้างจ่าย เลยวันที่ต้องการ + 5 คอลัมน์ · ความเร่ง 4 แบบ · ค้นหา (เลขที่ ผู้ขอ แผนก อุปกรณ์)
+     เรียง: วันที่ต้องการ / ล่าสุด (เพิ่ม: กดหัวคอลัมน์เรียงได้)
+     เลือกหลายใบ + เลือกทั้งหมด → ส่งออก Excel · ลบที่เลือก (เฉพาะใบที่ปิดแล้ว)
+     ในแถว: จุดยังไม่ได้เปิดดู · ป้ายเร่งด่วน · สถานะ · ค้างกี่ชิ้น (พร้อมจ่าย / รอของ) + แท่งความคืบหน้า · ที่มา (ฟอร์มพนักงาน / IT คีย์เอง)
+       · คัดลอกลิงก์ติดตาม · ของที่ขอ (ค้างขึ้นก่อน ที่ตัดออกขีดฆ่า) · ยื่น / ต้องการ · ปุ่ม "จ่าย / จัดการ" (หน้าต่างเดิม) · คลิกทั้งแถวเปิดหน้าเต็ม
+     บอร์ด: 5 คอลัมน์ ลากระหว่าง รอพิจารณา ↔ ตรวจของชำรุด ได้ คอลัมน์อื่นเปิดใบให้ตัดสิน · จอแคบมีแท็บเลือกคอลัมน์
+     ท้ายหน้า: ใบที่ปิดแล้วแสดง 30 วันล่าสุด / แสดงทั้งหมด
+   ของใหม่: แบ่งหน้า 25 ใบ · หัวคอลัมน์กดเรียง · ช่อง "ค้างจ่าย" บอกจำนวนชิ้นและที่พร้อมจ่ายในแถบคิว */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+
+/*__PROC_START__*/
+/* คำขอเบิกอุปกรณ์ /procurement — ตัวย่อ class: nxpq- (วางบน .nxsk ของ nx-stock.css ใช้ .nxsk-btn .nxsk-in .nxsk-st .nxsk-sel ร่วมกัน) */
+.nxpq .nx-seg button { min-height: 44px; }
+.nxpq-id { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxpq-mu { color: var(--nx-muted); }
+
+/* แถบคิว — ทุกช่องเป็นปุ่มกรอง ใช้ตัวนับชุดเดียวกับบอร์ด */
+.nxpq-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; overflow: hidden; border-radius: 14px; }
+.nasx .nxpq-strip button, .nxpq-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 13px 16px 12px; min-height: 86px; border: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: background .15s; }
+.nxpq-strip button:first-child { border-left: 0; }
+.nxpq-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nasx .nxpq-strip button[aria-pressed="true"], .nxpq-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxpq-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpq-strip .l::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); flex: none; }
+.nxpq-strip .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxpq-strip .v small { font-size: 13.5px; font-weight: 400; letter-spacing: 0; color: var(--nx-soft); margin-left: 6px; }
+.nxpq-strip .s { font-size: 13px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxpq-strip button.hot .v { color: var(--nx-crit); }
+/* ใบที่ปิดแล้ว + เครื่องมือ */
+.nxpq-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxpq-tools .grow { flex: 1 1 260px; min-width: 0; }
+.nxpq-tools .nxsk-in { width: 100%; border-radius: 12px; min-height: 48px; font-size: 15px; }
+.nasx .nxpq-chip, .nxpq-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.nxpq-chip b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxpq-chip[aria-pressed="true"], .nxpq-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxpq-chip[aria-pressed="true"] b { color: inherit; }
+.nasx .nxpq-sel, .nxpq-sel { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; }
+
+/* รายการ */
+.nxpq-box { border-radius: 14px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxpq-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; }
+.nasx .nxpq-bh h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxpq-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxpq-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxpq-tbl th { padding: 9px 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nasx .nxpq-tbl th button, .nxpq-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.nxpq-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxpq-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxpq-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxpq-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxpq-tbl td { padding: 10px; border-top: 1px solid var(--nx-line); vertical-align: top; }
+.nxpq-tbl th:first-child, .nxpq-tbl td:first-child { padding-left: 14px; width: 44px; }
+.nxpq-tbl th:last-child, .nxpq-tbl td:last-child { padding-right: 18px; }
+.nxpq-tbl tbody tr { position: relative; cursor: pointer; }
+.nxpq-tbl tbody tr:hover { background: rgb(var(--nx-w) / .035); }
+.nxpq-tbl tbody tr.sel { background: rgb(var(--nx-w) / .07); }
+.nxpq-tbl tr.done td { color: var(--nx-soft); }
+.nxpq-ck { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0 -8px -8px; cursor: pointer; position: relative; z-index: 1; }
+.nxpq-ck input { width: 18px; height: 18px; accent-color: var(--nx-text); cursor: pointer; }
+.nxpq-no { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.nxpq-no a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; color: var(--nx-text); text-decoration: none; font-weight: 500; }
+.nxpq-no a::after { content: ""; position: absolute; inset: 0; }
+.nxpq-new { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-info); flex: none; }
+.nxpq-urg { padding: 0 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--nx-crit) 45%, transparent); color: var(--nx-crit); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.nxpq-sub { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: 13px; color: var(--nx-muted); }
+.nxpq-who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-who small { display: block; margin-top: 3px; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ของที่ขอ — บรรทัดละรายการ ที่ค้างขึ้นก่อน */
+.nxpq-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.nxpq-items li { display: flex; gap: 8px; align-items: baseline; min-width: 0; font-size: 14px; }
+.nxpq-items li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nxpq-items em { font-style: normal; font-size: 13px; white-space: nowrap; flex: none; color: var(--nx-muted); }
+.nxpq-items li.left em { color: var(--nx-warn); font-weight: 500; }
+.nxpq-items li.wait em { color: var(--nx-info); font-weight: 500; }
+.nxpq-items li.drop span:first-child { text-decoration: line-through; color: var(--nx-muted); }
+.nxpq-items li.ok { color: var(--nx-soft); }
+.nxpq-more { font-size: 13px; color: var(--nx-muted); }
+.nxpq-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpq-date small { display: block; margin-top: 3px; font-size: 13px; color: var(--nx-muted); }
+.nxpq-date small.soon { color: var(--nx-warn); font-weight: 500; } .nxpq-date small.late { color: var(--nx-crit); font-weight: 500; }
+.nxpq-prog { display: grid; gap: 5px; min-width: 132px; }
+.nxpq-prog i { display: block; height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.nxpq-prog i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 3px; background: var(--nx-ok); }
+.nxpq-prog span { font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpq-act { text-align: right; white-space: nowrap; width: 1%; }
+.nxpq-act > * { position: relative; z-index: 1; } .nxpq-act > * + * { margin-left: 6px; }
+.nxpq-foot { margin: 0; font-size: 13.5px; color: var(--nx-muted); text-align: center; }
+.nxpq-foot a { color: var(--nx-text); text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; }
+
+/* บอร์ด 5 คอลัมน์ */
+.nxpq-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.nxpq-col { border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .02); padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.nxpq-col h3 { margin: 0 2px 2px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; }
+.nxpq-col h3 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxpq-col h3 b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpq-col.drop { border-style: dashed; border-color: var(--nx-line-hi); }
+.nasx .nxpq-kcard, .nxpq-kcard { display: grid; gap: 6px; text-align: left; width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); color: inherit; font: inherit; font-size: 14px; cursor: grab; min-width: 0; }
+.nxpq-kcard:hover { border-color: var(--nx-line-hi); }
+.nxpq-kcard .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.nxpq-kcard p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-kcard small { font-size: 13px; color: var(--nx-muted); }
+.nxpq-kcard > small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-kempty { padding: 14px 8px; font-size: 13.5px; color: var(--nx-muted); text-align: center; }
+.nxpq-ktabs { display: none; }
+
+@container (max-width: 1100px) {
+  .nxpq-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nxpq-strip button:nth-child(4) { border-left: 0; } .nxpq-strip button:nth-child(n+4) { border-top: 1px solid var(--nx-line); }
+  .nxpq-tbl .c-prog { display: none; }
+  .nxpq-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 860px) {
+  .nxpq-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxpq-strip button { min-height: 76px; padding: 11px 14px; border-left: 1px solid var(--nx-line); border-top: 1px solid var(--nx-line); }
+  .nxpq-strip button:nth-child(odd) { border-left: 0; } .nxpq-strip button:nth-child(-n+2) { border-top: 0; }
+  .nxpq-strip .v { font-size: 22px; }
+  .nxpq-tools .nx-seg { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .nxpq-tbl thead { display: none; }
+  .nxpq-tbl, .nxpq-tbl tbody { display: block; }
+  .nxpq-tbl tr { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 4px; padding: 12px 14px 12px 6px; border-top: 1px solid var(--nx-line); }
+  .nxpq-tbl td { display: block; padding: 0 !important; border: 0; grid-column: 2; width: auto !important; }
+  .nxpq-tbl td:first-child { grid-column: 1; grid-row: 1 / span 5; }
+  .nxpq-ck { margin: -8px 0 0 0; }
+  .nxpq-tbl .c-prog { display: block; }
+  .nxpq-act { text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px !important; } .nxpq-act > * + * { margin-left: 0; }
+  .nxpq-act .nxsk-btn:first-child { flex: 1 1 auto; }
+  .nxpq-who b, .nxpq-who small { display: inline; } .nxpq-who small::before { content: " · "; }
+  .nxpq-date small { display: inline; margin-left: 10px; }
+  .nxpq-board { grid-template-columns: minmax(0, 1fr); }
+  .nxpq-col { display: none; } .nxpq-col.on { display: grid; }
+  .nxpq-ktabs { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+
+/* ───── แบบ B: ใบกางเป็นตารางจ่ายของ + แผงของที่ต้องเตรียม ───── */
+.nxpq-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.nxpq-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.nxpq-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nxpq-all input { width: 18px; height: 18px; accent-color: var(--nx-text); }
+.nxpq-req { border-top: 1px solid var(--nx-line); padding: 10px 18px 12px 6px; position: relative; }
+.nxpq-req.sel { background: rgb(var(--nx-w) / .06); }
+.nxpq-req > header { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 4px; align-items: start; }
+.nxpq-req .nxpq-ck { margin: 0; }
+.nxpq-rh { min-width: 0; padding-top: 10px; }
+.nxpq-rh .nxpq-no a::after { content: none; }
+.nxpq-rh .nxpq-sub { margin-top: 2px; font-size: 13.5px; }
+.nxpq-rh .nxpq-sub .late { color: var(--nx-crit); font-weight: 500; } .nxpq-rh .nxpq-sub .soon { color: var(--nx-warn); font-weight: 500; }
+.nxpq-ra { display: flex; gap: 6px; align-items: center; padding-top: 4px; }
+.nxpq-sum { margin: 2px 0 0 48px; font-size: 13.5px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-sum .drop { text-decoration: line-through; }
+.nxpq-lines { width: calc(100% - 48px); margin: 8px 0 0 48px; border-collapse: collapse; font-size: 14px; }
+.nxpq-lines th { padding: 4px 10px; text-align: left; font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxpq-lines td { padding: 7px 10px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxpq-lines th:first-child, .nxpq-lines td:first-child { padding-left: 0; }
+.nxpq-lines .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 72px; }
+.nxpq-lines .b { font-weight: 600; }
+.nxpq-lines .nm { max-width: 0; width: 46%; } .nxpq-lines .nm span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-lines tr.ok td, .nxpq-lines tr.drop td { color: var(--nx-muted); } .nxpq-lines tr.drop .nm span { text-decoration: line-through; }
+.nxpq-lines td:last-child { width: 150px; white-space: nowrap; }
+/* ป้ายจ่ายได้ไหม — เป็นคำ มีสีกำกับ */
+.nxpq-ls { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--c, var(--nx-muted)); }
+.nxpq-ls::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; flex: none; }
+.nxpq-ls.go { --c: var(--nx-ok); } .nxpq-ls.short { --c: var(--nx-crit); } .nxpq-ls.wait { --c: var(--nx-warn); } .nxpq-ls.ok, .nxpq-ls.drop { font-weight: 400; }
+/* ของที่ต้องเตรียม */
+.nxpq-prep { display: grid; gap: 12px; padding: 16px 18px; border-radius: 14px; position: sticky; top: 12px; }
+.nasx .nxpq-prep h2 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxpq-prep h2 span { font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxpq-prep ul { margin: 0; padding: 0; list-style: none; display: grid; }
+.nxpq-prep li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxpq-prep li:first-child { border-top: 0; }
+.nxpq-prep .n { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpq-prep .q { grid-column: 1; font-size: 13px; color: var(--nx-soft); } .nxpq-prep .q b { font-weight: 600; color: var(--nx-text); }
+.nxpq-prep .s { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@container (max-width: 1100px) { .nxpq-split { grid-template-columns: minmax(0, 1fr); } .nxpq-prep { position: static; order: -1; } .nxpq-prep ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 24px; } .nxpq-prep li:nth-child(2) { border-top: 0; } }
+@container (max-width: 860px) {
+  .nxpq-prep li:nth-child(2) { border-top: 1px solid var(--nx-line); }
+  .nxpq-req { padding-right: 14px; }
+  .nxpq-req > header { grid-template-columns: 44px minmax(0, 1fr); } .nxpq-ra { grid-column: 2; padding-top: 6px; } .nxpq-ra .nxsk-btn:first-child { flex: 1 1 auto; }
+  .nxpq-lines, .nxpq-sum { width: auto; margin-left: 48px; } .nxpq-sum { white-space: normal; }
+  .nxpq-lines thead { display: none; } .nxpq-lines, .nxpq-lines tbody { display: block; }
+  .nxpq-lines tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+  .nxpq-lines td { display: block; padding: 0; border: 0; width: auto !important; text-align: left; max-width: none !important; }
+  .nxpq-lines .nm { flex: 1 1 100%; } .nxpq-lines .nm span { white-space: normal; }
+  .nxpq-lines td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); font-weight: 400; }
+}
+/*__PROC_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ B</b> (ui-ux-pro-max: เคาน์เตอร์จ่ายของ) · <b>คำขอเบิกอุปกรณ์ (หน้ารายการ)</b> · ฐานข้อมูลจริง ณ 8 ต.ค. 2569 มี 7 ใบ <b>ปิดแล้วทุกใบ</b> (จ่ายแล้ว 6 · ยกเลิก 1) จึงเปิด mockup ด้วยข้อมูลตัวอย่าง · หน้ารายละเอียดของใบ (/procurement/[เลขที่]) และหน้าต่าง "จ่าย / จัดการ" ยังเป็นของเดิม จะทำเป็นรอบถัดไป</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูลที่แสดง"><button type="button" id="d-big" aria-pressed="true">ข้อมูลตัวอย่าง</button><button type="button" id="d-real" aria-pressed="false">ข้อมูลจริง</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="nasx"><div class="nxsk nxpq"><div class="nxsk-page nx-enter" id="body"></div></div></div>
+  <div class="nasx"><div id="toast" role="status" hidden style="position:fixed;left:50%;bottom:24px;translate:-50% 0;padding:12px 18px;border-radius:12px;background:var(--nx-inv);color:var(--nx-inv-text);font-size:14px;max-width:calc(100vw - 32px);z-index:9"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TODAY=new Date(2026,9,8);
+const fmt=s=>{if(!s)return"";const d=new Date(s+"T00:00");return d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2)};
+const IC={plus:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+ ext:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4 10 14M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
+ link:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+ ref:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.5L20 16m0 4v-4h-4"/></svg>'};
+
+// คำขอ: [เลขที่, ที่มา, ผู้ขอ, แผนก, ความเร่ง, สถานะใบ, ยื่น, ต้องการ, ยังไม่ได้เปิดดู, [[ของ, ขอ, จ่ายแล้ว, สถานะรายการ]…]]
+// ข้อมูลจริง ณ 8 ต.ค. 2569
+const REAL=[
+ ["PR-20260921-0001","internal","ยศสุนทร ศรีสมศักดิ์","ประมวลผลและวิเคราะห์ข้อมูล","medium","issued","2026-09-21","2026-09-21",0,[["แฟลช์ไดร์ฟ DataTraveler Exodia USB 3.2 64 GB",2,2,"issued"]]],
+ ["PR-20260917-0001","internal","เนติพงศ์ เพชรมณี","วิทยาศาสตร์การแพทย์","medium","issued","2026-09-17","2026-09-17",0,[["เมาส์ไร้สาย Signo WM-121",1,1,"issued"]]],
+ ["PR-20260724-0002","public","CCTV",null,"high","issued","2026-07-24","2026-07-27",0,[["Flashdrive",1,1,"issued"],["USB TO RJ45 Gigabit Ethernet Network Adapter",1,0,"cancelled"]]],
+ ["PR-20260724-0001","public","aa",null,"medium","issued","2026-07-24","2026-07-25",0,[["Flashdrive",1,1,"issued"],["USB TO RJ45 Gigabit Ethernet Network Adapter",1,1,"issued"]]],
+ ["PR-20260723-0001","internal","aa",null,"medium","issued","2026-07-23","2026-07-24",0,[["Flashdrive",1,1,"issued"]]],
+ ["PR-20260722-0003","public","CCTV","เทคโนโลยีสารสนเทศ","high","issued","2026-07-22","2026-07-23",0,[["USB TO RJ45 Gigabit Ethernet Network Adapter",1,1,"issued"]]],
+ ["PR-20260722-0001","internal","ทดสอบ",null,"medium","cancelled","2026-07-22","2026-07-22",0,[["USB TO RJ45 Gigabit Ethernet Network Adapter",1,0,"cancelled"]]]];
+// ตัวอย่าง (ไม่ใช่ข้อมูลจริง)
+const BIG=[
+ ["PR-20261008-0003","public","กมลชนก ศรีวงษ์","พยาบาล","high","requested","2026-10-08","2026-10-09",1,[["เมาส์ไร้สาย Logitech M190",2,0,"pending"],["คีย์บอร์ด Logitech K120",2,0,"pending"]]],
+ ["PR-20261008-0002","public","ธนากร ใจดี","บัญชี","medium","requested","2026-10-08","2026-10-12",1,[["หมึกพิมพ์ HP 107A",1,0,"pending"]]],
+ ["PR-20261008-0001","internal","พิมพ์ชนก แก้วมณี","เภสัชกรรม","medium","requested","2026-10-08",null,0,[["กระดาษสติกเกอร์ความร้อน 100×150",10,0,"pending"],["ริบบอนแว็กซ์ 110×300",4,0,"pending"],["หัวพิมพ์ความร้อน TSC",1,0,"awaiting_stock"]]],
+ ["PR-20261007-0004","public","สุรเชษฐ์ บุญมา","คลังสินค้า","high","verified","2026-10-07","2026-10-08",0,[["แบตเตอรี่ UPS 12V 7.8Ah",2,0,"pending"]]],
+ ["PR-20261007-0002","internal","อรทัย ทองสุข","การตลาด","low","requested","2026-10-07","2026-10-20",0,[["แฟลช์ไดร์ฟ 64 GB",5,2,"pending"],["สาย HDMI 2 เมตร",1,1,"issued"]]],
+ ["PR-20261006-0003","public","วีรภัทร จันทร์เพ็ญ","กายภาพบำบัดและกีฬาเวชศาสตร์","medium","requested","2026-10-06","2026-10-07",0,[["อะแดปเตอร์ USB-C to HDMI",1,0,"awaiting_stock"]]],
+ ["PR-20261006-0001","public","ณัฐธิดา พรหมมา","พยาบาล","medium","verified","2026-10-06","2026-10-10",0,[["คีย์บอร์ด Logitech K120",1,0,"pending"]]],
+ ["PR-20261005-0002","internal","ศุภชัย อินทร์แก้ว","เทคโนโลยีสารสนเทศ","medium","requested","2026-10-05","2026-10-06",0,[["SSD SATA 480 GB",2,0,"awaiting_stock"],["แรม DDR4 8 GB",2,0,"awaiting_stock"]]],
+ ["PR-20261003-0001","public","ปิยะนุช สายทอง","ทรัพยากรบุคคลและธุรการ","high","requested","2026-10-03","2026-10-05",0,[["ปลั๊กพ่วง 5 ช่อง 3 เมตร",3,1,"pending"],["สาย LAN CAT6 3 เมตร",6,6,"issued"],["เมาส์ไร้สาย Logitech M190",1,0,"rejected"]]],
+ ["PR-20261002-0002","public","จิราพร มั่นคง","บัญชี","medium","issued","2026-10-02","2026-10-03",0,[["หมึกพิมพ์ Brother TN-2480",1,1,"issued"]]],
+ ["PR-20261001-0003","internal","อนุชา ศรีสวัสดิ์","เภสัชกรรม","medium","issued","2026-10-01","2026-10-01",0,[["กระดาษความร้อน 80×80",20,20,"issued"]]],
+ ["PR-20260929-0001","public","กิตติพงษ์ รุ่งเรือง","การตลาด","low","rejected","2026-09-29","2026-10-02",0,[["แท็บเล็ต",1,0,"rejected"]]],
+ ["PR-20260925-0002","public","สุดารัตน์ วงศ์ใหญ่","พยาบาล","medium","issued","2026-09-25","2026-09-26",0,[["ถ่าน AA อัลคาไลน์",4,4,"issued"],["แบตเตอรี่ CR2032",2,2,"issued"]]],
+ ["PR-20260922-0001","internal","ชลธิชา นาคสุข","คลังสินค้า","medium","cancelled","2026-09-22",null,0,[["สติกเกอร์บาร์โค้ด 50×30",5,0,"cancelled"]]]];
+const prep=a=>a.map((r,i)=>({id:a.length-i,no:r[0],src:r[1],who:r[2],dept:r[3],prio:r[4],status:r[5],created:r[6],needed:r[7],unread:!!r[8],items:r[9].map(x=>({name:x[0],q:x[1],done:x[2],st:x[3]}))}));
+const DATA={real:prep(REAL),big:prep(BIG)};
+
+let data="big",flt="all",prio="all",q="",sortK="needed",sortD=1,view="list",sel=new Set(),pg=1,kcol="requested";
+const PER=25,CLOSED=["issued","rejected","cancelled"];
+const COLS=[["requested","รอพิจารณา","ยังไม่ตัดสิน","var(--nx-info)"],["verified","ตรวจของชำรุด","กำลังตรวจของเก่า","var(--nx-warn)"],["awaiting","รอของเข้า","ของหมด รอรับเข้าคลัง","var(--nxr-violet, #b9a2ff)"],["issued","จ่ายแล้ว","ปิดแล้ว","var(--nx-ok)"],["rejected","ไม่อนุมัติ / ยกเลิก","ปิดเรื่อง (ไม่จ่าย)","var(--nx-crit)"]];
+const STATUS={requested:"รอพิจารณา",verified:"ตรวจของชำรุด",issued:"จ่ายแล้ว",rejected:"ไม่อนุมัติ",cancelled:"ยกเลิก"};
+const PRIO={high:"เร่งด่วน",medium:"ปกติ",low:"ไม่เร่ง"};
+const dropped=s=>s==="cancelled"||s==="rejected",left=i=>dropped(i.st)?0:Math.max(0,i.q-i.done);
+const out=r=>{let qty=0,ready=0,wait=0;r.items.forEach(i=>{const n=left(i);qty+=n;if(i.st==="awaiting_stock")wait+=n;else ready+=n});return {qty,ready,wait}};
+function colOf(r){if(r.status==="issued")return"issued";if(r.status==="rejected"||r.status==="cancelled")return"rejected";const open=r.items.filter(i=>left(i)>0);if(open.some(i=>i.st!=="awaiting_stock"))return r.status==="verified"?"verified":"requested";return open.length?"awaiting":"requested"}
+const past=r=>!CLOSED.includes(r.status)&&r.needed&&new Date(r.needed+"T00:00")<TODAY;
+const match=(r,f)=>f==="all"?true:f==="pending"?!CLOSED.includes(r.status)&&out(r).qty>0:f==="overdue"?past(r):colOf(r)===f;
+const D=()=>DATA[data];
+
+function draw(){
+ const ql=q.trim().toLowerCase(),searched=D().filter(r=>!ql||[r.no,r.who,r.dept,...r.items.map(i=>i.name)].some(s=>(s||"").toLowerCase().includes(ql)));
+ const cnt=f=>searched.filter(r=>match(r,f)).length,pend=searched.filter(r=>match(r,"pending")),pq=pend.reduce((s,r)=>{const o=out(r);return {qty:s.qty+o.qty,ready:s.ready+o.ready}},{qty:0,ready:0});
+ let h='<header class="nxsk-head"><div><h1>คำขอเบิกอุปกรณ์</h1><p>'+(searched.length===D().length?D().length+" คำขอ":"พบ "+searched.length+" จาก "+D().length+" คำขอ")+' · IT ตัดสินทีละรายการ: จ่าย / ไม่อนุมัติ / รอของเข้า</p></div><div class="nxsk-acts"><a class="nxsk-btn" href="#" data-x="form">'+IC.ext+'เปิดฟอร์มพนักงาน</a><button type="button" class="nxsk-btn solid" data-x="create">'+IC.plus+'สร้างคำขอ (IT คีย์เอง)</button></div></header>';
+ const cell=(k,l,c,v,unit,sub,hot)=>'<button type="button" data-flt="'+k+'" aria-pressed="'+(flt===k)+'"'+(hot?' class="hot"':'')+' style="--c:'+c+'"><span class="l">'+l+'</span><span class="v">'+v+'<small>'+unit+'</small></span><span class="s">'+sub+'</span></button>';
+ h+='<div class="nx-card nxpq-strip nx-still" role="group" aria-label="กรองคำขอตามคิว">'+
+  cell("all","ทั้งหมด","var(--nx-soft)",cnt("all"),"ใบ","ยังไม่ปิด "+searched.filter(r=>!CLOSED.includes(r.status)).length+" ใบ")+
+  cell("requested","รอพิจารณา","var(--nx-info)",cnt("requested"),"ใบ","ยังไม่ได้ตัดสิน จ่าย / ไม่อนุมัติ")+
+  cell("verified","ตรวจของชำรุด","var(--nx-warn)",cnt("verified"),"ใบ","กำลังตรวจของเก่าก่อนจ่าย")+
+  cell("awaiting","รอของเข้า","var(--nxr-violet, #b9a2ff)",cnt("awaiting"),"ใบ","ของหมด รอรับเข้าคลัง")+
+  cell("pending","ค้างจ่าย","var(--nx-ok)",pend.length,"ใบ",pq.qty+" ชิ้น · พร้อมจ่าย "+pq.ready)+
+  cell("overdue","เลยวันที่ต้องการ","var(--nx-crit)",cnt("overdue"),"ใบ",cnt("overdue")?"ยังไม่ปิด ต้องรีบตาม":"ไม่มีใบที่เลยกำหนด",cnt("overdue")>0)+'</div>';
+ h+='<div class="nxpq-tools"><div class="grow"><input type="search" class="nxsk-in" id="q" placeholder="ค้นหา เลขที่ ผู้ขอ แผนก อุปกรณ์" aria-label="ค้นหาคำขอ" value="'+esc(q)+'"></div>'+
+  '<button type="button" class="nxpq-chip" data-flt="issued" aria-pressed="'+(flt==="issued")+'">จ่ายแล้ว <b>'+cnt("issued")+'</b></button><button type="button" class="nxpq-chip" data-flt="rejected" aria-pressed="'+(flt==="rejected")+'">ไม่อนุมัติ / ยกเลิก <b>'+cnt("rejected")+'</b></button>'+
+  '<div class="nx-seg" role="group" aria-label="ความเร่งด่วน">'+[["all","ทุกความเร่ง"],["high","เร่งด่วน"],["medium","ปกติ"],["low","ไม่เร่ง"]].map(([k,l])=>'<button type="button" data-prio="'+k+'" aria-pressed="'+(prio===k)+'">'+l+'</button>').join("")+'</div>'+
+  '<select class="nxpq-sel" id="sort" aria-label="เรียงตาม"><option value="needed:1">เรียง: วันที่ต้องการ (งานค้างก่อน)</option><option value="recent:-1">เรียง: ล่าสุด</option><option value="who:1">เรียง: ผู้ขอ ก→ฮ</option><option value="left:-1">เรียง: ค้างมากสุดก่อน</option></select>'+
+  '<button type="button" class="nxsk-btn" data-x="refresh">'+IC.ref+'รีเฟรช</button>'+
+  '<div class="nx-seg" role="group" aria-label="รูปแบบการแสดงผล"><button type="button" data-view="list" aria-pressed="'+(view==="list")+'">รายการ</button><button type="button" data-view="board" aria-pressed="'+(view==="board")+'">บอร์ด</button></div></div>';
+ const P={high:0,medium:1,low:2},rows=searched.filter(r=>match(r,flt)&&(prio==="all"||r.prio===prio)).sort((a,b)=>{
+  if(sortK==="recent")return b.no.localeCompare(a.no)*(-sortD);if(sortK==="who")return a.who.localeCompare(b.who,"th")*sortD;if(sortK==="left")return (out(a).qty-out(b).qty)*sortD;if(sortK==="no")return a.no.localeCompare(b.no)*sortD;
+  const oa=!CLOSED.includes(a.status),ob=!CLOSED.includes(b.status);if(oa!==ob)return oa?-1:1;if(P[a.prio]!==P[b.prio])return P[a.prio]-P[b.prio];return ((a.needed?+new Date(a.needed):Infinity)-(b.needed?+new Date(b.needed):Infinity))*sortD});
+ if(view==="board")h+=board(rows);else h+=list(rows,searched);
+ h+='<p class="nxpq-foot">คำขอที่ปิดแล้วแสดงเฉพาะ 30 วันล่าสุด · <a href="#" data-x="closed">แสดงทั้งหมด</a></p>';
+ $("body").innerHTML=h;const s=$("sort");if(s)s.value=[...s.options].some(o=>o.value===sortK+":"+sortD)?sortK+":"+sortD:"needed:1";
+}
+
+// คงเหลือในคลังของของแต่ละอย่าง (ตัวอย่าง) — ของจริงมาจาก StockItem.onHand ของรายการที่ผูกคลัง
+const STOCK={"เมาส์ไร้สาย Logitech M190":10,"คีย์บอร์ด Logitech K120":2,"หมึกพิมพ์ HP 107A":12,"กระดาษสติกเกอร์ความร้อน 100×150":38,"ริบบอนแว็กซ์ 110×300":14,"หัวพิมพ์ความร้อน TSC":0,"แบตเตอรี่ UPS 12V 7.8Ah":9,"แฟลช์ไดร์ฟ 64 GB":8,"สาย HDMI 2 เมตร":11,"อะแดปเตอร์ USB-C to HDMI":0,"SSD SATA 480 GB":0,"แรม DDR4 8 GB":1,"ปลั๊กพ่วง 5 ช่อง 3 เมตร":6,"สาย LAN CAT6 3 เมตร":20,"แฟลช์ไดร์ฟ DataTraveler Exodia USB 3.2 64 GB":8,"เมาส์ไร้สาย Signo WM-121":0,"USB TO RJ45 Gigabit Ethernet Network Adapter":1};
+const onHand=n=>n in STOCK?STOCK[n]:null;
+// สถานะของบรรทัดสำหรับคนจ่ายของ: จ่ายได้เลย / ของไม่พอ / รอของเข้า / จ่ายครบ / ตัดออก
+function lineState(i){const n=left(i),s=onHand(i.name);if(dropped(i.st))return ["drop",i.st==="rejected"?"ไม่อนุมัติ":"ตัดออก"];if(n===0)return ["ok","จ่ายครบ"];if(i.st==="awaiting_stock")return ["wait","รอของเข้า"];if(s!=null&&s<n)return ["short",s>0?"ของไม่พอ มี "+s:"ของหมด"];return ["go","จ่ายได้เลย"]}
+
+// ของที่ต้องเตรียม: รวมของที่ยังค้างจ่ายของทุกใบที่ยังไม่ปิด เทียบกับคงเหลือในคลัง
+function prepList(rows){const m=new Map();rows.filter(r=>!CLOSED.includes(r.status)).forEach(r=>r.items.forEach(i=>{const n=left(i);if(!n)return;const c=m.get(i.name)||{name:i.name,need:0,reqs:0};c.need+=n;c.reqs++;m.set(i.name,c)}));
+ return [...m.values()].map(c=>({...c,have:onHand(c.name)})).sort((a,b)=>((a.have??1e9)-a.need)-((b.have??1e9)-b.need)||b.need-a.need)}
+
+function list(rows,searched){
+ const pages=Math.max(1,Math.ceil(rows.length/PER));pg=Math.min(pg,pages);const shown=rows.slice((pg-1)*PER,pg*PER),ids=shown.map(r=>r.id),picked=ids.filter(i=>sel.has(i));
+ const pr=prepList(searched),shortN=pr.filter(p=>p.have!=null&&p.have<p.need).length;
+ let h='<div class="nxpq-split"><div class="nxpq-main"><div class="nxpq-box nx-still"><div class="nxpq-bh"><h2>ใบที่ต้องจ่าย<span>'+rows.length+' ใบ</span></h2><label class="nxpq-all"><input type="checkbox" id="all"'+(picked.length===ids.length&&ids.length?' checked':'')+'> เลือกทุกใบที่แสดง</label></div>';
+ if(!rows.length)h+='<div style="padding:0 18px 18px"><div class="nxsk-empty"><b>ไม่มีคำขอในหมวดนี้</b>'+(flt!=="all"||prio!=="all"||q?'ลองล้างคำค้นหรือกดช่อง "ทั้งหมด"':'กด "สร้างคำขอ" หรือส่งลิงก์ฟอร์มให้พนักงาน')+'</div></div>';
+ else h+=shown.map(r=>{const col=colOf(r),closed=CLOSED.includes(r.status);
+   const stc={requested:"none",verified:"low",awaiting:"none",issued:"ok",rejected:"out"}[col],stl=col==="awaiting"?"รอของเข้า":STATUS[r.status];
+   const items=r.items.slice().sort((a,b)=>left(b)-left(a)),soon=r.needed&&!closed&&new Date(r.needed+"T00:00")<new Date(+TODAY+3*864e5);
+   const goN=r.items.filter(i=>lineState(i)[0]==="go").reduce((s,i)=>s+left(i),0);
+   return '<article class="nxpq-req'+(sel.has(r.id)?" sel":"")+(closed?" done":"")+'"><header><label class="nxpq-ck"><input type="checkbox" data-pick="'+r.id+'" aria-label="เลือก '+r.no+'"'+(sel.has(r.id)?' checked':'')+'></label>'+
+    '<div class="nxpq-rh"><div class="nxpq-no">'+(r.unread?'<span class="nxpq-new" role="img" aria-label="ยังไม่ได้เปิดดู" title="ยังไม่ได้เปิดดู"></span>':'')+'<a href="#" class="nxpq-id" translate="no" data-x="open" style="'+(r.unread?"font-weight:600":"")+'">'+r.no+'</a>'+(r.prio==="high"?'<span class="nxpq-urg">เร่งด่วน</span>':'')+'<span class="nxsk-st '+stc+'">'+stl+'</span></div>'+
+    '<div class="nxpq-sub"><b style="font-weight:500;color:var(--nx-text)">'+esc(r.who)+'</b><span>'+esc(r.dept||"ไม่ระบุแผนก")+'</span><span>'+(r.src==="public"?"ฟอร์มพนักงาน":"IT คีย์เอง")+'</span><span>ยื่น '+fmt(r.created)+'</span>'+(r.needed?'<span class="'+(past(r)?"late":soon?"soon":"")+'">'+(past(r)?"เลยกำหนด · ":"")+'ต้องการ '+fmt(r.needed)+'</span>':'')+'</div></div>'+
+    '<div class="nxpq-ra">'+(closed?'':'<button type="button" class="nxsk-btn sm'+(goN?' solid':'')+'" data-x="ticket">'+(goN?"จ่าย "+goN+" ชิ้น":"จ่าย / จัดการ")+'</button>')+'<button type="button" class="nxsk-btn sm ic" data-x="copy" aria-label="คัดลอกลิงก์ติดตามของ '+r.no+'" title="คัดลอกลิงก์ติดตาม">'+IC.link+'</button></div></header>'+
+    (closed?'<p class="nxpq-sum">'+items.map(i=>'<span class="'+(dropped(i.st)?"drop":"")+'">'+esc(i.name)+' ×'+i.q+'</span>').join(" · ")+'</p>'
+     :'<table class="nxpq-lines"><thead><tr><th>ของที่ขอ</th><th class="num">ขอ</th><th class="num">จ่ายแล้ว</th><th class="num">ค้าง</th><th class="num">ในคลัง</th><th>จ่ายได้ไหม</th></tr></thead><tbody>'+items.map(i=>{const [k,l]=lineState(i),s=onHand(i.name),n=left(i);
+       return '<tr class="'+k+'"><td class="nm"><span title="'+esc(i.name)+'">'+esc(i.name)+'</span></td><td class="num" data-l="ขอ">'+i.q+'</td><td class="num" data-l="จ่ายแล้ว">'+i.done+'</td><td class="num b" data-l="ค้าง">'+(dropped(i.st)?"—":n)+'</td><td class="num" data-l="ในคลัง">'+(s==null?'<span class="nxpq-mu">ไม่ผูกคลัง</span>':s)+'</td><td><span class="nxpq-ls '+k+'">'+l+'</span></td></tr>'}).join("")+'</tbody></table>')+'</article>'}).join("");
+ if(pages>1)h+='<div class="nxsk-pager" style="padding:10px 18px;border-top:1px solid var(--nx-line)"><span>'+((pg-1)*PER+1)+'–'+Math.min(pg*PER,rows.length)+' จาก '+rows.length+'</span><div><button type="button" class="nxsk-btn sm" data-pg="-1"'+(pg===1?' disabled':'')+'>ก่อนหน้า</button><button type="button" class="nxsk-btn sm" data-pg="1"'+(pg===pages?' disabled':'')+'>ถัดไป</button></div></div>';
+ h+='</div>';
+ if(picked.length)h+='<div class="nxsk-sel" role="status"><span>เลือก <b>'+picked.length+'</b> คำขอ</span><div><button type="button" class="nxsk-btn sm" data-x="xlsx">ส่งออก Excel</button><button type="button" class="nxsk-btn sm" data-x="del">ลบที่เลือก</button><button type="button" class="nxsk-btn sm" data-clear>ยกเลิก</button></div></div>';
+ h+='</div><aside class="nxpq-prep nx-card nx-still"><h2>ของที่ต้องเตรียม<span>'+pr.length+' อย่าง'+(shortN?' · ขาด '+shortN:'')+'</span></h2>'+
+  (pr.length?'<ul>'+pr.map(p=>{const short=p.have!=null&&p.have<p.need;return '<li class="'+(short?"short":"")+'"><span class="n" title="'+esc(p.name)+'">'+esc(p.name)+'</span><span class="q">ต้องจ่าย <b>'+p.need+'</b> · '+p.reqs+' ใบ</span><span class="s">'+(p.have==null?'<span class="nxpq-mu">ไม่ผูกคลัง</span>':short?'<span class="nxpq-ls short">มี '+p.have+' ขาด '+(p.need-p.have)+'</span>':'<span class="nxpq-ls go">มี '+p.have+' พอ</span>')+'</span></li>'}).join("")+'</ul><a class="nxsk-btn sm" href="#" data-x="reorder">ดูรายการต้องสั่งที่หน้าคลัง</a>'
+   :'<div class="nxsk-empty" style="padding:18px"><b>ไม่มีของค้างจ่าย</b>ทุกใบที่เปิดอยู่จ่ายครบแล้ว</div>')+
+  '<p class="nxpq-mu" style="margin:0;font-size:13px;line-height:1.6">รวมของที่ยังค้างจ่ายของทุกใบที่ยังไม่ปิด เทียบกับคงเหลือในคลังตอนนี้ · เรียงที่ขาดไว้บน</p></aside></div>';
+ return h}
+
+function board(rows){
+ let h='<div class="nxpq-ktabs" role="group" aria-label="คอลัมน์ที่แสดง">'+COLS.map(c=>'<button type="button" class="nxpq-chip" data-kcol="'+c[0]+'" aria-pressed="'+(kcol===c[0])+'">'+c[1]+' <b>'+rows.filter(r=>colOf(r)===c[0]).length+'</b></button>').join("")+'</div><div class="nxpq-board">';
+ COLS.forEach(c=>{const mine=rows.filter(r=>colOf(r)===c[0]);h+='<section class="nxpq-col'+(kcol===c[0]?' on':'')+(c[0]==="requested"||c[0]==="verified"?' drop':'')+'"><h3><span><span class="nxsk-st" style="--c:'+c[3]+'">'+c[1]+'</span></span><b>'+mine.length+'</b></h3><small class="nxpq-mu" style="margin:-4px 2px 2px;font-size:13px">'+c[2]+'</small>'+
+  (mine.length?mine.map(r=>'<button type="button" class="nxpq-kcard" data-x="open"><span class="top"><span class="nxpq-id" translate="no">'+r.no+'</span>'+(r.prio==="high"?'<span class="nxpq-urg">เร่งด่วน</span>':'<small>'+PRIO[r.prio]+'</small>')+'</span>'+r.items.slice(0,3).map(i=>'<p>'+esc(i.name)+' <small>×'+i.q+'</small></p>').join("")+(r.items.length>3?'<small>และอีก '+(r.items.length-3)+' รายการ</small>':'')+'<small><b style="font-weight:500;color:var(--nx-text)">'+esc(r.who)+'</b>'+(r.dept?' · '+esc(r.dept):'')+'</small><small>ยื่น '+fmt(r.created)+(r.needed?' · ต้องการ '+fmt(r.needed):'')+'</small></button>').join(""):'<div class="nxpq-kempty">ไม่มีใบในคอลัมน์นี้</div>')+'</section>'});
+ return h+'</div><p class="nxsk-pager" style="margin:-8px 0 0;justify-content:flex-start">ลากการ์ดระหว่าง "รอพิจารณา" กับ "ตรวจของชำรุด" ได้ · คอลัมน์อื่นเกิดจากการตัดสินรายรายการ ลากเข้าไปแล้วจะเปิดใบให้ตัดสิน</p>'}
+
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+const XMSG={form:"ในแอปจริงจะเปิดฟอร์มขอเบิกของพนักงานในแท็บใหม่",create:"ในแอปจริงจะเปิดหน้าต่าง \"สร้างคำขอเบิกอุปกรณ์\" (หน้าต่างเดิม ขอหลายรายการในใบเดียวได้)",open:"ในแอปจริงจะเปิดหน้าเต็มของใบนี้ (/procurement/[เลขที่])",ticket:"ในแอปจริงจะเปิดหน้าต่าง \"จ่าย / จัดการ\" ของใบนี้ (หน้าต่างเดิม ตัดสินทีละรายการ)",reorder:"ในแอปจริงจะเปิดมุมมอง \"ต้องสั่ง\" ของหน้าคลัง (/stock?tab=reorder)",copy:"ในแอปจริงจะคัดลอกลิงก์ติดตามสถานะของใบนี้ สำหรับส่งให้ผู้ขอ",refresh:"ในแอปจริงจะโหลดรายการคำขอใหม่",xlsx:"ในแอปจริงจะส่งออกใบที่เลือกเป็นไฟล์ Excel",del:"ในแอปจริงจะถามยืนยัน แล้วลบเฉพาะใบที่ปิดแล้ว (ย้ายไปถังขยะ กู้คืนได้)",closed:"ในแอปจริงจะโหลดใบที่ปิดแล้วทั้งหมด ไม่ใช่แค่ 30 วันล่าสุด"};
+document.addEventListener("click",e=>{const t=e.target,c=s=>t.closest(s);let el;
+ if(t.id==="d-big"||t.id==="d-real"){data=t.id==="d-big"?"big":"real";$("d-big").setAttribute("aria-pressed",String(data==="big"));$("d-real").setAttribute("aria-pressed",String(data==="real"));flt="all";sel=new Set();pg=1;draw();return}
+ if(c(".nxpq-ck")){return}
+ if(el=c("[data-flt]")){flt=flt===el.dataset.flt?"all":el.dataset.flt;sel=new Set();pg=1;draw();return}
+ if(el=c("[data-prio]")){prio=el.dataset.prio;pg=1;draw();return}
+ if(el=c("[data-view]")){view=el.dataset.view;draw();return}
+ if(el=c("[data-kcol]")){kcol=el.dataset.kcol;draw();return}
+ if(el=c("[data-sort]")){const k=el.dataset.sort;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==="left"?-1:1}draw();return}
+ if(el=c("[data-pg]")){pg+=Number(el.dataset.pg);draw();return}
+ if(c("[data-clear]")){sel=new Set();draw();return}
+ if(el=c("[data-x]")){e.preventDefault();toast(XMSG[el.dataset.x]);return}});
+document.addEventListener("change",e=>{const t=e.target;
+ if(t.dataset.pick){const id=Number(t.dataset.pick);sel.has(id)?sel.delete(id):sel.add(id);draw();return}
+ if(t.id==="all"){const ids=[...document.querySelectorAll("[data-pick]")].map(x=>Number(x.dataset.pick));if(t.checked)ids.forEach(i=>sel.add(i));else ids.forEach(i=>sel.delete(i));draw();return}
+ if(t.id==="sort"){const [k,d]=t.value.split(":");sortK=k;sortD=Number(d);draw()}});
+document.addEventListener("input",e=>{if(e.target.id!=="q")return;q=e.target.value;const p=e.target.selectionStart;pg=1;draw();const n=$("q");n.focus();try{n.setSelectionRange(p,p)}catch{}});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+draw();
+</script>
