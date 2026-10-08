@@ -216,7 +216,7 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
           <div className={r && acc.notBack.length ? "warn" : undefined}>
             <small>ของที่ไปกับเครื่อง</small>
             <b>{h ? (acc.sent ? `${acc.sent} รายการ` : "ไม่มี") : (loan.asset.baseAccessories.length ? `${loan.asset.baseAccessories.length} รายการ` : "ไม่มี")}</b>
-            <span>{r ? `ได้คืน ${acc.back} จาก ${acc.sent}` : h ? (acc.sent ? "ยังไม่ได้รับคืน" : "ไม่มีของส่งไปด้วย") : loan.asset.baseAccessories.length ? "ค่าตั้งต้นของเครื่อง" : "บันทึกตอนส่งมอบ"}</span>
+            <span>{r ? `ได้คืน ${acc.back} จาก ${acc.sent}` : h ? (acc.sent ? "ยังไม่ได้รับคืน" : "ไม่มีของส่งไปด้วย") : loan.status === "cancelled" ? "ใบถูกยกเลิกก่อนส่งมอบ" : loan.asset.baseAccessories.length ? "ค่าตั้งต้นของเครื่อง" : "บันทึกตอนส่งมอบ"}</span>
           </div>
         </section>
 
@@ -260,10 +260,10 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
             <section className="nxln-box" aria-label="ของที่ไปกับเครื่อง">
               <div className="nxln-cardh">
                 <h2>ของที่ไปกับเครื่อง</h2>
-                <span>{h ? (acc.sent ? `ส่งไปด้วย ${acc.sent} รายการ${r ? ` · ได้คืน ${acc.back} รายการ` : ""}` : "ไม่มีของส่งไปด้วย") : "บันทึกตอนส่งมอบ"}</span>
+                <span>{h ? (acc.sent ? `ส่งไปด้วย ${acc.sent} รายการ${r ? ` · ได้คืน ${acc.back} รายการ` : ""}` : "ไม่มีของส่งไปด้วย") : loan.status === "cancelled" ? "ไม่ได้ส่งมอบ" : "บันทึกตอนส่งมอบ"}</span>
               </div>
               {loan.accessories.length === 0 ? (
-                <div className="nxln-empty">{h ? "ใบนี้ไม่มีของที่ส่งไปกับเครื่อง" : "รายการของจะขึ้นที่นี่เมื่อบันทึกส่งมอบ"}</div>
+                <div className="nxln-empty">{h ? "ใบนี้ไม่มีของที่ส่งไปกับเครื่อง" : loan.status === "cancelled" ? "ใบถูกยกเลิกก่อนส่งมอบ จึงไม่มีรายการของ" : "รายการของจะขึ้นที่นี่เมื่อบันทึกส่งมอบ"}</div>
               ) : (
                 <div className="nxln-cmp">
                   <div className="h k" aria-hidden="true" />
