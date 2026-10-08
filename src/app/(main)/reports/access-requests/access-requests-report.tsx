@@ -119,7 +119,7 @@ function printByKindHref(kind: AccessRequestKind, year: string): string {
   return `/api/access-request/print-by-kind?${q.toString()}`;
 }
 
-const deptKey = (r: AccessRequestReportRow) => String(r.departmentId ?? "none");
+type DeptKeyOf = (r: AccessRequestReportRow) => string;
 const SORT_VALUE: Record<SortKey, (r: AccessRequestReportRow) => string> = {
   requestNo: (r) => r.requestNo,
   kind: (r) => accessRequestKindLabel(r.kind),
@@ -142,7 +142,7 @@ function rankRequesters(src: AccessRequestReportRow[]) {
     .sort((a, b) => b.count - a.count || a.person.localeCompare(b.person, "th"))
     .slice(0, RANK_SIZE);
 }
-function rankDepartments(src: AccessRequestReportRow[]) {
+function rankDepartments(src: AccessRequestReportRow[], deptKey: DeptKeyOf) {
   const map = new Map<string, { label: string; count: number }>();
   for (const r of src) {
     const cur = map.get(deptKey(r)) ?? { label: r.departmentName ?? "ไม่ระบุ", count: 0 };
@@ -171,6 +171,13 @@ export function AccessRequestsReport({ rows, departments }: Props) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "createdAt", dir: -1 });
   const [page, setPage] = useState(1);
+
+  // คีย์แผนกของแถว: รหัสแผนกถ้าผูกไว้ · ถ้ามีแค่ชื่อ (ยื่นโดยไม่ได้ผูกทะเบียน) ให้จับคู่กับแผนกชื่อเดียวกัน
+  // ไม่งั้นแผนกเดียวกันแตกเป็น 2 แถวในอันดับ และตัวกรองแผนกนับไม่ครบ (เจอจริงบน production 2569-10-08)
+  const deptKey = useMemo<DeptKeyOf>(() => {
+    const idByName = new Map(departments.map((d) => [d.name.trim(), String(d.id)]));
+    return (r) => (r.departmentId != null ? String(r.departmentId) : (r.departmentName && idByName.get(r.departmentName.trim())) || "none");
+  }, [departments]);
 
   // เปลี่ยนตัวกรองแล้วกลับไปหน้าแรกของตารางเสมอ (ไม่งั้นค้างอยู่หน้าที่ไม่มีแถว)
   const pick = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(1); };
@@ -220,7 +227,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
       if (to && created > to) return false;
       return true;
     });
-  }, [rows, kindFilter, statusFilter, deptFilter, personFilter, dateFrom, dateTo]);
+  }, [rows, kindFilter, statusFilter, deptFilter, personFilter, dateFrom, dateTo, deptKey]);
 
   const filtered = useMemo(() => rowsExcept(), [rowsExcept]);
   const forStatus = useMemo(() => rowsExcept("status"), [rowsExcept]);
@@ -269,7 +276,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
 
   // อันดับบนจอนับโดยไม่สนตัวกรองของกลุ่มตัวเอง (ไม่งั้นกดชื่อแล้วรายการเหลือแถวเดียว เปลี่ยนไปกดคนอื่นไม่ได้)
   const requesterRank = useMemo(() => rankRequesters(rowsExcept("person")), [rowsExcept]);
-  const departmentRank = useMemo(() => rankDepartments(rowsExcept("dept")), [rowsExcept]);
+  const departmentRank = useMemo(() => rankDepartments(rowsExcept("dept"), deptKey), [rowsExcept, deptKey]);
 
   const trendData = useMemo(() => {
     const map = new Map<string, { opened: number; completed: number }>();
@@ -398,7 +405,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
           ...(byMonthPdf.length ? [{ type: "column" as const, heading: "คำขอเปิดใหม่รายเดือน", items: byMonthPdf.map((m) => ({ name: m.label, count: m.n })) }] : []),
           // ใน PDF อันดับนับจากแถวที่ตรงตัวกรองทั้งหมด (ตรงกับตารางในเล่ม) ไม่ใช่ชุดที่ใช้บนจอ
           { type: "ranked" as const, heading: "ผู้ขอบ่อยที่สุด", items: rankRequesters(filtered).map((r) => ({ name: r.person, count: r.count })) },
-          { type: "ranked" as const, heading: "แผนกที่ขอมากสุด", items: rankDepartments(filtered).map((d) => ({ name: d.label, count: d.count })) },
+          { type: "ranked" as const, heading: "แผนกที่ขอมากสุด", items: rankDepartments(filtered, deptKey).map((d) => ({ name: d.label, count: d.count })) },
         ],
         table: {
           heading: `รายการคำขอ (${filtered.length} รายการ)`,

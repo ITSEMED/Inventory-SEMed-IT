@@ -39,12 +39,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "ยังไม่ได้ตั้งค่าแม่แบบ PDF สำหรับฟอร์มที่คนนี้ยื่น — ตั้งค่าที่ ตั้งค่า › สายอนุมัติสิทธิ์ › แบบฟอร์ม PDF ก่อน" }, { status: 404 });
   }
 
+  // ค่าใน header ต้องเป็น ASCII — ชื่อไทยใส่ตรง ๆ ทำให้สร้าง response ไม่ได้ (500) จึงส่งชื่อจริงผ่าน filename* (RFC 5987)
   const nameStamp = employeeId != null ? `employee-${employeeId}` : `${firstName}-${lastName}`;
+  const asciiStamp = employeeId != null ? nameStamp : "by-name";
   return new NextResponse(new Uint8Array(bytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="access-forms-${nameStamp}.pdf"`,
+      "Content-Disposition": `inline; filename="access-forms-${asciiStamp}.pdf"; filename*=UTF-8''${encodeURIComponent(`access-forms-${nameStamp}.pdf`)}`,
       "X-Total-Count": String(total),
       "X-Skipped-Count": String(skipped.length),
     },
