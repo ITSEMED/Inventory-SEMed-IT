@@ -328,7 +328,7 @@ export function StockRowActions({
           <StockPlate info={info} onHand={onHand} unit={unit} />
           <form onSubmit={submitIssue} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
-            <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
+            <IssueStockForm value={issueForm} onChange={(v) => { setIssueForm(v); if (Object.keys(issueErrors).length > 0) setIssueErrors({}); }} departments={departments} sites={sites}
               vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} />
             <StockMath from={onHand} to={issueCut == null ? null : onHand - issueCut} warn
               note={lowStockNote(issueCut == null ? null : onHand - issueCut, info.reorderLevel)} />

@@ -373,7 +373,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             )}
 
             {(mode === "internal" || mode === "customer") && (
-              <IssueStockForm value={form} onChange={setForm} departments={departments} sites={sites}
+              <IssueStockForm value={form} onChange={(v) => { setForm(v); if (Object.keys(issueErrors).length > 0) setIssueErrors({}); }} departments={departments} sites={sites}
                 vendorNames={vendorNames} onHand={onHand} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty
                 errors={issueErrors} />
             )}

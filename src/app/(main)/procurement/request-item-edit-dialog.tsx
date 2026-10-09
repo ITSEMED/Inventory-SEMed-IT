@@ -27,6 +27,8 @@ export type EditableItem = {
   id: number | null; lineNo: number; itemDescription: string; quantity: number;
   stockItemId: number | null; categoryId: number | null;
   requestKind: string; oldAssetId: number | null; oldAssetLabel: string | null;
+  /** จ่ายไปแล้วกี่ชิ้น — แถบล่างเทียบของในคลังกับส่วนที่ยังค้าง */
+  issuedQty?: number;
 };
 
 const toDraft = (item: EditableItem): ProcItemDraft => ({
@@ -67,6 +69,9 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
   const picked = draft.pick.stockItemId != null ? stockPick.find((s) => s.id === draft.pick.stockItemId) : undefined;
   const qtyNum = Number(draft.quantity) || 0;
   const onHand = picked?.onHand ?? 0;
+  const issued = item.issuedQty ?? 0;
+  const stillNeed = Math.max(0, qtyNum - issued);
+  const enough = onHand >= stillNeed;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,7 +147,7 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
               {picked ? (
                 <>
                   <span>ผูกกับของในคลัง</span>
-                  <span>ขอ <b>{qtyNum.toLocaleString()}</b> · มี <b className={onHand >= qtyNum && onHand > 0 ? undefined : "no"}>{onHand.toLocaleString()}</b>{onHand >= qtyNum && onHand > 0 ? " พอจ่าย" : " ไม่พอ"}</span>
+                  <span>ขอ <b>{qtyNum.toLocaleString()}</b>{issued > 0 ? <> · จ่ายแล้ว <b>{issued.toLocaleString()}</b></> : null} · มี <b className={enough ? undefined : "no"}>{onHand.toLocaleString()}</b>{stillNeed === 0 ? " จ่ายครบแล้ว" : enough ? " พอจ่าย" : " ไม่พอ"}</span>
                 </>
               ) : (
                 <span>{draft.pick.itemDescription.trim() ? "ไม่ผูกคลัง — ระบบไม่รู้ยอดของชิ้นนี้" : "ยังไม่ได้เลือกอุปกรณ์"}</span>

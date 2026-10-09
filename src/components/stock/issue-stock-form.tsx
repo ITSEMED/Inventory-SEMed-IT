@@ -164,11 +164,13 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
 
       {value.mode === "internal" && (
         <>
-          <p className={canConvertToAsset ? "nxqd-info" : "nxqd-info w"}>
-            {canConvertToAsset
-              ? "ระบบจะสร้างเลขครุภัณฑ์ให้อัตโนมัติ (ชุด = หลายชิ้นต่อการตัดคลัง 1 หน่วย) และลงทะเบียนเป็นทรัพย์สิน IT"
-              : "รายการนี้ไม่ได้ตั้งค่าไว้ว่าเป็นของที่ควรมีเลขครุภัณฑ์ (เช่น ของสิ้นเปลืองทั่วไป) แต่การเบิกด้วยวิธีนี้จะสร้างเลขครุภัณฑ์ให้เสมอ — ตรวจให้แน่ใจว่าของชิ้นนี้ควรลงทะเบียนเป็นทรัพย์สิน IT จริงก่อนกดยืนยัน"}
-          </p>
+          {(allowModeToggle || !canConvertToAsset) && (
+            <p className={canConvertToAsset ? "nxqd-info" : "nxqd-info w"}>
+              {canConvertToAsset
+                ? "ระบบจะสร้างเลขครุภัณฑ์ให้อัตโนมัติ (ชุด = หลายชิ้นต่อการตัดคลัง 1 หน่วย) และลงทะเบียนเป็นทรัพย์สิน IT"
+                : "รายการนี้ไม่ได้ตั้งค่าไว้ว่าเป็นของที่ควรมีเลขครุภัณฑ์ (เช่น ของสิ้นเปลืองทั่วไป) แต่การเบิกด้วยวิธีนี้จะสร้างเลขครุภัณฑ์ให้เสมอ — ตรวจให้แน่ใจว่าของชิ้นนี้ควรลงทะเบียนเป็นทรัพย์สิน IT จริงก่อนกดยืนยัน"}
+            </p>
+          )}
           <section className="nxpw-sec">
             <Field label="ผู้เบิก" required error={errors.emp} id="f-emp">
               <EmployeeCombobox value={value.emp} onChange={pickEmp} allowCustom={false} />

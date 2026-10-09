@@ -204,7 +204,7 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
               ? <button type="button" className="nxsk-btn sm" onClick={() => rejectItem(it)}>ไม่อนุมัติ</button>
               : <button type="button" className="nxsk-btn sm" onClick={() => cutItem(it)}>ตัดส่วนที่เหลือออก</button>}
             <button type="button" className="nxsk-btn sm" aria-label={`แก้รายการ #${it.lineNo} (${it.itemDescription})`}
-              onClick={() => setEditing({ id: it.id, lineNo: it.lineNo, itemDescription: it.itemDescription, quantity: it.quantity, stockItemId: it.stockItemId, categoryId: it.categoryId, requestKind: it.requestKind, oldAssetId: it.oldAssetId, oldAssetLabel: it.oldAssetLabel })}>
+              onClick={() => setEditing({ id: it.id, lineNo: it.lineNo, itemDescription: it.itemDescription, quantity: it.quantity, stockItemId: it.stockItemId, categoryId: it.categoryId, requestKind: it.requestKind, oldAssetId: it.oldAssetId, oldAssetLabel: it.oldAssetLabel, issuedQty: it.issuedQty })}>
               แก้รายการ
             </button>
           </div>
