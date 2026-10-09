@@ -7,7 +7,7 @@
  * ที่กฎท้าย nx-theme.css ตั้งค่าให้ใน .dialog-content ของหน้าธีม nx
  * หัวหน้าต่างวางข้อความทับรูปบนม่านมืด จึงใช้สีตายตัวทั้งสองโหมดสี
  */
-.nxpw { --pw-text: hsl(var(--foreground)); --pw-muted: hsl(var(--muted-foreground)); --pw-line: hsl(var(--border)); --pw-line-hi: hsl(var(--border-strong)); --pw-ok: #096848; --pw-crit: #b32d2d; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; align-content: start; color: var(--pw-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+.nxpw { --pw-text: hsl(var(--foreground)); --pw-muted: hsl(var(--muted-foreground)); --pw-line: hsl(var(--border)); --pw-line-hi: hsl(var(--border-strong)); --pw-ok: #096848; --pw-crit: #b32d2d; display: flex; flex-direction: column; min-height: 100dvh; color: var(--pw-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
 .dark .nxpw { --pw-ok: #34d399; --pw-crit: #ff5d55; }
 .nxpw button { font-family: inherit; }
 
@@ -43,7 +43,7 @@ span.nxpw-gb { cursor: default; }
 .nxpw-tab[aria-selected="true"] { color: var(--pw-text); font-weight: 500; border-bottom-color: var(--pw-text); }
 
 /* ── เนื้อหา ── */
-.nxpw-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 22px 24px; align-content: start; }
+.nxpw-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 22px 24px; align-content: start; }
 .nxpw-body h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--pw-muted); }
 .nxpw-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 0; }
 .nxpw-dl > div { padding: 10px 0; border-top: 1px solid var(--pw-line); min-width: 0; }
