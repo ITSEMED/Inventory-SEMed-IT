@@ -359,11 +359,20 @@ export async function listTonerCartridgeModels(): Promise<string[]> {
   return getTonerCartridgeModels();
 }
 
-/** สถานที่ของอุปกรณ์ (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงทั้งระบบ — ใช้เป็น Combobox ในไดอะล็อก
- *  เบิก/คืนของ AssetActions ที่เปิดจากหน้ารายการ (หน้ารายละเอียดส่งรายชื่อลงมาเองอยู่แล้ว) */
-export async function listAssetLocations(): Promise<string[]> {
+/** สถานที่ของอุปกรณ์ (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในไดอะล็อก
+ *  เบิก/คืนของ AssetActions (หน้ารายการดึงเองตอนเปิดหน้าต่าง หน้ารายละเอียดดึงแล้วส่งลงมา) */
+export async function listAssetLocations(forAssetId?: number): Promise<string[]> {
   await requireAuth();
-  const rows = await prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } });
+  // ส่ง id ของเครื่องมา = เอาเฉพาะสถานที่ของสาขาเดียวกับเครื่องนั้น — เดิมดึงทั้งระบบ ห้องของคลินิก/โรงเรียน
+  // จึงโผล่ตอนเบิกเครื่องของโรงพยาบาล (ผู้ใช้แจ้ง 2569-10-09) · เครื่องที่ยังไม่มีสาขา หรือสาขาที่ยังไม่เคย
+  // มีใครกรอกสถานที่เลย ตกไปใช้รายการทั้งระบบ (ดีกว่า dropdown ว่าง)
+  const siteId = typeof forAssetId === "number" && Number.isInteger(forAssetId)
+    ? (await prisma.asset.findUnique({ where: { id: forAssetId }, select: { siteId: true } }))?.siteId ?? null
+    : null;
+  const load = (where: { siteId?: number }) =>
+    prisma.asset.findMany({ where: { ...where, location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } });
+  let rows = siteId != null ? await load({ siteId }) : [];
+  if (rows.length === 0) rows = await load({});
   const seen = new Set<string>();
   const out: string[] = [];
   for (const r of rows) {

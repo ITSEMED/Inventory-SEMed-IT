@@ -64,7 +64,7 @@ export function AssetActions({
   revalidatePaths: string[];
   /** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
   receiverNames?: string[];
-  /** สถานที่ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในช่อง "สถานที่"/"คืนไปที่" (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
+  /** สถานที่ที่เคยกรอกไว้จริงในสาขาเดียวกับเครื่องนี้ — ใช้ทำ Combobox ในช่อง "สถานที่"/"คืนไปที่" (ไม่ส่ง = พิมพ์เองได้อยู่ดี) */
   locations?: string[];
   /** เป็นคอมพิวเตอร์ (มี computerSpecs) — บังคับกรอกฟอร์ม disposal ก่อนแจ้งชำรุด เหมือนหน้า /defects */
   needsDisposal?: boolean;
@@ -112,9 +112,9 @@ export function AssetActions({
   useEffect(() => {
     if (!needLocations) return;
     let alive = true;
-    listAssetLocations().then((l) => { if (alive) setFetchedLocations(l); }).catch(() => { if (alive) setFetchedLocations([]); });
+    listAssetLocations(assetId).then((l) => { if (alive) setFetchedLocations(l); }).catch(() => { if (alive) setFetchedLocations([]); });
     return () => { alive = false; };
-  }, [needLocations]);
+  }, [needLocations, assetId]);
   const locationOptions = locations.length > 0 ? locations : (fetchedLocations ?? []);
   // เหมือนกันกับรายชื่อ "ผู้รับคืน" ของหน้าต่างรับกลับจากซ่อม
   const [fetchedReceivers, setFetchedReceivers] = useState<string[] | null>(null);
