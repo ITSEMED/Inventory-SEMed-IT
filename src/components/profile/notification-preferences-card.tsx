@@ -7,7 +7,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getMyPopupSettings, savePopupCategories, resetPopupCategoriesToDefault, type PopupSettings } from "@/lib/actions/notify-popup";
 import { subscribePush, unsubscribePush, isEndpointSubscribed } from "@/lib/actions/push-subscriptions";
-import { POPUP_CATEGORY_META, POPUP_CATEGORY_KEYS, type PopupCategoryKey } from "@/lib/notify-popup";
+import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
+import { saveMyBellScope } from "@/lib/actions/notify-scope";
+import { BELL_SCOPE_KEYS, BELL_SCOPE_META, type BellScopeKey } from "@/lib/notify-scope";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -23,6 +25,7 @@ type PushStatus = "unsupported" | "checking" | "off" | "on" | "denied";
 export function NotificationPreferencesCard() {
   const [settings, setSettings] = useState<PopupSettings | null>(null);
   const [checked, setChecked] = useState<Set<PopupCategoryKey>>(new Set());
+  const [scope, setScope] = useState<Set<BellScopeKey>>(new Set());
   const [pushStatus, setPushStatus] = useState<PushStatus>("checking");
   const [pending, startTransition] = useTransition();
   const [pushBusy, setPushBusy] = useState(false);
@@ -31,6 +34,7 @@ export function NotificationPreferencesCard() {
     getMyPopupSettings().then((s) => {
       setSettings(s);
       setChecked(new Set(s.effective));
+      setScope(new Set(s.bellScope));
     });
   }, []);
 
@@ -62,6 +66,30 @@ export function NotificationPreferencesCard() {
       const next = new Set(cur);
       if (next.has(key)) next.delete(key); else next.add(key);
       return next;
+    });
+  }
+
+  function toggleScope(key: BellScopeKey) {
+    setScope((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
+
+  // หมวดป๊อปอัปที่อยู่นอกกลุ่มงานจะไม่เด้ง — โหลดใหม่หลังบันทึกเพื่อให้รายการป๊อปอัปด้านล่างตรงกับกลุ่มงานชุดใหม่
+  function saveScope() {
+    startTransition(async () => {
+      try {
+        await saveMyBellScope(BELL_SCOPE_KEYS.filter((k) => scope.has(k)));
+        const s = await getMyPopupSettings();
+        setSettings(s);
+        setChecked(new Set(s.effective));
+        setScope(new Set(s.bellScope));
+        toast.success("บันทึกหมวดแจ้งเตือนของคุณแล้ว");
+      } catch {
+        toast.error("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
+      }
     });
   }
 
@@ -155,13 +183,50 @@ export function NotificationPreferencesCard() {
           <Bell className="h-4 w-4 text-primary" /> การแจ้งเตือน
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
+          หมวดงานที่กระดิ่งและจุดแดงที่เมนูของคุณนับ — หน้าแจ้งเตือนและหน้างานวันนี้ยังแสดงครบทุกหมวดเสมอ
+        </p>
+      </div>
+
+      {settings.isAdmin ? (
+        <p className="text-sm text-muted-foreground">ผู้ดูแลระบบเห็นทุกหมวดเสมอ</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {BELL_SCOPE_META.map((m) => (
+              <label key={m.key} className="flex items-start gap-2.5 rounded-xl border border-border px-3 py-2.5 text-sm hover:border-primary/30">
+                <input
+                  type="checkbox"
+                  checked={scope.has(m.key)}
+                  onChange={() => toggleScope(m.key)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-foreground">{m.title}</span>
+                  <span className="block text-xs text-muted-foreground">{m.desc}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <div>
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={saveScope}>
+              บันทึกหมวดแจ้งเตือน
+            </Button>
+          </div>
+        </>
+      )}
+
+      {settings.available.length > 0 && (
+      <div className="space-y-4 border-t border-border pt-4">
+      <div>
+        <h4 className="text-sm font-semibold text-foreground">ป๊อปอัปกลางจอ</h4>
+        <p className="mt-1 text-xs text-muted-foreground">
           เลือกหมวดคำร้อง/งานที่อยากให้เด้งป๊อปอัปกลางจอทันทีที่มีเรื่องใหม่เข้ามา — ค่าเริ่มต้นคำนวณให้
           อัตโนมัติตามสิทธิ์และประเภทคำร้องที่คุณดูแล เลือกเองได้เสมอ
         </p>
       </div>
 
       <div className="space-y-2">
-        {POPUP_CATEGORY_KEYS.map((key) => {
+        {settings.available.map((key) => {
           const meta = POPUP_CATEGORY_META[key];
           const isDefault = settings.autoDefault.includes(key);
           return (
@@ -193,6 +258,8 @@ export function NotificationPreferencesCard() {
           </Button>
         )}
       </div>
+      </div>
+      )}
 
       <div className="border-t border-border pt-4">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">

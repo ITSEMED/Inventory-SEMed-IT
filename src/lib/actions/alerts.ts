@@ -12,6 +12,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import { BELL_GROUP_SCOPE, MENU_DOT_SCOPE, resolveBellScope, type BellScopeKey } from "@/lib/notify-scope";
 
 /**
  * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
@@ -140,15 +141,27 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
           : Promise.resolve(null),
       ]);
 
-    const redCount =
-      newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
-      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests +
-      hisPending + crmPending + designPendingRequests + designOverdue +
-      procurementPending + loanPending + nasDegraded + nasOffline + nasLowSpace;
+    // แจ้งเตือนรายคน: เลขแดง จุดแดงที่เมนู และเสียง/ชื่อแท็บ นับเฉพาะกลุ่มงานของคนนี้ (src/lib/notify-scope.ts)
+    // ผลรวมของทุกกลุ่ม = เลขเดิมก่อนมีการแยกรายคน · กองงานสะสม (backlog) ไม่บวกเลขแดงอยู่แล้ว
+    const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
+    const redByScope: Record<BellScopeKey, number> = {
+      it: newRequests,
+      his: hisPending,
+      crm: crmPending,
+      design: designPendingRequests + designOverdue,
+      access: pendingAccessRequests,
+      repair: overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday,
+      stock: outOfStock + overdueLoan + procurementPending + loanPending,
+      nas: nasDegraded + nasOffline + nasLowSpace,
+      expiry: warrantySoon + upsSoon + simSoon,
+      backlog: 0,
+    };
+    let redCount = 0;
+    for (const k of scope) redCount += redByScope[k];
 
     // จุดแดงต่อเมนู — คนละหมวดจากป๊อปอัป/กระดิ่ง (นั่นคือ "ใหม่ตั้งแต่ล้างล่าสุด" ที่ผู้ใช้ล้างได้)
     // ตัวนี้คือ "ยังค้างอยู่ตอนนี้" เหมือน newRequests เดิม — หายเองเมื่อมีคนกดรับ ไม่ใช่หายเมื่อกดล้าง
-    const menuDots: MenuDots = {
+    const allDots: MenuDots = {
       "/repairs/requests": newRequests,
       "/his": hisPending,
       "/crm": crmPending,
@@ -157,6 +170,9 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       "/procurement": procurementPending,
       "/loans": loanPending,
     };
+    const menuDots: MenuDots = Object.fromEntries(
+      Object.entries(allDots).filter(([href]) => { const k = MENU_DOT_SCOPE[href]; return !k || scope.has(k); }),
+    );
 
     const counts: Record<PopupCategoryKey, number> = {
       pendingRequests: unreadIt, hisPendingRequests: unreadHis, crmPendingRequests: unreadCrm, designPendingRequests: unreadDesign,
@@ -173,7 +189,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       latest: latestByKey[key] ?? undefined,
     }));
 
-    return { newRequests, redCount, popup, menuDots };
+    return { newRequests: scope.has("it") ? newRequests : 0, redCount, popup, menuDots };
   } catch {
     return { newRequests: 0, redCount: 0, popup: [], menuDots: {} };
   }
@@ -202,8 +218,9 @@ const top3 = (xs: AlertItem[]) => xs.slice(0, 3).map((x) => ({ name: x.name, sub
  */
 export async function getAlertSummary(): Promise<AlertSummary> {
   try {
-    await requireAuth();
-    const a = await getAlerts();
+    const op = await requireAuth();
+    const [a, state] = await Promise.all([getAlerts(), getOrCreateNotifyState(op.email!)]);
+    const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
 
     const g = (
       key: string, label: string, tone: AlertTone, tier: AlertTier, href: string, items: AlertItem[]
@@ -250,7 +267,9 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       ]),
     ];
 
-    return { urgentCount: a.urgentCount, newRequests: a.pendingRequests.length, groups: raw.filter(Boolean) as AlertGroup[] };
+    // แจ้งเตือนรายคน: popover แสดงเฉพาะกลุ่มงานของคนนี้ · key ที่ยังไม่ได้จับคู่แสดงให้ทุกคน
+    const groups = (raw.filter(Boolean) as AlertGroup[]).filter((x) => { const k = BELL_GROUP_SCOPE[x.key]; return !k || scope.has(k); });
+    return { urgentCount: a.urgentCount, newRequests: scope.has("it") ? a.pendingRequests.length : 0, groups };
   } catch {
     return { urgentCount: 0, newRequests: 0, groups: [] };
   }

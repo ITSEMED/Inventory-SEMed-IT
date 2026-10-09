@@ -5,6 +5,8 @@ import { requireAuth } from "./_session";
 import { isPopupCategoryKey, type PopupCategoryKey } from "@/lib/notify-popup";
 import { getOrCreateNotifyState, defaultPopupCategories } from "@/lib/notify-preference";
 import { getVapidPublicKey, isPushConfigured } from "@/lib/push-vapid";
+import { BELL_SCOPE_KEYS, POPUP_CATEGORY_SCOPE, resolveBellScope, type BellScopeKey } from "@/lib/notify-scope";
+import { POPUP_CATEGORY_KEYS } from "@/lib/notify-popup";
 
 export type PopupSettings = {
   /** หมวดที่มีผลจริงตอนนี้ (custom ถ้าตั้งเองแล้ว ไม่งั้น default อัตโนมัติ) */
@@ -15,6 +17,11 @@ export type PopupSettings = {
   pushConfigured: boolean;
   vapidPublicKey: string | null;
   pushDeviceCount: number;
+  /** หมวดป๊อปอัปที่อยู่ในกลุ่มงานของคนนี้ — หมวดนอกกลุ่มไม่เด้งและไม่ต้องแสดงให้เลือก (src/lib/notify-scope.ts) */
+  available: PopupCategoryKey[];
+  /** กลุ่มงานที่กระดิ่ง/จุดแดงที่เมนูของคนนี้นับ · ผู้ดูแลระบบเห็นทุกกลุ่มเสมอ แก้ไม่ได้ */
+  bellScope: BellScopeKey[];
+  isAdmin: boolean;
 };
 
 /** ตั้งค่าป๊อปอัป/push ของผู้ใช้ปัจจุบัน — เรียกจากการ์ดใน /profile */
@@ -26,10 +33,13 @@ export async function getMyPopupSettings(): Promise<PopupSettings> {
     defaultPopupCategories(email, op),
     prisma.pushSubscription.count({ where: { userEmail: email } }),
   ]);
-  const effective = state.popupCustomized
-    ? state.popupCategories.filter(isPopupCategoryKey)
-    : autoDefault;
+  const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
+  const inScope = (c: PopupCategoryKey) => scope.has(POPUP_CATEGORY_SCOPE[c]);
+  const effective = (state.popupCustomized ? state.popupCategories.filter(isPopupCategoryKey) : autoDefault).filter(inScope);
   return {
+    available: POPUP_CATEGORY_KEYS.filter(inScope),
+    bellScope: BELL_SCOPE_KEYS.filter((k) => scope.has(k)),
+    isAdmin: op.isSystemAdmin,
     effective,
     autoDefault,
     customized: state.popupCustomized,

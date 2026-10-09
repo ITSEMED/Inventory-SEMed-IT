@@ -1,0 +1,180 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แจ้งเตือนรายคน nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ตารางเวรเฝ้า"
+   หน้านี้ตอบคำถามเดียว: งานหมวดไหน ใครเป็นคนเห็นในกระดิ่ง
+   คนเปิดหน้านี้ (แอดมิน) ถาม 3 อย่าง:
+     1. คนนี้เห็นหมวดไหนบ้าง                       → อ่านลงตามคอลัมน์ของคนนั้น กดช่องเพื่อเปิด/ปิด
+     2. หมวดนี้มีใครเฝ้าอยู่ไหม                     → อ่านขวางตามแถว แถวที่ไม่มีใครนอกจากแอดมินมีป้าย "เฉพาะแอดมิน"
+     3. ตั้งแบบนี้แล้วกระดิ่งของเขาจะหน้าตาอย่างไร   → รางขวา: เลขแดง รายการในกระดิ่ง และจุดแดงที่เมนู ของคนที่เลือก
+   จอแคบ: เลือกคนทีละคน แล้วเป็นรายการเปิด/ปิดของคนนั้น (ข้อมูลชุดเดียวกัน) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXNB_START__*/
+/* แจ้งเตือนรายคน — ธีม nx · ตัวย่อ nxnb- · ใช้คู่กับ nx-theme.css + nx-requests.css (.nxr ราก/ปุ่ม) + nx-repair-report.css (.nxrp-title) */
+.nasx .nxnb .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; }
+.nxnb h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxnb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; }
+.nxnb-tbl { --cw: minmax(66px, 88px); display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 22px 18px; }
+.nxnb-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, var(--cw)); align-items: stretch; border-top: 1px solid var(--nx-line); }
+.nxnb-row.head { border-top: 0; align-items: end; }
+.nxnb-lab { display: grid; gap: 2px; align-content: center; padding: 12px 12px 12px 0; min-width: 0; }
+.nxnb-lab b { font-weight: 500; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nxnb-lab small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxnb-only { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--nx-warn); white-space: nowrap; }
+.nxnb-only i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxnb-c { display: grid; place-items: center; min-width: 0; }
+.nxnb-c.sel { background: rgb(var(--nx-w) / 0.05); }
+.nxnb-row.head .nxnb-c.sel { border-radius: 14px 14px 0 0; }
+.nxnb-row:last-child .nxnb-c.sel { border-radius: 0 0 14px 14px; }
+/* หัวคอลัมน์ = ปุ่มเลือกคนที่จะดูตัวอย่าง */
+.nasx .nxnb-who, .nxnb-who { display: grid; justify-items: center; gap: 6px; width: 100%; min-height: 76px; padding: 10px 2px; border-radius: 14px; font: inherit; color: var(--nx-soft); cursor: pointer; }
+.nxnb-who i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-size: 13.5px; font-weight: 500; }
+.nxnb-who span { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; text-align: center; }
+.nxnb-who[aria-pressed="true"] { color: var(--nx-text); }
+.nxnb-who[aria-pressed="true"] i { border-color: var(--nx-text); background: var(--nx-inv); color: var(--nx-inv-text); }
+.nxnb-who:hover i { border-color: var(--nx-text); }
+/* ช่องเปิด/ปิด */
+.nasx .nxnb-x, .nxnb-x { display: grid; place-items: center; width: 44px; height: 44px; margin: 5px 0; border-radius: 12px; border: 1.5px solid var(--nx-line-hi); color: transparent; cursor: pointer; }
+.nxnb-x svg { width: 18px; height: 18px; }
+.nxnb-x:hover { border-color: var(--nx-text); }
+.nxnb-x[aria-checked="true"] { background: color-mix(in srgb, var(--nx-ok) 14%, transparent); border-color: var(--nx-ok); color: var(--nx-ok); }
+.nxnb-x:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--nx-line-hi); background: none; color: var(--nx-muted); }
+.nxnb-x:focus-visible, .nxnb-who:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxnb-hint { margin: 14px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+
+/* ── รางขวา: ตัวอย่างกระดิ่งของคนที่เลือก ── */
+.nxnb-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 16px; }
+.nxnb-pv { display: grid; gap: 14px; }
+.nxnb-pvh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.nxnb-pvh b { display: block; font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
+.nxnb-pvh span { font-size: 13.5px; color: var(--nx-muted); }
+.nxnb-bell { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); }
+.nxnb-bell svg { width: 20px; height: 20px; }
+.nxnb-bell em { position: absolute; right: -6px; top: -6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--nx-crit); color: #fff; font-style: normal; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nxnb-list { margin: 0; padding: 0; list-style: none; }
+.nxnb-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxnb-list li:first-child { border-top: 0; }
+.nxnb-list li span { color: var(--nx-muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.nxnb-list li.zero { color: var(--nx-muted); }
+.nxnb-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxnb-dots span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxnb-dots span i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-crit); }
+.nxnb-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxnb-note b { font-weight: 500; color: var(--nx-text); }
+.nxnb-save { display: grid; gap: 10px; }
+.nasx .nxnb .nxnb-save .nxr-btn.pri { width: 100%; min-height: 48px; font-size: 14.5px; }
+.nxnb-dirty { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxnb-dirty i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); }
+
+@container nxr (max-width: 1000px) { .nxnb-cols { grid-template-columns: minmax(0, 1fr); } .nxnb-rail { position: static; } }
+/* จอแคบ: เลือกคนทีละคน */
+@container nxr (max-width: 760px) {
+  .nxnb-tbl { padding: 14px 16px 16px; }
+  .nxnb-row { grid-template-columns: minmax(0, 1fr) 52px; }
+  .nxnb-row .nxnb-c:not(.sel) { display: none; }
+  .nxnb-row .nxnb-c.sel { background: none; }
+  .nxnb-row.head { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+  .nxnb-row.head .nxnb-lab { display: none; }
+  .nxnb-row.head .nxnb-c { display: block !important; }
+  .nasx .nxnb-who, .nxnb-who { grid-template-columns: auto auto; align-items: center; min-height: 48px; width: auto; padding: 6px 14px 6px 8px; border: 1px solid var(--nx-line); border-radius: 999px; }
+  .nxnb-who[aria-pressed="true"] { border-color: var(--nx-text); }
+  .nxnb-who i { width: 30px; height: 30px; }
+}
+/*__NXNB_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ตารางเวรเฝ้า</b> — แถวคือหมวดงาน คอลัมน์คือคน กดช่องเพื่อเปิด/ปิด · กดชื่อคนเพื่อดูว่ากระดิ่งของเขาจะเป็นอย่างไร (รางขวา) · ค่าที่เห็นคือค่าที่คุณกำหนดไว้ · ตัวเลขในตัวอย่างกระดิ่งเป็นเลขสมมุติ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxnb">
+        <div class="nxr-wrap" id="page"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),bell:I('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/>'),save:I('<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>')};
+
+// หมวดงาน (รวมจาก 41 หมวดแจ้งเตือนเป็น 10 กลุ่มตามคนที่รับผิดชอบ) · n = เลขสมมุติ · red = บวกเลขแดง
+const G=[
+ {k:"it",t:"คำร้อง IT",d:"คำร้องใหม่รอรับเข้า",n:2,red:1,menu:["คำร้อง IT"]},
+ {k:"his",t:"คำร้องระบบ HIS",d:"คำร้อง HIS ใหม่รอรับเข้า",n:1,red:1,menu:["HIS"]},
+ {k:"crm",t:"คำร้องระบบ CRM",d:"คำร้อง CRM ใหม่รอรับเข้า",n:0,red:1,menu:["CRM"]},
+ {k:"design",t:"งานกราฟิก",d:"งานรอรับ · งานเลยกำหนดส่ง",n:3,red:1,menu:["งานกราฟิก"]},
+ {k:"access",t:"คำขอสิทธิ์",d:"คำขอสิทธิ์ใช้ระบบรออนุมัติ",n:1,red:1,menu:["คำขอสิทธิ์"]},
+ {k:"repair",t:"ใบซ่อมและ PM",d:"ส่งซ่อมเกินกำหนดคืน/ครบวันนี้ · PM เกินกำหนด/ครบวันนี้",n:2,red:1,menu:[]},
+ {k:"stock",t:"คลัง เบิก ยืม",d:"ของสิ้นเปลืองหมด · คำขอเบิก/ยืมรอตรวจ · ยืมเกินกำหนดคืน",n:4,red:1,menu:["คำขอเบิก","ยืม-คืน"]},
+ {k:"nas",t:"NAS",d:"ดิสก์หรือ RAID ผิดปกติ · ขาดการติดต่อ · พื้นที่เหลือน้อย",n:0,red:1,menu:[]},
+ {k:"expiry",t:"ใกล้หมดอายุ",d:"ประกัน · SIM · แบต UPS · ลิขสิทธิ์ · สัญญา ที่เหลือไม่เกิน 30 วัน",n:5,red:1,menu:[]},
+ {k:"backlog",t:"กองงานสะสม",d:"ตามหาตัวไม่เจอ · ประกันหมดแล้ว · ของใกล้หมด (ไม่บวกเลขแดง)",n:321,red:0,menu:[]}];
+const ALL=G.map(g=>g.k);
+// ผู้ใช้จริงที่เปิดใช้งานอยู่ 6 คน · ค่าเริ่มต้นตามที่ผู้ใช้กำหนด 2569-10-09
+const U=[
+ {id:1,n:"รัชชานนท์",f:"รัชชานนท์ เสือสิงห์",r:"ผู้ดูแลระบบ",admin:1,s:ALL},
+ {id:2,n:"จิรพงษ์",f:"จิรพงษ์ ยนแสง",r:"ผู้ดูแลระบบ",admin:1,s:ALL},
+ {id:5,n:"ณภัทร",f:"ณภัทร แย้มบู่",r:"เจ้าหน้าที่ IT",s:["his"]},
+ {id:4,n:"ปรเมศวร์",f:"ปรเมศวร์ พันธ์เรืองฤทธิ์",r:"เจ้าหน้าที่ IT",s:["crm"]},
+ {id:3,n:"วุฒินันท์",f:"วุฒินันท์ จีนะเทศ",r:"เจ้าหน้าที่ IT",s:["design"]},
+ {id:6,n:"อนุรักษณ์",f:"อนุรักษณ์ วงค์รัตนมนตรี",r:"ผู้ดูอย่างเดียว",s:ALL}];
+const S=Object.fromEntries(U.map(u=>[u.id,new Set(u.s)])),S0=Object.fromEntries(U.map(u=>[u.id,new Set(u.s)]));
+let sel=5;
+const dirty=()=>U.reduce((a,u)=>a+ALL.filter(k=>S[u.id].has(k)!==S0[u.id].has(k)).length,0);
+
+function table(){
+ let h='<section class="nx-card nx-still nxnb-tbl" aria-label="ตารางหมวดแจ้งเตือนของแต่ละคน"><div class="nxnb-row head"><div class="nxnb-lab"><h2>หมวดงาน</h2></div>'
+  +U.map(u=>'<div class="nxnb-c'+(sel===u.id?" sel":"")+'"><button type="button" class="nxnb-who" data-who="'+u.id+'" aria-pressed="'+(sel===u.id)+'" aria-label="ดูกระดิ่งของ '+u.f+'"><i>'+u.n[0]+'</i><span>'+u.n+'</span></button></div>').join("")+'</div>';
+ G.forEach(g=>{const only=!U.some(u=>!u.admin&&S[u.id].has(g.k));
+  h+='<div class="nxnb-row"><div class="nxnb-lab"><b>'+g.t+(only?'<span class="nxnb-only"><i></i>เฉพาะแอดมิน</span>':'')+'</b><small>'+g.d+'</small></div>'
+   +U.map(u=>'<div class="nxnb-c'+(sel===u.id?" sel":"")+'"><button type="button" class="nxnb-x" role="checkbox" data-u="'+u.id+'" data-g="'+g.k+'" aria-checked="'+S[u.id].has(g.k)+'"'+(u.admin?' disabled':'')+' aria-label="'+g.t+' ของ '+u.n+(u.admin?" (ผู้ดูแลระบบ เห็นเสมอ)":"")+'">'+ICON.check+'</button></div>').join("")+'</div>'});
+ return h+'<p class="nxnb-hint">ช่องเส้นประ = ผู้ดูแลระบบ เห็นทุกหมวดเสมอ ปิดไม่ได้ · แต่ละคนปรับของตัวเองได้ที่หน้าโปรไฟล์ · หน้าแจ้งเตือนและหน้างานวันนี้ยังแสดงครบทุกหมวดสำหรับทุกคน</p></section>'}
+
+function preview(){const u=U.find(x=>x.id===sel),mine=G.filter(g=>S[u.id].has(g.k)),red=mine.filter(g=>g.red).reduce((a,g)=>a+g.n,0),menus=mine.filter(g=>g.n>0).flatMap(g=>g.menu),hid=G.length-mine.length;
+ return '<section class="nx-card nx-still nxnb-pv" aria-live="polite" aria-label="ตัวอย่างกระดิ่งของ '+u.f+'"><div class="nxnb-pvh"><div><h2>กระดิ่งของ</h2><b>'+u.f+'</b><span>'+u.r+'</span></div><div class="nxnb-bell" aria-label="เลขแดง '+red+'">'+ICON.bell+(red?'<em>'+red+'</em>':'')+'</div></div>'
+  +(mine.length?'<ul class="nxnb-list">'+mine.map(g=>'<li'+(g.n?'':' class="zero"')+'>'+g.t+'<span>'+(g.n?g.n+' รายการ':'ไม่มีรายการ')+'</span></li>').join("")+'</ul>':'<p class="nxnb-note">ไม่ได้เปิดหมวดใดเลย กระดิ่งจะว่างเสมอ</p>')
+  +'<div><h2 style="margin-bottom:8px">จุดแดงที่เมนู</h2>'+(menus.length?'<div class="nxnb-dots">'+menus.map(m=>'<span><i></i>'+m+'</span>').join("")+'</div>':'<p class="nxnb-note">ไม่มีจุดแดง</p>')+'</div>'
+  +'<p class="nxnb-note">'+(u.admin?'ผู้ดูแลระบบเห็น<b>ทุกหมวด</b>เสมอ':hid?'ไม่แสดงอีก <b>'+hid+' หมวด</b> ในกระดิ่งและเมนูของคนนี้':'เห็น<b>ทุกหมวด</b>')+'</p></section>'}
+
+function save(){const n=dirty();return '<section class="nx-card nx-still nxnb-save">'+(n?'<span class="nxnb-dirty"><i></i>แก้ไข '+n+' ช่อง ยังไม่ได้บันทึก</span>':'<p class="nxnb-note">ยังไม่มีการแก้ไข</p>')+'<button type="button" class="nxr-btn pri">'+ICON.save+'บันทึก</button><button type="button" class="nxr-btn" data-undo>'+ICON.undo+'เลิกทำ</button></section>'}
+
+function page(){return '<div class="nxrp-title"><div><h1>แจ้งเตือนรายคน</h1><p>กำหนดว่ากระดิ่งและจุดแดงที่เมนูของแต่ละคน นับงานหมวดไหน</p></div><a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div>'
+ +'<div class="nxnb-cols">'+table()+'<aside class="nxnb-rail">'+preview()+save()+'</aside></div>'}
+function render(focus){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(focus){const el=document.querySelector(focus);if(el)el.focus()}}
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-who],[data-g],[data-undo]");if(!b)return;const d=b.dataset;
+ if(d.who){sel=+d.who;render('[data-who="'+d.who+'"]')}
+ else if(d.g){const s=S[d.u];s.has(d.g)?s.delete(d.g):s.add(d.g);sel=+d.u;render('[data-u="'+d.u+'"][data-g="'+d.g+'"]')}
+ else{U.forEach(u=>{S[u.id]=new Set(S0[u.id])});render()}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

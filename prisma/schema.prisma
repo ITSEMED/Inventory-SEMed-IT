@@ -3827,6 +3827,10 @@ model NotifyState {
   /// (คำนวณจาก role + RequestStream.defaultAssigneeEmail/backupAssigneeEmail แทน)
   popupCategories String[] @default([]) @map("popup_categories")
   popupCustomized Boolean  @default(false) @map("popup_customized")
+  /// กลุ่มงานที่กระดิ่ง/จุดแดงที่เมนู/ป๊อปอัปของคนนี้นับ (คีย์ใน src/lib/notify-scope.ts) — มีผลเมื่อ bellScoped=true
+  /// เท่านั้น · bellScoped=false = เห็นทุกกลุ่ม · ผู้ดูแลระบบเห็นทุกกลุ่มเสมอไม่ว่าค่านี้เป็นอะไร (resolveBellScope)
+  bellScope  String[] @default([]) @map("bell_scope")
+  bellScoped Boolean  @default(false) @map("bell_scoped")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("notify_states")

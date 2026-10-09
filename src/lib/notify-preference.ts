@@ -5,6 +5,7 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { POPUP_CATEGORY_KEYS, type PopupCategoryKey } from "@/lib/notify-popup";
 import { operatorCaps, type Operator } from "@/lib/actions/_session";
 import { getDesignDefaultAssigneeSetting, resolveDesignDefaultAssignee } from "@/lib/design/default-assignee";
+import { POPUP_CATEGORY_SCOPE, resolveBellScope } from "@/lib/notify-scope";
 
 /**
  * ค่าเริ่มต้นของ "หมวดที่เปิดป๊อปอัป/push ไว้" สำหรับผู้ใช้ที่ยังไม่เคยตั้งเอง (popupCustomized=false)
@@ -58,12 +59,12 @@ export async function getOrCreateNotifyState(email: string) {
 /** หมวดที่มีผลจริงสำหรับผู้ใช้คนนี้ (custom ถ้าตั้งเองแล้ว ไม่งั้นใช้ default อัตโนมัติ) */
 export async function effectivePopupCategories(email: string, op: Pick<Operator, "isActive" | "isSystemAdmin" | "roleIds">): Promise<PopupCategoryKey[]> {
   const state = await getOrCreateNotifyState(email);
-  if (state.popupCustomized) {
-    return state.popupCategories.filter((c): c is PopupCategoryKey =>
-      (POPUP_CATEGORY_KEYS as readonly string[]).includes(c)
-    );
-  }
-  return defaultPopupCategories(email, op);
+  const cats = state.popupCustomized
+    ? state.popupCategories.filter((c): c is PopupCategoryKey => (POPUP_CATEGORY_KEYS as readonly string[]).includes(c))
+    : await defaultPopupCategories(email, op);
+  // แจ้งเตือนรายคน: ป๊อปอัป/push ไม่เด้งหมวดที่อยู่นอกกลุ่มงานของคนนี้ (src/lib/notify-scope.ts)
+  const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
+  return cats.filter((c) => scope.has(POPUP_CATEGORY_SCOPE[c]));
 }
 
 /** ผู้ใช้ทุกคนที่ (จะ) เปิดหมวดนี้ไว้ ณ ขณะนี้ — ใช้ตอนหาปลายทางที่ต้องยิง Web Push
@@ -75,7 +76,7 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
       where: { isActive: true },
       select: { email: true, roleAssignments: { select: { role: { select: { isSystemAdmin: true, capabilities: { where: { capability: "repair:update" }, select: { capability: true } } } } } } },
     }),
-    prisma.notifyState.findMany({ select: { userEmail: true, popupCategories: true, popupCustomized: true } }),
+    prisma.notifyState.findMany({ select: { userEmail: true, popupCategories: true, popupCustomized: true, bellScope: true, bellScoped: true } }),
     getTicketConfig(),
   ]);
   const streams = await getRequestStreams(cfg).catch(() => []);
@@ -91,6 +92,9 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
   const out: string[] = [];
   for (const u of users) {
     const st = stateByEmail.get(u.email.toLowerCase());
+    // นอกกลุ่มงานของคนนี้ = ไม่ส่ง ไม่ว่าจะเปิดหมวดไว้เองหรือเป็นค่าเริ่มต้น (ต้องตรงกับ effectivePopupCategories)
+    const scope = resolveBellScope({ isSystemAdmin: u.roleAssignments.some((a) => a.role.isSystemAdmin), scoped: st?.bellScoped ?? false, keys: st?.bellScope ?? [] });
+    if (!scope.has(POPUP_CATEGORY_SCOPE[category])) continue;
     if (st?.popupCustomized) {
       if (st.popupCategories.includes(category)) out.push(u.email);
       continue;

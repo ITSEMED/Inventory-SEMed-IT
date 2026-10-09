@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -372,6 +372,7 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
 
   // แยกจากหน้าสำรองข้อมูลแล้ว (2569-08-28) — Discord/Telegram/LINE ไม่ใช่เรื่องเดียวกับ backup
   { href: "/settings/notify-channels", label: "การแจ้งเตือนและเชื่อมต่อ", desc: "Discord · Telegram · LINE — แจ้งเตือนประจำวัน + อนุมัติสิทธิ์ใช้งานระบบ", icon: Send, category: "notify" },
+  { href: "/settings/notify-scope", label: "แจ้งเตือนรายคน", desc: "กำหนดว่ากระดิ่ง จุดแดงที่เมนู และป๊อปอัปของแต่ละคน นับงานหมวดไหน", icon: BellRing, category: "notify" },
   // เดิมหน้านี้เข้าได้ทางเดียวคือลิงก์ในหมวดแจ้งเตือน M365 ที่ /alerts — ซึ่งพังตรรกะเพราะเป็น "หน้าตั้งค่า"
   // ที่ต้องเข้าไปจับคู่ SKU ให้เสร็จ *ก่อน* ระบบจะสร้างแจ้งเตือนอะไรได้เลย ไม่มี alert = ไม่มีทางเข้า
   // (ผู้ใช้เจอเองตอนตั้งค่า Azure เสร็จแล้วหาหน้านี้ไม่เจอ ต้องพิมพ์ URL เอง — 2569-09-03)

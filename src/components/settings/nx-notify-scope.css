@@ -1,0 +1,75 @@
+/*
+ * แจ้งเตือนรายคน (/settings/notify-scope) — ธีม nx · ตัวย่อ nxnb-
+ * ใช้คู่กับ nx-theme.css + nx-requests.css (.nxr ราก/ปุ่ม) + nx-repair-report.css (.nxrp-title)
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) · กริดทุกตัวเป็น minmax(0, …) · จำนวนคอลัมน์ของคนมาจาก --n
+ */
+.nasx .nxnb .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nxnb h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxnb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nxnb-dirty { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxnb-dirty i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); }
+.nxnb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 20px; align-items: start; }
+
+.nxnb-tbl { display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 22px 18px; }
+.nxnb-row { display: grid; grid-template-columns: minmax(180px, 1fr) repeat(var(--n), minmax(96px, 132px)); align-items: stretch; border-top: 1px solid var(--nx-line); }
+.nxnb-row.head { border-top: 0; }
+.nxnb-lab { display: grid; gap: 2px; align-content: center; padding: 12px 12px 12px 0; min-width: 0; }
+.nxnb-row.head .nxnb-lab { align-content: end; }
+.nxnb-lab b { font-weight: 500; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nxnb-lab small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxnb-only { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--nx-warn); white-space: nowrap; }
+.nxnb-only i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxnb-c { display: grid; place-items: center; min-width: 0; }
+.nxnb-row.head .nxnb-c { place-items: start center; }
+.nxnb-c.sel { background: rgb(var(--nx-w) / 0.05); }
+.nxnb-row.head .nxnb-c.sel { border-radius: 14px 14px 0 0; }
+.nxnb-row:last-of-type .nxnb-c.sel { border-radius: 0 0 14px 14px; }
+
+/* หัวคอลัมน์ = ปุ่มเลือกคนที่จะดูตัวอย่าง: วงอักษรย่อ · ชื่อ นามสกุล · ตำแหน่ง */
+.nasx .nxnb-who, .nxnb-who { display: grid; justify-items: center; align-content: start; gap: 4px; width: 100%; min-height: 76px; padding: 12px 4px; border-radius: 14px; font: inherit; color: var(--nx-soft); cursor: pointer; text-align: center; }
+.nxnb-who i { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 2px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-size: 13.5px; font-weight: 500; }
+.nxnb-who b { font-weight: 500; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.nxnb-who small { font-size: 13px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxnb-who[aria-pressed="true"] { color: var(--nx-text); }
+.nxnb-who[aria-pressed="true"] i { border-color: var(--nx-text); background: var(--nx-inv); color: var(--nx-inv-text); }
+.nxnb-who:hover i { border-color: var(--nx-text); }
+
+/* ช่องเปิด/ปิด */
+.nasx .nxnb-x, .nxnb-x { display: grid; place-items: center; width: 44px; height: 44px; margin: 5px 0; border-radius: 12px; border: 1.5px solid var(--nx-line-hi); color: transparent; cursor: pointer; }
+.nxnb-x svg { width: 18px; height: 18px; }
+.nxnb-x:hover { border-color: var(--nx-text); }
+.nasx .nxnb-x[aria-checked="true"] { background: color-mix(in srgb, var(--nx-ok) 14%, transparent); border-color: var(--nx-ok); color: var(--nx-ok); }
+.nasx .nxnb-x:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--nx-line-hi); background: none; color: var(--nx-muted); }
+.nasx .nxnb-x:focus-visible, .nasx .nxnb-who:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxnb-hint { margin: 14px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+
+/* ── ตัวอย่างกระดิ่งของคนที่เลือก ── */
+.nxnb-pv { display: grid; gap: 14px; position: sticky; top: 16px; }
+.nxnb-pvh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.nxnb-pvh b { display: block; font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
+.nxnb-pvh span { font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxnb-bell { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); }
+.nxnb-bell svg { width: 20px; height: 20px; }
+.nxnb-list { margin: 0; padding: 0; list-style: none; }
+.nxnb-list li { padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxnb-list li:first-child { border-top: 0; }
+.nxnb-dots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.nxnb-dots span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxnb-dots span i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-crit); }
+.nxnb-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxnb-note b { font-weight: 500; color: var(--nx-text); }
+
+@container nxr (max-width: 1240px) { .nxnb-cols { grid-template-columns: minmax(0, 1fr); } .nxnb-pv { position: static; } }
+/* จอแคบ: เลือกคนทีละคน แล้วเป็นรายการเปิด/ปิดของคนนั้น */
+@container nxr (max-width: 860px) {
+  .nxnb-tbl { padding: 14px 16px 16px; }
+  .nxnb-row { grid-template-columns: minmax(0, 1fr) 52px; }
+  .nxnb-row .nxnb-c:not(.sel) { display: none; }
+  .nxnb-row .nxnb-c.sel { background: none; }
+  .nxnb-row.head { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+  .nxnb-row.head .nxnb-lab { display: none; }
+  .nxnb-row.head .nxnb-c { display: block; }
+  .nasx .nxnb-who, .nxnb-who { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-content: center; column-gap: 10px; row-gap: 0; min-height: 52px; width: auto; padding: 6px 16px 6px 8px; border: 1px solid var(--nx-line); border-radius: 999px; text-align: left; }
+  .nxnb-who i { grid-row: 1 / span 2; margin: 0; align-self: center; }
+  .nxnb-who[aria-pressed="true"] { border-color: var(--nx-text); }
+}
