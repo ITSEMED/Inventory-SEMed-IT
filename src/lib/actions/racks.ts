@@ -11,7 +11,8 @@ export type ActionResult = { success: boolean; error?: string; id?: number };
 
 // audit log: entity "rack" = ตู้และการวาง/ย้าย/ถอดอุปกรณ์ (entityId = Rack.id) · "network_port" = พอร์ตของสวิตช์ (entityId = Asset.id ของสวิตช์)
 const where = (siteName: string, location: string | null) => siteName + (location ? ` · ${location}` : "");
-const uRange = (startU: number, heightU: number) => `U${startU}${heightU > 1 ? `–U${startU + heightU - 1}` : ""}`;
+// startU = 0 และ heightU = 0 คือ "วางข้างตู้" (isBeside ใน src/lib/racks/rack-view.pure.ts) — ไม่ใช้ช่อง U จึงไม่ชนกับการเช็คซ้อนทับ
+const uRange = (startU: number, heightU: number) => (startU === 0 ? "ข้างตู้" : `U${startU}${heightU > 1 ? `–U${startU + heightU - 1}` : ""}`);
 const STATUS_TH: Record<NetworkPortStatus, string> = { empty: "ว่าง", in_use: "ใช้งานอยู่", faulty: "เสีย/มีปัญหา" };
 
 function revalidateAll() {
@@ -105,10 +106,12 @@ export async function deleteRack(id: number): Promise<ActionResult> {
   }
 }
 
-export async function addRackDevice(input: { rackId: number; assetId: number; startU: number; heightU?: number }): Promise<ActionResult> {
+export async function addRackDevice(input: { rackId: number; assetId: number; startU: number; heightU?: number; beside?: boolean }): Promise<ActionResult> {
   try {
     const op = await requireCap("network:create");
-    const heightU = input.heightU && input.heightU > 0 ? input.heightU : 1;
+    const beside = input.beside === true;
+    const startU = beside ? 0 : input.startU;
+    const heightU = beside ? 0 : input.heightU && input.heightU > 0 ? input.heightU : 1;
 
     // เช็คตำแหน่งซ้อนทับ + สร้างแถว ต้องอยู่ในทรานแซกชันเดียวกันแบบ Serializable
     // ไม่งั้นสองคนเพิ่มอุปกรณ์ตำแหน่งเดียวกันพร้อมกัน จะเช็คผ่านทั้งคู่แล้ว insert ซ้อนทับกันได้จริง (race condition)
@@ -119,7 +122,7 @@ export async function addRackDevice(input: { rackId: number; assetId: number; st
         const rack = await tx.rack.findUnique({ where: { id: input.rackId }, select: { totalU: true, name: true } });
         if (!rack) throw new Error("ไม่พบตู้ Rack");
         rackName = rack.name;
-        if (input.startU < 1 || input.startU + heightU - 1 > rack.totalU) throw new Error("ตำแหน่ง U เกินขนาดตู้");
+        if (!beside && (startU < 1 || startU + heightU - 1 > rack.totalU)) throw new Error("ตำแหน่ง U เกินขนาดตู้");
 
         // อุปกรณ์จริง 1 ตัววางในตู้ได้ที่เดียว — @@unique([rackId, assetId]) กันแค่ซ้ำในตู้เดียวกัน
         // ไม่กันวางพร้อมกันคนละตู้ ถ้าไม่เช็คตรงนี้ผังจะบอกว่าอุปกรณ์ตัวเดียวอยู่ 2 ที่พร้อมกัน
@@ -130,11 +133,11 @@ export async function addRackDevice(input: { rackId: number; assetId: number; st
         if (elsewhere) throw new Error(`อุปกรณ์นี้อยู่ในตู้ "${elsewhere.rack.name}" อยู่แล้ว — เอาออกจากตู้เดิมก่อน`);
 
         const existing = await tx.rackDevice.findMany({ where: { rackId: input.rackId }, select: { startU: true, heightU: true } });
-        const overlap = existing.some((d) => input.startU <= d.startU + d.heightU - 1 && d.startU <= input.startU + heightU - 1);
+        const overlap = !beside && existing.some((d) => startU <= d.startU + d.heightU - 1 && d.startU <= startU + heightU - 1);
         if (overlap) throw new Error("ตำแหน่งนี้ซ้อนทับกับอุปกรณ์อื่นในตู้แล้ว");
 
         const created = await tx.rackDevice.create({
-          data: { rackId: input.rackId, assetId: input.assetId, startU: input.startU, heightU },
+          data: { rackId: input.rackId, assetId: input.assetId, startU, heightU },
           select: { id: true },
         });
         return created.id;
@@ -145,7 +148,7 @@ export async function addRackDevice(input: { rackId: number; assetId: number; st
       return { success: false, error: (e as Error).message };
     }
     const placed = await prisma.asset.findUnique({ where: { id: input.assetId }, select: { assetId: true } });
-    await logAudit({ entity: "rack", entityId: input.rackId, entityRef: rackName, action: "update", byEmail: op.email, summary: `วางอุปกรณ์ ${placed?.assetId ?? input.assetId} เข้าตู้ ${rackName} ที่ ${uRange(input.startU, heightU)}` });
+    await logAudit({ entity: "rack", entityId: input.rackId, entityRef: rackName, action: "update", byEmail: op.email, summary: `วางอุปกรณ์ ${placed?.assetId ?? input.assetId} เข้าตู้ ${rackName} ที่ ${uRange(startU, heightU)}` });
     revalidateAll();
     return { success: true, id: createdId };
   } catch (e) {
@@ -182,6 +185,7 @@ export async function moveRackDevice(input: { deviceId: number; targetStartU: nu
           moved.rackId = device.rackId; moved.rackName = rack.name;
           moved.summary = `ย้ายอุปกรณ์ ${device.asset.assetId} ในตู้ ${rack.name}: ${uRange(device.startU, device.heightU)} → ${uRange(input.targetStartU, device.heightU)}${extra}`;
         };
+        if (device.startU === 0) throw new Error("อุปกรณ์ที่วางข้างตู้ย้ายเข้าช่อง U ไม่ได้ — เอาออกจากตู้แล้วเพิ่มใหม่ที่ตำแหน่งที่ต้องการ");
         if (input.targetStartU < 1 || input.targetStartU + device.heightU - 1 > rack.totalU) throw new Error("ตำแหน่ง U เกินขนาดตู้");
         if (input.targetStartU === device.startU) return;
 

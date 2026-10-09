@@ -13,7 +13,7 @@ import { Rack3D } from "./rack-3d";
 import { ModeTag, Pager, PortTag, STATUS_CLASS, SortTh, rowKeys, type SortState } from "./nx-rack-parts";
 import { moveRackDevice, removeRackDevice, swapNetworkPortSlots } from "@/lib/actions/racks";
 import {
-  PORT_PRESETS, PORT_STATUS_LABEL, buildElevation, buildFaceplate, collapsePortRows, compareText, countPorts, defaultPreset, deviceFace, isRecordedPort, portMatches, usedU,
+  PORT_PRESETS, PORT_STATUS_LABEL, buildElevation, buildFaceplate, collapsePortRows, compareText, countPorts, defaultPreset, deviceFace, isBeside, isRecordedPort, portMatches, uRangeLabel, usedU,
   type PortStatus, type RackDeviceView, type RackPort, type RackView,
 } from "@/lib/racks/rack-view.pure";
 import { fixedFaceplate, portPrintName, toSceneDevices } from "@/lib/racks/device-model.pure";
@@ -43,7 +43,7 @@ const DISK_HEALTH: Record<string, string> = { ok: "ปกติ", warn: "คว�
 type PortKey = "n" | "label" | "jack" | "room" | "dev" | "vlan" | "st";
 const PAGE_SIZE = 25;
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const uRange = (d: RackDeviceView) => `U${d.startU}${d.heightU > 1 ? `–U${d.startU + d.heightU - 1}` : ""}`;
+const uRange = uRangeLabel;
 const portValue = (p: RackPort, k: PortKey): string | number | null =>
   k === "n" ? p.portNumber : k === "label" ? p.label : k === "jack" ? p.wallJack : k === "room" ? p.roomLabel : k === "dev" ? p.connectedAssetLabel : k === "vlan" ? p.vlanIds : p.status;
 const portTitle = (p: RackPort, sfp: boolean) =>
@@ -301,6 +301,15 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                 );
               })}
             </div>
+            {rack.devices.some(isBeside) && (
+              <div className="nxrk-3dlist" role="group" aria-label="อุปกรณ์ที่วางข้างตู้">
+                {rack.devices.filter(isBeside).map((d) => (
+                  <button key={d.id} type="button" aria-pressed={device?.assetPk === d.assetPk} onClick={() => pickDevice(d.assetPk)}>
+                    <span className="u">ข้างตู้</span><span className="n"><b>{d.name}</b><small>{d.assetId}{d.kind ? ` · ${d.kind}` : ""}</small></span><span className="s" />
+                  </button>
+                ))}
+              </div>
+            )}
           </aside>
           )}
 
@@ -315,13 +324,13 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
               <>
                 <div className="nxrk-dh">
                   {is3d && <button type="button" className="nx-chip" onClick={() => { setZoom(false); setPortNo(null); setBay(null); }}>‹ ทั้งตู้</button>}
-                  <div className="t"><b>{device.name}</b><span><span className="nxrk-mono">{device.assetId}</span>{device.kind ? ` · ${device.kind}` : ""} · {uRange(device)} · สูง {device.heightU}U</span></div>
+                  <div className="t"><b>{device.name}</b><span><span className="nxrk-mono">{device.assetId}</span>{device.kind ? ` · ${device.kind}` : ""} · {uRange(device)}{isBeside(device) ? "" : ` · สูง ${device.heightU}U`}</span></div>
                   <div className="nxrk-tools">
                     <Link className="nx-chip" href={`/assets/item/${device.assetId}`}>เปิดหน้าอุปกรณ์ ›</Link>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><button type="button" className="nxrk-ic" aria-label={`จัดการ ${device.name} ในตู้`}>⋯</button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => void moveDevice(device)}>ย้ายตำแหน่ง U…</DropdownMenuItem>
+                        {!isBeside(device) && <DropdownMenuItem onSelect={() => void moveDevice(device)}>ย้ายตำแหน่ง U…</DropdownMenuItem>}
                         <DropdownMenuItem onSelect={() => void removeDevice(device)} className="text-destructive">เอาออกจากตู้</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>

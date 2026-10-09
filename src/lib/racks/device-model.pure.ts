@@ -4,7 +4,7 @@
  * พิกัดพอร์ตหน่วยมิลลิเมตร วัดจากกึ่งกลางหน้าเครื่อง (แกน y ชี้ขึ้น) — วัดจากรูปเครื่องจริงที่ผู้ใช้ส่ง (2569-10-09)
  * ฉาก: src/lib/racks/scene/* · หน้าจอ: src/components/network/rack-3d.tsx
  */
-import { PORT_PRESETS, buildFaceplate, defaultPreset, emptyPort, isRecordedPort, type FaceplateModel, type RackDeviceView, type RackPort } from "./rack-view.pure";
+import { PORT_PRESETS, buildFaceplate, defaultPreset, emptyPort, isBeside, isRecordedPort, type FaceplateModel, type RackDeviceView, type RackPort } from "./rack-view.pure";
 import type { SceneDevice, SceneDisk } from "./scene/devices";
 
 export type DeviceModel =
@@ -14,6 +14,8 @@ export type DeviceModel =
   | "dell-r450" // Dell PowerEdge R450 (1U)
   | "patch-panel" // แผงพักสาย 24 พอร์ต (1U)
   | "cable-manager" // ที่จัดสาย (1U)
+  | "ups-tower" // UPS ทรงตั้ง Syndome HE-xK-IoT (วางข้างตู้)
+  | "tower" // อุปกรณ์อื่นที่วางข้างตู้ — กล่องตั้งพื้นเรียบ
   | "switch" // สวิตช์/อุปกรณ์เครือข่ายที่ไม่มีแบบตามรุ่น — วาดตามรูปแบบหน้าเครื่องที่เลือก
   | "blank"; // อื่น ๆ — แผ่นหน้าเรียบ
 
@@ -32,7 +34,7 @@ export interface ScenePort {
 
 /** ความสูงจริงของรุ่น (U) — ฉากวาดตามนี้เสมอ แม้ในระบบจะบันทึกความสูงไว้ต่างกัน */
 export const MODEL_HEIGHT_U: Record<DeviceModel, number | null> = {
-  "fortigate-120g": 1, "ruijie-nbs-24gt4": 1, "synology-rs1221": 2, "dell-r450": 1, "patch-panel": 1, "cable-manager": 1, switch: null, blank: null,
+  "fortigate-120g": 1, "ruijie-nbs-24gt4": 1, "synology-rs1221": 2, "dell-r450": 1, "patch-panel": 1, "cable-manager": 1, "ups-tower": null, tower: null, switch: null, blank: null,
 };
 
 export function matchDeviceModel(text: string, kind: string, hasRecordedPorts: boolean): DeviceModel {
@@ -120,13 +122,16 @@ const ST = { in_use: "up", faulty: "bad", empty: "down" } as const;
  */
 export function toSceneDevices(devices: RackDeviceView[], presets: Record<number, number> = {}): SceneDevice[] {
   return devices.map((d) => {
-    const model = matchDeviceModel(d.modelText || d.name, d.kind, d.ports.some(isRecordedPort));
+    const beside = isBeside(d);
+    const matched = matchDeviceModel(d.modelText || d.name, d.kind, d.ports.some(isRecordedPort));
+    // วางข้างตู้ = ทรงตั้งเสมอ (แบบในตู้ใช้ไม่ได้) · UPS Syndome รุ่น HE มีแบบของตัวเอง
+    const model: DeviceModel = beside ? (/syndome/i.test(d.modelText || d.name) ? "ups-tower" : "tower") : matched;
     const by = new Map(d.ports.map((p) => [p.portNumber, p]));
     const layout = fixedPorts(model) ?? (model === "switch" ? genericSwitchPorts(buildFaceplate(d.ports, PORT_PRESETS.find((p) => p.total === presets[d.assetPk]) ?? defaultPreset(d.ports))) : []);
     const disks: Record<number, SceneDisk> = {};
     for (const x of d.nas?.disks ?? []) disks[x.slot] = { vendor: x.vendor, model: x.model, nominalTb: x.nominalTb, ok: x.health === "ok" };
     return {
-      key: d.assetPk, assetId: d.assetId, name: d.name, model, modelText: d.modelText || d.name, startU: d.startU, heightU: d.heightU,
+      key: d.assetPk, assetId: d.assetId, name: d.name, model, modelText: d.modelText || d.name, startU: d.startU, heightU: d.heightU, beside,
       ports: layout.map((l) => { const p = by.get(l.n); return { ...l, st: ST[p?.status ?? "empty"], peer: p?.connectedAssetId ?? null }; }),
       disks: model === "synology-rs1221" ? disks : undefined,
     };

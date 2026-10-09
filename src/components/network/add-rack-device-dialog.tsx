@@ -31,11 +31,12 @@ export function AddRackDeviceDialog({
   const [picked, setPicked] = useState<AssetHit | null>(null);
   const [startU, setStartU] = useState(baseU);
   const [heightU, setHeightU] = useState("1");
+  const [beside, setBeside] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
 
-  function reset() { setPicked(null); setStartU(baseU); setHeightU("1"); }
+  function reset() { setPicked(null); setStartU(baseU); setHeightU("1"); setBeside(false); }
 
-  const isDirty = open && (picked != null || startU !== baseU || heightU !== "1");
+  const isDirty = open && (picked != null || startU !== baseU || heightU !== "1" || beside);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
@@ -44,7 +45,7 @@ export function AddRackDeviceDialog({
     if (!picked) { setPickError("กรุณาเลือกอุปกรณ์"); return; }
     setPickError(null);
     start(async () => {
-      const r = await addRackDevice({ rackId, assetId: picked.id, startU: Number(startU) || 1, heightU: Number(heightU) || 1 });
+      const r = await addRackDevice({ rackId, assetId: picked.id, startU: Number(startU) || 1, heightU: Number(heightU) || 1, beside });
       if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
       toast.success("เพิ่มอุปกรณ์เข้าตู้แล้ว");
       setOpen(false); reset(); router.refresh();
@@ -81,10 +82,16 @@ export function AddRackDeviceDialog({
                 <AssetPicker autoFocus onPick={(a) => { setPicked(a); setPickError(null); }} />
               )}
             </Field>
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3 py-2.5 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={beside} onChange={(e) => setBeside(e.target.checked)} />
+              <span><span className="text-foreground">วางข้างตู้ ไม่ใช้ช่อง U</span><span className="block text-xs text-muted-foreground">สำหรับอุปกรณ์ที่ตั้งพื้นข้างตู้ เช่น UPS ทรงตั้ง</span></span>
+            </label>
+            {!beside && (
             <div className="grid grid-cols-2 gap-3">
               <Field label="ตำแหน่ง U เริ่มต้น" hint={`1–${totalU}`}><Input type="number" min={1} max={totalU} value={startU} onChange={(e) => setStartU(e.target.value)} /></Field>
               <Field label="ความสูง (U)"><Input type="number" min={1} value={heightU} onChange={(e) => setHeightU(e.target.value)} /></Field>
             </div>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>

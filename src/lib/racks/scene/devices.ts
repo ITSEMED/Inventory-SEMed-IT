@@ -27,6 +27,8 @@ export interface SceneDevice {
   startU: number;
   heightU: number;
   ports: ScenePortState[];
+  /** วางข้างตู้ (ตั้งพื้นทางขวาของตู้) ไม่ใช้ช่อง U */
+  beside?: boolean;
   /** ดิสก์ตามช่อง (เฉพาะ NAS ที่ผูกกับข้อมูลจากหน้า /network/nas) — ไม่มีข้อมูล = ทุกช่องว่าง */
   disks?: Record<number, SceneDisk>;
 }
@@ -295,6 +297,56 @@ function buildR450(k: Kit, G: THREE.Group, d: SceneDevice, out: Built) {
   out.leds.push([k.led(G, -219.2, 0.3, LED_BLUE, 1.4, 8.4, 1.4), "hb", 0], [k.led(G, 221.5, 14.7, LED_GREEN, 2, 2, 3.1), "on", 0]);
 }
 
+/** ขนาดของอุปกรณ์ทรงตั้งที่วางข้างตู้ (มม.) — หน้าเครื่องอยู่ที่ z = 0 ตัวเครื่องยื่นไปด้านหลัง */
+export const TOWER_SIZE = { "ups-tower": { W: 190, H: 288, D: 420 }, tower: { W: 180, H: 300, D: 400 } } as const;
+
+/* ── UPS Syndome HE-xK-IoT ทรงตั้ง: แผงบนดำเงา มีจอ LCD และปุ่ม 5 ปุ่ม · ตะแกรงระบายเป็นรูเจาะจริงเรียงสลับแถว · เส้นโครเมียมสองข้าง · ป้าย SYNDOME
+   สัดส่วนวัดจากรูป HE-1K (145×220 มม.) แล้วขยายเท่ากันทั้งหน้าเป็นขนาดของ HE-3K · จอไม่แสดงตัวเลข เพราะระบบยังไม่ได้อ่านค่าจาก UPS ── */
+function buildUpsTower(k: Kit, G: THREE.Group, d: SceneDevice, out: Built) {
+  const size = TOWER_SIZE["ups-tower"], S = size.W / 145, FZ = 200;
+  const I = new THREE.Group(); I.scale.set(S, S, 1); I.position.z = -(FZ + 4); G.add(I);
+  const plastic = k.tex(0x0b0c0d, 0.1, 0.5, k.speckE, 0.06), chrome = k.std(0xdfe3e7, 1, 0.14);
+  const modelName = (/he-?\d+k[a-z-]*/i.exec(d.modelText)?.[0] ?? "HE-IoT").replace(/iot/i, "IoT").replace(/^he/i, "HE");
+  k.box(145, 220, size.D - 4, k.blackB, 0, 0, FZ - 2 - (size.D - 4) / 2, I); k.flat(114, 134, 0.4, k.pit, 1, -35, 198.3, I);
+  const front = k.rrShape(145, 220, 5);
+  for (let r = 0; r < 13; r++) for (let c = 0; c < 22; c++) { const x = -52.5 + c * 5 + (r % 2 ? 2.5 : 0), y = 26 - r * 10; if (Math.abs(x - 1) < 29 && y < -70 && y > -91) continue; front.holes.push(k.rrShape(2.8, 7.9, 0.9, x, y)); }
+  k.extrude(front, 2, plastic, I, FZ - 0.4);
+  k.extrude(k.rrShape(120, 68, 2.5, 1, 66), 1.2, k.gloss(0x08090a, 0.18), I, FZ + 1.6);
+  for (const x of [-59.8, 61.8]) k.box(1.2, 204, 0.9, chrome, x, 0, FZ + 1.9, I);
+  { const W = 46, Hh = 27.1, m = k.print(I, W, Hh, (g) => {
+      const bg = g.createLinearGradient(0, -Hh / 2, 0, Hh / 2); bg.addColorStop(0, "#c9ccf7"); bg.addColorStop(1, "#aab0ea"); g.fillStyle = bg; g.fillRect(-W / 2, -Hh / 2, W, Hh);
+      const ink = "#1d2147"; g.fillStyle = ink; g.strokeStyle = ink; g.textBaseline = "middle"; g.textAlign = "center";
+      g.lineWidth = 0.22; for (const x of [-7.4, 7.6]) { g.beginPath(); g.moveTo(x, -Hh / 2 + 2.4); g.lineTo(x, Hh / 2 - 2.4); g.stroke(); }
+      const col = (cx: number, head: string, unit: string) => { g.font = "600 2.5px Arial, sans-serif"; g.fillText(head, cx, -9); g.font = "700 7.4px Consolas, 'Courier New', monospace"; g.fillText("--", cx, -0.2); g.font = "600 2.9px Arial, sans-serif"; g.fillText(unit, cx, 8); };
+      col(-15.1, "Battery", "Min"); col(0.1, "Load", "%"); col(15.3, "Input", "V");
+    }, FZ + 2.95, false); m.position.set(0.2, 72.05, FZ + 2.95); }
+  const rubber = k.std(0x1b1d20, 0, 0.75);
+  for (const x of [-24.4, -11.3, 0.6, 12.5, 24.4]) k.extrude(k.rrShape(10.7, 5.2, 1.6, x, 42), 1.1, rubber, I, FZ + 2.8);
+  k.extrude(k.rrShape(50, 11.5, 1.2, 1, -80.5), 0.9, k.tex(0xc4c9ce, 0.9, 0.3, k.brushE, 0.1), I, FZ + 1.6);
+  k.print(I, 145, 220, (g, T) => {
+    const w = "#d9dde2"; g.strokeStyle = "#35d07f"; g.lineWidth = 0.55; g.lineCap = "round"; g.beginPath(); g.moveTo(-22.1, -92.8); g.bezierCurveTo(-20.7, -95.2, -18, -90.4, -16.5, -92.8); g.stroke();
+    g.strokeStyle = w; g.lineWidth = 0.4; g.strokeRect(-9.4, -94.4, 5.2, 3.2); g.fillStyle = w; g.fillRect(-4.2, -93.5, 0.7, 1.4); g.fillRect(-8.9, -93.9, 3, 2.2);
+    T("ESC", -24.4, 42, 2.3, w, "center", "700");
+    g.strokeStyle = w; g.lineWidth = 0.5; g.lineJoin = "round"; g.beginPath(); g.moveTo(-13.1, -41.2); g.lineTo(-11.3, -43); g.lineTo(-9.5, -41.2); g.moveTo(-1.2, -42.8); g.lineTo(0.6, -41); g.lineTo(2.4, -42.8); g.stroke();
+    g.beginPath(); g.moveTo(14.3, -43.2); g.lineTo(14.3, -41.6); g.lineTo(10.9, -41.6); g.moveTo(12.1, -42.8); g.lineTo(10.9, -41.6); g.lineTo(12.1, -40.4); g.stroke();
+    g.beginPath(); g.arc(24.4, -41.8, 1.5, -0.95, Math.PI + 0.95); g.moveTo(24.4, -44); g.lineTo(24.4, -42); g.stroke();
+    T(`ONLINE UPS  ·  ${modelName}`, 1, 36.2, 1.9, "#8f969e", "center", "500");
+    T("SYNDOME", 1, -80.6, 5.6, "#17191c", "center", "900");
+  }, FZ + 3.98);
+  out.leds.push([k.led(I, -19.3, 92.8, LED_GREEN, 1.2, 1.2, FZ + 3.1), "on", 0]);
+}
+
+/* ── อุปกรณ์อื่นที่วางข้างตู้: กล่องตั้งพื้นสีดำ มีช่องระบายด้านล่าง รหัสทรัพย์สินและชื่อเครื่องพิมพ์ด้านบน ── */
+function buildTower(k: Kit, G: THREE.Group, d: SceneDevice, out: Built) {
+  const { W, H, D } = TOWER_SIZE.tower;
+  k.box(W, H, D - 2, k.blackB, 0, 0, -1 - (D - 2) / 2, G);
+  const front = k.rrShape(W, H, 4);
+  for (let r = 0; r < 12; r++) for (let c = 0; c < 14; c++) front.holes.push(k.rrShape(7.4, 2.4, 1, -61 + c * 9.4, -H / 2 + 22 + r * 6));
+  k.extrude(front, 2, k.black, G, -1); k.flat(W - 30, 80, 0.4, k.pit, 0, -H / 2 + 55, -1.6, G);
+  k.print(G, W, H, (g, T) => { T(d.assetId, 0, H / 2 - 40, 9, "#e8ebee", "center", "700"); T(cut(d.name, 26), 0, H / 2 - 54, 5, "#aab0b7", "center", "500"); }, 1.1);
+  out.leds.push([k.led(G, 0, H / 2 - 18, LED_GREEN, 2.2, 2.2, 1.3), "on", 0]);
+}
+
 /** สร้างอุปกรณ์หนึ่งชิ้นลงในกลุ่ม G (กึ่งกลางหน้าเครื่องอยู่ที่จุดกำเนิดของ G) */
 export function buildDevice(k: Kit, G: THREE.Group, d: SceneDevice): Built {
   const out: Built = { leds: [], bays: [] };
@@ -305,6 +357,8 @@ export function buildDevice(k: Kit, G: THREE.Group, d: SceneDevice): Built {
     case "dell-r450": buildR450(k, G, d, out); break;
     case "patch-panel": buildPatchPanel(k, G); k.screws(G, faceHeight(1)); break;
     case "cable-manager": buildCableManager(k, G); k.screws(G, faceHeight(1)); break;
+    case "ups-tower": buildUpsTower(k, G, d, out); break;
+    case "tower": buildTower(k, G, d, out); break;
     case "switch": buildSwitch(k, G, d, out); k.screws(G, faceHeight(d.heightU)); break;
     default: buildBlank(k, G, d, out); k.screws(G, faceHeight(d.heightU));
   }

@@ -9,7 +9,7 @@
  */
 import * as THREE from "three";
 import { MODEL_HEIGHT_U } from "../device-model.pure";
-import { PATCH_PANEL_Y, buildDevice, faceHeight, patchPanelX, type Bay, type LedRole, type SceneDevice, type ScenePortState } from "./devices";
+import { PATCH_PANEL_Y, TOWER_SIZE, buildDevice, faceHeight, patchPanelX, type Bay, type LedRole, type SceneDevice, type ScenePortState } from "./devices";
 import { RJH, RJW, SFH, SFW, createKit, type Led } from "./kit";
 
 export type { SceneDevice, ScenePortState, SceneDisk, PortState } from "./devices";
@@ -23,9 +23,10 @@ export interface RackSceneHandle {
   dispose(): void;
 }
 interface Els { stage: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
-interface Dev extends SceneDevice { y: number; H: number; G: THREE.Group; bays: Bay[]; btn: HTMLButtonElement; portBtns: Map<number, HTMLButtonElement>; bayBtns: Map<number, HTMLButtonElement> }
+/** x, z = ตำแหน่งกึ่งกลางหน้าเครื่องในตู้ (อุปกรณ์ในตู้ = 0, 0 · อุปกรณ์ข้างตู้ตั้งพื้นทางขวา) · W, H = ขนาดหน้าเครื่อง */
+interface Dev extends SceneDevice { x: number; z: number; W: number; y: number; H: number; G: THREE.Group; bays: Bay[]; btn: HTMLButtonElement; portBtns: Map<number, HTMLButtonElement>; bayBtns: Map<number, HTMLButtonElement> }
 
-const U = 44.45, FOV = 18;
+const U = 44.45, FOV = 18, TOWER_X = 420, TOWER_PITCH = 250;
 const ST_LABEL = { up: "ใช้งานอยู่", down: "ว่าง", bad: "เสีย/มีปัญหา" } as const;
 
 export function mountRackScene(els: Els, input: RackSceneInput, events: RackSceneEvents, opts: { reduceMotion: boolean }): RackSceneHandle | null {
@@ -51,7 +52,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   { const fill = new THREE.DirectionalLight(k.lin(0xa9c4ff), 0.32 * Math.PI); fill.position.set(520, 120, 520); scene.add(fill); const rim = new THREE.DirectionalLight(0xffffff, 0.22 * Math.PI); rim.position.set(0, RH / 2 + 400, -80); scene.add(rim); }
   const key = new THREE.DirectionalLight(k.lin(0xfff4e6), 0.95 * Math.PI);
   key.position.set(-190, RH / 2 + 320, 640); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -420, right: 420, top: RH / 2 + 120, bottom: -RH / 2 - 120, near: 50, far: 2400 + RH }); key.shadow.bias = -0.0008; key.shadow.radius = 6;
+  Object.assign(key.shadow.camera, { left: -420, right: 1100, top: RH / 2 + 120, bottom: -RH / 2 - 120, near: 50, far: 2400 + RH }); key.shadow.bias = -0.0008; key.shadow.radius = 6;
   scene.add(key);
 
   const rack = new THREE.Group(); scene.add(rack);
@@ -73,12 +74,15 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   /* ───── อุปกรณ์ ───── */
   const yOfU = (u: number, h: number) => (u - 1 + h / 2 - RACK_U / 2) * U;
   const devs: Dev[] = [], statusLeds: Array<[Led, LedRole, number]> = [];
+  let towers = 0;
   for (const d of input.devices) {
-    const h = MODEL_HEIGHT_U[d.model] ?? d.heightU, G = new THREE.Group(); G.position.y = yOfU(d.startU, h); rack.add(G);
+    const tower = d.beside ? TOWER_SIZE[d.model === "ups-tower" ? "ups-tower" : "tower"] : null;
+    const h = MODEL_HEIGHT_U[d.model] ?? d.heightU, G = new THREE.Group(); rack.add(G);
+    if (tower) G.position.set(TOWER_X + towers++ * TOWER_PITCH, FLOOR_Y + tower.H / 2, 80); else G.position.y = yOfU(d.startU, h);
     const own: SceneDevice = { ...d, heightU: h, ports: d.ports.map((p) => ({ ...p })) }; /* สำเนา — ฉากผูกไฟ LED ไว้กับพอร์ต ห้ามเขียนทับข้อมูลของหน้าจอ */
     const built = buildDevice(k, G, own);
     statusLeds.push(...built.leds);
-    devs.push({ ...own, y: G.position.y, H: faceHeight(h), G, bays: built.bays, btn: document.createElement("button"), portBtns: new Map(), bayBtns: new Map() });
+    devs.push({ ...own, x: G.position.x, z: G.position.z, W: tower?.W ?? 482, y: G.position.y, H: tower?.H ?? faceHeight(h), G, bays: built.bays, btn: document.createElement("button"), portBtns: new Map(), bayBtns: new Map() });
   }
   const byKey = new Map(devs.map((d) => [d.key, d]));
 
@@ -129,7 +133,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   { const m = new THREE.MeshBasicMaterial({ color: k.lin(0x5aa0ff) }); for (const [w, h, x, y] of [[16.4, 0.7, 0, 7.4], [16.4, 0.7, 0, -7.4], [0.7, 15.5, 8.2, 0], [0.7, 15.5, -8.2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), m); b.position.set(x, y, 2.6); hl.add(b); } }
 
   /* ───── ปุ่ม HTML (กดได้ด้วยเมาส์ นิ้ว และคีย์บอร์ด) ───── */
-  const uRange = (d: Dev) => `U${d.startU}${d.heightU > 1 ? `–U${d.startU + d.heightU - 1}` : ""}`;
+  const uRange = (d: Dev) => d.beside ? "ข้างตู้" : `U${d.startU}${d.heightU > 1 ? `–U${d.startU + d.heightU - 1}` : ""}`;
   const mkBtn = (label: string, pressed: boolean | null, onClick: () => void) => {
     const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", label); b.title = label; if (pressed !== null) b.setAttribute("aria-pressed", String(pressed));
     b.addEventListener("click", onClick); overlay.appendChild(b); return b;
@@ -148,7 +152,9 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
     cam.toLook.copy(target); cam.toPos.set(target.x, target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch));
   };
   const refit = (jump: boolean) => {
-    if (!view) fit(new THREE.Vector3(0, 2, 0), 700, RH + 104, 0.1);
+    const right = towers ? TOWER_X + (towers - 1) * TOWER_PITCH + 145 : 350;
+    if (!view) fit(new THREE.Vector3((right - 350) / 2, 2, 0), right + 350, RH + 104, 0.1);
+    else if (view.beside) fit(new THREE.Vector3(view.x, view.y + 2, view.z), view.W + 130, view.H + 30, 0.05);
     else if (bay) fit(new THREE.Vector3(bay.x * 0.35, view.y + 6, 80), 520, view.H + 150, 0.52);
     else fit(new THREE.Vector3(0, view.y + 4, 0), 500, view.H + 96, 0.13);
     if (jump || reduce) { cam.pos.copy(cam.toPos); cam.look.copy(cam.toLook); }
@@ -160,7 +166,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   const layout = () => {
     rack.updateMatrixWorld();
     for (const d of devs) {
-      if (!view) { const [x0, y0] = project(-241, d.y + d.H / 2, 0), [x1, y1] = project(241, d.y - d.H / 2, 0); place(d.btn, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0); } else d.btn.hidden = true;
+      if (!view) { const [x0, y0] = project(d.x - d.W / 2, d.y + d.H / 2, d.z), [x1, y1] = project(d.x + d.W / 2, d.y - d.H / 2, d.z); place(d.btn, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0); } else d.btn.hidden = true;
       const on = view === d;
       for (const p of d.ports) {
         const b = d.portBtns.get(p.n); if (!b) continue;

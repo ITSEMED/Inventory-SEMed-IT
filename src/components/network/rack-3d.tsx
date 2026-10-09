@@ -54,10 +54,12 @@ export function Rack3D({
   // หน้าเครื่องที่มีพอร์ตต้องกว้างพอให้ปุ่มพอร์ตไม่เล็กกว่า 44px (ระยะพอร์ต ~14 มม.) — จอแคบกว่านั้นเลื่อนซ้าย-ขวาในกรอบ
   const zoomed = devices.find((d) => d.key === view) ?? null;
   const tall = zoomed ? (zoomed.model === "synology-rs1221" ? 2 : zoomed.heightU) * 44.45 : totalU * 44.45;
-  const ratio = !zoomed ? Math.min(1.25, Math.max(0.6, 700 / (tall + 104))) : bay != null ? 520 / (tall + 150) : 500 / (tall + 96);
+  // ความกว้างของภาพทั้งตู้รวมอุปกรณ์ที่วางข้างตู้ (ตรงกับ refit ในฉาก)
+  const beside = devices.filter((d) => d.beside).length, wide = beside ? 915 + (beside - 1) * 250 : 700;
+  const ratio = !zoomed ? Math.min(1.6, Math.max(0.6, wide / (tall + 104))) : zoomed.beside ? 1.3 : bay != null ? 520 / (tall + 150) : 500 / (tall + 96);
   return (
     <div className={`nxrk-3dpan${zoomed ? " dev" : ""}`} ref={panRef}>
-      <div className="nxrk-3dstage" ref={stageRef} role="group" aria-label={label} style={{ aspectRatio: String(ratio), minWidth: zoomed ? (zoomed.ports.length ? 1600 : 720) : undefined }}>
+      <div className="nxrk-3dstage" ref={stageRef} role="group" aria-label={label} style={{ aspectRatio: String(ratio), minWidth: zoomed && !zoomed.beside ? (zoomed.ports.length ? 1600 : 720) : undefined }}>
         <canvas key={signature} ref={canvasRef} aria-hidden="true" />
         <div className="nxrk-3dov" ref={overlayRef} />
         {ready === 0 && <p className="nxrk-3dwait">กำลังประกอบตู้…</p>}

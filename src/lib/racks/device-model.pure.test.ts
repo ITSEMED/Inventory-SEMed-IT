@@ -92,6 +92,16 @@ describe("toSceneDevices", () => {
     assert.equal(d.ports.find((p) => p.n === 4)!.st, "bad");
     assert.equal(d.ports.find((p) => p.n === 5)!.st, "down");
   });
+  it("วางข้างตู้ (startU = 0) = ทรงตั้งเสมอ: UPS Syndome มีแบบของตัวเอง นอกนั้นเป็นกล่องตั้งพื้น", () => {
+    const [ups, other, inRack] = toSceneDevices([
+      dev(7, "Syndome HE-3K-IoT", { kind: "เครื่องสำรองไฟ", startU: 0, heightU: 0 }),
+      dev(8, "Ruijie RG-NBS3100-24GSFP-P", { startU: 0, heightU: 0 }),
+      dev(9, "Syndome HE-3K-IoT", { kind: "เครื่องสำรองไฟ", startU: 2, heightU: 2 }),
+    ]);
+    assert.deepEqual([ups.model, ups.beside], ["ups-tower", true]);
+    assert.deepEqual([other.model, other.beside, other.ports.length], ["tower", true, 0]);
+    assert.deepEqual([inRack.model, inRack.beside], ["blank", false]);
+  });
   it("สวิตช์ทั่วไปใช้รูปแบบหน้าเครื่องที่เลือก", () => {
     const d = dev(2, "TP-Link TL-SG1008");
     assert.equal(toSceneDevices([d])[0].ports.length, 24);

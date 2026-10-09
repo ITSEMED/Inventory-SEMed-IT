@@ -201,7 +201,7 @@ function Bay({ rack, onEdit, onDelete }: { rack: RackView; onEdit: () => void; o
       <div className={`nxrk-cab ${led === "idle" ? "" : led}`} style={{ height }} aria-hidden="true">
         <span className="cord" /><span className="vent" /><span className="led" />
         <div className="slots">
-          {rack.devices.map((d) => (
+          {rack.devices.filter((d) => d.startU > 0).map((d) => (
             <i key={d.id} className={deviceFace(d.name, d.kind)}
               style={{ bottom: `${((d.startU - 1) / rack.totalU) * 100}%`, height: `max(6px, calc(${(d.heightU / rack.totalU) * 100}% - 1px))` }} />
           ))}

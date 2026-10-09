@@ -139,6 +139,14 @@ export function countPorts(ports: RackPort[]): Record<PortStatus, number> {
   return c;
 }
 
+/**
+ * อุปกรณ์ที่ "วางข้างตู้" (เช่น UPS ทรงตั้ง) — ผูกกับตู้แต่ไม่ใช้ช่อง U: เก็บเป็น startU = 0 และ heightU = 0 ใน RackDevice (ไม่มีคอลัมน์แยก)
+ * ไม่เข้าผังหน้าตู้ ไม่นับ U ที่ใช้ และย้ายตำแหน่ง U ไม่ได้ (เอาออกแล้วเพิ่มใหม่)
+ */
+export const isBeside = (d: { startU: number }): boolean => d.startU === 0;
+/** ข้อความตำแหน่งของอุปกรณ์ในตู้ */
+export const uRangeLabel = (d: { startU: number; heightU: number }): string => (isBeside(d) ? "ข้างตู้" : `U${d.startU}${d.heightU > 1 ? `–U${d.startU + d.heightU - 1}` : ""}`);
+
 export function usedU(devices: Array<{ heightU: number }>): number {
   return devices.reduce((n, d) => n + d.heightU, 0);
 }
