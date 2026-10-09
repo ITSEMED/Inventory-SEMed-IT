@@ -160,6 +160,10 @@
 .nxset-irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
 .nxset-irow:first-child { border-top: 0; }
 .nxset-irow .nxset-ra { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+/* แท็บตำแหน่งงาน: แถวกดกางรายชื่อคน (รูปแบบเดียวกับแท็บแผนก) */
+.nxset-prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 6px 0; }
+.nxset-prow small { display: block; font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 640px) { .nxset-prow { grid-template-columns: minmax(0, 1fr); } .nxset-prow .nxset-ra { justify-content: flex-start; padding-left: 28px; } }
 .nxset-fld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .nasx .nxset-in, .nxset-in { height: 44px; width: min(100%, 300px); padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
 .nasx .nxset-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }

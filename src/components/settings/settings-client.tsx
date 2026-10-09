@@ -19,7 +19,7 @@ import { cn, employeeDisplayName } from "@/lib/utils";
 import { PeopleDirectory, personMatches, type Person } from "./people-directory";
 import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
-import { PositionTab, type PositionRow } from "./position-tab";
+import { PositionTab, type PositionMember, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
@@ -511,6 +511,21 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
   const positionNames = positions.map((p) => p.name);
   const userPeople = useMemo(() => users.map(userToPerson), [users]);
   const empPeople = useMemo(() => employees.map(empToPerson), [employees]);
+  // คนที่ใช้แต่ละตำแหน่ง (ใช้กางรายชื่อในแท็บตำแหน่งงาน) — ผู้ใช้งานที่ผูกกับพนักงานที่ใช้ตำแหน่งเดียวกันอยู่แล้วไม่นับซ้ำ
+  const positionMembers = useMemo<PositionMember[]>(() => {
+    const out: PositionMember[] = [];
+    for (const e of employees) {
+      if (e.jobTitle) out.push({ id: `e${e.id}`, title: e.jobTitle, name: employeeDisplayName(e.name, e.nickname), sub: e.departmentName, kind: "employee", isActive: e.isActive });
+    }
+    const empByCode = new Map(employees.filter((e) => e.code).map((e) => [e.code!, e]));
+    for (const u of users) {
+      if (!u.jobTitle) continue;
+      const linked = u.employeeCode ? empByCode.get(u.employeeCode) : undefined;
+      if (linked && linked.jobTitle === u.jobTitle) continue;
+      out.push({ id: `u${u.id}`, title: u.jobTitle, name: [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email, sub: u.email, kind: "user", isActive: u.isActive });
+    }
+    return out;
+  }, [employees, users]);
 
   const tabs: { k: string; l: string; n?: number; sep?: boolean }[] = [
     { k: "users", l: "ผู้ใช้งาน", n: users.length },
@@ -582,7 +597,7 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
                     toolbarExtra={<Link className="nxr-btn" href="/settings/employees/dashboard"><LayoutDashboard aria-hidden="true" />ภาพรวมตามแผนก</Link>} />
                 )}
                 {tab === "dept" && <DepartmentsTab items={departments} employees={employees} onOpenEmployees={openEmployeesOf} />}
-                {tab === "position" && <PositionTab positions={positions} />}
+                {tab === "position" && <PositionTab positions={positions} members={positionMembers} />}
                 {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
                 {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
                 {tab === "system" && isAdmin && <SystemTab />}

@@ -1,27 +1,34 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Merge, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Merge, Search, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { cn } from "@/lib/utils";
 import { createPosition, renamePosition, deletePosition, mergePosition } from "@/lib/actions/position";
 
 export type PositionRow = { id: number; name: string; usageCount: number };
+/** คนที่ใช้ตำแหน่งนี้อยู่ — พนักงาน หรือผู้ใช้งานที่ไม่ได้ผูกกับพนักงานที่ใช้ตำแหน่งเดียวกัน (ไม่นับซ้ำคนเดียวกัน) */
+export type PositionMember = { id: string; title: string; name: string; sub: string | null; kind: "employee" | "user"; isActive: boolean };
 
 const PAGE_SIZE = 25;
 
-/** จัดการรายการตำแหน่งงาน (master list) — จำกัดตัวเลือกใน dropdown ตำแหน่งของฟอร์มพนักงาน/ผู้ใช้ · ธีม nx (nxset-) วาดใต้ .nasx ของหน้าตั้งค่า */
-export function PositionTab({ positions }: { positions: PositionRow[] }) {
+/**
+ * จัดการรายการตำแหน่งงาน (master list) — จำกัดตัวเลือกใน dropdown ตำแหน่งของฟอร์มพนักงาน/ผู้ใช้ · ธีม nx (nxset-) วาดใต้ .nasx ของหน้าตั้งค่า
+ * กดชื่อตำแหน่งเพื่อกางรายชื่อคนที่ใช้ตำแหน่งนั้น (รูปแบบเดียวกับแท็บแผนก) · จำนวนคนนับจากรายชื่อที่กางได้ ให้ตรงกันเสมอ
+ */
+export function PositionTab({ positions, members }: { positions: PositionRow[]; members: PositionMember[] }) {
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [sort, setSort] = useState<"name" | "usage">("name");
   const [page, setPage] = useState(0);
+  const [openId, setOpenId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<PositionRow | null>(null);
@@ -30,10 +37,22 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
   const [toId, setToId] = useState("");
   const { confirm, dialog: confirmDialog } = useConfirm();
 
+  const byTitle = useMemo(() => {
+    const map = new Map<string, PositionMember[]>();
+    for (const m of members) {
+      const list = map.get(m.title) ?? [];
+      list.push(m);
+      map.set(m.title, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, "th"));
+    return map;
+  }, [members]);
+  const usage = (p: PositionRow) => byTitle.get(p.name)?.length ?? 0;
+
   const filtered = positions
     .filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
-    .filter((p) => !unusedOnly || p.usageCount === 0)
-    .sort((a, b) => (sort === "usage" ? b.usageCount - a.usageCount : 0) || a.name.localeCompare(b.name, "th"));
+    .filter((p) => !unusedOnly || usage(p) === 0)
+    .sort((a, b) => (sort === "usage" ? usage(b) - usage(a) : 0) || a.name.localeCompare(b.name, "th"));
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
   const shown = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
@@ -70,7 +89,7 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
         <div className="nxset-sum" role="group" aria-label="กรองตำแหน่งงาน">
           <button type="button" className="nxset-chip" aria-pressed={!unusedOnly} onClick={() => { setUnusedOnly(false); setPage(0); }}><b>{positions.length}</b>ทั้งหมด</button>
           <button type="button" className="nxset-chip" aria-pressed={unusedOnly} onClick={() => { setUnusedOnly((v) => !v); setPage(0); }}>
-            <b>{positions.filter((p) => p.usageCount === 0).length}</b>ยังไม่มีใครใช้
+            <b>{positions.filter((p) => usage(p) === 0).length}</b>ยังไม่มีใครใช้
           </button>
         </div>
         <div className="nxset-acts">
@@ -87,23 +106,47 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
           <option value="usage">เรียง: คนใช้มากสุด</option>
         </select>
       </div>
-      <p className="nxset-note">ฟอร์มพนักงานและผู้ใช้เลือกตำแหน่งได้เฉพาะรายการในหน้านี้ · ตำแหน่งที่สะกดต่างกันให้ใช้ “รวม”</p>
+      <p className="nxset-note">กดชื่อตำแหน่งเพื่อดูว่าใครอยู่ในตำแหน่งนี้ · ฟอร์มพนักงานและผู้ใช้เลือกตำแหน่งได้เฉพาะรายการในหน้านี้ · ตำแหน่งที่สะกดต่างกันให้ใช้ “รวม”</p>
 
       {shown.length > 0 ? (
         <section className="nx-card nx-still nxset-list">
-          {shown.map((p) => (
-            <div key={p.id} className="nxset-irow">
-              <div className="nxset-who">
-                <b>{p.name}</b>
-                <small>{p.usageCount > 0 ? `ใช้อยู่ ${p.usageCount} คน` : "ยังไม่มีใครใช้"}</small>
+          {shown.map((p) => {
+            const list = byTitle.get(p.name) ?? [];
+            const isOpen = openId === p.id;
+            return (
+              <div key={p.id} className="nxset-dwrap">
+                <div className="nxset-prow">
+                  <button type="button" className="nxset-dbt" aria-expanded={isOpen} aria-controls={`pos-members-${p.id}`} onClick={() => setOpenId(isOpen ? null : p.id)}>
+                    <ChevronRight aria-hidden="true" />
+                    <span><b>{p.name}</b><small>{list.length > 0 ? `ใช้อยู่ ${list.length} คน` : "ยังไม่มีใครใช้"}</small></span>
+                  </button>
+                  <div className="nxset-ra">
+                    <button type="button" className="nxset-ic" aria-label={`แก้ไข ${p.name}`} title="แก้ไข" onClick={() => openEdit(p)}><Pencil aria-hidden="true" /></button>
+                    <button type="button" className="nxset-ic" aria-label={`รวม ${p.name} เข้ากับตำแหน่งอื่น`} title="รวมเข้ากับตำแหน่งอื่น" onClick={() => { setFrom(p); setToId(""); }}><Merge aria-hidden="true" /></button>
+                    <button type="button" className="nxset-ic dng" aria-label={`ลบ ${p.name}`} title="ลบ" onClick={() => setDel(p)}><Trash2 aria-hidden="true" /></button>
+                  </div>
+                </div>
+                {isOpen && (
+                  <div className="nxset-dem" id={`pos-members-${p.id}`}>
+                    <div className="nxset-demh"><span>คนที่อยู่ในตำแหน่ง {p.name} · {list.length} คน</span></div>
+                    {list.length > 0 ? (
+                      <ul>
+                        {list.map((m) => (
+                          <li key={m.id} className={cn(!m.isActive && "off")}>
+                            <i aria-hidden="true">{m.name.trim().charAt(0)}</i>
+                            <b>{m.name}</b>
+                            <small>{[m.kind === "user" ? "ผู้ใช้งาน" : "พนักงาน", m.sub, m.isActive ? null : "ปิดใช้งาน"].filter(Boolean).join(" · ")}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="nxset-empty" style={{ padding: "8px 0" }}>ยังไม่มีใครอยู่ในตำแหน่งนี้</p>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="nxset-ra">
-                <button type="button" className="nxset-ic" aria-label={`แก้ไข ${p.name}`} title="แก้ไข" onClick={() => openEdit(p)}><Pencil aria-hidden="true" /></button>
-                <button type="button" className="nxset-ic" aria-label={`รวม ${p.name} เข้ากับตำแหน่งอื่น`} title="รวมเข้ากับตำแหน่งอื่น" onClick={() => { setFrom(p); setToId(""); }}><Merge aria-hidden="true" /></button>
-                <button type="button" className="nxset-ic dng" aria-label={`ลบ ${p.name}`} title="ลบ" onClick={() => setDel(p)}><Trash2 aria-hidden="true" /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       ) : (
         <section className="nx-card nx-still"><p className="nxset-empty">ไม่พบตำแหน่งที่ตรงกับคำค้น<br />ลองแก้คำค้น หรือกด “ทั้งหมด” เพื่อล้างตัวกรอง</p></section>
@@ -141,13 +184,13 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
         <DialogContent>
           <DialogHeader><DialogTitle>ลบตำแหน่ง &quot;{del?.name}&quot;?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
-            {del && del.usageCount > 0
-              ? `ตำแหน่งนี้มี ${del.usageCount} คนใช้อยู่ — ต้องรวมเข้ากับตำแหน่งอื่นก่อนจึงจะลบได้`
+            {del && usage(del) > 0
+              ? `ตำแหน่งนี้มี ${usage(del)} คนใช้อยู่ — ต้องรวมเข้ากับตำแหน่งอื่นก่อนจึงจะลบได้`
               : "การลบนี้ย้อนกลับไม่ได้"}
           </p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDel(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" disabled={pending || (del?.usageCount ?? 0) > 0} onClick={() => start(async () => {
+            <Button variant="destructive" disabled={pending || (del ? usage(del) : 0) > 0} onClick={() => start(async () => {
               const r = await deletePosition(del!.id);
               if (r.ok) { toast.success("ลบแล้ว"); setDel(null); } else toast.error(r.error ?? "ผิดพลาด");
             })}>ยืนยันลบ</Button>
