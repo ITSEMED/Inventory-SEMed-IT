@@ -1,0 +1,699 @@
+<title>Rack สด 3 มิติ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ E "ตู้จริง + ข้อมูลสด" — /network/racks/[rackId] · ตามแอปตัวอย่างที่ผู้ใช้ส่ง (2569-10-09)
+   มุมมองทั้งตู้: ตู้ 12U มองจากด้านหน้าเฉียงลงเล็กน้อย เห็นฝาบนของเครื่อง · ทุกเครื่องวาดด้วย three.js จากผังของรุ่น (ไม่มีรูปถ่าย ไม่มีไฟล์โมเดล)
+     ขวา: รายการอุปกรณ์ในตู้ + สถานะ → กดเครื่อง (ในภาพหรือในรายการ) เพื่อซูมเข้าเครื่องนั้น
+   มุมมองเครื่อง: ซูมหน้าเครื่อง กดพอร์ตได้ทุกช่อง (ปุ่ม HTML ≥44px ทับตำแหน่งที่ฉายจากฉาก) → แผ่นข้อมูลของพอร์ต: สถานะ ความเร็ว ดาวน์โหลด/อัปโหลด ต่อกับอะไร + Wall Jack ห้อง VLAN
+     FortiGate มีแถบสุขภาพเครื่อง (CPU หน่วยความจำ Session พอร์ตที่ติด) · ทุกตัวเลขในหน้านี้เป็นตัวอย่าง — ของจริงมาจากตัวเก็บข้อมูลในวง LAN (ขั้นที่ 2)
+   ไฟ: Link ติดนิ่ง · Act กะพริบตามอัตรารับส่งของพอร์ต (ตัวอย่าง) · พอร์ต Down ไฟดับ · พอร์ตเสียกะพริบส้ม · ลดการเคลื่อนไหว = ไฟนิ่ง ไม่เอียง ไม่เลื่อนกล้อง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*
+ * ธีมดาร์กมินิมอล (nx) — ส่วนกลางที่ทุกหน้าในธีมนี้ใช้ร่วมกัน (ADR 0025 · DESIGN.md §15)
+ * .nasx = รากของธีม (ชื่อมาจากหน้าแรกที่ใช้คือ /network/nas — คงชื่อไว้ ไม่เปลี่ยน) · ทุก class ขึ้นต้น nx-
+ * ตามโหมดสว่าง/มืดของแอป (.dark บน html) · สีสดมีไว้บอกสถานะเท่านั้น
+ * ไฟล์นี้มีเฉพาะ token + ชิ้นส่วนพื้นฐาน — ของเฉพาะหน้าอยู่ในไฟล์ของหน้านั้น
+ *   (components/storage/nas-dark.css, components/dashboard/nx-dashboard.css) และต้อง import ไฟล์นี้ก่อนเสมอ
+ * กับดัก: reset ปุ่มต้องเป็น :where(button) (specificity ต่ำ) · SVG ห้ามใส่ var() ใน presentation attribute ให้ใช้ style
+ */
+.nasx, .nxs {
+  /* โทนสว่าง (ค่าเริ่มต้น) ตามโหมดสว่างของแอป · ตัวเครื่อง NAS ยังเป็นไทเทเนียมเข้มทั้งสองโหมดเพราะเป็นภาพของ "ของจริง" */
+  color-scheme: light;
+  --nx-w: 15 20 30; /* สีฐานของการวางทับ: ดำเย็นในโหมดสว่าง / ขาวในโหมดมืด */
+  --nx-bg: #f3f5f8;
+  --nx-surface: #ffffff;
+  --nx-line: rgb(var(--nx-w) / 0.12);
+  --nx-line-hi: rgb(var(--nx-w) / 0.24);
+  --nx-text: #0f1419;
+  --nx-soft: #394352;
+  --nx-muted: #566070;
+  --nx-ok: #096848;
+  --nx-warn: #914d00;
+  --nx-crit: #b32d2d;
+  --nx-info: #1d5fd0;
+  --nx-inv: #151a22;
+  --nx-inv-text: #ffffff;
+  --nx-num-a: #0b0f16;
+  --nx-num-b: #657083;
+  --nx-num-watch-a: #6b3a00;
+  --nx-num-low-a: #7f1d1d;
+  --nx-fill-a: #9aa5b5;
+  --nx-fill-b: #1b2330;
+  --nx-card-a: #ffffff;
+  --nx-card-b: #f7f9fc;
+  --nx-card-edge: rgb(var(--nx-w) / 0.9);
+  --nx-halo: rgba(60, 100, 170, 0.12);
+  /* สีบนตัวเครื่อง (ไม่เปลี่ยนตามโหมด) */
+  --nx-d-text: #f4f5f7;
+  --nx-d-muted: #8a8f99;
+  --nx-d-ok: #34d399;
+  --nx-d-warn: #ffb340;
+  --nx-d-crit: #ff5d55;
+  --nx-d-info: #9ec1ff;
+  --nx-tone: var(--nx-ok);
+  --nx-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* ชั้นความสูงของพื้นผิว (แสง/เงา) — โหมดสว่างใช้เงาจริง โหมดมืดใช้เส้นแสงด้านบน + เงาดำ */
+  --nx-sh-c: 15 20 30;
+  --nx-sh-1: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  --nx-sh-2: 0 2px 4px rgb(15 20 30 / 0.07), 0 18px 40px -16px rgb(15 20 30 / 0.28);
+  --nx-sh-pop: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38);
+  --nx-sh-btn: 0 1px 2px rgb(15 20 30 / 0.10);
+  --nx-spot: rgb(40 90 200 / 0.05);
+  --nx-spot-edge: rgb(40 90 200 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.9);
+}
+.nasx {
+  /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
+  position: relative;
+  color: var(--nx-text);
+  padding: 16px clamp(0px, 2vw, 24px) 32px;
+  line-height: 1.6;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
+  font-size: 15px;
+}
+.dark .nasx, .dark .nxs {
+  color-scheme: dark;
+  --nx-w: 255 255 255;
+  --nx-bg: #060709;
+  --nx-surface: #0e0f12;
+  --nx-text: #f4f5f7;
+  --nx-soft: #b9bec8;
+  --nx-muted: #8a8f99;
+  --nx-ok: #34d399;
+  --nx-warn: #ffb340;
+  --nx-crit: #ff5d55;
+  --nx-info: #9ec1ff;
+  --nx-inv: #f4f5f7;
+  --nx-inv-text: #0a0a0a;
+  --nx-num-a: #ffffff;
+  --nx-num-b: #8a90a0;
+  --nx-num-watch-a: #fff3d6;
+  --nx-num-low-a: #ffe1de;
+  --nx-fill-a: #5d6370;
+  --nx-fill-b: #e9ecf2;
+  --nx-card-a: rgb(var(--nx-w) / 0.045);
+  --nx-card-b: rgb(var(--nx-w) / 0.012);
+  --nx-card-edge: rgb(var(--nx-w) / 0.06);
+  --nx-halo: rgba(150, 170, 210, 0.13);
+  --nx-sh-c: 0 0 0;
+  --nx-sh-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --nx-sh-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 22px 46px -18px rgb(0 0 0 / 0.95);
+  --nx-sh-pop: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --nx-sh-btn: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --nx-spot: rgb(255 255 255 / 0.055);
+  --nx-spot-edge: rgb(255 255 255 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.16);
+}
+.nasx * { box-sizing: border-box; }
+.nasx :where(h2, p, ul) { margin: 0; padding: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
+.nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1560px; margin-inline: auto; }
+
+.nx-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nx-name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.nx-meta { color: var(--nx-muted); font-size: 13px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; font-weight: 500; }
+.nx-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-tone); box-shadow: 0 0 10px var(--nx-tone); animation: nx-breathe 2.6s ease-in-out infinite; }
+
+.nx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.nx-k { color: var(--nx-muted); font-size: 14px; letter-spacing: 0.08em; }
+.nx-num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.nx-num b { font-weight: 200; font-size: clamp(88px, 20vw, 200px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nx-num.watch b { background-image: linear-gradient(180deg, var(--nx-num-watch-a) 20%, var(--nx-warn) 100%); }
+.nx-num.low b { background-image: linear-gradient(180deg, var(--nx-num-low-a) 20%, var(--nx-crit) 100%); }
+.nx-num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--nx-muted); }
+.nx-sub { color: var(--nx-soft); font-size: clamp(15px, 2.2vw, 18px); }
+.nx-sub b { font-weight: 500; color: var(--nx-text); }
+.nx-gap { color: var(--nx-muted); font-size: 14px; min-height: 22px; }
+
+.nx-banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--nx-surface)); font-weight: 500; }
+.nx-banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+
+.nx-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+.nx-seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); transition: background 0.2s, color 0.2s; }
+.nx-seg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nx-chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); transition: background 0.2s; }
+.nx-chip:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nx-chip:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+
+.nx-cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .nx-cards { grid-template-columns: minmax(0, 1fr); } }
+.nx-card { position: relative; isolation: isolate; min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); transition: box-shadow .3s; }
+@media (max-width: 560px) { .nx-card { padding: 20px; } }
+.nx-card h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nx-big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.nx-big small { font-size: 0.34em; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 10px; }
+.nx-note { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nx-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.nx-cgrid { stroke: rgb(var(--nx-w) / 0.06); stroke-width: 1; fill: none; }
+.nx-ax { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nx-crosst { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nx-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--nx-muted); font-size: 13px; }
+.nx-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nx-lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.nx-dp { background: var(--nx-inv); }
+.nx-dd { background: rgb(var(--nx-w) / 0.16); }
+.nx-dx { border: 1px dashed var(--nx-crit); }
+
+.nx-list { list-style: none; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nx-list h2 { padding: 22px 24px 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nx-row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nx-row:hover, .nx-row.hl { background: rgb(var(--nx-w) / 0.045); }
+.nx-rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nx-rm { flex: 1; min-width: 0; }
+.nx-rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nx-rm span { color: var(--nx-muted); font-size: 13px; }
+.nx-rt { flex: none; text-align: right; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); min-width: 52px; }
+.nx-rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--nx-ok)); }
+.nx-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.nx-rs.warn { --c: var(--nx-warn); }
+.nx-rs.crit { --c: var(--nx-crit); }
+@media (max-width: 560px) {
+  .nx-row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; }
+  .nx-rt { margin-left: auto; }
+  .nx-rs { min-width: 0; }
+  .nx-rm { flex-basis: calc(100% - 50px); }
+}
+.nx-foot { text-align: center; color: var(--nx-muted); font-size: 13px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.nx-rv { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(18px); } }
+/* ── เข้าหน้า (อัตโนมัติทุกหน้าในธีม) ──
+   ส่วนที่เป็นลูกโดยตรงของกล่องหน้า (.nx-wrap หรือกล่องที่ใส่ .nx-enter) ลอยขึ้นไล่ลำดับจากบนลงล่าง
+   การ์ดใบที่ 2 เป็นต้นไปในแถวเดียวกันเหลื่อมตามอีกเล็กน้อย · กำหนดลำดับเองได้ด้วย --i · ไม่เอาใส่ .nx-still
+   ใช้ :where() ให้ specificity ต่ำ — ไฟล์ของหน้าทับได้ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว (กฎด้านล่าง) */
+.nasx :where(.nx-wrap, .nx-enter) > :where(:not(.nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(2)) { --nx-row: 1; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(3)) { --nx-row: 2; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(4)) { --nx-row: 3; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(5)) { --nx-row: 4; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(6)) { --nx-row: 5; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(n + 7)) { --nx-row: 6; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 2):not(.nx-rv, .nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--nx-row, 0) * 110ms + 90ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 3):not(.nx-rv, .nx-still)) { animation-delay: calc(var(--nx-row, 0) * 110ms + 180ms); }
+@keyframes nx-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes nx-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .nasx *, .nasx *::before, .nasx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ตัวเลขพระเอกเต้นเบา ๆ เมื่อค่าเข้าเขตเตือน */
+.nx-pulse .nx-num b { animation: nx-pulse 2.4s ease-in-out infinite; }
+@keyframes nx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nx-pulse .nx-num b { animation: none !important; } }
+/* โครงร่างตอนกำลังโหลด (loading.tsx ของหน้าในธีมนี้) — แสงกวาดสีกลาง ไม่ใช้สี accent ของธีม Nexus */
+.nx-sk { display: block; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nx-sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--nx-w) / 0.07), transparent); animation: nx-sweep 1.6s ease-in-out infinite; }
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* ── แสงบนการ์ด: สปอตไลต์ตามเมาส์ (ขอบสว่างเฉพาะช่วงใกล้เคอร์เซอร์ + แสงจางในเนื้อการ์ด) ──
+   --mx/--my ตั้งโดย <NxFx /> (components/nx/nx-fx.tsx) · ไม่มีเมาส์/ลดการเคลื่อนไหว = ไม่ทำงาน */
+.nx-card::before, .nx-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nx-card::before { padding: 1px; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot-edge), transparent 62%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 2; }
+.nx-card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot), transparent 65%); z-index: 0; }
+@media (hover: hover) { .nx-card:hover::before, .nx-card:hover::after { opacity: 1; } .nx-card:hover { box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-2); } }
+@media (prefers-reduced-motion: reduce) { .nx-card::before, .nx-card::after { display: none; } }
+/* ปุ่ม/แคปซูลของธีม: นูนเล็กน้อย กดแล้วจม */
+.nx-chip, .nx-pill { box-shadow: var(--nx-sh-btn); }
+.nx-chip { transition: background .2s, transform .12s, box-shadow .2s; }
+.nx-chip:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+
+/* ── เมนูแบบเลื่อนลงของตัวควบคุมกลาง (ui/select, ui/dropdown-menu) เมื่ออยู่ในหน้าธีม nx ──
+   เมนูถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) และกำหนดสีเองในกฎนี้
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) */
+body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #ffffff; --nxp-line: rgb(15 20 30 / 0.14); --nxp-text: #0f1419; --nxp-muted: #566070; --nxp-hi: rgb(15 20 30 / 0.07);
+  background: var(--nxp-bg) !important; border: 1px solid var(--nxp-line) !important; border-radius: 18px !important; padding: 6px !important;
+  color: var(--nxp-text); backdrop-filter: none !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+}
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #15171b; --nxp-line: rgb(255 255 255 / 0.13); --nxp-text: #f4f5f7; --nxp-muted: #8a8f99; --nxp-hi: rgb(255 255 255 / 0.09);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) {
+  min-height: 38px; border-radius: 12px; font-size: 14px; color: var(--nxp-text);
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
+  background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
+}
+/* รายการที่ย้อนไม่ได้ในเมนู (className="text-destructive") — กฎสีข้างบนทับคลาสนี้ จึงต้องตั้งสีแดงของธีม nx ให้เอง ทั้งตอนปกติและตอนชี้ */
+body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #b32d2d !important; }
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #ff5d55 !important; }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
+@media (max-width: 860px) {
+  body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
+}
+
+/* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
+   ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน
+   วิธี: ตั้งค่า token ของธีมเดิม (--primary, --svc, --ring, --card, --border …) ใหม่เป็นสีกลางเฉพาะในกล่องนี้
+   ตัวควบคุมกลางข้างใน (Field, Input, Select, DatePicker, ปุ่ม) จึงเปลี่ยนตามเองโดยไม่ต้องแก้ทีละตัว
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) · แบบ: docs/mockups/design-nx-minimal.html */
+body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --svc: var(--primary); --svc-soft: var(--primary); --svc-ink: var(--primary-foreground);
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+  --nxp-line: rgb(15 20 30 / 0.16); --nxp-sh: 0 4px 10px rgb(15 20 30 / 0.10), 0 34px 70px -20px rgb(15 20 30 / 0.42);
+  background: linear-gradient(180deg, #ffffff, #f7f9fc) !important; backdrop-filter: none !important;
+  border: 1px solid var(--nxp-line) !important; box-shadow: var(--nxp-sh) !important;
+  color: hsl(var(--foreground));
+}
+.dark body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+  --nxp-line: rgb(255 255 255 / 0.16); --nxp-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 40px 90px -24px rgb(0 0 0 / 1);
+  background: linear-gradient(180deg, #17191d, #101114) !important;
+}
+body:has(.nasx) .dialog-content:not([class*="inset-y-0"]) { border-radius: 26px !important; padding: 26px; gap: 18px; }
+body:has(.nasx) .dialog-content::before { display: none; }
+body:has(.nasx) .dialog-content h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+body:has(.nasx) .dialog-content :is(.text-xs, .text-2xs) { font-size: 13px; }
+body:has(.nasx) .dialog-content :is(input, textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border-radius: 14px; }
+body:has(.nasx) .dialog-content :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"], button[aria-haspopup="dialog"]) { min-height: 44px; }
+body:has(.nasx) .dialog-overlay { background: rgb(15 20 30 / 0.38); backdrop-filter: blur(6px); }
+.dark body:has(.nasx) .dialog-overlay { background: rgb(0 0 0 / 0.6); }
+/* หน้าที่ส่งตัวแปรฟอนต์ของธีมมากับหน้าต่าง (className={nxFontVars}) ได้ฟอนต์เดียวกับหน้า */
+body:has(.nasx) .dialog-content.nx-dlg { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
+
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+.r3 { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.r3 .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.r3-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.r3-top .t { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.r3-top .t b { font-size: clamp(20px, 4.4cqw, 28px); font-weight: 300; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.r3-top .t span { font-size: 14px; color: var(--nx-soft); }
+.r3-sync { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.r3-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 8px var(--nx-ok); }
+.r3-dot.down { background: var(--nx-crit); box-shadow: none; } .r3-dot.idle { background: var(--nx-muted); box-shadow: none; } .r3-dot.warn { background: var(--nx-warn); box-shadow: 0 0 8px var(--nx-warn); }
+.r3-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 900px) { .r3-lay.rackv { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 24px; } }
+.r3-pan { overflow-x: auto; border-radius: 18px; border: 1px solid var(--nx-line); background: radial-gradient(120% 70% at 50% 0%, #15171c, #050607 70%); box-shadow: var(--nx-sh-1); scrollbar-width: thin; }
+.r3-stage { position: relative; width: 100%; aspect-ratio: 560 / 660; }
+.r3-lay.devv .r3-stage { min-width: 1520px; aspect-ratio: var(--ar, 500 / 170); }
+.r3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.r3-ov { position: absolute; inset: 0; }
+.nasx .r3-ov button { position: absolute; border-radius: 6px; border: 2px solid transparent; }
+.nasx .r3-ov button:hover { border-color: rgb(120 170 255 / .6); background: rgb(120 170 255 / .08); }
+.nasx .r3-ov button[aria-pressed="true"] { border-color: #5aa0ff; box-shadow: 0 0 0 2px rgb(90 160 255 / .35), 0 0 18px rgb(90 160 255 / .5); }
+.nasx .r3-ov button:focus-visible { outline: 2px solid #9ec1ff; outline-offset: 2px; }
+.r3-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: #c8ced6; font-size: 14.5px; text-align: center; }
+.r3-side { display: grid; gap: 12px; min-width: 0; }
+.nasx .r3-side h2, .nasx .r3-h { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.r3-h span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.r3-list { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nasx .r3-list button { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background .15s; }
+.nasx .r3-list button:first-child { border-top: 0; }
+.nasx .r3-list button:hover { background: rgb(var(--nx-w) / .05); }
+.r3-list .u { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); letter-spacing: -0.03em; }
+.r3-list .n { min-width: 0; display: grid; }
+.r3-list .n b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r3-list .n small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r3-list .s { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.r3-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.r3-stats div { display: grid; gap: 2px; padding: 14px 18px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.r3-stats div:first-child { border-left: 0; }
+.r3-stats dt { font-size: 13px; color: var(--nx-muted); }
+.r3-stats dd { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.r3-stats dd small { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); margin-left: 6px; letter-spacing: 0; }
+.r3-bar { height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.r3-bar i { display: block; height: 100%; background: var(--nx-fill-b); }
+.r3-sheet { display: grid; gap: 12px; min-height: 76px; padding: 16px 18px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); align-content: center; }
+.r3-sheet .hint { color: var(--nx-muted); font-size: 14px; }
+.r3-sheet .hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.r3-sheet .hd .p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; min-width: 0; }
+.r3-sheet .hd small { font-size: 13px; letter-spacing: 0.06em; color: var(--nx-muted); flex-basis: 100%; }
+.r3-sheet .hd b { font-family: var(--nx-mono); font-size: 24px; font-weight: 400; letter-spacing: -0.02em; }
+.r3-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; font-weight: 500; }
+.r3-pill.up { color: var(--nx-ok); } .r3-pill.down { color: var(--nx-crit); } .r3-pill.bad { color: var(--nx-warn); }
+.r3-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 0; }
+.r3-tiles div { min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.r3-tiles div.wide { grid-column: 1 / -1; }
+.r3-tiles dt { font-size: 13px; color: var(--nx-muted); }
+.r3-tiles dd { margin: 2px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.r3-tiles dd.na { color: var(--nx-muted); }
+.r3-tiles dd.up { color: var(--nx-ok); font-weight: 500; } .r3-tiles dd.down { color: var(--nx-crit); font-weight: 500; }
+.nasx .r3 .r3-x { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 18px; color: var(--nx-soft); }
+.nasx .r3 .r3-x:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.r3-note { font-size: 13.5px; color: var(--nx-muted); line-height: 1.7; }
+</style>
+
+<div class="mk-bar">
+  <p><b>แบบ E “ตู้จริง + ข้อมูลสด”</b> — ทุกเครื่องวาดด้วย three.js (ไม่ใช้รูปถ่าย) · ข้อมูลและตัวเลขทั้งหมดเป็นตัวอย่าง ของจริงจะมาจากตัวเก็บข้อมูลในวง LAN · กดเครื่องเพื่อซูม แล้วกดพอร์ต · ปุ่มทางขวาไม่อยู่ในหน้าจริง</p>
+  <div class="mk-ctl">
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    <div class="nx-seg" role="group" aria-label="สาย"><button type="button" id="c-on" aria-pressed="true">แสดงสาย</button><button type="button" id="c-off" aria-pressed="false">ซ่อนสาย</button></div>
+  </div>
+</div>
+
+<div class="nasx mk-wrap" id="frame">
+  <div class="r3">
+    <div class="r3-top">
+      <button type="button" class="nx-chip" id="back" hidden>‹ ทั้งตู้</button>
+      <div class="t"><b id="t-name">Rack ห้อง Server ชั้น 3 (ตัวอย่าง)</b><span id="t-sub">อาคาร 115 · 12U · อุปกรณ์ 7 ชิ้น</span></div>
+      <span class="r3-sync"><i class="r3-dot"></i>ตัวเก็บข้อมูลติดต่อล่าสุด <b id="sync" style="font-weight:500;color:var(--nx-text)"></b></span>
+    </div>
+    <div class="r3-lay rackv" id="lay">
+      <div class="r3-pan" id="pan">
+        <div class="r3-stage" id="stage">
+          <canvas id="cv" aria-hidden="true"></canvas>
+          <div class="r3-ov" id="ov" role="group" aria-label="อุปกรณ์และพอร์ตในตู้"></div>
+          <div class="r3-fail" id="fail" hidden>เบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงภาพ 3 มิติไม่ได้ — หน้าจริงจะกลับไปใช้ผังหน้าเครื่องแบบ 2 มิติเอง</div>
+        </div>
+      </div>
+      <div class="r3-side" id="side"></div>
+    </div>
+    <p class="r3-note">หน้าตานี้มาจากแอปตัวอย่างที่ส่งมา: ตู้มองเห็นฝาบนของเครื่อง กดพอร์ตแล้วได้แผ่นข้อมูล สถานะ / ความเร็ว / ดาวน์โหลด / อัปโหลด / ต่อกับอะไร · ต่างกันที่เครื่องในหน้านี้วาดขึ้นจากผังของรุ่น ไม่ใช่รูปถ่าย จึงไม่ติดลิขสิทธิ์รูป และไฟบนเครื่องผูกกับข้อมูลได้ทุกดวง · ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง ชื่อพอร์ตอ่านจากแผ่นข้อมูลเมื่อกด</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const CABLE = { access: 0x2f7fe6, uplink: 0xf2b705, trunk: 0xf2b705, none: 0xb9c0c8 };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const U = 44.45, RACK_U = 12, yOfU = (u, h) => (u - 1 + h / 2 - RACK_U / 2) * U;
+
+/* ───── อุปกรณ์ในตู้ (ตัวอย่าง) · ผังพอร์ตหน่วย มม. จากกึ่งกลางหน้าเครื่อง ───── */
+const rooms = ["ห้องตรวจ 1", "ห้องตรวจ 2", "ห้องตรวจ 3", "เคาน์เตอร์เวชระเบียน", "ห้องยา", "การเงิน", "Nurse Station ชั้น 2", "ห้องประชุม", "ห้อง IT", "กายภาพบำบัด"];
+function pairs(cols, first, type, y = 7) { const out = []; cols.forEach((x, i) => { out.push({ n: first + i * 2, x, y, type }); out.push({ n: first + i * 2 + 1, x, y: -y, type, flip: true }); }); return out; }
+const FG = { id: "fg", kind: "model", u: 11, h: 1, name: "FortiGate 121G", asset: "13001", role: "Firewall", body: 0xf3f4f5, housing: 0x7f868e, metal: 0.75,
+  stats: { cpu: 4, mem: 27, sessions: 37, fw: "FortiOS v7.4.8" },
+  ports: [{ n: 30, x: -79, y: 7, type: "rj", name: "HA" }, { n: 29, x: -79, y: -7, type: "rj", flip: true, name: "MGMT" },
+    ...pairs([-54, -38.6, -23.2, -7.8], 1, "rj"), ...pairs([29, 44.4, 59.8, 75.2], 9, "rj"),
+    ...pairs([99, 115], 25, "sfp").map((p, i) => ({ ...p, name: "X" + (i + 1), ten: true })), ...pairs([139, 157, 175, 193], 17, "sfp")],
+  data: { 1: ["up", "uplink", "wan1", null, "ห้อง Server", "ONU True (ISP หลัก)", 1000, 18.5, 2.31], 2: ["up", "uplink", "wan2", null, "ห้อง Server", "ONU 3BB (ISP สำรอง)", 1000, 0.229, 0.158], 5: ["up", "access", "dmz", "S3-05", "ห้อง Server", "11001 · SV-HIS-01", 1000, 4.02, 6.7],
+    6: ["bad", "access", "dmz", "S3-06", "ห้อง Server", null], 25: ["up", "trunk", "FortiLink", null, "ห้อง Server", "13002 · RG-NBS3200-24GT4XS-P (25F)", 10000, 12.4, 9.8], 29: ["up", "access", "mgmt", "S3-MG", "ห้อง IT", "14001001 · PC-40-01", 1000, 0.012, 0.004] } };
+const RJ = { id: "rj", kind: "model", u: 9, h: 1, name: "Ruijie RG-NBS3200-24GT4XS-P", asset: "13002", role: "Switch PoE", body: 0xd4d7db, housing: 0x17191c, metal: 0.15,
+  stats: { poe: 96, poeMax: 370, fw: "ReyeeOS 2.320" },
+  ports: [...pairs([-155, -139.5, -124, -108.5, -93, -77.5], 1, "rj"), ...pairs([-52, -36.5, -21, -5.5, 10, 25.5], 13, "rj"),
+    ...[52, 70, 88, 106].map((x, i) => ({ n: 25 + i, x, y: -8, type: "sfp", name: 25 + i + "F", ten: true }))],
+  data: {} };
+for (let i = 1; i <= 19; i++) RJ.data[i] = [i === 14 ? "bad" : i === 9 || i === 16 ? "down" : "up", i % 9 === 0 ? "trunk" : "access", null, "A3-" + String(i).padStart(2, "0"), rooms[i % rooms.length], i % 3 ? `1400${String(1000 + i * 7).slice(1)}${i % 10} · PC-${10 + (i % 8) * 10}-${String(i).padStart(2, "0")}` : null, i % 5 === 0 ? 100 : 1000, +(((i * 37) % 23) / 6).toFixed(2), +(((i * 17) % 11) / 9).toFixed(2)];
+RJ.data[25] = ["up", "trunk", "Uplink", null, "ห้อง Server", "13001 · FortiGate 121G (X1)", 10000, 9.8, 12.4];
+const GEN = [
+  { id: "cm", kind: "cm", u: 10, h: 1, name: "ที่จัดสาย 1U", asset: "13050", role: "อุปกรณ์เสริม" },
+  { id: "pp", kind: "pp", u: 8, h: 1, name: "Patch Panel 24 พอร์ต", asset: "13051", role: "อุปกรณ์เสริม" },
+  { id: "nas", kind: "nas", u: 6, h: 2, name: "NAS Synology RS1221+", asset: "13020", role: "NAS · 8 ถาด", note: "RAID ปกติ" },
+  { id: "srv", kind: "srv", u: 4, h: 2, name: "SV-HIS-01", asset: "11001", role: "Server 2U", note: "เปิดอยู่" },
+  { id: "ups", kind: "ups", u: 1, h: 2, name: "UPS APC Smart-UPS 3000", asset: "15003", role: "เครื่องสำรองไฟ", note: "แบตเตอรี่ 100%" },
+];
+const DEVS = [FG, { ...GEN[0] }, RJ, ...GEN.slice(1)].map((d) => ({ ports: [], ...d, y: yOfU(d.u, d.h), H: d.h === 1 ? 43.6 : 88.1 }));
+for (const d of DEVS) for (const p of d.ports) { const v = d.data[p.n] ?? ["down"]; Object.assign(p, { st: v[0], mode: v[1] ?? null, label: v[2] ?? null, jack: v[3] ?? null, room: v[4] ?? null, dev: v[5] ?? null, speed: v[6] ?? null, rx: v[7] ?? 0, tx: v[8] ?? 0, name: p.name ?? String(p.n), d }); }
+const ST = { up: "Up", down: "Down", bad: "มีปัญหา" };
+const fmtSpeed = (s) => (s == null ? null : s >= 1000 ? s / 1000 + " Gbps" : s + " Mbps");
+const upCount = (d) => d.ports.filter((p) => p.st === "up").length;
+
+const stage = $("stage"), canvas = $("cv"), ov = $("ov"), lay = $("lay");
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { renderer = null; }
+if (!renderer) { $("fail").hidden = false; } else { init(); }
+
+function init() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(), FOV = 18;
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 6000);
+
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.BoxGeometry(1400, 1400, 1400), new THREE.MeshBasicMaterial({ color: 0x1a1c20, side: THREE.BackSide })));
+  const panel = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
+  panel(700, 260, 0, 620, 260, 0xffffff); panel(320, 600, -640, 80, 300, 0x9fb4d4); panel(260, 420, 650, 0, 320, 0x565d68); panel(800, 400, 0, -160, 680, 0x30343a);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0.03).texture;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  const key = new THREE.DirectionalLight(0xffffff, 0.62);
+  key.position.set(-110, 420, 620); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -320, right: 320, top: 330, bottom: -330, near: 50, far: 1600 }); key.shadow.bias = -0.0008; key.shadow.radius = 6;
+  scene.add(key);
+
+  const rack = new THREE.Group(); scene.add(rack);
+  const std = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
+  const box = (w, h, d, mat, x, y, z, parent = rack) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const rectPath = (x, y, w, h) => { const p = new THREE.Path(); p.moveTo(x - w / 2, y - h / 2); p.lineTo(x + w / 2, y - h / 2); p.lineTo(x + w / 2, y + h / 2); p.lineTo(x - w / 2, y + h / 2); p.closePath(); return p; };
+  const rectShape = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.closePath(); return s; };
+  const extrude = (shape, depth, mat, parent, z = 0) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), mat); m.position.z = z; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const canvasTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+
+  /* ───── ตัวตู้: เสา 19 นิ้วมีรูสี่เหลี่ยม 3 รูต่อ U ฝาบนมีช่องระบาย ผนังหลังมืด ───── */
+  const steel = std(0x15171a, 0.65, 0.5), dark = std(0x070809, 0.1, 0.95), RH = RACK_U * U;
+  for (const sx of [-1, 1]) {
+    const s = rectShape(22, RH + 8);
+    for (let u = 0; u < RACK_U; u++) for (const o of [6.35, 22.2, 38.1]) s.holes.push(rectPath(0, -RH / 2 + u * U + o, 9.4, 9.4));
+    const m = extrude(s, 3, steel, rack, -4.5); m.position.x = sx * 241;
+    box(22, RH + 8, 2, dark, sx * 241, 0, -12);
+  }
+  box(600, RH + 60, 2, dark, 0, 0, -420);
+  box(24, RH + 60, 420, steel, -288, 0, -210); box(24, RH + 60, 420, steel, 288, 0, -210);
+  box(600, 26, 440, steel, 0, RH / 2 + 17, -200); box(600, 26, 440, steel, 0, -RH / 2 - 17, -200);
+  { const t = canvasTex(1024, 64, (g, w, h) => { g.fillStyle = "#16181b"; g.fillRect(0, 0, w, h); g.fillStyle = "#040405"; for (let i = 0; i < 60; i++) { g.save(); g.translate(120 + i * 13.2, h / 2); g.transform(1, 0, -0.5, 1, 0, 0); g.fillRect(-2.5, -16, 5, 32); g.restore(); } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 26), new THREE.MeshStandardMaterial({ map: t, metalness: 0.5, roughness: 0.6 })); m.position.set(0, RH / 2 + 17, 20.2); rack.add(m); }
+
+  /* เรขาคณิตที่ใช้ซ้ำ */
+  const RJW = 13.4, RJH = 11.6, SFW = 14.6, SFH = 9.6;
+  const rjShape = rectShape(RJW, RJH);
+  { const h = new THREE.Path(); h.moveTo(-5.5, -4.1); h.lineTo(5.5, -4.1); h.lineTo(5.5, 2.0); h.lineTo(2.3, 2.0); h.lineTo(2.3, 4.2); h.lineTo(-2.3, 4.2); h.lineTo(-2.3, 2.0); h.lineTo(-5.5, 2.0); h.closePath(); rjShape.holes.push(h); }
+  const rjGeo = new THREE.ExtrudeGeometry(rjShape, { depth: 11, bevelEnabled: false });
+  const sfShape = rectShape(SFW, SFH); sfShape.holes.push(rectPath(0, 0, SFW - 1.6, SFH - 1.6));
+  const sfGeo = new THREE.ExtrudeGeometry(sfShape, { depth: 14, bevelEnabled: false });
+  const gold = std(0xd4a437, 1, 0.3), pit = std(0x030304, 0, 1), clear = std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 }), black = std(0x121315, 0.3, 0.6);
+  const glowTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  const leds = [];
+  function led(parent, x, y, color, w = 1.7, h = 1.1, z = 1.25) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, emissive: color, emissiveIntensity: 0, roughness: 0.4 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.7), mat); m.position.set(x, y, z); parent.add(m);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sp.scale.set(5, 5, 1); sp.position.set(x, y, z + 1); parent.add(sp);
+    const o = { set(v) { mat.emissiveIntensity = v * 1.5; sp.material.opacity = v * 0.42; } };
+    leds.push(o); return o;
+  }
+  const earHoles = (s, H) => { for (const sx of [-1, 1]) for (const sy of H > 50 ? [-31.75, -6.35, 6.35, 31.75] : [-13, 13]) { const o = new THREE.Path(); o.absellipse(sx * 231.5, sy, 2.6, 4.2, 0, Math.PI * 2, false, 0); s.holes.push(o); } };
+  const shell = (G, H, mat, depth = 300) => { box(440, 1.2, depth, mat, 0, H / 2 - 0.6, -depth / 2, G); box(440, 1.2, depth, mat, 0, -H / 2 + 0.6, -depth / 2, G); box(1.2, H, depth, mat, -219.4, 0, -depth / 2, G); box(1.2, H, depth, mat, 219.4, 0, -depth / 2, G); box(438, H - 2, 2, pit, 0, 0, -18, G); };
+  const decalPlane = (G, W, H, S, draw, z = 1.24) => { const t = canvasTex(Math.round(W * S), Math.round(H * S), (g) => { g.scale(S, S); g.translate(W / 2, H / 2); draw(g, (txt, x, y, size, color = "#3d444c", align = "center", weight = "500") => { g.font = `${weight} ${size}px Arial, sans-serif`; g.fillStyle = color; g.textAlign = align; g.textBaseline = "middle"; g.fillText(txt, x, -y); }); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.z = z; G.add(m); return m; };
+
+  const cables = [], statusLeds = [];
+  function buildModel(d, G) {
+    const bodyMat = std(d.body, 0.35, 0.42), housing = std(d.housing, d.metal, d.metal > 0.5 ? 0.32 : 0.55), hasBad = d.ports.some((p) => p.st === "bad");
+    const plate = rectShape(482, 43.6);
+    for (const p of d.ports) plate.holes.push(rectPath(p.x, p.y, p.type === "rj" ? RJW : SFW, p.type === "rj" ? RJH : SFH));
+    earHoles(plate, 43.6);
+    if (d.id === "fg") { plate.holes.push(rectPath(-114, 0, 5.4, 13)); plate.holes.push(rectPath(-99, -7, RJW, RJH)); for (let r = 0; r < 7; r++) for (const vx of [6.5, 12]) plate.holes.push(rectPath(vx, -9 + r * 3, 3.6, 1.2)); }
+    else { const o = new THREE.Path(); o.absarc(-206, -10, 0.9, 0, Math.PI * 2, false); plate.holes.push(o); }
+    extrude(plate, 1.2, bodyMat, G); shell(G, 43.6, bodyMat, d.id === "fg" ? 240 : 280);
+    decalPlane(G, 440, 43.6, 8, (g, text) => {
+      for (const p of d.ports) { const up = p.y > 0, ly = p.type === "sfp" && d.id === "rj" ? p.y - 8.4 : up ? p.y + 9.6 : p.y - 9.6; text(p.name, p.x, ly, 2.5, p.ten ? "#1d5fd0" : "#3d444c"); }
+      if (d.id === "fg") {
+        g.save(); g.transform(1, 0, -0.14, 1, 0, 0); g.fillStyle = "#8cc63f"; [0, 2.2, 4.4].forEach((o) => g.fillRect(-210 + o, -7, 1.5, 10)); g.restore();
+        text("F", -203.5, 5, 5.4, "#16191c", "left", "700");
+        g.fillStyle = "#da291c"; [[0, 0], [1.9, 0], [3.8, 0], [0, 1.9], [3.8, 1.9], [0, 3.8], [1.9, 3.8], [3.8, 3.8]].forEach(([a, b]) => g.fillRect(-199.6 + a, -7.4 + b, 1.4, 1.4));
+        text("RTINET", -194.3, 5, 5.4, "#16191c", "left", "700"); text("FortiGate 121G", -203.5, -0.6, 3, "#59626c", "left", "400");
+        ["STATUS", "ALARM", "HA", "POWER"].forEach((t, i) => text(t, -137.5, 6 - i * 4, 2.1, "#59626c", "left"));
+        text("USB", -114, 11.5, 2.1, "#59626c"); text("CONSOLE", -99, 3.2, 2.1, "#59626c");
+      } else {
+        text("Ruijie", -213, 13, 5, "#1b3a8a", "left", "700"); g.fillStyle = "#8a9099"; g.fillRect(-197.2, -15.6, 0.3, 5.4); text("Reyee", -195.8, 13, 4.6, "#3d444c", "left", "400");
+        text("RESET", -206, -15.5, 2.1, "#59626c"); text("System", -196, -15.5, 2.1, "#59626c"); text("PoE", -186, -15.5, 2.1, "#59626c");
+        text("RG-NBS3200-24GT4XS-P", 214, 14, 3, "#3d444c", "right", "500"); text("10G SFP+", 79, 4.6, 2.1, "#59626c");
+      }
+    });
+    if (d.id === "fg") { /* โลโก้บนฝาเครื่อง เห็นเมื่อมองจากด้านบน */
+      const t = canvasTex(1024, 128, (g, w, h) => { g.font = "700 96px Arial"; g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = "#16191c"; g.fillText("F   RTINET", w / 2, h / 2 + 6); g.fillStyle = "#da291c"; const x0 = w / 2 - 200; [[0, 0], [26, 0], [52, 0], [0, 26], [52, 26], [0, 52], [26, 52], [52, 52]].forEach(([a, b]) => g.fillRect(x0 + a, 28 + b, 20, 20)); });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(190, 24), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, 21.9, -40); G.add(m);
+    }
+    const rjJack = (x, y, flip, mat) => { const h = new THREE.Mesh(rjGeo, mat); h.position.set(x, y, -9.6); if (flip) h.rotation.z = Math.PI; h.castShadow = h.receiveShadow = true; G.add(h); box(RJW - 1, RJH - 1, 0.6, pit, x, y, -9.2, G); for (let i = 0; i < 8; i++) box(0.55, 0.5, 6, gold, x - 3.15 + i * 0.9, y + (flip ? 2.9 : -2.9), -5.5, G); };
+    if (d.id === "fg") {
+      rjJack(-99, -7, true, housing); box(4.6, 12.2, 8, std(0x6d747c, 0.8, 0.3), -114, 0, -4.2, G); box(1.6, 10.4, 7, std(0x1f6fe0, 0.1, 0.5), -114, 0, -3.4, G);
+      [0x35d07f, 0xffb340, 0x35d07f, 0x35d07f].forEach((c, i) => statusLeds.push([led(G, -141, 6 - i * 4, c, 2.2, 1.3), ["hb", hasBad ? "alarm" : "off", "on", "on"][i]]));
+    } else { statusLeds.push([led(G, -196, -10, 0x35d07f, 1.8, 1.8), "hb"], [led(G, -186, -10, hasBad ? 0xffb340 : 0x35d07f, 1.8, 1.8), hasBad ? "alarm" : "on"]); }
+    for (const p of d.ports) {
+      const up = p.y >= 0 && !p.flip;
+      if (p.type === "rj") rjJack(p.x, p.y, !!p.flip, housing);
+      else { const h = new THREE.Mesh(sfGeo, std(0xaab0b7, 0.9, 0.28)); h.position.set(p.x, p.y, -12.8); h.castShadow = h.receiveShadow = true; G.add(h); box(SFW - 1.6, SFH - 1.6, 0.6, pit, p.x, p.y, -12.4, G); }
+      const ly = p.type === "rj" ? p.y + (up ? 7.2 : -7.2) : d.id === "rj" ? p.y + 7 : p.y + (up ? 6.6 : -6.6);
+      p.link = led(G, p.x - 3.6, ly, 0x35d07f); p.act = led(G, p.x + 3.6, ly, p.st === "bad" ? 0xffb340 : 0xffc24a);
+      if (p.st !== "down") plug(G, d, p);
+    }
+  }
+  function plug(G, d, p) {
+    const color = CABLE[p.mode ?? "none"], boot = std(color, 0, 0.55);
+    if (p.type === "rj") { box(10.6, 5.9, 12, clear, p.x, p.y + (p.flip ? 0.9 : -0.9), -2.4, G); box(9.4, 7.2, 9, boot, p.x, p.y + (p.flip ? 0.6 : -0.6), 7.6, G); }
+    else { box(SFW - 2, SFH - 2, 14, std(0xc9ced4, 0.9, 0.3), p.x, p.y, -4.5, G); box(SFW - 3, 2.2, 3, std(p.ten ? 0x1d5fd0 : 0x15171a, 0.2, 0.5), p.x, p.y + 2.6, 3.6, G); box(8.5, 5.5, 8, boot, p.x, p.y - 0.4, 6.5, G); }
+    const dir = d.id === "fg" ? -1 : 1, toY = dir * (U - 9) + ((p.n * 7) % 5) - 2, z0 = p.type === "rj" ? 12 : 10.5, lift = 26 + ((p.n * 11) % 7);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(p.x, p.y, z0), new THREE.Vector3(p.x, p.y, z0 + 9), new THREE.Vector3(p.x + (p.n % 2 ? 0.8 : -0.8), p.y + (toY - p.y) * 0.45, lift), new THREE.Vector3(p.x, toY, lift - 6), new THREE.Vector3(p.x, toY, 9)]);
+    const t = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, p.type === "rj" ? 2.0 : 1.8, 10, false), std(color, 0, 0.62)); t.castShadow = true; G.add(t); cables.push(t);
+  }
+  /* อุปกรณ์ที่ไม่มีแบบตามรุ่น — วาดตามชนิด ตัวเครื่องสีดำ */
+  function buildGeneric(d, G) {
+    const H = d.H, s = rectShape(482, H); earHoles(s, H);
+    if (d.kind === "cm") { extrude(s, 1.2, black, G); const ring = std(0x24262a, 0.7, 0.4); for (const x of [-176, -88, 0, 88, 176]) for (const b of [box(3, 3, 34, ring, x, 15, 17, G), box(3, 3, 34, ring, x, -15, 17, G), box(3, 33, 3, ring, x, 0, 34, G)]) b.castShadow = false; return; }
+    if (d.kind === "pp") {
+      const xs = []; for (let g = 0; g < 4; g++) for (let i = 0; i < 6; i++) xs.push(-190 + g * 100 + i * 15.6);
+      for (const x of xs) s.holes.push(rectPath(x, -5, RJW, RJH));
+      extrude(s, 1.2, black, G); box(438, H - 2, 2, pit, 0, 0, -14, G);
+      const kj = std(0x202226, 0.2, 0.5);
+      xs.forEach((x, i) => { const h = new THREE.Mesh(rjGeo, kj); h.position.set(x, -5, -9.6); h.receiveShadow = true; G.add(h); box(RJW - 1, RJH - 1, 0.6, pit, x, -5, -9.2, G); if (i % 3 !== 2) { box(10.6, 5.9, 12, clear, x, -5.9, -2.4, G); box(9.4, 7.2, 9, std(CABLE.access, 0, 0.55), x, -5.6, 7.6, G); } });
+      decalPlane(G, 440, H, 8, (g, text) => { for (let gI = 0; gI < 4; gI++) { g.fillStyle = "#eef0f2"; g.fillRect(-197.5 + gI * 100, -15.5, 93, 6.2); } xs.forEach((x, i) => text(String(i + 1), x, 12.4, 2.6, "#16191c", "center", "700")); text("CAT6 PATCH PANEL", -214, -16, 2, "#8a9099", "left"); });
+      return;
+    }
+    shell(G, H, black, 320);
+    if (d.kind === "nas") {
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) s.holes.push(rectPath(-152 + c * 86, 20 - r * 40, 82, 36));
+      extrude(s, 1.2, black, G);
+      const tray = new THREE.MeshStandardMaterial({ map: canvasTex(512, 224, (g, w, h) => { g.fillStyle = "#1b1d20"; g.fillRect(0, 0, w, h); g.fillStyle = "#050506"; for (let y = 18; y < h - 14; y += 12) for (let x = 20 + ((y / 12) % 2) * 7; x < w - 70; x += 14) { g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); } g.fillStyle = "#2a2d31"; g.fillRect(w - 58, 0, 58, h); }), metalness: 0.4, roughness: 0.55 });
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -152 + c * 86, y = 20 - r * 40; box(81, 35, 6, tray, x, y, -1.6, G); statusLeds.push([led(G, x + 35, y + 11, 0x35d07f, 2, 2, 1.7), "on"], [led(G, x + 35, y + 4, 0x3f8cff, 2, 2, 1.7), r === 0 && c === 2 ? "hb" : "disk" + (r * 4 + c)]); }
+      statusLeds.push([led(G, 196, 26, 0x3f8cff, 3, 3), "on"], [led(G, 196, 14, 0x35d07f, 2, 2), "on"], [led(G, 196, 7, 0x35d07f, 2, 2), "hb"]);
+      decalPlane(G, 440, H, 6, (g, text) => { text("Synology", -214, -38, 3.4, "#c9ced4", "left", "700"); text("RS1221+", 214, -38, 2.6, "#8a9099", "right"); text("STATUS", 196, 20, 1.9, "#8a9099"); });
+    } else if (d.kind === "srv") {
+      extrude(s, 1.2, black, G);
+      const bezel = new THREE.MeshStandardMaterial({ map: canvasTex(1760, 320, (g, w, h) => { g.fillStyle = "#0b0c0d"; g.fillRect(0, 0, w, h); const r = 62; g.lineWidth = 16; g.strokeStyle = "#3b3f45"; for (let row = -1; row < 4; row++) for (let col = -1; col < 20; col++) { const cx = col * r * 1.5 + 40, cy = row * r * 1.732 + (col % 2 ? r * 0.866 : 0) + 20; g.beginPath(); for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; g[k ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.stroke(); } g.fillStyle = "#0b0c0d"; g.fillRect(w / 2 - 150, h / 2 - 46, 300, 92); g.font = "700 62px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#c9ced4"; g.fillText("SV-HIS-01", w / 2, h / 2 + 4); }), metalness: 0.6, roughness: 0.42 });
+      box(400, 80, 8, bezel, 0, 0, 5, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), -212, 0, 6, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), 212, 0, 6, G);
+      statusLeds.push([led(G, -212, 26, 0x3f8cff, 3, 9, 12.4), "hb"], [led(G, 212, 26, 0x35d07f, 3, 3, 12.4), "on"]);
+    } else {
+      extrude(s, 1.2, black, G);
+      const louver = new THREE.MeshStandardMaterial({ map: canvasTex(1024, 256, (g, w, h) => { g.fillStyle = "#101113"; g.fillRect(0, 0, w, h); for (let y = 14; y < h - 8; y += 22) { g.fillStyle = "#030304"; g.fillRect(16, y, w - 32, 11); g.fillStyle = "#26282c"; g.fillRect(16, y + 11, w - 32, 3); } }), metalness: 0.4, roughness: 0.6 });
+      box(300, 78, 5, louver, -62, 0, 3.4, G);
+      const lcd = new THREE.Mesh(new THREE.PlaneGeometry(58, 30), new THREE.MeshBasicMaterial({ map: canvasTex(464, 240, (g, w, h) => { g.fillStyle = "#0b2a5c"; g.fillRect(0, 0, w, h); g.fillStyle = "#bfe0ff"; g.font = "600 44px Arial"; g.textBaseline = "middle"; g.fillText("Smart-UPS 3000", 26, 54); g.font = "600 70px Arial"; g.fillText("100%", 26, 138); g.fillStyle = "#7fc0ff"; g.fillRect(250, 112, 180, 46); g.font = "500 34px Arial"; g.fillStyle = "#bfe0ff"; g.fillText("Online · 230 V · 41 min", 26, 206); }) }));
+      box(74, 62, 4, std(0x1a1c1f, 0.5, 0.45), 150, 0, 3, G); lcd.position.set(150, 6, 5.2); G.add(lcd);
+      for (let i = 0; i < 4; i++) box(9, 5, 2, std(0x2c2f34, 0.5, 0.4), 128 + i * 14.5, -22, 5.4, G);
+      statusLeds.push([led(G, 150, 26.5, 0x35d07f, 3, 2, 5.4), "on"]);
+      decalPlane(G, 440, H, 6, (g, text) => { text("APC", -205, 0, 9, "#e9ecef", "left", "700"); text("Smart-UPS", -205, -9, 3, "#8a9099", "left"); }, 6);
+    }
+  }
+  for (const d of DEVS) { const G = new THREE.Group(); G.position.y = d.y; rack.add(G); d.G = G; if (d.kind === "model") buildModel(d, G); else buildGeneric(d, G); }
+
+  const hl = new THREE.Group(); hl.visible = false; rack.add(hl);
+  { const m = new THREE.MeshBasicMaterial({ color: 0x5aa0ff }); for (const [w, h, x, y] of [[16.4, 0.7, 0, 7.4], [16.4, 0.7, 0, -7.4], [0.7, 15.5, 8.2, 0], [0.7, 15.5, -8.2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), m); b.position.set(x, y, 1.6); hl.add(b); } }
+
+  /* ───── มุมมองและปุ่ม HTML ───── */
+  const all = DEVS.flatMap((d) => d.ports);
+  let view = null, selected = null, dirty = true, tx = 0, ty = 0, rx = 0, ry = 0, last = 0;
+  const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), toPos: new THREE.Vector3(), toLook: new THREE.Vector3() };
+  for (const d of DEVS) {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `เปิด ${d.name} ตำแหน่ง U${d.u}${d.h > 1 ? "–U" + (d.u + d.h - 1) : ""}`); b.title = `${d.asset} · ${d.name}`;
+    b.addEventListener("click", () => setView(d)); ov.appendChild(b); d.btn = b;
+  }
+  for (const p of all) {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", "false");
+    b.setAttribute("aria-label", `${p.d.name} พอร์ต ${p.name} — ${ST[p.st]}${p.dev ? " ต่อกับ " + p.dev : ""}`); b.title = b.getAttribute("aria-label");
+    b.addEventListener("click", () => select(selected === p ? null : p)); ov.appendChild(b); p.btn = b;
+  }
+  function fit(target, w, h, pitch) {
+    const a = stage.clientWidth / stage.clientHeight, t = Math.tan((FOV * Math.PI) / 360), dist = Math.max(h / 2 / t, w / 2 / (t * a));
+    cam.toLook.copy(target); cam.toPos.set(target.x, target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch));
+  }
+  function refit(jump) {
+    if (view) fit(new THREE.Vector3(0, view.y + 4, 0), 500, view.H + 96, 0.13); else fit(new THREE.Vector3(0, 4, 0), 620, RACK_U * U + 110, 0.1);
+    if (jump || reduce) { cam.pos.copy(cam.toPos); cam.look.copy(cam.toLook); }
+    dirty = true;
+  }
+  function setView(d) {
+    view = d && d.ports.length ? d : null; select(null);
+    lay.className = "r3-lay " + (view ? "devv" : "rackv");
+    stage.style.setProperty("--ar", view ? `500 / ${view.H + 96}` : "");
+    $("back").hidden = !view;
+    $("t-name").textContent = view ? view.name : "Rack ห้อง Server ชั้น 3 (ตัวอย่าง)";
+    $("t-sub").textContent = view ? `${view.asset} · ${view.role} · U${view.u} · ${view.stats.fw}` : "อาคาร 115 · 12U · อุปกรณ์ 7 ชิ้น";
+    for (const x of DEVS) x.btn.hidden = !!view; for (const p of all) p.btn.hidden = p.d !== view;
+    renderSide();
+    if (d && !d.ports.length) note(d);
+    requestAnimationFrame(() => { resize(); if (view) $("pan").scrollLeft = 0; });
+  }
+  function note(d) { $("side").insertAdjacentHTML("afterbegin", `<div class="r3-sheet" role="status"><div class="hd"><div class="p"><small>${esc(d.role)} · U${d.u}${d.h > 1 ? "–U" + (d.u + d.h - 1) : ""}</small><b style="font-family:inherit;font-size:18px">${esc(d.name)}</b></div></div><p class="hint">${esc(d.asset)} · ${esc(d.note ?? "ไม่มีพอร์ตเครือข่ายให้บันทึก")} — เครื่องชนิดนี้ไม่มีผังพอร์ต กดชื่อเพื่อเปิดหน้าอุปกรณ์</p></div>`); }
+  const v = new THREE.Vector3();
+  const project = (x, y, z) => { v.set(x, y, z).applyMatrix4(rack.matrixWorld).project(camera); return [((v.x + 1) / 2) * stage.clientWidth, ((1 - v.y) / 2) * stage.clientHeight]; };
+  function layout() {
+    rack.updateMatrixWorld(true);
+    if (!view) { const tiny = stage.clientHeight / (RACK_U * U + 110) * U < 43.5; for (const d of DEVS) { d.btn.hidden = tiny; const [l, t] = project(-241, d.y + d.H / 2, 1), [r, b] = project(241, d.y - d.H / 2, 1), h = Math.max(44, b - t); Object.assign(d.btn.style, { left: l + "px", top: (t + b) / 2 - h / 2 + "px", width: r - l + "px", height: h + "px" }); } return; }
+    const ppm = stage.clientWidth / 500;
+    for (const p of view.ports) { const [cx, cy] = project(p.x, view.y + p.y, 1), bw = Math.max(44, (p.type === "rj" ? 15.4 : 17.8) * ppm), bh = Math.max(44, 14.4 * ppm); Object.assign(p.btn.style, { left: cx - bw / 2 + "px", top: cy - bh / 2 + "px", width: bw + "px", height: bh + "px" }); }
+  }
+  function select(p) {
+    if (selected) selected.btn.setAttribute("aria-pressed", "false");
+    selected = p; hl.visible = !!p;
+    if (p) { p.btn.setAttribute("aria-pressed", "true"); hl.position.set(p.x, p.d.y + p.y, 0); hl.scale.set(p.type === "rj" ? 1 : 1.08, p.type === "rj" ? 1 : 0.86, 1); }
+    if (view) renderSide(); dirty = true;
+  }
+  const tile = (k, val, cls = "", wide = false) => `<div class="${wide ? "wide" : ""}"><dt>${k}</dt><dd class="${val == null || val === "" ? "na" : cls}">${val == null || val === "" ? "—" : val}</dd></div>`;
+  function renderSide() {
+    if (!view) {
+      $("side").innerHTML = `<h2 class="r3-h">อุปกรณ์ในตู้ <span>กดเพื่อซูมเข้าเครื่อง</span></h2><div class="r3-list">${[...DEVS].sort((a, b) => b.u - a.u).map((d) => {
+        const bad = d.ports.some((p) => p.st === "bad"), st = d.ports.length ? `<i class="r3-dot ${bad ? "warn" : ""}"></i>พอร์ตติด ${upCount(d)} / ${d.ports.length}${bad ? " · มีปัญหา 1" : ""}` : `<i class="r3-dot idle"></i>${esc(d.note ?? "ไม่มีพอร์ต")}`;
+        return `<button type="button" data-dev="${d.id}"><span class="u">U${d.u}${d.h > 1 ? "–" + (d.u + d.h - 1) : ""}</span><span class="n"><b>${esc(d.name)}</b><small>${esc(d.asset)} · ${esc(d.role)}</small></span><span class="s">${st}</span></button>`;
+      }).join("")}</div>`;
+      return;
+    }
+    const d = view, s = d.stats, p = selected;
+    const stats = d.id === "fg"
+      ? `<div><dt>CPU</dt><dd>${s.cpu}%</dd><span class="r3-bar"><i style="width:${s.cpu}%"></i></span></div><div><dt>หน่วยความจำ</dt><dd>${s.mem}%</dd><span class="r3-bar"><i style="width:${s.mem}%"></i></span></div><div><dt>Session</dt><dd>${s.sessions}</dd></div><div><dt>พอร์ตที่ติด</dt><dd>${upCount(d)}<small>/ ${d.ports.length}</small></dd></div>`
+      : `<div><dt>พอร์ตที่ติด</dt><dd>${upCount(d)}<small>/ ${d.ports.length}</small></dd></div><div><dt>จ่ายไฟ PoE</dt><dd>${s.poe}<small>/ ${s.poeMax} W</small></dd><span class="r3-bar"><i style="width:${(s.poe / s.poeMax) * 100}%"></i></span></div><div><dt>พอร์ตมีปัญหา</dt><dd>${d.ports.filter((x) => x.st === "bad").length}</dd></div>`;
+    const sheet = !p ? `<p class="hint">กดพอร์ตบนเครื่องเพื่อดูสถานะและดูว่าสายเส้นนั้นไปไหน</p>` : `<div class="hd"><div class="p"><small>INTERFACE · ${p.type === "rj" ? "GE RJ45" : p.ten ? "10G SFP+" : "GE SFP"}</small><b>${esc(p.name)}</b><span class="r3-pill ${p.st}"><i class="r3-dot ${p.st === "up" ? "" : p.st === "bad" ? "warn" : "down"}"></i>${ST[p.st]}</span></div><div style="display:flex;gap:8px"><button type="button" class="nx-chip" data-toast="1">แก้ไขพอร์ตนี้</button><button type="button" class="r3-x" data-unsel="1" aria-label="ปิดข้อมูลพอร์ต ${esc(p.name)}">✕</button></div></div>
+      <dl class="r3-tiles">${tile("สถานะ", ST[p.st], p.st === "up" ? "up" : "down")}${tile("ความเร็ว", p.st === "up" ? fmtSpeed(p.speed) : null)}${tile("ดาวน์โหลด", p.st === "up" ? `↓ <span data-rx>${p.rx.toFixed(2)}</span> Mbps` : null)}${tile("อัปโหลด", p.st === "up" ? `↑ <span data-tx>${p.tx.toFixed(2)}</span> Mbps` : null)}${tile("ต่อกับ", esc(p.dev), "", true)}${tile("Wall Jack", esc(p.jack))}${tile("ห้อง / สถานที่", esc(p.room))}${tile("โหมด", esc(p.mode))}${tile("ป้ายกำกับพอร์ต", esc(p.label))}</dl>`;
+    $("side").innerHTML = `<dl class="r3-stats" style="margin:0">${stats}</dl><div class="r3-sheet" aria-live="polite">${sheet}</div>`;
+  }
+  $("side").addEventListener("click", (e) => { const t = e.target.closest("[data-dev],[data-unsel],[data-toast]"); if (!t) return; if (t.dataset.dev) setView(DEVS.find((d) => d.id === t.dataset.dev)); else if (t.dataset.unsel) select(null); });
+  $("back").addEventListener("click", () => setView(null));
+
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); refit(true); }
+  new ResizeObserver(resize).observe(stage);
+  if (!reduce) { stage.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const pb = $("pan").getBoundingClientRect(); tx = ((e.clientX - pb.left) / pb.width - 0.5) * (view ? 0.16 : 0.1); ty = ((e.clientY - pb.top) / pb.height - 0.5) * 0.08; }); stage.addEventListener("pointerleave", () => { tx = ty = 0; }); }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const flying = cam.pos.distanceToSquared(cam.toPos) > 0.5 || cam.look.distanceToSquared(cam.toLook) > 0.5, moving = flying || Math.abs(tx - ry) > 0.0005 || Math.abs(ty - rx) > 0.0005;
+    if (reduce && !dirty) return;
+    if (!moving && !dirty && t - last < 45) return;
+    last = t;
+    cam.pos.lerp(cam.toPos, 0.14); cam.look.lerp(cam.toLook, 0.14); camera.position.copy(cam.pos); camera.lookAt(cam.look);
+    ry += (tx - ry) * 0.12; rx += (ty - rx) * 0.12; rack.rotation.set(rx, ry, 0);
+    const s = t / 1000, on = !reduce;
+    for (const [l, role] of statusLeds) l.set(role === "off" ? 0 : role === "on" ? 1 : role === "alarm" ? (!on || s % 1.2 < 0.66 ? 1 : 0.1) : role === "hb" ? (!on || !(s % 2.4 > 1.7 && s % 0.34 > 0.17) ? 1 : 0.15) : !on ? 1 : Math.sin(s * (5 + (role.charCodeAt(4) % 5)) + role.charCodeAt(4)) > 0.2 ? 1 : 0.1);
+    for (const p of all) {
+      if (p.st === "down") { p.link.set(0); p.act.set(0); continue; }
+      if (p.st === "bad") { p.link.set(0); p.act.set(!on || s % 1.6 < 0.9 ? 1 : 0.08); continue; }
+      p.link.set(1); const busy = Math.min(1, (p.rx + p.tx) / 6);
+      p.act.set(!on ? 1 : Math.sin(s * (4 + busy * 16 + (p.n % 5)) + p.n) + Math.sin(s * (1.7 + busy * 5) + p.n * 2) > 0.5 - busy * 0.9 ? 1 : 0.06);
+    }
+    if (moving || dirty) layout();
+    renderer.render(scene, camera); dirty = false;
+  }
+  /* ตัวเลขรับส่งขยับเล็กน้อยเหมือนข้อมูลชุดใหม่เข้ามา (ตัวอย่าง) */
+  const clock = () => { $("sync").textContent = new Date().toLocaleTimeString("th-TH", { hour12: false }); };
+  clock();
+  if (!reduce) setInterval(() => { for (const p of all) if (p.st === "up") { p.rx = Math.max(0, p.rx * (0.82 + Math.random() * 0.36)); p.tx = Math.max(0, p.tx * (0.82 + Math.random() * 0.36)); } clock(); if (selected && selected.st === "up") { const a = document.querySelector("[data-rx]"), b = document.querySelector("[data-tx]"); if (a) a.textContent = selected.rx.toFixed(2); if (b) b.textContent = selected.tx.toFixed(2); } }, 3000);
+
+  const pair = (a, b, fn) => { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); };
+  pair("c-on", "c-off", (on) => { cables.forEach((g) => { g.visible = on; }); dirty = true; });
+  const H = location.hash;
+  setView(H.includes("fg") ? DEVS[0] : H.includes("sw") ? DEVS.find((d) => d.id === "rj") : null);
+  if (H.includes("port") && view) select(view.ports.find((p) => p.n === (view.id === "fg" ? 25 : 14)));
+  if (H.includes("nocable")) $("c-off").click();
+  requestAnimationFrame(frame);
+  window.__r3 = { ready: true };
+}
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+</script>
