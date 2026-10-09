@@ -1,27 +1,30 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { mergeDepartments, createDepartment, renameDepartment, deleteDepartment } from "@/lib/actions/masterdata";
 import { backfillUserEmployees } from "@/lib/actions/users";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { roleLabel } from "@/lib/user-display";
-import { PeopleDirectory, type Person } from "./people-directory";
+import { NxFx } from "@/components/nx/nx-fx";
+import { cn, employeeDisplayName } from "@/lib/utils";
+import { PeopleDirectory, personMatches, type Person } from "./people-directory";
 import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/repairs/nx-repair-report.css";
+import "./nx-settings.css";
 
 type AppUser = {
   id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; phone: string | null;
@@ -40,21 +43,6 @@ export type EmpCard = {
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
 };
 type NamedItem = { id: number; name: string; sub?: string; code?: string; assetCount?: number; employeeCount?: number };
-
-function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; active: string; onChange: (k: string) => void }) {
-  return (
-    // แท็บมีได้ถึง 7 อัน — จอแคบล้นขอบขวาจนอ่านไม่ครบ ให้เลื่อนแนวนอนได้และห้ามบีบปุ่ม
-    // scroll-fade-x บอกใบ้ด้วยภาพว่ายังเลื่อนต่อได้ (เดิมล้นขอบเงียบ ๆ ไม่มีสัญญาณอะไรเลย)
-    <div className="flex gap-1.5 overflow-x-auto border-b border-border scroll-fade-x" role="tablist" aria-label="แท็บตั้งค่าระบบ" tabIndex={0}>
-      {tabs.map((t) => (
-        <button key={t.k} type="button" role="tab" aria-selected={active === t.k} onClick={() => onChange(t.k)}
-          className={`flex min-h-11 shrink-0 items-center whitespace-nowrap px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
-          {t.l}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // ── mappers → Person (ดีไซน์การ์ดรูปเต็ม) ──
 function userToPerson(u: AppUser): Person {
@@ -82,7 +70,22 @@ function empToPerson(e: EmpCard): Person {
   };
 }
 
-function MergeTab({ items }: { items: NamedItem[] }) {
+const deptMatches = (d: NamedItem, query: string) => {
+  const s = query.trim().toLowerCase();
+  return !s || `${d.name} ${d.code ?? ""}`.toLowerCase().includes(s);
+};
+
+type DeptSort = "emp" | "name" | "code" | "asset";
+
+/**
+ * แท็บแผนก — กดชื่อแผนกเพื่อกางรายชื่อพนักงานของแผนกนั้น (ผู้ใช้ขอ 2569-10-09) · แถบสัดส่วน = จำนวนพนักงานเทียบแผนกที่มากที่สุด
+ * จำนวนพนักงานนับจากรายชื่อที่ส่งมา (ไม่รวมคนที่ลบแล้ว) ให้ตรงกับรายชื่อที่กางออกเสมอ
+ * `search` ส่งมา = โหมดผลค้นหารวม: แสดงเฉพาะแถวที่ตรง ไม่มีแถบเครื่องมือ
+ */
+function DepartmentsTab({ items, employees, search, onOpenEmployees }: {
+  items: NamedItem[]; employees: EmpCard[]; search?: string; onOpenEmployees: (deptName: string) => void;
+}) {
+  const embedded = search !== undefined;
   const [pending, start] = useTransition();
   const [from, setFrom] = useState<NamedItem | null>(null);   // รวม (merge) — ต้นทาง
   const [toId, setToId] = useState("");
@@ -90,45 +93,34 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   const [adding, setAdding] = useState(false);                // เพิ่มแผนก
   const [form, setForm] = useState({ name: "", code: "" });
   const [del, setDel] = useState<NamedItem | null>(null);     // ยืนยันลบ
+  const [query, setQuery] = useState("");
+  const [flt, setFlt] = useState<"all" | "noemp" | "empty">("all");
+  const [sort, setSort] = useState<DeptSort>("emp");
+  const [openId, setOpenId] = useState<number | null>(null);
 
+  const empByDept = useMemo(() => {
+    const map = new Map<number, EmpCard[]>();
+    for (const e of employees) {
+      if (e.departmentId == null) continue;
+      const list = map.get(e.departmentId) ?? [];
+      list.push(e);
+      map.set(e.departmentId, list);
+    }
+    return map;
+  }, [employees]);
+  const empCount = (d: NamedItem) => empByDept.get(d.id)?.length ?? 0;
+  const maxEmp = Math.max(1, ...items.map(empCount));
   // แผนกที่ไม่มีทั้งอุปกรณ์และคนผูกอยู่เลย — สัญญาณว่าอาจเป็นแผนกร้าง/ซ้ำที่ควรรวมหรือลบ
-  // (เกี่ยวโยงกับงานเก็บกวาดข้อมูลแผนกที่ทำมาแล้ว 62→25 แผนก — เดิมหน้านี้ไม่มีทางเห็นภาพรวมนี้เลย
-  // ต้องไล่นับเองทีละแถวในกล่อง max-h-96 ที่ scroll ซ่อนแถวส่วนใหญ่ไว้)
-  const emptyDepts = items.filter((i) => !(i.assetCount ?? 0) && !(i.employeeCount ?? 0));
-  const busiest = items.reduce<NamedItem | null>((top, i) => {
-    const score = (i.assetCount ?? 0) + (i.employeeCount ?? 0);
-    const topScore = top ? (top.assetCount ?? 0) + (top.employeeCount ?? 0) : -1;
-    return score > topScore ? i : top;
-  }, null);
+  const isEmpty = (d: NamedItem) => !(d.assetCount ?? 0) && empCount(d) === 0;
 
-  const columns: Column<NamedItem>[] = [
-    {
-      key: "code", label: "รหัส", sortable: true, sortValue: (i) => i.code ?? "", filterText: (i) => i.code ?? "",
-      render: (i) => <span className="font-mono text-xs text-primary">{i.code || "-"}</span>,
-    },
-    {
-      key: "name", label: "ชื่อแผนก", sortable: true, sortValue: (i) => i.name, filterText: (i) => i.name,
-      render: (i) => <span className="text-sm">{i.name}</span>,
-    },
-    {
-      key: "assetCount", label: "อุปกรณ์", sortable: true, sortValue: (i) => i.assetCount ?? 0, className: "tabular-nums", thClassName: "text-right",
-      render: (i) => <span className="tabular-nums text-xs text-muted-foreground">{i.assetCount ?? 0} ชิ้น</span>,
-    },
-    {
-      key: "employeeCount", label: "พนักงาน", sortable: true, sortValue: (i) => i.employeeCount ?? 0, className: "tabular-nums", thClassName: "text-right",
-      render: (i) => <span className="tabular-nums text-xs text-muted-foreground">{i.employeeCount ?? 0} คน</span>,
-    },
-    {
-      key: "actions", label: "", fixed: true, thClassName: "text-right",
-      render: (i) => (
-        <div className="flex justify-end gap-1 whitespace-nowrap">
-          <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)} aria-label="แก้ไข"><Pencil className="h-3 w-3" /> <span className="hidden sm:inline">แก้ไข</span></Button>
-          <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }} aria-label="รวม"><Merge className="h-3 w-3" /> <span className="hidden sm:inline">รวม</span></Button>
-          <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)} aria-label="ลบ"><Trash2 className="h-3 w-3" /> <span className="hidden sm:inline">ลบ</span></Button>
-        </div>
-      ),
-    },
-  ];
+  const rows = items
+    .filter((d) => deptMatches(d, embedded ? search : query))
+    .filter((d) => embedded || flt === "all" || (flt === "noemp" ? empCount(d) === 0 : isEmpty(d)))
+    .sort((a, b) =>
+      sort === "name" ? a.name.localeCompare(b.name, "th")
+        : sort === "code" ? (a.code ?? "").localeCompare(b.code ?? "")
+        : sort === "asset" ? (b.assetCount ?? 0) - (a.assetCount ?? 0)
+        : empCount(b) - empCount(a) || a.name.localeCompare(b.name, "th"));
 
   const openAdd = () => { setForm({ name: "", code: "" }); setAdding(true); };
   const openEdit = (i: NamedItem) => { setForm({ name: i.name, code: i.code ?? "" }); setEdit(i); };
@@ -158,40 +150,89 @@ function MergeTab({ items }: { items: NamedItem[] }) {
     });
   }
 
-  return (
-    <div className="space-y-4">
-      {/* การ์ดสรุป — เดิมหน้านี้มีแค่หัวข้อ + กล่องรายชื่อสูงจำกัด (max-h-96) ลอยอยู่บนพื้นที่ว่างเปล่า
-          ส่วนที่เหลือของจอ ใช้ <StatTile> ชุดเดียวกับหน้ายืม-คืน/คำขอสิทธิ์ (ธีมเดิม ไม่มีสี/เอฟเฟกต์ใหม่)
-          "แผนกว่าง" ช่วยสะดุดตาแผนกที่น่าจะเป็นตัวเก็บกวาดต่อ (งานรวมแผนกที่ทำมาแล้ว 62→25 แผนก) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="แผนกทั้งหมด" value={`${items.length}`} sub="รายการในระบบ" icon={Building2} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile
-          label="แผนกว่าง"
-          value={`${emptyDepts.length}`}
-          sub={emptyDepts.length > 0 ? "ไม่มีคน/อุปกรณ์ผูกเลย — พิจารณารวม/ลบ" : "ไม่มีแผนกว่าง"}
-          icon={PackageSearch}
-          accent={emptyDepts.length > 0 ? STAT_TILE_ACCENTS.amber : STAT_TILE_ACCENTS.primary}
-        />
-        <StatTile
-          label="แผนกใหญ่ที่สุด"
-          value={busiest ? `${(busiest.assetCount ?? 0) + (busiest.employeeCount ?? 0)}` : "0"}
-          sub={busiest ? busiest.name : "-"}
-          icon={Crown}
-          accent={STAT_TILE_ACCENTS.violet}
-        />
-      </div>
+  const chip = (label: string, n: number, key: typeof flt) => (
+    <button type="button" className="nxset-chip" aria-pressed={flt === key} onClick={() => setFlt(flt === key ? "all" : key)}><b>{n}</b>{label}</button>
+  );
 
-      <DataTable
-        data={items}
-        columns={columns}
-        getRowKey={(i) => i.id}
-        searchText={(i) => `${i.name} ${i.code ?? ""}`}
-        searchPlaceholder="ค้นหาชื่อ/รหัสแผนก..."
-        tableId="settings-departments"
-        emptyText="ไม่พบแผนกที่ค้นหา"
-        emptyIcon={<Building2 className="h-10 w-10 text-primary/35" />}
-        toolbar={<Button size="sm" className="h-9 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มแผนก</Button>}
-      />
+  return (
+    <div className="nxset-main">
+      {!embedded && (
+        <>
+          <div className="nxset-head">
+            <div className="nxset-sum" role="group" aria-label="กรองแผนก">
+              {chip("ทั้งหมด", items.length, "all")}
+              {chip("ไม่มีพนักงาน", items.filter((d) => empCount(d) === 0).length, "noemp")}
+              {chip("ว่าง ไม่มีคนและอุปกรณ์", items.filter(isEmpty).length, "empty")}
+            </div>
+            <div className="nxset-acts">
+              <button type="button" className="nxr-btn pri" onClick={openAdd}><Plus aria-hidden="true" />เพิ่มแผนก</button>
+            </div>
+          </div>
+          <div className="nxset-tools">
+            <label className="nxr-search">
+              <Search aria-hidden="true" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อหรือรหัสแผนก" aria-label="ค้นหาชื่อหรือรหัสแผนก" />
+            </label>
+            <select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as DeptSort)}>
+              <option value="emp">เรียง: พนักงานมากสุด</option>
+              <option value="asset">เรียง: อุปกรณ์มากสุด</option>
+              <option value="name">เรียง: ชื่อแผนก</option>
+              <option value="code">เรียง: รหัส</option>
+            </select>
+          </div>
+        </>
+      )}
+
+      {embedded && rows.length > 0 && <p className="nxset-gh">แผนก · {rows.length}</p>}
+
+      {rows.length > 0 ? (
+        <section className="nx-card nx-still nxset-list">
+          {rows.map((d) => {
+            const list = [...(empByDept.get(d.id) ?? [])].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, "th"));
+            const isOpen = openId === d.id;
+            return (
+              <div key={d.id} className="nxset-dwrap">
+                <div className="nxset-drow">
+                  <button type="button" className="nxset-dbt" aria-expanded={isOpen} aria-controls={`dept-emps-${d.id}`} onClick={() => setOpenId(isOpen ? null : d.id)}>
+                    <ChevronRight aria-hidden="true" />
+                    <span><b>{d.name}</b><small>{d.code || "-"}</small></span>
+                  </button>
+                  <div className="nxset-bar"><i style={{ "--p": `${Math.round((list.length / maxEmp) * 100)}%` } as CSSProperties} />{list.length} คน</div>
+                  <span className="num">{d.assetCount ?? 0} ชิ้น</span>
+                  <div className="nxset-ra">
+                    <button type="button" className="nxset-ic" aria-label={`แก้ไข ${d.name}`} title="แก้ไข" onClick={() => openEdit(d)}><Pencil aria-hidden="true" /></button>
+                    <button type="button" className="nxset-ic" aria-label={`รวม ${d.name} เข้ากับแผนกอื่น`} title="รวมเข้ากับแผนกอื่น" onClick={() => { setFrom(d); setToId(""); }}><Merge aria-hidden="true" /></button>
+                    <button type="button" className="nxset-ic dng" aria-label={`ลบ ${d.name}`} title="ลบ" onClick={() => setDel(d)}><Trash2 aria-hidden="true" /></button>
+                  </div>
+                </div>
+                {isOpen && (
+                  <div className="nxset-dem" id={`dept-emps-${d.id}`}>
+                    <div className="nxset-demh">
+                      <span>พนักงานในแผนก {d.name} · {list.length} คน</span>
+                      {list.length > 0 && <button type="button" className="nxr-btn" onClick={() => onOpenEmployees(d.name)}>เปิดในหน้าพนักงาน<ChevronRight aria-hidden="true" /></button>}
+                    </div>
+                    {list.length > 0 ? (
+                      <ul>
+                        {list.map((e) => (
+                          <li key={e.id} className={cn(!e.isActive && "off")}>
+                            <i aria-hidden="true">{e.name.trim().charAt(0)}</i>
+                            <b>{employeeDisplayName(e.name, e.nickname)}</b>
+                            <small>{[e.jobTitle || "ไม่ระบุตำแหน่ง", e.isActive ? null : "ปิดใช้งาน"].filter(Boolean).join(" · ")}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="nxset-empty" style={{ padding: "8px 0" }}>ยังไม่มีพนักงานในแผนกนี้</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      ) : !embedded && (
+        <section className="nx-card nx-still"><p className="nxset-empty">ไม่พบแผนกที่ค้นหา<br />ลองแก้คำค้น หรือกด “ทั้งหมด” เพื่อล้างตัวกรอง</p></section>
+      )}
 
       {/* เพิ่ม / แก้ไข แผนก */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseDeptForm(o, (v) => { if (!v) closeForm(); }); }}>
@@ -221,8 +262,8 @@ function MergeTab({ items }: { items: NamedItem[] }) {
         <DialogContent>
           <DialogHeader><DialogTitle>ลบแผนก “{del?.name}”?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
-            {del && ((del.assetCount ?? 0) > 0 || (del.employeeCount ?? 0) > 0)
-              ? `แผนกนี้มี ${del.assetCount ?? 0} อุปกรณ์ · ${del.employeeCount ?? 0} พนักงาน — ต้องย้าย/รวมออกก่อนจึงจะลบได้`
+            {del && ((del.assetCount ?? 0) > 0 || empCount(del) > 0)
+              ? `แผนกนี้มี ${del.assetCount ?? 0} อุปกรณ์ · ${empCount(del)} พนักงาน — ต้องย้าย/รวมออกก่อนจึงจะลบได้`
               : "การลบนี้ย้อนกลับไม่ได้"}
           </p>
           <DialogFooter>
@@ -257,88 +298,25 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   );
 }
 
-export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
-  roleOptions: RoleOption[];
-  isAdmin: boolean;
-  users: AppUser[];
-  employees: EmpCard[];
-  departments: NamedItem[];
-  categories: { code: string; nameTh: string }[];
-  kbCategories: KbCategoryRow[];
-  positions: PositionRow[];
-}) {
-  const params = useSearchParams();
-  // "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
-  const VALID = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
-  // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม แต่ /settings เป็น
-  // force-dynamic — เดิมสลับแท็บผ่าน router.replace() สั่งให้ Server Component ทั้งหน้ารันใหม่ทุกครั้ง
-  // (ผู้ใช้/พนักงาน/แผนก/... ทุก query) ทั้งที่ข้อมูลทุกแท็บโหลดมาเป็น props ครบอยู่แล้ว — ใช้ state
-  // ในเครื่องเป็นแหล่งความจริง แล้ว sync URL ด้วย history.replaceState ตรงๆ แทน (ไม่ยิง navigation จริง)
-  const [tab, setTabState] = useState(() => {
-    const urlTab = params.get("tab");
-    return urlTab && VALID.includes(urlTab) ? urlTab : "users";
-  });
-  const setTab = (k: string) => {
-    setTabState(k);
-    window.history.replaceState(null, "", `/settings?tab=${k}`);
-  };
-  const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
-  const positionNames = positions.map((p) => p.name);
-
-  return (
-    <div className="space-y-4">
-      <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "position", l: "ตำแหน่งงาน" }, ...(isAdmin ? [{ k: "kbcat", l: "หมวดคลังความรู้" }, { k: "customfields", l: "ช่องเพิ่มเติม" }, { k: "system", l: "ระบบ" }] : [])]} />
-      {tab === "users" && (isAdmin
-        ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" roleOptions={roleOptions} people={users.map(userToPerson)} departments={deptOpts} jobTitles={positionNames} /></div>
-        : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
-      {tab === "emp" && (
-        <div className="space-y-3">
-          <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <LayoutDashboard className="h-4 w-4 text-primary" />
-              สรุปจำนวนพนักงานแยกตามแผนก พร้อมรายชื่อทั้งหมดในแต่ละแผนก
-            </p>
-            <Link href="/settings/employees/dashboard">
-              <Button size="sm" variant="secondary" className="shrink-0 gap-1">
-                <LayoutDashboard className="h-4 w-4" /> ภาพรวมตามแผนก
-              </Button>
-            </Link>
-          </Card>
-          <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} jobTitles={positionNames} />
-        </div>
-      )}
-      {tab === "dept" && <MergeTab items={departments} />}
-      {tab === "position" && <PositionTab positions={positions} />}
-      {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
-      {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
-      {tab === "system" && isAdmin && <SystemTab />}
-    </div>
-  );
-}
-
-function BackfillBar() {
+function BackfillButton() {
   const [pending, start] = useTransition();
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5">
-      <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <UserCog className="h-4 w-4 text-primary" />
-        ผูกผู้ใช้เว็บทุกคนเข้ากับทะเบียนพนักงาน และออกรหัสพนักงาน (EMP-#####) ให้อัตโนมัติ — ทำให้พวกเขาปรากฏในแท็บพนักงานพร้อมรหัส
-      </p>
-      <Button size="sm" className="shrink-0 gap-1" disabled={pending} onClick={() => start(async () => {
+    <button type="button" className="nxr-btn" disabled={pending}
+      title="ผูกผู้ใช้เว็บทุกคนเข้ากับทะเบียนพนักงาน และออกรหัสพนักงาน (EMP-#####) ให้อัตโนมัติ — ทำให้พวกเขาปรากฏในแท็บพนักงานพร้อมรหัส"
+      onClick={() => start(async () => {
         const r = await backfillUserEmployees();
         if (r.ok) toast.success(`เรียบร้อย — ผูกใหม่ ${r.linked ?? 0} ราย · ออกรหัส ${r.coded ?? 0} รหัส`);
         else toast.error(r.error ?? "ผิดพลาด");
       })}>
-        <UserCog className="h-4 w-4" /> ผูกผู้ใช้↔พนักงาน + ออกรหัส
-      </Button>
-    </Card>
+      <UserCog aria-hidden="true" />ผูกกับทะเบียนพนักงาน + ออกรหัส
+    </button>
   );
 }
 
-// จัดกลุ่มการ์ดตั้งค่าระบบเป็น 6 หมวดตามงานที่ผู้ดูแลมาทำ (จัดใหม่ 2569-10-03 — เดิม 6 หมวดที่กระจัดกระจาย:
+// จัดกลุ่มหน้าตั้งค่าระบบเป็น 6 หมวดตามงานที่ผู้ดูแลมาทำ (จัดใหม่ 2569-10-03 — เดิม 6 หมวดที่กระจัดกระจาย:
 // API Key/M365 อยู่ใน "แจ้งเตือน", KPI/RCA/โควตาวันลาแยกอยู่คนละหมวด) · SLA/เวลาทำการ/วันหยุด/ประเภทคำร้อง
 // รวมเป็นการ์ด "ตั้งค่า Service Desk" ใบเดียว (ADR 0023)
-// ห้ามเปลี่ยนเป็น tab ย่อยซ้อนอีกชั้น แค่หัวข้อกลุ่ม (section heading) พอ ไม่งั้นลึกเกินจำเป็น
+// ห้ามเปลี่ยนเป็น tab ย่อยซ้อนอีกชั้น แค่หัวข้อกลุ่ม + ตัวกรองกลุ่มพอ ไม่งั้นลึกเกินจำเป็น
 type SystemLinkCategory = "access" | "servicedesk" | "notify" | "data" | "asset" | "metrics";
 
 const SYSTEM_CATEGORY_LABEL: Record<SystemLinkCategory, string> = {
@@ -350,7 +328,9 @@ const SYSTEM_CATEGORY_LABEL: Record<SystemLinkCategory, string> = {
   metrics: "ตัวชี้วัดและวิเคราะห์",
 };
 
-const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck; category: SystemLinkCategory; external?: boolean }[] = [
+type SystemLink = { href: string; label: string; desc: string; icon: typeof ShieldCheck; category: SystemLinkCategory; external?: boolean };
+
+const SYSTEM_LINKS: SystemLink[] = [
   { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck, category: "access" },
   { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound, category: "access" },
   { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone, category: "access" },
@@ -396,41 +376,229 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
 ];
 
 const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["access", "servicedesk", "notify", "data", "asset", "metrics"];
+const RECENT_KEY = "nxset-recent";
+const RECENT_MAX = 4;
 
-function SystemTab() {
+const linkMatches = (l: SystemLink, query: string) => {
+  const s = query.trim().toLowerCase();
+  return !s || `${l.label} ${l.desc} ${SYSTEM_CATEGORY_LABEL[l.category]}`.toLowerCase().includes(s);
+};
+
+/**
+ * แท็บตั้งค่าระบบ — ค้นหาได้ กรองตามกลุ่มได้ และจำหน้าที่เพิ่งเปิดไว้ในเบราว์เซอร์ของแต่ละคน (localStorage ความสะดวกรายคน ไม่ใช่ข้อมูลของระบบ)
+ * `search` ส่งมา = โหมดผลค้นหารวม: แสดงเฉพาะป้ายที่ตรง ไม่มีแถบเครื่องมือ
+ */
+function SystemTab({ search }: { search?: string }) {
+  const embedded = search !== undefined;
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState<SystemLinkCategory | "">("");
+  const [recent, setRecent] = useState<string[]>([]);
+
+  // อ่านหลัง mount เท่านั้น — อ่านตอน render แรกทำให้ HTML ของ server กับ client ไม่ตรงกัน
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]");
+      if (Array.isArray(saved)) setRecent(saved.filter((x): x is string => typeof x === "string").slice(0, RECENT_MAX));
+    } catch { /* เบราว์เซอร์ปิด storage ไว้ = ไม่มีแถวเปิดล่าสุด */ }
+  }, []);
+  const remember = (href: string) => {
+    const next = [href, ...recent.filter((r) => r !== href)].slice(0, RECENT_MAX);
+    setRecent(next);
+    try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* เหมือนด้านบน */ }
+  };
+
+  const q = embedded ? search : query;
+  const tile = (l: SystemLink, small = false) => (
+    <Link key={l.href} href={l.href} className={cn("nxset-tile", small && "sm")} onClick={() => remember(l.href)}
+      {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+      <i aria-hidden="true"><l.icon /></i>
+      <b>{l.label}</b>
+      {!small && <small>{l.desc}{l.external ? " · เปิดแท็บใหม่" : ""}</small>}
+      {/* เปิดแท็บใหม่ต้องเตือนก่อนคลิก ไม่ใช่ให้ผู้ใช้เจอเซอร์ไพรส์หลังคลิกไปแล้ว */}
+      {l.external ? <ExternalLink aria-label="เปิดแท็บใหม่" /> : <ChevronRight aria-hidden="true" />}
+    </Link>
+  );
+
+  const sections = SYSTEM_CATEGORY_ORDER.filter((c) => embedded || !group || group === c).map((c) => ({
+    cat: c, links: SYSTEM_LINKS.filter((l) => l.category === c && linkMatches(l, q)),
+  })).filter((s) => s.links.length > 0);
+  const recentLinks = recent.map((href) => SYSTEM_LINKS.find((l) => l.href === href)).filter((l): l is SystemLink => !!l);
+
+  if (embedded) {
+    const hits = sections.flatMap((s) => s.links);
+    if (hits.length === 0) return null;
+    return (
+      <div className="nxset-sgrp">
+        <h3>การตั้งค่า · {hits.length}</h3>
+        <div className="nxset-tiles">{hits.map((l) => tile(l))}</div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {SYSTEM_CATEGORY_ORDER.map((cat) => {
-        const links = SYSTEM_LINKS.filter((l) => l.category === cat);
-        if (links.length === 0) return null;
-        return (
-          <div key={cat} className="space-y-3">
-            <h3 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">{SYSTEM_CATEGORY_LABEL[cat]}</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {links.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                  className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/25 dark:to-violet/5 dark:shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
-                    <l.icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground group-hover:text-primary">
-                      <span className="truncate">{l.label}</span>
-                      {/* เปิดแท็บใหม่ต้องเตือนก่อนคลิก ไม่ใช่ให้ผู้ใช้เจอเซอร์ไพรส์หลังคลิกไปแล้ว */}
-                      {l.external && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="เปิดแท็บใหม่" />}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{l.desc}</p>
-                  </div>
-                </Link>
+    <div className="nxset-main">
+      <div className="nxset-stool">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาการตั้งค่า เช่น SLA, สำรอง, LINE" aria-label="ค้นหาการตั้งค่า" />
+        </label>
+      </div>
+      <div className="nxset-sum" role="group" aria-label="กรองตามกลุ่ม">
+        <button type="button" className="nxset-chip" aria-pressed={group === ""} onClick={() => setGroup("")}><b>{SYSTEM_LINKS.length}</b>ทั้งหมด</button>
+        {SYSTEM_CATEGORY_ORDER.map((c) => (
+          <button key={c} type="button" className="nxset-chip" aria-pressed={group === c} onClick={() => setGroup(group === c ? "" : c)}>
+            <b>{SYSTEM_LINKS.filter((l) => l.category === c).length}</b>{SYSTEM_CATEGORY_LABEL[c]}
+          </button>
+        ))}
+      </div>
+
+      {!query.trim() && !group && recentLinks.length > 0 && (
+        <div className="nxset-sgrp">
+          <h3>เปิดล่าสุด</h3>
+          <div className="nxset-tiles nxset-recent">{recentLinks.map((l) => tile(l, true))}</div>
+        </div>
+      )}
+
+      {sections.length > 0 ? sections.map((s) => (
+        <div key={s.cat} className="nxset-sgrp">
+          <h3>{SYSTEM_CATEGORY_LABEL[s.cat]} · {s.links.length}</h3>
+          <div className="nxset-tiles">{s.links.map((l) => tile(l))}</div>
+        </div>
+      )) : (
+        <section className="nx-card nx-still">
+          <p className="nxset-empty">ไม่พบ “{query}”{group ? ` ในกลุ่ม ${SYSTEM_CATEGORY_LABEL[group]}` : ""}<br />ลองคำอื่น เช่น SLA, สำรอง, LINE, วันหยุด หรือกด “ทั้งหมด”</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
+const VALID_TABS = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
+/** แท็บที่ยังใช้ชิ้นส่วนธีมเดิม — วาดนอก .nasx (reset ปุ่มของธีม nx ทำให้ปุ่ม Tailwind เสียพื้น/ขอบ ดู CLAUDE.md) */
+const LEGACY_TABS = ["position", "kbcat", "customfields"];
+
+/**
+ * หน้าตั้งค่า (ธีม nx) — แบบที่อนุมัติ: docs/mockups/settings-nx-minimal-b.html ("เคาน์เตอร์ถามก่อน")
+ * บนสุด = ช่องค้นหาเดียวค้นข้ามทุกหมวด (ผู้ใช้งาน พนักงาน แผนก หน้าตั้งค่า) · ใต้ลงมา = แถบหมวดมีจำนวนกำกับ
+ */
+export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
+  roleOptions: RoleOption[];
+  isAdmin: boolean;
+  users: AppUser[];
+  employees: EmpCard[];
+  departments: NamedItem[];
+  categories: { code: string; nameTh: string }[];
+  kbCategories: KbCategoryRow[];
+  positions: PositionRow[];
+}) {
+  const params = useSearchParams();
+  // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม แต่ /settings เป็น
+  // force-dynamic — เดิมสลับแท็บผ่าน router.replace() สั่งให้ Server Component ทั้งหน้ารันใหม่ทุกครั้ง
+  // (ผู้ใช้/พนักงาน/แผนก/... ทุก query) ทั้งที่ข้อมูลทุกแท็บโหลดมาเป็น props ครบอยู่แล้ว — ใช้ state
+  // ในเครื่องเป็นแหล่งความจริง แล้ว sync URL ด้วย history.replaceState ตรงๆ แทน (ไม่ยิง navigation จริง)
+  const [tab, setTabState] = useState(() => {
+    const urlTab = params.get("tab");
+    return urlTab && VALID_TABS.includes(urlTab) ? urlTab : "users";
+  });
+  const [find, setFind] = useState("");
+  const [empDept, setEmpDept] = useState("");
+  const setTab = (k: string) => {
+    setTabState(k);
+    setFind("");
+    if (k !== "emp") setEmpDept("");
+    window.history.replaceState(null, "", `/settings?tab=${k}`);
+  };
+  const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
+  const positionNames = positions.map((p) => p.name);
+  const userPeople = useMemo(() => users.map(userToPerson), [users]);
+  const empPeople = useMemo(() => employees.map(empToPerson), [employees]);
+
+  const tabs: { k: string; l: string; n?: number; sep?: boolean }[] = [
+    { k: "users", l: "ผู้ใช้งาน", n: users.length },
+    { k: "emp", l: "พนักงาน", n: employees.length },
+    { k: "dept", l: "แผนก", n: departments.length, sep: true },
+    { k: "position", l: "ตำแหน่งงาน", n: positions.length },
+    ...(isAdmin ? [
+      { k: "kbcat", l: "หมวดคลังความรู้", n: kbCategories.length },
+      { k: "customfields", l: "ช่องเพิ่มเติม" },
+      { k: "system", l: "ตั้งค่าระบบ", n: SYSTEM_LINKS.length, sep: true },
+    ] : []),
+  ];
+
+  const searching = find.trim() !== "";
+  const hitCount = searching
+    ? (isAdmin ? userPeople.filter((p) => personMatches(p, find)).length : 0)
+      + empPeople.filter((p) => personMatches(p, find)).length
+      + departments.filter((d) => deptMatches(d, find)).length
+      + (isAdmin ? SYSTEM_LINKS.filter((l) => linkMatches(l, find)).length : 0)
+    : 0;
+  const openEmployeesOf = (deptName: string) => { setTabState("emp"); setFind(""); setEmpDept(deptName); window.history.replaceState(null, "", "/settings?tab=emp"); };
+
+  return (
+    <>
+      <div className="nasx">
+        <NxFx />
+        <div className="nxr nxrp nxset">
+          <div className="nxr-wrap">
+            <div className="nxset-top">
+              <div>
+                <h1>ตั้งค่า</h1>
+                <p>ผู้ใช้งาน พนักงาน ข้อมูลหลัก และการตั้งค่าของระบบ</p>
+              </div>
+              <label className="nxset-find">
+                <Search aria-hidden="true" />
+                <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="ค้นหาคน แผนก หรือการตั้งค่า" aria-label="ค้นหาคน แผนก หรือการตั้งค่า" />
+              </label>
+            </div>
+
+            <div className="nxset-tabs" role="tablist" aria-label="หมวดของหน้าตั้งค่า">
+              {tabs.map((t) => (
+                <span key={t.k} style={{ display: "contents" }}>
+                  {t.sep && <span className="nxset-sep" aria-hidden="true" />}
+                  <button type="button" role="tab" className="nxset-tb" aria-selected={!searching && tab === t.k} onClick={() => setTab(t.k)}>
+                    {t.l}{t.n != null && <span>{t.n}</span>}
+                  </button>
+                </span>
               ))}
             </div>
+
+            {searching ? (
+              <div className="nxset-main">
+                {isAdmin && <PeopleDirectory kind="user" search={find} roleOptions={roleOptions} people={userPeople} departments={deptOpts} jobTitles={positionNames} />}
+                <PeopleDirectory kind="employee" search={find} people={empPeople} departments={deptOpts} jobTitles={positionNames} />
+                <DepartmentsTab search={find} items={departments} employees={employees} onOpenEmployees={openEmployeesOf} />
+                {isAdmin && <SystemTab search={find} />}
+                {hitCount === 0 && (
+                  <section className="nx-card nx-still">
+                    <p className="nxset-empty">ไม่พบ “{find}”<br />ลองค้นด้วยชื่อ รหัสพนักงาน อีเมล ชื่อแผนก หรือคำอย่าง SLA, สำรอง, LINE</p>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <>
+                {tab === "users" && (isAdmin
+                  ? <PeopleDirectory kind="user" roleOptions={roleOptions} people={userPeople} departments={deptOpts} jobTitles={positionNames} toolbarExtra={<BackfillButton />} />
+                  : <section className="nx-card nx-still"><p className="nxset-empty">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p></section>)}
+                {tab === "emp" && (
+                  <PeopleDirectory key={empDept} kind="employee" people={empPeople} departments={deptOpts} jobTitles={positionNames} initialDept={empDept || undefined}
+                    toolbarExtra={<Link className="nxr-btn" href="/settings/employees/dashboard"><LayoutDashboard aria-hidden="true" />ภาพรวมตามแผนก</Link>} />
+                )}
+                {tab === "dept" && <DepartmentsTab items={departments} employees={employees} onOpenEmployees={openEmployeesOf} />}
+                {tab === "system" && isAdmin && <SystemTab />}
+              </>
+            )}
           </div>
-        );
-      })}
-    </div>
+        </div>
+      </div>
+
+      {!searching && LEGACY_TABS.includes(tab) && (
+        <div className="nxset-legacy">
+          {tab === "position" && <PositionTab positions={positions} />}
+          {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
+          {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
+        </div>
+      )}
+    </>
   );
 }

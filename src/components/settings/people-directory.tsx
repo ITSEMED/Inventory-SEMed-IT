@@ -197,29 +197,53 @@ export function M365Ic({ className, size = 13 }: { className?: string; size?: nu
 }
 
 /* --------------------------- Component ---------------------------- */
-export function PeopleDirectory({ roleOptions = [], ...props }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[]; roleOptions?: RoleOption[] }) {
+export function PeopleDirectory({ roleOptions = [], ...props }: PeopleDirectoryProps & { roleOptions?: RoleOption[] }) {
   return <RoleOptionsProvider value={roleOptions}><PeopleDirectoryInner {...props} /></RoleOptionsProvider>;
 }
 
-function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[] }) {
+type PeopleDirectoryProps = {
+  kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[];
+  /** ส่งมา = โหมดผลค้นหารวมของหน้าตั้งค่า: กรองด้วยคำนี้ แสดงเป็นรายการ ไม่มีแถบตัวกรอง และไม่วาดอะไรเลยถ้าไม่พบ */
+  search?: string;
+  /** แผนกที่กรองไว้ตอนเปิด (มาจากปุ่ม "เปิดในหน้าพนักงาน" ของแท็บแผนก) */
+  initialDept?: string;
+  /** ปุ่มเสริมของแท็บ วางก่อนปุ่มเพิ่ม (เช่น ผูกผู้ใช้กับพนักงาน, ภาพรวมตามแผนก) */
+  toolbarExtra?: React.ReactNode;
+};
+
+/** ตรงกับคำค้นหรือไม่ — ใช้ร่วมกับช่องค้นหารวมของหน้าตั้งค่า (settings-client.tsx) */
+export function personMatches(m: Person, query: string): boolean {
+  const s = query.trim().toLowerCase();
+  return !s || [m.name, m.nickname, m.code, m.role, m.dept, m.email].some((f) => (f ?? "").toLowerCase().includes(s));
+}
+
+const PAGE_SIZE = 20;
+const ALL_DEPTS = "ทั้งหมด";
+
+function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, initialDept, toolbarExtra }: PeopleDirectoryProps) {
   const router = useRouter();
   const [, startTx] = useTransition();
-  const [query, setQuery] = useState("");
-  const [dept, setDept] = useState("ทั้งหมด");
+  const embedded = search !== undefined;
+  const [dept, setDept] = useState(initialDept ?? ALL_DEPTS);
   const [status, setStatus] = useState<"all" | "on" | "off">("all");
+  const [adminOnly, setAdminOnly] = useState(false);
+  const [view, setView] = useState<"card" | "list">("card");
+  const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<Person | null>(null); // delete-with-devices warning
   const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
   const [resignFor, setResignFor] = useState<Person | null>(null); // ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee)
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
+  const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))).sort((a, b) => a.localeCompare(b, "th")), [people]);
   // ทีมงาน/ระดับ ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ซ้ำ (ตำแหน่งงานมาจาก master list "Position" แทน ดู jobTitles prop)
   const teamOptions = useMemo(() => Array.from(new Set(people.map((p) => p.team).filter((v): v is string => !!v))), [people]);
   const levelOptions = useMemo(() => Array.from(new Set(people.map((p) => p.level).filter((v): v is string => !!v))), [people]);
   const total = people.length;
   const online = people.filter((m) => m.isActive).length;
+  const adminCount = people.filter((m) => m.isAdmin).length;
   const [suspOnly, setSuspOnly] = useState(false);
   const suspCount = useMemo(() => (kind === "employee" ? people.filter(isSuspicious).length : 0), [people, kind]);
   // "มี M365" / "ยังไม่ระบุ" — เลือกได้ทีละตัว (กดซ้ำเพื่อยกเลิก) เหมือนปุ่มน่าสงสัย
@@ -234,14 +258,20 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: 
     return { has: basic + standard, basic, standard, unset };
   }, [people, kind]);
 
-  const q = query.trim().toLowerCase();
-  const team = people
-    .filter((m) => dept === "ทั้งหมด" || m.dept === dept)
-    .filter((m) => status === "all" || (status === "on") === m.isActive)
-    .filter((m) => !suspOnly || isSuspicious(m))
-    .filter((m) => m365Filter === null || (m365Filter === "has" ? hasM365(m.m365Plan) : m.m365Plan == null))
-    .filter((m) => !q || [m.name, m.code, m.role, m.dept, m.email].some((f) => (f ?? "").toLowerCase().includes(q)));
-  const filtering = q !== "" || dept !== "ทั้งหมด" || status !== "all" || suspOnly || m365Filter !== null;
+  const team = embedded
+    ? people.filter((m) => personMatches(m, search))
+    : people
+        .filter((m) => dept === ALL_DEPTS || m.dept === dept)
+        .filter((m) => status === "all" || (status === "on") === m.isActive)
+        .filter((m) => !adminOnly || m.isAdmin)
+        .filter((m) => !suspOnly || isSuspicious(m))
+        .filter((m) => m365Filter === null || (m365Filter === "has" ? hasM365(m.m365Plan) : m.m365Plan == null));
+  const filtering = dept !== ALL_DEPTS || status !== "all" || adminOnly || suspOnly || m365Filter !== null;
+  const clearFilters = () => { setDept(ALL_DEPTS); setStatus("all"); setAdminOnly(false); setSuspOnly(false); setM365Filter(null); setPage(0); };
+  // ตัวกรองเปลี่ยนแล้วหน้าที่เปิดอยู่อาจเกินจำนวนหน้าจริง — หนีบไว้แทนการ reset ใน effect
+  const pageCount = Math.max(1, Math.ceil(team.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const shown = embedded ? team : team.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const openMember = openId != null ? people.find((m) => m.id === openId) ?? null : null;
 
@@ -257,10 +287,23 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: 
   // ไม่มีป๊อปอัปเตือนเลย (เขียนเงื่อนไขไว้ให้ผ่านเฉพาะเคสมีอุปกรณ์เท่านั้น) กดพลาดแล้วกู้คืนจากถังขยะ
   // ได้ก็จริง แต่ไม่ควรให้ปุ่มเดียวลบข้อมูลคนได้ทันทีโดยไม่ถามเลยสักครั้ง
   const requestRemove = (m: Person) => setPending(m);
-  // ปิดใช้งานพนักงาน (isActive → false) ต้องถามวันที่พ้นสภาพก่อนเสมอ — เปิด dialog ก่อนแล้วค่อย
-  // startTransition ตอนกดยืนยัน (เปิด dialog จากใน transition ทำให้ปุ่มค้างเงียบๆ บน React 19)
-  const toggleActive = (m: Person) => {
+  // ปิดใช้งานต้องถามก่อนเสมอ (ผู้ใช้สั่ง 2569-10-09 — เคยปิดบัญชีผู้ดูแลระบบโดยไม่ตั้งใจ):
+  //   พนักงาน → ถามวันที่พ้นสภาพ (ResignDateDialog) · ผู้ใช้ → กล่องยืนยัน เตือนเพิ่มถ้าเป็นผู้ดูแลระบบ
+  // ถามให้จบก่อนแล้วค่อย startTransition (เปิด dialog จากใน transition ทำให้ปุ่มค้างเงียบๆ บน React 19)
+  const toggleActive = async (m: Person) => {
     if (kind === "employee" && m.isActive) { setResignFor(m); return; }
+    if (kind === "user" && m.isActive) {
+      const activeAdmins = people.filter((p) => p.isAdmin && p.isActive).length;
+      const ok = await confirm({
+        title: `ปิดใช้งาน ${m.name}?`,
+        description: m.isAdmin
+          ? `บัญชีนี้เป็นผู้ดูแลระบบ และจะล็อกอินไม่ได้ทันที ตอนนี้มีผู้ดูแลระบบที่เปิดใช้งาน ${activeAdmins} คน ข้อมูลและประวัติยังอยู่ครบ เปิดกลับได้ทุกเมื่อ`
+          : "บัญชีนี้จะล็อกอินเข้าระบบไม่ได้ทันที ข้อมูลและประวัติยังอยู่ครบ เปิดกลับได้ทุกเมื่อ",
+        confirmLabel: "ยืนยันปิดใช้งาน",
+        tone: "destructive",
+      });
+      if (!ok) return;
+    }
     startTx(async () => {
       const r = kind === "employee" ? await setEmployeeActive(m.id, true) : await setUserActive({ id: m.id, isActive: !m.isActive });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
@@ -276,136 +319,80 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: 
     });
   };
 
+  const chip = (label: string, n: number, pressed: boolean, onClick: () => void, opts?: { sub?: string; warn?: boolean; title?: string }) => (
+    <button type="button" className={cn("nxset-chip", opts?.warn && "warn")} aria-pressed={pressed} title={opts?.title} onClick={() => { onClick(); setPage(0); }}>
+      <b>{n}</b>{label}{opts?.sub && <small>{opts.sub}</small>}
+    </button>
+  );
+  const itemProps = (m: Person) => ({
+    m, kind,
+    onOpen: () => { setOpenId(m.id); setEditMode(false); },
+    onEdit: () => { setOpenId(m.id); setEditMode(true); },
+    onRemove: () => requestRemove(m),
+    onToggle: () => toggleActive(m),
+  });
+  const kindLabel = kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน";
+
   return (
-    <div>
+    <div className="nxset-main">
       <style>{KEYFRAMES}</style>
+      {confirmDialog}
 
-      {/* Header */}
-      <div className="mb-[18px] flex flex-wrap items-end justify-between gap-5">
-        <p className="m-0 text-[13.5px] text-muted-foreground">
-          {kind === "employee" ? "พนักงาน" : "ผู้ใช้งาน"}ทั้งหมด <span className="font-semibold text-foreground">{total}</span> คน ·{" "}
-          <span className="font-semibold text-primary">{online}</span> คนเปิดใช้งาน
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-[42px] w-[280px] max-w-[60vw] items-center gap-[9px] rounded-xl border border-primary/15 bg-card/70 px-3.5">
-            <Ic d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0m10 4 4.3 4.3" className="text-muted-foreground" w={16} sw={1.9} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อ, รหัส, แผนก, อีเมล..."
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-            />
+      {!embedded && (
+        <div className="nxset-head">
+          <div className="nxset-sum" role="group" aria-label={`กรอง${kindLabel}`}>
+            {chip("ทั้งหมด", total, !filtering, clearFilters)}
+            {chip(kind === "employee" ? "ใช้งาน" : "เปิดใช้งาน", online, status === "on", () => setStatus((v) => (v === "on" ? "all" : "on")))}
+            {chip(kind === "employee" ? "ปิด" : "ปิดใช้งาน", total - online, status === "off", () => setStatus((v) => (v === "off" ? "all" : "off")))}
+            {kind === "user" && chip("ผู้ดูแลระบบ", adminCount, adminOnly, () => setAdminOnly((v) => !v))}
+            {kind === "employee" && chip("มี M365", m365Counts.has, m365Filter === "has", () => setM365Filter((v) => (v === "has" ? null : "has")), { sub: `Basic ${m365Counts.basic} · Standard ${m365Counts.standard}` })}
+            {kind === "employee" && chip("ยังไม่ระบุ M365", m365Counts.unset, m365Filter === "unset", () => setM365Filter((v) => (v === "unset" ? null : "unset")), { title: "ยังไม่ได้ระบุว่ามี license หรือไม่ — คนละอย่างกับ “ยืนยันแล้วว่าไม่มี”" })}
+            {kind === "employee" && suspCount > 0 && chip("น่าสงสัย", suspCount, suspOnly, () => setSuspOnly((v) => !v), { warn: true, title: "แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)" })}
           </div>
-          <Button onClick={() => setAddOpen(true)} className="h-[42px] whitespace-nowrap px-[18px] text-[13.5px]">
-            <Ic d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6" w={17} sw={2.2} />
-            {kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
-          </Button>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {["ทั้งหมด", ...deptNames].map((name) => {
-            const active = dept === name;
-            return (
-              <button
-                key={name}
-                onClick={() => setDept(name)}
-                className={cn(
-                  "rounded-[10px] border px-[15px] py-2 text-[12.5px] font-semibold transition-colors",
-                  active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card/60 text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex items-center gap-2">
-          {kind === "employee" && suspCount > 0 && (
-            <button
-              onClick={() => setSuspOnly((v) => !v)}
-              title="แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)"
-              className={cn(
-                "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-warm",
-                suspOnly ? "border-warm/70 bg-warm/20" : "border-warm/35 bg-card/60"
-              )}
-            >
-              ⚠ น่าสงสัย <span className="rounded-full bg-warm/25 px-1.5 py-px text-[10.5px]">{suspCount}</span>
+          <div className="nxset-acts">
+            {deptNames.length > 0 && (
+              <select className="nxset-sel" aria-label="แผนก" value={dept} onChange={(e) => { setDept(e.target.value); setPage(0); }}>
+                <option value={ALL_DEPTS}>ทุกแผนก</option>
+                {deptNames.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            )}
+            <div className="nx-seg" role="group" aria-label="มุมมอง">
+              <button type="button" aria-pressed={view === "card"} onClick={() => setView("card")}>การ์ดรูป</button>
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>รายการ</button>
+            </div>
+            {toolbarExtra}
+            <button type="button" className="nxr-btn pri" onClick={() => setAddOpen(true)}>
+              <Ic d="M12 5v14M5 12h14" w={16} sw={2} />{kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
             </button>
-          )}
-          {/* M365 — ชิปกรองพร้อมตัวนับ ตอบโจทย์ "กวาดตาหาว่าใครมี/ไม่มี" โดยไม่เพิ่ม UI แยก */}
-          {kind === "employee" && (
-            <>
-              <button
-                onClick={() => setM365Filter((v) => (v === "has" ? null : "has"))}
-                aria-pressed={m365Filter === "has"}
-                title={`ถือ Microsoft 365 อยู่ ${m365Counts.has} คน (Basic ${m365Counts.basic} · Standard ${m365Counts.standard})`}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-violet",
-                  m365Filter === "has" ? "border-violet/75 bg-violet/25" : "border-violet/30 bg-card/60"
-                )}
-              >
-                <M365Ic size={12} /> มี M365
-                <span className="rounded-full bg-violet/25 px-1.5 py-px text-[10.5px]">{m365Counts.has}</span>
-                {m365Counts.has > 0 && <span className="text-[10.5px] font-medium text-violet/80">B {m365Counts.basic} · S {m365Counts.standard}</span>}
-              </button>
-              <button
-                onClick={() => setM365Filter((v) => (v === "unset" ? null : "unset"))}
-                aria-pressed={m365Filter === "unset"}
-                title="ยังไม่ได้ระบุว่ามี license หรือไม่ — คนละอย่างกับ “ยืนยันแล้วว่าไม่มี”"
-                className={cn(
-                  "flex items-center gap-1.5 rounded-[10px] border px-[13px] py-2 text-xs font-semibold text-muted-foreground",
-                  m365Filter === "unset" ? "border-border-strong bg-foreground/[0.08]" : "border-border bg-card/60"
-                )}
-              >
-                ยังไม่ระบุ
-                <span className="rounded-full bg-foreground/[0.08] px-1.5 py-px text-[10.5px]">{m365Counts.unset}</span>
-              </button>
-            </>
-          )}
-          <div className="flex items-center gap-[5px] rounded-[11px] border border-border bg-card/60 p-1">
-            {([["all", "ทั้งหมด"], ["on", "ใช้งาน"], ["off", "ปิด"]] as const).map(([k, label]) => {
-              const active = status === k;
-              return (
-                <button
-                  key={k}
-                  onClick={() => setStatus(k)}
-                  // ชิปกรองสถานะ — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม ~36px) sm: ขึ้นไปเท่าเดิม
-                  className={cn(
-                    "inline-flex min-h-11 touch-manipulation items-center rounded-lg px-[13px] py-[7px] text-xs font-semibold transition-colors sm:min-h-0",
-                    active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
           </div>
         </div>
-      </div>
-      <p className="mb-5 text-xs text-muted-foreground">
-        แสดง <span className="font-semibold text-muted-foreground">{team.length}</span> จาก <span className="font-semibold text-muted-foreground">{total}</span> คน
-      </p>
+      )}
 
-      {/* Grid / Empty */}
-      {team.length > 0 ? (
-        <div className="grid gap-[22px]" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))" }}>
-          {team.map((m) => (
-            <PersonCard key={m.id} m={m} kind={kind} onOpen={() => { setOpenId(m.id); setEditMode(false); }} onEdit={() => { setOpenId(m.id); setEditMode(true); }} onRemove={() => requestRemove(m)} onToggle={() => toggleActive(m)} />
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-primary/25 bg-card/40 px-5 py-[70px] text-center">
-          <div className="mb-[18px] flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/[0.08]">
-            <Ic d="M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 20c0-3.3 3-6 7-6s7 2.7 7 6M17 8h5M19.5 5.5v5" className="text-muted-foreground" w={28} sw={1.7} />
+      {embedded && team.length > 0 && <p className="nxset-gh">{kindLabel} · {team.length}</p>}
+
+      {shown.length > 0 ? (
+        !embedded && view === "card" ? (
+          <div className="nxset-cards">{shown.map((m) => <PersonCard key={m.id} {...itemProps(m)} />)}</div>
+        ) : (
+          <section className="nx-card nx-still nxset-list">{shown.map((m) => <PersonRow key={m.id} {...itemProps(m)} />)}</section>
+        )
+      ) : !embedded && (
+        <section className="nx-card nx-still">
+          <p className="nxset-empty">
+            {total > 0 && filtering ? "ไม่มีรายชื่อในตัวกรองนี้" : "ยังไม่มีรายชื่อในระบบ"}<br />
+            {total > 0 && filtering ? "กดล้างตัวกรองเพื่อดูทั้งหมด" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}
+          </p>
+          {total > 0 && filtering && <div className="nxset-acts" style={{ justifyContent: "center" }}><button type="button" className="nxr-btn" onClick={clearFilters}>ล้างตัวกรอง</button></div>}
+        </section>
+      )}
+
+      {!embedded && team.length > PAGE_SIZE && (
+        <div className="nxset-pg">
+          <span>แสดง {safePage * PAGE_SIZE + 1}–{Math.min(team.length, (safePage + 1) * PAGE_SIZE)} จาก {team.length} คน</span>
+          <div className="nxset-acts">
+            <button type="button" className="nxr-btn" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</button>
+            <button type="button" className="nxr-btn" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>ถัดไป</button>
           </div>
-          <h3 className="m-0 text-lg font-semibold text-foreground">{total > 0 && filtering ? "ไม่พบรายชื่อที่ตรงกับเงื่อนไข" : "ยังไม่มีรายชื่อในระบบ"}</h3>
-          <p className="mx-auto mb-5 mt-2 max-w-[340px] text-[13px] text-muted-foreground">{total > 0 && filtering ? "ลองล้างตัวกรองหรือแก้คำค้นหา" : "เริ่มด้วยการเพิ่มรายชื่อคนแรก"}</p>
-          <Button onClick={() => (filtering ? (setQuery(""), setDept("ทั้งหมด"), setStatus("all"), setSuspOnly(false), setM365Filter(null)) : setAddOpen(true))} className="h-[42px] px-5 text-[13.5px]">
-            {total > 0 && filtering ? "ล้างตัวกรอง" : "+ เพิ่มรายชื่อ"}
-          </Button>
         </div>
       )}
 
@@ -469,7 +456,7 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: 
   );
 }
 
-/* ------------------------- Card --------------------------- */
+/* ------------------------- Card / Row --------------------------- */
 /** แถวที่น่าจะเป็นอุปกรณ์ใส่ผิดช่องพนักงาน: รหัสเป็นตัวเลขล้วน 6-8 หลัก (คล้าย asset id) หรือ ไม่มีอีเมล+ไม่มีแผนก */
 function isSuspicious(m: Person): boolean {
   const codeLikeAsset = /^\d{6,8}$/.test((m.employeeCode ?? "").trim());
@@ -477,88 +464,90 @@ function isSuspicious(m: Person): boolean {
   return codeLikeAsset || noContactNoDept;
 }
 
-function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person; kind: "employee" | "user"; onOpen: () => void; onEdit: () => void; onRemove: () => void; onToggle: () => void }) {
-  const s = statusStyle(m.isActive);
-  const hasDv = m.deviceCount > 0;
-  const susp = kind === "employee" && isSuspicious(m);
+type PersonItemProps = { m: Person; kind: "employee" | "user"; onOpen: () => void; onEdit: () => void; onRemove: () => void; onToggle: () => void };
+
+const openOnKey = (onOpen: () => void) => (e: React.KeyboardEvent) => {
+  if (e.target !== e.currentTarget) return; // ปุ่มข้างในจัดการคีย์ของตัวเอง
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); }
+};
+
+/** สวิตช์เปิด/ปิดใช้งาน — มีข้อความกำกับเสมอ · ปิดใช้งานถามยืนยันก่อน (toggleActive ใน PeopleDirectoryInner) */
+function ActiveSwitch({ m, onToggle }: { m: Person; onToggle: () => void }) {
   return (
-    <div
-      className="empcard relative h-[472px] overflow-hidden rounded-[16px] border border-border bg-card shadow-2xl"
-      onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      title="คลิกเพื่อดูโปรไฟล์เต็ม"
-    >
-      <Photo photo={m.photoUrl} name={m.name} fit="cover" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-card/60 to-card" style={{ backgroundImage: "linear-gradient(to bottom,transparent 26%,hsl(var(--card)/.4) 50%,hsl(var(--card)/.9) 74%,hsl(var(--card)) 96%)" }} />
-      <button
-        type="button" aria-label={m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"}
-        onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        className={cn("tap-target absolute left-3 top-3 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-2.5 backdrop-blur-md", s.border)}
-      >
-        <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} style={s.anim ? { animation: "pulseDot 2s infinite" } : undefined} />
-        <span className={cn("text-[10px] font-semibold", s.text)}>{s.label}</span>
+    <button type="button" role="switch" className="nxset-sw" aria-checked={m.isActive} aria-label={`${m.isActive ? "ปิด" : "เปิด"}ใช้งาน ${m.name}`}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+      <i />{m.isActive ? "ใช้งาน" : "ปิดอยู่"}
+    </button>
+  );
+}
+
+function ItemActions({ m, onEdit, onRemove }: { m: Person; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <div className="nxset-ra">
+      <button type="button" className="nxset-ic" aria-label={`แก้ไข ${m.name}`} title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }}>
+        <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={16} sw={1.9} />
       </button>
-      <div className={cn("pointer-events-none absolute right-3 top-3 flex items-center gap-[5px] rounded-full border bg-background/70 px-2.5 py-[5px] text-[10px] font-semibold backdrop-blur-md", m.isAdmin ? "border-primary/35 text-primary" : "border-border text-muted-foreground")}>
-        <Ic d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" w={11} sw={2} />
-        {m.permLabel}
+      <button type="button" className="nxset-ic dng" aria-label={`ลบ ${m.name}`} title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+        <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
+      </button>
+    </div>
+  );
+}
+
+function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
+  const hasDv = m.deviceCount > 0;
+  return (
+    <div className="nxset-tags">
+      {/* M365 แสดงทุกสถานะ (รวม "ยังไม่ระบุ") เฉพาะ employee — userToPerson ไม่ได้ส่ง m365Plan มา */}
+      {kind === "employee" && <span className={cn("nxset-tag", !hasM365(m.m365Plan) && "dim")} title={`Microsoft 365: ${m365Style(m.m365Plan).label}`}>{m365Style(m.m365Plan).label}</span>}
+      <span className={cn("nxset-tag", !hasDv && "dim")}>{hasDv ? `ถือครอง ${m.deviceCount} ชิ้น` : "ไม่มีอุปกรณ์"}</span>
+      {m.disbursed != null && m.disbursed > 0 && <span className="nxset-tag">เบิก {m.disbursed}</span>}
+      {kind === "employee" && isSuspicious(m) && <span className="nxset-tag warn" title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ">น่าสงสัย</span>}
+    </div>
+  );
+}
+
+/** การ์ดรูปใหญ่ (มุมมองเริ่มต้น) — รูปเต็มใบ ข้อความทับบนม่านมืด กดทั้งใบเพื่อเปิดโปรไฟล์ */
+function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemProps) {
+  return (
+    <article className="nxset-pc" onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`} onKeyDown={openOnKey(onOpen)}>
+      <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
+      <div className="nxset-pct">
+        <ActiveSwitch m={m} onToggle={onToggle} />
+        <span className={cn("nxset-tag", m.isAdmin && "adm")}>{m.permLabel}</span>
       </div>
-      {susp && (
-        <div title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ" className="pointer-events-none absolute right-3 top-11 flex items-center gap-1 rounded-full border border-warm/50 bg-warm/25 px-2.5 py-1 text-[9.5px] font-bold text-warm backdrop-blur-md">
-          ⚠ น่าสงสัย
+      <div className="nxset-pcb">
+        <div>
+          <b>{employeeDisplayName(m.name, m.nickname)}</b><br />
+          <small>{m.subtitle || "ไม่ระบุตำแหน่ง"}</small>
         </div>
-      )}
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 px-[18px] pb-[18px]">
-        <div className="flex items-center gap-[7px]">
-          <h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-bold text-foreground" style={{ textShadow: "0 1px 12px hsl(var(--background)/.5)" }}>{employeeDisplayName(m.name, m.nickname)}</h3>
-          {m.isAdmin && <Verified />}
-        </div>
-        <p className="mt-1 line-clamp-2 text-[12.5px] text-muted-foreground">{m.subtitle || "—"}</p>
-        {m.code && (
-          <div className="mt-2 inline-flex items-center gap-[5px] rounded-full border border-primary/20 bg-background/50 px-[9px] py-[3px] backdrop-blur-sm">
-            <Ic d="M3 4h18v16H3zM7 9h4M7 13h7M7 17h5" className="text-primary" w={11} sw={1.8} />
-            <span className="font-mono text-[11px] font-semibold tracking-wide text-primary">{m.code}</span>
-          </div>
-        )}
-
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border bg-background/50 px-2.5 py-1 backdrop-blur-sm", hasDv ? "border-primary/22 text-primary" : "border-border text-muted-foreground")}>
-            <Ic d="M2 4h20v13H2zM2 20h20" w={13} sw={1.8} />
-            <span className="text-[11px] font-semibold">{hasDv ? `ถือครอง ${m.deviceCount}` : "ไม่มีอุปกรณ์"}</span>
-          </span>
-          {/* M365 — render ทุกสถานะเพื่อให้ตำแหน่งชิปคงที่ทุกใบ กวาดตาเป็นคอลัมน์ได้
-              เฉพาะ employee เพราะ userToPerson ไม่ได้ส่ง m365Plan มา (จะขึ้น "ยังไม่ระบุ" ผิดทุกใบ) */}
-          {kind === "employee" && (() => {
-            const g = m365Style(m.m365Plan);
-            return (
-              <span title={`Microsoft 365: ${g.label}`} className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 backdrop-blur-sm", g.border, g.bg)}>
-                <M365Ic className={g.text} />
-                <span className={cn("text-[11px] font-semibold", g.text)}>{g.short}</span>
-              </span>
-            );
-          })()}
-          {m.disbursed != null && m.disbursed > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-2.5 py-1 backdrop-blur-sm">
-              <Ic d="M12 19V5M5 12l7-7 7 7" className="text-muted-foreground" w={13} sw={1.8} />
-              <span className="text-[11px] font-semibold text-muted-foreground">เบิก {m.disbursed}</span>
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3 flex flex-col gap-1.5">
-          {m.email && <div className="flex items-center gap-[9px]"><Ic d="M3 5h18v14H3zM3 7l9 6 9-6" className="text-muted-foreground" /><span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{m.email}</span></div>}
-          {m.phone && <div className="flex items-center gap-[9px]"><Ic d="M4 5c0 9 6 15 15 15l1.5-3.5-4-2-2 2c-2-1-4-3-5-5l2-2-2-4L4 5z" className="text-muted-foreground" /><span className="text-xs text-muted-foreground">{m.phone}</span></div>}
-        </div>
-
-        <div className="pointer-events-auto mt-4 flex justify-end gap-[9px]">
-          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} className="tap-target flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-background/60 text-primary backdrop-blur-sm">
-            <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={16} sw={1.9} />
-          </button>
-          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="tap-target flex h-10 w-10 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10 text-destructive backdrop-blur-sm">
-            <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
-          </button>
-        </div>
+        {m.code && <span className="mono">{m.code}</span>}
+        <ItemTags m={m} kind={kind} />
+        {(m.email || m.phone) && <small>{[m.email, m.phone].filter(Boolean).join(" · ")}</small>}
+        <div className="nxset-pcf"><ItemActions m={m} onEdit={onEdit} onRemove={onRemove} /></div>
       </div>
+    </article>
+  );
+}
+
+/** แถวของมุมมองรายการ และของผลค้นหารวม */
+function PersonRow({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemProps) {
+  return (
+    <div className={cn("nxset-row open", !m.isActive && "off")} onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`} onKeyDown={openOnKey(onOpen)}>
+      <span className="nxset-av" aria-hidden="true">
+        {m.photoUrl ? <Image src={m.photoUrl} alt="" fill sizes="44px" /> : m.name.trim().charAt(0)}
+      </span>
+      <div className="nxset-who">
+        <b>{employeeDisplayName(m.name, m.nickname)}</b>
+        <small>{m.subtitle || "ไม่ระบุตำแหน่ง"}</small>
+        <ItemTags m={m} kind={kind} />
+      </div>
+      <div className="nxset-ct">
+        {m.email || "ไม่มีอีเมล"}
+        <small>{[m.code, kind === "user" ? m.permLabel : null, m.phone].filter(Boolean).join(" · ")}</small>
+      </div>
+      <ActiveSwitch m={m} onToggle={onToggle} />
+      <ItemActions m={m} onEdit={onEdit} onRemove={onRemove} />
     </div>
   );
 }

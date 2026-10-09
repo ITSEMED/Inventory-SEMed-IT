@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
 import { SettingsClient } from "@/components/settings/settings-client";
+import { nxFontVars } from "@/styles/nx-fonts";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function SettingsPage() {
       },
       orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
     }),
-    prisma.department.findMany({ where: { deletedAt: null }, include: { _count: { select: { assets: true, employees: true } } }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, include: { _count: { select: { assets: true, employees: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ orderBy: { name: "asc" } }),
@@ -128,6 +129,7 @@ export default async function SettingsPage() {
 
   return (
     <PageShell title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก">
+      <div className={nxFontVars}>
         <SettingsClient
           isAdmin={op.isSystemAdmin}
           roleOptions={roleOptions}
@@ -138,6 +140,7 @@ export default async function SettingsPage() {
           categories={categories}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
         />
+      </div>
     </PageShell>
   );
 }
