@@ -4,11 +4,9 @@ import { useState, useTransition, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -159,115 +157,82 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          กำหนดฟิลด์เพิ่มเติมสำหรับแต่ละหมวดอุปกรณ์ (นอกเหนือจากฟิลด์มาตรฐาน)
-        </p>
-        <Button size="sm" className="shrink-0 gap-1" disabled={!categoryCode} onClick={openAdd}>
-          <Plus className="h-4 w-4" /> เพิ่มฟิลด์
-        </Button>
-      </div>
-
-      <Select value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)} className="max-w-xs">
-        <option value="">— เลือกหมวดอุปกรณ์ —</option>
-        {categories.map((c) => (
-          <option key={c.code} value={c.code}>{c.code} — {c.nameTh}</option>
-        ))}
-      </Select>
-
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-foreground">ช่องพื้นฐาน</p>
-        <p className="text-2xs text-muted-foreground">
-          ปรับชื่อ/การแสดงผล/บังคับกรอก/ลำดับของฟิลด์มาตรฐานสำหรับหมวดนี้
-        </p>
-        <Card className="max-h-96 overflow-auto">
-          <table className="w-full min-w-[420px] text-sm">
-            <tbody className="divide-y divide-border">
-              {!categoryCode && (
-                <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กรุณาเลือกหมวดอุปกรณ์</td></tr>
-              )}
-              {categoryCode && baseLoading && (
-                <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กำลังโหลด...</td></tr>
-              )}
-              {categoryCode && !baseLoading && baseRows.map((row, i) => (
-                <tr key={row.key} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
-                  <td className="px-4 py-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        value={baseLabels[row.key] ?? ""}
-                        onChange={(e) => setBaseLabels((prev) => ({ ...prev, [row.key]: e.target.value }))}
-                        onBlur={() => saveBaseLabel(row.key)}
-                        className="h-7 max-w-[220px] text-xs"
-                        disabled={pending}
-                      />
-                      {!row.visible && <Badge variant="secondary">ซ่อน</Badge>}
-                      {row.required && <Badge variant="active">บังคับ</Badge>}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right">
-                    <label className="mr-2 inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={row.visible}
-                        disabled={pending}
-                        onChange={(e) => toggleBase(row.key, "visible", e.target.checked)}
-                      />
-                      แสดง
-                    </label>
-                    <label className="mr-2 inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={row.required}
-                        disabled={pending}
-                        onChange={(e) => toggleBase(row.key, "required", e.target.checked)}
-                      />
-                      บังคับ
-                    </label>
-                    <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === 0} onClick={() => moveBase(i, -1)}><ArrowUp className="h-3 w-3" /></Button>
-                    <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === baseRows.length - 1} onClick={() => moveBase(i, 1)}><ArrowDown className="h-3 w-3" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-
-      <p className="text-xs font-medium text-foreground">ฟิลด์เพิ่มเติม</p>
-      <Card className="max-h-96 overflow-auto">
-        <table className="w-full min-w-[420px] text-sm">
-          <tbody className="divide-y divide-border">
-            {!loading && categoryCode && fields.length === 0 && (
-              <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">ยังไม่มีฟิลด์เพิ่มเติมสำหรับหมวดนี้</td></tr>
-            )}
-            {!categoryCode && (
-              <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">กรุณาเลือกหมวดอุปกรณ์</td></tr>
-            )}
-            {fields.map((f, i) => (
-              <tr key={f.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
-                <td className="px-4 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-foreground">{f.label}</span>
-                    <span className="text-2xs text-muted-foreground">({TYPE_LABEL[f.type]})</span>
-                    {f.required && <Badge variant="active">จำเป็น</Badge>}
-                    {!f.active && <Badge variant="secondary">ปิดใช้งาน</Badge>}
-                  </div>
-                  {f.type === "select" && f.options.length > 0 && (
-                    <p className="mt-0.5 text-2xs text-muted-foreground">ตัวเลือก: {f.options.join(", ")}</p>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" /></Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled={pending || i === fields.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" /></Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(f)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(f)}><Trash2 className="h-3 w-3" /> ลบ</Button>
-                </td>
-              </tr>
+    <div className="nxset-main">
+      <div className="nxset-head">
+        <div className="nxset-tools">
+          <select className="nxset-sel" aria-label="หมวดอุปกรณ์" value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>
+            <option value="">— เลือกหมวดอุปกรณ์ —</option>
+            {categories.map((c) => (
+              <option key={c.code} value={c.code}>{c.code} — {c.nameTh}</option>
             ))}
-          </tbody>
-        </table>
-      </Card>
+          </select>
+        </div>
+        <div className="nxset-acts">
+          <button type="button" className="nxr-btn pri" disabled={!categoryCode} onClick={openAdd}><Plus aria-hidden="true" />เพิ่มฟิลด์</button>
+        </div>
+      </div>
+
+      <div className="nxset-sgrp">
+        <h3>ช่องพื้นฐาน · ปรับชื่อ การแสดงผล การบังคับกรอก และลำดับของช่องมาตรฐานของหมวดนี้</h3>
+        <section className="nx-card nx-still nxset-list">
+          {!categoryCode && <p className="nxset-empty">กรุณาเลือกหมวดอุปกรณ์</p>}
+          {categoryCode && baseLoading && <p className="nxset-empty">กำลังโหลด...</p>}
+          {categoryCode && !baseLoading && baseRows.map((row, i) => (
+            <div key={row.key} className="nxset-irow">
+              <div className="nxset-fld">
+                <input
+                  className="nxset-in"
+                  aria-label={`ชื่อช่อง ${row.label}`}
+                  value={baseLabels[row.key] ?? ""}
+                  onChange={(e) => setBaseLabels((prev) => ({ ...prev, [row.key]: e.target.value }))}
+                  onBlur={() => saveBaseLabel(row.key)}
+                  disabled={pending}
+                />
+                {!row.visible && <span className="nxset-tag dim">ซ่อน</span>}
+                {row.required && <span className="nxset-tag adm">บังคับ</span>}
+              </div>
+              <div className="nxset-ra">
+                <label className="nxset-ck">
+                  <input type="checkbox" checked={row.visible} disabled={pending} onChange={(e) => toggleBase(row.key, "visible", e.target.checked)} />แสดง
+                </label>
+                <label className="nxset-ck">
+                  <input type="checkbox" checked={row.required} disabled={pending} onChange={(e) => toggleBase(row.key, "required", e.target.checked)} />บังคับ
+                </label>
+                <button type="button" className="nxset-ic" aria-label={`เลื่อน ${row.label} ขึ้น`} title="เลื่อนขึ้น" disabled={pending || i === 0} onClick={() => moveBase(i, -1)}><ArrowUp aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic" aria-label={`เลื่อน ${row.label} ลง`} title="เลื่อนลง" disabled={pending || i === baseRows.length - 1} onClick={() => moveBase(i, 1)}><ArrowDown aria-hidden="true" /></button>
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <div className="nxset-sgrp">
+        <h3>ฟิลด์เพิ่มเติม · นอกเหนือจากช่องมาตรฐาน</h3>
+        <section className="nx-card nx-still nxset-list">
+          {!categoryCode && <p className="nxset-empty">กรุณาเลือกหมวดอุปกรณ์</p>}
+          {!loading && categoryCode && fields.length === 0 && <p className="nxset-empty">ยังไม่มีฟิลด์เพิ่มเติมสำหรับหมวดนี้</p>}
+          {fields.map((f, i) => (
+            <div key={f.id} className="nxset-irow">
+              <div className="nxset-who">
+                <b>{f.label}</b>
+                <small>{[TYPE_LABEL[f.type], f.type === "select" && f.options.length > 0 ? `ตัวเลือก: ${f.options.join(", ")}` : null].filter(Boolean).join(" · ")}</small>
+                {(f.required || !f.active) && (
+                  <div className="nxset-tags">
+                    {f.required && <span className="nxset-tag adm">จำเป็น</span>}
+                    {!f.active && <span className="nxset-tag dim">ปิดใช้งาน</span>}
+                  </div>
+                )}
+              </div>
+              <div className="nxset-ra">
+                <button type="button" className="nxset-ic" aria-label={`เลื่อน ${f.label} ขึ้น`} title="เลื่อนขึ้น" disabled={pending || i === 0} onClick={() => move(i, -1)}><ArrowUp aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic" aria-label={`เลื่อน ${f.label} ลง`} title="เลื่อนลง" disabled={pending || i === fields.length - 1} onClick={() => move(i, 1)}><ArrowDown aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic" aria-label={`แก้ไข ${f.label}`} title="แก้ไข" onClick={() => openEdit(f)}><Pencil aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic dng" aria-label={`ลบ ${f.label}`} title="ลบ" onClick={() => setDel(f)}><Trash2 aria-hidden="true" /></button>
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>

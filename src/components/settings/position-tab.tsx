@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Merge } from "lucide-react";
+import { Plus, Pencil, Trash2, Merge, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -14,10 +13,15 @@ import { createPosition, renamePosition, deletePosition, mergePosition } from "@
 
 export type PositionRow = { id: number; name: string; usageCount: number };
 
-/** จัดการรายการตำแหน่งงาน (master list) — จำกัดตัวเลือกใน dropdown ตำแหน่งของฟอร์มพนักงาน/ผู้ใช้ */
+const PAGE_SIZE = 25;
+
+/** จัดการรายการตำแหน่งงาน (master list) — จำกัดตัวเลือกใน dropdown ตำแหน่งของฟอร์มพนักงาน/ผู้ใช้ · ธีม nx (nxset-) วาดใต้ .nasx ของหน้าตั้งค่า */
 export function PositionTab({ positions }: { positions: PositionRow[] }) {
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
+  const [unusedOnly, setUnusedOnly] = useState(false);
+  const [sort, setSort] = useState<"name" | "usage">("name");
+  const [page, setPage] = useState(0);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<PositionRow | null>(null);
@@ -26,7 +30,13 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
   const [toId, setToId] = useState("");
   const { confirm, dialog: confirmDialog } = useConfirm();
 
-  const filtered = positions.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+  const filtered = positions
+    .filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((p) => !unusedOnly || p.usageCount === 0)
+    .sort((a, b) => (sort === "usage" ? b.usageCount - a.usageCount : 0) || a.name.localeCompare(b.name, "th"));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const shown = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const openAdd = () => { setName(""); setAdding(true); };
   const openEdit = (p: PositionRow) => { setName(p.name); setEdit(p); };
@@ -55,37 +65,59 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          จัดการตำแหน่งงาน — เพิ่ม แก้ไข ลบ หรือรวมตำแหน่งที่สะกดต่างกัน ฟอร์มพนักงาน/ผู้ใช้จะเลือกได้เฉพาะรายการที่มีที่นี่
-        </p>
-        <Button size="sm" className="shrink-0 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มตำแหน่ง</Button>
+    <div className="nxset-main">
+      <div className="nxset-head">
+        <div className="nxset-sum" role="group" aria-label="กรองตำแหน่งงาน">
+          <button type="button" className="nxset-chip" aria-pressed={!unusedOnly} onClick={() => { setUnusedOnly(false); setPage(0); }}><b>{positions.length}</b>ทั้งหมด</button>
+          <button type="button" className="nxset-chip" aria-pressed={unusedOnly} onClick={() => { setUnusedOnly((v) => !v); setPage(0); }}>
+            <b>{positions.filter((p) => p.usageCount === 0).length}</b>ยังไม่มีใครใช้
+          </button>
+        </div>
+        <div className="nxset-acts">
+          <button type="button" className="nxr-btn pri" onClick={openAdd}><Plus aria-hidden="true" />เพิ่มตำแหน่ง</button>
+        </div>
       </div>
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="max-w-xs" />
+      <div className="nxset-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="ค้นหาตำแหน่งงาน" aria-label="ค้นหาตำแหน่งงาน" />
+        </label>
+        <select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as "name" | "usage")}>
+          <option value="name">เรียง: ชื่อตำแหน่ง</option>
+          <option value="usage">เรียง: คนใช้มากสุด</option>
+        </select>
+      </div>
+      <p className="nxset-note">ฟอร์มพนักงานและผู้ใช้เลือกตำแหน่งได้เฉพาะรายการในหน้านี้ · ตำแหน่งที่สะกดต่างกันให้ใช้ “รวม”</p>
 
-      <Card className="max-h-96 overflow-y-auto">
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-border">
-            {filtered.length === 0 && (
-              <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">ไม่พบตำแหน่งที่ตรงกับคำค้น</td></tr>
-            )}
-            {filtered.map((p) => (
-              <tr key={p.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
-                <td className="px-4 py-2 text-xs">
-                  {p.name}
-                  <span className="ml-2 text-2xs text-muted-foreground">{p.usageCount > 0 ? `ใช้อยู่ ${p.usageCount} คน` : "ยังไม่มีใครใช้"}</span>
-                </td>
-                <td className="whitespace-nowrap px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(p)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(p); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(p)}><Trash2 className="h-3 w-3" /> ลบ</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      {shown.length > 0 ? (
+        <section className="nx-card nx-still nxset-list">
+          {shown.map((p) => (
+            <div key={p.id} className="nxset-irow">
+              <div className="nxset-who">
+                <b>{p.name}</b>
+                <small>{p.usageCount > 0 ? `ใช้อยู่ ${p.usageCount} คน` : "ยังไม่มีใครใช้"}</small>
+              </div>
+              <div className="nxset-ra">
+                <button type="button" className="nxset-ic" aria-label={`แก้ไข ${p.name}`} title="แก้ไข" onClick={() => openEdit(p)}><Pencil aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic" aria-label={`รวม ${p.name} เข้ากับตำแหน่งอื่น`} title="รวมเข้ากับตำแหน่งอื่น" onClick={() => { setFrom(p); setToId(""); }}><Merge aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic dng" aria-label={`ลบ ${p.name}`} title="ลบ" onClick={() => setDel(p)}><Trash2 aria-hidden="true" /></button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <section className="nx-card nx-still"><p className="nxset-empty">ไม่พบตำแหน่งที่ตรงกับคำค้น<br />ลองแก้คำค้น หรือกด “ทั้งหมด” เพื่อล้างตัวกรอง</p></section>
+      )}
+
+      {filtered.length > PAGE_SIZE && (
+        <div className="nxset-pg">
+          <span>แสดง {safePage * PAGE_SIZE + 1}–{Math.min(filtered.length, (safePage + 1) * PAGE_SIZE)} จาก {filtered.length} ตำแหน่ง</span>
+          <div className="nxset-acts">
+            <button type="button" className="nxr-btn" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</button>
+            <button type="button" className="nxr-btn" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>ถัดไป</button>
+          </div>
+        </div>
+      )}
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardFormClose(o, (v) => !v && closeForm()); }}>

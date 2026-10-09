@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -15,7 +14,7 @@ export type KbCategoryRow = { id: number; name: string; code: string | null; art
 
 const EMPTY = { name: "", code: "" };
 
-/** จัดการหมวดคลังความรู้ — เฉพาะ admin เห็น (เช็ค gate ที่ settings-client.tsx) */
+/** จัดการหมวดคลังความรู้ — เฉพาะ admin เห็น (เช็ค gate ที่ settings-client.tsx) · ธีม nx (nxset-) วาดใต้ .nasx ของหน้าตั้งค่า */
 export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
@@ -50,37 +49,42 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">จัดการหมวดคลังความรู้ (KEDB) — เพิ่ม แก้ไข หรือลบ (ลบไม่ได้ถ้ายังมีบทความผูกอยู่)</p>
-        <Button size="sm" className="shrink-0 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มหมวด</Button>
+    <div className="nxset-main">
+      <div className="nxset-head">
+        <div className="nxset-sum">
+          <span className="nxset-chip"><b>{categories.length}</b>หมวดทั้งหมด</span>
+          <span className="nxset-chip"><b>{categories.filter((c) => c.articleCount === 0).length}</b>ยังไม่มีบทความ</span>
+        </div>
+        <div className="nxset-acts">
+          <button type="button" className="nxr-btn pri" onClick={openAdd}><Plus aria-hidden="true" />เพิ่มหมวด</button>
+        </div>
       </div>
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหมวด / รหัส…" className="max-w-xs" />
+      <div className="nxset-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหมวดหรือรหัส" aria-label="ค้นหาชื่อหมวดหรือรหัส" />
+        </label>
+      </div>
+      <p className="nxset-note">หมวดของคลังความรู้ (KEDB) · ลบไม่ได้ถ้ายังมีบทความผูกอยู่</p>
 
-      <Card className="max-h-96 overflow-y-auto">
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-border">
-            {filtered.length === 0 && (
-              <tr><td className="px-4 py-6 text-center text-xs text-muted-foreground">ไม่พบหมวดที่ตรงกับคำค้น</td></tr>
-            )}
-            {filtered.map((c) => (
-              <tr key={c.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
-                <td className="px-4 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-foreground">{c.name}</span>
-                    {c.code && <span className="rounded-md border border-border px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">{c.code}</span>}
-                    <span className="text-2xs text-muted-foreground">{c.articleCount > 0 ? `ผูกอยู่ ${c.articleCount} บทความ` : "ยังไม่มีบทความ"}</span>
-                  </div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(c)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(c)}><Trash2 className="h-3 w-3" /> ลบ</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      {filtered.length > 0 ? (
+        <section className="nx-card nx-still nxset-list">
+          {filtered.map((c) => (
+            <div key={c.id} className="nxset-irow">
+              <div className="nxset-who">
+                <b>{c.name}</b>
+                <small>{[c.code ? `รหัส ${c.code}` : null, c.articleCount > 0 ? `ผูกอยู่ ${c.articleCount} บทความ` : "ยังไม่มีบทความ"].filter(Boolean).join(" · ")}</small>
+              </div>
+              <div className="nxset-ra">
+                <button type="button" className="nxset-ic" aria-label={`แก้ไข ${c.name}`} title="แก้ไข" onClick={() => openEdit(c)}><Pencil aria-hidden="true" /></button>
+                <button type="button" className="nxset-ic dng" aria-label={`ลบ ${c.name}`} title="ลบ" onClick={() => setDel(c)}><Trash2 aria-hidden="true" /></button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <section className="nx-card nx-still"><p className="nxset-empty">ไม่พบหมวดที่ตรงกับคำค้น</p></section>
+      )}
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>

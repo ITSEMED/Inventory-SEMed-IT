@@ -475,8 +475,6 @@ function SystemTab({ search }: { search?: string }) {
 
 // "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
 const VALID_TABS = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
-/** แท็บที่ยังใช้ชิ้นส่วนธีมเดิม — วาดนอก .nasx (reset ปุ่มของธีม nx ทำให้ปุ่ม Tailwind เสียพื้น/ขอบ ดู CLAUDE.md) */
-const LEGACY_TABS = ["position", "kbcat", "customfields"];
 
 /**
  * หน้าตั้งค่า (ธีม nx) — แบบที่อนุมัติ: docs/mockups/settings-nx-minimal-b.html ("เคาน์เตอร์ถามก่อน")
@@ -536,7 +534,6 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
   const openEmployeesOf = (deptName: string) => { setTabState("emp"); setFind(""); setEmpDept(deptName); window.history.replaceState(null, "", "/settings?tab=emp"); };
 
   return (
-    <>
       <div className="nasx">
         <NxFx />
         <div className="nxr nxrp nxset">
@@ -585,20 +582,14 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
                     toolbarExtra={<Link className="nxr-btn" href="/settings/employees/dashboard"><LayoutDashboard aria-hidden="true" />ภาพรวมตามแผนก</Link>} />
                 )}
                 {tab === "dept" && <DepartmentsTab items={departments} employees={employees} onOpenEmployees={openEmployeesOf} />}
+                {tab === "position" && <PositionTab positions={positions} />}
+                {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
+                {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
                 {tab === "system" && isAdmin && <SystemTab />}
               </>
             )}
           </div>
         </div>
       </div>
-
-      {!searching && LEGACY_TABS.includes(tab) && (
-        <div className="nxset-legacy">
-          {tab === "position" && <PositionTab positions={positions} />}
-          {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
-          {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
-        </div>
-      )}
-    </>
   );
 }

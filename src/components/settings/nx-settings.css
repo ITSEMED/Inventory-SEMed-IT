@@ -156,4 +156,16 @@
 .nxset-tools .nxr-search { flex: 1 1 240px; max-width: 360px; }
 .nxset-tools .nxr-search input { height: 44px; }
 .nasx .nxset .nxr-btn:disabled { opacity: .45; cursor: not-allowed; }
-.nxset-legacy { margin-top: 16px; }
+/* แถวของทะเบียนข้อมูลหลัก (ตำแหน่งงาน หมวดคลังความรู้ ช่องเพิ่มเติม) */
+.nxset-irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxset-irow:first-child { border-top: 0; }
+.nxset-irow .nxset-ra { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.nxset-fld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.nasx .nxset-in, .nxset-in { height: 44px; width: min(100%, 300px); padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nasx .nxset-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxset-ck { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nxset-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--nx-info); }
+.nxset-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+span.nxset-chip { cursor: default; }
+.nasx .nxset-ic:disabled { opacity: .4; cursor: not-allowed; }
+@container nxr (max-width: 640px) { .nxset-irow { grid-template-columns: minmax(0, 1fr); } .nxset-irow .nxset-ra { justify-content: flex-start; } }
