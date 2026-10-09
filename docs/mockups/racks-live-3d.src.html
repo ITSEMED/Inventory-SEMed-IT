@@ -31,9 +31,9 @@ body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0,
 .r3-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 8px var(--nx-ok); }
 .r3-dot.down { background: var(--nx-crit); box-shadow: none; } .r3-dot.idle { background: var(--nx-muted); box-shadow: none; } .r3-dot.warn { background: var(--nx-warn); box-shadow: 0 0 8px var(--nx-warn); }
 .r3-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@container (min-width: 900px) { .r3-lay.rackv { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 24px; } }
+@container (min-width: 900px) { .r3-lay.rackv { grid-template-columns: minmax(0, 780px) minmax(0, 1fr); gap: 24px; } }
 .r3-pan { overflow-x: auto; border-radius: 18px; border: 1px solid var(--nx-line); background: radial-gradient(120% 70% at 50% 0%, #15171c, #050607 70%); box-shadow: var(--nx-sh-1); scrollbar-width: thin; }
-.r3-stage { position: relative; width: 100%; aspect-ratio: 560 / 660; }
+.r3-stage { position: relative; width: 100%; aspect-ratio: 800 / 640; }
 .r3-lay.devv .r3-stage { min-width: 1520px; aspect-ratio: var(--ar, 500 / 170); }
 .r3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .r3-ov { position: absolute; inset: 0; }
@@ -46,14 +46,15 @@ body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0,
 .nasx .r3-side h2, .nasx .r3-h { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
 .r3-h span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
 .r3-list { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
-.nasx .r3-list button { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background .15s; }
+.nasx .r3-list button { display: grid; grid-template-columns: 54px minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background .15s; }
 .nasx .r3-list button:first-child { border-top: 0; }
 .nasx .r3-list button:hover { background: rgb(var(--nx-w) / .05); }
 .r3-list .u { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); letter-spacing: -0.03em; }
 .r3-list .n { min-width: 0; display: grid; }
 .r3-list .n b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r3-list .n small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.r3-list .s { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.r3-list .s { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); text-align: right; }
+@container (max-width: 520px) { .nasx .r3-list button { grid-template-columns: 54px minmax(0, 1fr); } .r3-list .s { grid-column: 2; justify-content: flex-start; text-align: left; } }
 .r3-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
 .r3-stats div { display: grid; gap: 2px; padding: 14px 18px; border-left: 1px solid var(--nx-line); min-width: 0; }
 .r3-stats div:first-child { border-left: 0; }
@@ -94,7 +95,7 @@ body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0,
   <div class="r3">
     <div class="r3-top">
       <button type="button" class="nx-chip" id="back" hidden>‹ ทั้งตู้</button>
-      <div class="t"><b id="t-name">Rack ห้อง Server ชั้น 3 (ตัวอย่าง)</b><span id="t-sub">อาคาร 115 · 12U · อุปกรณ์ 7 ชิ้น</span></div>
+      <div class="t"><b id="t-name">Rack ห้อง Server ชั้น 3 (ตัวอย่าง)</b><span id="t-sub">อาคาร 115 · 10U · อุปกรณ์ 6 ชิ้น + UPS ข้างตู้</span></div>
       <span class="r3-sync"><i class="r3-dot"></i>ตัวเก็บข้อมูลติดต่อล่าสุด <b id="sync" style="font-weight:500;color:var(--nx-text)"></b></span>
     </div>
     <div class="r3-lay rackv" id="lay">
@@ -107,7 +108,7 @@ body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0,
       </div>
       <div class="r3-side" id="side"></div>
     </div>
-    <p class="r3-note">หน้าตานี้มาจากแอปตัวอย่างที่ส่งมา: ตู้มองเห็นฝาบนของเครื่อง กดพอร์ตแล้วได้แผ่นข้อมูล สถานะ / ความเร็ว / ดาวน์โหลด / อัปโหลด / ต่อกับอะไร · ต่างกันที่เครื่องในหน้านี้วาดขึ้นจากผังของรุ่น ไม่ใช่รูปถ่าย จึงไม่ติดลิขสิทธิ์รูป และไฟบนเครื่องผูกกับข้อมูลได้ทุกดวง · สาย LAN สีเขียวเข้ม: พอร์ตสวิตช์ต่อลงพอร์ตเลขเดียวกันของแผงพักสาย สายของ FortiGate ลงที่จัดสายแล้วออกข้างตู้ ส่วน X1 ↔ 25F เป็นสาย DAC สีดำ (ไม่ใช่สาย LAN) · ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง ชื่อพอร์ตอ่านจากแผ่นข้อมูลเมื่อกด</p>
+    <p class="r3-note">หน้าตานี้มาจากแอปตัวอย่างที่ส่งมา: ตู้มองเห็นฝาบนของเครื่อง กดพอร์ตแล้วได้แผ่นข้อมูล สถานะ / ความเร็ว / ดาวน์โหลด / อัปโหลด / ต่อกับอะไร · ต่างกันที่เครื่องในหน้านี้วาดขึ้นจากผังของรุ่น ไม่ใช่รูปถ่าย จึงไม่ติดลิขสิทธิ์รูป และไฟบนเครื่องผูกกับข้อมูลได้ทุกดวง · กดที่ NAS แล้วกดช่องดิสก์ ถาดจะเลื่อนออกมาให้เห็นดิสก์พร้อมข้อมูลจริงของลูกนั้น · สาย LAN สีเขียวเข้ม: พอร์ตสวิตช์ต่อลงพอร์ตเลขเดียวกันของแผงพักสาย สายของ FortiGate ลงที่จัดสายแล้วออกข้างตู้ ส่วน X1 ↔ 25F เป็นสาย DAC สีดำ (ไม่ใช่สาย LAN) · ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง ชื่อพอร์ตอ่านจากแผ่นข้อมูลเมื่อกด</p>
   </div>
 </div>
 
@@ -117,33 +118,35 @@ const $ = (id) => document.getElementById(id), R = document.documentElement;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const CABLE = { access: 0x2f7fe6, uplink: 0xf2b705, trunk: 0xf2b705, none: 0xb9c0c8 };
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const U = 44.45, RACK_U = 12, yOfU = (u, h) => (u - 1 + h / 2 - RACK_U / 2) * U;
+const U = 44.45, RACK_U = 10, FLOOR_Y = -(10 * 44.45) / 2 - 30, yOfU = (u, h) => (u - 1 + h / 2 - RACK_U / 2) * U;
 
 /* ───── อุปกรณ์ในตู้ (ตัวอย่าง) · ผังพอร์ตหน่วย มม. จากกึ่งกลางหน้าเครื่อง ───── */
 const rooms = ["ห้องตรวจ 1", "ห้องตรวจ 2", "ห้องตรวจ 3", "เคาน์เตอร์เวชระเบียน", "ห้องยา", "การเงิน", "Nurse Station ชั้น 2", "ห้องประชุม", "ห้อง IT", "กายภาพบำบัด"];
 function pairs(cols, first, type, y = 7) { const out = []; cols.forEach((x, i) => { out.push({ n: first + i * 2, x, y, type }); out.push({ n: first + i * 2 + 1, x, y: -y, type, flip: true }); }); return out; }
-const FG = { id: "fg", kind: "model", u: 11, h: 1, name: "FortiGate 121G", asset: "13001", role: "Firewall", body: 0xf3f4f5, housing: 0x7f868e, metal: 0.75,
+const FG = { id: "fg", kind: "model", u: 10, h: 1, name: "FortiGate 121G", asset: "13001", role: "Firewall", body: 0xf3f4f5, housing: 0x7f868e, metal: 0.75,
   stats: { cpu: 4, mem: 27, sessions: 37, fw: "FortiOS v7.4.8" },
   ports: [{ n: 30, x: -79, y: 7, type: "rj", name: "HA" }, { n: 29, x: -79, y: -7, type: "rj", flip: true, name: "MGMT" },
     ...pairs([-54, -38.6, -23.2, -7.8], 1, "rj"), ...pairs([29, 44.4, 59.8, 75.2], 9, "rj"),
     ...pairs([99, 115], 25, "sfp").map((p, i) => ({ ...p, name: "X" + (i + 1), ten: true })), ...pairs([139, 157, 175, 193], 17, "sfp")],
   data: { 1: ["up", "uplink", "wan1", null, "ห้อง Server", "ONU True (ISP หลัก)", 1000, 18.5, 2.31], 2: ["up", "uplink", "wan2", null, "ห้อง Server", "ONU 3BB (ISP สำรอง)", 1000, 0.229, 0.158], 5: ["up", "access", "dmz", "S3-05", "ห้อง Server", "11001 · SV-HIS-01", 1000, 4.02, 6.7],
     6: ["bad", "access", "dmz", "S3-06", "ห้อง Server", null], 25: ["up", "trunk", "FortiLink", null, "ห้อง Server", "13002 · RG-NBS3200-24GT4XS-P (25F)", 10000, 12.4, 9.8], 29: ["up", "access", "mgmt", "S3-MG", "ห้อง IT", "14001001 · PC-40-01", 1000, 0.012, 0.004] } };
-const RJ = { id: "rj", kind: "model", u: 9, h: 1, name: "Ruijie RG-NBS3200-24GT4XS-P", asset: "13002", role: "Switch PoE", body: 0xd4d7db, housing: 0x17191c, metal: 0.15,
+const RJ = { id: "rj", kind: "model", u: 8, h: 1, name: "Ruijie RG-NBS3200-24GT4XS-P", asset: "13002", role: "Switch PoE", body: 0xd4d7db, housing: 0x17191c, metal: 0.15,
   stats: { poe: 96, poeMax: 370, fw: "ReyeeOS 2.320" },
   ports: [...pairs([-155, -139.5, -124, -108.5, -93, -77.5], 1, "rj"), ...pairs([-52, -36.5, -21, -5.5, 10, 25.5], 13, "rj"),
     ...[52, 70, 88, 106].map((x, i) => ({ n: 25 + i, x, y: -8, type: "sfp", name: 25 + i + "F", ten: true }))],
   data: {} };
 for (let i = 1; i <= 19; i++) RJ.data[i] = [i === 14 ? "bad" : i === 9 || i === 16 ? "down" : "up", i % 9 === 0 ? "trunk" : "access", null, "A3-" + String(i).padStart(2, "0"), rooms[i % rooms.length], i % 3 ? `1400${String(1000 + i * 7).slice(1)}${i % 10} · PC-${10 + (i % 8) * 10}-${String(i).padStart(2, "0")}` : null, i % 5 === 0 ? 100 : 1000, +(((i * 37) % 23) / 6).toFixed(2), +(((i * 17) % 11) / 9).toFixed(2)];
 RJ.data[25] = ["up", "trunk", "Uplink", null, "ห้อง Server", "13001 · FortiGate 121G (X1)", 10000, 9.8, 12.4];
+/* ดิสก์ของ NAS — ข้อมูลจริงจากหน้า /network/nas (ตัวส่งเก็บเมื่อ 8 ต.ค. 2569) · เลขซีเรียลปิดไว้บางส่วน */
+const NAS_DISKS = { 1: [31, 33889, "WP00"], 2: [31, 33889, "WP00"], 3: [30, 33889, "WP00"], 4: [29, 33889, "WP00"], 5: [32, 2457, "WP02"] };
 const GEN = [
-  { id: "cm", kind: "cm", u: 10, h: 1, name: "ที่จัดสาย 1U", asset: "13050", role: "อุปกรณ์เสริม" },
-  { id: "pp", kind: "pp", u: 8, h: 1, name: "Patch Panel 24 พอร์ต", asset: "13051", role: "อุปกรณ์เสริม" },
-  { id: "nas", kind: "nas", u: 6, h: 2, name: "Synology RackStation RS1221RP+", asset: "13020", role: "NAS · 8 ถาด · ไฟสำรองคู่", note: "RAID ปกติ" },
-  { id: "srv", kind: "srv", u: 4, h: 2, name: "SV-HIS-01", asset: "11001", role: "Server 2U", note: "เปิดอยู่" },
-  { id: "ups", kind: "ups", u: 1, h: 2, name: "UPS APC Smart-UPS 3000", asset: "15003", role: "เครื่องสำรองไฟ", note: "แบตเตอรี่ 100%" },
+  { id: "cm", kind: "cm", u: 9, h: 1, name: "ที่จัดสาย 1U", asset: "13050", role: "อุปกรณ์เสริม" },
+  { id: "pp", kind: "pp", u: 7, h: 1, name: "Patch Panel 24 พอร์ต", asset: "13051", role: "อุปกรณ์เสริม" },
+  { id: "nas", kind: "nas", u: 5, h: 2, name: "Synology RackStation RS1221RP+", asset: "13020", role: "NAS · 8 ช่อง", note: "RAID 5 ปกติ · ดิสก์ 5 / 8", stats: { fw: "DSM 7.2.1-69057" } },
+  { id: "srv", kind: "r450", u: 4, h: 1, name: "Dell PowerEdge R450", asset: "11001", role: "Server 1U", note: "เปิดอยู่" },
+  { id: "ups", kind: "upsT", u: 0, h: 0, name: "UPS Syndome HE-1K-IoT", asset: "15003", role: "เครื่องสำรองไฟ 1 kVA", note: "วางข้างตู้ด้านขวา" },
 ];
-const DEVS = [FG, { ...GEN[0] }, RJ, ...GEN.slice(1)].map((d) => ({ ports: [], ...d, y: yOfU(d.u, d.h), H: d.h === 1 ? 43.6 : 88.1 }));
+const DEVS = [FG, { ...GEN[0] }, RJ, ...GEN.slice(1)].map((d) => ({ ports: [], ...d, y: d.kind === "upsT" ? FLOOR_Y + 110 : yOfU(d.u, d.h), H: d.kind === "upsT" ? 220 : d.h === 1 ? 43.6 : 88.1 }));
 for (const d of DEVS) for (const p of d.ports) { const v = d.data[p.n] ?? ["down"]; Object.assign(p, { st: v[0], mode: v[1] ?? null, label: v[2] ?? null, jack: v[3] ?? null, room: v[4] ?? null, dev: v[5] ?? null, speed: v[6] ?? null, rx: v[7] ?? 0, tx: v[8] ?? 0, name: p.name ?? String(p.n), d }); }
 const ST = { up: "Up", down: "Down", bad: "มีปัญหา" };
 const fmtSpeed = (s) => (s == null ? null : s >= 1000 ? s / 1000 + " Gbps" : s + " Mbps");
@@ -157,7 +160,7 @@ if (!renderer) { $("fail").hidden = false; } else { init(); }
 function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; /* เงาคำนวณใหม่เฉพาะตอนของในฉากขยับ ไม่ใช่ทุกเฟรมที่ไฟกะพริบ */
   const scene = new THREE.Scene(), FOV = 18;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 6000);
 
@@ -166,10 +169,11 @@ function init() {
   const panel = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
   panel(700, 260, 0, 620, 260, 0xffffff); panel(320, 600, -640, 80, 300, 0x9fb4d4); panel(260, 420, 650, 0, 320, 0x565d68); panel(800, 400, 0, -160, 680, 0x30343a);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0.03).texture;
-  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-  const key = new THREE.DirectionalLight(0xffffff, 0.62);
-  key.position.set(-110, 420, 620); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -320, right: 320, top: 330, bottom: -330, near: 50, far: 1600 }); key.shadow.bias = -0.0008; key.shadow.radius = 6;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.16));
+  { const fill = new THREE.DirectionalLight(0xa9c4ff, 0.32); fill.position.set(520, 120, 520); scene.add(fill); const rim = new THREE.DirectionalLight(0xffffff, 0.22); rim.position.set(0, 600, -80); scene.add(rim); }
+  const key = new THREE.DirectionalLight(0xfff4e6, 0.95);
+  key.position.set(-190, 520, 640); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -360, right: 560, top: 330, bottom: -330, near: 50, far: 2000 }); key.shadow.bias = -0.0008; key.shadow.radius = 6;
   scene.add(key);
 
   const rack = new THREE.Group(); scene.add(rack);
@@ -177,11 +181,18 @@ function init() {
   const box = (w, h, d, mat, x, y, z, parent = rack) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   const rectPath = (x, y, w, h) => { const p = new THREE.Path(); p.moveTo(x - w / 2, y - h / 2); p.lineTo(x + w / 2, y - h / 2); p.lineTo(x + w / 2, y + h / 2); p.lineTo(x - w / 2, y + h / 2); p.closePath(); return p; };
   const rectShape = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.closePath(); return s; };
-  const extrude = (shape, depth, mat, parent, z = 0) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), mat); m.position.z = z; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const extrude = (shape, depth, mat, parent, z = 0) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: depth - 0.5, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.25, bevelSegments: 1 }), mat); m.position.z = z + 0.25; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   const canvasTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
 
+  /* พื้นผิว: ใช้เป็น roughnessMap + bumpMap — ลายขัดแนวนอนของโลหะ และเม็ดละเอียดของสีพ่น */
+  const noiseTex = (kind, rx, ry) => { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#cfcfcf"; g.fillRect(0, 0, w, h); if (kind === "brush") { for (let i = 0; i < 1100; i++) { const v = Math.random() < 0.5 ? 255 : 96; g.fillStyle = `rgba(${v},${v},${v},${0.05 + Math.random() * 0.14})`; g.fillRect(Math.random() * w - 60, Math.random() * h, 40 + Math.random() * 220, 1); } } else { for (let i = 0; i < 6500; i++) { const v = Math.random() < 0.5 ? 255 : 70; g.fillStyle = `rgba(${v},${v},${v},${0.1 + Math.random() * 0.2})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } } }); t.encoding = THREE.LinearEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+  /* E = สำหรับแผ่นที่ extrude (UV เป็นหน่วย มม.) · B = สำหรับกล่อง (UV 0–1 ต่อด้าน) */
+  const brushE = noiseTex("brush", 0.012, 0.03), brushB = noiseTex("brush", 2, 1.2), speckE = noiseTex("speck", 0.035, 0.035), speckB = noiseTex("speck", 5, 3);
+  const tex = (color, metalness, roughness, map, bump = 0.12) => new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: map, bumpMap: map, bumpScale: bump });
+  box(4000, 4, 2600, tex(0x0c0d0f, 0.25, 0.5, speckB, 0.04), 80, FLOOR_Y - 2, -400).castShadow = false;
+
   /* ───── ตัวตู้: เสา 19 นิ้วมีรูสี่เหลี่ยม 3 รูต่อ U ฝาบนมีช่องระบาย ผนังหลังมืด ───── */
-  const steel = std(0x15171a, 0.65, 0.5), dark = std(0x070809, 0.1, 0.95), RH = RACK_U * U;
+  const steel = tex(0x17191c, 0.6, 0.6, speckB, 0.1), dark = std(0x070809, 0.1, 0.95), RH = RACK_U * U;
   for (const sx of [-1, 1]) {
     const s = rectShape(22, RH + 8);
     for (let u = 0; u < RACK_U; u++) for (const o of [6.35, 22.2, 38.1]) s.holes.push(rectPath(0, -RH / 2 + u * U + o, 9.4, 9.4));
@@ -201,7 +212,7 @@ function init() {
   const rjGeo = new THREE.ExtrudeGeometry(rjShape, { depth: 11, bevelEnabled: false });
   const sfShape = rectShape(SFW, SFH); sfShape.holes.push(rectPath(0, 0, SFW - 1.6, SFH - 1.6));
   const sfGeo = new THREE.ExtrudeGeometry(sfShape, { depth: 14, bevelEnabled: false });
-  const gold = std(0xd4a437, 1, 0.3), pit = std(0x030304, 0, 1), clear = std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 }), black = std(0x121315, 0.3, 0.6);
+  const gold = std(0xd4a437, 1, 0.3), pit = std(0x030304, 0, 1), clear = std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 }), black = tex(0x141517, 0.35, 0.62, speckE, 0.1), blackB = tex(0x141517, 0.35, 0.62, speckB, 0.1);
   const glowTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
   const leds = [];
   function led(parent, x, y, color, w = 1.7, h = 1.1, z = 1.25) {
@@ -218,13 +229,13 @@ function init() {
 
   const cables = [], statusLeds = [];
   function buildModel(d, G) {
-    const bodyMat = std(d.body, 0.35, 0.42), housing = std(d.housing, d.metal, d.metal > 0.5 ? 0.32 : 0.55), hasBad = d.ports.some((p) => p.st === "bad");
+    const bodyMat = d.id === "fg" ? tex(d.body, 0.15, 0.55, speckE, 0.07) : tex(d.body, 0.62, 0.42, brushE, 0.1), lidMat = d.id === "fg" ? tex(d.body, 0.15, 0.55, speckB, 0.07) : tex(d.body, 0.62, 0.42, brushB, 0.1), housing = std(d.housing, d.metal, d.metal > 0.5 ? 0.32 : 0.55), hasBad = d.ports.some((p) => p.st === "bad");
     const plate = rectShape(482, 43.6);
     for (const p of d.ports) plate.holes.push(rectPath(p.x, p.y, p.type === "rj" ? RJW : SFW, p.type === "rj" ? RJH : SFH));
     earHoles(plate, 43.6);
     if (d.id === "fg") { plate.holes.push(rectPath(-114, 0, 5.4, 13)); plate.holes.push(rectPath(-99, -7, RJW, RJH)); for (let r = 0; r < 7; r++) for (const vx of [6.5, 12]) plate.holes.push(rectPath(vx, -9 + r * 3, 3.6, 1.2)); }
     else { const o = new THREE.Path(); o.absarc(-206, -10, 0.9, 0, Math.PI * 2, false); plate.holes.push(o); }
-    extrude(plate, 1.2, bodyMat, G); shell(G, 43.6, bodyMat, d.id === "fg" ? 240 : 280);
+    extrude(plate, 1.2, bodyMat, G); shell(G, 43.6, lidMat, d.id === "fg" ? 240 : 280);
     decalPlane(G, 440, 43.6, 8, (g, text) => {
       for (const p of d.ports) { const up = p.y > 0, ly = p.type === "sfp" && d.id === "rj" ? p.y - 8.4 : up ? p.y + 9.6 : p.y - 9.6; text(p.name, p.x, ly, 2.5, p.ten ? "#1d5fd0" : "#3d444c"); }
       if (d.id === "fg") {
@@ -300,40 +311,60 @@ function init() {
       decalPlane(G, 440, H, 8, (g, text) => { for (let gI = 0; gI < 4; gI++) { g.fillStyle = "#eef0f2"; g.fillRect(-197.5 + gI * 100, -15.5, 93, 6.2); } xs.forEach((x, i) => text(String(i + 1), x, 12.4, 2.6, "#16191c", "center", "700")); text("CAT6 PATCH PANEL", -214, -16, 2, "#8a9099", "left"); });
       return;
     }
-    shell(G, H, black, 320);
-    if (d.kind === "nas") {
-      extrude(s, 1.2, black, G);
-      const tray = new THREE.MeshStandardMaterial({ map: canvasTex(704, 304, (g, w, h) => {
-        g.fillStyle = "#17181b"; g.fillRect(0, 0, w, h); g.fillStyle = "#050506";
-        for (let y = 30; y < h - 28; y += 30) for (let x = 24; x < w - 190; x += 52) g.fillRect(x, y, 40, 12);
-        g.fillStyle = "#26292d"; g.fillRect(w - 160, 18, 136, h - 36); g.fillStyle = "#0c0d0e"; g.fillRect(w - 148, h / 2 - 9, 112, 18);
-        g.fillStyle = "#3a3e44"; g.beginPath(); g.arc(w - 44, 46, 11, 0, 7); g.fill(); g.fillStyle = "#0c0d0e"; g.fillRect(w - 50, 44, 12, 4);
-        g.strokeStyle = "#000"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
-      }), metalness: 0.45, roughness: 0.5 });
-      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -171 + c * 89, y = 20.6 - r * 41.2; box(88, 38, 5, tray, x, y, 3.4, G); statusLeds.push([led(G, x + 26, y + 15, 0x35d07f, 2.2, 1.4, 6.2), "on"], [led(G, x + 33, y + 15, 0x3f8cff, 2.2, 1.4, 6.2), r === 1 && c === 3 ? "hb" : "disk" + (r * 4 + c)]); }
-      box(54, 82, 3, std(0x1c1e21, 0.4, 0.5), 188, 0, 2.4, G);
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 2, 28), std(0xc5cad0, 0.9, 0.25)); ring.rotation.x = Math.PI / 2; ring.position.set(188, 20, 4.6); G.add(ring);
-      const btn = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 2.4, 28), std(0x101113, 0.3, 0.5)); btn.rotation.x = Math.PI / 2; btn.position.set(188, 20, 4.9); G.add(btn);
-      statusLeds.push([led(G, 188, 20, 0x3f8cff, 2.2, 2.2, 6.3), "on"], [led(G, 176, 0, 0x35d07f, 2.6, 2.6, 4.2), "on"], [led(G, 176, -9, 0xffb340, 2.6, 2.6, 4.2), "off"]);
-      decalPlane(G, 440, H, 6, (g, text) => { text("STATUS", 181, 0, 2.3, "#9aa1a9", "left"); text("ALERT", 181, -9, 2.3, "#9aa1a9", "left"); text("Synology", 188, -25, 4.2, "#d5dae0", "center", "700"); text("RS1221RP+", 188, -32, 2.5, "#8a9099"); }, 4.05);
-    } else if (d.kind === "srv") {
-      extrude(s, 1.2, black, G);
-      const bezel = new THREE.MeshStandardMaterial({ map: canvasTex(1760, 320, (g, w, h) => { g.fillStyle = "#0b0c0d"; g.fillRect(0, 0, w, h); const r = 62; g.lineWidth = 16; g.strokeStyle = "#3b3f45"; for (let row = -1; row < 4; row++) for (let col = -1; col < 20; col++) { const cx = col * r * 1.5 + 40, cy = row * r * 1.732 + (col % 2 ? r * 0.866 : 0) + 20; g.beginPath(); for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; g[k ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.stroke(); } }), metalness: 0.6, roughness: 0.42 });
-      { const st = new THREE.Mesh(new THREE.PlaneGeometry(36, 9), new THREE.MeshBasicMaterial({ map: canvasTex(288, 72, (g, w, h) => { g.fillStyle = "#f1f3f5"; g.fillRect(0, 0, w, h); g.fillStyle = "#111418"; g.font = "700 40px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SV-HIS-01", w / 2, h / 2 + 2); }) })); st.position.set(-168, 29, 9.2); G.add(st); }
-      box(400, 80, 8, bezel, 0, 0, 5, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), -212, 0, 6, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), 212, 0, 6, G);
-      statusLeds.push([led(G, -212, 26, 0x3f8cff, 3, 9, 12.4), "hb"], [led(G, 212, 26, 0x35d07f, 3, 3, 12.4), "on"]);
-    } else {
-      extrude(s, 1.2, black, G);
-      const louver = new THREE.MeshStandardMaterial({ map: canvasTex(1024, 256, (g, w, h) => { g.fillStyle = "#101113"; g.fillRect(0, 0, w, h); for (let y = 14; y < h - 8; y += 22) { g.fillStyle = "#030304"; g.fillRect(16, y, w - 32, 11); g.fillStyle = "#26282c"; g.fillRect(16, y + 11, w - 32, 3); } }), metalness: 0.4, roughness: 0.6 });
-      box(300, 78, 5, louver, -62, 0, 3.4, G);
-      const lcd = new THREE.Mesh(new THREE.PlaneGeometry(58, 30), new THREE.MeshBasicMaterial({ map: canvasTex(464, 240, (g, w, h) => { g.fillStyle = "#0b2a5c"; g.fillRect(0, 0, w, h); g.fillStyle = "#bfe0ff"; g.font = "600 44px Arial"; g.textBaseline = "middle"; g.fillText("Smart-UPS 3000", 26, 54); g.font = "600 70px Arial"; g.fillText("100%", 26, 138); g.fillStyle = "#7fc0ff"; g.fillRect(250, 112, 180, 46); g.font = "500 34px Arial"; g.fillStyle = "#bfe0ff"; g.fillText("Online · 230 V · 41 min", 26, 206); }) }));
-      box(74, 62, 4, std(0x1a1c1f, 0.5, 0.45), 150, 0, 3, G); lcd.position.set(150, 6, 5.2); G.add(lcd);
-      for (let i = 0; i < 4; i++) box(9, 5, 2, std(0x2c2f34, 0.5, 0.4), 128 + i * 14.5, -22, 5.4, G);
-      statusLeds.push([led(G, 150, 26.5, 0x35d07f, 3, 2, 5.4), "on"]);
-      decalPlane(G, 440, H, 6, (g, text) => { text("APC", -205, 0, 9, "#e9ecef", "left", "700"); text("Smart-UPS", -205, -9, 3, "#8a9099", "left"); }, 6);
+    if (d.kind === "upsT") { /* Syndome HE-1K-IoT: ทรงตั้ง 145 × 220 × 400 มม. จอ LCD ด้านบน ตะแกรงระบายด้านล่าง */
+      G.position.x = 420; G.position.z = -120;
+      box(145, 220, 400, blackB, 0, 0, 0, G);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(145, 220), new THREE.MeshStandardMaterial({ map: canvasTex(580, 880, (g, w, h) => {
+        g.fillStyle = "#121315"; g.fillRect(0, 0, w, h); g.fillStyle = "#1c1e21"; g.fillRect(40, 40, w - 80, 250); g.fillStyle = "#050506";
+        for (let y = 360; y < 720; y += 20) for (let x = 64 + ((y / 20) % 2) * 10; x < w - 60; x += 20) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+        g.fillStyle = "#c9ced4"; g.font = "700 44px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SYNDOME", w / 2, 800);
+        g.fillStyle = "#3a3e44"; for (let i = 0; i < 4; i++) g.fillRect(150 + i * 76, 250, 52, 22);
+      }), metalness: 0.3, roughness: 0.6 }));
+      face.position.set(0, 0, 200.3); G.add(face);
+      const lcd = new THREE.Mesh(new THREE.PlaneGeometry(78, 40), new THREE.MeshBasicMaterial({ map: canvasTex(468, 240, (g, w, h) => { g.fillStyle = "#0d3a66"; g.fillRect(0, 0, w, h); g.fillStyle = "#cfe9ff"; g.textBaseline = "middle"; g.font = "600 40px Arial"; g.fillText("LINE  224 V", 22, 46); g.font = "700 76px Arial"; g.fillText("100%", 22, 130); g.font = "500 34px Arial"; g.fillText("LOAD 38%  ·  ONLINE", 22, 206); g.fillStyle = "#7fc0ff"; g.fillRect(270, 104, 170, 50); }) }));
+      lcd.position.set(0, 68, 200.6); G.add(lcd); statusLeds.push([led(G, -52, 40, 0x35d07f, 4, 4, 200.6), "on"]);
+      return;
     }
+    if (d.kind === "nas") { /* 8 ช่อง 4×2 เต็มความกว้าง · ช่อง 1–4 แถวบน 5–8 แถวล่าง · ปุ่มเปิดปิดและไฟสถานะอยู่ที่หูขวา */
+      d.bays = [];
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) s.holes.push(rectPath(-157.5 + c * 105, 20.6 - r * 41.2, 103.4, 38.4));
+      extrude(s, 1.2, black, G); shell(G, H, blackB, 330);
+      const trayMat = new THREE.MeshStandardMaterial({ map: canvasTex(824, 304, (g, w, h) => {
+        g.fillStyle = "#17181b"; g.fillRect(0, 0, w, h); g.fillStyle = "#040405";
+        for (let y = 34; y < h - 30; y += 30) for (let x = 28; x < w - 200; x += 54) g.fillRect(x, y, 42, 12);
+        g.fillStyle = "#2a2d31"; g.fillRect(w - 176, 18, 152, h - 36); g.fillStyle = "#0c0d0e"; g.fillRect(w - 162, h / 2 - 10, 124, 20);
+        g.fillStyle = "#3d4147"; g.beginPath(); g.arc(w - 46, 250, 12, 0, 7); g.fill(); g.strokeStyle = "#000"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      }), metalness: 0.45, roughness: 0.5, roughnessMap: speckB });
+      const rail = std(0x8d949c, 0.85, 0.35), drive = tex(0xb4bac1, 0.9, 0.3, brushB, 0.08), pcb = std(0x0f3d24, 0.2, 0.6);
+      const label = new THREE.MeshBasicMaterial({ map: canvasTex(640, 800, (g, w, h) => { g.fillStyle = "#f4f5f6"; g.fillRect(0, 0, w, h); g.fillStyle = "#0f7a3d"; g.fillRect(0, 0, w, 150); g.fillStyle = "#fff"; g.font = "700 76px Arial"; g.textBaseline = "middle"; g.fillText("IronWolf", 36, 78); g.fillStyle = "#111418"; g.font = "700 150px Arial"; g.fillText("10TB", 36, 290); g.font = "500 44px Arial"; g.fillText("NAS HDD · SATA 6Gb/s", 36, 400); g.fillText("ST10000VN000-3AK101", 36, 470); g.font = "700 54px Arial"; g.fillText("SEAGATE", 36, 720); g.fillStyle = "#111418"; for (let i = 0; i < 46; i++) g.fillRect(36 + i * 12, 540, i % 3 ? 5 : 9, 90); }) });
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        const slot = r * 4 + c + 1, x = -157.5 + c * 105, y = 20.6 - r * 41.2, disk = NAS_DISKS[slot] ?? null, T = new THREE.Group(); T.position.set(x, y, 0); G.add(T);
+        box(102.6, 37.6, 5, trayMat, 0, 0, 3, T); box(1.6, 26, 150, rail, -50.4, 0, -75, T); box(1.6, 26, 150, rail, 50.4, 0, -75, T); box(99, 1.2, 150, rail, 0, -13.4, -75, T);
+        if (disk) { box(98, 25, 146, drive, 0, 0.2, -76, T); box(96, 1, 60, pcb, 0, -12.6, -112, T); const l = new THREE.Mesh(new THREE.PlaneGeometry(76, 95), label); l.rotation.x = -Math.PI / 2; l.position.set(0, 12.8, -70); T.add(l); }
+        statusLeds.push([led(T, 30, 14, 0x35d07f, 2.2, 1.4, 5.8), disk ? "on" : "off"], [led(T, 37, 14, 0x3f8cff, 2.2, 1.4, 5.8), disk ? "disk" + slot : "off"]);
+        d.bays.push({ slot, x, y, T, d, disk: disk ? { temp: disk[0], hours: disk[1], serial: disk[2] } : null });
+      }
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 2, 28), std(0xc5cad0, 0.9, 0.25)); ring.rotation.x = Math.PI / 2; ring.position.set(231.5, 19, 2.2); G.add(ring);
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 2.4, 28), std(0x101113, 0.3, 0.5)); btn.rotation.x = Math.PI / 2; btn.position.set(231.5, 19, 2.5); G.add(btn);
+      statusLeds.push([led(G, 231.5, 19, 0x3f8cff, 2, 2, 4), "on"], [led(G, 228, -18, 0x35d07f, 2.4, 2.4), "on"], [led(G, 235, -18, 0xffb340, 2.4, 2.4), "off"]);
+      { const m = new THREE.Mesh(new THREE.PlaneGeometry(150, 20), new THREE.MeshBasicMaterial({ map: canvasTex(900, 120, (g, w, h) => { g.fillStyle = "#c9ced4"; g.font = "700 74px Arial"; g.textBaseline = "middle"; g.fillText("Synology", 8, h / 2 + 4); g.font = "400 44px Arial"; g.fillStyle = "#8a9099"; g.fillText("RackStation RS1221RP+", 360, h / 2 + 8); }), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-130, H / 2 + 0.3, -40); G.add(m); }
+      return;
+    }
+    /* Dell PowerEdge R450: 1U ตัวเครื่องเงิน หน้ากากดำช่องหกเหลี่ยมใหญ่ ป้ายกลาง ไฟสถานะซ้าย ปุ่มเปิดปิดขวา */
+    extrude(s, 1.2, black, G); shell(G, H, tex(0xb9bec4, 0.75, 0.38, brushB, 0.1), 420);
+    const bezel = new THREE.MeshStandardMaterial({ map: canvasTex(1640, 152, (g, w, h) => {
+      g.fillStyle = "#0a0b0c"; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) { const cx = 96 + i * 181, cy = h / 2, a = 78, b = 50; const hex = () => { g.beginPath(); g.moveTo(cx - a, cy); g.lineTo(cx - a + 30, cy - b); g.lineTo(cx + a - 30, cy - b); g.lineTo(cx + a, cy); g.lineTo(cx + a - 30, cy + b); g.lineTo(cx - a + 30, cy + b); g.closePath(); };
+        hex(); g.fillStyle = "#25282c"; g.fill(); g.save(); hex(); g.clip(); g.fillStyle = "#101113"; for (let y = 34; y < h - 30; y += 16) g.fillRect(cx - a, y, a * 2, 7); g.restore(); hex(); g.lineWidth = 9; g.strokeStyle = "#3a3e44"; g.stroke(); }
+      g.fillStyle = "#0a0b0c"; g.fillRect(w / 2 - 150, h / 2 - 34, 300, 68); g.strokeStyle = "#3a3e44"; g.lineWidth = 4; g.strokeRect(w / 2 - 150, h / 2 - 34, 300, 68);
+      g.fillStyle = "#d5dae0"; g.font = "700 46px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("DELL EMC", w / 2, h / 2 + 3);
+    }), metalness: 0.55, roughness: 0.45 });
+    box(410, 38, 9, bezel, 0, 0, 5.6, G); box(13, 40, 12, std(0x1b1d20, 0.6, 0.4), -212, 0, 6, G); box(13, 40, 12, std(0x1b1d20, 0.6, 0.4), 212, 0, 6, G);
+    statusLeds.push([led(G, -212, 0, 0x3f8cff, 3, 16, 12.4), "hb"], [led(G, 212, 8, 0x35d07f, 3, 3, 12.4), "on"]);
+    { const st = new THREE.Mesh(new THREE.PlaneGeometry(30, 7), new THREE.MeshBasicMaterial({ map: canvasTex(300, 70, (g, w, h) => { g.fillStyle = "#f1f3f5"; g.fillRect(0, 0, w, h); g.fillStyle = "#111418"; g.font = "700 40px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SV-HIS-01", w / 2, h / 2 + 2); }) })); st.position.set(212, -10, 12.2); G.add(st); }
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(120, 16), new THREE.MeshBasicMaterial({ map: canvasTex(720, 96, (g, w, h) => { g.fillStyle = "#3d444c"; g.font = "700 60px Arial"; g.textBaseline = "middle"; g.fillText("PowerEdge R450", 6, h / 2 + 4); }), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-140, H / 2 + 0.3, -50); G.add(m); }
   }
-  for (const d of DEVS) { const G = new THREE.Group(); G.position.y = d.y; rack.add(G); d.G = G; if (d.kind === "model") buildModel(d, G); else buildGeneric(d, G); screws(G, d.H); }
+  for (const d of DEVS) { const G = new THREE.Group(); G.position.y = d.y; rack.add(G); d.G = G; if (d.kind === "model") buildModel(d, G); else buildGeneric(d, G); if (d.kind !== "upsT") screws(G, d.H); }
   buildCables();
   { const t = canvasTex(88, Math.round(RH * 4), (g, w, h) => { g.font = "600 17px Arial"; g.fillStyle = "#9aa1a9"; g.textAlign = "center"; g.textBaseline = "middle"; for (let u = 1; u <= RACK_U; u++) g.fillText(String(u), 12, h - (u - 0.5) * U * 4); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(22, RH), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(-241, 0, -1.4); rack.add(m); }
 
@@ -353,33 +384,48 @@ function init() {
     b.setAttribute("aria-label", `${p.d.name} พอร์ต ${p.name} — ${ST[p.st]}${p.dev ? " ต่อกับ " + p.dev : ""}`); b.title = b.getAttribute("aria-label");
     b.addEventListener("click", () => select(selected === p ? null : p)); ov.appendChild(b); p.btn = b;
   }
+  const NAS = DEVS.find((d) => d.id === "nas"); let bay = null;
+  for (const y of NAS.bays) {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", "false");
+    b.setAttribute("aria-label", `ช่องดิสก์ ${y.slot} — ${y.disk ? "Seagate IronWolf 10 TB ปกติ" : "ว่าง"} กดเพื่อดึงถาดออกมาดู`); b.title = b.getAttribute("aria-label");
+    b.addEventListener("click", () => selectBay(bay === y ? null : y)); ov.appendChild(b); y.btn = b; y.z = 0;
+  }
   function fit(target, w, h, pitch) {
     const a = stage.clientWidth / stage.clientHeight, t = Math.tan((FOV * Math.PI) / 360), dist = Math.max(h / 2 / t, w / 2 / (t * a));
     cam.toLook.copy(target); cam.toPos.set(target.x, target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch));
   }
   function refit(jump) {
-    if (view) fit(new THREE.Vector3(0, view.y + 4, 0), 500, view.H + 96, 0.13); else fit(new THREE.Vector3(0, 4, 0), 620, RACK_U * U + 110, 0.1);
+    if (!view) fit(new THREE.Vector3(88, 2, 0), 800, RACK_U * U + 104, 0.1);
+    else if (view === NAS && bay) fit(new THREE.Vector3(bay.x * 0.35, view.y + 6, 80), 520, view.H + 150, 0.52);
+    else fit(new THREE.Vector3(0, view.y + 4, 0), 500, view.H + 96, 0.13);
     if (jump || reduce) { cam.pos.copy(cam.toPos); cam.look.copy(cam.toLook); }
     dirty = true;
   }
   function setView(d) {
-    view = d && d.ports.length ? d : null; select(null);
+    const can = d && (d.ports.length || d === NAS);
+    view = can ? d : null; select(null); bay = null; for (const y of NAS.bays) y.btn.setAttribute("aria-pressed", "false");
     lay.className = "r3-lay " + (view ? "devv" : "rackv");
     stage.style.setProperty("--ar", view ? `500 / ${view.H + 96}` : "");
     $("back").hidden = !view;
     $("t-name").textContent = view ? view.name : "Rack ห้อง Server ชั้น 3 (ตัวอย่าง)";
-    $("t-sub").textContent = view ? `${view.asset} · ${view.role} · U${view.u} · ${view.stats.fw}` : "อาคาร 115 · 12U · อุปกรณ์ 7 ชิ้น";
-    for (const x of DEVS) x.btn.hidden = !!view; for (const p of all) p.btn.hidden = p.d !== view;
+    $("t-sub").textContent = view ? `${view.asset} · ${view.role} · U${view.u}${view.h > 1 ? "–U" + (view.u + view.h - 1) : ""} · ${view.stats.fw}` : "อาคาร 115 · 10U · อุปกรณ์ 6 ชิ้น + UPS ข้างตู้";
+    for (const x of DEVS) x.btn.hidden = !!view; for (const p of all) p.btn.hidden = p.d !== view; for (const y of NAS.bays) y.btn.hidden = view !== NAS;
     renderSide();
-    if (d && !d.ports.length) note(d);
+    if (d && !can) note(d);
     requestAnimationFrame(() => { resize(); if (view) $("pan").scrollLeft = 0; });
   }
-  function note(d) { $("side").insertAdjacentHTML("afterbegin", `<div class="r3-sheet" role="status"><div class="hd"><div class="p"><small>${esc(d.role)} · U${d.u}${d.h > 1 ? "–U" + (d.u + d.h - 1) : ""}</small><b style="font-family:inherit;font-size:18px">${esc(d.name)}</b></div></div><p class="hint">${esc(d.asset)} · ${esc(d.note ?? "ไม่มีพอร์ตเครือข่ายให้บันทึก")} — เครื่องชนิดนี้ไม่มีผังพอร์ต กดชื่อเพื่อเปิดหน้าอุปกรณ์</p></div>`); }
+  function note(d) { $("side").insertAdjacentHTML("afterbegin", `<div class="r3-sheet" role="status"><div class="hd"><div class="p"><small>${esc(d.role)}${d.u ? " · U" + d.u : ""}</small><b style="font-family:inherit;font-size:18px">${esc(d.name)}</b></div></div><p class="hint">${esc(d.asset)} · ${esc(d.note ?? "ไม่มีพอร์ตเครือข่ายให้บันทึก")} — เครื่องชนิดนี้ไม่มีผังพอร์ต กดชื่อเพื่อเปิดหน้าอุปกรณ์</p></div>`); }
   const v = new THREE.Vector3();
   const project = (x, y, z) => { v.set(x, y, z).applyMatrix4(rack.matrixWorld).project(camera); return [((v.x + 1) / 2) * stage.clientWidth, ((1 - v.y) / 2) * stage.clientHeight]; };
+  const place = (btn, l, t, r, b) => { const w = Math.max(44, r - l), h = Math.max(44, b - t); Object.assign(btn.style, { left: (l + r) / 2 - w / 2 + "px", top: (t + b) / 2 - h / 2 + "px", width: w + "px", height: h + "px" }); };
   function layout() {
     rack.updateMatrixWorld(true);
-    if (!view) { const tiny = stage.clientHeight / (RACK_U * U + 110) * U < 43.5; for (const d of DEVS) { d.btn.hidden = tiny; const [l, t] = project(-241, d.y + d.H / 2, 1), [r, b] = project(241, d.y - d.H / 2, 1), h = Math.max(44, b - t); Object.assign(d.btn.style, { left: l + "px", top: (t + b) / 2 - h / 2 + "px", width: r - l + "px", height: h + "px" }); } return; }
+    if (!view) {
+      const [, ta] = project(0, U, 1), [, tb] = project(0, 0, 1), tiny = Math.abs(tb - ta) < 43.5;
+      for (const d of DEVS) { d.btn.hidden = tiny && d.kind !== "upsT"; if (d.kind === "upsT") { const [l, t] = project(420 - 72, d.y + 110, 80), [r, b] = project(420 + 72, d.y - 110, 80); place(d.btn, l, t, r, b); } else { const [l, t] = project(-241, d.y + d.H / 2, 1), [r, b] = project(241, d.y - d.H / 2, 1); place(d.btn, l, t, r, b); } }
+      return;
+    }
+    if (view === NAS) { for (const y of NAS.bays) { const [l, t] = project(y.x - 51, view.y + y.y + 19, 6 + y.z), [r, b] = project(y.x + 51, view.y + y.y - 19, 6 + y.z); place(y.btn, l, t, r, b); } return; }
     const ppm = stage.clientWidth / 500;
     for (const p of view.ports) { const [cx, cy] = project(p.x, view.y + p.y, 1), bw = Math.max(44, (p.type === "rj" ? 15.4 : 17.8) * ppm), bh = Math.max(44, 14.4 * ppm); Object.assign(p.btn.style, { left: cx - bw / 2 + "px", top: cy - bh / 2 + "px", width: bw + "px", height: bh + "px" }); }
   }
@@ -389,13 +435,25 @@ function init() {
     if (p) { p.btn.setAttribute("aria-pressed", "true"); hl.position.set(p.x, p.d.y + p.y, 0); hl.scale.set(p.type === "rj" ? 1 : 1.08, p.type === "rj" ? 1 : 0.86, 1); }
     if (view) renderSide(); dirty = true;
   }
+  function selectBay(y) {
+    if (bay) bay.btn.setAttribute("aria-pressed", "false");
+    bay = y; if (y) y.btn.setAttribute("aria-pressed", "true");
+    refit(false); renderSide(); dirty = true;
+  }
   const tile = (k, val, cls = "", wide = false) => `<div class="${wide ? "wide" : ""}"><dt>${k}</dt><dd class="${val == null || val === "" ? "na" : cls}">${val == null || val === "" ? "—" : val}</dd></div>`;
   function renderSide() {
     if (!view) {
       $("side").innerHTML = `<h2 class="r3-h">อุปกรณ์ในตู้ <span>กดเพื่อซูมเข้าเครื่อง</span></h2><div class="r3-list">${[...DEVS].sort((a, b) => b.u - a.u).map((d) => {
-        const bad = d.ports.some((p) => p.st === "bad"), st = d.ports.length ? `<i class="r3-dot ${bad ? "warn" : ""}"></i>พอร์ตติด ${upCount(d)} / ${d.ports.length}${bad ? " · มีปัญหา 1" : ""}` : `<i class="r3-dot idle"></i>${esc(d.note ?? "ไม่มีพอร์ต")}`;
-        return `<button type="button" data-dev="${d.id}"><span class="u">U${d.u}${d.h > 1 ? "–" + (d.u + d.h - 1) : ""}</span><span class="n"><b>${esc(d.name)}</b><small>${esc(d.asset)} · ${esc(d.role)}</small></span><span class="s">${st}</span></button>`;
+        const bad = d.ports.some((p) => p.st === "bad"), st = d.ports.length ? `<i class="r3-dot ${bad ? "warn" : ""}"></i>พอร์ตติด ${upCount(d)} / ${d.ports.length}${bad ? " · มีปัญหา 1" : ""}` : `<i class="r3-dot ${d === NAS ? "" : "idle"}"></i>${esc(d.note ?? "ไม่มีพอร์ต")}`;
+        return `<button type="button" data-dev="${d.id}"><span class="u">${d.u ? "U" + d.u + (d.h > 1 ? "–" + (d.u + d.h - 1) : "") : "ข้างตู้"}</span><span class="n"><b>${esc(d.name)}</b><small>${esc(d.asset)} · ${esc(d.role)}</small></span><span class="s">${st}</span></button>`;
       }).join("")}</div>`;
+      return;
+    }
+    if (view === NAS) {
+      const y = bay, k = y && y.disk, yrs = k ? (k.hours / 8766).toFixed(1) : "";
+      const sheet = !y ? `<p class="hint">กดช่องดิสก์บนเครื่องเพื่อดึงถาดออกมาดูข้อมูลของดิสก์ลูกนั้น</p>` : `<div class="hd"><div class="p"><small>ช่องดิสก์ · ${k ? "SATA HDD 3.5 นิ้ว" : "ไม่มีดิสก์"}</small><b>ช่อง ${y.slot}</b><span class="r3-pill ${k ? "up" : ""}"><i class="r3-dot ${k ? "" : "idle"}"></i>${k ? "ปกติ" : "ว่าง"}</span></div><button type="button" class="r3-x" data-unsel="1" aria-label="ดันถาดช่อง ${y.slot} กลับ">✕</button></div>
+        <dl class="r3-tiles">${k ? tile("รุ่น", "Seagate IronWolf · ST10000VN000-3AK101", "", true) + tile("ความจุ", "10 TB <small style='color:var(--nx-muted);font-size:13.5px'>(9,314 GiB)</small>") + tile("สุขภาพ", "ปกติ", "up") + tile("S.M.A.R.T.", "ปกติ", "up") + tile("อุณหภูมิ", k.temp + " °C") + tile("เปิดใช้งานมาแล้ว", k.hours.toLocaleString("th-TH") + " ชม. <small style='color:var(--nx-muted);font-size:13.5px'>(~" + yrs + " ปี)</small>") + tile("อยู่ใน", "Storage Pool 1 · RAID 5") + tile("เลขซีเรียล", k.serial + "••••") : tile("สถานะ", "ช่องนี้ยังไม่ได้ใส่ดิสก์ — ใส่เพิ่มเพื่อขยาย Storage Pool ได้", "", true)}</dl>`;
+      $("side").innerHTML = `<dl class="r3-stats" style="margin:0"><div><dt>Storage Pool 1</dt><dd>RAID 5<small>ปกติ</small></dd></div><div><dt>ดิสก์ที่ใส่</dt><dd>5<small>/ 8 ช่อง</small></dd></div><div><dt>ความจุของ pool</dt><dd>36.3<small>TB</small></dd></div><div><dt>ข้อมูลชุดล่าสุด</dt><dd style="font-size:17px;padding-top:8px">8 ต.ค. 2569 10:54</dd></div></dl><div class="r3-sheet" aria-live="polite">${sheet}</div><p class="r3-note">ข้อมูลดิสก์ในหน้านี้เป็น<b style="font-weight:500;color:var(--nx-text)">ข้อมูลจริง</b>ชุดเดียวกับหน้า NAS (ตัวส่งเก็บจากเครื่องทุกชั่วโมง)</p><a class="nx-chip" href="#" style="justify-self:start;text-decoration:none">เปิดหน้า NAS — สถานะที่เก็บข้อมูล ›</a>`;
       return;
     }
     const d = view, s = d.stats, p = selected;
@@ -406,7 +464,7 @@ function init() {
       <dl class="r3-tiles">${tile("สถานะ", ST[p.st], p.st === "up" ? "up" : "down")}${tile("ความเร็ว", p.st === "up" ? fmtSpeed(p.speed) : null)}${tile("ดาวน์โหลด", p.st === "up" ? `↓ <span data-rx>${p.rx.toFixed(2)}</span> Mbps` : null)}${tile("อัปโหลด", p.st === "up" ? `↑ <span data-tx>${p.tx.toFixed(2)}</span> Mbps` : null)}${tile("ต่อกับ", esc(p.dev), "", true)}${d.id === "rj" && p.type === "rj" ? tile("แผงพักสาย", p.st === "down" ? null : `13051 · พอร์ต ${p.n}`) : ""}${tile("Wall Jack", esc(p.jack))}${tile("ห้อง / สถานที่", esc(p.room))}${tile("โหมด", esc(p.mode))}${tile("ป้ายกำกับพอร์ต", esc(p.label))}</dl>`;
     $("side").innerHTML = `<dl class="r3-stats" style="margin:0">${stats}</dl><div class="r3-sheet" aria-live="polite">${sheet}</div>`;
   }
-  $("side").addEventListener("click", (e) => { const t = e.target.closest("[data-dev],[data-unsel],[data-toast]"); if (!t) return; if (t.dataset.dev) setView(DEVS.find((d) => d.id === t.dataset.dev)); else if (t.dataset.unsel) select(null); });
+  $("side").addEventListener("click", (e) => { const t = e.target.closest("[data-dev],[data-unsel],[data-toast]"); if (!t) return; if (t.dataset.dev) setView(DEVS.find((d) => d.id === t.dataset.dev)); else if (t.dataset.unsel) { if (view === NAS) selectBay(null); else select(null); } });
   $("back").addEventListener("click", () => setView(null));
 
   function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); refit(true); }
@@ -415,8 +473,9 @@ function init() {
   function frame(t) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
-    const flying = cam.pos.distanceToSquared(cam.toPos) > 0.5 || cam.look.distanceToSquared(cam.toLook) > 0.5, moving = flying || Math.abs(tx - ry) > 0.0005 || Math.abs(ty - rx) > 0.0005;
-    if (reduce && !dirty) return;
+    let sliding = false; for (const y of NAS.bays) { const to = y === bay ? 168 : 0; if (Math.abs(to - y.z) > 0.3) { y.z = reduce ? to : y.z + (to - y.z) * 0.14; sliding = true; } else y.z = to; y.T.position.z = y.z; }
+    const flying = cam.pos.distanceToSquared(cam.toPos) > 0.5 || cam.look.distanceToSquared(cam.toLook) > 0.5, moving = sliding || flying || Math.abs(tx - ry) > 0.0005 || Math.abs(ty - rx) > 0.0005;
+    if (reduce && !dirty && !sliding) return;
     if (!moving && !dirty && t - last < 45) return;
     last = t;
     cam.pos.lerp(cam.toPos, 0.14); cam.look.lerp(cam.toLook, 0.14); camera.position.copy(cam.pos); camera.lookAt(cam.look);
@@ -430,6 +489,7 @@ function init() {
       p.act.set(!on ? 1 : Math.sin(s * (4 + busy * 16 + (p.n % 5)) + p.n) + Math.sin(s * (1.7 + busy * 5) + p.n * 2) > 0.5 - busy * 0.9 ? 1 : 0.06);
     }
     if (moving || dirty) layout();
+    renderer.shadowMap.needsUpdate = moving || dirty;
     renderer.render(scene, camera); dirty = false;
   }
   /* ตัวเลขรับส่งขยับเล็กน้อยเหมือนข้อมูลชุดใหม่เข้ามา (ตัวอย่าง) */
@@ -440,7 +500,8 @@ function init() {
   const pair = (a, b, fn) => { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); };
   pair("c-on", "c-off", (on) => { cables.forEach((g) => { g.visible = on; }); dirty = true; });
   const H = location.hash;
-  setView(H.includes("fg") ? DEVS[0] : H.includes("sw") ? DEVS.find((d) => d.id === "rj") : null);
+  setView(H.includes("fg") ? DEVS[0] : H.includes("sw") ? DEVS.find((d) => d.id === "rj") : H.includes("nas") ? NAS : null);
+  if (H.includes("bay")) selectBay(NAS.bays[1]);
   if (H.includes("port") && view) select(view.ports.find((p) => p.n === (view.id === "fg" ? 25 : 14)));
   if (H.includes("nocable")) $("c-off").click();
   requestAnimationFrame(frame);
