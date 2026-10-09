@@ -698,7 +698,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     <div className="nxpw">
       {confirmDialog}
       {/* หัว: รูปเต็มกว้าง ชื่อและสถานะทับบนม่านมืด */}
-      <div className="nxpw-hero">
+      <div className={cn("nxpw-hero", !m.photoUrl && "noph")}>
         <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}

@@ -16,6 +16,9 @@
 .nxpw-hero > .ph { position: absolute; inset: 0; }
 .nxpw-hero > .ph img { object-fit: cover; object-position: center top; }
 .nxpw-hero > .ph > div { align-items: flex-start; padding-top: 72px; }
+/* ไม่มีรูป: ป้ายอักษรย่อ (สูง 92px เริ่มที่ 72px) กินพื้นที่บนของหัว — ชื่อเริ่มใต้ป้ายเสมอ แม้ยาวหลายบรรทัด */
+.nxpw-hero.noph { min-height: 0; }
+.nxpw-hero.noph .nxpw-id { padding-top: 184px; }
 .nxpw-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(8 10 14 / 0.4) 0, transparent 26%, transparent 46%, rgb(8 10 14 / 0.93) 92%); pointer-events: none; }
 .nxpw-top, .nxpw-id { position: relative; z-index: 1; }
 .nxpw-top { position: absolute; inset: 14px 14px auto 14px; display: flex; justify-content: space-between; align-items: start; gap: 8px; }

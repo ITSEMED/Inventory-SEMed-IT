@@ -35,8 +35,9 @@ export async function listEmployees() {
 
 export async function renameEmployee(input: { id: number; fullName: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:update");
+    const op = await requireCap("masterdata:update");
     await prisma.employee.update({ where: { id: input.id }, data: { fullName: input.fullName.trim() } });
+    await logAudit({ entity: "employee", entityId: input.id, entityRef: input.fullName.trim(), action: "update", byEmail: op.email, summary: `เปลี่ยนชื่อพนักงานเป็น "${input.fullName.trim()}"` });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -95,7 +96,7 @@ export async function createEmployee(input: {
   hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("masterdata:create");
+    const op = await requireCap("masterdata:create");
     if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
     const hireDate = parseDateInput(input.hireDate);
     const resignDate = parseDateInput(input.resignDate);
@@ -115,6 +116,7 @@ export async function createEmployee(input: {
         hireDate, resignDate,
       },
     });
+    await logAudit({ entity: "employee", entityId: row.id, entityRef: row.fullName, action: "create", byEmail: op.email, summary: `เพิ่มพนักงาน "${row.fullName}"` });
     revalidatePath("/settings"); revalidateLookups();
     revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true, id: row.id };
@@ -178,7 +180,7 @@ export async function updateEmployee(input: {
   hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:update");
+    const op = await requireCap("masterdata:update");
     let hireDate: Date | null | undefined;
     let resignDate: Date | null | undefined;
     let current: { hireDate: Date | null; resignDate: Date | null; m365Plan: string | null } | null = null;
@@ -237,6 +239,7 @@ export async function updateEmployee(input: {
         },
       }).catch(() => {});
     }
+    await logAudit({ entity: "employee", entityId: input.id, entityRef: input.fullName.trim(), action: "update", byEmail: op.email, summary: `แก้ไขข้อมูลพนักงาน "${input.fullName.trim()}"` });
     revalidatePath("/settings"); revalidateLookups();
     revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true };
@@ -297,7 +300,9 @@ export async function setEmployeeActive(id: number, isActive: boolean, resignDat
 export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:delete");
+    const target = await prisma.employee.findUnique({ where: { id }, select: { fullName: true } });
     await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email));
+    await logAudit({ entity: "employee", entityId: id, entityRef: target?.fullName ?? null, action: "delete", byEmail: email, summary: `ลบพนักงาน "${target?.fullName ?? id}" (ย้ายไปถังขยะ)` });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -354,8 +359,12 @@ export async function listDepartments() {
 
 export async function renameDepartment(input: { id: number; name: string; code?: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:update");
-    await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
+    const op = await requireCap("masterdata:update");
+    const before = await prisma.department.findUnique({ where: { id: input.id }, select: { name: true, code: true } });
+    const after = await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
+    if (before && (before.name !== after.name || before.code !== after.code)) {
+      await logAudit({ entity: "department", entityId: input.id, entityRef: after.name, action: "update", byEmail: op.email, summary: `แก้ไขแผนก "${before.name}" (${before.code}) → "${after.name}" (${after.code})` });
+    }
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) {
@@ -366,7 +375,7 @@ export async function renameDepartment(input: { id: number; name: string; code?:
 
 export async function createDepartment(input: { name: string; code: string; siteId?: number | null }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:create");
+    const op = await requireCap("masterdata:create");
     const name = input.name.trim();
     const code = input.code.trim();
     if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };
@@ -376,7 +385,8 @@ export async function createDepartment(input: { name: string; code: string; site
       where: { name: { equals: name, mode: "insensitive" }, siteId: input.siteId ?? null, deletedAt: null },
     });
     if (dupName) return { ok: false, error: `มีแผนกชื่อ "${dupName.name}" (รหัส ${dupName.code}) อยู่แล้วในสาขานี้ — ใช้แผนกเดิมแทนการสร้างใหม่` };
-    await prisma.department.create({ data: { name, code, siteId: input.siteId ?? null } });
+    const created = await prisma.department.create({ data: { name, code, siteId: input.siteId ?? null } });
+    await logAudit({ entity: "department", entityId: created.id, entityRef: name, action: "create", byEmail: op.email, summary: `เพิ่มแผนก "${name}" (${code})` });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) {
@@ -387,7 +397,7 @@ export async function createDepartment(input: { name: string; code: string; site
 
 export async function deleteDepartment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:manage");
+    const op = await requireCap("masterdata:manage");
     const dep = await prisma.department.findUnique({
       where: { id },
       // นับเฉพาะพนักงานที่ยังไม่ถูกลบ ให้ตรงกับจำนวนที่หน้าตั้งค่าแสดง — เดิมนับรวมคนที่อยู่ในถังขยะ
@@ -399,6 +409,7 @@ export async function deleteDepartment(id: number): Promise<ActionResult> {
       return { ok: false, error: "ลบไม่ได้เพราะมีอุปกรณ์/พนักงานผูกอยู่ — ใช้ “รวมแผนก” แทน" };
     // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ)
     await prisma.department.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "department", entityId: id, entityRef: dep.name, action: "delete", byEmail: op.email, summary: `ลบแผนก "${dep.name}" (ย้ายไปถังขยะ)` });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

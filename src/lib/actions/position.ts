@@ -21,12 +21,13 @@ export async function listPositions() {
 
 export async function createPosition(input: { name: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:create");
+    const op = await requireCap("masterdata:create");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อตำแหน่ง" };
     const dup = await prisma.position.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
     if (dup) return { ok: false, error: `มีตำแหน่ง "${dup.name}" อยู่แล้ว` };
     const row = await prisma.position.create({ data: { name } });
+    await logAudit({ entity: "position", entityId: row.id, entityRef: name, action: "create", byEmail: op.email, summary: `เพิ่มตำแหน่ง "${name}"` });
     revalidatePositions();
     return { ok: true, id: row.id };
   } catch (e) {
@@ -36,7 +37,7 @@ export async function createPosition(input: { name: string }): Promise<ActionRes
 
 export async function renamePosition(input: { id: number; name: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:update");
+    const op = await requireCap("masterdata:update");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อตำแหน่ง" };
     const old = await prisma.position.findUnique({ where: { id: input.id } });
@@ -47,6 +48,7 @@ export async function renamePosition(input: { id: number; name: string }): Promi
       prisma.employee.updateMany({ where: { jobTitle: old.name }, data: { jobTitle: name } }),
       prisma.appUser.updateMany({ where: { jobTitle: old.name }, data: { jobTitle: name } }),
     ]);
+    if (old.name !== name) await logAudit({ entity: "position", entityId: input.id, entityRef: name, action: "update", byEmail: op.email, summary: `เปลี่ยนชื่อตำแหน่ง "${old.name}" → "${name}"` });
     revalidatePositions();
     return { ok: true };
   } catch (e) {
@@ -57,7 +59,7 @@ export async function renamePosition(input: { id: number; name: string }): Promi
 
 export async function deletePosition(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:delete");
+    const op = await requireCap("masterdata:delete");
     const pos = await prisma.position.findUnique({ where: { id } });
     if (!pos) return { ok: false, error: "ไม่พบตำแหน่งนี้" };
     const [empCount, userCount] = await Promise.all([
@@ -66,6 +68,7 @@ export async function deletePosition(id: number): Promise<ActionResult> {
     ]);
     if (empCount + userCount > 0) return { ok: false, error: `ลบไม่ได้ ยังมี ${empCount + userCount} คนใช้ตำแหน่งนี้อยู่ — ใช้ "รวม" แทน` };
     await prisma.position.delete({ where: { id } });
+    await logAudit({ entity: "position", entityId: id, entityRef: pos.name, action: "delete", byEmail: op.email, summary: `ลบตำแหน่ง "${pos.name}"` });
     revalidatePositions();
     return { ok: true };
   } catch (e) {

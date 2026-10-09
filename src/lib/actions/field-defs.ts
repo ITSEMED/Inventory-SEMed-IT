@@ -1,6 +1,7 @@
 "use server";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { revalidatePath } from "next/cache";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -79,7 +80,7 @@ export async function resolveBaseFieldConfig(categoryCode: string): Promise<Reso
 
 export async function upsertFieldDef(input: { categoryCode: string; fieldKey: string; labelOverride?: string | null; visible?: boolean; required?: boolean; sortOrder?: number }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:manage");
+    const op = await requireCap("masterdata:manage");
     if (!KEY_SET.has(input.fieldKey)) return { ok: false, error: "ช่องไม่ถูกต้อง" };
     const id = await catId(input.categoryCode);
     if (id == null) return { ok: false, error: "ไม่พบหมวด" };
@@ -94,6 +95,7 @@ export async function upsertFieldDef(input: { categoryCode: string; fieldKey: st
       create: { categoryId: id, fieldKey: input.fieldKey, ...data, visible: input.visible ?? true, required: input.required ?? false, sortOrder: input.sortOrder ?? 0 },
       update: data,
     });
+    await logAudit({ entity: "field_def", entityRef: `${input.categoryCode}:${input.fieldKey}`, action: "update", byEmail: op.email, summary: `ตั้งค่าช่องพื้นฐาน ${input.fieldKey} ของหมวด ${input.categoryCode}: ${JSON.stringify(data)}` });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -101,7 +103,7 @@ export async function upsertFieldDef(input: { categoryCode: string; fieldKey: st
 
 export async function reorderFieldDefs(input: { categoryCode: string; orderedKeys: string[] }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:manage");
+    const op = await requireCap("masterdata:manage");
     const id = await catId(input.categoryCode);
     if (id == null) return { ok: false, error: "ไม่พบหมวด" };
     await prisma.$transaction(input.orderedKeys.filter((k) => KEY_SET.has(k)).map((k, i) =>
@@ -111,6 +113,7 @@ export async function reorderFieldDefs(input: { categoryCode: string; orderedKey
         update: { sortOrder: i },
       })
     ));
+    await logAudit({ entity: "field_def", entityRef: input.categoryCode, action: "update", byEmail: op.email, summary: `จัดลำดับช่องพื้นฐานของหมวด ${input.categoryCode}` });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

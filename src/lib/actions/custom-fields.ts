@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import type { CustomFieldType } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -50,7 +51,7 @@ type UpsertInput = {
 
 export async function upsertCustomField(input: UpsertInput): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("masterdata:manage");
+    const op = await requireCap("masterdata:manage");
     if (!input.label?.trim()) return { ok: false, error: "กรุณาระบุชื่อฟิลด์" };
     const isSelect = input.type === "select";
     const options = isSelect ? (input.options ?? []).map((o) => o.trim()).filter(Boolean) : [];
@@ -69,6 +70,7 @@ export async function upsertCustomField(input: UpsertInput): Promise<ActionResul
           active: input.active ?? existing.active,
         },
       });
+      await logAudit({ entity: "custom_field", entityId: input.id, entityRef: input.label.trim(), action: "update", byEmail: op.email, summary: `แก้ไขฟิลด์เพิ่มเติม "${existing.label}" → "${input.label.trim()}" (${input.type})` });
       revalidatePath("/settings");
       return { ok: true, id: input.id };
     }
@@ -93,6 +95,7 @@ export async function upsertCustomField(input: UpsertInput): Promise<ActionResul
         sortOrder: (maxOrder._max.sortOrder ?? 0) + 1,
       },
     });
+    await logAudit({ entity: "custom_field", entityId: row.id, entityRef: row.label, action: "create", byEmail: op.email, summary: `เพิ่มฟิลด์เพิ่มเติม "${row.label}" (${row.type}) ในหมวด ${input.categoryCode}` });
     revalidatePath("/settings");
     return { ok: true, id: row.id };
   } catch (e) {
@@ -102,8 +105,9 @@ export async function upsertCustomField(input: UpsertInput): Promise<ActionResul
 
 export async function deleteCustomField(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:manage");
-    await prisma.categoryCustomField.delete({ where: { id } });
+    const op = await requireCap("masterdata:manage");
+    const gone = await prisma.categoryCustomField.delete({ where: { id } });
+    await logAudit({ entity: "custom_field", entityId: id, entityRef: gone.label, action: "delete", byEmail: op.email, summary: `ลบฟิลด์เพิ่มเติม "${gone.label}"` });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
@@ -114,10 +118,11 @@ export async function deleteCustomField(id: number): Promise<ActionResult> {
 /** จัดเรียงใหม่ตามลำดับ id ที่ส่งมา */
 export async function reorderCustomFields(ids: number[]): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:manage");
+    const op = await requireCap("masterdata:manage");
     await prisma.$transaction(
       ids.map((id, i) => prisma.categoryCustomField.update({ where: { id }, data: { sortOrder: i + 1 } }))
     );
+    await logAudit({ entity: "custom_field", action: "update", byEmail: op.email, summary: `จัดลำดับฟิลด์เพิ่มเติม ${ids.length} รายการ` });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
