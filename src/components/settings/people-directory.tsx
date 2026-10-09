@@ -14,7 +14,7 @@ import React, { useMemo, useRef, useState, useEffect, useTransition } from "reac
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { RoleOptionsProvider, RolePicker, RolesButton, UserRolesDialog, defaultRoleIds, useRoleOptions, type RoleOption } from "./role-picker";
+import { RoleOptionsProvider, RolePicker, UserRolesDialog, defaultRoleIds, useRoleOptions, type RoleOption } from "./role-picker";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,7 @@ import { returnAsset } from "@/lib/actions/assets";
 import { employeeDisplayName, todayISOInThailand } from "@/lib/utils";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
+import "./nx-settings-profile.css";
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 
 export type DirAsset = { id: number; tag: string; type: string; model: string; serial: string };
@@ -73,6 +74,7 @@ export type Person = {
 };
 
 type HistoryItem = { action: string; item: string; date: string };
+type ProfileTab = "info" | "dev" | "his" | "acc";
 type Dept = { id: number; name: string };
 
 
@@ -154,11 +156,6 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
     </div>
   );
 }
-
-const statusStyle = (on: boolean) =>
-  on
-    ? { label: "ใช้งาน", dot: "bg-primary", text: "text-primary", border: "border-primary/35", anim: true }
-    : { label: "ปิดใช้งาน", dot: "bg-muted-foreground/60", text: "text-muted-foreground", border: "border-border", anim: false };
 
 /**
  * Microsoft 365 license — 4 สถานะ
@@ -554,7 +551,6 @@ function PersonRow({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemPr
 
 /* ------------------------- Drawer --------------------------- */
 const LBL = "mb-1.5 block text-xs text-muted-foreground";
-const INFO_CARD = "rounded-[13px] border border-border bg-card/60 px-3.5 py-3";
 
 function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions, levelOptions, onClose, onEnterEdit, onCancelEdit, onRemove, onSaved, onToggle, onMerge }: {
   m: Person; kind: "employee" | "user"; departments: Dept[]; editMode: boolean;
@@ -585,7 +581,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     });
   };
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const s = statusStyle(m.isActive);
+  const [tab, setTab] = useState<ProfileTab>("info");
 
   // edit form
   const seedForm = () => ({
@@ -690,224 +686,197 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     });
   };
 
+  const tabs: { k: ProfileTab; l: string; n?: number }[] = [
+    { k: "info", l: "ข้อมูล" },
+    { k: "dev", l: "อุปกรณ์", n: m.deviceCount },
+    ...(kind === "employee" ? [{ k: "his" as const, l: "ประวัติ", n: history?.length }] : []),
+    { k: "acc", l: "บัญชี" },
+  ];
+  const chevron = <Ic d="m9 6 6 6-6 6" w={16} sw={2} />;
+
   return (
-    <>
+    <div className="nxpw">
       {confirmDialog}
-      {/* Photo */}
-      <div className="relative h-[344px] w-full bg-gradient-to-b from-muted/60 to-card">
-        <Photo photo={m.photoUrl} name={m.name} fit="contain" />
-        <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "linear-gradient(to bottom,hsl(var(--card)/.4) 0%,transparent 20%,transparent 84%,hsl(var(--card)) 100%)" }} />
-        <button type="button" onClick={onClose} title="ปิด" aria-label="ปิด" className="tap-target absolute right-3.5 top-3.5 flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-border bg-background/70 backdrop-blur-md">
-          <Ic d="M18 6 6 18M6 6l12 12" className="text-foreground/80" w={16} sw={2} />
-        </button>
-        {/* upload photo */}
+      {/* หัว: รูปเต็มกว้าง ชื่อและสถานะทับบนม่านมืด */}
+      <div className="nxpw-hero">
+        <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
-        <div className="absolute bottom-3.5 right-3.5 flex items-center gap-2">
-          {kind === "user" && m.photoUrl && (
-            <button onClick={removePhoto} disabled={removingPhoto} title="ลบรูปโปรไฟล์" aria-label="ลบรูปโปรไฟล์" className="flex items-center gap-[7px] rounded-[10px] border border-destructive/35 bg-background/70 px-3 py-2 text-xs font-semibold text-destructive backdrop-blur-md disabled:opacity-60">
-              <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />
-              {removingPhoto ? "กำลังลบ..." : "ลบรูป"}
+        <div className="nxpw-top">
+          <div>
+            <button type="button" className="nxpw-gb" onClick={() => photoRef.current?.click()} disabled={uploading}>
+              <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={16} sw={1.9} />
+              {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
             </button>
-          )}
-          <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" className="flex items-center gap-[7px] rounded-[10px] border border-primary/30 bg-background/70 px-3 py-2 text-xs font-semibold text-primary backdrop-blur-md disabled:opacity-60">
-            <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={15} sw={1.9} />
-            {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
-          </button>
+            {kind === "user" && m.photoUrl && (
+              <button type="button" className="nxpw-gb" onClick={removePhoto} disabled={removingPhoto}>
+                <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
+                {removingPhoto ? "กำลังลบ..." : "ลบรูป"}
+              </button>
+            )}
+          </div>
+          <button type="button" className="nxpw-gb sq" onClick={onClose} aria-label="ปิด" title="ปิด"><Ic d="M18 6 6 18M6 6l12 12" w={16} sw={2} /></button>
         </div>
-        <div className={cn("absolute left-3.5 top-3.5 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-[11px] backdrop-blur-md", s.border)}>
-          <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
-          <span className={cn("text-[10.5px] font-semibold", s.text)}>{s.label}</span>
-        </div>
-      </div>
-
-      {/* Name header */}
-      <div className="px-[22px] pb-0.5 pt-[18px]">
-        <div className="flex items-center gap-2">
-          <h2 className="m-0 text-[23px] font-bold text-foreground">{employeeDisplayName(m.name, m.nickname)}</h2>
-          {m.isAdmin && <Verified size={19} />}
-        </div>
-        <div className="mt-[7px] flex flex-wrap items-center gap-[9px]">
-          <span className="text-[13px] text-muted-foreground">{m.subtitle || "—"}</span>
-          {kind === "user" ? (
-            <>
-              <RolesButton names={m.roleNames ?? []} onClick={() => setRolesOpen(true)} />
-              <UserRolesDialog userId={m.id} userName={m.name} current={m.roleIds ?? []} open={rolesOpen} onOpenChange={setRolesOpen} />
-            </>
-          ) : (
-            <span className={cn("rounded-full border px-[9px] py-0.5 text-[10.5px] font-semibold", m.isAdmin ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-foreground/[0.04] text-muted-foreground")}>{m.permLabel}</span>
-          )}
-          <button onClick={onToggle} className="rounded-full border border-border px-[9px] py-0.5 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground">{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
-        </div>
-      </div>
-
-      <div className="px-[22px] pb-7 pt-5">
-        {!editMode ? (
-          <>
-            <div className="mb-[22px] grid grid-cols-2 gap-3">
-              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</p><p className="mt-[5px] font-mono text-[13px] font-semibold text-foreground">{m.code}</p></div>
-              <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">เบอร์โทร</p><p className="mt-[5px] text-[13px] text-foreground">{m.phone || "-"}</p></div>
-              <div className={cn(INFO_CARD, "col-span-2")}><p className="m-0 text-[10.5px] text-muted-foreground">อีเมล</p><p className="mt-[5px] text-[13px] text-foreground">{m.email || "-"}</p></div>
-              {kind === "employee" && (() => {
-                const g = m365Style(m.m365Plan);
-                return (
-                  <div className={cn(INFO_CARD, "col-span-2")}>
-                    <p className="m-0 text-[10.5px] text-muted-foreground">Microsoft 365</p>
-                    <p className={cn("mt-[5px] flex items-center gap-[7px] text-[13px]", g.text)}>
-                      <span className={cn("h-[7px] w-[7px] shrink-0 rounded-full", g.dot)} />
-                      {g.label}
-                      {m.m365Plan == null && <span className="text-[11px] text-muted-foreground">— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
-                      {m.m365Plan != null && (
-                        <span className="text-[11px] text-muted-foreground">
-                          {m.m365PlanManualOverride
-                            ? "· ✍️ กรอกเอง (ระบบจะไม่ sync ทับ)"
-                            : m.m365LastSyncAt
-                              ? "· 🔄 sync จาก Microsoft 365"
-                              : ""}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                );
-              })()}
-              {kind === "employee" && (m.currentSystems?.length ?? 0) > 0 && (
-                <div className={cn(INFO_CARD, "col-span-2")}>
-                  <p className="m-0 text-[10.5px] text-muted-foreground">สิทธิ์ระบบที่ใช้อยู่</p>
-                  <div className="mt-[7px] flex flex-wrap gap-[6px]">
-                    {m.currentSystems!.map((s) => (
-                      <span key={s} className="rounded-full border border-border bg-foreground/[0.04] px-[9px] py-0.5 text-[11px] text-foreground">{s}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {kind === "user" && (m.team || m.level) && (
-                <div className={cn(INFO_CARD, "col-span-2")}>
-                  <p className="m-0 text-[10.5px] text-muted-foreground">ทีมงาน / ระดับ</p>
-                  <p className="mt-[5px] text-[13px] text-foreground">{[m.team, m.level].filter(Boolean).join(" · ")}</p>
-                </div>
-              )}
-              {kind === "employee" && (m.hireDate || m.resignDate) && (
-                <>
-                  <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">วันที่เริ่มงาน</p><p className="mt-[5px] text-[13px] text-foreground">{m.hireDate ? formatDateTH(m.hireDate) : "ยังไม่ระบุ"}</p></div>
-                  <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">{m.isActive ? "อายุงาน" : "วันที่พ้นสภาพ"}</p><p className="mt-[5px] text-[13px] text-foreground">{m.isActive ? (formatTenure(m.hireDate) ?? "-") : (m.resignDate ? formatDateTH(m.resignDate) : "-")}</p></div>
-                </>
-              )}
-            </div>
-
-            {/* Devices */}
-            <div className="mb-3 flex items-center justify-between">
-              <h4 className="m-0 text-sm font-semibold text-foreground">อุปกรณ์ที่ถือครอง</h4>
-              <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-[3px] text-[11px] font-semibold text-primary">{m.deviceCount} รายการ</span>
-            </div>
-            {kind === "user" && m.assets.length === 0 ? (
-              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground">
-                {m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}
-              </div>
-            ) : m.assets.length > 0 ? (
-              <div className="mb-6 flex flex-col gap-[9px]">
-                {m.assets.map((a) => (
-                  <div key={a.tag} className={cn("flex items-center gap-3", INFO_CARD)}>
-                    <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-primary/18 bg-primary/[0.08]">
-                      <Ic d="M2 4h20v13H2zM2 20h20" className="text-primary" w={18} sw={1.7} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{a.model}</p>
-                      <p className="mt-[3px] text-[11px] text-muted-foreground">{a.type} · SN {a.serial}</p>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10.5px] font-semibold text-primary">{a.tag}</span>
-                    <button
-                      type="button"
-                      onClick={() => unassignAsset(a)}
-                      disabled={isPending}
-                      title="คืนอุปกรณ์เข้าคลัง (สำรอง)"
-                      className="shrink-0 rounded-[9px] border border-destructive/28 bg-destructive/[0.08] px-[9px] py-[5px] text-[10.5px] font-semibold text-destructive disabled:cursor-default disabled:opacity-50"
-                    >
-                      ยกเลิกถือครอง
-                    </button>
-                  </div>
-                ))}
-              </div>
+        <div className="nxpw-id">
+          <h2>{employeeDisplayName(m.name, m.nickname)}{m.isAdmin && <Verified size={19} />}</h2>
+          <p>{m.subtitle || "ไม่ระบุตำแหน่ง"}</p>
+          <div className="nxpw-st">
+            <button type="button" role="switch" className="nxpw-gb nxpw-sw" aria-checked={m.isActive} aria-label={`${m.isActive ? "ปิด" : "เปิด"}ใช้งาน ${m.name}`} onClick={onToggle}>
+              <i />{m.isActive ? "ใช้งาน" : "ปิดอยู่"}
+            </button>
+            {kind === "user" ? (
+              <>
+                <button type="button" className="nxpw-gb" onClick={() => setRolesOpen(true)} title="เปลี่ยนบทบาท">
+                  <Ic d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" w={16} sw={1.9} />{m.permLabel}
+                </button>
+                <UserRolesDialog userId={m.id} userName={m.name} current={m.roleIds ?? []} open={rolesOpen} onOpenChange={setRolesOpen} />
+              </>
             ) : (
-              <div className="mb-6 rounded-[13px] border border-dashed border-border bg-card/60 p-4 text-center text-[12.5px] text-muted-foreground">ไม่มีอุปกรณ์ที่ถือครอง</div>
+              <span className="nxpw-gb">{m.permLabel}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {!editMode ? (
+        <>
+          <div className="nxpw-tabs" role="tablist" aria-label="ส่วนของโปรไฟล์">
+            {tabs.map((t) => (
+              <button key={t.k} type="button" role="tab" className="nxpw-tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)}>
+                {t.l}{t.n != null && <span>{t.n}</span>}
+              </button>
+            ))}
+          </div>
+
+          <div className="nxpw-body">
+            {tab === "info" && (
+              <dl className="nxpw-dl">
+                <div><dt>{kind === "employee" || m.employeeCode ? "รหัสพนักงาน" : "บัญชี"}</dt><dd className="mono">{m.code}</dd></div>
+                <div><dt>เบอร์โทร</dt><dd>{m.phone || "-"}</dd></div>
+                <div className="w"><dt>อีเมล</dt><dd>{m.email || "-"}</dd></div>
+                {kind === "employee" && (
+                  <div className="w">
+                    <dt>Microsoft 365</dt>
+                    <dd>
+                      {m365Style(m.m365Plan).label}{" "}
+                      <small>
+                        {m.m365Plan == null ? "· กด “แก้ไขข้อมูล” เพื่อระบุ"
+                          : m.m365PlanManualOverride ? "· กรอกเอง (ระบบจะไม่ sync ทับ)"
+                          : m.m365LastSyncAt ? "· sync จาก Microsoft 365" : ""}
+                      </small>
+                    </dd>
+                  </div>
+                )}
+                {kind === "user" && (m.team || m.level) && (
+                  <div className="w"><dt>ทีมงาน / ระดับ</dt><dd>{[m.team, m.level].filter(Boolean).join(" · ")}</dd></div>
+                )}
+                {kind === "employee" && (m.hireDate || m.resignDate) && (
+                  <>
+                    <div><dt>วันที่เริ่มงาน</dt><dd>{m.hireDate ? formatDateTH(m.hireDate) : "ยังไม่ระบุ"}</dd></div>
+                    <div><dt>{m.isActive ? "อายุงาน" : "วันที่พ้นสภาพ"}</dt><dd>{m.isActive ? (formatTenure(m.hireDate) ?? "-") : (m.resignDate ? formatDateTH(m.resignDate) : "-")}</dd></div>
+                  </>
+                )}
+                {kind === "employee" && (m.currentSystems?.length ?? 0) > 0 && (
+                  <div className="w">
+                    <dt>สิทธิ์ระบบที่ใช้อยู่</dt>
+                    <dd><div className="nxpw-tags">{m.currentSystems!.map((sys) => <span key={sys} className="nxpw-tag">{sys}</span>)}</div></dd>
+                  </div>
+                )}
+              </dl>
             )}
 
-            {/* History (employee) */}
-            {kind === "employee" && (
-              <>
-                <h4 className="m-0 mb-3 text-sm font-semibold text-foreground">ประวัติเบิก-จ่าย</h4>
-                <div className="mb-[26px] flex flex-col">
-                  {history == null ? <p className="text-xs text-muted-foreground">กำลังโหลด...</p>
-                    : history.length === 0 ? <p className="text-xs text-muted-foreground">ยังไม่มีประวัติ</p>
-                    : history.map((h, i) => (
-                    <div key={i} className="flex items-start gap-3 border-b border-border py-[11px] last:border-b-0">
-                      <span className="mt-0.5 shrink-0 rounded-md bg-primary/[0.14] px-2 py-0.5 text-[10.5px] font-semibold text-primary">{h.action}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="m-0 text-[12.5px] text-muted-foreground">{h.item}</p>
-                        {h.date && <p className="mt-[3px] text-[11px] text-muted-foreground">{h.date}</p>}
-                      </div>
+            {tab === "dev" && (
+              m.assets.length > 0 ? (
+                <div>
+                  {m.assets.map((a) => (
+                    <div key={a.tag} className="nxpw-dev">
+                      <b>{a.model}</b>
+                      <small>{a.type} · SN {a.serial} · {a.tag}</small>
+                      <button type="button" className="nxpw-btn" onClick={() => unassignAsset(a)} disabled={isPending} title="คืนอุปกรณ์เข้าคลัง (สำรอง)">ยกเลิกถือครอง</button>
                     </div>
                   ))}
                 </div>
+              ) : (
+                <p className="nxpw-empty">{kind === "user" && m.deviceCount > 0 ? "ดูรายการอุปกรณ์ได้ที่แท็บ “พนักงาน”" : "ไม่มีอุปกรณ์ที่ถือครอง"}</p>
+              )
+            )}
+
+            {tab === "his" && kind === "employee" && (
+              history == null ? <p className="nxpw-empty">กำลังโหลด...</p>
+                : history.length === 0 ? <p className="nxpw-empty">ยังไม่มีประวัติเบิก-จ่าย</p>
+                : (
+                  <div>
+                    {history.map((h, i) => (
+                      <div key={i} className="nxpw-his"><i>{h.action}</i>{h.item}{h.date && <small>{h.date}</small>}</div>
+                    ))}
+                  </div>
+                )
+            )}
+
+            {tab === "acc" && (
+              <>
+                <div>
+                  {kind === "user" && (
+                    <>
+                      <button type="button" className="nxpw-op" aria-expanded={pwOpen} onClick={() => setPwOpen((v) => !v)}>
+                        <b>รีเซ็ตรหัสผ่าน</b><small>ตั้งรหัสผ่านใหม่ให้บัญชีนี้</small>{chevron}
+                      </button>
+                      {pwOpen && (
+                        <div className="nxpw-opb">
+                          <div className="line">
+                            <Input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)" aria-label="รหัสผ่านใหม่" className="flex-1" />
+                            <Button onClick={resetPw} disabled={pw.length < 8}>ตั้ง</Button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {kind === "employee" && (
+                    <>
+                      <button type="button" className="nxpw-op" aria-expanded={grantOpen} onClick={() => setGrantOpen((v) => !v)}>
+                        <b>ให้สิทธิ์ผู้ใช้งาน</b><small>สร้างบัญชีล็อกอินจากอีเมลของพนักงานคนนี้</small>{chevron}
+                      </button>
+                      {grantOpen && (
+                        <div className="nxpw-opb">
+                          {!m.email && <p className="warn">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
+                          <div className="line">
+                            <Input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (อย่างน้อย 8 ตัว)" aria-label="รหัสผ่านเริ่มต้น" className="flex-1" />
+                            <Button onClick={doGrant} disabled={grantPw.length < 8 || !m.email}>ให้สิทธิ์</Button>
+                          </div>
+                          <RolePicker value={grantRoleIds} onChange={setGrantRoleIds} />
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {onMerge && (
+                    <button type="button" className="nxpw-op" onClick={onMerge}>
+                      <b>รวมโปรไฟล์ซ้ำ</b><small>ย้ายอุปกรณ์และประวัติไปรวมกับอีกโปรไฟล์ แล้วลบโปรไฟล์นี้</small>{chevron}
+                    </button>
+                  )}
+                </div>
+                <div className="nxpw-dz">
+                  <b>ลบ{kind === "employee" ? "พนักงาน" : "ผู้ใช้"}คนนี้</b>
+                  <small>ถามยืนยันก่อนลบ · กู้คืนได้ภายหลังที่ถังขยะ</small>
+                  <button type="button" className="nxpw-btn dng" onClick={onRemove}>
+                    <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />ลบ
+                  </button>
+                </div>
               </>
             )}
+          </div>
 
-            {/* User controls */}
-            {kind === "user" && (
-              <div className="mb-6">
-                <button onClick={() => setPwOpen((v) => !v)} className="flex w-full items-center justify-center gap-[7px] rounded-xl border border-primary/25 bg-primary/[0.08] p-[11px] text-[13px] font-semibold text-primary">
-                  <Ic d="M3 11h18v11H3zM7 11V7a5 5 0 0 1 10 0v4" w={15} sw={1.9} />
-                  รีเซ็ตรหัสผ่าน
-                </button>
-                {pwOpen && (
-                  <div className="mt-2.5 flex gap-2">
-                    <Input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="รหัสผ่านใหม่ (≥8)" className="flex-1" />
-                    <Button onClick={resetPw} disabled={pw.length < 8}>ตั้ง</Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Employee → grant user access */}
-            {kind === "employee" && (
-              <div className="mb-3">
-                <button onClick={() => setGrantOpen((v) => !v)} className="flex w-full items-center justify-center gap-[7px] rounded-xl border border-primary/25 bg-primary/[0.08] p-[11px] text-[13px] font-semibold text-primary">
-                  <Ic d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6" w={15} sw={1.9} />
-                  ให้สิทธิ์ผู้ใช้งาน (สร้างบัญชีล็อกอิน)
-                </button>
-                {grantOpen && (
-                  <div className="mt-2.5 flex flex-col gap-2">
-                    {!m.email && <p className="m-0 text-[11px] text-warm">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
-                    <div className="flex gap-2">
-                      <Input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" className="flex-1" />
-                      <Button onClick={doGrant} disabled={grantPw.length < 8 || !m.email}>ให้สิทธิ์</Button>
-                    </div>
-                    <RolePicker value={grantRoleIds} onChange={setGrantRoleIds} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {onMerge && (
-              <button onClick={onMerge} className="mb-3 flex w-full items-center justify-center gap-[7px] rounded-xl border border-violet/30 bg-violet/10 p-[11px] text-[13px] font-semibold text-violet">
-                <Ic d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M12 8v8M8 12h8" w={15} sw={1.9} />
-                รวมโปรไฟล์ซ้ำ (ย้ายอุปกรณ์ไปคนเดียว)
-              </button>
-            )}
-            <div className="flex gap-2.5">
-              <Button variant="outline" onClick={onEnterEdit} className="flex-1 border-primary/30 bg-primary/10 text-primary">
-                <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={15} sw={1.9} />
-                แก้ไขข้อมูล
-              </Button>
-              <Button variant="outline" onClick={onRemove} className="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15">
-                <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />
-                ลบ
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h4 className="m-0 mb-[18px] text-[15px] font-bold text-foreground">แก้ไขข้อมูล</h4>
-            <div className="flex flex-col gap-[15px]">
+          <div className="nxpw-foot">
+            <Button onClick={onEnterEdit}>
+              <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={15} sw={1.9} />
+              แก้ไขข้อมูล
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="nxpw-body">
+            <h3>แก้ไขข้อมูล</h3>
+            <div className="nxpw-form">
               {kind === "employee" ? (
                 <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
                   <Field label="ชื่อ-สกุล"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
@@ -956,33 +925,33 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                 </>
               ) : (
                 <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="รหัสพนักงาน"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="EMP-00000" /></Field>
-                  <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-                </div>
-                <Field label="สิทธิ์">
-                  <RolePicker value={f.roleIds} onChange={(v) => setF({ ...f, roleIds: v })} />
-                </Field>
-                <p className="m-0 text-[11px] text-muted-foreground">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="ทีมงาน"><Combobox value={f.team} onChange={(v) => setF({ ...f, team: v })} options={teamOptions} placeholder="เลือก/พิมพ์ทีมงาน" /></Field>
-                  <Field label="ระดับ"><Combobox value={f.level} onChange={(v) => setF({ ...f, level: v })} options={levelOptions} placeholder="เลือก/พิมพ์ระดับ" /></Field>
-                </div>
-                <p className="m-0 text-[11px] text-muted-foreground">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="รหัสพนักงาน"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="EMP-00000" /></Field>
+                    <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+                  </div>
+                  <Field label="สิทธิ์">
+                    <RolePicker value={f.roleIds} onChange={(v) => setF({ ...f, roleIds: v })} />
+                  </Field>
+                  <p className="hint">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="ทีมงาน"><Combobox value={f.team} onChange={(v) => setF({ ...f, team: v })} options={teamOptions} placeholder="เลือก/พิมพ์ทีมงาน" /></Field>
+                    <Field label="ระดับ"><Combobox value={f.level} onChange={(v) => setF({ ...f, level: v })} options={levelOptions} placeholder="เลือก/พิมพ์ระดับ" /></Field>
+                  </div>
+                  <p className="hint">ใช้แสดงในหน้ามอบหมายงาน/กระดานมอบหมายงาน — พิมพ์เองได้อิสระ</p>
                 </>
               )}
             </div>
-            <div className="mt-6 flex gap-2.5">
-              <Button onClick={save} loading={saving} className="flex-1">
-                <Ic d="M20 6 9 17l-5-5" w={15} sw={2.2} />
-                {saving ? "กำลังบันทึก..." : "บันทึก"}
-              </Button>
-              <Button variant="outline" onClick={onCancelEdit}>ยกเลิก</Button>
-            </div>
-          </>
-        )}
-      </div>
-    </>
+          </div>
+          <div className="nxpw-foot">
+            <Button onClick={save} loading={saving}>
+              <Ic d="M20 6 9 17l-5-5" w={15} sw={2.2} />
+              {saving ? "กำลังบันทึก..." : "บันทึก"}
+            </Button>
+            <Button variant="outline" onClick={onCancelEdit}>ยกเลิก</Button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
