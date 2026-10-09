@@ -38,7 +38,7 @@ export const MODEL_HEIGHT_U: Record<DeviceModel, number | null> = {
 export function matchDeviceModel(text: string, kind: string, hasRecordedPorts: boolean): DeviceModel {
   const s = text.toLowerCase();
   if (/forti\s*gate|\bfg-?\d|fortinet/.test(s) && /12[01]\s*g/.test(s)) return "fortigate-120g";
-  if (/nbs3[12]00-?24gt4/.test(s)) return "ruijie-nbs-24gt4";
+  if (/nbs3[12]00-?24g/.test(s)) return "ruijie-nbs-24gt4";
   if (/rs1221/.test(s)) return "synology-rs1221";
   if (/\br450\b/.test(s)) return "dell-r450";
   if (/patch\s*panel|แผงพักสาย|แพทช์พาเนล/.test(s)) return "patch-panel";

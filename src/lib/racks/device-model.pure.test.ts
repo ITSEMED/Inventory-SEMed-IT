@@ -13,6 +13,8 @@ describe("matchDeviceModel", () => {
     assert.equal(matchDeviceModel("Fortinet FG-120G", "", false), "fortigate-120g");
     assert.equal(matchDeviceModel("Ruijie RG-NBS3100-24GT4SFP-P", "", false), "ruijie-nbs-24gt4");
     assert.equal(matchDeviceModel("Ruijie RG-NBS3200-24GT4XS-P", "", false), "ruijie-nbs-24gt4");
+    assert.equal(matchDeviceModel("Ruijie RG-NBS3100-24GSFP-P", "อุปกรณ์เครือข่าย", false), "ruijie-nbs-24gt4"); // สะกดแบบที่บันทึกในทะเบียนจริง
+    assert.equal(matchDeviceModel("Rujie RG-NBS3100-8GT2SFP-P-V2", "อุปกรณ์เครือข่าย", false), "switch"); // รุ่น 8 พอร์ตยังไม่มีแบบ
     assert.equal(matchDeviceModel("Synology RackStation RS1221RP+", "", false), "synology-rs1221");
     assert.equal(matchDeviceModel("Dell PowerEdge R450 SV-HIS-01", "เครื่องคอมพิวเตอร์", false), "dell-r450");
     assert.equal(matchDeviceModel("Link Patch Panel CAT6 24 Port", "", false), "patch-panel");

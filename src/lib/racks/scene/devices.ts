@@ -97,7 +97,7 @@ function buildRuijie(k: Kit, G: THREE.Group, d: SceneDevice, out: Built) {
   const H = faceHeight(1), ink = "#eef0f2";
   const body = k.tex(0x2b2d30, 0.35, 0.55, k.speckE, 0.08), lid = k.tex(0x2f3134, 0.4, 0.5, k.speckB, 0.08), jackWhite = k.std(0xe6e8ea, 0, 0.42);
   const ledX = (n: number) => ((n <= 12 ? 194.2 + (n - 1) * 23.7 : 499 + (n - 13) * 23.75) / 1500 - 0.5) * 440, sfpLedY = [3.14, -1.78, -6.6, -11.4];
-  const modelName = (/rg-nbs3[12]00-24gt4[a-z0-9-]*/i.exec(d.modelText)?.[0] ?? "RG-NBS3100-24GT4SFP-P").toUpperCase();
+  const modelName = (/rg-nbs3[12]00-24g[a-z0-9-]*/i.exec(d.modelText)?.[0] ?? "RG-NBS3100-24GT4SFP-P").toUpperCase();
   const plate = facePlate(k, H, d.ports);
   for (let i = 0; i < 14; i++) plate.holes.push(k.hexPath(13.4 + i * 5.45, 1.9, 2.25));
   plate.holes.push(k.circlePath(-174, -10.3, 0.8));
