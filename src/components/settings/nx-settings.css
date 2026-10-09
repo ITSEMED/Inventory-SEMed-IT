@@ -148,7 +148,9 @@
 .nxset-pc > .ph em { position: absolute; inset: 0 0 34% 0; display: grid; place-items: center; font-style: normal; font-size: 92px; font-weight: 200; color: rgb(255 255 255 / 0.3); }
 .nxset-av { position: relative; overflow: hidden; }
 .nxset-av img { object-fit: cover; object-position: center top; }
-.nxset-row .nxset-tags { grid-column: 2 / 4; }
+.nxset-who .nxset-tags { margin-top: 5px; }
+/* ไม่มีรูป: ป้ายอักษรย่อของ <Photo> อยู่ครึ่งบนของการ์ด ไม่ให้ข้อความด้านล่างทับ */
+.nxset-pc > .ph > div { align-items: flex-start; padding-top: 68px; }
 .nxset-row.off .nxset-who b, .nxset-dem li.off b { color: var(--nx-muted); }
 .nxset-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .nxset-tools .nxr-search { flex: 1 1 240px; max-width: 360px; }
