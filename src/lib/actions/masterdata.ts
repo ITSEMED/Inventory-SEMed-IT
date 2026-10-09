@@ -390,7 +390,9 @@ export async function deleteDepartment(id: number): Promise<ActionResult> {
     await requireCap("masterdata:manage");
     const dep = await prisma.department.findUnique({
       where: { id },
-      include: { _count: { select: { assets: true, employees: true } } },
+      // นับเฉพาะพนักงานที่ยังไม่ถูกลบ ให้ตรงกับจำนวนที่หน้าตั้งค่าแสดง — เดิมนับรวมคนที่อยู่ในถังขยะ
+      // แผนกที่หน้าจอขึ้น 0 คนจึงลบไม่ได้โดยไม่บอกเหตุผลที่ผู้ใช้มองเห็น (การลบแผนกเป็น soft delete แถวที่อ้างถึงยังอยู่ครบ)
+      include: { _count: { select: { assets: true, employees: { where: { deletedAt: null } } } } },
     });
     if (!dep) return { ok: false, error: "ไม่พบแผนก" };
     if (dep._count.assets > 0 || dep._count.employees > 0)
