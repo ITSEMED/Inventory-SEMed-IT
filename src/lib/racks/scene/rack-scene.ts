@@ -141,7 +141,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   }
 
   /* ───── กล้องและมุมมอง ───── */
-  let view: Dev | null = null, port: ScenePortState | null = null, bay: Bay | null = null, dirty = true, tx = 0, ty = 0, rx = 0, ry = 0, last = 0, raf = 0, dead = false, visible = true;
+  let view: Dev | null = null, port: ScenePortState | null = null, bay: Bay | null = null, dirty = true, tx = 0, ty = 0, rx = 0, ry = 0, last = 0, raf = 0, dead = false, visible = true, lastW = 0, lastH = 0;
   const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), toPos: new THREE.Vector3(), toLook: new THREE.Vector3() };
   const fit = (target: THREE.Vector3, w: number, h: number, pitch: number) => {
     const a = stage.clientWidth / Math.max(1, stage.clientHeight), t = Math.tan((FOV * Math.PI) / 360), dist = Math.max(h / 2 / t, w / 2 / (t * a));
@@ -181,7 +181,9 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
 
   const resize = () => {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    lastW = w; lastH = h;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); refit(true);
+    if (document.hidden) draw(performance.now(), true);
   };
   const ro = new ResizeObserver(resize); ro.observe(stage);
   const io = new IntersectionObserver((e) => { visible = e[0]?.isIntersecting ?? true; dirty = true; }); io.observe(stage);
@@ -189,15 +191,15 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   const onLeave = () => { tx = 0; ty = 0; };
   stage.addEventListener("pointermove", onMove); stage.addEventListener("pointerleave", onLeave);
 
-  const frame = (t: number) => {
-    if (dead) return;
-    raf = requestAnimationFrame(frame);
-    if (document.hidden || !visible) return;
+  /* still = วาดภาพนิ่งทันที (กล้องและถาดกระโดดไปปลายทาง) — ใช้เมื่อแท็บอยู่เบื้องหลัง ซึ่งเบราว์เซอร์หยุด requestAnimationFrame ไว้ ภาพจึงไม่ค้างอยู่ที่มุมมองเก่า */
+  const draw = (t: number, still: boolean) => {
+    const snap = reduce || still;
     let sliding = false;
-    for (const d of devs) for (const y of d.bays) { const to = y === bay ? 168 : 0; if (Math.abs(to - y.z) > 0.3) { y.z = reduce ? to : y.z + (to - y.z) * 0.14; sliding = true; } else y.z = to; y.tray.position.z = y.z; }
+    for (const d of devs) for (const y of d.bays) { const to = y === bay ? 168 : 0; if (Math.abs(to - y.z) > 0.3) { y.z = snap ? to : y.z + (to - y.z) * 0.14; sliding = true; } else y.z = to; y.tray.position.z = y.z; }
+    if (still) { cam.pos.copy(cam.toPos); cam.look.copy(cam.toLook); dirty = true; }
     const flying = cam.pos.distanceToSquared(cam.toPos) > 0.5 || cam.look.distanceToSquared(cam.toLook) > 0.5, moving = sliding || flying || Math.abs(tx - ry) > 0.0005 || Math.abs(ty - rx) > 0.0005;
     if (reduce && !dirty && !sliding) return;
-    if (!moving && !dirty && t - last < 45) return;
+    if (!still && !moving && !dirty && t - last < 45) return;
     last = t;
     cam.pos.lerp(cam.toPos, 0.14); cam.look.lerp(cam.toLook, 0.14); camera.position.copy(cam.pos); camera.lookAt(cam.look);
     ry += (tx - ry) * 0.12; rx += (ty - rx) * 0.12; rack.rotation.set(rx, ry, 0);
@@ -212,6 +214,15 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
     renderer.shadowMap.needsUpdate = moving || dirty;
     renderer.render(scene, camera); dirty = false;
   };
+  const frame = (t: number) => {
+    if (dead) return;
+    raf = requestAnimationFrame(frame);
+    if (!document.hidden && visible) draw(t, false);
+  };
+  const flush = () => {
+    if (!document.hidden) return;
+    if (stage.clientWidth !== lastW || stage.clientHeight !== lastH) resize(); else draw(performance.now(), true);
+  };
   resize(); raf = requestAnimationFrame(frame);
 
   const mark = (m: Map<number, HTMLButtonElement> | undefined, n: number | null) => m?.forEach((b, key) => b.setAttribute("aria-pressed", String(key === n)));
@@ -221,19 +232,19 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
       if (next === view) return;
       view = next; port = null; bay = null; hl.visible = false; hl.removeFromParent();
       for (const d of devs) { mark(d.portBtns, null); mark(d.bayBtns, null); }
-      refit(false);
+      refit(false); flush();
     },
     setPort(n) {
       port = view && n != null ? view.ports.find((p) => p.n === n) ?? null : null;
       if (view) mark(view.portBtns, port?.n ?? null);
       hl.removeFromParent(); hl.visible = !!port;
       if (view && port) { view.G.add(hl); hl.position.set(port.x, port.y, 0); hl.scale.set(port.type === "sfp" ? 1.05 : 1, port.type === "sfp" ? 0.85 : 1, 1); }
-      dirty = true;
+      dirty = true; flush();
     },
     setBay(slot) {
       bay = view && slot != null ? view.bays.find((b) => b.slot === slot) ?? null : null;
       if (view) mark(view.bayBtns, bay?.slot ?? null);
-      refit(false);
+      refit(false); flush();
     },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
