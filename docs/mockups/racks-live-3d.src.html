@@ -107,7 +107,7 @@ body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0,
       </div>
       <div class="r3-side" id="side"></div>
     </div>
-    <p class="r3-note">หน้าตานี้มาจากแอปตัวอย่างที่ส่งมา: ตู้มองเห็นฝาบนของเครื่อง กดพอร์ตแล้วได้แผ่นข้อมูล สถานะ / ความเร็ว / ดาวน์โหลด / อัปโหลด / ต่อกับอะไร · ต่างกันที่เครื่องในหน้านี้วาดขึ้นจากผังของรุ่น ไม่ใช่รูปถ่าย จึงไม่ติดลิขสิทธิ์รูป และไฟบนเครื่องผูกกับข้อมูลได้ทุกดวง · ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง ชื่อพอร์ตอ่านจากแผ่นข้อมูลเมื่อกด</p>
+    <p class="r3-note">หน้าตานี้มาจากแอปตัวอย่างที่ส่งมา: ตู้มองเห็นฝาบนของเครื่อง กดพอร์ตแล้วได้แผ่นข้อมูล สถานะ / ความเร็ว / ดาวน์โหลด / อัปโหลด / ต่อกับอะไร · ต่างกันที่เครื่องในหน้านี้วาดขึ้นจากผังของรุ่น ไม่ใช่รูปถ่าย จึงไม่ติดลิขสิทธิ์รูป และไฟบนเครื่องผูกกับข้อมูลได้ทุกดวง · สาย LAN สีเขียวเข้ม: พอร์ตสวิตช์ต่อลงพอร์ตเลขเดียวกันของแผงพักสาย สายของ FortiGate ลงที่จัดสายแล้วออกข้างตู้ ส่วน X1 ↔ 25F เป็นสาย DAC สีดำ (ไม่ใช่สาย LAN) · ตัวหนังสือบนเครื่องเป็นลายพิมพ์ขนาดจริง ชื่อพอร์ตอ่านจากแผ่นข้อมูลเมื่อกด</p>
   </div>
 </div>
 
@@ -139,7 +139,7 @@ RJ.data[25] = ["up", "trunk", "Uplink", null, "ห้อง Server", "13001 · F
 const GEN = [
   { id: "cm", kind: "cm", u: 10, h: 1, name: "ที่จัดสาย 1U", asset: "13050", role: "อุปกรณ์เสริม" },
   { id: "pp", kind: "pp", u: 8, h: 1, name: "Patch Panel 24 พอร์ต", asset: "13051", role: "อุปกรณ์เสริม" },
-  { id: "nas", kind: "nas", u: 6, h: 2, name: "NAS Synology RS1221+", asset: "13020", role: "NAS · 8 ถาด", note: "RAID ปกติ" },
+  { id: "nas", kind: "nas", u: 6, h: 2, name: "Synology RackStation RS1221RP+", asset: "13020", role: "NAS · 8 ถาด · ไฟสำรองคู่", note: "RAID ปกติ" },
   { id: "srv", kind: "srv", u: 4, h: 2, name: "SV-HIS-01", asset: "11001", role: "Server 2U", note: "เปิดอยู่" },
   { id: "ups", kind: "ups", u: 1, h: 2, name: "UPS APC Smart-UPS 3000", asset: "15003", role: "เครื่องสำรองไฟ", note: "แบตเตอรี่ 100%" },
 ];
@@ -258,13 +258,34 @@ function init() {
       if (p.st !== "down") plug(G, d, p);
     }
   }
+  const cableMat = std(0x053a1e, 0, 0.6), bootMat = std(0x07482a, 0, 0.5), dacMat = std(0x0b0c0d, 0.15, 0.5), screwMat = std(0xb9bec5, 0.9, 0.3);
+  const rjPlug = (G, x, y, flip) => { box(10.6, 5.9, 12, clear, x, y + (flip ? 0.9 : -0.9), -2.4, G); box(9.4, 7.2, 9, bootMat, x, y + (flip ? 0.6 : -0.6), 7.6, G); };
   function plug(G, d, p) {
-    const color = CABLE[p.mode ?? "none"], boot = std(color, 0, 0.55);
-    if (p.type === "rj") { box(10.6, 5.9, 12, clear, p.x, p.y + (p.flip ? 0.9 : -0.9), -2.4, G); box(9.4, 7.2, 9, boot, p.x, p.y + (p.flip ? 0.6 : -0.6), 7.6, G); }
-    else { box(SFW - 2, SFH - 2, 14, std(0xc9ced4, 0.9, 0.3), p.x, p.y, -4.5, G); box(SFW - 3, 2.2, 3, std(p.ten ? 0x1d5fd0 : 0x15171a, 0.2, 0.5), p.x, p.y + 2.6, 3.6, G); box(8.5, 5.5, 8, boot, p.x, p.y - 0.4, 6.5, G); }
-    const dir = d.id === "fg" ? -1 : 1, toY = dir * (U - 9) + ((p.n * 7) % 5) - 2, z0 = p.type === "rj" ? 12 : 10.5, lift = 26 + ((p.n * 11) % 7);
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(p.x, p.y, z0), new THREE.Vector3(p.x, p.y, z0 + 9), new THREE.Vector3(p.x + (p.n % 2 ? 0.8 : -0.8), p.y + (toY - p.y) * 0.45, lift), new THREE.Vector3(p.x, toY, lift - 6), new THREE.Vector3(p.x, toY, 9)]);
-    const t = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, p.type === "rj" ? 2.0 : 1.8, 10, false), std(color, 0, 0.62)); t.castShadow = true; G.add(t); cables.push(t);
+    if (p.type === "rj") rjPlug(G, p.x, p.y, p.flip);
+    else { box(SFW - 2, SFH - 2, 14, std(0xc9ced4, 0.9, 0.3), p.x, p.y, -4.5, G); box(SFW - 3, 2.2, 3, std(p.ten ? 0x1d5fd0 : 0x15171a, 0.2, 0.5), p.x, p.y + 2.6, 3.6, G); box(8.5, 5.5, 8, dacMat, p.x, p.y - 0.4, 6.5, G); }
+  }
+  const ppX = (n) => -190 + Math.floor((n - 1) / 6) * 100 + ((n - 1) % 6) * 15.6;
+  const earYs = (H) => (H > 50 ? [-31.75, -6.35, 6.35, 31.75] : [-13, 13]);
+  function screws(G, H) { for (const sx of [-1, 1]) for (const y of earYs(H)) { const m = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.7, 1.6, 18), screwMat); m.rotation.x = Math.PI / 2; m.position.set(sx * 231.5, y, 1.9); G.add(m); box(4.6, 0.7, 0.4, pit, sx * 231.5, y, 2.75, G); box(0.7, 4.6, 0.4, pit, sx * 231.5, y, 2.75, G); } }
+  function tube(pts, r, mat) { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((a) => new THREE.Vector3(a[0], a[1], a[2])), false, "catmullrom", 0.45), 48, r, 10, false), mat); t.castShadow = true; rack.add(t); cables.push(t); }
+  function buildCables() {
+    const by = (id) => DEVS.find((d) => d.id === id), fg = by("fg"), sw = by("rj"), cm = by("cm"), pp = by("pp");
+    for (const p of sw.ports) {
+      if (p.st === "down") continue;
+      if (p.type === "rj") { /* สายแพตช์สั้น: พอร์ตสวิตช์ n → พอร์ต n ของแผงพักสายที่อยู่ใต้สวิตช์ */
+        const px = ppX(p.n), py = pp.y - 5, k = ((p.n * 7) % 5) - 2, y0 = sw.y + p.y;
+        rjPlug(pp.G, px, -5, true);
+        tube([[p.x, y0, 12], [p.x, y0 - 2, 23 + k], [(p.x + px) / 2, (y0 + py) / 2 + 2, 30 + k + (p.flip ? 0 : 6)], [px, py + 5, 23 + k], [px, py, 12]], 2.6, cableMat);
+      } else if (p.n === 25) { /* สาย DAC 10G: 25F ของสวิตช์ ↔ X1 ของ FortiGate ร้อยผ่านห่วงของที่จัดสาย */
+        const x1 = fg.ports.find((q) => q.n === 25);
+        tube([[p.x, sw.y + p.y, 10.5], [p.x, sw.y + p.y + 3, 22], [74, cm.y - 12, 25], [88, cm.y, 19], [95, cm.y + 14, 25], [x1.x, fg.y + x1.y - 3, 22], [x1.x, fg.y + x1.y, 10.5]], 2.1, dacMat);
+      }
+    }
+    for (const p of fg.ports) { /* สายของ FortiGate ลงที่จัดสาย แล้ววิ่งผ่านห่วงออกข้างตู้ด้านซ้าย (ไป ONU / เซิร์ฟเวอร์ / ห้อง IT) */
+      if (p.st === "down" || p.type !== "rj") continue;
+      const cy = cm.y + ((p.n % 3) - 1) * 6, y0 = fg.y + p.y;
+      tube([[p.x, y0, 12], [p.x, y0 - 2, 22], [p.x - 3, cm.y + 15, 26], [p.x - 18, cy, 19], [-150, cy, 17], [-205, cy, 16], [-262, cy, 2]], 2.6, cableMat);
+    }
   }
   /* อุปกรณ์ที่ไม่มีแบบตามรุ่น — วาดตามชนิด ตัวเครื่องสีดำ */
   function buildGeneric(d, G) {
@@ -275,21 +296,30 @@ function init() {
       for (const x of xs) s.holes.push(rectPath(x, -5, RJW, RJH));
       extrude(s, 1.2, black, G); box(438, H - 2, 2, pit, 0, 0, -14, G);
       const kj = std(0x202226, 0.2, 0.5);
-      xs.forEach((x, i) => { const h = new THREE.Mesh(rjGeo, kj); h.position.set(x, -5, -9.6); h.receiveShadow = true; G.add(h); box(RJW - 1, RJH - 1, 0.6, pit, x, -5, -9.2, G); if (i % 3 !== 2) { box(10.6, 5.9, 12, clear, x, -5.9, -2.4, G); box(9.4, 7.2, 9, std(CABLE.access, 0, 0.55), x, -5.6, 7.6, G); } });
+      xs.forEach((x) => { const h = new THREE.Mesh(rjGeo, kj); h.position.set(x, -5, -9.6); h.rotation.z = Math.PI; h.receiveShadow = true; G.add(h); box(RJW - 1, RJH - 1, 0.6, pit, x, -5, -9.2, G); for (let i = 0; i < 8; i++) box(0.55, 0.5, 6, gold, x - 3.15 + i * 0.9, -2.1, -5.5, G); });
       decalPlane(G, 440, H, 8, (g, text) => { for (let gI = 0; gI < 4; gI++) { g.fillStyle = "#eef0f2"; g.fillRect(-197.5 + gI * 100, -15.5, 93, 6.2); } xs.forEach((x, i) => text(String(i + 1), x, 12.4, 2.6, "#16191c", "center", "700")); text("CAT6 PATCH PANEL", -214, -16, 2, "#8a9099", "left"); });
       return;
     }
     shell(G, H, black, 320);
     if (d.kind === "nas") {
-      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) s.holes.push(rectPath(-152 + c * 86, 20 - r * 40, 82, 36));
       extrude(s, 1.2, black, G);
-      const tray = new THREE.MeshStandardMaterial({ map: canvasTex(512, 224, (g, w, h) => { g.fillStyle = "#1b1d20"; g.fillRect(0, 0, w, h); g.fillStyle = "#050506"; for (let y = 18; y < h - 14; y += 12) for (let x = 20 + ((y / 12) % 2) * 7; x < w - 70; x += 14) { g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); } g.fillStyle = "#2a2d31"; g.fillRect(w - 58, 0, 58, h); }), metalness: 0.4, roughness: 0.55 });
-      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -152 + c * 86, y = 20 - r * 40; box(81, 35, 6, tray, x, y, -1.6, G); statusLeds.push([led(G, x + 35, y + 11, 0x35d07f, 2, 2, 1.7), "on"], [led(G, x + 35, y + 4, 0x3f8cff, 2, 2, 1.7), r === 0 && c === 2 ? "hb" : "disk" + (r * 4 + c)]); }
-      statusLeds.push([led(G, 196, 26, 0x3f8cff, 3, 3), "on"], [led(G, 196, 14, 0x35d07f, 2, 2), "on"], [led(G, 196, 7, 0x35d07f, 2, 2), "hb"]);
-      decalPlane(G, 440, H, 6, (g, text) => { text("Synology", -214, -38, 3.4, "#c9ced4", "left", "700"); text("RS1221+", 214, -38, 2.6, "#8a9099", "right"); text("STATUS", 196, 20, 1.9, "#8a9099"); });
+      const tray = new THREE.MeshStandardMaterial({ map: canvasTex(704, 304, (g, w, h) => {
+        g.fillStyle = "#17181b"; g.fillRect(0, 0, w, h); g.fillStyle = "#050506";
+        for (let y = 30; y < h - 28; y += 30) for (let x = 24; x < w - 190; x += 52) g.fillRect(x, y, 40, 12);
+        g.fillStyle = "#26292d"; g.fillRect(w - 160, 18, 136, h - 36); g.fillStyle = "#0c0d0e"; g.fillRect(w - 148, h / 2 - 9, 112, 18);
+        g.fillStyle = "#3a3e44"; g.beginPath(); g.arc(w - 44, 46, 11, 0, 7); g.fill(); g.fillStyle = "#0c0d0e"; g.fillRect(w - 50, 44, 12, 4);
+        g.strokeStyle = "#000"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      }), metalness: 0.45, roughness: 0.5 });
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -171 + c * 89, y = 20.6 - r * 41.2; box(88, 38, 5, tray, x, y, 3.4, G); statusLeds.push([led(G, x + 26, y + 15, 0x35d07f, 2.2, 1.4, 6.2), "on"], [led(G, x + 33, y + 15, 0x3f8cff, 2.2, 1.4, 6.2), r === 1 && c === 3 ? "hb" : "disk" + (r * 4 + c)]); }
+      box(54, 82, 3, std(0x1c1e21, 0.4, 0.5), 188, 0, 2.4, G);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 2, 28), std(0xc5cad0, 0.9, 0.25)); ring.rotation.x = Math.PI / 2; ring.position.set(188, 20, 4.6); G.add(ring);
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 2.4, 28), std(0x101113, 0.3, 0.5)); btn.rotation.x = Math.PI / 2; btn.position.set(188, 20, 4.9); G.add(btn);
+      statusLeds.push([led(G, 188, 20, 0x3f8cff, 2.2, 2.2, 6.3), "on"], [led(G, 176, 0, 0x35d07f, 2.6, 2.6, 4.2), "on"], [led(G, 176, -9, 0xffb340, 2.6, 2.6, 4.2), "off"]);
+      decalPlane(G, 440, H, 6, (g, text) => { text("STATUS", 181, 0, 2.3, "#9aa1a9", "left"); text("ALERT", 181, -9, 2.3, "#9aa1a9", "left"); text("Synology", 188, -25, 4.2, "#d5dae0", "center", "700"); text("RS1221RP+", 188, -32, 2.5, "#8a9099"); }, 4.05);
     } else if (d.kind === "srv") {
       extrude(s, 1.2, black, G);
-      const bezel = new THREE.MeshStandardMaterial({ map: canvasTex(1760, 320, (g, w, h) => { g.fillStyle = "#0b0c0d"; g.fillRect(0, 0, w, h); const r = 62; g.lineWidth = 16; g.strokeStyle = "#3b3f45"; for (let row = -1; row < 4; row++) for (let col = -1; col < 20; col++) { const cx = col * r * 1.5 + 40, cy = row * r * 1.732 + (col % 2 ? r * 0.866 : 0) + 20; g.beginPath(); for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; g[k ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.stroke(); } g.fillStyle = "#0b0c0d"; g.fillRect(w / 2 - 150, h / 2 - 46, 300, 92); g.font = "700 62px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#c9ced4"; g.fillText("SV-HIS-01", w / 2, h / 2 + 4); }), metalness: 0.6, roughness: 0.42 });
+      const bezel = new THREE.MeshStandardMaterial({ map: canvasTex(1760, 320, (g, w, h) => { g.fillStyle = "#0b0c0d"; g.fillRect(0, 0, w, h); const r = 62; g.lineWidth = 16; g.strokeStyle = "#3b3f45"; for (let row = -1; row < 4; row++) for (let col = -1; col < 20; col++) { const cx = col * r * 1.5 + 40, cy = row * r * 1.732 + (col % 2 ? r * 0.866 : 0) + 20; g.beginPath(); for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; g[k ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.stroke(); } }), metalness: 0.6, roughness: 0.42 });
+      { const st = new THREE.Mesh(new THREE.PlaneGeometry(36, 9), new THREE.MeshBasicMaterial({ map: canvasTex(288, 72, (g, w, h) => { g.fillStyle = "#f1f3f5"; g.fillRect(0, 0, w, h); g.fillStyle = "#111418"; g.font = "700 40px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SV-HIS-01", w / 2, h / 2 + 2); }) })); st.position.set(-168, 29, 9.2); G.add(st); }
       box(400, 80, 8, bezel, 0, 0, 5, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), -212, 0, 6, G); box(12, 84, 12, std(0x1b1d20, 0.6, 0.4), 212, 0, 6, G);
       statusLeds.push([led(G, -212, 26, 0x3f8cff, 3, 9, 12.4), "hb"], [led(G, 212, 26, 0x35d07f, 3, 3, 12.4), "on"]);
     } else {
@@ -303,7 +333,9 @@ function init() {
       decalPlane(G, 440, H, 6, (g, text) => { text("APC", -205, 0, 9, "#e9ecef", "left", "700"); text("Smart-UPS", -205, -9, 3, "#8a9099", "left"); }, 6);
     }
   }
-  for (const d of DEVS) { const G = new THREE.Group(); G.position.y = d.y; rack.add(G); d.G = G; if (d.kind === "model") buildModel(d, G); else buildGeneric(d, G); }
+  for (const d of DEVS) { const G = new THREE.Group(); G.position.y = d.y; rack.add(G); d.G = G; if (d.kind === "model") buildModel(d, G); else buildGeneric(d, G); screws(G, d.H); }
+  buildCables();
+  { const t = canvasTex(88, Math.round(RH * 4), (g, w, h) => { g.font = "600 17px Arial"; g.fillStyle = "#9aa1a9"; g.textAlign = "center"; g.textBaseline = "middle"; for (let u = 1; u <= RACK_U; u++) g.fillText(String(u), 12, h - (u - 0.5) * U * 4); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(22, RH), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(-241, 0, -1.4); rack.add(m); }
 
   const hl = new THREE.Group(); hl.visible = false; rack.add(hl);
   { const m = new THREE.MeshBasicMaterial({ color: 0x5aa0ff }); for (const [w, h, x, y] of [[16.4, 0.7, 0, 7.4], [16.4, 0.7, 0, -7.4], [0.7, 15.5, 8.2, 0], [0.7, 15.5, -8.2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), m); b.position.set(x, y, 1.6); hl.add(b); } }
@@ -371,7 +403,7 @@ function init() {
       ? `<div><dt>CPU</dt><dd>${s.cpu}%</dd><span class="r3-bar"><i style="width:${s.cpu}%"></i></span></div><div><dt>หน่วยความจำ</dt><dd>${s.mem}%</dd><span class="r3-bar"><i style="width:${s.mem}%"></i></span></div><div><dt>Session</dt><dd>${s.sessions}</dd></div><div><dt>พอร์ตที่ติด</dt><dd>${upCount(d)}<small>/ ${d.ports.length}</small></dd></div>`
       : `<div><dt>พอร์ตที่ติด</dt><dd>${upCount(d)}<small>/ ${d.ports.length}</small></dd></div><div><dt>จ่ายไฟ PoE</dt><dd>${s.poe}<small>/ ${s.poeMax} W</small></dd><span class="r3-bar"><i style="width:${(s.poe / s.poeMax) * 100}%"></i></span></div><div><dt>พอร์ตมีปัญหา</dt><dd>${d.ports.filter((x) => x.st === "bad").length}</dd></div>`;
     const sheet = !p ? `<p class="hint">กดพอร์ตบนเครื่องเพื่อดูสถานะและดูว่าสายเส้นนั้นไปไหน</p>` : `<div class="hd"><div class="p"><small>INTERFACE · ${p.type === "rj" ? "GE RJ45" : p.ten ? "10G SFP+" : "GE SFP"}</small><b>${esc(p.name)}</b><span class="r3-pill ${p.st}"><i class="r3-dot ${p.st === "up" ? "" : p.st === "bad" ? "warn" : "down"}"></i>${ST[p.st]}</span></div><div style="display:flex;gap:8px"><button type="button" class="nx-chip" data-toast="1">แก้ไขพอร์ตนี้</button><button type="button" class="r3-x" data-unsel="1" aria-label="ปิดข้อมูลพอร์ต ${esc(p.name)}">✕</button></div></div>
-      <dl class="r3-tiles">${tile("สถานะ", ST[p.st], p.st === "up" ? "up" : "down")}${tile("ความเร็ว", p.st === "up" ? fmtSpeed(p.speed) : null)}${tile("ดาวน์โหลด", p.st === "up" ? `↓ <span data-rx>${p.rx.toFixed(2)}</span> Mbps` : null)}${tile("อัปโหลด", p.st === "up" ? `↑ <span data-tx>${p.tx.toFixed(2)}</span> Mbps` : null)}${tile("ต่อกับ", esc(p.dev), "", true)}${tile("Wall Jack", esc(p.jack))}${tile("ห้อง / สถานที่", esc(p.room))}${tile("โหมด", esc(p.mode))}${tile("ป้ายกำกับพอร์ต", esc(p.label))}</dl>`;
+      <dl class="r3-tiles">${tile("สถานะ", ST[p.st], p.st === "up" ? "up" : "down")}${tile("ความเร็ว", p.st === "up" ? fmtSpeed(p.speed) : null)}${tile("ดาวน์โหลด", p.st === "up" ? `↓ <span data-rx>${p.rx.toFixed(2)}</span> Mbps` : null)}${tile("อัปโหลด", p.st === "up" ? `↑ <span data-tx>${p.tx.toFixed(2)}</span> Mbps` : null)}${tile("ต่อกับ", esc(p.dev), "", true)}${d.id === "rj" && p.type === "rj" ? tile("แผงพักสาย", p.st === "down" ? null : `13051 · พอร์ต ${p.n}`) : ""}${tile("Wall Jack", esc(p.jack))}${tile("ห้อง / สถานที่", esc(p.room))}${tile("โหมด", esc(p.mode))}${tile("ป้ายกำกับพอร์ต", esc(p.label))}</dl>`;
     $("side").innerHTML = `<dl class="r3-stats" style="margin:0">${stats}</dl><div class="r3-sheet" aria-live="polite">${sheet}</div>`;
   }
   $("side").addEventListener("click", (e) => { const t = e.target.closest("[data-dev],[data-unsel],[data-toast]"); if (!t) return; if (t.dataset.dev) setView(DEVS.find((d) => d.id === t.dataset.dev)); else if (t.dataset.unsel) select(null); });
