@@ -305,3 +305,39 @@
 .nxrk .nxrk-cabx .nxrk-dv.over, .nxrk .nxrk-cabx .nxrk-eu.over { border-color: var(--nx-info); box-shadow: 0 0 0 2px var(--nx-info); }
 .nxrk .nxrk-chas .nxrk-jk.over { border-color: var(--nx-info); background: rgb(255 255 255 / .1); }
 .nxrk-cabx.busy, .nxrk-chas.busy { opacity: .7; pointer-events: none; }
+/* ───── มุมมอง 3 มิติ (แบบ E — docs/mockups/racks-live-3d.html) · เวทีมืดคงที่ทั้งสองโหมดสี เพราะวัสดุของเครื่องในฉากเป็นสีจริง ไม่ตามธีม ─────
+   .rackv = ทั้งตู้ (เวทีซ้าย รายการอุปกรณ์ขวา) · .devv = ซูมหน้าเครื่อง (เวทีเต็มความกว้าง เลื่อนซ้าย-ขวาในกรอบเมื่อจอแคบกว่าตัวเครื่อง) */
+.nxrk .nxrk-viewsw button { min-height: 44px; padding-inline: 16px; }
+.nxrk .nxrk-viewsw button:disabled { opacity: .45; cursor: not-allowed; }
+.nxrk-3d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 980px) { .nxrk-3d.rackv { grid-template-columns: minmax(0, 780px) minmax(0, 1fr); gap: 24px; } }
+.nxrk-3dpan { overflow-x: auto; border-radius: 18px; border: 1px solid var(--nx-line); background: radial-gradient(120% 70% at 50% 0%, #15171c, #050607 70%); box-shadow: var(--nx-sh-1); scrollbar-width: thin; }
+.nxrk-3dstage { position: relative; width: 100%; max-height: 940px; }
+.nxrk-3dstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nxrk-3dov { position: absolute; inset: 0; }
+.nasx .nxrk-3dov button { position: absolute; border-radius: 6px; border: 2px solid transparent; }
+.nasx .nxrk-3dov button:hover { border-color: rgb(120 170 255 / .6); background: rgb(120 170 255 / .08); }
+.nasx .nxrk-3dov button[aria-pressed="true"] { border-color: #5aa0ff; box-shadow: 0 0 0 2px rgb(90 160 255 / .35), 0 0 18px rgb(90 160 255 / .5); }
+.nasx .nxrk-3dov button:focus-visible { outline: 2px solid #9ec1ff; outline-offset: 2px; }
+.nxrk-3dwait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #c8ced6; font-size: 14.5px; }
+.nxrk-3dlist { border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nasx .nxrk-3dlist button { display: grid; grid-template-columns: 70px minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background .15s; }
+.nasx .nxrk-3dlist button:first-child { border-top: 0; }
+.nasx .nxrk-3dlist button:hover { background: rgb(var(--nx-w) / .05); }
+.nxrk-3dlist .u { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); letter-spacing: -0.03em; }
+.nxrk-3dlist .n { min-width: 0; display: grid; }
+.nxrk-3dlist .n b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-3dlist .n small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrk-3dlist .s { min-width: 0; font-size: 13.5px; color: var(--nx-soft); text-align: right; }
+.nxrk-3dlist .s.bad { color: var(--nx-warn); }
+@container (max-width: 520px) { .nasx .nxrk-3dlist button { grid-template-columns: 70px minmax(0, 1fr); } .nxrk-3dlist .s { grid-column: 2; text-align: left; } .nxrk-3dlist .s:empty { display: none; } }
+.nxrk-3dnote { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.7; }
+.nxrk-lay.solo { grid-template-columns: minmax(0, 1fr); }
+.nxrk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 0; }
+.nxrk-tiles div { min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxrk-tiles div.wide { grid-column: 1 / -1; }
+.nxrk-tiles dt { font-size: 13px; color: var(--nx-muted); }
+.nxrk-tiles dd { margin: 2px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxrk-tiles dd.na { color: var(--nx-muted); font-size: 14.5px; }
+.nxrk-tiles dd.ok { color: var(--nx-ok); font-weight: 500; }
+.nxrk-tiles dd.bad { color: var(--nx-warn); font-weight: 500; }

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { RackPort, RackView } from "./rack-view.pure";
+import type { RackNasView, RackPort, RackView } from "./rack-view.pure";
 
 /**
  * ข้อมูลของหน้า Rack & Port Mapping — ตู้ + อุปกรณ์ในตู้ + พอร์ตที่บันทึกไว้ของอุปกรณ์เหล่านั้น
@@ -26,6 +26,29 @@ async function loadRacks(where?: { id: number }): Promise<RackView[]> {
         orderBy: { portNumber: "asc" },
       })
     : [];
+  const nasRows = assetPks.length
+    ? await prisma.nasDevice.findMany({
+        where: { assetId: { in: assetPks } },
+        select: {
+          assetId: true, name: true, model: true, dsmVersion: true, bayCount: true, health: true, collectedAt: true,
+          pools: { select: { key: true, name: true, raidType: true, ok: true }, orderBy: { name: "asc" } },
+          disks: { select: { slot: true, vendor: true, model: true, serial: true, nominalTb: true, isSsd: true, health: true, status: true, temperatureC: true, powerOnHours: true, poolKey: true }, orderBy: { slot: "asc" } },
+        },
+      })
+    : [];
+  const nasByAsset = new Map<number, RackNasView>();
+  for (const n of nasRows) {
+    if (n.assetId == null) continue;
+    const poolName = new Map(n.pools.map((p) => [p.key, p.name]));
+    nasByAsset.set(n.assetId, {
+      name: n.name, model: n.model, dsmVersion: n.dsmVersion, bayCount: n.bayCount, health: n.health, collectedAt: n.collectedAt?.toISOString() ?? null,
+      pools: n.pools.map((p) => ({ name: p.name, raidType: p.raidType, ok: p.ok })),
+      disks: n.disks.map((x) => ({
+        slot: x.slot, vendor: x.vendor, model: x.model, serialMasked: x.serial ? `${x.serial.slice(0, 4)}••••` : null, nominalTb: x.nominalTb, isSsd: x.isSsd,
+        health: x.health, status: x.status, temperatureC: x.temperatureC, powerOnHours: x.powerOnHours, poolName: x.poolKey ? poolName.get(x.poolKey) ?? null : null,
+      })),
+    });
+  }
   const byAsset = new Map<number, RackPort[]>();
   for (const p of ports) {
     const list = byAsset.get(p.switchAssetId) ?? [];
@@ -46,6 +69,8 @@ async function loadRacks(where?: { id: number }): Promise<RackView[]> {
       kind: d.asset.category?.nameTh ?? "",
       startU: d.startU, heightU: d.heightU,
       ports: byAsset.get(d.assetId) ?? [],
+      modelText: [d.asset.brand, d.asset.series, d.asset.deviceName].filter(Boolean).join(" "),
+      nas: nasByAsset.get(d.assetId) ?? null,
     })),
   }));
 }

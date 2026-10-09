@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,12 +9,15 @@ import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { AddRackDeviceDialog } from "./add-rack-device-dialog";
 import { EditRackDialog } from "./edit-rack-dialog";
 import { PortEditDialog } from "./port-edit-dialog";
+import { Rack3D } from "./rack-3d";
 import { ModeTag, Pager, PortTag, STATUS_CLASS, SortTh, rowKeys, type SortState } from "./nx-rack-parts";
 import { moveRackDevice, removeRackDevice, swapNetworkPortSlots } from "@/lib/actions/racks";
 import {
   PORT_PRESETS, PORT_STATUS_LABEL, buildElevation, buildFaceplate, collapsePortRows, compareText, countPorts, defaultPreset, deviceFace, isRecordedPort, portMatches, usedU,
   type PortStatus, type RackDeviceView, type RackPort, type RackView,
 } from "@/lib/racks/rack-view.pure";
+import { fixedFaceplate, portPrintName, toSceneDevices } from "@/lib/racks/device-model.pure";
+import { formatDateTime } from "@/lib/utils";
 import "@/styles/nx-theme.css";
 import "./nx-racks.css";
 
@@ -24,9 +27,19 @@ import "./nx-racks.css";
  * ตรรกะ (แถว U รูปแบบหน้าเครื่อง ตำแหน่งพอร์ต การยุบแถว) อยู่ที่ src/lib/racks/rack-view.pure.ts เท่านั้น ห้ามคิดซ้ำในไฟล์นี้
  *
  * ไฟ LED ของพอร์ตปกติ "ไม่กะพริบ" โดยตั้งใจ — ระบบเก็บแค่ผังการเชื่อมต่อ ไม่ได้อ่านทราฟฟิกจริง (กะพริบเฉพาะพอร์ตที่บันทึกว่าเสีย)
+ *
+ * มุมมอง "3 มิติ" (แบบ E — docs/mockups/racks-live-3d.html เป็นค่าตั้งต้น): ตู้และอุปกรณ์วาดตามรุ่นด้วย three.js (rack-3d.tsx) กดเครื่องเพื่อซูม กดพอร์ต/ช่องดิสก์เพื่อดูข้อมูล
+ * มุมมอง "ผังแก้ไข" = หน้าแบบ B เดิมทั้งหมด (ลากย้ายอุปกรณ์ ลากสลับพอร์ต กดช่อง U ว่างเพื่อเพิ่ม) — สองมุมมองใช้สถานะและหน้าต่างชุดเดียวกัน
+ * รุ่นที่มีผังพอร์ตตายตัว (FortiGate, Ruijie) ในมุมมอง 3 มิติใช้พอร์ตตามผังของรุ่น ไม่ใช้รูปแบบหน้าเครื่อง 24/48
  */
 
 type SiteOption = { id: number; name: string };
+type ViewMode = "3d" | "plan";
+const VIEW_KEY = "nxrk-view";
+const subscribeView = (cb: () => void) => { window.addEventListener(VIEW_KEY, cb); return () => window.removeEventListener(VIEW_KEY, cb); };
+const readView = (): ViewMode => { try { return window.localStorage.getItem(VIEW_KEY) === "plan" ? "plan" : "3d"; } catch { return "3d"; } };
+const serverView = (): ViewMode => "3d";
+const DISK_HEALTH: Record<string, string> = { ok: "ปกติ", warn: "ควรเฝ้าดู", fail: "เสีย", rebuild: "กำลังสร้างใหม่" };
 type PortKey = "n" | "label" | "jack" | "room" | "dev" | "vlan" | "st";
 const PAGE_SIZE = 25;
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -53,22 +66,36 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
   const [addAt, setAddAt] = useState<number | null>(null);
   const [editPort, setEditPort] = useState<number | null>(null);
   const [fresh, setFresh] = useState(true);
+  const [override, setOverride] = useState<ViewMode | null>(null);
+  const [no3d, setNo3d] = useState(false);
+  const [zoom, setZoom] = useState(initialDevice != null);
+  const [bay, setBay] = useState<number | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
 
   // อุปกรณ์เลื่อนเข้าตู้เฉพาะตอนเปิดหน้า (คลาส .fresh) — ไม่เล่นซ้ำทุกครั้งที่ข้อมูลรีเฟรช
   useEffect(() => { const t = setTimeout(() => setFresh(false), 1400); return () => clearTimeout(t); }, []);
 
+  // มุมมองที่เลือกไว้ครั้งก่อน เก็บใน localStorage — อ่านผ่าน useSyncExternalStore (server ได้ค่าตั้งต้น "3d" เสมอ ไม่ชน hydration)
+  const stored = useSyncExternalStore(subscribeView, readView, serverView);
+  const mode: ViewMode = no3d ? "plan" : override ?? stored;
+  const pickMode = (m: ViewMode) => { setOverride(m); try { window.localStorage.setItem(VIEW_KEY, m); window.dispatchEvent(new Event(VIEW_KEY)); } catch { /* เก็บไม่ได้ก็ใช้เฉพาะรอบนี้ */ } };
+
   const device = rack.devices.find((d) => d.assetPk === devicePk) ?? topDevice ?? null;
   const preset = device ? PORT_PRESETS.find((p) => p.total === presets[device.assetPk]) ?? defaultPreset(device.ports) : PORT_PRESETS[0];
-  const face = useMemo(() => buildFaceplate(device?.ports ?? [], preset), [device, preset]);
+  const sceneDevices = useMemo(() => toSceneDevices(rack.devices, presets), [rack.devices, presets]);
+  const is3d = mode === "3d", model = sceneDevices.find((d) => d.key === device?.assetPk)?.model ?? "blank";
+  const face = useMemo(() => (is3d && device ? fixedFaceplate(model, device.ports) : null) ?? buildFaceplate(device?.ports ?? [], preset), [device, preset, is3d, model]);
+  const portName = (n: number) => (is3d ? portPrintName(model, n) : null);
+  const nasDisk = bay != null ? device?.nas?.disks.find((x) => x.slot === bay) ?? null : null;
   const counts = countPorts(face.cells);
   const selected = portNo == null ? null : face.cells.find((p) => p.portNumber === portNo) ?? null;
   const elevation = useMemo(() => buildElevation(rack.totalU, rack.devices, expanded), [rack.totalU, rack.devices, expanded]);
   const allRecorded = rack.devices.flatMap((d) => d.ports.filter(isRecordedPort));
   const rackCounts = countPorts(allRecorded), used = usedU(rack.devices);
 
-  const pickDevice = (pk: number) => { setDevicePk(pk); setPortNo(null); setFilter(null); setQuery(""); setPage(1); };
+  const pickDevice = (pk: number) => { setDevicePk(pk); setPortNo(null); setBay(null); setFilter(null); setQuery(""); setPage(1); };
+  const openDevice = (pk: number) => { pickDevice(pk); setZoom(true); };
   const pickPort = (n: number) => setPortNo((cur) => (cur === n ? null : n));
 
   // หน้าเครื่องเลื่อนซ้าย-ขวาในกรอบเมื่อจอแคบกว่าตัวเครื่อง: บอกว่าเลื่อนได้ และเลื่อนพอร์ตที่เลือกเข้ากลาง
@@ -120,7 +147,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
       description: <><p>{d.assetId} · {d.name}</p><p className="mt-2 text-xs">ถอดออกจากตำแหน่ง U เท่านั้น — ตัวอุปกรณ์ยังอยู่ในระบบ และผังพอร์ตไม่ถูกลบ</p></>,
       confirmLabel: "เอาออกจากตู้", tone: "destructive",
     });
-    if (ok) run(() => removeRackDevice(d.id), "เอาออกไม่สำเร็จ", `เอา ${d.assetId} ออกจากตู้แล้ว`);
+    if (ok) { setZoom(false); run(() => removeRackDevice(d.id), "เอาออกไม่สำเร็จ", `เอา ${d.assetId} ออกจากตู้แล้ว`); }
   }
   async function moveDevice(d: RackDeviceView) {
     const v = await prompt({
@@ -173,11 +200,54 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
             <span>ใช้ <b>{pad2(used)}/{pad2(rack.totalU)}U</b></span><span>อุปกรณ์ <b>{pad2(rack.devices.length)}</b></span>
             <span>พอร์ตใช้งาน <b>{pad2(rackCounts.in_use)}</b></span><span className={rackCounts.faulty ? "al" : ""}>เสีย <b>{pad2(rackCounts.faulty)}</b></span>
           </div>
-          <div className="nxrk-tools"><button type="button" className="nx-chip" onClick={() => setEditRack(true)}>แก้ไขตู้</button></div>
+          <div className="nxrk-tools">
+            <div className="nx-seg nxrk-viewsw" role="group" aria-label="มุมมองของตู้">
+              <button type="button" aria-pressed={is3d} disabled={no3d} title={no3d ? "เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้" : undefined} onClick={() => pickMode("3d")}>3 มิติ</button>
+              <button type="button" aria-pressed={!is3d} onClick={() => pickMode("plan")}>ผังแก้ไข</button>
+            </div>
+            <button type="button" className="nx-chip" onClick={() => setEditRack(true)}>แก้ไขตู้</button>
+          </div>
         </div>
         {rack.notes && <p className="nxrk-notes">{rack.notes}</p>}
 
-        <div className="nxrk-lay">
+        {is3d && (
+          <div className={`nxrk-3d ${zoom && device ? "devv" : "rackv"}`}>
+            <Rack3D totalU={rack.totalU} devices={sceneDevices} view={zoom && device ? device.assetPk : null} port={portNo} bay={bay}
+              label={zoom && device ? `หน้าเครื่องของ ${device.name} — กดพอร์ตเพื่อดูข้อมูล` : `ตู้ ${rack.name} — กดอุปกรณ์เพื่อซูมเข้า`}
+              onDevice={openDevice} onPort={(_pk, n) => pickPort(n)} onBay={(_pk, slot) => setBay((cur) => (cur === slot ? null : slot))}
+              onUnsupported={() => setNo3d(true)} />
+            {!(zoom && device) && (
+              <aside className="nxrk-side" aria-labelledby="nxrk-h-list">
+                <div className="nxrk-head">
+                  <h2 id="nxrk-h-list">อุปกรณ์ในตู้ <span>{rack.devices.length} ชิ้น · กดเพื่อซูมเข้าเครื่อง</span></h2>
+                  <button type="button" className="nx-chip" onClick={() => setAddAt(1)}>+ เพิ่มอุปกรณ์เข้าตู้</button>
+                </div>
+                {rack.devices.length === 0 ? (
+                  <div className="nxrk-box nxrk-empty"><b>ยังไม่มีอุปกรณ์ในตู้นี้</b><p>เพิ่มอุปกรณ์ลงในตู้ก่อน แล้วกดที่เครื่องเพื่อดูหน้าเครื่องและบันทึกผังพอร์ต</p></div>
+                ) : (
+                  <div className="nxrk-3dlist">
+                    {[...rack.devices].sort((a, b) => b.startU - a.startU).map((d) => {
+                      const c = countPorts(d.ports.filter(isRecordedPort));
+                      const note = d.nas ? (d.nas.health === "ok" ? `ดิสก์ ${d.nas.disks.length} / ${d.nas.bayCount} · ปกติ` : "NAS มีปัญหา") : c.in_use + c.faulty > 0 ? `พอร์ตใช้งาน ${c.in_use}${c.faulty ? ` · เสีย ${c.faulty}` : ""}` : "";
+                      return (
+                        <button key={d.id} type="button" onClick={() => openDevice(d.assetPk)} aria-label={`เปิด ${d.assetId} ${d.name} ตำแหน่ง ${uRange(d)}`}>
+                          <span className="u">{uRange(d)}</span>
+                          <span className="n"><b>{d.name}</b><small>{d.assetId}{d.kind ? ` · ${d.kind}` : ""}</small></span>
+                          <span className={`s${c.faulty || (d.nas && d.nas.health !== "ok") ? " bad" : ""}`}>{note}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="nxrk-3dnote">ย้ายตำแหน่ง U ด้วยการลาก ลากสลับพอร์ต และกดช่อง U ว่างเพื่อเพิ่มอุปกรณ์ อยู่ในมุมมอง “ผังแก้ไข” · ไฟที่กะพริบบนเครื่องเป็นภาพประกอบ ระบบยังไม่ได้อ่านทราฟฟิกจริง</p>
+              </aside>
+            )}
+          </div>
+        )}
+
+        {(!is3d || (zoom && device)) && (
+        <div className={`nxrk-lay${is3d ? " solo" : ""}`}>
+          {!is3d && (
           <aside className="nxrk-side" aria-labelledby="nxrk-h-elev">
             <div className="nxrk-head">
               <h2 id="nxrk-h-elev">ผังหน้าตู้ <span>{rack.devices.length} อุปกรณ์</span></h2>
@@ -232,6 +302,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
               })}
             </div>
           </aside>
+          )}
 
           <div className="nxrk-main">
             {!device ? (
@@ -243,6 +314,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
             ) : (
               <>
                 <div className="nxrk-dh">
+                  {is3d && <button type="button" className="nx-chip" onClick={() => { setZoom(false); setPortNo(null); setBay(null); }}>‹ ทั้งตู้</button>}
                   <div className="t"><b>{device.name}</b><span><span className="nxrk-mono">{device.assetId}</span>{device.kind ? ` · ${device.kind}` : ""} · {uRange(device)} · สูง {device.heightU}U</span></div>
                   <div className="nxrk-tools">
                     <Link className="nx-chip" href={`/assets/item/${device.assetId}`}>เปิดหน้าอุปกรณ์ ›</Link>
@@ -256,6 +328,44 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                   </div>
                 </div>
 
+                {is3d && model === "synology-rs1221" && (
+                  <section className="nxrk-box nxrk-bh nxrk-stack" aria-label="ดิสก์ของ NAS" aria-live="polite">
+                    <div className="nxrk-head">
+                      <h2>ดิสก์ของ NAS {device.nas && <span>ข้อมูลจากตัวส่งเมื่อ {device.nas.collectedAt ? formatDateTime(device.nas.collectedAt) : "—"}</span>}</h2>
+                      <Link className="nx-chip" href="/network/nas">เปิดหน้า NAS ›</Link>
+                    </div>
+                    {!device.nas ? (
+                      <p className="nxrk-3dnote">ทรัพย์สินนี้ยังไม่ได้ผูกกับ NAS ที่ส่งรายงานเข้ามา — ผูกได้ที่หน้า NAS (ตั้งค่าเครื่อง → รหัสทรัพย์สิน) แล้วช่องดิสก์ในภาพจะแสดงตามข้อมูลจริง</p>
+                    ) : bay == null ? (
+                      <dl className="nxrk-tiles">
+                        <div><dt>รุ่น</dt><dd>{device.nas.model ?? "—"}</dd></div>
+                        <div><dt>DSM</dt><dd>{device.nas.dsmVersion ?? "—"}</dd></div>
+                        <div><dt>สถานะ</dt><dd className={device.nas.health === "ok" ? "ok" : "bad"}>{device.nas.health === "ok" ? "ปกติ" : "มีปัญหา"}</dd></div>
+                        <div><dt>ดิสก์</dt><dd>{device.nas.disks.length} / {device.nas.bayCount} ช่อง</dd></div>
+                        <div className="wide"><dt>Storage Pool</dt><dd>{device.nas.pools.length ? device.nas.pools.map((p) => `${p.name} · ${p.raidType}${p.ok ? "" : " (มีปัญหา)"}`).join(" , ") : "—"}</dd></div>
+                        <div className="wide"><dt>วิธีดู</dt><dd className="na">กดช่องดิสก์ในภาพ ถาดจะเลื่อนออกมาพร้อมข้อมูลของลูกนั้น</dd></div>
+                      </dl>
+                    ) : (
+                      <>
+                        <div className="nxrk-sel"><div className="top">
+                          <div className="p"><b>ช่อง {bay}</b><span>{nasDisk ? [nasDisk.vendor, nasDisk.model].filter(Boolean).join(" ") || "ดิสก์" : "ว่าง ไม่มีดิสก์"}</span></div>
+                          <button type="button" className="nxrk-ic" onClick={() => setBay(null)} aria-label={`ปิดข้อมูลช่อง ${bay} และดันถาดกลับ`}>✕</button>
+                        </div></div>
+                        {nasDisk && (
+                          <dl className="nxrk-tiles">
+                            <div><dt>ขนาด</dt><dd>{nasDisk.nominalTb} TB{nasDisk.isSsd ? " · SSD" : ""}</dd></div>
+                            <div><dt>สุขภาพ</dt><dd className={nasDisk.health === "ok" ? "ok" : "bad"}>{DISK_HEALTH[nasDisk.health] ?? nasDisk.health}</dd></div>
+                            <div><dt>อุณหภูมิ</dt><dd>{nasDisk.temperatureC != null ? `${nasDisk.temperatureC} °C` : "—"}</dd></div>
+                            <div><dt>ชั่วโมงใช้งาน</dt><dd>{nasDisk.powerOnHours != null ? `${nasDisk.powerOnHours.toLocaleString("th-TH")} ชม.` : "—"}</dd></div>
+                            <div><dt>Storage Pool</dt><dd>{nasDisk.poolName ?? "—"}</dd></div>
+                            <div><dt>เลขซีเรียล</dt><dd className="nxrk-mono">{nasDisk.serialMasked ?? "—"}</dd></div>
+                          </dl>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+
                 <div className="nxrk-strip" role="group" aria-label="กรองพอร์ตตามสถานะ">
                   <button type="button" aria-pressed={filter === null} onClick={() => { setFilter(null); setPage(1); }}><span className="l">ทุกพอร์ต</span><span className="v">{face.cells.length}</span></button>
                   {(["in_use", "empty", "faulty"] as const).map((k) => (
@@ -267,8 +377,9 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                 </div>
 
                 <section className="nxrk-box nxrk-bh nxrk-stack" aria-label={`หน้าเครื่องของ ${device.name}`}>
+                  {(!is3d || model === "switch") && (
                   <div className="nxrk-head">
-                    <h2>หน้าเครื่อง <span>เรียงเหมือนเครื่องจริง บน = เลขคี่ ล่าง = เลขคู่ · ลากสลับตำแหน่งได้</span></h2>
+                    <h2>หน้าเครื่อง <span>{is3d ? "เครื่องนี้ยังไม่มีแบบตามรุ่น — เลือกรูปแบบพอร์ตให้ตรงกับเครื่องจริง" : "เรียงเหมือนเครื่องจริง บน = เลขคี่ ล่าง = เลขคู่ · ลากสลับตำแหน่งได้"}</span></h2>
                     <div className="nxrk-presets" role="group" aria-label="รูปแบบหน้าเครื่อง">
                       {PORT_PRESETS.map((p) => (
                         <button key={p.total} type="button" className="nx-chip" aria-pressed={p.total === preset.total}
@@ -276,6 +387,8 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                       ))}
                     </div>
                   </div>
+                  )}
+                  {!is3d && (<>
                   <div className="nxrk-pan" ref={panRef}>
                     <div className={`nxrk-chas${pending ? " busy" : ""}`} ref={chasRef}
                       onPointerMove={(e) => { const el = chasRef.current; if (el) el.style.setProperty("--mx", `${e.clientX - el.getBoundingClientRect().left}px`); }}>
@@ -307,14 +420,15 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                     <span>ไฟส้มกะพริบ + “!” = เสีย/มีปัญหา</span>
                     {canPan && <span className="nxrk-panhint">‹ เลื่อนซ้าย-ขวาเพื่อดูทั้งเครื่อง ›</span>}
                   </div>
+                  </>)}
 
                   <div className="nxrk-sel" aria-live="polite">
                     {!selected ? (
-                      <p className="hint">กดพอร์ตบนหน้าเครื่อง หรือแถวในตาราง เพื่อดูว่าสายเส้นนั้นไปไหน</p>
+                      <p className="hint">{is3d && face.cells.length === 0 ? "เครื่องรุ่นนี้ไม่มีพอร์ตให้บันทึกในมุมมอง 3 มิติ" : "กดพอร์ตบนหน้าเครื่อง หรือแถวในตาราง เพื่อดูว่าสายเส้นนั้นไปไหน"}</p>
                     ) : (
                       <>
                         <div className="top">
-                          <div className="p"><b>พอร์ต {selected.portNumber}</b><span>{face.sfpNumbers.has(selected.portNumber) ? "SFP" : "Gigabit RJ45"}</span><PortTag status={selected.status} /></div>
+                          <div className="p"><b>พอร์ต {portName(selected.portNumber) ?? selected.portNumber}</b><span>{face.sfpNumbers.has(selected.portNumber) ? "SFP" : "Gigabit RJ45"}</span><PortTag status={selected.status} /></div>
                           <div className="nxrk-tools">
                             <button type="button" className="nx-chip" onClick={() => setEditPort(selected.portNumber)}>แก้ไขพอร์ตนี้</button>
                             <button type="button" className="nxrk-ic" onClick={() => setPortNo(null)} aria-label={`ปิดข้อมูลพอร์ต ${selected.portNumber}`}>✕</button>
@@ -367,7 +481,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                           const p = row.port;
                           return (
                             <tr key={p.portNumber} className={`row${portNo === p.portNumber ? " hl" : ""}`} aria-label={`พอร์ต ${p.portNumber}`} {...rowKeys(() => pickPort(p.portNumber))}>
-                              <td className="c-n">{p.portNumber}</td>
+                              <td className="c-n">{portName(p.portNumber) ?? p.portNumber}</td>
                               <td className="c-hide">{p.label || "—"}</td>
                               <td className="c-main">{p.wallJack || "—"}</td>
                               <td className="c-hide">{p.roomLabel || "—"}</td>
@@ -388,6 +502,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
             )}
           </div>
         </div>
+        )}
       </div>
 
       <EditRackDialog rackId={rack.id} sites={sites} hideTrigger open={editRack} onOpenChange={setEditRack}

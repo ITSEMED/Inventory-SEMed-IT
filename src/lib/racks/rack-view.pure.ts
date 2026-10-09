@@ -34,6 +34,38 @@ export interface RackDeviceView {
   startU: number;
   heightU: number;
   ports: RackPort[];
+  /** ยี่ห้อ + รุ่น + ชื่อเครื่อง — ใช้จับแบบหน้าเครื่องของมุมมอง 3 มิติ (src/lib/racks/device-model.pure.ts) */
+  modelText?: string;
+  /** ข้อมูลจากหน้า /network/nas เมื่อทรัพย์สินนี้ผูกกับ NAS ที่ส่งรายงานเข้ามา (NasDevice.assetId) */
+  nas?: RackNasView | null;
+}
+
+export interface RackNasDisk {
+  slot: number;
+  vendor: string | null;
+  model: string | null;
+  /** เลขซีเรียลแสดงแค่ 4 ตัวแรก */
+  serialMasked: string | null;
+  nominalTb: number;
+  isSsd: boolean;
+  /** ok | warn | fail | rebuild */
+  health: string;
+  status: string;
+  temperatureC: number | null;
+  powerOnHours: number | null;
+  poolName: string | null;
+}
+export interface RackNasView {
+  name: string;
+  model: string | null;
+  dsmVersion: string | null;
+  bayCount: number;
+  /** ok | degraded */
+  health: string;
+  /** เวลาที่ NAS เก็บข้อมูลชุดนี้ (ISO) */
+  collectedAt: string | null;
+  pools: Array<{ name: string; raidType: string; ok: boolean }>;
+  disks: RackNasDisk[];
 }
 
 export interface RackView {
