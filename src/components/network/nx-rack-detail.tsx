@@ -375,6 +375,9 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                   </section>
                 )}
 
+                {isBeside(device) ? (
+                  <p className="nxrk-3dnote">อุปกรณ์นี้วางข้างตู้ ไม่ใช้ช่อง U และไม่มีผังพอร์ต — รายละเอียดของเครื่องอยู่ที่หน้าอุปกรณ์</p>
+                ) : (<>
                 <div className="nxrk-strip" role="group" aria-label="กรองพอร์ตตามสถานะ">
                   <button type="button" aria-pressed={filter === null} onClick={() => { setFilter(null); setPage(1); }}><span className="l">ทุกพอร์ต</span><span className="v">{face.cells.length}</span></button>
                   {(["in_use", "empty", "faulty"] as const).map((k) => (
@@ -507,6 +510,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                   {tableRows.length === 0 && <div className="nxrk-none">ไม่พบพอร์ตที่ตรงกับตัวกรอง</div>}
                   <Pager page={at} pages={pages} from={from} count={part.length} total={tableRows.length} unit="แถว" onPage={setPage} />
                 </section>
+                </>)}
               </>
             )}
           </div>

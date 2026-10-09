@@ -166,7 +166,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   const layout = () => {
     rack.updateMatrixWorld();
     for (const d of devs) {
-      if (!view) { const [x0, y0] = project(d.x - d.W / 2, d.y + d.H / 2, d.z), [x1, y1] = project(d.x + d.W / 2, d.y - d.H / 2, d.z); place(d.btn, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0); } else d.btn.hidden = true;
+      if (!view) { const [x0, y0] = project(d.x - d.W / 2, d.y + d.H / 2, d.z), [x1, y1] = project(d.x + d.W / 2, d.y - d.H / 2, d.z); /* จอแคบ: เครื่องในภาพทั้งตู้เตี้ยเกินกว่าจะกดได้แม่น — ซ่อนปุ่มในภาพ ให้กดจากรายการอุปกรณ์ข้างภาพแทน · เตี้ยกว่า 44px เล็กน้อย = ขยายพื้นที่กดให้ถึง */ if (y1 - y0 < 36) d.btn.hidden = true; else place(d.btn, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, Math.max(44, y1 - y0)); } else d.btn.hidden = true;
       const on = view === d;
       for (const p of d.ports) {
         const b = d.portBtns.get(p.n); if (!b) continue;
