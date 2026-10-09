@@ -42,12 +42,21 @@ export function Rack3D({
     h.setView(view); h.setPort(port); h.setBay(bay);
   }, [view, port, bay, ready]);
 
+  // ซูมเข้าเครื่องแล้วเวทีกว้างกว่ากรอบ: เลื่อนให้กลางเครื่องอยู่กลางกรอบ และเลื่อนพอร์ตที่เลือกเข้ามาในกรอบ
+  const panRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const pan = panRef.current; if (pan) pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2; }, [view, ready]);
+  useEffect(() => {
+    const pan = panRef.current, on = overlayRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!pan || !on || port == null) return;
+    if (on.offsetLeft < pan.scrollLeft + 24 || on.offsetLeft + on.offsetWidth > pan.scrollLeft + pan.clientWidth - 24) pan.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - pan.clientWidth / 2;
+  }, [port]);
+
   // หน้าเครื่องที่มีพอร์ตต้องกว้างพอให้ปุ่มพอร์ตไม่เล็กกว่า 44px (ระยะพอร์ต ~14 มม.) — จอแคบกว่านั้นเลื่อนซ้าย-ขวาในกรอบ
   const zoomed = devices.find((d) => d.key === view) ?? null;
   const tall = zoomed ? (zoomed.model === "synology-rs1221" ? 2 : zoomed.heightU) * 44.45 : totalU * 44.45;
   const ratio = !zoomed ? Math.min(1.25, Math.max(0.6, 700 / (tall + 104))) : bay != null ? 520 / (tall + 150) : 500 / (tall + 96);
   return (
-    <div className={`nxrk-3dpan${zoomed ? " dev" : ""}`}>
+    <div className={`nxrk-3dpan${zoomed ? " dev" : ""}`} ref={panRef}>
       <div className="nxrk-3dstage" ref={stageRef} role="group" aria-label={label} style={{ aspectRatio: String(ratio), minWidth: zoomed ? (zoomed.ports.length ? 1600 : 720) : undefined }}>
         <canvas key={signature} ref={canvasRef} aria-hidden="true" />
         <div className="nxrk-3dov" ref={overlayRef} />
