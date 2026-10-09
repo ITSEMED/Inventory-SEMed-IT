@@ -18,7 +18,7 @@ import {
 } from "@/lib/actions/design-requests";
 
 export type DesignStaff = { email: string; fullName: string };
-type Target = Pick<DesignRow, "id" | "title" | "requestedKey" | "committedKey">;
+type Target = Pick<DesignRow, "id" | "title" | "requestedKey" | "committedKey" | "assignedToEmail">;
 type Result = { ok: boolean; error?: string };
 
 /** คลาสของหน้าต่างในหน้านี้ — ตัวแปรฟอนต์ของธีม + ธงให้ nx-theme.css ใช้ฟอนต์เดียวกับหน้า */
@@ -67,7 +67,7 @@ export function useDesignActions({ staff, currentEmail }: { staff: DesignStaff[]
       <Dialog open={open?.kind === "accept"} onOpenChange={(v) => { if (!v) close(); }}>
         <DialogContent className={NX_DIALOG}>
           {job && open?.kind === "accept" && (
-            <AcceptForm key={job.id} job={job} staff={staff} defaultAssignee={currentEmail ?? ""} pending={pending}
+            <AcceptForm key={job.id} job={job} staff={staff} defaultAssignee={job.assignedToEmail ?? currentEmail ?? ""} pending={pending}
               onSubmit={(date, assignee) => exec(job.id, () => acceptDesignRequest(job.id, { committedDueDate: date, assignedToEmail: assignee || undefined }), DONE.accept, close)} onCancel={close} />
           )}
         </DialogContent>

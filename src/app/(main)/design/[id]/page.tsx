@@ -10,6 +10,7 @@ import { toDesignRow } from "@/lib/design/view";
 import { DesignDetailView } from "@/components/design/design-detail-view";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function DesignRequestDetailPage({ params }: { params: Prom
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
+          <RealtimeRefresh topics={["design-requests"]} />
           <DesignDetailView
             job={{
               ...row,

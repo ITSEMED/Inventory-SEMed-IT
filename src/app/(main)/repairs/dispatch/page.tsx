@@ -12,6 +12,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,7 @@ export default async function DispatchBoardPage() {
         <div className={nxFontVars}>
           <div className="nasx">
             <NxFx />
+            <RealtimeRefresh topics={["repair-requests"]} />
             <DispatchBoardView rows={rows} staff={staff} itReceiverEmails={itReceiverEmails} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
           </div>
         </div>

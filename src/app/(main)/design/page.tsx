@@ -8,6 +8,7 @@ import { toDesignRow } from "@/lib/design/view";
 import { DesignListView } from "@/components/design/design-list-view";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function DesignBoardPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
+          <RealtimeRefresh topics={["design-requests"]} />
           <DesignListView rows={rows} staff={staff} currentEmail={operator.email} todayKey={todayISOInThailand(now)} canEdit={canEdit} />
         </div>
       </div>

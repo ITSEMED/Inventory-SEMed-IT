@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 import { PageShell } from "@/components/layout/page-shell";
 import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { getOperator } from "@/lib/actions/_session";
@@ -35,6 +36,7 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
         <div className={nxFontVars}>
           <div className="nasx">
             <NxFx />
+            <RealtimeRefresh topics={["repair-requests"]} />
         <RequestsInbox
           requests={rows}
           staff={staff}

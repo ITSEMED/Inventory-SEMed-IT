@@ -5,6 +5,37 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { DESIGN_WORK_TYPES_KEY, normalizeDesignWorkTypes } from "@/lib/design/work-types";
+import { DESIGN_DEFAULT_ASSIGNEE_KEY, findDesignAssignee } from "@/lib/design/default-assignee";
+
+/**
+ * ตั้งผู้รับเรื่องเริ่มต้นของงานกราฟิก — งานใหม่จากฟอร์ม /design-request จะถูกมอบหมายให้คนนี้ทันที
+ * ส่งค่าว่าง = เลิกมอบหมายอัตโนมัติ · มีผลกับงานใบใหม่เท่านั้น ไม่ย้อนไปแก้ผู้รับผิดชอบของงานเดิม
+ */
+export async function saveDesignDefaultAssignee(email: string | null): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const op = await requireCap("masterdata:update");
+    const wanted = email?.trim() || "";
+    // เก็บตามที่สะกดในบัญชีจริงเสมอ และรับเฉพาะคนที่ทำงานกราฟิกได้ (ดูเหตุผลใน default-assignee.ts)
+    const value = wanted ? await findDesignAssignee(wanted) : "";
+    if (value === null) return { ok: false, error: "ไม่พบบัญชีนี้ หรือบัญชีนี้ไม่มีสิทธิ์จัดการงานกราฟิก" };
+    await prisma.appSetting.upsert({
+      where: { key: DESIGN_DEFAULT_ASSIGNEE_KEY },
+      update: { value },
+      create: { key: DESIGN_DEFAULT_ASSIGNEE_KEY, value },
+    });
+    await logAudit({
+      entity: "app_setting",
+      entityRef: DESIGN_DEFAULT_ASSIGNEE_KEY,
+      action: "update",
+      summary: value ? `ตั้งผู้รับเรื่องเริ่มต้นของงานกราฟิกเป็น ${value}` : "ยกเลิกผู้รับเรื่องเริ่มต้นของงานกราฟิก",
+      byEmail: op.email,
+    });
+    revalidatePath("/settings/design-work-types");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
 
 /**
  * บันทึกรายการ "ลักษณะงาน" ของฟอร์มขอผลิตงานกราฟิก — เก็บเป็น JSON array ใน AppSetting

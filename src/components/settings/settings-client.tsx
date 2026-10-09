@@ -362,7 +362,7 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
   // ย้ายมาจากเมนูข้าง (กลุ่ม "Ticket Support") ตอนยุบเมนู — เป็นหน้าตั้งค่า ไม่ใช่หน้าทำงานประจำวัน
   { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket, category: "servicedesk" },
   // ตัวเลือก dropdown "ลักษณะงาน" ของฟอร์ม /design-request — เก็บใน AppSetting แก้ได้โดยไม่ต้อง deploy
-  { href: "/settings/design-work-types", label: "ลักษณะงานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ)", icon: Palette, category: "servicedesk" },
+  { href: "/settings/design-work-types", label: "ตั้งค่างานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ) และผู้รับเรื่องเริ่มต้น", icon: Palette, category: "servicedesk" },
   // เดิมชื่อ/คำอธิบายบนการ์ดหน้า /service hardcode ไว้ในโค้ดล้วนๆ ผู้ใช้ถามว่าแก้เองได้ไหม (2569-09-07)
   // → เก็บ override ใน AppSetting แก้ได้จากหน้านี้โดยไม่ต้อง deploy
   { href: "/settings/service-hub", label: "ข้อความหน้ารวมบริการ", desc: "แก้ชื่อ/คำอธิบายบนการ์ดหน้า /service เอง (แจ้งซ่อม IT/HIS/CRM/กราฟิก/ขอเบิก/ขอยืม/ขอสิทธิ์)", icon: LayoutGrid, category: "servicedesk" },

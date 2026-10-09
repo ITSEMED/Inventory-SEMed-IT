@@ -4,18 +4,24 @@ import { SectionCard } from "@/components/ui/section-card";
 import { BackLink } from "@/components/ui/back-link";
 import { requireCap } from "@/lib/actions/_session";
 import { getDesignWorkTypes } from "@/lib/design/work-types-server";
+import { getDesignDefaultAssigneeSetting, listDesignAssigneeCandidates } from "@/lib/design/default-assignee";
 import { DesignWorkTypeManager } from "./work-type-manager";
+import { DesignDefaultAssignee } from "./default-assignee";
 
 export const dynamic = "force-dynamic";
 
 export default async function DesignWorkTypesSettingsPage() {
   await requireCap("masterdata:update");
-  const workTypes = await getDesignWorkTypes();
+  const [workTypes, candidates, savedAssignee] = await Promise.all([
+    getDesignWorkTypes(),
+    listDesignAssigneeCandidates(),
+    getDesignDefaultAssigneeSetting(),
+  ]);
 
   return (
     <PageShell
-      title="ลักษณะงานกราฟิก"
-      subtitle="ตัวเลือกในช่อง “ลักษณะงาน” ของฟอร์มขอผลิตงานกราฟิก (/design-request)"
+      title="ตั้งค่างานกราฟิก"
+      subtitle="ตัวเลือกในช่อง “ลักษณะงาน” ของฟอร์มขอผลิตงานกราฟิก (/design-request) · ผู้รับเรื่องเริ่มต้น"
     >
       <BackLink href="/settings?tab=system" label="กลับหน้าตั้งค่า" className="w-fit" />
 
@@ -35,6 +41,8 @@ export default async function DesignWorkTypesSettingsPage() {
       </SectionCard>
 
       <DesignWorkTypeManager initial={workTypes} />
+
+      <DesignDefaultAssignee candidates={candidates} initial={savedAssignee} />
     </PageShell>
   );
 }

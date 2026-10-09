@@ -7,6 +7,7 @@ import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { REPAIR_STATUS_LABEL, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
@@ -170,6 +171,7 @@ export default async function RepairsPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
+          <RealtimeRefresh topics={["repair-tickets"]} />
           <RepairsNxView
             rows={activeRows} stats={repairStats} lists={repairLists} nowMs={now.getTime()} monthLabel={monthLabel}
             categories={categories} vendorNames={vendorNames} vendors={vendors} departments={departments}

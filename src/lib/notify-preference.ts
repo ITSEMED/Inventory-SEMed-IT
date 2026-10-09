@@ -4,6 +4,7 @@ import { getRequestStreams } from "@/lib/stream-config";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { POPUP_CATEGORY_KEYS, type PopupCategoryKey } from "@/lib/notify-popup";
 import { operatorCaps, type Operator } from "@/lib/actions/_session";
+import { getDesignDefaultAssigneeSetting, resolveDesignDefaultAssignee } from "@/lib/design/default-assignee";
 
 /**
  * ค่าเริ่มต้นของ "หมวดที่เปิดป๊อปอัป/push ไว้" สำหรับผู้ใช้ที่ยังไม่เคยตั้งเอง (popupCustomized=false)
@@ -11,13 +12,18 @@ import { operatorCaps, type Operator } from "@/lib/actions/_session";
  * - pendingRequests (คำร้อง IT): เปิดให้ staff/admin ทุกคน — คิวหลักที่ทุกคนช่วยกันรับได้
  * - hisPendingRequests / crmPendingRequests: เปิดเฉพาะคนที่เป็นเจ้าของ/สำรองของ stream นั้นจริง
  *   (RequestStream.defaultAssigneeEmail/backupAssigneeEmail ตั้งที่ /settings/service-desk)
- * - designPendingRequests: ไม่มีสัญญาณอัตโนมัติ (ไม่มีรายชื่อ "ทีมกราฟิก" เก็บไว้ที่ไหน) ปล่อยปิดไว้ก่อน
- *   ให้แต่ละคนไปเปิดเองที่ /profile
+ * - designPendingRequests: เปิดเฉพาะผู้รับเรื่องเริ่มต้นของงานกราฟิก (ตั้งที่ /settings/design-work-types)
+ *   คนอื่นไปเปิดเองที่ /profile
  */
 export async function defaultPopupCategories(email: string, op: Pick<Operator, "isActive" | "isSystemAdmin" | "roleIds">): Promise<PopupCategoryKey[]> {
+  if (!op.isActive) return [];
+  // ผู้รับเรื่องงานกราฟิกไม่จำเป็นต้องมีสิทธิ์คำร้อง IT — เช็กแยกก่อนด่าน repair:update ด้านล่าง
+  // อ่านค่าที่ตั้งไว้ตรง ๆ (query เดียวด้วย primary key) — ฟังก์ชันนี้ถูกเรียกจาก getAlertPulse ทุก 60 วิต่อผู้ใช้
+  const designOwner = await getDesignDefaultAssigneeSetting().catch(() => null);
+  const design: PopupCategoryKey[] = designOwner?.toLowerCase() === email.toLowerCase() ? ["designPendingRequests"] : [];
   // คิวคำร้อง IT เปิดให้ทุกคนที่รับ/จัดการคำร้องได้ (สิทธิ์ repair:update) — เดิมคือ "ไม่ใช่ viewer"
-  if (!op.isActive || !(await operatorCaps(op)).has("repair:update")) return [];
-  const cats: PopupCategoryKey[] = ["pendingRequests"];
+  if (!(await operatorCaps(op)).has("repair:update")) return design;
+  const cats: PopupCategoryKey[] = ["pendingRequests", ...design];
   try {
     const cfg = await getTicketConfig();
     const streams = await getRequestStreams(cfg);
@@ -73,6 +79,7 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
     getTicketConfig(),
   ]);
   const streams = await getRequestStreams(cfg).catch(() => []);
+  const designOwner = category === "designPendingRequests" ? (await resolveDesignDefaultAssignee().catch(() => null))?.toLowerCase() ?? null : null;
   const stateByEmail = new Map(states.map((s) => [s.userEmail.toLowerCase(), s]));
   const streamOwns = (code: string, email: string) => {
     const s = streams.find((s) => s.code === code);
@@ -88,12 +95,16 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
       if (st.popupCategories.includes(category)) out.push(u.email);
       continue;
     }
+    // งานกราฟิก: ค่าเริ่มต้นเปิดให้ผู้รับเรื่องเริ่มต้นคนเดียว (ไม่ผ่านด่านสิทธิ์คำร้อง IT ด้านล่าง)
+    if (category === "designPendingRequests") {
+      if (designOwner && u.email.toLowerCase() === designOwner) out.push(u.email);
+      continue;
+    }
     if (!u.roleAssignments.some((a) => a.role.isSystemAdmin || a.role.capabilities.length > 0)) continue;
     const isDefaultOn =
       category === "pendingRequests" ||
       (category === "hisPendingRequests" && streamOwns("his", u.email)) ||
       (category === "crmPendingRequests" && streamOwns("crm", u.email));
-    // designPendingRequests ไม่มี default อัตโนมัติ — ต้องเปิดเองผ่าน popupCustomized เท่านั้น
     if (isDefaultOn) out.push(u.email);
   }
   return out;

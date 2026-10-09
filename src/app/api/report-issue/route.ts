@@ -10,6 +10,7 @@ import { getRequestStreamByCode } from "@/lib/stream-config";
 import { parseDateInput } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { sendPopupPush } from "@/lib/send-popup-push";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { STREAM_CODE_TO_POPUP_CATEGORY } from "@/lib/notify-popup";
 import { resolveScannedDevice, SCANNED_DEVICE_EXTRA_KEY, SCANNED_DEVICE_EXTRA_LABEL } from "@/lib/pm/scanned-device";
 
@@ -213,6 +214,8 @@ export async function POST(request: NextRequest) {
     // public API) จึงไม่มี revalidatePath/updateTag อัตโนมัติ ต้องเรียกเองตรงนี้ ไม่งั้นคำร้องใหม่
     // จะไม่โผล่บนกระดานจนกว่า TTL 20 วิ จะหมดอายุ
     revalidateTag(PAGE_CACHE_TAGS.serviceRequests, { expire: 0 });
+    // เตะกระดานที่เจ้าหน้าที่เปิดค้างไว้ให้ดึงใบใหม่ขึ้นเอง ไม่ต้องกด refresh (ดู lib/realtime/topics.ts)
+    scheduleRefresh("repair-requests");
 
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
     // จงใจไม่ใส่รหัสติดตาม (trackToken) หรือลิงก์ติดตามในข้อความ Discord เพราะรหัสนี้เปิดให้เห็นชื่อ/เบอร์โทร/รายละเอียด/รูปของผู้แจ้ง

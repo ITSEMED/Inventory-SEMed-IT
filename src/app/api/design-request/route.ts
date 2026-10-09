@@ -8,6 +8,8 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { parseDateInput } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { sendPopupPush } from "@/lib/send-popup-push";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
+import { resolveDesignDefaultAssignee } from "@/lib/design/default-assignee";
 
 export const runtime = "nodejs";
 
@@ -98,6 +100,10 @@ export async function POST(request: NextRequest) {
 
     const quantity = typeof body.quantity === "number" && Number.isFinite(body.quantity) && body.quantity > 0 ? Math.round(body.quantity) : null;
 
+    // มอบหมายอัตโนมัติให้ผู้รับเรื่องเริ่มต้น (ตั้งที่ /settings/design-work-types) — แบบเดียวกับ HIS/CRM
+    // ใน report-issue/route.ts · สถานะยังเป็น new: ผู้รับเรื่องยังต้องกด "รับงาน" เพื่อยืนยันวันส่งเอง
+    const autoAssignee = await resolveDesignDefaultAssignee();
+
     const data: Omit<Prisma.DesignRequestCreateInput, "requestNo"> = {
       requesterName: body.requesterName!.trim(),
       requesterPhone: body.requesterPhone?.trim() || null,
@@ -110,6 +116,7 @@ export async function POST(request: NextRequest) {
       requestedDueDate: requestedDueDate!,
       attachments,
       ipAddress: ip,
+      ...(autoAssignee ? { assignedToEmail: autoAssignee } : {}),
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
     };
 
@@ -136,6 +143,8 @@ export async function POST(request: NextRequest) {
     // /design ครอบด้วย unstable_cache — route นี้เป็น public API ไม่ผ่าน server action จึงต้อง
     // updateTag เองตรงนี้ ไม่งั้นงานใหม่จะไม่โผล่บนกระดานจนกว่า TTL 20 วิ จะหมดอายุ
     revalidateTag(PAGE_CACHE_TAGS.design, { expire: 0 });
+    // เตะหน้า /design ที่เปิดค้างไว้ให้ดึงงานใหม่ขึ้นเอง ไม่ต้องกด refresh (ดู lib/realtime/topics.ts)
+    scheduleRefresh("design-requests");
 
     // แจ้งเตือน Discord — ใช้สวิตช์ discordEnabled เดียวกับ report-issue (ตั้งไว้ที่หน้าเดียวกัน
     // /settings/service-desk) จงใจไม่ใส่ trackToken เหตุผลเดียวกับ report-issue/route.ts

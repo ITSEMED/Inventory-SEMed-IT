@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { keepAttachmentPaths, signRowAttachments } from "@/lib/media";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
@@ -95,6 +96,7 @@ export default async function RepairRequestsPage() {
         <div className={nxFontVars}>
           <div className="nasx">
             <NxFx />
+            <RealtimeRefresh topics={["repair-requests"]} />
             <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
               currentEmail={operator.email} vendorNames={vendorNames} />
           </div>

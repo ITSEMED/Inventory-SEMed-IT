@@ -19,6 +19,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -36,6 +37,8 @@ function revalidateRepairs() {
   // คู่กันเสมอ (revalidatePath ไม่แตะ Data Cache ของ unstable_cache) กันชิป "กำลังซ่อม"/ตัวเลขค้างเก่า
   updateTag(PAGE_CACHE_TAGS.assets);
   updateTag(PAGE_CACHE_TAGS.repairsDashboard);
+  // เตะหน้า /repairs ที่เปิดค้างอยู่บนเครื่องอื่นให้ดึงข้อมูลใหม่เอง (ดู lib/realtime/topics.ts)
+  scheduleRefresh("repair-tickets");
 }
 
 /**

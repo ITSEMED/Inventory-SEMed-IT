@@ -7,6 +7,7 @@ import type { DesignRequestStatus, Prisma } from "@prisma/client";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { thDateKey } from "@/lib/business-hours";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { assessGenericStatusChange, assessStartPause, findOverlappingPause, isTerminalDesignStatus, validatePauseWindow } from "./design-requests.pure";
 
 /**
@@ -84,6 +85,8 @@ function revalidateDesign(id?: number) {
   // /design ครอบด้วย unstable_cache (getCachedDesignRequests ใน design-requests-query.ts) —
   // updateTag คู่กับ revalidatePath เสมอ
   updateTag(PAGE_CACHE_TAGS.design);
+  // เตะหน้า /design ที่เปิดค้างอยู่บนเครื่องอื่นให้ดึงข้อมูลใหม่เอง (ดู lib/realtime/topics.ts)
+  scheduleRefresh("design-requests");
 }
 
 /** ตอบรับงาน — สร้างเส้นตายจริง (committedDueDate) ครั้งแรก เปลี่ยนสถานะจาก new → accepted เท่านั้น */
@@ -104,7 +107,8 @@ export async function acceptDesignRequest(
         status: "accepted",
         acceptedAt: new Date(),
         committedDueDate,
-        assignedToEmail: input.assignedToEmail?.trim() || op.email,
+        // ไม่ได้เลือกใครในหน้าต่าง → คงผู้รับเรื่องที่ระบบมอบหมายไว้ตอนรับเข้า (ถ้ามี) ก่อนตกมาที่คนกดรับ
+        assignedToEmail: input.assignedToEmail?.trim() || req.assignedToEmail || op.email,
       },
     });
     await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `รับงาน "${req.title}" ยืนยันส่ง ${input.committedDueDate}`, byEmail: op.email });

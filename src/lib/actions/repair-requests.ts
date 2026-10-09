@@ -14,6 +14,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { DECLINE_PREFIX, isDeclinedRequest } from "@/lib/request-declined";
 import { computePriority } from "@/lib/request-priority";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -30,6 +31,8 @@ function revalidateRequestPaths() {
   // ทั้ง 3 หน้าครอบด้วย unstable_cache แท็กเดียวกัน (PAGE_CACHE_TAGS.serviceRequests) — updateTag
   // คู่กับ revalidatePath เสมอ (revalidatePath ไม่แตะ Data Cache ของ unstable_cache)
   updateTag(PAGE_CACHE_TAGS.serviceRequests);
+  // เตะหน้าที่เปิดค้างอยู่บนเครื่องอื่นให้ดึงข้อมูลใหม่เอง (ดู lib/realtime/topics.ts)
+  scheduleRefresh("repair-requests");
 }
 
 /** ป้ายไทยสำหรับ audit log — ดึงจาก STATUS_META ที่เดียว ห้ามพิมพ์ซ้ำ */

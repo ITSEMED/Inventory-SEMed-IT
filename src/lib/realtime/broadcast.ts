@@ -1,4 +1,21 @@
+import { after } from "next/server";
 import { channelName, REFRESH_EVENT, type RefreshTopic } from "./topics";
+
+/**
+ * ยิงสัญญาณหลังส่ง response แล้ว — ตัวที่ server action / route handler ควรเรียก
+ *
+ * ต้องผ่าน `after()` เหตุผลเดียวกับ Discord/web push: ยิงแบบ fire-and-forget เฉย ๆ Vercel ตัดทิ้งหลังส่ง
+ * response ส่วน `await` ตรง ๆ จะถ่วงปุ่มที่ผู้ใช้กดอยู่ · **เรียกหลัง `updateTag`/`revalidateTag` เสมอ**
+ * (ปลายทางได้สัญญาณแล้วดึงหน้าใหม่ทันที ถ้าแคชยังไม่ถูกล้างจะได้ข้อมูลเก่ากลับไป)
+ * นอก request scope (เทสต์, สคริปต์) `after()` โยน error — ถอยไปยิงตรง ๆ แทน
+ */
+export function scheduleRefresh(topics: RefreshTopic | RefreshTopic[]): void {
+  try {
+    after(() => broadcastRefresh(topics));
+  } catch {
+    void broadcastRefresh(topics);
+  }
+}
 
 /**
  * ยิงสัญญาณ "ข้อมูลหัวข้อนี้เปลี่ยนแล้ว" ให้เบราว์เซอร์ทุกเครื่องที่เปิดหน้าเกี่ยวข้องค้างอยู่

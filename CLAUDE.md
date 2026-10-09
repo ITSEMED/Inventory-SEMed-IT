@@ -509,6 +509,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - `unstable_cache` เก็บผลด้วย JSON → ค่าที่ `return` ห้ามมี `Date`/`Set`/`Map`/`bigint` ที่โค้ดปลายทางเรียก method (cache hit ครั้งที่สองพังทั้งหน้า โดย tsc/test ไม่ฟ้อง) · ข้อมูลผูกผู้ใช้ (`getOperator()`, cookies) ต้องอยู่นอกฟังก์ชันแคช
 - `revalidatePath` ไม่ล้าง Data Cache → ต้องล้าง tag คู่กัน (`src/lib/page-cache-tags.ts`) · **`updateTag()` ใช้ได้เฉพาะ Server Action** · ใน Route Handler ใช้ `revalidateTag(tag, { expire: 0 })` (เคยทำฟอร์มแจ้งซ่อมสาธารณะพัง 500 อยู่ 5 วัน)
 - งานยิงออกนอกจาก Route Handler (Discord, web push) ต้องห่อ `after()` ไม่งั้น Vercel ตัดทิ้งหลังส่ง response
+- **กระดานอัปเดตเองแบบเรียลไทม์** (คำร้อง IT/HIS/CRM, กระดานมอบหมาย, ใบซ่อม, งานกราฟิก): จุดที่แก้ข้อมูลเรียก `scheduleRefresh(<หัวข้อ>)` (`src/lib/realtime/broadcast.ts`) **หลัง** `updateTag`/`revalidateTag` เสมอ · หน้าที่ต้องการอัปเดตเองวาง `<RealtimeRefresh topics={[…]} />` · หัวข้ออยู่ที่ `src/lib/realtime/topics.ts` ที่เดียว · สัญญาณเป็น payload ว่างเท่านั้น ห้ามใส่ข้อมูลแถว (ฐานข้อมูลไม่มี RLS) · ต่อ WebSocket ไม่ได้ = ต้องกด refresh เองเหมือนเดิม ไม่มี polling สำรอง
 - ไฟล์ `"use server"`: **ทุก export เป็น endpoint ที่เบราว์เซอร์เรียกได้** ต้องมี `requireCap`/`requireAdmin` · ฟังก์ชันช่วย/ค่าคงที่/ฟังก์ชันที่ครอบ `unstable_cache` ให้อยู่ไฟล์ธรรมดา
 - ห้าม export ข้อมูล/ฟังก์ชันจากไฟล์ `"use client"` ไปเรียกฝั่ง server (พังตอนรันจริง tsc ผ่าน)
 - Vercel เป็น UTC — จัดรูปวันที่/เวลาต้องใส่ `timeZone: TH_TIME_ZONE` · "วันนี้" คิดฝั่ง server ตามเวลาไทยแล้วส่งลง client
