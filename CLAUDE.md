@@ -581,7 +581,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 | หมวด | สถานะ | อ่านก่อนแตะ |
 |---|---|---|
-| Service Desk (คำร้อง กระดานมอบหมาย ประวัติ) · NAS · Dashboard · `/today` | ครบ | `DESIGN.md` §15 |
+| Service Desk (คำร้อง กระดานมอบหมาย ประวัติ) · NAS · Dashboard · `/today` | ครบ | `DESIGN.md` §15 · NAS: `docs/handoff-nas.md` |
 | ซ่อมบำรุง (`/repairs*` รวมปฏิทินนัดซ่อม ซึ่งใช้ `NxCalendar` ตัวเดียวกับ `/calendar`, `/defects`, `/incidents`, `/rca`, `/maintenance`) และ PM ทั้งหมวด | ครบ | `docs/handoff-pm.md` |
 | รายงานคำขอสิทธิ์ `/reports/access-requests` (`nxar-`, แบบ B) | ครบ ทดสอบกดจริงบน production แล้ว (ยกเว้นการแบ่งหน้า — ข้อมูลจริงมี 2 ใบ) | `docs/handoff-access-report.md` |
 | หน้าสาธารณะหมวดบริการ 20 หน้า (`/service`, ฟอร์ม 6 ตัว, ติดตาม, อนุมัติสิทธิ์ผ่านลิงก์, KB สาธารณะ) | ครบ | `docs/handoff-service.md` |
@@ -606,7 +606,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - `/` (แบบ F, `components/portal/`) และ `/login` (`app/login/` + `components/auth/login-network.tsx`) ผู้ใช้ยืนยันแบบแล้ว · ยังไม่ได้ทดสอบ: ปุ่ม Microsoft 365, ส่งอีเมลรีเซ็ตรหัสจริง, ข้อความ Caps Lock, เครื่องช้า/มือถือจริง, โหมดลดการเคลื่อนไหว, Firefox/Safari
 - KB (ฝั่งเจ้าหน้าที่) ยังไม่ได้ทดสอบกด: ร่างบทความด้วย AI จริง, ครอปรูปก่อนแนบ, ลากวางไฟล์, ปุ่มพิมพ์บทความ, สร้างหมวดใหม่จากฟอร์ม
 - คำร้อง: ยังไม่ได้กด "เปิดใบซ่อม" จนจบบน production · การ์ด "งานนี้ปิดแล้ว" ยืดสูงเกิน · โค้ดไม่มีใครใช้ยังไม่ลบ (`.nxr-steps`, `components/repairs/request-tracker.tsx`, `wf.cardTabs`)
-- NAS (ADR 0026): เชื่อมต่อจริงแล้ว 2569-10-08 (ตัวส่งรันทุกชั่วโมง ข้อมูลเข้าครบ) · แจ้งเตือน 3 หมวดทำแล้ว (`nasDegraded`/`nasOffline`/`nasLowSpace` — กติกาที่ `src/lib/nas/nas-alerts.ts`, เกณฑ์ขาดการติดต่อ `NAS_STALE_HOURS`) ยังไม่เคยเห็นขึ้นจริงเพราะ NAS ปกติ · ยังไม่ทำ: บันทึกเหตุการณ์, พยากรณ์วันเต็ม
+- NAS (ADR 0026, รายละเอียดทั้งระบบใน `docs/handoff-nas.md`): ตัวส่งบน PC-50-01 ทำงานทุกชั่วโมง **แต่ข้อมูลจาก NAS ค้างตั้งแต่ 8 ต.ค. 2569** (ไฟล์สถานะบน NAS ไม่ถูกเขียนใหม่ — ต้องตรวจ Task Scheduler ของ DSM) · แจ้งเตือน 3 หมวดทำแล้ว (`nasDegraded`/`nasOffline`/`nasLowSpace`) · ผูกกับทรัพย์สิน 15001008 แล้ว · ยังไม่ทำ: บันทึกเหตุการณ์, พยากรณ์วันเต็ม
 - มาตรฐานฟอร์ม: เทสต์ T6 (หาคอลัมน์ตาย) ยังเปิดไม่ได้ — รอตัดสินคอลัมน์ตาย ~14 ตัว
 - ปุ่มของตัวควบคุมกลางในหน้าต่างยังเล็กกว่า 44px บนจอ ≥640px (ทุกหน้าต่างของแอป ยังไม่ได้แก้): ปุ่มปิด ✕ 26px · ปุ่มล้างวันที่ของ `DatePicker` 30px · ปุ่มสแกนของ `AssetPicker` 38px · ลิงก์ในกล่องสรุปข้อผิดพลาด 25px
 - React #418 ที่หน้าอุปกรณ์ (เกิดซ้ำไม่ได้)
