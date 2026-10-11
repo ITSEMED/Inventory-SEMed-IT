@@ -1,78 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { Phone, User, Smartphone, Calendar, Wallet, Tag, Pencil, Trash2, X, type LucideIcon } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { TH_TIME_ZONE } from "@/lib/utils";
-import type { SimRow } from "./sim-section";
+import { daysLeftLabel, formatPhoneNumber } from "@/lib/phone-directory/phone-view.pure";
+import type { SimRow } from "./types";
 
 const STATUS_LABEL: Record<string, string> = { active: "ใช้งานอยู่", spare: "สำรอง", inactive: "ปิดใช้งาน", lost: "สูญหาย" };
+const STATUS_BADGE: Record<string, "active" | "spare" | "lost" | "retired"> = { active: "active", spare: "spare", lost: "lost", inactive: "retired" };
 const BILLING_LABEL: Record<string, string> = { monthly: "รายเดือน", yearly: "รายปี" };
 
-function Row({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: React.ReactNode }) {
-  if (!value) return null;
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-0.5 text-sm text-foreground">{value}</p>
-      </div>
+    <div>
+      <dt>{label}</dt>
+      <dd className={children ? undefined : "nil"}>{children || "ยังไม่ระบุ"}</dd>
     </div>
   );
 }
 
-export function SimDetailDrawer({ sim, onClose, onEdit, onDelete }: { sim: SimRow; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+/**
+ * แผงรายละเอียดซิม — ui/dialog side="right" (Esc ปิด ล็อกโฟกัส คืนโฟกัสให้ปุ่มที่กดเปิด)
+ * อยู่นอก .nasx: สีมาจาก token กลางที่ nx-theme.css ตั้งให้ในกล่อง · คลาส .nxph-dr/.nxph-dl อยู่ใน components/network/nx-phone.css
+ */
+export function SimDetailDrawer({ sim, onClose, onEdit, onDelete }: { sim: SimRow | null; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+  const price = sim?.monthlyPrice != null
+    ? `${sim.monthlyPrice.toLocaleString("th-TH")} บาท${sim.billingCycle ? ` / ${BILLING_LABEL[sim.billingCycle] ?? sim.billingCycle}` : ""}`
+    : null;
   return (
-    <>
-      <div onClick={onClose} className="fixed inset-0 z-[60] bg-background/70 backdrop-blur-[3px]" style={{ animation: "simDrawerFade .2s ease" }} />
-      <div className="drawer-scroll fixed inset-y-0 right-0 z-[61] w-[420px] max-w-[92vw] overflow-y-auto overscroll-contain border-l border-primary/15 bg-card p-5 shadow-2xl" style={{ animation: "simDrawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-lg font-bold tabular-nums text-foreground">{sim.phoneNumber}</p>
-            <Badge variant={sim.status === "active" ? "active" : sim.status === "lost" ? "lost" : sim.status === "spare" ? "spare" : "retired"} className="mt-1.5">
-              {STATUS_LABEL[sim.status] ?? sim.status}
-            </Badge>
-          </div>
-          <button type="button" onClick={onClose} aria-label="ปิด" className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <Dialog open={sim != null} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent side="right" className={`${NX_DIALOG} nxph-dr flex flex-col gap-4 p-6`}>
+        {sim && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="sr-only">รายละเอียดซิม {formatPhoneNumber(sim.phoneNumber)}</DialogTitle>
+              <DialogDescription className="sr-only">ข้อมูลของซิม อุปกรณ์ที่ผูกอยู่ และปุ่มแก้ไขหรือลบ</DialogDescription>
+              <p className="nxph-drno">{formatPhoneNumber(sim.phoneNumber)}</p>
+              <div><Badge variant={STATUS_BADGE[sim.status] ?? "retired"}>{STATUS_LABEL[sim.status] ?? sim.status}</Badge></div>
+            </DialogHeader>
 
-        <div className="space-y-2.5">
-          <Row icon={Tag} label="ประเภทซิม" value={sim.simType} />
-          <Row icon={Phone} label="ผู้ให้บริการ" value={sim.carrier} />
-          <Row icon={Wallet} label="โปรโมชั่น/แพ็กเกจ" value={[sim.packageName, sim.monthlyPrice != null ? `${sim.monthlyPrice.toLocaleString("th-TH")} บาท${sim.billingCycle ? `/${BILLING_LABEL[sim.billingCycle] ?? sim.billingCycle}` : ""}` : null].filter(Boolean).join(" — ")} />
-          <Row icon={Calendar} label="วันหมดอายุ/ต่ออายุ" value={sim.expiryDate ? new Date(sim.expiryDate).toLocaleDateString("th-TH", { day: "2-digit", month: "long", year: "numeric", timeZone: TH_TIME_ZONE }) : null} />
-          <Row icon={User} label="ผู้ถือครอง" value={sim.holderEmployee?.fullName} />
-          <Row icon={Tag} label="เจ้าของซิม" value={sim.companyOwned ? "บริษัท" : "ส่วนตัว"} />
-          <Row
-            icon={Smartphone}
-            label="อุปกรณ์ที่ผูกอยู่"
-            value={sim.asset ? (
-              <Link href={`/assets/item/${sim.asset.assetId}`} className="text-primary hover:underline">
-                {sim.asset.assetId}{sim.asset.deviceName ? ` · ${sim.asset.deviceName}` : ""}
-              </Link>
-            ) : "เบอร์ลอย (ไม่ผูกอุปกรณ์)"}
-          />
-          {sim.imei && <Row icon={Tag} label="IMEI" value={sim.imei} />}
-          {sim.notes && <Row icon={Tag} label="หมายเหตุ" value={sim.notes} />}
-        </div>
+            <dl className="nxph-dl">
+              <Row label="อุปกรณ์ที่ผูกอยู่">
+                {sim.asset ? (
+                  <Link href={`/assets/item/${sim.asset.assetId}`}>{sim.asset.assetId}{sim.asset.deviceName ? ` · ${sim.asset.deviceName}` : ""}</Link>
+                ) : "เบอร์ลอย (ไม่ผูกอุปกรณ์)"}
+              </Row>
+              <Row label="ผู้ถือครอง">
+                {sim.holderEmployee?.fullName ?? (sim.assetHolder ? <>{sim.assetHolder}<small>ผู้ใช้ของเครื่อง (ซิมยังไม่ได้ระบุผู้ถือครอง)</small></> : null)}
+              </Row>
+              <Row label="ผู้ให้บริการ">{sim.carrier}</Row>
+              <Row label="ประเภทซิม">{sim.simType}</Row>
+              <Row label="แพ็กเกจ">{sim.packageName}</Row>
+              <Row label="ราคา / รอบบิล">{price}</Row>
+              <Row label="วันหมดอายุ">
+                {sim.expiryDate ? (
+                  <>
+                    {new Date(sim.expiryDate).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: TH_TIME_ZONE })}
+                    {sim.daysLeft != null && <small>{daysLeftLabel(sim.daysLeft)}</small>}
+                  </>
+                ) : null}
+              </Row>
+              <Row label="เจ้าของซิม">{sim.companyOwned ? "บริษัท" : "ส่วนตัว"}</Row>
+              {sim.imei && <Row label="IMEI">{sim.imei}</Row>}
+              {sim.notes && <Row label="หมายเหตุ">{sim.notes}</Row>}
+            </dl>
 
-        <div className="mt-5 flex gap-2">
-          <Button variant="outline" className="flex-1 gap-1.5" onClick={onEdit}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Button>
-          <Button variant="destructive" className="flex-1 gap-1.5" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
-        </div>
-      </div>
-      <style>{`
-        @keyframes simDrawerFade { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes simDrawerIn { from { transform: translateX(100%) } to { transform: translateX(0) } }
-        .drawer-scroll{scrollbar-width:auto;scrollbar-color:hsl(var(--primary)/0.35) transparent}
-        .drawer-scroll::-webkit-scrollbar{width:14px}.drawer-scroll::-webkit-scrollbar-track{background:transparent}
-        .drawer-scroll::-webkit-scrollbar-thumb{background:hsl(var(--primary)/0.35);border-radius:8px;border:4px solid transparent;background-clip:padding-box}
-        .drawer-scroll::-webkit-scrollbar-thumb:hover{background:hsl(var(--primary)/0.6);background-clip:padding-box}
-      `}</style>
-    </>
+            <div className="nxph-drf mt-auto">
+              <Button variant="outline" className="gap-1.5" onClick={onEdit}><Pencil className="h-3.5 w-3.5" /> แก้ไข</Button>
+              <Button variant="destructive" className="gap-1.5" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /> ลบซิม</Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

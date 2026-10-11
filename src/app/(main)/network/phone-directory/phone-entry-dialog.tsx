@@ -11,7 +11,8 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import type { DepartmentOption, SiteOption, PhoneEntry } from "./phone-directory-table";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import type { DepartmentOption, SiteOption, PhoneEntry } from "./types";
 
 export type PhoneEntryDraft = {
   number: string;
@@ -72,7 +73,7 @@ export function PhoneEntryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-      <DialogContent>
+      <DialogContent className={NX_DIALOG}>
         <DialogHeader><DialogTitle>{initial ? "แก้ไขเบอร์" : "เพิ่มเบอร์ลอย (ไม่ผูกอุปกรณ์)"}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">

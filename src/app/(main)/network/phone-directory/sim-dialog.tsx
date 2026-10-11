@@ -14,7 +14,8 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSim, updateSim, type SimInput } from "@/lib/actions/sim";
-import type { SimRow } from "./sim-section";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import type { SimRow } from "./types";
 
 export type SimAssetOption = { id: number; assetId: string; deviceName: string | null; brand: string | null; categoryName: string; where?: string | null };
 
@@ -105,7 +106,7 @@ export function SimDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-      <DialogContent>
+      <DialogContent className={NX_DIALOG}>
         <DialogHeader><DialogTitle>{initial ? "แก้ไขซิม" : "เพิ่มซิม"}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">

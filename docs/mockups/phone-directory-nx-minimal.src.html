@@ -1,0 +1,395 @@
+<title>ทะเบียนเบอร์โทร แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สมุดโทรศัพท์" — /network/phone-directory
+   งานของหน้า: (1) หาเบอร์ให้เจอเร็ว ไม่ว่าจะอยู่ทะเบียนไหน (2) รู้ว่าซิมเบอร์นี้อยู่ในเครื่องไหน แพ็กเกจอะไร หมดอายุเมื่อไร (3) มีแผ่นเบอร์ภายในไว้เปิดดู
+   โครง: ช่องค้นหาเดียวค้นทั้งสองทะเบียน (ปุ่มลัด /) → สลับทะเบียน ซิม | เบอร์โต๊ะ → แถบสรุปกดกรอง → รายการ
+   ทะเบียนซิม: ตาราง (เรียงจากหัวคอลัมน์ · เลือกคอลัมน์ · แบ่งหน้า) กดเบอร์เปิดแผงรายละเอียด
+   เบอร์โต๊ะ: "แผ่นเบอร์ภายใน" จัดกลุ่มตามช่วงเบอร์ (ของใหม่) สลับเป็นตารางเดิมได้
+   ฟังก์ชันเดิมอยู่ครบ: 2 แท็บ · ค้นหา · เรียง · เลือกคอลัมน์ (รวมคอลัมน์ที่ซ่อนไว้เดิมทุกตัว) · แบ่งหน้า · กรองประเภท · ปุ่มดูเฉพาะเบอร์ซ้ำ
+     · แผงรายละเอียดซิม (แก้ไข ลบ ลิงก์ไปอุปกรณ์) · เพิ่ม/แก้ซิม (ช่องเดิม 13 ช่อง) · เพิ่ม/แก้/ลบเบอร์ลอย · "แก้ไขที่อุปกรณ์" ของเบอร์ที่ผูกเครื่อง
+   ของใหม่: ค้นหาข้ามทะเบียน · พิมพ์เบอร์มีขีดหรือไม่มีขีดก็เจอ · แสดงเบอร์มือถือเป็น 0xx-xxx-xxxx เท่ากันทุกแถว · ค่าบริการรวมต่อรอบบิล
+     · ตัวกรอง "ยังไม่ระบุผู้ถือครอง / ยังไม่ระบุแผนก" · นับวันคงเหลือข้างวันหมดอายุ · แผ่นเบอร์ภายใน */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__PHONE_START__*/
+/* ทะเบียนเบอร์โทร — ตัวย่อ class: nxph- */
+.nxph { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxph-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.nxph-head h1 { margin: 0; font-size: clamp(24px, 3.4cqi, 32px); font-weight: 300; letter-spacing: -.02em; line-height: 1.2; }
+.nasx .nxph-head p { margin: 4px 0 0; font-size: 14px; color: var(--nx-muted); }
+.nxph-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font-size: 14.5px; font-weight: 500; text-decoration: none; white-space: nowrap; box-shadow: var(--nx-sh-btn); transition: background .2s, transform .12s; cursor: pointer; }
+.nasx .nxph-btn { border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); }
+.nxph-btn:hover { background: rgb(var(--nx-w) / .1); }
+.nxph-btn:active { transform: translateY(1px); }
+.nasx .nxph-btn.solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxph-btn.solid:hover { opacity: .9; }
+.nxph-btn.sm { padding: 6px 16px; font-size: 14px; }
+.nasx .nxph-btn.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 40%, transparent); background: none; }
+.nxph-btn svg, .nxph-find svg { width: 18px; height: 18px; flex: none; }
+
+/* ช่องค้นหาเดียว ค้นทั้งสองทะเบียน + ตัวสลับทะเบียน */
+.nxph-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.nxph-find { position: relative; flex: 1 1 360px; display: flex; min-width: 0; }
+.nasx .nxph-find input, .nxph-find input { flex: 1; min-width: 0; min-height: 56px; padding: 0 56px 0 52px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 17px; box-shadow: var(--nx-sh-1); }
+.nxph-find input::placeholder { color: var(--nx-muted); }
+.nxph-find svg { position: absolute; left: 18px; top: 50%; translate: 0 -50%; color: var(--nx-muted); pointer-events: none; }
+.nxph-find kbd { position: absolute; right: 16px; top: 50%; translate: 0 -50%; min-width: 26px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); text-align: center; pointer-events: none; }
+.nxph-reg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 18px; background: rgb(var(--nx-w) / .06); border: 1px solid var(--nx-line); flex: 0 1 auto; }
+.nasx .nxph-reg button, .nxph-reg button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; font-size: 15px; color: var(--nx-soft); white-space: nowrap; }
+.nxph-reg button b { font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--nx-muted); }
+.nasx .nxph-reg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nxph-reg button[aria-pressed="true"] b { color: inherit; opacity: .75; }
+
+/* แถบสรุป — ทุกช่องเป็นปุ่มกรองรายการ */
+.nxph-strip { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); overflow: hidden; border-radius: 14px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nasx .nxph-strip button, .nxph-strip button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 13px 16px 12px; min-height: 88px; border: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: background .15s; }
+.nxph-strip button:first-child { border-left: 0; }
+.nxph-strip button:hover { background: rgb(var(--nx-w) / .04); }
+.nasx .nxph-strip button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxph-strip .l { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxph-strip .l::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); flex: none; }
+.nxph-strip .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxph-strip .s { font-size: 13px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* กล่องรายการ + เครื่องมือ */
+.nxph-box { border-radius: 14px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxph-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; }
+.nasx .nxph-bh h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxph-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxph-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxph-fc, .nxph-fc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); white-space: nowrap; }
+.nxph-fc b { font-weight: 400; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nasx .nxph-fc[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); color: var(--nx-text); border-color: var(--nx-text); }
+.nxph-fc.warn { color: var(--nx-warn); }
+.nxph .nx-seg button { min-height: 44px; }
+.nasx .nxph-sortsel, .nxph-sortsel { display: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxph-cols { position: relative; }
+.nxph-cols summary { list-style: none; } .nxph-cols summary::-webkit-details-marker { display: none; }
+.nxph-colmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; min-width: 220px; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxph-cols:not([open]) .nxph-colmenu { display: none; }
+.nxph-colmenu label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+.nxph-colmenu label:hover { background: rgb(var(--nx-w) / .06); }
+.nxph-colmenu input { width: 18px; height: 18px; accent-color: var(--nx-text); }
+.nxph-colmenu label.lock { color: var(--nx-muted); cursor: default; }
+
+.nxph-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxph-tbl th { padding: 9px 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nasx .nxph-tbl th button, .nxph-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.nxph-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxph-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxph-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxph-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxph-tbl td { padding: 4px 10px; height: 54px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxph-tbl th:first-child, .nxph-tbl td:first-child { padding-left: 18px; }
+.nxph-tbl th:last-child, .nxph-tbl td:last-child { padding-right: 18px; }
+.nxph-tbl tbody tr:hover { background: rgb(var(--nx-w) / .035); }
+.nxph-tbl td small { display: block; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxph-tbl .clip { max-width: 0; width: 26%; } .nxph-tbl .clip > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxph-tbl .nil { color: var(--nx-muted); }
+.nasx .nxph-no, .nxph-no { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; font-family: var(--nx-mono); font-size: 15.5px; font-weight: 500; letter-spacing: .01em; color: var(--nx-text); white-space: nowrap; text-decoration: none; }
+.nxph-no:hover { text-decoration: underline; text-underline-offset: 5px; }
+.nxph-lnk { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 44px; color: inherit; text-decoration: none; }
+.nxph-lnk > small { text-decoration: none; }
+.nxph-lnk > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxph-lnk:hover > span { text-decoration: underline; text-underline-offset: 4px; }
+.nxph-tbl .act { text-align: right; white-space: nowrap; width: 1%; } .nxph-tbl .act > * + * { margin-left: 8px; }
+.nxph-st { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--c, var(--nx-ok)); }
+.nxph-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxph-st.spare { --c: var(--nx-info); } .nxph-st.off { --c: var(--nx-muted); } .nxph-st.lost, .nxph-st.crit { --c: var(--nx-crit); } .nxph-st.warn { --c: var(--nx-warn); }
+.nxph-tag { display: inline-block; padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--nx-warn) 50%, transparent); color: var(--nx-warn); font-family: inherit; font-size: 13px; font-weight: 500; }
+.nxph-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxph-pg div { display: flex; gap: 8px; }
+.nxph-empty { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 40px 20px 44px; border-top: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 14px; }
+.nxph-empty b { font-size: 16px; font-weight: 500; color: var(--nx-text); }
+.nxph-empty .nxph-btn { margin-top: 10px; }
+
+/* แผ่นเบอร์ภายใน — จัดกลุ่มตามช่วงเบอร์ เหมือนแผ่นที่แปะข้างเครื่องโทรศัพท์ */
+.nxph-sheet { display: grid; gap: 0; }
+.nxph-blk { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; padding: 16px 18px; border-top: 1px solid var(--nx-line); }
+.nxph-blk h3 { margin: 4px 0 0; font-family: var(--nx-mono); font-size: 14px; font-weight: 500; color: var(--nx-soft); }
+.nxph-blk h3 small { display: block; margin-top: 2px; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxph-exts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.nxph-ext { display: grid; gap: 1px; align-content: start; min-height: 96px; padding: 10px 14px 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .025); color: inherit; text-decoration: none; transition: background .15s, border-color .15s; }
+.nxph-ext:hover { background: rgb(var(--nx-w) / .07); border-color: var(--nx-line-hi); }
+.nxph-ext b { display: flex; align-items: center; gap: 8px; font-size: 30px; font-weight: 300; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxph-ext span { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxph-ext span.nil { color: var(--nx-muted); }
+.nxph-ext small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxph-ext.float { border-style: dashed; }
+
+/* แผงรายละเอียดซิม + หน้าต่างฟอร์ม (ในโค้ดจริง = ui/dialog ที่ได้สีจากกฎกลางของ nx-theme.css) */
+.nxph-ov { position: fixed; inset: 0; z-index: 20; background: rgb(15 20 30 / .38); backdrop-filter: blur(6px); }
+.dark .nxph-ov { background: rgb(0 0 0 / .6); }
+.nxph-dr { position: fixed; inset: 0 0 0 auto; z-index: 21; width: min(440px, 100vw); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--nx-surface); border-left: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); animation: nxph-in .3s cubic-bezier(.2, .8, .25, 1); }
+@keyframes nxph-in { from { transform: translateX(40px); opacity: 0; } }
+.nxph-drh { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 22px 16px; }
+.nxph-drh b { display: block; font-family: var(--nx-mono); font-size: 28px; font-weight: 400; letter-spacing: -.01em; line-height: 1.2; }
+.nxph-drh .nxph-st { margin-top: 6px; }
+.nasx .nxph-x, .nxph-x { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 50%; color: var(--nx-soft); font-size: 20px; }
+.nxph-x:hover { background: rgb(var(--nx-w) / .08); }
+.nxph-dl { margin: 0; padding: 0 22px 20px; overflow-y: auto; }
+.nxph-dl div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxph-dl dt { color: var(--nx-muted); font-size: 13.5px; } .nxph-dl dd { margin: 0; overflow-wrap: anywhere; }
+.nxph-dl dd.nil { color: var(--nx-muted); }
+.nxph-dl dd a { color: inherit; text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; }
+.nxph-drf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 22px 22px; border-top: 1px solid var(--nx-line); }
+.nxph-dlg { position: fixed; z-index: 21; left: 50%; top: 50%; translate: -50% -50%; width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 26px 26px 0; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxph-dlg h2 { margin: 0 0 4px; font-size: 18px; font-weight: 500; color: var(--nx-text); }
+.nxph-dlg fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nxph-dlg legend { padding: 0; margin-bottom: 10px; font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: .02em; }
+.nxph-dlg label { display: grid; gap: 6px; font-size: 14px; color: var(--nx-soft); min-width: 0; }
+.nxph-dlg label.w { grid-column: 1 / -1; }
+.nxph-dlg label i { font-style: normal; color: var(--nx-crit); }
+.nxph-dlg label small { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxph-dlg :is(input, select, textarea), .nxph-dlg :is(input, select, textarea) { min-width: 0; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 15px; }
+.nxph-dlgf { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; margin: 22px -26px 0; padding: 14px 26px 22px; border-top: 1px solid var(--nx-line); background: var(--nx-surface); border-radius: 0 0 26px 26px; }
+
+@container (max-width: 1000px) {
+  .nxph-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nxph-strip button:nth-child(3n + 1) { border-left: 0; } .nxph-strip button:nth-child(n + 4) { border-top: 1px solid var(--nx-line); }
+  .nxph-strip[style*="--n:5"] button:nth-child(n + 4) { grid-column: auto; }
+}
+@container (max-width: 860px) {
+  .nxph-reg { flex: 1 1 100%; }
+  .nxph-tools { width: 100%; }
+  .nasx .nxph-sortsel, .nxph-sortsel { display: block; flex: 1 1 160px; min-width: 0; }
+  .nxph-tbl thead { display: none; }
+  .nxph-tbl, .nxph-tbl tbody { display: block; }
+  .nxph-tbl tr { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; padding: 10px 16px 12px; border-top: 1px solid var(--nx-line); }
+  .nxph-tbl td { display: block; height: auto; padding: 0 !important; border: 0; max-width: none !important; width: auto !important; min-width: 0; font-size: 14px; }
+  .nxph-tbl td.c-no { flex: 1 1 auto; } .nxph-tbl td.c-st { margin-left: auto; }
+  .nxph-tbl td.clip, .nxph-tbl td.c-wide { flex: 1 1 100%; }
+  .nxph-tbl td.is-nil.is-nil { display: none; }
+  .nxph-tbl td { order: 2; } .nxph-tbl td.c-no { order: 0; } .nxph-tbl td.c-st { order: 1; } .nxph-tbl td.act { order: 3; }
+  .nxph-tbl td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); }
+  .nxph-tbl td small { display: inline; margin-left: 8px; }
+  .nxph-tbl td.clip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; } .nxph-tbl td.clip > :first-child { white-space: normal; }
+  .nxph-lnk { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 8px; } .nxph-lnk > span { white-space: normal; } .nxph-lnk > small { margin: 0 !important; }
+  .nxph-tbl td.c-dev[data-l]::before { content: none; }
+  .nxph-tbl .act { flex: 1 1 100%; text-align: left; }
+  .nxph-blk { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
+  .nxph-blk h3 { margin: 0; } .nxph-blk h3 small { display: inline; margin-left: 10px; }
+}
+@container (max-width: 520px) {
+  .nxph-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxph-strip button, .nxph-strip button:nth-child(3n + 1) { border-left: 1px solid var(--nx-line); border-top: 1px solid var(--nx-line); min-height: 80px; padding: 11px 14px; }
+  .nxph-strip button:nth-child(odd) { border-left: 0; } .nxph-strip button:nth-child(-n + 2) { border-top: 0; }
+  .nxph-strip button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .nxph-strip .v { font-size: 22px; }
+  .nxph-head .nxph-btn { flex: 1 1 100%; }
+  .nasx .nxph-find input, .nxph-find input { padding-right: 16px; font-size: 16px; } .nxph-find kbd { display: none; }
+  .nxph-exts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxph-ext b { font-size: 26px; }
+  .nxph-cols { position: static; } .nxph-tools { position: relative; } .nxph-colmenu { left: 0; right: 0; min-width: 0; }
+}
+@media (max-width: 560px) {
+  .nxph-dlg { padding: 18px 18px 0; border-radius: 22px; } .nxph-dlgf { margin-inline: -18px; padding: 12px 18px 18px; }
+  .nxph-dlg fieldset { grid-template-columns: minmax(0, 1fr); }
+  .nxph-dl div { grid-template-columns: 108px minmax(0, 1fr); }
+}
+/*__PHONE_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "สมุดโทรศัพท์"</b> · ข้อมูลจริง ณ 12 ต.ค. 2569: <b>ซิม 66 เบอร์ · เบอร์โต๊ะ 28 เบอร์ · เบอร์ลอย 0</b> · กดเบอร์ซิมเพื่อเปิดแผงรายละเอียด · "ตัวอย่างสถานะเตือน" เติมซิมใกล้หมดอายุ เบอร์ลอย และเบอร์ซ้ำ ให้เห็นหน้าตาตอนมีเรื่องต้องจัดการ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูลที่แสดง"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริง</button><button type="button" id="d-demo" aria-pressed="false">ตัวอย่างสถานะเตือน</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxph nx-enter">
+      <header class="nxph-head">
+        <div><h1>ทะเบียนเบอร์โทร</h1><p>ซิมของมือถือ แท็บเล็ต และเราเตอร์ กับเบอร์ภายในของโทรศัพท์ตั้งโต๊ะ</p></div>
+        <button type="button" class="nxph-btn solid" id="add"></button>
+      </header>
+      <div class="nxph-bar">
+        <label class="nxph-find"><span class="nx-sr">ค้นหาเบอร์</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="q" placeholder="ค้นหาเบอร์ อุปกรณ์ ผู้ถือครอง แผนก" autocomplete="off"><kbd>/</kbd></label>
+        <div class="nxph-reg" role="group" aria-label="ทะเบียน" id="reg"></div>
+      </div>
+      <div id="pane" style="display:grid;grid-template-columns:minmax(0,1fr);gap:20px"></div>
+    </div>
+  </div>
+  <div class="nasx" id="ov" style="padding:0"></div>
+  <div class="nasx" style="padding:0"><div id="toast" role="status" hidden style="position:fixed;left:50%;bottom:24px;translate:-50% 0;padding:12px 18px;border-radius:12px;background:var(--nx-inv);color:var(--nx-inv-text);font-size:14px;max-width:calc(100vw - 32px);z-index:30"></div></div>
+</div>
+
+<script>
+const RAW={"sims":[["0621683401",null,null,null,null,true,"7030","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0621733825",null,null,null,null,true,"7032","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0621736321",null,null,null,null,true,"7031","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0623283411",null,null,null,null,true,"7027","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0623321251",null,null,null,null,true,"7028","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["063-220-0086","AIS","NET unlimited/โทร 150 นาที",1199,null,false,"9019",null,"มือถือ",0,null],["0640530140",null,null,null,null,true,"13021","D-Link DWR-M975X","เราเตอร์",0,"ซิมเราท์เตอร์ (ย้ายมาจาก AssetNetworkDetail อัตโนมัติ)"],["0641197007",null,null,null,null,true,"7013","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["080-005-8807","AIS","NET 50 GB",null,null,true,"9028",null,"มือถือ",0,null],["080-008-6516","AIS",null,null,null,true,"9033","Xiaomi Redmi Note 15 (4G)","มือถือ",1,null],["080-008-7016","AIS",null,null,null,true,"9034","Xiaomi Redmi Note 15 (4G)","มือถือ",1,null],["080-008-7124","AIS",null,null,null,true,"9035","Xiaomi Redmi Note 15 (4G)","มือถือ",1,null],["080-009-2117","AIS",null,null,null,true,"9037","Xiaomi Redmi Note 15 (4G)","มือถือ",1,null],["0802680263",null,null,null,null,true,"7012","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0803844437",null,null,null,null,true,"7008","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0807379103",null,null,null,"2027-01-31",true,"13007","Dlink DWR-M955X","เราเตอร์",0,"ซิมเราท์เตอร์ (ย้ายมาจาก AssetNetworkDetail อัตโนมัติ)"],["0807379158",null,null,null,"2027-01-31",true,"13004","Dlink DWR-M955X","เราเตอร์",0,"ซิมเราท์เตอร์ (ย้ายมาจาก AssetNetworkDetail อัตโนมัติ)"],["0807379549",null,null,null,"2027-01-31",true,"13006","Dlink DWR-M955X","เราเตอร์",0,"ซิมเราท์เตอร์ (ย้ายมาจาก AssetNetworkDetail อัตโนมัติ)"],["0807379836",null,null,null,"2027-01-31",true,"13005","Dlink DWR-M955X","เราเตอร์",0,"ซิมเราท์เตอร์ (ย้ายมาจาก AssetNetworkDetail อัตโนมัติ)"],["0809644403",null,null,null,null,true,"7004","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0809673337",null,null,null,null,true,"7005","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0809711881",null,null,null,null,true,"7006","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["081-358-6490","AIS","6.00 - 17.00",399,null,true,"9025","Samsung Galaxy A14","มือถือ",0,null],["081-358-6491","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,false,"9002",null,"มือถือ",0,null],["081-358-6493","AIS","6.00 - 17.00",399,null,true,"9007","VIVO 1820","มือถือ",0,null],["0811305730",null,null,null,null,true,"7033","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0820054114",null,null,null,null,true,"7007","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0820133360",null,null,null,null,true,"7009","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0820177721",null,null,null,null,true,"7010","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0820308999",null,null,null,null,true,"7014","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0825213312",null,null,null,null,true,"7011","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0829701999",null,null,null,null,true,"7016","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["083-037-9859","AIS","680 นาที",499,null,true,"9014","Xiaomi","มือถือ",0,null],["083-072-3747","AIS","680 นาที",499,null,true,"9004","Samsung Samsung (เก่า)","มือถือ",0,null],["0830831999",null,null,null,null,true,"7025","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0834326999",null,null,null,null,true,"7015","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0838011999",null,null,null,null,true,"7024","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0838426999",null,null,null,null,true,"7023","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["086-307-3585","AIS","6.00 - 18.00",499,null,true,"9006","Xiaomi Redmi 9","มือถือ",0,null],["086-307-3586","AIS","6.00 - 18.00",499,null,false,"9008",null,"มือถือ",0,null],["086-321-2477","AIS","5.00 - 18.00",599,null,true,"9011","VIVO 1820","มือถือ",0,null],["086-321-2478","AIS","5.00 - 18.00 + Net 100 Mb",659,null,false,"9001",null,"มือถือ",0,null],["086-330-1205","AIS","5.00 - 18.00 + Net 100 Mb",659,null,true,"9016","VIVO 1820","มือถือ",0,null],["086-330-1206","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9010","Samsung Galaxy A14","มือถือ",0,null],["086-3321452","AIS","680 นาที",499,null,false,"9015",null,"มือถือ",0,null],["086-367-4659","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9022","Samsung Galaxy A14","มือถือ",0,null],["086-368-5314","AIS","6.00 - 18.00",499,null,true,"9003","VIVO Y31","มือถือ",0,null],["086-368-5316","AIS","6.00 - 18.00",499,null,true,"9005","1820","มือถือ",0,null],["086-368-5317","AIS","6.00 - 18.00",499,null,false,"9009",null,"มือถือ",0,null],["086-392-4142","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,false,"9021",null,"มือถือ",0,null],["086-406-0569","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9026","Samsung Galaxy A14","มือถือ",0,null],["086-415-9633","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9013","Samsung Galaxy A14","มือถือ",0,null],["090-993-0089","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9024","Samsung Galaxy A14","มือถือ",0,null],["0909201999",null,null,null,null,true,"7026","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0909205999",null,null,null,null,true,"7022","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["091-732-6639","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9023","Samsung Galaxy A14","มือถือ",0,null],["091-734-4108","AIS","680 นาที",499,null,true,"9018","Nokia (เก่า)","มือถือ",0,null],["091-735-6610","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9012","Samsung Galaxy A14","มือถือ",0,null],["091-736-2206","AIS","680 นาที",499,null,true,"9027","Samsung Galaxy A14","มือถือ",0,null],["091-737-5610","AIS","โทรฟรี 24 ชม. + โทรศัพท์",599,null,true,"9020","Xiaomi","มือถือ",0,null],["0931257323",null,null,null,null,true,"7029","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0938321999",null,null,null,null,true,"7021","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0942181999",null,null,null,null,true,"7019","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0954972999",null,null,null,null,true,"7020","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0958492999",null,null,null,null,true,"7018","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null],["0971486999",null,null,null,null,true,"7017","Samsung A8 LTE (SM-X205)","แท็บเล็ต",1,null]],"desk":[["6001","(02-199-2111) 110","FIP10P",null],["6002","111","FIP10P",null],["6003","112","FIP10P",null],["6004","113","FIP10P",null],["6005","115","FIP10P",null],["6006","117",null,null],["6007","118","FIP10P",null],["6008","119",null,null],["6009","121",null,null],["6010","122","FIP10P",null],["6011","150","FIP10P",null],["6012","151","FIP10P",null],["6013","153","FIP10P",null],["6014","155","FIP10P",null],["6015","156","fip16plus","อาชีวอนามัย"],["6016","157",null,null],["6017","158",null,null],["6018","159",null,null],["6019","160",null,null],["6020","161",null,null],["6021","162","fip16plus","เทคโนโลยีสารสนเทศ"],["6022","163",null,null],["6023","164",null,null],["6024","165",null,null],["6025","166",null,null],["6026","167",null,null],["6027","168","FIP10P",null],["6028","230",null,null]]};
+const TODAY=Date.parse("2026-10-12T00:00:00+07:00"), PER=20;
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const $=id=>document.getElementById(id), R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dig=s=>String(s).replace(/\D/g,"");
+const fmtNo=n=>{const d=dig(n);return d.length===10&&!n.includes("(")?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):n};
+const fmtDate=e=>{const [y,m,d]=e.split("-").map(Number);return d+" "+MON[m-1]+" "+(y+543)};
+const days=e=>Math.round((Date.parse(e+"T00:00:00+07:00")-TODAY)/864e5);
+const baht=n=>"฿"+n.toLocaleString("th-TH");
+const ST={active:["ใช้งานอยู่",""],spare:["สำรอง","spare"],inactive:["ปิดใช้งาน","off"],lost:["สูญหาย","lost"]};
+const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+let S=[],K=[],demo=false;
+function load(){
+  S=RAW.sims.map(r=>({n:r[0],type:r[1],pkg:r[2],price:r[3],exp:r[4],co:r[5],code:r[6],dev:r[7],cat:r[8],imei:r[9]?"35xxxxxxxxxxxxx":null,notes:r[10],st:"active",holder:null,carrier:null}));
+  K=RAW.desk.map(r=>({src:"asset",code:r[0],n:r[1],kind:"โทรตั้งโต๊ะ",name:"Flyingvoice"+(r[2]?" "+r[2]:""),dept:r[3],site:"โรงพยาบาลซีเมดลีฟวิ่งแคร์",note:null}));
+  if(demo){
+    const rt=S.filter(s=>s.cat==="เราเตอร์"&&s.exp);rt[0].exp="2026-10-30";rt[1].exp="2026-10-05";
+    S.push({n:"0990000001",type:"รายเดือน",pkg:"ซิมสำรอง (ตัวอย่าง)",price:199,exp:"2026-11-06",co:true,code:null,dev:null,cat:null,imei:null,notes:"แถวตัวอย่าง ไม่มีในฐานข้อมูล",st:"spare",holder:null,carrier:"AIS"});
+    S.find(s=>s.n==="081-358-6491").holder="สมชาย ตัวอย่าง";
+    K.push({src:"standalone",code:null,n:"02-199-2111",kind:"อื่นๆ",name:"เบอร์กลางโรงพยาบาล (ตัวอย่าง)",dept:null,site:"โรงพยาบาลซีเมดลีฟวิ่งแคร์",note:"แถวตัวอย่าง"},
+           {src:"standalone",code:null,n:"156",kind:"โทรตั้งโต๊ะ",name:"เบอร์สำรองห้องประชุม (ตัวอย่าง)",dept:"ทรัพยากรบุคคลและธุรการ",site:null,note:"แถวตัวอย่าง"});
+  }
+  for(const k of K){const rest=k.n.replace(/^\s*\(([^)]*)\)\s*/,(_,p)=>{k.pre=p;return""});k.ext=/^\d{2,4}$/.test(rest.trim())?rest.trim():null}
+  const cnt={};for(const k of K)cnt[k.n]=(cnt[k.n]||0)+1;for(const k of K)k.dupe=cnt[k.n]>1;
+}
+const st={tab:"sim",q:"",sim:{f:"all",own:null,noHolder:false,sort:"n",dir:1,page:0,cols:new Set(["dev","pkg","holder","exp","st"]),colsOpen:false},
+  desk:{f:"all",view:"sheet",sort:"n",dir:1,page:0,cols:new Set(["kind","name","dept","site"]),colsOpen:false}};
+const hit=(hay,num)=>{const q=st.q.trim().toLowerCase();if(!q)return true;const qd=dig(q);return hay.toLowerCase().includes(q)||(qd.length>=3&&dig(num).includes(qd))};
+const simHit=s=>hit([s.n,fmtNo(s.n),s.type,s.pkg,s.carrier,s.holder,s.code,s.dev,s.cat,s.imei,s.notes].filter(Boolean).join(" "),s.n);
+const deskHit=k=>hit([k.n,k.code,k.kind,k.name,k.dept,k.site,k.note].filter(Boolean).join(" "),k.n);
+const soon=s=>s.exp&&days(s.exp)<=30;
+
+function expCell(s){if(!s.exp)return'<span class="nil">ยังไม่ระบุ</span>';const d=days(s.exp);
+  return'<span'+(d<=30?' class="nxph-st '+(d<0?"crit":"warn")+'"':"")+'>'+fmtDate(s.exp)+'</span><small>'+(d<0?"เลยมาแล้ว "+(-d)+" วัน":d===0?"หมดอายุวันนี้":"อีก "+d+" วัน")+'</small>'}
+const SIMCOLS=[
+ {k:"n",l:"เบอร์",lock:1,cls:"c-no",v:s=>dig(s.n),h:s=>'<button type="button" class="nxph-no" data-sim="'+esc(s.n)+'" aria-label="รายละเอียดซิม '+esc(fmtNo(s.n))+'">'+esc(fmtNo(s.n))+'</button>'},
+ {k:"dev",l:"อุปกรณ์",cls:"clip c-dev",v:s=>s.code||"",nil:s=>!s.code,h:s=>s.code?'<a class="nxph-lnk" href="#" data-x="asset" title="เปิดหน้าอุปกรณ์ '+esc(s.code)+'"><span>'+esc(s.code)+(s.dev?" · "+esc(s.dev):"")+'</span>'+(s.cat?'<small>'+s.cat+'</small>':"")+'</a>':'<span class="nil">ไม่ผูกอุปกรณ์</span>'},
+ {k:"pkg",l:"ประเภท / แพ็กเกจ",cls:"clip",v:s=>s.price??-1,nil:s=>!s.type&&!s.pkg,h:s=>(s.type||s.pkg)?'<span title="'+esc([s.type,s.pkg].filter(Boolean).join(" · "))+'">'+esc([s.type,s.pkg].filter(Boolean).join(" · "))+'</span>':'<span class="nil">ยังไม่ระบุ</span>',sub:s=>s.price!=null?baht(s.price)+" ต่อรอบบิล":null},
+ {k:"carrier",l:"ผู้ให้บริการ",v:s=>s.carrier||"",nil:s=>!s.carrier,h:s=>s.carrier?esc(s.carrier):'<span class="nil">ยังไม่ระบุ</span>'},
+ {k:"holder",l:"ผู้ถือครอง",v:s=>s.holder||"",nil:s=>!s.holder,h:s=>s.holder?esc(s.holder):'<span class="nil">ยังไม่ระบุ</span>'},
+ {k:"exp",l:"วันหมดอายุ",v:s=>s.exp||"9999",nil:s=>!s.exp,h:expCell},
+ {k:"price",l:"ราคา / รอบบิล",v:s=>s.price??-1,nil:s=>s.price==null,h:s=>s.price!=null?baht(s.price):'<span class="nil">ยังไม่ระบุ</span>'},
+ {k:"own",l:"เจ้าของซิม",v:s=>s.co?0:1,h:s=>s.co?"บริษัท":"ส่วนตัว"},
+ {k:"imei",l:"IMEI",v:s=>s.imei||"",nil:s=>!s.imei,h:s=>s.imei?'<span style="font-family:var(--nx-mono);font-size:13px">'+s.imei+'</span>':'<span class="nil">ไม่มี</span>'},
+ {k:"notes",l:"หมายเหตุ",cls:"clip",v:s=>s.notes||"",nil:s=>!s.notes,h:s=>s.notes?'<span title="'+esc(s.notes)+'">'+esc(s.notes)+'</span>':'<span class="nil">ไม่มี</span>'},
+ {k:"st",l:"สถานะ",lock:1,cls:"c-st",v:s=>s.st,h:s=>'<span class="nxph-st '+ST[s.st][1]+'">'+ST[s.st][0]+'</span>'}];
+const DESKCOLS=[
+ {k:"n",l:"เบอร์",lock:1,cls:"c-no",v:k=>k.ext?k.ext.padStart(6,"0"):"z"+k.n,h:k=>'<span class="nxph-no">'+esc(k.n)+(k.dupe?'<span class="nxph-tag">ซ้ำ</span>':"")+'</span>'},
+ {k:"kind",l:"ประเภท",v:k=>k.kind,h:k=>esc(k.kind)},
+ {k:"name",l:"อุปกรณ์ / ชื่อ",cls:"clip",v:k=>(k.code||"")+k.name,h:k=>k.src==="asset"?'<a class="nxph-lnk" href="#" data-x="asset"><span>'+esc(k.code)+" · "+esc(k.name)+'</span></a>':'<span title="'+esc(k.name)+'">'+esc(k.name)+'</span>'},
+ {k:"cat",l:"หมวดหมู่",v:k=>k.src,h:k=>k.src==="asset"?"โทรศัพท์ตั้งโต๊ะ":"เบอร์ลอย (ไม่ผูกอุปกรณ์)"},
+ {k:"dept",l:"แผนก",v:k=>k.dept||"",nil:k=>!k.dept,h:k=>k.dept?esc(k.dept):'<span class="nil">ยังไม่ระบุ</span>'},
+ {k:"site",l:"สาขา",cls:"clip",v:k=>k.site||"",nil:k=>!k.site,h:k=>k.site?'<span title="'+esc(k.site)+'">'+esc(k.site)+'</span>':'<span class="nil">ยังไม่ระบุ</span>'},
+ {k:"src",l:"แหล่งที่มา",v:k=>k.src,h:k=>k.src==="asset"?"จากทะเบียนอุปกรณ์":"เบอร์ลอย"},
+ {k:"note",l:"หมายเหตุ",cls:"clip",v:k=>k.note||"",nil:k=>!k.note,h:k=>k.note?'<span>'+esc(k.note)+'</span>':'<span class="nil">ไม่มี</span>'},
+ {k:"act",l:"",lock:1,cls:"act",nosort:1,h:k=>k.src==="asset"?'<a class="nxph-btn sm" href="#" data-x="asset">แก้ไขที่อุปกรณ์</a>':'<button type="button" class="nxph-btn sm" data-x="editfloat">แก้ไข</button><button type="button" class="nxph-btn sm danger" data-x="del">ลบ</button>'}];
+
+function strip(cells,cur,attr){return'<div class="nxph-strip nx-still" style="--n:'+cells.length+'">'+cells.map(c=>'<button type="button" '+attr+'="'+c.k+'" aria-pressed="'+(cur===c.k)+'"'+(c.c?' style="--c:var(--nx-'+c.c+')"':"")+'><span class="l">'+c.l+'</span><span class="v">'+c.v+'</span><span class="s">'+c.s+'</span></button>').join("")+'</div>'}
+function table(cols,vis,rows,o,tab){
+  const use=cols.filter(c=>c.lock||vis.has(c.k));
+  const sorted=[...rows].sort((a,b)=>{const c=cols.find(c=>c.k===o.sort)||cols[0],x=c.v(a),y=c.v(b);return(x<y?-1:x>y?1:0)*o.dir});
+  const pages=Math.max(1,Math.ceil(sorted.length/PER));if(o.page>=pages)o.page=pages-1;
+  const pg=sorted.slice(o.page*PER,o.page*PER+PER);
+  let h='<table class="nxph-tbl"><thead><tr>'+use.map(c=>'<th'+(o.sort===c.k?' aria-sort="'+(o.dir>0?"ascending":"descending")+'"':"")+(c.cls==="act"?' class="act"':"")+'>'+(c.nosort?'<span class="nx-sr">จัดการ</span>':'<button type="button" data-sort="'+c.k+'">'+c.l+'</button>')+'</th>').join("")+'</tr></thead><tbody>'+
+   pg.map(r=>'<tr>'+use.map(c=>{const nil=c.nil&&c.nil(r),sub=c.sub&&c.sub(r);return'<td class="'+(c.cls||"")+(nil?" is-nil":"")+'"'+(c.cls==="c-no"||c.cls==="c-st"||c.cls==="act"?"":' data-l="'+c.l+'"')+'>'+c.h(r)+(sub?'<small>'+esc(sub)+'</small>':"")+'</td>'}).join("")+'</tr>').join("")+'</tbody></table>';
+  if(sorted.length>PER)h+='<div class="nxph-pg"><span>'+(o.page*PER+1)+"–"+Math.min(sorted.length,o.page*PER+PER)+" จาก "+sorted.length+'</span><div><button type="button" class="nxph-btn sm" data-pg="-1"'+(o.page===0?" disabled":"")+'>ก่อนหน้า</button><button type="button" class="nxph-btn sm" data-pg="1"'+(o.page>=pages-1?" disabled":"")+'>ถัดไป</button></div></div>';
+  return h}
+function colMenu(cols,o){return'<details class="nxph-cols"'+(o.colsOpen?" open":"")+'><summary class="nxph-btn sm">คอลัมน์</summary><div class="nxph-colmenu">'+cols.filter(c=>c.l).map(c=>'<label'+(c.lock?' class="lock"':"")+'><input type="checkbox" data-col="'+c.k+'"'+(c.lock||o.cols.has(c.k)?" checked":"")+(c.lock?" disabled":"")+'>'+c.l+'</label>').join("")+'</div></details>'}
+function sortSel(cols,o){return'<select class="nxph-sortsel" data-sortsel aria-label="เรียงตาม">'+cols.filter(c=>!c.nosort&&(c.lock||o.cols.has(c.k))).flatMap(c=>[[c.k,1,c.l+" ↑"],[c.k,-1,c.l+" ↓"]]).map(([k,d,l])=>'<option value="'+k+"|"+d+'"'+(o.sort===k&&o.dir===d?" selected":"")+'>เรียง: '+l+'</option>').join("")+'</select>'}
+function empty(has,what){return'<div class="nxph-empty"><b>'+(has?"ไม่พบ"+what+"ที่ตรงกับตัวกรอง":"ยังไม่มี"+what+"บันทึกไว้")+'</b>'+(has?'ลองพิมพ์คำอื่น หรือล้างตัวกรองเพื่อดูทั้งหมด<button type="button" class="nxph-btn sm" data-x="clear">ล้างตัวกรอง</button>':"กดปุ่มเพิ่มด้านบนเพื่อบันทึกรายการแรก")+'</div>'}
+
+function simPane(){const o=st.sim,base=S.filter(simHit);
+  const by=c=>base.filter(s=>s.cat===c).length,exp=base.filter(soon),priced=base.filter(s=>s.price!=null),sum=priced.reduce((a,s)=>a+s.price,0);
+  const cells=[{k:"all",l:"ซิมทั้งหมด",v:base.length,s:"ใช้งานอยู่ "+base.filter(s=>s.st==="active").length},
+   {k:"มือถือ",l:"มือถือ",v:by("มือถือ"),s:"ส่วนตัว "+base.filter(s=>s.cat==="มือถือ"&&!s.co).length+" เบอร์"},
+   {k:"แท็บเล็ต",l:"แท็บเล็ต",v:by("แท็บเล็ต"),s:"ซิมในเครื่องของบริษัท"},
+   {k:"เราเตอร์",l:"เราเตอร์",v:by("เราเตอร์"),s:"ซิมอินเทอร์เน็ตสำรอง"},
+   {k:"exp",l:"ใกล้หมดอายุ",v:exp.length,s:exp.length?"ใน 30 วัน หรือเลยแล้ว":"ไม่มีใน 30 วันนี้",c:exp.length?"warn":"ok"},
+   {k:"priced",l:"ค่าบริการต่อรอบบิล",v:baht(sum),s:priced.length+" เบอร์ที่ระบุราคา"}];
+  let rows=base.filter(s=>o.f==="all"?true:o.f==="exp"?soon(s):o.f==="priced"?s.price!=null:s.cat===o.f);
+  const nCo=rows.filter(s=>s.co).length,nPv=rows.length-nCo,nNo=rows.filter(s=>!s.holder).length;
+  if(o.own)rows=rows.filter(s=>o.own==="co"?s.co:!s.co);if(o.noHolder)rows=rows.filter(s=>!s.holder);
+  return strip(cells,o.f,"data-f")+'<div class="nxph-box nx-still"><div class="nxph-bh"><h2>ทะเบียนซิม<span>'+rows.length+' เบอร์</span></h2><div class="nxph-tools">'+
+   '<button type="button" class="nxph-fc" data-own="co" aria-pressed="'+(o.own==="co")+'">ซิมบริษัท <b>'+nCo+'</b></button><button type="button" class="nxph-fc" data-own="pv" aria-pressed="'+(o.own==="pv")+'">ซิมส่วนตัว <b>'+nPv+'</b></button>'+
+   '<button type="button" class="nxph-fc" data-noh aria-pressed="'+o.noHolder+'">ยังไม่ระบุผู้ถือครอง <b>'+nNo+'</b></button>'+sortSel(SIMCOLS,o)+colMenu(SIMCOLS,o)+'</div></div>'+
+   (rows.length?table(SIMCOLS,o.cols,rows,o):empty(S.length,"ซิม"))+'</div>'}
+function deskPane(){const o=st.desk,base=K.filter(deskHit);
+  const dup=new Set(base.filter(k=>k.dupe).map(k=>k.n)).size,nod=base.filter(k=>!k.dept).length,fl=base.filter(k=>k.src==="standalone").length;
+  const cells=[{k:"all",l:"เบอร์ทั้งหมด",v:base.length,s:"สาขาเดียว: โรงพยาบาล"},
+   {k:"asset",l:"ผูกเครื่องโทรศัพท์",v:base.length-fl,s:"แก้ที่หน้าอุปกรณ์"},
+   {k:"float",l:"เบอร์ลอย",v:fl,s:"ไม่ผูกอุปกรณ์ แก้ได้ที่นี่"},
+   {k:"dupe",l:"เบอร์ซ้ำ",v:dup,s:dup?"มีมากกว่า 1 รายการใช้เบอร์เดียวกัน":"ไม่มีเบอร์ซ้ำ",c:dup?"warn":"ok"},
+   {k:"nodept",l:"ยังไม่ระบุแผนก",v:nod,s:nod?"โทรไปแล้วไม่รู้ว่าถึงใคร":"ระบุครบแล้ว",c:nod?"warn":"ok"}];
+  const rows=base.filter(k=>o.f==="all"?true:o.f==="asset"?k.src==="asset":o.f==="float"?k.src==="standalone":o.f==="dupe"?k.dupe:!k.dept);
+  let body;
+  if(!rows.length)body=empty(K.length,"เบอร์");
+  else if(o.view==="table")body=table(DESKCOLS,o.cols,rows,o);
+  else{const g=new Map();for(const k of [...rows].sort((a,b)=>DESKCOLS[0].v(a)<DESKCOLS[0].v(b)?-1:1)){const key=k.ext&&k.ext.length===3?k.ext.slice(0,2):"อื่น";(g.get(key)||g.set(key,[]).get(key)).push(k)}
+    body='<div class="nxph-sheet">'+[...g].map(([key,list])=>'<section class="nxph-blk"><h3>'+(key==="อื่น"?"เบอร์อื่น":key+"0–"+key+"9")+'<small>'+list.length+' เบอร์</small></h3><div class="nxph-exts">'+list.map(k=>
+     '<a href="#" class="nxph-ext'+(k.src==="standalone"?" float":"")+'" data-x="'+(k.src==="asset"?"asset":"editfloat")+'" title="'+(k.src==="asset"?"เปิดหน้าอุปกรณ์ "+esc(k.code):"แก้ไขเบอร์ลอย")+'"><b>'+esc(k.ext||k.n)+(k.dupe?'<span class="nxph-tag">ซ้ำ</span>':"")+'</b>'+
+     (k.src==="standalone"?'<span>'+esc(k.name)+'</span>':k.dept?'<span>'+esc(k.dept)+'</span>':'<span class="nil">ยังไม่ระบุแผนก</span>')+
+     '<small>'+(k.pre?"สายนอก "+esc(k.pre)+" ต่อ "+esc(k.ext):k.src==="asset"?esc(k.code)+" · "+esc(k.name):(k.dept?esc(k.dept)+" · ":"")+"เบอร์ลอย")+'</small></a>').join("")+'</div></section>').join("")+'</div>'}
+  return strip(cells,o.f,"data-f")+'<div class="nxph-box nx-still"><div class="nxph-bh"><h2>'+(o.view==="sheet"?"แผ่นเบอร์ภายใน":"ตารางเบอร์โต๊ะ")+'<span>'+rows.length+' เบอร์</span></h2><div class="nxph-tools">'+
+   '<div class="nx-seg" role="group" aria-label="มุมมอง"><button type="button" data-view="sheet" aria-pressed="'+(o.view==="sheet")+'">แผ่นเบอร์</button><button type="button" data-view="table" aria-pressed="'+(o.view==="table")+'">ตาราง</button></div>'+
+   (o.view==="table"?sortSel(DESKCOLS,o)+colMenu(DESKCOLS,o):"")+'</div></div>'+body+'</div>'}
+function render(){
+  const ns=S.filter(simHit).length,nk=K.filter(deskHit).length,q=st.q.trim();
+  $("reg").innerHTML='<button type="button" data-tab="sim" aria-pressed="'+(st.tab==="sim")+'">ซิม <b>'+(q?ns+" / ":"")+S.length+'</b></button><button type="button" data-tab="desk" aria-pressed="'+(st.tab==="desk")+'">เบอร์โต๊ะ <b>'+(q?nk+" / ":"")+K.length+'</b></button>';
+  $("add").innerHTML=PLUS+(st.tab==="sim"?"เพิ่มซิม":"เพิ่มเบอร์ลอย");
+  $("pane").innerHTML=st.tab==="sim"?simPane():deskPane()}
+
+function drawer(n){const s=S.find(x=>x.n===n);if(!s)return;const row=(l,v)=>'<div><dt>'+l+'</dt><dd'+(v?"":' class="nil"')+'>'+(v||"ยังไม่ระบุ")+'</dd></div>';
+  $("ov").innerHTML='<div class="nxph-ov" data-close></div><aside class="nxph-dr" role="dialog" aria-modal="true" aria-label="รายละเอียดซิม '+esc(fmtNo(s.n))+'"><div class="nxph-drh"><div><b>'+esc(fmtNo(s.n))+'</b><span class="nxph-st '+ST[s.st][1]+'">'+ST[s.st][0]+'</span></div><button type="button" class="nxph-x" data-close aria-label="ปิด">✕</button></div><dl class="nxph-dl">'+
+   row("อุปกรณ์ที่ผูกอยู่",s.code?'<a href="#" data-x="asset">'+esc(s.code)+(s.dev?" · "+esc(s.dev):"")+'</a>':"เบอร์ลอย (ไม่ผูกอุปกรณ์)")+row("ผู้ถือครอง",esc(s.holder))+row("ประเภทซิม",esc(s.type))+row("ผู้ให้บริการ",esc(s.carrier))+
+   row("แพ็กเกจ",esc(s.pkg))+row("ราคา / รอบบิล",s.price!=null?baht(s.price):"")+row("วันหมดอายุ",s.exp?fmtDate(s.exp)+" · "+(days(s.exp)<0?"เลยมาแล้ว "+(-days(s.exp))+" วัน":"อีก "+days(s.exp)+" วัน"):"")+
+   row("เจ้าของซิม",s.co?"บริษัท":"ส่วนตัว")+(s.imei?row("IMEI",s.imei):"")+(s.notes?row("หมายเหตุ",esc(s.notes)):"")+
+   '</dl><div class="nxph-drf"><button type="button" class="nxph-btn" data-x="editsim">แก้ไข</button><button type="button" class="nxph-btn danger" data-x="del">ลบซิม</button></div></aside>';
+  $("ov").querySelector(".nxph-x").focus()}
+function dialog(kind){const sim=kind==="sim";
+  $("ov").innerHTML='<div class="nxph-ov" data-close></div><form class="nxph-dlg" role="dialog" aria-modal="true" aria-label="'+(sim?"เพิ่มซิม":"เพิ่มเบอร์ลอย")+'"><h2>'+(sim?"เพิ่มซิม":"เพิ่มเบอร์ลอย (ไม่ผูกอุปกรณ์)")+'</h2>'+(sim?
+   '<fieldset><legend>เบอร์และเครือข่าย</legend><label><span>เบอร์ซิม <i>*</i></span><input placeholder="เช่น 081-234-5678" inputmode="tel"></label><label>ผู้ให้บริการ<input placeholder="AIS, dtac, True, NT หรือพิมพ์เอง"></label><label>ประเภทซิม<select><option>ไม่ระบุ</option><option>เติมเงิน</option><option>รายเดือน</option><option>รายปี</option></select></label><label>สถานะ<select><option>ใช้งานอยู่</option><option>สำรอง</option><option>ปิดใช้งาน</option><option>สูญหาย</option></select></label></fieldset>'+
+   '<fieldset><legend>แพ็กเกจและค่าบริการ</legend><label class="w">โปรโมชั่น / แพ็กเกจ<input placeholder="เช่น เน็ตไม่อั้น 300 บาท"></label><label>ราคาต่อรอบบิล (บาท)<input inputmode="decimal" placeholder="0.00"></label><label>รอบบิล<select><option>ไม่ระบุ</option><option>รายเดือน</option><option>รายปี</option></select></label><label>วันหมดอายุ / ต่ออายุ<input placeholder="เลือกวันที่"></label><label>เจ้าของซิม<select><option>บริษัท</option><option>ส่วนตัว</option></select></label></fieldset>'+
+   '<fieldset><legend>ใครใช้ อยู่ในเครื่องไหน</legend><label class="w">ผู้ถือครอง<input placeholder="ค้นหาจากรายชื่อพนักงาน"></label><label class="w">ผูกกับอุปกรณ์<select><option>ไม่ผูกอุปกรณ์ (เบอร์ลอย)</option><option>9036 · Xiaomi Redmi Note 15 (4G) — เทคโนโลยีสารสนเทศ</option></select><small>เฉพาะมือถือ แท็บเล็ต และอุปกรณ์เครือข่ายที่ยังไม่มีซิม</small></label><label>IMEI<input></label><label>หมายเหตุ<input></label></fieldset>'
+   :'<fieldset><legend>เบอร์</legend><label><span>เบอร์ <i>*</i></span><input placeholder="เช่น 02-123-4567 ต่อ 101"></label><label>ประเภท<select><option>โทรตั้งโต๊ะ</option><option>อื่นๆ</option></select></label><label class="w"><span>ชื่อ / คำอธิบายเบอร์ <i>*</i></span><input placeholder="เช่น เบอร์กลางแผนกต้อนรับ"></label><label>แผนก<select><option>ไม่ระบุแผนก</option></select></label><label>สาขา<select><option>ไม่ระบุสาขา</option></select></label><label class="w">หมายเหตุ<input></label></fieldset>')+
+   '<div class="nxph-dlgf"><button type="button" class="nxph-btn" data-close>ยกเลิก</button><button type="button" class="nxph-btn solid" data-x="save">'+(sim?"เพิ่มซิม":"เพิ่มเบอร์")+'</button></div></form>';
+  $("ov").querySelector("input").focus()}
+const closeOv=()=>{$("ov").innerHTML=""};
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+const MSG={asset:"ในระบบจริง: เปิดหน้าอุปกรณ์ /assets/item/…",editsim:"ในระบบจริง: เปิดฟอร์มแก้ไขซิมชุดเดียวกับ \"เพิ่มซิม\"",editfloat:"ในระบบจริง: เปิดฟอร์มแก้ไขเบอร์ลอย",del:"ในระบบจริง: ถามยืนยันก่อนลบ",save:"ในระบบจริง: บันทึกแล้วปิดหน้าต่าง"};
+
+document.addEventListener("click",e=>{const t=e.target.closest("[data-tab],[data-f],[data-own],[data-noh],[data-sort],[data-pg],[data-view],[data-sim],[data-x],[data-close]");
+  if(!e.target.closest(".nxph-cols")){for(const o of [st.sim,st.desk])if(o.colsOpen){o.colsOpen=false;const d=document.querySelector(".nxph-cols[open]");if(d)d.open=false}}
+  if(!t)return;const o=st[st.tab],d=t.dataset;
+  if(t.tagName==="A")e.preventDefault();
+  if("close" in d)return closeOv();
+  if(d.sim)return drawer(d.sim);
+  if(d.x){if(d.x==="clear"){st.q="";$("q").value="";Object.assign(st.sim,{f:"all",own:null,noHolder:false,page:0});Object.assign(st.desk,{f:"all",page:0});return render()}
+    if(d.x==="save"||d.x==="editsim"||d.x==="del")closeOv();return toast(MSG[d.x])}
+  if(d.tab)st.tab=d.tab;
+  else if(d.f){o.f=o.f===d.f?"all":d.f;o.page=0}
+  else if(d.own){o.own=o.own===d.own?null:d.own;o.page=0}
+  else if("noh" in d){o.noHolder=!o.noHolder;o.page=0}
+  else if(d.sort){if(o.sort===d.sort)o.dir=-o.dir;else{o.sort=d.sort;o.dir=1}}
+  else if(d.pg)o.page+=Number(d.pg);
+  else if(d.view)o.view=d.view;
+  render()});
+document.addEventListener("change",e=>{const o=st[st.tab],t=e.target;
+  if(t.dataset.col){t.checked?o.cols.add(t.dataset.col):o.cols.delete(t.dataset.col);o.colsOpen=true;render()}
+  else if("sortsel" in t.dataset){const [k,d]=t.value.split("|");o.sort=k;o.dir=Number(d);render()}});
+document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("nxph-cols"))st[st.tab].colsOpen=e.target.open},true);
+$("q").addEventListener("input",e=>{st.q=e.target.value;st.sim.page=st.desk.page=0;render()});
+$("add").addEventListener("click",()=>dialog(st.tab==="sim"?"sim":"float"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeOv();else if(e.key==="/"&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$("q").focus()}});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+function setDemo(v){demo=v;$("d-demo").setAttribute("aria-pressed",String(v));$("d-real").setAttribute("aria-pressed",String(!v));load();render()}
+$("d-demo").onclick=()=>setDemo(true);$("d-real").onclick=()=>setDemo(false);
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+load();render();
+</script>
