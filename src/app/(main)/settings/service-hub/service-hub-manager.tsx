@@ -88,7 +88,7 @@ export function ServiceHubManager({ initial }: { initial: Row[] }) {
                     <span>{desc}</span>
                   </div>
                   {own && (
-                    <div>
+                    <div className="full">
                       <button type="button" className="nxr-btn" disabled={busy} onClick={() => update(r.key, { hubTitle: "", hubDesc: "" })}>
                         <Undo2 aria-hidden="true" />ใช้ค่าเริ่มต้น
                       </button>

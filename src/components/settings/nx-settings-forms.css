@@ -116,7 +116,7 @@
 .nxcfg-acch > span { grid-row: 1 / span 2; grid-column: 4; }
 .nasx .nxcfg-acch:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 12px; }
 .nxcfg-accb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 14px 24px; align-items: start; padding: 4px 0 20px 30px; }
-.nxcfg-accb > div:last-child { grid-column: 1 / -1; }
+.nxcfg-accb > .full { grid-column: 1 / -1; }
 .nxcfg-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
 .nasx .nxcfg .nxr-btn:disabled { opacity: .45; cursor: not-allowed; }
 .nasx .nxcfg-chip button:disabled { opacity: .35; cursor: not-allowed; }
