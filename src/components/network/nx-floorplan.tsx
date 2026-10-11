@@ -1,0 +1,425 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { Search, X } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "./nx-floorplan.css";
+import { addPlacement, movePlacement, removePlacement, renameRoom, updateRoom } from "@/lib/actions/floorplan";
+import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
+import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
+import type { BuildingDTO, PlaceAsset, PlacementDTO } from "@/app/(main)/network/floorplan/page";
+import { PIN_CATEGORIES, campusPositions, coverage, duplicateAssetIds, registryFloor } from "@/lib/floorplan/floor-view.pure";
+import { PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type ScenePin, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+import { FloorStage, type FloorStageHandle } from "./floor-stage";
+import { NxFloorEditor } from "./nx-floor-editor";
+
+/**
+ * แผนผังอาคาร 3 มิติ /network/floorplan — แบบ B "ตึกโปร่งแสง" (docs/mockups/floorplan-nx-minimal-b.html)
+ * เส้นทาง แคมปัส › อาคาร › ชั้น · แถบความครอบคลุม (กดกรองทั้งฉากและรายการ) · เวที three.js (floor-stage.tsx) · รายการอุปกรณ์ บนผัง / ยังไม่ปัก
+ * ตรรกะนับและจับคู่อยู่ที่ src/lib/floorplan/floor-view.pure.ts · โหมดแก้ไขผัง (กระดาน 2 มิติ) อยู่ที่ nx-floor-editor.tsx
+ * จำอาคาร/ชั้นไว้ใน URL (?building=<Site.id|topology>&floor=<เลขชั้น>) ด้วย history.replaceState — ข้อมูลทุกอาคารมากับ props แล้ว ไม่ต้องโหลดหน้าใหม่
+ */
+const KEY: Record<string, SceneCat> = { "11": "ap", "13": "sw", "12": "cam", "10": "acc", "06": "tel" };
+const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "ap", cctv: "cam", control: "ctl", meeting: "tel" };
+const PER_PAGE = 7;
+type Pin = PlacementDTO & { b: number; f: number };
+const styleOf = (code: string) => CAT[code] ?? FALLBACK;
+const assetName = (a: PlaceAsset) => nameOf({ id: 0, assetId: a.id, x: 0, y: 0, label: null, asset: a });
+const statusTone = (s: string) => (s === "active" ? "" : s === "spare" || s === "repair" ? "warn" : "crit");
+const line2 = (a: PlaceAsset, preferLocation = false) =>
+  [assetName(a) === a.assetId ? styleOf(a.categoryCode).label : a.assetId, (preferLocation && a.location) || subOf(a) || [a.brand, a.itemType].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+const shortFloor = (name: string) => name.split(" · ")[0];
+const shortBuilding = (b: BuildingDTO) => (b.code === "HOSPITAL" ? "รพ." : b.code);
+
+function Glyph({ code }: { code: string }) {
+  const s = styleOf(code), Icon = s.Icon;
+  return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
+}
+
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit }: { buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+  const [buildings, setBuildings] = useState(propBuildings);
+  useEffect(() => setBuildings(propBuildings), [propBuildings]);
+
+  const [at, setAt] = useState<{ b: number | null; f: number | null }>(() => {
+    const bp = searchParams.get("building"), b = bp ? propBuildings.findIndex((x) => String(x.siteId) === bp) : -1;
+    if (b < 0) return { b: null, f: null };
+    const fp = searchParams.get("floor"), f = fp ? propBuildings[b].floors.findIndex((x) => String(x.floorNo) === fp) : -1;
+    return { b, f: f < 0 ? null : f };
+  });
+  const [stacked, setStacked] = useState(false);
+  const [top, setTop] = useState(false);
+  const [labels, setLabels] = useState(true);
+  const [spin, setSpin] = useState(true);
+  const [sel, setSel] = useState<number | null>(null);
+  const [layer, setLayer] = useState<string | null>(null);
+  const [dupOnly, setDupOnly] = useState(false);
+  const [tab, setTab] = useState<"on" | "off">("on");
+  const [arm, setArm] = useState<number | null>(null);
+  const [rename, setRename] = useState(false);
+  const [renaming, setRenaming] = useState<{ index: number; value: string } | null>(null);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null), stageRef = useRef<FloorStageHandle>(null), stageBox = useRef<HTMLElement>(null), sideBox = useRef<HTMLElement>(null);
+  const tempId = useRef(-1);
+
+  const b = at.b !== null && buildings[at.b] ? at.b : null, f = b !== null && at.f !== null && buildings[b].floors[at.f] ? at.f : null;
+  const level = b === null ? "campus" : f === null ? "building" : "floor";
+  const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
+
+  function go(nb: number | null, nf: number | null) {
+    setAt({ b: nb, f: nf }); setSel(null); setArm(null); setRename(false); setRenaming(null); setPage(1);
+    const params = new URLSearchParams(window.location.search);
+    params.set("building", nb === null ? "topology" : String(buildings[nb].siteId));
+    if (nb !== null && nf !== null) params.set("floor", String(buildings[nb].floors[nf].floorNo)); else params.delete("floor");
+    window.history.replaceState(null, "", `?${params.toString()}`);
+  }
+
+  useEffect(() => {
+    const el = rootRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 620));
+    ro.observe(el); return () => ro.disconnect();
+  }, [editing]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".nxfp-acts")) setMenuOpen(false); };
+    document.addEventListener("click", close); return () => document.removeEventListener("click", close);
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!arm && !rename) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setArm(null); setRename(false); setRenaming(null); } };
+    document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
+  }, [arm, rename]);
+
+  const pins = useMemo<Pin[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.placements.map((p) => ({ ...p, b: bi, f: fi })))), [buildings]);
+  const placedIds = useMemo(() => new Set(pins.map((p) => p.assetId)), [pins]);
+  const dups = useMemo(() => duplicateAssetIds(pins), [pins]);
+  const cov = useMemo(() => coverage(pickable, placedIds), [pickable, placedIds]);
+  const sceneBuildings = useMemo<SceneBuilding[]>(() => {
+    const pos = campusPositions(buildings.map((x) => x.code)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
+    return buildings.map((bd, bi) => ({
+      pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
+      floors: bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room", accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null }))),
+    }));
+  }, [buildings]);
+  const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
+  const sceneView: SceneView = { b, f, stacked, top, spin, armed: arm !== null && level === "floor", canMove: canEdit && !rename };
+
+  const patchFloor = (floorId: number, fn: (ps: PlacementDTO[]) => PlacementDTO[]) =>
+    setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, placements: fn(fl.placements) } : fl)) })));
+  const floorIdOfPin = (pid: number) => { const p = pins.find((x) => x.id === pid); return p ? buildings[p.b].floors[p.f].id : null; };
+
+  function place(x: number, y: number) {
+    const asset = pickable.find((a) => a.id === arm);
+    if (!asset || !floor) return;
+    const id = tempId.current--, floorId = floor.id;
+    patchFloor(floorId, (ps) => [...ps, { id, assetId: asset.id, x, y, label: null, asset }]);
+    setArm(null); setSel(id); setTab("on"); setPage(1);
+    startTransition(async () => {
+      const res = await addPlacement(floorId, asset.id, x, y);
+      if (res.success) { toast.success(`ปักหมุด ${assetName(asset)} แล้ว`); if (res.id) setSel((s) => (s === id ? res.id! : s)); router.refresh(); }
+      else { patchFloor(floorId, (ps) => ps.filter((p) => p.id !== id)); setSel(null); toast.error(res.error ?? "ปักหมุดไม่สำเร็จ"); }
+    });
+  }
+  function move(pid: number, x: number, y: number) {
+    const floorId = floorIdOfPin(pid); if (floorId === null || pid < 0) return;
+    patchFloor(floorId, (ps) => ps.map((p) => (p.id === pid ? { ...p, x, y } : p)));
+    startTransition(async () => {
+      const res = await movePlacement(pid, x, y);
+      if (res.success) toast.success("ย้ายหมุดแล้ว"); else toast.error(res.error ?? "ย้ายหมุดไม่สำเร็จ");
+      router.refresh();
+    });
+  }
+  function unpin(pid: number) {
+    const floorId = floorIdOfPin(pid); if (floorId === null) return;
+    patchFloor(floorId, (ps) => ps.filter((p) => p.id !== pid)); setSel(null);
+    startTransition(async () => {
+      const res = await removePlacement(pid);
+      if (res.success) toast.success("เอาหมุดออกแล้ว"); else toast.error(res.error ?? "เอาหมุดออกไม่สำเร็จ");
+      router.refresh();
+    });
+  }
+  function saveRoomName() {
+    if (!renaming || !floor) return;
+    const { index, value } = renaming, room = floor.rooms[index], label = value.trim();
+    setRenaming(null);
+    if (!room || !label || label === room.label) return;
+    const floorId = floor.id;
+    setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, rooms: fl.rooms.map((r, i) => (i === index ? { ...r, label } : r)) } : fl)) })));
+    startTransition(async () => {
+      // ห้องที่วาดเอง (มี roomId) แก้ที่ FloorRoom · ผังเดิมของอาคาร 115 เก็บเป็นชื่อทับตามลำดับห้อง
+      const res = room.roomId ? await updateRoom(room.roomId, { label }) : await renameRoom(floorId, index, label);
+      if (res.success) toast.success("บันทึกชื่อห้องแล้ว"); else toast.error(res.error ?? "แก้ชื่อห้องไม่สำเร็จ");
+      router.refresh();
+    });
+  }
+
+  const here = (a: PlaceAsset) => { const r = registryFloor(a.location, buildings); return !!r && b !== null && r.b === b && (f === null || r.f === f); };
+  const q = query.trim().toLowerCase();
+  const match = (a: PlaceAsset) => (!layer || a.categoryCode === layer) && (!q || [a.assetId, a.deviceName, a.brand, a.ip, a.phone, a.netLabel, a.location, a.itemType].some((v) => (v ?? "").toLowerCase().includes(q)));
+  const scopePins = pins.filter((p) => (b === null || p.b === b) && (f === null || p.f === f));
+  const onRows = (q || dupOnly ? pins : scopePins).filter((p) => match(p.asset) && (!dupOnly || dups.has(p.assetId)));
+  const offRows = pickable.filter((a) => !placedIds.has(a.id) && match(a)).map((a) => ({ a, here: here(a) })).sort((x, y) => Number(y.here) - Number(x.here));
+  const total = tab === "on" ? onRows.length : offRows.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
+  const selPin = sel !== null ? pins.find((p) => p.id === sel) ?? null : null;
+  const armed = arm !== null ? pickable.find((a) => a.id === arm) ?? null : null;
+  const scrollTo = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+  function pickOff(a: PlaceAsset) {
+    if (!canEdit) return;
+    if (unsupported) { toast.error("เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ จึงปักหมุดจากหน้านี้ไม่ได้"); return; }
+    const r = registryFloor(a.location, buildings);
+    if (level === "floor") { setTop(true); setArm(arm === a.id ? null : a.id); setRename(false); scrollTo(stageBox.current); }
+    else if (r && r.f >= 0) { go(r.b, r.f); setTop(true); setArm(a.id); scrollTo(stageBox.current); }
+    else toast.message("เลือกชั้นที่จะปักหมุดก่อน");
+  }
+
+  if (editing) return <NxFloorEditor buildings={propBuildings} initialSiteId={building?.siteId} initialFloorId={floor?.id} onClose={() => setEditing(false)} />;
+
+  const crumbs: { label: string; go: () => void }[] = [{ label: "แคมปัส", go: () => go(null, null) }];
+  if (building) crumbs.push({ label: building.name, go: () => go(b, null) });
+  if (floor) crumbs.push({ label: floor.name, go: () => {} });
+  const scopeLabel = q ? "ผลค้นหาทั้งแคมปัส" : dupOnly ? "หมุดซ้ำทั้งแคมปัส" : level === "campus" ? "ทั้งแคมปัส" : level === "building" ? building!.name : shortFloor(floor!.name);
+  const emptyBuilding = buildings.some((x) => x.floors.length === 0);
+
+  return (
+    <div className={`nxfp nxfb nx-enter${level === "campus" && !unsupported && !emptyBuilding ? " at-campus" : ""}`} ref={rootRef}>
+      <div className="nxfp-head">
+        <nav className="nxfp-path" aria-label="ตำแหน่งที่กำลังดู">
+          {crumbs.map((c, i) => (
+            <span key={i} className="contents">
+              {i > 0 && <i aria-hidden="true">›</i>}
+              <button className="nxfp-crumb" aria-current={i === crumbs.length - 1 ? "page" : undefined} onClick={c.go}>{c.label}</button>
+            </span>
+          ))}
+        </nav>
+        {canEdit && (
+          <div className="nxfp-acts">
+            <button className="nx-chip" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>⋯ เพิ่มเติม</button>
+            <button className="nxfp-btn" onClick={() => { setTab("off"); setPage(1); scrollTo(sideBox.current); toast.message(level === "floor" ? "เลือกอุปกรณ์จากรายการ แล้วกดบนพื้นชั้น" : "เลือกอุปกรณ์ — ถ้าทะเบียนระบุชั้นไว้ ระบบพาไปชั้นนั้นให้"); }}>ปักหมุดอุปกรณ์</button>
+            {menuOpen && (
+              <div className="nxfp-pop" role="menu">
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setEditing(true); }}>แก้ไขผัง / วาดผังเอง</button>
+                {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setRename(true); setLabels(true); setTop(true); setArm(null); }}>แก้ชื่อห้องในชั้นนี้</button>}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="nxfp-cov" style={{ "--n": PIN_CATEGORIES.length + (dups.size ? 1 : 0) } as React.CSSProperties}>
+        <div className="nxfp-covh">
+          <span className="l">ปักหมุดบนผังแล้ว</span>
+          <span className="v">{cov.placed}<small>จาก {cov.total} เครื่อง</small></span>
+          <div className="nxfp-meter" role="img" aria-label={`ปักหมุดแล้ว ${cov.placed} จาก ${cov.total} เครื่อง`}><i style={{ width: `${cov.total ? (cov.placed / cov.total) * 100 : 0}%` }} /></div>
+        </div>
+        {cov.rows.map((r) => (
+          <button key={r.code} aria-pressed={layer === r.code} title={`กดเพื่อดูเฉพาะ ${styleOf(r.code).label}`} onClick={() => { setLayer(layer === r.code ? null : r.code); setPage(1); }}>
+            <span className="l"><Glyph code={r.code} /><span className="nxfp-el">{styleOf(r.code).label}</span></span>
+            <span className="v">{r.placed}<small> / {r.total}</small></span>
+          </button>
+        ))}
+        {dups.size > 0 && (
+          <button className="warn" aria-pressed={dupOnly} title="อุปกรณ์เดียวกันถูกปักมากกว่าหนึ่งจุด" onClick={() => { setDupOnly(!dupOnly); setTab("on"); setPage(1); }}>
+            <span className="l"><span className="nxfp-el">หมุดซ้ำ ต้องตรวจ</span></span>
+            <span className="v">{dups.size}<small> เครื่อง</small></span>
+          </button>
+        )}
+      </div>
+
+      <div className="nxfp-lay">
+        <div className="nxfp-pick">
+          <label>อาคาร
+            <select value={b ?? ""} onChange={(e) => go(e.target.value === "" ? null : Number(e.target.value), null)}>
+              <option value="">ทั้งแคมปัส</option>
+              {buildings.map((x, i) => <option key={x.siteId} value={i}>{x.name}{x.floors.length ? "" : " (ยังไม่มีชั้น)"}</option>)}
+            </select>
+          </label>
+          {building && (
+            <label>ชั้น
+              <select value={f ?? ""} onChange={(e) => go(b, e.target.value === "" ? null : Number(e.target.value))}>
+                <option value="">ทั้งอาคาร</option>
+                {building.floors.map((x, i) => <option key={x.id} value={i}>{x.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+
+        <section className="nxfp-stage" aria-label="ผังอาคาร 3 มิติ" ref={stageBox}>
+          <div className="nxfp-tb">
+            <div>
+              {level === "campus" && <span className="ttl">ทั้งแคมปัส · {buildings.length} อาคาร · กดอาคารเพื่อเข้าไปดู</span>}
+              {level === "building" && (
+                <div className="nx-seg" role="group" aria-label="การจัดชั้น">
+                  <button aria-pressed={!stacked} onClick={() => setStacked(false)}>กางชั้น</button>
+                  <button aria-pressed={stacked} onClick={() => setStacked(true)}>ซ้อนชั้น</button>
+                </div>
+              )}
+              {level === "floor" && (
+                <div className="nx-seg" role="group" aria-label="มุมมอง">
+                  <button aria-pressed={!top} onClick={() => setTop(false)}>มุมเอียง</button>
+                  <button aria-pressed={top} onClick={() => setTop(true)}>มองจากบน</button>
+                </div>
+              )}
+            </div>
+            <div className="nxfp-tools">
+              <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
+              <button className="nxfp-ic txt" aria-pressed={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ</button>
+              <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
+              <button className="nxfp-ic" aria-label="ซูมเข้า" onClick={() => stageRef.current?.zoomBy(1.3)}>+</button>
+              <button className="nxfp-ic txt" onClick={() => stageRef.current?.resetView()}>รีเซ็ตมุมมอง</button>
+              <select aria-label="คุณภาพภาพ 3 มิติ" defaultValue="2" onChange={(e) => stageRef.current?.setQuality(Number(e.target.value))}>
+                <option value="2">คุณภาพ: สูง</option><option value="1.25">คุณภาพ: สมดุล</option><option value="0.75">คุณภาพ: ประหยัด</option>
+              </select>
+            </div>
+          </div>
+          {armed && level === "floor" && (
+            <div className="nxfp-note"><span>กดบนพื้นชั้นตรงจุดที่ติดตั้ง <b>{assetName(armed)}</b> ({armed.assetId})</span><button className="nx-chip" onClick={() => setArm(null)}>ยกเลิก</button></div>
+          )}
+          {rename && level === "floor" && (
+            <div className="nxfp-note"><span>กดชื่อห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button className="nx-chip" onClick={() => { setRename(false); setRenaming(null); }}>เสร็จ</button></div>
+          )}
+          {building && building.floors.length === 0 && (
+            <div className="nxfp-note"><span>{building.name} ยังไม่มีชั้นในระบบ</span>{canEdit && <button className="nx-chip" onClick={() => setEditing(true)}>เพิ่มชั้นและวาดผัง</button>}</div>
+          )}
+          {floor && floor.rooms.length === 0 && !armed && (
+            <div className="nxfp-note"><span>ชั้นนี้ยังไม่มีผังห้อง — ปักหมุดได้เลย หรือวาดห้องก่อน</span>{canEdit && <button className="nx-chip" onClick={() => setEditing(true)}>วาดผังชั้นนี้</button>}</div>
+          )}
+          {unsupported ? (
+            <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
+          ) : (
+            <FloorStage ref={stageRef} buildings={sceneBuildings} pins={scenePins} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+              events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: place, onMove: move }} onUnsupported={() => setUnsupported(true)}
+              extra={<>
+                {building && building.floors.length > 0 && (
+                  <div className="nxfb-lift" role="group" aria-label="เลือกชั้น">
+                    <button className="all" aria-current={f === null} aria-label="ดูทั้งอาคาร" onClick={() => go(b, null)}>ตึก</button>
+                    {building.floors.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => (
+                      <button key={x.id} aria-current={f === i} aria-label={`${x.name} — ${x.placements.length} หมุด`} title={`${x.name} · ${x.placements.length} หมุด`} onClick={() => go(b, i)}>
+                        {x.floorNo}{x.placements.length > 0 && <i aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="nxfb-hint">ลากเพื่อหมุน · เลื่อนล้อเพื่อซูม · เส้นสายและจุดวิ่งเป็นภาพประกอบ</p>
+              </>}>
+              {level === "campus" && <>
+                {buildings.map((x, i) => x.floors.length > 0 && (
+                  <button key={x.siteId} className="nxfb-tag" data-at={`${i}|${x.floors.length - 1}|0|3.2|0`} data-an="-50%, -100%" onClick={() => go(i, null)}>
+                    {x.code === "HOSPITAL" ? "โรงพยาบาล" : x.name}<small>{x.floors.length} ชั้น · {x.floors.reduce((n, fl) => n + fl.placements.length, 0)} หมุด</small>
+                  </button>
+                ))}
+                {labels && <span className="nxfb-flab" data-at="hub" data-an="-50%, 0%">แกนกลาง · ห้อง Server</span>}
+                {labels && !narrow && <span className="nxfb-flab" data-at="isp" data-an="-50%, -130%">ออกอินเทอร์เน็ต</span>}
+              </>}
+              {level === "building" && labels && building!.floors.map((x, i) => (
+                <span key={x.id} className="nxfb-flab" data-at={`${b}|${i}|13|0|-7.5`} data-an="0%, -50%">{shortFloor(x.name)} · {x.placements.length} หมุด</span>
+              ))}
+              {level === "floor" && (labels || rename) && floor!.rooms.map((r, i) => {
+                if (narrow && !r.accent && !rename) return null;
+                const flat = r.kind === "label" || r.kind === "open" || r.kind === "void";
+                const [x, z] = toLocal((r.x + r.w / 2) / BUILDING.w, (r.y + r.h / 2) / BUILDING.h), at3 = `${b}|${f}|${x}|${flat ? 0.1 : WALL_H}|${z}`;
+                if (renaming?.index === i) return (
+                  <input key={`r${i}`} className="nxfb-rl" data-at={at3} aria-label="ชื่อห้อง" autoFocus value={renaming.value} onChange={(e) => setRenaming({ index: i, value: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === "Enter") saveRoomName(); if (e.key === "Escape") { e.stopPropagation(); setRenaming(null); } }} onBlur={saveRoomName} />
+                );
+                if (rename && r.kind !== "label") return <button key={`r${i}`} className="nxfb-rl ren" data-at={at3} onClick={() => setRenaming({ index: i, value: r.label })}>{r.label}</button>;
+                return <span key={`r${i}`} className={`nxfb-rl${r.accent ? ` acc k-${ACCENT_KEY[r.accent] ?? "sw"}` : ""}`} data-at={at3}>{r.label}{r.assetCount ? ` · ${r.assetCount} เครื่อง` : ""}</span>;
+              })}
+              {level === "floor" && floor!.placements.map((p) => {
+                const [x, z] = toLocal(p.x, p.y), dim = (layer && p.asset.categoryCode !== layer) || (dupOnly && !dups.has(p.assetId));
+                const Icon = styleOf(p.asset.categoryCode).Icon;
+                return (
+                  <button key={p.id} className={`nxfp-pin nxfb-pin k-${KEY[p.asset.categoryCode] ?? "sw"}${dim ? " dim" : ""}`} data-pid={p.id} data-at={`${b}|${f}|${x}|${PIN_H}|${z}`} aria-pressed={sel === p.id}
+                    aria-label={`${nameOf(p)} · ${styleOf(p.asset.categoryCode).label} · ${STATUS_TH[p.asset.status] ?? p.asset.status}`} onClick={() => { setSel(sel === p.id ? null : p.id); setArm(null); }}>
+                    <span className="d"><Icon /></span>{labels && !narrow && <span className="t">{nameOf(p)}</span>}
+                  </button>
+                );
+              })}
+            </FloorStage>
+          )}
+          <div className="nxfp-legend">{PIN_CATEGORIES.map((c) => <span key={c} className={`k-${KEY[c]}`}><i />{styleOf(c).label}</span>)}</div>
+        </section>
+
+        <aside className="nxfp-side" aria-label="อุปกรณ์" ref={sideBox}>
+          <div className="nxfp-find">
+            <Search aria-hidden="true" />
+            <input type="search" placeholder="หาอุปกรณ์: ชื่อ เลขทรัพย์สิน IP เบอร์โทร" aria-label="ค้นหาอุปกรณ์ทั้งแคมปัส" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+          </div>
+
+          {selPin && (() => {
+            const a = selPin.asset, rf = registryFloor(a.location, buildings), flags: string[] = [];
+            if (dups.has(a.id)) { const all = pins.filter((p) => p.assetId === a.id); flags.push(`เครื่องนี้ถูกปักไว้ ${all.length} จุด (${all.map((p) => `${buildings[p.b].name} ${shortFloor(buildings[p.b].floors[p.f].name)}`).join(" และ ")}) — ควรเหลือจุดเดียว`); }
+            if (rf && (rf.b !== selPin.b || (rf.f >= 0 && rf.f !== selPin.f))) flags.push(`ทะเบียนระบุที่ตั้ง "${a.location}" ไม่ตรงกับชั้นที่ปักหมุด`);
+            if (a.status === "retired" || a.status === "lost" || a.status === "transferred") flags.push(`เครื่องนี้สถานะ "${STATUS_TH[a.status] ?? a.status}" แต่ยังมีหมุดบนผัง`);
+            const kv: [string, string, boolean?][] = [["ประเภท", styleOf(a.categoryCode).label], ["ยี่ห้อ / รุ่น", [a.brand, a.itemType].filter(Boolean).join(" ") || "—"]];
+            if (a.categoryCode === "06") kv.push(["เบอร์โทร", a.phone || "—"]);
+            if (a.categoryCode === "10") kv.push(["ป้ายกำกับ", a.netLabel || "—"]);
+            kv.push(["IP Address", a.ip || "—", true], ["MAC", a.mac || "—", true], ["แผนก", a.dept || "—"], ["ปักหมุดที่", `${buildings[selPin.b].name} · ${shortFloor(buildings[selPin.b].floors[selPin.f].name)}`], ["ที่ตั้งตามทะเบียน", a.location || "—"]);
+            return (
+              <div className="nxfp-box"><div className="nxfp-det">
+                <div className="nxfp-dh"><Glyph code={a.categoryCode} /><div><b>{nameOf(selPin)}</b><span>{a.assetId}</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setSel(null)}><X size={18} /></button></div>
+                <span className={`nxfp-st ${statusTone(a.status)}`}>{STATUS_TH[a.status] ?? a.status}</span>
+                {flags.map((t) => <div key={t} className="nxfp-flag">{t}</div>)}
+                <dl className="nxfp-kv">{kv.map(([k, v, mono]) => <div key={k} className="contents"><dt>{k}</dt><dd className={mono ? "m" : undefined}>{v}</dd></div>)}</dl>
+                <div className="nxfp-row">
+                  <Link className="nx-chip" href={`/assets/item/${encodeURIComponent(a.assetId)}`}>เปิดหน้าอุปกรณ์</Link>
+                  <Link className="nx-chip" href={`/assets/labels?preselect=${encodeURIComponent(a.assetId)}`}>พิมพ์ป้าย</Link>
+                  {canEdit && <button className="nx-chip crit" onClick={() => unpin(selPin.id)}>เอาหมุดออก</button>}
+                </div>
+                {canEdit && !unsupported && <p className="nx-note">ย้ายตำแหน่ง: ลากหมุดบนฉาก</p>}
+              </div></div>
+            );
+          })()}
+
+          <div className="nxfp-box">
+            <div className="nxfp-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === "on"} onClick={() => { setTab("on"); setPage(1); setArm(null); }}>บนผัง {onRows.length}</button>
+              <button role="tab" aria-selected={tab === "off"} onClick={() => { setTab("off"); setPage(1); }}>ยังไม่ปัก {offRows.length}</button>
+            </div>
+            <div className="nxfp-grp">{tab === "on" ? scopeLabel : "ทั้งทะเบียน"}{layer ? ` · เฉพาะ ${styleOf(layer).label}` : ""}</div>
+            {total === 0 && (
+              <div className="nxfp-none">{tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
+            )}
+            {tab === "on" && onRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => (
+              <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setArm(null); scrollTo(stageBox.current); }}>
+                <Glyph code={p.asset.categoryCode} />
+                <span className="min-w-0"><b className="nxfp-el">{nameOf(p)}</b><span className="s nxfp-el">{line2(p.asset)}</span></span>
+                <span className="go">{level === "floor" && !q && !dupOnly ? "" : `${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
+              </button>
+            ))}
+            {tab === "off" && offRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map(({ a, here: hr }, i, part) => {
+              const rf = registryFloor(a.location, buildings), head = level !== "campus" && (i === 0 || part[i - 1].here !== hr);
+              return (
+                <div key={a.id} className="contents">
+                  {head && <div className="nxfp-grp">{hr ? `ทะเบียนระบุว่าอยู่${level === "floor" ? "ชั้นนี้" : "อาคารนี้"}` : "เครื่องอื่น"}</div>}
+                  <button className="nxfp-dev" aria-pressed={arm === a.id} onClick={() => pickOff(a)} disabled={!canEdit}>
+                    <Glyph code={a.categoryCode} />
+                    <span className="min-w-0"><b className="nxfp-el">{assetName(a)}</b><span className="s nxfp-el">{line2(a, true)}</span></span>
+                    <span className="go">{!canEdit ? "" : arm === a.id ? "กำลังวาง" : level === "floor" ? "วาง" : rf && rf.f >= 0 ? "ไปชั้นนั้น" : ""}</span>
+                  </button>
+                </div>
+              );
+            })}
+            {pages > 1 && (
+              <div className="nxfp-pager">
+                <button className="nx-chip" disabled={pg <= 1} onClick={() => setPage(pg - 1)}>ก่อนหน้า</button>
+                <span>หน้า {pg} / {pages}</span>
+                <button className="nx-chip" disabled={pg >= pages} onClick={() => setPage(pg + 1)}>ถัดไป</button>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

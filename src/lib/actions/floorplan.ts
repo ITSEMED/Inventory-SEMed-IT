@@ -20,17 +20,18 @@ export async function addPlacement(
   label?: string | null
 ): Promise<ActionResult> {
   try {
-    await requireCap("network:create");
+    const { email } = await requireCap("network:create");
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
 
-    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { id: true } });
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { id: true, name: true } });
     if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
-    const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { id: true } });
+    const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { id: true, assetId: true } });
     if (!asset) return { success: false, error: "ไม่พบอุปกรณ์" };
 
     const row = await prisma.devicePlacement.create({
       data: { floorPlanId, assetId, x: clamp01(x), y: clamp01(y), label: label?.trim() || null },
     });
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, entityRef: asset.assetId, action: "update", byEmail: email, summary: `ปักหมุด ${asset.assetId} บน ${floor.name}` });
     revalidatePath("/network/floorplan");
     return { success: true, id: row.id };
   } catch (e) {
@@ -41,9 +42,10 @@ export async function addPlacement(
 /** ย้ายตำแหน่งหมุด */
 export async function movePlacement(id: number, x: number, y: number): Promise<ActionResult> {
   try {
-    await requireCap("network:update");
+    const { email } = await requireCap("network:update");
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
-    await prisma.devicePlacement.update({ where: { id }, data: { x: clamp01(x), y: clamp01(y) } });
+    const row = await prisma.devicePlacement.update({ where: { id }, data: { x: clamp01(x), y: clamp01(y) }, select: { floorPlanId: true, asset: { select: { assetId: true } }, floorPlan: { select: { name: true } } } });
+    await logAudit({ entity: "floorplan", entityId: row.floorPlanId, entityRef: row.asset.assetId, action: "update", byEmail: email, summary: `ย้ายหมุด ${row.asset.assetId} บน ${row.floorPlan.name}` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {
@@ -54,7 +56,7 @@ export async function movePlacement(id: number, x: number, y: number): Promise<A
 /** แก้ชื่อห้องบนแปลน (เก็บเป็น override ตาม index) */
 export async function renameRoom(floorPlanId: number, roomIndex: number, label: string): Promise<ActionResult> {
   try {
-    await requireCap("network:update");
+    const { email } = await requireCap("network:update");
     const fp = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { labelOverrides: true } });
     if (!fp) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
     const ov: Record<string, string> = { ...((fp.labelOverrides as Record<string, string> | null) ?? {}) };
@@ -62,6 +64,7 @@ export async function renameRoom(floorPlanId: number, roomIndex: number, label: 
     if (label.trim()) ov[key] = label.trim();
     else delete ov[key];
     await prisma.floorPlan.update({ where: { id: floorPlanId }, data: { labelOverrides: ov } });
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, action: "update", byEmail: email, summary: label.trim() ? `แก้ชื่อห้องลำดับ ${roomIndex + 1} เป็น "${label.trim()}"` : `ล้างชื่อที่แก้ของห้องลำดับ ${roomIndex + 1}` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {
@@ -72,8 +75,9 @@ export async function renameRoom(floorPlanId: number, roomIndex: number, label: 
 /** ลบหมุด (ไม่ลบ asset) */
 export async function removePlacement(id: number): Promise<ActionResult> {
   try {
-    await requireCap("network:update");
-    await prisma.devicePlacement.delete({ where: { id } });
+    const { email } = await requireCap("network:update");
+    const row = await prisma.devicePlacement.delete({ where: { id }, select: { floorPlanId: true, asset: { select: { assetId: true } }, floorPlan: { select: { name: true } } } });
+    await logAudit({ entity: "floorplan", entityId: row.floorPlanId, entityRef: row.asset.assetId, action: "update", byEmail: email, summary: `เอาหมุด ${row.asset.assetId} ออกจาก ${row.floorPlan.name}` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

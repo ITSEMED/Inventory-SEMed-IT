@@ -1,4 +1,4 @@
-import type { FootPart } from "./scene-data";
+export type FootPart = { x: number; z: number; w: number; d: number };
 
 /** โมเดลตึกสำเร็จรูป — สร้าง footprint (กล่องหลายส่วน) จากกว้าง×ลึกของอาคาร */
 export type ShapeKey = "tower" | "block" | "long" | "L" | "U" | "T" | "house";

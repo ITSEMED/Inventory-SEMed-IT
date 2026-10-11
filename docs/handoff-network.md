@@ -10,7 +10,7 @@
 | `/network/ipam` IPAM | **ครบ** — แบบ B "สมุดวง" ตัวย่อ `nxip-` มีชั้นข้อมูลจาก Agent | `docs/handoff-ipam.md` |
 | `/network/nas` NAS | **ครบ** (ทำก่อนรอบนี้) | `docs/handoff-nx-layout.md` + ADR 0026 |
 | `/network/racks`, `/network/racks/[rackId]` Rack & Port Mapping | **ลงโค้ดแล้ว** — แบบ B "ห้องเซิร์ฟเวอร์" ตัวย่อ `nxrk-` คงวัสดุจริง · ตรวจและกดบันทึกจริงบน production แล้ว (ยกเว้นการลาก) | `docs/handoff-racks.md` |
-| `/network/floorplan` แผนผัง 3D อาคาร | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
+| `/network/floorplan` แผนผังอาคาร 3 มิติ | **ลงโค้ดแล้ว 2569-10-11** — แบบ B "ตึกโปร่งแสง" ตัวย่อ `nxfp-`/`nxfb-` ฉาก three.js ใหม่ตามโหมดสี (ฉากเดิมและ `ROOM_ALLOW` เลิกใช้แล้ว) | `docs/handoff-floorplan.md` |
 | `/network/phone-directory` ทะเบียนเบอร์โทรภายใน | **ยังธีมเดิม** — ยังไม่มี mockup | หัวข้อ "เริ่มตรงนี้" |
 
 ## สิ่งที่ทำรอบนี้

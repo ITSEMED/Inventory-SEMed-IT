@@ -1,0 +1,839 @@
+<title>ผังอาคาร แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "โต๊ะแปลน" — /network/floorplan · จัดหน้าแบบเครื่องมือผังอาคาร/สำรวจจุดติดตั้ง (site survey):
+   เส้นทาง แคมปัส › อาคาร › ชั้น · แถบความครอบคลุม (ปักหมุดแล้วกี่เครื่องจากทั้งหมด แยกชนิด กดกรองทั้งแปลนและรายการ)
+   ซ้าย: อาคารตัดขวาง (ชั้นบนอยู่บน) กดชั้นเพื่อเปิดแปลน · กลาง: เวที (ฉาก 3 มิติ / ซ้อนชั้น / แปลน) · ขวา: ค้นหา + อุปกรณ์บนผัง / ยังไม่ปัก + รายละเอียดหมุด
+   ฟังก์ชันเดิมอยู่ครบ: ฉาก WebGL (แคมปัส → อาคาร → ชั้น, คุณภาพภาพ, ป้ายชื่อ, ขนาดตัวอักษร) · ซ้อนชั้น/กางออก · แปลน 2 มิติ ซูม/เลื่อน · ไอโซเมตริก หมุน/หมุนอัตโนมัติ
+     · วางอุปกรณ์ ลากย้าย เอาหมุดออก · แก้ชื่อห้อง · พิมพ์ป้าย · จำอาคารใน URL · โหมดแก้ไขผัง (เพิ่มอาคาร/ชั้น วาด ย้าย ยืด ห้อง ชนิด สี เก็บอุปกรณ์ได้ รูปทรงอาคาร นำเข้าผังเดิม)
+   ของใหม่: ค้นหาอุปกรณ์ทั้งแคมปัสแล้วพาไปที่หมุด · รายการ "ยังไม่ปัก" พร้อมกลุ่ม "ทะเบียนระบุว่าอยู่ชั้นนี้" · ความครอบคลุมต่อชนิด · หมุดซ้ำ/ทะเบียนไม่ตรงผัง
+   ตัวย่อ class: nxfp- · สีชนิดอุปกรณ์ในโค้ดจริงมาจาก --rk-cat-* ของ .room-scope */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*
+ * ธีมดาร์กมินิมอล (nx) — ส่วนกลางที่ทุกหน้าในธีมนี้ใช้ร่วมกัน (ADR 0025 · DESIGN.md §15)
+ * .nasx = รากของธีม (ชื่อมาจากหน้าแรกที่ใช้คือ /network/nas — คงชื่อไว้ ไม่เปลี่ยน) · ทุก class ขึ้นต้น nx-
+ * ตามโหมดสว่าง/มืดของแอป (.dark บน html) · สีสดมีไว้บอกสถานะเท่านั้น
+ * ไฟล์นี้มีเฉพาะ token + ชิ้นส่วนพื้นฐาน — ของเฉพาะหน้าอยู่ในไฟล์ของหน้านั้น
+ *   (components/storage/nas-dark.css, components/dashboard/nx-dashboard.css) และต้อง import ไฟล์นี้ก่อนเสมอ
+ * กับดัก: reset ปุ่มต้องเป็น :where(button) (specificity ต่ำ) · SVG ห้ามใส่ var() ใน presentation attribute ให้ใช้ style
+ */
+.nasx, .nxs {
+  /* โทนสว่าง (ค่าเริ่มต้น) ตามโหมดสว่างของแอป · ตัวเครื่อง NAS ยังเป็นไทเทเนียมเข้มทั้งสองโหมดเพราะเป็นภาพของ "ของจริง" */
+  color-scheme: light;
+  --nx-w: 15 20 30; /* สีฐานของการวางทับ: ดำเย็นในโหมดสว่าง / ขาวในโหมดมืด */
+  --nx-bg: #f3f5f8;
+  --nx-surface: #ffffff;
+  --nx-line: rgb(var(--nx-w) / 0.12);
+  --nx-line-hi: rgb(var(--nx-w) / 0.24);
+  --nx-text: #0f1419;
+  --nx-soft: #394352;
+  --nx-muted: #566070;
+  --nx-ok: #096848;
+  --nx-warn: #914d00;
+  --nx-crit: #b32d2d;
+  --nx-info: #1d5fd0;
+  --nx-inv: #151a22;
+  --nx-inv-text: #ffffff;
+  --nx-num-a: #0b0f16;
+  --nx-num-b: #657083;
+  --nx-num-watch-a: #6b3a00;
+  --nx-num-low-a: #7f1d1d;
+  --nx-fill-a: #9aa5b5;
+  --nx-fill-b: #1b2330;
+  --nx-card-a: #ffffff;
+  --nx-card-b: #f7f9fc;
+  --nx-card-edge: rgb(var(--nx-w) / 0.9);
+  --nx-halo: rgba(60, 100, 170, 0.12);
+  /* สีบนตัวเครื่อง (ไม่เปลี่ยนตามโหมด) */
+  --nx-d-text: #f4f5f7;
+  --nx-d-muted: #8a8f99;
+  --nx-d-ok: #34d399;
+  --nx-d-warn: #ffb340;
+  --nx-d-crit: #ff5d55;
+  --nx-d-info: #9ec1ff;
+  --nx-tone: var(--nx-ok);
+  --nx-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* ชั้นความสูงของพื้นผิว (แสง/เงา) — โหมดสว่างใช้เงาจริง โหมดมืดใช้เส้นแสงด้านบน + เงาดำ */
+  --nx-sh-c: 15 20 30;
+  --nx-sh-1: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  --nx-sh-2: 0 2px 4px rgb(15 20 30 / 0.07), 0 18px 40px -16px rgb(15 20 30 / 0.28);
+  --nx-sh-pop: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38);
+  --nx-sh-btn: 0 1px 2px rgb(15 20 30 / 0.10);
+  --nx-spot: rgb(40 90 200 / 0.05);
+  --nx-spot-edge: rgb(40 90 200 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.9);
+}
+.nasx {
+  /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
+  position: relative;
+  color: var(--nx-text);
+  padding: 16px clamp(0px, 2vw, 24px) 32px;
+  line-height: 1.6;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
+  font-size: 15px;
+}
+.dark .nasx, .dark .nxs {
+  color-scheme: dark;
+  --nx-w: 255 255 255;
+  --nx-bg: #060709;
+  --nx-surface: #0e0f12;
+  --nx-text: #f4f5f7;
+  --nx-soft: #b9bec8;
+  --nx-muted: #8a8f99;
+  --nx-ok: #34d399;
+  --nx-warn: #ffb340;
+  --nx-crit: #ff5d55;
+  --nx-info: #9ec1ff;
+  --nx-inv: #f4f5f7;
+  --nx-inv-text: #0a0a0a;
+  --nx-num-a: #ffffff;
+  --nx-num-b: #8a90a0;
+  --nx-num-watch-a: #fff3d6;
+  --nx-num-low-a: #ffe1de;
+  --nx-fill-a: #5d6370;
+  --nx-fill-b: #e9ecf2;
+  --nx-card-a: rgb(var(--nx-w) / 0.045);
+  --nx-card-b: rgb(var(--nx-w) / 0.012);
+  --nx-card-edge: rgb(var(--nx-w) / 0.06);
+  --nx-halo: rgba(150, 170, 210, 0.13);
+  --nx-sh-c: 0 0 0;
+  --nx-sh-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --nx-sh-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 22px 46px -18px rgb(0 0 0 / 0.95);
+  --nx-sh-pop: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --nx-sh-btn: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --nx-spot: rgb(255 255 255 / 0.055);
+  --nx-spot-edge: rgb(255 255 255 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.16);
+}
+.nasx * { box-sizing: border-box; }
+.nasx :where(h2, p, ul) { margin: 0; padding: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
+.nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1560px; margin-inline: auto; }
+
+.nx-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nx-name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.nx-meta { color: var(--nx-muted); font-size: 13px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; font-weight: 500; }
+.nx-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-tone); box-shadow: 0 0 10px var(--nx-tone); animation: nx-breathe 2.6s ease-in-out infinite; }
+
+.nx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.nx-k { color: var(--nx-muted); font-size: 14px; letter-spacing: 0.08em; }
+.nx-num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.nx-num b { font-weight: 200; font-size: clamp(88px, 20vw, 200px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nx-num.watch b { background-image: linear-gradient(180deg, var(--nx-num-watch-a) 20%, var(--nx-warn) 100%); }
+.nx-num.low b { background-image: linear-gradient(180deg, var(--nx-num-low-a) 20%, var(--nx-crit) 100%); }
+.nx-num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--nx-muted); }
+.nx-sub { color: var(--nx-soft); font-size: clamp(15px, 2.2vw, 18px); }
+.nx-sub b { font-weight: 500; color: var(--nx-text); }
+.nx-gap { color: var(--nx-muted); font-size: 14px; min-height: 22px; }
+
+.nx-banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--nx-surface)); font-weight: 500; }
+.nx-banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+
+.nx-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+.nx-seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); transition: background 0.2s, color 0.2s; }
+.nx-seg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nx-chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); transition: background 0.2s; }
+.nx-chip:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nx-chip:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+
+.nx-cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .nx-cards { grid-template-columns: minmax(0, 1fr); } }
+.nx-card { position: relative; isolation: isolate; min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); transition: box-shadow .3s; }
+@media (max-width: 560px) { .nx-card { padding: 20px; } }
+.nx-card h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nx-big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.nx-big small { font-size: 0.34em; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 10px; }
+.nx-note { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nx-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.nx-cgrid { stroke: rgb(var(--nx-w) / 0.06); stroke-width: 1; fill: none; }
+.nx-ax { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nx-crosst { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nx-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--nx-muted); font-size: 13px; }
+.nx-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nx-lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.nx-dp { background: var(--nx-inv); }
+.nx-dd { background: rgb(var(--nx-w) / 0.16); }
+.nx-dx { border: 1px dashed var(--nx-crit); }
+
+.nx-list { list-style: none; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nx-list h2 { padding: 22px 24px 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nx-row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nx-row:hover, .nx-row.hl { background: rgb(var(--nx-w) / 0.045); }
+.nx-rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nx-rm { flex: 1; min-width: 0; }
+.nx-rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nx-rm span { color: var(--nx-muted); font-size: 13px; }
+.nx-rt { flex: none; text-align: right; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); min-width: 52px; }
+.nx-rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--nx-ok)); }
+.nx-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.nx-rs.warn { --c: var(--nx-warn); }
+.nx-rs.crit { --c: var(--nx-crit); }
+@media (max-width: 560px) {
+  .nx-row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; }
+  .nx-rt { margin-left: auto; }
+  .nx-rs { min-width: 0; }
+  .nx-rm { flex-basis: calc(100% - 50px); }
+}
+.nx-foot { text-align: center; color: var(--nx-muted); font-size: 13px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.nx-rv { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(18px); } }
+/* ── เข้าหน้า (อัตโนมัติทุกหน้าในธีม) ──
+   ส่วนที่เป็นลูกโดยตรงของกล่องหน้า (.nx-wrap หรือกล่องที่ใส่ .nx-enter) ลอยขึ้นไล่ลำดับจากบนลงล่าง
+   การ์ดใบที่ 2 เป็นต้นไปในแถวเดียวกันเหลื่อมตามอีกเล็กน้อย · กำหนดลำดับเองได้ด้วย --i · ไม่เอาใส่ .nx-still
+   ใช้ :where() ให้ specificity ต่ำ — ไฟล์ของหน้าทับได้ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว (กฎด้านล่าง) */
+.nasx :where(.nx-wrap, .nx-enter) > :where(:not(.nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(2)) { --nx-row: 1; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(3)) { --nx-row: 2; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(4)) { --nx-row: 3; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(5)) { --nx-row: 4; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(6)) { --nx-row: 5; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(n + 7)) { --nx-row: 6; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 2):not(.nx-rv, .nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--nx-row, 0) * 110ms + 90ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 3):not(.nx-rv, .nx-still)) { animation-delay: calc(var(--nx-row, 0) * 110ms + 180ms); }
+@keyframes nx-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes nx-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .nasx *, .nasx *::before, .nasx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ตัวเลขพระเอกเต้นเบา ๆ เมื่อค่าเข้าเขตเตือน */
+.nx-pulse .nx-num b { animation: nx-pulse 2.4s ease-in-out infinite; }
+@keyframes nx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nx-pulse .nx-num b { animation: none !important; } }
+/* โครงร่างตอนกำลังโหลด (loading.tsx ของหน้าในธีมนี้) — แสงกวาดสีกลาง ไม่ใช้สี accent ของธีม Nexus */
+.nx-sk { display: block; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nx-sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--nx-w) / 0.07), transparent); animation: nx-sweep 1.6s ease-in-out infinite; }
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* ── แสงบนการ์ด: สปอตไลต์ตามเมาส์ (ขอบสว่างเฉพาะช่วงใกล้เคอร์เซอร์ + แสงจางในเนื้อการ์ด) ──
+   --mx/--my ตั้งโดย <NxFx /> (components/nx/nx-fx.tsx) · ไม่มีเมาส์/ลดการเคลื่อนไหว = ไม่ทำงาน */
+.nx-card::before, .nx-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nx-card::before { padding: 1px; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot-edge), transparent 62%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 2; }
+.nx-card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot), transparent 65%); z-index: 0; }
+@media (hover: hover) { .nx-card:hover::before, .nx-card:hover::after { opacity: 1; } .nx-card:hover { box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-2); } }
+@media (prefers-reduced-motion: reduce) { .nx-card::before, .nx-card::after { display: none; } }
+/* ปุ่ม/แคปซูลของธีม: นูนเล็กน้อย กดแล้วจม */
+.nx-chip, .nx-pill { box-shadow: var(--nx-sh-btn); }
+.nx-chip { transition: background .2s, transform .12s, box-shadow .2s; }
+.nx-chip:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+
+/* ── เมนูแบบเลื่อนลงของตัวควบคุมกลาง (ui/select, ui/dropdown-menu) เมื่ออยู่ในหน้าธีม nx ──
+   เมนูถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) และกำหนดสีเองในกฎนี้
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) */
+body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #ffffff; --nxp-line: rgb(15 20 30 / 0.14); --nxp-text: #0f1419; --nxp-muted: #566070; --nxp-hi: rgb(15 20 30 / 0.07);
+  background: var(--nxp-bg) !important; border: 1px solid var(--nxp-line) !important; border-radius: 18px !important; padding: 6px !important;
+  color: var(--nxp-text); backdrop-filter: none !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+}
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #15171b; --nxp-line: rgb(255 255 255 / 0.13); --nxp-text: #f4f5f7; --nxp-muted: #8a8f99; --nxp-hi: rgb(255 255 255 / 0.09);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) {
+  min-height: 38px; border-radius: 12px; font-size: 14px; color: var(--nxp-text);
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
+  background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
+}
+/* รายการที่ย้อนไม่ได้ในเมนู (className="text-destructive") — กฎสีข้างบนทับคลาสนี้ จึงต้องตั้งสีแดงของธีม nx ให้เอง ทั้งตอนปกติและตอนชี้ */
+body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #b32d2d !important; }
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #ff5d55 !important; }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
+@media (max-width: 860px) {
+  body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
+}
+
+/* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
+   ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน
+   วิธี: ตั้งค่า token ของธีมเดิม (--primary, --svc, --ring, --card, --border …) ใหม่เป็นสีกลางเฉพาะในกล่องนี้
+   ตัวควบคุมกลางข้างใน (Field, Input, Select, DatePicker, ปุ่ม) จึงเปลี่ยนตามเองโดยไม่ต้องแก้ทีละตัว
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) · แบบ: docs/mockups/design-nx-minimal.html */
+body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --svc: var(--primary); --svc-soft: var(--primary); --svc-ink: var(--primary-foreground);
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+  --nxp-line: rgb(15 20 30 / 0.16); --nxp-sh: 0 4px 10px rgb(15 20 30 / 0.10), 0 34px 70px -20px rgb(15 20 30 / 0.42);
+  background: linear-gradient(180deg, #ffffff, #f7f9fc) !important; backdrop-filter: none !important;
+  border: 1px solid var(--nxp-line) !important; box-shadow: var(--nxp-sh) !important;
+  color: hsl(var(--foreground));
+}
+.dark body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+  --nxp-line: rgb(255 255 255 / 0.16); --nxp-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 40px 90px -24px rgb(0 0 0 / 1);
+  background: linear-gradient(180deg, #17191d, #101114) !important;
+}
+body:has(.nasx) .dialog-content:not([class*="inset-y-0"]) { border-radius: 26px !important; padding: 26px; gap: 18px; }
+body:has(.nasx) .dialog-content::before { display: none; }
+body:has(.nasx) .dialog-content h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+body:has(.nasx) .dialog-content :is(.text-xs, .text-2xs) { font-size: 13px; }
+body:has(.nasx) .dialog-content :is(input, textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border-radius: 14px; }
+body:has(.nasx) .dialog-content :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"], button[aria-haspopup="dialog"]) { min-height: 44px; }
+body:has(.nasx) .dialog-overlay { background: rgb(15 20 30 / 0.38); backdrop-filter: blur(6px); }
+.dark body:has(.nasx) .dialog-overlay { background: rgb(0 0 0 / 0.6); }
+/* หน้าที่ส่งตัวแปรฟอนต์ของธีมมากับหน้าต่าง (className={nxFontVars}) ได้ฟอนต์เดียวกับหน้า */
+body:has(.nasx) .dialog-content.nx-dlg { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
+
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap.inapp { max-width: calc(100vw - 370px - 32px); margin-inline: auto; }
+@media (max-width: 1023px) { .mk-wrap.inapp { max-width: none; } }
+.mk-toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); max-width: calc(100vw - 32px); }
+
+/* ═══ ผังอาคาร — ตัวย่อ class: nxfp- ═══ */
+.nxfp { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px;
+  --fp-ap: hsl(191 90% 28%); --fp-sw: hsl(161 84% 26%); --fp-cam: hsl(221 78% 40%); --fp-acc: hsl(35 92% 32%); --fp-tel: hsl(262 60% 42%); --fp-ctl: hsl(332 70% 38%); }
+.dark .nxfp { --fp-ap: hsl(189 94% 55%); --fp-sw: hsl(160 64% 52%); --fp-cam: hsl(213 94% 68%); --fp-acc: hsl(43 96% 56%); --fp-tel: hsl(258 90% 70%); --fp-ctl: hsl(330 81% 73%); }
+.nxfp .k-ap { --c: var(--fp-ap); } .nxfp .k-sw { --c: var(--fp-sw); } .nxfp .k-cam { --c: var(--fp-cam); } .nxfp .k-acc { --c: var(--fp-acc); } .nxfp .k-tel { --c: var(--fp-tel); } .nxfp .k-ctl { --c: var(--fp-ctl); }
+.nxfp .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; }
+.nxfp .nx-chip.crit { color: var(--nx-crit); }
+.nxfp .nx-seg button { min-height: 44px; white-space: nowrap; }
+.nxfp .nxfp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); white-space: nowrap; transition: transform .12s, opacity .2s; }
+.nxfp .nxfp-btn:hover { opacity: .9; }
+.nxfp .nxfp-btn:active { transform: translateY(1px) scale(.985); }
+.nxfp-g { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c); color: var(--nx-inv-text); }
+.nxfp-g svg, .nxfp-pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nxfp-el { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* เส้นทาง + ปุ่มของหน้า */
+.nxfp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.nxfp-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.nxfp-path > i { color: var(--nx-muted); font-style: normal; }
+.nxfp .nxfp-crumb { min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; color: var(--nx-soft); }
+.nxfp .nxfp-crumb:hover { background: rgb(var(--nx-w) / .07); }
+.nxfp .nxfp-crumb[aria-current] { color: var(--nx-text); font-weight: 500; font-size: 18px; letter-spacing: -0.01em; }
+.nxfp-acts { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxfp-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 250px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxfp .nxfp-pop button { min-height: 44px; padding: 0 14px; border-radius: 12px; text-align: left; font-size: 14px; }
+.nxfp .nxfp-pop button:hover { background: rgb(var(--nx-w) / .07); }
+
+/* แถบความครอบคลุม — ทุกช่องที่เป็นปุ่มกรองทั้งแปลนและรายการ */
+.nxfp-cov { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(var(--n, 5), minmax(0, 1fr)); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxfp-covh { display: grid; gap: 6px; align-content: center; padding: 14px 18px; min-width: 0; }
+.nxfp-covh .l { font-size: 13.5px; color: var(--nx-soft); }
+.nxfp-covh .v { font-size: 34px; font-weight: 200; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.nxfp-covh .v small { font-size: 15px; font-weight: 400; color: var(--nx-muted); margin-left: 8px; letter-spacing: 0; }
+.nxfp-meter { height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; max-width: 360px; }
+.nxfp-meter i { display: block; height: 100%; background: var(--nx-fill-b); border-radius: 3px; }
+.nxfp .nxfp-cov button { display: grid; gap: 4px; align-content: center; text-align: left; padding: 12px 16px; min-height: 92px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
+.nxfp .nxfp-cov button:hover { background: rgb(var(--nx-w) / .04); }
+.nxfp .nxfp-cov button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxfp-cov button .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxfp-cov button .v { font-size: 24px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxfp-cov button .v small { font-size: 13.5px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; }
+.nxfp-cov button.warn .l, .nxfp-cov button.warn .v { color: var(--nx-warn); }
+.nxfp-cov .nxfp-g { width: 22px; height: 22px; } .nxfp-cov .nxfp-g svg { width: 13px; height: 13px; }
+@container (max-width: 1080px) {
+  .nxfp-cov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxfp-covh { grid-column: 1 / -1; }
+  .nxfp .nxfp-cov button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 52px; padding: 6px 14px; border-top: 1px solid var(--nx-line); border-bottom: 0; box-shadow: inset 3px 0 0 transparent; }
+  .nxfp .nxfp-cov button:nth-of-type(odd) { border-left: 0; }
+  .nxfp .nxfp-cov button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
+  .nxfp-cov button .v { font-size: 18px; }
+}
+@container (max-width: 520px) { .nxfp-cov { grid-template-columns: minmax(0, 1fr); } .nxfp .nxfp-cov button { border-left: 0; } }
+
+/* โครง: อาคาร | เวที | อุปกรณ์ */
+.nxfp-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxfp-rail { display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; align-items: start; min-width: 0; }
+.nxfp.at-campus .nxfp-rail { display: grid; }
+.nxfp-pick { display: flex; flex-wrap: wrap; gap: 10px; }
+.nxfp.at-campus .nxfp-pick { display: none; }
+.nxfp-pick label { flex: 1 1 200px; display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxfp select, .nxfp-form input:not([type="checkbox"]) { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 15px; width: 100%; min-width: 0; }
+@container (min-width: 900px) { .nxfp-lay { grid-template-columns: minmax(0, 1fr) 340px; } .nxfp-rail, .nxfp-pick { grid-column: 1 / -1; } }
+@container (min-width: 1380px) {
+  .nxfp-lay { grid-template-columns: 272px minmax(0, 1fr) 340px; }
+  .nxfp .nxfp-rail { display: grid; grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  .nxfp .nxfp-pick { display: none; }
+}
+.nxfp-bld { border-radius: 16px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxfp-bld.on { border-color: var(--nx-text); }
+.nxfp .nxfp-bh { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; text-align: left; font-weight: 500; font-size: 15px; }
+.nxfp .nxfp-bh:hover, .nxfp .nxfp-fl:hover { background: rgb(var(--nx-w) / .05); }
+.nxfp-bh small { flex: none; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxfp .nxfp-fl { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border-top: 1px solid var(--nx-line); text-align: left; font-size: 14px; border-radius: 0; }
+.nxfp-fl .no { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxfp-fl .ct { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxfp .nxfp-fl[aria-current="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
+.nxfp-fl[aria-current="true"] .no, .nxfp-fl[aria-current="true"] .ct { color: inherit; opacity: .75; }
+
+/* เวที */
+.nxfp-stage { min-width: 0; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxfp-tb { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--nx-line); }
+.nxfp-tb .ttl { padding-left: 6px; font-size: 14px; color: var(--nx-soft); }
+.nxfp-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nxfp .nxfp-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 17px; }
+.nxfp .nxfp-ic:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.nxfp .nxfp-ic[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxfp .nxfp-ic.txt { width: auto; padding: 0 14px; font-size: 13.5px; }
+.nxfp-zoom { font-family: var(--nx-mono); font-size: 13px; min-width: 46px; text-align: center; color: var(--nx-muted); }
+.nxfp-tb select { width: auto; }
+.nxfp-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 14px; font-size: 14px; border-bottom: 1px solid var(--nx-line); background: color-mix(in srgb, var(--nx-info) 9%, var(--nx-surface)); }
+.nxfp-note b { font-weight: 500; }
+.nxfp-pan { overflow: auto; padding: 20px; max-height: 74vh; }
+.nxfp-board { position: relative; aspect-ratio: 26 / 15; width: calc(100% * var(--z, 1)); border-radius: 4px;
+  background: linear-gradient(rgb(var(--nx-w) / .05) 1px, transparent 1px) 0 0 / calc(100% / 26) calc(100% / 15), linear-gradient(90deg, rgb(var(--nx-w) / .05) 1px, transparent 1px) 0 0 / calc(100% / 26) calc(100% / 15), rgb(var(--nx-w) / .025); }
+.nxfp-board.arm { cursor: crosshair; }
+.nxfp-ol { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.nxfp-ol polygon { fill: none; stroke: var(--nx-text); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.nxfp-room { position: absolute; display: grid; place-content: center; padding: 2px 4px; border: 1.5px solid rgb(var(--nx-w) / .42); background: var(--nx-surface); border-radius: 3px; font-size: 13px; line-height: 1.25; color: var(--nx-soft); text-align: center; overflow: hidden; }
+.nxfp-room span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nxfp-room b { font-weight: 500; font-size: 13px; color: var(--nx-text); }
+.nxfp-room.open, .nxfp-room.void { border-style: dashed; border-color: rgb(var(--nx-w) / .3); background: transparent; }
+.nxfp-room.void { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .06) 0 6px, transparent 6px 12px); }
+.nxfp-room.stair { background: repeating-linear-gradient(0deg, rgb(var(--nx-w) / .16) 0 1px, var(--nx-surface) 1px 9px); }
+.nxfp-room.lift { background: linear-gradient(to top right, transparent calc(50% - 1px), rgb(var(--nx-w) / .3) calc(50% - 1px), rgb(var(--nx-w) / .3) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(to bottom right, transparent calc(50% - 1px), rgb(var(--nx-w) / .3) calc(50% - 1px), rgb(var(--nx-w) / .3) calc(50% + 1px), transparent calc(50% + 1px)), var(--nx-surface); }
+.nxfp-room.label { border: 0; background: none; font-style: italic; color: var(--nx-muted); }
+.nxfp-room.acc { border-width: 2px; border-color: var(--c); color: var(--nx-text); font-weight: 500; background: color-mix(in srgb, var(--c) 12%, var(--nx-surface)); }
+.nxfp .nxfp-room.ren { cursor: text; outline: 1px dashed var(--nx-warn); outline-offset: -4px; }
+.nxfp-room input { width: 100%; min-width: 90px; min-height: 30px; border: 1px solid var(--nx-warn); border-radius: 6px; background: var(--nx-surface); color: var(--nx-text); font: inherit; text-align: center; }
+.nxfp .nxfp-pin { position: absolute; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; transition: opacity .2s; }
+.nxfp-pin .d { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: var(--nx-inv-text); box-shadow: 0 0 0 2px var(--nx-surface), var(--nx-sh-1); transition: transform .15s; }
+.nxfp-pin:hover .d { transform: scale(1.12); }
+.nxfp-pin[aria-pressed="true"] { z-index: 3; }
+.nxfp-pin[aria-pressed="true"] .d { box-shadow: 0 0 0 2px var(--nx-surface), 0 0 0 4.5px var(--nx-text); }
+.nxfp-pin .t { position: absolute; top: calc(100% - 5px); left: 50%; transform: translateX(-50%); max-width: 150px; padding: 0 7px; border-radius: 8px; border: 1px solid var(--nx-line); background: var(--nx-surface); font-size: 13px; line-height: 1.5; color: var(--nx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.nxfp-pin.dim, .nxfp-dot.dim { opacity: .16; }
+.nxfp-board.nolab .nxfp-pin .t { display: none; }
+.nxfp-dot { display: none; position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--nx-surface); }
+.nxfp-dot.sel { box-shadow: 0 0 0 2px var(--nx-surface), 0 0 0 4.5px var(--nx-text); }
+.nxfp-blank { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+.nxfp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-soft); }
+.nxfp-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.nxfp-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+/* จอแคบ: แปลนเป็นภาพรวม (หมุด 44px ซ้อนกัน อ่านชื่อห้องไม่ออก) เลือกอุปกรณ์จากรายการด้านล่าง หมุดที่เลือกมีวงล้อม */
+@container (max-width: 620px) {
+  .nxfp .nxfp-pin, .nxfp-room span, .nxfp-room b, .nxfp .nxfp-zt { display: none; }
+  .nxfp-dot { display: block; }
+  .nxfp-pan { padding: 12px; }
+}
+
+/* ฉาก 3 มิติ (WebGL เดิม) — มืดคงที่ทั้งสองโหมด เป็นภาพของฉากจริง */
+.nxfp-scene { position: relative; display: grid; place-items: center; min-height: 520px; padding: 56px 12px 44px; background: radial-gradient(900px 620px at 62% 0, #0d1d18, #06090b 60%, #030405); overflow: hidden; }
+.nxfp-campus { position: relative; width: min(100%, 940px); aspect-ratio: 16 / 9; }
+.nxfp-campus svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nxfp .nxfp-tag { position: absolute; transform: translate(-50%, calc(-100% - 6px)); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid rgb(120 230 180 / .45); background: rgb(6 12 10 / .88); color: #e8f6ef; font-size: 14px; white-space: nowrap; }
+.nxfp .nxfp-tag:hover { border-color: #7de8b8; background: rgb(14 32 26 / .95); }
+.nxfp-tag small { font-size: 13px; color: #8fb8a6; }
+.nxfp-cap { position: absolute; left: 14px; right: 14px; bottom: 12px; margin: 0; font-size: 13px; color: #8fa89c; text-align: center; }
+@container (max-width: 620px) { .nxfp.at-campus .nxfp-stage { display: none; } .nxfp-scene { min-height: 300px; } }
+
+/* อาคารซ้อนชั้น */
+.nxfp-stackv { position: relative; display: grid; place-items: center; height: 560px; padding-top: 250px; overflow: hidden; perspective: 1800px; background: rgb(var(--nx-w) / .02); }
+.nxfp-st3 { position: relative; width: 330px; aspect-ratio: 26 / 15; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-40deg); }
+.nxfp .nxfp-plate { position: absolute; inset: 0; transform: translateZ(calc(var(--i) * var(--gap, 84px))); transform-style: preserve-3d; transition: transform .4s cubic-bezier(.4, 0, .2, 1), border-color .15s; border: 1.5px solid rgb(var(--nx-w) / .6); border-radius: 4px; background: linear-gradient(rgb(var(--nx-w) / .06), rgb(var(--nx-w) / .06)), var(--nx-surface); box-shadow: var(--nx-sh-2); }
+.nxfp .nxfp-plate:hover { border-color: var(--nx-info); }
+.nxfp-plate .r { position: absolute; border: 1px solid rgb(var(--nx-w) / .4); }
+.nxfp-plate .p { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 0 2px var(--nx-surface); border-radius: 50%; background: var(--c); }
+.nxfp-plate .lb { position: absolute; right: 100%; top: 0; transform: translate(-14px, -50%) rotateZ(40deg) rotateX(-58deg); transform-origin: right center; white-space: nowrap; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); font-size: 14px; }
+.nxfp-plate .lb small { margin-left: 8px; font-size: 13px; color: var(--nx-muted); }
+.nxfp-stackv.ex .nxfp-st3 { --gap: 128px; }
+@container (max-width: 620px) { .nxfp-stackv { height: 440px; padding-top: 200px; } .nxfp-st3 { width: 210px; --gap: 62px; } .nxfp-stackv.ex .nxfp-st3 { --gap: 84px; } }
+.nxfp-isov { display: grid; place-items: center; min-height: 480px; padding: 20px; overflow: hidden; }
+.nxfp-isov .nxfp-board { width: min(100%, 760px); transform: perspective(1700px) rotateX(55deg) rotateZ(var(--yaw, -32deg)); box-shadow: 14px 14px 0 rgb(var(--nx-w) / .08); transition: transform .4s; }
+
+/* อุปกรณ์ */
+.nxfp-side { display: grid; gap: 12px; min-width: 0; }
+.nxfp-box { border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; min-width: 0; }
+.nxfp-find { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-btn); }
+.nxfp-find svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--nx-muted); stroke-width: 2; stroke-linecap: round; }
+.nxfp-find input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; outline: 0; }
+.nxfp-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+.nxfp .nxfp-tabs button { min-height: 48px; font-size: 14px; color: var(--nx-soft); border-bottom: 2px solid var(--nx-line); border-radius: 0; }
+.nxfp .nxfp-tabs button[aria-selected="true"] { color: var(--nx-text); font-weight: 500; border-bottom-color: var(--nx-text); }
+.nxfp-grp { padding: 10px 16px 6px; font-size: 13px; color: var(--nx-muted); }
+.nxfp .nxfp-dev { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 58px; padding: 6px 14px; text-align: left; border-top: 1px solid var(--nx-line); border-radius: 0; }
+.nxfp .nxfp-dev:hover { background: rgb(var(--nx-w) / .045); }
+.nxfp .nxfp-dev[aria-pressed="true"] { background: rgb(var(--nx-w) / .08); box-shadow: inset 3px 0 0 var(--nx-text); }
+.nxfp-dev b { display: block; font-weight: 500; font-size: 14.5px; }
+.nxfp-dev .s { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxfp-dev .go { font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxfp-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxfp-none { padding: 28px 16px; text-align: center; color: var(--nx-muted); font-size: 14px; border-top: 1px solid var(--nx-line); }
+.nxfp-det { display: grid; gap: 14px; padding: 16px; }
+.nxfp-dh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.nxfp-dh .nxfp-g { width: 40px; height: 40px; } .nxfp-dh .nxfp-g svg { width: 21px; height: 21px; }
+.nxfp-dh b { display: block; font-weight: 500; font-size: 17px; overflow-wrap: anywhere; }
+.nxfp-dh span { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxfp-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; font-size: 14px; }
+.nxfp-kv dt, .nxfp-kv dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+.nxfp-kv dt { padding-right: 20px; color: var(--nx-muted); font-size: 13.5px; white-space: nowrap; }
+.nxfp-kv dd { text-align: right; overflow-wrap: anywhere; }
+.nxfp-kv dd.m { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxfp-st { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; color: var(--sc, var(--nx-ok)); }
+.nxfp-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxfp-st.warn { --sc: var(--nx-warn); } .nxfp-st.crit { --sc: var(--nx-crit); }
+.nxfp-flag { padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, var(--nx-surface)); font-size: 13.5px; color: var(--nx-text); }
+.nxfp-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* โหมดแก้ไขผัง */
+.nxfp-edlay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container (min-width: 1100px) { .nxfp-edlay { grid-template-columns: 264px minmax(0, 1fr) 320px; } }
+.nxfp-col { display: grid; gap: 12px; min-width: 0; }
+.nxfp-bh2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 8px 0 16px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxfp-form { display: grid; gap: 10px; padding: 4px 16px 16px; }
+.nxfp-form label { display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxfp-form .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nxfp-form .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--nx-text); }
+.nxfp-form .chk input { width: 18px; height: 18px; }
+.nxfp-edb { cursor: crosshair; touch-action: none; user-select: none; }
+.nxfp .nxfp-er { position: absolute; display: grid; place-content: center; padding: 2px; border: 1.5px solid rgb(var(--nx-w) / .45); border-radius: 3px; background: var(--nx-surface); font-size: 13px; line-height: 1.25; color: var(--nx-soft); text-align: center; overflow: hidden; }
+.nxfp .nxfp-er.acc { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--nx-surface)); color: var(--nx-text); }
+.nxfp .nxfp-er.sel { overflow: visible; z-index: 3; border: 2px solid var(--nx-info); cursor: move; }
+.nxfp-er .h { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 3px; background: var(--nx-info); border: 1.5px solid var(--nx-surface); }
+.nxfp-er.pv { border-style: dashed; opacity: .55; pointer-events: none; }
+.nxfp-draft { position: absolute; z-index: 4; border: 2px dashed var(--nx-warn); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); pointer-events: none; }
+.nxfp-draft span { position: absolute; left: 0; bottom: calc(100% + 4px); padding: 1px 8px; border-radius: 6px; background: var(--nx-inv); color: var(--nx-inv-text); font-family: var(--nx-mono); font-size: 13px; white-space: nowrap; }
+.nxfp-seed { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; font-size: 14px; background: color-mix(in srgb, var(--nx-surface) 62%, transparent); }
+.nxfp .nxfp-rm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--nx-line); text-align: left; font-size: 14px; border-radius: 0; }
+.nxfp .nxfp-rm:hover { background: rgb(var(--nx-w) / .045); }
+.nxfp .nxfp-rm[aria-pressed="true"] { background: rgb(var(--nx-w) / .08); box-shadow: inset 3px 0 0 var(--nx-info); }
+.nxfp-rm small { font-size: 13px; color: var(--nx-muted); }
+.nxfp-list { max-height: 400px; overflow: auto; }
+</style>
+
+<div class="nasx">
+<div class="mk-bar">
+  <p><b>แบบ A "โต๊ะแปลน"</b> — ข้อมูลจริงจากระบบ (อ่านอย่างเดียว) กดได้ทุกส่วน: ชั้นในอาคาร หมุด แถบชนิดอุปกรณ์ ค้นหา แท็บ "ยังไม่ปัก" แล้วกดบนแปลนเพื่อวาง เมนู ⋯ › แก้ไขผัง</p>
+  <div class="mk-ctl">
+    <div class="nx-seg"><button id="m-dark" aria-pressed="true">มืด</button><button id="m-light" aria-pressed="false">สว่าง</button></div>
+    <div class="nx-seg"><button id="w-full" aria-pressed="true">เต็มจอ</button><button id="w-app" aria-pressed="false">ในกรอบแอป</button></div>
+    <div class="nx-seg"><button id="c-edit" aria-pressed="true">สิทธิ์แก้ไข</button><button id="c-view" aria-pressed="false">ดูอย่างเดียว</button></div>
+  </div>
+</div>
+
+<div class="mk-wrap" id="frame">
+<!-- ═══ หน้าหลัก ═══ -->
+<div class="nxfp nx-enter at-campus" id="page">
+  <div class="nxfp-head">
+    <nav class="nxfp-path" id="path" aria-label="ตำแหน่งที่กำลังดู"></nav>
+    <div class="nxfp-acts">
+      <button class="nx-chip" id="menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="เมนูเพิ่มเติม">⋯ เพิ่มเติม</button>
+      <button class="nxfp-btn" id="place-btn">ปักหมุดอุปกรณ์</button>
+      <div class="nxfp-pop" id="menu" role="menu" hidden>
+        <button role="menuitem" id="act-edit">แก้ไขผัง / วาดผังเอง</button>
+        <button role="menuitem" id="act-rename">แก้ชื่อห้องในชั้นนี้</button>
+      </div>
+    </div>
+  </div>
+  <div class="nxfp-cov" id="cov"></div>
+  <div class="nxfp-lay">
+    <div class="nxfp-pick" id="pick"></div>
+    <div class="nxfp-rail" id="rail"></div>
+    <section class="nxfp-stage" id="stage" aria-label="แปลน"></section>
+    <aside class="nxfp-side" id="side" aria-label="อุปกรณ์"></aside>
+  </div>
+</div>
+
+<!-- ═══ โหมดแก้ไขผัง ═══ -->
+<div class="nxfp" id="ed" hidden>
+  <div class="nxfp-head">
+    <nav class="nxfp-path" aria-label="กำลังแก้ไข"><span class="nxfp-crumb" aria-current="page" id="ed-ttl" style="display:inline-flex;align-items:center"></span></nav>
+    <div class="nxfp-acts"><button class="nx-chip" id="ed-addb">+ เพิ่มอาคาร</button><button class="nxfp-btn" id="ed-done">เสร็จสิ้น</button></div>
+  </div>
+  <div class="nxfp-edlay">
+    <div class="nxfp-col" id="ed-left"></div>
+    <section class="nxfp-stage" id="ed-stage" aria-label="กระดานวาดผัง"></section>
+    <div class="nxfp-col" id="ed-right"></div>
+  </div>
+</div>
+</div>
+<div class="mk-toast" id="toast" role="status" hidden></div>
+</div>
+
+<script>
+const SITES = [{"id":1,"code":"111","name":"อาคาร 111","shape":"L","bW":30,"bH":15.5,"defaultFloors":2,"floors":[{"id":6,"no":1,"name":"ชั้น 1","overrides":null,"rooms":[{"id":2,"x":0.008,"y":0.005,"w":0.196,"h":0.255,"label":"ห้องฉุกเฉิน","kind":"room","accent":null,"n":0},{"id":3,"x":0.205,"y":0.012,"w":0.249,"h":0.24,"label":"ห้องเก็บความเย็น","kind":"room","accent":null,"n":0},{"id":4,"x":0.458,"y":0.01,"w":0.148,"h":0.233,"label":"ห้องทำงานแลป","kind":"room","accent":null,"n":0},{"id":5,"x":0.613,"y":0.012,"w":0.162,"h":0.118,"label":"ห้องเก็บตัวอย่าง","kind":"room","accent":null,"n":0},{"id":7,"x":0.462,"y":0.252,"w":0.144,"h":0.098,"label":"ห้องเก็บเครื่องมือ","kind":"room","accent":null,"n":0},{"id":8,"x":0.611,"y":0.137,"w":0.162,"h":0.245,"label":"ห้องทำงานแลป","kind":"room","accent":null,"n":0},{"id":9,"x":0.463,"y":0.36,"w":0.066,"h":0.13,"label":"ห้องจ่ายยา","kind":"room","accent":null,"n":0},{"id":10,"x":0.537,"y":0.35,"w":0.071,"h":0.122,"label":"ห้องการเงิน","kind":"room","accent":null,"n":0},{"id":11,"x":0.611,"y":0.382,"w":0.162,"h":0.11,"label":"ห้องเก็บของ","kind":"room","accent":null,"n":0},{"id":12,"x":0.776,"y":0.015,"w":0.13,"h":0.541,"label":"ห้องพักผู้ป่วย","kind":"room","accent":null,"n":0},{"id":13,"x":0.909,"y":0,"w":0.091,"h":0.184,"label":"ห้องน้ำชาย","kind":"room","accent":null,"n":0},{"id":14,"x":0.942,"y":0.189,"w":0.058,"h":0.233,"label":"ห้องน้ำหญิง","kind":"room","accent":null,"n":0},{"id":15,"x":0.939,"y":0.416,"w":0.058,"h":0.171,"label":"ห้องน้ำผู้พิการ","kind":"room","accent":null,"n":0},{"id":16,"x":0.314,"y":0.257,"w":0.144,"h":0.245,"label":"ห้องพบแพทย์","kind":"room","accent":null,"n":0},{"id":17,"x":0.005,"y":0.72,"w":0.17,"h":0.267,"label":"ห้องเวชระเบียน","kind":"room","accent":null,"n":1},{"id":18,"x":0.172,"y":0.722,"w":0.137,"h":0.267,"label":"ห้องตรวจการได้ยิน","kind":"room","accent":null,"n":0},{"id":19,"x":0.31,"y":0.732,"w":0.226,"h":0.255,"label":"ห้องแลป","kind":"room","accent":null,"n":0},{"id":20,"x":0.539,"y":0.737,"w":0.095,"h":0.252,"label":"ห้องเก็บตัวอย่าง","kind":"room","accent":null,"n":0},{"id":21,"x":0.633,"y":0.742,"w":0.128,"h":0.245,"label":"ห้องทำงานพยาบาล","kind":"room","accent":null,"n":0},{"id":22,"x":0.759,"y":0.744,"w":0.097,"h":0.245,"label":"ห้องควบคุมไฟฟ้า","kind":"room","accent":null,"n":0},{"id":23,"x":0.855,"y":0.754,"w":0.142,"h":0.233,"label":"ห้องพักเวร","kind":"room","accent":null,"n":0},{"id":24,"x":0.008,"y":0.26,"w":0.304,"h":0.326,"label":"ห้องโถง","kind":"room","accent":null,"n":0}],"pins":[{"x":0.271,"y":0.455,"label":null,"cat":"06","id":"6003","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"112","loc":null}]},{"id":7,"no":2,"name":"ชั้น 2","overrides":null,"rooms":[],"pins":[]}]},{"id":2,"code":"115","name":"อาคาร 115","shape":"tower","bW":30,"bH":15.5,"defaultFloors":2,"floors":[{"id":1,"no":1,"name":"ชั้น 1 · ห้อง Control CCTV + NVR","overrides":{"13":"ห้องสต็อก"},"rooms":[],"pins":[{"x":0.863,"y":0.113,"label":null,"cat":"11","id":"11009","name":"FL1-01","st":"active","brand":"Reyee","type":null,"ip":"192.168.1.30","nl":null,"ph":null,"loc":"อาคาร 115 ชั้น 1"},{"x":0.621,"y":0.312,"label":null,"cat":"06","id":"6003","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"112","loc":null}]},{"id":2,"no":2,"name":"ชั้น 2","overrides":{"8":"ห้องประชุม","11":"โถงเชื่อมชั้นล่าง"},"rooms":[],"pins":[]},{"id":3,"no":3,"name":"ชั้น 3 · Server Room + IT","overrides":null,"rooms":[],"pins":[{"x":0.713,"y":0.27,"label":null,"cat":"10","id":"1016","name":null,"st":"active","brand":"ZKTeco","type":"Access Conrtol","ip":"192.168.1.88","nl":"A302","ph":null,"loc":"อาคาร 115 Document"},{"x":0.722,"y":0.437,"label":null,"cat":"11","id":"11005","name":null,"st":"active","brand":"Ruijie","type":null,"ip":null,"nl":null,"ph":null,"loc":"อาคาร 123 ชั้น 1"},{"x":0.623,"y":0.488,"label":null,"cat":"13","id":"13001","name":null,"st":"active","brand":"Fortinet","type":"Firewall","ip":null,"nl":null,"ph":null,"loc":null},{"x":0.587,"y":0.398,"label":null,"cat":"12","id":"12009","name":null,"st":"active","brand":"Hik vision","type":null,"ip":null,"nl":null,"ph":null,"loc":null},{"x":0.58,"y":0.248,"label":null,"cat":"06","id":"6007","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"118","loc":null}]},{"id":4,"no":4,"name":"ชั้น 4","overrides":{"9":"ห้องประมวลและวิเคราะห์ข้อมูล","10":"แผนกส่งเสริมสุขภาพ"},"rooms":[],"pins":[{"x":0.636,"y":0.42,"label":null,"cat":"11","id":"11030","name":"AP-03","st":"active","brand":"Reyee","type":null,"ip":"192.168.1.13","nl":null,"ph":null,"loc":null},{"x":0.846,"y":0.244,"label":null,"cat":"06","id":"6023","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"164","loc":null},{"x":0.861,"y":0.545,"label":null,"cat":"06","id":"6002","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"111","loc":null},{"x":0.719,"y":0.725,"label":null,"cat":"06","id":"6004","name":null,"st":"active","brand":"Flyingvoice","type":null,"ip":null,"nl":null,"ph":"113","loc":null}]},{"id":5,"no":5,"name":"ชั้น 5","overrides":null,"rooms":[],"pins":[]}]},{"id":3,"code":"123","name":"อาคาร 123","shape":"house","bW":30,"bH":15.5,"defaultFloors":2,"floors":[{"id":8,"no":1,"name":"ชั้น 1","overrides":null,"rooms":[],"pins":[]},{"id":9,"no":2,"name":"ชั้น 2","overrides":null,"rooms":[],"pins":[]}]},{"id":14,"code":"HOSPITAL","name":"โรงพยาบาลซีเมดลีฟวิ่งแคร์","shape":null,"bW":null,"bH":null,"defaultFloors":null,"floors":[{"id":10,"no":1,"name":"ชั้น 1","overrides":null,"rooms":[{"id":28,"x":0.015,"y":0.065,"w":0.22,"h":0.09,"label":"ห้องแลป","kind":"room","accent":null,"n":0}],"pins":[]}]}];
+const DEVS = [["06","6001",null,"Flyingvoice",null,"active",null,"(02-199-2111) 110",null,null,null],["06","6002",null,"Flyingvoice",null,"active",null,"111",null,null,null],["06","6003",null,"Flyingvoice",null,"active",null,"112",null,null,null],["06","6004",null,"Flyingvoice",null,"active",null,"113",null,null,null],["06","6005",null,"Flyingvoice",null,"active",null,"115",null,null,null],["06","6006",null,"Flyingvoice",null,"active",null,"117",null,null,null],["06","6007",null,"Flyingvoice",null,"active",null,"118",null,null,null],["06","6008",null,"Flyingvoice",null,"active",null,"119",null,null,null],["06","6009",null,"Flyingvoice",null,"active",null,"121",null,null,null],["06","6010",null,"Flyingvoice",null,"active",null,"122",null,null,null],["06","6011",null,"Flyingvoice",null,"active",null,"150",null,null,null],["06","6012",null,"Flyingvoice",null,"active",null,"151",null,null,null],["06","6013",null,"Flyingvoice",null,"active",null,"153",null,null,null],["06","6014",null,"Flyingvoice",null,"active",null,"155",null,null,null],["06","6015",null,"Flyingvoice",null,"active",null,"156",null,null,"อาชีวอนามัย"],["06","6016",null,"Flyingvoice",null,"active",null,"157",null,null,null],["06","6017",null,"Flyingvoice",null,"active",null,"158",null,null,null],["06","6018",null,"Flyingvoice",null,"active",null,"159",null,null,null],["06","6019",null,"Flyingvoice",null,"active",null,"160",null,null,null],["06","6020",null,"Flyingvoice",null,"active",null,"161",null,null,null],["06","6021",null,"Flyingvoice",null,"active",null,"162",null,null,"เทคโนโลยีสารสนเทศ"],["06","6022",null,"Flyingvoice",null,"active",null,"163",null,null,null],["06","6023",null,"Flyingvoice",null,"active",null,"164",null,null,null],["06","6024",null,"Flyingvoice",null,"active",null,"165",null,null,null],["06","6025",null,"Flyingvoice",null,"active",null,"166",null,null,null],["06","6026",null,"Flyingvoice",null,"active",null,"167",null,null,null],["06","6027",null,"Flyingvoice",null,"active",null,"168",null,null,null],["06","6028",null,"Flyingvoice",null,"active",null,"230",null,null,null],["10","1001",null,"ZKTeco","Access Conrtol","retired",null,null,"A301","อาคาร 115 MD","เทคโนโลยีสารสนเทศ"],["10","1002",null,"ZKTeco","Access Conrtol","active","192.168.1.84",null,"A303","อาคาร 115 IT","เทคโนโลยีสารสนเทศ"],["10","1003",null,"ZKTeco","Access Conrtol","active","192.168.1.82",null,"A305","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["10","1004",null,"ZKTeco","Access Conrtol","active","192.168.1.85",null,"A304","ห้องเซิร์ฟเวอร์ อาคาร 115","เทคโนโลยีสารสนเทศ"],["10","1005",null,"ZKTeco","Access Conrtol","retired",null,null,"A302","อาคาร 115 Document","เทคโนโลยีสารสนเทศ"],["10","1006",null,"ZKTeco","Access Conrtol","active","192.168.1.83",null,"A306","อาคาร 115 FL3(Auto)","เทคโนโลยีสารสนเทศ"],["10","1007",null,"ZKTeco","Access Conrtol","active","192.168.1.80",null,"A101","อาคาร 115 CCTV","เทคโนโลยีสารสนเทศ"],["10","1008",null,"ZKTeco","Access Conrtol","active","192.168.1.81",null,"A102","อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["10","1009",null,"ZKTeco","Time Attendance","retired",null,null,"ห้องไอที","อาคาร 111 ชั้น 3","เทคโนโลยีสารสนเทศ"],["10","1010",null,"ZKTeco","Access Conrtol","active","192.168.1.94",null,"A307","อาคาร 111 ชั้น 2","เทคโนโลยีสารสนเทศ"],["10","1011",null,"ZKTeco","Time Attendance","active",null,null,"FG3","อาคาร 115","เทคโนโลยีสารสนเทศ"],["10","1012",null,"ZKTeco","Access Conrtol","active","192.168.1.95",null,"Maindoor (111)","อาคาร 111","เทคโนโลยีสารสนเทศ"],["10","1013",null,"ZKTeco","Access Conrtol","retired",null,null,"ห้องไอที","อาคาร 111","เทคโนโลยีสารสนเทศ"],["10","1014",null,"ZKTeco","Access Conrtol","active","192.168.1.90",null,"Door (123)","อาคาร 123","เทคโนโลยีสารสนเทศ"],["10","1015",null,"ZKTeco","Access Conrtol","active","192.168.1.93",null,"A301","อาคาร 115 MD","เทคโนโลยีสารสนเทศ"],["10","1016",null,"ZKTeco","Access Conrtol","active","192.168.1.88",null,"A302","อาคาร 115 Document","เทคโนโลยีสารสนเทศ"],["10","1017",null,"ZKTeco","Access Conrtol","active","192.168.1.96",null,"LAB Main (111)","อาคาร 111 LAB","เทคโนโลยีสารสนเทศ"],["10","1018",null,"ZKTeco","Time Attendance","active","192.168.1.89",null,"MT","อาคาร 115 ชั้น 5","เทคโนโลยีสารสนเทศ"],["10","1019",null,"ZKTeco","Access Conrtol","active","192.168.1.9",null,null,null,"เทคโนโลยีสารสนเทศ"],["11","11001","111-FL1-01","Ruijie",null,"active",null,null,null,"อาคาร 111 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11002","111-FL1-02","Ruijie",null,"active",null,null,null,"อาคาร 111 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11003","111-FL2-01","Ruijie",null,"active",null,null,null,"อาคาร 111 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11004","111-FL2-02","Ruijie",null,"active",null,null,null,"อาคาร 111 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11005",null,"Ruijie",null,"active",null,null,null,"อาคาร 123 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11006",null,"Ruijie",null,"active",null,null,null,"อาคาร 123 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11007",null,"Ruijie",null,"active",null,null,null,"อาคาร 123 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11008",null,"Ruijie",null,"active",null,null,null,"อาคาร 123 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11009","FL1-01","Reyee",null,"active","192.168.1.30",null,null,"อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11010","FL1-02","Reyee",null,"active","192.168.1.31",null,null,"อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11011","FL1-03","Reyee",null,"spare","192.168.1.32",null,null,"อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11012","FL1-04","Reyee",null,"active","192.168.1.33",null,null,"อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11013","FL1-05","Reyee",null,"active","192.168.1.34",null,null,"อาคาร 115 ชั้น 1","เทคโนโลยีสารสนเทศ"],["11","11014","FL2-06","Reyee",null,"active","192.168.1.35",null,null,"อาคาร 115 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11015","FL2-07","Reyee",null,"active","192.168.1.36",null,null,"อาคาร 115 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11016","FL2-08","Reyee",null,"active","192.168.1.37",null,null,"อาคาร 115 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11017","FL2-09","Reyee",null,"active","192.168.1.38",null,null,"อาคาร 115 ชั้น 2","เทคโนโลยีสารสนเทศ"],["11","11018","FL3-10","Reyee",null,"active","192.168.1.39",null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["11","11019","FL3-11","Reyee",null,"active","192.168.1.40",null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["11","11020","FL3-12","Reyee",null,"active","192.168.1.41",null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["11","11021","FL4-13","Reyee",null,"active","192.168.1.42",null,null,"อาคาร 115 ชั้น 4","เทคโนโลยีสารสนเทศ"],["11","11022","FL4-14","Reyee",null,"active","192.168.1.43",null,null,"อาคาร 115 ชั้น 4","เทคโนโลยีสารสนเทศ"],["11","11023","FL4-15","Reyee",null,"active","192.168.1.44",null,null,"อาคาร 115 ชั้น 4","เทคโนโลยีสารสนเทศ"],["11","11024","FL5-16","Reyee",null,"active","192.168.1.45",null,null,"อาคาร 115 ชั้น 5","เทคโนโลยีสารสนเทศ"],["11","11025","FL5-17","Reyee",null,"active","192.168.1.46",null,null,"อาคาร 115 ชั้น 5","เทคโนโลยีสารสนเทศ"],["11","11026","FL5-18","Reyee",null,"active","192.168.1.47",null,null,"อาคาร 115 ชั้น 5","เทคโนโลยีสารสนเทศ"],["11","11027","FLR-19","Reyee",null,"active","192.168.1.48",null,null,"อาคาร 115 ดาดฟ้า","เทคโนโลยีสารสนเทศ"],["11","11028","AP-01","Reyee",null,"active","192.168.1.11",null,null,null,"เทคโนโลยีสารสนเทศ"],["11","11029","AP-02","Reyee",null,"active","192.168.1.12",null,null,null,"เทคโนโลยีสารสนเทศ"],["11","11030","AP-03","Reyee",null,"active","192.168.1.13",null,null,null,"เทคโนโลยีสารสนเทศ"],["11","11031","AP-04","Reyee",null,"active","192.168.1.14",null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12001",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12002",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12003",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12004",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12005",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12006",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12007",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12008",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12009",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12010",null,"Hik vision",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12011",null,"Tiandy",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["12","12012",null,"Tiandy",null,"active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13001",null,"Fortinet","Firewall","active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13002",null,"Ruijie","Switch POE","active","192.168.1.56",null,null,"อาคาร 123 ชั้น 1","เทคโนโลยีสารสนเทศ"],["13","13003",null,"Ruijie","Switch POE","active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13004",null,"Dlink","Rounter 4G","active",null,null,null,"หน้างาน","ทะเบียน"],["13","13005",null,"Dlink","Rounter 4G","active",null,null,null,"หน้างาน","ทะเบียน"],["13","13006",null,"Dlink","Rounter 4G","active",null,null,null,"หน้างาน","ทะเบียน"],["13","13007",null,"Dlink","Rounter 4G","active",null,null,null,"หน้างาน","ทะเบียน"],["13","13008",null,"TP-Link","Switch Non-POE","active",null,null,null,"อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล"],["13","13009",null,"Rujie","Switch Non-POE","active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13010",null,"Rujie","Switch POE","active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13011",null,"Dlink","Switch POE","active",null,null,null,null,"เทคโนโลยีสารสนเทศ"],["13","13012",null,"TP-Link","Rounter 4G","active",null,null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["13","13013","Patch Panel CAT6 24 พอร์ต",null,"Patch Panel","active",null,null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["13","13014","ที่จัดสาย 1U",null,"Cable Management","active",null,null,null,"อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ"],["13","13020",null,"D-Link","Router 4G","active",null,null,null,"อาคาร 111 ชั้น 1","ทะเบียน"],["13","13021",null,"D-Link","Router 4G","active",null,null,null,"อาคาร 111 ชั้น 1","ทะเบียน"]];
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let tt; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2600); }
+
+const ICON = {
+  ap: '<path d="M4.5 11.5a10.5 10.5 0 0 1 15 0M8 15a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1"/>',
+  sw: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  cam: '<path d="M3 9l11-3 2 6-11 3z"/><path d="M16.5 9.5l4 1-1 3-3-1M6 14.5V19H3"/>',
+  acc: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  tel: '<path d="M6 3h4l1.5 5L9 9.5a11 11 0 0 0 5.5 5.5L16 12.5l5 1.5v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/>',
+};
+const CAT = { "11": { k: "ap", l: "Access Point" }, "12": { k: "cam", l: "กล้องวงจรปิด" }, "13": { k: "sw", l: "Switch / Network" }, "10": { k: "acc", l: "Access Control" }, "06": { k: "tel", l: "IP Phone" } };
+const ORDER = ["11", "12", "13", "10", "06"];
+const glyph = (cat) => `<i class="nxfp-g k-${CAT[cat].k}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[CAT[cat].k]}</svg></i>`;
+const STATUS = { active: ["", "ใช้งานอยู่"], spare: ["warn", "สำรอง"], repair: ["warn", "ส่งซ่อม"], retired: ["crit", "ยกเลิกใช้งาน"], lost: ["crit", "สูญหาย"] };
+const ACCENT = { server: "sw", net: "sw", it: "ap", cctv: "cam", control: "ctl", meeting: "tel" };
+
+const dev = new Map(DEVS.map((d) => [d[1], { cat: d[0], id: d[1], name: d[2], brand: d[3], type: d[4], st: d[5], ip: d[6], ph: d[7], nl: d[8], loc: d[9], dept: d[10] }]));
+const nameOf = (d) => d.cat === "06" ? (d.name || d.ph || d.id) : d.cat === "10" ? (d.nl || d.name || d.id) : (d.name || d.id);
+const subOf = (d) => d.cat === "06" && d.ph ? "โทร " + d.ph : d.cat === "10" ? ([d.loc, d.nl].filter(Boolean).join(" · ") || d.ip) : d.ip;
+
+/* ผังอาคาร 115 (floor-config.ts — หน่วยเมตร 26×15) */
+const CORE = [[.4, .4, 5.4, 2.5, "ห้องน้ำชาย"], [.4, 3, 5.4, 2.4, "ห้องน้ำหญิง"], [.4, 5.5, 2.7, 2.3, "ห้องน้ำคนพิการ"], [5.9, .4, 2.6, 5, "บันได", "stair"], [8.7, 2.5, 1.7, 1.7, "ลิฟท์", "lift"], [.5, 9.7, 2.3, 3.6, "บันได", "stair"], [3, 9.7, 2.8, 3.6, "ห้องเก็บของ"], [7.4, 6.4, 2.2, 2, "โถงทางเดิน", "label"]];
+const MAIN = {
+  1: [[9.5, .4, 4, 4.2, "ห้องรับรอง VIP"], [13.7, .4, 5.3, 4.2, "CAFE'"], [19.2, .4, 6.4, 2.6, "เฉลียง", "open"], [22, 5.5, 3.6, 6, "น้ำพุ", "open"], [14, 5.6, 6, 4, "โถงทางเข้า", "open"], [9.5, 10.2, 6, 4.4, "พื้นที่ห้องครัว"], [15.7, 10.2, 5.8, 4.4, "ห้อง CCTV", null, "cctv"]],
+  2: [[9.5, 10, 5, 4.6, "ห้องอาหาร VIP"], [10.5, 3.2, 7.2, 6, "ห้องทานอาหาร", "open"], [18.4, .4, 7.2, 3, "ระเบียง", "open"], [18.4, 4, 7.2, 8.8, "โถงโต่ง", "void"]],
+  3: [[9, 8.4, 3.3, 4.6, "SERVER ROOM", null, "server"], [12.6, 7.6, 3.6, 5.4, "IT ROOM", null, "it"], [16.4, 7.6, 3.6, 4, "ห้องควบคุมเอกสาร"], [9.5, 3.2, 3, 3.2, "ห้องถ่ายเอกสาร"], [12.7, 3.2, 4, 3.6, "พื้นที่สำนักงาน", "open"], [14, .4, 5.4, 2.6, "การตลาด"], [19.6, .4, 6, 4.2, "ห้องผู้บริหาร"], [20.2, 4.8, 5.4, 3.8, "ทีมผู้ช่วยผู้บริหาร"], [20.2, 8.8, 5.4, 4, "บัญชี / ธุรการ"]],
+  4: [[12.5, .4, 5.8, 3, "ระเบียง", "open"], [18.6, .4, 7, 6, "ห้องประชุม ๑", null, "meeting"], [16.4, 8, 9.2, 6.2, "ห้องประชุม ๒", null, "meeting"], [10.5, 8, 5, 6.2, "พื้นที่พักเบรค", "open"], [12.5, 4, 3.4, 3.2, "พื้นที่พักคอย", "open"]],
+  5: [[12.8, .4, 5.4, 2.8, "Control Room", null, "control"], [13.6, 3.4, 12, 10, "ห้องประชุมใหญ่", null, "meeting"], [8, 10, 5, 4.6, "พื้นที่พักคอย", "open"]],
+};
+const B = SITES.map((s) => ({
+  code: s.code, name: s.name, bW: s.bW ?? 26, bH: s.bH ?? 15, shape: s.shape ?? "block", cut: s.code === "115",
+  floors: s.floors.map((f) => {
+    let rooms = f.rooms.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent, n: r.n })), cfg = false;
+    if (!rooms.length && s.code === "115") { cfg = true; rooms = [...CORE, ...(MAIN[f.no] ?? [])].map((r, i) => ({ x: r[0] / 26, y: r[1] / 15, w: r[2] / 26, h: r[3] / 15, label: (f.overrides ?? {})[i] ?? r[4], kind: r[5] ?? "room", accent: r[6] ?? null, n: 0 })); }
+    return { no: f.no, name: f.name, short: f.name.split(" · ")[0], rooms, cfg };
+  }),
+}));
+let pid = 0; const P = [];
+SITES.forEach((s, bi) => s.floors.forEach((f, fi) => f.pins.forEach((p) => P.push({ pid: ++pid, b: bi, f: fi, x: p.x, y: p.y, id: p.id }))));
+
+const S = { b: null, f: null, bv: "stack", fv: "plan", sel: null, layer: null, dup: false, tab: "on", arm: null, rename: false, q: "", page: 1, z: 1, labels: true, can: true };
+const level = () => S.b === null ? "campus" : S.f === null ? "building" : "floor";
+const placed = () => new Set(P.map((p) => p.id));
+const dups = () => { const n = new Map(); P.forEach((p) => n.set(p.id, (n.get(p.id) ?? 0) + 1)); return new Set([...n].filter(([, c]) => c > 1).map(([id]) => id)); };
+const scopePins = () => P.filter((p) => (S.b === null || p.b === S.b) && (S.f === null || p.f === S.f));
+const regFloor = (d) => { if (!d.loc) return null; const bm = d.loc.match(/อาคาร\s*(\d+)/), fm = d.loc.match(/ชั้น\s*(\d+)/); if (!bm) return null; const bi = B.findIndex((b) => b.code === bm[1]); if (bi < 0) return null; const fi = fm ? B[bi].floors.findIndex((f) => f.no === +fm[1]) : -1; return { b: bi, f: fi }; };
+const here = (d) => { const r = regFloor(d); if (!r || S.b === null || r.b !== S.b) return false; return S.f === null || r.f === S.f; };
+function go(b, f) { Object.assign(S, { b, f, sel: null, arm: null, rename: false, page: 1, z: 1 }); render(); }
+
+/* ── เส้นทาง + ตัวเลือกจอแคบ ── */
+function renderPath() {
+  const lv = level(), parts = [["campus", "แคมปัส"]];
+  if (S.b !== null) parts.push(["b", B[S.b].name]);
+  if (S.f !== null) parts.push(["f", B[S.b].floors[S.f].name]);
+  $("path").innerHTML = parts.map(([k, t], i) => `${i ? "<i>›</i>" : ""}<button class="nxfp-crumb" data-k="${k}"${i === parts.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</button>`).join("");
+  $("pick").innerHTML = lv === "campus" ? "" : `<label>อาคาร<select id="pk-b">${B.map((b, i) => `<option value="${i}"${i === S.b ? " selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>
+    <label>ชั้น<select id="pk-f"><option value="">ทั้งอาคาร (ซ้อนชั้น)</option>${B[S.b].floors.map((f, i) => `<option value="${i}"${i === S.f ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>`;
+  $("page").classList.toggle("at-campus", lv === "campus");
+  $("act-rename").hidden = !(S.can && lv === "floor"); $("act-edit").hidden = !S.can; $("place-btn").hidden = !S.can; $("menu-btn").hidden = !S.can;
+}
+/* ── แถบความครอบคลุม ── */
+function renderCov() {
+  const pl = placed(), dp = dups(), tot = DEVS.length, n = pl.size;
+  $("cov").style.setProperty("--n", ORDER.length + (dp.size ? 1 : 0));
+  $("cov").innerHTML = `<div class="nxfp-covh"><span class="l">ปักหมุดบนผังแล้ว</span><span class="v">${n}<small>จาก ${tot} เครื่อง</small></span><div class="nxfp-meter" role="img" aria-label="ปักหมุดแล้ว ${n} จาก ${tot} เครื่อง"><i style="width:${(n / tot) * 100}%"></i></div></div>` +
+    ORDER.map((c) => { const all = DEVS.filter((d) => d[0] === c), on = all.filter((d) => pl.has(d[1])).length; return `<button data-c="${c}" aria-pressed="${S.layer === c}" title="กดเพื่อดูเฉพาะ ${CAT[c].l}"><span class="l">${glyph(c)}<span class="nxfp-el">${CAT[c].l}</span></span><span class="v">${on}<small> / ${all.length}</small></span></button>`; }).join("") +
+    (dp.size ? `<button class="warn" data-c="dup" aria-pressed="${S.dup}" title="อุปกรณ์เดียวกันถูกปักมากกว่าหนึ่งจุด"><span class="l"><span class="nxfp-el">หมุดซ้ำ ต้องตรวจ</span></span><span class="v">${dp.size}<small> เครื่อง</small></span></button>` : "");
+}
+/* ── อาคารตัดขวาง ── */
+function renderRail() {
+  $("rail").innerHTML = B.map((b, bi) => {
+    const n = P.filter((p) => p.b === bi).length;
+    return `<div class="nxfp-bld${S.b === bi ? " on" : ""}"><button class="nxfp-bh" data-b="${bi}" title="ดูทั้งอาคาร"><span class="nxfp-el">${esc(b.name)}</span><small>${n} หมุด</small></button>` +
+      b.floors.map((f, fi) => ({ f, fi })).reverse().map(({ f, fi }) => { const c = P.filter((p) => p.b === bi && p.f === fi).length; return `<button class="nxfp-fl" data-b="${bi}" data-f="${fi}" aria-current="${S.b === bi && S.f === fi}"><span class="no">${f.no}</span><span class="nxfp-el">${esc(f.name.includes(" · ") ? f.name.split(" · ")[1] : f.short)}</span><span class="ct">${f.rooms.length ? (c ? c + " หมุด" : "—") : "ยังไม่มีผัง"}</span></button>`; }).join("") + `</div>`;
+  }).join("");
+}
+/* ── แปลน ── */
+function boardHTML(bi, fi) {
+  const b = B[bi], f = b.floors[fi], pts = b.cut ? "0,0 100,0 100,70 90.8,100 0,100" : "0,0 100,0 100,100 0,100", dp = dups();
+  const rooms = f.rooms.map((r, i) => { const cls = [r.kind && r.kind !== "room" ? r.kind : "", r.accent ? "acc k-" + ACCENT[r.accent] : "", S.rename && r.kind !== "label" ? "ren" : ""].join(" "); return `<div class="nxfp-room ${cls}" data-r="${i}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%"><span>${esc(r.label)}</span>${r.n ? `<b>${r.n} เครื่อง</b>` : ""}</div>`; }).join("");
+  const pins = P.filter((p) => p.b === bi && p.f === fi).map((p) => { const d = dev.get(p.id), k = CAT[d.cat].k, dim = (S.layer && d.cat !== S.layer) || (S.dup && !dp.has(p.id)) ? " dim" : "", pos = `left:${p.x * 100}%;top:${p.y * 100}%`;
+    return `<button class="nxfp-pin k-${k}${dim}" data-p="${p.pid}" aria-pressed="${S.sel === p.pid}" aria-label="${esc(nameOf(d))} · ${CAT[d.cat].l} · ${STATUS[d.st][1]}" style="${pos}"><span class="d"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span><span class="t">${esc(nameOf(d))}</span></button><i class="nxfp-dot k-${k}${dim}${S.sel === p.pid ? " sel" : ""}" style="${pos}"></i>`; }).join("");
+  const blank = f.rooms.length ? "" : `<div class="nxfp-blank"><span>ชั้นนี้ยังไม่มีผังห้อง — ปักหมุดได้เลย หรือวาดห้องก่อน</span>${S.can ? '<button class="nx-chip" data-act="edit">วาดผังชั้นนี้</button>' : ""}</div>`;
+  return `<div class="nxfp-board${S.arm ? " arm" : ""}${S.labels ? "" : " nolab"}" id="board" style="--z:${S.z}">${rooms}<svg class="nxfp-ol" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${pts}"/></svg>${blank}${pins}</div>`;
+}
+/* ── ฉาก 3 มิติ (ภาพแทนฉาก WebGL เดิม) ── */
+const LAY = { "111": { x: -24, z: -8, w: 30, d: 10, fl: 2 }, "115": { x: 16, z: -18, w: 22, d: 11, fl: 5 }, "123": { x: 30, z: 14, w: 16, d: 12, fl: 2 }, HOSPITAL: { x: -16, z: 24, w: 34, d: 13, fl: 1 } };
+function sceneHTML(only, note) {
+  const U = 7, ZU = 6.5, c = Math.cos(Math.PI / 6), pj = (x, z, h) => [(x - z) * c * U, (x + z) * .5 * U - h * ZU], pts = [], tags = [];
+  const s = (a) => a.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
+  let g = "";
+  B.map((b, i) => ({ b, i, L: LAY[b.code] ?? { x: 0, z: 0, w: 20, d: 12, fl: b.floors.length } })).filter((o) => only == null || o.i === only).sort((a, b2) => (a.L.x + a.L.z) - (b2.L.x + b2.L.z)).forEach(({ b, i, L }) => {
+    const x0 = L.x - L.w / 2, x1 = L.x + L.w / 2, z0 = L.z - L.d / 2, z1 = L.z + L.d / 2, fl = b.floors.length || L.fl, H = fl * 3.2;
+    const top = [pj(x0, z0, H), pj(x1, z0, H), pj(x1, z1, H), pj(x0, z1, H)], f1 = [pj(x1, z0, 0), pj(x1, z1, 0), pj(x1, z1, H), pj(x1, z0, H)], f2 = [pj(x1, z1, 0), pj(x0, z1, 0), pj(x0, z1, H), pj(x1, z1, H)];
+    pts.push(...top, ...f1, ...f2);
+    let lines = ""; for (let k = 1; k < fl; k++) { const h = k * 3.2, a = pj(x1, z0, h), m = pj(x1, z1, h), e = pj(x0, z1, h); lines += `<polyline points="${s([a, m, e])}"/>`; }
+    g += `<g><polygon points="${s(f1)}" style="fill:rgb(52 211 153/.10)"/><polygon points="${s(f2)}" style="fill:rgb(52 211 153/.05)"/><polygon points="${s(top)}" style="fill:rgb(52 211 153/.18)"/><g style="stroke-opacity:.45">${lines}</g></g>`;
+    tags.push({ i, b, at: pj(L.x, L.z, H), n: P.filter((p) => p.b === i).length });
+  });
+  let minX = Math.min(...pts.map((p) => p[0])) - 60, maxX = Math.max(...pts.map((p) => p[0])) + 60, minY = Math.min(...pts.map((p) => p[1])) - 70, maxY = Math.max(...pts.map((p) => p[1])) + 30, w = maxX - minX, h = maxY - minY;
+  if (w / h > 16 / 9) { const nh = w * 9 / 16; minY -= (nh - h) / 2; h = nh; } else { const nw = h * 16 / 9; minX -= (nw - w) / 2; w = nw; }
+  return `<div class="nxfp-scene"><div class="nxfp-campus"><svg viewBox="${minX} ${minY} ${w} ${h}" aria-hidden="true" style="fill:none;stroke:#6ee7b7;stroke-width:1.2;stroke-linejoin:round">${g}</svg>${tags.map((t) => `<button class="nxfp-tag" data-b="${t.i}" style="left:${((t.at[0] - minX) / w) * 100}%;top:${((t.at[1] - minY) / h) * 100}%">${esc(t.b.name.replace("โรงพยาบาลซีเมดลีฟวิ่งแคร์", "โรงพยาบาล"))}<small>${t.b.floors.length} ชั้น · ${t.n} หมุด</small></button>`).join("")}</div><p class="nxfp-cap">${note}</p></div>`;
+}
+function stackHTML(bi) {
+  const b = B[bi];
+  return `<div class="nxfp-stackv${S.bv === "explode" ? " ex" : ""}"><div class="nxfp-st3">${b.floors.map((f, fi) => `<button class="nxfp-plate" data-b="${bi}" data-f="${fi}" style="--i:${fi}" aria-label="เปิดแปลน ${esc(f.name)}">${f.rooms.filter((r) => r.kind !== "label").map((r) => `<i class="r" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%"></i>`).join("")}${P.filter((p) => p.b === bi && p.f === fi).map((p) => `<i class="p k-${CAT[dev.get(p.id).cat].k}" style="left:${p.x * 100}%;top:${p.y * 100}%"></i>`).join("")}<span class="lb">${esc(f.short)}<small>${P.filter((p) => p.b === bi && p.f === fi).length} หมุด</small></span></button>`).join("")}</div></div>`;
+}
+const QUALITY = `<label class="nx-sr" for="q3d">คุณภาพภาพ 3 มิติ</label><select id="q3d"><option>คุณภาพ: อัตโนมัติ (สมดุล)</option><option>คุณภาพ: สูง</option><option>คุณภาพ: สมดุล</option><option>คุณภาพ: ประหยัด</option></select>`;
+const seg = (id, cur, opts) => `<div class="nx-seg" id="${id}" role="group">${opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
+function renderStage() {
+  const lv = level(), legend = `<div class="nxfp-legend">${ORDER.map((c) => `<span class="k-${CAT[c].k}"><i></i>${CAT[c].l}</span>`).join("")}</div>`;
+  let h = "";
+  if (lv === "campus") h = `<div class="nxfp-tb"><span class="ttl">ทั้งแคมปัส · ${B.length} อาคาร · ลากเพื่อหมุน เลื่อนล้อเพื่อซูม</span><div class="nxfp-tools">${QUALITY}</div></div>` + sceneHTML(null, "ฉาก 3 มิติเดิม (WebGL) คงไว้ทั้งหมด — ในแบบนี้เป็นภาพแทน · กดป้ายอาคารเพื่อเข้าอาคาร");
+  else if (lv === "building") {
+    h = `<div class="nxfp-tb">${seg("bv", S.bv, [["stack", "ซ้อนชั้น"], ["explode", "กางออก"], ["scene", "ฉาก 3 มิติ"]])}<div class="nxfp-tools">${S.bv === "scene" ? QUALITY : '<span class="ttl">กดชั้นเพื่อเปิดแปลน</span>'}</div></div>` +
+      (S.bv === "scene" ? sceneHTML(S.b, "ฉาก WebGL เดิมระดับอาคาร — เลือกชั้นจากรายการด้านซ้าย") : stackHTML(S.b) + legend);
+  } else {
+    const tools = S.fv === "plan" ? `<button class="nxfp-ic nxfp-zt" data-z="-1" aria-label="ซูมออก">−</button><span class="nxfp-zoom nxfp-zt">${Math.round(S.z * 100)}%</span><button class="nxfp-ic nxfp-zt" data-z="1" aria-label="ซูมเข้า">+</button><button class="nxfp-ic txt nxfp-zt" data-z="0">พอดีจอ</button><button class="nxfp-ic txt" id="lab" aria-pressed="${S.labels}">ป้ายชื่อ</button>`
+      : S.fv === "iso" ? `<button class="nxfp-ic" data-yaw="-30" aria-label="หมุนซ้าย">↺</button><button class="nxfp-ic" data-yaw="30" aria-label="หมุนขวา">↻</button><button class="nxfp-ic txt" data-t="หมุนอัตโนมัติ">หมุนอัตโนมัติ</button><button class="nxfp-ic txt" id="lab" aria-pressed="${S.labels}">ป้ายชื่อ</button>`
+      : `<button class="nxfp-ic txt" data-t="ตัวอักษรชื่อห้องเล็กลง">A−</button><button class="nxfp-ic txt" data-t="ตัวอักษรชื่อห้องใหญ่ขึ้น">A+</button><button class="nxfp-ic txt" id="lab" aria-pressed="${S.labels}">ป้ายชื่อ</button>${QUALITY}`;
+    const d = S.arm ? dev.get(S.arm) : null;
+    const note = d ? `<div class="nxfp-note"><span>กดบนแปลนตรงจุดที่ติดตั้ง <b>${esc(nameOf(d))}</b> (${d.id})</span><button class="nx-chip" data-act="disarm">ยกเลิก</button></div>`
+      : S.rename ? `<div class="nxfp-note"><span>กดห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button class="nx-chip" data-act="rename-off">เสร็จ</button></div>` : "";
+    h = `<div class="nxfp-tb">${seg("fv", S.fv, [["plan", "แปลน"], ["iso", "ไอโซเมตริก"], ["scene", "ฉาก 3 มิติ"]])}<div class="nxfp-tools">${tools}</div></div>${note}` +
+      (S.fv === "plan" ? `<div class="nxfp-pan">${boardHTML(S.b, S.f)}</div>` : S.fv === "iso" ? `<div class="nxfp-isov" id="isov">${boardHTML(S.b, S.f)}</div>` : sceneHTML(S.b, "ฉาก WebGL เดิมระดับชั้น — ผังห้องและหมุดลอยในฉาก เลือกอุปกรณ์จากรายการด้านขวา")) + legend;
+  }
+  $("stage").innerHTML = h;
+}
+/* ── อุปกรณ์ ── */
+function rows() {
+  const q = S.q.trim().toLowerCase(), dp = dups(), pl = placed();
+  const ok = (d) => (!S.layer || d.cat === S.layer) && (!q || [d.id, d.name, d.brand, d.ip, d.ph, d.nl, d.loc, d.type].some((v) => (v || "").toLowerCase().includes(q)));
+  const on = (q || S.dup ? P : scopePins()).filter((p) => ok(dev.get(p.id)) && (!S.dup || dp.has(p.id))).map((p) => ({ p, d: dev.get(p.id) }));
+  const off = [...dev.values()].filter((d) => !pl.has(d.id) && ok(d)).map((d) => ({ d, here: here(d) })).sort((a, b) => b.here - a.here);
+  return { on, off };
+}
+const PER = 7;
+const line2 = (d, loc) => [nameOf(d) === d.id ? CAT[d.cat].l : d.id, loc && d.loc ? d.loc : subOf(d) || [d.brand, d.type].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+function renderSide() {
+  const lv = level(), { on, off } = rows(), list = S.tab === "on" ? on : off, pages = Math.max(1, Math.ceil(list.length / PER));
+  S.page = Math.min(S.page, pages);
+  const part = list.slice((S.page - 1) * PER, S.page * PER), sp = S.sel ? P.find((p) => p.pid === S.sel) : null;
+  let det = "";
+  if (sp) {
+    const d = dev.get(sp.id), st = STATUS[d.st], rf = regFloor(d), where = `${B[sp.b].name} · ${B[sp.b].floors[sp.f].short}`, dp = dups();
+    const flags = [];
+    if (dp.has(d.id)) flags.push(`เครื่องนี้ถูกปักไว้ ${P.filter((p) => p.id === d.id).length} จุด (${P.filter((p) => p.id === d.id).map((p) => B[p.b].name + " " + B[p.b].floors[p.f].short).join(" และ ")}) — ควรเหลือจุดเดียว`);
+    if (rf && (rf.b !== sp.b || (rf.f >= 0 && rf.f !== sp.f))) flags.push(`ทะเบียนระบุที่ตั้ง "${d.loc}" ไม่ตรงกับชั้นที่ปักหมุด`);
+    if (d.st === "retired") flags.push("เครื่องนี้ยกเลิกใช้งานแล้ว แต่ยังมีหมุดบนผัง");
+    const kv = [["ประเภท", CAT[d.cat].l], ["ยี่ห้อ / รุ่น", [d.brand, d.type].filter(Boolean).join(" ") || "—"], d.cat === "06" ? ["เบอร์โทร", d.ph || "—"] : null, d.cat === "10" ? ["ป้ายกำกับ", d.nl || "—"] : null, ["IP Address", d.ip || "—", 1], ["แผนก", d.dept || "—"], ["ปักหมุดที่", where], ["ที่ตั้งตามทะเบียน", d.loc || "—"]].filter(Boolean);
+    det = `<div class="nxfp-box"><div class="nxfp-det"><div class="nxfp-dh">${glyph(d.cat)}<div><b>${esc(nameOf(d))}</b><span>${d.id}</span></div><button class="nxfp-ic" data-act="unsel" aria-label="ปิดรายละเอียด">✕</button></div>
+      <span class="nxfp-st ${st[0]}">${st[1]}</span>${flags.map((f) => `<div class="nxfp-flag">${esc(f)}</div>`).join("")}
+      <dl class="nxfp-kv">${kv.map(([k, v, m]) => `<dt>${k}</dt><dd${m ? ' class="m"' : ""}>${esc(v)}</dd>`).join("")}</dl>
+      <div class="nxfp-row"><a class="nx-chip" href="#" data-t="เปิดหน้าอุปกรณ์ ${d.id}">เปิดหน้าอุปกรณ์</a><a class="nx-chip" href="#" data-t="ไปหน้าพิมพ์ป้ายของ ${d.id}">พิมพ์ป้าย</a>${S.can ? '<button class="nx-chip crit" data-act="unpin">เอาหมุดออก</button>' : ""}</div>
+      ${S.can ? '<p class="nx-note" style="margin:0">ย้ายตำแหน่ง: ลากหมุดบนแปลน</p>' : ""}</div></div>`;
+  }
+  const scope = S.q.trim() ? "ผลค้นหาทั้งแคมปัส" : S.dup ? "หมุดซ้ำทั้งแคมปัส" : lv === "campus" ? "ทั้งแคมปัส" : lv === "building" ? B[S.b].name : B[S.b].floors[S.f].short;
+  let body = "";
+  if (!part.length) body = `<div class="nxfp-none">${S.tab === "on" ? (S.q || S.layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : "ยังไม่มีหมุดในส่วนนี้" + (S.can ? " — เปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : "")) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>`;
+  else if (S.tab === "on") body = part.map(({ p, d }) => `<button class="nxfp-dev" data-p="${p.pid}" aria-pressed="${S.sel === p.pid}">${glyph(d.cat)}<span style="min-width:0"><b class="nxfp-el">${esc(nameOf(d))}</b><span class="s nxfp-el">${esc(line2(d))}</span></span><span class="go">${lv === "floor" && !S.q && !S.dup ? "" : esc(B[p.b].code === "HOSPITAL" ? "รพ." : B[p.b].code) + " · " + esc(B[p.b].floors[p.f].short)}</span></button>`).join("");
+  else {
+    let lastHere = null;
+    body = part.map(({ d, here: hr }) => { let grp = ""; if (lv !== "campus" && hr !== lastHere) { grp = `<div class="nxfp-grp">${hr ? `ทะเบียนระบุว่าอยู่${lv === "floor" ? "ชั้นนี้" : "อาคารนี้"}` : "เครื่องอื่น"}</div>`; lastHere = hr; } const rf = regFloor(d);
+      return `${grp}<button class="nxfp-dev" data-d="${d.id}" aria-pressed="${S.arm === d.id}">${glyph(d.cat)}<span style="min-width:0"><b class="nxfp-el">${esc(nameOf(d))}</b><span class="s nxfp-el">${esc(line2(d, true))}</span></span><span class="go">${!S.can ? "" : S.arm === d.id ? "กำลังวาง" : lv === "floor" ? "วาง" : rf && rf.f >= 0 ? "ไปชั้นนั้น" : ""}</span></button>`; }).join("");
+  }
+  $("side").innerHTML = `<div class="nxfp-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="หาอุปกรณ์: ชื่อ เลขทรัพย์สิน IP เบอร์โทร" aria-label="ค้นหาอุปกรณ์ทั้งแคมปัส" value="${esc(S.q)}"></div>${det}
+    <div class="nxfp-box"><div class="nxfp-tabs" role="tablist"><button role="tab" data-tab="on" aria-selected="${S.tab === "on"}">บนผัง ${on.length}</button><button role="tab" data-tab="off" aria-selected="${S.tab === "off"}">ยังไม่ปัก ${off.length}</button></div>
+    <div class="nxfp-grp">${esc(S.tab === "on" ? scope : "ทั้งทะเบียน")}${S.layer ? " · เฉพาะ " + CAT[S.layer].l : ""}</div>${body}
+    ${pages > 1 ? `<div class="nxfp-pager"><button class="nx-chip" data-pg="-1"${S.page <= 1 ? " disabled" : ""}>ก่อนหน้า</button><span>หน้า ${S.page} / ${pages}</span><button class="nx-chip" data-pg="1"${S.page >= pages ? " disabled" : ""}>ถัดไป</button></div>` : ""}</div>`;
+}
+function render(keepFocus) { renderPath(); renderCov(); renderRail(); renderStage(); renderSide(); if (keepFocus) { const q = $("q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+
+/* ── เหตุการณ์ ── */
+$("path").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k; if (k === "campus") go(null, null); else if (k === "b") go(S.b, null); });
+$("pick").addEventListener("change", (e) => { if (e.target.id === "pk-b") go(+e.target.value, null); else go(S.b, e.target.value === "" ? null : +e.target.value); });
+$("cov").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.c === "dup") { S.dup = !S.dup; S.tab = "on"; } else S.layer = S.layer === b.dataset.c ? null : b.dataset.c; S.page = 1; render(); });
+$("rail").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; go(+b.dataset.b, b.dataset.f == null ? null : +b.dataset.f); });
+$("stage").addEventListener("click", (e) => {
+  const t = e.target, sg = t.closest(".nx-seg button"), pin = t.closest(".nxfp-pin"), tag = t.closest(".nxfp-tag"), plate = t.closest(".nxfp-plate"), act = t.closest("[data-act]"), z = t.closest("[data-z]"), yaw = t.closest("[data-yaw]"), tx = t.closest("[data-t]"), room = t.closest(".nxfp-room.ren");
+  if (sg) { const id = sg.parentElement.id; S[id] = sg.dataset.v; S.arm = null; render(); return; }
+  if (tag) { go(+tag.dataset.b, level() === "floor" ? S.f : null); return; }
+  if (plate) { go(+plate.dataset.b, +plate.dataset.f); return; }
+  if (act) { const a = act.dataset.act; if (a === "disarm") S.arm = null; if (a === "rename-off") S.rename = false; if (a === "edit") return openEd(); render(); return; }
+  if (z) { const v = +z.dataset.z; S.z = v === 0 ? 1 : Math.max(1, Math.min(3, +(S.z + v * .5).toFixed(1))); render(); return; }
+  if (yaw) { const el = $("isov"), b = el.querySelector(".nxfp-board"), cur = parseFloat(b.style.getPropertyValue("--yaw")) || -32; b.style.setProperty("--yaw", cur + +yaw.dataset.yaw + "deg"); return; }
+  if (t.closest("#lab")) { S.labels = !S.labels; render(); return; }
+  if (tx) { toast(tx.dataset.t + " (ทำงานเหมือนหน้าเดิม)"); return; }
+  if (room && !t.closest("input")) { const r = B[S.b].floors[S.f].rooms[+room.dataset.r]; room.innerHTML = `<input value="${esc(r.label)}" aria-label="ชื่อห้อง">`; const i = room.firstChild; i.focus(); i.select(); i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { r.label = i.value.trim() || r.label; toast("บันทึกชื่อห้องแล้ว (mockup ไม่ได้บันทึกจริง)"); render(); } if (ev.key === "Escape") { ev.stopPropagation(); render(); } }); return; }
+  if (pin) { S.sel = S.sel === +pin.dataset.p ? null : +pin.dataset.p; S.arm = null; render(); return; }
+  const bd = t.closest("#board");
+  if (bd && S.arm && S.fv === "plan") { const r = bd.getBoundingClientRect(), np = { pid: ++pid, b: S.b, f: S.f, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, id: S.arm }; P.push(np); toast(`ปักหมุด ${nameOf(dev.get(S.arm))} แล้ว (mockup ไม่ได้บันทึกจริง)`); Object.assign(S, { arm: null, sel: np.pid, tab: "on", page: 1 }); render(); }
+});
+$("side").addEventListener("input", (e) => { if (e.target.id === "q") { S.q = e.target.value; S.page = 1; render(true); } });
+$("side").addEventListener("click", (e) => {
+  const t = e.target, tab = t.closest("[data-tab]"), pg = t.closest("[data-pg]"), dp = t.closest(".nxfp-dev[data-p]"), dd = t.closest(".nxfp-dev[data-d]"), act = t.closest("[data-act]"), tx = t.closest("[data-t]");
+  if (tx) { e.preventDefault(); toast(tx.dataset.t); return; }
+  if (tab) { S.tab = tab.dataset.tab; S.page = 1; S.arm = null; render(); return; }
+  if (pg) { S.page += +pg.dataset.pg; renderSide(); return; }
+  if (act) { if (act.dataset.act === "unpin") { const i = P.findIndex((p) => p.pid === S.sel); P.splice(i, 1); toast("เอาหมุดออกแล้ว (mockup ไม่ได้บันทึกจริง)"); } S.sel = null; render(); return; }
+  if (dp) { const p = P.find((x) => x.pid === +dp.dataset.p); Object.assign(S, { b: p.b, f: p.f, sel: p.pid, arm: null, rename: false, fv: S.fv === "scene" ? "plan" : S.fv }); render(); $("stage").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+  if (dd) {
+    if (!S.can) { toast("บัญชีนี้ดูได้อย่างเดียว"); return; }
+    const d = dev.get(dd.dataset.d), rf = regFloor(d);
+    if (level() === "floor") { S.fv = "plan"; S.arm = S.arm === d.id ? null : d.id; render(); if (S.arm) $("stage").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    else if (rf && rf.f >= 0) { Object.assign(S, { b: rf.b, f: rf.f, fv: "plan", sel: null, arm: d.id, page: 1 }); render(); $("stage").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    else toast("เลือกชั้นที่จะปักหมุดก่อน");
+  }
+});
+$("place-btn").addEventListener("click", () => { S.tab = "off"; S.page = 1; render(); $("side").scrollIntoView({ block: "nearest", behavior: "smooth" }); toast(level() === "floor" ? "เลือกอุปกรณ์จากรายการ แล้วกดบนแปลน" : "เลือกอุปกรณ์ — ถ้าทะเบียนระบุชั้นไว้ ระบบพาไปชั้นนั้นให้"); });
+$("menu-btn").addEventListener("click", () => { const open = $("menu").hidden; $("menu").hidden = !open; $("menu-btn").setAttribute("aria-expanded", String(open)); });
+$("act-rename").addEventListener("click", () => { S.rename = true; S.fv = "plan"; S.arm = null; render(); });
+$("act-edit").addEventListener("click", () => openEd());
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu-btn")) { $("menu").hidden = true; $("menu-btn").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (S.arm || S.rename)) { S.arm = null; S.rename = false; render(); } });
+
+/* ═══ โหมดแก้ไขผัง ═══ */
+const E = { b: 0, f: 0, sel: null };
+const KINDS = [["room", "ห้อง"], ["open", "พื้นที่เปิด"], ["stair", "บันได"], ["lift", "ลิฟท์"], ["void", "โถงโล่ง"], ["label", "ป้ายข้อความ"]], ACCS = [["", "ปกติ"], ["server", "Server"], ["it", "IT"], ["cctv", "CCTV"], ["control", "Control"], ["meeting", "ประชุม"], ["net", "Network"]];
+const SHAPES = [["block", "ตึกสี่เหลี่ยม"], ["L", "ตึกรูปตัว L"], ["tower", "ตึกสูง"], ["house", "อาคารเตี้ย"]];
+const opt = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === (cur ?? "") ? " selected" : ""}>${l}</option>`).join("");
+function openEd() { E.b = S.b ?? 0; E.f = S.f ?? 0; E.sel = null; $("page").hidden = true; $("ed").hidden = false; renderEd(); scrollTo(0, 0); }
+function renderEd() {
+  const b = B[E.b], f = b.floors[E.f], HS = [[0, 0], [50, 0], [100, 0], [100, 50], [100, 100], [50, 100], [0, 100], [0, 50]];
+  $("ed-ttl").textContent = `แก้ไขผัง · ${b.name}${f ? " · " + f.short : ""}`;
+  $("ed-left").innerHTML = `<div class="nxfp-box"><div class="nxfp-form" style="padding-top:16px"><label>อาคาร<select id="ed-b">${B.map((x, i) => `<option value="${i}"${i === E.b ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>
+    <div class="nxfp-bh2"><span>${b.floors.length} ชั้น</span><button class="nx-chip" data-t="เพิ่มชั้นใหม่ต่อจากชั้นบนสุด">+ เพิ่มชั้น</button></div>
+    ${b.floors.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => `<button class="nxfp-rm" data-f="${i}" aria-pressed="${i === E.f}"><span class="nxfp-el">${esc(x.name)}</span><small>${x.cfg ? "ผังเดิม" : x.rooms.length + " ห้อง"}</small></button>`).join("")}
+    <div class="nxfp-form" style="padding-top:12px"><div class="nxfp-row"><button class="nx-chip" data-t="เปิดหน้าต่างเปลี่ยนชื่อชั้น">เปลี่ยนชื่อชั้น</button><button class="nx-chip crit" data-t="ถามยืนยัน: ลบชั้นนี้ ห้องทั้งหมดในชั้นจะถูกลบไปด้วย">ลบชั้น</button></div></div></div>
+    <div class="nxfp-box"><div class="nxfp-bh2"><span>รูปทรงอาคาร (ฉาก 3 มิติ)</span></div><div class="nxfp-form"><label>โมเดลตึก<select>${opt(SHAPES, b.shape)}</select></label><div class="two"><label>กว้าง (ม.)<input type="number" value="${b.bW}"></label><label>ลึก (ม.)<input type="number" value="${b.bH}"></label></div><label>จำนวนชั้น<input type="number" value="${b.floors.length}"></label><button class="nx-chip" style="justify-content:center" data-t="บันทึกรูปทรงแล้ว (mockup ไม่ได้บันทึกจริง)">บันทึกรูปทรง</button></div></div>`;
+  const rooms = f.rooms.map((r, i) => { const sel = !f.cfg && E.sel === i; return `<div class="nxfp-er ${f.cfg ? "pv" : ""} ${r.accent ? "acc k-" + ACCENT[r.accent] : ""} ${sel ? "sel" : ""}" data-r="${i}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%">${esc(r.label)}${sel ? HS.map(([l, t]) => `<i class="h" style="left:${l}%;top:${t}%"></i>`).join("") : ""}</div>`; }).join("");
+  $("ed-stage").innerHTML = `<div class="nxfp-tb"><span class="ttl">ลากบนพื้นที่ว่างเพื่อวาดห้อง · กดห้องเพื่อเลือก แล้วลากย้ายหรือดึงมุมเพื่อปรับขนาด</span></div><div class="nxfp-pan"><div class="nxfp-board nxfp-edb" id="ed-board">${rooms}${f.cfg ? `<div class="nxfp-seed"><span>ชั้นนี้ยังใช้ผังเดิมที่ฝังในระบบ — นำเข้าก่อนจึงแก้ไขได้</span><button class="nx-chip" id="ed-seed">นำเข้าผังนี้เพื่อแก้ไข</button></div>` : ""}</div></div>`;
+  const r = !f.cfg && E.sel != null ? f.rooms[E.sel] : null;
+  $("ed-right").innerHTML = `<div class="nxfp-box"><div class="nxfp-bh2"><span>ห้องที่เลือก</span></div>${r ? `<div class="nxfp-form"><label>ชื่อห้อง<input id="er-name" value="${esc(r.label)}"></label><div class="two"><label>ชนิด<select id="er-kind">${opt(KINDS, r.kind)}</select></label><label>สี<select id="er-acc">${opt(ACCS, r.accent)}</select></label></div><label class="chk"><input type="checkbox" checked>เก็บอุปกรณ์ได้ (ให้เลือกห้องนี้ตอนระบุที่ตั้งอุปกรณ์)</label><p class="nx-note" style="margin:0">ขนาด ${(r.w * b.bW).toFixed(1)} × ${(r.h * b.bH).toFixed(1)} ม.</p><button class="nx-chip crit" id="er-del" style="justify-content:center">ลบห้องนี้</button></div>` : `<div class="nxfp-none" style="border:0">กดห้องบนกระดานหรือในรายการด้านล่าง</div>`}</div>
+    <div class="nxfp-box"><div class="nxfp-bh2"><span>ห้องในชั้นนี้ · ${f.cfg ? 0 : f.rooms.length}</span></div><div class="nxfp-list">${f.cfg || !f.rooms.length ? `<div class="nxfp-none">ยังไม่มีห้อง — ลากวาดบนกระดาน</div>` : f.rooms.map((x, i) => `<button class="nxfp-rm" data-r="${i}" aria-pressed="${E.sel === i}"><span class="nxfp-el">${esc(x.label)}</span><small>${(KINDS.find((k) => k[0] === (x.kind ?? "room")) ?? KINDS[0])[1]}</small></button>`).join("")}</div></div>`;
+}
+$("ed").addEventListener("click", (e) => {
+  const t = e.target, tx = t.closest("[data-t]"), fl = t.closest("#ed-left .nxfp-rm"), rm = t.closest("#ed-right .nxfp-rm"), er = t.closest(".nxfp-er");
+  if (tx) { toast(tx.dataset.t); return; }
+  if (t.closest("#ed-done")) { $("ed").hidden = true; $("page").hidden = false; render(); return; }
+  if (t.closest("#ed-addb")) { toast("เปิดหน้าต่างเพิ่มอาคาร: รหัส ชื่อ โมเดลตึก จำนวนชั้น"); return; }
+  if (t.closest("#ed-seed")) { B[E.b].floors[E.f].cfg = false; toast("นำเข้าผังเดิมแล้ว (mockup ไม่ได้บันทึกจริง)"); renderEd(); return; }
+  if (t.closest("#er-del")) { B[E.b].floors[E.f].rooms.splice(E.sel, 1); E.sel = null; toast("ลบห้องแล้ว (mockup ไม่ได้บันทึกจริง)"); renderEd(); return; }
+  if (fl) { E.f = +fl.dataset.f; E.sel = null; renderEd(); return; }
+  if (rm) { E.sel = +rm.dataset.r; renderEd(); return; }
+  if (er && !er.classList.contains("pv")) { E.sel = +er.dataset.r; renderEd(); }
+});
+$("ed").addEventListener("change", (e) => {
+  const r = B[E.b].floors[E.f].rooms[E.sel];
+  if (e.target.id === "ed-b") { E.b = +e.target.value; E.f = 0; E.sel = null; renderEd(); }
+  else if (e.target.id === "er-name") { r.label = e.target.value; renderEd(); }
+  else if (e.target.id === "er-kind") { r.kind = e.target.value; renderEd(); }
+  else if (e.target.id === "er-acc") { r.accent = e.target.value || null; renderEd(); }
+});
+let draw = null;
+$("ed-stage").addEventListener("pointerdown", (e) => { const bd = $("ed-board"); if (!bd || e.target !== bd || B[E.b].floors[E.f].cfg) return; const r = bd.getBoundingClientRect(); draw = { r, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, el: Object.assign(document.createElement("div"), { className: "nxfp-draft", innerHTML: "<span></span>" }) }; bd.appendChild(draw.el); bd.setPointerCapture(e.pointerId); });
+$("ed-stage").addEventListener("pointermove", (e) => { if (!draw) return; const cl = (v) => Math.max(0, Math.min(1, v)), x = cl((e.clientX - draw.r.left) / draw.r.width), y = cl((e.clientY - draw.r.top) / draw.r.height); draw.box = { x: Math.min(x, draw.x), y: Math.min(y, draw.y), w: Math.abs(x - draw.x), h: Math.abs(y - draw.y) }; Object.assign(draw.el.style, { left: draw.box.x * 100 + "%", top: draw.box.y * 100 + "%", width: draw.box.w * 100 + "%", height: draw.box.h * 100 + "%" }); draw.el.firstChild.textContent = `${(draw.box.w * B[E.b].bW).toFixed(1)} × ${(draw.box.h * B[E.b].bH).toFixed(1)} ม.`; });
+$("ed-stage").addEventListener("pointerup", () => { if (!draw) return; const d = draw.box; draw = null; if (d && d.w > .02 && d.h > .02) { const rs = B[E.b].floors[E.f].rooms; rs.push({ ...d, label: "ห้องใหม่", kind: "room", accent: null, n: 0 }); E.sel = rs.length - 1; toast("วาดห้องแล้ว — ตั้งชื่อทางขวา (mockup ไม่ได้บันทึกจริง)"); } renderEd(); });
+
+/* ── ตัวควบคุมของ mockup ── */
+function pair(a, b, fn) { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); }
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+pair("w-full", "w-app", (full) => $("frame").classList.toggle("inapp", !full));
+pair("c-edit", "c-view", (can) => { S.can = can; S.arm = null; S.rename = false; render(); });
+const hp = new URLSearchParams(location.hash.slice(1)); if (hp.has("b")) { S.b = +hp.get("b"); if (hp.has("f")) S.f = +hp.get("f"); if (hp.has("bv")) S.bv = hp.get("bv"); if (hp.has("fv")) S.fv = hp.get("fv"); if (hp.has("sel")) S.sel = +hp.get("sel"); if (hp.has("tab")) S.tab = hp.get("tab"); }
+render(); if (hp.has("ed")) openEd();
+</script>

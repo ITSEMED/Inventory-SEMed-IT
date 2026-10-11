@@ -3,7 +3,9 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { getOperator, hasCap } from "@/lib/actions/_session";
-import { FloorPlanWorkspace } from "./floorplan-workspace";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { NxFloorplan } from "@/components/network/nx-floorplan";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
@@ -204,13 +206,13 @@ export default async function FloorPlanPage() {
   const canEdit = op.isSystemAdmin || (await hasCap("network:update"));
 
   return (
-    <PageShell
-      title="แผนผังเครือข่าย 3D"
-      subtitle="ผังตำแหน่งอุปกรณ์เครือข่ายรายอาคาร · มุมมองรวมแบบ Network Topology"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className=""
-    >
-      <FloorPlanWorkspace buildings={buildings} pickable={pickable} canEdit={canEdit} />
+    <PageShell title="แผนผังอาคาร 3 มิติ" subtitle="ตำแหน่งอุปกรณ์เครือข่ายรายอาคารและรายชั้น">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} />
+        </div>
+      </div>
     </PageShell>
   );
 }

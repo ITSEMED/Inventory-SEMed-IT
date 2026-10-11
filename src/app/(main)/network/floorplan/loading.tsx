@@ -1,12 +1,24 @@
 import { TopBar } from "@/components/layout/topbar";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/network/nx-floorplan.css";
 
-/** route นี้ query หนัก (3 Promise.all, 6 prisma call) — กันจอว่างระหว่างรอ (DESIGN.md §12) */
+/** โครงร่างตอนโหลด — จองพื้นที่ตามผังของหน้าจริง (เส้นทาง → แถบความครอบคลุม → เวที + รายการอุปกรณ์) (DESIGN.md §12) */
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="แผนผังเครือข่าย 3D" subtitle="กำลังโหลด…" />
-      <div className="flex-1 p-6">
-        <span className="skeleton block h-[60vh] rounded-2xl" aria-hidden="true" />
+      <TopBar title="แผนผังอาคาร 3 มิติ" subtitle="กำลังโหลด…" />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxfp">
+            <span className="nx-sk h-[44px]" />
+            <span className="nx-sk h-[92px]" />
+            <div className="nxfp-lay">
+              <span className="nx-sk h-[60vh]" />
+              <span className="nx-sk h-[60vh]" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

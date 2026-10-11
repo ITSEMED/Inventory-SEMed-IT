@@ -264,11 +264,8 @@ test("ห้ามอ่าน window/localStorage ใน initial state ขอ�
  * campus-3d-map.tsx บรรทัดบนสุดของ component
  */
 const ROOM_GLOBS = /^src\/(app\/\(main\)\/network|components\/network)\//;
-const ROOM_ALLOW = new Set([
-  "src/components/network/campus-3d/campus-scene.ts",
-  "src/components/network/campus-3d/campus-3d-map.tsx",
-  "src/components/network/campus-3d/scene-data.ts",
-]);
+// ว่างแล้วตั้งแต่ 2569-10-11: ฉากแคมปัสเดิมถูกแทนด้วย src/lib/floorplan/scene/floor-scene.ts ซึ่งตามโหมดสีของแอป (สีของฉากอยู่ใต้ src/lib ไม่ใช่ใต้ network/**)
+const ROOM_ALLOW = new Set<string>([]);
 const ROOM_PENDING = new Set<string>([]);
 
 test("ห้องเซิร์ฟเวอร์ (network/**) ห้ามฮาร์ดโค้ดสี hex — ต้องมาจาก src/lib/room-palette.ts (--rk-*)", () => {
@@ -510,8 +507,6 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
  */
 const PALETTE_PENDING = new Set<string>([
   "src/app/(main)/assets/labels/label-generator.tsx",
-  "src/app/(main)/network/floorplan/floor-editor.tsx",
-  "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
   // hover overlay บนรูปจริงของห้อง — สีต้องคงที่ไม่ขึ้นกับธีม เหมือนเหตุผลของ document-preview.tsx
   "src/app/(main)/settings/sites/[id]/site-photo-gallery.tsx",
   // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ

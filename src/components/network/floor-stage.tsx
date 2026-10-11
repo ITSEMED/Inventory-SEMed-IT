@@ -1,0 +1,72 @@
+"use client";
+
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, ScenePin, SceneView } from "@/lib/floorplan/scene/floor-scene";
+
+export interface FloorStageHandle { zoomBy(factor: number): void; resetView(): void; setQuality(maxRatio: number): void }
+
+const isDark = () => document.documentElement.classList.contains("dark");
+
+/**
+ * เวทีของแผนผังอาคาร 3 มิติ — ครอบฉาก three.js ใน src/lib/floorplan/scene/floor-scene.ts
+ * ฉากโหลดด้วย dynamic import หลัง mount (three ไม่เข้า bundle ของหน้าอื่น) · หน้าจอแม่ถือสถานะทั้งหมดแล้วส่งลงมาเป็น view / pins
+ * children = ปุ่มและป้ายที่ลอยทับฉาก (แต่ละตัวบอกตำแหน่งด้วย data-at ฉากเป็นผู้ย้ายให้ทุกเฟรม) · extra = ของที่อยู่กับที่ในกรอบเวที
+ * โครงอาคารเปลี่ยน (เพิ่มชั้น วาดห้อง) = สร้างฉากใหม่ทั้งฉาก · หมุดเปลี่ยน = สร้างเฉพาะเนื้อฉากใหม่ กล้องอยู่ที่เดิม
+ * เบราว์เซอร์เปิด WebGL ไม่ได้ = เรียก onUnsupported
+ */
+export const FloorStage = forwardRef<FloorStageHandle, {
+  buildings: SceneBuilding[]; pins: ScenePin[]; view: SceneView; events: FloorSceneEvents; label: string;
+  onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
+}>(function FloorStage({ buildings, pins, view, events, label, onUnsupported, children, extra }, ref) {
+  const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
+  const handle = useRef<FloorSceneHandle | null>(null);
+  const [ready, setReady] = useState(0);
+  const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
+  const pinSignature = useMemo(() => JSON.stringify(pins), [pins]);
+  const viewSignature = JSON.stringify(view);
+  const live = useRef({ buildings, pins, view, events, onUnsupported });
+  useEffect(() => { live.current = { buildings, pins, view, events, onUnsupported }; });
+  const builtPins = useRef("");
+
+  useEffect(() => {
+    const el = viewRef.current, canvas = canvasRef.current, overlay = overlayRef.current;
+    if (!el || !canvas || !overlay) return;
+    let dead = false, mounted: FloorSceneHandle | null = null;
+    import("@/lib/floorplan/scene/floor-scene").then((m) => {
+      if (dead) return;
+      builtPins.current = JSON.stringify(live.current.pins);
+      mounted = m.mountFloorScene({ view: el, canvas, overlay }, live.current.buildings, live.current.pins, {
+        onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
+        onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y),
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark() });
+      if (!mounted) { live.current.onUnsupported(); return; }
+      handle.current = mounted; mounted.setView(live.current.view); setReady((n) => n + 1);
+    }).catch(() => { if (!dead) live.current.onUnsupported(); });
+    return () => { dead = true; mounted?.dispose(); handle.current = null; };
+  }, [signature]);
+
+  useEffect(() => {
+    if (!handle.current || builtPins.current === pinSignature) return;
+    builtPins.current = pinSignature; handle.current.setPins(live.current.pins);
+  }, [pinSignature, ready]);
+  useEffect(() => { handle.current?.setView(live.current.view); }, [viewSignature, ready]);
+  // โหมดมืด/สว่างของแอปเปลี่ยน (.dark บน html) → ฉากเปลี่ยนสีตาม
+  useEffect(() => {
+    const mo = new MutationObserver(() => handle.current?.setDark(isDark()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
+  useImperativeHandle(ref, () => ({
+    zoomBy: (k) => handle.current?.zoomBy(k), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q),
+  }), []);
+
+  return (
+    <div className={`nxfb-view${view.armed ? " arm" : ""}`} ref={viewRef} role="group" aria-label={label}>
+      <canvas key={signature} ref={canvasRef} aria-hidden="true" />
+      {view.f !== null && <i className="nxfb-scan go" key={`${view.b}-${view.f}`} aria-hidden="true" />}
+      <div className="nxfb-ov" ref={overlayRef}>{children}</div>
+      {extra}
+      {ready === 0 && <p className="nxfb-wait">กำลังประกอบฉาก…</p>}
+    </div>
+  );
+});
