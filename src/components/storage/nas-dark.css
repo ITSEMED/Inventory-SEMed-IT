@@ -139,3 +139,37 @@
   .nx-evl li > span { grid-column: 2; }
   .nx-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); }
 }
+/* ───── แถบความสดของข้อมูล (แบบ: docs/mockups/nas-freshness.html · เนื้อหา: src/lib/nas/freshness-view.ts) ─────
+   ป้ายระดับ + เวลาของข้อมูล + เส้นทาง 3 ช่วง NAS → ตัวส่ง → เว็บ + วิธีแก้ของช่วงที่ติด · จอกว้าง ≥760px ของกล่อง ช่วงเรียงแนวนอน */
+.nasx .nxnf { container-type: inline-size; display: grid; gap: 14px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nasx .nxn > .nxnf { grid-column: 1 / -1; }
+.nasx .nxnf.late { border-color: color-mix(in srgb, var(--nx-warn) 45%, var(--nx-line)); }
+.nasx .nxnf.offline { border-color: color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); }
+.nxnf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nxnf-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nxnf-pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.nxnf-pill.fresh { color: var(--nx-ok); } .nxnf-pill.fresh i { box-shadow: 0 0 8px currentColor; }
+.nxnf-pill.late { color: var(--nx-warn); } .nxnf-pill.offline { color: var(--nx-crit); } .nxnf-pill.never { color: var(--nx-muted); }
+.nxnf-when { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.nxnf-when b { font-size: clamp(17px, 3.6cqw, 21px); font-weight: 400; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
+.nxnf-when b em { font-style: normal; color: var(--nx-soft); font-size: .82em; margin-left: 6px; white-space: nowrap; }
+.nxnf-when span { font-size: 13.5px; color: var(--nx-muted); }
+.nasx .nxnf-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nxnf-path li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; align-items: start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+@container (min-width: 760px) {
+  .nasx .nxnf-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .nxnf-path li { border-radius: 0; border-left-width: 0; }
+  .nxnf-path li:first-child { border-left-width: 1px; border-radius: 14px 0 0 14px; }
+  .nxnf-path li:last-child { border-radius: 0 14px 14px 0; }
+  .nxnf-path li + li::before { content: "›"; position: absolute; left: -7px; top: 50%; translate: 0 -50%; width: 14px; height: 22px; display: grid; place-items: center; font-size: 15px; color: var(--nx-muted); background: var(--nx-card-b); border-radius: 6px; }
+}
+.nxnf-mark { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; border: 1px solid currentColor; }
+.nxnf-path li.ok .nxnf-mark { color: var(--nx-ok); }
+.nxnf-path li.bad .nxnf-mark { color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 14%, transparent); }
+.nxnf-path li.idle .nxnf-mark { color: var(--nx-muted); }
+.nxnf-path li.bad { border-color: color-mix(in srgb, var(--nx-crit) 55%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 7%, transparent); }
+.nxnf-path b { font-size: 14.5px; font-weight: 500; }
+.nxnf-path small { grid-column: 2; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxnf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nasx .nxnf-fix { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.65; color: var(--nx-text); background: rgb(var(--nx-w) / .04); border: 1px dashed var(--nx-line-hi); }
+.nxnf-fix b { font-weight: 500; }

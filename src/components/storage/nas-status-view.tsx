@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/utils";
 import { formatGib } from "@/lib/format-capacity";
 import type { DiskHealth, MappedDisk, MappedNas } from "@/lib/nas/dsm-map";
 import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import type { NasFreshnessView } from "@/lib/nas/freshness-view";
 import { calcRaid, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
 
 /** ข้อมูลที่หน้าจอใช้ — ทุกฟิลด์เป็นชนิดที่ serialize ได้ (ส่งจาก server component ได้ตรง ๆ) */
@@ -162,7 +163,7 @@ function BayG({ b, i, L, pct, onHover, onClick }: { b: Bay; i: number; L: Layout
   );
 }
 
-export function NasStatusView({ data }: { data: NasViewData }) {
+export function NasStatusView({ data, freshness = null }: { data: NasViewData; /** แถบความสดของข้อมูล (สร้างฝั่ง server จาก buildNasFreshnessView) — null = ข้อมูลตัวอย่าง */ freshness?: NasFreshnessView | null }) {
   const { volumes, pools, bayCount } = data;
   const narrow = useNarrow();
 
@@ -270,7 +271,11 @@ export function NasStatusView({ data }: { data: NasViewData }) {
   } else if (level === "watch" || warnDisks) {
     tone = "warn"; label = warnDisks ? "ดิสก์มีข้อควรเฝ้าระวัง" : "ใกล้ถึงเกณฑ์เตือน";
   }
-  if (staleHours != null && staleHours > STALE_HOURS) {
+  if (freshness && (freshness.level === "late" || freshness.level === "offline")) {
+    // มีแถบความสดของข้อมูลบอกรายละเอียดแล้ว — ที่นี่เปลี่ยนแค่ป้ายสถานะ ไม่ขึ้นแถบเตือนซ้ำ (แถบเตือนเก็บไว้ให้เรื่องดิสก์/พื้นที่)
+    tone = tone === "crit" ? "crit" : "warn";
+    label = freshness.level === "late" ? "ข้อมูลล่าช้า" : "ข้อมูลไม่สด";
+  } else if (!freshness && staleHours != null && staleHours > STALE_HOURS) {
     tone = tone === "crit" ? "crit" : "warn";
     label = "ข้อมูลไม่สด";
     msg = `ไม่ได้รับรายงานจาก NAS มา ${Math.round(staleHours)} ชั่วโมงแล้ว ตัวเลขด้านล่างอาจไม่ตรงปัจจุบัน`;
@@ -541,6 +546,25 @@ export function NasStatusView({ data }: { data: NasViewData }) {
           </div>
           <p className="nx-pill" role="status">{label}</p>
         </header>
+
+        {freshness && (
+          <section className={`nxnf ${freshness.level} ${rv}`} style={style(0)} aria-label="ความสดของข้อมูล NAS">
+            <div className="nxnf-head">
+              <span className={`nxnf-pill ${freshness.level}`}><i aria-hidden="true" />{freshness.pill}</span>
+              <div className="nxnf-when"><b>{freshness.when}{freshness.age && <em>{freshness.age}</em>}</b><span>{freshness.sub}</span></div>
+            </div>
+            <ol className="nxnf-path" aria-label="เส้นทางของข้อมูล">
+              {freshness.steps.map((s) => (
+                <li key={s.title} className={s.state}>
+                  <span className="nxnf-mark" aria-hidden="true">{s.state === "ok" ? "✓" : s.state === "bad" ? "✕" : "?"}</span>
+                  <b>{s.title}<span className="nxnf-sr"> — {s.state === "ok" ? "ปกติ" : s.state === "bad" ? "มีปัญหา" : "ไม่ทราบ"}</span></b>
+                  <small>{s.detail}</small>
+                </li>
+              ))}
+            </ol>
+            {freshness.fix && <p className="nxnf-fix"><b>{freshness.fix[0]}</b> — {freshness.fix[1]}</p>}
+          </section>
+        )}
 
         {msg && <div className="nx-banner" role="alert" style={{ "--bc": TONE[tone] } as CssVars}>{msg}</div>}
 

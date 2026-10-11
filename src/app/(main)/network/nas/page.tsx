@@ -5,6 +5,7 @@ import { NasStatusView } from "@/components/storage/nas-status-view";
 import { NasManager } from "@/components/storage/nas-manager";
 import { hasCap, requireCap } from "@/lib/actions/_session";
 import { loadNasPageData } from "@/lib/nas/nas-page-data";
+import { buildNasFreshnessView } from "@/lib/nas/freshness-view";
 import { cn } from "@/lib/utils";
 import { HardDrive } from "lucide-react";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -27,6 +28,10 @@ export default async function NasPage({ searchParams }: { searchParams: Promise<
     hasCap("network:delete"),
   ]);
   const { devices, admin, view, nowMs } = data;
+  // แถบความสดของข้อมูล — เฉพาะ NAS จริงที่มีข้อมูลแสดงแล้ว (ข้อมูลตัวอย่างในโหมดพัฒนาไม่มี admin)
+  const freshness = admin && view
+    ? buildNasFreshnessView({ collectedAt: admin.collectedAt, lastReportAt: admin.lastReportAt, lastCollectorError: admin.lastCollectorError, lastMapError: admin.lastMapError, diskCount: view.disks.length, volumeCount: view.volumes.length }, nowMs)
+    : null;
 
   return (
     <PageShell title="NAS — สถานะที่เก็บข้อมูล" subtitle="ดิสก์ทุกช่อง RAID พื้นที่ใช้/เหลือ และเตือนเมื่อพื้นที่ใกล้เต็ม">
@@ -46,11 +51,11 @@ export default async function NasPage({ searchParams }: { searchParams: Promise<
           </nav>
         )}
 
-        {(admin || create) && <NasManager key={admin?.id ?? "none"} admin={admin} caps={{ create, update, remove }} nowMs={nowMs} />}
+        {(admin || create) && <NasManager key={admin?.id ?? "none"} admin={admin} caps={{ create, update, remove }} nowMs={nowMs} linkShownBelow={freshness != null} />}
 
         {view ? (
           <div className={`${geist.variable} ${geistMono.variable}`}>
-            <NasStatusView key={`${admin?.id ?? "preview"}-${view.reportedAt ?? ""}-${view.lowSpaceThresholdGb}`} data={view} />
+            <NasStatusView key={`${admin?.id ?? "preview"}-${view.reportedAt ?? ""}-${view.lowSpaceThresholdGb}`} data={view} freshness={freshness} />
           </div>
         ) : admin ? (
           <EmptyState

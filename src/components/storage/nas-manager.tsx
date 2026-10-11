@@ -33,7 +33,7 @@ function tbToGb(text: string): number | null {
  * แถบจัดการ NAS บนหน้า /network/nas — สถานะการเชื่อมต่อของตัวส่ง + เพิ่ม/ตั้งค่า/ออก token/ลบ
  * ใช้คอมโพเนนต์กลางของแอป (ไม่อยู่ใต้ธีม .nasx ของตัวหน้าแสดงผล)
  */
-export function NasManager({ admin, caps, nowMs }: { admin: NasAdminInfo | null; caps: Caps; nowMs: number }) {
+export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { admin: NasAdminInfo | null; caps: Caps; nowMs: number; /** หน้ามีแถบความสดของข้อมูลแล้ว (nas-status-view) — ไม่ต้องบอกสถานะการเชื่อมต่อซ้ำที่นี่ */ linkShownBelow?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -166,7 +166,9 @@ export function NasManager({ admin, caps, nowMs }: { admin: NasAdminInfo | null;
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-xs text-muted-foreground">
-          {admin
+          {linkShownBelow
+            ? admin?.name ?? ""
+            : admin
             ? admin.lastReportAt
               ? `ตัวส่งติดต่อล่าสุด ${formatDateTime(admin.lastReportAt)}`
               : "ยังไม่เคยได้รับรายงานจากตัวส่ง"
@@ -196,17 +198,17 @@ export function NasManager({ admin, caps, nowMs }: { admin: NasAdminInfo | null;
         </div>
       </div>
 
-      {admin?.lastCollectorError && (
+      {!linkShownBelow && admin?.lastCollectorError && (
         <Notice tone="warm" title="ตัวส่งยังทำงาน แต่อ่านไฟล์สถานะจาก NAS ไม่ได้">
           {admin.lastCollectorError} — ตรวจบัญชี/รหัสผ่านของโฟลเดอร์แชร์ แล้วรัน setup.ps1 ใหม่บนเครื่องตัวส่ง
         </Notice>
       )}
-      {silent && (
+      {!linkShownBelow && silent && (
         <Notice tone="destructive" title="ตัวส่งเงียบเกิน 24 ชั่วโมง">
           ไม่มีรายงานเข้ามาตั้งแต่ {formatDateTime(admin!.lastReportAt!)} — ตรวจว่าเครื่องตัวส่งเปิดอยู่และ Scheduled Task ยังทำงาน
         </Notice>
       )}
-      {!silent && dataStale && !admin?.lastCollectorError && (
+      {!linkShownBelow && !silent && dataStale && !admin?.lastCollectorError && (
         <Notice tone="warm" title="ข้อมูลจาก NAS เก่าเกิน 24 ชั่วโมง">
           ตัวส่งยังติดต่อมา แต่ไฟล์สถานะบน NAS ไม่ถูกเขียนใหม่ตั้งแต่ {formatDateTime(admin!.collectedAt!)} — ตรวจงานใน Task Scheduler ของ DSM
         </Notice>
