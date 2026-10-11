@@ -1,0 +1,249 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>งบ: คำขอ นำเข้า รายงาน nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* กลุ่ม 3 ของหมวดงบ แบบ A — 3 หน้าที่เหลือ (ใช้ชิ้นส่วน nxbg- ร่วมกับหน้าอื่นของหมวด)
+   คำขอแก้ไข  /budget/projects/change-requests  งานของหน้า: ผู้มีสิทธิ์อนุมัติตัดสินว่าจะปลดล็อกเอกสารที่อนุมัติแล้วให้แก้หรือไม่ คนอื่นใช้ติดตามสถานะ
+   นำเข้า Excel /budget/projects/import          งานของหน้า: เลือกไฟล์ → ดูว่าแถวไหนเข้าได้/ติดอะไร → ยืนยันนำเข้า (ทำนาน ๆ ครั้ง ต้องไม่ต้องเดา)
+   รายงาน      /budget/reports                  งานของหน้า: ดาวน์โหลด PDF/Excel/CSV ตามผู้รับ 3 กลุ่ม และดูตัวเลขประกอบก่อนกดส่งออก */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/budget/nx-budget.css__*/
+/*__CSS:src/components/budget/nx-budget-money.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-sub { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 20px; font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.06); overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.nasx .mk-tabs button { padding: 0 14px; min-height: 44px; border-radius: 999px; white-space: nowrap; color: var(--nx-soft); font-size: 13.5px; }
+.nasx .mk-tabs button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .mk-tabs button:disabled { color: var(--nx-muted); cursor: default; }
+
+/*__NXBP3_START__*/
+/* ── ของใช้ร่วมจากกลุ่ม 2 ที่ 3 หน้านี้ใช้ด้วย (ตอนลงโค้ดอยู่ไฟล์เดียวกัน) ── */
+.nxbg-pdf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxbg-pdf select.nxbg-in { padding: 0 8px; font-size: 13.5px; }
+.nxbg-crumb { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.nasx button.nxbg-cell { text-align: left; cursor: pointer; }
+.nasx .nxbg-cell[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: 0 0 0 1px var(--nx-text); }
+.nxpl-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+
+/* ── คำขอแก้ไข (nxcr-) ── */
+.nxcr-list { display: grid; gap: 12px; }
+.nxcr-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 20px 22px !important; border-radius: 20px !important; }
+.nxcr-hd { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.nxcr-hd a { font-weight: 500; font-size: 16px; display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.nxcr-why { font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
+.nxcr-meta { font-size: 13px; color: var(--nx-muted); margin-top: 6px; overflow-wrap: anywhere; }
+.nxcr-note { font-size: 13.5px; color: var(--nx-soft); margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--nx-line-hi); }
+.nxcr-acts { display: grid; gap: 8px; justify-items: stretch; min-width: 190px; }
+.nxcr-acts small { font-size: 13px; color: var(--nx-muted); max-width: 230px; }
+@container nxbg (max-width: 760px) { .nxcr-item { grid-template-columns: minmax(0, 1fr); } .nxcr-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxcr-acts small { grid-column: 1 / -1; max-width: none; } }
+
+/* ── นำเข้า Excel (nxim-) ── */
+.nasx .nxbg .nxim-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; font-size: 14px; color: var(--nx-muted); }
+.nxim-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 999px; border: 1px solid var(--nx-line); }
+.nxim-steps li i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-family: var(--nx-mono); font-size: 13px; }
+.nxim-steps li.done { color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nxim-steps li.done i { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxim-steps li.cur { color: var(--nx-text); font-weight: 500; border-color: var(--nx-text); }
+.nxim-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@container nxbg (min-width: 1000px) { .nxim-two { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+.nxim-drop { display: grid; justify-items: center; gap: 10px; margin-top: 14px; padding: 28px 18px; border-radius: 20px; border: 1.5px dashed var(--nx-line-hi); background: rgb(var(--nx-w) / 0.025); text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxim-drop b { font-weight: 500; font-size: 16px; color: var(--nx-text); }
+.nxim-drop .f { font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxim-cols { margin-top: 14px; border-radius: 14px; border: 1px solid var(--nx-line); overflow-x: auto; }
+.nxim-cols table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13.5px; }
+.nxim-cols th { text-align: left; padding: 9px 12px; font-weight: 500; background: rgb(var(--nx-w) / 0.05); white-space: nowrap; }
+.nxim-cols th small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxim-cols td { padding: 9px 12px; border-top: 1px solid var(--nx-line); color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxbg .nxim-rules { list-style: none; display: grid; gap: 6px; margin-top: 12px; font-size: 13.5px; color: var(--nx-soft); }
+.nxim-rules li { padding-left: 16px; position: relative; }
+.nxim-rules li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--nx-muted); }
+.nxim-pre { padding: 22px 0 0 !important; overflow: hidden; }
+.nxim-ph { padding: 0 22px 12px; }
+.nxim-scroll { overflow: auto; max-height: 460px; }
+.nxim-t { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.nxim-t th { position: sticky; top: 0; z-index: 1; background: var(--nx-surface); text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxim-t td { padding: 11px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; }
+.nxim-t :is(th, td):first-child { padding-left: 22px; }
+.nxim-t td.r { font-family: var(--nx-mono); color: var(--nx-muted); }
+.nxim-t tr.bad td { background: color-mix(in srgb, var(--nx-crit) 6%, transparent); }
+.nxim-t td.st { min-width: 260px; }
+.nxim-dock { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 22px; border-top: 1px solid var(--nx-line-hi); background: var(--nx-surface); font-size: 13.5px; color: var(--nx-muted); }
+.nxim-dock > span:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── รายงาน & ส่งออก (nxrb-) ── */
+.nxrb-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxrb-zone { display: grid; gap: 16px; padding: 24px !important; scroll-margin-top: 16px; }
+.nxrb-zh { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.nxrb-zh h2 { font-size: 17px !important; color: var(--nx-text) !important; }
+.nxrb-zh h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-top: 2px; }
+.nxrb-dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxrb-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-top: 16px; border-top: 1px solid var(--nx-line); font-size: 15px; font-weight: 500; }
+.nxrb-sub small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxrb-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; }
+@container nxbg (min-width: 1000px) { .nxrb-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxrb-box { max-height: 340px; overflow-y: auto; }
+.nxrb-r { display: grid; grid-template-columns: var(--c); gap: 0 14px; align-items: center; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--nx-line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.nxrb-r.hd { position: sticky; top: 0; z-index: 1; min-height: 36px; border-top: 0; background: var(--nx-surface); font-size: 13px; color: var(--nx-muted); }
+.nxrb-r .n { text-align: right; }
+.nxrb-r .dim { color: var(--nx-muted); }
+.nxrb-r .mono { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxrb-r.un { background: rgb(var(--nx-w) / 0.04); color: var(--nx-soft); }
+.nxrb-r > span { min-width: 0; overflow-wrap: anywhere; }
+.nxrb-line { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13.5px; color: var(--nx-muted); }
+.nxrb-line b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+/*__NXBP3_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">กลุ่ม 3 · แบบ A</b> — กดแท็บ <b>คำขอแก้ไข / นำเข้า Excel / รายงาน</b> เพื่อสลับหน้า · หน้านำเข้า: กด “ลองไฟล์ตัวอย่าง” เพื่อดูขั้นพรีวิว · หน้าต่างยืนยันการพิจารณาใช้ตัวเดิมของระบบ (ไม่ได้วาด)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้</button><button type="button" id="d-full" aria-pressed="false">ตัวอย่างเมื่อข้อมูลเยอะ (สมมุติ)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx mk-bg">
+      <div class="mk-sub">
+        <div class="mk-tabs" role="group" aria-label="หน้าในแบบนี้"><button type="button" disabled>แดชบอร์ด</button><button type="button" disabled>…</button><button type="button" data-scr="cr" aria-pressed="true">คำขอแก้ไข</button><button type="button" data-scr="imp" aria-pressed="false">นำเข้า Excel</button><button type="button" data-scr="rep" aria-pressed="false">รายงาน</button></div>
+        <span>Audit Log · ปีงบ 2569 ▾ &nbsp;(แถบเดิม ไม่เปลี่ยน)</span>
+      </div>
+      <div class="nxbg">
+        <div class="nxbg-wrap nx-enter" id="page"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const svg=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ARW=svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),BACK=svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),DOC=svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),DL=svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),UP=svg('<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>'),LOCK=svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),CHK=svg('<path d="M5 12l5 5 9-10"/>'),XX=svg('<path d="M6 6l12 12M18 6L6 18"/>'),SHEET=svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>');
+const MO=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const baht=n=>(n<0?"-":"")+"฿"+Math.abs(Math.round(n)).toLocaleString("en-US");
+const pc=(n,d)=>d?Math.round(n/d*100):0,sumA=a=>a.reduce((s,v)=>s+v,0);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const CATS=["Hardware","Software","ค่าบริการ","ค่าเช่า","Project","PeopleWare"];
+
+/* ข้อมูลจริงจากระบบ ณ 12 ต.ค. 2569 (อ่านอย่างเดียว) */
+const REAL={year:2569,canApprove:true,reqs:[],projNames:["ทำ AD"],
+  cats:[[500000,0,105000],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]],prior:0,planStatus:"ตรวจสอบ",
+  projects:[{name:"ทำ AD",st:"กำลังทำ",res:63,plan:75,pr:[[0,24],[40,8]],ar:[[0,12],[16,8]],delayed:0}],
+  lines:[["เครื่องเซิฟเวอร์",0,"CAPEX",500000]],
+  exp:[["INV-1","20 ก.ค. 69","คอมพิวเตอร์เซิฟเวอร์ DELL",0,"Secure",105000,1,null]]};
+/* ตัวอย่างสมมุติ */
+const FULL={year:2569,canApprove:true,projNames:["ทำ AD","เปลี่ยน Firewall อาคาร 115","Wi-Fi 6 คลินิกสาขานวนคร"],
+  reqs:[
+    {kind:"project",target:"เปลี่ยน Firewall อาคาร 115",locked:1,st:"pending",why:"ต้องเพิ่มกิจกรรมย้าย VPN ของคลินิกสาขา ที่ตกไปจากแผนเดิม",by:"net.admin@semed.co.th",at:"9 ต.ค. 69"},
+    {kind:"plan",target:"แผนงบปีงบ 2569",locked:1,st:"pending",why:"ต้องเพิ่มงบหมวดเครือข่ายอีก 50,000 บาท สำหรับ Switch ที่เสียนอกประกัน",by:"it.admin@semed.co.th",at:"6 ต.ค. 69"},
+    {kind:"project",target:"เปลี่ยนเครื่อง PC แผนกบัญชี 12 เครื่อง",locked:0,st:"approved",why:"ผู้ขายเลื่อนส่งมอบ ต้องขยายกำหนดการ 3 สัปดาห์",by:"support@semed.co.th",at:"12 ก.พ. 69",dby:"it.manager@semed.co.th",dat:"13 ก.พ. 69",note:"อนุมัติให้ขยายกำหนด 3 สัปดาห์"},
+    {kind:"plan",target:"แผนงบปีงบ 2569",locked:1,st:"rejected",why:"ขอย้ายงบ PeopleWare ไป Hardware",by:"it.admin@semed.co.th",at:"3 มี.ค. 69",dby:"it.manager@semed.co.th",dat:"5 มี.ค. 69",note:"ให้ทำตามแผนเดิมก่อน"}],
+  cats:[[1450000,120000,1198000],[980000,0,1042000],[620000,96000,471000],[360000,0,270000],[450000,94000,176000],[140000,0,0]],prior:3690000,planStatus:"อนุมัติแล้ว",
+  projects:[{name:"ทำ AD",st:"กำลังทำ",res:63,plan:75,pr:[[0,24],[40,8]],ar:[[0,12],[16,8]]},{name:"เปลี่ยน Firewall อาคาร 115",st:"เสร็จแล้ว",res:100,plan:100,pr:[[4,12]],ar:[[4,12]]},{name:"ย้ายระบบสำรองข้อมูลขึ้น Cloud",st:"ล่าช้า",res:38,plan:80,pr:[[12,20]],ar:[[12,6],[22,2]],delayed:1},{name:"Wi-Fi 6 คลินิกสาขานวนคร",st:"กำลังทำ",res:70,plan:60,pr:[[24,20]],ar:[[22,14]]},{name:"ปรับปรุงห้อง Server",st:"กำลังทำ",res:40,plan:50,pr:[[28,20]],ar:[[28,8]]},{name:"ระบบคิวห้องตรวจ (HIS)",st:"รอเริ่ม",res:0,plan:0,pr:[[40,8]],ar:[]},{name:"เปลี่ยนเครื่อง PC แผนกบัญชี 12 เครื่อง",st:"เสร็จแล้ว",res:100,plan:100,pr:[[0,8]],ar:[[0,8]]},{name:"CCTV อาคาร 123",st:"รอเริ่ม",res:0,plan:0,pr:[[44,4]],ar:[]}],
+  lines:[["เครื่อง PC แผนกบัญชี 12 เครื่อง",0,"CAPEX",420000],["เครื่องเซิฟเวอร์",0,"CAPEX",500000],["UPS และแบตเตอรี่ทดแทน",0,"CAPEX",530000],["Microsoft 365 Business",1,"OPEX",696000],["Antivirus / EDR",1,"OPEX",284000],["ค่าอินเทอร์เน็ต 3 สาขา",2,"OPEX",432000],["ค่าบำรุงรักษาระบบ HIS",2,"OPEX",188000],["เช่าเครื่องถ่ายเอกสาร",3,"OPEX",360000],["โครงการ AD",4,"CAPEX",450000],["อบรม Security Awareness",5,"OPEX",140000]],
+  exp:[["INV-69014","9 ก.พ. 69","หมึกพิมพ์ Laser",0,"ทรู คอร์ปอเรชั่น",4494,1,null],["INV-69016","27 ก.พ. 69","Firewall FortiGate",0,"บริษัท เอสไอเอส ดิสทริบิวชั่น",201160,1,"เปลี่ยน Firewall อาคาร 115"],["INV-69018","18 มี.ค. 69","Antivirus ต่ออายุ 1 ปี",1,"ริโก้ (ประเทศไทย)",303880,1,null],["INV-69020","9 เม.ย. 69","ค่าบำรุงรักษา HIS",2,"ทรู คอร์ปอเรชั่น",100580,1,"ทำ AD"],["INV-69021","18 เม.ย. 69","Switch POE 24 พอร์ต",0,"Secure",45796,1,"Wi-Fi 6 คลินิกสาขานวนคร"],["INV-69022","27 เม.ย. 69","เช่าเครื่องถ่ายเอกสาร",3,"บริษัท เอสไอเอส ดิสทริบิวชั่น",32100,1,null],["INV-69034","27 ส.ค. 69","ค่าบำรุงรักษา HIS",2,"บริษัท เอสไอเอส ดิสทริบิวชั่น",100580,1,null],["INV-69036","18 ก.ย. 69","เช่าเครื่องถ่ายเอกสาร",3,"ริโก้ (ประเทศไทย)",32100,1,null],["PO-69038","9 ต.ค. 69","เครื่อง PC Dell OptiPlex",0,"ทรู คอร์ปอเรชั่น",135355,0,"ทำ AD"],["PO-69039","18 ต.ค. 69","ค่าอินเทอร์เน็ตสาขานวนคร",2,"Secure",37440,0,null],["PO-69040","27 ต.ค. 69","ต่ออายุ Microsoft 365",1,"บริษัท เอสไอเอส ดิสทริบิวชั่น",62060,0,null]]};
+const SAMPLE=[[2,"ทำ AD","ทดสอบ Group Policy","it.admin@semed.co.th","2026-07-06","2026-08-28",""],[3,"ทำ AD","ย้ายไฟล์เซิร์ฟเวอร์","—","2026-09-01","2026-10-30",""],[4,"ทำ AD","อบรมผู้ใช้งานและส่งมอบ","—","2026-11-02","2026-12-25","มีกิจกรรมชื่อนี้ในโครงการอยู่แล้ว — ข้ามเพื่อกันนำเข้าซ้ำ"],[5,"ระบบ ERP ใหม่","เก็บความต้องการ","—","2026-08-03","2026-09-25","ไม่พบโครงการ “ระบบ ERP ใหม่” ในปีงบนี้ — สร้างโครงการก่อนแล้วนำเข้าใหม่"],[6,"ทำ AD","ตรวจรับงาน","—","2026-12-28","2026-12-01","วันเป้าหมายมาก่อนวันเริ่ม"],[7,"ทำ AD","สรุปบทเรียน","it.admin@semed.co.th","2026-12-14","2026-12-25",""]];
+let D=REAL,scr="cr",crF="all",file=null,imF="all";
+const pdf=label=>`<div class="nxbg-pdf"><select class="nxbg-in" aria-label="ขนาดตัวอักษรใน PDF"><option>เล็ก 9pt</option><option selected>ปกติ 10pt</option><option>ใหญ่ 12pt</option><option>ใหญ่มาก 14pt</option></select><div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" aria-pressed="true">สี</button><button type="button" aria-pressed="false">ประหยัดหมึก</button></div><button type="button" class="nxbg-btn">${DOC} ${label}</button></div>`;
+const bars=(rs,cls)=>rs.map(([s,l])=>`<i class="${cls||""}" style="left:${s/48*100}%;width:${l/48*100}%"></i>`).join("");
+
+/* ───────── คำขอแก้ไข ───────── */
+function cr(){
+  const Q=D.reqs,n=k=>Q.filter(r=>r.st===k).length,stL={pending:["รอพิจารณา","warn"],approved:["อนุมัติให้แก้","ok"],rejected:["ไม่อนุมัติ","crit"]};
+  const shown=Q.filter(r=>crF==="all"||r.st===crF).sort((a,b)=>(a.st==="pending"?0:1)-(b.st==="pending"?0:1));
+  const cell=(k,label,cnt,sw,sub)=>`<button type="button" class="nxbg-cell${cnt?"":" z"}" data-cr="${k}" aria-pressed="${crF===k}"><span>${sw?`<i class="${sw}"></i>`:""}${label}</span><b>${cnt}</b><small>${sub}</small></button>`;
+  const item=r=>`<section class="nx-card nxcr-item"><div>
+      <div class="nxcr-hd"><span class="nxbg-tag">${r.kind==="plan"?"แผนงบ":"โครงการ"}</span><a href="#">${esc(r.target)}</a><span class="nxbg-tone ${stL[r.st][1]}">${stL[r.st][0]}</span>${r.locked?`<span class="nxbg-tone">${LOCK.replace("<svg",'<svg width="14" height="14"')} ${r.kind==="plan"?"แผน":"โครงการ"}ยังล็อกอยู่</span>`:""}</div>
+      <p class="nxcr-why">${esc(r.why)}</p>
+      <p class="nxcr-meta">ยื่นโดย ${esc(r.by)} · ${r.at}${r.dby?` · พิจารณาโดย ${esc(r.dby)} · ${r.dat}`:""}</p>${r.note?`<p class="nxcr-note">หมายเหตุ: ${esc(r.note)}</p>`:""}</div>
+    ${r.st==="pending"&&D.canApprove?`<div class="nxcr-acts"><button type="button" class="nxbg-btn solid">${CHK} อนุมัติให้แก้</button><button type="button" class="nxbg-btn">${XX} ไม่อนุมัติ</button><small>อนุมัติ = ปลดล็อก${r.kind==="plan"?"แผนงบ":"โครงการ"}กลับไปขั้น “ตรวจสอบ” เพื่อให้แก้ได้</small></div>`:""}</section>`;
+  return `<div class="nxpl-strip">${cell("all","คำขอทั้งหมด",Q.length,"",`ปีงบ ${D.year} · โครงการและแผนงบ`)}${cell("pending","รอพิจารณา",n("pending"),n("pending")?"s-late":"",n("pending")?"รอผู้มีสิทธิ์อนุมัติงบ":"ไม่มีคำขอค้าง")}${cell("approved","อนุมัติให้แก้แล้ว",n("approved"),"s-done","เอกสารถูกปลดล็อก")}${cell("rejected","ไม่อนุมัติ",n("rejected"),"","เอกสารยังล็อกตามเดิม")}</div>
+    ${!D.canApprove&&n("pending")?`<div class="nxbg-banner"><span class="nxbg-tone warn">คุณไม่มีสิทธิ์อนุมัติคำขอ</span><span>หน้านี้แสดงเพื่อติดตามสถานะเท่านั้น</span></div>`:""}
+    <div class="nxcr-list">${shown.map(item).join("")||`<section class="nx-card"><p class="nxbg-empty">${Q.length?"ไม่มีคำขอในสถานะนี้":"ยังไม่มีคำขอแก้ไขในปีงบนี้ — คำขอจะเข้ามาเมื่อมีคนกด “ขอแก้ไข” ที่โครงการหรือแผนงบที่อนุมัติแล้ว"}</p></section>`}</div>
+    <p class="nx-note">คำขอยื่นจากหน้าโครงการหรือหน้าวางแผนงบที่อนุมัติ (ล็อก) แล้ว · หน้านี้ใช้พิจารณาและติดตามเท่านั้น</p>`;
+}
+
+/* ───────── นำเข้า Excel ───────── */
+function imp(){
+  const rows=file?SAMPLE:[],ok=rows.filter(r=>!r[6]).length,bad=rows.length-ok,step=file?2:1;
+  const shown=rows.filter(r=>imF==="all"||(imF==="ok")===!r[6]);
+  const chip=(k,label,cnt)=>`<button type="button" class="nxbg-chip" data-im="${k}" aria-pressed="${imF===k}">${label} <b>${cnt}</b></button>`;
+  return `<ol class="nxim-steps" aria-label="ขั้นของการนำเข้า">${[["เลือกไฟล์"],["ตรวจพรีวิว"],["นำเข้า"]].map((s,i)=>`<li class="${i+1<step?"done":""}${i+1===step?" cur":""}"><i>${i+1<step?"✓":i+1}</i>${s[0]}</li>`).join("")}</ol>
+    ${D.projNames.length?"":`<div class="nxbg-banner"><span class="nxbg-tone warn">ปีงบ ${D.year} ยังไม่มีโครงการเลย</span><span>สร้างโครงการก่อนจึงจะนำเข้ากิจกรรมได้</span></div>`}
+    <div class="nxim-two">
+      <section class="nx-card"><div class="nxbg-head"><h2>1 · เลือกไฟล์ Excel</h2></div>
+        <div class="nxim-drop">${SHEET.replace("<svg",'<svg width="30" height="30"')}${file?`<b>เลือกไฟล์แล้ว</b><span class="f">${file}</span>`:`<b>ลากไฟล์มาวางที่นี่ หรือกดเลือกไฟล์</b><span>.xlsx · .xls · .csv · อ่านเฉพาะชีตแรก · ไม่เกิน 2,000 แถวต่อครั้ง</span>`}
+          <span style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="nxbg-btn${file?"":" solid"}" id="pick">${UP} ${file?"เลือกไฟล์อื่น":"เลือกไฟล์ .xlsx"}</button><button type="button" class="nxbg-btn">${DL} ดาวน์โหลดไฟล์ตัวอย่าง</button>${file?"":`<button type="button" class="nxbg-btn" id="demo">ลองไฟล์ตัวอย่าง (ในแบบนี้)</button>`}</span></div></section>
+      <section class="nx-card"><div class="nxbg-head"><h2>หน้าตาไฟล์ที่ระบบอ่านได้</h2></div>
+        <div class="nxim-cols"><table><thead><tr><th>โครงการ<small>ต้องมี</small></th><th>กิจกรรม<small>ต้องมี</small></th><th>รายละเอียด<small>ไม่บังคับ</small></th><th>ผู้รับผิดชอบ<small>ไม่บังคับ</small></th><th>วันเริ่ม<small>ต้องมี</small></th><th>วันเป้าหมาย<small>ต้องมี</small></th></tr></thead><tbody><tr><td>${esc(D.projNames[0]||"ชื่อโครงการที่มีอยู่แล้ว")}</td><td>ตัวอย่าง: สำรวจหน้างาน</td><td></td><td>name@semed.co.th</td><td>2026-01-05</td><td>2026-02-27</td></tr></tbody></table></div>
+        <ul class="nxim-rules"><li>ชื่อโครงการต้อง<b style="font-weight:500;color:var(--nx-text)">ตรงกับโครงการที่มีอยู่แล้ว</b>ในปีงบ ${D.year} — ระบบจะไม่สร้างโครงการใหม่ให้เอง</li><li>วันที่กรอกเป็น พ.ศ. หรือ ค.ศ. ก็ได้ (2026-01-05 หรือ 5/1/2569)</li><li>โครงการที่อนุมัติ (ล็อก) แล้วนำเข้าไม่ได้ ต้องปลดล็อกก่อน</li></ul></section>
+    </div>
+    ${file?`<section class="nx-card nxim-pre nx-still"><div class="nxbg-head nxim-ph"><h2>2 · พรีวิวก่อนนำเข้า <small>ยังไม่มีอะไรถูกบันทึก</small></h2><div class="nxbg-chips" role="group" aria-label="กรองแถวพรีวิว">${chip("all","ทุกแถว",rows.length)}${chip("ok","พร้อมนำเข้า",ok)}${bad?chip("bad","มีปัญหา",bad):""}</div></div>
+      <div class="nxim-scroll" tabindex="0" role="group" aria-label="ตารางพรีวิว เลื่อนได้"><table class="nxim-t"><thead><tr><th>แถว</th><th>โครงการ</th><th>กิจกรรม</th><th>ผู้รับผิดชอบ</th><th>วันเริ่ม</th><th>วันเป้าหมาย</th><th>สถานะ</th></tr></thead><tbody>
+        ${shown.map(r=>`<tr class="${r[6]?"bad":""}"><td class="r">${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]}</td><td>${r[5]}</td><td class="st"><span class="nxbg-tone ${r[6]?"crit":"ok"}" style="white-space:normal">${r[6]?esc(r[6]):"พร้อมนำเข้า"}</span></td></tr>`).join("")}</tbody></table></div>
+      <div class="nxim-dock"><span>เฉพาะแถวที่ “พร้อมนำเข้า” เท่านั้นที่จะถูกบันทึก · แถวที่มีปัญหาจะถูกข้าม แก้ไฟล์แล้วนำเข้าใหม่ได้</span><span><button type="button" class="nxbg-btn" id="cancel">ยกเลิก</button><button type="button" class="nxbg-btn solid" ${ok?"":"disabled"}>นำเข้า ${ok} กิจกรรม</button></span></div></section>`:""}`;
+}
+
+/* ───────── รายงาน & ส่งออก ───────── */
+function rep(){
+  const C=D.cats,plan=sumA(C.map(c=>c[0])),hold=sumA(C.map(c=>c[1])),paid=sumA(C.map(c=>c[2])),used=hold+paid,up=pc(used,plan),yoy=D.prior?Math.round((plan-D.prior)/D.prior*100):null;
+  const P=D.projects,delayed=P.filter(p=>p.delayed).length,E=D.exp;
+  const ven={};E.forEach(e=>{const k=e[4]||"(ไม่ระบุผู้ขาย)";ven[k]=ven[k]||[0,0];ven[k][0]++;ven[k][1]+=e[5];});
+  const vend=Object.entries(ven).sort((a,b)=>b[1][1]-a[1][1]);
+  const byP={};let unl=0;E.forEach(e=>{if(e[7])byP[e[7]]=(byP[e[7]]||0)+e[5];else unl+=e[5];});
+  const projT=Object.entries(byP).sort((a,b)=>b[1]-a[1]),linked=sumA(projT.map(x=>x[1])),grand=linked+unl;
+  const cross=E.filter(e=>e[7]).map(e=>[e[7],CATS[e[3]],e[5]]),uncat=E.filter(e=>!e[7]).map(e=>["(ไม่ผูกโครงการ)",CATS[e[3]],e[5]]);
+  const t=(cols,head,rows,empty)=>`<div class="nxrb-box" role="table"><div class="nxrb-r hd" role="row" style="--c:${cols}">${head.map((h,i)=>`<span class="${h[1]||""}">${h[0]}</span>`).join("")}</div>${rows.length?rows.map(r=>`<div class="nxrb-r${r.un?" un":""}" role="row" style="--c:${cols}">${r.c.map((v,i)=>`<span class="${head[i][1]||""} ${r.k&&r.k[i]||""}">${v}</span>`).join("")}</div>`).join(""):`<p class="nxbg-empty" style="padding:18px 0">${empty}</p>`}</div>`;
+  const catRow=(n,c,sum)=>{const u=c[1]+c[2],rem=c[0]-u,p=pc(u,c[0]),sc=Math.max(c[0],u)||1;return `<div class="nxbg-tr${sum?" sum":""}" role="row"><span class="nm">${n}</span><span class="bar">${sum||!c[0]?"":`<span class="nxbg-rb" aria-hidden="true"><i class="nxbg-paid" style="width:${Math.min(c[2],c[0])/sc*100}%"></i><i class="nxbg-hold" style="width:${Math.max(0,Math.min(u,c[0])-Math.min(c[2],c[0]))/sc*100}%"></i><i class="nxbg-over" style="width:${Math.max(0,u-c[0])/sc*100}%"></i></span>`}</span><span class="n" data-l="งบอนุมัติ">${baht(c[0])}</span><span class="n dim" data-l="จองแล้ว">${baht(c[1])}</span><span class="n dim" data-l="จ่ายจริง">${baht(c[2])}</span><span class="n${rem<0?" neg":""}" data-l="คงเหลือ">${baht(rem)}</span><span class="n pc${p>100?" neg":" dim"}">${c[0]?p+"%":"—"}${p>100?" เกินงบ":""}</span></div>`;};
+  return `<div class="nxbg-crumb"><a class="nxbg-more" href="#">${BACK} กลับหน้าศูนย์รายงาน</a><div class="nxrb-jump" role="group" aria-label="ไปที่ส่วนของรายงาน"><a class="nxbg-chip" href="#z1">สำหรับบอร์ด / ผู้บริหาร</a><a class="nxbg-chip" href="#z2">สำหรับบัญชี / จัดซื้อ</a><a class="nxbg-chip" href="#z3">สำหรับทีม IT</a></div></div>
+    <section class="nx-card nxrb-zone" id="z1"><div class="nxrb-zh"><h2>สำหรับบอร์ด / ผู้บริหาร<small>สรุป 1 หน้า: ตัวเลขหลัก คำเตือน และกราฟ</small></h2>${pdf("สรุปสำหรับบอร์ด (PDF)")}</div>
+      <div class="nxpl-strip"><div class="nxbg-cell"><span>งบตามแผน</span><b>${baht(plan)}</b><small>ปีงบ ${D.year} · สถานะแผน: ${D.planStatus}</small></div><div class="nxbg-cell"><span>${up>100?'<i class="s-late"></i>':""}ใช้ไปแล้ว (จอง + จ่าย)</span><b>${up}%</b><small>${baht(used)}${up>100?` · <span class="nxbg-tone crit">เกินงบ</span>`:""}</small></div><div class="nxbg-cell"><span>เทียบปีก่อน</span><b>${yoy===null?"—":(yoy>0?"+":"")+yoy+"%"}</b><small>${D.prior?"แผนปีก่อน "+baht(D.prior):"ปีก่อนไม่มีแผนงบ"}</small></div><div class="nxbg-cell"><span>${delayed?'<i class="s-late"></i>':""}โครงการ</span><b>${P.length}</b><small>${delayed?delayed+" ล่าช้า":"ปีงบนี้"}</small></div></div>
+      ${P.length?`<div class="nxrb-sub">ไทม์ไลน์โครงการ<span><a class="nxbg-more" href="#">รายชื่อโครงการ (PDF) ${ARW}</a> <a class="nxbg-more" href="#">Gantt รวม (PDF) ${ARW}</a></span></div>
+      <div>${P.slice(0,6).map(p=>`<a class="nxbg-pr" href="#"><span class="nxbg-pn"><b>${esc(p.name)}</b><small>${p.st}</small></span><span class="nxbg-gw"><span class="nxbg-gt" role="img" aria-label="ทำจริง ${p.res}% แผน ${p.plan}%"><span class="nxbg-gr p">${bars(p.pr)}</span><span class="nxbg-gr a">${bars(p.ar)}</span><i class="nxbg-td" style="left:80.2%"></i></span><span class="nxbg-qx" aria-hidden="true"><span>ม.ค.</span><span>เม.ย.</span><span>ก.ค.</span><span>ต.ค.</span></span></span><span class="nxbg-pv"><b>${p.res}%</b><small>แผน ${p.plan}%</small></span></a>`).join("")}</div>
+      ${P.length>6?`<a class="nxbg-more" href="#">ดูทั้งหมด ${P.length} โครงการ ${ARW}</a>`:""}`:""}</section>
+    <section class="nx-card nxrb-zone" id="z2"><div class="nxrb-zh"><h2>สำหรับบัญชี / จัดซื้อ<small>ตัวเลขรายหมวด ผู้ขาย และไฟล์สำหรับนำไปใช้ต่อ</small></h2>${pdf("รายงานฉบับเต็ม (PDF)")}</div>
+      <div class="nxrb-dl"><button type="button" class="nxbg-btn solid">${SHEET} ดาวน์โหลด Excel ทั้งเล่ม (4 ชีต)</button><button type="button" class="nxbg-btn">${DL} CSV หมวด</button><button type="button" class="nxbg-btn" ${D.lines.length?"":"disabled"}>${DL} CSV แผนงบ</button><button type="button" class="nxbg-btn" ${E.length?"":"disabled"}>${DL} CSV เบิกจ่าย</button><button type="button" class="nxbg-btn" ${grand?"":"disabled"}>${DL} CSV โครงการ x หมวด</button></div>
+      <div class="nxbg-tbl" role="table" aria-label="สรุปการใช้งบตามหมวด"><div class="nxbg-tr hd" role="row"><span>หมวด</span><span>ใช้ไปเทียบงบ</span><span class="n">งบอนุมัติ</span><span class="n">จองแล้ว</span><span class="n">จ่ายจริง</span><span class="n">คงเหลือ</span><span class="n">% ใช้</span></div>${C.map((c,i)=>catRow(CATS[i],c)).join("")}${catRow("รวม",[plan,hold,paid],true)}</div>
+      ${E.length?`<div class="nxrb-two"><div><div class="nxrb-sub">ยอดจ่ายตามผู้ขาย <small>${vend.length} ราย · รวมทั้งจองและจ่าย</small></div>${t("minmax(0,1fr) 80px 130px",[["ผู้ขาย"],["จำนวนใบ","n"],["ยอดสุทธิ","n"]],vend.map(v=>({c:[esc(v[0]),v[1][0]+" ใบ",baht(v[1][1])]})),"")}</div>
+        <div><div class="nxrb-sub">ยอดตามโครงการ <small>8 อันดับแรก</small></div><p class="nxrb-line" style="margin:8px 0"><span>ผูกโครงการ <b>${baht(linked)}</b></span><span>ไม่ผูกโครงการ (งานประจำ) <b>${baht(unl)}</b> (${pc(unl,grand)}%)</span></p>${projT.length?t("minmax(0,1fr) 130px",[["โครงการ"],["ยอดสุทธิ","n"]],projT.slice(0,8).map(v=>({c:[esc(v[0]),baht(v[1])]})),""):""}</div></div>`:""}</section>
+    <section class="nx-card nxrb-zone" id="z3"><div class="nxrb-zh"><h2>สำหรับทีม IT เอง<small>ดูในระบบตรง ๆ ไม่ต้องส่งออก</small></h2></div>
+      <div class="nxrb-two"><div><div class="nxrb-sub" style="border-top:0;padding-top:0">แผนงบรายการ <small>${D.lines.length} รายการ</small></div>${t("minmax(0,1fr) 110px 76px 130px",[["รายการ"],["หมวด","dim"],["ประเภท","mono"],["รวมทั้งปี","n"]],D.lines.map(l=>({c:[esc(l[0]),CATS[l[1]],l[2],baht(l[3])]})),"ยังไม่มีแผนงบ")}</div>
+        <div><div class="nxrb-sub" style="border-top:0;padding-top:0">เบิกจ่าย <small>${E.length} ใบ · เรียงตามวันที่</small></div>${t("104px 96px minmax(0,1fr) 120px 96px",[["เลขที่","mono"],["วันที่","dim"],["รายการ"],["สุทธิ","n"],["สถานะ"]],E.map(e=>({c:[e[0],e[1],esc(e[2]),baht(e[5]),`<span class="nxbg-tone ${e[6]?"ok":"warn"}">${e[6]?"จ่ายแล้ว":"จองงบ"}</span>`]})),"ยังไม่มีเบิกจ่าย")}</div></div>
+      ${grand?`<div class="nxrb-sub">หมวดงบ × โครงการ <small>รายละเอียดเต็ม</small></div><div class="nxrb-two"><div><p class="nxrb-line" style="margin-bottom:6px">โครงการนี้กินงบหมวดไหนบ้าง</p>${t("minmax(0,1fr) 110px 130px",[["โครงการ"],["หมวด","dim"],["ยอดสุทธิ","n"]],cross.map(c=>({c:[esc(c[0]),c[1],baht(c[2])]})),"ยังไม่มีค่าใช้จ่ายที่ผูกโครงการในปีนี้")}</div>
+        <div><p class="nxrb-line" style="margin-bottom:6px">หมวดนี้ไหลไปโครงการไหนบ้าง (เทียบกับที่ไม่ผูกโครงการ)</p>${t("110px minmax(0,1fr) 130px",[["หมวด"],["โครงการ","dim"],["ยอดสุทธิ","n"]],[...cross.map(c=>({c:[c[1],esc(c[0]),baht(c[2])]})),...uncat.map(c=>({c:[c[1],c[0],baht(c[2])],un:1}))],"ไม่มีข้อมูล")}</div></div>`:""}</section>`;
+}
+
+function render(){
+  $("page").innerHTML=scr==="cr"?cr():scr==="imp"?imp():rep();
+  const all=s=>document.querySelectorAll("#page "+s);
+  all("[data-cr]").forEach(b=>b.onclick=()=>{crF=b.dataset.cr;render();});
+  all("[data-im]").forEach(b=>b.onclick=()=>{imF=b.dataset.im;render();});
+  if($("demo"))$("demo").onclick=()=>{file="กิจกรรมโครงการ-2569.xlsx";imF="all";render();};
+  if($("pick"))$("pick").onclick=()=>{file="กิจกรรมโครงการ-2569.xlsx";imF="all";render();};
+  if($("cancel"))$("cancel").onclick=()=>{file=null;render();};
+  all("a[href='#']").forEach(a=>a.addEventListener("click",e=>e.preventDefault()));
+}
+document.querySelectorAll("[data-scr]").forEach(b=>b.onclick=()=>{scr=b.dataset.scr;document.querySelectorAll("[data-scr]").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+const setData=d=>{D=d;crF="all";file=d===FULL?"กิจกรรมโครงการ-2569.xlsx":null;imF="all";$("d-real").setAttribute("aria-pressed",d===REAL);$("d-full").setAttribute("aria-pressed",d===FULL);render();};
+$("d-real").onclick=()=>setData(REAL);$("d-full").onclick=()=>setData(FULL);
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>
