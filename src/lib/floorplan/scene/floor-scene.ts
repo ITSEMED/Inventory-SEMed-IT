@@ -86,7 +86,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let people: Person[] = [];
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
-  let aimKey = "", zoom = 1, gen = 0;
+  let aimKey = "", zoom = 1, gen = 0, lastT = 0;
   const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur };
   const level = () => (view.b === null ? "campus" : view.f === null ? "building" : "floor");
   const gapOpen = () => (view.stacked ? GAP_STACK : GAP_OPEN);
@@ -282,7 +282,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let swallowClick = false;
 
   function frame(t: number) {
-    const lv = level(), k = reduce ? 1 : 0.085, ge = gapOpen(), ts = t / 1000;
+    // อัตราเข้าหาเป้าหมายคิดจากเวลาจริง ไม่ใช่จำนวนเฟรม — แท็บเบื้องหลังหรือเครื่องช้า (ไม่กี่เฟรมต่อวินาที) ชั้นและกล้องยังไปถึงที่ในเวลาเท่าเดิม
+    const dt = clamp((t - lastT) / 1000 || 0.016, 0.001, 1); lastT = t;
+    const lv = level(), k = reduce ? 1 : 1 - Math.exp(-dt * 5.3), ge = gapOpen(), ts = t / 1000;
     for (const fl of floors) {
       let y = fl.f * GAP_CAMPUS, a = 1;
       if (lv !== "campus") {
@@ -317,7 +319,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const m of under.mats) m.opacity = (m.userData.base as number) * under.a;
     for (const d of under.pk) { let f = reduce ? d.ph : ((t / 5200) * d.sp + d.ph) % 1; if (d.dir < 0) f = 1 - f; d.m.position.copy(d.path.getPointAt(f)); }
     if (under.hub && !reduce) { under.hub.rotation.y = t / 1400; under.hub.rotation.x = t / 2300; }
-    if (view.spin && !drag && !pinDrag && !reduce && lv !== "floor") goal.yaw += 0.0012;
+    if (view.spin && !drag && !pinDrag && !reduce && lv !== "floor") goal.yaw += dt * 0.072;
     cur.yaw += (goal.yaw - cur.yaw) * k; cur.el += (goal.el - cur.el) * k; cur.x += (goal.x - cur.x) * k; cur.y += (goal.y - cur.y) * k; cur.z += (goal.z - cur.z) * k;
     cur.r += (goal.r / zoom - cur.r) * k;
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
