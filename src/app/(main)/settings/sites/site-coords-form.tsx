@@ -63,8 +63,9 @@ function SiteCard({ site }: { site: SiteRow }) {
     setError(null);
     setSaved(false);
 
-    const latNum = parseFloat(lat);
-    const lngNum = parseFloat(lng);
+    // เว้นว่างทั้งสองช่อง = ล้างพิกัด (server ตรวจกรณีกรอกช่องเดียว)
+    const latNum = lat.trim() === "" ? null : parseFloat(lat);
+    const lngNum = lng.trim() === "" ? null : parseFloat(lng);
 
     startTransition(async () => {
       const result = await updateSiteCoords(site.id, latNum, lngNum);
@@ -158,7 +159,7 @@ function SiteCard({ site }: { site: SiteRow }) {
       </div>
 
       <p className="mt-2 text-xs text-muted-foreground">
-        หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง (เช่น 13.756300, 100.501800)
+        หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง (เช่น 13.756300, 100.501800) · เว้นว่างทั้งสองช่องแล้วบันทึก = ล้างพิกัด
       </p>
 
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}

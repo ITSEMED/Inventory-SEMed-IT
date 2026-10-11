@@ -191,8 +191,8 @@ export async function seedFloorRoomsFromConfig(floorPlanId: number, floorNo: num
 /** แก้ไขห้อง (ตำแหน่ง/ขนาด/ชื่อ/ชนิด/สี) */
 export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<ActionResult> {
   try {
-    await requireCap("network:update");
-    await prisma.floorRoom.update({
+    const op = await requireCap("network:update");
+    const row = await prisma.floorRoom.update({
       where: { id },
       data: {
         x: r.x !== undefined ? clamp01(r.x) : undefined,
@@ -205,6 +205,10 @@ export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<Act
         assignable: r.assignable,
       },
     });
+    // ลากขยับ/ปรับขนาดในตัวแก้ผังเรียก action นี้ถี่มาก — บันทึก audit เฉพาะเมื่อแก้ชื่อ ชนิด หรือสถานะเลือกเป็นที่ตั้งได้
+    if (r.label !== undefined || r.kind !== undefined || r.assignable !== undefined) {
+      await logAudit({ entity: "floor_room", entityId: id, entityRef: row.label ?? undefined, action: "update", byEmail: op.email, summary: `แก้ห้อง "${row.label ?? "(ไม่มีชื่อ)"}"${r.assignable !== undefined ? ` · เลือกเป็นที่ตั้งอุปกรณ์${r.assignable ? "ได้" : "ไม่ได้"}` : ""}` });
+    }
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {
@@ -215,8 +219,9 @@ export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<Act
 /** ลบห้อง */
 export async function deleteRoom(id: number): Promise<ActionResult> {
   try {
-    await requireCap("network:delete");
-    await prisma.floorRoom.delete({ where: { id } });
+    const op = await requireCap("network:delete");
+    const row = await prisma.floorRoom.delete({ where: { id } });
+    await logAudit({ entity: "floor_room", entityId: id, entityRef: row.label ?? undefined, action: "delete", byEmail: op.email, summary: `ลบห้อง "${row.label ?? "(ไม่มีชื่อ)"}"` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

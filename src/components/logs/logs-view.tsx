@@ -108,19 +108,36 @@ type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
 
 const CSV_HEADER = ["วันเวลา", "การกระทำ", "หมวด", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
 
-export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", initialEntity = "all" }: { logs: LogRow[]; nowMs: number; monthsBack?: number; initialAction?: string; initialEntity?: string }) {
+export function LogsView({ logs, nowMs, monthsBack = 3, action = "all", entity = "all", entityOptions: entityList }: {
+  logs: LogRow[]; nowMs: number; monthsBack?: number;
+  /** ตัวกรองการกระทำ/ประเภท/ช่วงย้อนหลัง อยู่ใน URL ที่เดียว (server กรองให้แล้ว) — เดิมหน้านี้เก็บ state ของตัวเองซ้อนอีกชั้น
+   *  กดการ์ดสรุปแล้วช่องเลือกไม่ขยับตาม ตารางจึงว่างหรือค้างตัวกรองเก่า */
+  action?: string; entity?: string;
+  /** ทุกประเภทที่มีบันทึกในช่วงเวลาที่โหลด */
+  entityOptions: string[];
+}) {
   const router = useRouter();
-  const [action, setAction] = useState<string>(initialAction);
-  const [entity, setEntity] = useState<string>(initialEntity);
+  const go = (next: { months?: number; action?: string; entity?: string }) => {
+    const m = next.months ?? monthsBack;
+    const a = next.action ?? action;
+    const en = next.entity ?? entity;
+    const q = new URLSearchParams({ months: String(m) });
+    if (a !== "all") q.set("action", a);
+    if (en !== "all") q.set("entity", en);
+    router.push(`/logs?${q.toString()}`, { scroll: false });
+  };
+  const setAction = (a: string) => go({ action: a });
+  const setEntity = (en: string) => go({ entity: en });
   const [preset, setPreset] = useState<DatePreset>("all");
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
 
-  // entity ที่มีจริงในข้อมูล → ตัวเลือก dropdown
+  // entity ที่มีจริงในช่วงเวลา → ตัวเลือก dropdown (ค่าที่มากับลิงก์แต่ไม่มีบันทึกเลยยังต้องโชว์ ไม่งั้นช่องเลือกว่าง)
   const entityOptions = useMemo(() => {
-    const set = new Set(logs.map((l) => l.entity));
+    const set = new Set(entityList);
+    if (entity !== "all" && !entity.endsWith("*")) set.add(entity);
     return Array.from(set).sort((a, b) => entityMeta(a).label.localeCompare(entityMeta(b).label, "th"));
-  }, [logs]);
+  }, [entityList, entity]);
 
   // ช่วงวันที่ที่ใช้จริง (จาก preset หรือ custom)
   const activeRange = useMemo(() => {
@@ -155,7 +172,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
   }, [logs, action, entity, entityIsPrefix, entityPrefix, activeRange]);
 
   const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
-  const clearAll = () => { setAction("all"); setEntity("all"); setPreset("all"); setFrom(""); setTo(""); };
+  const clearAll = () => { setPreset("all"); setFrom(""); setTo(""); if (action !== "all" || entity !== "all") go({ action: "all", entity: "all" }); };
 
   // ส่งออก CSV ของรายการที่กรองอยู่ (สำหรับสรุปให้ผู้บริหาร) — helper กลาง (BOM ให้ Excel อ่านไทยได้)
   const exportCsv = () => {
@@ -272,7 +289,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
               {WINDOWS.map((m) => (
                 <button
                   key={m}
-                  onClick={() => router.push(`/logs?months=${m}`)}
+                  onClick={() => go({ months: m })}
                   className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all", monthsBack === m ? "neb-pill-active" : "neb-pill")}
                 >
                   {m < 12 ? `${m} ด.` : `${m / 12} ปี`}

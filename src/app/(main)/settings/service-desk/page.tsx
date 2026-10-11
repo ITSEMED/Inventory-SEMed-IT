@@ -30,11 +30,13 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
 
   // ปีปัจจุบันตามปฏิทินไทย — ห้ามใช้ Date.now() ตรง ๆ ใน server component และห้ามใช้ getFullYear() ของ runtime (Vercel รัน UTC)
   const thisYear = Number(todayISOInThailand().slice(0, 4));
-  const [streams, cfg, holidays, bh] = await Promise.all([
+  const [streams, cfg, holidays, bh, appUsers] = await Promise.all([
     prisma.requestStream.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),
     getTicketConfig(),
     prisma.orgHoliday.findMany({ orderBy: { date: "asc" } }),
     loadBusinessHours([thisYear]),
+    // ตัวเลือกผู้รับเรื่องของประเภทคำร้อง — อ้าง AppUser.email (ไม่ใช่ Employee.email)
+    prisma.appUser.findMany({ where: { isActive: true }, select: { email: true, fullName: true }, orderBy: { fullName: "asc" } }),
   ]);
 
   // เส้นตายที่มีผลจริงต่อ stream (หลังรวมค่าตั้งทับกับค่ากลางแล้ว) — ตัวเลขชุดเดียวกับที่ row-mapper ใช้ติดธง
@@ -138,6 +140,7 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
             perDay={perDay}
             initialEditId={initialEditId}
             central={{ resolve: cfg.slaResolveMinutes, respond: cfg.slaRespondMinutes }}
+            assignees={appUsers.map((u) => ({ email: u.email, fullName: u.fullName || u.email }))}
           />
         </div>
       ),

@@ -54,7 +54,10 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
     });
   }
 
-  function remove(id: number) {
+  // ถามก่อนลบ — ปุ่มถังขยะอยู่ชิดชื่อในรายการแน่น ๆ กดพลาดแล้วตัวเลือกหายจากฟอร์มอุปกรณ์ทันที
+  async function remove(id: number, label: string) {
+    const ok = await confirm({ title: `ลบสถานที่ "${label}"?`, description: "ตัวเลือกนี้จะหายจากช่อง “สถานที่” ตอนเพิ่ม/แก้ไขอุปกรณ์ของสาขานี้ (ลบไม่ได้ถ้ายังมีอุปกรณ์ใช้อยู่)", confirmLabel: "ลบสถานที่", tone: "destructive" });
+    if (!ok) return;
     start(async () => {
       const r = await deleteBranchLocation(id);
       if (r.success) { toast.success("ลบแล้ว"); reload(); router.refresh(); }
@@ -105,7 +108,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
               {locations.map((l) => (
                 <div key={l.id} className="flex items-center justify-between px-3 py-1.5 text-xs">
                   <span>{l.label}</span>
-                  <button type="button" onClick={() => remove(l.id)} disabled={pending} title="ลบ"
+                  <button type="button" onClick={() => remove(l.id, l.label)} disabled={pending} title="ลบ" aria-label={`ลบสถานที่ ${l.label}`}
                     className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -136,7 +139,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
 
         {mergeFrom && (
           <form onSubmit={submitMerge} className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
-            <p className="text-xs">รวม &quot;{mergeFrom}&quot; เข้ากับ:</p>
+            <p className="text-xs">รวม &quot;{mergeFrom}&quot; เข้ากับ: <span className="text-muted-foreground">(อุปกรณ์ {legacy.find((x) => x.label === mergeFrom)?.count ?? 0} ชิ้นที่ใช้ค่านี้จะถูกเปลี่ยนที่ตั้งทันที ย้อนกลับไม่ได้)</span></p>
             <Select value={mergeToId} onChange={(e) => setMergeToId(e.target.value)}>
               <option value="">— เลือกตัวเลือกทางการ —</option>
               {locations.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}

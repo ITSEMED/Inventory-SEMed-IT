@@ -32,7 +32,7 @@ export function SiteDetailForm({ siteId, latitude, longitude, address, contactNa
   function saveCoords(e: React.FormEvent) {
     e.preventDefault();
     startCoords(async () => {
-      const r = await updateSiteCoords(siteId, parseFloat(lat), parseFloat(lng));
+      const r = await updateSiteCoords(siteId, String(lat).trim() === "" ? null : parseFloat(lat), String(lng).trim() === "" ? null : parseFloat(lng));
       if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
       setCoordsSaved(true);
       setTimeout(() => setCoordsSaved(false), 2500);

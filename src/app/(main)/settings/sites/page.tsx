@@ -3,9 +3,11 @@ export const dynamic = "force-dynamic";
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
+import { requireCap } from "@/lib/actions/_session";
 import { SiteCoordsForm } from "./site-coords-form";
 
 export default async function SettingsSitesPage() {
+  await requireCap("network:view");
   const sites = await prisma.site.findMany({ orderBy: { code: "asc" } });
 
   return (

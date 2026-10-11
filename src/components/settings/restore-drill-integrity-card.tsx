@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, ShieldCheck, ShieldAlert, FileSearch } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import { runIntegrityCheckNow } from "@/lib/actions/backup";
 import type { IntegrityCheckResult } from "@/lib/backup-integrity";
 
@@ -13,7 +13,7 @@ function formatDateTime(iso: string | null): string {
   if (!iso) return "-";
   return new Date(iso).toLocaleString("th-TH", {
     year: "numeric", month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE,
   });
 }
 

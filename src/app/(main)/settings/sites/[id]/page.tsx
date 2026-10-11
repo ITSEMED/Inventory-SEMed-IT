@@ -7,6 +7,7 @@ import { BackButton } from "@/components/assets/back-button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/prisma";
+import { requireCap } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 import type { AssetStatus } from "@prisma/client";
@@ -20,6 +21,7 @@ import { listSiteFloorsWithRooms } from "@/lib/actions/site-rooms";
 const KIND_LABEL: Record<string, string> = { branch: "สาขา", building: "อาคาร" };
 
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireCap("network:view");
   const { id } = await params;
   const siteId = Number(id);
   if (!Number.isFinite(siteId)) notFound();

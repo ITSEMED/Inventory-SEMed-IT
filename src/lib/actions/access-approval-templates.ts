@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireCap, hasCap } from "./_session";
 import { logAudit } from "./audit";
 import { ALL_CAPS } from "@/lib/permissions";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
@@ -37,6 +37,8 @@ export async function saveApprovalTemplate(kind: AccessRequestKind, steps: Templ
   try {
     const op = await requireCap("access:template");
     if (steps.length === 0) return { ok: false, error: "ต้องมีอย่างน้อย 1 ขั้น" };
+    // ทุกขั้นปิดหมด = คำขอใหม่ไม่มีใครต้องอนุมัติเลย — ไม่ใช่สิ่งที่ตั้งใจแน่ ๆ
+    if (!steps.some((s) => s.isActive)) return { ok: false, error: "ต้องเปิดใช้งานอย่างน้อย 1 ขั้น" };
     for (const s of steps) {
       if (!s.label?.trim()) return { ok: false, error: "กรุณาระบุชื่อขั้นให้ครบทุกขั้น" };
       if (s.approverKind === "capability" && (!s.capability || !ALL_CAPS.includes(s.capability as (typeof ALL_CAPS)[number]))) {
@@ -95,10 +97,11 @@ export async function upsertSystemOption(input: {
     const data = {
       code: input.code.trim(), nameTh: input.nameTh.trim(),
       isOther: input.isOther ?? false, forGrant: input.forGrant ?? true, forModify: input.forModify ?? true, forRevoke: input.forRevoke ?? true,
-      sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
+      isActive: input.isActive ?? true,
     };
-    if (input.id) await prisma.accessSystemOption.update({ where: { id: input.id }, data });
-    else await prisma.accessSystemOption.create({ data });
+    // แก้ไขโดยไม่ส่ง sortOrder = คงลำดับเดิม (เดิมเขียน 0 ทับ ติ๊กช่องเดียวแถวเด้งไปบนสุด)
+    if (input.id) await prisma.accessSystemOption.update({ where: { id: input.id }, data: { ...data, sortOrder: input.sortOrder } });
+    else await prisma.accessSystemOption.create({ data: { ...data, sortOrder: input.sortOrder ?? 0 } });
     await logAudit({ entity: "access_system_option", action: input.id ? "update" : "create", summary: `${input.id ? "แก้ไข" : "เพิ่ม"}ระบบที่ขอได้: ${data.nameTh}`, byEmail: op.email });
     revalidate();
     return { ok: true };
@@ -110,8 +113,8 @@ export async function upsertSystemOption(input: {
 export async function deleteSystemOption(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("access:template");
-    await prisma.accessSystemOption.delete({ where: { id } });
-    await logAudit({ entity: "access_system_option", entityId: id, action: "delete", summary: "ลบระบบที่ขอได้", byEmail: op.email });
+    const row = await prisma.accessSystemOption.delete({ where: { id } });
+    await logAudit({ entity: "access_system_option", entityId: id, entityRef: row.code, action: "delete", summary: `ลบระบบที่ขอได้: ${row.nameTh}`, byEmail: op.email });
     revalidate();
     return { ok: true };
   } catch {
@@ -145,8 +148,8 @@ export async function upsertSystemOptionVariant(input: {
 export async function deleteSystemOptionVariant(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("access:template");
-    await prisma.accessSystemOptionVariant.delete({ where: { id } });
-    await logAudit({ entity: "access_system_option", action: "delete", summary: "ลบตัวเลือกย่อยของระบบ", byEmail: op.email });
+    const row = await prisma.accessSystemOptionVariant.delete({ where: { id } });
+    await logAudit({ entity: "access_system_option", entityId: row.systemOptionId, action: "delete", summary: `ลบตัวเลือกย่อย: ${row.label}`, byEmail: op.email });
     revalidate();
     return { ok: true };
   } catch {
@@ -164,10 +167,10 @@ export async function upsertProvisionTaskTemplate(input: {
     if (!input.code?.trim() || !input.label?.trim()) return { ok: false, error: "กรุณาระบุรหัสและชื่องาน" };
     const data = {
       code: input.code.trim(), label: input.label.trim(), kind: input.kind,
-      writesBackTo: input.writesBackTo?.trim() || null, sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true,
+      writesBackTo: input.writesBackTo?.trim() || null, isActive: input.isActive ?? true,
     };
-    if (input.id) await prisma.accessProvisionTaskTemplate.update({ where: { id: input.id }, data });
-    else await prisma.accessProvisionTaskTemplate.create({ data });
+    if (input.id) await prisma.accessProvisionTaskTemplate.update({ where: { id: input.id }, data: { ...data, sortOrder: input.sortOrder } });
+    else await prisma.accessProvisionTaskTemplate.create({ data: { ...data, sortOrder: input.sortOrder ?? 0 } });
     await logAudit({ entity: "access_provision_task_template", action: input.id ? "update" : "create", summary: `${input.id ? "แก้ไข" : "เพิ่ม"}เช็คลิสต์งาน IT: ${data.label}`, byEmail: op.email });
     revalidate();
     return { ok: true };
@@ -179,8 +182,8 @@ export async function upsertProvisionTaskTemplate(input: {
 export async function deleteProvisionTaskTemplate(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("access:template");
-    await prisma.accessProvisionTaskTemplate.delete({ where: { id } });
-    await logAudit({ entity: "access_provision_task_template", entityId: id, action: "delete", summary: "ลบเช็คลิสต์งาน IT", byEmail: op.email });
+    const row = await prisma.accessProvisionTaskTemplate.delete({ where: { id } });
+    await logAudit({ entity: "access_provision_task_template", entityId: id, entityRef: row.code, action: "delete", summary: `ลบเช็คลิสต์งาน IT: ${row.label}`, byEmail: op.email });
     revalidate();
     return { ok: true };
   } catch {
@@ -192,7 +195,9 @@ export async function deleteProvisionTaskTemplate(id: number): Promise<ActionRes
 
 export async function setDepartmentHead(departmentId: number, employeeId: number | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:update");
+    // แท็บ "หัวหน้าแผนก" อยู่ในหน้าสายอนุมัติ (สิทธิ์ access:template) — เดิมรับแค่ masterdata:update
+    // คนที่เปิดหน้านี้ได้แต่ไม่มีสิทธิ์ข้อมูลหลักจึงบันทึกแท็บนี้ไม่ได้ · รับได้ทั้งสองสิทธิ์
+    const op = (await hasCap("access:template")) ? await requireCap("access:template") : await requireCap("masterdata:update");
     const dept = await prisma.department.findUnique({ where: { id: departmentId }, select: { name: true } });
     if (!dept) return { ok: false, error: "ไม่พบแผนก" };
     await prisma.department.update({ where: { id: departmentId }, data: { headEmployeeId: employeeId } });

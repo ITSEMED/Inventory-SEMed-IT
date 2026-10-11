@@ -5,13 +5,15 @@ import { createBackup, listBackups, getBackupDownloadUrl, deleteBackup, type Bac
 import { runBackupIntegrityCheck, getLastRestoreDrillResult, type IntegrityCheckResult } from "@/lib/backup-integrity";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { logAudit } from "@/lib/actions/audit";
 
 const DRILL_DUE_KEY = "next_restore_drill_due";
 
 export async function runManualBackup(): Promise<{ success: boolean; error?: string; tableCounts?: Record<string, number> }> {
   try {
-    await requireCap("backup:manage");
+    const op = await requireCap("backup:manage");
     const { tableCounts } = await createBackup("manual");
+    await logAudit({ entity: "backup", action: "create", byEmail: op.email, summary: `กดสำรองข้อมูลเอง (${Object.keys(tableCounts).length} ตาราง)` });
     revalidatePath("/settings/backup");
     return { success: true, tableCounts };
   } catch (e) {
@@ -25,15 +27,18 @@ export async function fetchBackupList(): Promise<BackupFile[]> {
 }
 
 export async function downloadBackup(name: string): Promise<{ url: string | null }> {
-  await requireCap("backup:manage");
+  const op = await requireCap("backup:manage");
   const url = await getBackupDownloadUrl(name);
+  // ไฟล์สำรองมีข้อมูลทุกตาราง — ใครดาวน์โหลดออกไปเมื่อไรต้องตามได้
+  if (url) await logAudit({ entity: "backup", entityRef: name, action: "view", byEmail: op.email, summary: `ดาวน์โหลดไฟล์สำรอง ${name}` });
   return { url };
 }
 
 export async function removeBackup(name: string): Promise<{ success: boolean; error?: string }> {
   try {
-    await requireCap("backup:manage");
+    const op = await requireCap("backup:manage");
     await deleteBackup(name);
+    await logAudit({ entity: "backup", entityRef: name, action: "delete", byEmail: op.email, summary: `ลบไฟล์สำรอง ${name}` });
     revalidatePath("/settings/backup");
     return { success: true };
   } catch (e) {
@@ -50,7 +55,15 @@ export async function getNextRestoreDrillDue(): Promise<string | null> {
 
 export async function setNextRestoreDrillDue(dateIso: string): Promise<{ success: boolean; error?: string }> {
   try {
-    await requireCap("backup:manage");
+    const op = await requireCap("backup:manage");
+    // รับเฉพาะ yyyy-mm-dd ที่เป็นวันที่จริง หรือว่าง (= ยกเลิกกำหนด) — เดิมเก็บตามที่ส่งมา ค่าเพี้ยนทำให้ป้ายนับวันขึ้น NaN
+    if (dateIso) {
+      const d = new Date(`${dateIso}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dateIso) {
+        return { success: false, error: "วันที่ไม่ถูกต้อง" };
+      }
+    }
+    await logAudit({ entity: "backup", entityRef: DRILL_DUE_KEY, action: "update", byEmail: op.email, summary: dateIso ? `ตั้งกำหนดซ้อมกู้คืนครั้งถัดไป ${dateIso}` : "ยกเลิกกำหนดซ้อมกู้คืน" });
     await prisma.appSetting.upsert({
       where: { key: DRILL_DUE_KEY },
       update: { value: dateIso || null },
@@ -66,8 +79,9 @@ export async function setNextRestoreDrillDue(dateIso: string): Promise<{ success
 /** ตรวจสอบความสมบูรณ์ของไฟล์ backup ล่าสุดทันที (ไม่ใช่การกู้คืนจริง — อ่านอย่างเดียว ปลอดภัยที่จะกดซ้ำ) */
 export async function runIntegrityCheckNow(): Promise<{ success: boolean; error?: string; result?: IntegrityCheckResult }> {
   try {
-    await requireCap("backup:manage");
+    const op = await requireCap("backup:manage");
     const result = await runBackupIntegrityCheck();
+    await logAudit({ entity: "backup", entityRef: result.backupFile ?? undefined, action: "update", byEmail: op.email, summary: `กดตรวจความสมบูรณ์ไฟล์สำรอง — ${result.ok ? "ผ่าน" : "ไม่ผ่าน"}` });
     revalidatePath("/settings/backup");
     return { success: true, result };
   } catch (e) {

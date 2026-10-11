@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { cn, todayISOInThailand } from "@/lib/utils";
+import { cn, todayISOInThailand, TH_TIME_ZONE } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { runManualBackup, downloadBackup, removeBackup, fetchBackupList } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
@@ -20,7 +20,7 @@ function formatDateTime(iso: string | null): string {
   if (!iso) return "-";
   return new Date(iso).toLocaleString("th-TH", {
     year: "numeric", month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE,
   });
 }
 

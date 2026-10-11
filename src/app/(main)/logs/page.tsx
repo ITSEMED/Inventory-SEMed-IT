@@ -38,11 +38,16 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
 
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - monthsBack);
-  // นับจริงต่อ action ด้วย groupBy (ทั้งหน้าต่างเวลา) + ดึงเฉพาะแถวล่าสุดที่ cap ไว้ (กรอง action ฝั่ง server)
-  const [countRows, logs] = await Promise.all([
-    prisma.auditLog.groupBy({ by: ["action"], where: { createdAt: { gte: cutoff } }, _count: { _all: true } }),
+  // ตัวกรอง "ประเภท" กรองที่ฐานข้อมูลด้วย (ลงท้าย * = ขึ้นต้นด้วย) — เดิมกรองฝั่งเบราว์เซอร์จาก 2,000 แถวล่าสุด
+  // ลิงก์อย่าง /logs?entity=budget_project จึงตกแถวเก่าในช่วงที่มีบันทึกเยอะ
+  const entityWhere = entity === "all" ? {} : entity.endsWith("*") ? { entity: { startsWith: entity.slice(0, -1) } } : { entity };
+  // นับจริงต่อ action ด้วย groupBy (ทั้งหน้าต่างเวลา ตามประเภทที่กรองอยู่) + ดึงเฉพาะแถวล่าสุดที่ cap ไว้
+  const [countRows, entityRows, logs] = await Promise.all([
+    prisma.auditLog.groupBy({ by: ["action"], where: { createdAt: { gte: cutoff }, ...entityWhere }, _count: { _all: true } }),
+    // ตัวเลือกของช่อง "ประเภท" — ทุกประเภทที่มีในช่วงเวลา ไม่ใช่เฉพาะที่ติดมากับแถวที่ดึงมาแสดง
+    prisma.auditLog.groupBy({ by: ["entity"], where: { createdAt: { gte: cutoff } } }),
     prisma.auditLog.findMany({
-      where: { createdAt: { gte: cutoff }, ...(action !== "all" ? { action: action as AuditAction } : {}) },
+      where: { createdAt: { gte: cutoff }, ...entityWhere, ...(action !== "all" ? { action: action as AuditAction } : {}) },
       orderBy: { createdAt: "desc" },
       take: ROW_CAP,
     }),
@@ -64,7 +69,8 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
     { act: "delete", label: "ลบ", value: cnt("delete"), icon: Trash2, cls: "text-destructive bg-destructive/10 border-destructive/25" },
     { act: "view", label: "เปิดดูความลับ", value: cnt("view"), icon: Eye, cls: "text-violet bg-violet/10 border-violet/25" },
   ];
-  const cardHref = (act: string) => `/logs?months=${monthsBack}${act === "all" ? "" : `&action=${act}`}`;
+  // การ์ดสรุปคงตัวกรองประเภทไว้ (เดิมกดการ์ดแล้วประเภทที่เลือกหาย)
+  const cardHref = (act: string) => `/logs?months=${monthsBack}${act === "all" ? "" : `&action=${act}`}${entity === "all" ? "" : `&entity=${encodeURIComponent(entity)}`}`;
 
   return (
     <div className="flex flex-col">
@@ -92,7 +98,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
         {truncated && (
           <p className="text-2xs text-muted-foreground">แสดง {ROW_CAP.toLocaleString("th-TH")} รายการล่าสุด จากทั้งหมด {shownTotal.toLocaleString("th-TH")} — เลือกช่วงเวลาให้แคบลง หรือกดการ์ดเพื่อกรองประเภท เพื่อดูให้ครบ</p>
         )}
-        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} initialAction={action} initialEntity={entity} />
+        <LogsView logs={rows} nowMs={Date.now()} monthsBack={monthsBack} action={action} entity={entity} entityOptions={entityRows.map((e) => e.entity)} />
       </div>
     </div>
   );

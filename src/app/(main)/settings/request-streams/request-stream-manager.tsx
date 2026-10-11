@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { SectionCard } from "@/components/ui/section-card";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn } from "@/lib/utils";
@@ -56,6 +58,8 @@ const PRIORITY_LABELS: Record<Priority, string> = { high: "ด่วนสูง
  * P1 กำลังวัดด้วยค่ากลางของ IT อยู่โดยไม่มีใครรู้ตัว)
  */
 type SlaSummary = { respond: string; resolve: string };
+/** บัญชีผู้ใช้ที่เปิดใช้งาน — ตัวเลือกผู้รับเรื่อง (อ้าง AppUser.email) */
+export type AssigneeOption = { email: string; fullName: string };
 type CentralSla = { resolve: Record<Priority, number>; respond: Record<Priority, number> };
 
 function emptyForm(): RequestStreamInput {
@@ -74,8 +78,9 @@ function emptyForm(): RequestStreamInput {
   };
 }
 
-export function RequestStreamManager({ streams, slaSummary, perDay, central, initialEditId = null }: {
+export function RequestStreamManager({ streams, slaSummary, perDay, central, assignees, initialEditId = null }: {
   streams: Stream[]; slaSummary: Record<number, SlaSummary>;
+  assignees: AssigneeOption[];
   /** นาทีทำการต่อวัน (ตามเวลาทำการที่ตั้งไว้) — ใช้แปลงนาทีเป็น "วันทำการ" ข้างช่องกรอก */
   perDay: number;
   /** ค่าตั้งต้นของระบบ — ที่ประเภทจะได้เมื่อเว้นช่องว่างไว้ */
@@ -136,7 +141,7 @@ export function RequestStreamManager({ streams, slaSummary, perDay, central, ini
                 <Input value={form.prefix} onChange={(e) => setForm((f) => ({ ...f, prefix: e.target.value }))} placeholder="HIS" required />
               </Field>
             </div>
-            <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} />
+            <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} assignees={assignees} />
             <div className="flex items-center gap-2">
               <Button type="submit" variant="primary" size="sm" disabled={busy}>
                 {busy ? "กำลังบันทึก…" : "บันทึก"}
@@ -157,19 +162,23 @@ export function RequestStreamManager({ streams, slaSummary, perDay, central, ini
               sla={slaSummary[s.id]}
               perDay={perDay}
               central={central}
+              assignees={assignees}
               editing={editingId === s.id}
               onStartEdit={() => setEditingId(s.id)}
               onCancelEdit={() => setEditingId(null)}
               onSaved={() => setEditingId(null)}
               onDelete={async () => {
+                // เดิมปุ่มนี้ชื่อ "ปิดใช้งาน" แต่จริง ๆ คือลบ: แถวหายจากหน้านี้และเปิดกลับไม่ได้ — บอกให้ตรง และชี้ทางปิดชั่วคราว
                 const ok = await confirm({
-                  title: `ปิดใช้งานประเภทคำร้อง "${s.name}"?`,
-                  description: "คำร้องเก่าของประเภทนี้ยังอยู่ครบ แค่จะไม่มีในตัวเลือกฟอร์มสาธารณะอีก",
-                  confirmLabel: "ปิดใช้งาน",
+                  title: `ลบประเภทคำร้อง "${s.name}"?`,
+                  description: `ประเภทนี้จะหายจากหน้านี้และจากฟอร์มสาธารณะ เปิดกลับจากหน้าจอไม่ได้ และ code "${s.code}" ใช้ตั้งประเภทใหม่ไม่ได้อีก คำร้องเก่ายังอยู่ครบ — ถ้าต้องการแค่ปิดชั่วคราว ให้กดแก้ไขแล้วปิดสวิตช์ "เปิดใช้งาน"`,
+                  confirmLabel: "ลบประเภทคำร้อง",
                   tone: "destructive",
                 });
                 if (!ok) return;
-                await deleteRequestStream(s.id);
+                const res = await deleteRequestStream(s.id);
+                if (!res.ok) toast.error(res.error ?? "ลบไม่สำเร็จ");
+                else toast.success(`ลบประเภทคำร้อง "${s.name}" แล้ว`);
               }}
             />
           ))}
@@ -179,17 +188,35 @@ export function RequestStreamManager({ streams, slaSummary, perDay, central, ini
   );
 }
 
+function AssigneeSelect({ value, onChange, assignees, emptyLabel }: { value: string; onChange: (v: string) => void; assignees: AssigneeOption[]; emptyLabel: string }) {
+  // ค่าที่ตั้งไว้เดิมแต่ไม่อยู่ในรายชื่อแล้ว (บัญชีถูกปิด หรือเคยพิมพ์ผิดตอนยังเป็นช่องพิมพ์) — โชว์ให้เห็นว่าใช้ไม่ได้ ไม่ซ่อนเงียบ
+  const gone = value !== "" && !assignees.some((a) => a.email.toLowerCase() === value.toLowerCase());
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{emptyLabel}</option>
+      {gone && <option value={value}>{value} (ไม่พบบัญชีที่เปิดใช้งาน)</option>}
+      {assignees.map((a) => <option key={a.email} value={a.email}>{a.fullName} ({a.email})</option>)}
+    </Select>
+  );
+}
+
 function StreamFieldsBody({
   form,
   setForm,
   perDay,
   central,
+  assignees,
 }: {
   form: RequestStreamInput;
   setForm: React.Dispatch<React.SetStateAction<RequestStreamInput>>;
   perDay: number;
   central: CentralSla;
+  assignees: AssigneeOption[];
 }) {
+  const goneHint = (v: string | null | undefined) =>
+    v && !assignees.some((a) => a.email.toLowerCase() === v.toLowerCase())
+      ? "บัญชีนี้ไม่อยู่ในรายชื่อผู้ใช้ที่เปิดใช้งาน คำร้องใหม่จึงยังไม่ถูกมอบหมายให้ใคร — เลือกคนใหม่"
+      : undefined;
   return (
     <>
       <div>
@@ -211,23 +238,16 @@ function StreamFieldsBody({
         </div>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Field label="อีเมลผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="min-w-[14rem] max-w-[18rem] flex-1">
-          <Input
-            type="email"
-            value={form.defaultAssigneeEmail ?? ""}
-            onChange={(e) => setForm((f) => ({ ...f, defaultAssigneeEmail: e.target.value }))}
-            placeholder="เช่น napat.yamboo@semed.co.th"
-          />
+        {/* เลือกจากบัญชีผู้ใช้ที่เปิดใช้งาน — เดิมเป็นช่องพิมพ์อีเมล พิมพ์ผิดแล้วคำร้องใหม่ไม่มีผู้รับโดยไม่มีอะไรเตือน */}
+        <Field label="ผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="min-w-[14rem] max-w-[22rem] flex-1" error={goneHint(form.defaultAssigneeEmail)}>
+          <AssigneeSelect value={form.defaultAssigneeEmail ?? ""} assignees={assignees} emptyLabel="ไม่มอบหมายอัตโนมัติ"
+            onChange={(v) => setForm((f) => ({ ...f, defaultAssigneeEmail: v }))} />
         </Field>
         {/* บทบาทคือ "รับเรื่องแทนตอนคนหลักไม่อยู่" ไม่ใช่ "แก้แทน" — ระบบอย่าง HIS มีคนแก้ได้คนเดียวจริง
             ชื่อนี้จะไปโผล่ในแจ้งเตือน "เกิน SLA ตอบรับ ยังไม่มีใครรับ" ให้รู้ว่าต้องไปสะกิดใคร */}
-        <Field label="ผู้รับเรื่องสำรอง (ไม่บังคับ)" className="min-w-[14rem] max-w-[18rem] flex-1">
-          <Input
-            type="email"
-            value={form.backupAssigneeEmail ?? ""}
-            onChange={(e) => setForm((f) => ({ ...f, backupAssigneeEmail: e.target.value }))}
-            placeholder="คนที่กดรับเรื่องแทนได้ตอนคนหลักลา"
-          />
+        <Field label="ผู้รับเรื่องสำรอง (ไม่บังคับ)" hint="คนที่กดรับเรื่องแทนได้ตอนคนหลักลา" className="min-w-[14rem] max-w-[22rem] flex-1" error={goneHint(form.backupAssigneeEmail)}>
+          <AssigneeSelect value={form.backupAssigneeEmail ?? ""} assignees={assignees} emptyLabel="ไม่มี"
+            onChange={(v) => setForm((f) => ({ ...f, backupAssigneeEmail: v }))} />
         </Field>
       </div>
       <div>
@@ -303,6 +323,7 @@ function StreamRow({
   sla,
   perDay,
   central,
+  assignees,
   editing,
   onStartEdit,
   onCancelEdit,
@@ -313,6 +334,7 @@ function StreamRow({
   sla?: SlaSummary;
   perDay: number;
   central: CentralSla;
+  assignees: AssigneeOption[];
   editing: boolean;
   onStartEdit: () => void;
   onCancelEdit: () => void;
@@ -358,7 +380,7 @@ function StreamRow({
             แก้ไข
           </Button>
           {!stream.isSystem && (
-            <Button type="button" variant="ghost" size="icon" aria-label={`ปิดใช้งานประเภทคำร้อง ${stream.name}`} onClick={onDelete}>
+            <Button type="button" variant="ghost" size="icon" aria-label={`ลบประเภทคำร้อง ${stream.name}`} title="ลบประเภทคำร้อง" onClick={onDelete}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </Button>
           )}
@@ -380,7 +402,7 @@ function StreamRow({
           <Input value={form.prefix} onChange={(e) => setForm((f) => ({ ...f, prefix: e.target.value }))} required />
         </Field>
       </div>
-      <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} />
+      <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} assignees={assignees} />
       <label className="flex items-center gap-1.5 text-sm">
         <input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
         เปิดใช้งาน (โผล่ในฟอร์มสาธารณะ)

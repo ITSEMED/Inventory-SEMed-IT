@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { SectionCard } from "@/components/ui/section-card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { runM365SyncNow, saveM365SkuMapping } from "@/lib/actions/m365";
 import { createEmployeeFromM365Unmatched } from "@/lib/actions/masterdata";
 import type { M365DashboardData } from "@/lib/m365-sync";
@@ -27,6 +28,7 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
   const [saving, setSaving] = useState(false);
   const [creatingMail, setCreatingMail] = useState<string | null>(null);
   const [createdMails, setCreatedMails] = useState<Set<string>>(new Set());
+  const { confirm, dialog } = useConfirm();
 
   if (!data.configured) {
     return (
@@ -46,7 +48,14 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
     });
   }
 
-  function createEmployee(mail: string) {
+  // ถามก่อน — กดครั้งเดียวสร้างแถวพนักงานจริงในทะเบียน (อีเมลกลาง/อีเมลระบบไม่ควรกลายเป็นพนักงาน)
+  async function createEmployee(mail: string) {
+    const ok = await confirm({
+      title: "สร้างโปรไฟล์พนักงานจากบัญชีนี้?",
+      description: `จะเพิ่ม ${mail} เข้าทะเบียนพนักงาน พร้อมรหัสพนักงานใหม่ — ถ้าเป็นอีเมลกลางหรืออีเมลของระบบ ไม่ต้องสร้าง`,
+      confirmLabel: "สร้างโปรไฟล์",
+    });
+    if (!ok) return;
     setCreatingMail(mail);
     start(async () => {
       const r = await createEmployeeFromM365Unmatched(mail);
@@ -231,6 +240,7 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
       <Link href="/settings?tab=emp" className="inline-block text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground">
         ไปที่ทะเบียนพนักงาน
       </Link>
+      {dialog}
     </div>
   );
 }

@@ -12,23 +12,43 @@ type ActionResult = { ok: boolean; error?: string };
 
 /** ปุ่ม "Sync ตอนนี้" — ข้าม debounce 24 ชม. เสมอ (คนกดเองแปลว่าอยากได้เดี๋ยวนี้) */
 export async function runM365SyncNow(): Promise<ActionResult & { updated?: number }> {
-  await requireAdmin();
-  const r = await syncM365Licenses({ force: true });
-  revalidatePath("/settings/m365-sync");
-  revalidatePath("/settings");
-  if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, updated: r.updated };
+  // ห่อ try/catch — เดิม error ที่โยนออกมา (สิทธิ์ไม่พอ / Graph ล่ม) หลุดเป็น unhandled rejection หน้าจอค้างไม่มีข้อความ
+  try {
+    const op = await requireAdmin();
+    const r = await syncM365Licenses({ force: true });
+    revalidatePath("/settings/m365-sync");
+    revalidatePath("/settings");
+    if (!r.ok) return { ok: false, error: r.error };
+    await logAudit({ entity: "m365_sync", action: "update", byEmail: op.email, summary: `กด sync Microsoft 365 เอง — อัปเดต ${r.updated ?? 0} คน` });
+    return { ok: true, updated: r.updated };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 /** บันทึก mapping ทั้งชุด (แทนที่ทั้งหมด ไม่ merge) — หน้าตั้งค่าส่งค่าที่แก้แล้วทั้งก้อนมาเสมอ */
 export async function saveM365SkuMapping(mapping: SkuMapping): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    const op = await requireAdmin();
+    // เก็บเฉพาะค่าที่รู้จัก และห้ามมี license มากกว่า 1 ตัวต่อแพ็กเกจ — assignM365License หยิบตัวแรกที่เจอ
+    // ถ้าจับคู่ซ้ำ ระบบจะผูก license ผิดตัวให้พนักงานโดยไม่มีอะไรบอก
+    const clean: SkuMapping = {};
+    for (const [sku, plan] of Object.entries(mapping ?? {})) {
+      if (typeof sku !== "string" || !sku.trim()) continue;
+      if (plan !== "basic" && plan !== "standard" && plan !== "ignore") return { ok: false, error: `ค่าแพ็กเกจของ license ${sku} ไม่ถูกต้อง` };
+      clean[sku] = plan;
+    }
+    for (const plan of ["basic", "standard"] as const) {
+      const n = Object.values(clean).filter((p) => p === plan).length;
+      if (n > 1) return { ok: false, error: `จับคู่ license ${n} ตัวเป็น "${plan === "basic" ? "Basic" : "Standard"}" — เลือกได้ตัวเดียวต่อแพ็กเกจ ตัวที่เหลือตั้งเป็น "ไม่นับ"` };
+    }
     await prisma.appSetting.upsert({
       where: { key: M365_SKU_MAPPING_KEY },
-      update: { value: JSON.stringify(mapping) },
-      create: { key: M365_SKU_MAPPING_KEY, value: JSON.stringify(mapping) },
+      update: { value: JSON.stringify(clean) },
+      create: { key: M365_SKU_MAPPING_KEY, value: JSON.stringify(clean) },
     });
+    const count = (p: string) => Object.values(clean).filter((v) => v === p).length;
+    await logAudit({ entity: "app_setting", entityRef: M365_SKU_MAPPING_KEY, action: "update", byEmail: op.email, summary: `จับคู่ license M365: Basic ${count("basic")} · Standard ${count("standard")} · ไม่นับ ${count("ignore")}` });
     revalidatePath("/settings/m365-sync");
     return { ok: true };
   } catch (e) {

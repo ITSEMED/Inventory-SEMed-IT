@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users, MessageCircle, Copy, Check, Unlink, FileText } from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Trash2, Save, Route, ListChecks, Boxes, Users, MessageCircle, Copy, Check, Unlink, FileText, Pencil } from "lucide-react";
 import { AccessFormLayoutTabs } from "@/components/settings/access-form-layout-editor";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { useConfirm } from "@/components/ui/use-confirm";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import {
   saveApprovalTemplate, upsertSystemOption, deleteSystemOption,
   upsertSystemOptionVariant, deleteSystemOptionVariant,
@@ -166,9 +166,11 @@ function VariantsEditor({ systemOptionId, variants }: { systemOptionId: number; 
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [draft, setDraft] = useState({ code: "", label: "" });
+  const { prompt, dialog: promptDialog } = usePrompt();
 
   function add() {
-    if (!draft.code.trim() || !draft.label.trim()) return;
+    // ปุ่มเปิดเสมอ กดแล้วต้องบอกว่าขาดอะไร (เดิมเงียบ ดูเหมือนปุ่มเสีย)
+    if (!draft.code.trim() || !draft.label.trim()) { toast.error("กรอกรหัสและชื่อที่แสดงของตัวเลือกย่อยก่อน"); return; }
     start(async () => {
       const r = await upsertSystemOptionVariant({ systemOptionId, code: draft.code, label: draft.label, sortOrder: variants.length + 1 });
       if (r.ok) { setDraft({ code: "", label: "" }); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -177,6 +179,14 @@ function VariantsEditor({ systemOptionId, variants }: { systemOptionId: number; 
   function toggleActive(v: AccessSystemOptionVariant) {
     start(async () => {
       const r = await upsertSystemOptionVariant({ id: v.id, systemOptionId, code: v.code, label: v.label, sortOrder: v.sortOrder, isActive: !v.isActive });
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+  async function rename(v: AccessSystemOptionVariant) {
+    const label = await prompt({ title: "แก้ชื่อตัวเลือกย่อย", label: "ชื่อที่แสดง", defaultValue: v.label });
+    if (label == null || label === v.label) return;
+    start(async () => {
+      const r = await upsertSystemOptionVariant({ id: v.id, systemOptionId, code: v.code, label, sortOrder: v.sortOrder, isActive: v.isActive });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
     });
   }
@@ -198,6 +208,7 @@ function VariantsEditor({ systemOptionId, variants }: { systemOptionId: number; 
           <button type="button" onClick={() => toggleActive(v)} disabled={pending} className="text-muted-foreground hover:text-foreground" aria-label={`${v.isActive ? "ปิด" : "เปิด"}ใช้งาน ${v.label}`}>
             {v.isActive ? "ปิด" : "เปิด"}
           </button>
+          <button type="button" onClick={() => rename(v)} disabled={pending} aria-label={`แก้ชื่อ ${v.label}`} title="แก้ชื่อ" className="text-muted-foreground hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => remove(v)} disabled={pending} aria-label={`ลบ ${v.label}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
         </span>
       ))}
@@ -205,6 +216,7 @@ function VariantsEditor({ systemOptionId, variants }: { systemOptionId: number; 
       <input value={draft.label} onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))} placeholder="ชื่อที่แสดง" className={`${inputCls()} w-28 py-1`} />
       <Button size="sm" variant="outline" onClick={add} disabled={pending}><Plus className="h-3 w-3" /> เพิ่มตัวเลือกย่อย</Button>
       {dialog}
+      {promptDialog}
     </div>
   );
 }
@@ -214,9 +226,10 @@ function SystemOptionsEditor({ options }: { options: SystemOptionRow[] }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [draft, setDraft] = useState({ code: "", nameTh: "" });
+  const { prompt, dialog: promptDialog } = usePrompt();
 
   function add() {
-    if (!draft.code.trim() || !draft.nameTh.trim()) return;
+    if (!draft.code.trim() || !draft.nameTh.trim()) { toast.error("กรอกรหัสและชื่อระบบก่อน"); return; }
     start(async () => {
       const r = await upsertSystemOption({ code: draft.code, nameTh: draft.nameTh, sortOrder: options.length + 1 });
       if (r.ok) { setDraft({ code: "", nameTh: "" }); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -229,6 +242,15 @@ function SystemOptionsEditor({ options }: { options: SystemOptionRow[] }) {
         forGrant: o.forGrant, forModify: o.forModify, forRevoke: o.forRevoke, isActive: o.isActive,
         [field]: !o[field],
       });
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+  // เดิมแก้ชื่อไม่ได้ ต้องลบแล้วสร้างใหม่ — ซึ่งลบไม่ได้ถ้ามีคำขออ้างถึงระบบนั้นแล้ว
+  async function rename(o: AccessSystemOption) {
+    const nameTh = await prompt({ title: "แก้ชื่อระบบ", label: "ชื่อระบบ", defaultValue: o.nameTh, description: `รหัส ${o.code} แก้ไม่ได้ — คำขอเก่าอ้างถึงรหัสนี้` });
+    if (nameTh == null || nameTh === o.nameTh) return;
+    start(async () => {
+      const r = await upsertSystemOption({ id: o.id, code: o.code, nameTh, isOther: o.isOther, forGrant: o.forGrant, forModify: o.forModify, forRevoke: o.forRevoke, isActive: o.isActive });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
     });
   }
@@ -251,6 +273,7 @@ function SystemOptionsEditor({ options }: { options: SystemOptionRow[] }) {
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.forModify} onChange={() => toggleField(o, "forModify")} disabled={pending} /> แก้ไขสิทธิ์</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.forRevoke} onChange={() => toggleField(o, "forRevoke")} disabled={pending} /> ยกเลิกสิทธิ์</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={o.isActive} onChange={() => toggleField(o, "isActive")} disabled={pending} /> เปิดใช้งาน</label>
+          <button type="button" onClick={() => rename(o)} disabled={pending} aria-label={`แก้ชื่อ ${o.nameTh}`} title="แก้ชื่อ" className="text-muted-foreground hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => remove(o)} aria-label={`ลบ ${o.nameTh}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
           <VariantsEditor systemOptionId={o.id} variants={o.variants} />
         </Card>
@@ -261,6 +284,7 @@ function SystemOptionsEditor({ options }: { options: SystemOptionRow[] }) {
         <Button size="sm" onClick={add} disabled={pending}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
       </Card>
       {dialog}
+      {promptDialog}
     </div>
   );
 }
@@ -270,9 +294,10 @@ function TaskTemplatesEditor({ tasks }: { tasks: AccessProvisionTaskTemplate[] }
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [draft, setDraft] = useState<{ code: string; label: string; kind: AccessRequestKind }>({ code: "", label: "", kind: "grant" });
+  const { prompt, dialog: promptDialog } = usePrompt();
 
   function add() {
-    if (!draft.code.trim() || !draft.label.trim()) return;
+    if (!draft.code.trim() || !draft.label.trim()) { toast.error("กรอกรหัสและชื่องานก่อน"); return; }
     start(async () => {
       const r = await upsertProvisionTaskTemplate({ code: draft.code, label: draft.label, kind: draft.kind, sortOrder: tasks.length + 1 });
       if (r.ok) { setDraft({ code: "", label: "", kind: "grant" }); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -281,6 +306,14 @@ function TaskTemplatesEditor({ tasks }: { tasks: AccessProvisionTaskTemplate[] }
   function toggleActive(t: AccessProvisionTaskTemplate) {
     start(async () => {
       const r = await upsertProvisionTaskTemplate({ id: t.id, code: t.code, label: t.label, kind: t.kind, writesBackTo: t.writesBackTo, isActive: !t.isActive });
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  }
+  async function rename(t: AccessProvisionTaskTemplate) {
+    const label = await prompt({ title: "แก้ชื่องานในเช็คลิสต์", label: "ชื่องาน", defaultValue: t.label });
+    if (label == null || label === t.label) return;
+    start(async () => {
+      const r = await upsertProvisionTaskTemplate({ id: t.id, code: t.code, label, kind: t.kind, writesBackTo: t.writesBackTo, isActive: t.isActive });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
     });
   }
@@ -303,6 +336,7 @@ function TaskTemplatesEditor({ tasks }: { tasks: AccessProvisionTaskTemplate[] }
               <span className="min-w-0 flex-1 truncate text-foreground">{t.label}</span>
               {t.writesBackTo && <span className="rounded-full bg-warm/10 px-2 py-0.5 text-2xs text-warm">เขียนกลับ: {t.writesBackTo}</span>}
               <label className="flex items-center gap-1"><input type="checkbox" checked={t.isActive} onChange={() => toggleActive(t)} disabled={pending} /> เปิดใช้งาน</label>
+              <button type="button" onClick={() => rename(t)} disabled={pending} aria-label={`แก้ชื่อ ${t.label}`} title="แก้ชื่อ" className="text-muted-foreground hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => remove(t)} aria-label={`ลบ ${t.label}`} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
             </Card>
           ))}
@@ -317,6 +351,7 @@ function TaskTemplatesEditor({ tasks }: { tasks: AccessProvisionTaskTemplate[] }
         <Button size="sm" onClick={add} disabled={pending}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
       </Card>
       {dialog}
+      {promptDialog}
     </div>
   );
 }
