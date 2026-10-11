@@ -87,6 +87,10 @@ const ENTITY_MORE: Record<string, string> = {
   branch_location: "สถานที่ในสาขา", floor_room: "ห้อง", m365_sync: "เชื่อม Microsoft 365", external_api_key: "API Key",
   request_stream: "ประเภทคำร้อง", design_request: "งานกราฟิก", kpi: "KPI", position: "ตำแหน่งงาน", custom_field: "ช่องเพิ่มเติม",
   idea: "ไอเดียปรับปรุง", rca_case: "เรื่อง RCA", price_comparison: "ใบเปรียบเทียบราคา", pm_batch: "รอบ PM", pm_schedule: "แผน PM รายเครื่อง",
+  budget_project_activity: "กิจกรรมของโครงการ (งบ)", budget_project_week: "ผลรายสัปดาห์ของโครงการ (งบ)", idea_support: "เสียงสนับสนุนไอเดีย",
+  improvement_idea: "ไอเดียปรับปรุง", kpi_form_template: "แม่แบบฟอร์ม KPI", line_link_code: "รหัสผูกบัญชี LINE", nas_device: "เครื่อง NAS",
+  org_holiday: "วันหยุดองค์กร", procurement: "คำขอเบิก/จัดซื้อ", software_license: "ลิขสิทธิ์ซอฟต์แวร์", software_register_entry: "ทะเบียนซอฟต์แวร์",
+  stock_txn: "รายการเคลื่อนไหวคลัง", system_incident: "เหตุขัดข้องของระบบ", track_lookup: "ค้นหาสถานะคำขอ (หน้าสาธารณะ)",
 };
 const entityLabel = (e: string) => ENTITY[e]?.label ?? ENTITY_MORE[e] ?? e;
 
@@ -190,12 +194,13 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
           <Search aria-hidden="true" />
           <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก" />
         </label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <select className="nxdm-in" value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
+        {/* จอแคบ: ชื่อตัวเลือกยาว (อีเมลเต็ม) ดันช่องเลือกล้นขอบ — ให้ช่องหดได้ */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, minWidth: 0, maxWidth: "100%" }}>
+          <select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
             <option value="all">ทุกประเภท</option>
             {sortedEntities.map((e) => <option key={e} value={e}>{e.endsWith("*") ? `${entityLabel(e.slice(0, -1))} (ทุกส่วน)` : entityLabel(e)}</option>)}
           </select>
-          <select className="nxdm-in" value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
+          <select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
             <option value="all">ทุกคน</option>
             {byList.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
           </select>
@@ -205,7 +210,7 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
         <div className="nx-seg nxac-seg" role="group" aria-label="ช่วงเวลา">
           {([["all", "ทั้งช่วงที่โหลด"], ["today", "วันนี้"], ["7d", "7 วัน"], ["30d", "30 วัน"]] as [Range, string][]).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={range === k} onClick={() => { setRange(k); setPage(1); }}>{label}</button>
+            <button key={k} type="button" aria-pressed={range === k} onClick={() => { setRange(k); setFrom(""); setTo(""); setPage(1); }}>{label}</button>
           ))}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

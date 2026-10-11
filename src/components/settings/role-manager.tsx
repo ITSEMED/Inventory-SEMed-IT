@@ -106,7 +106,9 @@ export function RoleManager({ roles }: { roles: RoleRow[] }) {
     const res = await deleteRole(role.id);
     if (!res.ok) { toast.error(res.error); return; }
     toast.success("ลบบทบาทแล้ว");
-    setSelectedId(roles.find((r) => r.id !== role.id)?.id ?? 0);
+    // เลือกบทบาทที่แก้ได้ก่อน (เหมือนตอนเปิดหน้า) — ผู้ดูแลระบบแก้สิทธิ์ไม่ได้
+    const rest = roles.filter((r) => r.id !== role.id);
+    setSelectedId((rest.find((r) => !r.isSystemAdmin) ?? rest[0])?.id ?? 0);
     router.refresh();
   }
 
