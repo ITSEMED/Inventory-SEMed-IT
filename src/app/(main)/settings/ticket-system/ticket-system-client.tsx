@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { Paperclip, Archive, Bell, Tags, Save, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Paperclip, Archive, Bell, Tags, Save } from "lucide-react";
 import { saveTicketConfig } from "@/lib/actions/app-settings";
 import { TICKET_DEFAULTS, type TicketConfig } from "@/lib/ticket-config";
 
@@ -29,7 +30,6 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   const [maxFiles, setMaxFiles] = useState(String(config.maxFiles));
   const [retentionDays, setRetentionDays] = useState(String(config.retentionDays));
   const [discordEnabled, setDiscordEnabled] = useState(config.discordEnabled);
-  const [repairApprovalThreshold, setRepairApprovalThreshold] = useState(String(config.repairApprovalThreshold));
   const [prioLabels, setPrioLabels] = useState<Record<PriorityKey, string>>({ ...config.priorityLabels });
   const [statusLabels, setStatusLabels] = useState<Record<StatusKey, string>>({ ...config.statusLabels });
 
@@ -37,7 +37,6 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
     setMaxFiles(String(TICKET_DEFAULTS.maxFiles));
     setRetentionDays(String(TICKET_DEFAULTS.retentionDays));
     setDiscordEnabled(TICKET_DEFAULTS.discordEnabled);
-    setRepairApprovalThreshold(String(TICKET_DEFAULTS.repairApprovalThreshold));
     setPrioLabels({ ...TICKET_DEFAULTS.priorityLabels });
     setStatusLabels({ ...TICKET_DEFAULTS.statusLabels });
     toast.info("คืนค่าเริ่มต้นแล้ว — อย่าลืมกดบันทึก");
@@ -48,7 +47,6 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
         ticket_max_files: maxFiles,
         ticket_retention_days: retentionDays,
         ticket_discord_enabled: discordEnabled ? "1" : "0",
-        repair_approval_threshold: repairApprovalThreshold,
         ...Object.fromEntries(PRIORITY_ORDER.map((k) => [`ticket_prio_label_${k}`, prioLabels[k]])),
         ...Object.fromEntries(STATUS_ORDER.map((k) => [`ticket_status_label_${k}`, statusLabels[k]])),
     };
@@ -78,15 +76,11 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
         </Section>
       </div>
 
-      {/* ---------- อนุมัติค่าซ่อม ---------- */}
-      <Section icon={<ShieldCheck className="h-4 w-4" />} title="การอนุมัติค่าซ่อม" desc="ใบซ่อม/เคลม/ช่างเข้าซ่อม ที่ค่าใช้จ่ายเกินวงเงินนี้ จะปิดงานไม่ได้จนกว่าผู้มีสิทธิ์จะกดอนุมัติ (ทำงานระหว่างซ่อมได้ตามปกติ ไม่ถูกบล็อก)">
-        <Field label="วงเงินอนุมัติ" hint="0 = ต้องอนุมัติทุกใบ" className="max-w-[12rem]">
-          <div className="flex items-center gap-2">
-            <Input type="number" min={0} inputMode="numeric" value={repairApprovalThreshold} onChange={(e) => setRepairApprovalThreshold(e.target.value)} />
-            <span className="text-sm text-muted-foreground">บาท</span>
-          </div>
-        </Field>
-      </Section>
+      {/* วงเงินอนุมัติค่าซ่อมย้ายไปหน้าของตัวเองในหมวดซ่อมบำรุงและ PM (2569-10-11) — ทิ้งทางไปไว้ให้คนที่เคยตั้งที่นี่ */}
+      <p className="text-xs text-muted-foreground">
+        วงเงินอนุมัติค่าซ่อมย้ายไปตั้งที่{" "}
+        <Link href="/settings/repair-approval" className="font-medium text-primary underline-offset-2 hover:underline">ตั้งค่า › ซ่อมบำรุงและ PM › วงเงินอนุมัติค่าซ่อม</Link>
+      </p>
 
       {/* ---------- แจ้งเตือน ---------- */}
       <Section icon={<Bell className="h-4 w-4" />} title="การแจ้งเตือน" desc="ส่งข้อความเข้า Discord ทุกครั้งที่มีคำร้องใหม่เข้ามา">

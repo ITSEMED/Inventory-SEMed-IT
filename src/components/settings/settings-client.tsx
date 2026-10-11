@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition, type CSSProperties } from 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -317,11 +317,13 @@ function BackfillButton() {
 // API Key/M365 อยู่ใน "แจ้งเตือน", KPI/RCA/โควตาวันลาแยกอยู่คนละหมวด) · SLA/เวลาทำการ/วันหยุด/ประเภทคำร้อง
 // รวมเป็นการ์ด "ตั้งค่า Service Desk" ใบเดียว (ADR 0023)
 // ห้ามเปลี่ยนเป็น tab ย่อยซ้อนอีกชั้น แค่หัวข้อกลุ่ม + ตัวกรองกลุ่มพอ ไม่งั้นลึกเกินจำเป็น
-type SystemLinkCategory = "access" | "servicedesk" | "notify" | "data" | "asset" | "metrics";
+// 2569-10-11 เพิ่มหมวด "ซ่อมบำรุงและ PM": เกณฑ์ PM เคยอยู่ใต้ทรัพย์สิน และ RCA อยู่ใต้ตัวชี้วัด ทั้งที่เป็นกติกาของงานซ่อม/PM
+type SystemLinkCategory = "access" | "servicedesk" | "maintenance" | "notify" | "data" | "asset" | "metrics";
 
 const SYSTEM_CATEGORY_LABEL: Record<SystemLinkCategory, string> = {
   access: "ผู้ใช้และความปลอดภัย",
   servicedesk: "Service Desk",
+  maintenance: "ซ่อมบำรุงและ PM",
   notify: "แจ้งเตือนและเชื่อมต่อ",
   data: "ข้อมูลและสำรอง",
   asset: "ทรัพย์สินและสาขา",
@@ -342,13 +344,18 @@ const SYSTEM_LINKS: SystemLink[] = [
   // ย้ายมาจากเมนูข้าง (กลุ่ม "Ticket Support") ตอนยุบเมนู — เป็นหน้าตั้งค่า ไม่ใช่หน้าทำงานประจำวัน
   { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket, category: "servicedesk" },
   // ตัวเลือก dropdown "ลักษณะงาน" ของฟอร์ม /design-request — เก็บใน AppSetting แก้ได้โดยไม่ต้อง deploy
-  { href: "/settings/design-work-types", label: "ตั้งค่างานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ) และผู้รับเรื่องเริ่มต้น", icon: Palette, category: "servicedesk" },
+  { href: "/settings/design-work-types", label: "ฟอร์มงานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ) และผู้รับเรื่องเริ่มต้น", icon: Palette, category: "servicedesk" },
   // เดิมชื่อ/คำอธิบายบนการ์ดหน้า /service hardcode ไว้ในโค้ดล้วนๆ ผู้ใช้ถามว่าแก้เองได้ไหม (2569-09-07)
   // → เก็บ override ใน AppSetting แก้ได้จากหน้านี้โดยไม่ต้อง deploy
   { href: "/settings/service-hub", label: "ข้อความหน้ารวมบริการ", desc: "แก้ชื่อ/คำอธิบายบนการ์ดหน้า /service เอง (แจ้งซ่อม IT/HIS/CRM/กราฟิก/ขอเบิก/ขอยืม/ขอสิทธิ์)", icon: LayoutGrid, category: "servicedesk" },
   // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน · เปิดแท็บ
   // ใหม่ (external) เพราะเป็นหน้าคนละบริบท (สาธารณะ ไม่ต้องล็อกอิน) กับแดชบอร์ดที่กำลังดูอยู่ (2569-08-28)
   { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, category: "servicedesk", external: true },
+
+  // ย้ายมาจากแท็บ "ทั่วไป" ของ /settings/service-desk — เป็นกติกาของใบซ่อม ไม่ใช่ของคำร้อง
+  { href: "/settings/repair-approval", label: "วงเงินอนุมัติค่าซ่อม", desc: "ใบซ่อม/เคลม/ช่างเข้าซ่อมที่ค่าใช้จ่ายเกินวงเงินนี้ ต้องมีผู้อนุมัติก่อนปิดงาน", icon: BadgeCheck, category: "maintenance" },
+  { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot, category: "maintenance" },
+  { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA/FMEA", desc: "หมวดก้างปลา · เกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน) · เกณฑ์ RPN สูงของ FMEA", icon: SearchCheck, category: "maintenance" },
 
   // แยกจากหน้าสำรองข้อมูลแล้ว (2569-08-28) — Discord/Telegram/LINE ไม่ใช่เรื่องเดียวกับ backup
   { href: "/settings/notify-channels", label: "การแจ้งเตือนและเชื่อมต่อ", desc: "Discord · Telegram · LINE — แจ้งเตือนประจำวัน + อนุมัติสิทธิ์ใช้งานระบบ", icon: Send, category: "notify" },
@@ -359,23 +366,22 @@ const SYSTEM_LINKS: SystemLink[] = [
   { href: "/settings/m365-sync", label: "เชื่อม Microsoft 365", desc: "จับคู่ license M365 กับแพ็กเกจในระบบ · ดึงสถานะ seat อัตโนมัติแทนการกรอกมือ", icon: Cloud, category: "notify" },
   { href: "/settings/api-keys", label: "API Key สำหรับระบบภายนอก", desc: "ออก/เพิกถอน key ให้ระบบอื่นดึงข้อมูลอ่านอย่างเดียว (พนักงาน/แผนก/สาขา)", icon: KeyRound, category: "notify" },
 
-  { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรอง/กู้คืนฐานข้อมูล + ซ้อมกู้คืน", icon: DatabaseBackup, category: "data" },
-  { href: "/settings/storage", label: "พื้นที่จัดเก็บไฟล์", desc: "การใช้พื้นที่ media + backup (โควตา 1 GB)", icon: HardDrive, category: "data" },
-  { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนพนักงาน/แผนก/ซอฟต์แวร์ที่ลบ", icon: Trash2, category: "data" },
+  // คำอธิบาย 3 ป้ายนี้แก้ให้ตรงหน้าจริง (2569-10-11): หน้าสำรองไม่มีปุ่มกู้คืน · หน้าพื้นที่แสดงฐานข้อมูลด้วย · ถังขยะมี 17 ประเภท
+  { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรองเอง · ดาวน์โหลดไฟล์สำรอง · ตรวจความสมบูรณ์ · กำหนดวันซ้อมกู้คืน", icon: DatabaseBackup, category: "data" },
+  { href: "/settings/storage", label: "พื้นที่จัดเก็บ", desc: "การใช้พื้นที่ไฟล์ (โควตา 1 GB) และฐานข้อมูล (โควตา 500 MB)", icon: HardDrive, category: "data" },
+  { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนรายการที่ลบ — พนักงาน อุปกรณ์ คำร้อง คำขอเบิก โครงการงบ สัญญา ฯลฯ", icon: Trash2, category: "data" },
   { href: "/settings/bulk-import", label: "ส่งออก/นำเข้าอุปกรณ์+พนักงาน", desc: "ส่งออกเป็น Excel แก้ไขนอกระบบ แล้วนำเข้ากลับเป็นการอัปเดตของเดิม", icon: FileSpreadsheet, category: "data" },
 
   { href: "/settings/lifecycle", label: "อายุใช้งานอุปกรณ์", desc: "กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อม", icon: Coins, category: "asset" },
   // ป้ายเดิม "พิกัด GPS สาขา" ไม่ครอบคลุม — หน้านี้จัดการสาขา/อาคาร/ห้องด้วย (sites/[id])
   { href: "/settings/sites", label: "สาขา อาคาร และห้อง", desc: "พิกัดบนแผนที่ · ห้องในแต่ละอาคาร (ใช้เลือกที่ตั้งอุปกรณ์)", icon: MapPin, category: "asset" },
-  { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot, category: "asset" },
 
   // นิยาม KPI ทุกข้อ (ชื่อ/เป้าหมาย/ข้อความหัวใบ ISO/ช่วงบังคับใช้) อยู่ใน DB — หน้านี้แก้ได้โดยไม่ต้องแตะโค้ด
   { href: "/kpi/settings", label: "ตั้งค่า KPI แผนก IT", desc: "แก้เป้าหมาย/ชื่อ/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ ของ KPI แต่ละข้อ", icon: Target, category: "metrics" },
-  { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA/FMEA", desc: "หมวดก้างปลา · เกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน) · เกณฑ์ RPN สูงของ FMEA", icon: Target, category: "metrics" },
-  { href: "/settings/leave-quota", label: "โควตาวันลา", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "metrics" },
+  { href: "/settings/leave-quota", label: "โควตาวันลา (IT Performance Board)", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "metrics" },
 ];
 
-const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["access", "servicedesk", "notify", "data", "asset", "metrics"];
+const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["access", "servicedesk", "maintenance", "notify", "data", "asset", "metrics"];
 const RECENT_KEY = "nxset-recent";
 const RECENT_MAX = 4;
 

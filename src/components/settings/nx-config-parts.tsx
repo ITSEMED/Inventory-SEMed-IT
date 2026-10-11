@@ -40,19 +40,23 @@ export function clampInt(raw: string | number, min: number, max: number): number
 }
 
 /** ช่องตัวเลขมีปุ่มลด/เพิ่ม — เก็บค่าเป็นข้อความระหว่างพิมพ์ ปัดเข้าช่วงเมื่อออกจากช่อง */
-export function NumStepper({ value, onChange, min, max, label, disabled }: {
+export function NumStepper({ value, onChange, min, max, label, disabled, step = 1, inputWidth }: {
   value: string; onChange: (v: string) => void; min: number; max: number; label: string; disabled?: boolean;
+  /** ปุ่ม −/+ ขยับทีละเท่าไร (ช่องจำนวนเงินขยับทีละ 1 ไม่มีประโยชน์) — พิมพ์ค่าระหว่างขั้นได้ตามปกติ */
+  step?: number;
+  /** ความกว้างช่องตัวเลข (px) สำหรับค่าหลายหลัก — ค่าเริ่มต้น 68 ตาม CSS */
+  inputWidth?: number;
 }) {
   const cur = clampInt(value, min, max);
   return (
-    <span className="nxcfg-num">
-      <button type="button" aria-label={`ลด ${label}`} disabled={disabled || cur <= min} onClick={() => onChange(String(cur - 1))}>−</button>
+    <span className="nxcfg-num" style={inputWidth ? { gridTemplateColumns: `44px ${inputWidth}px 44px` } : undefined}>
+      <button type="button" aria-label={`ลด ${label}`} disabled={disabled || cur <= min} onClick={() => onChange(String(Math.max(min, cur - step)))}>−</button>
       <input
         type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={label} disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         onBlur={() => { if (String(cur) !== value) onChange(String(cur)); }}
       />
-      <button type="button" aria-label={`เพิ่ม ${label}`} disabled={disabled || cur >= max} onClick={() => onChange(String(cur + 1))}>+</button>
+      <button type="button" aria-label={`เพิ่ม ${label}`} disabled={disabled || cur >= max} onClick={() => onChange(String(Math.min(max, cur + step)))}>+</button>
     </span>
   );
 }

@@ -55,7 +55,8 @@ export async function saveTicketConfig(values: Record<string, string>): Promise<
     for (const [k, raw] of Object.entries(values)) {
       if (typeof raw !== "string") return { ok: false, error: `ค่าของ "${k}" ไม่ถูกต้อง` };
       const v = raw.trim();
-      const range = TICKET_NUMBER_RANGE[k];
+      // วงเงินอนุมัติค่าซ่อมย้ายไป saveRepairApprovalThreshold (หน้า /settings/repair-approval) — ไม่รับผ่านทางนี้แล้ว
+      const range = k === "repair_approval_threshold" ? undefined : TICKET_NUMBER_RANGE[k];
       if (range) {
         // ค่าว่าง = กลับไปใช้ค่าเริ่มต้น · มีค่าต้องเป็นจำนวนเต็มในช่วง (เดิมเก็บตามที่พิมพ์ แล้วตอนอ่านตกไปใช้ค่าเริ่มต้นเงียบ ๆ)
         if (v && (!/^\d+$/.test(v) || Number(v) < range.min || Number(v) > range.max)) {
@@ -72,7 +73,7 @@ export async function saveTicketConfig(values: Record<string, string>): Promise<
     await writeAppSettings(values);
     await logAudit({
       entity: "app_setting", entityRef: "ticket_config", action: "update", byEmail: op.email,
-      summary: `ตั้งค่าทั่วไปของ Service Desk: ไฟล์แนบ ${values.ticket_max_files ?? "-"} · ย้อนหลัง ${values.ticket_retention_days ?? "-"} วัน · วงเงินอนุมัติค่าซ่อม ${values.repair_approval_threshold ?? "-"} · Discord ${values.ticket_discord_enabled === "1" ? "เปิด" : values.ticket_discord_enabled === "0" ? "ปิด" : "-"}`,
+      summary: `ตั้งค่าทั่วไปของ Service Desk: ไฟล์แนบ ${values.ticket_max_files ?? "-"} · ย้อนหลัง ${values.ticket_retention_days ?? "-"} วัน · Discord ${values.ticket_discord_enabled === "1" ? "เปิด" : values.ticket_discord_enabled === "0" ? "ปิด" : "-"}`,
     });
     revalidatePath("/settings/service-desk");
     revalidatePath("/repairs/requests");
