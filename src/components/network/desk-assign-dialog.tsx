@@ -57,7 +57,8 @@ export function DeskAssignDialog({ deskId, deskName, currentEmployeeId, employee
         <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>ผูกพนักงานกับโต๊ะ {deskName}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
-            <div className="grid gap-3">
+            {/* เผื่อที่ให้รายการพนักงานที่กางลงมา — หน้าต่างนี้มีช่องเดียว ถ้าไม่เผื่อ รายการถูกขอบหน้าต่างตัดเหลือแถวเดียว (เจอตอนทดสอบบน production) */}
+            <div className="grid min-h-[300px] content-start gap-3">
               <FormErrorSummary ref={summaryRef} errors={errors} />
               <Field id="f-employee" label="พนักงาน" required error={errors.employee} hint={moving ? "คนนี้มีโต๊ะอยู่แล้ว — บันทึกแล้วจะย้ายมาโต๊ะนี้ โต๊ะเดิมจะว่าง" : "อุปกรณ์ที่คนนี้ถือครองจะแสดงที่โต๊ะให้เอง"}>
                 <Combobox value={value} onChange={setValue} options={[...byLabel.keys()]} placeholder="พิมพ์ชื่อเพื่อค้นหา" allowCreate={false} />
