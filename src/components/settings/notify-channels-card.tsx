@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { saveNotifyConfig, sendTestDigest, sendTestTelegram, saveDiscordChannelWebhook, sendTestDiscordChannel } from "@/lib/actions/notify";
 import type { NotifyLogRow, DiscordChannelRow } from "@/lib/actions/notify";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -237,16 +238,40 @@ function DiscordChannelItem({ row, disabled }: { row: DiscordChannelRow; disable
   const [value, setValue] = useState("");
   const [testing, setTesting] = useState(false);
   const [configured, setConfigured] = useState(row.configured);
+  const [error, setError] = useState("");
+  const { confirm, dialog } = useConfirm();
 
+  // บันทึก = ตั้งค่าใหม่เท่านั้น — เดิมช่องว่างแล้วกดบันทึกคือ "ลบ" ทั้งที่ช่องเริ่มว่างเสมอ (ไม่ส่ง URL เดิมกลับมาที่เบราว์เซอร์)
+  // กดพลาดครั้งเดียวห้องเฉพาะของทีมหาย การยกเลิกจึงแยกเป็นปุ่มของตัวเองและถามยืนยันก่อน
   function save() {
+    const trimmed = value.trim();
+    if (!trimmed) { setError("วาง Webhook URL ของห้องนี้ก่อนบันทึก"); return; }
+    setError("");
     start(async () => {
-      const trimmed = value.trim();
-      const r = await saveDiscordChannelWebhook(row.category, trimmed || null);
+      const r = await saveDiscordChannelWebhook(row.category, trimmed);
       if (r.ok) {
-        toast.success(trimmed ? `ตั้งห้อง "${row.label}" แล้ว` : `ยกเลิกห้องเฉพาะของ "${row.label}" แล้ว — กลับไปใช้ช่องทางกลาง`);
-        setConfigured(!!trimmed);
+        toast.success(`ตั้งห้อง "${row.label}" แล้ว`);
+        setConfigured(true);
         setValue("");
-      } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      } else setError(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+  async function clear() {
+    const ok = await confirm({
+      title: `ยกเลิกห้องเฉพาะของ "${row.label}"?`,
+      description: "แจ้งเตือนของหมวดนี้จะกลับไปเข้าห้องของช่องทางกลาง — Webhook URL เดิมถูกลบ ถ้าจะใช้ห้องเฉพาะอีกต้องวาง URL ใหม่",
+      confirmLabel: "ยกเลิกห้องเฉพาะ",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await saveDiscordChannelWebhook(row.category, null);
+      if (r.ok) {
+        toast.success(`ยกเลิกห้องเฉพาะของ "${row.label}" แล้ว — กลับไปใช้ช่องทางกลาง`);
+        setConfigured(false);
+        setValue("");
+        setError("");
+      } else toast.error(r.error ?? "ยกเลิกไม่สำเร็จ");
     });
   }
   function test() {
@@ -272,8 +297,10 @@ function DiscordChannelItem({ row, disabled }: { row: DiscordChannelRow; disable
       <Input
         type="password"
         value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={configured ? SET_PLACEHOLDER : "https://discord.com/api/webhooks/... (เว้นว่าง = ใช้ช่องทางกลาง)"}
+        onChange={(e) => { setValue(e.target.value); if (error) setError(""); }}
+        aria-label={`Webhook URL ของห้อง ${row.label}`}
+        aria-invalid={error ? true : undefined}
+        placeholder={configured ? `${SET_PLACEHOLDER} (วาง URL ใหม่เพื่อเปลี่ยน)` : "https://discord.com/api/webhooks/..."}
         className="h-8 min-w-[200px] flex-[2] text-xs"
       />
       <Button variant="outline" size="sm" className="tap-target h-8 gap-1 text-xs" disabled={disabled || pending} onClick={save}>
@@ -282,6 +309,13 @@ function DiscordChannelItem({ row, disabled }: { row: DiscordChannelRow; disable
       <Button variant="ghost" size="sm" className="tap-target h-8 gap-1 text-xs" disabled={disabled || pending} onClick={test}>
         {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} ทดสอบ
       </Button>
+      {configured && (
+        <Button variant="ghost" size="sm" className="tap-target h-8 gap-1 text-xs text-destructive hover:text-destructive" disabled={disabled || pending} onClick={clear}>
+          ยกเลิกห้องเฉพาะ
+        </Button>
+      )}
+      {error && <p role="alert" className="w-full text-xs text-destructive">{error}</p>}
+      {dialog}
     </div>
   );
 }

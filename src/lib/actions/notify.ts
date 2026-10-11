@@ -7,6 +7,10 @@ import { getAlerts } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest } from "@/lib/notify";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { encrypt } from "@/lib/crypto";
+import { logAudit } from "./audit";
+
+const DISCORD_WEBHOOK_RE = /^https:\/\/((ptb|canary)\.)?(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+(\?.*)?$/;
+const DISCORD_WEBHOOK_ERROR = "Webhook URL ไม่ถูกรูปแบบ — ต้องขึ้นต้นด้วย https://discord.com/api/webhooks/";
 
 /** หมวดที่ไม่ผูกกับ RequestStream (ไม่มี stream.code ให้ query) — ชื่อ+ป้ายกำหนดตายตัวในโค้ด */
 const FIXED_DISCORD_CATEGORIES = [
@@ -81,7 +85,21 @@ export async function saveNotifyConfig(input: {
   lineChannelAccessToken?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireAdmin();
+    const op = await requireAdmin();
+    // ตรวจรูปแบบก่อนเก็บ — เดิมเก็บตามที่วาง ค่าผิดไปรู้ตอนแจ้งเตือนรายวันส่งไม่ออก
+    const hook = input.discordWebhookUrl?.trim();
+    if (hook && !DISCORD_WEBHOOK_RE.test(hook)) return { ok: false, error: DISCORD_WEBHOOK_ERROR };
+    const tgToken = input.telegramBotToken?.trim();
+    if (tgToken && !/^\d+:[\w-]{20,}$/.test(tgToken)) return { ok: false, error: "Bot Token ของ Telegram ไม่ถูกรูปแบบ (ตัวเลข:ตัวอักษร เช่น 123456:ABC-DEF…)" };
+    const tgChat = input.telegramChatId?.trim();
+    if (tgChat && !/^(-?\d+|@[A-Za-z][\w]{3,})$/.test(tgChat)) return { ok: false, error: "Chat ID ของ Telegram ต้องเป็นตัวเลข (กลุ่มขึ้นต้นด้วย -) หรือ @ชื่อช่อง" };
+    const changed: string[] = [];
+    const note = (label: string, v: string | null | undefined) => changed.push(`${label} ${v?.trim() ? "ตั้งค่าใหม่" : "ล้างค่า"}`);
+    if (input.discordWebhookUrl !== undefined) note("Discord webhook กลาง", input.discordWebhookUrl);
+    if (input.telegramBotToken !== undefined) note("Telegram bot token", input.telegramBotToken);
+    if (input.telegramChatId !== undefined) note("Telegram chat ID", input.telegramChatId);
+    if (input.lineChannelSecret !== undefined) note("LINE channel secret", input.lineChannelSecret);
+    if (input.lineChannelAccessToken !== undefined) note("LINE access token", input.lineChannelAccessToken);
     const values: { key: string; value: string | null }[] = [];
     if (input.discordWebhookUrl !== undefined) {
       values.push({ key: "notify_discord_webhook", value: input.discordWebhookUrl?.trim() ? encrypt(input.discordWebhookUrl.trim()) : null });
@@ -101,6 +119,8 @@ export async function saveNotifyConfig(input: {
     await prisma.$transaction(
       values.map((v) => prisma.appSetting.upsert({ where: { key: v.key }, update: { value: v.value }, create: { key: v.key, value: v.value } }))
     );
+    // ไม่ใส่ค่า secret ลง audit — บอกแค่ว่าช่องไหนถูกตั้งใหม่หรือล้าง
+    if (changed.length > 0) await logAudit({ entity: "app_setting", entityRef: "notify_channels", action: "update", byEmail: op.email, summary: `ช่องทางแจ้งเตือน: ${changed.join(" · ")}` });
     revalidatePath("/settings/notify-channels");
     return { ok: true };
   } catch (e) {
@@ -130,14 +150,16 @@ export async function getDiscordChannelStatus(): Promise<DiscordChannelRow[]> {
  *  เพราะเข้ารหัสทั้งก้อน ไม่ใช่รายคีย์) ส่ง webhookUrl=null หรือสตริงว่างเพื่อลบ (กลับไปใช้ช่องทางกลาง) */
 export async function saveDiscordChannelWebhook(category: string, webhookUrl: string | null): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireAdmin();
+    const op = await requireAdmin();
     if (!category.trim()) return { ok: false, error: "ไม่ระบุประเภทงาน" };
+    const trimmed = webhookUrl?.trim();
+    if (trimmed && !DISCORD_WEBHOOK_RE.test(trimmed)) return { ok: false, error: DISCORD_WEBHOOK_ERROR };
     const cfg = await getNotifyConfig();
     const next = { ...cfg.discordChannels };
-    const trimmed = webhookUrl?.trim();
     if (trimmed) next[category] = trimmed; else delete next[category];
     const value = Object.keys(next).length > 0 ? encrypt(JSON.stringify(next)) : null;
     await prisma.appSetting.upsert({ where: { key: "notify_discord_channels" }, update: { value }, create: { key: "notify_discord_channels", value } });
+    await logAudit({ entity: "app_setting", entityRef: `notify_discord:${category}`, action: "update", byEmail: op.email, summary: trimmed ? `ตั้งห้อง Discord เฉพาะของหมวด "${category}"` : `ยกเลิกห้อง Discord เฉพาะของหมวด "${category}" (กลับไปใช้ช่องทางกลาง)` });
     revalidatePath("/settings/notify-channels");
     return { ok: true };
   } catch (e) {

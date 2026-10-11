@@ -117,9 +117,9 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
   const [verifierName, setVerifierName] = React.useState(metric.verifierName ?? "");
   const [approverName, setApproverName] = React.useState(metric.approverName ?? "");
   const [approverTitle, setApproverTitle] = React.useState(metric.approverTitle ?? "");
-  const [fromYear, setFromYear] = React.useState(metric.effectiveFromYear != null ? String(metric.effectiveFromYear) : "");
+  const [fromYear, setFromYear] = React.useState(metric.effectiveFromYear != null ? String(metric.effectiveFromYear + 543) : "");
   const [fromMonth, setFromMonth] = React.useState(metric.effectiveFromMonth != null ? String(metric.effectiveFromMonth) : "");
-  const [toYear, setToYear] = React.useState(metric.effectiveToYear != null ? String(metric.effectiveToYear) : "");
+  const [toYear, setToYear] = React.useState(metric.effectiveToYear != null ? String(metric.effectiveToYear + 543) : "");
   const [toMonth, setToMonth] = React.useState(metric.effectiveToMonth != null ? String(metric.effectiveToMonth) : "");
 
   function resetToCurrent() {
@@ -131,9 +131,9 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
     setVerifierName(metric.verifierName ?? "");
     setApproverName(metric.approverName ?? "");
     setApproverTitle(metric.approverTitle ?? "");
-    setFromYear(metric.effectiveFromYear != null ? String(metric.effectiveFromYear) : "");
+    setFromYear(metric.effectiveFromYear != null ? String(metric.effectiveFromYear + 543) : "");
     setFromMonth(metric.effectiveFromMonth != null ? String(metric.effectiveFromMonth) : "");
-    setToYear(metric.effectiveToYear != null ? String(metric.effectiveToYear) : "");
+    setToYear(metric.effectiveToYear != null ? String(metric.effectiveToYear + 543) : "");
     setToMonth(metric.effectiveToMonth != null ? String(metric.effectiveToMonth) : "");
     setErr("");
   }
@@ -142,6 +142,25 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
     const tv = targetValue.trim() === "" ? null : Number(targetValue);
     if (tv != null && !Number.isFinite(tv)) { setErr("ค่าเป้าหมายต้องเป็นตัวเลข"); return; }
     const parseIntOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
+    // ช่องปีรับ พ.ศ. (ทั้งแอปแสดงปีเป็น พ.ศ.) แล้วแปลงเป็น ค.ศ. ก่อนส่ง — เดิมให้กรอก ค.ศ. คนพิมพ์ 2569 แล้ว KPI หลุดช่วงบังคับใช้เงียบ ๆ
+    const beYear = (s: string, label: string): number | null | "bad" => {
+      const n = parseIntOrNull(s);
+      if (n == null) return null;
+      if (!Number.isInteger(n) || n < 2563 || n > 2643) { setErr(`${label} ต้องเป็นปี พ.ศ. เช่น 2569`); return "bad"; }
+      return n - 543;
+    };
+    const month = (s: string, label: string): number | null | "bad" => {
+      const n = parseIntOrNull(s);
+      if (n == null) return null;
+      if (!Number.isInteger(n) || n < 1 || n > 12) { setErr(`${label} ต้องเป็น 1–12`); return "bad"; }
+      return n;
+    };
+    const fy = beYear(fromYear, "ปีที่เริ่มบังคับใช้"); if (fy === "bad") return;
+    const ty = beYear(toYear, "ปีที่สิ้นสุด"); if (ty === "bad") return;
+    const fm = month(fromMonth, "เดือนที่เริ่มบังคับใช้"); if (fm === "bad") return;
+    const tm = month(toMonth, "เดือนที่สิ้นสุด"); if (tm === "bad") return;
+    if ((fm != null && fy == null) || (tm != null && ty == null)) { setErr("ระบุเดือนแล้วต้องระบุปีด้วย"); return; }
+    if (fy != null && ty != null && fy * 12 + (fm ?? 1) > ty * 12 + (tm ?? 12)) { setErr("วันเริ่มบังคับใช้ต้องไม่หลังวันสิ้นสุด"); return; }
     setSaving(true);
     setErr("");
     const res = await updateKpiMetric({
@@ -154,10 +173,10 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
       verifierName: verifierName.trim() || null,
       approverName: approverName.trim() || null,
       approverTitle: approverTitle.trim() || null,
-      effectiveFromYear: parseIntOrNull(fromYear),
-      effectiveFromMonth: parseIntOrNull(fromMonth),
-      effectiveToYear: parseIntOrNull(toYear),
-      effectiveToMonth: parseIntOrNull(toMonth),
+      effectiveFromYear: fy,
+      effectiveFromMonth: fm,
+      effectiveToYear: ty,
+      effectiveToMonth: tm,
     });
     setSaving(false);
     if (res.success) {
@@ -233,14 +252,14 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
             <Input value={approverTitle} onChange={(e) => setApproverTitle(e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-2 md:col-span-2">
-            <Field label="เริ่มบังคับใช้ (ปี ค.ศ.)" hint="ว่าง = ไม่จำกัด">
-              <Input type="number" value={fromYear} onChange={(e) => setFromYear(e.target.value)} placeholder="เช่น 2026" />
+            <Field label="เริ่มบังคับใช้ (ปี พ.ศ.)" hint="ว่าง = ไม่จำกัด">
+              <Input type="number" inputMode="numeric" value={fromYear} onChange={(e) => setFromYear(e.target.value)} placeholder="เช่น 2569" />
             </Field>
             <Field label="เริ่มบังคับใช้ (เดือน 1-12)">
               <Input type="number" min={1} max={12} value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} />
             </Field>
-            <Field label="สิ้นสุด (ปี ค.ศ.)" hint="ว่าง = ไม่จำกัด">
-              <Input type="number" value={toYear} onChange={(e) => setToYear(e.target.value)} placeholder="เช่น 2026" />
+            <Field label="สิ้นสุด (ปี พ.ศ.)" hint="ว่าง = ไม่จำกัด">
+              <Input type="number" inputMode="numeric" value={toYear} onChange={(e) => setToYear(e.target.value)} placeholder="เช่น 2569" />
             </Field>
             <Field label="สิ้นสุด (เดือน 1-12)">
               <Input type="number" min={1} max={12} value={toMonth} onChange={(e) => setToMonth(e.target.value)} />

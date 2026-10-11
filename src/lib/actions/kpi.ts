@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -222,6 +223,11 @@ export async function unlockKpiPeriod(input: {
 }
 
 /** แก้นิยาม KPI (ข้อความหัวใบ/เป้าหมาย/ช่วงที่ใช้งาน) — แอดมินเท่านั้น เพราะกระทบบันทึก ISO ย้อนหลัง */
+const KPI_METRIC_EDITABLE = [
+  "name", "objective", "indicator", "formula", "targetText", "targetValue", "verifierName", "approverName", "approverTitle",
+  "effectiveFromYear", "effectiveFromMonth", "effectiveToYear", "effectiveToMonth", "onboardingWindowDays",
+] as const;
+
 export async function updateKpiMetric(input: {
   id: number;
   name?: string;
@@ -244,8 +250,35 @@ export async function updateKpiMetric(input: {
   if (input.onboardingWindowDays != null && (!Number.isInteger(input.onboardingWindowDays) || input.onboardingWindowDays < 1)) {
     return { success: false, error: "เกณฑ์วันทำการต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป" };
   }
+  // ตรวจช่วงบังคับใช้ฝั่ง server — เดิมส่ง input เข้า Prisma ตรง ๆ: ปีที่พิมพ์เป็น พ.ศ. (2569) บันทึกผ่านแล้ว KPI ข้อนั้น
+  // กลายเป็น "ยังไม่บังคับใช้" เงียบ ๆ ทุกงวด · ปีเก็บเป็น ค.ศ. เสมอ (หน้าจอรับ พ.ศ. แล้วแปลงก่อนส่ง)
+  const yearOk = (y: number | null | undefined) => y == null || (Number.isInteger(y) && y >= 2020 && y <= 2100);
+  const monthOk = (m: number | null | undefined) => m == null || (Number.isInteger(m) && m >= 1 && m <= 12);
+  if (!yearOk(input.effectiveFromYear) || !yearOk(input.effectiveToYear)) {
+    return { success: false, error: "ปีของช่วงบังคับใช้ต้องอยู่ระหว่าง พ.ศ. 2563–2643" };
+  }
+  if (!monthOk(input.effectiveFromMonth) || !monthOk(input.effectiveToMonth)) {
+    return { success: false, error: "เดือนของช่วงบังคับใช้ต้องเป็น 1–12" };
+  }
+  if ((input.effectiveFromMonth != null && input.effectiveFromYear == null) || (input.effectiveToMonth != null && input.effectiveToYear == null)) {
+    return { success: false, error: "ระบุเดือนแล้วต้องระบุปีด้วย" };
+  }
+  if (input.effectiveFromYear != null && input.effectiveToYear != null) {
+    const from = input.effectiveFromYear * 12 + (input.effectiveFromMonth ?? 1);
+    const to = input.effectiveToYear * 12 + (input.effectiveToMonth ?? 12);
+    if (from > to) return { success: false, error: "วันเริ่มบังคับใช้ต้องไม่หลังวันสิ้นสุด" };
+  }
+  if (input.targetValue != null && !Number.isFinite(input.targetValue)) {
+    return { success: false, error: "ค่าเป้าหมายต้องเป็นตัวเลข" };
+  }
+  if (input.name !== undefined && !input.name.trim()) return { success: false, error: "ชื่อ KPI ห้ามว่าง" };
   try {
-    const { id, ...data } = input;
+    const { id } = input;
+    // หยิบเฉพาะคอลัมน์ที่อนุญาต — action เป็น endpoint ที่เรียกตรงได้ ชนิดของ TypeScript กันคีย์เกินตอนรันจริงไม่ได้
+    const data: Prisma.KpiMetricUpdateInput = {};
+    for (const k of KPI_METRIC_EDITABLE) {
+      if (input[k] !== undefined) (data as Record<string, unknown>)[k] = input[k];
+    }
     await prisma.kpiMetric.update({ where: { id }, data });
     await logAudit({
       entity: "kpi",

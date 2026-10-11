@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { revokeUserSession } from "@/lib/actions/sessions";
+import { useConfirm } from "@/components/ui/use-confirm";
 import {
   Users,
   Activity,
@@ -115,6 +116,7 @@ export function SessionsTable({
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(
     null
   );
+  const { confirm, dialog } = useConfirm();
 
   const stats = useMemo(() => {
     const now = Date.now();
@@ -134,15 +136,26 @@ export function SessionsTable({
     return users.filter((u) => u.email.toLowerCase().includes(q));
   }, [users, query]);
 
-  function handleRevoke(user: SessionUser) {
+  async function handleRevoke(user: SessionUser) {
     if (user.id === currentUserId) return;
+    // ถามให้เสร็จก่อนค่อยเปิด transition (ถามข้างใน startTransition แล้วกล่องไม่ขึ้น — ดู use-confirm.tsx)
+    const ok = await confirm({
+      title: `ตัดเซสชันของ ${user.email}?`,
+      description: "ผู้ใช้คนนี้จะหลุดออกจากระบบทุกอุปกรณ์ และต้องเข้าสู่ระบบใหม่ งานที่กรอกค้างไว้และยังไม่ได้บันทึกจะหาย",
+      confirmLabel: "ตัดเซสชัน",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setPendingId(user.id);
     setMessage(null);
     startTransition(async () => {
       const res = await revokeUserSession(user.id);
       setPendingId(null);
       if (res.success) {
-        setMessage({ text: `ยกเลิกเซสชันของ ${user.email} แล้ว`, ok: true });
+        setMessage({
+          text: res.revoked ? `ตัดเซสชันของ ${user.email} แล้ว ${res.revoked} เซสชัน` : `${user.email} ไม่มีเซสชันค้างอยู่`,
+          ok: true,
+        });
       } else {
         setMessage({
           text: res.error ?? "ไม่สามารถยกเลิกเซสชันได้",
@@ -170,7 +183,7 @@ export function SessionsTable({
         />
         <StatCard
           icon={<Radio className="h-5 w-5 text-primary" />}
-          label="ออนไลน์ตอนนี้"
+          label="เข้าสู่ระบบใน 15 นาที"
           value={stats.online}
           accent="bg-primary/10"
         />
@@ -252,7 +265,7 @@ export function SessionsTable({
                               : "text-muted-foreground"
                           )}
                         >
-                          {u.isOnline ? "ออนไลน์" : "ออฟไลน์"}
+                          {u.isOnline ? "เพิ่งเข้าสู่ระบบ" : "—"}
                         </span>
                       </span>
                     </td>
@@ -320,7 +333,7 @@ export function SessionsTable({
                   <span className="inline-flex shrink-0 items-center gap-1.5">
                     <OnlineDot online={u.isOnline} />
                     <span className={cn("text-xs", u.isOnline ? "text-primary" : "text-muted-foreground")}>
-                      {u.isOnline ? "ออนไลน์" : "ออฟไลน์"}
+                      {u.isOnline ? "เพิ่งเข้าสู่ระบบ" : "—"}
                     </span>
                   </span>
                 </div>
@@ -345,6 +358,7 @@ export function SessionsTable({
           })
         )}
       </div>
+      {dialog}
     </div>
   );
 }

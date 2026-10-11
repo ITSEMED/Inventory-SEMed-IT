@@ -5,7 +5,7 @@ import type { LeaveType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap, type Operator } from "./_session";
 import { getSignedUrls } from "@/lib/media";
-import { setAppSettings } from "./app-settings";
+import { writeAppSettings } from "@/lib/app-settings-write";
 import { logAudit } from "./audit";
 import { MIN_SKILLS, LEAVE_QUOTAS } from "@/lib/performance/constants";
 import { LEAVE_QUOTA_KEY } from "@/lib/performance/leave-quota-config";
@@ -216,13 +216,11 @@ export async function saveLeaveQuotaConfig(map: Record<string, string>): Promise
       const n = Math.floor(Number(raw));
       if (Number.isFinite(n) && n > 0 && n <= 365) clean[type] = n;
     }
-    const res = await setAppSettings({ [LEAVE_QUOTA_KEY]: JSON.stringify(clean) });
-    if (res.ok) {
-      const list = Object.entries(clean).map(([type, days]) => `${type}=${days} วัน`).join(", ");
-      await logAudit({ entity: "app_setting", entityRef: LEAVE_QUOTA_KEY, action: "update", byEmail: admin.email, summary: list ? `ตั้งโควตาวันลา: ${list}` : "ล้างค่าตั้งโควตาวันลาทั้งหมด (กลับไปใช้ค่าเริ่มต้น)" });
-      revalidatePath(PATH);
-    }
-    return res;
+    await writeAppSettings({ [LEAVE_QUOTA_KEY]: JSON.stringify(clean) });
+    const list = Object.entries(clean).map(([type, days]) => `${type}=${days} วัน`).join(", ");
+    await logAudit({ entity: "app_setting", entityRef: LEAVE_QUOTA_KEY, action: "update", byEmail: admin.email, summary: list ? `ตั้งโควตาวันลา: ${list}` : "ล้างค่าตั้งโควตาวันลาทั้งหมด (กลับไปใช้ค่าเริ่มต้น)" });
+    revalidatePath(PATH);
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

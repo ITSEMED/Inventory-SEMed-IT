@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap } from "./_session";
 import { validateStreamSlaInput } from "@/lib/stream-sla";
@@ -111,8 +112,10 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
         accent: input.accent || "neutral",
         defaultAssigneeEmail: input.defaultAssigneeEmail?.trim() || null,
         backupAssigneeEmail: input.backupAssigneeEmail?.trim() || null,
-        slaResolveMinutes: toMinuteJson(input.slaResolveMinutes) ?? undefined,
-        slaRespondMinutes: toMinuteJson(input.slaRespondMinutes) ?? undefined,
+        // ไม่ส่งมาเลย (undefined) = ไม่แตะ · ส่งมาแต่ว่างครบสามช่อง = ล้างค่าเฉพาะ กลับไปใช้ค่ากลาง
+        // (เดิม `?? undefined` ทำให้ Prisma ข้ามคอลัมน์ทั้งสองกรณี ล้างค่าเฉพาะไม่ได้ ทั้งที่หน้าจอขึ้นว่าบันทึกแล้ว)
+        slaResolveMinutes: input.slaResolveMinutes === undefined ? undefined : (toMinuteJson(input.slaResolveMinutes) ?? Prisma.DbNull),
+        slaRespondMinutes: input.slaRespondMinutes === undefined ? undefined : (toMinuteJson(input.slaRespondMinutes) ?? Prisma.DbNull),
         slaDefaultMinutes: input.slaDefaultMinutes && input.slaDefaultMinutes > 0 ? Math.round(input.slaDefaultMinutes) : null,
         collectRating: input.collectRating ?? true,
         active: input.active ?? true,

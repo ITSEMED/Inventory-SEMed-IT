@@ -1,22 +1,42 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * ตัดทุกเซสชันของผู้ใช้หนึ่งคน — ลบแถวใน auth.sessions (refresh token ของเซสชันนั้นหายตาม FK)
+ * เดิมเรียก `auth.admin.signOut(userId, "global")` ซึ่งพารามิเตอร์ตัวแรกต้องเป็น JWT ของเซสชัน ไม่ใช่รหัสผู้ใช้
+ * จึงไม่เคยตัดได้จริง · คืนจำนวนเซสชันที่ตัดได้ ให้หน้าจอบอกผลจริง (0 = คนนั้นไม่มีเซสชันค้างอยู่)
+ */
 export async function revokeUserSession(
   userId: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; revoked?: number }> {
   try {
-    await requireCap("sessions:manage");
-    const supabase = createAdminClient();
-    // Revoke all sessions for this user (global sign out).
-    const { error } = await supabase.auth.admin.signOut(userId, "global");
-    if (error) {
-      return { success: false, error: error.message };
+    const op = await requireCap("sessions:manage");
+    if (!UUID_RE.test(userId)) return { success: false, error: "รหัสผู้ใช้ไม่ถูกต้อง" };
+
+    const target = await prisma.$queryRaw<{ email: string | null }[]>`
+      SELECT email FROM auth.users WHERE id = ${userId}::uuid`;
+    if (target.length === 0) return { success: false, error: "ไม่พบบัญชีนี้" };
+    const email = target[0].email ?? "";
+    if (email && email.toLowerCase() === op.email?.toLowerCase()) {
+      return { success: false, error: "ตัดเซสชันของตัวเองจากหน้านี้ไม่ได้ ให้ออกจากระบบตามปกติ" };
     }
+
+    const revoked = await prisma.$executeRaw`DELETE FROM auth.sessions WHERE user_id = ${userId}::uuid`;
+    await logAudit({
+      entity: "session",
+      entityRef: email || userId,
+      action: "delete",
+      byEmail: op.email,
+      summary: `ตัดเซสชันของ ${email || userId} (${revoked} เซสชัน)`,
+    });
     revalidatePath("/sessions");
-    return { success: true };
+    return { success: true, revoked };
   } catch (err) {
     return {
       success: false,

@@ -470,8 +470,11 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
         })}
       </div>
 
-      {tab === "steps" && (
-        <div className="space-y-3">
+      {/* แท็บสายอนุมัติและตัวแก้ไขของทั้ง 3 ฟอร์มอยู่ใน DOM ตลอด ซ่อนด้วย hidden — ตัวแก้ไขเก็บขั้นตอนไว้ใน state ของตัวเอง
+          เดิมใช้ตัวเดียวสลับ prop kind: state ไม่ถูกตั้งใหม่ จึงยังโชว์ขั้นตอนของฟอร์มแรก แล้วกดบันทึกเขียนทับสายอนุมัติ
+          ของฟอร์มที่เลือกอยู่ · แยกตัวละฟอร์มแล้ว ร่างที่ยังไม่บันทึกก็ไม่หายตอนสลับฟอร์มหรือสลับแท็บด้วย */}
+      {(
+        <div className="space-y-3" hidden={tab !== "steps"}>
           <div className="flex gap-2">
             {KIND_TABS.map((kt) => (
               <button
@@ -482,7 +485,11 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
               </button>
             ))}
           </div>
-          <StepEditor kind={kind} template={templates.find((t) => t.kind === kind)} capabilities={capabilities} appUsers={appUsers} employees={employees} />
+          {KIND_TABS.map((kt) => (
+            <div key={kt.key} hidden={kind !== kt.key}>
+              <StepEditor kind={kt.key} template={templates.find((t) => t.kind === kt.key)} capabilities={capabilities} appUsers={appUsers} employees={employees} />
+            </div>
+          ))}
         </div>
       )}
       {tab === "systems" && <SystemOptionsEditor options={systemOptions} />}
