@@ -1,8 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { BackButton } from "@/components/assets/back-button";
+import { PageShell } from "@/components/layout/page-shell";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { CAPABILITIES, MODULE_CAPABILITIES } from "@/lib/permissions";
 import { AccessApprovalClient } from "./access-approval-client";
@@ -22,10 +22,9 @@ export default async function AccessApprovalSettingsPage() {
   ]);
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="สายอนุมัติสิทธิ์ใช้งานระบบ" subtitle="ตั้งค่าลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01 / FM-IT-09 / FM-IT-10)" />
-      <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
-      <div className="flex-1 p-6">
+    <PageShell title="สายอนุมัติสิทธิ์ใช้งานระบบ" subtitle="ตั้งค่าลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01 / FM-IT-09 / FM-IT-10)">
+      {/* .nasx อยู่ในตัว client เอง — แท็บแบบฟอร์ม PDF (ธีมเดิม) ต้องวาดนอก .nasx */}
+      <div className={nxFontVars}>
         <AccessApprovalClient
           templates={templates}
           systemOptions={systemOptions}
@@ -36,6 +35,6 @@ export default async function AccessApprovalSettingsPage() {
           capabilities={CAPABILITIES.filter((c) => !MODULE_CAPABILITIES.some((m) => m.key === c.key))}
         />
       </div>
-    </div>
+    </PageShell>
   );
 }

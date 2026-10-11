@@ -3,17 +3,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Select } from "@/components/ui/select";
-import { DatePicker } from "@/components/ui/date-picker";
-import { formatDateTime } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { formatDate, formatDateTime, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import {
-  Plus, Pencil, Trash2, Eye, Package, Wrench, User, Boxes, Building2, MapPin,
-  AppWindow, Store, ArrowLeftRight, FileText, Filter, X, CalendarDays, Download, History,
-  ClipboardList, ShoppingCart, Wallet, Receipt, Map, Bell, Shield, ListChecks, Award, CalendarClock, LogIn, FileSignature, Puzzle, Ticket, KeyRound,
+  Package, Wrench, User, Boxes, Building2, MapPin, AppWindow, Store, ArrowLeftRight, FileText, Download,
+  ClipboardList, ShoppingCart, Wallet, Receipt, Map as MapIcon, Bell, Shield, ListChecks, Award, CalendarClock, LogIn, FileSignature, Puzzle, Ticket, KeyRound,
+  ChevronLeft, ChevronRight, Search,
 } from "lucide-react";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import "@/components/settings/nx-settings-access.css";
 
 export type LogRow = {
   id: number;
@@ -26,12 +24,18 @@ export type LogRow = {
   createdAt: string;
 };
 
-const ACTION: Record<string, { label: string; cls: string; dot: string; icon: typeof Plus }> = {
-  create: { label: "เพิ่ม", cls: "bg-primary/15 text-primary ring-primary/25", dot: "bg-primary", icon: Plus },
-  update: { label: "แก้ไข", cls: "bg-warm/15 text-warm ring-warm/25", dot: "bg-warm", icon: Pencil },
-  delete: { label: "ลบ", cls: "bg-destructive/15 text-destructive ring-destructive/25", dot: "bg-destructive", icon: Trash2 },
-  view: { label: "เปิดดูความลับ", cls: "bg-violet/15 text-violet ring-violet/25", dot: "bg-violet", icon: Eye },
+/** ตัวกรองการกระทำใน URL — "login" ไม่ใช่ action จริง: คือแถว entity login_fail (เก็บด้วย action view) แยกออกมาเป็นชิ้นของตัวเอง */
+export type LogActionFilter = "all" | "create" | "update" | "delete" | "view" | "login";
+export const LOGIN_FAIL_ENTITY = "login_fail";
+
+const ACTION: Record<string, { label: string; tone: "ok" | "info" | "bad" | "warn" }> = {
+  create: { label: "เพิ่ม", tone: "ok" },
+  update: { label: "แก้ไข", tone: "info" },
+  delete: { label: "ลบ", tone: "bad" },
+  view: { label: "เปิดดูความลับ", tone: "warn" },
+  login: { label: "เข้าสู่ระบบไม่สำเร็จ", tone: "bad" },
 };
+const rowAction = (r: LogRow) => (r.entity === LOGIN_FAIL_ENTITY ? "login" : r.action);
 
 // เดิมมีแค่ 11 คีย์ ทั้งที่ logAudit() ทั่วระบบใช้ entity string ~30 แบบ — ค่าที่ไม่ match
 // (budget_line, login_fail, asset_movement ฯลฯ) หลุดเป็น snake_case ดิบใน dropdown ภาษาไทย
@@ -61,9 +65,9 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   software: { label: "ซอฟต์แวร์", icon: AppWindow },
   vendor: { label: "ผู้ขาย", icon: Store },
   movement: { label: "การเคลื่อนไหว", icon: ArrowLeftRight },
-  floorplan: { label: "ผังชั้น", icon: Map },
-  rack: { label: "ตู้ Rack", icon: Map },
-  network_port: { label: "พอร์ตสวิตช์", icon: Map },
+  floorplan: { label: "ผังชั้น", icon: MapIcon },
+  rack: { label: "ตู้ Rack", icon: MapIcon },
+  network_port: { label: "พอร์ตสวิตช์", icon: MapIcon },
   alert: { label: "การแจ้งเตือน", icon: Bell },
   role: { label: "สิทธิ์ผู้ใช้", icon: Shield },
   pm: { label: "แผน PM", icon: ListChecks },
@@ -80,274 +84,187 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
 };
 const entityMeta = (e: string) => ENTITY[e] ?? { label: e, icon: FileText };
 
-function relativeTime(iso: string, now: number): string {
-  const diff = now - new Date(iso).getTime();
-  const s = Math.floor(diff / 1000);
-  if (s < 60) return "เมื่อสักครู่";
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m} นาทีที่แล้ว`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} ชั่วโมงที่แล้ว`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `${d} วันที่แล้ว`;
-  const mo = Math.floor(d / 30);
-  if (mo < 12) return `${mo} เดือนที่แล้ว`;
-  return `${Math.floor(mo / 12)} ปีที่แล้ว`;
-}
+// entity ที่เพิ่มทีหลัง (ค่าตั้ง สำรองข้อมูล เซสชัน ฯลฯ) — ไม่มีไอคอนเฉพาะ ใช้ชื่อไทยอย่างเดียว
+const ENTITY_MORE: Record<string, string> = {
+  app_setting: "ค่าตั้งระบบ", backup: "สำรองข้อมูล", session: "เซสชันผู้ใช้", ticket_field: "ฟิลด์ฟอร์มแจ้งปัญหา",
+  branch_location: "สถานที่ในสาขา", floor_room: "ห้อง", m365_sync: "เชื่อม Microsoft 365", external_api_key: "API Key",
+  request_stream: "ประเภทคำร้อง", design_request: "งานกราฟิก", kpi: "KPI", position: "ตำแหน่งงาน", custom_field: "ช่องเพิ่มเติม",
+  idea: "ไอเดียปรับปรุง", rca_case: "เรื่อง RCA", price_comparison: "ใบเปรียบเทียบราคา", pm_batch: "รอบ PM", pm_schedule: "แผน PM รายเครื่อง",
+};
+const entityLabel = (e: string) => ENTITY[e]?.label ?? ENTITY_MORE[e] ?? e;
 
-/** yyyy-mm-dd ตามเวลาท้องถิ่น (สำหรับเทียบช่วงวันที่) */
-function localDay(iso: string): string {
-  const d = new Date(iso);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+const PER_PAGE = 30;
+const WINDOWS = [1, 3, 6, 12, 24];
+type Range = "all" | "today" | "7d" | "30d" | "custom";
+const CSV_HEADER = ["วันเวลา", "การกระทำ", "ประเภท", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
 
-type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
+const dayKey = (iso: string) => todayISOInThailand(new Date(iso));
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
+/** yyyy-mm-dd ย้อนหลัง n วันจากวันนี้ (ตามปฏิทินไทย) */
+const daysBack = (todayIso: string, n: number) => new Date(new Date(`${todayIso}T00:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
 
-const CSV_HEADER = ["วันเวลา", "การกระทำ", "หมวด", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
-
-export function LogsView({ logs, nowMs, monthsBack = 3, action = "all", entity = "all", entityOptions: entityList }: {
-  logs: LogRow[]; nowMs: number; monthsBack?: number;
-  /** ตัวกรองการกระทำ/ประเภท/ช่วงย้อนหลัง อยู่ใน URL ที่เดียว (server กรองให้แล้ว) — เดิมหน้านี้เก็บ state ของตัวเองซ้อนอีกชั้น
-   *  กดการ์ดสรุปแล้วช่องเลือกไม่ขยับตาม ตารางจึงว่างหรือค้างตัวกรองเก่า */
-  action?: string; entity?: string;
-  /** ทุกประเภทที่มีบันทึกในช่วงเวลาที่โหลด */
-  entityOptions: string[];
+/**
+ * บันทึกการใช้งาน (แบบ A): แถวเรียงเป็นวัน อ่านเป็นประโยค · ชิ้นสรุปกดกรองตามการกระทำ
+ * ตัวกรองการกระทำ ประเภท ผู้ใช้ และช่วงย้อนหลัง อยู่ใน URL (server กรองให้) — คำค้นและช่วงวันที่กรองในหน้าจากแถวที่โหลดมา
+ */
+export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entityOptions, byOptions, counts, truncatedAt }: {
+  logs: LogRow[]; todayIso: string; monthsBack: number;
+  action: LogActionFilter; entity: string; by: string;
+  entityOptions: string[]; byOptions: { email: string; name: string }[];
+  counts: Record<LogActionFilter, number>;
+  /** ไม่ใช่ 0 = แถวถูกตัดที่จำนวนนี้ (ยังมีแถวเก่ากว่านี้ที่ไม่ได้โหลด) */
+  truncatedAt: number;
 }) {
   const router = useRouter();
-  const go = (next: { months?: number; action?: string; entity?: string }) => {
-    const m = next.months ?? monthsBack;
-    const a = next.action ?? action;
-    const en = next.entity ?? entity;
-    const q = new URLSearchParams({ months: String(m) });
+  const [query, setQuery] = useState("");
+  const [range, setRange] = useState<Range>("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+
+  const go = (next: { months?: number; action?: LogActionFilter; entity?: string; by?: string }) => {
+    const q = new URLSearchParams({ months: String(next.months ?? monthsBack) });
+    const a = next.action ?? action, en = next.entity ?? entity, b = next.by ?? by;
     if (a !== "all") q.set("action", a);
     if (en !== "all") q.set("entity", en);
+    if (b !== "all") q.set("by", b);
+    setPage(1);
     router.push(`/logs?${q.toString()}`, { scroll: false });
   };
-  const setAction = (a: string) => go({ action: a });
-  const setEntity = (en: string) => go({ entity: en });
-  const [preset, setPreset] = useState<DatePreset>("all");
-  const [from, setFrom] = useState<string>("");
-  const [to, setTo] = useState<string>("");
 
-  // entity ที่มีจริงในช่วงเวลา → ตัวเลือก dropdown (ค่าที่มากับลิงก์แต่ไม่มีบันทึกเลยยังต้องโชว์ ไม่งั้นช่องเลือกว่าง)
-  const entityOptions = useMemo(() => {
-    const set = new Set(entityList);
-    if (entity !== "all" && !entity.endsWith("*")) set.add(entity);
-    return Array.from(set).sort((a, b) => entityMeta(a).label.localeCompare(entityMeta(b).label, "th"));
-  }, [entityList, entity]);
+  const nameOf = useMemo(() => {
+    const m = new Map(byOptions.map((o) => [o.email, o.name]));
+    return (email: string | null) => (email ? m.get(email) ?? email : "ระบบ");
+  }, [byOptions]);
 
-  // ช่วงวันที่ที่ใช้จริง (จาก preset หรือ custom)
-  const activeRange = useMemo(() => {
-    if (preset === "custom") return { from: from || null, to: to || null };
-    if (preset === "all") return { from: null, to: null };
-    const now = new Date(nowMs);
-    const end = localDay(now.toISOString());
-    if (preset === "today") return { from: end, to: end };
-    const days = preset === "7d" ? 6 : 29;
-    const start = new Date(nowMs - days * 86400000);
-    return { from: localDay(start.toISOString()), to: end };
-  }, [preset, from, to, nowMs]);
+  const activeRange = range === "custom" ? { from: from || null, to: to || null }
+    : range === "today" ? { from: todayIso, to: todayIso }
+    : range === "7d" ? { from: daysBack(todayIso, 6), to: todayIso }
+    : range === "30d" ? { from: daysBack(todayIso, 29), to: todayIso }
+    : { from: null, to: null };
 
-  // entity ลงท้ายด้วย "*" = กรองแบบ prefix (ใช้ตอน deep-link จากโมดูลที่มี entity ย่อยหลายแบบ
-  // เช่น "budget_project*" ครอบทั้ง budget_project/_activity/_week/_issue/_change_request)
-  const entityIsPrefix = entity.endsWith("*");
-  const entityPrefix = entityIsPrefix ? entity.slice(0, -1) : entity;
+  const q = query.trim().toLowerCase();
+  const filtered = useMemo(() => logs.filter((l) => {
+    if (activeRange.from || activeRange.to) {
+      const d = dayKey(l.createdAt);
+      if (activeRange.from && d < activeRange.from) return false;
+      if (activeRange.to && d > activeRange.to) return false;
+    }
+    if (q && ![l.summary, l.entityRef, l.byEmail, nameOf(l.byEmail), entityLabel(l.entity)].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  }), [logs, q, activeRange.from, activeRange.to, nameOf]);
 
-  const filtered = useMemo(() => {
-    return logs.filter((l) => {
-      if (action !== "all" && l.action !== action) return false;
-      if (entity !== "all") {
-        if (entityIsPrefix ? !l.entity.startsWith(entityPrefix) : l.entity !== entity) return false;
-      }
-      if (activeRange.from || activeRange.to) {
-        const day = localDay(l.createdAt);
-        if (activeRange.from && day < activeRange.from) return false;
-        if (activeRange.to && day > activeRange.to) return false;
-      }
-      return true;
-    });
-  }, [logs, action, entity, entityIsPrefix, entityPrefix, activeRange]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const curPage = Math.min(page, pages);
+  const show = filtered.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
+  const perDay = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of filtered) { const d = dayKey(l.createdAt); m.set(d, (m.get(d) ?? 0) + 1); }
+    return m;
+  }, [filtered]);
+  const dayTitle = (d: string) => (d === todayIso ? "วันนี้ · " : d === daysBack(todayIso, 1) ? "เมื่อวาน · " : "") + formatDate(`${d}T12:00:00+07:00`);
 
-  const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
-  const clearAll = () => { setPreset("all"); setFrom(""); setTo(""); if (action !== "all" || entity !== "all") go({ action: "all", entity: "all" }); };
+  const exportCsv = () => downloadCsv(
+    `audit-log-${monthsBack}m-${todayIso}`, CSV_HEADER,
+    filtered.map((r) => [formatDateTime(r.createdAt), ACTION[rowAction(r)]?.label ?? r.action, entityLabel(r.entity), r.entityRef ?? "", r.summary ?? "", nameOf(r.byEmail)]),
+  );
 
-  // ส่งออก CSV ของรายการที่กรองอยู่ (สำหรับสรุปให้ผู้บริหาร) — helper กลาง (BOM ให้ Excel อ่านไทยได้)
-  const exportCsv = () => {
-    const body = filtered.map((r) => [formatDateTime(r.createdAt), ACTION[r.action]?.label ?? r.action, entityMeta(r.entity).label, r.entityRef ?? "", r.summary ?? "", r.byEmail ?? "ระบบ"]);
-    downloadCsv(`audit-log-${monthsBack}m-${localDay(new Date(nowMs).toISOString())}`, CSV_HEADER, body);
-  };
+  // ค่าที่มากับลิงก์แต่ไม่อยู่ในตัวเลือก (เช่น "budget_project*" หรือผู้ใช้ที่ไม่มีบันทึกในช่วงนี้) ต้องโชว์ ไม่งั้นช่องเลือกว่าง
+  const entityList = entity !== "all" && !entityOptions.includes(entity) ? [entity, ...entityOptions] : entityOptions;
+  const sortedEntities = [...entityList].sort((a, b) => entityLabel(a).localeCompare(entityLabel(b), "th"));
+  const byList = by !== "all" && !byOptions.some((o) => o.email === by) ? [{ email: by, name: by }, ...byOptions] : byOptions;
+  const chips: [LogActionFilter, string][] = [["all", "ทั้งหมด"], ["create", "เพิ่ม"], ["update", "แก้ไข"], ["delete", "ลบ"], ["view", "เปิดดูความลับ"], ["login", "เข้าสู่ระบบไม่สำเร็จ"]];
+  const th = (n: number) => n.toLocaleString("th-TH");
 
-  const WINDOWS = [1, 3, 6, 12, 24];
-
-  const presets: { key: DatePreset; label: string }[] = [
-    { key: "all", label: "ทั้งหมด" },
-    { key: "today", label: "วันนี้" },
-    { key: "7d", label: "7 วัน" },
-    { key: "30d", label: "30 วัน" },
-  ];
-
-  const columns: Column<LogRow>[] = [
-    {
-      key: "createdAt", label: "เวลา", sortable: true, fixed: true,
-      sortValue: (r) => new Date(r.createdAt).getTime(),
-      exportValue: (r) => formatDateTime(r.createdAt),
-      render: (r) => (
-        <div className="whitespace-nowrap">
-          <p className="text-xs text-foreground">{formatDateTime(r.createdAt)}</p>
-          <p className="text-2xs text-muted-foreground">{relativeTime(r.createdAt, nowMs)}</p>
-        </div>
-      ),
-    },
-    {
-      key: "action", label: "การกระทำ", filterText: (r) => ACTION[r.action]?.label ?? r.action,
-      render: (r) => {
-        const a = ACTION[r.action];
-        const Icon = a?.icon ?? FileText;
-        return (
-          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-semibold ring-1 ring-inset", a?.cls ?? "bg-muted text-muted-foreground ring-border")}>
-            <Icon className="h-3 w-3" /> {a?.label ?? r.action}
-          </span>
-        );
-      },
-    },
-    {
-      key: "entity", label: "ประเภท", filterText: (r) => entityMeta(r.entity).label,
-      render: (r) => {
-        const m = entityMeta(r.entity);
-        const Icon = m.icon;
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-2 py-0.5 text-xs text-foreground">
-            <Icon className="h-3.5 w-3.5 text-muted-foreground" /> {m.label}
-          </span>
-        );
-      },
-    },
-    {
-      key: "summary", label: "รายละเอียด", filterText: (r) => r.summary ?? "",
-      className: "max-w-md",
-      render: (r) => <span className="text-xs text-foreground">{r.summary ?? "-"}</span>,
-    },
-    {
-      key: "entityRef", label: "อ้างอิง", filterText: (r) => r.entityRef ?? "",
-      render: (r) => {
-        if (!r.entityRef) return <span className="text-xs text-muted-foreground">-</span>;
-        if (r.entity === "asset") {
-          return (
-            <Link href={`/assets/item/${r.entityRef}`} className="font-mono text-xs text-primary underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>
-              {r.entityRef}
-            </Link>
-          );
-        }
-        return <span className="font-mono text-xs text-primary">{r.entityRef}</span>;
-      },
-    },
-    {
-      key: "byEmail", label: "ผู้ใช้", sortable: true, sortValue: (r) => r.byEmail ?? "", filterText: (r) => r.byEmail ?? "",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.byEmail ?? "ระบบ"}</span>,
-    },
-  ];
-
-  const selCls = "h-9 rounded-xl border border-border bg-card/50 px-3 text-xs text-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
-
+  let lastDay = "";
   return (
-    <div className="space-y-4">
-      {/* แถบตัวกรอง */}
-      <div className="surface rounded-2xl p-4">
-        <div className="flex flex-wrap items-end gap-4">
-          {/* ช่วงวันที่ */}
-          <div className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" /> ช่วงเวลา</span>
-            {/* จอแคบ: ปุ่มช่วงเวลา 4 อัน + ช่องวันที่ 2 ช่อง เรียงแถวเดียวจนล้นขอบขวา (ช่องท้ายถูกตัด) */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {presets.map((p) => (
-                <button
-                  key={p.key}
-                  onClick={() => setPreset(p.key)}
-                  // ชิปช่วงเวลา — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม 37px) sm: ขึ้นไปเท่าเดิม
-                  className={cn("inline-flex min-h-11 touch-manipulation items-center rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all sm:min-h-0",
-                    preset === p.key ? "neb-pill-active" : "neb-pill")}
-                >
-                  {p.label}
-                </button>
-              ))}
-              {/* กลุ่ม 2 DatePicker นี้เองก็ต้อง wrap ได้ ไม่ใช่แค่แถวนอก — ไม่งั้นถูกมองเป็นก้อนเดียวแตกไม่ได้ */}
-              <div className="flex flex-wrap items-center gap-1">
-                <DatePicker aria-label="ตั้งแต่วันที่" value={from} onChange={(v) => { setFrom(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />
-                <span className="text-xs text-muted-foreground">–</span>
-                <DatePicker aria-label="ถึงวันที่" value={to} onChange={(v) => { setTo(v); setPreset("custom"); }} className={cn(selCls, "px-2")} />
-              </div>
-            </div>
-          </div>
+    <DataPage className="nxac" title="บันทึกการใช้งาน" sub={`ใครทำอะไร เมื่อไร · ย้อนหลัง ${monthsBack < 12 ? `${monthsBack} เดือน` : `${monthsBack / 12} ปี`}`}
+      actions={<button type="button" className="nxr-btn" disabled={filtered.length === 0} onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button>}>
+      <div className="nxdm-sum" role="group" aria-label="กรองตามการกระทำ">
+        {chips.map(([k, label]) => (
+          <button key={k} type="button" className="nxdm-chip" aria-pressed={action === k} onClick={() => go({ action: action === k ? "all" : k })}>
+            <b style={k === "delete" || k === "login" ? { color: "var(--nx-crit)" } : undefined}>{th(counts[k])}</b>{label}
+          </button>
+        ))}
+      </div>
 
-          {/* ช่วงข้อมูลย้อนหลัง (โหลดจาก server — สำหรับสรุปเดือน/ปี) */}
-          <div className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><History className="h-3.5 w-3.5" /> โหลดย้อนหลัง</span>
-            <div className="flex items-center gap-1.5">
-              {WINDOWS.map((m) => (
-                <button
-                  key={m}
-                  onClick={() => go({ months: m })}
-                  className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all", monthsBack === m ? "neb-pill-active" : "neb-pill")}
-                >
-                  {m < 12 ? `${m} ด.` : `${m / 12} ปี`}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* การกระทำ */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">การกระทำ</span>
-            <Select aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)} className={selCls}>
-              <option value="all">ทั้งหมด</option>
-              <option value="create">เพิ่ม</option>
-              <option value="update">แก้ไข</option>
-              <option value="delete">ลบ</option>
-              <option value="view">เปิดดูความลับ</option>
-            </Select>
-          </div>
-
-          {/* ประเภท */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">ประเภท</span>
-            <Select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
-              <option value="all">ทั้งหมด</option>
-              {entityIsPrefix && <option value={entity}>{entityMeta(entityPrefix).label} (ทุกส่วน)</option>}
-              {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
-            </Select>
-          </div>
-
-          <div className="ml-auto flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Filter className="h-3.5 w-3.5" /> พบ <b className="text-foreground tabular-nums">{filtered.length}</b> รายการ
-            </span>
-            {hasFilter && (
-              <button onClick={clearAll} className="flex items-center gap-1 rounded-lg border border-border bg-card/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-all hover:text-foreground">
-                <X className="h-3 w-3" /> ล้างตัวกรอง
-              </button>
-            )}
-            <button onClick={exportCsv} disabled={filtered.length === 0} className="neb-toolbar-btn flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition-all disabled:opacity-50">
-              <Download className="h-3 w-3" /> CSV
-            </button>
-          </div>
+      <div className="nxdm-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก" />
+        </label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <select className="nxdm-in" value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
+            <option value="all">ทุกประเภท</option>
+            {sortedEntities.map((e) => <option key={e} value={e}>{e.endsWith("*") ? `${entityLabel(e.slice(0, -1))} (ทุกส่วน)` : entityLabel(e)}</option>)}
+          </select>
+          <select className="nxdm-in" value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
+            <option value="all">ทุกคน</option>
+            {byList.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
+          </select>
         </div>
       </div>
 
-      <DataTable
-        data={filtered}
-        columns={columns}
-        getRowKey={(r) => r.id}
-        tableId="audit-logs"
-      urlState
-        exportName="audit-logs"
-        searchText={(r) => [r.summary, r.entityRef, r.byEmail, entityMeta(r.entity).label].filter(Boolean).join(" ")}
-        searchPlaceholder="ค้นหารายละเอียด, อ้างอิง, ผู้ใช้..."
-        perPage={30}
-        emptyText="ไม่พบบันทึกตามตัวกรองที่เลือก"
-      />
-    </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+        <div className="nx-seg nxac-seg" role="group" aria-label="ช่วงเวลา">
+          {([["all", "ทั้งช่วงที่โหลด"], ["today", "วันนี้"], ["7d", "7 วัน"], ["30d", "30 วัน"]] as [Range, string][]).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={range === k} onClick={() => { setRange(k); setPage(1); }}>{label}</button>
+          ))}
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <input className="nxdm-in" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setRange("custom"); setPage(1); }} aria-label="ตั้งแต่วันที่" style={{ width: "auto" }} />
+          <span className="nxdm-note">ถึง</span>
+          <input className="nxdm-in" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setRange("custom"); setPage(1); }} aria-label="ถึงวันที่" style={{ width: "auto" }} />
+        </div>
+        <label className="nxdm-note" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          โหลดย้อนหลัง
+          <select className="nxdm-in" value={monthsBack} onChange={(e) => go({ months: Number(e.target.value) })} aria-label="โหลดย้อนหลังกี่เดือน">
+            {WINDOWS.map((m) => <option key={m} value={m}>{m < 12 ? `${m} เดือน` : `${m / 12} ปี`}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <section className="nx-card nx-still nxdm-card">
+        {show.length === 0 ? (
+          <div className="nxdm-empty"><b>ไม่พบบันทึกตามตัวกรอง</b>ลองคำอื่น ขยายช่วงเวลา หรือกด “ทั้งหมด”</div>
+        ) : show.map((l) => {
+          const d = dayKey(l.createdAt);
+          const headRow = d !== lastDay;
+          lastDay = d;
+          const a = ACTION[rowAction(l)];
+          return (
+            <div key={l.id} style={{ display: "contents" }}>
+              {headRow && <h3 className="nxac-day"><span>{dayTitle(d)}</span><span>{th(perDay.get(d) ?? 0)} รายการ</span></h3>}
+              <div className="nxac-log">
+                <time dateTime={l.createdAt} title={formatDateTime(l.createdAt)}>{timeOf(l.createdAt)}</time>
+                <Tag tone={a?.tone}>{a?.label ?? l.action}</Tag>
+                <p>
+                  {l.entity !== LOGIN_FAIL_ENTITY && <><b style={{ fontWeight: 500 }}>{entityLabel(l.entity)}</b> · </>}
+                  {l.summary ?? "-"}{" "}
+                  {l.entityRef && (l.entity === "asset"
+                    ? <Link href={`/assets/item/${l.entityRef}`}><code>{l.entityRef}</code></Link>
+                    : <code>{l.entityRef}</code>)}
+                </p>
+                <span>{l.entity === LOGIN_FAIL_ENTITY && !l.byEmail ? "ไม่ทราบผู้ใช้" : nameOf(l.byEmail)}</span>
+              </div>
+            </div>
+          );
+        })}
+        {filtered.length > PER_PAGE && (
+          <div className="nxdm-pager">
+            <span>{(curPage - 1) * PER_PAGE + 1}–{Math.min(curPage * PER_PAGE, filtered.length)} จาก {th(filtered.length)} รายการ</span>
+            <div>
+              <button type="button" className="nxr-btn" disabled={curPage === 1} onClick={() => setPage(curPage - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
+              <button type="button" className="nxr-btn" disabled={curPage === pages} onClick={() => setPage(curPage + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <p className="nxdm-note">
+        {truncatedAt > 0 && <>โหลดมา {th(truncatedAt)} รายการล่าสุดจากทั้งหมด {th(counts[action])} — คำค้นและช่วงวันที่ค้นเฉพาะที่โหลดมา ลดช่วงย้อนหลังหรือกรองเพิ่มเพื่อดูให้ครบ · </>}
+        เลขอ้างอิงของอุปกรณ์กดไปหน้าอุปกรณ์ได้ · ตัวกรองการกระทำ ประเภท และผู้ใช้อยู่ในที่อยู่ของหน้า ส่งลิงก์ต่อได้ · หน้านี้ดูได้เฉพาะผู้ดูแลระบบ
+      </p>
+    </DataPage>
   );
 }

@@ -3,8 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, Check, Pencil, Plus, Save, Search, ShieldCheck, Trash2, Users } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Check, ChevronRight, Pencil, Plus, Search, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -16,19 +15,47 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { cn } from "@/lib/utils";
-import { CAPABILITIES, CAPABILITY_CATEGORY_LABEL, CAPABILITY_CATEGORY_ORDER, type CapabilityCategory } from "@/lib/permissions";
+import { CAPABILITIES, CAPABILITY_CATEGORY_LABEL, CAPABILITY_CATEGORY_ORDER } from "@/lib/permissions";
 import { createRole, deleteRole, setRoleCapabilities, updateRole, type RoleRow } from "@/lib/actions/permissions";
+import { DataPage, Tag } from "./nx-data-parts";
+import "./nx-settings-access.css";
 
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((v) => b.has(v));
 const diffCount = (a: Set<string>, b: Set<string>) => [...a].filter((v) => !b.has(v)).length + [...b].filter((v) => !a.has(v)).length;
 
+const STD = ["view", "create", "update", "delete"] as const;
+const STD_TH: Record<(typeof STD)[number], string> = { view: "ดู", create: "เพิ่ม", update: "แก้", delete: "ลบ" };
+
+/**
+ * จัดสิทธิ์ของแต่ละกลุ่มเป็น โมดูล × ดู/เพิ่ม/แก้/ลบ — สิทธิ์ของโมดูลมีป้ายรูป "<ชื่อโมดูล> — <การกระทำ>" และคีย์ "<โมดูล>:<การกระทำ>"
+ * สิทธิ์ที่ไม่เข้ารูปนี้ (อนุมัติ เปิดดูรหัส ฯลฯ) เป็นแถวเดี่ยว · คิดจาก CAPABILITIES ที่เดียว เพิ่มสิทธิ์ใหม่แล้วขึ้นเองไม่ต้องแก้ไฟล์นี้
+ */
+const GROUPS = CAPABILITY_CATEGORY_ORDER.map((cat) => {
+  const list = CAPABILITIES.filter((c) => c.category === cat);
+  const mods = new Map<string, { name: string; acts: Partial<Record<(typeof STD)[number], string>> }>();
+  const one: { key: string; label: string }[] = [];
+  for (const c of list) {
+    const [m, a] = (c.key as string).split(":");
+    if ((STD as readonly string[]).includes(a) && c.label.includes(" — ")) {
+      if (!mods.has(m)) mods.set(m, { name: c.label.split(" — ")[0], acts: {} });
+      mods.get(m)!.acts[a as (typeof STD)[number]] = c.key;
+    } else one.push({ key: c.key, label: c.label });
+  }
+  return { cat, label: CAPABILITY_CATEGORY_LABEL[cat], keys: list.map((c) => c.key as string), mods: [...mods.values()], one };
+}).filter((g) => g.keys.length > 0);
+const TOTAL_CAPS = GROUPS.reduce((n, g) => n + g.keys.length, 0);
+
+/**
+ * สิทธิ์การใช้งาน (แบบ A): ด้านบนเทียบทุกบทบาทต่อกลุ่มสิทธิ์ (กดชื่อบทบาทเพื่อแก้) ด้านล่างสิทธิ์ของบทบาทที่เลือก
+ * การแก้ของทุกบทบาทค้างไว้ในหน้าจนกดบันทึกครั้งเดียว (เหมือนเดิม — setRoleCapabilities ทีละบทบาท)
+ */
 export function RoleManager({ roles }: { roles: RoleRow[] }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [pending, start] = useTransition();
-  const [selectedId, setSelectedId] = useState(roles[0]?.id ?? 0);
+  const [selectedId, setSelectedId] = useState(roles.find((r) => !r.isSystemAdmin)?.id ?? roles[0]?.id ?? 0);
   const [q, setQ] = useState("");
+  const [openCats, setOpenCats] = useState<Set<string>>(new Set(GROUPS[0] ? [GROUPS[0].cat] : []));
   const [saved, setSaved] = useState<Record<number, Set<string>>>(() => Object.fromEntries(roles.map((r) => [r.id, new Set(r.caps)])));
   const [edits, setEdits] = useState<Record<number, Set<string>>>(() => Object.fromEntries(roles.map((r) => [r.id, new Set(r.caps)])));
   const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
@@ -37,26 +64,28 @@ export function RoleManager({ roles }: { roles: RoleRow[] }) {
   // บทบาทที่เพิ่งสร้าง (มาจาก props หลัง refresh) ยังไม่อยู่ใน state — ใช้สิทธิ์จาก server เป็นค่าตั้งต้น
   const savedOf = (r: RoleRow) => saved[r.id] ?? new Set(r.caps);
   const editOf = (r: RoleRow) => edits[r.id] ?? savedOf(r);
+  /** ผู้ดูแลระบบได้ทุกสิทธิ์เสมอ ไม่ว่าในตารางจะเก็บไว้กี่แถว */
+  const has = (r: RoleRow, key: string) => r.isSystemAdmin || editOf(r).has(key);
   const dirtyRoles = roles.filter((r) => !r.isSystemAdmin && !sameSet(editOf(r), savedOf(r)));
   const totalChanges = dirtyRoles.reduce((n, r) => n + diffCount(editOf(r), savedOf(r)), 0);
   const exitDialog = usePageExitGuard(dirtyRoles.length > 0);
 
   const needle = q.trim().toLowerCase();
-  const groups = useMemo(() => {
-    const list = needle ? CAPABILITIES.filter((c) => c.label.toLowerCase().includes(needle) || c.key.toLowerCase().includes(needle)) : CAPABILITIES;
-    const by = new Map<CapabilityCategory, typeof CAPABILITIES>();
-    for (const cat of CAPABILITY_CATEGORY_ORDER) by.set(cat, []);
-    for (const c of list) by.get(c.category)!.push(c);
-    return CAPABILITY_CATEGORY_ORDER.map((cat) => ({ cat, items: by.get(cat) ?? [] })).filter((g) => g.items.length > 0);
-  }, [needle]);
+  const shownGroups = useMemo(() => GROUPS.map((g) => ({
+    ...g,
+    mods: needle ? g.mods.filter((m) => m.name.toLowerCase().includes(needle) || Object.values(m.acts).some((k) => k.toLowerCase().includes(needle))) : g.mods,
+    one: needle ? g.one.filter((o) => o.label.toLowerCase().includes(needle) || o.key.toLowerCase().includes(needle)) : g.one,
+  })).filter((g) => g.mods.length + g.one.length > 0), [needle]);
 
-  if (!role) return <p className="text-sm text-muted-foreground">ยังไม่มีบทบาทในระบบ</p>;
-  const current = editOf(role);
+  if (!role) {
+    return <DataPage className="nxac" title="สิทธิ์การใช้งาน" sub="แต่ละบทบาททำอะไรได้"><p className="nxdm-note">ยังไม่มีบทบาทในระบบ</p></DataPage>;
+  }
   const locked = role.isSystemAdmin;
 
   const setCaps = (fn: (s: Set<string>) => Set<string>) => setEdits((e) => ({ ...e, [role.id]: fn(new Set(e[role.id] ?? savedOf(role))) }));
   const toggle = (key: string) => setCaps((s) => { if (s.has(key)) s.delete(key); else s.add(key); return s; });
   const setGroup = (keys: string[], on: boolean) => setCaps((s) => { for (const k of keys) { if (on) s.add(k); else s.delete(k); } return s; });
+  const toggleCat = (cat: string) => setOpenCats((prev) => { const n = new Set(prev); if (n.has(cat)) n.delete(cat); else n.add(cat); return n; });
 
   function saveAll() {
     start(async () => {
@@ -72,133 +101,134 @@ export function RoleManager({ roles }: { roles: RoleRow[] }) {
   const resetAll = () => setEdits(() => Object.fromEntries(roles.map((r) => [r.id, new Set(savedOf(r))])));
 
   async function remove() {
-    const ok = await confirm({ title: `ลบบทบาท "${role.name}"?`, description: "ลบได้เฉพาะบทบาทที่ไม่มีผู้ใช้ผูกอยู่", confirmLabel: "ลบ", tone: "destructive" });
+    const ok = await confirm({ title: `ลบบทบาท “${role.name}”?`, description: "ลบได้เฉพาะบทบาทที่ไม่มีผู้ใช้ผูกอยู่ การแก้สิทธิ์ของบทบาทนี้ที่ยังไม่บันทึกจะหายไปด้วย", confirmLabel: "ลบบทบาท", tone: "destructive" });
     if (!ok) return;
     const res = await deleteRole(role.id);
     if (!res.ok) { toast.error(res.error); return; }
     toast.success("ลบบทบาทแล้ว");
-    setSelectedId(roles[0].id);
+    setSelectedId(roles.find((r) => r.id !== role.id)?.id ?? 0);
     router.refresh();
   }
 
+  const box = (key: string | undefined, label: string, act?: (typeof STD)[number]) => {
+    if (!key) return <span className="nxac-box na" aria-hidden="true">–</span>;
+    if (locked) return <span className="nxac-box lock" title="ได้ทุกสิทธิ์เสมอ"><Check aria-hidden="true" /><em>{act ? STD_TH[act] : ""}</em></span>;
+    return (
+      <label className="nxac-box">
+        <input type="checkbox" checked={editOf(role).has(key)} onChange={() => toggle(key)} aria-label={label} />
+        <em>{act ? STD_TH[act] : ""}</em>
+      </label>
+    );
+  };
+
   return (
-    <div className="space-y-4 pb-4">
-      <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
-        {/* รายการบทบาท — มือถือเป็น dropdown (RB5) */}
-        <div className="space-y-2">
-          <div className="md:hidden">
-            <Select aria-label="เลือกบทบาท" value={role.id} onChange={(e) => setSelectedId(Number(e.target.value))}>
-              {roles.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.userCount} คน)</option>)}
-            </Select>
+    <DataPage className="nxac" title="สิทธิ์การใช้งาน" sub={`แต่ละบทบาททำอะไรได้ · ${roles.length} บทบาท · สิทธิ์ทั้งหมด ${TOTAL_CAPS} รายการ · ผู้ใช้ 1 คนมีได้หลายบทบาท สิทธิ์เป็นผลรวม`}
+      actions={<button type="button" className="nxr-btn" onClick={() => setDialog("create")}><Plus aria-hidden="true" />สร้างบทบาทใหม่</button>}>
+      <div className="nxdm-sec">
+        <h2><span>เทียบบทบาท</span></h2>
+        <section className="nx-card nx-still nxdm-card">
+          <div className="nxac-cmp hd" style={{ ["--r" as string]: roles.length }}>
+            <span className="nxdm-note">กลุ่มสิทธิ์ · กดชื่อบทบาทเพื่อแก้สิทธิ์ของบทบาทนั้น</span>
+            {roles.map((r) => (
+              <button key={r.id} type="button" className="nxac-role" aria-pressed={r.id === role.id} onClick={() => setSelectedId(r.id)}>
+                <b>{r.name}{dirtyRoles.some((d) => d.id === r.id) && <span style={{ color: "var(--nx-warn)" }} title="มีการแก้ไขที่ยังไม่บันทึก"> •</span>}</b>
+                <small>{r.userCount} คน · {r.isSystemAdmin ? "ได้ทุกสิทธิ์" : r.isSystem ? "บทบาทตั้งต้น" : "สร้างเอง"}</small>
+              </button>
+            ))}
           </div>
-          <div className="hidden space-y-1.5 md:block" role="listbox" aria-label="บทบาท">
-            {roles.map((r) => {
-              const dirty = dirtyRoles.some((d) => d.id === r.id);
-              return (
-                <button key={r.id} type="button" role="option" aria-selected={r.id === role.id} onClick={() => setSelectedId(r.id)}
-                  className={cn("w-full rounded-xl border px-3 py-2.5 text-left transition-colors", r.id === role.id ? "border-primary/40 bg-primary/[0.08]" : "border-border hover:bg-muted/50")}>
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-semibold">{r.name}</span>
-                    {dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-warm" title="มีการแก้ไขที่ยังไม่บันทึก" />}
+          {GROUPS.map((g) => (
+            <div key={g.cat} className="nxac-cmp" style={{ ["--r" as string]: roles.length }}>
+              <span>{g.label}</span>
+              {roles.map((r) => {
+                const n = g.keys.filter((k) => has(r, k)).length;
+                const was = r.isSystemAdmin ? g.keys.length : g.keys.filter((k) => savedOf(r).has(k)).length;
+                return (
+                  <span key={r.id} className={`nxac-cnt${n !== was ? " dif" : ""}`} data-role={r.name}>
+                    {n} จาก {g.keys.length}
+                    <i style={{ ["--p" as string]: `${(n / g.keys.length) * 100}%` }} />
                   </span>
-                  <span className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
-                    <Users className="h-3 w-3" aria-hidden="true" /> {r.userCount} คน
-                    {r.isSystemAdmin && <span className="text-primary">ได้ทุกสิทธิ์</span>}
-                    {r.isSystem && !r.isSystemAdmin && <span>ตั้งต้น</span>}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <Button type="button" variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setDialog("create")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> สร้างบทบาทใหม่
-          </Button>
-        </div>
-
-        {/* สิทธิ์ของบทบาทที่เลือก */}
-        <div className="min-w-0 space-y-3">
-          <Card className="space-y-2 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-base font-bold">{role.name}</h2>
-                <p className="text-xs text-muted-foreground">{role.description || "ไม่มีคำอธิบาย"} · {role.userCount} คนใช้บทบาทนี้</p>
-              </div>
-              <div className="flex gap-1.5">
-                <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setDialog("edit")}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ชื่อ</Button>
-                {!role.isSystem && <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive" onClick={remove}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบ</Button>}
-              </div>
+                );
+              })}
             </div>
-            {locked && (
-              <p className="flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-primary">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> ผู้ดูแลระบบได้ทุกสิทธิ์เสมอ แก้ไขไม่ได้
-              </p>
-            )}
-          </Card>
-
-          <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาสิทธิ์…" className="pl-9" aria-label="ค้นหาสิทธิ์" />
-          </div>
-
-          {groups.length === 0 && <p className="rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">ไม่พบสิทธิ์ที่ตรงกับ &ldquo;{q}&rdquo;</p>}
-          {groups.map(({ cat, items }) => {
-            const keys = items.map((c) => c.key as string);
-            const on = keys.filter((k) => current.has(k)).length;
-            return (
-              <Card key={cat} className="overflow-hidden p-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-primary/[0.06] px-4 py-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/90">
-                    {CAPABILITY_CATEGORY_LABEL[cat]} <span className="ml-1 font-normal normal-case text-muted-foreground">เลือก {on}/{keys.length}</span>
-                  </h3>
-                  {!locked && (
-                    <div className="flex gap-1">
-                      <Button type="button" size="sm" variant="ghost" className="tap-target h-7 px-2 text-xs" onClick={() => setGroup(keys, true)}>เลือกทั้งกลุ่ม</Button>
-                      <Button type="button" size="sm" variant="ghost" className="tap-target h-7 px-2 text-xs" onClick={() => setGroup(keys, false)}>ล้าง</Button>
-                    </div>
-                  )}
-                </div>
-                <ul className="divide-y divide-border">
-                  {items.map((c) => (
-                    <li key={c.key}>
-                      <label className={cn("flex min-h-11 items-start gap-3 px-4 py-2.5", locked ? "cursor-default" : "cursor-pointer hover:bg-primary/[0.04]")}>
-                        {locked ? (
-                          <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-primary/15 text-primary"><Check className="h-3 w-3" aria-hidden="true" /></span>
-                        ) : (
-                          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary" checked={current.has(c.key)} onChange={() => toggle(c.key)} />
-                        )}
-                        <span className="min-w-0">
-                          <span className="block break-words text-sm">{c.label}</span>
-                          <span className="font-mono text-2xs text-muted-foreground">{c.key}</span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })}
-        </div>
+          ))}
+        </section>
       </div>
 
-      {/* ปุ่มบันทึกเดียวทุกบทบาท (RB2) — โผล่เมื่อมีการแก้ไขเท่านั้น (ไม่กินที่หน้าจอตอนยังไม่แก้อะไร) ลอยเหนือแถบเมนูล่างของมือถือ */}
-      {dirtyRoles.length > 0 && (
-        <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 p-3 backdrop-blur-md md:bottom-4">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-warm">
-            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไขที่ยังไม่บันทึก {dirtyRoles.length} บทบาท
+      <div className="nxdm-sec">
+        <h2>
+          <span>สิทธิ์ของ “{role.name}”{role.description ? ` · ${role.description}` : ""} · {role.userCount} คนใช้บทบาทนี้</span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button type="button" className="nxr-btn" onClick={() => setDialog("edit")}><Pencil aria-hidden="true" />แก้ชื่อ</button>
+            {!role.isSystem && <button type="button" className="nxr-btn dng" onClick={remove}><Trash2 aria-hidden="true" />ลบบทบาท</button>}
           </span>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant="ghost" onClick={resetAll} disabled={pending}>ยกเลิก</Button>
-            <Button type="button" size="sm" variant="primary" className="gap-1.5" loading={pending} onClick={saveAll}>
-              <Save className="h-3.5 w-3.5" aria-hidden="true" /> บันทึก ({totalChanges})
-            </Button>
+        </h2>
+        <div className="nxdm-tools">
+          <label className="nxr-search">
+            <Search aria-hidden="true" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาโมดูลหรือสิทธิ์" aria-label="ค้นหาสิทธิ์" />
+          </label>
+          {locked ? <Tag tone="ok">ผู้ดูแลระบบได้ทุกสิทธิ์เสมอ แก้ไม่ได้</Tag> : <span className="nxdm-note">ติ๊กแล้วยังไม่มีผลจนกว่าจะกดบันทึก</span>}
+        </div>
+        <section className="nx-card nx-still nxdm-card">
+          {shownGroups.length === 0 ? (
+            <div className="nxdm-empty"><b>ไม่พบสิทธิ์ที่ตรงกับ “{q}”</b>ลองคำอื่น</div>
+          ) : shownGroups.map((g) => {
+            const on = g.keys.filter((k) => has(role, k)).length;
+            const open = needle ? true : openCats.has(g.cat);
+            return (
+              <div key={g.cat} className="nxdm-grp">
+                <button type="button" className="nxdm-grph" aria-expanded={open} onClick={() => toggleCat(g.cat)}>
+                  <ChevronRight aria-hidden="true" />
+                  <b>{g.label}<small>{role.name} ได้ {on} จาก {g.keys.length}</small></b>
+                  <strong>{on}</strong>
+                </button>
+                {open && (
+                  <div className="nxdm-grpb">
+                    {!locked && (
+                      <div className="nxdm-acts" style={{ justifyContent: "flex-start", paddingBottom: 8 }}>
+                        <button type="button" className="nxr-btn" onClick={() => setGroup(g.keys, true)}>เลือกทั้งกลุ่ม</button>
+                        <button type="button" className="nxr-btn" onClick={() => setGroup(g.keys, false)}>ล้างทั้งกลุ่ม</button>
+                      </div>
+                    )}
+                    {g.mods.length > 0 && (
+                      <div className="nxac-mx hd"><span>โมดูล</span>{STD.map((a) => <span key={a}>{STD_TH[a]}</span>)}</div>
+                    )}
+                    {g.mods.map((m) => (
+                      <div key={m.name} className="nxac-mx">
+                        <span>{m.name}</span>
+                        {STD.map((a) => <span key={a} style={{ display: "contents" }}>{box(m.acts[a], `${m.name} — ${STD_TH[a]}`, a)}</span>)}
+                      </div>
+                    ))}
+                    {g.one.map((o) => (
+                      <div key={o.key} className="nxac-mx one">
+                        <span>{o.label}<small><code>{o.key}</code></small></span>
+                        {box(o.key, o.label)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+
+      {dirtyRoles.length > 0 ? (
+        <div className="nxdm-foot">
+          <p role="status">แก้ {totalChanges} สิทธิ์ ใน {dirtyRoles.length} บทบาท ({dirtyRoles.map((r) => r.name).join(", ")}) ยังไม่ได้บันทึก</p>
+          <div>
+            <button type="button" className="nxr-btn" disabled={pending} onClick={resetAll}><Undo2 aria-hidden="true" />เลิกทำ</button>
+            <button type="button" className="nxr-btn pri" disabled={pending} onClick={saveAll}><Check aria-hidden="true" />{pending ? "กำลังบันทึก…" : "บันทึกสิทธิ์"}</button>
           </div>
         </div>
+      ) : (
+        <p className="nxdm-note">สิทธิ์ใหม่ที่เพิ่มเข้าระบบภายหลังจะไม่ติดให้บทบาทใดอัตโนมัติ ต้องกลับมาติ๊กเอง · ผู้ดูแลระบบได้ทุกสิทธิ์เสมอ</p>
       )}
 
       <RoleFormDialog mode={dialog} role={role} roles={roles} onClose={() => setDialog(null)} onCreated={(id) => { setSelectedId(id); router.refresh(); }} />
       {confirmDialog}
       {exitDialog}
-    </div>
+    </DataPage>
   );
 }
 

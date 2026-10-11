@@ -1,364 +1,128 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Loader2, LogOut, Search } from "lucide-react";
 import { revokeUserSession } from "@/lib/actions/sessions";
 import { useConfirm } from "@/components/ui/use-confirm";
-import {
-  Users,
-  Activity,
-  Radio,
-  Search,
-  Mail,
-  Cloud,
-  LogOut,
-  Loader2,
-} from "lucide-react";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import "@/components/settings/nx-settings-access.css";
 
 export interface SessionUser {
   id: string;
   email: string;
-  lastSignInAt: string | null;
-  createdAt: string | null;
+  /** ชื่อจากบัญชีผู้ใช้ในระบบ (ไม่มี = อีเมล) */
+  name: string;
   provider: string;
-  isOnline: boolean;
+  lastText: string;
+  lastExact: string;
+  lastMs: number;
+  in24h: boolean;
+  never: boolean;
+  /** จำนวนเซสชันที่ยังใช้ได้ · null = อ่านจากฐานข้อมูลไม่ได้ */
+  sessions: number | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+type Filter = "" | "live" | "none";
 
-function timeAgo(date: string | null): string {
-  if (!date) return "ไม่เคยเข้าสู่ระบบ";
-  const then = new Date(date).getTime();
-  if (Number.isNaN(then)) return "-";
-  const diff = Date.now() - then;
-  if (diff < 0) return "เมื่อสักครู่";
-
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return "เมื่อสักครู่";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} นาทีที่แล้ว`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} ชั่วโมงที่แล้ว`;
-  const day = Math.floor(hr / 24);
-  if (day < 30) return `${day} วันที่แล้ว`;
-  const month = Math.floor(day / 30);
-  if (month < 12) return `${month} เดือนที่แล้ว`;
-  const year = Math.floor(day / 365);
-  return `${year} ปีที่แล้ว`;
-}
-
-function OnlineDot({ online }: { online: boolean }) {
-  if (online) {
-    return (
-      <span className="relative flex h-2 w-2">
-        <span className="animate-ping absolute h-full w-full rounded-full bg-primary opacity-75" />
-        <span className="relative rounded-full h-2 w-2 bg-primary" />
-      </span>
-    );
-  }
-  return <span className="relative flex h-2 w-2 rounded-full bg-muted-foreground/40" />;
-}
-
-function ProviderCell({ provider }: { provider: string }) {
-  const isAzure = provider === "azure" || provider === "azuread";
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      {isAzure ? (
-        <Cloud className="h-3.5 w-3.5 text-violet" />
-      ) : (
-        <Mail className="h-3.5 w-3.5 text-primary" />
-      )}
-      <span className="capitalize">{provider}</span>
-    </span>
-  );
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-  accent,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  accent: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 border border-border bg-card rounded-xl px-4 py-3">
-      <div
-        className={cn(
-          "flex h-10 w-10 items-center justify-center rounded-lg",
-          accent
-        )}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
-        <p className="text-xl font-semibold tabular-nums text-foreground">{value}</p>
-      </div>
-    </div>
-  );
-}
-
-export function SessionsTable({
-  users,
-  currentUserId,
-}: {
-  users: SessionUser[];
-  currentUserId: string;
-}) {
+/**
+ * เซสชันผู้ใช้ (แบบ A): บอกจำนวนเซสชันที่ยังใช้ได้ของแต่ละบัญชี (เดิมเดาจากเวลาเข้าสู่ระบบล่าสุด) ปุ่มตัดอยู่ในแถว
+ * countsKnown=false (อ่าน auth.sessions ไม่ได้) → ไม่มีชิ้นกรองตามเซสชัน และปุ่มตัดกดได้ทุกบัญชี
+ */
+export function SessionsTable({ users, currentUserId, countsKnown }: { users: SessionUser[]; currentUserId: string; countsKnown: boolean }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("");
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(
-    null
-  );
+  const [, start] = useTransition();
   const { confirm, dialog } = useConfirm();
 
-  const stats = useMemo(() => {
-    const now = Date.now();
-    const total = users.length;
-    const active24h = users.filter(
-      (u) =>
-        u.lastSignInAt != null &&
-        now - new Date(u.lastSignInAt).getTime() <= DAY_MS
-    ).length;
-    const online = users.filter((u) => u.isOnline).length;
-    return { total, active24h, online };
-  }, [users]);
+  const live = users.filter((u) => (u.sessions ?? 0) > 0).length;
+  const q = query.trim().toLowerCase();
+  const rows = users.filter((u) =>
+    (filter === "live" ? (u.sessions ?? 0) > 0 : filter === "none" ? u.sessions === 0 : true)
+    && (!q || `${u.name} ${u.email}`.toLowerCase().includes(q)));
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => u.email.toLowerCase().includes(q));
-  }, [users, query]);
-
-  async function handleRevoke(user: SessionUser) {
-    if (user.id === currentUserId) return;
-    // ถามให้เสร็จก่อนค่อยเปิด transition (ถามข้างใน startTransition แล้วกล่องไม่ขึ้น — ดู use-confirm.tsx)
+  async function revoke(u: SessionUser) {
+    if (u.id === currentUserId) return;
+    // ถามให้เสร็จก่อนค่อยเปิด transition (ดู use-confirm.tsx)
     const ok = await confirm({
-      title: `ตัดเซสชันของ ${user.email}?`,
-      description: "ผู้ใช้คนนี้จะหลุดออกจากระบบทุกอุปกรณ์ และต้องเข้าสู่ระบบใหม่ งานที่กรอกค้างไว้และยังไม่ได้บันทึกจะหาย",
-      confirmLabel: "ตัดเซสชัน",
+      title: `ตัดเซสชันของ ${u.name}?`,
+      description: `${u.sessions ? `${u.name} มี ${u.sessions} เซสชันที่ยังใช้ได้ ` : ""}บัญชีนี้จะหลุดจากทุกอุปกรณ์และต้องเข้าสู่ระบบใหม่ งานที่กรอกค้างและยังไม่ได้บันทึกจะหาย`,
+      confirmLabel: u.sessions ? `ตัด ${u.sessions} เซสชัน` : "ตัดเซสชัน",
       tone: "destructive",
     });
     if (!ok) return;
-    setPendingId(user.id);
-    setMessage(null);
-    startTransition(async () => {
-      const res = await revokeUserSession(user.id);
+    setPendingId(u.id);
+    start(async () => {
+      const res = await revokeUserSession(u.id);
       setPendingId(null);
       if (res.success) {
-        setMessage({
-          text: res.revoked ? `ตัดเซสชันของ ${user.email} แล้ว ${res.revoked} เซสชัน` : `${user.email} ไม่มีเซสชันค้างอยู่`,
-          ok: true,
-        });
-      } else {
-        setMessage({
-          text: res.error ?? "ไม่สามารถยกเลิกเซสชันได้",
-          ok: false,
-        });
-      }
+        toast.success(res.revoked ? `ตัด ${res.revoked} เซสชันของ ${u.name} แล้ว` : `${u.name} ไม่มีเซสชันค้างอยู่`);
+        router.refresh();
+      } else toast.error(res.error ?? "ตัดเซสชันไม่สำเร็จ");
     });
   }
 
+  const chips: [Filter, string, number][] = [["", "บัญชีทั้งหมด", users.length], ["live", "ยังมีเซสชันใช้ได้", live], ["none", "ไม่มีเซสชัน", users.length - live]];
+
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard
-          icon={<Users className="h-5 w-5 text-primary" />}
-          label="ผู้ใช้ทั้งหมด"
-          value={stats.total}
-          accent="bg-primary/10"
-        />
-        <StatCard
-          icon={<Activity className="h-5 w-5 text-violet" />}
-          label="ใช้งานใน 24 ชม."
-          value={stats.active24h}
-          accent="bg-violet/10"
-        />
-        <StatCard
-          icon={<Radio className="h-5 w-5 text-primary" />}
-          label="เข้าสู่ระบบใน 15 นาที"
-          value={stats.online}
-          accent="bg-primary/10"
-        />
-      </div>
-
-      {/* Search + message */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ค้นหาด้วยอีเมล..."
-            className="h-9 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
+    <DataPage className="nxac" title="เซสชันผู้ใช้" sub="บัญชีไหนยังเข้าระบบค้างอยู่ และตัดออกได้ทันที">
+      {countsKnown && (
+        <div className="nxdm-sum" role="group" aria-label="กรองบัญชี">
+          {chips.map(([k, label, n]) => (
+            <button key={k} type="button" className="nxdm-chip" aria-pressed={filter === k} onClick={() => setFilter(filter === k ? "" : k)}><b>{n}</b>{label}</button>
+          ))}
         </div>
-        {message && (
-          <p
-            className={cn(
-              "text-xs font-medium",
-              message.ok ? "text-primary" : "text-destructive"
-            )}
-          >
-            {message.text}
-          </p>
-        )}
+      )}
+      <div className="nxdm-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อหรืออีเมล" aria-label="ค้นหาบัญชี" />
+        </label>
+        <span className="nxdm-note">
+          เข้าสู่ระบบใน 24 ชม. {users.filter((u) => u.in24h).length} บัญชี · ไม่เคยเข้าสู่ระบบ {users.filter((u) => u.never).length} บัญชี
+        </span>
       </div>
 
-      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-      <div className="hidden overflow-hidden border border-border bg-card rounded-xl md:block">
-        <div className="overflow-x-auto">
-          {/* min-w กันคอลัมน์ถูกบีบจนคอลัมน์สถานะ/ปุ่มเพิกถอน (revoke) หายไปจากสายตาบนมือถือ */}
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-3 font-medium">ผู้ใช้</th>
-                <th className="px-4 py-3 font-medium">Provider</th>
-                <th className="px-4 py-3 font-medium">เข้าสู่ระบบล่าสุด</th>
-                <th className="px-4 py-3 font-medium">สถานะ</th>
-                <th className="px-4 py-3 font-medium text-right">การกระทำ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((u) => {
-                const isCurrent = u.id === currentUserId;
-                const isPending = pendingId === u.id;
-                return (
-                  <tr
-                    key={u.id}
-                    className="border-b border-border/60 last:border-0 hover:bg-muted/40"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">
-                          {u.email}
-                        </span>
-                        {isCurrent && (
-                          <Badge className="border-primary/30 bg-primary/10 text-primary">
-                            คุณ
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <ProviderCell provider={u.provider} />
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {timeAgo(u.lastSignInAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-2">
-                        <OnlineDot online={u.isOnline} />
-                        <span
-                          className={cn(
-                            "text-xs",
-                            u.isOnline
-                              ? "text-primary"
-                              : "text-muted-foreground"
-                          )}
-                        >
-                          {u.isOnline ? "เพิ่งเข้าสู่ระบบ" : "—"}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={isCurrent || isPending}
-                        onClick={() => handleRevoke(u)}
-                        title={
-                          isCurrent
-                            ? "ไม่สามารถ revoke ตัวเองได้"
-                            : "ยกเลิกทุกเซสชันของผู้ใช้นี้"
-                        }
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
-                          isCurrent
-                            ? "cursor-not-allowed border-border text-muted-foreground"
-                            : "border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20"
-                        )}
-                      >
-                        {isPending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <LogOut className="h-3.5 w-3.5" />
-                        )}
-                        Revoke
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-4 py-10 text-center text-muted-foreground"
-                  >
-                    ไม่พบผู้ใช้
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
-      <div className="space-y-2 md:hidden">
-        {filtered.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-muted-foreground">ไม่พบผู้ใช้</div>
-        ) : (
-          filtered.map((u) => {
-            const isCurrent = u.id === currentUserId;
-            const isPending = pendingId === u.id;
-            return (
-              <div key={u.id} className="space-y-2 rounded-xl border border-border bg-card p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-medium text-foreground">{u.email}</span>
-                      {isCurrent && <Badge className="border-primary/30 bg-primary/10 text-primary">คุณ</Badge>}
-                    </div>
-                    <div className="mt-1"><ProviderCell provider={u.provider} /></div>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5">
-                    <OnlineDot online={u.isOnline} />
-                    <span className={cn("text-xs", u.isOnline ? "text-primary" : "text-muted-foreground")}>
-                      {u.isOnline ? "เพิ่งเข้าสู่ระบบ" : "—"}
-                    </span>
-                  </span>
+      <section className="nx-card nx-still nxdm-card">
+        {rows.length === 0 ? (
+          <div className="nxdm-empty"><b>ไม่พบบัญชีที่ตรงกับตัวกรอง</b>ลองคำอื่น หรือกด “บัญชีทั้งหมด”</div>
+        ) : rows.map((u) => {
+          const me = u.id === currentUserId;
+          return (
+            <div key={u.id} className="nxdm-row">
+              <div className="nxac-who">
+                <span className="nxac-av" aria-hidden="true">{u.name.slice(0, 1).toUpperCase()}</span>
+                <div className="nxdm-main">
+                  <b>
+                    {u.name}
+                    {me && <Tag tone="info">คุณ</Tag>}
+                    {u.sessions != null && (u.sessions > 0 ? <Tag tone="ok">{u.sessions} เซสชันยังใช้ได้</Tag> : <Tag>ไม่มีเซสชัน</Tag>)}
+                  </b>
+                  <small title={u.lastExact || undefined}>{u.name !== u.email ? `${u.email} · ` : ""}เข้าด้วย {u.provider} · เข้าสู่ระบบล่าสุด {u.lastText}</small>
                 </div>
-                <p className="text-xs text-muted-foreground">เข้าสู่ระบบล่าสุด: {timeAgo(u.lastSignInAt)}</p>
-                <button
-                  type="button"
-                  disabled={isCurrent || isPending}
-                  onClick={() => handleRevoke(u)}
-                  title={isCurrent ? "ไม่สามารถ revoke ตัวเองได้" : "ยกเลิกทุกเซสชันของผู้ใช้นี้"}
-                  className={cn(
-                    "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
-                    isCurrent
-                      ? "cursor-not-allowed border-border text-muted-foreground"
-                      : "border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20"
-                  )}
-                >
-                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-                  Revoke
-                </button>
               </div>
-            );
-          })
-        )}
-      </div>
+              <div className="nxdm-acts">
+                {me ? (
+                  <span className="nxdm-note">ออกจากระบบของตัวเองจากเมนูโปรไฟล์</span>
+                ) : (
+                  <button type="button" className="nxr-btn dng" disabled={pendingId != null || u.sessions === 0} onClick={() => revoke(u)}>
+                    {pendingId === u.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <LogOut aria-hidden="true" />}ตัดเซสชัน
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <p className="nxdm-note">
+        {!countsKnown && <>อ่านจำนวนเซสชันจากฐานข้อมูลไม่ได้ จึงแสดงเฉพาะเวลาเข้าสู่ระบบล่าสุด · </>}
+        ตัดเซสชัน = บัญชีนั้นหลุดจากทุกอุปกรณ์และต้องเข้าสู่ระบบใหม่ · ไม่ได้ปิดบัญชี (ปิดบัญชีทำที่ ตั้งค่า › ผู้ใช้งาน) · ทุกครั้งที่ตัดถูกบันทึกในบันทึกการใช้งาน
+      </p>
       {dialog}
-    </div>
+    </DataPage>
   );
 }

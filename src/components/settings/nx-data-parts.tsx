@@ -12,9 +12,9 @@ import "./nx-settings-data.css";
  */
 
 /** โครงหน้า: หัวเรื่อง + ปุ่มของหน้า + ปุ่มกลับ — ต้องอยู่ใต้ .nasx ของ page.tsx */
-export function DataPage({ title, sub, actions, children }: { title: string; sub: string; actions?: ReactNode; children: ReactNode }) {
+export function DataPage({ title, sub, actions, children, className }: { title: string; sub: string; actions?: ReactNode; children: ReactNode; /** คลาสเพิ่มของกลุ่มหน้า เช่น nxac */ className?: string }) {
   return (
-    <div className="nxr nxrp nxdm">
+    <div className={`nxr nxrp nxdm${className ? ` ${className}` : ""}`}>
       <div className="nxr-wrap">
         <div className="nxrp-title">
           <div>
