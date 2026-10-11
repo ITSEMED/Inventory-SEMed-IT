@@ -2,310 +2,260 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { cn, todayISOInThailand, TH_TIME_ZONE } from "@/lib/utils";
+import { CalendarClock, ChevronRight, DatabaseBackup, Download, FileArchive, Loader2, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { runManualBackup, downloadBackup, removeBackup, fetchBackupList } from "@/lib/actions/backup";
+import { runManualBackup, downloadBackup, removeBackup, fetchBackupList, setNextRestoreDrillDue, runIntegrityCheckNow } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
-import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid, RefreshCw } from "lucide-react";
-
-function formatBytes(bytes: number | null): string {
-  if (bytes == null) return "-";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "-";
-  return new Date(iso).toLocaleString("th-TH", {
-    year: "numeric", month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE,
-  });
-}
+import type { IntegrityCheckResult } from "@/lib/backup-integrity";
+import { TH_TIME_ZONE, daysUntil, formatDate, formatDateTime, todayISOInThailand } from "@/lib/utils";
+import { DataPage, Tag, formatBytes } from "@/components/settings/nx-data-parts";
 
 interface Props {
   initialBackups: BackupFile[];
   categoryBreakdown: CategoryBreakdownRow[];
+  drillDue: string | null;
+  drillResult: IntegrityCheckResult | null;
+  /** เวลาของ server ตอนเรนเดอร์ — ใช้นับวันถึงกำหนดซ้อมกู้คืน ให้ HTML ฝั่ง server กับเบราว์เซอร์ตรงกัน */
+  nowMs: number;
 }
 
-export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
+/** ชื่อไฟล์ที่กดสำรองเองลงท้าย -manual (ดู MANUAL_SUFFIX ใน src/lib/backup.ts) */
+const isManual = (name: string) => name.includes("-manual");
+const dayLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: TH_TIME_ZONE }) : "-");
+const timeLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE }) : "-");
+
+/**
+ * สำรองข้อมูล (แบบ B "เส้นเวลา"): ขึ้นต้นด้วยคำตอบว่าถ้าข้อมูลเสียตอนนี้กู้กลับได้ถึงเมื่อไร
+ * แล้วเส้นเวลาไฟล์สำรอง จุดละไฟล์ (เก่า → ใหม่) กดจุดเพื่อดาวน์โหลดหรือลบไฟล์นั้น
+ * ถัดลงมาคือสามอย่างที่บอกว่ากู้ได้จริง: ผลตรวจไฟล์ · กำหนดซ้อมกู้คืน · ชุดเต็มสำหรับเก็บนอกระบบ
+ */
+export function BackupManager({ initialBackups, categoryBreakdown, drillDue, drillResult, nowMs }: Props) {
   const { confirm, dialog } = useConfirm();
   const [backups, setBackups] = useState(initialBackups);
-  const [isPending, startTransition] = useTransition();
-  const [busyName, setBusyName] = useState<string | null>(null);
-  const [zipLoading, setZipLoading] = useState(false);
-  const [isRefreshing, startRefresh] = useTransition();
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const totalAssets = categoryBreakdown.reduce((sum, c) => sum + c.count, 0);
+  const [selName, setSelName] = useState<string | null>(initialBackups[0]?.name ?? null);
+  const [pending, start] = useTransition();
+  const [busy, setBusy] = useState<"backup" | "download" | "delete" | "refresh" | "check" | "drill" | "zip" | null>(null);
+  const [check, setCheck] = useState(drillResult);
+  const [due, setDue] = useState(drillDue ?? "");
+  const [dueDraft, setDueDraft] = useState(drillDue ?? "");
+  const [editingDue, setEditingDue] = useState(false);
 
-  function handleRefreshList() {
-    startRefresh(async () => {
-      try {
-        const fresh = await fetchBackupList();
-        setBackups(fresh);
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "รีเฟรชรายการล้มเหลว");
-      }
+  const sel = backups.find((b) => b.name === selName) ?? backups[0] ?? null;
+  const latest = backups[0] ?? null;
+  const oldest = backups[backups.length - 1] ?? null;
+  const totalAssets = categoryBreakdown.reduce((n, c) => n + c.count, 0);
+  const anomalies = check ? check.missingTables.length + check.truncatedTables.length + check.countDrift.length + check.fkViolations.length : 0;
+
+  const daysLeft = due ? daysUntil(due, new Date(nowMs)) : null;
+  const dueTone = daysLeft == null ? "warn" : daysLeft < 0 ? "bad" : daysLeft <= 14 ? "warn" : "ok";
+  const dueText = daysLeft == null ? "ยังไม่ได้ตั้งกำหนด"
+    : daysLeft < 0 ? `เลยกำหนดมาแล้ว ${Math.abs(daysLeft)} วัน · ${formatDate(due)}`
+    : daysLeft === 0 ? `ถึงกำหนดวันนี้ · ${formatDate(due)}`
+    : `อีก ${daysLeft} วัน · ${formatDate(due)}`;
+
+  const run = (what: NonNullable<typeof busy>, fn: () => Promise<void>) => {
+    setBusy(what);
+    start(async () => { try { await fn(); } catch (e) { toast.error(e instanceof Error ? e.message : "ทำรายการไม่สำเร็จ"); } finally { setBusy(null); } });
+  };
+  const spin = (what: NonNullable<typeof busy>, icon: React.ReactNode) => (busy === what ? <Loader2 className="animate-spin" aria-hidden="true" /> : icon);
+
+  const backupNow = () => run("backup", async () => {
+    const res = await runManualBackup();
+    if (!res.success) { toast.error(res.error ?? "สำรองข้อมูลล้มเหลว"); return; }
+    const fresh = await fetchBackupList();
+    setBackups(fresh);
+    setSelName(fresh[0]?.name ?? null);
+    toast.success("สำรองข้อมูลสำเร็จ");
+  });
+
+  const refresh = () => run("refresh", async () => { setBackups(await fetchBackupList()); toast.success("โหลดรายการไฟล์ใหม่แล้ว"); });
+
+  const download = (name: string) => run("download", async () => {
+    const { url } = await downloadBackup(name);
+    if (!url) { toast.error("สร้างลิงก์ดาวน์โหลดไม่ได้"); return; }
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+  });
+
+  async function removeFile(b: BackupFile) {
+    const next = backups.find((x) => x.name !== b.name);
+    const ok = await confirm({
+      title: `ลบไฟล์สำรองของ ${formatDateTime(b.createdAt)}?`,
+      description: `ไฟล์จะถูกลบถาวรจากที่เก็บไฟล์ กู้คืนไม่ได้${b.name === latest?.name ? ` และเป็นไฟล์ล่าสุด ลบแล้วจุดกู้คืนล่าสุดจะถอยไปเป็น ${next ? formatDateTime(next.createdAt) : "ไม่มีเลย"}` : ""}`,
+      confirmLabel: "ลบไฟล์สำรอง",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    run("delete", async () => {
+      const res = await removeBackup(b.name);
+      if (!res.success) { toast.error(res.error ?? "ลบไฟล์ล้มเหลว"); return; }
+      const rest = backups.filter((x) => x.name !== b.name);
+      setBackups(rest);
+      setSelName(rest[0]?.name ?? null);
+      toast.success("ลบไฟล์สำรองแล้ว");
     });
   }
 
-  async function handleFullZipDownload() {
-    setZipLoading(true);
-    setMessage(null);
+  const checkNow = () => run("check", async () => {
+    const res = await runIntegrityCheckNow();
+    if (!res.success || !res.result) { toast.error(res.error ?? "ตรวจสอบล้มเหลว"); return; }
+    setCheck(res.result);
+    if (res.result.ok) toast.success("ตรวจแล้ว ผ่าน ไฟล์สำรองสมบูรณ์");
+    else toast.error("ตรวจแล้ว ไม่ผ่าน ดูรายละเอียดในแถวผลตรวจ");
+  });
+
+  const saveDue = () => run("drill", async () => {
+    const res = await setNextRestoreDrillDue(dueDraft);
+    if (!res.success) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+    setDue(dueDraft);
+    setEditingDue(false);
+    toast.success(dueDraft ? "บันทึกกำหนดซ้อมกู้คืนแล้ว" : "ยกเลิกกำหนดซ้อมกู้คืนแล้ว");
+  });
+
+  async function downloadZip() {
+    setBusy("zip");
     try {
       const res = await fetch("/api/backup/full-zip");
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? "ดาวน์โหลด Full Backup ล้มเหลว");
+        throw new Error(body.error ?? "ดาวน์โหลดชุดเต็มล้มเหลว");
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `full-backup-${todayISOInThailand()}.zip`;
-      a.click();
+      a.href = url; a.download = `full-backup-${todayISOInThailand()}.zip`; a.click();
       URL.revokeObjectURL(url);
-      setMessage({ type: "success", text: "ดาวน์โหลด Full Backup (ZIP) สำเร็จ" });
+      toast.success("ดาวน์โหลดชุดเต็มสำเร็จ");
     } catch (e) {
-      setMessage({ type: "error", text: e instanceof Error ? e.message : "ดาวน์โหลดล้มเหลว" });
+      toast.error(e instanceof Error ? e.message : "ดาวน์โหลดล้มเหลว");
     } finally {
-      setZipLoading(false);
+      setBusy(null);
     }
   }
 
-  function handleBackupNow() {
-    setMessage(null);
-    startTransition(async () => {
-      const res = await runManualBackup();
-      if (res.success) {
-        setMessage({ type: "success", text: "สำรองข้อมูลสำเร็จ" });
-        try {
-          const fresh = await fetchBackupList();
-          setBackups(fresh);
-        } catch {
-          // Optimistically prepend if the re-fetch itself fails
-          setBackups((prev) => [
-            { name: "กำลังอัปเดตรายการ...", size: null, createdAt: new Date().toISOString() },
-            ...prev,
-          ]);
-        }
-      } else {
-        setMessage({ type: "error", text: res.error ?? "สำรองข้อมูลล้มเหลว" });
-      }
-    });
-  }
-
-  function handleDownload(name: string) {
-    setBusyName(name);
-    startTransition(async () => {
-      const { url } = await downloadBackup(name);
-      if (url) {
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = name;
-        a.click();
-      } else {
-        setMessage({ type: "error", text: "ไม่สามารถสร้างลิงก์ดาวน์โหลดได้" });
-      }
-      setBusyName(null);
-    });
-  }
-
-  async function handleDelete(name: string) {
-    const ok = await confirm({
-      title: `ลบไฟล์สำรอง "${name}"?`,
-      description: "ไฟล์จะถูกลบถาวรจาก Supabase Storage กู้คืนไม่ได้ — ถ้าเป็นไฟล์สำรองล่าสุด ระบบจะไม่มีจุดกู้คืนของวันนี้",
-      confirmLabel: "ลบถาวร",
-      tone: "destructive",
-    });
-    if (!ok) return;
-    setBusyName(name);
-    startTransition(async () => {
-      const res = await removeBackup(name);
-      if (res.success) {
-        setBackups((prev) => prev.filter((b) => b.name !== name));
-      } else {
-        setMessage({ type: "error", text: res.error ?? "ลบไฟล์ล้มเหลว" });
-      }
-      setBusyName(null);
-    });
-  }
-
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4.5 w-4.5 text-primary" /> สถานะการสำรองข้อมูล
-            </CardTitle>
-            <CardDescription>
-              ระบบสำรองข้อมูลอัตโนมัติทุกวันเวลา 18:00 น. (ผ่าน Vercel Cron) เก็บย้อนหลัง 7 วัน
-              (ไฟล์ที่กดสำรองเองเก็บ 2 วัน และไม่ไปเบียดของอัตโนมัติ)
-              — ข้อมูลถูกเก็บแยกใน Supabase Storage bucket &quot;db-backups&quot; แยกจากฐานข้อมูลหลัก
-            </CardDescription>
+    <DataPage
+      title="สำรองข้อมูล"
+      sub="สำรองอัตโนมัติทุกวัน 18:00 น. เก็บย้อนหลัง 7 วัน"
+      actions={<button type="button" className="nxr-btn pri" disabled={pending} onClick={backupNow}>{spin("backup", <DatabaseBackup aria-hidden="true" />)}{busy === "backup" ? "กำลังสำรอง…" : "สำรองข้อมูลตอนนี้"}</button>}
+    >
+      <section className="nx-card nx-still nxdm-hero">
+        <h2>
+          {latest ? `ถ้าข้อมูลเสียตอนนี้ กู้กลับได้ถึง ${dayLabel(latest.createdAt)} เวลา ${timeLabel(latest.createdAt)} น.` : "ยังไม่มีไฟล์สำรอง"}
+          <small>
+            {latest
+              ? `${backups.length} จุดกู้คืน ย้อนไปถึง ${dayLabel(oldest?.createdAt ?? null)} · กดจุดเพื่อดาวน์โหลดหรือลบไฟล์นั้น`
+              : "กด “สำรองข้อมูลตอนนี้” เพื่อสร้างไฟล์แรก"}
+          </small>
+        </h2>
+
+        {backups.length > 0 && (
+          // เรียงเก่า → ใหม่ ซ้ายไปขวาแบบเส้นเวลา (รายการจาก server เรียงใหม่สุดก่อน)
+          <div className="nxdm-line" role="group" aria-label="ไฟล์สำรอง เรียงจากเก่าไปใหม่">
+            {backups.slice().reverse().map((b) => (
+              <button key={b.name} type="button" className="nxdm-dayb" aria-pressed={sel?.name === b.name} onClick={() => setSelName(b.name)}
+                aria-label={`ไฟล์สำรองของ ${dayLabel(b.createdAt)} เวลา ${timeLabel(b.createdAt)} ขนาด ${formatBytes(b.size)}${isManual(b.name) ? " กดสำรองเอง" : ""}`}>
+                <i className={isManual(b.name) ? "m" : undefined} />
+                <b>{dayLabel(b.createdAt)}</b>
+                <small>{timeLabel(b.createdAt)}{isManual(b.name) ? " · กดเอง" : ""}</small>
+              </button>
+            ))}
           </div>
-          <button
-            onClick={handleBackupNow}
-            disabled={isPending}
-            className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-all hover:bg-primary/15 disabled:opacity-50"
-          >
-            {isPending && !busyName ? <Loader2 className="h-4 w-4 animate-spin" /> : <DatabaseBackup className="h-4 w-4" />}
-            สำรองข้อมูลตอนนี้
-          </button>
-        </CardHeader>
-        {message && (
-          <CardContent className="pt-0">
-            <div className={cn(
-              "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
-              message.type === "success"
-                ? "border-primary/25 bg-primary/10 text-primary"
-                : "border-destructive/25 bg-destructive/10 text-destructive"
-            )}>
-              {message.type === "success" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
-              {message.text}
-            </div>
-          </CardContent>
         )}
-      </Card>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <LayoutGrid className="h-4 w-4 text-primary" /> สรุปทรัพย์สินแยกตามประเภท ({totalAssets} รายการ)
-            </CardTitle>
-            <CardDescription>ใช้ตรวจสอบว่าข้อมูลใน backup ครบถ้วนตามจำนวนอุปกรณ์จริง</CardDescription>
+        {sel && (
+          <div className="nxdm-row" style={{ borderTop: "1px solid var(--nx-line)", paddingBottom: 0 }}>
+            <div className="nxdm-main">
+              <b>
+                {formatDateTime(sel.createdAt)}
+                {isManual(sel.name) ? <Tag tone="info">กดสำรองเอง · เก็บ 2 วัน</Tag> : sel.name === latest?.name ? <Tag tone="ok">ล่าสุด</Tag> : null}
+              </b>
+              <small><code>{sel.name}</code> · {formatBytes(sel.size)}</small>
+            </div>
+            <div className="nxdm-acts">
+              <button type="button" className="nxr-btn" disabled={pending} onClick={() => download(sel.name)}>{spin("download", <Download aria-hidden="true" />)}ดาวน์โหลด</button>
+              <button type="button" className="nxr-btn dng" disabled={pending} onClick={() => removeFile(sel)}>{spin("delete", <Trash2 aria-hidden="true" />)}ลบไฟล์นี้</button>
+            </div>
           </div>
-          <button
-            onClick={handleFullZipDownload}
-            disabled={zipLoading}
-            className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-sm font-medium transition-all hover:bg-muted/70 disabled:opacity-50"
-          >
-            {zipLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileArchive className="h-4 w-4" />}
-            Full Backup (ZIP + รูปภาพ)
-          </button>
-        </CardHeader>
-        <CardContent>
-          {categoryBreakdown.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">ยังไม่มีข้อมูลทรัพย์สินในระบบ</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {categoryBreakdown.map((c) => (
-                <div key={c.categoryCode} className="rounded-lg border border-border bg-muted/20 p-3">
-                  <p className="text-lg font-bold tabular-nums text-foreground">{c.count}</p>
-                  <p className="truncate text-xs text-muted-foreground" title={c.categoryName}>{c.categoryName}</p>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Full Backup รวมไฟล์ data.json (ข้อมูลทุกตาราง) และ images-manifest.json (ลิงก์รูปภาพ asset ที่ signed ไว้ 1 ชั่วโมง)
-          </p>
-        </CardContent>
-      </Card>
+        )}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold">ประวัติไฟล์สำรอง ({backups.length})</CardTitle>
-          <button
-            onClick={handleRefreshList}
-            disabled={isRefreshing}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 disabled:opacity-50"
-          >
-            <RefreshCw className={cn("h-3 w-3", isRefreshing && "animate-spin")} />
-            รีเฟรชรายการ
-          </button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {backups.length === 0 ? (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              ยังไม่มีไฟล์สำรอง — กด &quot;สำรองข้อมูลตอนนี้&quot; เพื่อสร้างไฟล์แรก
-            </p>
-          ) : (
-            <>
-            {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); เดิมไม่มี overflow-x-auto เลย
-                ปุ่ม "ดาวน์โหลด"/"ลบ" มีข้อความยาว บีบลงจอแคบล้นได้ */}
-            <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[560px] text-xs">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-6 py-2.5">ชื่อไฟล์</th>
-                  <th className="px-6 py-2.5">ขนาด</th>
-                  <th className="px-6 py-2.5">วันที่สร้าง</th>
-                  <th className="px-6 py-2.5 text-right">การกระทำ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {backups.map((b) => (
-                  <tr key={b.name} className="hover:bg-muted/20">
-                    <td className="px-6 py-3 font-mono text-foreground">{b.name}</td>
-                    <td className="px-6 py-3 text-muted-foreground">{formatBytes(b.size)}</td>
-                    <td className="px-6 py-3 text-muted-foreground">{formatDateTime(b.createdAt)}</td>
-                    <td className="px-6 py-3">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => handleDownload(b.name)}
-                          disabled={isPending && busyName === b.name}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
-                        >
-                          {busyName === b.name && isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-                          ดาวน์โหลด
-                        </button>
-                        <button
-                          onClick={() => handleDelete(b.name)}
-                          disabled={isPending && busyName === b.name}
-                          className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          ลบ
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
+        <div className="nxdm-acts" style={{ justifyContent: "space-between" }}>
+          <p className="nxdm-note"><Tag tone="ok">สำรองอัตโนมัติ</Tag> &nbsp; <Tag tone="info">กดสำรองเอง</Tag></p>
+          <button type="button" className="nxr-btn" disabled={pending} onClick={refresh}>{spin("refresh", <RefreshCw aria-hidden="true" />)}โหลดรายการใหม่</button>
+        </div>
+      </section>
 
-            {/* การ์ด (<sm) */}
-            <div className="space-y-2 p-3 sm:hidden">
-              {backups.map((b) => (
-                <div key={b.name} className="space-y-2 rounded-xl border border-border p-3">
-                  <p className="break-all font-mono text-xs text-foreground">{b.name}</p>
-                  <p className="text-2xs text-muted-foreground">{formatBytes(b.size)} · {formatDateTime(b.createdAt)}</p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleDownload(b.name)}
-                      disabled={isPending && busyName === b.name}
-                      className="tap-target flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
-                    >
-                      {busyName === b.name && isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-                      ดาวน์โหลด
-                    </button>
-                    <button
-                      onClick={() => handleDelete(b.name)}
-                      disabled={isPending && busyName === b.name}
-                      className="tap-target flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      ลบ
-                    </button>
-                  </div>
-                </div>
-              ))}
+      <div className="nxdm-sec">
+        <h2><span>ความมั่นใจว่ากู้ได้จริง</span></h2>
+        <section className="nx-card nx-still nxdm-card">
+          <div className="nxdm-row">
+            <div className="nxdm-main">
+              <b>ตรวจไฟล์สำรองล่าสุด{check ? <Tag tone={check.ok ? "ok" : "bad"}>{check.ok ? "ผ่าน" : "ไม่ผ่าน"}</Tag> : <Tag tone="warn">ยังไม่เคยตรวจ</Tag>}</b>
+              <small>
+                {check
+                  ? `${check.ok ? "ครบทุกตาราง จำนวนแถวตรงกับฐานข้อมูล ไม่มีการอ้างอิงขาด" : check.error ?? `พบความผิดปกติ ${anomalies} จุด`} · ไฟล์ ${check.backupFile ?? "-"} · ตรวจเมื่อ ${formatDateTime(check.checkedAt)}`
+                  : "ตรวจว่าไฟล์อ่านได้ครบทุกตาราง จำนวนแถวใกล้เคียงฐานข้อมูลจริง และการอ้างอิงไม่ขาด"}
+                {" · ตรวจอัตโนมัติทุกวันพุธ"}
+              </small>
+              {check && anomalies > 0 && (
+                <ul className="nxdm-diff">
+                  {check.missingTables.length > 0 && <li><b>ตารางหายไปจากไฟล์สำรอง</b> {check.missingTables.join(", ")}</li>}
+                  {check.truncatedTables.length > 0 && <li><b>จำนวนแถวไม่ตรงกับที่ประกาศไว้ (ไฟล์อาจถูกตัดตอน)</b> {check.truncatedTables.join(", ")}</li>}
+                  {check.countDrift.map((d) => <li key={d.table}><b>{d.table}</b> ฐานข้อมูลจริง {d.live} แถว / ไฟล์สำรอง {d.backup} แถว (ต่าง {d.pct}%)</li>)}
+                  {check.fkViolations.map((v) => <li key={v.relation}><b>{v.relation}</b> อ้างอิงขาด {v.count} รายการ (ตัวอย่าง: {v.sample.join(", ")})</li>)}
+                </ul>
+              )}
             </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+            <div className="nxdm-acts">
+              <button type="button" className="nxr-btn" disabled={pending} onClick={checkNow}>{spin("check", <ScanSearch aria-hidden="true" />)}{busy === "check" ? "กำลังตรวจ…" : "ตรวจตอนนี้"}</button>
+            </div>
+          </div>
 
-      <p className="text-xs text-muted-foreground">
-        หมายเหตุ: ไฟล์สำรองเป็น JSON ที่มีข้อมูลทุกตารางในระบบ ใช้สำหรับกู้คืนข้อมูลกรณีฉุกเฉินเท่านั้น
-        ควรดาวน์โหลดเก็บไว้นอกระบบ (เช่น Google Drive ของบริษัท) เป็นระยะเพื่อความปลอดภัยสูงสุด
+          <div className="nxdm-row">
+            <div className="nxdm-main">
+              <b>ซ้อมกู้คืนครั้งถัดไป<Tag tone={dueTone}>{dueText}</Tag></b>
+              <small>การตรวจไฟล์ไม่ได้ยืนยันว่ากู้ได้จริง ต้องมีคนรันสคริปต์กู้คืนเองไตรมาสละครั้ง</small>
+            </div>
+            <div className="nxdm-acts">
+              {editingDue ? (
+                <>
+                  <input className="nxdm-in" type="date" value={dueDraft} onChange={(e) => setDueDraft(e.target.value)} aria-label="วันที่ซ้อมกู้คืนครั้งถัดไป (เว้นว่าง = ยกเลิกกำหนด)" style={{ width: "auto" }} />
+                  <button type="button" className="nxr-btn" disabled={pending} onClick={saveDue}>{spin("drill", null)}บันทึกกำหนด</button>
+                  <button type="button" className="nxr-btn" disabled={pending} onClick={() => { setEditingDue(false); setDueDraft(due); }}>ยกเลิก</button>
+                </>
+              ) : (
+                <button type="button" className="nxr-btn" onClick={() => setEditingDue(true)}><CalendarClock aria-hidden="true" />{due ? "เปลี่ยนกำหนด" : "ตั้งกำหนด"}</button>
+              )}
+            </div>
+          </div>
+
+          <div className="nxdm-row">
+            <div className="nxdm-main">
+              <b>ชุดเต็มสำหรับเก็บนอกระบบ (ZIP)</b>
+              <small>ข้อมูลทุกตาราง (data.json) และรายการรูปอุปกรณ์ (images-manifest.json ลิงก์ใช้ได้ 1 ชั่วโมง) · ควรเก็บสำเนาไว้นอกระบบเป็นระยะ เช่น Google Drive ของบริษัท</small>
+            </div>
+            <div className="nxdm-acts">
+              <button type="button" className="nxr-btn" disabled={busy === "zip"} onClick={downloadZip}>{spin("zip", <FileArchive aria-hidden="true" />)}ดาวน์โหลดชุดเต็ม</button>
+            </div>
+          </div>
+
+          <details>
+            <summary>จำนวนอุปกรณ์ที่ควรอยู่ในไฟล์สำรอง · {totalAssets.toLocaleString("th-TH")} รายการ<ChevronRight aria-hidden="true" /></summary>
+            {categoryBreakdown.length === 0 ? (
+              <p className="nxdm-note" style={{ paddingBottom: 16 }}>ยังไม่มีข้อมูลอุปกรณ์ในระบบ</p>
+            ) : (
+              <div className="nxdm-assets">
+                {categoryBreakdown.map((c) => <span key={c.categoryCode}>{c.categoryName}<b>{c.count.toLocaleString("th-TH")}</b></span>)}
+              </div>
+            )}
+          </details>
+        </section>
+      </div>
+
+      <p className="nxdm-note">
+        ไฟล์สำรองเป็น JSON ของข้อมูลทุกตาราง เก็บแยกจากฐานข้อมูลหลักในที่เก็บไฟล์ <code>db-backups</code> ใช้กู้คืนกรณีฉุกเฉินเท่านั้น
+        · ไฟล์ที่กดสำรองเองเก็บ 2 วัน และไม่เบียดไฟล์อัตโนมัติ
       </p>
       {dialog}
-    </div>
+    </DataPage>
   );
 }

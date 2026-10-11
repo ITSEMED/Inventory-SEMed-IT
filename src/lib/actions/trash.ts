@@ -445,3 +445,33 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };
   }
 }
+
+const BULK_LIMIT = 100;
+
+/** ทำทีละรายการด้วย action เดิม (ตรวจสิทธิ์ + audit ต่อรายการเหมือนกดทีละแถว) — รายการที่ล้มไม่ทำให้รายการอื่นหยุด */
+async function runBulk(
+  items: { kind: TrashKind; id: number }[],
+  one: (kind: TrashKind, id: number) => Promise<ActionResult>,
+): Promise<{ ok: boolean; done: number; failed: number; error?: string }> {
+  if (!Array.isArray(items) || items.length === 0) return { ok: false, done: 0, failed: 0, error: "ยังไม่ได้เลือกรายการ" };
+  if (items.length > BULK_LIMIT) return { ok: false, done: 0, failed: 0, error: `เลือกได้ครั้งละไม่เกิน ${BULK_LIMIT} รายการ` };
+  let done = 0, failed = 0, error: string | undefined;
+  for (const it of items) {
+    const r = await one(it.kind, Number(it.id));
+    if (r.ok) done++;
+    else { failed++; error ??= r.error; }
+  }
+  return { ok: failed === 0, done, failed, error };
+}
+
+/** กู้คืนหลายรายการที่ติ๊กเลือกในถังขยะ */
+export async function restoreItems(items: { kind: TrashKind; id: number }[]) {
+  await requireCap("masterdata:update");
+  return runBulk(items, restoreItem);
+}
+
+/** ลบถาวรหลายรายการที่ติ๊กเลือกในถังขยะ (ผู้ดูแลระบบเท่านั้น) */
+export async function purgeItems(items: { kind: TrashKind; id: number }[]) {
+  await requireAdmin();
+  return runBulk(items, purgeItem);
+}

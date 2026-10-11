@@ -1,144 +1,197 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { ChevronRight, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound, Palette, Lightbulb, GanttChartSquare, Receipt, Table2, ClipboardCheck, FileSignature, SearchCheck, Scale } from "lucide-react";
-import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { restoreItem, restoreItems, purgeItems, type TrashKind } from "@/lib/actions/trash";
+import { daysUntil, formatDateTime } from "@/lib/utils";
+import { DataPage } from "./nx-data-parts";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
 export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[]; ideas: TrashItem[]; budgetProjects: TrashItem[]; expenses: TrashItem[]; budgetLines: TrashItem[]; pmBatches: TrashItem[]; pmSchedules: TrashItem[]; contracts: TrashItem[]; rcaCases: TrashItem[]; priceComparisons: TrashItem[] };
 
-const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
-  { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
-  { kind: "department", title: "แผนก", icon: Building2, key: "departments" },
-  { kind: "software", title: "ซอฟต์แวร์", icon: AppWindow, key: "software" },
-  { kind: "request", title: "คำร้องแจ้งปัญหา", icon: Inbox, key: "requests" },
-  { kind: "procurement", title: "คำขอเบิกอุปกรณ์", icon: ShoppingCart, key: "procurements" },
-  { kind: "asset", title: "อุปกรณ์ (คีย์ผิด/ซ้ำ)", icon: Package, key: "assets" },
-  { kind: "access_request", title: "คำขอสิทธิ์ใช้งานระบบ", icon: KeyRound, key: "accessRequests" },
-  { kind: "design_request", title: "งานสั่งทำกราฟิก", icon: Palette, key: "designRequests" },
-  { kind: "rca_case", title: "เรื่อง RCA/CAPA", icon: SearchCheck, key: "rcaCases" },
-  { kind: "price_comparison", title: "ใบเปรียบเทียบราคา", icon: Scale, key: "priceComparisons" },
-  { kind: "idea", title: "ไอเดียปรับปรุงพัฒนาระบบ", icon: Lightbulb, key: "ideas" },
-  { kind: "budget_project", title: "โครงการงบประมาณ", icon: GanttChartSquare, key: "budgetProjects" },
-  { kind: "expense", title: "ค่าใช้จ่าย (งบประมาณ)", icon: Receipt, key: "expenses" },
-  { kind: "budget_line", title: "รายการแผนงบ", icon: Table2, key: "budgetLines" },
-  { kind: "pm_batch", title: "รอบ PM", icon: ClipboardCheck, key: "pmBatches" },
-  { kind: "pm_schedule", title: "แผน PM รายเครื่อง", icon: ClipboardCheck, key: "pmSchedules" },
-  { kind: "contract", title: "สัญญาบริการ", icon: FileSignature, key: "contracts" },
+const SECTIONS: { kind: TrashKind; title: string; key: keyof TrashData }[] = [
+  { kind: "employee", title: "พนักงาน", key: "employees" },
+  { kind: "department", title: "แผนก", key: "departments" },
+  { kind: "software", title: "ซอฟต์แวร์", key: "software" },
+  { kind: "request", title: "คำร้องแจ้งปัญหา", key: "requests" },
+  { kind: "procurement", title: "คำขอเบิกอุปกรณ์", key: "procurements" },
+  { kind: "asset", title: "อุปกรณ์ (คีย์ผิด/ซ้ำ)", key: "assets" },
+  { kind: "access_request", title: "คำขอสิทธิ์ใช้งานระบบ", key: "accessRequests" },
+  { kind: "design_request", title: "งานสั่งทำกราฟิก", key: "designRequests" },
+  { kind: "rca_case", title: "เรื่อง RCA/CAPA", key: "rcaCases" },
+  { kind: "price_comparison", title: "ใบเปรียบเทียบราคา", key: "priceComparisons" },
+  { kind: "idea", title: "ไอเดียปรับปรุงพัฒนาระบบ", key: "ideas" },
+  { kind: "budget_project", title: "โครงการงบประมาณ", key: "budgetProjects" },
+  { kind: "expense", title: "ค่าใช้จ่าย (งบประมาณ)", key: "expenses" },
+  { kind: "budget_line", title: "รายการแผนงบ", key: "budgetLines" },
+  { kind: "pm_batch", title: "รอบ PM", key: "pmBatches" },
+  { kind: "pm_schedule", title: "แผน PM รายเครื่อง", key: "pmSchedules" },
+  { kind: "contract", title: "สัญญาบริการ", key: "contracts" },
 ];
-const SECTION_BY_KIND = new Map(SECTIONS.map((s) => [s.kind, s]));
 
-type TrashRow = TrashItem & { kind: TrashKind };
+const STEP = 8;
+type Row = TrashItem & { kind: TrashKind; key: string; days: number };
 
-function fmt(iso: string) {
-  return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
-}
+/** "ลบเมื่อ N วันก่อน" — นับตามปฏิทินไทยจากเวลาที่ server ส่งมา (ไม่ใช้นาฬิกาเบราว์เซอร์ตอน render แรก กัน hydration ไม่ตรง) */
+const agoText = (days: number) => (days <= 0 ? "ลบวันนี้" : days === 1 ? "ลบเมื่อวาน" : `ลบเมื่อ ${days} วันก่อน`);
 
-export function TrashView({ data, isAdmin }: { data: TrashData; isAdmin: boolean }) {
+/**
+ * ถังขยะ (แบบ B "กองตามประเภท"): กองพับ/กางได้ เรียงกองที่มีของมากสุดก่อน แถวในกองเรียงลบล่าสุดก่อน
+ * ติ๊กเลือกหลายรายการแล้วกู้คืนหรือลบถาวรทีเดียวจากแถบเกาะขอบล่าง · ค้นหาข้ามทุกกอง (ตอนค้นหา กองที่มีผลกางเอง)
+ */
+export function TrashView({ data, isAdmin, nowMs }: { data: TrashData; isAdmin: boolean; nowMs: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [openKinds, setOpenKinds] = useState<Set<TrashKind>>(new Set());
+  const [limit, setLimit] = useState<Partial<Record<TrashKind, number>>>({});
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const { confirm, dialog } = useConfirm();
 
-  // เดิม 7 หมวดเรียงเป็นการ์ดแยกกันตามลำดับคงที่ในโค้ด ยิ่งมีของหลายหมวดยิ่งเลื่อนอ่านยาว และของที่
-  // เพิ่งลบจะจมอยู่ท้ายๆ ถ้าหมวดนั้นอยู่ล่างสุด — รวมเป็นตารางเดียวด้วย <DataTable> (DESIGN.md ข้อ 1)
-  // ได้ค้นหา + กรองตามประเภท + แบ่งหน้าให้ฟรี ไม่ต้องเลื่อนอ่านทั้งหน้าอีกต่อไป
-  // เรียงลบล่าสุดก่อนเป็นค่าเริ่มต้น (กดหัวคอลัมน์ "ลบเมื่อ" สลับได้)
-  const rows: TrashRow[] = useMemo(() => {
-    const all: TrashRow[] = [];
-    for (const s of SECTIONS) for (const it of data[s.key]) all.push({ ...it, kind: s.kind });
-    return all.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  }, [data]);
+  const groups = useMemo(() => {
+    const now = new Date(nowMs);
+    return SECTIONS.map((s) => ({
+      ...s,
+      rows: data[s.key]
+        .map((it): Row => ({ ...it, kind: s.kind, key: `${s.kind}:${it.id}`, days: -(daysUntil(it.deletedAt, now) ?? 0) }))
+        .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)),
+    })).filter((g) => g.rows.length > 0).sort((a, b) => b.rows.length - a.rows.length);
+  }, [data, nowMs]);
+  const total = groups.reduce((n, g) => n + g.rows.length, 0);
 
-  const run = useCallback((fn: () => Promise<{ ok: boolean; error?: string }>, key: string, okMsg: string) => {
-    setBusy(key);
+  const q = query.trim().toLowerCase();
+  const shown = groups
+    .map((g) => ({ ...g, rows: q ? g.rows.filter((r) => `${r.label} ${r.sub} ${g.title}`.toLowerCase().includes(q)) : g.rows }))
+    .filter((g) => g.rows.length > 0);
+  const shownTotal = shown.reduce((n, g) => n + g.rows.length, 0);
+
+  // รายการที่ติ๊กไว้ซึ่งยังอยู่ในถังขยะ (หลังกู้คืน/ลบแล้ว refresh ของที่หายไปต้องไม่ถูกนับ)
+  const pickedRows = useMemo(() => groups.flatMap((g) => g.rows).filter((r) => picked.has(r.key)), [groups, picked]);
+
+  const toggleGroup = (k: TrashKind) => setOpenKinds((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const togglePick = (key: string) => setPicked((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+
+  function restoreOne(r: Row) {
     start(async () => {
-      const r = await fn();
-      if (r.ok) { toast.success(okMsg); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
-      setBusy(null);
+      const res = await restoreItem(r.kind, r.id);
+      if (res.ok) { toast.success(`กู้คืน “${r.label}” แล้ว`); setPicked((p) => { const n = new Set(p); n.delete(r.key); return n; }); router.refresh(); }
+      else toast.error(res.error ?? "กู้คืนไม่สำเร็จ");
     });
-  }, [router, start]);
+  }
 
-  const searchText = useCallback((r: TrashRow) => `${r.label} ${r.sub}`, []);
-  const statusOf = useCallback((r: TrashRow) => r.kind as string, []);
-  const statusFilters = useMemo(
-    () => SECTIONS.filter((s) => data[s.key].length > 0).map((s) => ({ key: s.kind, label: s.title, count: data[s.key].length })),
-    [data]
-  );
+  function restorePicked() {
+    const items = pickedRows.map((r) => ({ kind: r.kind, id: r.id }));
+    start(async () => {
+      const res = await restoreItems(items);
+      if (res.done > 0) toast.success(`กู้คืน ${res.done} รายการแล้ว`);
+      if (res.failed > 0) toast.error(`กู้คืนไม่ได้ ${res.failed} รายการ — ${res.error ?? "ไม่ทราบสาเหตุ"}`);
+      else if (res.done === 0) toast.error(res.error ?? "กู้คืนไม่สำเร็จ");
+      setPicked(new Set());
+      router.refresh();
+    });
+  }
 
-  const columns: Column<TrashRow>[] = useMemo(() => [
-    {
-      key: "label", label: "รายการ", fixed: true,
-      filterText: (r) => `${r.label} ${r.sub}`,
-      render: (r) => (
-        <div className="min-w-0">
-          <p className="truncate text-sm text-foreground">{r.label}</p>
-          {r.sub && <p className="truncate text-xs text-muted-foreground">{r.sub}</p>}
-        </div>
-      ),
-    },
-    {
-      key: "kind", label: "ประเภท", fixed: true, sortable: true,
-      sortValue: (r) => SECTION_BY_KIND.get(r.kind)?.title ?? r.kind,
-      filterText: (r) => SECTION_BY_KIND.get(r.kind)?.title ?? r.kind,
-      render: (r) => {
-        const s = SECTION_BY_KIND.get(r.kind);
-        const Icon = s?.icon ?? Package;
-        return (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
-            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {s?.title ?? r.kind}
-          </span>
-        );
-      },
-    },
-    {
-      key: "deletedAt", label: "ลบเมื่อ", fixed: true, sortable: true,
-      sortValue: (r) => r.deletedAt, filterText: (r) => fmt(r.deletedAt),
-      render: (r) => <span className="whitespace-nowrap text-xs text-muted-foreground">{fmt(r.deletedAt)}</span>,
-    },
-    {
-      key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
-      render: (r) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending}
-            onClick={() => run(() => restoreItem(r.kind, r.id), `r${r.kind}${r.id}`, "กู้คืนแล้ว")}>
-            <RotateCcw className="h-3 w-3" /> กู้คืน
-          </Button>
-          {isAdmin && (
-            <Button variant="destructive" size="sm" className="gap-1 text-xs" disabled={pending || busy === `p${r.kind}${r.id}`}
-              onClick={async () => {
-                const ok = await confirm({ title: "ลบถาวร?", description: `ลบ "${r.label}" ถาวร — กู้คืนไม่ได้อีก`, confirmLabel: "ลบถาวร", tone: "destructive" });
-                if (ok) run(() => purgeItem(r.kind, r.id), `p${r.kind}${r.id}`, "ลบถาวรแล้ว");
-              }}>
-              <Trash2 className="h-3 w-3" /> ลบถาวร
-            </Button>
-          )}
-        </div>
-      ),
-    },
-  ], [pending, busy, isAdmin, confirm, run]);
+  async function purgePicked() {
+    const items = pickedRows.map((r) => ({ kind: r.kind, id: r.id }));
+    // ถามให้เสร็จก่อนค่อยเปิด transition (ดู use-confirm.tsx)
+    const ok = await confirm({
+      title: `ลบ ${items.length} รายการถาวร?`,
+      description: `${pickedRows.slice(0, 3).map((r) => r.label).join(", ")}${pickedRows.length > 3 ? ` และอีก ${pickedRows.length - 3} รายการ` : ""} จะถูกลบออกจากฐานข้อมูล กู้คืนไม่ได้อีก`,
+      confirmLabel: `ลบถาวร ${items.length} รายการ`,
+      tone: "destructive",
+    });
+    if (!ok) return;
+    start(async () => {
+      const res = await purgeItems(items);
+      if (res.done > 0) toast.success(`ลบถาวร ${res.done} รายการแล้ว`);
+      if (res.failed > 0) toast.error(`ลบไม่ได้ ${res.failed} รายการ — ${res.error ?? "ไม่ทราบสาเหตุ"}`);
+      else if (res.done === 0) toast.error(res.error ?? "ลบไม่สำเร็จ");
+      setPicked(new Set());
+      router.refresh();
+    });
+  }
 
   return (
-    <>
-      <DataTable
-        data={rows}
-        columns={columns}
-        getRowKey={(r) => `${r.kind}:${r.id}`}
-        searchText={searchText}
-        searchPlaceholder="ค้นหารายการที่ถูกลบ..."
-        statusOf={statusOf}
-        statusFilters={statusFilters}
-        emptyText="ถังขยะว่าง — ไม่มีรายการที่ถูกลบ"
-        emptyIcon={<Trash2 className="h-8 w-8" />}
-        tableId="settings-trash"
-      />
+    <DataPage title="ถังขยะ" sub="รายการที่ถูกลบ กู้คืนได้จนกว่าจะลบถาวร">
+      <div className="nxdm-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาเลขที่ ชื่อ หรือรายละเอียด" aria-label="ค้นหารายการที่ถูกลบ" />
+        </label>
+        <span className="nxdm-note" role="status">
+          {q ? `พบ ${shownTotal} รายการ ใน ${shown.length} ประเภท` : `${total} รายการ ใน ${groups.length} ประเภท`}
+        </span>
+      </div>
+
+      <section className="nx-card nx-still nxdm-card">
+        {shown.length === 0 ? (
+          <div className="nxdm-empty">
+            <b>{total ? "ไม่พบรายการที่ตรงกับคำค้น" : "ถังขยะว่าง"}</b>
+            {total ? "ลองคำอื่น" : "ไม่มีรายการที่ถูกลบ"}
+          </div>
+        ) : shown.map((g) => {
+          const open = q ? true : openKinds.has(g.kind);
+          const lim = limit[g.kind] ?? STEP;
+          const rest = g.rows.length - lim;
+          return (
+            <div key={g.kind} className="nxdm-grp">
+              <button type="button" className="nxdm-grph" aria-expanded={open} onClick={() => toggleGroup(g.kind)}>
+                <ChevronRight aria-hidden="true" />
+                <b>{g.title}<small>{agoText(g.rows[0].days).replace("ลบ", "ลบล่าสุด")}</small></b>
+                <strong>{g.rows.length}</strong>
+              </button>
+              {open && (
+                <div className="nxdm-grpb">
+                  {g.rows.slice(0, lim).map((r) => (
+                    <div key={r.key} className="nxdm-pickrow">
+                      <label className="nxdm-ck">
+                        <input type="checkbox" checked={picked.has(r.key)} onChange={() => togglePick(r.key)} aria-label={`เลือก ${r.label}`} />
+                      </label>
+                      <div className="nxdm-main">
+                        <b>{r.label}</b>
+                        <small title={formatDateTime(r.deletedAt)}>{r.sub ? `${r.sub} · ` : ""}{agoText(r.days)}</small>
+                      </div>
+                      <div className="nxdm-acts">
+                        <button type="button" className="nxr-btn" disabled={pending} onClick={() => restoreOne(r)}>
+                          <RotateCcw aria-hidden="true" />กู้คืน
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {rest > 0 && (
+                    <div className="nxdm-more">
+                      <button type="button" className="nxr-btn" onClick={() => setLimit((p) => ({ ...p, [g.kind]: lim + STEP }))}>
+                        แสดงอีก {Math.min(STEP, rest)} จากที่เหลือ {rest}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
+      {pickedRows.length > 0 ? (
+        <div className="nxdm-foot">
+          <p role="status">เลือกไว้ {pickedRows.length} รายการ</p>
+          <div>
+            <button type="button" className="nxr-btn" disabled={pending} onClick={() => setPicked(new Set())}>ไม่เลือกแล้ว</button>
+            {isAdmin && (
+              <button type="button" className="nxr-btn dng" disabled={pending} onClick={purgePicked}><Trash2 aria-hidden="true" />ลบถาวร</button>
+            )}
+            <button type="button" className="nxr-btn pri" disabled={pending} onClick={restorePicked}><RotateCcw aria-hidden="true" />กู้คืนที่เลือก</button>
+          </div>
+        </div>
+      ) : (
+        <p className="nxdm-note">
+          ติ๊กเลือกหลายรายการเพื่อกู้คืน{isAdmin ? "หรือลบถาวร" : ""}พร้อมกัน (ครั้งละไม่เกิน 100) · แต่ละประเภทแสดง 200 รายการที่ลบล่าสุด
+        </p>
+      )}
       {dialog}
-    </>
+    </DataPage>
   );
 }

@@ -1,15 +1,15 @@
 export const dynamic = "force-dynamic";
 
+import { headers } from "next/headers";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackButton } from "@/components/assets/back-button";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
 import { listExternalApiKeys } from "@/lib/actions/external-api-keys";
-import { ExternalApiKeysCard } from "@/components/settings/external-api-keys-card";
-import { ExternalApiEndpointsCard } from "@/components/settings/external-api-endpoints-card";
+import { ExternalApiKeysView, type UsageDay } from "@/components/settings/external-api-keys-view";
 import { getNameMap } from "@/lib/user-names.server";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { ExternalApiUsageCard, type UsageDay } from "@/components/settings/external-api-usage-card";
+import { todayISOInThailand } from "@/lib/utils";
 
 export default async function ExternalApiKeysPage() {
   await requireAdmin();
@@ -29,7 +29,6 @@ export default async function ExternalApiKeysPage() {
   ]);
   // bigint ส่งข้าม server→client ไม่ได้ — แปลงเป็น number ก่อนเสมอ
   const days: UsageDay[] = dayRows.map((r) => ({ day: r.day, keyId: r.key_id, ok: Number(r.ok), error: Number(r.err) }));
-  const keyNames = Object.fromEntries(keys.map((k) => [k.id, k.name]));
   // Base URL จริงของเว็บ — ใช้ตัวแปรแวดล้อมก่อน ไม่มีค่อยอ่านจากหัว request (เครื่อง dev)
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
@@ -37,14 +36,13 @@ export default async function ExternalApiKeysPage() {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || `${proto}://${host}`).replace(/\/$/, "");
 
   return (
-    <PageShell
-      title="API Key สำหรับระบบภายนอก"
-      subtitle="ออก/เพิกถอน key ให้ระบบอื่นดึงข้อมูลอ่านอย่างเดียว (พนักงาน/แผนก/สาขา) ผ่าน /api/external/v1/*"
-    >
-      <BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" />
-      <ExternalApiKeysCard initialKeys={keys} nameMap={nameMap} />
-      <ExternalApiEndpointsCard baseUrl={baseUrl} />
-      <ExternalApiUsageCard days={days} calls={calls} keyNames={keyNames} />
+    <PageShell title="API Key สำหรับระบบภายนอก" subtitle="ออก/เพิกถอน key ให้ระบบอื่นดึงข้อมูลอ่านอย่างเดียว (พนักงาน/แผนก/สาขา) ผ่าน /api/external/v1/*">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <ExternalApiKeysView initialKeys={keys} nameMap={nameMap} days={days} calls={calls} baseUrl={baseUrl} todayIso={todayISOInThailand()} />
+        </div>
+      </div>
     </PageShell>
   );
 }

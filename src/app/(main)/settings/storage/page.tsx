@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
-import { BackButton } from "@/components/assets/back-button";
+import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
 import { getStorageUsage } from "@/lib/storage-usage";
 import { getDbUsage } from "@/lib/db-usage";
@@ -13,12 +14,13 @@ export default async function SettingsStoragePage() {
   const [usage, db] = await Promise.all([getStorageUsage(), getDbUsage()]);
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="พื้นที่จัดเก็บ" subtitle="การใช้พื้นที่ไฟล์ + ฐานข้อมูล เทียบโควตาของแผน Supabase" />
-      <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
-      <div className="flex-1 p-6">
-        <StorageUsageView usage={usage} db={db} />
+    <PageShell title="พื้นที่จัดเก็บ" subtitle="การใช้พื้นที่ไฟล์ + ฐานข้อมูล เทียบโควตาของแผน Supabase">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <StorageUsageView usage={usage} db={db} />
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
