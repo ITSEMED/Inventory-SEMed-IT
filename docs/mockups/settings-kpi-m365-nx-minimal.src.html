@@ -1,0 +1,254 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตั้งค่า KPI และ M365 nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบเป้าและใบเช็กที่นั่ง" — กลุ่ม 4 รอบสอง ช่วงสอง: ตั้งค่า KPI · เชื่อม Microsoft 365
+     ตั้งค่า KPI        แต่ละข้อวัดอะไร เป้าเท่าไร ใช้ตั้งแต่เมื่อไร      → ใบละข้อ ขึ้นรหัส (M2 P1 G1) เป้าเป็นตัวเลขใหญ่ และช่วงบังคับใช้เป็นประโยค · ชิ้นสรุปกดกรองตามฝ่าย ชุดเก่าเป็นชิ้นหนึ่ง
+                        กางแก้ในที่ แบ่ง 4 กลุ่ม: เป้าหมาย · ข้อความบนใบ ISO · ผู้ลงนาม · ช่วงบังคับใช้ (เดือนเป็นตัวเลือกชื่อเดือน ปีเป็น พ.ศ.)
+     เชื่อม M365        ที่นั่งที่จ่ายเงินอยู่มีใครใช้ และมีอะไรต้องจัดการ → ป้ายบนสุด: sync ล่าสุด · ที่นั่ง Basic/Standard ใช้ไปเท่าไร · เรื่องที่ต้องจัดการ
+                        ตารางจับคู่ license เป็นปุ่มเลือก 3 ทาง · เรื่องที่ต้องจัดการรวมเป็นรายการเดียว กรองตามชนิด
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mk-old { max-width: 1180px; margin: 0 auto; padding: 18px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+
+/*__NXKS_START__*/
+/* ตั้งค่า KPI · เชื่อม Microsoft 365 — ธีม nx · ตัวย่อ nxks- · ใช้คู่กับ nx-settings-data.css + nx-settings-forms.css */
+.nxks .nxr-wrap { max-width: 1180px; }
+.nasx .nxks .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxks .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxks .nx-seg button { min-height: 44px; }
+/* ใบ KPI ละข้อ */
+.nxks-kpi { display: grid; gap: 0; padding: 4px 22px; }
+.nxks-kpi.old { opacity: .72; }
+.nxks-kh { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(120px, max-content) auto; gap: 6px 18px; align-items: center; padding: 14px 0; }
+.nxks-code { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 15px; font-weight: 500; color: var(--nx-soft); background: rgb(var(--nx-w) / 0.04); }
+.nxks-kh h3 { margin: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxks-kh p { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxks-goal { display: grid; gap: 1px; justify-items: end; text-align: right; min-width: 0; }
+.nxks-goal strong { font-size: 30px; font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxks-goal strong span { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; margin-left: 5px; }
+.nxks-goal strong.txt { font-size: 15px; font-weight: 400; letter-spacing: 0; white-space: normal; color: var(--nx-soft); }
+.nxks-goal small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxks-kb { display: grid; gap: 18px; padding: 16px 0 18px; border-top: 1px solid var(--nx-line); }
+.nxks-grp { display: grid; gap: 10px; }
+.nxks-grp > h4 { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.nxks-grid .w2 { grid-column: 1 / -1; }
+.nxks-grid textarea.nxdm-in { padding-block: 10px; min-height: 68px; resize: vertical; line-height: 1.5; }
+.nxks-fld small { font-size: 13px; color: var(--nx-muted); }
+.nxks-span { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.nxks-span .nxdm-fld { width: 150px; } .nxks-span .nxdm-fld.yr { width: 120px; }
+.nxks-span > span { min-height: 44px; display: flex; align-items: center; font-size: 14px; color: var(--nx-muted); }
+/* แผนกของ Y1 */
+.nxks-depts { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0 16px; }
+/* M365 */
+.nxks-sku { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) max-content; gap: 8px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxks-sku:first-child { border-top: 0; }
+.nxks-sku b { font-family: var(--nx-mono); font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
+.nxks-use { display: grid; gap: 4px; min-width: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxks-iss { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxks-iss:first-child { border-top: 0; }
+.nxks-iss > .nxdm-tag { white-space: normal; align-items: baseline; }
+@container nxr (max-width: 900px) {
+  .nxks-kh { grid-template-columns: 56px minmax(0, 1fr) auto; } .nxks-goal { grid-column: 2 / -1; grid-row: 2; justify-items: start; text-align: left; }
+  .nxks-sku { grid-template-columns: minmax(0, 1fr); }
+  .nxks-iss { grid-template-columns: minmax(0, 1fr) auto; } .nxks-iss > .nxdm-tag { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 560px) {
+  .nxks-kpi { padding: 4px 16px; }
+  .nxks-kh { grid-template-columns: 48px minmax(0, 1fr); } .nxks-code { width: 48px; height: 48px; font-size: 14px; }
+  .nxks-kh > .nxdm-acts { grid-column: 1 / -1; justify-content: flex-start; } .nxks-goal { grid-column: 1 / -1; grid-row: auto; }
+  .nxks-grid { grid-template-columns: minmax(0, 1fr); }
+  .nxks-span .nxdm-fld, .nxks-span .nxdm-fld.yr { width: calc(50% - 7px); } .nxks-span > span { display: none; }
+  .nxks-iss { grid-template-columns: minmax(0, 1fr); } .nxks-iss .nxdm-acts { justify-content: flex-start; }
+}
+/*__NXKS_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ใบเป้าและใบเช็กที่นั่ง</b> — ตั้งค่า KPI: ใบละข้อ ขึ้นรหัส เป้าเป็นตัวเลขใหญ่ กรองตามฝ่าย กางแก้ในที่ (เพิ่มช่องแก้ชื่อ และเดือนเป็นตัวเลือกชื่อเดือน) · เชื่อม M365: ป้ายสรุปที่นั่งและเรื่องที่ต้องจัดการ ตารางจับคู่เป็นปุ่มเลือก รายการปัญหารวมที่เดียว (เพิ่มปุ่มกลับหน้าตั้งค่า) · ชื่อ เป้า และช่วงบังคับใช้ของ KPI ทั้ง 18 ข้อ และจำนวนที่นั่ง 100 / 15 เป็นของจริงวันที่ 12 ต.ค. 2569 รหัส license และรายชื่อบัญชีเป็นตัวอย่าง · ลองกดได้ทุกปุ่ม (ไม่มีอะไรถูกบันทึก)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div>
+      <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxcfg nxks"><div class="nxr-wrap" id="page"></div></div></div>
+      <div id="old"></div>
+    </div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),pen:I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),sync:I('<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')};
+const head=(t,sub,extra)=>'<div class="nxrp-title"><div><h1>'+t+'</h1><p>'+sub+'</p></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(extra||"")+'<a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>';
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2400)};
+let dlgYes=null;
+const ask=(title,body,label,danger,yes)=>{dlgYes=yes;$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxks"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn '+(danger?"dng":"pri")+'" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';$("dlg").querySelector('[data-dlg="no"]').focus()};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const PAGES=[["kpi","ตั้งค่า KPI"],["m365","เชื่อม Microsoft 365"]];let cur="kpi";
+
+// ───────── ตั้งค่า KPI ─────────  18 ข้อ ชื่อ เป้า ช่วงบังคับใช้ = ของจริง
+const TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const UNIT={percent:"%",count:"ครั้ง/เรื่อง",minutes:"นาที",hours:"ชั่วโมง"};
+const ROLE={support:"ฝ่ายสนับสนุน IT",programmer:"โปรแกรมเมอร์ (HIS/CRM)",graphic:"กราฟิก"};
+const K=(key,name,role,auto,tv,tt,unit,from,to)=>({key,name,role,auto,tv,tt,unit,fy:from?.[0]??null,fm:from?.[1]??null,ty:to?.[0]??null,tm:to?.[1]??null,obj:"เพื่อให้… (วัตถุประสงค์ของข้อนี้ตามใบ ISO)",ind:"ดัชนีชี้วัดของข้อนี้ตามใบ ISO",fml:"วิธีคำนวณของข้อนี้ตามใบ ISO",ver:"ผู้ตรวจสอบ (ตัวอย่าง)",app:"ผู้อนุมัติ (ตัวอย่าง)",appT:"ผู้จัดการแผนก"});
+let M=[
+ K("m2_ticket_sla","แก้ปัญหาเสร็จภายใน SLA","support",true,90,"ไม่น้อยกว่า 90%","percent",[2026,9]),
+ K("m3_incident_response","การรับมือเหตุขัดข้องของระบบ","support",true,30,"ไม่เกิน 30 นาที","minutes",[2026,9]),
+ K("m4_malware_handled","การจัดการมัลแวร์ที่ตรวจพบ","support",false,100,"100%","percent",[2026,9]),
+ K("q1_backup","การสำรองข้อมูล","support",false,100,"การสำรองข้อมูลที่สำเร็จ 100%","percent",[2026,9]),
+ K("y1_improvement_project","โครงการปรับปรุงพัฒนางาน","support",true,1,"อย่างน้อย 1 เรื่อง/ปี","count",[2026,9]),
+ K("p1_ack_sla","ตอบรับคำขอ/บั๊กภายใน SLA","programmer",true,90,"ไม่น้อยกว่า 90%","percent",[2026,9]),
+ K("g1_design_ontime","ส่งงานตรงกำหนดที่ยืนยันไว้","graphic",true,90,"ไม่น้อยกว่า 90%","percent",[2026,9]),
+ K("g3_design_delivered_count","จำนวนชิ้นงานที่ผลิต","graphic",true,5,"100%","count",[2026,9]),
+ K("m1_onboarding_ontime","พนักงานใหม่เข้าระบบทันเวลา","support",true,95,"ไม่น้อยกว่า 95%","percent",[2026,9],[2026,8]),
+ K("legacy_onboarding","แนะนำการใช้ระบบ","support",false,100,"1","percent",null,[2026,8]),
+ K("legacy_first_fix","การแก้ปัญหาเบื้องต้น","support",false,100,"1","percent",null,[2026,8]),
+ K("legacy_system_incidents","การเกิดปัญหาของระบบ","support",false,0,"0 เรื่อง","count",null,[2026,8]),
+ K("legacy_problem_report","การรายงานปัญหา","support",false,null,"1","count",null,[2026,8]),
+ K("legacy_improvement_project","โครงการปรับปรุงพัฒนางาน","support",false,1,"อย่างน้อย 1 เรื่อง/ปี","count",null,[2026,8]),
+ K("legacy_backup","การสำรองข้อมูล","support",false,100,"การสำรองข้อมูลที่สำเร็จ 100%","percent",null,[2026,8]),
+ K("legacy_internal_risk","การป้องกันความเสี่ยงภายใน","support",false,100,"อุปกรณ์มีครบถ้วนตามจำนวนคอมพิวเตอร์ในองค์กร ครบ 100%","percent",null,[2026,8]),
+ K("legacy_external_risk","การป้องกันความเสี่ยงจากภายนอก","support",false,100,"ติดตั้งระบบแอนตี้ไวรัสครบ 100%","percent",null,[2026,8]),
+ K("legacy_threat_defense","การตรวจจับและป้องกัน","support",false,100,"การตรวจจับและป้องกันได้ 100%","percent",null,[2026,8]),
+];
+const NOW=2026*100+10;
+const isOld=m=>m.ty!=null&&m.ty*100+(m.tm??12)<NOW;
+const codeOf=m=>m.key.startsWith("legacy_")?"เก่า":m.key.split("_")[0].toUpperCase();
+const span=m=>{const f=m.fy?TM[(m.fm??1)-1]+" "+(m.fy+543):null,t=m.ty?TM[(m.tm??12)-1]+" "+(m.ty+543):null;return !f&&!t?"ใช้ทุกงวด":f&&t?"ใช้ "+f+" ถึง "+t:f?"ใช้ตั้งแต่ "+f:"ใช้ถึง "+t};
+let kFilter="",kEdit=null,kDraft=null,kErr="";
+const DEPTS=["การตลาด","คลังสินค้า","ควบคุมและประกันคุณภาพ","งานอำนวยการและซ่อมบำรุง","จัดซื้อจัดจ้าง","ฐานข้อมูล","ทรัพยากรบุคคลและธุรการ","ทะเบียน","เทคโนโลยีสารสนเทศ","บริหาร","บัญชีและการเงิน","แผนงาน","พยาบาล","แพทย์","เภสัชกรรม","กายภาพบำบัด","ส่งเสริมสุขภาพ","หน่วยแพทย์เฉพาะทาง","ฝ่ายการพยาบาล","วิสัญญีแพทย์","นักวิชาการสาธารณสุข","ศึกษาอบรม","ISO"];
+const YSAVED=["เทคโนโลยีสารสนเทศ"];let Y=[...YSAVED],yq="";
+function kpiCard(m){
+ const i=M.indexOf(m),ed=kEdit===i,d=ed?kDraft:m,old=isOld(m),never=m.fy!=null&&m.ty!=null&&m.fy*12+(m.fm??1)>m.ty*12+(m.tm??12);
+ const goal=m.tv!=null?'<strong>'+(m.unit==="minutes"?"≤ ":m.unit==="count"&&m.tv===0?"":"≥ ")+m.tv+'<span>'+UNIT[m.unit]+'</span></strong><small>บนใบ: '+esc(m.tt||"-")+'</small>':'<strong class="txt">'+esc(m.tt||"ไม่ได้ตั้งเป้าเชิงตัวเลข")+'</strong><small>ไม่ตัดสินผ่านหรือไม่ผ่านอัตโนมัติ</small>';
+ const mon=(k,v)=>'<select class="nxdm-in" data-k="'+k+'" aria-label="เดือน"><option value="">ไม่ระบุ</option>'+TM.map((t,j)=>'<option value="'+(j+1)+'" '+(v===j+1?"selected":"")+'>'+t+'</option>').join("")+'</select>';
+ return '<section class="nx-card nx-still nxks-kpi '+(old?"old":"")+'" id="k-'+i+'"><div class="nxks-kh"><span class="nxks-code">'+codeOf(m)+'</span><div><h3>'+esc(m.name)+'</h3><p><span>'+ROLE[m.role]+'</span><span>รายงานรายเดือน</span>'+(m.auto?tag("info","คำนวณอัตโนมัติ"):tag("","กรอกผลเอง"))+(never?tag("warn","ไม่เคยมีผลบังคับใช้ (เลิกใช้ก่อนเริ่ม)"):old?tag("","หมดผลบังคับใช้แล้ว"):"")+'<span>'+span(m)+'</span></p></div><div class="nxks-goal">'+goal+'</div><div class="nxdm-acts">'+(m.key==="m1_onboarding_ontime"?'<a class="nxr-btn" href="#" data-toast="ไปหน้าเกณฑ์วันทำการของ M1">เกณฑ์วันทำการ'+ICON.right+'</a>':"")+'<button type="button" class="nxr-btn" data-kedit="'+i+'" aria-expanded="'+ed+'">'+ICON.pen+(ed?"พับ":"แก้ไข")+'</button></div></div>'
+ +(ed?'<div class="nxks-kb">'
+  +'<div class="nxks-grp"><h4>เป้าหมาย</h4><div class="nxks-grid"><label class="nxdm-fld nxks-fld w2">ชื่อตัวชี้วัด<input class="nxdm-in" data-k="name" value="'+esc(d.name)+'"></label><label class="nxdm-fld nxks-fld">ค่าเป้าหมายที่ใช้ตัดสิน (หน่วย '+UNIT[m.unit]+')<input class="nxdm-in" type="number" step="0.01" inputmode="decimal" data-k="tv" value="'+(d.tv??"")+'"><small>เว้นว่าง = ไม่ตัดสินผ่านหรือไม่ผ่านอัตโนมัติ</small></label><label class="nxdm-fld nxks-fld">ข้อความเป้าหมายบนใบ ISO<input class="nxdm-in" data-k="tt" value="'+esc(d.tt??"")+'" placeholder="เช่น ไม่น้อยกว่า 95%"><small>พิมพ์ลงใบตามนี้ ระบบไม่ได้ใช้ตัดสิน</small></label></div></div>'
+  +'<div class="nxks-grp"><h4>ข้อความบนใบ ISO</h4><div class="nxks-grid"><label class="nxdm-fld w2">วัตถุประสงค์<textarea class="nxdm-in" rows="2" data-k="obj">'+esc(d.obj)+'</textarea></label><label class="nxdm-fld w2">ดัชนีชี้วัด (KPI)<textarea class="nxdm-in" rows="2" data-k="ind">'+esc(d.ind)+'</textarea></label><label class="nxdm-fld w2">วิธีคำนวณ<textarea class="nxdm-in" rows="2" data-k="fml">'+esc(d.fml)+'</textarea></label></div></div>'
+  +'<div class="nxks-grp"><h4>ผู้ลงนามบนใบ</h4><div class="nxks-grid"><label class="nxdm-fld">ผู้ตรวจสอบ/รับรอง<input class="nxdm-in" data-k="ver" value="'+esc(d.ver)+'"></label><label class="nxdm-fld">ผู้อนุมัติ<input class="nxdm-in" data-k="app" value="'+esc(d.app)+'"></label><label class="nxdm-fld w2">ตำแหน่งผู้อนุมัติ<input class="nxdm-in" data-k="appT" value="'+esc(d.appT)+'"></label></div></div>'
+  +'<div class="nxks-grp"><h4>ช่วงบังคับใช้ · เว้นว่างทั้งคู่ = ไม่จำกัด</h4><div class="nxks-span"><label class="nxdm-fld">เริ่มเดือน'+mon("fm",d.fm)+'</label><label class="nxdm-fld yr">ปี พ.ศ.<input class="nxdm-in" type="number" inputmode="numeric" data-k="fyBE" value="'+(d.fy?d.fy+543:"")+'" placeholder="2569"></label><span>ถึง</span><label class="nxdm-fld">สิ้นสุดเดือน'+mon("tm",d.tm)+'</label><label class="nxdm-fld yr">ปี พ.ศ.<input class="nxdm-in" type="number" inputmode="numeric" data-k="tyBE" value="'+(d.ty?d.ty+543:"")+'" placeholder="2569"></label></div><p class="nxdm-note">เลิกใช้ตัวชี้วัดให้ตั้งเดือนสิ้นสุด ไม่มีการลบ เพราะงวดเก่ายังต้องอ้างถึง</p></div>'
+  +(kErr?'<p class="nxdm-err" role="alert">'+esc(kErr)+'</p>':'')
+  +'<div class="nxdm-acts"><button type="button" class="nxr-btn" data-kcancel>ยกเลิก</button><button type="button" class="nxr-btn pri" data-ksave>'+ICON.check+'บันทึกตัวชี้วัดนี้</button></div></div>':"")+'</section>';
+}
+function kpiPage(){
+ const cur_=M.filter(m=>!isOld(m)),old=M.filter(isOld);
+ const chips=[["","ที่ใช้อยู่",cur_.length],...Object.keys(ROLE).filter(r=>cur_.some(m=>m.role===r)).map(r=>[r,ROLE[r],cur_.filter(m=>m.role===r).length]),["old","ชุดเก่าที่หมดผลแล้ว",old.length]];
+ const list=kFilter==="old"?old:cur_.filter(m=>!kFilter||m.role===kFilter);
+ const yDirty=JSON.stringify([...Y].sort())!==JSON.stringify([...YSAVED].sort());
+ const dl=DEPTS.filter(d=>!yq.trim()||d.includes(yq.trim())).sort((a,b)=>(Y.includes(b)?1:0)-(Y.includes(a)?1:0));
+ return head("ตั้งค่า KPI แผนก IT","แต่ละข้อวัดอะไร เป้าเท่าไร และใช้ตั้งแต่เมื่อไร · แก้แล้วมีผลกับงวดที่ยังไม่ล็อก")
+ +'<div class="nxdm-sum" role="group" aria-label="กรองตัวชี้วัด">'+chips.map(c=>'<button type="button" class="nxdm-chip" data-kf="'+c[0]+'" aria-pressed="'+(kFilter===c[0])+'"><b>'+c[2]+'</b>'+c[1]+'</button>').join("")+'</div>'
+ +'<div class="nxdm-sec"><h2><span>'+(kFilter==="old"?"ชุดเก่าที่หมดผลบังคับใช้แล้ว":"ตัวชี้วัดที่ใช้อยู่")+' · '+list.length+' ข้อ</span></h2>'+list.map(kpiCard).join("")+'</div>'
+ +'<div class="nxdm-sec"><h2><span>แผนกที่นับเข้า KPI Y1 · เลือกอยู่ '+Y.length+' แผนก</span></h2>'+(Y.length?"":'<div class="nxdm-box bad"><b>ยังไม่ได้เลือกแผนก</b><span>KPI Y1 จะแสดง “คำนวณไม่ได้” จนกว่าจะเลือกอย่างน้อย 1 แผนก</span></div>')
+ +'<section class="nx-card nx-still nxdm-card"><div class="nxdm-tools" style="padding-top:14px"><label class="nxr-search">'+ICON.search+'<input type="search" id="yq" value="'+esc(yq)+'" placeholder="ค้นหาแผนก" aria-label="ค้นหาแผนก"></label><div class="nxdm-acts"><button type="button" class="nxr-btn" data-yundo '+(yDirty?"":"disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn" data-ysave '+(yDirty?"":"disabled")+'>'+ICON.check+'บันทึกแผนก</button></div></div>'
+ +'<div class="nxks-depts" role="group" aria-label="แผนกที่นับเข้า KPI Y1">'+(dl.length?dl.map(d=>'<button type="button" class="nxdm-scope" data-y="'+esc(d)+'" aria-pressed="'+Y.includes(d)+'">'+(Y.includes(d)?ICON.check:"")+esc(d)+'</button>').join(""):'<span class="nxdm-note">ไม่พบแผนกที่ตรงกับ “'+esc(yq)+'”</span>')+'</div></section>'
+ +'<p class="nxdm-note">Y1 นับโครงการในหน้าโครงการงบประมาณที่ปิดจบและอนุมัติเอกสารแล้ว เฉพาะของแผนกที่เลือกไว้ · เลือกได้มากกว่า 1 แผนก</p></div>'
+ +'<div class="nxdm-sec"><h2><span>แม่แบบพิมพ์ PDF (FM-MR-16-1)</span></h2><p class="nxdm-note">ตัวอัปโหลดแม่แบบและจัดตำแหน่งช่องอยู่ด้านล่าง ยังเป็นหน้าตาเดิม จะย้ายเข้าธีมพร้อมตัวแก้ไขลากวางของหน้าสายอนุมัติสิทธิ์</p></div>';
+}
+
+// ───────── เชื่อม Microsoft 365 ─────────  ที่นั่ง 100/15 และ sync ล่าสุด = ของจริง · รหัส license และรายชื่อ = ตัวอย่าง
+const SKUS=[["O365_BUSINESS_ESSENTIALS",100,100,"basic"],["O365_BUSINESS_PREMIUM",15,15,"standard"],["FLOW_FREE",4,10000,"ignore"],["POWER_BI_STANDARD",2,1000000,"ignore"],["TEAMS_EXPLORATORY",0,100,"ignore"]].map(s=>({sku:s[0],used:s[1],total:s[2],plan:s[3]}));
+const SKSAVED=SKUS.map(s=>s.plan);
+let ISS=[{t:"un",name:"บัญชีกลางแผนก (ตัวอย่าง)",mail:"frontdesk@example.co.th",plan:"basic",done:false},{t:"un",name:"พนักงานใหม่ (ตัวอย่าง)",mail:"new.staff@example.co.th",plan:"standard",done:false},{t:"or",name:"พนักงานที่พ้นสภาพ (ตัวอย่าง)",mail:"",plan:"basic"},{t:"va",name:"พนักงานที่บัญชีถูกลบ (ตัวอย่าง)",mail:"gone@example.co.th",plan:""}];
+const IT={un:["ไม่เจอคนในระบบ","info","อาจเป็นพนักงานที่ยังไม่ได้เพิ่ม หรืออีเมลในทะเบียนไม่ตรงกับที่ใช้จริง"],or:["พ้นสภาพแล้วยังมี license","warn","ถอด license ที่ Microsoft 365 admin center เพื่อลดค่าใช้จ่ายรายเดือน"],va:["บัญชีถูกลบ แต่ยังใช้งานอยู่ในระบบ","bad","บัญชีหายจาก Microsoft 365 แล้ว ไปปิดใช้งานพนักงานคนนี้ที่ทะเบียนพนักงาน"]};
+const PL={basic:"Basic",standard:"Standard",ignore:"ไม่นับ"};
+let iFilter="",mState="ok",syncing=false;
+function m365Page(){
+ if(mState==="off")return head("เชื่อม Microsoft 365","ที่นั่งที่จ่ายเงินอยู่มีใครใช้ และมีอะไรต้องจัดการ",'<a class="nxr-btn" href="#">ทะเบียนพนักงาน'+ICON.right+'</a>')
+  +'<section class="nx-card nx-still nxdm-card"><div class="nxdm-empty"><b>ยังไม่ได้ตั้งค่าการเชื่อมต่อ</b>ต้องตั้งค่า AZURE_TENANT_ID, AZURE_CLIENT_ID และ AZURE_CLIENT_SECRET บนเซิร์ฟเวอร์ก่อน หน้านี้จึงจะดึงข้อมูลจาก Microsoft 365 ได้</div></section>'+stateBar();
+ const seat=p=>{const l=SKUS.filter(s=>s.plan===p);return [l.reduce((a,s)=>a+s.used,0),l.reduce((a,s)=>a+s.total,0),l.length]};
+ const tile=(p)=>{const [u,t,n]=seat(p);return '<section class="nx-card nx-still nxdm-tile"><h3>ที่นั่ง '+PL[p]+'</h3>'+(n?'<strong>'+u+'<span>จาก '+t.toLocaleString()+'</span></strong><div class="nxdm-meter '+(u>=t?"warn":"")+'"><i style="--p:'+Math.min(100,u/t*100)+'%"></i></div><small>'+(u>=t?"ใช้ครบแล้ว เพิ่มคนใหม่ต้องซื้อที่นั่งเพิ่ม":"เหลือ "+(t-u).toLocaleString()+" ที่นั่ง")+'</small>':'<strong class="md">ยังไม่ได้จับคู่</strong><small>เลือก license ที่นับเป็น '+PL[p]+' ด้านล่าง</small>')+'</section>'};
+ const open=ISS.filter(i=>!i.done),mapped=SKUS.some(s=>s.plan!=="ignore"),skDirty=SKUS.filter((s,i)=>s.plan!==SKSAVED[i]).length;
+ const list=ISS.filter(i=>!iFilter||i.t===iFilter);
+ return head("เชื่อม Microsoft 365","ที่นั่งที่จ่ายเงินอยู่มีใครใช้ และมีอะไรต้องจัดการ",'<a class="nxr-btn" href="#" data-toast="ไปทะเบียนพนักงาน">ทะเบียนพนักงาน'+ICON.right+'</a>')
+ +(mState==="err"?'<div class="nxdm-box bad"><b>ดึงข้อมูลจาก Microsoft 365 ไม่สำเร็จ</b><span>Graph API ตอบ 401 (ตัวอย่าง) · ตัวเลขด้านล่างเป็นข้อมูลจากการ sync ครั้งล่าสุด</span></div>':"")
+ +(mapped?"":'<div class="nxdm-box warn"><b>ยังไม่ได้จับคู่ license เลย</b><span>ระบบจะยังไม่เขียนแพ็กเกจ M365 ของพนักงาน จนกว่าจะจับคู่อย่างน้อย 1 รายการเป็น Basic หรือ Standard</span></div>')
+ +'<div class="nxdm-tiles" style="--n:4"><section class="nx-card nx-still nxdm-tile"><h3>sync ล่าสุด</h3><strong class="md">'+(syncing?"กำลัง sync…":"11 ต.ค. 2569 08:53")+'</strong><small>ระบบ sync เองเมื่อข้อมูลเก่าเกิน 24 ชม.</small><button type="button" class="nxr-btn" data-sync '+(syncing?"disabled":"")+'>'+ICON.sync+'Sync ตอนนี้</button></section>'+tile("basic")+tile("standard")
+ +'<section class="nx-card nx-still nxdm-tile"><h3>เรื่องที่ต้องจัดการ</h3><strong>'+open.length+'<span>เรื่อง</span></strong><small>'+(open.length?Object.keys(IT).map(k=>open.filter(i=>i.t===k).length+" "+IT[k][0]).join(" · "):"ทุกบัญชีที่มี license จับคู่กับพนักงานได้ครบ")+'</small></section></div>'
+ +'<div class="nxdm-sec"><h2><span>จับคู่ license กับแพ็กเกจในระบบ · '+SKUS.length+' รายการ</span><span class="nxdm-acts"><button type="button" class="nxr-btn" data-skundo '+(skDirty?"":"disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn" data-sksave '+(skDirty?"":"disabled")+'>'+ICON.check+'บันทึกการจับคู่'+(skDirty?" ("+skDirty+")":"")+'</button></span></h2><section class="nx-card nx-still nxdm-card">'
+ +SKUS.map((s,i)=>'<div class="nxks-sku"><b>'+s.sku+'</b><div class="nxks-use"><span>ใช้ไป '+s.used.toLocaleString()+' จาก '+s.total.toLocaleString()+'</span><div class="nxdm-bar"><i style="--p:'+Math.min(100,s.used/s.total*100)+'%"></i></div></div><div class="nx-seg" role="group" aria-label="แพ็กเกจของ '+s.sku+'">'+["ignore","basic","standard"].map(p=>'<button type="button" data-sk="'+i+','+p+'" aria-pressed="'+(s.plan===p)+'">'+PL[p]+'</button>').join("")+'</div></div>').join("")
+ +'</section><p class="nxdm-note">license ที่ตั้งเป็น “ไม่นับ” ไม่ถูกนำมาคิดที่นั่ง และไม่เขียนแพ็กเกจให้พนักงาน</p></div>'
+ +'<div class="nxdm-sec"><h2><span>เรื่องที่ต้องจัดการ</span></h2><div class="nxdm-sum" role="group" aria-label="กรองเรื่อง">'+[["","ทั้งหมด"],["un",IT.un[0]],["or",IT.or[0]],["va",IT.va[0]]].map(c=>'<button type="button" class="nxdm-chip" data-if="'+c[0]+'" aria-pressed="'+(iFilter===c[0])+'"><b>'+ISS.filter(i=>!c[0]||i.t===c[0]).length+'</b>'+c[1]+'</button>').join("")+'</div>'
+ +'<section class="nx-card nx-still nxdm-card">'+(list.length?list.map(x=>{const i=ISS.indexOf(x);return '<div class="nxks-iss">'+tag(IT[x.t][1],IT[x.t][0])+'<div class="nxdm-main"><b>'+esc(x.name)+(x.plan?'<span style="font-weight:400;color:var(--nx-muted)">'+PL[x.plan]+'</span>':"")+'</b><small>'+(x.mail?'<code>'+x.mail+'</code> · ':"")+IT[x.t][2]+'</small></div><div class="nxdm-acts">'+(x.t==="un"?(x.done?tag("ok","สร้างโปรไฟล์แล้ว"):'<button type="button" class="nxr-btn" data-mk="'+i+'">'+ICON.plus+'สร้างโปรไฟล์พนักงาน</button>'):x.t==="va"?'<a class="nxr-btn" href="#" data-toast="ไปทะเบียนพนักงานของคนนี้">เปิดในทะเบียน'+ICON.right+'</a>':"")+'</div></div>'}).join(""):'<div class="nxdm-empty"><b>ไม่มีเรื่องในหมวดนี้</b>'+(iFilter?"กด “ทั้งหมด” เพื่อดูทุกเรื่อง":"ทุกบัญชีที่มี license จับคู่กับพนักงานในระบบได้ครบ")+'</div>')+'</section></div>'+stateBar();
+}
+const stateBar=()=>'<div class="nxdm-tools"><span class="nxdm-note">ดูสภาพอื่นของหน้านี้ (เฉพาะใน mockup)</span><div class="nx-seg" role="group" aria-label="สภาพของหน้า">'+[["ok","ปกติ"],["err","sync ไม่สำเร็จ"],["off","ยังไม่ได้ตั้งค่า"]].map(s=>'<button type="button" data-ms="'+s[0]+'" aria-pressed="'+(mState===s[0])+'">'+s[1]+'</button>').join("")+'</div></div>';
+
+function render(keep){const y=scrollY;$("page").innerHTML=cur==="kpi"?kpiPage():m365Page();
+ $("old").innerHTML=cur==="kpi"?'<div class="mk-old" style="margin-top:16px">ตัวแก้ไขแม่แบบ PDF ของ KPI (อัปโหลดไฟล์และลากวางช่อง) — คงหน้าตาเดิมในรอบนี้ วาดนอกกรอบธีมใหม่</div>':"";
+ $("pg").innerHTML=PAGES.map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>').join("");
+ if(keep){const el=document.querySelector(keep);if(el){el.focus();const v=el.value;if(v!=null&&el.setSelectionRange&&/^(text|search|)$/.test(el.type||""))try{el.setSelectionRange(v.length,v.length)}catch{}}}scrollTo(0,y)}
+$("pg").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){cur=b.dataset.pg;render();scrollTo(0,0)}});
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("[data-dlg]");if(!b&&!e.target.classList.contains("mk-dlg"))return;const y=dlgYes;$("dlg").innerHTML="";dlgYes=null;if(b&&b.dataset.dlg==="yes"&&y)y()});
+$("page").addEventListener("click",e=>{
+ const b=e.target.closest("button,a");if(!b)return;const d=b.dataset;if(b.tagName==="A")e.preventDefault();
+ if(d.toast)return toast(d.toast);
+ if("kf" in d){kFilter=d.kf;kEdit=null;return render('[data-kf="'+d.kf+'"]')}
+ if(d.kedit){const i=Number(d.kedit);if(kEdit===i){kEdit=null;kDraft=null}else{kEdit=i;kDraft=clone(M[i])}kErr="";return render('[data-kedit="'+i+'"]')}
+ if("kcancel" in d){kEdit=null;kDraft=null;kErr="";return render()}
+ if("ksave" in d){const x=kDraft;if(!x.name.trim()){kErr="กรอกชื่อตัวชี้วัด";return render('[data-k="name"]')}
+  if(x.tv!==null&&!Number.isFinite(x.tv)){kErr="ค่าเป้าหมายต้องเป็นตัวเลข";return render('[data-k="tv"]')}
+  for(const [k,l] of [["fy","ปีที่เริ่มบังคับใช้"],["ty","ปีที่สิ้นสุด"]])if(x[k]!=null&&(!Number.isInteger(x[k])||x[k]<2020||x[k]>2100)){kErr=l+" ต้องเป็นปี พ.ศ. เช่น 2569";return render('[data-k="'+k+'BE"]')}
+  if((x.fm&&!x.fy)||(x.tm&&!x.ty)){kErr="เลือกเดือนแล้วต้องกรอกปีด้วย";return render()}
+  if(x.fy&&x.ty&&x.fy*12+(x.fm??1)>x.ty*12+(x.tm??12)){kErr="เดือนที่เริ่มบังคับใช้ต้องไม่หลังเดือนสิ้นสุด";return render()}
+  M[kEdit]=x;toast("บันทึก “"+x.name+"” แล้ว");kEdit=null;kDraft=null;kErr="";return render()}
+ if(d.y){Y=Y.includes(d.y)?Y.filter(v=>v!==d.y):[...Y,d.y];return render()}
+ if("yundo" in d){Y=[...YSAVED];return render()}
+ if("ysave" in d){YSAVED.splice(0,99,...Y);toast("บันทึกแผนกของ KPI Y1 แล้ว");return render()}
+ if("sync" in d){syncing=true;render();return setTimeout(()=>{syncing=false;toast("sync แล้ว อัปเดต 3 คน");render()},900)}
+ if(d.sk){const [i,p]=d.sk.split(",");SKUS[i].plan=p;return render('[data-sk="'+d.sk+'"]')}
+ if("skundo" in d){SKUS.forEach((s,i)=>s.plan=SKSAVED[i]);return render()}
+ if("sksave" in d){SKUS.forEach((s,i)=>SKSAVED[i]=s.plan);toast("บันทึกการจับคู่ license แล้ว");return render()}
+ if("if" in d){iFilter=iFilter===d.if?"":d.if;return render('[data-if="'+iFilter+'"]')}
+ if(d.mk){const x=ISS[d.mk];return ask("สร้างโปรไฟล์พนักงานจากบัญชีนี้?","จะเพิ่ม "+x.mail+" เข้าทะเบียนพนักงาน พร้อมรหัสพนักงานใหม่ ถ้าเป็นอีเมลกลางหรืออีเมลของระบบ ไม่ต้องสร้าง","สร้างโปรไฟล์",false,()=>{x.done=true;toast("สร้างโปรไฟล์พนักงานแล้ว แก้แผนกและตำแหน่งเพิ่มได้ที่ทะเบียนพนักงาน");render()})}
+ if(d.ms){mState=d.ms;return render('[data-ms="'+d.ms+'"]')}
+});
+$("page").addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
+ if(t.id==="yq"){yq=t.value;return render("#yq")}
+ if(!k||!kDraft)return;
+ if(k==="tv")kDraft.tv=t.value.trim()===""?null:Number(t.value);
+ else if(k==="fyBE"||k==="tyBE")kDraft[k.slice(0,2)]=t.value.trim()===""?null:Number(t.value)-543;
+ else if(k==="fm"||k==="tm")kDraft[k]=t.value?Number(t.value):null;
+ else kDraft[k]=t.value;
+});
+const mode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+mode(!matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
