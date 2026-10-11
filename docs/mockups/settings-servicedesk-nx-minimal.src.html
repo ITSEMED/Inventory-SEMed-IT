@@ -1,0 +1,320 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตั้งค่า Service Desk nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "นาฬิกาของงาน" — กลุ่ม 4 รอบสอง ช่วงแรก: ตั้งค่า Service Desk (หน้าเดียว 4 แท็บ)
+   หน้านี้กำหนดว่า "นาฬิกาของคำร้องเดินตอนไหน และแต่ละประเภทต้องเสร็จเร็วแค่ไหน" ทุกค่ากระทบเส้นตาย SLA และ KPI:
+     SLA & เวลาทำการ   นาฬิกาเดินวันไหน กี่โมงถึงกี่โมง        → แถบสัปดาห์ 7 วัน วาดช่วงทำการและช่วงพักบนเส้นเวลา · บอกนาทีทำการต่อวันสดๆ · ตารางเส้นตายที่มีผลจริงต่อประเภท
+     ประเภทคำร้อง      แต่ละช่องรับงานใครรับ และต้องเสร็จในกี่นาที → ใบละประเภท อ่านเป็นประโยค กางแก้ในที่ · เตือนประเภทที่ไม่มีผู้รับเรื่อง
+     วันหยุด           วันไหนนาฬิกาหยุด                          → แถบ 12 เดือน + รายการเรียงตามวัน บอกวันหยุดถัดไป และวันหยุดที่ตรงกับวันหยุดประจำสัปดาห์ (ไม่มีผล)
+     ทั่วไป            ไฟล์แนบ ย้อนหลัง แจ้งเตือน ป้ายชื่อ        → ใบค่าตั้ง ทุกแถวบอกค่าเริ่มต้น มีปุ่มคืนค่า
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ · แต่ละแท็บบันทึกแยกกันเหมือนเดิม */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/*__NXSDC_START__*/
+/* ตั้งค่า Service Desk (SLA & เวลาทำการ · ประเภทคำร้อง · วันหยุด · ทั่วไป) — ธีม nx · ตัวย่อ nxsdc- · ใช้คู่กับ nx-settings-data.css + nx-settings-forms.css */
+.nxsdc .nxr-wrap { max-width: 1180px; }
+.nasx .nxsdc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxsdc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
+.nasx .nxsdc .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxsdc .nx-seg button { min-height: 44px; }
+/* แถบสัปดาห์: วันละช่อง วาดช่วงทำการบนเส้นเวลา 24 ชม. */
+.nxsdc-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 18px 0 6px; }
+.nasx .nxsdc-day, .nxsdc-day { display: grid; gap: 8px; padding: 12px 10px; min-height: 92px; border-radius: 14px; border: 1px solid var(--nx-line); font: inherit; color: var(--nx-muted); text-align: left; cursor: pointer; align-content: space-between; min-width: 0; }
+.nasx .nxsdc-day[aria-pressed="true"] { border-color: var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.05); }
+.nxsdc-day b { font-weight: 500; font-size: 14.5px; }
+.nxsdc-day small { font-size: 13px; color: var(--nx-muted); }
+.nxsdc-line { position: relative; height: 8px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxsdc-line i { position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxsdc-line i.brk { background: var(--nx-surface); opacity: .85; }
+.nxsdc-hours { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; padding: 12px 0 16px; }
+.nxsdc-hours .nxdm-fld { width: 150px; }
+.nxsdc-sumline { margin: 0; padding: 12px 0 16px; border-top: 1px solid var(--nx-line); font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); }
+.nxsdc-sumline b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+/* ตารางเส้นตายที่มีผลจริง */
+.nxsdc-sla { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1.5fr)) max-content; gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-sla.hd { border-top: 0; padding: 14px 0 4px; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-sla > b { font-weight: 500; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxsdc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsdc-tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.nxsdc-tri span { display: grid; gap: 1px; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.nxsdc-tri span small { font-size: 13px; color: var(--nx-muted); }
+.nxsdc-sla .who { display: none; font-size: 13px; color: var(--nx-muted); }
+/* ใบประเภทคำร้อง */
+.nxsdc-st { display: grid; gap: 0; padding: 4px 22px; }
+.nxsdc-sth { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; }
+.nxsdc-sth h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxsdc-sth h3 code { font-family: var(--nx-mono); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxsdc-sth p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxsdc-stb { display: grid; gap: 16px; padding: 16px 0 18px; border-top: 1px solid var(--nx-line); }
+.nxsdc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.nxsdc-grid .w2 { grid-column: span 2; }
+.nxsdc-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxsdc-acc button, .nxsdc-acc button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nasx .nxsdc-acc button[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); }
+.nxsdc-mx { display: grid; grid-template-columns: 120px repeat(3, minmax(0, 1fr)); gap: 8px 12px; align-items: start; }
+.nxsdc-mx > span { font-size: 13.5px; color: var(--nx-soft); min-height: 44px; display: flex; align-items: center; }
+.nxsdc-mx.hd > span { min-height: 0; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-mx label { display: grid; gap: 4px; min-width: 0; }
+.nxsdc-mx label small { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxsdc-mx label em { display: none; font-style: normal; font-size: 13px; color: var(--nx-muted); }
+/* วันหยุด: แถบ 12 เดือน + รายการ */
+.nxsdc-year { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; padding: 18px 0 14px; }
+.nxsdc-mon { display: grid; gap: 6px; justify-items: center; padding: 10px 2px; border-radius: 12px; border: 1px solid var(--nx-line); min-width: 0; }
+.nxsdc-mon.now { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); }
+.nxsdc-mon span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxsdc-mon b { font-size: 20px; font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+.nxsdc-mon b.z { color: var(--nx-muted); opacity: .5; }
+.nxsdc-hol { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-hol.past { opacity: .55; }
+.nxsdc-hol time { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--nx-soft); white-space: nowrap; }
+.nxsdc-hol time small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-hol b { font-weight: 500; font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxsdc-add { display: grid; grid-template-columns: 190px minmax(0, 1fr) max-content; gap: 12px 16px; align-items: end; padding: 16px 0; }
+/* ทั่วไป: ช่องป้ายชื่อ */
+.nxsdc-lab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 0 18px; }
+.nxsdc-lab label { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxsdc-lab label > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+@container nxr (max-width: 900px) {
+  .nxsdc-sla { grid-template-columns: minmax(0, 1fr) max-content; } .nxsdc-sla.hd { display: none; }
+  .nxsdc-sla .nxsdc-tri { grid-column: 1 / -1; } .nxsdc-sla .who { display: block; grid-column: 1 / -1; }
+  .nxsdc-sla > b { grid-row: 1; } .nxsdc-sla > .nxr-btn { grid-row: 1; grid-column: 2; }
+  .nxsdc-grid, .nxsdc-lab { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxsdc-grid .w2 { grid-column: 1 / -1; }
+  .nxsdc-year { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container nxr (max-width: 560px) {
+  .nxsdc-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nxsdc-hours .nxdm-fld { width: calc(50% - 10px); }
+  .nxsdc-st { padding: 4px 16px; } .nxsdc-sth { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-grid, .nxsdc-lab { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-mx { grid-template-columns: minmax(0, 1fr); } .nxsdc-mx.hd { display: none; } .nxsdc-mx label em { display: block; }
+  .nxsdc-mx > span { min-height: 0; padding-top: 6px; font-weight: 500; color: var(--nx-text); }
+  .nxsdc-year { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nxsdc-hol { grid-template-columns: minmax(0, 1fr) auto; } .nxsdc-hol time { grid-column: 1 / -1; } .nxsdc-hol time small { display: inline; margin-left: 8px; }
+  .nxsdc-add { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-tri { grid-template-columns: minmax(0, 1fr); }
+}
+/*__NXSDC_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>นาฬิกาของงาน</b> — ตั้งค่า Service Desk 4 แท็บ: เวลาทำการเป็นแถบสัปดาห์ที่วาดช่วงทำการและช่วงพัก บอกนาทีทำการต่อวันสดๆ · ประเภทคำร้องเป็นใบอ่านเป็นประโยค กางแก้ในที่ · วันหยุดมีแถบ 12 เดือน บอกวันหยุดถัดไปและวันที่ไม่มีผล · ทั่วไปเป็นใบค่าตั้งมีปุ่มคืนค่า · เวลาทำการ ค่า SLA ประเภทคำร้อง และค่าทั่วไปเป็นของจริงวันที่ 12 ต.ค. 2569 วันหยุดช่วงปลายปีและชื่อคนเป็นตัวอย่าง · ลองกดได้ทุกปุ่ม (ไม่มีอะไรถูกบันทึก)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxcfg nxsdc"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),pen:I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),trash:I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),copy:I('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>')};
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const own='<span class="nxcfg-own"><i></i>ตั้งเอง</span>';
+const sw=(on,label,attr,txt)=>'<button type="button" role="switch" class="nxcfg-sw" aria-checked="'+on+'" aria-label="'+esc(label)+'" '+attr+'><i></i>'+(txt||(on?"เปิดใช้":"ปิดอยู่"))+'</button>';
+const saveBar=(n,label,what,attr)=>'<div class="nxcfg-save"><p class="'+(n?"":"ok")+'" role="status"><i></i>'+(n?"แก้ไข "+n+" "+what+" ยังไม่ได้บันทึก":"ค่าที่เห็นคือค่าที่บันทึกไว้")+'</p><div><button type="button" class="nxr-btn" data-undo="'+attr+'" '+(n?"":"disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" data-save="'+attr+'" '+(n?"":"disabled")+'>'+ICON.check+label+'</button></div></div>';
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2400)};
+let dlgYes=null;
+const ask=(title,body,label,danger,yes)=>{dlgYes=yes;$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxsdc"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn '+(danger?"dng":"pri")+'" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';$("dlg").querySelector('[data-dlg="no"]').focus()};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+// ───────── ข้อมูล ─────────  เวลาทำการ SLA ประเภทคำร้อง ค่าทั่วไป = ของจริง
+const DAYS=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"],DSHORT=["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
+const HSAVED={days:[1,2,3,4,5,6],from:"09:00",to:"17:00",brk:true,bf:"12:00",bt:"13:00"};let H=clone(HSAVED);
+const mm=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+const perDayOf=h=>{const s=mm(h.from),e=mm(h.to);if(!(e>s))return 0;let n=e-s;if(h.brk){const a=Math.max(s,mm(h.bf)),b=Math.min(e,mm(h.bt));if(b>a)n-=b-a}return n};
+const fmt=(mins,per)=>{const day=per>0?per:420,total=Math.round(mins);if(total<60)return total+" นาที";const d=Math.floor(total/day),rest=total-d*day,h=Math.floor(rest/60),m=rest%60,p=[];if(d)p.push(d+" วันทำการ");if(h)p.push(h+" ชม.");if(m)p.push(d?m+" นาที":m+" น.");return p.join(" ")};
+const PR=[["high","ด่วนสูง"],["medium","ปกติ"],["low","ต่ำ"]];
+const CENTRAL={resolve:{high:240,medium:1440,low:4320},respond:{high:60,medium:240,low:480}};
+const ACC=[["neutral","เทา","var(--nx-muted)"],["amber","เหลือง","var(--nx-warn)"],["violet","ม่วง","#a78bfa"],["sky","ฟ้า","var(--nx-info)"],["emerald","เขียว","var(--nx-ok)"],["rose","แดง","var(--nx-crit)"]];
+const USERS=[["","ไม่มอบหมายอัตโนมัติ"],["a","ผู้ดูแลระบบ"],["b","เจ้าหน้าที่ IT ก"],["c","เจ้าหน้าที่ IT ข"],["d","โปรแกรมเมอร์ HIS"],["e","โปรแกรมเมอร์ CRM"],["f","เจ้าหน้าที่กราฟิก"]];
+const uname=k=>USERS.find(u=>u[0]===k)?.[1]??k;
+let SID=3;
+let ST=[
+ {id:1,code:"it_support",name:"แจ้งปัญหา IT ทั่วไปภายในองค์กร",prefix:"RQ",accent:"sky",def:"",bak:"",resolve:{high:120,medium:240,low:480},respond:{high:60,medium:120,low:240},rating:true,active:true,sys:true,count:15},
+ {id:2,code:"his",name:"แจ้งปัญหาระบบ HIS",prefix:"HIS",accent:"sky",def:"d",bak:"e",resolve:{high:480,medium:960,low:3360},respond:{high:60,medium:120,low:180},rating:true,active:true,sys:false,count:3},
+ {id:3,code:"crm",name:"แจ้งปัญหาระบบ CRM",prefix:"CRM",accent:"amber",def:"e",bak:"",resolve:{high:480,medium:960,low:3360},respond:{high:60,medium:120,low:180},rating:true,active:true,sys:false,count:0},
+];
+let editing=null,draft=null,stErr="",creating=false;
+const blank=()=>({id:0,code:"",name:"",prefix:"",accent:"neutral",def:"",bak:"",resolve:{},respond:{},rating:true,active:true,sys:false,count:0});
+const eff=(s,kind,p)=>s[kind][p]||CENTRAL[kind][p];
+let HOL=[["2026-01-01","ชดเชยพิเศษปีใหม่"],["2026-01-02","ชดเชยพิเศษปีใหม่"],["2026-01-03","ชดเชยพิเศษปีใหม่"],["2026-03-03","วันมาฆบูชา"],["2026-04-13","วันสงกรานต์"],["2026-04-14","วันสงกรานต์"],["2026-04-15","วันสงกรานต์"],["2026-05-01","วันแรงงาน"],["2026-06-01","วันหยุดชดเชยวันวิสาขบูชา"],["2026-06-03","วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี"],["2026-07-29","วันหยุดชดเชยวันเฉลิมพระชนมพรรษา ร.10"],["2026-09-28","วันหยุดขององค์กร (ตัวอย่าง)"],["2026-12-31","วันสิ้นปี (ตัวอย่าง)"]].map((h,i)=>({id:i+1,date:h[0],name:h[1]}));
+const TODAY="2026-10-12";let hYear=2026,hDate="",hName="",hErr="";
+const TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const thd=iso=>{const [y,m,d]=iso.split("-").map(Number);return d+" "+TM[m-1]+" "+(y+543)};
+const dow=iso=>new Date(iso+"T12:00:00Z").getUTCDay();
+const daysTo=iso=>Math.round((Date.parse(iso)-Date.parse(TODAY))/864e5);
+const GDEF={maxFiles:3,retention:90,discord:true,prio:{high:"สูง",medium:"ปานกลาง",low:"ต่ำ"},status:{new:"ใหม่",reviewing:"กำลังตรวจสอบ",waiting_parts:"รออะไหล่",converted:"แปลงเป็นใบซ่อม",closed:"ปิดแล้ว"}};
+const GSAVED=clone(GDEF);let G=clone(GSAVED);
+const PH={high:"ด่วนสูง",medium:"ปานกลาง (ค่ากลาง)",low:"ไม่เร่ง"};
+const flat=o=>[["maxFiles",o.maxFiles],["retention",o.retention],["discord",o.discord],...Object.entries(o.prio).map(e=>["p."+e[0],e[1]]),...Object.entries(o.status).map(e=>["s."+e[0],e[1]])];
+const gDirty=()=>{const a=flat(G),b=flat(GSAVED);return a.filter((x,i)=>String(x[1])!==String(b[i][1])).length};
+const hDirty=()=>["days","from","to","brk","bf","bt"].filter(k=>JSON.stringify(H[k])!==JSON.stringify(HSAVED[k])).length;
+let tab="sla";
+
+// ───────── SLA & เวลาทำการ ─────────
+function slaTab(){
+ const per=perDayOf(H),savedPer=perDayOf(HSAVED),s=mm(H.from),e=mm(H.to),ok=e>s;
+ const line=on=>{if(!on||!ok)return '<div class="nxsdc-line"></div>';let h='<div class="nxsdc-line"><i style="--a:'+(s/14.4)+'%;--w:'+((e-s)/14.4)+'%"></i>';if(H.brk){const a=Math.max(s,mm(H.bf)),b=Math.min(e,mm(H.bt));if(b>a)h+='<i class="brk" style="--a:'+(a/14.4)+'%;--w:'+((b-a)/14.4)+'%"></i>'}return h+'</div>'};
+ const week=DAYS.map((d,i)=>{const on=H.days.includes(i);return '<button type="button" class="nxsdc-day" data-day="'+i+'" aria-pressed="'+on+'" aria-label="'+d+(on?" เป็นวันทำงาน":" ไม่ใช่วันทำงาน")+'"><b>'+d+'</b>'+line(on)+'<small>'+(on?(ok?H.from+"–"+H.to:"เวลาไม่ถูกต้อง"):"หยุด")+'</small></button>'}).join("");
+ const err=!ok?"เวลาปิดต้องหลังเวลาเปิด":H.days.length===0?"ต้องเลือกวันทำงานอย่างน้อย 1 วัน":H.brk&&!(mm(H.bt)>mm(H.bf))?"เวลาเลิกพักต้องหลังเวลาเริ่มพัก":H.brk&&(mm(H.bf)<s||mm(H.bt)>e)?"ช่วงพักต้องอยู่ในเวลาทำการ":"";
+ const rows=ST.map(st=>'<div class="nxsdc-sla"><b><span class="nxsdc-dot" style="--c:'+ACC.find(a=>a[0]===st.accent)[2]+'"></span>'+esc(st.name)+(st.active?"":tag("","ปิดอยู่"))+'</b><span class="who">ตอบรับ</span><div class="nxsdc-tri">'+PR.map(p=>'<span>'+fmt(eff(st,"respond",p[0]),savedPer)+'<small>'+p[1]+'</small></span>').join("")+'</div><span class="who">แก้ไขเสร็จ</span><div class="nxsdc-tri">'+PR.map(p=>'<span>'+fmt(eff(st,"resolve",p[0]),savedPer)+'<small>'+p[1]+'</small></span>').join("")+'</div><button type="button" class="nxr-btn" data-goedit="'+st.id+'">'+ICON.pen+'แก้ไข</button></div>').join("");
+ return '<div class="nxdm-sec"><h2><span>เวลาทำการ · นาฬิกาของ SLA และ KPI เดินเฉพาะช่วงนี้</span></h2><section class="nx-card nx-still nxdm-card">'
+ +'<div class="nxsdc-week" role="group" aria-label="วันทำงาน">'+week+'</div>'
+ +'<div class="nxsdc-hours"><label class="nxdm-fld">เปิดทำการ<input class="nxdm-in" type="time" data-h="from" value="'+H.from+'"></label><label class="nxdm-fld">ปิดทำการ<input class="nxdm-in" type="time" data-h="to" value="'+H.to+'"></label>'
+ +sw(H.brk,"หักช่วงพักออกจากนาฬิกา",'data-brk',H.brk?"หักช่วงพัก":"ไม่หักช่วงพัก")
+ +(H.brk?'<label class="nxdm-fld">เริ่มพัก<input class="nxdm-in" type="time" data-h="bf" value="'+H.bf+'"></label><label class="nxdm-fld">เลิกพัก<input class="nxdm-in" type="time" data-h="bt" value="'+H.bt+'"></label>':'')+'</div>'
+ +(err?'<p class="nxdm-err" role="alert" style="padding-bottom:14px">'+err+'</p>':'<p class="nxsdc-sumline">ทำการ <b>'+H.days.length+' วันต่อสัปดาห์</b> วันละ <b>'+per+' นาทีทำการ</b> ('+fmt(per,99999)+') · 1 วันทำการของ SLA = '+per+' นาที'+(per!==savedPer?' <span style="color:var(--nx-warn)">· เดิม '+savedPer+' นาที เส้นตายของคำร้องที่ยังไม่ปิดจะขยับตามเมื่อบันทึก</span>':'')+'</p>')
+ +'</section></div>'
+ +'<div class="nxdm-sec"><h2><span>เส้นตายที่มีผลจริงของแต่ละประเภทคำร้อง</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxsdc-sla hd"><span>ประเภทคำร้อง</span><span>ตอบรับภายใน</span><span>แก้ไขเสร็จภายใน</span><span style="width:86px"></span></div>'+rows+'</section><p class="nxdm-note">หน่วยเป็นเวลาทำการ (1 วันทำการ = '+savedPer+' นาที ตามเวลาทำการที่บันทึกไว้) · ตัวเลขชุดเดียวกับที่กระดานใช้ติดธงเกินกำหนดและที่ KPI ใช้ตัดสิน · กด “แก้ไข” เพื่อตั้ง SLA ของประเภทนั้น</p></div>'
+ +saveBar(err?0:hDirty(),"บันทึกเวลาทำการ","ช่อง","hours");
+}
+
+// ───────── ประเภทคำร้อง ─────────
+function stBody(s,isNew){
+ const gone="";
+ const mx=kind=>PR.map(p=>{const v=s[kind][p[0]];return '<label><em>'+p[1]+'</em><input class="nxdm-in" type="number" min="1" inputmode="numeric" data-sla="'+kind+'.'+p[0]+'" value="'+(v??"")+'" placeholder="'+CENTRAL[kind][p[0]]+'" aria-label="SLA '+(kind==="respond"?"ตอบรับ":"แก้ไขเสร็จ")+' '+p[1]+' (นาที)"><small>'+(v>0?"= "+fmt(v,perDayOf(HSAVED)):"เว้นว่าง = "+fmt(CENTRAL[kind][p[0]],perDayOf(HSAVED)))+'</small></label>'}).join("");
+ return '<div class="nxsdc-stb">'
+ +'<div class="nxsdc-grid"><label class="nxdm-fld">รหัส'+(isNew?" (ภาษาอังกฤษ แก้ไม่ได้หลังสร้าง)":" (แก้ไม่ได้)")+'<input class="nxdm-in" data-f="code" value="'+esc(s.code)+'" '+(isNew?'placeholder="เช่น his"':"disabled")+'></label><label class="nxdm-fld">ชื่อที่แสดง<input class="nxdm-in" data-f="name" value="'+esc(s.name)+'" placeholder="เช่น ระบบ HIS"></label><label class="nxdm-fld">ตัวนำหน้าเลขที่<input class="nxdm-in" data-f="prefix" value="'+esc(s.prefix)+'" placeholder="HIS"></label></div>'
+ +'<div class="nxdm-fld"><span>สีป้าย</span><div class="nxsdc-acc" role="group" aria-label="สีป้าย">'+ACC.map(a=>'<button type="button" data-acc="'+a[0]+'" aria-pressed="'+(s.accent===a[0])+'"><span class="nxsdc-dot" style="--c:'+a[2]+'"></span>'+a[1]+'</button>').join("")+'</div></div>'
+ +'<div class="nxsdc-grid"><label class="nxdm-fld">ผู้รับเรื่องเริ่มต้น<select class="nxdm-in" data-f="def">'+USERS.map(u=>'<option value="'+u[0]+'" '+(u[0]===s.def?"selected":"")+'>'+u[1]+'</option>').join("")+'</select></label><label class="nxdm-fld">ผู้รับเรื่องสำรอง<select class="nxdm-in" data-f="bak">'+USERS.map((u,i)=>'<option value="'+u[0]+'" '+(u[0]===s.bak?"selected":"")+'>'+(i?u[1]:"ไม่มี")+'</option>').join("")+'</select></label><p class="nxdm-note" style="align-self:end;min-height:44px;display:flex;align-items:center">ผู้รับเรื่องสำรองคือคนที่กดรับเรื่องแทนได้ตอนคนหลักลา</p></div>'
+ +'<div class="nxdm-fld"><span>SLA เป็นนาทีทำการ · เว้นว่างแล้วใช้ค่าตั้งต้นของระบบ (ตัวเลขจางในช่อง)</span><div class="nxsdc-mx hd"><span></span>'+PR.map(p=>'<span>'+p[1]+'</span>').join("")+'</div><div class="nxsdc-mx"><span>ตอบรับภายใน</span>'+mx("respond")+'</div><div class="nxsdc-mx"><span>แก้ไขเสร็จภายใน</span>'+mx("resolve")+'</div></div>'
+ +'<div class="nxdm-acts" style="justify-content:flex-start">'+sw(s.rating,"เก็บคะแนนความพึงพอใจจากผู้แจ้ง",'data-tg="rating"',s.rating?"เก็บคะแนนความพึงพอใจ":"ไม่เก็บคะแนนความพึงพอใจ")+(isNew?"":sw(s.active,"เปิดใช้งาน โผล่ในฟอร์มสาธารณะ",'data-tg="active"',s.active?"เปิดใช้งาน ขึ้นในฟอร์มสาธารณะ":"ปิดอยู่ ไม่ขึ้นในฟอร์มสาธารณะ"))+'</div>'
+ +(stErr?'<p class="nxdm-err" role="alert">'+esc(stErr)+'</p>':'')
+ +'<div class="nxdm-acts"><button type="button" class="nxr-btn" data-stcancel>ยกเลิก</button><button type="button" class="nxr-btn pri" data-stsave>'+ICON.check+(isNew?"สร้างประเภทคำร้อง":"บันทึกประเภทนี้")+'</button></div></div>';
+}
+function streamsTab(){
+ const per=perDayOf(HSAVED);
+ const noWho=ST.filter(s=>s.active&&!s.def);
+ const card=s=>{const ed=editing===s.id,c=ACC.find(a=>a[0]===s.accent)[2];
+  return '<section class="nx-card nx-still nxsdc-st" id="st-'+s.id+'"><div class="nxsdc-sth"><div><h3><span class="nxsdc-dot" style="--c:'+c+'"></span>'+esc(s.name)+'<code>'+s.code+' · '+esc(s.prefix)+'-…</code>'+(s.active?"":tag("","ปิดอยู่"))+(s.sys?tag("","ประเภทของระบบ ลบไม่ได้"):"")+'</h3><p>'+(s.def?"คำร้องใหม่มอบหมายให้ "+uname(s.def)+(s.bak?" · สำรอง "+uname(s.bak):""):'<span style="color:var(--nx-warn)">คำร้องใหม่ยังไม่ถูกมอบหมายให้ใคร</span>')+' · ตอบรับ '+PR.map(p=>fmt(eff(s,"respond",p[0]),per)).join(" / ")+' · แก้เสร็จ '+PR.map(p=>fmt(eff(s,"resolve",p[0]),per)).join(" / ")+' · คำร้องทั้งหมด '+s.count+' ใบ</p></div><div class="nxdm-acts"><button type="button" class="nxr-btn" data-stedit="'+s.id+'" aria-expanded="'+ed+'">'+ICON.pen+(ed?"พับ":"แก้ไข")+'</button>'+(s.sys?"":'<button type="button" class="nxr-btn ico dng" data-stdel="'+s.id+'" aria-label="ลบประเภทคำร้อง '+esc(s.name)+'">'+ICON.trash+'</button>')+'</div></div>'+(ed?stBody(draft,false):"")+'</section>'};
+ return (noWho.length?'<div class="nxdm-box warn"><b>'+noWho.length+' ประเภทยังไม่มีผู้รับเรื่องเริ่มต้น</b><span>'+noWho.map(s=>esc(s.name)).join(" · ")+' — คำร้องใหม่เข้ากองกลาง รอคนกดรับเอง</span></div>':'')
+ +'<div class="nxdm-sec"><h2><span>ประเภทคำร้อง · '+ST.length+' ประเภท เรียงตามลำดับในฟอร์ม</span>'+(creating?"":'<button type="button" class="nxr-btn" data-stnew>'+ICON.plus+'เพิ่มประเภทคำร้อง</button>')+'</h2>'
+ +(creating?'<section class="nx-card nx-still nxsdc-st"><div class="nxsdc-sth"><div><h3>ประเภทคำร้องใหม่</h3><p>ฟอร์มแจ้งปัญหาสาธารณะจะมีตัวเลือกนี้เพิ่ม และมีกระดานของตัวเอง</p></div></div>'+stBody(draft,true)+'</section>':'')
+ +ST.map(card).join("")+'</div>'
+ +'<p class="nxdm-note">แต่ละประเภทมี SLA และตัวชี้วัด KPI ของตัวเอง คำร้องของประเภทหนึ่งไม่ถูกนับปนกับ KPI ของอีกประเภท · ปุ่มถังขยะคือลบถาวร ถ้าต้องการปิดชั่วคราวให้กดแก้ไขแล้วปิดสวิตช์เปิดใช้งาน</p>';
+}
+
+// ───────── วันหยุด ─────────
+function holTab(){
+ const years=[...new Set(HOL.map(h=>Number(h.date.slice(0,4))))].sort((a,b)=>b-a);if(!years.includes(hYear))years.unshift(hYear);
+ const list=HOL.filter(h=>h.date.startsWith(String(hYear))).sort((a,b)=>a.date<b.date?-1:1);
+ const next=HOL.filter(h=>h.date>=TODAY).sort((a,b)=>a.date<b.date?-1:1)[0];
+ const noEffect=list.filter(h=>!HSAVED.days.includes(dow(h.date)));
+ const months=TM.map((m,i)=>{const n=list.filter(h=>Number(h.date.slice(5,7))===i+1).length;return '<div class="nxsdc-mon '+(hYear===2026&&i===9?"now":"")+'"><span>'+m+'</span><b class="'+(n?"":"z")+'">'+n+'</b></div>'}).join("");
+ return '<div class="nxdm-tiles" style="--n:3"><section class="nx-card nx-still nxdm-tile"><h3>วันหยุดปี '+(hYear+543)+'</h3><strong>'+list.length+'<span>วัน</span></strong><small>'+(noEffect.length?noEffect.length+" วันตรงกับวันหยุดประจำสัปดาห์ จึงไม่มีผลกับเส้นตาย":"ทุกวันตรงกับวันทำงาน มีผลกับเส้นตายครบ")+'</small></section>'
+ +'<section class="nx-card nx-still nxdm-tile"><h3>วันหยุดถัดไป</h3>'+(next?'<strong class="md">'+thd(next.date)+'</strong><small>'+esc(next.name)+' · อีก '+daysTo(next.date)+' วัน</small>':'<strong class="md">ไม่มี</strong><small>ยังไม่ได้กรอกวันหยุดหลังจากวันนี้</small>')+'</section>'
+ +'<section class="nx-card nx-still nxdm-tile"><h3>ปีถัดไป ('+(2027+543)+')</h3>'+(HOL.some(h=>h.date.startsWith("2027"))?'<strong class="md">กรอกแล้ว</strong><small>'+HOL.filter(h=>h.date.startsWith("2027")).length+' วัน</small>':'<strong class="md">ยังไม่ได้กรอก</strong><small>คัดลอกจากปีนี้แล้วแก้วันที่ได้</small><button type="button" class="nxr-btn" data-copy>'+ICON.copy+'คัดลอกจากปี '+(2026+543)+'</button>')+'</section></div>'
+ +'<div class="nxdm-sec"><h2><span>วันหยุดองค์กร</span><span class="nx-seg" role="group" aria-label="ปี">'+years.map(y=>'<button type="button" data-year="'+y+'" aria-pressed="'+(y===hYear)+'">'+(y+543)+'</button>').join("")+'</span></h2><section class="nx-card nx-still nxdm-card">'
+ +'<div class="nxsdc-year" aria-label="จำนวนวันหยุดรายเดือน">'+months+'</div>'
+ +(list.length?list.map(h=>{const off=!HSAVED.days.includes(dow(h.date)),past=h.date<TODAY;return '<div class="nxsdc-hol '+(past?"past":"")+'"><time>'+thd(h.date)+'<small>วัน'+DAYS[dow(h.date)]+'</small></time><b>'+esc(h.name)+(off?tag("warn","ตรงกับวันหยุดประจำสัปดาห์ ไม่มีผล"):"")+(past?tag("","ผ่านไปแล้ว"):"")+'</b><button type="button" class="nxr-btn ico dng" data-hdel="'+h.id+'" aria-label="ลบวันหยุด '+esc(h.name)+' ('+thd(h.date)+')">'+ICON.trash+'</button></div>'}).join(""):'<div class="nxdm-empty"><b>ยังไม่ได้ตั้งวันหยุดของปี '+(hYear+543)+'</b>ระบบข้ามเฉพาะวันหยุดประจำสัปดาห์ไปก่อน จนกว่าจะกรอกวันหยุดของปีนี้</div>')
+ +'<div class="nxsdc-add" style="border-top:1px solid var(--nx-line)"><label class="nxdm-fld">วันที่<input class="nxdm-in" type="date" id="h-date" value="'+hDate+'"></label><label class="nxdm-fld">ชื่อวันหยุด<input class="nxdm-in" id="h-name" value="'+esc(hName)+'" placeholder="เช่น วันสงกรานต์ (ชดเชย)">'+(hErr?'<span class="nxdm-err" role="alert">'+esc(hErr)+'</span>':'')+'</label><button type="button" class="nxr-btn" data-hadd style="align-self:'+(hErr?"center":"end")+'">'+ICON.plus+'เพิ่มวันหยุด</button></div>'
+ +'</section><p class="nxdm-note">องค์กรเลื่อนวันหยุดเองได้ ไม่ตรงปฏิทินราชการเสมอไป ระบบจึงไม่เดาให้ · เพิ่มและลบมีผลทันทีกับเส้นตาย SLA ของคำร้องที่คาบเกี่ยววันนั้นและ KPI ทุกข้อ</p></div>';
+}
+
+// ───────── ทั่วไป ─────────
+function genTab(){
+ const lab=(grp,k,hint)=>{const v=G[grp][k],d=GDEF[grp][k];return '<label><span>'+hint+(v!==d?own:"")+'</span><input class="nxdm-in" maxlength="40" data-g="'+grp+'.'+k+'" value="'+esc(v)+'" placeholder="'+esc(d)+'"></label>'};
+ const num=(k,min,max,unit,label)=>'<div class="nxcfg-ctl"><span class="nxcfg-num"><button type="button" data-step="'+k+',-1" aria-label="ลด '+label+'" '+(G[k]<=min?"disabled":"")+'>−</button><input type="number" inputmode="numeric" min="'+min+'" max="'+max+'" data-n="'+k+'" value="'+G[k]+'" aria-label="'+label+'"><button type="button" data-step="'+k+',1" aria-label="เพิ่ม '+label+'" '+(G[k]>=max?"disabled":"")+'>+</button></span><span class="nxcfg-unit">'+unit+'</span>'+(G[k]!==GDEF[k]?'<button type="button" class="nxcfg-rst" data-grst="'+k+'" aria-label="คืนค่าเริ่มต้นของ '+label+'" title="คืนค่าเริ่มต้น">'+ICON.undo+'</button>':'<span class="nxcfg-rst-gap"></span>')+'</div>';
+ return '<div class="nxdm-sec"><h2><span>คำร้องและกระดาน</span></h2><section class="nx-card nx-still nxcfg-card">'
+ +'<div class="nxcfg-row"><div class="nxcfg-lab"><b>ไฟล์แนบสูงสุดต่อคำร้อง'+(G.maxFiles!==GDEF.maxFiles?own:"")+'</b><small>จำนวนรูปที่ผู้แจ้งแนบได้ต่อ 1 คำร้อง · 1–10 ไฟล์ · ค่าเริ่มต้น 3</small></div>'+num("maxFiles",1,10,"ไฟล์","จำนวนไฟล์สูงสุด")+'</div>'
+ +'<div class="nxcfg-row"><div class="nxcfg-lab"><b>แสดงงานที่ปิดแล้วย้อนหลัง'+(G.retention!==GDEF.retention?own:"")+'</b><small>งานที่ปิดหรือแปลงเป็นใบซ่อมแล้วอยู่บนกระดานกี่วัน ข้อมูลไม่ถูกลบ แค่ไม่ดึงมาแสดง · 7–3,650 วัน · ค่าเริ่มต้น 90</small></div>'+num("retention",7,3650,"วัน","จำนวนวันที่แสดงงานที่ปิดแล้ว")+'</div>'
+ +'<div class="nxcfg-row"><div class="nxcfg-lab"><b>แจ้งเตือน Discord เมื่อมีคำร้องใหม่'+(G.discord!==GDEF.discord?own:"")+'</b><small>ส่งข้อความเข้าห้องของประเภทคำร้องนั้นทุกครั้งที่มีคำร้องเข้า · ห้องตั้งที่หน้าการแจ้งเตือนและเชื่อมต่อ · ค่าเริ่มต้น เปิด</small></div><div class="nxcfg-ctl">'+sw(G.discord,"แจ้งเตือน Discord เมื่อมีคำร้องใหม่",'data-gsw')+'<span class="nxcfg-rst-gap"></span></div></div>'
+ +'</section><div class="nxdm-tools"><p class="nxdm-note">วงเงินอนุมัติค่าซ่อมย้ายไปอยู่หมวดซ่อมบำรุงและ PM</p><a class="nxr-btn" href="#" data-toast="ไปหน้าวงเงินอนุมัติค่าซ่อม">วงเงินอนุมัติค่าซ่อม'+ICON.right+'</a></div></div>'
+ +'<div class="nxdm-sec"><h2><span>ป้ายชื่อความเร่งด่วน</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxsdc-lab">'+["high","medium","low"].map(k=>lab("prio",k,PH[k])).join("")+'</div></section></div>'
+ +'<div class="nxdm-sec"><h2><span>ป้ายชื่อสถานะคำร้อง</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxsdc-lab">'+Object.keys(GDEF.status).map(k=>lab("status",k,GDEF.status[k])).join("")+'</div></section><p class="nxdm-note">ข้อความที่แสดงบนกระดาน ป้าย และตัวเลือก สีคงเดิมตามระบบ · เว้นว่างแล้วบันทึก ระบบใช้ข้อความเริ่มต้น (ตัวอักษรจางในช่อง)</p></div>'
+ +'<div class="nxdm-acts"><button type="button" class="nxr-btn" data-gall '+(JSON.stringify(G)===JSON.stringify(GDEF)?"disabled":"")+'>'+ICON.undo+'คืนค่าเริ่มต้นทั้งแท็บ</button></div>'
+ +saveBar(gDirty(),"บันทึกการตั้งค่าทั่วไป","ช่อง","general");
+}
+
+const TABS=[["sla","SLA & เวลาทำการ"],["streams","ประเภทคำร้อง"],["holidays","วันหยุด"],["general","ทั่วไป"]];
+function render(keep){const y=scrollY;const cnt={streams:ST.length,holidays:HOL.length};
+ $("page").innerHTML='<div class="nxrp-title"><div><h1>ตั้งค่า Service Desk</h1><p>นาฬิกาของคำร้องเดินตอนไหน และแต่ละประเภทต้องเสร็จเร็วแค่ไหน · ทุกค่ากระทบเส้นตายของคำร้องและตัวชี้วัด KPI</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>'
+ +'<div class="nx-seg" role="group" aria-label="หมวดตั้งค่า Service Desk">'+TABS.map(t=>'<button type="button" data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+(cnt[t[0]]!=null?" · "+cnt[t[0]]:"")+((t[0]==="sla"&&hDirty())||(t[0]==="general"&&gDirty())||(t[0]==="streams"&&(editing||creating))?" •":"")+'</button>').join("")+'</div>'
+ +(tab==="sla"?slaTab():tab==="streams"?streamsTab():tab==="holidays"?holTab():genTab());
+ if(keep){const el=document.querySelector(keep);if(el){el.focus();const v=el.value;if(v!=null&&el.setSelectionRange&&/^(text|search|)$/.test(el.type||""))try{el.setSelectionRange(v.length,v.length)}catch{}}}scrollTo(0,y)}
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("[data-dlg]");if(!b&&!e.target.classList.contains("mk-dlg"))return;const y=dlgYes;$("dlg").innerHTML="";dlgYes=null;if(b&&b.dataset.dlg==="yes"&&y)y()});
+$("page").addEventListener("click",e=>{
+ const b=e.target.closest("button,a");if(!b)return;const d=b.dataset;if(b.tagName==="A")e.preventDefault();
+ if(d.toast)return toast(d.toast);
+ if(d.tab){tab=d.tab;render('[data-tab="'+d.tab+'"]');return scrollTo(0,0)}
+ // เวลาทำการ
+ if(d.day!=null){const i=Number(d.day);H.days=H.days.includes(i)?H.days.filter(x=>x!==i):[...H.days,i].sort();return render('[data-day="'+i+'"]')}
+ if("brk" in d){H.brk=!H.brk;return render("[data-brk]")}
+ if(d.goedit){tab="streams";editing=Number(d.goedit);draft=clone(ST.find(s=>s.id===editing));creating=false;stErr="";render();return document.getElementById("st-"+editing).scrollIntoView({block:"start"})}
+ if(d.undo==="hours"){H=clone(HSAVED);return render()}
+ if(d.save==="hours"){Object.assign(HSAVED,clone(H));toast("บันทึกเวลาทำการแล้ว มีผลกับแถบ SLA และ KPI ทันที");return render()}
+ // ประเภทคำร้อง
+ if(d.stedit){const id=Number(d.stedit);if(editing===id){editing=null;draft=null}else{editing=id;draft=clone(ST.find(s=>s.id===id));creating=false}stErr="";return render('[data-stedit="'+id+'"]')}
+ if("stnew" in d){creating=true;editing=null;draft=blank();stErr="";return render('[data-f="code"]')}
+ if(d.acc){draft.accent=d.acc;return render('[data-acc="'+d.acc+'"]')}
+ if(d.tg){draft[d.tg]=!draft[d.tg];return render('[data-tg="'+d.tg+'"]')}
+ if("stcancel" in d){editing=null;creating=false;draft=null;stErr="";return render()}
+ if("stsave" in d){if(creating&&!/^[a-z][a-z0-9_]*$/.test(draft.code)){stErr="รหัสต้องเป็นตัวอักษรอังกฤษพิมพ์เล็ก ตัวเลข หรือขีดล่าง และขึ้นต้นด้วยตัวอักษร";return render('[data-f="code"]')}
+  if(!draft.name.trim()||!draft.prefix.trim()){stErr="กรอกชื่อที่แสดงและตัวนำหน้าเลขที่";return render('[data-f="name"]')}
+  for(const k of ["respond","resolve"])for(const p of PR){const v=draft[k][p[0]];if(v!=null&&v!==""&&(!Number.isInteger(v)||v<1||v>100000)){stErr="SLA "+(k==="respond"?"ตอบรับ":"แก้ไขเสร็จ")+" ("+p[1]+") ต้องเป็นจำนวนเต็ม 1–100,000 นาที หรือเว้นว่างไว้";return render('[data-sla="'+k+"."+p[0]+'"]')}}
+  if(creating){draft.id=++SID;ST.push(draft);toast("สร้างประเภทคำร้อง “"+draft.name+"” แล้ว")}else{ST=ST.map(s=>s.id===draft.id?draft:s);toast("บันทึกประเภท “"+draft.name+"” แล้ว")}editing=null;creating=false;draft=null;stErr="";return render()}
+ if(d.stdel){const s=ST.find(x=>x.id===Number(d.stdel));return ask("ลบประเภทคำร้อง “"+s.name+"”?","ประเภทนี้จะหายจากหน้านี้และจากฟอร์มสาธารณะ เปิดกลับจากหน้าจอไม่ได้ และรหัส "+s.code+" ใช้ตั้งประเภทใหม่ไม่ได้อีก คำร้องเก่า "+s.count+" ใบยังอยู่ครบ ถ้าต้องการแค่ปิดชั่วคราว ให้กดแก้ไขแล้วปิดสวิตช์เปิดใช้งาน","ลบประเภทคำร้อง",true,()=>{if(s.count>0&&s.id===2)return toast("ลบไม่ได้ ยังมีคำร้องที่ไม่ปิดอยู่ในประเภทนี้");ST=ST.filter(x=>x.id!==s.id);toast("ลบประเภทคำร้อง “"+s.name+"” แล้ว");render()})}
+ // วันหยุด
+ if(d.year){hYear=Number(d.year);return render('[data-year="'+d.year+'"]')}
+ if("hadd" in d){hDate=$("h-date").value;hName=$("h-name").value.trim();if(!hDate){hErr="เลือกวันที่ของวันหยุด";return render("#h-date")}if(!hName){hErr="กรอกชื่อวันหยุด";return render("#h-name")}if(HOL.some(h=>h.date===hDate)){hErr="วันที่ "+thd(hDate)+" มีวันหยุดอยู่แล้ว";return render("#h-date")}HOL.push({id:Date.now(),date:hDate,name:hName});hYear=Number(hDate.slice(0,4));toast("เพิ่มวันหยุด "+thd(hDate)+" แล้ว");hDate="";hName="";hErr="";return render("#h-date")}
+ if(d.hdel){const h=HOL.find(x=>x.id==d.hdel);return ask("ลบวันหยุดนี้?",thd(h.date)+" — "+esc(h.name)+" · การลบมีผลกับเส้นตาย SLA ของคำร้องที่คาบเกี่ยววันนี้ด้วย","ลบ",true,()=>{HOL=HOL.filter(x=>x!==h);render()})}
+ if("copy" in d){const src=HOL.filter(h=>h.date.startsWith("2026"));src.forEach((h,i)=>HOL.push({id:9000+i,date:"2027"+h.date.slice(4),name:h.name}));hYear=2027;toast("คัดลอก "+src.length+" วันจากปี 2569 มาเป็นปี 2570 แล้ว ตรวจและแก้วันที่ที่เลื่อน");return render('[data-year="2027"]')}
+ // ทั่วไป
+ if(d.step){const [k,dir]=d.step.split(",");const lim={maxFiles:[1,10],retention:[7,3650]}[k];G[k]=Math.max(lim[0],Math.min(lim[1],Number(G[k])+Number(dir)));return render('[data-step="'+d.step+'"]')}
+ if(d.grst){G[d.grst]=GDEF[d.grst];return render('[data-n="'+d.grst+'"]')}
+ if("gsw" in d){G.discord=!G.discord;return render("[data-gsw]")}
+ if("gall" in d){G=clone(GDEF);toast("คืนค่าเริ่มต้นแล้ว กดบันทึกเพื่อให้มีผล");return render()}
+ if(d.undo==="general"){G=clone(GSAVED);return render()}
+ if(d.save==="general"){for(const g of ["prio","status"])for(const k in G[g])if(!G[g][k].trim())G[g][k]=GDEF[g][k];Object.assign(GSAVED,clone(G));toast("บันทึกการตั้งค่าแล้ว");return render()}
+});
+$("page").addEventListener("input",e=>{const t=e.target,d=t.dataset;
+ if(d.f){draft[d.f]=t.value;return}
+ if(d.sla){const [k,p]=d.sla.split(".");draft[k][p]=t.value===""?undefined:Number(t.value);t.parentElement.querySelector("small").textContent=draft[k][p]>0?"= "+fmt(draft[k][p],perDayOf(HSAVED)):"เว้นว่าง = "+fmt(CENTRAL[k][p],perDayOf(HSAVED));return}
+ if(d.g){const [g,k]=d.g.split(".");G[g][k]=t.value;return}
+ if(t.id==="h-date"){hDate=t.value;return} if(t.id==="h-name"){hName=t.value;return}
+});
+$("page").addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.h){H[d.h]=t.value||H[d.h];return render('[data-h="'+d.h+'"]')}
+ if(d.g)return render('[data-g="'+d.g+'"]');
+ if(d.n){const lim={maxFiles:[1,10],retention:[7,3650]}[d.n];const n=Math.floor(Number(t.value));G[d.n]=Number.isFinite(n)?Math.max(lim[0],Math.min(lim[1],n)):lim[0];return render('[data-n="'+d.n+'"]')}
+ if(d.f&&(d.f==="def"||d.f==="bak")){draft[d.f]=t.value;return}
+});
+const mode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+mode(!matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
