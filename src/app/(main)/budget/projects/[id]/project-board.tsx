@@ -1,10 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Plus, TrendingUp, Target, AlertTriangle, ListChecks, Wallet, Check, Undo2, Lock, FilePenLine, Pencil } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { ArrowLeft, ArrowRight, Check, FilePenLine, Lock, Pencil, Plus, Undo2 } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/components/budget/nx-budget.css";
+import "@/components/budget/nx-budget-money.css";
+import "@/components/budget/nx-budget-projects.css";
+import { NxFx } from "@/components/nx/nx-fx";
+import { NxBudgetPdf } from "@/components/budget/nx-budget-pdf";
+import { ProjectCsvExportButton, type ProjectCsvRow } from "@/components/budget/project-csv-export-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,13 +19,11 @@ import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { BackLink } from "@/components/ui/back-link";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { MONTHS_TH, WEEKS_PER_MONTH, currentSlot } from "@/lib/utils/project-weeks";
 import { ProjectWeekGrid, type GridActivity } from "@/components/budget/project-week-grid";
 import { ProjectIssuesCard, type IssueRow } from "@/components/budget/project-issues-card";
-import { projectProgress, varianceLabel, monthlyTrend } from "@/lib/budget-project-progress";
-import { ProjectTrendLine } from "@/components/budget/budget-charts-lazy";
+import { projectProgress, varianceLabel, monthlyTrend, type ProgressTone } from "@/lib/budget-project-progress";
 import { buildProjectDocSteps, isProjectLocked, canMarkActual as canMarkActualRule } from "@/lib/budget-project-flow";
 import { upsertProjectActivity, deleteProjectActivity, setProjectDocStatus, requestProjectChange, closeProject } from "@/lib/actions/budget-projects";
 import { ProjectDialog, type Dept } from "../projects-client";
@@ -27,7 +32,14 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
+import type { ReportSpec } from "@/lib/export/report-document";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
+
+/**
+ * หน้าโครงการ — ธีม nx แบบ A (docs/mockups/budget-projects-nx-minimal.html ฟังก์ชัน proj())
+ * ตัวเลข %Result/%Plan/%Delay ทุกตัวมาจาก projectProgress()/monthlyTrend() (src/lib/budget-project-progress.ts) เท่านั้น
+ * ไฟล์นี้วาดอย่างเดียว ห้ามคำนวณซ้ำเอง
+ */
 
 type ProjectRow = {
   id: number; name: string; team: string | null; picEmail: string | null; departmentId: number | null; departmentName: string | null;
@@ -43,10 +55,26 @@ type ProjectRow = {
 
 type ChangeRow = { id: number; reason: string; status: ProjectChangeRequestStatus; requestedByEmail: string; requestedAt: string; decisionNote: string | null };
 
-const accents = STAT_TILE_ACCENTS;
+/** ป้ายสถานะงานของโครงการ — ข้อความเดียวกับหน้ารายการโครงการ (projects-client.tsx) */
+const STATUS_META: Record<BudgetProjectStatus, { label: string; tone: string }> = {
+  in_progress: { label: "กำลังทำ", tone: "" },
+  done: { label: "เสร็จแล้ว", tone: "ok" },
+  delayed: { label: "ล่าช้า", tone: "warn" },
+  pending: { label: "รอเริ่ม", tone: "" },
+};
+const toneClass = (tone: ProgressTone) => (tone === "behind" ? "warn" : tone === "ahead" || tone === "on-track" ? "ok" : "");
+const toneMark = (tone: ProgressTone) => (tone === "behind" ? "▼ " : tone === "ahead" ? "▲ " : "");
+/** คำอธิบายบรรทัดเดียวข้างปุ่มของแต่ละขั้นเอกสาร */
+const FLOW_HINT: Record<BudgetDocStatus, string> = {
+  draft: "ส่งให้ผู้ตรวจสอบเห็นว่าแผนของโครงการพร้อมแล้ว",
+  submitted: "ส่งต่อให้ผู้มีสิทธิ์อนุมัติตรวจสอบ",
+  reviewing: "อนุมัติแล้วแผนและผลจริงจะถูกล็อก แก้ได้เฉพาะผู้มีสิทธิ์อนุมัติ",
+  approved: "แผนถูกล็อกแล้ว ถ้าต้องแก้ให้ยื่นคำขอแก้ไข",
+};
 
 export function ProjectBoard({
   project, activities, issues, changeRequests, attachments, spend, yearCe, nowMs, canWrite, canApprove, operatorEmail, departments,
+  pdfSpec, pdfName, csvRows,
 }: {
   project: ProjectRow;
   activities: GridActivity[];
@@ -60,6 +88,10 @@ export function ProjectBoard({
   canApprove: boolean;
   operatorEmail: string | null;
   departments: Dept[];
+  /** สเปกรายงาน PDF ของโครงการ (สร้างฝั่ง server) — ปุ่ม PDF/CSV อยู่ในแถบบนของหน้านี้ ใต้ .nasx */
+  pdfSpec: ReportSpec;
+  pdfName: string;
+  csvRows: ProjectCsvRow[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<GridActivity | "new" | null>(null);
@@ -99,9 +131,25 @@ export function ProjectBoard({
     () => monthlyTrend(activities.map((a) => ({ id: a.id, name: a.name, startDate: a.startDate, targetDate: a.targetDate, actualSlots: a.actualSlots })), yearCe),
     [activities, yearCe],
   );
+  // เดือนปัจจุบันบนแกนของปีงบนี้ (null = กำลังดูปีอื่น) — คิดจาก nowMs ของ server ไม่เรียก new Date() เปล่า ๆ
+  const nowMonth = useMemo(() => {
+    const slot = currentSlot(new Date(nowMs), yearCe);
+    return slot === null ? null : Math.floor(slot / WEEKS_PER_MONTH);
+  }, [nowMs, yearCe]);
 
-  const remaining = spend.budget - spend.committed - spend.paid;
+  const used = spend.committed + spend.paid;
+  const remaining = spend.budget - used;
+  const usedPct = pctOf(used, spend.budget);
+  const barScale = Math.max(spend.budget, used) || 1;
+  const paidInBudget = Math.min(spend.paid, spend.budget);
   const pendingChange = changeRequests.find((c) => c.status === "pending") ?? null;
+  const docSteps = buildProjectDocSteps(project.docStatus);
+  const flowHint = project.docStatus === "reviewing" && project.status === "done" && !project.closureSummary
+    ? "โครงการนี้เสร็จแล้ว ต้องบันทึกสรุปปิดโครงการให้ครบก่อนจึงอนุมัติได้"
+    : FLOW_HINT[project.docStatus];
+  // ปุ่มสีทึบ = ขั้นถัดไปตามธรรมชาติของผู้ใช้คนนี้ มีได้ปุ่มเดียว: "อนุมัติ" ทึบเมื่อถึงขั้นตรวจสอบ
+  // หรือเมื่อผู้ใช้ไม่มีปุ่ม "ส่งตรวจสอบ" ให้กด (มีสิทธิ์อนุมัติอย่างเดียว)
+  const approveSolid = project.docStatus === "reviewing" || !canWrite;
 
   function setStatus(next: BudgetDocStatus) {
     startTransition(async () => {
@@ -121,212 +169,237 @@ export function ProjectBoard({
   }
 
   return (
-    <div className="space-y-4">
-      <BackLink href="/budget/projects" label="กลับไปรายการโครงการ" className="w-fit" />
-
-      {/* แถบหัว: ตัวตนโครงการ + สถานะเอกสาร + ปุ่มอนุมัติ */}
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-1">
-            <h2 className="truncate font-manrope text-lg font-bold text-foreground">{project.name}</h2>
-            <p className="text-xs text-muted-foreground">
-              {[project.team || project.departmentName, project.picEmail && `P.I.C: ${project.picEmail}`, `${activities.length} กิจกรรม`]
-                .filter(Boolean).join(" · ")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {formatDate(project.startDate)} – {formatDate(project.endDate)} · งบ {formatCurrency(spend.budget)}
-            </p>
-            {project.note && <p className="text-xs text-muted-foreground">หมายเหตุ: {project.note}</p>}
+    <div className="nasx">
+      <NxFx />
+      <div className="nxbg">
+        <div className="nxbg-wrap nx-enter">
+          <div className="nxbg-crumb">
+            <Link className="nxbg-more" href="/budget/projects"><ArrowLeft aria-hidden /> กลับไปรายการโครงการ</Link>
+            <div className="nxbg-pdf">
+              <ProjectCsvExportButton projectName={project.name} rows={csvRows} />
+              <NxBudgetPdf spec={pdfSpec} name={pdfName} label="ดาวน์โหลด PDF" />
+            </div>
           </div>
-          <div className="flex shrink-0 items-start gap-2">
-            {canEditPlan && (
-              <Button size="sm" variant="outline" onClick={() => setEditingProject(true)} disabled={pending}>
-                <Pencil className="h-3.5 w-3.5" aria-hidden /> แก้ไขโครงการ
-              </Button>
-            )}
-            <DocStatusStepper docStatus={project.docStatus} />
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
-          <SignSlot role="ผู้จัดทำ (Prepared)" email={project.preparedByEmail} at={project.preparedAt} />
-          <SignSlot role="ผู้ตรวจสอบ/อนุมัติ (Reviewed)" email={project.reviewedByEmail ?? project.approvedByEmail} at={project.reviewedAt ?? project.approvedAt} />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          {locked ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> อนุมัติแล้ว — แผนถูกล็อก
+          {/* แถบหัว: ตัวตนโครงการ + ขั้นของเอกสาร + ปุ่มอนุมัติ */}
+          <div className="nxpj-top">
+            <section className="nx-card nxpj-id">
+              <span className="nxpl-code" title="รหัสอ้างอิงจาก ID จริงในระบบ ไม่ใช่ลำดับที่สร้างในปีงบนี้">
+                PRJ-{project.fiscalYearBE}-{String(project.id).padStart(2, "0")} · โครงการ · ปีงบ {project.fiscalYearBE}
               </span>
-              {pendingChange ? (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-warm/30 bg-warm/10 px-2.5 py-1 text-xs text-warm">
-                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> มีคำขอแก้ไขรอพิจารณา
-                </span>
-              ) : canWrite && (
-                <Button size="sm" variant="outline" onClick={() => setChangeOpen(true)} disabled={pending}>
-                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> ขอแก้ไขโครงการ
-                </Button>
+              <h2 className="nxpj-name">{project.name}</h2>
+              <p>
+                {[project.team || project.departmentName, project.picEmail && `P.I.C: ${project.picEmail}`, `${activities.length} กิจกรรม`]
+                  .filter(Boolean).join(" · ")}
+              </p>
+              <p>
+                {formatDate(project.startDate)} – {formatDate(project.endDate)} · งบ {formatCurrency(spend.budget)} ·{" "}
+                <span className={`nxbg-tone ${STATUS_META[project.status].tone}`}>{STATUS_META[project.status].label}</span>
+              </p>
+              {project.note && <p className="note">หมายเหตุ: {project.note}</p>}
+              {canEditPlan && (
+                <button type="button" className="nxbg-btn" onClick={() => setEditingProject(true)} disabled={pending}>
+                  <Pencil aria-hidden /> แก้ไขโครงการ
+                </button>
               )}
-              {canApprove && (
-                <Button size="sm" variant="ghost" onClick={() => setStatus("reviewing")} disabled={pending}>
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden /> ปลดล็อกกลับไปตรวจสอบ
-                </Button>
+            </section>
+
+            <section className="nx-card">
+              <div className="nxbg-head">
+                <h2>ขั้นของเอกสารโครงการ</h2>
+                {locked && <span className="nxbg-tone ok"><Lock width={14} height={14} aria-hidden /> อนุมัติแล้ว — แผนถูกล็อก</span>}
+              </div>
+              <ol className="nxbp-steps" aria-label="สถานะเอกสาร">
+                {docSteps.map((s, i) => (
+                  <li key={s.key} className={s.state === "active" ? "done cur" : s.state === "done" ? "done" : undefined}>
+                    <span className="nxbp-step" aria-current={s.state === "active" ? "step" : undefined}>
+                      <i>{s.state === "done" ? <Check width={14} height={14} aria-hidden /> : i + 1}</i>
+                      {s.state === "done" && <span className="sr-only">ผ่านแล้ว: </span>}
+                      {s.label}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <div className="nxpj-signs">
+                <SignSlot role="ผู้จัดทำ (Prepared)" email={project.preparedByEmail} at={project.preparedAt} />
+                <SignSlot role="ผู้ตรวจสอบ/อนุมัติ (Reviewed)" email={project.reviewedByEmail ?? project.approvedByEmail} at={project.reviewedAt ?? project.approvedAt} />
+              </div>
+              <div className="nxpj-acts">
+                <p>{flowHint}</p>
+                {locked ? (
+                  <>
+                    {pendingChange ? (
+                      <span className="nxbg-tone warn">มีคำขอแก้ไขรอพิจารณา</span>
+                    ) : canWrite && (
+                      <button type="button" className="nxbg-btn" onClick={() => setChangeOpen(true)} disabled={pending}>
+                        <FilePenLine aria-hidden /> ขอแก้ไขโครงการ
+                      </button>
+                    )}
+                    {canApprove && (
+                      <button type="button" className="nxbg-btn" onClick={() => setStatus("reviewing")} disabled={pending}>
+                        <Undo2 aria-hidden /> ปลดล็อกกลับไปตรวจสอบ
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {canWrite && project.docStatus === "draft" && (
+                      <button type="button" className="nxbg-btn solid" onClick={() => setStatus("submitted")} disabled={pending}>ส่งจัดทำ <ArrowRight aria-hidden /></button>
+                    )}
+                    {canWrite && project.docStatus === "submitted" && (
+                      <button type="button" className="nxbg-btn solid" onClick={() => setStatus("reviewing")} disabled={pending}>ส่งตรวจสอบ <ArrowRight aria-hidden /></button>
+                    )}
+                    {canApprove && project.docStatus !== "draft" && (
+                      <button type="button" className={`nxbg-btn${approveSolid ? " solid" : ""}`} onClick={() => setStatus("approved")} disabled={pending}>
+                        <Check aria-hidden /> อนุมัติ
+                      </button>
+                    )}
+                    {canWrite && project.docStatus !== "draft" && (
+                      <button type="button" className="nxbg-btn" onClick={() => setStatus("draft")} disabled={pending}>
+                        <Undo2 aria-hidden /> ตีกลับเป็นร่าง
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              {pendingChange && (
+                <div className="nxbg-banner" style={{ marginTop: 14 }}>
+                  <span className="nxbg-tone warn">คำขอแก้ไขที่รอพิจารณา</span>
+                  <span>{pendingChange.reason}</span>
+                  <small>โดย {pendingChange.requestedByEmail} · {formatDate(pendingChange.requestedAt)}</small>
+                </div>
               )}
-            </>
-          ) : (
-            <>
-              {canWrite && project.docStatus === "draft" && (
-                <Button size="sm" variant="outline" onClick={() => setStatus("submitted")} disabled={pending}>ส่งจัดทำ</Button>
+            </section>
+          </div>
+
+          {/* KPI — ทุกตัวมีสูตรและตัวเลขดิบกำกับ ให้ผู้ใช้เถียงตัวเลขได้ */}
+          <div className="nxpj-kpi">
+            <div className="nxbg-cell">
+              <span>% Result — ผลจริง</span>
+              <b>{progress.resultPct}%</b>
+              <small>
+                {progress.usesManual ? "กรอกมือ (ยังไม่มีกิจกรรมย่อย)" : `ทำจริง ${progress.actualCount} ÷ แผน ${progress.plannedCount} สัปดาห์`}
+                {" · "}
+                <span className={`nxbg-tone ${toneClass(progress.tone)}`}>{toneMark(progress.tone)}{varianceLabel(progress.tone, progress.variancePct)}</span>
+              </small>
+            </div>
+            <div className="nxbg-cell">
+              <span>% Plan — ณ วันนี้</span>
+              <b>{progress.planPct}%</b>
+              <small>ผ่านมาแล้ว {progress.plannedElapsedCount} ÷ แผน {progress.plannedCount} สัปดาห์</small>
+            </div>
+            <div className={`nxbg-cell${progress.delayPct > 0 ? "" : " z"}`}>
+              <span>{progress.delayPct > 0 && <i className="s-late" />}% Delay</span>
+              <b>{progress.delayPct}%</b>
+              <small>{progress.delayPct > 0 ? `ตามหลังแผน ${progress.missedCount} สัปดาห์` : "ไม่ตามหลังแผน"}</small>
+            </div>
+            <div className="nxbg-cell">
+              <span>{progress.needsReviewCount > 0 && <i className="s-late" />}กิจกรรมเสร็จ</span>
+              <b>{progress.activitiesDone}/{progress.activitiesTotal}</b>
+              <small>
+                {progress.needsReviewCount > 0 ? `ต้องตรวจสอบ ${progress.needsReviewCount} กิจกรรม`
+                  : progress.activitiesTotal > 0 ? "ไม่มีกิจกรรมที่ต้องตรวจสอบ" : "ยังไม่มีกิจกรรม"}
+              </small>
+            </div>
+          </div>
+
+          {/* งบ vs ใช้จริง — แกนที่ต้นแบบไม่มี */}
+          <section className="nx-card">
+            <div className="nxbg-head">
+              <h2>งบประมาณเทียบการใช้จริง</h2>
+              <Link className="nxbg-more" href={`/budget/expenses?y=${project.fiscalYearBE}`}>ไปหน้าบันทึกเบิกจ่าย <ArrowRight aria-hidden /></Link>
+            </div>
+            <div className="nxbg-track" style={{ marginTop: 14 }} role="img"
+              aria-label={`งบ ${formatCurrency(spend.budget)} จ่ายจริง ${formatCurrency(spend.paid)} จองแล้ว ${formatCurrency(spend.committed)}`}>
+              <i className="nxbg-paid" style={{ width: `${(paidInBudget / barScale) * 100}%` }} />
+              <i className="nxbg-hold" style={{ width: `${(Math.max(0, Math.min(used, spend.budget) - paidInBudget) / barScale) * 100}%` }} />
+              <i className="nxbg-over" style={{ width: `${(Math.max(0, used - spend.budget) / barScale) * 100}%` }} />
+            </div>
+            <div className="nxpj-money">
+              <div><span><i className="nxbg-lg-p" />งบตั้งไว้</span><b>{formatCurrency(spend.budget)}</b></div>
+              <div><span><i className="nxbg-hold" />จองงบแล้ว (PO)</span><b>{formatCurrency(spend.committed)}</b></div>
+              <div><span><i className="nxbg-paid" />จ่ายจริง (Invoice)</span><b>{formatCurrency(spend.paid)}</b></div>
+              <div><span>คงเหลือ</span><b className={remaining < 0 ? "neg" : undefined}>{formatCurrency(remaining)}</b></div>
+            </div>
+            <p className="nx-note">
+              ใช้งบไปแล้ว {usedPct}% ขณะที่ความคืบหน้าอยู่ที่ {progress.resultPct}%
+              {spend.budget > 0 && usedPct > progress.resultPct + 10 && (
+                <> — <span className="nxbg-tone warn">ใช้งบเร็วกว่างานที่ทำได้ ควรตรวจสอบ</span></>
               )}
-              {canWrite && project.docStatus === "submitted" && (
-                <Button size="sm" variant="outline" onClick={() => setStatus("reviewing")} disabled={pending}>ส่งตรวจสอบ</Button>
+            </p>
+          </section>
+
+          {/* ตารางรายสัปดาห์ — การ์ดทั้งใบ (หัว + ปุ่ม) อยู่ใน ProjectWeekGrid เพราะต้องไปเต็มจอด้วยกัน */}
+          <ProjectWeekGrid
+            activities={activities}
+            yearCe={yearCe}
+            nowMs={nowMs}
+            canEdit={canEditPlan}
+            canMarkByActivity={canMarkByActivity}
+            locked={locked}
+            onEdit={(a) => setEditing(a)}
+            onDelete={(a) => setConfirmDel(a)}
+            onChanged={() => router.refresh()}
+            headActions={canEditPlan && (
+              <button type="button" className="nxbg-btn" onClick={() => setEditing("new")} disabled={pending}>
+                <Plus aria-hidden /> เพิ่มกิจกรรม
+              </button>
+            )}
+          />
+
+          <div className="nxpj-two">
+            <ProjectIssuesCard projectId={project.id} issues={issues} canWrite={canWrite} isDelayed={progress.tone === "behind"} />
+            <ProjectAttachmentsPanel projectId={project.id} attachments={attachments} canWrite={canWrite} />
+          </div>
+
+          {/* Trend รายเดือน — มีเฉพาะโครงการที่มีกิจกรรมจริง เพราะโครงการที่ยังใช้ progress กรอกมือ
+              ไม่มีข้อมูลรายสัปดาห์ให้สะสมเป็นเส้นได้ */}
+          {!progress.usesManual && progress.plannedCount > 0 && (
+            <section className="nx-card">
+              <div className="nxbg-head"><h2>Trend % Result รายเดือน</h2></div>
+              <TrendChart data={trend} nowMonth={nowMonth} />
+              <div className="nx-lgd">
+                <span><i className="nxbg-lg-plan" />แผนสะสม</span>
+                <span><i className="nxbg-lg-paid" />ผลจริงสะสม</span>
+              </div>
+              <p className="nx-note">
+                สะสมถึงสิ้นเดือนนั้น ๆ · ทั้งสองเส้นหารด้วยสัปดาห์ตามแผนทั้งหมด ({progress.plannedCount} สัปดาห์) จึงเทียบกันได้ตรง ๆ
+              </p>
+            </section>
+          )}
+
+          {/* ปิดโครงการ + บทเรียนที่ได้ — โผล่เฉพาะ status=done (โครงการที่ทำเสร็จแล้วจริง) บังคับกรอก
+              ครบ 3 ช่องเฉพาะตอนจะย้าย docStatus → approved (ดู setProjectDocStatus) ไม่บังคับตอนอื่น */}
+          {project.status === "done" && (
+            <section className="nx-card">
+              <div className="nxbg-head">
+                <h2>ปิดโครงการ + บทเรียนที่ได้</h2>
+                {canWrite && (
+                  <button type="button" className={`nxbg-btn${project.closedAt ? "" : " solid"}`} onClick={() => setClosureOpen(true)} disabled={pending}>
+                    {project.closedAt ? "แก้ไขสรุปปิดโครงการ" : "บันทึกสรุปปิดโครงการ"}
+                  </button>
+                )}
+              </div>
+              {project.closedAt ? (
+                <>
+                  <div className="nxpj-close">
+                    <div><span>สรุปผล</span>{project.closureSummary || "—"}</div>
+                    <div><span>ปัญหา/อุปสรรค</span>{project.closureIssues || "—"}</div>
+                    <div><span>ข้อเสนอแนะครั้งต่อไป</span>{project.closureNextStep || "—"}</div>
+                  </div>
+                  <p className="nx-note">บันทึกโดย {project.closedByEmail ?? "—"} · {formatDate(project.closedAt)}</p>
+                </>
+              ) : (
+                <p className="nxbg-empty">
+                  ยังไม่ได้บันทึกสรุปปิดโครงการ — ต้องกรอกให้ครบก่อนกดอนุมัติเอกสาร (KPI Y1 นับเฉพาะโครงการที่เสร็จแล้ว + เอกสารอนุมัติแล้ว)
+                </p>
               )}
-              {canApprove && project.docStatus !== "draft" && (
-                <Button size="sm" variant="primary" onClick={() => setStatus("approved")} disabled={pending}>
-                  <Check className="h-3.5 w-3.5" aria-hidden /> อนุมัติ
-                </Button>
-              )}
-              {canWrite && project.docStatus !== "draft" && (
-                <Button size="sm" variant="ghost" onClick={() => setStatus("draft")} disabled={pending}>
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden /> ตีกลับเป็นร่าง
-                </Button>
-              )}
-            </>
+            </section>
           )}
         </div>
-
-        {pendingChange && (
-          <div className="rounded-lg border border-warm/30 bg-warm/[0.06] px-3 py-2 text-xs">
-            <p className="font-medium text-warm">คำขอแก้ไขที่รอพิจารณา</p>
-            <p className="mt-0.5 text-muted-foreground">{pendingChange.reason}</p>
-            <p className="mt-0.5 text-2xs text-muted-foreground">โดย {pendingChange.requestedByEmail} · {formatDate(pendingChange.requestedAt)}</p>
-          </div>
-        )}
-      </Card>
-
-      {/* KPI — ทุกตัวมีสูตรและตัวเลขดิบกำกับ ให้ผู้ใช้เถียงตัวเลขได้ */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          label="% Result — Actual"
-          value={`${progress.resultPct}%`}
-          sub={progress.usesManual
-            ? `กรอกมือ (ยังไม่มีกิจกรรมย่อย) · ${varianceLabel(progress.tone, progress.variancePct)}`
-            : `ทำจริง ${progress.actualCount} ÷ แผน ${progress.plannedCount} สัปดาห์`}
-          icon={TrendingUp}
-          accent={accents.primary}
-        />
-        <StatTile
-          label="% Plan — ณ วันนี้"
-          value={`${progress.planPct}%`}
-          sub={`ผ่านมาแล้ว ${progress.plannedElapsedCount} ÷ แผน ${progress.plannedCount} สัปดาห์`}
-          icon={Target}
-          accent={accents.violet}
-        />
-        <StatTile
-          label="% Delay"
-          value={`${progress.delayPct}%`}
-          sub={progress.delayPct > 0 ? `ตามหลังแผน ${progress.missedCount} สัปดาห์` : "ไม่ตามหลังแผน"}
-          icon={AlertTriangle}
-          accent={progress.delayPct > 0 ? accents.amber : accents.emerald}
-        />
-        <StatTile
-          label="กิจกรรมเสร็จ"
-          value={`${progress.activitiesDone}/${progress.activitiesTotal}`}
-          sub={progress.needsReviewCount > 0 ? `ต้องตรวจสอบ ${progress.needsReviewCount} กิจกรรม` : "ระบายครบตามแผนแล้ว"}
-          icon={ListChecks}
-          accent={progress.needsReviewCount > 0 ? accents.amber : accents.emerald}
-        />
       </div>
 
-      {/* งบ vs ใช้จริง — แกนที่ต้นแบบไม่มี */}
-      <Card className="p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <h3 className="text-sm font-semibold text-foreground">งบประมาณเทียบการใช้จริง</h3>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Money label="งบตั้งไว้" value={spend.budget} />
-          <Money label="จองงบแล้ว (PO)" value={spend.committed} />
-          <Money label="จ่ายจริง (Invoice)" value={spend.paid} />
-          <Money label="คงเหลือ" value={remaining} tone={remaining < 0 ? "over" : undefined} />
-        </div>
-        <p className="mt-3 text-2xs text-muted-foreground">
-          ใช้งบไปแล้ว {pctOf(spend.committed + spend.paid, spend.budget)}% ขณะที่ความคืบหน้าอยู่ที่ {progress.resultPct}%
-          {spend.budget > 0 && pctOf(spend.committed + spend.paid, spend.budget) > progress.resultPct + 10 &&
-            " — ใช้งบเร็วกว่างานที่ทำได้ ควรตรวจสอบ"}
-        </p>
-      </Card>
-
-      {/* ตารางรายสัปดาห์ */}
-      <Card className="space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            Activities Monitoring — รายสัปดาห์ (W1–W4 × 12 เดือน)
-          </h3>
-          {canEditPlan && (
-            <Button size="sm" onClick={() => setEditing("new")} disabled={pending}>
-              <Plus className="h-4 w-4" aria-hidden /> เพิ่มกิจกรรม
-            </Button>
-          )}
-        </div>
-        <ProjectWeekGrid
-          activities={activities}
-          yearCe={yearCe}
-          nowMs={nowMs}
-          canEdit={canEditPlan}
-          canMarkByActivity={canMarkByActivity}
-          onEdit={(a) => setEditing(a)}
-          onDelete={(a) => setConfirmDel(a)}
-          onChanged={() => router.refresh()}
-        />
-      </Card>
-
-      {/* Trend รายเดือน — มีเฉพาะโครงการที่มีกิจกรรมจริง เพราะโครงการที่ยังใช้ progress กรอกมือ
-          ไม่มีข้อมูลรายสัปดาห์ให้สะสมเป็นเส้นได้ */}
-      {!progress.usesManual && progress.plannedCount > 0 && (
-        <Card className="space-y-3 p-4">
-          <h3 className="text-sm font-semibold text-foreground">Trend % Result รายเดือน</h3>
-          <ProjectTrendLine data={trend} />
-          <p className="text-2xs text-muted-foreground">
-            สะสมถึงสิ้นเดือนนั้น ๆ · ทั้งสองเส้นหารด้วยสัปดาห์ตามแผนทั้งหมด ({progress.plannedCount} สัปดาห์) จึงเทียบกันได้ตรง ๆ
-          </p>
-        </Card>
-      )}
-
-      <ProjectAttachmentsPanel projectId={project.id} attachments={attachments} canWrite={canWrite} />
-
-      <ProjectIssuesCard projectId={project.id} issues={issues} canWrite={canWrite} isDelayed={progress.tone === "behind"} />
-
-      {/* ปิดโครงการ + บทเรียนที่ได้ — โผล่เฉพาะ status=done (โครงการที่ทำเสร็จแล้วจริง) บังคับกรอก
-          ครบ 3 ช่องเฉพาะตอนจะย้าย docStatus → approved (ดู setProjectDocStatus) ไม่บังคับตอนอื่น */}
-      {project.status === "done" && (
-        <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">ปิดโครงการ + บทเรียนที่ได้</h3>
-            {canWrite && (
-              <Button size="sm" variant="outline" onClick={() => setClosureOpen(true)} disabled={pending}>
-                {project.closedAt ? "แก้ไขสรุปปิดโครงการ" : "บันทึกสรุปปิดโครงการ"}
-              </Button>
-            )}
-          </div>
-          {project.closedAt ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <ClosureField label="สรุปผล" value={project.closureSummary} />
-              <ClosureField label="ปัญหา/อุปสรรค" value={project.closureIssues} />
-              <ClosureField label="ข้อเสนอแนะครั้งต่อไป" value={project.closureNextStep} />
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              ยังไม่ได้บันทึกสรุปปิดโครงการ — ต้องกรอกให้ครบก่อนกดอนุมัติเอกสาร (KPI Y1 นับเฉพาะโครงการที่เสร็จแล้ว + เอกสารอนุมัติแล้ว)
-            </p>
-          )}
-          {project.closedAt && (
-            <p className="text-2xs text-muted-foreground">บันทึกโดย {project.closedByEmail ?? "—"} · {formatDate(project.closedAt)}</p>
-          )}
-        </Card>
-      )}
-
+      {/* หน้าต่างทั้งหมดวาดนอก .nxbg (portal ออกนอก .nasx เอง) — รวมตัวที่เปิดจากเมนู “…” ของกิจกรรมในตาราง */}
       {editing && (
         <ActivityDialog
           projectId={project.id}
@@ -383,72 +456,84 @@ export function ProjectBoard({
   );
 }
 
-function DocStatusStepper({ docStatus }: { docStatus: BudgetDocStatus }) {
-  const steps = buildProjectDocSteps(docStatus);
-  return (
-    <ol className="flex flex-wrap items-center gap-1.5" aria-label="สถานะเอกสาร">
-      {steps.map((s) => (
-        <li key={s.key}>
-          <span
-            aria-current={s.state === "active" ? "step" : undefined}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs",
-              s.state === "active" ? "border-primary/40 bg-primary/10 font-semibold text-primary"
-                : s.state === "done" ? "border-primary/20 bg-primary/[0.06] text-primary"
-                : "border-border text-muted-foreground",
-            )}
-          >
-            {s.state === "done" && <Check className="h-3 w-3" aria-hidden />}
-            {s.label}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
+/** ช่องเซ็นชื่อ — วงกลมอักษรย่อแทนรูปโปรไฟล์ (ยังไม่มีระบบอัปโหลดรูป ใช้ 2 ตัวอักษรแรกของอีเมล ตามต้นแบบ Obeya) */
 function SignSlot({ role, email, at }: { role: string; email: string | null; at: string | null }) {
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2">
-      <SignAvatar email={email} />
-      <div className="min-w-0">
-        <p className="text-2xs text-muted-foreground">{role}</p>
-        <p className="truncate text-xs font-medium text-foreground">{email || "—"}</p>
-        <p className="text-2xs text-muted-foreground">{at ? formatDate(at) : "ยังไม่ได้ดำเนินการ"}</p>
-      </div>
-    </div>
-  );
-}
-
-/** วงกลมอักษรย่อแทนรูปโปรไฟล์ — ยังไม่มีระบบอัปโหลดรูป ใช้ 2 ตัวอักษรแรกของอีเมลแทน (ตามต้นแบบ Obeya) */
-function SignAvatar({ email }: { email: string | null }) {
   const initials = email ? email.split("@")[0].slice(0, 2).toUpperCase() : "–";
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xs font-bold",
-        email ? "bg-primary/15 text-primary" : "border border-dashed border-border text-muted-foreground",
-      )}
-    >
-      {initials}
-    </span>
-  );
-}
-
-function Money({ label, value, tone }: { label: string; value: number; tone?: "over" }) {
-  return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <p className="text-2xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 font-manrope text-sm font-bold tabular-nums", tone === "over" ? "text-destructive" : "text-foreground")}>
-        {formatCurrency(value)}
-      </p>
+    <div className="nxpj-sign">
+      <i className={email ? undefined : "none"} aria-hidden>{initials}</i>
+      <span>{role}</span>
+      <b>{email || "—"}</b>
+      <span>{at ? formatDate(at) : "ยังไม่ได้ดำเนินการ"}</span>
     </div>
   );
 }
 
 function pctOf(n: number, d: number): number {
   return d > 0 ? Math.round((n / d) * 100) : 0;
+}
+
+/**
+ * กราฟ Trend แผนสะสมเทียบผลจริงสะสม 12 เดือน — วาด SVG เองแบบเดียวกับ MonthChart ของแดชบอร์ดงบ
+ * (วัดความกว้างจริงแล้ววาด viewBox 1:1 · สีมาจากคลาสของ .nxbg-chart ไม่ใส่ var() ใน attribute)
+ * เส้นแผนวิ่งจนจบปี · เส้นผลจริงวาดถึงเดือนปัจจุบัน (ปีอื่นที่ไม่ใช่ปีนี้วาดครบ 12 เดือน)
+ */
+function TrendChart({ data, nowMonth }: { data: { planPct: number; actualPct: number }[]; nowMonth: number | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const H = w < 520 ? 210 : 250, L = 52, RP = 10, T = 12, B = 30;
+  const cw = Math.max(1, (w - L - RP) / 12), ph = H - T - B;
+  const yTop = Math.max(100, ...data.map((d) => Math.max(d.planPct, d.actualPct)));
+  const X = (i: number) => L + (i + 0.5) * cw;
+  const Y = (v: number) => T + ph - (v / yTop) * ph;
+  const every = cw < 24 ? 3 : cw < 38 ? 2 : 1;
+  const n = nowMonth === null ? 12 : nowMonth + 1; // จำนวนเดือนที่วาดเส้นผลจริง
+  const last = data[n - 1];
+  const labelLeft = n > 2;
+  const pts = (vals: number[]) => vals.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
+
+  return (
+    <div ref={box} className="nxbg-chart" role="img" style={{ minHeight: H }}
+      aria-label={`กราฟแผนสะสมเทียบผลจริงสะสมรายเดือน ${data.map((d, i) => `${MONTHS_TH[i]} แผน ${d.planPct}%${i < n ? ` ผลจริง ${d.actualPct}%` : ""}`).join(" · ")}`}>
+      {w > 0 && (
+        <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((k) => {
+            const v = (yTop / 4) * k;
+            return (
+              <g key={k}>
+                <line className="g" x1={L} x2={w - RP} y1={Y(v)} y2={Y(v)} />
+                <text x={L - 8} y={Y(v) + 4} textAnchor="end">{Math.round(v)}%</text>
+              </g>
+            );
+          })}
+          {MONTHS_TH.map((m, i) => (i % every === 0 ? <text key={m} x={X(i)} y={H - 8} textAnchor="middle">{m}</text> : null))}
+          {nowMonth !== null && <line className="now" x1={X(nowMonth)} x2={X(nowMonth)} y1={T} y2={T + ph} />}
+          <polyline className="lp" points={pts(data.map((d) => d.planPct))} />
+          <polyline className="la" points={pts(data.slice(0, n).map((d) => d.actualPct))} />
+          <circle className="dot" cx={X(n - 1)} cy={Y(last.actualPct)} r={4.5} />
+          <text className="dl" x={X(n - 1) + (labelLeft ? -10 : 10)} y={Math.max(T + 12, Y(last.actualPct) - 10)} textAnchor={labelLeft ? "end" : "start"}>
+            ผลจริง {last.actualPct}%
+          </text>
+          <text className="dl p" x={w - RP - 2} y={Math.min(T + ph - 4, Y(data[11].planPct) + 18)} textAnchor="end">แผนสะสม</text>
+          {/* แถบรับเมาส์รายเดือน — ชี้แล้วอ่านค่าของเดือนนั้นได้ (แทน tooltip ของกราฟเดิม) */}
+          {data.map((d, i) => (
+            <rect key={i} className="hit" x={L + i * cw} y={T} width={cw} height={ph + B}>
+              <title>{`${MONTHS_TH[i]} · แผนสะสม ${d.planPct}%${i < n ? ` · ผลจริงสะสม ${d.actualPct}%` : ""}`}</title>
+            </rect>
+          ))}
+        </svg>
+      )}
+    </div>
+  );
 }
 
 function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
@@ -590,15 +675,6 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
     </Dialog>
     {confirmDialog}
     </>
-  );
-}
-
-function ClosureField({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <p className="text-2xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-0.5 whitespace-pre-wrap text-xs text-foreground">{value || "—"}</p>
-    </div>
   );
 }
 

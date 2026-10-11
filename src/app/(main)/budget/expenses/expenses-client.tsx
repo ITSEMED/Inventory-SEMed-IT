@@ -174,13 +174,13 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
                 aria-label={`แก้ไขรายการเบิกจ่าย ${r.docNo}`}
                 onClick={(e) => {
                   // แถวไม่มีหน้ารายละเอียดแยก — คลิกทั้งแถวเปิดฟอร์มแก้ไข (critique 2569-08-22)
-                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("button,a")) return;
                   setEdit(r);
                 }}
                 onKeyDown={(e) => {
                   // role="button" ต้องรับทั้ง Enter และ Space ตาม ARIA APG
                   if (e.key !== "Enter" && e.key !== " ") return;
-                  if ((e.target as HTMLElement).closest("button,a")) return;
+                  if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("button,a")) return;
                   if (e.key === " ") e.preventDefault(); // กัน Space เลื่อนหน้าจอ
                   setEdit(r);
                 }}

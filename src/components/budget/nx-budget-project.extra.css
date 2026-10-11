@@ -1,0 +1,24 @@
+/*
+ * หน้าโครงการ /budget/projects/[id] — กฎเสริมของโหมดเต็มจอของตารางรายสัปดาห์ (ใช้คู่กับ nx-budget-projects.css)
+ *
+ * ตารางเต็มจอถูก portal ไป document.body (FullscreenPortal) จึงต้องมีกล่อง .nasx > .nxbg ของตัวเอง
+ * .nxbg เป็น container (inline-size) = เป็น containing block ของลูกที่ position: fixed ด้วย
+ * กล่อง .nasx.nxpj-fs จึงต้องเต็มจอเอง ไม่งั้น .nxpj-grid.fs (fixed inset 0) จะสูง 0
+ * z-index 40 ต่ำกว่า Dialog/เมนู (50) โดยตั้งใจ — หน้าต่างแก้ไข/ลบกิจกรรมต้องอยู่เหนือตาราง
+ */
+.nasx.nxpj-fs { position: fixed; inset: 0; z-index: 40; padding: 0; }
+.nxpj-fs > .nxbg { height: 100%; }
+/* ตัวเลื่อนจริงคือ .nxpj-scroll (ทั้งสองแกน) หัวตารางจึงเกาะบนได้ — ถ้าให้ section เลื่อน หัวจะอ้างอิง .nxpj-scroll ที่ไม่เลื่อนแนวตั้ง */
+.nxpj-fs .nxpj-grid.fs { display: flex; flex-direction: column; overflow: hidden; }
+.nxpj-fs .nxpj-grid.fs > * { flex: none; }
+.nxpj-fs .nxpj-grid.fs > .nxpj-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.nxpj-fs .nxpj-gh { padding-right: 200px; }
+/* ปุ่มออกจากเต็มจอลอยมุมจอ ไม่เลื่อนหายไปกับตาราง */
+.nasx .nxpj-exit { position: fixed; right: 16px; top: 14px; z-index: 6; background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxpj-fs .nxpj-wk .hd { position: sticky; top: 0; z-index: 3; background: var(--nx-bg); }
+.nxpj-fs .nxpj-wk .mh { box-sizing: border-box; height: 34px; }
+.nxpj-fs .nxpj-wk .wh { top: 34px; }
+.nxpj-fs .nxpj-wk .nm.hd { z-index: 4; }
+.nxpj-fs .nxpj-wk .hd.now { background: linear-gradient(color-mix(in srgb, var(--nx-info) 12%, transparent), color-mix(in srgb, var(--nx-info) 12%, transparent)), var(--nx-bg); }
+.nxpj-fs .nxpj-wk .ftl { background: var(--nx-bg); }
+@container nxbg (max-width: 700px) { .nxpj-fs .nxpj-gh { padding-right: 22px; padding-top: 50px; } }

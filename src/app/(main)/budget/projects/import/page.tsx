@@ -5,6 +5,7 @@ import { requireCap } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ImportClient } from "./import-client";
 
 export default async function BudgetProjectsImportPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
@@ -29,7 +30,9 @@ export default async function BudgetProjectsImportPage({ searchParams }: { searc
   return (
     <PageShell title="นำเข้ากิจกรรมจาก Excel" subtitle={`โครงการ · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
-      <ImportClient year={year} projects={projects} existingActivities={existingActivities} />
+      <div className={nxFontVars}>
+        <ImportClient year={year} projects={projects} existingActivities={existingActivities} />
+      </div>
     </PageShell>
   );
 }

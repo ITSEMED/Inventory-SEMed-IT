@@ -3,14 +3,13 @@
 import { useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileText, Paperclip, X, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { FileText, Paperclip, Loader2 } from "lucide-react";
 import { uploadBudgetProjectAttachment, removeBudgetProjectAttachment } from "@/lib/actions/media";
 
 export type ProjectAttachmentItem = { id: number; fileName: string | null; contentType: string | null; url: string | null };
 
-/** ไฟล์แนบโครงการ — mirror RegisterAttachmentsPanel (software/register) เป๊ะ ต่างแค่ action ที่เรียก */
+/** ไฟล์แนบโครงการ — ตรรกะ mirror RegisterAttachmentsPanel (software/register) ต่างแค่ action ที่เรียก
+    หน้าตาเป็นธีม nx (.nxpj-files/.nxpj-file) ต้องอยู่ใต้ .nasx > .nxbg ของหน้าโครงการ */
 export function ProjectAttachmentsPanel({ projectId, attachments, canWrite }: { projectId: number; attachments: ProjectAttachmentItem[]; canWrite: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -36,40 +35,46 @@ export function ProjectAttachmentsPanel({ projectId, attachments, canWrite }: { 
   }
 
   return (
-    <Card className="p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">ไฟล์แนบโครงการ — {attachments.length}</h3>
+    <section className="nx-card">
+      <div className="nxbg-head">
+        <h2>ไฟล์แนบโครงการ <small>{attachments.length} ไฟล์</small></h2>
         {canWrite && (
           <>
             <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPick} />
-            <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
-              {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />} แนบไฟล์
-            </Button>
+            <button type="button" className="nxbg-btn" disabled={pending} onClick={() => inputRef.current?.click()}>
+              {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Paperclip aria-hidden />} แนบไฟล์
+            </button>
           </>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {attachments.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีไฟล์แนบ — แนบใบเสนอราคา เอกสารประกอบ หรือภาพหน้างานได้ที่นี่</p>}
-        {attachments.map((a) => {
-          const isPdf = a.contentType === "application/pdf";
-          return (
-            <div key={a.id} className="group relative">
-              <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-border bg-muted">
-                {isPdf || !a.url
-                  ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-5 w-5" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
-                  // eslint-disable-next-line @next/next/no-img-element
-                  : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-contain" />}
-              </a>
-              {canWrite && (
-                <button onClick={() => onRemove(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? a.id}`}
-                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+      {attachments.length === 0 ? (
+        <p className="nxbg-empty">ยังไม่มีไฟล์แนบ — แนบใบเสนอราคา เอกสารประกอบ หรือภาพหน้างานได้ที่นี่</p>
+      ) : (
+        <div className="nxpj-files">
+          {attachments.map((a) => {
+            const isPdf = a.contentType === "application/pdf";
+            const label = a.fileName ?? (isPdf ? "PDF" : "ไฟล์");
+            return (
+              // ปุ่มลบเป็นพี่น้องของลิงก์ ไม่ซ้อนในลิงก์ (ปุ่มใน <a> ผิดสเปก HTML และกดลบแล้วจะเปิดไฟล์ไปด้วย)
+              <div key={a.id} className="nxpj-file">
+                <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" title={label}
+                  className="grid h-full w-full place-items-center content-center gap-1 overflow-hidden rounded-lg">
+                  {isPdf || !a.url
+                    ? <><FileText aria-hidden /><span className="line-clamp-2">{label}</span></>
+                    // eslint-disable-next-line @next/next/no-img-element
+                    : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-contain" />}
+                </a>
+                {canWrite && (
+                  <button type="button" onClick={() => onRemove(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? a.id}`}>
+                    <i aria-hidden>✕</i>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <p className="nx-note">รองรับรูปภาพและ PDF ไม่เกิน 10MB ต่อไฟล์</p>
+    </section>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { FileDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Download } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 
 export type ProjectCsvRow = {
@@ -11,8 +10,8 @@ export type ProjectCsvRow = {
 
 const HEADER = ["กิจกรรม", "P.I.C", "วันเริ่ม", "วันเป้าหมาย", "%Plan", "%Result", "สถานะ"];
 
-/** ปุ่ม CSV ด่วนของหน้ารายละเอียดโครงการ — คู่กับปุ่ม PDF (PdfExportButton) ที่มีอยู่แล้ว
-    ต้นแบบ Obeya มีปุ่ม "CSV" แยกจาก PDF ไว้มุมขวาบนของหน้า KPI Board */
+/** ปุ่ม CSV ด่วนของหน้ารายละเอียดโครงการ — คู่กับปุ่ม PDF (NxBudgetPdf) ในแถบบนของหน้า
+    ต้นแบบ Obeya มีปุ่ม "CSV" แยกจาก PDF ไว้มุมขวาบนของหน้า KPI Board · ต้องอยู่ใต้ .nasx (ปุ่ม .nxbg-btn) */
 export function ProjectCsvExportButton({ projectName, rows }: { projectName: string; rows: ProjectCsvRow[] }) {
   function onExport() {
     downloadCsv(
@@ -22,10 +21,10 @@ export function ProjectCsvExportButton({ projectName, rows }: { projectName: str
     );
   }
   return (
-    // "ดาวน์โหลด CSV" ไม่ใช่แค่ "CSV" ล้วน ๆ — ให้ตรงกับ verb ของ PdfExportButton ข้าง ๆ กัน
+    // "ดาวน์โหลด CSV" ไม่ใช่แค่ "CSV" ล้วน ๆ — ให้ตรงกับ verb ของปุ่ม PDF ข้าง ๆ กัน
     // ("ดาวน์โหลด PDF") เดิมสองปุ่ม export คู่กันใช้รูปประโยคคนละแบบ (audit เชิง consistency 2569-08-22)
-    <Button size="sm" variant="outline" onClick={onExport} disabled={rows.length === 0}>
-      <FileDown className="h-4 w-4" aria-hidden /> ดาวน์โหลด CSV
-    </Button>
+    <button type="button" className="nxbg-btn" onClick={onExport} disabled={rows.length === 0}>
+      <Download aria-hidden /> ดาวน์โหลด CSV
+    </button>
   );
 }

@@ -1,13 +1,16 @@
 "use client";
 
-import { FileSpreadsheet, FileDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FileSpreadsheet, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsx } from "@/lib/export/xlsx";
 
 type Sheet = { name: string; rows: Record<string, string | number>[] };
 
-/** ปุ่มส่งออกงบ — CSV ต่อ section (UTF-8 BOM เปิด Excel ไทยได้) + Excel รวมทุก sheet */
+/**
+ * ปุ่มส่งออกงบ — CSV ต่อ section (UTF-8 BOM เปิด Excel ไทยได้) + Excel รวมทุก sheet
+ * หน้าตาธีม nx: ต้องอยู่ใต้ .nasx และหน้าที่ใช้ต้อง import nx-budget-money.css (.nxbg-btn) + nx-budget-projects.css (.nxrb-dl)
+ * ปุ่ม Excel ทั้งเล่มเป็นปุ่มสีทึบปุ่มเดียวของหน้ารายงาน
+ */
 export function BudgetExport({ sheets, fileBase }: { sheets: Sheet[]; fileBase: string }) {
   function csv(sheet: Sheet) {
     const headers = sheet.rows.length ? Object.keys(sheet.rows[0]) : [];
@@ -17,15 +20,15 @@ export function BudgetExport({ sheets, fileBase }: { sheets: Sheet[]; fileBase: 
     await downloadXlsx(fileBase, sheets);
   }
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="nxrb-dl">
+      <button type="button" className="nxbg-btn solid" onClick={excel}>
+        <FileSpreadsheet aria-hidden /> ดาวน์โหลด Excel ทั้งเล่ม ({sheets.length} ชีต)
+      </button>
       {sheets.map((s) => (
-        <Button key={s.name} variant="outline" size="sm" onClick={() => csv(s)} disabled={!s.rows.length}>
-          <FileDown className="h-4 w-4" /> CSV {s.name}
-        </Button>
+        <button key={s.name} type="button" className="nxbg-btn" onClick={() => csv(s)} disabled={!s.rows.length}>
+          <Download aria-hidden /> CSV {s.name}
+        </button>
       ))}
-      <Button size="sm" onClick={excel}>
-        <FileSpreadsheet className="h-4 w-4" /> ดาวน์โหลด Excel ทั้งเล่ม
-      </Button>
     </div>
   );
 }

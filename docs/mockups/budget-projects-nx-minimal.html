@@ -697,7 +697,18 @@ button.nxbc-fact:hover { border-color: var(--nx-line-hi); }
 .nasx .mk-tabs button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
 .nasx .mk-tabs button:disabled { color: var(--nx-muted); cursor: default; }
 
-/*__NXBP2_START__*/
+/* CSS จริง (src/components/budget/nx-budget-projects.css) — แก้ที่ไฟล์นั้น แล้วประกอบ mockup ใหม่ */
+/*
+ * หน้าโครงการและหน้าที่เหลือของหมวดงบ — ธีม nx แบบ A
+ * (docs/mockups/budget-projects-nx-minimal.html · docs/mockups/budget-admin-nx-minimal.html)
+ * ใช้คู่กับ styles/nx-theme.css + nx-budget.css + nx-budget-money.css (ราก .nxbg และชิ้นส่วน nxbg- ทั้งหมด)
+ *   nxbg-  ของใช้ร่วมเพิ่ม: ชุดปุ่ม PDF .nxbg-pdf · แถบบอกทางกลับ .nxbg-crumb · เมนูของแถว .nxbg-rm/.nxbg-pop · ธง milestone .nxbg-flag
+ *   nxpl-  รายการโครงการ /budget/projects: ช่องสถานะกดกรอง .nxpl-strip · แถว .nxpl-row (แถบแผน/ผลจริงใช้ .nxbg-gt ของแดชบอร์ด)
+ *   nxgt-  Gantt รวม /budget/projects/gantt: ตาราง .nxgt-r (คอลัมน์ชื่อเกาะซ้าย) · แกน 48 สัปดาห์ .nxgt-tr · เต็มจอ .nxgt-card.fs
+ *   nxpj-  หน้าโครงการ /budget/projects/[id]: ตารางรายสัปดาห์ .nxpj-wk — 1 แถว = 1 กิจกรรม · 1 ช่อง = 1 สัปดาห์
+ *          ขีดบนของช่อง (.p) = แผนจากวันที่ · พื้นช่อง (aria-pressed) = ผลจริงที่ติ๊ก · .off = ผลจริงนอกช่วงแผน (ผู้ใช้เลือกแบบแถวเดียว 2569-10-12)
+ *   nxcr-  คำขอแก้ไข · nxim- นำเข้า Excel · nxrb- รายงาน & ส่งออก
+ */
 /* ── ของใช้ร่วมของ 3 หน้าโครงการ ── */
 .nxbg-pdf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nxbg-pdf select.nxbg-in { padding: 0 8px; font-size: 13.5px; }
@@ -721,6 +732,7 @@ button.nxbc-fact:hover { border-color: var(--nx-line-hi); }
 .nxpl-row { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr) 170px 44px; gap: 0 20px; align-items: center; min-height: 84px; padding: 10px; margin-inline: -10px; border-radius: 14px; border-top: 1px solid var(--nx-line); cursor: pointer; }
 .nxpl-row:hover { background: rgb(var(--nx-w) / 0.05); }
 .nxpl-code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxpl-nm b a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .nxpl-nm b { display: block; font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
 .nxpl-nm small { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: 13px; color: var(--nx-muted); }
 @container nxbg (max-width: 900px) {
@@ -767,7 +779,7 @@ button.nxbc-fact:hover { border-color: var(--nx-line-hi); }
 /* ── หน้าโครงการ (nxpj-) ── */
 .nxpj-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 @container nxbg (min-width: 1100px) { .nxpj-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
-.nxpj-id h1 { margin: 0; font-size: clamp(22px, 2.6cqw, 30px); font-weight: 500; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.nasx .nxbg .nxpj-id .nxpj-name { margin: 0; font-size: clamp(22px, 2.6cqw, 30px); font-weight: 500; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .nxpj-id p { font-size: 14px; color: var(--nx-soft); margin-top: 6px; }
 .nxpj-id p.note { color: var(--nx-muted); }
 .nxpj-id .nxbg-btn { margin-top: 16px; }
@@ -839,7 +851,74 @@ button.nxbc-fact:hover { border-color: var(--nx-line-hi); }
 .nxpj-close { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
 .nxpj-close div { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); font-size: 14px; white-space: pre-wrap; }
 .nxpj-close span { display: block; font-size: 13px; color: var(--nx-muted); margin-bottom: 4px; }
-/*__NXBP2_END__*/
+
+/* ── คำขอแก้ไข (nxcr-) ── */
+.nxcr-list { display: grid; gap: 12px; }
+.nxcr-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 20px 22px !important; border-radius: 20px !important; }
+.nxcr-hd { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.nxcr-hd a { font-weight: 500; font-size: 16px; display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.nxcr-why { font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
+.nxcr-meta { font-size: 13px; color: var(--nx-muted); margin-top: 6px; overflow-wrap: anywhere; }
+.nxcr-note { font-size: 13.5px; color: var(--nx-soft); margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--nx-line-hi); }
+.nxcr-acts { display: grid; gap: 8px; justify-items: stretch; min-width: 190px; }
+.nxcr-acts small { font-size: 13px; color: var(--nx-muted); max-width: 230px; }
+@container nxbg (max-width: 760px) { .nxcr-item { grid-template-columns: minmax(0, 1fr); } .nxcr-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxcr-acts small { grid-column: 1 / -1; max-width: none; } }
+
+/* ── นำเข้า Excel (nxim-) ── */
+.nasx .nxbg .nxim-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; font-size: 14px; color: var(--nx-muted); }
+.nxim-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 999px; border: 1px solid var(--nx-line); }
+.nxim-steps li i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-family: var(--nx-mono); font-size: 13px; }
+.nxim-steps li.done { color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nxim-steps li.done i { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxim-steps li.cur { color: var(--nx-text); font-weight: 500; border-color: var(--nx-text); }
+.nxim-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@container nxbg (min-width: 1000px) { .nxim-two { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+.nxim-drop { display: grid; justify-items: center; gap: 10px; margin-top: 14px; padding: 28px 18px; border-radius: 20px; border: 1.5px dashed var(--nx-line-hi); background: rgb(var(--nx-w) / 0.025); text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxim-drop b { font-weight: 500; font-size: 16px; color: var(--nx-text); }
+.nxim-drop .f { font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxim-cols { margin-top: 14px; border-radius: 14px; border: 1px solid var(--nx-line); overflow-x: auto; }
+.nxim-cols table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13.5px; }
+.nxim-cols th { text-align: left; padding: 9px 12px; font-weight: 500; background: rgb(var(--nx-w) / 0.05); white-space: nowrap; }
+.nxim-cols th small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxim-cols td { padding: 9px 12px; border-top: 1px solid var(--nx-line); color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxbg .nxim-rules { list-style: none; display: grid; gap: 6px; margin-top: 12px; font-size: 13.5px; color: var(--nx-soft); }
+.nxim-rules li { padding-left: 16px; position: relative; }
+.nxim-rules li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--nx-muted); }
+.nxim-pre { padding: 22px 0 0 !important; overflow: hidden; }
+.nxim-ph { padding: 0 22px 12px; }
+.nxim-scroll { overflow: auto; max-height: 460px; }
+.nxim-t { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.nxim-t th { position: sticky; top: 0; z-index: 1; background: var(--nx-surface); text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxim-t td { padding: 11px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; }
+.nxim-t :is(th, td):first-child { padding-left: 22px; }
+.nxim-t td.r { font-family: var(--nx-mono); color: var(--nx-muted); }
+.nxim-t tr.bad td { background: color-mix(in srgb, var(--nx-crit) 6%, transparent); }
+.nxim-t td.st { min-width: 260px; }
+.nxim-dock { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 22px; border-top: 1px solid var(--nx-line-hi); background: var(--nx-surface); font-size: 13.5px; color: var(--nx-muted); }
+.nxim-dock > span:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── รายงาน & ส่งออก (nxrb-) ── */
+.nxrb-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxrb-zone { display: grid; gap: 16px; padding: 24px !important; scroll-margin-top: 16px; }
+.nxrb-zh { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.nxrb-zh h2 { font-size: 17px !important; color: var(--nx-text) !important; }
+.nxrb-zh h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-top: 2px; }
+.nxrb-dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxrb-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-top: 16px; border-top: 1px solid var(--nx-line); font-size: 15px; font-weight: 500; }
+.nxrb-sub small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxrb-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; }
+@container nxbg (min-width: 1000px) { .nxrb-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxrb-box { max-height: 340px; overflow-y: auto; }
+.nxrb-r { display: grid; grid-template-columns: var(--c); gap: 0 14px; align-items: center; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--nx-line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.nxrb-r.hd { position: sticky; top: 0; z-index: 1; min-height: 36px; border-top: 0; background: var(--nx-surface); font-size: 13px; color: var(--nx-muted); }
+.nxrb-r .n { text-align: right; }
+.nxrb-r .dim { color: var(--nx-muted); }
+.nxrb-r .mono { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxrb-r.un { background: rgb(var(--nx-w) / 0.04); color: var(--nx-soft); }
+.nxrb-r > span { min-width: 0; overflow-wrap: anywhere; }
+.nxrb-line { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13.5px; color: var(--nx-muted); }
+.nxrb-line b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
 </style>
 
 <div class="nxs">
@@ -996,7 +1075,7 @@ function proj(){
   }else grid=`<p class="nxbg-empty" style="padding-inline:22px">ยังไม่มีกิจกรรมในโครงการนี้ — เพิ่มกิจกรรมเพื่อเริ่มติดตามความคืบหน้ารายสัปดาห์</p>`;
   return `<div class="nxbg-crumb"><a class="nxbg-more" href="#" data-back>${BACK} กลับไปรายการโครงการ</a><div class="nxbg-pdf"><button type="button" class="nxbg-btn" ${p.acts.length?"":"disabled"}>${DL} ดาวน์โหลด CSV</button>${pdf("ดาวน์โหลด PDF")}</div></div>
     <div class="nxpj-top">
-      <section class="nx-card nxpj-id"><span class="nxpl-code">PRJ-${D.year}-${String(p.id).padStart(2,"0")} · โครงการ · ปีงบ ${D.year}</span><h1>${esc(p.name)}</h1>
+      <section class="nx-card nxpj-id"><span class="nxpl-code">PRJ-${D.year}-${String(p.id).padStart(2,"0")} · โครงการ · ปีงบ ${D.year}</span><h2 class="nxpj-name">${esc(p.name)}</h2>
         <p>${[p.team||p.dept,p.pic?"P.I.C: "+esc(p.pic):"",p.acts.length+" กิจกรรม"].filter(Boolean).join(" · ")}</p><p>${p.start?p.start+" – "+p.end+" · ":""}งบ ${baht(p.budget)} · <span class="nxbg-tone ${ST[p.status][2]}">${ST[p.status][0]}</span></p>${p.note?`<p class="note">หมายเหตุ: ${esc(p.note)}</p>`:""}
         <button type="button" class="nxbg-btn" ${locked?"disabled title=\"อนุมัติแล้ว — แก้ได้เฉพาะผู้มีสิทธิ์อนุมัติ\"":""}>แก้ไขโครงการ</button></section>
       <section class="nx-card"><div class="nxbg-head"><h2>ขั้นของเอกสารโครงการ</h2>${locked?`<span class="nxbg-tone ok">${LOCK.replace("<svg",'<svg width="14" height="14"')} อนุมัติแล้ว — แผนถูกล็อก</span>`:""}</div>

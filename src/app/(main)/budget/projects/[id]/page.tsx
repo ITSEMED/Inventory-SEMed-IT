@@ -11,8 +11,7 @@ import { beToCe } from "@/lib/utils/project-weeks";
 import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
 import { buildBudgetProjectSpec } from "@/lib/export/budget-project-report-specs";
 import { activityProgress } from "@/lib/budget-project-progress";
-import { PdfExportButton } from "@/components/reports/pdf-export-button";
-import { ProjectCsvExportButton } from "@/components/budget/project-csv-export-button";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { getSignedUrls } from "@/lib/media";
 import { ProjectBoard } from "./project-board";
 
@@ -100,11 +99,12 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
       subtitle={`โครงการ · ปีงบ ${project.fiscalYearBE}${project.department?.name ? ` · ${project.department.name}` : ""}`}
     >
       <BudgetSubnav year={project.fiscalYearBE} />
-      <div className="flex justify-end gap-2">
-        <ProjectCsvExportButton projectName={project.name} rows={csvRows} />
-        <PdfExportButton spec={pdfSpec} name={`budget-project-${project.id}`} />
-      </div>
+      {/* ปุ่ม CSV/PDF อยู่ในแถบบนของ ProjectBoard (ใต้ .nasx) — ส่งสเปกและแถว CSV ลงไปเป็น prop */}
+      <div className={nxFontVars}>
       <ProjectBoard
+        pdfSpec={pdfSpec}
+        pdfName={`budget-project-${project.id}`}
+        csvRows={csvRows}
         nowMs={now.getTime()}
         yearCe={yearCe}
         canWrite={canWrite}
@@ -172,6 +172,7 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
         }))}
         spend={{ budget: Number(project.budget), committed, paid }}
       />
+      </div>
     </PageShell>
   );
 }

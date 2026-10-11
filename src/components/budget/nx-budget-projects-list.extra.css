@@ -1,0 +1,24 @@
+/*
+ * กฎเสริมของ Gantt รวม /budget/projects/gantt (ใช้คู่กับ nx-budget-projects.css — ชิ้นส่วน nxgt- ทั้งหมดอยู่ที่ไฟล์นั้น)
+ * มีเฉพาะสิ่งที่ไฟล์หลักยังไม่มี: โหมดเต็มจอที่หัวตารางปักหมุดได้จริง · ปุ่มออกจากเต็มจอที่ลอยมุมจอ · สีตัวอย่างในคำอธิบายแถบ
+ */
+
+/* เต็มจอ: การ์ดเป็นกรอบแนวตั้ง ตัวตาราง (.nxgt-scroll) เป็นตัวเลื่อนทั้งสองแกนเอง
+   เหตุผล: .nxgt-scroll มี overflow-x: auto ซึ่งทำให้เบราว์เซอร์ถือว่าเป็น scroll container ของแกนตั้งด้วย
+   หัวตารางที่ sticky จึงอ้างอิงกล่องนี้ ไม่ใช่การ์ด — ถ้าปล่อยให้การ์ดเลื่อนทั้งก้อน หัวตารางจะไหลหายไปกับเนื้อหา
+   min-height: จอเตี้ย (มือถือ) ตารางยังสูงพออ่านได้ แล้วให้การ์ดเลื่อนต่อเพื่อไปถึงคำอธิบายด้านล่าง */
+.nxgt-card.fs { display: flex; flex-direction: column; }
+.nxgt-card.fs > * { flex: none; }
+.nxgt-card.fs > .nxgt-scroll { flex: 1 1 0; min-height: 280px; overflow-y: auto; }
+/* เว้นที่ด้านบนให้ปุ่ม "ออกจากเต็มจอ" ที่ลอยอยู่มุมขวาบน ไม่ให้ทับตัวควบคุมอื่น */
+.nxgt-card.fs > .nxgt-head { padding-top: 40px; }
+.nasx .nxgt-x { position: fixed; top: 12px; right: 16px; z-index: 5; background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxgt-x:hover { background: var(--nx-surface); border-color: var(--nx-text); }
+
+/* ชื่อโครงการเป็นลิงก์: ให้ชื่อยาวตัดบรรทัดได้ในคอลัมน์ที่เกาะซ้าย */
+.nxgt-nm b a { overflow-wrap: anywhere; }
+/* ข้อความ "ไม่มีโครงการที่มีกิจกรรมต้องตรวจสอบ" อยู่ในตาราง — เกาะซ้ายไว้ไม่ให้เลื่อนหายบนจอแคบ */
+.nxgt-tbl > .nxbg-empty { position: sticky; left: 0; max-width: 100cqw; padding-inline: 22px; }
+
+/* สีตัวอย่าง "ผลจริงนอกช่วงแผน" ในคำอธิบายแถบ (ลายเดียวกับ .nxgt-tr .nxbg-gr.a i.off) */
+.nx-lgd i.nxgt-lg-off { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 3px, transparent 3px 6px); border: 1px solid var(--nx-warn); }

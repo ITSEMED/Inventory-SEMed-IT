@@ -7,7 +7,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { getOperator, requireCap } from "@/lib/actions/_session";
 import { buildBudgetProjectListSpec } from "@/lib/export/budget-project-report-specs";
-import { PdfExportButton } from "@/components/reports/pdf-export-button";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ProjectsClient } from "./projects-client";
 
 const PROJECT_STATUSES = ["pending", "in_progress", "done", "delayed"] as const;
@@ -76,8 +76,9 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
   return (
     <PageShell title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
-      <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name={`budget-projects-list-${year}`} label="ดาวน์โหลดรายชื่อโครงการ (PDF)" /></div>
-      <ProjectsClient key={initialFilter} year={year} departments={departments} rows={rows} nowMs={now.getTime()} initialFilter={initialFilter} />
+      <div className={nxFontVars}>
+      <ProjectsClient key={initialFilter} year={year} departments={departments} rows={rows} nowMs={now.getTime()} initialFilter={initialFilter} pdfSpec={pdfSpec} />
+      </div>
     </PageShell>
   );
 }

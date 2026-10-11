@@ -1,0 +1,21 @@
+/*
+ * ส่วนเสริมของหน้า นำเข้า Excel และ รายงาน & ส่งออก (ธีม nx แบบ A · docs/mockups/budget-admin-nx-minimal.html)
+ * ใช้คู่กับ nx-budget-projects.css — ไฟล์นี้มีเฉพาะกฎที่เพิ่มตอนลงโค้ด (ของที่ mockup ไม่ได้วาด)
+ */
+/* ── นำเข้า Excel ── */
+/* ปุ่มเลือกไฟล์เป็น <label> ครอบ <input type="file"> ที่ซ่อนไว้ — วงโฟกัสต้องขึ้นที่ label */
+.nasx label.nxbg-btn { cursor: pointer; }
+.nasx label.nxbg-btn:focus-within { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+/* กำลังลากไฟล์อยู่เหนือกล่อง */
+.nxim-drop.over { border-color: var(--nx-text); border-style: solid; background: rgb(var(--nx-w) / 0.08); }
+.nxim-drop .nxim-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* overflow: hidden ทำให้การ์ดกลายเป็นกรอบเลื่อนของตัวเอง แถบปุ่ม (.nxim-dock sticky) จึงไม่เกาะขอบล่างของหน้า — clip ตัดมุมได้เหมือนกันแต่ไม่สร้างกรอบเลื่อน */
+.nxbg .nxim-pre { overflow: clip; }
+.nxim-t .nxbg-tone { white-space: normal; align-items: baseline; }
+.nxim-t .nxbg-tone::before { flex: none; }
+
+/* ── รายงาน & ส่งออก ── */
+/* ตารางที่มีคอลัมน์ความกว้างตายตัว: จอแคบให้เลื่อนแนวนอนในกล่องของตัวเอง (กว้างขั้นต่ำส่งมาทาง --mw) แทนที่คอลัมน์ชื่อจะถูกบีบจนเหลือ 0 */
+.nxrb-box { overflow-x: auto; }
+.nxrb-box > .nxrb-r { min-width: var(--mw, 0px); }
+.nxrb-links { display: inline-flex; flex-wrap: wrap; gap: 0 12px; }

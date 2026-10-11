@@ -1,22 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ChevronDown, GanttChartSquare, ListChecks, TrendingUp, AlertTriangle, Maximize2, Minimize2, Flag } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { ChevronRight, ChevronDown, Maximize2, Minimize2, Flag } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/components/budget/nx-budget.css";
+import "@/components/budget/nx-budget-money.css";
+import "@/components/budget/nx-budget-projects.css";
+import "@/components/budget/nx-budget-projects-list.extra.css";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { NxBudgetPdf } from "@/components/budget/nx-budget-pdf";
 import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
-import { cn } from "@/lib/utils";
 import { MONTHS_TH, SLOTS_PER_YEAR, currentSlot, slotLabel, groupRuns, type WeekRun } from "@/lib/utils/project-weeks";
-import { projectProgress, portfolioProgress, projectTimelineRuns, varianceLabel, type ProjectProgress } from "@/lib/budget-project-progress";
+import { projectProgress, portfolioProgress, projectTimelineRuns, varianceLabel, type ProgressTone, type ProjectProgress } from "@/lib/budget-project-progress";
+import { estimatedRuns } from "@/lib/budget/dashboard-view.pure";
+import type { ReportSpec } from "@/lib/export/report-document";
 import type { BudgetDocStatus, BudgetProjectStatus } from "@prisma/client";
 
 /**
- * Gantt รวมทุกโครงการ+กิจกรรมของทั้งปี ที่ความละเอียดรายสัปดาห์
+ * Gantt รวมทุกโครงการ+กิจกรรมของทั้งปี ที่ความละเอียดรายสัปดาห์ — ธีม nx แบบ A
+ * (docs/mockups/budget-projects-nx-minimal.src.html ฟังก์ชัน gantt())
  *
  * ต่างจากตารางในหน้ารายละเอียดโครงการตรงที่นี่ **อ่านอย่างเดียว** — เป็นมุมมองผู้บริหารสำหรับกวาดตา
  * ว่าทั้งปีมีอะไรทับซ้อนกันบ้าง ใครช้า ไม่ใช่ที่สำหรับกรอกผลงาน (กรอกที่หน้าโครงการ)
+ * ตัวเลขและแถบทุกอันมาจาก src/lib/budget-project-progress.ts ห้ามคำนวณซ้ำเองที่นี่
  */
 
 type GanttActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[]; isMilestone: boolean };
@@ -27,12 +35,19 @@ type GanttProject = {
   activities: GanttActivity[];
 };
 
-const accents = STAT_TILE_ACCENTS;
+const PER_PAGE_CHOICES = [15, 25, 50, "all"] as const;
+const toneClass = (tone: ProgressTone) => (tone === "behind" ? "warn" : tone === "ahead" || tone === "on-track" ? "ok" : "");
+const toneMark = (tone: ProgressTone) => (tone === "behind" ? "▼ " : tone === "ahead" ? "▲ " : "");
 
-export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: GanttProject[]; yearCe: number; nowMs: number }) {
+export function ProjectsGanttClient({ projects, yearCe, nowMs, pdfSpec, pdfName }: {
+  projects: GanttProject[]; yearCe: number; nowMs: number;
+  /** รายงานภาพรวมที่ server ประกอบไว้แล้ว — ปุ่ม PDF อยู่ในแถบควบคุมของการ์ด */
+  pdfSpec: ReportSpec; pdfName: string;
+}) {
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const nowSlot = useMemo(() => currentSlot(now, yearCe), [now, yearCe]);
-  const [open, setOpen] = useState<Record<number, boolean>>({});
+  const nowMonth = nowSlot == null ? -1 : Math.floor(nowSlot / 4);
+  const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
 
   const rows = useMemo(() => projects.map((p) => ({
     project: p,
@@ -48,191 +63,164 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
   const portfolio = useMemo(() => portfolioProgress(rows.map((r) => r.progress)), [rows]);
   const activityCount = projects.reduce((s, p) => s + p.activities.length, 0);
 
+  // ช่อง "ต้องตรวจสอบ" กดเพื่อดูเฉพาะโครงการที่มีกิจกรรมต้องตรวจสอบ — ไม่มีรายการแล้วตัวกรองปิดเอง
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const onlyReview = reviewOnly && portfolio.needsReviewCount > 0;
+  const listed = useMemo(() => (onlyReview ? rows.filter((r) => r.progress.needsReviewCount > 0) : rows), [rows, onlyReview]);
+
   const [perPage, setPerPage] = useState<number | "all">(15);
   const [page, setPage] = useState(1);
-  const totalPages = perPage === "all" ? 1 : Math.max(1, Math.ceil(rows.length / perPage));
+  const totalPages = perPage === "all" ? 1 : Math.max(1, Math.ceil(listed.length / perPage));
   const safePage = Math.min(page, totalPages);
   const pagedRows = useMemo(
-    () => (perPage === "all" ? rows : rows.slice((safePage - 1) * perPage, safePage * perPage)),
-    [rows, perPage, safePage],
+    () => (perPage === "all" ? listed : listed.slice((safePage - 1) * perPage, safePage * perPage)),
+    [listed, perPage, safePage],
   );
-  useEffect(() => { setPage(1); }, [perPage]);
 
   const [full, setFull] = useState(false);
-  const allOpen = pagedRows.length > 0 && pagedRows.every((r) => open[r.project.id]);
+  // โครงการที่ยังไม่มีกิจกรรมกางไม่ได้ จึงไม่นับว่า "ยังไม่กาง"
+  const allOpen = pagedRows.length > 0 && pagedRows.every((r) => expandedIds[r.project.id] || r.project.activities.length === 0);
 
   function toggleAll() {
-    setOpen(allOpen ? {} : Object.fromEntries(pagedRows.map((r) => [r.project.id, true])));
+    setExpandedIds(allOpen ? {} : Object.fromEntries(pagedRows.map((r) => [r.project.id, true])));
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="โครงการทั้งหมด" value={String(projects.length)} sub={`กิจกรรม ${activityCount} รายการ`} icon={GanttChartSquare} accent={accents.primary} />
-        <StatTile
-          label="ภาพรวมทั้งหมด"
-          value={`${portfolio.weightedResultPct}%`}
-          sub={`ทำจริง ${portfolio.totalActual} จาก ${portfolio.totalPlanned} สัปดาห์ตามแผน`}
-          icon={TrendingUp}
-          accent={accents.emerald}
-        />
-        <StatTile
-          label="เทียบแผน ณ วันนี้"
-          value={`แผน ${portfolio.weightedPlanPct}%`}
-          sub={varianceLabel(portfolio.weightedTone, portfolio.weightedVariancePct)}
-          icon={ListChecks}
-          accent={portfolio.weightedTone === "behind" ? accents.amber : accents.violet}
-        />
-        <StatTile
-          label="ต้องตรวจสอบ"
-          value={String(portfolio.needsReviewCount)}
-          sub={portfolio.needsReviewCount > 0 ? "กิจกรรมที่ผลจริงไม่ตรงแผน" : "ไม่มีรายการค้าง"}
-          icon={AlertTriangle}
-          accent={portfolio.needsReviewCount > 0 ? accents.amber : accents.emerald}
-        />
-      </div>
-
-      <FullscreenPortal active={full}>
-      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 flex flex-col overflow-hidden rounded-none bg-background")}>
-        {/* z-40 ไม่ใช่ z-50 โดยตั้งใจ — เหตุผลเดียวกับ ProjectWeekGrid: ต้องต่ำกว่า Dialog (z-50)
-            แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง
-
-            ต้องห่อด้วย <FullscreenPortal> ด้วย (ดูคอมเมนต์ในไฟล์นั้น) — ไม่งั้นต่อให้ z-index สูง
-            แค่ไหน sidebar (z-40 เหมือนกัน แต่ผูกกับ stacking context อื่น) ก็ยังทับอยู่ครึ่งจอเสมอ
-            เพราะ (main)/layout.tsx ห่อเนื้อหาทุกหน้าด้วย div ที่มี position:relative + z-index ซึ่ง
-            สร้าง stacking context ใหม่ ทำให้ fixed ข้างในสู้กับ sidebar นอกทรีไม่ได้เลยไม่ว่า z เท่าไร
-            bg-background: Card ใช้คลาส .surface ซึ่งโปร่งแสงตั้งใจ (การ์ดทั่วไปวางซ้อนพื้นหลังได้)
-            แต่พอกลายเป็น fixed inset-0 เต็มจอ ความโปร่งนั้นทำให้เนื้อหาข้างหลัง (topbar/sidebar/
-            การ์ดสรุป) แสดงทะลุปนกันยุ่งเหยิงมองไม่ออกว่าอันไหนคืออันไหน — ของเดิมไม่เคยใส่จุดนี้เลย
-            (ProjectWeekGrid ใส่ไว้ตั้งแต่แรกจึงไม่เจอปัญหาเดียวกัน) ผู้ใช้แจ้งว่าตาราง "โชว์ได้ไม่สุด"
-            ตอนกดเต็มจอ — นี่คือสาเหตุจริง ไม่ใช่แค่ตารางกว้างเกิน
-
-            flex flex-col overflow-hidden (แทน overflow-auto เดิม): บั๊กจริงรอบสอง — Card เดิม scroll
-            เองทั้งก้อน (overflow-auto) ในขณะที่ตารางอยู่ในลูก <div overflow-x-auto> อีกชั้น ตาม
-            สเปก CSS ถ้า overflow-x ไม่ใช่ visible เบราว์เซอร์จะบังคับ overflow-y ของ div นั้นเป็น
-            "auto" ไปด้วยเสมอ (แม้ไม่ได้ตั้งเอง) ทำให้ div ลูกกลายเป็น scroll container ของตัวเอง —
-            thead ที่ sticky top-0 จึงอ้างอิงกับ div ลูกนั้น (ซึ่งไม่เคย scroll จริงเพราะไม่ได้จำกัด
-            ความสูงไว้) แทนที่จะอ้างอิงกับ Card ที่ scroll จริง ผลคือหัวตารางไม่ปักหมุดเลย เลื่อนหายไป
-            พร้อมเนื้อหาทันทีที่ scroll ลง (ยืนยันด้วย repro ภายนอกแล้วว่า pattern นี้ทำให้ sticky ใช้
-            งานไม่ได้จริง) แก้โดยให้ div ลูก (บรรทัดล่าง) เป็นตัว scroll จริงเองแทน (flex-1 min-h-0
-            overflow-y-auto คู่กับ overflow-x-auto เดิม) ส่วน Card แค่ประกอบเป็นกรอบเต็มจอ (flex-col)
-            ไม่ scroll เอง — แถบหัว/ท้ายด้านนอกเลย shrink-0 ไม่ให้ยุบเมื่อพื้นที่ไม่พอ */}
-        <div className={cn("flex flex-wrap items-center justify-between gap-2", full && "shrink-0")}>
-          <h3 className="text-sm font-semibold text-foreground">Gantt Chart — โครงการและกิจกรรม ปี {yearCe + 543}</h3>
+  const card = (
+    <section className={`nx-card nxgt-card nx-still${full ? " fs" : ""}`}>
+      <div className="nxgt-head">
+        <h2>Gantt Chart — โครงการและกิจกรรม ปี {yearCe + 543}</h2>
+        <div className="nxgt-ctl">
           {projects.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-2xs text-muted-foreground">แสดงต่อหน้า</span>
-              {([15, 25, 50, "all"] as const).map((n) => (
-                <button
-                  key={String(n)}
-                  type="button"
-                  onClick={() => setPerPage(n)}
-                  aria-pressed={perPage === n}
-                  className={cn(
-                    "rounded-lg border px-2 py-1 text-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    perPage === n ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {n === "all" ? "ทั้งหมด" : n}
-                </button>
-              ))}
-              <Button size="sm" variant="outline" onClick={toggleAll}>{allOpen ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</Button>
-              <button
-                type="button"
-                onClick={() => setFull((v) => !v)}
-                aria-pressed={full}
-                // fixed แทนที่จะไหลตามเนื้อหาตอนเต็มจอ — ตารางนี้ยาวได้มาก (ทุกโครงการ+กิจกรรมพร้อมกัน
-                // เมื่อเลือก "ทั้งหมด") เดิมปุ่มเลื่อนหายไปกับตาเหมือนกันกับ ProjectWeekGrid
-                //
-                // h-11 sm:h-8 = เกณฑ์เป้ากดเดียวกับ <Button size="sm"> — เดิม py-1 เล็กกว่ามาตรฐาน
-                // แตะ ≥44px ของแอปบนมือถือ (audit เชิง touch-target 2569-08-22)
-                className={cn(
-                  "inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-2.5 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8",
-                  full && "fixed right-6 top-6 z-40 bg-background shadow-md",
-                )}
-              >
-                {full ? <Minimize2 className="h-3.5 w-3.5" aria-hidden /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden />}
+            <>
+              <span>แสดงต่อหน้า</span>
+              <div className="nx-seg" role="group" aria-label="จำนวนโครงการต่อหน้า">
+                {PER_PAGE_CHOICES.map((n) => (
+                  <button key={String(n)} type="button" aria-pressed={perPage === n} onClick={() => { setPerPage(n); setPage(1); }}>
+                    {n === "all" ? "ทั้งหมด" : n}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="nxbg-btn" onClick={toggleAll}>{allOpen ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</button>
+              {/* ตอนเต็มจอปุ่มนี้ลอยมุมขวาบน (.nxgt-x) — ตารางยาวได้มาก (ทุกโครงการ+กิจกรรมพร้อมกันเมื่อเลือก
+                  "ทั้งหมด") ถ้าไหลตามเนื้อหาจะเลื่อนหายไปกับตาเหมือนที่เคยเป็นกับ ProjectWeekGrid */}
+              <button type="button" className={`nxbg-btn${full ? " nxgt-x" : ""}`} aria-pressed={full} onClick={() => setFull((v) => !v)}>
+                {full ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
                 {full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"}
               </button>
-            </div>
+            </>
           )}
+          <NxBudgetPdf spec={pdfSpec} name={pdfName} label="รายงานภาพรวม (PDF)" />
         </div>
+      </div>
 
-        {projects.length === 0 ? (
-          <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</p>
-        ) : (
-          <div className={cn("overflow-x-auto rounded-xl border border-border scroll-fade-x-right", full && "min-h-0 flex-1 overflow-y-auto")}>
-            {/* scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูต่อได้ — เหลือไว้เป็นเซฟตี้เน็ตสำหรับจอแคบมาก
-                (มือถือ) เท่านั้น ปกติคอลัมน์ไทม์ไลน์ยืดเต็มพื้นที่ที่เหลือแล้วไม่ต้องเลื่อนอีกต่อไป
-                (เดิมตารางกว้างตายตัว 48 ช่อง × 14px ≈ 970px+ บังคับเลื่อนแนวนอนแทบทุกจอ ผู้ใช้แจ้งว่า
-                "โชว์ได้ไม่สุด" — สาเหตุจริงคือความกว้างคงที่ ไม่ใช่ตารางพัง) */}
-            {/* border-separate เพื่อให้เส้นขอบติดไปกับคอลัมน์ชื่อที่ sticky (ดูเหตุผลใน project-week-grid.tsx) */}
-            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-2xs">
-              <thead className={cn(full && "sticky top-0 z-30")}>
-                <tr className={cn("bg-foreground/[0.03]", full && "bg-card")}>
-                  <th scope="col" className="sticky left-0 z-20 w-[220px] min-w-[220px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
-                    โครงการ / กิจกรรม
-                  </th>
-                  <th scope="col" className={cn("w-14 border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground", full && "bg-card")}>%</th>
-                  <th scope="col" className={cn("border-b border-border px-3 py-2 font-medium text-muted-foreground", full && "bg-card")}>
-                    <div className="relative">
-                      <div className="grid grid-cols-12">
-                        {MONTHS_TH.map((m, i) => (
-                          <span key={m} className={cn("text-center", i > 0 && "border-l border-border/25")}>{m}</span>
-                        ))}
-                      </div>
-                      {nowSlot != null && (
-                        <span
-                          className="pointer-events-none absolute -top-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-destructive/15 px-1.5 py-px text-[9px] font-semibold text-destructive"
-                          style={{ left: `${((nowSlot + 0.5) / SLOTS_PER_YEAR) * 100}%` }}
-                        >
-                          วันนี้
-                        </span>
-                      )}
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {pagedRows.map(({ project: p, progress }) => (
-                  <GanttRows
-                    key={p.id}
-                    project={p}
-                    progress={progress}
-                    expanded={!!open[p.id]}
-                    nowSlot={nowSlot}
-                    yearCe={yearCe}
-                    onToggle={() => setOpen((s) => ({ ...s, [p.id]: !s[p.id] }))}
-                  />
-                ))}
-              </tbody>
-            </table>
+      {projects.length === 0 ? (
+        <p className="nxbg-empty">ยังไม่มีโครงการในปีงบนี้</p>
+      ) : (
+        <>
+          {/* ตอนเต็มจอ กล่องนี้เป็นตัวเลื่อนทั้งสองแกนเอง (ดู .extra.css) หัวตารางที่ sticky จึงปักหมุดได้จริง */}
+          <div className="nxgt-scroll" tabIndex={0} role="group" aria-label="ตาราง Gantt เลื่อนแนวนอนได้">
+            <div className="nxgt-tbl" role="table" aria-label={`Gantt โครงการและกิจกรรม ปี ${yearCe + 543}`}>
+              <div className="nxgt-r hd" role="row">
+                <span role="columnheader">โครงการ / กิจกรรม</span>
+                <span className="nxgt-pc" role="columnheader">% ผลจริง</span>
+                <span className="nxgt-mo" role="columnheader" aria-label="ไทม์ไลน์ 12 เดือน">
+                  {MONTHS_TH.map((m, i) => <span key={m} className={i === nowMonth ? "cur" : undefined}>{m}</span>)}
+                </span>
+              </div>
+              {pagedRows.length === 0 ? (
+                <p className="nxbg-empty">ไม่มีโครงการที่มีกิจกรรมต้องตรวจสอบ</p>
+              ) : pagedRows.map(({ project: p, progress }) => (
+                <GanttRows
+                  key={p.id}
+                  project={p}
+                  progress={progress}
+                  expanded={!!expandedIds[p.id]}
+                  nowSlot={nowSlot}
+                  yearCe={yearCe}
+                  onToggle={() => setExpandedIds((s) => ({ ...s, [p.id]: !s[p.id] }))}
+                />
+              ))}
+            </div>
           </div>
-        )}
+          <div className="nxgt-foot">
+            <div className="nx-lgd" style={{ margin: 0 }}>
+              <span><i className="nxbg-lg-p" />แถบบน = แผน</span>
+              <span><i className="nxbg-lg-a" />แถบล่าง = ผลจริง</span>
+              <span><i className="nxgt-lg-off" />ผลจริงนอกช่วงแผน</span>
+              {nowSlot != null && <span><i className="nxbg-lg-t" />วันนี้</span>}
+              <span className="nxbg-flag"><Flag aria-hidden />Milestone</span>
+            </div>
+            {perPage !== "all" && listed.length > perPage && (
+              <span className="nxbg-pager" style={{ padding: 0 }}>
+                <span>หน้า {safePage}/{totalPages}</span>
+                <span>
+                  <button type="button" className="nxbg-btn" aria-label="หน้าก่อนหน้า" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</button>
+                  <button type="button" className="nxbg-btn" aria-label="หน้าถัดไป" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>ถัดไป</button>
+                </span>
+              </span>
+            )}
+          </div>
+          <p className="nx-note" style={{ padding: "8px 22px 0" }}>
+            ทั้งหมด {projects.length} โครงการ · {activityCount} กิจกรรม · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน · หน้านี้อ่านอย่างเดียว กดชื่อโครงการเพื่อเข้าไปติ๊กผลจริง
+          </p>
+        </>
+      )}
+    </section>
+  );
 
-        <p className={cn("text-2xs text-muted-foreground", full && "shrink-0")}>
-          {perPage !== "all" && rows.length > perPage && (
-            <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
-              {/* ขนาด/aria-label ตามมาตรฐานปุ่มเพจของ <Pagination> ใน data-table.tsx (h-7 min-w-7) —
-                  เดิมไม่มี aria-label เลย (glyph "‹"/"›" ล้วน) และเล็กกว่าปุ่มเพจมาตรฐานของแอป
-                  (audit เชิง a11y/touch-target 2569-08-22) */}
-              <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}
-                aria-label="หน้าก่อนหน้า"
-                className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-border px-2 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">‹</button>
-              <span className="tabular-nums">หน้า {safePage}/{totalPages}</span>
-              <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}
-                aria-label="หน้าถัดไป"
-                className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-border px-2 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">›</button>
-              ·
-            </span>
-          )}
-          ทั้งหมด {projects.length} โครงการ · {activityCount} กิจกรรม · แท่งบน = แผน · แท่งล่าง = ผลจริง ·
-          เส้นแดง = วันนี้ · 🚩 = Milestone · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
-        </p>
-      </Card>
-      </FullscreenPortal>
+  return (
+    <div className="nasx">
+      <NxFx />
+      <div className="nxbg">
+        <div className="nxbg-wrap nx-enter">
+          <div className="nxpl-strip">
+            <div className="nxbg-cell">
+              <span>โครงการทั้งหมด</span><b>{projects.length}</b><small>กิจกรรม {activityCount} รายการ</small>
+            </div>
+            <div className="nxbg-cell">
+              <span>ภาพรวมทั้งหมด (ถ่วงตามสัปดาห์)</span><b>{portfolio.weightedResultPct}%</b>
+              <small>ทำจริง {portfolio.totalActual} จาก {portfolio.totalPlanned} สัปดาห์ตามแผน</small>
+            </div>
+            <div className="nxbg-cell">
+              <span>เทียบแผน ณ วันนี้</span><b>แผน {portfolio.weightedPlanPct}%</b>
+              <small>
+                <span className={`nxbg-tone ${toneClass(portfolio.weightedTone)}`}>{toneMark(portfolio.weightedTone)}{varianceLabel(portfolio.weightedTone, portfolio.weightedVariancePct)}</span>
+              </small>
+            </div>
+            <button
+              type="button"
+              className={`nxbg-cell${portfolio.needsReviewCount ? "" : " z"}`}
+              aria-pressed={onlyReview}
+              onClick={() => { setReviewOnly((v) => !v); setPage(1); }}
+            >
+              <span>{portfolio.needsReviewCount > 0 && <i className="s-late" />}ต้องตรวจสอบ</span>
+              <b>{portfolio.needsReviewCount}</b>
+              <small>{portfolio.needsReviewCount > 0 ? "กิจกรรมที่ผลจริงไม่ตรงแผน · กดเพื่อดูเฉพาะโครงการเหล่านี้" : "ไม่มีรายการค้าง"}</small>
+            </button>
+          </div>
+
+          {/* เต็มจอ: ต้องห่อด้วย <FullscreenPortal> (ดูคอมเมนต์ในไฟล์นั้น) — (main)/layout.tsx สร้าง stacking context
+              ของตัวเอง ทำให้ fixed ข้างในสู้กับ sidebar นอกทรีไม่ได้เลยไม่ว่า z เท่าไร · z-40 ไม่ใช่ z-50 โดยตั้งใจ
+              ต้องต่ำกว่า Dialog (z-50) แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง
+
+              พอออกไปอยู่ที่ document.body ก็หลุดจาก .nasx/.nxbg ไปด้วย จึงห่อชุดเดิมซ้ำ (ฟอนต์ + token + container
+              query) · กรอบเต็มจออยู่ที่ .nasx ตัวนอก ไม่ใช่ที่การ์ด: .nxbg เป็น container (layout containment)
+              ซึ่งเป็นกรอบอ้างอิงของ position: fixed ข้างใน — ถ้า .nxbg ไม่สูงเท่าจอ การ์ด .fs จะสูง 0 */}
+          {full ? (
+            <FullscreenPortal active>
+              <div className={`${nxFontVars} nasx`} style={{ position: "fixed", inset: 0, zIndex: 40, padding: 0 }}>
+                <div className="nxbg" style={{ height: "100%" }}>{card}</div>
+              </div>
+            </FullscreenPortal>
+          ) : card}
+        </div>
+      </div>
     </div>
   );
+}
+
+function runStyle(r: WeekRun) {
+  return { left: `${(r.start / SLOTS_PER_YEAR) * 100}%`, width: `${((r.end - r.start + 1) / SLOTS_PER_YEAR) * 100}%` };
 }
 
 function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }: {
@@ -255,60 +243,68 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
       .map((slots) => Math.max(...slots)),
     [p.activities, progress.activities],
   );
+  const owner = p.team || p.picEmail;
   return (
     <>
-      <tr className="bg-foreground/[0.02]">
-        <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card px-2 py-2 text-left font-normal">
-          <div className="flex items-start gap-1">
-            <button type="button" onClick={onToggle} disabled={p.activities.length === 0}
-              aria-expanded={expanded} aria-label={`${expanded ? "ย่อ" : "ขยาย"}กิจกรรมของ ${p.name}`}
-              className="mt-0.5 rounded p-0.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-30">
-              <Chevron className="h-3.5 w-3.5" aria-hidden />
-            </button>
-            <div className="min-w-0">
-              <Link href={`/budget/projects/${p.id}`} className="block truncate text-xs font-semibold text-foreground hover:text-primary hover:underline">
-                {p.name}
-              </Link>
-              <p className="truncate text-2xs text-muted-foreground">
-                {[p.team || p.picEmail, `${p.activities.length} กิจกรรม`, p.issueCount > 0 ? `⚠ ${p.issueCount} ปัญหา` : null, milestoneSlots.length > 0 ? `🚩 ${milestoneSlots.length} milestone` : null]
-                  .filter(Boolean).join(" · ")}
-              </p>
-            </div>
-          </div>
-        </th>
-        <td className="border-r border-border px-2 py-2 text-center align-top">
-          <span className="tabular-nums font-semibold text-foreground">{progress.resultPct}%</span>
-          <span className="block text-2xs text-muted-foreground">แผน {progress.planPct}%</span>
-        </td>
+      <div className="nxgt-r" role="row">
+        <span role="rowheader">
+          <button type="button" className="nxbg-ib" onClick={onToggle} disabled={p.activities.length === 0}
+            aria-expanded={expanded} aria-label={`${expanded ? "ย่อ" : "ขยาย"}กิจกรรมของ ${p.name}`}>
+            <Chevron aria-hidden />
+          </button>
+          <span className="nxgt-nm">
+            <b><Link href={`/budget/projects/${p.id}`}>{p.name}</Link></b>
+            <small>
+              {owner && <span>{owner}</span>}
+              <span>{p.activities.length} กิจกรรม</span>
+              {p.issueCount > 0 && <span className="nxbg-warn">ปัญหา {p.issueCount} เรื่อง</span>}
+              {milestoneSlots.length > 0 && <span className="nxbg-flag"><Flag aria-hidden />{milestoneSlots.length} milestone</span>}
+              {progress.usesManual && <span>กรอก % เอง</span>}
+            </small>
+          </span>
+        </span>
+        <span className="nxgt-pc" role="cell">
+          <b>{progress.resultPct}%</b>
+          <small>แผน {progress.planPct}%</small>
+        </span>
         {/* โครงการที่ยังไม่มีกิจกรรม (usesManual) ไม่มี planSlots ให้วาด — ถ้าปล่อยว่างจะเห็นเป็นแถวเปล่า
-            ซึ่งอ่านเหมือนระบบพัง ทั้งที่ตัวโครงการมีวันเริ่ม-สิ้นสุดของตัวเองอยู่ วาดจากช่วงนั้นแทน */}
-        <td className="px-3 py-2 align-middle">
-          <TimelineTrack
-            planRuns={timeline.planRuns}
-            actualRuns={timeline.actualRuns}
-            nowSlot={nowSlot} strong muted={progress.usesManual}
-            milestoneSlots={milestoneSlots}
-          />
-        </td>
-      </tr>
+            ซึ่งอ่านเหมือนระบบพัง ทั้งที่ตัวโครงการมีวันเริ่ม-สิ้นสุดของตัวเองอยู่ วาดแผนจากช่วงนั้น และวาดผลจริง
+            เป็นแถบลายตาม % ที่กรอกมือ (ประมาณ ไม่ใช่สัปดาห์ที่ติ๊กจริง) */}
+        <TimelineTrack
+          planRuns={timeline.planRuns}
+          actualRuns={progress.usesManual ? estimatedRuns(timeline.planRuns, progress.resultPct) : timeline.actualRuns}
+          estimated={progress.usesManual}
+          nowSlot={nowSlot}
+          milestoneSlots={milestoneSlots}
+        />
+      </div>
       {expanded && p.activities.map((a) => {
         const ap = progress.activities.find((x) => x.id === a.id);
         const planSlots = ap?.planSlots ?? [];
+        const planned = new Set(planSlots);
+        const actual = ap?.actualSlots ?? [];
         const activityMilestoneSlots = a.isMilestone && planSlots.length > 0 ? [Math.max(...planSlots)] : [];
         return (
-          <tr key={a.id}>
-            <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card py-1.5 pl-8 pr-2 text-left font-normal">
-              <p className={cn("truncate text-2xs", ap?.needsReview ? "text-warm" : "text-muted-foreground")} title={ap?.reviewReason ?? undefined}>
-                {ap?.needsReview && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />}
-                {a.isMilestone && <Flag className="mr-1 inline h-3 w-3 text-violet" aria-hidden />}
-                {a.name}
-              </p>
-            </th>
-            <td className="border-r border-border px-2 py-1.5 text-center align-top tabular-nums text-muted-foreground">{ap?.resultPct ?? 0}%</td>
-            <td className="px-3 py-1.5 align-middle">
-              <TimelineTrack planRuns={groupRuns(planSlots)} actualRuns={groupRuns(ap?.actualSlots ?? [])} nowSlot={nowSlot} dense milestoneSlots={activityMilestoneSlots} />
-            </td>
-          </tr>
+          <div key={a.id} className="nxgt-r act" role="row">
+            <span role="rowheader">
+              <span className={`nxgt-nm${ap?.needsReview ? " rev" : ""}`}>
+                <b>{a.name}</b>
+                <small>
+                  {a.isMilestone && <span className="nxbg-flag"><Flag aria-hidden />Milestone</span>}
+                  {/* เหตุผลที่ต้องตรวจสอบ — เดิมอยู่ใน tooltip อย่างเดียว บนจอสัมผัสอ่านไม่ได้ */}
+                  {ap?.needsReview && ap.reviewReason && <span className="nxbg-warn">{ap.reviewReason}</span>}
+                </small>
+              </span>
+            </span>
+            <span className="nxgt-pc" role="cell"><b>{ap?.resultPct ?? 0}%</b></span>
+            <TimelineTrack
+              planRuns={groupRuns(planSlots)}
+              actualRuns={groupRuns(actual.filter((s) => planned.has(s)))}
+              offPlanRuns={groupRuns(actual.filter((s) => !planned.has(s)))}
+              nowSlot={nowSlot}
+              milestoneSlots={activityMilestoneSlots}
+            />
+          </div>
         );
       })}
     </>
@@ -316,67 +312,40 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
 }
 
 /**
- * แถบเวลาต่อเนื่อง (แทนที่ตาราง 48 ช่องเดิม) — แผน/ผลจริงวางด้วยตำแหน่ง % ตามสัดส่วน 48 สัปดาห์
- * แทนที่จะเป็นตารางที่กว้างคงที่ ทำให้ยืดตามพื้นที่ที่มีจริงและไม่ต้องเลื่อนแนวนอนอีกต่อไปในจอทั่วไป
- * (ต้นเหตุจริงของ "ตารางโชว์ได้ไม่สุด" คือความกว้างคงที่ 48×14px ของช่องเดิม ไม่ใช่บั๊กการคำนวณ)
+ * แกน 48 สัปดาห์ของ 1 แถว — แถบบน = แผน · แถบล่าง = ผลจริง วางด้วยตำแหน่ง % ตามสัดส่วน 48 สัปดาห์
+ * จึงยืดตามพื้นที่ที่มีจริง (ความสูงของแถบแถวโครงการ/แถวกิจกรรมต่างกันด้วย CSS .nxgt-r.act)
  */
-function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense, milestoneSlots }: {
-  planRuns: WeekRun[]; actualRuns: WeekRun[]; nowSlot: number | null; strong?: boolean;
-  /** แถบจางสำหรับโครงการที่ยังไม่มีกิจกรรม — บอกช่วงเวลาได้ แต่ไม่ให้ดูเท่ากับแผนที่วางไว้จริง */
-  muted?: boolean;
-  /** แถวกิจกรรมย่อย — บางกว่าแถวโครงการหลัก */
-  dense?: boolean;
+function TimelineTrack({ planRuns, actualRuns, offPlanRuns, estimated, nowSlot, milestoneSlots }: {
+  planRuns: WeekRun[]; actualRuns: WeekRun[];
+  /** ผลจริงที่ติ๊กไว้นอกช่วงแผน — วาดเป็นลายให้เห็นว่าต่างจากผลจริงในแผน */
+  offPlanRuns?: WeekRun[];
+  /** ผลจริงเป็นค่าประมาณจาก % ที่กรอกมือ (โครงการที่ยังไม่มีกิจกรรม) */
+  estimated?: boolean;
+  nowSlot: number | null;
   /** ช่องสัปดาห์ที่มี Milestone ปักไว้ (ปลายแผนของกิจกรรมที่ติ๊ก "เป็น Milestone") — วางธงที่ขอบขวา
    *  ของช่องนั้น ตำแหน่งเดียวกับที่ project-week-grid.tsx ใช้ในหน้ารายละเอียดโครงการ */
   milestoneSlots?: number[];
 }) {
-  const pctOf = (start: number, endExclusive: number) => ({
-    left: `${(start / SLOTS_PER_YEAR) * 100}%`,
-    width: `${((endExclusive - start) / SLOTS_PER_YEAR) * 100}%`,
-  });
-  const trackH = dense ? "h-5" : "h-7";
-  const barH = dense ? "h-1.5" : "h-2";
-  const planTop = dense ? "top-0" : "top-0.5";
-  const actualTop = dense ? "top-3" : "top-4";
   return (
     // aria-hidden: อ่านอย่างเดียว/ตกแต่งสำหรับ screen reader — ตัวเลขที่มีความหมายจริง (%Result/%Plan)
-    // มีคอลัมน์ "%" ข้าง ๆ เป็นข้อความอ่านได้อยู่แล้ว (audit เชิง a11y 2569-08-22 — ข้อสรุปเดิมยังใช้ได้)
-    <div aria-hidden="true" className={cn("relative w-full", trackH)}>
-      {/* เส้นแบ่งเดือน 12 ช่อง เป็นพื้นหลังอ้างอิงตำแหน่งเท่านั้น ไม่ผูกกับข้อมูล */}
-      <div className="pointer-events-none absolute inset-0 grid grid-cols-12">
-        {Array.from({ length: 12 }, (_, i) => (
-          <div key={i} className={cn(i > 0 && "border-l border-border/15")} />
+    // มีคอลัมน์ "% ผลจริง" ข้าง ๆ เป็นข้อความอ่านได้อยู่แล้ว (audit เชิง a11y 2569-08-22 — ข้อสรุปเดิมยังใช้ได้)
+    <span className="nxgt-tr" aria-hidden="true">
+      <span className="nxbg-gr p">
+        {planRuns.map((r) => <i key={r.start} title={`แผน: ${slotLabel(r.start)} – ${slotLabel(r.end)}`} style={runStyle(r)} />)}
+      </span>
+      <span className="nxbg-gr a">
+        {actualRuns.map((r) => (
+          <i key={r.start} className={estimated ? "est" : undefined}
+            title={`${estimated ? "ผลจริง (ประมาณจาก % ที่กรอก)" : "ผลจริง"}: ${slotLabel(r.start)} – ${slotLabel(r.end)}`} style={runStyle(r)} />
         ))}
-      </div>
-      {nowSlot != null && (
-        <div className="pointer-events-none absolute inset-y-0 w-px bg-destructive/50" style={{ left: `${((nowSlot + 0.5) / SLOTS_PER_YEAR) * 100}%` }} />
-      )}
-      {planRuns.map((r, i) => (
-        <div
-          key={`p${i}`}
-          title={`แผน: ${slotLabel(r.start)} – ${slotLabel(r.end)}`}
-          className={cn("absolute rounded-full", planTop, barH, muted ? "bg-muted-foreground/35" : strong ? "bg-primary/45" : "bg-primary/35")}
-          style={pctOf(r.start, r.end + 1)}
-        />
-      ))}
-      {actualRuns.map((r, i) => (
-        <div
-          key={`a${i}`}
-          title={`ผลจริง: ${slotLabel(r.start)} – ${slotLabel(r.end)}`}
-          className={cn("absolute rounded-full", actualTop, barH, strong ? "bg-primary" : "bg-warm")}
-          style={pctOf(r.start, r.end + 1)}
-        />
-      ))}
+        {offPlanRuns?.map((r) => (
+          <i key={`o${r.start}`} className="off" title={`ผลจริงนอกช่วงแผน: ${slotLabel(r.start)} – ${slotLabel(r.end)}`} style={runStyle(r)} />
+        ))}
+      </span>
+      {nowSlot != null && <i className="nxbg-td" style={{ left: `${((nowSlot + 0.5) / SLOTS_PER_YEAR) * 100}%` }} />}
       {milestoneSlots?.map((s, i) => (
-        <span
-          key={`m${i}`}
-          title={`Milestone · ${slotLabel(s)}`}
-          className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${((s + 1) / SLOTS_PER_YEAR) * 100}%` }}
-        >
-          <Flag className="h-3 w-3 text-violet" aria-hidden />
-        </span>
+        <i key={i} className="nxgt-ms" title={`Milestone · ${slotLabel(s)}`} style={{ left: `${((s + 1) / SLOTS_PER_YEAR) * 100}%` }} />
       ))}
-    </div>
+    </span>
   );
 }

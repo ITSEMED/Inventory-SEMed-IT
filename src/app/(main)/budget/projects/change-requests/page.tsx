@@ -5,6 +5,7 @@ import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { hasCap, requireCap } from "@/lib/actions/_session";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ChangeRequestsClient, type ChangeRequestRow } from "./change-requests-client";
 
 /**
@@ -67,7 +68,9 @@ export default async function BudgetProjectChangeRequestsPage({ searchParams }: 
   return (
     <PageShell title="คำขอแก้ไข" subtitle={`รออนุมัติเปิดแก้เอกสารที่ล็อกแล้ว (โครงการ/แผนงบ) · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
-      <ChangeRequestsClient canApprove={canApprove} rows={rows} />
+      <div className={nxFontVars}>
+        <ChangeRequestsClient canApprove={canApprove} rows={rows} year={year} />
+      </div>
     </PageShell>
   );
 }

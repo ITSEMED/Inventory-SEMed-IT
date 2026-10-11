@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, AlertTriangle, MessagesSquare } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Plus, Pencil, Trash2, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -14,7 +14,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { upsertProjectIssue, deleteProjectIssue } from "@/lib/actions/budget-projects";
 import type { BudgetProjectIssueStatus } from "@prisma/client";
 
@@ -33,12 +33,14 @@ export type IssueRow = {
   responsibleEmail: string | null;
 };
 
-const STATUS_META: Record<BudgetProjectIssueStatus, { label: string; badge: string }> = {
-  ongoing: { label: "กำลังแก้", badge: "border-primary/25 bg-primary/10 text-primary" },
-  closed: { label: "ปิดแล้ว", badge: "border-border bg-muted text-muted-foreground" },
-  delayed: { label: "ค้าง/ล่าช้า", badge: "border-destructive/25 bg-destructive/10 text-destructive" },
+/** สีของป้ายสถานะในธีม nx (.nxbg-tone): กำลังแก้ = info · ค้าง/ล่าช้า = crit · ปิดแล้ว = ไม่มีสี */
+const STATUS_META: Record<BudgetProjectIssueStatus, { label: string; tone: string }> = {
+  ongoing: { label: "กำลังแก้", tone: "info" },
+  closed: { label: "ปิดแล้ว", tone: "" },
+  delayed: { label: "ค้าง/ล่าช้า", tone: "crit" },
 };
 
+/** ธีม nx (.nxpj-iss/.nxpj-ir ใน nx-budget-projects.css) — ต้องอยู่ใต้ .nasx > .nxbg ของหน้าโครงการ */
 export function ProjectIssuesCard({ projectId, issues, canWrite, isDelayed }: {
   projectId: number; issues: IssueRow[]; canWrite: boolean; isDelayed: boolean;
 }) {
@@ -47,7 +49,7 @@ export function ProjectIssuesCard({ projectId, issues, canWrite, isDelayed }: {
   const [confirmDel, setConfirmDel] = useState<IssueRow | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const open = issues.filter((i) => i.status !== "closed").length;
+  const openCount = issues.filter((i) => i.status !== "closed").length;
 
   function doDelete(row: IssueRow) {
     setConfirmDel(null);
@@ -59,76 +61,64 @@ export function ProjectIssuesCard({ projectId, issues, canWrite, isDelayed }: {
   }
 
   return (
-    <Card className="space-y-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MessagesSquare className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <h3 className="text-sm font-semibold text-foreground">Remarks : Problem &amp; Countermeasure</h3>
-          {open > 0 && (
-            <span className="rounded-full border border-warm/30 bg-warm/10 px-2 py-0.5 text-2xs font-semibold tabular-nums text-warm">
-              ค้าง {open}
-            </span>
-          )}
-        </div>
+    <section className="nx-card">
+      <div className="nxbg-head">
+        <h2>
+          Remarks : Problem &amp; Countermeasure
+          {openCount > 0 && <small><span className="nxbg-tone warn">ค้าง {openCount}</span></small>}
+        </h2>
         {canWrite && (
-          <Button size="sm" variant="outline" onClick={() => setEditing("new")} disabled={pending}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> เพิ่มปัญหา
-          </Button>
+          <button type="button" className="nxbg-btn" onClick={() => setEditing("new")} disabled={pending}>
+            <Plus aria-hidden /> เพิ่มปัญหา
+          </button>
         )}
       </div>
 
       {isDelayed && issues.length === 0 && (
-        <p className="flex items-start gap-2 rounded-lg border border-warm/40 bg-warm/10 px-3 py-2 text-xs text-warm">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          โครงการนี้ต่ำกว่าแผน แต่ยังไม่มีการบันทึกปัญหาและมาตรการแก้ — ควรระบุว่าติดอะไรและจะแก้อย่างไร
-        </p>
+        <div className="nxbg-banner" style={{ marginTop: 12 }}>
+          <span className="nxbg-tone warn">โครงการนี้ต่ำกว่าแผน แต่ยังไม่มีการบันทึกปัญหาและมาตรการแก้</span>
+          <span>ควรระบุว่าติดอะไรและจะแก้อย่างไร</span>
+        </div>
       )}
 
       {issues.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">ยังไม่มีการบันทึกปัญหา</p>
+        <p className="nxbg-empty">ยังไม่มีการบันทึกปัญหา</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-xs">
-            <thead>
-              <tr className="border-b border-border-strong text-2xs uppercase tracking-wider text-muted-foreground">
-                <th scope="col" className="px-3 py-2 text-left">ปัญหา</th>
-                <th scope="col" className="px-3 py-2 text-left">มาตรการแก้</th>
-                <th scope="col" className="px-3 py-2 text-left">สถานะ</th>
-                <th scope="col" className="px-3 py-2 text-left">เริ่ม</th>
-                <th scope="col" className="px-3 py-2 text-left">เป้าหมาย</th>
-                <th scope="col" className="px-3 py-2 text-left">ผู้รับผิดชอบ</th>
-                {canWrite && <th scope="col" className="px-3 py-2 text-right">จัดการ</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {issues.map((i) => (
-                <tr key={i.id} className="transition-colors hover:bg-primary/[0.04]">
-                  <td className="px-3 py-2 align-top text-foreground">{i.problem}</td>
-                  <td className="px-3 py-2 align-top text-muted-foreground">{i.countermeasure || "—"}</td>
-                  <td className="px-3 py-2 align-top">
-                    <span className={cn("whitespace-nowrap rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_META[i.status].badge)}>
-                      {STATUS_META[i.status].label}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 align-top text-muted-foreground">{i.startDate ? formatDate(i.startDate) : "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-2 align-top text-muted-foreground">{i.targetDate ? formatDate(i.targetDate) : "—"}</td>
-                  <td className="px-3 py-2 align-top text-muted-foreground">{i.responsibleEmail || "—"}</td>
-                  {canWrite && (
-                    <td className="whitespace-nowrap px-3 py-2 text-right align-top">
-                      <button type="button" aria-label={`แก้ไขปัญหา ${i.problem}`} title="แก้ไข" onClick={() => setEditing(i)}
-                        className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                        <Pencil className="h-3.5 w-3.5" aria-hidden />
-                      </button>
-                      <button type="button" aria-label={`ลบปัญหา ${i.problem}`} title="ลบ" onClick={() => setConfirmDel(i)}
-                        className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="nxpj-iss" role="table" aria-label="ปัญหาและมาตรการแก้">
+          <div className="nxpj-ir hd" role="row">
+            <span role="columnheader">ปัญหา</span>
+            <span role="columnheader">มาตรการแก้</span>
+            <span role="columnheader">สถานะ</span>
+            <span role="columnheader">ช่วงเวลา · ผู้รับผิดชอบ</span>
+            <span role="columnheader">{canWrite && <span className="sr-only">จัดการ</span>}</span>
+          </div>
+          {issues.map((i) => (
+            <div key={i.id} className="nxpj-ir" role="row">
+              <b role="cell">{i.problem}</b>
+              <span role="cell" data-l="มาตรการแก้:">{i.countermeasure || "—"}</span>
+              <span role="cell" className={`nxbg-tone ${STATUS_META[i.status].tone}`}>{STATUS_META[i.status].label}</span>
+              <span role="cell">
+                {i.startDate || i.targetDate
+                  ? `${i.startDate ? formatDate(i.startDate) : "—"} → ${i.targetDate ? formatDate(i.targetDate) : "—"}`
+                  : "—"}
+                <small>{i.responsibleEmail || "ยังไม่ระบุผู้รับผิดชอบ"}</small>
+              </span>
+              {canWrite ? (
+                <span className="nxbg-rm" role="cell">
+                  {/* หน้าต่างแก้ไข/ลบวาดอยู่ท้ายการ์ด นอกเมนู — วางใต้ DropdownMenuContent แล้วเปิดไม่ขึ้น */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className="nxbg-ib" aria-label={`การกระทำของปัญหา ${i.problem}`}><MoreHorizontal aria-hidden /></button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setEditing(i)}><Pencil className="h-4 w-4" aria-hidden /> แก้ไขปัญหา</DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive" onSelect={() => setConfirmDel(i)}><Trash2 className="h-4 w-4" aria-hidden /> ลบ</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
+              ) : <span className="nxbg-rm" role="cell" />}
+            </div>
+          ))}
         </div>
       )}
 
@@ -153,7 +143,7 @@ export function ProjectIssuesCard({ projectId, issues, canWrite, isDelayed }: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   );
 }
 

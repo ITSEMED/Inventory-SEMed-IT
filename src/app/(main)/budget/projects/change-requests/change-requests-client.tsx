@@ -1,23 +1,29 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FilePenLine, Check, X, Clock, Lock } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Check, X, Lock } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/components/budget/nx-budget.css";
+import "@/components/budget/nx-budget-money.css";
+import "@/components/budget/nx-budget-projects.css";
+import { NxFx } from "@/components/nx/nx-fx";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { decideProjectChange } from "@/lib/actions/budget-projects";
 import { decidePlanChange } from "@/lib/actions/budget";
 import type { BudgetDocStatus, ProjectChangeRequestStatus } from "@prisma/client";
 
 /**
+ * คำขอแก้ไข — ธีม nx แบบ A (docs/mockups/budget-admin-nx-minimal.html ฟังก์ชัน cr())
+ *
  * รวม 2 แหล่ง (คำขอแก้ไขโครงการ + คำขอแก้ไขแผนงบรายปี) ในหน้าเดียว — คนละ Prisma model/action
  * แต่ workflow เดียวกันเป๊ะ (wayfinder ticket #13 — แผนงบเพิ่งได้เส้นทางขอแก้ไข มิเรอร์โครงการ)
  * แยกด้วย `kind` แทนที่จะทำหน้าคู่ขนาน 2 หน้า
@@ -35,46 +41,77 @@ export type ChangeRequestRow = {
   decidedByEmail: string | null; decidedAt: string | null; decisionNote: string | null;
 };
 
-const STATUS_META: Record<ProjectChangeRequestStatus, { label: string; badge: string }> = {
-  pending: { label: "รอพิจารณา", badge: "border-warm/30 bg-warm/10 text-warm" },
-  approved: { label: "อนุมัติให้แก้", badge: "border-primary/25 bg-primary/10 text-primary" },
-  rejected: { label: "ไม่อนุมัติ", badge: "border-destructive/25 bg-destructive/10 text-destructive" },
+const STATUS_META: Record<ProjectChangeRequestStatus, { label: string; tone: string }> = {
+  pending: { label: "รอพิจารณา", tone: "warn" },
+  approved: { label: "อนุมัติให้แก้", tone: "ok" },
+  rejected: { label: "ไม่อนุมัติ", tone: "crit" },
 };
 
 const KIND_LABEL: Record<ChangeRequestRow["kind"], string> = { project: "โครงการ", plan: "แผนงบ" };
+/** คำสั้นในป้าย "…ยังล็อกอยู่" */
+const KIND_LOCK_LABEL: Record<ChangeRequestRow["kind"], string> = { project: "โครงการ", plan: "แผน" };
 
-export function ChangeRequestsClient({ rows, canApprove }: { rows: ChangeRequestRow[]; canApprove: boolean }) {
+type Filter = "all" | ProjectChangeRequestStatus;
+
+export function ChangeRequestsClient({ rows, canApprove, year }: { rows: ChangeRequestRow[]; canApprove: boolean; year: number }) {
   const router = useRouter();
   const [decide, setDecide] = useState<{ row: ChangeRequestRow; approve: boolean } | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
 
-  const pending = rows.filter((r) => r.status === "pending");
-  const decided = rows.filter((r) => r.status !== "pending");
+  const count = (k: ProjectChangeRequestStatus) => rows.filter((r) => r.status === k).length;
+  const nPending = count("pending"), nApproved = count("approved"), nRejected = count("rejected");
+
+  // รอพิจารณาขึ้นก่อนเสมอ แล้วเรียงตามวันที่ยื่น ใหม่ → เก่า
+  const shown = useMemo(() => rows
+    .filter((r) => filter === "all" || r.status === filter)
+    .sort((a, b) => {
+      const pa = a.status === "pending" ? 0 : 1, pb = b.status === "pending" ? 0 : 1;
+      return pa - pb || b.requestedAt.localeCompare(a.requestedAt);
+    }), [rows, filter]);
+
+  const cell = (key: Filter, label: string, n: number, swatch: string, sub: string) => (
+    <button type="button" className={`nxbg-cell${n ? "" : " z"}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+      <span>{swatch && <i className={swatch} />}{label}</span>
+      <b>{n}</b>
+      <small>{sub}</small>
+    </button>
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Tile label="รอพิจารณา" value={pending.length} tone={pending.length > 0 ? "warm" : undefined} icon={Clock} />
-        <Tile label="อนุมัติให้แก้แล้ว" value={rows.filter((r) => r.status === "approved").length} icon={Check} />
-        <Tile label="ไม่อนุมัติ" value={rows.filter((r) => r.status === "rejected").length} icon={X} />
+    <div className="nasx">
+      <NxFx />
+      <div className="nxbg">
+        <div className="nxbg-wrap nx-enter">
+          <div className="nxpl-strip" role="group" aria-label="กรองคำขอตามสถานะ">
+            {cell("all", "คำขอทั้งหมด", rows.length, "", `ปีงบ ${year} · โครงการและแผนงบ`)}
+            {cell("pending", "รอพิจารณา", nPending, nPending ? "s-late" : "", nPending ? "รอผู้มีสิทธิ์อนุมัติงบ" : "ไม่มีคำขอค้าง")}
+            {cell("approved", "อนุมัติให้แก้แล้ว", nApproved, "s-done", "เอกสารถูกปลดล็อก")}
+            {cell("rejected", "ไม่อนุมัติ", nRejected, "", "เอกสารยังล็อกตามเดิม")}
+          </div>
+
+          {!canApprove && nPending > 0 && (
+            <div className="nxbg-banner">
+              <span className="nxbg-tone warn">คุณไม่มีสิทธิ์อนุมัติคำขอ</span>
+              <span>หน้านี้แสดงเพื่อติดตามสถานะเท่านั้น</span>
+            </div>
+          )}
+
+          <div className="nxcr-list">
+            {shown.length > 0 ? shown.map((r) => (
+              <RequestRow key={`${r.kind}-${r.id}`} row={r} canApprove={canApprove} onDecide={(approve) => setDecide({ row: r, approve })} />
+            )) : (
+              <section className="nx-card">
+                <p className="nxbg-empty">
+                  {rows.length > 0
+                    ? "ไม่มีคำขอในสถานะนี้"
+                    : "ยังไม่มีคำขอแก้ไขในปีงบนี้ — คำขอจะเข้ามาเมื่อมีคนกด “ขอแก้ไข” ที่โครงการหรือแผนงบที่อนุมัติแล้ว"}
+                </p>
+              </section>
+            )}
+          </div>
+          <p className="nx-note">คำขอยื่นจากหน้าโครงการหรือหน้าวางแผนงบที่อนุมัติ (ล็อก) แล้ว · หน้านี้ใช้พิจารณาและติดตามเท่านั้น</p>
+        </div>
       </div>
-
-      {!canApprove && pending.length > 0 && (
-        <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          คุณไม่มีสิทธิ์อนุมัติคำขอ — หน้านี้แสดงเพื่อติดตามสถานะเท่านั้น
-        </p>
-      )}
-
-      <Section title="รอพิจารณา" count={pending.length} empty="ไม่มีคำขอค้าง">
-        {pending.map((r) => (
-          <RequestRow key={`${r.kind}-${r.id}`} row={r} canApprove={canApprove} onDecide={(approve) => setDecide({ row: r, approve })} />
-        ))}
-      </Section>
-
-      {decided.length > 0 && (
-        <Section title="พิจารณาแล้ว" count={decided.length} empty="">
-          {decided.map((r) => <RequestRow key={`${r.kind}-${r.id}`} row={r} canApprove={false} onDecide={() => {}} />)}
-        </Section>
-      )}
 
       {decide && (
         <DecideDialog
@@ -88,71 +125,42 @@ export function ChangeRequestsClient({ rows, canApprove }: { rows: ChangeRequest
   );
 }
 
-function Tile({ label, value, tone, icon: Icon }: { label: string; value: number; tone?: "warm"; icon: React.ComponentType<{ className?: string }> }) {
-  return (
-    <Card className="flex items-center justify-between p-4">
-      <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("mt-1 font-manrope text-xl font-bold tabular-nums", tone === "warm" ? "text-warm" : "text-foreground")}>{value}</p>
-      </div>
-      <Icon className={cn("h-5 w-5", tone === "warm" ? "text-warm" : "text-muted-foreground")} />
-    </Card>
-  );
-}
-
-function Section({ title, count, empty, children }: { title: string; count: number; empty: string; children: React.ReactNode }) {
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="flex items-center gap-2">
-        <FilePenLine className="h-4 w-4 text-muted-foreground" aria-hidden />
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">{count}</span>
-      </div>
-      {count === 0 ? <p className="py-6 text-center text-xs text-muted-foreground">{empty}</p> : <div className="space-y-2">{children}</div>}
-    </Card>
-  );
-}
-
 function RequestRow({ row, canApprove, onDecide }: { row: ChangeRequestRow; canApprove: boolean; onDecide: (approve: boolean) => void }) {
   const meta = STATUS_META[row.status];
   return (
-    <div className="rounded-lg border border-border px-3 py-2.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="whitespace-nowrap rounded-md border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">{KIND_LABEL[row.kind]}</span>
-            <Link href={row.targetHref} className="truncate text-xs font-semibold text-foreground hover:text-primary hover:underline">
-              {row.targetLabel}
-            </Link>
-            <span className={cn("whitespace-nowrap rounded-md border px-1.5 py-0.5 text-2xs font-medium", meta.badge)}>{meta.label}</span>
-            {row.docStatus === "approved" && (
-              <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                <Lock className="h-3 w-3" aria-hidden /> แผนยังล็อกอยู่
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">{row.reason}</p>
-          <p className="mt-0.5 text-2xs text-muted-foreground">
-            ยื่นโดย {row.requestedByEmail} · {formatDate(row.requestedAt)}
-            {row.decidedAt && ` · พิจารณาโดย ${row.decidedByEmail ?? "-"} · ${formatDate(row.decidedAt)}`}
-          </p>
-          {row.decisionNote && <p className="mt-1 text-2xs text-muted-foreground">หมายเหตุ: {row.decisionNote}</p>}
+    <section className="nx-card nxcr-item">
+      <div>
+        <div className="nxcr-hd">
+          <span className="nxbg-tag">{KIND_LABEL[row.kind]}</span>
+          <Link href={row.targetHref}>{row.targetLabel}</Link>
+          <span className={`nxbg-tone ${meta.tone}`}>{meta.label}</span>
+          {row.docStatus === "approved" && (
+            <span className="nxbg-tone"><Lock width={14} height={14} aria-hidden /> {KIND_LOCK_LABEL[row.kind]}ยังล็อกอยู่</span>
+          )}
         </div>
-        {canApprove && row.status === "pending" && (
-          <div className="flex shrink-0 gap-1.5">
-            <Button size="sm" variant="primary" onClick={() => onDecide(true)}>
-              <Check className="h-3.5 w-3.5" aria-hidden /> อนุมัติให้แก้
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => onDecide(false)}>
-              <X className="h-3.5 w-3.5" aria-hidden /> ไม่อนุมัติ
-            </Button>
-          </div>
-        )}
+        <p className="nxcr-why">{row.reason}</p>
+        <p className="nxcr-meta">
+          ยื่นโดย {row.requestedByEmail} · {formatDate(row.requestedAt)}
+          {row.decidedAt && ` · พิจารณาโดย ${row.decidedByEmail ?? "-"} · ${formatDate(row.decidedAt)}`}
+        </p>
+        {row.decisionNote && <p className="nxcr-note">หมายเหตุ: {row.decisionNote}</p>}
       </div>
-    </div>
+      {canApprove && row.status === "pending" && (
+        <div className="nxcr-acts">
+          <button type="button" className="nxbg-btn solid" onClick={() => onDecide(true)}>
+            <Check aria-hidden /> อนุมัติให้แก้
+          </button>
+          <button type="button" className="nxbg-btn" onClick={() => onDecide(false)}>
+            <X aria-hidden /> ไม่อนุมัติ
+          </button>
+          <small>อนุมัติ = ปลดล็อก{KIND_LABEL[row.kind]}กลับไปขั้น “ตรวจสอบ” เพื่อให้แก้ได้</small>
+        </div>
+      )}
+    </section>
   );
 }
 
+/** หน้าต่างยืนยันการพิจารณา — ตัวเดิมของระบบ (วาดนอก .nasx ผ่าน portal ใช้ชิ้นส่วนกลาง) */
 function DecideDialog({ row, approve, onClose, onSaved }: {
   row: ChangeRequestRow; approve: boolean; onClose: () => void; onSaved: () => void;
 }) {

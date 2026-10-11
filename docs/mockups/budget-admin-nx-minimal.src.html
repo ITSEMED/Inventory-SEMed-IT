@@ -30,82 +30,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
 .nasx .mk-tabs button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
 .nasx .mk-tabs button:disabled { color: var(--nx-muted); cursor: default; }
 
-/*__NXBP3_START__*/
-/* ── ของใช้ร่วมจากกลุ่ม 2 ที่ 3 หน้านี้ใช้ด้วย (ตอนลงโค้ดอยู่ไฟล์เดียวกัน) ── */
-.nxbg-pdf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nxbg-pdf select.nxbg-in { padding: 0 8px; font-size: 13.5px; }
-.nxbg-crumb { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
-.nasx button.nxbg-cell { text-align: left; cursor: pointer; }
-.nasx .nxbg-cell[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: 0 0 0 1px var(--nx-text); }
-.nxpl-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-
-/* ── คำขอแก้ไข (nxcr-) ── */
-.nxcr-list { display: grid; gap: 12px; }
-.nxcr-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 20px 22px !important; border-radius: 20px !important; }
-.nxcr-hd { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.nxcr-hd a { font-weight: 500; font-size: 16px; display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
-.nxcr-why { font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
-.nxcr-meta { font-size: 13px; color: var(--nx-muted); margin-top: 6px; overflow-wrap: anywhere; }
-.nxcr-note { font-size: 13.5px; color: var(--nx-soft); margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--nx-line-hi); }
-.nxcr-acts { display: grid; gap: 8px; justify-items: stretch; min-width: 190px; }
-.nxcr-acts small { font-size: 13px; color: var(--nx-muted); max-width: 230px; }
-@container nxbg (max-width: 760px) { .nxcr-item { grid-template-columns: minmax(0, 1fr); } .nxcr-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxcr-acts small { grid-column: 1 / -1; max-width: none; } }
-
-/* ── นำเข้า Excel (nxim-) ── */
-.nasx .nxbg .nxim-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; font-size: 14px; color: var(--nx-muted); }
-.nxim-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 999px; border: 1px solid var(--nx-line); }
-.nxim-steps li i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-family: var(--nx-mono); font-size: 13px; }
-.nxim-steps li.done { color: var(--nx-text); border-color: var(--nx-line-hi); }
-.nxim-steps li.done i { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
-.nxim-steps li.cur { color: var(--nx-text); font-weight: 500; border-color: var(--nx-text); }
-.nxim-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-@container nxbg (min-width: 1000px) { .nxim-two { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
-.nxim-drop { display: grid; justify-items: center; gap: 10px; margin-top: 14px; padding: 28px 18px; border-radius: 20px; border: 1.5px dashed var(--nx-line-hi); background: rgb(var(--nx-w) / 0.025); text-align: center; font-size: 14px; color: var(--nx-muted); }
-.nxim-drop b { font-weight: 500; font-size: 16px; color: var(--nx-text); }
-.nxim-drop .f { font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-text); overflow-wrap: anywhere; }
-.nxim-cols { margin-top: 14px; border-radius: 14px; border: 1px solid var(--nx-line); overflow-x: auto; }
-.nxim-cols table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13.5px; }
-.nxim-cols th { text-align: left; padding: 9px 12px; font-weight: 500; background: rgb(var(--nx-w) / 0.05); white-space: nowrap; }
-.nxim-cols th small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
-.nxim-cols td { padding: 9px 12px; border-top: 1px solid var(--nx-line); color: var(--nx-soft); white-space: nowrap; }
-.nasx .nxbg .nxim-rules { list-style: none; display: grid; gap: 6px; margin-top: 12px; font-size: 13.5px; color: var(--nx-soft); }
-.nxim-rules li { padding-left: 16px; position: relative; }
-.nxim-rules li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--nx-muted); }
-.nxim-pre { padding: 22px 0 0 !important; overflow: hidden; }
-.nxim-ph { padding: 0 22px 12px; }
-.nxim-scroll { overflow: auto; max-height: 460px; }
-.nxim-t { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
-.nxim-t th { position: sticky; top: 0; z-index: 1; background: var(--nx-surface); text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
-.nxim-t td { padding: 11px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; }
-.nxim-t :is(th, td):first-child { padding-left: 22px; }
-.nxim-t td.r { font-family: var(--nx-mono); color: var(--nx-muted); }
-.nxim-t tr.bad td { background: color-mix(in srgb, var(--nx-crit) 6%, transparent); }
-.nxim-t td.st { min-width: 260px; }
-.nxim-dock { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 22px; border-top: 1px solid var(--nx-line-hi); background: var(--nx-surface); font-size: 13.5px; color: var(--nx-muted); }
-.nxim-dock > span:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
-
-/* ── รายงาน & ส่งออก (nxrb-) ── */
-.nxrb-jump { display: flex; flex-wrap: wrap; gap: 8px; }
-.nxrb-zone { display: grid; gap: 16px; padding: 24px !important; scroll-margin-top: 16px; }
-.nxrb-zh { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
-.nxrb-zh h2 { font-size: 17px !important; color: var(--nx-text) !important; }
-.nxrb-zh h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-top: 2px; }
-.nxrb-dl { display: flex; flex-wrap: wrap; gap: 8px; }
-.nxrb-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-top: 16px; border-top: 1px solid var(--nx-line); font-size: 15px; font-weight: 500; }
-.nxrb-sub small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
-.nxrb-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; }
-@container nxbg (min-width: 1000px) { .nxrb-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.nxrb-box { max-height: 340px; overflow-y: auto; }
-.nxrb-r { display: grid; grid-template-columns: var(--c); gap: 0 14px; align-items: center; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--nx-line); font-size: 14px; font-variant-numeric: tabular-nums; }
-.nxrb-r.hd { position: sticky; top: 0; z-index: 1; min-height: 36px; border-top: 0; background: var(--nx-surface); font-size: 13px; color: var(--nx-muted); }
-.nxrb-r .n { text-align: right; }
-.nxrb-r .dim { color: var(--nx-muted); }
-.nxrb-r .mono { font-family: var(--nx-mono); font-size: 13.5px; }
-.nxrb-r.un { background: rgb(var(--nx-w) / 0.04); color: var(--nx-soft); }
-.nxrb-r > span { min-width: 0; overflow-wrap: anywhere; }
-.nxrb-line { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13.5px; color: var(--nx-muted); }
-.nxrb-line b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
-/*__NXBP3_END__*/
+/* CSS จริง (src/components/budget/nx-budget-projects.css) — แก้ที่ไฟล์นั้น แล้วประกอบ mockup ใหม่ */
+/*__CSS:src/components/budget/nx-budget-projects.css__*/
 </style>
 
 <div class="nxs">

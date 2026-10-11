@@ -8,7 +8,7 @@ import { getOperator, requireCap } from "@/lib/actions/_session";
 import { beToCe, currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { buildBudgetProjectPortfolioSpec } from "@/lib/export/budget-project-report-specs";
 import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
-import { PdfExportButton } from "@/components/reports/pdf-export-button";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ProjectsGanttClient } from "./projects-gantt-client";
 
 export default async function BudgetProjectsGanttPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
@@ -54,8 +54,10 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
   return (
     <PageShell title="Gantt Chart — โครงการและกิจกรรม" subtitle={`ภาพรวมรายสัปดาห์ · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
-      <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name={`budget-projects-portfolio-${year}`} label="ดาวน์โหลดรายงานภาพรวม (PDF)" /></div>
+      <div className={nxFontVars}>
       <ProjectsGanttClient
+        pdfSpec={pdfSpec}
+        pdfName={`budget-projects-portfolio-${year}`}
         yearCe={beToCe(year)}
         nowMs={now.getTime()}
         projects={projects.map((p) => ({
@@ -79,6 +81,7 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
           })),
         }))}
       />
+      </div>
     </PageShell>
   );
 }
