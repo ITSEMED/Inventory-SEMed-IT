@@ -1,0 +1,322 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ฟอร์มและช่องทาง nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "เห็นอย่างที่ปลายทางเห็น" — กลุ่ม 4 รอบแรกของหน้าในแท็บตั้งค่าระบบ (ฟอร์ม Ticket · งานกราฟิก · แจ้งเตือนและเชื่อมต่อ)
+   3 หน้านี้ตั้งค่า "สิ่งที่คนนอกทีม IT จะเห็นหรือได้รับ" ผู้ตั้งค่าจึงควรเห็นผลลัพธ์ปลายทางข้างๆ สิ่งที่กำลังแก้:
+     ฟอร์ม Ticket          พนักงานต้องกรอกอะไร เรียงอย่างไร        → รายการหัวข้อ + ตัวอย่างฟอร์มสด สลับดูตามประเภทคำร้อง (หัวข้อบางตัวขึ้นเฉพาะ IT)
+     งานกราฟิก             ผู้ขอเลือกลักษณะงานอะไรได้ ใครรับเรื่อง   → รายการตัวเลือก + ตัวอย่างช่องเลือกในฟอร์ม + ประโยคบอกผลของผู้รับเรื่อง
+     แจ้งเตือนและเชื่อมต่อ  ข้อความไปถึงปลายทางจริงหรือไม่            → แผงสถานะ 4 ช่องทาง (ตั้งแล้วหรือยัง ส่งออกล่าสุดเมื่อไร ส่งไม่ออกเพราะอะไร) ก่อนช่องกรอก
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/*__NXFC_START__*/
+/* หน้าฟอร์มและช่องทาง (ฟอร์ม Ticket · งานกราฟิก · แจ้งเตือนและเชื่อมต่อ) — ธีม nx · ตัวย่อ nxfc- · ใช้คู่กับ nx-settings-data.css + nx-settings-forms.css */
+.nxfc .nxr-wrap { max-width: 1240px; }
+.nasx .nxfc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxfc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
+.nxfc-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); gap: 16px; align-items: start; }
+.nxfc-col { display: grid; gap: 16px; min-width: 0; }
+/* แถวหัวข้อของฟอร์ม / ตัวเลือกลักษณะงาน */
+.nxfc-fld { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-fld:first-child { border-top: 0; }
+.nxfc-fld.off .nxdm-main, .nxfc-fld.off > i { opacity: .55; }
+.nxfc-fld > i { font-style: normal; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.nxfc-fld .nxdm-main small { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.nxfc-req { color: var(--nx-crit); font-weight: 500; }
+.nxfc-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+/* ตัวอย่างสิ่งที่ปลายทางเห็น */
+.nxfc-prev { position: sticky; top: 14px; display: grid; gap: 14px; padding: 20px; min-width: 0; }
+.nxfc-prev > h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxfc-paper { display: grid; gap: 14px; padding: 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); min-width: 0; }
+.nxfc-paper h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxfc-paper > p { margin: -8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-paper > small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-q { display: grid; gap: 6px; min-width: 0; }
+.nxfc-q > b { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.nxfc-fake { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-fake.area { min-height: 72px; align-items: flex-start; }
+.nxfc-fake svg { width: 14px; height: 14px; flex: none; }
+.nxfc-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxfc-opts span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.nxfc-opts span i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-muted); }
+.nxfc-opts.radio span i { border-radius: 50%; }
+/* ข้อความตั้งเอง: ช่องกรอก + ปุ่มคืนค่า */
+.nxfc-txt { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px 8px; align-items: end; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-txt:first-child { border-top: 0; }
+.nxfc-txt label { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxfc-txt label > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nxfc-txt textarea.nxdm-in { padding-block: 10px; min-height: 68px; resize: vertical; line-height: 1.5; }
+/* แผงสถานะช่องทาง */
+.nxfc-ch { display: grid; gap: 8px; padding: 18px 20px; align-content: start; min-width: 0; }
+.nxfc-ch h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; font-size: 15.5px; font-weight: 500; }
+.nxfc-ch p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-ch p b { font-weight: 500; color: var(--nx-soft); }
+.nxfc-ch p.bad b { color: var(--nx-crit); }
+/* แถวห้อง Discord / ช่องกรอกของช่องทาง */
+.nxfc-room { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-room .nxdm-err { grid-column: 1 / -1; }
+.nxfc-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 16px 0; }
+.nxfc-form .full { grid-column: 1 / -1; }
+.nxfc-form .end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; }
+/* ตัวอย่างแจ้งเตือนนอกเว็บ */
+.nxfc-push { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); align-items: center; }
+.nxfc-push i { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgb(var(--nx-w) / 0.08); color: var(--nx-soft); }
+.nxfc-push i svg { width: 18px; height: 18px; }
+.nxfc-push b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxfc-push span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxfc-log { display: grid; grid-template-columns: 124px 96px minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 13.5px; }
+.nxfc-log:first-child { border-top: 0; }
+.nxfc-log time { color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxfc-log p { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; color: var(--nx-muted); }
+@container nxr (max-width: 900px) {
+  .nxfc-split { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-prev { position: static; }
+  .nxfc-room { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-acts { justify-content: flex-start; }
+}
+@container nxr (max-width: 560px) {
+  .nxfc-fld { grid-template-columns: 24px minmax(0, 1fr); }
+  .nxfc-fld .nxfc-acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .nxfc-form { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-log { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .nxfc-prev, .nxfc-paper { padding: 16px; }
+}
+/*__NXFC_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>เห็นอย่างที่ปลายทางเห็น</b> — กลุ่ม 4 รอบแรก: ฟอร์ม Ticket มีตัวอย่างฟอร์มสดข้างรายการหัวข้อ สลับดูตามประเภทคำร้อง · งานกราฟิกมีตัวอย่างช่องเลือกและบันทึกครั้งเดียว · แจ้งเตือนขึ้นแผงสถานะ 4 ช่องทางก่อนช่องกรอก · หัวข้อ ข้อความ ตัวเลือก และยอดการส่งเป็นของจริงวันที่ 11 ต.ค. 2569 สถานะห้อง Discord รายหมวดเป็นตัวอย่าง · ลองกดได้ทุกปุ่ม (ไม่มีอะไรถูกบันทึก)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxcfg nxfc"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),pen:I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),trash:I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),up:I('<path d="m6 15 6-6 6 6"/>'),dn:I('<path d="m6 9 6 6 6-6"/>'),copy:I('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),ext:I('<path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v-5"/>'),send:I('<path d="m4 12 16-8-6 16-3-6z"/>'),bell:I('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'),cal:I('<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M9 4v4M15 4v4"/>')};
+const head=(t,sub,extra)=>'<div class="nxrp-title"><div><h1>'+t+'</h1><p>'+sub+'</p></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(extra||"")+'<a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>';
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const own='<span class="nxcfg-own"><i></i>ตั้งเอง</span>';
+const sw=(on,label,attr)=>'<button type="button" role="switch" class="nxcfg-sw" aria-checked="'+on+'" aria-label="'+esc(label)+'" '+attr+'><i></i>'+(on?"เปิดใช้":"ปิดอยู่")+'</button>';
+const saveBar=(n,label,what)=>'<div class="nxcfg-save"><p class="'+(n?"":"ok")+'" role="status"><i></i>'+(n?"แก้ไข "+n+" "+what+" ยังไม่ได้บันทึก":"ค่าที่เห็นคือค่าที่บันทึกไว้")+'</p><div><button type="button" class="nxr-btn" data-undo '+(n?"":"disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" data-save '+(n?"":"disabled")+'>'+ICON.check+label+'</button></div></div>';
+const PAGES=[["form","ฟอร์ม Ticket"],["design","งานกราฟิก"],["notify","แจ้งเตือนและเชื่อมต่อ"]];
+let cur="form";
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2200)};
+let dlgYes=null;
+const ask=(title,body,label,danger,yes)=>{dlgYes=yes;$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxfc"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn '+(danger?"dng":"pri")+'" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';$("dlg").querySelector('[data-dlg="no"]').focus()};
+
+// ───────── ฟอร์ม Ticket ─────────  หัวข้อ 9 ตัวและข้อความ 6 ช่องเป็นของจริง
+const STREAMS=[["it_support","แจ้งปัญหา IT"],["his","ระบบ HIS"],["crm","ระบบ CRM"]];
+const TYPE={text:"ข้อความสั้น",textarea:"ข้อความยาว",tel:"เบอร์โทร",select:"ดรอปดาวน์",checkbox:"เลือกหลายข้อ",radio:"เลือกข้อเดียว",date:"วันที่"};
+let FID=20;
+const F=[
+ {id:1,label:"ชื่อ",type:"text",opt:[],req:true,act:true,sys:true,stream:"",ph:"ชื่อจริง"},
+ {id:2,label:"นามสกุล",type:"text",opt:[],req:true,act:false,sys:true,stream:"",ph:"นามสกุล"},
+ {id:3,label:"เบอร์โทรติดต่อกลับ",type:"tel",opt:[],req:false,act:false,sys:true,stream:"",ph:"08x-xxx-xxxx"},
+ {id:4,label:"แผนก",type:"select",opt:[],src:"แผนก",req:true,act:true,sys:true,stream:""},
+ {id:5,label:"สถานที่ใช้งาน",type:"select",opt:[],src:"สถานที่",req:true,act:true,sys:true,stream:"it_support"},
+ {id:6,label:"ประเภทปัญหา",type:"checkbox",opt:["Hardware","Software","Network","อื่นๆ"],req:true,act:true,sys:true,stream:"it_support"},
+ {id:7,label:"รายละเอียดปัญหา",type:"textarea",opt:[],req:true,act:true,sys:true,stream:"",ph:"อธิบายปัญหาที่พบ…"},
+ {id:8,label:"วันที่เริ่มมีปัญหา",type:"date",opt:[],req:false,act:true,sys:true,stream:""},
+ {id:9,label:"ผลกระทบต่องานของคุณ",type:"radio",opt:["กระทบเล็กน้อย","กระทบบางส่วน","ทำงานต่อไม่ได้"],lock:true,req:true,act:true,sys:true,stream:""},
+];
+const TDEF={form_title:"โรงพยาบาลซีเมดลีฟวิ่งแคร์ — แจ้งปัญหา IT",form_subtitle:"แจ้งปัญหาอุปกรณ์ / ระบบคอมพิวเตอร์ ให้ฝ่าย IT ดำเนินการแก้ไข",form_footer:"ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT",track_title:"โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",track_subtitle:"ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม 8 ตัว",track_footer:"ระบบนี้ไม่ต้องเข้าสู่ระบบ"};
+const TSAVED={...TDEF,form_title:"โรงพยาบาลซีเมดลีฟวิ่งแคร์ — แจ้งปัญหาระบบ IT"};
+let T={...TSAVED};
+const TMETA=[["form_title","หัวข้อ",0],["form_subtitle","คำอธิบายใต้หัวข้อ",1],["form_footer","ข้อความท้ายฟอร์ม",1],["track_title","หัวข้อ",0],["track_subtitle","คำอธิบายใต้หัวข้อ",1],["track_footer","ข้อความท้ายหน้า",1]];
+const FS={stream:"it_support",view:"form"};
+const tDirty=()=>TMETA.filter(m=>T[m[0]]!==TSAVED[m[0]]).length;
+function fakeCtl(f){
+ if(f.type==="textarea")return '<div class="nxfc-fake area">'+esc(f.ph||"")+'</div>';
+ if(f.type==="select")return '<div class="nxfc-fake"><span>'+(f.src?"เลือก"+f.src:"เลือก")+'</span>'+ICON.dn+'</div>';
+ if(f.type==="date")return '<div class="nxfc-fake"><span>วว/ดด/ปปปป</span>'+ICON.cal+'</div>';
+ if(f.type==="checkbox"||f.type==="radio")return '<div class="nxfc-opts '+(f.type==="radio"?"radio":"")+'">'+f.opt.map(o=>'<span><i></i>'+esc(o)+'</span>').join("")+'</div>';
+ return '<div class="nxfc-fake">'+esc(f.ph||"")+'</div>';
+}
+function formPreview(){
+ const it=FS.stream==="it_support",sn=STREAMS.find(s=>s[0]===FS.stream)[1];
+ if(FS.view==="track")return '<div class="nxfc-paper"><h3>'+esc(T.track_title||TDEF.track_title)+'</h3><p>'+esc(T.track_subtitle||TDEF.track_subtitle)+'</p><div class="nxfc-q"><b>รหัสติดตาม</b><div class="nxfc-fake">เช่น A1B2C3D4</div></div><small>'+esc(T.track_footer||TDEF.track_footer)+'</small></div>';
+ const shown=F.filter(f=>f.act&&(!f.stream||f.stream===FS.stream));
+ return '<div class="nxfc-paper"><h3>'+esc(it?(T.form_title||TDEF.form_title):"โรงพยาบาลซีเมดลีฟวิ่งแคร์ — แจ้งปัญหา"+sn)+'</h3><p>'+esc(it?(T.form_subtitle||TDEF.form_subtitle):"แจ้งปัญหาการใช้งานระบบ ให้ผู้ดูแลระบบเข้าดำเนินการแก้ไข")+'</p>'
+ +shown.map(f=>'<div class="nxfc-q"><b>'+esc(f.label)+(f.req?' <span class="nxfc-req">*</span>':'')+'</b>'+fakeCtl(f)+'</div>').join("")
+ +'<small>'+esc(it?(T.form_footer||TDEF.form_footer):"ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงผู้ดูแลระบบ")+'</small></div>'
+ +'<p class="nxdm-note">พนักงานเห็น '+shown.length+' หัวข้อ จากทั้งหมด '+F.length+(it?'':' · หัวข้อและข้อความที่ตั้งเองใช้กับฟอร์มแจ้งปัญหา IT เท่านั้น ฟอร์ม HIS และ CRM ใช้ข้อความของระบบ')+'</p>';
+}
+function formPage(){
+ const on=F.filter(f=>f.act).length,n=tDirty();
+ const rows=F.map((f,i)=>'<div class="nxfc-fld '+(f.act?"":"off")+'"><i>'+(i+1)+'</i><div class="nxdm-main"><b>'+esc(f.label)+(f.req?' <span class="nxfc-req" title="บังคับกรอก">*</span>':'')+(f.act?'':tag("","ปิดอยู่ ไม่ขึ้นในฟอร์ม"))+'</b><small><span>'+TYPE[f.type]+(f.src?' · ตัวเลือกมาจากตาราง'+f.src:f.opt.length?' · '+f.opt.map(esc).join(", "):'')+'</span>'+(f.stream?'<span>เฉพาะฟอร์ม'+STREAMS.find(s=>s[0]===f.stream)[1]+'</span>':'')+(f.sys?'<span>หัวข้อของระบบ ลบไม่ได้</span>':'')+'</small></div>'
+  +'<div class="nxfc-acts"><button type="button" class="nxr-btn ico" data-mv="'+i+',-1" '+(i===0?"disabled":"")+' aria-label="เลื่อน '+esc(f.label)+' ขึ้น">'+ICON.up+'</button><button type="button" class="nxr-btn ico" data-mv="'+i+',1" '+(i===F.length-1?"disabled":"")+' aria-label="เลื่อน '+esc(f.label)+' ลง">'+ICON.dn+'</button>'+sw(f.act,"แสดง "+f.label+" ในฟอร์ม",'data-sw="'+i+'"')+'<button type="button" class="nxr-btn ico" data-ed="'+i+'" aria-label="แก้ '+esc(f.label)+'">'+ICON.pen+'</button><button type="button" class="nxr-btn ico dng" data-del="'+i+'" '+(f.sys?'disabled title="หัวข้อของระบบลบไม่ได้ ปิดการแสดงได้"':'')+' aria-label="ลบ '+esc(f.label)+'">'+ICON.trash+'</button></div></div>').join("");
+ const txt=g=>TMETA.filter(m=>m[0].startsWith(g)).map(m=>{const k=m[0],diff=T[k]!==TDEF[k];return '<div class="nxfc-txt"><label><span>'+m[1]+(diff?own:"")+'</span>'+(m[2]?'<textarea class="nxdm-in" data-t="'+k+'" rows="2" placeholder="'+esc(TDEF[k])+'">'+esc(T[k])+'</textarea>':'<input class="nxdm-in" data-t="'+k+'" value="'+esc(T[k])+'" placeholder="'+esc(TDEF[k])+'">')+'</label>'+(diff?'<button type="button" class="nxcfg-rst" data-rst="'+k+'" aria-label="คืนค่าเริ่มต้นของ '+m[1]+'" title="คืนค่าเริ่มต้น">'+ICON.undo+'</button>':'<span class="nxcfg-rst-gap"></span>')+'</div>'}).join("");
+ return head("ฟอร์มแจ้งปัญหา","หัวข้อที่พนักงานต้องกรอกตอนแจ้งปัญหา และข้อความบนหน้าฟอร์มกับหน้าติดตาม",'<button type="button" class="nxr-btn" data-toast="คัดลอกลิงก์ฟอร์มแล้ว">'+ICON.copy+'คัดลอกลิงก์ฟอร์ม</button><a class="nxr-btn" href="#" data-toast="เปิดฟอร์มจริงในแท็บใหม่">'+ICON.ext+'เปิดฟอร์ม</a>')
+ +'<div class="nxfc-split"><div class="nxfc-col">'
+ +'<div class="nxdm-sec"><h2><span>หัวข้อในฟอร์ม · แสดงอยู่ '+on+' จาก '+F.length+'</span><button type="button" class="nxr-btn" data-add>'+ICON.plus+'เพิ่มหัวข้อ</button></h2><section class="nx-card nx-still nxdm-card">'+rows+'</section><p class="nxdm-note">เลื่อนลำดับและเปิดปิดแล้วมีผลกับฟอร์มทันที · หัวข้อที่ปิดอยู่ คำร้องเก่ายังเก็บคำตอบไว้ครบ</p></div>'
+ +'<div class="nxdm-sec"><h2><span>ข้อความบนหน้าฟอร์มแจ้งปัญหา IT</span></h2><section class="nx-card nx-still nxdm-card">'+txt("form")+'</section></div>'
+ +'<div class="nxdm-sec"><h2><span>ข้อความบนหน้าติดตามสถานะ</span></h2><section class="nx-card nx-still nxdm-card">'+txt("track")+'</section><p class="nxdm-note">เว้นว่างแล้วบันทึก ระบบใช้ข้อความเริ่มต้น (ตัวอักษรจางในช่อง)</p></div>'
+ +'</div><section class="nx-card nx-still nxfc-prev"><h2><span>ที่พนักงานเห็น</span><span class="nx-seg" role="group" aria-label="ดูตัวอย่างหน้า"><button type="button" data-view="form" aria-pressed="'+(FS.view==="form")+'">ฟอร์ม</button><button type="button" data-view="track" aria-pressed="'+(FS.view==="track")+'">หน้าติดตาม</button></span></h2>'
+ +(FS.view==="form"?'<div class="nxdm-sum" role="group" aria-label="ประเภทคำร้อง">'+STREAMS.map(s=>'<button type="button" class="nxdm-chip" data-stream="'+s[0]+'" aria-pressed="'+(FS.stream===s[0])+'">'+s[1]+'</button>').join("")+'</div>':'')
+ +'<div id="fprev">'+formPreview()+'</div></section></div>'
+ +saveBar(n,"บันทึกข้อความ","ข้อความ");
+}
+function fieldDialog(i){
+ const f=i==null?{label:"",type:"text",opt:[],req:false,stream:"",ph:""}:F[i],sys=!!f.sys,choice=["select","checkbox","radio"].includes(f.type);
+ $("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxfc"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+(i==null?"เพิ่มหัวข้อ":"แก้ไขหัวข้อ")+'"><section><h3>'+(i==null?"เพิ่มหัวข้อ":"แก้ไขหัวข้อ")+'</h3><p>'+(sys?"หัวข้อของระบบ แก้ได้เฉพาะชื่อ การบังคับกรอก และตัวเลือก":"หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา")+'</p>'
+ +'<label class="nxdm-fld">ชื่อหัวข้อ *<input class="nxdm-in" id="d-label" value="'+esc(f.label)+'" placeholder="เช่น อาการที่พบ"><span class="nxdm-err" id="d-err" role="alert" hidden>กรุณาระบุชื่อหัวข้อ</span></label>'
+ +'<label class="nxdm-fld">ชนิดข้อมูล<select class="nxdm-in" id="d-type" '+(sys?"disabled":"")+'>'+Object.entries(TYPE).map(t=>'<option value="'+t[0]+'" '+(t[0]===f.type?"selected":"")+'>'+t[1]+'</option>').join("")+'</select></label>'
+ +(f.src?'<p>ตัวเลือกดึงจากตาราง'+f.src+'อัตโนมัติ จัดการที่หน้าตั้งค่า</p>':f.lock?'<p>ค่าของตัวเลือกผูกกับระบบ แก้ตรงนี้ไม่ได้ แก้ข้อความที่ผู้แจ้งเห็นได้ที่ ตั้งค่า Service Desk แท็บทั่วไป</p>':choice?'<label class="nxdm-fld">ตัวเลือก (บรรทัดละ 1 รายการ)<textarea class="nxdm-in" id="d-opt" rows="4" style="padding-block:10px;line-height:1.5">'+esc(f.opt.join("\n"))+'</textarea></label>':'<label class="nxdm-fld">ข้อความตัวอย่างในช่อง<input class="nxdm-in" id="d-ph" value="'+esc(f.ph||"")+'"></label>')
+ +'<label class="nxdm-fld">ใช้กับประเภทคำร้อง<select class="nxdm-in" id="d-stream"><option value="">ทุกประเภทคำร้อง</option>'+STREAMS.map(s=>'<option value="'+s[0]+'" '+(s[0]===f.stream?"selected":"")+'>'+s[1]+'</option>').join("")+'</select></label>'
+ +'<button type="button" class="nxdm-scope" id="d-req" aria-pressed="'+!!f.req+'" style="justify-self:start">'+(f.req?ICON.check:"")+'บังคับกรอก</button>'
+ +'<div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn pri" id="d-save">'+ICON.check+'บันทึก</button></div></section></div></div></div>';
+ $("d-label").focus();
+ $("d-req").onclick=e=>{const b=e.currentTarget,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);b.innerHTML=(on?ICON.check:"")+"บังคับกรอก"};
+ $("d-save").onclick=()=>{const label=$("d-label").value.trim();if(!label){$("d-err").hidden=false;$("d-label").focus();return}
+  const nf={...f,label,type:$("d-type").value,req:$("d-req").getAttribute("aria-pressed")==="true",stream:$("d-stream").value};
+  if($("d-opt"))nf.opt=$("d-opt").value.split("\n").map(s=>s.trim()).filter(Boolean);if($("d-ph"))nf.ph=$("d-ph").value;
+  if(i==null)F.push({...nf,id:++FID,act:true,sys:false});else F[i]=nf;$("dlg").innerHTML="";toast(i==null?"เพิ่มหัวข้อแล้ว":"บันทึกแล้ว");render()};
+}
+
+// ───────── งานกราฟิก ─────────  ตัวเลือก 4 ตัวและผู้รับเรื่องเป็นของจริง (ชื่อคนเป็นตำแหน่งแทน)
+const WSAVED=["ป้ายไวนิล","อินโฟกราฟิค","โปสเตอร์","อื่นๆ"];let W=[...WSAVED];
+const CAND=[["g1","เจ้าหน้าที่กราฟิก"],["a1","ผู้ดูแลระบบ"],["i1","เจ้าหน้าที่ IT ก"]];const ASAVED="g1";let A=ASAVED,wDraft="",wErr="";
+const wDirty=()=>(JSON.stringify(W)!==JSON.stringify(WSAVED)?1:0)+(A!==ASAVED?1:0);
+function designPage(){
+ const who=CAND.find(c=>c[0]===A);
+ return head("งานกราฟิก","ตัวเลือกในช่อง “ลักษณะงาน” ของฟอร์มขอผลิตงานกราฟิก และผู้รับเรื่องเริ่มต้น",'<a class="nxr-btn" href="#" data-toast="เปิดฟอร์มขอผลิตงานกราฟิกในแท็บใหม่">'+ICON.ext+'เปิดฟอร์ม</a>')
+ +'<div class="nxfc-split"><div class="nxfc-col">'
+ +'<div class="nxdm-sec"><h2><span>ตัวเลือกลักษณะงาน · '+W.length+' ตัวเลือก</span></h2><section class="nx-card nx-still nxdm-card">'
+ +W.map((w,i)=>'<div class="nxfc-fld"><i>'+(i+1)+'</i><input class="nxdm-in" data-w="'+i+'" value="'+esc(w)+'" aria-label="ชื่อตัวเลือกลำดับที่ '+(i+1)+'"><div class="nxfc-acts"><button type="button" class="nxr-btn ico" data-wmv="'+i+',-1" '+(i===0?"disabled":"")+' aria-label="เลื่อน '+esc(w)+' ขึ้น">'+ICON.up+'</button><button type="button" class="nxr-btn ico" data-wmv="'+i+',1" '+(i===W.length-1?"disabled":"")+' aria-label="เลื่อน '+esc(w)+' ลง">'+ICON.dn+'</button><button type="button" class="nxr-btn ico dng" data-wdel="'+i+'" aria-label="ลบตัวเลือก '+esc(w)+'">'+ICON.trash+'</button></div></div>').join("")
+ +'<div class="nxcfg-add" style="padding-top:12px;border-top:1px solid var(--nx-line)"><label class="nxdm-fld">เพิ่มตัวเลือกใหม่<input class="nxdm-in" id="w-new" value="'+esc(wDraft)+'" placeholder="เช่น สติกเกอร์">'+(wErr?'<span class="nxdm-err" role="alert">'+esc(wErr)+'</span>':'')+'</label><button type="button" class="nxr-btn" data-wadd style="align-self:end">'+ICON.plus+'เพิ่ม</button></div>'
+ +'</section><p class="nxdm-note">คำร้องเก่าเก็บลักษณะงานเป็นข้อความติดใบไว้แล้ว ลบหรือแก้ตัวเลือกที่นี่ไม่ย้อนไปแก้ใบเก่า และไม่กระทบ KPI ของฝ่ายกราฟิก</p></div>'
+ +'<div class="nxdm-sec"><h2><span>ผู้รับเรื่องเริ่มต้น</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxcfg-row"><div class="nxcfg-lab"><b>งานใบใหม่มอบหมายให้</b><small>'+(who?'งานที่แจ้งเข้ามาทางฟอร์มถูกมอบหมายให้ '+who[1]+' ทันที และ'+who[1]+'ได้รับแจ้งเตือนงานใหม่ ผู้รับเรื่องยังต้องกด “รับงาน” เพื่อยืนยันวันส่ง':'งานใบใหม่เข้ากองกลาง ไม่มีใครได้รับมอบหมายจนกว่าจะมีคนกดรับเอง')+'</small></div><div class="nxcfg-ctl"><select class="nxdm-in" id="w-who" aria-label="ผู้รับเรื่องเริ่มต้น" style="width:auto;max-width:100%"><option value="">ไม่มอบหมายอัตโนมัติ</option>'+CAND.map(c=>'<option value="'+c[0]+'" '+(c[0]===A?"selected":"")+'>'+c[1]+'</option>').join("")+'</select></div></div></section><p class="nxdm-note">มีผลกับงานใบใหม่เท่านั้น · เลือกได้เฉพาะบัญชีที่มีสิทธิ์จัดการงานกราฟิก</p></div>'
+ +'</div><section class="nx-card nx-still nxfc-prev"><h2><span>ที่ผู้ขอเห็นในฟอร์ม</span></h2><div class="nxfc-paper"><div class="nxfc-q"><b>ลักษณะงาน <span class="nxfc-req">*</span></b><div class="nxfc-fake"><span>เลือกลักษณะงาน</span>'+ICON.dn+'</div></div><div class="nxfc-opts radio">'+W.map(w=>'<span><i></i>'+esc(w||"(ยังไม่ตั้งชื่อ)")+'</span>').join("")+'</div></div><p class="nxdm-note">ผู้ขอเลือกได้ 1 ค่าต่อคำร้อง เรียงตามลำดับด้านซ้าย</p></section></div>'
+ +saveBar(wDirty(),"บันทึก","ส่วน");
+}
+
+// ───────── แจ้งเตือนและเชื่อมต่อ ─────────  สถานะช่องทางกลางและยอดการส่งเป็นของจริง
+const N={discord:false,telegram:false,line:true,push:false,open:"discord"};
+const ROOMS=[["it_support","แจ้งปัญหา IT ทั่วไปภายในองค์กร",true],["his","แจ้งปัญหาระบบ HIS",true],["crm","แจ้งปัญหาระบบ CRM",true],["design","งานสั่งทำกราฟิก",true],["procurement","เบิกของ / จัดซื้อ",false],["loan","ยืม-คืนอุปกรณ์",false],["idea","ไอเดียปรับปรุงพัฒนาระบบ",false],["digest","สรุปแจ้งเตือนรายวัน",true],["backup","ผลสำรองข้อมูลรายวัน",false]].map(r=>({k:r[0],label:r[1],set:r[2],err:""}));
+const PUSH=[["pendingRequests","คำร้องแจ้งปัญหา IT","🎫 คำร้องแจ้งปัญหา IT ใหม่ {requestNo}"],["hisPendingRequests","คำร้องระบบ HIS","🏥 คำร้องระบบ HIS ใหม่ {requestNo}"],["crmPendingRequests","คำร้องระบบ CRM","📇 คำร้องระบบ CRM ใหม่ {requestNo}"],["designPendingRequests","งานกราฟิก","🎨 งานกราฟิกใหม่ {requestNo}"]].map(p=>({k:p[0],label:p[1],def:p[2],title:p[2],body:"{name} · {detail}",saved:[p[2],"{name} · {detail}"],custom:false}));
+const VARS={requestNo:"RQ-20260914-0001",name:"สมชาย ใจดี",detail:"คอมเปิดไม่ติด ไฟไม่เข้าเลย"};
+const fill=s=>s.replace(/\{(\w+)\}/g,(_,k)=>VARS[k]??"");
+const NLOG=[["11 ต.ค. 23:17","Discord",0,"แจ้งเตือน NAS ส่งข้อมูลช้า · ยังไม่ได้ตั้งค่า Discord webhook"],["11 ต.ค. 22:17","Discord",0,"แจ้งเตือน NAS ส่งข้อมูลช้า · ยังไม่ได้ตั้งค่า Discord webhook"],["11 ต.ค. 21:45","Discord",1,""],["11 ต.ค. 21:45","Telegram",0,"ยังไม่ได้ตั้งค่า Telegram bot token / chat id"],["11 ต.ค. 21:44","Discord",1,""],["11 ต.ค. 21:17","Discord",0,"แจ้งเตือน NAS ส่งข้อมูลช้า · ยังไม่ได้ตั้งค่า Discord webhook"],["11 ต.ค. 18:05","Discord",1,""],["11 ต.ค. 18:05","Telegram",0,"ยังไม่ได้ตั้งค่า Telegram bot token / chat id"],["11 ต.ค. 08:53","Discord",1,""],["5 ต.ค. 19:24","LINE",1,""]];
+let logFilter="";
+function chanTile(k,name,on,lines,warn){return '<button type="button" class="nx-card nx-still nxdm-tile nxfc-ch" data-open="'+k+'" aria-pressed="'+(N.open===k)+'" style="gap:8px"><h3><span>'+name+'</span>'+(on?tag(warn?"warn":"ok",warn||"ตั้งค่าแล้ว"):tag("","ยังไม่ได้ตั้งค่า"))+'</h3>'+lines+'</button>'}
+function notifyPage(){
+ const roomsSet=ROOMS.filter(r=>r.set).length,fall=ROOMS.filter(r=>!r.set);
+ const tiles='<div class="nxdm-tiles" style="--n:4">'
+ +chanTile("discord","Discord",N.discord||roomsSet>0,'<p><b>ส่งออกล่าสุด</b> 11 ต.ค. 21:45 · สำเร็จ 82 ครั้ง</p><p class="bad"><b>ส่งไม่ออก 131 ครั้ง</b> · ล่าสุด 11 ต.ค. 23:17</p>',N.discord?"":"ห้องกลางยังไม่ได้ตั้ง")
+ +chanTile("telegram","Telegram",N.telegram,'<p>ยังไม่ได้ใช้ช่องทางนี้</p><p>ระบบข้ามการส่งทุกรอบ (บันทึกไว้ 166 ครั้ง)</p>')
+ +chanTile("line","LINE",N.line,'<p><b>ส่งออกล่าสุด</b> 5 ต.ค. 19:24 · สำเร็จ 6 ครั้ง</p><p>ใช้ส่งการ์ดอนุมัติคำขอสิทธิ์</p>')
+ +chanTile("push","แจ้งเตือนนอกเว็บ",N.push,'<p>ยังไม่ได้ตั้งกุญแจ VAPID บนเซิร์ฟเวอร์</p><p>ข้อความที่ตั้งไว้จะยังไม่ถูกส่ง</p>')
+ +'</div>';
+ let body="";
+ if(N.open==="discord"){
+  body='<div class="nxdm-sec"><h2><span>Discord · ห้องกลาง</span><button type="button" class="nxr-btn" '+(N.discord?"":"disabled title=\"ตั้ง Webhook ของห้องกลางก่อน\"")+' data-toast="ส่งข้อความทดสอบเข้าห้องกลางแล้ว">'+ICON.send+'ทดสอบส่ง</button></h2>'
+  +(N.discord?'':'<div class="nxdm-box warn"><b>ห้องกลางยังไม่ได้ตั้ง — แจ้งเตือนของ '+fall.length+' หมวดที่ไม่มีห้องเฉพาะส่งไม่ออก</b><span>'+fall.map(r=>r.label).join(" · ")+' และแจ้งเตือนที่ไม่มีหมวด (เช่น NAS ส่งข้อมูลช้า) · วาง Webhook URL ด้านล่างเพื่อให้กลับมาส่งได้</span></div>')
+  +'<section class="nx-card nx-still nxdm-card"><div class="nxfc-form"><label class="nxdm-fld full">Webhook URL ของห้องกลาง<input class="nxdm-in" type="password" id="n-dw" placeholder="'+(N.discord?"•••••••••••••••• (วาง URL ใหม่เพื่อเปลี่ยน)":"https://discord.com/api/webhooks/...")+'"><span class="nxdm-err" id="n-dwe" role="alert" hidden>วาง Webhook URL ก่อนบันทึก</span></label><div class="end">'+(N.discord?'<button type="button" class="nxr-btn dng" data-nclear="discord">ล้างค่า</button>':'')+'<button type="button" class="nxr-btn" data-nsave="discord">'+ICON.check+'บันทึก Webhook</button></div></div></section></div>'
+  +'<div class="nxdm-sec"><h2><span>ห้องเฉพาะตามประเภทงาน · ตั้งแล้ว '+roomsSet+' จาก '+ROOMS.length+'</span></h2><section class="nx-card nx-still nxdm-card">'
+  +ROOMS.map((r,i)=>'<div class="nxfc-room" '+(i?'':'style="border-top:0"')+'><div class="nxdm-main"><b>'+r.label+'</b><small>'+(r.set?tag("ok","มีห้องเฉพาะ"):tag(N.discord?"":"warn",N.discord?"ใช้ห้องกลาง":"ใช้ห้องกลาง ซึ่งยังไม่ได้ตั้ง"))+'</small></div><input class="nxdm-in" type="password" data-room="'+i+'" aria-label="Webhook URL ของห้อง '+r.label+'" placeholder="'+(r.set?"•••••••••••••••• (วาง URL ใหม่เพื่อเปลี่ยน)":"https://discord.com/api/webhooks/...")+'"><div class="nxfc-acts"><button type="button" class="nxr-btn" data-rsave="'+i+'">บันทึก</button><button type="button" class="nxr-btn" data-rtest="'+i+'" '+(r.set||N.discord?"":"disabled")+'>'+ICON.send+'ทดสอบ</button>'+(r.set?'<button type="button" class="nxr-btn dng" data-rclear="'+i+'">ยกเลิกห้องเฉพาะ</button>':'')+'</div>'+(r.err?'<p class="nxdm-err" role="alert">'+r.err+'</p>':'')+'</div>').join("")
+  +'</section><p class="nxdm-note">หมวดที่ไม่มีห้องเฉพาะส่งเข้าห้องกลาง · ระบบไม่ส่ง URL ที่บันทึกไว้กลับมาแสดง ช่องจึงว่างเสมอ</p></div>';
+ }else if(N.open==="telegram"){
+  body='<div class="nxdm-sec"><h2><span>Telegram</span><button type="button" class="nxr-btn" '+(N.telegram?"":"disabled")+' data-toast="ส่งข้อความทดสอบเข้า Telegram แล้ว">'+ICON.send+'ทดสอบส่ง</button></h2><section class="nx-card nx-still nxdm-card"><div class="nxfc-form"><label class="nxdm-fld">Bot Token (จาก @BotFather)<input class="nxdm-in" type="password" placeholder="'+(N.telegram?"••••••••••••••••":"123456:ABC-DEF...")+'"></label><label class="nxdm-fld">Chat ID ของกลุ่มหรือผู้รับ<input class="nxdm-in" placeholder="เช่น -1001234567890"></label><div class="end">'+(N.telegram?'<button type="button" class="nxr-btn dng" data-nclear="telegram">ล้างค่า</button>':'')+'<button type="button" class="nxr-btn" data-nsave="telegram">'+ICON.check+'บันทึก Telegram</button></div></div></section><p class="nxdm-note">ส่งสรุปแจ้งเตือนรายวันชุดเดียวกับ Discord · ตั้งได้ทั้งสองช่องทางพร้อมกัน</p></div>';
+ }else if(N.open==="line"){
+  body='<div class="nxdm-sec"><h2><span>LINE · อนุมัติคำขอสิทธิ์ใช้งานระบบ</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxfc-form"><label class="nxdm-fld">Channel Secret<input class="nxdm-in" type="password" placeholder="••••••••••••••••"></label><label class="nxdm-fld">Channel Access Token<input class="nxdm-in" type="password" placeholder="••••••••••••••••"></label><div class="nxdm-fld full"><span>Webhook URL ที่ต้องวางใน LINE Developers Console</span><div class="nxdm-curl"><pre>https://inventory-se-med-it.vercel.app/api/line-webhook</pre><button type="button" class="nxr-btn" data-toast="คัดลอก Webhook URL แล้ว">'+ICON.copy+'คัดลอก</button></div></div><div class="end"><button type="button" class="nxr-btn dng" data-nclear="line">ล้างค่า</button><button type="button" class="nxr-btn" data-nsave="line">'+ICON.check+'บันทึก LINE</button></div></div></section><p class="nxdm-note">ใช้ส่งการ์ดอนุมัติหรือไม่อนุมัติให้หัวหน้าแผนกและผู้บริหารกดผ่าน LINE · ค่าทั้งสองมาจาก Messaging API channel ของ Official Account · ผูกบัญชีของผู้อนุมัติที่หน้าสายอนุมัติสิทธิ์</p></div>';
+ }else{
+  body='<div class="nxdm-sec"><h2><span>ข้อความแจ้งเตือนนอกเว็บ · 4 หมวด</span></h2>'+(N.push?'':'<div class="nxdm-box warn"><b>ยังไม่ได้ตั้งกุญแจ VAPID บนเซิร์ฟเวอร์</b><span>แจ้งเตือนนอกเว็บยังไม่ถูกส่งถึงใคร ข้อความด้านล่างแก้และบันทึกไว้ล่วงหน้าได้</span></div>')
+  +'<section class="nx-card nx-still nxdm-card">'+PUSH.map((p,i)=>{const d=p.title!==p.saved[0]||p.body!==p.saved[1];return '<div class="nxcfg-svc"><h3><span>'+p.label+' '+(p.custom?own:tag("","ข้อความเริ่มต้น"))+'</span><span class="nxfc-acts">'+(p.custom?'<button type="button" class="nxr-btn" data-prst="'+i+'">'+ICON.undo+'กลับค่าเริ่มต้น</button>':'')+'<button type="button" class="nxr-btn" data-psave="'+i+'" '+(d&&p.title.trim()&&p.body.trim()?"":"disabled")+'>'+ICON.check+'บันทึก</button></span></h3><div class="nxcfg-flds"><label><span>หัวข้อ <em>'+p.title.length+'/120</em></span><input class="nxdm-in" data-pt="'+i+'" maxlength="120" value="'+esc(p.title)+'"></label><label><span>เนื้อหา <em>'+p.body.length+'/300</em></span><input class="nxdm-in" data-pb="'+i+'" maxlength="300" value="'+esc(p.body)+'"></label></div><div class="nxfc-push" data-pv="'+i+'"><i>'+ICON.bell+'</i><b>'+esc(fill(p.title)||"(ว่าง)")+'</b><span>'+esc(fill(p.body)||"(ว่าง)")+'</span></div></div>'}).join("")
+  +'</section><p class="nxdm-note">ใช้ <code>{requestNo}</code> เลขที่คำร้อง · <code>{name}</code> ชื่อผู้แจ้ง · <code>{detail}</code> รายละเอียดโดยย่อ แทนค่าจริงได้ · ใครรับหมวดไหนตั้งที่หน้าโปรไฟล์ของแต่ละคน</p></div>';
+ }
+ const logs=NLOG.filter(l=>!logFilter||(logFilter==="fail"?!l[2]:l[1]===logFilter));
+ return head("การแจ้งเตือนและเชื่อมต่อ","ข้อความจากระบบออกไปทางไหน และไปถึงปลายทางหรือไม่")
+ +tiles+body
+ +'<div class="nxdm-sec"><h2><span>การส่งล่าสุด · 10 รายการ</span></h2><div class="nxdm-sum" role="group" aria-label="กรองการส่ง">'+[["","ทั้งหมด",NLOG.length],["fail","ส่งไม่ออก",NLOG.filter(l=>!l[2]).length],["Discord","Discord",NLOG.filter(l=>l[1]==="Discord").length],["Telegram","Telegram",NLOG.filter(l=>l[1]==="Telegram").length],["LINE","LINE",NLOG.filter(l=>l[1]==="LINE").length]].map(c=>'<button type="button" class="nxdm-chip" data-lf="'+c[0]+'" aria-pressed="'+(logFilter===c[0])+'"><b'+(c[0]==="fail"&&c[2]?' style="color:var(--nx-crit)"':'')+'>'+c[2]+'</b>'+c[1]+'</button>').join("")+'</div>'
+ +'<section class="nx-card nx-still nxdm-card">'+(logs.length?logs.map(l=>'<div class="nxfc-log"><time>'+l[0]+'</time><span>'+l[1]+'</span><p>'+(l[2]?tag("ok","สำเร็จ"):tag("bad","ส่งไม่ออก")+'<span>'+esc(l[3])+'</span>')+'</p></div>').join(""):'<div class="nxdm-empty"><b>ไม่มีรายการตามตัวกรอง</b>กด “ทั้งหมด” เพื่อดูทุกรายการ</div>')+'</section></div>';
+}
+
+function render(keep){const y=scrollY;$("page").innerHTML=cur==="form"?formPage():cur==="design"?designPage():notifyPage();$("pg").innerHTML=PAGES.map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>').join("");if(keep){const el=document.querySelector(keep);if(el){el.focus();const v=el.value;if(v!=null&&el.setSelectionRange&&el.type!=="password")try{el.setSelectionRange(v.length,v.length)}catch{}}}scrollTo(0,y)}
+$("pg").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){cur=b.dataset.pg;render();scrollTo(0,0)}});
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("[data-dlg]");if(!b&&!e.target.classList.contains("mk-dlg"))return;const y=dlgYes;$("dlg").innerHTML="";dlgYes=null;if(b&&b.dataset.dlg==="yes"&&y)y()});
+$("page").addEventListener("click",e=>{
+ const b=e.target.closest("button,a");if(!b)return;const d=b.dataset;
+ if(b.tagName==="A")e.preventDefault();
+ if(d.toast)return toast(d.toast);
+ // ฟอร์ม Ticket
+ if(d.mv){const [i,dir]=d.mv.split(",").map(Number),j=i+dir;[F[i],F[j]]=[F[j],F[i]];return render('[data-mv="'+j+','+dir+'"]')}
+ if(d.sw){F[d.sw].act=!F[d.sw].act;return render('[data-sw="'+d.sw+'"]')}
+ if(d.ed)return fieldDialog(Number(d.ed));
+ if("add" in d)return fieldDialog(null);
+ if(d.del){const f=F[d.del];return ask("ลบหัวข้อ “"+f.label+"”?","หัวข้อนี้จะหายจากฟอร์ม คำร้องเก่ายังเก็บคำตอบไว้","ลบหัวข้อ",true,()=>{F.splice(d.del,1);toast("ลบแล้ว");render()})}
+ if(d.view){FS.view=d.view;return render('[data-view="'+d.view+'"]')}
+ if(d.stream){FS.stream=d.stream;return render('[data-stream="'+d.stream+'"]')}
+ if(d.rst){T[d.rst]=TDEF[d.rst];return render('[data-t="'+d.rst+'"]')}
+ // งานกราฟิก
+ if(d.wmv){const [i,dir]=d.wmv.split(",").map(Number),j=i+dir;[W[i],W[j]]=[W[j],W[i]];return render('[data-wmv="'+j+','+dir+'"]')}
+ if(d.wdel){const w=W[d.wdel];return ask("ลบ “"+w+"” ออกจากตัวเลือก?","คำร้องเก่าที่เคยเลือกค่านี้ยังเก็บข้อความเดิมไว้ครบ จะหายเฉพาะจากตัวเลือกของใบใหม่ มีผลเมื่อกดบันทึก","ลบตัวเลือก",true,()=>{W.splice(d.wdel,1);render()})}
+ if("wadd" in d){const t=wDraft.trim();if(!t){wErr="พิมพ์ชื่อตัวเลือกก่อนเพิ่ม";return render("#w-new")}if(W.includes(t)){wErr="มี “"+t+"” อยู่แล้ว";return render("#w-new")}W.push(t);wDraft="";wErr="";return render("#w-new")}
+ // แถบบันทึก
+ if("undo" in d){if(cur==="form")T={...TSAVED};else{W=[...WSAVED];A=ASAVED}return render()}
+ if("save" in d){if(cur==="form"){Object.assign(TSAVED,T);toast("บันทึกข้อความแล้ว")}else{if(W.some(w=>!w.trim()))return toast("มีตัวเลือกที่ยังไม่ตั้งชื่อ");WSAVED.splice(0,99,...W);toast("บันทึกแล้ว ฟอร์มใช้ตัวเลือกชุดใหม่ทันที")}return render()}
+ // แจ้งเตือน
+ if(d.open){N.open=d.open;return render('[data-open="'+d.open+'"]')}
+ if(d.nsave){if(d.nsave==="discord"&&!$("n-dw").value.trim()){$("n-dwe").hidden=false;return $("n-dw").focus()}N[d.nsave]=true;toast("บันทึกแล้ว");return render()}
+ if(d.nclear)return ask("ล้างค่าของ "+({discord:"ห้องกลาง Discord",telegram:"Telegram",line:"LINE"})[d.nclear]+"?","ช่องทางนี้จะหยุดส่งจนกว่าจะตั้งค่าใหม่ ค่าเดิมถูกลบและเรียกคืนไม่ได้","ล้างค่า",true,()=>{N[d.nclear]=false;toast("ล้างค่าแล้ว");render()});
+ if(d.rsave){const r=ROOMS[d.rsave],el=document.querySelector('[data-room="'+d.rsave+'"]');if(!el.value.trim()){r.err="วาง Webhook URL ของห้องนี้ก่อนบันทึก";return render('[data-room="'+d.rsave+'"]')}r.err="";r.set=true;toast("ตั้งห้อง “"+r.label+"” แล้ว");return render()}
+ if(d.rtest)return toast("ส่งข้อความทดสอบเข้าห้อง “"+ROOMS[d.rtest].label+"” แล้ว");
+ if(d.rclear){const r=ROOMS[d.rclear];return ask("ยกเลิกห้องเฉพาะของ “"+r.label+"”?","แจ้งเตือนของหมวดนี้จะกลับไปเข้าห้องกลาง Webhook URL เดิมถูกลบ ถ้าจะใช้ห้องเฉพาะอีกต้องวาง URL ใหม่","ยกเลิกห้องเฉพาะ",true,()=>{r.set=false;render()})}
+ if(d.psave){const p=PUSH[d.psave];p.saved=[p.title,p.body];p.custom=true;toast("บันทึกข้อความ “"+p.label+"” แล้ว");return render()}
+ if(d.prst){const p=PUSH[d.prst];p.title=p.def;p.body="{name} · {detail}";p.saved=[p.title,p.body];p.custom=false;toast("กลับไปใช้ข้อความเริ่มต้นแล้ว");return render()}
+ if("lf" in d){logFilter=logFilter===d.lf?"":d.lf;return render('[data-lf="'+logFilter+'"]')}
+});
+$("page").addEventListener("input",e=>{const t=e.target,d=t.dataset;
+ if(d.t){T[d.t]=t.value;$("fprev").innerHTML=formPreview();return}
+ if(d.w!=null&&d.w!==""){W[d.w]=t.value;return}
+ if(t.id==="w-new"){wDraft=t.value;return}
+ if(d.pt||d.pb){const i=d.pt??d.pb,p=PUSH[i];if(d.pt)p.title=t.value;else p.body=t.value;const pv=document.querySelector('[data-pv="'+i+'"]');pv.children[1].textContent=fill(p.title)||"(ว่าง)";pv.children[2].textContent=fill(p.body)||"(ว่าง)";const sv=document.querySelector('[data-psave="'+i+'"]');sv.disabled=!((p.title!==p.saved[0]||p.body!==p.saved[1])&&p.title.trim()&&p.body.trim());t.closest("label").querySelector("em").textContent=t.value.length+"/"+t.maxLength}
+});
+$("page").addEventListener("change",e=>{const t=e.target;
+ if(t.dataset.t)return render('[data-t="'+t.dataset.t+'"]');
+ if(t.dataset.w!=null&&t.dataset.w!=="")return render('[data-w="'+t.dataset.w+'"]');
+ if(t.id==="w-who"){A=t.value;return render("#w-who")}
+});
+$("page").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="w-new"){e.preventDefault();document.querySelector("[data-wadd]").click()}});
+const mode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+mode(!matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
