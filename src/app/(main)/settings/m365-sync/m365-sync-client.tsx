@@ -183,7 +183,7 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
             <div key={x.key} className="nxks-iss">
               <Tag tone={ISSUE[x.kind].tone}>{ISSUE[x.kind].label}</Tag>
               <div className="nxdm-main">
-                <b>{x.name}{x.plan && <span style={{ fontWeight: 400, color: "var(--nx-muted)" }}>{x.plan}</span>}</b>
+                <b>{x.name}{x.plan && <span style={{ fontWeight: 400, color: "var(--nx-muted)" }}>{PLAN_TH[x.plan as M365PlanValue] ?? x.plan}</span>}</b>
                 <small>{x.mail && x.mail !== x.name && <><code>{x.mail}</code> · </>}{ISSUE[x.kind].hint}</small>
               </div>
               <div className="nxdm-acts">
