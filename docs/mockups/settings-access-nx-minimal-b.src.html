@@ -1,0 +1,341 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าสิทธิ์และบันทึก nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "ห้องควบคุมรวม" — กลุ่ม 3 ของหน้าในแท็บตั้งค่าระบบ · ต่างจากแบบ A ที่ให้ดูทีละเรื่อง:
+   แบบ B วางทุกอย่างของเรื่องเดียวกันให้เห็นพร้อมกันในตารางหรือแผงเดียว
+     บันทึกการใช้งาน   แถบกิจกรรม 14 วัน (กดแท่งเพื่อดูวันนั้น) + ตารางกดหัวคอลัมน์เรียงได้ + ป้ายตัวกรองที่ใช้อยู่เอาออกทีละตัว
+     เซสชัน            ใบต่อบัญชี แยกรายอุปกรณ์ ตัดทีละอุปกรณ์หรือทั้งบัญชี
+     สิทธิ์การใช้งาน    ตารางเดียวทุกบทบาท: โมดูล × (บทบาท × ดู/เพิ่ม/แก้/ลบ) แก้ทุกบทบาทโดยไม่ต้องสลับ
+     สายอนุมัติสิทธิ์   หน้าเดียวไม่มีแท็บ: สามฟอร์มเป็นสามเส้นเทียบกันได้ · ระบบ × ฟอร์มเป็นตารางติ๊ก · เช็กลิสต์สามคอลัมน์
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 460px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/*__NXAC_START__*/
+/* หน้าสิทธิ์และบันทึก (บันทึกการใช้งาน · เซสชัน · สิทธิ์การใช้งาน · สายอนุมัติสิทธิ์) — ธีม nx · ตัวย่อ nxac- · ใช้ฐาน nxdm- ร่วม */
+.nxac-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; justify-self: start; }
+.nasx .nxac select.nxdm-in { width: auto; max-width: 100%; }
+/* บันทึกการใช้งาน: แถวเรียงเป็นวัน */
+.nxac-day { margin: 0; padding: 14px 0 6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); }
+.nxac-day:first-child { border-top: 0; }
+.nxac-log { display: grid; grid-template-columns: 56px 132px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 9px 0; font-size: 14.5px; }
+.nxac-log time { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxac-log p { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.nxac-log p small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxac-log p code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-info); }
+.nxac-log > span:last-child { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+/* เซสชัน */
+.nxac-who { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; min-width: 0; }
+.nxac-av { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-size: 14px; font-weight: 500; color: var(--nx-soft); }
+/* สิทธิ์: ตารางเทียบบทบาท + โมดูล × การกระทำ */
+.nxac-cmp { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(var(--r), minmax(0, 1fr)); align-items: center; gap: 0 10px; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxac-cmp.hd { border-top: 0; align-items: end; padding-bottom: 12px; }
+.nasx .nxac-role, .nxac-role { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--nx-line); font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; min-width: 0; }
+.nasx .nxac-role[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxac-role b { font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; } .nxac-role small { font-size: 13px; color: var(--nx-muted); }
+.nxac-cnt { display: grid; gap: 4px; min-width: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxac-cnt i { display: block; height: 5px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxac-cnt i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxac-cnt.dif { color: var(--nx-warn); }
+.nxac-mx { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 64px); align-items: center; gap: 0 4px; border-top: 1px solid var(--nx-line); min-height: 52px; font-size: 14.5px; }
+.nxac-mx.hd { border-top: 0; min-height: 36px; font-size: 13px; color: var(--nx-muted); text-align: center; } .nxac-mx.hd span:first-child { text-align: left; }
+.nxac-mx > span:first-child { min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+.nxac-mx small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxac-mx.one { grid-template-columns: minmax(0, 1fr) 64px; }
+.nxac-box { display: grid; place-items: center; width: 64px; height: 44px; cursor: pointer; }
+.nxac-box input { width: 20px; height: 20px; accent-color: var(--nx-info); cursor: pointer; }
+.nxac-box.na { color: var(--nx-line-hi); cursor: default; }
+.nxac-box.lock { color: var(--nx-ok); cursor: default; } .nxac-box.lock svg { width: 18px; height: 18px; }
+.nxac-box em { display: none; font-style: normal; font-size: 13px; color: var(--nx-muted); }
+/* สายอนุมัติ: เส้นทางเป็นขั้น */
+.nxac-flow { display: grid; gap: 0; }
+.nxac-stp { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 16px; }
+.nxac-stp > i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-style: normal; font-size: 16px; color: var(--nx-text); background: var(--nx-surface); position: relative; z-index: 1; }
+.nxac-stp.off > i { color: var(--nx-muted); border-style: dashed; }
+.nxac-stp > div { padding-bottom: 18px; min-width: 0; position: relative; }
+.nxac-stp:not(:last-child) > div::before { content: ""; position: absolute; left: -38px; top: 44px; bottom: 0; width: 1px; background: var(--nx-line-hi); }
+.nxac-stpc { display: grid; gap: 10px; padding: 16px 18px; }
+.nxac-stpc.off { opacity: .6; }
+.nxac-stpc h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxac-stpc p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.nxac-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 12px; border-top: 1px solid var(--nx-line); }
+.nxac-edit .w2 { grid-column: 1 / -1; }
+.nxac-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxac-warns { display: grid; gap: 8px; }
+.nxac-pdf { display: grid; gap: 10px; justify-items: start; padding: 26px 0; font-size: 14px; line-height: 1.6; color: var(--nx-muted); }
+@container nxr (max-width: 900px) {
+  .nxac-log { grid-template-columns: 56px minmax(0, 1fr); } .nxac-log > span:nth-child(2) { grid-column: 2; grid-row: 1; } .nxac-log p { grid-column: 1 / -1; } .nxac-log > span:last-child { grid-column: 1 / -1; }
+  .nxac-edit { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 560px) {
+  .nxac-cmp { grid-template-columns: minmax(0, 1fr); gap: 6px; } .nxac-cmp.hd > span { display: none; } /* จอแคบ: หัวตารางเหลือเป็นปุ่มเลือกบทบาทเรียงลง */
+  .nxac-cmp .nxac-cnt { grid-template-columns: 96px minmax(0, 1fr); align-items: center; } .nxac-cmp .nxac-cnt::before { content: attr(data-role); font-size: 13px; color: var(--nx-muted); } .nxac-cmp .nxac-cnt i { grid-column: 1 / -1; }
+  .nxac-mx { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px 0; } .nxac-mx > span:first-child { grid-column: 1 / -1; } .nxac-mx.hd { display: none; }
+  .nxac-mx.one { grid-template-columns: minmax(0, 1fr) 64px; } .nxac-mx.one > span:first-child { grid-column: auto; }
+  .nxac-box { width: 100%; grid-auto-flow: column; justify-content: start; gap: 6px; } .nxac-box em { display: inline; } .nxac-mx.one .nxac-box em { display: none; }
+  .nxac-stp { grid-template-columns: minmax(0, 1fr); gap: 6px; } .nxac-stp:not(:last-child) > div::before { display: none; }
+}
+/* ── ส่วนที่แบบ B เพิ่ม ── */
+.nxac-wide { overflow-x: auto; } /* ตารางกว้างเลื่อนในกรอบของตัวเอง หน้าไม่เลื่อนแนวนอน */
+/* บันทึก: แถบกิจกรรมรายวัน + ตารางเรียงได้ */
+.nxac-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; padding: 18px 0 14px; }
+.nasx .nxac-sd, .nxac-sd { display: grid; grid-template-rows: 64px auto; gap: 6px; min-width: 0; min-height: 96px; padding: 0; font: inherit; color: var(--nx-muted); cursor: pointer; border-radius: 10px; }
+.nxac-sd span { display: flex; align-items: flex-end; height: 64px; }
+.nxac-sd span i { display: block; width: 100%; border-radius: 6px; background: var(--nx-fill-b); min-height: 3px; }
+.nxac-sd small { font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.nasx .nxac-sd[aria-pressed="true"] { color: var(--nx-text); } .nxac-sd[aria-pressed="true"] span i { background: var(--nx-info); }
+.nxac-tb { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
+.nxac-tb th { padding: 0 10px 0 0; text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxac-tb th button, .nxac-tb th button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: inherit; color: inherit; cursor: pointer; }
+.nxac-tb th button svg { width: 14px; height: 14px; }
+.nxac-tb th[aria-sort] button { color: var(--nx-text); }
+.nxac-tb td { padding: 10px 10px 10px 0; border-top: 1px solid var(--nx-line); vertical-align: top; line-height: 1.5; }
+.nxac-tb td:first-child, .nxac-tb td.nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxac-tb td code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-info); }
+.nxac-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxac-pill, .nxac-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-text); cursor: pointer; }
+.nxac-pill svg { width: 14px; height: 14px; color: var(--nx-muted); }
+/* เซสชัน: ใบต่อบัญชี แยกรายอุปกรณ์ */
+.nxac-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.nxac-acct { display: grid; gap: 12px; padding: 18px 20px; min-width: 0; }
+.nxac-acct.idle { opacity: .7; }
+.nxac-dev { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxac-dev small { display: block; font-size: 13px; color: var(--nx-muted); }
+/* สิทธิ์: ตารางรวมทุกบทบาท */
+.nxac-all { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14.5px; }
+.nxac-all th { font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 6px 4px; text-align: center; white-space: nowrap; }
+.nxac-all th.r { font-size: 14.5px; font-weight: 500; color: var(--nx-text); border-left: 1px solid var(--nx-line); padding-top: 14px; }
+.nxac-all th.r small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxac-all th:first-child, .nxac-all td:first-child { text-align: left; padding-left: 0; }
+.nxac-all td { border-top: 1px solid var(--nx-line); padding: 0; text-align: center; }
+.nxac-all td:first-child { padding: 10px 12px 10px 0; min-width: 240px; overflow-wrap: anywhere; }
+.nxac-all td:first-child small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxac-all td.b { border-left: 1px solid var(--nx-line); }
+.nxac-all tr.g td { padding: 18px 0 8px; border-top: 0; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); text-align: left; }
+.nxac-all .nxac-box { width: 48px; margin: 0 auto; }
+/* สายอนุมัติ: เห็นทั้งสามฟอร์มพร้อมกัน */
+.nxac-lane { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 10px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxac-lane:first-child { border-top: 0; }
+.nxac-lane > b { font-weight: 500; font-size: 15px; } .nxac-lane > b small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxac-chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.nasx .nxac-node, .nxac-node { display: inline-grid; gap: 1px; min-height: 52px; max-width: 260px; padding: 6px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nxac-node b { font-weight: 500; font-size: 14px; overflow-wrap: anywhere; } .nxac-node small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxac-node.bad { border-color: color-mix(in srgb, var(--nx-crit) 55%, transparent); } .nxac-node.bad small { color: var(--nx-crit); }
+.nxac-node.warn { border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); } .nxac-node.warn small { color: var(--nx-warn); }
+.nxac-node.off { border-style: dashed; opacity: .6; }
+.nasx .nxac-node[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxac-chain > svg { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nxac-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxac-sm { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14.5px; }
+.nxac-sm th { font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 8px 6px; text-align: center; white-space: nowrap; }
+.nxac-sm th:first-child, .nxac-sm td:first-child { text-align: left; padding-left: 0; }
+.nxac-sm td { border-top: 1px solid var(--nx-line); padding: 4px 6px; text-align: center; }
+.nxac-sm td:first-child { padding: 10px 12px 10px 0; } .nxac-sm td:first-child small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxac-sm .nxac-box { margin: 0 auto; }
+.nxac-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@container nxr (max-width: 900px) {
+  .nxac-cards { grid-template-columns: minmax(0, 1fr); }
+  .nxac-cols { grid-template-columns: minmax(0, 1fr); }
+  .nxac-lane { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 560px) {
+  .nxac-strip { gap: 3px; } .nxac-sd:nth-child(odd) small { visibility: hidden; }
+  .nxac-dev { grid-template-columns: minmax(0, 1fr); }
+  .nxac-node { max-width: 100%; }
+}
+
+/*__NXAC_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>ห้องควบคุมรวม</b> — ของเรื่องเดียวกันเห็นพร้อมกัน: บันทึกเป็นตารางเรียงได้มีแถบกิจกรรมรายวัน · เซสชันแยกรายอุปกรณ์ · สิทธิ์ทุกบทบาทในตารางเดียว · สายอนุมัติสามฟอร์มในหน้าเดียวไม่มีแท็บ · ตัวเลขและโครงเป็นของจริงวันที่ 11 ต.ค. 2569 ชื่อคน อุปกรณ์ และแถวบันทึกเป็นข้อมูลสมมุติ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxac"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),down:I('<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>'),out:I('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),pen:I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),trash:I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),up:I('<path d="m6 15 6-6 6 6"/>'),dn:I('<path d="m6 9 6 6 6-6"/>'),x:I('<path d="M6 6l12 12M18 6 6 18"/>'),link:I('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>')};
+const head=(t,sub,extra)=>'<div class="nxrp-title"><div><h1>'+t+'</h1><p>'+sub+'</p></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(extra||"")+'<a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>';
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const PAGES=[["logs","บันทึกการใช้งาน"],["sess","เซสชัน"],["perm","สิทธิ์การใช้งาน"],["flow","สายอนุมัติสิทธิ์"]];
+let cur="logs";
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2200)};
+let dlgYes=null;
+const ask=(title,body,label,danger,yes)=>{dlgYes=yes;$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn '+(danger?"dng":"pri")+'" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';$("dlg").querySelector('[data-dlg="no"]').focus()};
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("[data-dlg]");if(!b&&!e.target.classList.contains("mk-dlg"))return;const y=dlgYes;$("dlg").innerHTML="";dlgYes=null;if(b&&b.dataset.dlg==="yes"&&y)y()});
+
+// ───────── บันทึกการใช้งาน ─────────
+const ACT={create:["เพิ่ม","ok"],update:["แก้ไข","info"],delete:["ลบ","bad"],view:["เปิดดูความลับ","warn"],login:["เข้าสู่ระบบไม่สำเร็จ","bad"]};
+const ENT=["งานกราฟิก","อุปกรณ์","คำร้อง","พนักงาน","ค่าตั้งระบบ","ใบซ่อม","คลังสิ้นเปลือง","โครงการงบ"];
+const USERS=["ผู้ดูแลระบบ","เจ้าหน้าที่ IT ก","เจ้าหน้าที่ IT ข"];
+const LOGS=[];(()=>{const s=[["update","งานกราฟิก","ส่งงาน “ตรวจสุขภาพประจำปี”","DG-20261009-0001"],["update","งานกราฟิก","เปลี่ยนสถานะ “ตรวจสุขภาพประจำปี” เป็นรอตรวจ","DG-20261009-0001"],["update","อุปกรณ์","จ่ายเครื่องให้พนักงาน (ตัวอย่าง)","11001005"],["create","คำร้อง","รับคำร้องจากฟอร์มสาธารณะ","RQ-20261009-0004"],["view","อุปกรณ์","เปิดดูรหัส AnyDesk","11001042"],["delete","พนักงาน","ลบพนักงาน (ตัวอย่าง)","EMP-00133"],["update","ค่าตั้งระบบ","ตั้งเวลาทำการ","business_hours"],["login","","จากที่อยู่ 203.0.113.24",""],["update","ใบซ่อม","ปิดงาน ค่าใช้จ่าย 1,200 บาท","RT-20261008-0002"],["create","คลังสิ้นเปลือง","รับหมึกพิมพ์เข้าคลัง 6 ชิ้น","STK-0031"]];
+ const per=[9,12,7,0,11,5,8,0,6,4,3,0,9,2];let i=0;per.forEach((n,d)=>{for(let k=0;k<n;k++,i++){const x=s[i%s.length],mm=17*60+40-k*29;LOGS.push({act:x[0],ent:x[1],sum:x[2],ref:x[3],who:x[0]==="login"?"ไม่ทราบผู้ใช้":USERS[(i+d)%3],day:d,time:String(Math.floor(mm/60)).padStart(2,"0")+":"+String(mm%60).padStart(2,"0")})}})})();
+const DAYL=d=>{const n=11-d;return n>0?n+"/10":(30+n)+"/9"};
+const L={act:"",ent:"",who:"",q:"",day:null,months:3,sort:"time",dir:-1,page:1};const LPER=30;
+function logsPage(){const q=L.q.trim().toLowerCase();
+ const base=LOGS.filter(l=>(!L.act||l.act===L.act)&&(!L.ent||l.ent===L.ent)&&(!L.who||l.who===L.who)&&(!q||(l.sum+" "+l.ref+" "+l.who+" "+l.ent).toLowerCase().includes(q)));
+ const cnt=Array.from({length:14},(_,d)=>base.filter(l=>l.day===d).length),mx=Math.max(1,...cnt);
+ let rows=base.filter(l=>L.day==null||l.day===L.day);
+ const key={time:l=>-(l.day*10000)+(+l.time.replace(":","")),act:l=>ACT[l.act][0],ent:l=>l.ent,who:l=>l.who}[L.sort];
+ rows=rows.slice().sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*L.dir});
+ const pages=Math.max(1,Math.ceil(rows.length/LPER));L.page=Math.min(L.page,pages);const show=rows.slice((L.page-1)*LPER,L.page*LPER);
+ const th=(k,t)=>'<th'+(L.sort===k?' aria-sort="'+(L.dir>0?"ascending":"descending")+'"':'')+'><button type="button" data-sort="'+k+'">'+t+(L.sort===k?(L.dir>0?ICON.up:ICON.dn):"")+'</button></th>';
+ const pills=[];if(L.act)pills.push(["act","การกระทำ: "+ACT[L.act][0]]);if(L.ent)pills.push(["ent","ประเภท: "+L.ent]);if(L.who)pills.push(["who","ผู้ใช้: "+L.who]);if(L.day!=null)pills.push(["day","วันที่ "+DAYL(L.day)]);if(q)pills.push(["q","คำค้น: "+L.q]);
+ return head("บันทึกการใช้งาน","ใครทำอะไร เมื่อไร · ย้อนหลัง "+L.months+" เดือน · 1,965 รายการ",'<button type="button" class="nxr-btn" data-toast="ดาวน์โหลด CSV ของรายการที่กรองอยู่">'+ICON.down+'ส่งออก CSV</button>')
+ +'<div class="nxdm-sec"><h2><span>กิจกรรม 14 วันล่าสุด · กดแท่งเพื่อดูเฉพาะวันนั้น</span><label class="nxdm-note" style="display:flex;align-items:center;gap:8px">โหลดย้อนหลัง<select class="nxdm-in" id="lmon" aria-label="โหลดย้อนหลังกี่เดือน">'+[1,3,6,12,24].map(m=>'<option value="'+m+'"'+(L.months===m?" selected":"")+'>'+(m<12?m+" เดือน":m/12+" ปี")+'</option>').join("")+'</select></label></h2>'
+ +'<section class="nx-card nx-still nxdm-card"><div class="nxac-strip" role="group" aria-label="จำนวนรายการต่อวัน">'+cnt.map((n,d)=>d).reverse().map(d=>'<button type="button" class="nxac-sd" data-day="'+d+'" aria-pressed="'+(L.day===d)+'" aria-label="วันที่ '+DAYL(d)+' '+cnt[d]+' รายการ"><span><i style="height:'+(cnt[d]/mx*100)+'%"></i></span><small>'+DAYL(d)+'</small></button>').join("")+'</div></section></div>'
+ +'<div class="nxdm-tools"><label class="nxr-search">'+ICON.search+'<input id="lq" type="search" value="'+esc(L.q)+'" placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก"></label>'
+ +'<div style="display:flex;flex-wrap:wrap;gap:8px"><select class="nxdm-in" id="lact" aria-label="กรองตามการกระทำ"><option value="">ทุกการกระทำ</option>'+Object.entries(ACT).map(([k,v])=>'<option value="'+k+'"'+(L.act===k?" selected":"")+'>'+v[0]+'</option>').join("")+'</select><select class="nxdm-in" id="lent" aria-label="กรองตามประเภท"><option value="">ทุกประเภท</option>'+ENT.map(e=>'<option'+(L.ent===e?" selected":"")+'>'+e+'</option>').join("")+'</select><select class="nxdm-in" id="lwho" aria-label="กรองตามผู้ใช้"><option value="">ทุกคน</option>'+USERS.concat(["ไม่ทราบผู้ใช้"]).map(e=>'<option'+(L.who===e?" selected":"")+'>'+e+'</option>').join("")+'</select></div></div>'
+ +(pills.length?'<div class="nxac-pills"><span class="nxdm-note">กรองอยู่ · พบ '+rows.length+' รายการ</span>'+pills.map(p=>'<button type="button" class="nxac-pill" data-unf="'+p[0]+'" aria-label="เอาตัวกรอง '+esc(p[1])+' ออก">'+esc(p[1])+ICON.x+'</button>').join("")+'<button type="button" class="nxr-btn" data-unf="all">ล้างทั้งหมด</button></div>':'')
+ +'<section class="nx-card nx-still nxdm-card"><div class="nxac-wide" tabindex="0" role="region" aria-label="ตารางบันทึก">'+(show.length?'<table class="nxac-tb"><thead><tr>'+th("time","เวลา")+th("act","การกระทำ")+th("ent","ประเภท")+'<th>รายละเอียด</th><th>อ้างอิง</th>'+th("who","ผู้ใช้")+'</tr></thead><tbody>'+show.map(l=>'<tr><td>'+DAYL(l.day)+' '+l.time+'</td><td class="nw">'+tag(ACT[l.act][1],ACT[l.act][0])+'</td><td class="nw">'+(l.ent||"–")+'</td><td>'+esc(l.sum)+'</td><td class="nw">'+(l.ref?'<code>'+l.ref+'</code>':"–")+'</td><td class="nw">'+l.who+'</td></tr>').join("")+'</tbody></table>':'<div class="nxdm-empty"><b>ไม่พบบันทึกตามตัวกรอง</b>เอาตัวกรองออกทีละตัวจากแถวด้านบน</div>')+'</div>'
+ +(rows.length>LPER?'<div class="nxdm-pager"><span>'+((L.page-1)*LPER+1)+'–'+Math.min(L.page*LPER,rows.length)+' จาก '+rows.length+' รายการ (ตัวอย่าง)</span><div><button type="button" class="nxr-btn" data-lpg="-1"'+(L.page===1?" disabled":"")+'>'+ICON.left+'ก่อนหน้า</button><button type="button" class="nxr-btn" data-lpg="1"'+(L.page===pages?" disabled":"")+'>ถัดไป'+ICON.right+'</button></div></div>':'')+'</section>'
+ +'<p class="nxdm-note">กดหัวคอลัมน์เพื่อเรียง · จอแคบเลื่อนตารางไปด้านข้างได้ · เลขอ้างอิงของอุปกรณ์กดไปหน้าอุปกรณ์ได้ · หน้านี้ดูได้เฉพาะผู้ดูแลระบบ</p>'}
+
+// ───────── เซสชัน ─────────
+const SES=[["ผู้ดูแลระบบ","admin@…","อีเมล","18 นาทีที่แล้ว",[["Chrome บน Windows","เครื่องนี้ · ใช้ล่าสุดเมื่อสักครู่"],["Safari บน iPhone","ใช้ล่าสุด 3 ชั่วโมงที่แล้ว"]],true],["เจ้าหน้าที่ IT ก","it-a@…","Microsoft 365","2 วันที่แล้ว",[["Edge บน Windows","ใช้ล่าสุด 2 วันที่แล้ว"]],false],["เจ้าหน้าที่ IT ข","it-b@…","Microsoft 365","2 วันที่แล้ว",[["Chrome บน Windows","ใช้ล่าสุด 2 วันที่แล้ว"],["Chrome บน Android","ใช้ล่าสุด 5 วันที่แล้ว"],["Chrome บน Windows","ใช้ล่าสุด 9 วันที่แล้ว"]],false],["โปรแกรมเมอร์ HIS","his@…","อีเมล","6 วันที่แล้ว",[["Chrome บน Windows","ใช้ล่าสุด 6 วันที่แล้ว"]],false],["โปรแกรมเมอร์ CRM","crm@…","อีเมล","12 วันที่แล้ว",[],false],["งานกราฟิก","design@…","อีเมล","1 เดือนที่แล้ว",[],false],["ผู้ดูอย่างเดียว","viewer@…","อีเมล","ไม่เคยเข้าสู่ระบบ",[],false]].map((s,i)=>({id:i,name:s[0],mail:s[1],prov:s[2],last:s[3],dev:s[4],me:s[5]}));
+const S={q:"",idle:false};
+function sessPage(){const q=S.q.trim().toLowerCase();const live=SES.filter(s=>s.dev.length),tot=SES.reduce((n,s)=>n+s.dev.length,0);
+ const rows=SES.filter(s=>(S.idle||s.dev.length)&&(!q||(s.name+" "+s.mail).toLowerCase().includes(q)));
+ return head("เซสชันผู้ใช้","อุปกรณ์ไหนยังเข้าระบบค้างอยู่ ตัดได้ทีละอุปกรณ์หรือทั้งบัญชี")
+ +'<div class="nxdm-tools"><label class="nxr-search">'+ICON.search+'<input id="sq" type="search" value="'+esc(S.q)+'" placeholder="ค้นหาชื่อหรืออีเมล" aria-label="ค้นหาบัญชี"></label><span class="nxdm-note">'+tot+' เซสชันที่ยังใช้ได้ จาก '+live.length+' บัญชี · บัญชีทั้งหมด '+SES.length+'</span></div>'
+ +'<div class="nxac-cards">'+(rows.length?rows.map(s=>'<section class="nx-card nx-still nxac-acct'+(s.dev.length?"":" idle")+'"><div class="nxac-who"><span class="nxac-av" aria-hidden="true">'+s.name.slice(0,1)+'</span><div class="nxdm-main"><b>'+s.name+(s.me?tag("info","คุณ"):"")+'</b><small>'+s.mail+' · เข้าด้วย '+s.prov+' · เข้าสู่ระบบล่าสุด '+s.last+'</small></div></div>'
+  +(s.dev.length?s.dev.map((d,j)=>'<div class="nxac-dev"><span>'+d[0]+'<small>'+d[1]+'</small></span>'+(s.me&&j===0?'<span class="nxdm-note">เซสชันที่ใช้อยู่ตอนนี้</span>':'<button type="button" class="nxr-btn" data-kick1="'+s.id+':'+j+'">ตัดอุปกรณ์นี้</button>')+'</div>').join("")+(s.me||s.dev.length<2?'':'<div class="nxdm-acts" style="justify-content:flex-start"><button type="button" class="nxr-btn dng" data-kick="'+s.id+'">'+ICON.out+'ตัดทั้ง '+s.dev.length+' เซสชัน</button></div>')
+   :'<p class="nxdm-note">ไม่มีเซสชันค้างอยู่</p>')+'</section>').join(""):'<section class="nx-card nx-still nxdm-card" style="grid-column:1/-1"><div class="nxdm-empty"><b>ไม่พบบัญชี</b>ลองคำอื่น</div></section>')+'</div>'
+ +'<div class="nxdm-acts" style="justify-content:flex-start"><button type="button" class="nxdm-scope" id="sidle" aria-pressed="'+S.idle+'">'+(S.idle?ICON.check:"")+'แสดงบัญชีที่ไม่มีเซสชันด้วย ('+(SES.length-live.length)+')</button></div>'
+ +'<p class="nxdm-note">ตัดเซสชัน = อุปกรณ์นั้นหลุดจากระบบและต้องเข้าสู่ระบบใหม่ · ไม่ได้ปิดบัญชี (ปิดบัญชีทำที่ ตั้งค่า › ผู้ใช้งาน) · ทุกครั้งที่ตัดถูกบันทึกในบันทึกการใช้งาน</p>'}
+
+// ───────── สิทธิ์การใช้งาน ─────────
+const CAPS=[["ทรัพย์สินและสต็อก",[["asset:view","อุปกรณ์ (ทะเบียน/เบิก-คืน/สถานะ/รูป-เอกสาร/ยืม-คืน/ตรวจนับ) — ดู"],["asset:create","อุปกรณ์ (ทะเบียน/เบิก-คืน/สถานะ/รูป-เอกสาร/ยืม-คืน/ตรวจนับ) — เพิ่ม"],["asset:update","อุปกรณ์ (ทะเบียน/เบิก-คืน/สถานะ/รูป-เอกสาร/ยืม-คืน/ตรวจนับ) — แก้ไข"],["stock:view","คลังวัสดุสิ้นเปลือง — ดู"],["stock:create","คลังวัสดุสิ้นเปลือง — เพิ่ม"],["stock:update","คลังวัสดุสิ้นเปลือง — แก้ไข"],["stock:delete","คลังวัสดุสิ้นเปลือง — ลบ"],["asset:delete","ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)"]]],["ซ่อมและบำรุงรักษา",[["repair:view","ใบซ่อม/เคลม/คำร้องแจ้งซ่อม/ช่างเข้าซ่อมบำรุง — ดู"],["repair:create","ใบซ่อม/เคลม/คำร้องแจ้งซ่อม/ช่างเข้าซ่อมบำรุง — เพิ่ม"],["repair:update","ใบซ่อม/เคลม/คำร้องแจ้งซ่อม/ช่างเข้าซ่อมบำรุง — แก้ไข"],["repair:delete","ใบซ่อม/เคลม/คำร้องแจ้งซ่อม/ช่างเข้าซ่อมบำรุง — ลบ"],["pm:view","แผน PM — ดู"],["pm:create","แผน PM — เพิ่ม"],["pm:update","แผน PM — แก้ไข"],["pm:delete","แผน PM — ลบ"],["repair:approve","อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน"]]],["จัดซื้อ งบประมาณ และสัญญา",[["procurement:view","คำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์) — ดู"],["procurement:create","คำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์) — เพิ่ม"],["procurement:update","คำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์) — แก้ไข"],["procurement:delete","คำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์) — ลบ"],["budget:view","งบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ) — ดู"],["budget:create","งบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ) — เพิ่ม"],["budget:update","งบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ) — แก้ไข"],["budget:delete","งบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ) — ลบ"],["contract:view","สัญญาบริการ/MA — ดู"],["contract:create","สัญญาบริการ/MA — เพิ่ม"],["contract:update","สัญญาบริการ/MA — แก้ไข"],["contract:delete","สัญญาบริการ/MA — ลบ"],["pricecompare:view","เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์) — ดู"],["pricecompare:create","เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์) — เพิ่ม"],["pricecompare:update","เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์) — แก้ไข"],["pricecompare:delete","เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์) — ลบ"],["budget:approve","อนุมัติเอกสารงบประมาณ"]]],["ซอฟต์แวร์ เครือข่าย และ Agent",[["software:view","ซอฟต์แวร์/License key — ดู"],["software:create","ซอฟต์แวร์/License key — เพิ่ม"],["software:update","ซอฟต์แวร์/License key — แก้ไข"],["software:delete","ซอฟต์แวร์/License key — ลบ"],["network:view","แปลน/สาขา/เครือข่าย/แร็ค/ทะเบียนโทรศัพท์-SIM — ดู"],["network:create","แปลน/สาขา/เครือข่าย/แร็ค/ทะเบียนโทรศัพท์-SIM — เพิ่ม"],["network:update","แปลน/สาขา/เครือข่าย/แร็ค/ทะเบียนโทรศัพท์-SIM — แก้ไข"],["network:delete","แปลน/สาขา/เครือข่าย/แร็ค/ทะเบียนโทรศัพท์-SIM — ลบ"],["agent:view","Agent Computers (blacklist/EDR/ผูกเครื่อง) — ดู"],["agent:create","Agent Computers (blacklist/EDR/ผูกเครื่อง) — เพิ่ม"],["agent:update","Agent Computers (blacklist/EDR/ผูกเครื่อง) — แก้ไข"],["agent:delete","Agent Computers (blacklist/EDR/ผูกเครื่อง) — ลบ"]]],["ข้อมูลอ่อนไหว",[["secret:reveal","เปิดดูรหัสลับ (Windows key/AnyDesk/รหัสอุปกรณ์)"],["import:run","นำเข้าข้อมูลจาก Excel"]]],["ข้อมูลหลัก ผู้ใช้ และระบบ",[["masterdata:view","พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ — ดู"],["masterdata:create","พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ — เพิ่ม"],["masterdata:update","พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ — แก้ไข"],["masterdata:delete","พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ — ลบ"],["masterdata:manage","รวมพนักงาน/แผนกซ้ำ"],["users:manage","จัดการผู้ใช้และสิทธิ์"],["backup:manage","สำรอง/กู้คืนฐานข้อมูล"],["sessions:manage","จัดการเซสชันผู้ใช้"]]],["คลังความรู้และแจ้งเตือน",[["kb:view","คลังความรู้ (KEDB) — ดู"],["kb:create","คลังความรู้ (KEDB) — เพิ่ม"],["kb:update","คลังความรู้ (KEDB) — แก้ไข"],["kb:delete","คลังความรู้ (KEDB) — ลบ"],["performance:view","IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์) — ดู"],["performance:create","IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์) — เพิ่ม"],["performance:update","IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์) — แก้ไข"],["performance:delete","IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์) — ลบ"],["kpi:view","KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin) — ดู"],["kpi:create","KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin) — เพิ่ม"],["kpi:update","KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin) — แก้ไข"],["kpi:delete","KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin) — ลบ"],["design:view","งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา) — ดู"],["design:create","งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา) — เพิ่ม"],["design:update","งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา) — แก้ไข"],["design:delete","งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา) — ลบ"],["idea:view","ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ) — ดู"],["idea:create","ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ) — เพิ่ม"],["idea:update","ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ) — แก้ไข"],["idea:delete","ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ) — ลบ"],["rca:view","RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน) — ดู"],["rca:create","RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน) — เพิ่ม"],["rca:update","RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน) — แก้ไข"],["rca:delete","RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน) — ลบ"],["alert:ack","รับทราบ/พักการแจ้งเตือน"],["kpi:admin","ตั้งค่านิยาม/เป้าหมาย KPI · ล็อก-ปลดล็อกรอบรายงาน · วันหยุดองค์กร"]]],["สิทธิ์ใช้งานระบบ (Access Request)",[["access:view","คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ) — ดู"],["access:create","คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ) — เพิ่ม"],["access:update","คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ) — แก้ไข"],["access:delete","คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ) — ลบ"],["access:approve:it","ลงนามอนุมัติสิทธิ์ในนามแผนกเทคโนโลยีสารสนเทศ"],["access:approve:hr","ลงนามอนุมัติสิทธิ์ในนามแผนกทรัพยากรบุคคลและธุรการ"],["access:provision","เปิด/ปิดสิทธิ์จริง (M365 · ZKTeco · NAS) และแจ้งผล"],["access:password:reveal","เปิดดูเลขบัตรประชาชนเต็มในคำขอสิทธิ์ใช้งานระบบ"],["access:template","ตั้งค่าสายอนุมัติ/ระบบที่ขอได้/เช็คลิสต์งาน IT ของคำขอสิทธิ์"],["access:audit","ดูคำขอสิทธิ์ใช้งานระบบทั้งหมด + เปิด PDF ทุกคน (สำหรับตรวจสอบ/audit)"]]]];
+const ROLES=[{id:1,name:"ผู้ดูแลระบบ",users:2,admin:true,sys:true,n:[8,9,17,12,2,8,26,10]},{id:2,name:"เจ้าหน้าที่ IT",users:3,sys:true,n:[7,8,16,12,2,4,22,5]},{id:3,name:"ผู้ดูอย่างเดียว",users:1,sys:true,n:[2,2,2,2,0,1,2,1]}];
+const STD=["view","create","update","delete"],STDTH={view:"ดู",create:"เพิ่ม",update:"แก้",delete:"ลบ"};
+const GROUPS=CAPS.map(([label,list])=>{const mods=new Map(),one=[];for(const [key,lab] of list){const [m,a]=key.split(":");if(STD.includes(a)&&lab.includes(" — ")){if(!mods.has(m))mods.set(m,{name:lab.split(" — ")[0],acts:{}});mods.get(m).acts[a]=key}else one.push([key,lab])}return {label,keys:list.map(x=>x[0]),mods:[...mods.values()],one}});
+const P={q:"",sets:{},saved:{}};
+ROLES.forEach(r=>{const s=new Set();GROUPS.forEach((g,gi)=>{const order=r.id===3?g.keys.filter(k=>k.endsWith(":view")).concat(g.keys.filter(k=>!k.endsWith(":view"))):g.keys.filter(k=>!k.endsWith(":delete")).concat(g.keys.filter(k=>k.endsWith(":delete")));order.slice(0,r.n[gi]).forEach(k=>s.add(k))});P.sets[r.id]=s;P.saved[r.id]=new Set(s)});
+const diffN=id=>{const a=P.sets[id],b=P.saved[id];return [...a].filter(k=>!b.has(k)).length+[...b].filter(k=>!a.has(k)).length};
+function permPage(){const q=P.q.trim().toLowerCase();const dirty=ROLES.filter(r=>!r.admin&&diffN(r.id)>0),total=dirty.reduce((n,r)=>n+diffN(r.id),0);
+ const cell=(r,key,label,first,span)=>'<td'+(first?' class="b"':'')+(span?' colspan="4"':'')+'>'+(!key?'<span class="nxac-box na" aria-hidden="true">–</span>':r.admin?'<span class="nxac-box lock" title="ได้ทุกสิทธิ์เสมอ">'+ICON.check+'</span>':'<label class="nxac-box"><input type="checkbox" data-cap="'+r.id+'|'+key+'"'+(P.sets[r.id].has(key)?" checked":"")+' aria-label="'+esc(r.name+": "+label)+'"></label>')+'</td>';
+ const body=GROUPS.map(g=>{const mods=g.mods.filter(m=>!q||m.name.toLowerCase().includes(q)),one=g.one.filter(o=>!q||o[1].toLowerCase().includes(q)||o[0].includes(q));if(!mods.length&&!one.length)return "";
+  return '<tr class="g"><td colspan="'+(1+ROLES.length*4)+'">'+g.label+' · '+ROLES.map(r=>r.name+" "+g.keys.filter(k=>P.sets[r.id].has(k)).length+"/"+g.keys.length).join(" · ")+'</td></tr>'
+  +mods.map(m=>'<tr><td>'+esc(m.name)+'</td>'+ROLES.map(r=>STD.map((a,i)=>cell(r,m.acts[a],m.name+" — "+STDTH[a],i===0)).join("")).join("")+'</tr>').join("")
+  +one.map(o=>'<tr><td>'+esc(o[1])+'<small><code>'+o[0]+'</code></small></td>'+ROLES.map(r=>cell(r,o[0],o[1],true,true)).join("")+'</tr>').join("")}).join("");
+ return head("สิทธิ์การใช้งาน","ทุกบทบาทในตารางเดียว · "+ROLES.length+" บทบาท · สิทธิ์ทั้งหมด "+GROUPS.reduce((n,g)=>n+g.keys.length,0)+" รายการ",'<button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างสร้างบทบาท (ชื่อ คำอธิบาย คัดลอกสิทธิ์จากบทบาทอื่น)">'+ICON.plus+'สร้างบทบาทใหม่</button>')
+ +'<div class="nxdm-tools"><label class="nxr-search">'+ICON.search+'<input id="pq" type="search" value="'+esc(P.q)+'" placeholder="ค้นหาโมดูลหรือสิทธิ์" aria-label="ค้นหาสิทธิ์"></label><span class="nxdm-note">ติ๊กแล้วยังไม่มีผลจนกว่าจะกดบันทึก · ผู้ดูแลระบบได้ทุกสิทธิ์เสมอ</span></div>'
+ +'<div class="nxac-jump">'+ROLES.map(r=>'<span class="nxac-pill" style="cursor:default">'+r.name+' · '+r.users+' คน'+(diffN(r.id)?' <span style="color:var(--nx-warn)">แก้ '+diffN(r.id)+'</span>':'')+'<button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างแก้ชื่อและคำอธิบายของบทบาท" aria-label="แก้ชื่อบทบาท '+r.name+'" style="min-height:36px;padding:0 10px;border:0">'+ICON.pen+'</button></span>').join("")+'</div>'
+ +'<section class="nx-card nx-still nxdm-card"><div class="nxac-wide" tabindex="0" role="region" aria-label="ตารางสิทธิ์ของทุกบทบาท">'+(body?'<table class="nxac-all"><thead><tr><th rowspan="2">โมดูล</th>'+ROLES.map(r=>'<th class="r" colspan="4">'+r.name+'<small>'+r.users+' คน</small></th>').join("")+'</tr><tr>'+ROLES.map(()=>STD.map((a,i)=>'<th'+(i===0?' style="border-left:1px solid var(--nx-line)"':'')+'>'+STDTH[a]+'</th>').join("")).join("")+'</tr></thead><tbody>'+body+'</tbody></table>':'<div class="nxdm-empty"><b>ไม่พบสิทธิ์ที่ตรงกับ “'+esc(P.q)+'”</b>ลองคำอื่น</div>')+'</div></section>'
+ +'<p class="nxdm-note">จอแคบเลื่อนตารางไปด้านข้างได้ · บทบาทตั้งต้น 3 บทบาทลบไม่ได้ บทบาทที่สร้างเองลบได้เมื่อไม่มีผู้ใช้ผูกอยู่</p>'
+ +(dirty.length?'<div class="nxdm-foot"><p role="status">แก้ '+total+' สิทธิ์ ใน '+dirty.length+' บทบาท ('+dirty.map(r=>r.name).join(", ")+') ยังไม่ได้บันทึก</p><div><button type="button" class="nxr-btn" id="pundo">'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" id="psave">'+ICON.check+'บันทึกสิทธิ์</button></div></div>':'')}
+
+// ───────── สายอนุมัติสิทธิ์ ─────────
+const KIND=[["grant","ขอสิทธิ์","FM-IT-01"],["modify","แก้ไขสิทธิ์","FM-IT-09"],["revoke","ยกเลิกสิทธิ์","FM-IT-10"]];
+const AK={department_head:"หัวหน้าแผนกของผู้ขอ",capability:"ใครก็ได้ที่มีสิทธิ์",app_user:"เจาะจงผู้ใช้งาน",employee:"เจาะจงพนักงาน (ไม่มีบัญชี)"};
+const mkS=(label,kind,who,mode,link,on,pn)=>({label,kind,who,mode,link,on,pn:pn||"",pt:pn?"กรรมการผู้จัดการ":""});
+const four=()=>[mkS("แผนกเทคโนโลยีสารสนเทศ ผู้ตรวจสอบ","capability","ลงนามในนามแผนก IT","approve",false,true),mkS("ผู้บังคับบัญชา / ผู้ตรวจสอบ","department_head","","approve",true,true),mkS("แผนกทรัพยากรบุคคลและธุรการ ผู้ตรวจสอบ","capability","ลงนามในนามแผนกบุคคล","approve",false,true),mkS("กรรมการผู้จัดการ ผู้อนุมัติ","app_user","","approve",true,true,"(ชื่อที่พิมพ์บนฟอร์ม)")];
+const F={sel:null,hq:"",hf:"",steps:{grant:four(),modify:four(),revoke:[mkS("หัวหน้างาน","department_head","","sign",true,true),mkS("ฝ่ายบุคคลฯ","capability","ลงนามในนามแผนกบุคคล","sign",false,true),mkS("แผนกเทคโนโลยีสารสนเทศ","capability","ลงนามในนามแผนก IT","sign",false,true)]},dirty:{}};
+const SYS=[["cloud_storage","Cloud Server file storage",[1,1,0],1,[]],["nas","Network Attached Storage (NAS)",[1,1,1],1,[]],["m365","อีเมล Microsoft 365",[1,1,1],1,["Basic","Standard"]],["zkteco","ลายนิ้วมือเครื่องสแกน ZKTeco",[1,1,1],1,[]],["HIS","HIS",[1,1,1],1,[]],["CRM","CRM",[1,1,1],1,[]],["other","อื่นๆ",[1,1,1],1,[]]].map(s=>({code:s[0],name:s[1],k:s[2],on:!!s[3],v:s[4]}));
+const TASKS={grant:[["สร้างอีเมล Microsoft 365","employee.email"],["ตั้งค่าแพ็กเกจ Microsoft 365","employee.m365Plan"],["ลงลายนิ้วมือเครื่องสแกน ZKTeco",""],["เปิดสิทธิ์ Synology NAS",""]],modify:[],revoke:[["ปิด/โอนอีเมล Microsoft 365",""],["ลบลายนิ้วมือเครื่องสแกน ZKTeco",""],["ปิดสิทธิ์ Synology NAS",""]]};
+const DEPTS=Array.from({length:24},(_,i)=>({name:["เทคโนโลยีสารสนเทศ","ทรัพยากรบุคคลและธุรการ","บัญชี","จัดซื้อ","เภสัชกรรม","พยาบาล","การตลาด","คลังสินค้า"][i]||"แผนก (ตัวอย่าง) "+(i+1),head:i<2?"หัวหน้า (ตัวอย่าง) "+(i+1):""}));
+const noHead=()=>DEPTS.filter(d=>!d.head).length;
+const nodeState=s=>!s.on?["off","ปิดอยู่"]:(s.kind==="app_user"||s.kind==="employee")&&!s.who?["bad","ยังไม่ได้เลือกคน คำขอจะค้าง"]:s.kind==="department_head"&&noHead()?["warn",noHead()+" แผนกยังไม่มีหัวหน้า"]:["",s.kind==="department_head"?"หัวหน้าแผนกของผู้ขอ":s.kind==="capability"?"ผู้มีสิทธิ์ "+s.who:s.who];
+function editor(){if(!F.sel)return "";const [k,i]=F.sel,s=F.steps[k][i],l=F.steps[k],kn=KIND.find(x=>x[0]===k);
+ return '<section class="nx-card nx-still nxac-stpc" id="sted"><h3><span>'+kn[1]+' · ขั้น '+(i+1)+' จาก '+l.length+'</span><span class="nxdm-acts"><button type="button" class="nxr-btn" data-smv="-1" aria-label="เลื่อนขั้นนี้ไปก่อนหน้า"'+(i===0?" disabled":"")+'>'+ICON.left+'เลื่อนไปก่อนหน้า</button><button type="button" class="nxr-btn" data-smv="1" aria-label="เลื่อนขั้นนี้ไปถัดไป"'+(i===l.length-1?" disabled":"")+'>เลื่อนไปถัดไป'+ICON.right+'</button><button type="button" class="nxr-btn" id="sclose">พับ</button></span></h3>'
+ +'<div class="nxac-edit" style="border-top:0;padding-top:0"><label class="nxdm-fld w2">ชื่อขั้น<input class="nxdm-in" data-sf="label" value="'+esc(s.label)+'" placeholder="เช่น ผู้บังคับบัญชา"></label>'
+ +'<label class="nxdm-fld">ใครอนุมัติ<select class="nxdm-in" data-sf="kind" style="width:100%">'+Object.entries(AK).map(([a,v])=>'<option value="'+a+'"'+(s.kind===a?" selected":"")+'>'+v+'</option>').join("")+'</select></label>'
+ +(s.kind==="department_head"?'<div class="nxdm-fld"><span>&nbsp;</span><p class="nxdm-note" style="min-height:44px;display:flex;align-items:center">ระบบหาหัวหน้าจากแผนกของผู้ขอเอง</p></div>':'<label class="nxdm-fld">'+(s.kind==="capability"?"สิทธิ์":s.kind==="app_user"?"ผู้ใช้งาน":"พนักงาน")+'<select class="nxdm-in" data-sf="who" style="width:100%"><option value="">— เลือก —</option>'+(s.kind==="capability"?["ลงนามในนามแผนก IT","ลงนามในนามแผนกบุคคล","อนุมัติคำขอสิทธิ์ขั้นสุดท้าย"]:["ผู้ดูแลระบบ","กรรมการผู้จัดการ (ตัวอย่าง)","เจ้าหน้าที่ IT ก"]).map(o=>'<option'+(s.who===o?" selected":"")+'>'+o+'</option>').join("")+'</select></label>')
+ +'<label class="nxdm-fld">ชื่อที่พิมพ์บนฟอร์ม (ไม่บังคับ)<input class="nxdm-in" data-sf="pn" value="'+esc(s.pn)+'"></label><label class="nxdm-fld">ตำแหน่งที่พิมพ์บนฟอร์ม (ไม่บังคับ)<input class="nxdm-in" data-sf="pt" value="'+esc(s.pt)+'"></label>'
+ +'<div class="nxdm-fld w2"><span>ขั้นนี้ทำอะไร</span><div class="nxac-opts"><div class="nx-seg nxac-seg" role="group" aria-label="โหมดของขั้น"><button type="button" data-smode="approve" aria-pressed="'+(s.mode==="approve")+'">อนุมัติ / ไม่อนุมัติ</button><button type="button" data-smode="sign" aria-pressed="'+(s.mode==="sign")+'">ลงนามรับทราบเท่านั้น</button></div><button type="button" class="nxdm-scope" data-stog="link" aria-pressed="'+s.link+'">'+(s.link?ICON.check:"")+'ออกลิงก์อนุมัติได้</button><button type="button" class="nxdm-scope" data-stog="on" aria-pressed="'+s.on+'">'+(s.on?ICON.check:"")+'เปิดใช้งาน</button><button type="button" class="nxr-btn dng" id="sdel">'+ICON.trash+'ลบขั้นนี้</button></div></div></div></section>'}
+function flowPage(){const q=F.hq.trim().toLowerCase(),un=noHead();const drows=DEPTS.filter(d=>(F.hf==="un"?!d.head:F.hf==="set"?!!d.head:true)&&(!q||d.name.toLowerCase().includes(q)));const dirtyK=KIND.filter(k=>F.dirty[k[0]]);
+ return head("สายอนุมัติสิทธิ์ใช้งานระบบ","ทั้งสามฟอร์มในหน้าเดียว · คำขอเดินผ่านใคร ขอระบบอะไรได้ และ IT ต้องทำอะไรหลังอนุมัติ")
+ +'<div class="nxac-jump" role="navigation" aria-label="ไปยังส่วน">'+[["s1","สายอนุมัติ"],["s2","ระบบที่ขอได้ · "+SYS.length],["s3","เช็กลิสต์งาน IT · 7"],["s4","หัวหน้าแผนก · "+(DEPTS.length-un)+"/"+DEPTS.length],["s5","ผูกบัญชี LINE"],["s6","แบบฟอร์ม PDF"]].map(j=>'<button type="button" class="nxr-btn" data-jump="'+j[0]+'">'+j[1]+'</button>').join("")+'</div>'
+ +'<div class="nxdm-sec" id="s1"><h2><span>สายอนุมัติ · กดขั้นเพื่อแก้ไข · ขั้นที่ขอบสีคือจุดที่คำขอจะค้าง</span></h2><section class="nx-card nx-still nxdm-card">'
+ +KIND.map(k=>{const l=F.steps[k[0]];return '<div class="nxac-lane"><b>'+k[1]+(F.dirty[k[0]]?' <span style="color:var(--nx-warn)">•</span>':'')+'<small>'+k[2]+' · '+l.filter(s=>s.on).length+' ขั้น</small></b><div class="nxac-chain">'+l.map((s,i)=>{const st=nodeState(s);return (i?ICON.right:"")+'<button type="button" class="nxac-node '+st[0]+'" data-node="'+k[0]+':'+i+'" aria-pressed="'+(F.sel&&F.sel[0]===k[0]&&F.sel[1]===i)+'"><b>'+(i+1)+'. '+esc(s.label||"(ยังไม่ตั้งชื่อ)")+'</b><small>'+esc(st[1])+' · '+(s.mode==="approve"?"อนุมัติ":"ลงนาม")+(s.link?" · ออกลิงก์ได้":"")+'</small></button>'}).join("")+'<button type="button" class="nxr-btn" data-sadd="'+k[0]+'" aria-label="เพิ่มขั้นใน '+k[1]+'">'+ICON.plus+'เพิ่มขั้น</button></div></div>'}).join("")+'</section>'+editor()+'</div>'
+ +'<div class="nxdm-sec" id="s2"><h2><span>ระบบที่ขอได้ · ติ๊กว่าระบบไหนขึ้นในฟอร์มไหน</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxac-wide" tabindex="0" role="region" aria-label="ตารางระบบที่ขอได้"><table class="nxac-sm"><thead><tr><th>ระบบ</th>'+KIND.map(k=>'<th>'+k[1]+'</th>').join("")+'<th>เปิดใช้งาน</th><th></th></tr></thead><tbody>'
+ +SYS.map((s,i)=>'<tr><td>'+esc(s.name)+'<small><code>'+s.code+'</code>'+(s.v.length?' · ตัวเลือกย่อย: '+s.v.join(", "):'')+'</small></td>'+KIND.map((k,j)=>'<td><label class="nxac-box"><input type="checkbox" data-sysk="'+i+':'+j+'"'+(s.k[j]?" checked":"")+' aria-label="'+esc(s.name)+' ในฟอร์ม'+k[1]+'"></label></td>').join("")+'<td><label class="nxac-box"><input type="checkbox" data-syson="'+i+'"'+(s.on?" checked":"")+' aria-label="เปิดใช้งาน '+esc(s.name)+'"></label></td><td><span class="nxdm-acts"><button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างแก้ชื่อระบบและตัวเลือกย่อย" aria-label="แก้ไข '+esc(s.name)+'">'+ICON.pen+'</button><button type="button" class="nxr-btn dng" data-toast="ลบระบบ (ลบไม่ได้ถ้ามีคำขออ้างถึง)" aria-label="ลบ '+esc(s.name)+'">'+ICON.trash+'</button></span></td></tr>').join("")+'</tbody></table></div>'
+ +'<div class="nxdm-issue" style="border-top:1px solid var(--nx-line)"><label class="nxdm-fld">รหัส<input class="nxdm-in" placeholder="เช่น erp"></label><label class="nxdm-fld">ชื่อระบบ<input class="nxdm-in" placeholder="เช่น ระบบบัญชี ERP"></label><button type="button" class="nxr-btn" data-toast="เพิ่มระบบ">'+ICON.plus+'เพิ่มระบบ</button></div></section></div>'
+ +'<div class="nxdm-sec" id="s3"><h2><span>เช็กลิสต์งาน IT หลังอนุมัติครบ</span></h2><div class="nxac-cols">'+KIND.map(k=>'<section class="nx-card nx-still nxdm-card"><p class="nxac-day" style="border:0"><span>'+k[1]+' · '+TASKS[k[0]].length+' งาน</span></p>'+(TASKS[k[0]].length?TASKS[k[0]].map(t=>'<div class="nxdm-row" style="grid-template-columns:minmax(0,1fr)"><div class="nxdm-main"><b>'+t[0]+'</b>'+(t[1]?'<small>'+tag("warn","ทำแล้วเขียนกลับ "+t[1])+'</small>':'')+'</div><div class="nxdm-acts" style="justify-content:flex-start"><button type="button" class="nxdm-scope" aria-pressed="true" data-toast="ปิด/เปิดงานนี้">'+ICON.check+'เปิดใช้</button><button type="button" class="nxr-btn" data-toast="แก้ชื่องาน" aria-label="แก้ชื่อ '+t[0]+'">'+ICON.pen+'</button><button type="button" class="nxr-btn dng" data-toast="ลบงาน" aria-label="ลบ '+t[0]+'">'+ICON.trash+'</button></div></div>').join(""):'<div class="nxdm-empty" style="padding:18px 0"><b>ยังไม่มีงาน</b>IT จะไม่มีรายการให้ติ๊ก</div>')+'<div class="nxdm-acts" style="justify-content:flex-start;padding:12px 0 16px;border-top:1px solid var(--nx-line)"><button type="button" class="nxr-btn" data-toast="เพิ่มงานในเช็กลิสต์ของ '+k[1]+'">'+ICON.plus+'เพิ่มงาน</button></div></section>').join("")+'</div></div>'
+ +'<div class="nxdm-sec" id="s4"><h2><span>หัวหน้าแผนก</span></h2><div class="nxdm-sum" role="group" aria-label="กรองแผนก">'+[["","ทุกแผนก",DEPTS.length],["un","ยังไม่มีหัวหน้า",un],["set","ตั้งแล้ว",DEPTS.length-un]].map(c=>'<button type="button" class="nxdm-chip" data-hf="'+c[0]+'" aria-pressed="'+(F.hf===c[0])+'"><b'+(c[0]==="un"&&un?' style="color:var(--nx-warn)"':'')+'>'+c[2]+'</b>'+c[1]+'</button>').join("")+'</div>'
+ +'<div class="nxdm-tools"><label class="nxr-search">'+ICON.search+'<input id="hq" type="search" value="'+esc(F.hq)+'" placeholder="ค้นหาแผนก" aria-label="ค้นหาแผนก"></label></div>'
+ +'<section class="nx-card nx-still nxdm-card">'+(drows.length?drows.slice(0,8).map(d=>'<div class="nxdm-row"><div class="nxdm-main"><b>'+esc(d.name)+(d.head?"":tag("warn","ยังไม่มีหัวหน้า"))+'</b></div><div class="nxdm-acts"><select class="nxdm-in" aria-label="หัวหน้าแผนก '+esc(d.name)+'" data-head="'+DEPTS.indexOf(d)+'"><option value="">— ยังไม่ตั้ง —</option>'+["หัวหน้า (ตัวอย่าง) 1","หัวหน้า (ตัวอย่าง) 2","พนักงาน (ตัวอย่าง) 3"].map(o=>'<option'+(d.head===o?" selected":"")+'>'+o+'</option>').join("")+'</select></div></div>').join("")+(drows.length>8?'<div class="nxdm-pager"><span>แสดง 8 จาก '+drows.length+' แผนก</span><div><button type="button" class="nxr-btn" data-toast="แสดงแผนกที่เหลือ">แสดงทั้งหมด</button></div></div>':''):'<div class="nxdm-empty"><b>ไม่พบแผนก</b>ลองคำอื่น</div>')+'</section></div>'
+ +'<div class="nxdm-sec" id="s5"><h2><span>ผูกบัญชี LINE ของผู้อนุมัติ</span></h2><section class="nx-card nx-still nxdm-card">'+[["หัวหน้า (ตัวอย่าง) 1","หัวหน้าแผนก",true],["หัวหน้า (ตัวอย่าง) 2","หัวหน้าแผนก",false]].map(p=>'<div class="nxdm-row"><div class="nxdm-main"><b>'+p[0]+(p[2]?tag("ok","ผูกบัญชี LINE แล้ว"):tag("","ยังไม่ผูก"))+'</b><small>'+p[1]+'</small></div><div class="nxdm-acts">'+(p[2]?'<button type="button" class="nxr-btn dng" data-toast="เลิกผูกบัญชี LINE">เลิกผูก</button>':'<button type="button" class="nxr-btn" data-toast="สร้างรหัส 6 หลัก (หมดอายุใน 10 นาที) ส่งให้เจ้าตัวพิมพ์คุยกับบอท LINE">'+ICON.link+'สร้างรหัสผูกบัญชี</button>')+'</div></div>').join("")+'<p class="nxdm-note" style="padding:12px 0 14px;border-top:1px solid var(--nx-line)">คนที่ผูกแล้วได้การ์ดอนุมัติทาง LINE ทันทีที่ถึงคิว · ผู้อนุมัติที่เจาะจงตัวบุคคลจะขึ้นที่นี่เมื่อเลือกคนในสายอนุมัติแล้ว</p></section></div>'
+ +'<div class="nxdm-sec" id="s6"><h2><span>แบบฟอร์ม PDF</span></h2><section class="nx-card nx-still nxdm-card"><div class="nxac-pdf"><b style="font-weight:500;color:var(--nx-text);font-size:15.5px">ตัวจัดตำแหน่งช่องบนแบบฟอร์ม PDF คงหน้าตาเดิมในรอบนี้</b><span>จะย้ายเข้าธีมพร้อมตัวแก้ไขลากวางของหน้า KPI ทีหลัง · ฟังก์ชันอัปโหลดแม่แบบและวางช่องยังใช้ได้ครบ</span></div></section></div>'
+ +(dirtyK.length?'<div class="nxdm-foot"><p role="status">แก้สายอนุมัติของ '+dirtyK.map(k=>k[1]).join(", ")+' ยังไม่ได้บันทึก</p><div><button type="button" class="nxr-btn" id="sundo">'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" id="ssave">'+ICON.check+'บันทึกสายอนุมัติ</button></div></div>':'')}
+
+function render(keep){const y=window.scrollY;$("page").innerHTML=({logs:logsPage,sess:sessPage,perm:permPage,flow:flowPage})[cur]();
+ $("pg").innerHTML=PAGES.map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>').join("");window.scrollTo(0,y);
+ if(keep){const el=document.querySelector(keep);if(el){el.focus({preventScroll:true});if(el.tagName==="INPUT"&&(el.type==="search"||el.type==="text")){const n=el.value.length;try{el.setSelectionRange(n,n)}catch{}}}}}
+$("pg").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){cur=b.dataset.pg;render();window.scrollTo(0,0)}});
+const selStep=()=>F.steps[F.sel[0]][F.sel[1]];
+$("page").addEventListener("input",e=>{const t=e.target;
+ if(t.id==="lq"){L.q=t.value;L.page=1;render("#lq")}else if(t.id==="sq"){S.q=t.value;render("#sq")}else if(t.id==="pq"){P.q=t.value;render("#pq")}else if(t.id==="hq"){F.hq=t.value;render("#hq")}
+ else if(t.dataset.sf&&t.tagName==="INPUT"&&F.sel){selStep()[t.dataset.sf]=t.value;F.dirty[F.sel[0]]=true}});
+$("page").addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(t.id==="lact"){L.act=t.value;L.page=1;render("#lact")}else if(t.id==="lent"){L.ent=t.value;L.page=1;render("#lent")}else if(t.id==="lwho"){L.who=t.value;L.page=1;render("#lwho")}else if(t.id==="lmon"){L.months=+t.value;render("#lmon")}
+ else if(d.cap){const [rid,key]=d.cap.split("|"),s=P.sets[rid];t.checked?s.add(key):s.delete(key);render('[data-cap="'+d.cap+'"]')}
+ else if(d.sf&&F.sel){const s=selStep();if(t.tagName==="SELECT"){s[d.sf]=t.value;if(d.sf==="kind")s.who=""}F.dirty[F.sel[0]]=true;render('[data-sf="'+d.sf+'"]')}
+ else if(d.sysk){const [i,j]=d.sysk.split(":").map(Number);SYS[i].k[j]=t.checked?1:0;toast("บันทึกแล้ว")}
+ else if(d.syson){SYS[+d.syson].on=t.checked;toast("บันทึกแล้ว")}
+ else if(d.head){DEPTS[+d.head].head=t.value;toast(t.value?"ตั้งหัวหน้าแผนกแล้ว":"ยกเลิกหัวหน้าแผนกแล้ว");render()}});
+$("page").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.toast){toast(d.toast+" (ตัวอย่าง)");return}
+ if(d.sort){if(L.sort===d.sort)L.dir=-L.dir;else{L.sort=d.sort;L.dir=d.sort==="time"?-1:1}render('[data-sort="'+d.sort+'"]')}
+ else if(d.day){L.day=L.day===+d.day?null:+d.day;L.page=1;render('[data-day="'+d.day+'"]')}
+ else if(d.unf){if(d.unf==="all"){L.act=L.ent=L.who=L.q="";L.day=null}else if(d.unf==="day")L.day=null;else L[d.unf]="";L.page=1;render()}
+ else if(d.lpg){L.page+=+d.lpg;render()}
+ else if(b.id==="sidle"){S.idle=!S.idle;render("#sidle")}
+ else if(d.kick1){const [id,j]=d.kick1.split(":").map(Number),s=SES[id];ask("ตัด "+s.dev[j][0]+" ของ "+s.name+"?","อุปกรณ์นี้จะหลุดจากระบบและต้องเข้าสู่ระบบใหม่ อุปกรณ์อื่นของบัญชีนี้ยังใช้ได้","ตัดอุปกรณ์นี้",true,()=>{s.dev.splice(j,1);toast("ตัดเซสชันแล้ว");render()})}
+ else if(d.kick){const s=SES[+d.kick];ask("ตัดทั้ง "+s.dev.length+" เซสชันของ "+s.name+"?","บัญชีนี้จะหลุดจากทุกอุปกรณ์และต้องเข้าสู่ระบบใหม่ งานที่กรอกค้างและยังไม่ได้บันทึกจะหาย","ตัดทั้ง "+s.dev.length+" เซสชัน",true,()=>{s.dev=[];toast("ตัดเซสชันทั้งหมดแล้ว");render()})}
+ else if(b.id==="pundo"){ROLES.forEach(r=>P.sets[r.id]=new Set(P.saved[r.id]));render()}
+ else if(b.id==="psave"){ROLES.forEach(r=>P.saved[r.id]=new Set(P.sets[r.id]));toast("บันทึกสิทธิ์แล้ว");render()}
+ else if(d.jump){document.getElementById(d.jump).scrollIntoView({block:"start"})}
+ else if(d.node){const [k,i]=d.node.split(":");F.sel=F.sel&&F.sel[0]===k&&F.sel[1]===+i?null:[k,+i];render('[data-node="'+d.node+'"]')}
+ else if(d.sadd){const l=F.steps[d.sadd];l.push(mkS("","capability","","approve",false,true));F.sel=[d.sadd,l.length-1];F.dirty[d.sadd]=true;render('[data-sf="label"]')}
+ else if(b.id==="sclose"){F.sel=null;render()}
+ else if(d.smv&&F.sel){const [k,i]=F.sel,l=F.steps[k],j=i+(+d.smv);[l[i],l[j]]=[l[j],l[i]];F.sel=[k,j];F.dirty[k]=true;render('[data-smv="'+d.smv+'"]')}
+ else if(d.smode&&F.sel){selStep().mode=d.smode;F.dirty[F.sel[0]]=true;render('[data-smode="'+d.smode+'"]')}
+ else if(d.stog&&F.sel){const s=selStep();s[d.stog]=!s[d.stog];F.dirty[F.sel[0]]=true;render('[data-stog="'+d.stog+'"]')}
+ else if(b.id==="sdel"&&F.sel){const [k,i]=F.sel,l=F.steps[k];ask("ลบขั้น “"+l[i].label+"”?","ขั้นนี้จะหายจากสายอนุมัติของคำขอใบใหม่ (มีผลเมื่อกดบันทึกสายอนุมัติ)","ลบขั้น",true,()=>{l.splice(i,1);F.sel=null;F.dirty[k]=true;render()})}
+ else if(b.id==="ssave"){for(const k of KIND){const l=F.steps[k[0]];if(l.some(s=>!s.label.trim())){toast(k[1]+": ตั้งชื่อขั้นให้ครบทุกขั้นก่อนบันทึก");return}if(!l.some(s=>s.on)){toast(k[1]+": ต้องเปิดใช้งานอย่างน้อย 1 ขั้น");return}}F.dirty={};toast("บันทึกสายอนุมัติแล้ว");render()}
+ else if(b.id==="sundo"){F.dirty={};toast("คืนเป็นค่าที่บันทึกไว้ (ตัวอย่างไม่ได้ย้อนค่าจริง)");render()}
+ else if("hf" in d){F.hf=F.hf===d.hf?"":d.hf;render('[data-hf="'+F.hf+'"]')}
+});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+
+</script>
