@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAgentRateLimited } from "@/lib/agent-computers/auth";
 import { applyNasPayload, hashNasToken } from "@/lib/nas/ingest";
-import { NAS_REPORT_MAX_BYTES, parseNasReport } from "@/lib/nas/report-util";
+import { NAS_LATE_HOURS, NAS_REPORT_MAX_BYTES, parseNasReport } from "@/lib/nas/report-util";
+import { notifyNasLate, notifyNasRecovered } from "@/lib/nas/nas-notify";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -27,22 +28,27 @@ export async function POST(request: NextRequest) {
   if (!token) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   const device = await prisma.nasDevice.findUnique({
     where: { tokenHash: hashNasToken(token) },
-    select: { id: true, lowSpaceThresholdGb: true, collectedAt: true },
+    select: { id: true, name: true, lowSpaceThresholdGb: true, collectedAt: true },
   });
   if (!device) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
 
   const now = new Date();
+  // ตัวส่งติดต่อมาทุกชั่วโมง — ใช้เป็นจังหวะตรวจว่าข้อมูลของ NAS ล่าช้าหรือไม่ แล้วแจ้ง Discord (กันซ้ำใน nas-notify.ts)
+  const lateMs = NAS_LATE_HOURS * 3_600_000, prev = device.collectedAt;
+  const warnLate = (cause: string) => { if (prev && now.getTime() - prev.getTime() > lateMs) after(() => notifyNasLate({ id: device.id, name: device.name, collectedAt: prev }, cause, now)); };
   const report = parseNasReport(text, now);
   if (report.kind === "invalid") return NextResponse.json({ ok: false, error: report.error }, { status: 400 });
 
   if (report.kind === "collector-error") {
     await prisma.nasDevice.update({ where: { id: device.id }, data: { lastReportAt: now, lastCollectorError: report.message } });
+    warnLate(`เครื่องตัวส่งยังทำงาน แต่อ่านไฟล์สถานะจาก NAS ไม่ได้ (${report.message.slice(0, 120)})`);
     return NextResponse.json({ ok: true, stored: false, reason: "collector-error" });
   }
 
   // ไฟล์เดิม/เก่ากว่าที่มีอยู่ (สคริปต์บน NAS หยุด หรือส่งซ้ำ) — บันทึกแค่ว่าตัวส่งยังติดต่อมา ไม่เขียนสถานะทับ
   if (report.collectedAt && device.collectedAt && report.collectedAt.getTime() <= device.collectedAt.getTime()) {
     await prisma.nasDevice.update({ where: { id: device.id }, data: { lastReportAt: now, lastCollectorError: null } });
+    warnLate("เครื่องตัวส่งยังทำงาน แต่ไฟล์สถานะบน NAS ไม่ถูกเขียนใหม่ — ตรวจงานใน Task Scheduler ของ DSM");
     return NextResponse.json({ ok: true, stored: false, reason: "not-newer" });
   }
 
@@ -58,6 +64,8 @@ export async function POST(request: NextRequest) {
       collectedAt: report.collectedAt ?? now,
     });
     if (!r.ok) return NextResponse.json({ ok: true, stored: false, reason: "map-error", error: r.error });
+    const fresh = report.collectedAt ?? now;
+    if (prev && fresh.getTime() - prev.getTime() > lateMs) after(() => notifyNasRecovered({ id: device.id, name: device.name }, fresh.getTime() - prev.getTime(), now));
     return NextResponse.json({ ok: true, stored: true, disks: r.value.disks.length, volumes: r.value.volumes.length });
   } catch (e) {
     console.error("nas report apply failed:", (e as Error).message);

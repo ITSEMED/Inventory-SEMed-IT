@@ -137,7 +137,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // NAS (ADR 0026) — ที่เก็บข้อมูลกลางขององค์กร มีไม่กี่เครื่อง ทุกรายการคือเหตุที่ต้องลงมือ จึงเข้าเลขแดงทั้ง 3 หมวด
   // (ต่างจาก agentOffline ที่เป็นเครื่องพนักงานหลักร้อย ปิดเครื่องพักก็ขึ้น) · รายการสร้างที่ src/lib/nas/nas-alerts.ts
   { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", digestLabel: "🚨 NAS ดิสก์หรือ RAID ผิดปกติ", icon: ServerCrash, severity: "critical", empty: "NAS ทุกเครื่องสถานะปกติ", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas", redRule: "always" },
-  { key: "nasOffline", title: "NAS ขาดการติดต่อเกิน 24 ชม.", digestLabel: "🔌 NAS ขาดการติดต่อเกิน 24 ชม.", icon: Unplug, severity: "warning", empty: "NAS ทุกเครื่องรายงานสถานะตามปกติ", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas", redRule: "always" },
+  { key: "nasOffline", title: "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", digestLabel: "🔌 NAS ข้อมูลไม่เข้าเกิน 3 ชม.", icon: Unplug, severity: "warning", empty: "NAS ทุกเครื่องรายงานสถานะตามปกติ", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas", redRule: "always" },
   { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", digestLabel: "💾 NAS พื้นที่เหลือต่ำกว่าเกณฑ์", icon: HardDrive, severity: "warning", empty: "พื้นที่ NAS ยังเหลือเกินเกณฑ์", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas_volume", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──

@@ -40,8 +40,9 @@ test("nas alerts: สถานะผิดปกติ — สาเหตุเ
   assert.equal(buildNasAlerts([device({ health: "degraded" })], NOW).nasDegraded[0].sub, "ดิสก์หรือ RAID อยู่ในสถานะผิดปกติ");
 });
 
-test("nas alerts: ขาดการติดต่อ — เกณฑ์ 24 ชั่วโมงนับจากเวลาที่ NAS เก็บข้อมูล", () => {
-  assert.equal(buildNasAlerts([device({ collectedAt: hoursAgo(23), lastReportAt: hoursAgo(23) })], NOW).nasOffline.length, 0);
+test("nas alerts: ข้อมูลไม่เข้า — เกณฑ์ 3 ชั่วโมงนับจากเวลาที่ NAS เก็บข้อมูล", () => {
+  assert.equal(buildNasAlerts([device({ collectedAt: hoursAgo(2.9), lastReportAt: hoursAgo(1) })], NOW).nasOffline.length, 0);
+  assert.match(buildNasAlerts([device({ collectedAt: hoursAgo(5), lastReportAt: hoursAgo(1) })], NOW).nasOffline[0].sub, /ไม่มีข้อมูลใหม่มา 5 ชั่วโมง · ตัวส่งยังทำงาน แต่สคริปต์บน NAS ไม่เขียนไฟล์ใหม่/);
   const r = buildNasAlerts([device({ collectedAt: hoursAgo(30), lastReportAt: hoursAgo(30) })], NOW).nasOffline;
   assert.equal(r.length, 1);
   assert.match(r[0].sub, /ไม่มีข้อมูลใหม่มา 30 ชั่วโมง · เครื่องตัวส่งไม่ติดต่อเข้ามา/);

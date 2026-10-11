@@ -11,7 +11,7 @@ import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
-import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import { NAS_LATE_HOURS, NAS_STALE_HOURS } from "@/lib/nas/report-util";
 import { BELL_GROUP_SCOPE, MENU_DOT_SCOPE, resolveBellScope, type BellScopeKey } from "@/lib/notify-scope";
 
 /**
@@ -51,7 +51,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
-    const nasStaleBefore = new Date(now.getTime() - NAS_STALE_HOURS * 3_600_000);
+    const nasStaleBefore = new Date(now.getTime() - NAS_STALE_HOURS * 3_600_000), nasLateBefore = new Date(now.getTime() - NAS_LATE_HOURS * 3_600_000);
 
     // ป๊อปอัปกลางจอ/Web Push ใช้ baseline "ล้างการแจ้งเตือนล่าสุด" ของผู้ใช้คนนี้ (sync ทุกเครื่อง
     // ที่ล็อกอินบัญชีเดียวกัน — เก็บใน DB ไม่ใช่ localStorage) แยกจาก redCount โดยสิ้นเชิง: redCount
@@ -93,7 +93,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         prisma.assetLoan.count({ where: { status: "requested" } }),
         // NAS 3 หมวด — เงื่อนไขต้องตรงกับ buildNasAlerts() ใน lib/nas/nas-alerts.ts
         prisma.nasDevice.count({ where: { health: "degraded" } }),
-        prisma.nasDevice.count({ where: { OR: [{ collectedAt: { lt: nasStaleBefore } }, { collectedAt: null, createdAt: { lt: nasStaleBefore } }] } }),
+        prisma.nasDevice.count({ where: { OR: [{ collectedAt: { lt: nasLateBefore } }, { collectedAt: null, createdAt: { lt: nasStaleBefore } }] } }),
         prisma.nasVolume.count({ where: { isLowSpace: true } }),
         // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
         // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
@@ -241,7 +241,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("pmToday", "PM ครบกำหนดวันนี้", "amber", "today", "/pm", a.pmDueToday),
       g("outofstock", "ของสิ้นเปลืองหมด", "red", "today", "/stock", a.outOfStock),
       g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", a.nasDegraded),
-      g("nasOffline", "NAS ขาดการติดต่อเกิน 24 ชม.", "amber", "today", "/network/nas", a.nasOffline),
+      g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", a.nasOffline),
       g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", a.nasLowSpace),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
       g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [

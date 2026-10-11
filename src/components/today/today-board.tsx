@@ -61,7 +61,7 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", urgency: "today" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", urgency: "today" },
   { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", urgency: "today", tone: "crit" },
-  { key: "nasOffline", title: "NAS ขาดการติดต่อเกิน 24 ชม.", urgency: "today" },
+  { key: "nasOffline", title: "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", urgency: "today" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด", urgency: "backlog", tone: "crit" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", urgency: "backlog", tone: "warn" },
   { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", urgency: "backlog", tone: "warn" },
