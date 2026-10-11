@@ -125,7 +125,8 @@
 .nxpj-c.p::before { background: rgb(var(--nx-w) / 0.34); border-block: 1px solid rgb(var(--nx-w) / 0.6); }
 .nxpj-c.p.ps::before { border-left: 1px solid rgb(var(--nx-w) / 0.6); border-radius: 4px 0 0 4px; left: 2px; }
 .nxpj-c.p.pe::before { border-right: 1px solid rgb(var(--nx-w) / 0.6); border-radius: 0 4px 4px 0; right: 2px; }
-.nxpj-c::after { content: ""; position: absolute; left: 3px; right: 3px; top: 24px; bottom: 6px; border-radius: 5px; border: 1px dashed transparent; }
+/* พื้นช่อง (ผลจริง) สูงคงที่ — แถวที่ชื่อกิจกรรมยาวหลายบรรทัดจะไม่ยืดแท่งผลจริงตาม */
+.nxpj-c::after { content: ""; position: absolute; left: 3px; right: 3px; top: 24px; height: 28px; border-radius: 5px; border: 1px dashed transparent; }
 .nxpj-c:hover:not(:disabled)::after { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
 .nxpj-c[aria-pressed="true"]::after { background: var(--nx-fill-b); border-color: transparent; }
 .nxpj-c[aria-pressed="true"].off::after { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 3px, transparent 3px 6px); border: 1px solid var(--nx-warn); }
