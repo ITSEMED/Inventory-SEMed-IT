@@ -1,0 +1,421 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าจัดการข้อมูล nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "แผงมองภาพรวม" — กลุ่ม 2 ของหน้าในแท็บตั้งค่าระบบ · ต่างจากแบบ A ที่เป็นรายการแถวเดียวไล่ลงมา:
+   แบบ B ให้รูปของข้อมูลเป็นตัวนำ แล้วค่อยเปิดรายละเอียดของชิ้นที่สนใจ
+     ถังขยะ          กองตามประเภท พับ/กางได้ · ติ๊กเลือกหลายรายการแล้วกู้คืนทีเดียว (แบบ A กู้ทีละแถว)
+     API Key         key ละใบ มีกราฟ 14 วันของตัวเอง · ออก key ใหม่ในหน้าต่าง · วิธีเรียกเห็นตลอด
+     นำเข้า/ส่งออก   แยกเป็น 2 งาน (ส่งออก | นำเข้า) · ก่อนยืนยันเป็นรายการเดียว กรองตามชนิดการเปลี่ยนแปลง
+     พื้นที่จัดเก็บ   แถบเดียวแบ่งส่วนตามหมวด (4 หมวดใหญ่ + ที่เหลือ) กดส่วนเพื่อดูรายการ
+     สำรองข้อมูล     เส้นเวลา 8 วัน วันละจุด กดวันเพื่อดาวน์โหลดหรือลบไฟล์ของวันนั้น
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-note { margin: 0; font-size: 13px; color: var(--nx-info); }
+
+/*__NXDM_START__*/
+/* หน้าจัดการข้อมูลของระบบ (ถังขยะ · API Key · นำเข้า/ส่งออก · พื้นที่จัดเก็บ · สำรองข้อมูล) — ธีม nx · ตัวย่อ nxdm- */
+.nasx .nxdm .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxdm .nxr-btn:disabled { opacity: .45; cursor: not-allowed; }
+.nasx .nxdm .nx-seg button { min-height: 44px; }
+.nasx .nxdm .nxr-btn.dng { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 40%, transparent); }
+.nxdm .nxr-wrap { max-width: 1180px; }
+.nxdm-sec { display: grid; gap: 10px; }
+.nxdm-sec > h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdm-card { padding: 4px 22px; }
+.nxdm-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxdm-note code, .nxdm code { font-family: var(--nx-mono); font-size: 13px; overflow-wrap: anywhere; }
+.nxdm-in, .nasx .nxdm-in { width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxdm-in::placeholder { color: var(--nx-muted); }
+.nasx .nxdm-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxdm-err { margin: 0; font-size: 13px; color: var(--nx-crit); }
+/* ชิ้นสรุปกดกรอง */
+.nxdm-sum { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxdm-chip, .nxdm-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; white-space: nowrap; }
+.nxdm-chip b { font-weight: 500; font-size: 16px; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxdm-chip[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxdm-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.nxdm-tools .nxr-search { flex: 1 1 280px; max-width: 460px; }
+.nasx .nxdm-tools .nxr-search input { height: 44px; }
+/* แถวรายการ (ถังขยะ · key · ไฟล์สำรอง · การเรียกล่าสุด) */
+.nxdm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxdm-row:first-child { border-top: 0; }
+.nxdm-main { min-width: 0; display: grid; gap: 3px; }
+.nxdm-main > b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nxdm-main > b.mono { font-family: var(--nx-mono); font-size: 14px; font-weight: 400; }
+.nxdm-main > small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxdm-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxdm-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxdm-tag i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxdm-tag.ok { color: var(--nx-ok); } .nxdm-tag.warn { color: var(--nx-warn); } .nxdm-tag.bad { color: var(--nx-crit); } .nxdm-tag.info { color: var(--nx-info); }
+.nxdm-note .nxdm-tag { white-space: normal; }
+.nxdm-empty { padding: 34px 0; text-align: center; font-size: 14px; line-height: 1.7; color: var(--nx-muted); }
+.nxdm-empty b { display: block; font-weight: 500; font-size: 15.5px; color: var(--nx-text); }
+.nxdm-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxdm-pager div { display: flex; gap: 8px; }
+/* ป้ายสถานะตัวเลขใหญ่ (พื้นที่ · สำรองข้อมูล · ตรวจก่อนนำเข้า) */
+.nxdm-tiles { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 16px; }
+.nxdm-tile { display: grid; gap: 10px; padding: 20px; align-content: start; justify-items: start; min-width: 0; }
+.nxdm-tile h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdm-tile strong { font-size: 40px; font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxdm-tile strong span { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; margin-left: 6px; }
+.nxdm-tile strong.md { font-size: 26px; font-weight: 300; letter-spacing: 0; }
+.nxdm-tile small { font-size: 13px; line-height: 1.55; color: var(--nx-muted); }
+.nasx button.nxdm-tile { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.nasx button.nxdm-tile[aria-pressed="true"] { border-color: var(--nx-text); }
+.nxdm-meter { width: 100%; height: 8px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxdm-meter i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxdm-meter.warn i { background: var(--nx-warn); }
+.nxdm-bar { height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); margin-top: 5px; overflow: hidden; }
+.nxdm-bar i { display: block; height: 100%; width: var(--p); min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxdm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.nxdm-size { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxdm-size small { display: block; font-size: 13px; color: var(--nx-muted); }
+/* API Key */
+.nxdm-issue { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) max-content; gap: 12px 16px; align-items: end; padding: 18px 0; }
+.nxdm-fld { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxdm-scopes { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxdm-scope, .nxdm-scope { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nasx .nxdm-scope[aria-pressed="true"] { border-color: var(--nx-ok); color: var(--nx-ok); background: color-mix(in srgb, var(--nx-ok) 10%, transparent); }
+.nxdm-scope svg { width: 14px; height: 14px; }
+.nxdm-reveal { display: grid; gap: 10px; padding: 16px; margin: 0 0 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 7%, transparent); }
+.nxdm-reveal div { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; gap: 8px; }
+.nxdm-curl { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; align-items: center; }
+.nxdm-curl pre { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgb(var(--nx-w) / 0.05); font-family: var(--nx-mono); font-size: 13px; overflow-x: auto; white-space: pre; }
+.nxdm-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; height: 132px; padding: 16px 0 6px; }
+.nxdm-day { display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; min-width: 0; }
+.nxdm-day div { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.nxdm-day i { display: block; border-radius: 4px; background: var(--nx-fill-b); min-height: 2px; }
+.nxdm-day i.err { background: var(--nx-crit); }
+.nxdm-day i.zero { background: rgb(var(--nx-w) / 0.1); }
+.nxdm-day span { font-size: 13px; color: var(--nx-muted); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+/* นำเข้า/ส่งออก: เส้นทาง 3 ขั้น */
+.nxdm-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 16px; }
+.nxdm-step > i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--nx-muted); }
+.nxdm-step.done > i { border-color: var(--nx-ok); color: var(--nx-ok); }
+.nxdm-step.now > i { border-color: var(--nx-text); color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); }
+.nxdm-step > div { display: grid; gap: 12px; padding-bottom: 26px; min-width: 0; }
+.nxdm-step h2 { margin: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 17px; font-weight: 500; }
+.nxdm-step.wait h2 { color: var(--nx-muted); }
+.nxdm-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.nxdm-pick section { display: grid; gap: 8px; padding: 18px; align-content: start; justify-items: start; }
+.nxdm-pick h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxdm-pick small { font-size: 13px; line-height: 1.55; color: var(--nx-muted); }
+.nxdm-drop { display: grid; gap: 10px; justify-items: center; padding: 28px 18px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxdm-diff { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--nx-muted); }
+.nxdm-diff b { font-weight: 500; color: var(--nx-soft); } .nxdm-diff em { font-style: normal; color: var(--nx-ok); }
+.nxdm-box { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; line-height: 1.6; }
+.nxdm-box.bad { border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); background: color-mix(in srgb, var(--nx-crit) 6%, transparent); }
+.nxdm-box.warn { border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 6%, transparent); }
+.nxdm-box b { font-weight: 500; }
+.nxdm-box ul { margin: 0; padding-left: 18px; color: var(--nx-muted); }
+/* แถบปุ่มหลักเกาะขอบล่าง */
+.nxdm-foot { position: sticky; bottom: 14px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px 12px 20px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxdm-foot p { margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxdm-foot div { display: flex; gap: 8px; }
+/* กล่องยืนยัน (ของจริงใช้ ConfirmDialog กลาง) */
+.nxdm-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); }
+.nxdm-dlg section { display: grid; gap: 12px; width: min(100%, 460px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxdm-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; }
+.nxdm-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.nxdm-dlg div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nxdm-assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 18px; padding: 12px 0 16px; }
+.nxdm-assets span { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxdm-assets span b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxdm details > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; cursor: pointer; font-size: 15px; font-weight: 500; list-style: none; }
+.nxdm details > summary::-webkit-details-marker { display: none; }
+.nxdm details > summary svg { width: 16px; height: 16px; color: var(--nx-muted); transition: rotate .15s; }
+.nxdm details[open] > summary svg { rotate: 90deg; }
+
+@container nxr (max-width: 900px) {
+  .nxdm-tiles { grid-template-columns: repeat(min(var(--n, 3), 2), minmax(0, 1fr)); }
+  .nxdm-two { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-issue { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .nxdm-pick { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 560px) {
+  .nxdm-card { padding: 4px 16px; }
+  .nxdm-tiles { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-row { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-acts { justify-content: flex-start; }
+  .nxdm-size { text-align: left; }
+  .nxdm-step { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .nxdm-reveal div, .nxdm-curl { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-days { gap: 3px; } .nxdm-day:nth-child(odd) span { visibility: hidden; }
+  .nxdm-foot { bottom: 8px; padding: 12px; } .nxdm-foot div { width: 100%; } .nxdm-foot div .nxr-btn { flex: 1; }
+  .nxdm-dlg div .nxr-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .nxdm details > summary svg { transition: none; } }
+/* ── ส่วนที่แบบ B เพิ่ม ── */
+/* ถังขยะ: กองตามประเภท + ติ๊กเลือก */
+.nxdm-grp { border-top: 1px solid var(--nx-line); }
+.nxdm-grp:first-child { border-top: 0; }
+.nasx .nxdm-grph, .nxdm-grph { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 60px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nxdm-grph svg { width: 16px; height: 16px; color: var(--nx-muted); transition: rotate .15s; }
+.nxdm-grph[aria-expanded="true"] svg { rotate: 90deg; }
+.nxdm-grph b { font-weight: 500; font-size: 15.5px; }
+.nxdm-grph b small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxdm-grph strong { font-size: 24px; font-weight: 200; font-variant-numeric: tabular-nums; }
+.nxdm-grpb { padding: 0 0 10px 32px; }
+.nxdm-pickrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 4px 0; border-top: 1px solid var(--nx-line); }
+.nxdm-ck { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.nxdm-ck input { width: 20px; height: 20px; accent-color: var(--nx-info); cursor: pointer; }
+.nxdm-more { padding: 10px 0 4px; }
+/* API Key: key ละใบ */
+.nxdm-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.nxdm-key { display: grid; gap: 12px; padding: 20px; align-content: start; min-width: 0; }
+.nxdm-key h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxdm-key.off { opacity: .62; }
+.nxdm-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxdm-tags span { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.nxdm-spark { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; align-items: end; height: 44px; }
+.nxdm-spark i { display: block; border-radius: 3px; background: var(--nx-fill-b); min-height: 2px; }
+.nxdm-spark i.z { background: rgb(var(--nx-w) / 0.1); } .nxdm-spark i.e { background: var(--nx-crit); }
+.nxdm-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nxdm-kv div { display: grid; gap: 2px; min-width: 0; font-size: 13px; color: var(--nx-muted); }
+.nxdm-kv b { font-size: 15px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxdm-form { display: grid; gap: 14px; }
+/* นำเข้า: รายการเดียว กรองตามชนิด */
+.nxdm-chg { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 4px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxdm-chg:first-child { border-top: 0; }
+.nxdm-chg > span { padding-top: 2px; }
+.nxdm-radio { display: grid; gap: 10px; }
+.nasx .nxdm-opt, .nxdm-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nxdm-opt i { width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; border: 1px solid var(--nx-muted); }
+.nasx .nxdm-opt[aria-checked="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxdm-opt[aria-checked="true"] i { border: 5px solid var(--nx-text); }
+.nxdm-opt b { font-weight: 500; font-size: 15px; } .nxdm-opt small { grid-column: 2; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+/* พื้นที่: แถบแบ่งส่วน */
+.nxdm-stack { display: flex; gap: 3px; width: 100%; height: 34px; }
+.nasx .nxdm-stack button, .nxdm-stack button { flex: var(--f) 1 0; min-width: 10px; height: 34px; border-radius: 6px; background: rgb(var(--nx-w) / var(--o)); cursor: pointer; }
+.nasx .nxdm-stack button[aria-pressed="true"] { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxdm-leg, .nxdm-leg { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--nx-line); font: inherit; font-size: 14.5px; color: inherit; text-align: left; cursor: pointer; }
+.nxdm-leg i { width: 14px; height: 14px; border-radius: 4px; background: rgb(var(--nx-w) / var(--o)); border: 1px solid var(--nx-line-hi); }
+.nasx .nxdm-leg[aria-pressed="true"] { color: var(--nx-info); }
+.nxdm-leg span:last-child { font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxdm-sub { padding: 2px 0 8px 24px; }
+.nxdm-sub div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxdm-sub div span:last-child { color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxdm-stor { display: grid; gap: 14px; padding: 22px; min-width: 0; align-content: start; }
+.nxdm-stor h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdm-stor strong { font-size: 40px; font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxdm-stor strong span { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; margin-left: 6px; }
+/* สำรองข้อมูล: เส้นเวลา */
+.nxdm-line { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.nasx .nxdm-dayb, .nxdm-dayb { display: grid; gap: 6px; justify-items: center; min-height: 92px; padding: 12px 4px; border-radius: 16px; border: 1px solid var(--nx-line); font: inherit; color: var(--nx-soft); cursor: pointer; }
+.nxdm-dayb i { width: 12px; height: 12px; border-radius: 50%; background: var(--nx-ok); }
+.nxdm-dayb i.m { background: var(--nx-info); } .nxdm-dayb i.x { background: none; border: 1px dashed var(--nx-muted); }
+.nxdm-dayb b { font-size: 15px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxdm-dayb small { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxdm-dayb[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxdm-hero { display: grid; gap: 16px; padding: 22px; }
+.nxdm-hero h2 { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.3; text-wrap: balance; }
+.nxdm-hero h2 small { display: block; margin-top: 6px; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+@container nxr (max-width: 900px) {
+  .nxdm-keys { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-line { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container nxr (max-width: 560px) {
+  .nxdm-grpb { padding-left: 0; }
+  .nxdm-pickrow { grid-template-columns: 44px minmax(0, 1fr); } .nxdm-pickrow .nxdm-acts { grid-column: 2; }
+  .nxdm-chg { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-kv { grid-template-columns: minmax(0, 1fr); }
+  .nxdm-hero h2 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxdm-grph svg { transition: none; } }
+
+.nxdm-foot div { flex-wrap: wrap; }
+.nasx .nxdm-hero h2 { color: var(--nx-text); }
+
+/*__NXDM_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>แผงมองภาพรวม</b> — ให้รูปของข้อมูลนำ: ถังขยะกองตามประเภทและกู้คืนทีละหลายรายการ · key ละใบมีกราฟของตัวเอง · นำเข้ากับส่งออกแยกกัน · พื้นที่เป็นแถบแบ่งส่วน · สำรองข้อมูลเป็นเส้นเวลา 8 วัน · ตัวเลขเป็นของจริงวันที่ 11 ต.ค. 2569 · ชื่อแถวในถังขยะส่วนใหญ่และข้อมูลใต้ป้าย “ตัวอย่าง” เป็นข้อมูลสมมุติ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),trash:I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),key:I('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>'),copy:I('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'),down:I('<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>'),up:I('<path d="M12 20V8M6 13l6-6 6 6M5 4h14"/>'),db:I('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>'),scan:I('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"/>'),zip:I('<path d="M6 3h9l4 4v14H6zM12 3v2M12 7v2M12 11v2M11 15h2v3h-2z"/>'),cal:I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>'),refresh:I('<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>')};
+const head=(t,sub,extra)=>'<div class="nxrp-title"><div><h1>'+t+'</h1><p>'+sub+'</p></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(extra||"")+'<a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>';
+const PAGES=[["trash","ถังขยะ"],["keys","API Key"],["bulk","นำเข้า/ส่งออก"],["store","พื้นที่จัดเก็บ"],["backup","สำรองข้อมูล"]];
+let cur="trash";
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2200)};
+let dlgYes=null;
+const shell=inner=>'<div class="nasx"><div class="nxr nxdm"><div class="nxdm-dlg" role="dialog" aria-modal="true"><section>'+inner+'</section></div></div></div>';
+const ask=(title,body,label,danger,yes)=>{dlgYes=yes;$("dlg").innerHTML=shell('<h3>'+esc(title)+'</h3><p>'+body+'</p><div><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn '+(danger?"dng":"pri")+'" data-dlg="yes">'+esc(label)+'</button></div>');$("dlg").querySelector('[data-dlg="no"]').focus()};
+const closeDlg=()=>{$("dlg").innerHTML="";dlgYes=null};
+
+// ───────── ถังขยะ ─────────  จำนวนต่อประเภทเป็นของจริง (143 รายการ)
+const KINDS=[["employee","พนักงาน",89],["asset","อุปกรณ์ (คีย์ผิด/ซ้ำ)",25],["request","คำร้องแจ้งปัญหา",13],["department","แผนก",9],["procurement","คำขอเบิกอุปกรณ์",3],["access","คำขอสิทธิ์ใช้งานระบบ",2],["idea","ไอเดียปรับปรุงพัฒนาระบบ",1],["contract","สัญญาบริการ",1]];
+const KNAME=Object.fromEntries(KINDS.map(k=>[k[0],k[1]]));
+const REAL=[["idea","II-20260914-0006","ไอเดียปรับปรุงพัฒนาระบบ",15],["request","RQ-20260923-0003","เครื่องสำรองไฟ",15],["request","RQ-20260924-0001","ต้องการให้คอมพิวเตอร์เชื่อมต่อกับเครื่องปริ้นที่ตึกชั้น 3",15],["asset","15013","Software License",19],["asset","15012","Software License",19],["asset","15011","Software License",19],["asset","15010","Software License",19]];
+const TRASH=[];(()=>{const left=Object.fromEntries(KINDS.map(k=>[k[0],k[2]]));REAL.forEach(r=>{TRASH.push({kind:r[0],label:r[1],sub:r[2],days:r[3]});left[r[0]]--});
+ const mk={employee:i=>["พนักงาน (ตัวอย่าง) "+i,"EMP-"+String(100+i).padStart(5,"0")],asset:i=>["1100"+(2000+i),"เครื่องคอมพิวเตอร์ (ตัวอย่าง)"],request:i=>["RQ-202609"+String(10+i).padStart(2,"0")+"-000"+(i%9+1),"คำร้อง (ตัวอย่าง)"],department:i=>["แผนก (ตัวอย่าง) "+i,"รหัส "+(14+i)+"xx"],procurement:i=>["PR-20260901-000"+i,"คำขอเบิก (ตัวอย่าง)"],access:i=>["AR-20260820-000"+i,"ขอสิทธิ์ (ตัวอย่าง)"],contract:i=>["สัญญา (ตัวอย่าง)","ผู้ให้บริการ (ตัวอย่าง)"],idea:i=>["II-x","-"]};
+ KINDS.forEach(k=>{for(let i=1;i<=left[k[0]];i++){const m=mk[k[0]](i);TRASH.push({kind:k[0],label:m[0],sub:m[1],days:20+((i*7+k[2])%160)})}});TRASH.forEach((t,i)=>t.id=i)})();
+const T={q:"",open:{request:true},more:{},sel:new Set()};
+function trashPage(){const q=T.q.trim().toLowerCase();const hit=t=>!q||(t.label+" "+t.sub+" "+KNAME[t.kind]).toLowerCase().includes(q);
+ const groups=KINDS.map(k=>({k,rows:TRASH.filter(t=>t.kind===k[0]&&hit(t)).sort((a,b)=>a.days-b.days)})).filter(g=>g.rows.length);
+ const total=groups.reduce((n,g)=>n+g.rows.length,0);
+ return head("ถังขยะ","รายการที่ถูกลบ กู้คืนได้จนกว่าจะลบถาวร")
+ +'<div class="nxdm-tools"><label class="nxr-search">'+ICON.search+'<input id="tq" type="search" value="'+esc(T.q)+'" placeholder="ค้นหาเลขที่ ชื่อ หรือรายละเอียด" aria-label="ค้นหารายการที่ถูกลบ"></label><span class="nxdm-note">'+(q?'พบ '+total+' รายการ ใน '+groups.length+' ประเภท':TRASH.length+' รายการ ใน '+groups.length+' ประเภท')+'</span></div>'
+ +'<section class="nx-card nx-still nxdm-card">'+(groups.length?groups.map(g=>{const k=g.k[0],open=q?true:!!T.open[k],lim=T.more[k]||8,show=g.rows.slice(0,lim),newest=g.rows[0].days;
+   return '<div class="nxdm-grp"><button type="button" class="nxdm-grph" data-grp="'+k+'" aria-expanded="'+open+'">'+ICON.right+'<b>'+g.k[1]+'<small>ลบล่าสุด '+newest+' วันก่อน</small></b><strong>'+g.rows.length+'</strong></button>'
+   +(open?'<div class="nxdm-grpb">'+show.map(t=>'<div class="nxdm-pickrow"><label class="nxdm-ck"><input type="checkbox" data-sel="'+t.id+'"'+(T.sel.has(t.id)?" checked":"")+' aria-label="เลือก '+esc(t.label)+'"></label><div class="nxdm-main"><b>'+esc(t.label)+'</b><small>'+(t.sub&&t.sub!=="-"?esc(t.sub)+' · ':'')+'ลบเมื่อ '+t.days+' วันก่อน</small></div><div class="nxdm-acts"><button type="button" class="nxr-btn" data-restore="'+t.id+'">'+ICON.undo+'กู้คืน</button></div></div>').join("")
+     +(g.rows.length>lim?'<div class="nxdm-more"><button type="button" class="nxr-btn" data-more="'+k+'">แสดงอีก '+Math.min(8,g.rows.length-lim)+' จากที่เหลือ '+(g.rows.length-lim)+'</button></div>':'')+'</div>':'')+'</div>'}).join("")
+  :'<div class="nxdm-empty"><b>'+(TRASH.length?'ไม่พบรายการที่ตรงกับคำค้น':'ถังขยะว่าง')+'</b>'+(TRASH.length?'ลองคำอื่น':'ไม่มีรายการที่ถูกลบ')+'</div>')+'</section>'
+ +(T.sel.size?'<div class="nxdm-foot"><p>เลือกไว้ '+T.sel.size+' รายการ</p><div><button type="button" class="nxr-btn" id="tclear">ไม่เลือกแล้ว</button><button type="button" class="nxr-btn dng" id="tpurge">'+ICON.trash+'ลบถาวร</button><button type="button" class="nxr-btn pri" id="trestore">'+ICON.undo+'กู้คืนที่เลือก</button></div></div>'
+  :'<p class="nxdm-note">ติ๊กเลือกหลายรายการเพื่อกู้คืนหรือลบถาวรพร้อมกัน · ปุ่ม “ลบถาวร” เห็นเฉพาะผู้ดูแลระบบ · แต่ละประเภทแสดง 200 รายการที่ลบล่าสุด</p>')}
+
+// ───────── API Key ─────────
+const K={demo:false,keys:[],form:null};
+const SCOPE=[["employees","รายชื่อพนักงาน"],["departments","รายชื่อแผนก"],["sites","รายชื่อสาขา"]];
+const sname=s=>SCOPE.find(x=>x[0]===s)[1];
+const DEMOKEYS=[{id:1,name:"ระบบ HIS (ตัวอย่าง)",prefix:"sk_live_a91f",scopes:["employees","departments"],active:true,by:"ผู้ดูแลระบบ",at:"2 ก.ย. 2569",last:"วันนี้ 17:42",calls:[0,3,4,4,2,0,0,5,6,4,5,3,0,2],errs:[0,0,0,1,0,0,0,0,0,0,2,0,0,0]},{id:2,name:"ระบบ CRM (ตัวอย่าง)",prefix:"sk_live_7c20",scopes:["sites"],active:true,by:"ผู้ดูแลระบบ",at:"20 ก.ย. 2569",last:"ยังไม่เคยเรียก",calls:Array(14).fill(0),errs:Array(14).fill(0)},{id:3,name:"สคริปต์ทดสอบ (ตัวอย่าง)",prefix:"sk_live_0be3",scopes:["employees"],active:false,by:"ผู้ดูแลระบบ",at:"1 ส.ค. 2569",last:"3 ส.ค. 2569",revoked:"5 ส.ค. 2569",calls:Array(14).fill(0),errs:Array(14).fill(0)}];
+function keyForm(){const f=K.form;if(!f){closeDlg();return}
+ $("dlg").innerHTML=shell(f.raw?'<h3>key ของ “'+esc(f.name)+'”</h3><p>คัดลอกเก็บตอนนี้ ปิดหน้าต่างแล้วดูค่าเต็มอีกไม่ได้ ถ้าทำหายต้องออก key ใหม่</p><input class="nxdm-in" readonly value="'+f.raw+'" aria-label="key ที่เพิ่งออก" style="font-family:var(--nx-mono)"><div><button type="button" class="nxr-btn" data-copy="'+f.raw+'">'+ICON.copy+'คัดลอก</button><button type="button" class="nxr-btn pri" data-kf="done">เก็บแล้ว ปิด</button></div>'
+  :'<h3>ออก key ใหม่</h3><div class="nxdm-form"><label class="nxdm-fld">ระบบหรือพาร์ทเนอร์ที่ถือ key<input class="nxdm-in" id="kname" value="'+esc(f.name)+'" placeholder="เช่น ระบบ HIS โรงพยาบาล">'+(f.err.name?'<p class="nxdm-err" role="alert">'+f.err.name+'</p>':'')+'</label><div class="nxdm-fld"><span id="sl">ข้อมูลที่ดึงได้</span><div class="nxdm-scopes" role="group" aria-labelledby="sl">'+SCOPE.map(s=>'<button type="button" class="nxdm-scope" data-scope="'+s[0]+'" aria-pressed="'+f.scopes.includes(s[0])+'">'+(f.scopes.includes(s[0])?ICON.check:"")+s[1]+'</button>').join("")+'</div>'+(f.err.scopes?'<p class="nxdm-err" role="alert">'+f.err.scopes+'</p>':'')+'</div></div><div><button type="button" class="nxr-btn" data-kf="cancel">ยกเลิก</button><button type="button" class="nxr-btn pri" data-kf="issue">'+ICON.key+'ออก key</button></div>')}
+function keysPage(){const keys=K.keys;
+ return head("API Key สำหรับระบบภายนอก","ให้ระบบอื่นดึงข้อมูลแบบอ่านอย่างเดียว · key หนึ่งอันจำกัดได้ว่าดึงข้อมูลอะไร",'<button type="button" class="nxr-btn pri" id="knew">'+ICON.key+'ออก key ใหม่</button>')
+ +'<div class="nx-seg" role="group" aria-label="สภาพของ mockup" style="justify-self:start;flex-wrap:wrap;border-radius:24px"><button type="button" data-demo="0" aria-pressed="'+!K.demo+'">ข้อมูลจริง (ยังไม่มี key)</button><button type="button" data-demo="1" aria-pressed="'+K.demo+'">ตัวอย่างเมื่อมี key</button></div>'
+ +(keys.length?'<div class="nxdm-keys">'+keys.map(k=>{const tot=k.calls.reduce((a,b)=>a+b,0),te=k.errs.reduce((a,b)=>a+b,0),mx=Math.max(1,...k.calls.map((v,i)=>v+k.errs[i]));
+   return '<section class="nx-card nx-still nxdm-key'+(k.active?"":" off")+'"><h3><span>'+esc(k.name)+'</span>'+(k.active?'<span class="nxdm-tag ok"><i></i>ใช้งานอยู่</span>':'<span class="nxdm-tag"><i></i>เพิกถอนแล้ว '+k.revoked+'</span>')+'</h3><div class="nxdm-tags">'+k.scopes.map(s=>'<span>'+sname(s)+'</span>').join("")+'</div>'
+   +'<div class="nxdm-spark" role="img" aria-label="การเรียก 14 วันล่าสุด รวม '+(tot+te)+' ครั้ง ผิดพลาด '+te+' ครั้ง">'+k.calls.map((v,i)=>k.errs[i]?'<i class="e" style="height:'+((v+k.errs[i])/mx*100)+'%"></i>':v?'<i style="height:'+(v/mx*100)+'%"></i>':'<i class="z"></i>').join("")+'</div>'
+   +'<div class="nxdm-kv"><div>14 วันล่าสุด<b>'+(tot+te)+' ครั้ง</b></div><div>ผิดพลาด<b'+(te?' style="color:var(--nx-crit)"':'')+'>'+te+' ครั้ง</b></div><div>ใช้ล่าสุด<b>'+k.last+'</b></div></div>'
+   +'<p class="nxdm-note"><code>'+k.prefix+'…</code> · ออกโดย '+k.by+' เมื่อ '+k.at+'</p>'+(k.active?'<div class="nxdm-acts" style="justify-content:flex-start"><button type="button" class="nxr-btn dng" data-revoke="'+k.id+'">เพิกถอน</button></div>':'')+'</section>'}).join("")+'</div>'
+  :'<section class="nx-card nx-still nxdm-card"><div class="nxdm-empty"><b>ยังไม่มี key</b>ระบบภายนอกยังเรียกข้อมูลไม่ได้ · กด “ออก key ใหม่” ตั้งชื่อระบบที่ถือ key เลือกข้อมูลที่ให้ดึง แล้วคัดลอก key ไปใส่ในระบบนั้น</div></section>')
+ +'<div class="nxdm-sec"><h2><span>วิธีเรียก · อ่านอย่างเดียว · จำกัด 60 ครั้งต่อนาทีต่อ key · เก็บประวัติการเรียก 90 วัน</span></h2><section class="nx-card nx-still nxdm-card"><p class="nxdm-note" style="padding:14px 0 4px">ส่ง <code>Authorization: Bearer &lt;KEY&gt;</code> ทุกครั้ง · ที่อยู่ฐาน <code>https://inventory-se-med-it.vercel.app</code></p>'
+ +[["employees","รหัส ชื่อ อีเมล เบอร์ ตำแหน่ง แผนก สถานะ ของพนักงานที่ไม่ถูกลบ · เพิ่ม ?active=true เพื่อเอาเฉพาะคนที่ยังทำงาน"],["departments","รายชื่อแผนกทั้งหมด พร้อมรหัสแผนก"],["sites","รายชื่อสาขาจริง ไม่รวมอาคารในโรงพยาบาล"]].map(e=>'<div class="nxdm-row"><div class="nxdm-main"><b class="mono">GET /api/external/v1/'+e[0]+'</b><small>ต้องมีสิทธิ์ “'+sname(e[0])+'” · '+e[1]+'</small></div><div class="nxdm-acts"><button type="button" class="nxr-btn" data-copy="curl -H &quot;Authorization: Bearer &lt;KEY&gt;&quot; https://inventory-se-med-it.vercel.app/api/external/v1/'+e[0]+'" aria-label="คัดลอกคำสั่ง curl ของ '+e[0]+'">'+ICON.copy+'คัดลอก curl</button></div></div>').join("")+'</section></div>'
+ +(keys.length?'<div class="nxdm-sec"><h2><span>การเรียกล่าสุด</span></h2><section class="nx-card nx-still nxdm-card">'+[["วันนี้ 17:42","GET /api/external/v1/employees","200 สำเร็จ","ok","184 ms"],["วันนี้ 17:42","GET /api/external/v1/departments","200 สำเร็จ","ok","61 ms"],["8 ต.ค. 09:03","GET /api/external/v1/sites","403 ไม่มีสิทธิ์","bad","12 ms"]].map(c=>'<div class="nxdm-row"><div class="nxdm-main"><b class="mono">'+c[1]+'</b><small>'+c[0]+' · ระบบ HIS (ตัวอย่าง) · '+c[4]+' · 203.0.113.24</small></div><div class="nxdm-acts"><span class="nxdm-tag '+c[3]+'"><i></i>'+c[2]+'</span></div></div>').join("")+'</section></div>':'')}
+
+// ───────── นำเข้า/ส่งออก ─────────
+const B={tab:"exp",scope:"assets",st:0,f:"all"};
+const CH=[["new","เพิ่ม","อุปกรณ์","11001206","04-ACCESSIORIES · Hub USB-C (ตัวอย่าง)",[]],["new","เพิ่ม","อุปกรณ์","11001207","04-ACCESSIORIES · Adapter 65W (ตัวอย่าง)",[]],["new","เพิ่ม","อุปกรณ์","11002093","02-MONITOR · Dell 24 นิ้ว (ตัวอย่าง)",[]],["upd","แก้ไข","อุปกรณ์","11001005","01-COMPUTER · เครื่องตัวอย่าง",[["สถานที่","อาคาร 115 ชั้น 3","อาคาร 115 ชั้น 2"],["ผู้ใช้งาน","-","พนักงาน (ตัวอย่าง) 4"]]],["upd","แก้ไข","อุปกรณ์","11005012","05-UPS · เครื่องตัวอย่าง",[["สถานะ","spare","active"]]],["upd","แก้ไข","พนักงาน","พนักงาน (ตัวอย่าง) 4","",[["ตำแหน่ง","เจ้าหน้าที่","หัวหน้างาน"]]],["new","เพิ่ม","พนักงาน","พนักงาน (ตัวอย่าง) 12","แผนกสารสนเทศ",[]],["del","ลบ","พนักงาน","พนักงาน (ตัวอย่าง) 31","ถืออุปกรณ์ 2 ชิ้น จะถูกคืนเข้าคลังอัตโนมัติ",[]],["err","มีปัญหา","อุปกรณ์","01-COMPUTER แถว 14","รหัสอุปกรณ์ 11001005 ซ้ำกับแถว 9",[]],["err","มีปัญหา","พนักงาน","พนักงาน แถว 22","อีเมลซ้ำกับพนักงานที่ลบไปแล้ว (ยังจองอีเมลอยู่)",[]]];
+const CNT={new:4,upd:15,del:1};
+function bulkPage(){const st=B.st,err=st===2;const rows=CH.filter(c=>(c[0]!=="err"||err)&&(B.f==="all"||c[0]===B.f));
+ const opt=(v,t,s)=>'<button type="button" class="nxdm-opt" role="radio" data-scope2="'+v+'" aria-checked="'+(B.scope===v)+'"><i></i><b>'+t+'</b><small>'+s+'</small></button>';
+ const exp='<section class="nx-card nx-still nxdm-hero"><div class="nxdm-radio" role="radiogroup" aria-label="ส่วนที่จะส่งออก">'+opt("assets","เฉพาะอุปกรณ์ · 15 ชีต","ใช้ประจำ · ไฟล์ที่ไม่มีชีตพนักงานแก้พนักงานไม่ได้เลย")+opt("employees","เฉพาะพนักงาน · 1 ชีต","แก้ชื่อ ตำแหน่ง แผนก หรือทำเครื่องหมายลบ")+opt("all","ทั้งหมด · 16 ชีต","เมื่อเพิ่มพนักงานใหม่พร้อมจ่ายอุปกรณ์ให้ในไฟล์เดียว")+'</div><div class="nxdm-acts" style="justify-content:flex-start"><button type="button" class="nxr-btn pri" data-toast="ดาวน์โหลดไฟล์ Excel">'+ICON.down+'ส่งออกเป็น Excel</button><button type="button" class="nxr-btn" data-btab="imp">แก้เสร็จแล้ว ไปนำเข้า'+ICON.right+'</button></div></section><p class="nxdm-note">ลบชีตหรือแถวที่ไม่แก้ทิ้งได้ก่อนอัปโหลดกลับ ของที่ไม่อยู่ในไฟล์จะไม่ถูกแตะ · คอลัมน์ที่มีคำว่า (ห้ามแก้) ใช้จับคู่กับของเดิม</p>';
+ const imp=st===0?'<section class="nx-card nx-still nxdm-hero"><div class="nxdm-drop"><span>ลากไฟล์ Excel ที่แก้แล้วมาวางตรงนี้ หรือ</span><button type="button" class="nxr-btn pri" id="bpick">'+ICON.up+'เลือกไฟล์ .xlsx</button><span>ระบบตรวจไฟล์ก่อนเสมอ ยังไม่มีอะไรถูกเขียนจนกว่าจะกดยืนยัน</span></div></section>'
+  :'<section class="nx-card nx-still nxdm-hero"><h2>'+(err?'ไฟล์นี้ยังนำเข้าไม่ได้ มี 2 แถวต้องแก้':'ไฟล์นี้จะเปลี่ยน 20 รายการ')+'<small><code>bulk-export-all-2026-10-11.xlsx</code> · อ่านได้ 16 ชีต · อุปกรณ์ 929 แถว · พนักงาน 137 แถว (ตัวอย่าง) · ชีต 09-MOBILE PHONE ไม่มีคอลัมน์ราคาและผู้ขาย สองช่องนี้จะไม่ถูกแตะ</small></h2>'
+   +'<div class="nxdm-sum" role="group" aria-label="กรองตามชนิดการเปลี่ยนแปลง">'+[["all","ทั้งหมด",20+(err?2:0)],["new","เพิ่ม",CNT.new],["upd","แก้ไข",CNT.upd],["del","ลบ",CNT.del]].concat(err?[["err","มีปัญหา",2]]:[]).map(c=>'<button type="button" class="nxdm-chip" data-bf="'+c[0]+'" aria-pressed="'+(B.f===c[0])+'"><b'+(c[0]==="del"||c[0]==="err"?' style="color:var(--nx-crit)"':'')+'>'+c[2]+'</b>'+c[1]+'</button>').join("")+'</div></section>'
+   +'<section class="nx-card nx-still nxdm-card">'+rows.map(c=>'<div class="nxdm-chg"><span class="nxdm-tag '+({new:"ok",upd:"info",del:"bad",err:"bad"})[c[0]]+'"><i></i>'+c[1]+' · '+c[2]+'</span><div class="nxdm-main"><b>'+esc(c[3])+'</b>'+(c[4]?'<small>'+esc(c[4])+'</small>':'')+(c[5].length?'<ul class="nxdm-diff">'+c[5].map(d=>'<li><b>'+d[0]+'</b> '+esc(d[1])+' → <em>'+esc(d[2])+'</em></li>').join("")+'</ul>':'')+'</div></div>').join("")+'<div class="nxdm-pager"><span>ตัวอย่างแสดง '+rows.length+' แถว · ของจริงแบ่งหน้าละ 30</span></div></section>'
+   +'<div class="nxdm-foot"><p>'+(err?"แก้ 2 แถวในไฟล์ แล้วอัปโหลดใหม่":"เพิ่ม 4 · แก้ไข 15 · ลบพนักงาน 1 คน")+'</p><div><button type="button" class="nxr-btn" id="breset">เลือกไฟล์อื่น</button><button type="button" class="nxr-btn pri" id="bapply"'+(err?" disabled":"")+'>'+ICON.check+'ยืนยันนำเข้า</button></div></div>';
+ return head("นำเข้า / ส่งออก อุปกรณ์และพนักงาน","ส่งออกเป็น Excel แก้นอกระบบ แล้วนำเข้ากลับเป็นการแก้ของเดิม")
+ +'<div style="display:flex;flex-wrap:wrap;gap:8px"><div class="nx-seg" role="group" aria-label="งาน"><button type="button" data-btab="exp" aria-pressed="'+(B.tab==="exp")+'">ส่งออก</button><button type="button" data-btab="imp" aria-pressed="'+(B.tab==="imp")+'">นำเข้า</button></div>'
+ +(B.tab==="imp"?'<div class="nx-seg" role="group" aria-label="สภาพของ mockup" style="flex-wrap:wrap;border-radius:24px"><button type="button" data-bst="0" aria-pressed="'+(st===0)+'">ยังไม่ได้อัปโหลด</button><button type="button" data-bst="1" aria-pressed="'+(st===1)+'">ตรวจไฟล์แล้ว (ตัวอย่าง)</button><button type="button" data-bst="2" aria-pressed="'+(st===2)+'">มีแถวที่มีปัญหา (ตัวอย่าง)</button></div>':'')+'</div>'
+ +(B.tab==="exp"?exp:imp)}
+
+// ───────── พื้นที่จัดเก็บ ─────────  ของจริง
+const FILES=[["เอกสารทะเบียนซอฟต์แวร์ (ISO)",43.5,77],["รูปพนักงาน",27.5,6],["สำรองข้อมูล (DB backup)",17.2,8],["ไฟล์แนบคลังความรู้ (KB)",3.1,1],["สำเนา PDF ใบ KPI",2.3,29],["ไฟล์แนบ/ลายเซ็นซ่อม",1.0,16],["แม่แบบ PDF ใบขอสิทธิ์",0.5245,3],["รูปแจ้งปัญหา",0.4599,12],["รูปผู้ใช้งาน",0.3657,6],["ไฟล์แนบการเคลื่อนไหว",0.3374,2],["โลโก้/เอกสารผู้ขาย",0.2297,16],["รูปของในคลัง",0.1628,4],["ลายเซ็น/รูปใบยืม",0.1599,5],["แม่แบบ PDF ใบ KPI",0.0807,1],["ลายเซ็น/รูปงานบำรุงรักษา",0.0793,3],["โลโก้/ไฟล์ลิขสิทธิ์ซอฟต์แวร์",0.0182,2],["ลายเซ็นใบขอสิทธิ์",0.0146,1]];
+const TABLES=[["agent_device_autostarts",1.27,6541],["audit_logs",0.828,1968],["assets",0.727,927],["agent_device_software",0.633,1815],["agent_heartbeat_buckets",0.344,839],["asset_movements",0.266,333],["employees",0.258,226],["agent_device_changes",0.25,411]];
+const mb=v=>v>=1?v.toFixed(1)+" MB":(v*1024).toFixed(0)+" KB";
+const ST={f:null,d:null};const OP=[0.92,0.62,0.4,0.24,0.12];
+function stor(key,title,used,quota,unit,foot,segs,sub){const p=used/quota*100,sel=ST[key];
+ return '<section class="nx-card nx-still nxdm-stor"><h3>'+title+'</h3><strong>'+used+'<span>MB จาก '+unit+' · ใช้ไป '+p.toFixed(1)+'%</span></strong><div class="nxdm-meter'+(p>=80?" warn":"")+'" role="img" aria-label="ใช้ไป '+p.toFixed(1)+'% ของโควตา"><i style="--p:'+p+'%"></i></div><p class="nxdm-note"><span class="nxdm-tag '+(p>=80?"warn":"ok")+'"><i></i>'+(p>=80?"ใกล้เต็ม":"ยังเหลือมาก")+'</span> · '+foot+'</p>'
+ +'<h3 style="margin-top:6px">ส่วนที่ใช้ไป แบ่งตาม'+sub+'</h3><div class="nxdm-stack">'+segs.map((s,i)=>'<button type="button" style="--f:'+Math.max(s[1],used*0.02)+';--o:'+OP[i]+'" data-seg="'+key+':'+i+'" aria-pressed="'+(sel===i)+'" aria-label="'+esc(s[0])+' '+mb(s[1])+'" title="'+esc(s[0])+' · '+mb(s[1])+'"></button>').join("")+'</div>'
+ +'<div>'+segs.map((s,i)=>'<button type="button" class="nxdm-leg" style="--o:'+OP[i]+'" data-seg="'+key+':'+i+'" aria-pressed="'+(sel===i)+'"><i></i><span>'+esc(s[0])+'</span><span>'+mb(s[1])+' · '+(s[1]/used*100).toFixed(0)+'%'+(s[2]?' · '+s[2]:'')+'</span></button>'+(sel===i&&s[3]?'<div class="nxdm-sub">'+s[3].map(x=>'<div><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join("")+'</div>':'')).join("")+'</div></section>'}
+function storePage(){const restF=FILES.slice(4),restFmb=restF.reduce((a,f)=>a+f[1],0);const topT=TABLES.slice(0,4),tsum=TABLES.reduce((a,t)=>a+t[1],0);
+ const fs=FILES.slice(0,4).map(f=>[f[0],f[1],f[2]+" ไฟล์"]).concat([["อีก 13 หมวด",restFmb,restF.reduce((a,f)=>a+f[2],0)+" ไฟล์",restF.map(f=>[f[0],mb(f[1])+" · "+f[2]+" ไฟล์"])]]);
+ const ds=topT.map(t=>[t[0],t[1],"≈"+t[2].toLocaleString()+" แถว"]).concat([["ตารางที่เหลือ 168 ตาราง และส่วนของระบบ",32.3-topT.reduce((a,t)=>a+t[1],0),"",TABLES.slice(4).map(t=>[t[0],mb(t[1])+" · ≈"+t[2].toLocaleString()+" แถว"]).concat([["ตารางอื่นและ index ของระบบ",mb(32.3-tsum)]])]]);
+ return head("พื้นที่จัดเก็บ","การใช้พื้นที่ไฟล์และฐานข้อมูล เทียบกับโควตาของแผน Supabase")
+ +'<div class="nxdm-two">'+stor("f","ไฟล์ (Storage)","97.0",1024,"1 GB","192 ไฟล์ · เหลือ 927.0 MB",fs,"หมวด")+stor("d","ฐานข้อมูล (PostgreSQL)","32.3",500,"500 MB","172 ตาราง · เหลือ 467.7 MB",ds,"ตาราง")+'</div>'
+ +'<p class="nxdm-note">กดส่วนของแถบหรือชื่อในรายการเพื่อเน้น · กดส่วนสุดท้ายเพื่อดูรายการที่เหลือ · โควตาอ้างอิงแผน Supabase Free ถ้าอัปเกรดแผนให้ตั้งค่า <code>SUPABASE_STORAGE_QUOTA_MB</code> และ <code>SUPABASE_DB_QUOTA_MB</code> บน Vercel · รูปถูกบีบอัดเป็น WebP อัตโนมัติ · ระบบเก็บกวาดไฟล์ที่ไม่มีใครอ้างถึงและไฟล์สำรองเก่าทุกสัปดาห์</p>'}
+
+// ───────── สำรองข้อมูล ─────────  ของจริง
+const BK={drill:"",editing:false,sel:0,check:"7 ต.ค. 2569 18:05",files:[["11 ต.ค.","18:05","2.20 MB","backup-2026-10-11T11-05-30-332Z.json",0],["10 ต.ค.","18:05","2.20 MB","backup-2026-10-10T11-05-30-573Z.json",0],["9 ต.ค.","18:05","2.20 MB","backup-2026-10-09T11-05-30-569Z.json",0],["8 ต.ค.","18:05","2.12 MB","backup-2026-10-08T11-05-31-046Z.json",0],["7 ต.ค.","18:05","2.11 MB","backup-2026-10-07T11-05-30-510Z.json",0],["6 ต.ค.","18:05","2.10 MB","backup-2026-10-06T11-05-30-201Z.json",0],["5 ต.ค.","18:05","2.10 MB","backup-2026-10-05T11-05-30-442Z.json",0],["4 ต.ค.","18:05","2.09 MB","backup-2026-10-04T11-05-30-118Z.json",0]]};
+const ASSETS=[["อุปกรณ์เสริม",211],["เครื่องคอมพิวเตอร์",205],["จอมอนิเตอร์",92],["คีย์บอร์ด / เมาส์",84],["เครื่องพิมพ์",74],["เครื่องสำรองไฟ",66],["โทรศัพท์มือถือ",37],["แท็บเล็ต",33],["Access Point Wifi",31],["โทรศัพท์ตั้งโต๊ะ",28],["โทรทัศน์",21],["ระบบควบคุมการเข้าออก",19],["อุปกรณ์เครือข่าย",16],["กล้องวงจรปิด",12]];
+function backupPage(){const f=BK.files;BK.sel=Math.min(BK.sel,f.length-1);const s=f[BK.sel];
+ return head("สำรองข้อมูล","สำรองอัตโนมัติทุกวัน 18:00 น. เก็บย้อนหลัง 7 วัน",'<button type="button" class="nxr-btn pri" id="bknow">'+ICON.db+'สำรองข้อมูลตอนนี้</button>')
+ +'<section class="nx-card nx-still nxdm-hero"><h2>'+(f.length?'ถ้าข้อมูลเสียตอนนี้ กู้กลับได้ถึง '+f[0][0]+' เวลา '+f[0][1]+' น.':'ยังไม่มีไฟล์สำรอง')+'<small>'+(f.length?f.length+' จุดกู้คืน ย้อนไปถึง '+f[f.length-1][0]+' · กดวันเพื่อดาวน์โหลดหรือลบไฟล์ของวันนั้น':'กด “สำรองข้อมูลตอนนี้” เพื่อสร้างไฟล์แรก')+'</small></h2>'
+ +(f.length?'<div class="nxdm-line" role="group" aria-label="ไฟล์สำรองรายวัน">'+f.slice().reverse().map((b,ri)=>{const i=f.length-1-ri;return '<button type="button" class="nxdm-dayb" data-day="'+i+'" aria-pressed="'+(BK.sel===i)+'" aria-label="ไฟล์สำรองของ '+b[0]+' เวลา '+b[1]+' ขนาด '+b[2]+'"><i'+(b[4]?' class="m"':'')+'></i><b>'+b[0]+'</b><small>'+b[1]+(b[4]?' · กดเอง':'')+'</small></button>'}).join("")+'</div>'
+  +'<div class="nxdm-row" style="border-top:1px solid var(--nx-line);padding-bottom:0"><div class="nxdm-main"><b>'+s[0]+' 2569 เวลา '+s[1]+' น.'+(s[4]?'<span class="nxdm-tag info"><i></i>กดสำรองเอง · เก็บ 2 วัน</span>':BK.sel===0?'<span class="nxdm-tag ok"><i></i>ล่าสุด</span>':'')+'</b><small><code>'+s[3]+'</code> · '+s[2]+'</small></div><div class="nxdm-acts"><button type="button" class="nxr-btn" data-toast="ดาวน์โหลด '+s[3]+'">'+ICON.down+'ดาวน์โหลด</button><button type="button" class="nxr-btn dng" id="bkdel">'+ICON.trash+'ลบไฟล์นี้</button></div></div>':'')
+ +'<p class="nxdm-note"><span class="nxdm-tag ok"><i></i>สำรองอัตโนมัติ</span> &nbsp; <span class="nxdm-tag info"><i></i>กดสำรองเอง</span> · <button type="button" class="nxr-btn" data-toast="โหลดรายการไฟล์ใหม่แล้ว" style="min-height:44px">'+ICON.refresh+'โหลดรายการใหม่</button></p></section>'
+ +'<div class="nxdm-sec"><h2><span>ความมั่นใจว่ากู้ได้จริง</span></h2><section class="nx-card nx-still nxdm-card">'
+ +'<div class="nxdm-row"><div class="nxdm-main"><b>ตรวจไฟล์สำรองล่าสุด<span class="nxdm-tag ok"><i></i>ผ่าน</span></b><small>ครบทุกตาราง จำนวนแถวตรงกับฐานข้อมูล ไม่มีการอ้างอิงขาด · ตรวจเมื่อ '+BK.check+' · ตรวจอัตโนมัติทุกวันพุธ</small></div><div class="nxdm-acts"><button type="button" class="nxr-btn" id="bkcheck">'+ICON.scan+'ตรวจตอนนี้</button></div></div>'
+ +'<div class="nxdm-row"><div class="nxdm-main"><b>ซ้อมกู้คืนครั้งถัดไป<span class="nxdm-tag '+(BK.drill?"ok":"warn")+'"><i></i>'+(BK.drill?BK.drill.split("-").reverse().join("/"):"ยังไม่ได้ตั้งกำหนด")+'</span></b><small>การตรวจไฟล์ไม่ได้ยืนยันว่ากู้ได้จริง ต้องมีคนรันสคริปต์กู้คืนเองไตรมาสละครั้ง</small></div><div class="nxdm-acts">'+(BK.editing?'<input class="nxdm-in" type="date" id="bkdate" value="'+BK.drill+'" aria-label="วันที่ซ้อมกู้คืนครั้งถัดไป" style="width:auto"><button type="button" class="nxr-btn" id="bksave">บันทึกกำหนด</button><button type="button" class="nxr-btn" id="bkcancel">ยกเลิก</button>':'<button type="button" class="nxr-btn" id="bkedit">'+ICON.cal+(BK.drill?"เปลี่ยนกำหนด":"ตั้งกำหนด")+'</button>')+'</div></div>'
+ +'<div class="nxdm-row"><div class="nxdm-main"><b>ชุดเต็มสำหรับเก็บนอกระบบ (ZIP)</b><small>ข้อมูลทุกตาราง (data.json) และรายการรูปอุปกรณ์ (images-manifest.json ลิงก์ใช้ได้ 1 ชั่วโมง) · ควรเก็บสำเนาไว้นอกระบบเป็นระยะ เช่น Google Drive ของบริษัท</small></div><div class="nxdm-acts"><button type="button" class="nxr-btn" data-toast="ดาวน์โหลด full-backup-2026-10-11.zip">'+ICON.zip+'ดาวน์โหลดชุดเต็ม</button></div></div>'
+ +'<details><summary>จำนวนอุปกรณ์ที่ควรอยู่ในไฟล์สำรอง · 929 รายการ'+ICON.right+'</summary><div class="nxdm-assets">'+ASSETS.map(a=>'<span>'+a[0]+'<b>'+a[1]+'</b></span>').join("")+'</div></details></section></div>'
+ +'<p class="nxdm-note">ไฟล์สำรองเป็น JSON ของข้อมูลทุกตาราง เก็บแยกจากฐานข้อมูลหลักในที่เก็บไฟล์ <code>db-backups</code> · ไฟล์ที่กดสำรองเองเก็บ 2 วัน และไม่เบียดไฟล์อัตโนมัติ</p>'}
+
+function render(keep){const y=window.scrollY;$("page").innerHTML=({trash:trashPage,keys:keysPage,bulk:bulkPage,store:storePage,backup:backupPage})[cur]();
+ $("pg").innerHTML=PAGES.map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>').join("");window.scrollTo(0,y);
+ if(keep){const el=document.querySelector(keep);if(el){el.focus();if(el.tagName==="INPUT"&&(el.type==="search"||el.type==="text")){const n=el.value.length;try{el.setSelectionRange(n,n)}catch{}}}}}
+const copy=t=>(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("คัดลอกแล้ว"),()=>toast("คัดลอกไม่ได้ในหน้านี้ เลือกข้อความแล้วคัดลอกเอง"));
+$("pg").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){cur=b.dataset.pg;render();window.scrollTo(0,0)}});
+$("dlg").addEventListener("input",e=>{if(e.target.id==="kname"&&K.form)K.form.name=e.target.value});
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("button");
+ if(!b){if(e.target.classList.contains("nxdm-dlg")&&!K.form)closeDlg();return}const d=b.dataset;
+ if(d.copy){copy(d.copy);return}
+ if(d.dlg){const y=dlgYes;closeDlg();if(d.dlg==="yes"&&y)y();return}
+ if(d.scope&&K.form){const f=K.form;f.scopes=f.scopes.includes(d.scope)?f.scopes.filter(s=>s!==d.scope):[...f.scopes,d.scope];f.err.scopes="";keyForm();$("dlg").querySelector('[data-scope="'+d.scope+'"]').focus();return}
+ if(d.kf==="cancel"||d.kf==="done"){K.form=null;closeDlg();render();return}
+ if(d.kf==="issue"){const f=K.form;f.err={};if(!f.name.trim())f.err.name="กรอกชื่อระบบหรือพาร์ทเนอร์ที่ถือ key นี้";if(!f.scopes.length)f.err.scopes="เลือกข้อมูลที่ดึงได้อย่างน้อย 1 อย่าง";if(f.err.name||f.err.scopes){keyForm();$("dlg").querySelector(f.err.name?"#kname":"[data-scope]").focus();return}
+  f.raw="sk_live_"+Math.random().toString(16).slice(2,10)+"ตัวอย่างไม่ใช่keyจริง";K.keys.unshift({id:Date.now(),name:f.name.trim(),prefix:f.raw.slice(0,12),scopes:f.scopes,active:true,by:"คุณ",at:"วันนี้",last:"ยังไม่เคยเรียก",calls:Array(14).fill(0),errs:Array(14).fill(0)});keyForm();render()}});
+$("page").addEventListener("input",e=>{const t=e.target;if(t.id==="tq"){T.q=t.value;render("#tq")}else if(t.id==="bkdate"){BK.drill=t.value}});
+$("page").addEventListener("change",e=>{const t=e.target;if(t.dataset.sel){const id=+t.dataset.sel;t.checked?T.sel.add(id):T.sel.delete(id);render('[data-sel="'+id+'"]')}});
+$("page").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.toast){toast(d.toast+" (ตัวอย่าง)");return}
+ if(d.copy){copy(d.copy);return}
+ if(d.grp){T.open[d.grp]=!T.open[d.grp];render('[data-grp="'+d.grp+'"]')}
+ else if(d.more){T.more[d.more]=(T.more[d.more]||8)+8;render('[data-more="'+d.more+'"]')}
+ else if(d.restore){const t=TRASH.find(x=>x.id===+d.restore);TRASH.splice(TRASH.indexOf(t),1);T.sel.delete(t.id);toast("กู้คืน “"+t.label+"” แล้ว");render()}
+ else if(b.id==="tclear"){T.sel.clear();render()}
+ else if(b.id==="trestore"){const n=T.sel.size;for(const id of T.sel){const t=TRASH.find(x=>x.id===id);if(t)TRASH.splice(TRASH.indexOf(t),1)}T.sel.clear();toast("กู้คืน "+n+" รายการแล้ว");render()}
+ else if(b.id==="tpurge"){const n=T.sel.size;ask("ลบ "+n+" รายการถาวร?","รายการที่เลือกจะถูกลบออกจากฐานข้อมูล กู้คืนไม่ได้อีก","ลบถาวร "+n+" รายการ",true,()=>{for(const id of T.sel){const t=TRASH.find(x=>x.id===id);if(t)TRASH.splice(TRASH.indexOf(t),1)}T.sel.clear();toast("ลบถาวรแล้ว");render()})}
+ else if(d.demo){K.demo=d.demo==="1";K.keys=K.demo?JSON.parse(JSON.stringify(DEMOKEYS)):[];render()}
+ else if(b.id==="knew"){K.form={name:"",scopes:[],err:{}};keyForm();$("dlg").querySelector("#kname").focus()}
+ else if(d.revoke){const k=K.keys.find(x=>String(x.id)===d.revoke);ask("เพิกถอน key ของ “"+k.name+"”?","ระบบที่ถือ key นี้จะเรียกข้อมูลไม่ได้ทันที ย้อนกลับไม่ได้ ต้องออก key ใหม่แทน","เพิกถอน",true,()=>{k.active=false;k.revoked="วันนี้";toast("เพิกถอนแล้ว");render()})}
+ else if(d.btab){B.tab=d.btab;render('[data-btab="'+d.btab+'"]')}
+ else if(d.scope2){B.scope=d.scope2;render('[data-scope2="'+d.scope2+'"]')}
+ else if(d.bst){B.st=+d.bst;B.f="all";render()}
+ else if(b.id==="bpick"){B.st=1;render()}
+ else if(b.id==="breset"){B.st=0;B.f="all";render()}
+ else if(d.bf){B.f=d.bf;render('[data-bf="'+d.bf+'"]')}
+ else if(b.id==="bapply"){ask("ยืนยันนำเข้า 20 รายการ?","เพิ่ม 4 · แก้ไข 15 · <b style=\"color:var(--nx-crit)\">ลบพนักงาน 1 คน</b> (อุปกรณ์ที่ถืออยู่ถูกคืนเข้าคลังอัตโนมัติ)","ยืนยันนำเข้า",true,()=>{B.st=0;toast("นำเข้าเสร็จ: เพิ่ม 4 · แก้ไข 15 · ลบ 1");render()})}
+ else if(d.seg){const [k,i]=d.seg.split(":");ST[k]=ST[k]===+i?null:+i;render('.nxdm-leg[data-seg="'+d.seg+'"]')}
+ else if(d.day){BK.sel=+d.day;render('[data-day="'+d.day+'"]')}
+ else if(b.id==="bknow"){BK.files.unshift(["11 ต.ค.","19:40","2.20 MB","backup-2026-10-11T12-40-02-118Z-manual.json",1]);if(BK.files.length>8)BK.files.pop();BK.sel=0;toast("สำรองข้อมูลสำเร็จ");render()}
+ else if(b.id==="bkcheck"){BK.check="11 ต.ค. 2569 19:41";toast("ตรวจแล้ว ผ่าน ไฟล์สำรองสมบูรณ์");render("#bkcheck")}
+ else if(b.id==="bkedit"){BK.editing=true;render("#bkdate")}
+ else if(b.id==="bkcancel"){BK.editing=false;render("#bkedit")}
+ else if(b.id==="bksave"){BK.editing=false;toast(BK.drill?"บันทึกกำหนดซ้อมกู้คืนแล้ว":"ยกเลิกกำหนดซ้อมกู้คืนแล้ว");render("#bkedit")}
+ else if(b.id==="bkdel"){const f=BK.files[BK.sel];ask("ลบไฟล์สำรองของ "+f[0]+" เวลา "+f[1]+"?","ไฟล์จะถูกลบถาวร กู้คืนไม่ได้"+(BK.sel===0?" และเป็นไฟล์ล่าสุด ลบแล้วจุดกู้คืนล่าสุดจะถอยไปเป็น "+(BK.files[1]?BK.files[1][0]:"ไม่มีเลย"):""),"ลบไฟล์สำรอง",true,()=>{BK.files.splice(BK.sel,1);toast("ลบไฟล์สำรองแล้ว");render()})}
+});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+
+</script>
