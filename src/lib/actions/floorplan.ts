@@ -356,7 +356,7 @@ export async function updateDesk(id: number, d: { x?: number; y?: number; rotati
       data.code = code;
     }
     const row = await prisma.floorDesk.update({ where: { id }, data });
-    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", d.code !== undefined ? "ตั้งเลขโต๊ะ" : ""].filter(Boolean).join(" / ");
+    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", d.code !== undefined ? "ตั้งเลข" : ""].filter(Boolean).join(" / ");
     await logAudit({ entity: "floor_desk", entityId: id, entityRef: deskName(row), action: "update", byEmail: email, summary: `${what || "แก้"}โต๊ะ ${deskName(row)}` });
     revalidatePath("/network/floorplan");
     return { success: true };
