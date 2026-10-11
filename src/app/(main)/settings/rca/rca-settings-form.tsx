@@ -1,76 +1,111 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/ui/field";
-import { SectionCard } from "@/components/ui/section-card";
-import { FormErrorSummary } from "@/components/ui/form-error-summary";
-import { focusFirstError } from "@/lib/focus-first-error";
+import { Plus, X } from "lucide-react";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { saveRcaSettings } from "@/lib/actions/rca-settings";
-import type { RcaSettings } from "@/lib/rca/rca.pure";
+import { DEFAULT_RCA_SETTINGS, RCA_LIMITS, type RcaSettings } from "@/lib/rca/rca.pure";
+import { ConfigPage, NumStepper, SaveBar, clampInt } from "@/components/settings/nx-config-parts";
 
+// ช่วงเดียวกับที่ parseRcaSettings (rca.pure.ts) ปัดค่าให้ตอนอ่าน — ค่าที่พิมพ์นอกช่วงถูกปัดเมื่อออกจากช่อง
+const RANGE = { count: [2, 20], window: [30, 730], watch: [7, 730], rpn: [20, 1000] } as const;
+type NumKey = keyof typeof RANGE;
+type Values = { cats: string[] } & Record<NumKey, string>;
+
+const toValues = (s: RcaSettings): Values => ({
+  cats: s.fishboneCategories, count: String(s.repeatMinCount), window: String(s.repeatWindowDays),
+  watch: String(s.recurrenceWatchDays), rpn: String(s.fmeaRpnThreshold),
+});
+
+/** เกณฑ์เขียนเป็นประโยคเติมตัวเลข (อ่านแล้วรู้เลยว่าเกณฑ์หมายถึงอะไร) · หมวดก้างปลาเป็นป้ายเพิ่ม/เอาออก (เดิมเป็นกล่องข้อความบรรทัดละหมวด) */
 export function RcaSettingsForm({ settings }: { settings: RcaSettings }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const initial = { cats: settings.fishboneCategories.join("\n"), count: String(settings.repeatMinCount), window: String(settings.repeatWindowDays), watch: String(settings.recurrenceWatchDays), rpn: String(settings.fmeaRpnThreshold) };
-  const [base, setBase] = useState(initial);
-  const [v, setV] = useState(initial);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const summaryRef = useRef<HTMLDivElement>(null);
-  const dialog = usePageExitGuard(JSON.stringify(v) !== JSON.stringify(base));
-  const set = (k: keyof typeof initial, val: string) => { setV((p) => ({ ...p, [k]: val })); setErrors((e) => ({ ...e, [k]: "" })); };
+  const [base, setBase] = useState<Values>(() => toValues(settings));
+  const [v, setV] = useState<Values>(() => toValues(settings));
+  const [newCat, setNewCat] = useState("");
 
-  function submit(e: React.SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const cats = v.cats.split("\n").map((s) => s.trim()).filter(Boolean);
-    const errs: Record<string, string> = {};
-    if (cats.length === 0) errs.cats = "ต้องมีอย่างน้อย 1 หมวด";
-    for (const [k, label, min] of [["count", "จำนวนครั้ง", 2], ["window", "ช่วงวัน", 30], ["watch", "จำนวนวัน", 7], ["rpn", "เกณฑ์ RPN", 20]] as const) {
-      const n = Number(v[k]);
-      if (!Number.isInteger(n) || n < min) errs[k] = `${label}ต้องเป็นจำนวนเต็มตั้งแต่ ${min} ขึ้นไป`;
-    }
-    setErrors(errs);
-    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
+  const num = (k: NumKey) => clampInt(v[k], RANGE[k][0], RANGE[k][1]);
+  const baseNum = (k: NumKey) => clampInt(base[k], RANGE[k][0], RANGE[k][1]);
+  const dirtyCount = (Object.keys(RANGE) as NumKey[]).filter((k) => num(k) !== baseNum(k)).length + (v.cats.join("\n") !== base.cats.join("\n") ? 1 : 0);
+  const dialog = usePageExitGuard(dirtyCount > 0);
+  const d = DEFAULT_RCA_SETTINGS;
+
+  const stepper = (k: NumKey, label: string) => (
+    <NumStepper value={v[k]} min={RANGE[k][0]} max={RANGE[k][1]} label={label} disabled={pending} onChange={(val) => setV((p) => ({ ...p, [k]: val }))} />
+  );
+  const full = v.cats.length >= RCA_LIMITS.maxFishboneCategories;
+
+  function addCat() {
+    const name = newCat.trim().slice(0, RCA_LIMITS.maxCategoryName);
+    if (!name || full) return;
+    if (v.cats.includes(name)) { toast.error(`มีหมวด “${name}” อยู่แล้ว`); return; }
+    setV((p) => ({ ...p, cats: [...p.cats, name] }));
+    setNewCat("");
+  }
+
+  function save() {
     start(async () => {
-      const r = await saveRcaSettings({ fishboneCategories: cats, repeatMinCount: Number(v.count), repeatWindowDays: Number(v.window), recurrenceWatchDays: Number(v.watch), fmeaRpnThreshold: Number(v.rpn) });
+      const r = await saveRcaSettings({
+        fishboneCategories: v.cats, repeatMinCount: num("count"), repeatWindowDays: num("window"),
+        recurrenceWatchDays: num("watch"), fmeaRpnThreshold: num("rpn"),
+      });
       if (!r.ok) { toast.error(r.error); return; }
+      const clean: Values = { cats: v.cats, count: String(num("count")), window: String(num("window")), watch: String(num("watch")), rpn: String(num("rpn")) };
+      setV(clean); setBase(clean);
       toast.success("บันทึกตั้งค่าแล้ว");
-      setBase(v);
       router.refresh();
     });
   }
 
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-4">
-      <FormErrorSummary ref={summaryRef} errors={errors} />
-      <SectionCard title="หมวดก้างปลา">
-        <Field id="f-cats" label="หมวด (หนึ่งบรรทัดต่อหนึ่งหมวด)" required error={errors.cats} hint="ใช้เป็นหมวดเริ่มต้นของเรื่องใหม่ — เรื่องเก่าที่มีหมวดอื่นอยู่แล้วไม่ถูกลบ">
-          <Textarea value={v.cats} onChange={(e) => set("cats", e.target.value)} rows={7} />
-        </Field>
-      </SectionCard>
-      <SectionCard title="เกณฑ์ &quot;ควรเปิดเรื่อง RCA&quot;">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field id="f-count" label="ซ่อมตั้งแต่ (ครั้ง)" required error={errors.count}><Input type="number" inputMode="numeric" value={v.count} onChange={(e) => set("count", e.target.value)} /></Field>
-          <Field id="f-window" label="ภายใน (วัน)" required error={errors.window}><Input type="number" inputMode="numeric" value={v.window} onChange={(e) => set("window", e.target.value)} /></Field>
-        </div>
-      </SectionCard>
-      <SectionCard title="เกิดซ้ำหลังปิดเรื่อง">
-        <Field id="f-watch" label="เฝ้าดูหลังปิดเรื่อง (วัน)" required error={errors.watch} hint="ถ้าเครื่องเดิมถูกซ่อมอีกภายในกี่วันหลังปิดเรื่อง จะแจ้งว่าเกิดซ้ำ">
-          <Input type="number" inputMode="numeric" value={v.watch} onChange={(e) => set("watch", e.target.value)} />
-        </Field>
-      </SectionCard>
-      <SectionCard title="FMEA">
-        <Field id="f-rpn" label="เกณฑ์ความเสี่ยงสูง (RPN ตั้งแต่)" required error={errors.rpn} hint="RPN = ความรุนแรง × โอกาสเกิด × การตรวจพบ (สูงสุด 1000) — มาตรฐานทั่วไปใช้ 200">
-          <Input type="number" inputMode="numeric" value={v.rpn} onChange={(e) => set("rpn", e.target.value)} />
-        </Field>
-      </SectionCard>
-      <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
+    <ConfigPage title="ตั้งค่า RCA / CAPA / FMEA" sub="หมวดก้างปลา และเกณฑ์ที่ระบบใช้แนะนำให้เปิดเรื่อง RCA">
+      <div className="nxcfg-sec">
+        <h2>เกณฑ์</h2>
+        <section className="nx-card nx-still nxcfg-card">
+          <div className="nxcfg-say">
+            เครื่องเดียวกันถูกซ่อมตั้งแต่ {stepper("count", "จำนวนครั้ง")} ครั้ง ภายใน {stepper("window", "ช่วงวัน")} วัน ระบบจะแนะนำให้เปิดเรื่อง RCA
+            <small>ค่าเริ่มต้น {d.repeatMinCount} ครั้ง ภายใน {d.repeatWindowDays} วัน · ตั้งได้ {RANGE.count[0]}–{RANGE.count[1]} ครั้ง และ {RANGE.window[0]}–{RANGE.window[1]} วัน</small>
+          </div>
+          <div className="nxcfg-say">
+            หลังปิดเรื่อง เฝ้าดูต่ออีก {stepper("watch", "จำนวนวันที่เฝ้าดูหลังปิดเรื่อง")} วัน ถ้าเครื่องเดิมถูกซ่อมอีกจะแจ้งว่าเกิดซ้ำ
+            <small>ค่าเริ่มต้น {d.recurrenceWatchDays} วัน · ตั้งได้ {RANGE.watch[0]}–{RANGE.watch[1]} วัน</small>
+          </div>
+          <div className="nxcfg-say">
+            FMEA ถือว่าความเสี่ยงสูงเมื่อ RPN ตั้งแต่ {stepper("rpn", "เกณฑ์ RPN ความเสี่ยงสูง")}
+            <small>RPN = ความรุนแรง × โอกาสเกิด × การตรวจพบ (สูงสุด 1000) · ค่าเริ่มต้น {d.fmeaRpnThreshold}</small>
+          </div>
+        </section>
+      </div>
+
+      <div className="nxcfg-sec">
+        <h2>หมวดก้างปลา · {v.cats.length} หมวด</h2>
+        <section className="nx-card nx-still nxcfg-card">
+          <div className="nxcfg-chips">
+            {v.cats.map((c) => (
+              <span key={c} className="nxcfg-chip">
+                {c}
+                {/* ต้องเหลืออย่างน้อย 1 หมวด — หมวดสุดท้ายเอาออกไม่ได้ */}
+                <button type="button" aria-label={`เอาหมวด ${c} ออก`} disabled={pending || v.cats.length <= 1} onClick={() => setV((p) => ({ ...p, cats: p.cats.filter((x) => x !== c) }))}>
+                  <X aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <form className="nxcfg-add" onSubmit={(e) => { e.preventDefault(); addCat(); }}>
+            <input className="nxcfg-in" value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="ชื่อหมวดใหม่" aria-label="ชื่อหมวดใหม่" maxLength={RCA_LIMITS.maxCategoryName} disabled={pending || full} />
+            <button type="submit" className="nxr-btn" disabled={pending || full || !newCat.trim()}><Plus aria-hidden="true" />เพิ่มหมวด</button>
+          </form>
+          <p className="nxcfg-note" style={{ paddingBottom: 16 }}>
+            ใช้เป็นหมวดเริ่มต้นของเรื่องใหม่ · เรื่องเก่าที่มีหมวดอื่นอยู่แล้วไม่ถูกลบ · มีได้ 1–{RCA_LIMITS.maxFishboneCategories} หมวด
+          </p>
+        </section>
+      </div>
+
+      <SaveBar dirtyCount={dirtyCount} saving={pending} onSave={save} onUndo={() => setV(base)} />
       {dialog}
-    </form>
+    </ConfigPage>
   );
 }

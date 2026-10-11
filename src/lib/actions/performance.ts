@@ -209,7 +209,7 @@ export async function deleteLeaveEntry(id: number): Promise<ActionResult> {
 /** บันทึกโควตาวันลา (map: LeaveType → จำนวนวัน as string) ที่ Settings > ระบบ ค่าว่าง/≤0 = ตัดออก (ใช้ default) */
 export async function saveLeaveQuotaConfig(map: Record<string, string>): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const clean: Record<string, number> = {};
     for (const [type, raw] of Object.entries(map)) {
       if (!(type in LEAVE_QUOTAS)) continue;
@@ -217,7 +217,11 @@ export async function saveLeaveQuotaConfig(map: Record<string, string>): Promise
       if (Number.isFinite(n) && n > 0 && n <= 365) clean[type] = n;
     }
     const res = await setAppSettings({ [LEAVE_QUOTA_KEY]: JSON.stringify(clean) });
-    if (res.ok) revalidatePath(PATH);
+    if (res.ok) {
+      const list = Object.entries(clean).map(([type, days]) => `${type}=${days} วัน`).join(", ");
+      await logAudit({ entity: "app_setting", entityRef: LEAVE_QUOTA_KEY, action: "update", byEmail: admin.email, summary: list ? `ตั้งโควตาวันลา: ${list}` : "ล้างค่าตั้งโควตาวันลาทั้งหมด (กลับไปใช้ค่าเริ่มต้น)" });
+      revalidatePath(PATH);
+    }
     return res;
   } catch (e) {
     return { ok: false, error: (e as Error).message };

@@ -1,0 +1,125 @@
+/*
+ * หน้าค่าตั้งของระบบ 5 หน้า — ธีม nx · ตัวย่อ nxcfg-
+ *   /settings/lifecycle · /settings/leave-quota · /settings/rca · /settings/pm-auto-check · /settings/service-hub
+ * แบบที่ผู้ใช้เลือก 2569-10-11: แบบ A "ใบค่าตั้ง" (docs/mockups/settings-forms-nx-minimal.html)
+ * และหน้ารวมบริการพับ/กางทีละบริการตามแบบ B (settings-forms-nx-minimal-b.html)
+ * ชิ้นส่วนกลางอยู่ที่ components/settings/nx-config-parts.tsx · ใช้คู่กับ nx-theme.css + nx-requests.css + nx-repair-report.css
+ */
+.nasx .nxcfg .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nasx .nxcfg .nx-seg button { min-height: 44px; }
+.nxcfg .nxr-wrap { max-width: 1100px; }
+.nxcfg-sec { display: grid; gap: 10px; }
+.nxcfg-sec > h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxcfg-card { padding: 4px 22px; }
+.nxcfg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxcfg-row:first-child { border-top: 0; }
+.nxcfg-lab { min-width: 0; display: grid; gap: 2px; }
+.nxcfg-lab b { font-weight: 500; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxcfg-lab b code { font-family: var(--nx-mono); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxcfg-lab small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+.nxcfg-own { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--nx-info); white-space: nowrap; }
+.nxcfg-own i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxcfg-ctl { display: flex; align-items: center; gap: 8px; }
+/* ช่องตัวเลข + หน่วย + ปุ่มลด/เพิ่ม */
+.nxcfg-num { display: inline-grid; grid-template-columns: 44px 68px 44px; align-items: center; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); overflow: hidden; }
+.nasx .nxcfg-num button, .nxcfg-num button { display: grid; place-items: center; height: 44px; font: inherit; font-size: 18px; color: var(--nx-soft); cursor: pointer; }
+.nxcfg-num button:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nxcfg-num input, .nasx .nxcfg-num input { width: 100%; height: 44px; padding: 0; border: 0; border-inline: 1px solid var(--nx-line); background: none; color: var(--nx-text); font: inherit; font-size: 16px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.nxcfg-num input::-webkit-outer-spin-button, .nxcfg-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.nasx .nxcfg-num:focus-within { border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nasx .nxcfg-num input:focus-visible { outline: none; }
+.nxcfg-unit { font-size: 13.5px; color: var(--nx-muted); min-width: 44px; }
+.nasx .nxcfg-rst, .nxcfg-rst { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); cursor: pointer; }
+.nxcfg-rst svg { width: 16px; height: 16px; }
+.nxcfg-rst[hidden] + .nxcfg-rst-gap, .nxcfg-rst-gap { width: 44px; }
+.nxcfg-in, .nasx .nxcfg-in { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; min-width: 0; }
+.nxcfg-in::placeholder { color: var(--nx-muted); }
+.nasx .nxcfg-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+/* สวิตช์ */
+.nasx .nxcfg-sw, .nxcfg-sw { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; font: inherit; font-size: 13.5px; color: var(--nx-muted); cursor: pointer; white-space: nowrap; }
+.nxcfg-sw i { position: relative; width: 36px; height: 20px; border-radius: 999px; background: rgb(var(--nx-w) / 0.16); }
+.nxcfg-sw i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--nx-surface); transition: translate .15s; }
+.nxcfg-sw[aria-checked="true"] { color: var(--nx-ok); } .nxcfg-sw[aria-checked="true"] i { background: var(--nx-ok); } .nxcfg-sw[aria-checked="true"] i::after { translate: 16px 0; }
+/* ── อายุใช้งานอุปกรณ์: 2 คอลัมน์ + แถบความยาว ── */
+.nxcfg-life { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; }
+.nxcfg-life .nxcfg-row { grid-template-columns: minmax(0, 1fr) auto; }
+.nxcfg-life .nxcfg-row:nth-child(2) { border-top: 0; }
+.nxcfg-bar { height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); margin-top: 6px; overflow: hidden; }
+.nxcfg-bar i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+/* ── โควตาวันลา: ป้ายตัวเลขใหญ่ ── */
+.nxcfg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.nxcfg-tile { display: grid; gap: 12px; padding: 20px; justify-items: start; }
+.nxcfg-tile h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxcfg-tile strong { font-size: 44px; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nxcfg-tile strong span { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; margin-left: 6px; }
+.nxcfg-tile small { font-size: 13px; color: var(--nx-muted); }
+/* ── RCA: ประโยคเติมตัวเลข ── */
+.nxcfg-say { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 16px 0; border-top: 1px solid var(--nx-line); font-size: 15px; line-height: 1.6; }
+.nxcfg-say:first-child { border-top: 0; }
+.nxcfg-say small { flex-basis: 100%; font-size: 13px; color: var(--nx-muted); }
+.nxcfg-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; }
+.nxcfg-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 0 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14.5px; }
+.nasx .nxcfg-chip button, .nxcfg-chip button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--nx-muted); cursor: pointer; }
+.nxcfg-chip button:hover { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxcfg-chip svg { width: 14px; height: 14px; }
+.nxcfg-add { display: grid; grid-template-columns: minmax(0, 320px) max-content; justify-content: start; gap: 8px; padding-bottom: 16px; }
+/* ── auto-check PM: ตารางเกณฑ์ × ชนิดเครื่อง ── */
+.nxcfg-mx { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, 200px); align-items: center; gap: 0 12px; border-top: 1px solid var(--nx-line); padding: 10px 0; }
+.nxcfg-mx.hd { border-top: 0; font-size: 13px; color: var(--nx-muted); padding: 14px 0 6px; }
+.nxcfg-mx > div { display: flex; align-items: center; gap: 8px; }
+.nxcfg-mx .who { display: none; font-size: 13px; color: var(--nx-muted); min-width: 120px; }
+/* ── ข้อความหน้ารวมบริการ: ช่องกรอก + ตัวอย่างการ์ด ── */
+.nxcfg-svc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 14px 24px; align-items: start; padding: 18px 0; border-top: 1px solid var(--nx-line); }
+.nxcfg-svc:first-child { border-top: 0; }
+.nxcfg-svc h3 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; font-weight: 500; }
+.nxcfg-flds { display: grid; gap: 12px; }
+.nxcfg-flds label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxcfg-flds label span { display: flex; justify-content: space-between; gap: 8px; }
+.nxcfg-flds label span em { font-style: normal; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxcfg-prev { display: grid; gap: 4px; padding: 16px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+.nxcfg-prev small:first-child { font-size: 13px; color: var(--nx-muted); }
+.nxcfg-prev b { font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
+.nxcfg-prev span { font-size: 13.5px; line-height: 1.5; color: var(--nx-muted); overflow-wrap: anywhere; }
+/* ── แถบบันทึกเกาะขอบล่าง ── */
+.nxcfg-save { position: sticky; bottom: 14px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px 12px 20px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxcfg-save p { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--nx-soft); }
+.nxcfg-save p i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); }
+.nxcfg-save p.ok i { background: var(--nx-ok); }
+.nxcfg-save div { display: flex; gap: 8px; }
+.nasx .nxcfg .nxcfg-save .nxr-btn.pri { min-width: 132px; }
+
+@container nxr (max-width: 900px) {
+  .nxcfg-life { grid-template-columns: minmax(0, 1fr); } .nxcfg-life .nxcfg-row:nth-child(2) { border-top: 1px solid var(--nx-line); }
+  .nxcfg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxcfg-svc { grid-template-columns: minmax(0, 1fr); }
+  .nxcfg-mx { grid-template-columns: minmax(0, 1fr); gap: 6px; } .nxcfg-mx.hd { display: none; } .nxcfg-mx .who { display: block; }
+}
+@container nxr (max-width: 560px) {
+  .nxcfg-card { padding: 4px 16px; }
+  .nxcfg-row { grid-template-columns: minmax(0, 1fr); }
+  .nxcfg-tiles { grid-template-columns: minmax(0, 1fr); }
+  .nxcfg-add { grid-template-columns: minmax(0, 1fr); }
+  .nxcfg-save { bottom: 8px; padding: 12px; } .nxcfg-save div { width: 100%; } .nxcfg-save div .nxr-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .nxcfg-sw i::after { transition: none; } }
+
+/* ── หน้ารวมบริการ: พับ/กางทีละบริการ (จากแบบ B) ── */
+.nxcfg-acc { border-top: 1px solid var(--nx-line); }
+.nxcfg-acc:first-child { border-top: 0; }
+.nasx .nxcfg-acch, .nxcfg-acch { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; min-height: 68px; padding: 10px 0; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxcfg-acch > svg { width: 16px; height: 16px; color: var(--nx-muted); transition: rotate .15s; grid-row: 1 / span 2; }
+.nxcfg-acch[aria-expanded="true"] > svg { rotate: 90deg; }
+.nxcfg-acch > i { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgb(var(--nx-w) / 0.07); color: var(--nx-soft); }
+.nxcfg-acch > i svg { width: 18px; height: 18px; }
+.nxcfg-acch b { grid-column: 3; font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxcfg-acch small { grid-column: 3; font-size: 13px; line-height: 1.5; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxcfg-acch > span { grid-row: 1 / span 2; grid-column: 4; }
+.nasx .nxcfg-acch:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 12px; }
+.nxcfg-accb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 14px 24px; align-items: start; padding: 4px 0 20px 30px; }
+.nxcfg-accb > div:last-child { grid-column: 1 / -1; }
+.nxcfg-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nasx .nxcfg .nxr-btn:disabled { opacity: .45; cursor: not-allowed; }
+.nasx .nxcfg-chip button:disabled { opacity: .35; cursor: not-allowed; }
+.nasx .nxcfg-num button:disabled { opacity: .35; cursor: not-allowed; }
+@container nxr (max-width: 900px) { .nxcfg-accb { grid-template-columns: minmax(0, 1fr); padding-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .nxcfg-acch > svg { transition: none; } }

@@ -1,54 +1,61 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
 import { saveLeaveQuotaConfig } from "@/lib/actions/performance";
+import { ConfigPage, NumStepper, OwnTag, ResetButton, SaveBar, clampInt } from "@/components/settings/nx-config-parts";
 import type { LeaveType } from "@prisma/client";
 
-export type LeaveQuotaRow = { type: LeaveType; label: string; current: number };
+/** current = ค่าที่มีผลตอนนี้ · def = ค่าเริ่มต้นของประเภท */
+export type LeaveQuotaRow = { type: LeaveType; label: string; current: number; def: number };
+
+const MIN = 1, MAX = 365;
+const toValues = (rows: LeaveQuotaRow[]) => Object.fromEntries(rows.map((r) => [r.type, String(r.current)]));
 
 export function LeaveQuotaConfigForm({ rows }: { rows: LeaveQuotaRow[] }) {
-  const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(rows.map((r) => [r.type, String(r.current)]))
-  );
+  const router = useRouter();
+  const [base, setBase] = useState<Record<string, string>>(() => toValues(rows));
+  const [values, setValues] = useState<Record<string, string>>(() => toValues(rows));
   const [saving, setSaving] = useState(false);
+
+  const daysOf = (type: string) => clampInt(values[type] ?? "", MIN, MAX);
+  const dirtyCount = rows.filter((r) => daysOf(r.type) !== clampInt(base[r.type] ?? "", MIN, MAX)).length;
 
   async function onSave() {
     setSaving(true);
-    const res = await saveLeaveQuotaConfig(values);
+    // ประเภทที่เท่าค่าเริ่มต้นส่งเป็นว่าง = ไม่เก็บค่าตั้งทับ (action ตัดค่าว่างออกเอง)
+    const payload = Object.fromEntries(rows.map((r) => [r.type, daysOf(r.type) === r.def ? "" : String(daysOf(r.type))]));
+    const res = await saveLeaveQuotaConfig(payload);
     setSaving(false);
-    if (res.ok) toast.success("บันทึกโควตาวันลาแล้ว");
-    else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+    if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+    const clean = Object.fromEntries(rows.map((r) => [r.type, String(daysOf(r.type))]));
+    setValues(clean); setBase(clean);
+    toast.success("บันทึกโควตาวันลาแล้ว");
+    router.refresh();
   }
 
   return (
-    <Card className="p-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {rows.map((r) => (
-          <label key={r.type} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
-            <span className="min-w-0 flex-1 truncate text-sm text-foreground">{r.label}</span>
-            <span className="flex items-center gap-1.5">
-              <input
-                type="number" inputMode="numeric" min={1} max={365}
-                value={values[r.type] ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, [r.type]: e.target.value }))}
-                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-right text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                aria-label={`โควตา${r.label} (วัน/ปี)`}
-              />
-              <span className="text-xs text-muted-foreground">วัน/ปี</span>
-            </span>
-          </label>
-        ))}
+    <ConfigPage title="โควตาวันลา" sub="จำนวนวันลามาตรฐานต่อปี ต่อประเภท · ใช้แสดงในหน้า IT Performance Board">
+      <div className="nxcfg-tiles">
+        {rows.map((r) => {
+          const days = daysOf(r.type);
+          const own = days !== r.def;
+          return (
+            <section key={r.type} className="nx-card nx-still nxcfg-tile">
+              <h3>{r.label} <OwnTag show={own} /></h3>
+              <strong>{days}<span>วัน/ปี</span></strong>
+              <div className="nxcfg-ctl">
+                <NumStepper value={values[r.type] ?? ""} min={MIN} max={MAX} label={`โควตา${r.label} (วัน/ปี)`} disabled={saving}
+                  onChange={(v) => setValues((prev) => ({ ...prev, [r.type]: v }))} />
+                <ResetButton show={own} label={r.label} onClick={() => setValues((prev) => ({ ...prev, [r.type]: String(r.def) }))} />
+              </div>
+              <small>ค่าเริ่มต้น {r.def} วัน/ปี</small>
+            </section>
+          );
+        })}
       </div>
-      <div className="mt-4 flex justify-end">
-        <button
-          onClick={onSave} disabled={saving}
-          className="surface surface-interactive rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          {saving ? "กำลังบันทึก…" : "บันทึก"}
-        </button>
-      </div>
-    </Card>
+      <SaveBar dirtyCount={dirtyCount} saving={saving} onSave={onSave} onUndo={() => setValues(base)} />
+    </ConfigPage>
   );
 }

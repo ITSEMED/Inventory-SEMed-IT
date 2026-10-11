@@ -1,6 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
 import { getPmAutoCheckConfig } from "@/lib/actions/pm-auto-check";
 import { PmAutoCheckForm } from "./pm-auto-check-form";
@@ -16,13 +18,14 @@ export default async function PmAutoCheckSettingsPage() {
   return (
     <PageShell
       title="เกณฑ์ auto-check งาน PM"
-      subtitle="ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติเมื่อเครื่องมีข้อมูลสดตรงเกณฑ์ที่ตั้งไว้ — ช่างยกเลิก/แก้เองได้เสมอ"
+      subtitle="ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติเมื่อเครื่องมีข้อมูลสดตรงเกณฑ์ที่ตั้งไว้ — ช่างยกเลิกติ๊กได้เสมอ"
     >
-      <p className="text-sm text-muted-foreground">
-        ใช้ได้เฉพาะงาน PM ของหมวด &quot;เครื่องคอมพิวเตอร์&quot;/&quot;เซิร์ฟเวอร์&quot; ที่ผูกกับ Agent Computers แล้วเท่านั้น —
-        เครื่องที่ยังไม่ผูก Agent หรือไม่มี full-scan ล่าสุดภายใน 3 วัน checklist จะกลับเป็นติ๊กมือตามปกติ
-      </p>
-      <PmAutoCheckForm deviceTypes={[...AUTO_CHECK_DEVICE_TYPES]} config={config} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <PmAutoCheckForm deviceTypes={[...AUTO_CHECK_DEVICE_TYPES]} config={config} />
+        </div>
+      </div>
     </PageShell>
   );
 }

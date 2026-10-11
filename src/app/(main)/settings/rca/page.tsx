@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
 import { loadRcaSettings } from "@/lib/rca-query";
 import { RcaSettingsForm } from "./rca-settings-form";
@@ -11,8 +12,12 @@ export default async function RcaSettingsPage() {
   const settings = await loadRcaSettings();
   return (
     <PageShell title="ตั้งค่า RCA/CAPA" subtitle="หมวดก้างปลา และเกณฑ์แนะนำให้เปิดเรื่อง RCA">
-      <BackLink href="/settings" label="กลับหน้าตั้งค่า" className="w-fit" />
-      <RcaSettingsForm settings={settings} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <RcaSettingsForm settings={settings} />
+        </div>
+      </div>
     </PageShell>
   );
 }

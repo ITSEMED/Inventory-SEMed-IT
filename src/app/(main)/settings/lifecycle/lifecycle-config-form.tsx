@@ -1,55 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
 import { saveLifecycleConfig } from "@/lib/actions/lifecycle";
+import { ConfigPage, NumStepper, OwnTag, ResetButton, SaveBar, clampInt } from "@/components/settings/nx-config-parts";
 
-export type CategoryLife = { code: string; nameTh: string; current: number; isDefault: boolean };
+/** current = ค่าที่มีผลตอนนี้ · def = ค่าเริ่มต้นของหมวด · count = จำนวนอุปกรณ์ในหมวด (บอกว่าแก้แล้วกระทบกี่ชิ้น) */
+export type CategoryLife = { code: string; nameTh: string; current: number; def: number; count: number };
+
+const MIN = 1, MAX = 20;
+const toValues = (rows: CategoryLife[]) => Object.fromEntries(rows.map((c) => [c.code, String(c.current)]));
 
 export function LifecycleConfigForm({ categories }: { categories: CategoryLife[] }) {
-  const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(categories.map((c) => [c.code, String(c.current)]))
-  );
+  const router = useRouter();
+  const [base, setBase] = useState<Record<string, string>>(() => toValues(categories));
+  const [values, setValues] = useState<Record<string, string>>(() => toValues(categories));
   const [saving, setSaving] = useState(false);
+
+  const yearsOf = (code: string) => clampInt(values[code] ?? "", MIN, MAX);
+  const dirtyCount = categories.filter((c) => yearsOf(c.code) !== clampInt(base[c.code] ?? "", MIN, MAX)).length;
+  const longest = Math.max(10, ...categories.map((c) => yearsOf(c.code)));
 
   async function onSave() {
     setSaving(true);
-    const res = await saveLifecycleConfig(values);
+    // หมวดที่เท่าค่าเริ่มต้นส่งเป็นว่าง = ไม่เก็บค่าตั้งทับ (action ตัดค่าว่างออกเอง) — ป้าย "ตั้งเอง" จึงหมายถึงต่างจากค่าเริ่มต้นจริง
+    const payload = Object.fromEntries(categories.map((c) => [c.code, yearsOf(c.code) === c.def ? "" : String(yearsOf(c.code))]));
+    const res = await saveLifecycleConfig(payload);
     setSaving(false);
-    if (res.ok) toast.success("บันทึกอายุใช้งานแล้ว");
-    else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+    if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+    const clean = Object.fromEntries(categories.map((c) => [c.code, String(yearsOf(c.code))]));
+    setValues(clean); setBase(clean);
+    toast.success("บันทึกอายุใช้งานแล้ว");
+    router.refresh();
   }
 
   return (
-    <Card className="p-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {categories.map((c) => (
-          <label key={c.code} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
-            <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-              <span className="text-muted-foreground">{c.code}</span> {c.nameTh}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <input
-                type="number" inputMode="numeric" min={1} max={20}
-                value={values[c.code] ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, [c.code]: e.target.value }))}
-                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-right text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                aria-label={`อายุใช้งาน (ปี) ของ ${c.nameTh}`}
-              />
-              <span className="text-xs text-muted-foreground">ปี</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      <div className="mt-4 flex justify-end">
-        <button
-          onClick={onSave} disabled={saving}
-          className="surface surface-interactive rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          {saving ? "กำลังบันทึก…" : "บันทึก"}
-        </button>
-      </div>
-    </Card>
+    <ConfigPage title="อายุใช้งานอุปกรณ์" sub={`ใช้คำนวณค่าเสื่อมและแผนเปลี่ยนเครื่อง · ตั้งได้ ${MIN}–${MAX} ปีต่อหมวด`}>
+      <section className="nx-card nx-still nxcfg-card">
+        <div className="nxcfg-life">
+          {categories.map((c) => {
+            const years = yearsOf(c.code);
+            const own = years !== c.def;
+            return (
+              <div key={c.code} className="nxcfg-row">
+                <div className="nxcfg-lab">
+                  <b><code>{c.code}</code>{c.nameTh}<OwnTag show={own} /></b>
+                  <small>ค่าเริ่มต้น {c.def} ปี · {c.count > 0 ? `มี ${c.count} ชิ้นในหมวดนี้` : "ยังไม่มีอุปกรณ์ในหมวดนี้"}</small>
+                  <div className="nxcfg-bar"><i style={{ "--p": `${Math.round((years / longest) * 100)}%` } as CSSProperties} /></div>
+                </div>
+                <div className="nxcfg-ctl">
+                  <NumStepper value={values[c.code] ?? ""} min={MIN} max={MAX} label={`อายุใช้งาน (ปี) ของ ${c.nameTh}`} disabled={saving}
+                    onChange={(v) => setValues((prev) => ({ ...prev, [c.code]: v }))} />
+                  <span className="nxcfg-unit">ปี</span>
+                  <ResetButton show={own} label={c.nameTh} onClick={() => setValues((prev) => ({ ...prev, [c.code]: String(c.def) }))} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <SaveBar dirtyCount={dirtyCount} saving={saving} onSave={onSave} onUndo={() => setValues(base)} />
+    </ConfigPage>
   );
 }

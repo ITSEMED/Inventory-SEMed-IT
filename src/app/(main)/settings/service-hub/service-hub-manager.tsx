@@ -2,14 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { SectionCard } from "@/components/ui/section-card";
+import { toast } from "sonner";
+import { ChevronRight, ExternalLink, Undo2 } from "lucide-react";
 import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 import { SERVICE_HUB_TITLE_MAX, SERVICE_HUB_DESC_MAX, type ServiceHubOverrideMap } from "@/lib/public-service-overrides";
 import { saveServiceHubOverrides } from "@/lib/actions/service-hub";
+import { ConfigPage, OwnTag, SaveBar } from "@/components/settings/nx-config-parts";
 
 type Row = {
   key: ServiceKey;
@@ -20,98 +18,89 @@ type Row = {
 };
 
 /**
- * แก้ข้อความการ์ดทั้ง 7 บริการในหน้าเดียวแล้วบันทึกครั้งเดียว (เหมือน DesignWorkTypeManager)
- * ค่าที่พิมพ์ในช่องคือ "override" — เว้นว่าง = ไม่มี override เลย (กลับไปใช้ค่าเริ่มต้นที่โชว์เป็น
- * placeholder) ปุ่ม "ค่าเริ่มต้น" ต่อแถวล้างทั้ง 2 ช่องกลับเป็นว่างทันที (ยังไม่บันทึกจนกว่าจะกด "บันทึกทั้งหมด")
+ * แก้ข้อความการ์ดทุกบริการในหน้าเดียวแล้วบันทึกครั้งเดียว — พับไว้ กางแก้ทีละบริการ (ผู้ใช้เลือก 2569-10-11)
+ * ค่าที่พิมพ์ในช่องคือ "override" — เว้นว่าง = ไม่มี override (ใช้ค่าเริ่มต้นที่โชว์เป็น placeholder)
+ * ตัวอย่างการ์ดข้างช่องเปลี่ยนตามที่พิมพ์ทันที ปุ่ม "ใช้ค่าเริ่มต้น" ล้างทั้ง 2 ช่อง (ยังไม่บันทึกจนกว่าจะกด "บันทึก")
  */
 export function ServiceHubManager({ initial }: { initial: Row[] }) {
   const router = useRouter();
+  const [base, setBase] = React.useState<Row[]>(initial);
   const [rows, setRows] = React.useState<Row[]>(initial);
+  const [openKey, setOpenKey] = React.useState<ServiceKey | null>(initial[0]?.key ?? null);
   const [busy, setBusy] = React.useState(false);
-  const [msg, setMsg] = React.useState("");
-  const [err, setErr] = React.useState("");
 
-  const dirty = rows.some((r, i) => r.hubTitle !== initial[i].hubTitle || r.hubDesc !== initial[i].hubDesc);
+  const dirtyCount = rows.reduce((n, r, i) => n + (r.hubTitle !== base[i].hubTitle ? 1 : 0) + (r.hubDesc !== base[i].hubDesc ? 1 : 0), 0);
 
   function update(key: ServiceKey, patch: Partial<Pick<Row, "hubTitle" | "hubDesc">>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-    setMsg("");
-    setErr("");
   }
 
   async function save() {
     setBusy(true);
-    setMsg("");
-    setErr("");
     const payload: ServiceHubOverrideMap = {};
     for (const r of rows) payload[r.key] = { hubTitle: r.hubTitle, hubDesc: r.hubDesc };
     const res = await saveServiceHubOverrides(payload);
     setBusy(false);
-    if (res.ok) {
-      setMsg("บันทึกแล้ว — หน้า /service ใช้ข้อความชุดใหม่ทันที");
-      router.refresh();
-    } else setErr(res.error ?? "บันทึกไม่สำเร็จ");
+    if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+    setBase(rows);
+    toast.success("บันทึกแล้ว — หน้า /service ใช้ข้อความชุดใหม่ทันที");
+    router.refresh();
   }
 
   return (
-    <SectionCard title="ข้อความต่อบริการ">
-      <ul className="space-y-4">
+    <ConfigPage
+      title="ข้อความหน้ารวมบริการ"
+      sub="ชื่อและคำอธิบายบนการ์ดของหน้า /service ที่พนักงานสแกน QR เข้ามา · แก้แล้วมีผลทันที ไม่กระทบสี ไอคอน หรือลิงก์ของการ์ด"
+      actions={<a className="nxr-btn" href="/service" target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />เปิดหน้า /service</a>}
+    >
+      <section className="nx-card nx-still nxcfg-card">
         {rows.map((r) => {
           const Icon = PUBLIC_SERVICES[r.key].icon;
+          const own = !!(r.hubTitle || r.hubDesc);
+          const isOpen = openKey === r.key;
+          const title = r.hubTitle.trim() || r.defaultTitle, desc = r.hubDesc.trim() || r.defaultDesc;
           return (
-            <li key={r.key} className="rounded-xl border border-border-strong bg-muted/10 p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  {r.defaultTitle}
-                </span>
-                {(r.hubTitle || r.hubDesc) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => update(r.key, { hubTitle: "", hubDesc: "" })}
-                  >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                    ใช้ค่าเริ่มต้น
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Field label="ชื่อที่แสดง (ว่าง = ค่าเริ่มต้น)" className="min-w-[14rem] flex-1">
-                  <Input
-                    value={r.hubTitle}
-                    placeholder={r.defaultTitle}
-                    maxLength={SERVICE_HUB_TITLE_MAX}
-                    onChange={(e) => update(r.key, { hubTitle: e.target.value })}
-                  />
-                </Field>
-                <Field label="คำอธิบาย (ว่าง = ค่าเริ่มต้น)" className="min-w-[18rem] flex-[2]">
-                  <Input
-                    value={r.hubDesc}
-                    placeholder={r.defaultDesc}
-                    maxLength={SERVICE_HUB_DESC_MAX}
-                    onChange={(e) => update(r.key, { hubDesc: e.target.value })}
-                  />
-                </Field>
-              </div>
-            </li>
+            <div key={r.key} className="nxcfg-acc">
+              <button type="button" className="nxcfg-acch" aria-expanded={isOpen} aria-controls={`svc-${r.key}`} onClick={() => setOpenKey(isOpen ? null : r.key)}>
+                <ChevronRight aria-hidden="true" />
+                <i aria-hidden="true"><Icon /></i>
+                <b>{title}</b>
+                <small>{desc}</small>
+                <span><OwnTag show={own} /></span>
+              </button>
+              {isOpen && (
+                <div className="nxcfg-accb" id={`svc-${r.key}`}>
+                  <div className="nxcfg-flds">
+                    <label>
+                      <span>ชื่อที่แสดง (ว่าง = ค่าเริ่มต้น)<em>{r.hubTitle.length}/{SERVICE_HUB_TITLE_MAX}</em></span>
+                      <input className="nxcfg-in" value={r.hubTitle} placeholder={r.defaultTitle} maxLength={SERVICE_HUB_TITLE_MAX} disabled={busy}
+                        onChange={(e) => update(r.key, { hubTitle: e.target.value })} />
+                    </label>
+                    <label>
+                      <span>คำอธิบาย (ว่าง = ค่าเริ่มต้น)<em>{r.hubDesc.length}/{SERVICE_HUB_DESC_MAX}</em></span>
+                      <input className="nxcfg-in" value={r.hubDesc} placeholder={r.defaultDesc} maxLength={SERVICE_HUB_DESC_MAX} disabled={busy}
+                        onChange={(e) => update(r.key, { hubDesc: e.target.value })} />
+                    </label>
+                  </div>
+                  <div className="nxcfg-prev" aria-label="ตัวอย่างการ์ด">
+                    <small>ตัวอย่างบนหน้า /service</small>
+                    <b>{title}</b>
+                    <span>{desc}</span>
+                  </div>
+                  {own && (
+                    <div>
+                      <button type="button" className="nxr-btn" disabled={busy} onClick={() => update(r.key, { hubTitle: "", hubDesc: "" })}>
+                        <Undo2 aria-hidden="true" />ใช้ค่าเริ่มต้น
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           );
         })}
-      </ul>
-
-      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <Button type="button" onClick={save} disabled={busy || !dirty}>
-          {busy ? "กำลังบันทึก…" : "บันทึกทั้งหมด"}
-        </Button>
-        {dirty && !busy && <span className="text-sm text-warm">ยังไม่ได้บันทึกการเปลี่ยนแปลง</span>}
-        {msg && <span className="text-sm text-primary">{msg}</span>}
-        {err && (
-          <span role="alert" className="text-sm text-destructive">
-            {err}
-          </span>
-        )}
-      </div>
-    </SectionCard>
+      </section>
+      <SaveBar dirtyCount={dirtyCount} saving={busy} onSave={save} onUndo={() => setRows(base)} saveLabel="บันทึกทั้งหมด" />
+    </ConfigPage>
   );
 }
