@@ -193,7 +193,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const n = b.floors.length, ge = gapOpen();
       if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k, el: 0.44 });
       else {
-        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: (view.top ? 44 : 40) * k, el: view.top ? 1.53 : 0.8 });
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: (view.top ? 36 : 31) * k, el: view.top ? 1.53 : 0.8 });
         if (view.top) { const tau = Math.PI * 2; cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0; }
       }
     }
@@ -276,8 +276,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function onMove(e: PointerEvent) {
     if (pinDrag) {
       if (Math.abs(e.clientX - pinDrag.sx) + Math.abs(e.clientY - pinDrag.sy) > 6) pinDrag.moved = true;
-      const fl = pinDrag.moved ? floorOf(view.b!, view.f!) : undefined, hit = fl ? cast(e, [fl.plate]) : null;
-      if (hit) { const p = frac(hit), [x, z] = toLocal(p.x, p.y); pinDrag.x = p.x; pinDrag.y = p.y; pinDrag.el.dataset.at = `${view.b}|${view.f}|${x}|${PIN_H}|${z}`; }
+      // ลากบนระนาบที่ความสูงของหัวหมุด (ไม่ใช่พื้นชั้น) — หัวหมุดจึงอยู่ใต้เคอร์เซอร์พอดีทุกมุมกล้อง
+      const fl = pinDrag.moved ? floorOf(view.b!, view.f!) : undefined;
+      if (fl) {
+        const r = viewEl.getBoundingClientRect(), hitP = new THREE.Vector3();
+        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+        if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(fl.g.position.y + PIN_H)), hitP)) {
+          const l = fl.g.worldToLocal(hitP), px = clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), py = clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1), [x, z] = toLocal(px, py);
+          pinDrag.x = px; pinDrag.y = py; pinDrag.el.dataset.at = `${view.b}|${view.f}|${x}|${PIN_H}|${z}`;
+        }
+      }
       return;
     }
     if (!drag) return;
