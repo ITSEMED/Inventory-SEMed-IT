@@ -5,6 +5,7 @@ import { requireCap, hasCap } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { PlanningClient } from "./planning-client";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
@@ -54,6 +55,7 @@ export default async function BudgetPlanningPage({ searchParams }: { searchParam
   return (
     <PageShell title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
+      <div className={nxFontVars}>
       <PlanningClient
         year={year}
         status={plan?.status ?? "draft"}
@@ -62,6 +64,7 @@ export default async function BudgetPlanningPage({ searchParams }: { searchParam
         categories={categories.map((c) => ({ id: c.id, code: c.code, nameTh: c.nameTh, color: c.color, sortOrder: c.sortOrder }))}
         lines={lines}
       />
+      </div>
     </PageShell>
   );
 }

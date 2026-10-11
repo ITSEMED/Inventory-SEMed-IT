@@ -3,8 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2, Copy, Check, FilePenLine, Lock } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Plus, Trash2, Copy, Check, FilePenLine, Lock, ArrowRight } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/components/budget/nx-budget.css";
+import "@/components/budget/nx-budget-money.css";
+import { NxFx } from "@/components/nx/nx-fx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -13,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatTime } from "@/lib/utils";
 import { upsertBudgetLine, deleteBudgetLine, setBudgetPlanStatus, requestPlanChange } from "@/lib/actions/budget";
 import type { BudgetCapex, BudgetDocStatus } from "@prisma/client";
 
@@ -27,6 +30,14 @@ const STATUS_STEPS: { key: BudgetDocStatus; label: string }[] = [
   { key: "reviewing", label: "ตรวจสอบ" },
   { key: "approved", label: "อนุมัติ" },
 ];
+
+/** สิ่งที่จะเกิดเมื่อส่งต่อจากขั้นนี้ — แสดงข้างปุ่ม "ส่งต่อขั้น…" */
+const STEP_NOTE: Record<BudgetDocStatus, string> = {
+  draft: "กด “จัดทำ” แล้วระบบจะจดยอดของทุกรายการไว้เป็น “ยอดที่ขอ”",
+  submitted: "ส่งให้ผู้ตรวจสอบดูตัวเลขก่อนอนุมัติ",
+  reviewing: "อนุมัติแล้วแผนจะถูกล็อก แก้ได้เฉพาะผู้มีสิทธิ์อนุมัติงบ",
+  approved: "แผนถูกล็อกแล้ว ถ้าต้องแก้ให้ยื่นคำขอแก้ไข",
+};
 
 type Cat = { id: number; code: string; nameTh: string; color: string; sortOrder: number };
 type Row = { id: number; categoryId: number; name: string; capex: BudgetCapex; months: Record<MonthKey, number>; requestedTotal: number | null };
@@ -44,6 +55,8 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [confirmFill, setConfirmFill] = useState<Row | null>(null);
   const [changeOpen, setChangeOpen] = useState(false);
+  // เวลาที่บันทึกสำเร็จล่าสุด — เดิมบันทึกตอนออกจากช่องโดยไม่บอกอะไรเลย คนกรอกไม่รู้ว่าเข้าหรือยัง
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const rowTotal = (r: Row) => MK.reduce((s, k) => s + (r.months[k] || 0), 0);
@@ -63,7 +76,8 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
   function saveRow(r: Row) {
     startTx(async () => {
       const res = await upsertBudgetLine({ id: r.id > 0 ? r.id : undefined, fiscalYearBE: year, categoryId: r.categoryId, name: r.name, capex: r.capex, months: r.months });
-      if (!res.ok) toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+      if (res.ok) setSavedAt(formatTime(new Date()));
+      else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
     });
   }
 
@@ -81,7 +95,8 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
     setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, months } : x)));
     startTx(async () => {
       const res = await upsertBudgetLine({ id: r.id, fiscalYearBE: year, categoryId: r.categoryId, name: r.name, capex: r.capex, months });
-      if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); router.refresh(); }
+      if (res.ok) setSavedAt(formatTime(new Date()));
+      else { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); router.refresh(); }
     });
   }
 
@@ -103,178 +118,202 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
   // แผนที่อนุมัติแล้วแก้ตัวเลขได้เฉพาะคนมีสิทธิ์ budget:approve (เซิร์ฟเวอร์บล็อกจริงใน upsertBudgetLine/deleteBudgetLine
   // อยู่แล้ว — ล็อกฝั่ง UI ด้วยเพื่อไม่ให้พนักงานทั่วไปเสียเวลากรอกแล้วเจอ error ตอนเซฟ)
   const locked = status === "approved";
+  const readOnly = locked && !canApprove;
+  const nextStep = STATUS_STEPS[statusIdx + 1];
+  const capexTotal = rows.filter((r) => r.capex === "capex").reduce((s, r) => s + rowTotal(r), 0);
+  const monthMax = Math.max(...monthTotals, 1);
+
+  // ช่องกรอกของรายการ — ใช้ทั้งในตาราง (จอกว้าง) และบัตร (จอแคบ) ข้อมูลและการบันทึกชุดเดียวกัน
+  const nameInput = (r: Row) => (
+    <input
+      value={r.name}
+      onChange={(e) => editName(r.id, e.target.value)}
+      onBlur={() => saveRow(r)}
+      disabled={readOnly}
+      aria-label="ชื่อรายการ"
+      className="nxbp-cell nm"
+    />
+  );
+  const monthInput = (r: Row, k: MonthKey) => (
+    <input
+      inputMode="numeric"
+      value={r.months[k] ? r.months[k].toLocaleString() : ""}
+      onChange={(e) => editCell(r.id, k, e.target.value)}
+      onBlur={() => saveRow(r)}
+      disabled={readOnly}
+      placeholder="–"
+      aria-label={`${r.name} เดือน ${MONTH_LABELS[MK.indexOf(k)]}`}
+      className="nxbp-cell"
+    />
+  );
+  const rowActions = (r: Row) => (
+    <>
+      <button type="button" className="nxbg-ib" disabled={readOnly} aria-label={`เติมยอดของ ม.ค. ลงทุกเดือนของ ${r.name}`} title="เติมยอดของ ม.ค. ลงทุกเดือน" onClick={() => setConfirmFill(r)}><Copy aria-hidden /></button>
+      <button type="button" className="nxbg-ib del" disabled={readOnly} aria-label={`ลบรายการ ${r.name}`} title="ลบรายการ" onClick={() => setConfirmDel(r)}><Trash2 aria-hidden /></button>
+    </>
+  );
+  const capexTag = (r: Row) => <span className="nxbg-tag">{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>;
 
   return (
-    <div className="space-y-4">
-      {locked && !canApprove && (
-        <div className="rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-warm">
-          แผนงบปีนี้อนุมัติแล้ว — แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ ถ้าต้องแก้ ให้ยื่นคำขอแก้ไขด้านล่าง
-        </div>
-      )}
-      {/* header: status + totals */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-        <Card className="flex flex-wrap items-center gap-2 p-4">
-          {locked && !canApprove ? (
-            // ล็อกแล้วและไม่มีสิทธิ์อนุมัติ — ปุ่มขั้นเดิมกดแล้วก็โดน server ปฏิเสธอยู่ดี ซ่อนไปเลย
-            // ให้เห็นแค่สถานะ + ทางออกจริง (ยื่นคำขอแก้ไข) แทน (wayfinder ticket #13)
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> อนุมัติแล้ว — แผนถูกล็อก
-              </span>
-              {pendingChange ? (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-warm/30 bg-warm/10 px-2.5 py-1 text-xs text-warm">
-                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> มีคำขอแก้ไขรอพิจารณา
-                </span>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => setChangeOpen(true)} disabled={pending}>
-                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> ขอแก้ไขแผนงบ
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="text-xs text-muted-foreground">สถานะเอกสาร:</span>
-              {STATUS_STEPS.map((s, i) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => changeStatus(s.key)}
-                  aria-current={s.key === status ? "step" : undefined}
-                  className={cn(
-                    "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    i <= statusIdx ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {i <= statusIdx && <Check className="h-3 w-3" aria-hidden />} {s.label}
+    <div className="nasx">
+      <NxFx />
+      <div className="nxbg">
+        <div className="nxbg-wrap nx-enter">
+          {readOnly && (
+            <div className="nxbg-banner">
+              <span className="nxbg-tone warn">แผนงบปี {year} อนุมัติแล้ว</span>
+              <span>แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ ถ้าต้องแก้ให้ยื่นคำขอแก้ไข</span>
+            </div>
+          )}
+          {pendingChange && (
+            <div className="nxbg-banner">
+              <span className="nxbg-tone warn">คำขอแก้ไขที่รอพิจารณา</span>
+              <span>{pendingChange.reason}</span>
+              <small>โดย {pendingChange.requestedByEmail} · {formatDate(pendingChange.requestedAt)}</small>
+            </div>
+          )}
+
+          <div className="nxbp-top">
+            <section className="nx-card">
+              <div className="nxbg-head">
+                <h2>ขั้นของเอกสารแผนงบ</h2>
+                {locked && <span className="nxbg-tone ok"><Lock width={14} height={14} aria-hidden /> ล็อกแล้ว</span>}
+              </div>
+              <ol className="nxbp-steps">
+                {STATUS_STEPS.map((s, i) => (
+                  <li key={s.key} className={cn(i <= statusIdx && "done", i === statusIdx && "cur")}>
+                    {/* ล็อกแล้วและไม่มีสิทธิ์อนุมัติ — กดขั้นเดิมก็โดน server ปฏิเสธอยู่ดี จึงปิดปุ่มไว้ให้เห็นแค่สถานะ (wayfinder ticket #13) */}
+                    <button type="button" className="nxbp-step" disabled={pending || readOnly} onClick={() => changeStatus(s.key)} aria-current={s.key === status ? "step" : undefined}>
+                      <i>{i < statusIdx ? <Check width={14} height={14} aria-hidden /> : i + 1}</i>{s.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div className="nxbp-next">
+                <p>{STEP_NOTE[status]}</p>
+                {readOnly ? (
+                  pendingChange
+                    ? <span className="nxbg-tone warn">มีคำขอแก้ไขรอพิจารณา</span>
+                    : <button type="button" className="nxbg-btn" onClick={() => setChangeOpen(true)} disabled={pending}><FilePenLine aria-hidden /> ขอแก้ไขแผนงบ</button>
+                ) : nextStep ? (
+                  <button type="button" className="nxbg-btn" onClick={() => changeStatus(nextStep.key)} disabled={pending}>ส่งต่อขั้น “{nextStep.label}” <ArrowRight aria-hidden /></button>
+                ) : null}
+              </div>
+            </section>
+            <section className="nx-card">
+              <div className="nxbp-sum">
+                <div>
+                  <h2>รวมงบทั้งปี {year}</h2>
+                  <p className="nx-big">{formatCurrency(grand)}</p>
+                </div>
+                <div className="nxbp-bars" role="img" aria-label={`ยอดแผนรายเดือน ${MONTH_LABELS.map((m, i) => `${m} ${formatCurrency(monthTotals[i])}`).join(" ")}`}>
+                  {monthTotals.map((v, i) => <i key={i} className={v ? undefined : "z"} style={{ height: `${v ? Math.max(8, (v / monthMax) * 100) : 4}%` }} />)}
+                </div>
+                <p className="nxbp-kv">
+                  <span><b>{rows.length}</b> รายการ</span>
+                  <span>CAPEX <b>{formatCurrency(capexTotal)}</b></span>
+                  <span>OPEX <b>{formatCurrency(grand - capexTotal)}</b></span>
+                  {hasAnyRequested && <span>ขอไว้ <b>{formatCurrency(grandRequested)}</b></span>}
+                </p>
+              </div>
+            </section>
+          </div>
+
+          <div className="nxbg-tools">
+            <div className="nxbg-chips" role="group" aria-label="กรองตามหมวด">
+              <button type="button" className="nxbg-chip" aria-pressed={catFilter === "all"} onClick={() => setCatFilter("all")}>ทั้งหมด <b>{rows.length}</b></button>
+              {categories.map((c) => (
+                <button key={c.id} type="button" className="nxbg-chip" aria-pressed={catFilter === c.id} onClick={() => setCatFilter(c.id)}>
+                  {c.nameTh} <b>{rows.filter((r) => r.categoryId === c.id).length}</b>
                 </button>
               ))}
-            </>
-          )}
-        </Card>
-        <Card className="flex items-center gap-4 p-4">
-          <div>
-            <p className="text-xs text-muted-foreground">รวมงบทั้งปี {year}</p>
-            <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{formatCurrency(grand)}</p>
+            </div>
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="nxbp-saved" aria-live="polite">{pending ? "กำลังบันทึก…" : savedAt ? `บันทึกแล้ว ${savedAt} น.` : "แก้ตัวเลขแล้วออกจากช่อง = บันทึกเอง"}</span>
+              <button type="button" className="nxbg-btn solid" onClick={() => setAddOpen(true)} disabled={readOnly} title={readOnly ? "แผนอนุมัติแล้ว — ต้องยื่นคำขอแก้ไขก่อนถึงจะเพิ่มรายการได้" : undefined}><Plus aria-hidden /> เพิ่มรายการ</button>
+            </span>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">รายการ</p>
-            <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{rows.length}</p>
-          </div>
-        </Card>
-      </div>
 
-      {pendingChange && (
-        <div className="rounded-lg border border-warm/30 bg-warm/[0.06] px-3 py-2 text-xs">
-          <p className="font-medium text-warm">คำขอแก้ไขที่รอพิจารณา</p>
-          <p className="mt-0.5 text-muted-foreground">{pendingChange.reason}</p>
-          <p className="mt-0.5 text-2xs text-muted-foreground">โดย {pendingChange.requestedByEmail} · {formatDate(pendingChange.requestedAt)}</p>
-        </div>
-      )}
-
-      {/* filter + add */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setCatFilter("all")} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>ทั้งหมด</button>
-          {categories.map((c) => (
-            <button key={c.id} type="button" onClick={() => setCatFilter(c.id)} className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === c.id ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
-              <span className="h-2 w-2 rounded-full" style={{ background: c.color }} /> {c.nameTh}
-            </button>
-          ))}
-        </div>
-        <Button size="sm" onClick={() => setAddOpen(true)} disabled={locked && !canApprove} title={locked && !canApprove ? "แผนอนุมัติแล้ว — ต้องยื่นคำขอแก้ไขก่อนถึงจะเพิ่มรายการได้" : undefined}><Plus className="h-4 w-4" /> เพิ่มรายการ</Button>
-      </div>
-
-      {/* grid */}
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[1100px] text-right text-xs">
-          <thead className="border-b border-border text-xs text-muted-foreground">
-            <tr>
-              <th className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left font-medium">รายการ</th>
-              <th className="px-2 py-2.5 text-center font-medium">ประเภท</th>
-              {MONTH_LABELS.map((m) => <th key={m} className="px-1.5 py-2.5 font-medium">{m}</th>)}
-              {hasAnyRequested && <th className="px-3 py-2.5 font-medium text-muted-foreground" title="ยอดที่เคยส่งขออนุมัติ — แช่แข็งตอนกดจัดทำ ไม่ทับเองแม้แก้ตัวเลขต่อ">ขอไว้</th>}
-              <th className="px-3 py-2.5 font-medium">{hasAnyRequested ? "อนุมัติ/ปัจจุบัน" : "รวมทั้งปี"}</th>
-              <th className="px-2 py-2.5 text-center font-medium">จัดการ</th>
-            </tr>
-          </thead>
-            {groups.map(({ cat, items }) => {
-              const catMonthTotals = MK.map((k) => items.reduce((s, r) => s + (r.months[k] || 0), 0));
-              const catYear = items.reduce((s, r) => s + rowTotal(r), 0);
-              const catRequested = items.reduce((s, r) => s + (r.requestedTotal ?? 0), 0);
-              return (
-                <tbody key={cat.id} className="border-b border-border/60">
-                  <tr className="bg-muted/30 font-semibold text-foreground">
-                    <td className="sticky left-0 z-10 bg-muted/30 px-3 py-2 text-left">
-                      <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: cat.color }} /> {cat.nameTh}</span>
-                    </td>
+          <section className="nx-card nxbp-grid nx-still">
+            {/* จอกว้าง: ตาราง รายการ × 12 เดือน (เลื่อนแนวนอนในกรอบ คอลัมน์ชื่อเกาะซ้าย) */}
+            <div className="nxbp-scroll" tabIndex={0} role="group" aria-label="ตารางแผนงบ เลื่อนแนวนอนได้">
+              <table className="nxbp-tbl">
+                <thead>
+                  <tr>
+                    <th scope="col">รายการ</th>
+                    <th scope="col" style={{ textAlign: "center" }}>ประเภท</th>
+                    {MONTH_LABELS.map((m) => <th key={m} scope="col">{m}</th>)}
+                    {hasAnyRequested && <th scope="col" title="ยอดที่เคยส่งขออนุมัติ — จดไว้ตอนกดจัดทำ ไม่ทับเองแม้แก้ตัวเลขต่อ">ขอไว้</th>}
+                    <th scope="col">{hasAnyRequested ? "อนุมัติ/ปัจจุบัน" : "รวมทั้งปี"}</th>
+                    <th scope="col"><span className="nx-sr">จัดการ</span></th>
+                  </tr>
+                </thead>
+                {groups.map(({ cat, items }) => {
+                  const catMonthTotals = MK.map((k) => items.reduce((s, r) => s + (r.months[k] || 0), 0));
+                  const catYear = items.reduce((s, r) => s + rowTotal(r), 0);
+                  const catRequested = items.reduce((s, r) => s + (r.requestedTotal ?? 0), 0);
+                  return (
+                    <tbody key={cat.id}>
+                      <tr className="cat">
+                        <td>{cat.nameTh}</td>
+                        <td />
+                        {catMonthTotals.map((v, i) => <td key={i} className={v ? undefined : "dim"}>{v ? v.toLocaleString() : "–"}</td>)}
+                        {hasAnyRequested && <td className="dim">{catRequested ? formatCurrency(catRequested) : "–"}</td>}
+                        <td>{catYear ? formatCurrency(catYear) : "–"}</td>
+                        <td />
+                      </tr>
+                      {items.map((r) => (
+                        <tr key={r.id}>
+                          <td>{nameInput(r)}</td>
+                          <td style={{ textAlign: "center" }}>{capexTag(r)}</td>
+                          {MK.map((k) => <td key={k}>{monthInput(r, k)}</td>)}
+                          {hasAnyRequested && <td className="tot req">{r.requestedTotal !== null ? formatCurrency(r.requestedTotal) : "–"}</td>}
+                          <td className="tot">{formatCurrency(rowTotal(r))}</td>
+                          <td className="act">{rowActions(r)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  );
+                })}
+                <tfoot>
+                  <tr>
+                    <td>รวมทั้งสิ้น</td>
                     <td />
-                    {catMonthTotals.map((v, i) => <td key={i} className="px-1.5 py-2 tabular-nums">{v ? v.toLocaleString() : "–"}</td>)}
-                    {hasAnyRequested && <td className="px-3 py-2 tabular-nums text-muted-foreground">{catRequested ? formatCurrency(catRequested) : "–"}</td>}
-                    <td className="px-3 py-2 tabular-nums text-primary">{catYear ? formatCurrency(catYear) : "–"}</td>
+                    {monthTotals.map((v, i) => <td key={i}>{v ? v.toLocaleString() : "–"}</td>)}
+                    {hasAnyRequested && <td className="req">{grandRequested ? formatCurrency(grandRequested) : "–"}</td>}
+                    <td>{formatCurrency(grand)}</td>
                     <td />
                   </tr>
+                </tfoot>
+              </table>
+            </div>
+            {/* จอแคบ: รายการละบัตร ช่อง 12 เดือนกรอกได้โดยไม่ต้องเลื่อนแนวนอน */}
+            <div className="nxbp-cards">
+              {groups.map(({ cat, items }) => (
+                <div key={cat.id}>
+                  <div className="nxbp-cardhd">{cat.nameTh}<span>{items.length} รายการ · {formatCurrency(items.reduce((s, r) => s + rowTotal(r), 0))}</span></div>
                   {items.map((r) => (
-                    <tr key={r.id} className="border-t border-border/40 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
-                      <td className="sticky left-0 z-10 bg-card px-3 py-1.5 text-left">
-                        <input
-                          value={r.name}
-                          onChange={(e) => editName(r.id, e.target.value)}
-                          onBlur={() => saveRow(r)}
-                          disabled={locked && !canApprove}
-                          aria-label="ชื่อรายการ"
-                          className="w-full min-w-[180px] rounded bg-transparent px-1 py-0.5 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
-                        />
-                      </td>
-                      <td className="px-2 py-1.5 text-center">
-                        <span className={cn("rounded px-1.5 py-0.5 text-2xs font-medium", r.capex === "capex" ? "bg-violet/10 text-violet" : "bg-warm/10 text-warm")}>{r.capex === "capex" ? "CAPEX" : "OPEX"}</span>
-                      </td>
-                      {MK.map((k) => (
-                        <td key={k} className="px-0.5 py-1">
-                          <input
-                            inputMode="numeric"
-                            value={r.months[k] ? r.months[k].toLocaleString() : ""}
-                            onChange={(e) => editCell(r.id, k, e.target.value)}
-                            onBlur={() => saveRow(r)}
-                            disabled={locked && !canApprove}
-                            placeholder="–"
-                            aria-label={`${r.name} เดือน ${MONTH_LABELS[MK.indexOf(k)]}`}
-                            className="w-16 rounded bg-transparent px-1 py-0.5 text-right tabular-nums text-foreground placeholder:text-muted-foreground/40 hover:bg-foreground/[0.04] focus:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
-                          />
-                        </td>
-                      ))}
-                      {hasAnyRequested && <td className="px-3 py-1.5 tabular-nums text-muted-foreground">{r.requestedTotal !== null ? formatCurrency(r.requestedTotal) : "–"}</td>}
-                      <td className="px-3 py-1.5 font-semibold tabular-nums text-foreground">{formatCurrency(rowTotal(r))}</td>
-                      <td className="px-2 py-1.5">
-                        <div className="flex items-center justify-center gap-0.5">
-                          <button type="button" disabled={locked && !canApprove} aria-label="เติมค่าเท่ากันทุกเดือน" title="เติมค่าแรกลงทุกเดือน" onClick={() => setConfirmFill(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"><Copy className="h-3.5 w-3.5" /></button>
-                          <button type="button" disabled={locked && !canApprove} aria-label={`ลบรายการ ${r.name}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:pointer-events-none disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
+                    <div key={r.id} className="nxbp-line">
+                      <div className="nxbp-lh">{nameInput(r)}{capexTag(r)}</div>
+                      <div className="nxbp-lm">{MK.map((k, i) => <label key={k}>{MONTH_LABELS[i]}{monthInput(r, k)}</label>)}</div>
+                      <div className="nxbp-lf">
+                        <span>รวมทั้งปี <b>{formatCurrency(rowTotal(r))}</b>{r.requestedTotal !== null ? ` · ขอไว้ ${formatCurrency(r.requestedTotal)}` : ""}</span>
+                        <span>{rowActions(r)}</span>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              );
-            })}
-            {rows.length === 0 && (
-              <tbody><tr><td colSpan={16} className="px-4 py-10 text-center text-muted-foreground">ยังไม่มีรายการงบ — กด “เพิ่มรายการ”</td></tr></tbody>
-            )}
-          <tfoot>
-            <tr className="border-t-2 border-primary/30 bg-primary/[0.06] font-bold text-foreground">
-              <td className="sticky left-0 z-10 bg-primary/[0.06] px-3 py-2.5 text-left">รวมทั้งสิ้น</td>
-              <td />
-              {monthTotals.map((v, i) => <td key={i} className="px-1.5 py-2.5 tabular-nums">{v ? v.toLocaleString() : "–"}</td>)}
-              {hasAnyRequested && <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{grandRequested ? formatCurrency(grandRequested) : "–"}</td>}
-              <td className="px-3 py-2.5 tabular-nums text-primary">{formatCurrency(grand)}</td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </Card>
-      <p className="text-xs text-muted-foreground">
-        CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน · แก้ค่าในช่องแล้วคลิกที่อื่นเพื่อบันทึกอัตโนมัติ
-        {hasAnyRequested && " · “ขอไว้” = ยอดที่ส่งขออนุมัติครั้งล่าสุด แช่แข็งไว้ตอนกดจัดทำ ไม่ขยับตามที่แก้ต่อ"}
-      </p>
+                </div>
+              ))}
+              <div className="nxbp-cardhd sum">รวมทั้งสิ้น<span>{formatCurrency(grand)}</span></div>
+            </div>
+            {rows.length === 0 && <p className="nxbg-empty">ยังไม่มีรายการงบ — กด “เพิ่มรายการ”</p>}
+          </section>
+          <p className="nx-note">
+            CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน
+            {hasAnyRequested && " · “ขอไว้” = ยอดที่ส่งขออนุมัติครั้งล่าสุด จดไว้ตอนกดจัดทำ ไม่ขยับตามที่แก้ต่อ"}
+          </p>
+        </div>
+      </div>
 
       {addOpen && <AddLineDialog year={year} categories={categories} onClose={() => setAddOpen(false)} onAdded={(row) => { setRows((prev) => [...prev, row]); setAddOpen(false); }} />}
 

@@ -5,11 +5,16 @@ import { requireCap } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ExpensesClient } from "./expenses-client";
 
-export default async function BudgetExpensesPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+const EXPENSE_STATUSES = ["committed", "paid"] as const;
+
+export default async function BudgetExpensesPage({ searchParams }: { searchParams: Promise<{ y?: string; status?: string }> }) {
   await requireCap("budget:view");
-  const { y } = await searchParams;
+  const { y, status } = await searchParams;
+  // ช่อง "จ่ายจริง"/"จองแล้ว" บนแดชบอร์ดงบ (/budget) ลิงก์มาพร้อม ?status= — ค่าที่ไม่รู้จักตกเป็น "ทุกใบ"
+  const initialStatus = EXPENSE_STATUSES.find((s) => s === status) ?? "all";
   const year = Number(y) || currentBudgetYearBE();
 
   const [categories, vendors, expenses, projects] = await Promise.all([
@@ -47,13 +52,17 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
   return (
     <PageShell title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
+      <div className={nxFontVars}>
       <ExpensesClient
+        key={initialStatus}
+        initialStatus={initialStatus}
         year={year}
         categories={categories.map((c) => ({ id: c.id, nameTh: c.nameTh, color: c.color }))}
         vendors={vendors}
         projects={projects}
         rows={rows}
       />
+      </div>
     </PageShell>
   );
 }

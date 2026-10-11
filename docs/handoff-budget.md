@@ -7,7 +7,11 @@
 | หน้า | ธีม | หมายเหตุ |
 |---|---|---|
 | `/budget` (แดชบอร์ด) | nx แบบ A "เส้นงบ" (`nxbg-`) | ไฟล์และแบบอยู่ข้างล่าง |
-| `/budget/planning`, `/expenses`, `/compare`, `/projects`, `/projects/[id]`, `/projects/gantt`, `/projects/change-requests`, `/projects/import`, `/reports` | ธีมเดิม | ยังไม่มี mockup · แถบแท็บ `BudgetSubnav` เป็น nx อยู่แล้ว (ส่วนของกรอบแอป) |
+| `/budget/planning` (`nxbp-`), `/budget/expenses` (`nxbe-`), `/budget/compare` (`nxbc-`) | nx แบบ A | กลุ่ม 1 — หัวข้อ "กลุ่ม 1" ข้างล่าง |
+| `/projects`, `/projects/gantt`, `/projects/[id]` | ธีมเดิม | **กลุ่ม 2 — งานถัดไป ยังไม่มี mockup** (ใหญ่ที่สุด: `project-board.tsx` 665 บรรทัด + `project-week-grid.tsx` 415 บรรทัด) |
+| `/projects/change-requests`, `/projects/import`, `/reports` | ธีมเดิม | กลุ่ม 3 — ยังไม่มี mockup |
+
+ผู้ใช้สั่ง 2569-10-12 ให้ปรับทุกแท็บของหมวด ทำทีละกลุ่มตามขั้นตอนเดิม (mockup → เลือก → ลงโค้ด) · แถบแท็บ `BudgetSubnav` เป็น nx อยู่แล้ว (ส่วนของกรอบแอป)
 
 ## `/budget` — ไฟล์
 
@@ -16,6 +20,16 @@
 - `src/lib/budget/dashboard-view.pure.ts` (+ เทสต์) — สัดส่วนแท่ง `usageBar()`/`budgetLine()` · รายการ "ต้องดู" `buildTodo()` · เดือนปัจจุบันของปีที่ดู `monthIndexForYear()` · สเกลแกน `niceScale()` · แถบผลจริงโดยประมาณของโครงการที่กรอก % เอง `estimatedRuns()`
 - `src/app/(main)/budget/loading.tsx` — โครงร่าง nx (หน้าอื่นใต้ `/budget` ที่ไม่มี `loading.tsx` ของตัวเองก็เห็นโครงนี้)
 - แบบ: `docs/mockups/budget-nx-minimal.src.html` (แบบ A ที่ใช้ — ฝัง `nx-budget.css` ตัวจริงผ่าน `/*__CSS:…__*/`) · `budget-nx-minimal-b.src.html` (แบบ B "กระดานงบ" ไม่ได้ใช้)
+
+## กลุ่ม 1 — วางแผนงบ · เบิกจ่าย · เปรียบเทียบ (ลงโค้ด 2569-10-12)
+
+- ผู้ใช้เลือก **แบบ A ทั้ง 3 หน้า** (เห็นแบบ B แล้วไม่เอา: วางแผนแบบทีละรายการ · เบิกจ่ายจัดตามเดือน · เปรียบเทียบเป็นแท่งส่วนต่าง — อยู่ใน `docs/mockups/budget-money-nx-minimal-b.src.html`)
+- CSS: `src/components/budget/nx-budget-money.css` (ของใช้ร่วม `nxbg-btn/-ib/-chip/-in/-pager/-banner/-tag` + `nxbp-` + `nxbe-` + `nxbc-`) · mockup `budget-money-nx-minimal.src.html` ฝังไฟล์นี้ตัวจริง · สคริปต์วัด mockup ที่มีหลายหน้าต้องกดแท็บ `data-scr` เอง (`scripts/mockup-build.mjs` วัดเฉพาะหน้าแรก)
+- **วางแผนงบ** (`planning-client.tsx`): ตรรกะและหน้าต่างเดิมทั้งหมด เปลี่ยนเฉพาะส่วนวาด · รางขั้นของเอกสาร + ปุ่ม "ส่งต่อขั้น…" (ยังกดขั้นใดก็ได้เหมือนเดิม) · ตาราง รายการ × 12 เดือน เลื่อนแนวนอนในกรอบ จอแคบ (เนื้อหา ≤900px) เป็นบัตรที่มีช่อง 12 เดือน — **ช่องกรอกถูกวาด 2 ชุด (ตาราง + บัตร) ซ่อนชุดหนึ่งด้วย CSS** ใช้ตัวสร้างเดียวกัน (`nameInput`/`monthInput`) · เพิ่ม: ยอด CAPEX/OPEX, แท่งยอดแผน 12 เดือน, ข้อความ "บันทึกแล้ว HH:MM น."
+- **เบิกจ่าย** (`expenses-client.tsx`): เพิ่ม ช่องสรุปกดกรองสถานะ · ค้นหา · กรองหมวด · เรียงจากหัวคอลัมน์ (จอแคบใช้ตัวเลือก) · แบ่งหน้า 20 ใบ · รับ `?status=committed|paid` จากแดชบอร์ด · ปุ่มของแถวอยู่ในเมนู "…" (`DropdownMenu` กลาง หน้าต่างวาดนอกเมนู) · **แก้ป้ายที่ผิด**: เดิม "จองแล้ว (รวม net)" รวมใบที่จ่ายแล้วด้วย ตอนนี้แยก "ทุกใบ" กับ "จองงบ ยังไม่จ่าย" · ยอดฐาน/VAT/หัก ณ ที่จ่าย คิดจากใบที่กรองอยู่ (เดิมคิดจากทุกใบ)
+- **เปรียบเทียบ** (`compare/page.tsx` + `nx-budget-compare.tsx`): เนื้อหาเดิมครบ · กดเดือนในกราฟ/ตาราง/ช่องเดือนสูงสุด-ต่ำสุด แล้วเดือนนั้นเด่นทั้งสองฝั่ง · หมวดที่ปีก่อนไม่มีงบแสดง "ใหม่ปีนี้" (เดิม "+100%")
+- หน้าต่าง (เพิ่มรายการ, บันทึกเบิกจ่าย, เปลี่ยนโครงการ, ยืนยันลบ/เติมทุกเดือน, ขอแก้ไขแผน) เป็นตัวเดิม ได้สีจากกฎกลางของธีม ยังไม่ได้ออกแบบใหม่ — บอกผู้ใช้แล้ว
+- `YearlyBars`/`PlanActualBars` ใน `budget-charts.tsx` ไม่มีหน้าไหนเรียกแล้วหลังรอบนี้ (เหลือ `ProjectTrendLine` ที่หน้าโครงการ)
 
 ## สิ่งที่ผู้ใช้ตัดสิน (2569-10-11) — ไม่ต้องถามซ้ำ
 
@@ -41,7 +55,7 @@
 
 - ยอดเงินและ % ทุกตัวมาจาก `aggregateBudgetSummary()` และ `projectProgress()` — ห้ามคิดซ้ำใน client หรือใน `dashboard-view.pure.ts`
 - "เดือนนี้" และ "วันนี้" ของหน้าคิดจาก `todayISOInThailand()` · ปีงบที่ผ่านไปแล้ว `nowMonth = 11` ปีที่ยังไม่ถึง `-1` (ไม่มีขีดแผนถึงเดือนนี้ และเส้นจ่ายจริงไม่ถูกวาด) · `nowSlot` เป็น `null` เมื่อไม่ได้ดูปีปัจจุบัน
-- คอมโพเนนต์ recharts ที่ไม่มีหน้าไหนเรียกแล้วหลังรอบนี้ (ยังไม่ได้ลบ): `CumulativeLine`, `CategoryDonut`, `ProjectPlanActualBars`, `ProjectStatusDonut` ใน `budget-charts.tsx`/`budget-charts-lazy.tsx` · ที่ยังใช้: `PlanActualBars`, `YearlyBars` (`/budget/compare`), `ProjectTrendLine` (หน้าโครงการ)
+- คอมโพเนนต์ recharts ที่ไม่มีหน้าไหนเรียกแล้ว (ยังไม่ได้ลบ รอผู้ใช้ตัดสิน): `CumulativeLine`, `CategoryDonut`, `ProjectPlanActualBars`, `ProjectStatusDonut`, `PlanActualBars`, `YearlyBars` ใน `budget-charts.tsx`/`budget-charts-lazy.tsx` · ที่ยังใช้: `ProjectTrendLine` (หน้าโครงการ)
 
 ## ทดสอบ
 

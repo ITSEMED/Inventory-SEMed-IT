@@ -98,10 +98,10 @@ function Hero({ d }: { d: BudgetDashboardData }) {
           <i className="nxbg-over" style={{ width: `${l.bar.overW}%` }} />
         </div>
         <div className="nxbg-keys">
-          <Link className="nxbg-key" href={`/budget/expenses${q}`}>
+          <Link className="nxbg-key" href={`/budget/expenses${q}&status=paid`}>
             <span><i className="nxbg-paid" />จ่ายจริง</span><b>{baht(l.paid)}</b><small>{l.paidPct}% ของงบ</small>
           </Link>
-          <Link className="nxbg-key" href={`/budget/expenses${q}`}>
+          <Link className="nxbg-key" href={`/budget/expenses${q}&status=committed`}>
             <span><i className="nxbg-hold" />จองแล้ว (ยังไม่จ่าย)</span><b>{baht(l.committed)}</b><small>{l.committedPct}% ของงบ</small>
           </Link>
           <Link className="nxbg-key" href={`/budget/planning${q}`}>
