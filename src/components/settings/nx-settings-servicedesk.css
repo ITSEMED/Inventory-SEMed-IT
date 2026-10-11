@@ -1,0 +1,88 @@
+/* ตั้งค่า Service Desk (SLA & เวลาทำการ · ประเภทคำร้อง · วันหยุด · ทั่วไป) — ธีม nx · ตัวย่อ nxsdc- (nxsd- เป็นของ /service-desk-overview)
+ * แบบที่ผู้ใช้เลือก 2569-10-12: แบบ A "นาฬิกาของงาน" (docs/mockups/settings-servicedesk-nx-minimal.html)
+ * ใช้คู่กับ nx-settings-data.css (nxdm-) และ nx-settings-forms.css (nxcfg-) — โครงหน้าคือ <DataPage className="nxcfg nxsdc"> */
+.nxsdc .nxr-wrap { max-width: 1180px; }
+.nasx .nxsdc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxsdc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
+.nasx .nxsdc .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxsdc .nx-seg button { min-height: 44px; }
+/* แถบสัปดาห์: วันละช่อง วาดช่วงทำการบนเส้นเวลา 24 ชม. */
+.nxsdc-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 18px 0 6px; }
+.nasx .nxsdc-day, .nxsdc-day { display: grid; gap: 8px; padding: 12px 10px; min-height: 92px; border-radius: 14px; border: 1px solid var(--nx-line); font: inherit; color: var(--nx-muted); text-align: left; cursor: pointer; align-content: space-between; min-width: 0; }
+.nasx .nxsdc-day[aria-pressed="true"] { border-color: var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.05); }
+.nxsdc-day b { font-weight: 500; font-size: 14.5px; }
+.nxsdc-day small { font-size: 13px; color: var(--nx-muted); }
+.nxsdc-line { position: relative; height: 8px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxsdc-line i { position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxsdc-line i.brk { background: var(--nx-surface); opacity: .85; }
+.nxsdc-hours { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; padding: 12px 0 16px; }
+.nxsdc-hours .nxdm-fld { width: 150px; }
+.nxsdc-sumline { margin: 0; padding: 12px 0 16px; border-top: 1px solid var(--nx-line); font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); }
+.nxsdc-sumline b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+/* ตารางเส้นตายที่มีผลจริง */
+.nxsdc-sla { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1.5fr)) max-content; gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-sla.hd { border-top: 0; padding: 14px 0 4px; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-sla > b { font-weight: 500; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxsdc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsdc-tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.nxsdc-tri span { display: grid; gap: 1px; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.nxsdc-tri span small { font-size: 13px; color: var(--nx-muted); }
+.nxsdc-sla .who { display: none; font-size: 13px; color: var(--nx-muted); }
+/* ใบประเภทคำร้อง */
+.nxsdc-st { display: grid; gap: 0; padding: 4px 22px; }
+.nxsdc-sth { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; }
+.nxsdc-sth h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxsdc-sth h3 code { font-family: var(--nx-mono); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxsdc-sth p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxsdc-stb { display: grid; gap: 16px; padding: 16px 0 18px; border-top: 1px solid var(--nx-line); }
+.nxsdc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.nxsdc-grid .w2 { grid-column: span 2; }
+.nxsdc-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxsdc-acc button, .nxsdc-acc button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nasx .nxsdc-acc button[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); }
+.nxsdc-mx { display: grid; grid-template-columns: 120px repeat(3, minmax(0, 1fr)); gap: 8px 12px; align-items: start; }
+.nxsdc-mx > span { font-size: 13.5px; color: var(--nx-soft); min-height: 44px; display: flex; align-items: center; }
+.nxsdc-mx.hd > span { min-height: 0; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-mx label { display: grid; gap: 4px; min-width: 0; }
+.nxsdc-mx label small { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxsdc-mx label em { display: none; font-style: normal; font-size: 13px; color: var(--nx-muted); }
+/* วันหยุด: แถบ 12 เดือน + รายการ */
+.nxsdc-year { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; padding: 18px 0 14px; }
+.nxsdc-mon { display: grid; gap: 6px; justify-items: center; padding: 10px 2px; border-radius: 12px; border: 1px solid var(--nx-line); min-width: 0; }
+.nxsdc-mon.now { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); }
+.nxsdc-mon span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxsdc-mon b { font-size: 20px; font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+.nxsdc-mon b.z { color: var(--nx-muted); opacity: .5; }
+.nxsdc-hol { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-hol.past { opacity: .55; }
+.nxsdc-hol time { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--nx-soft); white-space: nowrap; }
+.nxsdc-hol time small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-hol b { font-weight: 500; font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxsdc-add { display: grid; grid-template-columns: 190px minmax(0, 1fr) max-content; gap: 12px 16px; align-items: end; padding: 16px 0; }
+/* ทั่วไป: ช่องป้ายชื่อ */
+.nxsdc-lab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 0 18px; }
+.nxsdc-lab label { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxsdc-lab label > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+@container nxr (max-width: 900px) {
+  .nxsdc-sla { grid-template-columns: minmax(0, 1fr) max-content; } .nxsdc-sla.hd { display: none; }
+  .nxsdc-sla .nxsdc-tri { grid-column: 1 / -1; } .nxsdc-sla .who { display: block; grid-column: 1 / -1; }
+  .nxsdc-sla > b { grid-row: 1; } .nxsdc-sla > .nxr-btn { grid-row: 1; grid-column: 2; }
+  .nxsdc-grid, .nxsdc-lab { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxsdc-grid .w2 { grid-column: 1 / -1; }
+  .nxsdc-year { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container nxr (max-width: 560px) {
+  .nxsdc-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nxsdc-hours .nxdm-fld { width: calc(50% - 10px); }
+  .nxsdc-st { padding: 4px 16px; } .nxsdc-sth { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-grid, .nxsdc-lab { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-mx { grid-template-columns: minmax(0, 1fr); } .nxsdc-mx.hd { display: none; } .nxsdc-mx label em { display: block; }
+  .nxsdc-mx > span { min-height: 0; padding-top: 6px; font-weight: 500; color: var(--nx-text); }
+  .nxsdc-year { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nxsdc-hol { grid-template-columns: minmax(0, 1fr) auto; } .nxsdc-hol time { grid-column: 1 / -1; } .nxsdc-hol time small { display: inline; margin-left: 8px; }
+  .nxsdc-add { grid-template-columns: minmax(0, 1fr); }
+  .nxsdc-tri { grid-template-columns: minmax(0, 1fr); }
+}
+/* แก้วันหยุดในแถว (วันที่ + ชื่อ + บันทึก/ยกเลิก) */
+.nxsdc-hol.ed { grid-template-columns: 190px minmax(0, 1fr) auto; align-items: start; padding: 10px 0; }
+.nxsdc-hol.ed .nxdm-err { grid-column: 1 / -1; }
+@container nxr (max-width: 560px) { .nxsdc-hol.ed { grid-template-columns: minmax(0, 1fr); } }

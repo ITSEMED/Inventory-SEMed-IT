@@ -55,6 +55,38 @@ export async function addHoliday(input: { date: string; name: string }): Promise
   }
 }
 
+/** แก้วันที่หรือชื่อของวันหยุดที่มีอยู่ — ไม่ต้องลบแล้วเพิ่มใหม่ (องค์กรเลื่อนวันหยุดเองทุกปี คัดลอกมาแล้วต้องแก้วันที่) */
+export async function updateHoliday(id: number, input: { date: string; name: string }): Promise<ActionResult> {
+  const op = await requireAdmin();
+  const date = parseDateOnly(input.date);
+  const name = input.name?.trim();
+  if (!date) return { success: false, error: "รูปแบบวันที่ไม่ถูกต้อง" };
+  if (!name) return { success: false, error: "ต้องระบุชื่อวันหยุด" };
+  try {
+    const before = await prisma.orgHoliday.findUnique({ where: { id } });
+    if (!before) return { success: false, error: "ไม่พบวันหยุดนี้ อาจถูกลบไปแล้ว" };
+    const clash = await prisma.orgHoliday.findUnique({ where: { date } });
+    if (clash && clash.id !== id) return { success: false, error: `วันที่นี้มีวันหยุด "${clash.name}" อยู่แล้ว` };
+    await prisma.orgHoliday.update({ where: { id }, data: { date, name } });
+    const from = before.date.toISOString().slice(0, 10);
+    await logAudit({
+      entity: "org_holiday",
+      entityRef: input.date,
+      action: "update",
+      summary: from === input.date ? `แก้ชื่อวันหยุด ${input.date} เป็น ${name}` : `ย้ายวันหยุด ${before.name} จาก ${from} เป็น ${input.date}${before.name === name ? "" : ` (${name})`}`,
+      byEmail: op.email,
+    });
+    revalidatePath("/settings/service-desk");
+    // กระดานคำร้องครอบ unstable_cache — เส้นตาย SLA ขึ้นกับวันหยุด จึงต้องล้างแคชด้วย
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
+    revalidatePath("/kpi");
+    revalidatePath("/repairs/requests");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
+  }
+}
+
 export async function removeHoliday(id: number): Promise<ActionResult> {
   const op = await requireAdmin();
   try {

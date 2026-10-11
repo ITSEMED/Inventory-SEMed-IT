@@ -22,7 +22,8 @@ export type TicketConfig = {
   retentionDays: number;
   discordEnabled: boolean;
   priorityLabels: Record<PriorityKey, string>;
-  statusLabels: Record<StatusKey, string>;
+  /** `testing` (เฉพาะกระดาน HIS/CRM) มีค่าเฉพาะเมื่อผู้ดูแลตั้งเอง — ไม่ตั้ง = กระดานใช้ป้ายของตัวเอง (programmer-workflow.ts) ตามเดิม */
+  statusLabels: Record<StatusKey, string> & { testing?: string };
   /** วงเงิน (บาท) — ใบซ่อมที่ค่าใช้จ่ายเกินนี้ต้องอนุมัติก่อนปิดงานได้ (ดู [[repair-system-overhaul-plan]]) */
   repairApprovalThreshold: number;
 };
@@ -84,6 +85,7 @@ export const TICKET_CONFIG_KEYS: string[] = [
   "repair_approval_threshold",
   ...PRIORITY_KEYS.map((k) => `ticket_prio_label_${k}`),
   ...STATUS_KEYS.map((k) => `ticket_status_label_${k}`),
+  "ticket_status_label_testing",
 ];
 
 /** parse int พร้อม clamp + fallback ไปค่าเริ่มต้นถ้าค่าเสีย */
@@ -138,6 +140,7 @@ export function parseTicketConfig(map: Record<string, string | null>): TicketCon
       waiting_parts: label(map.ticket_status_label_waiting_parts, DEFAULT_STATUS_LABELS.waiting_parts),
       converted: label(map.ticket_status_label_converted, DEFAULT_STATUS_LABELS.converted),
       closed: label(map.ticket_status_label_closed, DEFAULT_STATUS_LABELS.closed),
+      ...(map.ticket_status_label_testing?.trim() ? { testing: map.ticket_status_label_testing.trim() } : {}),
     },
   };
 }
