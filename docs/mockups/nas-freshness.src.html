@@ -1,0 +1,126 @@
+<title>NAS ความสดของข้อมูล</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แถบ "ความสดของข้อมูล" บนสุดของหน้า /network/nas (2569-10-11) — แทนบรรทัดเล็ก "ตัวส่งติดต่อล่าสุด …" เดิม
+   ตอบ 2 คำถามในแวบเดียว: ข้อมูลที่เห็นเป็นของเมื่อไร · ถ้าไม่สด ติดที่ช่วงไหนของเส้นทาง NAS → ตัวส่ง → เว็บ
+   ระดับ: สด (< 3 ชม.) · ล่าช้า (3–24 ชม.) · ขาดการติดต่อ (> 24 ชม.) — เกณฑ์จาก nasFreshness() ใน src/lib/nas/report-util.ts */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk { max-width: 1560px; margin: 0 auto; display: grid; gap: 28px; }
+.mk-h { margin: 0 0 10px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.mk-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mk-top p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-top .nx-seg button { min-height: 44px; }
+
+/* ───── แถบความสดของข้อมูล ───── */
+.nxnf { container-type: inline-size; display: grid; gap: 14px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxnf.late { border-color: color-mix(in srgb, var(--nx-warn) 45%, var(--nx-line)); }
+.nxnf.offline { border-color: color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); }
+.nxnf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nxnf-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nxnf-pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.nxnf-pill.fresh { color: var(--nx-ok); } .nxnf-pill.fresh i { box-shadow: 0 0 8px currentColor; }
+.nxnf-pill.late { color: var(--nx-warn); } .nxnf-pill.offline { color: var(--nx-crit); }
+.nxnf-when { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.nxnf-when b { font-size: clamp(17px, 3.6cqw, 21px); font-weight: 400; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
+.nxnf-when b em { font-style: normal; color: var(--nx-soft); font-size: .82em; margin-left: 6px; white-space: nowrap; }
+.nxnf-when span { font-size: 13.5px; color: var(--nx-muted); }
+/* เส้นทางของข้อมูล 3 ช่วง */
+.nxnf-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@container (min-width: 760px) { .nxnf-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; } }
+.nxnf-path li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; align-items: start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+@container (min-width: 760px) {
+  .nxnf-path li { border-radius: 0; border-left-width: 0; }
+  .nxnf-path li:first-child { border-left-width: 1px; border-radius: 14px 0 0 14px; }
+  .nxnf-path li:last-child { border-radius: 0 14px 14px 0; }
+  .nxnf-path li + li::before { content: "›"; position: absolute; left: -7px; top: 50%; translate: 0 -50%; width: 14px; height: 22px; display: grid; place-items: center; font-size: 15px; color: var(--nx-muted); background: var(--nx-card-b); border-radius: 6px; }
+}
+.nxnf-mark { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; border: 1px solid currentColor; }
+.nxnf-path li.ok .nxnf-mark { color: var(--nx-ok); } .nxnf-path li.bad .nxnf-mark { color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 14%, transparent); }
+.nxnf-path li.idle .nxnf-mark { color: var(--nx-muted); }
+.nxnf-path li.bad { border-color: color-mix(in srgb, var(--nx-crit) 55%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 7%, transparent); }
+.nxnf-path b { font-size: 14.5px; font-weight: 500; }
+.nxnf-path small { grid-column: 2; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxnf-fix { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.65; color: var(--nx-text); background: rgb(var(--nx-w) / .04); border: 1px dashed var(--nx-line-hi); }
+.nxnf-fix b { font-weight: 500; }
+</style>
+
+<div class="nasx"><div class="mk">
+  <div class="mk-top">
+    <p>แถบนี้อยู่บนสุดของหน้า NAS แทนบรรทัดเล็ก “ตัวส่งติดต่อล่าสุด …” — ด้านล่างคือหน้าตาของ 4 สถานการณ์ (ของจริงแสดงทีละแบบตามสถานะ) · ปุ่มขวาไม่อยู่ในหน้าจริง</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+
+  <div>
+    <p class="mk-h">1 · สถานะตอนนี้ของ NAS จริง — NAS ไม่เขียนไฟล์ใหม่มา 3 วัน ตัวส่งยังทำงาน</p>
+    <section class="nxnf offline" aria-label="ความสดของข้อมูล NAS">
+      <div class="nxnf-head">
+        <span class="nxnf-pill offline"><i></i>ขาดการติดต่อ</span>
+        <div class="nxnf-when"><b>ข้อมูลจาก NAS เมื่อ 8 ต.ค. 2569 10:54 น.<em>3 วันก่อน</em></b><span>ตัวเลขทั้งหน้าเป็นของเวลานั้น ไม่ใช่ปัจจุบัน · ปกติข้อมูลเข้าทุก 1 ชั่วโมง</span></div>
+      </div>
+      <ol class="nxnf-path" aria-label="เส้นทางของข้อมูล">
+        <li class="bad"><span class="nxnf-mark" aria-hidden="true">✕</span><b>NAS เขียนไฟล์สถานะ</b><small>ครั้งล่าสุด 8 ต.ค. 10:54 น. — ไม่มีไฟล์ใหม่</small></li>
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>ตัวส่งบน PC-50-01</b><small>ติดต่อมาเมื่อ 19:17 น. วันนี้ (12 นาทีก่อน)</small></li>
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>เว็บรับและแปลงข้อมูล</b><small>รับได้ปกติ แต่เป็นไฟล์ชุดเดิม</small></li>
+      </ol>
+      <p class="nxnf-fix"><b>ติดที่ NAS</b> — เปิด DSM › Control Panel › Task Scheduler ตรวจว่างานสคริปต์สถานะเปิดใช้และตั้งรอบทุก 1 ชั่วโมง · ถ้ารันแล้วล้ม สาเหตุอยู่ในไฟล์ <span class="nx-mono">last-error.txt</span> ในโฟลเดอร์ nas-Status</p>
+    </section>
+  </div>
+
+  <div>
+    <p class="mk-h">2 · ปกติ — ข้อมูลสด</p>
+    <section class="nxnf" aria-label="ความสดของข้อมูล NAS">
+      <div class="nxnf-head">
+        <span class="nxnf-pill fresh"><i></i>ข้อมูลสด</span>
+        <div class="nxnf-when"><b>ข้อมูลจาก NAS เมื่อ 11 ต.ค. 2569 19:02 น.<em>27 นาทีก่อน</em></b><span>รอบถัดไปประมาณ 20:02 น.</span></div>
+      </div>
+      <ol class="nxnf-path" aria-label="เส้นทางของข้อมูล">
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>NAS เขียนไฟล์สถานะ</b><small>19:02 น. วันนี้</small></li>
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>ตัวส่งบน PC-50-01</b><small>ติดต่อมาเมื่อ 19:17 น. วันนี้</small></li>
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>เว็บรับและแปลงข้อมูล</b><small>ดิสก์ 5 ลูก · 1 วอลุ่ม</small></li>
+      </ol>
+    </section>
+  </div>
+
+  <div>
+    <p class="mk-h">3 · ล่าช้า — ตัวส่งอ่านไฟล์จาก NAS ไม่ได้ (เช่น รหัสผ่านโฟลเดอร์แชร์เปลี่ยน)</p>
+    <section class="nxnf late" aria-label="ความสดของข้อมูล NAS">
+      <div class="nxnf-head">
+        <span class="nxnf-pill late"><i></i>ล่าช้า</span>
+        <div class="nxnf-when"><b>ข้อมูลจาก NAS เมื่อ 11 ต.ค. 2569 14:02 น.<em>5 ชั่วโมงก่อน</em></b><span>ขาดไป 5 รอบ · แจ้งเตือนทาง Discord แล้ว</span></div>
+      </div>
+      <ol class="nxnf-path" aria-label="เส้นทางของข้อมูล">
+        <li class="idle"><span class="nxnf-mark" aria-hidden="true">?</span><b>NAS เขียนไฟล์สถานะ</b><small>ไม่ทราบ — ตัวส่งอ่านไฟล์ไม่ได้</small></li>
+        <li class="bad"><span class="nxnf-mark" aria-hidden="true">✕</span><b>ตัวส่งบน PC-50-01</b><small>ติดต่อมาเมื่อ 19:17 น. แต่อ่านโฟลเดอร์แชร์ไม่ได้ (smb: win32 1326)</small></li>
+        <li class="ok"><span class="nxnf-mark" aria-hidden="true">✓</span><b>เว็บรับและแปลงข้อมูล</b><small>พร้อมรับ</small></li>
+      </ol>
+      <p class="nxnf-fix"><b>ติดที่ตัวส่ง</b> — ตรวจบัญชีและรหัสผ่านของโฟลเดอร์แชร์ แล้วรัน <span class="nx-mono">setup.ps1</span> ใหม่บน PC-50-01</p>
+    </section>
+  </div>
+
+  <div>
+    <p class="mk-h">4 · ขาดการติดต่อ — เครื่องตัวส่งดับ</p>
+    <section class="nxnf offline" aria-label="ความสดของข้อมูล NAS">
+      <div class="nxnf-head">
+        <span class="nxnf-pill offline"><i></i>ขาดการติดต่อ</span>
+        <div class="nxnf-when"><b>ข้อมูลจาก NAS เมื่อ 10 ต.ค. 2569 16:02 น.<em>27 ชั่วโมงก่อน</em></b><span>ตัวเลขทั้งหน้าเป็นของเวลานั้น ไม่ใช่ปัจจุบัน</span></div>
+      </div>
+      <ol class="nxnf-path" aria-label="เส้นทางของข้อมูล">
+        <li class="idle"><span class="nxnf-mark" aria-hidden="true">?</span><b>NAS เขียนไฟล์สถานะ</b><small>ไม่ทราบ — ไม่มีใครไปอ่าน</small></li>
+        <li class="bad"><span class="nxnf-mark" aria-hidden="true">✕</span><b>ตัวส่งบน PC-50-01</b><small>เงียบตั้งแต่ 10 ต.ค. 16:17 น.</small></li>
+        <li class="idle"><span class="nxnf-mark" aria-hidden="true">?</span><b>เว็บรับและแปลงข้อมูล</b><small>ไม่มีรายงานเข้ามา</small></li>
+      </ol>
+      <p class="nxnf-fix"><b>ติดที่ตัวส่ง</b> — ตรวจว่า PC-50-01 เปิดอยู่ และงาน “SEMed NAS Status Forwarder” ใน Task Scheduler ของ Windows ยังทำงาน</p>
+    </section>
+  </div>
+</div></div>
+
+<script>
+const R = document.documentElement, L = document.getElementById("m-light"), D = document.getElementById("m-dark");
+const set = (t) => { R.dataset.theme = t; R.classList.toggle("dark", t === "dark"); L.setAttribute("aria-pressed", String(t === "light")); D.setAttribute("aria-pressed", String(t === "dark")); };
+L.addEventListener("click", () => set("light")); D.addEventListener("click", () => set("dark")); set(matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+</script>
