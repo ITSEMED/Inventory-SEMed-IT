@@ -52,11 +52,15 @@ const accents = STAT_TILE_ACCENTS;
 
 const monthIdx = (iso: string) => Math.max(0, Math.min(11, new Date(iso).getMonth()));
 
-export function ProjectsClient({ year, departments, rows: initial, nowMs }: { year: number; departments: Dept[]; rows: Row[]; nowMs: number }) {
+export function ProjectsClient({ year, departments, rows: initial, nowMs, initialFilter = "all" }: {
+  year: number; departments: Dept[]; rows: Row[]; nowMs: number;
+  /** ตัวกรองสถานะตั้งต้นจากลิงก์ (?status=) — ช่องจำนวนโครงการบนแดชบอร์ดงบส่งมา */
+  initialFilter?: "all" | BudgetProjectStatus;
+}) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initial);
   useEffect(() => setRows(initial), [initial]); // sync หลัง router.refresh
-  const [filter, setFilter] = useState<"all" | BudgetProjectStatus>("all");
+  const [filter, setFilter] = useState<"all" | BudgetProjectStatus>(initialFilter);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [pending, setPending] = useState(false);

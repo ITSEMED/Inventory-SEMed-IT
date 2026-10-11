@@ -1,0 +1,255 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แดชบอร์ดงบ nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "เส้นงบ" — /budget
+   หน้านี้ตอบ 4 คำถามของคนดูแลงบ IT เรียงตามลำดับที่ถาม:
+     1. ปีนี้เหลือเงินใช้ได้เท่าไร และใช้เร็วหรือช้ากว่าแผน   → ตัวเลขคงเหลือ + เส้นงบ 1 เส้น (จ่ายแล้ว | จองไว้ | เหลือ) มีขีด "แผนถึงเดือนนี้"
+     2. มีอะไรที่ต้องตัดสินใจ/ตามต่อ                          → รายการ "ต้องดู" (เกินงบ · แผนยังไม่อนุมัติ · โครงการช้ากว่าแผน · คำขอแก้ไขรอพิจารณา · ปัญหาที่ยังไม่ปิด)
+     3. เงินไปอยู่หมวดไหน เดือนไหน                            → กราฟ 12 เดือน + ตารางหมวด (แท่งในแถว)
+     4. โครงการเดินตามแผนไหม                                  → แถวโครงการ = แถบแผนคู่กับแถบผลจริงบนแกน 12 เดือนเดียวกับหน้า Gantt รวม
+   ผู้ใช้เลือกแบบนี้ 2569-10-11 พร้อมข้อแก้ 2 ข้อ: แถบ "ช่วงที่วางแผน" ทึบขึ้น · เอาโดนัท 2 วง (สัดส่วนงบตามหมวด, สถานะโครงการ) กลับมา */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+/* แถบแท็บของโมดูล (ของเดิม อยู่ในกรอบแอปแล้ว — วาดไว้ให้เห็นตำแหน่งเท่านั้น) */
+.mk-sub { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 20px; font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.06); overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.mk-tabs span { padding: 0 14px; min-height: 38px; display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; color: var(--nx-soft); }
+.mk-tabs span.on { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+
+/* CSS จริงของหน้า (src/components/budget/nx-budget.css) — แก้ที่ไฟล์นั้น แล้วประกอบ mockup ใหม่ */
+/*__CSS:src/components/budget/nx-budget.css__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>เส้นงบ</b> — ตัวเลขใหญ่คือเงินที่ยังใช้ได้ เส้นใต้ตัวเลขคืองบทั้งปี 1 เส้น · ขีดตั้งบนเส้น = แผนถึงเดือนนี้ · ทุกชิ้นสรุปกดไปหน้าของเรื่องนั้นได้ · ชี้หรือแตะเดือนบนกราฟเพื่ออ่านค่า</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้</button><button type="button" id="d-full" aria-pressed="false">ตัวอย่างเมื่อข้อมูลเยอะ (สมมุติ)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx mk-bg">
+      <div class="mk-sub" aria-hidden="true">
+        <div class="mk-tabs"><span class="on">แดชบอร์ด</span><span>วางแผนงบ</span><span>เบิกจ่าย</span><span>เปรียบเทียบ</span><span>โครงการ</span><span>Gantt รวม</span><span>คำขอแก้ไข</span><span>นำเข้า Excel</span><span>รายงาน</span></div>
+        <span>Audit Log · ปีงบ 2569 ▾ &nbsp;(แถบเดิม ไม่เปลี่ยน)</span>
+      </div>
+      <div class="nxbg">
+        <div class="nxbg-wrap nx-enter" id="page"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const ARW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const MO=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const baht=n=>(n<0?"-":"")+"฿"+Math.abs(Math.round(n)).toLocaleString("en-US");
+const fmtK=n=>Math.abs(n)>=1e6?(n/1e6).toFixed(n%1e6?1:0)+"ล้าน":Math.abs(n)>=1000?Math.round(n/1000)+"K":String(n);
+const pc=(n,d)=>d?Math.round(n/d*100):0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const DOC={draft:"ร่าง",submitted:"จัดทำ",reviewing:"ตรวจสอบ",approved:"อนุมัติแล้ว"};
+const ST={in_progress:["กำลังดำเนินการ","s-run"],done:["เสร็จสิ้น","s-done"],delayed:["ล่าช้ากว่าแผน","s-late"],pending:["รอเริ่ม","s-wait"]};
+
+/* ข้อมูลจริงจากระบบ ณ 11 ต.ค. 2569 (อ่านอย่างเดียว) */
+const REAL={year:2569,planStatus:"reviewing",nowMonth:9,nowSlot:38.4,
+  plan:[500000,0,0,0,0,0,0,0,0,0,0,0],hold:[0,0,0,0,0,0,0,0,0,0,0,0],paid:[0,0,0,0,0,0,105000,0,0,0,0,0],
+  cats:[{n:"Hardware",plan:500000,hold:0,paid:105000},{n:"Software",plan:0,hold:0,paid:0},{n:"ค่าบริการ",plan:0,hold:0,paid:0},{n:"ค่าเช่า",plan:0,hold:0,paid:0},{n:"Project",plan:0,hold:0,paid:0},{n:"PeopleWare",plan:0,hold:0,paid:0}],
+  crPending:0,
+  projects:[{name:"ทำ AD",budget:500000,spent:0,status:"in_progress",result:63,plan:75,tone:"behind",label:"ต่ำกว่าแผน 12%",acts:4,done:2,issues:1,p:[[0,24],[40,8]],a:[[0,12],[16,8]]}]};
+/* ตัวอย่างสมมุติ — ให้เห็นหน้าตาตอนมีข้อมูลครบและมีเรื่องต้องดูหลายแบบ */
+const FULL={year:2569,planStatus:"approved",nowMonth:9,nowSlot:38.4,
+  plan:[420000,180000,260000,510000,150000,340000,620000,210000,280000,450000,190000,390000],
+  hold:[0,0,0,0,0,0,0,0,96000,214000,0,0],
+  paid:[398000,171000,244000,566000,128000,301000,655000,187000,233000,74000,0,0],
+  cats:[{n:"Hardware",plan:1450000,hold:120000,paid:1198000},{n:"Software",plan:980000,hold:0,paid:1042000},{n:"ค่าบริการ",plan:620000,hold:96000,paid:471000},{n:"ค่าเช่า",plan:360000,hold:0,paid:270000},{n:"Project",plan:450000,hold:94000,paid:176000},{n:"PeopleWare",plan:140000,hold:0,paid:0}],
+  crPending:2,
+  projects:[
+    {name:"ทำ AD",budget:500000,spent:176000,status:"in_progress",result:63,plan:75,tone:"behind",label:"ต่ำกว่าแผน 12%",acts:4,done:2,issues:1,p:[[0,24],[40,8]],a:[[0,12],[16,8]]},
+    {name:"เปลี่ยน Firewall อาคาร 115",budget:380000,spent:372000,status:"done",result:100,plan:100,tone:"on-track",label:"ตามแผน",acts:3,done:3,issues:0,p:[[4,12]],a:[[4,12]]},
+    {name:"ย้ายระบบสำรองข้อมูลขึ้น Cloud",budget:240000,spent:60000,status:"delayed",result:38,plan:80,tone:"behind",label:"ต่ำกว่าแผน 42%",acts:5,done:1,issues:0,p:[[12,20]],a:[[12,6],[22,2]]},
+    {name:"Wi-Fi 6 คลินิกสาขานวนคร",budget:180000,spent:44000,status:"in_progress",result:70,plan:60,tone:"ahead",label:"เร็วกว่าแผน 10%",acts:4,done:2,issues:0,p:[[24,20]],a:[[22,14]]},
+    {name:"ปรับปรุงห้อง Server",budget:320000,spent:0,status:"in_progress",result:40,plan:50,tone:"behind",label:"ต่ำกว่าแผน 10%",acts:0,done:0,issues:0,manual:true,p:[[28,20]],a:[[28,8]]},
+    {name:"ระบบคิวห้องตรวจ (HIS)",budget:150000,spent:0,status:"pending",result:0,plan:0,tone:"not-started",label:"ยังไม่เริ่ม",acts:3,done:0,issues:0,p:[[40,8]],a:[]},
+    {name:"เปลี่ยนเครื่อง PC แผนกบัญชี 12 เครื่อง",budget:420000,spent:398000,status:"done",result:100,plan:100,tone:"on-track",label:"ตามแผน",acts:2,done:2,issues:0,p:[[0,8]],a:[[0,8]]},
+    {name:"CCTV อาคาร 123",budget:95000,spent:0,status:"pending",result:0,plan:0,tone:"not-started",label:"ยังไม่เริ่ม",acts:2,done:0,issues:0,p:[[44,4]],a:[]},
+    {name:"อบรม Security Awareness",budget:60000,spent:0,status:"pending",result:0,plan:0,tone:"not-started",label:"ยังไม่เริ่ม",acts:1,done:0,issues:0,p:[[44,4]],a:[]}]};
+let D=REAL,mode="cum",sel=9;
+const y=()=>"?y="+D.year;
+const sumA=a=>a.reduce((s,v)=>s+v,0);
+const SHADE=[0.72,0.5,0.36,0.25,0.17,0.11];
+
+function hero(){
+  const plan=sumA(D.plan),hold=sumA(D.hold),paid=sumA(D.paid),used=hold+paid,rem=plan-used;
+  const toDate=sumA(D.plan.slice(0,D.nowMonth+1));
+  const scale=Math.max(plan,used)||1,over=Math.max(0,used-plan);
+  const pPaid=Math.min(paid,plan)/scale*100,pHold=Math.max(0,Math.min(used,plan)-Math.min(paid,plan))/scale*100,pOver=over/scale*100;
+  const mk=toDate/scale*100,side=mk>72?"r":mk<28?"l":"";
+  const cls=rem<0?"low":pc(used,plan)>=90?"watch":"";
+  const stTone=D.planStatus==="approved"?"ok":"warn";
+  return `<section class="nxbg-hero">
+    <p class="nx-k">${rem<0?"ใช้เกินงบ":"คงเหลือใช้ได้"} · ปีงบ ${D.year}</p>
+    <p class="nxbg-num ${cls}"><b>${baht(rem)}</b></p>
+    <p class="nx-sub">จากงบตามแผน <b>${baht(plan)}</b> · ใช้ไปแล้ว <b>${pc(used,plan)}%</b></p>
+    <a class="nxbg-status" href="/budget/planning${y()}"><span class="nxbg-tone ${stTone}">แผนงบ: ${DOC[D.planStatus]}</span>${ARW.replace("<svg",'<svg width="15" height="15"')}</a>
+    <div class="nxbg-line">
+      <div class="nxbg-pace" aria-hidden="true"><span class="${side}" style="left:${mk}%">แผนถึงสิ้น ${MO[D.nowMonth]} ${baht(toDate)}</span><i style="left:${mk}%"></i></div>
+      <div class="nxbg-track" role="img" aria-label="งบทั้งปี ${baht(plan)} จ่ายจริง ${baht(paid)} จองแล้วยังไม่จ่าย ${baht(hold)} คงเหลือ ${baht(rem)} แผนถึงสิ้นเดือนนี้ ${baht(toDate)}"><i class="nxbg-paid" style="width:${pPaid}%"></i><i class="nxbg-hold" style="width:${pHold}%"></i><i class="nxbg-over" style="width:${pOver}%"></i></div>
+      <div class="nxbg-keys">
+        <a class="nxbg-key" href="/budget/expenses${y()}"><span><i class="nxbg-paid"></i>จ่ายจริง</span><b>${baht(paid)}</b><small>${pc(paid,plan)}% ของงบ</small></a>
+        <a class="nxbg-key" href="/budget/expenses${y()}"><span><i class="nxbg-hold"></i>จองแล้ว (ยังไม่จ่าย)</span><b>${baht(hold)}</b><small>${pc(hold,plan)}% ของงบ</small></a>
+        <a class="nxbg-key" href="/budget/planning${y()}"><span><i class="plan"></i>งบตามแผน</span><b>${baht(plan)}</b><small>${over?`<span class="nxbg-tone crit">เกินงบ ${baht(over)}</span>`:`ปีงบ ${D.year}`}</small></a>
+      </div>
+    </div>
+  </section>`;
+}
+
+function todo(){
+  const it=[];
+  for(const c of D.cats){const u=c.hold+c.paid;if(c.plan>0&&u>c.plan)it.push(["crit","เกินงบ",`หมวด ${c.n} ใช้เกินงบ ${baht(u-c.plan)}`,`ใช้ไปแล้ว ${baht(u)} / งบ ${baht(c.plan)} (${pc(u,c.plan)}%)`,"/budget/expenses"+y()]);}
+  if(D.planStatus!=="approved")it.push(["warn","รออนุมัติ",`แผนงบปี ${D.year} อยู่ขั้น "${DOC[D.planStatus]}"`,`ยังไม่อนุมัติ · งบตามแผน ${baht(sumA(D.plan))}`,"/budget/planning"+y()]);
+  if(D.crPending)it.push(["warn","รอพิจารณา",`คำขอแก้ไขโครงการ ${D.crPending} รายการ`,"โครงการที่อนุมัติแล้วแก้ไม่ได้จนกว่าจะพิจารณา","/budget/projects/change-requests"+y()]);
+  D.projects.forEach((p,i)=>{
+    if(p.tone==="behind")it.push(["warn",p.status==="delayed"&&!p.issues?"ล่าช้า ยังไม่มีมาตรการแก้":"ช้ากว่าแผน",p.name,`ผลจริง ${p.result}% · แผน ${p.plan}% · ${p.label}`,"/budget/projects/"+(i+1)]);
+    if(p.issues)it.push(["info","ปัญหายังไม่ปิด",`${p.name} — ปัญหาที่ยังแก้อยู่ ${p.issues} เรื่อง`,"เปิดดู Problem & Countermeasure ของโครงการ","/budget/projects/"+(i+1)]);
+  });
+  const body=it.length?`<ul>${it.map(([t,tag,b,s,h])=>`<li><a href="${h}"><span><b>${esc(b)}</b><small>${esc(s)}</small></span>${ARW}<span class="nxbg-tone ${t}" style="grid-column:1/-1">${tag}</span></a></li>`).join("")}</ul>`
+    :`<p class="nxbg-clear">ไม่มีเรื่องที่ต้องดู — ทุกหมวดอยู่ในกรอบงบ และทุกโครงการเดินตามแผน</p>`;
+  return `<section class="nx-card nxbg-todo"><div class="nxbg-head"><h2>ต้องดู${it.length?` <small>${it.length} เรื่อง</small>`:""}</h2></div>${body}</section>`;
+}
+
+function months(){
+  return `<section class="nx-card nxbg-months">
+    <div class="nxbg-head"><h2>งบ 12 เดือน: แผนเทียบจ่ายจริง</h2>
+      <div class="nx-seg" role="group" aria-label="มุมมองกราฟ"><button type="button" data-mode="cum" aria-pressed="${mode==="cum"}">สะสม</button><button type="button" data-mode="mon" aria-pressed="${mode==="mon"}">รายเดือน</button><button type="button" data-mode="tbl" aria-pressed="${mode==="tbl"}">ตาราง</button></div></div>
+    ${mode==="tbl"?mtable():`<div class="nxbg-chart" id="chart" tabindex="0" role="group" aria-label="กราฟงบ 12 เดือน กดลูกศรซ้ายขวาเพื่ออ่านค่าทีละเดือน"></div>
+    <p class="nxbg-read" id="read" aria-live="polite"></p>`}
+    <div class="nx-lgd"${mode==="tbl"?" hidden":""}>${mode==="cum"?'<span><i class="nxbg-lg-plan"></i>แผนสะสม</span><span><i class="nxbg-lg-paid"></i>จ่ายจริงสะสม</span><span><i class="nxbg-lg-hold"></i>จ่ายจริง + จองแล้ว</span>':'<span><i style="background:rgb(var(--nx-w)/.16)"></i>แผน</span><span><i style="background:var(--nx-fill-b)"></i>จ่ายจริง</span><span><i style="background:var(--nx-fill-b);opacity:.45"></i>จองแล้ว (ยังไม่จ่าย)</span>'}</div>
+  </section>`;
+}
+function cum(a){let s=0;return a.map(v=>s+=v);}
+function ring(segs,label,center){const R=50,C=2*Math.PI*R,sh=segs.filter(x=>x.v>0),t=sumA(sh.map(x=>x.v)),gap=sh.length>1?2.5:0;let off=0;
+  return `<div class="nxbg-ring" role="img" aria-label="${label}"><svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="${R}"/>${sh.map(x=>{const len=x.v/t*C,d=Math.max(.5,len-gap),o=off;off+=len;return `<circle class="${x.cls||""}" style="${x.style||""}" cx="60" cy="60" r="${R}" stroke-dasharray="${d} ${C-d}" stroke-dashoffset="${-o}"/>`;}).join("")}</svg><div class="c">${center}</div></div>`;}
+function mtable(){
+  const cp=cum(D.plan),ca=cum(D.paid);
+  return `<div class="nxbg-mt"><table><thead><tr><th scope="col">เดือน</th><th scope="col">แผน</th><th scope="col">จ่ายจริง</th><th scope="col">จองแล้ว</th><th scope="col">แผนสะสม</th><th scope="col">จ่ายจริงสะสม</th></tr></thead><tbody>${MO.map((m,i)=>{const f=i>D.nowMonth;return `<tr class="${i===D.nowMonth?"cur":f?"fut":""}"><td>${m}${i===D.nowMonth?" (เดือนนี้)":""}</td><td>${baht(D.plan[i])}</td><td>${f?"—":baht(D.paid[i])}</td><td>${f?"—":baht(D.hold[i])}</td><td>${baht(cp[i])}</td><td>${f?"—":baht(ca[i])}</td></tr>`;}).join("")}</tbody></table></div>`;
+}
+function draw(){
+  const el=$("chart");if(!el)return;
+  const W=el.clientWidth,H=W<520?220:270,L=58,Rr=10,T=12,B=30,cw=(W-L-Rr)/12,ph=H-T-B;
+  const cp=cum(D.plan),ca=cum(D.paid),co=cum(D.paid.map((v,i)=>v+D.hold[i]));
+  const vals=mode==="cum"?[...cp,...co]:[...D.plan,...D.paid.map((v,i)=>v+D.hold[i])];
+  const raw=Math.max(...vals,1),pw=Math.pow(10,Math.floor(Math.log10(raw/4))),step=[1,2,2.5,5,10].map(m=>m*pw).find(s=>s*4>=raw),top=step*4;
+  const X=i=>L+(i+.5)*cw,Y=v=>T+ph-(v/top)*ph;
+  const every=cw<24?3:cw<38?2:1;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟงบ 12 เดือน ปีงบ ${D.year}">`;
+  for(let k=0;k<=4;k++){const yy=Y(step*k);s+=`<line class="g" x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}"/><text x="${L-8}" y="${yy+4}" text-anchor="end">${fmtK(step*k)}</text>`;}
+  s+=`<rect class="band" id="band" x="${L+sel*cw}" y="${T}" width="${cw}" height="${ph}" rx="6"/>`;
+  s+=`<line class="now" x1="${X(D.nowMonth)}" x2="${X(D.nowMonth)}" y1="${T}" y2="${T+ph}"/>`;
+  MO.forEach((m,i)=>{if(i%every===0)s+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${m}</text>`;});
+  if(mode==="cum"){
+    const n=D.nowMonth+1;
+    s+=`<polyline class="lp" points="${cp.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
+    if(sumA(D.hold))s+=`<polyline class="lo" points="${co.slice(0,n).map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
+    s+=`<polyline class="la" points="${ca.slice(0,n).map((v,i)=>X(i)+","+Y(v)).join(" ")}"/><circle class="dot" cx="${X(n-1)}" cy="${Y(ca[n-1])}" r="4.5"/>`;
+    const yp=Y(cp[11]),ya=Y(ca[n-1]),near=Math.abs(yp-ya)<22&&n>9;
+    s+=`<text class="dl p" x="${W-Rr-2}" y="${Math.max(T+12,yp-9)}" text-anchor="end">แผนสะสม</text>`;
+    s+=`<text class="dl" x="${X(n-1)+(n>10?-10:10)}" y="${near?ya+20:ya-10}" text-anchor="${n>10?"end":"start"}">จ่ายจริง ${fmtK(ca[n-1])}</text>`;
+  }else{
+    const bw=Math.max(4,Math.min(18,cw*.3));
+    D.plan.forEach((v,i)=>{const a=D.paid[i],h=D.hold[i];
+      s+=`<rect class="bp" x="${X(i)-bw-1}" y="${Y(v)}" width="${bw}" height="${T+ph-Y(v)}" rx="3"/>`;
+      s+=`<rect class="ba" x="${X(i)+1}" y="${Y(a)}" width="${bw}" height="${T+ph-Y(a)}" rx="3"/>`;
+      if(h)s+=`<rect class="bh" x="${X(i)+1}" y="${Y(a+h)}" width="${bw}" height="${Y(a)-Y(a+h)}" rx="3"/>`;});
+  }
+  MO.forEach((m,i)=>s+=`<rect class="hit" data-i="${i}" x="${L+i*cw}" y="${T}" width="${cw}" height="${ph+B}"/>`);
+  el.innerHTML=s+"</svg>";
+  el.querySelectorAll(".hit").forEach(r=>{const go=()=>{sel=+r.dataset.i;$("band").setAttribute("x",L+sel*cw);read();};r.onpointerenter=go;r.onclick=go;});
+  el.onkeydown=e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;e.preventDefault();sel=Math.max(0,Math.min(11,sel+d));$("band").setAttribute("x",L+sel*cw);read();};
+  read();
+}
+function read(){
+  if(!$("read"))return;
+  const cp=cum(D.plan),ca=cum(D.paid),ch=cum(D.hold),fut=sel>D.nowMonth,i=sel;
+  const A=mode==="cum"?[cp[i],ca[i],ch[i]]:[D.plan[i],D.paid[i],D.hold[i]],sfx=mode==="cum"?"สะสม":"";
+  const diff=A[0]-A[1]-A[2];
+  $("read").innerHTML=`<b class="m">${MO[i]}</b><span>แผน${sfx} <b>${baht(A[0])}</b></span>`+(fut?`<span>ยังไม่ถึงเดือนนี้</span>`:`<span>จ่ายจริง${sfx} <b>${baht(A[1])}</b></span><span>จองแล้ว <b>${baht(A[2])}</b></span><span>${diff<0?`<span class="nxbg-tone crit">เกินแผน ${baht(-diff)}</span>`:`ต่ำกว่าแผน <b>${baht(diff)}</b>`}</span>`);
+}
+
+function cats(){
+  const total=sumA(D.cats.map(c=>c.plan)),has=D.cats.filter(c=>c.plan>0);
+  const mix=`<div class="nxbg-dn">${ring(has.map(c=>({v:c.plan,style:"stroke:rgb(var(--nx-w) / "+SHADE[D.cats.indexOf(c)]+")"})),"สัดส่วนงบตามหมวด",total?`<b class="sm">${baht(total)}</b><small>งบทั้งปี</small>`:"<small>ยังไม่มีข้อมูลงบ</small>")}${has.length?`<ul class="nxbg-mixl">${has.map(c=>`<li><i style="--o:${SHADE[D.cats.indexOf(c)]}"></i><span>${esc(c.n)}</span><b>${pc(c.plan,total)}%</b></li>`).join("")}</ul>`:""}</div>`;
+  const row=(c,sum)=>{const u=c.hold+c.paid,rem=c.plan-u,p=pc(u,c.plan),sc=Math.max(c.plan,u)||1,zero=!c.plan&&!u;
+    const bar=zero?`<span class="nxbg-none">ยังไม่ตั้งงบ</span>`:`<span class="nxbg-rb" aria-hidden="true"><i class="nxbg-paid" style="width:${Math.min(c.paid,c.plan)/sc*100}%"></i><i class="nxbg-hold" style="width:${Math.max(0,Math.min(u,c.plan)-Math.min(c.paid,c.plan))/sc*100}%"></i><i class="nxbg-over" style="width:${Math.max(0,u-c.plan)/sc*100}%"></i></span>`;
+    return `<div class="nxbg-tr${sum?" sum":""}${zero?" zero":""}" role="row"><span class="nm" role="cell">${esc(c.n)}</span><span class="bar" role="cell">${sum?"":bar}</span>
+      <span class="n" role="cell" data-l="งบ">${baht(c.plan)}</span><span class="n dim" role="cell" data-l="จองแล้ว">${baht(c.hold)}</span><span class="n dim" role="cell" data-l="จ่ายจริง">${baht(c.paid)}</span>
+      <span class="n${rem<0?" neg":""}" role="cell" data-l="คงเหลือ">${baht(rem)}</span><span class="n pc${p>100?" neg":" dim"}" role="cell">${c.plan?p+"%":"—"}${p>100?" เกินงบ":""}</span></div>`;};
+  const unset=D.cats.filter(c=>!c.plan&&!c.hold&&!c.paid);
+  const tot={n:"รวม",plan:total,hold:sumA(D.cats.map(c=>c.hold)),paid:sumA(D.cats.map(c=>c.paid))};
+  return `<section class="nx-card nxbg-cats">
+    <div class="nxbg-head"><h2>งบตามหมวด <small>สัดส่วนของงบทั้งปี และการใช้ของแต่ละหมวด</small></h2><a class="nxbg-more" href="/budget/compare${y()}">เทียบแผนกับจริงรายหมวด ${ARW}</a></div>
+    <div class="nxbg-catg">${mix}
+    <div class="nxbg-tbl" role="table" aria-label="สรุปการใช้งบตามหมวด">
+      <div class="nxbg-tr hd" role="row"><span role="columnheader">หมวด</span><span role="columnheader">ใช้ไปเทียบงบ</span><span class="n" role="columnheader">งบ</span><span class="n" role="columnheader">จองแล้ว</span><span class="n" role="columnheader">จ่ายจริง</span><span class="n" role="columnheader">คงเหลือ</span><span class="n" role="columnheader">% ใช้</span></div>
+      ${D.cats.filter(c=>c.plan||c.hold||c.paid).map(c=>row(c)).join("")}${unset.length?`<p class="nxbg-unset">ยังไม่ตั้งงบและยังไม่มีรายจ่าย ${unset.length} หมวด: <b>${unset.map(c=>esc(c.n)).join(" · ")}</b></p>`:""}${row(tot,true)}
+    </div></div>
+  </section>`;
+}
+
+function projects(){
+  const P=D.projects,total=sumA(P.map(p=>p.budget)),LIMIT=8;
+  if(!P.length)return `<section class="nx-card"><div class="nxbg-head"><h2>โครงการปีงบ ${D.year}</h2><a class="nxbg-more" href="/budget/projects${y()}">ไปหน้าโครงการ ${ARW}</a></div><p class="nxbg-empty">ยังไม่มีโครงการในปีงบนี้</p></section>`;
+  const cnt=k=>P.filter(p=>p.status===k).length;
+  const avgR=Math.round(sumA(P.map(p=>p.result))/P.length),avgP=Math.round(sumA(P.map(p=>p.plan))/P.length),dv=avgR-avgP;
+  const cell=k=>`<a class="nxbg-cell${cnt(k)?"":" z"}" href="/budget/projects${y()}&status=${k}"><span><i class="${ST[k][1]}"></i>${ST[k][0]}</span><b>${cnt(k)}</b><small>โครงการ</small></a>`;
+  const td=`<i class="nxbg-td" style="left:${D.nowSlot/48*100}%" aria-hidden="true"></i>`;
+  const runs=(a,est)=>a.map(([s,l])=>`<i${est?' class="est"':""} style="left:${s/48*100}%;width:${l/48*100}%"></i>`).join("");
+  const rows=P.slice(0,LIMIT).map((p,i)=>`<a class="nxbg-pr" href="/budget/projects/${i+1}">
+      <span class="nxbg-pn"><b>${esc(p.name)}</b><small>${ST[p.status][0]} · ${p.manual?"ยังไม่มีกิจกรรม (กรอก % เอง)":`กิจกรรมเสร็จ ${p.done}/${p.acts}`} · งบ ${baht(p.budget)} · เบิกแล้ว ${baht(p.spent)}</small></span>
+      <span class="nxbg-gw"><span class="nxbg-gt" role="img" aria-label="แผนและผลจริงบนแกน 12 เดือน ผลจริง ${p.result}% แผน ${p.plan}%"><span class="nxbg-gr p">${runs(p.p)}</span><span class="nxbg-gr a">${runs(p.a,p.manual)}</span>${td}</span><span class="nxbg-qx" aria-hidden="true"><span>ม.ค.</span><span>เม.ย.</span><span>ก.ค.</span><span>ต.ค.</span></span></span>
+      <span class="nxbg-pv"><b>${p.result}%</b><small>แผน ${p.plan}%</small><span class="nxbg-tone ${p.tone==="behind"?"warn":p.tone==="not-started"?"":"ok"}">${p.tone==="behind"?"▼ ":p.tone==="ahead"?"▲ ":""}${p.label}</span></span>
+    </a>`).join("");
+  return `<section class="nx-card nxbg-proj">
+    <div class="nxbg-head"><h2>โครงการปีงบ ${D.year} <small>${P.length} โครงการ · งบรวม ${baht(total)}</small></h2><a class="nxbg-more" href="/budget/projects${y()}">ดูแผนงานโครงการทั้งหมด ${ARW}</a></div>
+    <div class="nxbg-pjg">${ring(Object.keys(ST).map(k=>({v:cnt(k),cls:ST[k][1]})),"สถานะโครงการ",`<b>${P.length}</b><small>โครงการ</small>`)}
+    <div class="nxbg-strip">${Object.keys(ST).map(cell).join("")}
+      <a class="nxbg-cell avg" href="/budget/projects/gantt${y()}"><span>ผลจริงเฉลี่ย (% Result)</span><b>${avgR}%</b><small>แผน ${avgP}% · <span class="nxbg-tone ${dv<0?"warn":"ok"}">${dv<0?"▼ ต่ำกว่าแผน "+(-dv)+"%":dv>0?"▲ เร็วกว่าแผน "+dv+"%":"ตามแผน"}</span></small></a></div></div>
+    <div class="nxbg-ax" aria-hidden="true"><span>โครงการ</span><span class="nxbg-mo">${MO.map((m,i)=>`<span class="${i===D.nowMonth?"cur":""}">${m}</span>`).join("")}</span><span style="text-align:right">ผลจริงเทียบแผน</span></div>
+    ${rows}
+    <div class="nx-lgd"><span><i class="nxbg-lg-p"></i>ช่วงที่วางแผน</span><span><i class="nxbg-lg-a"></i>สัปดาห์ที่ทำจริง</span><span><i class="nxbg-lg-t"></i>วันนี้</span></div>
+    <p class="nx-note">แผน = ควรได้เท่าไร ณ วันนี้ · ผลจริง = ทำได้จริง (เกิน 100% ได้เมื่อทำนอกช่วงที่วางแผนไว้)${P.length>LIMIT?` · แสดง ${LIMIT} จาก ${P.length} โครงการ (เรียงตามวันเริ่ม) ที่เหลือดูได้ที่หน้ารายการโครงการ`:""}</p>
+  </section>`;
+}
+
+function render(){
+  $("page").innerHTML=hero()+`<div class="nxbg-two">${todo()}${months()}</div>`+cats()+projects();
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;render();});
+  document.querySelectorAll("#page a").forEach(a=>a.addEventListener("click",e=>e.preventDefault()));
+  draw();
+}
+new ResizeObserver(()=>draw()).observe($("page"));
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+const setData=d=>{D=d;sel=D.nowMonth;$("d-real").setAttribute("aria-pressed",d===REAL);$("d-full").setAttribute("aria-pressed",d===FULL);render();};
+$("d-real").onclick=()=>setData(REAL);$("d-full").onclick=()=>setData(FULL);
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

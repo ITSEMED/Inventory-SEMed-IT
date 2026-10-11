@@ -10,9 +10,13 @@ import { buildBudgetProjectListSpec } from "@/lib/export/budget-project-report-s
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { ProjectsClient } from "./projects-client";
 
-export default async function BudgetProjectsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+const PROJECT_STATUSES = ["pending", "in_progress", "done", "delayed"] as const;
+
+export default async function BudgetProjectsPage({ searchParams }: { searchParams: Promise<{ y?: string; status?: string }> }) {
   await requireCap("budget:view");
-  const { y } = await searchParams;
+  const { y, status } = await searchParams;
+  // ช่องจำนวนโครงการตามสถานะบนแดชบอร์ดงบ (/budget) ลิงก์มาพร้อม ?status= — ค่าที่ไม่รู้จักตกเป็น "ทั้งหมด"
+  const initialFilter = PROJECT_STATUSES.find((s) => s === status) ?? "all";
   const year = Number(y) || currentBudgetYearBE();
 
   const [projects, departments, op] = await Promise.all([
@@ -73,7 +77,7 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
     <PageShell title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
       <BudgetSubnav year={year} />
       <div className="flex justify-end"><PdfExportButton spec={pdfSpec} name={`budget-projects-list-${year}`} label="ดาวน์โหลดรายชื่อโครงการ (PDF)" /></div>
-      <ProjectsClient year={year} departments={departments} rows={rows} nowMs={now.getTime()} />
+      <ProjectsClient key={initialFilter} year={year} departments={departments} rows={rows} nowMs={now.getTime()} initialFilter={initialFilter} />
     </PageShell>
   );
 }
