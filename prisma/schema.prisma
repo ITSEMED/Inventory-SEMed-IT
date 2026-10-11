@@ -383,6 +383,8 @@ model Employee {
   updatedAt                 DateTime                  @updatedAt @map("updated_at")
   department                Department?               @relation(fields: [departmentId], references: [id])
   assignedAssets            Asset[]
+
+  floorDesk                 FloorDesk?
   movementsFrom             AssetMovement[]           @relation("MovementFromEmp")
   movementsTo               AssetMovement[]           @relation("MovementToEmp")
   movementsBy               AssetMovement[]           @relation("MovementBy")
@@ -3328,6 +3330,7 @@ model FloorPlan {
   site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
   placements DevicePlacement[]
   rooms      FloorRoom[]
+  desks      FloorDesk[]
   racks      Rack[]
 
   @@unique([siteId, floorNo])
@@ -3376,6 +3379,26 @@ model DevicePlacement {
   @@index([floorPlanId])
   @@index([assetId])
   @@map("device_placements")
+}
+
+/// โต๊ะทำงานบนผังชั้น (/network/floorplan) — ผูกพนักงานได้โต๊ะละ 1 คน พนักงาน 1 คนมีได้ 1 โต๊ะ
+/// อุปกรณ์ของโต๊ะไม่เก็บซ้ำ: หน้าจอดึงจากอุปกรณ์ที่พนักงานคนนั้นถือครอง (Asset.assignedTo)
+model FloorDesk {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  x           Float // 0..1 สัดส่วนแนวนอนบนแผ่นชั้น
+  y           Float // 0..1 สัดส่วนแนวตั้งบนแผ่นชั้น
+  rotation    Int      @default(0) // องศาที่โต๊ะหัน: 0 | 90 | 180 | 270
+  code        String?  @db.VarChar(30) // เลข/ชื่อโต๊ะที่ผู้ใช้ตั้ง (ไม่ใส่ = หน้าจอแสดง D-<id>)
+  employeeId  Int?     @unique @map("employee_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  employee  Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([floorPlanId])
+  @@map("floor_desks")
 }
 
 // ─── IT BUDGET (งบประมาณ IT) ─────────────────────────────────────────────────

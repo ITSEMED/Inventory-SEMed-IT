@@ -1,25 +1,32 @@
 /**
- * ฉาก 3 มิติของหน้า /network/floorplan (แบบ B "ตึกโปร่งแสง" — docs/mockups/floorplan-nx-minimal-b.html)
- * ฉากเดียวทุกระดับ: แคมปัส → กล้องบินเข้าอาคาร ชั้นกางออก → เลือกชั้น ชั้นบนลอยหลบ · สีตามโหมดมืด/สว่างของแอป (setDark)
+ * ฉาก 3 มิติของหน้า /network/floorplan (แบบ C "ตึกจำลอง" — docs/mockups/floorplan-nx-minimal-c.html)
+ * ทรงทึบมีแสงเงาทุกระดับ: แคมปัส (ตึกซ้อนชั้น เปิดหลังคาชั้นบนสุด) → กล้องบินเข้าอาคาร ชั้นกางออก → เลือกชั้น ชั้นบนลอยหลบ
+ * ในชั้นมีผนังห้องพร้อมช่องประตู โต๊ะทำงาน และคนที่นั่งโต๊ะแล้วลุกเดินไปห้องอื่นวนไปมา · สีตามโหมดมืด/สว่างของแอป (setDark)
  * ใช้ฝั่งเบราว์เซอร์เท่านั้น: src/components/network/floor-stage.tsx โหลดไฟล์นี้ด้วย dynamic import แล้วเรียก mountFloorScene()
  *
- * หน้าจอเป็นผู้ถือสถานะ (อาคาร ชั้น มุมมอง เครื่องที่กำลังวาง) — ฉากแจ้งการกดผ่าน events แล้วรอ setView/setPins
+ * หน้าจอเป็นผู้ถือสถานะ (อาคาร ชั้น มุมมอง สิ่งที่กำลังวาง) — ฉากแจ้งการกดผ่าน events แล้วรอ setView/setPins/setDesks
  * ปุ่มและป้ายเป็น HTML ที่หน้าจอวาดไว้ใน overlay: ลูกแต่ละตัวบอกตำแหน่งด้วย data-at แล้วฉากย้ายให้ทุกเฟรม
  *   data-at="<อาคาร>|<ชั้น>|<x>|<y>|<z>" (พิกัดในแผ่นชั้น หน่วยเดียวกับ toLocal) หรือ "hub" / "isp" · data-an = จุดยึด เช่น "-50%, -100%"
  *   ปุ่มหมุดใส่ data-pid — ลากได้เมื่อ view.canMove (ฉากแจ้ง onMove ตอนปล่อย และกลืน click หลังลาก)
+ *   ป้ายที่ใส่ data-fit ถูกซ่อนเมื่อทับป้าย data-fit ตัวที่วางไปก่อน (ชื่อห้องเล็ก ๆ ที่อยู่ติดกัน)
  *
- * เส้นจากหมุดเข้าแกนสายของอาคาร ท่อสายใต้ดินระหว่างอาคาร และจุดวิ่ง เป็นภาพประกอบ — ระบบยังไม่ได้เก็บว่าเครื่องไหนต่อสวิตช์ตัวไหน
+ * ภาพประกอบ ไม่ใช่ข้อมูล: เส้นจากหมุดเข้าแกนสาย ท่อสายใต้ดินระหว่างอาคาร จุดวิ่ง และ**การเดินของคน** (ระบบไม่รู้ว่าใครอยู่ที่ไหนจริง)
+ * สิ่งที่เป็นข้อมูลจริง: ตำแหน่งห้อง หมุด โต๊ะ และโต๊ะไหนมีคนนั่ง · เส้นทางเดินและช่องประตูมาจาก floor-walk.pure.ts (แหล่งเดียว)
  * สีในไฟล์นี้เป็นสีของฉาก (three.js รับ var() ไม่ได้) — สีชนิดอุปกรณ์มาจาก CAT_SWATCH ชุดเดียวกับ --rk-cat-* ของหน้าเว็บ
  */
 import * as THREE from "three";
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
+import { DOOR_W, PLATE_D, PLATE_W, type Pt } from "../floor-walk.pure";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
-export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null }
+/** door = จุดกลางช่องประตูบนขอบห้อง (สัดส่วน 0..1) หรือ null เมื่อห้องไม่มีผนัง */
+export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; door: Pt | null }
 /** pos = ตำแหน่งกึ่งกลางอาคารบนพื้นแคมปัส · cut = ผังตัดมุมล่างขวา (อาคาร 115) · core = อาคารที่ท่อสายใต้ดินทุกเส้นวิ่งเข้าหา */
 export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][] }
 export interface ScenePin { pid: number; b: number; f: number; x: number; y: number; cat: SceneCat }
+/** walk = เส้นทางเดินไป-กลับของคนที่โต๊ะนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) · null = ไม่มีคนนั่ง หรือหาเส้นทางไม่ได้ */
+export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null }
 export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean }
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
@@ -27,10 +34,11 @@ export interface FloorSceneEvents {
   /** กดบนพื้นของชั้นที่เปิดอยู่ตอน view.armed — x, y เป็นสัดส่วน 0..1 ของแผ่นชั้น */
   onPlace(x: number, y: number): void;
   onMove(pid: number, x: number, y: number): void;
+  onDesk(id: number): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
-  setPins(pins: ScenePin[]): void;
+  setContent(pins: ScenePin[], desks: SceneDesk[]): void;
   setDark(dark: boolean): void;
   zoomBy(factor: number): void;
   resetView(): void;
@@ -40,11 +48,13 @@ export interface FloorSceneHandle {
 }
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
 
-export const PLATE_W = 26, PLATE_D = 15, WALL_H = 1.5, PIN_H = 2.4;
+export { PLATE_W, PLATE_D };
+export const WALL_H = 1.5, PIN_H = 2.4, DESK_LABEL_H = 1.75;
 /** สัดส่วน 0..1 บนแผ่นชั้น → พิกัดในแผ่น (ใช้คู่กับ data-at) */
 export const toLocal = (x: number, y: number): [number, number] => [x * PLATE_W - PLATE_W / 2, y * PLATE_D - PLATE_D / 2];
 
-const GAP_CAMPUS = 2.6, GAP_OPEN = 9, GAP_STACK = 4, RISER_X = -5.8, RISER_Z = -4.6, UNDER_Y = -6;
+const GAP_CAMPUS = 1.95, GAP_OPEN = 9, GAP_STACK = 4, RISER_X = -5.8, RISER_Z = -4.6, UNDER_Y = -6, WALL_T = 0.16, WALK_SPEED = 1.7;
+const TREES: [number, number][] = [[-52, -30], [-50, 2], [-30, 38], [16, 40], [58, -8], [52, 30], [-12, -42], [30, -42], [-58, 26], [60, -34], [-28, 4]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 function palette(dark: boolean) {
@@ -52,24 +62,28 @@ function palette(dark: boolean) {
     ap: hexFor(CAT_SWATCH.ap, dark), sw: hexFor(CAT_SWATCH.switch, dark), cam: hexFor(CAT_SWATCH.cctv, dark),
     acc: hexFor(CAT_SWATCH.rack, dark), tel: hexFor(CAT_SWATCH.ipphone, dark), ctl: hexFor(CAT_SWATCH.control, dark),
   };
+  const fixed = { chair: 0x2f7fd6, skin: 0xf1d3b3, shirt: [0x1f9d7a, 0xd9534f, 0xe0a526, 0x4b7bd8] };
   return dark
-    ? { line: 0x9aa6ba, strong: 0xf4f5f7, plate: 0x161a21, plateO: 0.78, grid: 0x262b33, dim: 0x5d6370, cat }
-    : { line: 0x566070, strong: 0x0f1419, plate: 0xffffff, plateO: 0.86, grid: 0xcdd4de, dim: 0x9aa5b5, cat };
+    ? { ...fixed, cat, line: 0x9aa6ba, strong: 0xf4f5f7, plate: 0x222834, grid: 0x262b33, dim: 0x5d6370, ground: 0x0d1015, wall: 0x3b4453, shell: 0x4a5566, trim: 0x36d39f, desk: 0x7a6a55, mon: 0x0b0e12, screen: 0x58c7ff, tree: 0x1f7a58, trunk: 0x5a4632, hemi: 0.55, sun: 0.75 }
+    : { ...fixed, cat, line: 0x566070, strong: 0x0f1419, plate: 0xfbfcfd, grid: 0xcdd4de, dim: 0x9aa5b5, ground: 0xe6ede7, wall: 0xdde3e9, shell: 0xcbd3dc, trim: 0x12a37d, desk: 0xd8c7a6, mon: 0x1a2028, screen: 0x2b8fe0, tree: 0x35a87c, trunk: 0x8a6a48, hemi: 0.72, sun: 1.05 };
 }
 
 type Mat = THREE.Material & { opacity: number };
-interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; a: number }
+interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; a: number }
+interface Person { g: THREE.Group; fl: FloorG; path: Pt[]; len: number[]; sit: number; stay: number; ph: number; seatYaw: number }
 
-export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean }): FloorSceneHandle | null {
+export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
-  let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, quality = 2, dead = false, raf = 0;
+  let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
   let floors: FloorG[] = [];
   let rings: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
-  let links: { m: THREE.Mesh; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
+  let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
+  let people: Person[] = [];
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
   let aimKey = "", zoom = 1, gen = 0;
@@ -90,9 +104,20 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = [];
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; people = [];
+    scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
+    const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+    Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 320 }); scene.add(sun);
     const grid = new THREE.GridHelper(280, 56, K.grid, K.grid);
     (grid.material as Mat).transparent = true; (grid.material as Mat).opacity = 0.55; grid.position.y = -0.5; scene.add(grid);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshLambertMaterial({ color: K.ground, transparent: true, opacity: 0.8, depthWrite: false }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
+    const mTree = new THREE.MeshLambertMaterial({ color: K.tree }), mTrunk = new THREE.MeshLambertMaterial({ color: K.trunk });
+    TREES.forEach(([x, z], i) => {
+      if (buildings.some((b) => Math.abs(b.pos[0] - x) < PLATE_W / 2 + 3 && Math.abs(b.pos[1] - z) < PLATE_D / 2 + 3)) return;
+      const s = 1 + (i % 3) * 0.25, crown = new THREE.Mesh(new THREE.SphereGeometry(2.2 * s, 12, 10), mTree), trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.4, 8), mTrunk);
+      crown.position.set(x, 3.6 * s, z); trunk.position.set(x, 0.9, z); crown.castShadow = trunk.castShadow = true; scene.add(crown, trunk);
+    });
 
     // โครงข่ายใต้ดิน: ท่อสายจากแกนของทุกอาคารลงใต้พื้น วิ่งเข้าแกนกลางใต้อาคารหลัก แล้วออกอินเทอร์เน็ต
     const uMats: Mat[] = [], Mu = <T extends THREE.Material>(m: T, o = 1) => { m.transparent = true; m.userData.base = o; m.opacity = o * under.a; uMats.push(m as Mat); return m; };
@@ -123,36 +148,60 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
     buildings.forEach((b, bi) => b.floors.forEach((rooms, fi) => {
       const g = new THREE.Group(), mats: Mat[] = [], was = old.get(`${bi}-${fi}`), alpha = was ? was.a : 1;
-      const M = <T extends THREE.Material>(m: T, o = 1) => { m.transparent = true; m.userData.base = o; m.opacity = o * alpha; mats.push(m as Mat); return m; };
+      const M = <T extends THREE.Material>(m: T, o = 1) => { m.userData.base = o; m.opacity = o * alpha; m.transparent = o * alpha < 0.995; mats.push(m as Mat); return m; };
+      const ML = (color: number, o = 1) => M(new THREE.MeshLambertMaterial({ color }), o);
       g.position.set(b.pos[0], was ? was.g.position.y : fi * GAP_CAMPUS, b.pos[1]);
-      const pts: [number, number][] = b.cut ? [[0, 0], [26, 0], [26, 10.5], [23.6, 15], [0, 15]] : [[0, 0], [26, 0], [26, 15], [0, 15]];
-      const plate = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - 13, 7.5 - z)))), M(new THREE.MeshBasicMaterial({ color: K.plate, side: THREE.DoubleSide, depthWrite: false }), K.plateO));
-      plate.rotation.x = -Math.PI / 2; g.add(plate);
-      g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(([x, z]) => new THREE.Vector3(x - 13, 0.03, z - 7.5))), M(new THREE.LineBasicMaterial({ color: K.strong }))));
-      const sn: number[] = [], sd: number[] = [], acc: Partial<Record<SceneAccent, number[]>> = {};
-      const box = (arr: number[], x0: number, z0: number, x1: number, z1: number, h: number) => {
-        const c: [number, number][] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-        c.forEach(([x, z], i) => { const [nx, nz] = c[(i + 1) % 4]; arr.push(x, 0.04, z, nx, 0.04, nz); if (h) arr.push(x, h, z, nx, h, nz, x, 0.04, z, x, h, z); });
+      const box = (sx: number, sy: number, sz: number, x: number, y: number, z: number, mat: THREE.Material, parent: THREE.Object3D = g, shadow = true) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.01, sx), sy, Math.max(0.01, sz)), mat);
+        m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m;
       };
+      const mSlab = ML(K.plate), mWall = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair), mSkin = ML(K.skin);
+      const mScreen = M(new THREE.MeshBasicMaterial({ color: K.screen })), mShirt = K.shirt.map((c) => ML(c)), mTint: Partial<Record<string, THREE.Material>> = {};
+
+      const pts: [number, number][] = b.cut ? [[0, 0], [26, 0], [26, 10.5], [23.6, 15], [0, 15]] : [[0, 0], [26, 0], [26, 15], [0, 15]];
+      const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - 13, 7.5 - z))), { depth: 0.3, bevelEnabled: false }), mSlab);
+      plate.rotation.x = -Math.PI / 2; plate.position.y = -0.3; plate.receiveShadow = true; plate.castShadow = true; g.add(plate);
+      // เปลือกอาคาร: ผนังรอบแผ่นชั้น + คิ้วสีบนสันผนัง — ซ้อนหลายชั้นแล้วเห็นเป็นตึก ชั้นบนสุดเปิดหลังคา
+      pts.forEach(([x, z], i) => {
+        const [nx, nz] = pts[(i + 1) % pts.length], len = Math.hypot(nx - x, nz - z), ang = -Math.atan2(nz - z, nx - x);
+        box(len + 0.2, WALL_H, 0.22, (x + nx) / 2 - 13, WALL_H / 2, (z + nz) / 2 - 7.5, mShell).rotation.y = ang;
+        box(len + 0.2, 0.1, 0.3, (x + nx) / 2 - 13, WALL_H + 0.05, (z + nz) / 2 - 7.5, mTrim, g, false).rotation.y = ang;
+      });
       for (const r of rooms) {
         if (r.kind === "label") continue;
-        const [x0, z0] = toLocal(r.x, r.y), x1 = x0 + r.w * PLATE_W, z1 = z0 + r.h * PLATE_D;
-        if (r.kind === "open" || r.kind === "void") { box(sd, x0, z0, x1, z1, 0); continue; }
-        if (r.accent) {
-          box((acc[r.accent] ??= []), x0, z0, x1, z1, WALL_H);
-          const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.01, x1 - x0), WALL_H, Math.max(0.01, z1 - z0)), M(new THREE.MeshBasicMaterial({ color: K.cat[r.accent], depthWrite: false }), 0.2));
-          m.position.set((x0 + x1) / 2, WALL_H / 2, (z0 + z1) / 2); g.add(m); continue;
-        }
-        const low = r.kind === "stair" || r.kind === "lift";
-        box(sn, x0, z0, x1, z1, low ? 0.5 : WALL_H);
-        if (r.kind === "stair") for (let i = 1; i < 6; i++) { const z = z0 + ((z1 - z0) * i) / 6; sn.push(x0, 0.5, z, x1, 0.5, z); }
+        const [x0, z0] = toLocal(r.x, r.y), x1 = x0 + r.w * PLATE_W, z1 = z0 + r.h * PLATE_D, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        if (r.accent) box(x1 - x0 - WALL_T, 0.04, z1 - z0 - WALL_T, cx, 0.03, cz, (mTint[r.accent] ??= M(new THREE.MeshLambertMaterial({ color: K.cat[r.accent] }), 0.35)), g, false);
+        if (r.kind === "open" || r.kind === "void") { box(x1 - x0, 0.03, z1 - z0, cx, 0.02, cz, (mTint.open ??= M(new THREE.MeshLambertMaterial({ color: K.dim }), 0.16)), g, false); continue; }
+        if (r.kind === "stair") { for (let i = 0; i < 6; i++) box(x1 - x0 - 0.2, 0.12 + i * 0.14, (z1 - z0) / 6 - 0.04, cx, (0.12 + i * 0.14) / 2, z0 + ((z1 - z0) * (i + 0.5)) / 6, mWall); continue; }
+        const h = r.kind === "lift" ? WALL_H * 1.3 : WALL_H, door = r.door ? toLocal(r.door[0], r.door[1]) : null;
+        const wallX = (z: number) => {
+          if (door && Math.abs(door[1] - z) < 0.01) {
+            const a = door[0] - DOOR_W / 2, c = door[0] + DOOR_W / 2;
+            if (a - x0 > 0.1) box(a - x0, h, WALL_T, (x0 + a) / 2, h / 2, z, mWall);
+            if (x1 - c > 0.1) box(x1 - c, h, WALL_T, (c + x1) / 2, h / 2, z, mWall);
+          } else box(x1 - x0, h, WALL_T, cx, h / 2, z, mWall);
+        };
+        wallX(z0); wallX(z1); box(WALL_T, h, z1 - z0, x0, h / 2, cz, mWall); box(WALL_T, h, z1 - z0, x1, h / 2, cz, mWall);
       }
-      const L = (arr: number[], color: number, o: number) => { if (arr.length) g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)), M(new THREE.LineBasicMaterial({ color }), o))); };
-      L(sn, K.line, 0.85); L(sd, K.dim, 0.75);
-      (Object.entries(acc) as [SceneAccent, number[]][]).forEach(([k, a]) => L(a, K.cat[k], 1));
 
-      const fl: FloorG = { g, b: bi, f: fi, mats, plate, a: alpha };
+      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], a: alpha };
       plate.userData.fl = fl;
+      for (const d of desks) {
+        if (d.b !== bi || d.f !== fi) continue;
+        const [dx, dz] = toLocal(d.x, d.y), dg = new THREE.Group(); dg.position.set(dx, 0, dz); dg.rotation.y = -(d.rotation * Math.PI) / 180; g.add(dg);
+        const top = box(1.5, 0.08, 0.75, 0, 0.74, 0, mDesk, dg); top.userData.desk = d.id; fl.deskHits.push(top);
+        box(0.07, 0.72, 0.68, -0.68, 0.36, 0, mDesk, dg); box(0.07, 0.72, 0.68, 0.68, 0.36, 0, mDesk, dg);
+        box(0.62, 0.4, 0.05, 0, 1.06, -0.2, mMon, dg); box(0.56, 0.34, 0.01, 0, 1.06, -0.17, mScreen, dg, false); box(0.08, 0.14, 0.08, 0, 0.84, -0.2, mMon, dg, false);
+        box(0.5, 0.08, 0.5, 0, 0.46, 0.72, mChair, dg); box(0.5, 0.5, 0.08, 0, 0.74, 0.96, mChair, dg);
+        if (!d.occupied) continue;
+        const pg = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.74, 12), mShirt[d.id % mShirt.length]), head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), mSkin);
+        body.position.y = 0.5; head.position.y = 1.03; body.castShadow = head.castShadow = true; pg.add(body, head); g.add(pg);
+        const a = (d.rotation * Math.PI) / 180, seat: Pt = [dx - Math.sin(a) * 0.72, dz + Math.cos(a) * 0.72];
+        const path: Pt[] = d.walk && d.walk.length > 1 ? [seat, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [seat], len = [0];
+        for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+        pg.position.set(seat[0], -0.12, seat[1]);
+        people.push({ g: pg, fl, path, len, sit: 9 + ((d.id * 13) % 16), stay: 5 + (d.id % 6), ph: (d.id * 37) % 60, seatYaw: Math.PI - a });
+      }
       if (fi > 0) { const m = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(RISER_X, 0, RISER_Z), new THREE.Vector3(RISER_X, -1, RISER_Z)]), M(new THREE.LineBasicMaterial({ color: K.strong }), 0.55)); g.add(m); risers.push({ m, fl }); }
       for (const p of pins) {
         if (p.b !== bi || p.f !== fi) continue;
@@ -163,7 +212,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.09, z); g.add(ring); rings.push({ m: ring, fl, ph: p.pid * 0.37 });
         const a = new THREE.Vector3(x, 0.12, z), mid = new THREE.Vector3(x, 0.12, RISER_Z), c = new THREE.Vector3(RISER_X, 0.12, RISER_Z);
         g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, mid, c]), M(new THREE.LineBasicMaterial({ color: col }), 0.38)));
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), M(new THREE.MeshBasicMaterial({ color: col }))); g.add(dot); links.push({ m: dot, a, mid, c, ph: p.pid * 0.23 });
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), M(new THREE.MeshBasicMaterial({ color: col }))); g.add(dot); links.push({ m: dot, fl, a, mid, c, ph: p.pid * 0.23 });
       }
       scene.add(g); floors.push(fl);
     }));
@@ -200,15 +249,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     zoom = 1;
   }
 
-  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number }>();
+  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number }>();
   function placeOverlay() {
-    const w = viewEl.clientWidth, h = viewEl.clientHeight;
+    const w = viewEl.clientWidth, h = viewEl.clientHeight, taken: [number, number, number, number][] = [];
     for (const el of Array.from(overlay.children) as HTMLElement[]) {
       const raw = el.dataset.at; if (!raw) continue;
       let a = anchors.get(el);
       if (!a || a.raw !== raw || a.gen !== gen) {
-        if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0 };
-        else { const [b, f, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: floorOf(b, f) ?? null, world: null, x, y, z }; }
+        if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0, w: 0 };
+        else { const [b, f, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: floorOf(b, f) ?? null, world: null, x, y, z, w: 0 }; }
         anchors.set(el, a);
       }
       let ok: boolean;
@@ -216,8 +265,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       else if (a.fl) { v3.set(a.x, a.y, a.z).applyMatrix4(a.fl.g.matrixWorld); ok = a.fl.a > 0.5; }
       else { el.style.visibility = "hidden"; continue; }
       v3.project(cam); ok = ok && v3.z < 1;
+      const px = ((v3.x + 1) / 2) * w, py = ((1 - v3.y) / 2) * h;
+      if (ok && el.dataset.fit !== undefined) {
+        // ป้ายชื่อห้อง: ซ่อนตัวที่ทับป้ายที่วางไปก่อน (ห้องเล็กที่อยู่ติดกัน) — ซูมเข้าแล้วโผล่เอง
+        if (!a.w) a.w = el.offsetWidth || 60;
+        const box: [number, number, number, number] = [px - a.w / 2 - 3, py - 11, px + a.w / 2 + 3, py + 11];
+        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) ok = false; else taken.push(box);
+      }
       el.style.visibility = ok ? "" : "hidden";
-      if (ok) el.style.transform = `translate(${(((v3.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - v3.y) / 2) * h).toFixed(1)}px) translate(${el.dataset.an ?? "-50%, -50%"})`;
+      if (ok) el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(${el.dataset.an ?? "-50%, -50%"})`;
     }
   }
 
@@ -226,7 +282,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let swallowClick = false;
 
   function frame(t: number) {
-    const lv = level(), k = reduce ? 1 : 0.085, ge = gapOpen();
+    const lv = level(), k = reduce ? 1 : 0.085, ge = gapOpen(), ts = t / 1000;
     for (const fl of floors) {
       let y = fl.f * GAP_CAMPUS, a = 1;
       if (lv !== "campus") {
@@ -235,14 +291,26 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         else { y = fl.f * ge + (fl.f > view.f! ? 30 : 0); a = fl.f === view.f ? 1 : fl.f > view.f! ? 0 : 0.12; }
       }
       fl.g.position.y += (y - fl.g.position.y) * k; fl.a += (a - fl.a) * k;
-      for (const m of fl.mats) m.opacity = (m.userData.base as number) * fl.a;
+      for (const m of fl.mats) { const o = (m.userData.base as number) * fl.a; m.opacity = o; m.transparent = o < 0.995; }
       fl.g.visible = fl.a > 0.015;
     }
     for (const r of rings) { const f = reduce ? 0.35 : (t / 1800 + r.ph) % 1, s = 1 + f * 2.6; r.m.scale.set(s, s, 1); (r.m.material as Mat).opacity = (1 - f) * 0.85 * r.fl.a; }
     for (const r of risers) { const below = floorOf(r.fl.b, r.fl.f - 1); if (below) r.m.scale.y = clamp(r.fl.g.position.y - below.g.position.y, 0.01, 14); }
     for (const d of links) {
+      if (d.fl.a < 0.05) continue;
       const f = reduce ? 0.5 : (t / 2600 + d.ph) % 1, l1 = Math.abs(d.a.z - d.mid.z), l2 = Math.abs(d.mid.x - d.c.x), s = f * (l1 + l2);
       if (s < l1) d.m.position.lerpVectors(d.a, d.mid, l1 ? s / l1 : 1); else d.m.position.lerpVectors(d.mid, d.c, l2 ? (s - l1) / l2 : 1);
+    }
+    // คน: นั่ง → เดินไปตามเส้นทาง → ยืนอยู่ที่ปลายทาง → เดินกลับ · ชั้นที่มองไม่เห็นไม่คำนวณ · ลดการเคลื่อนไหว = นั่งอยู่กับที่
+    for (const p of people) {
+      if (reduce || p.fl.a < 0.05 || p.path.length < 2) continue;
+      const tot = p.len[p.len.length - 1], walk = tot / WALK_SPEED, cyc = p.sit + walk + p.stay + walk;
+      let u = (ts + p.ph) % cyc, s = 0, sitting = false, back = false;
+      if (u < p.sit) sitting = true; else if ((u -= p.sit) < walk) s = (u / walk) * tot; else if ((u -= walk) < p.stay) s = tot; else { s = (1 - (u - p.stay) / walk) * tot; back = true; }
+      let i = 1; while (i < p.len.length - 1 && p.len[i] < s) i++;
+      const a = p.path[i - 1], c = p.path[i], seg = p.len[i] - p.len[i - 1] || 1, q = clamp((s - p.len[i - 1]) / seg, 0, 1), moving = !sitting && s > 0 && s < tot;
+      p.g.position.set(a[0] + (c[0] - a[0]) * q, sitting ? -0.12 : moving ? Math.abs(Math.sin(ts * 9 + p.ph)) * 0.05 : 0, a[1] + (c[1] - a[1]) * q);
+      if (sitting) p.g.rotation.y = p.seatYaw; else if (moving) p.g.rotation.y = Math.atan2(c[0] - a[0], c[1] - a[1]) + (back ? Math.PI : 0);
     }
     const ua = lv === "campus" ? 1 : lv === "building" ? 0.8 : 0.3;
     under.a += (ua - under.a) * k;
@@ -260,12 +328,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   const flush = () => { if (!dead && viewEl.clientWidth) frame(performance.now()); };
 
-  function cast(e: PointerEvent, objs: THREE.Object3D[]) {
+  function aimRay(e: PointerEvent) {
     const r = viewEl.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
-    return ray.intersectObjects(objs, false)[0] ?? null;
   }
-  const frac = (hit: THREE.Intersection) => { const l = hit.object.parent!.worldToLocal(hit.point.clone()); return { x: clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), y: clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1) }; };
+  const cast = (e: PointerEvent, objs: THREE.Object3D[]) => { aimRay(e); return ray.intersectObjects(objs, false)[0] ?? null; };
+  const frac = (fl: FloorG, world: THREE.Vector3) => { const l = fl.g.worldToLocal(world.clone()); return { x: clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), y: clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1) }; };
 
   function onDown(e: PointerEvent) {
     const t = e.target as HTMLElement, pinEl = t.closest<HTMLElement>("[data-pid]");
@@ -277,13 +345,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (pinDrag) {
       if (Math.abs(e.clientX - pinDrag.sx) + Math.abs(e.clientY - pinDrag.sy) > 6) pinDrag.moved = true;
       // ลากบนระนาบที่ความสูงของหัวหมุด (ไม่ใช่พื้นชั้น) — หัวหมุดจึงอยู่ใต้เคอร์เซอร์พอดีทุกมุมกล้อง
-      const fl = pinDrag.moved ? floorOf(view.b!, view.f!) : undefined;
+      const fl = pinDrag.moved ? floorOf(view.b!, view.f!) : undefined, hitP = new THREE.Vector3();
       if (fl) {
-        const r = viewEl.getBoundingClientRect(), hitP = new THREE.Vector3();
-        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+        aimRay(e);
         if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(fl.g.position.y + PIN_H)), hitP)) {
-          const l = fl.g.worldToLocal(hitP), px = clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), py = clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1), [x, z] = toLocal(px, py);
-          pinDrag.x = px; pinDrag.y = py; pinDrag.el.dataset.at = `${view.b}|${view.f}|${x}|${PIN_H}|${z}`;
+          const p = frac(fl, hitP), [x, z] = toLocal(p.x, p.y);
+          pinDrag.x = p.x; pinDrag.y = p.y; pinDrag.el.dataset.at = `${view.b}|${view.f}|${x}|${PIN_H}|${z}`;
         }
       }
       return;
@@ -298,11 +365,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (!drag) return;
     const d = drag; drag = null;
     if (d.moved) return;
+    const lv = level(), here = lv === "floor" ? floorOf(view.b!, view.f!) : undefined;
+    if (here && !view.armed) { const dh = cast(e, here.deskHits); if (dh) { events.onDesk(dh.object.userData.desk as number); return; } }
     const hit = cast(e, floors.filter((x) => x.a > 0.5).map((x) => x.plate)); if (!hit) return;
-    const fl = hit.object.userData.fl as FloorG, lv = level();
+    const fl = hit.object.userData.fl as FloorG;
     if (lv === "campus") events.onBuilding(fl.b);
     else if (lv === "building") { if (fl.b === view.b) events.onFloor(fl.b, fl.f); else events.onBuilding(fl.b); }
-    else if (view.armed && fl.b === view.b && fl.f === view.f) { const p = frac(hit); events.onPlace(p.x, p.y); }
+    else if (view.armed && fl === here) { const p = frac(fl, hit.point); events.onPlace(p.x, p.y); }
   }
   const onWheel = (e: WheelEvent) => { e.preventDefault(); zoom = clamp(zoom * (1 - e.deltaY * 0.001), 0.5, 4); };
   const onClickCapture = (e: MouseEvent) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } };
@@ -325,7 +394,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (key !== aimKey) { aimKey = key; aim(); }
       flush();
     },
-    setPins(next) { pins = next; build(); flush(); },
+    setContent(nextPins, nextDesks) { pins = nextPins; desks = nextDesks; build(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
     resetView() { aim(); },

@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
@@ -308,6 +309,95 @@ export async function createBuilding(input: {
     await logAudit({ entity: "site", entityId: row.id, entityRef: code, action: "create", byEmail: email, summary: `เพิ่มอาคาร ${code} · ${name}` });
     revalidatePath("/network/floorplan");
     return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  โต๊ะทำงานบนผังชั้น (FloorDesk) — ผูกพนักงานได้โต๊ะละ 1 คน พนักงาน 1 คนมีได้ 1 โต๊ะ
+// ═══════════════════════════════════════════════════════════════════
+
+const DESK_ROTATIONS = [0, 90, 180, 270];
+const deskName = (d: { id: number; code: string | null }) => d.code?.trim() || `D-${String(d.id).padStart(3, "0")}`;
+
+/** วางโต๊ะใหม่บนแผ่นชั้น (ยังไม่ผูกพนักงาน) */
+export async function createDesk(floorPlanId: number, x: number, y: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:create");
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true } });
+    if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
+    const row = await prisma.floorDesk.create({ data: { floorPlanId, x: clamp01(x), y: clamp01(y) } });
+    await logAudit({ entity: "floor_desk", entityId: row.id, entityRef: deskName(row), action: "create", byEmail: email, summary: `วางโต๊ะ ${deskName(row)} บน ${floor.name}` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ย้าย หมุน หรือตั้งเลขโต๊ะ */
+export async function updateDesk(id: number, d: { x?: number; y?: number; rotation?: number; code?: string | null }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    const data: { x?: number; y?: number; rotation?: number; code?: string | null } = {};
+    if (d.x !== undefined || d.y !== undefined) {
+      if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
+      data.x = clamp01(d.x!); data.y = clamp01(d.y!);
+    }
+    if (d.rotation !== undefined) {
+      if (!DESK_ROTATIONS.includes(d.rotation)) return { success: false, error: "มุมของโต๊ะไม่ถูกต้อง" };
+      data.rotation = d.rotation;
+    }
+    if (d.code !== undefined) {
+      const code = d.code?.trim() || null;
+      if (code && code.length > 30) return { success: false, error: "เลขโต๊ะยาวเกิน 30 ตัวอักษร" };
+      data.code = code;
+    }
+    const row = await prisma.floorDesk.update({ where: { id }, data });
+    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", d.code !== undefined ? "ตั้งเลขโต๊ะ" : ""].filter(Boolean).join(" / ");
+    await logAudit({ entity: "floor_desk", entityId: id, entityRef: deskName(row), action: "update", byEmail: email, summary: `${what || "แก้"}โต๊ะ ${deskName(row)}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ผูกหรือปลดพนักงานของโต๊ะ — เฉพาะผู้ที่เห็นชื่อพนักงานบนผังได้ (desk-access.ts) · พนักงานที่มีโต๊ะอยู่แล้วถูกย้ายมาโต๊ะนี้ */
+export async function assignDesk(id: number, employeeId: number | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("network:update");
+    if (!(await canSeeDeskPeople(op))) return { success: false, error: "เฉพาะแผนกเทคโนโลยีสารสนเทศเท่านั้นที่ผูกพนักงานกับโต๊ะได้" };
+    const desk = await prisma.floorDesk.findUnique({ where: { id }, select: { id: true, code: true } });
+    if (!desk) return { success: false, error: "ไม่พบโต๊ะนี้" };
+    let who = "";
+    if (employeeId !== null) {
+      const emp = await prisma.employee.findFirst({ where: { id: employeeId, deletedAt: null }, select: { fullName: true } });
+      if (!emp) return { success: false, error: "ไม่พบพนักงาน" };
+      who = emp.fullName;
+    }
+    await prisma.$transaction(async (tx) => {
+      if (employeeId !== null) await tx.floorDesk.updateMany({ where: { employeeId, NOT: { id } }, data: { employeeId: null } });
+      await tx.floorDesk.update({ where: { id }, data: { employeeId } });
+    });
+    await logAudit({ entity: "floor_desk", entityId: id, entityRef: deskName(desk), action: "update", byEmail: op.email, summary: employeeId === null ? `ปลดพนักงานออกจากโต๊ะ ${deskName(desk)}` : `ผูก ${who} กับโต๊ะ ${deskName(desk)}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เอาโต๊ะออกจากผัง (ไม่กระทบพนักงานและอุปกรณ์) */
+export async function deleteDesk(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:delete");
+    const row = await prisma.floorDesk.delete({ where: { id } });
+    await logAudit({ entity: "floor_desk", entityId: id, entityRef: deskName(row), action: "delete", byEmail: email, summary: `เอาโต๊ะ ${deskName(row)} ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }

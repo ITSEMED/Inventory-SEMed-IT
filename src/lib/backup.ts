@@ -34,7 +34,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
   "assetInspections", "pmChecklistTemplates", "pmChecklistTemplateItems", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
   "alertNotifications", "softwareLicenses", "licenseKeys", "repairRequests",
-  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
+  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements", "floorDesks",
   "budgetLines", "expenses", "auditLogs",
   "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessRequests",
@@ -142,6 +142,7 @@ async function collectAllTables() {
   const floorPlans = await backupPrisma.floorPlan.findMany();
   const floorRooms = await backupPrisma.floorRoom.findMany();
   const devicePlacements = await backupPrisma.devicePlacement.findMany();
+  const floorDesks = await backupPrisma.floorDesk.findMany();
   const budgetLines = await backupPrisma.budgetLine.findMany();
   const expenses = await backupPrisma.expense.findMany();
   const auditLogs = await backupPrisma.auditLog.findMany();
@@ -214,7 +215,7 @@ async function collectAllTables() {
     assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
     assetAttachments, assetInspections, pmChecklistTemplates, pmChecklistTemplateItems, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys,
-    repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,
+    repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements, floorDesks,
     budgetLines, expenses, auditLogs,
     accessSystemOptions, accessSystemOptionVariants, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
     accessRequests, accessRequestSystems, accessRequestAccounts,

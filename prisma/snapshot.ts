@@ -78,6 +78,7 @@ async function collect() {
     floorPlans: await prisma.floorPlan.findMany(),
     floorRooms: await prisma.floorRoom.findMany(),
     devicePlacements: await prisma.devicePlacement.findMany(),
+    floorDesks: await prisma.floorDesk.findMany(),
     budgetLines: await prisma.budgetLine.findMany(),
     expenses: await prisma.expense.findMany(),
     auditLogs: await prisma.auditLog.findMany(),

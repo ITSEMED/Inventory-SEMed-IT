@@ -7,6 +7,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { NxFloorplan } from "@/components/network/nx-floorplan";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
+import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -47,6 +48,14 @@ export type RoomRow = {
   assignable: boolean;
 };
 
+/** โต๊ะทำงานบนแผ่นชั้น — employee มีค่าเฉพาะเมื่อผู้ดูอยู่แผนกไอที (desk-access.ts) คนอื่นรู้แค่ occupied */
+export type DeskDTO = {
+  id: number; x: number; y: number; rotation: number; code: string | null; occupied: boolean;
+  employee: { id: number; name: string; dept: string | null; assets: { assetId: string; name: string | null; category: string }[] } | null;
+};
+/** ตัวเลือกพนักงานของหน้าต่างผูกโต๊ะ (ส่งให้เฉพาะแผนกไอที) */
+export type DeskEmployeeOption = { id: number; name: string; dept: string | null; deskId: number | null };
+
 export type FloorDTO = {
   id: number;
   floorNo: number;
@@ -57,6 +66,7 @@ export type FloorDTO = {
   rooms: Room[];       // เมตร (สำหรับ renderer เดิม)
   roomsRaw: RoomRow[]; // normalized (สำหรับ editor)
   placements: PlacementDTO[];
+  desks: DeskDTO[];
 };
 
 function toAsset(a: {
@@ -111,7 +121,7 @@ const include = {
 
 const CODE_TO_COUNT: Record<string, keyof BuildingCounts> = { "11": "ap", "13": "sw", "12": "cctv", "10": "acc", "06": "phone" };
 
-async function getData() {
+async function getData(seePeople: boolean) {
   // wave 1 — query ที่ไม่ขึ้นต่อกัน ยิงพร้อมกัน (sites + หมวด + รายการอุปกรณ์ที่วางได้ + จำนวนต่อห้อง)
   // roomAssetCounts เดิมแยกไปรอเดี่ยว ๆ ทีหลังทั้งที่ไม่ได้ใช้ผลจาก sites/catRows/pickRows เลย — ยกมา
   // ยิงพร้อมกันตั้งแต่ wave นี้ (placementsForCount ยังต้องรอ catIds จาก catRows จึงยังแยกอยู่ด้านล่าง)
@@ -126,6 +136,10 @@ async function getData() {
           include: {
             placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
             rooms: { orderBy: { sortOrder: "asc" } },
+            desks: {
+              orderBy: { id: "asc" },
+              include: { employee: { select: { id: true, fullName: true, nickname: true, department: { select: { name: true } }, assignedAssets: { where: { status: { in: ["active", "spare", "repair"] } }, orderBy: { assetId: "asc" }, select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } } } } },
+            },
           },
         },
       },
@@ -188,6 +202,13 @@ async function getData() {
       return {
         id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms, roomsRaw,
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
+        desks: f.desks.map((d) => ({
+          id: d.id, x: d.x, y: d.y, rotation: d.rotation, code: d.code, occupied: d.employeeId !== null,
+          employee: seePeople && d.employee ? {
+            id: d.employee.id, name: d.employee.nickname ? `${d.employee.fullName} (${d.employee.nickname})` : d.employee.fullName, dept: d.employee.department?.name ?? null,
+            assets: d.employee.assignedAssets.map((a) => ({ assetId: a.assetId, name: a.deviceName, category: a.category.nameTh })),
+          } : null,
+        })),
       };
     });
     return {
@@ -198,19 +219,25 @@ async function getData() {
 
   const pickable = pickRows.map(toAsset);
 
-  return { buildings, pickable };
+  const employees: DeskEmployeeOption[] = seePeople
+    ? (await prisma.employee.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, nickname: true, department: { select: { name: true } }, floorDesk: { select: { id: true } } } }))
+        .map((e) => ({ id: e.id, name: e.nickname ? `${e.fullName} (${e.nickname})` : e.fullName, dept: e.department?.name ?? null, deskId: e.floorDesk?.id ?? null }))
+    : [];
+
+  return { buildings, pickable, employees };
 }
 
 export default async function FloorPlanPage() {
-  const [{ buildings, pickable }, op] = await Promise.all([getData(), getOperator()]);
-  const canEdit = op.isSystemAdmin || (await hasCap("network:update"));
+  const op = await getOperator();
+  const [canEdit, seePeople] = await Promise.all([op.isSystemAdmin ? true : hasCap("network:update"), canSeeDeskPeople(op)]);
+  const { buildings, pickable, employees } = await getData(seePeople);
 
   return (
     <PageShell title="แผนผังอาคาร 3 มิติ" subtitle="ตำแหน่งอุปกรณ์เครือข่ายรายอาคารและรายชั้น">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} />
         </div>
       </div>
     </PageShell>

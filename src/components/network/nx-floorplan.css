@@ -189,3 +189,15 @@
 .nxfp .nxfp-dev:disabled { cursor: default; }
 .nxfp-det .nx-note { margin: 0; }
 .nxfp-form .nx-note { margin: 0; }
+
+/* โต๊ะทำงาน (แบบ C) */
+.nxfp .nxfp-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxfp .nxfp-g.nxfb-dk { --c: var(--nx-fill-b); }
+.nxfp-g.nxfb-dk svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nxfp-dh .nxfp-g.nxfb-dk svg { width: 21px; height: 21px; }
+.nxfp-own { display: grid; border-radius: 14px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxfp-ownh { padding: 10px 14px; font-size: 13px; color: var(--nx-muted); }
+.nxfp .nxfp-ownr { display: grid; gap: 1px; min-height: 48px; align-content: center; padding: 6px 14px; border-top: 1px solid var(--nx-line); color: var(--nx-text); text-decoration: none; font-size: 14px; }
+.nxfp .nxfp-ownr:hover { background: rgb(var(--nx-w) / .05); }
+.nxfp-ownr small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxfp-ownn { padding: 10px 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
