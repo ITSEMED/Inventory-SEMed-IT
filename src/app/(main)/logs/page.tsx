@@ -8,7 +8,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { getOperator } from "@/lib/actions/_session";
 import { getNameMap } from "@/lib/user-names.server";
 import { todayISOInThailand } from "@/lib/utils";
-import { LogsView, LOGIN_FAIL_ENTITY, type LogActionFilter, type LogRow } from "@/components/logs/logs-view";
+import { LogsView, type LogRow } from "@/components/logs/logs-view";
+import { LOGIN_FAIL_ENTITY, type LogActionFilter } from "@/lib/logs-filter";
 
 const WINDOW_CHOICES = [1, 3, 6, 12, 24];
 const ACTION_KEYS: LogActionFilter[] = ["create", "update", "delete", "view", "login"];

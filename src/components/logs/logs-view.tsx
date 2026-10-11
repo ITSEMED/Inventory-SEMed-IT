@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-access.css";
+import { LOGIN_FAIL_ENTITY, type LogActionFilter } from "@/lib/logs-filter";
 
 export type LogRow = {
   id: number;
@@ -23,10 +24,6 @@ export type LogRow = {
   byEmail: string | null;
   createdAt: string;
 };
-
-/** ตัวกรองการกระทำใน URL — "login" ไม่ใช่ action จริง: คือแถว entity login_fail (เก็บด้วย action view) แยกออกมาเป็นชิ้นของตัวเอง */
-export type LogActionFilter = "all" | "create" | "update" | "delete" | "view" | "login";
-export const LOGIN_FAIL_ENTITY = "login_fail";
 
 const ACTION: Record<string, { label: string; tone: "ok" | "info" | "bad" | "warn" }> = {
   create: { label: "เพิ่ม", tone: "ok" },
