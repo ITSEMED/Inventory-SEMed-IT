@@ -1,16 +1,14 @@
 "use client";
 
-import * as React from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
-import { updateKpiMetric } from "@/lib/actions/kpi";
+import { Check, ChevronRight, Pencil, Search, Undo2 } from "lucide-react";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import "@/components/settings/nx-settings-forms.css";
+import "@/components/settings/nx-settings-kpi.css";
+import { saveKpiProjectDepartments, updateKpiMetric } from "@/lib/actions/kpi";
 import { KPI_ROLE_ORDER, kpiRoleLabel } from "@/lib/kpi/definitions";
 
 export type MetricSettingRow = {
@@ -33,244 +31,253 @@ export type MetricSettingRow = {
   effectiveFromMonth: number | null;
   effectiveToYear: number | null;
   effectiveToMonth: number | null;
-  /** ช่วงบังคับใช้สิ้นสุดไปแล้ว — โชว์แบบพับเก็บไว้ก่อน ไม่ให้ปนกับ 6 ข้อที่ใช้จริงตอนนี้ */
+  /** ช่วงบังคับใช้สิ้นสุดไปแล้ว — แยกไปอยู่ชิ้น "ชุดเก่า" ไม่ให้ปนกับข้อที่ใช้จริงตอนนี้ */
   isHistorical: boolean;
 };
+type Dept = { id: number; name: string };
 
 const UNIT_LABEL: Record<string, string> = { percent: "%", count: "ครั้ง/เรื่อง", minutes: "นาที", hours: "ชั่วโมง" };
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const OLD = "__old";
 
-/** จัดกลุ่มตาม role ตามลำดับ KPI_ROLE_ORDER — เดิมทุกข้อเป็น role="support" ก้อนเดียว ตอนนี้มี
- *  "programmer" (P1) เพิ่มมาจากเฟส 2b (จะมี "graphic" ต่อในเฟส 3) role ที่ไม่มีตัวชี้วัดเลยไม่ต้องแสดง */
-function groupByRole(rows: MetricSettingRow[]): [string, MetricSettingRow[]][] {
-  const byRole = new Map<string, MetricSettingRow[]>();
-  for (const m of rows) {
-    const list = byRole.get(m.role) ?? [];
-    list.push(m);
-    byRole.set(m.role, list);
-  }
-  const known = KPI_ROLE_ORDER.filter((r) => byRole.has(r)).map((r): [string, MetricSettingRow[]] => [r, byRole.get(r)!]);
-  const unknown = [...byRole.keys()].filter((r) => !KPI_ROLE_ORDER.includes(r)).map((r): [string, MetricSettingRow[]] => [r, byRole.get(r)!]);
-  return [...known, ...unknown];
+/** รหัสบนใบ: ส่วนหน้าของคีย์ (m2_ticket_sla → M2) · ชุดเก่า (legacy_*) ไม่มีรหัส */
+const codeOf = (m: MetricSettingRow) => (m.key.startsWith("legacy_") ? "เก่า" : m.key.split("_")[0].toUpperCase());
+function spanText(m: MetricSettingRow): string {
+  const from = m.effectiveFromYear ? `${TH_MONTHS[(m.effectiveFromMonth ?? 1) - 1]} ${m.effectiveFromYear + 543}` : null;
+  const to = m.effectiveToYear ? `${TH_MONTHS[(m.effectiveToMonth ?? 12) - 1]} ${m.effectiveToYear + 543}` : null;
+  if (!from && !to) return "ใช้ทุกงวด";
+  if (from && to) return `ใช้ ${from} ถึง ${to}`;
+  return from ? `ใช้ตั้งแต่ ${from}` : `ใช้ถึง ${to}`;
 }
+/** เริ่มหลังสิ้นสุด = ไม่เคยมีงวดไหนบังคับใช้ (วิธีเลิกใช้ตัวชี้วัดที่ยังไม่ทันเริ่ม) */
+const neverEffective = (m: MetricSettingRow) =>
+  m.effectiveFromYear != null && m.effectiveToYear != null &&
+  m.effectiveFromYear * 12 + (m.effectiveFromMonth ?? 1) > m.effectiveToYear * 12 + (m.effectiveToMonth ?? 12);
 
-export function KpiSettingsView({ metrics }: { metrics: MetricSettingRow[] }) {
+/**
+ * ตั้งค่า KPI (แบบ A "ใบเป้า", ธีม nx): ใบละข้อ กรองตามฝ่ายจากชิ้นสรุป กางแก้ในที่ทีละข้อ (updateKpiMetric ต่อข้อ เหมือนเดิม)
+ * ห้ามมีปุ่มลบ — เลิกใช้ตัวชี้วัดให้ตั้งเดือนสิ้นสุด (งวดเก่ายังอ้างถึงนิยาม) · ปีในหน้าจอเป็น พ.ศ. แปลงเป็น ค.ศ. ก่อนส่ง
+ * ตัวแก้ไขแม่แบบ PDF (KpiFormLayoutEditor) ยังธีมเดิม จึงวาดนอก .nasx ที่ page.tsx
+ */
+export function KpiSettingsView({ metrics, departments, y1DepartmentIds }: { metrics: MetricSettingRow[]; departments: Dept[]; y1DepartmentIds: number[] }) {
+  const [filter, setFilter] = useState("");
+  const [editId, setEditId] = useState<number | null>(null);
   const current = metrics.filter((m) => !m.isHistorical);
   const historical = metrics.filter((m) => m.isHistorical);
-  const [showHistorical, setShowHistorical] = React.useState(false);
-  const currentByRole = groupByRole(current);
+  const roles = [...KPI_ROLE_ORDER.filter((r) => current.some((m) => m.role === r)), ...[...new Set(current.map((m) => m.role))].filter((r) => !KPI_ROLE_ORDER.includes(r))];
+  const chips: [string, string, number][] = [
+    ["", "ที่ใช้อยู่", current.length],
+    ...roles.map((r): [string, string, number] => [r, kpiRoleLabel(r), current.filter((m) => m.role === r).length]),
+    ...(historical.length > 0 ? [[OLD, "ชุดเก่าที่หมดผลแล้ว", historical.length] as [string, string, number]] : []),
+  ];
+  const list = filter === OLD ? historical : current.filter((m) => !filter || m.role === filter);
 
   return (
-    <div className="mt-4 space-y-6">
-      {currentByRole.map(([role, rows]) => (
-        <div key={role} className="space-y-3">
-          {currentByRole.length > 1 && (
-            <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">{kpiRoleLabel(role)}</h2>
-          )}
-          {rows.map((m) => (
-            <MetricCard key={m.id} metric={m} />
-          ))}
-        </div>
-      ))}
+    <DataPage className="nxcfg nxks" title="ตั้งค่า KPI แผนก IT" sub="แต่ละข้อวัดอะไร เป้าเท่าไร และใช้ตั้งแต่เมื่อไร · แก้แล้วมีผลกับงวดที่ยังไม่ล็อก">
+      <div className="nxdm-sum" role="group" aria-label="กรองตัวชี้วัด">
+        {chips.map(([k, label, n]) => (
+          <button key={k} type="button" className="nxdm-chip" aria-pressed={filter === k} onClick={() => { setFilter(k); setEditId(null); }}><b>{n}</b>{label}</button>
+        ))}
+      </div>
+      <div className="nxdm-sec">
+        <h2><span>{filter === OLD ? "ชุดเก่าที่หมดผลบังคับใช้แล้ว" : "ตัวชี้วัดที่ใช้อยู่"} · {list.length} ข้อ</span></h2>
+        {list.length === 0 && <section className="nx-card nx-still nxdm-card"><div className="nxdm-empty"><b>ไม่มีตัวชี้วัดในกลุ่มนี้</b>กด “ที่ใช้อยู่” เพื่อดูทุกข้อ</div></section>}
+        {list.map((m) => <MetricCard key={m.id} metric={m} editing={editId === m.id} onToggle={() => setEditId(editId === m.id ? null : m.id)} onDone={() => setEditId(null)} />)}
+      </div>
+      <Y1Departments departments={departments} selectedIds={y1DepartmentIds} />
+      <div className="nxdm-sec">
+        <h2><span>แม่แบบพิมพ์ PDF (FM-MR-16-1)</span></h2>
+        <p className="nxdm-note">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ ใบเดียวใช้ได้ทุก KPI · ตัวจัดตำแหน่งอยู่ด้านล่าง ยังเป็นหน้าตาเดิม</p>
+      </div>
+    </DataPage>
+  );
+}
 
-      {historical.length > 0 && (
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={() => setShowHistorical((v) => !v)}
-            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            {showHistorical ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            KPI ชุดเก่าที่หมดผลบังคับใช้แล้ว ({historical.length} ข้อ)
-          </button>
-          {showHistorical && (
-            <div className="mt-3 space-y-3">
-              {historical.map((m) => (
-                <MetricCard key={m.id} metric={m} />
-              ))}
-            </div>
-          )}
+function MetricCard({ metric: m, editing, onToggle, onDone }: { metric: MetricSettingRow; editing: boolean; onToggle: () => void; onDone: () => void }) {
+  const unit = UNIT_LABEL[m.unit] ?? m.unit;
+  const never = neverEffective(m);
+  // เครื่องหมายหน้าเป้า: หน่วยเวลา = ยิ่งน้อยยิ่งดี · เป้า 0 เรื่อง ไม่ใส่เครื่องหมาย · นอกนั้น = อย่างน้อย
+  const sign = m.unit === "minutes" || m.unit === "hours" ? "≤ " : m.unit === "count" && m.targetValue === 0 ? "" : "≥ ";
+  return (
+    <section className={`nx-card nx-still nxks-kpi${m.isHistorical ? " old" : ""}`}>
+      <div className="nxks-kh">
+        <span className="nxks-code" aria-hidden="true">{codeOf(m)}</span>
+        <div>
+          <h3>{m.name}</h3>
+          <p>
+            <span>{kpiRoleLabel(m.role)}</span>
+            <span>รายงาน{m.cadenceLabel}</span>
+            {m.autoSourceKey ? <Tag tone="info">คำนวณอัตโนมัติ</Tag> : <Tag>กรอกผลเอง</Tag>}
+            {never ? <Tag tone="warn">ไม่เคยมีผลบังคับใช้ (เลิกใช้ก่อนเริ่ม)</Tag> : m.isHistorical ? <Tag>หมดผลบังคับใช้แล้ว</Tag> : null}
+            <span>{spanText(m)}</span>
+          </p>
         </div>
-      )}
+        <div className="nxks-goal">
+          {m.targetValue != null
+            ? <><strong>{sign}{m.targetValue.toLocaleString("th-TH")}<span>{unit}</span></strong><small>บนใบ: {m.targetText || "-"}</small></>
+            : <><strong className="txt">{m.targetText || "ไม่ได้ตั้งเป้าเชิงตัวเลข"}</strong><small>ไม่ตัดสินผ่านหรือไม่ผ่านอัตโนมัติ</small></>}
+        </div>
+        <div className="nxdm-acts">
+          {m.autoSourceKey === "onboarding_ontime" && <Link className="nxr-btn" href={`/kpi/${m.key}`}>เกณฑ์วันทำการ<ChevronRight aria-hidden="true" /></Link>}
+          <button type="button" className="nxr-btn" aria-expanded={editing} onClick={onToggle} aria-label={`${editing ? "พับ" : "แก้ไข"} ${m.name}`}><Pencil aria-hidden="true" />{editing ? "พับ" : "แก้ไข"}</button>
+        </div>
+      </div>
+      {editing && <MetricForm metric={m} unit={unit} onCancel={onDone} onSaved={onDone} />}
+    </section>
+  );
+}
+
+function MetricForm({ metric, unit, onCancel, onSaved }: { metric: MetricSettingRow; unit: string; onCancel: () => void; onSaved: () => void }) {
+  const router = useRouter();
+  const [saving, start] = useTransition();
+  const [error, setError] = useState("");
+  const [f, setF] = useState({
+    name: metric.name,
+    objective: metric.objective ?? "", indicator: metric.indicator ?? "", formula: metric.formula ?? "",
+    targetText: metric.targetText ?? "", targetValue: metric.targetValue != null ? String(metric.targetValue) : "",
+    verifierName: metric.verifierName ?? "", approverName: metric.approverName ?? "", approverTitle: metric.approverTitle ?? "",
+    // ช่องปีเป็น พ.ศ. (ทั้งแอปแสดงปีเป็น พ.ศ.) แปลงเป็น ค.ศ. ก่อนส่ง
+    fromYear: metric.effectiveFromYear != null ? String(metric.effectiveFromYear + 543) : "", fromMonth: metric.effectiveFromMonth != null ? String(metric.effectiveFromMonth) : "",
+    toYear: metric.effectiveToYear != null ? String(metric.effectiveToYear + 543) : "", toMonth: metric.effectiveToMonth != null ? String(metric.effectiveToMonth) : "",
+  });
+  const set = (patch: Partial<typeof f>) => { setError(""); setF((p) => ({ ...p, ...patch })); };
+
+  function save() {
+    if (!f.name.trim()) { setError("กรอกชื่อตัวชี้วัด"); return; }
+    const tv = f.targetValue.trim() === "" ? null : Number(f.targetValue);
+    if (tv != null && !Number.isFinite(tv)) { setError("ค่าเป้าหมายต้องเป็นตัวเลข"); return; }
+    const beYear = (s: string, label: string): number | null | "bad" => {
+      if (s.trim() === "") return null;
+      const n = Number(s);
+      if (!Number.isInteger(n) || n < 2563 || n > 2643) { setError(`${label} ต้องเป็นปี พ.ศ. เช่น 2569`); return "bad"; }
+      return n - 543;
+    };
+    const fy = beYear(f.fromYear, "ปีที่เริ่มบังคับใช้"); if (fy === "bad") return;
+    const ty = beYear(f.toYear, "ปีที่สิ้นสุด"); if (ty === "bad") return;
+    const fm = f.fromMonth ? Number(f.fromMonth) : null, tm = f.toMonth ? Number(f.toMonth) : null;
+    if ((fm != null && fy == null) || (tm != null && ty == null)) { setError("เลือกเดือนแล้วต้องกรอกปีด้วย"); return; }
+    if (fy != null && ty != null && fy * 12 + (fm ?? 1) > ty * 12 + (tm ?? 12)) { setError("เดือนที่เริ่มบังคับใช้ต้องไม่หลังเดือนสิ้นสุด"); return; }
+    start(async () => {
+      const res = await updateKpiMetric({
+        id: metric.id, name: f.name.trim(),
+        objective: f.objective.trim() || null, indicator: f.indicator.trim() || null, formula: f.formula.trim() || null,
+        targetText: f.targetText.trim() || null, targetValue: tv,
+        verifierName: f.verifierName.trim() || null, approverName: f.approverName.trim() || null, approverTitle: f.approverTitle.trim() || null,
+        effectiveFromYear: fy, effectiveFromMonth: fm, effectiveToYear: ty, effectiveToMonth: tm,
+      });
+      if (!res.success) { setError(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+      toast.success(`บันทึก “${f.name.trim()}” แล้ว`);
+      onSaved();
+      router.refresh();
+    });
+  }
+  const month = (key: "fromMonth" | "toMonth", label: string) => (
+    <label className="nxdm-fld">
+      {label}
+      <select className="nxdm-in" value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+        <option value="">ไม่ระบุ</option>
+        {TH_MONTHS.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}
+      </select>
+    </label>
+  );
+  const area = (key: "objective" | "indicator" | "formula", label: string) => (
+    <label className="nxdm-fld w2">{label}<textarea className="nxdm-in" rows={2} value={f[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
+  );
+
+  return (
+    <div className="nxks-kb">
+      <div className="nxks-grp">
+        <h4>เป้าหมาย</h4>
+        <div className="nxks-grid">
+          <label className="nxdm-fld nxks-fld w2">ชื่อตัวชี้วัด<input className="nxdm-in" value={f.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} /></label>
+          <label className="nxdm-fld nxks-fld">
+            ค่าเป้าหมายที่ใช้ตัดสิน (หน่วย {unit})
+            <input className="nxdm-in" type="number" step="0.01" inputMode="decimal" value={f.targetValue} onChange={(e) => set({ targetValue: e.target.value })} />
+            <small>เว้นว่าง = ไม่ตัดสินผ่านหรือไม่ผ่านอัตโนมัติ</small>
+          </label>
+          <label className="nxdm-fld nxks-fld">
+            ข้อความเป้าหมายบนใบ ISO
+            <input className="nxdm-in" value={f.targetText} placeholder="เช่น ไม่น้อยกว่า 95%" onChange={(e) => set({ targetText: e.target.value })} />
+            <small>พิมพ์ลงใบตามนี้ ระบบไม่ได้ใช้ตัดสิน</small>
+          </label>
+        </div>
+      </div>
+      <div className="nxks-grp">
+        <h4>ข้อความบนใบ ISO</h4>
+        <div className="nxks-grid">{area("objective", "วัตถุประสงค์")}{area("indicator", "ดัชนีชี้วัด (KPI)")}{area("formula", "วิธีคำนวณ")}</div>
+      </div>
+      <div className="nxks-grp">
+        <h4>ผู้ลงนามบนใบ</h4>
+        <div className="nxks-grid">
+          <label className="nxdm-fld">ผู้ตรวจสอบ/รับรอง<input className="nxdm-in" value={f.verifierName} onChange={(e) => set({ verifierName: e.target.value })} /></label>
+          <label className="nxdm-fld">ผู้อนุมัติ<input className="nxdm-in" value={f.approverName} onChange={(e) => set({ approverName: e.target.value })} /></label>
+          <label className="nxdm-fld w2">ตำแหน่งผู้อนุมัติ<input className="nxdm-in" value={f.approverTitle} onChange={(e) => set({ approverTitle: e.target.value })} /></label>
+        </div>
+      </div>
+      <div className="nxks-grp">
+        <h4>ช่วงบังคับใช้ · เว้นว่างทั้งคู่ = ไม่จำกัด</h4>
+        <div className="nxks-span">
+          {month("fromMonth", "เริ่มเดือน")}
+          <label className="nxdm-fld yr">ปี พ.ศ.<input className="nxdm-in" type="number" inputMode="numeric" value={f.fromYear} placeholder="2569" aria-label="ปี พ.ศ. ที่เริ่มบังคับใช้" onChange={(e) => set({ fromYear: e.target.value })} /></label>
+          <span>ถึง</span>
+          {month("toMonth", "สิ้นสุดเดือน")}
+          <label className="nxdm-fld yr">ปี พ.ศ.<input className="nxdm-in" type="number" inputMode="numeric" value={f.toYear} placeholder="2569" aria-label="ปี พ.ศ. ที่สิ้นสุด" onChange={(e) => set({ toYear: e.target.value })} /></label>
+        </div>
+        <p className="nxdm-note">เลิกใช้ตัวชี้วัดให้ตั้งเดือนสิ้นสุด ไม่มีการลบ เพราะงวดเก่ายังต้องอ้างถึง</p>
+      </div>
+      {error && <p className="nxdm-err" role="alert">{error}</p>}
+      <div className="nxdm-acts">
+        <button type="button" className="nxr-btn" disabled={saving} onClick={onCancel}>ยกเลิก</button>
+        <button type="button" className="nxr-btn pri" disabled={saving} onClick={save}><Check aria-hidden="true" />{saving ? "กำลังบันทึก…" : "บันทึกตัวชี้วัดนี้"}</button>
+      </div>
     </div>
   );
 }
 
-function effectiveText(m: MetricSettingRow): string {
-  const from = m.effectiveFromYear ? `${m.effectiveFromMonth ?? 1}/${m.effectiveFromYear + 543}` : null;
-  const to = m.effectiveToYear ? `${m.effectiveToMonth ?? 12}/${m.effectiveToYear + 543}` : null;
-  if (!from && !to) return "ทุกงวด";
-  if (from && to) return `${from} – ${to}`;
-  return from ? `ตั้งแต่ ${from}` : `ถึง ${to}`;
-}
-
-function MetricCard({ metric }: { metric: MetricSettingRow }) {
+/** แผนกที่นับเข้า KPI Y1 (โครงการที่ปิดจบสำเร็จ) — ไม่ตั้งเลย = Y1 แสดง "คำนวณไม่ได้" เสมอ ไม่เดาให้ */
+function Y1Departments({ departments, selectedIds }: { departments: Dept[]; selectedIds: number[] }) {
   const router = useRouter();
-  const [editing, setEditing] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
-  const [err, setErr] = React.useState("");
+  const [saving, start] = useTransition();
+  const [saved, setSaved] = useState(selectedIds);
+  const [selected, setSelected] = useState(selectedIds);
+  const [query, setQuery] = useState("");
+  const dirty = JSON.stringify([...selected].sort()) !== JSON.stringify([...saved].sort());
+  const q = query.trim().toLowerCase();
+  // แผนกที่บันทึกไว้ขึ้นก่อน (ลำดับไม่กระโดดระหว่างติ๊ก — เรียงจากค่าที่บันทึก ไม่ใช่ค่าที่กำลังเลือก)
+  const shown = departments.filter((d) => !q || d.name.toLowerCase().includes(q)).sort((a, b) => Number(saved.includes(b.id)) - Number(saved.includes(a.id)));
 
-  const [objective, setObjective] = React.useState(metric.objective ?? "");
-  const [indicator, setIndicator] = React.useState(metric.indicator ?? "");
-  const [formula, setFormula] = React.useState(metric.formula ?? "");
-  const [targetText, setTargetText] = React.useState(metric.targetText ?? "");
-  const [targetValue, setTargetValue] = React.useState(metric.targetValue != null ? String(metric.targetValue) : "");
-  const [verifierName, setVerifierName] = React.useState(metric.verifierName ?? "");
-  const [approverName, setApproverName] = React.useState(metric.approverName ?? "");
-  const [approverTitle, setApproverTitle] = React.useState(metric.approverTitle ?? "");
-  const [fromYear, setFromYear] = React.useState(metric.effectiveFromYear != null ? String(metric.effectiveFromYear + 543) : "");
-  const [fromMonth, setFromMonth] = React.useState(metric.effectiveFromMonth != null ? String(metric.effectiveFromMonth) : "");
-  const [toYear, setToYear] = React.useState(metric.effectiveToYear != null ? String(metric.effectiveToYear + 543) : "");
-  const [toMonth, setToMonth] = React.useState(metric.effectiveToMonth != null ? String(metric.effectiveToMonth) : "");
-
-  function resetToCurrent() {
-    setObjective(metric.objective ?? "");
-    setIndicator(metric.indicator ?? "");
-    setFormula(metric.formula ?? "");
-    setTargetText(metric.targetText ?? "");
-    setTargetValue(metric.targetValue != null ? String(metric.targetValue) : "");
-    setVerifierName(metric.verifierName ?? "");
-    setApproverName(metric.approverName ?? "");
-    setApproverTitle(metric.approverTitle ?? "");
-    setFromYear(metric.effectiveFromYear != null ? String(metric.effectiveFromYear + 543) : "");
-    setFromMonth(metric.effectiveFromMonth != null ? String(metric.effectiveFromMonth) : "");
-    setToYear(metric.effectiveToYear != null ? String(metric.effectiveToYear + 543) : "");
-    setToMonth(metric.effectiveToMonth != null ? String(metric.effectiveToMonth) : "");
-    setErr("");
-  }
-
-  async function save() {
-    const tv = targetValue.trim() === "" ? null : Number(targetValue);
-    if (tv != null && !Number.isFinite(tv)) { setErr("ค่าเป้าหมายต้องเป็นตัวเลข"); return; }
-    const parseIntOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
-    // ช่องปีรับ พ.ศ. (ทั้งแอปแสดงปีเป็น พ.ศ.) แล้วแปลงเป็น ค.ศ. ก่อนส่ง — เดิมให้กรอก ค.ศ. คนพิมพ์ 2569 แล้ว KPI หลุดช่วงบังคับใช้เงียบ ๆ
-    const beYear = (s: string, label: string): number | null | "bad" => {
-      const n = parseIntOrNull(s);
-      if (n == null) return null;
-      if (!Number.isInteger(n) || n < 2563 || n > 2643) { setErr(`${label} ต้องเป็นปี พ.ศ. เช่น 2569`); return "bad"; }
-      return n - 543;
-    };
-    const month = (s: string, label: string): number | null | "bad" => {
-      const n = parseIntOrNull(s);
-      if (n == null) return null;
-      if (!Number.isInteger(n) || n < 1 || n > 12) { setErr(`${label} ต้องเป็น 1–12`); return "bad"; }
-      return n;
-    };
-    const fy = beYear(fromYear, "ปีที่เริ่มบังคับใช้"); if (fy === "bad") return;
-    const ty = beYear(toYear, "ปีที่สิ้นสุด"); if (ty === "bad") return;
-    const fm = month(fromMonth, "เดือนที่เริ่มบังคับใช้"); if (fm === "bad") return;
-    const tm = month(toMonth, "เดือนที่สิ้นสุด"); if (tm === "bad") return;
-    if ((fm != null && fy == null) || (tm != null && ty == null)) { setErr("ระบุเดือนแล้วต้องระบุปีด้วย"); return; }
-    if (fy != null && ty != null && fy * 12 + (fm ?? 1) > ty * 12 + (tm ?? 12)) { setErr("วันเริ่มบังคับใช้ต้องไม่หลังวันสิ้นสุด"); return; }
-    setSaving(true);
-    setErr("");
-    const res = await updateKpiMetric({
-      id: metric.id,
-      objective: objective.trim() || null,
-      indicator: indicator.trim() || null,
-      formula: formula.trim() || null,
-      targetText: targetText.trim() || null,
-      targetValue: tv,
-      verifierName: verifierName.trim() || null,
-      approverName: approverName.trim() || null,
-      approverTitle: approverTitle.trim() || null,
-      effectiveFromYear: fy,
-      effectiveFromMonth: fm,
-      effectiveToYear: ty,
-      effectiveToMonth: tm,
-    });
-    setSaving(false);
-    if (res.success) {
-      toast.success(`บันทึก "${metric.name}" แล้ว`);
-      setEditing(false);
-      router.refresh();
-    } else {
-      setErr(res.error ?? "บันทึกไม่สำเร็จ");
-    }
-  }
+  const save = () => start(async () => {
+    const res = await saveKpiProjectDepartments(selected);
+    if (!res.success) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+    setSaved(selected);
+    toast.success("บันทึกแผนกของ KPI Y1 แล้ว");
+    router.refresh();
+  });
 
   return (
-    <div className={cn("surface p-4", metric.isHistorical && "opacity-70")}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-            {metric.name}
-            <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-2xs font-normal text-muted-foreground">
-              {metric.cadenceLabel}
-            </span>
-            {metric.autoSourceKey && (
-              <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-2xs font-normal text-primary">
-                🤖 คำนวณอัตโนมัติ
-              </span>
-            )}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            เป้าหมาย: {metric.targetValue != null ? `${metric.targetValue} ${UNIT_LABEL[metric.unit] ?? metric.unit}` : (metric.targetText || "ไม่ได้ตั้งเป้าเชิงตัวเลข")}
-            {" · "}ช่วงบังคับใช้: {effectiveText(metric)}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {metric.autoSourceKey === "onboarding_ontime" && (
-            <Link href={`/kpi/${metric.key}`} className="text-2xs text-primary underline-offset-4 hover:underline">
-              แก้เกณฑ์วันทำการ →
-            </Link>
-          )}
-          <Button
-            type="button" variant="outline" size="sm"
-            onClick={() => { if (editing) resetToCurrent(); setEditing((v) => !v); }}
-          >
-            <Pencil className="h-3.5 w-3.5" /> {editing ? "ยกเลิก" : "แก้ไข"}
-          </Button>
-        </div>
-      </div>
-
-      {editing && (
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 md:grid-cols-2">
-          <Field label="วัตถุประสงค์" className="md:col-span-2">
-            <Textarea value={objective} onChange={(e) => setObjective(e.target.value)} rows={2} />
-          </Field>
-          <Field label="ดัชนีชี้วัด (KPI)" className="md:col-span-2">
-            <Textarea value={indicator} onChange={(e) => setIndicator(e.target.value)} rows={2} />
-          </Field>
-          <Field label="วิธีคำนวณ" className="md:col-span-2">
-            <Textarea value={formula} onChange={(e) => setFormula(e.target.value)} rows={2} />
-          </Field>
-          <Field label="ค่าเป้าหมาย (ข้อความบนใบ)">
-            <Input value={targetText} onChange={(e) => setTargetText(e.target.value)} placeholder="เช่น ไม่น้อยกว่า 95%" />
-          </Field>
-          <Field label={`ค่าเป้าหมาย (ตัวเลข — หน่วย ${UNIT_LABEL[metric.unit] ?? metric.unit})`} hint="ว่าง = ไม่ตัดสินผ่าน/ไม่ผ่านอัตโนมัติ">
-            <Input type="number" step="0.01" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} />
-          </Field>
-          <Field label="ผู้ตรวจสอบ/รับรอง">
-            <Input value={verifierName} onChange={(e) => setVerifierName(e.target.value)} />
-          </Field>
-          <Field label="ผู้อนุมัติ">
-            <Input value={approverName} onChange={(e) => setApproverName(e.target.value)} />
-          </Field>
-          {/* md:col-span-2 — เป็นช่องที่ 5 (คี่) ของแถวครึ่งคอลัมน์ตั้งแต่ "ค่าเป้าหมาย (ข้อความ)" ลงมา
-              ไม่งั้นจะเหลือช่องว่างข้าง ๆ ก่อนถึงแถวช่วงบังคับใช้ ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) */}
-          <Field label="ตำแหน่งผู้อนุมัติ" className="md:col-span-2">
-            <Input value={approverTitle} onChange={(e) => setApproverTitle(e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-2 gap-2 md:col-span-2">
-            <Field label="เริ่มบังคับใช้ (ปี พ.ศ.)" hint="ว่าง = ไม่จำกัด">
-              <Input type="number" inputMode="numeric" value={fromYear} onChange={(e) => setFromYear(e.target.value)} placeholder="เช่น 2569" />
-            </Field>
-            <Field label="เริ่มบังคับใช้ (เดือน 1-12)">
-              <Input type="number" min={1} max={12} value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} />
-            </Field>
-            <Field label="สิ้นสุด (ปี พ.ศ.)" hint="ว่าง = ไม่จำกัด">
-              <Input type="number" inputMode="numeric" value={toYear} onChange={(e) => setToYear(e.target.value)} placeholder="เช่น 2569" />
-            </Field>
-            <Field label="สิ้นสุด (เดือน 1-12)">
-              <Input type="number" min={1} max={12} value={toMonth} onChange={(e) => setToMonth(e.target.value)} />
-            </Field>
-          </div>
-          {err && <p className="text-xs text-destructive md:col-span-2">{err}</p>}
-          <div className="md:col-span-2">
-            <Button type="button" size="sm" loading={saving} onClick={save}>บันทึก</Button>
+    <div className="nxdm-sec">
+      <h2><span>แผนกที่นับเข้า KPI Y1 · เลือกอยู่ {selected.length} แผนก</span></h2>
+      {selected.length === 0 && <div className="nxdm-box bad"><b>ยังไม่ได้เลือกแผนก</b><span>KPI Y1 จะแสดง “คำนวณไม่ได้” จนกว่าจะเลือกอย่างน้อย 1 แผนก</span></div>}
+      <section className="nx-card nx-still nxdm-card">
+        <div className="nxdm-tools" style={{ paddingTop: 14 }}>
+          <label className="nxr-search"><Search aria-hidden="true" /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาแผนก" aria-label="ค้นหาแผนก" /></label>
+          <div className="nxdm-acts">
+            <button type="button" className="nxr-btn" disabled={!dirty || saving} onClick={() => setSelected(saved)}><Undo2 aria-hidden="true" />เลิกทำ</button>
+            <button type="button" className="nxr-btn" disabled={!dirty || saving} onClick={save}><Check aria-hidden="true" />{saving ? "กำลังบันทึก…" : "บันทึกแผนก"}</button>
           </div>
         </div>
-      )}
+        <div className="nxks-depts" role="group" aria-label="แผนกที่นับเข้า KPI Y1">
+          {shown.length === 0 ? <span className="nxdm-note">ไม่พบแผนกที่ตรงกับ “{query}”</span> : shown.map((d) => {
+            const on = selected.includes(d.id);
+            return (
+              <button key={d.id} type="button" className="nxdm-scope" aria-pressed={on} onClick={() => setSelected((ids) => (on ? ids.filter((x) => x !== d.id) : [...ids, d.id]))}>
+                {on && <Check aria-hidden="true" />}{d.name}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <p className="nxdm-note">Y1 นับโครงการในหน้าโครงการงบประมาณที่ปิดจบและอนุมัติเอกสารแล้ว เฉพาะของแผนกที่เลือกไว้ · เลือกได้มากกว่า 1 แผนก</p>
     </div>
   );
 }
