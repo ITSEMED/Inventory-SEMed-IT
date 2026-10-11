@@ -76,7 +76,9 @@ export async function postDiscord(payload: { content?: string; embeds?: DiscordE
   const url = resolveDiscordWebhook(cfg, category);
   const logPrefix = category ? `[${category}] ` : "";
   if (!url) {
-    await logNotify("discord", false, `${logPrefix}ยังไม่ได้ตั้งค่า Discord webhook`);
+    // ไม่เคยตั้ง Discord เลย (ไม่มีทั้งห้องกลางและห้องเฉพาะ) = ช่องทางนี้ไม่ได้ใช้ ไม่ใช่ "ส่งไม่ออก" จึงไม่บันทึก
+    // มีห้องอื่นตั้งไว้แต่หมวดนี้ไม่มีที่ไป = ข้อความหายจริง ต้องบันทึกให้เห็นในหน้าแจ้งเตือนและเชื่อมต่อ
+    if (cfg.discordWebhookUrl || Object.keys(cfg.discordChannels).length > 0) await logNotify("discord", false, `${logPrefix}ยังไม่ได้ตั้งค่า Discord webhook`);
     return { ok: false, error: "ยังไม่ได้ตั้งค่า Discord webhook (ตั้งได้ที่หน้าตั้งค่า หรือ env DISCORD_WEBHOOK_URL)" };
   }
   try {
@@ -110,7 +112,9 @@ export async function postDiscord(payload: { content?: string; embeds?: DiscordE
 export async function postTelegram(text: string, opts?: { markdown?: boolean }): Promise<{ ok: boolean; error?: string }> {
   const cfg = await getNotifyConfig();
   if (!cfg.telegramBotToken || !cfg.telegramChatId) {
-    await logNotify("telegram", false, "ยังไม่ได้ตั้งค่า Telegram bot token / chat id");
+    // ช่องทางที่ไม่ได้ตั้งค่า = ไม่ได้ใช้ ไม่บันทึกเป็น "ส่งไม่ออก" (เดิมบันทึกทุกรอบ กลบความล้มเหลวจริงในรายการ)
+    // ตั้งไว้ครึ่งเดียว (มี token ไม่มี chat id หรือกลับกัน) = ตั้งใจใช้แต่ยังส่งไม่ได้ ยังบันทึก
+    if (cfg.telegramBotToken || cfg.telegramChatId) await logNotify("telegram", false, "ยังไม่ได้ตั้งค่า Telegram bot token / chat id");
     return { ok: false, error: "ยังไม่ได้ตั้งค่า Telegram bot token หรือ chat id ที่หน้าตั้งค่า" };
   }
   try {

@@ -1,4 +1,5 @@
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { CombinedTrackLookup } from "@/app/service/combined-track-lookup";
 import "@/app/service/service-hub-nx.css";
 import { PublicShell } from "@/components/public/public-shell";
@@ -19,9 +20,9 @@ const SERVICE = PUBLIC_SERVICES.repair;
 export default async function TrackLandingPage() {
   const texts = await getAppSettings(["track_title", "track_subtitle", "track_footer"]);
   const t = {
-    title: texts.track_title ?? "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
-    subtitle: texts.track_subtitle ?? "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม 8 ตัว",
-    footer: texts.track_footer ?? "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
+    title: texts.track_title ?? TICKET_FORM_TEXT_DEFAULTS.track_title,
+    subtitle: texts.track_subtitle ?? TICKET_FORM_TEXT_DEFAULTS.track_subtitle,
+    footer: texts.track_footer ?? TICKET_FORM_TEXT_DEFAULTS.track_footer,
   };
 
   return (

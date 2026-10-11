@@ -7,6 +7,7 @@ import { getAlerts } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest } from "@/lib/notify";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { encrypt } from "@/lib/crypto";
+import { isPushConfigured } from "@/lib/push-vapid";
 import { logAudit } from "./audit";
 
 const DISCORD_WEBHOOK_RE = /^https:\/\/((ptb|canary)\.)?(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+(\?.*)?$/;
@@ -185,6 +186,31 @@ export type NotifyLogRow = { id: number; channel: "discord" | "telegram" | "line
 /** ประวัติการส่งล่าสุด — ทั้งทดสอบและอัตโนมัติจาก cron */
 export async function getRecentNotifyLog(): Promise<NotifyLogRow[]> {
   await requireAdmin();
-  const rows = await prisma.notifyLog.findMany({ orderBy: { createdAt: "desc" }, take: 10 });
+  const rows = await prisma.notifyLog.findMany({ orderBy: { createdAt: "desc" }, take: 30 });
   return rows.map((r) => ({ id: r.id, channel: r.channel, success: r.success, message: r.message, createdAt: r.createdAt.toISOString() }));
+}
+
+export type NotifyChannelStat = { ok: number; fail: number; lastOkAt: string | null; lastFailAt: string | null; lastFailMessage: string | null };
+const STAT_DAYS = 30;
+
+/**
+ * ภาพรวมการส่งต่อช่องทางใน 30 วันล่าสุด (แผงสถานะบนสุดของ /settings/notify-channels) + สถานะกุญแจ VAPID ของแจ้งเตือนนอกเว็บ
+ * นับจาก notify_logs — ช่องทางที่ไม่เคยตั้งค่าไม่ถูกบันทึกเป็น "ส่งไม่ออก" แล้ว (ดู postDiscord/postTelegram ใน lib/notify.ts)
+ */
+export async function getNotifyOverview(): Promise<{ days: number; stats: Record<"discord" | "telegram" | "line", NotifyChannelStat>; pushConfigured: boolean }> {
+  await requireAdmin();
+  const since = new Date(Date.now() - STAT_DAYS * 86_400_000);
+  const [groups, lastFails] = await Promise.all([
+    prisma.notifyLog.groupBy({ by: ["channel", "success"], where: { createdAt: { gte: since } }, _count: { _all: true }, _max: { createdAt: true } }),
+    prisma.notifyLog.findMany({ where: { success: false, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, distinct: ["channel"], select: { channel: true, message: true } }),
+  ]);
+  const blank = (): NotifyChannelStat => ({ ok: 0, fail: 0, lastOkAt: null, lastFailAt: null, lastFailMessage: null });
+  const stats = { discord: blank(), telegram: blank(), line: blank() };
+  for (const g of groups) {
+    const st = stats[g.channel];
+    if (g.success) { st.ok = g._count._all; st.lastOkAt = g._max.createdAt?.toISOString() ?? null; }
+    else { st.fail = g._count._all; st.lastFailAt = g._max.createdAt?.toISOString() ?? null; }
+  }
+  for (const f of lastFails) stats[f.channel].lastFailMessage = f.message;
+  return { days: STAT_DAYS, stats, pushConfigured: isPushConfigured() };
 }

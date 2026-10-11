@@ -3,6 +3,7 @@ import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { StatusTracker } from "./status-tracker";
 import { isDeclinedRequest } from "@/lib/request-declined";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -11,11 +12,7 @@ import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULTS = {
-  track_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ติดตามสถานะแจ้งซ่อม",
-  track_subtitle: "ตรวจสอบความคืบหน้าของคำร้องแจ้งปัญหา IT ด้วยรหัสติดตาม 8 ตัว",
-  track_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ",
-};
+const DEFAULTS = { track_title: TICKET_FORM_TEXT_DEFAULTS.track_title, track_subtitle: TICKET_FORM_TEXT_DEFAULTS.track_subtitle, track_footer: TICKET_FORM_TEXT_DEFAULTS.track_footer };
 
 export const metadata = {
   title: "ติดตามสถานะแจ้งซ่อม — โรงพยาบาลซีเมดลีฟวิ่งแคร์",

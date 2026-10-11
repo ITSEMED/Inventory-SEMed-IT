@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Copy, Check, ExternalLink, Lock } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Calendar, ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -13,28 +12,61 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn } from "@/lib/utils";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import { OwnTag, SaveBar, Switch } from "@/components/settings/nx-config-parts";
+import "@/components/settings/nx-settings-channels.css";
 import { upsertTicketField, deleteTicketField, setTicketFieldActive, reorderTicketFields } from "@/lib/actions/ticket-fields";
 import { setAppSettings } from "@/lib/actions/app-settings";
 import { lockedTicketFieldOptions } from "@/lib/ticket-config";
+import { NON_IT_FORM_TEXTS, TICKET_FORM_TEXT_DEFAULTS, type TicketFormTextKey } from "@/lib/ticket-form-texts";
 import type { TicketFieldType } from "@prisma/client";
 
 type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean; streamCode: string | null };
 type StreamOption = { code: string; name: string };
+type Texts = Record<TicketFormTextKey, string>;
 
 const TYPE_LABEL: Record<TicketFieldType, string> = { text: "ข้อความสั้น", textarea: "ข้อความยาว", tel: "เบอร์โทร", select: "ดรอปดาวน์", checkbox: "เลือกหลายข้อ", radio: "เลือกข้อเดียว", date: "วันที่" };
+const SOURCE_TH: Record<string, string> = { department: "แผนก", site: "สถานที่" };
+const IT_STREAM = "it_support";
+const TEXT_META: { key: TicketFormTextKey; label: string; area?: boolean }[] = [
+  { key: "form_title", label: "หัวข้อ" },
+  { key: "form_subtitle", label: "คำอธิบายใต้หัวข้อ", area: true },
+  { key: "form_footer", label: "ข้อความท้ายฟอร์ม", area: true },
+  { key: "track_title", label: "หัวข้อ" },
+  { key: "track_subtitle", label: "คำอธิบายใต้หัวข้อ", area: true },
+  { key: "track_footer", label: "ข้อความท้ายหน้า", area: true },
+];
 
-export function TicketFormClient({ publicUrl, fields, texts, streams }: { publicUrl: string; fields: Row[]; texts: Record<string, string>; streams: StreamOption[] }) {
+/**
+ * ฟอร์มแจ้งปัญหา (แบบ A "เห็นอย่างที่ปลายทางเห็น"): รายการหัวข้อ + ข้อความ ด้านซ้าย · ตัวอย่างที่พนักงานเห็นด้านขวา
+ * เลื่อนลำดับ เปิด/ปิด เพิ่ม แก้ ลบหัวข้อ บันทึกทันทีเหมือนเดิม · ข้อความ 6 ช่องค้างไว้ในหน้าจนกดบันทึกที่แถบล่าง
+ * ข้อความที่เท่าค่าเริ่มต้นส่งเป็นค่าว่าง = ไม่เก็บค่าตั้งทับ (หน้าสาธารณะใช้ค่าเริ่มต้นจาก ticket-form-texts.ts เอง)
+ */
+export function TicketFormClient({ publicUrl, fields, texts, streams, priorityLabels }: {
+  publicUrl: string; fields: Row[]; texts: Texts; streams: StreamOption[]; priorityLabels: Record<string, string>;
+}) {
   const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [rows, setRows] = useState<Row[]>(fields);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
-  const [confirmDel, setConfirmDel] = useState<Row | null>(null);
-  const [pending, setPending] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState<Texts>(texts);
+  const [vals, setVals] = useState<Texts>(texts);
+  const [saving, startSave] = useTransition();
+  const [view, setView] = useState<"form" | "track">("form");
+  const [streamCode, setStreamCode] = useState(streams.some((s) => s.code === IT_STREAM) ? IT_STREAM : streams[0]?.code ?? IT_STREAM);
 
-  function refresh() { router.refresh(); }
-  function copyLink() { navigator.clipboard.writeText(publicUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }
+  // หลังเพิ่ม/แก้หัวข้อ router.refresh() ส่ง props ชุดใหม่มา — ตามให้ทัน (เลื่อน/เปิดปิด/ลบ ปรับ state เองอยู่แล้ว)
+  const [seen, setSeen] = useState(fields);
+  if (seen !== fields) { setSeen(fields); setRows(fields); }
 
+  const dirtyKeys = TEXT_META.filter((m) => vals[m.key] !== saved[m.key]);
+  const exitDialog = usePageExitGuard(dirtyKeys.length > 0);
+  const refresh = () => router.refresh();
+
+  function copyLink() {
+    navigator.clipboard.writeText(publicUrl).then(() => toast.success("คัดลอกลิงก์ฟอร์มแล้ว"), () => toast.message("เบราว์เซอร์ไม่ให้คัดลอกอัตโนมัติ เปิดฟอร์มแล้วคัดลอกจากแถบที่อยู่แทน"));
+  }
   function move(i: number, dir: -1 | 1) {
     const j = i + dir;
     if (j < 0 || j >= rows.length) return;
@@ -45,128 +77,158 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
   }
   function toggleActive(r: Row) {
     setRows((p) => p.map((x) => (x.id === r.id ? { ...x, active: !x.active } : x)));
-    setTicketFieldActive(r.id, !r.active).then((res) => { if (!res.ok) { toast.error(res.error ?? "ผิดพลาด"); refresh(); } });
+    setTicketFieldActive(r.id, !r.active).then((res) => { if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); refresh(); } });
   }
-  function doDelete(r: Row) {
-    setConfirmDel(null); setPending(true);
-    deleteTicketField(r.id).then((res) => { setPending(false); if (res.ok) { setRows((p) => p.filter((x) => x.id !== r.id)); toast.success("ลบแล้ว"); } else toast.error(res.error ?? "ลบไม่สำเร็จ"); });
+  async function remove(r: Row) {
+    const ok = await confirm({ title: `ลบหัวข้อ “${r.label}”?`, description: "หัวข้อนี้จะหายจากฟอร์ม คำร้องเก่ายังเก็บคำตอบไว้", confirmLabel: "ลบหัวข้อ", tone: "destructive" });
+    if (!ok) return;
+    const res = await deleteTicketField(r.id);
+    if (res.ok) { setRows((p) => p.filter((x) => x.id !== r.id)); toast.success("ลบแล้ว"); } else toast.error(res.error ?? "ลบไม่สำเร็จ");
   }
+  function saveTexts() {
+    startSave(async () => {
+      // ส่งเฉพาะช่องที่แก้ · ข้อความที่เท่าค่าเริ่มต้น (หรือว่าง) เก็บเป็นค่าว่าง ให้หน้าสาธารณะใช้ค่าเริ่มต้นเอง
+      const payload = Object.fromEntries(dirtyKeys.map((m) => [m.key, vals[m.key].trim() === TICKET_FORM_TEXT_DEFAULTS[m.key] ? "" : vals[m.key]]));
+      const res = await setAppSettings(payload);
+      if (!res.ok) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); return; }
+      const next = { ...vals };
+      for (const m of dirtyKeys) next[m.key] = vals[m.key].trim() || TICKET_FORM_TEXT_DEFAULTS[m.key];
+      setVals(next); setSaved(next);
+      toast.success("บันทึกข้อความแล้ว");
+      refresh();
+    });
+  }
+
+  const shownCount = rows.filter((r) => r.active).length;
+  const streamName = (code: string) => streams.find((s) => s.code === code)?.name ?? code;
+  const optionLabels = (r: Row) => (lockedTicketFieldOptions(r.mapsTo) ? r.options.map((o) => priorityLabels[o] ?? o) : r.options);
+
+  const textRows = (prefix: "form" | "track") => TEXT_META.filter((m) => m.key.startsWith(prefix)).map((m) => {
+    const def = TICKET_FORM_TEXT_DEFAULTS[m.key];
+    const own = vals[m.key].trim() !== "" && vals[m.key] !== def;
+    const set = (v: string) => setVals((p) => ({ ...p, [m.key]: v }));
+    return (
+      <div key={m.key} className="nxfc-txt">
+        <label>
+          <span>{m.label}<OwnTag show={own} /></span>
+          {m.area
+            ? <textarea className="nxdm-in" rows={2} maxLength={500} value={vals[m.key]} placeholder={def} onChange={(e) => set(e.target.value)} />
+            : <input className="nxdm-in" maxLength={500} value={vals[m.key]} placeholder={def} onChange={(e) => set(e.target.value)} />}
+        </label>
+        {vals[m.key] !== def
+          ? <button type="button" className="nxcfg-rst" aria-label={`คืนค่าเริ่มต้นของ ${m.label}`} title="คืนค่าเริ่มต้น" onClick={() => set(def)}><Undo2 aria-hidden="true" /></button>
+          : <span className="nxcfg-rst-gap" />}
+      </div>
+    );
+  });
+
+  const isIt = streamCode === IT_STREAM;
+  const previewFields = rows.filter((r) => r.active && (!r.streamCode || r.streamCode === streamCode));
+  const fake = (r: Row) => {
+    if (r.type === "textarea") return <div className="nxfc-fake area">{r.placeholder ?? ""}</div>;
+    if (r.type === "select") return <div className="nxfc-fake"><span>{r.source ? `เลือก${SOURCE_TH[r.source] ?? ""}` : "เลือก"}</span><ChevronDown aria-hidden="true" /></div>;
+    if (r.type === "date") return <div className="nxfc-fake"><span>วว/ดด/ปปปป</span><Calendar aria-hidden="true" /></div>;
+    if (r.type === "checkbox" || r.type === "radio") return <div className={`nxfc-opts${r.type === "radio" ? " radio" : ""}`}>{optionLabels(r).map((o) => <span key={o}><i />{o}</span>)}</div>;
+    return <div className="nxfc-fake">{r.placeholder ?? ""}</div>;
+  };
 
   return (
-    <div className="space-y-4">
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">ลิงก์ฟอร์มสำหรับพนักงาน</h2>
-          <p className="truncate text-xs text-muted-foreground">{publicUrl || "— ยังไม่ได้ตั้ง NEXT_PUBLIC_SITE_URL —"}</p>
+    <DataPage className="nxcfg nxfc" title="ฟอร์มแจ้งปัญหา" sub="หัวข้อที่พนักงานต้องกรอกตอนแจ้งปัญหา และข้อความบนหน้าฟอร์มกับหน้าติดตาม"
+      actions={publicUrl ? (
+        <>
+          <button type="button" className="nxr-btn" onClick={copyLink}><Copy aria-hidden="true" />คัดลอกลิงก์ฟอร์ม</button>
+          <a className="nxr-btn" href={publicUrl} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />เปิดฟอร์ม</a>
+        </>
+      ) : undefined}>
+      {!publicUrl && <div className="nxdm-box warn"><b>ยังไม่ได้ตั้งที่อยู่เว็บของระบบ</b><span>ปุ่มคัดลอกลิงก์และเปิดฟอร์มจึงยังใช้ไม่ได้ ให้ผู้ดูแลระบบตั้งค่า NEXT_PUBLIC_SITE_URL บนเซิร์ฟเวอร์</span></div>}
+      <div className="nxfc-split">
+        <div className="nxfc-col">
+          <div className="nxdm-sec">
+            <h2>
+              <span>หัวข้อในฟอร์ม · แสดงอยู่ {shownCount} จาก {rows.length}</span>
+              <button type="button" className="nxr-btn" onClick={() => setEdit("new")}><Plus aria-hidden="true" />เพิ่มหัวข้อ</button>
+            </h2>
+            <section className="nx-card nx-still nxdm-card">
+              {rows.length === 0 && <div className="nxdm-empty"><b>ยังไม่มีหัวข้อในฟอร์ม</b>กด “เพิ่มหัวข้อ” เพื่อเริ่ม</div>}
+              {rows.map((r, i) => (
+                <div key={r.id} className={`nxfc-fld${r.active ? "" : " off"}`}>
+                  <i>{i + 1}</i>
+                  <div className="nxdm-main">
+                    <b>{r.label}{r.required && <span className="nxfc-req" title="บังคับกรอก">*</span>}{!r.active && <Tag>ปิดอยู่ ไม่ขึ้นในฟอร์ม</Tag>}</b>
+                    <small>
+                      <span>{TYPE_LABEL[r.type]}{r.source ? ` · ตัวเลือกมาจากตาราง${SOURCE_TH[r.source] ?? r.source}` : r.options.length > 0 ? ` · ${optionLabels(r).join(", ")}` : ""}</span>
+                      {r.streamCode && <span>เฉพาะฟอร์ม{streamName(r.streamCode)}</span>}
+                      {r.system && <span>หัวข้อของระบบ ลบไม่ได้</span>}
+                    </small>
+                  </div>
+                  <div className="nxfc-acts">
+                    <button type="button" className="nxr-btn ico" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`เลื่อน ${r.label} ขึ้น`}><ChevronUp aria-hidden="true" /></button>
+                    <button type="button" className="nxr-btn ico" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`เลื่อน ${r.label} ลง`}><ChevronDown aria-hidden="true" /></button>
+                    <Switch checked={r.active} onChange={() => toggleActive(r)} label={`แสดง ${r.label} ในฟอร์ม`} />
+                    <button type="button" className="nxr-btn ico" onClick={() => setEdit(r)} aria-label={`แก้ ${r.label}`}><Pencil aria-hidden="true" /></button>
+                    <button type="button" className="nxr-btn ico dng" disabled={r.system} title={r.system ? "หัวข้อของระบบลบไม่ได้ ปิดการแสดงได้" : undefined} onClick={() => remove(r)} aria-label={`ลบ ${r.label}`}><Trash2 aria-hidden="true" /></button>
+                  </div>
+                </div>
+              ))}
+            </section>
+            <p className="nxdm-note">เลื่อนลำดับและเปิดปิดแล้วมีผลกับฟอร์มทันที · หัวข้อที่ปิดอยู่ คำร้องเก่ายังเก็บคำตอบไว้ครบ</p>
+          </div>
+          <div className="nxdm-sec">
+            <h2><span>ข้อความบนหน้าฟอร์มแจ้งปัญหา IT</span></h2>
+            <section className="nx-card nx-still nxdm-card">{textRows("form")}</section>
+          </div>
+          <div className="nxdm-sec">
+            <h2><span>ข้อความบนหน้าติดตามสถานะ</span></h2>
+            <section className="nx-card nx-still nxdm-card">{textRows("track")}</section>
+            <p className="nxdm-note">เว้นว่างแล้วบันทึก ระบบใช้ข้อความเริ่มต้น (ตัวอักษรจางในช่อง)</p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
-          <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] max-sm:h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
-        </div>
-      </Card>
 
-      <TextsCard texts={texts} />
-
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">{rows.length} หัวข้อ · ลากลำดับด้วยปุ่มลูกศร · ฟิลด์ระบบ <Lock className="inline h-3 w-3" /> ลบไม่ได้แต่ปิดได้</p>
-        <Button size="sm" onClick={() => setEdit("new")}><Plus className="h-4 w-4" /> เพิ่มหัวข้อ</Button>
+        <section className="nx-card nx-still nxfc-prev" aria-label="ตัวอย่างที่พนักงานเห็น">
+          <h2>
+            <span>ที่พนักงานเห็น</span>
+            <span className="nx-seg" role="group" aria-label="ดูตัวอย่างหน้า">
+              <button type="button" aria-pressed={view === "form"} onClick={() => setView("form")}>ฟอร์ม</button>
+              <button type="button" aria-pressed={view === "track"} onClick={() => setView("track")}>หน้าติดตาม</button>
+            </span>
+          </h2>
+          {view === "form" && streams.length > 1 && (
+            <div className="nxdm-sum" role="group" aria-label="ประเภทคำร้อง">
+              {streams.map((s) => <button key={s.code} type="button" className="nxdm-chip" aria-pressed={streamCode === s.code} onClick={() => setStreamCode(s.code)}>{s.name}</button>)}
+            </div>
+          )}
+          {view === "track" ? (
+            <div className="nxfc-paper">
+              <h3>{vals.track_title.trim() || TICKET_FORM_TEXT_DEFAULTS.track_title}</h3>
+              <p>{vals.track_subtitle.trim() || TICKET_FORM_TEXT_DEFAULTS.track_subtitle}</p>
+              <div className="nxfc-q"><b>รหัสติดตาม</b><div className="nxfc-fake">เช่น A1B2C3D4</div></div>
+              <small>{vals.track_footer.trim() || TICKET_FORM_TEXT_DEFAULTS.track_footer}</small>
+            </div>
+          ) : (
+            <>
+              <div className="nxfc-paper">
+                <h3>{isIt ? vals.form_title.trim() || TICKET_FORM_TEXT_DEFAULTS.form_title : NON_IT_FORM_TEXTS.title(streamName(streamCode))}</h3>
+                <p>{isIt ? vals.form_subtitle.trim() || TICKET_FORM_TEXT_DEFAULTS.form_subtitle : NON_IT_FORM_TEXTS.subtitle}</p>
+                {previewFields.map((r) => (
+                  <div key={r.id} className="nxfc-q"><b>{r.label}{r.required && <> <span className="nxfc-req">*</span></>}</b>{fake(r)}</div>
+                ))}
+                {isIt && <small>{vals.form_footer.trim() || TICKET_FORM_TEXT_DEFAULTS.form_footer}</small>}
+              </div>
+              <p className="nxdm-note">
+                พนักงานเห็น {previewFields.length} หัวข้อ จากทั้งหมด {rows.length}
+                {!isIt && " · ข้อความที่ตั้งเองใช้กับฟอร์มแจ้งปัญหา IT เท่านั้น ฟอร์มนี้ใช้ข้อความของระบบ"}
+              </p>
+            </>
+          )}
+        </section>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        <ul className="divide-y divide-border/60">
-          {rows.map((r, i) => (
-            <li key={r.id} className={cn("flex items-center gap-3.5 px-4 py-2.5 max-sm:min-h-[5.5rem] sm:gap-3", !r.active && "opacity-55")}>
-              {/* มือถือ: ปุ่มขึ้น/ลงซ้อนกันสองชั้น กว้าง 44px ยืดเต็มความสูงแถวครึ่งละปุ่ม — แถวสูงอย่างน้อย 88px
-                  บนมือถือ (2569-09-29) ทำให้ได้ปุ่มละ 44px เต็ม (เดิมแถว ~60px ปุ่มละ ~30px กดพลาดบ่อย) */}
-              <div className="-my-2.5 flex flex-col self-stretch sm:my-0 sm:self-auto">
-                <button type="button" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => move(i, -1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronUp className="h-3.5 w-3.5" /></button>
-                <button type="button" aria-label="เลื่อนลง" disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronDown className="h-3.5 w-3.5" /></button>
-              </div>
-              {/* มือถือ: ชื่อหัวข้ออยู่บรรทัดบนเต็มความกว้าง ปุ่ม 3 ตัวลงบรรทัดล่าง (แถวสูง 88px อยู่แล้ว)
-                  — เดิมปุ่มเรียงข้างชื่อ เหลือที่ให้ชื่อแค่ ~110px ถูกตัดเป็น "ประเภทปัญห" / "ราย ละเอีย…" */}
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <div className="min-w-0 sm:flex-1">
-                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                  <span className="min-w-0 break-words max-sm:line-clamp-2 sm:truncate">{r.label}</span>
-                  {r.required && <span className="text-destructive">*</span>}
-                  {r.system && <Lock className="h-3 w-3 text-muted-foreground" aria-label="ฟิลด์ระบบ" />}
-                </p>
-                <p className="text-xs text-muted-foreground max-sm:line-clamp-2 sm:truncate">
-                  {TYPE_LABEL[r.type]}
-                  {r.source === "department" && " · จากตารางแผนก"}
-                  {r.source === "site" && " · จากตารางสถานที่"}
-                  {r.options.length > 0 && !r.source && ` · ตัวเลือก: ${r.options.join(", ")}`}
-                  {r.streamCode && ` · เฉพาะ ${streams.find((s) => s.code === r.streamCode)?.name ?? r.streamCode}`}
-                </p>
-              </div>
-              {/* gap-4 บนมือถือ: ปุ่มกว้าง 28px + ช่องไฟ 16px = กึ่งกลางห่าง 44px แผ่นกด tap-target ไม่ทับกัน */}
-              <div className="flex items-center justify-end gap-4 sm:gap-3">
-              <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
-              <button type="button" aria-label={`แก้ ${r.label}`} title="แก้ไข" onClick={() => setEdit(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-4 w-4" /></button>
-              <button type="button" aria-label={`ลบ ${r.label}`} title={r.system ? "ฟิลด์ระบบลบไม่ได้" : "ลบ"} disabled={r.system} onClick={() => setConfirmDel(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-4 w-4" /></button>
-              </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <SaveBar dirtyCount={dirtyKeys.length} saving={saving} onSave={saveTexts} onUndo={() => setVals(saved)} saveLabel="บันทึกข้อความ" />
 
       {edit && <FieldDialog row={edit === "new" ? null : edit} streams={streams} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
-
-      <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบหัวข้อ</DialogTitle><DialogDescription>ลบ “{confirmDel?.label}” ออกจากฟอร์ม? คำร้องเก่ายังเก็บคำตอบไว้</DialogDescription></DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirmDel(null)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="destructive" loading={pending} onClick={() => confirmDel && doDelete(confirmDel)}>ลบ</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-const TEXT_META: { key: string; label: string; area?: boolean }[] = [
-  { key: "form_title", label: "ฟอร์ม — หัวข้อ" },
-  { key: "form_subtitle", label: "ฟอร์ม — คำอธิบาย", area: true },
-  { key: "form_footer", label: "ฟอร์ม — ข้อความท้าย", area: true },
-  { key: "track_title", label: "ติดตาม — หัวข้อ" },
-  { key: "track_subtitle", label: "ติดตาม — คำอธิบาย", area: true },
-  { key: "track_footer", label: "ติดตาม — ข้อความท้าย", area: true },
-];
-
-function TextsCard({ texts }: { texts: Record<string, string> }) {
-  const router = useRouter();
-  const [vals, setVals] = useState<Record<string, string>>(texts);
-  const [saving, setSaving] = useState(false);
-  const dirty = TEXT_META.some((m) => (vals[m.key] ?? "") !== (texts[m.key] ?? ""));
-
-  async function save() {
-    setSaving(true);
-    const res = await setAppSettings(vals);
-    setSaving(false);
-    if (res.ok) { toast.success("บันทึกข้อความแล้ว"); router.refresh(); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
-  }
-
-  return (
-    <Card className="p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">ข้อความหน้าฟอร์ม & หน้าติดตาม</h2>
-          <p className="text-xs text-muted-foreground">หัวข้อ/คำอธิบาย/ข้อความท้าย ที่พนักงานเห็น (เว้นว่าง = ใช้ค่าเริ่มต้น)</p>
-        </div>
-        <Button size="sm" loading={saving} disabled={!dirty} onClick={save}>บันทึกข้อความ</Button>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {TEXT_META.map((m) => (
-          <Field key={m.key} label={m.label}>
-            {m.area
-              ? <Textarea value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} rows={2} />
-              : <Input value={vals[m.key] ?? ""} onChange={(e) => setVals((p) => ({ ...p, [m.key]: e.target.value }))} />}
-          </Field>
-        ))}
-      </div>
-    </Card>
+      {confirmDialog}
+      {exitDialog}
+    </DataPage>
   );
 }
 
@@ -208,7 +270,7 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
     <>
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, (o) => !o && onClose()); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "ฟิลด์ระบบ — แก้ได้เฉพาะชื่อ/บังคับกรอก/ตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "หัวข้อของระบบ แก้ได้เฉพาะชื่อ การบังคับกรอก และตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <Field label="ชื่อหัวข้อ" required error={error}>

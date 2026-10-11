@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "./_session";
+import { logAudit } from "./audit";
 import { getAppSettings } from "./app-settings";
 import { POPUP_CATEGORY_KEYS, POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 import { DEFAULT_PUSH_TEMPLATES, isValidPushTemplateCategory, type PushTemplate } from "@/lib/push-template";
@@ -27,7 +28,7 @@ export async function getPushTemplateRows(): Promise<PushTemplateRow[]> {
  *  เดียวกับ `notify_discord_channels`) title/body ว่าง = ปฏิเสธ (ห้ามยิง push ว่างเปล่าออกไป) */
 export async function savePushTemplate(category: string, title: string, body: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireAdmin();
+    const op = await requireAdmin();
     if (!isValidPushTemplateCategory(category)) return { ok: false, error: "ไม่รู้จักหมวดนี้" };
     if (!title.trim() || !body.trim()) return { ok: false, error: "กรอกหัวข้อและเนื้อหาให้ครบ" };
     const map = await getAppSettings([PUSH_TEMPLATES_SETTING_KEY]);
@@ -38,6 +39,7 @@ export async function savePushTemplate(category: string, title: string, body: st
       update: { value: JSON.stringify(next) },
       create: { key: PUSH_TEMPLATES_SETTING_KEY, value: JSON.stringify(next) },
     });
+    await logAudit({ entity: "app_setting", entityRef: `push_template:${category}`, action: "update", byEmail: op.email, summary: `แก้ข้อความแจ้งเตือนนอกเว็บของหมวด "${POPUP_CATEGORY_META[category].label}"` });
     revalidatePath("/settings/notify-channels");
     return { ok: true };
   } catch (e) {
@@ -48,7 +50,7 @@ export async function savePushTemplate(category: string, title: string, body: st
 /** กลับไปใช้ข้อความเริ่มต้นของหมวดนั้น (ลบ override ออกจาก JSON) */
 export async function resetPushTemplate(category: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireAdmin();
+    const op = await requireAdmin();
     if (!isValidPushTemplateCategory(category)) return { ok: false, error: "ไม่รู้จักหมวดนี้" };
     const map = await getAppSettings([PUSH_TEMPLATES_SETTING_KEY]);
     const custom = parsePushTemplatesRaw(map[PUSH_TEMPLATES_SETTING_KEY]);
@@ -59,6 +61,7 @@ export async function resetPushTemplate(category: string): Promise<{ ok: boolean
       update: { value },
       create: { key: PUSH_TEMPLATES_SETTING_KEY, value },
     });
+    await logAudit({ entity: "app_setting", entityRef: `push_template:${category}`, action: "update", byEmail: op.email, summary: `คืนข้อความแจ้งเตือนนอกเว็บของหมวด "${POPUP_CATEGORY_META[category].label}" เป็นค่าเริ่มต้น` });
     revalidatePath("/settings/notify-channels");
     return { ok: true };
   } catch (e) {

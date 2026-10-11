@@ -1,0 +1,73 @@
+/* หน้าฟอร์มและช่องทาง (ฟอร์ม Ticket · งานกราฟิก · แจ้งเตือนและเชื่อมต่อ) — ธีม nx · ตัวย่อ nxfc-
+ * แบบที่ผู้ใช้เลือก 2569-10-12: แบบ A "เห็นอย่างที่ปลายทางเห็น" (docs/mockups/settings-channels-nx-minimal.html)
+ * ใช้คู่กับ nx-settings-data.css (nxdm-) และ nx-settings-forms.css (nxcfg-) — โครงหน้าคือ <DataPage className="nxcfg nxfc"> */
+.nxfc .nxr-wrap { max-width: 1240px; }
+.nasx .nxfc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxfc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
+.nxfc-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); gap: 16px; align-items: start; }
+.nxfc-col { display: grid; gap: 16px; min-width: 0; }
+/* แถวหัวข้อของฟอร์ม / ตัวเลือกลักษณะงาน */
+.nxfc-fld { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-fld:first-child { border-top: 0; }
+.nxfc-fld.off .nxdm-main, .nxfc-fld.off > i { opacity: .55; }
+.nxfc-fld > i { font-style: normal; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.nxfc-fld .nxdm-main small { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.nxfc-req { color: var(--nx-crit); font-weight: 500; }
+.nxfc-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+/* ตัวอย่างสิ่งที่ปลายทางเห็น */
+.nxfc-prev { position: sticky; top: 14px; display: grid; gap: 14px; padding: 20px; min-width: 0; }
+.nxfc-prev > h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxfc-paper { display: grid; gap: 14px; padding: 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); min-width: 0; }
+.nxfc-paper h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxfc-paper > p { margin: -8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-paper > small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-q { display: grid; gap: 6px; min-width: 0; }
+.nxfc-q > b { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.nxfc-fake { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-fake.area { min-height: 72px; align-items: flex-start; }
+.nxfc-fake svg { width: 14px; height: 14px; flex: none; }
+.nxfc-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxfc-opts span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.nxfc-opts span i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--nx-muted); }
+.nxfc-opts.radio span i { border-radius: 50%; }
+/* ข้อความตั้งเอง: ช่องกรอก + ปุ่มคืนค่า */
+.nxfc-txt { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px 8px; align-items: end; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-txt:first-child { border-top: 0; }
+.nxfc-txt label { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxfc-txt label > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nxfc-txt textarea.nxdm-in { padding-block: 10px; min-height: 68px; resize: vertical; line-height: 1.5; }
+/* แผงสถานะช่องทาง */
+.nxfc-ch { display: grid; gap: 8px; padding: 18px 20px; align-content: start; min-width: 0; }
+.nxfc-ch h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; font-size: 15.5px; font-weight: 500; }
+.nxfc-ch p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxfc-ch p b { font-weight: 500; color: var(--nx-soft); }
+.nxfc-ch p.bad b { color: var(--nx-crit); }
+/* แถวห้อง Discord / ช่องกรอกของช่องทาง */
+.nxfc-room { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxfc-room .nxdm-err { grid-column: 1 / -1; }
+.nxfc-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 16px 0; }
+.nxfc-form .full { grid-column: 1 / -1; }
+.nxfc-form .end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; }
+/* ตัวอย่างแจ้งเตือนนอกเว็บ */
+.nxfc-push { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); align-items: center; }
+.nxfc-push i { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgb(var(--nx-w) / 0.08); color: var(--nx-soft); }
+.nxfc-push i svg { width: 18px; height: 18px; }
+.nxfc-push b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxfc-push span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxfc-log { display: grid; grid-template-columns: 124px 96px minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 13.5px; }
+.nxfc-log:first-child { border-top: 0; }
+.nxfc-log time { color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxfc-log p { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; color: var(--nx-muted); }
+@container nxr (max-width: 900px) {
+  .nxfc-split { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-prev { position: static; }
+  .nxfc-room { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-acts { justify-content: flex-start; }
+}
+@container nxr (max-width: 560px) {
+  .nxfc-fld { grid-template-columns: 24px minmax(0, 1fr); }
+  .nxfc-fld .nxfc-acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .nxfc-form { grid-template-columns: minmax(0, 1fr); }
+  .nxfc-log { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .nxfc-prev, .nxfc-paper { padding: 16px; }
+}

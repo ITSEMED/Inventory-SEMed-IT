@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
+import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getRequestStreams } from "@/lib/stream-config";
 import { getDepartments } from "@/lib/lookups";
@@ -14,11 +15,7 @@ import { resolveScannedDevice } from "@/lib/pm/scanned-device";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULTS = {
-  form_title: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ — แจ้งปัญหา IT",
-  form_subtitle: "แจ้งปัญหาอุปกรณ์ / ระบบคอมพิวเตอร์ ให้ฝ่าย IT ดำเนินการแก้ไข",
-  form_footer: "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT",
-};
+const DEFAULTS = { form_title: TICKET_FORM_TEXT_DEFAULTS.form_title, form_subtitle: TICKET_FORM_TEXT_DEFAULTS.form_subtitle, form_footer: TICKET_FORM_TEXT_DEFAULTS.form_footer };
 
 export const metadata = {
   title: "แจ้งปัญหา IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
