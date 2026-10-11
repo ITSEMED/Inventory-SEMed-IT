@@ -114,7 +114,7 @@ export function NxBudgetCompare({ data: d }: { data: BudgetCompareData }) {
           <div className="nxbc-facts">
             {fact("เดือนจ่ายสูงสุด", maxMonth >= 0 ? MONTHS[maxMonth] : "—", maxMonth >= 0 ? baht(d.paidByMonth[maxMonth]) : "ยังไม่มีการจ่าย", maxMonth)}
             {fact("เดือนจ่ายต่ำสุด (ที่มีการจ่าย)", minMonth >= 0 ? MONTHS[minMonth] : "—", minMonth >= 0 ? baht(d.paidByMonth[minMonth]) : "ยังไม่มีการจ่าย", minMonth)}
-            {fact("เฉลี่ยแผนต่อเดือน", baht(totalPlan / 12), `งบทั้งปี ${baht(totalPlan)}`, -1)}
+            {fact("เฉลี่ยแผนต่อเดือน", baht(Math.round(totalPlan / 12)), `งบทั้งปี ${baht(totalPlan)}`, -1)}
             {fact("จ่ายจริงรวม", baht(totalPaid), `${pctOf(totalPaid, totalPlan)}% ของแผน`, -1)}
           </div>
 
