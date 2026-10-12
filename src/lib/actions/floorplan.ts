@@ -8,6 +8,9 @@ import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
+import { OPENING_BY_TYPE, OPENING_MAX_W, OPENING_MIN_W, USAGE_VALUES, type LayoutRows } from "@/lib/floorplan/editor.pure";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { compressImage } from "@/lib/image-upload";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -498,6 +501,124 @@ export async function saveCheckSequence(types: string[]): Promise<ActionResult> 
     if (!Array.isArray(types) || types.length > 20 || types.some((t) => !CHECK_STATION_TYPES.includes(t))) return { success: false, error: "ลำดับจุดตรวจไม่ถูกต้อง" };
     await prisma.appSetting.upsert({ where: { key: "floorplan_check_sequence" }, create: { key: "floorplan_check_sequence", value: JSON.stringify(types) }, update: { value: JSON.stringify(types) } });
     await logAudit({ entity: "floorplan_setting", entityId: 0, entityRef: "ลำดับจุดตรวจ", action: "update", byEmail: email, summary: `ตั้งลำดับจุดตรวจสุขภาพ: ${types.map((t) => PROP_BY_TYPE[t]?.label ?? t).join(" → ") || "(ว่าง)"}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ตัววาดผังแบบใหม่ — บันทึกผังทั้งชั้นครั้งเดียว (ห้อง ช่องเปิด ผนังกั้น ขอบอาคาร) + รูปแปลนพื้นหลัง
+//  ตรรกะและชนิดข้อมูลอยู่ที่ src/lib/floorplan/editor.pure.ts
+// ═══════════════════════════════════════════════════════════════════
+
+const ROOM_KINDS = ["room", "stair", "lift", "open", "void", "label"];
+const ROOM_ACCENTS = ["server", "it", "cctv", "control", "meeting", "net"];
+const CUT_CORNERS = ["nw", "ne", "sw", "se"];
+const OPENING_SIDES = ["n", "e", "s", "w"];
+const fin = (...v: unknown[]) => v.every((n) => typeof n === "number" && Number.isFinite(n));
+
+/**
+ * บันทึกผังของชั้นทั้งชุดตามที่ตัววาดส่งมา: ห้องที่ id ติดลบ = สร้างใหม่ · ห้องเดิมที่ไม่อยู่ในชุด = ลบ (ต้องมีสิทธิ์ลบ)
+ * ช่องเปิดและผนังกั้นเขียนทับทั้งชั้น · อุปกรณ์ที่ผูกห้องที่ถูกลบจะไม่มีห้องระบุ (FK SetNull)
+ */
+export async function saveFloorLayout(floorPlanId: number, layout: LayoutRows): Promise<ActionResult> {
+  try {
+    const op = await requireCap("network:update");
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true, rooms: { select: { id: true } } } });
+    if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
+    if (!layout || !Array.isArray(layout.rooms) || !Array.isArray(layout.partitions) || layout.rooms.length > 300 || layout.partitions.length > 300) return { success: false, error: "ข้อมูลผังไม่ถูกต้อง" };
+
+    const have = new Set(floor.rooms.map((r) => r.id)), seen = new Set<number>();
+    for (const r of layout.rooms) {
+      if (!fin(r.id, r.x, r.y, r.w, r.h) || r.w <= 0 || r.h <= 0) return { success: false, error: "ตำแหน่งหรือขนาดห้องไม่ถูกต้อง" };
+      if (r.id > 0 && !have.has(r.id)) return { success: false, error: "มีห้องที่ไม่ได้อยู่ในชั้นนี้ — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
+      if (seen.has(r.id)) return { success: false, error: "ข้อมูลห้องซ้ำกัน" };
+      seen.add(r.id);
+      if ((r.label ?? "").trim().length > 60) return { success: false, error: `ชื่อห้อง "${(r.label ?? "").trim().slice(0, 20)}…" ยาวเกิน 60 ตัวอักษร` };
+      if (r.kind && !ROOM_KINDS.includes(r.kind)) return { success: false, error: "ชนิดห้องไม่ถูกต้อง" };
+      if (r.accent && !ROOM_ACCENTS.includes(r.accent)) return { success: false, error: "สีห้องไม่ถูกต้อง" };
+      if (r.usage && !USAGE_VALUES.includes(r.usage)) return { success: false, error: "ประเภทการใช้งานไม่ถูกต้อง" };
+      if (r.cutCorner && (!CUT_CORNERS.includes(r.cutCorner) || !fin(r.cutW, r.cutH))) return { success: false, error: "ค่าตัดมุมห้องไม่ถูกต้อง" };
+      if (!Array.isArray(r.openings) || r.openings.length > 20) return { success: false, error: "ห้องหนึ่งมีประตูและหน้าต่างได้ไม่เกิน 20 จุด" };
+      for (const o of r.openings) if (!OPENING_SIDES.includes(o.side) || !OPENING_BY_TYPE[o.type] || !fin(o.pos, o.width)) return { success: false, error: "ข้อมูลประตู/หน้าต่างไม่ถูกต้อง" };
+    }
+    if (layout.partitions.some((p) => !fin(p.x1, p.y1, p.x2, p.y2))) return { success: false, error: "ข้อมูลผนังกั้นไม่ถูกต้อง" };
+    const outline = Array.isArray(layout.outline) && layout.outline.length >= 3 && layout.outline.length <= 60 && layout.outline.every((p) => Array.isArray(p) && fin(p[0], p[1]))
+      ? layout.outline.map(([x, y]) => [clamp01(x), clamp01(y)]) : null;
+    const removed = [...have].filter((id) => !seen.has(id));
+    if (removed.length) await requireCap("network:delete");
+
+    const roomData = (r: LayoutRows["rooms"][number]) => ({
+      x: clamp01(r.x), y: clamp01(r.y), w: clamp01(r.w), h: clamp01(r.h),
+      label: r.label?.trim() || null, kind: r.kind || null, accent: r.accent || null, assignable: r.assignable !== false, usage: r.usage || null,
+      cutCorner: r.cutCorner || null, cutW: r.cutCorner ? Math.max(0.1, Math.min(0.9, r.cutW!)) : null, cutH: r.cutCorner ? Math.max(0.1, Math.min(0.9, r.cutH!)) : null,
+    });
+    let created = 0, openings = 0;
+    await prisma.$transaction(async (tx) => {
+      if (removed.length) await tx.floorRoom.deleteMany({ where: { id: { in: removed }, floorPlanId } });
+      await tx.floorOpening.deleteMany({ where: { floorPlanId } });
+      await tx.floorPartition.deleteMany({ where: { floorPlanId } });
+      const rows: { floorPlanId: number; roomId: number; side: string; pos: number; type: string; width: number }[] = [];
+      for (const [i, r] of layout.rooms.entries()) {
+        const data = { ...roomData(r), sortOrder: i + 1 };
+        let id = r.id;
+        if (r.id > 0) await tx.floorRoom.update({ where: { id: r.id }, data });
+        else { id = (await tx.floorRoom.create({ data: { ...data, floorPlanId }, select: { id: true } })).id; created++; }
+        for (const o of r.openings) rows.push({ floorPlanId, roomId: id, side: o.side, pos: clamp01(o.pos), type: o.type, width: Math.max(OPENING_MIN_W, Math.min(OPENING_MAX_W, o.width)) });
+      }
+      openings = rows.length;
+      if (rows.length) await tx.floorOpening.createMany({ data: rows });
+      if (layout.partitions.length) await tx.floorPartition.createMany({ data: layout.partitions.map((p) => ({ floorPlanId, x1: clamp01(p.x1), y1: clamp01(p.y1), x2: clamp01(p.x2), y2: clamp01(p.y2) })) });
+      await tx.floorPlan.update({ where: { id: floorPlanId }, data: { outline: outline === null ? Prisma.DbNull : (outline as unknown as Prisma.InputJsonValue), bgOpacity: fin(layout.bgOpacity) ? Math.max(0.1, Math.min(1, layout.bgOpacity)) : undefined } });
+    }, { timeout: 60_000, maxWait: 15_000 });
+
+    await logAudit({
+      entity: "floorplan", entityId: floorPlanId, entityRef: floor.name, action: "update", byEmail: op.email,
+      summary: `บันทึกผัง ${floor.name}: ${layout.rooms.length} ห้อง${created ? ` (ใหม่ ${created})` : ""}${removed.length ? ` · ลบ ${removed.length} ห้อง` : ""} · ประตู/หน้าต่าง ${openings} · ผนังกั้น ${layout.partitions.length}${outline ? " · ตั้งขอบอาคาร" : ""}`,
+    });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** อัปโหลดรูปแปลนพื้นหลังของชั้น (ชั้นละ 1 รูป — รูปเดิมถูกลบออกจากที่เก็บ) ใช้ลอกลายในตัววาดผังเท่านั้น */
+export async function uploadFloorBackground(floorPlanId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const op = await requireCap("network:update");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { success: false, error: "ไม่พบไฟล์" };
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return { success: false, error: "รองรับเฉพาะรูปภาพ PNG, JPG หรือ WebP" };
+    if (file.size > 8 * 1024 * 1024) return { success: false, error: "ไฟล์ต้องไม่เกิน 8MB" };
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true, bgImageUrl: true } });
+    if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
+    const { buffer, contentType } = await compressImage(file);
+    const path = `floorplans/${floorPlanId}/bg-${Date.now()}.${contentType === "image/webp" ? "webp" : contentType === "image/png" ? "png" : "jpg"}`;
+    const admin = createAdminClient();
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType, upsert: false });
+    if (error) throw new Error(error.message);
+    await prisma.floorPlan.update({ where: { id: floorPlanId }, data: { bgImageUrl: path } });
+    if (floor.bgImageUrl) await admin.storage.from(MEDIA_BUCKET).remove([floor.bgImageUrl]).catch(() => {});
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, entityRef: floor.name, action: "update", byEmail: op.email, summary: `อัปโหลดรูปแปลนพื้นหลังของ ${floor.name}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เอารูปแปลนพื้นหลังของชั้นออก */
+export async function removeFloorBackground(floorPlanId: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("network:update");
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true, bgImageUrl: true } });
+    if (!floor?.bgImageUrl) return { success: false, error: "ชั้นนี้ไม่มีรูปแปลนพื้นหลัง" };
+    await prisma.floorPlan.update({ where: { id: floorPlanId }, data: { bgImageUrl: null } });
+    await createAdminClient().storage.from(MEDIA_BUCKET).remove([floor.bgImageUrl]).catch(() => {});
+    await logAudit({ entity: "floorplan", entityId: floorPlanId, entityRef: floor.name, action: "update", byEmail: op.email, summary: `เอารูปแปลนพื้นหลังของ ${floor.name} ออก` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

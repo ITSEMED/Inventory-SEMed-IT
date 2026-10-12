@@ -10,6 +10,8 @@ import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { CHECK_SEQUENCE_DEFAULT, CHECK_STATION_TYPES, PROP_CATALOG } from "@/lib/floorplan/props.pure";
 import { daysUntil, formatDate } from "@/lib/utils";
+import { getSignedUrls } from "@/lib/media";
+import type { EdOpening, EdWall, LayoutRoomRow, Side } from "@/lib/floorplan/editor.pure";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -41,14 +43,8 @@ export type PlacementDTO = {
   asset: PlaceAsset;
 };
 
-export type RoomRow = {
-  id: number;
-  x: number; y: number; w: number; h: number; // normalized 0..1
-  label: string | null;
-  kind: string | null;
-  accent: string | null;
-  assignable: boolean;
-};
+/** ห้องตามที่เก็บในฐานข้อมูล (สัดส่วน 0..1) พร้อมประเภทการใช้งาน มุมที่ตัด และประตู/หน้าต่าง — ชนิดเดียวกับที่ตัววาดผังบันทึกกลับ */
+export type RoomRow = LayoutRoomRow;
 
 /** โต๊ะทำงานบนแผ่นชั้น — employee มีค่าเฉพาะเมื่อผู้ดูอยู่แผนกไอที (desk-access.ts) คนอื่นรู้แค่ occupied */
 export type DeskDTO = {
@@ -77,6 +73,10 @@ export type FloorDTO = {
   imageH: number;
   rooms: Room[];       // เมตร (สำหรับ renderer เดิม)
   roomsRaw: RoomRow[]; // normalized (สำหรับ editor)
+  partitions: EdWall[]; // ผนังกั้น (สัดส่วน 0..1)
+  outline: [number, number][] | null; // เส้นรอบอาคารของชั้น (สัดส่วน 0..1) — null = สี่เหลี่ยมเต็มแผ่น
+  bgUrl: string | null; // รูปแปลนพื้นหลังของตัววาดผัง (ลิงก์มีอายุ 1 ชม.)
+  bgOpacity: number;
   placements: PlacementDTO[];
   desks: DeskDTO[];
   props: PropDTO[];
@@ -148,7 +148,8 @@ async function getData(seePeople: boolean) {
           orderBy: { floorNo: "asc" },
           include: {
             placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
-            rooms: { orderBy: { sortOrder: "asc" } },
+            rooms: { orderBy: { sortOrder: "asc" }, include: { openings: { orderBy: { id: "asc" } } } },
+            partitions: { orderBy: { id: "asc" } },
             props: { orderBy: { id: "asc" } },
             desks: {
               orderBy: { id: "asc" },
@@ -178,6 +179,7 @@ async function getData(seePeople: boolean) {
   const pcOf = (ids: number[]): "on" | "off" | null => { const known = ids.filter((id) => agentOnline.has(id)); return known.length === 0 ? null : known.some((id) => agentOnline.get(id)) ? "on" : "off"; };
   const countByRoom = new Map(roomAssetCounts.map((g) => [g.floorRoomId!, g._count._all]));
 
+  const bgUrls = await getSignedUrls(sites.flatMap((x) => x.floorPlans.flatMap((f) => f.bgImageUrl ?? [])));
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));
   const catIds = catRows.map((c) => c.id);
   // นับ badge ต่ออาคารจาก "อุปกรณ์ที่ปักหมุดบนผังจริง" (DevicePlacement→FloorPlan.siteId) ไม่ใช่ Asset.siteId
@@ -201,7 +203,11 @@ async function getData(seePeople: boolean) {
     const bW = site.buildingW ?? BUILDING.w;
     const bH = site.buildingH ?? BUILDING.h;
     const floors: FloorDTO[] = site.floorPlans.map((f) => {
-      const roomsRaw: RoomRow[] = f.rooms.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent, assignable: r.assignable }));
+      const roomsRaw: RoomRow[] = f.rooms.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent, assignable: r.assignable,
+        usage: r.usage, cutCorner: r.cutCorner, cutW: r.cutW, cutH: r.cutH,
+        openings: r.openings.map((o): EdOpening => ({ side: o.side as Side, pos: o.pos, type: o.type, width: o.width })),
+      }));
+      const outline = Array.isArray(f.outline) && f.outline.length >= 3 ? (f.outline as [number, number][]) : null;
       let rooms: Room[];
       if (roomsRaw.length > 0) {
         // ห้องที่วาดเอง (normalized) → เมตร ตามระบบพิกัดของ renderer เดิม (BUILDING 26×15)
@@ -219,6 +225,8 @@ async function getData(seePeople: boolean) {
       }
       return {
         id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms, roomsRaw,
+        partitions: f.partitions.map((p) => ({ x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 })), outline,
+        bgUrl: f.bgImageUrl ? bgUrls[f.bgImageUrl] ?? null : null, bgOpacity: f.bgOpacity,
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
         props: f.props.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, rotation: p.rotation, scale: p.scale, assetId: p.assetId })),
         desks: f.desks.map((d) => ({
