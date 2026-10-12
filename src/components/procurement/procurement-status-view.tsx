@@ -56,8 +56,9 @@ export function ProcurementStatusView({ req, trackToken }: { req: ProcReq; track
         sub={`ผู้ขอ: ${req.reporterName}${req.department ? ` · ${req.department.name}` : ""}`}
         requestNo={req.requestNo}
         trackToken={trackToken}
+        finished={issued}
       />
-      {!negative && <TrackMeter steps={steps} />}
+      {!negative && <TrackMeter steps={steps} finished={issued} />}
 
       {awaiting && (
         <TrackNote tone="warn">อุปกรณ์บางรายการยังไม่มีในคลัง IT กำลังดำเนินการจัดหา เมื่อของเข้าคลังแล้ว IT จะจ่ายให้ต่อทันที</TrackNote>
@@ -85,7 +86,7 @@ export function ProcurementStatusView({ req, trackToken }: { req: ProcReq; track
       <TrackFolds>
         {!negative && (
           <TrackFold id="track-steps" title="ขั้นของคำขอทั้งหมด" openOnWide>
-            <TrackTimeline steps={steps} />
+            <TrackTimeline steps={steps} finished={issued} />
           </TrackFold>
         )}
         <TrackFold id="track-detail" title="รายละเอียดคำขอ">

@@ -63,8 +63,10 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
             sub={cancelled ? null : req.committedDueDate ? `กำหนดส่ง: ${formatDate(req.committedDueDate)}` : `วันที่ขอ (เบื้องต้น): ${formatDate(req.requestedDueDate)} — รอฝ่ายกราฟิกยืนยันวันส่งจริง`}
             requestNo={req.requestNo}
             trackToken={req.trackToken}
+            topic={req.title}
+            finished={req.status === "delivered"}
           />
-          {!cancelled && <TrackMeter steps={steps} />}
+          {!cancelled && <TrackMeter steps={steps} finished={req.status === "delivered"} />}
           {cancelled && <TrackNote tone="crit"><b>ยกเลิกแล้ว</b> งานนี้ไม่ได้ดำเนินการต่อ</TrackNote>}
 
           {req.status === "delivered" && req.trackToken && (
@@ -78,7 +80,7 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
           <TrackFolds>
             {!cancelled && (
               <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" openOnWide>
-                <TrackTimeline steps={steps} />
+                <TrackTimeline steps={steps} finished={req.status === "delivered"} />
               </TrackFold>
             )}
             <TrackFold id="track-detail" title="งานที่แจ้งไว้" openOnWide>

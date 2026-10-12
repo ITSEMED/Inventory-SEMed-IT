@@ -75,8 +75,9 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
             sub={`เจอปัญหาเดียวกัน ${idea._count.supporters} คน`}
             requestNo={idea.ideaNo}
             trackToken={normalized}
+            finished={idea.status === "promoted"}
           />
-          {onPositivePath && <TrackMeter steps={steps} />}
+          {onPositivePath && <TrackMeter steps={steps} finished={idea.status === "promoted"} />}
 
           {idea.status === "parked" && (
             <TrackNote>ยังไม่ถูกปฏิเสธ รอโอกาส/งบประมาณที่เหมาะสม ไม่มีกำหนดเวลาที่แน่นอน</TrackNote>
@@ -97,7 +98,7 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
           <TrackFolds>
             {onPositivePath && (
               <TrackFold id="track-steps" title="ขั้นของไอเดียทั้งหมด" openOnWide>
-                <TrackTimeline steps={steps} />
+                <TrackTimeline steps={steps} finished={idea.status === "promoted"} />
               </TrackFold>
             )}
             <TrackFold id="track-detail" title="รายละเอียดที่เสนอ">

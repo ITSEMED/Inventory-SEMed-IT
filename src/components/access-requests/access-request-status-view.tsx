@@ -57,6 +57,8 @@ export function AccessRequestStatusView({ req }: { req: AccessReqView }) {
     note: s.state === "rejected" ? "ไม่อนุมัติ" : undefined,
   }));
   const waiting = stepStates.find((s) => s.state === "active");
+  // จบแบบสำเร็จ = IT ดำเนินการเสร็จแล้ว (แถบและสายอนุมัติเป็นสีสำเร็จ)
+  const finished = req.status === "completed";
   const heading = req.status === "pending" && waiting ? `รออนุมัติ: ${waiting.label}` : STATUS_TH[req.status];
 
   function handleAck() {
@@ -78,8 +80,9 @@ export function AccessRequestStatusView({ req }: { req: AccessReqView }) {
         sub={`ผู้ขอ: ${req.firstName} ${req.lastName}${req.departmentName ? ` · ${req.departmentName}` : ""}`}
         requestNo={req.requestNo}
         trackToken={req.trackToken}
+        finished={finished}
       />
-      {steps.length > 0 && <TrackMeter steps={steps} />}
+      {steps.length > 0 && <TrackMeter steps={steps} finished={finished} />}
 
       {req.outcomeApproved === false && (
         <TrackNote tone="crit"><b>ไม่อนุมัติ</b>{req.outcomeReason ? ` เหตุผล: ${req.outcomeReason}` : ""}</TrackNote>
@@ -100,7 +103,7 @@ export function AccessRequestStatusView({ req }: { req: AccessReqView }) {
       <TrackFolds>
         {steps.length > 0 && (
           <TrackFold id="track-steps" title="สายอนุมัติทั้งหมด" openOnWide>
-            <TrackTimeline steps={steps} />
+            <TrackTimeline steps={steps} finished={finished} />
           </TrackFold>
         )}
         <TrackFold id="track-detail" title="เรื่องที่ขอ" openOnWide>

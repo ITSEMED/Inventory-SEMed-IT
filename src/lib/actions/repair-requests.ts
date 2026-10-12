@@ -126,6 +126,8 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     // เปิดเคสใหม่) ต้องล้างธงเสมอ ไม่งั้นรอบถัดไปจะขึ้นว่ายืนยันแล้วทั้งที่ยังไม่มีใครยืนยัน
     // (กติกาเดียวกับ closedAt ตอน reopen — ดู docs/adr/0011)
     const reporterConfirmedAt = status === "testing" ? undefined : null;
+    // เวลาเข้าขั้น "รอทดสอบ/ยืนยัน" (แสดงในหน้าติดตามของผู้แจ้ง) — ตั้งเมื่อเข้าขั้นจากสถานะอื่นเท่านั้น
+    const testingAt = status === "testing" && before?.status !== "testing" ? new Date() : undefined;
     // เปิดเคสที่เคย "ไม่รับ" กลับมาทำ → ล้างเหตุผลที่ไม่รับทิ้ง ไม่งั้นปิดรอบถัดไปจะยังถูกมองว่าเป็นใบที่ไม่รับ (ดู lib/request-declined.ts)
     const clearDeclineNote = status !== "closed" && isDeclinedRequest({ status: before?.status ?? "", resolutionNote: before?.resolutionNote });
     await prisma.repairRequest.update({
@@ -135,6 +137,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
         ...(closedAt !== undefined ? { closedAt } : {}),
         ...(respondedAt !== undefined ? { respondedAt } : {}),
         ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+        ...(testingAt !== undefined ? { testingAt } : {}),
         ...(clearDeclineNote ? { resolutionNote: null } : {}),
       },
     });
@@ -526,6 +529,8 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
           ...(closedAt !== undefined ? { closedAt } : {}),
           ...(respondedAt !== undefined ? { respondedAt } : {}),
           ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+          // เวลาเข้าขั้น "รอทดสอบ/ยืนยัน" — กติกาเดียวกับ updateRequestStatus เดี่ยว
+          ...(status === "testing" && r.status !== "testing" ? { testingAt: new Date() } : {}),
           ...(status !== "closed" && isDeclinedRequest(r) ? { resolutionNote: null } : {}),
         },
       });

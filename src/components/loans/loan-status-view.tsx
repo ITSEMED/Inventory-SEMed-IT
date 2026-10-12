@@ -52,6 +52,7 @@ export function LoanStatusView({ loans, trackToken }: { loans: LoanStatusData[];
         heading={single ? STATUS_TH[first.status] : `คำขอยืม ${loans.length} เครื่อง`}
         sub={`ผู้ยืม: ${first.borrowerFullName}${first.departmentName ? ` · ${first.departmentName}` : ""}`}
         trackToken={trackToken}
+        finished={single && first.status === "returned"}
       />
 
       {loans.map((loan, i) => {
@@ -66,7 +67,7 @@ export function LoanStatusView({ loans, trackToken }: { loans: LoanStatusData[];
               <TrackNote tone="crit"><b>{STATUS_TH.cancelled}</b></TrackNote>
             ) : (
               <>
-                <TrackMeter steps={loanSteps(loan.status)} refresh={i === 0} />
+                <TrackMeter steps={loanSteps(loan.status)} refresh={i === 0} finished={loan.status === "returned"} />
                 {!single && <p className="nxtk-help">{STATUS_TH[loan.status]}</p>}
               </>
             )}

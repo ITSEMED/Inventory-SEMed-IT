@@ -41,7 +41,7 @@ export default async function TrackPage({
           where: { trackToken: normalized },
           select: {
             requestNo: true, trackToken: true, status: true,
-            createdAt: true, updatedAt: true, respondedAt: true, closedAt: true,
+            createdAt: true, updatedAt: true, respondedAt: true, closedAt: true, testingAt: true,
             description: true, location: true, problemTypes: true,
             reporterName: true, reporterSurname: true, reporterPhone: true,
             rating: true, ratingComment: true,
@@ -87,6 +87,7 @@ export default async function TrackPage({
       updatedAt: request.updatedAt,
       respondedAt: request.respondedAt,
       closedAt: request.closedAt,
+      testingAt: request.testingAt,
       description: request.description,
       location: request.location,
       problemTypes: request.problemTypes,

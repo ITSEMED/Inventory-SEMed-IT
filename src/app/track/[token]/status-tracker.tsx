@@ -21,6 +21,7 @@ type RequestWithRelations = {
   /** เวลาที่เจ้าหน้าที่ตอบรับจริง / เวลาที่ปิดงานจริง — ใช้เป็นเวลาของขั้นในไทม์ไลน์ */
   respondedAt: Date | null;
   closedAt: Date | null;
+  testingAt: Date | null;
   description: string;
   location: string;
   problemTypes: string[];
@@ -167,7 +168,8 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
     },
     {
       key: "working", title: "กำลังแก้ไข", reached: working,
-      timestamp: null,
+      // ออกจาก "ใหม่" = เข้าขั้นกำลังแก้ไขทันที (ไม่มีสถานะคั่นกลาง) จึงเป็นเวลาเดียวกับที่รับเรื่อง
+      timestamp: working ? request.respondedAt : null,
       // แสดงเฉพาะตอนยังไม่ถึงขั้นสุดท้าย — พอเข้าขั้น "รอคุณยืนยัน" แล้วให้ subtitle ของขั้นนั้นพูดแทน
       subtitle: working && !awaiting && request.committedDueDate
         ? `คาดว่าจะแก้เสร็จ: ${formatDate(request.committedDueDate)}`
@@ -175,7 +177,8 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
     },
     {
       key: "awaiting", title: "รอคุณยืนยัน", reached: awaiting,
-      timestamp: null,
+      // ใบที่เข้าขั้นนี้ก่อนมีคอลัมน์ testingAt (2569-10-12) ไม่มีเวลา
+      timestamp: awaiting ? request.testingAt : null,
       subtitle: request.status === "testing"
         ? (request.reporterConfirmedAt ? "คุณยืนยันแล้ว — รอเจ้าหน้าที่ปิดงาน" : "แก้เสร็จแล้ว รบกวนช่วยตรวจสอบ")
         : undefined,
