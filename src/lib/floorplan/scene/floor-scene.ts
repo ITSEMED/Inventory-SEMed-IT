@@ -136,6 +136,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // ไม่อ่าน log ของ shader หลังคอมไพล์ — การอ่านบังคับให้รอคอมไพล์เสร็จทีละตัว (วัดได้ ~70 ms ต่อการสร้างฉากหนึ่งครั้ง)
+  renderer.debug.checkShaderErrors = false;
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
@@ -179,14 +181,21 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const gapOpen = () => (view.stacked ? GAP_STACK : GAP_OPEN);
   const floorOf = (b: number, f: number) => floors.find((x) => x.b === b && x.f === f);
 
-  function disposeScene() {
-    scene.traverse((o) => {
+  function disposeTree(root: THREE.Object3D) {
+    root.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
       for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
     });
   }
+  /**
+   * ฉากเก่าที่รอทิ้ง — ทิ้งหลังวาดฉากใหม่ไปแล้วหนึ่งเฟรม (frame) ไม่ทิ้งทันทีตอน build
+   * ถ้าทิ้งวัสดุเก่าก่อน three จะปล่อยโปรแกรม shader ทั้งหมด แล้วฉากใหม่ต้องคอมไพล์ใหม่ทุกตัว (วัดได้ ~75 ms จาก ~150 ms ของการสร้างฉากใหม่หนึ่งครั้ง)
+   */
+  let stale: THREE.Object3D[] = [];
+  /** สภาพแวดล้อมของแคมปัสและผิวนอกอาคารไม่ขึ้นกับห้อง หมุด โต๊ะ ของวาง — เก็บไว้ใช้ซ้ำข้ามการสร้างฉากใหม่ตราบที่ envKey เท่าเดิม */
+  let envKey = "";
 
   function syncSel() {
     if (!selMesh) return;
@@ -209,8 +218,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
-    disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; wifiDiscs = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
+    const nextEnvKey = JSON.stringify([dark, buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.core, x.floors.length])]), keepEnv = nextEnvKey === envKey && envParts.length > 0;
+    envKey = nextEnvKey;
+    if (keepEnv) for (const part of envParts) scene.remove(part.group); else envParts = [];
+    stale.push(scene); gen += 1;
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; wifiDiscs = []; selInfo = new Map(); ghost = null; ghostKey = "";
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
@@ -246,7 +258,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       }
     };
     envOrigin = core ? new THREE.Vector3(core.pos[0], 0, core.pos[1]) : new THREE.Vector3();
-    if (hasEnv) {
+    if (keepEnv) for (const part of envParts) scene.add(part.group);
+    else if (hasEnv) {
       const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false });
       for (const b of buildings) {
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
@@ -505,7 +518,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     zoom = 1; home.x = goal.x; home.z = goal.z;
   }
 
-  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number; h: number }>();
+  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number; h: number; /** ค่าที่เขียนลง style ครั้งล่าสุด — ไม่เขียนซ้ำเมื่อกล้องนิ่ง */ tf?: string; vis?: string }>();
   function placeOverlay() {
     const w = viewEl.clientWidth, h = viewEl.clientHeight, taken: [number, number, number, number][] = [];
     // สองรอบ: ปุ่มและป้ายหลัก (ไม่มี data-fit) วางก่อนและจองพื้นที่ แล้วป้าย data-fit จึงหลบ
@@ -522,7 +535,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       let ok: boolean;
       if (a.world) { v3.copy(a.world); ok = under.a > 0.5; }
       else if (a.fl) { v3.set(a.x, a.y, a.z).applyMatrix4(a.fl.g.matrixWorld); ok = a.fl.a > 0.5; }
-      else { el.style.visibility = "hidden"; continue; }
+      else { if (a.vis !== "hidden") { el.style.visibility = "hidden"; a.vis = "hidden"; } continue; }
       v3.project(cam); ok = ok && v3.z < 1;
       const px = ((v3.x + 1) / 2) * w, py = ((1 - v3.y) / 2) * h;
       if (ok && el.dataset.fit !== undefined) {
@@ -536,8 +549,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const [ax, ay] = (el.dataset.an ?? "-50%, -50%").split(",").map((v) => parseFloat(v) / 100), left = px + a.w * ax, topY = py + a.h * ay;
         taken.push([left, topY, left + a.w, topY + a.h]);
       }
-      el.style.visibility = ok ? "" : "hidden";
-      if (ok) el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(${el.dataset.an ?? "-50%, -50%"})`;
+      const vis = ok ? "" : "hidden";
+      if (a.vis !== vis) { el.style.visibility = vis; a.vis = vis; }
+      if (ok) { const tf = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(${el.dataset.an ?? "-50%, -50%"})`; if (a.tf !== tf) { el.style.transform = tf; a.tf = tf; } }
     }
   }
 
@@ -604,6 +618,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
     cam.lookAt(cur.x, cur.y, cur.z);
     renderer.render(scene, cam); placeOverlay();
+    if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
   function loop(t: number) { if (dead) return; raf = requestAnimationFrame(loop); if (viewEl.clientWidth) frame(t); }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
@@ -715,7 +730,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       dead = true; cancelAnimationFrame(raf); ro.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext);
-      disposeScene(); renderer.dispose();
+      for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); renderer.dispose();
     },
   };
 }
