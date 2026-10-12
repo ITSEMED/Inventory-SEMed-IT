@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { B111, campusPositions, campusSkin, outline111, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "./floor-view.pure";
+import { B111, campusPositions, campusSkin, outline111, to111Merged, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "./floor-view.pure";
 
 const BUILDINGS = [
   { code: "111", floors: [{ floorNo: 1 }, { floorNo: 2 }] },
@@ -50,18 +50,22 @@ test("ประเภทการใช้งานที่ตั้งเอ�
 });
 
 test("อาคาร 111 รวมส่วนต่อเติม: แผ่นชั้นเดียวครอบสองก้อน ตัวเดิมอยู่ที่เดิมบนพื้นแคมปัส", () => {
-  assert.deepEqual(B111.size, [47, 24]);
-  assert.deepEqual(campusPositions(["111"], [B111.size])[0], [37.6, -30.5]);
+  assert.deepEqual(B111.size, [47, 21.25]);
+  assert.deepEqual(campusPositions(["111"], [B111.size])[0], [38.875, -30.5]);
   assert.equal(campusSkin("111", B111.size), "111");
   // ข้อมูลอาคารยังเป็นขนาดเดิม (ยังไม่รวมส่วนต่อเติม) = ตำแหน่งและผิวนอกแบบเดิม
   assert.deepEqual(campusPositions(["111"], [[30, 15.5]])[0], [36, -22]);
   assert.deepEqual(campusPositions(["111"])[0], [36, -22]);
   assert.equal(campusSkin("111", [30, 15.5]), "111s");
-  // ปลายใต้ของแผ่น (สัดส่วน x = 0) ยังอยู่ที่ z = -7 และตัวเดิมกว้าง 15.5 ม. กลางอยู่ที่ x = 36 เหมือนก่อนรวม
-  assert.ok(Math.abs(B111.pos[1] + B111.size[0] / 2 + 7) < 1e-9);
-  const west = B111.pos[0] - B111.size[1] / 2, x0 = west + B111.y0 * B111.size[1], x1 = west + B111.y1 * B111.size[1];
-  assert.ok(Math.abs(x0 - 28.25) < 1e-9 && Math.abs(x1 - 43.75) < 1e-9, `ตัวเดิมได้ ${x0}..${x1}`);
-  assert.ok(Math.abs(B111.split * B111.size[0] - 30) < 1e-9);
+  // แผ่นหมุน -90°: สัดส่วน x → ใต้ (z เพิ่ม) · สัดส่วน y → ตะวันตก (x ลด) — จุดบนผังเดิมต้องตกที่เดิมบนพื้นแคมปัสหลังรวม
+  const world = (pos: [number, number], size: readonly [number, number], x: number, y: number) => [pos[0] - (y - 0.5) * size[1], pos[1] + (x - 0.5) * size[0]];
+  for (const [x, y] of [[0, 0], [1, 1], [0.31, 0.58], [0.95, 0.1]]) {
+    const before = world([36, -22], [30, 15.5], x, y), after = world(B111.pos, B111.size, ...to111Merged(x, y));
+    assert.ok(Math.abs(before[0] - after[0]) < 1e-9 && Math.abs(before[1] - after[1]) < 1e-9, `(${x}, ${y}) ย้ายจาก ${before} ไป ${after}`);
+  }
+  // ปลายด้านห้องโถง (x = 0 ของผังเดิม) ติดส่วนต่อเติม ซึ่งอยู่ทางเหนือ
+  assert.equal(to111Merged(0, 0)[0], B111.split);
+  assert.ok(world(B111.pos, B111.size, 0, 0.5)[1] < world(B111.pos, B111.size, 1, 0.5)[1]);
   const o = outline111();
   assert.equal(o.length, 8);
   assert.ok(o.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1));

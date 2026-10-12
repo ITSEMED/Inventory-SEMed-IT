@@ -47,25 +47,29 @@ export function registryFloor(location: string | null | undefined, buildings: { 
  */
 /**
  * อาคาร 111 = ตัวอาคารเดิม + ส่วนต่อเติมด้านเหนือ (อาคารเดียวกัน ชั้นบนเดินถึงกัน — ผู้ใช้ตัดสิน 2569-10-12) แผ่นชั้นเดียวครอบทั้งสองส่วน ยาวตามแนวเหนือ-ใต้
- * หน่วยเมตร: main = ตัวเดิม (ยาว × กว้าง กลางอยู่ที่ x = 36) · annex = ส่วนต่อเติม (ลึกเหนือ-ใต้ × กว้างตะวันออก-ตะวันตก กลางอยู่ที่ x = 37.6 จากพิกัด 13.981580, 100.640044)
- * ขนาดส่วนต่อเติมกะจากภาพดาวเทียม · Site.buildingW/H ของอาคาร 111 ต้องเท่ากับ B111.size · ผิวนอกใน scene/campus-env.ts ใช้สัดส่วนชุดนี้
+ * ส่วนต่อเติมติดปลายด้าน "ห้องโถง" ของผังชั้น 1 (ผู้ใช้ยืนยัน 2569-10-12) = ปลายที่สัดส่วน x ของแผ่นเป็น 0 → ปลายนั้นคือทิศเหนือ อาคารจึงหมุน -90° (แกน x ของแผ่น = เหนือ → ใต้ · แกน y = ตะวันออก → ตะวันตก)
+ * หน่วยเมตรบนพื้นแคมปัส: w/e = ขอบตะวันตก/ตะวันออก · ตัวเดิมยาว 30 กว้าง 15.5 ปลายใต้อยู่ที่ z = -7 · ส่วนต่อเติมลึก 17 (เหนือ-ใต้) ผนังหน้าถอยจากแนวหน้าของตัวเดิม ด้านหน้า (ตะวันตก) มีหลังคาคลุมจุดรับส่งยื่นถึงขอบซอย (ตามรูปถ่ายที่ผู้ใช้ส่ง)
+ * ขนาดส่วนต่อเติมกะจากภาพดาวเทียมและรูปถ่าย ผู้ใช้ยังไม่ยืนยันตัวเลข · Site.buildingW/H ของอาคาร 111 ต้องเท่ากับ B111.size · ผิวนอกใน scene/campus-env.ts ใช้ค่าชุดนี้
  */
-const MAIN_111 = { len: 30, wide: 15.5, x: 36, south: -7 }, ANNEX_111 = { len: 17, wide: 24, x: 37.6 };
+const MAIN_111 = { len: 30, w: 28.25, e: 43.75, south: -7 }, ANNEX_111 = { len: 17, w: 30, e: 49.5 };
 export const B111 = (() => {
-  const size: [number, number] = [MAIN_111.len + ANNEX_111.len, ANNEX_111.wide], west = ANNEX_111.x - ANNEX_111.wide / 2;
+  const west = Math.min(MAIN_111.w, ANNEX_111.w), east = Math.max(MAIN_111.e, ANNEX_111.e), size: [number, number] = [MAIN_111.len + ANNEX_111.len, east - west];
+  const fy = (x: number) => (east - x) / size[1];
   return {
-    size, pos: [ANNEX_111.x, MAIN_111.south - size[0] / 2] as [number, number],
-    /** สัดส่วน 0..1 ของแผ่นชั้น: ตัวเดิมยาวถึง split (แกน x ของแผ่น = ใต้ → เหนือ) และกว้างจาก y0 ถึง y1 (แกน y ของแผ่น = ตะวันตก → ตะวันออก) · ส่วนต่อเติมเต็มความกว้าง */
-    split: MAIN_111.len / size[0], y0: (MAIN_111.x - MAIN_111.wide / 2 - west) / size[1], y1: (MAIN_111.x + MAIN_111.wide / 2 - west) / size[1],
+    size, pos: [(west + east) / 2, MAIN_111.south - size[0] / 2] as [number, number], west, east, main: MAIN_111, annex: ANNEX_111,
+    /** สัดส่วน 0..1 ของแผ่นชั้น: ส่วนต่อเติมอยู่ที่ x 0..split กว้างจาก a0 ถึง a1 · ตัวเดิมอยู่ที่ x split..1 กว้างจาก y0 ถึง y1 */
+    split: ANNEX_111.len / size[0], a0: fy(ANNEX_111.e), a1: fy(ANNEX_111.w), y0: fy(MAIN_111.e), y1: fy(MAIN_111.w),
   };
 })();
-/** เส้นรอบอาคาร 111 (สัดส่วน 0..1) — ตัวเดิมกับส่วนต่อเติมเป็นสองก้อนติดกัน */
-export const outline111 = (): [number, number][] => { const { split: s, y0, y1 } = B111; return [[0, y0], [s, y0], [s, 0], [1, 0], [1, 1], [s, 1], [s, y1], [0, y1]]; };
+/** เส้นรอบอาคาร 111 (สัดส่วน 0..1) — ส่วนต่อเติมกับตัวเดิมเป็นสองก้อนติดกัน */
+export const outline111 = (): [number, number][] => { const { split: s, a0, a1, y0, y1 } = B111; return [[0, a0], [s, a0], [s, y0], [1, y0], [1, y1], [s, y1], [s, a1], [0, a1]]; };
+/** พิกัดเดิมของตัวอาคาร (สัดส่วน 0..1 ตอนแผ่นชั้นยังเป็น 30 × 15.5) → พิกัดบนแผ่นชั้นที่รวมส่วนต่อเติม ตำแหน่งจริงไม่ขยับ — ใช้ตอนแปลงข้อมูลครั้งเดียว */
+export const to111Merged = (x: number, y: number): [number, number] => [B111.split + x * (1 - B111.split), B111.y0 + y * (B111.y1 - B111.y0)];
 /** ข้อมูลอาคาร 111 ในฐานข้อมูลรวมส่วนต่อเติมแล้วหรือยัง (ขนาดอาคารตรงกับ B111.size) — ยังไม่รวม = ฉากใช้ตำแหน่งและผิวนอกแบบเดิมของตัวอาคารเดิม */
 export const is111Merged = (size?: readonly [number, number] | null) => !!size && size[0] === B111.size[0] && size[1] === B111.size[1];
-const CAMPUS_POS: Record<string, [number, number]> = { "111": [MAIN_111.x, MAIN_111.south - MAIN_111.len / 2], "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
-/** มุมหมุนของแผ่นชั้น (เรเดียน): อาคาร 111 ตัวจริงยาวตามแนวเหนือ-ใต้ */
-const CAMPUS_ROT: Record<string, number> = { "111": Math.PI / 2 };
+const CAMPUS_POS: Record<string, [number, number]> = { "111": [(MAIN_111.w + MAIN_111.e) / 2, MAIN_111.south - MAIN_111.len / 2], "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
+/** มุมหมุนของแผ่นชั้น (เรเดียน): อาคาร 111 ตัวจริงยาวตามแนวเหนือ-ใต้ ปลายด้านห้องโถง (x = 0 ของผัง) หันไปทางเหนือ */
+const CAMPUS_ROT: Record<string, number> = { "111": -Math.PI / 2 };
 /** อาคารที่ไม่มีในตาราง เรียงเป็นแถวด้านใต้ของแคมปัส ห่างกันพอไม่ให้แผ่นชั้นซ้อนกัน · sizes = ขนาดอาคารตามลำดับเดียวกับ codes (ใช้ดูว่าอาคาร 111 รวมส่วนต่อเติมแล้วหรือยัง) */
 export function campusPositions(codes: string[], sizes?: (readonly [number, number] | null | undefined)[]): [number, number][] {
   let extra = 0;

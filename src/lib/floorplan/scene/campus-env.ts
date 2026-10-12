@@ -265,13 +265,21 @@ const windowsTex = (floors: number, cols: number, wall: string, glass: string, b
     for (let i = 0; i < cols; i++) { c.fillStyle = glass; c.fillRect(i * 64 + 12, f * 128 + 34, 40, 52); c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(i * 64 + 12, f * 128 + 34, 40, 3); c.fillRect(i * 64 + 31, f * 128 + 34, 2, 52); }
   }
 });
-/** ผนังด้านหน้าของอาคาร 115: แผ่นสีน้ำตาลทองกับลายโค้งรูปใบไม้สีครีม */
-const leafTex = () => canvasTexture(512, 512, (c) => {
-  const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#c39a62"); g.addColorStop(1, "#a37a48"); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
-  c.fillStyle = "rgba(255,255,255,.06)"; for (let x = 0; x < 512; x += 32) c.fillRect(x, 0, 1, 512);
-  c.fillStyle = "#f1e3c2"; c.beginPath(); c.moveTo(40, 470); c.bezierCurveTo(60, 200, 260, 60, 480, 40); c.bezierCurveTo(430, 220, 330, 400, 40, 470); c.fill();
-  c.strokeStyle = "#c39a62"; c.lineWidth = 6; c.beginPath(); c.moveTo(60, 452); c.bezierCurveTo(180, 330, 330, 180, 462, 58); c.stroke();
-  c.fillStyle = "#2f8f86"; c.fillRect(300, 396, 172, 46); c.fillStyle = "#f1e3c2"; c.fillRect(314, 412, 144, 6); c.fillRect(314, 424, 96, 5);
+/** ผนังด้านหน้าของอาคาร 115 ตามรูปถ่ายจริง (2569-10-12): ระแนงสีน้ำตาลในกรอบทอง แผ่นทองทรงมนมีหางชี้ลง ใบไม้สีเขียวอ่อน ชื่อ "อาคาร ๒๐ ปี" มุมบนขวา และเลข ๑๑๕ สีทอง — สัดส่วนภาพเท่ากับแผ่นผนังจริง */
+const leafTex = () => canvasTexture(1040, 800, (c) => {
+  const g = c.createLinearGradient(0, 0, 0, 800); g.addColorStop(0, "#94714a"); g.addColorStop(1, "#7f5f3e"); c.fillStyle = g; c.fillRect(0, 0, 1040, 800);
+  c.fillStyle = "rgba(0,0,0,.14)"; for (let x = 0; x < 1040; x += 9) c.fillRect(x, 0, 3, 800);
+  c.strokeStyle = "#dcbd7e"; c.lineWidth = 44; c.strokeRect(0, 0, 1040, 800);
+  const gold = c.createLinearGradient(0, 240, 0, 650); gold.addColorStop(0, "#ecd08f"); gold.addColorStop(1, "#d8b56f"); c.fillStyle = gold;
+  c.beginPath(); c.moveTo(110, 300); c.bezierCurveTo(170, 330, 200, 262, 300, 256); c.lineTo(400, 256); c.bezierCurveTo(450, 256, 478, 290, 478, 340); c.lineTo(478, 650);
+  c.bezierCurveTo(470, 590, 430, 556, 370, 556); c.lineTo(190, 556); c.bezierCurveTo(130, 556, 96, 520, 96, 470); c.lineTo(96, 330); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(120,90,40,.25)"; c.lineWidth = 2; for (const y of [330, 404, 478]) { c.beginPath(); c.moveTo(100, y); c.lineTo(474, y); c.stroke(); } for (const x of [190, 284, 378]) { c.beginPath(); c.moveTo(x, 262); c.lineTo(x, 552); c.stroke(); }
+  const leaf = c.createLinearGradient(520, 560, 770, 230); leaf.addColorStop(0, "#8fd0ae"); leaf.addColorStop(1, "#c9eedb"); c.fillStyle = leaf;
+  c.beginPath(); c.moveTo(524, 566); c.bezierCurveTo(524, 400, 548, 336, 640, 326); c.bezierCurveTo(704, 320, 752, 290, 770, 228); c.bezierCurveTo(774, 350, 772, 446, 706, 482); c.bezierCurveTo(640, 512, 562, 506, 524, 566); c.fill();
+  c.textAlign = "right"; c.textBaseline = "alphabetic";
+  c.fillStyle = "#ffffff"; c.font = '600 66px "Noto Sans Thai", "Geist", system-ui, sans-serif'; c.fillText("อาคาร ๒๐ ปี", 984, 118);
+  c.fillStyle = "#33457f"; c.font = '500 28px "Noto Sans Thai", "Geist", system-ui, sans-serif'; c.fillText("ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย", 984, 166);
+  c.textAlign = "center"; c.fillStyle = "#e6c36a"; c.font = '600 54px "Noto Sans Thai", "Geist", system-ui, sans-serif'; c.fillText("๑๑๕", 440, 712);
 });
 /** ผนังอิฐโชว์แนวของอาคาร 111 กับป้ายลายก้นหอยสีทอง */
 /** ป้ายชื่อโรงพยาบาล */
@@ -319,24 +327,31 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     for (const x of [1.5, 3.3, 5.1, 6.9]) b.box(1.1, 0.8, 0.5, x, 1.1, -7.95, K.white);
     b.box(7, 2.9, 9.5, -17, 0, 1.5, K.wall); b.hip(8.4, 2.2, 10.9, -17, 2.9, 1.5, K.roofRed);
   } else if (code === "111") {
-    // 2 ชั้น ยาวตามแนวเหนือ-ใต้ สองก้อนติดกันบนแผ่นชั้นเดียว (สัดส่วนจาก B111 — แกน x ของแผ่น = ใต้ → เหนือ · แกน z = ตะวันตก → ตะวันออก)
+    // 2 ชั้น ยาวตามแนวเหนือ-ใต้ สองก้อนติดกันบนแผ่นชั้นเดียว (ค่าจาก B111) — ในบล็อกนี้ แกน x = ใต้ → เหนือ · แกน z = ตะวันตก → ตะวันออก (กลุ่มถูกหมุนกลับ 180° ท้ายฟังก์ชัน)
     // ตัวเดิม: ผนังขาว หลังคาเมทัลชีทเทา ผนังอิฐโชว์แนวสูงเลยหลังคาพร้อมป้ายสีทองด้านที่หันเข้าซอย และส่วนหลังคาแดงด้านใต้
-    // ส่วนต่อเติมด้านเหนือ: กว้างกว่าตัวเดิม หลังคาเมทัลชีทสีขาวแยกจากตัวเดิม (ตามภาพดาวเทียม)
+    // ส่วนต่อเติมด้านเหนือ (ตามรูปถ่าย 2569-10-12): ผนังขาว 2 ชั้นถอยจากแนวหน้าของตัวเดิม หลังคาแบนสีขาว ด้านหน้ามีหลังคาคลุมจุดรับส่งสูงเท่าหลังคาบนเสาขาวสองต้น ฝ้าใต้หลังคาสีไม้ พื้นลานรับส่ง และบันไดนอกอาคารด้านเหนือ
     // กลุ่มนี้ถูกยืดตามขนาดจริงของอาคาร (kx, kz) — ความยาวที่ต้องคงเป็นเมตรจริงให้หารด้วยค่านี้
-    const kx = B111.size[0] / 26, kz = B111.size[1] / 15, xs = -13 + 26 * B111.split, z0 = -7.5 + 15 * B111.y0, z1 = -7.5 + 15 * B111.y1, zm = (z0 + z1) / 2;
-    const wallTex = (cols: number) => tex(windowsTex(floors, cols, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf"), litTex(floors, cols));
-    const cols = (m: number) => Math.max(2, Math.round(m / 3)), mainLen = wallTex(cols((xs + 13) * kx)), mainEnd = wallTex(cols((z1 - z0) * kz)), anLen = wallTex(cols((13 - xs) * kx)), anEnd = wallTex(cols(15 * kz)), brick = tex(brickTex());
-    face(mainLen, xs + 13, (xs - 13) / 2, z0 - O, Math.PI); face(mainLen, xs + 13, (xs - 13) / 2, z1 + O, 0); face(mainEnd, z1 - z0, -13 - O, zm, -Math.PI / 2);
-    face(anLen, 13 - xs, (xs + 13) / 2, -7.5 - O, Math.PI); face(anLen, 13 - xs, (xs + 13) / 2, 7.5 + O, 0); face(anEnd, 15, 13 + O, 0, Math.PI / 2);
-    // ผนังด้านใต้ของส่วนต่อเติมที่ยื่นเลยตัวเดิมออกไปสองข้าง
-    const shoulder = tex(windowsTex(floors, 1, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf"));
-    face(shoulder, z0 + 7.5, xs - O, (z0 - 7.5) / 2, -Math.PI / 2); face(shoulder, 7.5 - z1, xs - O, (z1 + 7.5) / 2, -Math.PI / 2);
+    const kx = B111.size[0] / 26, kz = B111.size[1] / 15, fz = (m: number) => -7.5 + (15 * (m - B111.west)) / B111.size[1];
+    const xs = -13 + B111.main.len / kx, z0 = fz(B111.main.w), z1 = fz(B111.main.e), zm = (z0 + z1) / 2, a0 = fz(B111.annex.w), a1 = fz(B111.annex.e);
+    const wallTex = (m: number) => { const n = Math.max(1, Math.round(m / 3)); return tex(windowsTex(floors, n, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf"), litTex(floors, n)); };
+    const mainLen = wallTex(B111.main.len), anLen = wallTex(B111.annex.len), brick = tex(brickTex());
+    face(mainLen, xs + 13, (xs - 13) / 2, z0 - O, Math.PI); face(mainLen, xs + 13, (xs - 13) / 2, z1 + O, 0); face(wallTex((z1 - z0) * kz), z1 - z0, -13 - O, zm, -Math.PI / 2);
+    face(anLen, 13 - xs, (xs + 13) / 2, a0 - O, Math.PI); face(anLen, 13 - xs, (xs + 13) / 2, a1 + O, 0); face(wallTex((a1 - a0) * kz), a1 - a0, 13 + O, (a0 + a1) / 2, Math.PI / 2);
+    // ผนังที่รอยต่อ: ส่วนที่ก้อนหนึ่งยื่นเลยอีกก้อน (หันใต้ = ของส่วนต่อเติม · หันเหนือ = ของตัวเดิม)
+    for (const [p, q, south] of [[a0, Math.min(z0, a1), true], [Math.max(z1, a0), a1, true], [z0, Math.min(a0, z1), false], [Math.max(a1, z0), z1, false]] as const) if (q - p > 0.05) face(wallTex((q - p) * kz), q - p, xs + (south ? -O : O), (p + q) / 2, south ? -Math.PI / 2 : Math.PI / 2);
     const fw = new THREE.Mesh(new THREE.BoxGeometry(8 / kx, H + 2.6, 0.6 / kz), brick); fw.position.set(-13 + 7.5 / kx, (H + 2.6) / 2, z0 - 0.45 / kz); fw.castShadow = true; part.group.add(fw);
     const mw = xs + 13, md = z1 - z0, mx = (xs - 13) / 2;
     b.box(mw + 0.4, 0.22, md + 0.5, mx, H, zm, K.roofGrey); b.box(mw + 0.4, 0.5, md * 0.46, mx, H + 0.22, zm, K.roofGrey); b.box(mw + 0.4, 0.3, md * 0.14, mx, H + 0.72, zm, K.roofGrey);
     for (const m of [16, 18, 20, 22]) b.box(1.2 / kx, 0.8, 0.5 / kz, -13 + m / kx, 1.1, z0 - 0.45 / kz, K.white);
-    b.box(13.4 - xs, 0.3, 15.5, (xs + 13) / 2 + 0.1, H + 0.05, 0, K.white); b.box(13.4 - xs, 0.45, 0.3 / kz, (xs + 13) / 2 + 0.1, H + 0.35, -7.6, K.white); b.box(13.4 - xs, 0.45, 0.3 / kz, (xs + 13) / 2 + 0.1, H + 0.35, 7.6, K.white);
     b.box(8 / kx, 2.9, 9.8 / kz, -13 - 4.6 / kx, 0, zm + 1.5 / kz, K.wall); b.hip(9.6 / kx, 2.2, 11.2 / kz, -13 - 4.6 / kx, 2.9, zm + 1.5 / kz, K.roofRed);
+    const ax = (xs + 13) / 2, aw = 13 - xs, ad = a1 - a0, az = (a0 + a1) / 2;
+    b.box(aw + 0.3, 0.3, ad + 0.4, ax, H + 0.05, az, K.white); b.box(aw + 0.3, 0.35, 0.3 / kz, ax, H + 0.35, a0, K.white); b.box(aw + 0.3, 0.35, 0.3 / kz, ax, H + 0.35, a1, K.white);
+    // หลังคาคลุมจุดรับส่งด้านหน้า (ยื่นไปทางซอย 8.5 ม. กว้าง 12.5 ม.) · เสาสองต้นที่ขอบนอก · ฝ้าสีไม้ · พื้นลานรับส่ง
+    const cd = 8.5 / kz, cw = 12.5 / kx, cx = ax + 0.6 / kx, cz = a0 - cd / 2;
+    b.box(cw, 0.42, cd, cx, H - 0.1, cz, K.white); b.box(cw - 1.6 / kx, 0.06, cd - 1.4 / kz, cx, H - 0.17, cz, K.wood);
+    for (const sx of [-1, 1]) b.box(0.45 / kx, H - 0.1, 0.45 / kz, cx + sx * (cw / 2 - 0.5 / kx), 0, a0 - cd + 0.5 / kz, K.white);
+    b.box(cw + 1 / kx, 0.06, cd + 0.4 / kz, cx, -0.22, cz, K.walk, 0, true);
+    for (let i = 0; i < 6; i++) b.box(1.2 / kx, 0.14, 0.9 / kz, 13 + 0.7 / kx, i * 0.42, a0 + (0.6 + i * 0.9) / kz, K.pole);
   } else {
     // บ้าน 2 ชั้น ผนังขาว หลังคาปั้นหยากระเบื้องน้ำตาลแดงสองหลังติดกัน รั้วปูนขาวรอบบ้าน ประตูไม้ด้านซอยรังสิต-นครนายก 40
     const wall = tex(windowsTex(floors, 8, dark ? "#69707c" : "#f4f2ee", dark ? "#1a2330" : "#5b4a3c", dark ? "#525966" : "#dedad2"), litTex(floors, 8));
@@ -346,6 +361,8 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     b.box(0.22, 1.5, 8.6, -15.6, -0.25, -6.2, K.white); b.box(0.22, 1.5, 8.6, -15.6, -0.25, 6.2, K.white); b.box(0.3, 1.8, 3.8, -15.6, -0.25, 0, K.wood);
   }
   b.build(part);
+  // อาคาร 111 หมุน -90° ตามทิศของผังชั้น (ปลายด้านห้องโถงหันเหนือ) แต่ผิวนอกเขียนไว้ในแกน x = ใต้ → เหนือ จึงหมุนกลับ 180° ในกลุ่มครอบ
+  if (code === "111" || code === "111s") { const wrap = new THREE.Group(); part.group.rotation.y = Math.PI; wrap.add(part.group); part.group = wrap; }
   return part;
 }
 
