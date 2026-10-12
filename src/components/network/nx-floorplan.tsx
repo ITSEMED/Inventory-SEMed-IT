@@ -41,6 +41,15 @@ type Pin = PlacementDTO & { b: number; f: number };
 type Desk = DeskDTO & { b: number; f: number };
 type Prop = PropDTO & { b: number; f: number };
 type PropPatch = { x?: number; y?: number; scale?: number; rotation?: number };
+/** การแก้ที่ค้างของของชนิดหนึ่ง: up = ค่าที่เปลี่ยนของชิ้นที่บันทึกแล้ว · add = ชิ้นใหม่ (id ติดลบ) · del = ชิ้นที่จะลบ */
+type Stage<T> = { up: Map<number, Partial<T>>; add: Map<number, { floorId: number; item: T }>; del: Set<number> };
+const mkStage = <T,>(): Stage<T> => ({ up: new Map(), add: new Map(), del: new Set() });
+const stageSize = (st: Stage<unknown>) => st.up.size + st.add.size + st.del.size;
+/** รายการจาก server + การแก้ที่ค้าง (floorId 0 = ของรอบแคมปัส) */
+const stageMerge = <T extends { id: number }>(st: Stage<T>, list: T[], floorId: number): T[] => (stageSize(st as Stage<unknown>) === 0 ? list : [
+  ...list.filter((x) => !st.del.has(x.id)).map((x) => (st.up.has(x.id) ? { ...x, ...st.up.get(x.id) } : x)),
+  ...[...st.add.values()].filter((a) => a.floorId === floorId).map((a) => a.item),
+]);
 type PropArm = { type: string; rotation: number; scale: number; /** id ของชิ้นที่กำลังย้าย (ไม่มี = วางชิ้นใหม่ วางซ้ำได้) */ move?: number };
 /** กำลังวางประตู/หน้าต่าง: move = ย้ายบานเดิม (ลำดับห้องของชั้น + ลำดับช่องของห้อง) · ไม่มี = วางบานใหม่ วางซ้ำได้ */
 type OpenArm = { type: string; width: number; move?: { ri: number; i: number } };
@@ -89,25 +98,26 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
   /**
-   * การปรับละเอียดที่ยังไม่ได้บันทึก (เลื่อนทีละช่อง หมุน ปรับขนาด ของของวาง โต๊ะ ประตู/หน้าต่าง และของรอบแคมปัส) — ผู้ใช้สั่ง 2569-10-13: ห้ามบันทึกเองทุกครั้งที่ขยับ ให้เก็บไว้จนกดปุ่ม "บันทึก"
-   * from = ค่าก่อนแก้ · to = ค่าล่าสุดที่จะส่ง · การวางชิ้นใหม่ ย้ายด้วยการกดบนผัง ลบ ตั้งชื่อ และผูกทะเบียน ยังบันทึกทันทีเหมือนเดิม (เป็นการกระทำครั้งเดียวจบ)
+   * การแก้ที่ยังไม่ได้บันทึก — ผู้ใช้สั่ง 2569-10-13: ห้ามบันทึกเองทุกครั้งที่ขยับหรือวาง ให้เก็บไว้จนกดปุ่ม "บันทึก" ทีเดียว
+   * ครอบคลุม หมุด โต๊ะ ของวางในชั้น ประตู/หน้าต่าง และของรอบแคมปัส ทั้ง วางใหม่ (add) แก้ชิ้นที่บันทึกแล้ว (up) และเอาออก (del)
+   * ที่ยังบันทึกทันที: ตั้งชื่อห้อง/เลขโต๊ะ ผูกทะเบียน ผูกพนักงาน ลำดับจุดตรวจ (ทำกับชิ้นที่บันทึกแล้วเท่านั้น)
    */
-  const pend = useRef({
-    cam: new Map<number, { from: CampusProp; to: CampusProp }>(),
-    prop: new Map<number, { from: PropPatch; to: PropPatch }>(),
-    desk: new Map<number, number>(),
-    open: new Map<number, EdOpening[]>(),
-  });
+  const pend = useRef({ cam: mkStage<CampusProp>(), prop: mkStage<PropDTO>(), desk: mkStage<DeskDTO>(), pin: mkStage<PlacementDTO>(), open: new Map<number, EdOpening[]>() });
   const [dirty, setDirty] = useState(0);
-  const touch = () => setDirty(pend.current.cam.size + pend.current.prop.size + pend.current.desk.size + pend.current.open.size);
-  /** ข้อมูลจาก server (หลัง router.refresh) ทับด้วยการแก้ที่ยังค้างอยู่ — ไม่งั้นบันทึกอย่างอื่นแล้วของที่ขยับไว้เด้งกลับ */
+  const [saving, setSaving] = useState(false);
+  const touch = () => { const p = pend.current; setDirty(stageSize(p.cam) + stageSize(p.prop) + stageSize(p.desk) + stageSize(p.pin) + p.open.size); };
+  /** แก้ชิ้นหนึ่ง: ชิ้นใหม่ที่ยังไม่บันทึก (id ติดลบ) แก้ที่ตัวมันเอง · ชิ้นที่บันทึกแล้วสะสมเฉพาะค่าที่เปลี่ยน */
+  function stageUp<T>(st: Stage<T>, id: number, patch: Partial<T>) { const a = st.add.get(id); if (a) a.item = { ...a.item, ...patch }; else st.up.set(id, { ...st.up.get(id), ...patch }); touch(); }
+  function stageAdd<T>(st: Stage<T>, id: number, floorId: number, item: T) { st.add.set(id, { floorId, item }); touch(); }
+  /** เอาออก: ชิ้นใหม่ที่ยังไม่บันทึกแค่ทิ้งไป · ชิ้นที่บันทึกแล้วรอลบตอนกดบันทึก */
+  function stageDel<T>(st: Stage<T>, id: number) { if (!st.add.delete(id)) { st.del.add(id); st.up.delete(id); } touch(); }
+  /** ข้อมูลจาก server (หลัง router.refresh) ทับด้วยการแก้ที่ยังค้างอยู่ — ไม่งั้นบันทึกอย่างอื่นแล้วของที่ขยับหรือวางไว้หายไป */
   const withPend = (bs: typeof propBuildings): typeof propBuildings => {
-    const { prop, desk, open } = pend.current;
-    if (!prop.size && !desk.size && !open.size) return bs;
+    const { prop, desk, pin, open } = pend.current;
+    if (!stageSize(prop) && !stageSize(desk) && !stageSize(pin) && !open.size) return bs;
     return bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => ({
       ...fl,
-      props: fl.props.map((p) => (prop.has(p.id) ? { ...p, ...prop.get(p.id)!.to } : p)),
-      desks: fl.desks.map((d) => (desk.has(d.id) ? { ...d, rotation: desk.get(d.id)! } : d)),
+      placements: stageMerge(pin, fl.placements, fl.id), props: stageMerge(prop, fl.props, fl.id), desks: stageMerge(desk, fl.desks, fl.id),
       rooms: fl.rooms.map((r) => (r.roomId !== undefined && open.has(r.roomId) ? { ...r, openings: open.get(r.roomId)! } : r)),
       roomsRaw: fl.roomsRaw.map((r) => (open.has(r.id) ? { ...r, openings: open.get(r.id)! } : r)),
     })) }));
@@ -144,7 +154,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [pan, setPan] = useState(false);
   /** ของวางระดับแคมปัส · camSel = ชิ้นที่เลือก · camArm = กำลังวางหรือย้าย */
   const [campus, setCampus] = useState(campusProps);
-  useEffect(() => setCampus(campusProps.map((p) => pend.current.cam.get(p.id)?.to ?? p)), [campusProps]);
+  useEffect(() => setCampus(stageMerge(pend.current.cam, campusProps, 0)), [campusProps]);
   const [camSel, setCamSel] = useState<number | null>(null);
   const [camArm, setCamArm] = useState<CampusArm | null>(null);
   /** ลำดับจุดตรวจสุขภาพที่ลูกค้าในฉากเดินไล่ (ชนิดของวาง) — แก้ที่แท็บของวาง › จุดตรวจสุขภาพ */
@@ -352,31 +362,20 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     const asset = pickable.find((a) => a.id === arm);
     if (!asset || !floor) return;
     const id = tempId.current--, floorId = floor.id;
-    patchFloor(floorId, (ps) => [...ps, { id, assetId: asset.id, x, y, label: null, asset }]);
+    const item: PlacementDTO = { id, assetId: asset.id, x, y, label: null, asset };
+    patchFloor(floorId, (ps) => [...ps, item]);
     setArm(null); setSel(id); setTab("on"); setPage(1);
-    startTransition(async () => {
-      const res = await addPlacement(floorId, asset.id, x, y);
-      if (res.success) { toast.success(`ปักหมุด ${assetName(asset)} แล้ว`); if (res.id) setSel((s) => (s === id ? res.id! : s)); router.refresh(); }
-      else { patchFloor(floorId, (ps) => ps.filter((p) => p.id !== id)); setSel(null); toast.error(res.error ?? "ปักหมุดไม่สำเร็จ"); }
-    });
+    stageAdd(pend.current.pin, id, floorId, item);
   }
   function move(pid: number, x: number, y: number) {
-    const floorId = floorIdOfPin(pid); if (floorId === null || pid < 0) return;
+    const floorId = floorIdOfPin(pid); if (floorId === null) return;
     patchFloor(floorId, (ps) => ps.map((p) => (p.id === pid ? { ...p, x, y } : p)));
-    startTransition(async () => {
-      const res = await movePlacement(pid, x, y);
-      if (res.success) toast.success("ย้ายหมุดแล้ว"); else toast.error(res.error ?? "ย้ายหมุดไม่สำเร็จ");
-      router.refresh();
-    });
+    stageUp(pend.current.pin, pid, { x, y });
   }
   function unpin(pid: number) {
     const floorId = floorIdOfPin(pid); if (floorId === null) return;
     patchFloor(floorId, (ps) => ps.filter((p) => p.id !== pid)); setSel(null);
-    startTransition(async () => {
-      const res = await removePlacement(pid);
-      if (res.success) toast.success("เอาหมุดออกแล้ว"); else toast.error(res.error ?? "เอาหมุดออกไม่สำเร็จ");
-      router.refresh();
-    });
+    stageDel(pend.current.pin, pid);
   }
   const patchDesks = (floorId: number, fn: (ds: DeskDTO[]) => DeskDTO[]) =>
     setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, desks: fn(fl.desks) } : fl)) })));
@@ -392,20 +391,21 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     const floorId = floor.id, mode = deskArm;
     setDeskArm(null); setTab("desk"); setSel(null); setPage(1);
     if (mode === "new") {
-      const id = tempId.current--;
-      patchDesks(floorId, (ds) => [...ds, { id, x, y, rotation: 0, code: null, occupied: false, pc: null, employee: null }]); setDesk(id);
-      runDesk(() => createDesk(floorId, x, y), "วางโต๊ะแล้ว", (newId) => { if (newId) setDesk((cur) => (cur === id ? newId : cur)); });
+      const id = tempId.current--, item: DeskDTO = { id, x, y, rotation: 0, code: null, occupied: false, pc: null, employee: null };
+      patchDesks(floorId, (ds) => [...ds, item]); setDesk(id);
+      stageAdd(pend.current.desk, id, floorId, item);
     } else {
       patchDesks(floorId, (ds) => ds.map((d) => (d.id === mode ? { ...d, x, y } : d))); setDesk(mode);
-      runDesk(() => updateDesk(mode, { x, y }), "ย้ายโต๊ะแล้ว");
+      stageUp(pend.current.desk, mode, { x, y });
     }
   }
   function rotateDesk(d: Desk) {
-    const floorId = floorIdOfDesk(d.id), rotation = (d.rotation + 90) % 360; if (floorId === null || d.id < 0) return;
+    const floorId = floorIdOfDesk(d.id), rotation = (d.rotation + 90) % 360; if (floorId === null) return;
     patchDesks(floorId, (ds) => ds.map((x) => (x.id === d.id ? { ...x, rotation } : x)));
-    pend.current.desk.set(d.id, rotation); touch();
+    stageUp(pend.current.desk, d.id, { rotation });
   }
   async function codeDesk(d: Desk) {
+    if (d.id < 0) { toast.message("กด “บันทึก” ก่อน จึงตั้งเลขโต๊ะได้"); return; }
     const code = await prompt({ title: "ตั้งเลขโต๊ะ", label: "เลขหรือชื่อโต๊ะ (เว้นว่าง = ใช้เลขที่ระบบตั้งให้)", defaultValue: d.code ?? "" });
     if (code == null || d.id < 0) return;
     const floorId = floorIdOfDesk(d.id); if (floorId === null) return;
@@ -414,9 +414,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   }
   async function removeDesk(d: Desk) {
     if (!(await confirm({ title: `เอาโต๊ะ ${deskName(d)} ออกจากผัง?`, description: "พนักงานและอุปกรณ์ไม่ถูกแก้ไข แค่ไม่มีโต๊ะบนผังอีก" }))) return;
-    const floorId = floorIdOfDesk(d.id); if (floorId === null || d.id < 0) return;
+    const floorId = floorIdOfDesk(d.id); if (floorId === null) return;
     patchDesks(floorId, (ds) => ds.filter((x) => x.id !== d.id)); setDesk(null);
-    runDesk(() => deleteDesk(d.id), "เอาโต๊ะออกแล้ว");
+    stageDel(pend.current.desk, d.id);
   }
   const patchProps = (floorId: number, fn: (ps: PropDTO[]) => PropDTO[]) =>
     setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, props: fn(fl.props) } : fl)) })));
@@ -429,13 +429,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const id = a.move;
       setPropArm(null); setProp(id);
       patchProps(floorId, (ps) => ps.map((p) => (p.id === id ? { ...p, x, y, rotation: a.rotation } : p)));
-      // ย้ายด้วยการกดบนผังบันทึกทันที — ขนาดที่ปรับค้างไว้ของชิ้นนี้ส่งไปพร้อมกัน แล้วเลิกนับเป็นรายการค้าง
-      const staged = pend.current.prop.get(id); pend.current.prop.delete(id); touch();
-      runDesk(() => updateProp(id, { x, y, rotation: a.rotation, ...(staged?.to.scale !== undefined ? { scale: staged.to.scale } : {}) }), "ย้ายแล้ว");
+      stageUp(pend.current.prop, id, { x, y, rotation: a.rotation });
     } else {
-      const id = tempId.current--;
-      patchProps(floorId, (ps) => [...ps, { id, type: a.type, x, y, rotation: a.rotation, scale: a.scale, assetId: null }]);
-      runDesk(() => createProp(floorId, { type: a.type, x, y, rotation: a.rotation, scale: a.scale }), `วาง${propLabel(a)}แล้ว`);
+      const id = tempId.current--, item: PropDTO = { id, type: a.type, x, y, rotation: a.rotation, scale: a.scale, assetId: null };
+      patchProps(floorId, (ps) => [...ps, item]);
+      stageAdd(pend.current.prop, id, floorId, item);
     }
   }
   // ── ประตูและหน้าต่าง (FloorOpening): วางบนผนังจากฉาก · ข้อมูลชุดเดียวกับตัววาดผัง 2 มิติ ──
@@ -451,14 +449,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id !== floorId ? fl : {
       ...fl, rooms: fl.rooms.map((r) => (r.roomId !== undefined && next.has(r.roomId) ? { ...r, openings: next.get(r.roomId)! } : r)), roomsRaw: fl.roomsRaw.map((r) => (next.has(r.id) ? { ...r, openings: next.get(r.id)! } : r)),
     })) })));
-    if (stage) { for (const x of items) pend.current.open.set(x.roomId, x.openings); touch(); return true; }
-    for (const x of items) pend.current.open.delete(x.roomId);
+    void summary; void ok; void stage;
+    for (const x of items) pend.current.open.set(x.roomId, x.openings);
     touch();
-    startTransition(async () => {
-      const res = await saveRoomOpenings(items, summary);
-      if (res.success) { if (ok) toast.success(ok); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
-      router.refresh();
-    });
     return true;
   }
   function placeOpening(ri: number, side: EdOpening["side"], pos: number) {
@@ -492,25 +485,19 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     setOpenSel(null); setProp(null); setPropArm(null); setSel(null); setDesk(null); setArm(null); setDeskArm(null); setRename(false); scrollTo(stageBox.current);
   }
   /** เก็บการปรับของวางไว้รอผู้ใช้กด "บันทึก" (ไม่ส่งเอง) */
-  function stageProp(p: Prop, data: PropPatch) {
-    const cur = pend.current.prop.get(p.id);
-    pend.current.prop.set(p.id, { from: cur?.from ?? { x: p.x, y: p.y, scale: p.scale, rotation: p.rotation }, to: { ...cur?.to, ...data } }); touch();
-  }
+  function stageProp(p: Prop, data: PropPatch) { stageUp(pend.current.prop, p.id, data); }
   function rotateProp(p: Prop) {
-    if (p.id < 0) return;
     const rotation = (p.rotation + 90) % 360;
     patchProps(floorIdOfProp(p), (ps) => ps.map((x) => (x.id === p.id ? { ...x, rotation } : x)));
     stageProp(p, { rotation });
   }
   /** เลื่อนทีละช่องของตารางวาง ตามทิศของผังเมื่อมองจากบน (dx ขวา · dy ลง) */
   function nudgeProp(p: Prop, dx: number, dy: number) {
-    if (p.id < 0) return;
     const x = Math.max(0, Math.min(1, p.x + (dx * PROP_SNAP) / PLATE_W)), y = Math.max(0, Math.min(1, p.y + (dy * PROP_SNAP) / PLATE_D));
     patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, x, y } : v)));
     stageProp(p, { x, y });
   }
   function resizeProp(p: Prop, value: number) {
-    if (p.id < 0) return;
     const scale = clampPropScale(value);
     patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, scale } : v)));
     stageProp(p, { scale });
@@ -518,13 +505,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   async function removeProp(p: Prop) {
     const linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
     if (!(await confirm({ title: `เอา${propLabel(p)}ออกจากผัง?`, description: linked ? `อุปกรณ์ ${linked.assetId} ที่ผูกไว้ไม่ถูกแก้ไข แค่ไม่มีตำแหน่งบนผังอีก` : "เอาออกเฉพาะรูปบนผัง" }))) return;
-    if (p.id < 0) return;
-    pend.current.prop.delete(p.id); touch();
     patchProps(floorIdOfProp(p), (ps) => ps.filter((v) => v.id !== p.id)); setProp(null);
-    runDesk(() => deleteProp(p.id), "เอาออกแล้ว");
+    stageDel(pend.current.prop, p.id);
   }
   function linkProp(p: Prop, assetId: number | null) {
-    if (p.id < 0) return;
+    if (p.id < 0) { toast.message("กด “บันทึก” ก่อน จึงผูกทะเบียนได้"); return; }
     setLinking(false); setLinkQ("");
     patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, assetId } : v)));
     runDesk(() => linkPropAsset(p.id, assetId), assetId === null ? "เลิกผูกทะเบียนแล้ว" : "ผูกทะเบียนแล้ว");
@@ -538,9 +523,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   // ── ของวางระดับแคมปัส: พิกัดเป็นเมตรบนพื้นแคมปัส (+x ตะวันออก +z ใต้) ค่าทุกตัวผ่าน normalizeCampusProp ก่อนแสดงและก่อนส่ง ──
   /** แก้ชิ้นที่วางไว้ (เลื่อน หมุน ปรับขนาด) — เก็บไว้รอผู้ใช้กด "บันทึก" ไม่ส่งเอง */
   function changeCampus(p: CampusProp, patch: Partial<Pick<CampusProp, "x" | "z" | "rotation" | "w" | "d">>) {
-    const next = p.id > 0 ? normalizeCampusProp({ ...p, ...patch }) : null; if (!next) return;
-    setCampus((list) => list.map((v) => (v.id === p.id ? next : v)));
-    pend.current.cam.set(p.id, { from: pend.current.cam.get(p.id)?.from ?? p, to: next }); touch();
+    const next = normalizeCampusProp({ ...p, ...patch }); if (!next) return;
+    setCampus((list) => list.map((v) => (v.id === p.id ? { ...next, id: p.id } : v)));
+    stageUp(pend.current.cam, p.id, { x: next.x, z: next.z, rotation: next.rotation, w: next.w, d: next.d });
   }
   function placeCampus(x: number, z: number) {
     if (!camArm) return;
@@ -549,51 +534,60 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const id = a.move, cur = campus.find((p) => p.id === id), next = cur ? normalizeCampusProp({ ...cur, x, z, rotation: a.rotation }) : null;
       setCamArm(null); setCamSel(id);
       if (!next) return;
-      setCampus((list) => list.map((v) => (v.id === id ? next : v)));
-      // ย้ายด้วยการกดบนผังบันทึกทันที พร้อมขนาดที่ปรับค้างไว้ของชิ้นนี้
-      pend.current.cam.delete(id); touch();
-      runDesk(() => updateCampusProp(id, { x: next.x, z: next.z, rotation: next.rotation, w: next.w, d: next.d }), "ย้ายแล้ว");
+      setCampus((list) => list.map((v) => (v.id === id ? { ...next, id } : v)));
+      stageUp(pend.current.cam, id, { x: next.x, z: next.z, rotation: next.rotation });
     } else {
       const fresh = normalizeCampusProp({ type: a.type, x, z, rotation: a.rotation, w: a.w, d: a.d }); if (!fresh) return;
-      const id = tempId.current--;
-      setCampus((list) => [...list, { ...fresh, id }]);
-      runDesk(() => createCampusProp(fresh), `วาง${campusLabel(a)}แล้ว`);
+      const id = tempId.current--, item: CampusProp = { ...fresh, id };
+      setCampus((list) => [...list, item]);
+      stageAdd(pend.current.cam, id, 0, item);
     }
   }
   async function removeCampus(p: CampusProp) {
     if (!(await confirm({ title: `เอา${campusLabel(p)}ออกจากผัง?`, description: "เอาออกเฉพาะรูปบนพื้นแคมปัส" }))) return;
-    if (p.id < 0) return;
-    pend.current.cam.delete(p.id); touch();
     setCampus((list) => list.filter((v) => v.id !== p.id)); setCamSel(null);
-    runDesk(() => deleteCampusProp(p.id), "เอาออกแล้ว");
+    stageDel(pend.current.cam, p.id);
   }
-  /** ส่งการแก้ที่ค้างทั้งหมดในครั้งเดียว (รายการละหนึ่งคำสั่ง จึงได้ audit log ชิ้นละแถว ไม่ใช่แถวต่อการกดหนึ่งครั้ง) */
+  const clearPend = () => { pend.current = { cam: mkStage(), prop: mkStage(), desk: mkStage(), pin: mkStage(), open: new Map() }; setDirty(0); };
+  /** ชิ้นใหม่ที่เลือกอยู่ (id ติดลบ) จะได้ id จริงหลังบันทึก หรือหายไปเมื่อยกเลิก → เลิกเลือก */
+  const dropTempSel = () => { setSel((v) => (v !== null && v < 0 ? null : v)); setDesk((v) => (v !== null && v < 0 ? null : v)); setProp((v) => (v !== null && v < 0 ? null : v)); setCamSel((v) => (v !== null && v < 0 ? null : v)); };
+  /** ส่งการแก้ที่ค้างทั้งหมดเมื่อผู้ใช้กด "บันทึก" — ทีละคำสั่งตามลำดับ (ลบ → แก้ → วางใหม่) ไม่ยิงพร้อมกัน เพราะ connection pool ของฐานข้อมูลมีจำกัด */
   function savePending() {
-    const { cam, prop, desk, open } = pend.current, n = cam.size + prop.size + desk.size + open.size;
-    if (!n) return;
-    const jobs: (() => Promise<{ success: boolean; error?: string }>)[] = [
-      ...[...cam].map(([id, v]) => () => updateCampusProp(id, { x: v.to.x, z: v.to.z, rotation: v.to.rotation, w: v.to.w, d: v.to.d })),
-      ...[...prop].map(([id, v]) => () => updateProp(id, v.to)),
-      ...[...desk].map(([id, rotation]) => () => updateDesk(id, { rotation })),
-      ...(open.size ? [() => saveRoomOpenings([...open].map(([roomId, openings]) => ({ roomId, openings })), "ปรับประตูและหน้าต่าง")] : []),
-    ];
-    pend.current = { cam: new Map(), prop: new Map(), desk: new Map(), open: new Map() }; setDirty(0);
+    const P = pend.current, n = dirty; if (!n || saving) return;
+    type Res = { success: boolean; error?: string; id?: number };
+    const jobs: (() => Promise<Res>)[] = [];
+    for (const id of P.pin.del) jobs.push(() => removePlacement(id));
+    for (const id of P.desk.del) jobs.push(() => deleteDesk(id));
+    for (const id of P.prop.del) jobs.push(() => deleteProp(id));
+    for (const id of P.cam.del) jobs.push(() => deleteCampusProp(id));
+    for (const [id, d] of P.pin.up) if (d.x !== undefined && d.y !== undefined) { const { x, y } = d; jobs.push(() => movePlacement(id, x, y)); }
+    for (const [id, d] of P.desk.up) jobs.push(() => updateDesk(id, { x: d.x, y: d.y, rotation: d.rotation }));
+    for (const [id, d] of P.prop.up) jobs.push(() => updateProp(id, { x: d.x, y: d.y, rotation: d.rotation, scale: d.scale }));
+    for (const [id, d] of P.cam.up) jobs.push(() => updateCampusProp(id, { x: d.x, z: d.z, rotation: d.rotation, w: d.w, d: d.d }));
+    for (const { floorId, item } of P.pin.add.values()) jobs.push(() => addPlacement(floorId, item.assetId, item.x, item.y));
+    for (const { floorId, item } of P.desk.add.values()) jobs.push(async () => { const r: Res = await createDesk(floorId, item.x, item.y); return r.success && r.id && item.rotation ? updateDesk(r.id, { rotation: item.rotation }) : r; });
+    for (const { floorId, item } of P.prop.add.values()) jobs.push(() => createProp(floorId, { type: item.type, x: item.x, y: item.y, rotation: item.rotation, scale: item.scale }));
+    for (const { item } of P.cam.add.values()) jobs.push(() => createCampusProp({ type: item.type, x: item.x, z: item.z, rotation: item.rotation, w: item.w, d: item.d }));
+    if (P.open.size) { const items = [...P.open].map(([roomId, openings]) => ({ roomId, openings })); jobs.push(() => saveRoomOpenings(items, "ปรับประตูและหน้าต่าง")); }
+    clearPend(); dropTempSel(); setSaving(true);
     startTransition(async () => {
-      const res = await Promise.all(jobs.map((j) => j())), bad = res.filter((r) => !r.success);
-      if (bad.length) toast.error(`บันทึกไม่สำเร็จ ${bad.length} จาก ${n} รายการ — ${bad[0].error ?? "ลองใหม่อีกครั้ง"}`); else toast.success(`บันทึก ${n} รายการแล้ว`);
+      const bad: string[] = [];
+      for (const job of jobs) { try { const r = await job(); if (!r.success) bad.push(r.error ?? "บันทึกไม่สำเร็จ"); } catch { bad.push("เชื่อมต่อไม่ได้"); } }
+      if (bad.length) toast.error(`บันทึกไม่สำเร็จ ${bad.length} จาก ${jobs.length} คำสั่ง — ${bad[0]}`); else toast.success(`บันทึก ${n} รายการแล้ว`);
+      setSaving(false);
       router.refresh();
     });
   }
   /** ทิ้งการแก้ที่ค้าง กลับไปใช้ค่าที่บันทึกไว้ล่าสุด */
   function cancelPending() {
-    pend.current = { cam: new Map(), prop: new Map(), desk: new Map(), open: new Map() }; setDirty(0);
+    clearPend(); dropTempSel();
     setBuildings(propBuildings); setCampus(campusProps); setOpenSel(null);
   }
   // ออกจากหน้าทั้งที่ยังมีการแก้ค้าง (ปิดแท็บ รีเฟรช หรือกดลิงก์/เมนูในแอป) → ถามก่อน · ปิดไว้ตอนอยู่ในตัววาดผัง เพราะตอนนั้นกล่องถามของหน้านี้ไม่ได้ถูกวาด ลิงก์จะกดไม่ติด
   const exitDialog = usePageExitGuard(dirty > 0 && !editing);
-  const pendBar = dirty > 0 && (
+  const pendBar = (dirty > 0 || saving) && (
     <div className="nxfp-note nxfp-pend" role="status">
-      <span>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</span>
+      <span>{saving ? "กำลังบันทึก…" : <>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</>}</span>
       <span className="nxfp-pend-act"><button className="nx-chip" onClick={cancelPending}>ยกเลิกการแก้</button><button className="nx-chip nxfp-save" onClick={savePending}>บันทึก</button></span>
     </div>
   );
@@ -964,7 +958,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           )}
 
           {selProp && !selPin && !selDesk && (() => {
-            const def = PROP_BY_TYPE[selProp.type], linked = selProp.assetId !== null ? linkById.get(selProp.assetId) : undefined, pct = Math.round(selProp.scale * 100), editable = canEdit && selProp.id > 0;
+            const def = PROP_BY_TYPE[selProp.type], linked = selProp.assetId !== null ? linkById.get(selProp.assetId) : undefined, pct = Math.round(selProp.scale * 100), editable = canEdit;
             const lq = linkQ.trim().toLowerCase();
             const options = def.asset && linking ? linkable.filter((a) => def.asset!.includes(a.categoryCode) && a.propId === null && !placedIds.has(a.id) && (!lq || [a.assetId, a.name, a.brand, a.itemType, a.serialNo, a.dept].some((v) => (v ?? "").toLowerCase().includes(lq)))) : [];
             return (
@@ -1065,7 +1059,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           })()}
 
           {selCam && !selPin && !selDesk && !selProp && (() => {
-            const def = CAMPUS_PROP_BY_TYPE[selCam.type], editable = canEdit && selCam.id > 0, bays = selCam.type === "parking" ? parkingBays(selCam.w, selCam.d) : null;
+            const def = CAMPUS_PROP_BY_TYPE[selCam.type], editable = canEdit, bays = selCam.type === "parking" ? parkingBays(selCam.w, selCam.d) : null;
             const where = `${Math.abs(selCam.x)} ม. ทาง${selCam.x >= 0 ? "ตะวันออก" : "ตะวันตก"} · ${Math.abs(selCam.z)} ม. ทาง${selCam.z <= 0 ? "เหนือ" : "ใต้"} ของอาคาร 115`;
             const sizer = (label: string, k: "w" | "d") => (
               <div className="nxfp-nudge" role="group" aria-label={label}>
