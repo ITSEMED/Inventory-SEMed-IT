@@ -375,6 +375,16 @@ const AX = { x0: 34, x1: 49.6, z0: -54, z1: -37.3, h: 7.6, roofY: 8.5, cx0: 26.9
   // ศาลพระภูมิที่มุมตะวันออกเฉียงใต้
   add('concrete', slabAt(15.2, 16.6, 0, 0.5, 6.4, 7.8)); add('grey', cyl(0.18, 0.22, 1.5, 10, 15.9, 0.5, 7.1)); add('grey', slabAt(15.35, 16.45, 2.0, 2.15, 6.55, 7.65));
   add('white', slabAt(15.55, 16.25, 2.15, 2.75, 6.75, 7.45)); add('grey', new THREE.ConeGeometry(0.75, 0.9, 4).rotateY(Math.PI / 4).translate(15.9, 3.2, 7.1));
+  // ป้อมยามขาวคาดทองทางเหนือของลานหน้า 115 + รั้วตะแกรง · รถสปอร์ตสีแดงของผู้บริหารจอดประจำ (ผู้ใช้แจ้ง 2569-10-12)
+  add('white', slabAt(12.4, 14.8, 0, 2.5, -19.3, -17.1)); add('gold', slabAt(12.36, 14.84, 2.15, 2.5, -19.34, -17.06)); add('roof', slabAt(12.1, 15.1, 2.5, 2.72, -19.6, -16.8));
+  for (const z of [-19.1, -18.2, -17.3]) add('gold', slabAt(14.8, 14.86, 0, 2.15, z - 0.09, z + 0.09)); win(14.83, 1.5, -17.75, YAW.E, 0.9, 0.8);
+  add('steel', slabAt(15.2, 15.26, 0.4, 2.0, -19.8, -16.6)); add('concrete', slabAt(15.1, 15.36, 0, 0.4, -19.8, -16.6));
+  { const car = (key, w, h, d, y0, z) => add(key, new THREE.BoxGeometry(w, h, d).translate(0, y0 + h / 2, z).rotateY(-1.25).translate(12.9, 0, -14.2));
+    car('red', 1.92, 0.4, 4.7, 0.26, 0); car('red', 1.84, 0.1, 2.0, 0.66, 1.3); car('red', 1.84, 0.12, 0.62, 0.66, -2.02); car('glass', 1.6, 0.34, 1.75, 0.66, -0.62); car('red', 1.5, 0.06, 1.5, 1.0, -0.7); car('dark', 1.96, 0.18, 4.9, 0.12, 0);
+    for (const x of [-0.9, 0.9]) for (const z of [-1.5, 1.5]) add('dark', new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14).rotateZ(Math.PI / 2).translate(x, 0.36, z).rotateY(-1.25).translate(12.9, 0, -14.2)); }
+  // ปลายใต้ของ 111 (ติดบ้านข้างเคียง): ขั้นบันไดกับทางเดินแคบเข้าประตูหลัง
+  for (let i = 0; i < 4; i++) add('concrete', slabAt(26.5 + i * 0.5, 27 + i * 0.5, 0, 0.16 * (i + 1), -6.95, -5.95));
+  add('concrete', slabAt(28.25, 33, 0, 0.64, -6.95, -5.95)); add('wood', slabAt(31.2, 32.1, 0.64, 2.7, -7.02, -6.96)); add('white', slabAt(31, 32.3, 2.8, 2.9, -7, -6.4));
   add('steel', cyl(0.06, 0.08, 7.5, 8, 17.0, 0, -12)); add('steel', beam([17.0, 7.4, -12], [18.8, 7.7, -12], 0.07)); add('lamp', box(0.6, 0.06, 0.25, 18.9, 7.66, -12));
 }
 const ground = new THREE.Mesh(new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2), std(0x869672, 1)); ground.receiveShadow = true; scene.add(ground);
@@ -459,7 +469,7 @@ controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistan
 const VIEWS = {
   b115: [new V3(46, 13, 26), new V3(4, 8.5, 0)], east: [new V3(56, 11, 0), new V3(13.6, 10.5, 0)], south: [new V3(4, 11, 52), new V3(2, 9, 7.5)],
   b115w: [new V3(-50, 14, 24), new V3(-6, 8, 1)], north: [new V3(4, 12, -50), new V3(2, 9, -7.5)],
-  b111: [new V3(6, 13, -34), new V3(32, 4.5, -20)], annex: [new V3(1, 7, -62), new V3(34, 4, -46)], junction: [new V3(20, 6.5, -54), new V3(31.5, 4, -38)], b123: [new V3(-54, 9, 36), new V3(-17, 3.2, 49)],
+  b111: [new V3(4, 11, -6), new V3(31, 4.5, -18)], annex: [new V3(1, 7, -62), new V3(34, 4, -46)], junction: [new V3(20, 6.5, -54), new V3(31.5, 4, -38)], b123: [new V3(-54, 9, 36), new V3(-17, 3.2, 49)],
   all: [new V3(95, 95, 120), new V3(8, 0, -2)], top: [new V3(8, 190, 0.02), new V3(8, 0, 0)],
 };
 const tween = { active: false, t: 0, fromP: new V3(), fromT: new V3(), toP: new V3(), toT: new V3() };
