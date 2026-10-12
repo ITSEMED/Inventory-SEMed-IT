@@ -3360,7 +3360,7 @@ model FloorRoom {
   /// ห้องนี้เอาไปผูกกับอุปกรณ์ได้ไหม (default true) — ปิดไว้สำหรับห้องที่ไม่ควรมีอุปกรณ์ IT อยู่ เช่น
   /// ห้องน้ำ/บันได จะได้ไม่โผล่ปนใน dropdown เลือกห้องตอนเพิ่ม/แก้ไขอุปกรณ์ (listRoomOptions กรองด้วยค่านี้)
   assignable  Boolean  @default(true)
-  /// ประเภทการใช้งานที่ผู้ใช้ตั้ง (office | server | meeting | clinic | toilet | stair | lift | storage | other)
+  /// ประเภทการใช้งานที่ผู้ใช้ตั้ง — ค่าที่ใช้ได้อยู่ที่ ROOM_USAGES ใน src/lib/floorplan/editor.pure.ts
   /// null = ยังไม่ตั้ง ให้ roomFloorKind/roomNoVisit เดาจากชื่อห้องเป็นทางสำรอง
   usage       String?  @db.VarChar(20)
   /// ตัดมุมห้อง (ห้องตัวแอล): มุมที่ตัด nw|ne|sw|se + ขนาดส่วนที่ตัด (สัดส่วน 0..1 ของความกว้าง/ลึกห้อง) — null = สี่เหลี่ยมเต็ม
