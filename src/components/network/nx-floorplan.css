@@ -211,7 +211,8 @@
 .nxfp-form .nx-note { margin: 0; }
 
 /* โต๊ะทำงาน (แบบ C) */
-.nxfp .nxfp-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxfp .nxfp-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nxfp .nxfp-tabs button { padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
 .nxfp .nxfp-g.nxfb-dk { --c: var(--nx-fill-b); }
 .nxfp-g.nxfb-dk svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nxfp-dh .nxfp-g.nxfb-dk svg { width: 21px; height: 21px; }
