@@ -163,3 +163,19 @@
 .nxs-tab:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -2px; }
 @media (max-width: 640px) { .nxs-tab { padding: 0 14px; } }
 @media (prefers-reduced-motion: reduce) { .nxs-tab { transition: none; } }
+
+/* ───────── เมนูโปรไฟล์ (เด้งจากชื่อผู้ใช้ท้ายแถบเมนู) — แบบที่อนุมัติ: docs/mockups/profile-nx-minimal.html ───────── */
+.nxs-pm { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 60; display: grid; gap: 4px; padding: 8px; border-radius: 20px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); animation: nxs-fly .18s cubic-bezier(.2,.8,.2,1); }
+.nxs-pm-id { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 10px 12px; border-bottom: 1px solid var(--nx-line); margin-bottom: 4px; }
+.nxs-pm-id .nxs-av { grid-row: span 2; }
+.nxs-pm-id:not(:has(small)) .nxs-av { grid-row: auto; }
+.nxs-pm form { display: contents; }
+.nxs-pm-id b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxs-pm-id small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxs-pm-role { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 7px; justify-self: start; margin-top: 6px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-soft); }
+.nxs-pm-role i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+.nxs-pm .nxs-pm-it { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 14px; font-size: 14.5px; color: var(--nx-soft); text-align: left; transition: background .15s, color .15s; }
+.nxs-pm-it svg { width: 18px; height: 18px; flex: none; }
+.nxs-pm .nxs-pm-it:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxs-pm .nxs-pm-it.out:hover { background: color-mix(in srgb, var(--nx-crit) 12%, transparent); color: var(--nx-crit); }
+.nxs-pm-it:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }

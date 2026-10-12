@@ -3,8 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { LogOut, UserCircle, ChevronsUpDown } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { initials, roleLabel, roleBadgeClass } from "@/lib/user-display";
+import { initials, roleLabel } from "@/lib/user-display";
 import { SignOutForm } from "@/components/layout/signout-form";
 
 /** เดิมนิยามซ้อนในตัว ProfileMenu ทุก hover เปิด/ปิดเมนู (useState open) ทำให้ React
@@ -54,39 +53,21 @@ export function ProfileMenu({ email, name, roleNames = [], isAdmin = false, jobT
     <div ref={rootRef} className="relative" onMouseEnter={openNow} onMouseLeave={closeSoon}>
       {/* ป๊อปอัพ (เปิดขึ้นบน) */}
       {open && (
-        <div className="surface-menu absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-2xl dark:shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_40px_-14px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-150">
-          {/* header */}
-          <div className="flex items-center gap-2.5 border-b border-border p-3">
-            <Avatar size={40} photoUrl={photoUrl} display={display} ini={ini} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{display}</p>
-              {jobTitle?.trim() && <p className="truncate text-xs text-primary/80">{jobTitle}</p>}
-              {email && <p className="truncate text-xs text-muted-foreground">{email}</p>}
-            </div>
+        <div className="nxs-pm">
+          <div className="nxs-pm-id">
+            <Avatar size={44} photoUrl={photoUrl} display={display} ini={ini} />
+            <b>{display}</b>
+            {email && <small>{email}</small>}
+            <span className="nxs-pm-role">{isAdmin && <i aria-hidden="true" />}{roleLabel(roleNames)}</span>
           </div>
-          <div className="px-3 py-2">
-            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-medium", roleBadgeClass(isAdmin, roleNames.length > 0))}>
-              {roleLabel(roleNames)}
-            </span>
-          </div>
-          {/* actions */}
-          <div className="space-y-0.5 border-t border-border p-1.5">
-            <Link
-              href="/profile"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.05] hover:text-foreground"
-            >
-              <UserCircle className="h-4 w-4" /> ดูโปรไฟล์
-            </Link>
-            <SignOutForm>
-              <button
-                type="submit"
-                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
-              >
-                <LogOut className="h-4 w-4" /> ออกจากระบบ
-              </button>
-            </SignOutForm>
-          </div>
+          <Link href="/profile" onClick={() => setOpen(false)} className="nxs-pm-it">
+            <UserCircle aria-hidden="true" /> โปรไฟล์ของฉัน
+          </Link>
+          <SignOutForm>
+            <button type="submit" className="nxs-pm-it out">
+              <LogOut aria-hidden="true" /> ออกจากระบบ
+            </button>
+          </SignOutForm>
         </div>
       )}
 

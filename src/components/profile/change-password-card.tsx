@@ -2,59 +2,77 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound, Check } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { KeyRound, Eye, EyeOff, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { changeOwnPassword } from "@/lib/actions/users";
 
+/** เปลี่ยนรหัสผ่านของตัวเอง (ธีม nx) — ปุ่มเปิดเสมอ กดแล้วบอกข้อผิดพลาดใต้ช่อง (DESIGN.md §7) */
 export function ChangePasswordCard() {
   const [pending, start] = useTransition();
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [show, setShow] = useState(false);
+  const [tried, setTried] = useState(false);
 
-  const tooShort = pw.length > 0 && pw.length < 8;
-  const mismatch = confirm.length > 0 && pw !== confirm;
-  const valid = pw.length >= 8 && pw === confirm;
+  const longEnough = pw.length >= 8;
+  const same = longEnough && pw === confirm;
+  const pwError = !longEnough && (pw.length > 0 || tried) ? "รหัสสั้นเกินไป ต้องมีอย่างน้อย 8 ตัว" : null;
+  const confirmError = pw !== confirm && (confirm.length > 0 || (tried && longEnough)) ? "รหัสผ่านสองช่องไม่ตรงกัน" : null;
 
-  function submit() {
-    if (!valid) return;
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    if (!same) return;
     start(async () => {
       const r = await changeOwnPassword({ password: pw });
-      if (r.ok) { toast.success("เปลี่ยนรหัสผ่านเรียบร้อย"); setPw(""); setConfirm(""); }
+      if (r.ok) { toast.success("เปลี่ยนรหัสผ่านเรียบร้อย"); setPw(""); setConfirm(""); setTried(false); }
       else toast.error(r.error ?? "เปลี่ยนรหัสไม่สำเร็จ");
     });
   }
 
+  const type = show ? "text" : "password";
+
   return (
-    <Card className="p-6">
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <KeyRound className="h-4 w-4 text-primary" />
+    <section className="nx-card nx-still" aria-label="รหัสผ่าน">
+      <form className="nxme-sec" onSubmit={submit} noValidate>
+        <div className="nxme-sh"><h2>เปลี่ยนรหัสผ่าน</h2></div>
+        <div className="nxme-pw">
+          <div className="nxme-f">
+            <label htmlFor="new-password">รหัสผ่านใหม่</label>
+            <div className="nxme-inw">
+              <input
+                id="new-password" type={type} autoComplete="new-password" value={pw}
+                onChange={(e) => setPw(e.target.value)}
+                aria-invalid={pwError ? true : undefined} aria-describedby={pwError ? "new-password-error" : undefined}
+              />
+              <button type="button" className="nxme-eye" aria-pressed={show} aria-label="แสดงรหัสผ่าน" onClick={() => setShow((v) => !v)}>
+                {show ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </button>
+            </div>
+            {pwError && <p className="nxme-err" id="new-password-error">{pwError}</p>}
+          </div>
+          <div className="nxme-f">
+            <label htmlFor="confirm-password">ยืนยันรหัสผ่าน</label>
+            <div className="nxme-inw">
+              <input
+                id="confirm-password" type={type} autoComplete="new-password" value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                aria-invalid={confirmError ? true : undefined} aria-describedby={confirmError ? "confirm-password-error" : undefined}
+              />
+            </div>
+            {confirmError && <p className="nxme-err" id="confirm-password-error">{confirmError}</p>}
+          </div>
         </div>
-        <div>
-          <h3 className="font-manrope text-sm font-semibold text-foreground">เปลี่ยนรหัสผ่าน</h3>
-          <p className="text-xs text-muted-foreground">ตั้งรหัสผ่านใหม่ของบัญชีตัวเอง (อย่างน้อย 8 ตัว)</p>
+        <div className="nxme-pwf">
+          <ul className="nxme-rule">
+            <li className={cn(longEnough && "ok")}>อย่างน้อย 8 ตัว</li>
+            <li className={cn(same && "ok")}>สองช่องตรงกัน</li>
+          </ul>
+          <button type="submit" className="nxr-btn pri" disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <KeyRound aria-hidden="true" />}บันทึกรหัสใหม่
+          </button>
         </div>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="grid content-start gap-1.5">
-          <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />
-          {tooShort && <p className="text-xs text-destructive">รหัสสั้นเกินไป</p>}
-        </div>
-        <div className="grid content-start gap-1.5">
-          <Label htmlFor="confirm-password">ยืนยันรหัสผ่าน</Label>
-          <Input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          {mismatch && <p className="text-xs text-destructive">รหัสผ่านไม่ตรงกัน</p>}
-        </div>
-      </div>
-      <div className="mt-4 flex justify-end">
-        <Button variant="primary" size="sm" className="gap-1.5" loading={pending} disabled={!valid} onClick={submit}>
-          {!pending && <Check className="h-3.5 w-3.5" />} บันทึกรหัสใหม่
-        </Button>
-      </div>
-    </Card>
+      </form>
+    </section>
   );
 }

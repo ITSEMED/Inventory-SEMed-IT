@@ -2,14 +2,13 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Bell, BellOff, BellRing, Loader2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Lock } from "lucide-react";
 import { getMyPopupSettings, savePopupCategories, resetPopupCategoriesToDefault, type PopupSettings } from "@/lib/actions/notify-popup";
 import { subscribePush, unsubscribePush, isEndpointSubscribed } from "@/lib/actions/push-subscriptions";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 import { saveMyBellScope } from "@/lib/actions/notify-scope";
 import { BELL_SCOPE_KEYS, BELL_SCOPE_META, type BellScopeKey } from "@/lib/notify-scope";
+import { NxSwitchRow } from "./nx-switch-row";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -22,6 +21,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 type PushStatus = "unsupported" | "checking" | "off" | "on" | "denied";
 
+/**
+ * การแจ้งเตือนของตัวเอง (ธีม nx) — แบบที่อนุมัติ: docs/mockups/profile-nx-minimal.html
+ * 3 ชั้น: กระดิ่ง/จุดแดงที่เมนู (กลุ่มงาน) · ป๊อปอัปกลางจอ · แจ้งเตือนนอกเว็บของเบราว์เซอร์นี้
+ * สวิตช์ทุกตัวบันทึกทันทีที่กด (ผู้ใช้เลือก 2569-10-12 — เดิมมีปุ่มบันทึกแยก 2 ปุ่ม)
+ */
 export function NotificationPreferencesCard() {
   const [settings, setSettings] = useState<PopupSettings | null>(null);
   const [checked, setChecked] = useState<Set<PopupCategoryKey>>(new Set());
@@ -29,17 +33,20 @@ export function NotificationPreferencesCard() {
   const [pushStatus, setPushStatus] = useState<PushStatus>("checking");
   const [pending, startTransition] = useTransition();
   const [pushBusy, setPushBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  function apply(s: PopupSettings) {
+    setSettings(s);
+    setChecked(new Set(s.effective));
+    setScope(new Set(s.bellScope));
+  }
 
   useEffect(() => {
-    getMyPopupSettings().then((s) => {
-      setSettings(s);
-      setChecked(new Set(s.effective));
-      setScope(new Set(s.bellScope));
-    });
+    getMyPopupSettings().then(apply);
   }, []);
 
   // เช็คสถานะ push ของเบราว์เซอร์นี้จริง ๆ (permission + subscription ที่มีอยู่) — แยกจากการตั้งค่า
-  // หมวดป๊อปอัปข้างบนโดยสิ้นเชิง (เปิดหมวดไว้แต่ยังไม่กด "เปิดแจ้งเตือนนอกเว็บ" ก็ยังไม่มี push จริง)
+  // หมวดป๊อปอัปข้างบนโดยสิ้นเชิง (เปิดหมวดไว้แต่ยังไม่เปิดสวิตช์นอกเว็บ ก็ยังไม่มี push จริง)
   useEffect(() => {
     (async () => {
       if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -50,66 +57,47 @@ export function NotificationPreferencesCard() {
       try {
         const reg = await navigator.serviceWorker.register("/sw.js");
         const sub = await reg.pushManager.getSubscription();
-        if (sub && (await isEndpointSubscribed(sub.endpoint))) {
-          setPushStatus("on");
-        } else {
-          setPushStatus("off");
-        }
+        setPushStatus(sub && (await isEndpointSubscribed(sub.endpoint)) ? "on" : "off");
       } catch {
         setPushStatus("off");
       }
     })();
   }, []);
 
-  function toggle(key: PopupCategoryKey) {
-    setChecked((cur) => {
-      const next = new Set(cur);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  }
-
-  function toggleScope(key: BellScopeKey) {
-    setScope((cur) => {
-      const next = new Set(cur);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  }
-
-  // หมวดป๊อปอัปที่อยู่นอกกลุ่มงานจะไม่เด้ง — โหลดใหม่หลังบันทึกเพื่อให้รายการป๊อปอัปด้านล่างตรงกับกลุ่มงานชุดใหม่
-  function saveScope() {
+  /** บันทึกแล้วโหลดค่าจริงกลับมาเสมอ — บันทึกไม่สำเร็จสวิตช์จะกลับไปตามค่าในระบบ */
+  function commit(work: () => Promise<void>) {
+    setSaved(false);
     startTransition(async () => {
       try {
-        await saveMyBellScope(BELL_SCOPE_KEYS.filter((k) => scope.has(k)));
-        const s = await getMyPopupSettings();
-        setSettings(s);
-        setChecked(new Set(s.effective));
-        setScope(new Set(s.bellScope));
-        toast.success("บันทึกหมวดแจ้งเตือนของคุณแล้ว");
+        await work();
+        setSaved(true);
       } catch {
         toast.error("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
       }
+      apply(await getMyPopupSettings());
     });
   }
 
-  function save() {
-    startTransition(async () => {
-      await savePopupCategories(Array.from(checked));
-      toast.success("บันทึกการตั้งค่าแจ้งเตือนแล้ว");
-      const s = await getMyPopupSettings();
-      setSettings(s);
-    });
+  // หมวดป๊อปอัปที่อยู่นอกกลุ่มงานจะไม่เด้ง — รายการป๊อปอัปด้านล่างเปลี่ยนตามกลุ่มงานชุดใหม่หลังบันทึก
+  function toggleScope(key: BellScopeKey) {
+    if (pending) return;
+    const next = new Set(scope);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setScope(next);
+    commit(() => saveMyBellScope(BELL_SCOPE_KEYS.filter((k) => next.has(k))));
+  }
+
+  function togglePopup(key: PopupCategoryKey) {
+    if (pending) return;
+    const next = new Set(checked);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setChecked(next);
+    commit(() => savePopupCategories(Array.from(next)));
   }
 
   function resetDefault() {
-    startTransition(async () => {
-      await resetPopupCategoriesToDefault();
-      const s = await getMyPopupSettings();
-      setSettings(s);
-      setChecked(new Set(s.effective));
-      toast.success("กลับไปใช้ค่าเริ่มต้นอัตโนมัติแล้ว");
-    });
+    if (pending) return;
+    commit(() => resetPopupCategoriesToDefault());
   }
 
   async function enablePush() {
@@ -138,8 +126,7 @@ export function NotificationPreferencesCard() {
         userAgent: navigator.userAgent,
       });
       setPushStatus("on");
-      const s = await getMyPopupSettings();
-      setSettings(s);
+      setSettings(await getMyPopupSettings());
       toast.success("เปิดแจ้งเตือนนอกเว็บสำหรับเบราว์เซอร์นี้แล้ว");
     } catch {
       toast.error("เปิดแจ้งเตือนนอกเว็บไม่สำเร็จ ลองใหม่อีกครั้ง");
@@ -158,8 +145,7 @@ export function NotificationPreferencesCard() {
         await sub.unsubscribe();
       }
       setPushStatus("off");
-      const s = await getMyPopupSettings();
-      setSettings(s);
+      setSettings(await getMyPopupSettings());
       toast.success("ปิดแจ้งเตือนนอกเว็บสำหรับเบราว์เซอร์นี้แล้ว");
     } catch {
       toast.error("ปิดแจ้งเตือนไม่สำเร็จ");
@@ -169,132 +155,74 @@ export function NotificationPreferencesCard() {
   }
 
   if (!settings) {
-    return (
-      <Card className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> กำลังโหลดการตั้งค่าแจ้งเตือน...
-      </Card>
-    );
+    return <section className="nx-card nx-still nxme-sec nxme-skel" aria-busy="true" aria-label="กำลังโหลดการตั้งค่าแจ้งเตือน" />;
   }
 
+  const devices = settings.pushDeviceCount > 0 ? ` · เปิดไว้ทั้งหมด ${settings.pushDeviceCount} เครื่อง` : "";
+  const pushOff =
+    !settings.pushConfigured ? "ระบบยังไม่ได้เปิดใช้ ผู้ดูแลระบบต้องตั้งค่าเซิร์ฟเวอร์ก่อน"
+    : pushStatus === "unsupported" ? "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนนอกเว็บ"
+    : pushStatus === "denied" ? "คุณเคยปฏิเสธสิทธิ์แจ้งเตือนไว้ ไปเปิดเองที่การตั้งค่าเว็บไซต์ในเบราว์เซอร์"
+    : pushStatus === "checking" ? "กำลังตรวจสถานะของเบราว์เซอร์นี้"
+    : null;
+
   return (
-    <Card className="space-y-4 p-5">
-      <div>
-        <h3 className="flex items-center gap-2 font-manrope text-sm font-semibold text-foreground">
-          <Bell className="h-4 w-4 text-primary" /> การแจ้งเตือน
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          หมวดงานที่กระดิ่งและจุดแดงที่เมนูของคุณนับ — หน้าแจ้งเตือนและหน้างานวันนี้ยังแสดงครบทุกหมวดเสมอ
-        </p>
+    <section className="nx-card nx-still nxme-sec" aria-label="การแจ้งเตือน">
+      <div className="nxme-sh">
+        <h2>การแจ้งเตือน</h2>
+        <p className="nxme-note">หน้าแจ้งเตือนและหน้างานประจำวันแสดงครบทุกหมวดเสมอ ตรงนี้ตั้งเฉพาะสิ่งที่เรียกคุณ</p>
       </div>
 
-      {settings.isAdmin ? (
-        <p className="text-sm text-muted-foreground">ผู้ดูแลระบบเห็นทุกหมวดเสมอ</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="nxme-sub" style={{ borderTop: 0, paddingTop: 0 }}>
+        <div className="nxme-subh">
+          <h3>กระดิ่งและจุดแดงที่เมนู</h3>
+          <span className="nxme-stat" role="status">{pending ? "กำลังบันทึก" : saved ? "บันทึกแล้ว" : ""}</span>
+        </div>
+        {settings.isAdmin ? (
+          <div className="nxme-lock"><Lock aria-hidden="true" />ผู้ดูแลระบบเห็นทุกหมวดเสมอ ปิดไม่ได้</div>
+        ) : (
+          <div className="nxme-rows">
             {BELL_SCOPE_META.map((m) => (
-              <label key={m.key} className="flex items-start gap-2.5 rounded-xl border border-border px-3 py-2.5 text-sm hover:border-primary/30">
-                <input
-                  type="checkbox"
-                  checked={scope.has(m.key)}
-                  onChange={() => toggleScope(m.key)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-foreground">{m.title}</span>
-                  <span className="block text-xs text-muted-foreground">{m.desc}</span>
-                </span>
-              </label>
+              <NxSwitchRow key={m.key} checked={scope.has(m.key)} onToggle={() => toggleScope(m.key)} label={m.title} desc={m.desc} />
             ))}
           </div>
-          <div>
-            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={saveScope}>
-              บันทึกหมวดแจ้งเตือน
-            </Button>
-          </div>
-        </>
-      )}
+        )}
+      </div>
 
       {settings.available.length > 0 && (
-      <div className="space-y-4 border-t border-border pt-4">
-      <div>
-        <h4 className="text-sm font-semibold text-foreground">ป๊อปอัปกลางจอ</h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          เลือกหมวดคำร้อง/งานที่อยากให้เด้งป๊อปอัปกลางจอทันทีที่มีเรื่องใหม่เข้ามา — ค่าเริ่มต้นคำนวณให้
-          อัตโนมัติตามสิทธิ์และประเภทคำร้องที่คุณดูแล เลือกเองได้เสมอ
-        </p>
-      </div>
-
-      <div className="space-y-2">
-        {settings.available.map((key) => {
-          const meta = POPUP_CATEGORY_META[key];
-          const isDefault = settings.autoDefault.includes(key);
-          return (
-            <label key={key} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-sm hover:border-primary/30">
-              <input
-                type="checkbox"
+        <div className="nxme-sub">
+          <div className="nxme-subh">
+            <h3>ป๊อปอัปกลางจอเมื่อมีเรื่องใหม่</h3>
+            {settings.customized && (
+              <button type="button" className="nxme-link" onClick={resetDefault}>กลับไปใช้ค่าเริ่มต้น</button>
+            )}
+          </div>
+          <div className="nxme-rows">
+            {settings.available.map((key) => (
+              <NxSwitchRow
+                key={key}
                 checked={checked.has(key)}
-                onChange={() => toggle(key)}
-                className="h-4 w-4 shrink-0 accent-primary"
+                onToggle={() => togglePopup(key)}
+                label={POPUP_CATEGORY_META[key].label}
+                tag={settings.autoDefault.includes(key) && !settings.customized ? "ค่าเริ่มต้นของคุณ" : undefined}
               />
-              <span className="flex-1">
-                <span className="font-medium text-foreground">{meta.emoji} {meta.label}</span>
-                {isDefault && !settings.customized && (
-                  <span className="ml-1.5 text-2xs text-primary/70">(ค่าเริ่มต้นของคุณ)</span>
-                )}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" disabled={pending} onClick={save}>
-          บันทึก
-        </Button>
-        {settings.customized && (
-          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={resetDefault}>
-            กลับไปใช้ค่าเริ่มต้น
-          </Button>
-        )}
-      </div>
-      </div>
+            ))}
+          </div>
+        </div>
       )}
 
-      <div className="border-t border-border pt-4">
-        <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <BellRing className="h-4 w-4 text-primary" /> แจ้งเตือนนอกเว็บ (เบราว์เซอร์นี้)
-        </h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          เด้งแจ้งเตือนที่มุมจอแบบ Windows/Chrome ได้แม้ปิดแท็บเว็บนี้ไว้ — ต้องเปิดแยกต่างหากทุกเบราว์เซอร์/อุปกรณ์ที่ใช้
-        </p>
-
-        {!settings.pushConfigured ? (
-          <p className="mt-2 text-xs text-muted-foreground">ระบบยังไม่ได้เปิดใช้ฟีเจอร์นี้ (แอดมินต้องตั้งค่าเซิร์ฟเวอร์ก่อน)</p>
-        ) : pushStatus === "unsupported" ? (
-          <p className="mt-2 text-xs text-muted-foreground">เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนนอกเว็บ</p>
-        ) : pushStatus === "denied" ? (
-          <p className="mt-2 text-xs text-destructive">คุณเคยปฏิเสธสิทธิ์แจ้งเตือนไว้ — ไปเปิดเองที่การตั้งค่าเว็บไซต์ในเบราว์เซอร์</p>
-        ) : (
-          <div className="mt-2 flex items-center gap-2">
-            {pushStatus === "on" ? (
-              <Button type="button" size="sm" variant="outline" disabled={pushBusy} onClick={disablePush}>
-                {pushBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellOff className="h-3.5 w-3.5" />} ปิดแจ้งเตือนนอกเว็บ
-              </Button>
-            ) : (
-              <Button type="button" size="sm" disabled={pushBusy} onClick={enablePush}>
-                {pushBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />} เปิดแจ้งเตือนนอกเว็บ
-              </Button>
-            )}
-            <span className={`text-xs ${pushStatus === "on" ? "text-primary" : "text-muted-foreground"}`}>
-              {pushStatus === "on" ? "เปิดอยู่บนเบราว์เซอร์นี้" : "ยังไม่ได้เปิด"}
-            </span>
-          </div>
-        )}
-        {settings.pushDeviceCount > 0 && (
-          <p className="mt-1.5 text-2xs text-muted-foreground">เปิดไว้ทั้งหมด {settings.pushDeviceCount} เบราว์เซอร์/อุปกรณ์</p>
-        )}
+      <div className="nxme-sub">
+        <div className="nxme-subh"><h3>แจ้งเตือนนอกเว็บ บนเบราว์เซอร์นี้</h3></div>
+        <div className="nxme-rows one">
+          <NxSwitchRow
+            checked={pushOff === null && pushStatus === "on"}
+            disabled={pushOff !== null || pushBusy}
+            onToggle={() => (pushStatus === "on" ? disablePush() : enablePush())}
+            label="เด้งที่มุมจอแม้ปิดแท็บนี้ไว้"
+            desc={pushOff ?? (pushStatus === "on" ? `เปิดอยู่บนเบราว์เซอร์นี้${devices}` : `ยังไม่ได้เปิด · ต้องเปิดแยกทุกเบราว์เซอร์และทุกเครื่องที่ใช้${devices}`)}
+          />
+        </div>
       </div>
-    </Card>
+    </section>
   );
 }

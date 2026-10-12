@@ -3,10 +3,10 @@
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PenLine, Trash2, ImageUp } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { saveMySignature, deleteMySignature, setShowSignatureImage } from "@/lib/actions/media";
+import { NxSwitchRow } from "./nx-switch-row";
 
 /**
  * แปลงรูปที่อัปโหลดเป็น PNG พื้นขาวขนาดเดียวกับที่ SignaturePad วาดออกมาเสมอ (1000×400 — ดู
@@ -39,12 +39,21 @@ function fileToSignatureDataUrl(file: File): Promise<string> {
 }
 
 /**
- * ลายเซ็นประจำตัวสำหรับแปะบล็อกอนุมัติอิเล็กทรอนิกส์บนเอกสาร PDF (ใบเบิก/ใบยืม/ใบซ่อม)
+ * ลายเซ็นประจำตัวสำหรับแปะบล็อกอนุมัติอิเล็กทรอนิกส์บนเอกสาร PDF (ใบเบิก/ใบยืม/ใบซ่อม) — ธีม nx
  * ต่างจากลายเซ็นสดตอนยืม-คืน (เซ็นครั้งเดียวใช้ครั้งเดียว) — ภาพนี้เก็บไว้ใช้ซ้ำทุกครั้งที่กดอนุมัติ
  * จึงมีสวิตช์แยกให้เลือกเองว่าจะให้ภาพจริงไปโผล่บนเอกสารหรือไม่ (ปิดโดย default) — ปิดแล้วเอกสาร
  * ยังมีบล็อก "อนุมัติอิเล็กทรอนิกส์" (ชื่อ+ตำแหน่ง+เวลา+QR ตรวจสอบย้อนหลังได้) แสดงอยู่เสมอ
+ *
+ * กระดาษตัวอย่างด้านซ้ายเปลี่ยนตามสวิตช์ทันที · ช่องวาดเปิดในหน้าต่าง (อยู่นอก .nasx — SignaturePad ยังเขียนด้วย Tailwind)
  */
-export function SignatureCard({ signatureUrl, showSignatureImage }: { signatureUrl: string | null; showSignatureImage: boolean }) {
+export function SignatureCard({ signatureUrl, showSignatureImage, name, jobTitle, sampleTime }: {
+  signatureUrl: string | null;
+  showSignatureImage: boolean;
+  name: string;
+  jobTitle: string | null;
+  /** วันเวลาตัวอย่างบนกระดาษ — จัดรูปฝั่ง server ตามเวลาไทย */
+  sampleTime: string;
+}) {
   const [signing, setSigning] = useState(false);
   const [pending, startTransition] = useTransition();
   const [localShow, setLocalShow] = useState(showSignatureImage);
@@ -79,6 +88,7 @@ export function SignatureCard({ signatureUrl, showSignatureImage }: { signatureU
   }
 
   function toggleShow() {
+    if (pending) return;
     const next = !localShow;
     setLocalShow(next); // optimistic — เอกสารที่พิมพ์ครั้งถัดไปจะสะท้อนค่านี้ทันที
     startTransition(async () => {
@@ -87,63 +97,76 @@ export function SignatureCard({ signatureUrl, showSignatureImage }: { signatureU
     });
   }
 
+  const pickFile = () => fileInputRef.current?.click();
+
   return (
-    <Card className="space-y-3 p-5">
-      <div>
-        <p className="font-manrope text-sm font-semibold text-foreground">ลายเซ็นสำหรับอนุมัติเอกสาร</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          ใช้แปะบนใบเบิก/ใบยืม/ใบซ่อมที่คุณกดอนุมัติ — เอกสารจะมีบล็อก &ldquo;อนุมัติอิเล็กทรอนิกส์&rdquo;
-          (ชื่อ ตำแหน่ง เวลา และ QR ตรวจสอบย้อนหลัง) แสดงอยู่เสมอ ไม่ว่าจะตั้งลายเซ็นไว้หรือไม่
-        </p>
+    <section className="nx-card nx-still nxme-sec" aria-label="ลายเซ็น">
+      <div className="nxme-sh">
+        <h2>ลายเซ็นบนเอกสารที่คุณอนุมัติ</h2>
+        <p className="nxme-note">ใบเบิก ใบยืม และใบซ่อม มีบล็อกอนุมัติอิเล็กทรอนิกส์เสมอ จะตั้งลายเซ็นหรือไม่ก็ได้</p>
       </div>
 
-      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFilePicked} />
+      <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFilePicked} />
 
-      {signing ? (
-        <SignaturePad onSave={handleSave} />
-      ) : signatureUrl ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={signatureUrl} alt="ลายเซ็นของคุณ" className="h-14 w-32 rounded-lg border border-border bg-white object-contain" />
-          <div className="flex-1">
-            <p className="text-xs font-medium text-primary">ตั้งลายเซ็นไว้แล้ว</p>
+      <div className="nxme-sig">
+        <div className="nxme-paper" aria-label="ตัวอย่างบนเอกสาร">
+          <b>ผู้อนุมัติ</b>
+          <div className="nxme-ink">
+            {signatureUrl && localShow ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={signatureUrl} alt="ลายเซ็นของคุณ" />
+            ) : signatureUrl ? "ไม่แสดงรูปลายเซ็น" : "ยังไม่มีลายเซ็น"}
           </div>
-          <Button size="sm" variant="outline" onClick={() => setSigning(true)} disabled={pending}>
-            <PenLine className="h-3.5 w-3.5" /> เซ็นใหม่
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={pending}>
-            <ImageUp className="h-3.5 w-3.5" /> อัปโหลดรูปแทน
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleDelete} loading={pending}>
-            <Trash2 className="h-3.5 w-3.5" /> ลบ
-          </Button>
+          <div className="nxme-ea">
+            <div>
+              <b>อนุมัติอิเล็กทรอนิกส์</b>
+              <span>{name}</span>
+              {jobTitle && <span>{jobTitle}</span>}
+              <span>{sampleTime}</span>
+            </div>
+            <i aria-hidden="true" />
+          </div>
         </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setSigning(true)}>
-            <PenLine className="h-3.5 w-3.5" /> วาดลายเซ็น
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
-            <ImageUp className="h-3.5 w-3.5" /> อัปโหลดรูปลายเซ็น
-          </Button>
-        </div>
-      )}
 
-      {signatureUrl && !signing ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={localShow}
-          onClick={toggleShow}
-          disabled={pending}
-          className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
-        >
-          <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${localShow ? "bg-primary" : "bg-muted-foreground/30"}`}>
-            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${localShow ? "left-[1.125rem]" : "left-0.5"}`} />
-          </span>
-          แสดงรูปลายเซ็นนี้บนเอกสารที่อนุมัติ · {localShow ? "เปิด" : "ปิด"}
-        </button>
-      ) : null}
-    </Card>
+        <div className="nxme-sigr">
+          <h3>ตัวอย่างบนเอกสาร</h3>
+          {signatureUrl ? (
+            <>
+              <div className="nxme-rows one">
+                <NxSwitchRow
+                  checked={localShow}
+                  onToggle={toggleShow}
+                  label="แสดงรูปลายเซ็นบนเอกสาร"
+                  desc="ปิดไว้ เอกสารยังมีชื่อ ตำแหน่ง เวลา และ QR ตรวจสอบย้อนหลัง"
+                />
+              </div>
+              <div className="nxme-acts">
+                <button type="button" className="nxr-btn" onClick={() => setSigning(true)} disabled={pending}><PenLine aria-hidden="true" />เซ็นใหม่</button>
+                <button type="button" className="nxr-btn" onClick={pickFile} disabled={pending}><ImageUp aria-hidden="true" />อัปโหลดรูปแทน</button>
+                <button type="button" className="nxr-btn crit" onClick={handleDelete} disabled={pending}><Trash2 aria-hidden="true" />ลบลายเซ็น</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="nxme-note">ยังไม่ได้ตั้งลายเซ็น เอกสารจะมีเฉพาะบล็อกด้านซ้าย</p>
+              <div className="nxme-acts">
+                <button type="button" className="nxr-btn" onClick={() => setSigning(true)} disabled={pending}><PenLine aria-hidden="true" />วาดลายเซ็น</button>
+                <button type="button" className="nxr-btn" onClick={pickFile} disabled={pending}><ImageUp aria-hidden="true" />อัปโหลดรูปลายเซ็น</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <Dialog open={signing} onOpenChange={setSigning}>
+        <DialogContent className="nx-dlg sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>วาดลายเซ็น</DialogTitle>
+            <DialogDescription>ใช้แปะบนเอกสารที่คุณกดอนุมัติ เมื่อเปิดสวิตช์แสดงรูปลายเซ็น</DialogDescription>
+          </DialogHeader>
+          <SignaturePad onSave={handleSave} />
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }

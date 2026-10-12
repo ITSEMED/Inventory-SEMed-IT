@@ -513,7 +513,6 @@ const PALETTE_PENDING = new Set<string>([
   // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-nx.css เป็นตัวแปร CSS ของธีม nx ไม่ใช่ utility)
   "src/components/assets/asset-card-grid.tsx",
   "src/components/kb/qr-button.tsx",
-  "src/components/profile/signature-card.tsx",
   "src/components/repairs/signature-pad.tsx",
   "src/components/scan/barcode-scanner.tsx",
   "src/components/settings/people-directory.tsx",
