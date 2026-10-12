@@ -1,0 +1,642 @@
+<title>คำนวณพื้นที่ Backup แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ชั้นเก็บสำเนา" — /tools/backup-calculator
+   งานของหน้า: คนที่จะตั้งระบบ backup อยากรู้ว่าที่เก็บต้องใหญ่แค่ไหน จากขนาดข้อมูล + นโยบายเก็บย้อนหลัง แล้วเอาตัวเลขไปเลือกดิสก์
+   ของเฉพาะเรื่องนี้ = "สำเนาที่เก็บไว้" (ชุด full รายสัปดาห์/เดือน/ปี + incremental รายวัน) จึงวาดเป็นชั้นให้เห็นว่าพื้นที่ไปอยู่กับสำเนาชุดไหน
+   โครง: ซ้าย = ของที่กรอก 3 กลุ่ม (ทุกช่องมีหน่วยกำกับในช่อง) · ขวา = ตัวเลขพื้นที่ที่ต้องมี + แถบส่วนประกอบ → ชั้นเก็บสำเนา → ดิสก์ที่ควรใช้ต่อจำนวนช่อง (กดแถวเปิดหน้าคำนวณ RAID พร้อมชุดนั้น)
+   ฟังก์ชันเดิมอยู่ครบ: 11 ช่องกรอก · GFS/Forever-incremental · TB/TiB · ข้อมูลต้นทางหลังโต · ส่วนประกอบ 3 บรรทัด + รวม · การป้องกันทนพัง 1/2 ลูก · หัก filesystem · คำแนะนำดิสก์ 8 ขนาดเครื่อง · ข้อความเมื่อกรอกผิด · กฎ 3-2-1 */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*
+ * ธีมดาร์กมินิมอล (nx) — ส่วนกลางที่ทุกหน้าในธีมนี้ใช้ร่วมกัน (ADR 0025 · DESIGN.md §15)
+ * .nasx = รากของธีม (ชื่อมาจากหน้าแรกที่ใช้คือ /network/nas — คงชื่อไว้ ไม่เปลี่ยน) · ทุก class ขึ้นต้น nx-
+ * ตามโหมดสว่าง/มืดของแอป (.dark บน html) · สีสดมีไว้บอกสถานะเท่านั้น
+ * ไฟล์นี้มีเฉพาะ token + ชิ้นส่วนพื้นฐาน — ของเฉพาะหน้าอยู่ในไฟล์ของหน้านั้น
+ *   (components/storage/nas-dark.css, components/dashboard/nx-dashboard.css) และต้อง import ไฟล์นี้ก่อนเสมอ
+ * กับดัก: reset ปุ่มต้องเป็น :where(button) (specificity ต่ำ) · SVG ห้ามใส่ var() ใน presentation attribute ให้ใช้ style
+ */
+.nasx, .nxs {
+  /* โทนสว่าง (ค่าเริ่มต้น) ตามโหมดสว่างของแอป · ตัวเครื่อง NAS ยังเป็นไทเทเนียมเข้มทั้งสองโหมดเพราะเป็นภาพของ "ของจริง" */
+  color-scheme: light;
+  --nx-w: 15 20 30; /* สีฐานของการวางทับ: ดำเย็นในโหมดสว่าง / ขาวในโหมดมืด */
+  --nx-bg: #f3f5f8;
+  --nx-surface: #ffffff;
+  --nx-line: rgb(var(--nx-w) / 0.12);
+  --nx-line-hi: rgb(var(--nx-w) / 0.24);
+  --nx-text: #0f1419;
+  --nx-soft: #394352;
+  --nx-muted: #566070;
+  --nx-ok: #096848;
+  --nx-warn: #914d00;
+  --nx-crit: #b32d2d;
+  --nx-info: #1d5fd0;
+  --nx-inv: #151a22;
+  --nx-inv-text: #ffffff;
+  --nx-num-a: #0b0f16;
+  --nx-num-b: #657083;
+  --nx-num-watch-a: #6b3a00;
+  --nx-num-low-a: #7f1d1d;
+  --nx-fill-a: #9aa5b5;
+  --nx-fill-b: #1b2330;
+  --nx-card-a: #ffffff;
+  --nx-card-b: #f7f9fc;
+  --nx-card-edge: rgb(var(--nx-w) / 0.9);
+  --nx-halo: rgba(60, 100, 170, 0.12);
+  /* สีบนตัวเครื่อง (ไม่เปลี่ยนตามโหมด) */
+  --nx-d-text: #f4f5f7;
+  --nx-d-muted: #8a8f99;
+  --nx-d-ok: #34d399;
+  --nx-d-warn: #ffb340;
+  --nx-d-crit: #ff5d55;
+  --nx-d-info: #9ec1ff;
+  --nx-tone: var(--nx-ok);
+  --nx-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* ชั้นความสูงของพื้นผิว (แสง/เงา) — โหมดสว่างใช้เงาจริง โหมดมืดใช้เส้นแสงด้านบน + เงาดำ */
+  --nx-sh-c: 15 20 30;
+  --nx-sh-1: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  --nx-sh-2: 0 2px 4px rgb(15 20 30 / 0.07), 0 18px 40px -16px rgb(15 20 30 / 0.28);
+  --nx-sh-pop: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38);
+  --nx-sh-btn: 0 1px 2px rgb(15 20 30 / 0.10);
+  --nx-spot: rgb(40 90 200 / 0.05);
+  --nx-spot-edge: rgb(40 90 200 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.9);
+}
+.nasx {
+  /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
+  position: relative;
+  color: var(--nx-text);
+  padding: 16px clamp(0px, 2vw, 24px) 32px;
+  line-height: 1.6;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
+  font-size: 15px;
+}
+.dark .nasx, .dark .nxs {
+  color-scheme: dark;
+  --nx-w: 255 255 255;
+  --nx-bg: #060709;
+  --nx-surface: #0e0f12;
+  --nx-text: #f4f5f7;
+  --nx-soft: #b9bec8;
+  --nx-muted: #8a8f99;
+  --nx-ok: #34d399;
+  --nx-warn: #ffb340;
+  --nx-crit: #ff5d55;
+  --nx-info: #9ec1ff;
+  --nx-inv: #f4f5f7;
+  --nx-inv-text: #0a0a0a;
+  --nx-num-a: #ffffff;
+  --nx-num-b: #8a90a0;
+  --nx-num-watch-a: #fff3d6;
+  --nx-num-low-a: #ffe1de;
+  --nx-fill-a: #5d6370;
+  --nx-fill-b: #e9ecf2;
+  --nx-card-a: rgb(var(--nx-w) / 0.045);
+  --nx-card-b: rgb(var(--nx-w) / 0.012);
+  --nx-card-edge: rgb(var(--nx-w) / 0.06);
+  --nx-halo: rgba(150, 170, 210, 0.13);
+  --nx-sh-c: 0 0 0;
+  --nx-sh-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --nx-sh-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 22px 46px -18px rgb(0 0 0 / 0.95);
+  --nx-sh-pop: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --nx-sh-btn: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --nx-spot: rgb(255 255 255 / 0.055);
+  --nx-spot-edge: rgb(255 255 255 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.16);
+}
+.nasx * { box-sizing: border-box; }
+.nasx :where(h2, p, ul) { margin: 0; padding: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
+.nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1560px; margin-inline: auto; }
+
+.nx-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nx-name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.nx-meta { color: var(--nx-muted); font-size: 13px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; font-weight: 500; }
+.nx-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-tone); box-shadow: 0 0 10px var(--nx-tone); animation: nx-breathe 2.6s ease-in-out infinite; }
+
+.nx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.nx-k { color: var(--nx-muted); font-size: 14px; letter-spacing: 0.08em; }
+.nx-num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.nx-num b { font-weight: 200; font-size: clamp(88px, 20vw, 200px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nx-num.watch b { background-image: linear-gradient(180deg, var(--nx-num-watch-a) 20%, var(--nx-warn) 100%); }
+.nx-num.low b { background-image: linear-gradient(180deg, var(--nx-num-low-a) 20%, var(--nx-crit) 100%); }
+.nx-num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--nx-muted); }
+.nx-sub { color: var(--nx-soft); font-size: clamp(15px, 2.2vw, 18px); }
+.nx-sub b { font-weight: 500; color: var(--nx-text); }
+.nx-gap { color: var(--nx-muted); font-size: 14px; min-height: 22px; }
+
+.nx-banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--nx-surface)); font-weight: 500; }
+.nx-banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+
+.nx-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+.nx-seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); transition: background 0.2s, color 0.2s; }
+.nx-seg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nx-chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); transition: background 0.2s; }
+.nx-chip:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nx-chip:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+
+.nx-cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .nx-cards { grid-template-columns: minmax(0, 1fr); } }
+.nx-card { position: relative; isolation: isolate; min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); transition: box-shadow .3s; }
+@media (max-width: 560px) { .nx-card { padding: 20px; } }
+.nx-card h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nx-big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.nx-big small { font-size: 0.34em; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 10px; }
+.nx-note { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nx-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.nx-cgrid { stroke: rgb(var(--nx-w) / 0.06); stroke-width: 1; fill: none; }
+.nx-ax { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nx-crosst { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nx-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--nx-muted); font-size: 13px; }
+.nx-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nx-lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.nx-dp { background: var(--nx-inv); }
+.nx-dd { background: rgb(var(--nx-w) / 0.16); }
+.nx-dx { border: 1px dashed var(--nx-crit); }
+
+.nx-list { list-style: none; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nx-list h2 { padding: 22px 24px 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nx-row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nx-row:hover, .nx-row.hl { background: rgb(var(--nx-w) / 0.045); }
+.nx-rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nx-rm { flex: 1; min-width: 0; }
+.nx-rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nx-rm span { color: var(--nx-muted); font-size: 13px; }
+.nx-rt { flex: none; text-align: right; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); min-width: 52px; }
+.nx-rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--nx-ok)); }
+.nx-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.nx-rs.warn { --c: var(--nx-warn); }
+.nx-rs.crit { --c: var(--nx-crit); }
+@media (max-width: 560px) {
+  .nx-row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; }
+  .nx-rt { margin-left: auto; }
+  .nx-rs { min-width: 0; }
+  .nx-rm { flex-basis: calc(100% - 50px); }
+}
+.nx-foot { text-align: center; color: var(--nx-muted); font-size: 13px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.nx-rv { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(18px); } }
+/* ── เข้าหน้า (อัตโนมัติทุกหน้าในธีม) ──
+   ส่วนที่เป็นลูกโดยตรงของกล่องหน้า (.nx-wrap หรือกล่องที่ใส่ .nx-enter) ลอยขึ้นไล่ลำดับจากบนลงล่าง
+   การ์ดใบที่ 2 เป็นต้นไปในแถวเดียวกันเหลื่อมตามอีกเล็กน้อย · กำหนดลำดับเองได้ด้วย --i · ไม่เอาใส่ .nx-still
+   ใช้ :where() ให้ specificity ต่ำ — ไฟล์ของหน้าทับได้ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว (กฎด้านล่าง) */
+.nasx :where(.nx-wrap, .nx-enter) > :where(:not(.nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(2)) { --nx-row: 1; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(3)) { --nx-row: 2; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(4)) { --nx-row: 3; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(5)) { --nx-row: 4; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(6)) { --nx-row: 5; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(n + 7)) { --nx-row: 6; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 2):not(.nx-rv, .nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--nx-row, 0) * 110ms + 90ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 3):not(.nx-rv, .nx-still)) { animation-delay: calc(var(--nx-row, 0) * 110ms + 180ms); }
+@keyframes nx-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes nx-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .nasx *, .nasx *::before, .nasx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ตัวเลขพระเอกเต้นเบา ๆ เมื่อค่าเข้าเขตเตือน */
+.nx-pulse .nx-num b { animation: nx-pulse 2.4s ease-in-out infinite; }
+@keyframes nx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nx-pulse .nx-num b { animation: none !important; } }
+/* โครงร่างตอนกำลังโหลด (loading.tsx ของหน้าในธีมนี้) — แสงกวาดสีกลาง ไม่ใช้สี accent ของธีม Nexus */
+.nx-sk { display: block; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nx-sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--nx-w) / 0.07), transparent); animation: nx-sweep 1.6s ease-in-out infinite; }
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* ── แสงบนการ์ด: สปอตไลต์ตามเมาส์ (ขอบสว่างเฉพาะช่วงใกล้เคอร์เซอร์ + แสงจางในเนื้อการ์ด) ──
+   --mx/--my ตั้งโดย <NxFx /> (components/nx/nx-fx.tsx) · ไม่มีเมาส์/ลดการเคลื่อนไหว = ไม่ทำงาน */
+.nx-card::before, .nx-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nx-card::before { padding: 1px; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot-edge), transparent 62%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 2; }
+.nx-card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot), transparent 65%); z-index: 0; }
+@media (hover: hover) { .nx-card:hover::before, .nx-card:hover::after { opacity: 1; } .nx-card:hover { box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-2); } }
+@media (prefers-reduced-motion: reduce) { .nx-card::before, .nx-card::after { display: none; } }
+/* ปุ่ม/แคปซูลของธีม: นูนเล็กน้อย กดแล้วจม */
+.nx-chip, .nx-pill { box-shadow: var(--nx-sh-btn); }
+.nx-chip { transition: background .2s, transform .12s, box-shadow .2s; }
+.nx-chip:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+
+/* ── เมนูแบบเลื่อนลงของตัวควบคุมกลาง (ui/select, ui/dropdown-menu) เมื่ออยู่ในหน้าธีม nx ──
+   เมนูถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) และกำหนดสีเองในกฎนี้
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) */
+body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #ffffff; --nxp-line: rgb(15 20 30 / 0.14); --nxp-text: #0f1419; --nxp-muted: #566070; --nxp-hi: rgb(15 20 30 / 0.07);
+  background: var(--nxp-bg) !important; border: 1px solid var(--nxp-line) !important; border-radius: 18px !important; padding: 6px !important;
+  color: var(--nxp-text); backdrop-filter: none !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+}
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #15171b; --nxp-line: rgb(255 255 255 / 0.13); --nxp-text: #f4f5f7; --nxp-muted: #8a8f99; --nxp-hi: rgb(255 255 255 / 0.09);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) {
+  min-height: 38px; border-radius: 12px; font-size: 14px; color: var(--nxp-text);
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
+  background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
+}
+/* รายการที่ย้อนไม่ได้ในเมนู (className="text-destructive") — กฎสีข้างบนทับคลาสนี้ จึงต้องตั้งสีแดงของธีม nx ให้เอง ทั้งตอนปกติและตอนชี้ */
+body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #b32d2d !important; }
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #ff5d55 !important; }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
+@media (max-width: 860px) {
+  body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
+}
+
+/* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
+   ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน
+   วิธี: ตั้งค่า token ของธีมเดิม (--primary, --svc, --ring, --card, --border …) ใหม่เป็นสีกลางเฉพาะในกล่องนี้
+   ตัวควบคุมกลางข้างใน (Field, Input, Select, DatePicker, ปุ่ม) จึงเปลี่ยนตามเองโดยไม่ต้องแก้ทีละตัว
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) · แบบ: docs/mockups/design-nx-minimal.html */
+body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --svc: var(--primary); --svc-soft: var(--primary); --svc-ink: var(--primary-foreground);
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+  --nxp-line: rgb(15 20 30 / 0.16); --nxp-sh: 0 4px 10px rgb(15 20 30 / 0.10), 0 34px 70px -20px rgb(15 20 30 / 0.42);
+  background: linear-gradient(180deg, #ffffff, #f7f9fc) !important; backdrop-filter: none !important;
+  border: 1px solid var(--nxp-line) !important; box-shadow: var(--nxp-sh) !important;
+  color: hsl(var(--foreground));
+}
+.dark body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+  --nxp-line: rgb(255 255 255 / 0.16); --nxp-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 40px 90px -24px rgb(0 0 0 / 1);
+  background: linear-gradient(180deg, #17191d, #101114) !important;
+}
+body:has(.nasx) .dialog-content:not([class*="inset-y-0"]) { border-radius: 26px !important; padding: 26px; gap: 18px; }
+body:has(.nasx) .dialog-content::before { display: none; }
+body:has(.nasx) .dialog-content h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+body:has(.nasx) .dialog-content :is(.text-xs, .text-2xs) { font-size: 13px; }
+body:has(.nasx) .dialog-content :is(input, textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border-radius: 14px; }
+body:has(.nasx) .dialog-content :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"], button[aria-haspopup="dialog"]) { min-height: 44px; }
+body:has(.nasx) .dialog-overlay { background: rgb(15 20 30 / 0.38); backdrop-filter: blur(6px); }
+.dark body:has(.nasx) .dialog-overlay { background: rgb(0 0 0 / 0.6); }
+/* หน้าที่ส่งตัวแปรฟอนต์ของธีมมากับหน้าต่าง (className={nxFontVars}) ได้ฟอนต์เดียวกับหน้า */
+body:has(.nasx) .dialog-content.nx-dlg { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
+
+/*
+ * คำนวณ RAID /tools/raid-calculator — ธีม nx แบบ A "โต๊ะประกอบเครื่อง" (docs/mockups/raid-calculator-nx-minimal.html)
+ * ตัวย่อ class: nxrd- · ต้อง import styles/nx-theme.css ก่อนเสมอ · เลย์เอาต์ใช้ @container ที่ราก .nxrd
+ * สีบนภาพตัวเครื่องคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบเดียวกับหน้า NAS — ใช้ --nx-d-*)
+ */
+.nxrd { container-type: inline-size; max-width: 1560px; margin-inline: auto; }
+.nxrd-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "mach" "comp"; gap: 36px; }
+@container (min-width: 860px) {
+  .nxrd-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "mach hero" "mach comp"; gap: 36px clamp(28px, 4cqi, 64px); align-items: start; }
+  .nxrd-mach { position: sticky; top: 16px; }
+}
+.nxrd-hero { grid-area: hero; }
+.nxrd-mach { grid-area: mach; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nxrd-comp { grid-area: comp; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nasx .nxrd h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxrd .nx-seg button { min-height: 44px; }
+.nxrd .nx-chip { min-height: 44px; }
+
+/* ── ผลลัพธ์: ตัวเลขพื้นที่ + แถบ "พื้นที่ไปไหนบ้าง" ── */
+.nxrd-hero.nx-hero { gap: 14px; }
+.nxrd-hero .nx-num b { font-size: clamp(76px, 15cqi, 132px); }
+.nxrd-hero .nx-num span { font-size: clamp(24px, 4cqi, 36px); }
+.nxrd-hero .nx-sub { font-size: 15px; }
+.nxrd-err { color: var(--nx-crit); font-weight: 500; font-size: 15px; }
+.nxrd-hero .nx-pill { border-radius: 18px; text-align: left; line-height: 1.45; }
+.nxrd-space { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; text-align: left; }
+.nxrd-bar { display: flex; gap: 3px; height: 14px; }
+.nxrd-bar i { display: block; min-width: 0; border-radius: 4px; transition: flex-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-bar i:first-child { border-radius: 999px 4px 4px 999px; }
+.nxrd-bar i:last-child { border-radius: 4px 999px 999px 4px; }
+.nxrd-s-use { background: var(--nx-inv); }
+.nxrd-s-fs { background: repeating-linear-gradient(135deg, var(--nx-inv) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxrd-s-prot { background: rgb(var(--nx-w) / 0.34); }
+.nxrd-s-waste { box-shadow: inset 0 0 0 1px var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); }
+.nxrd-lg { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.nxrd-lg li { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 14px; color: var(--nx-soft); }
+.nxrd-lg i { flex: none; width: 18px; height: 10px; border-radius: 3px; }
+.nxrd-lg span { flex: 1; min-width: 0; }
+.nxrd-lg b { flex: none; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrd-lg li.zero { color: var(--nx-muted); }
+.nxrd-lg li.zero b { color: var(--nx-muted); font-weight: 400; }
+
+.nasx .nxrd-fit { font-size: 15px; color: var(--nx-soft); }
+.nxrd-fit.ok b { color: var(--nx-ok); font-weight: 500; }
+.nxrd-fit.crit b { color: var(--nx-crit); font-weight: 500; }
+.nxrd-facts { margin: 4px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--nx-line); }
+.nxrd-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--nx-line); font-size: 14px; line-height: 1.6; }
+.nxrd-facts dt { color: var(--nx-muted); }
+.nxrd-facts dd { margin: 0; color: var(--nx-soft); }
+.nxrd-facts b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrd-facts b.ok { color: var(--nx-ok); }
+.nxrd-facts b.warn { color: var(--nx-warn); }
+.nxrd-facts b.crit { color: var(--nx-crit); }
+.nxrd-s-spare { background: radial-gradient(circle, rgb(var(--nx-w) / 0.5) 1px, transparent 1.5px) 0 0 / 5px 5px; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+@container (max-width: 420px) { .nxrd-facts > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── ตัวเครื่อง: สีไทเทเนียมคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบเดียวกับหน้า NAS) ── */
+.nxrd-mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nxrd-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxrd-opt { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background 0.2s, color 0.2s, transform 0.12s; }
+.nasx .nxrd-opt:hover { background: rgb(var(--nx-w) / 0.09); }
+.nasx .nxrd-opt:active { transform: translateY(1px); }
+.nasx .nxrd-opt[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxrd-shelf.off { opacity: 0.45; pointer-events: none; }
+.nxrd-stage { position: relative; perspective: 1400px; padding-bottom: 26px; }
+.nxrd-glow { position: absolute; z-index: 0; left: 12%; right: 12%; bottom: 0; height: 40px; background: radial-gradient(closest-side, color-mix(in srgb, var(--nx-tone) 40%, transparent), transparent); filter: blur(12px); opacity: 0.75; pointer-events: none; transition: background 0.4s; }
+.nxrd-ch { position: relative; z-index: 1; padding: 12px 18px 18px; border-radius: 20px; background: linear-gradient(180deg, #454952 0, #363a42 6%, #1e2025 55%, #131518 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.05), var(--nx-sh-2); color: var(--nx-d-text); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-family: var(--nx-mono); font-size: 13px; letter-spacing: 0.18em; color: #8a8f99; }
+.nxrd-plate i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-d-ok)); box-shadow: 0 0 8px var(--c, var(--nx-d-ok)); animation: nx-breathe 3s ease-in-out infinite; }
+.nxrd-ch.warn .nxrd-plate i { --c: var(--nx-d-warn); animation: nx-blink 1.1s steps(1) infinite; }
+.nxrd-ch.fail .nxrd-plate i { --c: var(--nx-d-crit); animation: nx-blink 0.7s steps(1) infinite; }
+.nxrd-bays { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; }
+.nasx .nxrd-bay { display: block; min-width: 0; min-height: 60px; padding: 4px; border-radius: 10px; background: #07080a; border: 1px solid rgb(255 255 255 / 0.05); color: var(--nx-d-text); text-align: left; animation: nxrd-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.25s + var(--i, 0) * 45ms); }
+.nasx .nxrd-bay:focus-visible { outline-color: var(--nx-d-info); outline-offset: 2px; border-radius: 10px; }
+.nxrd-tray { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 6px; height: 100%; min-height: 50px; padding: 4px 9px; border-radius: 7px; border: 1px solid rgb(255 255 255 / 0.1); background: linear-gradient(180deg, #2a2d34, #191b1f); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s; }
+.nxrd-sn { font-family: var(--nx-mono); font-size: 13px; line-height: 1.2; color: #8a8f99; }
+.nxrd-led { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-d-ok); box-shadow: 0 0 6px var(--nx-d-ok); animation: nx-breathe 3s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.4s); }
+.nxrd-sz { grid-column: 1 / -1; font-size: 17px; font-weight: 300; letter-spacing: -0.01em; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrd-sz small { font-size: 13px; color: #aab0bb; margin-left: 3px; }
+.nxrd-bay.fail .nxrd-tray { border-color: var(--nx-d-crit); background: #1d1112; animation: nxrd-shake 0.45s ease-in-out; }
+.nxrd-bay.fail .nxrd-sz { color: var(--nx-d-crit); font-size: 14px; font-weight: 500; }
+.nxrd-bay.fail .nxrd-led { background: var(--nx-d-crit); box-shadow: 0 0 7px var(--nx-d-crit); animation: nx-blink 0.7s steps(1) infinite; }
+.nxrd-bay.empty .nxrd-tray { border-style: dashed; border-color: rgb(255 255 255 / 0.14); background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.03) 6px 7px); }
+.nxrd-bay.empty .nxrd-sz { font-size: 13.5px; font-weight: 400; color: #8a8f99; }
+.nxrd-bay.empty .add { display: none; color: var(--nx-d-text); }
+.nxrd-bay.spare .nxrd-tray { border-style: dashed; border-color: var(--nx-d-info); }
+.nxrd-bay.spare .nxrd-sn { font-family: inherit; color: var(--nx-d-info); white-space: nowrap; }
+.nxrd-bay.spare:not(.fail) .nxrd-led { background: #5d6370; box-shadow: none; animation: none; }
+.nxrd-bay[aria-disabled="true"] { cursor: default; opacity: 0.55; }
+@media (hover: hover) {
+  .nxrd-bay:not([aria-disabled="true"]):hover .nxrd-tray { transform: translateY(-3px); box-shadow: 0 10px 14px rgb(0 0 0 / 0.6); }
+  .nxrd-bay.empty:not([aria-disabled="true"]):hover .add { display: inline; }
+  .nxrd-bay.empty:not([aria-disabled="true"]):hover .idle { display: none; }
+}
+.nxrd-bay.empty:not([aria-disabled="true"]):focus-visible .add { display: inline; }
+.nxrd-bay.empty:not([aria-disabled="true"]):focus-visible .idle { display: none; }
+@container (max-width: 420px) {
+  .nxrd-ch { padding: 10px 12px 14px; }
+  .nxrd-bays { gap: 7px; }
+  .nxrd-bays.n5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nxrd-tray { padding: 4px 6px; }
+  .nxrd-sz { font-size: 15px; }
+}
+.nasx .nxrd-cap { color: var(--nx-muted); font-size: 14px; text-align: center; min-height: 44px; }
+.nxrd-cap b { color: var(--nx-text); font-weight: 500; }
+.nxrd-bench { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.nxrd .nx-banner { justify-content: flex-start; text-align: left; align-items: flex-start; font-weight: 400; font-size: 14.5px; line-height: 1.55; }
+.nxrd .nx-banner::before { margin-top: 8px; }
+.nxrd .nx-banner b { font-weight: 600; }
+.nxrd-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; transition: opacity 0.2s; }
+@keyframes nxrd-pop { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+@keyframes nxrd-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .nxrd-ch { transform: none !important; } }
+
+/* ── เทียบ RAID ทุกชนิดจากดิสก์ชุดเดียวกัน — แถว = ปุ่มเลือก ── */
+.nxrd-lvh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.nasx .nxrd-lvh p { font-size: 13px; color: var(--nx-muted); }
+.nxrd-lvs { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; box-shadow: var(--nx-sh-1); }
+.nasx .nxrd-lv { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(96px, auto) minmax(84px, auto); align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nasx .nxrd-lv:first-child { border-top: 0; }
+.nasx .nxrd-lv:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx .nxrd-lv:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nasx .nxrd-lv[aria-checked="true"] { background: rgb(var(--nx-w) / 0.07); }
+.nxrd-rad { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); display: grid; place-items: center; }
+.nxrd-lv[aria-checked="true"] .nxrd-rad { border-color: var(--nx-text); }
+.nxrd-lv[aria-checked="true"] .nxrd-rad::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--nx-text); }
+.nxrd-ln { min-width: 0; }
+.nxrd-ln b { display: block; font-weight: 500; font-size: 15px; }
+.nxrd-ln span { display: block; font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxrd-lu { display: grid; gap: 5px; justify-items: end; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
+.nxrd-lu em { display: block; width: 96px; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxrd-lu em i { display: block; height: 100%; border-radius: 2px; background: var(--nx-inv); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-lu small { font-size: 13px; color: var(--nx-muted); }
+.nxrd-lt { display: grid; gap: 2px; justify-items: end; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxrd-lt .ok { color: var(--nx-ok); font-weight: 500; }
+.nxrd-lt .warn { color: var(--nx-warn); font-weight: 500; }
+.nxrd-lt .crit { color: var(--nx-crit); font-weight: 500; }
+.nxrd-lv.na .nxrd-ln b { color: var(--nx-soft); }
+.nxrd-lna { grid-column: 3 / -1; font-size: 13px; color: var(--nx-muted); text-align: right; }
+@container (max-width: 520px) {
+  .nasx .nxrd-lv { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 12px 14px; }
+  .nxrd-ln { grid-column: 2 / -1; }
+  .nxrd-lu { grid-column: 2; grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
+  .nxrd-lu em { width: 72px; }
+  .nxrd-lt { grid-column: 3; }
+  .nxrd-lna { grid-column: 2 / -1; text-align: left; }
+}
+.nxrd-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* ช่องกรอกตัวเลขประกอบ (พื้นที่ที่ต้องการ · ราคาต่อลูก) */
+.nxrd-flds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px 16px; }
+.nxrd-fld { display: grid; gap: 6px; min-width: 0; }
+.nxrd-fld span { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nasx .nxrd-fld input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nasx .nxrd-fld input::placeholder { color: var(--nx-muted); opacity: 0.75; }
+.nasx .nxrd-fld input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nxrd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 6px; }
+.nasx .nxrd-foot { display: grid; gap: 4px; font-size: 13px; line-height: 1.6; color: var(--nx-muted); }
+.nxrd-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); text-underline-offset: 4px; font-size: 14px; width: fit-content; }
+
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__BACKUP_START__*/
+/* คำนวณพื้นที่ Backup — ตัวย่อ class: nxbk- · โครงหน้า ปุ่มตัวเลือก แถบพื้นที่ และท้ายหน้า ใช้ nxrd- ร่วมกับหน้าคำนวณ RAID (nx-raid-calculator.css) */
+.nxbk-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.nxbk-grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nxbk-flds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+@container (max-width: 400px) { .nxbk-flds { grid-template-columns: minmax(0, 1fr); } }
+.nxbk-fld { display: grid; gap: 6px; min-width: 0; }
+.nxbk-fld > span { font-size: 14px; color: var(--nx-soft); }
+.nxbk-box { position: relative; display: block; }
+.nasx .nxbk-box input { width: 100%; min-height: 44px; padding: 0 52px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nasx .nxbk-box input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nasx .nxbk-box input[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxbk-box i { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
+.nxbk-fld small { font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxbk-fld small.err { color: var(--nx-crit); font-weight: 500; }
+
+.nxbk-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); }
+.nxbk-go:hover { opacity: 0.9; }
+
+/* ชั้นเก็บสำเนา: หนึ่งแถว = สำเนาหนึ่งชนิด · กล่องกว้าง = full กล่องแคบ = incremental */
+.nxbk-card { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxbk-tier { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; min-height: 60px; padding: 10px 18px; border-top: 1px solid var(--nx-line); }
+.nxbk-tier:first-child { border-top: 0; }
+.nxbk-tn b { display: block; font-weight: 500; font-size: 15px; }
+.nxbk-tn span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxbk-blk { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-width: 0; }
+.nxbk-blk i { width: 13px; height: 22px; border-radius: 3px; background: var(--nx-inv); }
+.nxbk-blk.inc i { width: 5px; background: rgb(var(--nx-w) / 0.4); }
+.nxbk-blk em { font-style: normal; font-size: 13px; color: var(--nx-muted); margin-left: 4px; }
+.nxbk-tv { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxbk-tv b { display: block; font-weight: 500; font-size: 15px; }
+.nxbk-tv span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxbk-tier.off { opacity: 0.5; }
+@container (max-width: 520px) {
+  .nxbk-tier { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; }
+  .nxbk-blk { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ดิสก์ที่ควรใช้ต่อจำนวนช่อง — แถวที่พอ = ลิงก์ไปหน้าคำนวณ RAID พร้อมชุดนั้น */
+.nxbk-rhead { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+.nxbk-rset { display: grid; gap: 8px; }
+.nasx .nxbk-rec { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 56px; padding: 8px 18px; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; font-size: 15px; transition: background 0.15s; }
+.nasx .nxbk-rec:first-child { border-top: 0; }
+.nasx a.nxbk-rec:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx a.nxbk-rec:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nxbk-rec > span:first-child { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxbk-rec small { display: block; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec .go { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxbk-rec.na { color: var(--nx-muted); }
+.nxbk-rec.na .why { grid-column: 2 / -1; font-size: 14px; }
+@container (max-width: 520px) {
+  .nasx .nxbk-rec { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px; }
+  .nxbk-rec .go { display: none; }
+}
+.nxbk-rule { --bc: var(--nx-warn); }
+/*__BACKUP_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "ชั้นเก็บสำเนา"</b> · ใช้งานได้จริงทั้งหน้า: แก้ตัวเลขทางซ้ายแล้วดูผลทางขวา · สลับ GFS / Forever-incremental · ลองลบ "ขนาดข้อมูล" ให้ว่างเพื่อดูข้อความเมื่อกรอกผิด · ค่าเริ่มต้นเหมือนหน้าปัจจุบัน (ลิงก์ไปหน้าคำนวณ RAID ในแบบนี้กดแล้วไม่ไปไหน)</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxrd">
+      <div class="nxrd-grid nx-enter">
+
+        <section class="nxrd-hero nx-hero" aria-labelledby="h-need">
+          <p class="nx-k" id="h-need">ที่เก็บ backup ต้องมีพื้นที่ใช้ได้</p>
+          <p class="nx-num" aria-live="polite"><b id="num-b">—</b><span>TB</span></p>
+          <p class="nx-sub" id="sub"></p>
+          <div class="nxrd-space" id="space">
+            <div class="nxrd-bar" id="bar" role="img"></div>
+            <ul class="nxrd-lg" id="lg"></ul>
+          </div>
+          <a class="nxbk-go" id="go" href="#">ดูว่า RAID ชนิดไหนพอ →</a>
+        </section>
+
+        <section class="nxrd-mach nxbk-in" aria-label="ข้อมูลที่ใช้คำนวณ">
+          <div class="nxbk-grp">
+            <h2>ข้อมูลต้นทาง</h2>
+            <div class="nxbk-flds" id="g-src"></div>
+          </div>
+          <div class="nxbk-grp">
+            <h2 id="h-st">วิธี backup และการเก็บย้อนหลัง</h2>
+            <div><span class="nx-seg" role="group" aria-labelledby="h-st">
+              <button type="button" id="st-gfs" aria-pressed="true">GFS (full + incremental)</button>
+              <button type="button" id="st-forever" aria-pressed="false">Forever-incremental</button>
+            </span></div>
+            <div class="nxbk-flds" id="g-keep"></div>
+          </div>
+          <div class="nxbk-grp">
+            <h2>การลดขนาดและพื้นที่ทำงาน</h2>
+            <div class="nxbk-flds" id="g-red"></div>
+          </div>
+        </section>
+
+        <section class="nxrd-comp" aria-label="ผลการคำนวณ">
+          <div class="nxrd-lvh"><h2>สำเนาที่เก็บไว้</h2><p>กล่องกว้าง = full · กล่องแคบ = incremental</p></div>
+          <div class="nxbk-card" id="tiers"></div>
+
+          <div class="nxbk-rhead">
+            <div class="nxbk-rset"><h2 id="h-par">ดิสก์ลูกละเท่าไร — การป้องกัน</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-par" id="paropts"></div></div>
+            <div class="nxbk-rset"><h2 id="h-fs">หักพื้นที่ filesystem (ประมาณ)</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-fs" id="fsopts"></div></div>
+          </div>
+          <div class="nxbk-card" id="recs"></div>
+
+          <div class="nx-banner nxbk-rule"><span>ควรมี backup อย่างน้อย <b>3 ชุด</b> บนสื่อ <b>2 ชนิด</b> และ <b>1 ชุด</b>อยู่นอกสถานที่หรือแก้ไขไม่ได้ (กฎ 3-2-1)</span></div>
+          <div class="nxrd-foot"><p>ตัวเลขเป็นค่าประมาณ ซอฟต์แวร์ backup แต่ละตัวคำนวณต่างกัน · ขนาดสำเนาทุกชุดคิดจากขนาดข้อมูลปลายแผน (หลังโตแล้ว) จึงเผื่อไว้ทางมาก</p></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ตรรกะเดียวกับ src/lib/storage-calc/backup.ts (ในโค้ดจริงเรียกไฟล์นั้น ไม่เขียนซ้ำ) */
+const FS=[{key:"none",label:"ไม่หัก",pct:0},{key:"xfs",label:"XFS (~1%)",pct:.01},{key:"ext4",label:"EXT4 (~2%)",pct:.02},{key:"zfs",label:"ZFS (~3%)",pct:.03},{key:"btrfs",label:"Btrfs (~4%)",pct:.04}];
+const SIZES=[2,4,6,8,10,12,14,16,18,20,22,24],BAYS=[2,4,5,6,8,12,16,24];
+const nn=x=>Number.isFinite(x)&&x>0?x:0;
+function calc(i){
+  if(!(i.sourceTb>0))return{ok:false,field:"sourceTb",error:"ใส่ขนาดข้อมูลต้นทางมากกว่า 0 TB"};
+  if(i.dedupeRatio<1)return{ok:false,field:"dedupeRatio",error:"อัตรา dedupe ต้องไม่ต่ำกว่า 1 เท่า"};
+  if(i.compressionPct<0||i.compressionPct>=100)return{ok:false,field:"compressionPct",error:"ประหยัดจากการบีบอัดต้องอยู่ระหว่าง 0–99%"};
+  const projected=i.sourceTb*(1+nn(i.annualGrowthPct)/100)**nn(i.planYears),reduce=(1-i.compressionPct/100)/i.dedupeRatio;
+  const fullTb=projected*reduce,incrementalTb=projected*(nn(i.dailyChangePct)/100)*reduce;
+  const fullCount=1+(i.strategy==="gfs"?nn(i.weeklyFulls)+nn(i.monthlyFulls)+nn(i.yearlyFulls):0),incrementalCount=nn(i.dailyKeep);
+  const fullsTb=fullCount*fullTb,incrementalsTb=incrementalCount*incrementalTb,base=fullsTb+incrementalsTb,workspaceTb=base*(nn(i.workspacePct)/100);
+  return{ok:true,projected,fullTb,incrementalTb,fullCount,incrementalCount,fullsTb,incrementalsTb,workspaceTb,requiredTb:base+workspaceTb};
+}
+function recommend(req,parity,fsPct){return BAYS.map(bays=>{const d=bays-parity;if(d<1)return{bays,driveTb:null};for(const s of SIZES){const u=d*s*(1-fsPct);if(u>=req)return{bays,driveTb:s,usableTb:u}}return{bays,driveTb:null}})}
+const tib=tb=>tb*1e12/2**40;
+const fmt=n=>n>=100?n.toFixed(0):n>=10?n.toFixed(1).replace(/\.0$/,""):n.toFixed(2).replace(/\.?0+$/,"");
+
+const F={sourceTb:["ขนาดข้อมูล","TB","src"],dailyChangePct:["เปลี่ยนแปลงต่อวัน","%","src"],annualGrowthPct:["ข้อมูลโตต่อปี","%","src"],planYears:["วางแผนล่วงหน้า","ปี","src"],
+ dailyKeep:["เก็บ incremental รายวัน","วัน","keep"],weeklyFulls:["full รายสัปดาห์","ชุด","keep",1],monthlyFulls:["full รายเดือน","ชุด","keep",1],yearlyFulls:["full รายปี","ชุด","keep",1],
+ compressionPct:["ประหยัดจากการบีบอัด","%","red"],dedupeRatio:["อัตรา dedupe","เท่า","red"],workspacePct:["พื้นที่ทำงาน","%","red",0,"เผื่อ merge/ซ่อมข้อมูล"]};
+const st={d:{sourceTb:"10",dailyChangePct:"2",annualGrowthPct:"15",planYears:"1",dailyKeep:"14",weeklyFulls:"4",monthlyFulls:"12",yearlyFulls:"1",compressionPct:"30",dedupeRatio:"1.5",workspacePct:"20"},strategy:"gfs",parity:2,fs:"xfs"};
+const $=id=>document.getElementById(id),R=document.documentElement,num=s=>{const n=Number(s);return Number.isFinite(n)?n:0};
+
+function fields(){
+  for(const g of ["src","keep","red"])$("g-"+g).innerHTML=Object.entries(F).filter(([k,v])=>v[2]===g&&!(v[3]===1&&st.strategy!=="gfs")).map(([k,v])=>
+    `<label class="nxbk-fld"><span>${v[0]}</span><span class="nxbk-box"><input id="f-${k}" data-f="${k}" type="text" inputmode="decimal" autocomplete="off" value="${st.d[k]}" aria-describedby="e-${k}"><i>${v[1]}</i></span><small id="e-${k}" ${v[4]?"":"hidden"}>${v[4]||""}</small></label>`).join("");
+}
+function render(){
+  const i={strategy:st.strategy};for(const k in st.d)i[k]=num(st.d[k]);for(const k of ["dailyKeep","weeklyFulls","monthlyFulls","yearlyFulls"])i[k]=Math.floor(i[k]);
+  const r=calc(i),fs=FS.find(f=>f.key===st.fs),gfs=st.strategy==="gfs";
+  for(const k in F){const inp=$("f-"+k),e=$("e-"+k);if(!inp)continue;const bad=!r.ok&&r.field===k;inp.setAttribute("aria-invalid",String(bad));e.className=bad?"err":"";e.textContent=bad?r.error:(F[k][4]||"");e.hidden=!bad&&!F[k][4]}
+  $("paropts").innerHTML=[1,2].map(p=>`<button type="button" class="nxrd-opt" data-par="${p}" aria-pressed="${p===st.parity}">ทนพัง ${p} ลูก</button>`).join("");
+  $("fsopts").innerHTML=FS.map(f=>`<button type="button" class="nxrd-opt" data-fs="${f.key}" aria-pressed="${f.key===st.fs}">${f.label}</button>`).join("");
+  if(!r.ok){$("num-b").textContent="—";$("sub").className="nxrd-err";$("sub").setAttribute("role","alert");$("sub").textContent=r.error;$("space").hidden=$("go").hidden=true;
+    $("tiers").innerHTML=$("recs").innerHTML=`<div class="nxbk-rec na"><span>—</span><span class="why">แก้ช่องที่ขึ้นข้อความสีแดงทางซ้ายก่อน</span></div>`;return}
+  $("num-b").textContent=fmt(r.requiredTb);$("sub").className="nx-sub";$("sub").removeAttribute("role");
+  $("sub").innerHTML=`≈ <b>${fmt(tib(r.requiredTb))} TiB</b> · ข้อมูลต้นทางจะโตเป็น <b>${fmt(r.projected)} TB</b> ใน ${fmt(i.planYears)} ปี`;
+  $("space").hidden=$("go").hidden=false;
+  const parts=[["nxrd-s-use",`full ${r.fullCount} ชุด × ${fmt(r.fullTb)} TB`,r.fullsTb],["nxrd-s-prot",`incremental ${r.incrementalCount} วัน × ${fmt(r.incrementalTb)} TB`,r.incrementalsTb],["nxrd-s-fs",`พื้นที่ทำงาน ${fmt(i.workspacePct)}%`,r.workspaceTb]];
+  $("bar").innerHTML=parts.filter(p=>p[2]>0).map(p=>`<i class="${p[0]}" style="flex:${p[2]} 0 0"></i>`).join("");
+  $("bar").setAttribute("aria-label",parts.map(p=>`${p[1]} รวม ${fmt(p[2])} TB`).join(" "));
+  $("lg").innerHTML=parts.map(p=>`<li class="${p[2]>0?"":"zero"}"><i class="${p[0]}"></i><span>${p[1]}</span><b>${fmt(p[2])} TB</b></li>`).join("");
+  const blk=n=>{const m=Math.min(n,40);return "<i></i>".repeat(m)+(n>m?`<em>+${n-m}</em>`:"")};
+  const T=[["ชุดปัจจุบัน","full ที่ใช้งานอยู่",1,r.fullTb,0,1]];
+  if(gfs)T.push(["รายสัปดาห์","full ย้อนหลัง",nn(i.weeklyFulls),r.fullTb,0],["รายเดือน","full ย้อนหลัง",nn(i.monthlyFulls),r.fullTb,0],["รายปี","full ย้อนหลัง",nn(i.yearlyFulls),r.fullTb,0]);
+  T.push(["รายวัน","incremental",r.incrementalCount,r.incrementalTb,1]);
+  $("tiers").innerHTML=T.map(t=>`<div class="nxbk-tier${t[2]>0?"":" off"}"><span class="nxbk-tn"><b>${t[0]}</b><span>${t[1]}</span></span><span class="nxbk-blk${t[4]?" inc":""}" aria-hidden="true">${t[2]>0?blk(t[2]):"<em>ไม่เก็บ</em>"}</span><span class="nxbk-tv"><b>${fmt(t[2]*t[3])} TB</b><span>${t[2]} ${t[4]?"วัน":"ชุด"} × ${fmt(t[3])} TB</span></span></div>`).join("");
+  $("recs").innerHTML=recommend(r.requiredTb,st.parity,fs.pct).map(x=>x.driveTb!=null
+    ?`<a class="nxbk-rec" href="#"><span>${x.bays} ช่อง</span><span><b>ลูกละ ${x.driveTb} TB</b><small>ใช้ได้ ${fmt(x.usableTb)} TB · เหลือ ${fmt(x.usableTb-r.requiredTb)} TB</small></span><span class="go">ลองในหน้าคำนวณ RAID →</span></a>`
+    :`<div class="nxbk-rec na"><span>${x.bays} ช่อง</span><span class="why">ไม่พอ ต้องเพิ่มช่องหรือแบ่งหลายเครื่อง</span></div>`).join("");
+}
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.f;if(!k)return;e.target.value=e.target.value.replace(/[^\d.]/g,"");st.d[k]=e.target.value;render()});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,a");if(!t)return;
+  if(t.tagName==="A"){e.preventDefault();return}
+  if(t.dataset.par)st.parity=+t.dataset.par;else if(t.dataset.fs)st.fs=t.dataset.fs;
+  else if(t.id==="st-gfs"||t.id==="st-forever"){st.strategy=t.id.slice(3);$("st-gfs").setAttribute("aria-pressed",String(st.strategy==="gfs"));$("st-forever").setAttribute("aria-pressed",String(st.strategy!=="gfs"));fields()}
+  else if(t.id==="m-dark"){mode(true);return}else if(t.id==="m-light"){mode(false);return}else return;
+  render();
+});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);fields();render();
+</script>

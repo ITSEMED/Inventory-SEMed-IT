@@ -1,0 +1,205 @@
+<title>คำนวณพื้นที่ Backup แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ชั้นเก็บสำเนา" — /tools/backup-calculator
+   งานของหน้า: คนที่จะตั้งระบบ backup อยากรู้ว่าที่เก็บต้องใหญ่แค่ไหน จากขนาดข้อมูล + นโยบายเก็บย้อนหลัง แล้วเอาตัวเลขไปเลือกดิสก์
+   ของเฉพาะเรื่องนี้ = "สำเนาที่เก็บไว้" (ชุด full รายสัปดาห์/เดือน/ปี + incremental รายวัน) จึงวาดเป็นชั้นให้เห็นว่าพื้นที่ไปอยู่กับสำเนาชุดไหน
+   โครง: ซ้าย = ของที่กรอก 3 กลุ่ม (ทุกช่องมีหน่วยกำกับในช่อง) · ขวา = ตัวเลขพื้นที่ที่ต้องมี + แถบส่วนประกอบ → ชั้นเก็บสำเนา → ดิสก์ที่ควรใช้ต่อจำนวนช่อง (กดแถวเปิดหน้าคำนวณ RAID พร้อมชุดนั้น)
+   ฟังก์ชันเดิมอยู่ครบ: 11 ช่องกรอก · GFS/Forever-incremental · TB/TiB · ข้อมูลต้นทางหลังโต · ส่วนประกอบ 3 บรรทัด + รวม · การป้องกันทนพัง 1/2 ลูก · หัก filesystem · คำแนะนำดิสก์ 8 ขนาดเครื่อง · ข้อความเมื่อกรอกผิด · กฎ 3-2-1 */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/storage/nx-raid-calculator.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__BACKUP_START__*/
+/* คำนวณพื้นที่ Backup — ตัวย่อ class: nxbk- · โครงหน้า ปุ่มตัวเลือก แถบพื้นที่ และท้ายหน้า ใช้ nxrd- ร่วมกับหน้าคำนวณ RAID (nx-raid-calculator.css) */
+.nxbk-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.nxbk-grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nxbk-flds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+@container (max-width: 400px) { .nxbk-flds { grid-template-columns: minmax(0, 1fr); } }
+.nxbk-fld { display: grid; gap: 6px; min-width: 0; }
+.nxbk-fld > span { font-size: 14px; color: var(--nx-soft); }
+.nxbk-box { position: relative; display: block; }
+.nasx .nxbk-box input { width: 100%; min-height: 44px; padding: 0 52px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nasx .nxbk-box input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nasx .nxbk-box input[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxbk-box i { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
+.nxbk-fld small { font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxbk-fld small.err { color: var(--nx-crit); font-weight: 500; }
+
+.nxbk-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); }
+.nxbk-go:hover { opacity: 0.9; }
+
+/* ชั้นเก็บสำเนา: หนึ่งแถว = สำเนาหนึ่งชนิด · กล่องกว้าง = full กล่องแคบ = incremental */
+.nxbk-card { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxbk-tier { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; min-height: 60px; padding: 10px 18px; border-top: 1px solid var(--nx-line); }
+.nxbk-tier:first-child { border-top: 0; }
+.nxbk-tn b { display: block; font-weight: 500; font-size: 15px; }
+.nxbk-tn span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxbk-blk { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-width: 0; }
+.nxbk-blk i { width: 13px; height: 22px; border-radius: 3px; background: var(--nx-inv); }
+.nxbk-blk.inc i { width: 5px; background: rgb(var(--nx-w) / 0.4); }
+.nxbk-blk em { font-style: normal; font-size: 13px; color: var(--nx-muted); margin-left: 4px; }
+.nxbk-tv { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxbk-tv b { display: block; font-weight: 500; font-size: 15px; }
+.nxbk-tv span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxbk-tier.off { opacity: 0.5; }
+@container (max-width: 520px) {
+  .nxbk-tier { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; }
+  .nxbk-blk { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ดิสก์ที่ควรใช้ต่อจำนวนช่อง — แถวที่พอ = ลิงก์ไปหน้าคำนวณ RAID พร้อมชุดนั้น */
+.nxbk-rhead { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+.nxbk-rset { display: grid; gap: 8px; }
+.nasx .nxbk-rec { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 56px; padding: 8px 18px; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; font-size: 15px; transition: background 0.15s; }
+.nasx .nxbk-rec:first-child { border-top: 0; }
+.nasx a.nxbk-rec:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx a.nxbk-rec:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nxbk-rec > span:first-child { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxbk-rec small { display: block; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec .go { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxbk-rec.na { color: var(--nx-muted); }
+.nxbk-rec.na .why { grid-column: 2 / -1; font-size: 14px; }
+@container (max-width: 520px) {
+  .nasx .nxbk-rec { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px; }
+  .nxbk-rec .go { display: none; }
+}
+.nxbk-rule { --bc: var(--nx-warn); }
+/*__BACKUP_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "ชั้นเก็บสำเนา"</b> · ใช้งานได้จริงทั้งหน้า: แก้ตัวเลขทางซ้ายแล้วดูผลทางขวา · สลับ GFS / Forever-incremental · ลองลบ "ขนาดข้อมูล" ให้ว่างเพื่อดูข้อความเมื่อกรอกผิด · ค่าเริ่มต้นเหมือนหน้าปัจจุบัน (ลิงก์ไปหน้าคำนวณ RAID ในแบบนี้กดแล้วไม่ไปไหน)</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxrd">
+      <div class="nxrd-grid nx-enter">
+
+        <section class="nxrd-hero nx-hero" aria-labelledby="h-need">
+          <p class="nx-k" id="h-need">ที่เก็บ backup ต้องมีพื้นที่ใช้ได้</p>
+          <p class="nx-num" aria-live="polite"><b id="num-b">—</b><span>TB</span></p>
+          <p class="nx-sub" id="sub"></p>
+          <div class="nxrd-space" id="space">
+            <div class="nxrd-bar" id="bar" role="img"></div>
+            <ul class="nxrd-lg" id="lg"></ul>
+          </div>
+          <a class="nxbk-go" id="go" href="#">ดูว่า RAID ชนิดไหนพอ →</a>
+        </section>
+
+        <section class="nxrd-mach nxbk-in" aria-label="ข้อมูลที่ใช้คำนวณ">
+          <div class="nxbk-grp">
+            <h2>ข้อมูลต้นทาง</h2>
+            <div class="nxbk-flds" id="g-src"></div>
+          </div>
+          <div class="nxbk-grp">
+            <h2 id="h-st">วิธี backup และการเก็บย้อนหลัง</h2>
+            <div><span class="nx-seg" role="group" aria-labelledby="h-st">
+              <button type="button" id="st-gfs" aria-pressed="true">GFS (full + incremental)</button>
+              <button type="button" id="st-forever" aria-pressed="false">Forever-incremental</button>
+            </span></div>
+            <div class="nxbk-flds" id="g-keep"></div>
+          </div>
+          <div class="nxbk-grp">
+            <h2>การลดขนาดและพื้นที่ทำงาน</h2>
+            <div class="nxbk-flds" id="g-red"></div>
+          </div>
+        </section>
+
+        <section class="nxrd-comp" aria-label="ผลการคำนวณ">
+          <div class="nxrd-lvh"><h2>สำเนาที่เก็บไว้</h2><p>กล่องกว้าง = full · กล่องแคบ = incremental</p></div>
+          <div class="nxbk-card" id="tiers"></div>
+
+          <div class="nxbk-rhead">
+            <div class="nxbk-rset"><h2 id="h-par">ดิสก์ลูกละเท่าไร — การป้องกัน</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-par" id="paropts"></div></div>
+            <div class="nxbk-rset"><h2 id="h-fs">หักพื้นที่ filesystem (ประมาณ)</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-fs" id="fsopts"></div></div>
+          </div>
+          <div class="nxbk-card" id="recs"></div>
+
+          <div class="nx-banner nxbk-rule"><span>ควรมี backup อย่างน้อย <b>3 ชุด</b> บนสื่อ <b>2 ชนิด</b> และ <b>1 ชุด</b>อยู่นอกสถานที่หรือแก้ไขไม่ได้ (กฎ 3-2-1)</span></div>
+          <div class="nxrd-foot"><p>ตัวเลขเป็นค่าประมาณ ซอฟต์แวร์ backup แต่ละตัวคำนวณต่างกัน · ขนาดสำเนาทุกชุดคิดจากขนาดข้อมูลปลายแผน (หลังโตแล้ว) จึงเผื่อไว้ทางมาก</p></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ตรรกะเดียวกับ src/lib/storage-calc/backup.ts (ในโค้ดจริงเรียกไฟล์นั้น ไม่เขียนซ้ำ) */
+const FS=[{key:"none",label:"ไม่หัก",pct:0},{key:"xfs",label:"XFS (~1%)",pct:.01},{key:"ext4",label:"EXT4 (~2%)",pct:.02},{key:"zfs",label:"ZFS (~3%)",pct:.03},{key:"btrfs",label:"Btrfs (~4%)",pct:.04}];
+const SIZES=[2,4,6,8,10,12,14,16,18,20,22,24],BAYS=[2,4,5,6,8,12,16,24];
+const nn=x=>Number.isFinite(x)&&x>0?x:0;
+function calc(i){
+  if(!(i.sourceTb>0))return{ok:false,field:"sourceTb",error:"ใส่ขนาดข้อมูลต้นทางมากกว่า 0 TB"};
+  if(i.dedupeRatio<1)return{ok:false,field:"dedupeRatio",error:"อัตรา dedupe ต้องไม่ต่ำกว่า 1 เท่า"};
+  if(i.compressionPct<0||i.compressionPct>=100)return{ok:false,field:"compressionPct",error:"ประหยัดจากการบีบอัดต้องอยู่ระหว่าง 0–99%"};
+  const projected=i.sourceTb*(1+nn(i.annualGrowthPct)/100)**nn(i.planYears),reduce=(1-i.compressionPct/100)/i.dedupeRatio;
+  const fullTb=projected*reduce,incrementalTb=projected*(nn(i.dailyChangePct)/100)*reduce;
+  const fullCount=1+(i.strategy==="gfs"?nn(i.weeklyFulls)+nn(i.monthlyFulls)+nn(i.yearlyFulls):0),incrementalCount=nn(i.dailyKeep);
+  const fullsTb=fullCount*fullTb,incrementalsTb=incrementalCount*incrementalTb,base=fullsTb+incrementalsTb,workspaceTb=base*(nn(i.workspacePct)/100);
+  return{ok:true,projected,fullTb,incrementalTb,fullCount,incrementalCount,fullsTb,incrementalsTb,workspaceTb,requiredTb:base+workspaceTb};
+}
+function recommend(req,parity,fsPct){return BAYS.map(bays=>{const d=bays-parity;if(d<1)return{bays,driveTb:null};for(const s of SIZES){const u=d*s*(1-fsPct);if(u>=req)return{bays,driveTb:s,usableTb:u}}return{bays,driveTb:null}})}
+const tib=tb=>tb*1e12/2**40;
+const fmt=n=>n>=100?n.toFixed(0):n>=10?n.toFixed(1).replace(/\.0$/,""):n.toFixed(2).replace(/\.?0+$/,"");
+
+const F={sourceTb:["ขนาดข้อมูล","TB","src"],dailyChangePct:["เปลี่ยนแปลงต่อวัน","%","src"],annualGrowthPct:["ข้อมูลโตต่อปี","%","src"],planYears:["วางแผนล่วงหน้า","ปี","src"],
+ dailyKeep:["เก็บ incremental รายวัน","วัน","keep"],weeklyFulls:["full รายสัปดาห์","ชุด","keep",1],monthlyFulls:["full รายเดือน","ชุด","keep",1],yearlyFulls:["full รายปี","ชุด","keep",1],
+ compressionPct:["ประหยัดจากการบีบอัด","%","red"],dedupeRatio:["อัตรา dedupe","เท่า","red"],workspacePct:["พื้นที่ทำงาน","%","red",0,"เผื่อ merge/ซ่อมข้อมูล"]};
+const st={d:{sourceTb:"10",dailyChangePct:"2",annualGrowthPct:"15",planYears:"1",dailyKeep:"14",weeklyFulls:"4",monthlyFulls:"12",yearlyFulls:"1",compressionPct:"30",dedupeRatio:"1.5",workspacePct:"20"},strategy:"gfs",parity:2,fs:"xfs"};
+const $=id=>document.getElementById(id),R=document.documentElement,num=s=>{const n=Number(s);return Number.isFinite(n)?n:0};
+
+function fields(){
+  for(const g of ["src","keep","red"])$("g-"+g).innerHTML=Object.entries(F).filter(([k,v])=>v[2]===g&&!(v[3]===1&&st.strategy!=="gfs")).map(([k,v])=>
+    `<label class="nxbk-fld"><span>${v[0]}</span><span class="nxbk-box"><input id="f-${k}" data-f="${k}" type="text" inputmode="decimal" autocomplete="off" value="${st.d[k]}" aria-describedby="e-${k}"><i>${v[1]}</i></span><small id="e-${k}" ${v[4]?"":"hidden"}>${v[4]||""}</small></label>`).join("");
+}
+function render(){
+  const i={strategy:st.strategy};for(const k in st.d)i[k]=num(st.d[k]);for(const k of ["dailyKeep","weeklyFulls","monthlyFulls","yearlyFulls"])i[k]=Math.floor(i[k]);
+  const r=calc(i),fs=FS.find(f=>f.key===st.fs),gfs=st.strategy==="gfs";
+  for(const k in F){const inp=$("f-"+k),e=$("e-"+k);if(!inp)continue;const bad=!r.ok&&r.field===k;inp.setAttribute("aria-invalid",String(bad));e.className=bad?"err":"";e.textContent=bad?r.error:(F[k][4]||"");e.hidden=!bad&&!F[k][4]}
+  $("paropts").innerHTML=[1,2].map(p=>`<button type="button" class="nxrd-opt" data-par="${p}" aria-pressed="${p===st.parity}">ทนพัง ${p} ลูก</button>`).join("");
+  $("fsopts").innerHTML=FS.map(f=>`<button type="button" class="nxrd-opt" data-fs="${f.key}" aria-pressed="${f.key===st.fs}">${f.label}</button>`).join("");
+  if(!r.ok){$("num-b").textContent="—";$("sub").className="nxrd-err";$("sub").setAttribute("role","alert");$("sub").textContent=r.error;$("space").hidden=$("go").hidden=true;
+    $("tiers").innerHTML=$("recs").innerHTML=`<div class="nxbk-rec na"><span>—</span><span class="why">แก้ช่องที่ขึ้นข้อความสีแดงทางซ้ายก่อน</span></div>`;return}
+  $("num-b").textContent=fmt(r.requiredTb);$("sub").className="nx-sub";$("sub").removeAttribute("role");
+  $("sub").innerHTML=`≈ <b>${fmt(tib(r.requiredTb))} TiB</b> · ข้อมูลต้นทางจะโตเป็น <b>${fmt(r.projected)} TB</b> ใน ${fmt(i.planYears)} ปี`;
+  $("space").hidden=$("go").hidden=false;
+  const parts=[["nxrd-s-use",`full ${r.fullCount} ชุด × ${fmt(r.fullTb)} TB`,r.fullsTb],["nxrd-s-prot",`incremental ${r.incrementalCount} วัน × ${fmt(r.incrementalTb)} TB`,r.incrementalsTb],["nxrd-s-fs",`พื้นที่ทำงาน ${fmt(i.workspacePct)}%`,r.workspaceTb]];
+  $("bar").innerHTML=parts.filter(p=>p[2]>0).map(p=>`<i class="${p[0]}" style="flex:${p[2]} 0 0"></i>`).join("");
+  $("bar").setAttribute("aria-label",parts.map(p=>`${p[1]} รวม ${fmt(p[2])} TB`).join(" "));
+  $("lg").innerHTML=parts.map(p=>`<li class="${p[2]>0?"":"zero"}"><i class="${p[0]}"></i><span>${p[1]}</span><b>${fmt(p[2])} TB</b></li>`).join("");
+  const blk=n=>{const m=Math.min(n,40);return "<i></i>".repeat(m)+(n>m?`<em>+${n-m}</em>`:"")};
+  const T=[["ชุดปัจจุบัน","full ที่ใช้งานอยู่",1,r.fullTb,0,1]];
+  if(gfs)T.push(["รายสัปดาห์","full ย้อนหลัง",nn(i.weeklyFulls),r.fullTb,0],["รายเดือน","full ย้อนหลัง",nn(i.monthlyFulls),r.fullTb,0],["รายปี","full ย้อนหลัง",nn(i.yearlyFulls),r.fullTb,0]);
+  T.push(["รายวัน","incremental",r.incrementalCount,r.incrementalTb,1]);
+  $("tiers").innerHTML=T.map(t=>`<div class="nxbk-tier${t[2]>0?"":" off"}"><span class="nxbk-tn"><b>${t[0]}</b><span>${t[1]}</span></span><span class="nxbk-blk${t[4]?" inc":""}" aria-hidden="true">${t[2]>0?blk(t[2]):"<em>ไม่เก็บ</em>"}</span><span class="nxbk-tv"><b>${fmt(t[2]*t[3])} TB</b><span>${t[2]} ${t[4]?"วัน":"ชุด"} × ${fmt(t[3])} TB</span></span></div>`).join("");
+  $("recs").innerHTML=recommend(r.requiredTb,st.parity,fs.pct).map(x=>x.driveTb!=null
+    ?`<a class="nxbk-rec" href="#"><span>${x.bays} ช่อง</span><span><b>ลูกละ ${x.driveTb} TB</b><small>ใช้ได้ ${fmt(x.usableTb)} TB · เหลือ ${fmt(x.usableTb-r.requiredTb)} TB</small></span><span class="go">ลองในหน้าคำนวณ RAID →</span></a>`
+    :`<div class="nxbk-rec na"><span>${x.bays} ช่อง</span><span class="why">ไม่พอ ต้องเพิ่มช่องหรือแบ่งหลายเครื่อง</span></div>`).join("");
+}
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.f;if(!k)return;e.target.value=e.target.value.replace(/[^\d.]/g,"");st.d[k]=e.target.value;render()});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,a");if(!t)return;
+  if(t.tagName==="A"){e.preventDefault();return}
+  if(t.dataset.par)st.parity=+t.dataset.par;else if(t.dataset.fs)st.fs=t.dataset.fs;
+  else if(t.id==="st-gfs"||t.id==="st-forever"){st.strategy=t.id.slice(3);$("st-gfs").setAttribute("aria-pressed",String(st.strategy==="gfs"));$("st-forever").setAttribute("aria-pressed",String(st.strategy!=="gfs"));fields()}
+  else if(t.id==="m-dark"){mode(true);return}else if(t.id==="m-light"){mode(false);return}else return;
+  render();
+});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);fields();render();
+</script>

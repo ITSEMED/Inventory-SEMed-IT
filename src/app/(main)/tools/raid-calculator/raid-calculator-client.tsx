@@ -66,8 +66,11 @@ export function RaidCalculatorClient({ initial = {} }: { /** ค่าจาก�
 
   const failedIdx = arraySlots.map((slot, i) => (failed.has(slot) ? i : -1)).filter((i) => i >= 0);
   const failedCount = failedIdx.length;
-  const sparesAlive = spareSlots.filter((slot) => !failed.has(slot)).length;
-  const sparesFailed = spareSlots.length - sparesAlive;
+  // ดิสก์สำรองที่เล็กกว่าดิสก์ในชุดเข้าแทนไม่ได้ (เทียบกับลูกเล็กสุดของชุด)
+  const minArrayTb = diskCount > 0 ? Math.min(...diskSizes) : 0;
+  const sparesTooSmall = spareSlots.filter((slot) => (slots[slot - 1] as number) < minArrayTb).length;
+  const sparesAlive = spareSlots.filter((slot) => !failed.has(slot) && (slots[slot - 1] as number) >= minArrayTb).length;
+  const sparesFailed = spareSlots.filter((slot) => failed.has(slot)).length;
   const alive = survives(level, diskCount, failedIdx);
   const sim = mode === "simulate";
   const health = failedCount === 0 ? (sparesFailed > 0 ? "warn" : "ok") : alive ? "warn" : "fail";
@@ -228,6 +231,12 @@ export function RaidCalculatorClient({ initial = {} }: { /** ค่าจาก�
                           {sparesAlive > 0 && " · ดิสก์สำรองเข้าแทนเองทันที"}
                         </dd>
                       )}
+                    </div>
+                  )}
+                  {sparesTooSmall > 0 && (
+                    <div>
+                      <dt>ดิสก์สำรอง</dt>
+                      <dd><b className="crit">เข้าแทนไม่ได้ {sparesTooSmall} ลูก</b> เล็กกว่าดิสก์ในชุด ตัวสำรองต้องไม่เล็กกว่า {minArrayTb} TB</dd>
                     </div>
                   )}
                   {totalPrice != null && (
