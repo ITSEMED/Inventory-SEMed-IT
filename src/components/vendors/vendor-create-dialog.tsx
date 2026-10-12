@@ -10,6 +10,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { createVendor, uploadVendorLogo } from "@/lib/actions/vendor";
 import { listVendorServiceTypes } from "@/lib/actions/lookups";
 import {
@@ -21,7 +22,11 @@ import {
  * เดิมคือ contracts/vendor-quick-add-dialog.tsx (4 ช่อง ไม่มีโลโก้/กล่องสรุป error) — ยุบรวม 2569-09-23
  * บันทึกเสร็จพาไปหน้าร้านใหม่ทันที (สิ่งที่มักทำต่อคือเพิ่มสัญญา/ผู้ติดต่อคนอื่น ซึ่งทำได้ที่หน้านั้น)
  */
-export function VendorCreateDialog({ vendors }: { vendors: { id: number; name: string }[] }) {
+export function VendorCreateDialog({ vendors, trigger }: {
+  vendors: { id: number; name: string }[];
+  /** ปุ่มเปิดของหน้า (หน้าธีม nx วาดปุ่มเอง) — ไม่ส่ง = ปุ่มมาตรฐาน */
+  trigger?: (open: () => void) => React.ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -84,11 +89,13 @@ export function VendorCreateDialog({ vendors }: { vendors: { id: number; name: s
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เพิ่มผู้ให้บริการ
-      </Button>
+      {trigger ? trigger(() => setOpen(true)) : (
+        <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มผู้ให้บริการ
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpenAndReset); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>เพิ่มผู้ให้บริการ</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <FormErrorSummary ref={summaryRef} errors={errors} />

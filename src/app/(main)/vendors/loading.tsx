@@ -1,13 +1,24 @@
 import { TopBar } from "@/components/layout/topbar";
-import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/vendors/nx-vendors.css";
 
-/** route นี้ดึงผู้ขายทั้งหมดพร้อม contracts+assets ซ้อน (nested include) — กันจอว่างระหว่างรอ (DESIGN.md §12) */
+/** โครงร่างตอนโหลด — จองพื้นที่ตามผังของหน้าจริง (เส้นเวลาสัญญา → ช่องค้นหา → รายชื่อคู่นามบัตร) (DESIGN.md §12) */
 export default function Loading() {
   return (
     <div className="flex flex-col">
       <TopBar title="ผู้ให้บริการ" subtitle="กำลังโหลด…" />
-      <div className="flex-1 p-6">
-        <TableSkeleton rows={8} />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxvd">
+            <span className="nx-sk h-[250px]" />
+            <span className="nx-sk h-[56px]" />
+            <div className="nxvd-two">
+              <span className="nx-sk h-[640px]" />
+              <span className="nx-sk hidden h-[520px] lg:block" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
