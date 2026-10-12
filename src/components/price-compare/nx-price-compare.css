@@ -120,7 +120,8 @@
 .nxpc-leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .nxpc-leg span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: rgb(var(--nx-w) / var(--o)); }
 .nxpc-ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
-.nxpc-rk { display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; padding: 16px; min-width: 0; }
+/* max-width: ใบที่มีร้านเดียวหรือสองร้าน การ์ดไม่ยืดเต็มความกว้างของหน้า */
+.nxpc-rk { display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; padding: 16px; min-width: 0; max-width: 560px; }
 .nxpc-rk.sel { border-color: color-mix(in srgb, var(--nx-ok) 55%, transparent); }
 .nxpc-rk.out { background: none; box-shadow: none; border-style: dashed; }
 .nxpc-rk .top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; }
