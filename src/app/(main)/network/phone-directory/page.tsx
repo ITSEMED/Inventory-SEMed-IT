@@ -100,7 +100,8 @@ const getCachedPhoneDirectoryData = unstable_cache(
 );
 
 /** ทะเบียนเบอร์โทร — หน้าจอ: nx-phone-directory.tsx · ตรรกะ: lib/phone-directory/phone-view.pure.ts */
-export default async function PhoneDirectoryPage() {
+export default async function PhoneDirectoryPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string }> }) {
+  const { tab, view } = await searchParams;
   const [{ entries, departments, sites, simRows }, simAssetOptionsRaw] = await Promise.all([
     getCachedPhoneDirectoryData(),
     listUnlinkedSimAssets(),
@@ -125,7 +126,8 @@ export default async function PhoneDirectoryPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxPhoneDirectory sims={sims} entries={entries} departments={departments} sites={sites} assetOptions={simAssetOptions} />
+          <NxPhoneDirectory sims={sims} entries={entries} departments={departments} sites={sites} assetOptions={simAssetOptions}
+            initialTab={tab === "desk" ? "desk" : "sim"} initialDeskView={view === "table" ? "table" : "sheet"} />
         </div>
       </div>
     </PageShell>

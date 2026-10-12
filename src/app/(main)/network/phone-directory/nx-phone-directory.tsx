@@ -32,7 +32,8 @@ const NIL = <span className="nil">ยังไม่ระบุ</span>;
 const SIM_STATUS_LABEL: Record<string, string> = { active: "ใช้งานอยู่", spare: "สำรอง", inactive: "ปิดใช้งาน", lost: "สูญหาย" };
 const SIM_STATUS_CLASS: Record<string, string> = { active: "", spare: "spare", inactive: "off", lost: "lost" };
 
-type Tab = "sim" | "desk";
+export type Tab = "sim" | "desk";
+export type DeskView = "sheet" | "table";
 type SimFilter = "all" | "มือถือ" | "แท็บเล็ต" | "เราเตอร์" | "exp" | "priced";
 type DeskFilter = "all" | "asset" | "float" | "dupe" | "nodept";
 type SortState = { key: string; dir: 1 | -1 };
@@ -203,12 +204,13 @@ function Empty({ hasAny, what, onClear }: { hasAny: boolean; what: string; onCle
   );
 }
 
-export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptions }: {
+export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptions, initialTab, initialDeskView }: {
   sims: SimRow[]; entries: PhoneEntry[]; departments: DepartmentOption[]; sites: SiteOption[]; assetOptions: SimAssetOption[];
+  initialTab: Tab; initialDeskView: DeskView;
 }) {
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<Tab>("sim");
+  const [tab, setTabState] = useState<Tab>(initialTab);
   const [query, setQuery] = useState("");
 
   const [simFilter, setSimFilter] = useState<SimFilter>("all");
@@ -219,7 +221,18 @@ export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptio
   const [simCols, toggleSimCol] = useColumnSet("nxph-cols-sim", ["dev", "pkg", "holder", "exp"]);
 
   const [deskFilter, setDeskFilter] = useState<DeskFilter>("all");
-  const [deskView, setDeskView] = useState<"sheet" | "table">("sheet");
+  const [deskView, setDeskViewState] = useState<DeskView>(initialDeskView);
+
+  // ทะเบียนและมุมมองที่เปิดอยู่เก็บใน URL — หลังบันทึก หน้าถูกวาดใหม่จาก server (เคยเด้งกลับแท็บซิมหลังเพิ่มเบอร์ลอย) และรีเฟรชแล้วอยู่ที่เดิม
+  function writeUrl(nextTab: Tab, nextView: DeskView) {
+    const params = new URLSearchParams();
+    if (nextTab === "desk") params.set("tab", "desk");
+    if (nextView === "table") params.set("view", "table");
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  }
+  const setTab = (next: Tab) => { setTabState(next); writeUrl(next, deskView); };
+  const setDeskView = (next: DeskView) => { setDeskViewState(next); writeUrl(tab, next); };
   const [deskSort, setDeskSort] = useState<SortState>({ key: "n", dir: 1 });
   const [deskPage, setDeskPage] = useState(0);
   const [deskCols, toggleDeskCol] = useColumnSet("nxph-cols-desk", ["kind", "device", "dept", "site"]);
@@ -502,7 +515,7 @@ export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptio
           <Search aria-hidden="true" />
           <input ref={searchRef} type="search" autoComplete="off" placeholder="ค้นหาเบอร์ อุปกรณ์ ผู้ถือครอง แผนก" value={query}
             onChange={(e) => { setQuery(e.target.value); setSimPage(0); setDeskPage(0); }} />
-          <kbd aria-hidden="true">/</kbd>
+          {!query && <kbd aria-hidden="true">/</kbd>}
         </label>
         <div className="nxph-reg" role="group" aria-label="ทะเบียน">
           <button type="button" aria-pressed={tab === "sim"} onClick={() => setTab("sim")}>ซิม <b>{searching ? `${simBase.length} / ` : ""}{sims.length}</b></button>
