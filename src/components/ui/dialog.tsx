@@ -13,7 +13,8 @@ const DialogClose = DialogPrimitive.Close;
  * หน้าต่างที่ portal ไป document.body จะถูกบังทั้งใบ — จึงย้ายไปอยู่ในกล่องที่เต็มจอแทน (วิดีโอ/ภาพที่เต็มจอไม่นับ)
  */
 export function fullscreenContainer(): HTMLElement | undefined {
-  const el = typeof document !== "undefined" ? document.fullscreenElement : null;
+  if (typeof document === "undefined") return undefined; // เรนเดอร์ฝั่ง server ไม่มี DOM
+  const el = document.fullscreenElement;
   return el instanceof HTMLDivElement ? el : undefined;
 }
 const DialogPortal = (props: React.ComponentProps<typeof DialogPrimitive.Portal>) => <DialogPrimitive.Portal container={fullscreenContainer()} {...props} />;
