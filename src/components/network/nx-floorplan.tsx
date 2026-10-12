@@ -17,6 +17,7 @@ import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_G
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
 import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
@@ -588,13 +589,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     pend.current = { cam: new Map(), prop: new Map(), desk: new Map(), open: new Map() }; setDirty(0);
     setBuildings(propBuildings); setCampus(campusProps); setOpenSel(null);
   }
-  // ปิดหรือรีเฟรชหน้าทั้งที่ยังมีการแก้ค้าง → ให้เบราว์เซอร์ถามก่อน
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // ออกจากหน้าทั้งที่ยังมีการแก้ค้าง (ปิดแท็บ รีเฟรช หรือกดลิงก์/เมนูในแอป) → ถามก่อน · ปิดไว้ตอนอยู่ในตัววาดผัง เพราะตอนนั้นกล่องถามของหน้านี้ไม่ได้ถูกวาด ลิงก์จะกดไม่ติด
+  const exitDialog = usePageExitGuard(dirty > 0 && !editing);
   const pendBar = dirty > 0 && (
     <div className="nxfp-note nxfp-pend" role="status">
       <span>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</span>
@@ -1236,7 +1232,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       )}
       {/* ข้อความแจ้งผลของแอปอยู่นอกกล่องที่เต็มจอ จึงมองไม่เห็น — วางอีกตัวไว้ในกล่องเฉพาะตอนเต็มจอ */}
       {hud && fsEl && createPortal(<Toaster theme="system" position="top-center" closeButton />, fsEl)}
-      {confirmDialog}{promptDialog}
+      {confirmDialog}{promptDialog}{exitDialog}
     </div>
   );
 }
