@@ -49,7 +49,8 @@ export interface ScenePin { pid: number; b: number; f: number; x: number; y: num
  * screen = สถานะคอมของคนที่นั่งโต๊ะนี้จาก Agent: on = ส่งข้อมูลล่าสุดไม่นาน (จอสว่าง + ไฟเขียว) · off = เงียบไป (จอดับ) · null = ไม่มี Agent (จอสีกลาง)
  * trip = คนของโต๊ะนี้ขึ้นลิฟต์/บันไดไปชั้น tripF: walk พาไปหน้าลิฟต์ของชั้นตัวเอง แล้วโผล่ที่ชั้น tripF เดินตาม trip (เริ่มหน้าลิฟต์) ก่อนกลับ
  */
-export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null; screen?: "on" | "off" | null; trip?: Pt[] | null; tripF?: number }
+export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null; screen?: "on" | "off" | null; trip?: Pt[] | null; tripF?: number;
+  /** เลขโต๊ะของคู่สนทนา: สองคนนี้เดินไปเจอกันที่ปลายทาง (walk ของทั้งคู่จบใกล้กัน) ยืนหันหน้าคุยกัน แล้วแยกย้ายพร้อมกัน — ฉากปรับเวลาให้ตรงกัน */ chatWith?: number }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
 export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
@@ -251,6 +252,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       tripStay.set(d.id, stay);
       visitors.set(key, [...(visitors.get(key) ?? []), { path, len, seat: path[0], seatYaw: 0, sit: vSit, stay: vStay, ph: ((d.id * 37) % 60) + vSit - sit - w1 - 1.5, look: Math.abs(d.id), hideSeated: true }]);
     }
+    // คู่สนทนา: ให้ทั้งสองถึงปลายทางพร้อมกัน ยืน 13 วินาที แล้วกลับพร้อมกัน
+    const chat = new Map<number, { sit: number; stay: number; ph: number; face: Pt }>();
+    for (const d of desks) {
+      const o = d.chatWith !== undefined && d.id < d.chatWith ? desks.find((x) => x.id === d.chatWith) : undefined;
+      if (!o || !d.occupied || !o.occupied || !d.walk || !o.walk || d.walk.length < 2 || o.walk.length < 2 || tripStay.has(d.id) || tripStay.has(o.id)) continue;
+      const info = (x: SceneDesk) => { const pts = x.walk!.map(([px, py]) => toLocal(px, py) as Pt); let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { w: len / WALK_SPEED, end: pts[pts.length - 1] }; };
+      const A = info(d), B = info(o), stay = 13, cyc = 12 + 2 * Math.max(A.w, B.w) + stay, base = (d.id * 37) % 60;
+      chat.set(d.id, { sit: cyc - 2 * A.w - stay, stay, ph: base + cyc - A.w - stay, face: B.end });
+      chat.set(o.id, { sit: cyc - 2 * B.w - stay, stay, ph: base + cyc - B.w - stay, face: A.end });
+    }
     buildings.forEach((b, bi) => b.floors.forEach((rooms, fi) => {
       const g = new THREE.Group(), mats: Mat[] = [], was = old.get(`${bi}-${fi}`), alpha = was ? was.a : 1;
       const M = <T extends THREE.Material>(m: T, o = 1) => { m.userData.base = o; m.opacity = o * alpha; m.transparent = o * alpha < 0.995; mats.push(m as Mat); return m; };
@@ -321,7 +332,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const seat: Pt = [dx - Math.sin(a) * SEAT_Z, dz + Math.cos(a) * SEAT_Z], sd = d.id % 2 ? STAND_SIDE : -STAND_SIDE, stand: Pt = [seat[0] + Math.cos(a) * sd, seat[1] + Math.sin(a) * sd];
         const path: Pt[] = d.walk && d.walk.length > 1 ? [stand, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [stand], len = [0];
         for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: 9 + ((d.id * 13) % 16), stay: tripStay.get(d.id) ?? 5 + (d.id % 6), ph: (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id) });
+        const talk = chat.get(d.id);
+        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: talk?.sit ?? 9 + ((d.id * 13) % 16), stay: talk?.stay ?? tripStay.get(d.id) ?? 5 + (d.id % 6), ph: talk?.ph ?? (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id), faceAt: talk?.face });
       }
       const mProp: Partial<Record<PropMat, THREE.Material>> = {};
       for (const p of props) {

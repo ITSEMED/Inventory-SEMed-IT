@@ -3,7 +3,7 @@
  * วาดตามภาพดาวเทียมและ Street View ของ Google Maps (ดู 2569-10-12) รอบพิกัดที่ผู้ใช้ให้ — เป็นภาพประกอบให้จำสถานที่ได้ ไม่ใช่แบบก่อสร้าง
  * หน่วย = เมตรโดยประมาณ จุดกำเนิด = กึ่งกลางอาคาร 115 · +x ตะวันออก · +z ใต้ (ตำแหน่งอาคารอยู่ที่ CAMPUS_POS ใน ../floor-view.pure.ts ต้องแก้คู่กัน)
  * ผิวนอกของอาคาร (buildBuildingSkin) อยู่ในพิกัดของแผ่นชั้น 26 × 15 และหมุนตามอาคาร — เห็นเฉพาะระดับแคมปัส พอเข้าอาคารฉากจะจางออก
- * ของที่ขยับ (live): มอเตอร์ไซค์ส่งเอกสาร 1 คัน รถเก๋ง 4 คันและมอเตอร์ไซค์ 2 คันวิ่งในซอย และพนักงาน 6 คนเดินส่งงานระหว่าง 3 อาคาร (ตัวคนชุดเดียวกับในชั้น — people.ts) — เป็นภาพประกอบ เห็นเฉพาะระดับแคมปัส
+ * ของที่ขยับ (live): มอเตอร์ไซค์ส่งเอกสาร 1 คัน รถเก๋ง 4 คัน รถกระบะ 1 คัน รถตู้ 1 คัน และมอเตอร์ไซค์ 2 คันวิ่งในซอย และพนักงาน 6 คนเดินส่งงานระหว่าง 3 อาคาร (ตัวคนชุดเดียวกับในชั้น — people.ts) — เป็นภาพประกอบ เห็นเฉพาะระดับแคมปัส
  *   คนเริ่มและจบในตัวอาคาร (ผิวนอกบังไว้) เดินตามไหล่ทางและทางเชื่อม · ลดการเคลื่อนไหว = ไม่มีรถและคนเดิน
  * ทุกชิ้นรวมเป็น mesh เดียวต่อสี (ห้ามสร้าง Mesh ต่อชิ้น) · ลายผนังวาดด้วย canvas ไม่มีไฟล์รูป
  */
@@ -28,9 +28,10 @@ const WALKERS: { route: Pt[]; back: boolean; sit: number; stay: number; ph: numb
   { route: ROUTE_111_123, back: false, sit: 13, stay: 12, ph: 20, look: 21 }, { route: ROUTE_115_111, back: false, sit: 18, stay: 8, ph: 47, look: 10 },
 ];
 /** รถในซอย (ขับชิดซ้าย): x ของเลน · ทิศ (1 = ลงใต้) · ความเร็ว หน่วยต่อวินาที · รอบ (วินาที) — นอกช่วงที่วิ่งผ่านรถไม่อยู่ในฉาก */
-const TRAFFIC: { kind: "car" | "bike"; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
+const TRAFFIC: { kind: "car" | "pickup" | "van" | "bike"; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
   { kind: "car", x: 17.25, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { kind: "car", x: 19.75, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
   { kind: "car", x: -34.75, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { kind: "car", x: -32.25, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
+  { kind: "pickup", x: 19.75, dir: 1, speed: 6, period: 61, ph: 40, color: 4 }, { kind: "van", x: 17.25, dir: -1, speed: 6.5, period: 67, ph: 22, color: 0 },
   { kind: "bike", x: 16.5, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "bike", x: -31.7, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
 ];
 const ROAD_Z0 = -70, ROAD_LEN = 145;
@@ -92,6 +93,30 @@ function carParts(): Parts {
   for (const x of [-0.84, 0.84]) for (const z of [-1.35, 1.35]) k.wheel(0.34, 0.26, x, z);
   return k.m;
 }
+/** รถกระบะ 4 ประตู: ห้องโดยสารอยู่ครึ่งหน้า กระบะเปิดด้านหลัง */
+function pickupParts(): Parts {
+  const k = partKit();
+  k.box("paint", 1.86, 0.5, 5.0, 0, 0.36, 0); k.box("paint", 1.78, 0.1, 1.3, 0, 0.86, 1.8);
+  k.box("glass", 1.66, 0.46, 2.1, 0, 0.86, 0.1); k.box("paint", 1.62, 0.07, 1.9, 0, 1.32, 0.1);
+  for (const x of [-0.81, 0.81]) for (const z of [-0.92, 0.1, 1.12]) k.box("paint", 0.07, 0.46, 0.09, x, 0.86, z);
+  for (const x of [-0.89, 0.89]) k.box("paint", 0.08, 0.36, 1.5, x, 0.86, -1.72); k.box("paint", 1.86, 0.36, 0.08, 0, 0.86, -2.46); k.box("dark", 1.7, 0.03, 1.46, 0, 0.87, -1.72);
+  k.box("dark", 1.9, 0.22, 0.16, 0, 0.3, 2.5); k.box("dark", 1.9, 0.22, 0.16, 0, 0.3, -2.52); k.box("dark", 1.1, 0.18, 0.04, 0, 0.58, 2.51);
+  for (const x of [-0.66, 0.66]) { k.box("lamp", 0.4, 0.16, 0.06, x, 0.62, 2.5); k.box("tail", 0.14, 0.3, 0.06, x * 1.3, 0.66, -2.5); k.box("paint", 0.18, 0.12, 0.14, x * 1.5, 0.92, 1.2); }
+  for (const x of [-0.86, 0.86]) for (const z of [-1.6, 1.62]) k.wheel(0.4, 0.28, x, z);
+  return k.m;
+}
+/** รถตู้: ตัวถังสูงทรงกล่อง กระจกรอบคัน */
+function vanParts(): Parts {
+  const k = partKit();
+  k.box("paint", 1.9, 1.5, 4.9, 0, 0.34, -0.1); k.box("paint", 1.84, 0.5, 0.5, 0, 0.34, 2.5); k.box("paint", 1.8, 0.06, 4.5, 0, 1.84, -0.2);
+  k.box("glass", 1.7, 0.6, 0.06, 0, 1.12, 2.36); k.box("glass", 1.6, 0.5, 0.06, 0, 1.2, -2.56);
+  for (const x of [-0.96, 0.96]) { for (const z of [-1.7, -0.5, 0.7]) k.box("glass", 0.04, 0.5, 1.0, x, 1.18, z); k.box("glass", 0.04, 0.5, 0.6, x, 1.18, 1.7); k.box("dark", 0.02, 1.1, 0.03, x, 0.5, 0.1); k.box("paint", 0.2, 0.14, 0.14, x * 1.08, 1.1, 2.1); }
+  k.box("dark", 1.94, 0.24, 0.16, 0, 0.28, 2.74); k.box("dark", 1.94, 0.24, 0.16, 0, 0.28, -2.56); k.box("dark", 1.0, 0.16, 0.04, 0, 0.56, 2.76);
+  for (const x of [-0.68, 0.68]) { k.box("lamp", 0.36, 0.18, 0.06, x, 0.62, 2.75); k.box("tail", 0.14, 0.5, 0.06, x * 1.3, 0.9, -2.56); }
+  for (const x of [-0.88, 0.88]) for (const z of [-1.6, 1.7]) k.wheel(0.38, 0.28, x, z);
+  return k.m;
+}
+const VEHICLE: Record<"car" | "pickup" | "van", () => Parts> = { car: carParts, pickup: pickupParts, van: vanParts };
 /** มอเตอร์ไซค์พร้อมคนขี่: ชิ้นแยกตามสี paint (สีรถ) dark hub lamp tail rider (เสื้อ) skin */
 function bikeParts(): Parts {
   const k = partKit();
@@ -124,7 +149,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     b.box(4.6, 0.012, 0.12, x, -0.245, z - 1.55, K.mark, 0, true);
     if ((i * 7 + (face > 0 ? 3 : 5)) % 5 === 0) continue;
     const c = K.cars[(i * 3 + (face > 0 ? 0 : 2)) % K.cars.length];
-    for (const [key, list] of carParts()) for (const g of list) b.geo(key === "paint" ? c : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(face > 0 ? -Math.PI / 2 : Math.PI / 2).translate(x, -0.25, z));
+    for (const [key, list] of VEHICLE[i % 5 === 1 ? "pickup" : i % 7 === 3 ? "van" : "car"]()) for (const g of list) b.geo(key === "paint" ? c : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(face > 0 ? -Math.PI / 2 : Math.PI / 2).translate(x, -0.25, z));
   }
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
@@ -179,8 +204,9 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     });
     return (i: number, m: THREE.Matrix4) => { for (const im of meshes) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } };
   };
-  const cars = TRAFFIC.filter((t) => t.kind === "car"), bikes = TRAFFIC.filter((t) => t.kind === "bike");
-  const setCar = fleet(carParts(), cars.map((c) => K.cars[c.color]), people.shirt), setBike = fleet(bikeParts(), [...bikes.map((c) => K.cars[c.color]), K.roofRed], people.shirt);
+  const bikes = TRAFFIC.filter((t) => t.kind === "bike");
+  const fleets = (["car", "pickup", "van"] as const).map((kind) => { const list = TRAFFIC.filter((t) => t.kind === kind); return { list, set: fleet(VEHICLE[kind](), list.map((c) => K.cars[c.color]), people.shirt) }; });
+  const setBike = fleet(bikeParts(), [...bikes.map((c) => K.cars[c.color]), K.roofRed], people.shirt);
   const specs: PersonSpec[] = WALKERS.map((w) => {
     const path = w.back ? [...w.route].reverse() : w.route, len = [0];
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -196,7 +222,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     return d < ROAD_LEN ? mtx.makeRotationY(t.dir > 0 ? 0 : Math.PI).setPosition(t.x, -0.25, t.dir > 0 ? ROAD_Z0 + d : ROAD_Z0 + ROAD_LEN - d) : zero;
   };
   part.update = (ts, dt) => {
-    cars.forEach((c, i) => setCar(i, through(c, ts)));
+    for (const fl of fleets) fl.list.forEach((c, i) => fl.set(i, through(c, ts)));
     bikes.forEach((c, i) => setBike(i, through(c, ts)));
     // มอเตอร์ไซค์ส่งเอกสาร: วิ่งไป จอด 14 วิ วิ่งกลับ จอด 14 วิ
     const bu = (ts + 7) % bikeCycle, half = bikeRun + 14, back = bu >= half, t = Math.min(1, (back ? bu - half : bu) / bikeRun), run = (back ? 1 - t : t) * bikeTot;

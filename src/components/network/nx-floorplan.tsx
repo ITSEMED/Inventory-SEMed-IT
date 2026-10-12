@@ -184,11 +184,21 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const st = rooms.find((r) => r.kind === "stair"), cy = corridorY(rooms);
       return st ? [st.x + st.w / 2, st.y + st.h / 2 < cy ? st.y + st.h + 0.8 / PLATE_D : st.y - 0.8 / PLATE_D] : null;
     };
+    // คู่สนทนา: คนที่ไม่ได้ข้ามชั้น จับคู่ตามลำดับ คู่เว้นคู่ให้คนที่สองเดินไปหยุดข้างปลายทางของคนแรก
+    const pairUp = (me: { grid: ReturnType<typeof buildWalkGrid> }, list: SceneDesk[]): SceneDesk[] => {
+      const free = list.filter((d) => d.occupied && d.walk && d.walk.length > 1 && !d.trip);
+      for (let i = 0; i + 1 < free.length; i += 4) {
+        const a = free[i], c = free[i + 1], end = a.walk![a.walk!.length - 1];
+        const path = findPath(me.grid, deskSeat(c.x, c.y, c.rotation), [Math.min(0.98, end[0] + 1.1 / PLATE_W), end[1]]);
+        if (path && path.length > 1) { c.walk = path; a.chatWith = c.id; c.chatWith = a.id; }
+      }
+      return list;
+    };
     const per = bd.floors.map((fl, fi) => {
       const rooms = walkRooms[bi][fi];
       return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
     });
-    return bd.floors.flatMap((fl, fi) => fl.desks.map((d) => {
+    return bd.floors.flatMap((fl, fi) => pairUp(per[fi], fl.desks.map((d) => {
       const me = per[fi], seat = deskSeat(d.x, d.y, d.rotation), seed = Math.abs(d.id), base = { id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, screen: d.occupied ? d.pc : null };
       if (!d.occupied) return { ...base, walk: null };
       // หนึ่งในสามของคนเดินข้ามชั้น (เมื่อชั้นนี้และชั้นติดกันมีลิฟต์หรือบันได)
@@ -198,7 +208,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
         if (out && out.length > 1 && there) return { ...base, walk: out, trip: there, tripF: f2 };
       }
       return { ...base, walk: deskWalk(me.rooms, me.grid, seat, seed, me.spots) };
-    }));
+    })));
   }), [buildings, walkRooms]);
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;

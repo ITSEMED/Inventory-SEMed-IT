@@ -15,6 +15,7 @@ export interface PersonSpec extends Cycle {
   /** เลื่อนเวลาเริ่มของวงจร ให้แต่ละคนไม่ลุกพร้อมกัน */ ph: number;
   /** เลขคงที่ของคนนี้ ใช้เลือกสีเสื้อ กางเกง ผิว ผม และแขนเสื้อ */ look: number;
   /** ไม่วาดตอนนั่งอยู่ที่จุดเริ่ม (คนที่มาจากชั้นอื่น จุดเริ่มคือหน้าลิฟต์) · ไม่วาดตอนอยู่ที่ปลายทาง (คนที่ขึ้นลิฟต์ไปชั้นอื่น) */ hideSeated?: boolean; hideAway?: boolean;
+  /** จุดที่หันหน้าเข้าหาตอนยืนอยู่ที่ปลายทาง (คู่สนทนา) — ไม่ใส่ = เหลียวซ้ายขวา */ faceAt?: Pt;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
 export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
@@ -69,10 +70,11 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
       }
       pos[i * 2] = x; pos[i * 2 + 1] = z;
+      if (st.away && p.faceAt) want = Math.atan2(p.faceAt[0] - x, p.faceAt[1] - z);
       const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
-      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
+      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away && !p.faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
       const hidden = (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (p.hideAway && st.away), sc = hidden ? 0 : scale;
       if (sc !== 1) root.multiply(rot.makeScale(sc, sc, sc));
       const c = i * CYL, s = i * BALL, hip = pose.hipY, sh = hip + TORSO - 0.05;
