@@ -331,3 +331,10 @@
   .nxfp.hud .nxfp-acts .nxfp-btn { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .nxfp.hud :is(.nxfp-tb, .nxfp-cov, .nxfp-side) { transition: none; } }
+
+/* แถบการแก้ที่ยังไม่ได้บันทึก (เลื่อน หมุน ปรับขนาด) — ปุ่มบันทึกเป็นปุ่มเน้นของแถบนี้ */
+.nxfp .nxfp-pend { background: color-mix(in srgb, var(--nx-warn) 12%, var(--nx-surface)); position: sticky; top: 0; z-index: 3; }
+.nxfp .nxfp-pend-act { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.nxfp .nxfp-pend .nx-chip { min-height: 44px; }
+.nxfp .nx-chip.nxfp-save { background: var(--nx-inv); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; }
+.nxfp.hud .nxfp-pend { position: absolute; top: auto; bottom: calc(var(--hud-bottom) + 64px); border-color: var(--nx-warn); }
