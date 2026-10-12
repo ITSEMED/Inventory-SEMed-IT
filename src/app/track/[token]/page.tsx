@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const DEFAULTS = { track_title: TICKET_FORM_TEXT_DEFAULTS.track_title, track_subtitle: TICKET_FORM_TEXT_DEFAULTS.track_subtitle, track_footer: TICKET_FORM_TEXT_DEFAULTS.track_footer };
 
 export const metadata = {
-  title: "ติดตามสถานะแจ้งซ่อม — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามสถานะคำร้อง — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "ตรวจสอบสถานะคำร้องแจ้งปัญหา IT (ไม่ต้องเข้าสู่ระบบ)",
 };
 
@@ -41,7 +41,7 @@ export default async function TrackPage({
           where: { trackToken: normalized },
           select: {
             requestNo: true, trackToken: true, status: true,
-            createdAt: true, updatedAt: true,
+            createdAt: true, updatedAt: true, respondedAt: true, closedAt: true,
             description: true, location: true, problemTypes: true,
             reporterName: true, reporterSurname: true, reporterPhone: true,
             rating: true, ratingComment: true,
@@ -85,6 +85,8 @@ export default async function TrackPage({
       status: request.status,
       createdAt: request.createdAt,
       updatedAt: request.updatedAt,
+      respondedAt: request.respondedAt,
+      closedAt: request.closedAt,
       description: request.description,
       location: request.location,
       problemTypes: request.problemTypes,

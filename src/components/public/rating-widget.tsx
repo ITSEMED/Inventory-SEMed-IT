@@ -11,6 +11,9 @@ import { ArrowRight, Loader2, Star } from "lucide-react";
  * ธีม nx (nxtk-act / nxtk-stars ใน components/public/nx-public.css — ทั้งสองหน้าอยู่ใต้ .nxsf-root)
  * ดาว 1 ดวง = ปุ่ม 48px มีชื่อกำกับ ("3 ดาว") · ปุ่มส่งขึ้นเมื่อเลือกคะแนนแล้ว และบอกจำนวนดาวที่จะส่ง
  */
+/** คำกำกับของแต่ละระดับ — ดาวอย่างเดียวไม่บอกว่า 1 คือแย่หรือดี */
+const RATING_WORDS = ["", "ต้องปรับปรุง", "พอใช้", "ปานกลาง", "ดี", "ดีมาก"] as const;
+
 export function RatingWidget({
   endpoint,
   existingRating,
@@ -34,7 +37,7 @@ export function RatingWidget({
     return (
       <section className="nxtk-act">
         <h2>ขอบคุณสำหรับการให้คะแนน</h2>
-        <div className="nxtk-stars" role="img" aria-label={`${finalRating} จาก 5 ดาว`}>
+        <div className="nxtk-stars" role="img" aria-label={`${finalRating} จาก 5 ดาว ${RATING_WORDS[finalRating] ?? ""}`}>
           {[1, 2, 3, 4, 5].map((n) => (
             <span key={n} className={n <= finalRating ? "on" : undefined}>
               <Star aria-hidden />
@@ -76,14 +79,17 @@ export function RatingWidget({
   return (
     <section className="nxtk-act">
       <h2>งานนี้เป็นอย่างไรบ้าง</h2>
-      <p>ให้คะแนนการบริการครั้งนี้</p>
+      <p>ให้คะแนนการบริการครั้งนี้ — 1 ดาว = ต้องปรับปรุง · 5 ดาว = ดีมาก</p>
       <div className="nxtk-stars" role="group" aria-label="คะแนน">
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" className={n <= rating ? "on" : undefined} aria-label={`${n} ดาว`} aria-pressed={n <= rating} onClick={() => { setRating(n); setError(""); }}>
+          <button key={n} type="button" className={n <= rating ? "on" : undefined} aria-label={`${n} ดาว ${RATING_WORDS[n]}`} aria-pressed={n <= rating} onClick={() => { setRating(n); setError(""); }}>
             <Star aria-hidden />
           </button>
         ))}
       </div>
+      <p className="nxtk-rate" aria-live="polite">
+        {rating > 0 ? <><b>{RATING_WORDS[rating]}</b> · ยังไม่ถูกส่งจนกว่าจะกด &ldquo;ส่งคะแนน&rdquo;</> : "กดเลือกดาว แล้วกดส่งคะแนน"}
+      </p>
       {rating > 0 && (
         <textarea
           className="nxsf-in"

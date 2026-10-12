@@ -726,3 +726,18 @@
 
 /* รายการของ Select กลาง (portal ไปที่ body) บนจอแคบ: กว้างเท่าช่องเสมอ ชื่อยาวขึ้นบรรทัดใหม่ — เดิมกางตามชื่อที่ยาวที่สุดจนกว้างกว่าช่องและเยื้องซ้าย */
 @media (max-width: 640px) { body:has(.nxsf-root) [data-radix-popper-content-wrapper] > .surface-menu[role="listbox"] { max-width: var(--radix-select-trigger-width); } }
+
+/* ── รอบปรับความชัดของหน้าติดตาม (2569-10-12): เรื่องที่แจ้งบนหัว · ขั้นที่ผ่านแล้วมีเครื่องหมายถูก · จบงานเป็นสีสำเร็จ · คำกำกับดาว ── */
+.nasx .nxtk-top h1.fin svg { display: inline-block; width: 0.82em; height: 0.82em; margin-right: 0.28em; vertical-align: -0.1em; color: var(--nx-ok); }
+.nasx .nxtk-topic { display: grid; gap: 2px; max-width: 60ch; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--c) 55%, var(--nx-line-hi)); }
+.nasx .nxtk-topic span { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxtk-topic q { quotes: none; color: var(--nx-text); font-size: 15.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.nasx .nxtk-tl li.done::before, .nasx .nxtk-fold .nxtk-tl li.done::before { box-shadow: none; }
+.nasx .nxtk-tl li > .ck { position: absolute; left: 4px; top: 3px; z-index: 2; width: 16px; height: 16px; padding: 3px; color: var(--nx-bg); }
+.nasx .nxtk-tl.fin li.done::before, .nasx .nxtk-tl.fin li.now::before, .nasx .nxtk-fold .nxtk-tl.fin li.done::before, .nasx .nxtk-fold .nxtk-tl.fin li.now::before { border: 1.5px solid var(--nx-ok); background: var(--nx-ok); box-shadow: none; }
+.nasx .nxtk-tl.fin li.done::after { border-left-color: var(--nx-ok); }
+.nasx .nxtk-tl time { font-size: 13px; }
+.nasx .nxtk-segs.fin i.done, .nasx .nxtk-segs.fin i.now { background: var(--nx-ok); box-shadow: none; }
+.nasx .nxtk-act p.nxtk-rate { color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxtk-act p.nxtk-rate b { color: var(--nx-text); font-weight: 600; }
+@container (min-width: 900px) { .nasx .nxtk-room.empty { min-height: 0; } }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RequestStatus, RepairStatus, RepairType } from "@prisma/client";
-import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Loader2, ArrowUp, ThumbsUp } from "lucide-react";
+import { Loader2, ArrowUp, ThumbsUp } from "lucide-react";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { TrackHeader, TrackMeter, TrackTimeline, TrackFolds, TrackFold, type TrackStep } from "@/components/public/track-frame";
 import { isOpenRepairStatus } from "@/lib/repair-status";
@@ -18,6 +18,9 @@ type RequestWithRelations = {
   status: RequestStatus;
   createdAt: Date;
   updatedAt: Date;
+  /** เวลาที่เจ้าหน้าที่ตอบรับจริง / เวลาที่ปิดงานจริง — ใช้เป็นเวลาของขั้นในไทม์ไลน์ */
+  respondedAt: Date | null;
+  closedAt: Date | null;
   description: string;
   location: string;
   problemTypes: string[];
@@ -45,12 +48,18 @@ const PROBLEM_TYPE_LABELS: Record<string, string> = {
   other: "อื่นๆ",
 };
 
+/**
+ * timestamp ต้องเป็นเวลาที่ขั้นนั้นเกิดขึ้นจริงเท่านั้น (createdAt, respondedAt, closedAt, วันที่ของใบซ่อม)
+ * ขั้นที่ระบบไม่ได้เก็บเวลาไว้ให้เป็น null — ห้ามใส่ updatedAt แทน (เดิมทุกขั้นขึ้นวันที่ของการแก้ไขล่าสุดเหมือนกันหมด
+ * ซึ่งไม่ใช่เวลาของขั้นนั้น) ขั้นปัจจุบันที่ไม่มีเวลาจะแสดง "อัปเดตล่าสุด" จาก updatedAt แทนใน StatusTracker
+ */
 interface Step {
   key: string;
   title: string;
-  icon: typeof CheckCircle2;
   reached: boolean;
   timestamp: Date | null;
+  /** คอลัมน์เป็น @db.Date (ไม่มีเวลา) — แสดงเฉพาะวันที่ */
+  dateOnly?: boolean;
   subtitle?: string;
 }
 
@@ -77,9 +86,9 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
   // ไม่รับดำเนินการ: ไม่เคยมีงานซ่อมเกิดขึ้น — เหลือแค่ ส่ง → รับเรื่อง → ไม่รับ
   if (request.declined) {
     return [
-      { key: "submitted", title: "ส่งแจ้งซ่อม", icon: Circle, reached: true, timestamp: request.createdAt },
-      { key: "received", title: "รับเรื่องแล้ว", icon: Clock, reached: true, timestamp: request.updatedAt, subtitle: "รับเรื่องโดยฝ่าย IT" },
-      { key: "completed", title: "ไม่รับดำเนินการ", icon: PackageCheck, reached: true, timestamp: request.updatedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
+      { key: "submitted", title: "ส่งแจ้งซ่อม", reached: true, timestamp: request.createdAt },
+      { key: "received", title: "รับเรื่องแล้ว", reached: true, timestamp: request.respondedAt, subtitle: "รับเรื่องโดยฝ่าย IT" },
+      { key: "completed", title: "ไม่รับดำเนินการ", reached: true, timestamp: request.closedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
     ];
   }
 
@@ -87,40 +96,38 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
     {
       key: "submitted",
       title: "ส่งแจ้งซ่อม",
-      icon: Circle,
       reached: true,
       timestamp: request.createdAt,
     },
     {
       key: "received",
       title: "รับเรื่องแล้ว",
-      icon: Clock,
       reached: received,
-      timestamp: received ? request.updatedAt : null,
+      timestamp: received ? request.respondedAt : null,
       subtitle: received ? (assignedToName ? `ผู้ดูแล: ${assignedToName}` : "รับเรื่องโดยฝ่าย IT") : "รอดำเนินการ",
     },
     {
       key: "in_progress",
       title: "กำลังดำเนินการ",
-      icon: Wrench,
       reached: inProgress,
-      timestamp: inProgress ? ticket?.createdAt ?? request.updatedAt : null,
+      timestamp: inProgress ? ticket?.createdAt ?? null : null,
       subtitle: request.status === "waiting_parts" ? "รออะไหล่" : undefined,
     },
     {
       key: "sent_out",
       title: sentOut && !sentOutside ? "กำลังซ่อมภายใน" : "ส่งซ่อมอยู่",
-      icon: sentOut && !sentOutside ? Wrench : Truck,
       reached: sentOut,
-      timestamp: sentOut ? ticket?.sentDate ?? ticket?.createdAt ?? null : null,
+      timestamp: sentOut ? ticket?.sentDate ?? null : null,
+      dateOnly: true,
       subtitle: sentOut && !done ? (sentOutside ? "อยู่ระหว่างซ่อมที่ร้าน" : "ทีม IT กำลังซ่อมอยู่ เครื่องยังอยู่ในโรงพยาบาล") : undefined,
     },
     {
       key: "completed",
       title: "ดำเนินการเสร็จสิ้น",
-      icon: PackageCheck,
       reached: done,
-      timestamp: done ? ticket?.returnedDate ?? request.updatedAt : null,
+      // มีใบซ่อม = วันที่รับเครื่องคืน (closedAt ของคำร้องคือตอนเปิดใบซ่อม ไม่ใช่ตอนงานเสร็จ)
+      timestamp: done ? (ticket ? ticket.returnedDate : request.closedAt) : null,
+      dateOnly: !!ticket,
     },
   ];
   // ปิดงานโดยไม่เคยเปิดใบซ่อม = ไม่เคยมีขั้น "ส่งซ่อมอยู่" — เดิมขั้นนี้ติ๊กถูกตามไปด้วยทั้งที่เครื่องไม่เคยออกจากโต๊ะ
@@ -145,35 +152,35 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
 
   if (request.declined) {
     return [
-      { key: "submitted", title: "ส่งคำร้อง", icon: Circle, reached: true, timestamp: request.createdAt },
-      { key: "received", title: "รับเรื่องแล้ว", icon: Clock, reached: true, timestamp: request.updatedAt },
-      { key: "completed", title: "ไม่รับดำเนินการ", icon: PackageCheck, reached: true, timestamp: request.updatedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
+      { key: "submitted", title: "ส่งคำร้อง", reached: true, timestamp: request.createdAt },
+      { key: "received", title: "รับเรื่องแล้ว", reached: true, timestamp: request.respondedAt },
+      { key: "completed", title: "ไม่รับดำเนินการ", reached: true, timestamp: request.closedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
     ];
   }
 
   return [
-    { key: "submitted", title: "ส่งคำร้อง", icon: Circle, reached: true, timestamp: request.createdAt },
+    { key: "submitted", title: "ส่งคำร้อง", reached: true, timestamp: request.createdAt },
     {
-      key: "received", title: "รับเรื่องแล้ว", icon: Clock, reached: received,
-      timestamp: received ? request.updatedAt : null,
+      key: "received", title: "รับเรื่องแล้ว", reached: received,
+      timestamp: received ? request.respondedAt : null,
       subtitle: received ? (assignedToName ? `ผู้ดูแล: ${assignedToName}` : "รับเรื่องแล้ว") : "รอดำเนินการ",
     },
     {
-      key: "working", title: "กำลังแก้ไข", icon: Wrench, reached: working,
-      timestamp: working ? request.updatedAt : null,
+      key: "working", title: "กำลังแก้ไข", reached: working,
+      timestamp: null,
       // แสดงเฉพาะตอนยังไม่ถึงขั้นสุดท้าย — พอเข้าขั้น "รอคุณยืนยัน" แล้วให้ subtitle ของขั้นนั้นพูดแทน
       subtitle: working && !awaiting && request.committedDueDate
         ? `คาดว่าจะแก้เสร็จ: ${formatDate(request.committedDueDate)}`
         : undefined,
     },
     {
-      key: "awaiting", title: "รอคุณยืนยัน", icon: CheckCircle2, reached: awaiting,
-      timestamp: awaiting ? request.updatedAt : null,
+      key: "awaiting", title: "รอคุณยืนยัน", reached: awaiting,
+      timestamp: null,
       subtitle: request.status === "testing"
         ? (request.reporterConfirmedAt ? "คุณยืนยันแล้ว — รอเจ้าหน้าที่ปิดงาน" : "แก้เสร็จแล้ว รบกวนช่วยตรวจสอบ")
         : undefined,
     },
-    { key: "completed", title: "ปิดงาน", icon: PackageCheck, reached: closed, timestamp: closed ? request.updatedAt : null },
+    { key: "completed", title: "ปิดงาน", reached: closed, timestamp: closed ? request.closedAt : null },
   ];
 }
 
@@ -210,9 +217,13 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
     key: s.key,
     title: s.title,
     state: !s.reached ? "todo" : i === currentIdx ? "now" : "done",
-    date: s.timestamp ? formatDate(s.timestamp) : null,
+    date: s.timestamp
+      ? (s.dateOnly ? formatDate(s.timestamp) : formatDateTime(s.timestamp))
+      : i === currentIdx ? `อัปเดตล่าสุด ${formatDateTime(request.updatedAt)}` : null,
     note: s.subtitle,
   }));
+  // จบงานแบบสำเร็จ (ไม่ใช่ "ไม่รับดำเนินการ") — ทั้งแถบและไทม์ไลน์เป็นสีสำเร็จ
+  const finished = completed && !request.declined;
 
   // บรรทัดรองใต้ประโยคคำตอบ: ผู้ดูแล และกำหนดที่โปรแกรมเมอร์ประเมินเอง (โชว์ตราบที่ยังไม่ปิดงาน — ดู docs/adr/0012)
   const sub = [
@@ -229,10 +240,12 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
           kind={kind}
           heading={headline(request, current, programmer, waitingPartsLabel)}
           sub={sub || null}
+          topic={request.description}
+          finished={finished}
           requestNo={request.requestNo}
           trackToken={request.trackToken}
         />
-        <TrackMeter steps={trackSteps} />
+        <TrackMeter steps={trackSteps} finished={finished} />
 
         {request.status === "waiting_parts" && (
           <p className="nxtk-note warn">
@@ -256,7 +269,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
 
         <TrackFolds>
           <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" openOnWide>
-            <TrackTimeline steps={trackSteps} />
+            <TrackTimeline steps={trackSteps} finished={finished} />
           </TrackFold>
           <TrackFold id="track-detail" title="เรื่องที่แจ้งไว้">
             <p className="nxtk-desc">{request.description}</p>
@@ -278,7 +291,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
 
       {/* ห้องคุยกับเจ้าหน้าที่ — เปิดทุก stream เพราะคนแจ้งซ่อม IT เจอทางตันเดียวกัน
           (เครื่องยังไม่หายดีหลังรับคืน แล้วไม่มีที่พิมพ์บอก) */}
-      {request.trackToken && <ReplyThread trackToken={request.trackToken} comments={comments} />}
+      {request.trackToken && <ReplyThread trackToken={request.trackToken} comments={comments} closed={completed} />}
     </div>
   );
 }
@@ -335,7 +348,7 @@ function ConfirmWidget({ trackToken, confirmedAt }: { trackToken: string; confir
 }
 
 /** ห้องคุยระหว่างผู้แจ้งกับเจ้าหน้าที่ — ผู้แจ้งเห็นเฉพาะข้อความที่เจ้าหน้าที่ติ๊ก "ตอบผู้แจ้ง" (internal=false) */
-function ReplyThread({ trackToken, comments }: { trackToken: string; comments: PublicComment[] }) {
+function ReplyThread({ trackToken, comments, closed }: { trackToken: string; comments: PublicComment[]; /** งานจบแล้ว — ยังพิมพ์ได้ (ข้อความไม่เปลี่ยนสถานะ และเจ้าหน้าที่ยังได้รับแจ้งเตือน) */ closed: boolean }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
@@ -370,7 +383,7 @@ function ReplyThread({ trackToken, comments }: { trackToken: string; comments: P
   }
 
   return (
-    <section className="nxtk-room">
+    <section className={comments.length > 0 ? "nxtk-room" : "nxtk-room empty"}>
       <h2>คุยกับเจ้าหน้าที่</h2>
 
       {comments.length > 0 ? (
@@ -383,7 +396,11 @@ function ReplyThread({ trackToken, comments }: { trackToken: string; comments: P
           ))}
         </ol>
       ) : (
-        <p className="nxtk-empty">ยังไม่มีข้อความ ถ้ามีรายละเอียดเพิ่ม พิมพ์บอกได้เลย</p>
+        <p className="nxtk-empty">
+          {closed
+            ? "ยังไม่มีข้อความ งานนี้จบแล้ว แต่ถ้ายังมีปัญหาเรื่องเดิม พิมพ์บอกได้ที่นี่ เจ้าหน้าที่จะได้รับแจ้งเตือน"
+            : "ยังไม่มีข้อความ ถ้ามีรายละเอียดเพิ่ม พิมพ์บอกได้เลย"}
+        </p>
       )}
 
       <div className="nxtk-dockbar">
@@ -404,7 +421,7 @@ function ReplyThread({ trackToken, comments }: { trackToken: string; comments: P
       </div>
       {error && <p className="nxtk-err" role="alert">{error}</p>}
       {sent && !error && <p className="nxtk-ok" role="status">ส่งข้อความแล้ว เจ้าหน้าที่จะได้รับแจ้งเตือน</p>}
-      <p className="nxtk-help">ข้อความไม่เปลี่ยนสถานะงาน เจ้าหน้าที่เป็นคนอัปเดตสถานะ</p>
+      <p className="nxtk-help">ข้อความไม่เปลี่ยนสถานะงาน เจ้าหน้าที่เป็นคนเปลี่ยนสถานะ</p>
     </section>
   );
 }

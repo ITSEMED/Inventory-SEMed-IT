@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronDown, ChevronLeft, RefreshCw } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronDown, ChevronLeft, RefreshCw } from "lucide-react";
 import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 import { formatTrackToken } from "@/lib/track-token";
 
@@ -41,6 +41,8 @@ export function TrackHeader({
   requestNo,
   requestNoLabel = "เลขที่",
   trackToken,
+  topic,
+  finished,
 }: {
   service: ServiceKey;
   kind: string;
@@ -49,6 +51,10 @@ export function TrackHeader({
   requestNo?: string | null;
   requestNoLabel?: string;
   trackToken?: string | null;
+  /** เรื่องที่แจ้ง (ข้อความของผู้แจ้งเอง) — ตัดที่ 2 บรรทัด ข้อความเต็มอยู่ในส่วนพับ "เรื่องที่แจ้งไว้" */
+  topic?: string | null;
+  /** จบงานแบบสำเร็จ — ประโยคคำตอบมีเครื่องหมายถูกสีสำเร็จนำหน้า */
+  finished?: boolean;
 }) {
   const Icon = PUBLIC_SERVICES[service].icon;
   return (
@@ -59,8 +65,17 @@ export function TrackHeader({
         </i>
         {kind}
       </span>
-      <h1>{heading}</h1>
+      <h1 className={finished ? "fin" : undefined}>
+        {finished && <CheckCircle2 strokeWidth={1.6} aria-hidden="true" />}
+        {heading}
+      </h1>
       {sub && <p>{sub}</p>}
+      {topic && (
+        <div className="nxtk-topic">
+          <span>เรื่องที่แจ้ง</span>
+          <q>{topic}</q>
+        </div>
+      )}
       {(requestNo || trackToken) && (
         <div className="nxtk-ids">
           {requestNo && (
@@ -81,8 +96,8 @@ export function TrackHeader({
   );
 }
 
-/** แถบ 1 ช่อง = 1 ขั้นของงาน + "ขั้น 3 จาก 5 · ถัดไป: …" + ปุ่มอัปเดตสถานะ (โหลดข้อมูลของหน้าใหม่) */
-export function TrackMeter({ steps, refresh = true }: { steps: TrackStep[]; /** หน้าที่มีหลายแถบ (ยืมหลายเครื่อง) ให้มีปุ่มอัปเดตที่แถบแรกแถบเดียว */ refresh?: boolean }) {
+/** แถบ 1 ช่อง = 1 ขั้นของงาน + "ขั้น 3 จาก 5 · ถัดไป: …" + ปุ่มโหลดสถานะล่าสุด (โหลดข้อมูลของหน้าใหม่ — ผู้แจ้งเปลี่ยนสถานะเองไม่ได้ ชื่อปุ่มจึงไม่ใช้คำว่า "อัปเดต") */
+export function TrackMeter({ steps, refresh = true, finished }: { steps: TrackStep[]; /** จบงานแบบสำเร็จ — ทุกช่องเป็นสีสำเร็จ */ finished?: boolean; /** หน้าที่มีหลายแถบ (ยืมหลายเครื่อง) ให้มีปุ่มอัปเดตที่แถบแรกแถบเดียว */ refresh?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   // ไม่มีขั้นปัจจุบัน = ถึงขั้นสุดท้ายแล้ว (หรือเรื่องหยุดกลางทาง) → ชี้ขั้นล่าสุดที่ถึงแล้ว
@@ -91,7 +106,7 @@ export function TrackMeter({ steps, refresh = true }: { steps: TrackStep[]; /** 
   const next = steps[idx + 1];
   return (
     <div className="nxtk-meter">
-      <div className="nxtk-segs" aria-hidden="true">
+      <div className={finished ? "nxtk-segs fin" : "nxtk-segs"} aria-hidden="true">
         {steps.map((s) => (
           <i key={s.key} className={s.state === "todo" ? undefined : s.state} />
         ))}
@@ -99,12 +114,12 @@ export function TrackMeter({ steps, refresh = true }: { steps: TrackStep[]; /** 
       <div className="nxtk-where">
         <span>
           ขั้น <b>{idx + 1} จาก {steps.length}</b>
-          {next ? ` · ถัดไป: ${next.title}` : " · ขั้นสุดท้าย"}
+          {next ? ` · ถัดไป: ${next.title}` : finished ? " · ครบทุกขั้นแล้ว" : " · ขั้นสุดท้าย"}
         </span>
         {refresh && (
           <button type="button" className="nxtk-ref" onClick={() => start(() => router.refresh())} aria-busy={pending || undefined}>
             <RefreshCw aria-hidden className={pending ? "nxtk-spin" : undefined} />
-            {pending ? "กำลังอัปเดต…" : "อัปเดตสถานะ"}
+            {pending ? "กำลังโหลด…" : "โหลดสถานะล่าสุด"}
           </button>
         )}
       </div>
@@ -112,12 +127,13 @@ export function TrackMeter({ steps, refresh = true }: { steps: TrackStep[]; /** 
   );
 }
 
-/** ขั้นของงานแบบเส้นแนวตั้ง — ถึงแล้ว = จุดทึบ · ขั้นปัจจุบัน = วงสีบริการ · ยังไม่ถึง = เส้นประ (มีข้อความกำกับสถานะสำหรับโปรแกรมอ่านจอ) */
-export function TrackTimeline({ steps }: { steps: TrackStep[] }) {
+/** ขั้นของงานแบบเส้นแนวตั้ง — ถึงแล้ว = จุดทึบมีเครื่องหมายถูก · ขั้นปัจจุบัน = วงสีบริการ · ยังไม่ถึง = เส้นประ (มีข้อความกำกับสถานะสำหรับโปรแกรมอ่านจอ) */
+export function TrackTimeline({ steps, finished }: { steps: TrackStep[]; /** จบงานแบบสำเร็จ — ขั้นสุดท้ายเป็นเครื่องหมายถูกสีสำเร็จ */ finished?: boolean }) {
   return (
-    <ol className="nxtk-tl">
+    <ol className={finished ? "nxtk-tl fin" : "nxtk-tl"}>
       {steps.map((s) => (
         <li key={s.key} className={s.state}>
+          {(s.state === "done" || (finished && s.state === "now")) && <Check className="ck" strokeWidth={3} aria-hidden="true" />}
           <b>
             {s.title}
             <span className="nx-sr"> ({STATE_SR[s.state]})</span>
