@@ -91,6 +91,8 @@
 .nxme-rule li.ok::before { background: currentColor; }
 
 @container nxr (max-width: 1100px) { .nxme-rows { grid-template-columns: minmax(0, 1fr); } .nxme-rows:not(.one) > .nxme-sw:nth-child(2) { border-top: 1px solid var(--nx-line); } }
+/* คอลัมน์ขวาแคบ (บัตรซ้ายยังอยู่) — กระดาษตัวอย่างขึ้นบน ปุ่มลายเซ็นไม่ล้นคอลัมน์ */
+@container nxr (min-width: 861px) and (max-width: 1040px) { .nxme-sig { grid-template-columns: minmax(0, 1fr); } .nxme-paper { max-width: 320px; width: 100%; } }
 @container nxr (max-width: 860px) {
   .nxme-cols { grid-template-columns: minmax(0, 1fr); }
   .nxme-id { position: static; grid-template-columns: 150px minmax(0, 1fr); gap: 0 4px; align-items: center; }
