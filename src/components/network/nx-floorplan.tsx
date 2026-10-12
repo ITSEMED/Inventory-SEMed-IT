@@ -11,11 +11,11 @@ import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropA
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
-import { buildWalkGrid, corridorY, deskSeat, deskWalk, findPath, roomAt, roomDoors, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
+import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
-import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKind, roomNoVisit } from "@/lib/floorplan/floor-view.pure";
+import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
 import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
@@ -173,21 +173,22 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const cov = useMemo(() => coverage(pickable, placedIds), [pickable, placedIds]);
   const allDesks = useMemo<Desk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.desks.map((d) => ({ ...d, b: bi, f: fi })))), [buildings]);
   /** ห้องของแต่ละชั้นเป็นสัดส่วน 0..1 (ใช้ทั้งวาดฉาก หาประตู และหาเส้นทางเดิน) */
-  const walkRooms = useMemo<WalkRoom[][][]>(() => buildings.map((bd) => bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room", noVisit: roomNoVisit(r.label ?? "") })))), [buildings]);
+  const walkRooms = useMemo<WalkRoom[][][]>(() => buildings.map((bd) => bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room", noVisit: roomNoVisitOf(r.label ?? "", r.usage), openings: r.openings, cut: r.cut })))), [buildings]);
   const sceneBuildings = useMemo<SceneBuilding[]>(() => {
     const pos = campusPositions(buildings.map((x) => x.code)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
     return buildings.map((bd, bi) => ({
       pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
       // อาคารที่ผู้ใช้ตั้งตำแหน่งเอง (campusX/Z) ไม่ใช้มุมหมุนและผิวนอกของแคมปัสจริง
       rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code),
-      floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i], floor: roomFloorKind(r.label ?? "") })); }),
+      floors: bd.floors.map((fl, fi) => { const wr = walkRooms[bi][fi], opens = roomOpenings(wr); return fl.rooms.map((r, i) => ({ x: wr[i].x, y: wr[i].y, w: wr[i].w, h: wr[i].h, kind: wr[i].kind, accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, runs: roomWallRuns(wr[i], opens[i]), rects: roomRects(wr[i]), floor: roomFloorKindOf(r.label ?? "", r.usage) })); }),
+      outlines: bd.floors.map((fl) => fl.outline), partitions: bd.floors.map((fl) => fl.partitions),
     }));
   }, [buildings, walkRooms]);
   const sceneLive = useMemo(() => { const tours: SceneTour[] = []; const desks = buildings.flatMap((bd, bi) => {
     // จุดยืนหน้าลิฟต์ (ไม่มีลิฟต์ใช้บันได) ของแต่ละชั้น — คนบางโต๊ะเดินมาที่นี่แล้วไปโผล่ชั้นติดกัน
     const lift = (rooms: WalkRoom[]): Pt | null => {
-      const doors = roomDoors(rooms), li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doors[li] : null;
-      if (d) return [d[0], d[1] + ((Math.abs(d[1] - rooms[li].y) < 1e-6 ? -1 : 1) * 0.8) / PLATE_D];
+      const li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doorFront(rooms, li, 0.8) : null;
+      if (d) return d;
       const st = rooms.find((r) => r.kind === "stair"), cy = corridorY(rooms);
       return st ? [st.x + st.w / 2, st.y + st.h / 2 < cy ? st.y + st.h + 0.8 / PLATE_D : st.y - 0.8 / PLATE_D] : null;
     };
@@ -203,7 +204,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     };
     const per = bd.floors.map((fl, fi) => {
       const rooms = walkRooms[bi][fi];
-      return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
+      return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? []), fl.partitions), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
     });
     // ลูกค้ามาตรวจสุขภาพ: ชั้นที่วางจุดตรวจตามลำดับไว้ตั้งแต่ 2 จุด มีลูกค้า 3 คนเดินไล่ตามลำดับ (เข้า-ออกทางลิฟต์/บันได หรือกลางทางเดิน)
     bd.floors.forEach((fl, fi) => {

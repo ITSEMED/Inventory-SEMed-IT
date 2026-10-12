@@ -214,7 +214,8 @@ async function getData(seePeople: boolean) {
         rooms = roomsRaw.map((r) => ({
           x: r.x * BUILDING.w, y: r.y * BUILDING.h, w: r.w * BUILDING.w, h: r.h * BUILDING.h,
           label: r.label ?? "", kind: (r.kind as Room["kind"]) ?? undefined, accent: (r.accent as Room["accent"]) ?? undefined,
-          roomId: r.id, assetCount: countByRoom.get(r.id) ?? 0,
+          roomId: r.id, assetCount: countByRoom.get(r.id) ?? 0, usage: r.usage, openings: r.openings,
+          cut: r.cutCorner === "nw" || r.cutCorner === "ne" || r.cutCorner === "sw" || r.cutCorner === "se" ? { c: r.cutCorner, cw: r.cutW ?? 0.4, ch: r.cutH ?? 0.4 } : null,
         }));
       } else if (site.code === "115") {
         // อาคาร 115 เดิม — ใช้ผัง hardcode + label override

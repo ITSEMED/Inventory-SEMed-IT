@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildWalkGrid, corridorY, deskSeat, deskWalk, findPath, roomAt, roomDoors, CELL, PLATE_D, PLATE_W, type WalkRoom } from "./floor-walk.pure";
+import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomDoors, roomOpenings, roomRects, roomWallRuns, CELL, DOOR_W, PLATE_D, PLATE_W, type WalkRoom } from "./floor-walk.pure";
 
 // สองห้องแถวบน หนึ่งห้องแถวล่าง ทางเดินอยู่ตรงกลาง
 const ROOMS: WalkRoom[] = [
@@ -56,4 +56,50 @@ test("deskSeat หมุนตามมุมของโต๊ะ และ des
   assert.equal(roomAt(ROOMS, walk[0]), 0, "ออกเดินจากห้องของตัวเอง");
   assert.notEqual(roomAt(ROOMS, walk[walk.length - 1]), 0, "ปลายทางอยู่นอกห้องของตัวเอง");
   assert.equal(deskWalk(ROOMS.slice(0, 1), buildWalkGrid(ROOMS.slice(0, 1)), seat, 0), null, "ไม่มีห้องอื่นให้ไป");
+});
+
+// ห้องเดียวกลางแผ่นชั้น 13 × 7.5 หน่วย (x 6.5–19.5, y 3.75–11.25)
+const BOX: WalkRoom = { x: 0.25, y: 0.25, w: 0.5, h: 0.5, kind: "room" };
+
+test("roomWallRuns: ห้องที่ยังไม่ตั้งประตูได้ประตูกลางผนังกว้าง DOOR_W บานเดียว และทิศออกนอกห้องถูกทั้งสี่ด้าน", () => {
+  const runs = roomWallRuns(BOX, roomOpenings([BOX])[0]);
+  assert.equal(runs.length, 4);
+  assert.deepEqual(runs.map((r) => [r.horiz, r.at, r.out]), [[true, 3.75, -1], [false, 19.5, 1], [true, 11.25, 1], [false, 6.5, -1]]);
+  const gaps = runs.flatMap((r) => r.gaps);
+  assert.equal(gaps.length, 1);
+  assert.ok(gaps[0].pass && Math.abs(gaps[0].to - gaps[0].from - DOOR_W) < 1e-9 && Math.abs((gaps[0].from + gaps[0].to) / 2 - 13) < 1e-9);
+});
+
+test("ประตูที่ตั้งเองบนผนังข้าง: คนออกทางนั้นได้ · หน้าต่างและกระจกไม่ใช่ทางเดิน", () => {
+  const side: WalkRoom = { ...BOX, openings: [{ side: "e", pos: 0.5, width: 1, type: "door" }, { side: "n", pos: 0.5, width: 3, type: "glass" }] };
+  assert.deepEqual(roomDoors([side])[0], [0.75, 0.5], "ประตูบานแรก = ช่องที่เดินผ่านได้ ไม่ใช่กระจก");
+  assert.deepEqual(doorFront([side], 0, 1.3), [0.75 + 1.3 / PLATE_W, 0.5]);
+  assert.ok(findPath(buildWalkGrid([side]), [0.5, 0.5], [0.9, 0.5]), "ออกทางประตูผนังขวาได้");
+  const sealed: WalkRoom = { ...BOX, openings: [{ side: "n", pos: 0.5, width: 1.8, type: "window_l" }] };
+  assert.equal(roomDoors([sealed])[0], null);
+  assert.equal(findPath(buildWalkGrid([sealed]), [0.5, 0.5], [0.5, 0.1]), null, "ห้องที่มีแต่หน้าต่างออกไม่ได้");
+  assert.equal(roomWallRuns(sealed, sealed.openings!)[0].gaps[0].pass, false);
+});
+
+test("ช่องเปิดที่ซ้อนกันหรือเลยปลายผนังถูกตัดให้อยู่ในผนังและไม่ทับกัน", () => {
+  const ops = [{ side: "s" as const, pos: 0.02, width: 2, type: "door" }, { side: "s" as const, pos: 0.1, width: 2, type: "door" }];
+  const g = roomWallRuns(BOX, ops).find((r) => r.horiz && r.at === 11.25)!.gaps;
+  assert.ok(g[0].from >= 6.5, "ไม่เลยมุมห้อง");
+  assert.ok(g.length === 1 || g[1].from >= g[0].to, "ไม่ทับกัน");
+});
+
+test("ห้องตัดมุม: แนวผนัง 6 ด้าน พื้นสองแผ่นรวมแล้วเท่าพื้นที่ตัวแอล และช่องเปิดบนส่วนที่ถูกตัดไม่ถูกวาด", () => {
+  const cut: WalkRoom = { ...BOX, cut: { c: "ne", cw: 0.4, ch: 0.5 }, openings: [{ side: "n", pos: 0.9, width: 1, type: "door" }, { side: "s", pos: 0.5, width: 1, type: "door" }] };
+  const runs = roomWallRuns(cut, cut.openings!);
+  assert.equal(runs.length, 6);
+  assert.equal(runs.flatMap((r) => r.gaps).length, 1, "ประตูบนผนังบนส่วนที่ถูกตัดหายไป เหลือบานล่าง");
+  const area = roomRects(cut).reduce((n, q) => n + q.w * q.h, 0);
+  assert.ok(Math.abs(area - 0.5 * 0.5 * (1 - 0.4 * 0.5)) < 1e-9);
+  assert.equal(roomRects(BOX).length, 1);
+});
+
+test("ผนังกั้นอิสระกันทางเดินตลอดแนว", () => {
+  const wall = [{ x1: 0.5, y1: 0, x2: 0.5, y2: 1 }];
+  assert.ok(findPath(buildWalkGrid([]), [0.2, 0.5], [0.8, 0.5]));
+  assert.equal(findPath(buildWalkGrid([], [], [], wall), [0.2, 0.5], [0.8, 0.5]), null);
 });

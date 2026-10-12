@@ -67,6 +67,16 @@ export function roomFloorKind(label: string): "lab" | "meeting" | "server" | "wc
   if (/พักเบรก|pantry|ครัว|กาแฟ|พักเวร|พักผ่อน/.test(t)) return "pantry";
   return null;
 }
+/** ประเภทการใช้งานที่ผู้ใช้ตั้ง (FloorRoom.usage) มาก่อน · ยังไม่ตั้ง = เดาจากชื่อห้อง */
+export function roomFloorKindOf(label: string, usage: string | null | undefined): ReturnType<typeof roomFloorKind> {
+  if (!usage) return roomFloorKind(label);
+  return usage === "lab" || usage === "meeting" || usage === "server" || usage === "wc" || usage === "ward" || usage === "store" || usage === "pantry" ? usage : null;
+}
+/** ห้อง Server และห้องเก็บของคนไม่เดินเข้า · ห้องตรวจ/ผู้ป่วยยังดูจากชื่อ (ห้องตรวจเข้าได้ ห้องผู้ป่วยไม่เข้า) · ประเภทอื่นที่ตั้งแล้วเข้าได้ */
+export function roomNoVisitOf(label: string, usage: string | null | undefined): boolean {
+  if (!usage || usage === "ward") return roomNoVisit(label);
+  return usage === "server" || usage === "store";
+}
 export const campusRotation = (code: string) => CAMPUS_ROT[code] ?? 0;
 /** อาคารที่มีผิวนอกของตัวเองในฉาก (scene/campus-env.ts) */
 export const campusSkin = (code: string) => (code === "111" || code === "115" || code === "123" ? code : null);

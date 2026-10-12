@@ -26,6 +26,10 @@ export type Room = {
   roomId?: number;
   /** จำนวนอุปกรณ์ที่ผูกห้องนี้ไว้ (Asset.floorRoomId) — คอมไม่ได้ปักหมุด จึงนับจากตรงนี้แทน */
   assetCount?: number;
+  /** ค่าที่ผู้ใช้ตั้งในตัววาดผัง (เฉพาะห้องในฐานข้อมูล): ประเภทการใช้งาน · มุมที่ตัด · ประตู/หน้าต่าง (ว่าง = ประตูกลางผนังอัตโนมัติ) */
+  usage?: string | null;
+  cut?: { c: "nw" | "ne" | "sw" | "se"; cw: number; ch: number } | null;
+  openings?: { side: "n" | "e" | "s" | "w"; pos: number; width: number; type: string }[];
 };
 
 // สีเน้นห้อง — ดึงจาก src/lib/room-palette.ts (ตามธีมสว่าง/มืดของแอปผ่าน --rk-cat-*)

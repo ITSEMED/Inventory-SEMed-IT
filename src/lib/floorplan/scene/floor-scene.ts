@@ -29,7 +29,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
-import { DOOR_W, PLATE_D, PLATE_W, type Pt } from "../floor-walk.pure";
+import { DOOR_W, PLATE_D, PLATE_W, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildBuildingSkin, buildCampusEnv, campusLand, type EnvPart } from "./campus-env";
@@ -38,11 +38,12 @@ import { buildPropGroup, propGeometries } from "./prop-mesh";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
-/** door = จุดกลางช่องประตูบนขอบห้อง (สัดส่วน 0..1) หรือ null เมื่อห้องไม่มีผนัง */
-export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; door: Pt | null; /** ชนิดพื้น (floor-view.pure.ts roomFloorKind) */ floor?: string | null }
+/** runs = แนวผนังพร้อมช่องเปิดของห้อง (floor-walk.pure.ts roomWallRuns — ชุดเดียวกับที่ใช้กันทางเดิน) · rects = แผ่นพื้นของห้อง (ห้องตัดมุมมีสองแผ่น) */
+export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; runs: WallRun[]; rects: WalkSolid[]; /** ชนิดพื้น (floor-view.pure.ts roomFloorKindOf) */ floor?: string | null }
 /** pos = ตำแหน่งกึ่งกลางอาคารบนพื้นแคมปัส · cut = ผังตัดมุมล่างขวา (อาคาร 115) · core = อาคารที่ท่อสายใต้ดินทุกเส้นวิ่งเข้าหา */
 /** rot = มุมหมุนของอาคารรอบแกนตั้ง (เรเดียน) · skin = รหัสแบบผิวนอกใน campus-env.ts (ไม่มี = ไม่วาดผิวนอก) */
-export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][]; rot?: number; skin?: string | null }
+/** outlines = เส้นรอบอาคารที่ผู้ใช้ตั้งต่อชั้น (สัดส่วน 0..1 · null = ใช้รูปเดิม) · partitions = ผนังกั้นอิสระต่อชั้น (สัดส่วน 0..1) */
+export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][]; rot?: number; skin?: string | null; outlines?: ([number, number][] | null)[]; partitions?: { x1: number; y1: number; x2: number; y2: number }[][] }
 export interface ScenePin { pid: number; b: number; f: number; x: number; y: number; cat: SceneCat }
 /** walk = เส้นทางเดินไป-กลับของคนที่โต๊ะนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) · null = ไม่มีคนนั่ง หรือหาเส้นทางไม่ได้ */
 /**
@@ -135,13 +136,20 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
   let crowds: { fl: FloorG; crowd: Crowd }[] = [];
-  let doorSets: { fl: FloorG; im: THREE.InstancedMesh; crowd: Crowd | null; doors: { hx: number; z: number; sign: number; a: number }[] }[] = [];
+  /** บานประตู: x,z = จุดบานพับ · base = มุมที่บานขนานผนัง · k = ทิศที่บานเปิดเข้าห้อง · sx = สัดส่วนความยาวบาน · slide = บานเลื่อน (len = ระยะเลื่อน) · cx,cz = กลางช่อง */
+  type Leaf = { x: number; z: number; base: number; k: number; sx: number; slide: boolean; len: number; cx: number; cz: number; a: number };
+  let doorSets: { fl: FloorG; im: THREE.InstancedMesh; crowd: Crowd | null; doors: Leaf[] }[] = [];
   let beacons: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
   let wifiDiscs: { m: THREE.Mesh; fl: FloorG }[] = [];
   const WIFI_R = 8;
   const dm4 = new THREE.Matrix4();
+  const dm5 = new THREE.Matrix4();
   function placeDoors(d: (typeof doorSets)[number]) {
-    d.doors.forEach((door, i) => d.im.setMatrixAt(i, dm4.makeRotationY(door.sign * 1.45 * door.a).setPosition(door.hx, 0, door.z)));
+    d.doors.forEach((o, i) => {
+      dm4.makeTranslation(o.x, 0, o.z).multiply(dm5.makeRotationY(o.base + (o.slide ? 0 : o.k * 1.45 * o.a)));
+      if (o.slide) dm4.multiply(dm5.makeTranslation(-o.a * o.len * 0.92, 0, 0));
+      d.im.setMatrixAt(i, dm4.multiply(dm5.makeScale(o.sx, 1, 1)));
+    });
     d.im.instanceMatrix.needsUpdate = true;
   }
   let tours = opts.tours ?? [];
@@ -283,7 +291,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const mSlab = ML(K.plate), mWall = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair);
       const mScreen = M(new THREE.MeshBasicMaterial({ color: K.screen })), mTint: Partial<Record<string, THREE.Material>> = {};
 
-      const pts: [number, number][] = b.cut ? [[0, 0], [26, 0], [26, 10.5], [23.6, 15], [0, 15]] : [[0, 0], [26, 0], [26, 15], [0, 15]];
+      const own = b.outlines?.[fi];
+      const pts: [number, number][] = own && own.length >= 3 ? own.map(([x, y]) => [x * PLATE_W, y * PLATE_D]) : b.cut ? [[0, 0], [26, 0], [26, 10.5], [23.6, 15], [0, 15]] : [[0, 0], [26, 0], [26, 15], [0, 15]];
       const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - 13, 7.5 - z))), { depth: 0.3, bevelEnabled: false }), mSlab);
       plate.rotation.x = -Math.PI / 2; plate.position.y = -0.3; plate.receiveShadow = true; plate.castShadow = true; g.add(plate);
       // เปลือกอาคาร: ผนังรอบแผ่นชั้น + คิ้วสีบนสันผนัง — ซ้อนหลายชั้นแล้วเห็นเป็นตึก ชั้นบนสุดเปิดหลังคา
@@ -292,27 +301,51 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         box(len + 0.2, WALL_H, 0.22, (x + nx) / 2 - 13, WALL_H / 2, (z + nz) / 2 - 7.5, mShell, ang);
         box(len + 0.2, 0.1, 0.3, (x + nx) / 2 - 13, WALL_H + 0.05, (z + nz) / 2 - 7.5, mTrim, ang, false);
       });
-      const doorList: { hx: number; z: number; sign: number; a: number }[] = [];
+      const leaves: Leaf[] = [], glassLeaves: Leaf[] = [], leafColors: number[] = [], L0 = DOOR_W - 0.08;
+      const mGlass = () => (mTint.glass ??= M(new THREE.MeshLambertMaterial({ color: dark ? 0x9fd4ff : 0x7fb6e6 }), 0.32));
       for (const r of rooms) {
         if (r.kind === "label") continue;
         const [x0, z0] = toLocal(r.x, r.y), x1 = x0 + r.w * PLATE_W, z1 = z0 + r.h * PLATE_D, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-        if (r.accent) box(x1 - x0 - WALL_T, 0.04, z1 - z0 - WALL_T, cx, 0.03, cz, (mTint[r.accent] ??= M(new THREE.MeshLambertMaterial({ color: K.cat[r.accent] }), 0.35)), 0, false);
-        if (r.floor && K.floors[r.floor] !== undefined) box(x1 - x0 - WALL_T, 0.02, z1 - z0 - WALL_T, cx, 0.012, cz, (mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])), 0, false);
-        if (r.kind === "open" || r.kind === "void") { box(x1 - x0, 0.03, z1 - z0, cx, 0.02, cz, (mTint.open ??= M(new THREE.MeshLambertMaterial({ color: K.dim }), 0.16)), 0, false); continue; }
+        // พื้นของห้อง (ห้องตัดมุมปูสองแผ่น)
+        const tint = (mat: THREE.Material, y: number, sy: number, inset: number) => { for (const q of r.rects) { const [qx, qz] = toLocal(q.x, q.y), qw = q.w * PLATE_W, qd = q.h * PLATE_D; box(qw - inset, sy, qd - inset, qx + qw / 2, y, qz + qd / 2, mat, 0, false); } };
+        if (r.accent) tint((mTint[r.accent] ??= M(new THREE.MeshLambertMaterial({ color: K.cat[r.accent] }), 0.35)), 0.03, 0.04, WALL_T);
+        if (r.floor && K.floors[r.floor] !== undefined) tint((mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])), 0.012, 0.02, WALL_T);
+        if (r.kind === "open" || r.kind === "void") { tint((mTint.open ??= M(new THREE.MeshLambertMaterial({ color: K.dim }), 0.16)), 0.02, 0.03, 0); continue; }
         if (r.kind === "stair") { for (let i = 0; i < 6; i++) box(x1 - x0 - 0.2, 0.12 + i * 0.14, (z1 - z0) / 6 - 0.04, cx, (0.12 + i * 0.14) / 2, z0 + ((z1 - z0) * (i + 0.5)) / 6, mWall); continue; }
-        const h = r.kind === "lift" ? WALL_H * 1.3 : WALL_H, door = r.door ? toLocal(r.door[0], r.door[1]) : null;
-        const wallX = (z: number) => {
-          if (door && Math.abs(door[1] - z) < 0.01) {
-            const a = door[0] - DOOR_W / 2, c = door[0] + DOOR_W / 2;
-            if (a - x0 > 0.1) box(a - x0, h, WALL_T, (x0 + a) / 2, h / 2, z, mWall);
-            if (x1 - c > 0.1) box(x1 - c, h, WALL_T, (c + x1) / 2, h / 2, z, mWall);
-          } else box(x1 - x0, h, WALL_T, cx, h / 2, z, mWall);
-        };
-        wallX(z0); wallX(z1); box(WALL_T, h, z1 - z0, x0, h / 2, cz, mWall); box(WALL_T, h, z1 - z0, x1, h / 2, cz, mWall);
-        // บานประตู: บานพับอยู่ขอบซ้ายของช่อง เปิดเข้าห้อง
-        if (door) box(0.5, 0.2, 0.04, door[0] + DOOR_W / 2 + 0.42, 0.98, door[1] + (Math.abs(door[1] - z0) < 0.01 ? -0.11 : 0.11), r.floor && K.floors[r.floor] !== undefined ? (mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])) : mTrim, 0, false);
+        const h = r.kind === "lift" ? WALL_H * 1.3 : WALL_H;
+        let signed = false;
+        for (const run of r.runs) {
+          // at = ตำแหน่งแนวผนังบนแกนตั้งฉาก · off = ระยะเลื่อนจากพิกัดแผ่นชั้นมาเป็นพิกัดของกลุ่มชั้น ตามแกนของแนวผนัง
+          const at = run.at - (run.horiz ? PLATE_D : PLATE_W) / 2, off = (run.horiz ? PLATE_W : PLATE_D) / 2;
+          const piece = (a: number, c: number, ya: number, yb: number, mat: THREE.Material, thick = WALL_T, shadow = true) => {
+            if (c - a < 0.05 || yb - ya < 0.01) return;
+            if (run.horiz) box(c - a, yb - ya, thick, (a + c) / 2 - off, (ya + yb) / 2, at, mat, 0, shadow);
+            else box(thick, yb - ya, c - a, at, (ya + yb) / 2, (a + c) / 2 - off, mat, 0, shadow);
+          };
+          let cur = run.from;
+          for (const gp of run.gaps) {
+            piece(cur, gp.from, 0, h, mWall); cur = gp.to;
+            const gw = gp.to - gp.from;
+            if (gp.type === "window_s" || gp.type === "window_l") { piece(gp.from, gp.to, 0, 0.55, mWall); piece(gp.from, gp.to, 0.55, h - 0.2, mGlass(), 0.05, false); piece(gp.from, gp.to, h - 0.2, h, mWall); continue; }
+            if (gp.type === "glass") { piece(gp.from, gp.to, 0, 0.1, mTrim); piece(gp.from, gp.to, 0.1, h, mGlass(), 0.05, false); continue; }
+            if (gp.type === "gap" || r.kind === "lift") continue;
+            // ป้ายหน้าห้องข้างประตูบานแรก (เฉพาะผนังแนวนอน)
+            if (!signed && run.horiz) { signed = true; box(0.5, 0.2, 0.04, gp.to - off + 0.42, 0.98, at + run.out * 0.11, r.floor && K.floors[r.floor] !== undefined ? (mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])) : mTrim, 0, false); }
+            const slide = gp.type === "slide" || gp.type === "slide_double", two = gp.type === "door_double" || gp.type === "slide_double", len = (two ? gw / 2 : gw) - 0.06;
+            const list = slide ? glassLeaves : leaves, pos = (v: number): [number, number] => (run.horiz ? [v - off, at] : [at, v - off]), [gx, gz] = pos((gp.from + gp.to) / 2);
+            const push = (hinge: number, base: number, k: number) => { const [lx, lz] = pos(hinge); list.push({ x: lx, z: lz, base, k, sx: len / L0, slide, len, cx: gx, cz: gz, a: 0 }); if (!slide) leafColors.push(gp.type === "fire" ? 0xb3392e : gp.type === "cold" ? (dark ? 0x9aa7b8 : 0xd5dde6) : K.door); };
+            // บานเปิดเข้าห้อง: บานแรกบานพับอยู่ต้นช่อง บานที่สอง (ประตูคู่) อยู่ปลายช่อง
+            push(gp.from + 0.03, run.horiz ? 0 : -Math.PI / 2, run.horiz ? run.out : -run.out);
+            if (two) push(gp.to - 0.03, run.horiz ? Math.PI : Math.PI / 2, run.horiz ? -run.out : run.out);
+          }
+          piece(cur, run.to, 0, h, mWall);
+        }
         if (r.kind === "room" && x1 - x0 > 2.4 && z1 - z0 > 2.4) box(0.5, 0.04, 0.5, cx, h + 0.02, cz, (mTint.lamp ??= M(new THREE.MeshBasicMaterial({ color: dark ? 0xffe2a0 : 0xffffff }))), 0, false);
-        if (door && r.kind !== "lift") doorList.push({ hx: door[0] - DOOR_W / 2 + 0.04, z: door[1], sign: Math.abs(door[1] - z0) < 0.01 ? -1 : 1, a: 0 });
+      }
+      // ผนังกั้นอิสระ
+      for (const w of b.partitions?.[fi] ?? []) {
+        const [ax, az] = toLocal(w.x1, w.y1), [bx, bz] = toLocal(w.x2, w.y2), len = Math.hypot(bx - ax, bz - az);
+        if (len > 0.05) box(len, WALL_H, WALL_T, (ax + bx) / 2, WALL_H / 2, (az + bz) / 2, mWall, -Math.atan2(bz - az, bx - ax));
       }
 
       const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], a: alpha };
@@ -371,10 +404,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         // คนทั้งชั้น = InstancedMesh สองตัว (people.ts) สีต่อชิ้นอยู่ใน instanceColor วัสดุจึงเป็นสีขาว
         floorCrowd = buildCrowd(seated, ML(0xffffff), K); g.add(...floorCrowd.meshes); crowds.push({ fl, crowd: floorCrowd });
       }
-      if (doorList.length) {
-        const im = new THREE.InstancedMesh(new THREE.BoxGeometry(DOOR_W - 0.08, 1.25, 0.06).translate((DOOR_W - 0.08) / 2, 0.625, 0), ML(K.door), doorList.length);
+      const leafGeo = () => new THREE.BoxGeometry(L0, 1.25, 0.06).translate(L0 / 2, 0.625, 0);
+      if (leaves.length) {
+        // สีต่อบานอยู่ใน instanceColor (ประตูหนีไฟแดง ประตูห้องเย็นเทา) วัสดุจึงเป็นสีขาว
+        const im = new THREE.InstancedMesh(leafGeo(), ML(0xffffff), leaves.length), col = new THREE.Color();
+        leafColors.forEach((c, i) => im.setColorAt(i, col.setHex(c)));
         im.castShadow = true; im.frustumCulled = false; g.add(im);
-        const set = { fl, im, crowd: floorCrowd, doors: doorList }; doorSets.push(set); placeDoors(set);
+        const set = { fl, im, crowd: floorCrowd, doors: leaves }; doorSets.push(set); placeDoors(set);
+      }
+      if (glassLeaves.length) {
+        const im = new THREE.InstancedMesh(leafGeo(), mGlass(), glassLeaves.length);
+        im.frustumCulled = false; g.add(im);
+        const set = { fl, im, crowd: floorCrowd, doors: glassLeaves }; doorSets.push(set); placeDoors(set);
       }
       for (const [mat, bk] of buckets) for (const [list, cast] of [[bk.cast, true], [bk.flat, false]] as const) {
         if (!list.length) continue;
@@ -506,7 +547,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const p = d.crowd.pos; let changed = false;
       for (const door of d.doors) {
         let near = 0;
-        for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] - door.hx - DOOR_W / 2) < 1.25 && Math.abs(p[i + 1] - door.z) < 1.25) { near = 1; break; }
+        for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] - door.cx) < 1.25 && Math.abs(p[i + 1] - door.cz) < 1.25) { near = 1; break; }
         const na = door.a + (near - door.a) * Math.min(1, dt * 6);
         if (Math.abs(na - door.a) > 0.002) { door.a = na; changed = true; }
       }

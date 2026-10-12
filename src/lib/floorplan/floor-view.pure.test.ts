@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campusPositions, coverage, duplicateAssetIds, registryFloor } from "./floor-view.pure";
+import { campusPositions, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "./floor-view.pure";
 
 const BUILDINGS = [
   { code: "111", floors: [{ floorNo: 1 }, { floorNo: 2 }] },
@@ -36,4 +36,15 @@ test("campusPositions: อาคารที่ไม่รู้จักไม
   const pos = campusPositions(["111", "115", "X1", "X2"]);
   assert.equal(new Set(pos.map((p) => p.join())).size, 4);
   assert.ok(Math.abs(pos[2][0] - pos[3][0]) >= 26, "ห่างกันอย่างน้อยความกว้างแผ่นชั้น");
+});
+
+test("ประเภทการใช้งานที่ตั้งเองมาก่อนชื่อห้อง · ยังไม่ตั้ง = เดาจากชื่อ", () => {
+  assert.equal(roomFloorKindOf("ห้องประชุมใหญ่", null), "meeting");
+  assert.equal(roomFloorKindOf("ห้องประชุมใหญ่", "lab"), "lab");
+  assert.equal(roomFloorKindOf("ห้อง Server", "office"), null, "ตั้งเป็นสำนักงาน = พื้นปกติ แม้ชื่อจะมีคำว่า Server");
+  assert.equal(roomNoVisitOf("ห้อง A", "server"), true);
+  assert.equal(roomNoVisitOf("ห้องเก็บของ", "meeting"), false);
+  assert.equal(roomNoVisitOf("ห้องเก็บของ", null), true);
+  assert.equal(roomNoVisitOf("ห้องพักผู้ป่วย", "ward"), true, "ห้องตรวจ/ผู้ป่วยยังดูจากชื่อ");
+  assert.equal(roomNoVisitOf("ห้องตรวจ 1", "ward"), false);
 });
