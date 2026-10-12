@@ -52,7 +52,9 @@ export function calcRaid(level: RaidLevel, sizes: number[]): RaidResult {
     const k = level === "shr1" ? 1 : 2;
     const top = sum(sorted.slice(0, k));
     const usable = raw - top;
-    const protection = Math.min(top, usable);
+    // SHR แบ่งดิสก์เป็นชั้นตามขนาด ชั้นที่มีดิสก์มากกว่า k ลูกเท่านั้นที่ป้องกันได้ (เสีย k ส่วนของชั้นนั้น)
+    // ชั้นพวกนั้นสูงรวมกันเท่าดิสก์ลูกใหญ่อันดับ k+1 → ตัวป้องกัน = k × ลูกนั้น ส่วนที่เหลือของลูกใหญ่สุดใช้ไม่ได้
+    const protection = k * (sorted[k] ?? 0);
     return { ok: true, raw, usable, protection, wasted: top - protection, tolerance: { guaranteed: k, max: k } };
   }
 

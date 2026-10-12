@@ -62,6 +62,18 @@ test("SHR-1 ลูกใหญ่เกินผลรวมที่เหล�
   assert.equal(r.wasted, 9);
 });
 
+test("SHR ดิสก์ต่างขนาด: ตัวป้องกัน = k × ลูกใหญ่อันดับ k+1 ที่เหลือของลูกใหญ่สุดใช้ไม่ได้ และสามส่วนรวมกันเท่าความจุดิบ", () => {
+  // 16+4+4: ชั้นล่าง 3 ลูก × 4 เป็น RAID 5 (ใช้ได้ 8 เสีย 4) อีก 12 ของลูก 16 ไม่มีคู่
+  const a = ok(calcRaid("shr1", [16, 4, 4]));
+  assert.deepEqual([a.usable, a.protection, a.wasted], [8, 4, 12]);
+  // 8+8+8+4 แบบทน 2 ลูก: ชั้น 4 ลูก × 4 เป็น RAID 6 (ใช้ได้ 8) + ชั้น 3 ลูก × 4 เป็นสำเนา 3 ชุด (ใช้ได้ 4)
+  const b = ok(calcRaid("shr2", [8, 8, 8, 4]));
+  assert.deepEqual([b.usable, b.protection, b.wasted], [12, 16, 0]);
+  const c = ok(calcRaid("shr2", [8, 8, 4, 4]));
+  assert.deepEqual([c.usable, c.protection, c.wasted], [8, 8, 8]);
+  for (const r of [a, b, c]) assert.equal(r.usable + r.protection + r.wasted, r.raw);
+});
+
 test("SHR-2: รวม − สองลูกใหญ่สุด และต้อง ≥4 ลูก", () => {
   assert.equal(ok(calcRaid("shr2", [4, 4, 4, 4])).usable, 8);
   assert.equal(calcRaid("shr2", [4, 4, 4]).ok, false);

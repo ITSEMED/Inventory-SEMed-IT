@@ -1,0 +1,131 @@
+/*
+ * คำนวณ RAID /tools/raid-calculator — ธีม nx แบบ A "โต๊ะประกอบเครื่อง" (docs/mockups/raid-calculator-nx-minimal.html)
+ * ตัวย่อ class: nxrd- · ต้อง import styles/nx-theme.css ก่อนเสมอ · เลย์เอาต์ใช้ @container ที่ราก .nxrd
+ * สีบนภาพตัวเครื่องคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบเดียวกับหน้า NAS — ใช้ --nx-d-*)
+ */
+.nxrd { container-type: inline-size; max-width: 1560px; margin-inline: auto; }
+.nxrd-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "mach" "comp"; gap: 36px; }
+@container (min-width: 860px) {
+  .nxrd-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "mach hero" "mach comp"; gap: 36px clamp(28px, 4cqi, 64px); align-items: start; }
+  .nxrd-mach { position: sticky; top: 16px; }
+}
+.nxrd-hero { grid-area: hero; }
+.nxrd-mach { grid-area: mach; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nxrd-comp { grid-area: comp; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nasx .nxrd h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxrd .nx-seg button { min-height: 44px; }
+.nxrd .nx-chip { min-height: 44px; }
+
+/* ── ผลลัพธ์: ตัวเลขพื้นที่ + แถบ "พื้นที่ไปไหนบ้าง" ── */
+.nxrd-hero.nx-hero { gap: 14px; }
+.nxrd-hero .nx-num b { font-size: clamp(76px, 15cqi, 132px); }
+.nxrd-hero .nx-num span { font-size: clamp(24px, 4cqi, 36px); }
+.nxrd-hero .nx-sub { font-size: 15px; }
+.nxrd-err { color: var(--nx-crit); font-weight: 500; font-size: 15px; }
+.nxrd-hero .nx-pill { border-radius: 18px; text-align: left; line-height: 1.45; }
+.nxrd-space { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; text-align: left; }
+.nxrd-bar { display: flex; gap: 3px; height: 14px; }
+.nxrd-bar i { display: block; min-width: 0; border-radius: 4px; transition: flex-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-bar i:first-child { border-radius: 999px 4px 4px 999px; }
+.nxrd-bar i:last-child { border-radius: 4px 999px 999px 4px; }
+.nxrd-s-use { background: var(--nx-inv); }
+.nxrd-s-fs { background: repeating-linear-gradient(135deg, var(--nx-inv) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxrd-s-prot { background: rgb(var(--nx-w) / 0.34); }
+.nxrd-s-waste { box-shadow: inset 0 0 0 1px var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); }
+.nxrd-lg { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.nxrd-lg li { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 14px; color: var(--nx-soft); }
+.nxrd-lg i { flex: none; width: 18px; height: 10px; border-radius: 3px; }
+.nxrd-lg span { flex: 1; min-width: 0; }
+.nxrd-lg b { flex: none; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrd-lg li.zero { color: var(--nx-muted); }
+.nxrd-lg li.zero b { color: var(--nx-muted); font-weight: 400; }
+
+/* ── ตัวเครื่อง: สีไทเทเนียมคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบเดียวกับหน้า NAS) ── */
+.nxrd-mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nxrd-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxrd-opt { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background 0.2s, color 0.2s, transform 0.12s; }
+.nasx .nxrd-opt:hover { background: rgb(var(--nx-w) / 0.09); }
+.nasx .nxrd-opt:active { transform: translateY(1px); }
+.nasx .nxrd-opt[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxrd-shelf.off { opacity: 0.45; pointer-events: none; }
+.nxrd-stage { position: relative; perspective: 1400px; padding-bottom: 26px; }
+.nxrd-glow { position: absolute; z-index: 0; left: 12%; right: 12%; bottom: 0; height: 40px; background: radial-gradient(closest-side, color-mix(in srgb, var(--nx-tone) 40%, transparent), transparent); filter: blur(12px); opacity: 0.75; pointer-events: none; transition: background 0.4s; }
+.nxrd-ch { position: relative; z-index: 1; padding: 12px 18px 18px; border-radius: 20px; background: linear-gradient(180deg, #454952 0, #363a42 6%, #1e2025 55%, #131518 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.05), var(--nx-sh-2); color: var(--nx-d-text); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-family: var(--nx-mono); font-size: 13px; letter-spacing: 0.18em; color: #8a8f99; }
+.nxrd-plate i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-d-ok)); box-shadow: 0 0 8px var(--c, var(--nx-d-ok)); animation: nx-breathe 3s ease-in-out infinite; }
+.nxrd-ch.warn .nxrd-plate i { --c: var(--nx-d-warn); animation: nx-blink 1.1s steps(1) infinite; }
+.nxrd-ch.fail .nxrd-plate i { --c: var(--nx-d-crit); animation: nx-blink 0.7s steps(1) infinite; }
+.nxrd-bays { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; }
+.nasx .nxrd-bay { display: block; min-width: 0; min-height: 60px; padding: 4px; border-radius: 10px; background: #07080a; border: 1px solid rgb(255 255 255 / 0.05); color: var(--nx-d-text); text-align: left; animation: nxrd-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.25s + var(--i, 0) * 45ms); }
+.nasx .nxrd-bay:focus-visible { outline-color: var(--nx-d-info); outline-offset: 2px; border-radius: 10px; }
+.nxrd-tray { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 6px; height: 100%; min-height: 50px; padding: 4px 9px; border-radius: 7px; border: 1px solid rgb(255 255 255 / 0.1); background: linear-gradient(180deg, #2a2d34, #191b1f); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s; }
+.nxrd-sn { font-family: var(--nx-mono); font-size: 13px; line-height: 1.2; color: #8a8f99; }
+.nxrd-led { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-d-ok); box-shadow: 0 0 6px var(--nx-d-ok); animation: nx-breathe 3s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.4s); }
+.nxrd-sz { grid-column: 1 / -1; font-size: 17px; font-weight: 300; letter-spacing: -0.01em; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrd-sz small { font-size: 13px; color: #aab0bb; margin-left: 3px; }
+.nxrd-bay.fail .nxrd-tray { border-color: var(--nx-d-crit); background: #1d1112; animation: nxrd-shake 0.45s ease-in-out; }
+.nxrd-bay.fail .nxrd-sz { color: var(--nx-d-crit); font-size: 14px; font-weight: 500; }
+.nxrd-bay.fail .nxrd-led { background: var(--nx-d-crit); box-shadow: 0 0 7px var(--nx-d-crit); animation: nx-blink 0.7s steps(1) infinite; }
+.nxrd-bay.empty .nxrd-tray { border-style: dashed; border-color: rgb(255 255 255 / 0.14); background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.03) 6px 7px); }
+.nxrd-bay.empty .nxrd-sz { font-size: 13.5px; font-weight: 400; color: #8a8f99; }
+.nxrd-bay.empty .add { display: none; color: var(--nx-d-text); }
+.nxrd-bay[aria-disabled="true"] { cursor: default; opacity: 0.55; }
+@media (hover: hover) {
+  .nxrd-bay:not([aria-disabled="true"]):hover .nxrd-tray { transform: translateY(-3px); box-shadow: 0 10px 14px rgb(0 0 0 / 0.6); }
+  .nxrd-bay.empty:not([aria-disabled="true"]):hover .add { display: inline; }
+  .nxrd-bay.empty:not([aria-disabled="true"]):hover .idle { display: none; }
+}
+.nxrd-bay.empty:not([aria-disabled="true"]):focus-visible .add { display: inline; }
+.nxrd-bay.empty:not([aria-disabled="true"]):focus-visible .idle { display: none; }
+@container (max-width: 420px) {
+  .nxrd-ch { padding: 10px 12px 14px; }
+  .nxrd-bays { gap: 7px; }
+  .nxrd-tray { padding: 4px 6px; }
+  .nxrd-sz { font-size: 15px; }
+}
+.nasx .nxrd-cap { color: var(--nx-muted); font-size: 14px; text-align: center; min-height: 44px; }
+.nxrd-cap b { color: var(--nx-text); font-weight: 500; }
+.nxrd-bench { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.nxrd .nx-banner { justify-content: flex-start; text-align: left; align-items: flex-start; font-weight: 400; font-size: 14.5px; line-height: 1.55; }
+.nxrd .nx-banner::before { margin-top: 8px; }
+.nxrd .nx-banner b { font-weight: 600; }
+.nxrd-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; transition: opacity 0.2s; }
+@keyframes nxrd-pop { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+@keyframes nxrd-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .nxrd-ch { transform: none !important; } }
+
+/* ── เทียบ RAID ทุกชนิดจากดิสก์ชุดเดียวกัน — แถว = ปุ่มเลือก ── */
+.nxrd-lvh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.nasx .nxrd-lvh p { font-size: 13px; color: var(--nx-muted); }
+.nxrd-lvs { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; box-shadow: var(--nx-sh-1); }
+.nasx .nxrd-lv { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(96px, auto) minmax(84px, auto); align-items: center; gap: 4px 14px; width: 100%; min-height: 64px; padding: 10px 18px; text-align: left; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nasx .nxrd-lv:first-child { border-top: 0; }
+.nasx .nxrd-lv:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx .nxrd-lv:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nasx .nxrd-lv[aria-checked="true"] { background: rgb(var(--nx-w) / 0.07); }
+.nxrd-rad { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); display: grid; place-items: center; }
+.nxrd-lv[aria-checked="true"] .nxrd-rad { border-color: var(--nx-text); }
+.nxrd-lv[aria-checked="true"] .nxrd-rad::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--nx-text); }
+.nxrd-ln { min-width: 0; }
+.nxrd-ln b { display: block; font-weight: 500; font-size: 15px; }
+.nxrd-ln span { display: block; font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxrd-lu { display: grid; gap: 5px; justify-items: end; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
+.nxrd-lu em { display: block; width: 96px; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxrd-lu em i { display: block; height: 100%; border-radius: 2px; background: var(--nx-inv); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxrd-lt { font-size: 13.5px; color: var(--nx-soft); text-align: right; white-space: nowrap; }
+.nxrd-lt.ok { color: var(--nx-ok); font-weight: 500; }
+.nxrd-lt.warn { color: var(--nx-warn); font-weight: 500; }
+.nxrd-lt.crit { color: var(--nx-crit); font-weight: 500; }
+.nxrd-lv.na .nxrd-ln b { color: var(--nx-soft); }
+.nxrd-lna { grid-column: 3 / -1; font-size: 13px; color: var(--nx-muted); text-align: right; }
+@container (max-width: 520px) {
+  .nasx .nxrd-lv { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 12px 14px; }
+  .nxrd-ln { grid-column: 2 / -1; }
+  .nxrd-lu { grid-column: 2; grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
+  .nxrd-lu em { width: 72px; }
+  .nxrd-lt { grid-column: 3; }
+  .nxrd-lna { grid-column: 2 / -1; text-align: left; }
+}
+.nxrd-fs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nasx .nxrd-foot { display: grid; gap: 4px; font-size: 13px; line-height: 1.6; color: var(--nx-muted); }
+.nxrd-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); text-underline-offset: 4px; font-size: 14px; width: fit-content; }
