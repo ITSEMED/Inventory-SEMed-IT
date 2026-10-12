@@ -1,15 +1,28 @@
 import { TopBar } from "@/components/layout/topbar";
-import { StatRowSkeleton, TableSkeleton } from "@/components/ui/table-skeleton";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/vendors/nx-vendors.css";
+import "@/components/vendors/nx-vendor-detail.css";
 
-/** หน้าเต็มของร้าน — ยิง 12 query ขนาน + $queryRaw + round-trip ที่ 2 (ใบซ่อมของทุกเครื่องที่เคยซ่อม)
- *  + เซ็น signed URL ของไฟล์แนบทุกไฟล์ ไม่มี unstable_cache เลย (DESIGN.md §12) */
+/** โครงร่างตอนโหลด — จองพื้นที่ตามผังของหน้าจริง (นามบัตรทางซ้าย · แถบแท็บ + เนื้อหาทางขวา) (DESIGN.md §12)
+ *  หน้านี้ยิง 12 query ขนาน + $queryRaw + round-trip ที่ 2 และไม่มี unstable_cache จึงเห็นโครงนี้ทุกครั้งที่เปิด */
 export default function Loading() {
   return (
     <div className="flex flex-col">
       <TopBar title="ผู้ให้บริการ" subtitle="กำลังโหลด…" />
-      <div className="flex-1 space-y-4 p-4 md:p-6">
-        <StatRowSkeleton count={4} />
-        <TableSkeleton rows={6} cols={4} />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxvp">
+            <span className="nx-sk h-[44px] w-[200px]" />
+            <div className="nxvp-cols">
+              <span className="nx-sk h-[520px]" />
+              <div className="nxvp-main">
+                <span className="nx-sk h-[92px]" />
+                <span className="nx-sk h-[460px]" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

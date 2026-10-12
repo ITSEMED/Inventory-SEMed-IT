@@ -6,6 +6,8 @@ import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { VendorDetailView } from "@/components/vendors/vendor-detail-view";
 import type { ContractDetail } from "@/components/contracts/contract-dialog";
 import { buildVendorScorecard } from "@/lib/utils/vendor-scorecard";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 
 /** แยกออกจาก component เพื่อเลี่ยง lint กัน Date.now()/impure call ตรง ๆ ใน render (react-hooks/purity)
  *  ตามแบบ getDashboardData() ที่แยกฟังก์ชัน query ออกจาก component เช่นกัน — ปลอดภัยเพราะนี่คือ
@@ -184,6 +186,9 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
 
   return (
     <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
       <VendorDetailView
         vendor={{
           id: vendor.id, name: vendor.name, logoUrl: logoSigned, website: vendor.website, remark: vendor.remark,
@@ -234,6 +239,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
         incidentWaitStats={incidentWaitStats}
         auditLog={auditLog}
       />
+        </div>
+      </div>
     </PageShell>
   );
 }

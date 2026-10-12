@@ -1,36 +1,36 @@
 "use client";
 
-import { useState, useMemo, useTransition } from "react";
-import { useUrlTab } from "@/hooks/use-url-tab";
+import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileSignature, Boxes, Store, LayoutGrid, Wrench, AlertTriangle, Building2, ScrollText, ArrowRight } from "lucide-react";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-
-import { Card } from "@/components/ui/card";
-import { SectionCard } from "@/components/ui/section-card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { BackLink } from "@/components/ui/back-link";
-import { Badge } from "@/components/ui/badge";
-import { DataTable, type Column, Pagination } from "@/components/ui/data-table";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { AuditTrailList, type AuditTrailRow } from "@/components/audit/audit-trail-list";
+import { useUrlTab } from "@/hooks/use-url-tab";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { AUDIT_ACTION_LABEL, type AuditTrailRow } from "@/components/audit/audit-trail-list";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
-import { StarRating } from "@/components/ui/star-rating";
-import { formatDate, formatCurrency } from "@/lib/utils";
-import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
-import { renameVendor } from "@/lib/actions/vendor";
+import { daysUntil, formatDate, formatDateTime } from "@/lib/utils";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
+import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
+import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
+import { VENDOR_STATUSES, VENDOR_STATUS_LABEL, isVendorStatus, type VendorStatus } from "@/lib/vendor-status";
+import { contractDaysLabel, contractTone, vendorInitials } from "@/lib/vendors/vendor-view.pure";
+import { renameVendor, setVendorStatus } from "@/lib/actions/vendor";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption, type ContractDetail } from "@/components/contracts/contract-dialog";
-import { ContractFacts, ContractStatusBadge, DaysLeftText, type ContractFactsData } from "@/components/contracts/contract-facts";
 import { VendorContactsCard, type VendorContactRow } from "./vendor-contacts-card";
-import { VendorPurchasedAssetsCard, type PurchasedAsset } from "./vendor-purchased-assets-card";
-import { VendorSpendCard, type VendorSpend, type VendorProcurement } from "./vendor-spend-card";
-import { VendorScorecardCard } from "./vendor-scorecard-card";
-import { VendorClaimsCard, type VendorClaim } from "./vendor-claims-card";
-import { VendorStatusControl } from "./vendor-status-control";
+import type { PurchasedAsset } from "./vendor-purchased-assets-card";
+import type { VendorSpend, VendorProcurement } from "./vendor-spend-card";
+import type { VendorClaim } from "./vendor-claims-card";
 import { VendorEditDialog } from "./vendor-edit-dialog";
 import type { VendorScorecardRow } from "@/lib/utils/vendor-scorecard";
+import "@/styles/nx-theme.css";
+import "./nx-vendors.css";
+import "./nx-vendor-detail.css";
+
+/**
+ * หน้าร้าน แบบ A "แฟ้มร้าน" (docs/mockups/vendor-detail-nx-minimal.html)
+ * ซ้าย: นามบัตรของร้าน (สถานะ คะแนน แก้ไข ผู้ติดต่อ ข้อมูลบริษัท) อยู่กับที่ทุกแท็บ · ขวา: แถบแท็บที่มีตัวเลขสรุปในตัว แล้วเนื้อหาของแท็บ
+ * แท็บที่เปิดอยู่เก็บใน URL (?tab=) · ตัวเลขคะแนนร้านซ่อมมาจาก buildVendorScorecard() ตัวเดียวกับ /reports/vendors (คำนวณที่ page.tsx)
+ */
 
 // ผู้ติดต่อของร้าน (ชื่อ/เบอร์/อีเมล) ย้ายไปตาราง VendorContact แหล่งเดียวแล้ว (2569-09-23) —
 // Vendor.contact/phone/email เดิม @deprecated ใน schema ตัดออกจากที่นี่ ห้ามอ่าน/เขียนอีก
@@ -41,30 +41,42 @@ export type VendorProfile = {
   status: string;
 };
 
-const TABS = ["overview", "contracts", "assets", "repairs"] as const;
+const TABS = ["contracts", "assets", "repairs", "spend", "log"] as const;
+type Tab = (typeof TABS)[number];
+const PAGE_SIZE = 20;
+/** เกณฑ์ "ใกล้หมดประกัน" — 90 วันตามขั้นแรกสุดของ ESCALATION_DAYS (ค่าเดียวกับการ์ดเดิมของหน้านี้) */
+const WARRANTY_SOON_DAYS = 90;
 
-// nowMs รับมาจาก server แทนการเรียก Date.now()/new Date() ตอน render (กัน hydration mismatch — DESIGN.md ข้อ 7)
-function daysTo(iso: string, nowMs: number): number {
-  const today = new Date(nowMs);
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((new Date(iso).getTime() - today.getTime()) / 86400000);
+const PROCUREMENT_STATUS_LABEL: Record<string, string> = {
+  requested: "ขอมา", verified: "ตรวจแล้ว", approved: "อนุมัติแล้ว",
+  ordered: "สั่งซื้อแล้ว", received: "ของถึงแล้ว", issued: "จ่ายแล้ว",
+  rejected: "ไม่อนุมัติ", cancelled: "ยกเลิก", closed: "ปิดงาน",
+};
+const ASSET_STATUS_CLASS: Record<string, string> = { active: "", spare: "off", repair: "off", retired: "bad", lost: "bad", transferred: "off" };
+const CLAIM_OUTCOME_CLASS: Record<string, string> = { pending: "off", approved: "", rejected: "bad", replaced: "", repaired: "" };
+
+const baht = (n: number) => `฿${Math.round(n).toLocaleString("th-TH")}`;
+const toneVar = (tone: string) => ({ "--c": `var(--nx-${tone})` }) as CSSProperties;
+
+type KFilter = "all" | "expiring" | "expired" | "active";
+type KSort = "days" | "value" | "no";
+
+function Pager({ total, page, onPage }: { total: number; page: number; onPage: (p: number) => void }) {
+  if (total <= PAGE_SIZE) return null;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  return (
+    <div className="nxvd-pg">
+      <span>{page * PAGE_SIZE + 1}–{Math.min(total, page * PAGE_SIZE + PAGE_SIZE)} จาก {total}</span>
+      <div>
+        <button type="button" className="nxvd-btn sm" disabled={page === 0} onClick={() => onPage(page - 1)}>ก่อนหน้า</button>
+        <button type="button" className="nxvd-btn sm" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>ถัดไป</button>
+      </div>
+    </div>
+  );
 }
 
-const ASSETS_PAGE_SIZE = 20;
-
-function toFacts(c: ContractDetail, nowMs: number): ContractFactsData {
-  return {
-    contractNo: c.contractNo, title: c.title, kind: c.kind,
-    vendorId: c.vendorId, vendorLabel: c.vendorName,
-    siteLabel: null, // ไม่ได้ query ชื่อสาขามาที่หน้านี้ (รู้ siteId แต่ไม่ query join — ดูหน้าเต็ม /contracts/[contractNo] สำหรับข้อมูลครบ)
-    slaTerms: c.slaTerms,
-    contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
-    value: c.value, billingCycle: c.billingCycle,
-    startDate: c.startDate, endDate: c.endDate, autoRenew: c.autoRenew,
-    notes: c.notes,
-    assetCount: c.assetIds.length, attachmentCount: c.attachments.length,
-    daysLeft: daysTo(c.endDate, nowMs),
-  };
+function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="nxvp-empty"><b>{title}</b>{children}</div>;
 }
 
 export function VendorDetailView({
@@ -81,22 +93,35 @@ export function VendorDetailView({
   scorecard: VendorScorecardRow | null;
   claims: VendorClaim[];
   allAssets: AssetOption[]; vendorOptions: VendorOption[]; allVendorNames: VendorOption[]; sites: SiteOption[];
+  /** เวลาปัจจุบันจาก server — ห้ามเรียก Date.now() ตอน render ฝั่ง client (hydration mismatch) */
   nowMs: number;
   avgTurnaroundAllVendors: number | null;
-  /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ (KPI M3) — count = จำนวนเหตุที่ผูกกับร้านนี้ */
-  incidentWaitStats?: { count: number; avgMinutes: number | null };
+  /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ — count = จำนวนเหตุที่ผูกกับร้านนี้ */
+  incidentWaitStats?: { count: number; avgMinutes: number | null; totalMinutes?: number };
   auditLog: AuditTrailRow[];
 }) {
   const router = useRouter();
-  const [ratingPending, startRating] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [pending, start] = useTransition();
+  const [tab, selectTab] = useUrlTab(TABS, "contracts");
 
-  // แท็บที่เปิดอยู่เก็บใน URL (?tab=) ผ่าน hook กลาง — รายละเอียด push/replaceState/popstate ดู use-url-tab.ts
-  const [activeTab, selectTab] = useUrlTab(TABS, "overview");
+  const [kQuery, setKQuery] = useState("");
+  const [kFilter, setKFilter] = useState<KFilter>("all");
+  const [kSort, setKSort] = useState<KSort>("days");
+  const [kOpen, setKOpen] = useState<number | null>(null);
+  const [aList, setAList] = useState<"bought" | "kept">("bought");
+  const [aQuery, setAQuery] = useState("");
+  const [aFilter, setAFilter] = useState<string | null>(null);
+  const [aPage, setAPage] = useState(0);
+  const [keptPage, setKeptPage] = useState(0);
+
+  const now = new Date(nowMs);
+  const daysTo = (iso: string | null) => daysUntil(iso, now);
+  const status: VendorStatus = isVendorStatus(vendor.status) ? vendor.status : "active";
 
   // บันทึกคะแนนทันทีที่แตะ (ไม่มีปุ่มยืนยัน) จึงต้องมี "เลิกทำ" ใน toast — คะแนนนี้ใช้ตัดสินใจต่อสัญญา
-  // แตะพลาดบนมือถือแล้วไม่มีทางย้อนคือปัญหาเดิม (§11)
   function saveRating(next: number | null, prev: number | null, undoable: boolean) {
-    startRating(async () => {
+    start(async () => {
       const r = await renameVendor({ id: vendor.id, name: vendor.name, rating: next });
       if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
       const msg = next ? `ให้คะแนน ${next} ดาวแล้ว` : "ล้างคะแนนแล้ว";
@@ -106,314 +131,471 @@ export function VendorDetailView({
     });
   }
 
-  // ป้ายนับบนแท็บต้องตรงกับของที่แท็บนั้นเรนเดอร์จริงเสมอ (บั๊กเดิม: "ซ่อม/เคลม (N)" นับเฉพาะใบเคลม แต่
-  // เนื้อในคือคะแนนจากใบซ่อมทั้งหมด · "ทรัพย์สิน (N)" เดิมบวกสองชุดที่ทับซ้อนกัน)
-  const repairCount = scorecard?.ticketCount ?? 0;
-  const uniqueAssetIds = new Set([...purchasedAssets.map((a) => a.id), ...vendorAssets.map((a) => a.id)]);
+  async function changeStatus(next: string) {
+    if (!isVendorStatus(next) || next === status) return;
+    // ตั้ง "บัญชีดำ" กระทบการตัดสินใจจัดซื้อ/ส่งซ่อมทั้งระบบ — ถามยืนยันให้เสร็จก่อนเปิด transition (ห้าม await confirm ใน startTransition)
+    if (next === "blacklist") {
+      const ok = await confirm({
+        title: "ตั้งเป็นบัญชีดำ?",
+        description: "ผู้ให้บริการรายนี้จะถูกทำเครื่องหมายว่าไม่ควรใช้งานต่อ มีผลกับการตัดสินใจจัดซื้อและส่งซ่อมในอนาคต เปลี่ยนสถานะกลับได้ภายหลัง",
+        confirmLabel: "ตั้งเป็นบัญชีดำ",
+        tone: "destructive",
+      });
+      if (!ok) return;
+    }
+    start(async () => {
+      const r = await setVendorStatus({ id: vendor.id, status: next });
+      if (!r.ok) { toast.error(r.error ?? "เปลี่ยนสถานะไม่สำเร็จ"); return; }
+      toast.success(`เปลี่ยนสถานะเป็น “${VENDOR_STATUS_LABEL[next]}” แล้ว`);
+      router.refresh();
+    });
+  }
 
-  const [assetPage, setAssetPage] = useState(1);
-  const assetTotalPages = Math.max(1, Math.ceil(vendorAssets.length / ASSETS_PAGE_SIZE));
-  const assetSafePage = Math.min(assetPage, assetTotalPages);
-  const pagedVendorAssets = useMemo(
-    () => vendorAssets.slice((assetSafePage - 1) * ASSETS_PAGE_SIZE, assetSafePage * ASSETS_PAGE_SIZE),
-    [vendorAssets, assetSafePage]
+  /* ── สัญญา ── */
+  const withDays = contracts.map((c) => ({ c, d: daysTo(c.endDate) ?? 0 }));
+  const kKind = (d: number): Exclude<KFilter, "all"> => (d < 0 ? "expired" : d <= CONTRACT_EXPIRY_WINDOW_DAYS ? "expiring" : "active");
+  const live = withDays.filter((x) => x.d >= 0);
+  const hot = withDays.filter((x) => x.d <= CONTRACT_EXPIRY_WINDOW_DAYS).length;
+  const nextDays = live.length ? Math.min(...live.map((x) => x.d)) : null;
+  const kNeedle = kQuery.trim().toLowerCase();
+  const kRows = withDays
+    .filter((x) => (!kNeedle || `${x.c.contractNo} ${x.c.title} ${x.c.slaTerms ?? ""}`.toLowerCase().includes(kNeedle)) && (kFilter === "all" || kKind(x.d) === kFilter))
+    .sort((a, b) => (kSort === "value" ? (b.c.value ?? 0) - (a.c.value ?? 0) : kSort === "no" ? a.c.contractNo.localeCompare(b.c.contractNo) : a.d - b.d));
+  const kCount = (k: Exclude<KFilter, "all">) => withDays.filter((x) => kKind(x.d) === k).length;
+
+  /* ── ทรัพย์สิน ── */
+  const warranty = (iso: string | null) => daysTo(iso);
+  const isOut = (a: PurchasedAsset) => { const d = warranty(a.warrantyEnd); return d != null && d < 0; };
+  const isSoon = (a: PurchasedAsset) => { const d = warranty(a.warrantyEnd); return d != null && d >= 0 && d <= WARRANTY_SOON_DAYS; };
+  const categories = Array.from(purchasedAssets.reduce((m, a) => m.set(a.categoryName, (m.get(a.categoryName) ?? 0) + 1), new Map<string, number>()))
+    .sort((a, b) => b[1] - a[1]);
+  const aNeedle = aQuery.trim().toLowerCase();
+  const aRows = purchasedAssets.filter((a) =>
+    (!aNeedle || `${a.assetId} ${a.label} ${a.categoryName}`.toLowerCase().includes(aNeedle))
+    && (!aFilter || (aFilter === "#out" ? isOut(a) : aFilter === "#soon" ? isSoon(a) : a.categoryName === aFilter)));
+  const aCur = Math.min(aPage, Math.max(0, Math.ceil(aRows.length / PAGE_SIZE) - 1));
+  const keptCur = Math.min(keptPage, Math.max(0, Math.ceil(vendorAssets.length / PAGE_SIZE) - 1));
+  const uniqueAssets = new Set([...purchasedAssets.map((a) => a.id), ...vendorAssets.map((a) => a.id)]).size;
+
+  /* ── ยอดซื้อ ── */
+  const spendRows: { key: string; label: string; count: string; amount: number }[] = [];
+  if (purchaseSummary.assetCount > 0) spendRows.push({ key: "asset", label: "ซื้ออุปกรณ์", count: `${purchaseSummary.assetCount.toLocaleString("th-TH")} เครื่อง`, amount: purchaseSummary.assetTotal });
+  if (purchaseSummary.stockReceiptCount > 0) spendRows.push({ key: "stock", label: "รับของเข้าคลัง (50 ครั้งล่าสุด)", count: `${purchaseSummary.stockReceiptCount.toLocaleString("th-TH")} ครั้ง`, amount: purchaseSummary.stockTotal });
+  for (const y of purchaseSummary.spendByYear) {
+    spendRows.push({ key: `fy${y.fiscalYearBE}`, label: `เบิกจ่ายตามงบ ปีงบ ${y.fiscalYearBE}`, count: `${y.count.toLocaleString("th-TH")} รายการ`, amount: y.net });
+  }
+  const repairCount = scorecard?.ticketCount ?? 0;
+
+  const chip = (label: string, count: number, pressed: boolean, onClick: () => void) => (
+    <button type="button" className="nxvd-fc" aria-pressed={pressed} onClick={onClick}>{label} <b>{count}</b></button>
+  );
+  const addContract = (
+    <ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} defaultVendorId={vendor.id}
+      trigger={(open) => <button type="button" className="nxvd-btn sm solid" onClick={open}>เพิ่มสัญญา</button>} />
   );
 
-  // StatTile ×4 — สูตรเดียวกับที่ตารางสัญญา/แท็บใช้ตัดสิน ไม่คำนวณซ้ำเป็นสูตรที่สอง
-  const withDays = contracts.map((c) => ({ c, d: daysTo(c.endDate, nowMs) }));
-  const activeContracts = withDays.filter((x) => x.d >= 0);
-  const expiring = withDays.filter((x) => x.d >= 0 && x.d <= CONTRACT_EXPIRY_WINDOW_DAYS).sort((a, b) => a.d - b.d);
-  const expiredCount = withDays.filter((x) => x.d < 0).length;
-  const activeContractsValue = activeContracts.reduce((s, x) => s + (x.c.value ?? 0), 0);
-  const soonest = expiring[0];
-
-  const hasCompanyInfo = !!(vendor.taxId || vendor.address || vendor.website || vendor.remark || vendor.serviceType);
-
-  const contractColumns: Column<ContractDetail>[] = [
+  const tabCells: Array<{ key: Tab; label: string; value: ReactNode; unit?: string; sub: string; tone?: string }> = [
     {
-      key: "contractNo", label: "เลขที่", fixed: true, sortable: true, sortValue: (c) => c.contractNo,
-      render: (c) => <span className="whitespace-nowrap font-mono text-xs text-primary">{c.contractNo}</span>,
+      key: "contracts", label: "สัญญา", value: live.length, unit: "ฉบับ",
+      sub: hot ? `ต้องต่ออายุ ${hot} ฉบับ` : live.length ? `${baht(live.reduce((s, x) => s + (x.c.value ?? 0), 0))} · หมดเร็วสุดอีก ${nextDays} วัน` : contracts.length ? "หมดอายุแล้วทุกฉบับ" : "ไม่มีสัญญา",
+      tone: hot ? "warn" : live.length ? "ok" : undefined,
+    },
+    { key: "assets", label: "ทรัพย์สิน", value: uniqueAssets, unit: "เครื่อง", sub: `ซื้อ ${purchasedAssets.length} · ดูแลตามสัญญา ${vendorAssets.length}` },
+    {
+      key: "repairs", label: "งานซ่อมและเคลม", value: repairCount, unit: "ใบ",
+      sub: repairCount ? `ค่าซ่อม ${baht(scorecard?.totalCost ?? 0)} · เคลม ${claims.length} ใบ` : "ยังไม่เคยส่งซ่อม",
     },
     {
-      key: "title", label: "ชื่อสัญญา", sortable: true, sortValue: (c) => c.title, filterText: (c) => c.title,
-      render: (c) => <span className="line-clamp-2 min-w-[12rem] max-w-[22rem] text-sm text-foreground">{c.title}</span>,
+      key: "spend", label: "ยอดซื้อ", value: purchaseSummary.assetCount ? baht(purchaseSummary.assetTotal) : `${spendRows.length} แหล่ง`,
+      sub: purchaseSummary.assetCount ? `ซื้ออุปกรณ์ ${purchaseSummary.assetCount} เครื่อง` : spendRows.length ? "ดูยอดแยกตามแหล่งข้อมูล" : "ยังไม่มีประวัติซื้อ",
     },
-    {
-      key: "endDate", label: "ช่วงวันที่", sortable: true, sortValue: (c) => c.endDate,
-      render: (c) => (
-        <div className="whitespace-nowrap">
-          <p className="text-sm tabular-nums text-foreground">{formatDate(c.startDate)} – {formatDate(c.endDate)}</p>
-          <DaysLeftText daysLeft={daysTo(c.endDate, nowMs)} />
-        </div>
-      ),
-    },
-    {
-      key: "value", label: "มูลค่า", sortable: true, sortValue: (c) => c.value ?? 0, thClassName: "text-right",
-      render: (c) => <span className="block whitespace-nowrap text-right text-sm tabular-nums text-foreground">{formatCurrency(c.value)}</span>,
-    },
-    { key: "status", label: "สถานะ", render: (c) => <ContractStatusBadge daysLeft={daysTo(c.endDate, nowMs)} /> },
-    {
-      key: "actions", label: "จัดการ",
-      render: (c) => <ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} contract={c} triggerLabel="แก้ไข" triggerVariant="outline" />,
-    },
+    { key: "log", label: "ประวัติการแก้ไข", value: auditLog.length, unit: "ครั้ง", sub: auditLog.length ? `ล่าสุด ${formatDate(auditLog[0].createdAt)}` : "ยังไม่มีการแก้ไข" },
   ];
 
-  return (
-    <div className="space-y-4">
-      <BackLink href="/vendors" label="กลับ" className="w-fit" />
+  const info: Array<[string, ReactNode]> = [];
+  if (vendor.serviceType) info.push(["ประเภทบริการ", vendor.serviceType]);
+  if (vendor.taxId) info.push(["เลขผู้เสียภาษี", <span key="t" style={{ fontFamily: "var(--nx-mono)" }}>{vendor.taxId}</span>]);
+  if (vendor.website) info.push(["เว็บไซต์", <a key="w" href={vendor.website} target="_blank" rel="noopener noreferrer">{vendor.website}</a>]);
+  if (vendor.address) info.push(["ที่อยู่", <span key="a" style={{ whiteSpace: "pre-line" }}>{vendor.address}</span>]);
+  if (vendor.remark) info.push(["หมายเหตุ", <span key="r" style={{ whiteSpace: "pre-line" }}>{vendor.remark}</span>]);
 
-      {/* แถบตัวตนบาง — ชื่อร้านเป็น h1 ของ PageShell อยู่แล้ว แถบนี้จึงไม่ทำชื่อซ้ำเป็น heading คู่แข่ง
-          ข้อมูลบริษัท (ภาษี/ที่อยู่/เว็บ/หมายเหตุ) ย้ายไปการ์ด "ข้อมูลบริษัท" ในแท็บภาพรวมแล้ว — เดิมวางไว้ใต้
-          แถบนี้แบบป้ายซ้าย-ค่าชิดขวา ที่อยู่ยาวหลายบรรทัดเลยชิดขวาแบบฟันปลา อ่านยากและไม่สมมาตร
-          จอแคบ: คะแนน/สถานะ/ปุ่มแก้ไข เรียงเป็นกริด 2 ช่องเท่ากัน (ปุ่มแก้ไขกินเต็มแถว) แทนการไหลต่อกัน 3 แถว */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
-              {vendor.logoUrl
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={vendor.logoUrl} alt="" className="h-full w-full object-contain" />
-                : <Store className="h-6 w-6 text-muted-foreground" aria-hidden />}
-            </div>
-            <div className="min-w-0">
-              <p className="line-clamp-2 text-sm font-semibold text-foreground">{vendor.name}</p>
-              <p className="text-xs text-muted-foreground">
-                <span className="font-mono">V-{vendor.id}</span> · {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
-              </p>
-            </div>
-          </div>
-          {/* จอแคบ: ดาว 5 ดวง (ปุ่ม 44px) กินเต็มแถวแรก สถานะ | ปุ่มแก้ไข แถวที่สอง — เดิมดาวอยู่ครึ่งแถว
-              ดวงที่ 5 ถูก dropdown สถานะทับหายไป */}
-          <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
-            <StarRating
-              className="col-span-2"
-              value={vendor.rating}
-              disabled={ratingPending}
-              onChange={(v) => { if (v !== vendor.rating) saveRating(v, vendor.rating, true); }}
-              onClear={() => saveRating(null, vendor.rating, true)}
-            />
-            <VendorStatusControl vendorId={vendor.id} status={vendor.status} />
-            <VendorEditDialog vendor={vendor} vendors={allVendorNames} />
-          </div>
+  /* ── เนื้อหาของแต่ละแท็บ ── */
+  const contractsPane = (
+    <div className="nxvp-card">
+      <div className="nxvp-bh">
+        <h2>สัญญากับร้านนี้<span>{kRows.length} ฉบับ</span></h2>
+        <div className="nxvp-tools">
+          {contracts.length > 0 && (
+            <>
+              <input className="nxvp-q" type="search" placeholder="ค้นหาเลขที่หรือชื่อสัญญา" aria-label="ค้นหาสัญญา" value={kQuery} onChange={(e) => setKQuery(e.target.value)} />
+              <select className="nxvp-sel" aria-label="เรียงสัญญาตาม" value={kSort} onChange={(e) => setKSort(e.target.value as KSort)}>
+                <option value="days">เรียง: ใกล้หมดก่อน</option>
+                <option value="value">เรียง: มูลค่ามากก่อน</option>
+                <option value="no">เรียง: เลขที่สัญญา</option>
+              </select>
+            </>
+          )}
+          {addContract}
         </div>
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <button type="button" onClick={() => selectTab("contracts")} className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-          <StatTile
-            label="สัญญาที่ใช้งานอยู่" value={activeContracts.length.toLocaleString()}
-            sub={`มูลค่ารวม ${formatCurrency(activeContractsValue)}`} icon={FileSignature} accent={STAT_TILE_ACCENTS.primary}
-          />
-        </button>
-        <button type="button" onClick={() => selectTab("contracts")} className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-          <StatTile
-            label="ต้องต่ออายุ"
-            value={expiring.length.toLocaleString()}
-            sub={
-              expiredCount > 0 ? `หมดอายุแล้วอีก ${expiredCount} ฉบับ`
-              : soonest ? `เร็วสุด ${soonest.c.contractNo} เหลือ ${soonest.d} วัน`
-              : "ไม่มีรายการ"
-            }
-            icon={AlertTriangle} accent={expiredCount > 0 ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.amber}
-          />
-        </button>
-        <button type="button" onClick={() => selectTab("repairs")} className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-          <StatTile
-            label="ค่าซ่อมสะสม" value={formatCurrency(scorecard?.totalCost ?? 0)}
-            sub={`จากใบซ่อม ${repairCount} ใบ${scorecard?.avgTurnaroundDays != null ? ` · เฉลี่ย ${scorecard.avgTurnaroundDays.toFixed(1)} วัน` : ""}`}
-            icon={Wrench} accent={STAT_TILE_ACCENTS.violet}
-          />
-        </button>
-        <button type="button" onClick={() => selectTab("assets")} className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-          <StatTile
-            label="เครื่องที่ดูแลตามสัญญา" value={vendorAssets.length.toLocaleString()}
-            sub={`ซื้อจากร้านนี้อีก ${purchasedAssets.length} เครื่อง`} icon={Boxes} accent={STAT_TILE_ACCENTS.emerald}
-          />
-        </button>
       </div>
-
-      <Tabs value={activeTab} onValueChange={selectTab}>
-        <TabsList className="flex-wrap" aria-label="หมวดข้อมูลของผู้ให้บริการ">
-          <TabsTrigger value="overview"><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> ภาพรวม</TabsTrigger>
-          <TabsTrigger value="contracts"><FileSignature className="h-3.5 w-3.5" aria-hidden /> สัญญา ({contracts.length})</TabsTrigger>
-          <TabsTrigger value="assets"><Boxes className="h-3.5 w-3.5" aria-hidden /> ทรัพย์สิน ({uniqueAssetIds.size})</TabsTrigger>
-          <TabsTrigger value="repairs"><Wrench className="h-3.5 w-3.5" aria-hidden /> งานซ่อม & คะแนน ({repairCount})</TabsTrigger>
-        </TabsList>
-
-        {/* ภาพรวม — ลำดับ DOM = ลำดับความเร่งด่วน: สัญญาใกล้หมด (ถ้ามี) เต็มความกว้างก่อน แล้วกริด 2×2
-            ผู้ติดต่อ | ข้อมูลบริษัท / ยอดซื้อ | ประวัติการแก้ไข — การ์ดคู่ในแถวเดียวกันยืดสูงเท่ากัน */}
-        <TabsContent value="overview" className="space-y-4">
-          {expiring.length > 0 && (
-            <SectionCard
-              title="สัญญาที่ต้องต่ออายุ"
-              icon={<AlertTriangle className="h-4 w-4 text-warm" />}
-              actions={
-                expiring.length > 3 ? (
-                  <button type="button" onClick={() => selectTab("contracts")} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                    ดูทั้งหมด {expiring.length} ฉบับ <ArrowRight className="h-3 w-3" aria-hidden />
-                  </button>
-                ) : undefined
-              }
-              contentClassName="grid grid-cols-1 gap-2 md:grid-cols-3"
-            >
-              {expiring.slice(0, 3).map(({ c, d }) => (
-                <Link
-                  key={c.id}
-                  href={`/contracts/${c.contractNo}`}
-                  className="flex flex-col gap-1 rounded-xl border border-border bg-card/60 px-3.5 py-3 transition-colors hover:border-primary/40"
-                >
-                  <span className="font-mono text-xs text-primary">{c.contractNo}</span>
-                  <span className="line-clamp-2 text-sm text-foreground">{c.title}</span>
-                  <span className="mt-auto flex items-center justify-between gap-2 pt-1">
-                    <span className="text-sm tabular-nums text-muted-foreground">{formatCurrency(c.value)}</span>
-                    <ContractStatusBadge daysLeft={d} />
-                  </span>
-                </Link>
-              ))}
-            </SectionCard>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <VendorContactsCard vendorId={vendor.id} contacts={contacts} />
-            <SectionCard title="ข้อมูลบริษัท" icon={<Building2 className="h-4 w-4 text-muted-foreground" />}>
-              {hasCompanyInfo ? (
-                <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-                  <InfoRow label="ประเภทบริการ" value={vendor.serviceType} />
-                  <InfoRow label="เลขผู้เสียภาษี" value={vendor.taxId} mono />
-                  {vendor.website && (
-                    <>
-                      <dt className="pt-0.5 text-xs text-muted-foreground">เว็บไซต์</dt>
-                      <dd className="min-w-0">
-                        <a href={vendor.website} target="_blank" rel="noopener noreferrer" className="break-all text-primary hover:underline">{vendor.website}</a>
-                      </dd>
-                    </>
-                  )}
-                  <InfoRow label="ที่อยู่" value={vendor.address} />
-                  <InfoRow label="หมายเหตุ" value={vendor.remark} />
-                </dl>
-              ) : (
-                <EmptyState
-                  icon={<Building2 className="h-8 w-8" />}
-                  title="ยังไม่มีข้อมูลบริษัท"
-                  description="เพิ่มเลขผู้เสียภาษี ที่อยู่ เว็บไซต์ ได้จากปุ่ม “แก้ไขข้อมูลผู้ให้บริการ” ด้านบน"
-                />
-              )}
-            </SectionCard>
-            <VendorSpendCard spend={purchaseSummary} procurements={procurements} />
-            <SectionCard title="ประวัติการแก้ไข" icon={<ScrollText className="h-4 w-4 text-muted-foreground" />}>
-              <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการแก้ไขข้อมูลร้านนี้" />
-            </SectionCard>
+      {contracts.length === 0 ? (
+        <Empty title="ยังไม่มีสัญญา">บันทึกสัญญาบริการ MA เช่า หรืออินเทอร์เน็ต ฉบับแรกของร้านนี้ได้จากปุ่มเพิ่มสัญญา</Empty>
+      ) : (
+        <>
+          <div className="nxvp-flt">
+            {chip("ใกล้หมดอายุ", kCount("expiring"), kFilter === "expiring", () => setKFilter(kFilter === "expiring" ? "all" : "expiring"))}
+            {chip("หมดแล้ว", kCount("expired"), kFilter === "expired", () => setKFilter(kFilter === "expired" ? "all" : "expired"))}
+            {chip("ใช้งานปกติ", kCount("active"), kFilter === "active", () => setKFilter(kFilter === "active" ? "all" : "active"))}
           </div>
-        </TabsContent>
-
-        {/* สัญญา — DataTable ตัวเดียวกับ /contracts แถวกางได้อ่านรายละเอียดโดยไม่ต้องเปิดไดอะล็อกแก้ไข
-            ปุ่ม "+ เพิ่มสัญญา" เปิด ContractDialog เดียวกับทุกที่ (ฟอร์ม inline เดิมถูกลบแล้ว) */}
-        <TabsContent value="contracts">
-          {contracts.length === 0 ? (
-            <EmptyState
-              icon={<FileSignature className="h-8 w-8" />}
-              title="ยังไม่มีสัญญา"
-              description="เริ่มบันทึกสัญญาบริการ/MA/เช่า/ISP ฉบับแรกของร้านนี้ได้เลย"
-              action={<ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} defaultVendorId={vendor.id} triggerLabel="เพิ่มสัญญา" />}
-            />
-          ) : (
-            <DataTable
-              data={contracts}
-              columns={contractColumns}
-              getRowKey={(c) => c.id}
-              tableId={`vendor-${vendor.id}-contracts`}
-              searchText={(c) => `${c.contractNo} ${c.title} ${c.slaTerms ?? ""}`}
-              searchPlaceholder="ค้นหาเลขที่/ชื่อสัญญา..."
-              onRowClick={(c) => router.push(`/contracts/${c.contractNo}`)}
-              expandedContent={(c) => <ContractFacts contract={toFacts(c, nowMs)} variant="compact" />}
-              statusOf={(c) => {
-                const d = daysTo(c.endDate, nowMs);
-                return d < 0 ? "expired" : d <= CONTRACT_EXPIRY_WINDOW_DAYS ? "expiring" : "active";
-              }}
-              statusFilters={[
-                { key: "all", label: "ทั้งหมด", count: contracts.length },
-                { key: "expiring", label: "ใกล้หมดอายุ", count: expiring.length },
-                { key: "expired", label: "หมดแล้ว", count: expiredCount },
-                { key: "active", label: "ใช้งานปกติ", count: withDays.filter((x) => x.d > CONTRACT_EXPIRY_WINDOW_DAYS).length },
-              ]}
-              emptyText="ไม่พบสัญญาที่ตรงกับตัวกรอง"
-              toolbar={<ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} defaultVendorId={vendor.id} triggerLabel="เพิ่มสัญญา" />}
-            />
+          {kRows.length === 0 && (
+            <Empty title="ไม่พบสัญญาที่ตรงกับตัวกรอง">
+              <button type="button" className="nxvd-btn sm" onClick={() => { setKQuery(""); setKFilter("all"); }}>ล้างตัวกรอง</button>
+            </Empty>
           )}
-        </TabsContent>
-
-        {/* ทรัพย์สิน — "ซื้อจากร้านนี้" (Asset.vendorId) กับ "ดูแลตามสัญญา" (ContractAsset ผ่านสัญญา MA)
-            เป็นความสัมพันธ์คนละอันโดยเจตนา เครื่องเดียวอยู่ได้ทั้งสองรายการ — บอกส่วนต่างให้ชัด */}
-        <TabsContent value="assets" className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
-              <p className="text-xs text-muted-foreground">ซื้อจากร้านนี้</p>
-              <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{purchasedAssets.length} <span className="text-xs font-normal text-muted-foreground">เครื่อง</span></p>
-            </div>
-            <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
-              <p className="text-xs text-muted-foreground">อยู่ในสัญญาของร้านนี้</p>
-              <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{vendorAssets.length} <span className="text-xs font-normal text-muted-foreground">เครื่อง</span></p>
-            </div>
-          </div>
-          <VendorPurchasedAssetsCard assets={purchasedAssets} nowMs={nowMs} />
-
-          <SectionCard
-            title="ทรัพย์สินที่ดูแลตามสัญญา"
-            icon={<Boxes className="h-4 w-4 text-muted-foreground" />}
-            actions={
-              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
-                {vendorAssets.length} รายการ
-              </span>
-            }
-            contentClassName="space-y-2"
-          >
-            {vendorAssets.length === 0 && (
-              <EmptyState icon={<Boxes className="h-8 w-8" />} title="ไม่มีเครื่องผูกกับสัญญาของร้านนี้" description="เครื่องจะโผล่ที่นี่เมื่อถูกผูกไว้ในสัญญา MA/บริการของร้านนี้" />
-            )}
-            {pagedVendorAssets.map((a) => (
-              <Link
-                key={a.id}
-                href={`/assets/item/${a.assetId}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border px-3.5 py-3 text-sm transition-colors hover:border-primary/40"
-              >
-                <div className="min-w-0">
-                  <p className="font-mono text-xs text-primary">{a.assetId}</p>
-                  <p className="truncate text-foreground">{a.label || "-"}</p>
+          {kRows.map(({ c, d }) => {
+            const startMs = new Date(c.startDate).getTime(), endMs = new Date(c.endDate).getTime();
+            const passed = endMs > startMs ? Math.max(0, Math.min(100, ((nowMs - startMs) / (endMs - startMs)) * 100)) : 100;
+            const tone = contractTone(d);
+            const open = kOpen === c.id;
+            const contact = [c.contactName, c.contactPhone, c.contactEmail].filter(Boolean).join(" · ");
+            return (
+              <article className="nxvp-k" key={c.id}>
+                <div className="nxvp-kh">
+                  <Link href={`/contracts/${c.contractNo}`}><b>{c.title}</b><small>{c.contractNo}</small></Link>
+                  <div className="d" style={toneVar(tone)}>
+                    <b>{contractDaysLabel(d)}</b>
+                    <small>{d < 0 ? "ต้องต่ออายุหรือปิดสัญญา" : d <= CONTRACT_EXPIRY_WINDOW_DAYS ? "ถึงเวลาเตรียมต่ออายุ" : c.autoRenew ? "ต่ออายุอัตโนมัติ" : "ยังไม่ต้องทำอะไร"}</small>
+                  </div>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-                  <Badge variant={ASSET_STATUS_BADGE_VARIANT[a.status]}>{ASSET_STATUS_LABEL[a.status]}</Badge>
-                  <span className="whitespace-nowrap text-xs text-muted-foreground">ประกันถึง {formatDate(a.warrantyEnd)}</span>
+                <div className="nxvp-term" style={toneVar(tone)}>
+                  <div className="bar" role="img" aria-label={`ผ่านมาแล้ว ${Math.round(passed)}% ของอายุสัญญา`}>
+                    <i style={{ width: `${passed}%` }} /><u style={{ left: `${passed}%` }} />
+                  </div>
+                  <div className="ends">
+                    <span>เริ่ม {formatDate(c.startDate)}</span><span>วันนี้ ผ่านมา {Math.round(passed)}%</span><span>สิ้นสุด {formatDate(c.endDate)}</span>
+                  </div>
                 </div>
-              </Link>
-            ))}
-            {vendorAssets.length > ASSETS_PAGE_SIZE && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  แสดง {(assetSafePage - 1) * ASSETS_PAGE_SIZE + 1}–{Math.min(assetSafePage * ASSETS_PAGE_SIZE, vendorAssets.length)} จาก {vendorAssets.length} รายการ
-                </span>
-                <Pagination page={assetSafePage} totalPages={assetTotalPages} onPage={setAssetPage} />
-              </div>
-            )}
-          </SectionCard>
-        </TabsContent>
-
-        {/* งานซ่อม & คะแนน — คะแนนร้านซ่อม (ภาพรวมคุณภาพ) คู่กับประวัติเคลมจริง (รายละเอียดรายใบ) */}
-        <TabsContent value="repairs" className="space-y-4">
-          <VendorScorecardCard scorecard={scorecard} avgTurnaroundAllVendors={avgTurnaroundAllVendors} incidentWaitStats={incidentWaitStats} />
-          <VendorClaimsCard claims={claims} />
-        </TabsContent>
-      </Tabs>
+                <div className="nxvp-kf">
+                  <div className="facts">
+                    <span><b>มูลค่า</b>{c.value != null ? baht(c.value) : "ไม่ระบุ"}{c.billingCycle ? ` · ${c.billingCycle}` : ""}</span>
+                    <span><b>ประเภท</b>{CONTRACT_KIND_LABEL[c.kind]}</span>
+                    <span><b>เครื่อง</b>{c.assetIds.length}</span>
+                    <span><b>ไฟล์แนบ</b>{c.attachments.length}</span>
+                  </div>
+                  <div className="acts">
+                    <button type="button" className="nxvd-btn sm" aria-expanded={open} onClick={() => setKOpen(open ? null : c.id)}>{open ? "ซ่อนรายละเอียด" : "รายละเอียด"}</button>
+                    <ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} contract={c}
+                      trigger={(openDialog) => <button type="button" className="nxvd-btn sm" onClick={openDialog} aria-label={`แก้ไขสัญญา ${c.contractNo}`}>แก้ไข</button>} />
+                  </div>
+                </div>
+                {open && (
+                  <div className="nxvp-kx">
+                    <dl className="nxvp-dl">
+                      <dt>ต่ออายุอัตโนมัติ</dt><dd>{c.autoRenew ? "ใช่" : "ไม่ ต้องต่อเอง"}</dd>
+                      <dt>ผู้ติดต่อของสัญญา</dt><dd>{contact || "ยังไม่ระบุ"}{c.contactNote ? ` (${c.contactNote})` : ""}</dd>
+                      <dt>เงื่อนไข SLA</dt><dd style={{ whiteSpace: "pre-line" }}>{c.slaTerms || "ยังไม่ระบุ"}</dd>
+                      <dt>หมายเหตุ</dt><dd style={{ whiteSpace: "pre-line" }}>{c.notes || "ไม่มี"}</dd>
+                    </dl>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </>
+      )}
     </div>
   );
-}
 
-/** แถวข้อมูลแบบ <dt>/<dd> ในกริด 2 คอลัมน์ — ป้ายกว้างคงที่ ค่าชิดซ้าย ขึ้นบรรทัดใหม่ได้ (ข้อความไทยยาว) */
-function InfoRow({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
-  if (!value) return null;
-  return (
+  const assetSeg = (
+    <div className="nx-seg" role="group" aria-label="ชุดทรัพย์สิน">
+      <button type="button" aria-pressed={aList === "bought"} onClick={() => setAList("bought")}>ซื้อจากร้านนี้ {purchasedAssets.length}</button>
+      <button type="button" aria-pressed={aList === "kept"} onClick={() => setAList("kept")}>ดูแลตามสัญญา {vendorAssets.length}</button>
+    </div>
+  );
+  const warrantyCell = (iso: string | null) => {
+    const d = warranty(iso);
+    if (!iso || d == null) return <span className="nil">ไม่ระบุ</span>;
+    return (
+      <>
+        <span className={d < 0 ? "nxvd-crit" : d <= WARRANTY_SOON_DAYS ? "nxvd-warn" : undefined}>{formatDate(iso)}</span>
+        <small>{d < 0 ? `หมดมาแล้ว ${(-d).toLocaleString("th-TH")} วัน` : `เหลือ ${d.toLocaleString("th-TH")} วัน`}</small>
+      </>
+    );
+  };
+  // "ซื้อจากร้านนี้" (Asset.vendorId) กับ "ดูแลตามสัญญา" (ContractAsset) เป็นความสัมพันธ์คนละอันโดยเจตนา เครื่องเดียวอยู่ได้ทั้งสองรายการ
+  const assetsPane = aList === "kept" ? (
+    <div className="nxvp-card">
+      <div className="nxvp-bh"><h2>ทรัพย์สินที่ดูแลตามสัญญา<span>{vendorAssets.length} เครื่อง</span></h2><div className="nxvp-tools">{assetSeg}</div></div>
+      {vendorAssets.length === 0 ? (
+        <Empty title="ไม่มีเครื่องผูกกับสัญญาของร้านนี้">เครื่องจะขึ้นที่นี่เมื่อถูกผูกไว้ในสัญญา MA หรือสัญญาบริการของร้านนี้</Empty>
+      ) : (
+        <>
+          <table className="nxvp-tbl">
+            <thead><tr><th>อุปกรณ์</th><th>สถานะ</th><th>ประกัน</th></tr></thead>
+            <tbody>
+              {vendorAssets.slice(keptCur * PAGE_SIZE, keptCur * PAGE_SIZE + PAGE_SIZE).map((a) => (
+                <tr key={a.id}>
+                  <td className="w"><Link href={`/assets/item/${a.assetId}`}><b>{a.assetId}</b><span>{a.label || "-"}</span></Link></td>
+                  <td><span className={`nxvd-st ${ASSET_STATUS_CLASS[a.status] ?? "off"}`}>{ASSET_STATUS_LABEL[a.status]}</span></td>
+                  <td data-l="ประกัน">{warrantyCell(a.warrantyEnd)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pager total={vendorAssets.length} page={keptCur} onPage={setKeptPage} />
+        </>
+      )}
+    </div>
+  ) : (
+    <div className="nxvp-card">
+      <div className="nxvp-bh">
+        <h2>
+          อุปกรณ์ที่ซื้อจากร้านนี้
+          <span>
+            {purchasedAssets.length ? `${aRows.length} จาก ${purchaseSummary.assetCount.toLocaleString("th-TH")} เครื่อง · รวม ${baht(purchaseSummary.assetTotal)}` : "0 เครื่อง"}
+          </span>
+        </h2>
+        <div className="nxvp-tools">
+          {purchasedAssets.length > 0 && (
+            <input className="nxvp-q" type="search" placeholder="ค้นหารหัส ชื่อ หมวด" aria-label="ค้นหาอุปกรณ์ที่ซื้อจากร้านนี้" value={aQuery}
+              onChange={(e) => { setAQuery(e.target.value); setAPage(0); }} />
+          )}
+          {assetSeg}
+        </div>
+      </div>
+      {purchasedAssets.length === 0 ? (
+        <Empty title="ยังไม่เคยซื้ออุปกรณ์จากร้านนี้">อุปกรณ์จะขึ้นที่นี่เมื่อเลือกร้านนี้เป็นผู้ขายในหน้าอุปกรณ์</Empty>
+      ) : (
+        <>
+          <div className="nxvp-flt">
+            {chip("หมดประกันแล้ว", purchasedAssets.filter(isOut).length, aFilter === "#out", () => { setAFilter(aFilter === "#out" ? null : "#out"); setAPage(0); })}
+            {chip(`ใกล้หมดประกัน (${WARRANTY_SOON_DAYS} วัน)`, purchasedAssets.filter(isSoon).length, aFilter === "#soon", () => { setAFilter(aFilter === "#soon" ? null : "#soon"); setAPage(0); })}
+            {categories.map(([name, count]) => (
+              <span key={name} style={{ display: "contents" }}>{chip(name, count, aFilter === name, () => { setAFilter(aFilter === name ? null : name); setAPage(0); })}</span>
+            ))}
+          </div>
+          {purchaseSummary.assetCount > purchasedAssets.length && (
+            <p className="nxvp-none" style={{ padding: "0 18px 12px" }}>แสดง {purchasedAssets.length} เครื่องล่าสุดจากทั้งหมด {purchaseSummary.assetCount.toLocaleString("th-TH")} เครื่อง</p>
+          )}
+          {aRows.length === 0 ? (
+            <Empty title="ไม่พบอุปกรณ์ที่ตรงกับตัวกรอง">
+              <button type="button" className="nxvd-btn sm" onClick={() => { setAQuery(""); setAFilter(null); }}>ล้างตัวกรอง</button>
+            </Empty>
+          ) : (
+            <>
+              <table className="nxvp-tbl">
+                <thead><tr><th>อุปกรณ์</th><th>หมวด</th><th>สถานะ</th><th className="r">ราคาซื้อ</th><th>วันที่รับเข้า</th><th>ประกัน</th></tr></thead>
+                <tbody>
+                  {aRows.slice(aCur * PAGE_SIZE, aCur * PAGE_SIZE + PAGE_SIZE).map((a) => (
+                    <tr key={a.id}>
+                      <td className="w"><Link href={`/assets/item/${a.assetId}`}><b>{a.assetId}</b><span>{a.label || "-"}</span></Link></td>
+                      <td data-l="หมวด">{a.categoryName}</td>
+                      <td><span className={`nxvd-st ${ASSET_STATUS_CLASS[a.status] ?? "off"}`}>{ASSET_STATUS_LABEL[a.status]}</span></td>
+                      <td className={`r${a.purchasePrice == null ? " is-nil" : ""}`} data-l="ราคา">{a.purchasePrice != null ? baht(a.purchasePrice) : <span className="nil">ไม่ระบุ</span>}</td>
+                      <td className={a.dateAdded ? undefined : "is-nil"} data-l="รับเข้า">{a.dateAdded ? formatDate(a.dateAdded) : <span className="nil">ไม่ระบุ</span>}</td>
+                      <td className={a.warrantyEnd ? undefined : "is-nil"} data-l="ประกัน">{warrantyCell(a.warrantyEnd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pager total={aRows.length} page={aCur} onPage={setAPage} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  const wait = incidentWaitStats && incidentWaitStats.count > 0 ? incidentWaitStats : null;
+  const waitMetric = wait && (
+    <div className="nxvp-m wide">
+      <span className="l">เวลารอผู้ให้บริการเฉลี่ย (เหตุขัดข้อง)</span>
+      <span className="v">
+        {wait.avgMinutes == null ? "—" : wait.avgMinutes >= 60 ? <>{(wait.avgMinutes / 60).toFixed(1)}<small>ชม.</small></> : <>{Math.round(wait.avgMinutes)}<small>นาที</small></>}
+      </span>
+      <span className="s">
+        จากเหตุขัดข้องระบบที่ผูกกับร้านนี้ {wait.count.toLocaleString("th-TH")} ครั้ง
+        {wait.totalMinutes ? ` · รวม ${(wait.totalMinutes / 60).toFixed(1)} ชม.` : ""}
+        {" · นับเฉพาะช่วงหลังทีมวางทางเลี่ยงให้ผู้ใช้ทำงานต่อได้แล้ว จึงเป็นเวลารอของผู้ให้บริการจริง"}
+      </span>
+    </div>
+  );
+  const diff = scorecard?.avgTurnaroundDays != null && avgTurnaroundAllVendors != null ? scorecard.avgTurnaroundDays - avgTurnaroundAllVendors : null;
+  const rec = scorecard?.recurrenceRatePercent ?? null;
+  const recTone = rec == null ? undefined : rec > 20 ? "crit" : rec > 0 ? "warn" : "ok";
+  // เจตนาไม่มี "คะแนนรวม /100" — ระบบไม่ได้เก็บข้อมูลที่จะคำนวณได้จริง โชว์เฉพาะตัวเลขที่มีที่มา
+  const repairsPane = (
     <>
-      <dt className="pt-0.5 text-xs text-muted-foreground">{label}</dt>
-      <dd className={mono ? "min-w-0 break-words font-mono text-foreground" : "min-w-0 whitespace-pre-line break-words text-foreground"}>{value}</dd>
+      <div className="nxvp-card">
+        <div className="nxvp-bh">
+          <h2>คะแนนร้านซ่อม</h2>
+          {repairCount > 0 && <div className="nxvp-tools"><Link className="nxvd-btn sm" href="/reports/vendors">เทียบกับร้านอื่น</Link></div>}
+        </div>
+        {!scorecard || repairCount === 0 ? (
+          <>
+            <Empty title="ยังไม่เคยส่งซ่อมกับร้านนี้">คะแนนจะคำนวณเมื่อมีใบซ่อมที่ปิดงานแล้ว</Empty>
+            {waitMetric && <div className="nxvp-ms">{waitMetric}</div>}
+          </>
+        ) : (
+          <div className="nxvp-ms">
+            <div className="nxvp-m"><span className="l">ใบซ่อมทั้งหมด</span><span className="v">{repairCount.toLocaleString("th-TH")}<small>ใบ</small></span><span className="s">ไม่นับใบที่ยกเลิก</span></div>
+            <div className="nxvp-m"><span className="l">ค่าซ่อมรวม</span><span className="v">{baht(scorecard.totalCost)}</span><span className="s">รวมค่าใช้จ่ายจริงของทุกใบ</span></div>
+            <div className="nxvp-m">
+              <span className="l">เวลาซ่อมเฉลี่ย</span>
+              <span className="v">{scorecard.avgTurnaroundDays != null ? <>{scorecard.avgTurnaroundDays.toFixed(1)}<small>วัน</small></> : "—"}</span>
+              <span className={`s${diff != null && diff > 0 ? " nxvd-warn" : ""}`}>
+                {scorecard.avgTurnaroundDays == null ? "ยังไม่มีใบที่ปิดงาน (ต้องมีทั้งวันส่งและวันรับคืน)"
+                  : diff == null ? "ยังเทียบกับร้านอื่นไม่ได้"
+                  : diff <= 0 ? `เร็วกว่าค่าเฉลี่ยทุกร้าน ${Math.abs(diff).toFixed(1)} วัน` : `ช้ากว่าค่าเฉลี่ยทุกร้าน ${diff.toFixed(1)} วัน`}
+              </span>
+            </div>
+            <div className="nxvp-m" style={recTone ? toneVar(recTone) : undefined}>
+              <span className="l">ซ่อมซ้ำภายใน 30 วัน</span>
+              <span className="v">{rec != null ? <>{rec.toFixed(0)}<small>%</small></> : "—"}</span>
+              {rec != null && (
+                <span className="meter" role="img" aria-label={`ซ่อมซ้ำภายใน 30 วัน ${rec.toFixed(0)} เปอร์เซ็นต์`}>
+                  <i style={{ width: `${Math.min(100, Math.max(rec, rec > 0 ? 4 : 0))}%` }} />
+                </span>
+              )}
+              <span className="s">{rec != null ? "เครื่องที่ซ่อมแล้วกลับมาเปิดใบใหม่ภายใน 30 วัน ยิ่งน้อยยิ่งดี" : "ยังไม่มีใบที่ปิดงาน"}</span>
+            </div>
+            {waitMetric}
+          </div>
+        )}
+      </div>
+      <div className="nxvp-card">
+        <div className="nxvp-bh"><h2>ประวัติเคลมประกัน<span>{claims.length} ใบ</span></h2></div>
+        {claims.length === 0 ? <Empty title="ยังไม่เคยเคลมประกันกับร้านนี้" /> : (
+          <table className="nxvp-tbl">
+            <thead><tr><th>ใบซ่อม</th><th>อุปกรณ์</th><th>เลขเคลมของร้าน</th><th>วันที่เปิดใบ</th><th>ผลการเคลม</th></tr></thead>
+            <tbody>
+              {claims.map((c) => (
+                <tr key={c.id}>
+                  <td className="w"><Link href={`/repairs/${c.ticketNo}`}><b>{c.ticketNo}</b></Link></td>
+                  <td data-l="อุปกรณ์">{c.assetCode}{c.assetLabel ? ` · ${c.assetLabel}` : ""}</td>
+                  <td className={c.claimRef ? undefined : "is-nil"} data-l="เลขเคลม">{c.claimRef ?? <span className="nil">ไม่ระบุ</span>}</td>
+                  <td data-l="เปิดใบ">{formatDate(c.createdAt)}</td>
+                  <td>
+                    <span className={`nxvd-st ${c.claimOutcome ? CLAIM_OUTCOME_CLASS[c.claimOutcome] ?? "" : "off"}`}>{c.claimOutcome ? CLAIM_OUTCOME_LABEL[c.claimOutcome] : "ยังไม่ระบุผล"}</span>
+                    {c.replacementSerial && <small>ได้ S/N {c.replacementSerial}</small>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </>
+  );
+
+  // ⚠️ ไม่รวมยอดทั้งสามแหล่งเป็นตัวเลขเดียว — บางรายการถูกบันทึกทั้งใน Asset และ Expense = นับซ้ำ
+  const spendPane = (
+    <div className="nxvp-card">
+      <div className="nxvp-bh"><h2>ยอดซื้อและประวัติจัดซื้อ</h2></div>
+      {spendRows.length === 0 && procurements.length === 0 && (
+        <Empty title="ยังไม่มีประวัติซื้อจากร้านนี้">ยอดจะขึ้นเมื่อมีอุปกรณ์ ของเข้าคลัง หรือรายการเบิกจ่ายที่ผูกกับร้านนี้</Empty>
+      )}
+      {spendRows.length > 0 && (
+        <table className="nxvp-tbl">
+          <thead><tr><th>แหล่งข้อมูล</th><th className="r">จำนวน</th><th className="r">ยอด (บาท)</th></tr></thead>
+          <tbody>
+            {spendRows.map((r) => (
+              <tr key={r.key}><td className="w">{r.label}</td><td className="r" data-l="จำนวน">{r.count}</td><td className="r" data-l="ยอด">{baht(r.amount)}</td></tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><td colSpan={3} className="w">แต่ละแถวมาจากคนละแหล่งข้อมูล จึงไม่รวมเป็นยอดเดียว เพราะบางรายการถูกบันทึกไว้มากกว่าหนึ่งแหล่ง</td></tr>
+          </tfoot>
+        </table>
+      )}
+      {procurements.length > 0 && (
+        <>
+          {/* ข้อมูลเดิม — ตั้งแต่ 2569-09-23 IT ไม่บันทึก PO/ผู้ขายในคำขอเบิกแล้ว */}
+          <div className="nxvp-sub">คำขอจัดซื้อที่บันทึก PO ไว้ (ข้อมูลเดิม)</div>
+          <table className="nxvp-tbl">
+            <tbody>
+              {procurements.map((p) => (
+                <tr key={p.id}>
+                  <td className="w"><Link href={`/procurement/${p.requestNo}`}><b>{p.requestNo}</b><span>{p.poNumber ? `PO ${p.poNumber} · ` : ""}{formatDate(p.orderedAt)}</span></Link></td>
+                  <td className="r">{PROCUREMENT_STATUS_LABEL[p.status] ?? p.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+
+  const logPane = (
+    <div className="nxvp-card">
+      <div className="nxvp-bh"><h2>ประวัติการแก้ไข<span>20 ครั้งล่าสุด</span></h2></div>
+      {auditLog.length === 0 ? <Empty title="ยังไม่มีการแก้ไขข้อมูลร้านนี้" /> : auditLog.map((l) => (
+        <div className="nxvp-log" key={l.id}>
+          <time>{formatDateTime(l.createdAt)}</time>
+          <div>{l.summary ?? "-"}<small>{AUDIT_ACTION_LABEL[l.action] ?? l.action} · โดย {l.byEmail ?? "ระบบ"}</small></div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const panes: Record<Tab, ReactNode> = { contracts: contractsPane, assets: assetsPane, repairs: repairsPane, spend: spendPane, log: logPane };
+
+  return (
+    <div className="nxvp nxvd nx-enter">
+      <Link className="nxvp-back" href="/vendors">← ผู้ให้บริการทั้งหมด</Link>
+      <div className="nxvp-cols">
+        <aside className="nxvp-card nxvp-side" aria-label="นามบัตรของร้าน">
+          <div className="nxvd-dh">
+            <span className="nxvd-logo" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {vendor.logoUrl ? <img src={vendor.logoUrl} alt="" /> : vendorInitials(vendor.name)}
+            </span>
+            <div><h2>{vendor.name}</h2><span className="nxvd-id">V-{vendor.id}</span></div>
+          </div>
+          <div className="nxvp-ctl">
+            <select className="nxvp-sel" aria-label="สถานะผู้ให้บริการ" value={status} disabled={pending} onChange={(e) => changeStatus(e.target.value)}>
+              {VENDOR_STATUSES.map((s) => <option key={s} value={s}>{VENDOR_STATUS_LABEL[s]}</option>)}
+            </select>
+            <VendorEditDialog vendor={vendor} vendors={allVendorNames}
+              trigger={(open) => <button type="button" className="nxvd-btn" onClick={open}>แก้ไขข้อมูลร้าน</button>} />
+            <div className="nxvp-rate" role="group" aria-label="คะแนนของเรา">
+              <span>คะแนนของเรา</span>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" className="nxvp-star" disabled={pending} aria-pressed={vendor.rating != null && n <= vendor.rating}
+                  aria-label={`ให้ ${n} ดาว`} onClick={() => { if (n !== vendor.rating) saveRating(n, vendor.rating, true); }}>★</button>
+              ))}
+              {vendor.rating != null && <button type="button" className="nxvp-txt" disabled={pending} onClick={() => saveRating(null, vendor.rating, true)}>ล้างคะแนน</button>}
+            </div>
+          </div>
+
+          <VendorContactsCard vendorId={vendor.id} contacts={contacts} />
+
+          <section className="nxvd-sec">
+            <div className="nxvp-sech"><h3>ข้อมูลบริษัท</h3></div>
+            {info.length ? (
+              <dl className="nxvp-dl">{info.map(([label, value]) => <div key={label} style={{ display: "contents" }}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            ) : <p className="nxvp-none">ยังไม่มีข้อมูลบริษัท เพิ่มเลขผู้เสียภาษี ที่อยู่ เว็บไซต์ ได้จากปุ่มแก้ไขข้อมูลร้าน</p>}
+          </section>
+        </aside>
+
+        <div className="nxvp-main">
+          <div className="nxvp-card nxvp-tabs" role="tablist" aria-label="หมวดข้อมูลของผู้ให้บริการ">
+            {tabCells.map((t) => (
+              <button key={t.key} type="button" role="tab" id={`nxvp-tab-${t.key}`} aria-selected={tab === t.key} aria-controls="nxvp-panel"
+                style={t.tone ? toneVar(t.tone) : undefined} onClick={() => selectTab(t.key)}>
+                <span className="l">{t.label}</span>
+                <span className="v">{t.value}{t.unit && <small>{t.unit}</small>}</span>
+                <span className="s">{t.sub}</span>
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="nxvp-panel" aria-labelledby={`nxvp-tab-${tab}`} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+            {panes[tab]}
+          </div>
+        </div>
+      </div>
+      {confirmDialog}
+    </div>
   );
 }

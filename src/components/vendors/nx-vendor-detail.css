@@ -1,0 +1,141 @@
+/*
+ * หน้าร้าน /vendors/[vendorId] — ธีม nx แบบ A "แฟ้มร้าน" (docs/mockups/vendor-detail-nx-minimal.html)
+ * ตัวย่อ class: nxvp- · ใช้ชิ้นส่วน nxvd- ของหน้ารายชื่อร่วมด้วย (ปุ่ม โลโก้ ป้าย ดาว ตัวกรอง) จึงต้อง import nx-vendors.css ก่อนไฟล์นี้
+ * รากของหน้าใส่ทั้ง .nxvd (ตัวแปรสี --vd-*) และ .nxvp · เลย์เอาต์ใช้ @container ที่ราก
+ */
+.nxvp { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxvp-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; font-size: 14.5px; color: var(--nx-soft); text-decoration: none; }
+.nxvp-back:hover { color: var(--nx-text); }
+.nxvp-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxvp-card { border-radius: 14px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); min-width: 0; }
+.nxvp-side { padding: 22px; }
+.nxvp-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 16px; }
+.nasx .nxvp-sel, .nxvp-sel { min-height: 44px; min-width: 0; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxvp-rate { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.nxvp-rate > span { font-size: 13px; color: var(--nx-muted); margin-right: 4px; }
+.nasx .nxvp-star, .nxvp-star { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; line-height: 1; color: var(--nx-line-hi); }
+.nasx .nxvp-star[aria-pressed="true"] { color: var(--nx-warn); }
+.nxvp-star:hover { background: rgb(var(--nx-w) / .07); }
+.nasx .nxvp-txt, .nxvp-txt { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 14px; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 4px; }
+.nxvp-sech { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.nasx .nxvp-sech h2, .nasx .nxvp-sech h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: .02em; }
+.nxvp-ct { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxvp-ct:first-of-type { border-top: 0; padding-top: 0; }
+.nxvp-cth { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.nxvp-cth b { display: block; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxvp-cth small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxvp-chan { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxvp-chan .nxvd-btn { font-family: var(--nx-mono); font-weight: 400; max-width: 100%; }
+.nxvp-chan .nxvd-btn span { overflow: hidden; text-overflow: ellipsis; }
+.nxvp-chan .lbl { font-family: var(--font-geist), var(--font-noto-thai), sans-serif; color: var(--nx-muted); font-size: 13px; }
+.nxvp-dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 14.5px; }
+.nxvp-dl dt { color: var(--nx-muted); font-size: 13.5px; padding-top: 1px; } .nxvp-dl dd { margin: 0; overflow-wrap: anywhere; color: var(--nx-soft); line-height: 1.55; }
+.nxvp-dl dd a { color: var(--nx-text); text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; }
+.nxvp-none { font-size: 14.5px; color: var(--nx-muted); line-height: 1.6; margin: 0; }
+.nasx p.nxvp-none { color: var(--nx-muted); }
+
+/* แถบแท็บที่มีตัวเลขสรุปในตัว */
+.nxvp-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; }
+.nasx .nxvp-tabs button, .nxvp-tabs button { display: grid; gap: 2px; align-content: start; text-align: left; padding: 13px 16px 12px; min-height: 88px; border: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: background .15s; }
+.nxvp-tabs button:first-child { border-left: 0; }
+.nxvp-tabs button:hover { background: rgb(var(--nx-w) / .04); }
+.nasx .nxvp-tabs button[aria-selected="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
+.nxvp-tabs .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxvp-tabs [aria-selected="true"] .l { color: var(--nx-text); font-weight: 500; }
+.nxvp-tabs .l::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--nx-muted)); flex: none; }
+.nxvp-tabs .v { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvp-tabs .v small { font-size: 14px; color: var(--nx-muted); margin-left: 4px; }
+.nxvp-tabs .s { font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxvp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.nxvp-bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 18px; }
+.nasx .nxvp-bh h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxvp-bh h2 span { margin-left: 8px; font-weight: 400; font-size: 13.5px; color: var(--nx-muted); }
+.nxvp-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxvp-q, .nxvp-q { min-height: 44px; width: 240px; max-width: 100%; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxvp-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 18px 14px; }
+.nxvp-empty { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 36px 20px 40px; border-top: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 14px; }
+.nxvp-empty b { font-size: 16px; font-weight: 500; color: var(--nx-text); }
+.nxvp-empty .nxvd-btn { margin-top: 10px; }
+
+/* สัญญา — ใบละแถว มีแถบอายุสัญญา */
+.nxvp-k { border-top: 1px solid var(--nx-line); }
+.nxvp-kh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 16px 18px 6px; }
+.nxvp-kh a { color: inherit; text-decoration: none; display: flex; flex-direction: column; justify-content: center; min-height: 44px; min-width: 0; }
+.nxvp-kh a b { font-size: 15.5px; font-weight: 500; line-height: 1.4; } .nxvp-kh a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.nxvp-kh a small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxvp-kh .d { text-align: right; white-space: nowrap; }
+.nxvp-kh .d b { display: block; font-size: 22px; font-weight: 300; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--c, var(--nx-text)); }
+.nxvp-kh .d small { font-size: 13px; color: var(--nx-muted); }
+.nxvp-term { padding: 4px 18px 0; }
+.nxvp-term .bar { position: relative; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / .08); }
+.nxvp-term .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--c, var(--nx-ok)); opacity: .75; }
+.nxvp-term .bar u { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--nx-text); border-radius: 1px; }
+.nxvp-term .ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxvp-term .ends span:nth-child(2) { color: var(--nx-soft); }
+.nxvp-kf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 18px 14px; }
+.nxvp-kf .facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--nx-soft); }
+.nxvp-kf .facts span b { font-weight: 400; color: var(--nx-muted); margin-right: 6px; }
+.nxvp-kf .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxvp-kx { padding: 0 18px 16px; }
+.nxvp-kx .nxvp-dl { padding: 14px 16px; border-radius: 12px; background: rgb(var(--nx-w) / .035); }
+
+/* ตารางทรัพย์สิน / เคลม / ยอดซื้อ */
+.nxvp-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxvp-tbl th { padding: 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxvp-tbl td { padding: 6px 10px; height: 56px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxvp-tbl th:first-child, .nxvp-tbl td:first-child { padding-left: 18px; } .nxvp-tbl th:last-child, .nxvp-tbl td:last-child { padding-right: 18px; }
+.nxvp-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvp-tbl td small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxvp-tbl a { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; color: inherit; text-decoration: none; }
+.nxvp-tbl a b { font-family: var(--nx-mono); font-weight: 500; font-size: 14.5px; } .nxvp-tbl a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.nxvp-tbl tfoot td { height: auto; padding-block: 12px; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+.nxvp-ms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--nx-line); }
+.nxvp-m { display: grid; gap: 2px; align-content: start; padding: 16px 18px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxvp-m:first-child { border-left: 0; }
+.nxvp-m .l { font-size: 13px; color: var(--nx-muted); }
+.nxvp-m .v { font-size: 30px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.nxvp-m .v small { font-size: 15px; color: var(--nx-muted); margin-left: 4px; }
+.nxvp-m .s { font-size: 13px; color: var(--nx-soft); line-height: 1.5; }
+.nxvp-log { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 16px; padding: 12px 18px; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxvp-log time { font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; } .nxvp-log small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* ของที่ mockup ไม่มี: แถบ % ซ่อมซ้ำ · ช่องเวลารอผู้ให้บริการ (เต็มแถว) · หัวข้อย่อยในกล่อง */
+.nxvp-m .meter { display: block; height: 6px; margin-block: 4px 2px; border-radius: 3px; background: rgb(var(--nx-w) / .08); overflow: hidden; }
+.nxvp-m .meter i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--nx-ok)); }
+.nxvp-m.wide { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--nx-line); }
+.nxvp-sub { padding: 14px 18px 8px; border-top: 1px solid var(--nx-line); font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: .02em; }
+.nxvp-side .nxvd-dh h2 { font-size: 22px; }
+.nxvp-ct .nxvd-pop { flex: none; margin: -8px -10px 0 0; }
+
+@container (min-width: 1000px) {
+  .nxvp-cols { grid-template-columns: minmax(320px, 4fr) minmax(0, 9fr); }
+  .nxvp-side { position: sticky; top: 16px; }
+}
+@container (max-width: 1000px) {
+  .nxvp-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nxvp-tabs button:nth-child(3n + 1) { border-left: 0; } .nxvp-tabs button:nth-child(n + 4) { border-top: 1px solid var(--nx-line); }
+  .nxvp-ms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxvp-m:nth-child(odd) { border-left: 0; } .nxvp-m:nth-child(n + 3) { border-top: 1px solid var(--nx-line); }
+}
+@container (max-width: 700px) {
+  .nxvp-tools, .nasx .nxvp-q, .nxvp-q { width: 100%; }
+  .nxvp-tbl thead { display: none; }
+  .nxvp-tbl, .nxvp-tbl tbody, .nxvp-tbl tfoot { display: block; }
+  .nxvp-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 16px; border-top: 1px solid var(--nx-line); }
+  .nxvp-tbl td { display: block; height: auto; padding: 0 !important; border: 0; text-align: left; }
+  .nxvp-tbl td.w { grid-column: 1 / -1; } .nxvp-tbl td.is-nil { display: none; }
+  .nxvp-tbl td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); margin-right: 6px; }
+  .nxvp-tbl td small { display: inline; margin-left: 8px; }
+  .nxvp-kh { grid-template-columns: minmax(0, 1fr); } .nxvp-kh .d { text-align: left; display: flex; gap: 10px; align-items: baseline; }
+  .nxvp-term .ends span:nth-child(2) { display: none; }
+}
+@container (max-width: 520px) {
+  .nxvp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxvp-tabs button, .nxvp-tabs button:nth-child(3n + 1) { border-left: 1px solid var(--nx-line); border-top: 1px solid var(--nx-line); min-height: 78px; padding: 11px 14px; }
+  .nxvp-tabs button:nth-child(odd) { border-left: 0; } .nxvp-tabs button:nth-child(-n + 2) { border-top: 0; }
+  .nxvp-tabs button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .nxvp-tabs .v { font-size: 22px; }
+  .nxvp-side { padding: 18px; }
+  .nxvp-dl { grid-template-columns: 96px minmax(0, 1fr); }
+  .nxvp-log { grid-template-columns: minmax(0, 1fr); }
+}

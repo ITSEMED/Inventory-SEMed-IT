@@ -1,17 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Contact, Phone, Mail, Plus, Pencil, Trash2, Star } from "lucide-react";
-import { SectionCard } from "@/components/ui/section-card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { addVendorContact, updateVendorContact, deleteVendorContact, setPrimaryContact } from "@/lib/actions/vendor";
 
 export type VendorContactRow = {
@@ -86,92 +84,46 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
     });
   }
 
+  // หน้าร้านเป็นธีม nx (แบบ A "แฟ้มร้าน") — ส่วนนี้อยู่ในนามบัตรทางซ้าย คลาส nxvp-/nxvd- อยู่ใน nx-vendor-detail.css / nx-vendors.css
   return (
-    <SectionCard
-      title="ผู้ติดต่อ"
-      icon={<Contact className="h-4 w-4 text-muted-foreground" />}
-      actions={
-        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={openAdd}>
-          <Plus className="h-3 w-3" /> เพิ่ม
-        </Button>
-      }
-      contentClassName="space-y-2"
-    >
+    <section className="nxvd-sec">
+      <div className="nxvp-sech">
+        <h3>ผู้ติดต่อ{contacts.length ? ` · ${contacts.length} คน` : ""}</h3>
+        <button type="button" className="nxvd-btn sm" onClick={openAdd}>เพิ่มผู้ติดต่อ</button>
+      </div>
+
       {contacts.length === 0 && (
-        <EmptyState
-          icon={<Contact className="h-8 w-8" />}
-          title="ยังไม่มีผู้ติดต่อ"
-          description="เพิ่มคนที่ต้องโทรหาเวลาของเสีย/ต้องเคลม — คนแรกจะเป็นผู้ติดต่อหลักอัตโนมัติ"
-        />
+        <p className="nxvp-none">ยังไม่มีผู้ติดต่อ เพิ่มคนที่ต้องโทรหาเวลาของเสียหรือต้องเคลม คนแรกจะเป็นผู้ติดต่อหลัก</p>
       )}
 
       {contacts.map((c) => (
-        <div key={c.id} className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="truncate text-sm font-semibold text-foreground">{c.name}</span>
-                {c.isPrimary && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
-                    <Star className="h-2.5 w-2.5" /> ผู้ติดต่อหลัก
-                  </span>
-                )}
-              </div>
-              {c.role && <p className="mt-0.5 truncate text-xs text-muted-foreground">{c.role}</p>}
+        <div key={c.id} className="nxvp-ct">
+          <div className="nxvp-cth">
+            <div style={{ minWidth: 0 }}>
+              <b>{c.name}{c.isPrimary && <> <span className="nxvd-tag" style={{ "--c": "var(--nx-info)" } as React.CSSProperties}>ผู้ติดต่อหลัก</span></>}</b>
+              {c.role && <small>{c.role}</small>}
             </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {!c.isPrimary && (
-                <button
-                  type="button" onClick={() => makePrimary(c)} disabled={pending}
-                  aria-label={`ตั้ง ${c.name} เป็นผู้ติดต่อหลัก`} title="ตั้งเป็นผู้ติดต่อหลัก"
-                  className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
-                >
-                  <Star className="h-3.5 w-3.5" />
-                </button>
-              )}
-              <button
-                type="button" onClick={() => openEdit(c)} disabled={pending}
-                aria-label={`แก้ไขผู้ติดต่อ ${c.name}`} title="แก้ไข"
-                className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button" onClick={() => remove(c)} disabled={pending}
-                aria-label={`ลบผู้ติดต่อ ${c.name}`} title="ลบ"
-                className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <ContactMenu label={`จัดการผู้ติดต่อ ${c.name}`}>
+              {!c.isPrimary && <button type="button" onClick={() => makePrimary(c)} disabled={pending}>ตั้งเป็นผู้ติดต่อหลัก</button>}
+              <button type="button" onClick={() => openEdit(c)} disabled={pending}>แก้ไข</button>
+              <button type="button" className="danger" onClick={() => remove(c)} disabled={pending}>ลบผู้ติดต่อ</button>
+            </ContactMenu>
           </div>
-
           {(c.phone || c.email || c.line) && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="nxvp-chan">
               {c.phone && (
-                <a
-                  href={`tel:${c.phone}`}
-                  className="inline-flex min-h-11 md:min-h-[32px] items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <Phone className="h-3 w-3" /> {c.phone}
+                <a className={`nxvd-btn sm${c.isPrimary ? " solid" : ""}`} href={`tel:${c.phone}`}>
+                  <span className="lbl" style={c.isPrimary ? { color: "inherit" } : undefined}>โทร</span><span>{c.phone}</span>
                 </a>
               )}
               {c.email && (
-                <a
-                  href={`mailto:${c.email}`}
-                  aria-label={`ส่งอีเมลถึง ${c.name}`}
-                  className="inline-flex min-h-11 md:min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <Mail className="h-3 w-3 shrink-0" /> <span className="min-w-0 truncate">{c.email}</span>
+                <a className="nxvd-btn sm" href={`mailto:${c.email}`} aria-label={`ส่งอีเมลถึง ${c.name}`}>
+                  <span className="lbl">อีเมล</span><span>{c.email}</span>
                 </a>
               )}
               {c.line && (
-                // LINE ไม่มีไอคอนใน lucide — ใช้ตัวอักษรแทน (ห้ามดึงฟอนต์ไอคอนชุดที่สองเข้ามาเพื่อโลโก้เดียว)
-                <span
-                  title={`LINE: ${c.line}`}
-                  className="inline-flex min-h-11 md:min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-xs font-semibold text-primary"
-                >
-                  LINE <span className="min-w-0 truncate font-normal text-foreground">{c.line}</span>
+                <span className="nxvd-btn sm" style={{ cursor: "default" }} title={`LINE: ${c.line}`}>
+                  <span className="lbl">LINE</span><span>{c.line}</span>
                 </span>
               )}
             </div>
@@ -180,7 +132,7 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
       ))}
 
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) setEdit(null); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader><DialogTitle>{edit ? `แก้ไข “${edit.name}”` : "เพิ่มผู้ติดต่อ"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
@@ -210,6 +162,24 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
         </DialogContent>
       </Dialog>
       {confirmDialog}
-    </SectionCard>
+    </section>
+  );
+}
+
+/** เมนู "⋯" ของผู้ติดต่อ — <details> ปิดเองเมื่อกดนอกเมนู กดรายการ หรือกด Esc */
+function ContactMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function onPointer(e: PointerEvent) { const el = ref.current; if (el?.open && !el.contains(e.target as Node)) el.open = false; }
+    function onKey(e: KeyboardEvent) { const el = ref.current; if (e.key === "Escape" && el?.open) { el.open = false; el.querySelector("summary")?.focus(); } }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, []);
+  return (
+    <details className="nxvd-pop" ref={ref}>
+      <summary className="nxvd-more" aria-label={label}>⋯</summary>
+      <div className="nxvd-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button") && ref.current) ref.current.open = false; }}>{children}</div>
+    </details>
   );
 }

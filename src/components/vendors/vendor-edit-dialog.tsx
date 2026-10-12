@@ -21,9 +21,11 @@ import type { VendorProfile } from "./vendor-detail-view";
  * แก้ไขข้อมูลผู้ให้บริการ — ช่องมาจาก VendorFormFields ชุดเดียวกับไดอะล็อกเพิ่ม (2569-09-23)
  * ไม่มีบล็อกผู้ติดต่อ: VendorContact เป็นแหล่งเดียวของผู้ติดต่อร้าน แก้ที่การ์ด "ผู้ติดต่อ" ในแท็บภาพรวม
  */
-export function VendorEditDialog({ vendor, vendors }: {
+export function VendorEditDialog({ vendor, vendors, trigger }: {
   vendor: VendorProfile;
   vendors: { id: number; name: string }[];
+  /** ปุ่มเปิดของหน้า (หน้าธีม nx วาดปุ่มเอง) — ไม่ส่ง = ปุ่มมาตรฐาน */
+  trigger?: (open: () => void) => React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -97,9 +99,11 @@ export function VendorEditDialog({ vendor, vendors }: {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpenAndReset(true)}>
-        <Pencil className="h-3 w-3" /> แก้ไขข้อมูลผู้ให้บริการ
-      </Button>
+      {trigger ? trigger(() => setOpenAndReset(true)) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpenAndReset(true)}>
+          <Pencil className="h-3 w-3" /> แก้ไขข้อมูลผู้ให้บริการ
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpenAndReset); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขข้อมูลผู้ให้บริการ</DialogTitle></DialogHeader>

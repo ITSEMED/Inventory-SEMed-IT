@@ -63,8 +63,10 @@ function todayISO(): string {
 }
 
 export function ContractDialog({
-  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary", defaultVendorId,
+  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary", defaultVendorId, trigger,
 }: {
+  /** ปุ่มเปิดของหน้า (หน้าธีม nx วาดปุ่มเอง) — ไม่ส่ง = ปุ่มมาตรฐานตาม triggerLabel/triggerVariant */
+  trigger?: (open: () => void) => React.ReactNode;
   assets: AssetOption[]; vendors: VendorOption[]; sites: SiteOption[];
   contract?: ContractDetail;
   triggerLabel?: string; triggerVariant?: "primary" | "outline";
@@ -228,9 +230,11 @@ export function ContractDialog({
   return (
     <>
       {confirmDialog}
-      <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
-      </Button>
+      {trigger ? trigger(() => setOpen(true)) : (
+        <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
         <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle>{isEdit ? `แก้ไขสัญญา ${contract!.contractNo}` : "เพิ่มสัญญาใหม่"}</DialogTitle></DialogHeader>
