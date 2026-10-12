@@ -1,0 +1,493 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวชี้วัด KPI nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สมุดส่งผลประจำงวด" — หมวด KPI 3 หน้า: ภาพรวม /kpi · ใบ KPI /kpi/[metricKey] · รายการที่นับ /kpi/[metricKey]/records
+   งานของหมวดนี้: ทุกเดือนต้อง กรอก/ตรวจผล → อธิบายข้อที่ไม่ถึงเป้า → ล็อก (ส่งรายงาน) → พิมพ์ใบ FM-MR-16-1
+     ภาพรวม   บอกว่าปีนี้ถึงเป้ากี่งวด และ "ต้องทำอะไรต่อ" อยู่บนสุด (รวมแถบ "ยังไม่ได้กรอก" กับ "จุดที่น่าเป็นห่วง" เดิมเป็นรายการเดียว กดไปใบนั้นได้)
+              แถบสัดส่วนสถานะแทนการ์ด 4 ใบ + โดนัท และกดกรองตารางรายเดือนได้ · ช่องรายเดือนโชว์ค่าจริงเมื่อจอกว้างพอ
+     ใบ KPI   ค่าล่าสุดเทียบเป้าเป็นตัวเลขพระเอก · ปุ่มสีทึบ = ขั้นถัดไปของใบ (กรอก → เขียนคำอธิบาย → ส่งรายงาน) · ช่องคำอธิบายกางใต้แถวของงวดนั้น
+     รายการ   ชิ้นสรุปกดกรองตามผล · แบ่งหน้าในแต่ละงวด
+   ทุกปุ่มและทุกข้อมูลของหน้าเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg section.wide { width: min(100%, 980px); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/*__NXKPI_START__*/
+/* ตัวชี้วัด KPI — ธีม nx · ตัวย่อ nxkpi- · วางบน .nxr (ปุ่ม .nxr-btn) + .nxrp-title */
+.nxkpi .nxr-wrap { max-width: 1560px; gap: 20px; }
+.nasx .nxkpi .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.nasx .nxkpi .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxkpi .nx-seg button { min-height: 44px; }
+.nasx .nxkpi h2, .nasx .nxkpi h3, .nasx .nxkpi p, .nasx .nxkpi ul { margin: 0; padding: 0; list-style: none; }
+.nxkpi-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxkpi-sel { min-height: 44px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: transparent; color: var(--nx-text); font: inherit; font-size: 13.5px; }
+.nxkpi-sel option { color: #111; }
+.nxkpi-menu { position: relative; }
+.nxkpi-menu > summary { list-style: none; cursor: pointer; } .nxkpi-menu > summary::-webkit-details-marker { display: none; }
+.nxkpi-menu > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; display: grid; min-width: 250px; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxkpi-menu > div :where(button, a) { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; color: var(--nx-text); text-decoration: none; text-align: left; white-space: nowrap; }
+.nasx .nxkpi-menu > div :where(button, a):hover { background: rgb(var(--nx-w) / 0.07); }
+.nxkpi-menu > div hr { border: 0; border-top: 1px solid var(--nx-line); margin: 4px 6px; }
+.nxkpi-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); font-size: 14px; line-height: 1.6; }
+.nxkpi-banner b { font-weight: 500; color: var(--nx-warn); } .nxkpi-banner span { color: var(--nx-soft); flex: 1 1 320px; }
+.nxkpi-link { color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); min-height: 44px; display: inline-flex; align-items: center; font-size: 13.5px; }
+.nxkpi-link:hover { text-decoration-color: currentColor; }
+
+/* สถานะ: จุดสี + คำเสมอ */
+.nxkpi-st { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; color: var(--nx-soft); }
+.nxkpi-st i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-muted)); }
+[data-s="P"] { --t: var(--nx-ok); } [data-s="F"] { --t: var(--nx-crit); } [data-s="E"] { --t: var(--nx-warn); } [data-s="S"] { --t: var(--nx-info); } [data-s="N"] { --t: var(--nxr-violet); } [data-s="U"], [data-s="-"], [data-s="X"] { --t: var(--nx-muted); }
+.nxkpi-code { flex: none; display: grid; place-items: center; min-width: 44px; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); background: rgb(var(--nx-w) / 0.04); }
+
+/* ── ภาพรวม ── */
+.nxkpi-top { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.nxkpi-hero { display: grid; gap: 18px; padding: 24px 26px; align-content: space-between; }
+.nxkpi-k { font-size: 14px; color: var(--nx-muted); }
+.nxkpi-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.nxkpi-num { font-size: clamp(54px, 7cqi, 84px); font-weight: 200; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a), var(--nx-num-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxkpi-num small { font-size: .42em; letter-spacing: 0; margin-left: 4px; }
+.nxkpi-fig p { font-size: 15px; color: var(--nx-soft); }
+.nxkpi-bar { display: flex; gap: 3px; height: 12px; }
+.nxkpi-bar i { min-width: 4px; border-radius: 4px; background: var(--t); opacity: .9; }
+.nxkpi-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nasx .nxkpi-key { display: grid; gap: 2px; justify-items: start; min-height: 64px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--nx-line); text-align: left; }
+.nasx .nxkpi-key:hover { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxkpi-key[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxkpi-key b { font-size: 26px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.nxkpi-key span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--nx-muted); }
+.nxkpi-key span i { width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+.nxkpi-todo { display: grid; align-content: start; padding: 20px 22px 12px; }
+.nxkpi-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.nxkpi-h h2 { font-size: 15px; font-weight: 500; } .nxkpi-h > span { font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-todo ul { margin-top: 8px; }
+.nxkpi-todo li + li { border-top: 1px solid var(--nx-line); }
+.nxkpi-todo a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-height: 58px; padding: 8px 6px; margin-inline: -6px; border-radius: 12px; color: inherit; text-decoration: none; }
+.nxkpi-todo a:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxkpi-todo a b { display: block; font-size: 14.5px; font-weight: 400; overflow-wrap: anywhere; }
+.nxkpi-todo a small { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-todo a small i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+.nxkpi-todo a em { font-style: normal; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.nxkpi-todo a em svg { width: 14px; height: 14px; }
+.nasx .nxkpi-more { min-height: 44px; font-size: 13.5px; color: var(--nx-muted); text-align: left; }
+.nasx .nxkpi-more:hover { color: var(--nx-text); }
+
+.nxkpi-sec { display: grid; gap: 12px; }
+.nxkpi-box { padding: 16px 22px 18px; display: grid; gap: 10px; }
+.nxkpi-mx { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nxkpi-mx th, .nxkpi-mx td { padding: 3px 2px; font-weight: 400; }
+.nxkpi-mx thead th { font-size: 13px; color: var(--nx-muted); padding-bottom: 8px; }
+.nxkpi-mx thead th:first-child, .nxkpi-mx tbody th { text-align: left; width: 250px; }
+.nxkpi-mx thead th:last-child, .nxkpi-mx td.tot { text-align: right; width: 104px; }
+.nxkpi-mx tbody tr { border-top: 1px solid var(--nx-line); }
+.nxkpi-mx tbody th a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; min-height: 52px; padding: 4px 6px 4px 0; color: inherit; text-decoration: none; }
+.nxkpi-mx tbody th a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.nxkpi-mx tbody th b { display: block; font-size: 14px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxkpi-mx tbody th small { display: block; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxkpi-mx td.tot { font-size: 15px; font-variant-numeric: tabular-nums; }
+.nxkpi-mx td.tot .nxkpi-st { display: flex; justify-content: flex-end; font-size: 13px; }
+.nasx .nxkpi-c { display: grid; place-items: center; align-content: center; gap: 0; width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--t) 34%, transparent); background: color-mix(in srgb, var(--t) 13%, transparent); color: var(--t); font-family: var(--nx-mono); font-size: 13px; line-height: 1.25; }
+.nasx .nxkpi-c:hover, .nasx .nxkpi-c[aria-expanded="true"] { border-color: var(--t); }
+.nasx .nxkpi-c[data-s="-"] { background: none; border-style: dashed; border-color: var(--nx-line); }
+.nxkpi-c u { text-decoration: none; display: none; color: var(--nx-text); }
+.nxkpi-c s { text-decoration: none; display: none; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; color: var(--nx-muted); }
+.nxkpi-na { display: grid; place-items: center; min-height: 44px; color: var(--nx-line-hi); }
+.nxkpi-mx.flt .nxkpi-c:not(.hit) { opacity: .22; }
+.nxkpi-lgd { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 4px; }
+.nxkpi-lgd .nxkpi-st { font-size: 13px; color: var(--nx-muted); }
+.nxkpi-old > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; list-style: none; font-size: 14.5px; color: var(--nx-soft); }
+.nxkpi-old > summary::-webkit-details-marker { display: none; }
+.nxkpi-old > summary span { font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-pop { position: absolute; z-index: 8; width: 230px; display: grid; gap: 4px; padding: 14px 16px 8px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); font-size: 13.5px; }
+.nxkpi-pop strong { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxkpi-pop span { color: var(--nx-muted); }
+.nxkpi-chart { width: 100%; height: 210px; display: block; }
+.nxkpi-chart text { font-family: var(--nx-mono); font-size: 13px; fill: var(--nx-muted); }
+.nxkpi-chart .g { stroke: var(--nx-line); } .nxkpi-chart .ln { fill: none; stroke: var(--nx-text); stroke-width: 2; }
+.nxkpi-chart .dash { stroke-dasharray: 5 5; } .nxkpi-chart .tg { stroke: var(--nx-muted); stroke-dasharray: 4 5; }
+.nxkpi-chart .den { fill: rgb(var(--nx-w) / 0.12); } .nxkpi-chart .numb { fill: var(--nx-fill-a); }
+.nxkpi-chart .pt { fill: var(--t, var(--nx-text)); stroke: var(--nx-surface); stroke-width: 2; }
+
+/* ── ใบ KPI ── */
+.nxkpi-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-crumb a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--nx-soft); text-decoration: none; } .nxkpi-crumb a:hover { color: var(--nx-text); }
+.nxkpi-crumb svg { width: 14px; height: 14px; }
+.nxkpi-shero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px 40px; padding: 24px 26px; align-items: center; }
+.nxkpi-gauge { position: relative; height: 10px; border-radius: 6px; background: rgb(var(--nx-w) / 0.1); margin: 26px 0 4px; }
+.nxkpi-gauge i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--t); }
+.nxkpi-gauge b { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--nx-text); }
+.nxkpi-gauge b::after { content: attr(data-l); position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 0; white-space: nowrap; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxkpi-gauge.r b::after { left: auto; right: 0; translate: 0 0; }
+.nxkpi-skeys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nxkpi-rows { display: grid; }
+.nxkpi-row { display: grid; grid-template-columns: 132px minmax(0, 1.5fr) 110px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxkpi-row.hd { border-top: 0; padding: 0 0 8px; font-size: 13px; color: var(--nx-muted); }
+.nxkpi-row.dim { color: var(--nx-muted); }
+.nxkpi-row.skip { grid-template-columns: 132px minmax(0, 1fr); font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-row.sum { border-top: 1px solid var(--nx-line-hi); font-weight: 500; }
+.nxkpi-mon { display: grid; gap: 1px; font-size: 15px; }
+.nxkpi-mon small { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--nx-muted); font-weight: 400; } .nxkpi-mon small svg { width: 13px; height: 13px; }
+.nxkpi-ins { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.nxkpi-in { display: grid; gap: 2px; font-size: 13px; color: var(--nx-muted); min-width: 120px; }
+.nxkpi-in b { font-size: 17px; font-weight: 400; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxkpi-in input { width: 132px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nxkpi-in input:focus { outline: 2px solid var(--nx-text); outline-offset: 1px; }
+.nxkpi-in input[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxkpi-in em { font-style: normal; font-size: 13px; color: var(--nx-crit); } .nxkpi-in em.ok { color: var(--nx-ok); }
+.nxkpi-val { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxkpi-row.dim .nxkpi-val { color: var(--nx-muted); }
+.nxkpi-stc { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.nxkpi-stc small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxkpi-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.nasx .nxkpi .nxkpi-acts .nxr-btn { padding: 0 13px; } .nxkpi-acts .nxr-btn svg { width: 14px; height: 14px; }
+.nxkpi-note { grid-column: 1 / -1; display: grid; gap: 14px; padding: 18px 20px; margin: 4px 0 8px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); }
+.nxkpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; } .nxkpi-grid .w2 { grid-column: 1 / -1; }
+.nxkpi-fld { display: grid; gap: 5px; font-size: 13.5px; color: var(--nx-soft); }
+.nxkpi-fld :where(input, textarea) { min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 14.5px; line-height: 1.5; resize: vertical; }
+.nxkpi-fld small, .nxkpi-hint { font-size: 13px; color: var(--nx-muted); } .nxkpi-err { font-size: 13.5px; color: var(--nx-crit); }
+.nxkpi-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; padding: 6px 0 4px; }
+.nxkpi-facts dt { font-size: 13px; color: var(--nx-muted); } .nxkpi-facts dd { margin: 2px 0 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxkpi-auto { padding: 12px 16px; border-radius: 14px; border: 1px solid var(--nx-line); font-size: 13.5px; line-height: 1.65; color: var(--nx-soft); }
+.nxkpi-prints li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-soft); }
+.nxkpi-prints li:first-child { border-top: 0; }
+
+/* ── รายการที่นับ ── */
+.nxkpi-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxkpi-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.nxkpi-ph h2 { font-size: 16px; font-weight: 500; margin-right: auto; } .nxkpi-ph strong { font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; } .nxkpi-ph > small { font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-rt { width: 100%; border-collapse: collapse; }
+.nxkpi-rt th { text-align: left; font-size: 13px; font-weight: 400; color: var(--nx-muted); padding: 8px 10px 8px 0; white-space: nowrap; }
+.nxkpi-rt td { padding: 4px 10px 4px 0; height: 44px; font-size: 14px; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxkpi-rt td.no a { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-text); white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxkpi-rt td.t { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--nx-soft); font-size: 13.5px; }
+.nxkpi-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--nx-muted); }
+.nxkpi-pg div { display: flex; gap: 6px; }
+.nxkpi-empty { padding: 14px 0 6px; font-size: 14px; color: var(--nx-muted); }
+
+@container nxr (min-width: 1180px) {
+  .nxkpi-mx thead th:first-child, .nxkpi-mx tbody th { width: 290px; }
+  .nxkpi-c u { display: block; } .nxkpi-c:has(u) > span { display: none; }
+}
+@container nxr (max-width: 1040px) {
+  .nxkpi-top, .nxkpi-shero { grid-template-columns: minmax(0, 1fr); }
+  .nxkpi-row { grid-template-columns: 120px minmax(0, 1fr) auto; }
+  .nxkpi-row.hd { display: none; } .nxkpi-row > .nxkpi-ins { grid-column: 2; } .nxkpi-row > .nxkpi-val { grid-column: 3; grid-row: 1; text-align: right; }
+  .nxkpi-row > .nxkpi-stc { grid-column: 2 / -1; } .nxkpi-row > .nxkpi-acts { grid-column: 2 / -1; justify-content: flex-start; }
+  .nxkpi-row.skip { grid-template-columns: 120px minmax(0, 1fr); }
+}
+@container nxr (max-width: 960px) {
+  .nxkpi-mx, .nxkpi-mx tbody, .nxkpi-mx tr, .nxkpi-mx th, .nxkpi-mx td { display: block; width: auto; }
+  .nxkpi-mx thead { display: none; }
+  .nxkpi-mx tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 6px 0 12px; }
+  .nxkpi-mx tbody th, .nxkpi-mx thead th:first-child { width: auto; grid-column: 1 / 5; }
+  .nxkpi-mx td.tot { width: auto; grid-column: 5 / -1; grid-row: 1; align-self: center; }
+  .nxkpi-mx td { padding: 0; } .nxkpi-mx tbody th b { white-space: normal; overflow-wrap: anywhere; }
+  .nxkpi-c s { display: block; font-size: 13px; } .nxkpi-na { display: none; }
+  .nxkpi-mx td:has(.nxkpi-na) { display: none; }
+  .nxkpi-rt, .nxkpi-rt tbody, .nxkpi-rt tr, .nxkpi-rt td { display: block; } .nxkpi-rt thead { display: none; }
+  .nxkpi-rt tr { padding: 10px 0; border-top: 1px solid var(--nx-line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 14px; }
+  .nxkpi-rt td { border: 0; height: auto; padding: 2px 0; } .nxkpi-rt td.w { grid-column: 1 / -1; }
+  .nxkpi-rt td[data-l]::before { content: attr(data-l); display: block; font-size: 13px; color: var(--nx-muted); }
+}
+@container nxr (max-width: 620px) {
+  .nxkpi-hero, .nxkpi-shero { padding: 20px 18px; } .nxkpi-box, .nxkpi-todo { padding-inline: 16px; }
+  .nxkpi-keys, .nxkpi-skeys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxkpi-todo a { grid-template-columns: auto minmax(0, 1fr); } .nxkpi-todo a em { grid-column: 2; }
+  .nxkpi-row, .nxkpi-row.skip { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxkpi-row > .nxkpi-ins, .nxkpi-row > .nxkpi-stc, .nxkpi-row > .nxkpi-acts { grid-column: 1 / -1; } .nxkpi-row > .nxkpi-val { grid-column: 2; }
+  .nxkpi-row.skip > :last-child { grid-column: 1 / -1; }
+  .nxkpi-in input { width: 100%; } .nxkpi-in { flex: 1 1 130px; }
+  .nxkpi-grid, .nxkpi-facts { grid-template-columns: minmax(0, 1fr); }
+  .nxkpi-menu > div { right: auto; left: 0; max-width: calc(100cqi - 8px); } .nasx .nxkpi-menu > div :where(button, a) { white-space: normal; }
+  .nxkpi-rt tr { grid-template-columns: minmax(0, 1fr); }
+}
+/*__NXKPI_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>สมุดส่งผลประจำงวด</b> — หมวด KPI ทั้ง 3 หน้า · ภาพรวม: "ต้องทำต่อ" อยู่บนสุด แถบสถานะกดกรองตารางรายเดือน · ใบ KPI: ปุ่มสีทึบเป็นขั้นถัดไปของใบ ช่องคำอธิบายกางใต้งวดนั้น · รายการ: กรองตามผล แบ่งหน้า · ชุดปัจจุบัน 8 ข้อและใบ M2 เป็นข้อมูลจริง ชุดเดิมบางแถวและชื่อผู้แจ้งเป็นตัวอย่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="ใบตัวอย่าง" id="smp" hidden></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div>
+      <div class="nasx nxr-bg"><div class="nxr nxrp nxkpi"><div class="nxr-wrap" id="page" style="position:relative"></div></div></div>
+    </div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),down:I('<path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/>'),dots:I('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'),lock:I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),unlock:I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'),pen:I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),list:I('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),spark:I('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'),print:I('<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z"/>'),file:I('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/>')};
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2400)};
+let dlgYes=null;
+const dlg=(inner,wide)=>{$("dlg").innerHTML='<div class="nasx" style="padding:0"><div class="nxr nxkpi"><div class="mk-dlg" role="dialog" aria-modal="true"><section class="'+(wide?"wide":"")+'">'+inner+'</section></div></div></div>';$("dlg").querySelector("button,textarea")?.focus()};
+const ask=(title,body,label,yes)=>{dlgYes=yes;dlg('<h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn pri" data-dlg="yes">'+esc(label)+'</button></div>')};
+const TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TF=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const ST={P:"ถึงเป้า",F:"ไม่ถึงเป้า",E:"ยังไม่กรอก",S:"นับเข้าเป้ารายปี",N:"ไม่ได้ตั้งเป้า",U:"คำนวณไม่ได้","-":"ยังไม่ถึงงวด",X:"ไม่ได้บังคับใช้"};
+const GL={P:"✓",F:"✕",E:"!",S:"Σ",N:"•",U:"?","-":""};
+const st=(s,t)=>'<span class="nxkpi-st" data-s="'+s+'"><i></i>'+(t||ST[s])+'</span>';
+const ROLE={support:"ฝ่ายสนับสนุน IT (IT Support)",programmer:"โปรแกรมเมอร์ (HIS/CRM)",graphic:"กราฟิก"};
+const PAGES=[["ov","ภาพรวม"],["sh","ใบ KPI"],["rc","รายการที่นับ"]];let cur="ov";
+
+// ───────── ข้อมูล ─────────  ชุดปัจจุบัน 8 ข้อ = ของจริง ณ 12 ต.ค. 2569 · ชุดเดิม 3 แถวท้ายเป็นค่าประมาณ
+const K=(code,key,name,role,tt,pat,vals,total,yr)=>{let j=0;return {code,key,name,role,tt,total,yr,old:code==="เก่า",cells:[...pat].map(c=>c==="."?null:{s:c,v:vals?.[j++]??null})}};
+const x8=v=>Array(8).fill(v);
+const M=[
+ K("M2","m2","แก้ปัญหาเสร็จภายใน SLA","support","ไม่น้อยกว่า 90%","........PP--",["100%","100%"],"100%"),
+ K("M3","m3","การรับมือเหตุขัดข้องของระบบ","support","ไม่เกิน 30 นาที","........PE--",["10 นาที"],"10 นาที"),
+ K("M4","m4","การจัดการมัลแวร์ที่ตรวจพบ","support","100%","........EE--",[],"—"),
+ K("Q1","q1","การสำรองข้อมูล","support","การสำรองข้อมูลที่สำเร็จ 100%","........EE--",[],"—"),
+ K("Y1","y1","โครงการปรับปรุงพัฒนางาน","support","อย่างน้อย 1 เรื่อง/ปี","........SS--",["0","0"],"0","F"),
+ K("P1","p1","ตอบรับคำขอ/บั๊กภายใน SLA","programmer","ไม่น้อยกว่า 90%","........EP--",[null,"100%"],"100%"),
+ K("G1","g1","ส่งงานตรงกำหนดที่ยืนยันไว้","graphic","ไม่น้อยกว่า 90%","........EP--",[null,"100%"],"100%"),
+ K("G3","g3","จำนวนชิ้นงานที่ผลิต","graphic","ไม่น้อยกว่า 5 ชิ้น/เดือน","........FF--",["1","1"],"2"),
+ K("เก่า","l1","แนะนำการใช้ระบบ","support","1","PPPPPPPP....",x8("100%"),"100%"),
+ K("เก่า","l2","การแก้ปัญหาเบื้องต้น","support","1","PPPPPPPP....",x8("100%"),"100%"),
+ K("เก่า","l3","การเกิดปัญหาของระบบ","support","0 เรื่อง","FFPPFFFF....",["1","1","0","0","1","1","2","1"],"7"),
+ K("เก่า","l4","การรายงานปัญหา","support","1","NNNNNNNN....",x8("0"),"0"),
+ K("เก่า","l5","โครงการปรับปรุงพัฒนางาน","support","อย่างน้อย 1 เรื่อง/ปี","SSSSSSSS....",["1","1","3","0","0","0","2","1"],"8","P"),
+ K("เก่า","l6","การสำรองข้อมูล","support","การสำรองข้อมูลที่สำเร็จ 100%","PPPPPPPP....",x8("100%"),"100%"),
+ K("เก่า","l7","การป้องกันความเสี่ยงภายใน","support","อุปกรณ์ครบตามจำนวนคอมพิวเตอร์ 100%","PPPPPPPP....",x8("100%"),"100%"),
+ K("เก่า","l8","การป้องกันความเสี่ยงจากภายนอก","support","ติดตั้งแอนตี้ไวรัสครบ 100%","FFFEEEEE....",["96%","97%","98%"],"97%"),
+ K("เก่า","l9","การตรวจจับและป้องกัน","support","ตรวจจับและป้องกันได้ 100%","EEEEEEEE....",[],"—"),
+ K("เก่า","m1","พนักงานใหม่เข้าระบบทันเวลา","support","ไม่น้อยกว่า 95%","............",[],"—"),
+];
+const all=M.flatMap(m=>m.cells.filter(Boolean));
+const cnt=s=>all.filter(c=>c.s===s).length;
+let ovF="",todoAll=false,holiday=true;
+function todos(){
+ const out=[];
+ for(const m of M){
+  const e=m.cells.map((c,i)=>c?.s==="E"?i:-1).filter(i=>i>=0);
+  let run=[],best=[];m.cells.forEach((c,i)=>{if(c?.s==="F")run.push(i);else{if(run.length>best.length)best=run;run=[]}});if(run.length>best.length)best=run;
+  if(best.length>=2)out.push({m,s:"F",t:"ไม่ถึงเป้า "+best.length+" เดือนติดกัน ("+best.map(i=>TM[i]).join(", ")+")",a:"เขียนคำอธิบาย",w:m.old?3:0});
+  if(e.length)out.push({m,s:"E",t:"ยังไม่กรอก "+(e.length>3?e.length+" งวด ("+TM[e[0]]+"–"+TM[e[e.length-1]]+")":e.map(i=>TM[i]).join(", ")),a:"กรอกผล",w:m.old?4:1});
+ }
+ return out.sort((a,b)=>a.w-b.w);
+}
+function matrix(rows){
+ return '<table class="nxkpi-mx '+(ovF?"flt":"")+'"><thead><tr><th scope="col">ตัวชี้วัด</th>'+TM.map(t=>'<th scope="col">'+t+'</th>').join("")+'<th scope="col">รวมทั้งปี</th></tr></thead><tbody>'
+ +rows.map(m=>'<tr><th scope="row"><a href="#" data-open="'+m.key+'"><span class="nxkpi-code">'+m.code+'</span><span style="min-width:0"><b>'+esc(m.name)+'</b><small>เป้า '+esc(m.tt)+'</small></span></a></th>'
+  +m.cells.map((c,i)=>'<td>'+(c?'<button type="button" class="nxkpi-c '+(ovF&&c.s===ovF?"hit":"")+'" data-s="'+c.s+'" data-cell="'+m.key+','+i+'" aria-label="'+TF[i]+': '+ST[c.s]+(c.v?" ("+c.v+")":"")+'"><s>'+TM[i]+'</s><span>'+GL[c.s]+'</span>'+(c.v?'<u>'+esc(c.v.replace(" นาที","น."))+'</u>':"")+'</button>':'<span class="nxkpi-na" title="ไม่ได้บังคับใช้ในงวดนี้">·</span>')+'</td>').join("")
+  +'<td class="tot">'+esc(m.total)+(m.yr?st(m.yr):"")+'</td></tr>').join("")+'</tbody></table>';
+}
+function ov(){
+ const P=cnt("P"),F=cnt("F"),E=cnt("E"),J=P+F,T=todos(),show=todoAll?T:T.slice(0,5);
+ const curSet=M.filter(m=>!m.old),old=M.filter(m=>m.old);
+ const hit=m=>!ovF||m.cells.some(c=>c&&c.s===ovF);
+ const key=(s,n,l)=>'<button type="button" class="nxkpi-key" data-s="'+s+'" data-of="'+s+'" aria-pressed="'+(ovF===s)+'"><b>'+n+'</b><span><i></i>'+l+'</span></button>';
+ return '<div class="nxrp-title"><div><h1>ตัวชี้วัด KPI</h1><p>ใบบันทึก KPI (FM-MR-16-1) · ปีงบ 2569</p></div><div class="nxkpi-tools"><select class="nxkpi-sel" aria-label="ปีของใบ KPI"><option>พ.ศ. 2569</option><option>พ.ศ. 2568</option></select><button type="button" class="nxr-btn" data-toast="สร้าง PDF ภาพรวมของปี 2569">'+ICON.down+'ส่งออก PDF ภาพรวม</button>'
+  +'<details class="nxkpi-menu"><summary class="nxr-btn" aria-label="เพิ่มเติม">'+ICON.dots+'</summary><div><button type="button" data-toast="ขนาดตัวอักษรของ PDF: เล็ก 9pt / กลาง / ใหญ่">ขนาดตัวอักษรของ PDF · เล็ก 9pt</button><button type="button" data-toast="สลับ สี / ประหยัดหมึก">PDF แบบประหยัดหมึก · ปิดอยู่</button><hr><a href="#" data-toast="ไปหน้าตั้งเวลาทำการและวันหยุด">ตั้งเวลาทำการ / วันหยุดองค์กร</a><a href="#" data-toast="ไปหน้าตั้งค่า KPI">ตั้งค่า KPI (เป้า ช่วงบังคับใช้)</a></div></details></div></div>'
+ +(holiday?"":'<div class="nxkpi-banner" role="status"><b>ยังไม่ได้ตั้งวันหยุดของปี 2569</b><span>ตัวเลขที่คิดจากเวลาทำการ (เช่น แก้เสร็จภายใน SLA) ยังไม่หักวันหยุดนักขัตฤกษ์</span><a class="nxkpi-link" href="#" data-toast="ไปหน้าตั้งวันหยุด">ตั้งวันหยุด</a></div>')
+ +'<div class="nxkpi-top"><section class="nx-card nx-still nxkpi-hero"><span class="nxkpi-k">ผลปี 2569 ถึงตอนนี้</span><div class="nxkpi-fig"><span class="nxkpi-num">'+Math.round(P/J*100)+'<small>%</small></span><p>ถึงเป้า '+P+' จาก '+J+' งวดที่ตัดสินแล้ว</p></div>'
+  +'<div class="nxkpi-bar" role="img" aria-label="ถึงเป้า '+P+' ไม่ถึงเป้า '+F+' ยังไม่กรอก '+E+'"><i data-s="P" style="flex:'+P+'"></i><i data-s="F" style="flex:'+F+'"></i><i data-s="E" style="flex:'+E+'"></i></div>'
+  +'<div class="nxkpi-keys" role="group" aria-label="กรองตารางรายเดือนตามสถานะ">'+key("P",P,"ถึงเป้า")+key("F",F,"ไม่ถึงเป้า")+key("E",E,"ยังไม่กรอก")+'<button type="button" class="nxkpi-key" data-s="N" data-toast="ยังไม่มีงวดที่ล็อก (ส่งรายงาน) ในปีนี้"><b>0</b><span><i></i>ส่งรายงานแล้ว</span></button></div></section>'
+ +'<section class="nx-card nx-still nxkpi-todo"><div class="nxkpi-h"><h2>ต้องทำต่อ</h2><span>'+T.length+' เรื่อง</span></div><ul>'+show.map(t=>'<li><a href="#" data-open="'+t.m.key+'"><span class="nxkpi-code">'+t.m.code+'</span><span><b>'+esc(t.m.name)+'</b><small data-s="'+t.s+'"><i></i>'+t.t+'</small></span><em>'+t.a+ICON.right+'</em></a></li>').join("")+'</ul>'
+  +(T.length>5?'<button type="button" class="nxkpi-more" data-todo>'+(todoAll?"ย่อรายการ":"ดูอีก "+(T.length-5)+" เรื่อง (ชุดเดิมที่สิ้นสุดแล้ว)")+'</button>':"")+'</section></div>'
+ +'<div class="nxkpi-sec"><div class="nxkpi-h"><h2>ผลรายเดือน ปี 2569'+(ovF?' · เฉพาะข้อที่มีงวด “'+ST[ovF]+'”':"")+'</h2>'+(ovF?'<button type="button" class="nxr-btn" data-of="">ล้างตัวกรอง</button>':'<span>กดช่องเพื่อดูค่าและเปิดใบของข้อนั้น</span>')+'</div>'
+ +Object.keys(ROLE).map(r=>{const l=curSet.filter(m=>m.role===r&&hit(m));return l.length?'<section class="nx-card nx-still nxkpi-box"><div class="nxkpi-h"><h2>'+ROLE[r]+'</h2><span>'+l.length+' ข้อ</span></div>'+matrix(l)+'</section>':""}).join("")
+ +(curSet.some(hit)?"":'<section class="nx-card nx-still nxkpi-box"><p class="nxkpi-empty">ชุดปัจจุบันไม่มีงวดที่ “'+ST[ovF]+'”</p></section>')
+ +'<section class="nx-card nx-still nxkpi-box"><details class="nxkpi-old" '+(ovF&&old.some(hit)?"open":"")+'><summary>ชุดเดิมที่สิ้นสุดแล้ว · '+old.filter(hit).length+' ข้อ<span>ใช้ถึง ส.ค. 2569 · กางดู</span></summary>'+matrix(old.filter(hit))+'</details></section>'
+ +'<div class="nxkpi-lgd">'+["P","F","E","S","N","U","-"].map(s=>st(s,(GL[s]?GL[s]+" ":"")+ST[s])).join("")+st("N","ล็อก = ส่งรายงานแล้ว")+'</div></div>'
+ +'<section class="nx-card nx-still nxkpi-box"><div class="nxkpi-h"><h2>% ผ่านเกณฑ์รวมทุกข้อ รายเดือน</h2><span>เส้นประ = เดือนที่ยังไม่จบ</span></div><svg class="nxkpi-chart" id="ch-ov" role="img" aria-label="แนวโน้มร้อยละของงวดที่ผ่านเกณฑ์ รายเดือน"></svg></section>';
+}
+
+// ───────── ใบ KPI ─────────  M2 = ของจริง · M4 และ G3 แสดงสภาพกรอกมือ และไม่ถึงเป้า
+const SH={
+ m2:{code:"M2",name:"แก้ปัญหาเสร็จภายใน SLA",auto:"นับคำร้อง IT ที่แจ้งเข้าในเดือนนั้น เทียบวันปิดงานกับเส้นตาย SLA (เวลาทำการ) · ใบที่ยังไม่ปิดและยังไม่เลยเส้นตายไม่นับ",unit:"%",tt:"ไม่น้อยกว่า 90%",target:90,max:100,dir:1,kind:"ratio",ins:["เสร็จภายใน SLA","เรื่องที่แจ้งทั้งหมด"],skip:"ม.ค.–ส.ค.",why:"ไม่ได้บังคับใช้ก่อน ก.ย. 2569 งานแจ้งซ่อมยังบันทึกใน Google Sheet ไม่ได้อยู่ในระบบ จึงคำนวณย้อนหลังไม่ได้",
+  rows:[{m:8,in:[12,12],v:100,ex:"รอผล 1",rec:13},{m:9,in:[2,2],v:100,rec:2},{m:10,fut:1},{m:11,fut:1}],prints:["23 ก.ย. 2569 15:44","6 ก.ย. 2569 21:06","6 ก.ย. 2569 21:06","5 ก.ย. 2569 10:05","3 ก.ย. 2569 11:56"]},
+ m4:{code:"M4",name:"การจัดการมัลแวร์ที่ตรวจพบ",auto:"",unit:"%",tt:"100%",target:100,max:100,dir:1,kind:"ratio",ins:["มัลแวร์ที่จัดการสำเร็จ","มัลแวร์ที่ตรวจพบทั้งหมด"],skip:"ม.ค.–ส.ค.",why:"ไม่ได้บังคับใช้ก่อน ก.ย. 2569",
+  rows:[{m:8,in:[null,null],v:null},{m:9,in:[null,null],v:null},{m:10,fut:1},{m:11,fut:1}],prints:[]},
+ g3:{code:"G3",name:"จำนวนชิ้นงานที่ผลิต",auto:"นับงานกราฟิกที่ส่งมอบในเดือนนั้น",unit:" ชิ้น",tt:"ไม่น้อยกว่า 5 ชิ้น/เดือน",target:5,max:8,dir:1,kind:"bars",ins:["ชิ้นงานที่ส่งมอบ"],skip:"ม.ค.–ส.ค.",why:"ไม่ได้บังคับใช้ก่อน ก.ย. 2569",
+  rows:[{m:8,in:[1],v:1,rec:1},{m:9,in:[1],v:1,rec:1},{m:10,fut:1},{m:11,fut:1}],prints:[]},
+};
+let sk="m2",noteOpen=null,shF="",cellState={};
+const fmtV=(k,v)=>v==null?"—":(Number.isInteger(v)?v:v.toFixed(1))+k.unit;
+const stOf=(k,r)=>r.fut?"-":r.v==null?"E":(k.dir>0?r.v>=k.target:r.v<=k.target)?"P":"F";
+function nextStep(k){
+ const r=k.rows.find(r=>!r.fut&&!r.locked);if(!r)return null;const s=stOf(k,r),mn=TM[r.m];
+ if(s==="E"&&!k.auto)return {l:"กรอกผลงวด "+mn,ic:ICON.pen,d:"fill",m:r.m};
+ if(s==="F"&&!r.note)return {l:"เขียนคำอธิบายงวด "+mn,ic:ICON.pen,d:"note",m:r.m};
+ return {l:"ส่งรายงานงวด "+mn,ic:ICON.lock,d:"lock",m:r.m};
+}
+function noteForm(k,r){
+ const n=r.note||{},f=(key,l,ta,w)=>'<label class="nxkpi-fld '+(w?"w2":"")+'">'+l+(ta?'<textarea rows="'+ta+'" data-n="'+key+'" '+(r.locked?"disabled":"")+'>'+esc(n[key]||"")+'</textarea>':'<input data-n="'+key+'" '+(key==="due"?'type="date"':"")+' value="'+esc(n[key]||"")+'" '+(r.locked?"disabled":"")+'>')+'</label>';
+ return '<div class="nxkpi-note" id="note"><div class="nxkpi-h"><h2>คำอธิบายของ'+TF[r.m]+' 2569</h2>'+(r.locked?'<span>งวดนี้ล็อกแล้ว อ่านได้อย่างเดียว</span>':'<button type="button" class="nxr-btn" data-ai>'+ICON.spark+'ร่างด้วย AI</button>')+'</div>'
+ +'<p class="nxkpi-hint">AI ร่างจากตัวเลขที่คำนวณได้เท่านั้น ไม่รู้สาเหตุจริง ต้องอ่านและเติมสาเหตุจริงเองก่อนบันทึก</p>'
+ +'<div class="nxkpi-grid">'+f("reason","สาเหตุ KPI ไม่ถึงเป้าหมาย",2,1)+f("root","สาเหตุราก",3)+f("fix","การปรับปรุงแก้ไข",3)+f("owner","ผู้รับผิดชอบ")+f("fixSt","สถานะการแก้ไข")+f("ver","ผู้ตรวจสอบ/รับรอง (งวดนี้)")+f("due","กำหนดเสร็จ")+f("remark","หมายเหตุ",0,1)+'</div>'
+ +'<div class="nxkpi-acts"><button type="button" class="nxr-btn" data-nclose>ปิด</button>'+(r.locked?"":'<button type="button" class="nxr-btn pri" data-nsave="'+r.m+'">'+ICON.check+'บันทึกคำอธิบาย</button>')+'</div></div>';
+}
+function sheet(){
+ const k=SH[sk],act=k.rows.filter(r=>!r.fut),last=[...act].reverse().find(r=>r.v!=null),ls=last?stOf(k,last):"E",nx=nextStep(k);
+ const nP=act.filter(r=>stOf(k,r)==="P").length,nF=act.filter(r=>stOf(k,r)==="F").length,nE=act.filter(r=>stOf(k,r)==="E").length;
+ const sumIn=k.ins.map((_,i)=>act.reduce((a,r)=>a+(r.in[i]??0),0)),any=act.some(r=>r.v!=null);
+ const sumV=!any?null:k.kind==="ratio"?(sumIn[1]?sumIn[0]/sumIn[1]*100:null):sumIn[0];
+ const key=(s,n,l,sub)=>'<button type="button" class="nxkpi-key" data-s="'+s+'" data-sf="'+s+'" aria-pressed="'+(shF===s)+'"><b>'+n+'</b><span><i></i>'+l+'</span></button>';
+ const pct=v=>Math.max(0,Math.min(100,v/k.max*100));
+ const row=r=>{const s=stOf(k,r);if(shF&&s!==shF)return "";const dis=r.fut||r.locked;
+  return '<div class="nxkpi-row '+(r.fut?"dim":"")+'" id="r-'+r.m+'"><div class="nxkpi-mon">'+TF[r.m]+(r.locked?'<small>'+ICON.lock+'ส่งรายงานแล้ว</small>':r.unlocked?'<small title="'+esc(r.unlocked)+'">'+ICON.unlock+'ปลดล็อกแล้ว</small>':"")+'</div>'
+  +'<div class="nxkpi-ins">'+k.ins.map((l,i)=>{const id=r.m+":"+i,cs=cellState[id];return '<label class="nxkpi-in">'+l+(k.auto||r.fut?'<b>'+(r.fut?"—":r.in[i]??"—")+'</b>':'<input inputmode="decimal" data-in="'+id+'" value="'+(r.in[i]??"")+'" '+(dis?"disabled":"")+' '+(cs==="err"?'aria-invalid="true"':"")+'>'+(cs==="err"?'<em role="alert">ต้องเป็นตัวเลข</em>':cs==="ok"?'<em class="ok">บันทึกแล้ว</em>':""))+'</label>'}).join("")+'</div>'
+  +'<div class="nxkpi-val">'+fmtV(k,r.fut?null:r.v)+'</div>'
+  +'<div class="nxkpi-stc">'+st(s)+(r.ex?'<small>'+r.ex+'</small>':"")+(r.note?.reason?'<small>'+esc(r.note.reason)+'</small>':"")+'</div>'
+  +'<div class="nxkpi-acts">'+(r.rec?'<button type="button" class="nxr-btn" data-rec="'+r.m+'">'+ICON.list+'ดูรายการ ('+r.rec+')</button>':"")
+   +'<button type="button" class="nxr-btn" data-note="'+r.m+'" aria-expanded="'+(noteOpen===r.m)+'">'+ICON.pen+(r.note?"แก้คำอธิบาย":"เขียนคำอธิบาย")+'</button>'
+   +(r.fut?"":r.locked?'<button type="button" class="nxr-btn" data-unlock="'+r.m+'">'+ICON.unlock+'ปลดล็อก</button>':'<button type="button" class="nxr-btn" data-lock="'+r.m+'">'+ICON.lock+'ล็อก</button>')+'</div>'
+  +(noteOpen===r.m?noteForm(k,r):"")+'</div>'};
+ return '<div class="nxkpi-crumb"><a href="#" data-pgo="ov">'+ICON.left+'ตัวชี้วัด KPI</a><span>ใบบันทึก KPI ปี 2569 · ทุกเดือน</span></div>'
+ +'<div class="nxrp-title"><div style="display:flex;gap:14px;align-items:center;min-width:0"><span class="nxkpi-code" style="height:44px;min-width:56px;font-size:15px">'+k.code+'</span><div><h1>'+esc(k.name)+'</h1><p>'+(k.auto?"ระบบคำนวณให้จากข้อมูลในระบบ":"กรอกผลเอง · บันทึกเองเมื่อออกจากช่อง · วางจาก Excel ได้หลายช่อง")+'</p></div></div>'
+  +'<div class="nxkpi-tools"><details class="nxkpi-menu"><summary class="nxr-btn">'+ICON.down+'ส่งออก</summary><div><button type="button" data-toast="เปิด PDF ที่พิมพ์ทับแม่แบบ FM-MR-16-1">'+ICON.print+'พิมพ์ PDF (ทับแม่แบบ)</button><button type="button" data-toast="ดาวน์โหลด Excel ใบนี้">'+ICON.file+'Excel (ใบนี้)</button><button type="button" data-toast="ดาวน์โหลด Excel ทั้งเล่ม 18 ใบ">'+ICON.file+'Excel ทั้งเล่ม</button><button type="button" data-toast="ดาวน์โหลด CSV">'+ICON.file+'CSV</button><button type="button" data-toast="สร้างรายงานสรุป PDF">'+ICON.file+'รายงานสรุป (PDF)</button><hr><button type="button" role="menuitemcheckbox" aria-checked="true" data-toast="สลับการแนบรายการทั้งปี">'+ICON.check+'แนบรายการทั้งปีในรายงานสรุป</button></div></details>'
+  +(nx?'<button type="button" class="nxr-btn pri" data-next>'+nx.ic+nx.l+'</button>':"")+'</div></div>'
+ +'<section class="nx-card nx-still nxkpi-shero"><div><span class="nxkpi-k">'+(last?"งวดล่าสุดที่มีผล · "+TF[last.m]:"ยังไม่มีงวดที่มีผล")+'</span><div class="nxkpi-fig" style="margin-top:8px"><span class="nxkpi-num">'+(last?(Number.isInteger(last.v)?last.v:last.v.toFixed(1)):"—")+(last?'<small>'+k.unit.trim()+'</small>':"")+'</span><p>'+st(ls)+'</p></div>'
+  +'<div class="nxkpi-gauge '+(k.target/k.max>.85?"r":"")+'" data-s="'+ls+'" role="img" aria-label="ค่าล่าสุดเทียบเป้า '+esc(k.tt)+'"><i style="width:'+pct(last?.v??0)+'%"></i><b style="left:'+pct(k.target)+'%" data-l="เป้า '+esc(k.tt)+'"></b></div></div>'
+  +'<div class="nxkpi-skeys" role="group" aria-label="กรองงวดตามสถานะ"><a class="nxkpi-key" href="#" data-pgo="rc" style="text-decoration:none;color:inherit"><b>'+fmtV(k,sumV)+'</b><span>รวม / เฉลี่ยทั้งปี</span></a>'+key("P",nP,"งวดที่ผ่าน")+key("F",nF,"งวดที่ไม่ผ่าน")+key("E",nE,"ค้างกรอก")+'</div></section>'
+ +(any?'<section class="nx-card nx-still nxkpi-box"><div class="nxkpi-h"><h2>แนวโน้ม</h2><span>'+(k.kind==="ratio"?"แท่ง = "+k.ins[0]+" จาก "+k.ins[1]+" · เส้น = ค่า KPI":"แท่ง = "+k.ins[0])+' · เส้นประ = เป้า</span></div><svg class="nxkpi-chart" id="ch-sh" role="img" aria-label="แนวโน้มค่า KPI รายงวด"></svg></section>':"")
+ +'<section class="nx-card nx-still nxkpi-box"><div class="nxkpi-h"><h2>ผลรายงวด ปี 2569'+(shF?" · เฉพาะ “"+ST[shF]+"”":"")+'</h2>'+(shF?'<button type="button" class="nxr-btn" data-sf="">ล้างตัวกรอง</button>':'<a class="nxkpi-link" href="#" data-pgo="ov">ดูภาพรวมทุกตัวชี้วัด</a>')+'</div>'
+  +'<div class="nxkpi-rows"><div class="nxkpi-row hd"><span>งวด</span><span>ค่าดิบ</span><span>ค่า KPI</span><span>สถานะ</span><span></span></div>'
+  +(shF?"":'<div class="nxkpi-row skip"><div class="nxkpi-mon">'+k.skip+'</div><div>'+st("X")+' · '+esc(k.why)+'</div></div>')
+  +k.rows.map(row).join("")
+  +(shF?"":'<div class="nxkpi-row sum"><div class="nxkpi-mon">รวม / เฉลี่ย</div><div class="nxkpi-ins">'+k.ins.map((l,i)=>'<span class="nxkpi-in">'+l+'<b>'+(any?sumIn[i]:"—")+'</b></span>').join("")+'</div><div class="nxkpi-val">'+fmtV(k,sumV)+'</div><div></div><div class="nxkpi-acts">'+(k.auto?'<a class="nxr-btn" href="#" data-pgo="rc">ดูรายการทั้งปี'+ICON.right+'</a>':"")+'</div></div>')
+  +'</div>'+(k.auto?"":'<p class="nxkpi-hint">ตัวเลขนี้กรอกมือ ไม่มีรายการอ้างอิงในระบบ</p>')+'</section>'
+ +'<section class="nx-card nx-still nxkpi-box"><details class="nxkpi-old"><summary>หัวใบ ตามแบบฟอร์ม FM-MR-16-1<span>วัตถุประสงค์ · วิธีคำนวณ · ผู้อนุมัติ · กางดู</span></summary><dl class="nxkpi-facts">'
+  +[["วัตถุประสงค์","(ข้อความตามใบ ISO ของข้อนี้)"],["ดัชนีชี้วัด (KPI)","(ข้อความตามใบ ISO ของข้อนี้)"],["ค่าเป้าหมาย KPI",k.tt],["วิธีคำนวณ","(ข้อความตามใบ ISO ของข้อนี้)"],["การรายงาน","ทุกเดือน"],["ผู้ตรวจสอบ/รับรอง","หัวหน้าฝ่าย (ตัวอย่าง)"],["ช่วงที่บังคับใช้","ตั้งแต่ ก.ย. 2569"],["ผู้อนุมัติ","ผู้อนุมัติ · ตำแหน่ง (ตัวอย่าง)"]].map(f=>'<div><dt>'+f[0]+'</dt><dd>'+esc(f[1])+'</dd></div>').join("")+'</dl>'
+  +(k.auto?'<p class="nxkpi-auto"><b style="font-weight:500;color:var(--nx-text)">ระบบคำนวณให้อัตโนมัติ</b> — '+esc(k.auto)+'</p>':"")+'</details></section>'
+ +(k.prints.length?'<section class="nx-card nx-still nxkpi-box"><div class="nxkpi-h"><h2>ประวัติการพิมพ์ PDF</h2><span>'+k.prints.length+' ครั้งในปีนี้</span></div><ul class="nxkpi-prints">'+k.prints.map(p=>'<li><span>'+p+' · รัชชานนท์</span><a class="nxkpi-link" href="#" data-toast="เปิดไฟล์ PDF ที่เก็บไว้">เปิดไฟล์</a></li>').join("")+'</ul></section>':"");
+}
+
+// ───────── รายการที่นับ (M2) ─────────  เลขที่ใบ เรื่อง เวลา = ของจริง · ชื่อผู้แจ้งย่อ
+const RC=[[8,"RQ-20260914-0001","X","รอผล — ยังไม่ปิดและยังไม่เลย SLA","ยศสุนทร","ประมวลผลและวิเคราะห์ข้อมูล","เครื่องสำรองไฟใช้งานไม่ได้","ต่ำ","14/9/69 10:49","12/10/69 15:02","—"],
+[8,"RQ-20260929-0003","C","เสร็จภายใน SLA","ธัญญชนก","รังสีวิทยา","เข้าเซิร์ฟเวอร์ 1.3 ไม่ได้","กลาง","29/9/69 16:22","30/9/69 13:22","29/9/69 16:31"],
+[8,"RQ-20260929-0001","C","เสร็จภายใน SLA","สุมินตรา","ระบบคุณภาพ (ISO)","เชื่อมต่อเครื่องปริ้นท์กับคอมพิวเตอร์","ต่ำ","29/9/69 15:57","30/9/69 16:57","29/9/69 16:31"],
+[8,"RQ-20260903-0001","C","เสร็จภายใน SLA","ปิยาภรณ์","บัญชีและการเงิน","โปรแกรม Peak ใช้งานไม่ได้ ล็อกอินเข้า Google ไม่ได้","สูง","3/9/69 09:06","3/9/69 11:06","3/9/69 09:09"],
+[8,"RQ-20260903-0002","C","เสร็จภายใน SLA","บุษบา","บัญชีและการเงิน","โปรแกรมบัญชี PEAK สั่งปริ้นท์ไม่ได้","สูง","3/9/69 10:24","3/9/69 13:24","3/9/69 10:25"],
+[8,"RQ-20260903-0004","C","เสร็จภายใน SLA","อรรถพฐ","ทะเบียน","ปืนเก่า ยิงช้า","กลาง","3/9/69 13:37","4/9/69 09:37","3/9/69 14:40"],
+[8,"RQ-20260918-0001","C","เสร็จภายใน SLA","จิรพงษ์","ประมวลผลและวิเคราะห์ข้อมูล","เข้า Windows ไม่ได้ ต้องกด ESC","กลาง","18/9/69 11:54","19/9/69 15:00","19/9/69 13:15"],
+[8,"RQ-20260903-0003","C","เสร็จภายใน SLA","จารุวรรณ","วิทยาศาสตร์การแพทย์","เครื่องปริ้นปริ้นไม่ออก","กลาง","3/9/69 10:50","5/9/69 14:24","5/9/69 10:01"],
+[8,"RQ-20260908-0001","C","เสร็จภายใน SLA","เนติพงศ์","วิทยาศาสตร์การแพทย์","App Labview ถูกบล็อกจาก smart app","สูง","8/9/69 11:18","8/9/69 14:18","8/9/69 11:25"],
+[8,"RQ-20260914-0002","C","เสร็จภายใน SLA","รุจน์","ประมวลผลและวิเคราะห์ข้อมูล","เครื่องสำรองไฟ UPS เสีย","ต่ำ","14/9/69 10:51","24/9/69 10:50","23/9/69 14:48"],
+[8,"RQ-20260923-0002","C","เสร็จภายใน SLA","ภีมณัช","รังสีวิทยา","เข้า Windows ไม่ได้","กลาง","23/9/69 10:47","23/9/69 15:47","23/9/69 14:46"],
+[8,"RQ-20260923-0001","C","เสร็จภายใน SLA","สุมินตรา","ระบบคุณภาพ (ISO)","ไฟล์ PDF ใน Microsoft 365 เปิดไม่ได้ แต่ไฟล์ Word เปิดได้","กลาง","23/9/69 10:26","23/9/69 15:26","23/9/69 14:36"],
+[8,"RQ-20260929-0002","C","เสร็จภายใน SLA","ศุภกฤษฎิ์","ทะเบียน","ลง Microsoft Office ในเครื่อง All in one","ต่ำ","29/9/69 16:02","1/10/69 09:02","29/9/69 16:31"],
+[9,"RQ-20261003-0001","C","เสร็จภายใน SLA","พรพรรณ","ส่งเสริมสุขภาพ","คอมพิวเตอร์ใช้ไม่ได้ ขึ้นจอเขียว","สูง","3/10/69 16:56","5/10/69 10:56","3/10/69 17:09"],
+[9,"RQ-20261009-0001","C","เสร็จภายใน SLA","กล้าณรงค์","ประมวลผลและวิเคราะห์ข้อมูล","ลง Driver เครื่องปริ้น (ด่วน)","สูง","9/10/69 10:34","9/10/69 13:34","9/10/69 13:14"]];
+const OC={F:["ไม่ถึงเป้า","F"],X:["ตัดออก / รอผล","U"],C:["นับเข้าเป้า","P"]},PER=8;
+let rcF="",rcP={8:0,9:0};
+function records(){
+ const cols=["ผู้แจ้ง","แผนก","เรื่องที่แจ้ง","ความด่วน","แจ้งเมื่อ","กำหนดเสร็จ","ปิดงาน/ส่งต่อเมื่อ"];
+ const n=o=>RC.filter(r=>!o||r[2]===o).length;
+ const key=(o,l,s)=>'<button type="button" class="nxkpi-key" data-s="'+s+'" data-rf="'+o+'" aria-pressed="'+(rcF===o)+'"><b>'+n(o)+'</b><span><i></i>'+l+'</span></button>';
+ const sec=(m,ex)=>{const l=RC.filter(r=>r[0]===m&&(!rcF||r[2]===rcF)).sort((a,b)=>"FXC".indexOf(a[2])-"FXC".indexOf(b[2])),pages=Math.ceil(l.length/PER)||1,p=Math.min(rcP[m],pages-1),sh=l.slice(p*PER,p*PER+PER);
+  return '<section class="nx-card nx-still nxkpi-box" id="p'+m+'"><div class="nxkpi-ph"><h2>'+TF[m]+' 2569</h2>'+st("P")+'<strong>100%</strong>'+(ex?'<small>'+ex+'</small>':"")+'</div>'
+  +(l.length?'<table class="nxkpi-rt"><thead><tr><th>รายการ</th><th>ผล</th>'+cols.map(c=>'<th>'+c+'</th>').join("")+'</tr></thead><tbody>'+sh.map(r=>'<tr><td class="no"><a href="#" data-toast="เปิดคำร้อง '+r[1]+'">'+r[1]+'</a></td><td>'+st(OC[r[2]][1],r[3])+'</td><td data-l="ผู้แจ้ง">'+r[4]+'</td><td data-l="แผนก">'+r[5]+'</td><td class="w" data-l="เรื่องที่แจ้ง">'+esc(r[6])+'</td><td data-l="ความด่วน">'+r[7]+'</td><td class="t" data-l="แจ้งเมื่อ">'+r[8]+'</td><td class="t" data-l="กำหนดเสร็จ">'+r[9]+'</td><td class="t" data-l="ปิดงาน/ส่งต่อเมื่อ">'+r[10]+'</td></tr>').join("")+'</tbody></table>'
+   +(pages>1?'<div class="nxkpi-pg"><span>'+(p*PER+1)+'–'+(p*PER+sh.length)+' จาก '+l.length+' รายการ</span><div><button type="button" class="nxr-btn" data-rp="'+m+',-1" '+(p?"":"disabled")+'>'+ICON.left+'ก่อนหน้า</button><button type="button" class="nxr-btn" data-rp="'+m+',1" '+(p<pages-1?"":"disabled")+'>ถัดไป'+ICON.right+'</button></div></div>':"")
+   :'<p class="nxkpi-empty">ไม่มีรายการที่ “'+OC[rcF][0]+'” ในงวดนี้</p>')+'</section>'};
+ return '<div class="nxkpi-crumb"><a href="#" data-pgo="ov">'+ICON.left+'ตัวชี้วัด KPI</a><a href="#" data-pgo="sh">M2 แก้ปัญหาเสร็จภายใน SLA</a><span>รายการที่นับ</span></div>'
+ +'<div class="nxrp-title"><div><h1>รายการที่นับ — แก้ปัญหาเสร็จภายใน SLA</h1><p>ปี 2569 · ทุกใบที่ถูกนับ ไม่นับ หรือตัดออก พร้อมเหตุผล</p></div><div class="nxkpi-tools"><details class="nxkpi-menu"><summary class="nxr-btn" aria-label="ตัวเลือกของ PDF">'+ICON.dots+'</summary><div><button type="button" data-toast="ขนาดตัวอักษรของ PDF: เล็ก 9pt / กลาง / ใหญ่">ขนาดตัวอักษรของ PDF · เล็ก 9pt</button><button type="button" data-toast="สลับ สี / ประหยัดหมึก">PDF แบบประหยัดหมึก · ปิดอยู่</button></div></details><button type="button" class="nxr-btn" data-toast="ดาวน์โหลด CSV ครบทุกแถว">'+ICON.file+'ส่งออก CSV</button><button type="button" class="nxr-btn" data-toast="ดาวน์โหลด PDF">'+ICON.down+'ดาวน์โหลด PDF</button><button type="button" class="nxr-btn pri" data-toast="พิมพ์ไฟล์ PDF ตัวเดียวกับที่ดาวน์โหลด">'+ICON.print+'พิมพ์</button></div></div>'
+ +'<div class="nxkpi-keys" role="group" aria-label="กรองรายการตามผล">'+key("","ทั้งหมด","-")+key("F","ไม่ถึงเป้า","F")+key("X","ตัดออก / รอผล","U")+key("C","นับเข้าเป้า","P")+'</div>'
+ +'<div class="nxkpi-jump" role="group" aria-label="ไปที่งวด"><a class="nxr-btn" href="#p8" data-jump="p8">ก.ย. · 13 รายการ</a><a class="nxr-btn" href="#p9" data-jump="p9">ต.ค. · 2 รายการ</a></div>'
+ +sec(8,"รอผล 1")+sec(9,"")
+ +'<p class="nxkpi-hint">พ.ย. และ ธ.ค. ยังไม่ถึงงวด · งวดที่มีเกิน 300 รายการแสดง 300 รายการแรก ใช้ CSV เพื่อดูครบ</p>';
+}
+
+// ───────── กราฟ ─────────  วัดความกว้างจริง วาด viewBox 1:1
+function chart(el,pts,o){
+ if(!el)return;const W=el.clientWidth,H=210,L=44,Rt=14,T=18,B=30,iw=W-L-Rt,ih=H-T-B,n=pts.length,x=i=>L+iw*(i+.5)/n,y=v=>T+ih*(1-v/o.max);
+ let s='';el.setAttribute("viewBox","0 0 "+W+" "+H);
+ for(const g of o.ticks)s+='<line class="g" x1="'+L+'" x2="'+(W-Rt)+'" y1="'+y(g)+'" y2="'+y(g)+'"/><text x="'+(L-8)+'" y="'+(y(g)+4)+'" text-anchor="end">'+g+(o.suf||"")+'</text>';
+ pts.forEach((p,i)=>{if(W>520||i%2===0||n<7)s+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle">'+p.l+'</text>'});
+ if(o.bars){const bw=Math.min(46,iw/n*.5);pts.forEach((p,i)=>{if(p.den!=null)s+='<rect class="den" x="'+(x(i)-bw/2)+'" width="'+bw+'" y="'+(T+ih*(1-p.den/o.bmax))+'" height="'+(ih*p.den/o.bmax)+'" rx="4"/>';if(p.num!=null)s+='<rect class="numb" x="'+(x(i)-bw/2)+'" width="'+bw+'" y="'+(T+ih*(1-p.num/o.bmax))+'" height="'+(ih*p.num/o.bmax)+'" rx="4"/>'})}
+ if(o.target!=null)s+='<line class="tg" x1="'+L+'" x2="'+(W-Rt)+'" y1="'+y(o.target)+'" y2="'+y(o.target)+'"/>';
+ if(o.line){let d="",dd="";pts.forEach((p,i)=>{if(p.v==null)return;const c=x(i)+" "+y(p.v);if(p.part){dd=(pts[i-1]?.v!=null?"M"+x(i-1)+" "+y(pts[i-1].v)+"L":"M")+c}else d+=(d?"L":"M")+c});
+  s+='<path class="ln" d="'+d+'"/>'+(dd?'<path class="ln dash" d="'+dd+'"/>':"");pts.forEach((p,i)=>{if(p.v!=null)s+='<circle class="pt" data-s="'+(p.s||"")+'" cx="'+x(i)+'" cy="'+y(p.v)+'" r="5"/>'})}
+ el.innerHTML=s;
+}
+function charts(){
+ if(cur==="ov"){const pts=TM.map((l,i)=>{const c=M.map(m=>m.cells[i]).filter(Boolean),p=c.filter(x=>x.s==="P").length,j=c.filter(x=>"PFE".includes(x.s)).length;return {l,v:j?Math.round(p/j*100):null,part:i===9}});chart($("ch-ov"),pts,{max:100,ticks:[0,50,100],suf:"%",line:true})}
+ if(cur==="sh"){const k=SH[sk],pts=k.rows.map(r=>({l:TM[r.m],v:r.fut?null:k.kind==="ratio"?r.v:null,s:stOf(k,r),num:r.fut?null:r.in[0],den:r.fut||k.kind!=="ratio"?null:r.in[1]}));
+  const bmax=Math.max(k.kind==="ratio"?4:k.max,...pts.map(p=>Math.max(p.num??0,p.den??0)));
+  if(k.kind==="ratio")chart($("ch-sh"),pts,{max:100,ticks:[0,50,100],suf:"%",line:true,bars:true,bmax,target:k.target});
+  else chart($("ch-sh"),pts,{max:bmax,ticks:[0,k.target,bmax],bars:true,bmax,target:k.target})}
+}
+function render(keep){
+ const y=scrollY;document.querySelector(".nxkpi-pop")?.remove();
+ $("pg").innerHTML=PAGES.map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>').join("");
+ $("smp").hidden=cur!=="sh";$("smp").innerHTML=[["m2","M2 คำนวณอัตโนมัติ"],["m4","M4 กรอกมือ"],["g3","G3 ไม่ถึงเป้า"]].map(p=>'<button type="button" data-smp="'+p[0]+'" aria-pressed="'+(sk===p[0])+'">'+p[1]+'</button>').join("")+(cur==="ov"?"":"");
+ $("page").innerHTML=cur==="ov"?ov():cur==="sh"?sheet():records();charts();
+ if(keep){const el=document.querySelector(keep);if(el){el.focus({preventScroll:true})}}scrollTo(0,y)}
+const go=p=>{cur=p;noteOpen=null;render();scrollTo(0,0)};
+$("pg").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b)go(b.dataset.pg)});
+$("smp").addEventListener("click",e=>{const b=e.target.closest("[data-smp]");if(b){sk=b.dataset.smp;noteOpen=null;shF="";cellState={};render()}});
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("[data-dlg]");if(!b&&!e.target.classList.contains("mk-dlg"))return;
+ if(b&&b.dataset.dlg==="yes"&&dlgYes){const r=dlgYes();if(r===false)return}$("dlg").innerHTML="";dlgYes=null});
+const rowOf=m=>SH[sk].rows.find(r=>r.m===Number(m));
+const doLock=m=>{const k=SH[sk],r=rowOf(m);ask("ล็อกงวด "+TF[r.m]+" 2569?",'บันทึกค่าที่เห็นตอนนี้เป็น “ค่าที่รายงานจริง” (ค่า KPI = '+fmtV(k,r.v)+') แก้ไขต่อไม่ได้จนกว่าแอดมินจะปลดล็อก',"ล็อกงวดนี้",()=>{r.locked=true;r.unlocked=null;noteOpen=null;toast("ล็อกงวด "+TM[r.m]+" แล้ว");render()})};
+const openNote=m=>{noteOpen=noteOpen===Number(m)?null:Number(m);render();document.getElementById("note")?.scrollIntoView({block:"center"});document.querySelector("#note textarea:not(:disabled)")?.focus({preventScroll:true})};
+$("page").addEventListener("click",e=>{
+ const b=e.target.closest("button,a");if(!b)return;const d=b.dataset;if(b.tagName==="A"&&!d.jump)e.preventDefault();
+ if(b.closest(".nxkpi-menu")&&!b.matches("summary"))b.closest("details").open=false;
+ if(d.toast)return toast(d.toast);
+ if(d.pgo)return go(d.pgo);
+ if(d.open){sk=SH[d.open]?d.open:"m2";shF="";return go("sh")}
+ if("of" in d){ovF=ovF===d.of?"":d.of;return render('[data-of="'+d.of+'"]')}
+ if("todo" in d){todoAll=!todoAll;return render("[data-todo]")}
+ if(d.cell){const [k,i]=d.cell.split(","),m=M.find(x=>x.key===k),c=m.cells[i];document.querySelector(".nxkpi-pop")?.remove();
+  const p=document.createElement("div");p.className="nxkpi-pop";p.innerHTML='<b style="font-weight:500">'+TF[i]+' 2569</b>'+st(c.s)+'<strong>'+(c.v||"—")+'</strong><span>'+m.code+' '+esc(m.name)+'</span><a class="nxkpi-link" href="#" data-open="'+k+'">เปิดใบ KPI</a>';
+  const pg=$("page"),pr=pg.getBoundingClientRect(),br=b.getBoundingClientRect();pg.append(p);
+  p.style.left=Math.max(0,Math.min(pr.width-230,br.left-pr.left+br.width/2-115))+"px";p.style.top=(br.bottom-pr.top+6)+"px";return}
+ if("sf" in d){shF=shF===d.sf?"":d.sf;noteOpen=null;return render('[data-sf="'+d.sf+'"]')}
+ if(d.note)return openNote(d.note);
+ if("nclose" in d){noteOpen=null;return render()}
+ if(d.nsave){const r=rowOf(d.nsave),n={};document.querySelectorAll("#note [data-n]").forEach(el=>n[el.dataset.n]=el.value.trim());r.note=Object.values(n).some(Boolean)?n:null;noteOpen=null;toast("บันทึกคำอธิบายแล้ว");return render()}
+ if("ai" in d){const g=(k,v)=>{const el=document.querySelector('#note [data-n="'+k+'"]');if(el)el.value=v};g("reason","(ร่างโดย AI — ตัวอย่าง) ผลของงวดนี้ต่ำกว่าเป้า");g("root","(ร่างโดย AI — ตัวอย่าง) ต้องเติมสาเหตุจริงเอง");g("fix","(ร่างโดย AI — ตัวอย่าง) แนวทางแก้ไขเบื้องต้น");return toast("ร่างแล้ว อ่านและแก้ก่อนบันทึก")}
+ if(d.lock)return doLock(d.lock);
+ if(d.unlock){const r=rowOf(d.unlock);dlgYes=()=>{const t=$("dlg").querySelector("textarea"),v=t.value.trim();if(!v){$("dlg").querySelector(".nxkpi-err").hidden=false;t.setAttribute("aria-invalid","true");t.focus();return false}r.locked=false;r.unlocked="ปลดล็อกโดย รัชชานนท์ · เหตุผล: "+v;toast("ปลดล็อกแล้ว");render()};
+  return dlg('<h3>ปลดล็อกงวด '+TF[r.m]+' 2569</h3><p>เป็นการเปิดแก้บันทึกที่ส่ง QMR ไปแล้ว เหตุผลจะถูกบันทึกลงประวัติการใช้งาน</p><label class="nxkpi-fld">เหตุผลที่ปลดล็อก<textarea rows="3"></textarea><span class="nxkpi-err" role="alert" hidden>ต้องกรอกเหตุผลที่ปลดล็อก</span></label><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn pri" data-dlg="yes">ปลดล็อก</button></div>')}
+ if(d.rec){const m=Number(d.rec),l=RC.filter(r=>r[0]===m);dlgYes=null;
+  return dlg('<h3>รายการที่ประกอบเป็นตัวเลขงวด '+TF[m]+'</h3><p>ทุกใบที่ถูกนับ ไม่นับ หรือตัดออก พร้อมเหตุผล</p><div style="overflow-x:auto"><table class="nxkpi-rt" style="min-width:640px"><thead><tr><th>รายการ</th><th>ผล</th><th>เรื่องที่แจ้ง</th><th>กำหนดเสร็จ</th><th>ปิดงานเมื่อ</th></tr></thead><tbody>'+(l.length?l:RC.slice(0,1)).slice(0,6).map(r=>'<tr style="display:table-row"><td class="no" style="display:table-cell"><a href="#">'+r[1]+'</a></td><td style="display:table-cell">'+st(OC[r[2]][1],r[3])+'</td><td style="display:table-cell">'+esc(r[6])+'</td><td class="t" style="display:table-cell">'+r[9]+'</td><td class="t" style="display:table-cell">'+r[10]+'</td></tr>').join("")+'</tbody></table></div><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ปิด</button><button type="button" class="nxr-btn" data-dlg="yes">ดูรายการทั้งปี (พิมพ์ได้)</button></div>',true),dlgYes=()=>{go("rc")}}
+ if("next" in d){const nx=nextStep(SH[sk]);if(nx.d==="lock")return doLock(nx.m);if(nx.d==="note"){if(noteOpen!==nx.m)openNote(nx.m);return}
+  const el=document.querySelector('[data-in="'+nx.m+':0"]');el?.scrollIntoView({block:"center"});return el?.focus({preventScroll:true})}
+ if("rf" in d){rcF=d.rf;rcP={8:0,9:0};return render('[data-rf="'+d.rf+'"]')}
+ if(d.rp){const [m,s]=d.rp.split(",");rcP[m]=Math.max(0,rcP[m]+Number(s));return render()}
+});
+$("page").addEventListener("change",e=>{const t=e.target,id=t.dataset.in;if(!id)return;const [m,i]=id.split(":"),k=SH[sk],r=rowOf(m),raw=t.value.trim(),v=raw===""?null:Number(raw);
+ if(v!==null&&!Number.isFinite(v)){cellState[id]="err";return render('[data-in="'+id+'"]')}
+ r.in[i]=v;cellState[id]="ok";r.v=k.kind==="ratio"?(r.in[0]!=null&&r.in[1]?r.in[0]/r.in[1]*100:null):r.in[0];render()});
+document.addEventListener("click",e=>{if(!e.target.closest(".nxkpi-pop,.nxkpi-c"))document.querySelector(".nxkpi-pop")?.remove();document.querySelectorAll(".nxkpi-menu[open]").forEach(m=>{if(!m.contains(e.target))m.open=false})});
+const mode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on);charts()};
+addEventListener("resize",charts);
+mode(!matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
