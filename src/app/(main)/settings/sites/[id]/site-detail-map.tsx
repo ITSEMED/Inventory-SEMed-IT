@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 const MapInner = dynamic(() => import("./site-detail-map-inner"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[320px] items-center justify-center rounded-xl border border-border bg-card/40 text-sm text-muted-foreground">
+    <div className="nxloc-map msg">
       กำลังโหลดแผนที่…
     </div>
   ),

@@ -508,7 +508,6 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
 const PALETTE_PENDING = new Set<string>([
   "src/app/(main)/assets/labels/label-generator.tsx",
   // hover overlay บนรูปจริงของห้อง — สีต้องคงที่ไม่ขึ้นกับธีม เหมือนเหตุผลของ document-preview.tsx
-  "src/app/(main)/settings/sites/[id]/site-photo-gallery.tsx",
   // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ
   // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-nx.css เป็นตัวแปร CSS ของธีม nx ไม่ใช่ utility)
   "src/components/assets/asset-card-grid.tsx",

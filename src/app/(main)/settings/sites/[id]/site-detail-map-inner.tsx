@@ -8,9 +8,9 @@ export default function SiteDetailMapInner({ name, latitude, longitude }: { name
   const { isLoaded, loadError } = useJsApiLoader({ id: "gmap", googleMapsApiKey: key });
 
   const notice = (msg: string) => (
-    <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card/40 text-center text-sm text-muted-foreground">
-      <MapPin className="h-8 w-8 text-muted-foreground/40" />
-      <p className="max-w-md px-6">{msg}</p>
+    <div className="nxloc-map msg">
+      <MapPin aria-hidden="true" />
+      <p style={{ margin: 0, maxWidth: 440 }}>{msg}</p>
     </div>
   );
 
@@ -22,7 +22,7 @@ export default function SiteDetailMapInner({ name, latitude, longitude }: { name
   const center = { lat: latitude, lng: longitude };
 
   return (
-    <div className="h-[320px] overflow-hidden rounded-xl border border-border">
+    <div className="nxloc-map">
       <GoogleMap
         mapContainerStyle={{ width: "100%", height: "100%" }}
         center={center}

@@ -12,7 +12,12 @@ import "./nx-settings-data.css";
  */
 
 /** โครงหน้า: หัวเรื่อง + ปุ่มของหน้า + ปุ่มกลับ — ต้องอยู่ใต้ .nasx ของ page.tsx */
-export function DataPage({ title, sub, actions, children, className }: { title: string; sub: string; actions?: ReactNode; children: ReactNode; /** คลาสเพิ่มของกลุ่มหน้า เช่น nxac */ className?: string }) {
+export function DataPage({ title, sub, actions, children, className, back }: {
+  title: string; sub: string; actions?: ReactNode; children: ReactNode;
+  /** คลาสเพิ่มของกลุ่มหน้า เช่น nxac */ className?: string;
+  /** ปลายทางของปุ่มกลับ สำหรับหน้าย่อยที่ไม่ได้กลับไปหน้าตั้งค่าตรง ๆ (เช่น หน้าของสาขา → รายการสาขา) */
+  back?: { href: string; label: string };
+}) {
   return (
     <div className={`nxr nxrp nxdm${className ? ` ${className}` : ""}`}>
       <div className="nxr-wrap">
@@ -23,7 +28,7 @@ export function DataPage({ title, sub, actions, children, className }: { title: 
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {actions}
-            <Link className="nxr-btn" href="/settings?tab=system"><ChevronLeft aria-hidden="true" />ตั้งค่า</Link>
+            <Link className="nxr-btn" href={back?.href ?? "/settings?tab=system"}><ChevronLeft aria-hidden="true" />{back?.label ?? "ตั้งค่า"}</Link>
           </div>
         </div>
         {children}

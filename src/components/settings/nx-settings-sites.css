@@ -1,0 +1,60 @@
+/* สาขา อาคาร และห้อง (/settings/sites · /settings/sites/[id]) — ธีม nx · ตัวย่อ nxloc-
+ * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) — ใช้ชิ้นส่วนของ nx-settings-data.css (nxdm-) เป็นฐาน
+ * โครงหน้าคือ <DataPage className="nxloc"> */
+.nasx .nxloc .nxr-btn.ico { width: 44px; padding: 0; }
+.nasx .nxloc select.nxdm-in { cursor: pointer; }
+.nasx .nxloc textarea.nxdm-in { padding-block: 10px; min-height: 68px; resize: vertical; line-height: 1.5; }
+/* รายการสาขา/อาคาร: หัวแถวกดกางตัวแก้ไข + ปุ่มเปิดหน้าของสาขา */
+.nxloc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.nxloc-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: flex-end; font-size: 13px; color: var(--nx-muted); }
+.nxloc-edit { display: grid; gap: 14px; padding: 4px 0 20px 32px; }
+.nxloc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.nxloc-grid.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nxloc-grid.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxloc-grid .full { grid-column: 1 / -1; }
+.nxloc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxloc-acts .sp { margin-left: auto; }
+.nxloc-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--nx-ok); }
+.nxloc-saved svg { width: 15px; height: 15px; }
+/* หน้าของสาขา */
+.nxloc-pad { padding: 20px; display: grid; gap: 16px; align-content: start; }
+.nxloc-col { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.nxloc-map { height: 320px; border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxloc-map.msg { display: grid; place-items: center; align-content: center; gap: 8px; padding: 0 24px; text-align: center; font-size: 14px; line-height: 1.6; color: var(--nx-muted); }
+.nxloc-map.msg svg { width: 30px; height: 30px; opacity: .5; }
+.nxloc-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.nxloc-photo { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.04); display: grid; place-items: center; font-size: 13px; color: var(--nx-muted); }
+.nxloc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nasx .nxloc-photo button, .nxloc-photo button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(0 0 0 / 0.62); color: #fff; cursor: pointer; }
+.nxloc-photo button:hover { background: var(--nx-crit); }
+.nxloc-photo button svg { width: 16px; height: 16px; }
+.nxloc-big { font-size: 40px; font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxloc-big span { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; margin-left: 8px; }
+.nxloc-stat { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+/* ห้อง */
+.nxloc-floor { display: grid; }
+.nxloc-floor h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxloc-room { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 44px; gap: 8px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--nx-line); }
+.nxloc-room.g { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto auto 44px; }
+.nxloc-ckl { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; white-space: nowrap; }
+.nxloc-ckl input { width: 20px; height: 20px; accent-color: var(--nx-info); cursor: pointer; }
+.nxloc-cnt { font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
+.nxloc-add { display: grid; gap: 12px; padding: 16px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+
+@container nxr (max-width: 900px) {
+  .nxloc-grid, .nxloc-grid.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxloc-room.g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nxloc-room.g > :first-child { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 560px) {
+  .nxloc-head { grid-template-columns: minmax(0, 1fr); padding-bottom: 10px; }
+  .nxloc-meta { justify-content: flex-start; }
+  .nxloc-edit { padding-left: 0; }
+  .nxloc-grid, .nxloc-grid.c2, .nxloc-grid.c3 { grid-template-columns: minmax(0, 1fr); }
+  .nxloc-pad { padding: 16px; }
+  .nxloc-room, .nxloc-room.g { grid-template-columns: minmax(0, 1fr) 44px; }
+  .nxloc-room > :first-child, .nxloc-room.g > :first-child { grid-column: 1 / -1; }
+  .nxloc-room.g > select { grid-column: 1 / -1; }
+  .nxloc-cnt { text-align: left; }
+  .nxloc-acts .sp { margin-left: 0; }
+}

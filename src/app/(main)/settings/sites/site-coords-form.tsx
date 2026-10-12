@@ -3,8 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, MapPin, Pencil, Plus, Trash2, ImageIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { Check, ChevronRight, DoorOpen, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -15,6 +15,8 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { Select } from "@/components/ui/select";
 import { updateSiteCoords, renameSite, createSite, deleteSite, setSiteKind } from "@/lib/actions/sites";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import "@/components/settings/nx-settings-sites.css";
 import { BranchLocationManager } from "./branch-location-manager";
 import type { SiteKind } from "@prisma/client";
 
@@ -25,181 +27,152 @@ interface SiteRow {
   kind: SiteKind;
   latitude: number | null;
   longitude: number | null;
+  assetCount: number;
+  floorCount: number;
+  locationCount: number;
 }
 
 const KIND_LABEL: Record<SiteKind, string> = { branch: "สาขา", building: "อาคาร" };
+type Filter = "all" | SiteKind | "nocoords";
 
-function SiteCard({ site }: { site: SiteRow }) {
+const hasCoords = (s: SiteRow) => s.latitude != null && s.longitude != null;
+const coordText = (n: number | null) => n?.toString() ?? "";
+
+/** ตรวจพิกัดฝั่งหน้าจอก่อนส่ง — server ตรวจซ้ำอีกชั้น (updateSiteCoords) */
+export function validateCoords(lat: string, lng: string): { lat?: string; lng?: string } {
+  const a = lat.trim(), b = lng.trim();
+  if (a === "" && b === "") return {};
+  const out: { lat?: string; lng?: string } = {};
+  if (a === "") out.lat = "กรอกละติจูดด้วย หรือเว้นว่างทั้งสองช่องเพื่อล้างพิกัด";
+  else if (!Number.isFinite(Number(a)) || Math.abs(Number(a)) > 90) out.lat = "ละติจูดต้องอยู่ระหว่าง -90 ถึง 90";
+  if (b === "") out.lng = "กรอกลองจิจูดด้วย หรือเว้นว่างทั้งสองช่องเพื่อล้างพิกัด";
+  else if (!Number.isFinite(Number(b)) || Math.abs(Number(b)) > 180) out.lng = "ลองจิจูดต้องอยู่ระหว่าง -180 ถึง 180";
+  return out;
+}
+
+/** ตัวแก้ไขของสาขา/อาคารหนึ่งแห่ง — ปุ่มบันทึกเดียวเก็บทุกช่องที่เปลี่ยน (ชื่อ ประเภท พิกัด) */
+function SiteEditor({ site }: { site: SiteRow }) {
   const router = useRouter();
-  const [lat, setLat] = useState(site.latitude?.toString() ?? "");
-  const [lng, setLng] = useState(site.longitude?.toString() ?? "");
-  const [isPending, startTransition] = useTransition();
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // แก้ชื่อสาขา
-  const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(site.name);
-  const [nameSaving, startNameSave] = useTransition();
+  const [kind, setKind] = useState<SiteKind>(site.kind);
+  const [lat, setLat] = useState(coordText(site.latitude));
+  const [lng, setLng] = useState(coordText(site.longitude));
+  const [errors, setErrors] = useState<{ name?: string; lat?: string; lng?: string; form?: string }>({});
+  const [saving, startSave] = useTransition();
+  const [saved, setSaved] = useState(false);
+  const [deleting, startDelete] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  // ลบสาขา
-  const [confirmDel, setConfirmDel] = useState(false);
-  const [delPending, startDel] = useTransition();
-  const [delError, setDelError] = useState<string | null>(null);
+  const nameChanged = name.trim() !== site.name;
+  const kindChanged = kind !== site.kind;
+  const coordsChanged = lat.trim() !== coordText(site.latitude) || lng.trim() !== coordText(site.longitude);
+  const dirty = nameChanged || kindChanged || coordsChanged;
 
-  // เปลี่ยนประเภท (สาขา/อาคาร) — เผื่อสร้างผิดตอนแรก
-  const [kindPending, startKindSave] = useTransition();
-  const [kindError, setKindError] = useState<string | null>(null);
-  const changeKind = (kind: SiteKind) => {
-    setKindError(null);
-    startKindSave(async () => {
-      const result = await setSiteKind(site.id, kind);
-      if (result.success) router.refresh();
-      else setKindError(result.error ?? "เปลี่ยนไม่สำเร็จ");
-    });
-  };
-
-  const handleSave = () => {
-    setError(null);
+  function save(e: React.FormEvent) {
+    e.preventDefault();
     setSaved(false);
-
-    // เว้นว่างทั้งสองช่อง = ล้างพิกัด (server ตรวจกรณีกรอกช่องเดียว)
-    const latNum = lat.trim() === "" ? null : parseFloat(lat);
-    const lngNum = lng.trim() === "" ? null : parseFloat(lng);
-
-    startTransition(async () => {
-      const result = await updateSiteCoords(site.id, latNum, lngNum);
-      if (result.success) {
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2500);
-      } else {
-        setError(result.error ?? "บันทึกไม่สำเร็จ");
+    const errs: typeof errors = { ...validateCoords(lat, lng) };
+    if (!name.trim()) errs.name = "กรุณาระบุชื่อ";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0 || !dirty) return;
+    startSave(async () => {
+      // ทีละอย่าง หยุดที่ข้อแรกที่ไม่ผ่าน — ช่องที่บันทึกไปแล้วไม่ย้อน ผู้ใช้เห็นข้อความของข้อที่ติดแล้วกดบันทึกซ้ำได้
+      if (nameChanged) {
+        const r = await renameSite(site.id, name);
+        if (!r.success) { setErrors({ name: r.error ?? "แก้ชื่อไม่สำเร็จ" }); router.refresh(); return; }
       }
+      if (kindChanged) {
+        const r = await setSiteKind(site.id, kind);
+        if (!r.success) { setErrors({ form: r.error ?? "เปลี่ยนประเภทไม่สำเร็จ" }); router.refresh(); return; }
+      }
+      if (coordsChanged) {
+        const r = await updateSiteCoords(site.id, lat.trim() === "" ? null : parseFloat(lat), lng.trim() === "" ? null : parseFloat(lng));
+        if (!r.success) { setErrors({ form: r.error ?? "บันทึกพิกัดไม่สำเร็จ" }); router.refresh(); return; }
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+      router.refresh();
     });
-  };
+  }
 
-  const saveName = () => {
-    if (!name.trim() || name.trim() === site.name) { setEditingName(false); setName(site.name); return; }
-    startNameSave(async () => {
-      const result = await renameSite(site.id, name);
-      if (result.success) { setEditingName(false); router.refresh(); }
-      else setError(result.error ?? "แก้ชื่อไม่สำเร็จ");
+  async function remove() {
+    const ok = await confirm({
+      title: `ลบ${KIND_LABEL[site.kind]} "${site.name}"?`,
+      description: "ลบแล้วกู้คืนไม่ได้ · ลบไม่ได้ถ้ายังมีอุปกรณ์หรือข้อมูลอื่นอ้างถึงอยู่",
+      confirmLabel: "ลบ",
+      tone: "destructive",
     });
-  };
-
-  const handleDelete = () => {
-    setDelError(null);
-    startDel(async () => {
-      const result = await deleteSite(site.id);
-      if (result.success) router.refresh();
-      else { setDelError(result.error ?? "ลบไม่สำเร็จ"); setConfirmDel(false); }
+    if (!ok) return;
+    startDelete(async () => {
+      const r = await deleteSite(site.id);
+      if (r.success) { toast.success(`ลบ "${site.name}" แล้ว`); router.refresh(); }
+      else setErrors({ form: r.error ?? "ลบไม่สำเร็จ" });
     });
-  };
+  }
 
+  const fid = `site-${site.id}`;
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-4 sm:mb-3 sm:gap-2">
-        <MapPin className="h-4 w-4 shrink-0 text-primary" />
-        {editingName ? (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 text-sm" autoFocus
-              onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") { setEditingName(false); setName(site.name); } }} />
-            <Button size="sm" className="h-7 px-2" loading={nameSaving} onClick={saveName}>บันทึก</Button>
-          </div>
-        ) : (
-          <>
-            <Link href={`/settings/sites/${site.id}`} className="tap-target min-w-0 font-manrope font-semibold text-foreground hover:text-primary hover:underline">
-              <span className="block truncate">{site.name}</span>
-            </Link>
-            <span className="shrink-0 text-xs text-muted-foreground">รหัส {site.code}</span>
-            <Link href={`/settings/sites/${site.id}`} title="แผนที่ & รูปสถานที่"
-              className="tap-target ml-auto flex shrink-0 items-center gap-1 text-2xs font-medium text-primary hover:underline">
-              <ImageIcon className="h-3.5 w-3.5" /> แผนที่/รูป
-            </Link>
-            <button type="button" onClick={() => setEditingName(true)} title="แก้ไขชื่อ"
-              className="tap-target shrink-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          </>
-        )}
-      </div>
-
-      <div className="mb-3 flex items-center gap-3">
-        <label className="text-xs text-muted-foreground">ประเภท</label>
-        <Select value={site.kind} onChange={(e) => changeKind(e.target.value as SiteKind)} disabled={kindPending} className="tap-target h-7 w-auto text-xs">
-          {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-        </Select>
-        {site.kind === "branch" && <BranchLocationManager branchId={site.id} branchName={site.name} />}
-      </div>
-      {kindError && <p className="mb-2 text-xs text-destructive">{kindError}</p>}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          ละติจูด (Latitude)
-          <input
-            type="number"
-            step="0.000001"
-            value={lat}
-            onChange={(e) => setLat(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-            placeholder="13.756300"
-          />
+    <form className="nxloc-edit" onSubmit={save} noValidate>
+      <div className="nxloc-grid">
+        <label className="nxdm-fld" htmlFor={`${fid}-name`}>ชื่อ
+          <input id={`${fid}-name`} className="nxdm-in" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} aria-describedby={errors.name ? `${fid}-name-e` : undefined} />
+          {errors.name && <span className="nxdm-err" id={`${fid}-name-e`}>{errors.name}</span>}
         </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          ลองจิจูด (Longitude)
-          <input
-            type="number"
-            step="0.000001"
-            value={lng}
-            onChange={(e) => setLng(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-            placeholder="100.501800"
-          />
+        <label className="nxdm-fld" htmlFor={`${fid}-kind`}>ประเภท
+          <select id={`${fid}-kind`} className="nxdm-in" value={kind} onChange={(e) => setKind(e.target.value as SiteKind)}>
+            {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </select>
+        </label>
+        <label className="nxdm-fld" htmlFor={`${fid}-lat`}>ละติจูด
+          <input id={`${fid}-lat`} className="nxdm-in" type="number" step="0.000001" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="13.756300" aria-invalid={!!errors.lat} aria-describedby={errors.lat ? `${fid}-lat-e` : undefined} />
+          {errors.lat && <span className="nxdm-err" id={`${fid}-lat-e`}>{errors.lat}</span>}
+        </label>
+        <label className="nxdm-fld" htmlFor={`${fid}-lng`}>ลองจิจูด
+          <input id={`${fid}-lng`} className="nxdm-in" type="number" step="0.000001" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="100.501800" aria-invalid={!!errors.lng} aria-describedby={errors.lng ? `${fid}-lng-e` : undefined} />
+          {errors.lng && <span className="nxdm-err" id={`${fid}-lng-e`}>{errors.lng}</span>}
         </label>
       </div>
-
-      <p className="mt-2 text-xs text-muted-foreground">
-        หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง (เช่น 13.756300, 100.501800) · เว้นว่างทั้งสองช่องแล้วบันทึก = ล้างพิกัด
+      <p className="nxdm-note">
+        หาพิกัดจาก Google Maps: คลิกขวาที่ตำแหน่ง แล้วเลือกตัวเลขพิกัดที่แสดง · เว้นว่างทั้งสองช่องแล้วบันทึก = ล้างพิกัด
+        {kind === "building" && " · อาคารใช้เฉพาะผังชั้น IPAM และแร็ค ไม่เป็นตัวเลือกสาขาของอุปกรณ์"}
       </p>
-
-      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-
-      <div className="mt-3 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isPending}
-          className={cn(
-            "tap-target rounded-lg border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            isPending && "opacity-60"
-          )}
-        >
-          {isPending ? "กำลังบันทึก…" : "บันทึกพิกัด"}
+      {errors.form && <p className="nxdm-err" role="alert">{errors.form}</p>}
+      <div className="nxloc-acts">
+        <button type="submit" className="nxr-btn" disabled={saving || deleting}>
+          {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}{saving ? "กำลังบันทึก…" : "บันทึก"}
         </button>
-
-        {saved && (
-          <span className="flex items-center gap-1 text-xs font-medium text-primary">
-            <Check className="h-3.5 w-3.5" /> บันทึกแล้ว
-          </span>
-        )}
-
-        <button type="button" onClick={() => setConfirmDel(true)}
-          className="tap-target ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
-          <Trash2 className="h-3.5 w-3.5" /> ลบสาขา
+        {saved && <span className="nxloc-saved" role="status"><Check aria-hidden="true" />บันทึกแล้ว</span>}
+        {!saved && !dirty && <span className="nxdm-note">ยังไม่มีการแก้ไข</span>}
+        {site.kind === "branch" && <BranchLocationManager branchId={site.id} branchName={site.name} triggerClassName="nxr-btn" />}
+        <button type="button" className="nxr-btn dng sp" disabled={saving || deleting} onClick={remove}>
+          {deleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}ลบ
         </button>
       </div>
+      {confirmDialog}
+    </form>
+  );
+}
 
-      {delError && <p className="mt-2 text-xs text-destructive">{delError}</p>}
-
-      {confirmDel && (
-        <div className="mt-3 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
-          <p className="text-destructive">ลบสาขา &quot;{site.name}&quot;? กู้คืนไม่ได้</p>
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setConfirmDel(false)} disabled={delPending}>ยกเลิก</Button>
-            <Button size="sm" variant="destructive" loading={delPending} onClick={handleDelete}>ยืนยันลบ</Button>
-          </div>
-        </div>
-      )}
+function SiteGroup({ site, open, onToggle }: { site: SiteRow; open: boolean; onToggle: () => void }) {
+  const parts = [
+    site.floorCount > 0 ? `${site.floorCount} ชั้น` : null,
+    site.kind === "branch" ? `${site.assetCount.toLocaleString()} อุปกรณ์` : null,
+    site.kind === "branch" && site.locationCount > 0 ? `${site.locationCount} สถานที่` : null,
+  ].filter(Boolean);
+  return (
+    <div className="nxdm-grp">
+      <div className="nxloc-head">
+        <button type="button" className="nxdm-grph" aria-expanded={open} aria-controls={`site-body-${site.id}`} onClick={onToggle}>
+          <ChevronRight aria-hidden="true" />
+          <b>{site.name}<small>รหัส {site.code}</small></b>
+          <span className="nxloc-meta">
+            {parts.map((p) => <span key={p}>{p}</span>)}
+            <Tag tone={hasCoords(site) ? "ok" : "warn"}>{hasCoords(site) ? "มีพิกัด" : "ยังไม่มีพิกัด"}</Tag>
+          </span>
+        </button>
+        <Link className="nxr-btn" href={`/settings/sites/${site.id}`}><DoorOpen aria-hidden="true" />ห้อง แผนที่ รูป</Link>
+      </div>
+      {open && <div id={`site-body-${site.id}`}><SiteEditor site={site} /></div>}
     </div>
   );
 }
@@ -220,7 +193,7 @@ function AddSiteDialog() {
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
-    if (!code.trim()) next.code = "กรุณาระบุรหัสสาขา";
+    if (!code.trim()) next.code = "กรุณาระบุรหัส";
     if (!name.trim()) next.name = "กรุณาระบุชื่อสาขา/อาคาร";
     return next;
   }
@@ -240,7 +213,7 @@ function AddSiteDialog() {
         setErrors({});
         router.refresh();
       } else {
-        setError(result.error ?? "เพิ่มสาขาไม่สำเร็จ");
+        setError(result.error ?? "เพิ่มไม่สำเร็จ");
       }
     });
   };
@@ -249,7 +222,7 @@ function AddSiteDialog() {
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm"><Plus className="h-3.5 w-3.5" /> เพิ่มสาขาใหม่</Button>
+        <button type="button" className="nxr-btn pri"><Plus aria-hidden="true" />เพิ่มสาขา/อาคาร</button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -258,22 +231,22 @@ function AddSiteDialog() {
         <form onSubmit={submit} className="contents">
         <div className="grid gap-4">
         <FormErrorSummary ref={summaryRef} errors={errors} />
-        <Field label="รหัสสาขา (เช่น 111, 115, 123)" required error={errors.code} id="f-code">
+        <Field label="รหัส (เช่น 111, RJN)" required error={errors.code} id="f-code">
           <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="111" />
         </Field>
         <Field label="ชื่อสาขา/อาคาร" required error={errors.name} id="f-name">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="อาคาร 111" />
         </Field>
-        <Field label="ประเภท">
+        <Field label="ประเภท" hint="สาขา = เลือกเป็นที่ตั้งของอุปกรณ์ได้ · อาคาร = ใช้เฉพาะผังชั้น IPAM และแร็ค">
           <Select value={kind} onChange={(e) => setKind(e.target.value as SiteKind)}>
             {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
           </Select>
         </Field>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={pending}>เพิ่มสาขา</Button>
+          <Button type="submit" variant="primary" loading={pending}>เพิ่ม</Button>
         </DialogFooter>
         </form>
       </DialogContent>
@@ -283,27 +256,51 @@ function AddSiteDialog() {
   );
 }
 
-export function SiteCoordsForm({ sites }: { sites: SiteRow[] }) {
+export function SitesView({ sites }: { sites: SiteRow[] }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [openId, setOpenId] = useState<number | null>(null);
+
   const branches = sites.filter((s) => s.kind === "branch");
   const buildings = sites.filter((s) => s.kind === "building");
+  const noCoords = sites.filter((s) => !hasCoords(s));
+  const match = (s: SiteRow) => filter === "all" || (filter === "nocoords" ? !hasCoords(s) : s.kind === filter);
+
+  const chips: { key: Filter; label: string; count: number }[] = [
+    { key: "all", label: "ทั้งหมด", count: sites.length },
+    { key: "branch", label: "สาขา", count: branches.length },
+    { key: "building", label: "อาคาร", count: buildings.length },
+    { key: "nocoords", label: "ยังไม่มีพิกัด", count: noCoords.length },
+  ];
+  const groups: { key: SiteKind; title: string; rows: SiteRow[] }[] = [
+    { key: "branch", title: "สาขา · เลือกเป็นที่ตั้งของอุปกรณ์ได้", rows: branches.filter(match) },
+    { key: "building", title: "อาคาร · ใช้เฉพาะผังชั้น IPAM และแร็ค", rows: buildings.filter(match) },
+  ];
+  const shown = groups.reduce((n, g) => n + g.rows.length, 0);
+
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
-        <AddSiteDialog />
+    <DataPage className="nxloc" title="สาขา อาคาร และห้อง" sub="กดแถวเพื่อแก้ชื่อ ประเภท และพิกัด · เปิดหน้าของแต่ละแห่งเพื่อจัดการห้อง แผนที่ และรูป" actions={<AddSiteDialog />}>
+      <div className="nxdm-sum" role="group" aria-label="กรองรายการ">
+        {chips.map((c) => (
+          <button key={c.key} type="button" className="nxdm-chip" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}>
+            <b>{c.count}</b>{c.label}
+          </button>
+        ))}
       </div>
-      <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">สาขา ({branches.length})</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {branches.map((site) => <SiteCard key={site.id} site={site} />)}
-        </div>
-      </div>
-      {/* อาคาร — ใช้เฉพาะผังชั้น 3 มิติ/IPAM/แร็ค ไม่ใช่ตัวเลือก "สาขา" ให้อุปกรณ์เลือก (ดู SiteKind) */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">อาคาร ({buildings.length})</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {buildings.map((site) => <SiteCard key={site.id} site={site} />)}
-        </div>
-      </div>
-    </div>
+      {shown === 0 && (
+        <section className="nx-card nx-still nxdm-card">
+          <div className="nxdm-empty"><b>ไม่มีรายการในตัวกรองนี้</b>{filter === "nocoords" ? "ทุกแห่งตั้งพิกัดแล้ว" : "กด “เพิ่มสาขา/อาคาร” เพื่อเริ่ม"}</div>
+        </section>
+      )}
+      {groups.filter((g) => g.rows.length > 0).map((g) => (
+        <section key={g.key} className="nxdm-sec">
+          <h2>{g.title}<span>{g.rows.length} แห่ง</span></h2>
+          <div className="nx-card nx-still nxdm-card">
+            {g.rows.map((s) => (
+              <SiteGroup key={s.id} site={s} open={openId === s.id} onToggle={() => setOpenId(openId === s.id ? null : s.id)} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </DataPage>
   );
 }

@@ -1,31 +1,39 @@
 export const dynamic = "force-dynamic";
 
-import { TopBar } from "@/components/layout/topbar";
-import { BackButton } from "@/components/assets/back-button";
+import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "@/lib/actions/_session";
-import { SiteCoordsForm } from "./site-coords-form";
+import { SitesView } from "./site-coords-form";
 
 export default async function SettingsSitesPage() {
   await requireCap("network:view");
-  const sites = await prisma.site.findMany({ orderBy: { code: "asc" } });
+  const sites = await prisma.site.findMany({
+    orderBy: { code: "asc" },
+    include: { _count: { select: { assets: true, floorPlans: true, branchLocations: true } } },
+  });
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="จัดการสาขา/อาคาร" subtitle="แก้ไขประเภท ชื่อ และพิกัดที่ตั้งสำหรับแผนที่" />
-      <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
-      <div className="flex-1 p-6">
-        <SiteCoordsForm
-          sites={sites.map((s) => ({
-            id: s.id,
-            code: s.code,
-            name: s.name,
-            kind: s.kind,
-            latitude: s.latitude,
-            longitude: s.longitude,
-          }))}
-        />
+    <PageShell title="สาขา อาคาร และห้อง" subtitle="ชื่อ ประเภท พิกัดบนแผนที่ และห้องในแต่ละอาคาร">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <SitesView
+            sites={sites.map((s) => ({
+              id: s.id,
+              code: s.code,
+              name: s.name,
+              kind: s.kind,
+              latitude: s.latitude,
+              longitude: s.longitude,
+              assetCount: s._count.assets,
+              floorCount: s._count.floorPlans,
+              locationCount: s._count.branchLocations,
+            }))}
+          />
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

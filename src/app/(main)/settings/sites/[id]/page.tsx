@@ -2,14 +2,16 @@ export const dynamic = "force-dynamic";
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { TopBar } from "@/components/layout/topbar";
-import { BackButton } from "@/components/assets/back-button";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Map as MapIcon } from "lucide-react";
+import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import "@/components/settings/nx-settings-sites.css";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
-import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import type { AssetStatus } from "@prisma/client";
 import { SiteDetailMap } from "./site-detail-map";
 import { SiteDetailForm } from "./site-detail-form";
@@ -19,6 +21,8 @@ import { RoomManager } from "./room-manager";
 import { listSiteFloorsWithRooms } from "@/lib/actions/site-rooms";
 
 const KIND_LABEL: Record<string, string> = { branch: "สาขา", building: "อาคาร" };
+/** สีของป้ายสถานะ — สีอย่างเดียวไม่พอ ป้ายมีชื่อสถานะกำกับเสมอ */
+const STATUS_TONE: Partial<Record<AssetStatus, "ok" | "warn" | "bad" | "info">> = { active: "ok", spare: "info", repair: "warn", retired: "bad", lost: "bad" };
 
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireCap("network:view");
@@ -42,6 +46,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     name: f.name,
     rooms: f.rooms.map((r) => ({ id: r.id, label: r.label, kind: r.kind, accent: r.accent, assignable: r.assignable, assetCount: r._count.assets })),
   }));
+  const roomCount = floors.reduce((n, f) => n + f.rooms.length, 0);
   const photos = site.photos.map((path) => ({ path, url: photoUrls[path] ?? null }));
 
   let categorySummary: { code: string; nameTh: string; count: number }[] = [];
@@ -64,78 +69,84 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     categorySummary = Array.from(byCategory.values()).sort((a, b) => b.count - a.count);
   }
 
+  const kindLabel = KIND_LABEL[site.kind] ?? site.kind;
   return (
-    <div className="flex flex-col">
-      <TopBar title={site.name} subtitle={`รหัส ${site.code} — ${KIND_LABEL[site.kind] ?? site.kind}`} />
-      <div className="px-6 pt-4"><BackButton fallback="/settings/sites" label="กลับไปรายการสาขา/อาคาร" /></div>
-      <div className="flex-1 space-y-4 p-6">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">แผนที่ &amp; พิกัด</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <SiteDetailMap name={site.name} latitude={site.latitude} longitude={site.longitude} />
-            <SiteDetailForm
-              siteId={site.id}
-              latitude={site.latitude}
-              longitude={site.longitude}
-              address={site.address}
-              contactName={site.contactName}
-              contactPhone={site.contactPhone}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-sm">รูปสถานที่</CardTitle></CardHeader>
-          <CardContent>
-            <SitePhotoGallery siteId={site.id} siteName={site.name} photos={photos} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-sm">จัดการห้อง</CardTitle></CardHeader>
-          <CardContent>
-            <RoomManager siteId={site.id} floors={floors} />
-          </CardContent>
-        </Card>
-
-        {site.kind === "branch" && (
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-              <CardTitle className="text-sm">อุปกรณ์ในสาขานี้</CardTitle>
-              <div className="flex flex-wrap items-center gap-3">
-                <BranchLocationManager branchId={site.id} branchName={site.name} />
-                <Link href="/sites/map" className="text-xs font-medium text-primary hover:underline">ดูบนแผนที่รวม</Link>
+    <PageShell title={site.name} subtitle={`รหัส ${site.code} — ${kindLabel}`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <DataPage
+            className="nxloc"
+            title={site.name}
+            sub={`${kindLabel} · รหัส ${site.code} · ${floors.length} ชั้น ${roomCount} ห้อง`}
+            back={{ href: "/settings/sites", label: "สาขา อาคาร" }}
+            actions={site.kind === "branch" ? <BranchLocationManager branchId={site.id} branchName={site.name} triggerClassName="nxr-btn" /> : undefined}
+          >
+            <div className="nxdm-two">
+              <div className="nxloc-col">
+                <section className="nxdm-sec">
+                  <h2>แผนที่และพิกัด</h2>
+                  <div className="nx-card nx-still nxloc-pad">
+                    <SiteDetailMap name={site.name} latitude={site.latitude} longitude={site.longitude} />
+                    <SiteDetailForm
+                      siteId={site.id}
+                      latitude={site.latitude}
+                      longitude={site.longitude}
+                      address={site.address}
+                      contactName={site.contactName}
+                      contactPhone={site.contactPhone}
+                    />
+                  </div>
+                </section>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {total === 0 ? (
-                <p className="text-sm text-muted-foreground">ยังไม่มีอุปกรณ์ในสาขานี้</p>
-              ) : (
-                <>
-                  <p className="text-sm">
-                    <span className="text-2xl font-manrope font-bold text-primary">{total}</span>
-                    <span className="ml-1.5 text-muted-foreground">อุปกรณ์ทั้งหมด</span>
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {categorySummary.map((c) => (
-                      <span key={c.code} className="rounded-md bg-muted px-2 py-1 text-2xs text-muted-foreground">
-                        {c.nameTh} <b className="text-foreground">{c.count}</b>
-                      </span>
-                    ))}
+
+              <div className="nxloc-col">
+                <section className="nxdm-sec">
+                  <h2>รูปสถานที่<span>{photos.length} รูป</span></h2>
+                  <div className="nx-card nx-still nxloc-pad">
+                    <SitePhotoGallery siteId={site.id} siteName={site.name} photos={photos} />
                   </div>
-                  <div className="flex flex-wrap gap-3 border-t border-border pt-3">
-                    {Object.entries(statusSummary).map(([status, count]) => (
-                      <Badge key={status} variant={ASSET_STATUS_BADGE_VARIANT[status as AssetStatus] ?? "secondary"}>
-                        {ASSET_STATUS_LABEL[status as AssetStatus] ?? status}: {count}
-                      </Badge>
-                    ))}
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        )}
+                </section>
+
+                {site.kind === "branch" && (
+                  <section className="nxdm-sec">
+                    <h2>อุปกรณ์ในสาขานี้</h2>
+                    <div className="nx-card nx-still nxloc-pad">
+                      {total === 0 ? (
+                        <p className="nxdm-note">ยังไม่มีอุปกรณ์ในสาขานี้</p>
+                      ) : (
+                        <>
+                          <div className="nxloc-big">{total.toLocaleString()}<span>ชิ้น</span></div>
+                          <div className="nxloc-stat">
+                            {Object.entries(statusSummary).map(([status, count]) => (
+                              <Tag key={status} tone={STATUS_TONE[status as AssetStatus]}>
+                                {ASSET_STATUS_LABEL[status as AssetStatus] ?? status} {count.toLocaleString()}
+                              </Tag>
+                            ))}
+                          </div>
+                          <div className="nxdm-assets" style={{ padding: 0 }}>
+                            {categorySummary.map((c) => <span key={c.code}>{c.nameTh}<b>{c.count.toLocaleString()}</b></span>)}
+                          </div>
+                        </>
+                      )}
+                      <div className="nxloc-acts">
+                        <Link className="nxr-btn" href="/sites/map"><MapIcon aria-hidden="true" />ดูบนแผนที่รวม</Link>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </div>
+            </div>
+
+            <section className="nxdm-sec">
+              <h2>ห้อง<span>{floors.length} ชั้น · {roomCount} ห้อง</span></h2>
+              <div className="nx-card nx-still nxloc-pad">
+                <RoomManager siteId={site.id} floors={floors} />
+              </div>
+            </section>
+          </DataPage>
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

@@ -15,6 +15,7 @@ export function SitePhotoGallery({ siteId, siteName, photos }: { siteId: number;
   const [pending, start] = useTransition();
   const [removingPath, setRemovingPath] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const full = photos.length >= MAX_SITE_PHOTOS;
 
   function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -44,44 +45,36 @@ export function SitePhotoGallery({ siteId, siteName, photos }: { siteId: number;
   }
 
   return (
-    <div className="space-y-3">
+    <>
       {photos.length === 0 ? (
-        <p className="text-sm text-muted-foreground">ยังไม่มีรูปสถานที่</p>
+        <p className="nxdm-note">ยังไม่มีรูปสถานที่</p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div className="nxloc-photos">
           {photos.map((p, i) => (
-            <div key={p.path} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted/30">
+            <div key={p.path} className="nxloc-photo">
               {p.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- Supabase signed URL หมดอายุเร็ว ไม่คุ้มค่า optimize ผ่าน next/image
-                <img src={p.url} alt={`รูปสถานที่ ${siteName} (${i + 1}/${photos.length})`} loading="lazy" className="h-full w-full object-cover" />
+                <img src={p.url} alt={`รูปสถานที่ ${siteName} (${i + 1}/${photos.length})`} loading="lazy" />
               ) : (
-                <div className="flex h-full items-center justify-center text-2xs text-muted-foreground">โหลดรูปไม่สำเร็จ</div>
+                <span>โหลดรูปไม่สำเร็จ</span>
               )}
-              <button
-                type="button"
-                onClick={() => handleRemove(p.path)}
-                disabled={pending}
-                aria-label="ลบรูปนี้"
-                className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-black/60 text-white opacity-0 transition-opacity hover:bg-destructive focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                {removingPath === p.path ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              {/* ปุ่มลบแสดงตลอด — ของเดิมโผล่เมื่อชี้เมาส์เท่านั้น จอสัมผัสจึงลบไม่ได้ */}
+              <button type="button" onClick={() => handleRemove(p.path)} disabled={pending} aria-label={`ลบรูปที่ ${i + 1}`} title="ลบรูปนี้">
+                {removingPath === p.path ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
               </button>
             </div>
           ))}
         </div>
       )}
 
-      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={handleUpload} />
-      <button
-        type="button"
-        onClick={() => fileRef.current?.click()}
-        disabled={pending || photos.length >= MAX_SITE_PHOTOS}
-        className="flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending && !removingPath ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-        {photos.length >= MAX_SITE_PHOTOS ? `เพิ่มได้สูงสุด ${MAX_SITE_PHOTOS} รูป` : "เพิ่มรูป"}
-      </button>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={handleUpload} />
+      <div className="nxloc-acts">
+        <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={pending || full}>
+          {pending && !removingPath ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}เพิ่มรูป
+        </button>
+        <span className="nxdm-note">{full ? `ครบ ${MAX_SITE_PHOTOS} รูปแล้ว ลบรูปเดิมก่อนเพิ่ม` : `เพิ่มได้อีก ${MAX_SITE_PHOTOS - photos.length} รูป (สูงสุด ${MAX_SITE_PHOTOS})`}</span>
+      </div>
       {confirmDialog}
-    </div>
+    </>
   );
 }
