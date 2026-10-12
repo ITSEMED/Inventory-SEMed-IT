@@ -283,7 +283,8 @@ function UsageTimeline({ input, requiredTb, fullTarget }: { input: BackupInput; 
   const area = (lo: (u: BackupUsage) => number, hi: (u: BackupUsage) => number) =>
     `M${pts.map((p) => `${x(p.m).toFixed(1)},${y(hi(p.u)).toFixed(1)}`).join("L")}L${[...pts].reverse().map((p) => `${x(p.m).toFixed(1)},${y(lo(p.u)).toFixed(1)}`).join("L")}Z`;
 
-  const tickStep = months <= 12 ? 3 : months <= 36 ? 6 : 12;
+  // จอแคบ: ป้ายแกนนอนห่างเป็นสองเท่า ไม่งั้นป้ายสองตัวท้ายทับกัน
+  const tickStep = (months <= 12 ? 3 : months <= 36 ? 6 : 12) * (W < 420 ? 2 : 1);
   const xTicks: number[] = [];
   for (let m = 0; m <= months; m += tickStep) xTicks.push(m);
   const yStep = niceStep(top / 4);
