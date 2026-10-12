@@ -1,0 +1,260 @@
+<title>ตัววาดผังชั้นแบบใหม่</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* กระดานวาดอยู่กลาง · แถบเครื่องมือด้านบน (โหมด เลิกทำ ดูดเข้าแนว รูปแปลน คัดลอกชั้น) · แผงคุณสมบัติด้านขวา · จอแคบ: แผงลงไปอยู่ใต้กระดาน */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+.nxfe { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; color: var(--nx-text); }
+.nxfe h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.nxfe h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxfe-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxfe-bar .sp { flex: 1 1 12px; }
+.nxfe button, .nxfe select, .nxfe input[type="text"], .nxfe input[type="number"] { min-height: 44px; border-radius: 10px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxfe button { padding: 0 14px; cursor: pointer; }
+.nxfe button:disabled { opacity: .4; cursor: default; }
+.nxfe button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxfe button.sq { min-width: 44px; padding: 0; }
+.nxfe button.crit { color: var(--nx-crit); }
+.nxfe select, .nxfe input[type="text"], .nxfe input[type="number"] { padding: 0 10px; width: 100%; min-width: 0; }
+.nxfe :is(button, select, input):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxfe-seg { display: inline-flex; border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.nxfe-seg button { border: 0; border-radius: 0; }
+.nxfe-lay { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.nxfe-stage { border: 1px solid var(--nx-line); border-radius: 14px; background: var(--nx-surface); padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.nxfe-board { position: relative; width: 100%; aspect-ratio: 26 / 15; border-radius: 6px; background: var(--nx-bg); overflow: hidden; touch-action: none; user-select: none; cursor: crosshair;
+  background-image: linear-gradient(rgb(var(--nx-w) / .07) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--nx-w) / .07) 1px, transparent 1px); background-size: calc(100% / 26) calc(100% / 15); }
+.nxfe-board.sel-mode { cursor: default; }
+.nxfe-bg { position: absolute; inset: 0; background-size: 100% 100%; pointer-events: none; }
+.nxfe-rm { position: absolute; display: grid; place-content: center; border: 1.5px solid rgb(var(--nx-w) / .5); background: color-mix(in srgb, var(--u, var(--nx-surface)) 55%, var(--nx-surface)); font-size: 13px; line-height: 1.25; text-align: center; color: var(--nx-text); cursor: move; padding: 2px; }
+.nxfe-rm.sel { border: 2px solid var(--nx-info); z-index: 3; }
+.nxfe-rm small { display: block; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxfe-rm .h { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 3px; background: var(--nx-info); border: 1.5px solid var(--nx-surface); }
+.nxfe svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.nxfe svg .door { stroke: var(--nx-warn); stroke-width: .28; stroke-linecap: round; pointer-events: stroke; cursor: grab; }
+.nxfe svg .wall { stroke: var(--nx-text); stroke-width: .16; stroke-linecap: square; pointer-events: stroke; cursor: pointer; }
+.nxfe svg .wall.sel { stroke: var(--nx-info); }
+.nxfe svg .out { fill: none; stroke: var(--nx-ok); stroke-width: .14; stroke-dasharray: .5 .3; }
+.nxfe svg .vx { fill: var(--nx-ok); stroke: var(--nx-surface); stroke-width: .08; pointer-events: all; cursor: grab; }
+.nxfe svg .guide { stroke: var(--nx-info); stroke-width: .05; stroke-dasharray: .25 .2; }
+.nxfe svg .draft { fill: color-mix(in srgb, var(--nx-warn) 12%, transparent); stroke: var(--nx-warn); stroke-width: .08; stroke-dasharray: .3 .2; }
+.nxfe-hint { margin: 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+.nxfe-side { display: grid; gap: 14px; min-width: 0; }
+.nxfe-card { border: 1px solid var(--nx-line); border-radius: 14px; background: var(--nx-surface); padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.nxfe-card label { display: grid; gap: 4px; font-size: 13px; color: var(--nx-muted); min-width: 0; }
+.nxfe-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nxfe-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nxfe-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxfe-door { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.nxfe-door input[type="range"] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--nx-warn); }
+.nxfe-keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxfe-keys b { font-family: var(--nx-mono); font-weight: 500; color: var(--nx-text); }
+@media (max-width: 980px) { .nxfe-lay { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="nasx"><div class="nxfe">
+  <div class="nxfe-bar">
+    <h1>ตัววาดผังชั้นแบบใหม่</h1><span class="sp"></span>
+    <label class="nx-sr" for="fl">ชั้น</label><select id="fl" style="width:auto"></select>
+    <button id="copy">คัดลอกผังจากชั้นอื่น</button>
+  </div>
+  <div class="nxfe-bar">
+    <div class="nxfe-seg" role="group" aria-label="เครื่องมือ">
+      <button data-m="room" aria-pressed="true">ห้อง</button><button data-m="wall" aria-pressed="false">ผนังกั้น</button><button data-m="door" aria-pressed="false">ประตู</button><button data-m="outline" aria-pressed="false">ขอบอาคาร</button>
+    </div>
+    <button id="undo" disabled>เลิกทำ</button><button id="redo" disabled>ทำซ้ำ</button>
+    <button id="snap" aria-pressed="true">ดูดเข้าแนว</button>
+    <button id="bg" aria-pressed="false">รูปแปลนพื้นหลัง</button>
+    <span class="sp"></span>
+    <span class="nxfe-hint" id="status"></span>
+  </div>
+  <div class="nxfe-lay">
+    <div class="nxfe-stage">
+      <div class="nxfe-board" id="board"><div class="nxfe-bg" id="bgimg" hidden></div><div id="rooms"></div><svg id="svg" viewBox="0 0 26 15" preserveAspectRatio="none"></svg></div>
+      <p class="nxfe-hint" id="hint"></p>
+    </div>
+    <div class="nxfe-side">
+      <div class="nxfe-card" id="insp"></div>
+      <div class="nxfe-card">
+        <h2>คีย์ลัด</h2>
+        <ul class="nxfe-keys">
+          <li><b>ลูกศร</b> เลื่อนทีละ 0.25 ม. · <b>Shift+คลิก</b> เลือกหลายห้อง</li>
+          <li><b>Ctrl+D</b> ทำสำเนา · <b>Delete</b> ลบ</li>
+          <li><b>Ctrl+Z</b> เลิกทำ · <b>Ctrl+Y</b> ทำซ้ำ · <b>Esc</b> เลิกเลือก</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+(function () {
+  var R = document.documentElement, $ = function (id) { return document.getElementById(id); }, W = 26, H = 15, G = 0.25;
+  var dk = R.getAttribute("data-theme"); R.classList.toggle("dark", dk ? dk === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+  var USE = { auto: ["เดาจากชื่อห้อง", ""], office: ["สำนักงาน", ""], lab: ["ห้องแลป", "#7fd6cf"], meeting: ["ห้องประชุม", "#d9b46a"], server: ["Server / ไฟฟ้า", "#8fa6cf"], wc: ["ห้องน้ำ", "#8cc4f0"], ward: ["ห้องตรวจ / ผู้ป่วย", "#a8d68e"], store: ["เก็บของ", "#c9bfa0"], pantry: ["พักเบรก", "#f0cf8a"] };
+  var KIND = { room: "ห้อง", stair: "บันได", lift: "ลิฟต์", open: "โถง / พื้นที่เปิด", void: "ช่องว่าง", label: "ป้ายข้อความ" };
+  var SIDE = { n: "ผนังบน", s: "ผนังล่าง", w: "ผนังซ้าย", e: "ผนังขวา" };
+  var id = 1, mk = function (x, y, w, h, label, use, doors, kind) { return { id: id++, x: x, y: y, w: w, h: h, label: label, kind: kind || "room", use: use || "auto", doors: doors || [{ side: "s", t: 0.5 }], cut: null }; };
+  var floors = [
+    { name: "ชั้น 1", rooms: [mk(0.5, 0.5, 6, 5, "ห้องแลป", "lab"), mk(6.5, 0.5, 5, 5, "ห้องเก็บความเย็น", "store"), mk(11.5, 0.5, 3, 5, "ห้อง Server", "server"), mk(20, 0.5, 5.5, 5, "ห้องพักเบรก", "pantry"), mk(0.5, 10, 7, 4.5, "ห้องตรวจ", "ward", [{ side: "n", t: 0.5 }]), mk(18.5, 10, 7, 4.5, "ห้องประชุม", "meeting", [{ side: "n", t: 0.3 }, { side: "w", t: 0.5 }]), mk(15, 1.5, 1.75, 2.5, "ลิฟต์", "auto", [{ side: "s", t: 0.5 }], "lift")], walls: [{ x1: 9, y1: 7, x2: 9, y2: 9.5 }], outline: [[0, 0], [26, 0], [26, 10.5], [23.5, 15], [0, 15]] },
+    { name: "ชั้น 2", rooms: [], walls: [], outline: [[0, 0], [26, 0], [26, 15], [0, 15]] },
+    { name: "ชั้น 3", rooms: [], walls: [], outline: [[0, 0], [26, 0], [26, 15], [0, 15]] }
+  ];
+  var fi = 0, mode = "room", sel = [], selWall = -1, snapOn = true, bgOn = false, undo = [], redo = [], guides = [], draft = null, drag = null;
+  var F = function () { return floors[fi]; }, byId = function (i) { return F().rooms.filter(function (r) { return r.id === i; })[0]; };
+  var snapshot = function () { undo.push(JSON.stringify(floors)); if (undo.length > 60) undo.shift(); redo = []; };
+  var rnd = function (v) { return Math.round(v / G) * G; }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); }, fmt = function (v) { return (Math.round(v * 100) / 100).toString(); };
+  /** ดูดค่าเข้าตาราง 0.25 ม. และเข้าขอบห้องอื่น (ระยะ 0.3 ม.) — คืนค่าที่ดูดแล้ว และจดเส้นนำสายตา */
+  function snapV(v, axis, skip) {
+    if (!snapOn) return v;
+    var best = rnd(v), bd = Math.abs(best - v), g = null;
+    F().rooms.forEach(function (r) { if (skip.indexOf(r.id) >= 0) return; (axis === "x" ? [r.x, r.x + r.w] : [r.y, r.y + r.h]).forEach(function (e) { var d = Math.abs(e - v); if (d < 0.3 && d <= bd + 0.12) { best = e; bd = d; g = e; } }); });
+    if (g !== null) guides.push({ axis: axis, v: g });
+    return best;
+  }
+  var board = $("board"), pt = function (e) { var b = board.getBoundingClientRect(); return { x: clamp((e.clientX - b.left) / b.width * W, 0, W), y: clamp((e.clientY - b.top) / b.height * H, 0, H) }; };
+  function doorPos(r, d) { var t = d.t; return d.side === "n" ? [r.x + r.w * t, r.y, 1, 0] : d.side === "s" ? [r.x + r.w * t, r.y + r.h, 1, 0] : d.side === "w" ? [r.x, r.y + r.h * t, 0, 1] : [r.x + r.w, r.y + r.h * t, 0, 1]; }
+  function cutPath(r) { var c = r.cut; if (!c) return ""; var s = c.s, px = function (v) { return (v * 100).toFixed(1) + "%"; }, pts = { ne: [[0, 0], [1 - s, 0], [1 - s, s], [1, s], [1, 1], [0, 1]], nw: [[s, 0], [1, 0], [1, 1], [0, 1], [0, s], [s, s]], se: [[0, 0], [1, 0], [1, 1 - s], [1 - s, 1 - s], [1 - s, 1], [0, 1]], sw: [[0, 0], [1, 0], [1, 1], [s, 1], [s, 1 - s], [0, 1 - s]] }[c.c]; return "clip-path:polygon(" + pts.map(function (p) { return px(p[0]) + " " + px(p[1]); }).join(",") + ");"; }
+
+  function render() {
+    var f = F(), esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    $("rooms").innerHTML = f.rooms.map(function (r) {
+      var on = sel.indexOf(r.id) >= 0, hs = on && sel.length === 1 && mode === "room" ? [["nw", 0, 0], ["ne", 100, 0], ["sw", 0, 100], ["se", 100, 100]].map(function (h) { return '<i class="h" data-h="' + h[0] + '" style="left:' + h[1] + "%;top:" + h[2] + '%"></i>'; }).join("") : "";
+      return '<div class="nxfe-rm' + (on ? " sel" : "") + '" data-id="' + r.id + '" style="left:' + r.x / W * 100 + "%;top:" + r.y / H * 100 + "%;width:" + r.w / W * 100 + "%;height:" + r.h / H * 100 + "%;" + (USE[r.use][1] ? "--u:" + USE[r.use][1] + ";" : "") + cutPath(r) + '"><span>' + esc(r.label) + "<small>" + fmt(r.w) + " × " + fmt(r.h) + " ม.</small></span>" + hs + "</div>";
+    }).join("");
+    var s = "";
+    if (mode === "outline" || f.outline.length !== 4) s += '<polygon class="out" points="' + f.outline.map(function (p) { return p.join(","); }).join(" ") + '"/>';
+    f.walls.forEach(function (w, i) { s += '<line class="wall' + (i === selWall ? " sel" : "") + '" data-w="' + i + '" x1="' + w.x1 + '" y1="' + w.y1 + '" x2="' + w.x2 + '" y2="' + w.y2 + '"/>'; });
+    f.rooms.forEach(function (r) { if (r.kind !== "room" && r.kind !== "lift") return; r.doors.forEach(function (d, di) { var p = doorPos(r, d), L = 0.55; s += '<line class="door" data-r="' + r.id + '" data-d="' + di + '" x1="' + (p[0] - p[2] * L) + '" y1="' + (p[1] - p[3] * L) + '" x2="' + (p[0] + p[2] * L) + '" y2="' + (p[1] + p[3] * L) + '"/>'; }); });
+    if (mode === "outline") f.outline.forEach(function (p, i) { s += '<circle class="vx" data-v="' + i + '" cx="' + p[0] + '" cy="' + p[1] + '" r=".32"/>'; });
+    guides.forEach(function (g) { s += g.axis === "x" ? '<line class="guide" x1="' + g.v + '" y1="0" x2="' + g.v + '" y2="15"/>' : '<line class="guide" x1="0" y1="' + g.v + '" x2="26" y2="' + g.v + '"/>'; });
+    if (draft) s += draft.wall ? '<line class="wall sel" x1="' + draft.x1 + '" y1="' + draft.y1 + '" x2="' + draft.x2 + '" y2="' + draft.y2 + '"/>' : '<rect class="draft" x="' + draft.x + '" y="' + draft.y + '" width="' + draft.w + '" height="' + draft.h + '"/>';
+    $("svg").innerHTML = s;
+    $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
+    $("hint").textContent = { room: "ลากบนพื้นที่ว่างเพื่อวาดห้อง · ลากห้องเพื่อย้าย · ลากมุมเพื่อปรับขนาด · ขอบจะดูดเข้าตารางและขอบห้องข้างเคียง", wall: "ลากเพื่อวาดผนังกั้น (แนวตั้งหรือแนวนอน) · กดผนังเพื่อเลือกแล้วลบได้", door: "ลากขีดสีส้มไปตามผนังของห้อง หรือกดบนขอบห้องเพื่อเพิ่มประตู · ห้องหนึ่งมีได้หลายประตู", outline: "ลากจุดสีเขียวเพื่อปรับเส้นรอบอาคาร · กดสองครั้งบนเส้นเพื่อเพิ่มจุด · กดสองครั้งที่จุดเพื่อลบ" }[mode];
+    $("status").textContent = f.rooms.length + " ห้อง · " + f.walls.length + " ผนังกั้น";
+    board.classList.toggle("sel-mode", mode !== "room" && mode !== "wall");
+    inspector();
+  }
+  function opt(map, cur, pick) { return Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + (pick ? map[k][0] : map[k]) + "</option>"; }).join(""); }
+  function inspector() {
+    var box = $("insp"), rs = sel.map(byId).filter(Boolean);
+    if (selWall >= 0 && F().walls[selWall]) { var w = F().walls[selWall]; box.innerHTML = "<h2>ผนังกั้น</h2><p class=\"nxfe-hint\">ยาว " + fmt(Math.hypot(w.x2 - w.x1, w.y2 - w.y1)) + ' ม.</p><button class="crit" id="i-delw">ลบผนังนี้</button>'; $("i-delw").onclick = function () { snapshot(); F().walls.splice(selWall, 1); selWall = -1; render(); }; return; }
+    if (!rs.length) { box.innerHTML = "<h2>ยังไม่ได้เลือก</h2><p class=\"nxfe-hint\">กดห้องเพื่อแก้ชื่อ ประเภท ขนาด และประตู · Shift+คลิกเพื่อเลือกหลายห้องแล้วจัดแนว</p>"; return; }
+    if (rs.length > 1) {
+      box.innerHTML = "<h2>เลือก " + rs.length + ' ห้อง</h2><div class="nxfe-two"><button data-al="l">ชิดซ้าย</button><button data-al="r">ชิดขวา</button><button data-al="t">ชิดบน</button><button data-al="b">ชิดล่าง</button><button data-al="h">กระจายแนวนอน</button><button data-al="v">กระจายแนวตั้ง</button></div><div class="nxfe-row"><button id="i-dup">ทำสำเนา</button><button class="crit" id="i-del">ลบที่เลือก</button></div>';
+      Array.prototype.forEach.call(box.querySelectorAll("[data-al]"), function (b) { b.onclick = function () { align(b.dataset.al); }; });
+      $("i-dup").onclick = dup; $("i-del").onclick = del; return;
+    }
+    var r = rs[0], walled = r.kind === "room" || r.kind === "lift";
+    box.innerHTML = '<h2>ห้องที่เลือก</h2><label>ชื่อห้อง<input type="text" id="i-name" value="' + r.label.replace(/"/g, "&quot;") + '"></label>' +
+      '<div class="nxfe-two"><label>ชนิด<select id="i-kind">' + opt(KIND, r.kind) + '</select></label><label>ประเภทการใช้งาน<select id="i-use">' + opt(USE, r.use, true) + "</select></label></div>" +
+      '<div class="nxfe-four"><label>กว้าง (ม.)<input type="number" id="i-w" step="0.25" min="0.5" value="' + fmt(r.w) + '"></label><label>ยาว (ม.)<input type="number" id="i-h" step="0.25" min="0.5" value="' + fmt(r.h) + '"></label><label>ซ้าย<input type="number" id="i-x" step="0.25" value="' + fmt(r.x) + '"></label><label>บน<input type="number" id="i-y" step="0.25" value="' + fmt(r.y) + '"></label></div>' +
+      '<label>ตัดมุม (ห้องตัวแอล)<select id="i-cut"><option value="">ไม่ตัด</option>' + [["ne", "มุมขวาบน"], ["nw", "มุมซ้ายบน"], ["se", "มุมขวาล่าง"], ["sw", "มุมซ้ายล่าง"]].map(function (c) { return '<option value="' + c[0] + '"' + (r.cut && r.cut.c === c[0] ? " selected" : "") + ">" + c[1] + "</option>"; }).join("") + "</select></label>" +
+      (walled ? "<h2>ประตู " + r.doors.length + " บาน</h2>" + r.doors.map(function (d, i) { return '<div class="nxfe-door"><select data-ds="' + i + '" aria-label="ผนังของประตูที่ ' + (i + 1) + '">' + opt(SIDE, d.side) + '</select><input type="range" min="8" max="92" value="' + Math.round(d.t * 100) + '" data-dt="' + i + '" aria-label="ตำแหน่งประตูที่ ' + (i + 1) + ' ตามแนวผนัง"><button class="sq" data-dx="' + i + '" aria-label="ลบประตูที่ ' + (i + 1) + '">×</button></div>'; }).join("") + '<button id="i-door">+ เพิ่มประตู</button>' : "") +
+      '<div class="nxfe-row"><button id="i-dup">ทำสำเนา</button><button class="crit" id="i-del">ลบห้อง</button></div>';
+    var set = function (el, fn) { $(el).onchange = function () { snapshot(); fn(this.value); render(); }; };
+    set("i-name", function (v) { r.label = v.trim() || "ห้อง"; }); set("i-kind", function (v) { r.kind = v; }); set("i-use", function (v) { r.use = v; });
+    set("i-w", function (v) { r.w = clamp(+v || r.w, 0.5, W - r.x); }); set("i-h", function (v) { r.h = clamp(+v || r.h, 0.5, H - r.y); }); set("i-x", function (v) { r.x = clamp(+v || 0, 0, W - r.w); }); set("i-y", function (v) { r.y = clamp(+v || 0, 0, H - r.h); });
+    set("i-cut", function (v) { r.cut = v ? { c: v, s: 0.4 } : null; });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-ds]"), function (el) { el.onchange = function () { snapshot(); r.doors[+el.dataset.ds].side = el.value; render(); }; });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-dt]"), function (el) { el.onpointerdown = snapshot; el.oninput = function () { r.doors[+el.dataset.dt].t = +el.value / 100; guides = []; var keep = document.activeElement; renderBoardOnly(); if (keep) keep.focus(); }; });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-dx]"), function (el) { el.onclick = function () { snapshot(); r.doors.splice(+el.dataset.dx, 1); render(); }; });
+    if ($("i-door")) $("i-door").onclick = function () { snapshot(); r.doors.push({ side: ["n", "e", "s", "w"][r.doors.length % 4], t: 0.5 }); render(); };
+    $("i-dup").onclick = dup; $("i-del").onclick = del;
+  }
+  function renderBoardOnly() { var keep = inspector; inspector = function () {}; render(); inspector = keep; }
+  function dup() { var rs = sel.map(byId).filter(Boolean); if (!rs.length) return; snapshot(); sel = rs.map(function (r) { var c = JSON.parse(JSON.stringify(r)); c.id = id++; c.x = clamp(r.x + 0.5, 0, W - r.w); c.y = clamp(r.y + 0.5, 0, H - r.h); c.label = r.label + " (สำเนา)"; F().rooms.push(c); return c.id; }); render(); }
+  function del() { if (!sel.length) return; snapshot(); F().rooms = F().rooms.filter(function (r) { return sel.indexOf(r.id) < 0; }); sel = []; render(); }
+  function align(k) {
+    var rs = sel.map(byId).filter(Boolean); snapshot();
+    var x0 = Math.min.apply(0, rs.map(function (r) { return r.x; })), x1 = Math.max.apply(0, rs.map(function (r) { return r.x + r.w; })), y0 = Math.min.apply(0, rs.map(function (r) { return r.y; })), y1 = Math.max.apply(0, rs.map(function (r) { return r.y + r.h; }));
+    if (k === "l") rs.forEach(function (r) { r.x = x0; }); if (k === "r") rs.forEach(function (r) { r.x = x1 - r.w; }); if (k === "t") rs.forEach(function (r) { r.y = y0; }); if (k === "b") rs.forEach(function (r) { r.y = y1 - r.h; });
+    if (k === "h") { var sw = rs.reduce(function (n, r) { return n + r.w; }, 0), gap = (x1 - x0 - sw) / Math.max(1, rs.length - 1), cx = x0; rs.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (r) { r.x = rnd(cx); cx += r.w + gap; }); }
+    if (k === "v") { var sh = rs.reduce(function (n, r) { return n + r.h; }, 0), gp = (y1 - y0 - sh) / Math.max(1, rs.length - 1), cy = y0; rs.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (r) { r.y = rnd(cy); cy += r.h + gp; }); }
+    render();
+  }
+
+  board.addEventListener("pointerdown", function (e) {
+    var t = e.target, p = pt(e); guides = [];
+    if (t.dataset && t.dataset.v !== undefined && mode === "outline") { snapshot(); drag = { type: "vx", i: +t.dataset.v }; }
+    else if (t.classList && t.classList.contains("door")) { snapshot(); sel = [+t.dataset.r]; drag = { type: "door", r: +t.dataset.r, d: +t.dataset.d }; }
+    else if (t.classList && t.classList.contains("wall")) { selWall = +t.dataset.w; sel = []; render(); return; }
+    else if (t.dataset && t.dataset.h && mode === "room") { snapshot(); var r0 = byId(sel[0]); drag = { type: "size", id: r0.id, h: t.dataset.h, o: JSON.parse(JSON.stringify(r0)) }; }
+    else if (t.closest && t.closest(".nxfe-rm")) {
+      var rid = +t.closest(".nxfe-rm").dataset.id, r = byId(rid); selWall = -1;
+      if (mode === "door") {
+        // เพิ่มประตูบนขอบที่ใกล้จุดที่กดที่สุด
+        var dn = Math.abs(p.y - r.y), ds = Math.abs(p.y - r.y - r.h), dw = Math.abs(p.x - r.x), de = Math.abs(p.x - r.x - r.w), m = Math.min(dn, ds, dw, de);
+        snapshot(); r.doors.push(m === dn || m === ds ? { side: m === dn ? "n" : "s", t: clamp((p.x - r.x) / r.w, 0.08, 0.92) } : { side: m === dw ? "w" : "e", t: clamp((p.y - r.y) / r.h, 0.08, 0.92) }); sel = [rid]; render(); return;
+      }
+      if (e.shiftKey) { var k = sel.indexOf(rid); if (k >= 0) sel.splice(k, 1); else sel.push(rid); render(); return; }
+      if (sel.indexOf(rid) < 0) sel = [rid];
+      if (mode === "room") { snapshot(); drag = { type: "move", p: p, o: sel.map(function (i) { var q = byId(i); return { id: i, x: q.x, y: q.y }; }), moved: false }; }
+    } else if (mode === "room") { sel = []; selWall = -1; drag = { type: "new", p: p }; }
+    else if (mode === "wall") { sel = []; drag = { type: "wall", p: { x: snapOn ? rnd(p.x) : p.x, y: snapOn ? rnd(p.y) : p.y } }; }
+    else { sel = []; selWall = -1; }
+    if (drag) board.setPointerCapture(e.pointerId);
+    render();
+  });
+  board.addEventListener("pointermove", function (e) {
+    if (!drag) return; var p = pt(e), f = F(); guides = [];
+    if (drag.type === "new") draft = { x: Math.min(drag.p.x, p.x), y: Math.min(drag.p.y, p.y), w: Math.abs(p.x - drag.p.x), h: Math.abs(p.y - drag.p.y) };
+    else if (drag.type === "wall") { var q = { x: snapOn ? rnd(p.x) : p.x, y: snapOn ? rnd(p.y) : p.y }, hor = Math.abs(q.x - drag.p.x) >= Math.abs(q.y - drag.p.y); draft = { wall: true, x1: drag.p.x, y1: drag.p.y, x2: hor ? q.x : drag.p.x, y2: hor ? drag.p.y : q.y }; }
+    else if (drag.type === "move") {
+      var dx = p.x - drag.p.x, dy = p.y - drag.p.y, first = byId(drag.o[0].id), nx = snapV(drag.o[0].x + dx, "x", sel), ny = snapV(drag.o[0].y + dy, "y", sel);
+      // ดูดขอบขวา/ล่างด้วยถ้าขอบซ้าย/บนไม่ได้ติดอะไร
+      var ex = snapV(drag.o[0].x + dx + first.w, "x", sel) - first.w, ey = snapV(drag.o[0].y + dy + first.h, "y", sel) - first.h;
+      if (snapOn && Math.abs(ex - (drag.o[0].x + dx)) < Math.abs(nx - (drag.o[0].x + dx))) nx = ex; if (snapOn && Math.abs(ey - (drag.o[0].y + dy)) < Math.abs(ny - (drag.o[0].y + dy))) ny = ey;
+      var ax = nx - drag.o[0].x, ay = ny - drag.o[0].y; drag.moved = true;
+      drag.o.forEach(function (o) { var r = byId(o.id); r.x = clamp(o.x + ax, 0, W - r.w); r.y = clamp(o.y + ay, 0, H - r.h); });
+    } else if (drag.type === "size") {
+      var r = byId(drag.id), o = drag.o, x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+      if (drag.h.indexOf("w") >= 0) x1 = snapV(p.x, "x", [r.id]); if (drag.h.indexOf("e") >= 0) x2 = snapV(p.x, "x", [r.id]); if (drag.h.indexOf("n") >= 0) y1 = snapV(p.y, "y", [r.id]); if (drag.h.indexOf("s") >= 0) y2 = snapV(p.y, "y", [r.id]);
+      r.x = Math.min(x1, x2); r.y = Math.min(y1, y2); r.w = Math.max(0.5, Math.abs(x2 - x1)); r.h = Math.max(0.5, Math.abs(y2 - y1));
+    } else if (drag.type === "door") {
+      var rr = byId(drag.r), d = rr.doors[drag.d], dn = Math.abs(p.y - rr.y), ds = Math.abs(p.y - rr.y - rr.h), dw = Math.abs(p.x - rr.x), de = Math.abs(p.x - rr.x - rr.w), m = Math.min(dn, ds, dw, de);
+      if (m === dn || m === ds) { d.side = m === dn ? "n" : "s"; d.t = clamp((p.x - rr.x) / rr.w, 0.08, 0.92); } else { d.side = m === dw ? "w" : "e"; d.t = clamp((p.y - rr.y) / rr.h, 0.08, 0.92); }
+    } else if (drag.type === "vx") f.outline[drag.i] = [snapOn ? rnd(p.x) : p.x, snapOn ? rnd(p.y) : p.y];
+    renderBoardOnly();
+  });
+  board.addEventListener("pointerup", function () {
+    if (!drag) return; var d = drag; drag = null; guides = [];
+    if (d.type === "new" && draft) { if (draft.w >= 0.75 && draft.h >= 0.75) { snapshot(); var x = snapV(draft.x, "x", []), y = snapV(draft.y, "y", []), r = mk(x, y, Math.max(0.75, snapV(draft.x + draft.w, "x", []) - x), Math.max(0.75, snapV(draft.y + draft.h, "y", []) - y), "ห้องใหม่"); F().rooms.push(r); sel = [r.id]; } }
+    if (d.type === "wall" && draft && Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) >= 0.5) { snapshot(); F().walls.push({ x1: draft.x1, y1: draft.y1, x2: draft.x2, y2: draft.y2 }); }
+    if (d.type === "move" && !d.moved) undo.pop();
+    draft = null; guides = []; render();
+  });
+  $("svg").addEventListener("dblclick", function () {});
+  board.addEventListener("dblclick", function (e) {
+    if (mode !== "outline") return; var f = F(), p = pt(e), t = e.target;
+    snapshot();
+    if (t.dataset && t.dataset.v !== undefined) { if (f.outline.length > 3) f.outline.splice(+t.dataset.v, 1); render(); return; }
+    // เพิ่มจุดบนด้านที่ใกล้ที่สุด
+    var best = 0, bd = 1e9; f.outline.forEach(function (a, i) { var b = f.outline[(i + 1) % f.outline.length], vx = b[0] - a[0], vy = b[1] - a[1], tt = clamp(((p.x - a[0]) * vx + (p.y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1), d = Math.hypot(p.x - a[0] - vx * tt, p.y - a[1] - vy * tt); if (d < bd) { bd = d; best = i; } });
+    f.outline.splice(best + 1, 0, [rnd(p.x), rnd(p.y)]); render();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-m]"), function (b) { b.onclick = function () { mode = b.dataset.m; selWall = -1; Array.prototype.forEach.call(document.querySelectorAll("[data-m]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); render(); }; });
+  var restore = function (from, to) { if (!from.length) return; to.push(JSON.stringify(floors)); floors = JSON.parse(from.pop()); sel = []; selWall = -1; render(); };
+  $("undo").onclick = function () { restore(undo, redo); }; $("redo").onclick = function () { restore(redo, undo); };
+  $("snap").onclick = function () { snapOn = !snapOn; this.setAttribute("aria-pressed", String(snapOn)); };
+  $("bg").onclick = function () { bgOn = !bgOn; this.setAttribute("aria-pressed", String(bgOn)); $("bgimg").hidden = !bgOn; };
+  // รูปแปลนตัวอย่าง (ของจริงผู้ใช้อัปโหลดไฟล์ภาพ ปรับความจางได้)
+  $("bgimg").style.backgroundImage = "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 150"><rect width="260" height="150" fill="#dfe8f5"/><g fill="none" stroke="#3b6fb5" stroke-width="1.2"><path d="M4 4h252v101l-25 41H4z"/><path d="M4 55h62V4M66 55h50V4M116 55h30V4M200 55V4M200 55h56M4 100h72v46M185 100h71M185 100v46"/></g><g fill="#3b6fb5" font-family="sans-serif" font-size="7"><text x="20" y="30">LAB</text><text x="78" y="30">COLD</text><text x="121" y="30">SVR</text><text x="215" y="30">PANTRY</text><text x="25" y="126">EXAM</text><text x="205" y="126">MEETING</text></g></svg>') + "\")";
+  $("bgimg").style.opacity = "0.55";
+  $("fl").innerHTML = floors.map(function (f, i) { return '<option value="' + i + '">' + f.name + "</option>"; }).join("");
+  $("fl").onchange = function () { fi = +this.value; sel = []; selWall = -1; render(); };
+  $("copy").onclick = function () { var src = fi === 0 ? 1 : 0; if (!floors[src].rooms.length && fi !== 0) src = 0; var from = floors[fi === 0 ? 0 : 0]; if (fi === 0) { this.textContent = "เปิดชั้น 2 หรือ 3 แล้วกดอีกครั้ง"; return; } snapshot(); floors[fi].rooms = JSON.parse(JSON.stringify(from.rooms)).map(function (r) { r.id = id++; return r; }); floors[fi].walls = JSON.parse(JSON.stringify(from.walls)); floors[fi].outline = JSON.parse(JSON.stringify(from.outline)); this.textContent = "คัดลอกจากชั้น 1 แล้ว"; render(); };
+  document.addEventListener("keydown", function (e) {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    var ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (ctrl && k === "z") { e.preventDefault(); restore(undo, redo); } else if (ctrl && k === "y") { e.preventDefault(); restore(redo, undo); } else if (ctrl && k === "d") { e.preventDefault(); dup(); }
+    else if (e.key === "Delete" || e.key === "Backspace") { if (selWall >= 0) { snapshot(); F().walls.splice(selWall, 1); selWall = -1; render(); } else del(); }
+    else if (e.key === "Escape") { sel = []; selWall = -1; render(); }
+    else if (e.key.indexOf("Arrow") === 0 && sel.length) { e.preventDefault(); snapshot(); var dx = e.key === "ArrowLeft" ? -G : e.key === "ArrowRight" ? G : 0, dy = e.key === "ArrowUp" ? -G : e.key === "ArrowDown" ? G : 0; sel.map(byId).forEach(function (r) { r.x = clamp(r.x + dx, 0, W - r.w); r.y = clamp(r.y + dy, 0, H - r.h); }); render(); }
+  });
+  render();
+})();
+</script>
