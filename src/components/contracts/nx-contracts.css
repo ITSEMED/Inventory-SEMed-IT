@@ -70,6 +70,7 @@
   .nxcn-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 18px; border-top: 1px solid var(--nx-line); }
   .nxcn-tbl tr:first-child { border-top: 0; }
   .nxcn-tbl td { display: block; height: auto; padding: 0 !important; border: 0; text-align: left; white-space: normal; }
+  .nxcn-tbl td.r, .nxcn-tbl td.nw { white-space: normal; text-align: left; }
   .nxcn-tbl td.is-nil { display: none; }
   .nxcn-tbl td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); margin-right: 6px; }
   .nxcn-tbl td small { display: inline; margin-left: 8px; }
