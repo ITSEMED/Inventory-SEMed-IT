@@ -8,10 +8,10 @@
  */
 import { PLATE_D, PLATE_W } from "./floor-walk.pure";
 
-export type PropMat = "white" | "steel" | "dark" | "wood" | "blue" | "green" | "glass" | "red" | "screen" | "fabric" | "yellow" | "carton" | "teal";
+export type PropMat = "white" | "steel" | "dark" | "wood" | "blue" | "green" | "glass" | "red" | "screen" | "fabric" | "yellow" | "carton" | "teal" | "skin";
 export const PROP_COLORS: Record<PropMat, number> = {
   white: 0xf1f3f5, steel: 0xaab3bd, dark: 0x2a2f37, wood: 0xcfb58a, blue: 0x2f7fd6, green: 0x35a87c, glass: 0xa9d6ec,
-  red: 0xd9534f, screen: 0x3aa0e8, fabric: 0x6f7f95, yellow: 0xe8a530, carton: 0xc79a62, teal: 0x4fb7b0,
+  red: 0xd9534f, screen: 0x3aa0e8, fabric: 0x6f7f95, yellow: 0xe8a530, carton: 0xc79a62, teal: 0x4fb7b0, skin: 0xe3b98f,
 };
 export interface PropKit {
   /** กล่อง: ขนาด w × h × d วางให้ก้นอยู่ที่ความสูง y0 กึ่งกลางที่ (x, z) */
@@ -19,9 +19,9 @@ export interface PropKit {
   /** ทรงกระบอก: แกนตั้ง = ก้นอยู่ที่ y0 · แกน x หรือ z (ล้อ ท่อ) = (x, y0, z) เป็นจุดกึ่งกลาง · rTop = รัศมีด้านบน (ทรงสอบ) */
   cyl(r: number, h: number, x: number, y0: number, z: number, m: PropMat, rTop?: number, axis?: "x" | "y" | "z"): void;
 }
-export type PropGroup = "office" | "it" | "lounge" | "ward" | "lab" | "cold" | "misc";
+export type PropGroup = "office" | "it" | "lounge" | "ward" | "check" | "lab" | "cold" | "misc";
 export const PROP_GROUPS: { key: PropGroup; label: string }[] = [
-  { key: "office", label: "สำนักงาน" }, { key: "it", label: "ไอที" }, { key: "lounge", label: "พักผ่อน" }, { key: "ward", label: "โรงพยาบาล" },
+  { key: "office", label: "สำนักงาน" }, { key: "it", label: "ไอที" }, { key: "lounge", label: "พักผ่อน" }, { key: "ward", label: "โรงพยาบาล" }, { key: "check", label: "จุดตรวจสุขภาพ" },
   { key: "lab", label: "ห้องแลป" }, { key: "cold", label: "ห้องเย็นและคลัง" }, { key: "misc", label: "ทั่วไป" },
 ];
 export interface PropDef { type: string; label: string; group: PropGroup; w: number; d: number; h: number; asset?: string[] }
@@ -100,11 +100,27 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "deepfreezer", label: "ตู้แช่แข็ง -80°C", group: "lab", w: 0.8, d: 0.8, h: 1.55 },
   { type: "bloodfridge", label: "ตู้เก็บเลือด", group: "lab", w: 0.7, d: 0.65, h: 1.5 },
   { type: "eyewash", label: "อ่างล้างตาฉุกเฉิน", group: "lab", w: 0.5, d: 0.68, h: 1.5 },
+  { type: "reg", label: "จุดลงทะเบียน", group: "check", w: 1.8, d: 1.4, h: 1.25 },
+  { type: "bp", label: "จุดวัดความดัน", group: "check", w: 1.3, d: 1.5, h: 1.2 },
+  { type: "eye", label: "จุดตรวจตา", group: "check", w: 0.9, d: 2.6, h: 1.5 },
+  { type: "blood", label: "จุดเจาะเลือด", group: "check", w: 1.6, d: 1.3, h: 1.2 },
+  { type: "lung", label: "จุดตรวจสมรรถภาพปอด", group: "check", w: 1.4, d: 1.66, h: 1.2 },
+  { type: "hearing", label: "ตู้ตรวจการได้ยิน", group: "check", w: 2.4, d: 1.5, h: 1.55 },
+  { type: "xray", label: "เครื่องเอกซเรย์", group: "check", w: 2.6, d: 1.7, h: 1.55 },
+  { type: "labwork", label: "โต๊ะแลปมีเจ้าหน้าที่", group: "lab", w: 1.5, d: 1.3, h: 1.2 },
 ];
 export const PROP_BY_TYPE: Record<string, PropDef> = Object.fromEntries(PROP_CATALOG.map((p) => [p.type, p]));
 
 const wheels = (k: PropKit, hx: number, hz: number, r = 0.05) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(r, 0.04, sx * hx, r, sz * hz, "dark", r, "x"); };
 const legs = (k: PropKit, hx: number, hz: number, h: number, m: PropMat = "steel", r = 0.025) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(r, h, sx * hx, 0, sz * hz, m); };
+/** เจ้าหน้าที่นั่งประจำจุด พร้อมเก้าอี้กลม — dir 1 = หันหน้าไปทาง +z · -1 = หันไปทาง -z */
+const staff = (k: PropKit, x: number, z: number, shirt: PropMat, dir: 1 | -1 = 1) => {
+  k.cyl(0.17, 0.05, x, 0.34, z, "dark"); k.cyl(0.03, 0.34, x, 0, z, "steel"); k.box(0.34, 0.44, 0.22, x, 0.4, z, shirt); k.box(0.3, 0.13, 0.36, x, 0.39, z + 0.2 * dir, "dark");
+  for (const s of [-1, 1]) k.box(0.09, 0.1, 0.34, x + s * 0.2, 0.62, z + 0.18 * dir, shirt); k.cyl(0.035, 0.05, x, 0.84, z, "skin"); k.cyl(0.12, 0.2, x, 0.89, z, "skin", 0.11); k.cyl(0.125, 0.07, x, 1.05, z - 0.01 * dir, "dark", 0.1);
+};
+/** เก้าอี้ผู้รับบริการ (หันหน้าไปทาง -z เข้าหาเจ้าหน้าที่) */
+const guestChair = (k: PropKit, x: number, z: number) => { k.box(0.42, 0.06, 0.4, x, 0.34, z, "blue"); k.box(0.42, 0.36, 0.05, x, 0.4, z + 0.2, "blue"); for (const sx of [-0.17, 0.17]) for (const sz of [-0.16, 0.16]) k.cyl(0.018, 0.34, x + sx, 0, z + sz, "steel"); };
+const smallDesk = (k: PropKit, w: number, d: number, z: number, top: PropMat = "white") => { k.box(w, 0.05, d, 0, 0.61, z, top); for (const sx of [-1, 1]) k.box(0.05, 0.61, d - 0.06, sx * (w / 2 - 0.04), 0, z, "steel"); };
 const seat = (k: PropKit, x: number, m: PropMat) => { k.box(0.44, 0.07, 0.42, x, 0.34, 0.02, m); k.box(0.44, 0.38, 0.06, x, 0.4, -0.2, m); };
 
 export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
@@ -410,10 +426,52 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
     k.cyl(0.2, 0.03, 0, 0, 0, "yellow"); k.cyl(0.03, 1.46, 0, 0.03, 0, "yellow"); k.cyl(0.08, 0.1, 0, 0.8, 0.14, "steel", 0.2); k.box(0.04, 0.04, 0.16, 0, 0.82, 0.07, "yellow");
     k.box(0.04, 0.04, 0.24, 0, 1.44, 0.1, "yellow"); k.cyl(0.11, 0.06, 0, 1.36, 0.2, "yellow", 0.04); k.box(0.2, 0.14, 0.01, 0, 1.05, 0.04, "green"); k.box(0.02, 0.26, 0.02, 0.1, 1.1, 0.2, "steel");
   },
+  reg(k) {
+    k.box(1.8, 0.95, 0.1, 0, 0, 0.16, "teal"); k.box(1.84, 0.04, 0.3, 0, 0.95, 0.1, "white"); k.box(1.8, 0.05, 0.55, 0, 0.61, -0.16, "white"); for (const x of [-0.87, 0.87]) k.box(0.06, 0.61, 0.6, x, 0, -0.16, "teal");
+    k.box(0.46, 0.3, 0.04, 0.35, 0.74, -0.12, "dark"); k.box(0.4, 0.24, 0.01, 0.35, 0.77, -0.145, "screen"); k.box(0.06, 0.08, 0.06, 0.35, 0.66, -0.12, "dark"); k.box(0.3, 0.02, 0.22, -0.4, 0.66, -0.12, "white");
+    k.box(0.5, 0.22, 0.02, 0, 1.02, 0.22, "white"); k.box(0.36, 0.05, 0.005, 0, 1.1, 0.232, "teal"); staff(k, 0.1, -0.5, "teal");
+  },
+  bp(k) {
+    smallDesk(k, 1.0, 0.6, -0.1); k.box(0.3, 0.2, 0.22, -0.2, 0.66, -0.12, "white"); k.box(0.2, 0.1, 0.01, -0.2, 0.72, -0.005, "screen"); k.cyl(0.07, 0.16, 0.22, 0.66, -0.05, "dark", 0.07, "x"); k.box(0.02, 0.02, 0.3, 0.05, 0.68, -0.06, "dark");
+    staff(k, -0.2, -0.62, "white"); guestChair(k, 0.2, 0.46);
+  },
+  eye(k) {
+    k.cyl(0.2, 0.03, 0, 0, -1.1, "steel"); k.cyl(0.025, 1.0, 0, 0.03, -1.1, "steel"); k.box(0.6, 0.8, 0.04, 0, 0.68, -1.1, "white");
+    for (let i = 0; i < 6; i++) k.box(0.44 - i * 0.05, 0.05 - i * 0.004, 0.006, 0, 1.36 - i * 0.11, -1.076, "dark");
+    k.box(0.9, 0.012, 0.06, 0, 0, 0.55, "yellow"); guestChair(k, 0, 0.95); k.cyl(0.02, 0.9, 0.38, 0, 0.9, "steel"); k.box(0.14, 0.1, 0.03, 0.38, 0.88, 0.9, "dark");
+  },
+  blood(k) {
+    k.box(0.5, 0.1, 0.5, 0.35, 0.36, 0.2, "blue"); k.box(0.5, 0.5, 0.08, 0.35, 0.46, 0.44, "blue"); k.box(0.08, 0.3, 0.44, 0.1, 0, 0.2, "steel"); k.box(0.08, 0.3, 0.44, 0.6, 0, 0.2, "steel"); k.box(0.36, 0.06, 0.22, 0.02, 0.6, 0.08, "blue");
+    for (const y of [0.3, 0.62]) k.box(0.5, 0.03, 0.4, -0.45, y, 0.1, "steel"); for (const sx of [-0.68, -0.22]) for (const sz of [-0.08, 0.28]) k.cyl(0.015, 0.65, sx, 0, sz, "steel");
+    for (let i = 0; i < 5; i++) k.cyl(0.018, 0.1, -0.6 + i * 0.07, 0.65, 0.2, i % 2 ? "red" : "yellow"); k.box(0.18, 0.08, 0.14, -0.36, 0.65, 0.02, "white"); k.box(0.14, 0.14, 0.14, -0.6, 0.33, 0.1, "yellow");
+    staff(k, -0.3, -0.4, "white");
+  },
+  lung(k) {
+    smallDesk(k, 1.1, 0.6, -0.1); k.box(0.26, 0.16, 0.2, -0.28, 0.66, -0.12, "white"); k.cyl(0.03, 0.26, -0.05, 0.74, -0.08, "white", 0.03, "x"); k.cyl(0.05, 0.08, 0.1, 0.74, -0.08, "blue", 0.05, "x");
+    k.box(0.36, 0.02, 0.24, 0.3, 0.66, -0.1, "steel"); k.box(0.36, 0.24, 0.02, 0.3, 0.68, -0.22, "steel"); k.box(0.32, 0.2, 0.006, 0.3, 0.7, -0.208, "screen");
+    staff(k, 0.25, -0.64, "teal"); guestChair(k, -0.2, 0.48);
+  },
+  hearing(k) {
+    k.box(1.3, 1.5, 1.3, -0.5, 0, 0, "steel"); k.box(1.36, 0.05, 1.36, -0.5, 1.5, 0, "dark"); k.box(0.6, 0.5, 0.02, -0.5, 0.75, 0.655, "glass"); k.box(0.02, 1.2, 0.6, 0.155, 0.05, 0.1, "white"); k.box(0.03, 0.14, 0.04, 0.17, 0.6, 0.34, "dark");
+    k.box(0.9, 0.05, 0.5, 0.7, 0.61, -0.2, "white"); for (const sx of [0.3, 1.1]) k.box(0.05, 0.61, 0.44, sx, 0, -0.2, "steel");
+    k.box(0.4, 0.12, 0.3, 0.6, 0.66, -0.2, "dark"); k.box(0.3, 0.02, 0.2, 0.6, 0.78, -0.2, "screen"); k.cyl(0.07, 0.04, 0.98, 0.66, -0.15, "dark"); staff(k, 0.7, 0.3, "white", -1);
+  },
+  xray(k) {
+    k.box(0.5, 0.06, 0.5, -0.95, 0, 0, "steel"); k.box(0.1, 1.45, 0.14, -0.95, 0.06, -0.12, "steel"); k.box(0.62, 0.72, 0.08, -0.95, 0.62, 0.02, "white"); k.box(0.5, 0.6, 0.01, -0.95, 0.68, 0.066, "dark");
+    k.box(0.5, 0.08, 1.0, 0.1, 0, 0.3, "steel"); k.box(0.14, 1.5, 0.14, 0.1, 0.05, 0.7, "white"); k.box(0.12, 0.1, 0.7, 0.1, 1.05, 0.3, "white"); k.box(0.34, 0.3, 0.3, 0.1, 0.9, -0.05, "white"); k.cyl(0.1, 0.12, 0.1, 0.78, -0.05, "yellow", 0.14);
+    k.box(0.06, 1.3, 0.9, 0.75, 0, -0.3, "white"); k.box(0.02, 0.4, 0.5, 0.75, 0.75, -0.3, "glass"); k.box(0.5, 0.05, 0.6, 1.05, 0.61, -0.3, "white"); k.box(0.05, 0.61, 0.56, 1.26, 0, -0.3, "steel");
+    k.box(0.3, 0.24, 0.03, 1.05, 0.72, -0.52, "dark"); k.box(0.26, 0.2, 0.006, 1.05, 0.74, -0.5, "screen"); k.box(0.16, 0.18, 0.005, 0.72, 1.05, 0.0, "yellow");
+  },
+  labwork(k) {
+    k.box(1.4, 0.05, 0.6, 0, 0.61, -0.25, "dark"); k.box(1.34, 0.61, 0.04, 0, 0, -0.52, "white"); for (const x of [-0.66, 0.66]) k.box(0.04, 0.61, 0.56, x, 0, -0.25, "white");
+    k.box(0.2, 0.04, 0.26, -0.1, 0.66, -0.2, "white"); k.box(0.07, 0.28, 0.07, -0.1, 0.7, -0.29, "white"); k.cyl(0.035, 0.14, -0.1, 0.84, -0.18, "dark"); k.box(0.12, 0.07, 0.2, -0.1, 0.96, -0.22, "white");
+    for (let i = 0; i < 5; i++) k.cyl(0.02, 0.11, 0.3 + i * 0.06, 0.68, -0.3, i % 2 ? "red" : "teal"); k.box(0.36, 0.03, 0.08, 0.42, 0.66, -0.3, "white"); k.cyl(0.06, 0.12, -0.5, 0.66, -0.3, "glass", 0.035);
+    staff(k, -0.1, 0.3, "white", -1);
+  },
 };
 
 /** ของที่คนในฉากเดินมาแวะ (ยืนด้านหน้า) */
-const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk"]);
+const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk", "cafe", "reg", "bp", "eye", "blood", "lung", "hearing", "xray", "scale"]);
 /** จุดยืนหน้าของชิ้นนี้ (สัดส่วน 0..1) — null = ไม่ใช่ของที่คนแวะ */
 export function propVisitSpot(p: PlacedProp): [number, number] | null {
   const def = PROP_BY_TYPE[p.type]; if (!def || !PROP_VISIT.has(p.type)) return null;

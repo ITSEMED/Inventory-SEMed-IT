@@ -201,8 +201,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     return bd.floors.flatMap((fl, fi) => pairUp(per[fi], fl.desks.map((d) => {
       const me = per[fi], seat = deskSeat(d.x, d.y, d.rotation), seed = Math.abs(d.id), base = { id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, screen: d.occupied ? d.pc : null };
       if (!d.occupied) return { ...base, walk: null };
-      // หนึ่งในสามของคนเดินข้ามชั้น (เมื่อชั้นนี้และชั้นติดกันมีลิฟต์หรือบันได)
-      const f2 = me.lift && seed % 3 === 0 ? (per[fi + 1]?.lift ? fi + 1 : per[fi - 1]?.lift ? fi - 1 : -1) : -1;
+      // หนึ่งในสามของคนขึ้นลิฟต์ไปออกชั้นอื่น (ชั้นใดก็ได้ที่มีลิฟต์หรือบันได เลือกจากเลขโต๊ะ)
+      const others = per.map((p, i) => (p.lift && i !== fi ? i : -1)).filter((i) => i >= 0), f2 = me.lift && seed % 3 === 0 && others.length ? others[Math.floor(seed / 3) % others.length] : -1;
       if (f2 >= 0) {
         const out = findPath(me.grid, seat, me.lift!), there = deskWalk(per[f2].rooms, per[f2].grid, per[f2].lift!, seed, per[f2].spots);
         if (out && out.length > 1 && there) return { ...base, walk: out, trip: there, tripF: f2 };
