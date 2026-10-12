@@ -332,9 +332,10 @@
 }
 @media (prefers-reduced-motion: reduce) { .nxfp.hud :is(.nxfp-tb, .nxfp-cov, .nxfp-side) { transition: none; } }
 
-/* แถบการแก้ที่ยังไม่ได้บันทึก (เลื่อน หมุน ปรับขนาด) — ปุ่มบันทึกเป็นปุ่มเน้นของแถบนี้ */
-.nxfp .nxfp-pend { background: color-mix(in srgb, var(--nx-warn) 12%, var(--nx-surface)); position: sticky; top: 0; z-index: 3; }
+/* แถบการแก้ที่ยังไม่ได้บันทึก — ลอยทับขอบล่างของฉาก ไม่ดันปุ่มและฉากให้เลื่อนตอนโผล่ (เคยดันปุ่ม "เลิกวาง" ลงจนกดพลาดไปโดน "บันทึก") */
+.nxfp:not(.hud) .nxfp-stage { position: relative; }
+.nxfp .nxfp-pend { position: absolute; z-index: 6; left: 50%; bottom: 56px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--nx-warn); border-radius: 16px; background: color-mix(in srgb, var(--nx-warn) 14%, var(--nx-surface)); box-shadow: var(--nx-sh-2); }
 .nxfp .nxfp-pend-act { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .nxfp .nxfp-pend .nx-chip { min-height: 44px; }
 .nxfp .nx-chip.nxfp-save { background: var(--nx-inv); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; }
-.nxfp.hud .nxfp-pend { position: absolute; top: auto; bottom: calc(var(--hud-bottom) + 64px); border-color: var(--nx-warn); }
+.nxfp.hud .nxfp-pend { bottom: calc(var(--hud-bottom) + 64px); }
