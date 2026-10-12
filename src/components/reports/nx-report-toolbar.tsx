@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Download, Printer } from "lucide-react";
+import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { PERIOD_LABEL } from "@/lib/report-range";
 import type { ReportSpec } from "@/lib/export/report-document";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
@@ -18,8 +18,25 @@ const PERIODS = ["today", "week", "month", "quarter", "year", "fiscal"] as const
  * ใช้เดี่ยว ๆ ได้ในหน้าที่ไม่มีช่วงเวลา (เช่นรายงานรายเครื่อง) — วางในกล่อง .nxrp-bar
  * CSS อยู่ที่ components/repairs/nx-repair-report.css (.nxrp-out, .nxrp-sel) — หน้าที่ใช้ต้อง import ไฟล์นั้น
  */
-export function NxPdfActions({ pdfSpec, pdfName, quiet }: {
+export function NxExcelButton({ rows, name }: { rows: Record<string, unknown>[]; name: string }) {
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    if (!rows.length) return;
+    setBusy(true);
+    try {
+      const { downloadXlsxSingle } = await import("@/lib/export/xlsx");
+      await downloadXlsxSingle(name, "report", rows);
+    } catch (e) {
+      toast.error(`Excel: ${(e as Error).message}`);
+    } finally { setBusy(false); }
+  }
+  return <button type="button" className="nxr-btn" disabled={busy || !rows.length} onClick={run}><FileSpreadsheet aria-hidden="true" />{busy ? "กำลังส่งออก…" : "Excel"}</button>;
+}
+
+export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName }: {
   pdfSpec: ReportSpec; pdfName: string;
+  /** มี = เพิ่มปุ่ม Excel ไว้หน้าปุ่มพิมพ์ (ข้อมูลชุดเดียวกับ ReportToolbar เดิม) */
+  excelRows?: Record<string, unknown>[]; excelName?: string;
   /** หน้าที่มีปุ่มหลักของตัวเองอยู่แล้ว (เช่น /defects มีปุ่มแจ้งอุปกรณ์ชำรุด) — ปุ่มดาวน์โหลดเป็นปุ่มโปร่ง หน้าหนึ่งมีปุ่มสีทึบปุ่มเดียว */
   quiet?: boolean;
 }) {
@@ -49,6 +66,7 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet }: {
         <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
         <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
       </div>
+      {excelRows && <NxExcelButton rows={excelRows} name={excelName ?? pdfName} />}
       <button type="button" className="nxr-btn" disabled={busy} onClick={() => run("print")}><Printer aria-hidden="true" />พิมพ์</button>
       <button type="button" className={quiet ? "nxr-btn" : "nxr-btn pri"} disabled={busy} onClick={() => run("download")}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</button>
     </div>
@@ -58,9 +76,11 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet }: {
 /**
  * แถบเครื่องมือของหน้ารายงานที่มีช่วงเวลา — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม) + NxPdfActions
  */
-export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams, pdfQuiet }: {
+export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams, pdfQuiet, excelRows, excelName }: {
   basePath: string; period: string; from?: string; to?: string;
-  pdfSpec: ReportSpec; pdfName: string;
+  /** ไม่ส่ง = หน้านั้นไม่มีเอกสาร PDF (แสดงเฉพาะช่วงเวลา และปุ่ม Excel ถ้ามี) */
+  pdfSpec?: ReportSpec; pdfName?: string;
+  excelRows?: Record<string, unknown>[]; excelName?: string;
   /** query อื่นที่ต้องคงไว้ตอนเปลี่ยนช่วงเวลา (เช่น ชนิดรายงาน) — รับเป็น prop ไม่อ่าน useSearchParams() เอง เหมือน ReportToolbar เดิม */
   keepParams?: Record<string, string | undefined>;
   /** ส่งต่อเป็น quiet ของ NxPdfActions */
@@ -84,7 +104,9 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, 
           ))}
           <button type="button" className="nxr-chip" aria-pressed={customOpen} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>กำหนดเอง</button>
         </div>
-        <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName} quiet={pdfQuiet} />
+        {pdfSpec
+          ? <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName ?? excelName ?? "report"} quiet={pdfQuiet} excelRows={excelRows} excelName={excelName} />
+          : excelRows && <div className="nxrp-out"><NxExcelButton rows={excelRows} name={excelName ?? "report"} /></div>}
       </div>
       {customOpen && (
         <div className="nxrp-custom nx-still">

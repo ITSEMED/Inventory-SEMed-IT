@@ -1,0 +1,70 @@
+/* หน้ารายงานใต้ /reports/* — ธีม nx · ตัวย่อกลาง nxrt- (ของเฉพาะหน้าใช้ตัวย่อของหน้านั้นในไฟล์ของตัวเอง)
+ * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) · โครงหน้าคือ <ReportPage> (nx-report-page.tsx)
+ * ใช้คู่กับ nx-settings-data.css (nxdm- : การ์ดตัวเลข ป้ายสถานะ ช่องกรอก ชิ้นสรุป) และ nx-repair-report.css (nxrp- : แถบช่วงเวลา ปุ่ม PDF) */
+.nasx .nxrt .nxr-btn.ico { width: 44px; padding: 0; }
+.nxrt-pad { padding: 22px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.nxrt-crit { color: var(--nx-crit); } .nxrt-warn { color: var(--nx-warn); } .nxrt-ok { color: var(--nx-ok); } .nxrt-muted { color: var(--nx-muted); }
+.nxrt-mono { font-family: var(--nx-mono); font-size: 13px; }
+.nxrt-err { margin: 0; font-size: 14px; color: var(--nx-crit); }
+/* ศูนย์รายงาน: การ์ดลิงก์ */
+.nxrt-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.nasx .nxrt-link, .nxrt-link { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 14px; align-items: start; min-height: 76px; padding: 16px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); color: inherit; text-decoration: none; transition: border-color .15s; }
+.nxrt-link:hover, .nxrt-link:focus-visible { border-color: var(--nx-text); outline: none; }
+.nxrt-link > i { grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: rgb(var(--nx-w) / 0.07); color: var(--nx-soft); }
+.nxrt-link > i svg { width: 20px; height: 20px; }
+.nxrt-link b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxrt-link small { grid-column: 2; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+/* ตารางรายงาน — จอกว้างเป็นตาราง · จอแคบกว่า 900px เป็นการ์ดต่อแถว (ใส่ data-l ที่ td ตั้งแต่ช่องที่ 2) */
+.nxrt-tblc { padding: 0; overflow: hidden; }
+.nxrt-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxrt-tbl th { padding: 9px 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxrt-tbl th button, .nxrt-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.nxrt-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxrt-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxrt-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxrt-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxrt-tbl td { padding: 10px; border-top: 1px solid var(--nx-line); vertical-align: middle; overflow-wrap: anywhere; }
+.nxrt-tbl th:first-child, .nxrt-tbl td:first-child { padding-left: 22px; }
+.nxrt-tbl th:last-child, .nxrt-tbl td:last-child { padding-right: 22px; }
+.nxrt-tbl tbody tr:hover { background: rgb(var(--nx-w) / .03); }
+.nxrt-tbl tr.click { cursor: pointer; }
+.nxrt-tbl tr.click:focus-visible { outline: none; background: rgb(var(--nx-w) / .05); }
+.nxrt-tbl tfoot td { font-weight: 500; border-top: 1px solid var(--nx-line-hi); }
+.nxrt-tbl td small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxrt-tbl td a { color: inherit; }
+.nxrt-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrt-tbl th.r button { flex-direction: row-reverse; }
+.nxrt-tbl .nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrt-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 22px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxrt-pg div { display: flex; gap: 8px; align-items: center; }
+.nxrt-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 16px 22px; }
+.nxrt-tools .nxr-search { flex: 1 1 260px; max-width: 420px; }
+.nasx .nxrt-tools .nxr-search input { height: 44px; }
+/* กราฟ recharts ในหน้ารายงาน — สีแกน/เส้นตารางใช้ token ของธีม (ส่งผ่าน props ของ recharts เป็น "var(--nx-…)") */
+.nxrt-chart { width: 100%; height: 280px; min-width: 0; }
+.nxrt-chart .recharts-cartesian-grid line { stroke: var(--nx-line); }
+.nxrt-chart .recharts-text { fill: var(--nx-muted); font-size: 12.5px; }
+.nxrt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxrt-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--c, var(--nx-fill-b)); }
+
+@container nxr (max-width: 900px) {
+  .nxrt-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxrt-tbl thead { display: none; }
+  .nxrt-tbl, .nxrt-tbl tbody, .nxrt-tbl tfoot { display: block; }
+  .nxrt-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 18px; border-top: 1px solid var(--nx-line); }
+  .nxrt-tbl tbody tr:first-child { border-top: 0; }
+  .nxrt-tbl td { display: block; padding: 0 !important; border: 0; }
+  .nxrt-tbl td.r, .nxrt-tbl td.nw { text-align: left; white-space: normal; }
+  .nxrt-tbl td.is-nil { display: none; }
+  .nxrt-tbl td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); margin-right: 6px; }
+  .nxrt-tbl td small { display: inline; margin-left: 8px; }
+  .nxrt-pg, .nxrt-tools { padding: 12px 18px; }
+}
+@container nxr (max-width: 560px) {
+  .nxrt-links { grid-template-columns: minmax(0, 1fr); }
+  .nxrt-pad { padding: 16px; }
+  .nxrt-chart { height: 240px; }
+}
+@media print {
+  .nxrt .nxrp-bar, .nxrt .nxrp-custom, .nxrt .nxrp-title .nxr-btn, .nxrt-tools, .nxrt-pg { display: none !important; }
+}
