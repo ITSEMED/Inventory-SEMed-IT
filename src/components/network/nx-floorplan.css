@@ -312,7 +312,8 @@
 .nxfp.hud .nxfp-cov button { border-left: 0; border-top: 1px solid var(--nx-line); }
 .nxfp.hud.h-stats .nxfb-lift { left: 324px; }
 /* แผงรายการ: ขวา */
-.nxfp.hud .nxfp-side { top: var(--hud-top); right: 12px; bottom: var(--hud-bottom); width: min(380px, calc(100% - 24px)); overflow-y: auto; align-content: start; scrollbar-width: thin; transform: translateX(115%); }
+.nxfp.hud .nxfp-side { top: var(--hud-top); right: 12px; bottom: var(--hud-bottom); width: min(380px, calc(100% - 24px)); overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; transform: translateX(115%); }
+.nxfp.hud .nxfp-side > * { flex: none; }
 .nxfp.hud.h-list .nxfp-side { transform: none; }
 /* แถบที่บอกว่ากำลังวางอะไร: ลอยเหนือแถบควบคุม */
 .nxfp.hud .nxfp-note { position: absolute; z-index: 7; left: 50%; bottom: var(--hud-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--nx-info); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); }

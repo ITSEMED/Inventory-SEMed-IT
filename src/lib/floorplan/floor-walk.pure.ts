@@ -75,7 +75,7 @@ export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
  * ผนังที่ใกล้จุด (px, py — หน่วยของแผ่นชั้น) ที่สุดสำหรับวางช่องเปิดกว้าง width: คืนลำดับห้อง ด้านของห้อง และจุดกลางช่องตามแนวผนัง (ปัดลงตาราง 0.25 และไม่เลยปลายผนัง)
  * ข้ามผนังด้านในของมุมที่ตัดและผนังที่สั้นกว่าช่อง · null = ไม่มีผนังในระยะ maxDist
  */
-export function nearestWallRun(runs: WallRun[][], px: number, py: number, width: number, maxDist = 2): { room: number; run: WallRun; along: number } | null {
+export function nearestWallRun(runs: WallRun[][], px: number, py: number, width: number, maxDist = 3): { room: number; run: WallRun; along: number } | null {
   let best: { room: number; run: WallRun; along: number } | null = null, bd = maxDist;
   runs.forEach((list, room) => list.forEach((run) => {
     if (!run.side || run.to - run.from < width + 0.1) return;
