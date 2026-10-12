@@ -14,12 +14,13 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
  * เรียกฟังก์ชันนี้ (defense อยู่ที่ page.tsx ไม่ใช่ที่นี่) revalidate สั้น 20 วิ เหมือนกระดานอื่น
  *
  * ⚠️ unstable_cache ทำ Date กลายเป็น string ตอน cache hit (บั๊กคลาสเดียวกับที่เคยเจอที่ /repairs,
- * /design, /reports/mttr) — ผู้เรียกต้อง revive `createdAt`/`rejectedAt`/`promotedAt` เป็น Date เอง
+ * /design, /reports/mttr) — ผู้เรียกต้องถือว่า `createdAt`/`rejectedAt`/`promotedAt` (รวมของ supporters) อาจเป็นข้อความ ISO — แปลงด้วย new Date() ก่อนเรียก method
  */
 const IDEA_LIST_INCLUDE = {
   reporter: { select: { id: true, fullName: true } },
   department: { select: { id: true, name: true } },
-  supporters: { select: { id: true } },
+  // หน้า /ideas แสดงใบที่เลือกในแผงขวาโดยไม่โหลดซ้ำ จึงต้องมีชื่อและแผนกของคนที่กด "เจอปัญหาเดียวกัน" มาด้วย
+  supporters: { select: { id: true, createdAt: true, employee: { select: { fullName: true, department: { select: { name: true } } } } }, orderBy: { createdAt: "asc" } },
   project: { select: { id: true, name: true } },
 } satisfies Prisma.ImprovementIdeaInclude;
 
