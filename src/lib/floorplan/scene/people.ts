@@ -15,9 +15,11 @@ export interface PersonSpec extends Cycle {
   /** เลื่อนเวลาเริ่มของวงจร ให้แต่ละคนไม่ลุกพร้อมกัน */ ph: number;
   /** เลขคงที่ของคนนี้ ใช้เลือกสีเสื้อ กางเกง ผิว ผม และแขนเสื้อ */ look: number;
   /** ไม่วาดตอนนั่งอยู่ที่จุดเริ่ม (คนที่มาจากชั้นอื่น จุดเริ่มคือหน้าลิฟต์) · ไม่วาดตอนอยู่ที่ปลายทาง (คนที่ขึ้นลิฟต์ไปชั้นอื่น) */ hideSeated?: boolean; hideAway?: boolean;
-  /** เส้นทางอื่นของคนนี้ (เริ่มจุดเดียวกับ path) — แต่ละรอบสลับไปทีละเส้นทาง: รอบนี้ไปกินน้ำ รอบหน้าไปห้องอื่น */ alts?: { path: Pt[]; len: number[] }[];
+  /** เส้นทางอื่นของคนนี้ (เริ่มจุดเดียวกับ path) — แต่ละรอบสลับไปทีละเส้นทาง: รอบนี้ไปกินน้ำ รอบหน้าไปห้องอื่น */ alts?: { path: Pt[]; len: number[]; /** ไม่วาดตอนอยู่ที่ปลายทางของเส้นทางนี้ (เดินไปขึ้นลิฟต์) */ hide?: boolean; /** จุดที่หันหน้าเข้าหาที่ปลายทางของเส้นทางนี้ */ faceAt?: Pt }[];
   /** ลูกค้าเดินไล่จุดตรวจ: เดินทีละช่วงต่อกัน หยุดที่ปลายช่วงตาม stay แล้วไปช่วงถัดไป ไม่ย้อนกลับ · ช่วงรอ (sit) ก่อนเริ่มรอบใหม่ไม่วาด */ tour?: { path: Pt[]; len: number[]; stay: number }[];
   /** จุดที่หันหน้าเข้าหาตอนยืนอยู่ที่ปลายทาง (คู่สนทนา) — ไม่ใส่ = เหลียวซ้ายขวา */ faceAt?: Pt;
+  /** เจ้าหน้าที่ประจำจุด: ยังไม่ลุกจากที่นั่งตราบที่มีลูกค้า (คนที่มี tour) อยู่ในระยะ r จากจุด at — นาฬิกาของคนนี้หยุดเดินระหว่างนั้น */ holdNear?: { at: Pt; r: number };
+  /** สีเสื้อที่กำหนดเอง (ไม่ใส่ = เลือกจากชุดสีตาม look) */ shirt?: number;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
 export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
@@ -33,7 +35,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
   const col = new THREE.Color(), pick = (list: number[], k: number) => list[((k % list.length) + list.length) % list.length];
   const yaw = specs.map((p) => p.seatYaw);
   specs.forEach((p, i) => {
-    const shirt = pick(colors.shirt, p.look), pants = pick(colors.pants, p.look >> 1), skin = pick(colors.skin, p.look >> 2), hair = pick(colors.hair, p.look >> 3);
+    const shirt = p.shirt ?? pick(colors.shirt, p.look), pants = pick(colors.pants, p.look >> 1), skin = pick(colors.skin, p.look >> 2), hair = pick(colors.hair, p.look >> 3);
     const sleeve = p.look % 3 === 0 ? skin : shirt;
     // ลำดับชิ้น: ลำตัว · ต้นแขน ซ/ข · ปลายแขน ซ/ข · ต้นขา ซ/ข · หน้าแข้ง ซ/ข | หัว · ผม · มือ ซ/ข · เท้า ซ/ข
     [shirt, shirt, shirt, sleeve, sleeve, pants, pants, pants, pants].forEach((c, k) => cyl.setColorAt(i * CYL + k, col.setHex(c)));
@@ -53,7 +55,8 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     ball.setMatrixAt(idx, a.makeScale(sx, sy, sz).setPosition(px, py, pz).premultiply(root));
   };
 
-  const pos = new Float32Array(n * 2);
+  const pos = new Float32Array(n * 2), hold = new Float32Array(n), shown = new Uint8Array(n);
+  const tourists = specs.map((p, i) => (p.tour?.length ? i : -1)).filter((i) => i >= 0);
   let posed = false;
   function update(ts: number, dt: number, still: boolean) {
     if (still && posed) return;
@@ -61,7 +64,9 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     const turn = 1 - Math.exp(-dt * 9);
     specs.forEach((p, i) => {
       // เลือกเส้นทางของรอบนี้: ปกติ = path เดียวไป-กลับ · alts = สลับเส้นทางทีละรอบ · tour = เดินต่อกันทีละช่วง
-      let path = p.path, len = p.len, st: Step = { s: 0, dir: 0, seated: 1, away: false }, waiting = false;
+      let path = p.path, len = p.len, st: Step = { s: 0, dir: 0, seated: 1, away: false }, waiting = false, hideAway = p.hideAway, faceAt = p.faceAt;
+      // เวลาของคนนี้ = เวลาของฉาก หักช่วงที่ถูกรั้งไว้ที่ที่นั่ง (holdNear)
+      const tp = ts + p.ph - hold[i];
       const span = (l: number[]) => (l[l.length - 1] ?? 0) / WALK_SPEED;
       if (still) { /* นั่งอยู่กับที่ */ }
       else if (p.tour?.length) {
@@ -72,9 +77,14 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         else { u -= p.sit; for (let li = 0; li < p.tour.length; li++) { const l = p.tour[li], w = span(l.len); if (u < w + l.stay || li === p.tour.length - 1) { path = l.path; len = l.len; st = u < w ? { s: u * WALK_SPEED, dir: 1, seated: 0, away: false } : { s: l.len[l.len.length - 1], dir: 0, seated: 0, away: true }; break; } u -= w + l.stay; } }
       } else if (p.alts?.length) {
         const routes = [{ path: p.path, len: p.len }, ...p.alts], cyc = routes.map((r) => p.sit + 2 * span(r.len) + p.stay), total = cyc.reduce((a, b) => a + b, 0);
-        let u = (((ts + p.ph) % total) + total) % total, ri = 0; while (ri < routes.length - 1 && u >= cyc[ri]) { u -= cyc[ri]; ri++; }
+        let u = ((tp % total) + total) % total, ri = 0; while (ri < routes.length - 1 && u >= cyc[ri]) { u -= cyc[ri]; ri++; }
         path = routes[ri].path; len = routes[ri].len; st = stepAt(u, { len, sit: p.sit, stay: p.stay });
-      } else st = stepAt(ts + p.ph, p);
+        if (ri > 0) { hideAway = p.alts[ri - 1].hide; faceAt = p.alts[ri - 1].faceAt; }
+      } else st = stepAt(tp, p);
+      if (p.holdNear && !still && st.seated === 1 && !st.dir && !st.away) {
+        const h = p.holdNear;
+        for (const j of tourists) if (shown[j] && Math.hypot(pos[j * 2] - h.at[0], pos[j * 2 + 1] - h.at[1]) < h.r) { hold[i] += dt; break; }
+      }
       const tot = len[len.length - 1] ?? 0, pose = poseAt(st, tot, ts + p.ph);
       let x: number, z: number, want = yaw[i];
       if (st.seated > 0 || path.length < 2 || (!st.dir && !st.away)) {
@@ -88,12 +98,13 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
       }
       pos[i * 2] = x; pos[i * 2 + 1] = z;
-      if (st.away && p.faceAt) want = Math.atan2(p.faceAt[0] - x, p.faceAt[1] - z);
+      if (st.away && faceAt) want = Math.atan2(faceAt[0] - x, faceAt[1] - z);
       const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
-      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away && !p.faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
-      const hidden = waiting || (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (p.hideAway && st.away), sc = hidden ? 0 : scale;
+      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away && !faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
+      const hidden = waiting || (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (!!hideAway && st.away), sc = hidden ? 0 : scale;
+      shown[i] = hidden ? 0 : 1;
       if (sc !== 1) root.multiply(rot.makeScale(sc, sc, sc));
       const c = i * CYL, s = i * BALL, hip = pose.hipY, sh = hip + TORSO - 0.05;
       a.makeScale(0.36, TORSO, 0.21).setPosition(0, hip + TORSO / 2 - 0.02, 0); cyl.setMatrixAt(c, a.premultiply(root));

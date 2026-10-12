@@ -13,12 +13,12 @@ import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/fl
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
-import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
-import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
 
@@ -232,7 +232,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       outlines: bd.floors.map((fl) => fl.outline), partitions: bd.floors.map((fl) => fl.partitions),
     }));
   }, [buildings, walkRooms]);
-  const sceneLive = useMemo(() => { const tours: SceneTour[] = []; const desks = buildings.flatMap((bd, bi) => {
+  const sceneLive = useMemo(() => { const tours: SceneTour[] = [], staff = new Map<number, SceneStaff[]>(); const desks = buildings.flatMap((bd, bi) => {
     // จุดยืนหน้าลิฟต์ (ไม่มีลิฟต์ใช้บันได) ของแต่ละชั้น — คนบางโต๊ะเดินมาที่นี่แล้วไปโผล่ชั้นติดกัน
     const lift = (rooms: WalkRoom[]): Pt | null => {
       const li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doorFront(rooms, li, 0.8) : null;
@@ -262,6 +262,20 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       for (let i = 1; i < pts.length; i++) { const leg = findPath(me.grid, pts[i - 1], pts[i]); if (leg && leg.length > 1) legs.push(leg); }
       if (legs.length >= 2) for (let n = 0; n < 3; n++) tours.push({ b: bi, f: fi, legs, wait: 8 + n * 5, ph: n * 31 + fi * 7, look: 101 + n * 7 + fi });
     });
+    // เจ้าหน้าที่ประจำจุด (ของวางที่มีที่นั่งเจ้าหน้าที่): สลับไปแวะตู้น้ำ/เครื่องถ่ายเอกสาร เดินไปคุยกับเจ้าหน้าที่จุดถัดไป และเดินไปลิฟต์ (ไปส่งเอกสาร หายไปช่วงหนึ่ง) — ไม่ลุกตอนมีลูกค้าอยู่หน้าจุด
+    bd.floors.forEach((fl, fi) => {
+      const me = per[fi], seats = fl.props.flatMap((pr) => propStaffSeats(pr).map((st) => ({ pr, st })));
+      seats.forEach(({ pr, st }, k) => {
+        const from: Pt = st.side, seed = Math.abs(pr.id) + k, routes: SceneStaff["routes"] = [];
+        const go = (to: Pt, extra?: { hide?: boolean; face?: Pt }) => { const path = findPath(me.grid, from, to); if (path && path.length > 1) routes.push({ pts: path, ...extra }); };
+        const others = me.spots.filter((sp) => Math.hypot((sp[0] - pr.x) * PLATE_W, (sp[1] - pr.y) * PLATE_D) > 2.5);
+        if (others.length) go(others[seed % others.length]);
+        const mate = seats.length > 1 ? seats[(k + 1) % seats.length].st : null;
+        if (mate) go(mate.side, { face: [mate.x, mate.y] });
+        if (me.lift) go(me.lift, { hide: true });
+        staff.set(pr.id, [...(staff.get(pr.id) ?? []), { seat: [st.x, st.y], side: st.side, yaw: st.yaw, shirt: PROP_COLORS[st.shirt], routes, hold: propVisitSpot(pr) ?? undefined }]);
+      });
+    });
     return bd.floors.flatMap((fl, fi) => pairUp(per[fi], fl.desks.map((d) => {
       const me = per[fi], seat = deskSeat(d.x, d.y, d.rotation), seed = Math.abs(d.id), base = { id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, screen: d.occupied ? d.pc : null };
       if (!d.occupied) return { ...base, walk: null };
@@ -275,13 +289,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const extra = [5, 11].map((k) => deskWalk(me.rooms, me.grid, seat, seed + k, me.spots)).filter((w): w is Pt[] => !!w && w.length > 1);
       return { ...base, walk: deskWalk(me.rooms, me.grid, seat, seed, me.spots), walks: extra };
     })));
-  }); return { desks, tours }; }, [buildings, walkRooms, checkSeq]);
+  }); return { desks, tours, staff }; }, [buildings, walkRooms, checkSeq]);
   const sceneDesks = sceneLive.desks;
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;
   /** สถานะของเครื่องที่ผูกกับของวาง (ไฟสถานะในฉากและสีป้าย) — null = ไม่ได้ผูก */
   const toneOf = useCallback((p: { assetId: number | null }) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return a ? propTone(a.status, a.warrantyDays) : null; }, [linkById]);
-  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, tone: toneOf(p) })), [allProps, movingProp, toneOf]);
+  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, tone: toneOf(p), staff: sceneLive.staff.get(p.id) })), [allProps, movingProp, toneOf, sceneLive]);
   const sceneView: SceneView = {
     b, f, stacked, top, spin, pan, wifi, focus: level === "floor" ? fly : null, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm && !openArm,
     wall: openArm && level === "floor" ? { width: openArm.width } : null, selOpening: openSel && !openArm && level === "floor" ? { room: openSel.ri, i: openSel.i } : null,

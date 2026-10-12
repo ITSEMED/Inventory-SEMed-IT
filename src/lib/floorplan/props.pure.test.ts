@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampPropScale, PROP_BUILDERS, PROP_CATALOG, PROP_GROUPS, propFootprint, snapPropPos, type PropKit } from "./props.pure";
+import { CHECK_SEQUENCE_DEFAULT, CHECK_STATION_TYPES, clampPropScale, PROP_BUILDERS, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, propFootprint, propHasStaff, propStaffSeats, snapPropPos, type PropKit } from "./props.pure";
 import { PLATE_D, PLATE_W } from "./floor-walk.pure";
 
 /** กรอบของชิ้นงานที่ builder วาดจริง */
@@ -54,4 +54,24 @@ test("clampPropScale / snapPropPos", () => {
   assert.equal(clampPropScale(0.1), 0.5); assert.equal(clampPropScale(9), 2); assert.equal(clampPropScale(1.234), 1.25);
   const [x, y] = snapPropPos(0.5031, 0.5031);
   assert.ok(Math.abs((x * PLATE_W) / 0.25 - Math.round((x * PLATE_W) / 0.25)) < 1e-9 && Math.abs((y * PLATE_D) / 0.25 - Math.round((y * PLATE_D) / 0.25)) < 1e-9);
+});
+
+test("เจ้าหน้าที่ประจำจุด: ที่นั่งอยู่ในกรอบของชิ้นงาน หมุนตามของ และ kit ที่รับตัวคนเองจะไม่ได้ชิ้นส่วนของตัวคน", () => {
+  assert.ok(propHasStaff("weigh") && propHasStaff("reg") && !propHasStaff("xray") && !propHasStaff("copier"));
+  for (const p of PROP_CATALOG) for (const st of propStaffSeats({ x: 0.5, y: 0.5, type: p.type, rotation: 0, scale: 1 })) {
+    assert.ok(Math.abs((st.x - 0.5) * PLATE_W) <= p.w / 2 && Math.abs((st.y - 0.5) * PLATE_D) <= p.d / 2, `${p.type} ที่นั่งอยู่นอกกรอบ`);
+  }
+  const [a] = propStaffSeats({ x: 0.5, y: 0.5, type: "reg", rotation: 0, scale: 1 }), [b] = propStaffSeats({ x: 0.5, y: 0.5, type: "reg", rotation: 180, scale: 2 });
+  assert.ok(Math.abs((a.x - 0.5) + (b.x - 0.5) / 2) < 1e-9 && Math.abs((a.y - 0.5) + (b.y - 0.5) / 2) < 1e-9, "หมุน 180 องศา + ขยาย 2 เท่า = อยู่ฝั่งตรงข้ามและไกลขึ้นสองเท่า");
+  assert.ok(Math.abs(Math.cos(a.yaw) + Math.cos(b.yaw)) < 1e-9, "หันกลับด้านเมื่อหมุน 180 องศา");
+  let withPerson = 0, without = 0;
+  PROP_BUILDERS.reg({ box: () => { without += 1; }, cyl: () => { without += 1; } });
+  PROP_BUILDERS.reg({ box: () => { withPerson += 1; }, cyl: () => { withPerson += 1; }, person: () => {} });
+  assert.ok(withPerson < without, "ส่ง person มา = ไม่ปั้นตัวคนติดกับของ");
+});
+
+test("ลำดับจุดตรวจ: ทุกชนิดในลำดับตั้งต้นและรายการที่เลือกได้มีในคลัง และจุดชั่งน้ำหนักวัดส่วนสูงอยู่ในหมวดจุดตรวจ", () => {
+  for (const t of [...CHECK_SEQUENCE_DEFAULT, ...CHECK_STATION_TYPES]) assert.ok(PROP_BY_TYPE[t], t);
+  for (const t of CHECK_SEQUENCE_DEFAULT) assert.ok(CHECK_STATION_TYPES.includes(t), t);
+  assert.equal(PROP_BY_TYPE.weigh.group, "check");
 });

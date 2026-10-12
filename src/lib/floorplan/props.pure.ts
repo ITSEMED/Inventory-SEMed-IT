@@ -18,6 +18,11 @@ export interface PropKit {
   box(w: number, h: number, d: number, x: number, y0: number, z: number, m: PropMat): void;
   /** ทรงกระบอก: แกนตั้ง = ก้นอยู่ที่ y0 · แกน x หรือ z (ล้อ ท่อ) = (x, y0, z) เป็นจุดกึ่งกลาง · rTop = รัศมีด้านบน (ทรงสอบ) */
   cyl(r: number, h: number, x: number, y0: number, z: number, m: PropMat, rTop?: number, axis?: "x" | "y" | "z"): void;
+  /**
+   * เจ้าหน้าที่ประจำจุดนั่งที่ (x, z) หันหน้าไปทาง dir (1 = +z · -1 = -z) — ถ้า kit มีฟังก์ชันนี้ ตัวปั้นจะไม่ปั้นตัวคนติดกับของ (เหลือแต่เก้าอี้)
+   * ฉากใช้ทางนี้: เจ้าหน้าที่เป็นคนในฉากที่ลุกเดินได้ (propStaffSeats) · ภาพย่อในคลังและเงาตัวอย่างไม่ส่ง จึงยังเห็นคนนั่งอยู่
+   */
+  person?(x: number, z: number, dir: 1 | -1, shirt: PropMat): void;
 }
 export type PropGroup = "office" | "it" | "lounge" | "ward" | "check" | "lab" | "cold" | "misc";
 export const PROP_GROUPS: { key: PropGroup; label: string }[] = [
@@ -108,6 +113,21 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "hearing", label: "ตู้ตรวจการได้ยิน", group: "check", w: 2.4, d: 1.5, h: 1.55 },
   { type: "xray", label: "เครื่องเอกซเรย์", group: "check", w: 2.6, d: 1.7, h: 1.55 },
   { type: "labwork", label: "โต๊ะแลปมีเจ้าหน้าที่", group: "lab", w: 1.5, d: 1.3, h: 1.2 },
+  // เพิ่ม 2569-10-12 หลังไล่ตรวจทุกหมวด (ผู้ใช้แจ้งว่าหมวดจุดตรวจขาดจุดชั่งน้ำหนักวัดส่วนสูง)
+  { type: "weigh", label: "จุดชั่งน้ำหนักวัดส่วนสูง", group: "check", w: 1.6, d: 1.4, h: 1.5 },
+  { type: "urinedrop", label: "จุดรับ-ส่งตัวอย่างปัสสาวะ", group: "check", w: 1.4, d: 1.3, h: 1.2 },
+  { type: "ekg", label: "จุดตรวจคลื่นไฟฟ้าหัวใจ (EKG)", group: "check", w: 2.2, d: 1.9, h: 1.2 },
+  { type: "doctor", label: "จุดพบแพทย์", group: "check", w: 1.5, d: 1.7, h: 1.2 },
+  { type: "result", label: "จุดรับผลตรวจ / ชำระเงิน", group: "check", w: 1.8, d: 1.4, h: 1.25 },
+  { type: "labelprinter", label: "เครื่องพิมพ์สติกเกอร์ / บาร์โค้ด", group: "it", w: 0.6, d: 0.55, h: 0.86, asset: ["14"] },
+  { type: "dining", label: "โต๊ะอาหาร 4 ที่นั่ง", group: "lounge", w: 1.5, d: 1.6, h: 0.78 },
+  { type: "microwave", label: "ตู้วางไมโครเวฟ", group: "lounge", w: 0.7, d: 0.5, h: 1.15 },
+  { type: "stretcher", label: "เปลนอนเข็นผู้ป่วย", group: "ward", w: 0.75, d: 2.0, h: 0.85 },
+  { type: "biobin", label: "ถังขยะติดเชื้อ", group: "lab", w: 0.45, d: 0.45, h: 0.7 },
+  { type: "handpallet", label: "รถลากพาเลต", group: "cold", w: 0.7, d: 1.5, h: 1.15 },
+  { type: "sink", label: "อ่างล้างมือ", group: "misc", w: 0.6, d: 0.5, h: 1.1 },
+  { type: "aed", label: "ตู้ AED", group: "misc", w: 0.45, d: 0.3, h: 1.4 },
+  { type: "queue", label: "เสากั้นจัดคิว", group: "misc", w: 1.6, d: 0.36, h: 0.95 },
 ];
 export const PROP_BY_TYPE: Record<string, PropDef> = Object.fromEntries(PROP_CATALOG.map((p) => [p.type, p]));
 
@@ -115,7 +135,9 @@ const wheels = (k: PropKit, hx: number, hz: number, r = 0.05) => { for (const sx
 const legs = (k: PropKit, hx: number, hz: number, h: number, m: PropMat = "steel", r = 0.025) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(r, h, sx * hx, 0, sz * hz, m); };
 /** เจ้าหน้าที่นั่งประจำจุด พร้อมเก้าอี้กลม — dir 1 = หันหน้าไปทาง +z · -1 = หันไปทาง -z */
 const staff = (k: PropKit, x: number, z: number, shirt: PropMat, dir: 1 | -1 = 1) => {
-  k.cyl(0.17, 0.05, x, 0.34, z, "dark"); k.cyl(0.03, 0.34, x, 0, z, "steel"); k.box(0.34, 0.44, 0.22, x, 0.4, z, shirt); k.box(0.3, 0.13, 0.36, x, 0.39, z + 0.2 * dir, "dark");
+  k.cyl(0.17, 0.05, x, 0.34, z, "dark"); k.cyl(0.03, 0.34, x, 0, z, "steel");
+  if (k.person) { k.person(x, z, dir, shirt); return; }
+  k.box(0.34, 0.44, 0.22, x, 0.4, z, shirt); k.box(0.3, 0.13, 0.36, x, 0.39, z + 0.2 * dir, "dark");
   for (const s of [-1, 1]) k.box(0.09, 0.1, 0.34, x + s * 0.2, 0.62, z + 0.18 * dir, shirt); k.cyl(0.035, 0.05, x, 0.84, z, "skin"); k.cyl(0.12, 0.2, x, 0.89, z, "skin", 0.11); k.cyl(0.125, 0.07, x, 1.05, z - 0.01 * dir, "dark", 0.1);
 };
 /** เก้าอี้ผู้รับบริการ (หันหน้าไปทาง -z เข้าหาเจ้าหน้าที่) */
@@ -462,6 +484,77 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
     k.box(0.06, 1.3, 0.9, 0.75, 0, -0.3, "white"); k.box(0.02, 0.4, 0.5, 0.75, 0.75, -0.3, "glass"); k.box(0.5, 0.05, 0.6, 1.05, 0.61, -0.3, "white"); k.box(0.05, 0.61, 0.56, 1.26, 0, -0.3, "steel");
     k.box(0.3, 0.24, 0.03, 1.05, 0.72, -0.52, "dark"); k.box(0.26, 0.2, 0.006, 1.05, 0.74, -0.5, "screen"); k.box(0.16, 0.18, 0.005, 0.72, 1.05, 0.0, "yellow");
   },
+  weigh(k) {
+    // เครื่องชั่งพร้อมเสาวัดส่วนสูงทางซ้าย · โต๊ะจดผลพร้อมเจ้าหน้าที่ทางขวา
+    k.box(0.44, 0.07, 0.5, -0.5, 0, 0.2, "steel"); k.box(0.36, 0.01, 0.42, -0.5, 0.07, 0.2, "dark"); k.box(0.06, 1.4, 0.05, -0.5, 0.07, -0.04, "steel");
+    k.box(0.3, 0.03, 0.2, -0.5, 1.42, 0.08, "white"); k.box(0.22, 0.14, 0.05, -0.5, 1.0, 0.0, "white"); k.box(0.16, 0.08, 0.006, -0.5, 1.03, 0.028, "screen");
+    k.box(0.8, 0.05, 0.5, 0.35, 0.61, -0.1, "white"); for (const sx of [0.0, 0.7]) k.box(0.05, 0.61, 0.44, sx, 0, -0.1, "steel");
+    k.box(0.26, 0.02, 0.2, 0.25, 0.66, -0.05, "white"); k.box(0.3, 0.2, 0.02, 0.5, 0.66, -0.22, "dark"); k.box(0.26, 0.16, 0.006, 0.5, 0.68, -0.208, "screen");
+    staff(k, 0.35, -0.52, "teal");
+  },
+  urinedrop(k) {
+    smallDesk(k, 1.2, 0.55, -0.05); k.box(0.5, 0.16, 0.34, -0.3, 0.66, -0.05, "steel");
+    for (let i = 0; i < 4; i++) k.cyl(0.035, 0.09, -0.45 + i * 0.1, 0.82, -0.05, i % 2 ? "yellow" : "white");
+    k.box(0.34, 0.3, 0.3, 0.3, 0.66, -0.08, "white"); k.box(0.26, 0.2, 0.01, 0.3, 0.71, 0.075, "glass"); k.box(0.3, 0.2, 0.01, 0.0, 0.95, 0.2, "white"); k.cyl(0.015, 0.34, 0.0, 0.61, 0.2, "steel");
+    k.cyl(0.16, 0.5, 0.55, 0, 0.42, "yellow", 0.18); staff(k, -0.1, -0.52, "white");
+  },
+  ekg(k) {
+    // เตียงตรวจทางซ้าย · รถเข็นเครื่อง EKG และเจ้าหน้าที่ทางขวา
+    k.box(0.7, 0.1, 1.8, -0.7, 0.5, 0, "blue"); k.box(0.7, 0.08, 0.4, -0.7, 0.6, -0.68, "white"); for (const sx of [-0.3, 0.3]) for (const sz of [-0.8, 0.8]) k.cyl(0.025, 0.5, -0.7 + sx, 0, sz, "steel");
+    k.box(0.5, 0.03, 0.4, 0.35, 0.3, 0.1, "steel"); k.box(0.5, 0.03, 0.4, 0.35, 0.72, 0.1, "steel"); for (const sx of [-0.22, 0.22]) for (const sz of [-0.17, 0.17]) k.cyl(0.015, 0.72, 0.35 + sx, 0.05, 0.1 + sz, "steel");
+    for (const sx of [-0.22, 0.22]) for (const sz of [-0.17, 0.17]) k.cyl(0.05, 0.04, 0.35 + sx, 0.05, 0.1 + sz, "dark", 0.05, "x");
+    k.box(0.4, 0.14, 0.3, 0.35, 0.75, 0.1, "white"); k.box(0.34, 0.24, 0.02, 0.35, 0.89, -0.03, "dark"); k.box(0.3, 0.2, 0.006, 0.35, 0.91, -0.016, "screen"); k.box(0.3, 0.012, 0.1, 0.35, 0.89, 0.2, "white");
+    staff(k, 0.8, -0.5, "white");
+  },
+  doctor(k) {
+    k.box(1.3, 0.05, 0.65, 0, 0.61, -0.1, "wood"); k.box(1.24, 0.5, 0.03, 0, 0.11, 0.2, "wood"); for (const sx of [-0.62, 0.62]) k.box(0.04, 0.61, 0.6, sx, 0, -0.1, "wood");
+    k.box(0.44, 0.28, 0.03, -0.3, 0.72, -0.18, "dark"); k.box(0.4, 0.24, 0.006, -0.3, 0.74, -0.2, "screen"); k.box(0.06, 0.07, 0.06, -0.3, 0.66, -0.18, "dark"); k.box(0.34, 0.015, 0.12, -0.3, 0.66, 0.0, "dark");
+    k.box(0.24, 0.02, 0.3, 0.25, 0.66, -0.02, "white"); k.cyl(0.05, 0.1, 0.52, 0.66, -0.2, "teal"); k.cyl(0.012, 0.3, 0.5, 0.66, 0.1, "dark", 0.012, "x");
+    staff(k, 0.0, -0.62, "white"); guestChair(k, 0.0, 0.62);
+  },
+  result(k) {
+    k.box(1.8, 0.95, 0.1, 0, 0, 0.16, "white"); k.box(1.84, 0.04, 0.3, 0, 0.95, 0.1, "steel"); k.box(1.8, 0.05, 0.55, 0, 0.61, -0.16, "white"); for (const x of [-0.87, 0.87]) k.box(0.06, 0.61, 0.6, x, 0, -0.16, "steel");
+    k.box(0.4, 0.26, 0.04, -0.3, 0.72, -0.14, "dark"); k.box(0.34, 0.2, 0.01, -0.3, 0.75, -0.165, "screen"); k.box(0.3, 0.14, 0.26, 0.4, 0.66, -0.16, "dark"); k.box(0.18, 0.1, 0.02, 0.4, 0.8, -0.1, "screen");
+    k.box(0.3, 0.1, 0.24, 0.0, 0.66, -0.18, "white"); k.box(0.26, 0.01, 0.16, 0.0, 0.76, -0.1, "white"); k.box(0.5, 0.22, 0.02, 0, 1.02, 0.22, "white"); k.box(0.36, 0.05, 0.005, 0, 1.1, 0.232, "yellow");
+    staff(k, -0.15, -0.5, "teal");
+  },
+  labelprinter(k) {
+    k.box(0.58, 0.5, 0.52, 0, 0, 0, "wood"); k.box(0.02, 0.4, 0.01, 0, 0.05, 0.265, "dark");
+    k.box(0.3, 0.26, 0.4, -0.08, 0.5, 0, "dark"); k.box(0.22, 0.02, 0.06, -0.08, 0.6, 0.21, "white"); k.box(0.1, 0.05, 0.01, -0.08, 0.68, 0.201, "screen"); k.cyl(0.09, 0.2, 0.2, 0.62, -0.05, "white", 0.09, "x");
+    k.box(0.22, 0.012, 0.3, -0.08, 0.76, 0.0, "steel"); k.cyl(0.03, 0.1, 0.2, 0.76, 0.15, "yellow");
+  },
+  dining(k) {
+    k.box(1.2, 0.05, 0.75, 0, 0.61, 0, "wood"); legs(k, 0.52, 0.3, 0.61, "steel", 0.03);
+    for (const sx of [-0.32, 0.32]) for (const sz of [-1, 1]) { k.box(0.4, 0.05, 0.38, sx, 0.36, sz * 0.58, "fabric"); k.box(0.4, 0.36, 0.05, sx, 0.41, sz * 0.75, "fabric"); for (const a of [-0.16, 0.16]) for (const c of [-0.14, 0.14]) k.cyl(0.016, 0.36, sx + a, 0, sz * 0.58 + c, "steel"); }
+  },
+  microwave(k) {
+    k.box(0.7, 0.72, 0.5, 0, 0, 0, "white"); for (const y of [0.24, 0.48]) k.box(0.62, 0.015, 0.01, 0, y, 0.252, "dark"); k.box(0.72, 0.03, 0.52, 0, 0.72, 0, "wood");
+    k.box(0.5, 0.3, 0.36, -0.05, 0.75, 0, "steel"); k.box(0.32, 0.2, 0.01, -0.11, 0.8, 0.181, "dark"); k.box(0.1, 0.22, 0.01, 0.13, 0.79, 0.181, "dark"); k.cyl(0.05, 0.1, 0.27, 1.05, 0, "red", 0.04);
+  },
+  stretcher(k) {
+    k.box(0.68, 0.1, 1.9, 0, 0.62, 0, "blue"); k.box(0.62, 0.07, 0.4, 0, 0.72, -0.7, "white"); k.box(0.7, 0.04, 1.94, 0, 0.58, 0, "steel");
+    for (const sx of [-0.3, 0.3]) for (const sz of [-0.8, 0.8]) k.cyl(0.02, 0.5, sx, 0.08, sz, "steel"); wheels(k, 0.3, 0.8, 0.06);
+    for (const sx of [-0.34, 0.34]) { k.box(0.02, 0.02, 1.2, sx, 0.84, 0.05, "steel"); for (const sz of [-0.5, 0.6]) k.cyl(0.012, 0.14, sx, 0.71, sz, "steel"); }
+  },
+  biobin(k) {
+    k.cyl(0.2, 0.6, 0, 0, 0, "red", 0.22); k.cyl(0.22, 0.05, 0, 0.6, 0, "dark", 0.2); k.box(0.2, 0.2, 0.01, 0, 0.25, 0.21, "yellow"); k.box(0.24, 0.03, 0.1, 0, 0, 0.2, "dark");
+  },
+  handpallet(k) {
+    for (const sx of [-0.2, 0.2]) { k.box(0.16, 0.06, 1.15, sx, 0.06, 0.15, "yellow"); k.cyl(0.04, 0.12, sx, 0.04, 0.62, "dark", 0.04, "x"); }
+    k.box(0.56, 0.3, 0.2, 0, 0.06, -0.5, "yellow"); k.cyl(0.09, 0.1, 0, 0.09, -0.55, "dark", 0.09, "x"); k.cyl(0.025, 0.8, 0, 0.32, -0.6, "dark"); k.box(0.4, 0.04, 0.04, 0, 1.1, -0.6, "dark");
+  },
+  sink(k) {
+    k.box(0.6, 0.78, 0.46, 0, 0, 0, "white"); k.box(0.02, 0.6, 0.01, 0, 0.08, 0.232, "dark"); k.box(0.6, 0.06, 0.5, 0, 0.78, 0, "steel"); k.box(0.42, 0.02, 0.3, 0, 0.82, 0.03, "dark");
+    k.cyl(0.02, 0.2, 0, 0.84, -0.18, "steel"); k.box(0.03, 0.03, 0.16, 0, 1.02, -0.11, "steel"); k.cyl(0.04, 0.16, 0.22, 0.84, -0.16, "teal"); k.box(0.3, 0.02, 0.04, 0, 1.08, -0.22, "white");
+  },
+  aed(k) {
+    k.cyl(0.03, 0.9, 0, 0, 0, "steel"); k.cyl(0.18, 0.03, 0, 0, 0, "steel"); k.box(0.42, 0.46, 0.2, 0, 0.9, 0, "white"); k.box(0.36, 0.4, 0.01, 0, 0.93, 0.101, "glass");
+    k.box(0.24, 0.2, 0.1, 0, 0.98, 0.0, "red"); k.box(0.3, 0.06, 0.01, 0, 1.3, 0.102, "green"); k.box(0.1, 0.04, 0.04, 0, 1.36, 0, "red");
+  },
+  queue(k) {
+    for (const sx of [-0.62, 0.62]) { k.cyl(0.16, 0.03, sx, 0, 0, "dark"); k.cyl(0.025, 0.88, sx, 0.03, 0, "steel"); k.cyl(0.04, 0.04, sx, 0.91, 0, "dark"); }
+    k.box(1.2, 0.06, 0.015, 0, 0.82, 0, "blue");
+  },
   labwork(k) {
     k.box(1.4, 0.05, 0.6, 0, 0.61, -0.25, "dark"); k.box(1.34, 0.61, 0.04, 0, 0, -0.52, "white"); for (const x of [-0.66, 0.66]) k.box(0.04, 0.61, 0.56, x, 0, -0.25, "white");
     k.box(0.2, 0.04, 0.26, -0.1, 0.66, -0.2, "white"); k.box(0.07, 0.28, 0.07, -0.1, 0.7, -0.29, "white"); k.cyl(0.035, 0.14, -0.1, 0.84, -0.18, "dark"); k.box(0.12, 0.07, 0.2, -0.1, 0.96, -0.22, "white");
@@ -471,7 +564,7 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
 };
 
 /** ของที่คนในฉากเดินมาแวะ (ยืนด้านหน้า) */
-const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk", "cafe", "reg", "bp", "eye", "blood", "lung", "hearing", "xray", "scale"]);
+const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk", "cafe", "reg", "bp", "eye", "blood", "lung", "hearing", "xray", "scale", "weigh", "urinedrop", "ekg", "doctor", "result", "labelprinter", "microwave", "sink"]);
 /** จุดยืนหน้าของชิ้นนี้ (สัดส่วน 0..1) — null = ไม่ใช่ของที่คนแวะ */
 export function propVisitSpot(p: PlacedProp): [number, number] | null {
   const def = PROP_BY_TYPE[p.type]; if (!def || !PROP_VISIT.has(p.type)) return null;
@@ -489,9 +582,9 @@ export function propTone(status: string, warrantyDays: number | null): "ok" | "w
 }
 
 /** ลำดับจุดตรวจสุขภาพเริ่มต้น (ชนิดของวาง) — ผู้ใช้แก้ได้ที่แท็บ "ของวาง" › หมวดจุดตรวจสุขภาพ เก็บใน AppSetting floorplan_check_sequence */
-export const CHECK_SEQUENCE_DEFAULT = ["reg", "scale", "bp", "eye", "hearing", "lung", "blood", "xray"];
+export const CHECK_SEQUENCE_DEFAULT = ["reg", "weigh", "scale", "bp", "eye", "hearing", "lung", "blood", "xray"];
 /** ชนิดของวางที่ใส่ในลำดับการตรวจได้ */
-export const CHECK_STATION_TYPES = ["reg", "scale", "bp", "eye", "hearing", "lung", "blood", "xray", "vitals", "exambed", "ultrasound", "waiting"];
+export const CHECK_STATION_TYPES = ["reg", "weigh", "scale", "bp", "eye", "hearing", "lung", "blood", "urinedrop", "xray", "ekg", "doctor", "result", "vitals", "exambed", "ultrasound", "waiting"];
 
 export interface PlacedProp { x: number; y: number; type: string; rotation: number; scale: number }
 export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(PROP_SCALE_MAX, Math.round(s * 20) / 20));
@@ -502,4 +595,22 @@ export function propFootprint(p: PlacedProp): { x: number; y: number; w: number;
   const def = PROP_BY_TYPE[p.type]; if (!def) return null;
   const turned = Math.round(p.rotation / 90) % 2 !== 0, w = ((turned ? def.d : def.w) * p.scale) / PLATE_W, h = ((turned ? def.w : def.d) * p.scale) / PLATE_D;
   return { x: p.x - w / 2, y: p.y - h / 2, w, h };
+}
+
+/** ที่นั่งของเจ้าหน้าที่ประจำจุดในกรอบของชิ้นงาน (ก่อนหมุน/ย่อขยาย) — ได้จากตัวปั้นเอง จึงตรงกับเก้าอี้ที่ปั้นไว้เสมอ */
+const STAFF_SEATS: Record<string, { x: number; z: number; dir: 1 | -1; shirt: PropMat }[]> = Object.fromEntries(Object.entries(PROP_BUILDERS).map(([type, build]) => {
+  const seats: { x: number; z: number; dir: 1 | -1; shirt: PropMat }[] = [];
+  build({ box() {}, cyl() {}, person: (x, z, dir, shirt) => { seats.push({ x, z, dir, shirt }); } });
+  return [type, seats];
+}));
+/** ของชนิดนี้มีเจ้าหน้าที่ประจำจุดไหม */
+export const propHasStaff = (type: string) => (STAFF_SEATS[type]?.length ?? 0) > 0;
+/**
+ * ที่นั่งของเจ้าหน้าที่ประจำจุดบนแผ่นชั้น: x, y = สัดส่วน 0..1 · yaw = ทิศที่หันตอนนั่ง (เรเดียน แบบเดียวกับ PersonSpec.seatYaw)
+ * side = จุดยืนข้างเก้าอี้ (ลุกแล้วก้าวออกข้าง) · หมุนและย่อขยายตามของชิ้นนั้น
+ */
+export function propStaffSeats(p: PlacedProp): { x: number; y: number; yaw: number; side: [number, number]; shirt: PropMat }[] {
+  const a = (p.rotation * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+  const at = (lx: number, lz: number): [number, number] => [p.x + ((lx * c - lz * sn) * p.scale) / PLATE_W, p.y + ((lx * sn + lz * c) * p.scale) / PLATE_D];
+  return (STAFF_SEATS[p.type] ?? []).map((st) => { const [x, y] = at(st.x, st.z); return { x, y, yaw: (st.dir === 1 ? 0 : Math.PI) - a, side: at(st.x + 0.42, st.z), shirt: st.shirt }; });
 }

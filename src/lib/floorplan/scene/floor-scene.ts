@@ -55,8 +55,13 @@ export interface SceneDesk { id: number; b: number; f: number; x: number; y: num
   /** เส้นทางอื่นของคนนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) — ฉากสลับเส้นทางทีละรอบ (ไม่ใช้กับคนที่ข้ามชั้นหรือมีคู่สนทนา) */ walks?: Pt[][] }
 /** ลูกค้าเดินไล่จุดตรวจในชั้น: legs = ช่วงเดินต่อกัน (สัดส่วน 0..1) หยุดที่ปลายแต่ละช่วง · wait = เวลาที่ไม่อยู่ในฉากก่อนรอบใหม่ */
 export interface SceneTour { b: number; f: number; legs: Pt[][]; wait: number; ph: number; look: number }
+/**
+ * เจ้าหน้าที่ประจำจุดของของวาง (พิกัดเป็นสัดส่วน 0..1): นั่งที่ seat หัน yaw · side = ที่ยืนข้างเก้าอี้ · routes = เส้นทางที่สลับไปทีละรอบ (เริ่มใกล้ side)
+ * hide = หายไปที่ปลายทาง (ขึ้นลิฟต์ไปส่งเอกสาร) · face = หันหน้าเข้าหาจุดนี้ที่ปลายทาง (คุยกับเจ้าหน้าที่อีกจุด) · hold = จุดยืนของลูกค้าหน้าจุดนี้ มีลูกค้าอยู่ = ยังไม่ลุก
+ */
+export interface SceneStaff { seat: Pt; side: Pt; yaw: number; shirt: number; routes: { pts: Pt[]; hide?: boolean; face?: Pt }[]; hold?: Pt }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
-export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
+export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** มี = เจ้าหน้าที่เป็นคนในฉาก ไม่ปั้นติดกับของ */ staff?: SceneStaff[]; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
 export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean;
   /** จุดบนชั้นที่เปิดอยู่ (สัดส่วน 0..1) ที่ให้กล้องบินเข้าไปใกล้ — ใช้ตอนเลือกอุปกรณ์จากรายการ */ focus?: { x: number; y: number } | null;
@@ -427,7 +432,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const def = p.b === bi && p.f === fi ? PROP_BY_TYPE[p.type] : undefined;
         if (!def) continue;
         const [px, pz] = toLocal(p.x, p.y), a = (p.rotation * Math.PI) / 180, pmx = new THREE.Matrix4().makeTranslation(px, 0, pz).multiply(new THREE.Matrix4().makeRotationY(-a)).multiply(new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale));
-        for (const [m, list] of propGeometries(p.type)) {
+        for (const [m, list] of propGeometries(p.type, !!p.staff)) {
           const mat = (mProp[m] ??= ML(PROP_COLORS[m]));
           let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));
           for (const geo of list) { geo.applyMatrix4(pmx); bk.cast.push(geo); }
@@ -438,6 +443,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(new THREE.MeshBasicMaterial({ color: p.tone === "ok" ? 0x36d39f : p.tone === "warn" ? 0xf0a030 : 0xff5d55 })));
           lamp.position.set(px, def.h * p.scale + 0.2, pz); g.add(lamp); if (p.tone !== "ok") beacons.push({ m: lamp, fl, ph: p.id * 0.7 });
         }
+        // เจ้าหน้าที่ประจำจุด: นั่งนานกว่าพนักงานทั่วไป ลุกไปทีละเส้นทาง และไม่ลุกตอนมีลูกค้าอยู่หน้าจุด
+        (p.staff ?? []).forEach((st, k) => {
+          const stand = toLocal(st.side[0], st.side[1]) as Pt, seat = toLocal(st.seat[0], st.seat[1]) as Pt;
+          const routes = st.routes.filter((r) => r.pts.length > 0).map((r) => { const path: Pt[] = [stand, ...r.pts.map(([x, y]) => toLocal(x, y) as Pt)], len = [0]; for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])); return { path, len, hide: r.hide, faceAt: r.face ? (toLocal(r.face[0], r.face[1]) as Pt) : undefined }; });
+          const first = routes[0], seed = Math.abs(p.id) * 3 + k;
+          seated.push({ path: first?.path ?? [stand], len: first?.len ?? [0], alts: routes.slice(1), seat, seatYaw: st.yaw, sit: 24 + ((seed * 7) % 22), stay: 6 + (seed % 5), ph: (seed * 53) % 90, look: seed + 40, shirt: st.shirt,
+            hideAway: first?.hide, faceAt: first?.faceAt, holdNear: st.hold ? { at: toLocal(st.hold[0], st.hold[1]) as Pt, r: 1.7 } : undefined });
+        });
         const turned = Math.round(p.rotation / 90) % 2 !== 0;
         selInfo.set(p.id, { fl, x: px, z: pz, w: (turned ? def.d : def.w) * p.scale + 0.5, d: (turned ? def.w : def.d) * p.scale + 0.5 });
       }

@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROP_BUILDERS, PROP_BY_TYPE, PROP_COLORS, type PropMat } from "../props.pure";
 
-export function propGeometries(type: string): Map<PropMat, THREE.BufferGeometry[]> {
+/** live = ไม่ปั้นตัวเจ้าหน้าที่ประจำจุดติดกับของ (ฉากวาดเป็นคนที่ลุกเดินได้แทน — props.pure.ts propStaffSeats) */
+export function propGeometries(type: string, live = false): Map<PropMat, THREE.BufferGeometry[]> {
   const out = new Map<PropMat, THREE.BufferGeometry[]>(), build = PROP_BUILDERS[type];
   if (!build) return out;
   const push = (m: PropMat, geo: THREE.BufferGeometry) => { const list = out.get(m); if (list) list.push(geo); else out.set(m, [geo]); };
@@ -18,6 +19,7 @@ export function propGeometries(type: string): Map<PropMat, THREE.BufferGeometry[
       if (axis === "x") geo.rotateZ(Math.PI / 2); else if (axis === "z") geo.rotateX(Math.PI / 2);
       push(m, geo.translate(x, axis === "y" ? y0 + h / 2 : y0, z));
     },
+    ...(live ? { person() {} } : {}),
   });
   return out;
 }
