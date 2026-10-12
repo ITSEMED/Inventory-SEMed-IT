@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, ExternalLink, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Download, ExternalLink, Search } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import type { LifecycleRow } from "@/lib/lifecycle/report";
 
@@ -9,14 +9,43 @@ const num = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigit
 const age = (a: number | null) => (a == null ? "-" : a.toFixed(1));
 const PAGE_SIZE = 25;
 
+type SortKey = "label" | "age" | "book" | "repair" | "consumable" | "tco" | "year";
+const SORT_VALUE: Record<SortKey, (r: LifecycleRow) => string | number> = {
+  label: (r) => r.label.toLowerCase(),
+  age: (r) => r.ageYears ?? -1,
+  book: (r) => r.bookValue,
+  repair: (r) => r.repairCost,
+  consumable: (r) => r.consumableCost,
+  tco: (r) => r.tco,
+  year: (r) => r.replacementFiscalYearBE ?? 9999,
+};
+const COLS: { key: SortKey; label: string; cls?: string }[] = [
+  { key: "label", label: "อุปกรณ์" },
+  { key: "age", label: "อายุ / อายุใช้งาน (ปี)", cls: "nw" },
+  { key: "book", label: "มูลค่าคงเหลือ", cls: "r" },
+  { key: "repair", label: "ค่าซ่อม", cls: "r" },
+  { key: "consumable", label: "ค่าวัสดุ", cls: "r" },
+  { key: "tco", label: "TCO", cls: "r" },
+  { key: "year", label: "เปลี่ยนปีงบ", cls: "nw" },
+];
+
+/** ตารางรายเครื่องของรายงานค่าเสื่อม (ธีม nx, nxrt-) — ต้องอยู่ใต้ <ReportPage> · ค้นหา เรียงหัวคอลัมน์ แบ่งหน้า 25 ส่งออก CSV */
 export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  // ลำดับเริ่มต้น = ลำดับที่ server ส่งมา (ไม่เรียงซ้ำ) จนกว่าจะกดหัวคอลัมน์
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? rows.filter((r) => r.label.toLowerCase().includes(s) || r.categoryNameTh.toLowerCase().includes(s)) : rows;
-  }, [rows, q]);
+    const base = s ? rows.filter((r) => r.label.toLowerCase().includes(s) || r.categoryNameTh.toLowerCase().includes(s)) : rows;
+    if (!sort) return base;
+    const v = SORT_VALUE[sort.key];
+    return [...base].sort((a, b) => {
+      const x = v(a), y = v(b);
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "th")) * sort.dir;
+    });
+  }, [rows, q, sort]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -31,96 +60,57 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
     );
   }
 
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">ไม่มีข้อมูล</p>;
+  if (rows.length === 0) return <div className="nxdm-empty"><b>ไม่มีข้อมูล</b>ยังไม่มีอุปกรณ์ที่มีวันรับเข้าและราคาซื้อ</div>;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }}
-            placeholder="ค้นหาอุปกรณ์/หมวด…"
-            className="w-full rounded-lg border border-border bg-background py-1.5 pl-8 pr-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          />
-        </div>
-        <button onClick={exportCsv} className="surface surface-interactive ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
-        </button>
+    <>
+      <div className="nxrt-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="ค้นหาอุปกรณ์หรือหมวด" aria-label="ค้นหาอุปกรณ์หรือหมวด" />
+        </label>
+        <button type="button" className="nxr-btn" onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button>
       </div>
-      {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-      <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full text-sm">
+      {pageRows.length === 0 ? (
+        <div className="nxdm-empty"><b>ไม่พบรายการ</b>ลองล้างคำค้น</div>
+      ) : (
+        <table className="nxrt-tbl">
           <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">อุปกรณ์</th>
-              <th className="py-2 pr-3 font-medium">อายุ</th>
-              <th className="py-2 pr-3 text-right font-medium">มูลค่าคงเหลือ</th>
-              <th className="py-2 pr-3 text-right font-medium">ค่าซ่อม</th>
-              <th className="py-2 pr-3 text-right font-medium">ค่าวัสดุ</th>
-              <th className="py-2 pr-3 text-right font-medium">TCO</th>
-              <th className="py-2 pr-3 font-medium">เปลี่ยนปีงบ</th>
-              <th className="py-2 font-medium"></th>
+            <tr>
+              {COLS.map((c) => (
+                <th key={c.key} className={c.cls} aria-sort={sort?.key === c.key ? (sort.dir > 0 ? "ascending" : "descending") : undefined}>
+                  <button type="button" onClick={() => { setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir > 0 ? -1 : 1 } : { key: c.key, dir: 1 }); setPage(1); }}>{c.label}</button>
+                </th>
+              ))}
+              <th><span className="sr-only">เปิดหน้าอุปกรณ์</span></th>
             </tr>
           </thead>
           <tbody>
             {pageRows.map((r) => (
-              <tr key={r.assetId} className="border-b border-border/50">
-                <td className="py-2 pr-3 font-medium text-foreground">{r.label}</td>
-                <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears}`}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.bookValue)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.repairCost)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{num(r.consumableCost)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-foreground">{num(r.tco)}</td>
-                <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.replacementFiscalYearBE ?? "-"}</td>
-                <td className="py-2">
-                  <a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a>
-                </td>
+              <tr key={r.assetId}>
+                <td>{r.label}<small>{r.categoryNameTh}</small></td>
+                <td className="nw" data-l="อายุ / อายุใช้งาน (ปี)">{r.ageYears == null ? "-" : `${age(r.ageYears)} / ${r.usefulLifeYears}`}</td>
+                <td className="r" data-l="มูลค่าคงเหลือ">{num(r.bookValue)}</td>
+                <td className="r" data-l="ค่าซ่อม">{num(r.repairCost)}</td>
+                <td className="r" data-l="ค่าวัสดุ">{num(r.consumableCost)}</td>
+                <td className="r" data-l="TCO">{num(r.tco)}</td>
+                <td className="nw" data-l="เปลี่ยนปีงบ">{r.replacementFiscalYearBE ?? "-"}</td>
+                <td className="r"><a className="nxr-btn" href={r.href} aria-label={`เปิดหน้าอุปกรณ์ ${r.label}`}>เปิด<ExternalLink aria-hidden="true" /></a></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-
-      {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
-      <div className="space-y-2 sm:hidden">
-        {pageRows.map((r) => (
-          <div key={r.assetId} className="space-y-1.5 rounded-xl border border-border p-3">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-medium text-foreground">{r.label}</p>
-              <a href={r.href} className="tap-target inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a>
-            </div>
-            <p className="text-2xs text-muted-foreground">อายุ {r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears} ปี`} · เปลี่ยนปีงบ {r.replacementFiscalYearBE ?? "-"}</p>
-            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-border/60 pt-1.5 text-2xs">
-              <div><p className="text-muted-foreground">มูลค่าคงเหลือ</p><p className="tabular-nums text-foreground">{num(r.bookValue)}</p></div>
-              <div><p className="text-muted-foreground">TCO</p><p className="tabular-nums text-foreground">{num(r.tco)}</p></div>
-              <div><p className="text-muted-foreground">ค่าซ่อม</p><p className="tabular-nums text-foreground">{num(r.repairCost)}</p></div>
-              <div><p className="text-muted-foreground">ค่าวัสดุ</p><p className="tabular-nums text-foreground">{num(r.consumableCost)}</p></div>
-            </div>
-          </div>
-        ))}
-        {pageRows.length === 0 && <p className="rounded-xl border border-border py-6 text-center text-xs text-muted-foreground">ไม่พบรายการ</p>}
-      </div>
-
-      {/* เลขหน้า */}
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="tabular-nums">
-          {filtered.length === 0 ? "ไม่พบรายการ" : `แสดง ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} จาก ${filtered.length.toLocaleString("th-TH")}`}
-        </span>
+      )}
+      <div className="nxrt-pg">
+        <span>{filtered.length === 0 ? "ไม่พบรายการ" : `${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} จาก ${filtered.length.toLocaleString("th-TH")}`}</span>
         {pageCount > 1 && (
-          <div className="flex items-center gap-1">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={current <= 1}
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="px-1 tabular-nums">{current}/{pageCount}</span>
-            <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={current >= pageCount}
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
-              <ChevronRight className="h-4 w-4" />
-            </button>
+          <div>
+            <button type="button" className="nxr-btn" disabled={current <= 1} onClick={() => setPage(current - 1)}>ก่อนหน้า</button>
+            <span>{current} / {pageCount}</span>
+            <button type="button" className="nxr-btn" disabled={current >= pageCount} onClick={() => setPage(current + 1)}>ถัดไป</button>
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 }

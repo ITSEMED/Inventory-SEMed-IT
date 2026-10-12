@@ -1,0 +1,24 @@
+/* รายงานตรวจสอบ & ISO Compliance (/reports/compliance) — ธีม nx · ตัวย่อ nxcp-
+ * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) · ใช้คู่กับ nx-reports.css (nxrt-) และ nx-settings-data.css (nxdm-) */
+.nxcp-split { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nxcp-score { display: grid; gap: 8px; justify-items: start; padding: 22px; }
+.nxcp-score strong { font-size: 56px; font-weight: 200; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nxcp-score small { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxcp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.nxcp-head b { font-weight: 500; font-size: 15px; }
+.nxcp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+/* รายการที่เลื่อนในกล่องของตัวเอง (ยังไม่ตรวจ · ขาดหลักฐาน · งวดที่ยังไม่กรอก) */
+.nxcp-scroll { max-height: 320px; overflow: auto; }
+.nxcp-scroll.sm { max-height: 232px; }
+.nxcp-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; overflow-wrap: anywhere; }
+.nxcp-line:first-child { border-top: 0; }
+.nxcp-line.num > span:last-child { font-variant-numeric: tabular-nums; color: var(--nx-muted); }
+.nxcp-ok { margin: 0; font-size: 14.5px; color: var(--nx-ok); }
+
+@container nxr (max-width: 900px) {
+  .nxcp-split { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 560px) {
+  .nxcp-score { padding: 16px; }
+  .nxcp-score strong { font-size: 44px; }
+}

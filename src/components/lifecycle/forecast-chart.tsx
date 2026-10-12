@@ -5,15 +5,16 @@ import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 
 const baht = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
 
+/** กราฟจำนวนเครื่องที่ถึงรอบเปลี่ยนต่อปีงบ (ธีม nx) — สีมาจาก token ของธีม · ตัวเลขเดียวกันมีในตารางใต้กราฟเสมอ */
 export function ForecastChart({ data }: { data: { fiscalYearBE: number; count: number; estimatedCost: number }[] }) {
-  if (data.length === 0) return <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลพอสำหรับพยากรณ์ (ต้องมีวันรับเข้า)</p>;
+  if (data.length === 0) return <p className="nxdm-note">ยังไม่มีข้อมูลพอสำหรับพยากรณ์ (ต้องมีวันรับเข้า)</p>;
   return (
-    <div className="h-64 w-full">
+    <div className="nxrt-chart">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart aria-hidden="true" accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-          <XAxis dataKey="fiscalYearBE" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-          <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--nx-line)" vertical={false} />
+          <XAxis dataKey="fiscalYearBE" tick={{ fontSize: 12.5 }} stroke="var(--nx-muted)" tickLine={false} />
+          <YAxis tick={{ fontSize: 12.5 }} stroke="var(--nx-muted)" tickLine={false} axisLine={false} allowDecimals={false} />
           <Tooltip
             content={
               <ChartTooltip
@@ -23,7 +24,7 @@ export function ForecastChart({ data }: { data: { fiscalYearBE: number; count: n
             }
             cursor={CHART_CURSOR}
           />
-          <Bar dataKey="count" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="count" fill="var(--nx-fill-b)" radius={[6, 6, 0, 0]} maxBarSize={64} />
         </BarChart>
       </ResponsiveContainer>
     </div>

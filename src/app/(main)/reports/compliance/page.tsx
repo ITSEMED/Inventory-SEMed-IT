@@ -1,16 +1,15 @@
 export const dynamic = "force-dynamic";
 
 import { unstable_cache } from "next/cache";
-import { PageShell } from "@/components/layout/page-shell";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
+import "@/components/repairs/nx-repair-report.css";
 import { requireAdmin, getOperator } from "@/lib/actions/_session";
 import { currentFiscalYearBE, TH_TIME_ZONE } from "@/lib/utils";
 import { getComplianceReport } from "@/lib/compliance/report";
 import { FySelector } from "@/components/compliance/fy-selector";
 import { ComplianceSections } from "@/components/compliance/compliance-sections";
 import { buildComplianceSpec } from "@/lib/export/report-specs";
-import { PdfExportButton } from "@/components/reports/pdf-export-button";
 
 // รายงานนี้ยิงหลายสิบ query กราด PM/audit log/wipe evidence/KPI ทั้งระบบต่อปีงบ — ครอบด้วย
 // unstable_cache แยกต่อ fyBE (Next ใช้ argument จริงเป็นส่วนหนึ่งของ cache key อัตโนมัติ)
@@ -38,19 +37,21 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
   }) : null;
 
   return (
-    <PageShell title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-4 md:p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <ReportPage
+      title="ตรวจสอบ & ISO Compliance" subtitle="การตรวจประจำปี · การเข้าถึงข้อมูลอ่อนไหว · ความรับผิดชอบการเปลี่ยนแปลง"
+      sub={`ปีงบ ${fyBE} · การตรวจประจำปี การเข้าถึงข้อมูลอ่อนไหว ความรับผิดชอบการเปลี่ยนแปลง หลักฐานการล้างข้อมูล และบันทึก KPI`}
+      actions={
+        <>
           <FySelector value={fyBE} years={years} />
-          {pdfSpec && <PdfExportButton spec={pdfSpec} name={`compliance-fy${fyBE}`} />}
-        </div>
-        {!report.ok ? (
-          <Card className="p-5 text-sm text-destructive">โหลดรายงานไม่สำเร็จ: {report.error}</Card>
-        ) : (
-          <ComplianceSections report={report} />
-        )}
-    </PageShell>
+          {pdfSpec && <NxPdfActions pdfSpec={pdfSpec} pdfName={`compliance-fy${fyBE}`} />}
+        </>
+      }
+    >
+      {!report.ok ? (
+        <section className="nx-card nx-still nxrt-pad"><p className="nxrt-err">โหลดรายงานไม่สำเร็จ: {report.error}</p></section>
+      ) : (
+        <ComplianceSections report={report} />
+      )}
+    </ReportPage>
   );
 }
