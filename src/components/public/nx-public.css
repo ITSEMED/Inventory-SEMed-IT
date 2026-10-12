@@ -756,4 +756,7 @@
   .nasx .nxtk-steps span:not(.nx-sr) { color: var(--nx-soft); font-size: 13.5px; overflow-wrap: anywhere; }
   .nasx .nxtk-fold.narrow { display: none; }
   .nasx .nxtk-page .nxtk-side { position: static; }
+  .nasx .nxtk-head .nxtk-top { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); }
+  .nasx .nxtk-head .nxtk-top > * { grid-column: 1; }
+  .nasx .nxtk-head .nxtk-top > .nxtk-ids { grid-column: 2; grid-row: 1 / span 4; align-self: start; flex-direction: column; align-items: flex-end; margin-top: 0; }
 }
