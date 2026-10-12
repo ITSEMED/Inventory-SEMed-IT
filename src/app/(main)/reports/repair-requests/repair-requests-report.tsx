@@ -2,31 +2,23 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
-  Cell, PieChart, Pie, Legend,
-} from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { cn, formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
+import { formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
-import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
-import { FontSizePicker } from "@/components/reports/font-size-picker";
 import { useReportFontPt } from "@/lib/export/use-report-font-pt";
-import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
+import { REPORT_FONT_PT_CHOICES } from "@/lib/export/report-font";
+import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users } from "lucide-react";
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
-import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
+import { Tag } from "@/components/settings/nx-data-parts";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
-import { CHART_COLOR } from "@/lib/chart-palette";
 import type { RepairOutcome } from "@prisma/client";
 import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business-hours";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
 import type { PreparedBy } from "@/lib/export/report-specs";
+import "@/components/reports/nx-report-requests.css";
 
 export interface RepairRequestRow {
   id: number;
@@ -77,27 +69,26 @@ const PROBLEM_TYPE_LABELS: Record<string, string> = {
   other: "อื่นๆ",
 };
 
-// สี/ป้าย fallback ต่อสถานะ — ดึงจากแหล่งเดียวของระบบ (requests/shared.ts)
+// ป้าย fallback ต่อสถานะ — ดึงจากแหล่งเดียวของระบบ (requests/shared.ts)
 // ป้ายที่แสดงจริงมาจาก ticket config ที่แอดมินตั้งเอง ตรงนี้เป็นแค่ค่าสำรอง
-const STATUS_META: Record<string, { fallback: string; variant: "active" | "spare" | "repair" | "retired" | "lost" }> =
-  Object.fromEntries(Object.entries(SHARED_STATUS_META).map(([k, v]) => [k, { fallback: v.label, variant: v.variant }]));
+const STATUS_META: Record<string, { fallback: string }> =
+  Object.fromEntries(Object.entries(SHARED_STATUS_META).map(([k, v]) => [k, { fallback: v.label }]));
 
-const PRIORITY_META: Record<string, { fallback: string; className: string }> = {
-  low: { fallback: "ต่ำ", className: "border-violet/25 bg-violet/10 text-violet" },
-  medium: { fallback: "ปานกลาง", className: "border-warm/25 bg-warm/10 text-warm" },
-  high: { fallback: "สูง", className: "border-destructive/25 bg-destructive/10 text-destructive" },
+const PRIORITY_META: Record<string, { fallback: string }> = {
+  low: { fallback: "ต่ำ" },
+  medium: { fallback: "ปานกลาง" },
+  high: { fallback: "สูง" },
 };
+
+type Tone = "ok" | "warn" | "bad" | "info";
+// โทนของป้ายในตาราง (จุดสี + ข้อความเสมอ) — ไม่ระบุ = เทากลาง
+const STATUS_TONE: Record<string, Tone | undefined> = { new: "info", reviewing: "warn", waiting_parts: "warn", converted: "ok" };
+const PRIORITY_TONE: Record<string, Tone | undefined> = { medium: "warn", high: "bad" };
 
 // ลำดับสถานะสำหรับ dropdown/การ์ดสรุป
 const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "converted", "closed"] as const;
 
-// สีกราฟ — ใช้โทเคนจาก chart-palette เท่านั้น ห้ามฮาร์ดโค้ด hex (ดู CLAUDE.md/chart-palette.ts)
-const CYAN = CHART_COLOR.primary;
-const BLUE = CHART_COLOR.violet;
-const AMBER = CHART_COLOR.warm;
-const RED = "hsl(var(--destructive))";
-const VIOLET = CHART_COLOR.violet;
-const CATEGORY_COLORS = [CYAN, BLUE, AMBER, VIOLET, RED];
+const PAGE_SIZE = 25;
 
 type GroupBy = "week" | "month" | "year";
 
@@ -138,6 +129,7 @@ export function RepairRequestsReport({
   const [dateTo, setDateTo] = useState<string>("");
   const [groupBy, setGroupBy] = useState<GroupBy>("month");
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [page, setPage] = useState(0);
   const [inkSaver, setInkSaver] = useInkSaver();
   const [fontPt, setFontPt] = useReportFontPt();
 
@@ -174,8 +166,8 @@ export function RepairRequestsReport({
   const reporterCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of requests) {
-      const name = r.reporterName.trim();
-      if (name) map.set(name, (map.get(name) ?? 0) + 1);
+      const who = r.reporterName.trim();
+      if (who) map.set(who, (map.get(who) ?? 0) + 1);
     }
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
@@ -185,8 +177,8 @@ export function RepairRequestsReport({
   const byReporter = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of filtered) {
-      const name = r.reporterName.trim() || "ไม่ระบุ";
-      map.set(name, (map.get(name) ?? 0) + 1);
+      const who = r.reporterName.trim() || "ไม่ระบุ";
+      map.set(who, (map.get(who) ?? 0) + 1);
     }
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
@@ -261,27 +253,31 @@ export function RepairRequestsReport({
   }, [filtered]);
 
   const byDepartment = useMemo(() => {
-    const map = new Map<string, number>();
+    // key = ค่าของตัวกรองแผนก (id หรือ "none") ของแถวแรกที่เจอในกลุ่ม — ใช้ตอนกดแท่งเพื่อกรอง
+    const map = new Map<string, { count: number; key: string }>();
     for (const r of filtered) {
-      const key = r.departmentName ?? "ไม่ระบุ";
-      map.set(key, (map.get(key) ?? 0) + 1);
+      const label = r.departmentName ?? "ไม่ระบุ";
+      const cur = map.get(label) ?? { count: 0, key: String(r.departmentId ?? "none") };
+      cur.count++; map.set(label, cur);
     }
     return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
+      .map(([name, v]) => ({ name, count: v.count, key: v.key }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
   }, [filtered]);
 
   const byProblemType = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { value: number; key: string }>();
     for (const r of filtered) {
       for (const pt of r.problemTypes) {
         const label = PROBLEM_TYPE_LABELS[pt] ?? pt;
-        map.set(label, (map.get(label) ?? 0) + 1);
+        const cur = map.get(label) ?? { value: 0, key: pt };
+        cur.value++; map.set(label, cur);
       }
     }
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
+    return Array.from(map.entries()).map(([name, v]) => ({ name, value: v.value, key: v.key }));
   }, [filtered]);
+  const typeMax = Math.max(1, ...byProblemType.map((p) => p.value));
 
   const fileStamp = () => todayISOInThailand();
 
@@ -386,362 +382,275 @@ export function RepairRequestsReport({
     }
   }
 
+  // ── ตารางรายการ: แบ่งหน้า (เดิมตัดที่ 100 แถวแรก) — เปลี่ยนตัวกรองแล้วกลับหน้าแรก ──
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const cur = Math.min(page, pages - 1);
+  const slice = filtered.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
+  const pick = (set: (v: string) => void) => (v: string) => { set(v); setPage(0); };
+  const pickDept = pick(setDeptFilter), pickType = pick(setTypeFilter), pickStatus = pick(setStatusFilter), pickReporter = pick(setReporterFilter);
+  const toggle = (curValue: string, v: string, set: (v: string) => void) => set(curValue === v ? "all" : v);
+
+  const trendMax = Math.max(1, ...trendData.map((t) => Math.max(t.count, t.closed)));
+  const slaTone = sla.pct == null ? "" : sla.pct >= 90 ? " nxrt-ok" : sla.pct >= 70 ? " nxrt-warn" : " nxrt-crit";
+
+  // การ์ดตัวเลข — ใบที่ตรงกับตัวกรอง "สถานะ" กดเพื่อกรองได้ (กดซ้ำ = ล้าง)
+  const tiles: { label: string; value: string; sub?: string; cls?: string; filter?: string }[] = [
+    { label: "ทั้งหมด", value: String(stats.total), filter: "all" },
+    ...STATUS_ORDER.map((k) => ({ label: statusLabel(k), value: String(stats[k]), filter: k as string })),
+    { label: "ความเร่งด่วนสูง", value: String(stats.high), cls: stats.high > 0 ? " nxrt-crit" : "" },
+    { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
+    {
+      label: "ทันกำหนด SLA (M2)", value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`, cls: slaTone,
+      sub: sla.total != null ? `${sla.ontime}/${sla.total} ใบ${sla.waiting > 0 ? ` · รอผล ${sla.waiting}` : ""}` : undefined,
+    },
+    {
+      label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes), cls: " md",
+      sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined,
+    },
+  ];
+
   return (
-    <div className="print-root space-y-6">
-      {/* Filters */}
-      <Card className="no-print">
-        <CardContent className="flex flex-wrap items-end gap-3 p-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">แผนก</label>
-            <Select aria-label="แผนก"
-              value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
-            >
+    <div className="print-root nxrq">
+      {/* ตัวกรอง + ส่งออก */}
+      <section className="nx-card nx-still nxrt-pad no-print">
+        <div className="nxrq-filters">
+          <label className="nxdm-fld">แผนก
+            <select className="nxdm-in" aria-label="แผนก" value={deptFilter} onChange={(e) => pickDept(e.target.value)}>
               <option value="all">ทุกแผนก</option>
               {departments.map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.name}</option>
               ))}
               <option value="none">ไม่ระบุแผนก</option>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">ประเภทปัญหา</label>
-            <Select aria-label="ประเภทปัญหา"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
-            >
+            </select>
+          </label>
+          <label className="nxdm-fld">ประเภทปัญหา
+            <select className="nxdm-in" aria-label="ประเภทปัญหา" value={typeFilter} onChange={(e) => pickType(e.target.value)}>
               <option value="all">ทุกประเภท</option>
               <option value="hardware">Hardware</option>
               <option value="software">Software</option>
               <option value="network">Network</option>
               <option value="other">อื่นๆ</option>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">สถานะ</label>
-            <Select aria-label="สถานะ"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
-            >
+            </select>
+          </label>
+          <label className="nxdm-fld">สถานะ
+            <select className="nxdm-in" aria-label="สถานะ" value={statusFilter} onChange={(e) => pickStatus(e.target.value)}>
               <option value="all">ทุกสถานะ</option>
               {STATUS_ORDER.map((k) => (
                 <option key={k} value={k}>{statusLabel(k)}</option>
               ))}
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">ผู้แจ้ง</label>
-            <Select aria-label="ผู้แจ้ง"
-              value={reporterFilter}
-              onChange={(e) => setReporterFilter(e.target.value)}
-              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9"
-            >
+            </select>
+          </label>
+          <label className="nxdm-fld">ผู้แจ้ง
+            <select className="nxdm-in" aria-label="ผู้แจ้ง" value={reporterFilter} onChange={(e) => pickReporter(e.target.value)}>
               <option value="all">ทุกคน ({reporterCounts.length} คน)</option>
               {reporterCounts.map((r) => (
                 <option key={r.name} value={r.name}>{r.name} ({r.count} ครั้ง)</option>
               ))}
-            </Select>
+            </select>
+          </label>
+          <div className="nxdm-fld">ตั้งแต่วันที่
+            <DatePicker value={dateFrom} onChange={pick(setDateFrom)} placeholder="ตั้งแต่วันที่" />
           </div>
+          <div className="nxdm-fld">ถึงวันที่
+            <DatePicker value={dateTo} onChange={pick(setDateTo)} placeholder="ถึงวันที่" />
+          </div>
+        </div>
 
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">ตั้งแต่วันที่</label>
-            <DatePicker value={dateFrom} onChange={setDateFrom} placeholder="ตั้งแต่วันที่" className="text-xs" />
+        {/* ตัวเลือก PDF (ขนาดตัวอักษร · สี/ประหยัดหมึก) + CSV + Excel + PDF — ตกบรรทัดได้บนจอแคบ */}
+        <div className="nxrp-out nxrq-out">
+          <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+            {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
+          </select>
+          <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
+            <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
+            <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
           </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground">ถึงวันที่</label>
-            <DatePicker value={dateTo} onChange={setDateTo} placeholder="ถึงวันที่" className="text-xs" />
-          </div>
+          <button type="button" className="nxr-btn" onClick={exportCsv}><Download aria-hidden="true" />CSV</button>
+          <button type="button" className="nxr-btn" onClick={exportXlsx}><FileSpreadsheet aria-hidden="true" />Excel</button>
+          <button type="button" className="nxr-btn pri" onClick={exportPdf} disabled={pdfLoading} aria-label="ดาวน์โหลดรายงาน PDF">
+            <FileText aria-hidden="true" />{pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
+          </button>
+        </div>
+      </section>
 
-          {/* ไม่มี flex-wrap เดิม — สวิตช์สี/ประหยัดหมึก + CSV + Excel + "ดาวน์โหลด PDF" รวมกันกว้าง
-              เกินจอ 412px ล้นขอบขวา ~39px แล้วโดน overflow-x-hidden ของ (main)/layout.tsx ตัดทิ้ง
-              กดปุ่ม PDF ไม่ได้เลยบนมือถือ (ผู้ใช้แจ้ง 2569-08-30) — ปุ่มมี whitespace-nowrap หดไม่ได้
-              ทางแก้เดียวคือให้ตกบรรทัด; จอ ≥640px ยังเรียงแถวเดียวเหมือนเดิมทุกพิกเซล */}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <FontSizePicker value={fontPt} onChange={setFontPt} />
-            <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
-            <button onClick={exportCsv} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
-              <Download className="h-3.5 w-3.5" /> CSV
-            </button>
-            <button onClick={exportXlsx} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
-            </button>
-            <button onClick={exportPdf} disabled={pdfLoading} aria-label="ดาวน์โหลดรายงาน PDF" className="flex h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60 sm:h-9">
-              {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {[
-          { label: "ทั้งหมด", value: String(stats.total), color: "text-primary" },
-          { label: statusLabel("new"), value: String(stats.new), color: "text-violet" },
-          { label: statusLabel("reviewing"), value: String(stats.reviewing), color: "text-warm" },
-          { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts), color: "text-violet" },
-          { label: statusLabel("converted"), value: String(stats.converted), color: "text-primary" },
-          { label: statusLabel("closed"), value: String(stats.closed), color: "text-muted-foreground" },
-          { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-destructive" },
-          { label: "ผู้แจ้ง (คน)", value: String(stats.reporters), color: "text-primary" },
-          {
-            label: "ทันกำหนด SLA (M2)",
-            value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`,
-            color: sla.pct == null ? "text-muted-foreground" : sla.pct >= 90 ? "text-primary" : sla.pct >= 70 ? "text-warm" : "text-destructive",
-            sub: sla.total != null ? `${sla.ontime}/${sla.total} ใบ${sla.waiting > 0 ? ` · รอผล ${sla.waiting}` : ""}` : undefined,
-          },
-          { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes), color: "text-violet", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
-        ].map((s) => (
-          <Card key={s.label}>
-            <CardContent className="p-4">
-              <p className="truncate text-xs text-muted-foreground">{s.label}</p>
-              <p className={cn("kpi-value mt-1", s.color)}>{s.value}</p>
-              {"sub" in s && s.sub && <p className="text-2xs text-muted-foreground">{s.sub}</p>}
-            </CardContent>
-          </Card>
-        ))}
+      {/* การ์ดตัวเลข */}
+      <div className="nxrq-tiles">
+        {tiles.map((t) => {
+          const body = (
+            <>
+              <span>{t.label}</span>
+              <strong className={t.cls?.trim() || undefined}>{t.value}</strong>
+              {t.sub && <small>{t.sub}</small>}
+            </>
+          );
+          return t.filter
+            ? (
+              <button key={t.label} type="button" className="nxrq-tile" aria-pressed={statusFilter === t.filter}
+                title={t.filter === "all" ? "แสดงทุกสถานะ" : `กรองเฉพาะสถานะ ${t.label}`}
+                onClick={() => (t.filter === "all" ? pickStatus("all") : toggle(statusFilter, t.filter as string, pickStatus))}>
+                {body}
+              </button>
+            )
+            : <div key={t.label} className="nxrq-tile">{body}</div>;
+        })}
       </div>
 
       {/* หมายเหตุ: อธิบายสถานะให้ตรงกับบอร์ดคำร้อง */}
-      <p className="-mt-2 text-2xs text-muted-foreground">
+      <p className="nxdm-note">
         * <b>{statusLabel("converted")}</b> = คำร้องที่เปิดใบซ่อมให้อุปกรณ์แล้ว (บนบอร์ดคำร้องจะอยู่คอลัมน์ “ส่งซ่อมอยู่” หรือ “ปิดแล้ว” ตามสถานะใบซ่อม)
       </p>
 
-      {/* Trend chart */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <CalendarRange className="h-4 w-4 text-primary" /> แนวโน้มคำร้องแจ้งปัญหา
-          </CardTitle>
-          <div className="flex gap-1">
-            {(["week", "month", "year"] as GroupBy[]).map((g) => (
-              <button
-                key={g}
-                onClick={() => setGroupBy(g)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
-                  groupBy === g ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/40"
-                )}
-              >
-                {g === "week" ? "รายสัปดาห์" : g === "month" ? "รายเดือน" : "รายปี"}
-              </button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {trendData.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูลในช่วงที่เลือก</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart aria-hidden="true" accessibilityLayer={false} data={trendData} margin={{ left: 4, right: 16, top: 8, bottom: 4 }}>
-                <defs>
-                  <linearGradient id="rrTrend" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={CYAN} stopOpacity={0.98} />
-                    <stop offset="100%" stopColor={CYAN} stopOpacity={0.35} />
-                  </linearGradient>
-                  <linearGradient id="rrClosed" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={VIOLET} stopOpacity={0.95} />
-                    <stop offset="100%" stopColor={VIOLET} stopOpacity={0.32} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-                <XAxis dataKey="period" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" width={32} />
-                <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="count" name="เปิด" radius={[6, 6, 0, 0]} fill="url(#rrTrend)" />
-                <Bar dataKey="closed" name="ปิด" radius={[6, 6, 0, 0]} fill="url(#rrClosed)" />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* By department */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <Building2 className="h-4 w-4 text-primary" /> แยกตามแผนก (Top 10)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {byDepartment.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart aria-hidden="true" accessibilityLayer={false} data={byDepartment} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
-                  <defs>
-                    <linearGradient id="rrDept" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor={BLUE} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={BLUE} stopOpacity={0.4} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                  <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                  <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                  <Bar dataKey="count" name="จำนวนคำร้อง" radius={[0, 6, 6, 0]} fill="url(#rrDept)" />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* By problem type */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <Wrench className="h-4 w-4 text-primary" /> แยกตามประเภทปัญหา
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {byProblemType.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <PieChart aria-hidden="true" accessibilityLayer={false}>
-                  <defs>
-                    {CATEGORY_COLORS.map((c, i) => (
-                      <linearGradient key={i} id={`rrCat${i}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={c} stopOpacity={1} />
-                        <stop offset="100%" stopColor={c} stopOpacity={0.55} />
-                      </linearGradient>
-                    ))}
-                  </defs>
-                  <Pie rootTabIndex={-1} data={byProblemType} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3} cornerRadius={6}>
-                    {byProblemType.map((_, i) => (
-                      <Cell key={i} fill={`url(#rrCat${i % CATEGORY_COLORS.length})`} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip hideLabel />} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* By reporter (ใครแจ้งบ่อย) */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Users className="h-4 w-4 text-primary" /> ผู้แจ้งบ่อยที่สุด (Top 10)
-          </CardTitle>
-          {reporterFilter !== "all" && (
-            <button onClick={() => setReporterFilter("all")} className="rounded-lg px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10">
-              ล้างตัวกรองผู้แจ้ง ✕
-            </button>
-          )}
-        </CardHeader>
-        <CardContent>
-          {byReporter.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={Math.max(160, byReporter.length * 30)}>
-              <BarChart aria-hidden="true" accessibilityLayer={false} data={byReporter} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
-                <defs>
-                  <linearGradient id="rrReporter" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={CYAN} stopOpacity={0.95} />
-                    <stop offset="100%" stopColor={CYAN} stopOpacity={0.4} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-                <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                <Bar dataKey="count" name="จำนวนครั้งที่แจ้ง" radius={[0, 6, 6, 0]} fill="url(#rrReporter)" className="cursor-pointer" onClick={(d: { name?: string }) => d?.name && setReporterFilter(d.name)} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-          <p className="mt-1 text-2xs text-muted-foreground">กดที่แท่งเพื่อกรองเฉพาะผู้แจ้งคนนั้น</p>
-        </CardContent>
-      </Card>
-
-      {/* Filtered table */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold">รายการที่ตรงกับตัวกรอง ({filtered.length})</CardTitle>
-        </CardHeader>
-        {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-        <CardContent className="hidden overflow-x-auto p-0 sm:block">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-2.5">เลขที่</th>
-                <th className="px-4 py-2.5">ผู้แจ้ง</th>
-                <th className="px-4 py-2.5">แผนก</th>
-                <th className="px-4 py-2.5">ประเภท</th>
-                <th className="px-4 py-2.5">ความเร่งด่วน</th>
-                <th className="px-4 py-2.5">สถานะ</th>
-                <th className="px-4 py-2.5">วันที่แจ้ง</th>
-                <th className="px-4 py-2.5">ผลการซ่อม</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.slice(0, 100).map((r) => (
-                <tr key={r.id} className="hover:bg-muted/20">
-                  <td className="px-4 py-2.5 font-mono text-primary">{r.requestNo}</td>
-                  <td className="px-4 py-2.5">{r.reporterName}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{r.departmentName ?? "-"}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ")}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Badge className={PRIORITY_META[r.priority]?.className}>{priorityLabel(r.priority)}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant={STATUS_META[r.status]?.variant ?? "spare"}>{statusLabel(r.status)}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.createdAt)}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{outcomeLabel(r.outcome)}</td>
-                </tr>
+      {/* แนวโน้ม: เปิด vs ปิด ต่อช่วงเวลา */}
+      <section className="nx-card nx-still nxrt-pad">
+        <div className="nxdm-sec">
+          <h2>
+            <span className="nxrq-h"><CalendarRange aria-hidden="true" />แนวโน้มคำร้องแจ้งปัญหา</span>
+            <span className="nx-seg no-print" role="group" aria-label="ช่วงเวลาของกราฟแนวโน้ม">
+              {(["week", "month", "year"] as GroupBy[]).map((g) => (
+                <button key={g} type="button" aria-pressed={groupBy === g} onClick={() => setGroupBy(g)}>
+                  {g === "week" ? "รายสัปดาห์" : g === "month" ? "รายเดือน" : "รายปี"}
+                </button>
               ))}
-            </tbody>
-          </table>
-          {filtered.length > 100 && (
-            <p className="px-4 py-3 text-xs text-muted-foreground">
-              แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด
-            </p>
-          )}
-          {filtered.length === 0 && (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
-          )}
-        </CardContent>
-
-        {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
-        <CardContent className="space-y-2 p-3 sm:hidden">
-          {filtered.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
-          ) : (
-            <>
-              {filtered.slice(0, 100).map((r) => (
-                <div key={r.id} className="space-y-1.5 rounded-xl border border-border p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-xs text-primary">{r.requestNo}</span>
-                    <Badge variant={STATUS_META[r.status]?.variant ?? "spare"}>{statusLabel(r.status)}</Badge>
+            </span>
+          </h2>
+        </div>
+        {trendData.length === 0 ? (
+          <div className="nxdm-empty">ไม่มีข้อมูลในช่วงที่เลือก</div>
+        ) : (
+          <>
+            <div className="nxrq-trend" role="list" aria-label="จำนวนคำร้องที่เปิดและปิดต่อช่วงเวลา">
+              {trendData.map((t) => (
+                <div key={t.period} className="nxrq-col" role="listitem" aria-label={`${t.period}: เปิด ${t.count} ปิด ${t.closed}`}>
+                  <div aria-hidden="true">
+                    <span><b>{t.count}</b><i className="op" style={{ ["--v" as string]: t.count / trendMax }} /></span>
+                    <span><b>{t.closed}</b><i className="cl" style={{ ["--v" as string]: t.closed / trendMax }} /></span>
                   </div>
-                  <p className="text-sm font-medium text-foreground">{r.reporterName}</p>
-                  <p className="text-2xs text-muted-foreground">{r.departmentName ?? "-"} · {formatDate(r.createdAt)}</p>
-                  <p className="text-2xs text-muted-foreground">{r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ")}</p>
-                  <Badge className={PRIORITY_META[r.priority]?.className}>{priorityLabel(r.priority)}</Badge>
-                  {r.outcome && <p className="text-2xs text-muted-foreground">ผลการซ่อม: {outcomeLabel(r.outcome)}</p>}
+                  <em aria-hidden="true">{t.period}</em>
                 </div>
               ))}
-              {filtered.length > 100 && (
-                <p className="py-2 text-center text-2xs text-muted-foreground">แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด</p>
-              )}
-            </>
+            </div>
+            <div className="nxrt-legend">
+              <span><i style={{ ["--c" as string]: "var(--nx-fill-b)" }} />เปิด</span>
+              <span><i style={{ ["--c" as string]: "var(--nx-info)" }} />ปิด</span>
+            </div>
+          </>
+        )}
+      </section>
+
+      <div className="nxdm-two">
+        {/* แยกตามแผนก */}
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-sec"><h2><span className="nxrq-h"><Building2 aria-hidden="true" />แยกตามแผนก (Top 10)</span></h2></div>
+          {byDepartment.length === 0 ? (
+            <div className="nxdm-empty">ไม่มีข้อมูล</div>
+          ) : (
+            <div className="nxrq-bars">
+              {byDepartment.map((d) => (
+                <BarRow key={d.name} label={d.name} count={d.count} max={byDepartment[0].count} unit="คำร้อง"
+                  pressed={deptFilter === d.key} onPick={() => toggle(deptFilter, d.key, pickDept)} />
+              ))}
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </section>
+
+        {/* แยกตามประเภทปัญหา */}
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-sec"><h2><span className="nxrq-h"><Wrench aria-hidden="true" />แยกตามประเภทปัญหา</span></h2></div>
+          {byProblemType.length === 0 ? (
+            <div className="nxdm-empty">ไม่มีข้อมูล</div>
+          ) : (
+            <div className="nxrq-bars">
+              {byProblemType.map((p) => (
+                <BarRow key={p.name} label={p.name} count={p.value} max={typeMax} unit="คำร้อง"
+                  pressed={typeFilter === p.key}
+                  onPick={p.key in PROBLEM_TYPE_LABELS ? () => toggle(typeFilter, p.key, pickType) : undefined} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ใครแจ้งบ่อย */}
+      <section className="nx-card nx-still nxrt-pad">
+        <div className="nxdm-sec">
+          <h2>
+            <span className="nxrq-h"><Users aria-hidden="true" />ผู้แจ้งบ่อยที่สุด (Top 10)</span>
+            {reporterFilter !== "all" && (
+              <button type="button" className="nxr-btn no-print" onClick={() => pickReporter("all")}>ล้างตัวกรองผู้แจ้ง ✕</button>
+            )}
+          </h2>
+        </div>
+        {byReporter.length === 0 ? (
+          <div className="nxdm-empty">ไม่มีข้อมูล</div>
+        ) : (
+          <div className="nxrq-bars">
+            {byReporter.map((r) => (
+              <BarRow key={r.name} label={r.name} count={r.count} max={byReporter[0].count} unit="ครั้ง"
+                pressed={reporterFilter === r.name}
+                onPick={r.name === "ไม่ระบุ" ? undefined : () => toggle(reporterFilter, r.name, pickReporter)} />
+            ))}
+          </div>
+        )}
+        <p className="nxdm-note no-print">กดที่แท่งเพื่อกรองเฉพาะผู้แจ้งคนนั้น</p>
+      </section>
+
+      {/* รายการที่ตรงกับตัวกรอง */}
+      <div className="nxdm-sec">
+        <h2>รายการที่ตรงกับตัวกรอง ({filtered.length})</h2>
+        <section className="nx-card nx-still nxrt-tblc">
+          {filtered.length === 0 ? (
+            <div className="nxdm-empty">ไม่มีรายการที่ตรงกับตัวกรอง</div>
+          ) : (
+            <table className="nxrt-tbl">
+              <thead>
+                <tr>
+                  <th>เลขที่</th><th>ผู้แจ้ง</th><th>แผนก</th><th>ประเภท</th>
+                  <th>ความเร่งด่วน</th><th>สถานะ</th><th>วันที่แจ้ง</th><th>ผลการซ่อม</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slice.map((r) => (
+                  <tr key={r.id}>
+                    <td className="nxrt-mono" translate="no">{r.requestNo}</td>
+                    <td>{r.reporterName}</td>
+                    <td className={r.departmentName ? undefined : "is-nil"} data-l="แผนก">{r.departmentName ?? "-"}</td>
+                    <td className={r.problemTypes.length ? undefined : "is-nil"} data-l="ประเภท">{r.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ")}</td>
+                    <td data-l="ความเร่งด่วน"><Tag tone={PRIORITY_TONE[r.priority]}>{priorityLabel(r.priority)}</Tag></td>
+                    <td data-l="สถานะ"><Tag tone={STATUS_TONE[r.status]}>{statusLabel(r.status)}</Tag></td>
+                    <td className="nw" data-l="วันที่แจ้ง">{formatDate(r.createdAt)}</td>
+                    <td className={r.outcome ? undefined : "is-nil"} data-l="ผลการซ่อม">{outcomeLabel(r.outcome)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {filtered.length > PAGE_SIZE && (
+            <div className="nxrt-pg">
+              <span>{cur * PAGE_SIZE + 1}–{Math.min(filtered.length, cur * PAGE_SIZE + PAGE_SIZE)} จาก {filtered.length.toLocaleString("th-TH")}</span>
+              <div>
+                <button type="button" className="nxr-btn" disabled={cur === 0} onClick={() => setPage(cur - 1)}>ก่อนหน้า</button>
+                <button type="button" className="nxr-btn" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>ถัดไป</button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
+}
+
+/** แถวแท่งแนวนอนของกราฟจัดอันดับ — มี onPick = กดเพื่อกรองรายงานทั้งหน้า (กดซ้ำ = ล้าง) */
+function BarRow({ label, count, max, unit, pressed, onPick }: {
+  label: string; count: number; max: number; unit: string; pressed: boolean; onPick?: () => void;
+}) {
+  const body = (
+    <>
+      <span title={label}>{label}</span>
+      <span className="t" aria-hidden="true"><i style={{ width: `${max > 0 ? (count / max) * 100 : 0}%` }} /></span>
+      <b>{count.toLocaleString("th-TH")} <small>{unit}</small></b>
+    </>
+  );
+  return onPick
+    ? <button type="button" className="nxrq-bar" aria-pressed={pressed} onClick={onPick}>{body}</button>
+    : <div className="nxrq-bar">{body}</div>;
 }

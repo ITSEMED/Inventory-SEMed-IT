@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Trash2, GripVertical, Search, X, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -32,7 +33,9 @@ interface Props {
 }
 
 /** แผงเงื่อนไขขั้นสูง + เลือก/จัดลำดับคอลัมน์ + ตั้งค่า PDF — เปิดเป็น drawer ด้านขวา
- * ไม่บังตารางเหมือนแผงคงที่ 340px แบบเดิม, งานส่วนใหญ่ (ค้นหา/เรียง/กรองเร็ว) อยู่ในแถบบนแล้ว */
+ * ไม่บังตารางเหมือนแผงคงที่ 340px แบบเดิม, งานส่วนใหญ่ (ค้นหา/เรียง/กรองเร็ว) อยู่ในแถบบนแล้ว
+ * หน้าเป็นธีม nx แล้ว: ต้อง portal ไป body เพราะราก .nxr ของหน้าเป็น container (position: fixed ข้างในจะยึดกับกล่องนั้น ไม่ใช่จอ)
+ * และปุ่ม Tailwind ใต้ .nasx เสียพื้น/ขอบ — แผงใส่คลาส dialog-content / dialog-overlay ให้กฎกลางท้าย nx-theme.css ตั้งสีให้ ตัวควบคุมข้างในคงเดิม */
 export function ReportFilterDrawer({
   open, onClose, view,
   selected, onToggleColumn, onMoveColumn,
@@ -49,15 +52,15 @@ export function ReportFilterDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const activeColumns = selected.map((k) => ({ key: k, label: COLUMN_DEFS[k] }));
   const colMatch = (k: ColumnKey) => COLUMN_DEFS[k].toLowerCase().includes(colSearch.trim().toLowerCase()) || k.toLowerCase().includes(colSearch.trim().toLowerCase());
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="ตัวกรองขั้นสูง" className="fixed inset-0 z-50 print:hidden">
-      <div className="absolute inset-0 bg-background/75 backdrop-blur-md" onClick={onClose} />
-      <div className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto border-l border-border bg-background p-4 shadow-2xl">
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="ตัวกรองขั้นสูง" className="fixed inset-0 z-[90] print:hidden">
+      <div className="dialog-overlay absolute inset-0 bg-background/75 backdrop-blur-md" onClick={onClose} />
+      <div className="dialog-content absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto border-l border-border bg-background p-4 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-manrope text-sm font-semibold text-foreground">ตัวกรองขั้นสูง</h2>
           <button onClick={onClose} aria-label="ปิด" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
@@ -197,6 +200,7 @@ export function ReportFilterDrawer({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

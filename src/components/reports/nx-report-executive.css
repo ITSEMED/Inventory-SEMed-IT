@@ -1,0 +1,85 @@
+/* /reports/executive รายงานค่าเสื่อมราคา / ผู้บริหาร — ธีม nx · ตัวย่อ nxex-
+ * โครงหน้า <ReportPage className="nxex"> · ชิ้นส่วนกลางมาจาก nx-reports.css (nxrt-) และ nx-settings-data.css (nxdm-)
+ * กราฟทั้งหน้าวาดด้วย CSS (components/reports/nx-executive-charts.tsx) ไม่ใช้ recharts — ตัวเลขกำกับทุกแท่ง ไม่ต้องพึ่ง tooltip */
+.nxex-screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+/* การ์ดเนื้อหา (หัวข้อ + กราฟ/รายการ) */
+.nx-card.nxex-c { display: grid; gap: 16px; align-content: start; padding: 22px; min-width: 0; }
+.nxex-c > h3 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxex-c > h3 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--nx-muted); }
+.nxex-c .nxdm-empty { padding: 22px 0; }
+.nxex-rows .nxdm-row { padding: 11px 0; }
+
+/* การ์ดตัวเลขที่กดได้ (เปิดรายการเบื้องหลัง / กรองตารางรายชิ้น) — เนื้อในเป็น span เพราะอยู่ใน <button> */
+.nxex-k { font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nasx button.nxex-tb, button.nxex-tb { transition: border-color .2s; }
+.nasx button.nxex-tb:hover { border-color: var(--nx-line-hi); }
+.nasx button.nxex-tb:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxex-more { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--nx-soft); }
+.nxex-more svg { width: 14px; height: 14px; }
+
+/* แท่งแนวนอน: ชื่อ | แท่ง | ค่า */
+.nxex-bars { display: grid; grid-template-columns: minmax(0, 150px) minmax(48px, 1fr) max-content; gap: 10px 14px; align-items: center; font-size: 14px; }
+.nxex-bars.mo { grid-template-columns: max-content minmax(48px, 1fr) max-content; }
+.nxex-bar { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: 4px; align-items: center; min-width: 0; }
+.nxex-bar > span:first-child { color: var(--nx-soft); line-height: 1.35; overflow-wrap: anywhere; }
+.nxex-bar .t { height: 12px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxex-bar .t i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxex-bar b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxex-bar.zero b { font-weight: 400; color: var(--nx-muted); }
+
+/* แท่งแนวตั้ง (พยากรณ์งบ 3 ปี) */
+.nxex-cols { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; align-items: end; }
+.nxex-col { display: grid; grid-template-rows: auto 160px auto; gap: 8px; justify-items: center; min-width: 0; text-align: center; }
+.nxex-col b { font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxex-col .bar { align-self: end; width: 100%; max-width: 120px; height: var(--h); min-height: 3px; border-radius: 10px 10px 4px 4px; background: linear-gradient(0deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxex-col > span:last-child { font-size: 13px; color: var(--nx-muted); }
+
+/* ตารางค่าเสื่อมรายชิ้น */
+.nx-card.nxex-tblc { padding: 0; overflow: hidden; scroll-margin-top: 16px; }
+.nxex-tblc .nxdm-empty { padding: 34px 22px; }
+.nxex-sort { display: none; }
+.nxex-life { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: middle; }
+.nxex-life i { display: block; width: 64px; height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxex-life i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: inherit; background: var(--c, var(--nx-fill-b)); }
+.nxex-life.warn { --c: var(--nx-warn); } .nxex-life.refresh { --c: var(--nx-crit); }
+
+/* วิเคราะห์ตามช่วงเวลา */
+.nxex-pick { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.nxex-pick label { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-muted); }
+.nasx .nxex .nxex-sel { min-height: 44px; background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; }
+.nxex-lists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.nxex-plist { display: grid; align-content: start; max-height: 240px; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+.nxex-plist:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 4px; border-radius: 8px; }
+.nxex-plist > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--nx-line); font-size: 13.5px; line-height: 1.45; color: var(--nx-soft); }
+.nxex-plist > div:first-child { border-top: 0; }
+.nxex-plist > div span { min-width: 0; overflow-wrap: anywhere; }
+.nxex-plist > div b { font-weight: 400; color: var(--nx-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxex-plist p { margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+
+@container nxr (max-width: 1200px) {
+  .nxex .nxdm-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxex-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container nxr (max-width: 900px) {
+  .nasx .nxex .nxex-sort { display: block; width: auto; max-width: 100%; }
+}
+@container nxr (max-width: 560px) {
+  .nxex .nxdm-tiles.n4 { grid-template-columns: minmax(0, 1fr); }
+  .nxex-lists { grid-template-columns: minmax(0, 1fr); }
+  .nx-card.nxex-c { padding: 16px; }
+  .nxex-bars:not(.mo) { grid-template-columns: minmax(0, 1fr) max-content; gap: 12px; }
+  .nxex-bars:not(.mo) .nxex-bar > span:first-child { grid-column: 1 / -1; }
+  .nxex-cols { gap: 8px; }
+  .nxex-col { grid-template-rows: auto 120px auto; }
+  .nxex-pick label { flex: 1 1 140px; }
+  .nasx .nxex .nxex-pick .nxex-sel { flex: 1; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nasx button.nxex-tb { transition: none; } }
+/* พิมพ์: เหลือเฉพาะบล็อก .print-only (ตารางล้วน) เหมือนหน้าเดิม — หัวของแอปและหัวของหน้าไม่ติดไปด้วย */
+@media print {
+  .nxex .nxrp-title { display: none !important; }
+  body:has(.nxex) .nxs-top { display: none !important; }
+  .nasx:has(.nxex) { padding: 0 !important; }
+  .nxex .print-root h2 { margin: 0 0 8px; font-weight: 600; }
+}

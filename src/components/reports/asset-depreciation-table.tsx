@@ -1,36 +1,16 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import type { DepreciationStatus } from "@/lib/utils/depreciation";
+import { Tag } from "@/components/settings/nx-data-parts";
+import "./nx-report-executive.css";
 
 const PAGE_SIZE = 10;
 
-/**
- * เดิมนิยามซ้อนอยู่ในตัว AssetDepreciationTable แล้วปิดคลุม sortField/toggleSort จาก closure
- * — React เห็นเป็นฟังก์ชันคนละตัวทุกครั้งที่ parent re-render (พิมพ์ค้นหา/เปลี่ยนหน้า)
- * จึง unmount+remount ปุ่มทั้ง 4 ใหม่ทุกครั้งโดยไม่จำเป็น ย้ายออกมาเป็น component ระดับโมดูล
- * รับ active/onClick เป็น prop แทนการปิดคลุม
- */
-function SortBtn({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1 text-xs font-semibold uppercase tracking-wider transition-colors",
-        active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-      <ArrowUpDown className="h-3 w-3" />
-    </button>
-  );
-}
+/** id ของการ์ดตาราง — การ์ดสรุป (depreciation-summary.tsx) กดแล้วเลื่อนลงมาที่นี่ */
+export const DEPRECIATION_LIST_ID = "nxex-dep-list";
 
 export interface DepreciationRow {
   assetId: string;
@@ -44,86 +24,97 @@ export interface DepreciationRow {
   status: DepreciationStatus;
 }
 
-interface AssetDepreciationTableProps {
-  assets: DepreciationRow[];
+export type DepreciationFilter = DepreciationStatus | "all";
+
+/**
+ * ตัวกรองสถานะค่าเสื่อมที่ใช้ร่วมกันระหว่างการ์ดสรุป ("อุปกรณ์ต้องเปลี่ยน" / "อุปกรณ์เตือน") กับตารางรายชิ้น
+ * page.tsx ครอบทั้งสองส่วนด้วย <DepreciationFilterProvider> · ตารางที่ไม่ได้อยู่ใต้ provider ใช้ state ของตัวเอง
+ */
+const FilterCtx = createContext<{ value: DepreciationFilter; set: (v: DepreciationFilter) => void } | null>(null);
+
+export function DepreciationFilterProvider({ children }: { children: ReactNode }) {
+  const [value, set] = useState<DepreciationFilter>("all");
+  const ctx = useMemo(() => ({ value, set }), [value]);
+  return <FilterCtx.Provider value={ctx}>{children}</FilterCtx.Provider>;
+}
+
+export function useDepreciationFilter() {
+  return useContext(FilterCtx);
 }
 
 type SortField = "assetId" | "lifeRatio" | "nbv" | "purchasePrice";
 type SortDir = "asc" | "desc";
 
-function statusBadge(status: DepreciationStatus) {
-  if (status === "refresh")
-    return (
-      <Badge className="border-destructive/25 bg-destructive/10 text-destructive">
-        ต้องเปลี่ยน
-      </Badge>
-    );
-  if (status === "warn")
-    return (
-      <Badge className="border-warm/25 bg-warm/10 text-warm">
-        เตือน
-      </Badge>
-    );
-  return (
-    <Badge className="border-primary/25 bg-primary/10 text-primary">
-      ปกติ
-    </Badge>
-  );
-}
+const FILTERS: readonly { key: DepreciationFilter; label: string }[] = [
+  { key: "all", label: "ทั้งหมด" },
+  { key: "ok", label: "ปกติ" },
+  { key: "warn", label: "เตือน" },
+  { key: "refresh", label: "ต้องเปลี่ยน" },
+];
+const SORTS: readonly { field: SortField; dir: SortDir; label: string }[] = [
+  { field: "lifeRatio", dir: "desc", label: "อายุใช้ไป มาก → น้อย" },
+  { field: "lifeRatio", dir: "asc", label: "อายุใช้ไป น้อย → มาก" },
+  { field: "nbv", dir: "desc", label: "NBV มาก → น้อย" },
+  { field: "nbv", dir: "asc", label: "NBV น้อย → มาก" },
+  { field: "purchasePrice", dir: "desc", label: "ราคาซื้อ มาก → น้อย" },
+  { field: "purchasePrice", dir: "asc", label: "ราคาซื้อ น้อย → มาก" },
+  { field: "assetId", dir: "asc", label: "Asset ID ก → ฮ" },
+  { field: "assetId", dir: "desc", label: "Asset ID ฮ → ก" },
+];
 
-function rowAccent(status: DepreciationStatus): string {
-  if (status === "refresh") return "border-l-2 border-l-destructive/60";
-  if (status === "warn") return "border-l-2 border-l-warm/60";
-  return "";
+function StatusTag({ value }: { value: DepreciationStatus }) {
+  if (value === "refresh") return <Tag tone="bad">ต้องเปลี่ยน</Tag>;
+  if (value === "warn") return <Tag tone="warn">เตือน</Tag>;
+  return <Tag tone="ok">ปกติ</Tag>;
 }
 
 function LifeBar({ ratio }: { ratio: number }) {
   const pct = Math.min(100, ratio * 100);
-  const color =
-    ratio >= 1.0
-      ? "bg-destructive"
-      : ratio >= 0.8
-      ? "bg-warm"
-      : "bg-primary";
+  const tone = ratio >= 1.0 ? " refresh" : ratio >= 0.8 ? " warn" : "";
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-        <div className={cn("h-full rounded-full", color)} style={{ width: `${pct}%` }} />
-      </div>
-      <span className="tabular-nums text-xs text-muted-foreground">
-        {Math.round(pct)}%
-      </span>
-    </div>
+    <span className={`nxex-life${tone}`}>
+      <i aria-hidden="true" style={{ "--p": `${pct}%` } as CSSProperties} />
+      {Math.round(pct)}%
+    </span>
   );
 }
 
-export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) {
+export function AssetDepreciationTable({ assets }: { assets: DepreciationRow[] }) {
+  const shared = useDepreciationFilter();
+  const [localFilter, setLocalFilter] = useState<DepreciationFilter>("all");
+  const statusFilter = shared ? shared.value : localFilter;
+  const setStatusFilter = shared ? shared.set : setLocalFilter;
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<DepreciationStatus | "all">("all");
   const [sortField, setSortField] = useState<SortField>("lifeRatio");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const [page, setPage] = useState(1);
+  // หน้าที่เปิดอยู่ผูกกับตัวกรองที่ใช้ตอนเปลี่ยนหน้า — ตัวกรองเปลี่ยนจากการ์ดสรุปข้างนอกเมื่อไร กลับไปหน้า 1 เอง
+  const [pager, setPager] = useState<{ f: DepreciationFilter; n: number }>({ f: "all", n: 1 });
+  const page = pager.f === statusFilter ? pager.n : 1;
+  const setPage = (n: number) => setPager({ f: statusFilter, n });
+
+  const searched = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return assets;
+    return assets.filter(
+      (r) =>
+        r.assetId.toLowerCase().includes(q) ||
+        (r.deviceName ?? "").toLowerCase().includes(q) ||
+        (r.brand ?? "").toLowerCase().includes(q) ||
+        r.categoryName.toLowerCase().includes(q),
+    );
+  }, [assets, search]);
+
+  const counts = useMemo(() => {
+    const c: Record<DepreciationFilter, number> = { all: searched.length, ok: 0, warn: 0, refresh: 0 };
+    for (const r of searched) c[r.status]++;
+    return c;
+  }, [searched]);
 
   const filtered = useMemo(() => {
-    let rows = assets;
-
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      rows = rows.filter(
-        (r) =>
-          r.assetId.toLowerCase().includes(q) ||
-          (r.deviceName ?? "").toLowerCase().includes(q) ||
-          (r.brand ?? "").toLowerCase().includes(q) ||
-          r.categoryName.toLowerCase().includes(q),
-      );
-    }
-
-    if (statusFilter !== "all") {
-      rows = rows.filter((r) => r.status === statusFilter);
-    }
-
+    const rows = statusFilter === "all" ? searched : searched.filter((r) => r.status === statusFilter);
     const sign = sortDir === "asc" ? 1 : -1;
-    rows = [...rows].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       switch (sortField) {
         case "assetId":
           return sign * a.assetId.localeCompare(b.assetId);
@@ -135,9 +126,7 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
           return sign * (a.purchasePrice - b.purchasePrice);
       }
     });
-
-    return rows;
-  }, [assets, search, statusFilter, sortField, sortDir]);
+  }, [searched, statusFilter, sortField, sortDir]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -152,167 +141,79 @@ export function AssetDepreciationTable({ assets }: AssetDepreciationTableProps) 
       setSortDir("desc");
     }
   }
+  const ariaSort = (field: SortField) => (sortField === field ? (sortDir === "asc" ? "ascending" as const : "descending" as const) : undefined);
 
   return (
-    <Card className="p-0 overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <Input
-          placeholder="ค้นหา Asset ID, อุปกรณ์, ยี่ห้อ..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="h-8 w-52 text-xs"
-        />
-        <Select
-          aria-label="กรองตามสถานะค่าเสื่อม"
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value as DepreciationStatus | "all"); setPage(1); }}
-          className="h-8 w-36 text-xs"
-        >
-          <option value="all">ทุกสถานะ</option>
-          <option value="ok">ปกติ</option>
-          <option value="warn">เตือน</option>
-          <option value="refresh">ต้องเปลี่ยน</option>
-        </Select>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {filtered.length.toLocaleString("th-TH")} รายการ
-        </span>
+    <section className="nx-card nx-still nxex-tblc" id={DEPRECIATION_LIST_ID}>
+      <div className="nxrt-tools">
+        <label className="nxr-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="ค้นหา Asset ID, อุปกรณ์, ยี่ห้อ..." aria-label="ค้นหาในตารางค่าเสื่อมรายชิ้น" />
+        </label>
+        <div className="nxdm-sum" role="group" aria-label="กรองตามสถานะค่าเสื่อม">
+          {FILTERS.map((f) => (
+            <button key={f.key} type="button" className="nxdm-chip" aria-pressed={statusFilter === f.key} onClick={() => setStatusFilter(f.key)}>
+              {f.label}<b>{counts[f.key].toLocaleString("th-TH")}</b>
+            </button>
+          ))}
+        </div>
+        {/* จอแคบตารางเป็นการ์ด ไม่มีหัวคอลัมน์ให้กดเรียง — ใช้ช่องนี้แทน */}
+        <select className="nxdm-in nxex-sort" aria-label="เรียงตาม" value={`${sortField}|${sortDir}`}
+          onChange={(e) => { const [field, dir] = e.target.value.split("|"); setSortField(field as SortField); setSortDir(dir as SortDir); }}>
+          {SORTS.map((s) => <option key={`${s.field}|${s.dir}`} value={`${s.field}|${s.dir}`}>{s.label}</option>)}
+        </select>
       </div>
 
-      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-sm">
+      {filtered.length === 0 ? (
+        <div className="nxdm-empty"><b>ไม่พบข้อมูล</b>ลองเปลี่ยนคำค้นหาหรือตัวกรองสถานะ</div>
+      ) : (
+        <table className="nxrt-tbl">
           <thead>
-            <tr className="border-b border-border bg-muted/30">
-              <th className="px-4 py-2.5 text-left">
-                <SortBtn label="Asset ID" active={sortField === "assetId"} onClick={() => toggleSort("assetId")} />
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                อุปกรณ์
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                ประเภท
-              </th>
-              <th className="px-4 py-2.5 text-right">
-                <SortBtn label="ราคาซื้อ" active={sortField === "purchasePrice"} onClick={() => toggleSort("purchasePrice")} />
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                วันที่ซื้อ
-              </th>
-              <th className="px-4 py-2.5 text-right">
-                <SortBtn label="NBV" active={sortField === "nbv"} onClick={() => toggleSort("nbv")} />
-              </th>
-              <th className="px-4 py-2.5 text-left">
-                <SortBtn label="อายุ%" active={sortField === "lifeRatio"} onClick={() => toggleSort("lifeRatio")} />
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                สถานะ
-              </th>
+            <tr>
+              <th aria-sort={ariaSort("assetId")}><button type="button" onClick={() => toggleSort("assetId")}>Asset ID</button></th>
+              <th>อุปกรณ์</th>
+              <th>ประเภท</th>
+              <th className="r" aria-sort={ariaSort("purchasePrice")}><button type="button" onClick={() => toggleSort("purchasePrice")}>ราคาซื้อ</button></th>
+              <th>วันที่ซื้อ</th>
+              <th className="r" aria-sort={ariaSort("nbv")}><button type="button" onClick={() => toggleSort("nbv")}>NBV</button></th>
+              <th aria-sort={ariaSort("lifeRatio")}><button type="button" onClick={() => toggleSort("lifeRatio")}>อายุ%</button></th>
+              <th>สถานะ</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="py-10 text-center text-xs text-muted-foreground"
-                >
-                  ไม่พบข้อมูล
-                </td>
-              </tr>
-            )}
             {pageRows.map((row) => (
-              <tr
-                key={row.assetId}
-                className={cn(
-                  "border-b border-border/60 transition-colors hover:bg-muted/20",
-                  rowAccent(row.status),
-                )}
-              >
-                <td className="px-4 py-2.5">
-                  <span className="font-manrope text-xs font-semibold tracking-tight text-foreground">
-                    {row.assetId}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5">
-                  <div>
-                    <p className="text-sm text-foreground">
-                      {row.deviceName ?? "-"}
-                    </p>
-                    {row.brand && (
-                      <p className="text-xs text-muted-foreground">
-                        {row.brand}
-                      </p>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                  {row.categoryName}
-                </td>
-                <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
-                  {formatCurrency(row.purchasePrice)}
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                  {formatDate(row.dateAdded)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-primary">
-                  {formatCurrency(row.nbv)}
-                </td>
-                <td className="px-4 py-2.5">
-                  <LifeBar ratio={row.lifeRatio} />
-                </td>
-                <td className="px-4 py-2.5">{statusBadge(row.status)}</td>
+              <tr key={row.assetId}>
+                <td><span className="nxrt-mono">{row.assetId}</span></td>
+                <td data-l="อุปกรณ์">{row.deviceName ?? "-"}{row.brand && <small>{row.brand}</small>}</td>
+                <td data-l="ประเภท">{row.categoryName}</td>
+                <td className="r" data-l="ราคาซื้อ">{formatCurrency(row.purchasePrice)}</td>
+                <td className="nw" data-l="วันที่ซื้อ">{formatDate(row.dateAdded)}</td>
+                <td className="r" data-l="NBV">{formatCurrency(row.nbv)}</td>
+                <td data-l="อายุใช้ไป"><LifeBar ratio={row.lifeRatio} /></td>
+                <td data-l="สถานะ"><StatusTag value={row.status} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      )}
 
-      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
-      <div className="space-y-2 p-3 md:hidden">
-        {filtered.length === 0 ? (
-          <p className="py-10 text-center text-xs text-muted-foreground">ไม่พบข้อมูล</p>
-        ) : (
-          pageRows.map((row) => (
-            <div key={row.assetId} className={cn("space-y-1.5 rounded-xl border border-border p-3.5", rowAccent(row.status))}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-manrope text-xs font-semibold text-foreground">{row.assetId}</p>
-                  <p className="text-sm text-foreground">{row.deviceName ?? "-"}</p>
-                  {row.brand && <p className="text-2xs text-muted-foreground">{row.brand}</p>}
-                </div>
-                {statusBadge(row.status)}
-              </div>
-              <p className="text-2xs text-muted-foreground">{row.categoryName} · ซื้อ {formatDate(row.dateAdded)}</p>
-              <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-xs">
-                <span className="text-muted-foreground">ราคาซื้อ <span className="tabular-nums text-foreground">{formatCurrency(row.purchasePrice)}</span></span>
-                <span className="text-muted-foreground">NBV <span className="tabular-nums text-primary">{formatCurrency(row.nbv)}</span></span>
-              </div>
-              <LifeBar ratio={row.lifeRatio} />
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* เลขหน้า */}
       {filtered.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="tabular-nums">แสดง {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} จาก {filtered.length.toLocaleString("th-TH")}</span>
+        <div className="nxrt-pg">
+          <span>แสดง {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} จาก {filtered.length.toLocaleString("th-TH")} รายการ</span>
           {pageCount > 1 && (
-            <div className="flex items-center gap-1">
-              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={current <= 1}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าก่อนหน้า">
-                <ChevronLeft className="h-4 w-4" />
+            <div>
+              <button type="button" className="nxr-btn ico" onClick={() => setPage(Math.max(1, current - 1))} disabled={current <= 1} aria-label="หน้าก่อนหน้า">
+                <ChevronLeft aria-hidden="true" />
               </button>
-              <span className="px-1 tabular-nums">{current}/{pageCount}</span>
-              <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={current >= pageCount}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:opacity-40" aria-label="หน้าถัดไป">
-                <ChevronRight className="h-4 w-4" />
+              <span>{current}/{pageCount}</span>
+              <button type="button" className="nxr-btn ico" onClick={() => setPage(Math.min(pageCount, current + 1))} disabled={current >= pageCount} aria-label="หน้าถัดไป">
+                <ChevronRight aria-hidden="true" />
               </button>
             </div>
           )}
         </div>
       )}
-    </Card>
+    </section>
   );
 }

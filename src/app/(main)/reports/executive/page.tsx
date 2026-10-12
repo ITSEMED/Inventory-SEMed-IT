@@ -1,38 +1,35 @@
 import { pdfCellText } from "@/lib/export/pdf-cell";
+import type { CSSProperties } from "react";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
-import { BarReport, BudgetForecastChart } from "@/components/reports/lazy-charts";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { NxBars, NxCols } from "@/components/reports/nx-executive-charts";
+import { NxStatDialogTile } from "@/components/reports/nx-executive-stat-dialog";
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
-import { AssetDepreciationTable, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
+import { AssetDepreciationTable, DepreciationFilterProvider, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
 import { formatCurrency, formatDateTime, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
-import { Wallet, Package, Wrench, TrendingUp, ArrowRightLeft, Users2, ShoppingCart } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
+import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import "@/components/reports/nx-report-executive.css";
 
 export const dynamic = "force-dynamic";
 
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wallet; label: string; value: string; sub?: string }) {
+/**
+ * หน้าจอธีม nx (ตัวย่อ nxex- · components/reports/nx-report-executive.css) — โครง <ReportPage> + แถบช่วงเวลา/ส่งออก <NxReportToolbar>
+ * รอบเข้าธีมเปลี่ยนเฉพาะหน้าตา: query, ตัวเลข, เอกสาร PDF/Excel และบล็อกพิมพ์ (.print-only) คงเดิมทุกอย่าง
+ */
+function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <Card className="surface p-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-    </Card>
+    <section className="nx-card nx-still nxdm-tile">
+      <h3>{label}</h3>
+      <strong className="md">{value}</strong>
+      {sub && <small>{sub}</small>}
+    </section>
   );
 }
 
@@ -284,179 +281,172 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     },
   };
 
-  return (
-    <div className="flex flex-col">
-      <div className="no-print"><TopBar title="รายงานค่าเสื่อมราคา / ผู้บริหาร" subtitle="Depreciation & Budget Forecasting" /></div>
-      <div className="flex-1 space-y-6 p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-        <ReportToolbar basePath="/reports/executive" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" />
-        <div className="screen-only space-y-8">
+  const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
 
+  return (
+    <ReportPage
+      className="nxex"
+      title="รายงานค่าเสื่อมราคา / ผู้บริหาร"
+      subtitle="Depreciation & Budget Forecasting"
+      sub={`ช่วงเวลา: ${periodLabel} · ${range.label} · ทรัพย์สิน ${assets.length.toLocaleString("th-TH")} ชิ้น`}
+    >
+      <NxReportToolbar basePath="/reports/executive" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" />
+
+      <div className="screen-only nxex-screen">
         {/* ── Executive summary ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            สรุปภาพรวม
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat icon={Wallet} label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length} ชิ้น`} />
+        <div className="nxdm-sec">
+          <h2>สรุปภาพรวม</h2>
+          <div className="nxdm-tiles n4" style={{ "--n": 4 } as CSSProperties}>
+            <Tile label="มูลค่าทรัพย์สินรวม" value={formatCurrency(totalValue)} sub={`${assets.length.toLocaleString("th-TH")} ชิ้น`} />
             {/* label เดิมเขียนว่า "สะสม" แต่ repairCost คิดตามช่วงเวลาที่เลือก (range-scoped) ไม่ใช่ตัวเลขสะสมทั้งหมด
                 ดู comment บรรทัดที่คำนวณ repairCostAllTime ด้านบน — สองค่านี้ตั้งใจแยกกัน ห้ามเข้าใจผิดว่าเป็นตัวเดียวกัน */}
-            <Stat icon={Wrench} label="ค่าซ่อม/เคลมช่วงนี้" value={formatCurrency(repairCost)} sub={`${repairCount} ใบงาน`} />
-            <Stat icon={Package} label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value} ครั้ง` : ""} />
-            <Stat icon={TrendingUp} label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value} หน่วย` : ""} />
+            <Tile label="ค่าซ่อม/เคลมช่วงนี้" value={formatCurrency(repairCost)} sub={`${repairCount.toLocaleString("th-TH")} ใบงาน`} />
+            <Tile label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value.toLocaleString("th-TH")} ครั้ง` : ""} />
+            <Tile label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value.toLocaleString("th-TH")} หน่วย` : ""} />
           </div>
-        </section>
+        </div>
 
         {/* ── สรุปเงิน: จ่ายออกจริง vs โยกย้ายภายใน (ตัวเลข all-time — กันไม่ให้เอาไปบวกกับตัวเลขตามช่วงเวลาด้านบนแล้วเข้าใจผิด) ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            สรุปเงิน — จ่ายออกจริง vs เคลื่อนย้ายภายใน (สะสมทั้งหมด)
-          </h2>
-          <p className="text-xs text-muted-foreground">
+        <div className="nxdm-sec">
+          <h2>สรุปเงิน — จ่ายออกจริง vs เคลื่อนย้ายภายใน (สะสมทั้งหมด)</h2>
+          <p className="nxdm-note">
             แยกเพราะความหมายต่างกัน: เบิกให้พนักงานไม่ใช่รายจ่าย (ของยังเป็นของบริษัท) ส่วนเบิกให้ลูกค้าคือของที่ออกจากบริษัทถาวร — คลิกการ์ดเพื่อดูรายการ
           </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <StatDetailDialog title="เงินที่จ่ายออกไปจริง" items={paidOutItems} empty="ยังไม่มีรายจ่าย">
-              <Stat icon={ShoppingCart} label="เงินที่จ่ายออกไปจริง" value={formatCurrency(totalPaidOut)} sub="ซื้อทรัพย์สิน + ซื้อเข้าคลัง + ค่าซ่อม" />
-            </StatDetailDialog>
-            <StatDetailDialog title="เบิกใช้ในองค์กร (ไม่ใช่รายจ่าย)" items={internalItems} empty="ยังไม่มีการเบิกใช้ภายใน" footerHref="/movements" footerLabel="ดูประวัติเบิก-จ่ายทั้งหมด →">
-              <Stat icon={ArrowRightLeft} label="เบิกใช้ในองค์กร (ประมาณการ)" value={formatCurrency(internalValueTotal)} sub={`${internalIssueCount} รายการ · ของยังเป็นของบริษัท`} />
-            </StatDetailDialog>
-            <StatDetailDialog title="มอบให้ลูกค้าถาวร" items={customerItems} empty="ยังไม่มีการส่งมอบให้ลูกค้า">
-              <Stat icon={Users2} label="มอบให้ลูกค้าถาวร (ประมาณการ)" value={formatCurrency(customerValueTotal)} sub={`${customerIssueCount} รายการ · ออกจากบริษัทแล้ว`} />
-            </StatDetailDialog>
+          <div className="nxdm-tiles">
+            <NxStatDialogTile title="เงินที่จ่ายออกไปจริง" items={paidOutItems} empty="ยังไม่มีรายจ่าย"
+              label="เงินที่จ่ายออกไปจริง" value={formatCurrency(totalPaidOut)} sub="ซื้อทรัพย์สิน + ซื้อเข้าคลัง + ค่าซ่อม" />
+            <NxStatDialogTile title="เบิกใช้ในองค์กร (ไม่ใช่รายจ่าย)" items={internalItems} empty="ยังไม่มีการเบิกใช้ภายใน" footerHref="/movements" footerLabel="ดูประวัติเบิก-จ่ายทั้งหมด →"
+              label="เบิกใช้ในองค์กร (ประมาณการ)" value={formatCurrency(internalValueTotal)} sub={`${internalIssueCount.toLocaleString("th-TH")} รายการ · ของยังเป็นของบริษัท`} />
+            <NxStatDialogTile title="มอบให้ลูกค้าถาวร" items={customerItems} empty="ยังไม่มีการส่งมอบให้ลูกค้า"
+              label="มอบให้ลูกค้าถาวร (ประมาณการ)" value={formatCurrency(customerValueTotal)} sub={`${customerIssueCount.toLocaleString("th-TH")} รายการ · ออกจากบริษัทแล้ว`} />
           </div>
-        </section>
-
-        {/* ── Depreciation summary ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            ค่าเสื่อมราคา (Depreciation)
-          </h2>
-          <DepreciationSummary
-            totalNBV={totalNBV}
-            refreshCount={refreshCount}
-            warnCount={warnCount}
-            totalAssets={depAssets.length}
-            byCategory={byCategory}
-          />
-        </section>
-
-        {/* ── Budget forecast ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            พยากรณ์งบประมาณจัดซื้อทดแทน
-          </h2>
-          <Card className="p-5">
-            <p className="mb-1 font-manrope text-sm font-semibold text-foreground">
-              งบประมาณทดแทนอุปกรณ์ที่หมดอายุ (3 ปีข้างหน้า)
-            </p>
-            <p className="mb-4 text-xs text-muted-foreground">
-              คำนวณจากอุปกรณ์ที่จะครบอายุการใช้งานในแต่ละปี
-            </p>
-            <BudgetForecastChart data={forecastChartData} />
-          </Card>
-        </section>
-
-        {/* ── Detailed asset table ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            รายละเอียดค่าเสื่อมรายชิ้น
-          </h2>
-          <AssetDepreciationTable assets={depRows} />
-        </section>
-
-        {/* ── Spend charts ── */}
-        <section className="space-y-4">
-          <h2 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">
-            ค่าใช้จ่ายและสถิติ
-          </h2>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="p-5">
-              <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามหมวด</h3>
-              <BarReport data={spendByCategory} colorful />
-            </Card>
-            <Card className="p-5">
-              <h3 className="mb-3 font-manrope text-sm font-semibold">ค่าใช้จ่ายแยกตามปีที่ซื้อ</h3>
-              <BarReport data={spendByYear} />
-            </Card>
-            <Card className="p-5">
-              <h3 className="mb-3 font-manrope text-sm font-semibold">หมวดอุปกรณ์ที่เบิกมากที่สุด</h3>
-              <BarReport data={topIssuedCategory} colorful />
-            </Card>
-            <Card className="p-5">
-              <h3 className="mb-3 font-manrope text-sm font-semibold">ของสิ้นเปลืองที่เบิกมากที่สุด</h3>
-              {topIssuedStock.length ? <BarReport data={topIssuedStock} /> : <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีการเบิกของสิ้นเปลือง</p>}
-            </Card>
-          </div>
-        </section>
-
-        {years.length > 0 && <PeriodReport events={events} years={years} />}
         </div>
 
-        {/* ── เวอร์ชันพิมพ์ PDF (ตารางล้วน ไม่มีกราฟ) ── */}
-        <div className="print-only print-root">
-          <div className="mb-4 border-b-2 border-primary/50 pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</h1>
-                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
-                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-              </div>
+        {/* การ์ดสรุปค่าเสื่อม ("ต้องเปลี่ยน" / "เตือน") กับตารางรายชิ้นใช้ตัวกรองสถานะร่วมกัน */}
+        <DepreciationFilterProvider>
+          <div className="nxex-screen">
+            {/* ── Depreciation summary ── */}
+            <div className="nxdm-sec">
+              <h2>ค่าเสื่อมราคา (Depreciation)</h2>
+              <DepreciationSummary
+                totalNBV={totalNBV}
+                refreshCount={refreshCount}
+                warnCount={warnCount}
+                totalAssets={depAssets.length}
+                byCategory={byCategory}
+              />
+            </div>
+
+            {/* ── Budget forecast ── */}
+            <div className="nxdm-sec">
+              <h2>พยากรณ์งบประมาณจัดซื้อทดแทน</h2>
+              <section className="nx-card nx-still nxex-c">
+                <h3>
+                  งบประมาณทดแทนอุปกรณ์ที่หมดอายุ (3 ปีข้างหน้า)
+                  <small>คำนวณจากอุปกรณ์ที่จะครบอายุการใช้งานในแต่ละปี</small>
+                </h3>
+                {forecastChartData.length
+                  ? <NxCols data={forecastChartData.map((f) => ({ name: `พ.ศ. ${f.year + 543}`, value: f.cost }))} />
+                  : <div className="nxdm-empty">ไม่มีข้อมูลพยากรณ์งบประมาณ</div>}
+              </section>
+            </div>
+
+            {/* ── Detailed asset table ── */}
+            <div className="nxdm-sec">
+              <h2>รายละเอียดค่าเสื่อมรายชิ้น</h2>
+              <AssetDepreciationTable assets={depRows} />
             </div>
           </div>
+        </DepreciationFilterProvider>
 
-          <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
-            {[
-              { l: "มูลค่าทรัพย์สินรวม", v: formatCurrency(totalValue) },
-              { l: "มูลค่าคงเหลือ (NBV)", v: formatCurrency(totalNBV) },
-              { l: "ค่าซ่อมช่วงนี้", v: `${formatCurrency(repairCost)} (${repairCount})` },
-              { l: "ควรเปลี่ยน/เตือน", v: `${refreshCount} / ${warnCount}` },
-            ].map((s) => (
-              <div key={s.l} className="rounded-lg border border-border p-2">
-                <p className="text-2xs text-muted-foreground">{s.l}</p>
-                <p className="font-manrope text-sm font-bold">{s.v}</p>
-              </div>
-            ))}
+        {/* ── Spend charts ── */}
+        <div className="nxdm-sec">
+          <h2>ค่าใช้จ่ายและสถิติ</h2>
+          <div className="nxdm-two">
+            <section className="nx-card nx-still nxex-c">
+              <h3>ค่าใช้จ่ายแยกตามหมวด</h3>
+              {spendByCategory.length ? <NxBars data={spendByCategory} money /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
+            </section>
+            <section className="nx-card nx-still nxex-c">
+              <h3>ค่าใช้จ่ายแยกตามปีที่ซื้อ</h3>
+              {spendByYear.length ? <NxBars data={spendByYear} money /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
+            </section>
+            <section className="nx-card nx-still nxex-c">
+              <h3>หมวดอุปกรณ์ที่เบิกมากที่สุด</h3>
+              {topIssuedCategory.length ? <NxBars data={topIssuedCategory} /> : <div className="nxdm-empty">ยังไม่มีการเบิกอุปกรณ์</div>}
+            </section>
+            <section className="nx-card nx-still nxex-c">
+              <h3>ของสิ้นเปลืองที่เบิกมากที่สุด</h3>
+              {topIssuedStock.length ? <NxBars data={topIssuedStock} /> : <div className="nxdm-empty">ยังไม่มีการเบิกของสิ้นเปลือง</div>}
+            </section>
           </div>
-
-          <div className="mb-4 grid grid-cols-2 gap-4">
-            <PrintTable title="มูลค่าคงเหลือแยกตามหมวด" head={["หมวด", "จำนวน", "NBV"]}
-              rows={byCategory.map((c) => [c.name, String(c.count), formatCurrency(c.nbv)])} />
-            <PrintTable title="พยากรณ์งบเปลี่ยนทดแทน (3 ปี)" head={["ปี", "งบประมาณ"]}
-              rows={forecast.map((f) => [String(f.year), formatCurrency(f.totalRefreshCost)])} />
-            <PrintTable title="มูลค่าซื้อแยกตามหมวด" head={["หมวด", "มูลค่า"]}
-              rows={spendByCategory.map((s) => [s.name, formatCurrency(s.value)])} />
-            <PrintTable title="มูลค่าซื้อแยกตามปี" head={["ปี", "มูลค่า"]}
-              rows={spendByYear.map((s) => [s.name, formatCurrency(s.value)])} />
-          </div>
-
-          <h2 className="mb-2 text-sm font-semibold">ตารางค่าเสื่อมราคารายชิ้น ({depRows.length})</h2>
-          <table className="w-full text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">หมวด</th>
-              <th className="py-1 text-right">ราคาซื้อ</th><th className="py-1 text-right">NBV</th><th className="py-1 text-right">อายุใช้ไป</th><th className="py-1">สถานะ</th>
-            </tr></thead>
-            <tbody>
-              {depRows.map((r) => (
-                <tr key={r.assetId} className="border-b border-border/50">
-                  <td className="py-1 font-mono text-primary">{r.assetId}</td>
-                  <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
-                  <td className="py-1">{r.categoryName}</td>
-                  <td className="py-1 text-right tabular-nums">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.nbv)}</td>
-                  <td className="py-1 text-right tabular-nums">{Math.round(r.lifeRatio * 100)}%</td>
-                  <td className="py-1">{r.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
+
+        {years.length > 0 && <PeriodReport events={events} years={years} />}
       </div>
-    </div>
+
+      {/* ── เวอร์ชันพิมพ์ (ตารางล้วน ไม่มีกราฟ) — คงของเดิม · สี/พื้นถูกบังคับเป็นโทนกระดาษโดยกฎ .print-root ใน globals.css ── */}
+      <div className="print-only print-root">
+        <div className="mb-4 border-b-2 border-border pb-3">
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="font-manrope text-lg font-bold">รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</h1>
+              <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
+            </div>
+            <div className="text-right text-xs text-muted-foreground">
+              <p>ช่วง: <b className="text-foreground">{periodLabel}</b> · {range.label}</p>
+              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
+          {[
+            { l: "มูลค่าทรัพย์สินรวม", v: formatCurrency(totalValue) },
+            { l: "มูลค่าคงเหลือ (NBV)", v: formatCurrency(totalNBV) },
+            { l: "ค่าซ่อมช่วงนี้", v: `${formatCurrency(repairCost)} (${repairCount})` },
+            { l: "ควรเปลี่ยน/เตือน", v: `${refreshCount} / ${warnCount}` },
+          ].map((s) => (
+            <div key={s.l} className="rounded-lg border border-border p-2">
+              <p className="text-2xs text-muted-foreground">{s.l}</p>
+              <p className="font-manrope text-sm font-bold">{s.v}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mb-4 grid grid-cols-2 gap-4">
+          <PrintTable title="มูลค่าคงเหลือแยกตามหมวด" head={["หมวด", "จำนวน", "NBV"]}
+            rows={byCategory.map((c) => [c.name, String(c.count), formatCurrency(c.nbv)])} />
+          <PrintTable title="พยากรณ์งบเปลี่ยนทดแทน (3 ปี)" head={["ปี", "งบประมาณ"]}
+            rows={forecast.map((f) => [String(f.year), formatCurrency(f.totalRefreshCost)])} />
+          <PrintTable title="มูลค่าซื้อแยกตามหมวด" head={["หมวด", "มูลค่า"]}
+            rows={spendByCategory.map((s) => [s.name, formatCurrency(s.value)])} />
+          <PrintTable title="มูลค่าซื้อแยกตามปี" head={["ปี", "มูลค่า"]}
+            rows={spendByYear.map((s) => [s.name, formatCurrency(s.value)])} />
+        </div>
+
+        <h2 className="mb-2 text-sm font-semibold">ตารางค่าเสื่อมราคารายชิ้น ({depRows.length})</h2>
+        <table className="w-full text-2xs">
+          <thead><tr className="border-b border-border text-left text-muted-foreground">
+            <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">หมวด</th>
+            <th className="py-1 text-right">ราคาซื้อ</th><th className="py-1 text-right">NBV</th><th className="py-1 text-right">อายุใช้ไป</th><th className="py-1">สถานะ</th>
+          </tr></thead>
+          <tbody>
+            {depRows.map((r) => (
+              <tr key={r.assetId} className="border-b border-border/50">
+                <td className="py-1 font-mono">{r.assetId}</td>
+                <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
+                <td className="py-1">{r.categoryName}</td>
+                <td className="py-1 text-right tabular-nums">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</td>
+                <td className="py-1 text-right tabular-nums">{formatCurrency(r.nbv)}</td>
+                <td className="py-1 text-right tabular-nums">{Math.round(r.lifeRatio * 100)}%</td>
+                <td className="py-1">{r.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </ReportPage>
   );
 }
 

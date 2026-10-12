@@ -1,15 +1,10 @@
-"use client";
+import { Tag } from "@/components/settings/nx-data-parts";
 
-import { Card } from "@/components/ui/card";
-import { ShieldCheck, AlertTriangle, Info, AlertOctagon } from "lucide-react";
-
-const BAND_STYLE: Record<string, string> = {
-  good: "text-primary border-primary/30 bg-primary/10",
-  warn: "text-warm border-warm/30 bg-warm/10",
-  bad: "text-destructive border-destructive/30 bg-destructive/10",
-};
 const BAND_LABEL: Record<string, string> = { good: "ดี", warn: "ควรปรับปรุง", bad: "ต้องแก้ด่วน" };
+const BAND_TONE = { good: "ok", warn: "warn", bad: "bad" } as const;
+const BAND_CLS = { good: "nxrt-ok", warn: "nxrt-warn", bad: "nxrt-crit" } as const;
 
+/** สรุปคะแนนสุขภาพข้อมูล (ธีม nx) — การ์ดจำนวนปัญหากดแล้วเลื่อนไปหมวดนั้น (#sev-…) */
 export function HealthSummary({
   score, band, counts,
 }: {
@@ -18,28 +13,24 @@ export function HealthSummary({
   counts: { critical: number; warning: number; info: number };
 }) {
   const chips = [
-    { key: "critical", label: "รุนแรง", n: counts.critical, icon: AlertOctagon, cls: "text-destructive" },
-    { key: "warning", label: "เตือน", n: counts.warning, icon: AlertTriangle, cls: "text-warm" },
-    { key: "info", label: "ควรเก็บให้ครบ", n: counts.info, icon: Info, cls: "text-violet" },
+    { key: "critical", label: "รุนแรง", n: counts.critical, tone: "bad" },
+    { key: "warning", label: "เตือน", n: counts.warning, tone: "warn" },
+    { key: "info", label: "ควรเก็บให้ครบ", n: counts.info, tone: "info" },
   ] as const;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-      <Card className={`flex flex-col items-center justify-center border p-6 ${BAND_STYLE[band]}`}>
-        <ShieldCheck className="mb-1 h-5 w-5" aria-hidden />
-        <span className="font-manrope text-4xl font-bold tabular-nums">{score}%</span>
-        <span className="mt-1 text-xs font-semibold">สุขภาพข้อมูล · {BAND_LABEL[band]}</span>
-      </Card>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {chips.map((c) => (
-          <a key={c.key} href={`#sev-${c.key}`} className="surface surface-interactive flex min-w-0 flex-col justify-center p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-            <span className={`flex min-w-0 items-center gap-1.5 text-xs font-medium ${c.cls}`}>
-              <c.icon className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{c.label}</span>
-            </span>
-            <span className="kpi-value mt-1 font-manrope tabular-nums text-foreground">{c.n.toLocaleString()}</span>
-          </a>
-        ))}
+    <div className="nxdm-tiles" style={{ "--n": 4 } as React.CSSProperties}>
+      <div className="nx-card nx-still nxdm-tile">
+        <h3>สุขภาพข้อมูล</h3>
+        <strong className={BAND_CLS[band]}>{score}%</strong>
+        <Tag tone={BAND_TONE[band]}>{BAND_LABEL[band]}</Tag>
       </div>
+      {chips.map((c) => (
+        <a key={c.key} href={`#sev-${c.key}`} className="nx-card nx-still nxdm-tile nxhl-jump" aria-label={`${c.label} ${c.n.toLocaleString()} รายการ — ไปที่หมวดนี้`}>
+          <h3><Tag tone={c.tone}>{c.label}</Tag></h3>
+          <strong>{c.n.toLocaleString()}<span>รายการ</span></strong>
+        </a>
+      ))}
     </div>
   );
 }

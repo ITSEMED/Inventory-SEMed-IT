@@ -1,7 +1,9 @@
 "use client";
 
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { formatDate, cn } from "@/lib/utils";
+import Link from "next/link";
+import { NxOpsTable, type OpsCol } from "@/components/reports/nx-ops-table";
+import { Tag } from "@/components/settings/nx-data-parts";
+import { formatDate } from "@/lib/utils";
 
 export type InspectionRow = {
   id: number;
@@ -19,56 +21,54 @@ export function PmInspectionsTable({
 }: {
   rows: InspectionRow[]; passCount: number; failCount: number;
 }) {
-  const columns: Column<InspectionRow>[] = [
+  const columns: OpsCol<InspectionRow>[] = [
     {
-      key: "assetId", label: "Asset ID", fixed: true, sortable: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
-      render: (r) => <a href={`/assets/item/${r.assetId}`} className="font-mono text-xs text-primary hover:underline">{r.assetId}</a>,
+      key: "assetId", label: "Asset ID", fixed: true, sortValue: (r) => r.assetId, filterText: (r) => r.assetId,
+      render: (r) => <Link href={`/assets/item/${r.assetId}`} className="nxrt-mono">{r.assetId}</Link>,
     },
     {
-      key: "deviceName", label: "อุปกรณ์", sortable: true, sortValue: (r) => r.deviceName ?? "", filterText: (r) => r.deviceName ?? "",
-      render: (r) => <span className="text-foreground">{r.deviceName ?? "-"}</span>,
+      key: "deviceName", label: "อุปกรณ์", sortValue: (r) => r.deviceName ?? "", filterText: (r) => r.deviceName ?? "",
+      isNil: (r) => !r.deviceName,
+      render: (r) => r.deviceName ?? "-",
     },
     {
-      key: "departmentName", label: "แผนก", sortable: true, sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.departmentName ?? "ไม่ระบุแผนก"}</span>,
+      key: "departmentName", label: "แผนก", sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
+      render: (r) => <span className="nxrt-muted">{r.departmentName ?? "ไม่ระบุแผนก"}</span>,
     },
     {
-      key: "inspectionDate", label: "วันที่ตรวจ", sortable: true, sortValue: (r) => r.inspectionDate?.getTime() ?? 0,
-      render: (r) => <span className="text-xs text-muted-foreground">{r.inspectionDate ? formatDate(r.inspectionDate.toISOString()) : "-"}</span>,
+      key: "inspectionDate", label: "วันที่ตรวจ", cls: "nw", sortValue: (r) => r.inspectionDate?.getTime() ?? 0,
+      isNil: (r) => !r.inspectionDate,
+      render: (r) => <span className="nxrt-muted">{r.inspectionDate ? formatDate(r.inspectionDate.toISOString()) : "-"}</span>,
     },
     {
-      key: "inspectorName", label: "ผู้ตรวจ", sortable: true, sortValue: (r) => r.inspectorName ?? "", filterText: (r) => r.inspectorName ?? "",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.inspectorName ?? "-"}</span>,
+      key: "inspectorName", label: "ผู้ตรวจ", sortValue: (r) => r.inspectorName ?? "", filterText: (r) => r.inspectorName ?? "",
+      isNil: (r) => !r.inspectorName,
+      render: (r) => <span className="nxrt-muted">{r.inspectorName ?? "-"}</span>,
     },
     {
-      key: "result", label: "ผลตรวจ", sortable: true, sortValue: (r) => r.result ?? "",
+      key: "result", label: "ผลตรวจ", sortValue: (r) => r.result ?? "",
       filterText: (r) => r.result ?? "",
-      render: (r) => (
-        <span className={cn(
-          "rounded-md px-1.5 py-0.5 text-2xs font-medium",
-          r.result === "ไม่ผ่าน" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
-        )}>
-          {r.result ?? "-"}
-        </span>
-      ),
+      render: (r) => <Tag tone={r.result === "ไม่ผ่าน" ? "bad" : r.result === "ผ่าน" ? "ok" : undefined}>{r.result ?? "-"}</Tag>,
     },
     {
       key: "notes", label: "หมายเหตุ", defaultHidden: true, filterText: (r) => r.notes ?? "",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.notes ?? "-"}</span>,
+      isNil: (r) => !r.notes,
+      render: (r) => <span className="nxrt-muted">{r.notes ?? "-"}</span>,
     },
   ];
 
   return (
-    <DataTable
-      data={rows}
+    <NxOpsTable
+      rows={rows}
       columns={columns}
       getRowKey={(r) => r.id}
       searchText={(r) => [r.assetId, r.deviceName, r.departmentName, r.inspectorName].filter(Boolean).join(" ")}
       searchPlaceholder="ค้นหา Asset ID / อุปกรณ์ / แผนก / ผู้ตรวจ…"
       statusOf={(r) => r.result ?? "unknown"}
-      statusFilters={[
+      statusLabel="กรองตามผลตรวจ"
+      statusChips={[
         { key: "ผ่าน", label: "ผ่าน", count: passCount },
-        { key: "ไม่ผ่าน", label: "ไม่ผ่าน", count: failCount },
+        { key: "ไม่ผ่าน", label: "ไม่ผ่าน", count: failCount, tone: "crit" },
       ]}
       tableId="reports-pm-inspections"
       perPage={25}

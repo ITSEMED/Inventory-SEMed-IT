@@ -1,13 +1,9 @@
 import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
 import {
   MaintenanceRiskTable,
   type RiskRow,
 } from "@/components/reports/maintenance-risk-table";
-import { MaintenanceForecastChart } from "@/components/reports/lazy-charts";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { getUsefulLife } from "@/lib/utils/depreciation";
 import {
@@ -17,44 +13,15 @@ import {
   getMaintenanceRecommendation,
 } from "@/lib/utils/maintenance";
 import { pendingShareInsight } from "@/lib/export/report-insights";
-import { ShieldAlert, Wrench, AlertTriangle, TrendingUp } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { ReportPage } from "@/components/reports/nx-report-page";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
 const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
-
-function Stat({
-  icon: Icon,
-  label,
-  value,
-  sub,
-}: {
-  icon: typeof Wrench;
-  label: string;
-  value: string;
-  sub?: string;
-}) {
-  return (
-    <Card className="surface-interactive p-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">
-            {value}
-          </p>
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-    </Card>
-  );
-}
 
 export default async function MaintenanceReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
@@ -77,32 +44,22 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     }),
     getOperator(),
   ]);
-  const toolbar = <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />;
+  const TITLE = "Predictive Maintenance";
+  const SUBTITLE = "วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง";
+  const rangeLabel = `${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`;
 
   // ── Empty state: no repair history to analyse ──
   if (tickets.length === 0 && visits.length === 0) {
     return (
-      <div className="flex flex-col">
-        <TopBar
-          title="Predictive Maintenance"
-          subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
-        />
-        <div className="flex-1 space-y-6 p-6">
-          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-          {toolbar}
-          <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-              <Wrench className="h-6 w-6 text-primary" />
-            </div>
-            <p className="font-manrope text-sm font-semibold text-foreground">
-              ยังไม่มีข้อมูลประวัติการซ่อมในช่วงที่เลือก
-            </p>
-            <p className="max-w-md text-xs text-muted-foreground">
-              ระบบจะวิเคราะห์ความเสี่ยงเมื่อมีข้อมูลการซ่อมสะสม
-            </p>
-          </Card>
-        </div>
-      </div>
+      <ReportPage className="nxmn" title={TITLE} subtitle={SUBTITLE} sub={rangeLabel}>
+        <NxReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} />
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-empty">
+            <b>ยังไม่มีข้อมูลประวัติการซ่อมในช่วงที่เลือก</b>
+            ระบบจะวิเคราะห์ความเสี่ยงเมื่อมีข้อมูลการซ่อมสะสม
+          </div>
+        </section>
+      </ReportPage>
     );
   }
 
@@ -295,71 +252,50 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
     },
   };
 
+  // สเกลของแถบพยากรณ์ — ค่ามากสุดระหว่างค่าที่คาดการณ์กับค่าเฉลี่ยย้อนหลัง (เส้นประ) เต็มความกว้าง
+  const forecastMax = Math.max(1, histAvg, ...forecast.map((f) => f.projectedCost));
+
   return (
-    <div className="flex flex-col">
-      <div className="no-print"><TopBar
-        title="Predictive Maintenance"
-        subtitle="วิเคราะห์ความเสี่ยง + พยากรณ์ค่าซ่อมบำรุง"
-      /></div>
-      <div className="flex-1 space-y-6 p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-        <ReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" />
-        <div className="screen-only space-y-6">
-        {/* ── Summary ── */}
-        <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            สรุปภาพรวม
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              icon={Wrench}
-              label="อุปกรณ์ที่เคยซ่อม"
-              value={byAsset.size.toLocaleString("th-TH")}
-              sub={`${tickets.length} ใบงาน`}
-            />
-            <Stat
-              icon={ShieldAlert}
-              label="ค่าซ่อมสะสม"
-              value={formatCurrency(totalRepairCost)}
-            />
-            <Stat
-              icon={AlertTriangle}
-              label="เสี่ยงสูง (>=60)"
-              value={highCount.toLocaleString("th-TH")}
-              sub={`วิกฤต ${criticalCount} รายการ`}
-            />
-            <Stat
-              icon={TrendingUp}
-              label="ค่าซ่อมเฉลี่ยต่อปี"
-              value={formatCurrency(histAvg)}
-            />
-          </div>
-        </section>
-
-        {/* ── Forecast ── */}
-        <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            พยากรณ์ค่าซ่อมบำรุง
-          </h2>
-          <Card className="p-5">
-            <p className="mb-1 font-manrope text-sm font-semibold text-foreground">
-              ค่าซ่อมบำรุงที่คาดการณ์ (3 ปีข้างหน้า)
-            </p>
-            <p className="mb-4 text-xs text-muted-foreground">
-              คำนวณจากแนวโน้มค่าซ่อมย้อนหลังเฉลี่ยต่อปี
-            </p>
-            <MaintenanceForecastChart data={forecastChartData} historicalAvg={histAvg} />
-          </Card>
-        </section>
-
-        {/* ── Risk table ── */}
-        <section className="space-y-4">
-          <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            วิเคราะห์ความเสี่ยงรายชิ้น
-          </h2>
-          <MaintenanceRiskTable assets={riskRows} />
-        </section>
-        </div>
+    <ReportPage className="nxmn" title={TITLE} subtitle={SUBTITLE}
+      sub={`${rangeLabel} · ${riskRows.length.toLocaleString("th-TH")} เครื่อง`}>
+      <NxReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" />
+      <div className="screen-only nxmn-screen">
+        <MaintenanceRiskTable
+          assets={riskRows}
+          summary={{ assetCount: byAsset.size, ticketCount: tickets.length, totalRepairCost, historicalAvg: histAvg }}
+          forecast={
+            /* ── Forecast ── */
+            <div className="nxdm-sec">
+              <h2>พยากรณ์ค่าซ่อมบำรุง</h2>
+              <section className="nx-card nx-still nxmn-fc">
+                <h3>
+                  ค่าซ่อมบำรุงที่คาดการณ์ (3 ปีข้างหน้า)
+                  <small>คำนวณจากแนวโน้มค่าซ่อมย้อนหลังเฉลี่ยต่อปี</small>
+                </h3>
+                {forecastChartData.length === 0 ? (
+                  <div className="nxdm-empty">ไม่มีข้อมูลพยากรณ์ค่าซ่อมบำรุง</div>
+                ) : (
+                  <>
+                    <ul className="nxmn-bars">
+                      {forecastChartData.map((f) => (
+                        <li key={f.year}>
+                          <span>พ.ศ. {f.year + 543}</span>
+                          <div className="nxmn-track" aria-hidden="true">
+                            <i style={{ ["--p" as string]: `${Math.min(100, (f.cost / forecastMax) * 100)}%` }} />
+                            {histAvg > 0 && <em style={{ ["--avg" as string]: `${Math.min(100, (histAvg / forecastMax) * 100)}%` }} />}
+                          </div>
+                          <b>{formatCurrency(f.cost)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                    {histAvg > 0 && <p className="nxmn-key"><i aria-hidden="true" />เส้นประ = เฉลี่ยย้อนหลัง {formatCurrency(histAvg)} ต่อปี</p>}
+                  </>
+                )}
+              </section>
+            </div>
+          }
+        />
+      </div>
 
         {/* ── เวอร์ชันพิมพ์ PDF (ตารางล้วน ไม่มีกราฟ) ── */}
         <div className="print-only print-root">
@@ -427,7 +363,6 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+    </ReportPage>
   );
 }

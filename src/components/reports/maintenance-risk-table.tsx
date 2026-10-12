@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { cn, formatCurrency } from "@/lib/utils";
+import { Search } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import type { RiskLevel } from "@/lib/utils/maintenance";
+import { Tag } from "@/components/settings/nx-data-parts";
+import "./nx-report-maintenance.css";
 
 export interface RiskRow {
   assetId: string;
@@ -24,59 +25,51 @@ export interface RiskRow {
 
 interface MaintenanceRiskTableProps {
   assets: RiskRow[];
+  /** ตัวเลขสรุปของช่วงที่เลือก (คำนวณฝั่ง server ที่ page.tsx) */
+  summary: { assetCount: number; ticketCount: number; totalRepairCost: number; historicalAvg: number };
+  /** ส่วน "พยากรณ์ค่าซ่อมบำรุง" — วาดฝั่ง server แล้วส่งมาวางระหว่างการ์ดสรุปกับตาราง */
+  forecast: ReactNode;
 }
 
 type FilterKind = "all" | "high" | "critical";
 
-const LEVEL_STYLES: Record<RiskLevel, { bar: string; badge: string; label: string }> = {
-  low: {
-    bar: "bg-primary",
-    badge: "border-primary/25 bg-primary/10 text-primary",
-    label: "ต่ำ",
-  },
-  medium: {
-    bar: "bg-warm",
-    badge: "border-warm/25 bg-warm/10 text-warm",
-    label: "ปานกลาง",
-  },
-  high: {
-    bar: "bg-warm",
-    badge: "border-warm/25 bg-warm/10 text-warm",
-    label: "สูง",
-  },
-  critical: {
-    bar: "bg-destructive",
-    badge: "border-destructive/25 bg-destructive/10 text-destructive",
-    label: "วิกฤต",
-  },
+const LEVEL: Record<RiskLevel, { label: string; tone: "ok" | "warn" | "bad" }> = {
+  low: { label: "ต่ำ", tone: "ok" },
+  medium: { label: "ปานกลาง", tone: "warn" },
+  high: { label: "สูง", tone: "warn" },
+  critical: { label: "วิกฤต", tone: "bad" },
 };
 
-function rowAccent(level: RiskLevel): string {
-  if (level === "critical") return "border-l-2 border-l-red-500/60";
-  if (level === "high") return "border-l-2 border-l-orange-500/60";
-  return "";
-}
+const PAGE_SIZE = 25;
 
-function RiskBar({ score, level }: { score: number; level: RiskLevel }) {
-  const style = LEVEL_STYLES[level];
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", style.bar)}
-          style={{ width: `${Math.min(100, score)}%` }}
-        />
-      </div>
-      <span className="w-7 tabular-nums text-xs font-semibold text-foreground">
-        {score}
-      </span>
-    </div>
-  );
-}
+type SortKey = "device" | "category" | "repairs" | "cost" | "age" | "score";
+const SORT_VALUE: Record<SortKey, (r: RiskRow) => string | number> = {
+  device: (r) => (r.deviceName ?? r.assetId).toLowerCase(),
+  category: (r) => r.category.toLowerCase(),
+  repairs: (r) => r.repairCount,
+  cost: (r) => r.totalRepairCost,
+  age: (r) => r.ageYears,
+  score: (r) => r.riskScore,
+};
+const COLS: { key: SortKey; label: string; cls?: string }[] = [
+  { key: "device", label: "อุปกรณ์" },
+  { key: "category", label: "ประเภท" },
+  { key: "repairs", label: "จำนวนครั้งซ่อม", cls: "r" },
+  { key: "cost", label: "ค่าซ่อมรวม", cls: "r" },
+  { key: "age", label: "อายุ (ปี)", cls: "r" },
+  { key: "score", label: "คะแนนเสี่ยง" },
+];
 
-export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
+/**
+ * เนื้อหาบนจอของ /reports/maintenance (ธีม nx, nxmn-) — ต้องอยู่ใต้ <ReportPage className="nxmn">
+ * การ์ดสรุป (กดกรองตารางได้) · พยากรณ์ · ตารางความเสี่ยงรายชิ้น: ชิปกรอง ค้นหา เรียงหัวคอลัมน์ แบ่งหน้า 25
+ * ลำดับเริ่มต้น = คะแนนเสี่ยงมากไปน้อย (เหมือนตารางเดิม)
+ */
+export function MaintenanceRiskTable({ assets, summary, forecast }: MaintenanceRiskTableProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterKind>("all");
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "score", dir: -1 });
+  const [page, setPage] = useState(1);
 
   const counts = useMemo(
     () => ({
@@ -106,168 +99,138 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
       );
     }
 
-    return [...rows].sort((a, b) => b.riskScore - a.riskScore);
-  }, [assets, search, filter]);
+    const v = SORT_VALUE[sort.key];
+    return [...rows].sort((a, b) => {
+      const x = v(a), y = v(b);
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "th")) * sort.dir;
+    });
+  }, [assets, search, filter, sort]);
 
-  const pills: { key: FilterKind; label: string; count: number }[] = [
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  const pageRows = filtered.slice(start, start + PAGE_SIZE);
+
+  const pills: { key: FilterKind; label: string; count: number; tone?: string }[] = [
     { key: "all", label: "ทั้งหมด", count: counts.all },
-    { key: "high", label: "เสี่ยงสูง (>=60)", count: counts.high },
-    { key: "critical", label: "วิกฤต", count: counts.critical },
+    { key: "high", label: "เสี่ยงสูง (>=60)", count: counts.high, tone: "var(--nx-warn)" },
+    { key: "critical", label: "วิกฤต", count: counts.critical, tone: "var(--nx-crit)" },
   ];
 
+  function pick(next: FilterKind, scroll: boolean) {
+    setFilter(next);
+    setPage(1);
+    if (scroll) document.getElementById("nxmn-risk")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <Card className="overflow-hidden p-0">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <div className="flex flex-wrap gap-1.5">
-          {pills.map((p) => (
-            <button
-              key={p.key}
-              onClick={() => setFilter(p.key)}
-              className={cn(
-                "flex min-h-11 items-center rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0",
-                filter === p.key ? "neb-pill-active" : "neb-pill",
-              )}
-            >
-              {p.label}
-              <span className="ml-1 tabular-nums">{p.count}</span>
-            </button>
-          ))}
+    <>
+      {/* ── Summary ── */}
+      <div className="nxdm-sec">
+        <h2>สรุปภาพรวม</h2>
+        <div className="nxdm-tiles" style={{ ["--n" as string]: 4 }}>
+          <button type="button" className="nx-card nx-still nxdm-tile" onClick={() => pick("all", true)} title="ดูทุกรายการในตารางด้านล่าง">
+            <h3>อุปกรณ์ที่เคยซ่อม</h3>
+            <strong>{summary.assetCount.toLocaleString("th-TH")}</strong>
+            <small>{summary.ticketCount} ใบงาน</small>
+          </button>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>ค่าซ่อมสะสม</h3>
+            <strong className="md">{formatCurrency(summary.totalRepairCost)}</strong>
+          </section>
+          <button type="button" className="nx-card nx-still nxdm-tile" aria-pressed={filter === "high"}
+            onClick={() => pick(filter === "high" ? "all" : "high", true)} title="กรองตารางด้านล่างเฉพาะคะแนนเสี่ยงตั้งแต่ 60">
+            <h3>{"เสี่ยงสูง (>=60)"}</h3>
+            <strong className={counts.high > 0 ? "nxrt-warn" : undefined}>{counts.high.toLocaleString("th-TH")}</strong>
+            <small>วิกฤต {counts.critical} รายการ</small>
+          </button>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>ค่าซ่อมเฉลี่ยต่อปี</h3>
+            <strong className="md">{formatCurrency(summary.historicalAvg)}</strong>
+          </section>
         </div>
-        <Input
-          placeholder="ค้นหาอุปกรณ์, Asset ID, ยี่ห้อ..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-8 w-52 text-xs"
-        />
-        <span className="ml-auto text-xs text-muted-foreground">
-          {filtered.length.toLocaleString("th-TH")} รายการ
-        </span>
       </div>
 
-      {/* Table (≥md) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                อุปกรณ์
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                ประเภท
-              </th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                จำนวนครั้งซ่อม
-              </th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                ค่าซ่อมรวม
-              </th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                อายุ (ปี)
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                คะแนนเสี่ยง
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                คำแนะนำ
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูล
-                </td>
-              </tr>
-            )}
-            {filtered.map((row) => {
-              const style = LEVEL_STYLES[row.riskLevel];
-              return (
-                <tr
-                  key={row.assetId}
-                  className={cn(
-                    "border-b border-border/60 transition-colors hover:bg-primary/[0.05]",
-                    rowAccent(row.riskLevel),
-                  )}
-                >
-                  <td className="px-4 py-2.5">
-                    <div>
-                      <Link href={`/assets/item/${row.assetId}`} className="text-sm font-medium text-foreground hover:text-primary hover:underline">
-                        {row.deviceName ?? row.assetId}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-mono text-primary/80">{row.assetId}</span>
-                        {row.brand ? ` · ${row.brand}` : ""}
-                        {row.serialNo ? ` · SN ${row.serialNo}` : ""}
-                        {row.ip ? ` · IP ${row.ip}` : ""}
-                      </p>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                    {row.category}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
-                    {row.repairCount.toLocaleString("th-TH")}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-foreground">
-                    {formatCurrency(row.totalRepairCost)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-manrope text-xs tabular-nums text-muted-foreground">
-                    {row.ageYears.toFixed(1)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <RiskBar score={row.riskScore} level={row.riskLevel} />
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-semibold",
-                          style.badge,
-                        )}
-                      >
-                        {style.label}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-foreground">
-                    {row.recommendation}
-                  </td>
+      {forecast}
+
+      {/* ── Risk table ── */}
+      <div className="nxdm-sec nxmn-anchor" id="nxmn-risk">
+        <h2>วิเคราะห์ความเสี่ยงรายชิ้น</h2>
+        <section className="nx-card nx-still nxrt-tblc">
+          <div className="nxrt-tools nxmn-tools">
+            <div className="nxdm-sum" role="group" aria-label="กรองตามระดับความเสี่ยง">
+              {pills.map((p) => (
+                <button key={p.key} type="button" className="nxdm-chip" aria-pressed={filter === p.key} onClick={() => pick(p.key, false)}>
+                  <b style={p.tone && p.count > 0 ? { color: p.tone } : undefined}>{p.count.toLocaleString("th-TH")}</b>{p.label}
+                </button>
+              ))}
+            </div>
+            <label className="nxr-search">
+              <Search aria-hidden="true" />
+              <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="ค้นหาอุปกรณ์, Asset ID, ยี่ห้อ..." aria-label="ค้นหาอุปกรณ์, Asset ID, ยี่ห้อ" />
+            </label>
+          </div>
+
+          {pageRows.length === 0 ? (
+            <div className="nxdm-empty"><b>ไม่พบข้อมูล</b>ลองล้างคำค้น หรือเลือก “ทั้งหมด”</div>
+          ) : (
+            <table className="nxrt-tbl">
+              <thead>
+                <tr>
+                  {COLS.map((c) => (
+                    <th key={c.key} className={c.cls} aria-sort={sort.key === c.key ? (sort.dir > 0 ? "ascending" : "descending") : undefined}>
+                      <button type="button" onClick={() => { setSort(sort.key === c.key ? { key: c.key, dir: sort.dir > 0 ? -1 : 1 } : { key: c.key, dir: c.cls === "r" || c.key === "score" ? -1 : 1 }); setPage(1); }}>{c.label}</button>
+                    </th>
+                  ))}
+                  <th>คำแนะนำ</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {pageRows.map((row) => {
+                  const lv = LEVEL[row.riskLevel];
+                  return (
+                    <tr key={row.assetId}>
+                      <td>
+                        <Link href={`/assets/item/${row.assetId}`} className="nxmn-lnk">{row.deviceName ?? row.assetId}</Link>
+                        <small>
+                          <span className="nxrt-mono">{row.assetId}</span>
+                          {row.brand ? ` · ${row.brand}` : ""}
+                          {row.serialNo ? ` · SN ${row.serialNo}` : ""}
+                          {row.ip ? ` · IP ${row.ip}` : ""}
+                        </small>
+                      </td>
+                      <td data-l="ประเภท">{row.category}</td>
+                      <td className="r" data-l="จำนวนครั้งซ่อม">{row.repairCount.toLocaleString("th-TH")}</td>
+                      <td className="r" data-l="ค่าซ่อมรวม">{formatCurrency(row.totalRepairCost)}</td>
+                      <td className="r" data-l="อายุ (ปี)">{row.ageYears.toFixed(1)}</td>
+                      <td data-l="คะแนนเสี่ยง">
+                        <span className={`nxmn-score lv-${row.riskLevel}`}>
+                          <span className="nxmn-meter" aria-hidden="true"><i style={{ ["--p" as string]: `${Math.min(100, Math.max(0, row.riskScore))}%` }} /></span>
+                          <b>{row.riskScore}</b>
+                          <Tag tone={lv.tone}>{lv.label}</Tag>
+                        </span>
+                      </td>
+                      <td className={`nxmn-rec${row.recommendation ? "" : " is-nil"}`} data-l="คำแนะนำ">{row.recommendation}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
 
-      {/* การ์ด (<md) — ข้อมูลชุดเดียวกับตาราง */}
-      <div className="space-y-2 p-3 md:hidden">
-        {filtered.length === 0 ? (
-          <p className="py-10 text-center text-xs text-muted-foreground">ไม่พบข้อมูล</p>
-        ) : (
-          filtered.map((row) => {
-            const style = LEVEL_STYLES[row.riskLevel];
-            return (
-              <div key={row.assetId} className={cn("space-y-1.5 rounded-xl border border-border p-3.5", rowAccent(row.riskLevel))}>
-                <div className="flex items-start justify-between gap-2">
-                  <Link href={`/assets/item/${row.assetId}`} className="text-sm font-medium text-foreground hover:text-primary hover:underline">
-                    {row.deviceName ?? row.assetId}
-                  </Link>
-                  <span className={cn("inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-semibold", style.badge)}>
-                    {style.label}
-                  </span>
-                </div>
-                <p className="text-2xs text-muted-foreground">
-                  <span className="font-mono text-primary/80">{row.assetId}</span>
-                  {row.brand ? ` · ${row.brand}` : ""}{row.serialNo ? ` · SN ${row.serialNo}` : ""}{row.ip ? ` · IP ${row.ip}` : ""}
-                </p>
-                <p className="text-2xs text-muted-foreground">{row.category} · ซ่อม {row.repairCount} ครั้ง · อายุ {row.ageYears.toFixed(1)} ปี · ค่าซ่อมรวม {formatCurrency(row.totalRepairCost)}</p>
-                <RiskBar score={row.riskScore} level={row.riskLevel} />
-                {row.recommendation && <p className="border-t border-border/60 pt-1.5 text-xs text-foreground">{row.recommendation}</p>}
+          <div className="nxrt-pg">
+            <span>{filtered.length === 0 ? "0 รายการ" : `${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} จาก ${filtered.length.toLocaleString("th-TH")} รายการ`}</span>
+            {pageCount > 1 && (
+              <div>
+                <button type="button" className="nxr-btn" disabled={current <= 1} onClick={() => setPage(current - 1)}>ก่อนหน้า</button>
+                <span>{current} / {pageCount}</span>
+                <button type="button" className="nxr-btn" disabled={current >= pageCount} onClick={() => setPage(current + 1)}>ถัดไป</button>
               </div>
-            );
-          })
-        )}
+            )}
+          </div>
+        </section>
       </div>
-    </Card>
+    </>
   );
 }

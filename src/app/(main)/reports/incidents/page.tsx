@@ -1,11 +1,9 @@
-import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { IncidentDetailTable, type IncidentDetailRow } from "@/components/reports/incident-detail-table";
+import "@/components/reports/nx-report-incidents.css";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { buildIncidentSpec } from "@/lib/export/report-specs";
 import { getOperator, requireAuth } from "@/lib/actions/_session";
@@ -15,7 +13,6 @@ import {
   summarizeIncidents, userImpactMinutes, vendorWaitMinutes,
   type IncidentReportRow, type IncidentCategoryKey, type IncidentResponsibilityKey,
 } from "@/lib/incident-report";
-import { Radio, Clock, Timer, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -150,152 +147,159 @@ export default async function IncidentReportPage({
     return `/reports/incidents?${u.toString()}`;
   };
 
+  // ชื่อผู้ให้บริการ → id สำหรับลิงก์กรองในตาราง "แยกตามผู้ให้บริการ" (แถว "ไม่ระบุผู้ให้บริการ" ไม่มี id จึงไม่เป็นลิงก์)
+  const vendorIdByName = new Map<string, number>();
+  for (const r of raw) if (r.vendor) vendorIdByName.set(r.vendor.name.trim(), r.vendor.id);
+
+  const detailRows: IncidentDetailRow[] = rows.map((r) => ({
+    id: r.id,
+    detectedAt: formatDateTime(r.detectedAt),
+    category: CATEGORY_TH[r.category],
+    title: r.title,
+    responsibility: RESPONSIBILITY_TH[r.responsibility],
+    undetermined: r.responsibility === "undetermined",
+    vendor: r.vendorName ?? "—",
+    response: fmtMinutes(minutesBetween(r.detectedAt, r.actionStartedAt)),
+    impact: fmtMinutes(userImpactMinutes(r)),
+    wait: fmtMinutes(vendorWaitMinutes(r)),
+  }));
+
   return (
-    <PageShell
+    <ReportPage
+      className="nxic"
       title="รายงานเหตุขัดข้องระบบส่วนกลาง"
       subtitle="ความถี่ · ระยะเวลา · สาเหตุอยู่ที่ใคร — ใบเดียวใช้ได้ทั้งเสนอผู้บริหารและส่งผู้ให้บริการ"
+      sub={`${filterBits.join(" · ")} · ${s.total.toLocaleString("th-TH")} ครั้ง`}
     >
-      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
-      <ReportToolbar basePath="/reports/incidents" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="incident-report" />
+      <NxReportToolbar basePath="/reports/incidents" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="incident-report" />
 
       {/* ตัวกรองเพิ่มเติม — กรองผู้ให้บริการเจ้าเดียวแล้วโหลด PDF ได้ใบสำหรับส่งเจ้านั้นทันที */}
-      <Card className="flex flex-wrap items-center gap-x-5 gap-y-2 p-4">
+      <section className="nx-card nx-still nxic-filters" aria-label="ตัวกรองเพิ่มเติม">
         <FilterGroup label="ระบบ" current={sp.category ?? ""} options={[{ v: "", t: "ทั้งหมด" }, ...CATEGORIES.map((c) => ({ v: c, t: CATEGORY_TH[c] }))]} href={qs} field="category" />
         <FilterGroup label="สาเหตุอยู่ที่" current={sp.resp ?? ""} options={[{ v: "", t: "ทั้งหมด" }, ...RESPONSIBILITIES.map((r) => ({ v: r, t: RESPONSIBILITY_TH[r] }))]} href={qs} field="resp" />
         {(vendors.length > 0 || vendorId) && (
           <FilterGroup label="ผู้ให้บริการ" current={sp.vendor ?? ""} options={[{ v: "", t: "ทั้งหมด" }, ...vendors.map((v) => ({ v: String(v.id), t: v.name }))]} href={qs} field="vendor" />
         )}
-      </Card>
+      </section>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="เหตุขัดข้องทั้งหมด" value={String(s.total)} sub="ครั้ง ในช่วงที่เลือก" icon={Radio} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile label="ผู้ใช้เดือดร้อนรวม" value={fmtMinutes(s.userImpactCounted ? s.userImpactTotal : null)} sub={`จาก ${s.userImpactCounted} ครั้งที่บันทึกเวลาครบ`} icon={Timer} accent={STAT_TILE_ACCENTS.amber} />
-        <StatTile label="รอผู้ให้บริการรวม" value={fmtMinutes(s.vendorWaitCounted ? s.vendorWaitTotal : null)} sub="หลังวางทางเลี่ยงได้แล้ว — อยู่นอกมือ IT" icon={Clock} accent={STAT_TILE_ACCENTS.violet} />
-        <StatTile
-          label="ยังไม่บันทึกเวลาเริ่มลงมือ"
-          value={String(s.noActionTime)}
-          sub={s.unresolved ? `ครั้ง · และ ${s.unresolved} ครั้งยังไม่กลับมาปกติ` : "ครั้ง · ไม่เข้าค่าเฉลี่ย KPI"}
-          icon={AlertTriangle}
-          accent={s.noActionTime ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.primary}
-        />
+      <div className="nxdm-tiles" style={{ ["--n" as string]: 4 }}>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>เหตุขัดข้องทั้งหมด</h3>
+          <strong>{String(s.total)}</strong>
+          <small>ครั้ง ในช่วงที่เลือก</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>ผู้ใช้เดือดร้อนรวม</h3>
+          <strong>{fmtMinutes(s.userImpactCounted ? s.userImpactTotal : null)}</strong>
+          <small>{`จาก ${s.userImpactCounted} ครั้งที่บันทึกเวลาครบ`}</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>รอผู้ให้บริการรวม</h3>
+          <strong>{fmtMinutes(s.vendorWaitCounted ? s.vendorWaitTotal : null)}</strong>
+          <small>หลังวางทางเลี่ยงได้แล้ว — อยู่นอกมือ IT</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>ยังไม่บันทึกเวลาเริ่มลงมือ</h3>
+          <strong className={s.noActionTime ? "nxrt-crit" : undefined}>{String(s.noActionTime)}</strong>
+          <small>{s.unresolved ? `ครั้ง · และ ${s.unresolved} ครั้งยังไม่กลับมาปกติ` : "ครั้ง · ไม่เข้าค่าเฉลี่ย KPI"}</small>
+        </section>
       </div>
 
-      <Card className="space-y-3 p-5">
-        <h2 className="font-manrope text-sm font-semibold text-foreground">จำนวนครั้งต่อเดือน</h2>
-        {monthly.length === 0 ? (
-          <p className="text-sm text-muted-foreground">ยังไม่มีเหตุขัดข้องในช่วงที่เลือก</p>
-        ) : (
-          <div className="space-y-1.5">
-            {monthly.map((m) => (
-              <div key={m.key} className="flex items-center gap-2 text-xs">
-                <span className="w-16 shrink-0 text-muted-foreground">{m.label}</span>
-                <div className="h-3 min-w-0 flex-1 rounded-full bg-muted/40">
-                  <div className="h-3 rounded-full bg-primary" style={{ width: `${Math.max(4, (m.count / monthlyMax) * 100)}%` }} />
-                </div>
-                <span className="w-10 shrink-0 text-right tabular-nums">{m.count}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card className="space-y-3 p-5">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามระบบที่ล่ม</h2>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-1">ระบบ</th><th>ครั้ง</th><th>ภายใน</th><th>ภายนอก</th><th>ยังไม่สรุป</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categoryRows.map((c) => (
-                <tr key={c.key} className="border-t border-border-strong">
-                  <td className="py-1.5">{c.label}</td>
-                  <td className="tabular-nums">{c.total}</td>
-                  <td className="tabular-nums">{c.internal}</td>
-                  <td className="tabular-nums">{c.external}</td>
-                  <td className="tabular-nums text-muted-foreground">{c.undetermined}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-
-        <Card className="space-y-3 p-5">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามผู้ให้บริการ</h2>
-          {vendorStats.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูล</p>
+      <div className="nxdm-sec">
+        <h2>จำนวนครั้งต่อเดือน</h2>
+        <section className="nx-card nx-still">
+          {monthly.length === 0 ? (
+            <div className="nxdm-empty nxic-empty">ยังไม่มีเหตุขัดข้องในช่วงที่เลือก</div>
           ) : (
-            <table className="w-full text-sm">
+            <ul className="nxic-months">
+              {monthly.map((m) => (
+                <li key={m.key}>
+                  <span>{m.label}</span>
+                  <div aria-hidden="true"><i style={{ ["--p" as string]: `${Math.max(4, (m.count / monthlyMax) * 100)}%` }} /></div>
+                  <b>{m.count}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="nxdm-two">
+        <div className="nxdm-sec">
+          <h2>แยกตามระบบที่ล่ม</h2>
+          <section className="nx-card nx-still nxrt-tblc">
+            <table className="nxrt-tbl">
               <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-1">ผู้ให้บริการ</th><th>ครั้ง</th><th>ผู้ใช้เดือดร้อน</th><th>รอผู้ให้บริการ</th>
+                <tr>
+                  <th>ระบบ</th><th className="r">ครั้ง</th><th className="r">ภายใน</th><th className="r">ภายนอก</th><th className="r">ยังไม่สรุป</th>
                 </tr>
               </thead>
               <tbody>
-                {vendorStats.map((v) => (
-                  <tr key={v.name} className="border-t border-border-strong">
-                    <td className="py-1.5">{v.name}</td>
-                    <td className="tabular-nums">{v.count}</td>
-                    <td className="tabular-nums">{fmtMinutes(v.impactMinutes || null)}</td>
-                    <td className="tabular-nums text-muted-foreground">{fmtMinutes(v.waitMinutes || null)}</td>
+                {categoryRows.map((c) => (
+                  <tr key={c.key}>
+                    <td>
+                      <Link href={qs({ category: c.key })} className="nxic-lnk" title={`กรองรายงานเฉพาะระบบ ${c.label}`}>{c.label}</Link>
+                    </td>
+                    <td className="r" data-l="ครั้ง">{c.total}</td>
+                    <td className="r" data-l="ภายใน">{c.internal}</td>
+                    <td className="r" data-l="ภายนอก">{c.external}</td>
+                    <td className="r nxrt-muted" data-l="ยังไม่สรุป">{c.undetermined}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
-        </Card>
+          </section>
+        </div>
+
+        <div className="nxdm-sec">
+          <h2>แยกตามผู้ให้บริการ</h2>
+          <section className="nx-card nx-still nxrt-tblc">
+            {vendorStats.length === 0 ? (
+              <div className="nxdm-empty nxic-empty">ยังไม่มีข้อมูล</div>
+            ) : (
+              <table className="nxrt-tbl">
+                <thead>
+                  <tr>
+                    <th>ผู้ให้บริการ</th><th className="r">ครั้ง</th><th className="r">ผู้ใช้เดือดร้อน</th><th className="r">รอผู้ให้บริการ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vendorStats.map((v) => {
+                    const id = vendorIdByName.get(v.name);
+                    return (
+                      <tr key={v.name}>
+                        <td>
+                          {id != null
+                            ? <Link href={qs({ vendor: String(id) })} className="nxic-lnk" title={`กรองรายงานเฉพาะ ${v.name}`}>{v.name}</Link>
+                            : v.name}
+                        </td>
+                        <td className="r" data-l="ครั้ง">{v.count}</td>
+                        <td className="r" data-l="ผู้ใช้เดือดร้อน">{fmtMinutes(v.impactMinutes || null)}</td>
+                        <td className="r nxrt-muted" data-l="รอผู้ให้บริการ">{fmtMinutes(v.waitMinutes || null)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
       </div>
 
-      <Card className="space-y-3 p-5">
-        <h2 className="font-manrope text-sm font-semibold text-foreground">รายครั้ง</h2>
-        <p className="text-xs text-muted-foreground">
-          ตารางนี้คือส่วนที่ผู้ให้บริการเถียงไม่ได้ — วันเวลา ระยะเวลา และสาเหตุของทุกครั้ง
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-1">รู้เหตุเมื่อ</th><th>ระบบ</th><th>เรื่อง</th><th>สาเหตุอยู่ที่</th>
-                <th>ผู้ให้บริการ</th><th>เริ่มลงมือใน</th><th>ผู้ใช้เดือดร้อน</th><th>รอผู้ให้บริการ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-border-strong">
-                  <td className="whitespace-nowrap py-1.5 tabular-nums">{formatDateTime(r.detectedAt)}</td>
-                  <td>{CATEGORY_TH[r.category]}</td>
-                  <td className="max-w-[20rem] truncate">
-                    <Link href={`/incidents/${r.id}`} className="text-primary underline-offset-4 hover:underline">{r.title}</Link>
-                  </td>
-                  <td className={r.responsibility === "undetermined" ? "text-muted-foreground" : ""}>{RESPONSIBILITY_TH[r.responsibility]}</td>
-                  <td>{r.vendorName ?? "—"}</td>
-                  <td className="tabular-nums">{fmtMinutes(minutesBetween(r.detectedAt, r.actionStartedAt))}</td>
-                  <td className="tabular-nums">{fmtMinutes(userImpactMinutes(r))}</td>
-                  <td className="tabular-nums text-muted-foreground">{fmtMinutes(vendorWaitMinutes(r))}</td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr><td colSpan={8} className="py-6 text-center text-sm text-muted-foreground">ยังไม่มีเหตุขัดข้องในช่วงที่เลือก</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    </PageShell>
+      <div className="nxdm-sec">
+        <h2>รายครั้ง</h2>
+        <section className="nx-card nx-still nxrt-tblc">
+          <p className="nxdm-note nxic-note">
+            ตารางนี้คือส่วนที่ผู้ให้บริการเถียงไม่ได้ — วันเวลา ระยะเวลา และสาเหตุของทุกครั้ง
+          </p>
+          <IncidentDetailTable rows={detailRows} />
+        </section>
+      </div>
+    </ReportPage>
   );
 }
 
-/**
- * คลาสฐานของชิปตัวกรอง — **จำเป็นต้องมี** เพราะ .neb-pill/.neb-pill-active ใน globals.css ให้แค่ "สี"
- * (border-color/background/color) ไม่ได้ให้ border-width, มุมโค้ง หรือ padding เลย ใส่ neb-pill เปล่า ๆ
- * จะได้กล่องสี่เหลี่ยมบีบ ๆ ส่วนชิปที่ถูกเลือกจะไม่มีขอบให้เห็นเลย (บั๊กจริง 2569-09-23)
- * ความสูงขั้นต่ำ 44px บนมือถือตามกติกาพื้นที่กดของ DESIGN.md — ลดเหลือ 36px บนจอใหญ่
- * ต้นแบบ: board-filters.tsx (CHIP) และ procurement-inbox.tsx
- */
-const CHIP = "inline-flex min-h-11 items-center rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9";
-
+/** กลุ่มชิปตัวกรอง — ชิปเป็นลิงก์ (.nxic-chip ใน nx-report-incidents.css ให้ขอบ มุมโค้ง และพื้นที่กด 44px ครบในตัว) ตัวที่เลือกอยู่บอกด้วย aria-current */
 function FilterGroup({ label, current, options, href, field }: {
   label: string;
   current: string;
@@ -304,18 +308,20 @@ function FilterGroup({ label, current, options, href, field }: {
   field: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs text-muted-foreground">{label}:</span>
-      {options.map((o) => (
-        <Link
-          key={o.v}
-          href={href({ [field]: o.v || null })}
-          aria-current={current === o.v ? "true" : undefined}
-          className={cn(CHIP, current === o.v ? "neb-pill-active" : "neb-pill")}
-        >
-          {o.t}
-        </Link>
-      ))}
+    <div className="nxic-fg">
+      <span>{label}:</span>
+      <div>
+        {options.map((o) => (
+          <Link
+            key={o.v}
+            href={href({ [field]: o.v || null })}
+            aria-current={current === o.v ? "true" : undefined}
+            className="nxic-chip"
+          >
+            {o.t}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

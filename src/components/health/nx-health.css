@@ -1,0 +1,14 @@
+/* สุขภาพข้อมูล (/health) — ธีม nx · ตัวย่อ nxhl-
+ * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) · ใช้คู่กับ nx-reports.css (nxrt-) และ nx-settings-data.css (nxdm-) */
+.nasx .nxhl-jump, .nxhl-jump { color: inherit; text-decoration: none; transition: border-color .15s; }
+.nxhl-jump:hover, .nxhl-jump:focus-visible { border-color: var(--nx-text); outline: none; }
+.nxhl .nxdm-grph b small { display: block; margin: 2px 0 0; overflow-wrap: anywhere; }
+.nxhl .nxdm-grph { padding: 8px 0; }
+.nxhl section[id] { scroll-margin-top: 88px; }
+.nxhl-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 4px 0 10px; }
+.nxhl-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--nx-line); }
+.nxhl-line b { display: block; font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxhl-line small { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+@container nxr (max-width: 560px) {
+  .nxhl-line { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+}

@@ -1,34 +1,44 @@
 import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
+import type { CSSProperties, ReactNode } from "react";
+import { PageShell } from "@/components/layout/page-shell";
+import { VendorSubnav } from "@/components/layout/module-subnavs";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { DataPage } from "@/components/settings/nx-data-parts";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { OpsPrintButton } from "@/components/reports/nx-ops-table";
 import { VendorScorecardTable, type VendorScorecardDisplayRow } from "@/components/reports/vendor-scorecard-table";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildVendorScorecard, type VendorTicketInput } from "@/lib/utils/vendor-scorecard";
-import { Store, Wrench, Repeat, Clock } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import "@/components/reports/nx-reports.css";
+import "@/components/reports/nx-report-ops.css";
 
 export const dynamic = "force-dynamic";
 
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wrench; label: string; value: string; sub?: string }) {
+const TITLE = "คะแนนร้านซ่อม (Vendor Scorecard)";
+const SUBTITLE = "เปรียบเทียบความน่าเชื่อถือของร้าน/ศูนย์ซ่อมแต่ละแห่ง";
+
+/**
+ * โครงหน้า — เหมือน <ReportPage> แต่มีแถบแท็บของหมวดผู้ให้บริการ (ReportPage ไม่รับ subnav) จึงไม่มีปุ่มกลับ
+ * แถบแท็บห่อ .no-print และรากใส่ nxop-doc: ตอนพิมพ์เหลือเฉพาะเอกสาร .print-root (nx-report-ops.css)
+ */
+function Shell({ sub, actions, children }: { sub: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <Card className="surface-interactive p-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+    <PageShell title={TITLE} subtitle={SUBTITLE} subnav={<div className="no-print"><VendorSubnav /></div>}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <DataPage className="nxrt nxop nxop-doc" back={null} title={TITLE} sub={sub} actions={actions}>
+            {children}
+          </DataPage>
         </div>
       </div>
-    </Card>
+    </PageShell>
   );
 }
 
@@ -58,24 +68,19 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       })
     : [];
 
-  const toolbar = <ReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} />;
+  const rangeText = `${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`;
 
   if (tickets.length === 0) {
     return (
-      <div className="flex flex-col">
-        <TopBar title="คะแนนร้านซ่อม (Vendor Scorecard)" subtitle="เปรียบเทียบความน่าเชื่อถือของร้าน/ศูนย์ซ่อมแต่ละแห่ง" />
-        <div className="flex-1 space-y-6 p-6">
-          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-          {toolbar}
-          <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-              <Store className="h-6 w-6 text-primary" />
-            </div>
-            <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีข้อมูลใบซ่อมในช่วงที่เลือก</p>
-            <p className="max-w-md text-xs text-muted-foreground">ระบบจะเปรียบเทียบร้านซ่อมเมื่อมีประวัติใบซ่อมสะสม</p>
-          </Card>
-        </div>
-      </div>
+      <Shell sub={`${rangeText} · ยังไม่มีใบซ่อม`} actions={<OpsPrintButton />}>
+        <NxReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} />
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-empty">
+            <b>ยังไม่มีข้อมูลใบซ่อมในช่วงที่เลือก</b>
+            ระบบจะเปรียบเทียบร้านซ่อมเมื่อมีประวัติใบซ่อมสะสม
+          </div>
+        </section>
+      </Shell>
     );
   }
 
@@ -145,32 +150,38 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="no-print"><TopBar title="คะแนนร้านซ่อม (Vendor Scorecard)" subtitle="เปรียบเทียบความน่าเชื่อถือของร้าน/ศูนย์ซ่อมแต่ละแห่ง" /></div>
-      <div className="flex-1 space-y-6 p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-        <ReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="vendor-scorecard" pdfSpec={pdfSpec} pdfName="vendor-scorecard" />
-        <div className="screen-only space-y-6">
-          <section className="space-y-4">
-            <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat icon={Store} label="ร้าน/ศูนย์ซ่อม" value={displayRows.length.toLocaleString("th-TH")} sub={`${tickets.length} ใบงาน`} />
-              <Stat icon={Wrench} label="ค่าซ่อมรวม" value={formatCurrency(totalCost)} />
-              <Stat icon={Clock} label="เวลาซ่อมเฉลี่ย" value={avgTurnaroundAll != null ? `${avgTurnaroundAll.toFixed(1)} วัน` : "-"} />
-              <Stat
-                icon={Repeat}
-                label="ซ่อมซ้ำสูงสุด (30 วัน)"
-                value={worstRecurrence?.recurrenceRatePercent != null ? `${worstRecurrence.recurrenceRatePercent.toFixed(0)}%` : "-"}
-                sub={worstRecurrence?.vendorLabel}
-              />
+    <Shell sub={`${rangeText} · ${displayRows.length.toLocaleString("th-TH")} ร้าน ${tickets.length.toLocaleString("th-TH")} ใบงาน`}>
+      <NxReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="vendor-scorecard" pdfSpec={pdfSpec} pdfName="vendor-scorecard" />
+      <div className="screen-only" style={{ display: "grid", gap: 22, minWidth: 0 }}>
+          <div className="nxdm-sec">
+            <h2>สรุปภาพรวม</h2>
+            <div className="nxdm-tiles" style={{ "--n": 4 } as CSSProperties}>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ร้าน/ศูนย์ซ่อม</h3>
+                <strong>{displayRows.length.toLocaleString("th-TH")}</strong>
+                <small>{tickets.length} ใบงาน</small>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ค่าซ่อมรวม</h3>
+                <strong className="md">{formatCurrency(totalCost)}</strong>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>เวลาซ่อมเฉลี่ย</h3>
+                <strong>{avgTurnaroundAll != null ? <>{avgTurnaroundAll.toFixed(1)}<span>วัน</span></> : "-"}</strong>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ซ่อมซ้ำสูงสุด (30 วัน)</h3>
+                <strong>{worstRecurrence?.recurrenceRatePercent != null ? `${worstRecurrence.recurrenceRatePercent.toFixed(0)}%` : "-"}</strong>
+                {worstRecurrence?.vendorLabel && <small>{worstRecurrence.vendorLabel}</small>}
+              </section>
             </div>
-          </section>
+          </div>
 
-          <section className="space-y-4">
-            <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">เปรียบเทียบร้านซ่อมรายแห่ง</h2>
+          <div className="nxdm-sec">
+            <h2>เปรียบเทียบร้านซ่อมรายแห่ง</h2>
             <VendorScorecardTable rows={displayRows} />
-          </section>
-        </div>
+          </div>
+      </div>
 
         <div className="print-only print-root">
           <div className="mb-4 border-b-2 border-primary/50 pb-3">
@@ -202,7 +213,6 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+    </Shell>
   );
 }

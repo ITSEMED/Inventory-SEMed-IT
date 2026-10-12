@@ -1,14 +1,12 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildShowback, type ShowbackAssetInput, type ShowbackIssueInput } from "@/lib/utils/showback";
-import { Wallet, Wrench, Boxes, Building2 } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
-import { PieReport, BarReport } from "@/components/reports/lazy-charts";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { NxShareRing, NxRankBars } from "@/components/reports/nx-finance-charts";
+import "@/components/reports/nx-report-finance.css";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
@@ -17,20 +15,13 @@ export const dynamic = "force-dynamic";
 
 const NO_DEPT = "ไม่ระบุแผนก";
 
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wrench; label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <Card className="surface-interactive p-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-    </Card>
+    <section className="nx-card nx-still nxdm-tile">
+      <h3>{label}</h3>
+      <strong className="md">{value}</strong>
+      {sub && <small>{sub}</small>}
+    </section>
   );
 }
 
@@ -176,131 +167,118 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     },
   };
 
+  const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
+  const share = (v: number) => (grandTotal > 0 ? (v / grandTotal) * 100 : null);
+
   return (
-    <div className="flex flex-col">
-      <div className="no-print"><TopBar title="IT Showback" subtitle="ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก — ใช้ประกอบการขออนุมัติงบประมาณ" /></div>
-      <div className="flex-1 space-y-6 p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-        <ReportToolbar basePath="/reports/showback" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="it-showback" pdfSpec={pdfSpec} pdfName="it-showback" />
+    <ReportPage
+      className="nxfn"
+      title="IT Showback"
+      subtitle="ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก — ใช้ประกอบการขออนุมัติงบประมาณ"
+      sub={`ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก · ${periodLabel} · ${range.label}`}
+    >
+      <NxReportToolbar basePath="/reports/showback" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="it-showback" pdfSpec={pdfSpec} pdfName="it-showback" />
 
-        <div className="screen-only space-y-6">
-          <section className="space-y-4">
-            <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <Stat icon={Building2} label="แผนกที่มีต้นทุน" value={rows.length.toLocaleString("th-TH")} />
-              <Stat icon={Wallet} label="มูลค่าเครื่องที่ถือครอง" value={formatCurrency(totalAssetValue)} sub="ปัจจุบัน — ไม่ผูกช่วงเวลาที่เลือก" />
-              <Stat icon={Wrench} label="ค่าซ่อม + ช่างเข้าหน้างาน" value={formatCurrency(totalRepairCost)} sub={PERIOD_LABEL[range.period]} />
-              <Stat icon={Boxes} label="วัสดุสิ้นเปลือง" value={formatCurrency(totalConsumableCost)} sub={PERIOD_LABEL[range.period]} />
-              <Stat icon={Wrench} label="รวมต้นทุนดำเนินงานช่วงนี้" value={formatCurrency(totalPeriodCost)} sub={`${PERIOD_LABEL[range.period]} · ไม่รวมมูลค่าเครื่อง`} />
-            </div>
-          </section>
-
-          {rows.length === 0 ? (
-            <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-              <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีข้อมูลในช่วงที่เลือก</p>
-              <p className="max-w-md text-xs text-muted-foreground">ลองเปลี่ยนช่วงเวลา หรือรอให้มีอุปกรณ์ผูกแผนก/ประวัติซ่อมสะสมมากขึ้น</p>
-            </Card>
-          ) : (
-            <>
-              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Card className="p-5">
-                  <h3 className="mb-3 font-manrope text-sm font-semibold text-foreground">สัดส่วนต้นทุนรวมต่อแผนก</h3>
-                  <PieReport data={pieData} />
-                </Card>
-                <Card className="p-5">
-                  <h3 className="mb-3 font-manrope text-sm font-semibold text-foreground">ต้นทุนรวมต่อแผนก (สูงสุด 15 แผนก)</h3>
-                  <BarReport data={barData} colorful />
-                </Card>
-              </section>
-
-              <section className="space-y-4">
-                <div>
-                  <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">ต้นทุน IT รายแผนก</h2>
-                  <p className="mt-1 text-2xs text-muted-foreground">
-                    &ldquo;มูลค่าเครื่อง&rdquo; เป็นสแนปช็อตปัจจุบัน ไม่ผูกกับช่วงเวลาที่เลือก — ถ้าต้องการดูเฉพาะต้นทุนที่เกิดขึ้นจริงในช่วงนี้ ให้ดูที่การ์ด &ldquo;รวมต้นทุนดำเนินงานช่วงนี้&rdquo; ด้านบนแทน
-                  </p>
-                </div>
-                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-                <Card className="hidden overflow-x-auto p-0 sm:block">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
-                        <th className="px-3 py-2 text-left">แผนก</th>
-                        <th className="px-3 py-2 text-right">มูลค่าเครื่อง</th>
-                        <th className="px-3 py-2 text-right">ค่าซ่อม</th>
-                        <th className="px-3 py-2 text-right">วัสดุสิ้นเปลือง</th>
-                        <th className="px-3 py-2 text-right">รวม</th>
-                        <th className="px-3 py-2 text-right">% ของต้นทุนรวม</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {rows.map((r) => (
-                        <tr key={r.departmentId ?? "none"}>
-                          <td className="px-3 py-2 text-foreground">{r.departmentName}</td>
-                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(r.assetValue)}</td>
-                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(r.repairCost)}</td>
-                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatCurrency(r.consumableCost)}</td>
-                          <td className="px-3 py-2 text-right tabular-nums font-semibold text-foreground">{formatCurrency(r.totalCost)}</td>
-                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{grandTotal > 0 ? `${((r.totalCost / grandTotal) * 100).toFixed(1)}%` : "-"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </Card>
-
-                {/* การ์ด (<sm) — ข้อมูลชุดเดียวกับตาราง */}
-                <div className="no-print space-y-2 sm:hidden">
-                  {rows.map((r) => (
-                    <Card key={r.departmentId ?? "none"} className="space-y-1.5 p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-foreground">{r.departmentName}</p>
-                        <span className="shrink-0 text-2xs text-muted-foreground">{grandTotal > 0 ? `${((r.totalCost / grandTotal) * 100).toFixed(1)}%` : "-"}</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-1.5 text-2xs">
-                        <div><p className="text-muted-foreground">มูลค่าเครื่อง</p><p className="tabular-nums text-foreground">{formatCurrency(r.assetValue)}</p></div>
-                        <div><p className="text-muted-foreground">ค่าซ่อม</p><p className="tabular-nums text-foreground">{formatCurrency(r.repairCost)}</p></div>
-                        <div><p className="text-muted-foreground">วัสดุ</p><p className="tabular-nums text-foreground">{formatCurrency(r.consumableCost)}</p></div>
-                      </div>
-                      <p className="text-right text-xs font-semibold tabular-nums text-foreground">รวม {formatCurrency(r.totalCost)}</p>
-                    </Card>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-        </div>
-
-        <div className="print-only print-root">
-          <div className="mb-4 border-b-2 border-primary/50 pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">IT Showback — ต้นทุน IT รายแผนก</h1>
-                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
-                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-              </div>
-            </div>
+      <div className="screen-only nxfn-stack">
+        <section className="nxdm-sec">
+          <h2>สรุปภาพรวม</h2>
+          <div className="nxfn-kpis">
+            <Stat label="แผนกที่มีต้นทุน" value={rows.length.toLocaleString("th-TH")} />
+            <Stat label="มูลค่าเครื่องที่ถือครอง" value={formatCurrency(totalAssetValue)} sub="ปัจจุบัน — ไม่ผูกช่วงเวลาที่เลือก" />
+            <Stat label="ค่าซ่อม + ช่างเข้าหน้างาน" value={formatCurrency(totalRepairCost)} sub={PERIOD_LABEL[range.period]} />
+            <Stat label="วัสดุสิ้นเปลือง" value={formatCurrency(totalConsumableCost)} sub={PERIOD_LABEL[range.period]} />
+            <Stat label="รวมต้นทุนดำเนินงานช่วงนี้" value={formatCurrency(totalPeriodCost)} sub={`${PERIOD_LABEL[range.period]} · ไม่รวมมูลค่าเครื่อง`} />
           </div>
-          <table className="w-full text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1">แผนก</th><th className="py-1 text-right">มูลค่าเครื่อง</th><th className="py-1 text-right">ค่าซ่อม</th><th className="py-1 text-right">วัสดุ</th><th className="py-1 text-right">รวม</th>
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.departmentId ?? "none"} className="border-b border-border/50">
-                  <td className="py-1">{r.departmentName}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.assetValue)}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.repairCost)}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.consumableCost)}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.totalCost)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </section>
+
+        {rows.length === 0 ? (
+          <section className="nx-card nx-still">
+            <div className="nxdm-empty"><b>ยังไม่มีข้อมูลในช่วงที่เลือก</b>ลองเปลี่ยนช่วงเวลา หรือรอให้มีอุปกรณ์ผูกแผนก/ประวัติซ่อมสะสมมากขึ้น</div>
+          </section>
+        ) : (
+          <>
+            <div className="nxdm-two">
+              <section className="nx-card nx-still nxfn-chartc">
+                <h2>สัดส่วนต้นทุนรวมต่อแผนก</h2>
+                <NxShareRing data={pieData} totalLabel="ต้นทุนรวม" />
+              </section>
+              <section className="nx-card nx-still nxfn-chartc">
+                <h2>ต้นทุนรวมต่อแผนก (สูงสุด 15 แผนก)</h2>
+                <NxRankBars data={barData} />
+              </section>
+            </div>
+
+            <section className="nxdm-sec">
+              <h2>ต้นทุน IT รายแผนก</h2>
+              <p className="nxdm-note">
+                &ldquo;มูลค่าเครื่อง&rdquo; เป็นสแนปช็อตปัจจุบัน ไม่ผูกกับช่วงเวลาที่เลือก — ถ้าต้องการดูเฉพาะต้นทุนที่เกิดขึ้นจริงในช่วงนี้ ให้ดูที่การ์ด &ldquo;รวมต้นทุนดำเนินงานช่วงนี้&rdquo; ด้านบนแทน
+              </p>
+              {/* จอแคบกว่า 900px ตารางนี้กลายเป็นการ์ดต่อแถวเอง (nxrt-tbl + data-l) — ข้อมูลชุดเดียวกัน */}
+              <section className="nx-card nx-still nxrt-tblc">
+                <table className="nxrt-tbl">
+                  <thead>
+                    <tr>
+                      <th>แผนก</th>
+                      <th className="r">มูลค่าเครื่อง</th>
+                      <th className="r">ค่าซ่อม</th>
+                      <th className="r">วัสดุสิ้นเปลือง</th>
+                      <th className="r">รวม</th>
+                      <th className="r">% ของต้นทุนรวม</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const pct = share(r.totalCost);
+                      return (
+                        <tr key={r.departmentId ?? "none"}>
+                          <td>{r.departmentName}</td>
+                          <td className="r nxrt-muted" data-l="มูลค่าเครื่อง">{formatCurrency(r.assetValue)}</td>
+                          <td className="r nxrt-muted" data-l="ค่าซ่อม">{formatCurrency(r.repairCost)}</td>
+                          <td className="r nxrt-muted" data-l="วัสดุสิ้นเปลือง">{formatCurrency(r.consumableCost)}</td>
+                          <td className="r" data-l="รวม"><b style={{ fontWeight: 500 }}>{formatCurrency(r.totalCost)}</b></td>
+                          <td className="r nxrt-muted" data-l="% ของต้นทุนรวม">
+                            {pct != null ? `${pct.toFixed(1)}%` : "-"}
+                            {pct != null && <span className="nxfn-share" style={{ ["--p" as string]: `${Math.min(100, pct)}%` }} aria-hidden="true" />}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            </section>
+          </>
+        )}
       </div>
-    </div>
+
+      <div className="print-only print-root nxfn-print">
+        <header>
+          <div>
+            <h1>IT Showback — ต้นทุน IT รายแผนก</h1>
+            <p>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
+          </div>
+          <div>
+            <p>ช่วง: <b>{periodLabel}</b> · {range.label}</p>
+            <p>พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+          </div>
+        </header>
+        <table>
+          <thead><tr>
+            <th>แผนก</th><th>มูลค่าเครื่อง</th><th>ค่าซ่อม</th><th>วัสดุ</th><th>รวม</th>
+          </tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.departmentId ?? "none"}>
+                <td>{r.departmentName}</td>
+                <td>{formatCurrency(r.assetValue)}</td>
+                <td>{formatCurrency(r.repairCost)}</td>
+                <td>{formatCurrency(r.consumableCost)}</td>
+                <td>{formatCurrency(r.totalCost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </ReportPage>
   );
 }

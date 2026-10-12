@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { ReportPage } from "@/components/reports/nx-report-page";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
@@ -59,13 +58,11 @@ export default async function RepairRequestsReportPage() {
   const departmentOptions = departments.map((d) => ({ id: d.id, name: d.name }));
 
   return (
-    <PageShell
+    <ReportPage
       title="รายงานคำร้องแจ้งปัญหา"
       subtitle="Filter แผนก / ประเภท / วันที่ + สรุปรายสัปดาห์ รายเดือน รายปี"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-4 md:p-6"
+      sub={`คำร้องช่อง IT Support ${rows.length.toLocaleString("th-TH")} ใบ · กรองแผนก ประเภท สถานะ ผู้แจ้ง และช่วงวันที่ได้`}
     >
-      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
       <RepairRequestsReport
         requests={rows}
         departments={departmentOptions}
@@ -77,6 +74,6 @@ export default async function RepairRequestsReportPage() {
         streamResolveMinutes={streamSla.streamResolveMinutes["it_support"] ?? {}}
         preparedBy={operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined}
       />
-    </PageShell>
+    </ReportPage>
   );
 }

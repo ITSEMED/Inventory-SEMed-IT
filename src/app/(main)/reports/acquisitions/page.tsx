@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { ReportPage } from "@/components/reports/nx-report-page";
 import { AcquisitionsReport } from "./acquisitions-report";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +30,13 @@ export default async function AcquisitionsReportPage() {
   }));
 
   return (
-    <PageShell title="รายงานครุภัณฑ์รับเข้า" subtitle="ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา">
-      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
+    <ReportPage
+      className="nxfn"
+      title="รายงานครุภัณฑ์รับเข้า"
+      subtitle="ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา"
+      sub={`ครุภัณฑ์ที่ได้มาในแต่ละเดือน/ปี · แยกตามวิธีได้มา · ทั้งหมด ${rows.length.toLocaleString("th-TH")} รายการ`}
+    >
       <AcquisitionsReport rows={rows} />
-    </PageShell>
+    </ReportPage>
   );
 }

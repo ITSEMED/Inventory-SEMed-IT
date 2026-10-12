@@ -1,18 +1,16 @@
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
+import type { CSSProperties } from "react";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
 import { MttrTable } from "@/components/reports/mttr-table";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { buildMttrReport, type MttrTicketInput } from "@/lib/utils/mttr";
 import { meanMedianSkewInsight } from "@/lib/export/report-insights";
 import { buildMttrSpec } from "@/lib/export/report-specs";
 import { getOperator } from "@/lib/actions/_session";
-import { Timer, Gauge, TrendingUp, AlertTriangle } from "lucide-react";
+import "@/components/reports/nx-report-ops.css";
 
 export const dynamic = "force-dynamic";
 
@@ -91,60 +89,62 @@ export default async function MttrReportPage({
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 
+  const ex = vendorReport.excluded;
   return (
-    <PageShell
+    <ReportPage
       title="เวลาซ่อมเฉลี่ย (MTTR)"
       subtitle="นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน — เวลาที่ผู้ใช้รอจริง ไม่ใช่แค่เวลาที่ของอยู่ร้าน"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-6 p-4 md:p-6"
+      sub={`${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · นับจากวันเปิดใบซ่อมถึงวันรับเครื่องคืน`}
+      className="nxop"
     >
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
-        <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="mttr-report" />
+      <NxReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="mttr-report" />
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile
-            label="กลาง (median)" value={fmtDays(o.median)} sub={`วัน · จาก ${o.count} ใบที่ปิดแล้ว`}
-            icon={Gauge} accent={STAT_TILE_ACCENTS.primary}
-          />
-          <StatTile
-            label="เฉลี่ย (mean)" value={fmtDays(o.mean)} sub="วัน · ถูกลากได้ด้วยใบที่ค้างนาน"
-            icon={Timer} accent={STAT_TILE_ACCENTS.violet}
-          />
-          <StatTile
-            label="ช้าสุด 10% (p90)" value={fmtDays(o.p90)} sub="วัน · หางยาวของงานซ่อม"
-            icon={TrendingUp} accent={STAT_TILE_ACCENTS.amber}
-          />
-          <StatTile
-            label="ยังไม่คืน" value={String(vendorReport.excluded.notReturned)}
-            sub={vendorReport.excluded.negative > 0 ? `ใบ · และ ${vendorReport.excluded.negative} ใบวันที่ผิด` : "ใบ · ไม่เข้าค่าเฉลี่ย"}
-            icon={AlertTriangle} accent={STAT_TILE_ACCENTS.red}
-          />
+      <div className="nxdm-tiles" style={{ "--n": 4 } as CSSProperties}>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>กลาง (median)</h3>
+          <strong>{fmtDays(o.median)}<span>วัน</span></strong>
+          <small>จาก {o.count} ใบที่ปิดแล้ว</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>เฉลี่ย (mean)</h3>
+          <strong>{fmtDays(o.mean)}<span>วัน</span></strong>
+          <small>ถูกลากได้ด้วยใบที่ค้างนาน</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>ช้าสุด 10% (p90)</h3>
+          <strong>{fmtDays(o.p90)}<span>วัน</span></strong>
+          <small>หางยาวของงานซ่อม</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>ยังไม่คืน</h3>
+          <strong className={ex.notReturned > 0 ? "nxrt-warn" : undefined}>{ex.notReturned}<span>ใบ</span></strong>
+          <small>{ex.negative > 0 ? `และ ${ex.negative} ใบวันที่ผิด` : "ไม่เข้าค่าเฉลี่ย"}</small>
+        </section>
+      </div>
+
+      {(skewInsight || ex.total > 0) && (
+        <div className="nxop-notes">
+          {/* ข้อความมาจาก report-insights.ts (แหล่งเดียวกับที่ PDF ใช้) — เว็บกับ PDF จึงพูดตรงกันเป๊ะ */}
+          {skewInsight && <p className="nxdm-note">{skewInsight.text}</p>}
+          {ex.total > 0 && (
+            <p className="nxdm-note">
+              ไม่นับ {ex.total} ใบ
+              {ex.notReturned > 0 && ` · ยังไม่รับคืน ${ex.notReturned}`}
+              {ex.negative > 0 && ` · วันรับคืนก่อนวันเปิดใบ ${ex.negative}`}
+            </p>
+          )}
         </div>
+      )}
 
-        {/* ข้อความมาจาก report-insights.ts (แหล่งเดียวกับที่ PDF ใช้) — เว็บกับ PDF จึงพูดตรงกันเป๊ะ */}
-        {skewInsight && (
-          <Card className="p-4">
-            <p className="text-xs text-muted-foreground">{skewInsight.text}</p>
-          </Card>
-        )}
+      <div className="nxdm-sec">
+        <h2>แยกตามร้าน/ศูนย์ซ่อม</h2>
+        <MttrTable rows={vendorReport.groups} tableId="mttr-vendor" groupLabel="ร้าน/ศูนย์ซ่อม" />
+      </div>
 
-        {vendorReport.excluded.total > 0 && (
-          <p className="text-xs text-muted-foreground">
-            ไม่นับ {vendorReport.excluded.total} ใบ
-            {vendorReport.excluded.notReturned > 0 && ` · ยังไม่รับคืน ${vendorReport.excluded.notReturned}`}
-            {vendorReport.excluded.negative > 0 && ` · วันรับคืนก่อนวันเปิดใบ ${vendorReport.excluded.negative}`}
-          </p>
-        )}
-
-        <Card className="space-y-3 p-5">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามร้าน/ศูนย์ซ่อม</h2>
-          <MttrTable rows={vendorReport.groups} tableId="mttr-vendor" groupLabel="ร้าน/ศูนย์ซ่อม" />
-        </Card>
-
-        <Card className="space-y-3 p-5">
-          <h2 className="font-manrope text-sm font-semibold text-foreground">แยกตามหมวดอุปกรณ์</h2>
-          <MttrTable rows={categoryReport.groups} tableId="mttr-category" groupLabel="หมวดอุปกรณ์" />
-        </Card>
-    </PageShell>
+      <div className="nxdm-sec">
+        <h2>แยกตามหมวดอุปกรณ์</h2>
+        <MttrTable rows={categoryReport.groups} tableId="mttr-category" groupLabel="หมวดอุปกรณ์" />
+      </div>
+    </ReportPage>
   );
 }

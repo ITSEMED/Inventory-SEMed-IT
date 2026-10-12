@@ -1,16 +1,13 @@
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, Star, Timer, Inbox, Building2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
-import { EmptyState } from "@/components/ui/empty-state";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { Tag } from "@/components/settings/nx-data-parts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { businessMinutesBetween } from "@/lib/business-hours";
 import { formatDate, formatDateTime } from "@/lib/utils";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { resolveRange, trailingMonthKeysTh } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
 import { PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
@@ -21,6 +18,11 @@ import {
   type ReportTicketRow,
 } from "@/lib/service-desk-report";
 import { buildProgrammerRequestsSpec } from "@/lib/export/report-specs";
+import "./nx-programmer-report.css";
+
+const PAGE_SIZE = 50;
+// โทนของป้ายความเร่งด่วน (จุดสี + ข้อความเสมอ) — ต่ำ = เทากลาง
+const PRIORITY_TONE: Record<string, "warn" | "bad" | undefined> = { medium: "warn", high: "bad" };
 
 /**
  * รายงานคำร้อง HIS/CRM (/reports/his, /reports/crm) — ฐานเดียวกับ KPI (แจ้งเข้าในช่วงที่เลือก +
@@ -32,7 +34,8 @@ import { buildProgrammerRequestsSpec } from "@/lib/export/report-specs";
  */
 export async function ProgrammerReport({ streamCode, streamName, backHref, backLabel, searchParams }: {
   streamCode: "his" | "crm"; streamName: string; backHref: string; backLabel: string;
-  searchParams: Promise<{ period?: string; from?: string; to?: string }>;
+  /** page = หน้าของตารางรายการ (เริ่มที่ 1) — page.tsx ของ /reports/his, /reports/crm ส่ง searchParams มาทั้งก้อน */
+  searchParams: Promise<{ period?: string; from?: string; to?: string; page?: string }>;
 }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
@@ -49,10 +52,11 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
 
   if (!stream) {
     return (
-      <PageShell title={`รายงานคำร้องระบบ ${streamName}`}>
-        <BackLink href={backHref} label={backLabel} />
-        <EmptyState icon={<Inbox className="h-6 w-6" />} title="ยังไม่ได้ตั้งค่าประเภทคำร้องนี้" description="ตั้งค่าได้ที่ /settings/service-desk" />
-      </PageShell>
+      <ReportPage className="nxpr" title={`รายงานคำร้องระบบ ${streamName}`} sub={`ช่วงเวลา: ${range.label}`} back={{ href: backHref, label: backLabel }}>
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-empty"><b>ยังไม่ได้ตั้งค่าประเภทคำร้องนี้</b>ตั้งค่าได้ที่ /settings/service-desk</div>
+        </section>
+      </ReportPage>
     );
   }
 
@@ -161,10 +165,30 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
     preparedBy: operator?.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 
+  // ตารางรายการ: แบ่งหน้าด้วย ?page= (เปลี่ยนช่วงเวลาจากแถบเครื่องมือ = กลับหน้าแรกเอง เพราะแถบไม่ส่ง page ต่อ)
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const cur = Math.min(Math.max(0, (Number.parseInt(sp.page ?? "1", 10) || 1) - 1), pages - 1);
+  const slice = rows.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams();
+    if (sp.period) q.set("period", sp.period);
+    if (sp.from) q.set("from", sp.from);
+    if (sp.to) q.set("to", sp.to);
+    if (n > 0) q.set("page", String(n + 1));
+    const qs = q.toString();
+    return `/reports/${streamCode}${qs ? `?${qs}` : ""}#nxpr-list`;
+  };
+  const openNow = tickets.filter((t) => t.status !== "closed").length;
+
   return (
-    <PageShell title={`รายงานคำร้องระบบ ${streamName}`} subtitle="ปริมาณคำร้อง สถานะ และ %ตอบรับทัน SLA — กรองช่วงเวลาได้ ออก PDF ยื่น QMR ได้">
-      <BackLink href={backHref} label={backLabel} />
-      <ReportToolbar
+    <ReportPage
+      className="nxpr"
+      title={`รายงานคำร้องระบบ ${streamName}`}
+      subtitle="ปริมาณคำร้อง สถานะ และ %ตอบรับทัน SLA — กรองช่วงเวลาได้ ออก PDF ยื่น QMR ได้"
+      sub={`${filterLabel} · รับเข้า ${tickets.length.toLocaleString("th-TH")} ใบ`}
+      back={{ href: backHref, label: backLabel }}
+    >
+      <NxReportToolbar
         basePath={`/reports/${streamCode}`}
         period={range.period} from={sp.from} to={sp.to}
         pdfSpec={pdfSpec} pdfName={`report-${streamCode}-requests`}
@@ -176,89 +200,112 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
         excelName={`report-${streamCode}-requests`}
       />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="รับเข้าในช่วงนี้" value={String(tickets.length)} sub={range.label} icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile label="จบแล้ว" value={String(finishedRows.length)} sub={`ค้าง ${tickets.filter((t) => t.status !== "closed").length} ใบ`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
-        <StatTile
-          label={`ตอบรับทัน SLA (${streamName})`} value={slaPct != null ? `${Math.round(slaPct)}%` : "—"}
-          sub={slaResult?.inputs.total != null ? `${slaResult.inputs.ontime}/${slaResult.inputs.total} ใบ` : "ยังไม่มีข้อมูลในช่วงนี้"}
-          icon={CalendarDays} accent={STAT_TILE_ACCENTS.amber}
-        />
-        {stream.collectRating ? (
-          <StatTile label="เวลาตอบรับเฉลี่ย" value={avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond)} sub={`จาก ${respondedRows.length} ใบ`} icon={Timer} accent={STAT_TILE_ACCENTS.violet} />
-        ) : (
-          <StatTile label="เวลาตอบรับเฉลี่ย" value={avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond)} sub={`จาก ${respondedRows.length} ใบ`} icon={Timer} accent={STAT_TILE_ACCENTS.violet} />
-        )}
+      <div className="nxdm-tiles" style={{ ["--n" as string]: 4 }}>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>รับเข้าในช่วงนี้</h3>
+          <strong>{tickets.length}</strong>
+          <small>{range.label}</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>จบแล้ว</h3>
+          <strong>{finishedRows.length}</strong>
+          <small>{`ค้าง ${openNow} ใบ`}</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>{`ตอบรับทัน SLA (${streamName})`}</h3>
+          <strong>{slaPct != null ? `${Math.round(slaPct)}%` : "—"}</strong>
+          <small>{slaResult?.inputs.total != null ? `${slaResult.inputs.ontime}/${slaResult.inputs.total} ใบ` : "ยังไม่มีข้อมูลในช่วงนี้"}</small>
+        </section>
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>เวลาตอบรับเฉลี่ย</h3>
+          <strong className="md">{avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond)}</strong>
+          <small>{`จาก ${respondedRows.length} ใบ`}</small>
+        </section>
       </div>
 
-      <p className="text-2xs text-muted-foreground">
-        %ตอบรับทัน SLA รวม HIS+CRM เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1 เป๊ะ):{" "}
-        <span className="font-semibold text-foreground">{combined.pct != null ? `${Math.round(combined.pct)}% (${combined.ontime}/${combined.total})` : "—"}</span>
-        {" — "}
-        <Link href="/kpi/p1_ack_sla" className="text-primary underline-offset-4 hover:underline">ดู KPI P1</Link>
-      </p>
+      <div className="nxpr-p1">
+        <p className="nxdm-note">
+          %ตอบรับทัน SLA รวม HIS+CRM เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1 เป๊ะ):{" "}
+          <b>{combined.pct != null ? `${Math.round(combined.pct)}% (${combined.ontime}/${combined.total})` : "—"}</b>
+        </p>
+        <Link href="/kpi/p1_ack_sla" className="nxr-btn no-print">ดู KPI P1</Link>
+      </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="surface p-4">
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground"><Building2 className="h-4 w-4 text-primary" />แผนกที่แจ้งเข้ามามากที่สุด</h3>
+      <div className="nxdm-two">
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-sec"><h2>แผนกที่แจ้งเข้ามามากที่สุด</h2></div>
           {byDepartment.length === 0 ? (
-            <EmptyState icon={<Building2 className="h-6 w-6" />} title="ยังไม่มีคำร้องในช่วงเวลานี้" className="py-6" />
+            <div className="nxdm-empty">ยังไม่มีคำร้องในช่วงเวลานี้</div>
           ) : (
-            <div className="space-y-2">
+            <div className="nxpr-depts">
               {byDepartment.map((d) => (
-                <div key={d.name} className="min-w-0">
-                  <div className="flex items-baseline justify-between gap-2"><span className="truncate text-xs text-foreground">{d.name}</span><span className="text-2xs tabular-nums text-muted-foreground">{d.count} ใบ</span></div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary/70" style={{ width: `${(d.count / byDepartment[0].count) * 100}%` }} /></div>
+                <div key={d.name}>
+                  <p><span>{d.name}</span><b>{d.count} ใบ</b></p>
+                  <div className="nxdm-bar"><i style={{ ["--p" as string]: `${(d.count / byDepartment[0].count) * 100}%` }} /></div>
                 </div>
               ))}
             </div>
           )}
-        </div>
-        <div className="surface p-4">
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground"><Star className="h-4 w-4 text-warm" />%ตอบรับทัน SLA รายเดือน (6 เดือนล่าสุด)</h3>
-          <div className="flex h-24 items-end gap-2" role="img" aria-label="แนวโน้ม %ตอบรับทัน SLA รายเดือน">
+        </section>
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-sec"><h2>%ตอบรับทัน SLA รายเดือน (6 เดือนล่าสุด)</h2></div>
+          <div className="nxpr-months" role="img" aria-label="แนวโน้ม %ตอบรับทัน SLA รายเดือน">
             {monthlyTrend.map((p) => (
-              <div key={p.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={p.pct == null ? `${p.label}: ไม่มีข้อมูล` : `${p.label}: ${Math.round(p.pct)}%`}>
-                <span className="text-2xs tabular-nums text-muted-foreground">{p.pct == null ? "—" : `${Math.round(p.pct)}%`}</span>
-                <span className="w-full rounded-t-sm bg-primary/70" style={{ height: p.pct == null ? "2px" : `${Math.max(4, p.pct)}%` }} />
-                <span className="w-full truncate text-center text-2xs text-muted-foreground">{p.label}</span>
+              <div key={p.label} title={p.pct == null ? `${p.label}: ไม่มีข้อมูล` : `${p.label}: ${Math.round(p.pct)}%`}>
+                <b>{p.pct == null ? "—" : `${Math.round(p.pct)}%`}</b>
+                <i className={p.pct == null ? "nil" : undefined} style={{ ["--v" as string]: p.pct == null ? 0 : Math.max(4, p.pct) / 100 }} />
+                <span>{p.label}</span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
 
-      {rows.length === 0 ? (
-        <EmptyState icon={<Inbox className="h-6 w-6" />} title="ไม่มีคำร้องในช่วงเวลานี้" description="ลองเปลี่ยนช่วงเวลาดู" />
-      ) : (
-        <div className="surface overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-left text-xs">
+      <section id="nxpr-list" className="nx-card nx-still nxrt-tblc nxpr-list">
+        {rows.length === 0 ? (
+          <div className="nxdm-empty"><b>ไม่มีคำร้องในช่วงเวลานี้</b>ลองเปลี่ยนช่วงเวลาดู</div>
+        ) : (
+          <table className="nxrt-tbl">
             <thead>
-              <tr className="border-b border-border text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-2.5">เลขที่</th><th className="px-3 py-2.5">ผู้แจ้ง / แผนก</th><th className="px-3 py-2.5">เรื่อง</th>
-                <th className="px-3 py-2.5">ความเร่งด่วน</th><th className="px-3 py-2.5">สถานะ</th><th className="px-3 py-2.5">แจ้งเมื่อ</th>
-                <th className="px-3 py-2.5">ผลตัดสิน SLA</th>
+              <tr>
+                <th>เลขที่</th><th>ผู้แจ้ง / แผนก</th><th>เรื่อง</th>
+                <th>ความเร่งด่วน</th><th>สถานะ</th><th>แจ้งเมื่อ</th>
+                <th>ผลตัดสิน SLA</th>
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 1000).map((r) => {
+              {slice.map((r) => {
                 const pm = r.priority ? PRIORITY_META[r.priority] ?? PRIORITY_META.medium : null;
+                const tone = PRIORITY_TONE[r.priority && PRIORITY_META[r.priority] ? r.priority : "medium"];
                 return (
-                  <tr key={r.id} className="border-b border-border/50 hover:bg-muted/40">
-                    <td className="px-3 py-2.5"><Link href={r.href} className="font-mono text-2xs text-primary hover:underline" translate="no">{r.requestNo}</Link></td>
-                    <td className="px-3 py-2.5"><div className="truncate text-foreground">{r.reporterName}</div>{r.departmentName && <div className="truncate text-2xs text-muted-foreground">{r.departmentName}</div>}</td>
-                    <td className="max-w-[240px] truncate px-3 py-2.5">{r.title || "—"}</td>
-                    <td className="px-3 py-2.5">{pm ? <span className={`rounded-md px-1.5 py-0.5 text-2xs ${pm.className}`}>{pm.short}</span> : "—"}</td>
-                    <td className="px-3 py-2.5">{r.statusLabel}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-2xs text-muted-foreground">{formatDate(r.createdAt)}</td>
-                    <td className="px-3 py-2.5 text-2xs text-muted-foreground">{r.slaOutcomeLabel}</td>
+                  <tr key={r.id}>
+                    <td><Link href={r.href} className="nxrt-mono nxpr-no" translate="no">{r.requestNo}</Link></td>
+                    <td>{r.reporterName}{r.departmentName && <small>{r.departmentName}</small>}</td>
+                    <td data-l="เรื่อง"><span className="nxpr-ttl">{r.title || "—"}</span></td>
+                    <td data-l="ความเร่งด่วน">{pm ? <Tag tone={tone}>{pm.short}</Tag> : "—"}</td>
+                    <td data-l="สถานะ">{r.statusLabel}</td>
+                    <td className="nw" data-l="แจ้งเมื่อ">{formatDate(r.createdAt)}</td>
+                    <td data-l="ผลตัดสิน SLA">{r.slaOutcomeLabel}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
-      )}
-    </PageShell>
+        )}
+        {rows.length > PAGE_SIZE && (
+          <div className="nxrt-pg">
+            <span>{cur * PAGE_SIZE + 1}–{Math.min(rows.length, cur * PAGE_SIZE + PAGE_SIZE)} จาก {rows.length.toLocaleString("th-TH")}</span>
+            <div>
+              {cur === 0
+                ? <span className="nxr-btn nxpr-off" aria-disabled="true">ก่อนหน้า</span>
+                : <Link className="nxr-btn" href={pageHref(cur - 1)} scroll={false}>ก่อนหน้า</Link>}
+              {cur >= pages - 1
+                ? <span className="nxr-btn nxpr-off" aria-disabled="true">ถัดไป</span>
+                : <Link className="nxr-btn" href={pageHref(cur + 1)} scroll={false}>ถัดไป</Link>}
+            </div>
+          </div>
+        )}
+      </section>
+    </ReportPage>
   );
 }

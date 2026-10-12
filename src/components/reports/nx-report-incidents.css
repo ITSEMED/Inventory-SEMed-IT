@@ -1,0 +1,45 @@
+/* /reports/incidents — รายงานเหตุขัดข้องระบบส่วนกลาง · ธีม nx · ตัวย่อ nxic-
+ * วางบน <ReportPage className="nxic"> — ใช้คู่กับ nx-reports.css (nxrt- : ตาราง ตัวแบ่งหน้า) และ nx-settings-data.css (nxdm- : การ์ดตัวเลข หัวข้อ) */
+
+/* ตัวกรองเพิ่มเติม (ระบบ · สาเหตุอยู่ที่ · ผู้ให้บริการ) — ชิปเป็นลิงก์ (กรองผ่าน query ฝั่ง server) */
+.nxic-filters { display: grid; gap: 12px; padding: 18px 22px; min-width: 0; }
+.nxic-fg { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.nxic-fg > span { font-size: 13.5px; color: var(--nx-muted); }
+.nxic-fg > div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.nasx .nxic-chip, .nxic-chip { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 6px 16px; border-radius: 22px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 13.5px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; transition: background .15s, border-color .15s; }
+.nxic-chip:hover { background: rgb(var(--nx-w) / 0.06); border-color: var(--nx-line-hi); }
+.nasx .nxic-chip[aria-current="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); font-weight: 500; }
+.nxic-chip:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* จำนวนครั้งต่อเดือน — แถบแนวนอน */
+.nxic-months { display: grid; gap: 10px; margin: 0; padding: 22px; list-style: none; }
+.nxic-months li { display: grid; grid-template-columns: 72px minmax(0, 1fr) 40px; gap: 12px; align-items: center; font-size: 14px; }
+.nxic-months li > span { color: var(--nx-soft); white-space: nowrap; }
+.nxic-months li > div { height: 14px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxic-months li > div i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxic-months li > b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ลิงก์ในตาราง: ชื่อระบบ/ผู้ให้บริการ (กดแล้วกรองทั้งรายงาน) และชื่อเรื่อง (เปิดหน้าเหตุขัดข้อง) — พื้นที่กด 44px โดยไม่ดันแถวให้สูงขึ้น */
+.nasx .nxic-lnk, .nxic-lnk { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.nxic-lnk:hover, .nxic-lnk:focus-visible { text-decoration-color: var(--nx-text); }
+.nxic-lnk:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 6px; }
+.nxic-title { min-width: 200px; }
+.nxic-note { padding: 16px 22px 4px; }
+.nxic-empty { padding-inline: 22px; }
+/* แถวนอกหน้าปัจจุบันของตารางรายครั้ง: ซ่อนเฉพาะบนจอ — สั่งพิมพ์จากเบราว์เซอร์ยังได้ครบทุกแถวเหมือนเดิม */
+@media screen { .nxic-off { display: none !important; } }
+
+@container nxr (max-width: 900px) {
+  .nxic-lnk { margin-block: -6px; }
+  .nxic-title { min-width: 0; }
+}
+@container nxr (max-width: 560px) {
+  .nxic-filters { padding: 16px; }
+  .nxic-fg { grid-template-columns: minmax(0, 1fr); }
+  .nxic-months { padding: 16px; }
+  .nxic-months li { grid-template-columns: 64px minmax(0, 1fr) 32px; gap: 10px; }
+  .nxic-note { padding: 14px 18px 2px; }
+}
+@media print {
+  .nxic-filters { display: none !important; }
+}

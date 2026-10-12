@@ -1,8 +1,10 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import type { CSSProperties } from "react";
 import { formatCurrency } from "@/lib/utils";
-import { TrendingDown, AlertTriangle, RefreshCw } from "lucide-react";
+import type { DepreciationStatus } from "@/lib/utils/depreciation";
+import { DEPRECIATION_LIST_ID, useDepreciationFilter } from "./asset-depreciation-table";
+import "./nx-report-executive.css";
 
 interface CategoryStat {
   name: string;
@@ -18,47 +20,37 @@ interface DepreciationSummaryProps {
   byCategory: CategoryStat[];
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: "cyan" | "amber" | "red";
+/**
+ * การ์ดจำนวนเครื่องตามสถานะค่าเสื่อม — อยู่ใต้ <DepreciationFilterProvider> จะเป็นปุ่ม:
+ * กดแล้วกรองตาราง "รายละเอียดค่าเสื่อมรายชิ้น" ตามสถานะนั้นและเลื่อนลงไปให้ (กดซ้ำ = เลิกกรอง)
+ */
+function CountTile({ target, label, value, sub, tone }: {
+  target: DepreciationStatus; label: string; value: number; sub: string; tone: "nxrt-crit" | "nxrt-warn";
 }) {
-  const iconCls =
-    accent === "red"
-      ? "border-destructive/25 bg-destructive/10 text-destructive"
-      : accent === "amber"
-      ? "border-warm/25 bg-warm/10 text-warm"
-      : "border-primary/25 bg-primary/10 text-primary";
-
+  const filter = useDepreciationFilter();
+  const number = <strong className={value > 0 ? tone : undefined}>{value.toLocaleString("th-TH")}<span>ชิ้น</span></strong>;
+  if (!filter) {
+    return (
+      <section className="nx-card nx-still nxdm-tile">
+        <h3>{label}</h3>
+        {number}
+        <small>{sub}</small>
+      </section>
+    );
+  }
+  const pressed = filter.value === target;
+  function pick() {
+    filter!.set(pressed ? "all" : target);
+    if (pressed) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(DEPRECIATION_LIST_ID)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
   return (
-    <Card className="surface-interactive p-5">
-      <div className="flex items-center gap-3">
-        <div
-          className={`flex h-10 w-10 items-center justify-center rounded-xl border ${iconCls}`}
-        >
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">
-            {label}
-          </p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">
-            {value}
-          </p>
-          {sub && (
-            <p className="text-xs text-muted-foreground">{sub}</p>
-          )}
-        </div>
-      </div>
-    </Card>
+    <button type="button" className="nx-card nx-still nxdm-tile nxex-tb" aria-pressed={pressed} onClick={pick}>
+      <span className="nxex-k">{label}</span>
+      {number}
+      <small>{sub} · {pressed ? "กำลังกรองตารางรายชิ้น" : "กดเพื่อดูรายการ"}</small>
+    </button>
   );
 }
 
@@ -69,57 +61,38 @@ export function DepreciationSummary({
   totalAssets,
   byCategory,
 }: DepreciationSummaryProps) {
+  const maxNbv = byCategory.reduce((m, c) => Math.max(m, c.nbv), 0);
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          icon={TrendingDown}
-          label="มูลค่าปัจจุบันสุทธิ (NBV)"
-          value={formatCurrency(totalNBV)}
-          sub={`จาก ${totalAssets} ชิ้นที่มีราคาซื้อ`}
-          accent="cyan"
-        />
-        <StatCard
-          icon={RefreshCw}
-          label="อุปกรณ์ต้องเปลี่ยน"
-          value={refreshCount.toLocaleString("th-TH")}
-          sub="lifeRatio >= 100%"
-          accent="red"
-        />
-        <StatCard
-          icon={AlertTriangle}
-          label="อุปกรณ์เตือน"
-          value={warnCount.toLocaleString("th-TH")}
-          sub="lifeRatio 80–99%"
-          accent="amber"
-        />
+    <>
+      <div className="nxdm-tiles">
+        <section className="nx-card nx-still nxdm-tile">
+          <h3>มูลค่าปัจจุบันสุทธิ (NBV)</h3>
+          <strong className="md">{formatCurrency(totalNBV)}</strong>
+          <small>จาก {totalAssets.toLocaleString("th-TH")} ชิ้นที่มีราคาซื้อ</small>
+        </section>
+        <CountTile target="refresh" label="อุปกรณ์ต้องเปลี่ยน" value={refreshCount} sub="อายุใช้ไป 100% ขึ้นไป" tone="nxrt-crit" />
+        <CountTile target="warn" label="อุปกรณ์เตือน" value={warnCount} sub="อายุใช้ไป 80–99%" tone="nxrt-warn" />
       </div>
 
       {byCategory.length > 0 && (
-        <Card className="p-5">
-          <h2 className="mb-4 font-manrope text-sm font-semibold text-foreground">
-            NBV แยกตามประเภทอุปกรณ์
-          </h2>
-          <div className="space-y-2">
+        <section className="nx-card nx-still nxex-c">
+          <h3>NBV แยกตามประเภทอุปกรณ์</h3>
+          <div className="nxex-rows">
             {byCategory.map((cat) => (
-              <div
-                key={cat.name}
-                className="flex items-center justify-between rounded-lg border border-border-strong bg-card/40 px-3 py-2 text-sm"
-              >
-                <span className="text-foreground">{cat.name}</span>
-                <div className="flex items-center gap-4 text-right">
-                  <span className="text-xs text-muted-foreground">
-                    {cat.count} ชิ้น
-                  </span>
-                  <span className="font-manrope font-semibold tabular-nums text-primary">
-                    {formatCurrency(cat.nbv)}
-                  </span>
+              <div key={cat.name} className="nxdm-row">
+                <div className="nxdm-main">
+                  <b>{cat.name}</b>
+                  <div className="nxdm-bar" aria-hidden="true"><i style={{ "--p": `${maxNbv > 0 ? Math.max(0, (cat.nbv / maxNbv) * 100) : 0}%` } as CSSProperties} /></div>
+                </div>
+                <div className="nxdm-size">
+                  {formatCurrency(cat.nbv)}
+                  <small>{cat.count.toLocaleString("th-TH")} ชิ้น</small>
                 </div>
               </div>
             ))}
           </div>
-        </Card>
+        </section>
       )}
-    </div>
+    </>
   );
 }

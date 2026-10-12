@@ -1,0 +1,40 @@
+/* /reports/his และ /reports/crm รายงานคำร้องระบบ HIS / CRM — ธีม nx · ตัวย่อ nxpr-
+ * ใช้คู่กับ nx-reports.css (nxrt- : ตาราง ตัวแบ่งหน้า) · nx-settings-data.css (nxdm- : การ์ดตัวเลข แถบ หัวข้อ) · แถบช่วงเวลา NxReportToolbar */
+.nxpr-p1 { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.nxpr-p1 .nxdm-note { flex: 1 1 280px; min-width: 0; }
+.nxpr-p1 .nxdm-note b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+/* แผนกที่แจ้งมากที่สุด */
+.nxpr-depts { display: grid; gap: 12px; min-width: 0; }
+.nxpr-depts > div { min-width: 0; }
+.nxpr-depts p { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; }
+.nxpr-depts p span { min-width: 0; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxpr-depts p b { flex: none; font-weight: 500; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* %ตอบรับทัน SLA รายเดือน — แท่งตั้ง 6 เดือน ตัวเลขกำกับทุกแท่ง */
+.nxpr-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; height: 190px; }
+.nxpr-months > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; height: 100%; }
+.nxpr-months b { font-weight: 400; font-size: 13px; line-height: 18px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpr-months i { display: block; width: 100%; max-width: 56px; flex: 0 0 calc((100% - 60px) * var(--v, 0)); min-height: 2px; border-radius: 8px 8px 3px 3px; background: linear-gradient(0deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxpr-months i.nil { background: rgb(var(--nx-w) / 0.14); }
+.nxpr-months span { max-width: 100%; font-size: 12.5px; line-height: 18px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* รายการคำร้อง */
+.nxpr-list { scroll-margin-top: 16px; }
+.nasx .nxpr-no, .nxpr-no { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; white-space: nowrap; }
+.nxpr-no:hover, .nxpr-no:focus-visible { text-decoration-color: var(--nx-text); }
+.nxpr-ttl { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nasx .nxpr .nxr-btn.nxpr-off { opacity: .45; cursor: not-allowed; }
+.nasx .nxpr .nxr-btn.nxpr-off:hover { background: none; }
+
+@container nxr (max-width: 900px) {
+  .nasx .nxpr-no, .nxpr-no { margin-block: 0; }
+  .nxpr-ttl { display: inline; }
+}
+@container nxr (max-width: 560px) {
+  .nxpr-months { gap: 6px; height: 170px; }
+  .nxpr-p1 .nxr-btn { flex: 1 1 100%; }
+}
+@media print {
+  .nxpr-ttl { display: block; overflow: visible; }
+}

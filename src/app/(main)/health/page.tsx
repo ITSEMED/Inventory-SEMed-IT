@@ -2,6 +2,13 @@ import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { DataPage } from "@/components/settings/nx-data-parts";
+import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
+import "@/components/repairs/nx-repair-report.css";
+import "@/components/reports/nx-reports.css";
+import "@/components/health/nx-health.css";
 import { requireCap, getOperator } from "@/lib/actions/_session";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
@@ -9,7 +16,6 @@ import { HealthSummary } from "@/components/health/health-summary";
 import { RuleGroup, type RuleGroupData } from "@/components/health/rule-group";
 import { prisma } from "@/lib/prisma";
 import { buildHealthSpec } from "@/lib/export/report-specs";
-import { PdfExportButton } from "@/components/reports/pdf-export-button";
 
 const SEV_ORDER = { critical: 0, warning: 1, info: 2 } as const;
 
@@ -78,35 +84,40 @@ export default async function HealthPage() {
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 
+  const SEV_TITLE = { critical: "รุนแรง", warning: "เตือน", info: "ควรเก็บให้ครบ" } as const;
+  const issueTotal = report.counts.critical + report.counts.warning + report.counts.info;
+
   return (
-    <PageShell title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-7 p-4 md:p-6">
-        {/* flex-wrap: บั๊กเดิม (ไม่เกี่ยวกับที่เจอที่ /kpi แต่รากเดียวกัน) — จอแคบ HealthSummary
-            (flex-1 min-w-0) กับปุ่ม PDF แย่งพื้นที่กันจนการ์ดสรุปคะแนนบีบซ้อนทับกัน เพราะแถวนี้ไม่มี
-            ทางตกบรรทัดใหม่เลย ให้ปุ่ม PDF ตกไปอยู่บรรทัดล่างแทนตอนจอแคบ */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1"><HealthSummary score={report.score} band={band} counts={report.counts} /></div>
-          <PdfExportButton spec={pdfSpec} name={`health-report`} />
+    <PageShell title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <DataPage
+            className="nxrt nxhl" back={null}
+            title="สุขภาพข้อมูล"
+            sub={`ตรวจด้วยกฎ ${groups.length} ข้อ · พบ ${issueTotal.toLocaleString()} รายการที่ควรแก้ · กดหัวข้อเพื่อดูรายการ`}
+            actions={<NxPdfActions pdfSpec={pdfSpec} pdfName="health-report" />}
+          >
+            <HealthSummary score={report.score} band={band} counts={report.counts} />
+
+            {(["critical", "warning", "info"] as const).map((sev) => (
+              <section key={sev} id={`sev-${sev}`} className="nxdm-sec">
+                <h2>{SEV_TITLE[sev]}<span>{bySev[sev].length} กฎ</span></h2>
+                <div className="nx-card nx-still nxdm-card">
+                  {bySev[sev].length === 0
+                    ? <div className="nxdm-empty">ไม่มีกฎในระดับนี้</div>
+                    : bySev[sev].map((g) => <RuleGroup key={g.id} data={g} />)}
+                </div>
+              </section>
+            ))}
+
+            <section className="nxdm-sec">
+              <h2>นอกคะแนน (ชำรุด สูญหาย โอนออก)</h2>
+              <div className="nx-card nx-still nxdm-card"><RuleGroup data={retired} /></div>
+            </section>
+          </DataPage>
         </div>
-
-        {(["critical", "warning", "info"] as const).map((sev) => (
-          <section key={sev} id={`sev-${sev}`} className="scroll-mt-20 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {sev === "critical" ? "รุนแรง" : sev === "warning" ? "เตือน" : "ควรเก็บให้ครบ"}
-            </h2>
-            <div className="space-y-3">
-              {bySev[sev].map((g) => (
-                <RuleGroup key={g.id} data={g} />
-              ))}
-            </div>
-          </section>
-        ))}
-
-        <section className="space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">นอกคะแนน (retired/lost)</h2>
-          <RuleGroup data={retired} />
-        </section>
+      </div>
     </PageShell>
   );
 }

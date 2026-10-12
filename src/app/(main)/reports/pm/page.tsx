@@ -1,45 +1,23 @@
 import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
-import { BarReport, PieReport } from "@/components/reports/lazy-charts";
-import { formatDate, formatDateTime, cn } from "@/lib/utils";
-import { ClipboardCheck, CheckCircle2, XCircle, ClipboardX } from "lucide-react";
+import type { CSSProperties } from "react";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
-import { ReportToolbar } from "@/components/reports/report-toolbar";
+import { ReportPage } from "@/components/reports/nx-report-page";
+import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
+import { OpsPrintButton } from "@/components/reports/nx-ops-table";
 import { PmInspectionsTable, type InspectionRow } from "@/components/reports/pm-inspections-table";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import "@/components/reports/nx-report-ops.css";
 
-function Stat({
-  icon: Icon, label, value, sub, tone = "primary",
-}: {
-  icon: typeof ClipboardCheck; label: string; value: string; sub?: string; tone?: "primary" | "destructive";
-}) {
-  return (
-    <Card className="surface-interactive p-5">
-      <div className="flex items-center gap-3">
-        <div className={cn(
-          "flex h-10 w-10 items-center justify-center rounded-xl border",
-          tone === "destructive" ? "border-destructive/25 bg-destructive/10" : "border-primary/25 bg-primary/10"
-        )}>
-          <Icon className={cn("h-5 w-5", tone === "destructive" ? "text-destructive" : "text-primary")} />
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="font-manrope text-xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-    </Card>
-  );
-}
+const TITLE = "ผลตรวจ PM ประจำปี";
+const SUBTITLE = "สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ";
 
 export default async function PmReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
-  const toolbar = <ReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} />;
+  const rangeText = `${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`;
 
   const [operator, inspections, activeAssetCount] = await Promise.all([
     getOperator(),
@@ -61,22 +39,15 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
 
   if (inspections.length === 0) {
     return (
-      <div className="flex flex-col">
-        <TopBar title="ผลตรวจ PM ประจำปี" subtitle="สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ" />
-        <div className="flex-1 space-y-6 p-6">
-          <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-          {toolbar}
-          <Card className="flex flex-col items-center justify-center gap-3 p-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-              <ClipboardCheck className="h-6 w-6 text-primary" />
-            </div>
-            <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีผลตรวจ PM ในช่วงที่เลือก</p>
-            <p className="max-w-md text-xs text-muted-foreground">
-              ผลตรวจจะถูกบันทึกอัตโนมัติทุกครั้งที่ปิดงาน PM ในหน้า &ldquo;งาน PM&rdquo;
-            </p>
-          </Card>
-        </div>
-      </div>
+      <ReportPage title={TITLE} subtitle={SUBTITLE} sub={`${rangeText} · ยังไม่มีผลตรวจ`} className="nxop" actions={<OpsPrintButton />}>
+        <NxReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} />
+        <section className="nx-card nx-still nxrt-pad">
+          <div className="nxdm-empty">
+            <b>ยังไม่มีผลตรวจ PM ในช่วงที่เลือก</b>
+            ผลตรวจจะถูกบันทึกอัตโนมัติทุกครั้งที่ปิดงาน PM ในหน้า &ldquo;งาน PM&rdquo;
+          </div>
+        </section>
+      </ReportPage>
     );
   }
 
@@ -162,44 +133,89 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     },
   };
 
+  const resultTotal = passCount + failCount;
+  const passShare = resultTotal > 0 ? (passCount / resultTotal) * 100 : 0;
+  const failShare = resultTotal > 0 ? 100 - passShare : 0;
+  const deptMax = deptBarData[0]?.value ?? 0;
+
   return (
-    <div className="flex flex-col">
-      <div className="no-print"><TopBar title="ผลตรวจ PM ประจำปี" subtitle="สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ" /></div>
-      <div className="flex-1 space-y-6 p-6">
-        <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="no-print w-fit" />
-        <ReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="pm-inspections" pdfSpec={pdfSpec} pdfName="pm-inspections" />
-        <div className="screen-only space-y-6">
+    <ReportPage
+      title={TITLE} subtitle={SUBTITLE} className="nxop nxop-doc"
+      sub={`${rangeText} · ตรวจ ${rows.length.toLocaleString("th-TH")} ครั้ง`}
+    >
+      <NxReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="pm-inspections" pdfSpec={pdfSpec} pdfName="pm-inspections" />
+      <div className="screen-only" style={{ display: "grid", gap: 22, minWidth: 0 }}>
           {/* ── Summary ── */}
-          <section className="space-y-4">
-            <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">สรุปภาพรวม</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat icon={ClipboardCheck} label="ตรวจแล้ว (อุปกรณ์)" value={inspectedAssetCount.toLocaleString("th-TH")} sub={`${rows.length} ครั้ง`} />
-              <Stat icon={CheckCircle2} label="ผ่าน" value={passCount.toLocaleString("th-TH")} />
-              <Stat icon={XCircle} label="ไม่ผ่าน" value={failCount.toLocaleString("th-TH")} tone="destructive" />
-              <Stat icon={ClipboardX} label="ยังไม่ตรวจ" value={notInspectedCount.toLocaleString("th-TH")} sub={`จาก ${activeAssetCount} เครื่องที่ใช้งานอยู่`} />
+          <div className="nxdm-sec">
+            <h2>สรุปภาพรวม</h2>
+            <div className="nxdm-tiles" style={{ "--n": 4 } as CSSProperties}>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ตรวจแล้ว (อุปกรณ์)</h3>
+                <strong>{inspectedAssetCount.toLocaleString("th-TH")}</strong>
+                <small>{rows.length} ครั้ง</small>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ผ่าน</h3>
+                <strong>{passCount.toLocaleString("th-TH")}</strong>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ไม่ผ่าน</h3>
+                <strong className={failCount > 0 ? "nxrt-crit" : undefined}>{failCount.toLocaleString("th-TH")}</strong>
+              </section>
+              <section className="nx-card nx-still nxdm-tile">
+                <h3>ยังไม่ตรวจ</h3>
+                <strong>{notInspectedCount.toLocaleString("th-TH")}</strong>
+                <small>จาก {activeAssetCount} เครื่องที่ใช้งานอยู่</small>
+              </section>
             </div>
-          </section>
+          </div>
 
           {/* ── Charts ── */}
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card className="p-5">
-              <p className="mb-1 font-manrope text-sm font-semibold text-foreground">สัดส่วนผลตรวจ</p>
-              <p className="mb-4 text-xs text-muted-foreground">ผ่าน / ไม่ผ่าน ในช่วงที่เลือก</p>
-              {resultDonut.length > 0 ? <PieReport data={resultDonut} height={240} /> : <p className="py-10 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>}
-            </Card>
-            <Card className="p-5">
-              <p className="mb-1 font-manrope text-sm font-semibold text-foreground">จำนวนตรวจแยกตามแผนก</p>
-              <p className="mb-4 text-xs text-muted-foreground">Top 10 แผนกที่ตรวจมากที่สุด</p>
-              {deptBarData.length > 0 ? <BarReport data={deptBarData} height={240} /> : <p className="py-10 text-center text-xs text-muted-foreground">ไม่มีข้อมูล</p>}
-            </Card>
-          </section>
+          <div className="nxdm-two">
+            <section className="nx-card nx-still nxrt-pad">
+              <div className="nxop-h"><b>สัดส่วนผลตรวจ</b><small>ผ่าน / ไม่ผ่าน ในช่วงที่เลือก</small></div>
+              {resultDonut.length > 0 ? (
+                <div className="nxop-ringrow">
+                  <div className="nxop-ring">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                      <circle cx="60" cy="60" r="52" style={{ stroke: "rgb(var(--nx-w) / 0.08)" }} />
+                      {passCount > 0 && <circle cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${passShare} ${100 - passShare}`} style={{ stroke: "var(--nx-ok)" }} />}
+                      {failCount > 0 && <circle cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${failShare} ${100 - failShare}`} strokeDashoffset={-passShare} style={{ stroke: "var(--nx-crit)" }} />}
+                    </svg>
+                    <div><b>{resultTotal.toLocaleString("th-TH")}</b><span>ครั้ง</span></div>
+                  </div>
+                  <div className="nxop-legend">
+                    {resultDonut.map((d) => (
+                      <div key={d.name} style={{ "--c": d.name === "ผ่าน" ? "var(--nx-ok)" : "var(--nx-crit)" } as CSSProperties}>
+                        <i /><span>{d.name}</span><b>{d.value.toLocaleString("th-TH")}</b><em>{Math.round((d.value / resultTotal) * 100)}%</em>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : <div className="nxdm-empty">ไม่มีข้อมูล</div>}
+            </section>
+            <section className="nx-card nx-still nxrt-pad">
+              <div className="nxop-h"><b>จำนวนตรวจแยกตามแผนก</b><small>Top 10 แผนกที่ตรวจมากที่สุด</small></div>
+              {deptBarData.length > 0 ? (
+                <div className="nxop-bars">
+                  {deptBarData.map((d) => (
+                    <div key={d.name} className="nxop-bar">
+                      <span>{d.name}</span>
+                      <div className="t"><i style={{ "--p": `${deptMax > 0 ? (d.value / deptMax) * 100 : 0}%` } as CSSProperties} /></div>
+                      <b>{d.value.toLocaleString("th-TH")}</b>
+                    </div>
+                  ))}
+                </div>
+              ) : <div className="nxdm-empty">ไม่มีข้อมูล</div>}
+            </section>
+          </div>
 
           {/* ── รายละเอียดเชิงลึก ── */}
-          <section className="space-y-4">
-            <h2 className="font-manrope text-sm font-semibold uppercase tracking-wider text-muted-foreground">รายการผลตรวจรายเครื่อง</h2>
+          <div className="nxdm-sec">
+            <h2>รายการผลตรวจรายเครื่อง</h2>
             <PmInspectionsTable rows={rows} passCount={passCount} failCount={failCount} />
-          </section>
-        </div>
+          </div>
+      </div>
 
         {/* ── เวอร์ชันพิมพ์ PDF ── */}
         <div className="print-only print-root">
@@ -251,7 +267,6 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+    </ReportPage>
   );
 }

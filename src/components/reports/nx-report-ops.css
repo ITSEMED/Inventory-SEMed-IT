@@ -1,0 +1,71 @@
+/* รายงานกลุ่มงานปฏิบัติการ: /reports/mttr · /reports/pm · /reports/vendors — ธีม nx · ตัวย่อ nxop-
+ * ใช้คู่กับ nx-reports.css (nxrt- : ตาราง ตัวแบ่งหน้า แถบเครื่องมือ) และ nx-settings-data.css (nxdm- : การ์ดตัวเลข ชิ้นกรอง ช่องกรอก)
+ * ตารางของสามหน้านี้คือ <NxOpsTable> (nx-ops-table.tsx) */
+
+/* ── ตาราง: ชิ้นกรองสถานะ · ปุ่มของตาราง · แผงคอลัมน์/ตัวกรอง ── */
+.nxop-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 22px 0; }
+.nxop-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
+/* เรียงจากหัวคอลัมน์บนจอกว้าง · จอแคบหัวตารางหายจึงมีตัวเลือกเรียงแทน */
+.nasx select.nxop-sort, select.nxop-sort { display: none; width: auto; max-width: 100%; }
+.nxop-panel { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: end; padding: 14px 22px; border-top: 1px solid var(--nx-line); }
+.nxop-panel > b { flex: 1 0 100%; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxop-ck { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--nx-soft); cursor: pointer; }
+.nxop-ck input { width: 20px; height: 20px; accent-color: var(--nx-info); cursor: pointer; }
+.nxop-fld { display: grid; gap: 6px; flex: 1 1 200px; max-width: 280px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxop-empty { padding-inline: 22px; }
+.nxop-tblc .nxrt-tbl td a.nxrt-mono { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxop-tblc .nxrt-tbl td b { font-weight: 500; }
+
+/* ── ข้อความประกอบใต้การ์ดตัวเลข ── */
+.nxop-notes { display: grid; gap: 6px; }
+
+/* ── กราฟของ /reports/pm: วงแหวนผ่าน/ไม่ผ่าน + แถบจำนวนตรวจรายแผนก (วาดด้วย SVG/CSS ฝั่ง server ไม่ใช้ recharts) ── */
+.nxop-h { display: grid; gap: 2px; }
+.nxop-h b { font-size: 15px; font-weight: 500; }
+.nxop-h small { font-size: 13px; color: var(--nx-muted); }
+.nxop-ringrow { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 28px; align-items: center; }
+.nxop-ring { position: relative; }
+.nxop-ring svg { display: block; width: 100%; height: auto; rotate: -90deg; }
+.nxop-ring circle { fill: none; stroke-width: 14; }
+.nxop-ring > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.nxop-ring b { font-weight: 200; font-size: 38px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nxop-ring span { margin-top: 6px; font-size: 13px; color: var(--nx-muted); }
+.nxop-legend { display: grid; font-size: 14px; }
+.nxop-legend div { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--nx-line); }
+.nxop-legend div:first-child { border-top: 0; }
+.nxop-legend i { flex: none; width: 10px; height: 8px; border-radius: 4px; background: var(--c); }
+.nxop-legend span { flex: 1; color: var(--nx-soft); }
+.nxop-legend b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxop-legend em { width: 48px; font-style: normal; font-size: 13px; color: var(--nx-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.nxop-bars { display: grid; gap: 12px; }
+.nxop-bar { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(28px, max-content); gap: 14px; align-items: center; font-size: 14px; }
+.nxop-bar > span { color: var(--nx-soft); overflow-wrap: anywhere; line-height: 1.35; }
+.nxop-bar .t { height: 14px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxop-bar .t i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxop-bar b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+
+@container nxr (max-width: 900px) {
+  .nasx select.nxop-sort, select.nxop-sort { display: block; }
+  .nxop-chips { padding: 12px 18px 0; }
+  .nxop-panel { padding: 12px 18px; }
+  .nxop-empty { padding-inline: 18px; }
+  .nxop-tblc .nxrt-tbl td a.nxrt-mono { margin-block: 0; }
+}
+@container nxr (max-width: 560px) {
+  .nxop-ringrow { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; }
+  .nxop-ring { width: 160px; }
+  .nxop-legend { width: 100%; }
+  .nxop-bar { grid-template-columns: minmax(0, 96px) minmax(0, 1fr) minmax(24px, max-content); gap: 10px; }
+  .nxop-fld { max-width: none; flex-basis: 100%; }
+  .nxop-acts { width: 100%; }
+  .nxop-acts .nxr-btn { flex: 1 1 auto; }
+}
+
+/* หน้าที่มีเอกสารสำหรับพิมพ์ของตัวเอง (.print-only.print-root) ใส่คลาส nxop-doc ที่รากของหน้า:
+   ตอนพิมพ์ซ่อนหัวของแอปและหัวของหน้า เหลือแต่หัวรายงานในเอกสาร (เหมือนหน้าเดิมที่ห่อ TopBar ด้วย .no-print) */
+@media print {
+  .nxs-top:has(+ * .nxop-doc) { display: none !important; }
+  .nxop-doc .nxrp-title { display: none !important; }
+  .nasx:has(.nxop-doc) { padding: 0; }
+}
+@media print { .nxop-chips, .nxop-panel { display: none !important; } }

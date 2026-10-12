@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { ReportPage } from "@/components/reports/nx-report-page";
 import { resolveRange } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
 import { VendorSpendReport, type OverviewRow, type ItemRow } from "./vendor-spend-report";
@@ -100,11 +99,12 @@ export default async function VendorSpendReportPage({
   const overviewRows = [...overviewMap.values()].sort((a, b) => b.total - a.total);
 
   return (
-    <PageShell
+    <ReportPage
+      className="nxfn"
       title="ค่าใช้จ่ายตามร้านค้า"
       subtitle={selectedVendor ? `รายการที่ซื้อจาก ${selectedVendor.name}` : "รวมยอดซื้อครุภัณฑ์ + คลังสิ้นเปลือง แยกตามร้านค้า"}
+      sub={`${selectedVendor ? `รายการที่ซื้อจาก ${selectedVendor.name}` : "รวมยอดซื้อครุภัณฑ์ + คลังสิ้นเปลือง แยกตามร้านค้า"} · ${range.label}`}
     >
-      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
       <VendorSpendReport
         vendors={vendors}
         selectedVendorId={vendorId}
@@ -117,6 +117,6 @@ export default async function VendorSpendReportPage({
         rangeLabel={range.label}
         preparedBy={operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined}
       />
-    </PageShell>
+    </ReportPage>
   );
 }

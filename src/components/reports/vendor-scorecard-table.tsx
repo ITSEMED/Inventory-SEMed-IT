@@ -1,6 +1,6 @@
 "use client";
 
-import { DataTable, type Column } from "@/components/ui/data-table";
+import { NxOpsTable, type OpsCol } from "@/components/reports/nx-ops-table";
 import { formatCurrency } from "@/lib/utils";
 import type { VendorScorecardRow } from "@/lib/utils/vendor-scorecard";
 
@@ -10,45 +10,43 @@ export type VendorScorecardDisplayRow = VendorScorecardRow;
 const HIGH_RECURRENCE_THRESHOLD = 25;
 
 export function VendorScorecardTable({ rows }: { rows: VendorScorecardDisplayRow[] }) {
-  const columns: Column<VendorScorecardDisplayRow>[] = [
+  const columns: OpsCol<VendorScorecardDisplayRow>[] = [
     {
-      key: "vendorLabel", label: "ร้าน/ศูนย์ซ่อม", fixed: true, sortable: true,
+      key: "vendorLabel", label: "ร้าน/ศูนย์ซ่อม", fixed: true,
       sortValue: (r) => r.vendorLabel, filterText: (r) => r.vendorLabel,
-      render: (r) => <span className="text-sm font-medium text-foreground">{r.vendorLabel}</span>,
+      render: (r) => <b>{r.vendorLabel}</b>,
     },
     {
-      key: "ticketCount", label: "จำนวนใบซ่อม", sortable: true, sortValue: (r) => r.ticketCount,
-      render: (r) => <span className="text-xs tabular-nums text-foreground">{r.ticketCount.toLocaleString("th-TH")}</span>,
-      thClassName: "text-right", className: "text-right",
+      key: "ticketCount", label: "จำนวนใบซ่อม", cls: "r", sortValue: (r) => r.ticketCount,
+      render: (r) => r.ticketCount.toLocaleString("th-TH"),
     },
     {
-      key: "totalCost", label: "ค่าซ่อมรวม", sortable: true, sortValue: (r) => r.totalCost,
-      render: (r) => <span className="text-xs tabular-nums text-foreground">{formatCurrency(r.totalCost)}</span>,
-      thClassName: "text-right", className: "text-right",
+      key: "totalCost", label: "ค่าซ่อมรวม", cls: "r", sortValue: (r) => r.totalCost,
+      render: (r) => formatCurrency(r.totalCost),
     },
     {
-      key: "avgTurnaroundDays", label: "เวลาซ่อมเฉลี่ย", sortable: true, sortValue: (r) => r.avgTurnaroundDays ?? -1,
-      render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.avgTurnaroundDays != null ? `${r.avgTurnaroundDays.toFixed(1)} วัน` : "-"}</span>,
-      thClassName: "text-right", className: "text-right",
+      key: "avgTurnaroundDays", label: "เวลาซ่อมเฉลี่ย", cls: "r", sortValue: (r) => r.avgTurnaroundDays ?? -1,
+      isNil: (r) => r.avgTurnaroundDays == null,
+      render: (r) => <span className="nxrt-muted">{r.avgTurnaroundDays != null ? `${r.avgTurnaroundDays.toFixed(1)} วัน` : "-"}</span>,
     },
     {
-      key: "recurrenceRatePercent", label: "% ซ่อมซ้ำใน 30 วัน", sortable: true, sortValue: (r) => r.recurrenceRatePercent ?? -1,
+      key: "recurrenceRatePercent", label: "% ซ่อมซ้ำใน 30 วัน", cls: "r", sortValue: (r) => r.recurrenceRatePercent ?? -1,
+      isNil: (r) => r.recurrenceRatePercent == null,
       render: (r) => {
-        if (r.recurrenceRatePercent == null) return <span className="text-xs text-muted-foreground">-</span>;
+        if (r.recurrenceRatePercent == null) return <span className="nxrt-muted">-</span>;
         const high = r.recurrenceRatePercent >= HIGH_RECURRENCE_THRESHOLD;
         return (
-          <span className={`text-xs font-medium tabular-nums ${high ? "text-destructive" : "text-muted-foreground"}`}>
+          <span className={high ? "nxrt-crit" : "nxrt-muted"} title={high ? `ซ่อมซ้ำสูง (ตั้งแต่ ${HIGH_RECURRENCE_THRESHOLD}% ขึ้นไป)` : undefined}>
             {r.recurrenceRatePercent.toFixed(0)}%{high && " ⚠"}
           </span>
         );
       },
-      thClassName: "text-right", className: "text-right",
     },
   ];
 
   return (
-    <DataTable
-      data={rows}
+    <NxOpsTable
+      rows={rows}
       columns={columns}
       getRowKey={(r) => r.vendorKey}
       tableId="vendor-scorecard"

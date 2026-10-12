@@ -1,0 +1,48 @@
+/* /reports/maintenance — Predictive Maintenance · ธีม nx · ตัวย่อ nxmn-
+ * วางบน <ReportPage className="nxmn"> — ใช้คู่กับ nx-reports.css (nxrt- : ตาราง แถบเครื่องมือ ตัวแบ่งหน้า) และ nx-settings-data.css (nxdm- : การ์ดตัวเลข ชิ้นสรุป ป้ายสถานะ) */
+.nxmn-anchor { scroll-margin-top: 16px; }
+.nasx .nxmn button.nxdm-tile:hover { border-color: var(--nx-line-hi); }
+.nasx .nxmn button.nxdm-tile:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* พยากรณ์ค่าซ่อม 3 ปี — แถบแนวนอน (ไม่ใช้ recharts: มีแค่ 3 ค่า และต้องอ่านได้บนจอ 360px) เส้นประ = ค่าเฉลี่ยย้อนหลัง */
+.nxmn-fc { display: grid; gap: 16px; padding: 22px; min-width: 0; }
+.nxmn-fc h3 { margin: 0; font-size: 15.5px; font-weight: 500; color: var(--nx-text); }
+.nxmn-fc h3 small { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 400; color: var(--nx-muted); }
+.nxmn-bars { display: grid; gap: 16px; margin: 0; padding: 6px 0; list-style: none; }
+.nxmn-bars li { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(112px, max-content); gap: 14px; align-items: center; font-size: 14px; }
+.nxmn-bars li > span { color: var(--nx-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxmn-bars li > b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxmn-track { position: relative; height: 16px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); }
+.nxmn-track i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxmn-track em { position: absolute; left: var(--avg); top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--nx-warn); }
+.nxmn-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--nx-muted); }
+.nxmn-key i { flex: none; width: 0; height: 14px; border-left: 2px dashed var(--nx-warn); }
+
+/* ตารางความเสี่ยง */
+.nxmn-tools .nxdm-sum { min-width: 0; }
+.nasx .nxmn-lnk, .nxmn-lnk { display: inline-flex; align-items: center; min-height: 44px; margin-top: -10px; color: var(--nx-text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.nxmn-lnk:hover, .nxmn-lnk:focus-visible { text-decoration-color: var(--nx-text); }
+.nxmn-lnk:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 6px; }
+.nxmn-score { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.nxmn-score > b { min-width: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxmn-meter { flex: none; width: 80px; height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxmn-meter i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: var(--c, var(--nx-fill-b)); }
+.nxmn .lv-low { --c: var(--nx-ok); } .nxmn .lv-medium, .nxmn .lv-high { --c: var(--nx-warn); } .nxmn .lv-critical { --c: var(--nx-crit); }
+.nxmn-rec { min-width: 180px; }
+
+@container nxr (max-width: 900px) {
+  .nxmn-score { display: inline-flex; vertical-align: middle; }
+  .nxmn-rec { min-width: 0; }
+  .nxmn-lnk { margin-top: -8px; }
+}
+@container nxr (max-width: 560px) {
+  .nxmn-fc { padding: 16px; }
+  .nxmn-bars li { grid-template-columns: minmax(0, 1fr) max-content; gap: 6px 12px; }
+  .nxmn-bars li > .nxmn-track { grid-column: 1 / -1; grid-row: 2; }
+  .nxmn-tools .nxdm-sum, .nxmn-tools .nxr-search { flex: 1 1 100%; max-width: none; }
+}
+/* พิมพ์: ใช้บล็อก .print-only ของหน้า (มีหัวรายงานของตัวเอง) — ซ่อนหัวเรื่องของจอ */
+@media print {
+  .nxmn .nxrp-title { display: none !important; }
+}
+.nxmn-screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }

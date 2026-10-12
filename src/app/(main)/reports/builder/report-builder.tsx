@@ -4,20 +4,21 @@ import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { DataTable, type Column } from "@/components/ui/data-table";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { ReportFilterBar } from "./report-filter-bar";
+import { ReportTable } from "./report-table";
 import { ReportFilterDrawer } from "./report-filter-drawer";
 import { ReportSummary } from "./report-summary";
 import { ReportUrlSync } from "./report-url-sync";
 import { buildExportTable, buildBuilderReportSpec } from "./report-export";
 import {
-  COLUMN_DEFS, NUMERIC_FIELDS, STATUS_OPTIONS, cellValue, numOf, testFilter,
+  COLUMN_DEFS, STATUS_OPTIONS, cellValue, testFilter,
   type ColumnKey, type FilterRow, type Operator, type Preset, type ReportRow,
 } from "./report-columns";
 import { DEFAULT_BUILDER_STATE, type BuilderUrlState } from "./report-url-state";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
+import "@/components/reports/nx-report-builder.css";
 
 interface Props { rows: ReportRow[]; categories: string[]; departments: string[]; sites: string[]; }
 
@@ -120,17 +121,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     setDrillLabel(null);
   }
 
-  // ── ตาราง (มุมมองรายการ) ──
-  const dtColumns: Column<ReportRow>[] = useMemo(() => selected.map((key) => ({
-    key,
-    label: COLUMN_DEFS[key],
-    sortable: true,
-    sortValue: (r: ReportRow) => (NUMERIC_FIELDS.has(key) ? numOf(r, key) ?? -Infinity : cellValue(r, key)),
-    filterText: (r: ReportRow) => cellValue(r, key),
-    render: (r: ReportRow) => cellValue(r, key) || <span className="text-muted-foreground">-</span>,
-    className: key === "purchasePrice" ? "text-right tabular-nums" : key === "assetId" ? "font-mono text-primary" : undefined,
-  })), [selected]);
-
+  // ── ตาราง (มุมมองรายการ) — ดู report-table.tsx ──
   const onFilteredChange = useCallback((rs: ReportRow[]) => setTableFilteredRows(rs), []);
 
   // ── ส่งออก (CSV/Excel/PDF/พิมพ์) — ใช้ชุดข้อมูลที่กรองแล้วครบทุกแถว ไม่ใช่แค่หน้าที่เห็น ──
@@ -185,7 +176,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     : undefined;
 
   return (
-    <div className="flex-1 space-y-5 p-6">
+    <>
       {/* useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้ — ดู DataTable */}
       <Suspense fallback={null}>
         <ReportUrlSync state={urlSnapshot} onRestore={restoreFromUrl} />
@@ -215,21 +206,18 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
           onDrill={drillInto} filterSummary={activeFilterSummary}
         />
       ) : activeColumns.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card py-16 text-center text-xs text-muted-foreground">
-          เลือกอย่างน้อยหนึ่งคอลัมน์เพื่อแสดงรายงาน — เปิด &quot;ตัวกรองขั้นสูง&quot; เพื่อเลือกคอลัมน์
-        </div>
+        <section className="nx-card nx-still">
+          <div className="nxdm-empty">
+            <b>เลือกอย่างน้อยหนึ่งคอลัมน์เพื่อแสดงรายงาน</b>
+            เปิด &quot;ตัวกรองขั้นสูง&quot; เพื่อเลือกคอลัมน์
+          </div>
+        </section>
       ) : (
-        <DataTable
+        <ReportTable
           data={advancedFiltered}
-          columns={dtColumns}
-          getRowKey={(r) => r.assetId}
+          columns={selected}
           searchText={SEARCHABLE}
-          searchPlaceholder="ค้นหารหัส/ชื่อ/ยี่ห้อ/ผู้ใช้งาน/แผนก..."
-          onRowClick={(r) => router.push(`/assets/item/${r.assetId}`)}
-          emptyText="ไม่พบรายการที่ตรงกับเงื่อนไข"
-          perPage={50}
-          tableId="report-builder"
-          urlState
+          onRowOpen={(r) => router.push(`/assets/item/${r.assetId}`)}
           onFilteredChange={onFilteredChange}
         />
       )}
@@ -242,7 +230,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
         onMatchModeChange={changeMatchMode} optionsForField={optionsForField}
         page={page} onPageChange={mutate(setPage)}
       />
-    </div>
+    </>
   );
 }
 
