@@ -1,0 +1,96 @@
+<title>แคมปัสตามสถานที่จริง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เวทีเดียวเต็มความกว้าง: ฉากจริงของ /network/floorplan ที่ระดับแคมปัส + แถบปุ่มด้านบน + รายการสิ่งที่วาดตามสถานที่จริงด้านล่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-muted: #566070; --page-line: #cdd4de; --page-card: #ffffff; --page-on: #0f1419; --page-on-fg: #ffffff; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: ui-monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #0b0e12; --page-on: #f4f5f7; --page-on-fg: #0b0e12; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #0b0e12; --page-on: #f4f5f7; --page-on-fg: #0b0e12; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+.mkp { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mkp h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.mkp-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mkp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mkp button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.mkp button:focus-visible { outline: 2px solid var(--page-fg); outline-offset: 2px; }
+.mkp button[aria-pressed="true"] { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mkp button.sq { min-width: 44px; padding: 0; }
+.mkp-view { position: relative; height: clamp(460px, 76vh, 860px); overflow: hidden; border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); cursor: grab; touch-action: pan-y; }
+.mkp-view.pan { cursor: move; }
+.mkp-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mkp-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mkp-ov > * { position: absolute; left: 0; top: 0; font: inherit; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-card) 82%, transparent); padding: 2px 10px; border-radius: 999px; white-space: nowrap; will-change: transform; border: 1px solid var(--page-line); }
+.mkp-ov > button { pointer-events: auto; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; }
+.mkp-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--page-muted); pointer-events: none; }
+.mkp-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 24px; line-height: 1.6; color: var(--page-muted); }
+.mkp-list b { display: block; color: var(--page-fg); font-weight: 500; }
+@media (max-width: 620px) { .mkp-hint { display: none; } .mkp-view { height: 440px; } }
+</style>
+
+<div class="mkp">
+  <div class="mkp-bar">
+    <h1>แคมปัสตามสถานที่จริง</h1>
+    <div class="mkp-row">
+      <button id="back" hidden>กลับแคมปัส</button>
+      <button id="spin" aria-pressed="false">หมุนอัตโนมัติ</button><button id="pan" aria-pressed="false">เลื่อนผัง</button>
+      <button class="sq" id="z-out" aria-label="ซูมออก">−</button><button class="sq" id="z-in" aria-label="ซูมเข้า">+</button><button id="reset">รีเซ็ตมุมมอง</button>
+    </div>
+  </div>
+  <div class="mkp-view" id="view">
+    <canvas id="gl" role="img" aria-label="แคมปัสโรงพยาบาล: อาคาร 111 115 และ 123 วางตามพิกัดจริง พร้อมถนน ลานจอดรถ และบ้านข้างเคียง"></canvas>
+    <div class="mkp-ov" id="ov"></div>
+    <p class="mkp-hint">ลากเพื่อหมุน · Shift+ลากหรือคลิกขวาลากเพื่อเลื่อน · เลื่อนล้อเพื่อซูม · กดอาคารเพื่อเข้าไปดู</p>
+  </div>
+  <ul class="mkp-list">
+    <li><b>ตำแหน่งอาคารตามพิกัดที่ให้มา</b>111 อยู่ตะวันออกเฉียงเหนือของ 115 ราว 43 เมตร · 123 อยู่ใต้ลงไปราว 50 เมตร ทิศเหนืออยู่ด้านบนของผัง</li>
+    <li><b>อาคาร 111 หมุนเป็นแนวเหนือ-ใต้</b>ตามตัวอาคารจริง ผนังขาว หลังคาเทา ผนังอิฐพร้อมป้ายสีทองด้านที่หันเข้าซอย ส่วนต่อเติมหลังคาแดงด้านใต้</li>
+    <li><b>อาคาร 115</b>5 ชั้น ผนังด้านซอยเป็นแผ่นสีน้ำตาลทองลายใบไม้ ชั้นล่างเปิดโล่งมีเสาขาว รั้วและไม้พุ่มริมถนน</li>
+    <li><b>อาคาร 123</b>บ้าน 2 ชั้น หลังคาปั้นหยากระเบื้องน้ำตาลแดง รั้วปูนขาว ประตูไม้ด้านซอย 40</li>
+    <li><b>ถนนและสิ่งรอบข้าง</b>ซอยคุ้มเกล้าเจริญสุข 2 · ซอยรังสิต-นครนายก 40 · ทางเชื่อม · ลานจอดรถ · ที่ว่าง · บ้านข้างเคียง · เสาไฟและสายไฟ</li>
+    <li><b>รถและคนเดิน</b>รถวิ่งในซอย 4 คัน พนักงาน 6 คนเดินส่งงานระหว่าง 3 อาคารตามไหล่ทางและทางเชื่อม เป็นภาพประกอบ</li>
+    <li><b>เข้าอาคารแล้วของรอบข้างจางลง</b>ผิวนอกและหลังคาหายไปเพื่อให้เห็นชั้นข้างใน ตัวผังชั้นเหมือนเดิม</li>
+    <li><b>ที่ยังเป็นการประมาณ</b>ขนาดอาคารใช้แผ่นชั้น 26 × 15 เท่ากันทุกหลัง · บ้านข้างเคียงและรถเป็นแบบทั่วไป ไม่ตรงทีละหลัง</li>
+  </ul>
+</div>
+
+<script>/*__CSS:docs/mockups/floorplan-campus.bundle.js__*/</script>
+<script>
+(function () {
+  var F = window.FloorMock, R = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var r111 = [[0.611,0.137,0.162,0.245],[0.462,0.252,0.144,0.098],[0.537,0.35,0.071,0.122],[0.611,0.382,0.162,0.11],[0.314,0.257,0.144,0.245],[0.463,0.36,0.066,0.13],[0.005,0.72,0.17,0.267],[0.172,0.722,0.137,0.267],[0.31,0.732,0.226,0.255],[0.539,0.737,0.095,0.252],[0.633,0.742,0.128,0.245],[0.759,0.744,0.097,0.245],[0.855,0.754,0.142,0.233],[0.008,0.004,0.196,0.255],[0.205,0.012,0.249,0.24],[0.458,0.01,0.148,0.233],[0.776,0.015,0.13,0.541],[0.908,0,0.091,0.184],[0.613,0.012,0.162,0.118],[0.942,0.189,0.058,0.233],[0.939,0.416,0.058,0.171]]
+    .map(function (r) { return { x: r[0], y: r[1], w: r[2], h: r[3], kind: "room" }; });
+  var generic = [{ x: 0.03, y: 0.05, w: 0.3, h: 0.32, kind: "room" }, { x: 0.36, y: 0.05, w: 0.24, h: 0.32, kind: "room" }, { x: 0.63, y: 0.05, w: 0.33, h: 0.32, kind: "room" }, { x: 0.03, y: 0.66, w: 0.4, h: 0.29, kind: "room" }, { x: 0.5, y: 0.66, w: 0.3, h: 0.29, kind: "room" }];
+  var defs = [{ code: "111", name: "อาคาร 111", floors: [r111, []] }, { code: "115", name: "อาคาร 115", floors: [generic, generic, generic, generic, generic] }, { code: "123", name: "อาคาร 123", floors: [[], []] }];
+  var pos = F.campusPositions(defs.map(function (d) { return d.code; }));
+  var buildings = defs.map(function (d, i) {
+    return { pos: pos[i], cut: d.code === "115", core: d.code === "115", rot: F.campusRotation(d.code), skin: F.campusSkin(d.code),
+      floors: d.floors.map(function (rooms) { var doors = F.roomDoors(rooms); return rooms.map(function (r, k) { return { x: r.x, y: r.y, w: r.w, h: r.h, kind: r.kind, accent: null, door: doors[k] }; }); }) };
+  });
+  var at = { b: null, f: null }, spin = false, pan = false;
+  var isDark = function () { var t = R.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  var h = F.mountFloorScene({ view: $("view"), canvas: $("gl"), overlay: $("ov") }, buildings, [], [], {
+    onBuilding: function (b) { at = { b: b, f: null }; apply(); }, onFloor: function (b, f) { at = { b: b, f: f }; apply(); }, onPlace: function () {}, onMove: function () {}, onDesk: function () {}
+  }, { reduceMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark() });
+  if (!h) { $("view").insertAdjacentHTML("beforeend", '<p class="mkp-hint" style="left:14px;top:10px;right:auto">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้</p>'); return; }
+  function apply() {
+    h.setView({ b: at.b, f: at.f, stacked: false, top: false, spin: spin, armed: false, canMove: false, pan: pan });
+    $("back").hidden = at.b === null; $("view").classList.toggle("pan", pan);
+    var ov = $("ov"); ov.innerHTML = "";
+    if (at.b !== null) return;
+    defs.forEach(function (d, i) {
+      var el = document.createElement("button"); el.textContent = d.name + " · " + d.floors.length + " ชั้น"; el.dataset.at = i + "|" + (d.floors.length - 1) + "|0|" + (d.code === "123" ? 5.4 : d.code === "111" ? 4.6 : 3.6) + "|0"; el.dataset.an = "-50%, -100%";
+      el.onclick = function () { at = { b: i, f: null }; apply(); }; ov.appendChild(el);
+    });
+    F.CAMPUS_LABELS.forEach(function (l) { var el = document.createElement("span"); el.textContent = l.text; el.dataset.at = "w|" + l.at.join("|"); ov.appendChild(el); });
+  }
+  apply();
+  $("back").onclick = function () { at = { b: null, f: null }; apply(); };
+  $("spin").onclick = function () { spin = !spin; this.setAttribute("aria-pressed", String(spin)); apply(); };
+  $("pan").onclick = function () { pan = !pan; this.setAttribute("aria-pressed", String(pan)); apply(); };
+  $("z-in").onclick = function () { h.zoomBy(1.3); }; $("z-out").onclick = function () { h.zoomBy(1 / 1.3); }; $("reset").onclick = function () { h.resetView(); };
+  var dark = function () { h.setDark(isDark()); };
+  new MutationObserver(dark).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dark);
+  window.__mk = { handle: h, go: function (b, f) { at = { b: b, f: f }; apply(); } };
+})();
+</script>

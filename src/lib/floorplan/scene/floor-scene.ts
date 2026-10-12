@@ -14,6 +14,9 @@
  *   เลื่อนมุมมอง (pan): ลากตอน view.pan · Shift+ลาก · ลากด้วยปุ่มขวาหรือปุ่มกลาง · handle.panBy — เลื่อนจุดที่กล้องมองไปตามพื้น ไม่เกิน PAN_MAX จากจุดตั้งต้นของมุมมองนั้น
  *   ตำแหน่งที่วางปัดลงตาราง PROP_SNAP · setSelected วาดแผ่นเรืองใต้ของที่เลือก (ไม่สร้างฉากใหม่)
  *
+ * สภาพแวดล้อมของแคมปัส (ถนน ลานจอด บ้านข้างเคียง เสาไฟ) และผิวนอกของอาคาร (building.skin) อยู่ใน campus-env.ts — สร้างเมื่อมีอาคารที่มี skin
+ *   ผิวนอกเห็นเฉพาะระดับแคมปัส สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ป้ายที่ใส่ data-at="w|<x>|<y>|<z>" ยึดกับพิกัดของแคมปัส (จุดกำเนิด = อาคารแกนกลาง)
+ *
  * ภาพประกอบ ไม่ใช่ข้อมูล: เส้นจากหมุดเข้าแกนสาย ท่อสายใต้ดินระหว่างอาคาร จุดวิ่ง และ**การเดินของคน** (ระบบไม่รู้ว่าใครอยู่ที่ไหนจริง)
  * สิ่งที่เป็นข้อมูลจริง: ตำแหน่งห้อง หมุด โต๊ะ และโต๊ะไหนมีคนนั่ง · เส้นทางเดินและช่องประตูมาจาก floor-walk.pure.ts (แหล่งเดียว)
  * ตัวคน (แขนขา ท่าเดิน ท่านั่ง การหันตัว) อยู่ใน people.ts + ../person-pose.pure.ts — ไฟล์นี้แค่ส่งเส้นทางและที่นั่งให้
@@ -26,6 +29,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, PLATE_D, PLATE_W, type Pt } from "../floor-walk.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
+import { buildBuildingSkin, buildCampusEnv, type EnvPart } from "./campus-env";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 
@@ -34,7 +38,8 @@ export type SceneAccent = SceneCat | "ctl";
 /** door = จุดกลางช่องประตูบนขอบห้อง (สัดส่วน 0..1) หรือ null เมื่อห้องไม่มีผนัง */
 export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; door: Pt | null }
 /** pos = ตำแหน่งกึ่งกลางอาคารบนพื้นแคมปัส · cut = ผังตัดมุมล่างขวา (อาคาร 115) · core = อาคารที่ท่อสายใต้ดินทุกเส้นวิ่งเข้าหา */
-export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][] }
+/** rot = มุมหมุนของอาคารรอบแกนตั้ง (เรเดียน) · skin = รหัสแบบผิวนอกใน campus-env.ts (ไม่มี = ไม่วาดผิวนอก) */
+export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][]; rot?: number; skin?: string | null }
 export interface ScenePin { pid: number; b: number; f: number; x: number; y: number; cat: SceneCat }
 /** walk = เส้นทางเดินไป-กลับของคนที่โต๊ะนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) · null = ไม่มีคนนั่ง หรือหาเส้นทางไม่ได้ */
 export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null }
@@ -95,6 +100,12 @@ function palette(dark: boolean) {
 type Mat = THREE.Material & { opacity: number };
 interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; a: number }
 const PAN_MAX = 60;
+/** ตั้งความทึบของวัสดุ — สลับ transparent ต้องสั่ง needsUpdate ด้วย ไม่งั้น shader ที่คอมไพล์แบบทึบจะบังคับ alpha = 1 (วัสดุดูทึบทั้งที่ opacity ลดแล้ว) */
+function setAlpha(m: Mat, o: number) {
+  const t = o < 0.995;
+  if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
+  m.opacity = o;
+}
 const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 
 export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[] }): FloorSceneHandle | null {
@@ -110,6 +121,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
   let crowds: { fl: FloorG; crowd: Crowd }[] = [];
   let props = opts.props ?? [], selId: number | null = null, selMesh: THREE.Mesh | null = null, ghost: THREE.Group | null = null, ghostKey = "";
+  let envParts: (EnvPart & { skin: boolean })[] = [], envOrigin = new THREE.Vector3();
+  const envA = { env: 1, skin: 1 };
   let selInfo = new Map<number, { fl: FloorG; x: number; z: number; w: number; d: number }>();
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
@@ -129,7 +142,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose();
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
     });
   }
 
@@ -155,7 +168,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; selInfo = new Map(); ghost = null; ghostKey = "";
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
@@ -165,7 +178,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshLambertMaterial({ color: K.ground, transparent: true, opacity: 0.8, depthWrite: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
     const mTree = new THREE.MeshLambertMaterial({ color: K.tree }), mTrunk = new THREE.MeshLambertMaterial({ color: K.trunk });
-    TREES.forEach(([x, z], i) => {
+    const hasEnv = buildings.some((b) => b.skin);
+    if (!hasEnv) TREES.forEach(([x, z], i) => {
       if (buildings.some((b) => Math.abs(b.pos[0] - x) < PLATE_W / 2 + 3 && Math.abs(b.pos[1] - z) < PLATE_D / 2 + 3)) return;
       const s = 1 + (i % 3) * 0.25, crown = new THREE.Mesh(new THREE.SphereGeometry(2.2 * s, 12, 10), mTree), trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.4, 8), mTrunk);
       crown.position.set(x, 3.6 * s, z); trunk.position.set(x, 0.9, z); crown.castShadow = trunk.castShadow = true; scene.add(crown, trunk);
@@ -188,8 +202,17 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         scene.add(m); pk.push({ m, path, ph: (i + 0.37) / n, dir: i % 2 ? -1 : 1, sp });
       }
     };
+    envOrigin = core ? new THREE.Vector3(core.pos[0], 0, core.pos[1]) : new THREE.Vector3();
+    if (hasEnv) {
+      const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false });
+      for (const b of buildings) {
+        const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
+        if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
+      }
+    }
     buildings.forEach((b, bi) => {
-      const top = new THREE.Vector3(b.pos[0] + RISER_X, -0.5, b.pos[1] + RISER_Z);
+      const rc = Math.cos(b.rot ?? 0), rs = Math.sin(b.rot ?? 0);
+      const top = new THREE.Vector3(b.pos[0] + RISER_X * rc + RISER_Z * rs, -0.5, b.pos[1] - RISER_X * rs + RISER_Z * rc);
       if (bi === ci) cable([top, hubP], 2, 1.6);
       else cable([top, new THREE.Vector3(top.x, UNDER_Y, top.z), new THREE.Vector3(hubP.x, UNDER_Y, top.z), hubP], 4, 1);
     });
@@ -202,7 +225,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const g = new THREE.Group(), mats: Mat[] = [], was = old.get(`${bi}-${fi}`), alpha = was ? was.a : 1;
       const M = <T extends THREE.Material>(m: T, o = 1) => { m.userData.base = o; m.opacity = o * alpha; m.transparent = o * alpha < 0.995; mats.push(m as Mat); return m; };
       const ML = (color: number, o = 1) => M(new THREE.MeshLambertMaterial({ color }), o);
-      g.position.set(b.pos[0], was ? was.g.position.y : fi * GAP_CAMPUS, b.pos[1]);
+      g.position.set(b.pos[0], was ? was.g.position.y : fi * GAP_CAMPUS, b.pos[1]); g.rotation.y = b.rot ?? 0;
       // ชิ้นส่วนนิ่งของชั้นเก็บเป็นกองตามวัสดุ แล้วรวมเป็น mesh เดียวต่อวัสดุท้ายลูป (ลดจำนวนครั้งที่สั่งวาดจากหลายร้อยเหลือหลักสิบต่อชั้น)
       const buckets = new Map<THREE.Material, { cast: THREE.BufferGeometry[]; flat: THREE.BufferGeometry[] }>(), mtx = new THREE.Matrix4(), rotM = new THREE.Matrix4();
       const box = (sx: number, sy: number, sz: number, x: number, y: number, z: number, mat: THREE.Material, rotY = 0, shadow = true, parent?: THREE.Matrix4) => {
@@ -337,7 +360,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const raw = el.dataset.at; if (!raw) continue;
       let a = anchors.get(el);
       if (!a || a.raw !== raw || a.gen !== gen) {
-        if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0, w: 0 };
+        if (raw.startsWith("w|")) { const [, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: null, world: new THREE.Vector3(envOrigin.x + x, y, envOrigin.z + z), x: 0, y: 0, z: 0, w: 0 }; }
+        else if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0, w: 0 };
         else { const [b, f, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: floorOf(b, f) ?? null, world: null, x, y, z, w: 0 }; }
         anchors.set(el, a);
       }
@@ -374,7 +398,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         else { y = fl.f * ge + (fl.f > view.f! ? 30 : 0); a = fl.f === view.f ? 1 : fl.f > view.f! ? 0 : 0.12; }
       }
       fl.g.position.y += (y - fl.g.position.y) * k; fl.a += (a - fl.a) * k;
-      for (const m of fl.mats) { const o = (m.userData.base as number) * fl.a; m.opacity = o; m.transparent = o < 0.995; }
+      for (const m of fl.mats) setAlpha(m, (m.userData.base as number) * fl.a);
       fl.g.visible = fl.a > 0.015;
     }
     for (const r of rings) { const f = reduce ? 0.35 : (t / 1800 + r.ph) % 1, s = 1 + f * 2.6; r.m.scale.set(s, s, 1); (r.m.material as Mat).opacity = (1 - f) * 0.85 * r.fl.a; }
@@ -387,6 +411,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // คน: นั่ง → ลุก → เดินไปตามเส้นทาง → ยืนพักที่ปลายทาง → เดินกลับ → นั่ง · ชั้นที่มองไม่เห็นไม่คำนวณ · ลดการเคลื่อนไหว = นั่งอยู่กับที่
     for (const c of crowds) if (c.fl.a >= 0.05) c.crowd.update(ts, dt, reduce);
     if (selMesh?.visible) (selMesh.material as Mat).opacity = reduce ? 0.4 : 0.3 + 0.18 * Math.sin(ts * 4);
+    // สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ผิวนอกของอาคารเห็นเฉพาะระดับแคมปัส (ไม่งั้นบังชั้นที่กางออก)
+    envA.env += ((lv === "campus" ? 1 : lv === "building" ? 0.4 : 0.14) - envA.env) * k; envA.skin += ((lv === "campus" ? 1 : 0) - envA.skin) * k;
+    for (const p of envParts) {
+      const a = p.skin ? envA.skin : envA.env;
+      p.group.visible = a > 0.02;
+      if (p.group.visible) for (const m of p.mats) setAlpha(m, (m.userData.base as number) * a);
+      // รถและคนเดินระหว่างอาคาร: เฉพาะระดับแคมปัส (เข้าอาคารแล้วผิวนอกหาย จะเห็นคนที่อยู่ในตัวอาคาร)
+      if (p.live) { const on = envA.skin > 0.5; for (const o of p.live) o.visible = on; if (on) p.update?.(ts, dt); }
+    }
     const ua = lv === "campus" ? 1 : lv === "building" ? 0.8 : 0.3;
     under.a += (ua - under.a) * k;
     for (const m of under.mats) m.opacity = (m.userData.base as number) * under.a;

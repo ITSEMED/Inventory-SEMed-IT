@@ -15,7 +15,7 @@ import { buildWalkGrid, deskSeat, deskWalk, roomAt, roomDoors, PLATE_D, PLATE_W,
 import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
-import { PIN_CATEGORIES, campusPositions, coverage, duplicateAssetIds, registryFloor } from "@/lib/floorplan/floor-view.pure";
+import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor } from "@/lib/floorplan/floor-view.pure";
 import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
@@ -152,6 +152,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     const pos = campusPositions(buildings.map((x) => x.code)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
     return buildings.map((bd, bi) => ({
       pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
+      // อาคารที่ผู้ใช้ตั้งตำแหน่งเอง (campusX/Z) ไม่ใช้มุมหมุนและผิวนอกของแคมปัสจริง
+      rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code),
       floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i] })); }),
     }));
   }, [buildings, walkRooms]);
@@ -514,6 +516,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     {x.code === "HOSPITAL" ? "โรงพยาบาล" : x.name}<small>{x.floors.length} ชั้น · {x.floors.reduce((n, fl) => n + fl.placements.length, 0)} หมุด</small>
                   </button>
                 ))}
+                {labels && !narrow && sceneBuildings.some((x) => x.skin) && CAMPUS_LABELS.map((l) => <span key={l.text} className="nxfb-flab" data-at={`w|${l.at.join("|")}`} data-an="-50%, -50%">{l.text}</span>)}
                 {labels && <span className="nxfb-flab" data-at="hub" data-an="-50%, 0%">แกนกลาง · ห้อง Server</span>}
                 {labels && !narrow && <span className="nxfb-flab" data-at="isp" data-an="-50%, -130%">ออกอินเทอร์เน็ต</span>}
               </>}
