@@ -1,0 +1,94 @@
+<title>คนเดินในผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เวทีเดียวเต็มความกว้าง: ฉากจริงของ /network/floorplan (ชั้นตัวอย่าง 1 ชั้น) + แถบปุ่มมุมมองด้านบน + รายการสิ่งที่เปลี่ยนด้านล่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-muted: #566070; --page-line: #cdd4de; --page-card: #ffffff; --page-on: #0f1419; --page-on-fg: #ffffff; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: ui-monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-on: #f4f5f7; --page-on-fg: #0b0e12; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-on: #f4f5f7; --page-on-fg: #0b0e12; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+.mkp { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mkp h1 { margin: 0; font-size: 22px; font-weight: 500; text-wrap: balance; }
+.mkp-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mkp-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mkp-ctl button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.mkp-ctl button[aria-pressed="true"] { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mkp-ctl button:focus-visible { outline: 2px solid var(--page-fg); outline-offset: 2px; }
+.mkp-view { position: relative; height: clamp(420px, 70vh, 780px); overflow: hidden; border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); cursor: grab; touch-action: pan-y; }
+.mkp-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mkp-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mkp-ov > span { position: absolute; left: 0; top: 0; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-card) 78%, transparent); padding: 2px 8px; border-radius: 999px; white-space: nowrap; will-change: transform; }
+.mkp-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--page-muted); pointer-events: none; }
+.mkp-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; font-size: 14px; line-height: 1.6; color: var(--page-muted); }
+.mkp-list b { display: block; color: var(--page-fg); font-weight: 500; }
+@media (max-width: 620px) { .mkp-hint { display: none; } .mkp-view { height: 440px; } }
+</style>
+
+<div class="mkp">
+  <div class="mkp-bar">
+    <h1>คนเดินแบบใหม่ในผังอาคาร</h1>
+    <div class="mkp-ctl">
+      <button id="v-far" aria-pressed="false">ทั้งชั้น</button><button id="v-near" aria-pressed="true">ระยะใกล้</button>
+      <button id="v-fast" aria-pressed="false">เร่งเวลา 4 เท่า</button>
+    </div>
+  </div>
+  <div class="mkp-view" id="view">
+    <canvas id="gl" role="img" aria-label="ชั้นตัวอย่าง มีโต๊ะ 8 ตัว คนนั่งทำงาน ลุกเดินไปห้องอื่นแล้วกลับมานั่ง"></canvas>
+    <div class="mkp-ov" id="ov"></div>
+    <p class="mkp-hint">ลากเพื่อหมุน · เลื่อนล้อเพื่อซูม · ชั้นและคนในภาพเป็นตัวอย่าง</p>
+  </div>
+  <ul class="mkp-list">
+    <li><b>มีแขน ขา มือ เท้า ผม</b>เดิมเป็นทรงกระบอกกับลูกกลม</li>
+    <li><b>หันตัวตามทิศที่เดิน</b>เลี้ยวมุมแล้วค่อย ๆ หัน ไม่ไถลข้าง</li>
+    <li><b>ก้าวขาและแกว่งแขน</b>จังหวะก้าวผูกกับระยะที่เดิน เท้าไม่ไถลพื้น</li>
+    <li><b>นั่งจริงบนเก้าอี้</b>งอเข่า วางมือบนโต๊ะ ขยับมือพิมพ์ หันหน้าเข้าจอ</li>
+    <li><b>ลุกแล้วก้าวออกข้างเก้าอี้</b>เดิมเดินทะลุเก้าอี้</li>
+    <li><b>ยืนพักที่ปลายทาง</b>เหลียวซ้ายขวาช้า ๆ ก่อนเดินกลับ</li>
+    <li><b>หน้าตาไม่ซ้ำกัน</b>สีเสื้อ 6 กางเกง 4 สีผิว 3 สีผม 4 ผมสั้นและยาว แขนสั้นและยาว</li>
+    <li><b>โต๊ะและเก้าอี้เตี้ยลง</b>ให้ได้สัดส่วนกับตัวคน ตำแหน่งโต๊ะเท่าเดิม</li>
+  </ul>
+</div>
+
+<script>/*__CSS:docs/mockups/floorplan-people.bundle.js__*/</script>
+<script>
+(function () {
+  var F = window.FloorMock, R = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var rooms = [
+    { x: 0.04, y: 0.05, w: 0.26, h: 0.3, kind: "room", name: "ห้องประชุม" },
+    { x: 0.36, y: 0.05, w: 0.2, h: 0.3, kind: "room", name: "ห้อง Server" },
+    { x: 0.62, y: 0.05, w: 0.34, h: 0.3, kind: "room", name: "ห้องพักเบรก" },
+    { x: 0.04, y: 0.68, w: 0.3, h: 0.27, kind: "room", name: "ห้องเอกสาร" },
+    { x: 0.68, y: 0.68, w: 0.28, h: 0.27, kind: "room", name: "ห้องผู้จัดการ" }
+  ];
+  var doors = F.roomDoors(rooms);
+  var building = { pos: [0, 0], cut: false, core: true, floors: [rooms.map(function (r, i) { return { x: r.x, y: r.y, w: r.w, h: r.h, kind: r.kind, accent: null, door: doors[i] }; })] };
+  var raw = [];
+  [0.38, 0.46, 0.54, 0.62].forEach(function (x, i) { raw.push({ id: i * 2 + 1, x: x, y: 0.475, rotation: 180 }, { id: i * 2 + 2, x: x, y: 0.545, rotation: 0 }); });
+  var grid = F.buildWalkGrid(rooms, raw.map(function (d) { return [d.x, d.y]; }));
+  var desks = raw.map(function (d) {
+    var occupied = d.id !== 6;
+    return { id: d.id, b: 0, f: 0, x: d.x, y: d.y, rotation: d.rotation, occupied: occupied, walk: occupied ? F.deskWalk(rooms, grid, F.deskSeat(d.x, d.y, d.rotation), d.id) : null };
+  });
+  rooms.forEach(function (r) {
+    var p = F.toLocal(r.x + r.w / 2, r.y + r.h / 2), el = document.createElement("span");
+    el.textContent = r.name; el.dataset.at = "0|0|" + p[0] + "|1.9|" + p[1]; $("ov").appendChild(el);
+  });
+  var isDark = function () { var t = R.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  var fast = false, realRaf = window.requestAnimationFrame.bind(window), base = 0, off = 0, last = 0;
+  // เร่งเวลา: ส่งเวลาที่เดินเร็วขึ้นให้ฉาก (เฉพาะหน้าตัวอย่างนี้ — ของจริงไม่มีปุ่มนี้)
+  window.requestAnimationFrame = function (cb) { return realRaf(function (t) { if (!last) last = t; off += (t - last) * (fast ? 3 : 0); last = t; cb(t + off + base); }); };
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var h = F.mountFloorScene({ view: $("view"), canvas: $("gl"), overlay: $("ov") }, [building], [], desks,
+    { onBuilding: function () {}, onFloor: function () {}, onPlace: function () {}, onMove: function () {}, onDesk: function () {} }, { reduceMotion: reduce, dark: isDark() });
+  if (!h) { $("view").insertAdjacentHTML("beforeend", '<p class="mkp-hint" style="left:14px;top:10px">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้</p>'); return; }
+  h.setView({ b: 0, f: 0, stacked: false, top: false, spin: false, armed: false, canMove: false });
+  var near = function (on) { h.resetView(); if (on) h.zoomBy(2.6); $("v-near").setAttribute("aria-pressed", String(on)); $("v-far").setAttribute("aria-pressed", String(!on)); };
+  near(true);
+  $("v-near").addEventListener("click", function () { near(true); }); $("v-far").addEventListener("click", function () { near(false); });
+  $("v-fast").addEventListener("click", function () { fast = !fast; this.setAttribute("aria-pressed", String(fast)); });
+  var sync = function () { h.setDark(isDark()); };
+  new MutationObserver(sync).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  window.__mk = { handle: h, jump: function (ms) { base += ms; } };
+})();
+</script>

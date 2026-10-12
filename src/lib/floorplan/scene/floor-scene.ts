@@ -12,6 +12,7 @@
  *
  * ภาพประกอบ ไม่ใช่ข้อมูล: เส้นจากหมุดเข้าแกนสาย ท่อสายใต้ดินระหว่างอาคาร จุดวิ่ง และ**การเดินของคน** (ระบบไม่รู้ว่าใครอยู่ที่ไหนจริง)
  * สิ่งที่เป็นข้อมูลจริง: ตำแหน่งห้อง หมุด โต๊ะ และโต๊ะไหนมีคนนั่ง · เส้นทางเดินและช่องประตูมาจาก floor-walk.pure.ts (แหล่งเดียว)
+ * ตัวคน (แขนขา ท่าเดิน ท่านั่ง การหันตัว) อยู่ใน people.ts + ../person-pose.pure.ts — ไฟล์นี้แค่ส่งเส้นทางและที่นั่งให้
  * ความเร็ว: ชิ้นส่วนนิ่งของแต่ละชั้น (ผนัง โต๊ะ จอ เก้าอี้) ถูกรวมเป็น mesh เดียวต่อวัสดุ และคนใช้ InstancedMesh — วัดบน GTX 1650 SUPER โต๊ะ 260 ตัว
  * แบบแยกชิ้นได้ 33–71 ms ต่อเฟรม ห้ามกลับไปสร้าง Mesh ต่อชิ้น · โต๊ะกดได้ผ่านกล่องล่องหน (deskHits) ไม่ใช่ตัวโต๊ะที่รวมแล้ว
  * สีในไฟล์นี้เป็นสีของฉาก (three.js รับ var() ไม่ได้) — สีชนิดอุปกรณ์มาจาก CAT_SWATCH ชุดเดียวกับ --rk-cat-* ของหน้าเว็บ
@@ -20,6 +21,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, PLATE_D, PLATE_W, type Pt } from "../floor-walk.pure";
+import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
@@ -56,7 +58,9 @@ export const WALL_H = 1.5, PIN_H = 2.4, DESK_LABEL_H = 1.75;
 /** สัดส่วน 0..1 บนแผ่นชั้น → พิกัดในแผ่น (ใช้คู่กับ data-at) */
 export const toLocal = (x: number, y: number): [number, number] => [x * PLATE_W - PLATE_W / 2, y * PLATE_D - PLATE_D / 2];
 
-const GAP_CAMPUS = 1.95, GAP_OPEN = 9, GAP_STACK = 4, RISER_X = -5.8, RISER_Z = -4.6, UNDER_Y = -6, WALL_T = 0.16, WALK_SPEED = 1.7;
+const GAP_CAMPUS = 1.95, GAP_OPEN = 9, GAP_STACK = 4, RISER_X = -5.8, RISER_Z = -4.6, UNDER_Y = -6, WALL_T = 0.16;
+/** เฟอร์นิเจอร์เทียบกับตัวคน (person-pose.pure.ts): ผิวโต๊ะ · ผิวเบาะ (HIP_SEAT = ค่านี้ + ครึ่งความหนาต้นขา) · ระยะเก้าอี้จากกลางโต๊ะ · ระยะที่ยืนข้างเก้าอี้ */
+const DESK_TOP = 0.66, CHAIR_SEAT_H = 0.38, SEAT_Z = 0.62, STAND_SIDE = 0.62;
 const TREES: [number, number][] = [[-52, -30], [-50, 2], [-30, 38], [16, 40], [58, -8], [52, 30], [-12, -42], [30, -42], [-58, 26], [60, -34], [-28, 4]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -65,7 +69,10 @@ function palette(dark: boolean) {
     ap: hexFor(CAT_SWATCH.ap, dark), sw: hexFor(CAT_SWATCH.switch, dark), cam: hexFor(CAT_SWATCH.cctv, dark),
     acc: hexFor(CAT_SWATCH.rack, dark), tel: hexFor(CAT_SWATCH.ipphone, dark), ctl: hexFor(CAT_SWATCH.control, dark),
   };
-  const fixed = { chair: 0x2f7fd6, skin: 0xf1d3b3, shirt: [0x1f9d7a, 0xd9534f, 0xe0a526, 0x4b7bd8] };
+  const fixed = {
+    chair: 0x2f7fd6, shoe: 0x23262b, skin: [0xf1d3b3, 0xe3b98f, 0xc9946a], hair: [0x1c1a19, 0x3a2a1e, 0x5b4030, 0x8d8d92],
+    shirt: [0x1f9d7a, 0xd9534f, 0xe0a526, 0x4b7bd8, 0xf2f3f5, 0x8b5fbf], pants: [0x2b3445, 0x4a4f5a, 0x8a7a5c, 0x1f2a44],
+  };
   return dark
     ? { ...fixed, cat, line: 0x9aa6ba, strong: 0xf4f5f7, plate: 0x222834, grid: 0x262b33, dim: 0x5d6370, ground: 0x0d1015, wall: 0x3b4453, shell: 0x4a5566, trim: 0x36d39f, desk: 0x7a6a55, mon: 0x0b0e12, screen: 0x58c7ff, tree: 0x1f7a58, trunk: 0x5a4632, hemi: 0.55, sun: 0.75 }
     : { ...fixed, cat, line: 0x566070, strong: 0x0f1419, plate: 0xfbfcfd, grid: 0xcdd4de, dim: 0x9aa5b5, ground: 0xe6ede7, wall: 0xdde3e9, shell: 0xcbd3dc, trim: 0x12a37d, desk: 0xd8c7a6, mon: 0x1a2028, screen: 0x2b8fe0, tree: 0x35a87c, trunk: 0x8a6a48, hemi: 0.72, sun: 1.05 };
@@ -73,7 +80,6 @@ function palette(dark: boolean) {
 
 type Mat = THREE.Material & { opacity: number };
 interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; a: number }
-interface Person { fl: FloorG; body: THREE.InstancedMesh; bi: number; heads: THREE.InstancedMesh; hi: number; path: Pt[]; len: number[]; sit: number; stay: number; ph: number }
 
 export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
@@ -86,7 +92,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let rings: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
   let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
-  let people: Person[] = [];
+  let crowds: { fl: FloorG; crowd: Crowd }[] = [];
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
   let aimKey = "", zoom = 1, gen = 0, lastT = 0;
@@ -104,16 +110,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     });
   }
 
-  const pm = new THREE.Matrix4();
-  function setPerson(p: Person, x: number, y: number, z: number) {
-    p.body.setMatrixAt(p.bi, pm.makeTranslation(x, y + 0.5, z)); p.heads.setMatrixAt(p.hi, pm.makeTranslation(x, y + 1.03, z));
-    p.body.instanceMatrix.needsUpdate = true; p.heads.instanceMatrix.needsUpdate = true;
-  }
-
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; people = [];
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = [];
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
@@ -170,8 +170,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));
         (shadow ? bk.cast : bk.flat).push(geo);
       };
-      const mSlab = ML(K.plate), mWall = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair), mSkin = ML(K.skin);
-      const mScreen = M(new THREE.MeshBasicMaterial({ color: K.screen })), mShirt = K.shirt.map((c) => ML(c)), mTint: Partial<Record<string, THREE.Material>> = {};
+      const mSlab = ML(K.plate), mWall = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair);
+      const mScreen = M(new THREE.MeshBasicMaterial({ color: K.screen })), mTint: Partial<Record<string, THREE.Material>> = {};
 
       const pts: [number, number][] = b.cut ? [[0, 0], [26, 0], [26, 10.5], [23.6, 15], [0, 15]] : [[0, 0], [26, 0], [26, 15], [0, 15]];
       const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - 13, 7.5 - z))), { depth: 0.3, bevelEnabled: false }), mSlab);
@@ -201,26 +201,25 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
       const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], a: alpha };
       plate.userData.fl = fl;
-      const seated: { color: number; path: Pt[]; len: number[]; sit: number; stay: number; ph: number }[] = [];
+      const seated: PersonSpec[] = [];
       for (const d of desks) {
         if (d.b !== bi || d.f !== fi) continue;
         const [dx, dz] = toLocal(d.x, d.y), a = (d.rotation * Math.PI) / 180, dm = new THREE.Matrix4().makeTranslation(dx, 0, dz).multiply(new THREE.Matrix4().makeRotationY(-a));
         const hit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.7), hitMat); hit.position.set(0, 0.65, 0.35).applyMatrix4(dm); hit.rotation.y = -a; hit.visible = false; hit.userData.desk = d.id; g.add(hit); fl.deskHits.push(hit);
-        box(1.5, 0.08, 0.75, 0, 0.74, 0, mDesk, 0, true, dm); box(0.07, 0.72, 0.68, -0.68, 0.36, 0, mDesk, 0, true, dm); box(0.07, 0.72, 0.68, 0.68, 0.36, 0, mDesk, 0, true, dm);
-        box(0.62, 0.4, 0.05, 0, 1.06, -0.2, mMon, 0, true, dm); box(0.56, 0.34, 0.01, 0, 1.06, -0.17, mScreen, 0, false, dm); box(0.08, 0.14, 0.08, 0, 0.84, -0.2, mMon, 0, false, dm);
-        box(0.5, 0.08, 0.5, 0, 0.46, 0.72, mChair, 0, true, dm); box(0.5, 0.5, 0.08, 0, 0.74, 0.96, mChair, 0, true, dm);
+        const legH = DESK_TOP - 0.08;
+        box(1.5, 0.08, 0.75, 0, DESK_TOP - 0.04, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, -0.68, legH / 2, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, 0.68, legH / 2, 0, mDesk, 0, true, dm);
+        box(0.62, 0.4, 0.05, 0, DESK_TOP + 0.32, -0.2, mMon, 0, true, dm); box(0.56, 0.34, 0.01, 0, DESK_TOP + 0.32, -0.17, mScreen, 0, false, dm); box(0.08, 0.14, 0.08, 0, DESK_TOP + 0.07, -0.2, mMon, 0, false, dm);
+        box(0.5, 0.08, 0.5, 0, CHAIR_SEAT_H - 0.04, SEAT_Z, mChair, 0, true, dm); box(0.5, 0.5, 0.08, 0, CHAIR_SEAT_H + 0.27, SEAT_Z + 0.25, mChair, 0, true, dm); box(0.09, CHAIR_SEAT_H - 0.08, 0.09, 0, (CHAIR_SEAT_H - 0.08) / 2, SEAT_Z, mMon, 0, false, dm);
         if (!d.occupied) continue;
-        const seat: Pt = [dx - Math.sin(a) * 0.72, dz + Math.cos(a) * 0.72];
-        const path: Pt[] = d.walk && d.walk.length > 1 ? [seat, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [seat], len = [0];
+        // ที่นั่งบนเบาะ และที่ยืนข้างเก้าอี้ (ลุกแล้วก้าวออกข้าง ไม่เดินทะลุเก้าอี้) — เส้นทางเริ่มจากที่ยืน
+        const seat: Pt = [dx - Math.sin(a) * SEAT_Z, dz + Math.cos(a) * SEAT_Z], sd = d.id % 2 ? STAND_SIDE : -STAND_SIDE, stand: Pt = [seat[0] + Math.cos(a) * sd, seat[1] + Math.sin(a) * sd];
+        const path: Pt[] = d.walk && d.walk.length > 1 ? [stand, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [stand], len = [0];
         for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-        seated.push({ color: d.id % mShirt.length, path, len, sit: 9 + ((d.id * 13) % 16), stay: 5 + (d.id % 6), ph: (d.id * 37) % 60 });
+        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: 9 + ((d.id * 13) % 16), stay: 5 + (d.id % 6), ph: (d.id * 37) % 60, look: Math.abs(d.id) });
       }
       if (seated.length) {
-        // คน = ทรงกระบอก + ทรงกลม วาดแบบ instanced (ตัวเสื้อแยกตามสี หัวรวมกลุ่มเดียว) ขยับด้วยการตั้งตำแหน่งของแต่ละตัว
-        const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 14, 10), mSkin, seated.length); heads.castShadow = true; heads.frustumCulled = false; g.add(heads);
-        const bodies = mShirt.map((m, c) => { const n = seated.filter((x) => x.color === c).length; if (!n) return null; const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.24, 0.74, 12), m, n); im.castShadow = true; im.frustumCulled = false; g.add(im); return im; });
-        const next = mShirt.map(() => 0);
-        seated.forEach((x, i) => { const person: Person = { fl, body: bodies[x.color]!, bi: next[x.color]++, heads, hi: i, path: x.path, len: x.len, sit: x.sit, stay: x.stay, ph: x.ph }; setPerson(person, x.path[0][0], -0.12, x.path[0][1]); people.push(person); });
+        // คนทั้งชั้น = InstancedMesh สองตัว (people.ts) สีต่อชิ้นอยู่ใน instanceColor วัสดุจึงเป็นสีขาว
+        const crowd = buildCrowd(seated, ML(0xffffff), K); g.add(...crowd.meshes); crowds.push({ fl, crowd });
       }
       for (const [mat, bk] of buckets) for (const [list, cast] of [[bk.cast, true], [bk.flat, false]] as const) {
         if (!list.length) continue;
@@ -327,16 +326,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const f = reduce ? 0.5 : (t / 2600 + d.ph) % 1, l1 = Math.abs(d.a.z - d.mid.z), l2 = Math.abs(d.mid.x - d.c.x), s = f * (l1 + l2);
       if (s < l1) d.m.position.lerpVectors(d.a, d.mid, l1 ? s / l1 : 1); else d.m.position.lerpVectors(d.mid, d.c, l2 ? (s - l1) / l2 : 1);
     }
-    // คน: นั่ง → เดินไปตามเส้นทาง → ยืนอยู่ที่ปลายทาง → เดินกลับ · ชั้นที่มองไม่เห็นไม่คำนวณ · ลดการเคลื่อนไหว = นั่งอยู่กับที่
-    for (const p of people) {
-      if (reduce || p.fl.a < 0.05 || p.path.length < 2) continue;
-      const tot = p.len[p.len.length - 1], walk = tot / WALK_SPEED, cyc = p.sit + walk + p.stay + walk;
-      let u = (ts + p.ph) % cyc, s = 0, sitting = false;
-      if (u < p.sit) sitting = true; else if ((u -= p.sit) < walk) s = (u / walk) * tot; else if ((u -= walk) < p.stay) s = tot; else s = (1 - (u - p.stay) / walk) * tot;
-      let i = 1; while (i < p.len.length - 1 && p.len[i] < s) i++;
-      const a = p.path[i - 1], c = p.path[i], seg = p.len[i] - p.len[i - 1] || 1, q = clamp((s - p.len[i - 1]) / seg, 0, 1), moving = !sitting && s > 0 && s < tot;
-      setPerson(p, a[0] + (c[0] - a[0]) * q, sitting ? -0.12 : moving ? Math.abs(Math.sin(ts * 9 + p.ph)) * 0.05 : 0, a[1] + (c[1] - a[1]) * q);
-    }
+    // คน: นั่ง → ลุก → เดินไปตามเส้นทาง → ยืนพักที่ปลายทาง → เดินกลับ → นั่ง · ชั้นที่มองไม่เห็นไม่คำนวณ · ลดการเคลื่อนไหว = นั่งอยู่กับที่
+    for (const c of crowds) if (c.fl.a >= 0.05) c.crowd.update(ts, dt, reduce);
     const ua = lv === "campus" ? 1 : lv === "building" ? 0.8 : 0.3;
     under.a += (ua - under.a) * k;
     for (const m of under.mats) m.opacity = (m.userData.base as number) * under.a;

@@ -1,0 +1,92 @@
+/**
+ * ตัวคนในฉากผังอาคาร (แบบ C) — ลำตัว แขนสองท่อน ขาสองท่อน มือ เท้า หัว ผม ประกอบจากทรงกระบอกและทรงกลม ไม่มีไฟล์โมเดล
+ * ทุกคนในชั้นเดียวกันวาดด้วย InstancedMesh สองตัว (ทรงกระบอก 9 ชิ้นต่อคน · ทรงกลม 6 ชิ้นต่อคน) สีต่อชิ้นใช้ instanceColor
+ * — ห้ามเปลี่ยนเป็น Mesh ต่อชิ้นหรือโมเดลมีโครงกระดูก (ดูตัวเลขความเร็วที่หัวไฟล์ floor-scene.ts)
+ * มุมข้อต่อและวงจร นั่ง/เดิน/ยืนพัก มาจาก person-pose.pure.ts ไฟล์นี้ทำแค่วางชิ้นส่วนและหันตัวตามทิศที่เดิน
+ * ตัวคนหันหน้าไปทาง +z ของตัวเอง · yaw = มุมรอบแกนตั้ง (หน้าชี้ไปทาง sin(yaw), cos(yaw))
+ */
+import * as THREE from "three";
+import type { Pt } from "../floor-walk.pure";
+import { FOREARM, poseAt, SHIN, stepAt, THIGH, TORSO, UPPER_ARM, type Cycle } from "../person-pose.pure";
+
+export interface PersonSpec extends Cycle {
+  /** เส้นทางในพิกัดของแผ่นชั้น — จุดแรกคือที่ยืนข้างเก้าอี้ */ path: Pt[];
+  /** ที่นั่งบนเก้าอี้ และทิศที่หันตอนนั่ง (หันเข้าโต๊ะ) */ seat: Pt; seatYaw: number;
+  /** เลื่อนเวลาเริ่มของวงจร ให้แต่ละคนไม่ลุกพร้อมกัน */ ph: number;
+  /** เลขคงที่ของคนนี้ ใช้เลือกสีเสื้อ กางเกง ผิว ผม และแขนเสื้อ */ look: number;
+}
+export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
+export interface Crowd { meshes: THREE.InstancedMesh[]; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
+
+const CYL = 9, BALL = 6, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
+
+export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors): Crowd {
+  const n = specs.length;
+  const cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), mat, n * CYL);
+  const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 10), mat, n * BALL);
+  for (const m of [cyl, ball]) { m.castShadow = true; m.frustumCulled = false; }
+  const col = new THREE.Color(), pick = (list: number[], k: number) => list[((k % list.length) + list.length) % list.length];
+  const yaw = specs.map((p) => p.seatYaw);
+  specs.forEach((p, i) => {
+    const shirt = pick(colors.shirt, p.look), pants = pick(colors.pants, p.look >> 1), skin = pick(colors.skin, p.look >> 2), hair = pick(colors.hair, p.look >> 3);
+    const sleeve = p.look % 3 === 0 ? skin : shirt;
+    // ลำดับชิ้น: ลำตัว · ต้นแขน ซ/ข · ปลายแขน ซ/ข · ต้นขา ซ/ข · หน้าแข้ง ซ/ข | หัว · ผม · มือ ซ/ข · เท้า ซ/ข
+    [shirt, shirt, shirt, sleeve, sleeve, pants, pants, pants, pants].forEach((c, k) => cyl.setColorAt(i * CYL + k, col.setHex(c)));
+    [skin, hair, skin, skin, colors.shoe, colors.shoe].forEach((c, k) => ball.setColorAt(i * BALL + k, col.setHex(c)));
+  });
+
+  const root = new THREE.Matrix4(), rot = new THREE.Matrix4(), a = new THREE.Matrix4(), b = new THREE.Matrix4();
+  /** ท่อนที่ห้อยจากจุดหมุน (px, py, pz) เหวี่ยงไปข้างหน้า ang — คืนปลายท่อนผ่าน end */
+  const end = { y: 0, z: 0 };
+  const limb = (idx: number, px: number, py: number, pz: number, ang: number, len: number, w: number) => {
+    a.makeRotationX(-ang).setPosition(px, py, pz); b.makeScale(w, len, w).setPosition(0, -len / 2, 0);
+    cyl.setMatrixAt(idx, a.multiply(b).premultiply(root));
+    end.y = py - Math.cos(ang) * len; end.z = pz + Math.sin(ang) * len;
+  };
+  const blob = (idx: number, px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
+    ball.setMatrixAt(idx, a.makeScale(sx, sy, sz).setPosition(px, py, pz).premultiply(root));
+  };
+
+  let posed = false;
+  function update(ts: number, dt: number, still: boolean) {
+    if (still && posed) return;
+    posed = true;
+    const turn = 1 - Math.exp(-dt * 9);
+    specs.forEach((p, i) => {
+      const tot = p.len[p.len.length - 1] ?? 0, st = still ? { s: 0, dir: 0 as const, seated: 1, away: false } : stepAt(ts + p.ph, p), pose = poseAt(st, tot, ts + p.ph);
+      let x: number, z: number, want = yaw[i];
+      if (st.seated > 0 || p.path.length < 2 || (!st.dir && !st.away)) {
+        // ลุก/นั่ง: เลื่อนระหว่างที่ยืนข้างเก้าอี้กับเบาะ
+        x = p.path[0][0] + (p.seat[0] - p.path[0][0]) * st.seated; z = p.path[0][1] + (p.seat[1] - p.path[0][1]) * st.seated; want = p.seatYaw;
+      } else {
+        let k = 1; while (k < p.len.length - 1 && p.len[k] < st.s) k++;
+        const p0 = p.path[k - 1], p1 = p.path[k], seg = p.len[k] - p.len[k - 1] || 1, q = Math.max(0, Math.min(1, (st.s - p.len[k - 1]) / seg));
+        x = p0[0] + (p1[0] - p0[0]) * q; z = p0[1] + (p1[1] - p0[1]) * q;
+        if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
+      }
+      const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
+      yaw[i] = still ? want : yaw[i] + diff * turn;
+      // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
+      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
+      const c = i * CYL, s = i * BALL, hip = pose.hipY, sh = hip + TORSO - 0.05;
+      a.makeScale(0.36, TORSO, 0.21).setPosition(0, hip + TORSO / 2 - 0.02, 0); cyl.setMatrixAt(c, a.premultiply(root));
+      for (const side of [0, 1] as const) {
+        const sx = side ? -1 : 1;
+        limb(c + 1 + side, sx * SHOULDER_X, sh, 0, pose.arm[side], UPPER_ARM, 0.095);
+        limb(c + 3 + side, sx * SHOULDER_X, end.y, end.z, pose.arm[side] + pose.elbow[side], FOREARM, 0.082);
+        blob(s + 2 + side, sx * SHOULDER_X, end.y, end.z, 0.1, 0.1, 0.1);
+        limb(c + 5 + side, sx * HIP_X, hip, 0, pose.thigh[side], THIGH, 0.14);
+        limb(c + 7 + side, sx * HIP_X, end.y, end.z, pose.thigh[side] - pose.knee[side], SHIN, 0.115);
+        blob(s + 4 + side, sx * HIP_X, end.y - 0.01, end.z + 0.045, 0.12, 0.085, 0.22);
+      }
+      const hy = hip + TORSO + 0.03 + HEAD_R;
+      blob(s, 0, hy, 0, HEAD_R * 2, HEAD_R * 2, HEAD_R * 2);
+      // ผม: ทรงกลมที่ใหญ่กว่าหัวเล็กน้อย เลื่อนขึ้นและไปข้างหลัง — เหลือหน้าไว้ด้านหน้า จึงเห็นว่าหันไปทางไหน
+      const long = (p.look >> 2) % 2 === 1;
+      blob(s + 1, 0, hy + (long ? 0.02 : 0.045), long ? -0.05 : -0.035, HEAD_R * 2.12, HEAD_R * (long ? 2.3 : 2.02), HEAD_R * 2.12);
+    });
+    cyl.instanceMatrix.needsUpdate = true; ball.instanceMatrix.needsUpdate = true;
+  }
+  update(0, 0.016, true); posed = false;
+  return { meshes: [cyl, ball], update };
+}
