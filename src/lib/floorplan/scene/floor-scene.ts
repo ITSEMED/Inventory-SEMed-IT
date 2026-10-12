@@ -122,7 +122,7 @@ function palette(dark: boolean) {
 }
 
 type Mat = THREE.Material & { opacity: number };
-interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number }
+interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
 const PAN_MAX = 60;
 /** ตั้งความทึบของวัสดุ — สลับ transparent ต้องสั่ง needsUpdate ด้วย ไม่งั้น shader ที่คอมไพล์แบบทึบจะบังคับ alpha = 1 (วัสดุดูทึบทั้งที่ opacity ลดแล้ว) */
 function setAlpha(m: Mat, o: number) {
@@ -221,8 +221,20 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const nextEnvKey = JSON.stringify([dark, buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.core, x.floors.length])]), keepEnv = nextEnvKey === envKey && envParts.length > 0;
     envKey = nextEnvKey;
     if (keepEnv) for (const part of envParts) scene.remove(part.group); else envParts = [];
-    stale.push(scene); gen += 1;
+    // ของที่ฉากเกาะไว้กับชั้น (กรอบเลือก เงาตัวอย่าง) ถอดออกก่อน — ชั้นที่ใช้ซ้ำจะได้ไม่พาของเก่าติดไปด้วย
+    const junk = new THREE.Group();
+    for (const m of [selMesh, wallGhost, openSel, ghost]) if (m) junk.add(m);
+    const prev = { rings, links, risers, crowds, doorSets, beacons, wifiDiscs, selInfo };
+    stale.push(scene, junk); gen += 1;
     scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; wifiDiscs = []; selInfo = new Map(); ghost = null; ghostKey = "";
+    /**
+     * ทุกอย่างที่มีผลกับหน้าตาและการเคลื่อนไหวของชั้นหนึ่ง: โหมดสี ตำแหน่งอาคาร ห้อง ขอบอาคาร ผนังกั้น หมุด โต๊ะ (รวมคนจากชั้นอื่นที่ขึ้นลิฟต์มาชั้นนี้) ของวาง ลูกค้า
+     * แก้อะไรในชั้นเดียว ชั้นอื่นจึงไม่ถูกสร้างใหม่ (วัดกับโต๊ะ 217 ตัว ของวาง 360 ชิ้น: สร้างทุกชั้น ~170 ms) · เพิ่มข้อมูลใหม่ที่ชั้นใช้ ต้องเพิ่มในนี้ด้วย ไม่งั้นแก้แล้วฉากไม่เปลี่ยน
+     */
+    const floorSig = (b: SceneBuilding, bi: number, fi: number) => JSON.stringify([
+      dark, b.pos, b.rot ?? 0, b.cut, b.floors[fi], b.outlines?.[fi] ?? null, b.partitions?.[fi] ?? null,
+      pins.filter((x) => x.b === bi && x.f === fi), desks.filter((x) => x.b === bi && (x.f === fi || x.tripF === fi)), props.filter((x) => x.b === bi && x.f === fi), tours.filter((x) => x.b === bi && x.f === fi),
+    ]);
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
@@ -297,7 +309,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       chat.set(o.id, { sit: cyc - 2 * B.w - stay, stay, ph: base + cyc - B.w - stay, face: A.end });
     }
     buildings.forEach((b, bi) => b.floors.forEach((rooms, fi) => {
-      const g = new THREE.Group(), mats: Mat[] = [], was = old.get(`${bi}-${fi}`), alpha = was ? was.a : 1;
+      const was = old.get(`${bi}-${fi}`), sig = floorSig(b, bi, fi);
+      if (was && was.sig === sig) {
+        // ชั้นนี้ไม่มีอะไรเปลี่ยน: ย้ายกลุ่มเดิมมาฉากใหม่ พร้อมของที่ขยับทุกเฟรมของชั้น (คน บานประตู วงสัญญาณ ฯลฯ)
+        const same = <T extends { fl: FloorG }>(list: T[]) => list.filter((x) => x.fl === was);
+        scene.add(was.g); floors.push(was);
+        rings.push(...same(prev.rings)); links.push(...same(prev.links)); risers.push(...same(prev.risers)); crowds.push(...same(prev.crowds)); doorSets.push(...same(prev.doorSets)); beacons.push(...same(prev.beacons)); wifiDiscs.push(...same(prev.wifiDiscs));
+        for (const [id, v] of prev.selInfo) if (v.fl === was) selInfo.set(id, v);
+        return;
+      }
+      const g = new THREE.Group(), mats: Mat[] = [], alpha = was ? was.a : 1;
       const M = <T extends THREE.Material>(m: T, o = 1) => { m.userData.base = o; m.opacity = o * alpha; m.transparent = o * alpha < 0.995; mats.push(m as Mat); return m; };
       const ML = (color: number, o = 1) => M(new THREE.MeshLambertMaterial({ color }), o);
       g.position.set(b.pos[0], was ? was.g.position.y : fi * GAP_CAMPUS, b.pos[1]); g.rotation.y = b.rot ?? 0;
@@ -370,7 +391,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (len > 0.05) box(len, WALL_H, WALL_T, (ax + bx) / 2, WALL_H / 2, (az + bz) / 2, mWall, -Math.atan2(bz - az, bx - ax));
       }
 
-      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], openHits: [], a: alpha };
+      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], openHits: [], a: alpha, sig };
       // กล่องล่องหนของประตู/หน้าต่างแต่ละช่อง (กดเลือกได้ และใช้วางกรอบเน้น)
       rooms.forEach((r, ri) => r.runs.forEach((run) => run.gaps.forEach((gp) => {
         const len = gp.to - gp.from, mid = (gp.from + gp.to) / 2 - (run.horiz ? PLATE_W : PLATE_D) / 2, at = run.at - (run.horiz ? PLATE_D : PLATE_W) / 2;
