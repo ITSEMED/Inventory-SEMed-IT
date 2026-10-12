@@ -61,13 +61,15 @@ export const B111 = (() => {
 })();
 /** เส้นรอบอาคาร 111 (สัดส่วน 0..1) — ตัวเดิมกับส่วนต่อเติมเป็นสองก้อนติดกัน */
 export const outline111 = (): [number, number][] => { const { split: s, y0, y1 } = B111; return [[0, y0], [s, y0], [s, 0], [1, 0], [1, 1], [s, 1], [s, y1], [0, y1]]; };
-const CAMPUS_POS: Record<string, [number, number]> = { "111": B111.pos, "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
+/** ข้อมูลอาคาร 111 ในฐานข้อมูลรวมส่วนต่อเติมแล้วหรือยัง (ขนาดอาคารตรงกับ B111.size) — ยังไม่รวม = ฉากใช้ตำแหน่งและผิวนอกแบบเดิมของตัวอาคารเดิม */
+export const is111Merged = (size?: readonly [number, number] | null) => !!size && size[0] === B111.size[0] && size[1] === B111.size[1];
+const CAMPUS_POS: Record<string, [number, number]> = { "111": [MAIN_111.x, MAIN_111.south - MAIN_111.len / 2], "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
 /** มุมหมุนของแผ่นชั้น (เรเดียน): อาคาร 111 ตัวจริงยาวตามแนวเหนือ-ใต้ */
 const CAMPUS_ROT: Record<string, number> = { "111": Math.PI / 2 };
-/** อาคารที่ไม่มีในตาราง เรียงเป็นแถวด้านใต้ของแคมปัส ห่างกันพอไม่ให้แผ่นชั้นซ้อนกัน */
-export function campusPositions(codes: string[]): [number, number][] {
+/** อาคารที่ไม่มีในตาราง เรียงเป็นแถวด้านใต้ของแคมปัส ห่างกันพอไม่ให้แผ่นชั้นซ้อนกัน · sizes = ขนาดอาคารตามลำดับเดียวกับ codes (ใช้ดูว่าอาคาร 111 รวมส่วนต่อเติมแล้วหรือยัง) */
+export function campusPositions(codes: string[], sizes?: (readonly [number, number] | null | undefined)[]): [number, number][] {
   let extra = 0;
-  return codes.map((code) => CAMPUS_POS[code] ?? [-44 + (extra++) * 34, 84]);
+  return codes.map((code, i) => (code === "111" && is111Merged(sizes?.[i]) ? B111.pos : CAMPUS_POS[code] ?? [-44 + (extra++) * 34, 84]));
 }
 /** ห้องที่คนในฉากไม่เดินเข้าไป (ดูจากชื่อห้อง) */
 export const roomNoVisit = (label: string) => /server|เซิร์ฟ|ไฟฟ้า|เย็น|เก็บ|ฉุกเฉิน|ผู้ป่วย|control|nvr|คลัง|สโตร์/i.test(label);
@@ -94,8 +96,8 @@ export function roomNoVisitOf(label: string, usage: string | null | undefined): 
   return usage === "server" || usage === "store";
 }
 export const campusRotation = (code: string) => CAMPUS_ROT[code] ?? 0;
-/** อาคารที่มีผิวนอกของตัวเองในฉาก (scene/campus-env.ts) */
-export const campusSkin = (code: string) => (code === "111" || code === "115" || code === "123" ? code : null);
+/** อาคารที่มีผิวนอกของตัวเองในฉาก (scene/campus-env.ts) — "111" = สองก้อนรวมส่วนต่อเติม · "111s" = ตัวอาคารเดิมก้อนเดียว (ข้อมูลยังไม่รวม) */
+export const campusSkin = (code: string, size?: readonly [number, number] | null) => (code === "111" ? (is111Merged(size) ? "111" : "111s") : code === "115" || code === "123" ? code : null);
 /** ป้ายชื่อถนนและลานจอดรถที่ระดับแคมปัส — พิกัดจากจุดกำเนิดของแคมปัส (x, ความสูง, z) */
 export const CAMPUS_LABELS: { text: string; at: [number, number, number] }[] = [
   { text: "ซอยคุ้มเกล้าเจริญสุข 2", at: [18.5, 0.4, 56] }, { text: "ซอยรังสิต-นครนายก 40", at: [-33.5, 0.4, -40] }, { text: "ลานจอดรถ", at: [31.5, 1.6, 40] },

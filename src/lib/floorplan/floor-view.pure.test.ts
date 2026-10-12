@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { B111, campusPositions, outline111, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "./floor-view.pure";
+import { B111, campusPositions, campusSkin, outline111, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "./floor-view.pure";
 
 const BUILDINGS = [
   { code: "111", floors: [{ floorNo: 1 }, { floorNo: 2 }] },
@@ -51,7 +51,12 @@ test("ประเภทการใช้งานที่ตั้งเอ�
 
 test("อาคาร 111 รวมส่วนต่อเติม: แผ่นชั้นเดียวครอบสองก้อน ตัวเดิมอยู่ที่เดิมบนพื้นแคมปัส", () => {
   assert.deepEqual(B111.size, [47, 24]);
-  assert.deepEqual(campusPositions(["111"])[0], [37.6, -30.5]);
+  assert.deepEqual(campusPositions(["111"], [B111.size])[0], [37.6, -30.5]);
+  assert.equal(campusSkin("111", B111.size), "111");
+  // ข้อมูลอาคารยังเป็นขนาดเดิม (ยังไม่รวมส่วนต่อเติม) = ตำแหน่งและผิวนอกแบบเดิม
+  assert.deepEqual(campusPositions(["111"], [[30, 15.5]])[0], [36, -22]);
+  assert.deepEqual(campusPositions(["111"])[0], [36, -22]);
+  assert.equal(campusSkin("111", [30, 15.5]), "111s");
   // ปลายใต้ของแผ่น (สัดส่วน x = 0) ยังอยู่ที่ z = -7 และตัวเดิมกว้าง 15.5 ม. กลางอยู่ที่ x = 36 เหมือนก่อนรวม
   assert.ok(Math.abs(B111.pos[1] + B111.size[0] / 2 + 7) < 1e-9);
   const west = B111.pos[0] - B111.size[1] / 2, x0 = west + B111.y0 * B111.size[1], x1 = west + B111.y1 * B111.size[1];

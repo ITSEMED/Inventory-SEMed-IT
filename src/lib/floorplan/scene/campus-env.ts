@@ -293,7 +293,7 @@ const brickTex = () => canvasTexture(512, 512, (c) => {
  * floors = จำนวนชั้น · gap = ระยะซ้อนชั้นที่ระดับแคมปัส · wallH = ความสูงผนังของชั้น · null = ไม่มีแบบของอาคารนี้
  */
 export function buildBuildingSkin(code: string, floors: number, gap: number, wallH: number, dark: boolean): EnvPart | null {
-  if (!["111", "115", "123"].includes(code) || floors < 1) return null;
+  if (!["111", "111s", "115", "123"].includes(code) || floors < 1) return null;
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch(), H = (floors - 1) * gap + wallH;
   const tex = (map: THREE.Texture, lit?: THREE.Texture) => { const m = new THREE.MeshLambertMaterial({ map, color: K.tint, ...(dark && lit ? { emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0.85 } : {}) }); m.userData.base = 1; part.mats.push(m as Mat); return m; };
   /** แผ่นผนังหันออกนอกอาคาร: จุดกลาง (x, z) กว้าง w หันตามมุม rotY */
@@ -310,6 +310,14 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     b.box(26.6, 0.28, 15.6, 0, H, 0, K.walk); b.box(6, 1.7, 4.5, -7, H + 0.28, -2, K.wall); b.cyl(1, 1.4, 4, H + 0.28, 3, K.white); b.cyl(1, 1.4, 6.6, H + 0.28, 3, K.white);
     for (let i = 0; i < 6; i++) { b.box(1.1, 0.9, 0.8, -11 + i * 1.5, H + 0.28, 5.6, K.white); b.box(0.8, 0.6, 0.04, -11 + i * 1.5, H + 0.42, 6.02, K.glass); }
     b.cyl(0.08, 1.2, 9.5, H + 0.28, -4.5, K.pole); b.cyl(0.1, 0.25, 9.5, H + 1.5, -4.2, K.white, 1.1); b.cyl(0.06, 5, -7, H + 1.98, -2, K.pole, 0.03); b.box(1.4, 0.05, 0.05, -7, H + 5.6, -2, K.pole); b.box(1, 0.05, 0.05, -7, H + 4.8, -2, K.pole);
+  } else if (code === "111s") {
+    // ตัวอาคารเดิมก้อนเดียว (ข้อมูลอาคารยังไม่รวมส่วนต่อเติม — floor-view.pure.ts is111Merged): 2 ชั้น ยาวตามแนวเหนือ-ใต้ ผนังขาว หลังคาเมทัลชีทเทา ผนังอิฐโชว์แนวสูงเลยหลังคาพร้อมป้ายสีทองด้านที่หันเข้าซอย และส่วนต่อเติมหลังคาแดงด้านใต้
+    const wall = tex(windowsTex(floors, 10, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf"), litTex(floors, 10)), brick = tex(brickTex());
+    face(wall, 26, 0, -7.5 - O, Math.PI); face(wall, 26, 0, 7.5 + O, 0); face(wall, 15, -13 - O, 0, -Math.PI / 2); face(wall, 15, 13 + O, 0, Math.PI / 2);
+    const fw = new THREE.Mesh(new THREE.BoxGeometry(8, H + 2.6, 0.6), brick); fw.position.set(-6.5, (H + 2.6) / 2, -7.95); fw.castShadow = true; part.group.add(fw);
+    b.box(26.8, 0.22, 15.8, 0, H, 0, K.roofGrey); b.box(26.8, 0.5, 7, 0, H + 0.22, 0, K.roofGrey); b.box(26.8, 0.3, 2, 0, H + 0.72, 0, K.roofGrey);
+    for (const x of [1.5, 3.3, 5.1, 6.9]) b.box(1.1, 0.8, 0.5, x, 1.1, -7.95, K.white);
+    b.box(7, 2.9, 9.5, -17, 0, 1.5, K.wall); b.hip(8.4, 2.2, 10.9, -17, 2.9, 1.5, K.roofRed);
   } else if (code === "111") {
     // 2 ชั้น ยาวตามแนวเหนือ-ใต้ สองก้อนติดกันบนแผ่นชั้นเดียว (สัดส่วนจาก B111 — แกน x ของแผ่น = ใต้ → เหนือ · แกน z = ตะวันตก → ตะวันออก)
     // ตัวเดิม: ผนังขาว หลังคาเมทัลชีทเทา ผนังอิฐโชว์แนวสูงเลยหลังคาพร้อมป้ายสีทองด้านที่หันเข้าซอย และส่วนหลังคาแดงด้านใต้

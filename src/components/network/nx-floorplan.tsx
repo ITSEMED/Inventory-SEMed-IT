@@ -235,11 +235,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   /** ห้องของแต่ละชั้นเป็นสัดส่วน 0..1 (ใช้ทั้งวาดฉาก หาประตู และหาเส้นทางเดิน) */
   const walkRooms = useMemo<WalkRoom[][][]>(() => buildings.map((bd) => bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room", noVisit: roomNoVisitOf(r.label ?? "", r.usage), openings: r.openings, cut: r.cut })))), [buildings]);
   const sceneBuildings = useMemo<SceneBuilding[]>(() => {
-    const pos = campusPositions(buildings.map((x) => x.code)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
+    const pos = campusPositions(buildings.map((x) => x.code), buildings.map((x) => [x.buildingW, x.buildingH] as const)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
     return buildings.map((bd, bi) => ({
       pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
       // อาคารที่ผู้ใช้ตั้งตำแหน่งเอง (campusX/Z) ไม่ใช้มุมหมุนและผิวนอกของแคมปัสจริง
-      rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code),
+      rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code, [bd.buildingW, bd.buildingH]),
       size: [bd.buildingW, bd.buildingH],
       floors: bd.floors.map((fl, fi) => { const wr = walkRooms[bi][fi], opens = roomOpenings(wr); return fl.rooms.map((r, i) => ({ x: wr[i].x, y: wr[i].y, w: wr[i].w, h: wr[i].h, kind: wr[i].kind, accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, runs: roomWallRuns(wr[i], opens[i], [bd.buildingW, bd.buildingH]), rects: roomRects(wr[i]), floor: roomFloorKindOf(r.label ?? "", r.usage) })); }),
       outlines: bd.floors.map((fl) => fl.outline), partitions: bd.floors.map((fl) => fl.partitions),
