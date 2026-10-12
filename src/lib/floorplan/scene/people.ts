@@ -27,7 +27,8 @@ export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่�
 const CYL = 9, BALL = 7, FOLDER = 0xe8c56a, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
 /** scale = ขยายตัวคนทั้งตัว (คนเดินระหว่างอาคารที่ระดับแคมปัสขยายให้เห็นจากระยะไกล) */
-export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors, scale = 1): Crowd {
+/** inv = ตัวแปลงกลับของการยืดกลุ่มชั้น (อาคารที่ขนาดจริงไม่ใช่ 26 × 15) — ใส่แล้วตัวคนไม่ถูกยืดตามแผ่นชั้น */
+export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors, scale = 1, inv?: THREE.Matrix4): Crowd {
   const n = specs.length;
   const cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), mat, n * CYL);
   const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 10), mat, n * BALL);
@@ -102,7 +103,8 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
-      root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away && !faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
+      root.makeTranslation(x, 0, z); if (inv) root.multiply(inv);
+      root.multiply(rot.makeRotationY(yaw[i] + (st.away && !faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
       const hidden = waiting || (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (!!hideAway && st.away), sc = hidden ? 0 : scale;
       shown[i] = hidden ? 0 : 1;
       if (sc !== 1) root.multiply(rot.makeScale(sc, sc, sc));

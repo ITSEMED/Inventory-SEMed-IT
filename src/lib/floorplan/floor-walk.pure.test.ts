@@ -113,3 +113,13 @@ test("nearestWallRun: ดูดเข้าผนังที่ใกล้จ�
   assert.equal(nearestWallRun(runs, 13, 7.5, 1), null, "กลางห้องห่างผนังเกินระยะ");
   assert.equal(nearestWallRun([roomWallRuns({ x: 0.1, y: 0.1, w: 0.04, h: 0.5, kind: "room" }, [])], 3.1, 1.4, 2)!.run.side, "w", "ผนังบนยาว 1.04 วางช่อง 2 ไม่ได้ จึงไปผนังข้างที่ยาวพอ");
 });
+
+test("ขนาดจริงของอาคาร: ความกว้างช่องเปิดเป็นเมตรจริง จึงแคบลงบนแผ่นชั้นตามสัดส่วนของแกนที่ผนังวางอยู่", () => {
+  const ops = [{ side: "s" as const, pos: 0.5, width: 2, type: "door" }, { side: "e" as const, pos: 0.5, width: 2, type: "door" }];
+  const gap = (size?: [number, number]) => roomWallRuns(BOX, ops, size).flatMap((r) => r.gaps.map((g) => [r.horiz, +(g.to - g.from).toFixed(6)]));
+  assert.deepEqual(gap(), [[false, 2], [true, 2]]);
+  assert.deepEqual(gap([26, 15]), [[false, 2], [true, 2]], "ขนาดเท่าแผ่นชั้น = ไม่เปลี่ยน");
+  assert.deepEqual(gap([52, 30]), [[false, 1], [true, 1]], "อาคารใหญ่สองเท่า ช่องเปิดกินผนังครึ่งเดียว");
+  assert.deepEqual(gap([52, 15]), [[false, 2], [true, 1]], "ยืดเฉพาะแกน x กระทบเฉพาะผนังแนวนอน");
+  assert.equal(nearestWallRun([roomWallRuns(BOX, [])], 6.6, 11.2, 2, 3, [52, 15])!.along, 7, "เงาตัวอย่างชิดมุมได้มากขึ้นเมื่อช่องเปิดแคบลงบนแผ่นชั้น");
+});

@@ -14,6 +14,12 @@ import { OPENING_BY_TYPE, roomPolygon } from "./editor.pure";
 export type Pt = [number, number];
 
 export const PLATE_W = 26, PLATE_D = 15, CELL = 0.5, DOOR_W = 1.3;
+/**
+ * ขนาดจริงของอาคาร (เมตร กว้าง × ลึก) — พิกัดทั้งหมดยังคิดบนแผ่นชั้น 26 × 15 หน่วย แล้วฉากยืดกลุ่มของชั้นตามสัดส่วนนี้ (floor-scene.ts)
+ * สิ่งที่วัดเป็นเมตรจริง (ความกว้างประตู/หน้าต่าง) จึงต้องหารด้วยสัดส่วนของแกนที่มันวางอยู่ก่อนใช้บนแผ่นชั้น
+ */
+export type PlateSize = [w: number, d: number];
+export const plateScale = (size?: PlateSize | null): [sx: number, sz: number] => [(size?.[0] || PLATE_W) / PLATE_W, (size?.[1] || PLATE_D) / PLATE_D];
 const COLS = Math.round(PLATE_W / CELL), ROWS = Math.round(PLATE_D / CELL);
 /** ห้องที่มีผนัง (คนต้องเข้าทางประตู) · บันไดเป็นก้อนทึบ · พื้นที่เปิด/โถง/ป้ายข้อความไม่มีผนัง */
 export const hasWalls = (kind: string) => kind === "room" || kind === "lift";
@@ -55,7 +61,8 @@ export interface WallGap { from: number; to: number; type: string; pass: boolean
 /** side = ผนังของกรอบห้องที่แนวนี้อยู่ (null = ผนังด้านในของมุมที่ตัด วางช่องเปิดไม่ได้) */
 export interface WallRun { horiz: boolean; at: number; from: number; to: number; out: 1 | -1; side: "n" | "e" | "s" | "w" | null; gaps: WallGap[] }
 /** แนวผนังทุกด้านของห้อง (รวมด้านในของมุมที่ตัด) พร้อมช่องเปิดที่ตกอยู่บนด้านนั้น — ฉากใช้วาดผนัง และ buildWalkGrid ใช้กันทางเดิน ต้องตรงกันเสมอ */
-export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
+export function roomWallRuns(r: WalkRoom, ops: WalkOpening[], size?: PlateSize | null): WallRun[] {
+  const [sx, sz] = plateScale(size);
   const x0 = r.x * PLATE_W, y0 = r.y * PLATE_D, w = r.w * PLATE_W, h = r.h * PLATE_D, eq = (a: number, b: number) => Math.abs(a - b) < 1e-6;
   const pts = roomPolygon(r.cut ?? null).map(([px, py]) => [x0 + px * w, y0 + py * h]);
   return pts.map((a, i) => {
@@ -65,7 +72,7 @@ export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
     const side: WallRun["side"] = horiz ? (eq(at, y0) ? "n" : eq(at, y0 + h) ? "s" : null) : eq(at, x0) ? "w" : eq(at, x0 + w) ? "e" : null;
     const gaps: WallGap[] = [];
     if (side) for (const o of ops.map((x, k) => ({ o: x, k, c: horiz ? x0 + x.pos * w : y0 + x.pos * h })).filter((x) => x.o.side === side).sort((p, q) => p.c - q.c)) {
-      const gf = Math.max(from, o.c - o.o.width / 2, gaps.length ? gaps[gaps.length - 1].to : from), gt = Math.min(to, o.c + o.o.width / 2);
+      const half = o.o.width / (horiz ? sx : sz) / 2, gf = Math.max(from, o.c - half, gaps.length ? gaps[gaps.length - 1].to : from), gt = Math.min(to, o.c + half);
       if (o.c > from && o.c < to && gt - gf > 0.2) gaps.push({ from: gf, to: gt, type: o.o.type, pass: passable(o.o.type), i: o.k });
     }
     return { horiz, at, from, to, out, side, gaps };
@@ -75,9 +82,11 @@ export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
  * ผนังที่ใกล้จุด (px, py — หน่วยของแผ่นชั้น) ที่สุดสำหรับวางช่องเปิดกว้าง width: คืนลำดับห้อง ด้านของห้อง และจุดกลางช่องตามแนวผนัง (ปัดลงตาราง 0.25 และไม่เลยปลายผนัง)
  * ข้ามผนังด้านในของมุมที่ตัดและผนังที่สั้นกว่าช่อง · null = ไม่มีผนังในระยะ maxDist
  */
-export function nearestWallRun(runs: WallRun[][], px: number, py: number, width: number, maxDist = 3): { room: number; run: WallRun; along: number } | null {
+export function nearestWallRun(runs: WallRun[][], px: number, py: number, width: number, maxDist = 3, size?: PlateSize | null): { room: number; run: WallRun; along: number } | null {
+  const [sx, sz] = plateScale(size), real = width;
   let best: { room: number; run: WallRun; along: number } | null = null, bd = maxDist;
   runs.forEach((list, room) => list.forEach((run) => {
+    const width = real / (run.horiz ? sx : sz);
     if (!run.side || run.to - run.from < width + 0.1) return;
     const a = run.horiz ? px : py, perp = Math.abs((run.horiz ? py : px) - run.at), d = Math.hypot(perp, Math.max(0, run.from - a, a - run.to));
     if (d < bd) { bd = d; best = { room, run, along: Math.max(run.from + width / 2, Math.min(run.to - width / 2, Math.round(a / 0.25) * 0.25)) }; }
@@ -106,7 +115,7 @@ export interface WalkSolid { x: number; y: number; w: number; h: number }
  * ตารางช่องที่เดินได้ของชั้น: ช่องที่แนวผนังพาดผ่านถูกปิด ยกเว้นช่วงประตู · extra = จุดที่มีของตั้งอยู่ (โต๊ะ) ปิดช่องนั้นด้วย
  * solids = พื้นที่ของของวาง (props.pure.ts propFootprint) ปิดทุกช่องที่จุดกลางอยู่ข้างใน — คนจึงเดินอ้อม
  */
-export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = [], solids: WalkSolid[] = [], partitions: { x1: number; y1: number; x2: number; y2: number }[] = []): WalkGrid {
+export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = [], solids: WalkSolid[] = [], partitions: { x1: number; y1: number; x2: number; y2: number }[] = [], size?: PlateSize | null): WalkGrid {
   const blocked = new Uint8Array(COLS * ROWS), opens = roomOpenings(rooms), half = CELL * 0.55;
   const block = (x0: number, y0: number, x1: number, y1: number, skip?: (cx: number, cy: number) => boolean) => {
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -118,7 +127,7 @@ export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = [], solids: WalkS
     const x0 = room.x * PLATE_W, y0 = room.y * PLATE_D, x1 = x0 + room.w * PLATE_W, y1 = y0 + room.h * PLATE_D;
     if (room.kind === "stair") { block(x0, y0, x1, y1); return; }
     if (!hasWalls(room.kind)) return;
-    for (const run of roomWallRuns(room, opens[i])) {
+    for (const run of roomWallRuns(room, opens[i], size)) {
       const inGap = (v: number) => run.gaps.some((g) => g.pass && v >= g.from - CELL * 0.25 && v <= g.to + CELL * 0.25);
       if (run.horiz) block(run.from - half, run.at - half, run.to + half, run.at + half, (cx) => inGap(cx));
       else block(run.at - half, run.from, run.at + half, run.to, (_cx, cy) => inGap(cy));

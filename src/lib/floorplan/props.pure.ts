@@ -6,7 +6,7 @@
  * asset = รหัสหมวดทรัพย์สินที่ผูกทะเบียนกับของชิ้นนี้ได้ (ไม่มี = ของตกแต่งล้วน)
  * เพิ่มของ 1 ชนิด = เพิ่มทั้งใน PROP_CATALOG และ PROP_BUILDERS (เทสต์บังคับว่าครบและไม่ล้นกรอบ)
  */
-import { PLATE_D, PLATE_W } from "./floor-walk.pure";
+import { PLATE_D, PLATE_W, type PlateSize } from "./floor-walk.pure";
 
 export type PropMat = "white" | "steel" | "dark" | "wood" | "blue" | "green" | "glass" | "red" | "screen" | "fabric" | "yellow" | "carton" | "teal" | "skin";
 export const PROP_COLORS: Record<PropMat, number> = {
@@ -566,10 +566,11 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
 /** ของที่คนในฉากเดินมาแวะ (ยืนด้านหน้า) */
 const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk", "cafe", "reg", "bp", "eye", "blood", "lung", "hearing", "xray", "scale", "weigh", "urinedrop", "ekg", "doctor", "result", "labelprinter", "microwave", "sink"]);
 /** จุดยืนหน้าของชิ้นนี้ (สัดส่วน 0..1) — null = ไม่ใช่ของที่คนแวะ */
-export function propVisitSpot(p: PlacedProp): [number, number] | null {
+/** size = ขนาดจริงของอาคาร (ระยะเป็นเมตรจริง จึงหารด้วยขนาดจริง ไม่ใช่ขนาดแผ่นชั้น) */
+export function propVisitSpot(p: PlacedProp, size?: PlateSize | null): [number, number] | null {
   const def = PROP_BY_TYPE[p.type]; if (!def || !PROP_VISIT.has(p.type)) return null;
   const a = (p.rotation * Math.PI) / 180, reach = (def.d / 2) * p.scale + 0.6;
-  return [p.x + (-Math.sin(a) * reach) / PLATE_W, p.y + (Math.cos(a) * reach) / PLATE_D];
+  return [p.x + (-Math.sin(a) * reach) / (size?.[0] || PLATE_W), p.y + (Math.cos(a) * reach) / (size?.[1] || PLATE_D)];
 }
 /**
  * สถานะของของวางที่ผูกทะเบียน จากสถานะเครื่องและวันหมดประกัน — ฉากวาดไฟสถานะเหนือของ การ์ดแสดงข้อความ
@@ -591,9 +592,9 @@ export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(P
 /** ปัดตำแหน่ง (สัดส่วน 0..1) ให้ลงตารางย่อย PROP_SNAP หน่วย — ของวางเรียงชิดกันได้ */
 export const snapPropPos = (x: number, y: number): [number, number] => [Math.round((x * PLATE_W) / PROP_SNAP) * PROP_SNAP / PLATE_W, Math.round((y * PLATE_D) / PROP_SNAP) * PROP_SNAP / PLATE_D];
 /** พื้นที่ที่ของชิ้นนี้กินบนแผ่นชั้น (สัดส่วน 0..1 มุมบนซ้าย + ขนาด) — หมุน 90/270 สลับกว้างกับลึก · null = ไม่รู้จักชนิด */
-export function propFootprint(p: PlacedProp): { x: number; y: number; w: number; h: number } | null {
+export function propFootprint(p: PlacedProp, size?: PlateSize | null): { x: number; y: number; w: number; h: number } | null {
   const def = PROP_BY_TYPE[p.type]; if (!def) return null;
-  const turned = Math.round(p.rotation / 90) % 2 !== 0, w = ((turned ? def.d : def.w) * p.scale) / PLATE_W, h = ((turned ? def.w : def.d) * p.scale) / PLATE_D;
+  const turned = Math.round(p.rotation / 90) % 2 !== 0, w = ((turned ? def.d : def.w) * p.scale) / (size?.[0] || PLATE_W), h = ((turned ? def.w : def.d) * p.scale) / (size?.[1] || PLATE_D);
   return { x: p.x - w / 2, y: p.y - h / 2, w, h };
 }
 
@@ -609,8 +610,8 @@ export const propHasStaff = (type: string) => (STAFF_SEATS[type]?.length ?? 0) >
  * ที่นั่งของเจ้าหน้าที่ประจำจุดบนแผ่นชั้น: x, y = สัดส่วน 0..1 · yaw = ทิศที่หันตอนนั่ง (เรเดียน แบบเดียวกับ PersonSpec.seatYaw)
  * side = จุดยืนข้างเก้าอี้ (ลุกแล้วก้าวออกข้าง) · หมุนและย่อขยายตามของชิ้นนั้น
  */
-export function propStaffSeats(p: PlacedProp): { x: number; y: number; yaw: number; side: [number, number]; shirt: PropMat }[] {
+export function propStaffSeats(p: PlacedProp, size?: PlateSize | null): { x: number; y: number; yaw: number; side: [number, number]; shirt: PropMat }[] {
   const a = (p.rotation * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
-  const at = (lx: number, lz: number): [number, number] => [p.x + ((lx * c - lz * sn) * p.scale) / PLATE_W, p.y + ((lx * sn + lz * c) * p.scale) / PLATE_D];
+  const at = (lx: number, lz: number): [number, number] => [p.x + ((lx * c - lz * sn) * p.scale) / (size?.[0] || PLATE_W), p.y + ((lx * sn + lz * c) * p.scale) / (size?.[1] || PLATE_D)];
   return (STAFF_SEATS[p.type] ?? []).map((st) => { const [x, y] = at(st.x, st.z); return { x, y, yaw: (st.dir === 1 ? 0 : Math.PI) - a, side: at(st.x + 0.42, st.z), shirt: st.shirt }; });
 }

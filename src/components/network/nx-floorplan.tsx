@@ -228,11 +228,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
       // อาคารที่ผู้ใช้ตั้งตำแหน่งเอง (campusX/Z) ไม่ใช้มุมหมุนและผิวนอกของแคมปัสจริง
       rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code),
-      floors: bd.floors.map((fl, fi) => { const wr = walkRooms[bi][fi], opens = roomOpenings(wr); return fl.rooms.map((r, i) => ({ x: wr[i].x, y: wr[i].y, w: wr[i].w, h: wr[i].h, kind: wr[i].kind, accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, runs: roomWallRuns(wr[i], opens[i]), rects: roomRects(wr[i]), floor: roomFloorKindOf(r.label ?? "", r.usage) })); }),
+      size: [bd.buildingW, bd.buildingH],
+      floors: bd.floors.map((fl, fi) => { const wr = walkRooms[bi][fi], opens = roomOpenings(wr); return fl.rooms.map((r, i) => ({ x: wr[i].x, y: wr[i].y, w: wr[i].w, h: wr[i].h, kind: wr[i].kind, accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, runs: roomWallRuns(wr[i], opens[i], [bd.buildingW, bd.buildingH]), rects: roomRects(wr[i]), floor: roomFloorKindOf(r.label ?? "", r.usage) })); }),
       outlines: bd.floors.map((fl) => fl.outline), partitions: bd.floors.map((fl) => fl.partitions),
     }));
   }, [buildings, walkRooms]);
   const sceneLive = useMemo(() => { const tours: SceneTour[] = [], staff = new Map<number, SceneStaff[]>(); const desks = buildings.flatMap((bd, bi) => {
+    const size: [number, number] = [bd.buildingW, bd.buildingH];
     // จุดยืนหน้าลิฟต์ (ไม่มีลิฟต์ใช้บันได) ของแต่ละชั้น — คนบางโต๊ะเดินมาที่นี่แล้วไปโผล่ชั้นติดกัน
     const lift = (rooms: WalkRoom[]): Pt | null => {
       const li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doorFront(rooms, li, 0.8) : null;
@@ -252,11 +254,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     };
     const per = bd.floors.map((fl, fi) => {
       const rooms = walkRooms[bi][fi];
-      return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? []), fl.partitions), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
+      return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p, size) ?? []), fl.partitions, size), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p, size); return s ? [s] : []; }), lift: lift(rooms) };
     });
     // ลูกค้ามาตรวจสุขภาพ: ชั้นที่วางจุดตรวจตามลำดับไว้ตั้งแต่ 2 จุด มีลูกค้า 3 คนเดินไล่ตามลำดับ (เข้า-ออกทางลิฟต์/บันได หรือกลางทางเดิน)
     bd.floors.forEach((fl, fi) => {
-      const me = per[fi], stops = checkSeq.flatMap((type) => { const p = fl.props.find((x) => x.type === type), s = p ? propVisitSpot(p) : null; return s ? [s] : []; });
+      const me = per[fi], stops = checkSeq.flatMap((type) => { const p = fl.props.find((x) => x.type === type), s = p ? propVisitSpot(p, size) : null; return s ? [s] : []; });
       if (stops.length < 2) return;
       const gate: Pt = me.lift ?? [0.5, corridorY(me.rooms)], pts = [gate, ...stops, gate], legs: Pt[][] = [];
       for (let i = 1; i < pts.length; i++) { const leg = findPath(me.grid, pts[i - 1], pts[i]); if (leg && leg.length > 1) legs.push(leg); }
@@ -264,7 +266,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     });
     // เจ้าหน้าที่ประจำจุด (ของวางที่มีที่นั่งเจ้าหน้าที่): สลับไปแวะตู้น้ำ/เครื่องถ่ายเอกสาร เดินไปคุยกับเจ้าหน้าที่จุดถัดไป และเดินไปลิฟต์ (ไปส่งเอกสาร หายไปช่วงหนึ่ง) — ไม่ลุกตอนมีลูกค้าอยู่หน้าจุด
     bd.floors.forEach((fl, fi) => {
-      const me = per[fi], seats = fl.props.flatMap((pr) => propStaffSeats(pr).map((st) => ({ pr, st })));
+      const me = per[fi], seats = fl.props.flatMap((pr) => propStaffSeats(pr, size).map((st) => ({ pr, st })));
       seats.forEach(({ pr, st }, k) => {
         const from: Pt = st.side, seed = Math.abs(pr.id) + k, routes: SceneStaff["routes"] = [];
         const go = (to: Pt, extra?: { hide?: boolean; face?: Pt }) => { const path = findPath(me.grid, from, to); if (path && path.length > 1) routes.push({ pts: path, ...extra }); };
@@ -273,7 +275,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
         const mate = seats.length > 1 ? seats[(k + 1) % seats.length].st : null;
         if (mate) go(mate.side, { face: [mate.x, mate.y] });
         if (me.lift) go(me.lift, { hide: true });
-        staff.set(pr.id, [...(staff.get(pr.id) ?? []), { seat: [st.x, st.y], side: st.side, yaw: st.yaw, shirt: PROP_COLORS[st.shirt], routes, hold: propVisitSpot(pr) ?? undefined }]);
+        staff.set(pr.id, [...(staff.get(pr.id) ?? []), { seat: [st.x, st.y], side: st.side, yaw: st.yaw, shirt: PROP_COLORS[st.shirt], routes, hold: propVisitSpot(pr, size) ?? undefined }]);
       });
     });
     return bd.floors.flatMap((fl, fi) => pairUp(per[fi], fl.desks.map((d) => {
@@ -430,7 +432,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     if (!r || !list[openSel.i]) return;
     fn(o);
     o.width = Math.round(Math.max(OPENING_MIN_W, Math.min(OPENING_MAX_W, o.width)) * 100) / 100;
-    o.pos = clampOpeningPos(o.pos, o.width, o.side === "n" || o.side === "s" ? r.w * PLATE_W : r.h * PLATE_D);
+    o.pos = clampOpeningPos(o.pos, o.width, o.side === "n" || o.side === "s" ? r.w * (building?.buildingW || PLATE_W) : r.h * (building?.buildingH || PLATE_D));
     saveOpenings([[openSel.ri, list.map((x, k) => (k === openSel.i ? o : x))]], `แก้${OPENING_BY_TYPE[o.type]?.label ?? "ช่องเปิด"}`, null);
   }
   function removeOpening() {
@@ -555,7 +557,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   // คีย์ลัดของประตู/หน้าต่างที่เลือก: ← → เลื่อนตามผนังทีละ 25 ซม. · Delete เอาออก
   useEffect(() => {
     if (!canEdit || !selOpen || b === null || f === null) return;
-    const r = walkRooms[b][f][openSel!.ri], len = selOpen.side === "n" || selOpen.side === "s" ? r.w * PLATE_W : r.h * PLATE_D;
+    const r = walkRooms[b][f][openSel!.ri], len = selOpen.side === "n" || selOpen.side === "s" ? r.w * (building?.buildingW || PLATE_W) : r.h * (building?.buildingH || PLATE_D);
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, textarea, select, [role='dialog']")) return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); editOpening((o) => { o.pos += ((e.key === "ArrowLeft" ? -1 : 1) * 0.25) / len; }); }
@@ -891,7 +893,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           })()}
 
           {selOpen && openSel && floor && !selPin && !selDesk && !selProp && (() => {
-            const room = floor.rooms[openSel.ri], wr = walkRooms[b!][f!][openSel.ri], def = OPENING_BY_TYPE[selOpen.type], len = selOpen.side === "n" || selOpen.side === "s" ? wr.w * PLATE_W : wr.h * PLATE_D;
+            const room = floor.rooms[openSel.ri], wr = walkRooms[b!][f!][openSel.ri], def = OPENING_BY_TYPE[selOpen.type], len = selOpen.side === "n" || selOpen.side === "s" ? wr.w * (building?.buildingW || PLATE_W) : wr.h * (building?.buildingH || PLATE_D);
             const editable = canEdit && room?.roomId !== undefined, last = !selOpen.auto && (room?.openings?.length ?? 0) === 1;
             return (
               <div className="nxfp-box"><div className="nxfp-det">
