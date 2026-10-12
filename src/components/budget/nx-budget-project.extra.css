@@ -14,7 +14,8 @@
 .nxpj-fs .nxpj-grid.fs > .nxpj-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .nxpj-fs .nxpj-gh { padding-right: 200px; }
 /* ปุ่มออกจากเต็มจอลอยมุมจอ ไม่เลื่อนหายไปกับตาราง */
-.nasx .nxpj-exit { position: fixed; right: 16px; top: 14px; z-index: 6; background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+/* z-index ต้องสูงกว่าการ์ดเต็มจอ (.nxpj-grid.fs = 40) ไม่งั้นการ์ดบังปุ่มจนกดไม่ได้ (เจอตอนทดสอบบน production 2569-10-12) */
+.nasx .nxpj-exit { position: fixed; right: 16px; top: 14px; z-index: 45; background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
 .nxpj-fs .nxpj-wk .hd { position: sticky; top: 0; z-index: 3; background: var(--nx-bg); }
 .nxpj-fs .nxpj-wk .mh { box-sizing: border-box; height: 34px; }
 .nxpj-fs .nxpj-wk .wh { top: 34px; }
