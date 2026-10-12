@@ -64,8 +64,8 @@ export const ROOM_TABS: readonly SubnavTab[] = [
 ];
 
 // ยกเครื่องโมดูล vendor/contract 2569-09-23 — /vendors (ผู้ให้บริการ) กับ /contracts (ทะเบียนสัญญา
-// ทั้งองค์กร) แยกเป็นคนละหน้าแล้ว ใช้ subnav ร่วมกันนี้ตัวเดียว /reports/vendors (คะแนนร้านซ่อม) ก็อยู่
-// ในกลุ่มเดียวกัน — หน้านั้นจงใจไม่ใช้ PageShell (ซ่อนหัวเรื่องตอนพิมพ์) จึงไม่ได้ใส่ VendorSubnav ให้
+// ทั้งองค์กร) แยกเป็นคนละหน้าแล้ว ใช้ subnav ร่วมกันนี้ตัวเดียว · /reports/vendors (คะแนนร้านซ่อม) อยู่ในกลุ่มเดียวกัน
+// และแสดง subnav นี้ด้วยตั้งแต่ย้ายเข้าธีม nx (2569-10-12)
 export const VENDOR_TABS: readonly SubnavTab[] = [
   { href: "/vendors", label: "ผู้ให้บริการ", icon: Store, exact: true },
   { href: "/contracts", label: "สัญญา", icon: FileSignature },
