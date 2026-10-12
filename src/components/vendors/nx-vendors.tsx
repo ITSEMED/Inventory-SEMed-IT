@@ -20,7 +20,7 @@ import "./nx-vendors.css";
 
 /**
  * ผู้ให้บริการ แบบ B "นามบัตรข้างรายชื่อ" (docs/mockups/vendors-nx-minimal-b.html)
- * เส้นเวลาสัญญา 12 เดือน → ช่องค้นหา + สลับมุมมอง → ซ้าย: รายชื่อจัดกลุ่มตามสิ่งที่เราใช้ · ขวา: นามบัตรของร้านที่เลือก
+ * ช่องค้นหา + สลับมุมมอง → เส้นเวลาสัญญา 12 เดือน → ซ้าย: รายชื่อจัดกลุ่มตามสิ่งที่เราใช้ · ขวา: นามบัตรของร้านที่เลือก
  * จอแคบ (กล่องหน้ากว้างไม่ถึง 900px) แตะร้านแล้วนามบัตรเปิดเป็นหน้าต่าง · ปุ่ม "ตาราง" = ตารางเรียงได้ เลือกคอลัมน์ได้
  * ตรรกะที่ไม่ผูกกับหน้าจอ (จัดกลุ่ม ค้นหา เส้นเวลา) อยู่ที่ src/lib/vendors/vendor-view.pure.ts
  */
@@ -509,6 +509,23 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
 
   return (
     <div className={`nxvd nx-enter${view === "book" ? " is-book" : ""}`} ref={rootRef}>
+      <div className="nxvd-bar">
+        <label className="nxvd-find">
+          <span className="nx-sr">ค้นหาผู้ให้บริการ</span>
+          <Search aria-hidden="true" />
+          <input ref={searchRef} type="search" autoComplete="off" placeholder="ค้นหาชื่อร้าน ผู้ติดต่อ เบอร์โทร ประเภทบริการ" value={query}
+            onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
+          {!query && <kbd aria-hidden="true">/</kbd>}
+        </label>
+        <div className="nxvd-view" role="group" aria-label="มุมมอง">
+          <button type="button" aria-pressed={view === "book"} onClick={() => setView("book")}>รายชื่อ</button>
+          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>ตาราง</button>
+        </div>
+        <VendorCreateDialog vendors={vendors} trigger={(open) => (
+          <button type="button" className="nxvd-btn solid nxvd-add" onClick={open}><Plus aria-hidden="true" />เพิ่มผู้ให้บริการ</button>
+        )} />
+      </div>
+
       {timeline.total > 0 && (
         <section className={`nxvd-tl${timeline.hot || timeline.expired ? " hot" : ""}`} aria-label="เส้นเวลาสัญญา">
           <div className="nxvd-tlh">
@@ -537,23 +554,6 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
           ))}
         </section>
       )}
-
-      <div className="nxvd-bar">
-        <label className="nxvd-find">
-          <span className="nx-sr">ค้นหาผู้ให้บริการ</span>
-          <Search aria-hidden="true" />
-          <input ref={searchRef} type="search" autoComplete="off" placeholder="ค้นหาชื่อร้าน ผู้ติดต่อ เบอร์โทร ประเภทบริการ" value={query}
-            onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
-          {!query && <kbd aria-hidden="true">/</kbd>}
-        </label>
-        <div className="nxvd-view" role="group" aria-label="มุมมอง">
-          <button type="button" aria-pressed={view === "book"} onClick={() => setView("book")}>รายชื่อ</button>
-          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>ตาราง</button>
-        </div>
-        <VendorCreateDialog vendors={vendors} trigger={(open) => (
-          <button type="button" className="nxvd-btn solid nxvd-add" onClick={open}><Plus aria-hidden="true" />เพิ่มผู้ให้บริการ</button>
-        )} />
-      </div>
 
       {view === "table" ? box : <div className="nxvd-two">{box}{card}</div>}
 
