@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { savePriceComparisonItems } from "@/lib/actions/price-compare";
 import { MAX_ITEMS, formatMoney2, validateItemsDraft } from "@/lib/price-compare/price-compare.pure";
@@ -91,7 +92,7 @@ export function ItemsDialog({ comparisonId, items, onClose }: { comparisonId: nu
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={`${NX_DIALOG} sm:max-w-2xl`}>
           <DialogHeader>
             <DialogTitle>รายการที่จะซื้อ</DialogTitle>
             <DialogDescription>พิมพ์ชื่อรายการตามที่ขอใบเสนอราคา ลบรายการเดิม = ลบราคาที่ร้านเสนอไว้ของรายการนั้นด้วย</DialogDescription>

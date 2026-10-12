@@ -5,10 +5,15 @@ import { thDateKey } from "@/lib/business-hours";
 import { getSignedUrls } from "@/lib/media";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
-import { matchVendorByName } from "@/lib/vendor-name";
+import { matchVendorByName, normalizeVendorName } from "@/lib/vendor-name";
 import {
-  applySnapshot, computeComparison, isQuoteExpired, type ComparisonResult, type ItemInput, type QuoteInput, type VatMode, type Weights,
+  DEFAULT_WEIGHTS, applySnapshot, assessWeights, computeComparison, isQuoteExpired,
+  type ComparisonResult, type ItemInput, type QuoteInput, type VatMode, type Weights,
 } from "@/lib/price-compare/price-compare.pure";
+import {
+  DEFAULT_WEIGHTS_SETTING_KEY, buildVendorSuggestions, priceLadder,
+  type PriceLadder, type QuoteHistoryLine, type VendorSuggestion,
+} from "@/lib/price-compare/price-compare-view.pure";
 
 /**
  * ตัวโหลดข้อมูลเครื่องมือเปรียบเทียบราคา — ไม่ใช่ไฟล์ "use server" (ไม่เปิดเป็น RPC) และไม่ครอบ unstable_cache โดยตั้งใจ
@@ -54,6 +59,29 @@ const weightsOf = (c: { weightPrice: number; weightDelivery: number; weightWarra
   price: c.weightPrice, delivery: c.weightDelivery, warranty: c.weightWarranty, quality: c.weightQuality,
 });
 
+type Dec = { toString(): string };
+type CalcRow = {
+  items: { id: number; quantity: Dec; refUnitPrice: Dec | null }[];
+  quotes: {
+    id: number; vendorName: string; vatMode: VatMode; vatRate: Dec; discount: Dec; otherCharges: Dec; netOverride: Dec | null;
+    deliveryDays: number | null; warrantyMonths: number | null; qualityScore: number | null; sortOrder: number;
+    lines: { itemId: number; unitPrice: Dec | null; notOffered: boolean }[];
+  }[];
+};
+
+/** แถวจากฐานข้อมูล → ข้อมูลเข้าของ computeComparison (ที่เดียว ใช้ทั้งหน้าใบและหน้ารายการ) */
+function toCalcInput(c: CalcRow): { items: ItemInput[]; quotes: QuoteInput[] } {
+  return {
+    items: c.items.map((i) => ({ id: i.id, quantity: Number(i.quantity), refUnitPrice: num(i.refUnitPrice) })),
+    quotes: c.quotes.map((q) => ({
+      id: q.id, vendorName: q.vendorName, vatMode: q.vatMode, vatRate: Number(q.vatRate), discount: Number(q.discount),
+      otherCharges: Number(q.otherCharges), netOverride: num(q.netOverride), deliveryDays: q.deliveryDays,
+      warrantyMonths: q.warrantyMonths, qualityScore: q.qualityScore, sortOrder: q.sortOrder,
+      lines: q.lines.map((l) => ({ itemId: l.itemId, unitPrice: num(l.unitPrice), notOffered: l.notOffered })),
+    })),
+  };
+}
+
 /** ข้อมูลดิบสำหรับ computeComparison — ใช้ได้ทั้งนอกและในธุรกรรม (action เลือกผู้ชนะคำนวณใน transaction ที่ถือล็อกแถวแล้ว) */
 export async function loadComparisonCalcInput(db: Db, id: number) {
   const c = await db.priceComparison.findFirst({
@@ -64,13 +92,7 @@ export async function loadComparisonCalcInput(db: Db, id: number) {
     },
   });
   if (!c) return null;
-  const items: ItemInput[] = c.items.map((i) => ({ id: i.id, quantity: Number(i.quantity), refUnitPrice: num(i.refUnitPrice) }));
-  const quotes: QuoteInput[] = c.quotes.map((q) => ({
-    id: q.id, vendorName: q.vendorName, vatMode: q.vatMode, vatRate: Number(q.vatRate), discount: Number(q.discount),
-    otherCharges: Number(q.otherCharges), netOverride: num(q.netOverride), deliveryDays: q.deliveryDays,
-    warrantyMonths: q.warrantyMonths, qualityScore: q.qualityScore, sortOrder: q.sortOrder,
-    lines: q.lines.map((l) => ({ itemId: l.itemId, unitPrice: num(l.unitPrice), notOffered: l.notOffered })),
-  }));
+  const { items, quotes } = toCalcInput(c);
   const weights = weightsOf(c);
   return { comparison: c, items, quotes, weights, result: computeComparison(items, quotes, weights) };
 }
@@ -138,6 +160,12 @@ export type PcListItem = {
   id: number; compareNo: string; title: string; itemCount: number; quoteCount: number;
   status: "draft" | "selected"; selectedVendor: string | null; selectedNet: number | null;
   createdByName: string | null; createdAt: string;
+  /** ชื่อร้านที่เข้าร่วมเทียบ ตามลำดับที่กรอก */
+  vendors: string[];
+  /** ช่วงยอดสุทธิของร้านที่มียอดครบ (คำนวณสด) — น้อยกว่า 2 ร้าน = null */
+  ladder: PriceLadder | null;
+  /** จำนวนร้านที่มียอดครบและถูกจัดอันดับ */
+  rankedCount: number;
 };
 
 /** รายการใบทั้งหมด — ยอดสุทธิของใบที่เลือกแล้วอ่านจาก scoreSnapshot (ใบร่างยังไม่มียอดที่ยึดถือ แสดง "—") */
@@ -146,19 +174,75 @@ export async function listPriceComparisons(): Promise<PcListItem[]> {
     where: { deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: 500,
-    include: { quotes: { select: { id: true, vendorName: true } }, _count: { select: { items: true } } },
+    include: {
+      items: { select: { id: true, quantity: true, refUnitPrice: true } },
+      quotes: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { lines: { select: { itemId: true, unitPrice: true, notOffered: true } } } },
+    },
   });
   const names = await getNameMap(rows.map((r) => r.createdByEmail));
   return rows.map((r) => {
     const selected = r.selectedQuoteId != null ? r.quotes.find((q) => q.id === r.selectedQuoteId) : undefined;
     const snap = r.scoreSnapshot as { rows?: { quoteId: number; net: number }[] } | null;
     const net = selected ? snap?.rows?.find((x) => x.quoteId === selected.id)?.net ?? null : null;
+    const calc = toCalcInput(r);
+    const result = computeComparison(calc.items, calc.quotes, weightsOf(r));
     return {
-      id: r.id, compareNo: r.compareNo, title: r.title, itemCount: r._count.items, quoteCount: r.quotes.length,
+      id: r.id, compareNo: r.compareNo, title: r.title, itemCount: r.items.length, quoteCount: r.quotes.length,
+      vendors: r.quotes.map((q) => q.vendorName), ladder: priceLadder(result, r.selectedQuoteId), rankedCount: result.rankedCount,
       status: selected ? "selected" : "draft",
       selectedVendor: selected?.vendorName ?? null, selectedNet: net,
       createdByName: r.createdByEmail ? resolveName(names, r.createdByEmail) ?? r.createdByEmail : null,
       createdAt: r.createdAt.toISOString(),
     };
   });
+}
+
+/** น้ำหนักคะแนนเริ่มต้นของใบใหม่ — ผู้ดูแลตั้งจากหน้าต่างน้ำหนักคะแนน (AppSetting) ไม่มีหรือค่าเสีย = 50/15/15/20 */
+export async function getDefaultWeights(db: Db = prisma): Promise<Weights> {
+  const row = await db.appSetting.findUnique({ where: { key: DEFAULT_WEIGHTS_SETTING_KEY }, select: { value: true } });
+  if (!row?.value) return DEFAULT_WEIGHTS;
+  try {
+    const v = JSON.parse(row.value) as Partial<Weights>;
+    const w: Weights = { price: Number(v.price), delivery: Number(v.delivery), warranty: Number(v.warranty), quality: Number(v.quality) };
+    return assessWeights(w) ? DEFAULT_WEIGHTS : w;
+  } catch {
+    return DEFAULT_WEIGHTS;
+  }
+}
+
+/** รายการแนะนำของช่อง "ชื่อร้าน": ทะเบียนผู้ขาย + ชื่อที่เคยพิมพ์ในใบที่ยังไม่ถูกลบ (ชื่อร้านยังเป็นข้อความอิสระ ADR 0022) */
+export async function loadVendorSuggestions(): Promise<VendorSuggestion[]> {
+  const [register, past] = await Promise.all([
+    prisma.vendor.findMany({ select: { name: true, status: true } }),
+    prisma.priceQuote.findMany({ where: { comparison: { deletedAt: null } }, select: { vendorName: true }, distinct: ["vendorName"] }),
+  ]);
+  return buildVendorSuggestions(register, past.map((p) => p.vendorName));
+}
+
+/**
+ * ทุกบรรทัดราคาที่ร้านนี้เคยเสนอในใบเปรียบเทียบอื่น (ไม่นับใบในถังขยะและใบที่กำลังเปิด) เรียงใหม่ไปเก่า
+ * จับคู่ร้านด้วยชื่อที่ normalize แล้วตรงกันเท่านั้น — กรองใน JS เพราะ normalize ทำใน SQL ไม่ได้ และข้อมูลมีไม่กี่ร้อยแถว
+ */
+export async function loadVendorQuoteHistory(vendorName: string, exceptComparisonId: number | null): Promise<QuoteHistoryLine[]> {
+  const key = normalizeVendorName(vendorName.trim());
+  if (!key) return [];
+  const quotes = await prisma.priceQuote.findMany({
+    where: { comparison: { deletedAt: null, ...(exceptComparisonId != null ? { id: { not: exceptComparisonId } } : {}) } },
+    select: {
+      vendorName: true, vatMode: true, quoteDate: true,
+      comparison: { select: { compareNo: true, createdAt: true } },
+      lines: { where: { unitPrice: { not: null }, notOffered: false }, select: { unitPrice: true, item: { select: { description: true, unit: true, sortOrder: true } } } },
+    },
+    orderBy: { id: "desc" },
+    take: 2000,
+  });
+  const out: QuoteHistoryLine[] = [];
+  for (const q of quotes) {
+    if (normalizeVendorName(q.vendorName) !== key) continue;
+    const dateKey = keyOfDate(q.quoteDate) ?? thDateKey(q.comparison.createdAt);
+    for (const l of [...q.lines].sort((a, b) => a.item.sortOrder - b.item.sortOrder)) {
+      out.push({ description: l.item.description, unit: l.item.unit, unitPrice: Number(l.unitPrice), vatMode: q.vatMode, compareNo: q.comparison.compareNo, dateKey });
+    }
+  }
+  return out.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.compareNo.localeCompare(a.compareNo));
 }

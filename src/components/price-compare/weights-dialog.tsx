@@ -10,9 +10,10 @@ import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { setPriceWeights } from "@/lib/actions/price-compare";
-import { DEFAULT_WEIGHTS, assessWeights, type Weights } from "@/lib/price-compare/price-compare.pure";
+import { assessWeights, type Weights } from "@/lib/price-compare/price-compare.pure";
 import { parseIntInput } from "@/lib/price-compare/parse-input";
 
 const CRITERIA: { key: keyof Weights; label: string; hint: string }[] = [
@@ -23,16 +24,23 @@ const CRITERIA: { key: keyof Weights; label: string; hint: string }[] = [
 ];
 
 /** ปรับน้ำหนักคะแนนของใบนี้ (จำนวนเต็ม 0–100 รวม 100) — ผู้เรียก mount เฉพาะตอนเปิด */
-export function WeightsDialog({ comparisonId, weights, onClose }: { comparisonId: number; weights: Weights; onClose: () => void }) {
+export function WeightsDialog({ comparisonId, weights, defaults, isAdmin, onClose }: {
+  comparisonId: number;
+  weights: Weights;
+  defaults: Weights;
+  isAdmin: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const toText = (w: Weights): Record<keyof Weights, string> => ({ price: String(w.price), delivery: String(w.delivery), warranty: String(w.warranty), quality: String(w.quality) });
   const [baseline] = useState(() => JSON.stringify(toText(weights)));
   const [text, setText] = useState(() => toText(weights));
+  const [asDefault, setAsDefault] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const guardClose = useUnsavedChangesGuard(JSON.stringify(text) !== baseline, confirm);
+  const guardClose = useUnsavedChangesGuard(JSON.stringify(text) !== baseline || asDefault, confirm);
 
   const parsed = CRITERIA.map((c) => parseIntInput(text[c.key]));
   const sum = parsed.reduce((a, p) => a + (p.value ?? 0), 0);
@@ -50,9 +58,9 @@ export function WeightsDialog({ comparisonId, weights, onClose }: { comparisonId
       else {
         setErrors({});
         start(async () => {
-          const r = await setPriceWeights(comparisonId, w);
+          const r = await setPriceWeights(comparisonId, w, asDefault);
           if (!r.ok) { toast.error(r.error); return; }
-          toast.success("ปรับน้ำหนักคะแนนแล้ว");
+          toast.success(asDefault ? "ปรับน้ำหนักคะแนนแล้ว และใช้เป็นค่าเริ่มต้นของใบใหม่" : "ปรับน้ำหนักคะแนนแล้ว");
           onClose();
           router.refresh();
         });
@@ -66,10 +74,10 @@ export function WeightsDialog({ comparisonId, weights, onClose }: { comparisonId
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader>
             <DialogTitle>น้ำหนักคะแนน</DialogTitle>
-            <DialogDescription>กำหนดว่าแต่ละเกณฑ์มีผลต่อคะแนนรวมเท่าไร — รวมกันต้องเป็น 100 พอดี (ค่าเริ่มต้น {DEFAULT_WEIGHTS.price}/{DEFAULT_WEIGHTS.delivery}/{DEFAULT_WEIGHTS.warranty}/{DEFAULT_WEIGHTS.quality})</DialogDescription>
+            <DialogDescription>กำหนดว่าแต่ละเกณฑ์มีผลต่อคะแนนรวมเท่าไร — รวมกันต้องเป็น 100 พอดี (ค่าเริ่มต้น {defaults.price}/{defaults.delivery}/{defaults.warranty}/{defaults.quality})</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-3">
             <FormErrorSummary ref={summaryRef} errors={errors} />
@@ -86,8 +94,18 @@ export function WeightsDialog({ comparisonId, weights, onClose }: { comparisonId
             <p className={`text-sm tabular-nums ${sum === 100 ? "text-foreground" : "text-warm"}`} aria-live="polite">
               รวม {sum} / 100{sum === 100 ? "" : sum > 100 ? ` — เกิน ${sum - 100}` : ` — ขาดอีก ${100 - sum}`}
             </p>
+            {/* เฉพาะผู้ดูแลระบบ — server ตรวจซ้ำด้วย requireAdmin เมื่อส่ง asDefault */}
+            {isAdmin && (
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
+                <input type="checkbox" checked={asDefault} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={(e) => setAsDefault(e.target.checked)} />
+                <span className="min-w-0">
+                  <span className="block font-medium text-foreground">ใช้เป็นค่าเริ่มต้นของใบที่สร้างใหม่</span>
+                  <span className="block text-xs text-muted-foreground">ใบที่มีอยู่แล้วไม่เปลี่ยน</span>
+                </span>
+              </label>
+            )}
             <DialogFooter className="mt-1">
-              <Button type="button" variant="ghost" onClick={() => { setText(toText(DEFAULT_WEIGHTS)); setErrors({}); }} disabled={pending} className="sm:mr-auto">ใช้ค่าเริ่มต้น</Button>
+              <Button type="button" variant="ghost" onClick={() => { setText(toText(defaults)); setErrors({}); }} disabled={pending} className="sm:mr-auto">ใช้ค่าเริ่มต้น</Button>
               <Button type="button" variant="ghost" disabled={pending} onClick={() => guardClose(false, (x) => { if (!x) onClose(); })}>ยกเลิก</Button>
               <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
             </DialogFooter>

@@ -845,7 +845,15 @@ _Avoid_: calling it a purchase request or PO; "เปรียบเทียบ
 One shop's offer inside a comparison: a unit price per item plus discount, other charges, VAT basis,
 delivery days, warranty months, payment terms and a valid-until date, with the shop's own document
 attached. The shop name is free text — a shop that only quoted is not added to the vendor register.
-_Avoid_: treating the shop name as a Vendor link; the register is only consulted to warn about a blacklisted shop.
+The name field suggests names from the vendor register and from earlier quotations; picking one only fills in
+the text.
+_Avoid_: treating the shop name as a Vendor link; the register is only read to suggest names and to warn about a blacklisted shop.
+
+**ประวัติราคาของร้าน (Shop price history)**:
+The unit prices a shop offered in other comparison sheets (sheets in the trash excluded), matched by shop name
+after normalising. Under a price field it appears only when the item name is the same after collapsing case and
+whitespace; anything looser is left for the person to look up in the shop's full history list.
+_Avoid_: calling it ราคาที่เคยซื้อ — that is the reference price copied from stock receipts or the asset register, not a quotation.
 
 **ยอดสุทธิ (Net payable)**:
 (sum of line totals − discount + other charges), then VAT added when the quoted prices exclude it. Always

@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { Prisma, type PriceVatMode } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { thDateKey } from "@/lib/business-hours";
 import { purgeMedia } from "@/lib/storage-cleanup";
-import { blacklistedVendorNames, loadComparisonCalcInput } from "@/lib/price-compare-query";
+import { blacklistedVendorNames, getDefaultWeights, loadComparisonCalcInput, loadVendorQuoteHistory } from "@/lib/price-compare-query";
+import { DEFAULT_WEIGHTS_SETTING_KEY, type QuoteHistoryLine } from "@/lib/price-compare/price-compare-view.pure";
 import { nextCompareNo, thaiYearBE } from "@/lib/price-compare/compare-no";
 import {
   MAX_QUOTES, assessSelection, assessWeights, buildScoreSnapshot, firstError, isQuoteExpired,
@@ -55,6 +56,26 @@ async function claimEditable(tx: Prisma.TransactionClient, id: number): Promise<
 
 // ── ใบเปรียบเทียบ ──────────────────────────────────────────────────────────────────────────
 
+const NO_NUMBER_ERROR = "ออกเลขที่ใบไม่สำเร็จ (มีคนสร้างพร้อมกันหลายราย) ลองใหม่อีกครั้ง";
+
+/** ออกเลขที่ `QC-{พ.ศ.}-{0001}` แล้วสร้างใบ — เลขชนกับคนที่กดพร้อมกันให้ออกเลขใหม่ (สูงสุด 5 รอบ) ไม่สำเร็จ = null */
+async function createWithNextNo(data: Omit<Prisma.PriceComparisonCreateInput, "compareNo">): Promise<{ id: number; compareNo: string } | null> {
+  const yearBE = thaiYearBE(new Date());
+  for (let attempt = 0; attempt < 5; attempt++) {
+    // รวมแถวที่ soft-delete ด้วย (ไม่กรอง deletedAt) — unique constraint จองเลขข้ามแถวที่ลบ และใบที่เซ็นแล้วห้ามออกเลขซ้ำ
+    const existing = await prisma.priceComparison.findMany({ where: { compareNo: { startsWith: `QC-${yearBE}-` } }, select: { compareNo: true } });
+    const compareNo = nextCompareNo(existing.map((e) => e.compareNo), yearBE);
+    try {
+      const created = await prisma.priceComparison.create({ data: { ...data, compareNo }, select: { id: true } });
+      return { id: created.id, compareNo };
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2002") continue;
+      throw e;
+    }
+  }
+  return null;
+}
+
 export async function createPriceComparison(input: { title: string; note?: string | null }): Promise<ActionResult<{ id: number; compareNo: string }>> {
   try {
     const op = await requireCap("pricecompare:create");
@@ -62,24 +83,57 @@ export async function createPriceComparison(input: { title: string; note?: strin
     if (!title) return { ok: false, error: "กรอกชื่อเรื่อง" };
     if (title.length > 200) return { ok: false, error: "ชื่อเรื่องยาวเกิน 200 ตัวอักษร" };
 
-    const yearBE = thaiYearBE(new Date());
-    for (let attempt = 0; attempt < 5; attempt++) {
-      // รวมแถวที่ soft-delete ด้วย (ไม่กรอง deletedAt) — unique constraint จองเลขข้ามแถวที่ลบ และใบที่เซ็นแล้วห้ามออกเลขซ้ำ
-      const existing = await prisma.priceComparison.findMany({ where: { compareNo: { startsWith: `QC-${yearBE}-` } }, select: { compareNo: true } });
-      const compareNo = nextCompareNo(existing.map((e) => e.compareNo), yearBE);
-      try {
-        const created = await prisma.priceComparison.create({
-          data: { compareNo, title, note: input.note?.trim() || null, createdByEmail: op.email },
-        });
-        await logAudit({ entity: "price_comparison", entityId: created.id, entityRef: compareNo, action: "create", byEmail: op.email, summary: `สร้างใบเปรียบเทียบราคา: ${title}` });
-        revalidatePc(compareNo);
-        return { ok: true, id: created.id, compareNo };
-      } catch (e) {
-        if ((e as { code?: string }).code === "P2002") continue; // เลขชนกับอีกคนที่กดพร้อมกัน → ออกเลขใหม่
-        throw e;
-      }
-    }
-    return { ok: false, error: "ออกเลขที่ใบไม่สำเร็จ (มีคนสร้างพร้อมกันหลายราย) ลองใหม่อีกครั้ง" };
+    const w = await getDefaultWeights();
+    const created = await createWithNextNo({
+      title, note: input.note?.trim() || null, createdByEmail: op.email,
+      weightPrice: w.price, weightDelivery: w.delivery, weightWarranty: w.warranty, weightQuality: w.quality,
+    });
+    if (!created) return { ok: false, error: NO_NUMBER_ERROR };
+    await logAudit({ entity: "price_comparison", entityId: created.id, entityRef: created.compareNo, action: "create", byEmail: op.email, summary: `สร้างใบเปรียบเทียบราคา: ${title}` });
+    revalidatePc(created.compareNo);
+    return { ok: true, ...created };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+/**
+ * คัดลอกใบเป็นใบใหม่ (เลขที่ใหม่ สถานะร่าง) — คัดลอกรายการและน้ำหนักคะแนนเสมอ
+ * withVendors = พาร้านมาด้วยเฉพาะชื่อร้าน แบบ VAT อัตรา VAT และเงื่อนไขชำระเงิน · ราคา ไฟล์แนบ เลขที่/วันที่ใบเสนอราคา
+ * วันยืนราคา คะแนนคุณภาพ ผู้ชนะและเหตุผล ไม่ถูกคัดลอก (ราคาเก่าที่ติดมาจะถูกเข้าใจว่าเป็นราคาปัจจุบัน)
+ * คัดลอกได้ทั้งจากใบร่างและใบที่เลือกผู้ชนะแล้ว — ใบต้นทางไม่ถูกแตะ จึงไม่ต้องถือล็อก
+ */
+export async function copyPriceComparison(sourceId: number, input: { title: string; withVendors: boolean }): Promise<ActionResult<{ id: number; compareNo: string }>> {
+  try {
+    const op = await requireCap("pricecompare:create");
+    const title = input.title.trim();
+    if (!title) return { ok: false, error: "กรอกชื่อเรื่อง" };
+    if (title.length > 200) return { ok: false, error: "ชื่อเรื่องยาวเกิน 200 ตัวอักษร" };
+    const src = await prisma.priceComparison.findFirst({
+      where: { id: sourceId, deletedAt: null },
+      include: { items: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }, quotes: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } },
+    });
+    if (!src) return { ok: false, error: "ไม่พบใบต้นทาง (อาจถูกลบไปแล้ว)" };
+
+    const created = await createWithNextNo({
+      title, note: src.note, createdByEmail: op.email,
+      weightPrice: src.weightPrice, weightDelivery: src.weightDelivery, weightWarranty: src.weightWarranty, weightQuality: src.weightQuality,
+      items: {
+        create: src.items.map((it, i) => ({
+          sortOrder: i, description: it.description, quantity: it.quantity, unit: it.unit, refUnitPrice: it.refUnitPrice, refNote: it.refNote,
+        })),
+      },
+      quotes: input.withVendors
+        ? { create: src.quotes.map((q, i) => ({ sortOrder: i, vendorName: q.vendorName, vatMode: q.vatMode, vatRate: q.vatRate, paymentTerms: q.paymentTerms })) }
+        : undefined,
+    });
+    if (!created) return { ok: false, error: NO_NUMBER_ERROR };
+    await logAudit({
+      entity: "price_comparison", entityId: created.id, entityRef: created.compareNo, action: "create", byEmail: op.email,
+      summary: `คัดลอกจาก ${src.compareNo}: ${title} (รายการ ${src.items.length}${input.withVendors ? ` · ร้าน ${src.quotes.length} ไม่พาราคา` : ""})`,
+    });
+    revalidatePc(created.compareNo);
+    return { ok: true, ...created };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
   }
@@ -296,9 +350,14 @@ export async function deletePriceQuote(quoteId: number): Promise<ActionResult> {
 
 // ── น้ำหนักคะแนน ────────────────────────────────────────────────────────────────────────────
 
-export async function setPriceWeights(comparisonId: number, weights: Weights): Promise<ActionResult> {
+/**
+ * ปรับน้ำหนักของใบนี้ · asDefault = ใช้ชุดเดียวกันเป็นค่าเริ่มต้นของใบที่สร้างหลังจากนี้ด้วย (ผู้ดูแลระบบเท่านั้น)
+ * ค่าเริ่มต้นเก็บใน AppSetting · ใบที่มีอยู่แล้วไม่เปลี่ยน
+ */
+export async function setPriceWeights(comparisonId: number, weights: Weights, asDefault = false): Promise<ActionResult> {
   try {
     const op = await requireCap("pricecompare:update");
+    if (asDefault) await requireAdmin();
     const err = assessWeights(weights);
     if (err) return { ok: false, error: err };
     const result = await prisma.$transaction(async (tx) => {
@@ -314,6 +373,15 @@ export async function setPriceWeights(comparisonId: number, weights: Weights): P
       entity: "price_comparison", entityId: comparisonId, entityRef: result.compareNo, action: "update", byEmail: op.email,
       summary: `ปรับน้ำหนักคะแนน ราคา/ส่งมอบ/รับประกัน/คุณภาพ ${result.weightPrice}/${result.weightDelivery}/${result.weightWarranty}/${result.weightQuality} → ${weights.price}/${weights.delivery}/${weights.warranty}/${weights.quality}`,
     });
+    if (asDefault) {
+      const before = await getDefaultWeights();
+      const value = JSON.stringify(weights);
+      await prisma.appSetting.upsert({ where: { key: DEFAULT_WEIGHTS_SETTING_KEY }, create: { key: DEFAULT_WEIGHTS_SETTING_KEY, value }, update: { value } });
+      await logAudit({
+        entity: "price_comparison", entityId: comparisonId, entityRef: result.compareNo, action: "update", byEmail: op.email,
+        summary: `ตั้งน้ำหนักคะแนนเริ่มต้นของใบใหม่ ${before.price}/${before.delivery}/${before.warranty}/${before.quality} → ${weights.price}/${weights.delivery}/${weights.warranty}/${weights.quality}`,
+      });
+    }
     revalidatePc(result.compareNo);
     return { ok: true };
   } catch (e) {
@@ -390,6 +458,15 @@ export async function unselectPriceWinner(comparisonId: number): Promise<ActionR
   } catch (e) {
     return { ok: false, error: errMsg(e) };
   }
+}
+
+// ── ประวัติราคาของร้าน ──────────────────────────────────────────────────────────────────────
+
+/** บรรทัดราคาที่ร้านนี้เคยเสนอในใบเปรียบเทียบอื่น — ใช้แสดงใต้ช่องราคาและในหน้าต่างประวัติของร้าน (อ่านอย่างเดียว) */
+export async function getPriceVendorHistory(vendorName: string, exceptComparisonId: number | null): Promise<QuoteHistoryLine[]> {
+  await requireCap("pricecompare:view");
+  if (typeof vendorName !== "string" || vendorName.length > 200) return [];
+  return loadVendorQuoteHistory(vendorName, Number.isInteger(exceptComparisonId) ? exceptComparisonId : null);
 }
 
 // ── ราคาที่เคยซื้อ ───────────────────────────────────────────────────────────────────────────

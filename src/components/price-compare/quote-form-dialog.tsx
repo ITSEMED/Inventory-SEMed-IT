@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileText, Paperclip, X } from "lucide-react";
+import { FileText, History, Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,12 @@ import { FormPanel } from "@/components/ui/form-panel";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { savePriceQuote } from "@/lib/actions/price-compare";
+import { getPriceVendorHistory, savePriceQuote } from "@/lib/actions/price-compare";
+import { findVendorSuggestion, latestHistoryFor, type QuoteHistoryLine, type VendorSuggestion } from "@/lib/price-compare/price-compare-view.pure";
+import { VendorHistoryDialog, historySource } from "./vendor-history-dialog";
+import { VendorNameField } from "./vendor-name-field";
 import { removePriceQuoteAttachment, uploadPriceQuoteAttachment } from "@/lib/actions/media";
 import {
   DEFAULT_VAT_RATE, DEFAULT_WEIGHTS, VAT_MODE_LABEL, computeComparison, formatMoney2, formatQty, validateQuoteDraft,
@@ -52,18 +56,27 @@ function initialDraft(items: PcItem[], q?: PcQuote): Draft {
   };
 }
 
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const FILE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+/** รอให้หยุดพิมพ์ชื่อร้านก่อนค้นประวัติราคา */
+const HISTORY_DELAY_MS = 350;
+
 /**
  * กรอก/แก้ใบเสนอราคาของ 1 ร้าน (ใบเสนอราคามาเป็นเอกสารเดียว — กรอกหัว + ราคาทุกรายการแล้วบันทึกครั้งเดียว)
  * ลำดับช่องตาม DESIGN.md §7: แบบ VAT (เปลี่ยนความหมายของราคาทุกช่อง) → ร้าน/เลขที่/วันที่ → ราคารายการ →
- * ส่วนลด/ค่าใช้จ่ายอื่น/ยอดตามใบ → เงื่อนไข → หมายเหตุ → ไฟล์แนบ (มีได้เมื่อมีใบเสนอราคาแล้ว)
+ * ส่วนลด/ค่าใช้จ่ายอื่น/ยอดตามใบ → เงื่อนไข → หมายเหตุ → ไฟล์แนบ
  * ยอดสุทธิคำนวณสดด้วย computeComparison ตัวเดียวกับหน้าตาราง/ใบพิมพ์ · ผู้เรียก mount เฉพาะตอนเปิด
+ * - ชื่อร้าน: ช่องพิมพ์อิสระที่มีรายการแนะนำ (ทะเบียนผู้ขาย + ร้านที่เคยเสนอราคา) ไม่ผูกกับทะเบียน (ADR 0022)
+ * - ประวัติราคา: ร้านที่เคยเสนอของชื่อเดียวกันในใบอื่น ขึ้นใต้ช่องราคา · ปุ่มประวัติเปิดดูทุกรายการของร้าน
+ * - ไฟล์แนบ: ใบใหม่เลือกไฟล์ไว้ก่อนได้ อัปโหลดต่อจากบันทึกในกดเดียว · ใบเดิมอัปโหลด/ลบมีผลทันที
  */
-export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClose, onCreated }: {
+export function QuoteFormDialog({ comparisonId, items, quote, suggestions, uploadRetry, onClose, onCreated }: {
   comparisonId: number;
   items: PcItem[];
   quote?: PcQuote;
-  /** เพิ่งสร้างใบนี้เมื่อครู่ — เปิดต่อในโหมดแก้ไขเพื่อให้แนบไฟล์ได้ทันที */
-  justCreated?: boolean;
+  suggestions: VendorSuggestion[];
+  /** เพิ่งสร้างใบนี้แต่แนบไฟล์ไม่ครบ — เปิดต่อในโหมดแก้ไขเพื่อให้แนบใหม่ */
+  uploadRetry?: boolean;
   onClose: () => void;
   onCreated?: (quoteId: number) => void;
 }) {
@@ -72,9 +85,37 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
   const [baseline] = useState(() => JSON.stringify(initialDraft(items, quote)));
   const [d, setD] = useState<Draft>(() => initialDraft(items, quote));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<File[]>([]);
+  const [fetched, setFetched] = useState<{ name: string; lines: QuoteHistoryLine[] }>({ name: "", lines: [] });
+  const [showHistory, setShowHistory] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const guardClose = useUnsavedChangesGuard(JSON.stringify(d) !== baseline, confirm);
+  const guardClose = useUnsavedChangesGuard(JSON.stringify(d) !== baseline || files.length > 0, confirm);
+
+  const vendorKey = d.vendorName.trim();
+  const blacklisted = findVendorSuggestion(suggestions, vendorKey)?.blacklisted ?? false;
+  // ผลที่ค้างของชื่อเดิมไม่แสดงกับชื่อที่เพิ่งพิมพ์ใหม่
+  const history = fetched.name === vendorKey ? fetched.lines : [];
+
+  useEffect(() => {
+    if (vendorKey.length < 2) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      getPriceVendorHistory(vendorKey, comparisonId)
+        .then((lines) => { if (!stale) setFetched({ name: vendorKey, lines }); })
+        .catch(() => { /* ประวัติเป็นข้อมูลประกอบ โหลดไม่ได้ก็ยังกรอกต่อได้ */ });
+    }, HISTORY_DELAY_MS);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [vendorKey, comparisonId]);
+
+  function addFiles(list: FileList | null) {
+    const picked = [...(list ?? [])];
+    if (fileRef.current) fileRef.current.value = "";
+    const bad = picked.find((f) => !FILE_TYPES.includes(f.type) || f.size > MAX_FILE_BYTES);
+    if (bad) { toast.error(`"${bad.name}" แนบไม่ได้ รองรับ PDF หรือรูปภาพ ไม่เกิน 10MB`); return; }
+    setFiles((prev) => [...prev, ...picked]);
+  }
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K], clear?: string) => {
     setD((p) => ({ ...p, [k]: v }));
@@ -134,10 +175,23 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
         })),
       }, quote?.id ?? null);
       if (!r.ok) { toast.error(r.error); return; }
-      if (!quote && onCreated) {
-        toast.success("เพิ่มใบเสนอราคาแล้ว — แนบไฟล์ใบเสนอราคาได้ต่อ");
+      if (!quote) {
+        // ใบเสนอราคาถูกบันทึกแล้ว — ไฟล์ที่แนบไม่ผ่านไม่ทำให้ราคาที่กรอกหาย เปิดต่อในโหมดแก้ไขให้แนบใหม่
+        let failed = 0;
+        for (const f of files) {
+          const fd = new FormData();
+          fd.set("file", f);
+          const up = await uploadPriceQuoteAttachment(r.id, fd).catch(() => ({ ok: false as const }));
+          if (!up.ok) failed += 1;
+        }
         router.refresh();
-        onCreated(r.id);
+        if (failed > 0 && onCreated) {
+          toast.error(`เพิ่มใบเสนอราคาแล้ว แต่แนบไฟล์ไม่สำเร็จ ${failed} จาก ${files.length} ไฟล์`);
+          onCreated(r.id);
+          return;
+        }
+        toast.success(files.length ? `เพิ่มใบเสนอราคาแล้ว พร้อมไฟล์แนบ ${files.length} ไฟล์` : "เพิ่มใบเสนอราคาแล้ว");
+        onClose();
         return;
       }
       toast.success("บันทึกใบเสนอราคาแล้ว");
@@ -151,11 +205,11 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className={`${NX_DIALOG} sm:max-w-3xl`}>
           <DialogHeader>
-            <DialogTitle>{quote ? `แก้ไขใบเสนอราคา — ${quote.vendorName}` : "เพิ่มใบเสนอราคา"}</DialogTitle>
+            <DialogTitle>{quote ? `แก้ไขใบเสนอราคา · ${quote.vendorName}` : "เพิ่มใบเสนอราคา"}</DialogTitle>
             <DialogDescription>
-              {justCreated ? "บันทึกแล้ว — แนบไฟล์ใบเสนอราคาได้ด้านล่าง หรือกดปิดได้เลย" : "กรอกตามใบเสนอราคาที่ร้านส่งมา — ยอดสุทธิคำนวณให้อัตโนมัติ"}
+              {uploadRetry ? "ราคาถูกบันทึกแล้ว แนบไฟล์ใบเสนอราคาใหม่ได้ด้านล่าง หรือกดปิดได้เลย" : "กรอกตามใบเสนอราคาที่ร้านส่งมา ยอดสุทธิคำนวณให้ที่แถบล่าง"}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid min-w-0 gap-4">
@@ -174,9 +228,19 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
               )}
             </div>
 
-            <Field id="f-vendorName" label="ชื่อร้าน" required error={errors.vendorName} hint="พิมพ์ได้อิสระ ไม่ต้องมีในทะเบียนผู้ขาย — ถ้าชื่อตรงกับร้านที่ติดบัญชีดำ ระบบจะเตือน">
-              <Input value={d.vendorName} maxLength={200} onChange={(e) => set("vendorName", e.target.value)} />
+            <Field id="f-vendorName" label="ชื่อร้าน" required error={errors.vendorName} hint="เลือกจากทะเบียนผู้ขายหรือร้านที่เคยเสนอราคา ร้านใหม่พิมพ์ชื่อได้เลย ไม่ถูกเพิ่มเข้าทะเบียน">
+              <VendorNameField value={d.vendorName} suggestions={suggestions} onChange={(name) => set("vendorName", name)} />
             </Field>
+            {blacklisted && (
+              <p role="alert" className="rounded-xl border border-destructive/50 px-3 py-2 text-xs text-destructive">
+                ร้านนี้ติดบัญชีดำในทะเบียนผู้ขาย ถ้าเลือกเป็นผู้ชนะต้องระบุเหตุผล
+              </p>
+            )}
+            {history.length > 0 && (
+              <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" onClick={() => setShowHistory(true)}>
+                <History className="h-3.5 w-3.5" aria-hidden="true" /> ประวัติราคาของร้านนี้ ({history.length} รายการ)
+              </Button>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field id="f-quoteNo" label="เลขที่ใบเสนอราคา" hint="ไม่บังคับ">
                 <Input value={d.quoteNo} maxLength={60} spellCheck={false} autoCapitalize="off" onChange={(e) => set("quoteNo", e.target.value)} />
@@ -192,6 +256,7 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
               {items.map((it, i) => {
                 const row = d.prices[it.id];
                 const err = errors[`price-${it.id}`];
+                const past = latestHistoryFor(history, it.description);
                 return (
                   <div key={it.id} className="space-y-2 rounded-xl border border-border p-3">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] sm:items-end">
@@ -201,6 +266,11 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
                           {formatQty(it.quantity)} {it.unit ?? ""}
                           {it.refUnitPrice != null && ` · เคยซื้อ ${formatMoney2(it.refUnitPrice)}`}
                         </p>
+                        {past && (
+                          <p className="break-words text-xs text-foreground tabular-nums">
+                            ร้านนี้เคยเสนอ ฿{formatMoney2(past.unitPrice)} ({historySource(past)})
+                          </p>
+                        )}
                       </div>
                       <Field id={`f-price-${it.id}`} label="ราคา / หน่วย" error={err}>
                         <Input
@@ -263,7 +333,28 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
             {quote ? (
               <QuoteAttachments quote={quote} />
             ) : (
-              <p className="text-xs text-muted-foreground">แนบไฟล์ใบเสนอราคา (PDF/รูป) ได้หลังบันทึกครั้งแรก</p>
+              <FormPanel tone="primary" title="ไฟล์ใบเสนอราคา">
+                <p className="text-xs text-muted-foreground">แนบ PDF หรือรูปถ่ายใบเสนอราคาของร้านนี้ (ไม่เกิน 10MB ต่อไฟล์) ไฟล์ถูกอัปโหลดเมื่อกดเพิ่มใบเสนอราคา</p>
+                {files.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {files.map((f, i) => (
+                      <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs">
+                        <span className="flex min-w-0 items-center gap-2 text-foreground">
+                          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 truncate">{f.name}</span>
+                        </span>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 px-2" disabled={pending} aria-label={`เอาไฟล์ ${f.name} ออก`} onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}>
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <input ref={fileRef} type="file" multiple accept={FILE_TYPES.join(",")} className="sr-only" tabIndex={-1} aria-label="เลือกไฟล์ใบเสนอราคา" onChange={(e) => addFiles(e.target.files)} />
+                <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" disabled={pending} onClick={() => fileRef.current?.click()}>
+                  <Paperclip className="h-3.5 w-3.5" aria-hidden="true" /> เลือกไฟล์
+                </Button>
+              </FormPanel>
             )}
 
             {/* ยอดสุทธิ + ปุ่มปักล่างสุดของหน้าต่าง — ฟอร์มยาวตามจำนวนรายการ ไม่ควรต้องเลื่อนหาปุ่มบันทึก
@@ -284,7 +375,7 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
               {/* มือถือ: ปุ่มเรียงแถวเดียว (ค่าเริ่มต้นของ DialogFooter ซ้อนสองแถว แถบปักล่างเลยสูง ~200px กินจอ 686px ไปเกือบสามส่วน) */}
               <DialogFooter className="flex-row [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button type="button" variant="ghost" disabled={pending} onClick={() => guardClose(false, (x) => { if (!x) onClose(); })}>
-                  {justCreated ? "ปิด" : "ยกเลิก"}
+                  {uploadRetry ? "ปิด" : "ยกเลิก"}
                 </Button>
                 <Button type="submit" variant="primary" loading={pending}>{quote ? "บันทึก" : "เพิ่มใบเสนอราคา"}</Button>
               </DialogFooter>
@@ -292,6 +383,7 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
           </form>
         </DialogContent>
       </Dialog>
+      {showHistory && <VendorHistoryDialog vendorName={vendorKey} lines={history} onClose={() => setShowHistory(false)} />}
       {confirmDialog}
     </>
   );

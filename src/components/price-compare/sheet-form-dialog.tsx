@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { createPriceComparison, updatePriceComparisonHeader } from "@/lib/actions/price-compare";
 
@@ -56,7 +57,7 @@ export function SheetFormDialog({ initial, onClose }: { initial?: { id: number; 
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader>
             <DialogTitle>{initial ? "แก้ไขหัวใบ" : "สร้างใบเปรียบเทียบราคา"}</DialogTitle>
             <DialogDescription>

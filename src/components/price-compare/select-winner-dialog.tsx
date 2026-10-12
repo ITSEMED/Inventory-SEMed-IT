@@ -12,6 +12,7 @@ import { FormPanel } from "@/components/ui/form-panel";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { selectPriceWinner } from "@/lib/actions/price-compare";
 import { assessSelection, formatMoney2, formatScore } from "@/lib/price-compare/price-compare.pure";
@@ -66,7 +67,7 @@ export function SelectWinnerDialog({ data, onClose }: { data: PriceComparisonDet
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className={`${NX_DIALOG} sm:max-w-xl`}>
           <DialogHeader>
             <DialogTitle>เลือกร้านที่ชนะ</DialogTitle>
             <DialogDescription>เลือกแล้วใบนี้จะถูกล็อก — ต้องยกเลิกการเลือกก่อนจึงแก้ราคา น้ำหนัก หรือไฟล์แนบได้ คะแนนและอันดับ ณ ตอนนี้จะถูกบันทึกไว้กับใบพิมพ์</DialogDescription>
