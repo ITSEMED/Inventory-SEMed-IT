@@ -8,7 +8,7 @@
  * ปุ่มและป้ายเป็น HTML ที่หน้าจอวาดไว้ใน overlay: ลูกแต่ละตัวบอกตำแหน่งด้วย data-at แล้วฉากย้ายให้ทุกเฟรม
  *   data-at="<อาคาร>|<ชั้น>|<x>|<y>|<z>" (พิกัดในแผ่นชั้น หน่วยเดียวกับ toLocal) หรือ "hub" / "isp" · data-an = จุดยึด เช่น "-50%, -100%"
  *   ปุ่มหมุดใส่ data-pid — ลากได้เมื่อ view.canMove (ฉากแจ้ง onMove ตอนปล่อย และกลืน click หลังลาก)
- *   ป้ายที่ใส่ data-fit ถูกซ่อนเมื่อทับป้าย data-fit ตัวที่วางไปก่อน (ชื่อห้องเล็ก ๆ ที่อยู่ติดกัน)
+ *   ป้ายที่ใส่ data-fit ถูกซ่อนเมื่อทับปุ่ม/ป้ายที่ไม่มี data-fit (ป้ายอาคาร หมุด) หรือทับป้าย data-fit ตัวที่วางไปก่อน (ชื่อห้องเล็ก ๆ ที่อยู่ติดกัน ชื่อซอย)
  *
  * ของวาง (เฟอร์นิเจอร์/อุปกรณ์จากคลัง ../props.pure.ts): รวมเข้า mesh ของชั้นเหมือนโต๊ะ กดได้ผ่านกล่องล่องหน (propHits) · view.ghost = เงาตัวอย่างที่ตามเคอร์เซอร์ตอนกำลังวาง
  *   เลื่อนมุมมอง (pan): ลากตอน view.pan · Shift+ลาก · ลากด้วยปุ่มขวาหรือปุ่มกลาง · handle.panBy — เลื่อนจุดที่กล้องมองไปตามพื้น ไม่เกิน PAN_MAX จากจุดตั้งต้นของมุมมองนั้น
@@ -340,7 +340,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         cx = (Math.min(...xs) + Math.max(...xs)) / 2; cz = (Math.min(...zs) + Math.max(...zs)) / 2;
         span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + PLATE_W;
       }
-      Object.assign(goal, { x: cx, y: -1, z: cz, r: Math.max(70, span * 1.3) * k, el: 0.5 });
+      Object.assign(goal, { x: cx, y: -1, z: cz, r: Math.max(64, span * 0.92) * k, el: 0.56 });
     } else {
       const b = buildings[view.b!]; if (!b) return;
       const n = b.floors.length, ge = gapOpen();
@@ -353,16 +353,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     zoom = 1; home.x = goal.x; home.z = goal.z;
   }
 
-  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number }>();
+  const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number; h: number }>();
   function placeOverlay() {
     const w = viewEl.clientWidth, h = viewEl.clientHeight, taken: [number, number, number, number][] = [];
-    for (const el of Array.from(overlay.children) as HTMLElement[]) {
+    // สองรอบ: ปุ่มและป้ายหลัก (ไม่มี data-fit) วางก่อนและจองพื้นที่ แล้วป้าย data-fit จึงหลบ
+    const kids = Array.from(overlay.children) as HTMLElement[];
+    for (const el of [...kids.filter((x) => x.dataset.fit === undefined), ...kids.filter((x) => x.dataset.fit !== undefined)]) {
       const raw = el.dataset.at; if (!raw) continue;
       let a = anchors.get(el);
       if (!a || a.raw !== raw || a.gen !== gen) {
-        if (raw.startsWith("w|")) { const [, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: null, world: new THREE.Vector3(envOrigin.x + x, y, envOrigin.z + z), x: 0, y: 0, z: 0, w: 0 }; }
-        else if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0, w: 0 };
-        else { const [b, f, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: floorOf(b, f) ?? null, world: null, x, y, z, w: 0 }; }
+        if (raw.startsWith("w|")) { const [, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: null, world: new THREE.Vector3(envOrigin.x + x, y, envOrigin.z + z), x: 0, y: 0, z: 0, w: 0, h: 0 }; }
+        else if (raw === "hub" || raw === "isp") a = { raw, gen, fl: null, world: raw === "hub" ? under.hubP.clone().setY(UNDER_Y - 2.2) : under.ispP, x: 0, y: 0, z: 0, w: 0, h: 0 };
+        else { const [b, f, x, y, z] = raw.split("|").map(Number); a = { raw, gen, fl: floorOf(b, f) ?? null, world: null, x, y, z, w: 0, h: 0 }; }
         anchors.set(el, a);
       }
       let ok: boolean;
@@ -376,6 +378,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (!a.w) a.w = el.offsetWidth || 60;
         const box: [number, number, number, number] = [px - a.w / 2 - 3, py - 11, px + a.w / 2 + 3, py + 11];
         if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) ok = false; else taken.push(box);
+      }
+      else if (ok) {
+        if (!a.w) { a.w = el.offsetWidth || 60; a.h = el.offsetHeight || 24; }
+        const [ax, ay] = (el.dataset.an ?? "-50%, -50%").split(",").map((v) => parseFloat(v) / 100), left = px + a.w * ax, topY = py + a.h * ay;
+        taken.push([left, topY, left + a.w, topY + a.h]);
       }
       el.style.visibility = ok ? "" : "hidden";
       if (ok) el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(${el.dataset.an ?? "-50%, -50%"})`;

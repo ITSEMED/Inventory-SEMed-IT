@@ -20,7 +20,8 @@ export interface Crowd { meshes: THREE.InstancedMesh[]; /** ts = เวลาข
 
 const CYL = 9, BALL = 6, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
-export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors): Crowd {
+/** scale = ขยายตัวคนทั้งตัว (คนเดินระหว่างอาคารที่ระดับแคมปัสขยายให้เห็นจากระยะไกล) */
+export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors, scale = 1): Crowd {
   const n = specs.length;
   const cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), mat, n * CYL);
   const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 10), mat, n * BALL);
@@ -68,6 +69,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
       root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
+      if (scale !== 1) root.multiply(rot.makeScale(scale, scale, scale));
       const c = i * CYL, s = i * BALL, hip = pose.hipY, sh = hip + TORSO - 0.05;
       a.makeScale(0.36, TORSO, 0.21).setPosition(0, hip + TORSO / 2 - 0.02, 0); cyl.setMatrixAt(c, a.premultiply(root));
       for (const side of [0, 1] as const) {

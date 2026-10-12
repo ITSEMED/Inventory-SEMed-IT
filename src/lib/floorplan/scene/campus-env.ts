@@ -31,6 +31,8 @@ const CARS: { x: number; dir: 1 | -1; speed: number; period: number; ph: number;
   { x: -34.75, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { x: -32.25, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
 ];
 const ROAD_Z0 = -70, ROAD_LEN = 145;
+/** คนเดินระหว่างอาคารวาดใหญ่กว่าสัดส่วนจริง ให้เห็นได้เมื่อมองทั้งแคมปัส */
+const WALKER_SCALE = 1.8;
 
 function colors(dark: boolean) {
   return dark
@@ -112,7 +114,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
     return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look };
   });
-  const crowd = buildCrowd(specs, liveMat, people), mtx = new THREE.Matrix4();
+  const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4();
   part.live = [body, cabin, ...crowd.meshes]; part.group.add(...part.live);
   part.update = (ts, dt) => {
     CARS.forEach((c, i) => {

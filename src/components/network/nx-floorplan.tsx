@@ -516,9 +516,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     {x.code === "HOSPITAL" ? "โรงพยาบาล" : x.name}<small>{x.floors.length} ชั้น · {x.floors.reduce((n, fl) => n + fl.placements.length, 0)} หมุด</small>
                   </button>
                 ))}
-                {labels && !narrow && sceneBuildings.some((x) => x.skin) && CAMPUS_LABELS.map((l) => <span key={l.text} className="nxfb-flab" data-at={`w|${l.at.join("|")}`} data-an="-50%, -50%">{l.text}</span>)}
-                {labels && <span className="nxfb-flab" data-at="hub" data-an="-50%, 0%">แกนกลาง · ห้อง Server</span>}
-                {labels && !narrow && <span className="nxfb-flab" data-at="isp" data-an="-50%, -130%">ออกอินเทอร์เน็ต</span>}
+                {labels && !narrow && sceneBuildings.some((x) => x.skin) && CAMPUS_LABELS.map((l) => <span key={l.text} className="nxfb-flab" data-at={`w|${l.at.join("|")}`} data-an="-50%, -50%" data-fit="">{l.text}</span>)}
+                {labels && <span className="nxfb-flab" data-at="hub" data-an="-50%, 0%" data-fit="">แกนกลาง · ห้อง Server</span>}
+                {labels && !narrow && <span className="nxfb-flab" data-at="isp" data-an="-50%, -130%" data-fit="">ออกอินเทอร์เน็ต</span>}
               </>}
               {level === "building" && labels && building!.floors.map((x, i) => (
                 <span key={x.id} className="nxfb-flab" data-at={`${b}|${i}|13|0|-7.5`} data-an="0%, -50%">{shortFloor(x.name)} · {x.placements.length} หมุด</span>
