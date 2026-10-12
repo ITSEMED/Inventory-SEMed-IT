@@ -225,6 +225,15 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
       : i === currentIdx ? `อัปเดตล่าสุด ${formatDateTime(request.updatedAt)}` : null,
     note: s.subtitle,
   }));
+  // ข้อมูลของเรื่องที่แจ้ง — อยู่บนหัวใต้เรื่องที่แจ้ง (เดิมซ้ำอยู่ในส่วนพับ "เรื่องที่แจ้งไว้" ด้านล่าง ผู้ใช้ให้ยกขึ้นมา 2569-10-12)
+  const meta = [
+    { label: "ผู้แจ้ง", value: reporter || "-" },
+    { label: "แผนก", value: request.department?.name ?? "ไม่ระบุแผนก" },
+    // HIS/CRM ไม่เก็บสถานที่ตั้งแต่ในฟอร์มแล้ว — โชว์ "สถานที่" เปล่า ๆ ดูเหมือนข้อมูลหาย
+    ...(!programmer && request.location ? [{ label: "สถานที่", value: request.location }] : []),
+    ...(request.problemTypes.length > 0 ? [{ label: "ประเภท", value: request.problemTypes.map((pt) => PROBLEM_TYPE_LABELS[pt] ?? pt).join(", ") }] : []),
+    { label: "แจ้งเมื่อ", value: formatDateTime(request.createdAt) },
+  ];
   // จบงานแบบสำเร็จ (ไม่ใช่ "ไม่รับดำเนินการ") — ทั้งแถบและไทม์ไลน์เป็นสีสำเร็จ
   const finished = completed && !request.declined;
 
@@ -246,6 +255,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
           heading={headline(request, current, programmer, waitingPartsLabel)}
           sub={sub || null}
           topic={request.description}
+          meta={meta}
           finished={finished}
           requestNo={request.requestNo}
           trackToken={request.trackToken}
@@ -279,21 +289,6 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
         <TrackFolds>
           <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" narrowOnly>
             <TrackTimeline steps={trackSteps} finished={finished} />
-          </TrackFold>
-          <TrackFold id="track-detail" title="เรื่องที่แจ้งไว้" openOnWide>
-            <p className="nxtk-desc">{request.description}</p>
-            {request.problemTypes.length > 0 && (
-              <div className="nxtk-tags">
-                {request.problemTypes.map((pt) => <span key={pt}>{PROBLEM_TYPE_LABELS[pt] ?? pt}</span>)}
-              </div>
-            )}
-            <dl className="nxtk-kv">
-              <div><dt>ผู้แจ้ง</dt><dd>{reporter || "-"}</dd></div>
-              <div><dt>แผนก</dt><dd>{request.department?.name ?? "ไม่ระบุแผนก"}</dd></div>
-              {/* HIS/CRM ไม่เก็บสถานที่ตั้งแต่ในฟอร์มแล้ว — โชว์ "สถานที่" เปล่า ๆ ดูเหมือนข้อมูลหาย */}
-              {!programmer && request.location && <div><dt>สถานที่</dt><dd>{request.location}</dd></div>}
-              <div><dt>แจ้งเมื่อ</dt><dd>{formatDate(request.createdAt)}</dd></div>
-            </dl>
           </TrackFold>
         </TrackFolds>
       </div>

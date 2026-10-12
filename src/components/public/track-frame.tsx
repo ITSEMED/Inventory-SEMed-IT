@@ -42,6 +42,7 @@ export function TrackHeader({
   requestNoLabel = "เลขที่",
   trackToken,
   topic,
+  meta,
   finished,
 }: {
   service: ServiceKey;
@@ -51,12 +52,16 @@ export function TrackHeader({
   requestNo?: string | null;
   requestNoLabel?: string;
   trackToken?: string | null;
-  /** เรื่องที่แจ้ง (ข้อความของผู้แจ้งเอง) — ตัดที่ 2 บรรทัด ข้อความเต็มอยู่ในส่วนพับ "เรื่องที่แจ้งไว้" */
+  /** เรื่องที่แจ้ง (ข้อความของผู้แจ้งเอง) — ตัวใหญ่รองจากประโยคคำตอบ · ยาวเกิน 3 บรรทัดตัดไว้ มีปุ่มกางอ่านทั้งหมด */
   topic?: string | null;
+  /** ข้อมูลของเรื่อง (ผู้แจ้ง แผนก แจ้งเมื่อ …) — แถวเดียวใต้เรื่องที่แจ้ง */
+  meta?: { label: string; value: string }[];
   /** จบงานแบบสำเร็จ — ประโยคคำตอบมีเครื่องหมายถูกสีสำเร็จนำหน้า */
   finished?: boolean;
 }) {
   const Icon = PUBLIC_SERVICES[service].icon;
+  const [openTopic, setOpenTopic] = useState(false);
+  const longTopic = !!topic && (topic.length > 220 || topic.split("\n").length > 3);
   return (
     <header className="nxtk-top">
       <span className="nxtk-kind">
@@ -73,8 +78,23 @@ export function TrackHeader({
       {topic && (
         <div className="nxtk-topic">
           <span>เรื่องที่แจ้ง</span>
-          <q>{topic}</q>
+          <q className={longTopic && !openTopic ? "clamp" : undefined}>{topic}</q>
+          {longTopic && (
+            <button type="button" className="nxtk-more" aria-expanded={openTopic} onClick={() => setOpenTopic(!openTopic)}>
+              {openTopic ? "ย่อ" : "อ่านทั้งหมด"}
+            </button>
+          )}
         </div>
+      )}
+      {meta && meta.length > 0 && (
+        <dl className="nxtk-meta">
+          {meta.map((m) => (
+            <div key={m.label}>
+              <dt>{m.label}</dt>
+              <dd>{m.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {(requestNo || trackToken) && (
         <div className="nxtk-ids">

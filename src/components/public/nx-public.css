@@ -729,9 +729,10 @@
 
 /* ── รอบปรับความชัดของหน้าติดตาม (2569-10-12): เรื่องที่แจ้งบนหัว · ขั้นที่ผ่านแล้วมีเครื่องหมายถูก · จบงานเป็นสีสำเร็จ · คำกำกับดาว ── */
 .nasx .nxtk-top h1.fin svg { display: inline-block; width: 0.82em; height: 0.82em; margin-right: 0.28em; vertical-align: -0.1em; color: var(--nx-ok); }
-.nasx .nxtk-topic { display: grid; gap: 2px; max-width: 60ch; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--c) 55%, var(--nx-line-hi)); }
+.nasx .nxtk-topic { display: grid; gap: 4px; justify-items: start; max-width: 70ch; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--c) 55%, var(--nx-line-hi)); }
 .nasx .nxtk-topic span { color: var(--nx-muted); font-size: 13px; }
-.nasx .nxtk-topic q { quotes: none; color: var(--nx-text); font-size: 15.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.nasx .nxtk-topic q { quotes: none; color: var(--nx-text); font-size: clamp(18px, 4.6cqi, 22px); font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.nasx .nxtk-topic q.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .nasx .nxtk-tl li.done::before, .nasx .nxtk-fold .nxtk-tl li.done::before { box-shadow: none; }
 .nasx .nxtk-tl li > .ck { position: absolute; left: 4px; top: 3px; z-index: 2; width: 16px; height: 16px; padding: 3px; color: var(--nx-bg); }
 .nasx .nxtk-tl.fin li.done::before, .nasx .nxtk-tl.fin li.now::before, .nasx .nxtk-fold .nxtk-tl.fin li.done::before, .nasx .nxtk-fold .nxtk-tl.fin li.now::before { border: 1.5px solid var(--nx-ok); background: var(--nx-ok); box-shadow: none; }
@@ -759,4 +760,18 @@
   .nasx .nxtk-head .nxtk-top { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); }
   .nasx .nxtk-head .nxtk-top > * { grid-column: 1; }
   .nasx .nxtk-head .nxtk-top > .nxtk-ids { grid-column: 2; grid-row: 1 / span 4; align-self: start; flex-direction: column; align-items: flex-end; margin-top: 0; }
+}
+
+/* ── หัวของหน้าติดตามคำร้อง: เรื่องที่แจ้งตัวใหญ่ + ข้อมูลของเรื่องแถวเดียว (แทนส่วนพับ "เรื่องที่แจ้งไว้") ── */
+.nasx .nxtk-more { min-height: 44px; margin-block: -6px; padding: 0 2px; color: var(--nx-soft); font-size: 14px; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nasx .nxtk-more:hover { color: var(--nx-text); }
+.nasx .nxtk-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 2px 0 0; }
+.nasx .nxtk-meta div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.nasx .nxtk-meta dt { flex: none; color: var(--nx-muted); font-size: 13px; }
+.nasx .nxtk-meta dd { margin: 0; color: var(--nx-text); font-size: 14.5px; overflow-wrap: anywhere; }
+@container (min-width: 900px) {
+  .nasx .nxtk-folds:not(:has(.nxtk-fold:not(.narrow))) { display: none; }
+  /* ไม่มีอะไรให้ผู้แจ้งทำ (ไม่มีการ์ด/บรรทัดแจ้งในคอลัมน์ซ้าย) — ห้องคุยกว้างเต็ม ไม่เหลือคอลัมน์ว่าง */
+  .nasx .nxtk-page .nxtk-main:not(:has(.nxtk-side > :is(.nxtk-act, .nxtk-note))) { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxtk-page .nxtk-main:not(:has(.nxtk-side > :is(.nxtk-act, .nxtk-note))) > .nxtk-side { display: none; }
 }
