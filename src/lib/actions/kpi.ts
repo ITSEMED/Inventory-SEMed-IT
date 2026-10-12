@@ -45,7 +45,7 @@ export async function saveKpiEntry(input: {
   try {
     const metric = await prisma.kpiMetric.findUnique({
       where: { id: input.metricId },
-      select: { cadence: true, deletedAt: true, autoSourceKey: true },
+      select: { name: true, cadence: true, deletedAt: true, autoSourceKey: true },
     });
     if (!metric || metric.deletedAt) return { success: false, error: "ไม่พบ KPI นี้" };
     // KPI ที่คำนวณอัตโนมัติ ห้ามกรอกมือทับ — computePeriod จะเมินค่าที่กรอกไว้อยู่ดี (ชนะโดยสูตร
@@ -65,6 +65,8 @@ export async function saveKpiEntry(input: {
         inputKey: input.inputKey,
       },
     };
+    // ค่าเดิมก่อนเขียน — ใส่ในแถว audit ให้ย้อนดูได้ว่าใครเปลี่ยนจากอะไรเป็นอะไร (ตัวเลขนี้คือหลักฐานของใบ ISO)
+    const before = await prisma.kpiEntry.findUnique({ where, select: { valueNum: true } });
     if (input.value === null) {
       await prisma.kpiEntry.deleteMany({
         where: {
@@ -81,12 +83,29 @@ export async function saveKpiEntry(input: {
         update: { valueNum: input.value, updatedByEmail: op.email },
       });
     }
+    const oldText = before ? String(Number(before.valueNum)) : "ว่าง";
+    const newText = input.value === null ? "ว่าง (ล้างค่า)" : String(input.value);
+    if (oldText !== newText) {
+      await logAudit({
+        entity: "kpi",
+        entityId: input.metricId,
+        entityRef: `${input.periodYear}-${input.periodMonth}`,
+        action: "update",
+        summary: `กรอกผล ${metric.name} งวด ${input.periodYear}-${input.periodMonth} · ช่อง ${input.inputKey}: ${oldText} → ${newText}`,
+        byEmail: op.email,
+      });
+    }
     revalidatePath("/kpi");
     return { success: true };
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
   }
 }
+
+const NOTE_FIELD_LABELS = [
+  ["verifierName", "ผู้ตรวจสอบ"], ["reasonNotMet", "สาเหตุที่ไม่ถึงเป้า"], ["rootCause", "สาเหตุราก"], ["correctiveAction", "การแก้ไข"],
+  ["owner", "ผู้รับผิดชอบ"], ["dueDate", "กำหนดเสร็จ"], ["fixStatus", "สถานะการแก้ไข"], ["remark", "หมายเหตุ"],
+] as const;
 
 export async function saveKpiNote(input: {
   metricId: number;
@@ -104,6 +123,11 @@ export async function saveKpiNote(input: {
   const op = await requireCap("kpi:update");
   try {
     await assertUnlocked(input.metricId, input.periodYear, input.periodMonth);
+    const key = { metricId: input.metricId, periodYear: input.periodYear, periodMonth: input.periodMonth };
+    const [metric, old] = await Promise.all([
+      prisma.kpiMetric.findUnique({ where: { id: input.metricId }, select: { name: true } }),
+      prisma.kpiPeriodNote.findUnique({ where: { metricId_periodYear_periodMonth: key } }),
+    ]);
     const data = {
       verifierName: input.verifierName?.trim() || null,
       reasonNotMet: input.reasonNotMet?.trim() || null,
@@ -131,6 +155,22 @@ export async function saveKpiNote(input: {
       },
       update: data,
     });
+    // บอกว่าแก้ช่องไหน (ไม่ใส่เนื้อหา — ข้อความยาวและอาจมีข้อมูลภายใน ดูเนื้อหาเต็มได้ที่ใบ KPI) · ไม่เปลี่ยนอะไร = ไม่ลง
+    const dueOld = old?.dueDate ? old.dueDate.toISOString().slice(0, 10) : null;
+    const dueNew = input.dueDate ? new Date(input.dueDate).toISOString().slice(0, 10) : null;
+    const changed = NOTE_FIELD_LABELS.filter(([k]) =>
+      k === "dueDate" ? dueOld !== dueNew : ((old?.[k] as string | null | undefined) ?? null) !== (data[k] as string | null),
+    ).map(([, label]) => label);
+    if (changed.length > 0) {
+      await logAudit({
+        entity: "kpi",
+        entityId: input.metricId,
+        entityRef: `${input.periodYear}-${input.periodMonth}`,
+        action: "update",
+        summary: `${old ? "แก้" : "เขียน"}คำอธิบาย ${metric?.name ?? "KPI"} งวด ${input.periodYear}-${input.periodMonth} · ${changed.join(", ")}`,
+        byEmail: op.email,
+      });
+    }
     revalidatePath("/kpi");
     return { success: true };
   } catch (e) {
