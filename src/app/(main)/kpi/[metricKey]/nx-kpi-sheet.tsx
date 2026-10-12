@@ -119,6 +119,7 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
   prints: { id: number; when: string; by: string | null; url: string | null }[];
 }) {
   const router = useRouter();
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
   const be = year + 543;
@@ -260,19 +261,20 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
     if (!next) return;
     setSel(next.row.month);
     if (next.kind === "lock") { void handleLock(next.row); return; }
-    const target = next.kind === "fill" ? `[data-kpi-in="${next.row.month}"]` : "#kpi-note textarea";
-    // รอให้แผงของงวดที่เลือกวาดเสร็จก่อนค่อยโฟกัส
-    requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(target);
+    const target = next.kind === "fill" ? `[data-kpi-in="${next.row.month}"]` : ".nxkpi-note textarea";
+    // รอให้แผงของงวดที่เลือกวาดเสร็จก่อนค่อยโฟกัส · หาในกล่องของหน้านี้เท่านั้น (Next เก็บหน้าก่อนหน้าไว้แบบซ่อน id ซ้ำกันได้)
+    // ใช้ setTimeout ไม่ใช่ requestAnimationFrame — แท็บที่อยู่เบื้องหลังไม่ยิง rAF ปุ่มจะดูเหมือนไม่ทำงาน
+    window.setTimeout(() => {
+      const el = rootRef.current?.querySelector<HTMLElement>(target);
       el?.scrollIntoView({ block: "center", behavior: "smooth" });
       el?.focus({ preventScroll: true });
-    });
+    }, 60);
   }
 
   const nCount = (s: KpiStatus[]) => due.filter((r) => s.includes(r.status)).length;
   const jump = (s: KpiStatus[], label: string) => {
     const hit = due.find((r) => s.includes(r.status));
-    if (hit) { setSel(hit.month); document.getElementById("kpi-rail")?.scrollIntoView({ block: "nearest" }); }
+    if (hit) { setSel(hit.month); rootRef.current?.querySelector(".nxkpi-rail")?.scrollIntoView({ block: "nearest" }); }
     else toast.info(`ไม่มีงวดที่${label}`);
   };
 
@@ -310,7 +312,7 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
   const tPct = metric.targetValue != null ? pct(metric.targetValue) : 0;
 
   return (
-    <div className="nxr nxrp nxkpi">
+    <div className="nxr nxrp nxkpi" ref={rootRef}>
       <div className="nxr-wrap nx-enter">
         <div className="nxkpi-crumb">
           <Link href={`/kpi?year=${year}`}><ChevronLeft aria-hidden="true" />ตัวชี้วัด KPI</Link>
@@ -341,7 +343,7 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
 
         {!canWrite && <p className="nxkpi-hint">บัญชีของคุณไม่มีสิทธิ์กรอกผล KPI (ต้องมีสิทธิ์ kpi:update) ดูได้อย่างเดียว</p>}
 
-        <div id="kpi-rail" className="nxkpi-rail" role="group" aria-label="เลือกงวดของใบนี้" style={rows.length === 12 ? undefined : { gridTemplateColumns: `repeat(${rows.length || 1}, minmax(0, 1fr))` }}>
+        <div className="nxkpi-rail" role="group" aria-label="เลือกงวดของใบนี้" style={rows.length === 12 ? undefined : { gridTemplateColumns: `repeat(${rows.length || 1}, minmax(0, 1fr))` }}>
           {rows.map((r) => r.effective ? (
             <button key={r.month} type="button" className={`nxkpi-mo${r.status === "future" ? " fut" : ""}`} aria-pressed={sel === r.month} onClick={() => setSel(r.month)}
               aria-label={`${full(r.month)}: ${KPI_STATUS_META[r.status].label}${r.value != null ? ` ${formatKpiValue(r.value, unit)}` : ""}${r.locked ? " ส่งรายงานแล้ว" : ""}`}>
@@ -602,7 +604,7 @@ function NoteForm({ metric, year, row, title, periodText, disabled, locked, aiEn
   );
 
   return (
-    <div className="nxkpi-note" id="kpi-note">
+    <div className="nxkpi-note">
       <div className="nxkpi-h">
         <h2>{title}</h2>
         {locked ? <span>งวดนี้ล็อกแล้ว อ่านได้อย่างเดียว</span> : aiEnabled && !disabled && (
