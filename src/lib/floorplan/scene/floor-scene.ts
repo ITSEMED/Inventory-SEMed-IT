@@ -571,9 +571,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     } else {
       const b = buildings[view.b!]; if (!b) return;
       const n = b.floors.length, ge = gapOpen();
-      if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k, el: 0.44 });
+      // อาคารที่ยาวกว่า 30 ม. (เช่น 111 รวมส่วนต่อเติม) ถอยกล้องตามขนาด · มองจากบน: ถอยจนเห็นทั้งแผ่นชั้นตามทิศที่อาคารหัน
+      const bw = b.size?.[0] || PLATE_W, bd = b.size?.[1] || PLATE_D, big = Math.max(1, Math.max(bw, bd) / 30);
+      const rc = Math.abs(Math.cos(b.rot ?? 0)), rs = Math.abs(Math.sin(b.rot ?? 0)), fovT = 2 * Math.tan((cam.fov * Math.PI) / 360);
+      const fit = Math.max((rc * bd + rs * bw) / fovT, (rc * bw + rs * bd) / (fovT * (viewEl.clientWidth / Math.max(1, viewEl.clientHeight)))) * 1.12;
+      if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k * big, el: 0.44 });
       else {
-        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: (view.top ? 36 : 31) * k, el: view.top ? 1.53 : 0.8 });
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: view.top ? Math.max(36 * k, fit) : 31 * k * big, el: view.top ? 1.53 : 0.8 });
         const fl = view.focus ? floorOf(view.b!, view.f!) : undefined;
         if (fl && view.focus) { fl.g.updateMatrixWorld(); const [lx, lz] = toLocal(view.focus.x, view.focus.y); v3.set(lx, 0, lz).applyMatrix4(fl.g.matrixWorld); Object.assign(goal, { x: v3.x, z: v3.z, r: 17 * k }); }
         if (view.top) { const tau = Math.PI * 2; cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0; }

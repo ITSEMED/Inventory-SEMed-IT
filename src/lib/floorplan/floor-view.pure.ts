@@ -45,8 +45,23 @@ export function registryFloor(location: string | null | undefined, buildings: { 
  * คิดจากพิกัดจริงที่ผู้ใช้ให้ (2569-10-12): 111 = 13.981370, 100.640032 · 115 = 13.981168, 100.639696 · 123 = 13.980742, 100.639553
  * ถนนและสิ่งรอบข้างใน scene/campus-env.ts วางตามตารางนี้ ต้องแก้คู่กัน · HOSPITAL (ผังที่ผูกสาขาโดยตรง) วางบนที่ว่างด้านใต้ของ 115
  */
-// 111A = อาคารต่อเติมด้านเหนือของ 111 (พิกัดที่ผู้ใช้ให้ 2569-10-12: 13.981580, 100.640044 → campus-props.pure.ts latLngToCampus)
-const CAMPUS_POS: Record<string, [number, number]> = { "111": [36, -22], "111A": [38.5, -45.5], "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
+/**
+ * อาคาร 111 = ตัวอาคารเดิม + ส่วนต่อเติมด้านเหนือ (อาคารเดียวกัน ชั้นบนเดินถึงกัน — ผู้ใช้ตัดสิน 2569-10-12) แผ่นชั้นเดียวครอบทั้งสองส่วน ยาวตามแนวเหนือ-ใต้
+ * หน่วยเมตร: main = ตัวเดิม (ยาว × กว้าง กลางอยู่ที่ x = 36) · annex = ส่วนต่อเติม (ลึกเหนือ-ใต้ × กว้างตะวันออก-ตะวันตก กลางอยู่ที่ x = 37.6 จากพิกัด 13.981580, 100.640044)
+ * ขนาดส่วนต่อเติมกะจากภาพดาวเทียม · Site.buildingW/H ของอาคาร 111 ต้องเท่ากับ B111.size · ผิวนอกใน scene/campus-env.ts ใช้สัดส่วนชุดนี้
+ */
+const MAIN_111 = { len: 30, wide: 15.5, x: 36, south: -7 }, ANNEX_111 = { len: 17, wide: 24, x: 37.6 };
+export const B111 = (() => {
+  const size: [number, number] = [MAIN_111.len + ANNEX_111.len, ANNEX_111.wide], west = ANNEX_111.x - ANNEX_111.wide / 2;
+  return {
+    size, pos: [ANNEX_111.x, MAIN_111.south - size[0] / 2] as [number, number],
+    /** สัดส่วน 0..1 ของแผ่นชั้น: ตัวเดิมยาวถึง split (แกน x ของแผ่น = ใต้ → เหนือ) และกว้างจาก y0 ถึง y1 (แกน y ของแผ่น = ตะวันตก → ตะวันออก) · ส่วนต่อเติมเต็มความกว้าง */
+    split: MAIN_111.len / size[0], y0: (MAIN_111.x - MAIN_111.wide / 2 - west) / size[1], y1: (MAIN_111.x + MAIN_111.wide / 2 - west) / size[1],
+  };
+})();
+/** เส้นรอบอาคาร 111 (สัดส่วน 0..1) — ตัวเดิมกับส่วนต่อเติมเป็นสองก้อนติดกัน */
+export const outline111 = (): [number, number][] => { const { split: s, y0, y1 } = B111; return [[0, y0], [s, y0], [s, 0], [1, 0], [1, 1], [s, 1], [s, y1], [0, y1]]; };
+const CAMPUS_POS: Record<string, [number, number]> = { "111": B111.pos, "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
 /** มุมหมุนของแผ่นชั้น (เรเดียน): อาคาร 111 ตัวจริงยาวตามแนวเหนือ-ใต้ */
 const CAMPUS_ROT: Record<string, number> = { "111": Math.PI / 2 };
 /** อาคารที่ไม่มีในตาราง เรียงเป็นแถวด้านใต้ของแคมปัส ห่างกันพอไม่ให้แผ่นชั้นซ้อนกัน */
@@ -80,7 +95,7 @@ export function roomNoVisitOf(label: string, usage: string | null | undefined): 
 }
 export const campusRotation = (code: string) => CAMPUS_ROT[code] ?? 0;
 /** อาคารที่มีผิวนอกของตัวเองในฉาก (scene/campus-env.ts) */
-export const campusSkin = (code: string) => (code === "111" || code === "115" || code === "123" ? code : code === "111A" ? "annex" : null);
+export const campusSkin = (code: string) => (code === "111" || code === "115" || code === "123" ? code : null);
 /** ป้ายชื่อถนนและลานจอดรถที่ระดับแคมปัส — พิกัดจากจุดกำเนิดของแคมปัส (x, ความสูง, z) */
 export const CAMPUS_LABELS: { text: string; at: [number, number, number] }[] = [
   { text: "ซอยคุ้มเกล้าเจริญสุข 2", at: [18.5, 0.4, 56] }, { text: "ซอยรังสิต-นครนายก 40", at: [-33.5, 0.4, -40] }, { text: "ลานจอดรถ", at: [31.5, 1.6, 40] },
