@@ -8,7 +8,15 @@ import { cn } from "@/lib/utils";
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
-const DialogPortal = DialogPrimitive.Portal;
+/**
+ * เมื่อมีกล่องเปิดเต็มจอด้วย Fullscreen API อยู่ (มุมมองเต็มจอของผังอาคาร 3 มิติ) เบราว์เซอร์วาดเฉพาะกล่องนั้นกับลูกของมัน
+ * หน้าต่างที่ portal ไป document.body จะถูกบังทั้งใบ — จึงย้ายไปอยู่ในกล่องที่เต็มจอแทน (วิดีโอ/ภาพที่เต็มจอไม่นับ)
+ */
+export function fullscreenContainer(): HTMLElement | undefined {
+  const el = typeof document !== "undefined" ? document.fullscreenElement : null;
+  return el instanceof HTMLDivElement ? el : undefined;
+}
+const DialogPortal = (props: React.ComponentProps<typeof DialogPrimitive.Portal>) => <DialogPrimitive.Portal container={fullscreenContainer()} {...props} />;
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,

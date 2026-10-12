@@ -24,6 +24,9 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
   const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
+  // โครง = จำนวนอาคาร ชั้นต่ออาคาร และตำแหน่ง/ผิวนอก — เปลี่ยนแล้วต้องสร้างฉากใหม่ทั้งฉาก · อย่างอื่น (ห้อง ผนัง ประตู) อัปเดตในฉากเดิม กล้องไม่ขยับ
+  const frame = useMemo(() => JSON.stringify(buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.cut, x.core, x.floors.length])), [buildings]);
+  const builtSig = useRef("");
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props, tours]), [pins, desks, props, tours]);
   const viewSignature = JSON.stringify(view);
   const live = useRef({ buildings, pins, desks, props, tours, selectedProp, sceneDark, view, events, onUnsupported });
@@ -38,15 +41,22 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     import("@/lib/floorplan/scene/floor-scene").then((m) => {
       if (dead) return;
       builtPins.current = JSON.stringify([live.current.pins, live.current.desks, live.current.props, live.current.tours]);
+      builtSig.current = JSON.stringify(live.current.buildings);
       mounted = m.mountFloorScene({ view: el, canvas, overlay }, live.current.buildings, live.current.pins, live.current.desks, {
         onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
+        onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
       }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
     return () => { dead = true; mounted?.dispose(); handle.current = null; };
-  }, [signature]);
+  }, [frame]);
+
+  useEffect(() => {
+    if (!handle.current || builtSig.current === signature) return;
+    builtSig.current = signature; handle.current.setBuildings(live.current.buildings); handle.current.setSelected(live.current.selectedProp); handle.current.setView(live.current.view);
+  }, [signature, ready]);
 
   useEffect(() => {
     if (!handle.current || builtPins.current === pinSignature) return;
@@ -68,7 +78,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
 
   return (
     <div className={`nxfb-view${view.armed ? " arm" : view.pan ? " pan" : ""}`} ref={viewRef} role="group" aria-label={label}>
-      <canvas key={signature} ref={canvasRef} aria-hidden="true" />
+      <canvas key={frame} ref={canvasRef} aria-hidden="true" />
       {view.f !== null && <i className="nxfb-scan go" key={`${view.b}-${view.f}`} aria-hidden="true" />}
       <div className="nxfb-ov" ref={overlayRef}>{children}</div>
       {extra}

@@ -625,3 +625,30 @@ export async function removeFloorBackground(floorPlanId: number): Promise<Action
     return { success: false, error: (e as Error).message };
   }
 }
+
+/**
+ * บันทึกประตู/หน้าต่างของห้องทีละห้อง (เขียนทับทั้งรายการของห้องนั้น) — ใช้ตอนวาง ย้าย แก้ หรือเอาออกจากฉาก 3 มิติ
+ * ส่งได้หลายห้องในครั้งเดียว (ย้ายบานข้ามห้อง = แก้สองห้อง) · รายการว่าง = ห้องกลับไปใช้ประตูกลางผนังอัตโนมัติ
+ */
+export async function saveRoomOpenings(items: { roomId: number; openings: { side: string; pos: number; type: string; width: number }[] }[], summary: string): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    if (!Array.isArray(items) || items.length === 0 || items.length > 4 || new Set(items.map((x) => x.roomId)).size !== items.length) return { success: false, error: "ข้อมูลไม่ถูกต้อง" };
+    for (const it of items) {
+      if (!Array.isArray(it.openings) || it.openings.length > 20) return { success: false, error: "ห้องหนึ่งมีประตูและหน้าต่างได้ไม่เกิน 20 จุด" };
+      for (const o of it.openings) if (!OPENING_SIDES.includes(o.side) || !OPENING_BY_TYPE[o.type] || !fin(o.pos, o.width)) return { success: false, error: "ข้อมูลประตู/หน้าต่างไม่ถูกต้อง" };
+    }
+    const rooms = await prisma.floorRoom.findMany({ where: { id: { in: items.map((x) => x.roomId) } }, select: { id: true, label: true, floorPlanId: true } });
+    if (rooms.length !== items.length) return { success: false, error: "ไม่พบห้องนี้แล้ว — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
+    const floorOf = new Map(rooms.map((r) => [r.id, r.floorPlanId]));
+    await prisma.$transaction([
+      prisma.floorOpening.deleteMany({ where: { roomId: { in: items.map((x) => x.roomId) } } }),
+      prisma.floorOpening.createMany({ data: items.flatMap((it) => it.openings.map((o) => ({ floorPlanId: floorOf.get(it.roomId)!, roomId: it.roomId, side: o.side, pos: clamp01(o.pos), type: o.type, width: Math.max(OPENING_MIN_W, Math.min(OPENING_MAX_W, o.width)) }))) }),
+    ]);
+    await logAudit({ entity: "floor_room", entityId: rooms[0].id, entityRef: rooms[0].label ?? undefined, action: "update", byEmail: email, summary: `${String(summary).slice(0, 120)} · ${rooms.map((r) => `"${r.label ?? "(ไม่มีชื่อ)"}"`).join(" และ ")}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
