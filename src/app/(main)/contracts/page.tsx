@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { VendorSubnav } from "@/components/layout/module-subnavs";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { ContractsListView, type ContractListRow } from "./contracts-list-view";
 
 export const dynamic = "force-dynamic";
@@ -63,22 +64,28 @@ const getCachedContractsData = unstable_cache(
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.contracts] }
 );
 
-export default async function ContractsPage() {
-  const { rows, vendorOptions, assetOptions, sites } = await getCachedContractsData();
-
-  const activeCount = rows.filter((r) => r.daysLeft >= 0).length;
-  const expiringCount = rows.filter((r) => r.daysLeft >= 0 && r.daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS).length;
+export default async function ContractsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ rows, vendorOptions, assetOptions, sites }, sp] = await Promise.all([getCachedContractsData(), searchParams]);
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const totalValue = rows.reduce((s, r) => s + (r.value ?? 0), 0);
 
   return (
     <PageShell title="ทะเบียนสัญญา" subtitle="สัญญาบริการ/MA/เช่า/ISP ทั้งองค์กร" subnav={<VendorSubnav />}>
-      <ContractsListView
-        rows={rows}
-        stats={{ activeCount, expiringCount, totalValue, total: rows.length }}
-        vendorOptions={vendorOptions}
-        assetOptions={assetOptions}
-        sites={sites}
-      />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          {/* contracts.s / contracts.q = ชื่อพารามิเตอร์ของตารางเดิม — ลิงก์จากหน้าผู้ให้บริการยังใช้ชื่อนี้ */}
+          <ContractsListView
+            rows={rows}
+            totalValue={totalValue}
+            vendorOptions={vendorOptions}
+            assetOptions={assetOptions}
+            sites={sites}
+            initialStatus={one(sp["contracts.s"])}
+            initialQuery={one(sp["contracts.q"])}
+          />
+        </div>
+      </div>
     </PageShell>
   );
 }

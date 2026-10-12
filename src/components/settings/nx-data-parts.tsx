@@ -15,8 +15,8 @@ import "./nx-settings-data.css";
 export function DataPage({ title, sub, actions, children, className, back }: {
   title: string; sub: string; actions?: ReactNode; children: ReactNode;
   /** คลาสเพิ่มของกลุ่มหน้า เช่น nxac */ className?: string;
-  /** ปลายทางของปุ่มกลับ สำหรับหน้าย่อยที่ไม่ได้กลับไปหน้าตั้งค่าตรง ๆ (เช่น หน้าของสาขา → รายการสาขา) */
-  back?: { href: string; label: string };
+  /** ปลายทางของปุ่มกลับ สำหรับหน้าย่อยที่ไม่ได้กลับไปหน้าตั้งค่าตรง ๆ (เช่น หน้าของสาขา → รายการสาขา) · null = ไม่มีปุ่มกลับ (หน้าที่มีแถบแท็บของหมวดอยู่แล้ว) */
+  back?: { href: string; label: string } | null;
 }) {
   return (
     <div className={`nxr nxrp nxdm${className ? ` ${className}` : ""}`}>
@@ -28,7 +28,7 @@ export function DataPage({ title, sub, actions, children, className, back }: {
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {actions}
-            <Link className="nxr-btn" href={back?.href ?? "/settings?tab=system"}><ChevronLeft aria-hidden="true" />{back?.label ?? "ตั้งค่า"}</Link>
+            {back !== null && <Link className="nxr-btn" href={back?.href ?? "/settings?tab=system"}><ChevronLeft aria-hidden="true" />{back?.label ?? "ตั้งค่า"}</Link>}
           </div>
         </div>
         {children}

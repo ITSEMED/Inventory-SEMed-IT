@@ -1,22 +1,22 @@
 "use client";
 
-import { useRef, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileText, Paperclip, X, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { SectionCard } from "@/components/ui/section-card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { FileText, Paperclip, Trash2, Loader2 } from "lucide-react";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { uploadContractAttachment, removeContractAttachment } from "@/lib/actions/media";
 
 export type ContractAttachmentItem = { id: number; fileName: string | null; contentType: string | null; url: string | null };
 
-/** มิเรอร์ RegisterAttachmentsPanel (software/register) — ไฟล์สัญญา PDF/รูปสแกนที่ตอนนี้อ่านได้ในหน้า
- *  เต็มแล้ว (เดิมมีแค่ปุ่มแนบใน ContractDialog ไม่มีที่ไหนแสดงให้ดูโดยไม่ต้องเปิดโหมดแก้ไข) */
+/** ไฟล์สัญญา PDF/รูปสแกน (ธีม nx, nxcn-) — ต้องอยู่ใต้ .nasx และหน้านั้น import nx-contracts.css
+ *  ปุ่มลบแสดงตลอดและถามยืนยันก่อน (ของเดิมโผล่เมื่อชี้เมาส์ กดแล้วลบทันที) */
 export function ContractAttachmentsPanel({ contractId, attachments }: { contractId: number; attachments: ContractAttachmentItem[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [removingId, setRemovingId] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -30,54 +30,53 @@ export function ContractAttachmentsPanel({ contractId, attachments }: { contract
       if (inputRef.current) inputRef.current.value = "";
     });
   }
-  function onRemove(id: number) {
+  async function onRemove(a: ContractAttachmentItem) {
+    const ok = await confirm({ title: `ลบไฟล์ "${a.fileName ?? "ไฟล์แนบ"}"?`, description: "ลบแล้วกู้คืนไม่ได้", confirmLabel: "ลบไฟล์", tone: "destructive" });
+    if (!ok) return;
+    setRemovingId(a.id);
     start(async () => {
-      const r = await removeContractAttachment(id);
+      const r = await removeContractAttachment(a.id);
+      setRemovingId(null);
       if (r.ok) { toast.success("ลบไฟล์แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   }
 
   return (
-    <SectionCard
-      title={`เอกสารสัญญา (${attachments.length})`}
-      icon={<Paperclip className="h-4 w-4 text-muted-foreground" />}
-      actions={
-        <>
-          <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPick} />
-          <Button variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
-            {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />} แนบไฟล์
-          </Button>
-        </>
-      }
-    >
-      {attachments.length === 0 ? (
-        <EmptyState
-          icon={<FileText className="h-8 w-8" />}
-          title="ยังไม่มีไฟล์สัญญา"
-          description="แนบสำเนาสัญญา/ใบเสนอราคา (PDF หรือรูปสแกน) — ใช้เป็นหลักฐานตอนตรวจ ISO"
-        />
-      ) : (
-        <div className="flex flex-wrap gap-3">
-          {attachments.map((a) => {
-            const isPdf = a.contentType === "application/pdf";
-            return (
-              <div key={a.id} className="group relative w-24">
-                <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-24 w-24 overflow-hidden rounded-xl border border-border bg-muted">
-                  {isPdf || !a.url
-                    ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-6 w-6" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
-                    // eslint-disable-next-line @next/next/no-img-element
-                    : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-contain" />}
-                </a>
-                <p className="mt-1 truncate text-xs text-muted-foreground" title={a.fileName ?? undefined}>{a.fileName ?? "ไฟล์แนบ"}</p>
-                <button onClick={() => onRemove(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? "นี้"}`}
-                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            );
-          })}
+    <section className="nxdm-sec">
+      <h2>เอกสารสัญญา<span>{attachments.length} ไฟล์</span></h2>
+      <div className="nx-card nx-still nxcn-pad">
+        {attachments.length === 0 ? (
+          <p className="nxdm-note">ยังไม่มีไฟล์สัญญา — แนบสำเนาสัญญาหรือใบเสนอราคา (PDF หรือรูปสแกน) ใช้เป็นหลักฐานตอนตรวจ ISO</p>
+        ) : (
+          <div className="nxcn-files">
+            {attachments.map((a) => {
+              const isPdf = a.contentType === "application/pdf";
+              const name = a.fileName ?? "ไฟล์แนบ";
+              return (
+                <div key={a.id} className="nxcn-file">
+                  <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={`เปิดไฟล์ ${name}`}>
+                    {isPdf || !a.url
+                      ? <span style={{ display: "grid", justifyItems: "center", gap: 4 }}><FileText aria-hidden="true" />{isPdf ? "PDF" : "ไฟล์"}</span>
+                      // eslint-disable-next-line @next/next/no-img-element -- signed URL หมดอายุเร็ว
+                      : <img src={a.url} alt={name} loading="lazy" />}
+                  </a>
+                  <p title={name}>{name}</p>
+                  <button type="button" onClick={() => onRemove(a)} disabled={pending} aria-label={`ลบไฟล์แนบ ${name}`} title="ลบไฟล์นี้">
+                    {removingId === a.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <input ref={inputRef} type="file" accept="image/*,application/pdf" hidden onChange={onPick} />
+        <div style={{ display: "flex" }}>
+          <button type="button" className="nxr-btn" disabled={pending} onClick={() => inputRef.current?.click()}>
+            {pending && removingId == null ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Paperclip aria-hidden="true" />}แนบไฟล์
+          </button>
         </div>
-      )}
-    </SectionCard>
+      </div>
+      {confirmDialog}
+    </section>
   );
 }

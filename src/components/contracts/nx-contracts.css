@@ -1,0 +1,85 @@
+/* ทะเบียนสัญญา (/contracts · /contracts/[contractNo]) — ธีม nx · ตัวย่อ nxcn-
+ * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) — ใช้ชิ้นส่วนของ nx-settings-data.css (nxdm-) เป็นฐาน
+ * โครงหน้าคือ <DataPage className="nxcn"> */
+.nasx .nxcn .nxr-btn.ico { width: 44px; padding: 0; }
+.nxcn-crit { color: var(--nx-crit); } .nxcn-warn { color: var(--nx-warn); } .nxcn-muted { color: var(--nx-muted); }
+.nxcn-mono { font-family: var(--nx-mono); font-size: 13px; }
+/* ตาราง */
+.nxcn-tblc { padding: 0; overflow: hidden; }
+.nxcn-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxcn-tbl th { padding: 9px 10px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxcn-tbl th button, .nxcn-tbl th button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.nxcn-tbl th button::after { content: "↕"; font-size: 13px; opacity: .45; }
+.nxcn-tbl th[aria-sort] button { color: var(--nx-text); }
+.nxcn-tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.nxcn-tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.nxcn-tbl td { padding: 10px; height: 64px; border-top: 1px solid var(--nx-line); vertical-align: middle; overflow-wrap: anywhere; }
+.nxcn-tbl th:first-child, .nxcn-tbl td:first-child { padding-left: 22px; }
+.nxcn-tbl th:last-child, .nxcn-tbl td:last-child { padding-right: 22px; }
+.nxcn-tbl tbody tr { cursor: pointer; }
+.nxcn-tbl tbody tr:hover, .nxcn-tbl tbody tr:focus-visible { background: rgb(var(--nx-w) / .04); outline: none; }
+.nxcn-tbl tbody tr:focus-visible td:first-child { box-shadow: inset 3px 0 0 var(--nx-info); }
+.nxcn-tbl td small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxcn-tbl td a { color: inherit; text-decoration: none; font-weight: 500; }
+.nxcn-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxcn-tbl th.r button { flex-direction: row-reverse; }
+.nxcn-tbl .nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxcn-pg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 22px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxcn-pg div { display: flex; gap: 8px; }
+.nxcn-sort { display: none; }
+/* หน้าของสัญญา */
+.nxcn-pad { padding: 22px; display: grid; gap: 16px; align-content: start; }
+.nxcn-col { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.nxcn-hero h2 { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.3; color: var(--nx-text); letter-spacing: 0; }
+.nxcn-hero h2 small { margin-left: 10px; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxcn-term { position: relative; height: 10px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxcn-term i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxcn-term.warn i { background: var(--nx-warn); } .nxcn-term.bad i { background: var(--nx-crit); }
+.nxcn-term em { position: absolute; right: 0; top: 0; height: 100%; width: 10px; border-left: 2px dashed var(--nx-info); }
+.nxcn-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxcn-ends span:last-child { text-align: right; }
+.nxcn-tags { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.nxcn-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+.nxcn-facts div { display: grid; gap: 2px; min-width: 0; }
+.nxcn-facts dt { font-size: 13px; color: var(--nx-muted); }
+.nxcn-facts dd { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.nxcn-facts dd a { color: inherit; }
+.nxcn-text { margin: 0; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxcn-sub { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nasx .nxcn-item, .nxcn-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; }
+.nxcn-item:hover b { text-decoration: underline; }
+.nxcn-item b { display: block; font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxcn-item small { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxcn-item > span:last-child { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.nxcn-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.nxcn-file { position: relative; display: grid; gap: 6px; min-width: 0; }
+.nxcn-file a { display: grid; place-items: center; aspect-ratio: 1; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.04); overflow: hidden; color: var(--nx-muted); font-size: 13px; text-decoration: none; }
+.nxcn-file a img { width: 100%; height: 100%; object-fit: contain; }
+.nxcn-file a svg { width: 26px; height: 26px; }
+.nxcn-file p { margin: 0; font-size: 13px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nasx .nxcn-file button, .nxcn-file button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(0 0 0 / 0.62); color: #fff; cursor: pointer; }
+.nxcn-file button:hover { background: var(--nx-crit); }
+.nxcn-file button svg { width: 16px; height: 16px; }
+
+@container nxr (max-width: 900px) {
+  .nxcn-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* ตารางเป็นการ์ดต่อแถว */
+  .nxcn-sort { display: block; }
+  .nxcn-tbl thead { display: none; }
+  .nxcn-tbl, .nxcn-tbl tbody { display: block; }
+  .nxcn-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 18px; border-top: 1px solid var(--nx-line); }
+  .nxcn-tbl tr:first-child { border-top: 0; }
+  .nxcn-tbl td { display: block; height: auto; padding: 0 !important; border: 0; text-align: left; white-space: normal; }
+  .nxcn-tbl td.is-nil { display: none; }
+  .nxcn-tbl td[data-l]::before { content: attr(data-l) " "; font-size: 13px; color: var(--nx-muted); margin-right: 6px; }
+  .nxcn-tbl td small { display: inline; margin-left: 8px; }
+  .nxcn-pg { padding: 12px 18px; }
+}
+@container nxr (max-width: 560px) {
+  .nxcn-facts { grid-template-columns: minmax(0, 1fr); }
+  .nxcn-pad { padding: 16px; }
+  .nxcn-hero h2 { font-size: 22px; }
+  .nxcn-hero h2 small { display: block; margin: 4px 0 0; }
+  .nxcn-item { grid-template-columns: minmax(0, 1fr); }
+  .nxcn-item > span:last-child { text-align: left; }
+}

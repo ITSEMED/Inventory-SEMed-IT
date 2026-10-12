@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { Plus, X, Paperclip, FileText, Trash2, Loader2 } from "lucide-react";
+import { Plus, Pencil, X, Paperclip, FileText, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -63,8 +63,10 @@ function todayISO(): string {
 }
 
 export function ContractDialog({
-  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary", defaultVendorId, trigger,
+  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary", defaultVendorId, trigger, triggerClassName,
 }: {
+  /** ปุ่มเปิดแบบคลาสของธีม nx (เช่น "nxr-btn") — สำหรับหน้าที่เป็น server component ซึ่งส่งฟังก์ชัน `trigger` ข้ามมาไม่ได้ */
+  triggerClassName?: string;
   /** ปุ่มเปิดของหน้า (หน้าธีม nx วาดปุ่มเอง) — ไม่ส่ง = ปุ่มมาตรฐานตาม triggerLabel/triggerVariant */
   trigger?: (open: () => void) => React.ReactNode;
   assets: AssetOption[]; vendors: VendorOption[]; sites: SiteOption[];
@@ -230,7 +232,11 @@ export function ContractDialog({
   return (
     <>
       {confirmDialog}
-      {trigger ? trigger(() => setOpen(true)) : (
+      {trigger ? trigger(() => setOpen(true)) : triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
+          {isEdit ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}{triggerLabel ?? (isEdit ? "แก้ไข" : "เพิ่มสัญญา")}
+        </button>
+      ) : (
         <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
           {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
         </Button>
