@@ -58,7 +58,10 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
   const [drafts, setDrafts] = useState<Drafts>({});
   const [hist, setHist] = useState<{ undo: Drafts[]; redo: Drafts[] }>({ undo: [], redo: [] });
   /** ผังระหว่างลากหรือเลื่อนแถบ — ยังไม่เข้าเลิกทำจนกว่าจะปล่อย */
-  const [live, setLive] = useState<EdLayout | null>(null);
+  // ค่าล่าสุดเก็บใน ref คู่กัน — pointerup อาจมาก่อนหน้าจอวาดรอบใหม่ อ่านจาก state จะได้ค่าเก่า
+  const [live, setLiveState] = useState<EdLayout | null>(null);
+  const liveRef = useRef<EdLayout | null>(null);
+  const setLive = (v: EdLayout | null) => { liveRef.current = v; setLiveState(v); };
   const [mode, setMode] = useState<Mode>("room");
   const [openType, setOpenType] = useState(OPENING_CATALOG[0].type);
   const [sel, setSel] = useState<number[]>([]);
@@ -66,7 +69,10 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
   const [snapOn, setSnapOn] = useState(true);
   const [bgOn, setBgOn] = useState(true);
   const [guides, setGuides] = useState<{ axis: "x" | "y"; v: number }[]>([]);
-  const [ghost, setGhost] = useState<{ x: number; y: number; w: number; h: number } | { x1: number; y1: number; x2: number; y2: number } | null>(null);
+  type Ghost = { x: number; y: number; w: number; h: number } | { x1: number; y1: number; x2: number; y2: number } | null;
+  const [ghost, setGhostState] = useState<Ghost>(null);
+  const ghostRef = useRef<Ghost>(null);
+  const setGhost = (v: Ghost) => { ghostRef.current = v; setGhostState(v); };
   const [addOpen, setAddOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -104,7 +110,7 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
     setHist((h) => ({ undo: [...h.undo.slice(-59), drafts], redo: [] }));
     setDrafts({ ...drafts, [floor.id]: next }); setLive(null);
   };
-  const commitLive = () => { if (live) commit(live); };
+  const commitLive = () => { if (liveRef.current) commit(liveRef.current); };
   const setRooms = (fn: (r: EdRoom) => EdRoom, ids: number[] = sel) => layout && commit({ ...layout, rooms: layout.rooms.map((r) => (ids.includes(r.id) ? fn(r) : r)) });
   const undo = () => { if (!hist.undo.length) return; setHist({ undo: hist.undo.slice(0, -1), redo: [...hist.redo, drafts] }); setDrafts(hist.undo[hist.undo.length - 1]); setLive(null); setSel([]); setSelWall(-1); };
   const redo = () => { if (!hist.redo.length) return; setHist({ undo: [...hist.undo, drafts], redo: hist.redo.slice(0, -1) }); setDrafts(hist.redo[hist.redo.length - 1]); setLive(null); setSel([]); setSelWall(-1); };
@@ -245,13 +251,13 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
     const drag = dragRef.current;
     if (!drag || !layout) return;
     dragRef.current = null; setGuides([]);
-    const cur = (floor && drafts[floor.id]) || base!;
+    const cur = (floor && drafts[floor.id]) || base!, ghost = ghostRef.current;
     if (drag.t === "new" && ghost && "w" in ghost && ghost.w >= 0.75 && ghost.h >= 0.75) {
       const s = (v: number, a: "x" | "y") => (snapOn ? snapValue(v, a, cur.rooms, []).v : v), x = s(ghost.x, "x"), y = s(ghost.y, "y");
       const r: EdRoom = { id: tmpId.current--, x, y, w: Math.max(0.75, s(ghost.x + ghost.w, "x") - x), h: Math.max(0.75, s(ghost.y + ghost.h, "y") - y), label: "ห้องใหม่", kind: "room", accent: "", usage: "", assignable: true, cut: null, openings: [] };
       commit({ ...cur, rooms: [...cur.rooms, r] }); setSel([r.id]);
     } else if (drag.t === "wall" && ghost && "x1" in ghost && Math.hypot(ghost.x2 - ghost.x1, ghost.y2 - ghost.y1) >= 0.5) commit({ ...cur, walls: [...cur.walls, ghost] });
-    else if (live) commit(live);
+    else if (liveRef.current) commit(liveRef.current);
     setGhost(null);
   }
   function onDbl(e: React.MouseEvent) {

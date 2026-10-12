@@ -247,7 +247,7 @@
 .nxfe-rm { position: absolute; z-index: 1; display: grid; place-content: center; padding: 2px; font-size: 13px; line-height: 1.25; text-align: center; color: var(--nx-text); cursor: move; }
 .nxfe-board:not(.m-room) .nxfe-rm { cursor: pointer; }
 .nxfe-rm .bg { position: absolute; inset: 0; background: color-mix(in srgb, var(--c, var(--nx-surface)) 22%, color-mix(in srgb, var(--nx-surface) 78%, transparent)); }
-.nxfe-rm > span { position: relative; overflow: hidden; pointer-events: none; }
+.nxfe-rm > span { position: absolute; inset: 2px; display: grid; place-content: center; overflow: hidden; pointer-events: none; }
 .nxfe-rm small { display: block; font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
 .nxfe-rm.sel { z-index: 3; }
 .nxfe-rm:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
