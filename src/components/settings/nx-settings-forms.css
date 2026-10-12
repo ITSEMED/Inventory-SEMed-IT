@@ -7,7 +7,6 @@
  */
 .nasx .nxcfg .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
 .nasx .nxcfg .nx-seg button { min-height: 44px; }
-.nxcfg .nxr-wrap { max-width: 1100px; }
 .nxcfg-sec { display: grid; gap: 10px; }
 .nxcfg-sec > h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
 .nxcfg-card { padding: 4px 22px; }

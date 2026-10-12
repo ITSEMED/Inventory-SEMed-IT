@@ -647,7 +647,7 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
           {tab === "forms" && <p className="nxdm-note">ตัวจัดตำแหน่งช่องบนแบบฟอร์ม PDF อยู่ด้านล่าง ยังเป็นหน้าตาเดิม จะย้ายเข้าธีมพร้อมตัวแก้ไขลากวางของหน้า KPI</p>}
         </DataPage>
       </div>
-      {tab === "forms" && <div className="mx-auto w-full max-w-[1180px] px-4 pb-10"><AccessFormLayoutTabs /></div>}
+      {tab === "forms" && <div className="mx-auto w-full max-w-[1560px] px-4 pb-10"><AccessFormLayoutTabs /></div>}
     </>
   );
 }

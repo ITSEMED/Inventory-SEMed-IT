@@ -1,7 +1,6 @@
 /* ตั้งค่า KPI · เชื่อม Microsoft 365 — ธีม nx · ตัวย่อ nxks-
  * แบบที่ผู้ใช้เลือก 2569-10-12: แบบ A "ใบเป้าและใบเช็กที่นั่ง" (docs/mockups/settings-kpi-m365-nx-minimal.html)
  * ใช้คู่กับ nx-settings-data.css (nxdm-) และ nx-settings-forms.css (nxcfg-) — โครงหน้าคือ <DataPage className="nxcfg nxks"> */
-.nxks .nxr-wrap { max-width: 1180px; }
 .nasx .nxks .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .nasx .nxks .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
 .nasx .nxks .nx-seg button { min-height: 44px; }

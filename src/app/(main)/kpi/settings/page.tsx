@@ -69,7 +69,7 @@ export default async function KpiSettingsPage() {
         </div>
       </div>
       {/* ตัวแก้ไขลากวางยังธีมเดิม — ต้องอยู่นอก .nasx (ปุ่ม Tailwind ใต้ .nasx เสียพื้นและขอบ ดู CLAUDE.md) */}
-      <div className="mx-auto w-full max-w-[1180px] px-4 pb-10">
+      <div className="mx-auto w-full max-w-[1560px] px-4 pb-10">
         <KpiFormLayoutEditor />
       </div>
     </PageShell>

@@ -1,7 +1,6 @@
 /* ตั้งค่า Service Desk (SLA & เวลาทำการ · ประเภทคำร้อง · วันหยุด · ทั่วไป) — ธีม nx · ตัวย่อ nxsdc- (nxsd- เป็นของ /service-desk-overview)
  * แบบที่ผู้ใช้เลือก 2569-10-12: แบบ A "นาฬิกาของงาน" (docs/mockups/settings-servicedesk-nx-minimal.html)
  * ใช้คู่กับ nx-settings-data.css (nxdm-) และ nx-settings-forms.css (nxcfg-) — โครงหน้าคือ <DataPage className="nxcfg nxsdc"> */
-.nxsdc .nxr-wrap { max-width: 1180px; }
 .nasx .nxsdc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .nasx .nxsdc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
 .nasx .nxsdc .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }

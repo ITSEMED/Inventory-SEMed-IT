@@ -4,7 +4,6 @@
 .nasx .nxdm .nxr-btn:disabled { opacity: .45; cursor: not-allowed; }
 .nasx .nxdm .nx-seg button { min-height: 44px; }
 .nasx .nxdm .nxr-btn.dng { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 40%, transparent); }
-.nxdm .nxr-wrap { max-width: 1180px; }
 .nxdm-sec { display: grid; gap: 10px; }
 .nxdm-sec > h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
 .nxdm-card { padding: 4px 22px; }

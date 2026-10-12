@@ -1,7 +1,6 @@
 /* หน้าฟอร์มและช่องทาง (ฟอร์ม Ticket · งานกราฟิก · แจ้งเตือนและเชื่อมต่อ) — ธีม nx · ตัวย่อ nxfc-
  * แบบที่ผู้ใช้เลือก 2569-10-12: แบบ A "เห็นอย่างที่ปลายทางเห็น" (docs/mockups/settings-channels-nx-minimal.html)
  * ใช้คู่กับ nx-settings-data.css (nxdm-) และ nx-settings-forms.css (nxcfg-) — โครงหน้าคือ <DataPage className="nxcfg nxfc"> */
-.nxfc .nxr-wrap { max-width: 1240px; }
 .nasx .nxfc .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .nasx .nxfc .nxr-btn.ico { width: 44px; padding: 0; justify-content: center; }
 .nxfc-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); gap: 16px; align-items: start; }
