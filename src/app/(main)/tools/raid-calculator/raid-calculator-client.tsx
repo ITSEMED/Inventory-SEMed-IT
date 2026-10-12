@@ -4,51 +4,73 @@ import "@/styles/nx-theme.css";
 import "@/components/storage/nx-raid-calculator.css";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { FS_OVERHEAD, RAID_LEVELS, calcRaid, survives, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
+import { toast } from "sonner";
+import { FS_OVERHEAD, RAID_LEVELS, REBUILD_MB_PER_S, calcRaid, rebuildInfo, survives, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
 import { BAY_OPTIONS, DRIVE_SIZES_TB } from "@/lib/storage-calc/backup";
+import { MAX_SPARES, buildRaidShareQuery, type RaidShareState } from "@/lib/storage-calc/raid-share";
 
 /**
  * เครื่องคำนวณ RAID — ธีม nx แบบ A "โต๊ะประกอบเครื่อง" (docs/mockups/raid-calculator-nx-minimal.html)
- * ซ้าย: ตัวเครื่อง — เลือกขนาดดิสก์จากชั้นแล้วแตะช่องว่างเพื่อใส่ แตะดิสก์เพื่อถอด (โหมดจำลอง: แตะดิสก์เพื่อทำให้พัง)
- * ขวา: พื้นที่ที่ใช้ได้ + แถบพื้นที่ 4 ส่วน + ตารางเทียบ RAID ทุกชนิดจากดิสก์ชุดเดียวกัน (แถว = ปุ่มเลือก)
- * สูตรทั้งหมดอยู่ที่ src/lib/storage-calc/raid.ts — หน้านี้ไม่คำนวณความจุเอง
+ * ซ้าย (ของที่กรอก): ตัวเครื่อง — เลือกขนาดดิสก์จากชั้นแล้วแตะช่องว่างเพื่อใส่ แตะดิสก์เพื่อถอด (โหมดจำลอง: แตะดิสก์เพื่อทำให้พัง)
+ *   · ดิสก์สำรอง · filesystem · พื้นที่ที่ต้องการ · ราคาต่อลูก
+ * ขวา (ผล): พื้นที่ที่ใช้ได้ + แถบพื้นที่ + สิ่งที่เกิดตอน rebuild + ราคา + ตารางเทียบ RAID ทุกชนิดจากดิสก์ชุดเดียวกัน (แถว = ปุ่มเลือก)
+ * สูตรทั้งหมดอยู่ที่ src/lib/storage-calc/raid.ts — หน้านี้ไม่คำนวณความจุเอง · ชุดที่จัดไว้ส่งต่อเป็นลิงก์ได้ (raid-share.ts)
+ * หน้านี้ไม่แตะข้อมูลในระบบ: ไม่มี action ไม่มีการบันทึก
  */
 
 type Mode = "edit" | "simulate";
 type CssVars = React.CSSProperties & { [k: `--${string}`]: string | number };
 
 const fmt = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1).replace(/\.0$/, ""));
+const baht = (n: number) => Math.round(n).toLocaleString("th-TH");
+const hoursText = (h: number) => (h >= 48 ? `${(h / 24).toFixed(1).replace(/\.0$/, "")} วัน` : `${Math.round(h)} ชม.`);
 /** ตัวเครื่อง rack ใส่ดิสก์ 3.5" ได้ 4 ลูกต่อแถว — เครื่องตั้งโต๊ะ ≤5 ช่องเรียงแถวเดียว 6 ช่องเป็น 3×2 */
 const columnsFor = (bayCount: number) => (bayCount <= 5 ? bayCount : bayCount === 6 ? 3 : 4);
+const toNumber = (s: string) => {
+  const n = Number(s);
+  return s.trim() !== "" && Number.isFinite(n) && n > 0 ? n : null;
+};
 
-export function RaidCalculatorClient() {
-  const [bayCount, setBayCount] = useState(8);
+export function RaidCalculatorClient({ initial = {} }: { /** ค่าจากลิงก์ที่ส่งต่อกัน (อ่านฝั่ง server ด้วย parseRaidShareQuery) */ initial?: Partial<RaidShareState> }) {
+  const [bayCount, setBayCount] = useState(initial.bayCount ?? 8);
   // ขนาดดิสก์ (TB ตามฉลาก) ต่อช่อง — null = ว่าง · เริ่มต้นใส่ 6 ลูก ×16TB เป็นตัวอย่างที่ใกล้เคียงการใช้งานจริง
-  const [sizes, setSizes] = useState<(number | null)[]>(() => Array.from({ length: 24 }, (_, i) => (i < 6 ? 16 : null)));
-  const [level, setLevel] = useState<RaidLevel>("raid6");
-  const [fsKey, setFsKey] = useState("btrfs");
+  const [sizes, setSizes] = useState<(number | null)[]>(() => Array.from({ length: 24 }, (_, i) => (initial.sizes ? (initial.sizes[i] ?? null) : i < 6 ? 16 : null)));
+  const [level, setLevel] = useState<RaidLevel>(initial.level ?? "raid6");
+  const [fsKey, setFsKey] = useState(initial.fsKey ?? "btrfs");
   const [mode, setMode] = useState<Mode>("edit");
   /** ขนาดดิสก์ที่ "ถืออยู่" — แตะช่องว่างแล้วใส่ขนาดนี้ และใช้กับปุ่มใส่ทุกช่อง */
   const [holdTb, setHoldTb] = useState(16);
   const [failed, setFailed] = useState<Set<number>>(new Set());
+  /** จำนวนดิสก์สำรอง (hot spare) — ใช้ดิสก์ลูกท้ายสุดที่ใส่อยู่ */
+  const [spareCount, setSpareCount] = useState(initial.spares ?? 0);
+  // ช่องกรอกเก็บเป็นข้อความ — พิมพ์ลบจนว่างได้โดยไม่เด้งเป็น 0
+  const [needText, setNeedText] = useState(initial.needTb != null ? String(initial.needTb) : "");
+  const [priceText, setPriceText] = useState<Record<number, string>>(() => Object.fromEntries(Object.entries(initial.prices ?? {}).map(([k, v]) => [k, String(v)])));
   const stageRef = useRef<HTMLDivElement>(null);
   const chassisRef = useRef<HTMLDivElement>(null);
   const levelsRef = useRef<HTMLDivElement>(null);
 
   const slots = sizes.slice(0, bayCount);
   const filledSlots = slots.map((s, i) => (s != null ? i + 1 : null)).filter((x): x is number => x != null);
-  const diskSizes = filledSlots.map((slot) => slots[slot - 1] as number);
+  // ดิสก์สำรองไม่อยู่ในชุด RAID — ไม่นับเป็นพื้นที่ และพังแล้วข้อมูลไม่กระทบ
+  const spareSlots = spareCount > 0 ? filledSlots.slice(-spareCount) : [];
+  const arraySlots = filledSlots.slice(0, filledSlots.length - spareSlots.length);
+  const diskSizes = arraySlots.map((slot) => slots[slot - 1] as number);
   const diskCount = diskSizes.length;
+  const spareTb = spareSlots.reduce((a, slot) => a + (slots[slot - 1] as number), 0);
 
   const result = calcRaid(level, diskSizes);
   const fs = FS_OVERHEAD.find((f) => f.key === fsKey) ?? FS_OVERHEAD[0];
   const levelMeta = RAID_LEVELS.find((l) => l.key === level)!;
+  const rebuild = rebuildInfo(level, diskSizes);
 
-  const failedIdx = filledSlots.map((slot, i) => (failed.has(slot) ? i : -1)).filter((i) => i >= 0);
+  const failedIdx = arraySlots.map((slot, i) => (failed.has(slot) ? i : -1)).filter((i) => i >= 0);
   const failedCount = failedIdx.length;
+  const sparesAlive = spareSlots.filter((slot) => !failed.has(slot)).length;
+  const sparesFailed = spareSlots.length - sparesAlive;
   const alive = survives(level, diskCount, failedIdx);
   const sim = mode === "simulate";
-  const health = failedCount === 0 ? "ok" : alive ? "warn" : "fail";
+  const health = failedCount === 0 ? (sparesFailed > 0 ? "warn" : "ok") : alive ? "warn" : "fail";
 
   function changeBayCount(next: number) {
     setBayCount(next);
@@ -113,16 +135,38 @@ export function RaidCalculatorClient() {
   const usableAfterFs = result.ok ? result.usable * (1 - fs.pct) : 0;
   const parts = result.ok
     ? [
-        { cls: "nxrd-s-use", label: "ใช้เก็บข้อมูลได้", tb: usableAfterFs },
-        { cls: "nxrd-s-fs", label: `หักสำหรับ filesystem ${(fs.pct * 100).toFixed(0)}%`, tb: result.usable * fs.pct },
-        { cls: "nxrd-s-prot", label: "ใช้เป็นตัวป้องกัน (parity/สำเนา)", tb: result.protection },
-        { cls: "nxrd-s-waste", label: "ใช้ไม่ได้ (ดิสก์ใหญ่กว่าลูกอื่น)", tb: result.wasted },
-      ]
+        { cls: "nxrd-s-use", label: "ใช้เก็บข้อมูลได้", tb: usableAfterFs, always: true },
+        { cls: "nxrd-s-fs", label: `หักสำหรับ filesystem ${(fs.pct * 100).toFixed(0)}%`, tb: result.usable * fs.pct, always: true },
+        { cls: "nxrd-s-prot", label: "ใช้เป็นตัวป้องกัน (parity/สำเนา)", tb: result.protection, always: true },
+        { cls: "nxrd-s-waste", label: "ใช้ไม่ได้ (ดิสก์ใหญ่กว่าลูกอื่น)", tb: result.wasted, always: true },
+        { cls: "nxrd-s-spare", label: "ดิสก์สำรอง (ไม่นับเป็นพื้นที่)", tb: spareTb, always: false },
+      ].filter((p) => p.always || p.tb > 0)
     : [];
 
   // RAID 10 จับคู่ตามลำดับที่ใส่ (ตรงกับ survives()) — บอกคู่ให้เห็นตอนจำลอง ไม่งั้นเดาไม่ได้ว่าพังลูกไหนแล้วข้อมูลหาย
   const pairs: string[] = [];
-  if (level === "raid10") for (let i = 0; i + 1 < diskCount; i += 2) pairs.push(`${filledSlots[i]}+${filledSlots[i + 1]}`);
+  if (level === "raid10") for (let i = 0; i + 1 < diskCount; i += 2) pairs.push(`${arraySlots[i]}+${arraySlots[i + 1]}`);
+
+  // ราคา: คิดเมื่อกรอกครบทุกขนาดที่ใส่อยู่ (รวมดิสก์สำรอง — ต้องซื้อเหมือนกัน)
+  const sizesInUse = [...new Set(filledSlots.map((slot) => slots[slot - 1] as number))].sort((a, b) => a - b);
+  const priceOf = (size: number) => toNumber(priceText[size] ?? "");
+  const totalPrice = sizesInUse.length > 0 && sizesInUse.every((s) => priceOf(s) != null) ? filledSlots.reduce((a, slot) => a + (priceOf(slots[slot - 1] as number) as number), 0) : null;
+  const needTb = toNumber(needText);
+
+  async function copyLink() {
+    const prices: Record<number, number> = {};
+    for (const s of sizesInUse) {
+      const p = priceOf(s);
+      if (p != null) prices[s] = Math.round(p);
+    }
+    const query = buildRaidShareQuery({ bayCount, sizes: slots, level, fsKey, spares: spareCount, needTb, prices });
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?${query}`);
+      toast.success("คัดลอกลิงก์ของชุดนี้แล้ว");
+    } catch {
+      toast.error("คัดลอกไม่ได้ เบราว์เซอร์ไม่อนุญาตให้เขียนคลิปบอร์ด");
+    }
+  }
 
   const toneVar: CssVars = { "--nx-tone": health === "ok" ? "var(--nx-ok)" : health === "warn" ? "var(--nx-warn)" : "var(--nx-crit)" };
 
@@ -138,13 +182,19 @@ export function RaidCalculatorClient() {
           {result.ok ? (
             <>
               <p className="nx-sub">
-                ≈ <b>{fmt(tbToTib(usableAfterFs))} TiB</b> ที่ DSM/Windows แสดง · ดิสก์ {diskCount} ลูก รวม {fmt(result.raw)} TB
+                ≈ <b>{fmt(tbToTib(usableAfterFs))} TiB</b> ที่ DSM/Windows แสดง · ดิสก์ {filledSlots.length} ลูก รวม {fmt(result.raw + spareTb)} TB
               </p>
               <p className="nx-pill" style={{ "--nx-tone": result.tolerance.guaranteed === 0 ? "var(--nx-crit)" : "var(--nx-ok)" } as CssVars}>
                 {result.tolerance.guaranteed === 0
                   ? "ไม่มีการป้องกัน ดิสก์ลูกเดียวพังข้อมูลหาย"
                   : `ทนดิสก์พังได้ ${result.tolerance.guaranteed} ลูก${result.tolerance.max > result.tolerance.guaranteed ? ` แน่นอน · สูงสุด ${result.tolerance.max} ลูกถ้าพังคนละคู่` : ""}`}
               </p>
+              {needTb != null && (
+                <p className={`nxrd-fit ${usableAfterFs >= needTb ? "ok" : "crit"}`}>
+                  ต้องการ {fmt(needTb)} TB ·{" "}
+                  <b>{usableAfterFs >= needTb ? `พอ เหลืออีก ${fmt(usableAfterFs - needTb)} TB` : `ไม่พอ ขาด ${fmt(needTb - usableAfterFs)} TB`}</b>
+                </p>
+              )}
               <div className="nxrd-space">
                 <div className="nxrd-bar" role="img" aria-label={parts.map((p) => `${p.label} ${fmt(p.tb)} TB`).join(" ")}>
                   {parts.filter((p) => p.tb > 0).map((p) => (
@@ -160,6 +210,36 @@ export function RaidCalculatorClient() {
                     </li>
                   ))}
                 </ul>
+                <dl className="nxrd-facts">
+                  {rebuild && (
+                    <div>
+                      <dt>ถ้าพัง 1 ลูก</dt>
+                      {rebuild.kind === "none" ? (
+                        <dd><b className="crit">กู้ไม่ได้</b> ชนิดนี้ไม่มีอะไรให้ rebuild ต้องกู้จาก backup</dd>
+                      ) : rebuild.kind === "protected" ? (
+                        <dd>
+                          rebuild ราว {hoursText(rebuild.hours)} · <b className="ok">ช่วงนั้นยังทนพังได้อีก {rebuild.remaining} ลูก</b>
+                          {sparesAlive > 0 && " · ดิสก์สำรองเข้าแทนเองทันที"}
+                        </dd>
+                      ) : (
+                        <dd>
+                          rebuild ราว {hoursText(rebuild.hours)} · <b className={rebuild.risk === "high" ? "crit" : "warn"}>{rebuild.risk === "high" ? "เสี่ยงสูง" : "ต้องระวัง"}</b> ช่วงนั้นไม่เหลือการป้องกัน ต้องอ่าน {fmt(rebuild.readTb)} TB ให้ครบโดยไม่พลาด
+                          โอกาสเจอจุดอ่านไม่ได้ราว {Math.max(1, Math.round(rebuild.ureProb * 100))}%
+                          {sparesAlive > 0 && " · ดิสก์สำรองเข้าแทนเองทันที"}
+                        </dd>
+                      )}
+                    </div>
+                  )}
+                  {totalPrice != null && (
+                    <div>
+                      <dt>ราคาดิสก์</dt>
+                      <dd>
+                        รวม <b>{baht(totalPrice)} บาท</b>
+                        {usableAfterFs > 0 && <> · <b>{baht(totalPrice / usableAfterFs)} บาท</b> ต่อ TB ที่ใช้ได้</>}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
               </div>
             </>
           ) : (
@@ -185,7 +265,7 @@ export function RaidCalculatorClient() {
                 <span translate="no">RAID SIMULATOR</span>
                 <i aria-hidden />
               </div>
-              <div className="nxrd-bays" role="group" aria-label="ช่องใส่ดิสก์" style={{ "--cols": columnsFor(bayCount) } as CssVars}>
+              <div className={`nxrd-bays n${bayCount}`} role="group" aria-label="ช่องใส่ดิสก์" style={{ "--cols": columnsFor(bayCount) } as CssVars}>
                 {slots.map((s, i) => {
                   const slot = i + 1;
                   const order: CssVars = { "--i": i };
@@ -204,11 +284,12 @@ export function RaidCalculatorClient() {
                     );
                   }
                   const bad = failed.has(slot);
+                  const spare = spareSlots.includes(slot);
                   const action = sim ? (bad ? "แตะเพื่อคืนสภาพ" : "แตะเพื่อทำให้พัง") : "แตะเพื่อถอด";
                   return (
-                    <button key={slot} type="button" className={`nxrd-bay${bad ? " fail" : ""}`} style={order} aria-pressed={sim ? bad : undefined} aria-label={`ช่อง ${slot} ดิสก์ ${s} TB ${bad ? "พัง" : "ปกติ"} ${action}`} onClick={() => tapBay(slot)}>
+                    <button key={slot} type="button" className={`nxrd-bay${bad ? " fail" : ""}${spare ? " spare" : ""}`} style={order} aria-pressed={sim ? bad : undefined} aria-label={`ช่อง ${slot} ${spare ? "ดิสก์สำรอง" : "ดิสก์"} ${s} TB ${bad ? "พัง" : "ปกติ"} ${action}`} onClick={() => tapBay(slot)}>
                       <span className="nxrd-tray">
-                        <span className="nxrd-sn">{slot}</span>
+                        <span className="nxrd-sn">{spare ? "สำรอง" : slot}</span>
                         <i className="nxrd-led" aria-hidden />
                         <span className="nxrd-sz">{bad ? "พัง" : <>{s}<small>TB</small></>}</span>
                       </span>
@@ -221,10 +302,10 @@ export function RaidCalculatorClient() {
           </div>
 
           <p className="nxrd-cap" aria-live="polite">
-            <b>{diskCount} / {bayCount}</b> ช่อง ·{" "}
+            <b>{filledSlots.length} / {bayCount}</b> ช่อง ·{" "}
             {!sim
               ? `แตะช่องว่างเพื่อใส่ดิสก์ ${holdTb} TB · แตะดิสก์เพื่อถอด`
-              : diskCount === 0
+              : filledSlots.length === 0
                 ? "ยังไม่มีดิสก์ให้ลอง กลับไปโหมดจัดดิสก์เพื่อใส่ก่อน"
                 : `แตะดิสก์เพื่อสมมติว่าพัง แตะซ้ำเพื่อคืนสภาพ${pairs.length > 0 ? ` · RAID 10 จับคู่ช่อง ${pairs.join(" · ")}` : ""}`}
           </p>
@@ -240,16 +321,21 @@ export function RaidCalculatorClient() {
                 <button type="button" className="nx-chip" onClick={clearAll}>ถอดทั้งหมด</button>
               </>
             )}
-            {sim && failedCount > 0 && (
+            {sim && failed.size > 0 && (
               <button type="button" className="nx-chip" onClick={() => setFailed(new Set())}>คืนสภาพทุกลูก</button>
             )}
           </div>
 
-          {failedCount > 0 && (
-            <div className="nx-banner" role="status" style={{ "--bc": alive ? "var(--nx-warn)" : "var(--nx-crit)" } as CssVars}>
+          {(failedCount > 0 || sparesFailed > 0) && (
+            <div className="nx-banner" role="status" style={{ "--bc": failedCount > 0 && !alive ? "var(--nx-crit)" : "var(--nx-warn)" } as CssVars}>
               <span>
-                {alive ? (
-                  <><b>ข้อมูลยังอยู่</b> แต่อยู่ในสถานะ degraded (พัง {failedCount} ลูก) ต้องเปลี่ยนดิสก์และรอ rebuild โดยไม่มีดิสก์พังเพิ่ม</>
+                {failedCount === 0 ? (
+                  <><b>ข้อมูลไม่กระทบ</b> ดิสก์ที่พังเป็นดิสก์สำรอง แต่ตอนนี้{sparesAlive > 0 ? `เหลือตัวสำรอง ${sparesAlive} ลูก` : "ไม่มีตัวสำรองแล้ว"}</>
+                ) : alive ? (
+                  <>
+                    <b>ข้อมูลยังอยู่</b> แต่อยู่ในสถานะ degraded (พัง {failedCount} ลูก){" "}
+                    {sparesAlive > 0 ? `ดิสก์สำรอง ${sparesAlive} ลูกเข้าแทนและเริ่ม rebuild เอง ระหว่างนั้นต้องไม่มีดิสก์พังเพิ่ม` : "ต้องเปลี่ยนดิสก์และรอ rebuild โดยไม่มีดิสก์พังเพิ่ม"}
+                  </>
                 ) : (
                   <><b>ข้อมูลหาย</b> ดิสก์พัง {failedCount} ลูก เกินกว่า {levelMeta.label} จะรับไหว ต้องกู้จาก backup</>
                 )}
@@ -268,7 +354,18 @@ export function RaidCalculatorClient() {
             </div>
           </div>
 
-          <div className="nxrd-fs">
+          <div className="nxrd-set">
+            <h2 id="nxrd-h-spare">ดิสก์สำรอง (hot spare) — ใช้ลูกท้ายสุด</h2>
+            <div className="nxrd-opts" role="group" aria-labelledby="nxrd-h-spare">
+              {Array.from({ length: MAX_SPARES + 1 }, (_, n) => (
+                <button key={n} type="button" className="nxrd-opt" aria-pressed={n === spareCount} onClick={() => setSpareCount(n)}>
+                  {n === 0 ? "ไม่มี" : `${n} ลูก`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="nxrd-set">
             <h2 id="nxrd-h-fs">หักพื้นที่ filesystem (ประมาณ)</h2>
             <div className="nxrd-opts" role="group" aria-labelledby="nxrd-h-fs">
               {FS_OVERHEAD.map((f) => (
@@ -277,6 +374,19 @@ export function RaidCalculatorClient() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="nxrd-flds">
+            <label className="nxrd-fld">
+              <span>ต้องการพื้นที่ (TB) — ไม่บังคับ</span>
+              <input type="text" inputMode="decimal" autoComplete="off" placeholder="เช่น 40" value={needText} onChange={(e) => setNeedText(e.target.value.replace(/[^\d.]/g, ""))} />
+            </label>
+            {sizesInUse.map((s) => (
+              <label key={s} className="nxrd-fld">
+                <span>ราคาดิสก์ {s} TB ต่อลูก (บาท) — ไม่บังคับ</span>
+                <input type="text" inputMode="numeric" autoComplete="off" placeholder="เช่น 12900" value={priceText[s] ?? ""} onChange={(e) => setPriceText((prev) => ({ ...prev, [s]: e.target.value.replace(/\D/g, "") }))} />
+              </label>
+            ))}
           </div>
         </section>
 
@@ -304,17 +414,21 @@ export function RaidCalculatorClient() {
                         <em aria-hidden>
                           <i style={{ width: `${((usable / r.raw) * 100).toFixed(1)}%` }} />
                         </em>
+                        {totalPrice != null && usable > 0 && <small>{baht(totalPrice / usable)} บาท/TB</small>}
                       </span>
-                      {failedCount > 0 ? (
-                        survives(l.key, diskCount, failedIdx) ? <span className="nxrd-lt warn">ข้อมูลยังอยู่</span> : <span className="nxrd-lt crit">ข้อมูลหาย</span>
-                      ) : r.tolerance.guaranteed === 0 ? (
-                        <span className="nxrd-lt crit">ไม่ทน</span>
-                      ) : (
-                        <span className="nxrd-lt">
-                          ทน {r.tolerance.guaranteed}
-                          {r.tolerance.max > r.tolerance.guaranteed ? `–${r.tolerance.max}` : ""} ลูก
-                        </span>
-                      )}
+                      <span className="nxrd-lt">
+                        {failedCount > 0 ? (
+                          survives(l.key, diskCount, failedIdx) ? <span className="warn">ข้อมูลยังอยู่</span> : <span className="crit">ข้อมูลหาย</span>
+                        ) : r.tolerance.guaranteed === 0 ? (
+                          <span className="crit">ไม่ทน</span>
+                        ) : (
+                          <span>
+                            ทน {r.tolerance.guaranteed}
+                            {r.tolerance.max > r.tolerance.guaranteed ? `–${r.tolerance.max}` : ""} ลูก
+                          </span>
+                        )}
+                        {needTb != null && (usable >= needTb ? <span className="ok">พอ</span> : <span className="crit">ขาด {fmt(needTb - usable)} TB</span>)}
+                      </span>
                     </>
                   ) : (
                     <span className="nxrd-lna">{diskCount < l.minDisks ? `ต้องมีดิสก์อย่างน้อย ${l.minDisks} ลูก` : "ต้องใช้ดิสก์จำนวนคู่"}</span>
@@ -324,8 +438,14 @@ export function RaidCalculatorClient() {
             })}
           </div>
           <div className="nxrd-foot">
-            <p>RAID ไม่ใช่ที่สำรองข้อมูล ควรมี backup แยกอย่างน้อย 1 ชุดนอกเครื่องนี้ (กฎ 3-2-1) · ตัวเลขเป็นค่าประมาณ ความจุจริงขึ้นกับรุ่นเครื่อง ระบบไฟล์ และเวอร์ชันซอฟต์แวร์ของผู้ผลิต</p>
-            <Link href="/tools/backup-calculator">คำนวณพื้นที่ Backup →</Link>
+            <p>
+              RAID ไม่ใช่ที่สำรองข้อมูล ควรมี backup แยกอย่างน้อย 1 ชุดนอกเครื่องนี้ (กฎ 3-2-1) · ตัวเลขเป็นค่าประมาณ ความจุจริงขึ้นกับรุ่นเครื่อง ระบบไฟล์ และเวอร์ชันซอฟต์แวร์ของผู้ผลิต · เวลา rebuild คิดที่ ~{REBUILD_MB_PER_S} MB/s
+              เครื่องที่มีคนใช้งานอยู่จะนานกว่านี้ · โอกาสอ่านพลาดคิดจากสเปกดิสก์ชั้น NAS (1 ครั้งต่อ 10^15 บิต)
+            </p>
+            <div className="nxrd-acts">
+              <button type="button" className="nx-chip" onClick={copyLink}>คัดลอกลิงก์ของชุดนี้</button>
+              <Link href="/tools/backup-calculator">คำนวณพื้นที่ Backup →</Link>
+            </div>
           </div>
         </section>
       </div>

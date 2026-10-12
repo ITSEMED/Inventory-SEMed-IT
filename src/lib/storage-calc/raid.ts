@@ -107,3 +107,41 @@ export const FS_OVERHEAD: { key: string; label: string; pct: number }[] = [
 export function tbToTib(tb: number): number {
   return (tb * 1e12) / 2 ** 40;
 }
+
+/** ความเร็ว rebuild เฉลี่ยที่ใช้ประมาณเวลา (MB/s) — ดิสก์ 7200 รอบ ตอนเครื่องไม่มีงานอื่น เครื่องที่มีคนใช้อยู่จะช้ากว่านี้ */
+export const REBUILD_MB_PER_S = 150;
+/** อัตราอ่านพลาดที่กู้ไม่ได้ตามสเปกดิสก์ชั้น NAS/enterprise: 1 ครั้งต่อ 10^15 บิต (ดิสก์ desktop ทั่วไปคือ 10^14 — แย่กว่า 10 เท่า) */
+export const URE_PER_BIT = 1e-15;
+/** โอกาสอ่านพลาดระหว่าง rebuild ตั้งแต่เท่านี้ขึ้นไปถือว่า "เสี่ยงสูง" */
+export const REBUILD_HIGH_RISK = 0.25;
+
+export type RebuildInfo =
+  /** ชนิดที่ไม่มีการป้องกัน — ดิสก์พังแล้วไม่มีอะไรให้ rebuild */
+  | { kind: "none" }
+  /** ระหว่าง rebuild ยังทนดิสก์พังได้อีก `remaining` ลูก */
+  | { kind: "protected"; hours: number; remaining: number }
+  /** ระหว่าง rebuild ไม่เหลือการป้องกัน: ต้องอ่าน `readTb` ให้ครบโดยไม่พลาด */
+  | { kind: "exposed"; hours: number; readTb: number; ureProb: number; risk: "watch" | "high" };
+
+/**
+ * สิ่งที่เกิดเมื่อดิสก์พัง 1 ลูกแล้วใส่ลูกใหม่ — เวลา rebuild โดยประมาณ และความเสี่ยงช่วงที่ไม่เหลือการป้องกัน
+ * เป็นค่าประมาณจากสเปก (REBUILD_MB_PER_S, URE_PER_BIT) ไม่ใช่ค่าที่วัดจากเครื่องจริง · คืน null เมื่อชุดดิสก์ใช้กับชนิดนี้ไม่ได้
+ */
+export function rebuildInfo(level: RaidLevel, sizes: number[]): RebuildInfo | null {
+  const r = calcRaid(level, sizes);
+  if (!r.ok) return null;
+  if (r.tolerance.guaranteed === 0) return { kind: "none" };
+  const disks = sizes.filter((s) => Number.isFinite(s) && s > 0);
+  const n = disks.length;
+  const min = Math.min(...disks);
+  const max = Math.max(...disks);
+  const shr = level === "shr1" || level === "shr2";
+  // RAID ดั้งเดิมสร้างคืนเท่าลูกเล็กสุด · SHR คิดกรณีแย่สุดคือลูกใหญ่สุดพัง
+  const hours = ((shr ? max : min) * 1e12) / (REBUILD_MB_PER_S * 1e6) / 3600;
+  const remaining = level === "raid6" || level === "shr2" ? 1 : level === "raid1" ? n - 2 : 0;
+  if (remaining > 0) return { kind: "protected", hours, remaining };
+  // ไม่เหลือการป้องกัน: RAID 5/SHR ต้องอ่านดิสก์ที่เหลือทั้งหมด · RAID 1 (2 ลูก) และ RAID 10 อ่านเฉพาะคู่ของลูกที่พัง
+  const readTb = level === "raid5" ? (n - 1) * min : level === "shr1" ? r.usable : min;
+  const ureProb = 1 - Math.exp(-readTb * 8e12 * URE_PER_BIT);
+  return { kind: "exposed", hours, readTb, ureProb, risk: ureProb >= REBUILD_HIGH_RISK ? "high" : "watch" };
+}

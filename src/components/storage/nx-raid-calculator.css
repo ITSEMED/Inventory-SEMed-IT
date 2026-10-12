@@ -40,6 +40,20 @@
 .nxrd-lg li.zero { color: var(--nx-muted); }
 .nxrd-lg li.zero b { color: var(--nx-muted); font-weight: 400; }
 
+.nasx .nxrd-fit { font-size: 15px; color: var(--nx-soft); }
+.nxrd-fit.ok b { color: var(--nx-ok); font-weight: 500; }
+.nxrd-fit.crit b { color: var(--nx-crit); font-weight: 500; }
+.nxrd-facts { margin: 4px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--nx-line); }
+.nxrd-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--nx-line); font-size: 14px; line-height: 1.6; }
+.nxrd-facts dt { color: var(--nx-muted); }
+.nxrd-facts dd { margin: 0; color: var(--nx-soft); }
+.nxrd-facts b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrd-facts b.ok { color: var(--nx-ok); }
+.nxrd-facts b.warn { color: var(--nx-warn); }
+.nxrd-facts b.crit { color: var(--nx-crit); }
+.nxrd-s-spare { background: radial-gradient(circle, rgb(var(--nx-w) / 0.5) 1px, transparent 1.5px) 0 0 / 5px 5px; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+@container (max-width: 420px) { .nxrd-facts > div { grid-template-columns: minmax(0, 1fr); } }
+
 /* ── ตัวเครื่อง: สีไทเทเนียมคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบเดียวกับหน้า NAS) ── */
 .nxrd-mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .nxrd-opts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -69,6 +83,9 @@
 .nxrd-bay.empty .nxrd-tray { border-style: dashed; border-color: rgb(255 255 255 / 0.14); background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.03) 6px 7px); }
 .nxrd-bay.empty .nxrd-sz { font-size: 13.5px; font-weight: 400; color: #8a8f99; }
 .nxrd-bay.empty .add { display: none; color: var(--nx-d-text); }
+.nxrd-bay.spare .nxrd-tray { border-style: dashed; border-color: var(--nx-d-info); }
+.nxrd-bay.spare .nxrd-sn { font-family: inherit; color: var(--nx-d-info); white-space: nowrap; }
+.nxrd-bay.spare:not(.fail) .nxrd-led { background: #5d6370; box-shadow: none; animation: none; }
 .nxrd-bay[aria-disabled="true"] { cursor: default; opacity: 0.55; }
 @media (hover: hover) {
   .nxrd-bay:not([aria-disabled="true"]):hover .nxrd-tray { transform: translateY(-3px); box-shadow: 0 10px 14px rgb(0 0 0 / 0.6); }
@@ -80,6 +97,7 @@
 @container (max-width: 420px) {
   .nxrd-ch { padding: 10px 12px 14px; }
   .nxrd-bays { gap: 7px; }
+  .nxrd-bays.n5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nxrd-tray { padding: 4px 6px; }
   .nxrd-sz { font-size: 15px; }
 }
@@ -112,10 +130,11 @@
 .nxrd-lu { display: grid; gap: 5px; justify-items: end; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
 .nxrd-lu em { display: block; width: 96px; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
 .nxrd-lu em i { display: block; height: 100%; border-radius: 2px; background: var(--nx-inv); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.nxrd-lt { font-size: 13.5px; color: var(--nx-soft); text-align: right; white-space: nowrap; }
-.nxrd-lt.ok { color: var(--nx-ok); font-weight: 500; }
-.nxrd-lt.warn { color: var(--nx-warn); font-weight: 500; }
-.nxrd-lt.crit { color: var(--nx-crit); font-weight: 500; }
+.nxrd-lu small { font-size: 13px; color: var(--nx-muted); }
+.nxrd-lt { display: grid; gap: 2px; justify-items: end; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxrd-lt .ok { color: var(--nx-ok); font-weight: 500; }
+.nxrd-lt .warn { color: var(--nx-warn); font-weight: 500; }
+.nxrd-lt .crit { color: var(--nx-crit); font-weight: 500; }
 .nxrd-lv.na .nxrd-ln b { color: var(--nx-soft); }
 .nxrd-lna { grid-column: 3 / -1; font-size: 13px; color: var(--nx-muted); text-align: right; }
 @container (max-width: 520px) {
@@ -126,6 +145,14 @@
   .nxrd-lt { grid-column: 3; }
   .nxrd-lna { grid-column: 2 / -1; text-align: left; }
 }
-.nxrd-fs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nxrd-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* ช่องกรอกตัวเลขประกอบ (พื้นที่ที่ต้องการ · ราคาต่อลูก) */
+.nxrd-flds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px 16px; }
+.nxrd-fld { display: grid; gap: 6px; min-width: 0; }
+.nxrd-fld span { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nasx .nxrd-fld input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nasx .nxrd-fld input::placeholder { color: var(--nx-muted); opacity: 0.75; }
+.nasx .nxrd-fld input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nxrd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 6px; }
 .nasx .nxrd-foot { display: grid; gap: 4px; font-size: 13px; line-height: 1.6; color: var(--nx-muted); }
 .nxrd-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); text-underline-offset: 4px; font-size: 14px; width: fit-content; }

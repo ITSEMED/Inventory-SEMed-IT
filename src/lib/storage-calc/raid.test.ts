@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcRaid, survives, tbToTib } from "./raid";
+import { calcRaid, rebuildInfo, survives, tbToTib } from "./raid";
 
 const ok = (r: ReturnType<typeof calcRaid>) => {
   assert.equal(r.ok, true, r.ok ? "" : r.error);
@@ -108,4 +108,41 @@ test("survives: ช่องที่เกินจำนวนดิสก์�
 
 test("tbToTib: ดิสก์ 16TB ตามฉลาก ≈ 14.55 TiB", () => {
   assert.ok(Math.abs(tbToTib(16) - 14.55) < 0.01);
+});
+
+test("rebuildInfo: ชนิดที่ไม่มีการป้องกันไม่มี rebuild และชุดดิสก์ที่ใช้ไม่ได้คืน null", () => {
+  assert.deepEqual(rebuildInfo("raid0", [4, 4]), { kind: "none" });
+  assert.equal(rebuildInfo("raid6", [4, 4]), null);
+});
+
+test("rebuildInfo: RAID 6 และ RAID 1 สามลูก ยังทนพังได้อีกระหว่าง rebuild", () => {
+  const a = rebuildInfo("raid6", Array(6).fill(16));
+  assert.equal(a?.kind, "protected");
+  if (a?.kind === "protected") {
+    assert.equal(a.remaining, 1);
+    // 16 TB ที่ 150 MB/s ≈ 29.6 ชม.
+    assert.ok(Math.abs(a.hours - 29.63) < 0.01);
+  }
+  const b = rebuildInfo("raid1", [8, 8, 8]);
+  assert.equal(b?.kind === "protected" && b.remaining, 1);
+});
+
+test("rebuildInfo: RAID 5 ต้องอ่านดิสก์ที่เหลือทั้งหมด — ดิสก์ใหญ่หลายลูกเสี่ยงสูง ดิสก์เล็กแค่เฝ้าระวัง", () => {
+  const big = rebuildInfo("raid5", Array(6).fill(16));
+  assert.equal(big?.kind, "exposed");
+  if (big?.kind === "exposed") {
+    assert.equal(big.readTb, 80);
+    assert.ok(Math.abs(big.ureProb - 0.4727) < 0.001);
+    assert.equal(big.risk, "high");
+  }
+  const small = rebuildInfo("raid5", [4, 4, 4, 4]);
+  assert.equal(small?.kind === "exposed" && small.risk, "watch");
+  if (small?.kind === "exposed") assert.equal(small.readTb, 12);
+});
+
+test("rebuildInfo: RAID 10 และ RAID 1 สองลูก อ่านเฉพาะคู่ของลูกที่พัง", () => {
+  const a = rebuildInfo("raid10", [16, 16, 16, 16]);
+  assert.equal(a?.kind === "exposed" && a.readTb, 16);
+  const b = rebuildInfo("raid1", [8, 8]);
+  assert.equal(b?.kind === "exposed" && b.readTb, 8);
 });
