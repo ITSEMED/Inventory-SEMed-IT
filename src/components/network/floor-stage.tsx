@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import type { CampusProp } from "@/lib/floorplan/campus-props.pure";
 import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
 export interface FloorStageHandle { snapshot(): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void }
@@ -15,11 +16,11 @@ const isDark = () => document.documentElement.classList.contains("dark");
  * เบราว์เซอร์เปิด WebGL ไม่ได้ = เรียก onUnsupported
  */
 export const FloorStage = forwardRef<FloorStageHandle, {
-  buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; props: SceneProp[]; tours: SceneTour[]; selectedProp: number | null; view: SceneView; events: FloorSceneEvents; label: string;
+  buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; props: SceneProp[]; tours: SceneTour[]; /** ของวางระดับแคมปัส — เปลี่ยนแล้วสร้างเฉพาะกลุ่มนี้ใหม่ (ไม่อยู่ในโครงของฉาก) */ campusProps: CampusProp[]; selectedProp: number | null; view: SceneView; events: FloorSceneEvents; label: string;
   /** บังคับโหมดสีของฉาก (true = กลางคืน) — null/ไม่ใส่ = ตามโหมดสีของแอป */
   sceneDark?: boolean | null;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, selectedProp, sceneDark, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -29,10 +30,11 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const builtSig = useRef("");
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props, tours]), [pins, desks, props, tours]);
   const viewSignature = JSON.stringify(view);
-  const live = useRef({ buildings, pins, desks, props, tours, selectedProp, sceneDark, view, events, onUnsupported });
-  useEffect(() => { live.current = { buildings, pins, desks, props, tours, selectedProp, sceneDark, view, events, onUnsupported }; });
+  const campusSignature = useMemo(() => JSON.stringify(campusProps), [campusProps]);
+  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported });
+  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported }; });
   const darkNow = () => live.current.sceneDark ?? isDark();
-  const builtPins = useRef("");
+  const builtPins = useRef(""), builtCampus = useRef("");
 
   useEffect(() => {
     const el = viewRef.current, canvas = canvasRef.current, overlay = overlayRef.current;
@@ -41,12 +43,13 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     import("@/lib/floorplan/scene/floor-scene").then((m) => {
       if (dead) return;
       builtPins.current = JSON.stringify([live.current.pins, live.current.desks, live.current.props, live.current.tours]);
-      builtSig.current = JSON.stringify(live.current.buildings);
+      builtSig.current = JSON.stringify(live.current.buildings); builtCampus.current = JSON.stringify(live.current.campusProps);
       mounted = m.mountFloorScene({ view: el, canvas, overlay }, live.current.buildings, live.current.pins, live.current.desks, {
         onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
         onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours });
+        onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id),
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
@@ -62,6 +65,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     if (!handle.current || builtPins.current === pinSignature) return;
     builtPins.current = pinSignature; handle.current.setContent(live.current.pins, live.current.desks, live.current.props, live.current.tours); handle.current.setSelected(live.current.selectedProp);
   }, [pinSignature, ready]);
+  useEffect(() => {
+    if (!handle.current || builtCampus.current === campusSignature) return;
+    builtCampus.current = campusSignature; handle.current.setCampusProps(live.current.campusProps);
+  }, [campusSignature, ready]);
   useEffect(() => { handle.current?.setSelected(selectedProp); }, [selectedProp, ready]);
   useEffect(() => { handle.current?.setView(live.current.view); }, [viewSignature, ready]);
   // โหมดมืด/สว่างของแอปเปลี่ยน (.dark บน html) → ฉากเปลี่ยนสีตาม
@@ -77,7 +84,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   }), []);
 
   return (
-    <div className={`nxfb-view${view.armed ? " arm" : view.pan ? " pan" : ""}`} ref={viewRef} role="group" aria-label={label}>
+    <div className={`nxfb-view${view.armed || view.campusGhost ? " arm" : view.pan ? " pan" : ""}`} ref={viewRef} role="group" aria-label={label}>
       <canvas key={frame} ref={canvasRef} aria-hidden="true" />
       {view.f !== null && <i className="nxfb-scan go" key={`${view.b}-${view.f}`} aria-hidden="true" />}
       <div className="nxfb-ov" ref={overlayRef}>{children}</div>

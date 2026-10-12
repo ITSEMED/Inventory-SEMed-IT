@@ -12,6 +12,7 @@ import { CHECK_SEQUENCE_DEFAULT, CHECK_STATION_TYPES, PROP_CATALOG } from "@/lib
 import { daysUntil, formatDate } from "@/lib/utils";
 import { getSignedUrls } from "@/lib/media";
 import type { EdOpening, EdWall, LayoutRoomRow, Side } from "@/lib/floorplan/editor.pure";
+import { CAMPUS_PROP_BY_TYPE, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -269,20 +270,23 @@ async function getData(seePeople: boolean) {
   let checkSequence = CHECK_SEQUENCE_DEFAULT;
   try { const v: unknown = seqRow?.value ? JSON.parse(seqRow.value) : null; if (Array.isArray(v)) checkSequence = v.filter((t): t is string => typeof t === "string" && CHECK_STATION_TYPES.includes(t)); } catch { /* ค่าเสีย = ใช้ค่าเริ่มต้น */ }
 
-  return { buildings, pickable, employees, linkable, checkSequence };
+  // ของวางระดับแคมปัส (กำแพง ลานจอด ฯลฯ) — ชนิดที่ถูกลบจากคลังภายหลังข้ามไม่ส่ง
+  const campusProps: CampusProp[] = (await prisma.campusProp.findMany({ orderBy: { id: "asc" }, select: { id: true, type: true, x: true, z: true, rotation: true, w: true, d: true } })).filter((p) => CAMPUS_PROP_BY_TYPE[p.type]);
+
+  return { buildings, pickable, employees, linkable, checkSequence, campusProps };
 }
 
 export default async function FloorPlanPage() {
   const op = await getOperator();
   const [canEdit, seePeople] = await Promise.all([op.isSystemAdmin ? true : hasCap("network:update"), canSeeDeskPeople(op)]);
-  const { buildings, pickable, employees, linkable, checkSequence } = await getData(seePeople);
+  const { buildings, pickable, employees, linkable, checkSequence, campusProps } = await getData(seePeople);
 
   return (
     <PageShell title="แผนผังอาคาร 3 มิติ" subtitle="ตำแหน่งอุปกรณ์เครือข่ายรายอาคารและรายชั้น">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} campusProps={campusProps} />
         </div>
       </div>
     </PageShell>

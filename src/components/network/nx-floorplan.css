@@ -283,6 +283,8 @@
 .nxfp-items.nxfp-opens { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); padding-bottom: 8px; }
 .nxfp-items.nxfp-opens .nxfp-oi { width: 56px; height: 56px; }
 .nxfp-items.nxfp-opens em { color: var(--nx-muted); }
+/* คลังของวางรอบแคมปัส: ไม่มีภาพย่อ ชื่อและคำอธิบายชิดซ้าย */
+.nxfp .nxfp-items.nxfp-camp button { justify-items: start; text-align: left; padding: 10px 12px; }
 .nxfp .nx-note.nxfp-opnote { margin: 0 14px 12px; }
 .nxfp-lab2.col { display: grid; gap: 4px; justify-content: stretch; }
 

@@ -3440,6 +3440,22 @@ model FloorProp {
   @@map("floor_props")
 }
 
+/// ของวางระดับแคมปัสของผังอาคาร 3 มิติ (/network/floorplan) — กำแพง รั้ว ลานจอด ต้นไม้ ฯลฯ ที่ผู้ใช้วางรอบอาคารเอง
+/// ชนิดและการปัดค่าอยู่ใน src/lib/floorplan/campus-props.pure.ts · พิกัดเป็นเมตรบนพื้นแคมปัส จุดกำเนิดคืออาคาร 115 (+x ตะวันออก +z ใต้)
+model CampusProp {
+  id        Int      @id @default(autoincrement())
+  type      String   @db.VarChar(20) // CampusPropDef.type ในคลัง (ชนิดที่ไม่รู้จักแล้ว หน้าจอข้ามไม่วาด)
+  x         Float // เมตร ตะวันออกของอาคาร 115
+  z         Float // เมตร ใต้ของอาคาร 115
+  rotation  Int      @default(0) // องศา ทีละ 15
+  w         Float // ความยาว/กว้าง (เมตร)
+  d         Float // ความลึก (เมตร)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("campus_props")
+}
+
 /// ช่องเปิดบนผนังห้อง (ประตู/หน้าต่าง) — ชนิดอยู่ใน src/lib/floorplan/openings.pure.ts
 /// ชนิดที่เป็นประตูใช้เป็นทางเดินของคน · ห้องที่ไม่มีแถวนี้ใช้ประตูกลางผนังอัตโนมัติเหมือนเดิม
 model FloorOpening {

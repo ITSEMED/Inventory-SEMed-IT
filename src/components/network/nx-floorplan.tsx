@@ -8,13 +8,14 @@ import { toast, Toaster } from "sonner";
 import { Search, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
-import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveRoomOpenings, removePlacement, renameRoom, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
+import { addPlacement, createCampusProp, createDesk, createProp, deleteCampusProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveRoomOpenings, removePlacement, renameRoom, updateCampusProp, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
+import { CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
@@ -28,6 +29,7 @@ import { NxFloorEditor } from "./nx-floor-editor";
  * เส้นทาง แคมปัส › อาคาร › ชั้น · แถบความครอบคลุม (กดกรองทั้งฉากและรายการ) · เวที three.js (floor-stage.tsx) · รายการอุปกรณ์ บนผัง / ยังไม่ปัก
  * ของวาง (FloorProp): แท็บ "ของวาง" = คลังจาก src/lib/floorplan/props.pure.ts เลือกแล้วกดบนพื้นชั้น (วางซ้ำได้) · กดของในฉากเพื่อย้าย หมุน ย่อ/ขยาย เลื่อนทีละช่อง ผูกทะเบียน
  *   อุปกรณ์ที่ผูกกับของวางนับเป็น "ปักหมุดแล้ว" ในแถบความครอบคลุม · คนเดินอ้อมของทุกชิ้น
+ * ของวางระดับแคมปัส (CampusProp): ที่ระดับแคมปัส แท็บ "ของวาง" = คลังจาก src/lib/floorplan/campus-props.pure.ts (กำแพง รั้ว ลานจอด ต้นไม้ ฯลฯ) เลือกแล้วกดบนพื้นแคมปัส · กดของในฉากเพื่อย้าย หมุน 15° ปรับขนาด เลื่อนทีละ 0.5 ม.
  * ตรรกะนับและจับคู่อยู่ที่ src/lib/floorplan/floor-view.pure.ts · โหมดแก้ไขผัง (กระดาน 2 มิติ) อยู่ที่ nx-floor-editor.tsx
  * จำอาคาร/ชั้นไว้ใน URL (?building=<Site.id|topology>&floor=<เลขชั้น>) ด้วย history.replaceState — ข้อมูลทุกอาคารมากับ props แล้ว ไม่ต้องโหลดหน้าใหม่
  */
@@ -58,6 +60,10 @@ const OpeningIcon = ({ type }: { type: string }) => (
   <svg className="nxfp-oi" viewBox="0 0 64 64" aria-hidden="true"><path className="w" d="M6 40H18M46 40H58" />{(OPENING_ICON[type] ?? []).map(([c, d], i) => <path key={i} className={c} d={d} />)}</svg>
 );
 const deskName = (d: { id: number; code: string | null }) => d.code?.trim() || (d.id < 0 ? "โต๊ะใหม่" : `D-${String(d.id).padStart(3, "0")}`);
+const CampusGlyph = () => <i className="nxfp-g nxfb-dk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V8l2-2 2 2v12M15 20V8l2-2 2 2v12M3 12h18M3 16h18" /></svg></i>;
+const campusLabel = (p: { type: string }) => CAMPUS_PROP_BY_TYPE[p.type]?.label ?? p.type;
+const campusSize = (p: CampusProp) => { const s = CAMPUS_PROP_BY_TYPE[p.type]?.size; return s === "area" ? `${p.w} × ${p.d} ม.` : s === "len" ? `ยาว ${p.w} ม.` : "ขนาดตายตัว"; };
+type CampusArm = { type: string; w: number; d: number; rotation: number; /** id ของชิ้นที่กำลังย้าย (ไม่มี = วางชิ้นใหม่ วางซ้ำได้) */ move?: number };
 const DeskGlyph = () => <i className="nxfp-g nxfb-dk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9h18M5 9v9M19 9v9M9 9v5h6V9" /></svg></i>;
 const styleOf = (code: string) => CAT[code] ?? FALLBACK;
 const assetName = (a: PlaceAsset) => nameOf({ id: 0, assetId: a.id, x: 0, y: 0, label: null, asset: a });
@@ -72,8 +78,8 @@ function Glyph({ code }: { code: string }) {
   return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
 }
 
-export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence }: {
-  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[];
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence, campusProps }: {
+  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[]; campusProps: CampusProp[];
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
@@ -110,6 +116,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [linking, setLinking] = useState(false);
   const [linkQ, setLinkQ] = useState("");
   const [pan, setPan] = useState(false);
+  /** ของวางระดับแคมปัส · camSel = ชิ้นที่เลือก · camArm = กำลังวางหรือย้าย */
+  const [campus, setCampus] = useState(campusProps);
+  useEffect(() => setCampus(campusProps), [campusProps]);
+  const [camSel, setCamSel] = useState<number | null>(null);
+  const [camArm, setCamArm] = useState<CampusArm | null>(null);
+  const laterCam = useRef<{ id: number; data: { x: number; z: number; rotation: number; w: number; d: number }; timer: ReturnType<typeof setTimeout> } | null>(null);
   /** ลำดับจุดตรวจสุขภาพที่ลูกค้าในฉากเดินไล่ (ชนิดของวาง) — แก้ที่แท็บของวาง › จุดตรวจสุขภาพ */
   const [checkSeq, setCheckSeq] = useState(checkSequence);
   useEffect(() => setCheckSeq(checkSequence), [checkSequence]);
@@ -159,7 +171,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
 
   function go(nb: number | null, nf: number | null) {
-    setAt({ b: nb, f: nf }); setFly(null); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setOpenArm(null); setOpenSel(null); setRename(false); setRenaming(null); setPage(1);
+    setAt({ b: nb, f: nf }); setFly(null); setCamSel(null); setCamArm(null); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setOpenArm(null); setOpenSel(null); setRename(false); setRenaming(null); setPage(1);
     const params = new URLSearchParams(window.location.search);
     params.set("building", nb === null ? "topology" : String(buildings[nb].siteId));
     if (nb !== null && nf !== null) params.set("floor", String(buildings[nb].floors[nf].floorNo)); else params.delete("floor");
@@ -177,10 +189,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     document.addEventListener("click", close); return () => document.removeEventListener("click", close);
   }, [menuOpen]);
   useEffect(() => {
-    if (!arm && !rename && deskArm === null && !propArm && !openArm) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setArm(null); setDeskArm(null); setPropArm(null); setOpenArm(null); setRename(false); setRenaming(null); } };
+    if (!arm && !rename && deskArm === null && !propArm && !openArm && !camArm) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setArm(null); setDeskArm(null); setPropArm(null); setOpenArm(null); setCamArm(null); setRename(false); setRenaming(null); } };
     document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
-  }, [arm, rename, deskArm, propArm, openArm]);
+  }, [arm, rename, deskArm, propArm, openArm, camArm]);
   useEffect(() => {
     const ch = () => { if (!document.fullscreenElement) { setHud(false); setFsEl(null); } };
     document.addEventListener("fullscreenchange", ch); return () => document.removeEventListener("fullscreenchange", ch);
@@ -201,7 +213,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
   });
   // เลือกของในฉากตอนเต็มจอ = เปิดแผงรายการให้เห็นรายละเอียด
-  useEffect(() => { if (hud && (sel !== null || desk !== null || prop !== null || openSel !== null)) setHudShow((s) => (s.list ? s : { ...s, list: true })); }, [hud, sel, desk, prop, openSel]);
+  useEffect(() => { if (hud && (sel !== null || desk !== null || prop !== null || openSel !== null || camSel !== null)) setHudShow((s) => (s.list ? s : { ...s, list: true })); }, [hud, sel, desk, prop, openSel, camSel]);
   // ภาพย่อของคลัง: วาดครั้งเดียวตอนเปิดแท็บ "ของวาง" หรือเลือกของชิ้นแรก (โหลด three พร้อมฉาก ไม่เพิ่ม bundle ของหน้าอื่น)
   const wantThumbs = tab === "prop" || prop !== null;
   useEffect(() => {
@@ -302,7 +314,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     b, f, stacked, top, spin, pan, wifi, focus: level === "floor" ? fly : null, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm && !openArm,
     wall: openArm && level === "floor" ? { width: openArm.width } : null, selOpening: openSel && !openArm && level === "floor" ? { room: openSel.ri, i: openSel.i } : null,
     ghost: propArm && level === "floor" ? { type: propArm.type, rotation: propArm.rotation, scale: propArm.scale } : null,
+    campusGhost: camArm && level === "campus" ? { w: camArm.w, d: camArm.d, h: CAMPUS_PROP_BY_TYPE[camArm.type]?.h ?? 1, rotation: camArm.rotation } : null,
+    selCampus: level === "campus" && !camArm ? camSel : null,
   };
+  const movingCampus = camArm?.move;
+  const sceneCampus = useMemo(() => campus.filter((p) => p.id !== movingCampus), [campus, movingCampus]);
 
   const patchFloor = (floorId: number, fn: (ps: PlacementDTO[]) => PlacementDTO[]) =>
     setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, placements: fn(fl.placements) } : fl)) })));
@@ -495,6 +511,55 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     setPropArm(propArm && propArm.move === undefined && propArm.type === type ? null : { type, rotation: 0, scale: 1 });
     setOpenArm(null); setOpenSel(null); setProp(null); setSel(null); setDesk(null); setArm(null); setDeskArm(null); setRename(false); scrollTo(stageBox.current);
   }
+  // ── ของวางระดับแคมปัส: พิกัดเป็นเมตรบนพื้นแคมปัส (+x ตะวันออก +z ใต้) ค่าทุกตัวผ่าน normalizeCampusProp ก่อนแสดงและก่อนส่ง ──
+  function flushCam() {
+    const l = laterCam.current; if (!l) return;
+    laterCam.current = null; clearTimeout(l.timer);
+    runDesk(() => updateCampusProp(l.id, l.data), "บันทึกแล้ว");
+  }
+  /** แก้ชิ้นที่วางไว้ (เลื่อน หมุน ปรับขนาด) — กดถี่ ๆ รวมส่งครั้งเดียวหลังหยุดมือ */
+  function changeCampus(p: CampusProp, patch: Partial<Pick<CampusProp, "x" | "z" | "rotation" | "w" | "d">>) {
+    const next = p.id > 0 ? normalizeCampusProp({ ...p, ...patch }) : null; if (!next) return;
+    setCampus((list) => list.map((v) => (v.id === p.id ? next : v)));
+    if (laterCam.current && laterCam.current.id !== p.id) flushCam();
+    if (laterCam.current) clearTimeout(laterCam.current.timer);
+    laterCam.current = { id: p.id, data: { x: next.x, z: next.z, rotation: next.rotation, w: next.w, d: next.d }, timer: setTimeout(flushCam, 700) };
+  }
+  function placeCampus(x: number, z: number) {
+    if (!camArm) return;
+    const a = camArm;
+    if (a.move !== undefined) {
+      const id = a.move, cur = campus.find((p) => p.id === id), next = cur ? normalizeCampusProp({ ...cur, x, z, rotation: a.rotation }) : null;
+      setCamArm(null); setCamSel(id);
+      if (!next) return;
+      setCampus((list) => list.map((v) => (v.id === id ? next : v)));
+      runDesk(() => updateCampusProp(id, { x: next.x, z: next.z, rotation: next.rotation }), "ย้ายแล้ว");
+    } else {
+      const fresh = normalizeCampusProp({ type: a.type, x, z, rotation: a.rotation, w: a.w, d: a.d }); if (!fresh) return;
+      const id = tempId.current--;
+      setCampus((list) => [...list, { ...fresh, id }]);
+      runDesk(() => createCampusProp(fresh), `วาง${campusLabel(a)}แล้ว`);
+    }
+  }
+  async function removeCampus(p: CampusProp) {
+    if (!(await confirm({ title: `เอา${campusLabel(p)}ออกจากผัง?`, description: "เอาออกเฉพาะรูปบนพื้นแคมปัส" }))) return;
+    if (p.id < 0) return;
+    if (laterCam.current?.id === p.id) { clearTimeout(laterCam.current.timer); laterCam.current = null; }
+    setCampus((list) => list.filter((v) => v.id !== p.id)); setCamSel(null);
+    runDesk(() => deleteCampusProp(p.id), "เอาออกแล้ว");
+  }
+  function pickCampus(type: string) {
+    const def = CAMPUS_PROP_BY_TYPE[type];
+    if (unsupported) { toast.error("เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ จึงวางของจากหน้านี้ไม่ได้"); return; }
+    setCamArm(camArm && camArm.move === undefined && camArm.type === type ? null : { type, w: def.w, d: def.d, rotation: 0 });
+    setCamSel(null); setSel(null); setDesk(null); setProp(null); scrollTo(stageBox.current);
+  }
+  /** เริ่มย้ายหรือวางอีกชิ้นจากชิ้นที่เลือก — ส่งการแก้ที่ค้างของชิ้นนั้นก่อน */
+  function armFromCampus(p: CampusProp, move: boolean) {
+    flushCam();
+    setCamArm({ type: p.type, w: p.w, d: p.d, rotation: p.rotation, ...(move ? { move: p.id } : {}) }); if (!move) setCamSel(null);
+    scrollTo(stageBox.current);
+  }
   const propRoom = (p: Prop) => { const i = roomAt(walkRooms[p.b][p.f], [p.x, p.y]); return i < 0 ? "" : buildings[p.b].floors[p.f].rooms[i]?.label ?? ""; };
 
   const deskRoom = (d: Desk) => { const i = roomAt(walkRooms[d.b][d.f], [d.x, d.y]); return i < 0 ? "" : buildings[d.b].floors[d.f].rooms[i]?.label ?? ""; };
@@ -526,7 +591,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const propMatch = (p: Prop) => !q || [propLabel(p), p.assetId !== null ? linkById.get(p.assetId)?.assetId : "", p.assetId !== null ? linkById.get(p.assetId)?.name : ""].some((v) => (v ?? "").toLowerCase().includes(q));
   const propRows = allProps.filter((p) => (q || ((b === null || p.b === b) && (f === null || p.f === f))) && propMatch(p));
   const selProp = prop !== null ? allProps.find((p) => p.id === prop) ?? null : null;
-  const total = tab === "on" ? onRows.length : tab === "off" ? offRows.length : tab === "desk" ? deskRows.length : propRows.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
+  // แท็บของวางที่ระดับแคมปัส: ของวางรอบแคมปัสขึ้นก่อน แล้วตามด้วยของวางในชั้น
+  const camRows = level === "campus" ? campus.filter((p) => !q || campusLabel(p).toLowerCase().includes(q)) : [];
+  const propList: ({ c: CampusProp } | { f: Prop })[] = [...camRows.map((c) => ({ c })), ...propRows.map((f) => ({ f }))];
+  const selCam = level === "campus" && camSel !== null ? campus.find((p) => p.id === camSel) ?? null : null;
+  const total = tab === "on" ? onRows.length : tab === "off" ? offRows.length : tab === "desk" ? deskRows.length : propList.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
   const selPin = sel !== null ? pins.find((p) => p.id === sel) ?? null : null;
   const armed = arm !== null ? pickable.find((a) => a.id === arm) ?? null : null;
   // เต็มจอ: ทุกแผงอยู่กับที่บนจอแล้ว ไม่ต้องเลื่อนหน้า
@@ -549,6 +618,18 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       if (e.key === "r" || e.key === "R") { if (propArm) setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 }); else if (selProp) rotateProp(selProp); }
       else if (selProp && !propArm && e.key.startsWith("Arrow")) { e.preventDefault(); nudgeProp(selProp, e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0); }
       else if (selProp && !propArm && e.key === "Delete") void removeProp(selProp);
+    };
+    document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
+  });
+
+  // คีย์ลัดของของวางระดับแคมปัส: R หมุน 15° · ลูกศรเลื่อนทีละ 0.5 ม. (ขึ้น = เหนือ) · Delete เอาออก
+  useEffect(() => {
+    if (!canEdit || level !== "campus" || (!selCam && !camArm)) return;
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [role='dialog']")) return;
+      if (e.key === "r" || e.key === "R") { if (camArm) setCamArm({ ...camArm, rotation: (camArm.rotation + CAMPUS_ROT_STEP) % 360 }); else if (selCam) changeCampus(selCam, { rotation: selCam.rotation + CAMPUS_ROT_STEP }); }
+      else if (selCam && !camArm && e.key.startsWith("Arrow")) { e.preventDefault(); changeCampus(selCam, { x: selCam.x + (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) * CAMPUS_SNAP, z: selCam.z + (e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0) * CAMPUS_SNAP }); }
+      else if (selCam && !camArm && e.key === "Delete") void removeCampus(selCam);
     };
     document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
   });
@@ -594,7 +675,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 <button role="menuitem" onClick={() => { setMenuOpen(false); setEditing(true); }}>แก้ไขผัง / วาดผังเอง</button>
                 {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setRename(true); setLabels(true); setTop(true); setArm(null); setDeskArm(null); }}>แก้ชื่อห้องในชั้นนี้</button>}
                 {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setDeskArm("new"); setPropArm(null); setTop(true); setArm(null); setRename(false); scrollTo(stageBox.current); }}>วางโต๊ะในชั้นนี้</button>}
-                <button role="menuitem" onClick={() => { setMenuOpen(false); setTab("prop"); setPage(1); scrollTo(sideBox.current); }}>วางเฟอร์นิเจอร์ / อุปกรณ์จากคลัง</button>
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setTab("prop"); setPage(1); scrollTo(sideBox.current); }}>{level === "campus" ? "วางของรอบแคมปัส (กำแพง ลานจอด ต้นไม้)" : "วางเฟอร์นิเจอร์ / อุปกรณ์จากคลัง"}</button>
               </div>
             )}
           </div>
@@ -691,6 +772,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
             </div>
           )}
+          {camArm && level === "campus" && (
+            <div className="nxfp-note">
+              <span>{camArm.move !== undefined ? "กดบนพื้นแคมปัสตรงจุดใหม่ของ" : "กดบนพื้นแคมปัสเพื่อวาง"} <b>{campusLabel(camArm)}</b>{camArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+              <button className="nx-chip" onClick={() => setCamArm({ ...camArm, rotation: (camArm.rotation + CAMPUS_ROT_STEP) % 360 })}>หมุน 15°</button>
+              <button className="nx-chip" onClick={() => { if (camArm.move !== undefined) setCamSel(camArm.move); setCamArm(null); }}>{camArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
+            </div>
+          )}
           {rename && level === "floor" && (
             <div className="nxfp-note"><span>กดชื่อห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button className="nx-chip" onClick={() => { setRename(false); setRenaming(null); }}>เสร็จ</button></div>
           )}
@@ -703,8 +791,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
-              events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
+            <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+              events={{ onCampusPlace: placeCampus, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
+                onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
                 onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
@@ -926,14 +1015,60 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             );
           })()}
 
+          {selCam && !selPin && !selDesk && !selProp && (() => {
+            const def = CAMPUS_PROP_BY_TYPE[selCam.type], editable = canEdit && selCam.id > 0, bays = selCam.type === "parking" ? parkingBays(selCam.w, selCam.d) : null;
+            const where = `${Math.abs(selCam.x)} ม. ทาง${selCam.x >= 0 ? "ตะวันออก" : "ตะวันตก"} · ${Math.abs(selCam.z)} ม. ทาง${selCam.z <= 0 ? "เหนือ" : "ใต้"} ของอาคาร 115`;
+            const sizer = (label: string, k: "w" | "d") => (
+              <div className="nxfp-nudge" role="group" aria-label={label}>
+                <span>{label} {selCam[k].toFixed(1)} ม.</span>
+                <button className="nxfp-ic" aria-label={`${label} ลดลง 1 เมตร`} onClick={() => changeCampus(selCam, { [k]: selCam[k] - 1 })}>−</button>
+                <button className="nxfp-ic" aria-label={`${label} เพิ่มขึ้น 1 เมตร`} onClick={() => changeCampus(selCam, { [k]: selCam[k] + 1 })}>+</button>
+              </div>
+            );
+            return (
+              <div className="nxfp-box"><div className="nxfp-det">
+                <div className="nxfp-dh"><CampusGlyph /><div><b>{def.label}</b><span>ของวางรอบแคมปัส</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setCamSel(null)}><X size={18} /></button></div>
+                <dl className="nxfp-kv">
+                  {([["ขนาด", campusSize(selCam)], ...(bays ? [["จอดได้", `${bays.perRow * bays.rows} คัน`]] : []), ["หัน", `${selCam.rotation}°`], ["ตำแหน่ง", where]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
+                </dl>
+                {editable && <>
+                  {def.size !== "none" && sizer(def.size === "len" ? "ความยาว" : "กว้าง", "w")}
+                  {def.size === "area" && sizer("ลึก", "d")}
+                  <div className="nxfp-nudge" role="group" aria-label="เลื่อนทีละครึ่งเมตร ตามทิศจริง">
+                    <span>เลื่อนทีละ 0.5 ม.</span>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางตะวันตก" onClick={() => changeCampus(selCam, { x: selCam.x - CAMPUS_SNAP })}>←</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางเหนือ" onClick={() => changeCampus(selCam, { z: selCam.z - CAMPUS_SNAP })}>↑</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางใต้" onClick={() => changeCampus(selCam, { z: selCam.z + CAMPUS_SNAP })}>↓</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางตะวันออก" onClick={() => changeCampus(selCam, { x: selCam.x + CAMPUS_SNAP })}>→</button>
+                  </div>
+                  <div className="nxfp-row">
+                    <button className="nx-chip" onClick={() => armFromCampus(selCam, true)}>ย้าย</button>
+                    <button className="nx-chip" onClick={() => changeCampus(selCam, { rotation: selCam.rotation + CAMPUS_ROT_STEP })}>หมุน 15°</button>
+                    <button className="nx-chip" onClick={() => armFromCampus(selCam, false)}>วางอีกชิ้น</button>
+                    <button className="nx-chip crit" onClick={() => removeCampus(selCam)}>เอาออก</button>
+                  </div>
+                </>}
+              </div></div>
+            );
+          })()}
+
           <div className="nxfp-box">
             <div className="nxfp-tabs" role="tablist">
               <button role="tab" aria-selected={tab === "on"} onClick={() => { setTab("on"); setPage(1); setArm(null); }}>บนผัง {onRows.length}</button>
               <button role="tab" aria-selected={tab === "off"} onClick={() => { setTab("off"); setPage(1); }}>ยังไม่ปัก {offRows.length}</button>
               <button role="tab" aria-selected={tab === "desk"} onClick={() => { setTab("desk"); setPage(1); setArm(null); }}>โต๊ะ {deskRows.length}</button>
-              <button role="tab" aria-selected={tab === "prop"} onClick={() => { setTab("prop"); setPage(1); setArm(null); }}>ของวาง {propRows.length}</button>
+              <button role="tab" aria-selected={tab === "prop"} onClick={() => { setTab("prop"); setPage(1); setArm(null); }}>ของวาง {propList.length}</button>
             </div>
-            {tab === "prop" && canEdit && <>
+            {tab === "prop" && canEdit && level === "campus" && <>
+              <div className="nxfp-grp">ของวางรอบแคมปัส — เลือกแล้วกดบนพื้นแคมปัส</div>
+              <div className="nxfp-items nxfp-opens nxfp-camp">
+                {CAMPUS_PROP_CATALOG.map((c) => (
+                  <button key={c.type} aria-pressed={!!camArm && camArm.move === undefined && camArm.type === c.type} onClick={() => pickCampus(c.type)}><span>{c.label}</span><em>{c.hint || "ขนาดตายตัว"}</em></button>
+                ))}
+              </div>
+              <p className="nx-note nxfp-opnote">วางซ้ำได้หลายชิ้น · กดของที่วางไว้ในฉากเพื่อย้าย หมุน ปรับขนาด หรือเอาออก · เฟอร์นิเจอร์และอุปกรณ์ในอาคารวางได้เมื่อเปิดชั้น</p>
+            </>}
+            {tab === "prop" && canEdit && level !== "campus" && <>
               <div className="nxfp-grp">คลังของวาง — {level === "floor" ? "เลือกแล้วกดบนพื้นชั้น" : "เปิดชั้นก่อนจึงวางได้"}</div>
               <div className="nxfp-cat" role="group" aria-label="หมวดของวาง">
                 <button aria-pressed={propGroup === "opening"} onClick={() => setPropGroup("opening")}>ประตูและหน้าต่าง</button>
@@ -995,7 +1130,15 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 <span className="go">{level === "floor" && !q ? "" : `${shortBuilding(buildings[d.b])} · ${shortFloor(buildings[d.b].floors[d.f].name)}`}</span>
               </button>
             ))}
-            {tab === "prop" && propRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => {
+            {tab === "prop" && propList.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((row) => {
+              if ("c" in row) { const c = row.c; return (
+                <button key={`c${c.id}`} className="nxfp-dev" aria-pressed={camSel === c.id} onClick={() => { setCamSel(c.id); setSel(null); setDesk(null); setProp(null); scrollTo(stageBox.current); }}>
+                  <CampusGlyph />
+                  <span className="min-w-0"><b className="nxfp-el">{campusLabel(c)}</b><span className="s nxfp-el">{campusSize(c)}</span></span>
+                  <span className="go">รอบแคมปัส</span>
+                </button>
+              ); }
+              const p = row.f;
               const linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
               return (
                 <button key={p.id} className="nxfp-dev" aria-pressed={prop === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setProp(p.id); setFly({ x: p.x, y: p.y }); setSel(null); setDesk(null); setArm(null); scrollTo(stageBox.current); }}>

@@ -8,6 +8,7 @@ import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
+import { CAMPUS_PROP_BY_TYPE, normalizeCampusProp } from "@/lib/floorplan/campus-props.pure";
 import { OPENING_BY_TYPE, OPENING_MAX_W, OPENING_MIN_W, USAGE_VALUES, type LayoutRows } from "@/lib/floorplan/editor.pure";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
@@ -487,6 +488,57 @@ export async function deleteProp(id: number): Promise<ActionResult> {
     const { email } = await requireCap("network:delete");
     const row = await prisma.floorProp.delete({ where: { id } });
     await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "delete", byEmail: email, summary: `เอา${propLabel(row.type)}ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── ของวางระดับแคมปัส (CampusProp): กำแพง รั้ว ลานจอด ต้นไม้ ฯลฯ รอบอาคาร — ชนิดและการปัดค่าอยู่ที่ src/lib/floorplan/campus-props.pure.ts ──
+const campusLabel = (type: string) => CAMPUS_PROP_BY_TYPE[type]?.label ?? type;
+
+/** วางของชิ้นใหม่บนพื้นแคมปัส (พิกัดเป็นเมตร จุดกำเนิดคืออาคาร 115) */
+export async function createCampusProp(p: { type: string; x: number; z: number; rotation?: number; w?: number; d?: number }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:create");
+    const def = CAMPUS_PROP_BY_TYPE[p.type];
+    if (!def) return { success: false, error: "ไม่รู้จักของชนิดนี้" };
+    const data = normalizeCampusProp({ type: p.type, x: p.x, z: p.z, rotation: p.rotation ?? 0, w: p.w ?? def.w, d: p.d ?? def.d });
+    if (!data) return { success: false, error: "ตำแหน่งหรือขนาดไม่ถูกต้อง" };
+    const row = await prisma.campusProp.create({ data });
+    await logAudit({ entity: "campus_prop", entityId: row.id, entityRef: def.label, action: "create", byEmail: email, summary: `วาง${def.label}บนพื้นแคมปัส` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ย้าย หมุน หรือปรับขนาดของวางระดับแคมปัส — ค่าที่ไม่ส่งมาใช้ของเดิม แล้วปัดทั้งชุดตามกติกาของชนิด */
+export async function updateCampusProp(id: number, d: { x?: number; z?: number; rotation?: number; w?: number; d?: number }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    const old = await prisma.campusProp.findUnique({ where: { id } });
+    if (!old) return { success: false, error: "ไม่พบของชิ้นนี้" };
+    const data = normalizeCampusProp({ type: old.type, x: d.x ?? old.x, z: d.z ?? old.z, rotation: d.rotation ?? old.rotation, w: d.w ?? old.w, d: d.d ?? old.d });
+    if (!data) return { success: false, error: "ตำแหน่งหรือขนาดไม่ถูกต้อง" };
+    await prisma.campusProp.update({ where: { id }, data: { x: data.x, z: data.z, rotation: data.rotation, w: data.w, d: data.d } });
+    const what = [data.x !== old.x || data.z !== old.z ? "ย้าย" : "", data.rotation !== old.rotation ? "หมุน" : "", data.w !== old.w || data.d !== old.d ? `ปรับขนาดเป็น ${data.w} × ${data.d} ม.` : ""].filter(Boolean).join(" / ");
+    await logAudit({ entity: "campus_prop", entityId: id, entityRef: campusLabel(old.type), action: "update", byEmail: email, summary: `${what || "แก้"} ${campusLabel(old.type)}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เอาของวางระดับแคมปัสออก */
+export async function deleteCampusProp(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:delete");
+    const row = await prisma.campusProp.delete({ where: { id } });
+    await logAudit({ entity: "campus_prop", entityId: id, entityRef: campusLabel(row.type), action: "delete", byEmail: email, summary: `เอา${campusLabel(row.type)}ออกจากพื้นแคมปัส` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {
