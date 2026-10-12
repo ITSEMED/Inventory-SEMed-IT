@@ -43,6 +43,9 @@
 
 @container nxr (max-width: 900px) {
   .nxloc-grid, .nxloc-grid.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* หัวแถวจอแคบ: ตัวเลขสรุปลงไปอยู่ใต้ชื่อ ไม่งั้นชื่อถูกบีบจนตัดทีละคำ */
+  .nasx .nxloc .nxdm-grph { grid-template-columns: 20px minmax(0, 1fr); padding: 8px 0; }
+  .nxloc .nxdm-grph .nxloc-meta { grid-column: 2; justify-content: flex-start; }
   .nxloc-room.g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .nxloc-room.g > :first-child { grid-column: 1 / -1; }
 }
