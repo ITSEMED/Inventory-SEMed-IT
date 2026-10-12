@@ -3326,6 +3326,9 @@ model FloorPlan {
   imageH         Int      @map("image_h") // px สูงจริงของรูป
   labelOverrides Json?    @map("label_overrides") // แก้ชื่อห้อง (legacy — index-based override)
   outline        Json? // เส้นรอบอาคารของชั้น: [[x,y],...] normalized 0..1 (null = สี่เหลี่ยมเต็ม)
+  /// รูปแปลนพื้นหลังของตัววาดผัง (ไม่บังคับ — บางตึกไม่มีแปลน/ไม่ปัจจุบัน) ชั้นละ 1 รูป อัปโหลดผ่าน Storage
+  bgImageUrl     String?  @map("bg_image_url")
+  bgOpacity      Float    @default(0.4) @map("bg_opacity")
   createdAt      DateTime @default(now()) @map("created_at")
 
   site       Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
@@ -3333,6 +3336,8 @@ model FloorPlan {
   rooms      FloorRoom[]
   desks      FloorDesk[]
   props      FloorProp[]
+  openings   FloorOpening[]
+  partitions FloorPartition[]
   racks      Rack[]
 
   @@unique([siteId, floorNo])
@@ -3355,10 +3360,18 @@ model FloorRoom {
   /// ห้องนี้เอาไปผูกกับอุปกรณ์ได้ไหม (default true) — ปิดไว้สำหรับห้องที่ไม่ควรมีอุปกรณ์ IT อยู่ เช่น
   /// ห้องน้ำ/บันได จะได้ไม่โผล่ปนใน dropdown เลือกห้องตอนเพิ่ม/แก้ไขอุปกรณ์ (listRoomOptions กรองด้วยค่านี้)
   assignable  Boolean  @default(true)
+  /// ประเภทการใช้งานที่ผู้ใช้ตั้ง (office | server | meeting | clinic | toilet | stair | lift | storage | other)
+  /// null = ยังไม่ตั้ง ให้ roomFloorKind/roomNoVisit เดาจากชื่อห้องเป็นทางสำรอง
+  usage       String?  @db.VarChar(20)
+  /// ตัดมุมห้อง (ห้องตัวแอล): มุมที่ตัด nw|ne|sw|se + ขนาดส่วนที่ตัด (สัดส่วน 0..1 ของความกว้าง/ลึกห้อง) — null = สี่เหลี่ยมเต็ม
+  cutCorner   String?  @map("cut_corner") @db.VarChar(2)
+  cutW        Float?   @map("cut_w")
+  cutH        Float?   @map("cut_h")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  floorPlan FloorPlan      @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
   assets    Asset[]
+  openings  FloorOpening[]
 
   @@index([floorPlanId])
   @@map("floor_rooms")
@@ -3422,6 +3435,43 @@ model FloorProp {
 
   @@index([floorPlanId])
   @@map("floor_props")
+}
+
+/// ช่องเปิดบนผนังห้อง (ประตู/หน้าต่าง) — ชนิดอยู่ใน src/lib/floorplan/openings.pure.ts
+/// ชนิดที่เป็นประตูใช้เป็นทางเดินของคน · ห้องที่ไม่มีแถวนี้ใช้ประตูกลางผนังอัตโนมัติเหมือนเดิม
+model FloorOpening {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  roomId      Int      @map("room_id")
+  side        String   @db.VarChar(1) // ผนังด้านไหนของห้อง: n | e | s | w
+  pos         Float // ตำแหน่งจุดกลางตามแนวผนัง 0..1 (n/s นับจากซ้าย, e/w นับจากบน)
+  type        String   @db.VarChar(30) // OpeningDef.type ในคลัง (ชนิดที่ไม่รู้จักแล้ว หน้าจอข้ามไม่วาด)
+  width       Float // ความกว้างช่องเปิด (เมตร)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  room      FloorRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([floorPlanId])
+  @@index([roomId])
+  @@map("floor_openings")
+}
+
+/// ผนังกั้นอิสระบนผังชั้น (เส้นตรงจุดสองจุด normalized 0..1) — ใช้แบ่งห้องเป็นสัดส่วนโดยไม่ต้องวาดหลายเหลี่ยม
+model FloorPartition {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  x1          Float
+  y1          Float
+  x2          Float
+  y2          Float
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+
+  @@index([floorPlanId])
+  @@map("floor_partitions")
 }
 
 // ─── IT BUDGET (งบประมาณ IT) ─────────────────────────────────────────────────
