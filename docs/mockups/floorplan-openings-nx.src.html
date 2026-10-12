@@ -1,0 +1,208 @@
+<title>วางประตูและหน้าต่างจากฉาก 3 มิติ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เวที 3 มิติด้านซ้าย + แผงด้านขวา (ช่องที่เลือกอยู่ด้านบน คลังประตูและหน้าต่างด้านล่าง) · จอแคบ: แผงลงไปอยู่ใต้เวที */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-muted: #566070; --page-line: #cdd4de; --page-card: #ffffff; --page-soft: #e9edf2; --page-on: #0f1419; --page-on-fg: #ffffff; --page-accent: #0d8f6d; --page-warn: #b4232a; --page-door: #9a6a2c; --page-glass: #2f7fc4; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: ui-monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; --page-door: #d9a55c; --page-glass: #8cc8ff; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; --page-door: #d9a55c; --page-glass: #8cc8ff; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+.mko { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mko h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.mko h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.mko-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mko-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mko button, .mko select { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.mko select { width: 100%; min-width: 0; padding: 0 10px; }
+.mko button:disabled { opacity: .4; cursor: default; }
+.mko :is(button, select):focus-visible { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+.mko button[aria-pressed="true"] { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mko button.sq { min-width: 44px; padding: 0; }
+.mko button.warn { color: var(--page-warn); }
+.mko-lay { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; align-items: start; }
+.mko-view { position: relative; height: clamp(460px, 74vh, 820px); overflow: hidden; border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); cursor: grab; touch-action: pan-y; }
+.mko-view.arm { cursor: crosshair; }
+.mko-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mko-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mko-ov > span { position: absolute; left: 0; top: 0; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-card) 80%, transparent); padding: 2px 8px; border-radius: 999px; white-space: nowrap; will-change: transform; }
+.mko-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--page-muted); pointer-events: none; }
+.mko-place { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 12px; border: 1px solid var(--page-accent); background: var(--page-card); }
+.mko-place p { margin: 0; flex: 1 1 200px; min-width: 0; line-height: 1.5; }
+.mko-place b, .mko-kv b { font-weight: 500; }
+.mko-side { display: grid; gap: 14px; min-width: 0; }
+.mko-card { border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.mko-sel-h { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mko-sel-h p { margin: 2px 0 0; color: var(--page-muted); font-size: 13px; }
+.mko-ic { display: block; width: 64px; height: 64px; border-radius: 10px; background: var(--page-soft); }
+.mko-ic .w { stroke: var(--page-fg); stroke-width: 3; stroke-linecap: square; fill: none; }
+.mko-ic .d { stroke: var(--page-door); stroke-width: 2; fill: none; stroke-linecap: round; }
+.mko-ic .g { stroke: var(--page-glass); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.mko-ic .f { stroke: var(--page-warn); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.mko-ic .c { stroke: var(--page-muted); stroke-width: 4; fill: none; stroke-linecap: round; }
+.mko-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mko-step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; text-align: center; }
+.mko-step b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.mko-lab { display: grid; gap: 6px; color: var(--page-muted); font-size: 13px; min-width: 0; }
+.mko-lab > :not(span) { color: var(--page-fg); font-size: 14px; }
+.mko-note { margin: 0; line-height: 1.6; color: var(--page-muted); font-size: 13px; }
+.mko-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mko-grid button { height: auto; padding: 10px; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; font-size: 13px; line-height: 1.4; }
+.mko-grid .mko-ic { width: 48px; height: 48px; }
+.mko-grid small { display: block; color: var(--page-muted); font-size: 13px; }
+.mko-grid button[aria-pressed="true"] small { color: inherit; }
+.mko-grid button[aria-pressed="true"] .mko-ic { background: color-mix(in srgb, var(--page-on-fg) 88%, transparent); }
+@media (max-width: 980px) { .mko-lay { grid-template-columns: minmax(0, 1fr); } .mko-view { height: 460px; } }
+@media (max-width: 620px) { .mko-hint { display: none; } }
+</style>
+
+<div class="mko">
+  <div class="mko-bar">
+    <h1>วางประตูและหน้าต่างจากฉาก 3 มิติ</h1>
+    <div class="mko-row">
+      <button id="v-tilt" aria-pressed="true">มุมเอียง</button><button id="v-top" aria-pressed="false">มองจากบน</button>
+      <button class="sq" id="z-out" aria-label="ซูมออก">−</button><button class="sq" id="z-in" aria-label="ซูมเข้า">+</button>
+    </div>
+  </div>
+  <div class="mko-lay">
+    <div class="mko-view" id="view">
+      <canvas id="gl" role="img" aria-label="ชั้นตัวอย่าง มีห้องแลป ห้องเย็น ห้อง Server ห้องพักเบรก หอผู้ป่วย และห้องประชุม พร้อมประตูและหน้าต่างที่วางไว้"></canvas>
+      <div class="mko-ov" id="ov"></div>
+      <div class="mko-place" id="place" hidden><p id="place-t"></p><button id="place-x">เลิกวาง</button></div>
+      <p class="mko-hint">ลากเพื่อหมุนมุมมอง · เลื่อนล้อเพื่อซูม · ชั้นและคนในหน้านี้เป็นตัวอย่าง</p>
+    </div>
+    <div class="mko-side">
+      <section class="mko-card" id="sel" aria-live="polite"></section>
+      <section class="mko-card" aria-label="คลังประตูและหน้าต่าง">
+        <h2>ประตูและหน้าต่าง</h2>
+        <div class="mko-grid" id="grid"></div>
+        <p class="mko-note">เลือกชนิด แล้วชี้ผนังของห้องในฉาก เงาสีเขียวจะดูดเข้าผนังที่ใกล้ที่สุด กดเพื่อวาง วางซ้ำได้หลายบาน · ข้อมูลชุดเดียวกับตัววาดผัง 2 มิติ แก้ที่ไหนก็เห็นทั้งสองที่</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>/*__CSS:docs/mockups/floorplan-openings.bundle.js__*/</script>
+<script>
+(function () {
+  var F = window.FloorMock, R = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var W = 26, D = 15, SIDE = { n: "ผนังด้านบน", s: "ผนังด้านล่าง", w: "ผนังด้านซ้าย", e: "ผนังด้านขวา" };
+  // openings ว่าง = ห้องยังไม่ได้ตั้งเอง ระบบวางประตูกลางผนังให้
+  var rooms = [
+    { x: 0.03, y: 0.04, w: 0.3, h: 0.34, kind: "room", name: "ห้องแลป", openings: [] },
+    { x: 0.36, y: 0.04, w: 0.22, h: 0.34, kind: "room", name: "ห้องเย็น", openings: [{ side: "s", pos: 0.5, width: 1.2, type: "cold" }] },
+    { x: 0.61, y: 0.04, w: 0.13, h: 0.34, kind: "room", name: "ห้อง Server", openings: [{ side: "s", pos: 0.28, width: 0.9, type: "door" }, { side: "w", pos: 0.5, width: 3, type: "glass" }] },
+    { x: 0.77, y: 0.04, w: 0.2, h: 0.34, kind: "room", name: "ห้องพักเบรก", openings: [] },
+    { x: 0.03, y: 0.66, w: 0.3, h: 0.3, kind: "room", name: "หอผู้ป่วย", openings: [{ side: "n", pos: 0.5, width: 1.8, type: "door_double" }, { side: "e", pos: 0.5, width: 1.8, type: "window_l" }] },
+    { x: 0.7, y: 0.66, w: 0.27, h: 0.3, kind: "room", name: "ห้องประชุม", openings: [{ side: "n", pos: 0.35, width: 2.4, type: "slide_double" }] }
+  ];
+  var rawDesks = [];
+  [10.5, 12.5, 14.5].forEach(function (x, i) { rawDesks.push({ id: i * 2 + 1, x: x / W, y: 7.3 / D, rotation: 180 }, { id: i * 2 + 2, x: x / W, y: 8.1 / D, rotation: 0 }); });
+
+  /** สัญลักษณ์แบบแปลนของแต่ละชนิด (ผนังเป็นเส้นหนา ช่องเปิดอยู่กลาง) */
+  function icon(type) {
+    var wall = '<path class="w" d="M6 40H18M46 40H58"/>', body = {
+      door: '<path class="d" d="M18 40V14M18 14A26 26 0 0 1 44 40"/>',
+      door_double: '<path class="d" d="M18 40V26M18 26A14 14 0 0 1 32 40M46 40V26M46 26A14 14 0 0 0 32 40"/>',
+      slide: '<path class="g" d="M18 40H46"/><path class="d" d="M22 30H40M36 26L40 30L36 34"/>',
+      slide_double: '<path class="g" d="M18 40H46"/><path class="d" d="M30 30H20M24 26L20 30L24 34M34 30H44M40 26L44 30L40 34"/>',
+      window_s: '<path class="w" d="M18 40H26M38 40H46"/><path class="g" d="M26 37H38M26 43H38"/>',
+      window_l: '<path class="g" d="M18 37H46M18 43H46"/>',
+      glass: '<path class="g" d="M18 40H46M22 32L28 26M30 32L36 26"/>',
+      gap: '<path class="d" stroke-dasharray="3 4" d="M18 40H46"/>',
+      fire: '<path class="f" d="M18 40V14M18 14A26 26 0 0 1 44 40M26 30H38M34 26L38 30L34 34"/>',
+      cold: '<path class="c" d="M18 40H46"/><path class="g" d="M32 16V30M26 19L38 27M38 19L26 27"/>'
+    }[type];
+    return '<svg class="mko-ic" viewBox="0 0 64 64" aria-hidden="true">' + wall + body + "</svg>";
+  }
+
+  var sel = null, placing = null, moving = null, top = false;
+  var used = function () { return F.roomOpenings(rooms); };
+  /** ประตูที่ระบบวางให้ กลายเป็นประตูจริงของห้อง (ย้ายหรือลบได้) ก่อนแก้อะไรในห้องนั้น */
+  function own(ri) { var r = rooms[ri]; if (!r.openings.length) r.openings = used()[ri].map(function (o) { return { side: o.side, pos: o.pos, width: o.width, type: o.type }; }); return r.openings; }
+  function scene() {
+    var ops = used();
+    return [{ pos: [0, 0], cut: false, core: true, floors: [rooms.map(function (r, i) { return { x: r.x, y: r.y, w: r.w, h: r.h, kind: r.kind, accent: null, runs: F.roomWallRuns(r, ops[i]), rects: F.roomRects(r), floor: null }; })] }];
+  }
+  var isDark = function () { var t = R.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  var h = F.mountFloorScene({ view: $("view"), canvas: $("gl"), overlay: $("ov") }, scene(), [], [], {
+    onBuilding: function () {}, onFloor: function () {}, onMove: function () {}, onPlace: function () {}, onDesk: function () { select(null); }, onProp: function () { if (!placing) select(null); },
+    onOpening: function (ri, side, pos) {
+      if (!placing) return;
+      if (moving) {
+        var list = own(moving.room), o = list[moving.i]; o.side = side; o.pos = pos;
+        if (ri === moving.room) sel = { room: ri, i: moving.i }; else { var to = own(ri); list.splice(moving.i, 1); to.push(o); sel = { room: ri, i: to.length - 1 }; }
+        moving = null; placing = null;
+      }
+      else { var l2 = own(ri); l2.push({ side: side, pos: pos, width: placing.width, type: placing.type }); sel = null; }
+      sync(); render();
+    },
+    onOpeningPick: function (ri, i) { if (!placing) select({ room: ri, i: i }); }
+  }, { reduceMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark() });
+  if (!h) { $("view").insertAdjacentHTML("beforeend", '<p class="mko-hint" style="left:14px;top:10px;right:auto">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้</p>'); return; }
+
+  function setView() { h.setView({ b: 0, f: 0, stacked: false, top: top, spin: false, armed: false, canMove: false, wall: placing ? { width: placing.width } : null, selOpening: placing ? null : sel }); $("view").classList.toggle("arm", !!placing); }
+  /** สร้างฉากใหม่จากข้อมูลล่าสุด: ผนังเจาะตามช่องเปิด และคนเดินตามประตูที่ตั้งไว้ */
+  function sync() {
+    h.setBuildings(scene());
+    var grid = F.buildWalkGrid(rooms, rawDesks.map(function (d) { return [d.x, d.y]; }));
+    h.setContent([], rawDesks.map(function (d) { return { id: d.id, b: 0, f: 0, x: d.x, y: d.y, rotation: d.rotation, occupied: true, walk: F.deskWalk(rooms, grid, F.deskSeat(d.x, d.y, d.rotation), d.id) }; }), []);
+    setView();
+  }
+  function select(s) { sel = s; setView(); render(); }
+  function startPlace(type) { moving = null; sel = null; placing = { type: type, width: F.OPENING_BY_TYPE[type].w }; setView(); render(); }
+  function cancel() { placing = null; moving = null; setView(); render(); }
+  /** แก้ช่องที่เลือก — ช่องที่ระบบวางให้ถูกเปลี่ยนเป็นของห้องก่อน (ลำดับเดิม) */
+  function change(fn) {
+    if (!sel) return;
+    var o = own(sel.room)[sel.i], r = rooms[sel.room]; fn(o);
+    o.width = Math.round(Math.max(F.OPENING_MIN_W, Math.min(F.OPENING_MAX_W, o.width)) * 100) / 100;
+    o.pos = F.clampOpeningPos(o.pos, o.width, (o.side === "n" || o.side === "s" ? r.w * W : r.h * D));
+    sync(); render();
+  }
+
+  function renderSel() {
+    var box = $("sel"), o = sel ? used()[sel.room][sel.i] : null;
+    if (!o) { box.innerHTML = "<h2>ยังไม่ได้เลือก</h2><p class=\"mko-note\">กดประตูหรือหน้าต่างในฉากเพื่อเปลี่ยนชนิด ปรับความกว้าง เลื่อน ย้าย หรือเอาออก เลือกจากคลังด้านล่างเพื่อวางบานใหม่</p>"; return; }
+    var r = rooms[sel.room], def = F.OPENING_BY_TYPE[o.type], len = (o.side === "n" || o.side === "s" ? r.w * W : r.h * D), last = r.openings.length === 1;
+    var html = '<div class="mko-sel-h">' + icon(o.type) + "<div><h2>" + def.label + "</h2><p>" + r.name + " · " + SIDE[o.side] + (o.auto ? " · ระบบวางให้" : "") + "</p></div></div>";
+    html += '<label class="mko-lab"><span>ชนิด</span><select id="o-type">' + F.OPENING_CATALOG.map(function (c) { return '<option value="' + c.type + '"' + (c.type === o.type ? " selected" : "") + ">" + c.label + "</option>"; }).join("") + "</select></label>";
+    html += '<div class="mko-lab"><span>ความกว้าง</span><div class="mko-step"><button class="sq" id="w-d" aria-label="แคบลง 10 เซนติเมตร">−</button><b>' + o.width.toFixed(2) + ' ม.</b><button class="sq" id="w-u" aria-label="กว้างขึ้น 10 เซนติเมตร">+</button></div></div>';
+    html += '<div class="mko-lab"><span>ตำแหน่งบนผนัง (ผนังยาว ' + len.toFixed(1) + ' ม.)</span><div class="mko-step"><button class="sq" id="p-d" aria-label="เลื่อนไปทางต้นผนัง 25 เซนติเมตร">◀</button><b>ห่างจากมุม ' + Math.max(0, o.pos * len - o.width / 2).toFixed(2) + ' ม.</b><button class="sq" id="p-u" aria-label="เลื่อนไปทางปลายผนัง 25 เซนติเมตร">▶</button></div></div>';
+    html += '<div class="mko-acts"><button id="a-move">ย้ายไปผนังอื่น</button><button id="a-dup">วางอีกบาน</button><button id="a-del" class="warn" style="grid-column:1/-1">เอาออก</button></div>';
+    html += '<p class="mko-note">' + (o.auto ? "ห้องนี้ยังไม่ได้ตั้งประตูเอง ระบบจึงวางประตูกลางผนังให้ แก้บานนี้หรือวางบานใหม่ในห้องนี้เมื่อไร บานนี้จะกลายเป็นประตูของห้องที่ย้ายและลบได้" : last ? "นี่คือช่องเดียวของห้อง ถ้าเอาออก ระบบจะกลับไปวางประตูกลางผนังให้เหมือนเดิม" : def.door ? "คนในฉากเดินเข้าออกทางบานนี้ได้" : "บานนี้คนเดินผ่านไม่ได้") + "</p>";
+    box.innerHTML = html;
+    $("o-type").onchange = function () { var t = this.value; change(function (x) { x.type = t; x.width = F.OPENING_BY_TYPE[t].w; }); };
+    $("w-d").onclick = function () { change(function (x) { x.width -= 0.1; }); }; $("w-u").onclick = function () { change(function (x) { x.width += 0.1; }); };
+    $("p-d").onclick = function () { change(function (x) { x.pos -= 0.25 / len; }); }; $("p-u").onclick = function () { change(function (x) { x.pos += 0.25 / len; }); };
+    $("a-move").onclick = function () { var cur = own(sel.room)[sel.i]; moving = { room: sel.room, i: sel.i }; placing = { type: cur.type, width: cur.width }; setView(); render(); };
+    $("a-dup").onclick = function () { var cur = used()[sel.room][sel.i]; moving = null; placing = { type: cur.type, width: cur.width }; sel = null; setView(); render(); };
+    $("a-del").onclick = function () { own(sel.room).splice(sel.i, 1); sel = null; sync(); render(); };
+  }
+  function render() {
+    $("grid").innerHTML = F.OPENING_CATALOG.map(function (c) { return '<button data-t="' + c.type + '" aria-pressed="' + (!!placing && !moving && placing.type === c.type) + '">' + icon(c.type) + "<span>" + c.label + "<small>กว้าง " + c.w + " ม. · " + (c.door ? "เดินผ่านได้" : "เดินผ่านไม่ได้") + "</small></span></button>"; }).join("");
+    Array.prototype.slice.call($("grid").children).forEach(function (b) { b.onclick = function () { if (placing && !moving && placing.type === b.dataset.t) cancel(); else startPlace(b.dataset.t); }; });
+    $("place").hidden = !placing;
+    if (placing) $("place-t").innerHTML = (moving ? "กำลังย้าย " : "กำลังวาง ") + "<b>" + F.OPENING_BY_TYPE[placing.type].label + "</b> — ชี้ผนังของห้องแล้วกด" + (moving ? "" : " วางซ้ำได้หลายบาน");
+    $("place-x").textContent = moving ? "ยกเลิก" : "เลิกวาง";
+    renderSel();
+  }
+
+  rooms.forEach(function (r) { var p = F.toLocal(r.x + r.w / 2, r.y + r.h / 2), el = document.createElement("span"); el.textContent = r.name; el.dataset.at = "0|0|" + p[0] + "|2.1|" + p[1]; $("ov").appendChild(el); });
+  $("place-x").onclick = cancel;
+  var setTop = function (t) { top = t; $("v-top").setAttribute("aria-pressed", String(t)); $("v-tilt").setAttribute("aria-pressed", String(!t)); setView(); };
+  $("v-top").onclick = function () { setTop(true); }; $("v-tilt").onclick = function () { setTop(false); };
+  $("z-in").onclick = function () { h.zoomBy(1.3); }; $("z-out").onclick = function () { h.zoomBy(1 / 1.3); };
+  document.addEventListener("keydown", function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== "Escape") return;
+    if (e.key === "Escape") { if (placing) cancel(); else select(null); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && sel && !placing) $("a-del").click();
+    else if (e.key === "ArrowLeft" && sel && !placing) { e.preventDefault(); $("p-d").click(); }
+    else if (e.key === "ArrowRight" && sel && !placing) { e.preventDefault(); $("p-u").click(); }
+  });
+  var dark = function () { h.setDark(isDark()); };
+  new MutationObserver(dark).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dark);
+  sync(); render(); h.zoomBy(0.82);
+  window.__mk = { handle: h, select: select, startPlace: startPlace, state: function () { return { rooms: rooms.map(function (r) { return r.openings.length; }), sel: sel, placing: placing }; } };
+})();
+</script>

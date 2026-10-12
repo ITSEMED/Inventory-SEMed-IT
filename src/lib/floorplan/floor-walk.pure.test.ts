@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomDoors, roomOpenings, roomRects, roomWallRuns, CELL, DOOR_W, PLATE_D, PLATE_W, type WalkRoom } from "./floor-walk.pure";
+import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, nearestWallRun, roomAt, roomDoors, roomOpenings, roomRects, roomWallRuns, CELL, DOOR_W, PLATE_D, PLATE_W, type WalkRoom } from "./floor-walk.pure";
 
 // สองห้องแถวบน หนึ่งห้องแถวล่าง ทางเดินอยู่ตรงกลาง
 const ROOMS: WalkRoom[] = [
@@ -102,4 +102,14 @@ test("ผนังกั้นอิสระกันทางเดินต�
   const wall = [{ x1: 0.5, y1: 0, x2: 0.5, y2: 1 }];
   assert.ok(findPath(buildWalkGrid([]), [0.2, 0.5], [0.8, 0.5]));
   assert.equal(findPath(buildWalkGrid([], [], [], wall), [0.2, 0.5], [0.8, 0.5]), null);
+});
+
+test("nearestWallRun: ดูดเข้าผนังที่ใกล้จุดที่สุด ปัดลงตาราง ไม่เลยปลายผนัง และข้ามผนังที่สั้นกว่าช่อง", () => {
+  const runs = [roomWallRuns(BOX, [])];
+  const near = nearestWallRun(runs, 12.1, 11.6, 1.8)!;
+  assert.equal(near.run.side, "s");
+  assert.equal(near.along, 12);
+  assert.equal(nearestWallRun(runs, 6.6, 11.2, 2)!.along, 7.5, "ชิดมุมได้ไม่เกินครึ่งความกว้างของช่อง");
+  assert.equal(nearestWallRun(runs, 13, 7.5, 1), null, "กลางห้องห่างผนังเกินระยะ");
+  assert.equal(nearestWallRun([roomWallRuns({ x: 0.1, y: 0.1, w: 0.04, h: 0.5, kind: "room" }, [])], 3.1, 1.4, 2)!.run.side, "w", "ผนังบนยาว 1.04 วางช่อง 2 ไม่ได้ จึงไปผนังข้างที่ยาวพอ");
 });

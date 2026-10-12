@@ -29,7 +29,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
-import { DOOR_W, PLATE_D, PLATE_W, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
+import { DOOR_W, nearestWallRun, PLATE_D, PLATE_W, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildBuildingSkin, buildCampusEnv, campusLand, type EnvPart } from "./campus-env";
@@ -60,7 +60,9 @@ export interface SceneProp { id: number; b: number; f: number; x: number; y: num
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
 export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean;
   /** จุดบนชั้นที่เปิดอยู่ (สัดส่วน 0..1) ที่ให้กล้องบินเข้าไปใกล้ — ใช้ตอนเลือกอุปกรณ์จากรายการ */ focus?: { x: number; y: number } | null;
-  /** แสดงวงรัศมีสัญญาณโดยประมาณรอบ Access Point */ wifi?: boolean }
+  /** แสดงวงรัศมีสัญญาณโดยประมาณรอบ Access Point */ wifi?: boolean;
+  /** กำลังวางประตู/หน้าต่างกว้าง width หน่วย: ฉากวาดเงาตัวอย่างดูดเข้าผนังที่ใกล้เคอร์เซอร์ที่สุด กดแล้วเรียก onOpening */ wall?: { width: number } | null;
+  /** ช่องเปิดที่เลือกอยู่ (ลำดับห้องของชั้น + ลำดับช่องของห้อง) — ฉากวาดกรอบเน้น */ selOpening?: { room: number; i: number } | null }
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -70,10 +72,16 @@ export interface FloorSceneEvents {
   onDesk(id: number): void;
   /** กดของวาง · null = กดพื้นว่างของชั้นที่เปิดอยู่ (เลิกเลือก) */
   onProp?(id: number | null): void;
+  /** กดผนังตอน view.wall — room = ลำดับห้องของชั้น · pos = จุดกลางช่องตามแนวผนังด้านนั้น 0..1 */
+  onOpening?(room: number, side: "n" | "e" | "s" | "w", pos: number): void;
+  /** กดประตู/หน้าต่างที่วางไว้ (i = ลำดับช่องของห้อง ตาม WallGap.i) */
+  onOpeningPick?(room: number, i: number): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
   setContent(pins: ScenePin[], desks: SceneDesk[], props?: SceneProp[], tours?: SceneTour[]): void;
+  /** เปลี่ยนข้อมูลห้อง/ผนัง/ช่องเปิดของอาคารชุดเดิม (จำนวนอาคารและชั้นเท่าเดิม) แล้วสร้างฉากใหม่โดยมุมกล้องไม่ขยับ */
+  setBuildings(next: SceneBuilding[]): void;
   setSelected(propId: number | null): void;
   setDark(dark: boolean): void;
   zoomBy(factor: number): void;
@@ -114,7 +122,7 @@ function palette(dark: boolean) {
 }
 
 type Mat = THREE.Material & { opacity: number };
-interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; a: number }
+interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number }
 const PAN_MAX = 60;
 /** ตั้งความทึบของวัสดุ — สลับ transparent ต้องสั่ง needsUpdate ด้วย ไม่งั้น shader ที่คอมไพล์แบบทึบจะบังคับ alpha = 1 (วัสดุดูทึบทั้งที่ opacity ลดแล้ว) */
 function setAlpha(m: Mat, o: number) {
@@ -143,6 +151,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let wifiDiscs: { m: THREE.Mesh; fl: FloorG }[] = [];
   const WIFI_R = 8;
   const dm4 = new THREE.Matrix4();
+  let wallGhost: THREE.Mesh | null = null, openSel: THREE.Mesh | null = null, wallAim: { room: number; side: "n" | "e" | "s" | "w"; pos: number } | null = null;
   const dm5 = new THREE.Matrix4();
   function placeDoors(d: (typeof doorSets)[number]) {
     d.doors.forEach((o, i) => {
@@ -348,7 +357,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (len > 0.05) box(len, WALL_H, WALL_T, (ax + bx) / 2, WALL_H / 2, (az + bz) / 2, mWall, -Math.atan2(bz - az, bx - ax));
       }
 
-      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], a: alpha };
+      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], openHits: [], a: alpha };
+      // กล่องล่องหนของประตู/หน้าต่างแต่ละช่อง (กดเลือกได้ และใช้วางกรอบเน้น)
+      rooms.forEach((r, ri) => r.runs.forEach((run) => run.gaps.forEach((gp) => {
+        const len = gp.to - gp.from, mid = (gp.from + gp.to) / 2 - (run.horiz ? PLATE_W : PLATE_D) / 2, at = run.at - (run.horiz ? PLATE_D : PLATE_W) / 2;
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(run.horiz ? len : 0.5, WALL_H, run.horiz ? 0.5 : len), hitMat);
+        hit.position.set(run.horiz ? mid : at, WALL_H / 2, run.horiz ? at : mid); hit.visible = false; hit.userData.open = { room: ri, i: gp.i }; g.add(hit); fl.openHits.push(hit);
+      })));
       plate.userData.fl = fl;
       const seated: PersonSpec[] = [];
       for (const d of desks) {
@@ -442,7 +457,20 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     }));
     selMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.4, depthWrite: false }));
     selMesh.rotation.x = -Math.PI / 2; selMesh.visible = false;
-    syncSel(); syncGhost(); size();
+    wallGhost = new THREE.Mesh(new THREE.BoxGeometry(1, WALL_H + 0.1, 0.3), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.55, depthWrite: false }));
+    wallGhost.visible = false; wallAim = null;
+    openSel = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.35, depthWrite: false }));
+    openSel.visible = false;
+    syncSel(); syncGhost(); syncOpening(); size();
+  }
+  /** กรอบเน้นของช่องเปิดที่เลือก + ซ่อนเงาตัวอย่างเมื่อเลิกวาง */
+  function syncOpening() {
+    if (!wallGhost || !openSel) return;
+    const fl = level() === "floor" ? floorOf(view.b!, view.f!) : undefined, s = view.selOpening;
+    const hit = fl && s ? fl.openHits.find((h) => h.userData.open.room === s.room && h.userData.open.i === s.i) : undefined;
+    openSel.visible = !!hit;
+    if (hit && fl) { const p = (hit.geometry as THREE.BoxGeometry).parameters; fl.g.add(openSel); openSel.position.copy(hit.position); openSel.scale.set(p.width + 0.12, p.height + 0.12, p.depth + 0.12); }
+    if (!view.wall || !fl) { wallGhost.visible = false; wallAim = null; } else fl.g.add(wallGhost);
   }
 
   function size() {
@@ -608,6 +636,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       }
       return;
     }
+    if (view.wall && wallGhost && !drag?.moved && level() === "floor" && viewEl.contains(e.target as Node)) {
+      const fl = floorOf(view.b!, view.f!), hit = fl ? cast(e, [fl.plate]) : null, rooms = buildings[view.b!]?.floors[view.f!] ?? [];
+      const l = fl && hit ? fl.g.worldToLocal(hit.point.clone()) : null, near = l ? nearestWallRun(rooms.map((r) => r.runs), l.x + PLATE_W / 2, l.z + PLATE_D / 2, view.wall.width) : null;
+      wallGhost.visible = !!near; wallAim = null;
+      if (near) {
+        const { run, along } = near, r = rooms[near.room], at = run.at - (run.horiz ? PLATE_D : PLATE_W) / 2, a = along - (run.horiz ? PLATE_W : PLATE_D) / 2;
+        wallGhost.position.set(run.horiz ? a : at, (WALL_H + 0.1) / 2, run.horiz ? at : a); wallGhost.rotation.y = run.horiz ? 0 : Math.PI / 2; wallGhost.scale.x = view.wall.width;
+        wallAim = { room: near.room, side: run.side!, pos: run.horiz ? (along - r.x * PLATE_W) / (r.w * PLATE_W) : (along - r.y * PLATE_D) / (r.h * PLATE_D) };
+      }
+    }
     if (ghost && !drag?.moved && viewEl.contains(e.target as Node)) {
       const fl = floorOf(view.b!, view.f!), hit = fl ? cast(e, [fl.plate]) : null;
       if (fl && hit) { const l = fl.g.worldToLocal(hit.point.clone()); ghost.position.set(snapL(l.x), 0, snapL(l.z)); ghost.visible = true; }
@@ -624,8 +662,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const d = drag; drag = null;
     if (d.moved) return;
     const lv = level(), here = lv === "floor" ? floorOf(view.b!, view.f!) : undefined;
+    if (here && view.wall) { if (wallAim) events.onOpening?.(wallAim.room, wallAim.side, wallAim.pos); return; }
     if (here && !view.armed) {
-      const dh = cast(e, [...here.propHits, ...here.deskHits]);
+      const dh = cast(e, [...here.propHits, ...here.deskHits, ...(events.onOpeningPick ? here.openHits : [])]);
+      if (dh?.object.userData.open) { const o = dh.object.userData.open as { room: number; i: number }; events.onOpeningPick!(o.room, o.i); return; }
       if (dh) { if (dh.object.userData.prop !== undefined) events.onProp?.(dh.object.userData.prop as number); else events.onDesk(dh.object.userData.desk as number); return; }
       events.onProp?.(null);
     }
@@ -660,8 +700,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y].join();
       view = v;
       if (key !== aimKey) { aimKey = key; aim(); }
-      syncGhost(); flush();
+      syncGhost(); syncOpening(); flush();
     },
+    setBuildings(next) { buildings = next; build(); flush(); },
     setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },

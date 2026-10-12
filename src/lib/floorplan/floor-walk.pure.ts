@@ -6,7 +6,7 @@
  */
 /** noVisit = ห้องที่คนไม่เดินเข้าไปเล่น (ห้อง Server ห้องเย็น ห้องไฟฟ้า ห้องเก็บของ ฯลฯ — หน้าจอตั้งจากชื่อห้อง) */
 /** ช่องเปิดบนผนังห้อง (FloorOpening): side = ผนังของกรอบห้อง · pos = จุดกลางตามแนวผนัง 0..1 · width = เมตร · type = ชนิดในคลัง editor.pure.ts */
-export interface WalkOpening { side: "n" | "e" | "s" | "w"; pos: number; width: number; type: string }
+export interface WalkOpening { side: "n" | "e" | "s" | "w"; pos: number; width: number; type: string; /** ประตูที่ระบบวางให้ (ห้องยังไม่ได้ตั้งเอง) — ไม่มีแถวในฐานข้อมูล */ auto?: boolean }
 /** openings ว่าง/ไม่มี = ห้องยังไม่ได้ตั้งเอง ใช้ประตูกลางผนังด้านที่หันเข้าทางเดิน · cut = มุมที่ตัด (ห้องตัวแอล) */
 export interface WalkRoom { x: number; y: number; w: number; h: number; kind: string; noVisit?: boolean; openings?: WalkOpening[]; cut?: { c: "nw" | "ne" | "sw" | "se"; cw: number; ch: number } | null }
 import { OPENING_BY_TYPE, roomPolygon } from "./editor.pure";
@@ -31,7 +31,7 @@ export function corridorY(rooms: WalkRoom[]): number {
 /** ช่องเปิดที่ใช้จริงของแต่ละห้อง (ลำดับตรงกับ rooms): ที่ผู้ใช้ตั้งไว้ หรือประตูกลางขอบบน/ล่างด้านที่หันเข้าทางเดินเมื่อยังไม่ได้ตั้ง */
 export function roomOpenings(rooms: WalkRoom[]): WalkOpening[][] {
   const cy = corridorY(rooms);
-  return rooms.map((r) => (!hasWalls(r.kind) ? [] : r.openings?.length ? r.openings : [{ side: r.y + r.h / 2 < cy ? "s" : "n", pos: 0.5, width: DOOR_W, type: "door" }]));
+  return rooms.map((r) => (!hasWalls(r.kind) ? [] : r.openings?.length ? r.openings : [{ side: r.y + r.h / 2 < cy ? "s" : "n", pos: 0.5, width: DOOR_W, type: "door", auto: true }]));
 }
 const passable = (type: string) => OPENING_BY_TYPE[type]?.door ?? false;
 const openingAt = (r: WalkRoom, o: WalkOpening): Pt => (o.side === "n" || o.side === "s" ? [r.x + r.w * o.pos, o.side === "n" ? r.y : r.y + r.h] : [o.side === "w" ? r.x : r.x + r.w, r.y + r.h * o.pos]);
@@ -49,9 +49,11 @@ export function doorFront(rooms: WalkRoom[], i: number, dist: number): Pt | null
 }
 
 /** ช่วงที่ถูกเจาะในแนวผนัง (หน่วยของแผ่นชั้น) · pass = คนเดินผ่านได้ */
-export interface WallGap { from: number; to: number; type: string; pass: boolean }
+/** i = ลำดับของช่องเปิดในรายการที่ส่งให้ roomWallRuns */
+export interface WallGap { from: number; to: number; type: string; pass: boolean; i: number }
 /** แนวผนังหนึ่งด้านของห้อง: horiz = ขนานแกน x ที่ y = at (ไม่งั้นขนานแกน y ที่ x = at) · out = ทิศออกนอกห้องตามแกนตั้งฉาก */
-export interface WallRun { horiz: boolean; at: number; from: number; to: number; out: 1 | -1; gaps: WallGap[] }
+/** side = ผนังของกรอบห้องที่แนวนี้อยู่ (null = ผนังด้านในของมุมที่ตัด วางช่องเปิดไม่ได้) */
+export interface WallRun { horiz: boolean; at: number; from: number; to: number; out: 1 | -1; side: "n" | "e" | "s" | "w" | null; gaps: WallGap[] }
 /** แนวผนังทุกด้านของห้อง (รวมด้านในของมุมที่ตัด) พร้อมช่องเปิดที่ตกอยู่บนด้านนั้น — ฉากใช้วาดผนัง และ buildWalkGrid ใช้กันทางเดิน ต้องตรงกันเสมอ */
 export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
   const x0 = r.x * PLATE_W, y0 = r.y * PLATE_D, w = r.w * PLATE_W, h = r.h * PLATE_D, eq = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -60,14 +62,27 @@ export function roomWallRuns(r: WalkRoom, ops: WalkOpening[]): WallRun[] {
     const b = pts[(i + 1) % pts.length], horiz = eq(a[1], b[1]), at = horiz ? a[1] : a[0], from = Math.min(horiz ? a[0] : a[1], horiz ? b[0] : b[1]), to = Math.max(horiz ? a[0] : a[1], horiz ? b[0] : b[1]);
     // จุดยอดเรียงตามเข็มนาฬิกา (แกน y ชี้ลง) ด้านนอกจึงอยู่ทางซ้ายมือของทิศเดิน
     const out: 1 | -1 = horiz ? (b[0] > a[0] ? -1 : 1) : b[1] > a[1] ? 1 : -1;
-    const side = horiz ? (eq(at, y0) ? "n" : eq(at, y0 + h) ? "s" : null) : eq(at, x0) ? "w" : eq(at, x0 + w) ? "e" : null;
+    const side: WallRun["side"] = horiz ? (eq(at, y0) ? "n" : eq(at, y0 + h) ? "s" : null) : eq(at, x0) ? "w" : eq(at, x0 + w) ? "e" : null;
     const gaps: WallGap[] = [];
-    if (side) for (const o of ops.filter((x) => x.side === side).map((x) => ({ o: x, c: horiz ? x0 + x.pos * w : y0 + x.pos * h })).sort((p, q) => p.c - q.c)) {
+    if (side) for (const o of ops.map((x, k) => ({ o: x, k, c: horiz ? x0 + x.pos * w : y0 + x.pos * h })).filter((x) => x.o.side === side).sort((p, q) => p.c - q.c)) {
       const gf = Math.max(from, o.c - o.o.width / 2, gaps.length ? gaps[gaps.length - 1].to : from), gt = Math.min(to, o.c + o.o.width / 2);
-      if (o.c > from && o.c < to && gt - gf > 0.2) gaps.push({ from: gf, to: gt, type: o.o.type, pass: passable(o.o.type) });
+      if (o.c > from && o.c < to && gt - gf > 0.2) gaps.push({ from: gf, to: gt, type: o.o.type, pass: passable(o.o.type), i: o.k });
     }
-    return { horiz, at, from, to, out, gaps };
+    return { horiz, at, from, to, out, side, gaps };
   });
+}
+/**
+ * ผนังที่ใกล้จุด (px, py — หน่วยของแผ่นชั้น) ที่สุดสำหรับวางช่องเปิดกว้าง width: คืนลำดับห้อง ด้านของห้อง และจุดกลางช่องตามแนวผนัง (ปัดลงตาราง 0.25 และไม่เลยปลายผนัง)
+ * ข้ามผนังด้านในของมุมที่ตัดและผนังที่สั้นกว่าช่อง · null = ไม่มีผนังในระยะ maxDist
+ */
+export function nearestWallRun(runs: WallRun[][], px: number, py: number, width: number, maxDist = 2): { room: number; run: WallRun; along: number } | null {
+  let best: { room: number; run: WallRun; along: number } | null = null, bd = maxDist;
+  runs.forEach((list, room) => list.forEach((run) => {
+    if (!run.side || run.to - run.from < width + 0.1) return;
+    const a = run.horiz ? px : py, perp = Math.abs((run.horiz ? py : px) - run.at), d = Math.hypot(perp, Math.max(0, run.from - a, a - run.to));
+    if (d < bd) { bd = d; best = { room, run, along: Math.max(run.from + width / 2, Math.min(run.to - width / 2, Math.round(a / 0.25) * 0.25)) }; }
+  }));
+  return best;
 }
 /** สี่เหลี่ยมที่ปูเต็มพื้นห้อง (สัดส่วน 0..1) — ห้องที่ตัดมุมได้สองแผ่น */
 export function roomRects(r: WalkRoom): WalkSolid[] {
