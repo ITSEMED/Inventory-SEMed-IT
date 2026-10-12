@@ -97,7 +97,7 @@ export function TrackHeader({
 }
 
 /** แถบ 1 ช่อง = 1 ขั้นของงาน + "ขั้น 3 จาก 5 · ถัดไป: …" + ปุ่มโหลดสถานะล่าสุด (โหลดข้อมูลของหน้าใหม่ — ผู้แจ้งเปลี่ยนสถานะเองไม่ได้ ชื่อปุ่มจึงไม่ใช้คำว่า "อัปเดต") */
-export function TrackMeter({ steps, refresh = true, finished }: { steps: TrackStep[]; /** จบงานแบบสำเร็จ — ทุกช่องเป็นสีสำเร็จ */ finished?: boolean; /** หน้าที่มีหลายแถบ (ยืมหลายเครื่อง) ให้มีปุ่มอัปเดตที่แถบแรกแถบเดียว */ refresh?: boolean }) {
+export function TrackMeter({ steps, refresh = true, finished, labels }: { steps: TrackStep[]; /** จบงานแบบสำเร็จ — ทุกช่องเป็นสีสำเร็จ */ finished?: boolean; /** จอกว้าง: ชื่อขั้น + เวลาใต้แต่ละช่อง (แทนไทม์ไลน์แนวตั้ง — ใช้คู่กับ TrackFold narrowOnly) จอแคบซ่อน */ labels?: boolean; /** หน้าที่มีหลายแถบ (ยืมหลายเครื่อง) ให้มีปุ่มอัปเดตที่แถบแรกแถบเดียว */ refresh?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   // ไม่มีขั้นปัจจุบัน = ถึงขั้นสุดท้ายแล้ว (หรือเรื่องหยุดกลางทาง) → ชี้ขั้นล่าสุดที่ถึงแล้ว
@@ -111,6 +111,20 @@ export function TrackMeter({ steps, refresh = true, finished }: { steps: TrackSt
           <i key={s.key} className={s.state === "todo" ? undefined : s.state} />
         ))}
       </div>
+      {labels && (
+        <ol className={finished ? "nxtk-steps fin" : "nxtk-steps"} style={{ ["--n" as string]: steps.length }}>
+          {steps.map((s) => (
+            <li key={s.key} className={s.state}>
+              <b>
+                {s.title}
+                <span className="nx-sr"> ({STATE_SR[s.state]})</span>
+              </b>
+              {s.date && <time>{s.date}</time>}
+              {s.note && <span>{s.note}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
       <div className="nxtk-where">
         <span>
           ขั้น <b>{idx + 1} จาก {steps.length}</b>
@@ -162,12 +176,12 @@ export function TrackFolds({ children }: { children: React.ReactNode }) {
  * ส่วนพับ — หัวข้อเป็น <h2><button aria-expanded> (ไม่ใช้ <summary>: โปรแกรมอ่านจอบางตัวไม่นับเป็นหัวข้อ)
  * openOnWide: จอกว้างกางไว้ตั้งแต่แรก จอแคบพับ · ผู้ใช้กดเองแล้วใช้ค่าที่กดเสมอ
  */
-export function TrackFold({ id, title, small, openOnWide = false, children }: { id: string; title: string; small?: string | null; openOnWide?: boolean; children: React.ReactNode }) {
+export function TrackFold({ id, title, small, openOnWide = false, narrowOnly = false, children }: { id: string; title: string; small?: string | null; openOnWide?: boolean; /** ซ่อนบนจอกว้าง — เนื้อหาเดียวกันแสดงที่อื่นแล้ว (ชื่อขั้นใต้แถบของ TrackMeter labels) */ narrowOnly?: boolean; children: React.ReactNode }) {
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => false);
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? (openOnWide && wide);
   return (
-    <section className="nxtk-fold">
+    <section className={narrowOnly ? "nxtk-fold narrow" : "nxtk-fold"}>
       <h2>
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)}>
           <span>

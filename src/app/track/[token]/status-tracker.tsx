@@ -236,8 +236,10 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="nxtk-main">
-      <div className="nxtk-side">
+    <div className="nxtk-page">
+      {/* จอกว้าง: หัว + แถบขั้นพร้อมชื่อและเวลาเต็มความกว้าง แล้วค่อยแบ่งสองคอลัมน์ (สิ่งที่ต้องทำ/เรื่องที่แจ้ง | ห้องคุย)
+          เดิมทุกอย่างซ้อนลงมาในคอลัมน์ซ้ายยาวเกินจอ ขณะที่คอลัมน์ขวาว่าง */}
+      <div className="nxtk-head">
         <TrackHeader
           service={request.streamCode === "his" ? "his" : request.streamCode === "crm" ? "crm" : "repair"}
           kind={kind}
@@ -248,7 +250,11 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
           requestNo={request.requestNo}
           trackToken={request.trackToken}
         />
-        <TrackMeter steps={trackSteps} finished={finished} />
+        <TrackMeter steps={trackSteps} finished={finished} labels />
+      </div>
+
+      <div className="nxtk-main">
+      <div className="nxtk-side">
 
         {request.status === "waiting_parts" && (
           <p className="nxtk-note warn">
@@ -271,10 +277,10 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
         )}
 
         <TrackFolds>
-          <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" openOnWide>
+          <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" narrowOnly>
             <TrackTimeline steps={trackSteps} finished={finished} />
           </TrackFold>
-          <TrackFold id="track-detail" title="เรื่องที่แจ้งไว้">
+          <TrackFold id="track-detail" title="เรื่องที่แจ้งไว้" openOnWide>
             <p className="nxtk-desc">{request.description}</p>
             {request.problemTypes.length > 0 && (
               <div className="nxtk-tags">
@@ -295,6 +301,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
       {/* ห้องคุยกับเจ้าหน้าที่ — เปิดทุก stream เพราะคนแจ้งซ่อม IT เจอทางตันเดียวกัน
           (เครื่องยังไม่หายดีหลังรับคืน แล้วไม่มีที่พิมพ์บอก) */}
       {request.trackToken && <ReplyThread trackToken={request.trackToken} comments={comments} closed={completed} />}
+      </div>
     </div>
   );
 }

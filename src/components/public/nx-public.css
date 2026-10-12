@@ -741,3 +741,19 @@
 .nasx .nxtk-act p.nxtk-rate { color: var(--nx-muted); font-size: 13.5px; }
 .nasx .nxtk-act p.nxtk-rate b { color: var(--nx-text); font-weight: 600; }
 @container (min-width: 900px) { .nasx .nxtk-room.empty { min-height: 0; } }
+
+/* ── หน้าติดตามคำร้องบนจอกว้าง (2569-10-12): หัว + แถบขั้นเต็มความกว้าง มีชื่อขั้นและเวลาใต้แต่ละช่อง แทนไทม์ไลน์แนวตั้ง ── */
+.nasx .nxtk-page, .nasx .nxtk-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); min-width: 0; }
+.nasx .nxtk-steps { display: none; }
+@container (min-width: 900px) {
+  .nasx .nxtk-page { gap: var(--s4); }
+  .nasx .nxtk-steps { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 5px; list-style: none; margin: 4px 0 0; padding: 0; }
+  .nasx .nxtk-steps li { display: grid; gap: 2px; align-content: start; min-width: 0; padding-right: 10px; }
+  .nasx .nxtk-steps b { font-weight: 500; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+  .nasx .nxtk-steps li.now b { font-weight: 600; }
+  .nasx .nxtk-steps li.todo b { color: var(--nx-muted); font-weight: 400; }
+  .nasx .nxtk-steps time { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+  .nasx .nxtk-steps span:not(.nx-sr) { color: var(--nx-soft); font-size: 13.5px; overflow-wrap: anywhere; }
+  .nasx .nxtk-fold.narrow { display: none; }
+  .nasx .nxtk-page .nxtk-side { position: static; }
+}
