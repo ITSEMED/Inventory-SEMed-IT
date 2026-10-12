@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
 import { NxBars, NxCols } from "@/components/reports/nx-executive-charts";
+import { CHART_TONE, seriesSlots } from "@/lib/chart-colors";
 import { NxStatDialogTile } from "@/components/reports/nx-executive-stat-dialog";
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
@@ -23,11 +24,12 @@ export const dynamic = "force-dynamic";
  * หน้าจอธีม nx (ตัวย่อ nxex- · components/reports/nx-report-executive.css) — โครง <ReportPage> + แถบช่วงเวลา/ส่งออก <NxReportToolbar>
  * รอบเข้าธีมเปลี่ยนเฉพาะหน้าตา: query, ตัวเลข, เอกสาร PDF/Excel และบล็อกพิมพ์ (.print-only) คงเดิมทุกอย่าง
  */
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+/** `text` = ค่าเป็นชื่อ (ไม่ใช่ตัวเลข) — ตัวเล็กลงและตัดที่ 2 บรรทัด ชื่อเต็มอยู่ใน title */
+function Tile({ label, value, sub, text }: { label: string; value: string; sub?: string; text?: boolean }) {
   return (
     <section className="nx-card nx-still nxdm-tile">
       <h3>{label}</h3>
-      <strong className="md">{value}</strong>
+      <strong className={text ? "md txt" : "md"} title={text ? value : undefined}>{value}</strong>
       {sub && <small>{sub}</small>}
     </section>
   );
@@ -283,6 +285,9 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
 
   const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
 
+  // หมวดเดียวกันได้สีเดียวกันทุกกราฟในหน้า (NBV · ค่าใช้จ่าย · การเบิก)
+  const catSlots = seriesSlots([...byCategory.map((c) => c.name), ...spendByCategory.map((c) => c.name), ...topIssuedCategory.map((c) => c.name)]);
+
   return (
     <ReportPage
       className="nxex"
@@ -301,8 +306,8 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
             {/* label เดิมเขียนว่า "สะสม" แต่ repairCost คิดตามช่วงเวลาที่เลือก (range-scoped) ไม่ใช่ตัวเลขสะสมทั้งหมด
                 ดู comment บรรทัดที่คำนวณ repairCostAllTime ด้านบน — สองค่านี้ตั้งใจแยกกัน ห้ามเข้าใจผิดว่าเป็นตัวเดียวกัน */}
             <Tile label="ค่าซ่อม/เคลมช่วงนี้" value={formatCurrency(repairCost)} sub={`${repairCount.toLocaleString("th-TH")} ใบงาน`} />
-            <Tile label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value.toLocaleString("th-TH")} ครั้ง` : ""} />
-            <Tile label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value.toLocaleString("th-TH")} หน่วย` : ""} />
+            <Tile text label="หมวดที่เบิกมากสุด" value={topIssuedCategory[0]?.name ?? "-"} sub={topIssuedCategory[0] ? `${topIssuedCategory[0].value.toLocaleString("th-TH")} ครั้ง` : ""} />
+            <Tile text label="ของสิ้นเปลืองเบิกมากสุด" value={topIssuedStock[0]?.name ?? "-"} sub={topIssuedStock[0] ? `${topIssuedStock[0].value.toLocaleString("th-TH")} หน่วย` : ""} />
           </div>
         </div>
 
@@ -334,6 +339,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
                 warnCount={warnCount}
                 totalAssets={depAssets.length}
                 byCategory={byCategory}
+                slots={catSlots}
               />
             </div>
 
@@ -346,7 +352,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
                   <small>คำนวณจากอุปกรณ์ที่จะครบอายุการใช้งานในแต่ละปี</small>
                 </h3>
                 {forecastChartData.length
-                  ? <NxCols data={forecastChartData.map((f) => ({ name: `พ.ศ. ${f.year + 543}`, value: f.cost }))} />
+                  ? <NxCols tone={CHART_TONE.forecast} data={forecastChartData.map((f) => ({ name: `พ.ศ. ${f.year + 543}`, value: f.cost }))} />
                   : <div className="nxdm-empty">ไม่มีข้อมูลพยากรณ์งบประมาณ</div>}
               </section>
             </div>
@@ -365,19 +371,19 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
           <div className="nxdm-two">
             <section className="nx-card nx-still nxex-c">
               <h3>ค่าใช้จ่ายแยกตามหมวด</h3>
-              {spendByCategory.length ? <NxBars data={spendByCategory} money /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
+              {spendByCategory.length ? <NxBars data={spendByCategory} money slots={catSlots} /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
             </section>
             <section className="nx-card nx-still nxex-c">
               <h3>ค่าใช้จ่ายแยกตามปีที่ซื้อ</h3>
-              {spendByYear.length ? <NxBars data={spendByYear} money /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
+              {spendByYear.length ? <NxBars data={spendByYear} money tone={CHART_TONE.actual} /> : <div className="nxdm-empty">ยังไม่มีข้อมูลราคาซื้อ</div>}
             </section>
             <section className="nx-card nx-still nxex-c">
               <h3>หมวดอุปกรณ์ที่เบิกมากที่สุด</h3>
-              {topIssuedCategory.length ? <NxBars data={topIssuedCategory} /> : <div className="nxdm-empty">ยังไม่มีการเบิกอุปกรณ์</div>}
+              {topIssuedCategory.length ? <NxBars data={topIssuedCategory} slots={catSlots} /> : <div className="nxdm-empty">ยังไม่มีการเบิกอุปกรณ์</div>}
             </section>
             <section className="nx-card nx-still nxex-c">
               <h3>ของสิ้นเปลืองที่เบิกมากที่สุด</h3>
-              {topIssuedStock.length ? <NxBars data={topIssuedStock} /> : <div className="nxdm-empty">ยังไม่มีการเบิกของสิ้นเปลือง</div>}
+              {topIssuedStock.length ? <NxBars data={topIssuedStock} slots={seriesSlots(topIssuedStock.map((s) => s.name))} /> : <div className="nxdm-empty">ยังไม่มีการเบิกของสิ้นเปลือง</div>}
             </section>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { formatCurrency } from "@/lib/utils";
 import type { DepreciationStatus } from "@/lib/utils/depreciation";
+import { slotOf, type ChartSlots } from "@/lib/chart-colors";
 import { DEPRECIATION_LIST_ID, useDepreciationFilter } from "./asset-depreciation-table";
 import "./nx-report-executive.css";
 
@@ -18,6 +19,8 @@ interface DepreciationSummaryProps {
   warnCount: number;
   totalAssets: number;
   byCategory: CategoryStat[];
+  /** สีตามหมวด — ชุดเดียวกับกราฟหมวดอื่นในหน้า */
+  slots?: ChartSlots;
 }
 
 /**
@@ -60,6 +63,7 @@ export function DepreciationSummary({
   warnCount,
   totalAssets,
   byCategory,
+  slots,
 }: DepreciationSummaryProps) {
   const maxNbv = byCategory.reduce((m, c) => Math.max(m, c.nbv), 0);
   return (
@@ -79,7 +83,7 @@ export function DepreciationSummary({
           <h3>NBV แยกตามประเภทอุปกรณ์</h3>
           <div className="nxex-rows">
             {byCategory.map((cat) => (
-              <div key={cat.name} className="nxdm-row">
+              <div key={cat.name} className="nxdm-row" data-c={slots ? slotOf(slots, cat.name) : undefined}>
                 <div className="nxdm-main">
                   <b>{cat.name}</b>
                   <div className="nxdm-bar" aria-hidden="true"><i style={{ "--p": `${maxNbv > 0 ? Math.max(0, (cat.nbv / maxNbv) * 100) : 0}%` } as CSSProperties} /></div>

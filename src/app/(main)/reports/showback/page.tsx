@@ -6,6 +6,7 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
 import { NxShareRing, NxRankBars } from "@/components/reports/nx-finance-charts";
+import { seriesSlots, slotOf } from "@/lib/chart-colors";
 import "@/components/reports/nx-report-finance.css";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
@@ -117,6 +118,8 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
   const totalPeriodCost = totalRepairCost + totalConsumableCost;
 
   const pieData = rows.filter((r) => r.totalCost > 0).map((r) => ({ name: r.departmentName, value: Math.round(r.totalCost) }));
+  // แผนกเดียวกันได้สีเดียวกันทั้งวงแหวน แถบจัดอันดับ และตาราง
+  const deptSlots = seriesSlots(pieData.map((d) => d.name));
   const barData = rows.filter((r) => r.totalCost > 0).slice(0, 15).map((r) => ({ name: r.departmentName, value: Math.round(r.totalCost) }));
 
   const excelRows = rows.map((r) => ({
@@ -200,11 +203,11 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
             <div className="nxdm-two">
               <section className="nx-card nx-still nxfn-chartc">
                 <h2>สัดส่วนต้นทุนรวมต่อแผนก</h2>
-                <NxShareRing data={pieData} totalLabel="ต้นทุนรวม" />
+                <NxShareRing data={pieData} totalLabel="ต้นทุนรวม" slots={deptSlots} restUnit="แผนก" />
               </section>
               <section className="nx-card nx-still nxfn-chartc">
                 <h2>ต้นทุนรวมต่อแผนก (สูงสุด 15 แผนก)</h2>
-                <NxRankBars data={barData} />
+                <NxRankBars data={barData} slots={deptSlots} />
               </section>
             </div>
 
@@ -230,7 +233,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
                     {rows.map((r) => {
                       const pct = share(r.totalCost);
                       return (
-                        <tr key={r.departmentId ?? "none"}>
+                        <tr key={r.departmentId ?? "none"} data-c={slotOf(deptSlots, r.departmentName)}>
                           <td>{r.departmentName}</td>
                           <td className="r nxrt-muted" data-l="มูลค่าเครื่อง">{formatCurrency(r.assetValue)}</td>
                           <td className="r nxrt-muted" data-l="ค่าซ่อม">{formatCurrency(r.repairCost)}</td>

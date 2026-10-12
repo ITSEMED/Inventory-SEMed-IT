@@ -9,6 +9,9 @@
 .nxex-c > h3 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--nx-muted); }
 .nxex-c .nxdm-empty { padding: 22px 0; }
 .nxex-rows .nxdm-row { padding: 11px 0; }
+.nxex-screen .nxdm-tile strong.txt { font-size: 18px; font-weight: 400; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nxex-rows .nxdm-bar { height: 10px; margin-top: 7px; }
+.nxex-rows .nxdm-bar i { background: var(--c, var(--nx-c1)); }
 
 /* การ์ดตัวเลขที่กดได้ (เปิดรายการเบื้องหลัง / กรองตารางรายชิ้น) — เนื้อในเป็น span เพราะอยู่ใน <button> */
 .nxex-k { font-size: 14px; font-weight: 500; color: var(--nx-muted); }
@@ -24,7 +27,7 @@
 .nxex-bar { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: 4px; align-items: center; min-width: 0; }
 .nxex-bar > span:first-child { color: var(--nx-soft); line-height: 1.35; overflow-wrap: anywhere; }
 .nxex-bar .t { height: 12px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
-.nxex-bar .t i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxex-bar .t i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: var(--c, var(--nx-c1)); }
 .nxex-bar b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nxex-bar.zero b { font-weight: 400; color: var(--nx-muted); }
 
@@ -32,7 +35,7 @@
 .nxex-cols { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; align-items: end; }
 .nxex-col { display: grid; grid-template-rows: auto 160px auto; gap: 8px; justify-items: center; min-width: 0; text-align: center; }
 .nxex-col b { font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.nxex-col .bar { align-self: end; width: 100%; max-width: 120px; height: var(--h); min-height: 3px; border-radius: 10px 10px 4px 4px; background: linear-gradient(0deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxex-col .bar { align-self: end; width: 100%; max-width: 120px; height: var(--h); min-height: 3px; border-radius: 10px 10px 4px 4px; background: var(--c, var(--nx-c1)); }
 .nxex-col > span:last-child { font-size: 13px; color: var(--nx-muted); }
 
 /* ตารางค่าเสื่อมรายชิ้น */

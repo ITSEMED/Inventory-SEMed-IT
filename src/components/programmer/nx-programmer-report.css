@@ -7,6 +7,8 @@
 /* แผนกที่แจ้งมากที่สุด */
 .nxpr-depts { display: grid; gap: 12px; min-width: 0; }
 .nxpr-depts > div { min-width: 0; }
+.nxpr-depts .nxdm-bar { height: 10px; }
+.nxpr-depts .nxdm-bar i { background: var(--c, var(--nx-c1)); }
 .nxpr-depts p { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; }
 .nxpr-depts p span { min-width: 0; color: var(--nx-soft); overflow-wrap: anywhere; }
 .nxpr-depts p b { flex: none; font-weight: 500; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -15,7 +17,7 @@
 .nxpr-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; height: 190px; }
 .nxpr-months > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; height: 100%; }
 .nxpr-months b { font-weight: 400; font-size: 13px; line-height: 18px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.nxpr-months i { display: block; width: 100%; max-width: 56px; flex: 0 0 calc((100% - 60px) * var(--v, 0)); min-height: 2px; border-radius: 8px 8px 3px 3px; background: linear-gradient(0deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxpr-months i { display: block; width: 100%; max-width: 56px; flex: 0 0 calc((100% - 60px) * var(--v, 0)); min-height: 2px; border-radius: 8px 8px 3px 3px; background: var(--c, var(--nx-c1)); }
 .nxpr-months i.nil { background: rgb(var(--nx-w) / 0.14); }
 .nxpr-months span { max-width: 100%; font-size: 12.5px; line-height: 18px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

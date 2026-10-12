@@ -53,7 +53,7 @@
 .nxbd-bars li { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr) max-content; gap: 14px; align-items: center; font-size: 14px; }
 .nxbd-bars li > span:first-child { color: var(--nx-soft); overflow-wrap: anywhere; }
 .nxbd-bars li > i { display: block; height: 10px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
-.nxbd-bars li > i > i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxbd-bars li > i > i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: var(--c, var(--nx-c1)); }
 .nxbd-bars li > b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* ตารางสรุป — 3 คอลัมน์ คงเป็นตารางทุกความกว้าง (รวมตอนพิมพ์) */
 .nxbd-gwrap { overflow-x: auto; min-width: 0; }

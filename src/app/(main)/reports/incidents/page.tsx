@@ -8,6 +8,7 @@ import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { buildIncidentSpec } from "@/lib/export/report-specs";
 import { getOperator, requireAuth } from "@/lib/actions/_session";
 import { formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
+import { CHART_TONE } from "@/lib/chart-colors";
 import {
   CATEGORY_TH, RESPONSIBILITY_TH, byVendor, fmtMinutes, minutesBetween, monthlyCounts,
   summarizeIncidents, userImpactMinutes, vendorWaitMinutes,
@@ -211,7 +212,7 @@ export default async function IncidentReportPage({
           {monthly.length === 0 ? (
             <div className="nxdm-empty nxic-empty">ยังไม่มีเหตุขัดข้องในช่วงที่เลือก</div>
           ) : (
-            <ul className="nxic-months">
+            <ul className="nxic-months" data-c={CHART_TONE.incident}>
               {monthly.map((m) => (
                 <li key={m.key}>
                   <span>{m.label}</span>

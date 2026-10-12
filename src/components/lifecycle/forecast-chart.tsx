@@ -24,7 +24,7 @@ export function ForecastChart({ data }: { data: { fiscalYearBE: number; count: n
             }
             cursor={CHART_CURSOR}
           />
-          <Bar dataKey="count" fill="var(--nx-fill-b)" radius={[6, 6, 0, 0]} maxBarSize={64} />
+          <Bar dataKey="count" fill="var(--nx-c7)" radius={[6, 6, 0, 0]} maxBarSize={64} />
         </BarChart>
       </ResponsiveContainer>
     </div>

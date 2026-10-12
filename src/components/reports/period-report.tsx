@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import { NxBars } from "./nx-executive-charts";
+import { CHART_TONE } from "@/lib/chart-colors";
 import { formatCurrency } from "@/lib/utils";
 import "./nx-report-executive.css";
 
@@ -86,7 +87,7 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
 
       <section className="nx-card nx-still nxex-c">
         <h3>มูลค่าซื้อเข้ารายเดือน · ปี {year}</h3>
-        <NxBars data={monthly} money months />
+        <NxBars data={monthly} money months tone={CHART_TONE.actual} />
       </section>
 
       <div className="nxex-lists">

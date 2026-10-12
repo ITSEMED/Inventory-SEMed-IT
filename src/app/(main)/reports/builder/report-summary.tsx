@@ -3,6 +3,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { BarChart3, Table2 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { seriesSlots, slotOf } from "@/lib/chart-colors";
 import { COLUMN_DEFS, GROUP_FIELDS, computeSummary, type Agg, type ColumnKey, type ReportRow } from "./report-columns";
 
 interface Props {
@@ -26,6 +27,7 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
   const [asTable, setAsTable] = useState(false);
 
   const chartRows = summary.map((g) => ({ key: g.label, value: agg === "sumPrice" ? g.sum : g.count }));
+  const chartSlots = seriesSlots(chartRows.map((r) => r.key));
   const chartMax = Math.max(1, ...chartRows.map((r) => r.value));
   const chartTotal = chartRows.reduce((s, r) => s + r.value, 0);
   const valueLabel = agg === "sumPrice" ? "มูลค่ารวม" : "จำนวน";
@@ -102,7 +104,7 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
             ) : (
               <ul className="nxbd-bars" aria-label={`กราฟ${valueLabel}ตาม${COLUMN_DEFS[groupBy]}`}>
                 {chartRows.map((r) => (
-                  <li key={r.key}>
+                  <li key={r.key} data-c={slotOf(chartSlots, r.key)}>
                     <span>{r.key}</span>
                     <i aria-hidden="true"><i style={{ "--p": `${(r.value / chartMax) * 100}%` } as CSSProperties} /></i>
                     <b>{fmt0(r.value)}</b>

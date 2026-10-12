@@ -2,6 +2,7 @@ import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
 import type { CSSProperties } from "react";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { seriesSlots, slotOf } from "@/lib/chart-colors";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
@@ -137,6 +138,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
   const passShare = resultTotal > 0 ? (passCount / resultTotal) * 100 : 0;
   const failShare = resultTotal > 0 ? 100 - passShare : 0;
   const deptMax = deptBarData[0]?.value ?? 0;
+  const deptSlots = seriesSlots(deptBarData.map((d) => d.name));
 
   return (
     <ReportPage
@@ -199,7 +201,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
               {deptBarData.length > 0 ? (
                 <div className="nxop-bars">
                   {deptBarData.map((d) => (
-                    <div key={d.name} className="nxop-bar">
+                    <div key={d.name} className="nxop-bar" data-c={slotOf(deptSlots, d.name)}>
                       <span>{d.name}</span>
                       <div className="t"><i style={{ "--p": `${deptMax > 0 ? (d.value / deptMax) * 100 : 0}%` } as CSSProperties} /></div>
                       <b>{d.value.toLocaleString("th-TH")}</b>

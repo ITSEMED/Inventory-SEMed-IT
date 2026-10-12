@@ -29,6 +29,9 @@
   --nx-num-low-a: #7f1d1d;
   --nx-fill-a: #9aa5b5;
   --nx-fill-b: #1b2330;
+  /* chart series colors: 8 fixed slots, order must not change (validated for color-blind separation in both modes) - use via data-c / --c */
+  --nx-c1: #2a78d6; --nx-c2: #eb6834; --nx-c3: #1baf7a; --nx-c4: #eda100; --nx-c5: #e87ba4; --nx-c6: #008300; --nx-c7: #6250d6; --nx-c8: #e34948;
+  --nx-c0: #a3acb9;
   --nx-card-a: #ffffff;
   --nx-card-b: #f7f9fc;
   --nx-card-edge: rgb(var(--nx-w) / 0.9);
@@ -61,6 +64,10 @@
   font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
   font-size: 15px;
 }
+/* chart series slot -> --c (set on a mark or on a chart container; marks read var(--c, var(--nx-c1))) */
+.nasx [data-c="0"] { --c: var(--nx-c0); } .nasx [data-c="1"] { --c: var(--nx-c1); } .nasx [data-c="2"] { --c: var(--nx-c2); }
+.nasx [data-c="3"] { --c: var(--nx-c3); } .nasx [data-c="4"] { --c: var(--nx-c4); } .nasx [data-c="5"] { --c: var(--nx-c5); }
+.nasx [data-c="6"] { --c: var(--nx-c6); } .nasx [data-c="7"] { --c: var(--nx-c7); } .nasx [data-c="8"] { --c: var(--nx-c8); }
 .dark .nasx, .dark .nxs {
   color-scheme: dark;
   --nx-w: 255 255 255;
@@ -81,6 +88,8 @@
   --nx-num-low-a: #ffe1de;
   --nx-fill-a: #5d6370;
   --nx-fill-b: #e9ecf2;
+  --nx-c1: #3987e5; --nx-c2: #d95926; --nx-c3: #199e70; --nx-c4: #c98500; --nx-c5: #d55181; --nx-c6: #008300; --nx-c7: #9085e9; --nx-c8: #e66767;
+  --nx-c0: #5d6370;
   --nx-card-a: rgb(var(--nx-w) / 0.045);
   --nx-card-b: rgb(var(--nx-w) / 0.012);
   --nx-card-edge: rgb(var(--nx-w) / 0.06);

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
+import { CHART_TONE, seriesSlots, slotOf } from "@/lib/chart-colors";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
@@ -278,6 +279,8 @@ export function RepairRequestsReport({
     return Array.from(map.entries()).map(([name, v]) => ({ name, value: v.value, key: v.key }));
   }, [filtered]);
   const typeMax = Math.max(1, ...byProblemType.map((p) => p.value));
+  const deptSlots = seriesSlots(byDepartment.map((d) => d.name));
+  const typeSlots = seriesSlots(byProblemType.map((p) => p.name));
 
   const fileStamp = () => todayISOInThailand();
 
@@ -530,8 +533,8 @@ export function RepairRequestsReport({
               ))}
             </div>
             <div className="nxrt-legend">
-              <span><i style={{ ["--c" as string]: "var(--nx-fill-b)" }} />เปิด</span>
-              <span><i style={{ ["--c" as string]: "var(--nx-info)" }} />ปิด</span>
+              <span><i data-c={1} />เปิด</span>
+              <span><i data-c={3} />ปิด</span>
             </div>
           </>
         )}
@@ -546,7 +549,7 @@ export function RepairRequestsReport({
           ) : (
             <div className="nxrq-bars">
               {byDepartment.map((d) => (
-                <BarRow key={d.name} label={d.name} count={d.count} max={byDepartment[0].count} unit="คำร้อง"
+                <BarRow key={d.name} label={d.name} count={d.count} max={byDepartment[0].count} unit="คำร้อง" slot={slotOf(deptSlots, d.name)}
                   pressed={deptFilter === d.key} onPick={() => toggle(deptFilter, d.key, pickDept)} />
               ))}
             </div>
@@ -561,7 +564,7 @@ export function RepairRequestsReport({
           ) : (
             <div className="nxrq-bars">
               {byProblemType.map((p) => (
-                <BarRow key={p.name} label={p.name} count={p.value} max={typeMax} unit="คำร้อง"
+                <BarRow key={p.name} label={p.name} count={p.value} max={typeMax} unit="คำร้อง" slot={slotOf(typeSlots, p.name)}
                   pressed={typeFilter === p.key}
                   onPick={p.key in PROBLEM_TYPE_LABELS ? () => toggle(typeFilter, p.key, pickType) : undefined} />
               ))}
@@ -585,7 +588,7 @@ export function RepairRequestsReport({
         ) : (
           <div className="nxrq-bars">
             {byReporter.map((r) => (
-              <BarRow key={r.name} label={r.name} count={r.count} max={byReporter[0].count} unit="ครั้ง"
+              <BarRow key={r.name} label={r.name} count={r.count} max={byReporter[0].count} unit="ครั้ง" slot={CHART_TONE.forecast}
                 pressed={reporterFilter === r.name}
                 onPick={r.name === "ไม่ระบุ" ? undefined : () => toggle(reporterFilter, r.name, pickReporter)} />
             ))}
@@ -640,8 +643,8 @@ export function RepairRequestsReport({
 }
 
 /** แถวแท่งแนวนอนของกราฟจัดอันดับ — มี onPick = กดเพื่อกรองรายงานทั้งหน้า (กดซ้ำ = ล้าง) */
-function BarRow({ label, count, max, unit, pressed, onPick }: {
-  label: string; count: number; max: number; unit: string; pressed: boolean; onPick?: () => void;
+function BarRow({ label, count, max, unit, slot, pressed, onPick }: {
+  label: string; count: number; max: number; unit: string; slot: number; pressed: boolean; onPick?: () => void;
 }) {
   const body = (
     <>
@@ -651,6 +654,6 @@ function BarRow({ label, count, max, unit, pressed, onPick }: {
     </>
   );
   return onPick
-    ? <button type="button" className="nxrq-bar" aria-pressed={pressed} onClick={onPick}>{body}</button>
-    : <div className="nxrq-bar">{body}</div>;
+    ? <button type="button" className="nxrq-bar" data-c={slot} aria-pressed={pressed} onClick={onPick}>{body}</button>
+    : <div className="nxrq-bar" data-c={slot}>{body}</div>;
 }

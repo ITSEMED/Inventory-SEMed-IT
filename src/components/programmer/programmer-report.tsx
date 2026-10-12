@@ -8,6 +8,7 @@ import { loadBusinessHours } from "@/lib/business-hours-server";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { businessMinutesBetween } from "@/lib/business-hours";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { CHART_TONE, seriesSlots, slotOf } from "@/lib/chart-colors";
 import { resolveRange, trailingMonthKeysTh } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
 import { PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
@@ -100,6 +101,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
   const perDept = new Map<string, number>();
   for (const t of tickets) perDept.set(t.departmentName ?? "ไม่ระบุแผนก", (perDept.get(t.departmentName ?? "ไม่ระบุแผนก") ?? 0) + 1);
   const byDepartment = [...perDept.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 10);
+  const deptSlots = seriesSlots(byDepartment.map((d) => d.name));
 
   const statusLabels = cfg.statusLabels as Record<string, string | undefined>;
   const rows = buildAllRequestsRows(tickets, [], slaCtx, statusLabels);
@@ -239,7 +241,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
           ) : (
             <div className="nxpr-depts">
               {byDepartment.map((d) => (
-                <div key={d.name}>
+                <div key={d.name} data-c={slotOf(deptSlots, d.name)}>
                   <p><span>{d.name}</span><b>{d.count} ใบ</b></p>
                   <div className="nxdm-bar"><i style={{ ["--p" as string]: `${(d.count / byDepartment[0].count) * 100}%` }} /></div>
                 </div>
@@ -249,7 +251,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
         </section>
         <section className="nx-card nx-still nxrt-pad">
           <div className="nxdm-sec"><h2>%ตอบรับทัน SLA รายเดือน (6 เดือนล่าสุด)</h2></div>
-          <div className="nxpr-months" role="img" aria-label="แนวโน้ม %ตอบรับทัน SLA รายเดือน">
+          <div className="nxpr-months" data-c={CHART_TONE.rate} role="img" aria-label="แนวโน้ม %ตอบรับทัน SLA รายเดือน">
             {monthlyTrend.map((p) => (
               <div key={p.label} title={p.pct == null ? `${p.label}: ไม่มีข้อมูล` : `${p.label}: ${Math.round(p.pct)}%`}>
                 <b>{p.pct == null ? "—" : `${Math.round(p.pct)}%`}</b>

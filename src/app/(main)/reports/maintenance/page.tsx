@@ -5,6 +5,7 @@ import {
   type RiskRow,
 } from "@/components/reports/maintenance-risk-table";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { CHART_TONE } from "@/lib/chart-colors";
 import { getUsefulLife } from "@/lib/utils/depreciation";
 import {
   calcRiskScore,
@@ -276,7 +277,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
                   <div className="nxdm-empty">ไม่มีข้อมูลพยากรณ์ค่าซ่อมบำรุง</div>
                 ) : (
                   <>
-                    <ul className="nxmn-bars">
+                    <ul className="nxmn-bars" data-c={CHART_TONE.forecast}>
                       {forecastChartData.map((f) => (
                         <li key={f.year}>
                           <span>พ.ศ. {f.year + 543}</span>
