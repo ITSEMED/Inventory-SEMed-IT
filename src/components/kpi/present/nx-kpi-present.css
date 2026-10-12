@@ -2,7 +2,7 @@
    ทั้งหน้าเป็นชั้นเต็มจอที่ portal ไป document.body (ห่อ .nasx ของตัวเอง) · ต้อง import nx-theme.css, nx-requests.css, nx-repair-report.css, nx-kpi.css ก่อนไฟล์นี้
    แบบที่ผู้ใช้เลือก: docs/mockups/kpi-present.html (แบบ A) · สีกราฟมาจาก --nx-c1…c8 เท่านั้น สีเขียว/แดง/เหลืองสงวนไว้บอกผล */
 .nasx.nxpz-root { position: fixed; inset: 0; z-index: 60; padding: 0; background: var(--nx-bg); }
-.nxpz { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: radial-gradient(80% 420px at 50% 0, var(--nx-halo), transparent 72%); }
+.nxpz { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: radial-gradient(80% 420px at 50% 0, var(--nx-halo), transparent 72%); }
 .nasx .nxpz h1, .nasx .nxpz h2, .nasx .nxpz h3, .nasx .nxpz p, .nasx .nxpz ul, .nasx .nxpz dl, .nasx .nxpz dd { margin: 0; padding: 0; list-style: none; }
 .nasx .nxpz .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 14px; text-decoration: none; white-space: nowrap; color: var(--nx-text); }
 .nasx .nxpz .nxr-btn.pri { color: var(--nx-inv-text); }
