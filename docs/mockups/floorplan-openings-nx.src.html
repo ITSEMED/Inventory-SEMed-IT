@@ -51,8 +51,19 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
 .mko-grid small { display: block; color: var(--page-muted); font-size: 13px; }
 .mko-grid button[aria-pressed="true"] small { color: inherit; }
 .mko-grid button[aria-pressed="true"] .mko-ic { background: color-mix(in srgb, var(--page-on-fg) 88%, transparent); }
+/* เต็มจอ: ฉากเต็มหน้าต่าง · แถบปุ่มลอยด้านบน · แผงเครื่องมือเป็นลิ้นชักด้านขวา เปิดปิดได้ */
+.mko .only-full { display: none; }
+.mko.full .only-full { display: inline-flex; align-items: center; }
+.mko.full h1 { display: none; }
+.mko.full .mko-view { position: fixed; inset: 0; height: auto; z-index: 50; border: 0; border-radius: 0; }
+.mko.full .mko-bar { position: fixed; z-index: 52; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; justify-content: flex-end; pointer-events: none; }
+.mko.full .mko-bar .mko-row { pointer-events: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--page-line); background: color-mix(in srgb, var(--page-card) 88%, transparent); backdrop-filter: blur(8px); }
+.mko.full .mko-place { top: calc(76px + env(safe-area-inset-top, 0px)); right: auto; max-width: min(560px, calc(100% - 24px)); }
+.mko.full .mko-side { position: fixed; z-index: 51; top: calc(76px + env(safe-area-inset-top, 0px)); right: 12px; bottom: 12px; width: min(372px, calc(100vw - 24px)); overflow-y: auto; align-content: start; border-radius: 14px; }
+.mko.full:not(.panel) .mko-side { display: none; }
+.mko.full .mko-card { background: color-mix(in srgb, var(--page-card) 94%, transparent); backdrop-filter: blur(8px); }
 @media (max-width: 980px) { .mko-lay { grid-template-columns: minmax(0, 1fr); } .mko-view { height: 460px; } }
-@media (max-width: 620px) { .mko-hint { display: none; } }
+@media (max-width: 620px) { .mko-hint { display: none; } .mko.full .mko-side, .mko.full .mko-place { top: calc(132px + env(safe-area-inset-top, 0px)); } }
 </style>
 
 <div class="mko">
@@ -61,6 +72,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
     <div class="mko-row">
       <button id="v-tilt" aria-pressed="true">มุมเอียง</button><button id="v-top" aria-pressed="false">มองจากบน</button>
       <button class="sq" id="z-out" aria-label="ซูมออก">−</button><button class="sq" id="z-in" aria-label="ซูมเข้า">+</button>
+      <button class="only-full" id="fs-panel" aria-pressed="false">ประตูและหน้าต่าง</button>
+      <button id="fs" aria-pressed="false">เต็มจอ</button>
     </div>
   </div>
   <div class="mko-lay">
@@ -68,7 +81,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
       <canvas id="gl" role="img" aria-label="ชั้นตัวอย่าง มีห้องแลป ห้องเย็น ห้อง Server ห้องพักเบรก หอผู้ป่วย และห้องประชุม พร้อมประตูและหน้าต่างที่วางไว้"></canvas>
       <div class="mko-ov" id="ov"></div>
       <div class="mko-place" id="place" hidden><p id="place-t"></p><button id="place-x">เลิกวาง</button></div>
-      <p class="mko-hint">ลากเพื่อหมุนมุมมอง · เลื่อนล้อเพื่อซูม · ชั้นและคนในหน้านี้เป็นตัวอย่าง</p>
+      <p class="mko-hint">ลากเพื่อหมุนมุมมอง · เลื่อนล้อเพื่อซูม · กด F เพื่อเต็มจอ · ชั้นและคนในหน้านี้เป็นตัวอย่าง</p>
     </div>
     <div class="mko-side">
       <section class="mko-card" id="sel" aria-live="polite"></section>
@@ -148,8 +161,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
     h.setContent([], rawDesks.map(function (d) { return { id: d.id, b: 0, f: 0, x: d.x, y: d.y, rotation: d.rotation, occupied: true, walk: F.deskWalk(rooms, grid, F.deskSeat(d.x, d.y, d.rotation), d.id) }; }), []);
     setView();
   }
-  function select(s) { sel = s; setView(); render(); }
-  function startPlace(type) { moving = null; sel = null; placing = { type: type, width: F.OPENING_BY_TYPE[type].w }; setView(); render(); }
+  function select(s) { sel = s; if (s && root.classList.contains("full")) setPanel(true); setView(); render(); }
+  function startPlace(type) { if (window.innerWidth < 760) setPanel(false); moving = null; sel = null; placing = { type: type, width: F.OPENING_BY_TYPE[type].w }; setView(); render(); }
   function cancel() { placing = null; moving = null; setView(); render(); }
   /** แก้ช่องที่เลือก — ช่องที่ระบบวางให้ถูกเปลี่ยนเป็นของห้องก่อน (ลำดับเดิม) */
   function change(fn) {
@@ -194,11 +207,22 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inl
   $("z-in").onclick = function () { h.zoomBy(1.3); }; $("z-out").onclick = function () { h.zoomBy(1 / 1.3); };
   document.addEventListener("keydown", function (e) {
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== "Escape") return;
-    if (e.key === "Escape") { if (placing) cancel(); else select(null); }
+    if (e.key === "Escape") { if (placing) cancel(); else if (sel) select(null); else if (full) setFull(false); }
+    else if (e.key === "f" || e.key === "F") setFull(!full);
     else if ((e.key === "Delete" || e.key === "Backspace") && sel && !placing) $("a-del").click();
     else if (e.key === "ArrowLeft" && sel && !placing) { e.preventDefault(); $("p-d").click(); }
     else if (e.key === "ArrowRight" && sel && !placing) { e.preventDefault(); $("p-u").click(); }
   });
+  // เต็มจอ: ฉากเต็มหน้าต่าง แผงเครื่องมือซ่อนไว้จนกดเปิด หรือจนเลือกบานในฉาก · ขอเต็มจอจากเบราว์เซอร์ด้วยถ้าทำได้ (ทำไม่ได้ก็ยังเต็มหน้าต่าง)
+  var root = document.querySelector(".mko"), full = false;
+  function setPanel(on) { root.classList.toggle("panel", on); $("fs-panel").setAttribute("aria-pressed", String(on)); }
+  function setFull(on) {
+    full = on; root.classList.toggle("full", on); $("fs").setAttribute("aria-pressed", String(on)); $("fs").textContent = on ? "ออกจากเต็มจอ" : "เต็มจอ"; setPanel(false);
+    try { if (on && R.requestFullscreen) R.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (e) { /* เต็มหน้าต่างอย่างเดียว */ }
+  }
+  $("fs").onclick = function () { setFull(!full); };
+  $("fs-panel").onclick = function () { setPanel(!root.classList.contains("panel")); };
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && full) setFull(false); });
   var dark = function () { h.setDark(isDark()); };
   new MutationObserver(dark).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dark);
