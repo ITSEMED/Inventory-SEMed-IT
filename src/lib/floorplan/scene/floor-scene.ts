@@ -50,7 +50,10 @@ export interface ScenePin { pid: number; b: number; f: number; x: number; y: num
  * trip = คนของโต๊ะนี้ขึ้นลิฟต์/บันไดไปชั้น tripF: walk พาไปหน้าลิฟต์ของชั้นตัวเอง แล้วโผล่ที่ชั้น tripF เดินตาม trip (เริ่มหน้าลิฟต์) ก่อนกลับ
  */
 export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null; screen?: "on" | "off" | null; trip?: Pt[] | null; tripF?: number;
-  /** เลขโต๊ะของคู่สนทนา: สองคนนี้เดินไปเจอกันที่ปลายทาง (walk ของทั้งคู่จบใกล้กัน) ยืนหันหน้าคุยกัน แล้วแยกย้ายพร้อมกัน — ฉากปรับเวลาให้ตรงกัน */ chatWith?: number }
+  /** เลขโต๊ะของคู่สนทนา: สองคนนี้เดินไปเจอกันที่ปลายทาง (walk ของทั้งคู่จบใกล้กัน) ยืนหันหน้าคุยกัน แล้วแยกย้ายพร้อมกัน — ฉากปรับเวลาให้ตรงกัน */ chatWith?: number;
+  /** เส้นทางอื่นของคนนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) — ฉากสลับเส้นทางทีละรอบ (ไม่ใช้กับคนที่ข้ามชั้นหรือมีคู่สนทนา) */ walks?: Pt[][] }
+/** ลูกค้าเดินไล่จุดตรวจในชั้น: legs = ช่วงเดินต่อกัน (สัดส่วน 0..1) หยุดที่ปลายแต่ละช่วง · wait = เวลาที่ไม่อยู่ในฉากก่อนรอบใหม่ */
+export interface SceneTour { b: number; f: number; legs: Pt[][]; wait: number; ph: number; look: number }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
 export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
@@ -69,7 +72,7 @@ export interface FloorSceneEvents {
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
-  setContent(pins: ScenePin[], desks: SceneDesk[], props?: SceneProp[]): void;
+  setContent(pins: ScenePin[], desks: SceneDesk[], props?: SceneProp[], tours?: SceneTour[]): void;
   setSelected(propId: number | null): void;
   setDark(dark: boolean): void;
   zoomBy(factor: number): void;
@@ -120,7 +123,7 @@ function setAlpha(m: Mat, o: number) {
 }
 const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 
-export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[] }): FloorSceneHandle | null {
+export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[]; tours?: SceneTour[] }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -141,6 +144,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     d.doors.forEach((door, i) => d.im.setMatrixAt(i, dm4.makeRotationY(door.sign * 1.45 * door.a).setPosition(door.hx, 0, door.z)));
     d.im.instanceMatrix.needsUpdate = true;
   }
+  let tours = opts.tours ?? [];
   let props = opts.props ?? [], selId: number | null = null, selMesh: THREE.Mesh | null = null, ghost: THREE.Group | null = null, ghostKey = "";
   let envParts: (EnvPart & { skin: boolean })[] = [], envOrigin = new THREE.Vector3();
   const envA = { env: 1, skin: 1 };
@@ -333,7 +337,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const path: Pt[] = d.walk && d.walk.length > 1 ? [stand, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [stand], len = [0];
         for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
         const talk = chat.get(d.id);
-        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: talk?.sit ?? 9 + ((d.id * 13) % 16), stay: talk?.stay ?? tripStay.get(d.id) ?? 5 + (d.id % 6), ph: talk?.ph ?? (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id), faceAt: talk?.face });
+        const alts = !talk && !tripStay.has(d.id) ? (d.walks ?? []).filter((w) => w.length > 1).map((w) => { const ap: Pt[] = [stand, ...w.map(([x, y]) => toLocal(x, y) as Pt)], al = [0]; for (let i = 1; i < ap.length; i++) al.push(al[i - 1] + Math.hypot(ap[i][0] - ap[i - 1][0], ap[i][1] - ap[i - 1][1])); return { path: ap, len: al }; }) : [];
+        seated.push({ alts, path, len, seat, seatYaw: Math.PI - a, sit: talk?.sit ?? 9 + ((d.id * 13) % 16), stay: talk?.stay ?? tripStay.get(d.id) ?? 5 + (d.id % 6), ph: talk?.ph ?? (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id), faceAt: talk?.face });
       }
       const mProp: Partial<Record<PropMat, THREE.Material>> = {};
       for (const p of props) {
@@ -355,6 +360,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         selInfo.set(p.id, { fl, x: px, z: pz, w: (turned ? def.d : def.w) * p.scale + 0.5, d: (turned ? def.w : def.d) * p.scale + 0.5 });
       }
       seated.push(...(visitors.get(`${bi}-${fi}`) ?? []));
+      // ลูกค้าเดินไล่จุดตรวจตามลำดับที่ผู้ใช้ตั้ง
+      for (const t of tours) {
+        if (t.b !== bi || t.f !== fi) continue;
+        const legs = t.legs.filter((l) => l.length > 1).map((l) => { const lp = l.map(([x, y]) => toLocal(x, y) as Pt), ll = [0]; for (let i = 1; i < lp.length; i++) ll.push(ll[i - 1] + Math.hypot(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1])); return { path: lp, len: ll, stay: 7 }; });
+        if (legs.length) { legs[legs.length - 1].stay = 0.5; seated.push({ path: legs[0].path, len: legs[0].len, seat: legs[0].path[0], seatYaw: 0, sit: t.wait, stay: 0, ph: t.ph, look: t.look, tour: legs }); }
+      }
       let floorCrowd: Crowd | null = null;
       if (seated.length) {
         // คนทั้งชั้น = InstancedMesh สองตัว (people.ts) สีต่อชิ้นอยู่ใน instanceColor วัสดุจึงเป็นสีขาว
@@ -610,7 +621,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (key !== aimKey) { aimKey = key; aim(); }
       syncGhost(); flush();
     },
-    setContent(nextPins, nextDesks, nextProps) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; build(); flush(); },
+    setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },

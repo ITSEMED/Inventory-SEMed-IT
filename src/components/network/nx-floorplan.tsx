@@ -7,16 +7,16 @@ import { toast } from "sonner";
 import { Search, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
-import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, removePlacement, renameRoom, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
+import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, removePlacement, renameRoom, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, findPath, roomAt, roomDoors, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
-import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKind, roomNoVisit } from "@/lib/floorplan/floor-view.pure";
-import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
 
@@ -51,8 +51,8 @@ function Glyph({ code }: { code: string }) {
   return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
 }
 
-export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable }: {
-  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[];
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence }: {
+  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[];
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
@@ -83,6 +83,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [linking, setLinking] = useState(false);
   const [linkQ, setLinkQ] = useState("");
   const [pan, setPan] = useState(false);
+  /** ลำดับจุดตรวจสุขภาพที่ลูกค้าในฉากเดินไล่ (ชนิดของวาง) — แก้ที่แท็บของวาง › จุดตรวจสุขภาพ */
+  const [checkSeq, setCheckSeq] = useState(checkSequence);
+  useEffect(() => setCheckSeq(checkSequence), [checkSequence]);
+  function changeSeq(next: string[]) {
+    setCheckSeq(next);
+    startTransition(async () => { const res = await saveCheckSequence(next); if (res.success) toast.success("บันทึกลำดับจุดตรวจแล้ว"); else { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); setCheckSeq(checkSequence); } });
+  }
   const [wifi, setWifi] = useState(false);
   /** จุดที่ให้กล้องบินเข้าไปใกล้ (ตั้งตอนเลือกจากรายการ) */
   const [fly, setFly] = useState<{ x: number; y: number } | null>(null);
@@ -176,7 +183,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i], floor: roomFloorKind(r.label ?? "") })); }),
     }));
   }, [buildings, walkRooms]);
-  const sceneDesks = useMemo<SceneDesk[]>(() => buildings.flatMap((bd, bi) => {
+  const sceneLive = useMemo(() => { const tours: SceneTour[] = []; const desks = buildings.flatMap((bd, bi) => {
     // จุดยืนหน้าลิฟต์ (ไม่มีลิฟต์ใช้บันได) ของแต่ละชั้น — คนบางโต๊ะเดินมาที่นี่แล้วไปโผล่ชั้นติดกัน
     const lift = (rooms: WalkRoom[]): Pt | null => {
       const doors = roomDoors(rooms), li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doors[li] : null;
@@ -198,6 +205,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const rooms = walkRooms[bi][fi];
       return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
     });
+    // ลูกค้ามาตรวจสุขภาพ: ชั้นที่วางจุดตรวจตามลำดับไว้ตั้งแต่ 2 จุด มีลูกค้า 3 คนเดินไล่ตามลำดับ (เข้า-ออกทางลิฟต์/บันได หรือกลางทางเดิน)
+    bd.floors.forEach((fl, fi) => {
+      const me = per[fi], stops = checkSeq.flatMap((type) => { const p = fl.props.find((x) => x.type === type), s = p ? propVisitSpot(p) : null; return s ? [s] : []; });
+      if (stops.length < 2) return;
+      const gate: Pt = me.lift ?? [0.5, corridorY(me.rooms)], pts = [gate, ...stops, gate], legs: Pt[][] = [];
+      for (let i = 1; i < pts.length; i++) { const leg = findPath(me.grid, pts[i - 1], pts[i]); if (leg && leg.length > 1) legs.push(leg); }
+      if (legs.length >= 2) for (let n = 0; n < 3; n++) tours.push({ b: bi, f: fi, legs, wait: 8 + n * 5, ph: n * 31 + fi * 7, look: 101 + n * 7 + fi });
+    });
     return bd.floors.flatMap((fl, fi) => pairUp(per[fi], fl.desks.map((d) => {
       const me = per[fi], seat = deskSeat(d.x, d.y, d.rotation), seed = Math.abs(d.id), base = { id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, screen: d.occupied ? d.pc : null };
       if (!d.occupied) return { ...base, walk: null };
@@ -207,9 +222,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
         const out = findPath(me.grid, seat, me.lift!), there = deskWalk(per[f2].rooms, per[f2].grid, per[f2].lift!, seed, per[f2].spots);
         if (out && out.length > 1 && there) return { ...base, walk: out, trip: there, tripF: f2 };
       }
-      return { ...base, walk: deskWalk(me.rooms, me.grid, seat, seed, me.spots) };
+      // พนักงานมีหลายจุดหมาย: แต่ละรอบสลับไปที่อื่น (ห้องอื่น ตู้น้ำ เครื่องถ่ายเอกสาร ห้องน้ำ ฯลฯ)
+      const extra = [5, 11].map((k) => deskWalk(me.rooms, me.grid, seat, seed + k, me.spots)).filter((w): w is Pt[] => !!w && w.length > 1);
+      return { ...base, walk: deskWalk(me.rooms, me.grid, seat, seed, me.spots), walks: extra };
     })));
-  }), [buildings, walkRooms]);
+  }); return { desks, tours }; }, [buildings, walkRooms, checkSeq]);
+  const sceneDesks = sceneLive.desks;
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;
   /** สถานะของเครื่องที่ผูกกับของวาง (ไฟสถานะในฉากและสีป้าย) — null = ไม่ได้ผูก */
@@ -548,7 +566,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
                 onProp: (id) => { setProp(id); if (id !== null) { setSel(null); setDesk(null); } } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
@@ -755,6 +773,26 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   </button>
                 ))}
               </div>
+              {propGroup === "check" && (
+                <div className="nxfp-own nxfp-seq">
+                  <span className="nxfp-ownh">ลำดับการตรวจของลูกค้า — ชั้นที่วางจุดตรวจตามนี้ไว้ตั้งแต่ 2 จุด จะมีลูกค้าเดินไล่ตามลำดับ</span>
+                  {checkSeq.map((t, i) => (
+                    <div key={`${t}-${i}`} className="nxfp-seqr">
+                      <span>{i + 1}. {PROP_BY_TYPE[t]?.label ?? t}</span>
+                      <button className="nxfp-ic" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => { const n = [...checkSeq]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; changeSeq(n); }}>↑</button>
+                      <button className="nxfp-ic" aria-label="เลื่อนลง" disabled={i === checkSeq.length - 1} onClick={() => { const n = [...checkSeq]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; changeSeq(n); }}>↓</button>
+                      <button className="nxfp-ic" aria-label={`เอา ${PROP_BY_TYPE[t]?.label ?? t} ออกจากลำดับ`} onClick={() => changeSeq(checkSeq.filter((_, k) => k !== i))}><X size={16} /></button>
+                    </div>
+                  ))}
+                  {checkSeq.length === 0 && <span className="nxfp-ownn">ยังไม่มีจุดตรวจในลำดับ</span>}
+                  <div className="nxfp-seqadd">
+                    <select aria-label="เพิ่มจุดตรวจต่อท้ายลำดับ" value="" onChange={(e) => { if (e.target.value) changeSeq([...checkSeq, e.target.value]); }}>
+                      <option value="">+ เพิ่มจุดตรวจต่อท้าย</option>
+                      {CHECK_STATION_TYPES.filter((t) => !checkSeq.includes(t)).map((t) => <option key={t} value={t}>{PROP_BY_TYPE[t]?.label ?? t}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
             </>}
             <div className="nxfp-grp">{tab === "off" ? "ทั้งทะเบียน" : tab === "prop" ? `วางแล้ว · ${scopeLabel}` : scopeLabel}{layer && tab !== "desk" && tab !== "prop" ? ` · เฉพาะ ${styleOf(layer).label}` : ""}</div>
             {total === 0 && (

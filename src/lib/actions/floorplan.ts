@@ -7,7 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
-import { clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -484,6 +484,20 @@ export async function deleteProp(id: number): Promise<ActionResult> {
     const { email } = await requireCap("network:delete");
     const row = await prisma.floorProp.delete({ where: { id } });
     await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "delete", byEmail: email, summary: `เอา${propLabel(row.type)}ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** บันทึกลำดับจุดตรวจสุขภาพที่ลูกค้าในฉากเดินไล่ (ชนิดของวางเรียงตามลำดับ) — เก็บใน AppSetting floorplan_check_sequence */
+export async function saveCheckSequence(types: string[]): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    if (!Array.isArray(types) || types.length > 20 || types.some((t) => !CHECK_STATION_TYPES.includes(t))) return { success: false, error: "ลำดับจุดตรวจไม่ถูกต้อง" };
+    await prisma.appSetting.upsert({ where: { key: "floorplan_check_sequence" }, create: { key: "floorplan_check_sequence", value: JSON.stringify(types) }, update: { value: JSON.stringify(types) } });
+    await logAudit({ entity: "floorplan_setting", entityId: 0, entityRef: "ลำดับจุดตรวจ", action: "update", byEmail: email, summary: `ตั้งลำดับจุดตรวจสุขภาพ: ${types.map((t) => PROP_BY_TYPE[t]?.label ?? t).join(" → ") || "(ว่าง)"}` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

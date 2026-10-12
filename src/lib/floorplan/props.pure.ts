@@ -488,6 +488,11 @@ export function propTone(status: string, warrantyDays: number | null): "ok" | "w
   return "ok";
 }
 
+/** ลำดับจุดตรวจสุขภาพเริ่มต้น (ชนิดของวาง) — ผู้ใช้แก้ได้ที่แท็บ "ของวาง" › หมวดจุดตรวจสุขภาพ เก็บใน AppSetting floorplan_check_sequence */
+export const CHECK_SEQUENCE_DEFAULT = ["reg", "scale", "bp", "eye", "hearing", "lung", "blood", "xray"];
+/** ชนิดของวางที่ใส่ในลำดับการตรวจได้ */
+export const CHECK_STATION_TYPES = ["reg", "scale", "bp", "eye", "hearing", "lung", "blood", "xray", "vitals", "exambed", "ultrasound", "waiting"];
+
 export interface PlacedProp { x: number; y: number; type: string; rotation: number; scale: number }
 export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(PROP_SCALE_MAX, Math.round(s * 20) / 20));
 /** ปัดตำแหน่ง (สัดส่วน 0..1) ให้ลงตารางย่อย PROP_SNAP หน่วย — ของวางเรียงชิดกันได้ */

@@ -228,3 +228,8 @@
 .nxfp-own > .nxfp-ownn { padding: 10px 14px; font-size: 13.5px; color: var(--nx-muted); }
 .nxfp .nxfp-ownr { width: 100%; text-align: left; border-radius: 0; }
 .nxfp-flag { padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); font-size: 13.5px; line-height: 1.55; }
+.nxfp-seq { margin: 0 14px 14px; }
+.nxfp-seqr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px); gap: 6px; align-items: center; padding: 4px 8px 4px 14px; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxfp .nxfp-seqr button:disabled { opacity: .35; }
+.nxfp-seqadd { padding: 10px 14px 12px; border-top: 1px solid var(--nx-line); }
+.nxfp-seqadd select { width: 100%; min-height: 44px; }
