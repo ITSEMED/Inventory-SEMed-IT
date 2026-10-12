@@ -57,7 +57,7 @@ export default async function KpiOverviewPage({
 
   // กติกาการนับอยู่ที่ src/lib/kpi/portfolio.ts (ตกลงกับผู้ใช้ 2569-09-03)
   // ปฏิทินไทยเสมอ (Vercel รัน UTC) — ใช้บอกว่าเดือนไหน "ยังไม่จบ" ให้กราฟวาดเส้นประ
-  const thNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const thNow = new Date(data.now.getTime() + 7 * 60 * 60 * 1000);
   const trendPoints = getPortfolioPassRateTrend(data, { year: thNow.getUTCFullYear(), month: thNow.getUTCMonth() + 1 });
   const concerning = getConcerningMetrics(data);
   const trend: NxKpiPoint[] = trendPoints.map((t) => ({

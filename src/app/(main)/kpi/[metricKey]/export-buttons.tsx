@@ -104,11 +104,11 @@ export function KpiExportButtons({ metricKey, year, pdfHref }: { metricKey: stri
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={busy !== ""}
-          className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 sm:min-h-9"
+          className="nxr-btn"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           {busy !== "" ? "กำลังสร้าง…" : "ส่งออก"}
-          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+          <ChevronDown aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           {pdfHref && (
@@ -139,7 +139,7 @@ export function KpiExportButtons({ metricKey, year, pdfHref }: { metricKey: stri
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && <span className="nxkpi-err" role="alert">{error}</span>}
     </div>
   );
 }

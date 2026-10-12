@@ -78,7 +78,7 @@ export function buildKpiTodos(rows: KpiOverviewRow[]): KpiTodo[] {
       out.push({ key: r.key, code: r.code, name: r.name, kind: "empty", periods: empty.map((c) => c.short), auto: r.auto, retired: r.retired, weight: r.retired ? 3 : 1 });
     }
   }
-  return out.sort((a, b) => a.weight - b.weight).map(({ weight: _w, ...t }) => t);
+  return out.sort((a, b) => a.weight - b.weight).map((t) => ({ key: t.key, code: t.code, name: t.name, kind: t.kind, periods: t.periods, auto: t.auto, retired: t.retired }));
 }
 
 /** นับสถานะของทุกงวดที่บังคับใช้ — ตัวเลขชุดเดียวกับการ์ดสรุปของหน้าเดิมและ PDF ภาพรวม */

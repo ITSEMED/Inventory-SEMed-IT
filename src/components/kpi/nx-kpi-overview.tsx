@@ -13,6 +13,7 @@ import "./nx-kpi.css";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
 import { NxKpiChart, type NxKpiPoint } from "@/components/kpi/nx-kpi-chart";
+import { Status } from "@/components/kpi/nx-kpi-parts";
 import type { KpiStatus } from "@/lib/kpi/compute";
 import { KPI_ROLE_ORDER, kpiRoleLabel } from "@/lib/kpi/definitions";
 import { buildKpiTodos, countKpiCells, periodsText, type KpiOverviewCell, type KpiOverviewRow } from "@/lib/kpi/overview-view.pure";
@@ -30,10 +31,6 @@ const TODO_FIRST = 5;
 const hitCell = (c: KpiOverviewCell, f: Filter) => c.effective && (f === "locked" ? c.locked : c.status === f);
 /** ค่าในช่องตาราง: ย่อหน่วยเวลาให้พอดีช่อง 56px ("10 นาที" → "10น.") */
 const shortValue = (v: string) => v.replace(" นาที", "น.").replace(" ชม.", "ชม.");
-
-export function Status({ status, label }: { status: string; label?: string }) {
-  return <span className="nxkpi-st" data-s={status}><i />{label ?? KPI_STATUS_META[status as KpiStatus]?.label ?? status}</span>;
-}
 
 /**
  * ภาพรวม KPI (/kpi) — แบบ A "สมุดส่งผลประจำงวด" ธีม nx
