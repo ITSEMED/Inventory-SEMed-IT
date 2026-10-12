@@ -61,14 +61,14 @@ export type BackupResult =
       /** พื้นที่ที่ repository ต้องมี (ใช้ได้จริง) */
       requiredTb: number;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; /** ช่องที่กรอกผิด — หน้าแสดงข้อความใต้ช่องนี้ */ field: "sourceTb" | "dedupeRatio" | "compressionPct" };
 
 const nonNeg = (x: number) => (Number.isFinite(x) && x > 0 ? x : 0);
 
 export function calcBackup(i: BackupInput): BackupResult {
-  if (!(i.sourceTb > 0)) return { ok: false, error: "ใส่ขนาดข้อมูลต้นทางมากกว่า 0 TB" };
-  if (i.dedupeRatio < 1) return { ok: false, error: "อัตรา dedupe ต้องไม่ต่ำกว่า 1 เท่า" };
-  if (i.compressionPct < 0 || i.compressionPct >= 100) return { ok: false, error: "ประหยัดจากการบีบอัดต้องอยู่ระหว่าง 0–99%" };
+  if (!(i.sourceTb > 0)) return { ok: false, field: "sourceTb", error: "ใส่ขนาดข้อมูลต้นทางมากกว่า 0 TB" };
+  if (i.dedupeRatio < 1) return { ok: false, field: "dedupeRatio", error: "อัตรา dedupe ต้องไม่ต่ำกว่า 1 เท่า" };
+  if (i.compressionPct < 0 || i.compressionPct >= 100) return { ok: false, field: "compressionPct", error: "ประหยัดจากการบีบอัดต้องอยู่ระหว่าง 0–99%" };
 
   const projected = i.sourceTb * (1 + nonNeg(i.annualGrowthPct) / 100) ** nonNeg(i.planYears);
   const reduce = (1 - i.compressionPct / 100) / i.dedupeRatio;
@@ -85,6 +85,39 @@ export function calcBackup(i: BackupInput): BackupResult {
   const workspaceTb = base * (nonNeg(i.workspacePct) / 100);
   return { ok: true, projectedSourceTb: projected, fullTb, incrementalTb, fullCount, incrementalCount, fullsTb, incrementalsTb, workspaceTb, requiredTb: base + workspaceTb };
 }
+
+/** จำนวนวันเฉลี่ยต่อเดือน ใช้แปลงเดือนของเส้นเวลาเป็นวัน */
+const DAYS_PER_MONTH = 30.44;
+
+export type BackupUsage = { fullCount: number; incrementalCount: number; fullsTb: number; incrementalsTb: number; workspaceTb: number; totalTb: number };
+
+/**
+ * พื้นที่ที่ที่เก็บ backup ใช้จริง ณ เดือนที่ `month` นับจากวันเริ่ม (0 = วันแรก) — ใช้วาดเส้นเวลาการเติมที่เก็บ
+ * ต่างจาก calcBackup() ที่คิดกรณีปลายแผนและสำเนาครบตามนโยบาย: ตัวนี้นับเฉพาะสำเนาที่ "มีแล้ว" ในเดือนนั้น
+ * (full รายสัปดาห์/เดือน/ปี ค่อย ๆ สะสมจนครบจำนวนที่เก็บ) คูณขนาดข้อมูลของเดือนนั้น (โตตามอัตราต่อปี)
+ * เมื่อสำเนาครบแล้วและ month = ปลายแผน ผลรวมเท่ากับ requiredTb ของ calcBackup() · คืน null เมื่อค่าที่กรอกใช้ไม่ได้
+ */
+export function backupUsageAt(i: BackupInput, month: number): BackupUsage | null {
+  if (!calcBackup(i).ok) return null;
+  const m = nonNeg(month);
+  const days = m * DAYS_PER_MONTH;
+  const source = i.sourceTb * (1 + nonNeg(i.annualGrowthPct) / 100) ** (m / 12);
+  const reduce = (1 - i.compressionPct / 100) / i.dedupeRatio;
+  const kept = (limit: number, elapsed: number) => Math.min(nonNeg(limit), Math.floor(elapsed));
+  const fullCount = 1 + (i.strategy === "gfs" ? kept(i.weeklyFulls, days / 7) + kept(i.monthlyFulls, m) + kept(i.yearlyFulls, m / 12) : 0);
+  const incrementalCount = kept(i.dailyKeep, days);
+  const fullsTb = fullCount * source * reduce;
+  const incrementalsTb = incrementalCount * source * (nonNeg(i.dailyChangePct) / 100) * reduce;
+  const workspaceTb = (fullsTb + incrementalsTb) * (nonNeg(i.workspacePct) / 100);
+  return { fullCount, incrementalCount, fullsTb, incrementalsTb, workspaceTb, totalTb: fullsTb + incrementalsTb + workspaceTb };
+}
+
+/** นโยบายเก็บย้อนหลังสำเร็จรูป — กดแล้วตั้งวิธี backup และจำนวนที่เก็บให้ (ช่องอื่นไม่แตะ) */
+export const BACKUP_PRESETS: { key: string; label: string; strategy: BackupStrategy; dailyKeep: number; weeklyFulls?: number; monthlyFulls?: number; yearlyFulls?: number }[] = [
+  { key: "short", label: "สั้น 14 วัน", strategy: "forever", dailyKeep: 14 },
+  { key: "gfs", label: "GFS มาตรฐาน 4-12-1", strategy: "gfs", dailyKeep: 14, weeklyFulls: 4, monthlyFulls: 12, yearlyFulls: 1 },
+  { key: "long", label: "เก็บนาน 7 ปี", strategy: "gfs", dailyKeep: 30, weeklyFulls: 4, monthlyFulls: 12, yearlyFulls: 7 },
+];
 
 export const DRIVE_SIZES_TB = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24] as const;
 export const BAY_OPTIONS = [2, 4, 5, 6, 8, 12, 16, 24] as const;

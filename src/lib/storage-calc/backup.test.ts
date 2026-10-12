@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcBackup, DEFAULT_BACKUP_INPUT, recommendDrives, type BackupInput } from "./backup";
+import { BACKUP_PRESETS, backupUsageAt, calcBackup, DEFAULT_BACKUP_INPUT, recommendDrives, type BackupInput } from "./backup";
 
 const base: BackupInput = {
   ...DEFAULT_BACKUP_INPUT,
@@ -70,4 +70,45 @@ test("recommendDrives: เลือกดิสก์เล็กสุดที
 test("recommendDrives: ต้องการมากเกินกว่าดิสก์ใหญ่สุดจะรับไหว → null", () => {
   const rec = recommendDrives(1000, 1, 0);
   assert.equal(rec.find((r) => r.bays === 24)!.driveTb, null);
+});
+
+test("calcBackup บอกช่องที่กรอกผิด", () => {
+  const bad = (patch: Partial<typeof DEFAULT_BACKUP_INPUT>) => {
+    const r = calcBackup({ ...DEFAULT_BACKUP_INPUT, ...patch });
+    return r.ok ? null : r.field;
+  };
+  assert.equal(bad({ sourceTb: 0 }), "sourceTb");
+  assert.equal(bad({ dedupeRatio: 0.5 }), "dedupeRatio");
+  assert.equal(bad({ compressionPct: 100 }), "compressionPct");
+});
+
+test("backupUsageAt: วันแรกมี full ชุดเดียว แล้วสำเนาค่อย ๆ สะสมตามเวลา", () => {
+  const d0 = backupUsageAt(DEFAULT_BACKUP_INPUT, 0)!;
+  assert.equal(d0.fullCount, 1);
+  assert.equal(d0.incrementalCount, 0);
+  // เดือนที่ 3: full ปัจจุบัน 1 + รายสัปดาห์ครบ 4 + รายเดือน 3 = 8 ชุด และ incremental ครบ 14 วัน
+  const m3 = backupUsageAt(DEFAULT_BACKUP_INPUT, 3)!;
+  assert.equal(m3.fullCount, 8);
+  assert.equal(m3.incrementalCount, 14);
+  assert.ok(m3.totalTb > d0.totalTb);
+});
+
+test("backupUsageAt: ปลายแผนเมื่อสำเนาครบแล้ว เท่ากับ requiredTb ของ calcBackup", () => {
+  const r = calcBackup(DEFAULT_BACKUP_INPUT);
+  assert.equal(r.ok, true);
+  const end = backupUsageAt(DEFAULT_BACKUP_INPUT, 12)!;
+  if (r.ok) {
+    assert.equal(end.fullCount, r.fullCount);
+    assert.ok(Math.abs(end.totalTb - r.requiredTb) < 1e-9);
+  }
+});
+
+test("backupUsageAt: Forever-incremental มี full ชุดเดียวตลอด และค่าที่กรอกใช้ไม่ได้คืน null", () => {
+  assert.equal(backupUsageAt({ ...DEFAULT_BACKUP_INPUT, strategy: "forever" }, 24)!.fullCount, 1);
+  assert.equal(backupUsageAt({ ...DEFAULT_BACKUP_INPUT, sourceTb: 0 }, 6), null);
+});
+
+test("นโยบายสำเร็จรูป: ชุด GFS มาตรฐานตรงกับค่าเริ่มต้นของหน้า", () => {
+  const p = BACKUP_PRESETS.find((x) => x.key === "gfs")!;
+  assert.deepEqual([p.strategy, p.dailyKeep, p.weeklyFulls, p.monthlyFulls, p.yearlyFulls], [DEFAULT_BACKUP_INPUT.strategy, DEFAULT_BACKUP_INPUT.dailyKeep, DEFAULT_BACKUP_INPUT.weeklyFulls, DEFAULT_BACKUP_INPUT.monthlyFulls, DEFAULT_BACKUP_INPUT.yearlyFulls]);
 });

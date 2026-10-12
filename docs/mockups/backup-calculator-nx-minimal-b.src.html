@@ -1,0 +1,227 @@
+<title>คำนวณพื้นที่ Backup แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/storage/nx-raid-calculator.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__BACKUP_START__*/
+/* แบบ B "เส้นเวลาการเติมที่เก็บ" — /tools/backup-calculator
+   ตั้งต้นจากคำถามที่แบบ A ไม่ตอบ: "ที่เก็บจะเต็มเมื่อไร และปีแรกต้องมีเท่าไร" — วาดพื้นที่ที่ใช้จริงตั้งแต่วันแรกจนปลายแผน
+   (สำเนาย้อนหลังค่อย ๆ สะสมจนครบนโยบาย + ข้อมูลโตขึ้นทุกเดือน) เทียบกับเส้นพื้นที่ที่ต้องมี
+   โครง: บน = ตัวเลข + กราฟเส้นเวลา เต็มความกว้าง · ล่างซ้าย = นโยบายสำเร็จรูป + ช่องกรอกแบบรายการ (ป้ายซ้าย ช่องขวา) · ล่างขวา = ดิสก์ที่ควรใช้
+   ตัวย่อ class: nxbk- · โครงหน้า ปุ่มตัวเลือก และท้ายหน้า ใช้ nxrd- ร่วมกับหน้าคำนวณ RAID
+   ฟังก์ชันเดิมอยู่ครบเท่าแบบ A · ที่เพิ่ม: กราฟเส้นเวลา · นโยบายสำเร็จรูป 3 แบบ */
+.nxbk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.nxbk-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: center; }
+.nxbk-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; align-items: start; }
+@container (min-width: 860px) {
+  .nxbk-top { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: clamp(28px, 4cqi, 64px); }
+  .nxbk-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4cqi, 64px); }
+}
+.nxbk-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nxbk-top .nxrd-hero { grid-area: auto; }
+.nxbk-top .nxrd-hero .nx-num b { font-size: clamp(76px, 13cqi, 124px); }
+
+.nxbk-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); }
+.nxbk-go:hover { opacity: 0.9; }
+
+/* กราฟเส้นเวลา */
+.nxbk-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nxbk-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nxbk-ax { font-family: var(--nx-mono); font-size: 13px; fill: var(--nx-muted); }
+.nxbk-grid { stroke: rgb(var(--nx-w) / 0.08); stroke-width: 1; }
+.nxbk-a-full { fill: var(--nx-inv); opacity: 0.9; }
+.nxbk-a-inc { fill: rgb(var(--nx-w) / 0.4); }
+.nxbk-a-ws { fill: url(#nxbk-hatch); stroke: var(--nx-line-hi); stroke-width: 1; }
+.nxbk-need { stroke: var(--nx-text); stroke-width: 1.5; stroke-dasharray: 5 6; fill: none; }
+.nxbk-needt { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nxbk-mark { stroke: var(--nx-info); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.nxbk-markt { font-size: 13px; fill: var(--nx-info); }
+.nxbk-pts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.nxbk-pts li { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--nx-line); }
+.nxbk-pts span { font-size: 13px; color: var(--nx-muted); }
+.nxbk-pts b { font-weight: 300; font-size: clamp(20px, 3cqi, 26px); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxbk-pts b small { font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-left: 4px; }
+
+/* ช่องกรอกแบบรายการ: ป้ายซ้าย ช่องขวา */
+.nxbk-card { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nasx .nxbk-card h3 { margin: 0; padding: 16px 18px 8px; font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.04em; border-top: 1px solid var(--nx-line); }
+.nasx .nxbk-card h3:first-child { border-top: 0; }
+.nxbk-row { display: grid; grid-template-columns: minmax(0, 1fr) 148px; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 18px; border-top: 1px solid var(--nx-line); }
+.nxbk-row > span:first-child { font-size: 15px; }
+.nxbk-row small { display: block; font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxbk-row small.err { grid-column: 1 / -1; color: var(--nx-crit); font-weight: 500; }
+.nxbk-box { position: relative; display: block; }
+.nasx .nxbk-box input { width: 100%; min-height: 44px; padding: 0 48px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.nasx .nxbk-box input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nasx .nxbk-box input[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxbk-box i { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
+.nxbk-seg { padding: 8px 18px 12px; border-top: 1px solid var(--nx-line); }
+@container (max-width: 400px) { .nxbk-row { grid-template-columns: minmax(0, 1fr) 120px; padding: 8px 14px; } .nxbk-seg { padding-inline: 14px; } }
+
+/* ดิสก์ที่ควรใช้ */
+.nxbk-rset { display: grid; gap: 8px; }
+.nasx .nxbk-rec { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 56px; padding: 8px 18px; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; font-size: 15px; transition: background 0.15s; }
+.nasx .nxbk-rec:first-child { border-top: 0; }
+.nasx a.nxbk-rec:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx a.nxbk-rec:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nxbk-rec > span:first-child { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxbk-rec small { display: block; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec .go { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxbk-rec.na { color: var(--nx-muted); }
+.nxbk-rec.na .why { grid-column: 2 / -1; font-size: 14px; }
+@container (max-width: 520px) {
+  .nasx .nxbk-rec { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px; }
+  .nxbk-rec .go { display: none; }
+}
+.nxbk-rule { --bc: var(--nx-warn); }
+
+/*__BACKUP_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ B "เส้นเวลาการเติมที่เก็บ"</b> · ใช้งานได้จริงทั้งหน้า: กราฟบอกว่าที่เก็บใช้พื้นที่เท่าไรในแต่ละเดือนจนถึงปลายแผน · ลองกดนโยบายสำเร็จรูป หรือเปลี่ยน "วางแผนล่วงหน้า" เป็น 3 ปี · ลบ "ขนาดข้อมูล" ให้ว่างเพื่อดูข้อความเมื่อกรอกผิด (ลิงก์ไปหน้าคำนวณ RAID ในแบบนี้กดแล้วไม่ไปไหน)</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxrd">
+      <div class="nxbk nx-enter">
+
+        <div class="nxbk-top">
+          <section class="nxrd-hero nx-hero" aria-labelledby="h-need">
+            <p class="nx-k" id="h-need">ที่เก็บ backup ต้องมีพื้นที่ใช้ได้</p>
+            <p class="nx-num" aria-live="polite"><b id="num-b">—</b><span>TB</span></p>
+            <p class="nx-sub" id="sub"></p>
+            <a class="nxbk-go" id="go" href="#">ดูว่า RAID ชนิดไหนพอ →</a>
+          </section>
+          <section class="nxbk-chart" id="chartbox" aria-label="พื้นที่ที่ใช้ในแต่ละเดือน">
+            <div class="nxrd-lvh"><h2>ที่เก็บจะเต็มแค่ไหนในแต่ละเดือน</h2><p id="chart-note"></p></div>
+            <div id="chart"></div>
+            <ul class="nxrd-lg" id="lg"></ul>
+            <ul class="nxbk-pts" id="pts"></ul>
+          </section>
+        </div>
+
+        <div class="nxbk-two">
+          <section class="nxbk-col" aria-label="ข้อมูลที่ใช้คำนวณ">
+            <div class="nxbk-rset"><h2 id="h-pre">นโยบายสำเร็จรูป</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-pre" id="presets"></div></div>
+            <div class="nxbk-card" id="form"></div>
+          </section>
+
+          <section class="nxbk-col" aria-label="ดิสก์ที่ควรใช้">
+            <div class="nxbk-rset"><h2 id="h-par">ดิสก์ลูกละเท่าไร — การป้องกัน</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-par" id="paropts"></div></div>
+            <div class="nxbk-rset"><h2 id="h-fs">หักพื้นที่ filesystem (ประมาณ)</h2>
+              <div class="nxrd-opts" role="group" aria-labelledby="h-fs" id="fsopts"></div></div>
+            <div class="nxbk-card" id="recs"></div>
+            <div class="nx-banner nxbk-rule"><span>ควรมี backup อย่างน้อย <b>3 ชุด</b> บนสื่อ <b>2 ชนิด</b> และ <b>1 ชุด</b>อยู่นอกสถานที่หรือแก้ไขไม่ได้ (กฎ 3-2-1)</span></div>
+            <div class="nxrd-foot"><p>ตัวเลขเป็นค่าประมาณ ซอฟต์แวร์ backup แต่ละตัวคำนวณต่างกัน · ตัวเลขใหญ่คิดจากขนาดข้อมูลปลายแผนและสำเนาครบตามนโยบาย จึงเผื่อไว้ทางมาก · กราฟคิดจำนวนสำเนาที่มีจริงในเดือนนั้นและขนาดข้อมูลของเดือนนั้น</p></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ตรรกะเดียวกับ src/lib/storage-calc/backup.ts · เส้นเวลาจะเป็นฟังก์ชันใหม่ในไฟล์เดียวกันพร้อมเทสต์ */
+const FS=[{key:"none",label:"ไม่หัก",pct:0},{key:"xfs",label:"XFS (~1%)",pct:.01},{key:"ext4",label:"EXT4 (~2%)",pct:.02},{key:"zfs",label:"ZFS (~3%)",pct:.03},{key:"btrfs",label:"Btrfs (~4%)",pct:.04}];
+const SIZES=[2,4,6,8,10,12,14,16,18,20,22,24],BAYS=[2,4,5,6,8,12,16,24];
+const nn=x=>Number.isFinite(x)&&x>0?x:0;
+function calc(i){
+  if(!(i.sourceTb>0))return{ok:false,field:"sourceTb",error:"ใส่ขนาดข้อมูลต้นทางมากกว่า 0 TB"};
+  if(i.dedupeRatio<1)return{ok:false,field:"dedupeRatio",error:"อัตรา dedupe ต้องไม่ต่ำกว่า 1 เท่า"};
+  if(i.compressionPct<0||i.compressionPct>=100)return{ok:false,field:"compressionPct",error:"ประหยัดจากการบีบอัดต้องอยู่ระหว่าง 0–99%"};
+  const projected=i.sourceTb*(1+nn(i.annualGrowthPct)/100)**nn(i.planYears),reduce=(1-i.compressionPct/100)/i.dedupeRatio;
+  const fullTb=projected*reduce,incrementalTb=projected*(nn(i.dailyChangePct)/100)*reduce;
+  const fullCount=1+(i.strategy==="gfs"?nn(i.weeklyFulls)+nn(i.monthlyFulls)+nn(i.yearlyFulls):0),incrementalCount=nn(i.dailyKeep);
+  const fullsTb=fullCount*fullTb,incrementalsTb=incrementalCount*incrementalTb,base=fullsTb+incrementalsTb,workspaceTb=base*(nn(i.workspacePct)/100);
+  return{ok:true,projected,reduce,fullTb,incrementalTb,fullCount,incrementalCount,fullsTb,incrementalsTb,workspaceTb,requiredTb:base+workspaceTb};
+}
+/* พื้นที่ที่ใช้จริง ณ เดือนที่ m: สำเนาที่มีแล้วในเดือนนั้น × ขนาดข้อมูลของเดือนนั้น */
+function at(i,r,m){
+  const days=m*30.44,src=i.sourceTb*(1+nn(i.annualGrowthPct)/100)**(m/12),full=src*r.reduce,inc=src*(nn(i.dailyChangePct)/100)*r.reduce;
+  const fc=1+(i.strategy==="gfs"?Math.min(nn(i.weeklyFulls),Math.floor(days/7))+Math.min(nn(i.monthlyFulls),Math.floor(m))+Math.min(nn(i.yearlyFulls),Math.floor(m/12)):0);
+  const fulls=fc*full,incs=Math.min(nn(i.dailyKeep),Math.floor(days))*inc,ws=(fulls+incs)*(nn(i.workspacePct)/100);
+  return{fulls,incs,ws,total:fulls+incs+ws,fc};
+}
+function recommend(req,parity,fsPct){return BAYS.map(bays=>{const d=bays-parity;if(d<1)return{bays,driveTb:null};for(const s of SIZES){const u=d*s*(1-fsPct);if(u>=req)return{bays,driveTb:s,usableTb:u}}return{bays,driveTb:null}})}
+const tib=tb=>tb*1e12/2**40;
+const fmt=n=>n>=100?n.toFixed(0):n>=10?n.toFixed(1).replace(/\.0$/,""):n.toFixed(2).replace(/\.?0+$/,"");
+
+const G=[["ข้อมูลต้นทาง",[["sourceTb","ขนาดข้อมูล","TB"],["dailyChangePct","เปลี่ยนแปลงต่อวัน","%"],["annualGrowthPct","ข้อมูลโตต่อปี","%"],["planYears","วางแผนล่วงหน้า","ปี"]]],
+ ["วิธี backup และการเก็บย้อนหลัง",[["dailyKeep","เก็บ incremental รายวัน","วัน"],["weeklyFulls","full รายสัปดาห์","ชุด",1],["monthlyFulls","full รายเดือน","ชุด",1],["yearlyFulls","full รายปี","ชุด",1]]],
+ ["การลดขนาดและพื้นที่ทำงาน",[["compressionPct","ประหยัดจากการบีบอัด","%"],["dedupeRatio","อัตรา dedupe","เท่า"],["workspacePct","พื้นที่ทำงาน","%",0,"เผื่อ merge/ซ่อมข้อมูล"]]]];
+const PRE=[["สั้น 14 วัน",{strategy:"forever",dailyKeep:"14"}],["GFS มาตรฐาน 4-12-1",{strategy:"gfs",dailyKeep:"14",weeklyFulls:"4",monthlyFulls:"12",yearlyFulls:"1"}],["เก็บนาน 7 ปี",{strategy:"gfs",dailyKeep:"30",weeklyFulls:"4",monthlyFulls:"12",yearlyFulls:"7"}]];
+const st={d:{sourceTb:"10",dailyChangePct:"2",annualGrowthPct:"15",planYears:"1",dailyKeep:"14",weeklyFulls:"4",monthlyFulls:"12",yearlyFulls:"1",compressionPct:"30",dedupeRatio:"1.5",workspacePct:"20"},strategy:"gfs",parity:2,fs:"xfs"};
+const $=id=>document.getElementById(id),R=document.documentElement,num=s=>{const n=Number(s);return Number.isFinite(n)?n:0};
+const preOn=p=>p.strategy===st.strategy&&Object.keys(p).every(k=>k==="strategy"||st.d[k]===p[k]);
+
+function form(){
+  $("form").innerHTML=G.map(([title,rows],gi)=>`<h3>${title}</h3>`+(gi===1?`<div class="nxbk-seg"><span class="nx-seg" role="group" aria-label="วิธี backup"><button type="button" data-st="gfs" aria-pressed="${st.strategy==="gfs"}">GFS (full + incremental)</button><button type="button" data-st="forever" aria-pressed="${st.strategy!=="gfs"}">Forever-incremental</button></span></div>`:"")
+    +rows.filter(f=>!(f[3]===1&&st.strategy!=="gfs")).map(f=>`<label class="nxbk-row"><span>${f[1]}${f[4]?`<small>${f[4]}</small>`:""}</span><span class="nxbk-box"><input id="f-${f[0]}" data-f="${f[0]}" type="text" inputmode="decimal" autocomplete="off" value="${st.d[f[0]]}" aria-describedby="e-${f[0]}"><i>${f[2]}</i></span><small class="err" id="e-${f[0]}" hidden></small></label>`).join("")).join("");
+}
+function chart(i,r){
+  const box=$("chart"),W=Math.max(280,Math.round(box.clientWidth||600)),H=Math.round(Math.min(300,Math.max(210,W*0.42))),L=46,Rp=12,T=22,B=30;
+  const M=Math.max(12,Math.ceil(nn(i.planYears)*12)),N=Math.min(240,M*8),P=[];for(let k=0;k<=N;k++){const m=M*k/N;P.push([m,at(i,r,m)])}
+  const top=Math.max(r.requiredTb,...P.map(p=>p[1].total))*1.12,x=m=>L+(W-L-Rp)*m/M,y=v=>T+(H-T-B)*(1-v/top);
+  const area=(lo,hi)=>"M"+P.map(p=>`${x(p[0]).toFixed(1)},${y(hi(p[1])).toFixed(1)}`).join("L")+"L"+P.slice().reverse().map(p=>`${x(p[0]).toFixed(1)},${y(lo(p[1])).toFixed(1)}`).join("L")+"Z";
+  const step=M<=12?3:M<=36?6:12,ticks=[];for(let m=0;m<=M;m+=step)ticks.push(m);
+  const nice=v=>{const p=10**Math.floor(Math.log10(v)),f=v/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p},ys=nice(top/4),yt=[];for(let v=0;v<=top;v+=ys)yt.push(v);
+  const end=P[N][1].total,sat=P.find(p=>p[1].fc>=r.fullCount),satM=sat?sat[0]:null,ny=y(r.requiredTb);
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="พื้นที่ที่ใช้เพิ่มจาก ${fmt(P[0][1].total)} TB ในวันแรก เป็น ${fmt(end)} TB ในเดือนที่ ${M} เทียบกับพื้นที่ที่ต้องมี ${fmt(r.requiredTb)} TB">
+   <defs><pattern id="nxbk-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" style="fill:var(--nx-inv);opacity:.55"/></pattern></defs>
+   ${yt.map(v=>`<line class="nxbk-grid" x1="${L}" x2="${W-Rp}" y1="${y(v)}" y2="${y(v)}"/><text class="nxbk-ax" x="${L-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join("")}
+   ${ticks.map(m=>`<text class="nxbk-ax" x="${x(m)}" y="${H-8}" text-anchor="${m===0?"start":m===M?"end":"middle"}">${m===0?"วันแรก":M>12&&m%12===0?`ปีที่ ${m/12}`:`ด. ${m}`}</text>`).join("")}
+   <path class="nxbk-a-full" d="${area(()=>0,p=>p.fulls)}"/><path class="nxbk-a-inc" d="${area(p=>p.fulls,p=>p.fulls+p.incs)}"/><path class="nxbk-a-ws" d="${area(p=>p.fulls+p.incs,p=>p.total)}"/>
+   ${satM!=null&&satM>0&&satM<M*0.97?`<line class="nxbk-mark" x1="${x(satM)}" x2="${x(satM)}" y1="${y(at(i,r,satM).total)}" y2="${H-B}"/>`:""}
+   <line class="nxbk-need" x1="${L}" x2="${W-Rp}" y1="${ny}" y2="${ny}"/><text class="nxbk-needt" x="${L+8}" y="${ny-7}">ต้องมี ${fmt(r.requiredTb)} TB</text></svg>`;
+  $("chart-note").textContent=satM==null?`สำเนายังไม่ครบตามนโยบายภายใน ${M} เดือน`:satM<=0.5?"สำเนาครบตามนโยบายตั้งแต่ต้น":`สำเนาครบตามนโยบายในเดือนที่ ${Math.ceil(satM)}`;
+  const e=P[N][1];
+  $("lg").innerHTML=[["nxrd-s-use",`full ${e.fc} ชุด`,e.fulls],["nxrd-s-prot",`incremental ${Math.min(nn(i.dailyKeep),Math.floor(M*30.44))} วัน`,e.incs],["nxrd-s-fs",`พื้นที่ทำงาน ${fmt(nn(i.workspacePct))}%`,e.ws]].map(p=>`<li class="${p[2]>0?"":"zero"}"><i class="${p[0]}"></i><span>${p[1]} (ปลายแผน)</span><b>${fmt(p[2])} TB</b></li>`).join("");
+  $("pts").innerHTML=[["เดือนแรก",at(i,r,1).total],[M>12?`สิ้นปีแรก`:`เดือนที่ ${Math.round(M/2)}`,at(i,r,M>12?12:M/2).total],[`ปลายแผน (เดือนที่ ${M})`,end]].map(p=>`<li><span>${p[0]}</span><b>${fmt(p[1])}<small>TB</small></b></li>`).join("");
+}
+function render(){
+  const i={strategy:st.strategy};for(const k in st.d)i[k]=num(st.d[k]);for(const k of ["dailyKeep","weeklyFulls","monthlyFulls","yearlyFulls"])i[k]=Math.floor(i[k]);
+  const r=calc(i),fs=FS.find(f=>f.key===st.fs);
+  for(const k in st.d){const inp=$("f-"+k),e=$("e-"+k);if(!inp)continue;const bad=!r.ok&&r.field===k;inp.setAttribute("aria-invalid",String(bad));e.textContent=bad?r.error:"";e.hidden=!bad}
+  $("presets").innerHTML=PRE.map((p,n)=>`<button type="button" class="nxrd-opt" data-pre="${n}" aria-pressed="${preOn(p[1])}">${p[0]}</button>`).join("");
+  $("paropts").innerHTML=[1,2].map(p=>`<button type="button" class="nxrd-opt" data-par="${p}" aria-pressed="${p===st.parity}">ทนพัง ${p} ลูก</button>`).join("");
+  $("fsopts").innerHTML=FS.map(f=>`<button type="button" class="nxrd-opt" data-fs="${f.key}" aria-pressed="${f.key===st.fs}">${f.label}</button>`).join("");
+  if(!r.ok){$("num-b").textContent="—";$("sub").className="nxrd-err";$("sub").setAttribute("role","alert");$("sub").textContent=r.error;$("go").hidden=$("chartbox").hidden=true;
+    $("recs").innerHTML=`<div class="nxbk-rec na"><span>—</span><span class="why">แก้ช่องที่ขึ้นข้อความสีแดงก่อน</span></div>`;return}
+  $("num-b").textContent=fmt(r.requiredTb);$("sub").className="nx-sub";$("sub").removeAttribute("role");
+  $("sub").innerHTML=`≈ <b>${fmt(tib(r.requiredTb))} TiB</b> · ข้อมูลต้นทางจะโตเป็น <b>${fmt(r.projected)} TB</b> ใน ${fmt(i.planYears)} ปี`;
+  $("go").hidden=$("chartbox").hidden=false;chart(i,r);
+  $("recs").innerHTML=recommend(r.requiredTb,st.parity,fs.pct).map(x=>x.driveTb!=null
+    ?`<a class="nxbk-rec" href="#"><span>${x.bays} ช่อง</span><span><b>ลูกละ ${x.driveTb} TB</b><small>ใช้ได้ ${fmt(x.usableTb)} TB · เหลือ ${fmt(x.usableTb-r.requiredTb)} TB</small></span><span class="go">ลองในหน้าคำนวณ RAID →</span></a>`
+    :`<div class="nxbk-rec na"><span>${x.bays} ช่อง</span><span class="why">ไม่พอ ต้องเพิ่มช่องหรือแบ่งหลายเครื่อง</span></div>`).join("");
+}
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.f;if(!k)return;e.target.value=e.target.value.replace(/[^\d.]/g,"");st.d[k]=e.target.value;render()});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,a");if(!t)return;
+  if(t.tagName==="A"){e.preventDefault();return}
+  if(t.dataset.par)st.parity=+t.dataset.par;else if(t.dataset.fs)st.fs=t.dataset.fs;
+  else if(t.dataset.st){st.strategy=t.dataset.st;form()}
+  else if(t.dataset.pre){const p=PRE[+t.dataset.pre][1];st.strategy=p.strategy;for(const k in p)if(k!=="strategy")st.d[k]=p[k];form()}
+  else if(t.id==="m-dark"){mode(true);return}else if(t.id==="m-light"){mode(false);return}else return;
+  render();
+});
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);form();render();
+</script>

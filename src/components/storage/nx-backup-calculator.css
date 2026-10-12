@@ -1,0 +1,70 @@
+/*
+ * คำนวณพื้นที่ Backup /tools/backup-calculator — ธีม nx แบบ B "เส้นเวลาการเติมที่เก็บ" (docs/mockups/backup-calculator-nx-minimal-b.html)
+ * ตัวย่อ class: nxbk- · ต้อง import styles/nx-theme.css และ nx-raid-calculator.css ก่อนเสมอ
+ * (โครงหน้า .nxrd ตัวเลขหลัก ปุ่มตัวเลือก คำอธิบายสี และท้ายหน้า ใช้ nxrd- ร่วมกับหน้าคำนวณ RAID)
+ */
+.nxbk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.nxbk-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: center; }
+.nxbk-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; align-items: start; }
+@container (min-width: 860px) {
+  .nxbk-top { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: clamp(28px, 4cqi, 64px); }
+  .nxbk-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4cqi, 64px); }
+}
+.nxbk-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nxbk-top .nxrd-hero { grid-area: auto; }
+.nxbk-top .nxrd-hero .nx-num b { font-size: clamp(76px, 13cqi, 124px); }
+
+.nxbk-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); }
+.nxbk-go:hover { opacity: 0.9; }
+
+/* กราฟเส้นเวลา */
+.nxbk-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nxbk-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nxbk-ax { font-family: var(--nx-mono); font-size: 13px; fill: var(--nx-muted); }
+.nxbk-grid { stroke: rgb(var(--nx-w) / 0.08); stroke-width: 1; }
+.nxbk-a-full { fill: var(--nx-inv); opacity: 0.9; }
+.nxbk-a-inc { fill: rgb(var(--nx-w) / 0.4); }
+.nxbk-a-ws { fill: url(#nxbk-hatch); stroke: var(--nx-line-hi); stroke-width: 1; }
+.nxbk-need { stroke: var(--nx-text); stroke-width: 1.5; stroke-dasharray: 5 6; fill: none; }
+.nxbk-needt { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nxbk-mark { stroke: var(--nx-info); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.nxbk-markt { font-size: 13px; fill: var(--nx-info); }
+.nxbk-pts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.nxbk-pts li { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--nx-line); }
+.nxbk-pts span { font-size: 13px; color: var(--nx-muted); }
+.nxbk-pts b { font-weight: 300; font-size: clamp(20px, 3cqi, 26px); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxbk-pts b small { font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-left: 4px; }
+
+/* ช่องกรอกแบบรายการ: ป้ายซ้าย ช่องขวา */
+.nxbk-card { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nasx .nxbk-card h3 { margin: 0; padding: 16px 18px 8px; font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.04em; border-top: 1px solid var(--nx-line); }
+.nasx .nxbk-card h3:first-child { border-top: 0; }
+.nxbk-row { display: grid; grid-template-columns: minmax(0, 1fr) 148px; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 18px; border-top: 1px solid var(--nx-line); }
+.nxbk-row > span:first-child { font-size: 15px; }
+.nxbk-row small { display: block; font-size: 13px; line-height: 1.45; color: var(--nx-muted); }
+.nxbk-row small.err { grid-column: 1 / -1; color: var(--nx-crit); font-weight: 500; }
+.nxbk-box { position: relative; display: block; }
+.nasx .nxbk-box input { width: 100%; min-height: 44px; padding: 0 48px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.nasx .nxbk-box input:focus-visible { outline-offset: 1px; border-radius: 12px; }
+.nasx .nxbk-box input[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxbk-box i { position: absolute; right: 14px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
+.nxbk-seg { padding: 8px 18px 12px; border-top: 1px solid var(--nx-line); }
+@container (max-width: 400px) { .nxbk-row { grid-template-columns: minmax(0, 1fr) 120px; padding: 8px 14px; } .nxbk-seg { padding-inline: 14px; } }
+
+/* ดิสก์ที่ควรใช้ */
+.nxbk-rset { display: grid; gap: 8px; }
+.nasx .nxbk-rec { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 56px; padding: 8px 18px; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; font-size: 15px; transition: background 0.15s; }
+.nasx .nxbk-rec:first-child { border-top: 0; }
+.nasx a.nxbk-rec:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx a.nxbk-rec:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.nxbk-rec > span:first-child { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxbk-rec small { display: block; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxbk-rec .go { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxbk-rec.na { color: var(--nx-muted); }
+.nxbk-rec.na .why { grid-column: 2 / -1; font-size: 14px; }
+@container (max-width: 520px) {
+  .nasx .nxbk-rec { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px; }
+  .nxbk-rec .go { display: none; }
+}
+.nxbk-rule { --bc: var(--nx-warn); }
