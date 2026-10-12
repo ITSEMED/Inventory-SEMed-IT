@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronLeft, FileDown, Lock, LockOpen, Pencil, Sparkles } from "lucide-react";
+import { Check, ChevronLeft, FileDown, Lock, LockOpen, Pencil, Presentation, Sparkles } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -331,6 +331,7 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
             </div>
           </div>
           <div className="nxkpi-tools">
+            {metric.cadence === "monthly" && <Link className="nxr-btn" href={`/kpi/present?year=${year}&k=${metric.key}`}><Presentation aria-hidden="true" />นำเสนอ</Link>}
             <KpiExportButtons metricKey={metric.key} year={year} pdfHref={pdfHref} />
             {next && (
               <button type="button" className="nxr-btn pri" disabled={lockBusy} onClick={runNext}>

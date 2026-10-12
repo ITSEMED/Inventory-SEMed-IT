@@ -1,0 +1,825 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { ChevronLeft, ChevronRight, CircleHelp, Crosshair, ExternalLink, Filter, LayoutGrid, List, Maximize, Moon, Play, Sun, X } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/repairs/nx-repair-report.css";
+import "@/components/kpi/nx-kpi.css";
+import "./nx-kpi-present.css";
+import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
+import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { Status } from "@/components/kpi/nx-kpi-parts";
+import { getKpiPeriodRecords } from "@/lib/actions/kpi-records";
+import type { KpiRecord, KpiStatus } from "@/lib/kpi/compute";
+import {
+  average, axisMax, buildSlides, chartPeriods, countStatus, deltaVsPrev, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, teamRequests, workload,
+  type PresentMetric, type PresentRequest, type PresentSlide,
+} from "@/lib/kpi/present-view.pure";
+import { PresentChart, type PresentChartPoint } from "./present-chart";
+
+type View = "value" | "parts" | "table";
+type Range = "all" | 6 | 3;
+type Overlay = null | { kind: "toc" } | { kind: "help" } | { kind: "records"; key: string } | { kind: "requests"; by: "d" | "w" | "t" | "p" | "s"; key: string; label: string };
+type StatusFilter = "" | "pass" | "fail" | "empty";
+
+const STATUS_CHIPS: [StatusFilter, string][] = [["", "ทั้งหมด"], ["pass", "ถึงเป้า"], ["fail", "ไม่ถึงเป้า"], ["empty", "ยังไม่กรอก"]];
+const PRIORITIES = ["high", "medium", "low"] as const;
+const LEGEND: KpiStatus[] = ["pass", "fail", "empty", "annual_target", "no_target", "future"];
+const withGlyph = (s: KpiStatus) => `${KPI_STATUS_META[s].glyph ? `${KPI_STATUS_META[s].glyph} ` : ""}${KPI_STATUS_META[s].label}`;
+/** ชื่อทีมแบบสั้นสำหรับแถบตัวกรอง ("ฝ่ายสนับสนุน IT (IT Support)" → "ฝ่ายสนับสนุน IT") */
+const subscribeNever = () => () => undefined;
+const shortRole = (label: string) => label.replace(/\s*\(.*\)\s*$/, "");
+
+/**
+ * โหมดนำเสนอ KPI ประจำเดือน (/kpi/present) — แบบ A "ห้องประชุมทบทวนประจำเดือน" (docs/mockups/kpi-present.html)
+ * ปก → สรุปเดือน → สถิติคำร้อง 5 หน้า (ข้อมูลประกอบ) → KPI ข้อละหน้า → ข้อที่ต้องติดตาม → ภาพรวมทั้งปี → ปิด
+ * อ่านอย่างเดียว: ตัวเลข KPI ทุกตัวมาจาก loadKpiYear() ผ่าน page.tsx ไฟล์นี้ไม่ตัดสินผลเอง · ลำดับสไลด์และตัวเลขสรุปอยู่ที่ lib/kpi/present-view.pure.ts
+ */
+export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, inProgressMonth, initialKey, presenter, dateText, exitHref, monthNames, fontVars }: {
+  year: number;
+  metrics: PresentMetric[];
+  requests: PresentRequest[];
+  initialMonth: number;
+  /** เดือนสุดท้ายที่เลือกได้ (เดือนปัจจุบันของปีนี้ หรือ 12 ของปีก่อน) */
+  maxMonth: number;
+  /** เดือนที่ยังไม่จบ (ปีปัจจุบันเท่านั้น) — คิดฝั่ง server ตามเวลาไทย */
+  inProgressMonth: number | null;
+  initialKey: string | null;
+  presenter: string | null;
+  dateText: string;
+  exitHref: string;
+  monthNames: { full: string[]; short: string[] };
+  /** คลาสตัวแปรฟอนต์ของธีม nx — ชั้นเต็มจอถูก portal ออกนอกกล่องของหน้า จึงต้องใส่เอง */
+  fontVars: string;
+}) {
+  const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const be = year + 543;
+  const TF = (m: number) => monthNames.full[m - 1] ?? "";
+  const TM = (m: number) => monthNames.short[m - 1] ?? "";
+
+  // ชั้นเต็มจอ portal ไป document.body — วาดหลัง hydrate เท่านั้น (server กับ client รอบแรกต้องได้ผลเดียวกัน)
+  const mounted = React.useSyncExternalStore(subscribeNever, () => true, () => false);
+  const [month, setMonth] = React.useState(initialMonth);
+  const [team, setTeam] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("");
+  const [slideIndex, setSlideIndex] = React.useState(() => {
+    const first = buildSlides({ metrics, requests, month: initialMonth, team: "", status: "" });
+    const i = initialKey ? first.findIndex((s) => s.type === "kpi" && s.key === initialKey) : -1;
+    return i >= 0 ? i : 0;
+  });
+  const [view, setView] = React.useState<View>("value");
+  const [range, setRange] = React.useState<Range>("all");
+  const [overlay, setOverlay] = React.useState<Overlay>(null);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [scope, setScope] = React.useState<"month" | "ytd">("month");
+  const [speedGroup, setSpeedGroup] = React.useState<"" | "it" | "prog">("");
+  const [pointer, setPointer] = React.useState(false);
+  const [bare, setBare] = React.useState(false);
+  const stageRef = React.useRef<HTMLElement>(null);
+  const dotRef = React.useRef<HTMLDivElement>(null);
+  const touchX = React.useRef<number | null>(null);
+
+  const slides = React.useMemo(() => buildSlides({ metrics, requests, month, team, status: statusFilter }), [metrics, requests, month, team, statusFilter]);
+  const index = Math.max(0, Math.min(slides.length - 1, slideIndex));
+  const slide = slides[index];
+  const inMonth = metricsInMonth(metrics, month, team);
+  const shown = inMonth.filter((m) => !statusFilter || periodOf(m, month)?.status === statusFilter);
+  const counts = countStatus(inMonth, month);
+  const judged = counts.pass + counts.fail;
+  const teamReqs = teamRequests(requests, team);
+  const scopeReqs = teamReqs.filter((r) => (scope === "ytd" ? r.month <= month : r.month === month));
+  const roles = [...new Map(metrics.map((m) => [m.role, m.roleLabel]))];
+  const teamLabel = team ? roles.find((r) => r[0] === team)?.[1] ?? team : "";
+
+  const go = React.useCallback((i: number) => {
+    setSlideIndex(Math.max(0, i));
+    setOverlay(null);
+    setView("value");
+    stageRef.current?.scrollTo({ top: 0 });
+  }, []);
+  /** เปลี่ยนตัวกรองแล้วอยู่ที่สไลด์เดิมถ้ายังมี */
+  const refilter = (next: { month?: number; team?: string; status?: StatusFilter }) => {
+    const m = next.month ?? month, t = next.team ?? team, s = next.status ?? statusFilter;
+    if (m < 1 || m > maxMonth) return;
+    const nextSlides = buildSlides({ metrics, requests, month: m, team: t, status: s });
+    setMonth(m); setTeam(t); setStatusFilter(s);
+    setSlideIndex(keepSlide(slide, nextSlides));
+  };
+  const openKpi = (key: string, atMonth?: number) => {
+    const m = atMonth ?? month, s = atMonth != null ? "" : statusFilter;
+    const nextSlides = buildSlides({ metrics, requests, month: m, team, status: s });
+    const i = nextSlides.findIndex((x) => x.type === "kpi" && x.key === key);
+    if (i < 0) return;
+    setMonth(m); setStatusFilter(s); go(i);
+  };
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+
+  // ปุ่มลัด — รีโมตกดสไลด์ส่ง PageUp/PageDown · ใช้ ref ของสถานะล่าสุดเพื่อไม่ต้องผูก listener ใหม่ทุกครั้งที่ state เปลี่ยน
+  const live = React.useRef({ index, count: slides.length, overlay, bare, month });
+  const refilterRef = React.useRef(refilter);
+  React.useEffect(() => {
+    live.current = { index, count: slides.length, overlay, bare, month };
+    refilterRef.current = refilter;
+  });
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.matches?.("select, input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
+      const s = live.current, k = e.key;
+      if (k === "Escape") {
+        if (s.overlay) setOverlay(null);
+        else if (s.bare) setBare(false);
+        return;
+      }
+      if (s.overlay) return;
+      if (k === "ArrowRight" || k === "PageDown" || (k === " " && !el?.matches?.("button, a"))) { e.preventDefault(); go(Math.min(s.count - 1, s.index + 1)); }
+      else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); go(s.index - 1); }
+      else if (k === "Home") go(0);
+      else if (k === "End") go(s.count - 1);
+      else if (k === "[") refilterRef.current({ month: s.month - 1 });
+      else if (k === "]") refilterRef.current({ month: s.month + 1 });
+      else if (k === "g" || k === "G") setOverlay({ kind: "toc" });
+      else if (k === "?") setOverlay({ kind: "help" });
+      else if (k === "f" || k === "F") toggleFullscreen();
+      else if (k === "p" || k === "P") setPointer((v) => !v);
+      else if (k === "h" || k === "H") setBare((v) => !v);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [go]);
+
+  React.useEffect(() => {
+    if (!pointer) return;
+    const move = (e: MouseEvent) => { if (dotRef.current) { dotRef.current.style.left = `${e.clientX}px`; dotRef.current.style.top = `${e.clientY}px`; } };
+    document.addEventListener("mousemove", move);
+    return () => document.removeEventListener("mousemove", move);
+  }, [pointer]);
+
+  // ───────── ชิ้นส่วนร่วม ─────────
+  const chip = (value: StatusFilter, label: string) => {
+    const n = value === "" ? inMonth.length : counts[value];
+    return (
+      <button key={value || "all"} type="button" className="nxpz-chip" data-s={value || "all"} aria-pressed={statusFilter === value} onClick={() => refilter({ status: statusFilter === value ? "" : value })}>
+        <i />{label} <b>{n}</b>
+      </button>
+    );
+  };
+  const statusChips = STATUS_CHIPS.map(([v, l]) => chip(v, l));
+  const scopeSeg = (
+    <div className="nx-seg" role="group" aria-label="ช่วงข้อมูล">
+      <button type="button" aria-pressed={scope === "month"} onClick={() => setScope("month")}>เฉพาะ {TM(month)}</button>
+      <button type="button" aria-pressed={scope === "ytd"} onClick={() => setScope("ytd")}>สะสมถึง {TM(month)}</button>
+    </div>
+  );
+  const firstReqMonth = teamReqs.length ? Math.min(...teamReqs.map((r) => r.month)) : month;
+  const scopeText = scope === "ytd" && firstReqMonth < month ? `สะสม ${TM(firstReqMonth)}–${TM(month)} ${be}` : `${TF(month)} ${be}`;
+  const statEye = (title: string, extra?: React.ReactNode) => (
+    <div className="nxpz-kh">
+      <div className="nxpz-eye"><span>{title}</span><span>{scopeText}</span>{teamLabel && <span>{shortRole(teamLabel)}</span>}<span>ข้อมูลประกอบ ไม่ใช่ค่า KPI</span></div>
+      <div className="nxpz-chips">{extra}{scopeSeg}</div>
+    </div>
+  );
+  const hbars = (rows: [string, number][], by: "d" | "w" | "t" | "p" | "s", labelOf?: (k: string) => string) => {
+    const mx = Math.max(1, ...rows.map((r) => r[1]));
+    if (!rows.length) return <p className="nxpz-empty">ไม่มีคำร้องในช่วงนี้</p>;
+    return (
+      <div className="nxpz-hb">
+        {rows.map(([k, n], i) => {
+          const label = labelOf ? labelOf(k) : k;
+          return (
+            <button key={k} type="button" aria-label={`${label} ${n} ใบ ดูรายการ`} onClick={() => setOverlay({ kind: "requests", by, key: k, label })}>
+              <span>{i + 1}</span><b>{label}</b><u><i style={{ width: `${(n / mx) * 100}%` }} /></u><em>{n}</em>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // ───────── สไลด์ ─────────
+  const cover = () => (
+    <div className="nxpz-slide nxpz-cover">
+      <div className="nxpz-eye"><span>ใบบันทึก KPI (FM-MR-16-1)</span><span>ปี {be}</span></div>
+      <h1><em>สรุปผลตัวชี้วัด KPI ประจำเดือน</em>{TF(month)} {be}</h1>
+      <div className="nxpz-who">
+        <span>{teamLabel || "ทุกทีม"}</span>
+        {presenter && <span>นำเสนอโดย <b>{presenter}</b></span>}
+        <span>{dateText}</span>
+      </div>
+      <div className="nxpz-glance">
+        <Pill>{inMonth.length} ตัวชี้วัด</Pill>
+        {(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <Pill key={s} status={s}>{KPI_STATUS_META[s].label} {counts[s]}</Pill>)}
+        {month === inProgressMonth && <Pill status="empty">เดือนนี้ยังไม่จบ ตัวเลขยังเปลี่ยนได้</Pill>}
+      </div>
+      <div className="nxpz-acts"><button type="button" className="nxr-btn pri" onClick={() => go(1)}><Play aria-hidden="true" />เริ่มนำเสนอ</button></div>
+      <p className="nxpz-keys"><span><kbd>→</kbd> <kbd>Space</kbd> ถัดไป</span><span><kbd>←</kbd> ย้อนกลับ</span><span><kbd>G</kbd> สารบัญ</span><span><kbd>F</kbd> เต็มจอ</span><span><kbd>?</kbd> ปุ่มลัดทั้งหมด</span></p>
+    </div>
+  );
+
+  const spark = (m: PresentMetric) => {
+    const ps = m.periods.filter((p) => p.value != null && p.status !== "future");
+    if (ps.length < 2) return null;
+    const vs = ps.map((p) => p.value!), mx = Math.max(...vs, m.targetValue ?? 0) || 1, mn = Math.min(...vs, 0);
+    const px = (i: number) => 4 + (88 * i) / (ps.length - 1), py = (v: number) => 26 - (22 * (v - mn)) / (mx - mn || 1);
+    return (
+      <svg className="nxpz-spark" viewBox="0 0 96 30" aria-hidden="true">
+        <path d={vs.map((v, i) => `${i ? "L" : "M"}${px(i)} ${py(v)}`).join("")} />
+        <circle cx={px(vs.length - 1)} cy={py(vs[vs.length - 1])} r={3} />
+      </svg>
+    );
+  };
+  const summary = () => (
+    <div className="nxpz-slide">
+      <div className="nxpz-eye"><span>สรุปเดือน</span><span>{TF(month)} {be}</span>{teamLabel && <span>{shortRole(teamLabel)}</span>}</div>
+      <div className="nxpz-sum">
+        <div className="nxpz-big">
+          <span className="nxpz-num">{judged ? counts.pass : "—"}{judged > 0 && <small>/ {judged}</small>}</span>
+          <p className="nxpz-lead">{judged ? "ข้อที่ถึงเป้า จากข้อที่ตัดสินผลแล้วในเดือนนี้" : "เดือนนี้ยังไม่มีข้อที่ตัดสินผล"}{counts.empty > 0 && ` · ยังไม่กรอก ${counts.empty} ข้อ`}</p>
+          <div className="nxpz-bar" role="img" aria-label={`ถึงเป้า ${counts.pass} ไม่ถึงเป้า ${counts.fail} ยังไม่กรอก ${counts.empty}`}>
+            {(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <i key={s} data-s={s} style={{ flex: counts[s] }} />)}
+          </div>
+          <div className="nxpz-chips" role="group" aria-label="กรองการ์ดตามสถานะ">{statusChips}</div>
+        </div>
+        <div className="nxpz-tiles">
+          {shown.length ? (
+            <div className="nxpz-grid">
+              {shown.map((m) => {
+                const p = periodOf(m, month)!;
+                return (
+                  <button key={m.key} type="button" className="nxpz-tile" data-s={p.status} onClick={() => openKpi(m.key)}>
+                    <header><Code m={m} /><span><b>{m.name}</b><em>{shortRole(m.roleLabel)}</em></span></header>
+                    <strong>{p.value == null ? "—" : p.valueText}</strong>
+                    <small>เป้า {m.targetText ?? "—"}</small>
+                    <footer><Pill status={p.status} />{spark(m)}</footer>
+                  </button>
+                );
+              })}
+            </div>
+          ) : <p className="nxpz-empty">ไม่มีตัวชี้วัดที่ตรงกับตัวกรองในเดือน{TF(month)}</p>}
+        </div>
+      </div>
+    </div>
+  );
+
+  const kpiSlide = (m: PresentMetric) => {
+    const p = periodOf(m, month)!;
+    const ps = chartPeriods(m, month, range), multi = m.inputs.length > 1, streak = failStreak(m, month), d = deltaVsPrev(m, month);
+    const views: [View, string][] = [["value", "ค่า KPI"], ...(multi ? [["parts", "ตัวเลขที่นำมาคิด"] as [View, string]] : []), ["table", "ตาราง"]];
+    const v: View = views.some((x) => x[0] === view) ? view : "value";
+    const pct = m.unit === "percent", target = m.yearTarget ? null : m.targetValue;
+    const unitWord = m.unit === "percent" ? " จุด" : m.unit === "minutes" ? " นาที" : "";
+    const noteRows = p.note ? ([["สาเหตุ / รายละเอียด", p.note.cause], ["แนวทางแก้ไข", p.note.fix], ["ผู้รับผิดชอบ", p.note.owner], ["กำหนดเสร็จ", p.note.due], ["หมายเหตุ", p.note.remark]] as const).filter((r) => r[1]) : [];
+    const needWhy = p.status === "fail" || noteRows.length > 0;
+
+    let chart: React.ReactNode;
+    if (v === "table") {
+      chart = (
+        <div className="nxpz-tblw">
+          <table className="nxpz-tbl">
+            <thead><tr><th>เดือน</th>{m.inputs.map((x) => <th key={x.key}>{x.label}</th>)}<th>ค่า KPI</th><th>ผล</th></tr></thead>
+            <tbody>
+              {ps.map((q) => (
+                <tr key={q.month} className={q.month === month ? "on" : undefined}>
+                  <td>{q.label}</td>{m.inputs.map((x) => <td key={x.key}>{q.inputs[x.key] ?? "—"}</td>)}
+                  <td>{q.value == null ? "—" : q.valueText}</td><td><Status status={q.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    } else if (v === "parts") {
+      const stacked = m.valueMode === "sum" || m.valueMode === "auto";
+      const pts: PresentChartPoint[] = ps.map((q) => ({ month: q.month, label: q.short, full: `${q.label} ${be}`, vals: m.inputs.map((x) => q.inputs[x.key] ?? null) }));
+      const mx = Math.max(1, ...pts.map((q) => stacked ? q.vals!.reduce<number>((a, b) => a + (b ?? 0), 0) : Math.max(...q.vals!.map((x) => x ?? 0))));
+      chart = (
+        <>
+          <div className="nxpz-lgd">{m.inputs.map((x, i) => <span key={x.key} data-c={i + 1}><i />{x.label}</span>)}</div>
+          <PresentChart points={pts} kind={stacked ? "stack" : "group"} max={axisMax(mx * 1.1)} series={m.inputs.map((x) => x.label)} selected={month} onPick={(mo) => refilter({ month: mo })} ariaLabel={`ตัวเลขที่นำมาคิดของ ${m.name} รายเดือน`} />
+        </>
+      );
+    } else {
+      const pts: PresentChartPoint[] = ps.map((q) => ({
+        month: q.month, label: q.short, full: `${q.label} ${be}`, v: q.status === "future" ? null : q.value, valueText: q.valueText,
+        statusLabel: KPI_STATUS_META[q.status].label, empty: q.status === "empty", part: q.month === inProgressMonth,
+      }));
+      const mx = pct ? 100 : axisMax(Math.max(target ?? 0, ...pts.map((q) => q.v ?? 0)) * 1.2);
+      chart = (
+        <>
+          <div className="nxpz-lgd">
+            <span data-c={1}><i />{m.name}</span>
+            {target != null && <><span><i className="l" />เป้า {m.targetText}</span><span><i className="z" />ช่วงที่ถึงเป้า</span></>}
+          </div>
+          <PresentChart points={pts} kind={m.unit === "count" ? "bar" : "line"} max={mx} suffix={pct ? "%" : ""} target={target} direction={m.direction} selected={month} onPick={(mo) => refilter({ month: mo })} ariaLabel={`${m.name} รายเดือนเทียบเป้า`} />
+        </>
+      );
+    }
+
+    return (
+      <div className="nxpz-slide">
+        <div className={`nxpz-kpi${needWhy ? " why" : ""}`}>
+          <div className="nxpz-kl">
+            <div className="nxpz-eye"><Code m={m} /><span>{shortRole(m.roleLabel)}</span><span>{TF(month)} {be}</span>{m.auto && <span>ระบบคำนวณจากข้อมูลจริง</span>}</div>
+            <h1 className="nxpz-h1">{m.name}</h1>
+            {m.indicator && <p className="nxpz-lead">{m.indicator}</p>}
+            <div className="nxpz-hero" data-s={p.status}>
+              {p.value == null ? <span className="nxpz-num">ยังไม่มีผล</span> : <BigNum text={p.valueText} />}
+              <div className="nxpz-hmeta">
+                <Pill status={p.status} />
+                <span>เป้า <b>{m.targetText ?? "—"}</b></span>
+                {d && (d.diff === 0
+                  ? <span className="nxpz-delta">เท่ากับ {d.prevShort}</span>
+                  : <span className="nxpz-delta" data-d={d.good ? "good" : "bad"}>{d.diff > 0 ? "▲" : "▼"} {Math.abs(d.diff)}{unitWord} จาก {d.prevShort} ({d.good ? "ดีขึ้น" : "แย่ลง"})</span>)}
+              </div>
+            </div>
+            <dl className="nxpz-facts">
+              {m.inputs.map((x, i) => <div key={x.key} data-c={i + 1}><dt>{multi && <i />}{x.label}</dt><dd>{p.inputs[x.key] ?? "—"}</dd></div>)}
+              {p.extras.map((e) => <div key={e.label}><dt title={e.hint}>{e.label}</dt><dd>{e.value}</dd></div>)}
+              {m.yearTarget && <div><dt>สะสมทั้งปี</dt><dd>{m.totalText}</dd></div>}
+            </dl>
+            <div className="nxpz-acts">
+              {m.hasRecords && p.recordCount > 0 && <button type="button" className="nxr-btn" onClick={() => setOverlay({ kind: "records", key: m.key })}><List aria-hidden="true" />ดูรายการที่นับ {p.recordCount} รายการ</button>}
+              <Link className="nxr-btn" href={`/kpi/${m.key}?year=${year}`} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />เปิดใบ KPI</Link>
+            </div>
+          </div>
+          <section className="nx-card nx-still nxpz-kr">
+            <div className="nxpz-kh">
+              <h2>{v === "parts" ? "ตัวเลขที่นำมาคิด" : v === "table" ? "ตัวเลขรายเดือน" : "ค่า KPI เทียบเป้า"} · {ps[0].short}–{ps[ps.length - 1].short} {be}</h2>
+              <div className="nxpz-chips">
+                {m.periods.length > 4 && (
+                  <div className="nx-seg" role="group" aria-label="ช่วงเวลา">
+                    {([["all", "ทั้งปี"], [6, "6 เดือน"], [3, "3 เดือน"]] as [Range, string][]).map(([r, l]) => <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>{l}</button>)}
+                  </div>
+                )}
+                <div className="nx-seg" role="group" aria-label="มุมมองของกราฟ">
+                  {views.map(([k, l]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => setView(k)}>{l}</button>)}
+                </div>
+              </div>
+            </div>
+            {chart}
+            <div className="nxpz-strip" style={{ "--n": ps.length } as React.CSSProperties} role="group" aria-label="เลือกเดือน">
+              {ps.map((q) => (
+                <button key={q.month} type="button" className="nxpz-mo" data-s={q.status} disabled={q.month > maxMonth} aria-pressed={q.month === month}
+                  aria-label={`${q.label}: ${KPI_STATUS_META[q.status].label}${q.value != null ? ` ${q.valueText}` : ""}`} onClick={() => refilter({ month: q.month })}>
+                  {q.short}<b>{q.value != null ? q.valueText.replace(" นาที", "น.") : KPI_STATUS_META[q.status].glyph || "·"}</b>
+                </button>
+              ))}
+            </div>
+          </section>
+          {needWhy && (
+            <section className="nxpz-why" data-s={p.status}>
+              {noteRows.length
+                ? noteRows.map(([h, t]) => <div key={h}><h3>{h}</h3><p>{t}</p></div>)
+                : <div><h3>คำอธิบายของข้อที่ไม่ถึงเป้า</h3><p className="no">ยังไม่ได้เขียนคำอธิบายของงวดนี้ เขียนได้ที่ใบ KPI</p></div>}
+              {streak >= 2 && <div><h3>ต่อเนื่อง</h3><p>ไม่ถึงเป้า {streak} เดือนติดกัน</p></div>}
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const work = () => {
+    const w = workload(teamReqs, month), prev = teamReqs.filter((r) => r.month === month - 1).length, diff = w.incoming.length - prev;
+    const months = [...new Set(teamReqs.map((r) => r.month))].filter((m) => m <= maxMonth).sort((a, b) => a - b);
+    const pts: PresentChartPoint[] = months.map((m) => { const x = workload(teamReqs, m); return { month: m, label: TM(m), full: `${TF(m)} ${be}`, vals: [x.incoming.length, x.carried.length, x.closed.length] }; });
+    const streamName = new Map(teamReqs.map((r) => [r.streamCode, r.streamName]));
+    return (
+      <div className="nxpz-slide">
+        <div className="nxpz-kh"><div className="nxpz-eye"><span>ปริมาณงาน</span><span>{TF(month)} {be}</span>{teamLabel && <span>{shortRole(teamLabel)}</span>}<span>ข้อมูลประกอบ ไม่ใช่ค่า KPI</span></div></div>
+        <h1 className="nxpz-h1">แจ้งเข้า {w.incoming.length} ใบ ปิดแล้ว {w.closed.length} ใบ{w.carried.length ? ` ค้างยกไปเดือนหน้า ${w.carried.length} ใบ` : " ไม่มีงานค้าง"}</h1>
+        <div className="nxpz-two">
+          <div className="nxpz-box" style={{ padding: 0 }}>
+            <dl className="nxpz-stat3">
+              <div data-c={1}><dt><i />แจ้งเข้า</dt><dd>{w.incoming.length}</dd><small>{prev ? (diff === 0 ? `เท่ากับ ${TM(month - 1)}` : `${diff > 0 ? "▲ เพิ่ม" : "▼ ลด"} ${Math.abs(diff)} ใบจาก ${TM(month - 1)}`) : "ไม่มีคำร้องในเดือนก่อน"}</small></div>
+              <div data-c={3}><dt><i />ปิดในเดือนนี้</dt><dd>{w.closed.length}</dd><small>รวมใบที่แจ้งไว้เดือนก่อน</small></div>
+              <div data-c={2}><dt><i />ค้างยกไป</dt><dd>{w.carried.length}</dd><small>{w.carried.length ? [...new Set(w.carried.map((r) => r.statusLabel))].join(" · ") : "ปิดครบทุกใบ"}</small></div>
+            </dl>
+            <section className="nx-card nx-still nxpz-box">
+              <div className="nxpz-kh"><h2>แยกตามช่องรับงาน</h2></div>
+              {hbars(rankBy(w.incoming, (r) => r.streamCode), "s", (k) => streamName.get(k) ?? k)}
+            </section>
+          </div>
+          <section className="nx-card nx-still nxpz-kr">
+            <div className="nxpz-kh"><h2>แจ้งเข้า ปิด และค้าง รายเดือน</h2></div>
+            <div className="nxpz-lgd"><span data-c={1}><i />แจ้งเข้า</span><span data-c={2}><i />ค้างยกไป</span><span data-c={3}><i />ปิดในเดือน</span></div>
+            <PresentChart points={pts} kind="group" max={axisMax(Math.max(1, ...pts.flatMap((q) => q.vals!.map((x) => x ?? 0))) * 1.1)} series={["แจ้งเข้า", "ค้างยกไป", "ปิดในเดือน"]} unitWord=" ใบ" selected={month} onPick={(mo) => refilter({ month: mo })} ariaLabel="จำนวนคำร้องที่แจ้งเข้า ค้าง และปิด รายเดือน" />
+          </section>
+        </div>
+      </div>
+    );
+  };
+  const who = () => {
+    const l = scopeReqs, dept = rankBy(l, (r) => r.department), people = rankBy(l, (r) => r.reporter), a = dept[0];
+    return (
+      <div className="nxpz-slide">
+        {statEye("ใครแจ้งมากที่สุด")}
+        <h1 className="nxpz-h1">{a ? `${a[0]} แจ้งมากที่สุด ${a[1]} ใบ จาก ${l.length} ใบ (${Math.round((a[1] / l.length) * 100)}%)` : "ไม่มีคำร้องในช่วงนี้"}</h1>
+        <div className="nxpz-two">
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>แผนกที่แจ้งมากที่สุด</h2><span className="nxpz-aside">{rankBy(l, (r) => r.department, 999).length} แผนก</span></div>
+            {hbars(dept, "d")}
+          </section>
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>ผู้แจ้งมากที่สุด</h2><span className="nxpz-aside">{rankBy(l, (r) => r.reporter, 999).length} คน</span></div>
+            {hbars(people, "w")}
+            <p className="nxpz-aside">ชื่อผู้แจ้งพิมพ์เองในฟอร์ม คนเดียวกันที่สะกดต่างกันจะถูกนับแยก</p>
+          </section>
+        </div>
+      </div>
+    );
+  };
+  const types = () => {
+    const l = scopeReqs, t = rankBy(l, (r) => r.types), a = t[0];
+    const priLabel = new Map(l.map((r) => [r.priority as string, r.priorityLabel]));
+    return (
+      <div className="nxpz-slide">
+        {statEye("แจ้งเรื่องอะไร")}
+        <h1 className="nxpz-h1">{a ? `เรื่องที่แจ้งมากที่สุดคือ ${a[0]} ${a[1]} ใบ` : "ไม่มีคำร้องในช่วงนี้"}</h1>
+        <div className="nxpz-two">
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>ประเภทปัญหา</h2><span className="nxpz-aside">หนึ่งใบเลือกได้หลายประเภท</span></div>
+            {hbars(t, "t")}
+          </section>
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>ความสำคัญของใบที่แจ้ง</h2></div>
+            {hbars(PRIORITIES.map((p): [string, number] => [p, l.filter((r) => r.priority === p).length]).filter((x) => x[1] > 0), "p", (k) => priLabel.get(k) ?? k)}
+          </section>
+        </div>
+      </div>
+    );
+  };
+  const speed = () => {
+    const hasIt = scopeReqs.some((r) => !r.programmer), hasProg = scopeReqs.some((r) => r.programmer);
+    const g = speedGroup || (hasIt || !hasProg ? "it" : "prog");
+    const l = scopeReqs.filter((r) => (g === "prog") === r.programmer);
+    const progLabel = [...new Set(teamReqs.filter((r) => r.programmer).map((r) => r.streamCode.toUpperCase()))].join(" / ") || "โปรแกรมเมอร์";
+    const block = (key: "ackMin" | "resMin", slaKey: "ackSla" | "resSla", title: string, sub: string) => (
+      <section className="nx-card nx-still nxpz-box">
+        <div className="nxpz-kh"><h2>{title}</h2><span className="nxpz-aside">{sub}</span></div>
+        <div className="nxpz-sp">
+          {PRIORITIES.map((p) => {
+            const rows = l.filter((r) => r.priority === p), vals = rows.map((r) => r[key]).filter((x): x is number => x != null), a = average(vals);
+            const slas = [...new Set(rows.map((r) => r[slaKey]))], sla = slas.length === 1 ? slas[0] : null;
+            const mx = Math.max(a ?? 0, sla ?? 0, 1) * 1.15;
+            return (
+              <div key={p} className="nxpz-spr">
+                <b>{rows[0]?.priorityLabel ?? l.find((r) => r.priority === p)?.priorityLabel ?? p}<small>{vals.length}{key === "resMin" ? " ใบที่เสร็จแล้ว" : " ใบ"}</small></b>
+                <div className="nxpz-trk" role="img" aria-label={`เฉลี่ย ${formatMinutes(a)}${sla != null ? ` เกณฑ์ ${formatMinutes(sla)}` : ""}`}>
+                  <i style={{ width: `${a == null ? 0 : (a / mx) * 100}%` }} />
+                  {sla != null && <s style={{ left: `${(sla / mx) * 100}%` }} />}
+                </div>
+                <span>{formatMinutes(a)}<small>{vals.length ? `ช้าสุด ${formatMinutes(Math.max(...vals))}` : "ไม่มีใบ"}{sla != null ? ` · เกณฑ์ ${formatMinutes(sla)}` : ""}</small></span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+    const ack = average(l.map((r) => r.ackMin).filter((x): x is number => x != null));
+    return (
+      <div className="nxpz-slide">
+        {statEye("ความเร็ว", hasIt && hasProg && (
+          <div className="nx-seg" role="group" aria-label="ช่องรับงาน">
+            <button type="button" aria-pressed={g === "it"} onClick={() => setSpeedGroup("it")}>IT ทั่วไป</button>
+            <button type="button" aria-pressed={g === "prog"} onClick={() => setSpeedGroup("prog")}>{progLabel}</button>
+          </div>
+        ))}
+        <h1 className="nxpz-h1">{l.length ? `ตอบรับเฉลี่ย ${formatMinutes(ack)} จาก ${l.length} ใบ` : "ไม่มีคำร้องของช่องนี้ในช่วงนี้"}</h1>
+        <div className="nxpz-two">
+          {block("ackMin", "ackSla", "เวลาตอบรับเฉลี่ย", "ตั้งแต่แจ้งถึงเจ้าหน้าที่ตอบรับ")}
+          {block("resMin", "resSla", "เวลาแก้เสร็จเฉลี่ย", g === "prog" ? "ถึงส่งทดสอบหรือปิดงาน" : "ถึงปิดงานหรือส่งซ่อม ไม่นับช่วงรออะไหล่")}
+        </div>
+        <p className="nxpz-aside">นับเป็นเวลาทำการ · เส้นประ = เกณฑ์ SLA ของความสำคัญนั้น (ไว้อ้างอิง) · ผลตัดสินว่าทัน SLA กี่เปอร์เซ็นต์อยู่ที่สไลด์ของตัวชี้วัด SLA</p>
+      </div>
+    );
+  };
+  const satisfaction = () => {
+    const l = scopeReqs, closed = l.filter((r) => r.status === "closed"), rated = l.filter((r) => r.rating != null), a = average(rated.map((r) => r.rating!));
+    const comments = rated.filter((r) => r.comment);
+    return (
+      <div className="nxpz-slide">
+        {statEye("ความพึงพอใจ")}
+        <h1 className="nxpz-h1">{a != null ? `คะแนนเฉลี่ย ${a.toFixed(1)} จาก 5 · ให้คะแนน ${rated.length} จาก ${closed.length} ใบที่ปิดแล้ว` : "ยังไม่มีผู้แจ้งให้คะแนนในช่วงนี้"}</h1>
+        <div className="nxpz-two">
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>การกระจายของคะแนน</h2><span className="nxpz-aside">ให้คะแนน {rated.length} จาก {closed.length} ใบที่ปิดแล้ว</span></div>
+            <div className="nxpz-stars">
+              {[5, 4, 3, 2, 1].map((n) => { const c = rated.filter((r) => r.rating === n).length; return <div key={n}><span>{n} ดาว</span><u><i style={{ width: `${rated.length ? (c / rated.length) * 100 : 0}%` }} /></u><span>{c}</span></div>; })}
+            </div>
+          </section>
+          <section className="nx-card nx-still nxpz-box">
+            <div className="nxpz-kh"><h2>ความเห็นจากผู้แจ้ง</h2></div>
+            {comments.length
+              ? comments.slice(0, 4).map((r) => <p key={r.no} className="nxpz-lead">“{r.comment}” <small className="nxpz-aside">{r.rating} ดาว{r.department ? ` · ${r.department}` : ""}</small></p>)
+              : <p className="nxpz-empty">ยังไม่มีความเห็น ผู้แจ้งให้คะแนนได้จากหน้าติดตามคำร้องหลังปิดงาน</p>}
+          </section>
+        </div>
+      </div>
+    );
+  };
+
+  const follow = () => {
+    const l = inMonth.filter((m) => { const s = periodOf(m, month)!.status; return (s === "fail" || s === "empty") && (!statusFilter || s === statusFilter); });
+    return (
+      <div className="nxpz-slide">
+        <div className="nxpz-eye"><span>ข้อที่ต้องติดตาม</span><span>{TF(month)} {be}</span></div>
+        <h1 className="nxpz-h1">{l.length ? `${l.length} ข้อที่ต้องติดตามต่อ` : "เดือนนี้ไม่มีข้อที่ต้องติดตาม"}</h1>
+        {l.length ? (
+          <div className="nxpz-follow">
+            {l.map((m) => {
+              const p = periodOf(m, month)!, n = p.note, st = failStreak(m, month);
+              return (
+                <article key={m.key} className="nxpz-fi" data-s={p.status}>
+                  <Code m={m} />
+                  <div><h3>{m.name}</h3><small>{p.value != null ? `${p.valueText} · ` : ""}เป้า {m.targetText ?? "—"}{st >= 2 ? ` · ไม่ถึงเป้า ${st} เดือนติดกัน` : ""}</small></div>
+                  <p>
+                    {p.status === "empty" ? (m.auto ? "ระบบยังไม่มีข้อมูลของเดือนนี้ให้คำนวณ" : "ยังไม่ได้กรอกผลของเดือนนี้")
+                      : n && (n.cause || n.fix || n.owner || n.due) ? (
+                        <>
+                          {n.cause && <><b>สาเหตุ</b> {n.cause} </>}{n.fix && <>· <b>แก้ไข</b> {n.fix} </>}{n.owner && <>· <b>ผู้รับผิดชอบ</b> {n.owner} </>}{n.due && <>· <b>กำหนด</b> {n.due}</>}
+                        </>
+                      ) : "ยังไม่ได้เขียนคำอธิบายของงวดนี้"}
+                  </p>
+                  <button type="button" className="nxr-btn" onClick={() => openKpi(m.key)}>ดูข้อนี้<ChevronRight aria-hidden="true" /></button>
+                </article>
+              );
+            })}
+          </div>
+        ) : <p className="nxpz-empty">ทุกข้อที่ตัดสินผลแล้วถึงเป้า และไม่มีข้อที่ค้างกรอก</p>}
+      </div>
+    );
+  };
+
+  const yearSlide = () => {
+    const trend = passRateByMonth(metrics.filter((m) => !team || m.role === team));
+    const pts: PresentChartPoint[] = trend.map((t) => ({
+      month: t.month, label: TM(t.month), full: `${TF(t.month)} ${be}`, v: t.month <= maxMonth ? t.rate : null, valueText: t.rate != null ? `${t.rate}%` : undefined,
+      part: t.month === inProgressMonth, tip: t.due ? `ถึงเป้า ${t.pass} จาก ${t.due} ข้อ` : undefined,
+    }));
+    return (
+      <div className="nxpz-slide">
+        <div className="nxpz-eye"><span>ภาพรวมทั้งปี</span><span>ปี {be}</span></div>
+        <div className="nxpz-year">
+          <section className="nx-card nx-still nxpz-mx">
+            <div className="nxpz-kh"><h2>ผลรายเดือนของชุดที่นำเสนอ</h2><span className="nxpz-aside">กดช่องเพื่อไปที่ข้อและเดือนนั้น</span></div>
+            <div className="nxpz-mxr hd"><span>ตัวชี้วัด</span>{monthNames.short.map((t, i) => <em key={t} className={i + 1 === month ? "on" : undefined}>{t}</em>)}</div>
+            {shown.length ? shown.map((m) => (
+              <div key={m.key} className="nxpz-mxr">
+                <span><Code m={m} />{m.name}</span>
+                {monthNames.short.map((t, i) => {
+                  const q = periodOf(m, i + 1);
+                  return q
+                    ? <button key={t} type="button" className={`nxpz-cell${i + 1 === month ? " on" : ""}`} data-s={q.status} disabled={i + 1 > maxMonth} aria-label={`${m.name} ${q.label}: ${KPI_STATUS_META[q.status].label}${q.value != null ? ` ${q.valueText}` : ""}`} onClick={() => openKpi(m.key, i + 1)}>{KPI_STATUS_META[q.status].glyph}</button>
+                    : <span key={t} className="nxpz-na" title="ไม่ได้บังคับใช้ในงวดนี้">·</span>;
+                })}
+              </div>
+            )) : <p className="nxpz-empty">ไม่มีตัวชี้วัดที่ตรงกับตัวกรอง</p>}
+            <div className="nxpz-lgd" style={{ marginTop: 10 }}>{LEGEND.map((s) => <Status key={s} status={s} label={withGlyph(s)} />)}</div>
+          </section>
+          <section className="nx-card nx-still nxpz-kr">
+            <div className="nxpz-kh"><h2>% ผ่านเกณฑ์รวมทุกข้อ รายเดือน</h2></div>
+            <div className="nxpz-lgd"><span data-c={1}><i />ร้อยละของข้อที่ถึงเป้า{teamLabel ? ` · ${shortRole(teamLabel)}` : ""}</span><span>เส้นประ = เดือนที่ยังไม่จบ</span></div>
+            <PresentChart points={pts} kind="line" max={100} suffix="%" selected={month} onPick={(mo) => refilter({ month: mo })} ariaLabel="ร้อยละของข้อที่ถึงเป้า รายเดือน" />
+          </section>
+        </div>
+      </div>
+    );
+  };
+
+  const end = () => (
+    <div className="nxpz-slide nxpz-cover">
+      <div className="nxpz-eye"><span>จบการนำเสนอ</span><span>{TF(month)} {be}</span></div>
+      <h1>คำถามและข้อเสนอแนะ</h1>
+      <div className="nxpz-glance">{(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <Pill key={s} status={s}>{KPI_STATUS_META[s].label} {counts[s]} ข้อ</Pill>)}</div>
+      <div className="nxpz-acts">
+        <button type="button" className="nxr-btn" onClick={() => go(1)}>กลับไปหน้าสรุปเดือน</button>
+        <button type="button" className="nxr-btn" onClick={() => setOverlay({ kind: "toc" })}><LayoutGrid aria-hidden="true" />เปิดสารบัญ</button>
+        <button type="button" className="nxr-btn" onClick={() => router.push(exitHref)}>ออกจากการนำเสนอ</button>
+      </div>
+    </div>
+  );
+
+  const body = (s: PresentSlide) => {
+    switch (s.type) {
+      case "cover": return cover();
+      case "summary": return summary();
+      case "work": return work();
+      case "who": return who();
+      case "types": return types();
+      case "speed": return speed();
+      case "satisfaction": return satisfaction();
+      case "kpi": { const m = metrics.find((x) => x.key === s.key); return m && periodOf(m, month) ? kpiSlide(m) : summary(); }
+      case "follow": return follow();
+      case "year": return yearSlide();
+      default: return end();
+    }
+  };
+
+  // ───────── หน้าต่าง ─────────
+  const closeOverlay = () => setOverlay(null);
+  const overlayNode = () => {
+    if (!overlay) return null;
+    if (overlay.kind === "toc") return (
+      <Panel onClose={closeOverlay} label="สารบัญ" title={`สารบัญ · ${TF(month)} ${be}`}>
+        <div className="nxpz-toc">
+          {slides.map((s, i) => (
+            <button key={`${s.type}:${"key" in s ? s.key : ""}`} type="button" data-s={s.type === "kpi" ? s.status : undefined} aria-current={i === index} onClick={() => go(i)}>
+              <small>{i + 1}{s.type === "kpi" ? ` · ${s.code}` : ""}</small><b>{s.title}</b>{s.type === "kpi" && <Status status={s.status} />}
+            </button>
+          ))}
+        </div>
+      </Panel>
+    );
+    if (overlay.kind === "help") return (
+      <Panel onClose={closeOverlay} label="ปุ่มลัด" title="ปุ่มลัดระหว่างนำเสนอ" narrow>
+        <ul className="nxpz-help">
+          {[["ถัดไป", "→ · Space · PageDown"], ["ย้อนกลับ", "← · PageUp"], ["หน้าแรก / หน้าสุดท้าย", "Home · End"], ["เดือนก่อนหน้า / เดือนถัดไป", "[ · ]"], ["สารบัญ", "G"], ["เต็มจอ", "F"], ["ตัวชี้ (จุดแดง)", "P"], ["ซ่อนแถบควบคุม", "H"], ["ปิดหน้าต่าง / แสดงแถบควบคุม", "Esc"]].map(([a, b]) => <li key={a}><span>{a}</span><kbd>{b}</kbd></li>)}
+        </ul>
+        <p className="nxpz-lead" style={{ fontSize: 14.5 }}>รีโมตกดสไลด์ (clicker) ใช้ได้ทันที เพราะส่งปุ่ม PageUp / PageDown · ออกจากการนำเสนอด้วยปุ่ม “ออก” มุมขวาบน</p>
+      </Panel>
+    );
+    if (overlay.kind === "records") {
+      const m = metrics.find((x) => x.key === overlay.key);
+      return m ? <Panel onClose={closeOverlay} label="รายการที่นับ" title={`${m.code} ${m.name} · รายการที่นับ ${TF(month)}`}><RecordsBody metricKey={m.key} year={year} month={month} /></Panel> : null;
+    }
+    const o = overlay;
+    const rows = scopeReqs.filter((r) => o.by === "d" ? (r.department || "ไม่ระบุ") === o.key : o.by === "w" ? (r.reporter || "ไม่ระบุ") === o.key
+      : o.by === "t" ? (r.types.length ? r.types.includes(o.key) : o.key === "ไม่ระบุ") : o.by === "p" ? r.priority === o.key : r.streamCode === o.key);
+    // "ปริมาณงาน" นับเฉพาะเดือนที่เลือกเสมอ (ไม่ตามปุ่มสะสม)
+    const list = o.by === "s" ? teamReqs.filter((r) => r.month === month && r.streamCode === o.key) : rows;
+    return (
+      <Panel onClose={closeOverlay} label="รายการคำร้อง" title={`${o.label} · ${list.length} ใบ`}>
+        <div style={{ overflowX: "auto" }}>
+          <table className="nxpz-rt">
+            <thead><tr><th>เลขที่</th><th>เรื่องที่แจ้ง</th><th>ผู้แจ้ง</th><th>แผนก</th><th>ความสำคัญ</th><th>สถานะ</th><th>ตอบรับใน</th></tr></thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.no}>
+                  <td className="no">{r.no}</td><td className="w">{r.summary}</td><td data-l="ผู้แจ้ง">{r.reporter}</td><td data-l="แผนก">{r.department ?? "—"}</td>
+                  <td data-l="ความสำคัญ">{r.priorityLabel}</td><td data-l="สถานะ">{r.statusLabel}</td><td data-l="ตอบรับใน">{formatMinutes(r.ackMin)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    );
+  };
+
+  if (!mounted) return <p className="nxkpi-empty" role="status">กำลังเปิดโหมดนำเสนอ…</p>;
+  const isDark = resolvedTheme === "dark";
+
+  return (
+    <FullscreenPortal active>
+      <div className={fontVars}>
+      <div className="nasx nxpz-root">
+        <div className={`nxr nxkpi nxpz${bare ? " bare" : ""}${pointer ? " pointing" : ""}`}>
+          <header className="nxpz-top">
+            <div className="nxpz-brand"><b>นำเสนอ KPI</b><span>{teamLabel ? shortRole(teamLabel) : "ทุกทีม"} · {shown.length} ตัวชี้วัด</span></div>
+            <div className="nxpz-month">
+              <button type="button" className="nxr-btn ico" aria-label="เดือนก่อนหน้า" disabled={month <= 1} onClick={() => refilter({ month: month - 1 })}><ChevronLeft aria-hidden="true" /></button>
+              <select className="nxpz-sel" aria-label="เดือนที่นำเสนอ" value={month} onChange={(e) => refilter({ month: Number(e.target.value) })}>
+                {monthNames.full.slice(0, maxMonth).map((t, i) => <option key={t} value={i + 1}>{t} {be}{i + 1 === inProgressMonth ? " (ยังไม่จบ)" : ""}</option>)}
+              </select>
+              <button type="button" className="nxr-btn ico" aria-label="เดือนถัดไป" disabled={month >= maxMonth} onClick={() => refilter({ month: month + 1 })}><ChevronRight aria-hidden="true" /></button>
+            </div>
+            <button type="button" className="nxr-btn nxpz-ftoggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}><Filter aria-hidden="true" />ตัวกรอง{team || statusFilter ? " · ใช้อยู่" : ""}</button>
+            <div className={`nxpz-filters${filtersOpen ? " open" : ""}`}>
+              <div className="nx-seg" role="group" aria-label="ทีม">
+                <button type="button" aria-pressed={team === ""} onClick={() => refilter({ team: "" })}>ทุกทีม</button>
+                {roles.map(([k, l]) => <button key={k} type="button" aria-pressed={team === k} onClick={() => refilter({ team: k })}>{shortRole(l)}</button>)}
+              </div>
+              <div className="nxpz-chips" role="group" aria-label="สถานะ">{statusChips}</div>
+            </div>
+            <div className="nxpz-tools">
+              <button type="button" className="nxr-btn ico" aria-label={isDark ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด"} title="โหมดสว่างเหมาะกับห้องที่โปรเจกเตอร์สู้แสงไม่ได้" onClick={() => setTheme(isDark ? "light" : "dark")}>{isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>
+              <button type="button" className="nxr-btn ico" aria-label="เต็มจอ" title="เต็มจอ (F)" onClick={toggleFullscreen}><Maximize aria-hidden="true" /></button>
+              <button type="button" className="nxr-btn" aria-label="ออกจากการนำเสนอ" onClick={() => router.push(exitHref)}><X aria-hidden="true" /><span className="lbl">ออก</span></button>
+            </div>
+          </header>
+
+          <main className="nxpz-stage" ref={stageRef}
+            onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => {
+              const x0 = touchX.current; touchX.current = null;
+              if (x0 == null || overlay || (e.target as HTMLElement).closest(".nxpz-plot, .nxpz-tblw, select")) return;
+              const dx = e.changedTouches[0].clientX - x0;
+              if (Math.abs(dx) > 70) go(Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1)));
+            }}>
+            <React.Fragment key={`${index}:${month}:${team}:${statusFilter}`}>{body(slide)}</React.Fragment>
+          </main>
+
+          <footer className="nxpz-nav">
+            <div className="nxpz-navl">
+              <button type="button" className="nxr-btn" disabled={index === 0} aria-label="สไลด์ก่อนหน้า" onClick={() => go(index - 1)}><ChevronLeft aria-hidden="true" /><span className="lbl">ย้อนกลับ</span></button>
+              <button type="button" className="nxr-btn" aria-label={`สารบัญ สไลด์ ${index + 1} จาก ${slides.length}`} onClick={() => setOverlay({ kind: "toc" })}><LayoutGrid aria-hidden="true" />{index + 1} / {slides.length}</button>
+            </div>
+            <div className="nxpz-prog" role="group" aria-label="ไปที่สไลด์">
+              {slides.map((s, i) => (
+                <button key={`${s.type}:${"key" in s ? s.key : ""}`} type="button" className="nxpz-seg" data-s={s.type === "kpi" ? s.status : undefined} aria-current={i === index} aria-label={`${i + 1}. ${s.title}`} title={`${i + 1}. ${s.title}`} onClick={() => go(i)}><i /></button>
+              ))}
+            </div>
+            <div className="nxpz-navr">
+              <button type="button" className="nxr-btn ico wide" aria-pressed={pointer} aria-label="ตัวชี้ จุดแดงตามเมาส์" title="ตัวชี้ (P)" onClick={() => setPointer((v) => !v)}><Crosshair aria-hidden="true" /></button>
+              <button type="button" className="nxr-btn ico wide" aria-label="ปุ่มลัดทั้งหมด" title="ปุ่มลัด (?)" onClick={() => setOverlay({ kind: "help" })}><CircleHelp aria-hidden="true" /></button>
+              <Elapsed />
+              <button type="button" className="nxr-btn pri" disabled={index >= slides.length - 1} aria-label="สไลด์ถัดไป" onClick={() => go(index + 1)}><span className="lbl">ถัดไป</span><ChevronRight aria-hidden="true" /></button>
+            </div>
+          </footer>
+
+          {overlayNode()}
+          {pointer && <div ref={dotRef} className="nxpz-dot" style={{ left: -99 }} />}
+        </div>
+      </div>
+      </div>
+    </FullscreenPortal>
+  );
+}
+
+function Pill({ status, children }: { status?: string; children?: React.ReactNode }) {
+  return <span className="nxpz-pill" data-s={status}>{children ?? (status ? withGlyph(status as KpiStatus) : null)}</span>;
+}
+function Code({ m }: { m: { code: string } }) {
+  return <span className="nxkpi-code">{m.code}</span>;
+}
+/** ตัวเลขพระเอก: แยกหน่วย ("100%" / "10 นาที") ไปเป็นตัวเล็ก */
+function BigNum({ text }: { text: string }) {
+  const r = /^([\d.,]+)\s*(.*)$/.exec(text);
+  return <span className="nxpz-num">{r ? <>{r[1]}{r[2] && <small>{r[2]}</small>}</> : text}</span>;
+}
+function Panel({ label, title, narrow, onClose, children }: { label: string; title: React.ReactNode; narrow?: boolean; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="nxpz-ov" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="nxpz-panel" role="dialog" aria-modal="true" aria-label={label} style={narrow ? { width: "min(100%, 760px)" } : undefined}>
+        <div className="nxpz-ph"><h2>{title}</h2><button type="button" className="nxr-btn ico" autoFocus onClick={onClose} aria-label={`ปิด${label}`}><X aria-hidden="true" /></button></div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+/** เวลาที่ใช้ไปตั้งแต่เปิดโหมดนำเสนอ — เริ่มนับหลัง mount (ห้ามอ่านนาฬิกาตอน render) */
+function Elapsed() {
+  const [sec, setSec] = React.useState(0);
+  React.useEffect(() => {
+    const t0 = Date.now();
+    const id = window.setInterval(() => setSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <span className="nxpz-clock" title="เวลาที่ใช้ไป">{String(Math.floor(sec / 60)).padStart(2, "0")}:{String(sec % 60).padStart(2, "0")}</span>;
+}
+
+/** รายการที่นับของงวด — โหลดเมื่อเปิด (getKpiPeriodRecords ชุดเดียวกับใบ KPI) กรองตามผลได้ */
+function RecordsBody({ metricKey, year, month }: { metricKey: string; year: number; month: number }) {
+  const [state, setState] = React.useState<{ loading: boolean; error?: string; columns: string[]; records: KpiRecord[] }>({ loading: true, columns: [], records: [] });
+  const [outcome, setOutcome] = React.useState<"" | "missed" | "excluded" | "counted">("");
+  React.useEffect(() => {
+    let alive = true;
+    getKpiPeriodRecords({ metricKey, year, month }).then((res) => {
+      if (!alive) return;
+      if (res.success && res.data) setState({ loading: false, columns: res.data.columns, records: res.data.records });
+      else setState({ loading: false, error: res.error ?? "โหลดรายการไม่สำเร็จ", columns: [], records: [] });
+    }).catch(() => { if (alive) setState({ loading: false, error: "โหลดรายการไม่สำเร็จ ลองเปิดใหม่อีกครั้ง", columns: [], records: [] }); });
+    return () => { alive = false; };
+  }, [metricKey, year, month]);
+
+  if (state.loading) return <p className="nxpz-empty" role="status">กำลังโหลดรายการ…</p>;
+  if (state.error) return <p className="nxpz-empty" role="alert">{state.error}</p>;
+  const count = (o: string) => state.records.filter((r) => !o || r.outcome === o).length;
+  const list = state.records.filter((r) => !outcome || r.outcome === outcome);
+  const wide = (c: string) => /เรื่อง|ชื่องาน/.test(c);
+  return (
+    <>
+      <div className="nxpz-chips" role="group" aria-label="กรองรายการตามผล">
+        {([["", "ทั้งหมด", "all"], ["missed", "ไม่ถึงเป้า", "fail"], ["excluded", "ตัดออก / รอผล", "excluded"], ["counted", "นับเข้าเป้า", "pass"]] as const).map(([o, l, s]) => (
+          <button key={s} type="button" className="nxpz-chip" data-s={s} aria-pressed={outcome === o} onClick={() => setOutcome(o)}><i />{l} <b>{count(o)}</b></button>
+        ))}
+      </div>
+      {list.length ? (
+        <div style={{ overflowX: "auto" }}>
+          <table className="nxpz-rt">
+            <thead><tr><th>รายการ</th><th>ผล</th>{state.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id}>
+                  <td className="no">{r.label}</td>
+                  <td><Status status={r.outcome} label={r.outcomeLabel} /></td>
+                  {r.cells.map((c, i) => <td key={state.columns[i] ?? i} data-l={state.columns[i]} className={wide(state.columns[i] ?? "") ? "w" : undefined}>{c ?? "—"}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="nxpz-empty">ไม่มีรายการที่ตรงกับตัวกรองนี้</p>}
+    </>
+  );
+}

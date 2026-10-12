@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import * as RP from "@radix-ui/react-popover";
-import { Check, ChevronRight, Download, Lock, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, Download, Lock, MoreHorizontal, Presentation } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -290,6 +290,7 @@ function OverviewTools({ year, years, pdfSpec, canAdmin }: { year: number; years
         onChange={(e) => { const y = e.target.value; startTransition(() => router.push(`/kpi?year=${y}`)); }}>
         {years.map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
       </select>
+      <Link className="nxr-btn" href={`/kpi/present?year=${year}`}><Presentation aria-hidden="true" />นำเสนอ</Link>
       <button type="button" className="nxr-btn" disabled={busy} onClick={exportPdf}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ส่งออก PDF ภาพรวม"}</button>
       <DropdownMenu>
         <DropdownMenuTrigger className="nxr-btn" aria-label="ตัวเลือกเพิ่มเติม"><MoreHorizontal aria-hidden="true" /></DropdownMenuTrigger>
