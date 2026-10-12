@@ -10,9 +10,9 @@ import dynamic from "next/dynamic";
  * ไม่งั้นเนื้อหาใต้กราฟจะกระโดดตอนกราฟโหลดเสร็จ
  */
 const Fallback = () => (
-  <div
-    className="mx-auto w-full animate-pulse rounded-xl bg-muted/30"
-    style={{ maxWidth: 430, aspectRatio: "1", minHeight: 360 }}
+  <span
+    className="nx-sk"
+    style={{ width: "100%", maxWidth: 430, margin: "0 auto", aspectRatio: "1", minHeight: 360 }}
   />
 );
 

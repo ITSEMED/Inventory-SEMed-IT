@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Maximize, Minimize } from "lucide-react";
 
-/** ปุ่มสลับแสดงผลเต็มหน้าจอ (Fullscreen API) — ใช้ตอนเปิดโชว์บอร์ดบนทีวี/จอใหญ่ */
+/** ปุ่มสลับแสดงผลเต็มหน้าจอ (Fullscreen API ของเบราว์เซอร์ทั้งเอกสาร ไม่ใช่ fixed inset-0) — ใช้ตอนเปิดโชว์บอร์ดบนทีวี/จอใหญ่ */
 export function FullscreenButton() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -30,20 +30,9 @@ export function FullscreenButton() {
       aria-pressed={isFullscreen}
       aria-label={isFullscreen ? "ออกจากโหมดเต็มหน้าจอ" : "แสดงผลเต็มหน้าจอ"}
       title={isFullscreen ? "ออกจากโหมดเต็มหน้าจอ" : "แสดงผลเต็มหน้าจอ"}
-      style={{
-        display: "grid",
-        placeItems: "center",
-        width: 34,
-        height: 34,
-        border: "1px solid var(--pb-line)",
-        borderRadius: 999,
-        color: "var(--pb-dim)",
-        transition: "color .15s, border-color .15s",
-      }}
-      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--pb-acc)"; e.currentTarget.style.borderColor = "var(--pb-acc)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--pb-dim)"; e.currentTarget.style.borderColor = "var(--pb-line)"; }}
+      className="nxr-btn nxpb-icon"
     >
-      {isFullscreen ? <Minimize size={15} aria-hidden /> : <Maximize size={15} aria-hidden />}
+      {isFullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
     </button>
   );
 }

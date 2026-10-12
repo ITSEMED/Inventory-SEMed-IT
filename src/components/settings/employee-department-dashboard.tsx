@@ -2,6 +2,7 @@
 
 /**
  * EmployeeDepartmentDashboard — สรุปจำนวนพนักงานแยกตามแผนก + คนเข้า-คนออก + รายชื่อทั้งหมดต่อแผนก
+ * ธีม nx (ตัวย่อ nxed-, โครงหน้า <DataPage>) — ต้องอยู่ใต้ .nasx ของ page.tsx
  *
  * ไม่ใช้ <DataTable> เพราะข้อมูลไม่ใช่ตารางแบนแถวเดียว — เป็นรายการที่ "จัดกลุ่มตามแผนก" ก่อน
  * แล้วแต่ละกลุ่มโชว์เป็นการ์ดคน (รูป+ชื่อ+ตำแหน่ง) ไม่ใช่คอลัมน์ตัวเลข/ข้อความเรียงแถว
@@ -12,22 +13,18 @@
  * นับได้เฉพาะคนที่ระบุวันที่ไว้แล้ว — แถบเตือนด้านล่างบอกจำนวนคนที่ยังไม่ระบุ กันตัวเลขหลอกตาว่าครบ
  * สูตรทั้งหมดมาจากจุดเดียว: src/lib/employee-turnover.ts (deptTurnover/turnoverRangeForPreset)
  * ห้ามคำนวณ % หรือช่วงวันที่ซ้ำเองที่นี่
+ *
+ * กราฟวาดด้วย CSS ล้วน (แท่งแนวนอน มีตัวเลขกำกับทุกแท่ง จึงไม่ต้องมี tooltip) — สีมาจาก token ของธีมเท่านั้น
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Search, Users, Building2, UserPlus, LogOut, TrendingDown, AlertTriangle } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
-import { Input } from "@/components/ui/input";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { SectionCard } from "@/components/ui/section-card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Avatar } from "@/components/ui/avatar";
-import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
-import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
-import { CHART_COLOR } from "@/lib/chart-palette";
-import { cn, employeeDisplayName } from "@/lib/utils";
+import { Search, Building2, AlertTriangle, BarChart3, Table2 } from "lucide-react";
+import { DataPage } from "@/components/settings/nx-data-parts";
+import { initials } from "@/lib/user-display";
+import { employeeDisplayName } from "@/lib/utils";
 import { deptTurnover, turnoverRangeForPreset, TURNOVER_PRESET_LABEL, type TurnoverPreset, type DeptTurnover } from "@/lib/employee-turnover";
+import "./nx-settings-empdash.css";
 
 export type DeptPerson = {
   id: number;
@@ -50,25 +47,22 @@ export type DeptGroup = {
 };
 
 type BarRow = { name: string; value: number; id: number | null };
-type TurnoverBarRow = { name: string; joined: number; leftNeg: number; left: number; id: number | null };
+type TurnoverBarRow = { name: string; joined: number; left: number; id: number | null };
 type SortMode = "count" | "joined" | "left";
 
-function DeptTick({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value: string }; fill?: string }) {
-  const text = payload?.value ?? "";
-  const short = text.length > 14 ? text.slice(0, 13) + "…" : text;
-  return (
-    <text x={x} y={y} dy={4} dx={-4} textAnchor="end" transform={`rotate(-35, ${x}, ${y})`} fontSize={10} fill={fill}>
-      {short}
-    </text>
-  );
-}
-
 const PRESETS: TurnoverPreset[] = ["3m", "6m", "12m", "fiscal"];
+const SORTS: { key: SortMode; label: string }[] = [
+  { key: "count", label: "จำนวนคน" },
+  { key: "joined", label: "เข้ามากสุด" },
+  { key: "left", label: "ออกมากสุด" },
+];
+const pct = (v: number, max: number) => ({ "--p": `${max > 0 ? Math.max(0, (v / max) * 100) : 0}%` }) as CSSProperties;
 
 export function EmployeeDepartmentDashboard({ groups, totalEmployees }: { groups: DeptGroup[]; totalEmployees: number }) {
   const [q, setQ] = useState("");
   const [preset, setPreset] = useState<TurnoverPreset>("3m");
   const [sortMode, setSortMode] = useState<SortMode>("count");
+  const [asTable, setAsTable] = useState(false);
 
   const activeCount = useMemo(() => groups.reduce((s, g) => s + g.people.filter((p) => p.isActive).length, 0), [groups]);
   const inactiveCount = totalEmployees - activeCount;
@@ -91,19 +85,22 @@ export function EmployeeDepartmentDashboard({ groups, totalEmployees }: { groups
     () => groups.slice(0, 12).map((g) => ({ name: g.name, value: g.people.length, id: g.id })),
     [groups]
   );
+  const barMax = barData.reduce((m, r) => Math.max(m, r.value), 0);
+  const barTotal = barData.reduce((s, r) => s + r.value, 0);
 
   // กราฟเทียบ "เข้า vs ออก" — เรียงแผนกที่มีความเคลื่อนไหวมากสุดก่อน (เข้า+ออก) แสดง 12 แผนกแรก
-  // ออกวาดเป็นแท่งลบ (อ่านง่ายกว่าซ้อนแท่งเดียวกัน) — leftNeg คือค่าติดลบไว้วาด, left คือค่าจริงไว้โชว์ tooltip
+  // ออกวาดไปทางซ้าย เข้าวาดไปทางขวา (อ่านง่ายกว่าซ้อนแท่งเดียวกัน)
   const turnoverBarData: TurnoverBarRow[] = useMemo(() => {
     return groups
       .map((g) => {
         const t = turnoverByDept.get(g.id);
-        return { name: g.name, joined: t?.joined ?? 0, left: t?.left ?? 0, leftNeg: -(t?.left ?? 0), id: g.id };
+        return { name: g.name, joined: t?.joined ?? 0, left: t?.left ?? 0, id: g.id };
       })
       .filter((r) => r.joined > 0 || r.left > 0)
       .sort((a, b) => (b.joined + b.left) - (a.joined + a.left))
       .slice(0, 12);
   }, [groups, turnoverByDept]);
+  const turnoverMax = turnoverBarData.reduce((m, r) => Math.max(m, r.joined, r.left), 0);
 
   const needle = q.trim().toLowerCase();
   const filteredGroups = useMemo(() => {
@@ -128,158 +125,190 @@ export function EmployeeDepartmentDashboard({ groups, totalEmployees }: { groups
     });
   }, [groups, needle, sortMode, turnoverByDept]);
 
+  const presetLabel = TURNOVER_PRESET_LABEL[preset];
+
   return (
-    <div className="space-y-4">
-      {/* ช่วงเวลาที่ใช้คำนวณคนเข้า-คนออก */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">ช่วงเวลาคนเข้า-ออก:</span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="เลือกช่วงเวลาคนเข้า-ออก">
-          {PRESETS.map((p) => (
-            <button
-              key={p} type="button" aria-pressed={preset === p} onClick={() => setPreset(p)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-2xs font-semibold transition-colors",
-                preset === p ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {TURNOVER_PRESET_LABEL[p]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {(totalUnknownHireDate > 0 || totalUnknownResignDate > 0) && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-warm/30 bg-warm/10 px-3.5 py-2.5 text-xs text-warm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="m-0 leading-relaxed">
-            {totalUnknownHireDate > 0 && (
-              <>ยังไม่ระบุวันที่เริ่มงาน {totalUnknownHireDate} คน ({Math.round((totalUnknownHireDate / totalEmployees) * 100)}%){totalUnknownResignDate > 0 ? " · " : " — "}</>
-            )}
-            {totalUnknownResignDate > 0 && (
-              <>พ้นสภาพแล้วแต่ไม่ระบุวันที่พ้นสภาพ {totalUnknownResignDate} คน — </>
-            )}
-            ตัวเลขคนเข้า/ออกด้านล่างอาจต่ำกว่าความจริง กรอกย้อนหลังได้ที่{" "}
-            <Link href="/settings?tab=emp" className="font-semibold underline underline-offset-2">ทะเบียนพนักงาน</Link>
-          </p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="พนักงานทั้งหมด" value={String(totalEmployees)} sub={`${groups.length} แผนก · ทำงานอยู่ ${activeCount} · พ้นสภาพ ${inactiveCount}`} icon={Users} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile label="เข้าใหม่ในช่วง" value={String(overall.joined)} sub={TURNOVER_PRESET_LABEL[preset]} icon={UserPlus} accent={STAT_TILE_ACCENTS.emerald} />
-        <StatTile label="พ้นสภาพในช่วง" value={String(overall.left)} sub={TURNOVER_PRESET_LABEL[preset]} icon={LogOut} accent={STAT_TILE_ACCENTS.red} />
-        <StatTile label="อัตราออก" value={`${overallLeftRatePct}%`} sub={`จากฐาน ${overall.headcountAtStart} คนก่อนช่วงนี้`} icon={TrendingDown} accent={STAT_TILE_ACCENTS.amber} />
-      </div>
-
-      {barData.length > 0 && (
-        <SectionCard title="จำนวนพนักงานตามแผนก" icon={<Building2 className="h-4 w-4 text-primary" aria-hidden="true" />}>
-          <ChartDataToggle rows={barData.map((r) => ({ name: r.name, value: r.value }))} valueLabel="คน">
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={barData} barSize={22} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
-                <defs>
-                  <linearGradient id="deptHeadcountGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={CHART_COLOR.primary} stopOpacity={0.95} />
-                    <stop offset="100%" stopColor={CHART_COLOR.primary} stopOpacity={0.35} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="name" interval={0} height={70} axisLine={false} tickLine={false} tick={(props) => <DeptTick {...props} fill={CHART_COLOR.tick} />} />
-                <YAxis tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip
-                  content={
-                    <ChartTooltip
-                      hideLabel
-                      renderLabel={(first) => {
-                        const r = first.payload as unknown as BarRow | undefined;
-                        return r ? <p className="text-xs font-semibold tracking-tight text-foreground">{r.name}</p> : null;
-                      }}
-                      formatter={(e) => [<span key="v" className="text-xl">{e.value} <span className="text-xs font-normal text-muted-foreground">คน</span></span>, null]}
-                    />
-                  }
-                  cursor={CHART_CURSOR}
-                />
-                <Bar dataKey="value" radius={[8, 8, 2, 2]} fill="url(#deptHeadcountGrad)" />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartDataToggle>
-          {groups.length > 12 && (
-            <p className="mt-2 text-2xs text-muted-foreground">แสดงกราฟ 12 แผนกแรกที่มีคนมากที่สุด — รายชื่อทุกแผนกอยู่ด้านล่างครบ</p>
-          )}
-        </SectionCard>
-      )}
-
-      {turnoverBarData.length > 0 && (
-        <SectionCard title={`คนเข้า-คนออกตามแผนก (${TURNOVER_PRESET_LABEL[preset]})`} icon={<UserPlus className="h-4 w-4 text-primary" aria-hidden="true" />}>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={turnoverBarData} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
-              <XAxis dataKey="name" interval={0} height={70} axisLine={false} tickLine={false} tick={(props) => <DeptTick {...props} fill={CHART_COLOR.tick} />} />
-              <YAxis tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} tickFormatter={(v: number) => String(Math.abs(v))} />
-              <Tooltip
-                content={
-                  <ChartTooltip
-                    formatter={(e) => {
-                      const isLeft = e.name === "leftNeg";
-                      const val = isLeft ? (e.payload?.left as number | undefined) ?? 0 : e.value;
-                      return [<span key="v" className="text-sm font-bold">{val} <span className="text-2xs font-normal text-muted-foreground">คน</span></span>, isLeft ? "ออก" : "เข้า"];
-                    }}
-                  />
-                }
-                cursor={CHART_CURSOR}
-              />
-              <Bar dataKey="joined" name="เข้า" fill={CHART_COLOR.primary} radius={[6, 6, 0, 0]} />
-              <Bar dataKey="leftNeg" name="leftNeg" fill={CHART_COLOR.danger} radius={[0, 0, 6, 6]} />
-            </BarChart>
-          </ResponsiveContainer>
-          <div className="mt-2 flex items-center gap-4 text-2xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: CHART_COLOR.primary }} />เข้า</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: CHART_COLOR.danger }} />ออก</span>
-            <span>แสดงเฉพาะแผนกที่มีความเคลื่อนไหวในช่วงนี้ สูงสุด 12 แผนก</span>
+    <DataPage
+      className="nxed"
+      title="ภาพรวมพนักงานตามแผนก"
+      sub={`${totalEmployees} คน · ${groups.length} แผนก`}
+      back={{ href: "/settings?tab=emp", label: "ทะเบียนพนักงาน" }}
+    >
+      <div className="nxed-body">
+        {/* ช่วงเวลาที่ใช้คำนวณคนเข้า-คนออก */}
+        <div className="nxed-ctl">
+          <span>ช่วงเวลาคนเข้า-ออก:</span>
+          <div role="group" aria-label="เลือกช่วงเวลาคนเข้า-ออก">
+            {PRESETS.map((p) => (
+              <button key={p} type="button" className="nxdm-chip" aria-pressed={preset === p} onClick={() => setPreset(p)}>
+                {TURNOVER_PRESET_LABEL[p]}
+              </button>
+            ))}
           </div>
-        </SectionCard>
-      )}
+        </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="ค้นหาชื่อ, ชื่อเล่น, ตำแหน่ง, รหัสพนักงาน หรือชื่อแผนก…"
-          className="pl-9"
-          aria-label="ค้นหาพนักงานหรือแผนก"
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">เรียงตาม:</span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="เรียงการ์ดแผนก">
-          {([
-            { key: "count", label: "จำนวนคน" },
-            { key: "joined", label: "เข้ามากสุด" },
-            { key: "left", label: "ออกมากสุด" },
-          ] as { key: SortMode; label: string }[]).map((o) => (
-            <button
-              key={o.key} type="button" aria-pressed={sortMode === o.key} onClick={() => setSortMode(o.key)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-2xs font-semibold transition-colors",
-                sortMode === o.key ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
+        {(totalUnknownHireDate > 0 || totalUnknownResignDate > 0) && (
+          <div className="nxdm-box warn nxed-warn">
+            <AlertTriangle aria-hidden="true" />
+            <p>
+              {totalUnknownHireDate > 0 && (
+                <>ยังไม่ระบุวันที่เริ่มงาน {totalUnknownHireDate} คน ({Math.round((totalUnknownHireDate / totalEmployees) * 100)}%){totalUnknownResignDate > 0 ? " · " : " — "}</>
               )}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-      </div>
+              {totalUnknownResignDate > 0 && (
+                <>พ้นสภาพแล้วแต่ไม่ระบุวันที่พ้นสภาพ {totalUnknownResignDate} คน — </>
+              )}
+              ตัวเลขคนเข้า/ออกด้านล่างอาจต่ำกว่าความจริง กรอกย้อนหลังได้ที่{" "}
+              <Link href="/settings?tab=emp" className="nxed-lnk">ทะเบียนพนักงาน</Link>
+            </p>
+          </div>
+        )}
 
-      {filteredGroups.length === 0 ? (
-        <EmptyState icon={<Users className="h-8 w-8" />} title="ไม่พบผลลัพธ์" description={`ไม่มีพนักงานหรือแผนกที่ตรงกับ "${q}"`} />
-      ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredGroups.map((g) => (
-            <DeptCard key={g.id ?? "none"} group={g} turnover={turnoverByDept.get(g.id)} presetLabel={TURNOVER_PRESET_LABEL[preset]} />
-          ))}
+        <div className="nxdm-tiles" style={{ "--n": 4 } as CSSProperties}>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>พนักงานทั้งหมด</h3>
+            <strong>{totalEmployees}</strong>
+            <small>{groups.length} แผนก · ทำงานอยู่ {activeCount} · พ้นสภาพ {inactiveCount}</small>
+          </section>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>เข้าใหม่ในช่วง</h3>
+            <strong>{overall.joined}</strong>
+            <small>{presetLabel}</small>
+          </section>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>พ้นสภาพในช่วง</h3>
+            <strong>{overall.left}</strong>
+            <small>{presetLabel}</small>
+          </section>
+          <section className="nx-card nx-still nxdm-tile">
+            <h3>อัตราออก</h3>
+            <strong>{overallLeftRatePct}%</strong>
+            <small>จากฐาน {overall.headcountAtStart} คนก่อนช่วงนี้</small>
+          </section>
         </div>
-      )}
-    </div>
+
+        {(barData.length > 0 || turnoverBarData.length > 0) && (
+          <div className={turnoverBarData.length > 0 && barData.length > 0 ? "nxdm-two" : undefined}>
+            {barData.length > 0 && (
+              <section className="nxdm-sec">
+                <h2>
+                  <span>จำนวนพนักงานตามแผนก</span>
+                  <button type="button" className="nxr-btn" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
+                    {asTable ? <><BarChart3 aria-hidden="true" />ดูเป็นกราฟ</> : <><Table2 aria-hidden="true" />ดูเป็นตาราง</>}
+                  </button>
+                </h2>
+                <div className="nx-card nx-still nxed-pad">
+                  {asTable ? (
+                    <div className="nxed-tblw">
+                      <table className="nxed-tbl">
+                        <thead>
+                          <tr><th>รายการ</th><th>คน</th><th>สัดส่วน</th></tr>
+                        </thead>
+                        <tbody>
+                          {barData.map((r) => (
+                            <tr key={r.id ?? "none"}>
+                              <td>{r.name}</td>
+                              <td>{r.value.toLocaleString()}</td>
+                              <td>{barTotal > 0 ? `${((r.value / barTotal) * 100).toFixed(1)}%` : "-"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr><td>รวม</td><td>{barTotal.toLocaleString()}</td><td /></tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="nxed-bars" role="list">
+                      {barData.map((r) => (
+                        <div key={r.id ?? "none"} role="listitem" className="nxed-bar" title={`${r.name}: ${r.value} คน`}>
+                          <span>{r.name}</span>
+                          <span className="nxed-track" aria-hidden="true"><i style={pct(r.value, barMax)} /></span>
+                          <b>{r.value}<span className="sr-only"> คน</span></b>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {groups.length > 12 && (
+                    <p className="nxdm-note">แสดงกราฟ 12 แผนกแรกที่มีคนมากที่สุด — รายชื่อทุกแผนกอยู่ด้านล่างครบ</p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {turnoverBarData.length > 0 && (
+              <section className="nxdm-sec">
+                <h2><span className="nxed-sech" style={{ minHeight: 44 }}>คนเข้า-คนออกตามแผนก ({presetLabel})</span></h2>
+                <div className="nx-card nx-still nxed-pad">
+                  <div className="nxed-bars" role="list">
+                    {turnoverBarData.map((r) => (
+                      <div key={r.id ?? "none"} role="listitem" className="nxed-tv" title={`${r.name}: เข้า ${r.joined} คน · ออก ${r.left} คน`}>
+                        <span>{r.name}</span>
+                        <b><span className="sr-only">ออก </span>{r.left}</b>
+                        <span className="nxed-half out" aria-hidden="true">{r.left > 0 && <i style={pct(r.left, turnoverMax)} />}</span>
+                        <span className="nxed-half in" aria-hidden="true">{r.joined > 0 && <i style={pct(r.joined, turnoverMax)} />}</span>
+                        <b className="in"><span className="sr-only">เข้า </span>{r.joined}</b>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="nxed-leg">
+                    <span><i className="out" aria-hidden="true" />ออก (ซ้าย)</span>
+                    <span><i className="in" aria-hidden="true" />เข้า (ขวา)</span>
+                    <span>แสดงเฉพาะแผนกที่มีความเคลื่อนไหวในช่วงนี้ สูงสุด 12 แผนก</span>
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        <div className="nxdm-tools">
+          <label className="nxr-search">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="ค้นหาชื่อ, ชื่อเล่น, ตำแหน่ง, รหัสพนักงาน หรือชื่อแผนก…"
+              aria-label="ค้นหาพนักงานหรือแผนก"
+            />
+          </label>
+          <div className="nxed-ctl">
+            <span>เรียงตาม:</span>
+            <div role="group" aria-label="เรียงการ์ดแผนก">
+              {SORTS.map((o) => (
+                <button key={o.key} type="button" className="nxdm-chip" aria-pressed={sortMode === o.key} onClick={() => setSortMode(o.key)}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {filteredGroups.length === 0 ? (
+          <div className="nx-card nx-still nxdm-empty">
+            <b>ไม่พบผลลัพธ์</b>
+            ไม่มีพนักงานหรือแผนกที่ตรงกับ &quot;{q}&quot;
+          </div>
+        ) : (
+          <div className="nxed-grid">
+            {filteredGroups.map((g) => (
+              <DeptCard key={g.id ?? "none"} group={g} turnover={turnoverByDept.get(g.id)} presetLabel={presetLabel} />
+            ))}
+          </div>
+        )}
+      </div>
+    </DataPage>
   );
+}
+
+/** รูปพนักงาน — โหลดไม่ได้ (signed URL หมดอายุ) หรือไม่มีรูป ใช้อักษรย่อแทน */
+function PersonAvatar({ src, fullName }: { src: string | null; fullName: string }) {
+  const [broken, setBroken] = useState(false);
+  if (src && !broken) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="nxed-av" src={src} alt={fullName} width={34} height={34} loading="lazy" onError={() => setBroken(true)} />;
+  }
+  return <span className="nxed-av" aria-hidden="true">{initials(fullName)}</span>;
 }
 
 function DeptCard({ group, turnover, presetLabel }: { group: DeptGroup; turnover: DeptTurnover | undefined; presetLabel: string }) {
@@ -288,47 +317,42 @@ function DeptCard({ group, turnover, presetLabel }: { group: DeptGroup; turnover
   const hasKnownDates = t && t.headcountAtStart > 0;
   const joinedPct = t ? Math.round(t.joinedPct * 10) / 10 : 0;
   const leftPct = t ? Math.round(t.leftPct * 10) / 10 : 0;
-  const stayPct = Math.max(0, 100 - joinedPct - leftPct);
   const net = t?.net ?? 0;
 
   return (
-    <SectionCard
-      title={group.name}
-      icon={<Building2 className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />}
-      actions={
-        <div className="flex items-center gap-1.5">
+    <section className="nx-card nx-still nxed-dept">
+      <header>
+        <h3><Building2 aria-hidden="true" />{group.name}</h3>
+        <div className="nxed-pills">
           {t && net !== 0 && (
-            <span className={cn("neb-pill", net > 0 ? "border-primary/30 bg-primary/10 text-primary" : "border-destructive/30 bg-destructive/10 text-destructive")}>
-              {net > 0 ? `+${net}` : net}
+            <span className={`nxed-pill ${net > 0 ? "up" : "down"}`} title={`สุทธิในช่วง${presetLabel}`}>
+              <span className="sr-only">สุทธิ </span>{net > 0 ? `+${net}` : net}
             </span>
           )}
-          <span className="neb-pill">{group.people.length} คน</span>
+          <span className="nxed-pill">{group.people.length} คน</span>
         </div>
-      }
-      contentClassName="space-y-1"
-    >
-      {group.code && <p className="-mt-2 text-2xs text-muted-foreground">รหัสแผนก {group.code}</p>}
+      </header>
+      {group.code && <p className="nxed-sub">รหัสแผนก {group.code}</p>}
       {activeInGroup < group.people.length && (
-        <p className="-mt-1 text-2xs text-muted-foreground">ทำงานอยู่ {activeInGroup} · พ้นสภาพ {group.people.length - activeInGroup}</p>
+        <p className="nxed-sub">ทำงานอยู่ {activeInGroup} · พ้นสภาพ {group.people.length - activeInGroup}</p>
       )}
 
       {/* แถบ % คนเข้า-คนออก (เทียบกับฐานหัวคนก่อนช่วงที่เลือก)
           แผนกที่ headcountAtStart = 0 (ตั้งใหม่ ทุกคนเข้าในช่วงนี้) ยังต้องโชว์จำนวนคนเข้า/ออก —
           ซ่อนทั้งบล็อกจะขัดกับป้ายสุทธิ (+5) ที่หัวการ์ดซึ่งโชว์อยู่แล้ว — แค่ไม่มี % ให้คิดเท่านั้น */}
       {t && (t.joined > 0 || t.left > 0) ? (
-        <div className="-mx-0.5 mb-1 mt-2">
+        <div className="nxed-flow">
           {hasKnownDates && (
             <div
               role="img"
               aria-label={`ในช่วง${presetLabel}: เข้า ${t.joined} คน (${joinedPct}%), ออก ${t.left} คน (${leftPct}%), จากฐาน ${t.headcountAtStart} คน`}
-              className="flex h-2 w-full overflow-hidden rounded-full bg-muted/60"
+              className="nxed-mix"
             >
-              {joinedPct > 0 && <div style={{ width: `${Math.min(100, joinedPct)}%`, background: CHART_COLOR.primary }} />}
-              {leftPct > 0 && <div style={{ width: `${Math.min(100, leftPct)}%`, background: CHART_COLOR.danger }} />}
-              {stayPct > 0 && <div style={{ width: `${stayPct}%` }} className="bg-transparent" />}
+              {joinedPct > 0 && <i className="in" style={{ width: `${Math.min(100, joinedPct)}%` }} />}
+              {leftPct > 0 && <i className="out" style={{ width: `${Math.min(100, leftPct)}%` }} />}
             </div>
           )}
-          <p className={cn("text-2xs text-muted-foreground", hasKnownDates && "mt-1")}>
+          <p className="nxed-sub">
             {hasKnownDates
               ? `เข้า ${t.joined} (${joinedPct}%) · ออก ${t.left} (${leftPct}%)`
               : `เข้า ${t.joined} · ออก ${t.left} (ไม่มีฐานหัวคนก่อนช่วงนี้ให้คิด %)`}
@@ -336,23 +360,23 @@ function DeptCard({ group, turnover, presetLabel }: { group: DeptGroup; turnover
         </div>
       ) : t && t.unknownHireDate > 0 && t.unknownHireDate === group.people.length ? (
         // ทั้งแผนกไม่มีใครระบุวันเริ่มงานเลย — ห้ามวาดแถบ 0% เพราะจะอ่านผิดเป็น "ไม่มีคนเข้าออก"
-        <p className="mb-1 mt-2 text-2xs text-muted-foreground">ยังไม่ระบุวันเริ่มงาน {t.unknownHireDate} คน</p>
+        <p className="nxed-sub">ยังไม่ระบุวันเริ่มงาน {t.unknownHireDate} คน</p>
       ) : null}
 
-      <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
+      <ul className="nxed-people">
         {group.people.map((p) => (
-          <li key={p.id} className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/40">
-            <Avatar src={p.photoUrl} name={p.name} size={32} className="rounded-full" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-foreground">
+          <li key={p.id} className="nxed-person">
+            <PersonAvatar src={p.photoUrl} fullName={p.name} />
+            <div>
+              <b>
                 {employeeDisplayName(p.name, p.nickname)}
-                {!p.isActive && <span className="ml-1.5 rounded-full border border-border px-1.5 py-0.5 text-2xs font-normal text-muted-foreground">พ้นสภาพ</span>}
-              </p>
-              <p className="truncate text-2xs text-muted-foreground">{p.jobTitle ?? "ไม่ระบุตำแหน่ง"}{p.employeeCode ? ` · ${p.employeeCode}` : ""}</p>
+                {!p.isActive && <span className="nxed-off">พ้นสภาพ</span>}
+              </b>
+              <small>{p.jobTitle ?? "ไม่ระบุตำแหน่ง"}{p.employeeCode ? ` · ${p.employeeCode}` : ""}</small>
             </div>
           </li>
         ))}
       </ul>
-    </SectionCard>
+    </section>
   );
 }

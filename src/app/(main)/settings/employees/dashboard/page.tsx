@@ -1,9 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAuth } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
 import { EmployeeDepartmentDashboard, type DeptGroup } from "@/components/settings/employee-department-dashboard";
@@ -65,13 +65,12 @@ export default async function EmployeeDepartmentDashboardPage() {
       title="ภาพรวมพนักงานตามแผนก"
       subtitle={`${employees.length} คน · ${deptGroups.length} แผนก`}
     >
-      <Link
-        href="/settings?tab=emp"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> กลับไปทะเบียนพนักงาน
-      </Link>
-      <EmployeeDepartmentDashboard groups={deptGroups} totalEmployees={employees.length} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <EmployeeDepartmentDashboard groups={deptGroups} totalEmployees={employees.length} />
+        </div>
+      </div>
     </PageShell>
   );
 }

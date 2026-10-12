@@ -207,90 +207,48 @@ export function ProfileClip({
           e.currentTarget.style.setProperty("--pb-px", "0");
           e.currentTarget.style.setProperty("--pb-py", "0");
         }}
-        className="pb-panel"
-        style={{
-          position: "relative", aspectRatio: "3/4", overflow: "hidden",
-          background: "linear-gradient(180deg, color-mix(in oklch, var(--pb-acc) 7%, transparent), transparent 60%)",
-        }}
+        className="nx-card nx-still nxpb-clip"
       >
         {employee.clipUrl ? (
           <video
             ref={videoRef}
             poster={employee.clipPosterUrl ?? undefined}
             preload="auto"
-            className={reducedMotion ? undefined : "pb-anim-in"}
-            style={{
-              position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
-              transform: "translate3d(calc(var(--pb-px, 0) * 16px), calc(var(--pb-py, 0) * 12px), 0)",
-            }}
+            className={reducedMotion ? undefined : "nxpb-in"}
           />
         ) : (
-          <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 10, color: "var(--pb-ghost)", fontSize: "12.5px" }}>
+          <div className="nxpb-noclip">
             <Camera aria-hidden size={40} strokeWidth={1.3} />
             <span>ยังไม่มีคลิปโปรไฟล์ (.mp4)</span>
           </div>
         )}
 
-        {sweeping && (
-          <div
-            style={{
-              position: "absolute", left: 0, right: 0, height: "34%", pointerEvents: "none",
-              background: "linear-gradient(180deg, transparent, color-mix(in oklch, var(--pb-acc) 26%, transparent), transparent)",
-              animation: "pbSweep 1.15s cubic-bezier(.4,0,.2,1) both",
-            }}
-          />
-        )}
+        {sweeping && <div className="nxpb-sweep" aria-hidden="true" />}
 
-        {(["left-12-top-12-l-t", "right-12-top-12-r-t", "left-12-bottom-12-l-b", "right-12-bottom-12-r-b"] as const).map((key, i) => (
-          <div
-            key={key}
-            style={{
-              position: "absolute",
-              left: i % 2 === 0 ? 12 : undefined,
-              right: i % 2 === 1 ? 12 : undefined,
-              top: i < 2 ? 12 : undefined,
-              bottom: i >= 2 ? 12 : undefined,
-              width: 26, height: 26, opacity: 0.7,
-              borderLeft: i % 2 === 0 ? "1.5px solid var(--pb-acc)" : undefined,
-              borderRight: i % 2 === 1 ? "1.5px solid var(--pb-acc)" : undefined,
-              borderTop: i < 2 ? "1.5px solid var(--pb-acc)" : undefined,
-              borderBottom: i >= 2 ? "1.5px solid var(--pb-acc)" : undefined,
-            }}
-          />
+        {(["lt", "rt", "lb", "rb"] as const).map((key) => (
+          <div key={key} className={`nxpb-corner ${key}`} aria-hidden="true" />
         ))}
       </div>
 
       {canEdit && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={uploading}
-            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
-            <Camera size={14} aria-hidden /> {uploading ? "กำลังอัปโหลด…" : "เลือกคลิป .mp4"}
+        <div className="nxpb-tools">
+          <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Camera aria-hidden /> {uploading ? "กำลังอัปโหลด…" : "เลือกคลิป .mp4"}
+          </button>
+          <button type="button" className="nxr-btn" onClick={playClip} disabled={!employee.clipUrl}>
+            <RefreshCw aria-hidden /> เล่นซ้ำ
           </button>
           <button
-            onClick={playClip}
-            disabled={!employee.clipUrl}
-            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
-            <RefreshCw size={14} aria-hidden /> เล่นซ้ำ
-          </button>
-          <button
+            type="button"
+            className="nxr-btn"
             onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
             aria-pressed={loopClip}
-            className={loopClip ? "pb-variant-on" : undefined}
-            style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-dim)", display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            <Repeat size={14} aria-hidden /> วนไป–กลับ
+            <Repeat aria-hidden /> วนไป–กลับ
           </button>
           {employee.clipUrl && (
-            <button
-              onClick={handleRemove}
-              disabled={removing}
-              style={{ border: "1px solid var(--pb-line)", borderRadius: 999, padding: "6px 14px", fontSize: 12, color: "var(--pb-warn)", display: "inline-flex", alignItems: "center", gap: 6 }}
-            >
-              <Trash2 size={14} aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
+            <button type="button" className="nxr-btn dng" onClick={handleRemove} disabled={removing}>
+              <Trash2 aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
             </button>
           )}
           <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />

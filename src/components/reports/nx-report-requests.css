@@ -73,3 +73,5 @@
 @media print {
   .nxrq-trend { overflow: visible; flex-wrap: wrap; }
 }
+/* DatePicker กลาง (ui/date-picker) ใช้ h-11 บนมือถือแต่ sm:h-9 บนจอกว้าง = 38px ต่ำกว่าเป้ากด 44px */
+.nasx .nxrq button.h-11 { min-height: 44px; }

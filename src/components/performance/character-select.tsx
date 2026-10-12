@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import "@/app/(main)/performance/select.css";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import type { BoardEmployee } from "./types";
 
@@ -11,14 +10,6 @@ const CONFIRM_MS = 380;
 const PLAY_MODE_KEY = "pb-cs-play-mode";
 
 type PlayMode = "hover" | "all";
-
-/** สีประจำตัวการ์ดคงที่ต่อคน — derive จาก id ตรงๆ ไม่ต้องเก็บในฐานข้อมูล
- *  เดิมสุ่มทั้งวงล้อสี (id*47 % 360) ได้สีที่ไม่มีความหมายอะไร แถมบางค่าไปชนโทนแดง/ส้มที่ธีมใช้สื่อ
- *  สถานะ (destructive/warm) พอดี — ตอนนี้จำกัดให้อยู่ในตระกูลเขียวของธีมเท่านั้น (2569-08-20) */
-const CARD_HUES = [160, 168, 152, 174, 145] as const;
-function hueOf(id: number): number {
-  return CARD_HUES[id % CARD_HUES.length];
-}
 
 function initials(name: string): string {
   return name.trim().slice(0, 1).toUpperCase();
@@ -40,7 +31,6 @@ function FighterCard({
   onHoverPlay: (playing: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const hue = hueOf(employee.id);
   const [hoverCapable, setHoverCapable] = useState(true);
 
   useEffect(() => {
@@ -87,8 +77,7 @@ function FighterCard({
   return (
     <button
       type="button"
-      className={`cs-fighter${confirming ? " cs-confirming" : ""}${spotlit ? " cs-spotlit" : ""}`}
-      style={{ "--hue": hue } as React.CSSProperties}
+      className={`nxpb-fighter${confirming ? " confirm" : ""}${spotlit ? " spot" : ""}`}
       onClick={onSelect}
       onMouseEnter={useHover ? play : undefined}
       onMouseLeave={useHover ? stop : undefined}
@@ -96,11 +85,10 @@ function FighterCard({
       onBlur={useHover ? stop : undefined}
       aria-label={`เลือกดูข้อมูลของ ${employee.fullName}`}
     >
-      <div className="cs-attract-ring" aria-hidden />
-      <div className="cs-portrait">
+      <div className="nxpb-portrait">
         {employee.clipUrl ? (
           <>
-            <span className="cs-play-hint">{useHover ? "HOVER · PLAY" : ""}</span>
+            <span className="nxpb-hint">{useHover ? "HOVER · PLAY" : ""}</span>
             <video
               ref={videoRef}
               src={employee.clipUrl}
@@ -114,12 +102,12 @@ function FighterCard({
             />
           </>
         ) : (
-          <div className="cs-portrait-fallback" aria-hidden>{initials(employee.fullName)}</div>
+          <div className="nxpb-initial" aria-hidden>{initials(employee.fullName)}</div>
         )}
       </div>
-      <div className="cs-plate">
-        <span className="cs-name">{employee.fullName}</span>
-        <span className="cs-role">{employee.jobTitle ?? employee.departmentName ?? ""}</span>
+      <div className="nxpb-plate">
+        <b>{employee.fullName}</b>
+        <small>{employee.jobTitle ?? employee.departmentName ?? ""}</small>
       </div>
     </button>
   );
@@ -132,7 +120,7 @@ function PlayModeToggle({ mode, setMode }: { mode: PlayMode; setMode: (m: PlayMo
     { key: "all", name: "เล่นพร้อมกันทั้งหมด" },
   ];
   return (
-    <div role="radiogroup" aria-label="รูปแบบการเล่นวิดีโอ" style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--cs-line)", borderRadius: 999 }}>
+    <div role="radiogroup" aria-label="รูปแบบการเล่นวิดีโอ" className="nxpb-seg">
       {OPTIONS.map((o) => (
         <button
           key={o.key}
@@ -140,14 +128,6 @@ function PlayModeToggle({ mode, setMode }: { mode: PlayMode; setMode: (m: PlayMo
           role="radio"
           aria-checked={mode === o.key}
           onClick={() => setMode(o.key)}
-          style={{
-            padding: "6px 14px", borderRadius: 999, fontSize: 11.5, letterSpacing: ".04em", whiteSpace: "nowrap",
-            // ตัวที่เลือกอยู่มีพื้นเป็นสี accent — ตัวหนังสือต้องเป็นสีพื้นเวที (ไม่ใช่ดำตายตัว
-            // ไม่งั้นในโหมดสว่างจะได้ดำบนแดงเข้ม อ่านไม่ออก)
-            color: mode === o.key ? "var(--cs-void)" : "var(--cs-muted)",
-            background: mode === o.key ? "var(--cs-volt)" : "transparent",
-            fontWeight: mode === o.key ? 700 : 400,
-          }}
         >
           {o.name}
         </button>
@@ -225,47 +205,33 @@ export function CharacterSelect({ employees, onSelect }: { employees: BoardEmplo
 
   if (employees.length === 0) {
     return (
-      <div className="cs-root" data-cs-mode={mode}>
-        <div className="cs-bg" aria-hidden />
-        <div className="cs-grain" aria-hidden />
-        <div className="cs-content" style={{ alignItems: "center", justifyContent: "center" }}>
-          <p style={{ color: "var(--cs-muted)", fontSize: 14 }}>ยังไม่มีพนักงานในแผนกไอที</p>
-        </div>
+      <div className="nxpb-cs" data-mode={mode}>
+        <div className="nx-card nx-still nxdm-empty">ยังไม่มีพนักงานในแผนกไอที</div>
       </div>
     );
   }
 
   return (
-    <div className="cs-root" data-cs-mode={mode}>
-      <div className="cs-bg" aria-hidden />
-      <div className="cs-grain" aria-hidden />
-      <div className="cs-content">
-        <div className="cs-masthead">
-          <div>
-            <div className="cs-ribbon"><span>SEMed IT PERFORMANCE BOARD - เลือกดูข้อมูลพนักงาน</span></div>
-            <div className="cs-ribbon-sub">ทีมไอที · {employees.length} คน</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <PlayModeToggle mode={playMode} setMode={setPlayModeAndSave} />
-            <ModeToggle mode={mode} setMode={setModeAndSave} />
-          </div>
-        </div>
+    <div className="nxpb-cs" data-mode={mode}>
+      <div className="nxpb-bar">
+        <h2>SEMed IT PERFORMANCE BOARD · ทีมไอที · {employees.length} คน</h2>
+        <span className="nxpb-sp" />
+        <PlayModeToggle mode={playMode} setMode={setPlayModeAndSave} />
+        <ModeToggle mode={mode} setMode={setModeAndSave} />
+      </div>
 
-        <div className="cs-roster-wrap">
-          <div className="cs-roster">
-            {employees.map((emp, i) => (
-              <FighterCard
-                key={emp.id}
-                employee={emp}
-                playAll={playAll}
-                spotlit={spotlitIndex === i}
-                confirming={confirmingId === emp.id}
-                onSelect={() => handleSelect(emp.id)}
-                onHoverPlay={setUserHovering}
-              />
-            ))}
-          </div>
-        </div>
+      <div className="nxpb-roster">
+        {employees.map((emp, i) => (
+          <FighterCard
+            key={emp.id}
+            employee={emp}
+            playAll={playAll}
+            spotlit={spotlitIndex === i}
+            confirming={confirmingId === emp.id}
+            onSelect={() => handleSelect(emp.id)}
+            onHoverPlay={setUserHovering}
+          />
+        ))}
       </div>
     </div>
   );

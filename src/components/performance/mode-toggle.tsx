@@ -20,24 +20,24 @@ function radioGroupKeyDown(e: React.KeyboardEvent<HTMLDivElement>, index: number
   e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
 }
 
-/** ปุ่มสลับ Desktop/TV — ใช้ร่วมกันทั้งหน้าเลือกตัวละครและบอร์ดคะแนน (ค่าคงอยู่ผ่าน localStorage เดียวกัน) */
+/** ปุ่มสลับ Desktop/TV (หน้าตา .nxpb-seg ใน nx-performance.css — ตัวที่เลือกอยู่ดูจาก aria-checked) — ใช้ร่วมกันทั้งหน้าเลือกตัวละครและบอร์ดคะแนน (ค่าคงอยู่ผ่าน localStorage เดียวกัน) */
 export function ModeToggle({ mode, setMode, activeClassName }: { mode: Mode; setMode: (m: Mode) => void; activeClassName?: string }) {
   return (
     <div
       role="radiogroup"
       aria-label="โหมดแสดงผล"
       onKeyDown={(e) => radioGroupKeyDown(e, MODES.findIndex((m) => m.key === mode), MODES.length, (i) => setMode(MODES[i].key))}
-      style={{ display: "flex", gap: 6, padding: 4, border: "1px solid var(--pb-line)", borderRadius: 999 }}
+      className="nxpb-seg"
     >
       {MODES.map((m) => (
         <button
           key={m.key}
+          type="button"
           role="radio"
           aria-checked={mode === m.key}
           tabIndex={mode === m.key ? 0 : -1}
           onClick={() => setMode(m.key)}
-          className={mode === m.key ? activeClassName ?? "pb-variant-on" : undefined}
-          style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, letterSpacing: ".08em", color: "var(--pb-dim)" }}
+          className={mode === m.key ? activeClassName : undefined}
         >
           {m.name}
         </button>

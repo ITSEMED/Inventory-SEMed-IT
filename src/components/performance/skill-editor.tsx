@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import type { BoardEmployee, BoardSkill } from "./types";
 
@@ -22,16 +23,15 @@ export function SkillEditor({
   onAdd: () => void;
 }) {
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: "var(--pb-fdisp)", fontSize: "10.5px", letterSpacing: ".26em", textTransform: "uppercase", color: "var(--pb-ghost)", marginBottom: 16 }}>
+    <div className="nxpb-sec">
+      <h2>
         ระดับทักษะ
-        <span style={{ flex: 1, height: 1, background: "var(--pb-line)" }} />
         {canEdit && (
-          <button onClick={onAdd} style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "none", color: "var(--pb-dim)" }}>
+          <button type="button" className="nxr-btn" onClick={onAdd}>
             + เพิ่มทักษะ
           </button>
         )}
-      </div>
+      </h2>
       {skills.map((s) => (
         <SkillRow
           key={s.id}
@@ -62,18 +62,19 @@ function SkillRow({
   const pct = (draft / MAX_SKILL_LEVEL) * 100;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: canEdit ? "1fr 130px 26px 22px" : "1fr 130px 26px", alignItems: "center", gap: 12, marginBottom: 15 }}>
+    <div className={`nxpb-skill${canEdit ? " edit" : ""}`}>
       {canEdit ? (
-        <button onClick={onRename} style={{ fontSize: "13.5px", color: "var(--pb-dim)", textAlign: "left" }}>
+        <button type="button" className="nxpb-link" onClick={onRename} title="แก้ไขชื่อทักษะ">
           {skill.label}
         </button>
       ) : (
-        <span style={{ fontSize: "13.5px", color: "var(--pb-dim)" }}>{skill.label}</span>
+        <span>{skill.label}</span>
       )}
       <label className="sr-only" htmlFor={`skill-${employeeId}-${skill.id}`}>{skill.label}</label>
       <input
         id={`skill-${employeeId}-${skill.id}`}
         type="range"
+        className="nxpb-range"
         min={0}
         max={MAX_SKILL_LEVEL}
         step={1}
@@ -85,16 +86,17 @@ function SkillRow({
         onKeyUp={() => draft !== value && onCommit(draft)}
         aria-label={`ระดับทักษะ ${skill.label}`}
         aria-valuetext={`${draft} จาก ${MAX_SKILL_LEVEL}`}
-        style={{ width: "100%", "--pb-fill": `linear-gradient(90deg, var(--pb-acc) ${pct}%, var(--pb-line) ${pct}%)` } as React.CSSProperties}
+        style={{ "--pb-fill": `linear-gradient(90deg, var(--nx-text) ${pct}%, rgb(var(--nx-w) / 0.12) ${pct}%)` } as React.CSSProperties}
       />
-      <span style={{ fontFamily: "var(--font-plex-mono),monospace", fontSize: 14, textAlign: "right", color: "var(--pb-acc)" }}>{draft}</span>
+      <b>{draft}</b>
       {canEdit && (
         <button
+          type="button"
+          className="nxr-btn nxpb-icon"
           onClick={onDelete}
           aria-label={`ลบทักษะ ${skill.label}`}
-          style={{ color: "var(--pb-ghost)", fontSize: 15, width: 24, height: 24, display: "grid", placeItems: "center", justifySelf: "end", touchAction: "manipulation" }}
         >
-          ×
+          <X aria-hidden />
         </button>
       )}
     </div>

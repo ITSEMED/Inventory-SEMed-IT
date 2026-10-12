@@ -1,0 +1,82 @@
+/* ภาพรวมพนักงานตามแผนก (/settings/employees/dashboard) — ธีม nx · ตัวย่อ nxed-
+ * ใช้ชิ้นส่วนของ nx-settings-data.css (nxdm-) เป็นฐาน · โครงหน้าคือ <DataPage className="nxed"> */
+.nxed-body { display: grid; gap: 22px; }
+.nxed-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nxed-ctl > span { font-size: 13.5px; color: var(--nx-muted); }
+.nxed-ctl > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxed-warn { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+.nxed-warn svg { width: 18px; height: 18px; margin-top: 2px; color: var(--nx-warn); }
+.nxed-warn p { margin: 0; color: var(--nx-soft); }
+.nasx .nxed-lnk, .nxed-lnk { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--nx-text); text-decoration: underline; text-underline-offset: 3px; }
+.nxed-pad { padding: 18px 20px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.nxed-sech { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* แท่งแนวนอน: จำนวนคนต่อแผนก */
+.nxed-bars { display: grid; gap: 10px; }
+.nxed-bar { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 44px; gap: 4px 12px; align-items: center; font-size: 13.5px; }
+.nxed-bar > span:first-child, .nxed-tv > span:first-child { color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxed-bar > b, .nxed-tv > b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; text-align: right; }
+.nxed-track { display: block; height: 10px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxed-track i { display: block; height: 100%; width: var(--p); min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+
+/* แท่งสองทาง: ออก (ซ้าย) · เข้า (ขวา) */
+.nxed-tv { display: grid; grid-template-columns: minmax(0, 170px) 30px minmax(0, 1fr) minmax(0, 1fr) 30px; gap: 4px 8px; align-items: center; font-size: 13.5px; }
+.nxed-tv > b.in { text-align: left; }
+.nxed-half { display: flex; height: 10px; background: rgb(var(--nx-w) / 0.06); }
+.nxed-half.out { justify-content: flex-end; border-radius: 999px 0 0 999px; border-right: 1px solid var(--nx-line-hi); }
+.nxed-half.in { border-radius: 0 999px 999px 0; }
+.nxed-half i { display: block; height: 100%; width: var(--p); }
+.nxed-half.out i { background: var(--nx-crit); border-radius: 999px 0 0 999px; }
+.nxed-half.in i { background: var(--nx-ok); border-radius: 0 999px 999px 0; }
+.nxed-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--nx-muted); }
+.nxed-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.nxed-leg i { width: 9px; height: 9px; border-radius: 50%; }
+.nxed-leg i.in { background: var(--nx-ok); } .nxed-leg i.out { background: var(--nx-crit); }
+
+/* ตารางตัวเลข (สลับจากกราฟ) */
+.nxed-tblw { overflow-x: auto; }
+.nxed-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.nxed-tbl th { padding: 8px 0; font-size: 13px; font-weight: 500; color: var(--nx-muted); text-align: right; border-bottom: 1px solid var(--nx-line-hi); }
+.nxed-tbl td { padding: 8px 0; text-align: right; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--nx-line); color: var(--nx-text); }
+.nxed-tbl th:first-child, .nxed-tbl td:first-child { text-align: left; padding-right: 12px; overflow-wrap: anywhere; }
+.nxed-tbl td:last-child { color: var(--nx-muted); }
+.nxed-tbl tfoot td { border-bottom: 0; border-top: 1px solid var(--nx-line-hi); font-weight: 500; }
+.nxed-tbl tfoot td:first-child { color: var(--nx-muted); font-weight: 400; }
+
+/* การ์ดแผนก */
+.nxed-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.nxed-dept { padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.nxed-dept header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; }
+.nxed-dept h3 { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 15.5px; font-weight: 500; line-height: 1.4; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxed-dept h3 svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--nx-muted); }
+.nxed-pills { display: flex; gap: 6px; align-items: center; }
+.nxed-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxed-pill.up { color: var(--nx-ok); border-color: color-mix(in srgb, var(--nx-ok) 40%, transparent); }
+.nxed-pill.down { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 40%, transparent); }
+.nxed-sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+.nxed-flow { display: grid; gap: 6px; }
+.nxed-mix { display: flex; height: 8px; width: 100%; border-radius: 999px; overflow: hidden; background: rgb(var(--nx-w) / 0.08); }
+.nxed-mix i { display: block; height: 100%; }
+.nxed-mix i.in { background: var(--nx-ok); } .nxed-mix i.out { background: var(--nx-crit); }
+.nxed-people { margin: 0; padding: 0 4px 0 0; list-style: none; max-height: 320px; overflow-y: auto; display: grid; gap: 2px; }
+.nxed-person { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border-radius: 12px; }
+.nxed-person:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxed-person > div { min-width: 0; display: grid; gap: 1px; }
+.nxed-person b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; font-weight: 500; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxed-person small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxed-off { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 12.5px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxed-av { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--nx-line-hi); object-fit: cover; display: grid; place-items: center; background: rgb(var(--nx-w) / 0.06); font-size: 12.5px; font-weight: 500; color: var(--nx-soft); overflow: hidden; }
+.nasx .nxed .nxdm-tools .nxr-search { max-width: 520px; }
+
+@container nxr (max-width: 900px) {
+  .nxed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container nxr (max-width: 560px) {
+  .nxed-grid { grid-template-columns: minmax(0, 1fr); }
+  .nxed-pad, .nxed-dept { padding: 16px; }
+  .nxed-bar { grid-template-columns: minmax(0, 1fr) 44px; }
+  .nxed-bar > span:first-child { grid-column: 1 / -1; }
+  .nxed-tv { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 26px; }
+  .nxed-tv > span:first-child { grid-column: 1 / -1; }
+  .nasx .nxed .nxdm-tools .nxr-search { max-width: none; flex-basis: 100%; }
+}
