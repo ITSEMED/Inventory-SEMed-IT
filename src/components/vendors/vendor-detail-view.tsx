@@ -206,7 +206,7 @@ export function VendorDetailView({
       sub: repairCount ? `ค่าซ่อม ${baht(scorecard?.totalCost ?? 0)} · เคลม ${claims.length} ใบ` : "ยังไม่เคยส่งซ่อม",
     },
     {
-      key: "spend", label: "ยอดซื้อ", value: purchaseSummary.assetCount ? baht(purchaseSummary.assetTotal) : `${spendRows.length} แหล่ง`,
+      key: "spend", label: "ยอดซื้อ", value: purchaseSummary.assetCount ? baht(purchaseSummary.assetTotal) : spendRows.length ? `${spendRows.length} แหล่ง` : "฿0",
       sub: purchaseSummary.assetCount ? `ซื้ออุปกรณ์ ${purchaseSummary.assetCount} เครื่อง` : spendRows.length ? "ดูยอดแยกตามแหล่งข้อมูล" : "ยังไม่มีประวัติซื้อ",
     },
     { key: "log", label: "ประวัติการแก้ไข", value: auditLog.length, unit: "ครั้ง", sub: auditLog.length ? `ล่าสุด ${formatDate(auditLog[0].createdAt)}` : "ยังไม่มีการแก้ไข" },

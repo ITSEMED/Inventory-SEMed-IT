@@ -105,6 +105,7 @@
 .nxvp-m.wide { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--nx-line); }
 .nxvp-sub { padding: 14px 18px 8px; border-top: 1px solid var(--nx-line); font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: .02em; }
 .nxvp-side .nxvd-dh h2 { font-size: 22px; }
+.nxvp .nx-seg button { min-height: 44px; }
 .nxvp-ct .nxvd-pop { flex: none; margin: -8px -10px 0 0; }
 
 @container (min-width: 1000px) {
