@@ -14,11 +14,12 @@ export interface PersonSpec extends Cycle {
   /** ที่นั่งบนเก้าอี้ และทิศที่หันตอนนั่ง (หันเข้าโต๊ะ) */ seat: Pt; seatYaw: number;
   /** เลื่อนเวลาเริ่มของวงจร ให้แต่ละคนไม่ลุกพร้อมกัน */ ph: number;
   /** เลขคงที่ของคนนี้ ใช้เลือกสีเสื้อ กางเกง ผิว ผม และแขนเสื้อ */ look: number;
+  /** ไม่วาดตอนนั่งอยู่ที่จุดเริ่ม (คนที่มาจากชั้นอื่น จุดเริ่มคือหน้าลิฟต์) · ไม่วาดตอนอยู่ที่ปลายทาง (คนที่ขึ้นลิฟต์ไปชั้นอื่น) */ hideSeated?: boolean; hideAway?: boolean;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
 export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
 
-const CYL = 9, BALL = 6, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
+const CYL = 9, BALL = 7, FOLDER = 0xe8c56a, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
 /** scale = ขยายตัวคนทั้งตัว (คนเดินระหว่างอาคารที่ระดับแคมปัสขยายให้เห็นจากระยะไกล) */
 export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: CrowdColors, scale = 1): Crowd {
@@ -33,7 +34,8 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     const sleeve = p.look % 3 === 0 ? skin : shirt;
     // ลำดับชิ้น: ลำตัว · ต้นแขน ซ/ข · ปลายแขน ซ/ข · ต้นขา ซ/ข · หน้าแข้ง ซ/ข | หัว · ผม · มือ ซ/ข · เท้า ซ/ข
     [shirt, shirt, shirt, sleeve, sleeve, pants, pants, pants, pants].forEach((c, k) => cyl.setColorAt(i * CYL + k, col.setHex(c)));
-    [skin, hair, skin, skin, colors.shoe, colors.shoe].forEach((c, k) => ball.setColorAt(i * BALL + k, col.setHex(c)));
+    // ชิ้นที่ 7 ของทรงกลม = แฟ้มในมือซ้าย (เฉพาะบางคน และเฉพาะตอนเดิน)
+    [skin, hair, skin, skin, colors.shoe, colors.shoe, FOLDER].forEach((c, k) => ball.setColorAt(i * BALL + k, col.setHex(c)));
   });
 
   const root = new THREE.Matrix4(), rot = new THREE.Matrix4(), a = new THREE.Matrix4(), b = new THREE.Matrix4();
@@ -71,7 +73,8 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
       root.makeTranslation(x, 0, z).multiply(rot.makeRotationY(yaw[i] + (st.away ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
-      if (scale !== 1) root.multiply(rot.makeScale(scale, scale, scale));
+      const hidden = (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (p.hideAway && st.away), sc = hidden ? 0 : scale;
+      if (sc !== 1) root.multiply(rot.makeScale(sc, sc, sc));
       const c = i * CYL, s = i * BALL, hip = pose.hipY, sh = hip + TORSO - 0.05;
       a.makeScale(0.36, TORSO, 0.21).setPosition(0, hip + TORSO / 2 - 0.02, 0); cyl.setMatrixAt(c, a.premultiply(root));
       for (const side of [0, 1] as const) {
@@ -79,6 +82,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         limb(c + 1 + side, sx * SHOULDER_X, sh, 0, pose.arm[side], UPPER_ARM, 0.095);
         limb(c + 3 + side, sx * SHOULDER_X, end.y, end.z, pose.arm[side] + pose.elbow[side], FOREARM, 0.082);
         blob(s + 2 + side, sx * SHOULDER_X, end.y, end.z, 0.1, 0.1, 0.1);
+        if (side === 0) { const carry = p.look % 3 === 1 && st.dir !== 0 ? 1 : 0; blob(s + 6, sx * SHOULDER_X + 0.05, end.y + 0.06, end.z + 0.02, 0.05 * carry, 0.3 * carry, 0.24 * carry); }
         limb(c + 5 + side, sx * HIP_X, hip, 0, pose.thigh[side], THIGH, 0.14);
         limb(c + 7 + side, sx * HIP_X, end.y, end.z, pose.thigh[side] - pose.knee[side], SHIN, 0.115);
         blob(s + 4 + side, sx * HIP_X, end.y - 0.01, end.z + 0.045, 0.12, 0.085, 0.22);

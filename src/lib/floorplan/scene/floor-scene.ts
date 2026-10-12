@@ -30,8 +30,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, PLATE_D, PLATE_W, type Pt } from "../floor-walk.pure";
+import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
-import { buildBuildingSkin, buildCampusEnv, type EnvPart } from "./campus-env";
+import { buildBuildingSkin, buildCampusEnv, campusLand, type EnvPart } from "./campus-env";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 
@@ -44,11 +45,17 @@ export interface SceneRoom { x: number; y: number; w: number; h: number; kind: s
 export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][]; rot?: number; skin?: string | null }
 export interface ScenePin { pid: number; b: number; f: number; x: number; y: number; cat: SceneCat }
 /** walk = เส้นทางเดินไป-กลับของคนที่โต๊ะนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) · null = ไม่มีคนนั่ง หรือหาเส้นทางไม่ได้ */
-export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null }
+/**
+ * screen = สถานะคอมของคนที่นั่งโต๊ะนี้จาก Agent: on = ส่งข้อมูลล่าสุดไม่นาน (จอสว่าง + ไฟเขียว) · off = เงียบไป (จอดับ) · null = ไม่มี Agent (จอสีกลาง)
+ * trip = คนของโต๊ะนี้ขึ้นลิฟต์/บันไดไปชั้น tripF: walk พาไปหน้าลิฟต์ของชั้นตัวเอง แล้วโผล่ที่ชั้น tripF เดินตาม trip (เริ่มหน้าลิฟต์) ก่อนกลับ
+ */
+export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null; screen?: "on" | "off" | null; trip?: Pt[] | null; tripF?: number }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
 export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
-export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean }
+export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean;
+  /** จุดบนชั้นที่เปิดอยู่ (สัดส่วน 0..1) ที่ให้กล้องบินเข้าไปใกล้ — ใช้ตอนเลือกอุปกรณ์จากรายการ */ focus?: { x: number; y: number } | null;
+  /** แสดงวงรัศมีสัญญาณโดยประมาณรอบ Access Point */ wifi?: boolean }
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -68,6 +75,8 @@ export interface FloorSceneHandle {
   /** เลื่อนมุมมองตามแนวจอ หน่วยพิกเซล (บวก = ภาพเลื่อนไปทางขวา / ลง) */
   panBy(dx: number, dy: number): void;
   resetView(): void;
+  /** ภาพของมุมที่ดูอยู่เป็น PNG (ไม่รวมป้ายและปุ่มที่เป็น HTML) */
+  snapshot(): Promise<Blob | null>;
   /** เพดานของ devicePixelRatio (2 = สูง · 1.25 = สมดุล · 0.75 = ประหยัด) */
   setQuality(maxRatio: number): void;
   dispose(): void;
@@ -124,6 +133,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let crowds: { fl: FloorG; crowd: Crowd }[] = [];
   let doorSets: { fl: FloorG; im: THREE.InstancedMesh; crowd: Crowd | null; doors: { hx: number; z: number; sign: number; a: number }[] }[] = [];
   let beacons: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
+  let wifiDiscs: { m: THREE.Mesh; fl: FloorG }[] = [];
+  const WIFI_R = 8;
   const dm4 = new THREE.Matrix4();
   function placeDoors(d: (typeof doorSets)[number]) {
     d.doors.forEach((door, i) => d.im.setMatrixAt(i, dm4.makeRotationY(door.sign * 1.45 * door.a).setPosition(door.hx, 0, door.z)));
@@ -177,17 +188,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; wifiDiscs = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
     Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 320 }); scene.add(sun);
+    // แคมปัสจริง (มีสภาพแวดล้อม): พื้นดินทึบแทนพื้นตาราง
+    const hasEnv = buildings.some((b) => b.skin);
     const grid = new THREE.GridHelper(280, 56, K.grid, K.grid);
-    (grid.material as Mat).transparent = true; (grid.material as Mat).opacity = 0.55; grid.position.y = -0.5; scene.add(grid);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshLambertMaterial({ color: K.ground, transparent: true, opacity: 0.8, depthWrite: false }));
+    (grid.material as Mat).transparent = true; (grid.material as Mat).opacity = 0.55; grid.position.y = -0.5; grid.visible = !hasEnv; scene.add(grid);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(hasEnv ? 900 : 420, hasEnv ? 900 : 420), new THREE.MeshLambertMaterial({ color: hasEnv ? campusLand(dark) : K.ground, transparent: !hasEnv, opacity: hasEnv ? 1 : 0.8, depthWrite: hasEnv }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
     const mTree = new THREE.MeshLambertMaterial({ color: K.tree }), mTrunk = new THREE.MeshLambertMaterial({ color: K.trunk });
-    const hasEnv = buildings.some((b) => b.skin);
     if (!hasEnv) TREES.forEach(([x, z], i) => {
       if (buildings.some((b) => Math.abs(b.pos[0] - x) < PLATE_W / 2 + 3 && Math.abs(b.pos[1] - z) < PLATE_D / 2 + 3)) return;
       const s = 1 + (i % 3) * 0.25, crown = new THREE.Mesh(new THREE.SphereGeometry(2.2 * s, 12, 10), mTree), trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.4, 8), mTrunk);
@@ -230,6 +242,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     hub.position.copy(hubP); scene.add(hub);
     under = { mats: uMats, pk, hub, hubP, ispP: new THREE.Vector3(hubP.x + 14, UNDER_Y, hubP.z - 46), a: under.a };
 
+    const tripStay = new Map<number, number>(), visitors = new Map<string, PersonSpec[]>();
+    for (const d of desks) {
+      if (!d.occupied || !d.walk || d.walk.length < 2 || !d.trip || d.trip.length < 2 || d.tripF === undefined) continue;
+      const local = (pts: Pt[]) => pts.map(([x, y]) => toLocal(x, y) as Pt), run = (pts: Pt[]) => { const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return len; };
+      const path = local(d.trip), len = run(path), w1 = run(local(d.walk)).pop()! / WALK_SPEED, w2 = len[len.length - 1] / WALK_SPEED;
+      const sit = 9 + ((d.id * 13) % 16), stay = 2 * w2 + 9, vStay = 6, vSit = sit + 2 * w1 + stay - 2 * w2 - vStay, key = `${d.b}-${d.tripF}`;
+      tripStay.set(d.id, stay);
+      visitors.set(key, [...(visitors.get(key) ?? []), { path, len, seat: path[0], seatYaw: 0, sit: vSit, stay: vStay, ph: ((d.id * 37) % 60) + vSit - sit - w1 - 1.5, look: Math.abs(d.id), hideSeated: true }]);
+    }
     buildings.forEach((b, bi) => b.floors.forEach((rooms, fi) => {
       const g = new THREE.Group(), mats: Mat[] = [], was = old.get(`${bi}-${fi}`), alpha = was ? was.a : 1;
       const M = <T extends THREE.Material>(m: T, o = 1) => { m.userData.base = o; m.opacity = o * alpha; m.transparent = o * alpha < 0.995; mats.push(m as Mat); return m; };
@@ -274,6 +295,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         };
         wallX(z0); wallX(z1); box(WALL_T, h, z1 - z0, x0, h / 2, cz, mWall); box(WALL_T, h, z1 - z0, x1, h / 2, cz, mWall);
         // บานประตู: บานพับอยู่ขอบซ้ายของช่อง เปิดเข้าห้อง
+        if (door) box(0.5, 0.2, 0.04, door[0] + DOOR_W / 2 + 0.42, 0.98, door[1] + (Math.abs(door[1] - z0) < 0.01 ? -0.11 : 0.11), r.floor && K.floors[r.floor] !== undefined ? (mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])) : mTrim, 0, false);
+        if (r.kind === "room" && x1 - x0 > 2.4 && z1 - z0 > 2.4) box(0.5, 0.04, 0.5, cx, h + 0.02, cz, (mTint.lamp ??= M(new THREE.MeshBasicMaterial({ color: dark ? 0xffe2a0 : 0xffffff }))), 0, false);
         if (door && r.kind !== "lift") doorList.push({ hx: door[0] - DOOR_W / 2 + 0.04, z: door[1], sign: Math.abs(door[1] - z0) < 0.01 ? -1 : 1, a: 0 });
       }
 
@@ -286,7 +309,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const hit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.7), hitMat); hit.position.set(0, 0.65, 0.35).applyMatrix4(dm); hit.rotation.y = -a; hit.visible = false; hit.userData.desk = d.id; g.add(hit); fl.deskHits.push(hit);
         const legH = DESK_TOP - 0.08;
         box(1.5, 0.08, 0.75, 0, DESK_TOP - 0.04, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, -0.68, legH / 2, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, 0.68, legH / 2, 0, mDesk, 0, true, dm);
-        box(0.62, 0.4, 0.05, 0, DESK_TOP + 0.32, -0.2, mMon, 0, true, dm); box(0.56, 0.34, 0.01, 0, DESK_TOP + 0.32, -0.17, mScreen, 0, false, dm); box(0.08, 0.14, 0.08, 0, DESK_TOP + 0.07, -0.2, mMon, 0, false, dm);
+        box(0.62, 0.4, 0.05, 0, DESK_TOP + 0.32, -0.2, mMon, 0, true, dm);
+        box(0.56, 0.34, 0.01, 0, DESK_TOP + 0.32, -0.17, d.screen === "on" || d.screen === undefined ? mScreen : d.screen === "off" ? mMon : (mTint.idle ??= M(new THREE.MeshBasicMaterial({ color: K.dim }))), 0, false, dm);
+        if (d.screen === "on") box(0.05, 0.05, 0.02, 0.26, DESK_TOP + 0.1, -0.17, (mTint.led ??= M(new THREE.MeshBasicMaterial({ color: 0x36d39f }))), 0, false, dm); box(0.08, 0.14, 0.08, 0, DESK_TOP + 0.07, -0.2, mMon, 0, false, dm);
         // ของบนโต๊ะ: คีย์บอร์ด กระดาษ แก้ว (เลือกจากเลขโต๊ะ)
         box(0.42, 0.02, 0.14, 0, DESK_TOP, 0.12, mMon, 0, false, dm); box(0.2, 0.012, 0.28, d.id % 2 ? -0.5 : 0.5, DESK_TOP, 0.04, (mTint.paper ??= ML(0xf2f2ee)), 0, false, dm);
         box(0.08, 0.1, 0.08, d.id % 2 ? 0.52 : -0.52, DESK_TOP, -0.08, (mTint[`mug${Math.abs(d.id) % 3}`] ??= ML([0xd9534f, 0x2f7fd6, 0xe0a526][Math.abs(d.id) % 3])), 0, false, dm);
@@ -296,7 +321,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const seat: Pt = [dx - Math.sin(a) * SEAT_Z, dz + Math.cos(a) * SEAT_Z], sd = d.id % 2 ? STAND_SIDE : -STAND_SIDE, stand: Pt = [seat[0] + Math.cos(a) * sd, seat[1] + Math.sin(a) * sd];
         const path: Pt[] = d.walk && d.walk.length > 1 ? [stand, ...d.walk.map(([x, y]) => toLocal(x, y) as Pt)] : [stand], len = [0];
         for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: 9 + ((d.id * 13) % 16), stay: 5 + (d.id % 6), ph: (d.id * 37) % 60, look: Math.abs(d.id) });
+        seated.push({ path, len, seat, seatYaw: Math.PI - a, sit: 9 + ((d.id * 13) % 16), stay: tripStay.get(d.id) ?? 5 + (d.id % 6), ph: (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id) });
       }
       const mProp: Partial<Record<PropMat, THREE.Material>> = {};
       for (const p of props) {
@@ -317,6 +342,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const turned = Math.round(p.rotation / 90) % 2 !== 0;
         selInfo.set(p.id, { fl, x: px, z: pz, w: (turned ? def.d : def.w) * p.scale + 0.5, d: (turned ? def.w : def.d) * p.scale + 0.5 });
       }
+      seated.push(...(visitors.get(`${bi}-${fi}`) ?? []));
       let floorCrowd: Crowd | null = null;
       if (seated.length) {
         // คนทั้งชั้น = InstancedMesh สองตัว (people.ts) สีต่อชิ้นอยู่ใน instanceColor วัสดุจึงเป็นสีขาว
@@ -337,6 +363,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const col = K.cat[p.cat], [x, z] = toLocal(p.x, p.y);
         g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, PIN_H, z)]), M(new THREE.LineBasicMaterial({ color: col }), 0.9)));
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), M(new THREE.MeshBasicMaterial({ color: col }))); head.position.set(x, PIN_H, z); g.add(head);
+        if (p.cat === "ap") {
+          // รัศมีสัญญาณโดยประมาณ (WIFI_R หน่วย) — เปิดด้วย view.wifi
+          const disc = new THREE.Mesh(new THREE.CircleGeometry(WIFI_R, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+          disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.07, z); disc.visible = false; g.add(disc); wifiDiscs.push({ m: disc, fl });
+        }
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.68, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
         ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.09, z); g.add(ring); rings.push({ m: ring, fl, ph: p.pid * 0.37 });
         const a = new THREE.Vector3(x, 0.12, z), mid = new THREE.Vector3(x, 0.12, RISER_Z), c = new THREE.Vector3(RISER_X, 0.12, RISER_Z);
@@ -374,6 +405,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k, el: 0.44 });
       else {
         Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: (view.top ? 36 : 31) * k, el: view.top ? 1.53 : 0.8 });
+        const fl = view.focus ? floorOf(view.b!, view.f!) : undefined;
+        if (fl && view.focus) { fl.g.updateMatrixWorld(); const [lx, lz] = toLocal(view.focus.x, view.focus.y); v3.set(lx, 0, lz).applyMatrix4(fl.g.matrixWorld); Object.assign(goal, { x: v3.x, z: v3.z, r: 17 * k }); }
         if (view.top) { const tau = Math.PI * 2; cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0; }
       }
     }
@@ -456,6 +489,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       }
       if (changed) placeDoors(d);
     }
+    for (const w of wifiDiscs) { w.m.visible = !!view.wifi && w.fl.a > 0.05; if (w.m.visible) (w.m.material as Mat).opacity = (reduce ? 0.13 : 0.1 + 0.04 * Math.sin(ts * 1.6)) * w.fl.a; }
     for (const b of beacons) if (b.fl.a > 0.05) b.m.scale.setScalar(reduce ? 1.2 : 1 + 0.55 * Math.abs(Math.sin(ts * 3.2 + b.ph)));
     if (selMesh?.visible) (selMesh.material as Mat).opacity = reduce ? 0.4 : 0.3 + 0.18 * Math.sin(ts * 4);
     // สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ผิวนอกของอาคารเห็นเฉพาะระดับแคมปัส (ไม่งั้นบังชั้นที่กางออก)
@@ -559,7 +593,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   return {
     setView(v) {
-      const key = [v.b, v.f, v.stacked, v.top].join();
+      const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y].join();
       view = v;
       if (key !== aimKey) { aimKey = key; aim(); }
       syncGhost(); flush();
@@ -570,6 +604,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },
+    snapshot() { if (dead) return Promise.resolve(null); frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
     setQuality(q) { quality = q; size(); flush(); },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect();

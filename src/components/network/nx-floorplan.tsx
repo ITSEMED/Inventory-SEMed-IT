@@ -11,7 +11,7 @@ import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropA
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
-import { buildWalkGrid, deskSeat, deskWalk, roomAt, roomDoors, PLATE_D, PLATE_W, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
+import { buildWalkGrid, corridorY, deskSeat, deskWalk, findPath, roomAt, roomDoors, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
 import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -83,6 +83,25 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [linking, setLinking] = useState(false);
   const [linkQ, setLinkQ] = useState("");
   const [pan, setPan] = useState(false);
+  const [wifi, setWifi] = useState(false);
+  /** จุดที่ให้กล้องบินเข้าไปใกล้ (ตั้งตอนเลือกจากรายการ) */
+  const [fly, setFly] = useState<{ x: number; y: number } | null>(null);
+  /** ฉากเป็นกลางวัน/กลางคืนตามเวลาจริงของไทย (ปิด = ตามโหมดสีของแอป) — จำค่าไว้ในเครื่อง */
+  const [clock, setClock] = useState(true);
+  const [night, setNight] = useState<boolean | null>(null);
+  useEffect(() => { try { if (localStorage.getItem("nxfp-clock") === "0") setClock(false); } catch { /* ไม่มีที่เก็บ = ใช้ค่าเริ่มต้น */ } }, []);
+  useEffect(() => {
+    if (!clock) { setNight(null); return; }
+    const tick = () => { const [h, m] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Bangkok" }).format(new Date()).split(":").map(Number), mins = h * 60 + m; setNight(mins >= 18 * 60 + 30 || mins < 6 * 60); };
+    tick(); const id = setInterval(tick, 5 * 60_000); return () => clearInterval(id);
+  }, [clock]);
+  async function saveImage() {
+    const blob = await stageRef.current?.snapshot();
+    if (!blob) { toast.error("บันทึกภาพไม่สำเร็จ"); return; }
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = `floorplan-${building ? building.code : "campus"}${floor ? `-f${floor.floorNo}` : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast.success("บันทึกภาพแล้ว (ไม่รวมป้ายชื่อ)");
+  }
   /** การแก้ที่รอส่ง (เลื่อนทีละช่อง / ลากแถบขนาด) — รวมเป็นครั้งเดียวหลังหยุดมือ */
   const later = useRef<{ id: number; data: { x?: number; y?: number; scale?: number }; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [desk, setDesk] = useState<number | null>(null);
@@ -106,7 +125,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
 
   function go(nb: number | null, nf: number | null) {
-    setAt({ b: nb, f: nf }); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setRename(false); setRenaming(null); setPage(1);
+    setAt({ b: nb, f: nf }); setFly(null); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setRename(false); setRenaming(null); setPage(1);
     const params = new URLSearchParams(window.location.search);
     params.set("building", nb === null ? "topology" : String(buildings[nb].siteId));
     if (nb !== null && nf !== null) params.set("floor", String(buildings[nb].floors[nf].floorNo)); else params.delete("floor");
@@ -157,17 +176,37 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i], floor: roomFloorKind(r.label ?? "") })); }),
     }));
   }, [buildings, walkRooms]);
-  const sceneDesks = useMemo<SceneDesk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => {
-    const rooms = walkRooms[bi][fi], grid = buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots = fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; });
-    return fl.desks.map((d) => ({ id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, walk: d.occupied ? deskWalk(rooms, grid, deskSeat(d.x, d.y, d.rotation), Math.abs(d.id), spots) : null }));
-  })), [buildings, walkRooms]);
+  const sceneDesks = useMemo<SceneDesk[]>(() => buildings.flatMap((bd, bi) => {
+    // จุดยืนหน้าลิฟต์ (ไม่มีลิฟต์ใช้บันได) ของแต่ละชั้น — คนบางโต๊ะเดินมาที่นี่แล้วไปโผล่ชั้นติดกัน
+    const lift = (rooms: WalkRoom[]): Pt | null => {
+      const doors = roomDoors(rooms), li = rooms.findIndex((r) => r.kind === "lift"), d = li >= 0 ? doors[li] : null;
+      if (d) return [d[0], d[1] + ((Math.abs(d[1] - rooms[li].y) < 1e-6 ? -1 : 1) * 0.8) / PLATE_D];
+      const st = rooms.find((r) => r.kind === "stair"), cy = corridorY(rooms);
+      return st ? [st.x + st.w / 2, st.y + st.h / 2 < cy ? st.y + st.h + 0.8 / PLATE_D : st.y - 0.8 / PLATE_D] : null;
+    };
+    const per = bd.floors.map((fl, fi) => {
+      const rooms = walkRooms[bi][fi];
+      return { rooms, grid: buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots: fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; }), lift: lift(rooms) };
+    });
+    return bd.floors.flatMap((fl, fi) => fl.desks.map((d) => {
+      const me = per[fi], seat = deskSeat(d.x, d.y, d.rotation), seed = Math.abs(d.id), base = { id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, screen: d.occupied ? d.pc : null };
+      if (!d.occupied) return { ...base, walk: null };
+      // หนึ่งในสามของคนเดินข้ามชั้น (เมื่อชั้นนี้และชั้นติดกันมีลิฟต์หรือบันได)
+      const f2 = me.lift && seed % 3 === 0 ? (per[fi + 1]?.lift ? fi + 1 : per[fi - 1]?.lift ? fi - 1 : -1) : -1;
+      if (f2 >= 0) {
+        const out = findPath(me.grid, seat, me.lift!), there = deskWalk(per[f2].rooms, per[f2].grid, per[f2].lift!, seed, per[f2].spots);
+        if (out && out.length > 1 && there) return { ...base, walk: out, trip: there, tripF: f2 };
+      }
+      return { ...base, walk: deskWalk(me.rooms, me.grid, seat, seed, me.spots) };
+    }));
+  }), [buildings, walkRooms]);
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;
   /** สถานะของเครื่องที่ผูกกับของวาง (ไฟสถานะในฉากและสีป้าย) — null = ไม่ได้ผูก */
   const toneOf = useCallback((p: { assetId: number | null }) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return a ? propTone(a.status, a.warrantyDays) : null; }, [linkById]);
   const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, tone: toneOf(p) })), [allProps, movingProp, toneOf]);
   const sceneView: SceneView = {
-    b, f, stacked, top, spin, pan, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm,
+    b, f, stacked, top, spin, pan, wifi, focus: level === "floor" ? fly : null, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm,
     ghost: propArm && level === "floor" ? { type: propArm.type, rotation: propArm.rotation, scale: propArm.scale } : null,
   };
 
@@ -220,7 +259,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     setDeskArm(null); setTab("desk"); setSel(null); setPage(1);
     if (mode === "new") {
       const id = tempId.current--;
-      patchDesks(floorId, (ds) => [...ds, { id, x, y, rotation: 0, code: null, occupied: false, employee: null }]); setDesk(id);
+      patchDesks(floorId, (ds) => [...ds, { id, x, y, rotation: 0, code: null, occupied: false, pc: null, employee: null }]); setDesk(id);
       runDesk(() => createDesk(floorId, x, y), "วางโต๊ะแล้ว", (newId) => { if (newId) setDesk((cur) => (cur === id ? newId : cur)); });
     } else {
       patchDesks(floorId, (ds) => ds.map((d) => (d.id === mode ? { ...d, x, y } : d))); setDesk(mode);
@@ -462,6 +501,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <div className="nxfp-tools">
               <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
               <button className="nxfp-ic txt" aria-pressed={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ</button>
+              <button className="nxfp-ic txt" aria-pressed={clock} title="ฉากเป็นกลางวันหรือกลางคืนตามเวลาจริง (กลางคืน 18:30–06:00) · ปิด = ตามโหมดสีของแอป" onClick={() => { const v = !clock; setClock(v); try { localStorage.setItem("nxfp-clock", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } }}>ตามเวลาจริง</button>
+              {level !== "campus" && <button className="nxfp-ic txt" aria-pressed={wifi} title="วงรัศมีสัญญาณโดยประมาณ 8 เมตรรอบ Access Point ที่ปักไว้ (ไม่ได้วัดจริง)" onClick={() => setWifi(!wifi)}>รัศมี Wi-Fi</button>}
+              <button className="nxfp-ic txt" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={saveImage}>บันทึกภาพ</button>
               <button className="nxfp-ic txt" aria-pressed={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผัง</button>
               <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
               <button className="nxfp-ic" aria-label="ซูมเข้า" onClick={() => stageRef.current?.zoomBy(1.3)}>+</button>
@@ -496,7 +538,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
                 onProp: (id) => { setProp(id); if (id !== null) { setSel(null); setDesk(null); } } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
@@ -595,7 +637,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <div className="nxfp-box"><div className="nxfp-det">
               <div className="nxfp-dh"><DeskGlyph /><div><b>{selDesk.employee?.name ?? deskName(selDesk)}</b><span>{deskName(selDesk)}</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setDesk(null)}><X size={18} /></button></div>
               <dl className="nxfp-kv">
-                {([["พนักงาน", selDesk.employee?.name ?? (selDesk.occupied ? "มีคนนั่ง (เห็นชื่อเฉพาะแผนกไอที)" : "ยังไม่ผูกพนักงาน")], ["แผนก", selDesk.employee?.dept ?? "—"], ["ห้อง", deskRoom(selDesk) || "—"],
+                {([["พนักงาน", selDesk.employee?.name ?? (selDesk.occupied ? "มีคนนั่ง (เห็นชื่อเฉพาะแผนกไอที)" : "ยังไม่ผูกพนักงาน")], ["แผนก", selDesk.employee?.dept ?? "—"], ["ห้อง", deskRoom(selDesk) || "—"], ["คอมพิวเตอร์ (Agent)", selDesk.pc === "on" ? "ออนไลน์" : selDesk.pc === "off" ? "ไม่ส่งข้อมูลเกิน 90 นาที" : "ไม่มีข้อมูล"],
                   ["ที่ตั้ง", `${buildings[selDesk.b].name} · ${shortFloor(buildings[selDesk.b].floors[selDesk.f].name)}`]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
               </dl>
               {selDesk.employee && (
@@ -659,7 +701,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   <div className="nxfp-own">
                     <span className="nxfp-ownh">ทะเบียนที่ผูกไว้</span>
                     <dl className="nxfp-kv">
-                      {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
+                      {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["Agent", linked.online === null ? "ไม่มี" : linked.online ? "ออนไลน์" : "ไม่ส่งข้อมูลเกิน 90 นาที"], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
                     </dl>
                     <div className="nxfp-row">
                       <Link className="nx-chip" href={`/assets/item/${encodeURIComponent(linked.assetId)}`}>เปิดหน้าอุปกรณ์</Link>
@@ -709,14 +751,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <div className="nxfp-none">{tab === "prop" ? (q ? "ไม่พบของวางตามที่ค้นหา" : "ยังไม่มีของวางในส่วนนี้") : tab === "desk" ? (q ? "ไม่พบโต๊ะตามที่ค้นหา" : `ยังไม่มีโต๊ะในส่วนนี้${canEdit ? " — เปิดชั้นแล้วเลือกเมนู ⋯ › วางโต๊ะในชั้นนี้" : ""}`) : tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
             )}
             {tab === "on" && onRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => (
-              <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
+              <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setFly({ x: p.x, y: p.y }); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
                 <Glyph code={p.asset.categoryCode} />
                 <span className="min-w-0"><b className="nxfp-el">{nameOf(p)}</b><span className="s nxfp-el">{line2(p.asset)}</span></span>
                 <span className="go">{level === "floor" && !q && !dupOnly ? "" : `${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
               </button>
             ))}
             {tab === "desk" && deskRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((d) => (
-              <button key={d.id} className="nxfp-dev" aria-pressed={desk === d.id} onClick={() => { if (d.b !== b || d.f !== f) go(d.b, d.f); setDesk(d.id); setSel(null); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
+              <button key={d.id} className="nxfp-dev" aria-pressed={desk === d.id} onClick={() => { if (d.b !== b || d.f !== f) go(d.b, d.f); setDesk(d.id); setFly({ x: d.x, y: d.y }); setSel(null); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
                 <DeskGlyph />
                 <span className="min-w-0"><b className="nxfp-el">{d.employee?.name ?? deskName(d)}</b><span className="s nxfp-el">{[deskName(d), deskRoom(d), d.employee ? `${d.employee.assets.length} อุปกรณ์` : d.occupied ? "มีคนนั่ง" : "ว่าง"].filter(Boolean).join(" · ")}</span></span>
                 <span className="go">{level === "floor" && !q ? "" : `${shortBuilding(buildings[d.b])} · ${shortFloor(buildings[d.b].floors[d.f].name)}`}</span>
@@ -725,7 +767,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             {tab === "prop" && propRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => {
               const linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
               return (
-                <button key={p.id} className="nxfp-dev" aria-pressed={prop === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setProp(p.id); setSel(null); setDesk(null); setArm(null); scrollTo(stageBox.current); }}>
+                <button key={p.id} className="nxfp-dev" aria-pressed={prop === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setProp(p.id); setFly({ x: p.x, y: p.y }); setSel(null); setDesk(null); setArm(null); scrollTo(stageBox.current); }}>
                   {thumbs[p.type] ? <img className="nxfp-th sm" src={thumbs[p.type]} alt="" /> : <i className="nxfp-th sm" aria-hidden="true" />}
                   <span className="min-w-0"><b className="nxfp-el">{propLabel(p)}</b><span className="s nxfp-el">{[linked ? linked.assetId : "", propRoom(p), p.scale !== 1 ? `${Math.round(p.scale * 100)}%` : ""].filter(Boolean).join(" · ") || "ของวาง"}</span></span>
                   <span className="go">{level === "floor" && !q ? "" : `${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>

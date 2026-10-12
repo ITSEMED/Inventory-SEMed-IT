@@ -53,6 +53,8 @@ export type RoomRow = {
 /** โต๊ะทำงานบนแผ่นชั้น — employee มีค่าเฉพาะเมื่อผู้ดูอยู่แผนกไอที (desk-access.ts) คนอื่นรู้แค่ occupied */
 export type DeskDTO = {
   id: number; x: number; y: number; rotation: number; code: string | null; occupied: boolean;
+  /** คอมของคนที่นั่งโต๊ะนี้ตาม Agent: on = ส่งข้อมูลภายใน 90 นาที · off = มี Agent แต่เงียบ · null = ไม่มี Agent หรือไม่มีคนนั่ง */
+  pc: "on" | "off" | null;
   employee: { id: number; name: string; dept: string | null; assets: { assetId: string; name: string | null; category: string }[] } | null;
 };
 /** ตัวเลือกพนักงานของหน้าต่างผูกโต๊ะ (ส่งให้เฉพาะแผนกไอที) */
@@ -61,7 +63,7 @@ export type DeskEmployeeOption = { id: number; name: string; dept: string | null
 /** อุปกรณ์ที่ผูกกับของวางได้ (หมวดตามคลัง props.pure.ts) — propId = ของวางที่ผูกอยู่ตอนนี้ */
 export type PropLinkAsset = {
   id: number; assetId: string; name: string | null; categoryCode: string; categoryName: string; brand: string | null; itemType: string | null;
-  serialNo: string | null; dept: string | null; status: string; warrantyEnd: string | null; /** วันคงเหลือของประกัน (ติดลบ = หมดแล้ว) */ warrantyDays: number | null; location: string | null; propId: number | null;
+  serialNo: string | null; dept: string | null; status: string; /** สถานะจาก Agent ของเครื่องนี้ (null = ไม่มี Agent) */ online: boolean | null; warrantyEnd: string | null; /** วันคงเหลือของประกัน (ติดลบ = หมดแล้ว) */ warrantyDays: number | null; location: string | null; propId: number | null;
 };
 /** ของวางบนแผ่นชั้น (FloorProp) — assetId = อุปกรณ์ในทะเบียนที่ผูกไว้ (รายละเอียดอยู่ใน linkable ของหน้า) */
 export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null };
@@ -150,7 +152,7 @@ async function getData(seePeople: boolean) {
             props: { orderBy: { id: "asc" } },
             desks: {
               orderBy: { id: "asc" },
-              include: { employee: { select: { id: true, fullName: true, nickname: true, department: { select: { name: true } }, assignedAssets: { where: { status: { in: ["active", "spare", "repair"] } }, orderBy: { assetId: "asc" }, select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } } } } },
+              include: { employee: { select: { id: true, fullName: true, nickname: true, department: { select: { name: true } }, assignedAssets: { where: { status: { in: ["active", "spare", "repair"] } }, orderBy: { assetId: "asc" }, select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } } } } } } },
             },
           },
         },
@@ -170,6 +172,10 @@ async function getData(seePeople: boolean) {
       _count: { _all: true },
     }),
   ]);
+  // สถานะออนไลน์จาก Agent: เครื่องที่ส่ง heartbeat ภายใน 90 นาที (Agent ส่งทุกชั่วโมง)
+  const agents = await prisma.agentDevice.findMany({ where: { assetId: { not: null } }, select: { assetId: true, lastHeartbeatAt: true } });
+  const since = Date.now() - 90 * 60_000, agentOnline = new Map(agents.map((a) => [a.assetId!, !!a.lastHeartbeatAt && a.lastHeartbeatAt.getTime() >= since]));
+  const pcOf = (ids: number[]): "on" | "off" | null => { const known = ids.filter((id) => agentOnline.has(id)); return known.length === 0 ? null : known.some((id) => agentOnline.get(id)) ? "on" : "off"; };
   const countByRoom = new Map(roomAssetCounts.map((g) => [g.floorRoomId!, g._count._all]));
 
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));
@@ -216,7 +222,7 @@ async function getData(seePeople: boolean) {
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
         props: f.props.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, rotation: p.rotation, scale: p.scale, assetId: p.assetId })),
         desks: f.desks.map((d) => ({
-          id: d.id, x: d.x, y: d.y, rotation: d.rotation, code: d.code, occupied: d.employeeId !== null,
+          id: d.id, x: d.x, y: d.y, rotation: d.rotation, code: d.code, occupied: d.employeeId !== null, pc: d.employee ? pcOf(d.employee.assignedAssets.map((a) => a.id)) : null,
           employee: seePeople && d.employee ? {
             id: d.employee.id, name: d.employee.nickname ? `${d.employee.fullName} (${d.employee.nickname})` : d.employee.fullName, dept: d.employee.department?.name ?? null,
             assets: d.employee.assignedAssets.map((a) => ({ assetId: a.assetId, name: a.deviceName, category: a.category.nameTh })),
@@ -246,7 +252,7 @@ async function getData(seePeople: boolean) {
   });
   const linkable: PropLinkAsset[] = linkRows.map((a) => ({
     id: a.id, assetId: a.assetId, name: a.deviceName, categoryCode: a.category.code, categoryName: a.category.nameTh, brand: a.brand, itemType: a.itemType, serialNo: a.serialNo,
-    dept: a.department?.name ?? null, status: a.status, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, warrantyDays: daysUntil(a.warrantyEnd), location: a.location, propId: a.floorProp?.id ?? null,
+    dept: a.department?.name ?? null, status: a.status, online: agentOnline.has(a.id) ? agentOnline.get(a.id)! : null, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, warrantyDays: daysUntil(a.warrantyEnd), location: a.location, propId: a.floorProp?.id ?? null,
   }));
 
   return { buildings, pickable, employees, linkable };

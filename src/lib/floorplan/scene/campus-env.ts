@@ -3,7 +3,7 @@
  * วาดตามภาพดาวเทียมและ Street View ของ Google Maps (ดู 2569-10-12) รอบพิกัดที่ผู้ใช้ให้ — เป็นภาพประกอบให้จำสถานที่ได้ ไม่ใช่แบบก่อสร้าง
  * หน่วย = เมตรโดยประมาณ จุดกำเนิด = กึ่งกลางอาคาร 115 · +x ตะวันออก · +z ใต้ (ตำแหน่งอาคารอยู่ที่ CAMPUS_POS ใน ../floor-view.pure.ts ต้องแก้คู่กัน)
  * ผิวนอกของอาคาร (buildBuildingSkin) อยู่ในพิกัดของแผ่นชั้น 26 × 15 และหมุนตามอาคาร — เห็นเฉพาะระดับแคมปัส พอเข้าอาคารฉากจะจางออก
- * ของที่ขยับ (live): มอเตอร์ไซค์ส่งเอกสาร 1 คัน รถวิ่งในซอย 4 คัน และพนักงาน 6 คนเดินส่งงานระหว่าง 3 อาคาร (ตัวคนชุดเดียวกับในชั้น — people.ts) — เป็นภาพประกอบ เห็นเฉพาะระดับแคมปัส
+ * ของที่ขยับ (live): มอเตอร์ไซค์ส่งเอกสาร 1 คัน รถเก๋ง 4 คันและมอเตอร์ไซค์ 2 คันวิ่งในซอย และพนักงาน 6 คนเดินส่งงานระหว่าง 3 อาคาร (ตัวคนชุดเดียวกับในชั้น — people.ts) — เป็นภาพประกอบ เห็นเฉพาะระดับแคมปัส
  *   คนเริ่มและจบในตัวอาคาร (ผิวนอกบังไว้) เดินตามไหล่ทางและทางเชื่อม · ลดการเคลื่อนไหว = ไม่มีรถและคนเดิน
  * ทุกชิ้นรวมเป็น mesh เดียวต่อสี (ห้ามสร้าง Mesh ต่อชิ้น) · ลายผนังวาดด้วย canvas ไม่มีไฟล์รูป
  */
@@ -14,6 +14,8 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
+/** สีพื้นดินรอบแคมปัส (ฉากใช้แทนพื้นตารางเมื่อมีสภาพแวดล้อม) */
+export const campusLand = (dark: boolean) => (dark ? 0x141c18 : 0xdfe6d6);
 export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3D[]; update?: (ts: number, dt: number) => void }
 
 /** เส้นทางเดินส่งงาน (พิกัดของแคมปัส): จุดแรกและจุดท้ายอยู่ในตัวอาคาร */
@@ -26,9 +28,10 @@ const WALKERS: { route: Pt[]; back: boolean; sit: number; stay: number; ph: numb
   { route: ROUTE_111_123, back: false, sit: 13, stay: 12, ph: 20, look: 21 }, { route: ROUTE_115_111, back: false, sit: 18, stay: 8, ph: 47, look: 10 },
 ];
 /** รถในซอย (ขับชิดซ้าย): x ของเลน · ทิศ (1 = ลงใต้) · ความเร็ว หน่วยต่อวินาที · รอบ (วินาที) — นอกช่วงที่วิ่งผ่านรถไม่อยู่ในฉาก */
-const CARS: { x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
-  { x: 17.25, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { x: 19.75, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
-  { x: -34.75, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { x: -32.25, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
+const TRAFFIC: { kind: "car" | "bike"; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
+  { kind: "car", x: 17.25, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { kind: "car", x: 19.75, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
+  { kind: "car", x: -34.75, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { kind: "car", x: -32.25, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
+  { kind: "bike", x: 16.5, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "bike", x: -31.7, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
 ];
 const ROAD_Z0 = -70, ROAD_LEN = 145;
 /** เส้นทางของมอเตอร์ไซค์ส่งเอกสาร: มุมตะวันออกเฉียงใต้ของ 115 → ทางเชื่อม → ซอย 40 → หน้าประตู 123 */
@@ -38,8 +41,8 @@ const WALKER_SCALE = 1.8;
 
 function colors(dark: boolean) {
   return dark
-    ? { road: 0x1d2128, mark: 0x7d838c, grass: 0x173322, lot: 0x232831, walk: 0x3a4049, hedge: 0x1e5a38, tree: 0x1f7a58, trunk: 0x5a4632, wall: 0x596170, roofGrey: 0x343a44, roofRed: 0x5e3128, pole: 0x4a4f58, wire: 0x6a7078, glass: 0x1a2330, white: 0x8f96a3, wood: 0x5a4332, tint: 0x8f96a3, cars: [0x8d939c, 0x5b616b, 0x7a2f2c, 0x2f4f86, 0x3a3f47] }
-    : { road: 0x858b93, mark: 0xf4f4ee, grass: 0xa5cf96, lot: 0x9aa0a8, walk: 0xd3d8de, hedge: 0x4f9f60, tree: 0x35a87c, trunk: 0x8a6a48, wall: 0xf1eee8, roofGrey: 0x8e939b, roofRed: 0xa9584a, pole: 0x7b8088, wire: 0x4a4f58, glass: 0x33414f, white: 0xf7f7f4, wood: 0x8a6240, tint: 0xffffff, cars: [0xf2f3f5, 0xb9bec6, 0xc0413b, 0x3f6fc4, 0x40454d] };
+    ? { road: 0x1d2128, patch: 0x171a20, land: 0x141c18, mark: 0x7d838c, grass: 0x173322, lot: 0x232831, walk: 0x3a4049, hedge: 0x1e5a38, tree: 0x1f7a58, trunk: 0x5a4632, wall: 0x596170, roofGrey: 0x343a44, roofRed: 0x5e3128, pole: 0x4a4f58, wire: 0x6a7078, glass: 0x1a2330, white: 0x8f96a3, wood: 0x5a4332, tint: 0x8f96a3, cars: [0x8d939c, 0x5b616b, 0x7a2f2c, 0x2f4f86, 0x3a3f47] }
+    : { road: 0x858b93, patch: 0x767c84, land: 0xdfe6d6, mark: 0xf4f4ee, grass: 0xa5cf96, lot: 0x9aa0a8, walk: 0xd3d8de, hedge: 0x4f9f60, tree: 0x35a87c, trunk: 0x8a6a48, wall: 0xf1eee8, roofGrey: 0x8e939b, roofRed: 0xa9584a, pole: 0x7b8088, wire: 0x4a4f58, glass: 0x33414f, white: 0xf7f7f4, wood: 0x8a6240, tint: 0xffffff, cars: [0xf2f3f5, 0xb9bec6, 0xc0413b, 0x3f6fc4, 0x40454d] };
 }
 
 /** กองรูปทรงตามสี แล้วรวมเป็น mesh เดียวต่อสี — flat = แผ่นราบบนพื้น (ไม่ทอดเงา) */
@@ -57,6 +60,7 @@ function batch() {
     hip(w: number, h: number, d: number, x: number, y0: number, z: number, color: number) {
       put(cast, color, new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(x, y0 + h / 2, z));
     },
+    geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
     build(part: EnvPart) {
       for (const [map, shadow] of [[cast, true], [flat, false]] as const) for (const [color, list] of map) {
         const mat = new THREE.MeshLambertMaterial({ color }); mat.userData.base = 1; part.mats.push(mat as Mat);
@@ -66,11 +70,52 @@ function batch() {
   };
 }
 
+type Parts = Map<string, THREE.BufferGeometry[]>;
+const DARK_PART = 0x1c1f24, LAMP = 0xfff3c4, TAIL = 0xd9302c;
+function partKit() {
+  const m: Parts = new Map(), add = (k: string, g: THREE.BufferGeometry) => { const l = m.get(k); if (l) l.push(g); else m.set(k, [g]); };
+  return {
+    m,
+    box: (k: string, w: number, h: number, d: number, x: number, y0: number, z: number) => add(k, new THREE.BoxGeometry(w, h, d).translate(x, y0 + h / 2, z)),
+    wheel: (r: number, w: number, x: number, z: number) => { add("dark", new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2).translate(x, r, z)); add("hub", new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, r, z)); },
+    ball: (k: string, r: number, x: number, y: number, z: number) => add(k, new THREE.SphereGeometry(r, 10, 8).translate(x, y, z)),
+  };
+}
+/** รถเก๋ง: หน้ารถหัน +z พื้นล้ออยู่ที่ y = 0 · ชิ้นแยกตามสี paint (สีรถ) glass dark hub lamp tail */
+function carParts(): Parts {
+  const k = partKit();
+  k.box("paint", 1.8, 0.48, 4.2, 0, 0.3, 0); k.box("paint", 1.72, 0.08, 1.25, 0, 0.78, 1.4); k.box("paint", 1.72, 0.08, 0.75, 0, 0.78, -1.7);
+  k.box("glass", 1.6, 0.42, 2.3, 0, 0.78, -0.22); k.box("paint", 1.56, 0.07, 1.95, 0, 1.2, -0.22);
+  for (const x of [-0.78, 0.78]) for (const z of [-1.3, -0.22, 0.86]) k.box("paint", 0.07, 0.42, 0.09, x, 0.78, z);
+  k.box("dark", 1.84, 0.2, 0.14, 0, 0.24, 2.08); k.box("dark", 1.84, 0.2, 0.14, 0, 0.24, -2.08); k.box("dark", 1.0, 0.14, 0.04, 0, 0.5, 2.11);
+  for (const x of [-0.62, 0.62]) { k.box("lamp", 0.38, 0.14, 0.06, x, 0.56, 2.1); k.box("tail", 0.38, 0.14, 0.06, x, 0.58, -2.1); k.box("paint", 0.16, 0.1, 0.12, x * 1.56, 0.82, 0.78); }
+  for (const x of [-0.84, 0.84]) for (const z of [-1.35, 1.35]) k.wheel(0.34, 0.26, x, z);
+  return k.m;
+}
+/** มอเตอร์ไซค์พร้อมคนขี่: ชิ้นแยกตามสี paint (สีรถ) dark hub lamp tail rider (เสื้อ) skin */
+function bikeParts(): Parts {
+  const k = partKit();
+  k.wheel(0.3, 0.1, 0, 0.66); k.wheel(0.3, 0.1, 0, -0.62);
+  k.box("paint", 0.24, 0.3, 1.0, 0, 0.3, 0); k.box("paint", 0.3, 0.22, 0.36, 0, 0.5, 0.42); k.box("dark", 0.28, 0.1, 0.62, 0, 0.62, -0.22); k.box("dark", 0.08, 0.6, 0.08, 0, 0.32, 0.62);
+  k.box("dark", 0.56, 0.05, 0.05, 0, 0.96, 0.56); k.box("lamp", 0.16, 0.13, 0.06, 0, 0.78, 0.7); k.box("tail", 0.12, 0.08, 0.04, 0, 0.62, -0.56);
+  k.box("rider", 0.38, 0.52, 0.26, 0, 0.72, -0.14); k.box("rider", 0.52, 0.1, 0.44, 0, 1.04, 0.2); k.box("dark", 0.36, 0.18, 0.5, 0, 0.56, 0.06);
+  k.ball("skin", 0.13, 0, 1.38, -0.06); k.ball("paint", 0.17, 0, 1.44, -0.1);
+  return k.m;
+}
+
 export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolean): EnvPart {
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch();
   // ถนน: ซอยคุ้มเกล้าเจริญสุข 2 (ตะวันออกของ 115) · ซอยรังสิต-นครนายก 40 (ตะวันตก) · ทางเชื่อมด้านใต้ของ 115
   b.box(5.5, 0.05, ROAD_LEN, 18.5, -0.3, 2.5, K.road, 0, true); b.box(5, 0.05, ROAD_LEN, -33.5, -0.3, 2.5, K.road, 0, true); b.box(52, 0.05, 4.5, -7.5, -0.3, 11.5, K.road, 0, true);
   for (let z = -66; z < 74; z += 6) { b.box(0.16, 0.012, 2.4, 18.5, -0.245, z, K.mark, 0, true); b.box(0.16, 0.012, 2.4, -33.5, -0.245, z, K.mark, 0, true); }
+  // ขอบทางและเส้นขอบถนน · ทางม้าลายที่ปากทางเชื่อมและหน้า 111 · ฝาท่อ · รอยปะผิวถนน
+  for (const [cx, w] of [[18.5, 5.5], [-33.5, 5]] as const) for (const sgn of [-1, 1]) { b.box(0.45, 0.14, ROAD_LEN, cx + sgn * (w / 2 + 0.22), -0.3, 2.5, K.walk, 0, true); b.box(0.1, 0.012, ROAD_LEN, cx + sgn * (w / 2 - 0.25), -0.245, 2.5, K.mark, 0, true); }
+  for (const sgn of [-1, 1]) b.box(46, 0.14, 0.45, -7.5, -0.3, 11.5 + sgn * 2.47, K.walk, 0, true);
+  for (let i = 0; i < 6; i++) { b.box(0.45, 0.012, 3, 16.2 + i * 0.9, -0.243, 9.5 - 0.0, K.mark, 0, true); b.box(0.45, 0.012, 3, 16.2 + i * 0.9, -0.243, -8.5, K.mark, 0, true); }
+  for (const [x, z] of [[18.9, -30], [17.8, 30], [-33.2, 20], [-34, -25], [-5, 11.8]] as const) b.cyl(0.42, 0.012, x, -0.25, z, K.pole);
+  for (const [x, z, w, d] of [[19.4, 44, 1.6, 3.4], [17.6, -48, 1.4, 2.6], [-33, 58, 1.8, 3], [-14, 12.2, 3.2, 1.2]] as const) b.box(w, 0.006, d, x, -0.249, z, K.patch, 0, true);
+  // มอเตอร์ไซค์จอดเรียงหน้า 115
+  for (let i = 0; i < 4; i++) for (const [key, list] of bikeParts()) { if (key === "rider" || key === "skin") continue; for (const g of list) b.geo(key === "paint" ? K.cars[(i + 2) % K.cars.length] : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).translate(12.2, -0.25, 8.3 - 0.0 - i * 0.0 + 0).translate(-i * 0.85, 0, 0)); }
   // ที่ว่างด้านเหนือของ 115 และลานจอดรถฝั่งตรงข้ามถนน
   b.box(42, 0.04, 40, -7, -0.3, -31.5, K.grass, 0, true); b.box(42, 0.04, 22, -7, -0.3, 26, K.grass, 0, true);
   b.box(18.5, 0.05, 46, 31.5, -0.3, 37, K.lot, 0, true);
@@ -79,7 +124,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     b.box(4.6, 0.012, 0.12, x, -0.245, z - 1.55, K.mark, 0, true);
     if ((i * 7 + (face > 0 ? 3 : 5)) % 5 === 0) continue;
     const c = K.cars[(i * 3 + (face > 0 ? 0 : 2)) % K.cars.length];
-    b.box(4.1, 0.72, 1.8, x, -0.05, z, c); b.box(2.2, 0.55, 1.62, x - face * 0.25, 0.67, z, K.glass); b.box(2.1, 0.06, 1.66, x - face * 0.25, 1.2, z, c);
+    for (const [key, list] of carParts()) for (const g of list) b.geo(key === "paint" ? c : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(face > 0 ? -Math.PI / 2 : Math.PI / 2).translate(x, -0.25, z));
   }
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
@@ -110,6 +155,11 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   }
   const wire = new THREE.LineBasicMaterial({ color: K.wire }); wire.userData.base = 0.8; part.mats.push(wire as Mat);
   part.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), wire));
+  // กลางคืน: โคมไฟบนเสาริมซอยสว่าง
+  if (dark) {
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffe2a0 }); glow.userData.base = 1; part.mats.push(glow as Mat);
+    part.group.add(new THREE.Mesh(mergeGeometries(poles.map((p) => new THREE.SphereGeometry(0.42, 10, 8).translate(p.x - 1.6, 6.6, p.z))), glow));
+  }
   // ป้ายชื่อโรงพยาบาลริมซอย หน้าอาคาร 115 (สองหน้า)
   const sign = new THREE.MeshLambertMaterial({ map: signTex(), color: K.tint }); sign.userData.base = 1; part.mats.push(sign as Mat);
   for (const [x, ry] of [[15.36, Math.PI / 2], [15.24, -Math.PI / 2]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), sign); m.position.set(x, 2.3, 5.4); m.rotation.y = ry; part.group.add(m); }
@@ -118,33 +168,41 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   const fm = new THREE.Mesh(fg, frame); fm.castShadow = true; part.group.add(fm);
   if (still) return part;
 
-  // รถวิ่งในซอย: ตัวถังและห้องโดยสารเป็น InstancedMesh สองตัว ย้ายตำแหน่งทุกเฟรม
+  // รถและมอเตอร์ไซค์: ชิ้นส่วนรวมเป็น InstancedMesh ต่อสี (สีต่อคันอยู่ใน instanceColor) ย้ายตำแหน่งทุกเฟรม
   const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
-  const unit = new THREE.BoxGeometry(1, 1, 1), body = new THREE.InstancedMesh(unit, liveMat, CARS.length + 1), cabin = new THREE.InstancedMesh(unit, liveMat, CARS.length + 1), col = new THREE.Color();
-  body.setColorAt(CARS.length, col.setHex(K.roofRed)); cabin.setColorAt(CARS.length, col.setHex(people.shirt[0]));
-  const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
-  const bikeTot = bikeLen[bikeLen.length - 1], bikeRun = bikeTot / 5.5, bikeCycle = (bikeRun + 14) * 2, rot = new THREE.Matrix4();
-  CARS.forEach((c, i) => { body.setColorAt(i, col.setHex(K.cars[c.color])); cabin.setColorAt(i, col.setHex(K.glass)); });
-  for (const m of [body, cabin]) { m.castShadow = true; m.frustumCulled = false; }
+  const col = new THREE.Color(), live: THREE.Object3D[] = [];
+  const fleet = (parts: Parts, paints: number[], rider: number[]) => {
+    const meshes = [...parts].map(([key, list]) => {
+      const im = new THREE.InstancedMesh(mergeGeometries(list), liveMat, paints.length); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
+      paints.forEach((p, i) => im.setColorAt(i, col.setHex(key === "paint" ? p : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : key === "rider" ? rider[i % rider.length] : key === "skin" ? people.skin[i % people.skin.length] : DARK_PART)));
+      live.push(im); return im;
+    });
+    return (i: number, m: THREE.Matrix4) => { for (const im of meshes) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } };
+  };
+  const cars = TRAFFIC.filter((t) => t.kind === "car"), bikes = TRAFFIC.filter((t) => t.kind === "bike");
+  const setCar = fleet(carParts(), cars.map((c) => K.cars[c.color]), people.shirt), setBike = fleet(bikeParts(), [...bikes.map((c) => K.cars[c.color]), K.roofRed], people.shirt);
   const specs: PersonSpec[] = WALKERS.map((w) => {
     const path = w.back ? [...w.route].reverse() : w.route, len = [0];
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
     return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look };
   });
-  const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4();
-  part.live = [body, cabin, ...crowd.meshes]; part.group.add(...part.live);
+  const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
+  const bikeTot = bikeLen[bikeLen.length - 1], bikeRun = bikeTot / 5.5, bikeCycle = (bikeRun + 14) * 2;
+  part.live = [...live, ...crowd.meshes]; part.group.add(...part.live);
+  /** วิ่งผ่านซอยตามรอบ: นอกช่วงที่อยู่บนถนนไม่วาด */
+  const through = (t: (typeof TRAFFIC)[number], ts: number) => {
+    const d = ((ts + t.ph) % t.period) * t.speed;
+    return d < ROAD_LEN ? mtx.makeRotationY(t.dir > 0 ? 0 : Math.PI).setPosition(t.x, -0.25, t.dir > 0 ? ROAD_Z0 + d : ROAD_Z0 + ROAD_LEN - d) : zero;
+  };
   part.update = (ts, dt) => {
-    CARS.forEach((c, i) => {
-      const u = (ts + c.ph) % c.period, d = u * c.speed, on = d < ROAD_LEN, z = c.dir > 0 ? ROAD_Z0 + d : ROAD_Z0 + ROAD_LEN - d, s = on ? 1 : 0;
-      body.setMatrixAt(i, mtx.makeScale(1.8 * s, 0.72 * s, 4.1 * s).setPosition(c.x, 0.31, z)); cabin.setMatrixAt(i, mtx.makeScale(1.62 * s, 0.55 * s, 2.2 * s).setPosition(c.x, 0.94, z + c.dir * 0.25));
-    });
-    // มอเตอร์ไซค์: วิ่งไป จอด 14 วิ วิ่งกลับ จอด 14 วิ
-    const bu = (ts + 7) % bikeCycle, half = bikeRun + 14, back = bu >= half, t = Math.min(1, (back ? bu - half : bu) / bikeRun), s = (back ? 1 - t : t) * bikeTot;
-    let k = 1; while (k < bikeLen.length - 1 && bikeLen[k] < s) k++;
-    const p0 = BIKE_ROUTE[k - 1], p1 = BIKE_ROUTE[k], q = (s - bikeLen[k - 1]) / (bikeLen[k] - bikeLen[k - 1] || 1), bx = p0[0] + (p1[0] - p0[0]) * q, bz = p0[1] + (p1[1] - p0[1]) * q;
-    rot.makeRotationY(Math.atan2((p1[0] - p0[0]) * (back ? -1 : 1), (p1[1] - p0[1]) * (back ? -1 : 1)));
-    body.setMatrixAt(CARS.length, mtx.makeScale(0.5, 0.65, 1.8).premultiply(rot).setPosition(bx, 0.2, bz)); cabin.setMatrixAt(CARS.length, mtx.makeScale(0.5, 0.85, 0.5).premultiply(rot).setPosition(bx, 0.95, bz));
-    body.instanceMatrix.needsUpdate = true; cabin.instanceMatrix.needsUpdate = true;
+    cars.forEach((c, i) => setCar(i, through(c, ts)));
+    bikes.forEach((c, i) => setBike(i, through(c, ts)));
+    // มอเตอร์ไซค์ส่งเอกสาร: วิ่งไป จอด 14 วิ วิ่งกลับ จอด 14 วิ
+    const bu = (ts + 7) % bikeCycle, half = bikeRun + 14, back = bu >= half, t = Math.min(1, (back ? bu - half : bu) / bikeRun), run = (back ? 1 - t : t) * bikeTot;
+    let k = 1; while (k < bikeLen.length - 1 && bikeLen[k] < run) k++;
+    const p0 = BIKE_ROUTE[k - 1], p1 = BIKE_ROUTE[k], q = (run - bikeLen[k - 1]) / (bikeLen[k] - bikeLen[k - 1] || 1), sg = back ? -1 : 1;
+    setBike(bikes.length, mtx.makeRotationY(Math.atan2((p1[0] - p0[0]) * sg, (p1[1] - p0[1]) * sg)).setPosition(p0[0] + (p1[0] - p0[0]) * q, -0.25, p0[1] + (p1[1] - p0[1]) * q));
     crowd.update(ts, dt, false);
   };
   part.update(0, 0.016);
@@ -157,6 +215,11 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
 }
+/** หน้าต่างที่เปิดไฟตอนกลางคืน (ภาพสำหรับ emissiveMap: พื้นดำ หน้าต่างที่สว่างเป็นสีเหลืองนวล) */
+const litTex = (floors: number, cols: number) => canvasTexture(64 * cols, 128 * floors, (c) => {
+  c.fillStyle = "#000"; c.fillRect(0, 0, 64 * cols, 128 * floors);
+  for (let f = 0; f < floors; f++) for (let i = 0; i < cols; i++) if ((f * 7 + i * 13 + ((f + i) % 3)) % 5 < 2) { c.fillStyle = (f + i) % 4 ? "#f6d58a" : "#cfe3ff"; c.fillRect(i * 64 + 12, f * 128 + 34, 40, 52); }
+});
 /** ผนังมีแถวหน้าต่างชั้นละแถว */
 const windowsTex = (floors: number, cols: number, wall: string, glass: string, band: string) => canvasTexture(64 * cols, 128 * floors, (c) => {
   c.fillStyle = wall; c.fillRect(0, 0, 64 * cols, 128 * floors);
@@ -195,7 +258,7 @@ const brickTex = () => canvasTexture(512, 512, (c) => {
 export function buildBuildingSkin(code: string, floors: number, gap: number, wallH: number, dark: boolean): EnvPart | null {
   if (!["111", "115", "123"].includes(code) || floors < 1) return null;
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch(), H = (floors - 1) * gap + wallH;
-  const tex = (map: THREE.Texture) => { const m = new THREE.MeshLambertMaterial({ map, color: K.tint }); m.userData.base = 1; part.mats.push(m as Mat); return m; };
+  const tex = (map: THREE.Texture, lit?: THREE.Texture) => { const m = new THREE.MeshLambertMaterial({ map, color: K.tint, ...(dark && lit ? { emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0.85 } : {}) }); m.userData.base = 1; part.mats.push(m as Mat); return m; };
   /** แผ่นผนังหันออกนอกอาคาร: จุดกลาง (x, z) กว้าง w หันตามมุม rotY */
   const face = (mat: THREE.Material, w: number, x: number, z: number, rotY: number, y0 = 0, h = H - y0) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y0 + h / 2, z); m.rotation.y = rotY; m.receiveShadow = true; part.group.add(m);
@@ -203,7 +266,7 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
   const O = 0.16;
   if (code === "115") {
     // 5 ชั้น ผนังคอนกรีตเทา ด้านตะวันออก (หันเข้าซอยคุ้มเกล้าเจริญสุข 2) เป็นแผ่นสีน้ำตาลทองลายใบไม้ ชั้นล่างเปิดโล่งมีเสาขาว · มุมตะวันออกเฉียงใต้ตัดเฉียงตามผัง
-    const wall = tex(windowsTex(floors, 10, dark ? "#4d5562" : "#dfe2e6", dark ? "#1a2330" : "#51606f", dark ? "#3d4450" : "#c3c8ce")), leaf = tex(leafTex());
+    const wall = tex(windowsTex(floors, 10, dark ? "#4d5562" : "#dfe2e6", dark ? "#1a2330" : "#51606f", dark ? "#3d4450" : "#c3c8ce"), litTex(floors, 10)), leaf = tex(leafTex());
     face(wall, 26, 0, -7.5 - O, Math.PI); face(wall, 23.6, -1.2, 7.5 + O, 0); face(wall, 15, -13 - O, 0, -Math.PI / 2); face(wall, 5.1, 11.8 + O * 0.9, 5.25 + O * 0.5, 1.08);
     face(leaf, 10.5, 13 + O + 0.3, -2.25, Math.PI / 2, gap, H - gap + 1.1); b.box(0.3, H - gap + 1.1, 10.5, 13.3, gap, -2.25, dark ? 0x6e5636 : 0xb58a55);
     for (const z of [-7, -4, -1, 2]) b.cyl(0.3, gap, 13.2, 0, z, K.white);
@@ -212,7 +275,7 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     b.cyl(0.08, 1.2, 9.5, H + 0.28, -4.5, K.pole); b.cyl(0.1, 0.25, 9.5, H + 1.5, -4.2, K.white, 1.1); b.cyl(0.06, 5, -7, H + 1.98, -2, K.pole, 0.03); b.box(1.4, 0.05, 0.05, -7, H + 5.6, -2, K.pole); b.box(1, 0.05, 0.05, -7, H + 4.8, -2, K.pole);
   } else if (code === "111") {
     // 2 ชั้น ยาวตามแนวเหนือ-ใต้ ผนังขาว หลังคาเมทัลชีทเทา ผนังอิฐโชว์แนวสูงเลยหลังคาพร้อมป้ายสีทองด้านที่หันเข้าซอย และส่วนต่อเติมหลังคาแดงด้านใต้
-    const wall = tex(windowsTex(floors, 10, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf")), brick = tex(brickTex());
+    const wall = tex(windowsTex(floors, 10, dark ? "#69707c" : "#f3f1ec", dark ? "#1a2330" : "#4a5866", dark ? "#525966" : "#d9d6cf"), litTex(floors, 10)), brick = tex(brickTex());
     face(wall, 26, 0, -7.5 - O, Math.PI); face(wall, 26, 0, 7.5 + O, 0); face(wall, 15, -13 - O, 0, -Math.PI / 2); face(wall, 15, 13 + O, 0, Math.PI / 2);
     const fw = new THREE.Mesh(new THREE.BoxGeometry(8, H + 2.6, 0.6), brick); fw.position.set(-6.5, (H + 2.6) / 2, -7.95); fw.castShadow = true; part.group.add(fw);
     b.box(26.8, 0.22, 15.8, 0, H, 0, K.roofGrey); b.box(26.8, 0.5, 7, 0, H + 0.22, 0, K.roofGrey); b.box(26.8, 0.3, 2, 0, H + 0.72, 0, K.roofGrey);
@@ -220,7 +283,7 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     b.box(7, 2.9, 9.5, -17, 0, 1.5, K.wall); b.hip(8.4, 2.2, 10.9, -17, 2.9, 1.5, K.roofRed);
   } else {
     // บ้าน 2 ชั้น ผนังขาว หลังคาปั้นหยากระเบื้องน้ำตาลแดงสองหลังติดกัน รั้วปูนขาวรอบบ้าน ประตูไม้ด้านซอยรังสิต-นครนายก 40
-    const wall = tex(windowsTex(floors, 8, dark ? "#69707c" : "#f4f2ee", dark ? "#1a2330" : "#5b4a3c", dark ? "#525966" : "#dedad2"));
+    const wall = tex(windowsTex(floors, 8, dark ? "#69707c" : "#f4f2ee", dark ? "#1a2330" : "#5b4a3c", dark ? "#525966" : "#dedad2"), litTex(floors, 8));
     face(wall, 26, 0, -7.5 - O, Math.PI); face(wall, 26, 0, 7.5 + O, 0); face(wall, 15, -13 - O, 0, -Math.PI / 2); face(wall, 15, 13 + O, 0, Math.PI / 2);
     b.box(26.4, 0.2, 15.4, 0, H, 0, K.wall); b.hip(14.6, 3.2, 16.8, -6.7, H + 0.2, 0, K.roofRed); b.hip(14.6, 3.2, 16.8, 6.7, H + 0.2, 0, K.roofRed); b.hip(6, 2.2, 7, 0, H + 0.2, 6, K.roofRed);
     b.box(0.22, 1.5, 21, 15.6, -0.25, 0, K.white); b.box(31.4, 1.5, 0.22, 0, -0.25, 10.5, K.white); b.box(31.4, 1.5, 0.22, 0, -0.25, -10.5, K.white);

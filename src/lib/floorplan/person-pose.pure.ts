@@ -48,6 +48,9 @@ export function poseAt(st: Step, tot: number, t: number): Pose {
   const type = Math.sin(t * 11) * 0.05, breathe = Math.sin(t * 1.6) * 0.03;
   const leg = (side: 1 | -1): [number, number] => [mix(side * 0.55 * sw, Math.PI / 2, e), mix(0.95 * Math.max(0, side * Math.cos(th)) * amp, Math.PI / 2, e)];
   const arm = (side: 1 | -1): [number, number] => [mix(-side * 0.5 * sw + (st.dir ? 0 : breathe), 0.32, e), mix(0.18 + 0.3 * amp, 1.43 + side * type, e)];
-  const [tl, kl] = leg(1), [tr, kr] = leg(-1), [al, el] = arm(1), [ar, er] = arm(-1);
+  const [tl, kl] = leg(1), [tr, kr] = leg(-1), [al, el] = arm(1);
+  let [ar, er] = arm(-1);
+  // ยืนพักที่ปลายทาง: ยกมือขวาทำท่าคุยเป็นช่วง ๆ
+  if (st.away && Math.sin(t * 0.9) > 0) { ar = 0.75 + 0.3 * Math.sin(t * 3.4); er = 1.25; }
   return { hipY: mix(HIP_STAND - 0.02 * amp * (1 - Math.abs(Math.cos(th))), HIP_SEAT, e), thigh: [tl, tr], knee: [kl, kr], arm: [al, ar], elbow: [el, er] };
 }

@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
-export interface FloorStageHandle { zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void }
+export interface FloorStageHandle { snapshot(): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void }
 
 const isDark = () => document.documentElement.classList.contains("dark");
 
@@ -16,16 +16,19 @@ const isDark = () => document.documentElement.classList.contains("dark");
  */
 export const FloorStage = forwardRef<FloorStageHandle, {
   buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; props: SceneProp[]; selectedProp: number | null; view: SceneView; events: FloorSceneEvents; label: string;
+  /** บังคับโหมดสีของฉาก (true = กลางคืน) — null/ไม่ใส่ = ตามโหมดสีของแอป */
+  sceneDark?: boolean | null;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, selectedProp, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, selectedProp, sceneDark, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
   const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props]), [pins, desks, props]);
   const viewSignature = JSON.stringify(view);
-  const live = useRef({ buildings, pins, desks, props, selectedProp, view, events, onUnsupported });
-  useEffect(() => { live.current = { buildings, pins, desks, props, selectedProp, view, events, onUnsupported }; });
+  const live = useRef({ buildings, pins, desks, props, selectedProp, sceneDark, view, events, onUnsupported });
+  useEffect(() => { live.current = { buildings, pins, desks, props, selectedProp, sceneDark, view, events, onUnsupported }; });
+  const darkNow = () => live.current.sceneDark ?? isDark();
   const builtPins = useRef("");
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
       mounted = m.mountFloorScene({ view: el, canvas, overlay }, live.current.buildings, live.current.pins, live.current.desks, {
         onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark(), props: live.current.props });
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
@@ -53,11 +56,13 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   useEffect(() => { handle.current?.setView(live.current.view); }, [viewSignature, ready]);
   // โหมดมืด/สว่างของแอปเปลี่ยน (.dark บน html) → ฉากเปลี่ยนสีตาม
   useEffect(() => {
-    const mo = new MutationObserver(() => handle.current?.setDark(isDark()));
+    const mo = new MutationObserver(() => handle.current?.setDark(darkNow()));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => mo.disconnect();
   }, []);
+  useEffect(() => { handle.current?.setDark(sceneDark ?? isDark()); }, [sceneDark, ready]);
   useImperativeHandle(ref, () => ({
+    snapshot: () => handle.current?.snapshot() ?? Promise.resolve(null),
     zoomBy: (k) => handle.current?.zoomBy(k), panBy: (dx, dy) => handle.current?.panBy(dx, dy), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q),
   }), []);
 
