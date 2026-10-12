@@ -218,7 +218,7 @@
 /* ── รายงาน ── */
 .nxln-mbars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; padding: 6px 16px 14px; }
 .nxln-mb { display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
-.nxln-mb i { display: block; width: 100%; max-width: 44px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--nx-fill-b); }
+.nxln-mb i { display: block; width: 100%; max-width: 44px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--nx-c1); }
 .nxln-mb b { font-weight: 500; color: var(--nx-text); }
 .nxln-mb.now span { color: var(--nx-text); font-weight: 500; }
 @container (max-width: 560px) { .nxln-mb span { font-size: 13px; writing-mode: vertical-rl; } }
@@ -227,7 +227,7 @@
 .nxln-rk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 130px) 44px; gap: 12px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
 .nxln-rk > span { overflow-wrap: anywhere; }
 .nxln-rk i { display: block; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
-.nxln-rk i u { display: block; height: 100%; border-radius: 4px; background: var(--f, var(--nx-fill-b)); }
+.nxln-rk i u { display: block; height: 100%; border-radius: 4px; background: var(--f, var(--nx-c1)); }
 .nxln-rk.crit { --f: var(--nx-crit); }
 .nxln-rk b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .nxln-cardh { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; justify-content: space-between; padding: 16px 16px 12px; }
