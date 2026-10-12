@@ -100,11 +100,11 @@ export function usePrompt() {
     return new Promise<string | null>((resolve) => { resolver.current = resolve; });
   }, []);
 
-  // ทุก caller ปัจจุบันถือว่า null = ยกเลิก ไม่มีใครส่ง "เว้นว่างได้" มา — เลยไม่ต้องมี opts.required
+  // null = ยกเลิกเสมอ · ช่องบังคับกรอกเป็นค่าตั้งต้น ส่ง opts.optional มาเมื่อเว้นว่างได้
   // ปุ่มยังเปิดเสมอ (loading-buttons) กดว่างแล้วขึ้น error ใต้ช่องแทนการ disable ล่วงหน้า
   function trySubmit() {
     const v = value.trim();
-    if (!v) { setError("กรุณากรอกข้อมูล"); return; }
+    if (!v && !opts?.optional) { setError("กรุณากรอกข้อมูล"); return; }
     settle(v);
   }
 
@@ -115,7 +115,7 @@ export function usePrompt() {
           <DialogTitle>{opts?.title ?? ""}</DialogTitle>
           {opts?.description && <DialogDescription>{opts.description}</DialogDescription>}
         </DialogHeader>
-        <Field label={opts?.label ?? opts?.title ?? ""} required error={error}>
+        <Field label={opts?.label ?? opts?.title ?? ""} required={!opts?.optional} error={error}>
           <Input
             autoFocus
             value={value}
@@ -142,4 +142,6 @@ export type PromptOptions = {
   placeholder?: string;
   defaultValue?: string;
   confirmLabel?: string;
+  /** เว้นว่างแล้วกดยืนยันได้ (คืน "") — ใช้กับช่องที่ไม่บังคับ เช่น เหตุผลตอนไม่ผ่านไอเดีย · null ยังแปลว่ากดยกเลิก */
+  optional?: boolean;
 };

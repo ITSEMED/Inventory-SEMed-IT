@@ -146,7 +146,7 @@ export function NxIdeas({ ideas }: { ideas: IdeaView[] }) {
     const reason = await prompt({
       title: "ไม่ผ่านไอเดียนี้",
       description: "ไอเดียจะปิดเรื่อง ถูกซ่อนจากหน้าคลังสาธารณะ และเปลี่ยนสถานะต่อไม่ได้",
-      label: "เหตุผล (ไม่บังคับ — ผู้เสนอเห็นได้จากหน้าติดตาม)", placeholder: "เช่น ซ้ำกับของที่ทำอยู่แล้ว", confirmLabel: "ยืนยันไม่ผ่าน",
+      label: "เหตุผล (ไม่บังคับ — ผู้เสนอเห็นได้จากหน้าติดตาม)", placeholder: "เช่น ซ้ำกับของที่ทำอยู่แล้ว", confirmLabel: "ยืนยันไม่ผ่าน", optional: true,
     });
     if (reason == null) return;
     run(k, () => setIdeaStatus(i.id, "rejected", reason || null), "บันทึกผลแล้ว");
