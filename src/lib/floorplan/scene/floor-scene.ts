@@ -32,7 +32,8 @@ import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, nearestWallRun, PLATE_D, PLATE_W, plateScale, type PlateSize, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
-import { buildBuildingSkin, buildCampusEnv, campusLand, type EnvPart } from "./campus-env";
+import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
+import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 
@@ -67,7 +68,9 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
   /** จุดบนชั้นที่เปิดอยู่ (สัดส่วน 0..1) ที่ให้กล้องบินเข้าไปใกล้ — ใช้ตอนเลือกอุปกรณ์จากรายการ */ focus?: { x: number; y: number } | null;
   /** แสดงวงรัศมีสัญญาณโดยประมาณรอบ Access Point */ wifi?: boolean;
   /** กำลังวางประตู/หน้าต่างกว้าง width หน่วย: ฉากวาดเงาตัวอย่างดูดเข้าผนังที่ใกล้เคอร์เซอร์ที่สุด กดแล้วเรียก onOpening */ wall?: { width: number } | null;
-  /** ช่องเปิดที่เลือกอยู่ (ลำดับห้องของชั้น + ลำดับช่องของห้อง) — ฉากวาดกรอบเน้น */ selOpening?: { room: number; i: number } | null }
+  /** ช่องเปิดที่เลือกอยู่ (ลำดับห้องของชั้น + ลำดับช่องของห้อง) — ฉากวาดกรอบเน้น */ selOpening?: { room: number; i: number } | null;
+  /** ระดับแคมปัส: กำลังวางของ (เงาตัวอย่างตามเคอร์เซอร์บนพื้น กดแล้วเรียก onCampusPlace) · selCampus = ของที่เลือกอยู่ (วาดกรอบเน้น) */
+  campusGhost?: { w: number; d: number; h: number; rotation: number } | null; selCampus?: number | null }
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -81,12 +84,17 @@ export interface FloorSceneEvents {
   onOpening?(room: number, side: "n" | "e" | "s" | "w", pos: number): void;
   /** กดประตู/หน้าต่างที่วางไว้ (i = ลำดับช่องของห้อง ตาม WallGap.i) */
   onOpeningPick?(room: number, i: number): void;
+  /** ระดับแคมปัส: กดพื้นตอน view.campusGhost (x, z = เมตรบนพื้นแคมปัส ปัดลงตารางแล้ว) · กดของที่วางไว้ (null = กดที่ว่าง) */
+  onCampusPlace?(x: number, z: number): void;
+  onCampusProp?(id: number | null): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
   setContent(pins: ScenePin[], desks: SceneDesk[], props?: SceneProp[], tours?: SceneTour[]): void;
   /** เปลี่ยนข้อมูลห้อง/ผนัง/ช่องเปิดของอาคารชุดเดิม (จำนวนอาคารและชั้นเท่าเดิม) แล้วสร้างฉากใหม่โดยมุมกล้องไม่ขยับ */
   setBuildings(next: SceneBuilding[]): void;
+  /** ของวางระดับแคมปัส (กำแพง ลานจอด ฯลฯ) — สร้างเฉพาะกลุ่มนี้ใหม่ ฉากที่เหลือไม่แตะ */
+  setCampusProps(list: CampusProp[]): void;
   setSelected(propId: number | null): void;
   setDark(dark: boolean): void;
   zoomBy(factor: number): void;
@@ -137,7 +145,7 @@ function setAlpha(m: Mat, o: number) {
 }
 const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 
-export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[]; tours?: SceneTour[] }): FloorSceneHandle | null {
+export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[] }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -158,6 +166,23 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let wifiDiscs: { m: THREE.Mesh; fl: FloorG }[] = [];
   const WIFI_R = 8;
   const dm4 = new THREE.Matrix4();
+  // ของวางระดับแคมปัส: กลุ่มแยกที่จุดกำเนิดของแคมปัส จางตามสภาพแวดล้อม · campGhost = เงาตัวอย่างตอนวาง · campSel = กรอบของชิ้นที่เลือก
+  let campusProps = opts.campusProps ?? [], campusPart: (EnvPart & { hits: THREE.Mesh[] }) | null = null, campGhost: THREE.Mesh | null = null, campSel: THREE.Mesh | null = null;
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.25), groundHit = new THREE.Vector3();
+  function buildCampus() {
+    if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
+    for (const m of [campGhost, campSel]) if (m) { scene.remove(m); stale.push(m); }
+    campusPart = buildCampusProps(campusProps, dark); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
+    const mk = (o: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false; scene.add(m); return m; };
+    campGhost = mk(0.5); campSel = mk(0.3); syncCampus();
+  }
+  function syncCampus() {
+    if (!campGhost || !campSel) return;
+    const lv = level(), gh = lv === "campus" ? view.campusGhost : null, sel = lv === "campus" && view.selCampus != null ? campusProps.find((p) => p.id === view.selCampus) : undefined;
+    if (!gh) campGhost.visible = false; else { campGhost.scale.set(Math.max(gh.w, 0.8), Math.max(gh.h, 1.2), Math.max(gh.d, 0.8)); campGhost.rotation.y = (gh.rotation * Math.PI) / 180; }
+    campSel.visible = !!sel;
+    if (sel) { const h = Math.max(CAMPUS_PROP_BY_TYPE[sel.type]?.h ?? 1, 1.2) + 0.3; campSel.position.set(envOrigin.x + sel.x, h / 2 - 0.25, envOrigin.z + sel.z); campSel.scale.set(Math.max(sel.w, 0.8) + 0.6, h, Math.max(sel.d, 0.8) + 0.6); campSel.rotation.y = (sel.rotation * Math.PI) / 180; }
+  }
   let wallGhost: THREE.Mesh | null = null, openSel: THREE.Mesh | null = null, wallAim: { room: number; side: "n" | "e" | "s" | "w"; pos: number } | null = null;
   const dm5 = new THREE.Matrix4();
   function placeDoors(d: (typeof doorSets)[number]) {
@@ -512,6 +537,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     wallGhost.visible = false; wallAim = null;
     openSel = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.35, depthWrite: false }));
     openSel.visible = false;
+    campusPart = null; campGhost = null; campSel = null; buildCampus();
     syncSel(); syncGhost(); syncOpening(); size();
   }
   /** กรอบเน้นของช่องเปิดที่เลือก + ซ่อนเงาตัวอย่างเมื่อเลิกวาง */
@@ -638,7 +664,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (selMesh?.visible) (selMesh.material as Mat).opacity = reduce ? 0.4 : 0.3 + 0.18 * Math.sin(ts * 4);
     // สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ผิวนอกของอาคารเห็นเฉพาะระดับแคมปัส (ไม่งั้นบังชั้นที่กางออก)
     envA.env += ((lv === "campus" ? 1 : lv === "building" ? 0.4 : 0.14) - envA.env) * k; envA.skin += ((lv === "campus" ? 1 : 0) - envA.skin) * k;
-    for (const p of envParts) {
+    for (const p of campusPart ? [...envParts, { ...campusPart, skin: false }] : envParts) {
       const a = p.skin ? envA.skin : envA.env;
       p.group.visible = a > 0.02;
       if (p.group.visible) for (const m of p.mats) setAlpha(m, (m.userData.base as number) * a);
@@ -699,6 +725,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         wallAim = { room: near.room, side: run.side!, pos: run.horiz ? (along - r.x * PLATE_W) / (r.w * PLATE_W) : (along - r.y * PLATE_D) / (r.h * PLATE_D) };
       }
     }
+    if (campGhost && view.campusGhost && level() === "campus" && !drag?.moved && viewEl.contains(e.target as Node)) {
+      aimRay(e);
+      if (ray.ray.intersectPlane(ground, groundHit)) { campGhost.position.set(Math.round((groundHit.x - envOrigin.x) / CAMPUS_SNAP) * CAMPUS_SNAP + envOrigin.x, Math.max(view.campusGhost.h, 1.2) / 2 - 0.25, Math.round((groundHit.z - envOrigin.z) / CAMPUS_SNAP) * CAMPUS_SNAP + envOrigin.z); campGhost.visible = true; }
+    }
     if (ghost && !drag?.moved && viewEl.contains(e.target as Node)) {
       const fl = floorOf(view.b!, view.f!), hit = fl ? cast(e, [fl.plate]) : null;
       if (fl && hit) { const l = fl.g.worldToLocal(hit.point.clone()); ghost.position.set(snapL(l.x), 0, snapL(l.z)); ghost.visible = true; }
@@ -722,7 +752,19 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (dh) { if (dh.object.userData.prop !== undefined) events.onProp?.(dh.object.userData.prop as number); else events.onDesk(dh.object.userData.desk as number); return; }
       events.onProp?.(null);
     }
-    const hit = cast(e, floors.filter((x) => x.a > 0.5).map((x) => x.plate)); if (!hit) return;
+    if (lv === "campus" && view.campusGhost) {
+      aimRay(e);
+      if (ray.ray.intersectPlane(ground, groundHit)) events.onCampusPlace?.(Math.round((groundHit.x - envOrigin.x) / CAMPUS_SNAP) * CAMPUS_SNAP, Math.round((groundHit.z - envOrigin.z) / CAMPUS_SNAP) * CAMPUS_SNAP);
+      return;
+    }
+    const hit = cast(e, floors.filter((x) => x.a > 0.5).map((x) => x.plate));
+    if (lv === "campus" && events.onCampusProp && campusPart) {
+      // ของวางระดับแคมปัสกดเลือกได้ — แต่อาคารที่อยู่ใกล้กล้องกว่ายังชนะ (กดอาคาร = เข้าอาคาร)
+      const ch = cast(e, campusPart.hits);
+      if (ch && (!hit || ch.distance < hit.distance)) { events.onCampusProp(ch.object.userData.campus as number); return; }
+      if (!hit) events.onCampusProp(null);
+    }
+    if (!hit) return;
     const fl = hit.object.userData.fl as FloorG;
     if (lv === "campus") events.onBuilding(fl.b);
     else if (lv === "building") { if (fl.b === view.b) events.onFloor(fl.b, fl.f); else events.onBuilding(fl.b); }
@@ -753,9 +795,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y].join();
       view = v;
       if (key !== aimKey) { aimKey = key; aim(); }
-      syncGhost(); syncOpening(); flush();
+      syncGhost(); syncOpening(); syncCampus(); flush();
     },
     setBuildings(next) { buildings = next; build(); flush(); },
+    setCampusProps(list) { campusProps = list; buildCampus(); flush(); },
     setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },

@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Pt } from "../floor-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
+import { CAMPUS_PROP_BY_TYPE, parkingBays, type CampusProp } from "../campus-props.pure";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -34,7 +35,8 @@ const TRAFFIC: { kind: "car" | "pickup" | "van" | "bike"; x: number; dir: 1 | -1
   { kind: "pickup", x: 19.75, dir: 1, speed: 6, period: 61, ph: 40, color: 4 }, { kind: "van", x: 17.25, dir: -1, speed: 6.5, period: 67, ph: 22, color: 0 },
   { kind: "bike", x: 16.5, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "bike", x: -31.7, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
 ];
-const ROAD_Z0 = -70, ROAD_LEN = 145;
+/** ซอยทั้งสองยาวออกไปทางเหนือและใต้ของแคมปัส (ภาพดาวเทียม: เป็นหมู่บ้านต่อเนื่องทั้งสองทิศ) */
+const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
 /** เส้นทางของมอเตอร์ไซค์ส่งเอกสาร: มุมตะวันออกเฉียงใต้ของ 115 → ทางเชื่อม → ซอย 40 → หน้าประตู 123 */
 const BIKE_ROUTE: Pt[] = [[13.6, 11.2], [-32.4, 11.2], [-32.4, 46.5]];
 /** คนเดินระหว่างอาคารวาดใหญ่กว่าสัดส่วนจริง ให้เห็นได้เมื่อมองทั้งแคมปัส */
@@ -131,10 +133,10 @@ function bikeParts(): Parts {
 export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolean): EnvPart {
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch();
   // ถนน: ซอยคุ้มเกล้าเจริญสุข 2 (ตะวันออกของ 115) · ซอยรังสิต-นครนายก 40 (ตะวันตก) · ทางเชื่อมด้านใต้ของ 115
-  b.box(5.5, 0.05, ROAD_LEN, 18.5, -0.3, 2.5, K.road, 0, true); b.box(5, 0.05, ROAD_LEN, -33.5, -0.3, 2.5, K.road, 0, true); b.box(52, 0.05, 4.5, -7.5, -0.3, 11.5, K.road, 0, true);
-  for (let z = -66; z < 74; z += 6) { b.box(0.16, 0.012, 2.4, 18.5, -0.245, z, K.mark, 0, true); b.box(0.16, 0.012, 2.4, -33.5, -0.245, z, K.mark, 0, true); }
+  b.box(5.5, 0.05, ROAD_LEN, 18.5, -0.3, ROAD_MID, K.road, 0, true); b.box(5, 0.05, ROAD_LEN, -33.5, -0.3, ROAD_MID, K.road, 0, true); b.box(52, 0.05, 4.5, -7.5, -0.3, 11.5, K.road, 0, true);
+  for (let z = ROAD_Z0 + 4; z < ROAD_Z0 + ROAD_LEN; z += 6) { b.box(0.16, 0.012, 2.4, 18.5, -0.245, z, K.mark, 0, true); b.box(0.16, 0.012, 2.4, -33.5, -0.245, z, K.mark, 0, true); }
   // ขอบทางและเส้นขอบถนน · ทางม้าลายที่ปากทางเชื่อมและหน้า 111 · ฝาท่อ · รอยปะผิวถนน
-  for (const [cx, w] of [[18.5, 5.5], [-33.5, 5]] as const) for (const sgn of [-1, 1]) { b.box(0.45, 0.14, ROAD_LEN, cx + sgn * (w / 2 + 0.22), -0.3, 2.5, K.walk, 0, true); b.box(0.1, 0.012, ROAD_LEN, cx + sgn * (w / 2 - 0.25), -0.245, 2.5, K.mark, 0, true); }
+  for (const [cx, w] of [[18.5, 5.5], [-33.5, 5]] as const) for (const sgn of [-1, 1]) { b.box(0.45, 0.14, ROAD_LEN, cx + sgn * (w / 2 + 0.22), -0.3, ROAD_MID, K.walk, 0, true); b.box(0.1, 0.012, ROAD_LEN, cx + sgn * (w / 2 - 0.25), -0.245, ROAD_MID, K.mark, 0, true); }
   for (const sgn of [-1, 1]) b.box(46, 0.14, 0.45, -7.5, -0.3, 11.5 + sgn * 2.47, K.walk, 0, true);
   for (let i = 0; i < 6; i++) { b.box(0.45, 0.012, 3, 16.2 + i * 0.9, -0.243, 9.5 - 0.0, K.mark, 0, true); b.box(0.45, 0.012, 3, 16.2 + i * 0.9, -0.243, -8.5, K.mark, 0, true); }
   for (const [x, z] of [[18.9, -30], [17.8, 30], [-33.2, 20], [-34, -25], [-5, 11.8]] as const) b.cyl(0.42, 0.012, x, -0.25, z, K.pole);
@@ -153,8 +155,15 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   }
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
-  for (let i = 0; i < 10; i++) for (const x of [-45, -57.5]) house(x, -58 + i * 13.2, K.roofGrey, 9.5, 9);
-  for (let i = 0; i < 7; i++) for (const x of [56, 68.5]) house(x, -42 + i * 15.5, (i + (x > 60 ? 1 : 0)) % 3 ? K.roofGrey : K.roofRed, 9.5, 10.5);
+  for (let i = 0; i < 21; i++) for (const x of [-45, -57.5, -70]) house(x, -140 + i * 13.2, K.roofGrey, 9.5, 9);
+  // ฝั่งตะวันออก: อาคารใหญ่หลังคาเข้มติดกับ 111 ทางตะวันออกเฉียงเหนือ · บ้านเรียงแถวถัดลงมาทางใต้ และหมู่บ้านด้านเหนือของลานจอด
+  b.box(30, 7, 22, 67, -0.25, -66, K.wall); b.hip(32, 3.4, 24, 67, 6.75, -66, K.roofGrey); b.box(18, 7, 30, 61, -0.25, -40, K.wall); b.hip(20, 3.2, 32, 61, 6.75, -40, K.roofGrey);
+  for (let i = 0; i < 9; i++) for (const x of [56, 68.5, 81]) house(x, -11 + i * 15.5, (i + (x > 60 ? 1 : 0)) % 3 ? K.roofGrey : K.roofRed, 9.5, 10.5);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) house(30 + i * 11.5, -100 - r * 16, (i + r) % 4 ? K.roofGrey : K.roofRed, 9, 10);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) house(-22 + i * 11.5, -100 - r * 16, K.roofGrey, 9, 10);
+  // ด้านใต้: บ้านสองฝั่งซอยถัดจากลานจอดและอาคาร 123
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) house(-22 + i * 11.5, 78 + r * 15, (i + r) % 3 ? K.roofGrey : K.roofRed, 9, 10);
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 2; i++) house(28 + i * 11.5, 78 + r * 15, K.roofGrey, 9, 10);
   // รั้วและแนวไม้พุ่ม: 115 (รั้วโปร่ง + ไม้พุ่มริมถนน) · 111 (แนวไม้พุ่มหน้าอาคาร)
   // มุมตะวันออกเฉียงใต้ของ 115 เว้นไว้เป็นทางเข้าออก (เส้นทางเดินของคนผ่านตรงนี้)
   b.box(0.1, 1.1, 12, 14.9, -0.25, -2.3, K.walk); b.box(0.9, 0.95, 11, 14.2, -0.25, -2.6, K.hedge); b.box(24, 1.1, 0.1, -1.5, -0.25, 8.9, K.walk);
@@ -166,12 +175,12 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   for (const z of [-21.6, -18.4]) for (const x of [23.7, 25.5]) b.cyl(0.36, 0.3, x, -0.2, z, K.glass);
   for (const z of [-35.5, -33.3]) b.cyl(0.2, 8, 25.8, -0.25, z, K.pole, 0.15); b.box(0.3, 0.2, 2.6, 25.8, 4.6, -34.4, K.pole); b.box(1.2, 1.5, 1.4, 25.8, 4.8, -34.4, K.walk); b.box(0.3, 0.16, 2.6, 25.8, 7, -34.4, K.pole);
   // ต้นไม้ในที่ว่างและริมลานจอด
-  ([[-20, -42, 1.2], [-8, -30, 1], [4, -45, 1.3], [-14, -19, 0.9], [8, -24, 1.1], [-24, -27, 1], [-22, 36, 1], [10, 35, 1.1], [44.5, 8, 1.1], [45, 60, 1.2], [24, -46, 1], [-37, -66, 1.1]] as const).forEach(([x, z, s]) => {
+  ([[-20, -42, 1.2], [-8, -30, 1], [4, -45, 1.3], [-14, -19, 0.9], [8, -24, 1.1], [-24, -27, 1], [-22, 36, 1], [10, 35, 1.1], [44.5, 8, 1.1], [45, 60, 1.2], [-37, -66, 1.1], [-4, -84, 1.1], [12, -128, 1], [46, -86, 1.2], [-26, 70, 1], [8, 108, 1.1], [44, 96, 1], [-38, 118, 1.2], [26, -132, 1]] as const).forEach(([x, z, s]) => {
     b.cyl(0.32 * s, 2.6 * s, x, -0.25, z, K.trunk, 0.24 * s); b.ball(2.3 * s, x, 3.6 * s, z, K.tree); b.ball(1.5 * s, x + 1.1 * s, 2.9 * s, z + 0.6 * s, K.tree);
   });
   // เสาไฟและสายไฟริมซอยคุ้มเกล้าเจริญสุข 2
   const poles: THREE.Vector3[] = [];
-  for (let z = -62; z <= 62; z += 20.6) { b.cyl(0.2, 9, 22.1, -0.25, z, K.pole, 0.14); b.box(2.3, 0.14, 0.14, 22.1, 7.9, z, K.pole); b.box(1.5, 0.12, 0.12, 22.1, 7, z, K.pole); poles.push(new THREE.Vector3(22.1, 8.05, z)); }
+  for (let z = -144.4; z <= 124; z += 20.6) { b.cyl(0.2, 9, 22.1, -0.25, z, K.pole, 0.14); b.box(2.3, 0.14, 0.14, 22.1, 7.9, z, K.pole); b.box(1.5, 0.12, 0.12, 22.1, 7, z, K.pole); poles.push(new THREE.Vector3(22.1, 8.05, z)); }
   b.build(part);
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i < poles.length - 1; i++) for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-0.6, -0.9], [0.6, -0.9]]) {
@@ -218,7 +227,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   part.live = [...live, ...crowd.meshes]; part.group.add(...part.live);
   /** วิ่งผ่านซอยตามรอบ: นอกช่วงที่อยู่บนถนนไม่วาด */
   const through = (t: (typeof TRAFFIC)[number], ts: number) => {
-    const d = ((ts + t.ph) % t.period) * t.speed;
+    // รอบในตารางตั้งไว้ตอนซอยยาว 145 หน่วย — ซอยยาวขึ้นเท่าตัว รอบจึงคูณสอง (ไม่งั้นรถวนกลับมาโผล่กลางซอย)
+    const d = ((ts + t.ph) % (t.period * 2)) * t.speed;
     return d < ROAD_LEN ? mtx.makeRotationY(t.dir > 0 ? 0 : Math.PI).setPosition(t.x, -0.25, t.dir > 0 ? ROAD_Z0 + d : ROAD_Z0 + ROAD_LEN - d) : zero;
   };
   part.update = (ts, dt) => {
@@ -282,7 +292,7 @@ const brickTex = () => canvasTexture(512, 512, (c) => {
  * floors = จำนวนชั้น · gap = ระยะซ้อนชั้นที่ระดับแคมปัส · wallH = ความสูงผนังของชั้น · null = ไม่มีแบบของอาคารนี้
  */
 export function buildBuildingSkin(code: string, floors: number, gap: number, wallH: number, dark: boolean): EnvPart | null {
-  if (!["111", "115", "123"].includes(code) || floors < 1) return null;
+  if (!["111", "115", "123", "annex"].includes(code) || floors < 1) return null;
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch(), H = (floors - 1) * gap + wallH;
   const tex = (map: THREE.Texture, lit?: THREE.Texture) => { const m = new THREE.MeshLambertMaterial({ map, color: K.tint, ...(dark && lit ? { emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0.85 } : {}) }); m.userData.base = 1; part.mats.push(m as Mat); return m; };
   /** แผ่นผนังหันออกนอกอาคาร: จุดกลาง (x, z) กว้าง w หันตามมุม rotY */
@@ -290,6 +300,15 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y0 + h / 2, z); m.rotation.y = rotY; m.receiveShadow = true; part.group.add(m);
   };
   const O = 0.16;
+  if (code === "annex") {
+    // อาคารต่อเติมด้านเหนือของ 111: ผนังขาว หลังคาเมทัลชีทสีขาว (หลังคาแยกจาก 111 ในภาพดาวเทียม) · ชั้นบนมีทางเชื่อมไป 111 ทางด้านใต้
+    const wall = tex(windowsTex(floors, 8, dark ? "#5a626f" : "#f3f1ec", dark ? "#1a2330" : "#51606f", dark ? "#454c58" : "#d5d2ca"), litTex(floors, 8));
+    face(wall, 26, 0, -7.5 - O, Math.PI); face(wall, 26, 0, 7.5 + O, 0); face(wall, 15, -13 - O, 0, -Math.PI / 2); face(wall, 15, 13 + O, 0, Math.PI / 2);
+    b.box(26.8, 0.3, 15.8, 0, H, 0, K.white); b.box(26.8, 0.5, 0.3, 0, H + 0.3, -7.75, K.white); b.box(26.8, 0.5, 0.3, 0, H + 0.3, 7.75, K.white);
+    b.box(3.2, wallH, 3.4, 6, H - wallH, 9, K.wall); b.box(3.6, 0.2, 3.8, 6, H, 9, K.white);
+    b.build(part);
+    return part;
+  }
   if (code === "115") {
     // 5 ชั้น ผนังคอนกรีตเทา ด้านตะวันออก (หันเข้าซอยคุ้มเกล้าเจริญสุข 2) เป็นแผ่นสีน้ำตาลทองลายใบไม้ ชั้นล่างเปิดโล่งมีเสาขาว · มุมตะวันออกเฉียงใต้ตัดเฉียงตามผัง
     const wall = tex(windowsTex(floors, 10, dark ? "#4d5562" : "#dfe2e6", dark ? "#1a2330" : "#51606f", dark ? "#3d4450" : "#c3c8ce"), litTex(floors, 10)), leaf = tex(leafTex());
@@ -314,6 +333,56 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
     b.box(26.4, 0.2, 15.4, 0, H, 0, K.wall); b.hip(14.6, 3.2, 16.8, -6.7, H + 0.2, 0, K.roofRed); b.hip(14.6, 3.2, 16.8, 6.7, H + 0.2, 0, K.roofRed); b.hip(6, 2.2, 7, 0, H + 0.2, 6, K.roofRed);
     b.box(0.22, 1.5, 21, 15.6, -0.25, 0, K.white); b.box(31.4, 1.5, 0.22, 0, -0.25, 10.5, K.white); b.box(31.4, 1.5, 0.22, 0, -0.25, -10.5, K.white);
     b.box(0.22, 1.5, 8.6, -15.6, -0.25, -6.2, K.white); b.box(0.22, 1.5, 8.6, -15.6, -0.25, 6.2, K.white); b.box(0.3, 1.8, 3.8, -15.6, -0.25, 0, K.wood);
+  }
+  b.build(part);
+  return part;
+}
+
+/**
+ * ของวางระดับแคมปัสที่ผู้ใช้วางเอง (../campus-props.pure.ts) — รวมเป็น mesh เดียวต่อสีเหมือนสภาพแวดล้อม · hits = กล่องล่องหนสำหรับกดเลือก (userData.campus = id)
+ * พิกัดของชิ้นงานเป็นเมตรบนพื้นแคมปัส กลุ่มนี้ถูกวางที่จุดกำเนิดของแคมปัสโดย floor-scene.ts
+ */
+export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & { hits: THREE.Mesh[] } {
+  const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
+  const hitMat = new THREE.MeshBasicMaterial();
+  for (const p of list) {
+    const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
+    const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
+    // ตัวปั้นในกรอบของชิ้นงาน (กลางชิ้นอยู่ที่จุดกำเนิด ยาวตามแกน x) แล้วย้ายไปตำแหน่งจริง
+    const box = (w: number, h: number, d: number, x: number, y0: number, z: number, color: number, flat = false) => b.geo(color, new THREE.BoxGeometry(w, h, d).translate(x, y0 + h / 2, z).applyMatrix4(m), flat);
+    const cyl = (r: number, h: number, x: number, y0: number, z: number, color: number, rTop = r) => b.geo(color, new THREE.CylinderGeometry(rTop, r, h, 10).translate(x, y0 + h / 2, z).applyMatrix4(m));
+    const ball = (r: number, x: number, y: number, z: number, color: number) => b.geo(color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z).applyMatrix4(m));
+    const w = p.w, d = p.d;
+    if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
+    else if (p.type === "fence") { box(w, 0.35, 0.2, 0, 0, 0, K.walk); box(w, 0.06, 0.06, 0, 1.5, 0, K.pole); box(w, 0.06, 0.06, 0, 0.85, 0, K.pole); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.45) box(0.05, 1.25, 0.05, x, 0.35, 0, K.pole); }
+    else if (p.type === "hedge") box(w, 1.2, 1, 0, 0, 0, K.hedge);
+    else if (p.type === "parking") {
+      box(w, 0.06, d, 0, -0.04, 0, K.lot, true);
+      const { perRow, rows } = parkingBays(w, d), x0 = -(perRow * 2.6) / 2;
+      for (let r = 0; r < rows; r++) {
+        const edge = (r === 0 ? -1 : 1) * (d / 2 - 0.2), inward = r === 0 ? 1 : -1;
+        for (let i = 0; i <= perRow; i++) box(0.12, 0.012, 4.8, x0 + i * 2.6, 0.02, edge + inward * 2.4, K.mark, true);
+        for (let i = 0; i < perRow; i++) {
+          // รถจอดบางช่อง (เลือกจากเลขของชิ้นและลำดับช่อง ให้คงที่ทุกครั้งที่วาด)
+          if ((Math.abs(p.id) * 7 + i * 5 + r * 3) % 4 === 0) continue;
+          const kind = (i + r + Math.abs(p.id)) % 6 === 1 ? "pickup" : (i + Math.abs(p.id)) % 9 === 4 ? "van" : "car", paint = K.cars[(i * 3 + r + Math.abs(p.id)) % K.cars.length];
+          const cm = new THREE.Matrix4().makeTranslation(x0 + i * 2.6 + 1.3, 0.02, edge + inward * 2.5).multiply(new THREE.Matrix4().makeRotationY(inward > 0 ? Math.PI : 0)).premultiply(m);
+          for (const [key, parts] of VEHICLE[kind]()) for (const g of parts) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.applyMatrix4(cm));
+        }
+      }
+    }
+    else if (p.type === "canopy") { box(w, 0.14, d, 0, 2.6, 0, K.roofGrey); for (const sx of [-1, 1]) for (let i = 0, n = Math.max(2, Math.round(w / 5) + 1); i < n; i++) cyl(0.09, 2.6, -w / 2 + 0.3 + (i * (w - 0.6)) / (n - 1), 0, sx * (d / 2 - 0.3), K.pole); }
+    else if (p.type === "road") { box(w, 0.05, d, 0, -0.05, 0, K.road, true); for (let z = -d / 2 + 2; z < d / 2 - 1; z += 6) box(0.16, 0.012, 2.4, 0, 0.005, z, K.mark, true); }
+    else if (p.type === "walkway") box(w, 0.08, d, 0, -0.03, 0, K.walk, true);
+    else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
+    else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
+    else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
+    else if (p.type === "guard") { box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
+    else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
+    else if (p.type === "lamp") { cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
+    else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
+    const hh = Math.max(def.h, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
+    hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
   }
   b.build(part);
   return part;

@@ -1,0 +1,55 @@
+/**
+ * ของวางระดับแคมปัสของผังอาคาร 3 มิติ — กำแพง รั้ว ลานจอดรถ ต้นไม้ ป้อมยาม ฯลฯ ที่ผู้ใช้วางรอบอาคารเอง (สถานที่จริงเปลี่ยนได้ ภาพดาวเทียมตามไม่ทัน)
+ * ตรรกะล้วน ไม่แตะ three.js · ตัวปั้นอยู่ที่ scene/campus-env.ts (buildCampusProps)
+ * พิกัด = เมตรบนพื้นแคมปัส จุดกำเนิดคือกึ่งกลางอาคารหลัก (115) · +x ตะวันออก · +z ใต้ — ระบบเดียวกับ CAMPUS_POS ใน floor-view.pure.ts
+ * size: "len" = ปรับความยาวได้ (w) · "area" = ปรับได้ทั้งกว้าง (w) และลึก (d) · "none" = ขนาดตายตัว
+ */
+export type CampusSizing = "len" | "area" | "none";
+export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing }
+export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
+  { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
+  { type: "fence", label: "รั้วโปร่ง", hint: "ปรับความยาวได้", w: 12, d: 0.2, h: 1.6, size: "len" },
+  { type: "hedge", label: "แนวไม้พุ่ม", hint: "ปรับความยาวได้", w: 10, d: 1, h: 1.2, size: "len" },
+  { type: "parking", label: "ลานจอดรถ", hint: "ปรับกว้างและลึกได้ มีช่องจอดและรถ", w: 26, d: 18, h: 0.2, size: "area" },
+  { type: "canopy", label: "หลังคาจอดรถ", hint: "ปรับกว้างและลึกได้", w: 12, d: 5.5, h: 2.8, size: "area" },
+  { type: "road", label: "ถนน / ทางรถ", hint: "ปรับกว้างและยาวได้", w: 6, d: 24, h: 0.1, size: "area" },
+  { type: "walkway", label: "ทางเดิน", hint: "ปรับกว้างและยาวได้", w: 2, d: 12, h: 0.1, size: "area" },
+  { type: "lawn", label: "สนามหญ้า", hint: "ปรับกว้างและลึกได้", w: 12, d: 10, h: 0.1, size: "area" },
+  { type: "block", label: "อาคารประกอบ", hint: "อาคารชั้นเดียวที่ไม่มีอุปกรณ์ เช่น โรงเก็บของ", w: 8, d: 6, h: 4, size: "area" },
+  { type: "tree", label: "ต้นไม้", hint: "", w: 4.6, d: 4.6, h: 6, size: "none" },
+  { type: "guard", label: "ป้อมยาม", hint: "", w: 2.8, d: 2.8, h: 2.7, size: "none" },
+  { type: "gate", label: "ไม้กั้นรถ", hint: "", w: 5.4, d: 0.6, h: 1.2, size: "none" },
+  { type: "lamp", label: "เสาไฟ", hint: "", w: 2.4, d: 0.6, h: 7, size: "none" },
+  { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
+];
+export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEntries(CAMPUS_PROP_CATALOG.map((p) => [p.type, p]));
+
+export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number }
+export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160, CAMPUS_RANGE = 260;
+const snap = (v: number) => Math.round(v / CAMPUS_SNAP) * CAMPUS_SNAP;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** ค่าที่บันทึกได้จริงของของชิ้นหนึ่ง: ตำแหน่งปัดลงตาราง 0.5 ม. อยู่ในระยะแคมปัส · มุมปัดทีละ 15° · ขนาดตามชนิด (ชนิดที่ปรับไม่ได้ใช้ขนาดในคลังเสมอ) · null = ไม่รู้จักชนิด */
+export function normalizeCampusProp<T extends Omit<CampusProp, "id">>(p: T): T | null {
+  const def = CAMPUS_PROP_BY_TYPE[p.type];
+  if (!def || ![p.x, p.z, p.rotation, p.w, p.d].every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  const rotation = (((Math.round(p.rotation / CAMPUS_ROT_STEP) * CAMPUS_ROT_STEP) % 360) + 360) % 360;
+  return {
+    ...p, x: clamp(snap(p.x), -CAMPUS_RANGE, CAMPUS_RANGE), z: clamp(snap(p.z), -CAMPUS_RANGE, CAMPUS_RANGE), rotation,
+    w: def.size === "none" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
+  };
+}
+/** ของชิ้นใหม่ของชนิดนี้ที่ตำแหน่ง (x, z) */
+export const newCampusProp = (type: string, x: number, z: number, rotation = 0): Omit<CampusProp, "id"> | null => {
+  const def = CAMPUS_PROP_BY_TYPE[type];
+  return def ? normalizeCampusProp({ type, x, z, rotation, w: def.w, d: def.d }) : null;
+};
+/** จำนวนช่องจอดของลานจอดขนาด w × d: จอดสองฝั่งตามแนวยาว ช่องละ 2.6 ม. (ลานที่ลึกไม่ถึง 10 ม. จอดได้ฝั่งเดียว) */
+export function parkingBays(w: number, d: number): { perRow: number; rows: 1 | 2 } {
+  return { perRow: Math.max(0, Math.floor((w - 0.6) / 2.6)), rows: d >= 10 ? 2 : 1 };
+}
+/** แปลงพิกัดโลก (ละติจูด ลองจิจูด) เป็นเมตรบนพื้นแคมปัส — จุดกำเนิดคืออาคาร 115 ที่ 13.981168, 100.639696 (พิกัดที่ผู้ใช้ให้ 2569-10-12) */
+export const CAMPUS_ORIGIN = { lat: 13.981168, lng: 100.639696 };
+export function latLngToCampus(lat: number, lng: number): [x: number, z: number] {
+  return [(lng - CAMPUS_ORIGIN.lng) * 111320 * Math.cos((CAMPUS_ORIGIN.lat * Math.PI) / 180), -(lat - CAMPUS_ORIGIN.lat) * 110574];
+}

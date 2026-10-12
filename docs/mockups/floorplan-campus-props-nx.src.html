@@ -1,0 +1,154 @@
+<title>ของวางรอบแคมปัส</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เวที 3 มิติระดับแคมปัสด้านซ้าย + แผงด้านขวา (ชิ้นที่เลือกอยู่ด้านบน คลังของวางรอบแคมปัสด้านล่าง) · จอแคบ: แผงลงไปอยู่ใต้เวที */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-muted: #566070; --page-line: #cdd4de; --page-card: #ffffff; --page-soft: #e9edf2; --page-on: #0f1419; --page-on-fg: #ffffff; --page-accent: #0d8f6d; --page-warn: #b4232a; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: ui-monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+.mkc { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mkc h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.mkc h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.mkc-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mkc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mkc button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.mkc button:disabled { opacity: .4; cursor: default; }
+.mkc button:focus-visible { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+.mkc button[aria-pressed="true"] { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mkc button.sq { min-width: 44px; padding: 0; }
+.mkc button.warn { color: var(--page-warn); }
+.mkc-lay { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; align-items: start; }
+.mkc-view { position: relative; height: clamp(460px, 74vh, 820px); overflow: hidden; border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); cursor: grab; touch-action: pan-y; }
+.mkc-view.arm { cursor: crosshair; }
+.mkc-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mkc-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mkc-ov > span { position: absolute; left: 0; top: 0; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-card) 82%, transparent); padding: 3px 10px; border-radius: 999px; white-space: nowrap; will-change: transform; border: 1px solid var(--page-line); }
+.mkc-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--page-muted); pointer-events: none; }
+.mkc-place { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 12px; border: 1px solid var(--page-accent); background: var(--page-card); }
+.mkc-place p { margin: 0; flex: 1 1 200px; min-width: 0; line-height: 1.5; }
+.mkc-place b { font-weight: 500; }
+.mkc-side { display: grid; gap: 14px; min-width: 0; }
+.mkc-card { border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.mkc-card p { margin: 0; }
+.mkc-sub { color: var(--page-muted); font-size: 13px; line-height: 1.6; }
+.mkc-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mkc-step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; text-align: center; }
+.mkc-step b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.mkc-lab { display: grid; gap: 6px; color: var(--page-muted); font-size: 13px; min-width: 0; }
+.mkc-lab > :not(span) { color: var(--page-fg); font-size: 14px; }
+.mkc-pad { display: grid; grid-template-columns: repeat(4, 44px); gap: 8px; }
+.mkc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mkc-grid button { height: auto; padding: 10px 12px; display: grid; gap: 2px; text-align: left; line-height: 1.4; }
+.mkc-grid small { color: var(--page-muted); font-size: 13px; }
+.mkc-grid button[aria-pressed="true"] small { color: inherit; }
+@media (max-width: 980px) { .mkc-lay { grid-template-columns: minmax(0, 1fr); } .mkc-view { height: 460px; } }
+@media (max-width: 620px) { .mkc-hint { display: none; } }
+</style>
+
+<div class="mkc">
+  <div class="mkc-bar">
+    <h1>ของวางรอบแคมปัส</h1>
+    <div class="mkc-row">
+      <button id="back" hidden>กลับไปมุมมองแคมปัส</button>
+      <button id="pan" aria-pressed="false">เลื่อนผัง</button>
+      <button class="sq" id="z-out" aria-label="ซูมออก">−</button><button class="sq" id="z-in" aria-label="ซูมเข้า">+</button>
+    </div>
+  </div>
+  <div class="mkc-lay">
+    <div class="mkc-view" id="view">
+      <canvas id="gl" role="img" aria-label="แคมปัสโรงพยาบาล: อาคาร 115 อาคาร 111 อาคารต่อเติม อาคาร 123 ซอยสองเส้น ลานจอดรถ และบ้านข้างเคียง"></canvas>
+      <div class="mkc-ov" id="ov"></div>
+      <div class="mkc-place" id="place" hidden><p id="place-t"></p><button id="place-rot">หมุน 15°</button><button id="place-x">เลิกวาง</button></div>
+      <p class="mkc-hint">ลากเพื่อหมุนมุมมอง · เลื่อนล้อเพื่อซูม · ห้องในอาคารเป็นตัวอย่าง</p>
+    </div>
+    <div class="mkc-side">
+      <section class="mkc-card" id="sel" aria-live="polite"></section>
+      <section class="mkc-card" aria-label="คลังของวางรอบแคมปัส">
+        <h2>วางของรอบแคมปัส</h2>
+        <div class="mkc-grid" id="grid"></div>
+        <p class="mkc-sub">เลือกชนิด แล้วกดบนพื้นแคมปัสตรงจุดที่จะวาง วางซ้ำได้หลายชิ้น · กดของที่วางไว้เพื่อย้าย หมุน ปรับขนาด หรือเอาออก · ลานจอดสองจุดในหน้านี้วางไว้ตามพิกัดที่ให้มา ปรับได้</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>/*__CSS:docs/mockups/floorplan-campus-props.bundle.js__*/</script>
+<script>
+(function () {
+  var F = window.CampusMock, R = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var nextId = 1, props = [], sel = null, placing = null, moving = null, pan = false, at = null;
+  var add = function (type, x, z, rot, w, d) { var p = F.normalizeCampusProp({ type: type, x: x, z: z, rotation: rot || 0, w: w || F.CAMPUS_PROP_BY_TYPE[type].w, d: d || F.CAMPUS_PROP_BY_TYPE[type].d }); p.id = nextId++; props.push(p); return p; };
+  // ลานจอดสองจุดตามพิกัดที่ผู้ใช้ให้ (ขนาดกะจากภาพดาวเทียม)
+  var a = F.latLngToCampus(13.981767194544057, 100.64004664154015), b2 = F.latLngToCampus(13.981772400028506, 100.63973818750334);
+  add("parking", a[0], a[1], 0, 26, 28); add("parking", b2[0], b2[1], 0, 42, 19); add("guard", 23.5, -80); add("gate", 26, -81.5);
+  var byId = function (id) { for (var i = 0; i < props.length; i++) if (props[i].id === id) return props[i]; return null; };
+  var isDark = function () { var t = R.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  var buildings = F.buildings();
+  var h = F.mountFloorScene({ view: $("view"), canvas: $("gl"), overlay: $("ov") }, buildings, [], [], {
+    onBuilding: function (b) { if (placing) return; at = b; sel = null; setView(); render(); }, onFloor: function () {}, onMove: function () {}, onPlace: function () {}, onDesk: function () {},
+    onCampusPlace: function (x, z) {
+      if (!placing) return;
+      if (moving !== null) { var m = byId(moving); m.x = x; m.z = z; m.rotation = placing.rotation; sel = moving; moving = null; placing = null; }
+      else { var def = F.CAMPUS_PROP_BY_TYPE[placing.type], p = F.normalizeCampusProp({ type: placing.type, x: x, z: z, rotation: placing.rotation, w: placing.w, d: placing.d }); p.id = nextId++; props.push(p); void def; }
+      sync(); render();
+    },
+    onCampusProp: function (id) { if (!placing) { sel = id; setView(); render(); } }
+  }, { reduceMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark(), campusProps: props });
+  if (!h) { $("view").insertAdjacentHTML("beforeend", '<p class="mkc-hint" style="left:14px;top:10px;right:auto">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้</p>'); return; }
+
+  function setView() {
+    var gh = placing && at === null ? { w: placing.w, d: placing.d, h: F.CAMPUS_PROP_BY_TYPE[placing.type].h, rotation: placing.rotation } : null;
+    h.setView({ b: at, f: null, stacked: false, top: false, spin: false, armed: false, canMove: false, pan: pan, campusGhost: gh, selCampus: placing ? null : sel });
+    $("view").classList.toggle("arm", !!gh); $("back").hidden = at === null;
+  }
+  function sync() { h.setCampusProps(props.filter(function (p) { return p.id !== moving; })); setView(); }
+  function startPlace(type) { var def = F.CAMPUS_PROP_BY_TYPE[type]; at = null; moving = null; sel = null; placing = { type: type, w: def.w, d: def.d, rotation: 0 }; sync(); render(); }
+  function cancel() { placing = null; if (moving !== null) { sel = moving; moving = null; } sync(); render(); }
+  function change(fn) { var p = byId(sel); if (!p) return; fn(p); var n = F.normalizeCampusProp(p); for (var k in n) p[k] = n[k]; sync(); render(); }
+
+  function renderSel() {
+    var p = byId(sel), box = $("sel");
+    if (!p) { box.innerHTML = '<h2>ยังไม่ได้เลือก</h2><p class="mkc-sub">กดกำแพง ลานจอด หรือของที่วางไว้ในฉาก เพื่อย้าย หมุน ปรับขนาด หรือเอาออก · กดอาคารเพื่อเข้าไปดูชั้น</p>'; return; }
+    var def = F.CAMPUS_PROP_BY_TYPE[p.type], html = "<div><h2>" + def.label + '</h2><p class="mkc-sub">หัน ' + p.rotation + "°" + (p.type === "parking" ? " · จอดได้ " + (function () { var q = F.parkingBays(p.w, p.d); return q.perRow * q.rows; })() + " คัน" : "") + "</p></div>";
+    if (def.size !== "none") html += '<div class="mkc-lab"><span>' + (def.size === "len" ? "ความยาว" : "กว้าง") + '</span><div class="mkc-step"><button class="sq" id="w-d" aria-label="ลดลง 1 เมตร">−</button><b>' + p.w.toFixed(1) + ' ม.</b><button class="sq" id="w-u" aria-label="เพิ่มขึ้น 1 เมตร">+</button></div></div>';
+    if (def.size === "area") html += '<div class="mkc-lab"><span>ลึก</span><div class="mkc-step"><button class="sq" id="d-d" aria-label="ลดลง 1 เมตร">−</button><b>' + p.d.toFixed(1) + ' ม.</b><button class="sq" id="d-u" aria-label="เพิ่มขึ้น 1 เมตร">+</button></div></div>';
+    html += '<div class="mkc-lab"><span>เลื่อนทีละ 0.5 ม.</span><div class="mkc-pad"><button class="sq" data-n="-1,0" aria-label="เลื่อนไปทางตะวันตก">←</button><button class="sq" data-n="0,-1" aria-label="เลื่อนไปทางเหนือ">↑</button><button class="sq" data-n="0,1" aria-label="เลื่อนไปทางใต้">↓</button><button class="sq" data-n="1,0" aria-label="เลื่อนไปทางตะวันออก">→</button></div></div>';
+    html += '<div class="mkc-acts"><button id="a-move">ย้าย</button><button id="a-rot">หมุน 15°</button><button id="a-dup">วางอีกชิ้น</button><button id="a-del" class="warn">เอาออก</button></div>';
+    box.innerHTML = html;
+    var step = function (id, key, dv) { if ($(id)) $(id).onclick = function () { change(function (x) { x[key] += dv; }); }; };
+    step("w-d", "w", -1); step("w-u", "w", 1); step("d-d", "d", -1); step("d-u", "d", 1);
+    Array.prototype.slice.call(box.querySelectorAll("[data-n]")).forEach(function (bt) { bt.onclick = function () { var n = bt.dataset.n.split(",").map(Number); change(function (x) { x.x += n[0] * F.CAMPUS_SNAP; x.z += n[1] * F.CAMPUS_SNAP; }); }; });
+    $("a-move").onclick = function () { moving = p.id; placing = { type: p.type, w: p.w, d: p.d, rotation: p.rotation }; sel = null; sync(); render(); };
+    $("a-rot").onclick = function () { change(function (x) { x.rotation += F.CAMPUS_ROT_STEP; }); };
+    $("a-dup").onclick = function () { placing = { type: p.type, w: p.w, d: p.d, rotation: p.rotation }; moving = null; sel = null; sync(); render(); };
+    $("a-del").onclick = function () { props = props.filter(function (x) { return x.id !== sel; }); sel = null; sync(); render(); };
+  }
+  function render() {
+    $("grid").innerHTML = F.CAMPUS_PROP_CATALOG.map(function (c) { return '<button data-t="' + c.type + '" aria-pressed="' + (!!placing && moving === null && placing.type === c.type) + '"><span>' + c.label + "</span><small>" + (c.hint || "ขนาดตายตัว") + "</small></button>"; }).join("");
+    Array.prototype.slice.call($("grid").children).forEach(function (bt) { bt.onclick = function () { if (placing && moving === null && placing.type === bt.dataset.t) cancel(); else startPlace(bt.dataset.t); }; });
+    $("place").hidden = !placing;
+    if (placing) $("place-t").innerHTML = (moving !== null ? "กำลังย้าย " : "กำลังวาง ") + "<b>" + F.CAMPUS_PROP_BY_TYPE[placing.type].label + "</b> — กดบนพื้นแคมปัสตรงจุดที่จะวาง" + (moving !== null ? "" : " วางซ้ำได้หลายชิ้น");
+    $("place-x").textContent = moving !== null ? "ยกเลิก" : "เลิกวาง";
+    renderSel();
+  }
+
+  buildings.forEach(function (bd, i) { var el = document.createElement("span"); el.textContent = F.names[F.codes[i]]; el.dataset.at = i + "|" + (bd.floors.length - 1) + "|0|3.4|0"; el.dataset.an = "-50%, -100%"; $("ov").appendChild(el); });
+  $("place-x").onclick = cancel;
+  $("place-rot").onclick = function () { if (!placing) return; placing.rotation = (placing.rotation + F.CAMPUS_ROT_STEP) % 360; setView(); };
+  $("back").onclick = function () { at = null; setView(); render(); };
+  $("pan").onclick = function () { pan = !pan; this.setAttribute("aria-pressed", String(pan)); setView(); };
+  $("z-in").onclick = function () { h.zoomBy(1.3); }; $("z-out").onclick = function () { h.zoomBy(1 / 1.3); };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (placing) cancel(); else { sel = null; setView(); render(); } }
+    else if ((e.key === "r" || e.key === "R") && placing) $("place-rot").click();
+    else if ((e.key === "r" || e.key === "R") && sel !== null) $("a-rot").click();
+    else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null && !placing) $("a-del").click();
+  });
+  var dark = function () { h.setDark(isDark()); };
+  new MutationObserver(dark).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dark);
+  setView(); render(); h.zoomBy(1.15);
+  window.__mk = { handle: h, startPlace: startPlace, select: function (id) { sel = id; setView(); render(); }, state: function () { return { props: props.length, sel: sel, placing: placing }; } };
+})();
+</script>
