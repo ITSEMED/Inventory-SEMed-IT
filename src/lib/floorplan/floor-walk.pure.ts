@@ -32,8 +32,14 @@ export interface WalkGrid { cols: number; rows: number; blocked: Uint8Array }
 const cellOf = (p: Pt): [number, number] => [Math.max(0, Math.min(COLS - 1, Math.floor(p[0] * COLS))), Math.max(0, Math.min(ROWS - 1, Math.floor(p[1] * ROWS)))];
 const centre = (c: number, r: number): Pt => [(c + 0.5) / COLS, (r + 0.5) / ROWS];
 
-/** ตารางช่องที่เดินได้ของชั้น: ช่องที่แนวผนังพาดผ่านถูกปิด ยกเว้นช่วงประตู · extra = จุดที่มีของตั้งอยู่ (โต๊ะ) ปิดช่องนั้นด้วย */
-export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = []): WalkGrid {
+/** สี่เหลี่ยมบนแผ่นชั้น (สัดส่วน 0..1 มุมบนซ้าย + ขนาด) */
+export interface WalkSolid { x: number; y: number; w: number; h: number }
+
+/**
+ * ตารางช่องที่เดินได้ของชั้น: ช่องที่แนวผนังพาดผ่านถูกปิด ยกเว้นช่วงประตู · extra = จุดที่มีของตั้งอยู่ (โต๊ะ) ปิดช่องนั้นด้วย
+ * solids = พื้นที่ของของวาง (props.pure.ts propFootprint) ปิดทุกช่องที่จุดกลางอยู่ข้างใน — คนจึงเดินอ้อม
+ */
+export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = [], solids: WalkSolid[] = []): WalkGrid {
   const blocked = new Uint8Array(COLS * ROWS), doors = roomDoors(rooms), half = CELL * 0.55;
   const block = (x0: number, y0: number, x1: number, y1: number, skip?: (cx: number, cy: number) => boolean) => {
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -51,6 +57,7 @@ export function buildWalkGrid(rooms: WalkRoom[], extra: Pt[] = []): WalkGrid {
     block(x0 - half, y0, x0 + half, y1); block(x1 - half, y0, x1 + half, y1);
   });
   for (const p of extra) { const [c, r] = cellOf(p); blocked[r * COLS + c] = 1; }
+  for (const s of solids) block(s.x * PLATE_W, s.y * PLATE_D, (s.x + s.w) * PLATE_W, (s.y + s.h) * PLATE_D);
   return { cols: COLS, rows: ROWS, blocked };
 }
 

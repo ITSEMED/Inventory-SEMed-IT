@@ -1,0 +1,239 @@
+<title>คลังของวางผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เวที 3 มิติด้านซ้าย + แผงด้านขวา (ของที่เลือกอยู่ด้านบน คลังของด้านล่าง) · จอแคบ: แผงลงไปอยู่ใต้เวที */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-muted: #566070; --page-line: #cdd4de; --page-card: #ffffff; --page-soft: #e9edf2; --page-on: #0f1419; --page-on-fg: #ffffff; --page-accent: #0d8f6d; --page-warn: #b4232a; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: ui-monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-muted: #9aa6ba; --page-line: #2a303a; --page-card: #10141a; --page-soft: #1a2029; --page-on: #f4f5f7; --page-on-fg: #0b0e12; --page-accent: #36d39f; --page-warn: #ff6b64; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 48px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+.mkp { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mkp h1 { margin: 0; font-size: 22px; font-weight: 500; }
+.mkp h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.mkp-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.mkp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mkp button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--page-line); background: var(--page-card); color: var(--page-fg); font: inherit; font-size: 14px; cursor: pointer; }
+.mkp button:focus-visible, .mkp input:focus-visible { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+.mkp button[aria-pressed="true"] { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mkp button.sq { min-width: 44px; padding: 0; }
+.mkp button.warn { color: var(--page-warn); }
+.mkp button.go { background: var(--page-on); color: var(--page-on-fg); border-color: var(--page-on); }
+.mkp-lay { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; align-items: start; }
+.mkp-view { position: relative; height: clamp(460px, 74vh, 820px); overflow: hidden; border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); cursor: grab; touch-action: pan-y; }
+.mkp-view.arm { cursor: crosshair; }
+.mkp-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mkp-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mkp-ov > span { position: absolute; left: 0; top: 0; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-card) 80%, transparent); padding: 2px 8px; border-radius: 999px; white-space: nowrap; will-change: transform; }
+.mkp-ov > span.tag { border: 1px solid var(--page-accent); font-variant-numeric: tabular-nums; }
+.mkp-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--page-muted); pointer-events: none; }
+.mkp-place { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 12px; border: 1px solid var(--page-accent); background: var(--page-card); }
+.mkp-place p { margin: 0; flex: 1 1 200px; min-width: 0; line-height: 1.5; }
+.mkp-place b { font-weight: 500; }
+.mkp-side { display: grid; gap: 14px; min-width: 0; }
+.mkp-card { border: 1px solid var(--page-line); border-radius: 14px; background: var(--page-card); padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.mkp-sel-h { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mkp-sel-h img, .mkp-sel-h i { width: 64px; height: 64px; border-radius: 10px; background: var(--page-soft); display: block; }
+.mkp-sel-h p { margin: 2px 0 0; color: var(--page-muted); font-size: 13px; }
+.mkp-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mkp-size { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.mkp-size input { width: 100%; min-height: 44px; margin: 0; accent-color: var(--page-accent); }
+.mkp-lab { display: flex; justify-content: space-between; gap: 8px; color: var(--page-muted); font-size: 13px; }
+.mkp-lab b { color: var(--page-fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.mkp-asset { border-top: 1px solid var(--page-line); padding-top: 12px; display: grid; gap: 10px; }
+.mkp-asset dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13px; }
+.mkp-asset dt { color: var(--page-muted); }
+.mkp-asset dd { margin: 0; overflow-wrap: anywhere; }
+.mkp-pick { display: grid; gap: 6px; }
+.mkp-pick button { text-align: left; padding: 8px 12px; display: grid; gap: 2px; height: auto; }
+.mkp-pick small, .mkp-note { color: var(--page-muted); font-size: 13px; }
+.mkp-note { margin: 0; line-height: 1.6; }
+.mkp-groups { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.mkp-groups button { flex: none; border-radius: 999px; }
+.mkp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.mkp-grid button { height: auto; padding: 8px 6px 10px; display: grid; gap: 4px; justify-items: center; font-size: 13px; line-height: 1.35; text-align: center; }
+.mkp-grid img, .mkp-grid i { width: 76px; height: 76px; display: block; }
+.mkp-grid em { font-style: normal; font-size: 13px; color: var(--page-accent); }
+.mkp-grid button[aria-pressed="true"] em { color: inherit; }
+@media (max-width: 980px) { .mkp-lay { grid-template-columns: minmax(0, 1fr); } .mkp-view { height: 460px; } }
+@media (max-width: 620px) { .mkp-hint { display: none; } }
+</style>
+
+<div class="mkp">
+  <div class="mkp-bar">
+    <h1>คลังของวางบนผังอาคาร</h1>
+    <div class="mkp-row">
+      <button id="v-tilt" aria-pressed="true">มุมเอียง</button><button id="v-top" aria-pressed="false">มองจากบน</button>
+      <button class="sq" id="z-out" aria-label="ซูมออก">−</button><button class="sq" id="z-in" aria-label="ซูมเข้า">+</button>
+    </div>
+  </div>
+  <div class="mkp-lay">
+    <div class="mkp-view" id="view">
+      <canvas id="gl" role="img" aria-label="ชั้นตัวอย่างของโรงพยาบาล มีห้องแลป ห้องเย็น ห้อง Server ห้องพักเบรก หอผู้ป่วย ห้องประชุม และของที่วางไว้แล้ว"></canvas>
+      <div class="mkp-ov" id="ov"></div>
+      <div class="mkp-place" id="place" hidden><p id="place-t"></p><button id="place-rot">หมุน 90°</button><button id="place-x">เลิกวาง</button></div>
+      <p class="mkp-hint">ลากเพื่อหมุนมุมมอง · เลื่อนล้อเพื่อซูม · ชั้น คน และทะเบียนในหน้านี้เป็นตัวอย่าง</p>
+    </div>
+    <div class="mkp-side">
+      <section class="mkp-card" id="sel" aria-live="polite"></section>
+      <section class="mkp-card" aria-label="คลังของวาง">
+        <h2>คลังของวาง</h2>
+        <div class="mkp-groups" id="groups" role="group" aria-label="หมวดของ"></div>
+        <div class="mkp-grid" id="grid"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>/*__CSS:docs/mockups/floorplan-props.bundle.js__*/</script>
+<script>
+(function () {
+  var F = window.FloorMock, R = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var W = 26, D = 15;
+  var rooms = [
+    { x: 0.03, y: 0.04, w: 0.3, h: 0.34, kind: "room", name: "ห้องแลป" },
+    { x: 0.36, y: 0.04, w: 0.22, h: 0.34, kind: "room", name: "ห้องเย็น" },
+    { x: 0.61, y: 0.04, w: 0.13, h: 0.34, kind: "room", name: "ห้อง Server" },
+    { x: 0.77, y: 0.04, w: 0.2, h: 0.34, kind: "room", name: "ห้องพักเบรก" },
+    { x: 0.03, y: 0.66, w: 0.3, h: 0.3, kind: "room", name: "หอผู้ป่วย" },
+    { x: 0.7, y: 0.66, w: 0.27, h: 0.3, kind: "room", name: "ห้องประชุม" }
+  ];
+  var doors = F.roomDoors(rooms);
+  var building = { pos: [0, 0], cut: false, core: true, floors: [rooms.map(function (r, i) { return { x: r.x, y: r.y, w: r.w, h: r.h, kind: r.kind, accent: null, door: doors[i] }; })] };
+  // ทะเบียนตัวอย่าง (ไม่ใช่ข้อมูลจริง) แยกตามรหัสหมวด
+  var ASSETS = [
+    { id: "11014003", cat: "14", catName: "เครื่องพิมพ์", name: "Fuji Xerox ApeosPort C3070", sn: "FX3070-118842", dept: "ทรัพยากรบุคคลและธุรการ", warranty: "30 มิ.ย. 2570", status: "ใช้งานอยู่" },
+    { id: "11014011", cat: "14", catName: "เครื่องพิมพ์", name: "HP LaserJet Pro M404dn", sn: "PHBK402917", dept: "บัญชี", warranty: "14 ก.พ. 2570", status: "ใช้งานอยู่" },
+    { id: "11014020", cat: "14", catName: "เครื่องพิมพ์", name: "Brother HL-L2370DN", sn: "E78283K1N", dept: "พยาบาล", warranty: "หมดประกันแล้ว", status: "ใช้งานอยู่" },
+    { id: "11013002", cat: "13", catName: "อุปกรณ์เครือข่าย", name: "Fortinet FortiGate 100F", sn: "FG100FTK2090", dept: "เทคโนโลยีสารสนเทศ", warranty: "1 ธ.ค. 2570", status: "ใช้งานอยู่" },
+    { id: "11013007", cat: "13", catName: "อุปกรณ์เครือข่าย", name: "Cisco SG350-28P", sn: "PSZ2241A0B", dept: "เทคโนโลยีสารสนเทศ", warranty: "หมดประกันแล้ว", status: "ใช้งานอยู่" },
+    { id: "11001201", cat: "01", catName: "เครื่องคอมพิวเตอร์", name: "Dell PowerEdge R740 (SERVER)", sn: "7XK4R53", dept: "เทคโนโลยีสารสนเทศ", warranty: "19 ส.ค. 2571", status: "ใช้งานอยู่" },
+    { id: "11008004", cat: "08", catName: "โทรทัศน์", name: "Samsung 55 นิ้ว UA55AU7700", sn: "0D2X3NAT400", dept: "แผนงาน", warranty: "2 พ.ย. 2569", status: "ใช้งานอยู่" },
+    { id: "11008009", cat: "08", catName: "โทรทัศน์", name: "LG 65 นิ้ว 65UR8050", sn: "305MAVX9K2", dept: "การตลาด", warranty: "11 ม.ค. 2571", status: "ใช้งานอยู่" },
+    { id: "11005015", cat: "05", catName: "เครื่องสำรองไฟ", name: "APC Smart-UPS 3000VA", sn: "AS2204150", dept: "เทคโนโลยีสารสนเทศ", warranty: "5 พ.ค. 2570", status: "ใช้งานอยู่" }
+  ];
+  var nextId = 1, props = [];
+  var put = function (type, ux, uz, rotation, scale, asset) { props.push({ id: nextId++, b: 0, f: 0, type: type, x: ux / W, y: uz / D, rotation: rotation || 0, scale: scale || 1, asset: asset || null }); };
+  // ห้องแลป
+  put("labbench", 2.25, 1.1); put("labbench", 4.25, 1.1); put("hood", 6.5, 1.1); put("labfridge", 8, 1.1); put("scope", 1.25, 3.5, 270); put("analyzer", 1.25, 5, 270);
+  put("labstool", 2.25, 2); put("labstool", 4.25, 2); put("labstool", 2, 3.5); put("trolley", 6.75, 4);
+  // ห้องเย็น
+  put("shelf", 10.5, 1); put("shelf", 12.25, 1); put("coldunit", 14.25, 1); put("shelf", 9.75, 3, 270); put("shelf", 9.75, 4.75, 270); put("shelf", 14.75, 3, 90); put("shelf", 14.75, 4.75, 90); put("pallet", 11.25, 3.5); put("crates", 13.25, 3.25); put("crates", 13.25, 4);
+  // ห้อง Server
+  put("rack", 16.5, 1.25, 0, 1, "11001201"); put("rack", 17.25, 1.25); put("rack", 18, 1.25, 0, 1, "11013002"); put("ups", 18.75, 2.5, 90); put("wallcab", 18.9, 4, 90); put("extinguisher", 16.2, 5.25);
+  // ห้องพักเบรก
+  put("pantry", 21.25, 1); put("fridge", 22.5, 1); put("vending", 23.5, 1.1); put("water", 24.6, 1); put("cafe", 21.25, 3.75); put("stool", 21.25, 3); put("stool", 21.25, 4.5, 180); put("sofa", 24.5, 4, 90); put("plant", 20.5, 5.25);
+  // หอผู้ป่วย
+  put("bed", 1.75, 13.25, 180); put("bed", 3.75, 13.25, 180); put("bed", 5.75, 13.25, 180); put("ivpole", 2.75, 14); put("ivpole", 6.75, 14); put("medcab", 8.1, 11, 90); put("wheelchair", 1.5, 10.75);
+  // ห้องประชุม
+  put("meeting", 21.75, 12.25); put("tv", 21.75, 14, 180, 1, "11008004"); put("whiteboard", 24.75, 12.25, 90);
+  [21, 21.75, 22.5].forEach(function (x) { put("chair", x, 11.4); put("chair", x, 13.1, 180); }); put("plant", 18.75, 14);
+  // โถงกลาง
+  put("counter", 3, 7.75, 90); put("waiting", 7, 6.25); put("waiting", 7, 9.4, 180); put("copier", 16.5, 9.25, 180, 1, "11014003"); put("printer", 19.5, 6.25); put("filing", 20.25, 6.3); put("plant", 25, 7.75); put("bin", 17.6, 9.5);
+  var rawDesks = [];
+  [10.5, 12.5, 14.5].forEach(function (x, i) { rawDesks.push({ id: i * 2 + 1, x: x / W, y: 7.3 / D, rotation: 180 }, { id: i * 2 + 2, x: x / W, y: 8.1 / D, rotation: 0 }); });
+
+  var sel = null, placing = null, moving = null, group = F.PROP_GROUPS[0].key, top = false, picking = false, thumbs = {};
+  var byId = function (id) { for (var i = 0; i < props.length; i++) if (props[i].id === id) return props[i]; return null; };
+  var asset = function (id) { for (var i = 0; i < ASSETS.length; i++) if (ASSETS[i].id === id) return ASSETS[i]; return null; };
+  var roomName = function (p) { var i = F.roomAt(rooms, [p.x, p.y]); return i < 0 ? "โถงกลาง" : rooms[i].name; };
+  var img = function (type) { return thumbs[type] ? '<img src="' + thumbs[type] + '" alt="">' : "<i></i>"; };
+
+  var isDark = function () { var t = R.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  var h = F.mountFloorScene({ view: $("view"), canvas: $("gl"), overlay: $("ov") }, [building], [], [], {
+    onBuilding: function () {}, onFloor: function () {}, onMove: function () {}, onDesk: function () { select(null); },
+    onProp: function (id) { if (!placing) select(id); },
+    onPlace: function (x, y) {
+      if (!placing) return;
+      if (moving !== null) { var m = byId(moving); m.x = x; m.y = y; m.rotation = placing.rotation; var id = moving; moving = null; placing = null; sel = id; }
+      else { props.push({ id: nextId++, b: 0, f: 0, type: placing.type, x: x, y: y, rotation: placing.rotation, scale: placing.scale, asset: null }); sel = null; }
+      sync(); render();
+    }
+  }, { reduceMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark() });
+  if (!h) { $("view").insertAdjacentHTML("beforeend", '<p class="mkp-hint" style="left:14px;top:10px;right:auto">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้</p>'); return; }
+  thumbs = F.renderPropThumbs(F.PROP_CATALOG.map(function (p) { return p.type; }));
+
+  function setView() { h.setView({ b: 0, f: 0, stacked: false, top: top, spin: false, armed: !!placing, canMove: false, ghost: placing }); $("view").classList.toggle("arm", !!placing); }
+  /** สร้างเนื้อฉากใหม่: ของที่กำลังย้ายถูกซ่อนไว้ก่อน · คนเดินอ้อมของทุกชิ้น */
+  function sync() {
+    var shown = props.filter(function (p) { return p.id !== moving; });
+    var solids = shown.map(F.propFootprint).filter(Boolean);
+    var grid = F.buildWalkGrid(rooms, rawDesks.map(function (d) { return [d.x, d.y]; }), solids);
+    var desks = rawDesks.map(function (d) { var occ = d.id !== 4; return { id: d.id, b: 0, f: 0, x: d.x, y: d.y, rotation: d.rotation, occupied: occ, walk: occ ? F.deskWalk(rooms, grid, F.deskSeat(d.x, d.y, d.rotation), d.id) : null }; });
+    h.setContent([], desks, shown); h.setSelected(sel); setView();
+    Array.prototype.slice.call($("ov").querySelectorAll(".tag")).forEach(function (el) { el.remove(); });
+    shown.forEach(function (p) {
+      if (!p.asset) return;
+      var l = F.toLocal(p.x, p.y), el = document.createElement("span");
+      el.className = "tag"; el.textContent = p.asset; el.dataset.at = "0|0|" + l[0] + "|" + (F.PROP_BY_TYPE[p.type].h * p.scale + 0.35) + "|" + l[1]; el.dataset.an = "-50%, -100%"; $("ov").appendChild(el);
+    });
+  }
+  function select(id) { sel = id; picking = false; h.setSelected(id); render(); }
+  function startPlace(type) { moving = null; sel = null; placing = { type: type, rotation: 0, scale: 1 }; sync(); render(); }
+  function cancel() { placing = null; if (moving !== null) { sel = moving; moving = null; } sync(); render(); }
+  function rotate() {
+    if (placing) { placing = { type: placing.type, rotation: (placing.rotation + 90) % 360, scale: placing.scale }; setView(); return; }
+    var p = byId(sel); if (p) { p.rotation = (p.rotation + 90) % 360; sync(); }
+  }
+  function resize(v) { var p = byId(sel); if (!p) return; p.scale = F.clampPropScale(v); sync(); $("sz").value = String(Math.round(p.scale * 100)); $("sz-v").textContent = Math.round(p.scale * 100) + "%"; }
+  function remove() { props = props.filter(function (p) { return p.id !== sel; }); sel = null; sync(); render(); }
+
+  function renderSel() {
+    var p = byId(sel), box = $("sel");
+    if (!p) { box.innerHTML = "<h2>ยังไม่ได้เลือกของ</h2><p class=\"mkp-note\">กดของในฉากเพื่อย้าย หมุน ปรับขนาด หรือผูกทะเบียน เลือกของจากคลังด้านล่างเพื่อวางชิ้นใหม่</p>"; return; }
+    var def = F.PROP_BY_TYPE[p.type], pct = Math.round(p.scale * 100), a = asset(p.asset), html = "";
+    html += '<div class="mkp-sel-h">' + img(p.type) + "<div><h2>" + esc(def.label) + "</h2><p>" + esc(roomName(p)) + " · หัน " + p.rotation + "°</p></div></div>";
+    html += '<div class="mkp-acts"><button id="a-move">ย้าย</button><button id="a-rot">หมุน 90°</button><button id="a-dup">ทำสำเนา</button><button id="a-del" class="warn">เอาออก</button></div>';
+    html += '<div><div class="mkp-lab"><label for="sz">ขนาด</label><b id="sz-v">' + pct + '%</b></div><div class="mkp-size"><button class="sq" id="sz-d" aria-label="ย่อ">−</button><input type="range" id="sz" min="50" max="200" step="5" value="' + pct + '"><button class="sq" id="sz-u" aria-label="ขยาย">+</button></div></div>';
+    if (def.asset) {
+      html += '<div class="mkp-asset">';
+      if (a) html += "<h2>ทะเบียนที่ผูกไว้</h2><dl><dt>รหัส</dt><dd>" + a.id + "</dd><dt>รุ่น</dt><dd>" + esc(a.name) + "</dd><dt>หมวด</dt><dd>" + esc(a.catName) + "</dd><dt>S/N</dt><dd>" + esc(a.sn) + "</dd><dt>แผนก</dt><dd>" + esc(a.dept) + "</dd><dt>ประกัน</dt><dd>" + esc(a.warranty) + "</dd><dt>สถานะ</dt><dd>" + esc(a.status) + '</dd></dl><div class="mkp-acts"><button id="as-open">เปิดหน้าอุปกรณ์</button><button id="as-off">เลิกผูก</button></div>';
+      else if (picking) {
+        var used = props.map(function (x) { return x.asset; }), list = ASSETS.filter(function (x) { return def.asset.indexOf(x.cat) >= 0 && used.indexOf(x.id) < 0; });
+        html += "<h2>เลือกทะเบียนที่จะผูก</h2><div class=\"mkp-pick\">" + (list.length ? list.map(function (x) { return '<button data-as="' + x.id + '"><span>' + x.id + " · " + esc(x.name) + "</span><small>" + esc(x.catName) + " · " + esc(x.dept) + "</small></button>"; }).join("") : '<p class="mkp-note">ไม่มีเครื่องในหมวดนี้ที่ยังไม่ได้ผูก</p>') + '</div><button id="as-x">ยกเลิก</button>';
+      } else html += '<p class="mkp-note">ของชิ้นนี้ผูกกับทะเบียนอุปกรณ์ได้ ผูกแล้วกดที่ของจะเห็นข้อมูลเครื่อง</p><button id="as-on" class="go">ผูกทะเบียน</button>';
+      html += "</div>";
+    }
+    box.innerHTML = html;
+    $("a-move").onclick = function () { moving = p.id; placing = { type: p.type, rotation: p.rotation, scale: p.scale }; sel = null; sync(); render(); };
+    $("a-rot").onclick = function () { rotate(); renderSel(); };
+    $("a-dup").onclick = function () { placing = { type: p.type, rotation: p.rotation, scale: p.scale }; moving = null; sel = null; sync(); render(); };
+    $("a-del").onclick = remove;
+    $("sz").oninput = function () { resize(Number(this.value) / 100); };
+    $("sz-d").onclick = function () { resize(p.scale - 0.1); }; $("sz-u").onclick = function () { resize(p.scale + 0.1); };
+    if ($("as-on")) $("as-on").onclick = function () { picking = true; renderSel(); };
+    if ($("as-x")) $("as-x").onclick = function () { picking = false; renderSel(); };
+    if ($("as-off")) $("as-off").onclick = function () { p.asset = null; sync(); renderSel(); };
+    if ($("as-open")) $("as-open").onclick = function () { this.textContent = "ในระบบจริงจะเปิด /assets/" + p.asset; };
+    Array.prototype.slice.call(box.querySelectorAll("[data-as]")).forEach(function (b) { b.onclick = function () { p.asset = b.dataset.as; picking = false; sync(); renderSel(); }; });
+  }
+  function render() {
+    $("groups").innerHTML = F.PROP_GROUPS.map(function (g) { return '<button data-g="' + g.key + '" aria-pressed="' + (g.key === group) + '">' + g.label + "</button>"; }).join("");
+    $("grid").innerHTML = F.PROP_CATALOG.filter(function (p) { return p.group === group; }).map(function (p) {
+      return '<button data-t="' + p.type + '" aria-pressed="' + (!!placing && moving === null && placing.type === p.type) + '">' + img(p.type) + "<span>" + esc(p.label) + "</span>" + (p.asset ? "<em>ผูกทะเบียนได้</em>" : "") + "</button>";
+    }).join("");
+    Array.prototype.slice.call($("groups").children).forEach(function (b) { b.onclick = function () { group = b.dataset.g; render(); }; });
+    Array.prototype.slice.call($("grid").children).forEach(function (b) { b.onclick = function () { startPlace(b.dataset.t); }; });
+    $("place").hidden = !placing;
+    if (placing) $("place-t").innerHTML = (moving !== null ? "กำลังย้าย " : "กำลังวาง ") + "<b>" + esc(F.PROP_BY_TYPE[placing.type].label) + "</b> — กดบนพื้นเพื่อวาง" + (moving !== null ? "" : " วางซ้ำได้หลายชิ้น");
+    renderSel();
+  }
+
+  rooms.forEach(function (r) { var p = F.toLocal(r.x + r.w / 2, r.y + r.h / 2), el = document.createElement("span"); el.textContent = r.name; el.dataset.at = "0|0|" + p[0] + "|2.1|" + p[1]; $("ov").appendChild(el); });
+  $("place-rot").onclick = rotate; $("place-x").onclick = cancel;
+  var setTop = function (t) { top = t; $("v-top").setAttribute("aria-pressed", String(t)); $("v-tilt").setAttribute("aria-pressed", String(!t)); setView(); };
+  $("v-top").onclick = function () { setTop(true); }; $("v-tilt").onclick = function () { setTop(false); };
+  $("z-in").onclick = function () { h.zoomBy(1.3); }; $("z-out").onclick = function () { h.zoomBy(1 / 1.3); };
+  document.addEventListener("keydown", function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== "Escape") return;
+    if (e.key === "Escape") { if (placing) cancel(); else select(null); }
+    else if (e.key === "r" || e.key === "R") { rotate(); if (!placing) renderSel(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null && !placing) remove();
+  });
+  var dark = function () { h.setDark(isDark()); };
+  new MutationObserver(dark).observe(R, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dark);
+  sync(); render(); h.zoomBy(0.82);
+  window.__mk = { handle: h, select: select, state: function () { return { props: props.length, sel: sel, placing: placing }; } };
+})();
+</script>

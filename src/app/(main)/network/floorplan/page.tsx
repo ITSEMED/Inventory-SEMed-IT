@@ -8,6 +8,8 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { NxFloorplan } from "@/components/network/nx-floorplan";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
+import { PROP_CATALOG } from "@/lib/floorplan/props.pure";
+import { formatDate } from "@/lib/utils";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -56,6 +58,14 @@ export type DeskDTO = {
 /** ตัวเลือกพนักงานของหน้าต่างผูกโต๊ะ (ส่งให้เฉพาะแผนกไอที) */
 export type DeskEmployeeOption = { id: number; name: string; dept: string | null; deskId: number | null };
 
+/** อุปกรณ์ที่ผูกกับของวางได้ (หมวดตามคลัง props.pure.ts) — propId = ของวางที่ผูกอยู่ตอนนี้ */
+export type PropLinkAsset = {
+  id: number; assetId: string; name: string | null; categoryCode: string; categoryName: string; brand: string | null; itemType: string | null;
+  serialNo: string | null; dept: string | null; status: string; warrantyEnd: string | null; location: string | null; propId: number | null;
+};
+/** ของวางบนแผ่นชั้น (FloorProp) — assetId = อุปกรณ์ในทะเบียนที่ผูกไว้ (รายละเอียดอยู่ใน linkable ของหน้า) */
+export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null };
+
 export type FloorDTO = {
   id: number;
   floorNo: number;
@@ -67,6 +77,7 @@ export type FloorDTO = {
   roomsRaw: RoomRow[]; // normalized (สำหรับ editor)
   placements: PlacementDTO[];
   desks: DeskDTO[];
+  props: PropDTO[];
 };
 
 function toAsset(a: {
@@ -136,6 +147,7 @@ async function getData(seePeople: boolean) {
           include: {
             placements: { orderBy: { id: "asc" }, include: { asset: { include } } },
             rooms: { orderBy: { sortOrder: "asc" } },
+            props: { orderBy: { id: "asc" } },
             desks: {
               orderBy: { id: "asc" },
               include: { employee: { select: { id: true, fullName: true, nickname: true, department: { select: { name: true } }, assignedAssets: { where: { status: { in: ["active", "spare", "repair"] } }, orderBy: { assetId: "asc" }, select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } } } } },
@@ -202,6 +214,7 @@ async function getData(seePeople: boolean) {
       return {
         id: f.id, floorNo: f.floorNo, name: f.name, imageUrl: f.imageUrl, imageW: f.imageW, imageH: f.imageH, rooms, roomsRaw,
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
+        props: f.props.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, rotation: p.rotation, scale: p.scale, assetId: p.assetId })),
         desks: f.desks.map((d) => ({
           id: d.id, x: d.x, y: d.y, rotation: d.rotation, code: d.code, occupied: d.employeeId !== null,
           employee: seePeople && d.employee ? {
@@ -224,20 +237,32 @@ async function getData(seePeople: boolean) {
         .map((e) => ({ id: e.id, name: e.nickname ? `${e.fullName} (${e.nickname})` : e.fullName, dept: e.department?.name ?? null, deskId: e.floorDesk?.id ?? null }))
     : [];
 
-  return { buildings, pickable, employees };
+  // อุปกรณ์ที่ผูกกับของวางได้: เฉพาะหมวดที่คลังระบุ และยังใช้งานอยู่ (เครื่องที่ผูกไว้แล้วมาด้วยเสมอ แม้เลิกใช้แล้ว จะได้เห็นและเลิกผูกได้)
+  const linkCodes = [...new Set(PROP_CATALOG.flatMap((p) => p.asset ?? []))];
+  const linkRows = await prisma.asset.findMany({
+    where: { category: { code: { in: linkCodes } }, OR: [{ status: { in: ["active", "spare", "repair"] } }, { floorProp: { isNot: null } }] },
+    orderBy: { assetId: "asc" },
+    select: { id: true, assetId: true, deviceName: true, brand: true, itemType: true, serialNo: true, status: true, warrantyEnd: true, location: true, category: { select: { code: true, nameTh: true } }, department: { select: { name: true } }, floorProp: { select: { id: true } } },
+  });
+  const linkable: PropLinkAsset[] = linkRows.map((a) => ({
+    id: a.id, assetId: a.assetId, name: a.deviceName, categoryCode: a.category.code, categoryName: a.category.nameTh, brand: a.brand, itemType: a.itemType, serialNo: a.serialNo,
+    dept: a.department?.name ?? null, status: a.status, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, location: a.location, propId: a.floorProp?.id ?? null,
+  }));
+
+  return { buildings, pickable, employees, linkable };
 }
 
 export default async function FloorPlanPage() {
   const op = await getOperator();
   const [canEdit, seePeople] = await Promise.all([op.isSystemAdmin ? true : hasCap("network:update"), canSeeDeskPeople(op)]);
-  const { buildings, pickable, employees } = await getData(seePeople);
+  const { buildings, pickable, employees, linkable } = await getData(seePeople);
 
   return (
     <PageShell title="แผนผังอาคาร 3 มิติ" subtitle="ตำแหน่งอุปกรณ์เครือข่ายรายอาคารและรายชั้น">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} />
         </div>
       </div>
     </PageShell>

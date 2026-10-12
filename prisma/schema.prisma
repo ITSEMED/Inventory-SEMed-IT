@@ -620,6 +620,7 @@ model Asset {
   upsBatteries             UpsBattery[]
   stockOrigin              StockTransaction?
   placements               DevicePlacement[]
+  floorProp                FloorProp?
   licenseKeys              LicenseKey[]
   agentDevice              AgentDevice?
   nasDevice                NasDevice?
@@ -3331,6 +3332,7 @@ model FloorPlan {
   placements DevicePlacement[]
   rooms      FloorRoom[]
   desks      FloorDesk[]
+  props      FloorProp[]
   racks      Rack[]
 
   @@unique([siteId, floorNo])
@@ -3399,6 +3401,27 @@ model FloorDesk {
 
   @@index([floorPlanId])
   @@map("floor_desks")
+}
+
+/// ของวางบนผังชั้น (/network/floorplan) — เฟอร์นิเจอร์/อุปกรณ์จากคลัง src/lib/floorplan/props.pure.ts ที่ผู้ใช้เลือกมาวางเอง
+/// ผูกทะเบียนได้ชิ้นละ 1 เครื่อง และเครื่องหนึ่งผูกได้ชิ้นเดียวทั้งระบบ (เฉพาะชนิดที่คลังระบุหมวดไว้)
+model FloorProp {
+  id          Int      @id @default(autoincrement())
+  floorPlanId Int      @map("floor_plan_id")
+  type        String   @db.VarChar(30) // PropDef.type ในคลัง (ชนิดที่ไม่รู้จักแล้ว หน้าจอข้ามไม่วาด)
+  x           Float // 0..1 จุดกลางของชิ้นงาน แนวนอนบนแผ่นชั้น
+  y           Float // 0..1 แนวตั้งบนแผ่นชั้น
+  rotation    Int      @default(0) // 0 | 90 | 180 | 270
+  scale       Float    @default(1) // 0.5–2
+  assetId     Int?     @unique @map("asset_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  asset     Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([floorPlanId])
+  @@map("floor_props")
 }
 
 // ─── IT BUDGET (งบประมาณ IT) ─────────────────────────────────────────────────

@@ -1,9 +1,9 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
-import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, SceneDesk, ScenePin, SceneView } from "@/lib/floorplan/scene/floor-scene";
+import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
-export interface FloorStageHandle { zoomBy(factor: number): void; resetView(): void; setQuality(maxRatio: number): void }
+export interface FloorStageHandle { zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void }
 
 const isDark = () => document.documentElement.classList.contains("dark");
 
@@ -15,17 +15,17 @@ const isDark = () => document.documentElement.classList.contains("dark");
  * เบราว์เซอร์เปิด WebGL ไม่ได้ = เรียก onUnsupported
  */
 export const FloorStage = forwardRef<FloorStageHandle, {
-  buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; view: SceneView; events: FloorSceneEvents; label: string;
+  buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; props: SceneProp[]; selectedProp: number | null; view: SceneView; events: FloorSceneEvents; label: string;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, selectedProp, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
   const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
-  const pinSignature = useMemo(() => JSON.stringify([pins, desks]), [pins, desks]);
+  const pinSignature = useMemo(() => JSON.stringify([pins, desks, props]), [pins, desks, props]);
   const viewSignature = JSON.stringify(view);
-  const live = useRef({ buildings, pins, desks, view, events, onUnsupported });
-  useEffect(() => { live.current = { buildings, pins, desks, view, events, onUnsupported }; });
+  const live = useRef({ buildings, pins, desks, props, selectedProp, view, events, onUnsupported });
+  useEffect(() => { live.current = { buildings, pins, desks, props, selectedProp, view, events, onUnsupported }; });
   const builtPins = useRef("");
 
   useEffect(() => {
@@ -34,21 +34,22 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     let dead = false, mounted: FloorSceneHandle | null = null;
     import("@/lib/floorplan/scene/floor-scene").then((m) => {
       if (dead) return;
-      builtPins.current = JSON.stringify([live.current.pins, live.current.desks]);
+      builtPins.current = JSON.stringify([live.current.pins, live.current.desks, live.current.props]);
       mounted = m.mountFloorScene({ view: el, canvas, overlay }, live.current.buildings, live.current.pins, live.current.desks, {
         onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
-        onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark() });
+        onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: isDark(), props: live.current.props });
       if (!mounted) { live.current.onUnsupported(); return; }
-      handle.current = mounted; mounted.setView(live.current.view); setReady((n) => n + 1);
+      handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
     return () => { dead = true; mounted?.dispose(); handle.current = null; };
   }, [signature]);
 
   useEffect(() => {
     if (!handle.current || builtPins.current === pinSignature) return;
-    builtPins.current = pinSignature; handle.current.setContent(live.current.pins, live.current.desks);
+    builtPins.current = pinSignature; handle.current.setContent(live.current.pins, live.current.desks, live.current.props); handle.current.setSelected(live.current.selectedProp);
   }, [pinSignature, ready]);
+  useEffect(() => { handle.current?.setSelected(selectedProp); }, [selectedProp, ready]);
   useEffect(() => { handle.current?.setView(live.current.view); }, [viewSignature, ready]);
   // โหมดมืด/สว่างของแอปเปลี่ยน (.dark บน html) → ฉากเปลี่ยนสีตาม
   useEffect(() => {
@@ -57,11 +58,11 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     return () => mo.disconnect();
   }, []);
   useImperativeHandle(ref, () => ({
-    zoomBy: (k) => handle.current?.zoomBy(k), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q),
+    zoomBy: (k) => handle.current?.zoomBy(k), panBy: (dx, dy) => handle.current?.panBy(dx, dy), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q),
   }), []);
 
   return (
-    <div className={`nxfb-view${view.armed ? " arm" : ""}`} ref={viewRef} role="group" aria-label={label}>
+    <div className={`nxfb-view${view.armed ? " arm" : view.pan ? " pan" : ""}`} ref={viewRef} role="group" aria-label={label}>
       <canvas key={signature} ref={canvasRef} aria-hidden="true" />
       {view.f !== null && <i className="nxfb-scan go" key={`${view.b}-${view.f}`} aria-hidden="true" />}
       <div className="nxfb-ov" ref={overlayRef}>{children}</div>

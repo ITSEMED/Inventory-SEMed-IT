@@ -7,15 +7,16 @@ import { toast } from "sonner";
 import { Search, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
-import { addPlacement, createDesk, deleteDesk, movePlacement, removePlacement, renameRoom, updateDesk, updateRoom } from "@/lib/actions/floorplan";
+import { addPlacement, createDesk, createProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, removePlacement, renameRoom, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
-import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO } from "@/app/(main)/network/floorplan/page";
-import { buildWalkGrid, deskSeat, deskWalk, roomAt, roomDoors, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
+import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
+import { buildWalkGrid, deskSeat, deskWalk, roomAt, roomDoors, PLATE_D, PLATE_W, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
+import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { PIN_CATEGORIES, campusPositions, coverage, duplicateAssetIds, registryFloor } from "@/lib/floorplan/floor-view.pure";
-import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
 
@@ -23,6 +24,8 @@ import { NxFloorEditor } from "./nx-floor-editor";
  * แผนผังอาคาร 3 มิติ /network/floorplan — แบบ C "ตึกจำลอง" (docs/mockups/floorplan-nx-minimal-c.html)
  * โต๊ะทำงาน (FloorDesk) ผูกพนักงานโต๊ะละ 1 คน อุปกรณ์ของโต๊ะ = อุปกรณ์ที่คนนั้นถือครอง · ชื่อพนักงานและอุปกรณ์มากับข้อมูลเฉพาะเมื่อ seePeople (แผนกไอที)
  * เส้นทาง แคมปัส › อาคาร › ชั้น · แถบความครอบคลุม (กดกรองทั้งฉากและรายการ) · เวที three.js (floor-stage.tsx) · รายการอุปกรณ์ บนผัง / ยังไม่ปัก
+ * ของวาง (FloorProp): แท็บ "ของวาง" = คลังจาก src/lib/floorplan/props.pure.ts เลือกแล้วกดบนพื้นชั้น (วางซ้ำได้) · กดของในฉากเพื่อย้าย หมุน ย่อ/ขยาย เลื่อนทีละช่อง ผูกทะเบียน
+ *   อุปกรณ์ที่ผูกกับของวางนับเป็น "ปักหมุดแล้ว" ในแถบความครอบคลุม · คนเดินอ้อมของทุกชิ้น
  * ตรรกะนับและจับคู่อยู่ที่ src/lib/floorplan/floor-view.pure.ts · โหมดแก้ไขผัง (กระดาน 2 มิติ) อยู่ที่ nx-floor-editor.tsx
  * จำอาคาร/ชั้นไว้ใน URL (?building=<Site.id|topology>&floor=<เลขชั้น>) ด้วย history.replaceState — ข้อมูลทุกอาคารมากับ props แล้ว ไม่ต้องโหลดหน้าใหม่
  */
@@ -31,6 +34,8 @@ const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "
 const PER_PAGE = 7;
 type Pin = PlacementDTO & { b: number; f: number };
 type Desk = DeskDTO & { b: number; f: number };
+type Prop = PropDTO & { b: number; f: number };
+type PropArm = { type: string; rotation: number; scale: number; /** id ของชิ้นที่กำลังย้าย (ไม่มี = วางชิ้นใหม่ วางซ้ำได้) */ move?: number };
 const deskName = (d: { id: number; code: string | null }) => d.code?.trim() || (d.id < 0 ? "โต๊ะใหม่" : `D-${String(d.id).padStart(3, "0")}`);
 const DeskGlyph = () => <i className="nxfp-g nxfb-dk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9h18M5 9v9M19 9v9M9 9v5h6V9" /></svg></i>;
 const styleOf = (code: string) => CAT[code] ?? FALLBACK;
@@ -46,8 +51,8 @@ function Glyph({ code }: { code: string }) {
   return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
 }
 
-export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees }: {
-  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[];
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable }: {
+  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[];
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
@@ -70,7 +75,16 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [sel, setSel] = useState<number | null>(null);
   const [layer, setLayer] = useState<string | null>(null);
   const [dupOnly, setDupOnly] = useState(false);
-  const [tab, setTab] = useState<"on" | "off" | "desk">("on");
+  const [tab, setTab] = useState<"on" | "off" | "desk" | "prop">("on");
+  const [prop, setProp] = useState<number | null>(null);
+  const [propArm, setPropArm] = useState<PropArm | null>(null);
+  const [propGroup, setPropGroup] = useState<PropGroup>("office");
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [linking, setLinking] = useState(false);
+  const [linkQ, setLinkQ] = useState("");
+  const [pan, setPan] = useState(false);
+  /** การแก้ที่รอส่ง (เลื่อนทีละช่อง / ลากแถบขนาด) — รวมเป็นครั้งเดียวหลังหยุดมือ */
+  const later = useRef<{ id: number; data: { x?: number; y?: number; scale?: number }; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [desk, setDesk] = useState<number | null>(null);
   /** กำลังวางโต๊ะ: "new" = โต๊ะใหม่ · ตัวเลข = ย้ายโต๊ะ id นั้น */
   const [deskArm, setDeskArm] = useState<"new" | number | null>(null);
@@ -92,7 +106,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
 
   function go(nb: number | null, nf: number | null) {
-    setAt({ b: nb, f: nf }); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setRename(false); setRenaming(null); setPage(1);
+    setAt({ b: nb, f: nf }); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setRename(false); setRenaming(null); setPage(1);
     const params = new URLSearchParams(window.location.search);
     params.set("building", nb === null ? "topology" : String(buildings[nb].siteId));
     if (nb !== null && nf !== null) params.set("floor", String(buildings[nb].floors[nf].floorNo)); else params.delete("floor");
@@ -110,13 +124,25 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     document.addEventListener("click", close); return () => document.removeEventListener("click", close);
   }, [menuOpen]);
   useEffect(() => {
-    if (!arm && !rename && deskArm === null) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setArm(null); setDeskArm(null); setRename(false); setRenaming(null); } };
+    if (!arm && !rename && deskArm === null && !propArm) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setArm(null); setDeskArm(null); setPropArm(null); setRename(false); setRenaming(null); } };
     document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
-  }, [arm, rename, deskArm]);
+  }, [arm, rename, deskArm, propArm]);
+  // ภาพย่อของคลัง: วาดครั้งเดียวตอนเปิดแท็บ "ของวาง" หรือเลือกของชิ้นแรก (โหลด three พร้อมฉาก ไม่เพิ่ม bundle ของหน้าอื่น)
+  const wantThumbs = tab === "prop" || prop !== null;
+  useEffect(() => {
+    if (!wantThumbs) return;
+    let dead = false;
+    import("@/lib/floorplan/scene/prop-mesh").then((m) => { if (!dead) setThumbs((t) => (Object.keys(t).length ? t : m.renderPropThumbs(PROP_CATALOG.map((p) => p.type), 144))); }).catch(() => {});
+    return () => { dead = true; };
+  }, [wantThumbs]);
+  useEffect(() => { setLinking(false); setLinkQ(""); }, [prop]);
 
   const pins = useMemo<Pin[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.placements.map((p) => ({ ...p, b: bi, f: fi })))), [buildings]);
-  const placedIds = useMemo(() => new Set(pins.map((p) => p.assetId)), [pins]);
+  const allProps = useMemo<Prop[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.props.filter((p) => PROP_BY_TYPE[p.type]).map((p) => ({ ...p, b: bi, f: fi })))), [buildings]);
+  const linkById = useMemo(() => new Map(linkable.map((a) => [a.id, a])), [linkable]);
+  // อุปกรณ์ที่ผูกกับของวางแล้วนับว่าอยู่บนผังแล้ว (ไม่ต้องปักหมุดซ้ำ)
+  const placedIds = useMemo(() => new Set([...pins.map((p) => p.assetId), ...allProps.flatMap((p) => p.assetId ?? [])]), [pins, allProps]);
   const dups = useMemo(() => duplicateAssetIds(pins), [pins]);
   const cov = useMemo(() => coverage(pickable, placedIds), [pickable, placedIds]);
   const allDesks = useMemo<Desk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.desks.map((d) => ({ ...d, b: bi, f: fi })))), [buildings]);
@@ -130,11 +156,16 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     }));
   }, [buildings, walkRooms]);
   const sceneDesks = useMemo<SceneDesk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => {
-    const rooms = walkRooms[bi][fi], grid = buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]));
+    const rooms = walkRooms[bi][fi], grid = buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? []));
     return fl.desks.map((d) => ({ id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, walk: d.occupied ? deskWalk(rooms, grid, deskSeat(d.x, d.y, d.rotation), Math.abs(d.id)) : null }));
   })), [buildings, walkRooms]);
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
-  const sceneView: SceneView = { b, f, stacked, top, spin, armed: (arm !== null || deskArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null };
+  const movingProp = propArm?.move;
+  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale })), [allProps, movingProp]);
+  const sceneView: SceneView = {
+    b, f, stacked, top, spin, pan, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm,
+    ghost: propArm && level === "floor" ? { type: propArm.type, rotation: propArm.rotation, scale: propArm.scale } : null,
+  };
 
   const patchFloor = (floorId: number, fn: (ps: PlacementDTO[]) => PlacementDTO[]) =>
     setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, placements: fn(fl.placements) } : fl)) })));
@@ -210,6 +241,75 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     patchDesks(floorId, (ds) => ds.filter((x) => x.id !== d.id)); setDesk(null);
     runDesk(() => deleteDesk(d.id), "เอาโต๊ะออกแล้ว");
   }
+  const patchProps = (floorId: number, fn: (ps: PropDTO[]) => PropDTO[]) =>
+    setBuildings((bs) => bs.map((bd) => ({ ...bd, floors: bd.floors.map((fl) => (fl.id === floorId ? { ...fl, props: fn(fl.props) } : fl)) })));
+  const floorIdOfProp = (p: Prop) => buildings[p.b].floors[p.f].id;
+  const propLabel = (p: { type: string }) => PROP_BY_TYPE[p.type]?.label ?? p.type;
+  function placeProp(x: number, y: number) {
+    if (!floor || !propArm) return;
+    const floorId = floor.id, a = propArm;
+    if (a.move !== undefined) {
+      const id = a.move;
+      setPropArm(null); setProp(id);
+      patchProps(floorId, (ps) => ps.map((p) => (p.id === id ? { ...p, x, y, rotation: a.rotation } : p)));
+      runDesk(() => updateProp(id, { x, y, rotation: a.rotation }), "ย้ายแล้ว");
+    } else {
+      const id = tempId.current--;
+      patchProps(floorId, (ps) => [...ps, { id, type: a.type, x, y, rotation: a.rotation, scale: a.scale, assetId: null }]);
+      runDesk(() => createProp(floorId, { type: a.type, x, y, rotation: a.rotation, scale: a.scale }), `วาง${propLabel(a)}แล้ว`);
+    }
+  }
+  function flushLater() {
+    const l = later.current; if (!l) return;
+    later.current = null; clearTimeout(l.timer);
+    runDesk(() => updateProp(l.id, l.data), "บันทึกแล้ว");
+  }
+  function saveLater(id: number, data: { x?: number; y?: number; scale?: number }) {
+    if (later.current && later.current.id !== id) flushLater();
+    const prev = later.current; if (prev) clearTimeout(prev.timer);
+    later.current = { id, data: { ...prev?.data, ...data }, timer: setTimeout(flushLater, 700) };
+  }
+  function rotateProp(p: Prop) {
+    if (p.id < 0) return;
+    const rotation = (p.rotation + 90) % 360;
+    patchProps(floorIdOfProp(p), (ps) => ps.map((x) => (x.id === p.id ? { ...x, rotation } : x)));
+    runDesk(() => updateProp(p.id, { rotation }), "หมุนแล้ว");
+  }
+  /** เลื่อนทีละช่องของตารางวาง ตามทิศของผังเมื่อมองจากบน (dx ขวา · dy ลง) */
+  function nudgeProp(p: Prop, dx: number, dy: number) {
+    if (p.id < 0) return;
+    const x = Math.max(0, Math.min(1, p.x + (dx * PROP_SNAP) / PLATE_W)), y = Math.max(0, Math.min(1, p.y + (dy * PROP_SNAP) / PLATE_D));
+    patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, x, y } : v)));
+    saveLater(p.id, { x, y });
+  }
+  function resizeProp(p: Prop, value: number) {
+    if (p.id < 0) return;
+    const scale = clampPropScale(value);
+    patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, scale } : v)));
+    saveLater(p.id, { scale });
+  }
+  async function removeProp(p: Prop) {
+    const linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
+    if (!(await confirm({ title: `เอา${propLabel(p)}ออกจากผัง?`, description: linked ? `อุปกรณ์ ${linked.assetId} ที่ผูกไว้ไม่ถูกแก้ไข แค่ไม่มีตำแหน่งบนผังอีก` : "เอาออกเฉพาะรูปบนผัง" }))) return;
+    if (p.id < 0) return;
+    if (later.current?.id === p.id) { clearTimeout(later.current.timer); later.current = null; }
+    patchProps(floorIdOfProp(p), (ps) => ps.filter((v) => v.id !== p.id)); setProp(null);
+    runDesk(() => deleteProp(p.id), "เอาออกแล้ว");
+  }
+  function linkProp(p: Prop, assetId: number | null) {
+    if (p.id < 0) return;
+    setLinking(false); setLinkQ("");
+    patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === p.id ? { ...v, assetId } : v)));
+    runDesk(() => linkPropAsset(p.id, assetId), assetId === null ? "เลิกผูกทะเบียนแล้ว" : "ผูกทะเบียนแล้ว");
+  }
+  function pickProp(type: string) {
+    if (unsupported) { toast.error("เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ จึงวางของจากหน้านี้ไม่ได้"); return; }
+    if (level !== "floor") { toast.message("เปิดชั้นที่จะวางของก่อน"); return; }
+    setPropArm(propArm && propArm.move === undefined && propArm.type === type ? null : { type, rotation: 0, scale: 1 });
+    setProp(null); setSel(null); setDesk(null); setArm(null); setDeskArm(null); setRename(false); scrollTo(stageBox.current);
+  }
+  const propRoom = (p: Prop) => { const i = roomAt(walkRooms[p.b][p.f], [p.x, p.y]); return i < 0 ? "" : buildings[p.b].floors[p.f].rooms[i]?.label ?? ""; };
+
   const deskRoom = (d: Desk) => { const i = roomAt(walkRooms[d.b][d.f], [d.x, d.y]); return i < 0 ? "" : buildings[d.b].floors[d.f].rooms[i]?.label ?? ""; };
 
   function saveRoomName() {
@@ -236,7 +336,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const deskMatch = (d: Desk) => !q || [deskName(d), d.employee?.name, d.employee?.dept, ...(d.employee?.assets.map((a) => a.assetId) ?? [])].some((v) => (v ?? "").toLowerCase().includes(q));
   const deskRows = allDesks.filter((d) => (q || ((b === null || d.b === b) && (f === null || d.f === f))) && deskMatch(d));
   const selDesk = desk !== null ? allDesks.find((d) => d.id === desk) ?? null : null;
-  const total = tab === "on" ? onRows.length : tab === "off" ? offRows.length : deskRows.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
+  const propMatch = (p: Prop) => !q || [propLabel(p), p.assetId !== null ? linkById.get(p.assetId)?.assetId : "", p.assetId !== null ? linkById.get(p.assetId)?.name : ""].some((v) => (v ?? "").toLowerCase().includes(q));
+  const propRows = allProps.filter((p) => (q || ((b === null || p.b === b) && (f === null || p.f === f))) && propMatch(p));
+  const selProp = prop !== null ? allProps.find((p) => p.id === prop) ?? null : null;
+  const total = tab === "on" ? onRows.length : tab === "off" ? offRows.length : tab === "desk" ? deskRows.length : propRows.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
   const selPin = sel !== null ? pins.find((p) => p.id === sel) ?? null : null;
   const armed = arm !== null ? pickable.find((a) => a.id === arm) ?? null : null;
   const scrollTo = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -249,6 +352,18 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     else if (r && r.f >= 0) { go(r.b, r.f); setTop(true); setArm(a.id); scrollTo(stageBox.current); }
     else toast.message("เลือกชั้นที่จะปักหมุดก่อน");
   }
+
+  // คีย์ลัดของของวาง: R หมุน · ลูกศรเลื่อนทีละช่อง · Delete เอาออก (ไม่ทำงานตอนพิมพ์ในช่องกรอก)
+  useEffect(() => {
+    if (!canEdit || (!selProp && !propArm)) return;
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [role='dialog']")) return;
+      if (e.key === "r" || e.key === "R") { if (propArm) setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 }); else if (selProp) rotateProp(selProp); }
+      else if (selProp && !propArm && e.key.startsWith("Arrow")) { e.preventDefault(); nudgeProp(selProp, e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0); }
+      else if (selProp && !propArm && e.key === "Delete") void removeProp(selProp);
+    };
+    document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
+  });
 
   if (editing) return <NxFloorEditor buildings={propBuildings} initialSiteId={building?.siteId} initialFloorId={floor?.id} onClose={() => setEditing(false)} />;
 
@@ -277,7 +392,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <div className="nxfp-pop" role="menu">
                 <button role="menuitem" onClick={() => { setMenuOpen(false); setEditing(true); }}>แก้ไขผัง / วาดผังเอง</button>
                 {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setRename(true); setLabels(true); setTop(true); setArm(null); setDeskArm(null); }}>แก้ชื่อห้องในชั้นนี้</button>}
-                {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setDeskArm("new"); setTop(true); setArm(null); setRename(false); scrollTo(stageBox.current); }}>วางโต๊ะในชั้นนี้</button>}
+                {level === "floor" && <button role="menuitem" onClick={() => { setMenuOpen(false); setDeskArm("new"); setPropArm(null); setTop(true); setArm(null); setRename(false); scrollTo(stageBox.current); }}>วางโต๊ะในชั้นนี้</button>}
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setTab("prop"); setPage(1); scrollTo(sideBox.current); }}>วางเฟอร์นิเจอร์ / อุปกรณ์จากคลัง</button>
               </div>
             )}
           </div>
@@ -342,6 +458,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <div className="nxfp-tools">
               <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
               <button className="nxfp-ic txt" aria-pressed={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ</button>
+              <button className="nxfp-ic txt" aria-pressed={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผัง</button>
               <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
               <button className="nxfp-ic" aria-label="ซูมเข้า" onClick={() => stageRef.current?.zoomBy(1.3)}>+</button>
               <button className="nxfp-ic txt" onClick={() => stageRef.current?.resetView()}>รีเซ็ตมุมมอง</button>
@@ -356,6 +473,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {deskArm !== null && level === "floor" && (
             <div className="nxfp-note"><span>{deskArm === "new" ? "กดบนพื้นชั้นตรงจุดที่จะวางโต๊ะ" : "กดบนพื้นชั้นตรงจุดใหม่ของโต๊ะ"}</span><button className="nx-chip" onClick={() => setDeskArm(null)}>ยกเลิก</button></div>
           )}
+          {propArm && level === "floor" && (
+            <div className="nxfp-note">
+              <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+              <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 })}>หมุน 90°</button>
+              <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
+            </div>
+          )}
           {rename && level === "floor" && (
             <div className="nxfp-note"><span>กดชื่อห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button className="nx-chip" onClick={() => { setRename(false); setRenaming(null); }}>เสร็จ</button></div>
           )}
@@ -368,8 +492,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
-              events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setTab("desk"); setPage(1); } }} onUnsupported={() => setUnsupported(true)}
+            <FloorStage ref={stageRef} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+              events={{ onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
+                onProp: (id) => { setProp(id); if (id !== null) { setSel(null); setDesk(null); } } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
                 {building && building.floors.length > 0 && (
                   <div className="nxfb-lift" role="group" aria-label="เลือกชั้น">
@@ -381,7 +506,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     ))}
                   </div>
                 )}
-                <p className="nxfb-hint">ลากเพื่อหมุน · เลื่อนล้อเพื่อซูม · เส้นสาย จุดวิ่ง และการเดินของคนเป็นภาพประกอบ</p>
+                <p className="nxfb-hint">{pan ? "ลากเพื่อเลื่อนผัง" : "ลากเพื่อหมุน · Shift+ลาก หรือคลิกขวาลากเพื่อเลื่อน"} · เลื่อนล้อเพื่อซูม · เส้นสาย จุดวิ่ง และการเดินของคนเป็นภาพประกอบ</p>
               </>}>
               {level === "campus" && <>
                 {buildings.map((x, i) => x.floors.length > 0 && (
@@ -409,12 +534,18 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               {level === "floor" && selDesk && selDesk.b === b && selDesk.f === f && (() => { const [x, z] = toLocal(selDesk.x, selDesk.y); return (
                 <span key="desk" className="nxfb-flab" data-at={`${b}|${f}|${x}|${DESK_LABEL_H}|${z}`} data-an="-50%, -100%">{deskName(selDesk)}{selDesk.employee ? ` · ${selDesk.employee.name}` : ""}</span>
               ); })()}
+              {level === "floor" && labels && !narrow && floor!.props.map((p) => {
+                const def = PROP_BY_TYPE[p.type], linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
+                if (!def || !linked || p.id === movingProp) return null;
+                const [x, z] = toLocal(p.x, p.y);
+                return <span key={`pa${p.id}`} className="nxfb-flab" data-at={`${b}|${f}|${x}|${def.h * p.scale + 0.3}|${z}`} data-an="-50%, -100%">{linked.assetId}</span>;
+              })}
               {level === "floor" && floor!.placements.map((p) => {
                 const [x, z] = toLocal(p.x, p.y), dim = (layer && p.asset.categoryCode !== layer) || (dupOnly && !dups.has(p.assetId));
                 const Icon = styleOf(p.asset.categoryCode).Icon;
                 return (
                   <button key={p.id} className={`nxfp-pin nxfb-pin k-${KEY[p.asset.categoryCode] ?? "sw"}${dim ? " dim" : ""}`} data-pid={p.id} data-at={`${b}|${f}|${x}|${PIN_H}|${z}`} aria-pressed={sel === p.id}
-                    aria-label={`${nameOf(p)} · ${styleOf(p.asset.categoryCode).label} · ${STATUS_TH[p.asset.status] ?? p.asset.status}`} onClick={() => { setSel(sel === p.id ? null : p.id); setDesk(null); setArm(null); }}>
+                    aria-label={`${nameOf(p)} · ${styleOf(p.asset.categoryCode).label} · ${STATUS_TH[p.asset.status] ?? p.asset.status}`} onClick={() => { setSel(sel === p.id ? null : p.id); setDesk(null); setProp(null); setArm(null); }}>
                     <span className="d"><Icon /></span>{labels && !narrow && <span className="t">{nameOf(p)}</span>}
                   </button>
                 );
@@ -427,7 +558,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
         <aside className="nxfp-side" aria-label="อุปกรณ์" ref={sideBox}>
           <div className="nxfp-find">
             <Search aria-hidden="true" />
-            <input type="search" placeholder="หาอุปกรณ์ โต๊ะ หรือพนักงาน" aria-label="ค้นหาอุปกรณ์ โต๊ะ และพนักงานทั้งแคมปัส" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+            <input type="search" placeholder="หาอุปกรณ์ โต๊ะ ของวาง หรือพนักงาน" aria-label="ค้นหาอุปกรณ์ โต๊ะ ของวาง และพนักงานทั้งแคมปัส" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
           </div>
 
           {selPin && (() => {
@@ -481,30 +612,117 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             </div></div>
           )}
 
+          {selProp && !selPin && !selDesk && (() => {
+            const def = PROP_BY_TYPE[selProp.type], linked = selProp.assetId !== null ? linkById.get(selProp.assetId) : undefined, pct = Math.round(selProp.scale * 100), editable = canEdit && selProp.id > 0;
+            const lq = linkQ.trim().toLowerCase();
+            const options = def.asset && linking ? linkable.filter((a) => def.asset!.includes(a.categoryCode) && a.propId === null && !placedIds.has(a.id) && (!lq || [a.assetId, a.name, a.brand, a.itemType, a.serialNo, a.dept].some((v) => (v ?? "").toLowerCase().includes(lq)))) : [];
+            return (
+              <div className="nxfp-box"><div className="nxfp-det">
+                <div className="nxfp-dh">{thumbs[selProp.type] ? <img className="nxfp-th" src={thumbs[selProp.type]} alt="" /> : <i className="nxfp-th" aria-hidden="true" />}<div><b>{def.label}</b><span>{linked ? linked.assetId : "ของวาง"}</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setProp(null)}><X size={18} /></button></div>
+                {linked && (linked.status === "retired" || linked.status === "lost" || linked.status === "transferred") && <div className="nxfp-flag">เครื่องที่ผูกไว้สถานะ "{STATUS_TH[linked.status] ?? linked.status}" แต่ยังอยู่บนผัง</div>}
+                <dl className="nxfp-kv">
+                  {([["ห้อง", propRoom(selProp) || "—"], ["ที่ตั้ง", `${buildings[selProp.b].name} · ${shortFloor(buildings[selProp.b].floors[selProp.f].name)}`], ["หัน", `${selProp.rotation}°`]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
+                </dl>
+                {editable && <>
+                  <div className="nxfp-row">
+                    <button className="nx-chip" onClick={() => { if (selProp.b !== b || selProp.f !== f) go(selProp.b, selProp.f); setPropArm({ type: selProp.type, rotation: selProp.rotation, scale: selProp.scale, move: selProp.id }); setArm(null); setDeskArm(null); scrollTo(stageBox.current); }}>ย้าย</button>
+                    <button className="nx-chip" onClick={() => rotateProp(selProp)}>หมุน 90°</button>
+                    <button className="nx-chip" onClick={() => { if (selProp.b !== b || selProp.f !== f) go(selProp.b, selProp.f); setPropArm({ type: selProp.type, rotation: selProp.rotation, scale: selProp.scale }); setProp(null); scrollTo(stageBox.current); }}>ทำสำเนา</button>
+                    <button className="nx-chip crit" onClick={() => removeProp(selProp)}>เอาออก</button>
+                  </div>
+                  <div className="nxfp-nudge" role="group" aria-label="เลื่อนทีละช่อง ตามผังเมื่อมองจากบน">
+                    <span>เลื่อนทีละช่อง</span>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางซ้าย" onClick={() => nudgeProp(selProp, -1, 0)}>←</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนขึ้น" onClick={() => nudgeProp(selProp, 0, -1)}>↑</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนลง" onClick={() => nudgeProp(selProp, 0, 1)}>↓</button>
+                    <button className="nxfp-ic" aria-label="เลื่อนไปทางขวา" onClick={() => nudgeProp(selProp, 1, 0)}>→</button>
+                  </div>
+                  <div>
+                    <div className="nxfp-lab2"><label htmlFor="nxfp-size">ขนาด</label><b>{pct}%</b></div>
+                    <div className="nxfp-size">
+                      <button className="nxfp-ic" aria-label="ย่อ" onClick={() => resizeProp(selProp, selProp.scale - 0.1)}>−</button>
+                      <input id="nxfp-size" type="range" min={PROP_SCALE_MIN * 100} max={PROP_SCALE_MAX * 100} step={5} value={pct} onChange={(e) => resizeProp(selProp, Number(e.target.value) / 100)} />
+                      <button className="nxfp-ic" aria-label="ขยาย" onClick={() => resizeProp(selProp, selProp.scale + 0.1)}>+</button>
+                    </div>
+                  </div>
+                </>}
+                {linked && (
+                  <div className="nxfp-own">
+                    <span className="nxfp-ownh">ทะเบียนที่ผูกไว้</span>
+                    <dl className="nxfp-kv">
+                      {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
+                    </dl>
+                    <div className="nxfp-row">
+                      <Link className="nx-chip" href={`/assets/item/${encodeURIComponent(linked.assetId)}`}>เปิดหน้าอุปกรณ์</Link>
+                      {editable && <button className="nx-chip" onClick={() => linkProp(selProp, null)}>เลิกผูก</button>}
+                    </div>
+                  </div>
+                )}
+                {!linked && def.asset && editable && !linking && (
+                  <div className="nxfp-own"><span className="nxfp-ownn">ของชิ้นนี้ผูกกับทะเบียนอุปกรณ์ได้ ผูกแล้วกดที่ของจะเห็นข้อมูลเครื่อง</span><div className="nxfp-row"><button className="nxfp-btn" onClick={() => setLinking(true)}>ผูกทะเบียน</button></div></div>
+                )}
+                {!linked && def.asset && editable && linking && (
+                  <div className="nxfp-own">
+                    <span className="nxfp-ownh">เลือกเครื่องที่จะผูก · {options.length}</span>
+                    <div className="nxfp-find"><Search aria-hidden="true" /><input type="search" autoFocus placeholder="รหัส ชื่อ รุ่น S/N หรือแผนก" aria-label="ค้นหาเครื่องที่จะผูก" value={linkQ} onChange={(e) => setLinkQ(e.target.value)} /></div>
+                    {options.slice(0, 6).map((a) => <button key={a.id} className="nxfp-ownr" onClick={() => linkProp(selProp, a.id)}><span className="nxfp-el">{a.name || [a.brand, a.itemType].filter(Boolean).join(" ") || a.categoryName}</span><small>{a.assetId} · {a.categoryName}{a.dept ? ` · ${a.dept}` : ""}</small></button>)}
+                    {options.length > 6 && <span className="nxfp-ownn">แสดง 6 จาก {options.length} เครื่อง — พิมพ์ค้นหาเพื่อให้เหลือน้อยลง</span>}
+                    {options.length === 0 && <span className="nxfp-ownn">ไม่มีเครื่องในหมวดนี้ที่ยังไม่ได้ผูกหรือปักหมุด</span>}
+                    <div className="nxfp-row"><button className="nx-chip" onClick={() => { setLinking(false); setLinkQ(""); }}>ยกเลิก</button></div>
+                  </div>
+                )}
+              </div></div>
+            );
+          })()}
+
           <div className="nxfp-box">
             <div className="nxfp-tabs" role="tablist">
               <button role="tab" aria-selected={tab === "on"} onClick={() => { setTab("on"); setPage(1); setArm(null); }}>บนผัง {onRows.length}</button>
               <button role="tab" aria-selected={tab === "off"} onClick={() => { setTab("off"); setPage(1); }}>ยังไม่ปัก {offRows.length}</button>
               <button role="tab" aria-selected={tab === "desk"} onClick={() => { setTab("desk"); setPage(1); setArm(null); }}>โต๊ะ {deskRows.length}</button>
+              <button role="tab" aria-selected={tab === "prop"} onClick={() => { setTab("prop"); setPage(1); setArm(null); }}>ของวาง {propRows.length}</button>
             </div>
-            <div className="nxfp-grp">{tab === "off" ? "ทั้งทะเบียน" : scopeLabel}{layer && tab !== "desk" ? ` · เฉพาะ ${styleOf(layer).label}` : ""}</div>
+            {tab === "prop" && canEdit && <>
+              <div className="nxfp-grp">คลังของวาง — {level === "floor" ? "เลือกแล้วกดบนพื้นชั้น" : "เปิดชั้นก่อนจึงวางได้"}</div>
+              <div className="nxfp-cat" role="group" aria-label="หมวดของวาง">
+                {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={propGroup === g.key} onClick={() => setPropGroup(g.key)}>{g.label}</button>)}
+              </div>
+              <div className="nxfp-items">
+                {PROP_CATALOG.filter((p) => p.group === propGroup).map((p) => (
+                  <button key={p.type} aria-pressed={!!propArm && propArm.move === undefined && propArm.type === p.type} onClick={() => pickProp(p.type)}>
+                    {thumbs[p.type] ? <img src={thumbs[p.type]} alt="" /> : <i aria-hidden="true" />}<span>{p.label}</span>{p.asset && <em>ผูกทะเบียนได้</em>}
+                  </button>
+                ))}
+              </div>
+            </>}
+            <div className="nxfp-grp">{tab === "off" ? "ทั้งทะเบียน" : tab === "prop" ? `วางแล้ว · ${scopeLabel}` : scopeLabel}{layer && tab !== "desk" && tab !== "prop" ? ` · เฉพาะ ${styleOf(layer).label}` : ""}</div>
             {total === 0 && (
-              <div className="nxfp-none">{tab === "desk" ? (q ? "ไม่พบโต๊ะตามที่ค้นหา" : `ยังไม่มีโต๊ะในส่วนนี้${canEdit ? " — เปิดชั้นแล้วเลือกเมนู ⋯ › วางโต๊ะในชั้นนี้" : ""}`) : tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
+              <div className="nxfp-none">{tab === "prop" ? (q ? "ไม่พบของวางตามที่ค้นหา" : "ยังไม่มีของวางในส่วนนี้") : tab === "desk" ? (q ? "ไม่พบโต๊ะตามที่ค้นหา" : `ยังไม่มีโต๊ะในส่วนนี้${canEdit ? " — เปิดชั้นแล้วเลือกเมนู ⋯ › วางโต๊ะในชั้นนี้" : ""}`) : tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
             )}
             {tab === "on" && onRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => (
-              <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setArm(null); scrollTo(stageBox.current); }}>
+              <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
                 <Glyph code={p.asset.categoryCode} />
                 <span className="min-w-0"><b className="nxfp-el">{nameOf(p)}</b><span className="s nxfp-el">{line2(p.asset)}</span></span>
                 <span className="go">{level === "floor" && !q && !dupOnly ? "" : `${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
               </button>
             ))}
             {tab === "desk" && deskRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((d) => (
-              <button key={d.id} className="nxfp-dev" aria-pressed={desk === d.id} onClick={() => { if (d.b !== b || d.f !== f) go(d.b, d.f); setDesk(d.id); setSel(null); setArm(null); scrollTo(stageBox.current); }}>
+              <button key={d.id} className="nxfp-dev" aria-pressed={desk === d.id} onClick={() => { if (d.b !== b || d.f !== f) go(d.b, d.f); setDesk(d.id); setSel(null); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
                 <DeskGlyph />
                 <span className="min-w-0"><b className="nxfp-el">{d.employee?.name ?? deskName(d)}</b><span className="s nxfp-el">{[deskName(d), deskRoom(d), d.employee ? `${d.employee.assets.length} อุปกรณ์` : d.occupied ? "มีคนนั่ง" : "ว่าง"].filter(Boolean).join(" · ")}</span></span>
                 <span className="go">{level === "floor" && !q ? "" : `${shortBuilding(buildings[d.b])} · ${shortFloor(buildings[d.b].floors[d.f].name)}`}</span>
               </button>
             ))}
+            {tab === "prop" && propRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => {
+              const linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
+              return (
+                <button key={p.id} className="nxfp-dev" aria-pressed={prop === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setProp(p.id); setSel(null); setDesk(null); setArm(null); scrollTo(stageBox.current); }}>
+                  {thumbs[p.type] ? <img className="nxfp-th sm" src={thumbs[p.type]} alt="" /> : <i className="nxfp-th sm" aria-hidden="true" />}
+                  <span className="min-w-0"><b className="nxfp-el">{propLabel(p)}</b><span className="s nxfp-el">{[linked ? linked.assetId : "", propRoom(p), p.scale !== 1 ? `${Math.round(p.scale * 100)}%` : ""].filter(Boolean).join(" · ") || "ของวาง"}</span></span>
+                  <span className="go">{level === "floor" && !q ? "" : `${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
+                </button>
+              );
+            })}
             {tab === "off" && offRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map(({ a, here: hr }, i, part) => {
               const rf = registryFloor(a.location, buildings), head = level !== "campus" && (i === 0 || part[i - 1].here !== hr);
               return (

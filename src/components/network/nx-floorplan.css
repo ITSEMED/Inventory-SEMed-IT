@@ -123,6 +123,26 @@
 .nxfp-st.warn { --sc: var(--nx-warn); } .nxfp-st.crit { --sc: var(--nx-crit); }
 .nxfp-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* ของวาง: คลัง (หมวด + ภาพย่อ) การ์ดของที่เลือก (เลื่อนทีละช่อง แถบขนาด) */
+.nxfp-cat { display: flex; gap: 6px; overflow-x: auto; padding: 2px 14px 10px; scrollbar-width: thin; }
+.nxfp .nxfp-cat button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--nx-line); border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxfp .nxfp-cat button[aria-pressed="true"] { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); }
+.nxfp-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 0 14px 14px; }
+.nxfp .nxfp-items button { display: grid; gap: 4px; justify-items: center; align-content: start; min-height: 44px; padding: 8px 4px 10px; border: 1px solid var(--nx-line); border-radius: 10px; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-text); }
+.nxfp .nxfp-items button:hover { background: rgb(var(--nx-w) / .045); }
+.nxfp .nxfp-items button[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .09); }
+.nxfp-items img, .nxfp-items i { display: block; width: 72px; height: 72px; }
+.nxfp-items em { font-style: normal; font-size: 13px; color: var(--nx-ok); }
+.nxfp-th { display: block; width: 44px; height: 44px; border-radius: 8px; background: rgb(var(--nx-w) / .06); object-fit: contain; }
+.nxfp-th.sm { width: 28px; height: 28px; border-radius: 6px; }
+.nxfp-nudge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; color: var(--nx-muted); }
+.nxfp-nudge span { margin-right: auto; }
+.nxfp-lab2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--nx-muted); }
+.nxfp-lab2 b { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxfp-size { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.nxfp-size input { width: 100%; min-height: 44px; margin: 0; accent-color: var(--nx-text); }
+.nxfb-view.pan { cursor: move; }
+
 /* โหมดแก้ไขผัง */
 .nxfp-edlay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 @container (min-width: 1100px) { .nxfp-edlay { grid-template-columns: 264px minmax(0, 1fr) 320px; } }
@@ -201,3 +221,6 @@
 .nxfp .nxfp-ownr:hover { background: rgb(var(--nx-w) / .05); }
 .nxfp-ownr small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
 .nxfp-ownn { padding: 10px 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxfp-own > .nxfp-kv, .nxfp-own > .nxfp-row, .nxfp-own > .nxfp-find { margin: 0 14px 12px; }
+.nxfp-own > .nxfp-ownn { padding: 10px 14px; font-size: 13.5px; color: var(--nx-muted); }
+.nxfp .nxfp-ownr { width: 100%; text-align: left; border-radius: 0; }

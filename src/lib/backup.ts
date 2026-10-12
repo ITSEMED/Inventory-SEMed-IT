@@ -34,7 +34,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
   "assetInspections", "pmChecklistTemplates", "pmChecklistTemplateItems", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
   "alertNotifications", "softwareLicenses", "licenseKeys", "repairRequests",
-  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements", "floorDesks",
+  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements", "floorDesks", "floorProps",
   "budgetLines", "expenses", "auditLogs",
   "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
   "accessProvisionTaskTemplates", "accessRequests",
@@ -143,6 +143,7 @@ async function collectAllTables() {
   const floorRooms = await backupPrisma.floorRoom.findMany();
   const devicePlacements = await backupPrisma.devicePlacement.findMany();
   const floorDesks = await backupPrisma.floorDesk.findMany();
+  const floorProps = await backupPrisma.floorProp.findMany();
   const budgetLines = await backupPrisma.budgetLine.findMany();
   const expenses = await backupPrisma.expense.findMany();
   const auditLogs = await backupPrisma.auditLog.findMany();
@@ -215,7 +216,7 @@ async function collectAllTables() {
     assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
     assetAttachments, assetInspections, pmChecklistTemplates, pmChecklistTemplateItems, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys,
-    repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements, floorDesks,
+    repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements, floorDesks, floorProps,
     budgetLines, expenses, auditLogs,
     accessSystemOptions, accessSystemOptionVariants, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
     accessRequests, accessRequestSystems, accessRequestAccounts,

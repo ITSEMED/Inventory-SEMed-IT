@@ -7,6 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
+import { clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -396,6 +397,93 @@ export async function deleteDesk(id: number): Promise<ActionResult> {
     const { email } = await requireCap("network:delete");
     const row = await prisma.floorDesk.delete({ where: { id } });
     await logAudit({ entity: "floor_desk", entityId: id, entityRef: deskName(row), action: "delete", byEmail: email, summary: `เอาโต๊ะ ${deskName(row)} ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ── ของวางบนผังชั้น (FloorProp) — คลังชนิดอยู่ที่ src/lib/floorplan/props.pure.ts ──
+const propLabel = (type: string) => PROP_BY_TYPE[type]?.label ?? type;
+
+/** วางของจากคลังลงบนผังชั้น */
+export async function createProp(floorPlanId: number, p: { type: string; x: number; y: number; rotation?: number; scale?: number }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:create");
+    if (!PROP_BY_TYPE[p.type]) return { success: false, error: "ไม่รู้จักของชนิดนี้" };
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
+    const rotation = p.rotation ?? 0, scale = clampPropScale(p.scale ?? 1);
+    if (!DESK_ROTATIONS.includes(rotation) || !Number.isFinite(scale)) return { success: false, error: "มุมหรือขนาดไม่ถูกต้อง" };
+    const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true } });
+    if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
+    const row = await prisma.floorProp.create({ data: { floorPlanId, type: p.type, x: clamp01(p.x), y: clamp01(p.y), rotation, scale } });
+    await logAudit({ entity: "floor_prop", entityId: row.id, entityRef: propLabel(p.type), action: "create", byEmail: email, summary: `วาง${propLabel(p.type)} บน ${floor.name}` });
+    revalidatePath("/network/floorplan");
+    return { success: true, id: row.id };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ย้าย หมุน หรือปรับขนาดของวาง */
+export async function updateProp(id: number, d: { x?: number; y?: number; rotation?: number; scale?: number }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    const data: { x?: number; y?: number; rotation?: number; scale?: number } = {};
+    if (d.x !== undefined || d.y !== undefined) {
+      if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
+      data.x = clamp01(d.x!); data.y = clamp01(d.y!);
+    }
+    if (d.rotation !== undefined) {
+      if (!DESK_ROTATIONS.includes(d.rotation)) return { success: false, error: "มุมไม่ถูกต้อง" };
+      data.rotation = d.rotation;
+    }
+    if (d.scale !== undefined) {
+      if (!Number.isFinite(d.scale)) return { success: false, error: "ขนาดไม่ถูกต้อง" };
+      data.scale = clampPropScale(d.scale);
+    }
+    const row = await prisma.floorProp.update({ where: { id }, data });
+    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", data.scale !== undefined ? `ปรับขนาดเป็น ${Math.round(data.scale * 100)}%` : ""].filter(Boolean).join(" / ");
+    await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "update", byEmail: email, summary: `${what || "แก้"} ${propLabel(row.type)}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ผูกหรือเลิกผูกทะเบียนของของวาง — เฉพาะชนิดที่คลังระบุหมวดไว้ และเครื่องหนึ่งผูกได้ชิ้นเดียวทั้งระบบ */
+export async function linkPropAsset(id: number, assetId: number | null): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    const prop = await prisma.floorProp.findUnique({ where: { id }, select: { id: true, type: true } });
+    if (!prop) return { success: false, error: "ไม่พบของชิ้นนี้" };
+    let ref = "";
+    if (assetId !== null) {
+      const allowed = PROP_BY_TYPE[prop.type]?.asset;
+      if (!allowed) return { success: false, error: "ของชนิดนี้ผูกทะเบียนไม่ได้" };
+      const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { assetId: true, category: { select: { code: true } }, floorProp: { select: { id: true, type: true, floorPlan: { select: { name: true } } } } } });
+      if (!asset) return { success: false, error: "ไม่พบอุปกรณ์" };
+      if (!allowed.includes(asset.category.code)) return { success: false, error: "อุปกรณ์นี้อยู่คนละหมวดกับของชิ้นนี้" };
+      if (asset.floorProp && asset.floorProp.id !== id) return { success: false, error: `${asset.assetId} ผูกกับ${propLabel(asset.floorProp.type)} บน ${asset.floorProp.floorPlan.name} อยู่แล้ว — เลิกผูกที่นั่นก่อน` };
+      ref = asset.assetId;
+    }
+    await prisma.floorProp.update({ where: { id }, data: { assetId } });
+    await logAudit({ entity: "floor_prop", entityId: id, entityRef: ref || propLabel(prop.type), action: "update", byEmail: email, summary: assetId === null ? `เลิกผูกทะเบียนของ${propLabel(prop.type)}` : `ผูก ${ref} กับ${propLabel(prop.type)}` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เอาของวางออกจากผัง (ไม่กระทบอุปกรณ์ที่ผูกไว้) */
+export async function deleteProp(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:delete");
+    const row = await prisma.floorProp.delete({ where: { id } });
+    await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "delete", byEmail: email, summary: `เอา${propLabel(row.type)}ออกจากผัง` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {
