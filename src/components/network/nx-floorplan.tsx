@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -12,10 +12,10 @@ import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/fl
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, deskSeat, deskWalk, roomAt, roomDoors, PLATE_D, PLATE_W, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
-import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, type PropGroup } from "@/lib/floorplan/props.pure";
+import { clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_SNAP, propFootprint, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { DeskAssignDialog } from "./desk-assign-dialog";
-import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor } from "@/lib/floorplan/floor-view.pure";
+import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKind, roomNoVisit } from "@/lib/floorplan/floor-view.pure";
 import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
@@ -147,23 +147,25 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const cov = useMemo(() => coverage(pickable, placedIds), [pickable, placedIds]);
   const allDesks = useMemo<Desk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => fl.desks.map((d) => ({ ...d, b: bi, f: fi })))), [buildings]);
   /** ห้องของแต่ละชั้นเป็นสัดส่วน 0..1 (ใช้ทั้งวาดฉาก หาประตู และหาเส้นทางเดิน) */
-  const walkRooms = useMemo<WalkRoom[][][]>(() => buildings.map((bd) => bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room" })))), [buildings]);
+  const walkRooms = useMemo<WalkRoom[][][]>(() => buildings.map((bd) => bd.floors.map((fl) => fl.rooms.map((r) => ({ x: r.x / BUILDING.w, y: r.y / BUILDING.h, w: r.w / BUILDING.w, h: r.h / BUILDING.h, kind: r.kind ?? "room", noVisit: roomNoVisit(r.label ?? "") })))), [buildings]);
   const sceneBuildings = useMemo<SceneBuilding[]>(() => {
     const pos = campusPositions(buildings.map((x) => x.code)), core = Math.max(0, buildings.findIndex((x) => x.code === "115"));
     return buildings.map((bd, bi) => ({
       pos: bd.campusX != null && bd.campusZ != null ? [bd.campusX, bd.campusZ] : pos[bi], cut: bd.code === "115", core: bi === core,
       // อาคารที่ผู้ใช้ตั้งตำแหน่งเอง (campusX/Z) ไม่ใช้มุมหมุนและผิวนอกของแคมปัสจริง
       rot: bd.campusX != null && bd.campusZ != null ? 0 : campusRotation(bd.code), skin: bd.campusX != null && bd.campusZ != null ? null : campusSkin(bd.code),
-      floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i] })); }),
+      floors: bd.floors.map((fl, fi) => { const doors = roomDoors(walkRooms[bi][fi]); return fl.rooms.map((r, i) => ({ ...walkRooms[bi][fi][i], accent: r.accent ? ACCENT_KEY[r.accent] ?? null : null, door: doors[i], floor: roomFloorKind(r.label ?? "") })); }),
     }));
   }, [buildings, walkRooms]);
   const sceneDesks = useMemo<SceneDesk[]>(() => buildings.flatMap((bd, bi) => bd.floors.flatMap((fl, fi) => {
-    const rooms = walkRooms[bi][fi], grid = buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? []));
-    return fl.desks.map((d) => ({ id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, walk: d.occupied ? deskWalk(rooms, grid, deskSeat(d.x, d.y, d.rotation), Math.abs(d.id)) : null }));
+    const rooms = walkRooms[bi][fi], grid = buildWalkGrid(rooms, fl.desks.map((d) => [d.x, d.y]), fl.props.flatMap((p) => propFootprint(p) ?? [])), spots = fl.props.flatMap((p) => { const s = propVisitSpot(p); return s ? [s] : []; });
+    return fl.desks.map((d) => ({ id: d.id, b: bi, f: fi, x: d.x, y: d.y, rotation: d.rotation, occupied: d.occupied, walk: d.occupied ? deskWalk(rooms, grid, deskSeat(d.x, d.y, d.rotation), Math.abs(d.id), spots) : null }));
   })), [buildings, walkRooms]);
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;
-  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale })), [allProps, movingProp]);
+  /** สถานะของเครื่องที่ผูกกับของวาง (ไฟสถานะในฉากและสีป้าย) — null = ไม่ได้ผูก */
+  const toneOf = useCallback((p: { assetId: number | null }) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return a ? propTone(a.status, a.warrantyDays) : null; }, [linkById]);
+  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, tone: toneOf(p) })), [allProps, movingProp, toneOf]);
   const sceneView: SceneView = {
     b, f, stacked, top, spin, pan, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canEdit && !rename && deskArm === null && !propArm,
     ghost: propArm && level === "floor" ? { type: propArm.type, rotation: propArm.rotation, scale: propArm.scale } : null,
@@ -541,7 +543,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 const def = PROP_BY_TYPE[p.type], linked = p.assetId !== null ? linkById.get(p.assetId) : undefined;
                 if (!def || !linked || p.id === movingProp) return null;
                 const [x, z] = toLocal(p.x, p.y);
-                return <span key={`pa${p.id}`} className="nxfb-flab" data-at={`${b}|${f}|${x}|${def.h * p.scale + 0.3}|${z}`} data-an="-50%, -100%">{linked.assetId}</span>;
+                return <span key={`pa${p.id}`} className={`nxfb-flab t-${toneOf(p) ?? "ok"}`} data-at={`${b}|${f}|${x}|${def.h * p.scale + 0.3}|${z}`} data-an="-50%, -100%">{linked.assetId}</span>;
               })}
               {level === "floor" && floor!.placements.map((p) => {
                 const [x, z] = toLocal(p.x, p.y), dim = (layer && p.asset.categoryCode !== layer) || (dupOnly && !dups.has(p.assetId));
@@ -622,7 +624,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             return (
               <div className="nxfp-box"><div className="nxfp-det">
                 <div className="nxfp-dh">{thumbs[selProp.type] ? <img className="nxfp-th" src={thumbs[selProp.type]} alt="" /> : <i className="nxfp-th" aria-hidden="true" />}<div><b>{def.label}</b><span>{linked ? linked.assetId : "ของวาง"}</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setProp(null)}><X size={18} /></button></div>
+                {linked && <span className={`nxfp-st ${toneOf(selProp) === "ok" ? "" : toneOf(selProp) ?? ""}`}>{STATUS_TH[linked.status] ?? linked.status}</span>}
                 {linked && (linked.status === "retired" || linked.status === "lost" || linked.status === "transferred") && <div className="nxfp-flag">เครื่องที่ผูกไว้สถานะ "{STATUS_TH[linked.status] ?? linked.status}" แต่ยังอยู่บนผัง</div>}
+                {linked && linked.status === "repair" && <div className="nxfp-flag">เครื่องนี้กำลังส่งซ่อม</div>}
+                {linked && linked.warrantyDays !== null && linked.warrantyDays >= 0 && linked.warrantyDays <= 30 && <div className="nxfp-flag">ประกันจะหมดใน {linked.warrantyDays} วัน ({linked.warrantyEnd})</div>}
+                {linked && linked.warrantyDays !== null && linked.warrantyDays < 0 && <div className="nxfp-flag">หมดประกันแล้วตั้งแต่ {linked.warrantyEnd}</div>}
                 <dl className="nxfp-kv">
                   {([["ห้อง", propRoom(selProp) || "—"], ["ที่ตั้ง", `${buildings[selProp.b].name} · ${shortFloor(buildings[selProp.b].floors[selProp.f].name)}`], ["หัน", `${selProp.rotation}°`]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
                 </dl>

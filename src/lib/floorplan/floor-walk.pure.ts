@@ -4,7 +4,8 @@
  * ฉาก (floor-scene.ts) ใช้ doors วาดช่องประตูในผนัง และใช้เส้นทางจาก findPath ให้คนเดิน — สองอย่างนี้ต้องมาจากไฟล์นี้ที่เดียว ไม่งั้นคนเดินทะลุผนัง
  * พิกัดเข้า/ออกเป็นสัดส่วน 0..1 ของแผ่นชั้นทั้งหมด
  */
-export interface WalkRoom { x: number; y: number; w: number; h: number; kind: string }
+/** noVisit = ห้องที่คนไม่เดินเข้าไปเล่น (ห้อง Server ห้องเย็น ห้องไฟฟ้า ห้องเก็บของ ฯลฯ — หน้าจอตั้งจากชื่อห้อง) */
+export interface WalkRoom { x: number; y: number; w: number; h: number; kind: string; noVisit?: boolean }
 export type Pt = [number, number];
 
 export const PLATE_W = 26, PLATE_D = 15, CELL = 0.5, DOOR_W = 1.3;
@@ -109,15 +110,16 @@ export function deskSeat(x: number, y: number, rotation: number): Pt {
 
 /**
  * เส้นทางเดินไป-กลับของคนที่โต๊ะนี้: จากที่นั่ง → ออกประตูห้องตัวเอง → เข้าห้องปลายทาง (เลือกจาก seed ให้คงที่ทุกครั้งที่เปิดหน้า)
+ * spots = จุดที่คนแวะได้นอกจากกลางห้อง (หน้าเครื่องถ่ายเอกสาร ตู้กดน้ำ ฯลฯ — props.pure.ts propVisitSpot) · ห้องที่ noVisit ไม่ถูกเลือก
  * null = หาเส้นทางไม่ได้ (คนนั่งอยู่กับที่)
  */
-export function deskWalk(rooms: WalkRoom[], grid: WalkGrid, seat: Pt, seed: number): Pt[] | null {
+export function deskWalk(rooms: WalkRoom[], grid: WalkGrid, seat: Pt, seed: number, spots: Pt[] = []): Pt[] | null {
   const own = roomAt(rooms, seat);
-  const targets = rooms.map((r, i) => ({ r, i })).filter(({ r, i }) => i !== own && (hasWalls(r.kind) ? r.kind !== "lift" : r.kind === "open") && r.w * PLATE_W > 2 && r.h * PLATE_D > 2);
+  const centres: Pt[] = rooms.map((r, i) => ({ r, i })).filter(({ r, i }) => i !== own && !r.noVisit && (hasWalls(r.kind) ? r.kind !== "lift" : r.kind === "open") && r.w * PLATE_W > 2 && r.h * PLATE_D > 2).map(({ r }) => [r.x + r.w / 2, r.y + r.h / 2]);
+  const targets = [...spots, ...centres];
   if (!targets.length) return null;
   for (let k = 0; k < targets.length; k++) {
-    const { r } = targets[(seed + k) % targets.length];
-    const path = findPath(grid, seat, [r.x + r.w / 2, r.y + r.h / 2]);
+    const path = findPath(grid, seat, targets[(seed + k) % targets.length]);
     if (path && path.length > 1) return path;
   }
   return null;

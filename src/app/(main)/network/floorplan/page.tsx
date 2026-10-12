@@ -9,7 +9,7 @@ import { NxFloorplan } from "@/components/network/nx-floorplan";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { PROP_CATALOG } from "@/lib/floorplan/props.pure";
-import { formatDate } from "@/lib/utils";
+import { daysUntil, formatDate } from "@/lib/utils";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -61,7 +61,7 @@ export type DeskEmployeeOption = { id: number; name: string; dept: string | null
 /** อุปกรณ์ที่ผูกกับของวางได้ (หมวดตามคลัง props.pure.ts) — propId = ของวางที่ผูกอยู่ตอนนี้ */
 export type PropLinkAsset = {
   id: number; assetId: string; name: string | null; categoryCode: string; categoryName: string; brand: string | null; itemType: string | null;
-  serialNo: string | null; dept: string | null; status: string; warrantyEnd: string | null; location: string | null; propId: number | null;
+  serialNo: string | null; dept: string | null; status: string; warrantyEnd: string | null; /** วันคงเหลือของประกัน (ติดลบ = หมดแล้ว) */ warrantyDays: number | null; location: string | null; propId: number | null;
 };
 /** ของวางบนแผ่นชั้น (FloorProp) — assetId = อุปกรณ์ในทะเบียนที่ผูกไว้ (รายละเอียดอยู่ใน linkable ของหน้า) */
 export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null };
@@ -246,7 +246,7 @@ async function getData(seePeople: boolean) {
   });
   const linkable: PropLinkAsset[] = linkRows.map((a) => ({
     id: a.id, assetId: a.assetId, name: a.deviceName, categoryCode: a.category.code, categoryName: a.category.nameTh, brand: a.brand, itemType: a.itemType, serialNo: a.serialNo,
-    dept: a.department?.name ?? null, status: a.status, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, location: a.location, propId: a.floorProp?.id ?? null,
+    dept: a.department?.name ?? null, status: a.status, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, warrantyDays: daysUntil(a.warrantyEnd), location: a.location, propId: a.floorProp?.id ?? null,
   }));
 
   return { buildings, pickable, employees, linkable };

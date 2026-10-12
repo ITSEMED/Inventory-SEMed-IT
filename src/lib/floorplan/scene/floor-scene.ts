@@ -17,6 +17,8 @@
  * สภาพแวดล้อมของแคมปัส (ถนน ลานจอด บ้านข้างเคียง เสาไฟ) และผิวนอกของอาคาร (building.skin) อยู่ใน campus-env.ts — สร้างเมื่อมีอาคารที่มี skin
  *   ผิวนอกเห็นเฉพาะระดับแคมปัส สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ป้ายที่ใส่ data-at="w|<x>|<y>|<z>" ยึดกับพิกัดของแคมปัส (จุดกำเนิด = อาคารแกนกลาง)
  *
+ * รายละเอียดในชั้น: สีพื้นตามชนิดห้อง (room.floor) · บานประตูเปิดเมื่อมีคนเดินเข้าใกล้ (InstancedMesh ต่อชั้น) · ของบนโต๊ะ · ไฟสถานะเหนือของวางที่ผูกทะเบียน (prop.tone — ข้อมูลจริงจากทะเบียน)
+ *
  * ภาพประกอบ ไม่ใช่ข้อมูล: เส้นจากหมุดเข้าแกนสาย ท่อสายใต้ดินระหว่างอาคาร จุดวิ่ง และ**การเดินของคน** (ระบบไม่รู้ว่าใครอยู่ที่ไหนจริง)
  * สิ่งที่เป็นข้อมูลจริง: ตำแหน่งห้อง หมุด โต๊ะ และโต๊ะไหนมีคนนั่ง · เส้นทางเดินและช่องประตูมาจาก floor-walk.pure.ts (แหล่งเดียว)
  * ตัวคน (แขนขา ท่าเดิน ท่านั่ง การหันตัว) อยู่ใน people.ts + ../person-pose.pure.ts — ไฟล์นี้แค่ส่งเส้นทางและที่นั่งให้
@@ -36,7 +38,7 @@ import { buildPropGroup, propGeometries } from "./prop-mesh";
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
 /** door = จุดกลางช่องประตูบนขอบห้อง (สัดส่วน 0..1) หรือ null เมื่อห้องไม่มีผนัง */
-export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; door: Pt | null }
+export interface SceneRoom { x: number; y: number; w: number; h: number; kind: string; accent: SceneAccent | null; door: Pt | null; /** ชนิดพื้น (floor-view.pure.ts roomFloorKind) */ floor?: string | null }
 /** pos = ตำแหน่งกึ่งกลางอาคารบนพื้นแคมปัส · cut = ผังตัดมุมล่างขวา (อาคาร 115) · core = อาคารที่ท่อสายใต้ดินทุกเส้นวิ่งเข้าหา */
 /** rot = มุมหมุนของอาคารรอบแกนตั้ง (เรเดียน) · skin = รหัสแบบผิวนอกใน campus-env.ts (ไม่มี = ไม่วาดผิวนอก) */
 export interface SceneBuilding { pos: [number, number]; cut: boolean; core: boolean; floors: SceneRoom[][]; rot?: number; skin?: string | null }
@@ -44,7 +46,7 @@ export interface ScenePin { pid: number; b: number; f: number; x: number; y: num
 /** walk = เส้นทางเดินไป-กลับของคนที่โต๊ะนี้ (สัดส่วน 0..1 เริ่มที่ที่นั่ง) · null = ไม่มีคนนั่ง หรือหาเส้นทางไม่ได้ */
 export interface SceneDesk { id: number; b: number; f: number; x: number; y: number; rotation: number; occupied: boolean; walk: Pt[] | null }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
-export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number }
+export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
 export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean }
 export interface FloorSceneEvents {
@@ -93,8 +95,8 @@ function palette(dark: boolean) {
     shirt: [0x1f9d7a, 0xd9534f, 0xe0a526, 0x4b7bd8, 0xf2f3f5, 0x8b5fbf], pants: [0x2b3445, 0x4a4f5a, 0x8a7a5c, 0x1f2a44],
   };
   return dark
-    ? { ...fixed, cat, line: 0x9aa6ba, strong: 0xf4f5f7, plate: 0x222834, grid: 0x262b33, dim: 0x5d6370, ground: 0x0d1015, wall: 0x3b4453, shell: 0x4a5566, trim: 0x36d39f, desk: 0x7a6a55, mon: 0x0b0e12, screen: 0x58c7ff, tree: 0x1f7a58, trunk: 0x5a4632, hemi: 0.55, sun: 0.75 }
-    : { ...fixed, cat, line: 0x566070, strong: 0x0f1419, plate: 0xfbfcfd, grid: 0xcdd4de, dim: 0x9aa5b5, ground: 0xe6ede7, wall: 0xdde3e9, shell: 0xcbd3dc, trim: 0x12a37d, desk: 0xd8c7a6, mon: 0x1a2028, screen: 0x2b8fe0, tree: 0x35a87c, trunk: 0x8a6a48, hemi: 0.72, sun: 1.05 };
+    ? { ...fixed, cat, door: 0x6b5a45, floors: { lab: 0x1f3a3c, meeting: 0x4a3f30, server: 0x232c3d, wc: 0x1f3247, ward: 0x24382a, store: 0x37332b, pantry: 0x3d3324 } as Record<string, number>, line: 0x9aa6ba, strong: 0xf4f5f7, plate: 0x222834, grid: 0x262b33, dim: 0x5d6370, ground: 0x0d1015, wall: 0x3b4453, shell: 0x4a5566, trim: 0x36d39f, desk: 0x7a6a55, mon: 0x0b0e12, screen: 0x58c7ff, tree: 0x1f7a58, trunk: 0x5a4632, hemi: 0.55, sun: 0.75 }
+    : { ...fixed, cat, door: 0xb89468, floors: { lab: 0xd3ecea, meeting: 0xe2cfa6, server: 0xb9c3d3, wc: 0xcfe2f4, ward: 0xdcecd3, store: 0xe5dfd0, pantry: 0xf0dfbf } as Record<string, number>, line: 0x566070, strong: 0x0f1419, plate: 0xfbfcfd, grid: 0xcdd4de, dim: 0x9aa5b5, ground: 0xe6ede7, wall: 0xdde3e9, shell: 0xcbd3dc, trim: 0x12a37d, desk: 0xd8c7a6, mon: 0x1a2028, screen: 0x2b8fe0, tree: 0x35a87c, trunk: 0x8a6a48, hemi: 0.72, sun: 1.05 };
 }
 
 type Mat = THREE.Material & { opacity: number };
@@ -120,6 +122,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
   let crowds: { fl: FloorG; crowd: Crowd }[] = [];
+  let doorSets: { fl: FloorG; im: THREE.InstancedMesh; crowd: Crowd | null; doors: { hx: number; z: number; sign: number; a: number }[] }[] = [];
+  let beacons: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
+  const dm4 = new THREE.Matrix4();
+  function placeDoors(d: (typeof doorSets)[number]) {
+    d.doors.forEach((door, i) => d.im.setMatrixAt(i, dm4.makeRotationY(door.sign * 1.45 * door.a).setPosition(door.hx, 0, door.z)));
+    d.im.instanceMatrix.needsUpdate = true;
+  }
   let props = opts.props ?? [], selId: number | null = null, selMesh: THREE.Mesh | null = null, ghost: THREE.Group | null = null, ghostKey = "";
   let envParts: (EnvPart & { skin: boolean })[] = [], envOrigin = new THREE.Vector3();
   const envA = { env: 1, skin: 1 };
@@ -168,7 +177,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function build() {
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     disposeScene(); gen += 1;
-    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
+    scene = new THREE.Scene(); floors = []; rings = []; links = []; risers = []; crowds = []; doorSets = []; beacons = []; selInfo = new Map(); ghost = null; ghostKey = ""; envParts = [];
     const hitMat = new THREE.MeshBasicMaterial();
     scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
     const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
@@ -247,10 +256,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         box(len + 0.2, WALL_H, 0.22, (x + nx) / 2 - 13, WALL_H / 2, (z + nz) / 2 - 7.5, mShell, ang);
         box(len + 0.2, 0.1, 0.3, (x + nx) / 2 - 13, WALL_H + 0.05, (z + nz) / 2 - 7.5, mTrim, ang, false);
       });
+      const doorList: { hx: number; z: number; sign: number; a: number }[] = [];
       for (const r of rooms) {
         if (r.kind === "label") continue;
         const [x0, z0] = toLocal(r.x, r.y), x1 = x0 + r.w * PLATE_W, z1 = z0 + r.h * PLATE_D, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
         if (r.accent) box(x1 - x0 - WALL_T, 0.04, z1 - z0 - WALL_T, cx, 0.03, cz, (mTint[r.accent] ??= M(new THREE.MeshLambertMaterial({ color: K.cat[r.accent] }), 0.35)), 0, false);
+        if (r.floor && K.floors[r.floor] !== undefined) box(x1 - x0 - WALL_T, 0.02, z1 - z0 - WALL_T, cx, 0.012, cz, (mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])), 0, false);
         if (r.kind === "open" || r.kind === "void") { box(x1 - x0, 0.03, z1 - z0, cx, 0.02, cz, (mTint.open ??= M(new THREE.MeshLambertMaterial({ color: K.dim }), 0.16)), 0, false); continue; }
         if (r.kind === "stair") { for (let i = 0; i < 6; i++) box(x1 - x0 - 0.2, 0.12 + i * 0.14, (z1 - z0) / 6 - 0.04, cx, (0.12 + i * 0.14) / 2, z0 + ((z1 - z0) * (i + 0.5)) / 6, mWall); continue; }
         const h = r.kind === "lift" ? WALL_H * 1.3 : WALL_H, door = r.door ? toLocal(r.door[0], r.door[1]) : null;
@@ -262,6 +273,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           } else box(x1 - x0, h, WALL_T, cx, h / 2, z, mWall);
         };
         wallX(z0); wallX(z1); box(WALL_T, h, z1 - z0, x0, h / 2, cz, mWall); box(WALL_T, h, z1 - z0, x1, h / 2, cz, mWall);
+        // บานประตู: บานพับอยู่ขอบซ้ายของช่อง เปิดเข้าห้อง
+        if (door && r.kind !== "lift") doorList.push({ hx: door[0] - DOOR_W / 2 + 0.04, z: door[1], sign: Math.abs(door[1] - z0) < 0.01 ? -1 : 1, a: 0 });
       }
 
       const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], a: alpha };
@@ -274,6 +287,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const legH = DESK_TOP - 0.08;
         box(1.5, 0.08, 0.75, 0, DESK_TOP - 0.04, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, -0.68, legH / 2, 0, mDesk, 0, true, dm); box(0.07, legH, 0.68, 0.68, legH / 2, 0, mDesk, 0, true, dm);
         box(0.62, 0.4, 0.05, 0, DESK_TOP + 0.32, -0.2, mMon, 0, true, dm); box(0.56, 0.34, 0.01, 0, DESK_TOP + 0.32, -0.17, mScreen, 0, false, dm); box(0.08, 0.14, 0.08, 0, DESK_TOP + 0.07, -0.2, mMon, 0, false, dm);
+        // ของบนโต๊ะ: คีย์บอร์ด กระดาษ แก้ว (เลือกจากเลขโต๊ะ)
+        box(0.42, 0.02, 0.14, 0, DESK_TOP, 0.12, mMon, 0, false, dm); box(0.2, 0.012, 0.28, d.id % 2 ? -0.5 : 0.5, DESK_TOP, 0.04, (mTint.paper ??= ML(0xf2f2ee)), 0, false, dm);
+        box(0.08, 0.1, 0.08, d.id % 2 ? 0.52 : -0.52, DESK_TOP, -0.08, (mTint[`mug${Math.abs(d.id) % 3}`] ??= ML([0xd9534f, 0x2f7fd6, 0xe0a526][Math.abs(d.id) % 3])), 0, false, dm);
         box(0.5, 0.08, 0.5, 0, CHAIR_SEAT_H - 0.04, SEAT_Z, mChair, 0, true, dm); box(0.5, 0.5, 0.08, 0, CHAIR_SEAT_H + 0.27, SEAT_Z + 0.25, mChair, 0, true, dm); box(0.09, CHAIR_SEAT_H - 0.08, 0.09, 0, (CHAIR_SEAT_H - 0.08) / 2, SEAT_Z, mMon, 0, false, dm);
         if (!d.occupied) continue;
         // ที่นั่งบนเบาะ และที่ยืนข้างเก้าอี้ (ลุกแล้วก้าวออกข้าง ไม่เดินทะลุเก้าอี้) — เส้นทางเริ่มจากที่ยืน
@@ -293,12 +309,23 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           for (const geo of list) { geo.applyMatrix4(pmx); bk.cast.push(geo); }
         }
         const hit = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), hitMat); hit.position.set(0, def.h / 2, 0); hit.applyMatrix4(pmx); hit.visible = false; hit.userData.prop = p.id; g.add(hit); fl.propHits.push(hit);
+        if (p.tone) {
+          // ไฟสถานะของเครื่องที่ผูกทะเบียน: เขียว = ปกติ · ส้ม = ส่งซ่อม/ประกันใกล้หมด · แดง = เลิกใช้แล้วแต่ยังอยู่บนผัง (สองอย่างหลังกะพริบ)
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(new THREE.MeshBasicMaterial({ color: p.tone === "ok" ? 0x36d39f : p.tone === "warn" ? 0xf0a030 : 0xff5d55 })));
+          lamp.position.set(px, def.h * p.scale + 0.2, pz); g.add(lamp); if (p.tone !== "ok") beacons.push({ m: lamp, fl, ph: p.id * 0.7 });
+        }
         const turned = Math.round(p.rotation / 90) % 2 !== 0;
         selInfo.set(p.id, { fl, x: px, z: pz, w: (turned ? def.d : def.w) * p.scale + 0.5, d: (turned ? def.w : def.d) * p.scale + 0.5 });
       }
+      let floorCrowd: Crowd | null = null;
       if (seated.length) {
         // คนทั้งชั้น = InstancedMesh สองตัว (people.ts) สีต่อชิ้นอยู่ใน instanceColor วัสดุจึงเป็นสีขาว
-        const crowd = buildCrowd(seated, ML(0xffffff), K); g.add(...crowd.meshes); crowds.push({ fl, crowd });
+        floorCrowd = buildCrowd(seated, ML(0xffffff), K); g.add(...floorCrowd.meshes); crowds.push({ fl, crowd: floorCrowd });
+      }
+      if (doorList.length) {
+        const im = new THREE.InstancedMesh(new THREE.BoxGeometry(DOOR_W - 0.08, 1.25, 0.06).translate((DOOR_W - 0.08) / 2, 0.625, 0), ML(K.door), doorList.length);
+        im.castShadow = true; im.frustumCulled = false; g.add(im);
+        const set = { fl, im, crowd: floorCrowd, doors: doorList }; doorSets.push(set); placeDoors(set);
       }
       for (const [mat, bk] of buckets) for (const [list, cast] of [[bk.cast, true], [bk.flat, false]] as const) {
         if (!list.length) continue;
@@ -417,6 +444,19 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     }
     // คน: นั่ง → ลุก → เดินไปตามเส้นทาง → ยืนพักที่ปลายทาง → เดินกลับ → นั่ง · ชั้นที่มองไม่เห็นไม่คำนวณ · ลดการเคลื่อนไหว = นั่งอยู่กับที่
     for (const c of crowds) if (c.fl.a >= 0.05) c.crowd.update(ts, dt, reduce);
+    // ประตูเปิดเมื่อมีคนอยู่ใกล้ช่องประตู แล้วค่อย ๆ ปิด
+    if (!reduce) for (const d of doorSets) {
+      if (d.fl.a < 0.05 || !d.crowd) continue;
+      const p = d.crowd.pos; let changed = false;
+      for (const door of d.doors) {
+        let near = 0;
+        for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] - door.hx - DOOR_W / 2) < 1.25 && Math.abs(p[i + 1] - door.z) < 1.25) { near = 1; break; }
+        const na = door.a + (near - door.a) * Math.min(1, dt * 6);
+        if (Math.abs(na - door.a) > 0.002) { door.a = na; changed = true; }
+      }
+      if (changed) placeDoors(d);
+    }
+    for (const b of beacons) if (b.fl.a > 0.05) b.m.scale.setScalar(reduce ? 1.2 : 1 + 0.55 * Math.abs(Math.sin(ts * 3.2 + b.ph)));
     if (selMesh?.visible) (selMesh.material as Mat).opacity = reduce ? 0.4 : 0.3 + 0.18 * Math.sin(ts * 4);
     // สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ผิวนอกของอาคารเห็นเฉพาะระดับแคมปัส (ไม่งั้นบังชั้นที่กางออก)
     envA.env += ((lv === "campus" ? 1 : lv === "building" ? 0.4 : 0.14) - envA.env) * k; envA.skin += ((lv === "campus" ? 1 : 0) - envA.skin) * k;

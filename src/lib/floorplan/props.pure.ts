@@ -412,6 +412,24 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
   },
 };
 
+/** ของที่คนในฉากเดินมาแวะ (ยืนด้านหน้า) */
+const PROP_VISIT = new Set(["copier", "printer", "water", "pantry", "vending", "fridge", "filing", "shredder", "kiosk"]);
+/** จุดยืนหน้าของชิ้นนี้ (สัดส่วน 0..1) — null = ไม่ใช่ของที่คนแวะ */
+export function propVisitSpot(p: PlacedProp): [number, number] | null {
+  const def = PROP_BY_TYPE[p.type]; if (!def || !PROP_VISIT.has(p.type)) return null;
+  const a = (p.rotation * Math.PI) / 180, reach = (def.d / 2) * p.scale + 0.6;
+  return [p.x + (-Math.sin(a) * reach) / PLATE_W, p.y + (Math.cos(a) * reach) / PLATE_D];
+}
+/**
+ * สถานะของของวางที่ผูกทะเบียน จากสถานะเครื่องและวันหมดประกัน — ฉากวาดไฟสถานะเหนือของ การ์ดแสดงข้อความ
+ * crit = ชำรุด/สูญหาย/โอนออกแต่ยังอยู่บนผัง · warn = ส่งซ่อม หรือประกันจะหมดใน 30 วัน · ok = ปกติ (ประกันที่หมดไปแล้วไม่นับเป็นเตือน — มีมากเกินไป)
+ */
+export function propTone(status: string, warrantyDays: number | null): "ok" | "warn" | "crit" {
+  if (status === "retired" || status === "lost" || status === "transferred") return "crit";
+  if (status === "repair" || (warrantyDays !== null && warrantyDays >= 0 && warrantyDays <= 30)) return "warn";
+  return "ok";
+}
+
 export interface PlacedProp { x: number; y: number; type: string; rotation: number; scale: number }
 export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(PROP_SCALE_MAX, Math.round(s * 20) / 20));
 /** ปัดตำแหน่ง (สัดส่วน 0..1) ให้ลงตารางย่อย PROP_SNAP หน่วย — ของวางเรียงชิดกันได้ */

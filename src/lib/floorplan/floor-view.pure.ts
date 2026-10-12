@@ -53,6 +53,20 @@ export function campusPositions(codes: string[]): [number, number][] {
   let extra = 0;
   return codes.map((code) => CAMPUS_POS[code] ?? [-44 + (extra++) * 34, 84]);
 }
+/** ห้องที่คนในฉากไม่เดินเข้าไป (ดูจากชื่อห้อง) */
+export const roomNoVisit = (label: string) => /server|เซิร์ฟ|ไฟฟ้า|เย็น|เก็บ|ฉุกเฉิน|ผู้ป่วย|control|nvr|คลัง|สโตร์/i.test(label);
+/** ชนิดพื้นของห้องจากชื่อห้อง — ฉากใช้เลือกสีพื้น (null = พื้นปกติ) */
+export function roomFloorKind(label: string): "lab" | "meeting" | "server" | "wc" | "ward" | "store" | "pantry" | null {
+  const t = label.toLowerCase();
+  if (/น้ำชาย|น้ำหญิง|ห้องน้ำ|สุขา|wc|toilet/.test(t)) return "wc";
+  if (/server|เซิร์ฟ|control|nvr|network|ไฟฟ้า/.test(t)) return "server";
+  if (/แลป|lab|ตัวอย่าง|เครื่องมือ|ปฏิบัติการ/.test(t)) return "lab";
+  if (/ประชุม|อบรม|สัมมนา|meeting/.test(t)) return "meeting";
+  if (/ผู้ป่วย|ฉุกเฉิน|ตรวจ|พบแพทย์|พยาบาล|พักฟื้น|จ่ายยา|เวชระเบียน/.test(t)) return "ward";
+  if (/เก็บ|คลัง|สโตร์|เย็น/.test(t)) return "store";
+  if (/พักเบรก|pantry|ครัว|กาแฟ|พักเวร|พักผ่อน/.test(t)) return "pantry";
+  return null;
+}
 export const campusRotation = (code: string) => CAMPUS_ROT[code] ?? 0;
 /** อาคารที่มีผิวนอกของตัวเองในฉาก (scene/campus-env.ts) */
 export const campusSkin = (code: string) => (code === "111" || code === "115" || code === "123" ? code : null);
