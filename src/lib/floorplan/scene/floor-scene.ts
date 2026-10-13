@@ -32,6 +32,7 @@ import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, nearestWallRun, PLATE_D, PLATE_W, plateScale, type PlateSize, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
+import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -307,7 +308,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (keepEnv) for (const part of envParts) scene.add(part.group);
     else if (hasEnv) {
       const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false });
+      // อาคาร 115 / 111 (รวมส่วนต่อเติม) / 123 ใช้ผิวนอกขนาดจริงจาก exterior-real.ts (พิกัดแคมปัส ไม่ยืดตามแผ่นชั้น) — เลื่อนตามระยะที่อาคารถูกย้ายจากตำแหน่งเดิม · ที่เหลือ (111 ก่อนรวมส่วนต่อเติม) ใช้แบบเดิม
+      const isReal = (k?: string | null): k is RealCode => k === "115" || k === "111" || k === "123";
+      const real = buildings.some((b) => isReal(b.skin)) ? buildRealExteriors(dark) : null;
       for (const b of buildings) {
+        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); continue; }
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
         if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
       }
