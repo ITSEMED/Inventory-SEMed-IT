@@ -169,14 +169,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   for (let i = 0; i < 4; i++) for (const [key, list] of bikeParts()) { if (key === "rider" || key === "skin") continue; for (const g of list) b.geo(key === "paint" ? K.cars[(i + 2) % K.cars.length] : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).translate(16.6 + i * 0.85, -0.25, 5.6)); }
   // ที่ว่างด้านเหนือของ 115 และลานจอดรถฝั่งตรงข้ามถนน
   b.box(42, 0.04, 40, -7, -0.3, -31.5, K.grass, 0, true); b.box(42, 0.04, 20, -7, -0.3, 28, K.grass, 0, true);
-  b.box(21.5, 0.05, 60, 38, -0.3, 44, K.lot, 0, true);
-  for (let i = 0; i < 18; i++) for (const [x, face] of [[32.4, 1], [43.6, -1]] as const) {
-    const z = 17.5 + i * 3.1;
-    b.box(4.6, 0.012, 0.12, x, -0.245, z - 1.55, K.mark, 0, true);
-    if ((i * 7 + (face > 0 ? 3 : 5)) % 5 === 0) continue;
-    const c = K.cars[(i * 3 + (face > 0 ? 0 : 2)) % K.cars.length];
-    for (const [key, list] of VEHICLE[i % 5 === 1 ? "pickup" : i % 7 === 3 ? "van" : "car"]()) for (const g of list) b.geo(key === "paint" ? c : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(face > 0 ? -Math.PI / 2 : Math.PI / 2).translate(x, -0.25, z));
-  }
+  // ลานจอดใหญ่ทางใต้ (21.5 × 60 ม.) พร้อมป้อมยามและไม้กั้น เป็นของวางรอบแคมปัสแล้ว (migration 20261013170000) — ผู้ใช้ขยับ ปรับขนาด หรือลบเองได้
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
   for (let i = 0; i < 21; i++) for (const x of [-45, -57.5, -70]) house(x, -140 + i * 13.2, K.roofGrey, 9.5, 9);
@@ -202,8 +195,6 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   b.box(4.4, 0.16, 1.3, 17.6, -0.25, -11, K.walk); for (const z of [-11.7, -10.3]) { b.box(4.4, 0.08, 0.06, 17.6, 0.55, z, K.pole); for (const x of [15.5, 17.6, 19.7]) b.box(0.06, 0.62, 0.06, x, -0.05, z, K.pole); }
   b.box(0.65, 1.35, 30, 27.52, -0.25, -22, K.hedge);
   // ทางเข้าลานจอด: ป้อมยาม ไม้กั้น · รถพยาบาลจอดหน้าอาคาร 111 · หม้อแปลงบนเสาคู่หน้า 111 (เห็นใน Street View)
-  b.box(2.2, 2.5, 2.2, 29.1, -0.25, 15.4, K.white); b.box(2.8, 0.18, 2.8, 29.1, 2.25, 15.4, K.roofGrey); b.box(1.4, 0.9, 0.06, 29.1, 1.0, 16.52, K.glass);
-  b.cyl(0.14, 1.1, 28, -0.25, 17.4, K.pole); for (let i = 0; i < 6; i++) b.box(0.12, 0.12, 0.75, 28, 0.78, 17.8 + i * 0.75, i % 2 ? K.white : K.roofRed);
   // รถพยาบาลจอดใต้หลังคาจุดรับส่งของส่วนต่อเติมอาคาร 111
   b.box(2, 1.5, 5, 31.2, 0.15, -45.5, K.white); b.box(2.04, 0.28, 5.04, 31.2, 0.75, -45.5, K.roofRed); b.box(1.8, 0.7, 1.4, 31.2, 1.0, -47.6, K.glass); b.box(1.2, 0.18, 0.4, 31.2, 1.65, -46.9, 0x2f7fd6);
   for (const z of [-47.1, -43.9]) for (const x of [30.3, 32.1]) b.cyl(0.36, 0.3, x, -0.2, z, K.glass);
