@@ -105,7 +105,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   {
     // ตัวตึกสีขาว 5 ชั้น (ส่วนหลังกล่อง)
     // ตัวตึกแบ่งเป็นท่อนตามแกน x เพื่อเว้าได้จริงสองจุด (รูปถ่ายผู้ใช้ 2569-10-14): ช่องประตูข้างด้านใต้ (NICHE) และผนังชั้น 2 ด้านเหนือที่ถอยเข้าไปเป็นระเบียง (TER)
-    const NICHE = { x0: 2.0, x1: 3.6, y1: 2.9, z: 6.5 }, TER = { x0: 7.0, x1: 12.0, y0: 3.6, y1: 7.0, z: -5.5 };
+    const NICHE = { x0: 2.0, x1: 3.6, y1: 2.9, z: 6.5 }, TER = { x0: 7.25, x1: 12.0, y0: 3.6, y1: 7.0, z: -4.95 };   // ระเบียงชั้น 2: ผู้ใช้ประเมิน ~5 × 5 ม. (2569-10-14) = กว้าง 4.75 × ลึก 4.15 ในพิกัดไฟล์ (ก่อน fit ยืด 1.0526 × 1.2025) นับจากผนังหลังถึงขอบระเบียงด้านเหนือ (z −9.1)
     add('wall', slabAt(-13, NICHE.x0, 0, R115, -7.5, 7.5)); add('wall', slabAt(NICHE.x1, TER.x0, 0, R115, -7.5, 7.5));
     add('wall', slabAt(NICHE.x0, NICHE.x1, 0, R115, -7.5, NICHE.z)); add('wall', slabAt(NICHE.x0, NICHE.x1, NICHE.y1, R115, NICHE.z, 7.5));
     add('wall', slabAt(TER.x0, BOX.x0, 0, R115, TER.z, 7.5)); add('wall', slabAt(TER.x0, BOX.x0, 0, TER.y0, -7.5, TER.z)); add('wall', slabAt(TER.x0, BOX.x0, TER.y1, R115, -7.5, TER.z));
