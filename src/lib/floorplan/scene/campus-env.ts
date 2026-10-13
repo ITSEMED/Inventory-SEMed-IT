@@ -172,8 +172,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
   for (let i = 0; i < 21; i++) for (const x of [-45, -57.5, -70]) house(x, -140 + i * 13.2, K.roofGrey, 9.5, 9);
-  // ฝั่งตะวันออก: อาคารใหญ่หลังคาเข้มติดกับ 111 ทางตะวันออกเฉียงเหนือ · บ้านเรียงแถวถัดลงมาทางใต้ และหมู่บ้านด้านเหนือของลานจอด
-  b.box(30, 7, 22, 67, -0.25, -66, K.wall); b.hip(32, 3.4, 24, 67, 6.75, -66, K.roofGrey); b.box(18, 7, 30, 61, -0.25, -40, K.wall); b.hip(20, 3.2, 32, 61, 6.75, -40, K.roofGrey);
+  // ฝั่งตะวันออก: อาคารใหญ่ผนังเหลืองหลังคากระเบื้องน้ำตาล หลังกำแพงของลานกรวด (รูปถ่ายจากผู้ใช้ 2569-10-13) ติดกับ 111 ทางตะวันออกเฉียงเหนือ · บ้านเรียงแถวถัดลงมาทางใต้ และหมู่บ้านด้านเหนือของลานจอด
+  { const yellow = dark ? 0x6f6642 : 0xead58c, brown = dark ? 0x3d2c24 : 0x6b4a3a; b.box(30, 7, 22, 67, -0.25, -66, yellow); b.hip(32, 3.4, 24, 67, 6.75, -66, brown); b.box(18, 7, 30, 61, -0.25, -40, yellow); b.hip(20, 3.2, 32, 61, 6.75, -40, brown); }
   for (let i = 0; i < 9; i++) for (const x of [56, 68.5, 81]) house(x, -11 + i * 15.5, (i + (x > 60 ? 1 : 0)) % 3 ? K.roofGrey : K.roofRed, 9.5, 10.5);
   for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) house(32 + i * 11.5, -100 - r * 16, (i + r) % 4 ? K.roofGrey : K.roofRed, 9, 10);
   for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) house(-22 + i * 11.5, -100 - r * 16, K.roofGrey, 9, 10);
@@ -433,6 +433,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "road") { box(w, 0.05, d, 0, -0.05, 0, K.road, true); for (let z = -d / 2 + 2; z < d / 2 - 1; z += 6) box(0.16, 0.012, 2.4, 0, 0.005, z, K.mark, true); }
     else if (p.type === "walkway") box(w, 0.08, d, 0, -0.03, 0, K.walk, true);
     else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
+    else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }

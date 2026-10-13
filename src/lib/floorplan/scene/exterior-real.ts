@@ -16,7 +16,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
+  tan: 0xc9955a, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -248,21 +248,27 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     ribbon(31.1, 1.55, jz, YAW.N, 3.8, 2.7, 2);
     add('wood', slabAt(M111.x0 - 1.1, AX.x0, 6.95, 7.05, jz - 1.1, jz));                                           // ชายคาฝ้าไม้ต่อเนื่องมาด้านเหนือ
     add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, jz - 0.12, jz + 0.12)); add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, -32.92, -32.68));   // กรอบทองของมุขหน้าต่างมุมตึก                                         // แผงทองตรงรอยต่อกับตัวเดิม
-    // บันไดเหล็กด้านเหนือ
-    add('steel', beam([30.6, 0.1, AX.z0 - 1.3], [35.2, 3.7, AX.z0 - 1.3], 0.12, 1.2)); add('steel', slabAt(35.2, 36.6, 3.62, 3.7, AX.z0 - 1.9, AX.z0 - 0.7));
-    add('steel', beam([30.6, 1.1, AX.z0 - 1.9], [35.2, 4.7, AX.z0 - 1.9], 0.05)); add('steel', beam([30.6, 1.1, AX.z0 - 0.7], [35.2, 4.7, AX.z0 - 0.7], 0.05));
-    for (const x of [31.8, 33.4, 35.1]) add('steel', cyl(0.04, 0.04, 1.0 + (x - 30.6) * 0.78, 6, x, 0, AX.z0 - 1.9));
+    // ด้านเหนือ (รูปถ่ายจากผู้ใช้ 2569-10-13): ชานบันไดเหล็กชิดตัวอาคาร ใต้หลังคาแบนที่เตี้ยกว่าหลังคาคลุมลาน เสาเหล็กเทา · บันไดขึ้นสองช่วงจากฝั่งซอยไปชานพักชั้น 2 ฝั่งกำแพง · ใต้ชานพักมีตู้ 2 ตู้
+    const N = AX.z0, sz = N - 2.2;
+    add('white', slabAt(AX.x0, AX.x1 + 0.4, 0, 0.3, N - 3.0, N)); add('roofW', slabAt(AX.x0 - 0.4, AX.x1 + 0.6, 7.0, 7.3, N - 3.5, N - 0.5)); add('white', slabAt(AX.x0 - 0.35, AX.x1 + 0.55, 6.7, 7.0, N - 3.45, N - 0.5));
+    for (const x of [AX.x0 + 0.3, 40.0, 42.9, AX.x1 + 0.2]) add('steel', slabAt(x - 0.09, x + 0.09, 0.3, 6.7, N - 2.94, N - 2.76));
+    for (const [xa, ya, xb, yb] of [[36.6, 0.3, 39.4, 1.95], [40.4, 1.95, 43.0, 3.6]] as const) {
+      add('steel', beam([xa, ya, sz], [xb, yb, sz], 0.12, 1.1));
+      for (const dz of [-0.55, 0.55]) { add('steel', beam([xa, ya + 1.0, sz + dz], [xb, yb + 1.0, sz + dz], 0.05)); for (const t of [0, 0.5, 1]) add('steel', cyl(0.03, 0.03, 1.0, 6, xa + (xb - xa) * t, ya + (yb - ya) * t, sz + dz)); }
+    }
+    add('steel', slabAt(39.4, 40.4, 1.87, 1.95, sz - 0.6, sz + 0.6)); add('steel', slabAt(43.0, AX.x1 + 0.4, 3.5, 3.62, N - 3.0, N));
+    add('steel', slabAt(43.0, AX.x1 + 0.4, 4.57, 4.62, N - 3.0, N - 2.95)); add('steel', slabAt(AX.x1 + 0.35, AX.x1 + 0.4, 4.57, 4.62, N - 3.0, N)); for (const x of [43.0, 43.9, AX.x1 + 0.37]) add('steel', cyl(0.03, 0.03, 1.0, 6, x, 3.62, N - 2.97));
+    add('dark', slabAt(43.3, 44.3, 3.62, 5.7, N - 0.05, N)); add('white', slabAt(41.2, 42.2, 0.3, 2.3, N - 1.5, N - 0.6)); add('timber', slabAt(42.5, 43.3, 0.3, 2.0, N - 1.5, N - 0.7));
     // ราวสเตนเลสหน้าทางเข้า ลานคอนกรีตพิมพ์ลาย ป้ายหิน ป้อมโค้งขาวคาดทอง
     add('concrete', slabAt(33.3, AX.x0, 0, 0.32, -52.9, -42.2)); add('concrete', beam([33.8, 0.04, -41], [33.8, 0.3, -42.3], 0.06, 1.4));   // ชานยกพื้นหน้าประตู + ทางลาด
     for (const z of [-51, -47.3, -43.8]) { for (const y of [0.85, 1.25]) add('steel', slabAt(33.32, 33.38, y, y + 0.05, z - 1.6, z + 1.6)); for (const dz of [-1.6, 0, 1.6]) add('steel', cyl(0.03, 0.03, 1.0, 6, 33.35, 0.3, z + dz)); }
     win(26.64, 1.55, -37.2, YAW.W, 0.8, 0.7);                                                                  // ช่องหน้าต่างของป้อม
-    add('stamp', boxUV(slabAt(26.8, AX.x0, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1));
+    add('stamp', boxUV(slabAt(26.8, 28.6, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(28.6, AX.x0, 0, 0.09, AX.z0 - 3.0, AX.z1 - 0.4));
+    add('tan', slabAt(28.6, AX.x1 + 0.9, 0, 0.09, AX.z0 - 4.6, AX.z0 - 3.0)); add('concrete', slabAt(26.8, 33.5, 0, 0.05, AX.z0 - 8.5, AX.z0 - 4.6));
     add('stone', boxUV(slabAt(27.0, 27.5, 0, 2.3, -60.5, -55.9), 0.3, 0.3)); add('white', slabAt(26.9, 29.0, 0, 0.5, -61, -55.6));
     add('dark', slabAt(26.9, 27.0, 0.7, 2.0, -59.6, -56.6));
     label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -58.1, YAW.W, 'center');
     add('white', cyl(0.9, 0.9, 3.0, 28, 27.55, 0, -37.2)); add('gold', cyl(0.93, 0.93, 0.3, 28, 27.55, 2.75, -37.2)); add('white', cyl(1.0, 1.0, 0.12, 28, 27.55, 3.05, -37.2));
-    // หลังคาแบนชั้นล่างด้านเหนือ (หลังบันได)
-    add('roofW', slabAt(33, 38, 6.2, 6.5, AX.z0 - 3.2, AX.z0)); add('wallB', slabAt(35.4, 38, 0, 6.2, AX.z0 - 2.9, AX.z0));
   }
 
   /* ================================================================ อาคาร 123 (บ้าน 2 ชั้น หลังคาจั่วไทยประยุกต์สองมุข หันหน้าเข้าซอยด้านตะวันตก) */
@@ -299,7 +305,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   cur = "111";
   for (let i = 0; i < 4; i++) add("concrete", slabAt(25.25 + i * 0.4, 25.65 + i * 0.4, 0, 0.16 * (i + 1), -6.95, -5.95));
   add("concrete", slabAt(26.85, 46.25, 0, 0.64, -6.95, -5.95)); add("concrete", slabAt(26.85, 28.25, 0, 0.1, -36.3, -6.95));
-  add("concrete", slabAt(44.25, 46.25, 0, 0.64, -53.3, -6.95)); add("band", slabAt(46.25, 46.47, 0, 2.6, -53.3, -5.95));
+  add("concrete", slabAt(44.25, 46.25, 0, 0.64, -53.3, -6.95)); add("band", slabAt(46.25, 46.47, 0, 2.6, -77, -5.95));
   add("steel", beam([44.85, 0.64, -20.8], [44.85, 3.7, -14.6], 0.12, 1.1)); add("steel", slabAt(44.25, 45.45, 3.62, 3.7, -14.6, -7.4)); add("steel", beam([45.42, 1.6, -20.8], [45.42, 4.7, -14.6], 0.05)); add("steel", slabAt(45.4, 45.45, 4.65, 4.7, -14.6, -7.4));
   for (const z of [-14.6, -11, -7.45]) add("steel", cyl(0.03, 0.03, 1.0, 6, 45.42, 3.7, z)); for (const z of [-14.5, -7.5]) add("steel", cyl(0.05, 0.05, 3.0, 6, 45.35, 0.64, z));
   add("dark", slabAt(44.25, 44.33, 3.7, 6.2, -13.6, -8.4)); add("glass", slabAt(44.33, 44.36, 3.8, 6.1, -13.5, -8.5)); add("dark", slabAt(44.33, 44.38, 3.8, 6.1, -11.03, -10.97));
