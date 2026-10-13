@@ -192,7 +192,22 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   for (const [x, z, w, d] of [[24.9, 44, 1.6, 3.4], [23.1, -48, 1.4, 2.6], [-33, 58, 1.8, 3], [-14, 15.3, 3.2, 1.2]] as const) b.box(w, 0.006, d, x, -0.249, z, K.patch, 0, true);
   // ลานจอดใหญ่ทางใต้ (21.5 × 60 ม.) พร้อมป้อมยามและไม้กั้น เป็นของวางรอบแคมปัสแล้ว (migration 20261013170000) — ผู้ใช้ขยับ ปรับขนาด หรือลบเองได้
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
-  const house = (x: number, z: number, roof: number, w = 9, d = 9) => { b.box(w, 5.2, d, x, -0.25, z, K.wall); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); };
+  // บ้านข้างเคียง: สีผนังสลับกัน หน้าต่างสองชั้นรอบบ้าน ประตูหน้าบ้าน (ด้านใต้) · กลางคืนหน้าต่างบางบานสว่าง (litGeo → mesh เรืองแสงท้ายฟังก์ชัน)
+  const WALLS = dark ? [0x4a4f58, 0x4f4a3c, 0x54463e, 0x414a42, 0x454a52] : [0xf1eee8, 0xf3e6c8, 0xf6d9c4, 0xdfe9d6, 0xe3e6ea], litGeo: THREE.BufferGeometry[] = []; let hn = 0;
+  const house = (x: number, z: number, roof: number, w = 9, d = 9) => {
+    const i = hn++; b.box(w, 5.2, d, x, -0.25, z, WALLS[(i * 7 + 3) % WALLS.length]); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); b.box(w + 0.1, 0.12, d + 0.1, x, 2.3, z, K.walk);
+    let k = 0;
+    const pane = (px: number, py: number, pz: number, alongX: boolean, pw: number) => {
+      const lit = dark && (i * 5 + k++ * 3) % 4 === 0, gw = alongX ? pw : 0.07, gd = alongX ? 0.07 : pw;
+      if (lit) litGeo.push(new THREE.BoxGeometry(gw, 1.2, gd).translate(px, py + 0.6, pz)); else b.box(gw, 1.2, gd, px, py, pz, K.glass);
+      b.box(alongX ? pw + 0.16 : 0.05, 0.08, alongX ? 0.05 : pw + 0.16, px, py - 0.08, pz, K.white);
+    };
+    for (const y of [0.75, 3.15]) for (const sg of [-1, 1]) {
+      for (const dx of [-w * 0.27, w * 0.27]) { if (y < 1 && sg > 0 && dx < 0) continue; pane(x + dx, y, z + sg * (d / 2 + 0.03), true, w * 0.2); }
+      pane(x + sg * (w / 2 + 0.03), y, z, false, d * 0.24);
+    }
+    b.box(1.1, 2.1, 0.08, x - w * 0.27, -0.25, z + d / 2 + 0.04, K.wood); b.box(1.9, 0.1, 1.0, x - w * 0.27, 2.0, z + d / 2 + 0.5, roof);
+  };
   for (let i = 0; i < 21; i++) for (const x of [-45, -57.5, -70]) house(x, -140 + i * 13.2, K.roofGrey, 9.5, 9);
   // ฝั่งตะวันออก: อาคารใหญ่ผนังเหลืองหลังคากระเบื้องน้ำตาล หลังกำแพงของลานกรวด (รูปถ่ายจากผู้ใช้ 2569-10-13) ติดกับ 111 ทางตะวันออกเฉียงเหนือ · บ้านเรียงแถวถัดลงมาทางใต้ และหมู่บ้านด้านเหนือของลานจอด
   { const yellow = dark ? 0x6f6642 : 0xead58c, brown = dark ? 0x3d2c24 : 0x6b4a3a; b.box(30, 7, 22, 67, -0.25, -66, yellow); b.hip(32, 3.4, 24, 67, 6.75, -66, brown); b.box(18, 7, 30, 61, -0.25, -40, yellow); b.hip(20, 3.2, 32, 61, 6.75, -40, brown); }
@@ -211,6 +226,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // ทางเข้าลานจอด: ป้อมยาม ไม้กั้น · รถพยาบาลจอดหน้าอาคาร 111 · หม้อแปลงบนเสาคู่หน้า 111 (เห็นใน Street View)
   // รถพยาบาลเป็นของวางรอบแคมปัสชนิด ambulance แล้ว (ผู้ใช้สั่ง 2569-10-13: เอาออกจากใต้หลังคาคลุมลาน ไปจอดลานกรวดข้างส่วนต่อเติม)
   b.build(part);
+  if (litGeo.length) { const glow = new THREE.MeshBasicMaterial({ color: 0xf6d58a }); glow.userData.base = 1; part.mats.push(glow as Mat); part.group.add(new THREE.Mesh(mergeGeometries(litGeo), glow)); litGeo.forEach((g) => g.dispose()); }
   if (still) return part;
 
   // รถและมอเตอร์ไซค์: ชิ้นส่วนรวมเป็น InstancedMesh ต่อสี (สีต่อคันอยู่ใน instanceColor) ย้ายตำแหน่งทุกเฟรม
@@ -389,6 +405,8 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
 export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & { hits: THREE.Mesh[] } {
   const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
+  /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
+  const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [];
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
@@ -399,6 +417,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     const cyl = (r: number, h: number, x: number, y0: number, z: number, color: number, rTop = r) => b.geo(color, new THREE.CylinderGeometry(rTop, r, h, 10).translate(x, y0 + h / 2, z).applyMatrix4(m));
     const ball = (r: number, x: number, y: number, z: number, color: number) => b.geo(color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z).applyMatrix4(m));
     const w = p.w, d = p.d;
+    const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) glows.push(v); };
     // เฟอร์นิเจอร์ของในอาคารที่วางนอกอาคาร (ชนิด f:<ชนิด>) ใช้รูปทรงชุดเดียวกับในชั้น
     if (def.furniture) { for (const [pm, list] of propGeometries(def.furniture)) for (const g of list) b.geo(PROP_COLORS[pm], g.applyMatrix4(m)); }
     else if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
@@ -406,6 +425,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "hedge") box(w, 1.2, 1, 0, 0, 0, K.hedge);
     else if (p.type === "parking") {
       box(w, 0.06, d, 0, -0.04, 0, K.lot, true);
+      // เสาไฟส่องลานตามแนวกลาง ทุก ~16 ม.
+      for (let lx = -w / 2 + 8; lx < w / 2 - 3; lx += 16) { cyl(0.1, 6.5, lx, 0, 0, K.pole, 0.07); box(1.6, 0.1, 0.3, lx, 6.5, 0, dark ? LAMP : K.white); lightAt(lx, 6.4, 0, 11); }
       const { perRow, rows } = parkingBays(w, d), x0 = -(perRow * 2.6) / 2;
       for (let r = 0; r < rows; r++) {
         const edge = (r === 0 ? -1 : 1) * (d / 2 - 0.2), inward = r === 0 ? 1 : -1;
@@ -444,6 +465,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
         const tm = new THREE.MeshLambertMaterial({ map: textTex([["BE HAPPY", "#e8742c", 170]], (ow * 0.62) / 0.36, "center"), color: K.tint, alphaTest: 0.5 }); tm.userData.base = 1; part.mats.push(tm as Mat);
         part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(ow * 0.62, 0.36).translate(ox - ow * 0.12, 0.36, z1 + 0.47).applyMatrix4(m), tm));
       };
+      lightAt(0, 0, fz + 1.2, 5);
       if (w <= 12) front(w, d, 0, 0);
       else {
         const sw = 7, sd = Math.min(5, d * 0.35), gx = -w / 2 + 10.6, wallX0 = -w / 2 + sw + 0.8;
@@ -471,20 +493,28 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "ramp") { box(4.4, 0.16, 1.3, 0, 0, 0, K.walk); for (const z of [-0.7, 0.7]) { box(4.4, 0.08, 0.06, 0, 0.8, z, K.pole); for (const x of [-2.1, 0, 2.1]) box(0.06, 0.62, 0.06, x, 0.2, z, K.pole); } }
     else if (p.type === "transformer") { for (const z of [-1.1, 1.1]) cyl(0.2, 8, 0, 0, z, K.pole, 0.15); box(0.3, 0.2, 2.6, 0, 4.85, 0, K.pole); box(1.2, 1.5, 1.4, 0, 5.05, 0, K.walk); box(0.3, 0.16, 2.6, 0, 7.25, 0, K.pole); }
     else if (p.type === "paved") box(w, 0.05, d, 0, -0.04, 0, dark ? 0x5a4636 : 0xb98a62, true);
-    else if (p.type === "pole") { cyl(0.2, 9, 0, 0, 0, K.pole, 0.14); box(2.3, 0.14, 0.14, 0, 8.15, 0, K.pole); box(1.5, 0.12, 0.12, 0, 7.25, 0, K.pole); box(0.5, 0.12, 0.25, 1.5, 6.75, 0, dark ? LAMP : K.white); if (dark) ball(0.42, 1.6, 6.85, 0, 0xffe2a0); poleTops.push(new THREE.Vector3(p.x, 8.05 * sy, p.z)); }
+    else if (p.type === "pole") { cyl(0.2, 9, 0, 0, 0, K.pole, 0.14); box(2.3, 0.14, 0.14, 0, 8.15, 0, K.pole); box(1.5, 0.12, 0.12, 0, 7.25, 0, K.pole); box(0.5, 0.12, 0.25, 1.5, 6.75, 0, dark ? LAMP : K.white); lightAt(1.6, 6.6, 0, 9); poleTops.push(new THREE.Vector3(p.x, 8.05 * sy, p.z)); }
     else if (p.type === "hospsign") {
-      box(6.5, 1.7, 0.1, 0, 1.7, 0, K.pole); for (const x of [-2.4, 2.4]) cyl(0.1, 1.7, x, 0, 0, K.pole);
+      box(6.5, 1.7, 0.1, 0, 1.7, 0, K.pole); for (const x of [-2.4, 2.4]) cyl(0.1, 1.7, x, 0, 0, K.pole); lightAt(0, 0, 1.2, 4); lightAt(0, 0, -1.2, 4);
       const sm = new THREE.MeshLambertMaterial({ map: signTex(), color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat);
       for (const [z, ry] of [[0.06, 0], [-0.06, Math.PI]] as const) part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6).rotateY(ry).translate(0, 2.55, z).applyMatrix4(m), sm));
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
-    else if (p.type === "guard") { box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
+    else if (p.type === "guard") { lightAt(0, 0, 2.0, 3.5); box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
     else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
-    else if (p.type === "lamp") { cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
+    else if (p.type === "lamp") { lightAt(1.6, 6.5, 0, 8); cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     const hh = Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
     hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
+  }
+  if (pools.length) {
+    // วงแสง: แผ่นราบลายไล่จางจากกลาง ผสมแบบบวกสี · ดวงไฟ: ทรงกลมเรือง
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g2 = cv.getContext("2d")!, gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,.42)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+    const pm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffdc96, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }); pm.userData.base = 0.6; part.mats.push(pm as Mat);
+    const pg = pools.map(([x, z, r], i) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, -0.2 + i * 0.0006, z)), pmesh = new THREE.Mesh(mergeGeometries(pg), pm); pmesh.renderOrder = 2; part.group.add(pmesh); pg.forEach((x) => x.dispose());
+    if (glows.length) { const gm = new THREE.MeshBasicMaterial({ color: 0xfff0c0 }); gm.userData.base = 1; part.mats.push(gm as Mat); const gg = glows.map((v) => new THREE.SphereGeometry(0.34, 10, 8).translate(v.x, v.y, v.z)); part.group.add(new THREE.Mesh(mergeGeometries(gg), gm)); gg.forEach((x) => x.dispose()); }
   }
   // สายไฟ: โยงเสาไฟฟ้าที่เรียงถัดกัน (เรียงตามแนวเหนือ-ใต้) ถ้าห่างกันไม่เกิน 32 ม. — ขยับหรือลบเสาแล้วสายโยงใหม่เอง
   if (poleTops.length > 1) {

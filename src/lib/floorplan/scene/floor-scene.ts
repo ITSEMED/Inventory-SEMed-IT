@@ -192,6 +192,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
   let floors: FloorG[] = [], lightsOn = false, hiddenParts = new Set<string>();
+  const skyCache = new Map<string, THREE.CanvasTexture>();
   let atmos: SceneAtmos = ATMOS_DEFAULT, hemiL: THREE.HemisphereLight | null = null, sunL: THREE.DirectionalLight | null = null, rainObj: THREE.LineSegments | null = null, fogOn = false;
   /** ใช้ค่าแสงและอากาศกับฉากปัจจุบัน · recompile = เปิด/ปิดหมอกต้องคอมไพล์ shader ของวัสดุใหม่ (หมอกเป็นค่าที่ฝังตอนคอมไพล์) */
   function applyAtmos(recompile: boolean) {
@@ -202,7 +203,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       sunL.intensity = K.sun * Math.PI * atmos.sun * ks; sunL.position.set(150 * Math.cos(e) * Math.sin(a), 150 * Math.sin(e), 150 * Math.cos(e) * Math.cos(a));
       sunL.color.setHex(atmos.el < 28 && !dark ? 0xffd2a0 : 0xffffff);
     }
-    const fogCol = dark ? 0x0d1015 : 0xdfe6ec, want = w === "fog" || w === "rain";
+    // ท้องฟ้าไล่สีตามช่วงเวลาและอากาศ [บน, ขอบฟ้า] — หมอกใช้สีขอบฟ้า จึงกลืนกับท้องฟ้า
+    const low = atmos.el < 28, sky: [string, string] = dark ? (w === "clear" ? ["#070b1c", "#27274a"] : ["#0a0d16", "#1c212c"])
+      : w === "fog" ? ["#cfd6dc", "#e3e8ec"] : w === "rain" ? ["#7f8b98", "#c3cbd2"] : w === "cloudy" ? ["#a3aeba", "#dde2e7"] : low ? ["#587cb4", "#ffcb97"] : ["#5f9ddb", "#dcecf9"];
+    const skyKey = sky.join();
+    let tex = skyCache.get(skyKey);
+    if (!tex) { const cv = document.createElement("canvas"); cv.width = 4; cv.height = 256; const g2 = cv.getContext("2d")!, gr = g2.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, sky[0]); gr.addColorStop(0.62, sky[1]); gr.addColorStop(1, sky[1]); g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; skyCache.set(skyKey, tex); }
+    scene.background = tex;
+    const fogCol = new THREE.Color(sky[1]).getHex(), want = w === "fog" || w === "rain";
     scene.fog = w === "fog" ? new THREE.Fog(fogCol, 8, 115) : w === "rain" ? new THREE.Fog(fogCol, 40, 300) : null;
     if (recompile && want !== fogOn) scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true; });
     fogOn = want;
