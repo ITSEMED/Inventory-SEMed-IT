@@ -17,7 +17,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f, greyD: 0x7c807b, greyL: 0xc3c5c1, yellow: 0xe0c468, inside: 0xf0e2c2, alu: 0xd9dde0,
+  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f, greyD: 0x7c807b, greyL: 0xc3c5c1, yellow: 0xe0c468, inside: 0xf0e2c2, mosaic: 0xb7d4ae, plate: 0x565b60, alu: 0xd9dde0,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -291,30 +291,41 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('white', slabAt(AX.cx0 + 0.05, AX.x1 + 0.35, AX.roofY - 0.5, AX.roofY, AX.z0 - 0.4, AX.z1 - 0.05));
     add('wood', slabAt(AX.cx0 + 1.0, AX.x0 - 0.5, AX.roofY - 0.56, AX.roofY - 0.5, AX.z0 + 0.7, AX.z1 - 1.3));     // ฝ้าลายไม้
     for (const x of [29.2, 32.2]) for (const z of [-51.3, -46.3, -41.3]) add('lamp', new THREE.PlaneGeometry(0.3, 0.3).rotateX(Math.PI / 2).translate(x, AX.roofY - 0.57, z));
-    for (const z of [AX.z0 + 0.1, AX.z1 - 0.7]) add('white', slabAt(AX.cx0 + 0.3, AX.cx0 + 0.75, 0, AX.roofY - 0.5, z - 0.22, z + 0.22));
+    // เสาเหลี่ยมขาวของหลังคาคลุมลาน: ต้นเหนือใกล้มุมหลังคา · ต้นใต้ยืนถัดจากป้อมยามเข้ามา หน้าผนังเหนือของ 111 (รูปถ่ายผู้ใช้ 2569-10-15)
+    const COLS: [number, number][] = [[AX.cx0 + 0.52, AX.z0 + 0.1], [29.1, -39.7]];
+    for (const [x, z] of COLS) add('white', slabAt(x - 0.22, x + 0.22, 0, AX.roofY - 0.5, z - 0.22, z + 0.22));
     add('wallB', slabAt(AX.x0 - 0.5, AX.x0, 0, AX.roofY - 0.5, AX.z0, AX.z0 + 0.5));                                 // ครีบผนังมุมเหนือ
     add('band', slabAt(AX.x0 - 0.06, AX.x0, 3.55, 3.75, AX.z0, AX.z1));
     // ชั้นล่าง: ประตูกระจกบานเลื่อน + กระจกห้องรอ · ชั้นบน: หน้าต่างสามชุด
     const xw = AX.x0;
     ribbon(xw, 1.55, -52.5, YAW.W, 0.8, 2.7, 1); ribbon(xw, 1.55, -49.9, YAW.W, 0.8, 2.7, 1); door(xw, 0.32, -51.2, Math.PI, 1.8);   // ประตูบานเลื่อนอัตโนมัติ (รูปผู้ใช้ 2569-10-14) + กระจกข้าง
-    door(xw, 0.32, -41.7, Math.PI, 1.8);   // ประตูบานเลื่อนอัตโนมัติบานที่สอง ติดผนังขาวทางใต้ของกระจกปกติ
     ribbon(xw, 1.75, -46, YAW.W, 5.6, 2.2, 3);
     ribbon(xw, 5.75, -51.3, YAW.W, 3.2, 2.0, 2); ribbon(xw, 5.75, -46.2, YAW.W, 5.4, 2.0, 3); ribbon(xw, 5.75, -41, YAW.W, 3.0, 2.0, 2);
     for (const z of [-49.25, -43]) add('band', slabAt(xw - 0.05, xw, 0, AX.h, z - 0.12, z + 0.12));                 // แนวเสาบนผนัง
     // รอยต่อกับตัวเดิม (ผนังปลายเหนือของ 111 ที่หันเข้าลาน): ชั้นบนเป็นกระจกมีครีบทองแนวตั้ง · กันสาดกล่องทองยื่น · ชั้นล่างประตูกระจกบานใหญ่
     const jz = M111.z0;
-    ribbon(31.1, 5.6, jz, YAW.N, 4.8, 2.3, 4);
-    for (let i = 0; i < 6; i++) add('gold', slabAt(28.84 + i * 0.9, 28.96 + i * 0.9, 4.35, 6.9, jz - 0.42, jz));
-    add('gold', slabAt(28.45, 33.95, 3.35, 4.2, jz - 2.6, jz)); add('dark', slabAt(28.55, 33.85, 3.3, 3.35, jz - 2.5, jz));
-    for (const x of [29.8, 32.4]) add('lamp', new THREE.CircleGeometry(0.12, 16).rotateX(Math.PI / 2).translate(x, 3.29, jz - 1.3));
-    ribbon(29.55, 1.55, jz, YAW.N, 0.7, 2.7, 1); ribbon(32.65, 1.55, jz, YAW.N, 0.7, 2.7, 1); door(31.1, 0.32, jz, Math.PI / 2, 2.4, 2.5);   // ประตูบานเลื่อนอัตโนมัติของ 111 ใต้กันสาดทอง
-    partName = "entryplat"; {   // พื้นยกระดับกระเบื้องหน้าทางเข้า 111 ขอบเทปเหลือง-ดำ ราวสแตนเลส (รูปผู้ใช้ 2569-10-14)
-      const px0 = 28.6, px1 = 33.2, pz0 = jz - 3.0;
+    // ผนังเหนือของ 111 (รูปถ่ายผู้ใช้ 2569-10-15 สามรูป) จากมุมตะวันตกไปตะวันออก: มุขหน้าต่างกรอบทองที่มุม (ชั้นบน) กับช่องแสงยาวกรอบทอง (ชั้นล่าง) → เสาทองกรุไม้ → ประตูกระจกบานเลื่อน 4 บานในกรอบทอง มีเลข ๑๑๑ → ประตูห้องอุบัติเหตุ-ฉุกเฉิน (บานเลื่อนกรอบขาว ป้ายแดง) ชิดส่วนต่อเติม · เหนือประตูเป็นกันสาดกล่องทอง ฝ้าไม้ ดาวน์ไลท์ · ชั้นบนเหนือกันสาดมีหน้าต่างแคบสูงกรอบทอง 4 บาน · แถบไม้สีน้ำตาลใต้ขอบหลังคา
+    const gframe = (x0: number, x1: number, y0: number, y1: number, t = 0.13, out = 0.1) => { add('gold', slabAt(x0 - t, x1 + t, y1, y1 + t, jz - out, jz)); add('gold', slabAt(x0 - t, x1 + t, y0 - t, y0, jz - out, jz)); add('gold', slabAt(x0 - t, x0, y0, y1, jz - out, jz)); add('gold', slabAt(x1, x1 + t, y0, y1, jz - out, jz)); };
+    for (const x of [31.3, 32.35, 33.4, 34.45]) { gframe(x - 0.32, x + 0.32, 4.4, 6.5); win(x, 5.45, jz, YAW.N, 0.64, 2.1); }
+    add('gold', slabAt(M111.x0 - 0.35, 30.15, 4.2, 4.45, jz - 0.35, jz)); add('gold', slabAt(M111.x0 - 0.35, 30.15, 6.15, 6.4, jz - 0.35, jz)); add('gold', slabAt(30.0, 30.15, 4.45, 6.15, jz - 0.35, jz));
+    add('wallB', slabAt(M111.x0 - 0.2, 30.0, 4.45, 6.15, jz - 0.2, jz)); win(29.15, 5.3, jz - 0.2, YAW.N, 1.5, 1.55);
+    add('wood', slabAt(M111.x0 - 0.3, AX.x0, 6.5, 6.95, jz - 0.06, jz));
+    add('gold', slabAt(28.55, 30.35, 2.9, 3.05, jz - 0.3, jz)); add('gold', slabAt(28.55, 30.35, 2.2, 2.32, jz - 0.3, jz)); ribbon(29.45, 2.61, jz, YAW.N, 1.6, 0.52, 2);
+    for (const x of [28.55, 28.8]) add('net', cyl(0.07, 0.07, 0.5, 10, x, 0.85, jz - 0.1));                         // ถังดับเพลิงเขียว 2 ถังบนผนัง
+    const CN = { x0: 30.4, x1: AX.x0, d: 2.6 };
+    add('gold', slabAt(CN.x0, CN.x1, 3.45, 4.05, jz - CN.d, jz)); add('wood', slabAt(CN.x0 + 0.1, CN.x1, 3.4, 3.45, jz - CN.d + 0.1, jz));
+    for (const x of [31.6, 34.4]) for (const dz of [0.8, 1.9]) add('lamp', new THREE.PlaneGeometry(0.22, 0.14).rotateX(Math.PI / 2).translate(x, 3.39, jz - dz));
+    add('gold', slabAt(CN.x0, CN.x0 + 0.3, 0, 3.45, jz - 0.55, jz)); add('wood', slabAt(CN.x0 - 0.02, CN.x0, 0, 3.45, jz - 0.5, jz));   // เสาทองปลายกันสาด ด้านข้างกรุไม้
+    add('gold', slabAt(30.95, 31.1, 0.32, 3.15, jz - 0.12, jz)); add('gold', slabAt(34.1, 34.25, 0.32, 3.15, jz - 0.12, jz)); add('gold', slabAt(30.95, 34.25, 2.85, 3.15, jz - 0.12, jz));
+    ribbon(31.475, 1.57, jz, YAW.N, 0.75, 2.5, 1); ribbon(33.725, 1.57, jz, YAW.N, 0.75, 2.5, 1); door(32.6, 0.32, jz, Math.PI / 2, 1.5, 2.5);
+    label([{ t: '๑๑๑', color: '#3a3020', px: 260, weight: 700 }], 0.9, 0.26, 32.6, 3.0, jz - 0.14, YAW.N, 'center');
+    door(35.25, 0.32, jz, Math.PI / 2, 1.1, 2.3); add('red', slabAt(34.75, 35.75, 2.75, 2.95, jz - 0.05, jz));        // ห้องอุบัติเหตุ-ฉุกเฉิน
+    partName = "entryplat"; {   // พื้นยกระดับกระเบื้องขาวหน้าประตู 111 และห้องฉุกเฉิน ขอบเทปเหลือง-ดำ ราวสแตนเลสด้านตะวันตก
+      const px0 = CN.x0 + 0.3, px1 = AX.x0, pz0 = jz - CN.d;
       add('white', slabAt(px0, px1, 0, 0.32, pz0, jz));
-      for (let i = 0, x = px0; x < px1 - 0.01; i++, x += 0.3) add(i % 2 ? 'dark' : 'gold', slabAt(x, Math.min(x + 0.3, px1), 0.32, 0.335, pz0, pz0 + 0.14));
-      for (const y of [1.2, 0.8]) add('steel', slabAt(px0, px1, y, y + 0.045, pz0 + 0.18, pz0 + 0.23)); for (const y of [1.2, 0.8]) add('steel', slabAt(px0 + 0.18, px0 + 0.23, y, y + 0.045, pz0 + 0.18, jz));
-      for (let x = px0 + 0.25; x < px1; x += 1.5) add('steel', slabAt(x - 0.025, x + 0.025, 0.32, 1.25, pz0 + 0.19, pz0 + 0.22));
-      for (const z of [pz0 + 0.2, jz - 0.5]) add('steel', slabAt(px0 + 0.19, px0 + 0.22, 0.32, 1.25, z - 0.025, z + 0.025));
+      for (let i = 0, x = px0; x < 33.3 - 0.01; i++, x += 0.3) add(i % 2 ? 'dark' : 'yellow', slabAt(x, Math.min(x + 0.3, 33.3), 0.32, 0.335, pz0, pz0 + 0.14));
+      for (const y of [1.2, 0.8]) add('steel', slabAt(px0 + 0.05, px0 + 0.1, y, y + 0.045, pz0 + 0.1, jz - 0.7));
+      for (const z of [pz0 + 0.12, jz - 0.72]) add('steel', slabAt(px0 + 0.06, px0 + 0.09, 0.32, 1.25, z - 0.025, z + 0.025));
     } partName = "";
     add('wood', slabAt(M111.x0 - 1.1, AX.x0, 6.95, 7.05, jz - 1.1, jz));                                           // ชายคาฝ้าไม้ต่อเนื่องมาด้านเหนือ
     add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, jz - 0.12, jz + 0.12)); add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, -32.92, -32.68));   // กรอบทองของมุขหน้าต่างมุมตึก                                         // แผงทองตรงรอยต่อกับตัวเดิม
@@ -330,30 +341,48 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('steel', slabAt(43.0, AX.x1 + 0.4, 4.57, 4.62, N - 3.0, N - 2.95)); add('steel', slabAt(AX.x1 + 0.35, AX.x1 + 0.4, 4.57, 4.62, N - 3.0, N)); for (const x of [43.0, 43.9, AX.x1 + 0.37]) add('steel', cyl(0.03, 0.03, 1.0, 6, x, 3.62, N - 2.97));
     add('dark', slabAt(43.3, 44.3, 3.62, 5.7, N - 0.05, N)); add('white', slabAt(41.2, 42.2, 0.3, 2.3, N - 1.5, N - 0.6)); add('timber', slabAt(42.5, 43.3, 0.3, 2.0, N - 1.5, N - 0.7));
     // ราวสเตนเลสหน้าทางเข้า ลานคอนกรีตพิมพ์ลาย ป้ายหิน ป้อมโค้งขาวคาดทอง
-    add('concrete', slabAt(33.3, AX.x0, 0, 0.32, -52.9, -40.7)); add('concrete', beam([33.8, 0.04, -39.4], [33.8, 0.3, -40.7], 0.06, 1.4));   // ชานยกพื้นหน้าประตู + ทางลาด
-    for (const z of [-51, -47.3, -43.8]) { for (const y of [0.85, 1.25]) add('steel', slabAt(33.32, 33.38, y, y + 0.05, z - 1.6, z + 1.6)); for (const dz of [-1.6, 0, 1.6]) add('steel', cyl(0.03, 0.03, 1.0, 6, 33.35, 0.3, z + dz)); }
-    add('stamp', boxUV(slabAt(26.8, 28.6, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(28.6, AX.x0, 0, 0.2, AX.z0 - 0.4, AX.z1 - 0.4));
+    // ชานกระเบื้องขาวหน้าผนังส่วนต่อเติม (เก้าอี้นั่งรอ ราวสแตนเลสด้านหน้า) และทางลาดผิวกรวดล้างมีราวสองข้าง ขึ้นจากลานไปพื้นยกระดับหน้าประตู 111
+    const RP = { x0: 33.3, x1: 34.6, z0: -44.6, z1: jz - 2.6 };
+    add('white', slabAt(RP.x1, AX.x0, 0, 0.32, -52.9, RP.z1));
+    add('tan', beam([(RP.x0 + RP.x1) / 2, 0.2, RP.z0], [(RP.x0 + RP.x1) / 2, 0.3, RP.z1], 0.06, RP.x1 - RP.x0));
+    for (const x of [RP.x0 + 0.04, RP.x1 - 0.04]) { for (const y of [0.85, 1.25]) add('steel', slabAt(x - 0.025, x + 0.025, y, y + 0.045, RP.z0, RP.z1)); for (const z of [RP.z0 + 0.05, (RP.z0 + RP.z1) / 2, RP.z1 - 0.05]) add('steel', cyl(0.03, 0.03, 1.05, 6, x, 0.22, z)); }
+    for (const y of [0.85, 1.25]) add('steel', slabAt(RP.x1 - 0.03, RP.x1 + 0.03, y, y + 0.05, -49.2, RP.z0)); for (const z of [-49.2, -47.6, -46.1, RP.z0]) add('steel', cyl(0.03, 0.03, 1.0, 6, RP.x1, 0.3, z));   // ราวหน้าเก้าอี้นั่งรอ (หน้าประตูอัตโนมัติเปิดโล่ง)
+    for (let z = -48.6; z < -44.2; z += 0.62) { add('dark', slabAt(35.25, 35.7, 0.75, 0.82, z, z + 0.46)); add('dark', slabAt(35.66, 35.72, 0.82, 1.25, z, z + 0.46)); for (const dz of [0.03, 0.43]) add('steel', slabAt(35.27, 35.3, 0.32, 0.75, z + dz - 0.015, z + dz + 0.015)); }   // เก้าอี้นั่งรอเรียงหน้ากระจก
+    add('stamp', boxUV(slabAt(25.8, 29.9, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(29.9, AX.x0, 0, 0.2, AX.z0 - 0.4, AX.z1 - 0.4));   // ลานพิมพ์ลายจากซอยลึกเข้ามา ~4 ม. แล้วเป็นพื้นกรวดล้างยกขอบ
     // พื้นด้านเหนือไล่ระดับ (รูปถ่ายจากผู้ใช้ 2569-10-13): ลานกรวด 0 → ลานคอนกรีตมุมตะวันตกเฉียงเหนือ (ที่จอดมอเตอร์ไซค์) +0.06 → พื้นสีน้ำตาลทองยกขอบ +0.2 ยื่นเลยชานบันไดออกมา 2.2 ม. → ชานบันไดกระเบื้องขาว +0.36
     add('tan', slabAt(29.4, AX.x1 + 0.4, 0, 0.2, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 29.4, 0, 0.06, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 36.5, 0, 0.06, AX.z0 - 9.8, AX.z0 - 5.2));
-    for (const z of [AX.z0 + 0.1, AX.z1 - 0.7]) add('white', slabAt(AX.cx0 + 0.08, AX.cx0 + 0.97, 0, 1.0, z - 0.45, z + 0.45));   // ฐานเสาของหลังคาคลุมลาน
+    for (const [x, z] of COLS) add('white', slabAt(x - 0.45, x + 0.45, 0, 1.0, z - 0.45, z + 0.45));   // ฐานเสาของหลังคาคลุมลาน
     // ริมซอยหน้าลานคอนกรีต: กำแพงบล็อกเตี้ย ต่อด้วยรั้วตาข่ายโครงเหล็ก (ประตูรั้วของลานกรวด)
-    partName = "fence"; add('block', slabAt(26.55, 26.8, 0, 1.7, AX.z0 - 6.2, AX.z0 - 0.8)); add('block', slabAt(26.5, 26.85, 0, 1.85, AX.z0 - 0.8, AX.z0 - 0.45));
+    partName = "fence"; add('block', slabAt(26.55, 26.8, 0, 1.7, AX.z0 - 6.2, AX.z0 - 3.2)); add('block', slabAt(26.5, 26.85, 0, 1.85, AX.z0 - 3.2, AX.z0 - 2.85));
     for (let z = AX.z0 - 6.2; z > AX.z0 - 22.3; z -= 3.2) { add('steel', slabAt(26.62, 26.72, 0, 2.2, z - 0.05, z + 0.05)); add('mesh', slabAt(26.65, 26.69, 0.15, 2.1, z - 3.15, z - 0.05)); for (const y of [0.1, 2.12]) add('steel', slabAt(26.63, 26.71, y, y + 0.08, z - 3.2, z)); } partName = "";
-    partName = "sign"; add('stone', boxUV(slabAt(27.0, 27.5, 0, 2.3, -60.5, -55.9), 0.3, 0.3)); add('white', slabAt(26.9, 29.0, 0, 0.5, -61, -55.6));
-    add('dark', slabAt(26.9, 27.0, 0.7, 2.0, -59.6, -56.6)); partName = "";
-    label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -58.1, YAW.W, 'center');
+    // ป้ายหินรูปตัว L กับบ่อน้ำพุ ริมทางเข้าลานด้านเหนือ (รูปถ่ายผู้ใช้ 2569-10-15 — ของเดิมเป็นแผ่นหินแผ่นเดียวหันเข้าซอย ไม่มีบ่อ): ปีกยาวขนานขอบลานหันทิศใต้ · ปีกสั้นหันทิศตะวันตกติดแผ่นป้ายสแตนเลส · บ่อขอบปูนขาวกรุโมเสกเขียวอยู่ในมุม มีหัวน้ำพุ 2 หัว
+    partName = "sign"; {
+      const fx0 = 26.1, fx1 = 29.5, fz0 = -56.3, fz1 = -53.9;
+      add('stone', boxUV(slabAt(fx0, fx1, 0, 2.3, fz0, fz0 + 0.25), 0.3, 0.3)); add('stone', boxUV(slabAt(fx1 - 0.25, fx1, 0, 2.3, fz0, fz1 + 0.3), 0.3, 0.3));
+      add('white', slabAt(fx1 - 0.28, fx1 + 0.03, 0, 2.36, fz1 + 0.3, fz1 + 0.42)); add('white', slabAt(fx0 - 0.03, fx1 + 0.03, 2.3, 2.36, fz0 - 0.03, fz0 + 0.28));
+      add('white', slabAt(fx0, fx1 - 0.25, 0, 0.55, fz1 - 0.2, fz1)); add('white', slabAt(fx0, fx0 + 0.2, 0, 0.55, fz0 + 0.25, fz1 - 0.2));
+      add('mosaic', slabAt(fx0 + 0.2, fx1 - 0.25, 0, 0.1, fz0 + 0.25, fz1 - 0.2)); add('mosaic', slabAt(fx0 + 0.2, fx1 - 0.25, 0.1, 0.62, fz0 + 0.25, fz0 + 0.28)); add('mosaic', slabAt(fx1 - 0.28, fx1 - 0.25, 0.1, 0.62, fz0 + 0.25, fz1 - 0.2));
+      for (const [x, z] of [[27.0, -54.7], [28.3, -55.3]]) { add('blue', cyl(0.04, 0.04, 0.4, 8, x, 0.1, z)); add('dark', cyl(0.06, 0.05, 0.16, 8, x, 0.5, z)); }
+      add('plate', slabAt(fx1 - 0.3, fx1 - 0.25, 0.8, 2.05, fz0 + 0.5, fz1 + 0.15));
+      label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.1, 1.05, fx1 - 0.32, 1.42, (fz0 + 0.5 + fz1 + 0.15) / 2, YAW.W, 'center');
+    } partName = "";
     // ป้อมยามของ 111 (รูปถ่ายจากผู้ใช้ 2569-10-13): ตู้ยาวขนานซอย ปลายใต้โค้งมน ตั้งบนฐานปูนขาว อยู่ถัดจากเสาใต้ของหลังคาคลุมลาน หน้ามุขหน้าต่างของตัวเดิม · หน้าต่างบานเลื่อนหันเข้าซอย แถบทองแนวตั้งและคาดทองใต้หลังคาช่วงโค้ง ป้ายชื่อบริษัทบนขอบหลังคา
+    // (รูปถ่ายผู้ใช้ 2569-10-15 สี่รูป — แก้ตำแหน่งและทิศจากรอบก่อน): ป้อมอยู่ **ทางเหนือของมุมตึก 111** บนลานพิมพ์ลาย ไม่ได้อยู่ข้างผนังฝั่งซอย · หน้าต่างบานเลื่อน ตู้แดง และป้ายชื่อบริษัทหัน **ทิศเหนือ** (เข้าทางเข้าลาน) · ด้านตะวันตกโค้งมนคาดทอง · ด้านตะวันออกมีประตูกรอบทองและกระจกเห็นหิ้งพระ · ระหว่างป้อมกับผนังเหนือของ 111 เป็นช่องทางเดินไปทางเดินข้างตึก มีชายคาครีมคลุม อ่างล้างมือ
     partName = "booth"; {
-      const bx0 = 26.3, bx1 = 27.6, bz0 = -38.35, bz1 = -35.95, cx = (bx0 + bx1) / 2, r = (bx1 - bx0) / 2;
-      add('white', slabAt(bx0 - 0.1, bx1 + 0.1, 0, 0.36, bz0 - 0.1, bz1)); add('white', cyl(r + 0.1, r + 0.1, 0.36, 28, cx, 0, bz1));
-      add('white', slabAt(bx0, bx1, 0.36, 2.55, bz0, bz1)); add('white', cyl(r, r, 2.19, 28, cx, 0.36, bz1));
-      add('gold', cyl(r + 0.015, r + 0.015, 0.26, 28, cx, 2.2, bz1)); add('white', slabAt(bx0 - 0.06, bx1 + 0.06, 2.55, 2.63, bz0 - 0.06, bz1)); add('white', cyl(r + 0.06, r + 0.06, 0.08, 28, cx, 2.55, bz1));
-      for (const z of [bz0 + 0.06, bz1 - 0.12]) add('gold', slabAt(bx0 - 0.015, bx0, 0.36, 2.3, z - 0.06, z + 0.06));
-      win(bx0, 1.6, bz0 + 1.0, YAW.W, 1.15, 1.15);
-      label([{ t: 'บริษัท ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย จำกัด   เลขที่ ๑๑๑', color: '#2b3f9e', px: 90, weight: 600 }], 2.3, 0.2, bx0 - 0.02, 2.42, (bz0 + bz1) / 2, YAW.W, 'center');
-      add('sign', slabAt(bx0 - 0.03, bx0, 0.8, 2.05, bz1 - 0.75, bz1 - 0.2)); add('white', slabAt(bx0 - 0.04, bx0 - 0.03, 0.98, 1.9, bz1 - 0.71, bz1 - 0.24));
-      add('red', slabAt(bx0 - 0.09, bx0, 1.35, 1.66, bz0 + 0.1, bz0 + 0.38));
-      add('gate', cyl(0.3, 0.38, 0.45, 14, bx0 + 0.35, 0, bz1 + 1.25)); add('hedge', cyl(0.5, 0.42, 0.9, 12, bx0 + 0.35, 0.45, bz1 + 1.25));
+      const bx0 = 27.2, bx1 = 28.5, bz0 = -41.4, bz1 = -39.0, r = (bz1 - bz0) / 2, cz = (bz0 + bz1) / 2;
+      add('white', slabAt(bx0, bx1 + 0.12, 0, 0.3, bz0 - 0.12, bz1 + 0.12)); add('white', cyl(r + 0.12, r + 0.12, 0.3, 28, bx0, 0, cz));
+      add('white', slabAt(bx0, bx1, 0.3, 2.6, bz0, bz1)); add('white', cyl(r, r, 2.3, 28, bx0, 0.3, cz));
+      add('gold', cyl(r + 0.015, r + 0.015, 0.3, 28, bx0, 2.15, cz)); add('gold', slabAt(bx0, bx1 + 0.015, 2.15, 2.45, bz1, bz1 + 0.015));
+      add('white', slabAt(bx0, bx1 + 0.08, 2.6, 2.72, bz0 - 0.08, bz1 + 0.08)); add('white', cyl(r + 0.08, r + 0.08, 0.12, 28, bx0, 2.6, cz));
+      for (const x of [bx0 - 0.25, bx1 - 0.08]) add('gold', slabAt(x - 0.07, x + 0.07, 0.3, 2.3, bz0 - 0.02, bz0));
+      win(bx0 + 0.55, 1.65, bz0, YAW.N, 1.1, 1.15);
+      label([{ t: 'บริษัท ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย จำกัด   เลขที่ ๑๑๑', color: '#2b3f9e', px: 90, weight: 600 }], 2.2, 0.2, bx0 + 0.2, 2.47, bz0 - 0.02, YAW.N, 'center');
+      add('red', slabAt(bx1 - 0.02, bx1 + 0.12, 1.4, 1.72, bz0 - 0.06, bz0 + 0.2));
+      add('sign', slabAt(bx0 - 0.75, bx0 - 0.35, 0.5, 0.75, bz0 + 0.02, bz0 + 0.08)); add('white', slabAt(bx0 - 0.75, bx0 - 0.35, 0.75, 2.0, bz0 + 0.03, bz0 + 0.08));
+      add('gold', slabAt(bx1, bx1 + 0.05, 0.3, 2.35, bz0 + 0.1, bz0 + 1.0)); add('glass', slabAt(bx1 + 0.05, bx1 + 0.07, 0.4, 2.25, bz0 + 0.2, bz0 + 0.9));
+      add('gold', slabAt(bx1, bx1 + 0.04, 1.15, 2.3, bz0 + 1.1, bz1 - 0.1)); add('glass', slabAt(bx1 + 0.04, bx1 + 0.06, 1.25, 2.2, bz0 + 1.2, bz1 - 0.2));
+      add('cream', slabAt(bx0 - 0.4, bx1 + 0.5, 2.42, 2.6, bz1, M111.z0));                                              // ชายคาคลุมช่องทางเดินหลังป้อม
+      add('white', cyl(0.06, 0.1, 0.75, 10, 27.4, 0.1, -38.3)); add('white', cyl(0.24, 0.16, 0.16, 14, 27.4, 0.85, -38.3));   // อ่างล้างมือ
     } partName = "";
   }
 
@@ -390,8 +419,8 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   // ปลายใต้ของ 111 (ติดบ้านข้างเคียง): ขั้นบันไดกับทางเดินแคบเข้าประตูหลัง (ผู้ใช้แจ้ง 2569-10-12)
   cur = "111";
   // ทางเดินข้างตึกฝั่งซอย (รูปถ่ายจากผู้ใช้ 2569-10-13): ผนังตึก → ทางเดินคอนกรีต → รางระบายน้ำ → กำแพงเสาปูนขาวกรุตาข่ายเขียว (แนวพุ่มไม้อยู่นอกกำแพง ริมซอย) · เข้าได้จากหลังป้อมยาม (ปลายเหนือ) หรือประตูหลังริมซอย (ปลายใต้)
-  partName = "netwall"; for (let z = -35.0; z > -8.2; z -= 2.4) { const e = Math.max(z - 2.4, -8.0); add("white", slabAt(26.93, 27.13, 0, 2.05, z - 0.1, z + 0.1)); add("net", slabAt(27.0, 27.06, 0.2, 1.95, e, z)); add("white", slabAt(26.98, 27.08, 0, 0.2, e, z)); }
-  add("white", slabAt(26.93, 27.13, 0, 2.05, -8.1, -7.9)); add("dark", slabAt(27.16, 27.36, 0.1, 0.112, -35.2, -7.6)); partName = "";
+  partName = "netwall"; for (let z = -38.6; z < -8.2; z += 2.4) { const e = Math.min(z + 2.4, -8.0); add("white", slabAt(26.93, 27.13, 0, 2.05, z - 0.1, z + 0.1)); add("net", slabAt(27.0, 27.06, 0.2, 1.95, z, e)); add("white", slabAt(26.98, 27.08, 0, 0.2, z, e)); }
+  add("white", slabAt(26.93, 27.13, 0, 2.05, -8.1, -7.9)); add("dark", slabAt(27.16, 27.36, 0.1, 0.112, -38.6, -7.6)); partName = "";
   // ผนังฝั่งซอยช่วงปลายเหนือ: แถบหน้าต่างบานยาวชั้นล่างในกรอบครีม และเสาผนังกรุลายไม้
   add("cream", slabAt(M111.x0 - 0.14, M111.x0, 2.05, 3.0, -37.6, -30.2)); add("glass", slabAt(M111.x0 - 0.16, M111.x0 - 0.14, 2.3, 2.78, -37.3, -30.5)); for (let z = -36.2; z > -30.6; z -= 1.15) add("frame", slabAt(M111.x0 - 0.17, M111.x0 - 0.14, 2.3, 2.78, z - 0.03, z + 0.03));
   add("wood", slabAt(M111.x0 - 0.16, M111.x0, 0, 7.0, -29.9, -29.2)); add("white", cyl(0.08, 0.08, 7.0, 8, M111.x0 - 0.24, 0, -28.9));
@@ -491,7 +520,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     }
   }
   // ไฟใต้ชายคา (กลางคืน): ไฟจริงไม่กี่ดวงส่องลงพื้นใต้หลังคาคลุมลานส่วนต่อเติม กันสาดทองของ 111 และทางเดินหลังตึก (ผู้ใช้สั่ง 2569-10-14 ให้ดวงไฟบนฝ้ามีแสงจริง) — ไม่ทำรายดวงเพราะจำนวนไฟในฉากมีผลกับทุกวัสดุ
-  if (dark) for (const [x, y, z] of [[30.7, 7.6, -49.5], [30.7, 7.6, -43.5], [31.1, 3.1, -39.6], [45.2, 3.1, -35.5], [45.2, 3.1, -28.5]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["111"].group.add(l); }
+  if (dark) for (const [x, y, z] of [[30.7, 7.6, -49.5], [30.7, 7.6, -43.5], [33.2, 3.0, -39.4], [45.2, 3.1, -35.5], [45.2, 3.1, -28.5]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["111"].group.add(l); }
   if (dark) for (const [x, y, z] of [[13.0, 6.4, 3.5], [13.0, 6.4, -0.6], [13.0, 3.1, -7.0]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["115"].group.add(l); }
   // ความสูงชั้นของ 115: ผู้ใช้ประเมินจากการยืนในอาคารว่าชั้นละ 4–4.5 ม. (2569-10-13) รูปทรงข้างบนวาดไว้ชั้นละ ~3.4 ม. (รวม 17.2 ม.) จึงยืดแนวตั้งให้ได้ชั้นละ ~4.25 ม. (รวม ~21 ม.)
   /** ปรับขนาดผิวนอกของอาคารให้ได้ขนาดจริง โดยคงจุด (cx, cz) ไว้กับที่ — กลุ่มนอกเป็นตัวที่ฉากเลื่อนตำแหน่ง */
