@@ -16,7 +16,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
+  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -274,7 +274,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -58.1, YAW.W, 'center');
     // ป้อมยามของ 111 (รูปถ่ายจากผู้ใช้ 2569-10-13): ตู้ยาวขนานซอย ปลายใต้โค้งมน ตั้งบนฐานปูนขาว อยู่ถัดจากเสาใต้ของหลังคาคลุมลาน หน้ามุขหน้าต่างของตัวเดิม · หน้าต่างบานเลื่อนหันเข้าซอย แถบทองแนวตั้งและคาดทองใต้หลังคาช่วงโค้ง ป้ายชื่อบริษัทบนขอบหลังคา
     {
-      const bx0 = 26.75, bx1 = 28.15, bz0 = -38.35, bz1 = -35.95, cx = (bx0 + bx1) / 2, r = (bx1 - bx0) / 2;
+      const bx0 = 26.3, bx1 = 27.6, bz0 = -38.35, bz1 = -35.95, cx = (bx0 + bx1) / 2, r = (bx1 - bx0) / 2;
       add('white', slabAt(bx0 - 0.1, bx1 + 0.1, 0, 0.36, bz0 - 0.1, bz1)); add('white', cyl(r + 0.1, r + 0.1, 0.36, 28, cx, 0, bz1));
       add('white', slabAt(bx0, bx1, 0.36, 2.55, bz0, bz1)); add('white', cyl(r, r, 2.19, 28, cx, 0.36, bz1));
       add('gold', cyl(r + 0.015, r + 0.015, 0.26, 28, cx, 2.2, bz1)); add('white', slabAt(bx0 - 0.06, bx1 + 0.06, 2.55, 2.63, bz0 - 0.06, bz1)); add('white', cyl(r + 0.06, r + 0.06, 0.08, 28, cx, 2.55, bz1));
@@ -319,6 +319,15 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
 
   // ปลายใต้ของ 111 (ติดบ้านข้างเคียง): ขั้นบันไดกับทางเดินแคบเข้าประตูหลัง (ผู้ใช้แจ้ง 2569-10-12)
   cur = "111";
+  // ทางเดินข้างตึกฝั่งซอย (รูปถ่ายจากผู้ใช้ 2569-10-13): ผนังตึก → ทางเดินคอนกรีต → รางระบายน้ำ → กำแพงเสาปูนขาวกรุตาข่ายเขียว (แนวพุ่มไม้อยู่นอกกำแพง ริมซอย) · เข้าได้จากหลังป้อมยาม (ปลายเหนือ) หรือประตูหลังริมซอย (ปลายใต้)
+  for (let z = -35.0; z > -8.2; z -= 2.4) { const e = Math.max(z - 2.4, -8.0); add("white", slabAt(26.93, 27.13, 0, 2.05, z - 0.1, z + 0.1)); add("net", slabAt(27.0, 27.06, 0.2, 1.95, e, z)); add("white", slabAt(26.98, 27.08, 0, 0.2, e, z)); }
+  add("white", slabAt(26.93, 27.13, 0, 2.05, -8.1, -7.9)); add("dark", slabAt(27.16, 27.36, 0.1, 0.112, -35.2, -7.6));
+  // ผนังฝั่งซอยช่วงปลายเหนือ: แถบหน้าต่างบานยาวชั้นล่างในกรอบครีม และเสาผนังกรุลายไม้
+  add("cream", slabAt(M111.x0 - 0.14, M111.x0, 2.05, 3.0, -37.6, -30.2)); add("glass", slabAt(M111.x0 - 0.16, M111.x0 - 0.14, 2.3, 2.78, -37.3, -30.5)); for (let z = -36.2; z > -30.6; z -= 1.15) add("frame", slabAt(M111.x0 - 0.17, M111.x0 - 0.14, 2.3, 2.78, z - 0.03, z + 0.03));
+  add("wood", slabAt(M111.x0 - 0.16, M111.x0, 0, 7.0, -29.9, -29.2)); add("white", cyl(0.08, 0.08, 7.0, 8, M111.x0 - 0.24, 0, -28.9));
+  // ประตูหลังริมซอย (ปลายใต้): บานไม้สีน้ำตาลเปิดอ้า เสาประตู ป้ายเวลาเปิด-ปิด · หลังประตูมีถังน้ำกับปั๊ม
+  add("gate", slabAt(26.85, 27.85, 0.64, 2.55, -7.03, -6.97)); add("white", slabAt(26.98, 27.5, 1.5, 2.2, -7.05, -7.03)); for (const z of [-7.05, -5.85]) add("white", slabAt(26.75, 26.95, 0, 2.7, z - 0.1, z + 0.1));
+  add("concrete", slabAt(28.3, 30.6, 0, 0.64, -5.95, -4.8)); add("steel", cyl(0.5, 0.5, 1.7, 18, 28.95, 0.64, -5.38)); add("steel", cyl(0.2, 0.5, 0.25, 18, 28.95, 2.34, -5.38)); add("dark", slabAt(29.7, 30.4, 0.64, 1.4, -5.75, -5.05)); add("steel", cyl(0.22, 0.22, 0.9, 12, 30.05, 1.4, -5.4));
   for (let i = 0; i < 4; i++) add("concrete", slabAt(25.25 + i * 0.4, 25.65 + i * 0.4, 0, 0.16 * (i + 1), -6.95, -5.95));
   add("concrete", slabAt(26.85, 46.25, 0, 0.64, -6.95, -5.95)); add("concrete", slabAt(26.85, 28.25, 0, 0.1, -36.3, -6.95));
   add("concrete", slabAt(44.25, 46.25, 0, 0.64, -53.3, -6.95)); add("band", slabAt(46.25, 46.47, 0, 2.6, -77, -5.95));
