@@ -13,7 +13,7 @@ import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/fl
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
-import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_ROT_STEP, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
 import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
@@ -598,7 +598,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   function lockProp(p: Prop) { const locked = !p.locked; patchProps(floorIdOfProp(p), (ps) => ps.map((x) => (x.id === p.id ? { ...x, locked } : x))); stageProp(p, { locked }); }
   function rotateProp(p: Prop, to?: number) {
     if (p.locked) return;
-    const rotation = to ?? (p.rotation + 90) % 360;
+    const rotation = (((to ?? p.rotation + PROP_ROT_STEP) % 360) + 360) % 360;
     patchProps(floorIdOfProp(p), (ps) => ps.map((x) => (x.id === p.id ? { ...x, rotation } : x)));
     stageProp(p, { rotation });
   }
@@ -826,6 +826,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const selCam = level === "campus" && camSel !== null ? campus.find((p) => p.id === camSel) ?? null : null;
   const total = tab === "on" ? onList.length : tab === "off" ? offRows.length : tab === "desk" ? deskRows.length : propList.length, pages = Math.max(1, Math.ceil(total / PER_PAGE)), pg = Math.min(page, pages);
   const selPin = sel !== null ? pins.find((p) => p.id === sel) ?? null : null;
+  // เต็มจอ: บอกฉากว่าขอบไหนถูกแผงบัง (บน ขวา ล่าง ซ้าย) ป้ายชื่ออาคารและแถบปุ่มของชิ้นจึงไม่จมใต้แผง · จอแคบแผงเป็นแผ่นล่าง ไม่เปิดเองตอนเลือกชิ้น
+  const wideHud = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1000px)").matches;
+  const pendShown = dirty > 0 || saving || (edit && histN.redo > 0);
+  useEffect(() => {
+    const el = rootRef.current?.querySelector<HTMLElement>(".nxfb-view"); if (!el) return;
+    const wide = wideHud();
+    el.dataset.safe = hud ? [hudShow.tools ? (pendShown ? 200 : 132) : 70, hudShow.list && wide ? 404 : 0, edit ? 290 : 76, hudShow.stats && !edit && wide ? 280 : 0].join(",") : "0,0,0,0";
+  }, [hud, hudShow, edit, pendShown, unsupported]); // eslint-disable-line react-hooks/exhaustive-deps
   // แผงขวา: เลือกอะไรใหม่ = เปิดแท็บรายละเอียด · ไม่มีอะไรให้ดูแล้ว = กลับไปรายการ
   const hasSel = !!(selPin || selDesk || selProp || selCam) || (level === "campus" && canAct);
   const selKey = `${selPin?.id ?? ""}|${selDesk?.id ?? ""}|${selProp?.id ?? ""}|${selCam?.id ?? ""}|${partSel ?? ""}|${bldSel ?? ""}`;
@@ -850,7 +858,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, textarea, select, [role='dialog']")) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "r" || e.key === "R") { if (propArm) setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 }); else if (selProp) rotateProp(selProp); }
+      if (e.key === "r" || e.key === "R") { if (propArm) setPropArm({ ...propArm, rotation: (propArm.rotation + (e.shiftKey ? -PROP_ROT_STEP : PROP_ROT_STEP) + 360) % 360 }); else if (selProp) rotateProp(selProp, selProp.rotation + (e.shiftKey ? -PROP_ROT_STEP : PROP_ROT_STEP)); }
       else if (selProp && !propArm && e.key.startsWith("Arrow")) { e.preventDefault(); nudgeProp(selProp, e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0); }
       else if (selProp && !propArm && e.key === "Delete") void removeProp(selProp);
       else if (selProp && !propArm && (e.key === "l" || e.key === "L")) lockProp(selProp);
@@ -1012,9 +1020,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} atmos={atmos} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
-                onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
+                onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
                 onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
-                onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null && hud) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setSel(null); setDesk(null); } },
+                onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
                 {viewMenu && (
@@ -1054,7 +1062,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               {propArm && level === "floor" && (
                 <div className="nxfp-note">
                   <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
-                  <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 })}>หมุน 90°</button>
+                  <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + PROP_ROT_STEP) % 360 })}>หมุน {PROP_ROT_STEP}°</button>
                   <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
                 </div>
               )}
@@ -1146,8 +1154,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               ); })()}
               {canAct && level === "floor" && selProp && !propArm && !selProp.locked && selProp.b === b && selProp.f === f && (() => { const [x, z] = toLocal(selProp.x, selProp.y); return (
                 <div key="qb" className="nxfp-qbar" role="group" aria-label={`คำสั่งของ${propLabel(selProp)}`} data-at={`${b}|${f}|${x}|${(PROP_BY_TYPE[selProp.type]?.h ?? 1) * selProp.scale + 1}|${z}`} data-an="-50%, -100%">
-                  <button aria-label="หมุนซ้าย 90 องศา" onClick={() => rotateProp(selProp, (selProp.rotation + 90) % 360)}><RotateCcw size={18} aria-hidden="true" /></button>
-                  <button aria-label="หมุนขวา 90 องศา" onClick={() => rotateProp(selProp, (selProp.rotation + 270) % 360)}><RotateCw size={18} aria-hidden="true" /></button>
+                  <button aria-label={`หมุนซ้าย ${PROP_ROT_STEP} องศา`} onClick={() => rotateProp(selProp, selProp.rotation + PROP_ROT_STEP)}><RotateCcw size={18} aria-hidden="true" /></button>
+                  <button aria-label={`หมุนขวา ${PROP_ROT_STEP} องศา`} onClick={() => rotateProp(selProp, selProp.rotation - PROP_ROT_STEP)}><RotateCw size={18} aria-hidden="true" /></button>
                   <button aria-label="ทำสำเนา" onClick={() => copyProp(selProp)}><Copy size={18} aria-hidden="true" /></button>
                   <button aria-label="ล็อกชิ้นนี้" onClick={() => lockProp(selProp)}><Lock size={18} aria-hidden="true" /></button>
                   <button className="crit" aria-label="เอาออก" onClick={() => removeProp(selProp)}><Trash2 size={18} aria-hidden="true" /></button>
@@ -1328,11 +1336,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       <button className="nxfp-ic r" aria-label="เลื่อนไปทางขวา" onClick={() => nudgeProp(selProp, 1, 0)}><ArrowRight size={17} aria-hidden="true" /></button>
                     </div>
                     <div className="nxfp-sep" />
-                    <div className="nxfp-tfh"><b>หมุน</b><span>ทีละ 90° · ตอนนี้ {selProp.rotation}°</span></div>
+                    <div className="nxfp-tfh"><b>หมุน</b><span>ทีละ {PROP_ROT_STEP}° · ตอนนี้ {selProp.rotation}°</span></div>
                     <div className="nxfp-quick" role="group" aria-label="หมุน">
-                      <button className="nxfp-ic" aria-label="หมุนซ้าย 90 องศา" onClick={() => rotateProp(selProp, (selProp.rotation + 90) % 360)}><RotateCcw size={17} aria-hidden="true" /></button>
+                      <button className="nxfp-ic" aria-label={`หมุนซ้าย ${PROP_ROT_STEP} องศา`} onClick={() => rotateProp(selProp, selProp.rotation + PROP_ROT_STEP)}><RotateCcw size={17} aria-hidden="true" /></button>
                       {[0, 90, 180, 270].map((a) => <button key={a} aria-pressed={selProp.rotation === a} onClick={() => rotateProp(selProp, a)}>{a}°</button>)}
-                      <button className="nxfp-ic" aria-label="หมุนขวา 90 องศา" onClick={() => rotateProp(selProp, (selProp.rotation + 270) % 360)}><RotateCw size={17} aria-hidden="true" /></button>
+                      <button className="nxfp-ic" aria-label={`หมุนขวา ${PROP_ROT_STEP} องศา`} onClick={() => rotateProp(selProp, selProp.rotation - PROP_ROT_STEP)}><RotateCw size={17} aria-hidden="true" /></button>
                     </div>
                     <div className="nxfp-sep" />
                     <div className="nxfp-lab2"><label htmlFor="nxfp-size">ขนาด</label><b>{pct}%</b></div>

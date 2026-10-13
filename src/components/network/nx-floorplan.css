@@ -461,3 +461,12 @@
 .nxfp-dpane { display: grid; gap: 12px; min-width: 0; }
 .nxfp-dpane[hidden], .nxfp-box[hidden] { display: none; }
 .nxfp-side .nxfp-atm, .nxfp.hud .nxfp-side .nxfp-atm { position: static; width: auto; max-height: none; overflow: visible; z-index: auto; border-color: var(--nx-line); box-shadow: var(--nx-sh-1); }
+
+/* เต็มจอบนจอแคบ: แผงขวาเป็นแผ่นล่าง (เปิดปิดด้วยปุ่ม "รายการ" ของแถบล่าง) ฉากยังเห็นอยู่ด้านบน · เปิดแผ่นแล้วซ่อนแถบคลัง ไม่ให้ซ้อนกัน */
+@media (max-width: 700px) {
+  .nxfp.hud .nxfp-side { top: auto; left: 8px; right: 8px; bottom: var(--hud-bottom); width: auto; height: 48%; transform: translateY(130%); }
+  .nxfp.hud.ed .nxfp-side { bottom: 76px; }
+  .nxfp.hud.h-list .nxfp-side { transform: none; }
+  .nxfp.hud.ed.h-list .nxfp-build { display: none; }
+  .nxfp.hud .nxfp-pend { left: 8px; right: 8px; transform: none; width: auto; max-width: none; }
+}

@@ -7,7 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
-import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, isPropRotation, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
 import { BUILTIN_PARTS, CAMPUS_PROP_BY_TYPE, normalizeCampusProp } from "@/lib/floorplan/campus-props.pure";
 import { FLOOR_FINISHES, WALL_FINISHES, isFloorFinish, isWallFinish } from "@/lib/floorplan/finishes.pure";
 import { OPENING_BY_TYPE, OPENING_MAX_W, OPENING_MIN_W, USAGE_VALUES, type LayoutRows } from "@/lib/floorplan/editor.pure";
@@ -419,7 +419,7 @@ export async function createProp(floorPlanId: number, p: { type: string; x: numb
     if (!PROP_BY_TYPE[p.type]) return { success: false, error: "ไม่รู้จักของชนิดนี้" };
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
     const rotation = p.rotation ?? 0, scale = clampPropScale(p.scale ?? 1);
-    if (!DESK_ROTATIONS.includes(rotation) || !Number.isFinite(scale)) return { success: false, error: "มุมหรือขนาดไม่ถูกต้อง" };
+    if (!isPropRotation(rotation) || !Number.isFinite(scale)) return { success: false, error: "มุมหรือขนาดไม่ถูกต้อง" };
     const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true } });
     if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
     const row = await prisma.floorProp.create({ data: { floorPlanId, type: p.type, x: clamp01(p.x), y: clamp01(p.y), rotation, scale } });
@@ -442,7 +442,7 @@ export async function updateProp(id: number, d: { x?: number; y?: number; rotati
       data.x = clamp01(d.x!); data.y = clamp01(d.y!);
     }
     if (d.rotation !== undefined) {
-      if (!DESK_ROTATIONS.includes(d.rotation)) return { success: false, error: "มุมไม่ถูกต้อง" };
+      if (!isPropRotation(d.rotation)) return { success: false, error: "มุมไม่ถูกต้อง" };
       data.rotation = d.rotation;
     }
     if (d.scale !== undefined) {

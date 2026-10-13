@@ -760,6 +760,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number; h: number; /** ค่าที่เขียนลง style ครั้งล่าสุด — ไม่เขียนซ้ำเมื่อกล้องนิ่ง */ tf?: string; vis?: string }>();
   function placeOverlay() {
     const w = viewEl.clientWidth, h = viewEl.clientHeight, taken: [number, number, number, number][] = [];
+    // ขอบที่ถูกแผงบัง (บน ขวา ล่าง ซ้าย หน่วย px) — หน้าเว็บตั้ง data-safe ที่กล่องฉากตอนเต็มจอ
+    const safe = (viewEl.dataset.safe ?? "").split(",").map(Number); while (safe.length < 4) safe.push(0); for (let i = 0; i < 4; i++) if (!Number.isFinite(safe[i])) safe[i] = 0;
     // สองรอบ: ปุ่มและป้ายหลัก (ไม่มี data-fit) วางก่อนและจองพื้นที่ แล้วป้าย data-fit จึงหลบ
     const kids = Array.from(overlay.children) as HTMLElement[];
     for (const el of [...kids.filter((x) => x.dataset.fit === undefined), ...kids.filter((x) => x.dataset.fit !== undefined)]) {
@@ -776,16 +778,23 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       else if (a.fl) { v3.set(a.x, a.y, a.z).applyMatrix4(a.fl.g.matrixWorld); ok = a.fl.a > 0.5; }
       else { if (a.vis !== "hidden") { el.style.visibility = "hidden"; a.vis = "hidden"; } continue; }
       v3.project(cam); ok = ok && v3.z < 1;
-      const px = ((v3.x + 1) / 2) * w, py = ((1 - v3.y) / 2) * h;
+      let px = ((v3.x + 1) / 2) * w, py = ((1 - v3.y) / 2) * h;
       if (ok && el.dataset.fit !== undefined) {
         // ป้ายชื่อห้อง: ซ่อนตัวที่ทับป้ายที่วางไปก่อน (ห้องเล็กที่อยู่ติดกัน) — ซูมเข้าแล้วโผล่เอง
         if (!a.w) a.w = el.offsetWidth || 60;
         const box: [number, number, number, number] = [px - a.w / 2 - 3, py - 11, px + a.w / 2 + 3, py + 11];
-        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) ok = false; else taken.push(box);
+        // ป้ายที่ตกอยู่ใต้แผงของเต็มจอ (ขอบที่หน้าเว็บแจ้งผ่าน data-safe) ซ่อนไว้
+        if (py < safe[0] || py > h - safe[2] || px < safe[3] || px > w - safe[1] || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) ok = false; else taken.push(box);
       }
       else if (ok) {
         if (!a.w) { a.w = el.offsetWidth || 60; a.h = el.offsetHeight || 24; }
-        const [ax, ay] = (el.dataset.an ?? "-50%, -50%").split(",").map((v) => parseFloat(v) / 100), left = px + a.w * ax, topY = py + a.h * ay;
+        const [ax, ay] = (el.dataset.an ?? "-50%, -50%").split(",").map((v) => parseFloat(v) / 100);
+        let left = px + a.w * ax, topY = py + a.h * ay;
+        // ป้ายชื่ออาคารและแถบปุ่มของชิ้นที่เลือก: ดันเข้ามาในพื้นที่ว่างของฉาก ไม่ให้จมใต้แถบของเต็มจอหรือถูกตัดที่ขอบ
+        if (el.classList.contains("nxfb-tag") || el.classList.contains("nxfp-qbar")) {
+          const nl = clamp(left, safe[3] + 4, Math.max(safe[3] + 4, w - safe[1] - a.w - 4)), nt = clamp(topY, safe[0] + 4, Math.max(safe[0] + 4, h - safe[2] - a.h - 4));
+          px += nl - left; py += nt - topY; left = nl; topY = nt;
+        }
         taken.push([left, topY, left + a.w, topY + a.h]);
       }
       const vis = ok ? "" : "hidden";

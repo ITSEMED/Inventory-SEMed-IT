@@ -641,6 +641,9 @@ export const CHECK_SEQUENCE_DEFAULT = ["reg", "weigh", "scale", "bp", "eye", "he
 /** ชนิดของวางที่ใส่ในลำดับการตรวจได้ */
 export const CHECK_STATION_TYPES = ["reg", "weigh", "scale", "bp", "eye", "hearing", "lung", "blood", "urinedrop", "xray", "ekg", "doctor", "result", "vitals", "exambed", "ultrasound", "waiting"];
 
+/** มุมที่ของวางในชั้นหมุนได้: ทีละ 15° (เดิมเฉพาะมุมฉาก) */
+export const PROP_ROT_STEP = 15;
+export const isPropRotation = (r: number): boolean => Number.isInteger(r) && r >= 0 && r < 360 && r % PROP_ROT_STEP === 0;
 export interface PlacedProp { x: number; y: number; type: string; rotation: number; scale: number }
 export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(PROP_SCALE_MAX, Math.round(s * 20) / 20));
 /** ปัดตำแหน่ง (สัดส่วน 0..1) ให้ลงตารางย่อย PROP_SNAP หน่วย — ของวางเรียงชิดกันได้ */
@@ -648,7 +651,9 @@ export const snapPropPos = (x: number, y: number): [number, number] => [Math.rou
 /** พื้นที่ที่ของชิ้นนี้กินบนแผ่นชั้น (สัดส่วน 0..1 มุมบนซ้าย + ขนาด) — หมุน 90/270 สลับกว้างกับลึก · null = ไม่รู้จักชนิด */
 export function propFootprint(p: PlacedProp, size?: PlateSize | null): { x: number; y: number; w: number; h: number } | null {
   const def = PROP_BY_TYPE[p.type]; if (!def || def.air) return null;
-  const turned = Math.round(p.rotation / 90) % 2 !== 0, w = ((turned ? def.d : def.w) * p.scale) / (size?.[0] || PLATE_W), h = ((turned ? def.w : def.d) * p.scale) / (size?.[1] || PLATE_D);
+  // กรอบที่ชิ้นกินพื้นเมื่อหมุนมุมใดก็ได้ (ทีละ 15°): กล่องขนานแกนที่ครอบชิ้นที่หมุนแล้ว — มุมฉากได้ค่าเดิม
+  const a = (p.rotation * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  const w = ((def.w * c + def.d * sn) * p.scale) / (size?.[0] || PLATE_W), h = ((def.w * sn + def.d * c) * p.scale) / (size?.[1] || PLATE_D);
   return { x: p.x - w / 2, y: p.y - h / 2, w, h };
 }
 
