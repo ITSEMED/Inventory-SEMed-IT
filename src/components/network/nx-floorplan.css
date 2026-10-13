@@ -368,6 +368,11 @@
 .nxfp .nxfp-bcat button:hover { background: rgb(var(--nx-w) / .06); color: var(--nx-text); }
 .nxfp .nxfp-bcat button[aria-pressed="true"] { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); }
 .nxfp-bcat .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--nx-line-hi); }
+/* ช่องค้นหาของแถบคลัง — หาได้จากทุกหมวดโดยไม่ต้องเลื่อนแถว */
+.nxfp-bfind { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; width: 200px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-muted); }
+.nxfp-bfind:focus-within { border-color: var(--nx-info); }
+.nxfp .nxfp-bfind input { flex: 1; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--nx-text); font: inherit; font-size: 14px; outline: 0; }
+@container (max-width: 620px) { .nxfp-bfind { width: 150px; } }
 .nxfp-bcat .ttl { flex: none; padding: 0 4px; font-size: 13.5px; color: var(--nx-muted); white-space: nowrap; }
 .nxfp-bitems { display: flex; align-items: stretch; gap: 8px; min-height: 96px; overflow-x: auto; padding: 2px 14px 12px; scrollbar-width: thin; }
 .nxfp .nxfp-bitems button { flex: none; display: grid; gap: 3px; justify-items: center; align-content: start; width: 108px; min-height: 44px; padding: 8px 4px; border: 1px solid var(--nx-line); border-radius: 10px; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-text); }
@@ -399,7 +404,8 @@
 .nxfp-atm label { display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); }
 .nxfp-atm label span { display: flex; justify-content: space-between; gap: 8px; }
 .nxfp-atm label b { font-family: var(--nx-mono); font-weight: 500; color: var(--nx-text); }
-.nxfp-atm input[type="range"] { width: 100%; min-height: 28px; accent-color: var(--nx-text); }
+.nxfp-atm input[type="range"] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--nx-text); }
+.nxfp-atm input[type="range"]:disabled { opacity: .35; }
 .nxfp.hud .nxfp-atm { top: var(--hud-top); right: 12px; z-index: 9; }
 
 /* ── แผงปรับชิ้น (ใช้ทั้งของวางรอบแคมปัสและของวางในชั้น) ── */
@@ -434,3 +440,15 @@
 .nxfp .nxfp-qbar button:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
 .nxfp .nxfp-qbar button.crit { color: var(--nx-crit); }
 .nxfp .nxfp-qbar button.wide { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 0 14px; font-size: 14px; color: var(--nx-text); }
+
+/* ── เต็มจอ: โซนไม่ทับกัน ── */
+/* โหมดแก้ไข: ซ่อนสถิติ (ใช้ตอนดู) · จอกว้าง แถบคลังหยุดที่ขอบแผงขวา แผงขวาจึงสูงได้เต็มจอ */
+.nxfp.hud.ed .nxfp-cov { display: none; }
+.nxfp.hud.ed.h-stats .nxfb-lift { left: 12px; }
+@media (min-width: 1000px) {
+  .nxfp.hud.ed.h-list .nxfp-build { right: calc(min(380px, 100% - 24px) + 24px); }
+  .nxfp.hud.ed.h-list .nxfp-side { bottom: 76px; }
+  .nxfp.hud.ed.h-list :is(.nxfp-tb, .nxfp-pend, .nxfp-vmenu) { left: calc((100% - min(380px, 100% - 24px) - 12px) / 2); }
+}
+/* แสงและอากาศในเต็มจอ: อยู่ฝั่งขวาแทนแผงรายการ (เมนูมุมมองปิดแผงรายการให้ตอนเปิด) */
+.nxfp.hud.h-list .nxfp-atm { right: calc(min(380px, 100% - 24px) + 24px); }

@@ -9,7 +9,10 @@
 import { PROP_CATALOG } from "./props.pure";
 
 export type CampusSizing = "len" | "area" | "none";
-export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง — ไม่ใส่ = ของนอกอาคาร */ group?: "light" }
+/** หมวดของของนอกอาคารในแถบคลัง — เดิมรวมเป็นหมวดเดียว 34 ชิ้น ต้องเลื่อนหายาว */
+export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light";
+export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "ไฟและกล้อง" }];
+export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง (CAMPUS_GROUPS) — ไม่ใส่ = สิ่งปลูกสร้าง */ group?: CampusGroup }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
   { type: "fence", label: "รั้วโปร่ง", hint: "ปรับความยาวได้", w: 12, d: 0.2, h: 1.6, size: "len" },
@@ -54,6 +57,13 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
 ];
 const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
+const GROUP_OF: Record<string, CampusGroup> = {
+  wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
+  road: "ground", walkway: "ground", lawn: "ground", gravel: "ground", paved: "ground", wild: "ground", slope: "ground", ramp: "ground",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car",
+  tree: "green", hedge: "green", fountain: "green",
+};
+for (const p of CAMPUS_PROP_CATALOG) p.group ??= GROUP_OF[p.type] ?? "build";
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
 export const CAMPUS_FURNITURE = "f:";
 export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEntries([

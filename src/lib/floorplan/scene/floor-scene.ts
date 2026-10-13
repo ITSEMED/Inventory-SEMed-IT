@@ -874,7 +874,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cur.r += (goal.r / zoom - cur.r) * k;
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
     cam.lookAt(cur.x, cur.y, cur.z);
-    if (rainObj?.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z);
+    // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
+    if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
     renderer.render(scene, cam); placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
