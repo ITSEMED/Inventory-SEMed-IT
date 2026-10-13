@@ -48,7 +48,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
         onBuilding: (b) => live.current.events.onBuilding(b), onFloor: (b, f) => live.current.events.onFloor(b, f),
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
         onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
-        onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id), onBuildingPick: (b) => live.current.events.onBuildingPick?.(b), onCampusMove: (id, x, z) => live.current.events.onCampusMove?.(id, x, z),
+        onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id), onBuildingPick: (b) => live.current.events.onBuildingPick?.(b), onCampusMove: (id, x, z) => live.current.events.onCampusMove?.(id, x, z), onPropMove: (id, x, y) => live.current.events.onPropMove?.(id, x, y), onDeskMove: (id, x, y) => live.current.events.onDeskMove?.(id, x, y),
       }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);

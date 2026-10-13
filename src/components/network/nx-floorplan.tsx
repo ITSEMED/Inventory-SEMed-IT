@@ -13,7 +13,7 @@ import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/fl
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
-import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
+import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
@@ -365,7 +365,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, tone: toneOf(p), staff: sceneLive.staff.get(p.id) })), [allProps, movingProp, toneOf, sceneLive]);
   const sceneView: SceneView = {
     b, f, stacked, top, spin: spin && !canAct, pan, wifi, focus: level === "floor" ? fly : null, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canAct && !rename && deskArm === null && !propArm && !openArm,
-    edit: canAct, walls: walls === "shell" ? "half" : walls, shell: level === "floor" ? walls === "shell" : level === "building" && arr === "shell", flat: arr === "flat",
+    selDesk: canAct && level === "floor" ? desk : null, edit: canAct, walls: walls === "shell" ? "half" : walls, shell: level === "floor" ? walls === "shell" : level === "building" && arr === "shell", flat: arr === "flat",
     wall: openArm && level === "floor" ? { width: openArm.width } : null, selOpening: openSel && !openArm && level === "floor" ? { room: openSel.ri, i: openSel.i } : null,
     ghost: propArm && level === "floor" ? { type: propArm.type, rotation: propArm.rotation, scale: propArm.scale } : null,
     campusGhost: camArm && level === "campus" ? { w: camArm.w, d: camArm.d, h: camArm.h ?? CAMPUS_PROP_BY_TYPE[camArm.type]?.h ?? 1, rotation: camArm.rotation } : null,
@@ -381,7 +381,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   function place(x: number, y: number) {
     const asset = pickable.find((a) => a.id === arm);
     if (!asset || !floor) return;
-    const id = tempId.current--, floorId = floor.id;
+    const id = tempId.current--, floorId = floor.id, devType = DEVICE_PROP_BY_CATEGORY[asset.categoryCode];
+    if (devType && PROP_BY_TYPE[devType]) {
+      // อุปกรณ์บนผังเป็นโมเดลติดตั้ง (ผู้ใช้สั่ง 2569-10-13) — วางของวางชนิดของหมวดนั้นแล้วผูกทะเบียนตอนบันทึก
+      const prop: PropDTO = { id, type: devType, x, y, rotation: 0, scale: 1, assetId: asset.id };
+      patchProps(floorId, (ps) => [...ps, prop]); setArm(null); setProp(id); setTab("prop"); setPage(1);
+      stageAdd(pend.current.prop, id, floorId, prop);
+      return;
+    }
     const item: PlacementDTO = { id, assetId: asset.id, x, y, label: null, asset };
     patchFloor(floorId, (ps) => [...ps, item]);
     setArm(null); setSel(id); setTab("on"); setPage(1);
@@ -593,7 +600,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     for (const [id, d] of P.cam.up) jobs.push(() => updateCampusProp(id, { x: d.x, z: d.z, rotation: d.rotation, w: d.w, d: d.d, h: d.h }));
     for (const { floorId, item } of P.pin.add.values()) jobs.push(() => addPlacement(floorId, item.assetId, item.x, item.y));
     for (const { floorId, item } of P.desk.add.values()) jobs.push(async () => { const r: Res = await createDesk(floorId, item.x, item.y); return r.success && r.id && item.rotation ? updateDesk(r.id, { rotation: item.rotation }) : r; });
-    for (const { floorId, item } of P.prop.add.values()) jobs.push(() => createProp(floorId, { type: item.type, x: item.x, y: item.y, rotation: item.rotation, scale: item.scale }));
+    for (const { floorId, item } of P.prop.add.values()) jobs.push(async () => { const r: Res = await createProp(floorId, { type: item.type, x: item.x, y: item.y, rotation: item.rotation, scale: item.scale }); return r.success && r.id && item.assetId !== null ? linkPropAsset(r.id, item.assetId) : r; });
     for (const { item } of P.cam.add.values()) jobs.push(() => createCampusProp({ type: item.type, x: item.x, z: item.z, rotation: item.rotation, w: item.w, d: item.d, h: item.h ?? null }));
     for (const [siteId, at] of P.site) jobs.push(() => updateBuildingShape(siteId, { campusX: at.x, campusZ: at.z }));
     if (P.open.size) { const items = [...P.open].map(([roomId, openings]) => ({ roomId, openings })); jobs.push(() => saveRoomOpenings(items, "ปรับประตูและหน้าต่าง")); }
@@ -859,7 +866,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
             <FloorStage ref={stageRef} sceneDark={night} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
-              events={{ onCampusPlace: placeCampus, onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onBuildingPick: (nb) => { setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
+              events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
+                onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
+                onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onBuildingPick: (nb) => { setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
                 onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
                 onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}

@@ -465,19 +465,43 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
     else if (p.type === "shop") {
-      // ร้านค้าชั้นเดียวหน้าบ้าน (แบบร้าน BE HAPPY บ้านเลขที่ 117 ข้างประตูหลังของ 111 — รูปถ่ายจากผู้ใช้ 2569-10-13): ผนังและชายคาระแนงสีครีม หลังคาเมทัลชีท ประตูเหล็กดัดสีส้มอิฐ ป้ายผ้าหน้าร้าน กระถางต้นไม้ · หน้าร้านอยู่ด้าน +z ของชิ้นงาน
-      const cream = dark ? 0x7d7355 : 0xe9dcae, iron = dark ? 0x7a4a30 : 0xb5613a, fz = d / 2, ow = Math.min(w * 0.64, 6.5), ox = Math.min(w * 0.16, w / 2 - ow / 2 - 0.5);   // ช่องหน้าร้านกว้างไม่เกิน 6.5 ม. แม้ตัวบ้านจะกว้างกว่า
-      box(w, 2.7, d, 0, 0, 0, cream); box(w + 0.9, 0.12, d + 1.5, 0, 3.42, 0.35, K.roofGrey); box(w + 0.3, 0.72, 0.5, 0, 2.7, fz + 0.1, cream);
-      for (let i = 0; i < 3; i++) box(w + 0.32, 0.07, 0.52, 0, 2.82 + i * 0.22, fz + 0.1, K.white);
-      box(ow, 2.3, 0.08, ox, 0, fz + 0.02, dark ? 0x1f1a17 : 0x4a3a30); box(0.32, 2.4, 0.32, ox - ow / 2 - 0.16, 0, fz + 0.3, K.white);
-      for (let x = ox - ow / 2 + 0.14; x < ox + ow / 2; x += 0.28) box(0.05, 1.1, 0.05, x, 1.0, fz + 0.4, iron);
-      box(ow, 0.07, 0.07, ox, 2.1, fz + 0.4, iron); box(ow * 0.6, 0.07, 0.07, ox, 2.3, fz + 0.4, iron);
-      box(ow, 0.85, 0.05, ox, 0.15, fz + 0.44, K.white);
-      [0x8a6a4a, 0x6fbf5a, 0xe9c94a, 0xd98a3a].forEach((col, i) => box(ow * 0.13, 0.36, 0.055, ox - ow * 0.33 + i * ow * 0.16, 0.6, fz + 0.44, col));
-      box(ow * 0.4, 0.62, 0.04, ox + ow * 0.24, 1.15, fz + 0.48, K.white); box(ow * 0.4, 0.15, 0.045, ox + ow * 0.24, 1.17, fz + 0.48, 0xd9342c);
-      for (let i = 0; i < 3; i++) { const px = ox - ow / 2 - 0.7 - i * 0.5; cyl(0.2, 0.32, px, 0, fz + 0.6, 0x9a5a3a, 0.27); ball(0.36, px, 0.66, fz + 0.6, K.hedge); }
-      const tm = new THREE.MeshLambertMaterial({ map: textTex([["BE HAPPY", "#e8742c", 170]], (ow * 0.62) / 0.36, "center"), color: K.tint, alphaTest: 0.5 }); tm.userData.base = 1; part.mats.push(tm as Mat);
-      const tx = new THREE.Mesh(new THREE.PlaneGeometry(ow * 0.62, 0.36).translate(ox - ow * 0.12, 0.36, fz + 0.47).applyMatrix4(m), tm); part.group.add(tx);
+      // ร้านค้าหน้าบ้าน (แบบร้าน BE HAPPY บ้านเลขที่ 117 ข้างประตูหลังของ 111 — รูปถ่ายและ Street View จากผู้ใช้ 2569-10-13) · หน้าร้านอยู่ด้าน +z ของชิ้นงาน
+      // ชิ้นเล็ก (กว้างไม่เกิน 12 ม.) = ตัวร้านอย่างเดียว · ชิ้นใหญ่ = ทั้งแปลง: ตัวร้านที่มุมซ้ายหน้า กำแพงขาวริมถนนกับประตูเหล็กสีน้ำตาล ต้นไม้ใหญ่ในลานหน้าบ้าน ตัวบ้านถอยเข้าไปด้านหลัง
+      const cream = dark ? 0x7d7355 : 0xe9dcae, iron = dark ? 0x7a4a30 : 0xb5613a, tile = dark ? 0x5a3a30 : 0xa5523c, fz = d / 2;
+      const front = (sw: number, sd: number, cx: number, cz: number) => {
+        const z1 = cz + sd / 2, ow = Math.min(sw * 0.64, 6.5), ox = cx + Math.min(sw * 0.16, sw / 2 - ow / 2 - 0.5);
+        box(sw, 2.7, sd, cx, 0, cz, cream); box(sw + 0.9, 0.12, sd + 1.5, cx, 3.42, cz + 0.35, K.roofGrey); box(sw + 0.3, 0.72, 0.5, cx, 2.7, z1 + 0.1, cream);
+        for (let i = 0; i < 3; i++) box(sw + 0.32, 0.07, 0.52, cx, 2.82 + i * 0.22, z1 + 0.1, K.white);
+        box(ow, 2.3, 0.08, ox, 0, z1 + 0.02, dark ? 0x1f1a17 : 0x4a3a30); box(0.32, 2.4, 0.32, ox - ow / 2 - 0.16, 0, z1 + 0.3, K.white);
+        for (let x = ox - ow / 2 + 0.14; x < ox + ow / 2; x += 0.28) box(0.05, 1.1, 0.05, x, 1.0, z1 + 0.4, iron);
+        box(ow, 0.07, 0.07, ox, 2.1, z1 + 0.4, iron); box(ow * 0.6, 0.07, 0.07, ox, 2.3, z1 + 0.4, iron);
+        box(ow, 0.85, 0.05, ox, 0.15, z1 + 0.44, K.white);
+        [0x8a6a4a, 0x6fbf5a, 0xe9c94a, 0xd98a3a].forEach((col, i) => box(ow * 0.13, 0.36, 0.055, ox - ow * 0.33 + i * ow * 0.16, 0.6, z1 + 0.44, col));
+        box(ow * 0.4, 0.62, 0.04, ox + ow * 0.24, 1.15, z1 + 0.48, K.white); box(ow * 0.4, 0.15, 0.045, ox + ow * 0.24, 1.17, z1 + 0.48, 0xd9342c);
+        for (let i = 0; i < 3; i++) { const px = ox - ow / 2 - 0.7 - i * 0.5; cyl(0.2, 0.32, px, 0, z1 + 0.6, 0x9a5a3a, 0.27); ball(0.36, px, 0.66, z1 + 0.6, K.hedge); }
+        const tm = new THREE.MeshLambertMaterial({ map: textTex([["BE HAPPY", "#e8742c", 170]], (ow * 0.62) / 0.36, "center"), color: K.tint, alphaTest: 0.5 }); tm.userData.base = 1; part.mats.push(tm as Mat);
+        part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(ow * 0.62, 0.36).translate(ox - ow * 0.12, 0.36, z1 + 0.47).applyMatrix4(m), tm));
+      };
+      if (w <= 12) front(w, d, 0, 0);
+      else {
+        const sw = 7, sd = Math.min(5, d * 0.35), gx = -w / 2 + 10.6, wallX0 = -w / 2 + sw + 0.8;
+        box(w, 0.04, d, 0, -0.03, 0, K.walk, true); front(sw, sd, -w / 2 + sw / 2 + 0.5, fz - sd / 2 - 1.0);
+        // กำแพงขาวริมถนน (มีช่องลมด้านบน) เว้นช่องประตูเหล็กบานเลื่อนสีน้ำตาล · กำแพงข้างสองฝั่ง
+        for (const [x0, x1] of [[wallX0, gx - 1.9], [gx + 1.9, w / 2]] as const) { box(x1 - x0, 1.45, 0.2, (x0 + x1) / 2, 0, fz - 0.1, K.white); box(x1 - x0, 0.3, 0.1, (x0 + x1) / 2, 1.45, fz - 0.1, K.walk); }
+        for (const s of [-1, 1]) box(0.34, 1.95, 0.34, gx + s * 1.9, 0, fz - 0.1, K.white);
+        box(3.5, 1.3, 0.07, gx, 0.12, fz - 0.1, iron); for (let x = gx - 1.6; x < gx + 1.7; x += 0.4) box(0.05, 1.5, 0.09, x, 0.12, fz - 0.1, iron);
+        box(0.2, 1.8, d, w / 2 - 0.1, 0, 0, K.white); box(0.2, 1.8, d - sd - 1.2, -w / 2 + 0.1, 0, -(sd + 1.2) / 2, K.white);
+        // ตัวบ้านถอยเข้าไปด้านหลัง หลังคากระเบื้อง
+        const hw = w * 0.62, hd = d * 0.45, hx = w * 0.12, hz = -d / 2 + hd / 2 + 1.2;
+        box(hw, 3.2, hd, hx, 0, hz, cream); box(hw + 1.2, 0.22, hd + 1.2, hx, 3.2, hz, tile); box(hw * 0.62, 0.5, hd * 0.62, hx, 3.42, hz, tile); box(hw * 0.26, 0.4, hd * 0.26, hx, 3.92, hz, tile);
+        for (let i = 0; i < 3; i++) box(1.3, 1.1, 0.06, hx - hw * 0.3 + i * hw * 0.3, 1.1, hz + hd / 2 + 0.03, K.glass);
+        // ต้นไม้ใหญ่ในลานหน้าบ้าน: มะม่วงหลังประตู และต้นดอกเหลืองฝั่งลานจอด · กระจกโค้งริมถนน กระถางหน้ากำแพง
+        cyl(0.24, 2.8, gx + 2.7, 0, fz - 1.7, K.trunk, 0.17); ball(2.5, gx + 2.7, 4.4, fz - 1.7, K.tree); ball(1.8, gx + 1.2, 3.6, fz - 2.8, K.tree);
+        const tx = w / 2 - 4.2; cyl(0.2, 2.3, tx, 0, fz - 2.1, K.trunk, 0.15); ball(2.7, tx, 4.1, fz - 2.1, K.tree); ball(1.9, tx - 1.7, 3.3, fz - 1.2, K.tree);
+        for (let i = 0; i < 9; i++) { const an = i * 0.7; ball(0.34, tx + Math.cos(an) * 2.2, 4.3 + Math.sin(an * 1.7) * 1.3, fz - 2.1 + Math.sin(an) * 2.2, 0xe8c53a); }
+        cyl(0.03, 2.1, gx + 4.4, 0, fz + 0.45, K.pole); ball(0.3, gx + 4.4, 2.25, fz + 0.45, 0xd9a54a);
+        for (const x of [gx + 3.6, gx + 5.2, gx + 6.0]) { cyl(0.24, 0.34, x, 0, fz + 0.4, 0x9a5a3a, 0.3); ball(0.4, x, 0.7, fz + 0.4, K.hedge); }
+      }
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }

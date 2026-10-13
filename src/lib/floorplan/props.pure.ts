@@ -24,12 +24,19 @@ export interface PropKit {
    */
   person?(x: number, z: number, dir: 1 | -1, shirt: PropMat): void;
 }
-export type PropGroup = "office" | "it" | "lounge" | "ward" | "check" | "lab" | "cold" | "misc";
+export type PropGroup = "device" | "office" | "it" | "lounge" | "ward" | "check" | "lab" | "cold" | "misc";
 export const PROP_GROUPS: { key: PropGroup; label: string }[] = [
+  { key: "device", label: "อุปกรณ์ติดตั้ง" },
   { key: "office", label: "สำนักงาน" }, { key: "it", label: "ไอที" }, { key: "lounge", label: "พักผ่อน" }, { key: "ward", label: "โรงพยาบาล" }, { key: "check", label: "จุดตรวจสุขภาพ" },
   { key: "lab", label: "ห้องแลป" }, { key: "cold", label: "ห้องเย็นและคลัง" }, { key: "misc", label: "ทั่วไป" },
 ];
-export interface PropDef { type: string; label: string; group: PropGroup; w: number; d: number; h: number; asset?: string[] }
+/**
+ * air = ของที่ติดเพดาน ติดผนัง หรือวางบนโต๊ะ — ไม่กันทางเดินของคน (propFootprint คืน null)
+ * fov = กล้อง: กรวยมุมมองโดยประมาณบนพื้น (r = ระยะ หน่วยของแผ่นชั้น · deg = มุมกว้าง) ฉากวาดให้ตามทิศที่ของหัน (+z)
+ */
+export interface PropDef { type: string; label: string; group: PropGroup; w: number; d: number; h: number; asset?: string[]; air?: boolean; fov?: { r: number; deg: number } }
+/** ชนิดของวางที่ใช้แทนหมุดของอุปกรณ์แต่ละหมวดทรัพย์สิน (ผู้ใช้สั่ง 2569-10-13: อุปกรณ์บนผังเป็นโมเดลติดตั้งจริง ไม่ใช่หมุด) */
+export const DEVICE_PROP_BY_CATEGORY: Record<string, string> = { "11": "ap_ceiling", "12": "cam_dome", "06": "deskphone", "13": "switch_wall", "10": "doorctl" };
 export const PROP_SCALE_MIN = 0.5, PROP_SCALE_MAX = 2, PROP_SNAP = 0.25;
 
 export const PROP_CATALOG: PropDef[] = [
@@ -128,6 +135,24 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "sink", label: "อ่างล้างมือ", group: "misc", w: 0.6, d: 0.5, h: 1.1 },
   { type: "aed", label: "ตู้ AED", group: "misc", w: 0.45, d: 0.3, h: 1.4 },
   { type: "queue", label: "เสากั้นจัดคิว", group: "misc", w: 1.6, d: 0.36, h: 0.95 },
+  // อุปกรณ์ติดตั้ง: ติดเพดาน (สูงเท่าสันผนัง 1.5) ติดผนัง (หลังชิดผนัง หน้าหัน +z) หรือวางบนโต๊ะ — ผูกทะเบียนได้ตามหมวด
+  { type: "ap_ceiling", label: "Access Point ติดเพดาน", group: "device", w: 0.4, d: 0.4, h: 1.5, asset: ["11"], air: true },
+  { type: "cam_dome", label: "กล้องโดม", group: "device", w: 0.3, d: 0.3, h: 1.5, asset: ["12"], air: true, fov: { r: 5.5, deg: 100 } },
+  { type: "cam_bullet", label: "กล้องกระบอก", group: "device", w: 0.3, d: 0.5, h: 1.5, asset: ["12"], air: true, fov: { r: 8, deg: 62 } },
+  { type: "deskphone", label: "โทรศัพท์ตั้งโต๊ะ", group: "device", w: 0.3, d: 0.3, h: 0.85, asset: ["06"], air: true },
+  { type: "switch_wall", label: "สวิตช์ติดผนัง", group: "device", w: 0.5, d: 0.3, h: 1.3, asset: ["13"], air: true },
+  { type: "doorctl", label: "เครื่องสแกนนิ้ว / ควบคุมประตู (ติดผนัง)", group: "device", w: 0.2, d: 0.12, h: 1.15, asset: ["10"], air: true },
+  { type: "ac_ceiling", label: "แอร์ฝังเพดาน", group: "device", w: 0.8, d: 0.8, h: 1.5, air: true },
+  { type: "downlight", label: "ไฟดาวน์ไลท์", group: "device", w: 0.2, d: 0.2, h: 1.5, air: true },
+  // เครื่องจักรงานเอกสาร (หน้าห้องชั้น 4 อาคาร 115 — รูปจากผู้ใช้ 2569-10-13)
+  { type: "papercutter", label: "เครื่องตัดกระดาษ", group: "office", w: 0.8, d: 0.9, h: 1.2 },
+  { type: "gluebinder", label: "เครื่องเข้าสันกาว", group: "office", w: 2.2, d: 1.0, h: 1.3 },
+  { type: "steelcab", label: "ตู้เหล็กเก็บเอกสาร 2 บาน", group: "office", w: 0.9, d: 0.45, h: 1.45 },
+  { type: "cubicle", label: "แผงกั้นคอกโต๊ะ", group: "office", w: 1.5, d: 0.08, h: 1.1 },
+  { type: "builtin", label: "ตู้บิ้วอินตั้งพื้น", group: "office", w: 1.8, d: 0.5, h: 0.8 },
+  { type: "bartable", label: "โต๊ะบาร์กาแฟแบบยืน", group: "lounge", w: 1.4, d: 0.5, h: 0.95 },
+  { type: "barstool", label: "เก้าอี้บาร์สูง", group: "lounge", w: 0.4, d: 0.4, h: 0.95 },
+  { type: "microwave_top", label: "ไมโครเวฟ (วางบนเคาน์เตอร์)", group: "lounge", w: 0.5, d: 0.4, h: 1.0, air: true },
 ];
 export const PROP_BY_TYPE: Record<string, PropDef> = Object.fromEntries(PROP_CATALOG.map((p) => [p.type, p]));
 
@@ -561,6 +586,35 @@ export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
     for (let i = 0; i < 5; i++) k.cyl(0.02, 0.11, 0.3 + i * 0.06, 0.68, -0.3, i % 2 ? "red" : "teal"); k.box(0.36, 0.03, 0.08, 0.42, 0.66, -0.3, "white"); k.cyl(0.06, 0.12, -0.5, 0.66, -0.3, "glass", 0.035);
     staff(k, -0.1, 0.3, "white", -1);
   },
+  ap_ceiling(k) { k.cyl(0.17, 0.05, 0, 1.43, 0, "white"); k.cyl(0.05, 0.012, 0, 1.418, 0, "steel"); k.box(0.03, 0.012, 0.03, 0.1, 1.418, 0.06, "green"); },
+  cam_dome(k) { k.cyl(0.11, 0.04, 0, 1.45, 0, "white"); k.cyl(0.05, 0.08, 0, 1.37, 0, "dark", 0.1); k.box(0.04, 0.03, 0.02, 0, 1.385, 0.075, "glass"); },
+  cam_bullet(k) { k.box(0.08, 0.14, 0.04, 0, 1.24, -0.22, "white"); k.box(0.04, 0.04, 0.12, 0, 1.29, -0.15, "white"); k.cyl(0.055, 0.3, 0, 1.31, 0.02, "white", 0.055, "z"); k.cyl(0.045, 0.03, 0, 1.31, 0.18, "dark", 0.045, "z"); k.box(0.13, 0.015, 0.2, 0, 1.365, 0.06, "white"); },
+  deskphone(k) { k.box(0.22, 0.04, 0.2, 0, 0.66, 0, "dark"); k.box(0.07, 0.035, 0.2, -0.07, 0.7, 0, "dark"); k.box(0.1, 0.06, 0.012, 0.045, 0.7, -0.07, "screen"); for (let i = 0; i < 3; i++) k.box(0.09, 0.008, 0.02, 0.045, 0.7, -0.02 + i * 0.035, "steel"); },
+  switch_wall(k) { k.box(0.46, 0.2, 0.26, 0, 1.0, 0, "dark"); k.box(0.42, 0.045, 0.01, 0, 1.08, 0.132, "steel"); for (let i = 0; i < 8; i++) k.box(0.025, 0.02, 0.012, -0.17 + i * 0.048, 1.09, 0.135, i % 3 ? "green" : "yellow"); k.box(0.5, 0.03, 0.28, 0, 0.97, 0, "steel"); },
+  doorctl(k) { k.box(0.11, 0.2, 0.05, 0, 0.9, 0, "dark"); k.box(0.08, 0.07, 0.008, 0, 1.01, 0.027, "screen"); k.box(0.05, 0.05, 0.008, 0, 0.93, 0.027, "green"); },
+  ac_ceiling(k) { k.box(0.78, 0.05, 0.78, 0, 1.44, 0, "white"); k.box(0.46, 0.012, 0.46, 0, 1.43, 0, "steel"); for (const s of [-1, 1]) { k.box(0.6, 0.012, 0.06, 0, 1.43, s * 0.33, "dark"); k.box(0.06, 0.012, 0.6, s * 0.33, 1.43, 0, "dark"); } },
+  downlight(k) { k.cyl(0.085, 0.02, 0, 1.47, 0, "white"); k.cyl(0.06, 0.012, 0, 1.46, 0, "yellow"); },
+  papercutter(k) {
+    // ตู้ฐานดำ ขาตั้ง · ตัวเครื่องเทา โต๊ะตัดยื่นหน้า แผงปุ่มดำ ช่องป้อนกระดาษ การ์ดข้างสองฝั่ง
+    k.box(0.62, 0.55, 0.6, 0, 0.08, -0.05, "dark"); for (const sx of [-0.28, 0.28]) for (const sz of [-0.3, 0.2]) k.box(0.05, 0.08, 0.05, sx, 0, sz, "dark");
+    k.box(0.76, 0.1, 0.84, 0, 0.63, 0, "steel"); k.box(0.76, 0.1, 0.02, 0, 0.6, 0.42, "dark"); k.box(0.7, 0.3, 0.34, 0, 0.73, -0.12, "steel"); k.box(0.5, 0.06, 0.02, 0, 0.76, 0.055, "white"); k.box(0.52, 0.012, 0.3, 0, 0.73, 0.22, "white");
+    for (const sx of [-0.36, 0.36]) k.box(0.04, 0.26, 0.4, sx, 0.73, 0.14, "steel"); for (const [x, m] of [[-0.28, "blue"], [-0.16, "green"], [0.16, "white"], [0.28, "blue"]] as const) k.cyl(0.025, 0.02, x, 0.61, 0.425, m, 0.025, "z");
+  },
+  gluebinder(k) {
+    // ตัวเครื่องหลัก (ซ้าย): ตู้ล่างสองบาน คาดส้ม ตัวบนลาดเอียงมีจอและช่องกระจก · ชุดป้อนปก (ขวา) เตี้ยกว่า มีถาดกระดาษ · ถาดรับเล่มด้านหน้า · ล้อ
+    k.box(1.4, 0.52, 0.9, -0.38, 0.08, -0.03, "steel"); k.box(1.4, 0.06, 0.92, -0.38, 0.6, -0.03, "yellow"); k.box(1.4, 0.36, 0.9, -0.38, 0.66, -0.03, "steel"); k.box(1.2, 0.22, 0.6, -0.42, 1.02, -0.16, "steel");
+    k.box(0.5, 0.16, 0.012, -0.1, 1.04, 0.145, "glass"); k.box(0.16, 0.12, 0.03, -0.55, 1.06, 0.15, "screen"); k.cyl(0.035, 0.03, -0.72, 0.84, 0.43, "red", 0.035, "z"); for (const x of [-0.58, -0.46]) k.cyl(0.04, 0.02, x, 0.8, 0.43, "white", 0.04, "z");
+    for (const x of [-0.88, -0.38]) k.box(0.44, 0.44, 0.012, x, 0.12, 0.425, "white"); k.box(0.34, 0.06, 0.26, -0.8, 1.24, -0.2, "white");
+    k.box(0.72, 0.78, 0.86, 0.72, 0.08, 0, "steel"); k.box(0.62, 0.04, 0.6, 0.76, 0.9, 0.02, "white"); k.box(0.72, 0.12, 0.03, 0.72, 0.86, -0.42, "steel"); k.box(0.3, 0.03, 0.5, 0.94, 0.86, 0.1, "steel");
+    k.box(0.5, 0.3, 0.36, -0.1, 0.08, 0.3, "white"); k.box(0.56, 0.03, 0.2, -0.1, 0.06, 0.39, "dark");
+    for (const x of [-1.0, 0.2, 0.44, 1.0]) for (const z of [-0.4, 0.38]) k.cyl(0.04, 0.05, x, 0.04, z, "dark", 0.04, "x");
+  },
+  steelcab(k) { k.box(0.9, 1.42, 0.45, 0, 0, 0, "steel"); for (const s of [-1, 1]) { k.box(0.42, 1.3, 0.012, s * 0.22, 0.06, 0.226, "white"); k.box(0.02, 0.14, 0.02, s * 0.04, 0.7, 0.24, "dark"); } k.box(0.92, 0.03, 0.47, 0, 1.42, 0, "dark"); },
+  cubicle(k) { k.box(1.5, 0.95, 0.05, 0, 0.1, 0, "fabric"); k.box(1.5, 0.04, 0.07, 0, 1.05, 0, "steel"); k.box(1.5, 0.04, 0.07, 0, 0.06, 0, "steel"); for (const sx of [-0.72, 0.72]) { k.box(0.05, 1.08, 0.07, sx, 0, 0, "steel"); k.box(0.07, 0.03, 0.08, sx, 0, 0, "dark"); } },
+  builtin(k) { k.box(1.8, 0.74, 0.5, 0, 0, 0, "wood"); k.box(1.84, 0.04, 0.52, 0, 0.74, 0, "white"); for (let i = 0; i < 4; i++) { k.box(0.42, 0.62, 0.012, -0.675 + i * 0.45, 0.07, 0.252, "wood"); k.box(0.02, 0.1, 0.02, -0.5 + i * 0.45 - (i % 2 ? 0.35 : 0), 0.4, 0.262, "steel"); } k.box(1.8, 0.06, 0.48, 0, 0, 0, "dark"); },
+  bartable(k) { k.box(1.4, 0.05, 0.5, 0, 0.9, 0, "wood"); for (const sx of [-0.6, 0.6]) { k.box(0.05, 0.9, 0.05, sx, 0, 0, "dark"); k.box(0.2, 0.03, 0.42, sx, 0, 0, "dark"); } k.box(1.2, 0.03, 0.04, 0, 0.25, 0, "steel"); },
+  barstool(k) { k.cyl(0.16, 0.05, 0, 0.72, 0, "fabric"); k.box(0.3, 0.2, 0.03, 0, 0.74, -0.16, "fabric"); k.cyl(0.025, 0.7, 0, 0.02, 0, "steel"); k.cyl(0.18, 0.02, 0, 0, 0, "dark"); k.cyl(0.13, 0.015, 0, 0.3, 0, "steel"); },
+  microwave_top(k) { k.box(0.48, 0.28, 0.36, 0, 0.7, 0, "white"); k.box(0.3, 0.2, 0.01, -0.06, 0.74, 0.182, "dark"); k.box(0.09, 0.2, 0.01, 0.18, 0.74, 0.182, "steel"); k.cyl(0.02, 0.012, 0.18, 0.78, 0.19, "dark", 0.02, "z"); },
 };
 
 /** ของที่คนในฉากเดินมาแวะ (ยืนด้านหน้า) */
@@ -593,7 +647,7 @@ export const clampPropScale = (s: number) => Math.max(PROP_SCALE_MIN, Math.min(P
 export const snapPropPos = (x: number, y: number): [number, number] => [Math.round((x * PLATE_W) / PROP_SNAP) * PROP_SNAP / PLATE_W, Math.round((y * PLATE_D) / PROP_SNAP) * PROP_SNAP / PLATE_D];
 /** พื้นที่ที่ของชิ้นนี้กินบนแผ่นชั้น (สัดส่วน 0..1 มุมบนซ้าย + ขนาด) — หมุน 90/270 สลับกว้างกับลึก · null = ไม่รู้จักชนิด */
 export function propFootprint(p: PlacedProp, size?: PlateSize | null): { x: number; y: number; w: number; h: number } | null {
-  const def = PROP_BY_TYPE[p.type]; if (!def) return null;
+  const def = PROP_BY_TYPE[p.type]; if (!def || def.air) return null;
   const turned = Math.round(p.rotation / 90) % 2 !== 0, w = ((turned ? def.d : def.w) * p.scale) / (size?.[0] || PLATE_W), h = ((turned ? def.w : def.d) * p.scale) / (size?.[1] || PLATE_D);
   return { x: p.x - w / 2, y: p.y - h / 2, w, h };
 }

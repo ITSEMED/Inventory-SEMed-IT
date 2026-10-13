@@ -78,6 +78,8 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
   walls?: "none" | "half" | "full";
   /** ทั้งอาคาร: แสดงผิวนอกของอาคารที่เปิดอยู่ (ชั้นซ้อนถี่แบบระดับแคมปัส) แทนชั้นที่กางออก — กดในฉากไม่ทำอะไร */
   shell?: boolean;
+  /** โต๊ะที่เลือกอยู่ (ลากเพื่อย้ายได้ในโหมดแก้ไข — ของวางที่เลือกส่งทาง setSelected) */
+  selDesk?: number | null;
   /** ระดับอาคาร: ทุกชั้นวางเรียงข้างกันบนพื้นเดียว (เรียงระนาบเดียว) */
   flat?: boolean }
 export interface FloorSceneEvents {
@@ -100,6 +102,9 @@ export interface FloorSceneEvents {
   onBuildingPick?(b: number): void;
   /** โหมดแก้ไขที่ระดับแคมปัส: ลากชิ้นที่เลือกอยู่ไปวางที่ใหม่ (x, z = เมตรบนพื้นแคมปัส ปัดลงตารางแล้ว) */
   onCampusMove?(id: number, x: number, z: number): void;
+  /** โหมดแก้ไขในชั้น: ลากของวางหรือโต๊ะที่เลือกอยู่ไปวางที่ใหม่ (x, y = สัดส่วน 0..1 ปัดลงตารางแล้ว) */
+  onPropMove?(id: number, x: number, y: number): void;
+  onDeskMove?(id: number, x: number, y: number): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
@@ -513,6 +518,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           seated.push({ path: first?.path ?? [stand], len: first?.len ?? [0], alts: routes.slice(1), seat, seatYaw: st.yaw, sit: 24 + ((seed * 7) % 22), stay: 6 + (seed % 5), ph: (seed * 53) % 90, look: seed + 40, shirt: st.shirt,
             hideAway: first?.hide, faceAt: first?.faceAt, holdNear: st.hold ? { at: toLocal(st.hold[0], st.hold[1]) as Pt, r: 1.7 } : undefined });
         });
+        if (def.fov) {
+          // กรวยมุมมองโดยประมาณของกล้อง บนพื้น ตามทิศที่กล้องหัน (ภาพประกอบ ไม่ได้วัดจริง)
+          const half = (def.fov.deg * Math.PI) / 360, cone = new THREE.Mesh(new THREE.CircleGeometry(def.fov.r, 20, -Math.PI / 2 - half, 2 * half).rotateX(-Math.PI / 2).translate(0, 0.06 / p.scale, 0).applyMatrix4(pmx), M(new THREE.MeshBasicMaterial({ color: K.cat.cam, side: THREE.DoubleSide, depthWrite: false }), 0.16));
+          g.add(cone);
+        }
         const turned = Math.round(p.rotation / 90) % 2 !== 0;
         selInfo.set(p.id, { fl, x: px, z: pz, w: (turned ? def.d : def.w) * p.scale + 0.5, d: (turned ? def.w : def.d) * p.scale + 0.5 });
       }
@@ -697,6 +707,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let pinDrag: { pid: number; el: HTMLElement; sx: number; sy: number; moved: boolean; x: number; y: number } | null = null;
   let swallowClick = false;
   /** กำลังลากของรอบแคมปัสที่เลือกอยู่: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น · x, z = ตำแหน่งใหม่ (กรอบเน้นตามเคอร์เซอร์ ตัวชิ้นย้ายตอนปล่อย) */
+  /** กำลังลากของวางหรือโต๊ะที่เลือกอยู่ในชั้น: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น (พิกัดของกลุ่มชั้น) · x, y = ตำแหน่งใหม่เป็นสัดส่วน */
+  let itemDrag: { kind: "prop" | "desk"; id: number; fl: FloorG; ox: number; oz: number; x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
+  const floorPoint = (fl: FloorG, e: PointerEvent) => { aimRay(e); return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -fl.g.position.y), groundHit) ? fl.g.worldToLocal(groundHit.clone()) : null; };
   let campDrag: { id: number; ox: number; oz: number; x: number; z: number; sx: number; sy: number; moved: boolean } | null = null;
 
   function frame(t: number) {
@@ -794,6 +807,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const t = e.target as HTMLElement, pinEl = t.closest<HTMLElement>("[data-pid]");
     if (pinEl && view.canMove && level() === "floor") { pinDrag = { pid: Number(pinEl.dataset.pid), el: pinEl, sx: e.clientX, sy: e.clientY, moved: false, x: 0, y: 0 }; return; }
     if (t.closest("button, input, a, select, [data-ui]")) return;
+    if (view.edit && level() === "floor" && !view.armed && !view.wall && !view.pan && !view.shell && e.button === 0 && !e.shiftKey) {
+      const fl = floorOf(view.b!, view.f!), h = fl ? cast(e, [...fl.propHits, ...fl.deskHits]) : null, pid = h?.object.userData.prop as number | undefined, did = h?.object.userData.desk as number | undefined;
+      const it = pid !== undefined && pid === selId ? props.find((p) => p.id === pid) : did !== undefined && did === view.selDesk ? desks.find((d) => d.id === did) : undefined, l = fl && it ? floorPoint(fl, e) : null;
+      if (fl && it && l) { const [ix0, iz0] = toLocal(it.x, it.y); itemDrag = { kind: pid !== undefined && pid === selId ? "prop" : "desk", id: it.id, fl, ox: l.x - ix0, oz: l.z - iz0, x: it.x, y: it.y, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+    }
     if (view.edit && level() === "campus" && view.selCampus != null && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
       const h = cast(e, campusPart.hits), sel = campusProps.find((p) => p.id === view.selCampus);
       if (h && sel && h.object.userData.campus === sel.id && ray.ray.intersectPlane(ground, groundHit)) { campDrag = { id: sel.id, ox: groundHit.x - envOrigin.x - sel.x, oz: groundHit.z - envOrigin.z - sel.z, x: sel.x, z: sel.z, sx: e.clientX, sy: e.clientY, moved: false }; return; }
@@ -801,6 +819,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
   function onMove(e: PointerEvent) {
+    if (itemDrag) {
+      const d = itemDrag; if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 5) d.moved = true;
+      const l = d.moved ? floorPoint(d.fl, e) : null;
+      if (l) { const lx = snapL(l.x - d.ox), lz = snapL(l.z - d.oz); d.x = clamp((lx + PLATE_W / 2) / PLATE_W, 0, 1); d.y = clamp((lz + PLATE_D / 2) / PLATE_D, 0, 1); if (d.kind === "prop" && selMesh?.visible) selMesh.position.set(lx, 0.05, lz); }
+      return;
+    }
     if (campDrag) {
       if (Math.abs(e.clientX - campDrag.sx) + Math.abs(e.clientY - campDrag.sy) > 5) campDrag.moved = true;
       aimRay(e);
@@ -848,6 +872,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     else if (drag.moved) { goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, 0.12, 1.53); }
   }
   function onUp(e: PointerEvent) {
+    if (itemDrag) { const d = itemDrag; itemDrag = null; if (d.moved) (d.kind === "prop" ? events.onPropMove : events.onDeskMove)?.(d.id, d.x, d.y); return; }
     if (campDrag) { const d = campDrag; campDrag = null; if (d.moved) events.onCampusMove?.(d.id, d.x, d.z); return; }
     if (pinDrag) { const d = pinDrag; pinDrag = null; if (d.moved) { swallowClick = true; if (d.x || d.y) events.onMove(d.pid, d.x, d.y); } return; }
     if (!drag) return;
