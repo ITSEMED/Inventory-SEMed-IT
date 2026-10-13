@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { EnvPart } from "./campus-env";
+import { walkerSensor } from "./door-sensors";
 
 type Mat = THREE.Material & { opacity: number };
 export type RealCode = "115" | "111" | "123";
@@ -333,9 +334,17 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   for (let i = 0; i < 4; i++) add("concrete", slabAt(25.25 + i * 0.4, 25.65 + i * 0.4, 0, 0.16 * (i + 1), -6.95, -5.95));
   add("concrete", slabAt(26.85, 46.25, 0, 0.64, -6.95, -5.95)); add("concrete", slabAt(26.85, 28.25, 0, 0.1, -36.3, -6.95));
   add("concrete", slabAt(44.25, 46.25, 0, 0.64, -53.3, -6.95)); partName = "wall_e"; add("band", slabAt(46.25, 46.47, 0, 2.6, -77, 14.2)); partName = "";   // กำแพงหลังหมู่บ้าน ยาวต่อถึงหลังร้าน BE HAPPY (ผู้ใช้วัด: ร้านลึก 19 ม. ชนกำแพงนี้พอดี)
-  for (let i = 0; i < 13; i++) add("tan", slabAt(44.3, 45.5, 0.64, 0.64 + 0.2354 * (i + 1), -20.8 + i * 0.477, -20.8 + (i + 1) * 0.477)); add("concrete", slabAt(44.25, 45.45, 3.55, 3.7, -14.6, -7.4));   // บันไดคอนกรีตขึ้นชั้น 2 (รูปถ่ายผู้ใช้ 2569-10-13: ขั้นกรวดล้างสีครีม ไม่ใช่เหล็ก) add("steel", beam([45.42, 1.6, -20.8], [45.42, 4.7, -14.6], 0.05)); add("steel", slabAt(45.4, 45.45, 4.65, 4.7, -14.6, -7.4));
-  for (const z of [-14.6, -11, -7.45]) add("steel", cyl(0.03, 0.03, 1.0, 6, 45.42, 3.7, z)); for (const z of [-14.5, -7.5]) add("steel", cyl(0.05, 0.05, 3.0, 6, 45.35, 0.64, z));
-  add("dark", slabAt(44.25, 44.33, 3.7, 6.2, -13.6, -8.4)); add("glass", slabAt(44.33, 44.36, 3.8, 6.1, -13.5, -8.5)); add("dark", slabAt(44.33, 44.38, 3.8, 6.1, -11.03, -10.97));
+  for (let i = 0; i < 13; i++) add("tan", slabAt(44.3, 45.5, 0.64, 0.64 + 0.2354 * (i + 1), -20.8 + i * 0.477, -20.8 + (i + 1) * 0.477)); add("concrete", slabAt(44.25, 45.45, 3.55, 3.7, -14.6, -7.4));   // บันไดคอนกรีตขึ้นชั้น 2 (รูปถ่ายผู้ใช้ 2569-10-13: ขั้นกรวดล้างสีครีม ไม่ใช่เหล็ก)
+  add("steel", beam([45.42, 1.6, -20.8], [45.42, 4.7, -14.6], 0.05));
+  partName = "landingrail"; {   // ราวเหล็กกันตกของชานพักชั้น 2 หน้าประตูกระจก (ผู้ใช้สั่ง 2569-10-14): ด้านตะวันออกตลอดแนว และปลายใต้
+    const px = 45.4, y0 = 3.7;
+    for (const z of [-14.5, -13.2, -11.9, -10.6, -9.3, -8.0, -7.5]) add("dark", slabAt(px - 0.04, px + 0.04, y0, y0 + 1.1, z - 0.04, z + 0.04));
+    for (const y of [y0 + 1.04, y0 + 0.7, y0 + 0.36]) add("dark", slabAt(px - 0.03, px + 0.03, y, y + (y > y0 + 1 ? 0.07 : 0.04), -14.54, -7.46));
+    for (const y of [y0 + 1.04, y0 + 0.7, y0 + 0.36]) add("dark", slabAt(44.25, px + 0.03, y, y + (y > y0 + 1 ? 0.07 : 0.04), -7.54, -7.46));
+    for (const x of [44.7, 45.05]) add("dark", slabAt(x - 0.04, x + 0.04, y0, y0 + 1.1, -7.54, -7.46));
+  } partName = "";
+  add("steel", cyl(0.03, 0.03, 1.0, 6, 45.42, 3.7, -14.6)); for (const z of [-14.5, -7.5]) add("steel", cyl(0.05, 0.05, 3.0, 6, 45.35, 0.64, z));
+  add("dark", slabAt(44.25, 44.33, 3.7, 6.2, -13.6, -8.4)); 
   add("dark", slabAt(30, 35.6, 0.64, 3.2, -7, -6.92)); add("glass", slabAt(30.1, 35.5, 0.74, 3.1, -6.92, -6.89)); for (const x of [31.9, 33.7]) add("dark", slabAt(x - 0.03, x + 0.03, 0.74, 3.1, -6.92, -6.87)); add("white", slabAt(29.8, 35.8, 3.3, 3.4, -7, -6.1));
 
   // ทางเดินด้านหลัง ส่วนต่อเติม → 111 (รูปถ่ายจากผู้ใช้ 2569-10-13 สองรูป เดินจากลานจอดส่วนต่อเติมไปทางใต้): ผนังขาวส่วนต่อเติมมีท่อน้ำฝน ท่อร้อยสาย ปลั๊กฟ้า แอร์คอมเพรสเซอร์ กระถางต้นไม้ · พื้นกรวดล้างสีส้ม รางระบายน้ำแผ่นปูนเขียวตะไคร่ริมกำแพง · เลยไปใต้ทางเดินมีหลังคาของ 111 (ฝ้าไม้ ดาวน์ไลท์ ท่อลมสแตนเลส ป้ายประกาศ ประตู) ฝั่งกำแพงเป็นสังกะสีลอน · ขนาดและตำแหน่งชิ้นเล็กกะเอง
@@ -387,6 +396,26 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
       m.castShadow = key !== "glass" && key !== "stamp" && key !== "lamp" && key !== "mesh"; m.receiveShadow = key !== "lamp"; if (cutAt > 0) m.userData.part = `${code}:${bin.slice(0, cutAt)}`; parts[code].group.add(m);
     }
     if (lits[code].length) parts[code].group.add(new THREE.Mesh(mergeGeometries(lits[code]), keep(new THREE.MeshBasicMaterial({ color: 0xf6d58a }))));
+  }
+  // ประตูกระจกบานเลื่อนอัตโนมัติของชั้น 2 ด้านหลัง 111 (ฝั่งหมู่บ้าน): สองบานเลื่อนแยกออกเมื่อมีพนักงานบนชานพักเดินเข้าใกล้ (door-sensors.ts) · ปิดเองเมื่อไม่มีใคร
+  cur = "111";
+  {
+    const g111 = parts["111"].group;
+    const frameM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.dark) })), glassM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.glass) }));
+    const leaves = [-12.3, -9.7].map((zc) => {
+      const lf = new THREE.Group();
+      lf.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.4, 2.6), frameM), new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.2, 2.4).translate(0.03, 0, 0), glassM));
+      lf.position.set(44.36, 4.95, zc); g111.add(lf); return { lf, z0: zc };
+    });
+    const at = new THREE.Vector3(44.3, 3.7, -11), wp = new THREE.Vector3(); let open = 0;
+    const dummy = new THREE.Object3D(); dummy.visible = false; g111.add(dummy);
+    parts["111"].live = [dummy];
+    parts["111"].update = (_ts, dt) => {
+      wp.copy(at).applyMatrix4(g111.matrixWorld);
+      let near = false; for (let i = 0; i < walkerSensor.n && !near; i++) near = walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - wp.y) < 1.5 && Math.hypot(walkerSensor.x[i] - wp.x, walkerSensor.z[i] - wp.z) < 3;
+      open += ((near ? 1 : 0) - open) * Math.min(1, dt * 2.5);
+      leaves.forEach((l, i) => { l.lf.position.z = l.z0 + (i ? 1 : -1) * 2.35 * open; l.lf.position.x = 44.36 + (i ? 0.07 : 0); });
+    };
   }
   // ความสูงชั้นของ 115: ผู้ใช้ประเมินจากการยืนในอาคารว่าชั้นละ 4–4.5 ม. (2569-10-13) รูปทรงข้างบนวาดไว้ชั้นละ ~3.4 ม. (รวม 17.2 ม.) จึงยืดแนวตั้งให้ได้ชั้นละ ~4.25 ม. (รวม ~21 ม.)
   /** ปรับขนาดผิวนอกของอาคารให้ได้ขนาดจริง โดยคงจุด (cx, cz) ไว้กับที่ — กลุ่มนอกเป็นตัวที่ฉากเลื่อนตำแหน่ง */

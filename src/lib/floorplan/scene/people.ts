@@ -23,7 +23,7 @@ export interface PersonSpec extends Cycle {
   /** สีเสื้อที่กำหนดเอง (ไม่ใส่ = เลือกจากชุดสีตาม look) */ shirt?: number;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
-export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
+export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ความสูงพื้นที่ยืน (เมตร) และ 1 = กำลังวาดอยู่ (ไม่ได้ซ่อน) ของแต่ละคน */ alt: Float32Array; shown: Uint8Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
 
 const CYL = 9, BALL = 7, FOLDER = 0xe8c56a, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
@@ -57,7 +57,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     ball.setMatrixAt(idx, a.makeScale(sx, sy, sz).setPosition(px, py, pz).premultiply(root));
   };
 
-  const pos = new Float32Array(n * 2), hold = new Float32Array(n), shown = new Uint8Array(n);
+  const pos = new Float32Array(n * 2), alt = new Float32Array(n), hold = new Float32Array(n), shown = new Uint8Array(n);
   const tourists = specs.map((p, i) => (p.tour?.length ? i : -1)).filter((i) => i >= 0);
   let posed = false;
   function update(ts: number, dt: number, still: boolean) {
@@ -100,7 +100,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         if (p.ys && path === p.path) y = p.ys[k - 1] + (p.ys[k] - p.ys[k - 1]) * q;
         if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
       }
-      pos[i * 2] = x; pos[i * 2 + 1] = z;
+      pos[i * 2] = x; pos[i * 2 + 1] = z; alt[i] = y;
       if (st.away && faceAt) want = Math.atan2(faceAt[0] - x, faceAt[1] - z);
       const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
       yaw[i] = still ? want : yaw[i] + diff * turn;
@@ -131,5 +131,5 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     cyl.instanceMatrix.needsUpdate = true; ball.instanceMatrix.needsUpdate = true;
   }
   update(0, 0.016, true); posed = false;
-  return { meshes: [cyl, ball], pos, update };
+  return { meshes: [cyl, ball], pos, alt, shown, update };
 }

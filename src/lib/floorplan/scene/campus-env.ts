@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Pt } from "../floor-walk.pure";
+import { walkerSensor } from "./door-sensors";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -279,6 +280,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     const p0 = BIKE_ROUTE[k - 1], p1 = BIKE_ROUTE[k], q = (run - bikeLen[k - 1]) / (bikeLen[k] - bikeLen[k - 1] || 1), sg = back ? -1 : 1;
     setBike(bikes.length, mtx.makeRotationY(Math.atan2((p1[0] - p0[0]) * sg, (p1[1] - p0[1]) * sg)).setPosition(p0[0] + (p1[0] - p0[0]) * q, -0.25, p0[1] + (p1[1] - p0[1]) * q));
     crowd.update(ts, dt, false);
+    { const g = part.group.position; walkerSensor.n = specs.length; for (let i = 0; i < specs.length; i++) { walkerSensor.x[i] = crowd.pos[i * 2] + g.x; walkerSensor.z[i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[i] = crowd.alt[i] + g.y; walkerSensor.shown[i] = crowd.shown[i] === 1; } }
   };
   part.update(0, 0.016);
   return part;
