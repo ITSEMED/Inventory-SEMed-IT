@@ -21,7 +21,7 @@ import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { FLOOR_FINISHES, WALL_FINISHES } from "@/lib/floorplan/finishes.pure";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
-import { DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
 
@@ -191,6 +191,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     startTransition(async () => { const res = await saveCheckSequence(next); if (res.success) toast.success("บันทึกลำดับจุดตรวจแล้ว"); else { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); setCheckSeq(checkSequence); } });
   }
   const [wifi, setWifi] = useState(false);
+  /** แสงและอากาศของฉาก — จำค่าไว้ในเครื่อง · atmOpen = แผงปรับเปิดอยู่ */
+  const [atmos, setAtmosState] = useState<SceneAtmos>(ATMOS_DEFAULT);
+  const [atmOpen, setAtmOpen] = useState(false);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("nxfp-atmos") ?? "null") as Partial<SceneAtmos> | null; if (v && typeof v.az === "number" && typeof v.el === "number") setAtmosState({ ...ATMOS_DEFAULT, ...v }); } catch { /* ไม่มีที่เก็บหรือค่าเสีย = ค่ามาตรฐาน */ } }, []);
+  const setAtmos = (patch: Partial<SceneAtmos>) => setAtmosState((a) => { const n = { ...a, ...patch }; try { localStorage.setItem("nxfp-atmos", JSON.stringify(n)); } catch { /* ไม่มีที่เก็บ */ } return n; });
   /** ไฟในอาคาร: อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 (เวลาไทย) · มีผลกับภายในชั้นตอนฉากเป็นกลางคืน และวงแสงของดาวน์ไลท์ */
   const [lightMode, setLightMode] = useState<"auto" | "on" | "off">("auto");
   const [workHours, setWorkHours] = useState(true);
@@ -876,6 +881,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <button className="nxfp-ic txt" aria-pressed={clock} title="ฉากเป็นกลางวันหรือกลางคืนตามเวลาจริง (กลางคืน 18:30–06:00) · ปิด = ตามโหมดสีของแอป" onClick={() => { const v = !clock; setClock(v); try { localStorage.setItem("nxfp-clock", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } }}>ตามเวลาจริง</button>
               {level !== "campus" && <button className="nxfp-ic txt" aria-pressed={lightsOn} title="ไฟในอาคาร — อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 · เห็นผลตอนฉากเป็นกลางคืน (ภายในชั้นสว่าง ดาวน์ไลท์มีวงแสง)" onClick={() => setLightMode(lightMode === "auto" ? "on" : lightMode === "on" ? "off" : "auto")}>ไฟในอาคาร: {lightMode === "auto" ? "อัตโนมัติ" : lightMode === "on" ? "เปิด" : "ปิด"}</button>}
               {level !== "campus" && <button className="nxfp-ic txt" aria-pressed={wifi} title="วงรัศมีสัญญาณโดยประมาณ 8 เมตรรอบ Access Point ที่ปักไว้ (ไม่ได้วัดจริง)" onClick={() => setWifi(!wifi)}>รัศมี Wi-Fi</button>}
+              <button className="nxfp-ic txt" aria-pressed={atmOpen} title="ปรับทิศและความสูงของดวงอาทิตย์ ความเข้มแสง และสภาพอากาศ (ฟ้าโปร่ง มีเมฆ ฝนตก หมอก)" onClick={() => setAtmOpen(!atmOpen)}>แสงและอากาศ</button>
               <button className="nxfp-ic txt" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={saveImage}>บันทึกภาพ</button>
               <button className="nxfp-ic txt" aria-pressed={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผัง</button>
               <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
@@ -896,7 +902,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} atmos={atmos} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -905,6 +911,24 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
                 {pendBar}
+                {atmOpen && (
+                  <div className="nxfp-atm" data-ui="" role="group" aria-label="แสงและอากาศ">
+                    <div className="h"><b>แสงและอากาศ</b><button className="nxfp-ic" aria-label="ปิดแผงแสงและอากาศ" onClick={() => setAtmOpen(false)}><X size={18} /></button></div>
+                    <div className="nx-seg" role="group" aria-label="ช่วงเวลา">
+                      <button onClick={() => setAtmos({ az: 95, el: 22, sun: 0.9, amb: 0.9 })}>เช้า</button>
+                      <button onClick={() => setAtmos({ az: 54, el: 66, sun: 1.1, amb: 1 })}>กลางวัน</button>
+                      <button onClick={() => setAtmos({ az: -95, el: 14, sun: 0.85, amb: 0.8 })}>เย็น</button>
+                    </div>
+                    <div className="nx-seg" role="group" aria-label="สภาพอากาศ">
+                      {([["clear", "ฟ้าโปร่ง"], ["cloudy", "มีเมฆ"], ["rain", "ฝนตก"], ["fog", "หมอก"]] as const).map(([k, l]) => <button key={k} aria-pressed={atmos.weather === k} onClick={() => setAtmos({ weather: k })}>{l}</button>)}
+                    </div>
+                    {([["az", "ทิศทางแดด", -180, 180, 1, "°"], ["el", "ความสูงดวงอาทิตย์", 5, 85, 1, "°"], ["sun", "ความเข้มแสงแดด", 0, 2, 0.05, ""], ["amb", "แสงเติมในเงา", 0.2, 1.6, 0.05, ""]] as const).map(([k, l, min, max, step, unit]) => (
+                      <label key={k}><span>{l}<b>{k === "az" || k === "el" ? Math.round(atmos[k]) : atmos[k].toFixed(2)}{unit}</b></span><input type="range" min={min} max={max} step={step} value={atmos[k]} onChange={(e) => setAtmos({ [k]: Number(e.target.value) })} /></label>
+                    ))}
+                    <button className="nx-chip" onClick={() => setAtmos(ATMOS_DEFAULT)}>คืนค่าแสงมาตรฐาน</button>
+                    <p className="nx-note">ตอนฉากเป็นกลางคืน (ปุ่ม “ตามเวลาจริง”) แสงแดดจะอ่อนตามชุดสีกลางคืน</p>
+                  </div>
+                )}
                 {/* ข้อความตอนกำลังวาง: ลอยทับขอบบนของฉาก ไม่ดันแถบคลังให้เลื่อนหนีเคอร์เซอร์ */}
                 <div className="nxfp-arms" data-ui="">
                   {paint && level === "floor" && (

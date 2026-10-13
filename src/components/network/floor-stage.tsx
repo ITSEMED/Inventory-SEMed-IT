@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CampusProp } from "@/lib/floorplan/campus-props.pure";
-import type { FloorSceneEvents, FloorSceneHandle, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
+import type { FloorSceneEvents, FloorSceneHandle, SceneAtmos, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
 export interface FloorStageHandle { snapshot(): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void }
 
@@ -23,8 +23,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   lights?: boolean;
   /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง */
   hiddenParts?: string[];
+  /** แสงและอากาศของฉาก (ไม่ใส่ = ค่ามาตรฐาน) */
+  atmos?: SceneAtmos;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, atmos, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -83,6 +85,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   }, []);
   useEffect(() => { handle.current?.setDark(sceneDark ?? isDark()); }, [sceneDark, ready]);
   useEffect(() => { handle.current?.setLights(!!lights); }, [lights, ready]);
+  const atmosKey = atmos ? JSON.stringify(atmos) : "";
+  useEffect(() => { if (atmosKey) handle.current?.setAtmos(JSON.parse(atmosKey) as SceneAtmos); }, [atmosKey, ready]);
   const hiddenKey = (hiddenParts ?? []).join("|");
   useEffect(() => { handle.current?.setHiddenParts(hiddenKey ? hiddenKey.split("|") : []); }, [hiddenKey, ready]);
   useImperativeHandle(ref, () => ({

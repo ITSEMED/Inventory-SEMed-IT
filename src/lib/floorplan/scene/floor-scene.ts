@@ -84,6 +84,12 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
   selDesk?: number | null;
   /** ระดับอาคาร: ทุกชั้นวางเรียงข้างกันบนพื้นเดียว (เรียงระนาบเดียว) */
   flat?: boolean }
+/**
+ * แสงและอากาศของฉาก (ผู้ใช้ปรับเองจากแผง "แสงและอากาศ"): az = ทิศของดวงอาทิตย์ (องศา 0 = ใต้ · 90 = ตะวันออก · -90 = ตะวันตก) · el = ความสูงของดวงอาทิตย์ (องศา)
+ * sun / amb = ตัวคูณความเข้มแสงแดดและแสงเติมในเงา · weather: clear ฟ้าโปร่ง · cloudy มีเมฆ (แดดอ่อน) · rain ฝนตก (เม็ดฝน + หมอกบาง) · fog หมอก
+ */
+export interface SceneAtmos { az: number; el: number; sun: number; amb: number; weather: "clear" | "cloudy" | "rain" | "fog" }
+export const ATMOS_DEFAULT: SceneAtmos = { az: 54, el: 54, sun: 1, amb: 1, weather: "clear" };
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -123,6 +129,8 @@ export interface FloorSceneHandle {
   setLights(on: boolean): void;
   /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง (ซ่อน) */
   setHiddenParts(list: string[]): void;
+  /** แสงและอากาศ — ปรับในฉากเดิม ไม่สร้างฉากใหม่ */
+  setAtmos(a: SceneAtmos): void;
   zoomBy(factor: number): void;
   /** เลื่อนมุมมองตามแนวจอ หน่วยพิกเซล (บวก = ภาพเลื่อนไปทางขวา / ลง) */
   panBy(dx: number, dy: number): void;
@@ -184,6 +192,29 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
   let floors: FloorG[] = [], lightsOn = false, hiddenParts = new Set<string>();
+  let atmos: SceneAtmos = ATMOS_DEFAULT, hemiL: THREE.HemisphereLight | null = null, sunL: THREE.DirectionalLight | null = null, rainObj: THREE.LineSegments | null = null, fogOn = false;
+  /** ใช้ค่าแสงและอากาศกับฉากปัจจุบัน · recompile = เปิด/ปิดหมอกต้องคอมไพล์ shader ของวัสดุใหม่ (หมอกเป็นค่าที่ฝังตอนคอมไพล์) */
+  function applyAtmos(recompile: boolean) {
+    const K = palette(dark), w = atmos.weather, ks = w === "clear" ? 1 : w === "cloudy" ? 0.45 : w === "rain" ? 0.3 : 0.5, ka = w === "cloudy" ? 1.12 : w === "rain" ? 0.95 : 1;
+    if (hemiL) hemiL.intensity = K.hemi * Math.PI * atmos.amb * ka;
+    if (sunL) {
+      const a = (atmos.az * Math.PI) / 180, e = (clamp(atmos.el, 4, 88) * Math.PI) / 180;
+      sunL.intensity = K.sun * Math.PI * atmos.sun * ks; sunL.position.set(150 * Math.cos(e) * Math.sin(a), 150 * Math.sin(e), 150 * Math.cos(e) * Math.cos(a));
+      sunL.color.setHex(atmos.el < 28 && !dark ? 0xffd2a0 : 0xffffff);
+    }
+    const fogCol = dark ? 0x0d1015 : 0xdfe6ec, want = w === "fog" || w === "rain";
+    scene.fog = w === "fog" ? new THREE.Fog(fogCol, 8, 115) : w === "rain" ? new THREE.Fog(fogCol, 40, 300) : null;
+    if (recompile && want !== fogOn) scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true; });
+    fogOn = want;
+    if (w === "rain" && !rainObj) {
+      // เม็ดฝน: เส้นสั้น ๆ ในกล่องรอบจุดที่กล้องมอง ลายซ้ำทุก 35 หน่วยตามแนวตั้ง (frame เลื่อนลงแล้ววนกลับ)
+      const pts: number[] = []; let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let i = 0; i < 1500; i++) { const x = (rnd() - 0.5) * 260, z = (rnd() - 0.5) * 260, y = rnd() * 35; for (const k of [0, 35, 70]) pts.push(x, y + k, z, x + 0.12, y + k - 1.3, z); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      rainObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: dark ? 0x8fa3b8 : 0xa9bfd2, transparent: true, opacity: 0.7, fog: false, depthWrite: false })); rainObj.frustumCulled = false; scene.add(rainObj);
+    }
+    if (rainObj) rainObj.visible = w === "rain";
+  }
   const applyHidden = () => { for (const s of skinPick) for (const o of s.objs) if (o.userData.part) o.visible = !hiddenParts.has(o.userData.part as string); };
   let rings: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
   let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
@@ -312,8 +343,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       pins.filter((x) => x.b === bi && x.f === fi), desks.filter((x) => x.b === bi && (x.f === fi || x.tripF === fi)), props.filter((x) => x.b === bi && x.f === fi), tours.filter((x) => x.b === bi && x.f === fi),
     ]);
     const hitMat = new THREE.MeshBasicMaterial();
-    scene.add(new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI));
-    const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+    hemiL = new THREE.HemisphereLight(0xffffff, K.ground, K.hemi * Math.PI); scene.add(hemiL);
+    const sun = new THREE.DirectionalLight(0xffffff, K.sun * Math.PI); sunL = sun; sun.position.set(70, 120, 50); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
     Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 320 }); scene.add(sun);
     // แคมปัสจริง (มีสภาพแวดล้อม): พื้นดินทึบแทนพื้นตาราง
     const hasEnv = buildings.some((b) => b.skin);
@@ -640,7 +671,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       seq.forEach((a, i) => { const c = seq[(i + 1) % seq.length], load = [2, 1, 3, 0, 2, 1][i % 6]; legs.push({ t0: t, t1: t + 3.4, a, c: a, move: false, riders: load }); t += 3.4; const dur = Math.abs(c - a) * 1.15; legs.push({ t0: t, t1: t + dur, a, c, move: true, riders: load }); t += dur; });
       lifts.push({ b: bi, n, g, car, shaft, door, riders, legs, total: t, h });
     });
-    applyHidden();
+    applyHidden(); rainObj = null; applyAtmos(false);
     campusPart = null; campGhost = null; campSel = null; buildCampus();
     syncSel(); syncGhost(); syncOpening(); size();
   }
@@ -820,6 +851,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cur.r += (goal.r / zoom - cur.r) * k;
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
     cam.lookAt(cur.x, cur.y, cur.z);
+    if (rainObj?.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z);
     renderer.render(scene, cam); placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
@@ -973,6 +1005,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },
+    setAtmos(a) { atmos = a; applyAtmos(true); flush(); },
     setHiddenParts(list) { hiddenParts = new Set(list); applyHidden(); flush(); },
     setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); flush(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
