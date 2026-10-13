@@ -677,7 +677,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   }
   /** ทิ้งการแก้ที่ค้าง กลับไปใช้ค่าที่บันทึกไว้ล่าสุด */
   async function cancelPending() {
-    if (!(await confirm({ title: `ทิ้งการแก้ ${dirty} รายการ?`, description: "ผังกลับไปเป็นค่าที่บันทึกไว้ล่าสุด และเลิกทำไม่ได้ · ถ้าจะย้อนทีละขั้นใช้ปุ่ม “เลิกทำ”" }))) return;
+    if (!(await confirm({ title: `ทิ้งการแก้ ${dirty} รายการ?`, description: "ผังกลับไปเป็นค่าที่บันทึกไว้ล่าสุด และเลิกทำไม่ได้ · ถ้าจะย้อนทีละขั้นใช้ปุ่ม “เลิกทำ”", confirmLabel: "ทิ้งการแก้" }))) return;
     clearPend(); dropTempSel();
     setBuildings(propBuildings); setCampus(campusProps); setOpenSel(null);
   }
@@ -691,7 +691,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     if (level === "building" && building && building.floors.length) go(b, 0);
   }
   /** ออกจากโหมดแก้ไข: การแก้ที่ค้างถูกบันทึกก่อน (ทิ้งการแก้ = ปุ่ม "ยกเลิกการแก้" ในแถบที่ค้าง) */
-  function exitEdit() { if (dirty > 0) savePending(); dropArms(); setCamSel(null); setOpenSel(null); setBldSel(null); setEdit(false); }
+  function exitEdit() { if (dirty > 0) savePending(); redoStack.current = []; syncHistN(); dropArms(); setCamSel(null); setOpenSel(null); setBldSel(null); setEdit(false); }
   /** สลับไปแก้ในอาคาร: กลับไปชั้นล่าสุดที่เปิดดู ไม่มีก็ชั้นล่างสุดของอาคารแรกที่มีชั้น */
   function editInside() {
     const last = lastIn.current, bi = last && buildings[last.b]?.floors[last.f] ? last.b : b !== null && buildings[b].floors.length ? b : buildings.findIndex((x) => x.floors.length > 0);
@@ -711,7 +711,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   function pickGroup(g: PropGroup | "opening" | "desk") { setPropGroup(g); dropArms(); }
   // ออกจากหน้าทั้งที่ยังมีการแก้ค้าง (ปิดแท็บ รีเฟรช หรือกดลิงก์/เมนูในแอป) → ถามก่อน · ปิดไว้ตอนอยู่ในตัววาดผัง เพราะตอนนั้นกล่องถามของหน้านี้ไม่ได้ถูกวาด ลิงก์จะกดไม่ติด
   const exitDialog = usePageExitGuard(dirty > 0 && !editing);
-  const pendBar = (dirty > 0 || saving || histN.redo > 0) && (
+  const pendBar = (dirty > 0 || saving || (edit && histN.redo > 0)) && (
     <div className="nxfp-note nxfp-pend" role="status" data-ui="">
       <span>{saving ? "กำลังบันทึก…" : dirty > 0 ? <>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</> : "เลิกทำครบแล้ว — ผังตรงกับที่บันทึกไว้"}</span>
       <span className="nxfp-pend-act">
