@@ -556,18 +556,21 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // ลิฟต์
     buildings.forEach((b, bi) => {
       const n = b.floors.length, r = b.floors.map((rs) => rs.find((x) => x.kind === "lift")).find(Boolean); if (!r || n < 2) return;
-      const [kx, kz] = plateScale(b.size), [x0, z0] = toLocal(r.x, r.y), cw = clamp(r.w * PLATE_W * kx - 0.3, 0.8, 2.2), cd = clamp(r.h * PLATE_D * kz - 0.3, 0.8, 2.2), h = 1.5;
+      const [kx, kz] = plateScale(b.size), [x0, z0] = toLocal(r.x, r.y), cw = clamp(r.w * PLATE_W * kx - 0.2, 1.5, 2.6), cd = clamp(r.h * PLATE_D * kz - 0.2, 1.5, 2.6), h = 1.9;
       const g = new THREE.Group(); g.position.set(b.pos[0], 0, b.pos[1]); g.rotation.y = b.rot ?? 0; g.visible = false;
       const car = new THREE.Group(); car.position.set((x0 + (r.w * PLATE_W) / 2) * kx, 0, (z0 + (r.h * PLATE_D) / 2) * kz);
       const edge = new THREE.LineBasicMaterial({ color: K.trim });
-      car.add(new THREE.Mesh(new THREE.BoxGeometry(cw, h, cd).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.16, depthWrite: false })));
+      car.add(new THREE.Mesh(new THREE.BoxGeometry(cw, h, cd).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.28, depthWrite: false })));
+      // ไฟเพดานของตู้ (แผ่นสว่าง + แสงจริงส่องพื้นชั้นรอบตู้) ให้เห็นตู้ชัดเมื่อมองทั้งตึก
+      car.add(new THREE.Mesh(new THREE.BoxGeometry(cw * 0.8, 0.05, cd * 0.8).translate(0, h - 0.03, 0), new THREE.MeshBasicMaterial({ color: 0xfff1c9 })));
+      const glow = new THREE.PointLight(0xffe2a0, 9, 7, 1.6); glow.position.set(0, h * 0.6, 0); car.add(glow);
       car.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(cw, h, cd).translate(0, h / 2, 0)), edge));
       car.add(new THREE.Mesh(new THREE.BoxGeometry(cw, 0.06, cd).translate(0, 0.03, 0), new THREE.MeshLambertMaterial({ color: K.strong })));
       const door = new THREE.Mesh(new THREE.BoxGeometry(cw * 0.7, h * 0.86, 0.04).translate(0, h * 0.45, cd / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); car.add(door);
       const riders = [0, 1, 2].map((i) => {
         const p = new THREE.Group(), shirt = new THREE.MeshLambertMaterial({ color: K.shirt[(bi + i * 2) % K.shirt.length] });
-        p.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.62, 10).translate(0, 0.37, 0), shirt), new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 9).translate(0, 0.84, 0), new THREE.MeshLambertMaterial({ color: K.skin[i % K.skin.length] })));
-        p.position.set((i - 1) * Math.min(0.34, cw / 4), 0.06, i === 1 ? -cd * 0.18 : cd * 0.1); car.add(p); return p;
+        p.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.82, 10).translate(0, 0.47, 0), shirt), new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 9).translate(0, 1.1, 0), new THREE.MeshLambertMaterial({ color: K.skin[i % K.skin.length] })));
+        p.position.set((i - 1) * Math.min(0.46, cw / 3.6), 0.06, i === 1 ? -cd * 0.18 : cd * 0.1); car.add(p); return p;
       });
       // ปล่องลิฟต์: ราวตั้งสี่มุม (สูง 1 หน่วย ยืดตามระยะชั้นทุกเฟรม)
       const shaft = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sz]) => [new THREE.Vector3((sx * (cw + 0.16)) / 2, 0, (sz * (cd + 0.16)) / 2), new THREE.Vector3((sx * (cw + 0.16)) / 2, 1, (sz * (cd + 0.16)) / 2)])), new THREE.LineBasicMaterial({ color: K.line, transparent: true, opacity: 0.55 }));

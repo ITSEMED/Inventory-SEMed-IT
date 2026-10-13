@@ -19,6 +19,7 @@ const COLORS: Record<string, number> = {
   cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
+const H115 = 21.25 / 17.2;
 const THAI = '"Noto Sans Thai", "Leelawadee UI", "Sarabun", "Tahoma", sans-serif';
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
@@ -319,5 +320,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     }
     if (lits[code].length) parts[code].group.add(new THREE.Mesh(mergeGeometries(lits[code]), keep(new THREE.MeshBasicMaterial({ color: 0xf6d58a }))));
   }
+  // ความสูงชั้นของ 115: ผู้ใช้ประเมินจากการยืนในอาคารว่าชั้นละ 4–4.5 ม. (2569-10-13) รูปทรงข้างบนวาดไว้ชั้นละ ~3.4 ม. (รวม 17.2 ม.) จึงยืดแนวตั้งให้ได้ชั้นละ ~4.25 ม. (รวม ~21 ม.)
+  parts["115"].group.scale.y = H115;
   return parts;
 }
