@@ -51,7 +51,7 @@ export function registryFloor(location: string | null | undefined, buildings: { 
  * หน่วยเมตรบนพื้นแคมปัส: w/e = ขอบตะวันตก/ตะวันออก · ตัวเดิมยาว 30 กว้าง 15.5 ปลายใต้อยู่ที่ z = -7 · ส่วนต่อเติมลึก 17 (เหนือ-ใต้) ผนังหน้าถอยจากแนวหน้าของตัวเดิม ด้านหน้า (ตะวันตก) มีหลังคาคลุมจุดรับส่งยื่นถึงขอบซอย (ตามรูปถ่ายที่ผู้ใช้ส่ง)
  * ขนาดส่วนต่อเติมกะจากภาพดาวเทียมและรูปถ่าย ผู้ใช้ยังไม่ยืนยันตัวเลข · Site.buildingW/H ของอาคาร 111 ต้องเท่ากับ B111.size · ผิวนอกใน scene/campus-env.ts ใช้ค่าชุดนี้
  */
-const MAIN_111 = { len: 30, w: 28.25, e: 43.75, south: -7 }, ANNEX_111 = { len: 17, w: 30, e: 49.5 };
+const MAIN_111 = { len: 30, w: 29.25, e: 44.75, south: -7 }, ANNEX_111 = { len: 17, w: 31, e: 50.5 };
 export const B111 = (() => {
   const west = Math.min(MAIN_111.w, ANNEX_111.w), east = Math.max(MAIN_111.e, ANNEX_111.e), size: [number, number] = [MAIN_111.len + ANNEX_111.len, east - west];
   const fy = (x: number) => (east - x) / size[1];

@@ -11,7 +11,7 @@ import type { EnvPart } from "./campus-env";
 
 type Mat = THREE.Material & { opacity: number };
 export type RealCode = "115" | "111" | "123";
-/** ตำแหน่งกลางอาคารที่รูปทรงในไฟล์นี้ยึด (ต้องตรงกับ CAMPUS_POS / B111.pos ใน ../floor-view.pure.ts) — ฉากเลื่อนกลุ่มตามระยะที่อาคารถูกย้าย */
+/** ตำแหน่งกลางอาคารที่รูปทรงในไฟล์นี้วาดไว้ — ฉากเลื่อนกลุ่มด้วย (ตำแหน่งอาคารจริง − ค่านี้) · อาคาร 111 วาดไว้ที่ 38.875 แต่ตำแหน่งจริง (B111.pos) คือ 39.875 จึงถูกเลื่อนไปทางตะวันออก 1 ม. เสมอ: พิกัด x ของ 111 ในไฟล์นี้ + 1 = พิกัดบนแคมปัส */
 export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "111": [38.875, -30.5], "123": [-15, 48] };
 
 const COLORS: Record<string, number> = {
@@ -202,8 +202,8 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('band', slabAt(M111.x0 - 0.25, M111.x1 + 0.25, M111.h, M111.h + 0.9, M111.z0 - 0.25, M111.z1 + 0.25));           // แผงขอบหลังคาสีเทา
     add('roof', gable(M111.z1 - M111.z0 + 0.4, M111.x1 - M111.x0 + 0.3, 1.5, (M111.x0 + M111.x1) / 2, M111.h + 0.6, (M111.z0 + M111.z1) / 2, false));
     // ผนังหินกาบสีน้ำตาลทองสูงเลยหลังคา ปลายด้านใต้ หันเข้าซอย + เลข ๑๑๑
-    add('stone', boxUV(slabAt(M111.x0 - 0.7, M111.x0, 0, 10.4, -15.6, -7.2), 0.22, 0.22));
-    label([{ t: '๑๑๑', color: '#e8c56f', px: 300, weight: 700 }], 5.2, 1.8, M111.x0 - 0.73, 8.9, -11.4, YAW.W, 'center');
+    add('stone', boxUV(slabAt(M111.x0 - 0.3, M111.x0, 0, 10.4, -15.6, -7.2), 0.22, 0.22));
+    label([{ t: '๑๑๑', color: '#e8c56f', px: 300, weight: 700 }], 5.2, 1.8, M111.x0 - 0.33, 8.9, -11.4, YAW.W, 'center');
     // ผนังด้านซอย: หน้าต่างกระจกไม่กี่บาน คอมเพรสเซอร์เรียงบนหิ้ง
     const xw = M111.x0;
     win(xw, 5.4, -30.5, YAW.W, 2.2, 1.5); win(xw, 5.4, -26.2, YAW.W, 2.2, 1.5); win(xw, 5.6, -19.6, YAW.W, 1.6, 0.8); win(xw, 5.6, -17.6, YAW.W, 1.2, 0.8);
@@ -255,12 +255,12 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     // ราวสเตนเลสหน้าทางเข้า ลานคอนกรีตพิมพ์ลาย ป้ายหิน ป้อมโค้งขาวคาดทอง
     add('concrete', slabAt(33.3, AX.x0, 0, 0.32, -51.9, -41.2)); add('concrete', beam([33.8, 0.04, -40.0], [33.8, 0.3, -41.3], 0.06, 1.4));   // ชานยกพื้นหน้าประตู + ทางลาด
     for (const z of [-50.0, -46.3, -42.8]) { for (const y of [0.85, 1.25]) add('steel', slabAt(33.32, 33.38, y, y + 0.05, z - 1.6, z + 1.6)); for (const dz of [-1.6, 0, 1.6]) add('steel', cyl(0.03, 0.03, 1.0, 6, 33.35, 0.3, z + dz)); }
-    win(26.94, 1.55, AX.z1 + 0.2, YAW.W, 0.9, 0.7);                                                                  // ช่องหน้าต่างของป้อม
+    win(26.64, 1.55, -36.2, YAW.W, 0.8, 0.7);                                                                  // ช่องหน้าต่างของป้อม
     add('stamp', boxUV(slabAt(26.8, AX.x0, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1));
     add('stone', boxUV(slabAt(27.0, 27.5, 0, 2.3, -59.5, -54.9), 0.3, 0.3)); add('white', slabAt(26.9, 29.0, 0, 0.5, -60, -54.6));
     add('dark', slabAt(26.9, 27.0, 0.7, 2.0, -58.6, -55.6));
     label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -57.1, YAW.W, 'center');
-    add('white', cyl(1.35, 1.35, 3.0, 28, 28.3, 0, AX.z1 + 0.2)); add('gold', cyl(1.38, 1.38, 0.3, 28, 28.3, 2.75, AX.z1 + 0.2)); add('white', cyl(1.45, 1.45, 0.12, 28, 28.3, 3.05, AX.z1 + 0.2));
+    add('white', cyl(0.9, 0.9, 3.0, 28, 27.55, 0, -36.2)); add('gold', cyl(0.93, 0.93, 0.3, 28, 27.55, 2.75, -36.2)); add('white', cyl(1.0, 1.0, 0.12, 28, 27.55, 3.05, -36.2));
     // หลังคาแบนชั้นล่างด้านเหนือ (หลังบันได)
     add('roofW', slabAt(33, 38, 6.2, 6.5, AX.z0 - 3.2, AX.z0)); add('wallB', slabAt(35.4, 38, 0, 6.2, AX.z0 - 2.9, AX.z0));
   }
@@ -297,10 +297,13 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
 
   // ปลายใต้ของ 111 (ติดบ้านข้างเคียง): ขั้นบันไดกับทางเดินแคบเข้าประตูหลัง (ผู้ใช้แจ้ง 2569-10-12)
   cur = "111";
-  for (let i = 0; i < 4; i++) add("concrete", slabAt(27 + i * 0.4, 27.4 + i * 0.4, 0, 0.16 * (i + 1), -6.95, -5.95));
-  add("concrete", slabAt(28.25, 45.75, 0, 0.64, -6.95, -5.95));
-  add("concrete", slabAt(43.75, 45.75, 0, 0.64, -37, -6.95)); add("band", slabAt(45.75, 45.97, 0, 2.6, -37, -5.95));
-  add("steel", beam([44.75, 0.64, -17], [44.75, 3.7, -23], 0.12, 1.3)); add("steel", slabAt(43.75, 45.6, 3.62, 3.7, -25, -23)); add("steel", beam([45.5, 1.6, -17], [45.5, 4.7, -23], 0.05)); add("red", slabAt(43.69, 43.75, 3.7, 5.9, -24.6, -23.6)); add("wood", slabAt(31.2, 32.1, 0.64, 2.7, -7.02, -6.96)); add("white", slabAt(31, 32.3, 2.8, 2.9, -7, -6.4));
+  for (let i = 0; i < 4; i++) add("concrete", slabAt(25.25 + i * 0.4, 25.65 + i * 0.4, 0, 0.16 * (i + 1), -6.95, -5.95));
+  add("concrete", slabAt(26.85, 45.75, 0, 0.64, -6.95, -5.95)); add("concrete", slabAt(26.85, 28.25, 0, 0.1, -35.3, -6.95));
+  add("concrete", slabAt(43.75, 45.75, 0, 0.64, -52.3, -6.95)); add("band", slabAt(45.75, 45.97, 0, 2.6, -52.3, -5.95));
+  add("steel", beam([44.35, 0.64, -20.8], [44.35, 3.7, -14.6], 0.12, 1.1)); add("steel", slabAt(43.75, 44.95, 3.62, 3.7, -14.6, -7.4)); add("steel", beam([44.92, 1.6, -20.8], [44.92, 4.7, -14.6], 0.05)); add("steel", slabAt(44.9, 44.95, 4.65, 4.7, -14.6, -7.4));
+  for (const z of [-14.6, -11, -7.45]) add("steel", cyl(0.03, 0.03, 1.0, 6, 44.92, 3.7, z)); for (const z of [-14.5, -7.5]) add("steel", cyl(0.05, 0.05, 3.0, 6, 44.85, 0.64, z));
+  add("dark", slabAt(43.75, 43.83, 3.7, 6.2, -13.6, -8.4)); add("glass", slabAt(43.83, 43.86, 3.8, 6.1, -13.5, -8.5)); add("dark", slabAt(43.83, 43.88, 3.8, 6.1, -11.03, -10.97));
+  add("dark", slabAt(30, 35.6, 0.64, 3.2, -7, -6.92)); add("glass", slabAt(30.1, 35.5, 0.74, 3.1, -6.92, -6.89)); for (const x of [31.9, 33.7]) add("dark", slabAt(x - 0.03, x + 0.03, 0.74, 3.1, -6.92, -6.87)); add("white", slabAt(29.8, 35.8, 3.3, 3.4, -7, -6.1));
   // กลางคืน: โถงกระจกของ 115 สว่าง
   if (dark) lits["115"].push(new THREE.PlaneGeometry(11.2, 6.4).rotateY(Math.PI / 2).translate(BOX.x0 + 0.06, 3.6, -1.8));
 

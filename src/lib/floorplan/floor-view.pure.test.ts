@@ -51,16 +51,16 @@ test("ประเภทการใช้งานที่ตั้งเอ�
 
 test("อาคาร 111 รวมส่วนต่อเติม: แผ่นชั้นเดียวครอบสองก้อน ตัวเดิมอยู่ที่เดิมบนพื้นแคมปัส", () => {
   assert.deepEqual(B111.size, [47, 21.25]);
-  assert.deepEqual(campusPositions(["111"], [B111.size])[0], [38.875, -30.5]);
+  assert.deepEqual(campusPositions(["111"], [B111.size])[0], [39.875, -30.5]);
   assert.equal(campusSkin("111", B111.size), "111");
   // ข้อมูลอาคารยังเป็นขนาดเดิม (ยังไม่รวมส่วนต่อเติม) = ตำแหน่งและผิวนอกแบบเดิม
-  assert.deepEqual(campusPositions(["111"], [[30, 15.5]])[0], [36, -22]);
-  assert.deepEqual(campusPositions(["111"])[0], [36, -22]);
+  assert.deepEqual(campusPositions(["111"], [[30, 15.5]])[0], [37, -22]);
+  assert.deepEqual(campusPositions(["111"])[0], [37, -22]);
   assert.equal(campusSkin("111", [30, 15.5]), "111s");
   // แผ่นหมุน -90°: สัดส่วน x → ใต้ (z เพิ่ม) · สัดส่วน y → ตะวันตก (x ลด) — จุดบนผังเดิมต้องตกที่เดิมบนพื้นแคมปัสหลังรวม
   const world = (pos: [number, number], size: readonly [number, number], x: number, y: number) => [pos[0] - (y - 0.5) * size[1], pos[1] + (x - 0.5) * size[0]];
   for (const [x, y] of [[0, 0], [1, 1], [0.31, 0.58], [0.95, 0.1]]) {
-    const before = world([36, -22], [30, 15.5], x, y), after = world(B111.pos, B111.size, ...to111Merged(x, y));
+    const before = world([37, -22], [30, 15.5], x, y), after = world(B111.pos, B111.size, ...to111Merged(x, y));
     assert.ok(Math.abs(before[0] - after[0]) < 1e-9 && Math.abs(before[1] - after[1]) < 1e-9, `(${x}, ${y}) ย้ายจาก ${before} ไป ${after}`);
   }
   // ปลายด้านห้องโถง (x = 0 ของผังเดิม) ติดส่วนต่อเติม ซึ่งอยู่ทางเหนือ
