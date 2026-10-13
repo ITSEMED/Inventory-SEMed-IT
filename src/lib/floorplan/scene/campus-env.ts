@@ -584,7 +584,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     // กล่องรับการกด: ของที่ตั้งบนพื้นสูงอย่างน้อย 1.2 ม. ให้กดติดง่าย · พื้นราบบางเท่าตัวจริง ไม่งั้นกล่องของพื้นจะกลืนของเตี้ยที่วางอยู่บนมัน (รถสปอร์ตสูง 1.1 ม. เคยกดไม่ติดเลย)
     const hh = isCampusGround(p.type) ? Math.max(def.h, 0.12) : Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
-    hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
+    hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit);
+    // ชิ้นที่ล็อกไม่รับการกดในฉาก (เลือกได้จากรายการเท่านั้น) — กล่องยังอยู่ในกลุ่มให้ถูกเก็บกวาดพร้อมกัน
+    if (!p.locked) part.hits.push(hit);
   }
   if (pools.length) {
     // วงแสง: แผ่นราบลายไล่จางจากกลาง ผสมแบบบวกสี · ดวงไฟ: ทรงกลมเรือง

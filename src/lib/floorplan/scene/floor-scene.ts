@@ -135,6 +135,8 @@ export interface FloorSceneHandle {
   /** เลื่อนมุมมองตามแนวจอ หน่วยพิกเซล (บวก = ภาพเลื่อนไปทางขวา / ลง) */
   panBy(dx: number, dy: number): void;
   resetView(): void;
+  /** มุมกล้องรอบแกนตั้ง (เรเดียน · 0 = กล้องอยู่ทางใต้ มองไปทางเหนือ) — ใช้แปลงลูกศร "ตามที่เห็นบนจอ" เป็นทิศบนพื้น */
+  yaw(): number;
   /** ภาพของมุมที่ดูอยู่เป็น PNG (ไม่รวมป้ายและปุ่มที่เป็น HTML) */
   snapshot(): Promise<Blob | null>;
   /** เพดานของ devicePixelRatio (2 = สูง · 1.25 = สมดุล · 0.75 = ประหยัด) */
@@ -1060,6 +1062,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },
+    yaw() { return cur.yaw; },
     snapshot() { if (dead) return Promise.resolve(null); frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
     setQuality(q) { quality = q; size(); flush(); },
     dispose() {

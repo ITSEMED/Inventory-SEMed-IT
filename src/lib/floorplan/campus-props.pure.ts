@@ -63,7 +63,7 @@ export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEnt
 /** ช่วงความสูงที่ตั้งได้ เทียบกับความสูงของคลัง */
 export const CAMPUS_H_MIN = 0.3, CAMPUS_H_MAX = 3;
 
-export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null }
+export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้จนกว่าจะปลดล็อกจากรายการ */ locked?: boolean }
 export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160, CAMPUS_RANGE = 260;
 const snap = (v: number) => Math.round(v / CAMPUS_SNAP) * CAMPUS_SNAP;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

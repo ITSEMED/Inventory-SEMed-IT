@@ -272,7 +272,7 @@ async function getData(seePeople: boolean) {
   try { const v: unknown = seqRow?.value ? JSON.parse(seqRow.value) : null; if (Array.isArray(v)) checkSequence = v.filter((t): t is string => typeof t === "string" && CHECK_STATION_TYPES.includes(t)); } catch { /* ค่าเสีย = ใช้ค่าเริ่มต้น */ }
 
   // ของวางระดับแคมปัส (กำแพง ลานจอด ฯลฯ) — ชนิดที่ถูกลบจากคลังภายหลังข้ามไม่ส่ง
-  const campusProps: CampusProp[] = (await prisma.campusProp.findMany({ orderBy: { id: "asc" }, select: { id: true, type: true, x: true, z: true, rotation: true, w: true, d: true, h: true } })).filter((p) => CAMPUS_PROP_BY_TYPE[p.type]);
+  const campusProps: CampusProp[] = (await prisma.campusProp.findMany({ orderBy: { id: "asc" }, select: { id: true, type: true, x: true, z: true, rotation: true, w: true, d: true, h: true, locked: true } })).filter((p) => CAMPUS_PROP_BY_TYPE[p.type]);
 
   const hidRow = await prisma.appSetting.findUnique({ where: { key: "floorplan_hidden_parts" } });
   let hiddenParts: string[] = [];
