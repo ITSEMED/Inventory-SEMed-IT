@@ -8,7 +8,7 @@ import { logAudit } from "./audit";
 import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
-import { CAMPUS_PROP_BY_TYPE, normalizeCampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_PROP_BY_TYPE, normalizeCampusProp } from "@/lib/floorplan/campus-props.pure";
 import { FLOOR_FINISHES, WALL_FINISHES, isFloorFinish, isWallFinish } from "@/lib/floorplan/finishes.pure";
 import { OPENING_BY_TYPE, OPENING_MAX_W, OPENING_MIN_W, USAGE_VALUES, type LayoutRows } from "@/lib/floorplan/editor.pure";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
@@ -489,6 +489,20 @@ export async function deleteProp(id: number): Promise<ActionResult> {
     const { email } = await requireCap("network:delete");
     const row = await prisma.floorProp.delete({ where: { id } });
     await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "delete", byEmail: email, summary: `เอา${propLabel(row.type)}ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** บันทึกรายการชิ้นส่วนติดอาคารที่เอาออกจากผัง (ซ่อน) — ทั้งชุด · ชิ้นที่ไม่อยู่ในรายการ = แสดงตามเดิม */
+export async function saveHiddenParts(parts: string[]): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    const list = [...new Set(parts.filter((k) => typeof k === "string" && BUILTIN_PARTS[k]))];
+    await prisma.appSetting.upsert({ where: { key: "floorplan_hidden_parts" }, create: { key: "floorplan_hidden_parts", value: JSON.stringify(list) }, update: { value: JSON.stringify(list) } });
+    await logAudit({ entity: "floorplan", action: "update", byEmail: email, entityRef: "ชิ้นส่วนติดอาคาร", summary: list.length ? `เอาชิ้นส่วนติดอาคารออกจากผัง: ${list.map((k) => BUILTIN_PARTS[k]).join(" · ")}` : "นำชิ้นส่วนติดอาคารกลับมาแสดงครบทุกชิ้น" });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

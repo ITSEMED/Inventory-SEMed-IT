@@ -274,20 +274,23 @@ async function getData(seePeople: boolean) {
   // ของวางระดับแคมปัส (กำแพง ลานจอด ฯลฯ) — ชนิดที่ถูกลบจากคลังภายหลังข้ามไม่ส่ง
   const campusProps: CampusProp[] = (await prisma.campusProp.findMany({ orderBy: { id: "asc" }, select: { id: true, type: true, x: true, z: true, rotation: true, w: true, d: true, h: true } })).filter((p) => CAMPUS_PROP_BY_TYPE[p.type]);
 
-  return { buildings, pickable, employees, linkable, checkSequence, campusProps };
+  const hidRow = await prisma.appSetting.findUnique({ where: { key: "floorplan_hidden_parts" } });
+  let hiddenParts: string[] = [];
+  try { const v: unknown = hidRow?.value ? JSON.parse(hidRow.value) : null; if (Array.isArray(v)) hiddenParts = v.filter((t): t is string => typeof t === "string"); } catch { /* ค่าเสีย = ไม่ซ่อนอะไร */ }
+  return { buildings, pickable, employees, linkable, checkSequence, campusProps, hiddenParts };
 }
 
 export default async function FloorPlanPage() {
   const op = await getOperator();
   const [canEdit, seePeople] = await Promise.all([op.isSystemAdmin ? true : hasCap("network:update"), canSeeDeskPeople(op)]);
-  const { buildings, pickable, employees, linkable, checkSequence, campusProps } = await getData(seePeople);
+  const { buildings, pickable, employees, linkable, checkSequence, campusProps, hiddenParts } = await getData(seePeople);
 
   return (
     <PageShell title="แผนผังอาคาร 3 มิติ" subtitle="ตำแหน่งอุปกรณ์เครือข่ายรายอาคารและรายชั้น">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} campusProps={campusProps} />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} campusProps={campusProps} hiddenParts={hiddenParts} />
         </div>
       </div>
     </PageShell>

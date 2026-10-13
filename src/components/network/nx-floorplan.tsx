@@ -8,14 +8,14 @@ import { toast, Toaster } from "sonner";
 import { Search, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
-import { addPlacement, updateBuildingShape, createCampusProp, createDesk, createProp, deleteCampusProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveRoomOpenings, setRoomFinish, removePlacement, renameRoom, updateCampusProp, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
+import { addPlacement, updateBuildingShape, createCampusProp, createDesk, createProp, deleteCampusProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveHiddenParts, saveRoomOpenings, setRoomFinish, removePlacement, renameRoom, updateCampusProp, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
 import { CAT, FALLBACK, STATUS_TH, nameOf, subOf } from "@/app/(main)/network/floorplan/floor-shared";
 import { BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import type { BuildingDTO, DeskDTO, DeskEmployeeOption, PlaceAsset, PlacementDTO, PropDTO, PropLinkAsset } from "@/app/(main)/network/floorplan/page";
 import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, roomAt, roomOpenings, roomRects, roomWallRuns, PLATE_D, PLATE_W, type Pt, type WalkRoom } from "@/lib/floorplan/floor-walk.pure";
 import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
-import { CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -93,8 +93,8 @@ function Glyph({ code }: { code: string }) {
   return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
 }
 
-export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence, campusProps }: {
-  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[]; campusProps: CampusProp[];
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence, campusProps, hiddenParts }: {
+  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[]; campusProps: CampusProp[]; /** ชิ้นส่วนติดอาคารที่เอาออกจากผังแล้ว (รหัสใน BUILTIN_PARTS) */ hiddenParts: string[];
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
@@ -145,6 +145,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const canAct = canEdit && edit;
   /** อาคารที่กดเลือกในโหมดแก้ไขนอกอาคาร (เน้นแถวในการ์ดตำแหน่งอาคาร) */
   const [bldSel, setBldSel] = useState<number | null>(null);
+  /** ชิ้นส่วนติดอาคาร: hidden = ที่เอาออกจากผังแล้ว (บันทึกทันที) · partSel = ชิ้นที่กดเลือกในฉาก */
+  const [hidden, setHidden] = useState(hiddenParts);
+  useEffect(() => setHidden(hiddenParts), [hiddenParts]);
+  const [partSel, setPartSel] = useState<string | null>(null);
+  function changeHidden(next: string[]) {
+    setHidden(next); setPartSel(null);
+    startTransition(async () => { const res = await saveHiddenParts(next); if (!res.success) { toast.error(res.error ?? "บันทึกไม่สำเร็จ"); setHidden(hiddenParts); } router.refresh(); });
+  }
   /** ชั้นล่าสุดที่เปิดดู — ปุ่ม "ในอาคาร" ของโหมดแก้ไขพากลับมาที่นี่ */
   const lastIn = useRef<{ b: number; f: number } | null>(null);
   const [top, setTop] = useState(false);
@@ -235,7 +243,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
 
   function go(nb: number | null, nf: number | null) {
     if (nb !== null && nf !== null) lastIn.current = { b: nb, f: nf };
-    setBldSel(null); setAt({ b: nb, f: nf }); setFly(null); setCamSel(null); setCamArm(null); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setOpenArm(null); setOpenSel(null); setRename(false); setRenaming(null); setPage(1);
+    setBldSel(null); setPartSel(null); setAt({ b: nb, f: nf }); setFly(null); setCamSel(null); setCamArm(null); setSel(null); setDesk(null); setDeskArm(null); setArm(null); setProp(null); setPropArm(null); setOpenArm(null); setOpenSel(null); setRename(false); setRenaming(null); setPage(1);
     const params = new URLSearchParams(window.location.search);
     params.set("building", nb === null ? "topology" : String(buildings[nb].siteId));
     if (nb !== null && nf !== null) params.set("floor", String(buildings[nb].floors[nf].floorNo)); else params.delete("floor");
@@ -888,10 +896,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
-                onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onBuildingPick: (nb) => { setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
+                onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
                 onBuilding: (nb) => go(nb, null), onFloor: (nb, nf) => go(nb, nf), onPlace: (x, y) => (propArm ? placeProp(x, y) : deskArm !== null ? placeDesk(x, y) : place(x, y)), onMove: move, onDesk: (id) => { setDesk(id); setSel(null); setProp(null); setTab("desk"); setPage(1); },
                 onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
@@ -1214,6 +1222,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             );
           })()}
 
+          {level === "campus" && canAct && partSel && BUILTIN_PARTS[partSel] && !selCam && (
+            <div className="nxfp-box"><div className="nxfp-det">
+              <div className="nxfp-dh"><CampusGlyph /><div><b>{BUILTIN_PARTS[partSel]}</b><span>ชิ้นส่วนที่ปั้นติดกับตัวอาคาร</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setPartSel(null)}><X size={18} /></button></div>
+              <p className="nx-note">ชิ้นนี้เป็นส่วนหนึ่งของรูปทรงอาคาร จึงขยับไม่ได้ — เอาออกจากผังได้ และนำกลับมาได้ทีหลังจากการ์ด “ตำแหน่งอาคาร”</p>
+              <div className="nxfp-row"><button className="nx-chip crit" onClick={() => changeHidden([...hidden, partSel])}>เอาออกจากผัง</button></div>
+            </div></div>
+          )}
           {level === "campus" && canAct && !selCam && !selPin && !selDesk && !selProp && (
             <div className="nxfp-box"><div className="nxfp-det">
               <div className="nxfp-dh"><CampusGlyph /><div><b>ตำแหน่งอาคาร</b><span>ขยับทีละ 1 เมตร ตามทิศจริง · ถนนและสิ่งรอบข้างไม่ขยับตาม</span></div></div>
@@ -1226,6 +1241,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   <button className="nxfp-ic" aria-label={`ขยับ${bd.name}ไปทางตะวันออก`} onClick={() => nudgeBuilding(bi, 1, 0)}>→</button>
                 </div>
               ); })}
+              {hidden.filter((k) => BUILTIN_PARTS[k]).length > 0 && (
+                <div className="nxfp-own">
+                  <span className="nxfp-ownh">ชิ้นส่วนติดอาคารที่เอาออกแล้ว · {hidden.filter((k) => BUILTIN_PARTS[k]).length}</span>
+                  {hidden.filter((k) => BUILTIN_PARTS[k]).map((k) => (
+                    <div key={k} className="nxfp-nudge"><span>{BUILTIN_PARTS[k]}</span><button className="nx-chip" onClick={() => changeHidden(hidden.filter((v) => v !== k))}>นำกลับ</button></div>
+                  ))}
+                </div>
+              )}
             </div></div>
           )}
           {selCam && !selPin && !selDesk && !selProp && (() => {

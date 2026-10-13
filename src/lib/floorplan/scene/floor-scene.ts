@@ -102,6 +102,8 @@ export interface FloorSceneEvents {
   onCampusProp?(id: number | null): void;
   /** โหมดแก้ไขที่ระดับแคมปัส: กดอาคาร (ไม่เข้าอาคาร — ใช้เลือกอาคารที่จะขยับ) */
   onBuildingPick?(b: number): void;
+  /** โหมดแก้ไขที่ระดับแคมปัส: กดชิ้นส่วนที่ปั้นติดผิวนอกของอาคาร (รหัสใน campus-props.pure.ts BUILTIN_PARTS) */
+  onPartPick?(part: string): void;
   /** โหมดแก้ไขที่ระดับแคมปัส: ลากชิ้นที่เลือกอยู่ไปวางที่ใหม่ (x, z = เมตรบนพื้นแคมปัส ปัดลงตารางแล้ว) */
   onCampusMove?(id: number, x: number, z: number): void;
   /** โหมดแก้ไขในชั้น: ลากของวางหรือโต๊ะที่เลือกอยู่ไปวางที่ใหม่ (x, y = สัดส่วน 0..1 ปัดลงตารางแล้ว) */
@@ -119,6 +121,8 @@ export interface FloorSceneHandle {
   setDark(dark: boolean): void;
   /** ไฟในอาคารเปิดอยู่ไหม — เปิดตอนฉากเป็นกลางคืน: ภายในชั้นใช้สีชุดสว่าง และดาวน์ไลท์มีวงแสงบนพื้น */
   setLights(on: boolean): void;
+  /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง (ซ่อน) */
+  setHiddenParts(list: string[]): void;
   zoomBy(factor: number): void;
   /** เลื่อนมุมมองตามแนวจอ หน่วยพิกเซล (บวก = ภาพเลื่อนไปทางขวา / ลง) */
   panBy(dx: number, dy: number): void;
@@ -179,7 +183,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
-  let floors: FloorG[] = [], lightsOn = false;
+  let floors: FloorG[] = [], lightsOn = false, hiddenParts = new Set<string>();
+  const applyHidden = () => { for (const s of skinPick) for (const o of s.objs) if (o.userData.part) o.visible = !hiddenParts.has(o.userData.part as string); };
   let rings: { m: THREE.Mesh; fl: FloorG; ph: number }[] = [];
   let links: { m: THREE.Mesh; fl: FloorG; a: THREE.Vector3; mid: THREE.Vector3; c: THREE.Vector3; ph: number }[] = [];
   let risers: { m: THREE.Line; fl: FloorG }[] = [];
@@ -635,6 +640,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       seq.forEach((a, i) => { const c = seq[(i + 1) % seq.length], load = [2, 1, 3, 0, 2, 1][i % 6]; legs.push({ t0: t, t1: t + 3.4, a, c: a, move: false, riders: load }); t += 3.4; const dur = Math.abs(c - a) * 1.15; legs.push({ t0: t, t1: t + dur, a, c, move: true, riders: load }); t += dur; });
       lifts.push({ b: bi, n, g, car, shaft, door, riders, legs, total: t, h });
     });
+    applyHidden();
     campusPart = null; campGhost = null; campSel = null; buildCampus();
     syncSel(); syncGhost(); syncOpening(); size();
   }
@@ -920,14 +926,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const hit = cast(e, floors.filter((x) => x.a > 0.5).map((x) => x.plate));
     if (lv === "campus") {
       // อาคารใต้เคอร์เซอร์: แผ่นชั้นหรือผิวนอก ชิ้นที่ใกล้กล้องที่สุดชนะ
-      let best: { b: number; d: number } | null = hit ? { b: (hit.object.userData.fl as FloorG).b, d: hit.distance } : null;
-      for (const s of skinPick) { const h = cast(e, s.objs); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance }; }
+      let best: { b: number; d: number; part?: string } | null = hit ? { b: (hit.object.userData.fl as FloorG).b, d: hit.distance } : null;
+      for (const s of skinPick) { const h = cast(e, s.objs.filter((o) => o.visible)); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance, part: h.object.userData.part as string | undefined }; }
       // นอกโหมดแก้ไข: กดอาคาร = เข้าอาคาร ของวางรอบแคมปัสกดไม่ติด · โหมดแก้ไข: กดของวางหรืออาคารเพื่อเลือก ไม่เปลี่ยนระดับ
       if (!edit) { if (best) events.onBuilding(best.b); return; }
       const ch = campusPart ? cast(e, campusPart.hits) : null;
       if (ch && (!best || ch.distance < best.d)) { events.onCampusProp?.(ch.object.userData.campus as number); return; }
       events.onCampusProp?.(null);
-      if (best) events.onBuildingPick?.(best.b);
+      if (best?.part) events.onPartPick?.(best.part); else if (best) events.onBuildingPick?.(best.b);
       return;
     }
     if (!hit) return;
@@ -967,6 +973,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
     setDark(d) { if (d === dark) return; dark = d; build(); flush(); },
+    setHiddenParts(list) { hiddenParts = new Set(list); applyHidden(); flush(); },
     setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); flush(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },

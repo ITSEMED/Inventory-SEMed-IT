@@ -29,8 +29,16 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "gate", label: "ไม้กั้นรถ", hint: "", w: 5.4, d: 0.6, h: 1.2, size: "none" },
   { type: "lamp", label: "เสาไฟ", hint: "", w: 2.4, d: 0.6, h: 7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
+  { type: "paved", label: "ลานพื้นพิมพ์ลาย", hint: "ปรับกว้างและลึกได้", w: 7, d: 24, h: 0.1, size: "area" },
+  { type: "bikes", label: "มอเตอร์ไซค์จอดเรียง", hint: "", w: 3.6, d: 2, h: 1.1, size: "none" },
+  { type: "fountain", label: "สวนน้ำพุในกระบะ", hint: "", w: 2, d: 5.6, h: 3.6, size: "none" },
+  { type: "shrine", label: "ศาลพระภูมิ", hint: "", w: 1.5, d: 1.5, h: 2.4, size: "none" },
+  { type: "ramp", label: "ทางลาดรถเข็นมีราว", hint: "", w: 4.4, d: 1.4, h: 0.9, size: "none" },
+  { type: "pole", label: "เสาไฟฟ้า", hint: "", w: 2.4, d: 0.6, h: 9, size: "none" },
+  { type: "transformer", label: "หม้อแปลงบนเสาคู่", hint: "", w: 1.4, d: 2.8, h: 8, size: "none" },
+  { type: "hospsign", label: "ป้ายชื่อโรงพยาบาล", hint: "", w: 6.5, d: 0.3, h: 3.4, size: "none" },
 ];
-const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "flag"]);
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "flag", "pole", "transformer", "shrine"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
 export const CAMPUS_FURNITURE = "f:";
@@ -71,3 +79,13 @@ export const CAMPUS_ORIGIN = { lat: 13.981168, lng: 100.639696 };
 export function latLngToCampus(lat: number, lng: number): [x: number, z: number] {
   return [(lng - CAMPUS_ORIGIN.lng) * 111320 * Math.cos((CAMPUS_ORIGIN.lat * Math.PI) / 180), -(lat - CAMPUS_ORIGIN.lat) * 110574];
 }
+
+/**
+ * ชิ้นส่วนที่ปั้นติดกับผิวนอกของอาคาร (scene/exterior-real.ts) ซึ่งผู้ใช้เอาออกจากผังได้ (ซ่อน) และนำกลับได้ — ขยับไม่ได้เพราะเป็นส่วนของรูปทรงอาคาร
+ * รหัส = "<อาคาร>:<ชื่อชิ้น>" ตรงกับ partName ใน exterior-real.ts · รายการที่ซ่อนเก็บใน AppSetting floorplan_hidden_parts
+ */
+export const BUILTIN_PARTS: Record<string, string> = {
+  "115:porch": "กันสาดคอนกรีตด้านเหนือของ 115 (เหนือป้อมยาม)", "115:planters": "กระบะต้นไม้หน้าโถง 115",
+  "111:booth": "ป้อมยามของ 111", "111:sign": "ป้ายหินหน้าส่วนต่อเติม", "111:fence": "กำแพงบล็อกและรั้วตาข่ายริมซอย (หน้าลานกรวด)",
+  "111:netwall": "กำแพงตาข่ายเขียวข้างตึก 111", "111:gate": "ประตูหลังและถังน้ำของ 111", "111:wall_e": "กำแพงคอนกรีตด้านหลัง (ฝั่งหมู่บ้าน)",
+};
