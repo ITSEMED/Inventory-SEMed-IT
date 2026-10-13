@@ -33,6 +33,9 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "solar", label: "ไฟโซล่าเซลล์", hint: "แผงโซล่าบนเสา ไม่ต้องเดินสาย", w: 1.4, d: 1.4, h: 4.5, size: "none", group: "light" },
   { type: "bollard", label: "ไฟสนามเตี้ย", hint: "ส่องทางเดิน", w: 0.5, d: 0.5, h: 0.9, size: "none", group: "light" },
   { type: "cctv", label: "กล้องวงจรปิดบนเสา", hint: "หันตามทิศของชิ้น", w: 1.2, d: 0.8, h: 4.5, size: "none", group: "light" },
+  { type: "meshfence", label: "รั้วตาข่ายเหล็กบนฐานปูน", hint: "ปรับความยาวได้ มีค้ำยันปูนด้านใน", w: 12, d: 1.2, h: 2.1, size: "len" },
+  { type: "covidbooth", label: "ตู้ตรวจโควิดเคลื่อนที่", hint: "", w: 1.5, d: 1, h: 2.2, size: "none" },
+  { type: "woodshed", label: "โรงเก็บของไม้", hint: "ปรับกว้างและลึกได้", w: 4, d: 2.5, h: 2.6, size: "area" },
   { type: "sgate", label: "ประตูรั้วสแตนเลสบานเลื่อน", hint: "ปรับความยาวได้", w: 6, d: 0.3, h: 1.8, size: "len" },
   { type: "wicket", label: "ประตูรั้วบานเล็ก (เปิดอ้า)", hint: "", w: 1.2, d: 1.2, h: 1.7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
@@ -45,7 +48,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "transformer", label: "หม้อแปลงบนเสาคู่", hint: "", w: 1.4, d: 2.8, h: 8, size: "none" },
   { type: "hospsign", label: "ป้ายชื่อโรงพยาบาล", hint: "", w: 6.5, d: 0.3, h: 3.4, size: "none" },
 ];
-const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "flag", "pole", "transformer", "shrine"]);
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "flag", "pole", "transformer", "shrine"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
 export const CAMPUS_FURNITURE = "f:";
@@ -92,7 +95,7 @@ export function latLngToCampus(lat: number, lng: number): [x: number, z: number]
  * รหัส = "<อาคาร>:<ชื่อชิ้น>" ตรงกับ partName ใน exterior-real.ts · รายการที่ซ่อนเก็บใน AppSetting floorplan_hidden_parts
  */
 export const BUILTIN_PARTS: Record<string, string> = {
-  "115:porch": "กันสาดคอนกรีตสีเทามุมตะวันออกเฉียงเหนือของ 115 (คลุมลานนั่งกินข้าว)", "115:porch2": "ส่วนยื่นของชั้น 2 ด้านเหนือของ 115 (เหนือกันสาด)", "115:northdeck": "พื้นกระเบื้องแดง-ดำใต้ชายคาด้านเหนือของ 115", "115:tank": "ถังน้ำสแตนเลสและปั๊มหลัง 115", "115:planters": "กระบะต้นไม้หน้าโถง 115",
+  "115:porch": "ระเบียงชั้น 2 ขอบคอนกรีตเทาเข้มมุมตะวันออกเฉียงเหนือของ 115 (คลุมลานนั่งกินข้าว)", "115:porch2": "กล่องคอนกรีตคลุมระเบียงชั้น 2 ด้านเหนือของ 115", "115:northdeck": "พื้นกระเบื้องแดง-ดำใต้ระเบียงด้านเหนือของ 115", "115:sidepave": "พื้นปูนเหลืองหน้าประตูข้างของ 115", "115:tank": "ถังน้ำสแตนเลสและปั๊มหลัง 115", "115:planters": "กระบะต้นไม้หน้าโถง 115",
   "111:booth": "ป้อมยามของ 111", "111:sign": "ป้ายหินหน้าส่วนต่อเติม", "111:fence": "กำแพงบล็อกและรั้วตาข่ายริมซอย (หน้าลานกรวด)",
   "111:netwall": "กำแพงตาข่ายเขียวข้างตึก 111", "111:gate": "ประตูหลังและถังน้ำของ 111", "111:wall_e": "กำแพงคอนกรีตด้านหลัง (ฝั่งหมู่บ้าน)",
   "111:entryplat": "พื้นยกระดับกระเบื้องและราวหน้าทางเข้า 111 (ใต้กันสาดทอง)", "111:landingrail": "ราวกันตกชานพักชั้น 2 หน้าประตูกระจกของ 111", "111:backwalk": "ทางเดินด้านหลังตึก 111 และส่วนต่อเติม (พื้น รางระบาย ท่อ แอร์ ป้ายประกาศ สังกะสี)", "111:backcover": "หลังคาตาข่ายดำและส่วนยื่นมีฝ้าไม้ของทางเดินด้านหลัง",

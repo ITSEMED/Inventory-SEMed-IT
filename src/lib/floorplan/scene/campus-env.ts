@@ -531,6 +531,20 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "solar") { lightAt(0, 4.3, 0.4, 7); cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(1.3, 0.05, 0.9, 0, 4.55, -0.1, K.glass); box(1.3, 0.05, 0.9, 0, 4.6, 0.05, K.glass); box(1.34, 0.05, 0.04, 0, 4.64, 0.45, K.pole); box(0.5, 0.12, 0.28, 0, 4.2, 0.35, dark ? LAMP : K.white); box(0.3, 0.42, 0.2, 0, 3.0, 0.15, K.white); }
     else if (p.type === "bollard") { lightAt(0, 0.85, 0, 2.6); cyl(0.12, 0.8, 0, 0, 0, K.pole, 0.1); box(0.3, 0.1, 0.3, 0, 0.8, 0, dark ? LAMP : K.white); }
     else if (p.type === "cctv") { cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(0.12, 0.1, 0.5, 0, 4.25, 0.25, K.pole); box(0.24, 0.22, 0.6, 0, 4.4, 0.55, K.white); box(0.17, 0.15, 0.05, 0, 4.43, 0.86, K.glass); box(0.3, 0.04, 0.66, 0, 4.62, 0.55, K.roofGrey); }
+    else if (p.type === "meshfence") {
+      // รั้วตาข่ายเหล็กชุบบนฐานปูนขาว มีค้ำยันปูนลาดเอียงด้านใน (+z ของชิ้น) ทุก ~2.5 ม. (รูปถ่ายผู้ใช้ 2569-10-14)
+      const st = dark ? 0x70777f : 0xaab0b6, n = Math.max(1, Math.round(w / 2.5)), step = w / n;
+      box(w, 0.5, 0.28, 0, 0, 0, K.wall); for (const y of [0.62, 1.2, 1.78, 2.0]) box(w, 0.03, 0.03, 0, y, 0, st);
+      for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.2) box(0.02, 1.52, 0.02, x, 0.5, 0, st);
+      for (let i = 0; i <= n; i++) { const x = -w / 2 + i * step; box(0.07, 1.65, 0.07, x, 0.5, 0, st); if (i < n) { const bx = x + step / 2; box(0.55, 0.34, 0.5, bx, 0, 0.38, K.wall); box(0.55, 0.2, 0.4, bx, 0, 0.82, K.wall); } }
+    }
+    else if (p.type === "covidbooth") {
+      // ตู้ตรวจโควิดเคลื่อนที่: ตู้ขาวบนล้อ ประตูด้านหน้า (+z) มีฝาครอบช่องลมและกล่องควบคุม ท่อร้อยสายกับปลั๊กฟ้าด้านข้าง
+      box(1.5, 2.05, 1.0, 0, 0.12, 0, K.white); for (const x of [-0.6, 0.6]) for (const z of [-0.38, 0.38]) cyl(0.06, 0.12, x, 0, z, K.pole);
+      box(0.72, 1.7, 0.03, 0.3, 0.2, 0.51, dark ? 0x7d838c : 0xe4e6e3); box(0.4, 0.36, 0.14, 0.3, 1.72, 0.56, K.white); box(0.2, 0.26, 0.08, -0.45, 1.05, 0.54, dark ? 0x8a7a45 : 0xd9c98a);
+      box(0.03, 1.0, 0.03, 0.76, 0.75, 0.2, K.white); box(0.07, 0.12, 0.07, 0.78, 0.7, 0.2, 0x2f7fd6);
+    }
+    else if (p.type === "woodshed") { const wd = dark ? 0x5a3327 : 0x9a4f3a; box(w, 2.3, d, 0, 0, 0, wd); box(w + 0.4, 0.1, d + 0.4, 0, 2.3, 0, K.roofGrey); box(0.8, 1.9, 0.05, 0, 0, d / 2 + 0.01, K.white); for (let x = -w / 2 + 0.4; x < w / 2; x += 0.4) box(0.03, 2.3, 0.02, x, 0, d / 2 + 0.005, dark ? 0x40241c : 0x7a3c2c); }
     else if (p.type === "sgate") { const st = dark ? 0x7b828b : 0xc6ccd3; box(w, 0.06, 0.1, 0, -0.02, 0, K.pole); for (const y of [0.18, 1.62]) box(w, 0.07, 0.07, 0, y, 0, st); box(w, 0.05, 0.05, 0, 0.95, 0, st); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) box(0.035, 1.5, 0.035, x, 0.18, 0, st); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.08, 0.16, 0.2, x, 0.02, 0, K.pole); }
     else if (p.type === "wicket") { const st = dark ? 0x7b828b : 0xc6ccd3; for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st); for (const y of [0.15, 1.55]) box(0.05, 0.05, 1.1, -0.6, y, 0.6, st); for (let z = 0.1; z <= 1.16; z += 0.15) box(0.03, 1.4, 0.03, -0.6, 0.15, z, st); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
