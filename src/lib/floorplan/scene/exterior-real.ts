@@ -17,7 +17,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8,
+  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -124,20 +124,46 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('wood', slabAt(BOX.x0, BOX.x1 + 0.05, BOX.y0 - 0.5, BOX.y0 - 0.45, BOX.z0 - 0.05, BOX.z1 + 0.05));
     add('wood', slabAt(BOX.sx0, BOX.x0, BOX.y0 - 0.5, BOX.y0 - 0.45, 3.2, BOX.z1 + 0.05));
     for (const z of [-6, -3, 0, 3, 6]) for (const x of [10, 12.2]) add('lamp', new THREE.CircleGeometry(0.13, 16).rotateX(Math.PI / 2).translate(x, BOX.y0 - 0.51, z));
-    // เสากลมขาวสูงสองชั้น: 4 ต้นด้านหน้า 2 ต้นด้านใต้
-    for (const [x, z] of [[12.9, -6.6], [12.9, -2.2], [12.9, 2.2], [12.9, 6.6], [9.2, 7.2], [5.6, 7.2]]) {
+    // เสากลมขาวสูงสองชั้นด้านหน้า 3 ต้น (รูปถ่ายผู้ใช้ 2569-10-14: ต้นที่สี่ทางเหนือเป็นเสาเหลี่ยมขาวใต้กันสาด) + 2 ต้นด้านใต้
+    for (const [x, z] of [[12.9, -2.2], [12.9, 2.2], [12.9, 6.6], [9.2, 7.2], [5.6, 7.2]]) {
       add('white', cyl(0.36, 0.36, BOX.y0 - 0.68, 28, x, 0.18, z)); add('white', cyl(0.44, 0.46, 0.16, 28, x, 0.18, z));
     }
-    // ผนังกระจกสูงสองชั้นหลังเสา (โถง) + คานกลาง + กรอบ
-    add('glass', new THREE.PlaneGeometry(11.4, 6.6).rotateY(Math.PI / 2).translate(BOX.x0 + 0.03, 3.6, -1.8));
-    add('dark', slabAt(BOX.x0, BOX.x0 + 0.1, 3.35, 3.6, -7.5, 3.9));
-    for (const z of [-7.5, -4.7, -1.9, 0.9, 3.9]) add('dark', slabAt(BOX.x0, BOX.x0 + 0.1, 0.18, 7.0, z - 0.05, z + 0.05));
+    // โถงกระจกสูงสองชั้นหลังแนวเสา (รูปถ่ายผู้ใช้ + Street View 2569-10-14): กระจกอยู่หลังเสากลมราว 1 ม. ไม่ได้อยู่ลึกถึงตัวตึก · ยาวจากเสาเหลี่ยมใต้ (z 5.0) ถึงผนังกระจกเหนือ (z −3.2) · คานขาวคาดที่ระดับชั้น 2 · ประตูอัตโนมัติบานใหญ่อยู่ช่องซ้ายสุดเมื่อมองจากซอย (ช่องใต้)
+    const LOB = { x: 11.8, zs: 5.0, zn: -3.2, top: BOX.y0 - 0.5 }, lobH = LOB.top - 0.18;
+    add('glass', new THREE.PlaneGeometry(LOB.zs - LOB.zn, lobH).rotateY(Math.PI / 2).translate(LOB.x + 0.03, 0.18 + lobH / 2, (LOB.zs + LOB.zn) / 2));
+    add('glass', new THREE.PlaneGeometry(LOB.x - BOX.x0, lobH).rotateY(Math.PI).translate((LOB.x + BOX.x0) / 2, 0.18 + lobH / 2, LOB.zn - 0.03));
+    add('glass', new THREE.PlaneGeometry(LOB.x - BOX.x0, lobH).translate((LOB.x + BOX.x0) / 2, 0.18 + lobH / 2, LOB.zs + 0.03));
+    add('white', slabAt(LOB.x, LOB.x + 0.14, 3.3, 3.62, LOB.zn, LOB.zs));                                   // คานขาวระดับชั้น 2
+    for (const z of [LOB.zs, 1.3, LOB.zn]) add('white', slabAt(LOB.x - 0.22, LOB.x + 0.3, 0.18, LOB.top, z - 0.28, z + 0.28));   // เสาเหลี่ยมขาวแนวกระจก
+    for (const z of [3.9, 2.55, -0.2, -1.7]) add('dark', slabAt(LOB.x + 0.03, LOB.x + 0.08, 0.18, LOB.top, z - 0.025, z + 0.025));   // รอยต่อแผ่นกระจก
+    for (const x of [9.7, 10.75]) for (const z of [LOB.zn - 0.05, LOB.zs + 0.05]) add('dark', slabAt(x - 0.025, x + 0.025, 0.18, LOB.top, z - 0.02, z + 0.02));
+    door(LOB.x, 0.18, 3.7, 0, 2.0, 2.6);
     add('wall', slabAt(BOX.sx0, BOX.x0, 0.18, 7.15, 3.9, 4.2));                                            // ผนังทึบชั้นล่างฝั่งใต้ของโถง
-    // กันสาดคอนกรีตสีเทายื่นด้านเหนือที่ระดับชั้น 2 + ผนังรับ + กระบะต้นไม้สีเข้มหน้าตึก
-    partName = "porch"; add('grey', slabAt(13.6, 18.8, 3.6, 4.5, -10.4, -4));
-    add('wallB', slabAt(17.85, 18.15, 0, 3.6, -10.4, -7.8)); partName = "";
-    partName = "planters"; add('plant', slabAt(13.9, 14.5, 0, 0.75, -6.4, -0.6)); add('hedge', slabAt(13.95, 14.45, 0.75, 1.35, -6.3, -0.7));
-    add('plant', slabAt(13.9, 14.5, 0, 0.75, 3.4, 7.2)); add('hedge', slabAt(13.95, 14.45, 0.75, 1.5, 3.5, 7.1)); partName = "";
+    // ลานใต้ชายคามุมตะวันออกเฉียงเหนือ (ที่นั่งกินข้าวของพนักงาน): พื้นไม้ ผนังหลังมีประตูกระจกบานผลักเข้าอาคาร เสาเหลี่ยมขาวที่มุม
+    add('deck', slabAt(BOX.x0, 15.3, 0.18, 0.23, -7.5, LOB.zn));
+    add('dark', slabAt(BOX.x0, BOX.x0 + 0.06, 0.18, 2.75, -6.9, -4.3)); add('glass', slabAt(BOX.x0 + 0.06, BOX.x0 + 0.09, 0.28, 2.65, -6.8, -4.4));
+    for (const z of [-6.2, -5.0]) add('dark', slabAt(BOX.x0 + 0.06, BOX.x0 + 0.11, 0.28, 2.65, z - 0.025, z + 0.025));
+    add('dark', slabAt(BOX.x0 + 0.06, BOX.x0 + 0.11, 2.15, 2.2, -6.8, -4.4));
+    for (const z of [-5.72, -5.48]) add('steel', slabAt(BOX.x0 + 0.11, BOX.x0 + 0.16, 0.95, 1.55, z - 0.02, z + 0.02));   // มือจับประตูบานผลักคู่
+    add('white', slabAt(12.85, 13.6, 0.18, 3.4, -7.5, -6.75));                                             // เสาเหลี่ยมขาวมุมตะวันออกเฉียงเหนือ
+    // กันสาดคอนกรีตสีเทา (รูปถ่ายผู้ใช้ 2569-10-14 — แก้ของเดิมที่ยื่นไปทางซอยเป็นแผ่นลอยมีผนังรับ ซึ่งไม่ตรง): กล่องเทาหนา มีร่องคาด ฝ้าไม้ ดาวน์ไลท์ คลุมลานมุมตะวันออกเฉียงเหนือทั้งผืน ยื่นเลยหน้าตึกไปทางซอย ~1.8 ม. (ผ่านหน้าเสากลมต้นเหนือ) และเลยผนังเหนือ ~1.6 ม. (คลุมตู้ที่ตั้งเรียงบนพื้นกระเบื้องแดง-ดำ)
+    partName = "porch"; {
+      const CY0 = 3.4, CY1 = 4.7;
+      for (const [x0, x1, z0, z1] of [[BOX.x0, 15.4, -9.1, LOB.zn], [BOX.x1, 15.4, LOB.zn, -1.2], [8.3, BOX.x0, -9.1, -7.5]] as const) { add('grey', slabAt(x0, x1, CY0, CY1, z0, z1)); add('wood', slabAt(x0 + 0.12, x1 - 0.12, CY0 - 0.04, CY0, z0 + 0.12, z1 - 0.12)); }
+      add('dark', slabAt(BOX.x1, 15.42, 4.0, 4.04, -9.12, -1.18)); add('dark', slabAt(8.28, 15.42, 4.0, 4.04, -9.12, -9.08));   // ร่องคาดบนหน้ากันสาด
+      for (const [x, z] of [[10.2, -4.4], [12.4, -4.4], [10.2, -6.3], [12.4, -6.3], [14.5, -2.6], [14.5, -5.4], [14.5, -8.2], [10.4, -8.4], [12.4, -8.4]]) add('lamp', new THREE.CircleGeometry(0.11, 16).rotateX(Math.PI / 2).translate(x, CY0 - 0.045, z));
+    } partName = "";
+    partName = "porch2"; add('grey', slabAt(8.3, BOX.x1, 4.7, BOX.y0 - 0.45, -8.7, -7.5)); partName = "";   // ส่วนยื่นของชั้น 2 ด้านเหนือ เหนือกันสาด (เห็นในรูปเป็นก้อนเทาถัดจากมุมกล่องระแนง — ความยาวไปทางตะวันตกกะเอง)
+    // พื้นกระเบื้องแดง-ดำสลับใต้ชายคาด้านเหนือ ขอบปูนขาวยกขอบ (ตู้ 3 ใบที่ตั้งบนพื้นนี้เป็นของวางรอบแคมปัส ลบ/ย้ายได้)
+    partName = "northdeck"; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) add((i + j) % 2 ? 'red' : 'dark', slabAt(8.8 + i * 0.6, 9.4 + i * 0.6, 0.18, 0.24, -8.7 + j * 0.6, -8.1 + j * 0.6));
+    add('white', slabAt(8.7, 13.7, 0, 0.3, -8.9, -8.7)); partName = "";
+    // กระบะต้นไม้สีดำหน้าตึก: ยาวจากช่องกระจกถึงเชิงทางลาด (หน้าประตูอัตโนมัติเปิดโล่ง ไม่มีกระบะ)
+    partName = "planters"; add('plant', slabAt(13.9, 14.9, 0, 0.8, -4.9, 1.5)); add('hedge', slabAt(13.98, 14.82, 0.8, 1.5, -4.8, 1.4));
+    for (const [z, r, h] of [[-3.6, 1.15, 2.3], [-1.0, 0.8, 1.4]]) { add('hedge', cyl(r, r * 0.55, h * 0.45, 10, 14.4, 1.3, z)); add('hedge', cyl(r * 0.35, r, h * 0.55, 10, 14.4, 1.3 + h * 0.45, z)); }   // ปาล์มและพุ่มไม้ในกระบะ partName = "";
+    // ถังน้ำสแตนเลสบนขาตั้งและเครื่องปั๊มสีขาว ปลายทางเดินด้านเหนือ (มุมตะวันตกเฉียงเหนือ)
+    partName = "tank"; add('steel', cyl(0.5, 0.5, 1.8, 20, -11.6, 1.5, -8.5)); add('steel', cyl(0.12, 0.5, 0.25, 20, -11.6, 3.3, -8.5));
+    for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) add('steel', cyl(0.04, 0.04, 1.5, 6, -11.6 + dx, 0, -8.5 + dz));
+    add('white', slabAt(-12.1, -11.1, 0.5, 1.45, -8.95, -8.05)); partName = "";
 
     // ---------- ด้านใต้ (ผนังขาว หน้าต่างน้อย ไม่เรียงเป็นตาราง)
     const zs = 7.5;
@@ -146,6 +172,8 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     win(-2.6, F115[3] + 1.7, zs, YAW.S, 2.2, 1.4); win(1.0, F115[3] + 1.7, zs, YAW.S, 2.2, 1.4);
     ribbon(-0.8, F115[4] + 1.8, zs, YAW.S, 4.6, 1.2);
     ribbon(-9.2, F115[1] + 1.7, zs, YAW.S, 3.4, 1.3); ribbon(-9.2, F115[3] + 1.7, zs, YAW.S, 3.4, 1.3);
+    for (const [x, f] of [[1.4, 1], [-3.9, 3], [1.6, 4]] as const) add('gold', slabAt(x - 0.07, x + 0.07, F115[f] + 0.8, F115[f] + 2.8, zs, zs + 0.5));
+    add('dark', slabAt(3.4, 3.52, 1.25, 1.5, zs, zs + 0.07));   // เครื่องสแกนนิ้วข้างประตูข้าง
     win(-2.2, 2.3, zs, YAW.S, 2.0, 0.6);                                 // ช่องแสงแคบชั้นล่าง
     add('dark', slabAt(2.2, 3.3, 0.18, 2.5, zs, zs + 0.06)); add('glass', new THREE.PlaneGeometry(0.8, 2.0).translate(2.75, 1.3, zs + 0.07));   // ประตูข้าง
     add('wallB', slabAt(-12.8, 3.9, 3.45, 3.65, zs, zs + 0.5));          // ชายคาคอนกรีตเหนือชั้นล่าง
@@ -160,12 +188,14 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     const zn = -7.5;
     ribbon(0.6, F115[4] + 1.8, zn, YAW.N, 4.2, 1.2); ribbon(0.6, F115[3] + 1.8, zn, YAW.N, 4.2, 1.2);
     ribbon(-7.5, F115[4] + 1.8, zn, YAW.N, 3.4, 1.2); ribbon(-7.5, F115[2] + 1.8, zn, YAW.N, 3.4, 1.2); win(-3.5, F115[1] + 1.7, zn, YAW.N, 2.0, 1.4);
+    for (const [x, f] of [[-1.7, 4], [-1.7, 3], [-9.4, 4], [-9.4, 2], [-4.7, 1]] as const) add('gold', slabAt(x - 0.07, x + 0.07, F115[f] + 0.9, F115[f] + 2.9, zn - 0.5, zn));   // ครีบเหลืองข้างหน้าต่าง (รูปถ่าย)
     label([{ t: 'SEMed', color: '#d1a95f', px: 150, weight: 700 }], 4.6, 1.15, 5.9, R115 - 0.95, zn - 0.03, YAW.N, 'center');
 
     // ---------- ด้านตะวันตก (หลัง): บันไดหนีไฟเหล็ก ประตูแดง ประตูม้วน หน้าต่างบานเกล็ดแคบ
     const xw = -13;
     for (let f = 1; f < 5; f++) { win(xw, F115[f] + 2.5, -3.4, YAW.W, 2.6, 0.5); win(xw, F115[f] + 2.5, -0.2, YAW.W, 1.2, 0.5); win(xw, F115[f] + 1.7, 1.7, YAW.W, 0.9, 1.5); }
     for (let f = 0; f < 5; f++) add('red', slabAt(xw - 0.06, xw, F115[f] + (f === 0 ? 0.18 : 0), F115[f] + 2.25, 2.6, 3.6));
+    for (let f = 0; f < 5; f++) add('wood', slabAt(xw - 0.05, xw, F115[f] + 2.25, Math.min(F115[f] + 3.3, R115), 2.5, 3.9));   // แผงไม้เหนือประตูแดงทุกชั้น
     add('shutter', slabAt(xw - 0.08, xw, 0.18, 3.0, -2.6, 1.4)); for (let y = 0.4; y < 3; y += 0.22) add('band', slabAt(xw - 0.1, xw - 0.08, y, y + 0.04, -2.6, 1.4));
     add('wallB', slabAt(-16.6, xw, 0, 3.1, -7.3, -3.6)); add('roof', slabAt(-16.8, xw, 3.1, 3.3, -7.5, -3.4));    // อาคารชั้นเดียวหลังเล็ก
     // บันไดหนีไฟ: ช่วงบันไดสลับทิศ ชานพักทุกชั้น ราวกันตก เสา 4 ต้น
@@ -393,7 +423,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add("steel", beam([44.7, 3.0, zJ], [44.7, 3.0, -24], 0.36)); add("steel", beam([45.15, 3.0, zJ], [45.15, 3.0, -24], 0.36)); add("steel", slabAt(M111.x1, 44.75, 2.55, 2.75, -34, -31));
   } partName = "";
   // กลางคืน: โถงกระจกของ 115 สว่าง
-  if (dark) lits["115"].push(new THREE.PlaneGeometry(11.2, 6.4).rotateY(Math.PI / 2).translate(BOX.x0 + 0.06, 3.6, -1.8));
+  if (dark) lits["115"].push(new THREE.PlaneGeometry(7.9, 6.4).rotateY(Math.PI / 2).translate(11.8 + 0.045, 3.6, 0.9));
 
   // ── วัสดุและ mesh: หนึ่ง mesh ต่อวัสดุต่ออาคาร ──
   const rep = (t: THREE.CanvasTexture) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
@@ -424,16 +454,15 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
         lf.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, d.h, lw), frameM), new THREE.Mesh(new THREE.BoxGeometry(0.035, d.h - 0.2, lw - 0.2).translate(0.03, 0, 0), glassM));
         lf.position.set(s > 0 ? 0.14 : 0.08, d.h / 2, s * d.w / 4); dg.add(lf); return { lf, z0: s * d.w / 4, s };
       });
-      return { d, leaves, at: new THREE.Vector3(d.x, d.y0, d.z), open: 0 };
+      return { d, leaves, g: parts[d.code].group, at: new THREE.Vector3(d.x, d.y0, d.z), open: 0 };
     });
-    const dummy = new THREE.Object3D(); dummy.visible = false;
-    for (const code of ["111"] as const) {
-      parts[code].group.add(dummy);
+    // g = กลุ่มชั้นในของอาคาร (ก่อน fit ครอบ) — matrixWorld รวมการยืดขนาดของ 115 / 123 แล้ว
+    for (const code of [...new Set(ds.map((o) => o.d.code))]) {
+      const mine = ds.filter((o) => o.d.code === code), dummy = new THREE.Object3D(); dummy.visible = false; mine[0].g.add(dummy);
       parts[code].live = [dummy];
       parts[code].update = (_ts, dt) => {
-        const gm = parts[code].group.matrixWorld;
-        for (const o of ds) {
-          wp.copy(o.at).applyMatrix4(gm);
+        for (const o of mine) {
+          wp.copy(o.at).applyMatrix4(o.g.matrixWorld);
           let near = false; for (let i = 0; i < walkerSensor.n && !near; i++) near = walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - wp.y) < 1.5 && Math.hypot(walkerSensor.x[i] - wp.x, walkerSensor.z[i] - wp.z) < 3;
           o.open += ((near ? 1 : 0) - o.open) * Math.min(1, dt * 2.5);
           for (const l of o.leaves) l.lf.position.z = l.z0 + l.s * (o.d.w / 2 - 0.05) * 0.92 * o.open;
@@ -443,6 +472,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   }
   // ไฟใต้ชายคา (กลางคืน): ไฟจริงไม่กี่ดวงส่องลงพื้นใต้หลังคาคลุมลานส่วนต่อเติม กันสาดทองของ 111 และทางเดินหลังตึก (ผู้ใช้สั่ง 2569-10-14 ให้ดวงไฟบนฝ้ามีแสงจริง) — ไม่ทำรายดวงเพราะจำนวนไฟในฉากมีผลกับทุกวัสดุ
   if (dark) for (const [x, y, z] of [[30.7, 7.6, -49.5], [30.7, 7.6, -43.5], [31.1, 3.1, -39.6], [45.2, 3.1, -35.5], [45.2, 3.1, -28.5]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["111"].group.add(l); }
+  if (dark) for (const [x, y, z] of [[13.0, 6.4, 3.5], [13.0, 6.4, -0.6], [11.4, 3.1, -5.6]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["115"].group.add(l); }
   // ความสูงชั้นของ 115: ผู้ใช้ประเมินจากการยืนในอาคารว่าชั้นละ 4–4.5 ม. (2569-10-13) รูปทรงข้างบนวาดไว้ชั้นละ ~3.4 ม. (รวม 17.2 ม.) จึงยืดแนวตั้งให้ได้ชั้นละ ~4.25 ม. (รวม ~21 ม.)
   /** ปรับขนาดผิวนอกของอาคารให้ได้ขนาดจริง โดยคงจุด (cx, cz) ไว้กับที่ — กลุ่มนอกเป็นตัวที่ฉากเลื่อนตำแหน่ง */
   const fit = (code: RealCode, sx: number, sy: number, sz: number, cx: number, cz: number) => { const inner = parts[code].group, outer = new THREE.Group(); inner.scale.set(sx, sy, sz); inner.position.set(cx * (1 - sx), 0, cz * (1 - sz)); outer.add(inner); parts[code].group = outer; };

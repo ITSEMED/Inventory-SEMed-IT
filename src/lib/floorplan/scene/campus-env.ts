@@ -24,12 +24,13 @@ export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3
 
 /** เส้นทางเดินส่งงาน (พิกัดของแคมปัส): จุดแรกและจุดท้ายอยู่ในตัวอาคาร */
 // เส้นทางของคนเดินส่งงาน — ต้องผ่านประตูจริงเท่านั้น (ผู้ใช้แจ้ง 2569-10-13 ว่าเห็นคนเดินทะลุตึก): 115 ออกทางโถงกระจกด้านหน้า · 111 เข้าออกทางขั้นบันไดและประตูหลังที่ปลายใต้ · 123 เข้าทางประตูรั้วด้านซอย 40
-const ROUTE_115_111: Pt[] = [[11, 0.6], [18.5, 0.6], [20.4, -3], [20.4, -8.5], [26.4, -8.5], [27, -6.2], [33.8, -6.2], [33.8, -9]];
-const ROUTE_115_123: Pt[] = [[11, 0.6], [18.5, 0.6], [20.3, 4], [20.3, 12.3], [-31.1, 12.3], [-31.1, 45.2], [-28.5, 45.2], [-24, 45.2]];
+// 115 ออกทางประตูกระจกอัตโนมัติช่องใต้ของโถง (ผิวนอก x 11.8, z 3.7 → แคมปัส 12.4, 4.45 — รูปถ่ายผู้ใช้ 2569-10-14)
+const ROUTE_115_111: Pt[] = [[11.6, 4.45], [18.5, 4.45], [20.4, -3], [20.4, -8.5], [26.4, -8.5], [27, -6.2], [33.8, -6.2], [33.8, -9]];
+const ROUTE_115_123: Pt[] = [[11.6, 4.45], [18.5, 4.45], [20.3, 4], [20.3, 12.3], [-31.1, 12.3], [-31.1, 45.2], [-28.5, 45.2], [-24, 45.2]];
 const ROUTE_111_123: Pt[] = [[33.8, -9], [33.8, -6.2], [27, -6.2], [26.4, -8.5], [20.4, -8.5], [20.3, 12.3], [15.6, 17.1], [-31.1, 17.1], [-31.1, 45.2], [-28.5, 45.2], [-24, 45.2]];
 // คนเข้าออกอาคารมากขึ้น (ผู้ใช้สั่ง 2569-10-13): 115 ↔ ลานจอดฝั่งตรงข้าม · 115 ↔ จุดรับส่งของส่วนต่อเติม 111 · ประตูข้างของ 115 ↔ 123
-const ROUTE_115_LOT: Pt[] = [[11, 0.6], [18.5, 0.6], [20.3, 4], [20.6, 9.5], [27.2, 9.5], [27.4, 17.5], [30, 21], [38, 27]];
-const ROUTE_115_ANNEX: Pt[] = [[11, 0.6], [18.5, 0.6], [20.25, -3], [20.25, -44.5], [28.4, -44.5], [33.5, -46], [37.6, -46]];
+const ROUTE_115_LOT: Pt[] = [[11.6, 4.45], [18.5, 4.45], [20.3, 4], [20.6, 9.5], [27.2, 9.5], [27.4, 17.5], [30, 21], [38, 27]];
+const ROUTE_115_ANNEX: Pt[] = [[11.6, 4.45], [18.5, 4.45], [20.25, -3], [20.25, -44.5], [28.4, -44.5], [33.5, -46], [37.6, -46]];
 const ROUTE_SIDE_123: Pt[] = [[2.9, 8.8], [2.9, 10.3], [20.4, 10.3], [20.4, 12.3], [-31.1, 12.3], [-31.1, 45.2], [-28.5, 45.2], [-24, 45.2]];
 // ทางเดินด้านหลังตึก 111 และส่วนต่อเติม (รูปถ่ายผู้ใช้ 2569-10-13, พนักงานเดินรอบซอกตึกและขึ้นบันไดชั้น 2 ข้างนอกได้ 2569-10-14): พิกัดแคมปัส = พิกัดในผิวนอก + 1 ใน x · พื้นทางเดินหลังตึกสูง 0.64 · [x, z, ความสูง]
 // ประตูกระจกทางทิศใต้ของ 111 → ริมตึกด้านใต้ → ซอกหลังตึกผ่านใต้ส่วนยื่น → ทางเดินข้างส่วนต่อเติมเหนือ
@@ -513,7 +514,16 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
-    else if (p.type === "guard") { lightAt(0, 0, 2.0, 3.5); box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
+    else if (p.type === "guard") {
+      // ป้อมยาม (รูปถ่ายผู้ใช้ 2569-10-14): ตัวป้อมขาวมุมหนึ่งโค้งมน แถบทองแนวตั้ง ตั้งบนฐานกระเบื้องเทา · หลังคาแบนยื่นกว้างกว่าตัวป้อม ขอบบนขาว ขอบล่างและฝ้าสีทอง
+      const gold = dark ? 0x8a6d3a : 0xd1a95f;
+      lightAt(0, 0, 2.0, 3.5); box(2.6, 0.3, 2.6, 0, 0, 0, K.walk);
+      box(2.2, 2.3, 1.4, 0, 0.3, -0.4, K.white); box(1.4, 2.3, 0.8, -0.4, 0.3, 0.7, K.white); cyl(0.8, 2.3, 0.3, 0.3, 0.3, K.white);
+      for (const x of [-1.04, -0.02]) box(0.2, 2.3, 0.04, x, 0.3, 1.12, gold);
+      box(0.04, 2.3, 0.2, -1.12, 0.3, 1.0, gold);
+      box(0.9, 1.0, 0.05, -0.53, 1.25, 1.12, K.glass); box(0.05, 1.0, 1.0, -1.12, 1.25, 0.2, K.glass);
+      box(3.4, 0.3, 3.4, 0, 2.6, 0, gold); box(3.4, 0.36, 3.4, 0, 2.9, 0, K.white);
+    }
     else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
     else if (p.type === "lamp") { lightAt(1.6, 6.5, 0, 8); cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
     else if (p.type === "parklamp") { lightAt(0, 6.4, 0, 11); cyl(0.1, 6.5, 0, 0, 0, K.pole, 0.07); box(1.6, 0.1, 0.3, 0, 6.5, 0, dark ? LAMP : K.white); }
@@ -521,6 +531,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "solar") { lightAt(0, 4.3, 0.4, 7); cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(1.3, 0.05, 0.9, 0, 4.55, -0.1, K.glass); box(1.3, 0.05, 0.9, 0, 4.6, 0.05, K.glass); box(1.34, 0.05, 0.04, 0, 4.64, 0.45, K.pole); box(0.5, 0.12, 0.28, 0, 4.2, 0.35, dark ? LAMP : K.white); box(0.3, 0.42, 0.2, 0, 3.0, 0.15, K.white); }
     else if (p.type === "bollard") { lightAt(0, 0.85, 0, 2.6); cyl(0.12, 0.8, 0, 0, 0, K.pole, 0.1); box(0.3, 0.1, 0.3, 0, 0.8, 0, dark ? LAMP : K.white); }
     else if (p.type === "cctv") { cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(0.12, 0.1, 0.5, 0, 4.25, 0.25, K.pole); box(0.24, 0.22, 0.6, 0, 4.4, 0.55, K.white); box(0.17, 0.15, 0.05, 0, 4.43, 0.86, K.glass); box(0.3, 0.04, 0.66, 0, 4.62, 0.55, K.roofGrey); }
+    else if (p.type === "sgate") { const st = dark ? 0x7b828b : 0xc6ccd3; box(w, 0.06, 0.1, 0, -0.02, 0, K.pole); for (const y of [0.18, 1.62]) box(w, 0.07, 0.07, 0, y, 0, st); box(w, 0.05, 0.05, 0, 0.95, 0, st); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) box(0.035, 1.5, 0.035, x, 0.18, 0, st); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.08, 0.16, 0.2, x, 0.02, 0, K.pole); }
+    else if (p.type === "wicket") { const st = dark ? 0x7b828b : 0xc6ccd3; for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st); for (const y of [0.15, 1.55]) box(0.05, 0.05, 1.1, -0.6, y, 0.6, st); for (let z = 0.1; z <= 1.16; z += 0.15) box(0.03, 1.4, 0.03, -0.6, 0.15, z, st); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     const hh = Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
     hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
