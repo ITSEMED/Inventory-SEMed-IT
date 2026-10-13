@@ -3450,6 +3450,7 @@ model CampusProp {
   rotation  Int      @default(0) // องศา ทีละ 15
   w         Float // ความยาว/กว้าง (เมตร)
   d         Float // ความลึก (เมตร)
+  h         Float? // ความสูง (เมตร) ของชนิดที่ปรับได้ — null = ความสูงของคลัง
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

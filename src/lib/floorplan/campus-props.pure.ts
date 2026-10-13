@@ -3,9 +3,13 @@
  * ตรรกะล้วน ไม่แตะ three.js · ตัวปั้นอยู่ที่ scene/campus-env.ts (buildCampusProps)
  * พิกัด = เมตรบนพื้นแคมปัส จุดกำเนิดคือกึ่งกลางอาคารหลัก (115) · +x ตะวันออก · +z ใต้ — ระบบเดียวกับ CAMPUS_POS ใน floor-view.pure.ts
  * size: "len" = ปรับความยาวได้ (w) · "area" = ปรับได้ทั้งกว้าง (w) และลึก (d) · "none" = ขนาดตายตัว
+ * tall = ปรับความสูงได้ (CampusProp.h เป็นเมตร · null = ความสูงของคลัง) — ตัวปั้นยืดทั้งชิ้นตามแกนตั้ง
+ * เฟอร์นิเจอร์ของในอาคาร (props.pure.ts) วางนอกอาคารได้ด้วยชนิด "f:<ชนิดของเฟอร์นิเจอร์>" (furniture = ชนิดเดิม) — ขนาดตายตัว ปรับความสูงได้
  */
+import { PROP_CATALOG } from "./props.pure";
+
 export type CampusSizing = "len" | "area" | "none";
-export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing }
+export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
   { type: "fence", label: "รั้วโปร่ง", hint: "ปรับความยาวได้", w: 12, d: 0.2, h: 1.6, size: "len" },
@@ -26,9 +30,18 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "lamp", label: "เสาไฟ", hint: "", w: 2.4, d: 0.6, h: 7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
 ];
-export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEntries(CAMPUS_PROP_CATALOG.map((p) => [p.type, p]));
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "flag"]);
+for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
+/** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
+export const CAMPUS_FURNITURE = "f:";
+export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEntries([
+  ...CAMPUS_PROP_CATALOG.map((p) => [p.type, p] as const),
+  ...PROP_CATALOG.map((p) => [CAMPUS_FURNITURE + p.type, { type: CAMPUS_FURNITURE + p.type, label: p.label, hint: "", w: p.w, d: p.d, h: p.h, size: "none", tall: true, furniture: p.type } satisfies CampusPropDef] as const),
+]);
+/** ช่วงความสูงที่ตั้งได้ เทียบกับความสูงของคลัง */
+export const CAMPUS_H_MIN = 0.3, CAMPUS_H_MAX = 3;
 
-export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number }
+export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null }
 export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160, CAMPUS_RANGE = 260;
 const snap = (v: number) => Math.round(v / CAMPUS_SNAP) * CAMPUS_SNAP;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -41,6 +54,7 @@ export function normalizeCampusProp<T extends Omit<CampusProp, "id">>(p: T): T |
   return {
     ...p, x: clamp(snap(p.x), -CAMPUS_RANGE, CAMPUS_RANGE), z: clamp(snap(p.z), -CAMPUS_RANGE, CAMPUS_RANGE), rotation,
     w: def.size === "none" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
+    h: def.tall && typeof p.h === "number" && Number.isFinite(p.h) && Math.abs(p.h - def.h) > 0.049 ? clamp(Math.round(p.h * 10) / 10, Math.round(def.h * CAMPUS_H_MIN * 10) / 10, Math.round(def.h * CAMPUS_H_MAX * 10) / 10) : null,
   };
 }
 /** ของชิ้นใหม่ของชนิดนี้ที่ตำแหน่ง (x, z) */

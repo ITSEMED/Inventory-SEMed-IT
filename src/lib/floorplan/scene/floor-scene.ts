@@ -98,6 +98,8 @@ export interface FloorSceneEvents {
   onCampusProp?(id: number | null): void;
   /** โหมดแก้ไขที่ระดับแคมปัส: กดอาคาร (ไม่เข้าอาคาร — ใช้เลือกอาคารที่จะขยับ) */
   onBuildingPick?(b: number): void;
+  /** โหมดแก้ไขที่ระดับแคมปัส: ลากชิ้นที่เลือกอยู่ไปวางที่ใหม่ (x, z = เมตรบนพื้นแคมปัส ปัดลงตารางแล้ว) */
+  onCampusMove?(id: number, x: number, z: number): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
@@ -694,6 +696,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let drag: { x: number; y: number; yaw: number; el: number; moved: boolean; pan: boolean; gx: number; gz: number } | null = null;
   let pinDrag: { pid: number; el: HTMLElement; sx: number; sy: number; moved: boolean; x: number; y: number } | null = null;
   let swallowClick = false;
+  /** กำลังลากของรอบแคมปัสที่เลือกอยู่: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น · x, z = ตำแหน่งใหม่ (กรอบเน้นตามเคอร์เซอร์ ตัวชิ้นย้ายตอนปล่อย) */
+  let campDrag: { id: number; ox: number; oz: number; x: number; z: number; sx: number; sy: number; moved: boolean } | null = null;
 
   function frame(t: number) {
     // อัตราเข้าหาเป้าหมายคิดจากเวลาจริง ไม่ใช่จำนวนเฟรม — แท็บเบื้องหลังหรือเครื่องช้า (ไม่กี่เฟรมต่อวินาที) ชั้นและกล้องยังไปถึงที่ในเวลาเท่าเดิม
@@ -790,9 +794,22 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const t = e.target as HTMLElement, pinEl = t.closest<HTMLElement>("[data-pid]");
     if (pinEl && view.canMove && level() === "floor") { pinDrag = { pid: Number(pinEl.dataset.pid), el: pinEl, sx: e.clientX, sy: e.clientY, moved: false, x: 0, y: 0 }; return; }
     if (t.closest("button, input, a, select, [data-ui]")) return;
+    if (view.edit && level() === "campus" && view.selCampus != null && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
+      const h = cast(e, campusPart.hits), sel = campusProps.find((p) => p.id === view.selCampus);
+      if (h && sel && h.object.userData.campus === sel.id && ray.ray.intersectPlane(ground, groundHit)) { campDrag = { id: sel.id, ox: groundHit.x - envOrigin.x - sel.x, oz: groundHit.z - envOrigin.z - sel.z, x: sel.x, z: sel.z, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+    }
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
   function onMove(e: PointerEvent) {
+    if (campDrag) {
+      if (Math.abs(e.clientX - campDrag.sx) + Math.abs(e.clientY - campDrag.sy) > 5) campDrag.moved = true;
+      aimRay(e);
+      if (campDrag.moved && campSel && ray.ray.intersectPlane(ground, groundHit)) {
+        campDrag.x = Math.round((groundHit.x - envOrigin.x - campDrag.ox) / CAMPUS_SNAP) * CAMPUS_SNAP; campDrag.z = Math.round((groundHit.z - envOrigin.z - campDrag.oz) / CAMPUS_SNAP) * CAMPUS_SNAP;
+        campSel.position.x = envOrigin.x + campDrag.x; campSel.position.z = envOrigin.z + campDrag.z;
+      }
+      return;
+    }
     if (pinDrag) {
       if (Math.abs(e.clientX - pinDrag.sx) + Math.abs(e.clientY - pinDrag.sy) > 6) pinDrag.moved = true;
       // ลากบนระนาบที่ความสูงของหัวหมุด (ไม่ใช่พื้นชั้น) — หัวหมุดจึงอยู่ใต้เคอร์เซอร์พอดีทุกมุมกล้อง
@@ -831,6 +848,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     else if (drag.moved) { goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, 0.12, 1.53); }
   }
   function onUp(e: PointerEvent) {
+    if (campDrag) { const d = campDrag; campDrag = null; if (d.moved) events.onCampusMove?.(d.id, d.x, d.z); return; }
     if (pinDrag) { const d = pinDrag; pinDrag = null; if (d.moved) { swallowClick = true; if (d.x || d.y) events.onMove(d.pid, d.x, d.y); } return; }
     if (!drag) return;
     const d = drag; drag = null;

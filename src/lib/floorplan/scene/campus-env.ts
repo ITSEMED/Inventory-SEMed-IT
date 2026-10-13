@@ -12,6 +12,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Pt } from "../floor-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, parkingBays, type CampusProp } from "../campus-props.pure";
+import { PROP_COLORS } from "../props.pure";
+import { propGeometries } from "./prop-mesh";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -428,12 +430,16 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
+    // ความสูงที่ผู้ใช้ตั้ง (ชนิดที่ def.tall): ยืดทั้งชิ้นตามแกนตั้ง
+    const sy = def.tall && p.h ? p.h / def.h : 1; if (sy !== 1) m.multiply(new THREE.Matrix4().makeScale(1, sy, 1));
     // ตัวปั้นในกรอบของชิ้นงาน (กลางชิ้นอยู่ที่จุดกำเนิด ยาวตามแกน x) แล้วย้ายไปตำแหน่งจริง
     const box = (w: number, h: number, d: number, x: number, y0: number, z: number, color: number, flat = false) => b.geo(color, new THREE.BoxGeometry(w, h, d).translate(x, y0 + h / 2, z).applyMatrix4(m), flat);
     const cyl = (r: number, h: number, x: number, y0: number, z: number, color: number, rTop = r) => b.geo(color, new THREE.CylinderGeometry(rTop, r, h, 10).translate(x, y0 + h / 2, z).applyMatrix4(m));
     const ball = (r: number, x: number, y: number, z: number, color: number) => b.geo(color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z).applyMatrix4(m));
     const w = p.w, d = p.d;
-    if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
+    // เฟอร์นิเจอร์ของในอาคารที่วางนอกอาคาร (ชนิด f:<ชนิด>) ใช้รูปทรงชุดเดียวกับในชั้น
+    if (def.furniture) { for (const [pm, list] of propGeometries(def.furniture)) for (const g of list) b.geo(PROP_COLORS[pm], g.applyMatrix4(m)); }
+    else if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
     else if (p.type === "fence") { box(w, 0.35, 0.2, 0, 0, 0, K.walk); box(w, 0.06, 0.06, 0, 1.5, 0, K.pole); box(w, 0.06, 0.06, 0, 0.85, 0, K.pole); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.45) box(0.05, 1.25, 0.05, x, 0.35, 0, K.pole); }
     else if (p.type === "hedge") box(w, 1.2, 1, 0, 0, 0, K.hedge);
     else if (p.type === "parking") {
@@ -479,9 +485,32 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
     else if (p.type === "lamp") { cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
-    const hh = Math.max(def.h, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
+    const hh = Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
     hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
   }
   b.build(part);
   return part;
+}
+
+/** ภาพย่อของของวางรอบแคมปัสแต่ละชนิด สำหรับแถบคลังของโหมดแก้ไข (data URL ของ PNG พื้นโปร่งใส) — ชนิดที่ปรับขนาดได้วาดเป็นชิ้นตัวอย่างขนาดย่อม · {} เมื่อเปิด WebGL ไม่ได้ */
+export function renderCampusThumbs(types: string[], size = 144): Record<string, string> {
+  const out: Record<string, string> = {};
+  let renderer: THREE.WebGLRenderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return out; }
+  renderer.setPixelRatio(1); renderer.setSize(size, size, false);
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a3, 0.85 * Math.PI));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9 * Math.PI); sun.position.set(3, 6, 5); scene.add(sun);
+  for (const type of types) {
+    const def = CAMPUS_PROP_BY_TYPE[type]; if (!def) continue;
+    const w = def.size === "none" ? def.w : Math.min(def.w, 9), d = def.size === "area" ? Math.min(def.d, 7) : def.d;
+    const part = buildCampusProps([{ id: 0, type, x: 0, z: 0, rotation: 0, w, d }], false); scene.add(part.group);
+    const half = Math.max(w, d, def.h) * 0.74;
+    cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
+    cam.position.set(18, 16 + def.h / 2, 24); cam.lookAt(0, def.h / 2 - 0.25, 0);
+    renderer.render(scene, cam); out[type] = renderer.domElement.toDataURL("image/png");
+    scene.remove(part.group); part.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); } });
+  }
+  renderer.dispose(); renderer.forceContextLoss();
+  return out;
 }

@@ -14,7 +14,7 @@ test("คลังของวางระดับแคมปัส: ชนิ
 
 test("normalizeCampusProp: ปัดตำแหน่ง 0.5 ม. มุมทีละ 15° และขนาดตามชนิด", () => {
   const wall = normalizeCampusProp({ type: "wall", x: 10.26, z: -3.1, rotation: 100, w: 500, d: 9 })!;
-  assert.deepEqual(wall, { type: "wall", x: 10.5, z: -3, rotation: 105, w: 160, d: 0.3 }, "กำแพงปรับได้แต่ความยาว ความหนาคงที่");
+  assert.deepEqual(wall, { type: "wall", x: 10.5, z: -3, rotation: 105, w: 160, d: 0.3, h: null }, "กำแพงปรับได้แต่ความยาว ความหนาคงที่");
   assert.equal(normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: -15, w: 0.2, d: 12.3 })!.rotation, 345);
   assert.deepEqual([normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: 0, w: 0.2, d: 12.3 })!.w, normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: 0, w: 0.2, d: 12.3 })!.d], [1, 12.5]);
   assert.deepEqual([normalizeCampusProp({ type: "tree", x: 9999, z: 0, rotation: 0, w: 99, d: 99 })!.x, normalizeCampusProp({ type: "tree", x: 0, z: 0, rotation: 0, w: 99, d: 99 })!.w], [260, 4.6], "ต้นไม้ขนาดตายตัว และตำแหน่งไม่หลุดระยะแคมปัส");

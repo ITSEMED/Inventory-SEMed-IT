@@ -370,3 +370,5 @@
 .nxfp-arms:empty { display: none; }
 .nxfp-arms .nxfp-note { border: 1px solid var(--nx-info); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
 .nxfp.hud .nxfp-arms { display: contents; }
+/* ตัวปรับขนาดในแถบข้อความตอนกำลังวางของรอบแคมปัส (ยาว / ลึก / สูง) */
+.nxfp-armsz { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; white-space: nowrap; }
