@@ -320,7 +320,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const isReal = (k?: string | null): k is RealCode => k === "115" || k === "111" || k === "123";
       const real = buildings.some((b) => isReal(b.skin)) ? buildRealExteriors(dark) : null;
       for (const b of buildings) {
-        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); skinPick.push({ b: buildings.indexOf(b), objs: p.group.children.slice() }); continue; }
+        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); { const objs: THREE.Object3D[] = []; p.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) objs.push(o); }); skinPick.push({ b: buildings.indexOf(b), objs }); } continue; }
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
         if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
       }
