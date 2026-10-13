@@ -363,3 +363,10 @@
 .nxfp .nxfp-nudge.on { margin: 0 -8px; padding: 0 8px; border-radius: 10px; background: rgb(var(--nx-w) / .08); }
 .nxfp.hud.ed { --hud-bottom: 272px; }
 .nxfp.hud .nxfp-build { position: absolute; z-index: 7; left: 12px; right: 12px; bottom: 76px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--nx-sh-2); }
+/* โหมดแก้ไข: ฉากเตี้ยลงให้แถบเครื่องมือ ฉาก และแถบคลัง อยู่ในจอเดียวกัน · ข้อความตอนกำลังวางลอยทับขอบบนของฉาก */
+.nxfp-stage { scroll-margin-top: 10px; }
+.nxfp.ed:not(.hud) .nxfb-view { height: clamp(300px, calc(100vh - 400px), 760px); }
+.nxfp-arms { position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; width: max-content; max-width: calc(100% - 24px); }
+.nxfp-arms:empty { display: none; }
+.nxfp-arms .nxfp-note { border: 1px solid var(--nx-info); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
+.nxfp.hud .nxfp-arms { display: contents; }

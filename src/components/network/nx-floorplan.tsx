@@ -605,6 +605,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   function enterEdit() {
     if (unsupported) { toast.error("เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ จึงแก้ไขผังจากหน้านี้ไม่ได้"); return; }
     setEdit(true); setCamSel(null); setOpenSel(null);
+    // ให้ฉากกับแถบคลังอยู่ในจอพร้อมกัน (ความสูงของฉากในโหมดแก้ไขคิดจากความสูงจอ — nx-floorplan.css)
+    if (!hud) setTimeout(() => stageBox.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 80);
     // ระดับอาคารไม่มีอะไรให้แก้ — พาไปชั้นล่างสุดของอาคารที่ดูอยู่
     if (level === "building" && building && building.floors.length) go(b, 0);
   }
@@ -837,35 +839,6 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               </select>
             </div>
           </div>
-          {armed && level === "floor" && (
-            <div className="nxfp-note"><span>กดบนพื้นชั้นตรงจุดที่ติดตั้ง <b>{assetName(armed)}</b> ({armed.assetId})</span><button className="nx-chip" onClick={() => setArm(null)}>ยกเลิก</button></div>
-          )}
-          {deskArm !== null && level === "floor" && (
-            <div className="nxfp-note"><span>{deskArm === "new" ? "กดบนพื้นชั้นตรงจุดที่จะวางโต๊ะ" : "กดบนพื้นชั้นตรงจุดใหม่ของโต๊ะ"}</span><button className="nx-chip" onClick={() => setDeskArm(null)}>ยกเลิก</button></div>
-          )}
-          {openArm && level === "floor" && (
-            <div className="nxfp-note">
-              <span>{openArm.move ? "ชี้ผนังใหม่ของ" : "ชี้ผนังของห้องแล้วกดเพื่อวาง"} <b>{OPENING_BY_TYPE[openArm.type]?.label}</b>{openArm.move ? "" : " · วางซ้ำได้หลายบาน"}</span>
-              <button className="nx-chip" onClick={() => setOpenArm(null)}>{openArm.move ? "ยกเลิก" : "เลิกวาง"}</button>
-            </div>
-          )}
-          {propArm && level === "floor" && (
-            <div className="nxfp-note">
-              <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
-              <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 })}>หมุน 90°</button>
-              <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
-            </div>
-          )}
-          {camArm && level === "campus" && (
-            <div className="nxfp-note">
-              <span>{camArm.move !== undefined ? "กดบนพื้นแคมปัสตรงจุดใหม่ของ" : "กดบนพื้นแคมปัสเพื่อวาง"} <b>{campusLabel(camArm)}</b>{camArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
-              <button className="nx-chip" onClick={() => setCamArm({ ...camArm, rotation: (camArm.rotation + CAMPUS_ROT_STEP) % 360 })}>หมุน 15°</button>
-              <button className="nx-chip" onClick={() => { if (camArm.move !== undefined) setCamSel(camArm.move); setCamArm(null); }}>{camArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
-            </div>
-          )}
-          {rename && level === "floor" && (
-            <div className="nxfp-note"><span>กดชื่อห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button className="nx-chip" onClick={() => { setRename(false); setRenaming(null); }}>เสร็จ</button></div>
-          )}
           {building && building.floors.length === 0 && (
             <div className="nxfp-note"><span>{building.name} ยังไม่มีชั้นในระบบ</span>{canEdit && <button className="nx-chip" onClick={() => setEditing(true)}>เพิ่มชั้นและวาดผัง</button>}</div>
           )}
@@ -882,6 +855,38 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
                 {pendBar}
+                {/* ข้อความตอนกำลังวาง: ลอยทับขอบบนของฉาก ไม่ดันแถบคลังให้เลื่อนหนีเคอร์เซอร์ */}
+                <div className="nxfp-arms" data-ui="">
+              {armed && level === "floor" && (
+                <div className="nxfp-note"><span>กดบนพื้นชั้นตรงจุดที่ติดตั้ง <b>{assetName(armed)}</b> ({armed.assetId})</span><button className="nx-chip" onClick={() => setArm(null)}>ยกเลิก</button></div>
+              )}
+              {deskArm !== null && level === "floor" && (
+                <div className="nxfp-note"><span>{deskArm === "new" ? "กดบนพื้นชั้นตรงจุดที่จะวางโต๊ะ" : "กดบนพื้นชั้นตรงจุดใหม่ของโต๊ะ"}</span><button className="nx-chip" onClick={() => setDeskArm(null)}>ยกเลิก</button></div>
+              )}
+              {openArm && level === "floor" && (
+                <div className="nxfp-note">
+                  <span>{openArm.move ? "ชี้ผนังใหม่ของ" : "ชี้ผนังของห้องแล้วกดเพื่อวาง"} <b>{OPENING_BY_TYPE[openArm.type]?.label}</b>{openArm.move ? "" : " · วางซ้ำได้หลายบาน"}</span>
+                  <button className="nx-chip" onClick={() => setOpenArm(null)}>{openArm.move ? "ยกเลิก" : "เลิกวาง"}</button>
+                </div>
+              )}
+              {propArm && level === "floor" && (
+                <div className="nxfp-note">
+                  <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+                  <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + 90) % 360 })}>หมุน 90°</button>
+                  <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
+                </div>
+              )}
+              {camArm && level === "campus" && (
+                <div className="nxfp-note">
+                  <span>{camArm.move !== undefined ? "กดบนพื้นแคมปัสตรงจุดใหม่ของ" : "กดบนพื้นแคมปัสเพื่อวาง"} <b>{campusLabel(camArm)}</b>{camArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+                  <button className="nx-chip" onClick={() => setCamArm({ ...camArm, rotation: (camArm.rotation + CAMPUS_ROT_STEP) % 360 })}>หมุน 15°</button>
+                  <button className="nx-chip" onClick={() => { if (camArm.move !== undefined) setCamSel(camArm.move); setCamArm(null); }}>{camArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
+                </div>
+              )}
+              {rename && level === "floor" && (
+                <div className="nxfp-note"><span>กดชื่อห้องที่มีเส้นประเพื่อแก้ชื่อ · Enter บันทึก · Esc ยกเลิก</span><button className="nx-chip" onClick={() => { setRename(false); setRenaming(null); }}>เสร็จ</button></div>
+              )}
+                </div>
                 {building && building.floors.length > 0 && (
                   <div className="nxfb-lift" role="group" aria-label="เลือกชั้น">
                     <button className="all" aria-current={f === null} aria-label="ดูทั้งอาคาร" onClick={() => go(b, null)}>ตึก</button>
