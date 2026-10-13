@@ -3370,6 +3370,8 @@ model FloorRoom {
   cutCorner   String?  @map("cut_corner") @db.VarChar(2)
   cutW        Float?   @map("cut_w")
   cutH        Float?   @map("cut_h")
+  floorFinish String?  @map("floor_finish") @db.VarChar(20) // วัสดุพื้นที่ผู้ใช้เลือก (src/lib/floorplan/finishes.pure.ts) — null = ตามชนิดห้อง
+  wallFinish  String?  @map("wall_finish") @db.VarChar(20) // สีผนังที่ผู้ใช้เลือก — null = สีมาตรฐาน
   createdAt   DateTime @default(now()) @map("created_at")
 
   floorPlan FloorPlan      @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)

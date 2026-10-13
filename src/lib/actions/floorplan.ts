@@ -9,6 +9,7 @@ import { canSeeDeskPeople } from "@/lib/floorplan/desk-access";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 import { CHECK_STATION_TYPES, clampPropScale, PROP_BY_TYPE } from "@/lib/floorplan/props.pure";
 import { CAMPUS_PROP_BY_TYPE, normalizeCampusProp } from "@/lib/floorplan/campus-props.pure";
+import { FLOOR_FINISHES, WALL_FINISHES, isFloorFinish, isWallFinish } from "@/lib/floorplan/finishes.pure";
 import { OPENING_BY_TYPE, OPENING_MAX_W, OPENING_MIN_W, USAGE_VALUES, type LayoutRows } from "@/lib/floorplan/editor.pure";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
@@ -488,6 +489,21 @@ export async function deleteProp(id: number): Promise<ActionResult> {
     const { email } = await requireCap("network:delete");
     const row = await prisma.floorProp.delete({ where: { id } });
     await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "delete", byEmail: email, summary: `เอา${propLabel(row.type)}ออกจากผัง` });
+    revalidatePath("/network/floorplan");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ตั้งวัสดุพื้นและสีผนังของห้อง (null = กลับไปใช้ค่าตามชนิดห้อง) — ค่าที่ไม่ส่งมาไม่ถูกแตะ */
+export async function setRoomFinish(id: number, f: { floorFinish?: string | null; wallFinish?: string | null }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("network:update");
+    if ((f.floorFinish && !isFloorFinish(f.floorFinish)) || (f.wallFinish && !isWallFinish(f.wallFinish))) return { success: false, error: "ไม่รู้จักวัสดุนี้" };
+    const row = await prisma.floorRoom.update({ where: { id }, data: { ...(f.floorFinish !== undefined ? { floorFinish: f.floorFinish || null } : {}), ...(f.wallFinish !== undefined ? { wallFinish: f.wallFinish || null } : {}) } });
+    const what = [f.floorFinish !== undefined ? `พื้น: ${FLOOR_FINISHES.find((x) => x.key === f.floorFinish)?.label ?? "ค่าเดิม"}` : "", f.wallFinish !== undefined ? `ผนัง: ${WALL_FINISHES.find((x) => x.key === f.wallFinish)?.label ?? "ค่าเดิม"}` : ""].filter(Boolean).join(" · ");
+    await logAudit({ entity: "floor_room", entityId: id, entityRef: row.label ?? undefined, action: "update", byEmail: email, summary: `ตั้งวัสดุห้อง "${row.label ?? "(ไม่มีชื่อ)"}" — ${what}` });
     revalidatePath("/network/floorplan");
     return { success: true };
   } catch (e) {

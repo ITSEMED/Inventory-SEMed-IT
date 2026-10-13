@@ -372,3 +372,5 @@
 .nxfp.hud .nxfp-arms { display: contents; }
 /* ตัวปรับขนาดในแถบข้อความตอนกำลังวางของรอบแคมปัส (ยาว / ลึก / สูง) */
 .nxfp-armsz { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; white-space: nowrap; }
+/* ตัวอย่างวัสดุพื้นและสีผนังในแถบคลัง (โหมด "พื้นและผนัง") */
+.nxfp-bitems .nxfp-sw { display: block; width: 52px; height: 52px; border-radius: 8px; border: 1px solid var(--nx-line-hi); background-image: linear-gradient(135deg, transparent 46%, var(--nx-line-hi) 46% 54%, transparent 54%); }

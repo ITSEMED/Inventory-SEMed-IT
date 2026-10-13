@@ -28,6 +28,9 @@ export type Room = {
   assetCount?: number;
   /** ค่าที่ผู้ใช้ตั้งในตัววาดผัง (เฉพาะห้องในฐานข้อมูล): ประเภทการใช้งาน · มุมที่ตัด · ประตู/หน้าต่าง (ว่าง = ประตูกลางผนังอัตโนมัติ) */
   usage?: string | null;
+  /** วัสดุพื้นและสีผนังที่ผู้ใช้เลือก (finishes.pure.ts) */
+  floorFinish?: string | null;
+  wallFinish?: string | null;
   cut?: { c: "nw" | "ne" | "sw" | "se"; cw: number; ch: number } | null;
   openings?: { side: "n" | "e" | "s" | "w"; pos: number; width: number; type: string }[];
 };

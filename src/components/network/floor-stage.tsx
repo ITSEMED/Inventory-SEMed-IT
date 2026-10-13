@@ -19,8 +19,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   buildings: SceneBuilding[]; pins: ScenePin[]; desks: SceneDesk[]; props: SceneProp[]; tours: SceneTour[]; /** ของวางระดับแคมปัส — เปลี่ยนแล้วสร้างเฉพาะกลุ่มนี้ใหม่ (ไม่อยู่ในโครงของฉาก) */ campusProps: CampusProp[]; selectedProp: number | null; view: SceneView; events: FloorSceneEvents; label: string;
   /** บังคับโหมดสีของฉาก (true = กลางคืน) — null/ไม่ใส่ = ตามโหมดสีของแอป */
   sceneDark?: boolean | null;
+  /** ไฟในอาคารเปิดอยู่ไหม (ภายในชั้นสว่างแม้ฉากเป็นกลางคืน) */
+  lights?: boolean;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -78,6 +80,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     return () => mo.disconnect();
   }, []);
   useEffect(() => { handle.current?.setDark(sceneDark ?? isDark()); }, [sceneDark, ready]);
+  useEffect(() => { handle.current?.setLights(!!lights); }, [lights, ready]);
   useImperativeHandle(ref, () => ({
     snapshot: () => handle.current?.snapshot() ?? Promise.resolve(null),
     zoomBy: (k) => handle.current?.zoomBy(k), panBy: (dx, dy) => handle.current?.panBy(dx, dy), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q),

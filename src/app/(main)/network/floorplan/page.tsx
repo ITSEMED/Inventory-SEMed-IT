@@ -208,6 +208,7 @@ async function getData(seePeople: boolean) {
         usage: r.usage, cutCorner: r.cutCorner, cutW: r.cutW, cutH: r.cutH,
         openings: r.openings.map((o): EdOpening => ({ side: o.side as Side, pos: o.pos, type: o.type, width: o.width })),
       }));
+      const finish = new Map(f.rooms.map((r) => [r.id, [r.floorFinish, r.wallFinish] as const]));
       const outline = Array.isArray(f.outline) && f.outline.length >= 3 ? (f.outline as [number, number][]) : null;
       let rooms: Room[];
       if (roomsRaw.length > 0) {
@@ -215,7 +216,7 @@ async function getData(seePeople: boolean) {
         rooms = roomsRaw.map((r) => ({
           x: r.x * BUILDING.w, y: r.y * BUILDING.h, w: r.w * BUILDING.w, h: r.h * BUILDING.h,
           label: r.label ?? "", kind: (r.kind as Room["kind"]) ?? undefined, accent: (r.accent as Room["accent"]) ?? undefined,
-          roomId: r.id, assetCount: countByRoom.get(r.id) ?? 0, usage: r.usage, openings: r.openings,
+          roomId: r.id, assetCount: countByRoom.get(r.id) ?? 0, usage: r.usage, openings: r.openings, floorFinish: finish.get(r.id)?.[0] ?? null, wallFinish: finish.get(r.id)?.[1] ?? null,
           cut: r.cutCorner === "nw" || r.cutCorner === "ne" || r.cutCorner === "sw" || r.cutCorner === "se" ? { c: r.cutCorner, cw: r.cutW ?? 0.4, ch: r.cutH ?? 0.4 } : null,
         }));
       } else if (site.code === "115") {
