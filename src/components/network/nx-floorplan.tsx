@@ -698,8 +698,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     for (const j of jobs) again.add(j);
     for (const { floorId, item } of P.pin.add.values()) jobs.push(() => addPlacement(floorId, item.assetId, item.x, item.y));
     for (const { floorId, item } of P.desk.add.values()) jobs.push(async () => { const r: Res = await createDesk(floorId, item.x, item.y); return r.success && r.id && item.rotation ? updateDesk(r.id, { rotation: item.rotation }) : r; });
-    for (const { floorId, item } of P.prop.add.values()) jobs.push(async () => { const r: Res = await createProp(floorId, { type: item.type, x: item.x, y: item.y, rotation: item.rotation, scale: item.scale }); return r.success && r.id && item.assetId !== null ? linkPropAsset(r.id, item.assetId) : r; });
-    for (const { item } of P.cam.add.values()) jobs.push(() => createCampusProp({ type: item.type, x: item.x, z: item.z, rotation: item.rotation, w: item.w, d: item.d, h: item.h ?? null }));
+    for (const { floorId, item } of P.prop.add.values()) jobs.push(async () => { const r: Res = await createProp(floorId, { type: item.type, x: item.x, y: item.y, rotation: item.rotation, scale: item.scale, locked: item.locked }); return r.success && r.id && item.assetId !== null ? linkPropAsset(r.id, item.assetId) : r; });
+    for (const { item } of P.cam.add.values()) jobs.push(() => createCampusProp({ type: item.type, x: item.x, z: item.z, rotation: item.rotation, w: item.w, d: item.d, h: item.h ?? null, locked: item.locked }));
     for (const [siteId, at] of P.site) jobs.push(() => updateBuildingShape(siteId, { campusX: at.x, campusZ: at.z }));
     if (P.open.size) { const items = [...P.open].map(([roomId, openings]) => ({ roomId, openings })); jobs.push(() => saveRoomOpenings(items, "ปรับประตูและหน้าต่าง")); }
     clearPend(); dropTempSel(); setSaving(true);
@@ -1186,9 +1186,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={!cq && camGroup === g.key} onClick={() => { setCamGroup(g.key); setCatQ(""); dropArms(); }}>{g.label}</button>)}
                 </> : <>
                   {recentFloor.length > 0 && <button aria-pressed={!cq && propGroup === "recent"} onClick={() => pickGroup("recent")}>ใช้ล่าสุด</button>}
-                  <button aria-pressed={propGroup === "desk"} onClick={() => pickGroup("desk")}>โต๊ะทำงาน</button>
-                  <button aria-pressed={propGroup === "opening"} onClick={() => pickGroup("opening")}>ประตูและหน้าต่าง</button>
-                  {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={propGroup === g.key} onClick={() => pickGroup(g.key)}>{g.label}</button>)}
+                  <button aria-pressed={!cq && propGroup === "desk"} onClick={() => pickGroup("desk")}>โต๊ะทำงาน</button>
+                  <button aria-pressed={!cq && propGroup === "opening"} onClick={() => pickGroup("opening")}>ประตูและหน้าต่าง</button>
+                  {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={!cq && propGroup === g.key} onClick={() => pickGroup(g.key)}>{g.label}</button>)}
                 </>}
                 <i className="sep" aria-hidden="true" />
                 {level !== "campus" && <button onClick={() => { dropArms(); setTab("off"); setPage(1); scrollTo(sideBox.current); if (hud) setHudShow((v) => ({ ...v, list: true })); toast.message(level === "floor" ? "เลือกอุปกรณ์จากรายการ “ยังไม่วาง” แล้วกดบนพื้นชั้น" : "เลือกอุปกรณ์จากรายการ “ยังไม่วาง” — ถ้าทะเบียนระบุชั้นไว้ ระบบพาไปชั้นนั้นให้"); }}>ปักหมุดอุปกรณ์</button>}

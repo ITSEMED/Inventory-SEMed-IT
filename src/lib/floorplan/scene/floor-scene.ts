@@ -737,7 +737,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       else if (lv === "building" && view.flat) {
         // เรียงระนาบเดียว: ถอยจนเห็นทุกชั้นในแถว มองเฉียงลงจากทิศใต้
         const w = n * flatStep(b), aspect = viewEl.clientWidth / Math.max(1, viewEl.clientHeight), tau = Math.PI * 2;
-        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: 0, r: Math.max((rc * bd + rs * bw) / fovT, w / (fovT * aspect)) * 1.24, el: 1.12 });
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: 0, r: Math.max((rc * bd + rs * bw) / fovT, w / (fovT * aspect)) * 1.5, el: 1.12 });
         cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0;
       }
       else if (lv === "building") {

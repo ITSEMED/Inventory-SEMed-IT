@@ -413,7 +413,7 @@ export async function deleteDesk(id: number): Promise<ActionResult> {
 const propLabel = (type: string) => PROP_BY_TYPE[type]?.label ?? type;
 
 /** วางของจากคลังลงบนผังชั้น */
-export async function createProp(floorPlanId: number, p: { type: string; x: number; y: number; rotation?: number; scale?: number }): Promise<ActionResult> {
+export async function createProp(floorPlanId: number, p: { type: string; x: number; y: number; rotation?: number; scale?: number; locked?: boolean }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("network:create");
     if (!PROP_BY_TYPE[p.type]) return { success: false, error: "ไม่รู้จักของชนิดนี้" };
@@ -422,7 +422,7 @@ export async function createProp(floorPlanId: number, p: { type: string; x: numb
     if (!isPropRotation(rotation) || !Number.isFinite(scale)) return { success: false, error: "มุมหรือขนาดไม่ถูกต้อง" };
     const floor = await prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { name: true } });
     if (!floor) return { success: false, error: "ไม่พบแปลนชั้นนี้" };
-    const row = await prisma.floorProp.create({ data: { floorPlanId, type: p.type, x: clamp01(p.x), y: clamp01(p.y), rotation, scale } });
+    const row = await prisma.floorProp.create({ data: { floorPlanId, type: p.type, x: clamp01(p.x), y: clamp01(p.y), rotation, scale, locked: p.locked === true } });
     await logAudit({ entity: "floor_prop", entityId: row.id, entityRef: propLabel(p.type), action: "create", byEmail: email, summary: `วาง${propLabel(p.type)} บน ${floor.name}` });
     revalidatePath("/network/floorplan");
     return { success: true, id: row.id };
@@ -530,14 +530,14 @@ export async function setRoomFinish(id: number, f: { floorFinish?: string | null
 const campusLabel = (type: string) => CAMPUS_PROP_BY_TYPE[type]?.label ?? type;
 
 /** วางของชิ้นใหม่บนพื้นแคมปัส (พิกัดเป็นเมตร จุดกำเนิดคืออาคาร 115) */
-export async function createCampusProp(p: { type: string; x: number; z: number; rotation?: number; w?: number; d?: number; h?: number | null }): Promise<ActionResult> {
+export async function createCampusProp(p: { type: string; x: number; z: number; rotation?: number; w?: number; d?: number; h?: number | null; locked?: boolean }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("network:create");
     const def = CAMPUS_PROP_BY_TYPE[p.type];
     if (!def) return { success: false, error: "ไม่รู้จักของชนิดนี้" };
     const data = normalizeCampusProp({ type: p.type, x: p.x, z: p.z, rotation: p.rotation ?? 0, w: p.w ?? def.w, d: p.d ?? def.d, h: p.h ?? null });
     if (!data) return { success: false, error: "ตำแหน่งหรือขนาดไม่ถูกต้อง" };
-    const row = await prisma.campusProp.create({ data });
+    const row = await prisma.campusProp.create({ data: { ...data, locked: p.locked === true } });
     await logAudit({ entity: "campus_prop", entityId: row.id, entityRef: def.label, action: "create", byEmail: email, summary: `วาง${def.label}บนพื้นแคมปัส` });
     revalidatePath("/network/floorplan");
     return { success: true, id: row.id };
