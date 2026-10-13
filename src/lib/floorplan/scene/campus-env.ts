@@ -12,7 +12,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Pt } from "../floor-walk.pure";
 import { walkerSensor } from "./door-sensors";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
-import { CAMPUS_PROP_BY_TYPE, parkingBays, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 
@@ -582,7 +582,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "sgate") { const st = dark ? 0x7b828b : 0xc6ccd3; box(w, 0.06, 0.1, 0, -0.02, 0, K.pole); for (const y of [0.18, 1.62]) box(w, 0.07, 0.07, 0, y, 0, st); box(w, 0.05, 0.05, 0, 0.95, 0, st); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) box(0.035, 1.5, 0.035, x, 0.18, 0, st); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.08, 0.16, 0.2, x, 0.02, 0, K.pole); }
     else if (p.type === "wicket") { const st = dark ? 0x7b828b : 0xc6ccd3; for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st); for (const y of [0.15, 1.55]) box(0.05, 0.05, 1.1, -0.6, y, 0.6, st); for (let z = 0.1; z <= 1.16; z += 0.15) box(0.03, 1.4, 0.03, -0.6, 0.15, z, st); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
-    const hh = Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
+    // กล่องรับการกด: ของที่ตั้งบนพื้นสูงอย่างน้อย 1.2 ม. ให้กดติดง่าย · พื้นราบบางเท่าตัวจริง ไม่งั้นกล่องของพื้นจะกลืนของเตี้ยที่วางอยู่บนมัน (รถสปอร์ตสูง 1.1 ม. เคยกดไม่ติดเลย)
+    const hh = isCampusGround(p.type) ? Math.max(def.h, 0.12) : Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
     hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);
   }
   if (pools.length) {

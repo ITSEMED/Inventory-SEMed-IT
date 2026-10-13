@@ -84,6 +84,20 @@ export const newCampusProp = (type: string, x: number, z: number, rotation = 0):
   const def = CAMPUS_PROP_BY_TYPE[type];
   return def ? normalizeCampusProp({ type, x, z, rotation, w: def.w, d: def.d }) : null;
 };
+/** ชนิดที่เป็นพื้นราบ (ลาน ถนน สนามหญ้า ฯลฯ) — ของที่ตั้งอยู่บนพื้นพวกนี้ต้องกดเลือกได้ก่อนตัวพื้นเสมอ */
+export const isCampusGround = (type: string): boolean => (CAMPUS_PROP_BY_TYPE[type]?.h ?? 1) <= 0.3;
+/**
+ * ชิ้นที่ถูกเลือกเมื่อกดลงบนของที่ซ้อนกัน — hits = ชิ้นที่แนวเล็งผ่าน เรียงจากใกล้กล้องไปไกล
+ * ลำดับ: ของที่ตั้งบนพื้น (ใกล้กล้องก่อน) แล้วจึงพื้นราบ (ผืนเล็กก่อน เพราะผืนเล็กวางทับผืนใหญ่)
+ * next = กดซ้ำที่จุดเดิม: ถ้าชิ้นที่เลือกอยู่เป็นหนึ่งในนั้น เลื่อนไปชิ้นถัดไป (วนกลับชิ้นแรก) — ทางเดียวที่จะเลือกชิ้นที่ถูกบังได้จากในฉาก
+ */
+export function pickCampusProp(hits: Pick<CampusProp, "id" | "type" | "w" | "d">[], selected: number | null, next: boolean): number | null {
+  const seen = new Set<number>(), uniq = hits.filter((h) => !seen.has(h.id) && seen.add(h.id));
+  const order = [...uniq.filter((h) => !isCampusGround(h.type)), ...uniq.filter((h) => isCampusGround(h.type)).sort((a, b) => a.w * a.d - b.w * b.d)];
+  if (!order.length) return null;
+  const at = next ? order.findIndex((h) => h.id === selected) : -1;
+  return order[(at + 1) % order.length].id;
+}
 /** จำนวนช่องจอดของลานจอดขนาด w × d: จอดสองฝั่งตามแนวยาว ช่องละ 2.6 ม. (ลานที่ลึกไม่ถึง 10 ม. จอดได้ฝั่งเดียว) */
 export function parkingBays(w: number, d: number): { perRow: number; rows: 1 | 2 } {
   return { perRow: Math.max(0, Math.floor((w - 0.6) / 2.6)), rows: d >= 10 ? 2 : 1 };

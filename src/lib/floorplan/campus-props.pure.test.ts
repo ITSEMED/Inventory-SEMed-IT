@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBays } from "./campus-props.pure";
+import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBays, pickCampusProp } from "./campus-props.pure";
 
 test("คลังของวางระดับแคมปัส: ชนิดไม่ซ้ำ และขนาดตั้งต้นผ่านการปัดค่าโดยไม่เปลี่ยน", () => {
   const types = CAMPUS_PROP_CATALOG.map((p) => p.type);
@@ -32,4 +32,23 @@ test("latLngToCampus: อาคาร 115 อยู่ที่จุดกำ�
   const b111 = latLngToCampus(13.98137, 100.640032), annex = latLngToCampus(13.981579797025635, 100.64004395933112);
   assert.ok(Math.abs(b111[0] - 36) < 1 && Math.abs(b111[1] + 22) < 1, `111 ได้ ${b111}`);
   assert.ok(Math.abs(annex[0] - 37.6) < 1 && Math.abs(annex[1] + 45.5) < 1, `อาคารต่อเติมได้ ${annex}`);
+});
+
+test("pickCampusProp: ของที่ตั้งบนพื้นชนะพื้นราบ · พื้นผืนเล็กชนะผืนใหญ่ · กดซ้ำเลื่อนไปชิ้นถัดไป", () => {
+  const paved = { id: 1, type: "paved", w: 7, d: 24 }, lawn = { id: 2, type: "lawn", w: 40, d: 40 }, car = { id: 3, type: "mustang", w: 4.7, d: 1.95 }, lamp = { id: 4, type: "lamp", w: 2.4, d: 0.6 };
+  assert.equal(pickCampusProp([], null, false), null);
+  // แนวเล็งเจอกล่องของลานก่อนตัวรถ — ต้องได้รถ
+  assert.equal(pickCampusProp([paved, car], null, false), 3);
+  assert.equal(pickCampusProp([lawn, paved], null, false), 1);
+  // ของที่ตั้งบนพื้นด้วยกัน: ชิ้นที่ใกล้กล้องชนะ
+  assert.equal(pickCampusProp([lamp, paved, car, lawn], null, false), 4);
+  // กดซ้ำที่จุดเดิม: เสาไฟ → รถ → ลาน → สนาม → วนกลับเสาไฟ
+  assert.equal(pickCampusProp([lamp, paved, car, lawn], 4, true), 3);
+  assert.equal(pickCampusProp([lamp, paved, car, lawn], 3, true), 1);
+  assert.equal(pickCampusProp([lamp, paved, car, lawn], 1, true), 2);
+  assert.equal(pickCampusProp([lamp, paved, car, lawn], 2, true), 4);
+  // กดที่จุดใหม่ ไม่เลื่อน แม้ชิ้นที่เลือกอยู่จะอยู่ใต้เคอร์เซอร์
+  assert.equal(pickCampusProp([paved, car], 3, false), 3);
+  // ชิ้นที่เลือกอยู่ไม่ได้อยู่ใต้เคอร์เซอร์ = เริ่มจากชิ้นแรก
+  assert.equal(pickCampusProp([paved, car], 99, true), 3);
 });

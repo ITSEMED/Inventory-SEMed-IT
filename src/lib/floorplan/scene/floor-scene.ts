@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
-import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 import { FLOOR_FINISH_TILE, wallFinishColor } from "../finishes.pure";
@@ -872,6 +872,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
   }
   const cast = (e: PointerEvent, objs: THREE.Object3D[]) => { aimRay(e); return ray.intersectObjects(objs, false)[0] ?? null; };
+  /** ของวางรอบแคมปัสทุกชิ้นที่แนวเล็งผ่าน เรียงจากใกล้กล้องไปไกล — ตัวเลือกชิ้นอยู่ที่ pickCampusProp */
+  const castCampus = (e: PointerEvent) => { aimRay(e); return campusPart ? ray.intersectObjects(campusPart.hits, false).flatMap((h) => { const p = campusProps.find((c) => c.id === h.object.userData.campus); return p ? [{ p, distance: h.distance }] : []; }) : []; };
+  let lastPick: { x: number; y: number } | null = null;
   const frac = (fl: FloorG, world: THREE.Vector3) => { const l = fl.g.worldToLocal(world.clone()); return { x: clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), y: clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1) }; };
 
   function onDown(e: PointerEvent) {
@@ -884,8 +887,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (fl && it && l) { const [ix0, iz0] = toLocal(it.x, it.y); itemDrag = { kind: pid !== undefined && pid === selId ? "prop" : "desk", id: it.id, fl, ox: l.x - ix0, oz: l.z - iz0, x: it.x, y: it.y, sx: e.clientX, sy: e.clientY, moved: false }; return; }
     }
     if (view.edit && level() === "campus" && view.selCampus != null && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
-      const h = cast(e, campusPart.hits), sel = campusProps.find((p) => p.id === view.selCampus);
-      if (h && sel && h.object.userData.campus === sel.id && ray.ray.intersectPlane(ground, groundHit)) { campDrag = { id: sel.id, ox: groundHit.x - envOrigin.x - sel.x, oz: groundHit.z - envOrigin.z - sel.z, x: sel.x, z: sel.z, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+      // ลากได้เมื่อแนวเล็งผ่านชิ้นที่เลือกอยู่ แม้มีชิ้นอื่นบังอยู่ข้างหน้า · ชิ้นที่เลือกเป็นพื้นราบและกดลงบนของที่ตั้งอยู่บนมัน = ไม่ลากพื้น (ผู้ใช้กำลังจะเลือกของชิ้นนั้น)
+      const hs = castCampus(e), sel = campusProps.find((p) => p.id === view.selCampus);
+      if (sel && hs.some((h) => h.p.id === sel.id) && !(isCampusGround(sel.type) && hs.some((h) => !isCampusGround(h.p.type))) && ray.ray.intersectPlane(ground, groundHit)) { campDrag = { id: sel.id, ox: groundHit.x - envOrigin.x - sel.x, oz: groundHit.z - envOrigin.z - sel.z, x: sel.x, z: sel.z, sx: e.clientX, sy: e.clientY, moved: false }; return; }
     }
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
@@ -970,8 +974,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       for (const s of skinPick) { const h = cast(e, s.objs.filter((o) => o.visible)); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance, part: h.object.userData.part as string | undefined }; }
       // นอกโหมดแก้ไข: กดอาคาร = เข้าอาคาร ของวางรอบแคมปัสกดไม่ติด · โหมดแก้ไข: กดของวางหรืออาคารเพื่อเลือก ไม่เปลี่ยนระดับ
       if (!edit) { if (best) events.onBuilding(best.b); return; }
-      const ch = campusPart ? cast(e, campusPart.hits) : null;
-      if (ch && (!best || ch.distance < best.d)) { events.onCampusProp?.(ch.object.userData.campus as number); return; }
+      // ของที่ซ้อนกัน: ของที่ตั้งบนพื้นชนะพื้นราบ · กดซ้ำที่จุดเดิม = เลื่อนไปชิ้นถัดไปที่อยู่ใต้เคอร์เซอร์
+      const hs = castCampus(e), again = !!lastPick && Math.abs(e.clientX - lastPick.x) + Math.abs(e.clientY - lastPick.y) <= 6;
+      const id = pickCampusProp(hs.map((h) => h.p), view.selCampus ?? null, again), ch = hs.find((h) => h.p.id === id);
+      lastPick = { x: e.clientX, y: e.clientY };
+      if (ch && (again || !best || ch.distance < best.d)) { events.onCampusProp?.(ch.p.id); return; }
       events.onCampusProp?.(null);
       if (best?.part) events.onPartPick?.(best.part); else if (best) events.onBuildingPick?.(best.b);
       return;
