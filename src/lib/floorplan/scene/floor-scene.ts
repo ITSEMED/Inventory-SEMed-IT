@@ -242,8 +242,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
     for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
     campusPart = buildCampusProps(campusProps, dark); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
-    const mk = (o: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false; scene.add(m); return m; };
-    campGhost = mk(0.5); campSel = mk(0.3); campHover = mk(0.16); syncCampus();
+    // edge = เส้นขอบสว่างรอบกรอบ (วาดทับทุกอย่าง) — กรอบพื้นจางอย่างเดียวมองไม่เห็นตอนกลางคืน
+    const mk = (o: number, edge = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false;
+      if (edge) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: edge, depthTest: false })); e.renderOrder = 999; m.add(e); }
+      scene.add(m); return m;
+    };
+    campGhost = mk(0.5); campSel = mk(0.22, 1); campHover = mk(0.1, 0.55); syncCampus();
   }
   /** กรอบจางของชิ้นที่จะถูกเลือกเมื่อกด (โหมดแก้ไขระดับแคมปัส) และรูปเคอร์เซอร์: move = กดค้างแล้วลากได้เลย · pointer = กดเพื่อเลือก */
   function hoverCampus(p: CampusProp | null, cursor = "") {

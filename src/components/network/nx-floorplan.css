@@ -30,30 +30,20 @@
 .nxfp .nxfp-pop button:hover { background: rgb(var(--nx-w) / .07); }
 
 /* แถบความครอบคลุม — ทุกช่องที่เป็นปุ่มกรองทั้งแปลนและรายการ */
-.nxfp-cov { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(var(--n, 5), minmax(0, 1fr)); border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
-.nxfp-covh { display: grid; gap: 6px; align-content: center; padding: 14px 18px; min-width: 0; }
-.nxfp-covh .l { font-size: 13.5px; color: var(--nx-soft); }
-.nxfp-covh .v { font-size: 34px; font-weight: 200; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.nxfp-covh .v small { font-size: 15px; font-weight: 400; color: var(--nx-muted); margin-left: 8px; letter-spacing: 0; }
-.nxfp-meter { height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; max-width: 360px; }
+.nxfp-cov { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px; border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxfp-cov .sum { display: inline-flex; align-items: baseline; gap: 8px; margin-right: 4px; font-size: 13.5px; color: var(--nx-soft); }
+.nxfp-cov .sum b { font-size: 24px; font-weight: 300; letter-spacing: -.02em; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxfp-meter { flex: 0 1 140px; height: 6px; border-radius: 3px; background: rgb(var(--nx-w) / .1); overflow: hidden; margin-right: 6px; }
 .nxfp-meter i { display: block; height: 100%; background: var(--nx-fill-b); border-radius: 3px; }
-.nxfp .nxfp-cov button { display: grid; gap: 4px; align-content: center; text-align: left; padding: 12px 16px; min-height: 92px; min-width: 0; border-left: 1px solid var(--nx-line); border-bottom: 3px solid transparent; border-radius: 0; transition: background .15s; }
-.nxfp .nxfp-cov button:hover { background: rgb(var(--nx-w) / .04); }
-.nxfp .nxfp-cov button[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); border-bottom-color: var(--nx-text); }
-.nxfp-cov button .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
-.nxfp-cov button .v { font-size: 24px; font-weight: 300; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.nxfp-cov button .v small { font-size: 13.5px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; }
-.nxfp-cov button.warn .l, .nxfp-cov button.warn .v { color: var(--nx-warn); }
+.nxfp .nxfp-cov button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); transition: background .15s; }
+.nxfp .nxfp-cov button:hover { background: rgb(var(--nx-w) / .05); }
+.nxfp .nxfp-cov button[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); border-color: var(--nx-text); color: var(--nx-text); }
+.nxfp-cov button b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxfp-cov button small { font-size: 13px; color: var(--nx-muted); }
+.nxfp-cov button.warn, .nxfp-cov button.warn b { color: var(--nx-warn); }
 .nxfp-cov .nxfp-g { width: 22px; height: 22px; } .nxfp-cov .nxfp-g svg { width: 13px; height: 13px; }
-@container (max-width: 1080px) {
-  .nxfp-cov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nxfp-covh { grid-column: 1 / -1; }
-  .nxfp .nxfp-cov button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 52px; padding: 6px 14px; border-top: 1px solid var(--nx-line); border-bottom: 0; box-shadow: inset 3px 0 0 transparent; }
-  .nxfp .nxfp-cov button:nth-of-type(odd) { border-left: 0; }
-  .nxfp .nxfp-cov button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--nx-text); }
-  .nxfp-cov button .v { font-size: 18px; }
-}
-@container (max-width: 520px) { .nxfp-cov { grid-template-columns: minmax(0, 1fr); } .nxfp .nxfp-cov button { border-left: 0; } }
+/* โหมดแก้ไข: ซ่อนแถบสรุป ให้ฉากกับแถบคลังได้พื้นที่ (กรองตามประเภทใช้ตอนดู) */
+.nxfp.ed:not(.hud) .nxfp-cov { display: none; }
 
 /* โครง: อาคาร | เวที | อุปกรณ์ */
 .nxfp-lay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -67,6 +57,22 @@
 /* เวที */
 .nxfp-stage { min-width: 0; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
 .nxfp-tb { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--nx-line); }
+.nxfp-tbl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.nxfp .nxfp-tb .nxfp-ic.txt { display: inline-flex; align-items: center; gap: 6px; }
+.nxfp .nxfp-tb .nxfp-ic[aria-expanded="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxfp-tb select { min-height: 44px; }
+/* เมนู "มุมมอง": ลอยที่มุมบนซ้ายของฉาก (ไม่อยู่ในแถบเครื่องมือ เพราะแถบเลื่อนแนวนอนได้ในเต็มจอ ของข้างในจะถูกตัด) */
+.nxfp-vmenu { position: absolute; z-index: 8; top: 10px; left: 10px; display: grid; gap: 2px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow-y: auto; padding: 8px; border: 1px solid var(--nx-line-hi); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); cursor: default; }
+.nxfp .nxfp-vmenu .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; text-align: left; color: var(--nx-text); }
+.nxfp .nxfp-vmenu .row:hover { background: rgb(var(--nx-w) / .07); }
+.nxfp-vmenu .sw { flex: none; position: relative; width: 36px; height: 20px; border-radius: 20px; background: rgb(var(--nx-w) / .2); transition: background .15s; }
+.nxfp-vmenu .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--nx-surface); transition: transform .15s; }
+.nxfp-vmenu [aria-checked="true"] .sw { background: var(--nx-ok); } .nxfp-vmenu [aria-checked="true"] .sw::after { transform: translateX(16px); }
+.nxfp-vmenu .val { font-size: 13px; color: var(--nx-muted); }
+.nxfp-vmenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--nx-line); }
+.nxfp-vmenu select { width: auto; min-height: 36px; }
+.nxfp.hud .nxfp-vmenu { top: var(--hud-top); left: 50%; transform: translateX(-50%); z-index: 9; }
+@media (prefers-reduced-motion: reduce) { .nxfp-vmenu .sw, .nxfp-vmenu .sw::after { transition: none; } }
 .nxfp-tb .ttl { padding-left: 6px; font-size: 14px; color: var(--nx-soft); }
 .nxfp-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .nxfp .nxfp-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 17px; }
@@ -182,7 +188,8 @@
 .nxfp .nxfb-tag:hover { border-color: var(--nx-text); }
 .nxfb-tag small { font-weight: 400; font-size: 13px; color: var(--nx-muted); }
 .nxfb-flab { padding: 2px 12px; border-radius: 999px; border: 1px solid var(--nx-line); background: var(--fb-glass); font-size: 13px; white-space: nowrap; }
-.nxfb-rl { max-width: 120px; font-size: 13px; line-height: 1.25; color: var(--nx-soft); text-align: center; text-shadow: 0 0 6px var(--nx-bg), 0 0 2px var(--nx-bg), 0 0 2px var(--nx-bg); }
+/* ป้ายชื่อห้อง: มีพื้นหลัง อ่านได้แม้ทับโคมไฟหรือของในห้อง · จุดยึดยกขึ้นเหนือกลางห้อง (data-an ที่ nx-floorplan.tsx) */
+.nxfb-rl { max-width: 150px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--nx-line); background: var(--fb-glass); font-size: 13px; line-height: 1.3; color: var(--nx-text); text-align: center; }
 .nxfb-rl.acc { color: var(--c); font-weight: 600; }
 .nxfp .nxfb-rl.ren { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--nx-warn); background: var(--fb-glass); color: var(--nx-text); text-shadow: none; }
 .nxfb input.nxfb-rl { max-width: none; width: 160px; min-height: 44px; border-radius: 10px; border: 1px solid var(--nx-warn); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 14px; text-shadow: none; }
@@ -195,7 +202,7 @@
 .nxfp .nxfb-lift button[aria-current="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
 .nxfb-lift button i { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-info); box-shadow: 0 0 0 2px var(--nx-surface); }
 .nxfp .nxfb-lift .all { font-family: inherit; font-size: 13px; }
-.nxfb-hint { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 13px; color: var(--nx-muted); pointer-events: none; }
+.nxfb-hint { position: absolute; right: 10px; bottom: 10px; max-width: calc(100% - 20px); margin: 0; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--nx-line); background: var(--fb-glass); font-size: 13px; line-height: 1.5; color: var(--nx-soft); pointer-events: none; }
 .nxfb-scan { position: absolute; left: 0; right: 0; top: 0; height: 140px; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent, rgb(var(--nx-w) / .08) 80%, rgb(var(--nx-w) / .45) 100%); }
 .nxfb-scan.go { animation: nxfb-scan 1.1s ease-out; }
 @keyframes nxfb-scan { 0% { transform: translateY(-140px); opacity: 1; } 100% { transform: translateY(780px); opacity: 0; } }
@@ -309,10 +316,11 @@
 .nxfp.hud .nxfp-tools { flex-wrap: nowrap; }
 .nxfp.hud .nxfp-tb :is(button, select, .ttl) { flex: none; white-space: nowrap; }
 /* แผงสถิติ: ซ้าย เรียงลงมา */
-.nxfp.hud .nxfp-cov { top: var(--hud-top); left: 12px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - var(--hud-top) - var(--hud-bottom)); overflow-y: auto; grid-template-columns: minmax(0, 1fr); transform: translateX(-115%); }
+.nxfp.hud .nxfp-cov { top: var(--hud-top); left: 12px; width: min(260px, calc(100% - 24px)); max-height: calc(100% - var(--hud-top) - var(--hud-bottom)); overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transform: translateX(-115%); }
+.nxfp.hud .nxfp-cov .nxfp-meter { flex: none; margin: 0 0 6px; }
 .nxfp.hud.h-stats .nxfp-cov { transform: none; }
-.nxfp.hud .nxfp-cov button { border-left: 0; border-top: 1px solid var(--nx-line); }
-.nxfp.hud.h-stats .nxfb-lift { left: 324px; }
+.nxfp.hud .nxfp-cov button { border-color: transparent; justify-content: flex-start; }
+.nxfp.hud.h-stats .nxfb-lift { left: 284px; }
 /* แผงรายการ: ขวา */
 .nxfp.hud .nxfp-side { top: var(--hud-top); right: 12px; bottom: var(--hud-bottom); width: min(380px, calc(100% - 24px)); overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; transform: translateX(115%); }
 .nxfp.hud .nxfp-side > * { flex: none; }
@@ -334,12 +342,15 @@
 
 /* แถบการแก้ที่ยังไม่ได้บันทึก — ลอยทับขอบล่างของฉาก ไม่ดันปุ่มและฉากให้เลื่อนตอนโผล่ (เคยดันปุ่ม "เลิกวาง" ลงจนกดพลาดไปโดน "บันทึก") */
 .nxfp:not(.hud) .nxfp-stage { position: relative; }
-.nxfp .nxfp-pend { position: absolute; z-index: 6; left: 50%; bottom: 56px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--nx-warn); border-radius: 16px; background: color-mix(in srgb, var(--nx-warn) 14%, var(--nx-surface)); box-shadow: var(--nx-sh-2); }
+/* การแก้ที่ค้าง: แถวเกาะใต้แถบเครื่องมือ (เดิมลอยกลางล่างของฉาก ทับจุดที่เพิ่งวางของ) */
+.nxfp .nxfp-pend { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--nx-warn); background: color-mix(in srgb, var(--nx-warn) 12%, var(--nx-surface)); font-size: 14px; }
+.nxfp .nxfp-pend b { font-weight: 500; }
 .nxfp .nxfp-pend-act { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .nxfp .nxfp-pend .nx-chip { min-height: 44px; }
 .nxfp .nxfp-pend .nx-chip:disabled { opacity: .4; cursor: not-allowed; }
 .nxfp .nx-chip.nxfp-save { background: var(--nx-inv); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; }
-.nxfp.hud .nxfp-pend { bottom: calc(var(--hud-bottom) + 64px); }
+.nxfp.hud .nxfp-pend { position: absolute; z-index: 8; top: 128px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--nx-warn); border-radius: 16px; background: color-mix(in srgb, var(--nx-warn) 14%, var(--nx-surface)); box-shadow: var(--nx-sh-2); }
+.nxfp.hud.has-pend { --hud-top: 204px; }
 
 /*
  * ── โหมดแก้ไข (.nxfp.ed) — แถบคลังของใต้ฉาก แบบเกมสร้างบ้าน (ผู้ใช้สั่ง 2569-10-13) ──

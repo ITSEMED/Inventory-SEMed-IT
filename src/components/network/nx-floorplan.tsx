@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast, Toaster } from "sonner";
-import { Search, X } from "lucide-react";
+import { ChevronDown, Maximize, RotateCcw, Search, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
 import { addPlacement, updateBuildingShape, createCampusProp, createDesk, createProp, deleteCampusProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveHiddenParts, saveRoomOpenings, setRoomFinish, removePlacement, renameRoom, updateCampusProp, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
@@ -217,6 +217,16 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   /** แสงและอากาศของฉาก — จำค่าไว้ในเครื่อง · atmOpen = แผงปรับเปิดอยู่ */
   const [atmos, setAtmosState] = useState<SceneAtmos>(ATMOS_DEFAULT);
   const [atmOpen, setAtmOpen] = useState(false);
+  /** เมนู "มุมมอง" ของแถบเครื่องมือ · quality = คุณภาพภาพที่เลือกไว้ (เมนูถูกถอดออกจากหน้าเมื่อปิด จึงต้องจำค่าเอง) */
+  const [viewMenu, setViewMenu] = useState(false);
+  const [quality, setQuality] = useState("2");
+  useEffect(() => {
+    if (!viewMenu) return;
+    const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest(".nxfp-vmenu, .nxfp-vbtn")) setViewMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setViewMenu(false); };
+    document.addEventListener("pointerdown", out); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, [viewMenu]);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem("nxfp-atmos") ?? "null") as Partial<SceneAtmos> | null; if (v && typeof v.az === "number" && typeof v.el === "number") setAtmosState({ ...ATMOS_DEFAULT, ...v }); } catch { /* ไม่มีที่เก็บหรือค่าเสีย = ค่ามาตรฐาน */ } }, []);
   const setAtmos = (patch: Partial<SceneAtmos>) => setAtmosState((a) => { const n = { ...a, ...patch }; try { localStorage.setItem("nxfp-atmos", JSON.stringify(n)); } catch { /* ไม่มีที่เก็บ */ } return n; });
   /** ไฟในอาคาร: อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 (เวลาไทย) · มีผลกับภายในชั้นตอนฉากเป็นกลางคืน และวงแสงของดาวน์ไลท์ */
@@ -712,7 +722,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   // ออกจากหน้าทั้งที่ยังมีการแก้ค้าง (ปิดแท็บ รีเฟรช หรือกดลิงก์/เมนูในแอป) → ถามก่อน · ปิดไว้ตอนอยู่ในตัววาดผัง เพราะตอนนั้นกล่องถามของหน้านี้ไม่ได้ถูกวาด ลิงก์จะกดไม่ติด
   const exitDialog = usePageExitGuard(dirty > 0 && !editing);
   const pendBar = (dirty > 0 || saving || (edit && histN.redo > 0)) && (
-    <div className="nxfp-note nxfp-pend" role="status" data-ui="">
+    <div className="nxfp-pend" role="status">
       <span>{saving ? "กำลังบันทึก…" : dirty > 0 ? <>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</> : "เลิกทำครบแล้ว — ผังตรงกับที่บันทึกไว้"}</span>
       <span className="nxfp-pend-act">
         <button className="nx-chip" onClick={undo} disabled={saving || histN.undo < 1} title="Ctrl+Z">เลิกทำ</button>
@@ -845,7 +855,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const emptyBuilding = buildings.some((x) => x.floors.length === 0);
 
   return (
-    <div className={`nxfp nxfb nx-enter${level === "campus" && !unsupported && !emptyBuilding ? " at-campus" : ""}${edit ? " ed" : ""}${hud ? ` hud${hudShow.stats ? " h-stats" : ""}${hudShow.tools ? " h-tools" : ""}${hudShow.list ? " h-list" : ""}` : ""}`} ref={rootRef}>
+    <div className={`nxfp nxfb nx-enter${level === "campus" && !unsupported && !emptyBuilding ? " at-campus" : ""}${edit ? " ed" : ""}${dirty > 0 || saving || (edit && histN.redo > 0) ? " has-pend" : ""}${hud ? ` hud${hudShow.stats ? " h-stats" : ""}${hudShow.tools ? " h-tools" : ""}${hudShow.list ? " h-list" : ""}` : ""}`} ref={rootRef}>
       <div className="nxfp-head">
         <nav className="nxfp-path" aria-label="ตำแหน่งที่กำลังดู">
           {crumbs.map((c, i) => (
@@ -868,22 +878,17 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
         )}
       </div>
 
-      <div className="nxfp-cov" style={{ "--n": PIN_CATEGORIES.length + (dups.size ? 1 : 0) } as React.CSSProperties}>
-        <div className="nxfp-covh">
-          <span className="l">ปักหมุดบนผังแล้ว</span>
-          <span className="v">{cov.placed}<small>จาก {cov.total} เครื่อง</small></span>
-          <div className="nxfp-meter" role="img" aria-label={`ปักหมุดแล้ว ${cov.placed} จาก ${cov.total} เครื่อง`}><i style={{ width: `${cov.total ? (cov.placed / cov.total) * 100 : 0}%` }} /></div>
-        </div>
+      <div className="nxfp-cov" role="group" aria-label="อุปกรณ์ที่วางบนผังแล้ว แยกตามประเภท — กดเพื่อกรอง">
+        <span className="sum"><b>{cov.placed}</b> จาก {cov.total} เครื่อง วางบนผังแล้ว</span>
+        <span className="nxfp-meter" role="img" aria-label={`วางบนผังแล้ว ${cov.placed} จาก ${cov.total} เครื่อง`}><i style={{ width: `${cov.total ? (cov.placed / cov.total) * 100 : 0}%` }} /></span>
         {cov.rows.map((r) => (
           <button key={r.code} aria-pressed={layer === r.code} title={`กดเพื่อดูเฉพาะ ${styleOf(r.code).label}`} onClick={() => { setLayer(layer === r.code ? null : r.code); setPage(1); }}>
-            <span className="l"><Glyph code={r.code} /><span className="nxfp-el">{styleOf(r.code).label}</span></span>
-            <span className="v">{r.placed}<small> / {r.total}</small></span>
+            <Glyph code={r.code} /><span className="nxfp-el">{styleOf(r.code).label}</span><b>{r.placed}</b><small>/ {r.total}</small>
           </button>
         ))}
         {dups.size > 0 && (
           <button className="warn" aria-pressed={dupOnly} title="อุปกรณ์เดียวกันถูกปักมากกว่าหนึ่งจุด" onClick={() => { setDupOnly(!dupOnly); setTab("on"); setPage(1); }}>
-            <span className="l"><span className="nxfp-el">หมุดซ้ำ ต้องตรวจ</span></span>
-            <span className="v">{dups.size}<small> เครื่อง</small></span>
+            <span className="nxfp-el">หมุดซ้ำ ต้องตรวจ</span><b>{dups.size}</b><small>เครื่อง</small>
           </button>
         )}
       </div>
@@ -908,8 +913,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
 
         <section className="nxfp-stage" aria-label="ผังอาคาร 3 มิติ" ref={stageBox}>
           <div className="nxfp-tb">
-            <div>
-              {level === "campus" && <span className="ttl">ทั้งแคมปัส · {buildings.length} อาคาร · {canAct ? "กดของวางหรืออาคารเพื่อเลือก" : "กดอาคารเพื่อเข้าไปดู"}</span>}
+            <div className="nxfp-tbl">
+              {level === "campus" && <span className="ttl">{buildings.length} อาคาร · {canAct ? "กดของวางหรืออาคารเพื่อเลือก" : "กดอาคารเพื่อเข้าไปดู"}</span>}
               {level === "building" && (
                 <div className="nx-seg" role="group" aria-label="การจัดชั้น">
                   <button aria-pressed={arr === "open"} onClick={() => setArr("open")}>กางชั้น</button>
@@ -919,38 +924,28 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 </div>
               )}
               {level === "floor" && (
-                <div className="nx-seg" role="group" aria-label="มุมมอง">
+                <div className="nx-seg" role="group" aria-label="มุมกล้อง">
                   <button aria-pressed={!top} onClick={() => setTop(false)}>มุมเอียง</button>
                   <button aria-pressed={top} onClick={() => setTop(true)}>มองจากบน</button>
                 </div>
               )}
               {level === "floor" && (
-                <div className="nx-seg" role="group" aria-label="ผนัง">
-                  <button aria-pressed={walls === "none"} title="ซ่อนผนัง เห็นของในห้องทั้งหมด" onClick={() => setWalls("none")}>พื้นอย่างเดียว</button>
-                  <button aria-pressed={walls === "half"} onClick={() => setWalls("half")}>ผนังครึ่ง</button>
-                  <button aria-pressed={walls === "full"} onClick={() => setWalls("full")}>ผนังเต็ม</button>
-                  <button aria-pressed={walls === "shell"} title="ทั้งอาคารพร้อมผิวนอก" onClick={() => setWalls("shell")}>ทั้งอาคาร</button>
-                </div>
+                <select aria-label="ความสูงของผนัง" value={walls} onChange={(e) => setWalls(e.target.value as typeof walls)}>
+                  <option value="none">พื้นอย่างเดียว</option><option value="half">ผนังครึ่ง</option><option value="full">ผนังเต็ม</option><option value="shell">ทั้งอาคาร</option>
+                </select>
               )}
+              <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
+              {/* ปุ่มที่ใช้ไม่บ่อย (หมุนอัตโนมัติ เวลาจริง ไฟ Wi-Fi แสงและอากาศ คุณภาพ บันทึกภาพ) อยู่ในเมนูนี้ — แถบเครื่องมือจึงเหลือแถวเดียวทุกระดับ */}
+              <button className="nxfp-ic txt nxfp-vbtn" aria-expanded={viewMenu} aria-haspopup="true" onClick={() => setViewMenu(!viewMenu)}>มุมมอง <ChevronDown size={16} aria-hidden="true" /></button>
             </div>
             <div className="nxfp-tools">
-              <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
-              <button className="nxfp-ic txt" aria-pressed={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ</button>
-              <button className="nxfp-ic txt" aria-pressed={clock} title="ฉากเป็นกลางวันหรือกลางคืนตามเวลาจริง (กลางคืน 18:30–06:00) · ปิด = ตามโหมดสีของแอป" onClick={() => { const v = !clock; setClock(v); try { localStorage.setItem("nxfp-clock", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } }}>ตามเวลาจริง</button>
-              {level !== "campus" && <button className="nxfp-ic txt" aria-pressed={lightsOn} title="ไฟในอาคาร — อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 · เห็นผลตอนฉากเป็นกลางคืน (ภายในชั้นสว่าง ดาวน์ไลท์มีวงแสง)" onClick={() => setLightMode(lightMode === "auto" ? "on" : lightMode === "on" ? "off" : "auto")}>ไฟในอาคาร: {lightMode === "auto" ? "อัตโนมัติ" : lightMode === "on" ? "เปิด" : "ปิด"}</button>}
-              {level !== "campus" && <button className="nxfp-ic txt" aria-pressed={wifi} title="วงรัศมีสัญญาณโดยประมาณ 8 เมตรรอบ Access Point ที่ปักไว้ (ไม่ได้วัดจริง)" onClick={() => setWifi(!wifi)}>รัศมี Wi-Fi</button>}
-              <button className="nxfp-ic txt" aria-pressed={atmOpen} title="ปรับทิศและความสูงของดวงอาทิตย์ ความเข้มแสง และสภาพอากาศ (ฟ้าโปร่ง มีเมฆ ฝนตก หมอก)" onClick={() => setAtmOpen(!atmOpen)}>แสงและอากาศ</button>
-              <button className="nxfp-ic txt" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={saveImage}>บันทึกภาพ</button>
-              <button className="nxfp-ic txt" aria-pressed={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผัง</button>
               <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
               <button className="nxfp-ic" aria-label="ซูมเข้า" onClick={() => stageRef.current?.zoomBy(1.3)}>+</button>
-              <button className="nxfp-ic txt" onClick={() => stageRef.current?.resetView()}>รีเซ็ตมุมมอง</button>
-              {!unsupported && <button className="nxfp-ic txt nxfp-fs" aria-pressed={hud} title="มุมมองเต็มจอ (กด F) · ในเต็มจอกด H เพื่อซ่อนหรือแสดงแผงทั้งหมด" onClick={toggleHud}>{hud ? "ออกจากเต็มจอ" : "เต็มจอ"}</button>}
-              <select aria-label="คุณภาพภาพ 3 มิติ" defaultValue="2" onChange={(e) => stageRef.current?.setQuality(Number(e.target.value))}>
-                <option value="2">คุณภาพ: สูง</option><option value="1.25">คุณภาพ: สมดุล</option><option value="0.75">คุณภาพ: ประหยัด</option>
-              </select>
+              <button className="nxfp-ic" aria-label="รีเซ็ตมุมมอง" title="รีเซ็ตมุมมอง" onClick={() => stageRef.current?.resetView()}><RotateCcw size={17} aria-hidden="true" /></button>
+              {!unsupported && <button className="nxfp-ic txt nxfp-fs" aria-pressed={hud} title="มุมมองเต็มจอ (กด F) · ในเต็มจอกด H เพื่อซ่อนหรือแสดงแผงทั้งหมด" onClick={toggleHud}><Maximize size={16} aria-hidden="true" /> เต็มจอ</button>}
             </div>
           </div>
+          {pendBar}
           {building && building.floors.length === 0 && (
             <div className="nxfp-note"><span>{building.name} ยังไม่มีชั้นในระบบ</span>{canEdit && <button className="nx-chip" onClick={() => setEditing(true)}>เพิ่มชั้นและวาดผัง</button>}</div>
           )}
@@ -968,7 +963,23 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
-                {pendBar}
+                {viewMenu && (
+                  <div className="nxfp-vmenu" data-ui="" role="group" aria-label="ตัวเลือกมุมมอง">
+                    <button className="row" role="switch" aria-checked={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ<i className="sw" aria-hidden="true" /></button>
+                    <button className="row" role="switch" aria-checked={clock} title="ฉากเป็นกลางวันหรือกลางคืนตามเวลาจริง (กลางคืน 18:30–06:00) · ปิด = ตามโหมดสีของแอป" onClick={() => { const v = !clock; setClock(v); try { localStorage.setItem("nxfp-clock", v ? "1" : "0"); } catch { /* ไม่มีที่เก็บ */ } }}>แสงตามเวลาจริง<i className="sw" aria-hidden="true" /></button>
+                    {level !== "campus" && <button className="row" role="switch" aria-checked={wifi} title="วงรัศมีสัญญาณโดยประมาณ 8 เมตรรอบ Access Point ที่ปักไว้ (ไม่ได้วัดจริง)" onClick={() => setWifi(!wifi)}>รัศมี Wi-Fi<i className="sw" aria-hidden="true" /></button>}
+                    <button className="row" role="switch" aria-checked={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผังด้วยการลาก<i className="sw" aria-hidden="true" /></button>
+                    <hr />
+                    {level !== "campus" && <button className="row" title="อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 · เห็นผลตอนฉากเป็นกลางคืน" onClick={() => setLightMode(lightMode === "auto" ? "on" : lightMode === "on" ? "off" : "auto")}>ไฟในอาคาร<span className="val">{lightMode === "auto" ? "อัตโนมัติ" : lightMode === "on" ? "เปิด" : "ปิด"}</span></button>}
+                    <button className="row" onClick={() => { setAtmOpen(true); setViewMenu(false); }}>แสงและอากาศ<span className="val">ปรับ</span></button>
+                    <label className="row">คุณภาพภาพ
+                      <select aria-label="คุณภาพภาพ 3 มิติ" value={quality} onChange={(e) => { setQuality(e.target.value); stageRef.current?.setQuality(Number(e.target.value)); }}>
+                        <option value="2">สูง</option><option value="1.25">สมดุล</option><option value="0.75">ประหยัด</option>
+                      </select>
+                    </label>
+                    <button className="row" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={() => { setViewMenu(false); saveImage(); }}>บันทึกภาพ<span className="val">PNG</span></button>
+                  </div>
+                )}
                 {atmOpen && (
                   <div className="nxfp-atm" data-ui="" role="group" aria-label="แสงและอากาศ">
                     <div className="h"><b>แสงและอากาศ</b><button className="nxfp-ic" aria-label="ปิดแผงแสงและอากาศ" onClick={() => setAtmOpen(false)}><X size={18} /></button></div>
@@ -1066,7 +1077,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 );
                 if (paint && r.kind !== "label") return <button key={`r${i}`} className="nxfb-rl ren" data-at={at3} onClick={() => applyFinish(i)}>{r.label}</button>;
                 if (rename && r.kind !== "label") return <button key={`r${i}`} className="nxfb-rl ren" data-at={at3} onClick={() => setRenaming({ index: i, value: r.label })}>{r.label}</button>;
-                return <span key={`r${i}`} className={`nxfb-rl${r.accent ? ` acc k-${ACCENT_KEY[r.accent] ?? "sw"}` : ""}`} data-at={at3} data-fit="">{r.label}{r.assetCount ? ` · ${r.assetCount} เครื่อง` : ""}</span>;
+                return <span key={`r${i}`} className={`nxfb-rl${r.accent ? ` acc k-${ACCENT_KEY[r.accent] ?? "sw"}` : ""}`} data-at={at3} data-an="-50%, -135%" data-fit="">{r.label}{r.assetCount ? ` · ${r.assetCount} เครื่อง` : ""}</span>;
               })}
               {level === "floor" && selDesk && selDesk.b === b && selDesk.f === f && (() => { const [x, z] = toLocal(selDesk.x, selDesk.y); return (
                 <span key="desk" className="nxfb-flab" data-at={`${b}|${f}|${x}|${DESK_LABEL_H}|${z}`} data-an="-50%, -100%">{deskName(selDesk)}{selDesk.employee ? ` · ${selDesk.employee.name}` : ""}</span>
