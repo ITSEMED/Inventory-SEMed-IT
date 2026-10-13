@@ -339,3 +339,27 @@
 .nxfp .nxfp-pend .nx-chip { min-height: 44px; }
 .nxfp .nx-chip.nxfp-save { background: var(--nx-inv); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; }
 .nxfp.hud .nxfp-pend { bottom: calc(var(--hud-bottom) + 64px); }
+
+/*
+ * ── โหมดแก้ไข (.nxfp.ed) — แถบคลังของใต้ฉาก แบบเกมสร้างบ้าน (ผู้ใช้สั่ง 2569-10-13) ──
+ * แถวบน = หมวดของคลัง + เครื่องมือ (ปักหมุด แก้ชื่อห้อง วาดผังห้อง 2 มิติ) · แถวล่าง = ของในหมวด เลื่อนแนวนอน
+ * เต็มจอ: แถบลอยเหนือแถบควบคุมล่าง แผงอื่นหลบขึ้นด้วย --hud-bottom
+ */
+.nxfp-build { border-top: 1px solid var(--nx-line); background: var(--nx-surface); }
+.nxfp-bcat { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 10px 14px 8px; scrollbar-width: thin; }
+.nxfp .nxfp-bcat button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--nx-line); border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxfp .nxfp-bcat button:hover { background: rgb(var(--nx-w) / .06); color: var(--nx-text); }
+.nxfp .nxfp-bcat button[aria-pressed="true"] { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); }
+.nxfp-bcat .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--nx-line-hi); }
+.nxfp-bcat .ttl { flex: none; padding: 0 4px; font-size: 13.5px; color: var(--nx-muted); white-space: nowrap; }
+.nxfp-bitems { display: flex; align-items: stretch; gap: 8px; min-height: 96px; overflow-x: auto; padding: 2px 14px 12px; scrollbar-width: thin; }
+.nxfp .nxfp-bitems button { flex: none; display: grid; gap: 3px; justify-items: center; align-content: start; width: 108px; min-height: 44px; padding: 8px 4px; border: 1px solid var(--nx-line); border-radius: 10px; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-text); }
+.nxfp .nxfp-bitems button:hover { background: rgb(var(--nx-w) / .045); }
+.nxfp .nxfp-bitems button[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .09); }
+.nxfp-bitems img, .nxfp-bitems .th, .nxfp-bitems .nxfp-oi, .nxfp-bitems .nxfp-g { display: block; width: 52px; height: 52px; }
+.nxfp-bitems em { font-style: normal; font-size: 12.5px; color: var(--nx-muted); }
+.nxfp-bitems em.ok { color: var(--nx-ok); }
+.nxfp-bitems .msg { align-self: center; margin: 0; font-size: 14px; color: var(--nx-muted); }
+.nxfp .nxfp-nudge.on { margin: 0 -8px; padding: 0 8px; border-radius: 10px; background: rgb(var(--nx-w) / .08); }
+.nxfp.hud.ed { --hud-bottom: 272px; }
+.nxfp.hud .nxfp-build { position: absolute; z-index: 7; left: 12px; right: 12px; bottom: 76px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--nx-sh-2); }

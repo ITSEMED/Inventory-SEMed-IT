@@ -71,7 +71,15 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
   /** กำลังวางประตู/หน้าต่างกว้าง width หน่วย: ฉากวาดเงาตัวอย่างดูดเข้าผนังที่ใกล้เคอร์เซอร์ที่สุด กดแล้วเรียก onOpening */ wall?: { width: number } | null;
   /** ช่องเปิดที่เลือกอยู่ (ลำดับห้องของชั้น + ลำดับช่องของห้อง) — ฉากวาดกรอบเน้น */ selOpening?: { room: number; i: number } | null;
   /** ระดับแคมปัส: กำลังวางของ (เงาตัวอย่างตามเคอร์เซอร์บนพื้น กดแล้วเรียก onCampusPlace) · selCampus = ของที่เลือกอยู่ (วาดกรอบเน้น) */
-  campusGhost?: { w: number; d: number; h: number; rotation: number } | null; selCampus?: number | null }
+  campusGhost?: { w: number; d: number; h: number; rotation: number } | null; selCampus?: number | null;
+  /** โหมดแก้ไข: การกดในฉากไม่พาเปลี่ยนระดับ (ไม่เรียก onBuilding / onFloor) — กดอาคารที่ระดับแคมปัสเรียก onBuildingPick แทน · นอกโหมดแก้ไข ของรอบแคมปัสและประตู/หน้าต่างกดเลือกไม่ได้ */
+  edit?: boolean;
+  /** ความสูงผนังของชั้นที่เปิดอยู่: none = พื้นอย่างเดียว · half = ผนังครึ่ง (WALL_H ค่าเดิม) · full = ผนังเต็ม (สองเท่า) */
+  walls?: "none" | "half" | "full";
+  /** ทั้งอาคาร: แสดงผิวนอกของอาคารที่เปิดอยู่ (ชั้นซ้อนถี่แบบระดับแคมปัส) แทนชั้นที่กางออก — กดในฉากไม่ทำอะไร */
+  shell?: boolean;
+  /** ระดับอาคาร: ทุกชั้นวางเรียงข้างกันบนพื้นเดียว (เรียงระนาบเดียว) */
+  flat?: boolean }
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -88,6 +96,8 @@ export interface FloorSceneEvents {
   /** ระดับแคมปัส: กดพื้นตอน view.campusGhost (x, z = เมตรบนพื้นแคมปัส ปัดลงตารางแล้ว) · กดของที่วางไว้ (null = กดที่ว่าง) */
   onCampusPlace?(x: number, z: number): void;
   onCampusProp?(id: number | null): void;
+  /** โหมดแก้ไขที่ระดับแคมปัส: กดอาคาร (ไม่เข้าอาคาร — ใช้เลือกอาคารที่จะขยับ) */
+  onBuildingPick?(b: number): void;
 }
 export interface FloorSceneHandle {
   setView(v: SceneView): void;
@@ -136,7 +146,7 @@ function palette(dark: boolean) {
 }
 
 type Mat = THREE.Material & { opacity: number };
-interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** 1 / สัดส่วนการยืดของชั้น ตามแกน x และ z */ ix: number; iz: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
+interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** ผนัง คิ้ว กระจก บานประตู ของชั้น (ยืดหรือซ่อนตาม view.walls) · wk = สัดส่วนความสูงที่ใช้อยู่ (1 = WALL_H) */ walls: THREE.Object3D[]; wk: number; /** 1 / สัดส่วนการยืดของชั้น ตามแกน x และ z */ ix: number; iz: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
 /** ระยะไกลสุดที่เลื่อนจุดมองออกจากกลางฉากได้ (เมตร) — ครอบลานจอดและอาคารที่ผู้ใช้ย้ายเอง */
 const PAN_MAX = 170;
 /** ผิวนอกของอาคารที่ระดับแคมปัสยืดแนวตั้งให้เท่าความสูงจริง (ชั้นละ ~3.4 ม.) — ชั้นข้างในซ้อนถี่กว่า (GAP_CAMPUS) แต่ผิวนอกบังไว้ */
@@ -200,7 +210,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   let tours = opts.tours ?? [];
   let props = opts.props ?? [], selId: number | null = null, selMesh: THREE.Mesh | null = null, ghost: THREE.Group | null = null, ghostKey = "";
-  let envParts: (EnvPart & { skin: boolean })[] = [], envOrigin = new THREE.Vector3();
+  let envParts: (EnvPart & { skin: boolean; /** ลำดับอาคารของผิวนอก (-1 = สภาพแวดล้อม) · a = ความทึบที่ใช้อยู่ */ b: number; a: number })[] = [], envOrigin = new THREE.Vector3();
   /** ผิวนอกที่รับการกดเพื่อเข้าอาคาร (แผ่นชั้นข้างในเตี้ยกว่าผิวนอก กดครึ่งบนของตึกจึงเคยไม่ติด) */
   let skinPick: { b: number; objs: THREE.Object3D[] }[] = [];
   /**
@@ -209,6 +219,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
    */
   let lifts: { b: number; n: number; g: THREE.Group; car: THREE.Group; shaft: THREE.Object3D; door: THREE.Mesh; riders: THREE.Object3D[]; legs: { t0: number; t1: number; a: number; c: number; move: boolean; riders: number }[]; total: number; h: number }[] = [];
   const envA = { env: 1, skin: 1 };
+  /** ความทึบของผิวนอกต่ออาคาร (frame) — ชั้นข้างในถูกซ่อนเมื่อผิวนอกทึบพอ */
+  const skinAlpha: number[] = [];
+  const isFlat = () => view.b !== null && view.f === null && !!view.flat && !view.shell, isShell = () => view.b !== null && !!view.shell;
+  /** ระยะห่างของชั้นตอนเรียงระนาบเดียว (ตามแกนตะวันออก-ตะวันตก): ความกว้างของอาคารตามทิศที่หัน + ช่องว่าง */
+  const flatStep = (b: SceneBuilding) => Math.abs(Math.cos(b.rot ?? 0)) * (b.size?.[0] || PLATE_W) + Math.abs(Math.sin(b.rot ?? 0)) * (b.size?.[1] || PLATE_D) + 5;
   let selInfo = new Map<number, { fl: FloorG; x: number; z: number; w: number; d: number }>();
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
@@ -315,14 +330,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     envOrigin = core ? new THREE.Vector3(core.pos[0], 0, core.pos[1]) : new THREE.Vector3();
     if (keepEnv) for (const part of envParts) scene.add(part.group);
     else if (hasEnv) {
-      const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false });
+      const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false, b: -1, a: 1 });
       // อาคาร 115 / 111 (รวมส่วนต่อเติม) / 123 ใช้ผิวนอกขนาดจริงจาก exterior-real.ts (พิกัดแคมปัส ไม่ยืดตามแผ่นชั้น) — เลื่อนตามระยะที่อาคารถูกย้ายจากตำแหน่งเดิม · ที่เหลือ (111 ก่อนรวมส่วนต่อเติม) ใช้แบบเดิม
       const isReal = (k?: string | null): k is RealCode => k === "115" || k === "111" || k === "123";
       const real = buildings.some((b) => isReal(b.skin)) ? buildRealExteriors(dark) : null;
       for (const b of buildings) {
-        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); { const objs: THREE.Object3D[] = []; p.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) objs.push(o); }); skinPick.push({ b: buildings.indexOf(b), objs }); } continue; }
+        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true, b: buildings.indexOf(b), a: 1 }); { const objs: THREE.Object3D[] = []; p.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) objs.push(o); }); skinPick.push({ b: buildings.indexOf(b), objs }); } continue; }
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
-        if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
+        if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true, b: buildings.indexOf(b), a: 1 }); }
       }
     }
     buildings.forEach((b, bi) => {
@@ -381,7 +396,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));
         (shadow ? bk.cast : bk.flat).push(geo);
       };
-      const mSlab = ML(K.plate), mWall = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair);
+      const mSlab = ML(K.plate), mWall = ML(K.wall), mStair = ML(K.wall), mShell = ML(K.shell), mTrim = ML(K.trim), mDesk = ML(K.desk), mMon = ML(K.mon), mChair = ML(K.chair);
       const mScreen = M(new THREE.MeshBasicMaterial({ color: K.screen })), mTint: Partial<Record<string, THREE.Material>> = {};
 
       const own = b.outlines?.[fi];
@@ -404,7 +419,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (r.accent) tint((mTint[r.accent] ??= M(new THREE.MeshLambertMaterial({ color: K.cat[r.accent] }), 0.35)), 0.03, 0.04, WALL_T);
         if (r.floor && K.floors[r.floor] !== undefined) tint((mTint[`f:${r.floor}`] ??= ML(K.floors[r.floor])), 0.012, 0.02, WALL_T);
         if (r.kind === "open" || r.kind === "void") { tint((mTint.open ??= M(new THREE.MeshLambertMaterial({ color: K.dim }), 0.16)), 0.02, 0.03, 0); continue; }
-        if (r.kind === "stair") { for (let i = 0; i < 6; i++) box(x1 - x0 - 0.2, 0.12 + i * 0.14, (z1 - z0) / 6 - 0.04, cx, (0.12 + i * 0.14) / 2, z0 + ((z1 - z0) * (i + 0.5)) / 6, mWall); continue; }
+        if (r.kind === "stair") { for (let i = 0; i < 6; i++) box(x1 - x0 - 0.2, 0.12 + i * 0.14, (z1 - z0) / 6 - 0.04, cx, (0.12 + i * 0.14) / 2, z0 + ((z1 - z0) * (i + 0.5)) / 6, mStair); continue; }
         const h = r.kind === "lift" ? WALL_H * 1.3 : WALL_H;
         let signed = false;
         for (const run of r.runs) {
@@ -441,7 +456,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (len > 0.05) box(len, WALL_H, WALL_T, (ax + bx) / 2, WALL_H / 2, (az + bz) / 2, mWall, -Math.atan2(bz - az, bx - ax));
       }
 
-      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], openHits: [], a: alpha, ix, iz, sig };
+      const fl: FloorG = { g, b: bi, f: fi, mats, plate, deskHits: [], propHits: [], openHits: [], a: alpha, walls: [], wk: was ? was.wk : 1, ix, iz, sig };
       // กล่องล่องหนของประตู/หน้าต่างแต่ละช่อง (กดเลือกได้ และใช้วางกรอบเน้น)
       rooms.forEach((r, ri) => r.runs.forEach((run) => run.gaps.forEach((gp) => {
         const len = gp.to - gp.from, mid = (gp.from + gp.to) / 2 - (run.horiz ? PLATE_W : PLATE_D) / 2, at = run.at - (run.horiz ? PLATE_D : PLATE_W) / 2;
@@ -516,17 +531,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         // สีต่อบานอยู่ใน instanceColor (ประตูหนีไฟแดง ประตูห้องเย็นเทา) วัสดุจึงเป็นสีขาว
         const im = new THREE.InstancedMesh(leafGeo(), ML(0xffffff), leaves.length), col = new THREE.Color();
         leafColors.forEach((c, i) => im.setColorAt(i, col.setHex(c)));
-        im.castShadow = true; im.frustumCulled = false; g.add(im);
+        im.castShadow = true; im.frustumCulled = false; g.add(im); fl.walls.push(im);
         const set = { fl, im, crowd: floorCrowd, doors: leaves, inv }; doorSets.push(set); placeDoors(set);
       }
       if (glassLeaves.length) {
         const im = new THREE.InstancedMesh(leafGeo(), mGlass(), glassLeaves.length);
-        im.frustumCulled = false; g.add(im);
+        im.frustumCulled = false; g.add(im); fl.walls.push(im);
         const set = { fl, im, crowd: floorCrowd, doors: glassLeaves, inv }; doorSets.push(set); placeDoors(set);
       }
       for (const [mat, bk] of buckets) for (const [list, cast] of [[bk.cast, true], [bk.flat, false]] as const) {
         if (!list.length) continue;
         const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = cast; m.receiveShadow = true; g.add(m); list.forEach((x) => x.dispose());
+        if (mat === mWall || mat === mShell || mat === mTrim || mat === mTint.glass || mat === mTint.lamp) fl.walls.push(m);
       }
       if (fi > 0) { const m = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(RISER_X, 0, RISER_Z), new THREE.Vector3(RISER_X, -1, RISER_Z)]), M(new THREE.LineBasicMaterial({ color: K.strong }), 0.55)); g.add(m); risers.push({ m, fl }); }
       for (const p of pins) {
@@ -620,7 +636,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const bw = b.size?.[0] || PLATE_W, bd = b.size?.[1] || PLATE_D, big = Math.max(1, Math.max(bw, bd) / 30);
       const rc = Math.abs(Math.cos(b.rot ?? 0)), rs = Math.abs(Math.sin(b.rot ?? 0)), fovT = 2 * Math.tan((cam.fov * Math.PI) / 360);
       const fit = Math.max((rc * bd + rs * bw) / fovT, (rc * bw + rs * bd) / (fovT * (viewEl.clientWidth / Math.max(1, viewEl.clientHeight)))) * 1.12;
-      if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k * big, el: 0.44 });
+      if (view.shell) Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: n * 1.7, r: (44 + n * 5) * k * big, el: 0.34 });
+      else if (lv === "building" && view.flat) {
+        // เรียงระนาบเดียว: ถอยจนเห็นทุกชั้นในแถว มองเฉียงลงจากทิศใต้
+        const w = n * flatStep(b), aspect = viewEl.clientWidth / Math.max(1, viewEl.clientHeight), tau = Math.PI * 2;
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: 0, r: Math.max((rc * bd + rs * bw) / fovT, w / (fovT * aspect)) * 1.06, el: 1.12 });
+        cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0;
+      }
+      else if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k * big, el: 0.44 });
       else {
         Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: view.top ? Math.max(36 * k, fit) : 31 * k * big, el: view.top ? 1.53 : 0.8 });
         const fl = view.focus ? floorOf(view.b!, view.f!) : undefined;
@@ -676,20 +699,28 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // อัตราเข้าหาเป้าหมายคิดจากเวลาจริง ไม่ใช่จำนวนเฟรม — แท็บเบื้องหลังหรือเครื่องช้า (ไม่กี่เฟรมต่อวินาที) ชั้นและกล้องยังไปถึงที่ในเวลาเท่าเดิม
     const dt = clamp((t - lastT) / 1000 || 0.016, 0.001, 1); lastT = t;
     const lv = level(), k = reduce ? 1 : 1 - Math.exp(-dt * 5.3), ge = gapOpen(), ts = t / 1000;
+    const flat = isFlat(), shell = isShell();
     for (const fl of floors) {
-      let y = fl.f * GAP_CAMPUS, a = 1;
+      const B = buildings[fl.b], mine = fl.b === view.b;
+      let y = fl.f * GAP_CAMPUS, a = 1, tx = B.pos[0], wk = 1;
       if (lv !== "campus") {
-        if (fl.b !== view.b) a = 0.06;
-        else if (lv === "building") y = fl.f * ge;
-        else { y = fl.f * ge + (fl.f > view.f! ? 30 : 0); a = fl.f === view.f ? 1 : fl.f > view.f! ? 0 : 0.12; }
+        if (!mine) a = 0.06;
+        else if (shell) y = fl.f * GAP_CAMPUS;
+        else if (lv === "building") { y = flat ? 0 : fl.f * ge; if (flat) tx += (fl.f - (B.floors.length - 1) / 2) * flatStep(B); }
+        else { y = fl.f * ge + (fl.f > view.f! ? 30 : 0); a = fl.f === view.f ? 1 : fl.f > view.f! ? 0 : 0.12; if (fl.f === view.f) wk = view.walls === "none" ? 0 : view.walls === "full" ? 2 : 1; }
       }
-      fl.g.position.y += (y - fl.g.position.y) * k; fl.a += (a - fl.a) * k;
+      fl.g.position.y += (y - fl.g.position.y) * k; fl.g.position.x += (tx - fl.g.position.x) * k; fl.a += (a - fl.a) * k;
+      // ความสูงผนังของชั้นที่เปิดอยู่ (view.walls): ยืดชิ้นผนังตามแกนตั้ง · 0 = ซ่อน
+      if (fl.wk !== wk || (fl.walls[0] && fl.walls[0].scale.y !== Math.max(fl.wk, 0.03))) {
+        fl.wk = Math.abs(wk - fl.wk) < 0.004 ? wk : fl.wk + (wk - fl.wk) * k;
+        for (const o of fl.walls) { o.visible = fl.wk > 0.03; o.scale.y = Math.max(fl.wk, 0.03); }
+      }
       for (const m of fl.mats) setAlpha(m, (m.userData.base as number) * fl.a);
       // ระดับแคมปัส: อาคารที่มีผิวนอกซ่อนชั้นข้างใน (คิ้วสีและขอบแผ่นชั้นเคยโผล่ทะลุผนังผิวนอก ทำให้ตึกไม่เหมือนแบบ) — แผ่นชั้นยังรับการกดเลือกอาคารได้ เพราะการยิงรังสีไม่ดูค่า visible
-      fl.g.visible = fl.a > 0.015 && !(lv === "campus" && envA.skin > 0.6 && !!buildings[fl.b]?.skin);
+      fl.g.visible = fl.a > 0.015 && !((lv === "campus" || (shell && mine)) && (skinAlpha[fl.b] ?? 0) > 0.6 && !!B.skin);
     }
     for (const L of lifts) {
-      const show = lv !== "campus" && view.b === L.b, f0 = show ? floorOf(L.b, 0) : undefined, f1 = show ? floorOf(L.b, 1) : undefined;
+      const show = lv !== "campus" && view.b === L.b && !flat && !shell, f0 = show ? floorOf(L.b, 0) : undefined, f1 = show ? floorOf(L.b, 1) : undefined;
       L.g.visible = !!(f0 && f1); if (!f0 || !f1) continue;
       const tt = reduce ? 0 : ts % L.total, leg = L.legs.find((x) => tt >= x.t0 && tt < x.t1) ?? L.legs[0], u = leg.move ? (tt - leg.t0) / (leg.t1 - leg.t0) : 0, e = u * u * (3 - 2 * u), p = leg.a + (leg.c - leg.a) * e;
       const step = lv === "building" ? f1.g.position.y - f0.g.position.y : ge;
@@ -722,9 +753,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const b of beacons) if (b.fl.a > 0.05) { const s = reduce ? 1.2 : 1 + 0.55 * Math.abs(Math.sin(ts * 3.2 + b.ph)); b.m.scale.set(s * b.fl.ix, s, s * b.fl.iz); }
     if (selMesh?.visible) (selMesh.material as Mat).opacity = reduce ? 0.4 : 0.3 + 0.18 * Math.sin(ts * 4);
     // สภาพแวดล้อมจางลงเมื่อเข้าอาคาร · ผิวนอกของอาคารเห็นเฉพาะระดับแคมปัส (ไม่งั้นบังชั้นที่กางออก)
-    envA.env += ((lv === "campus" ? 1 : lv === "building" ? 0.4 : 0.14) - envA.env) * k; envA.skin += ((lv === "campus" ? 1 : 0) - envA.skin) * k;
-    for (const p of campusPart ? [...envParts, { ...campusPart, skin: false }] : envParts) {
-      const a = p.skin ? envA.skin : envA.env;
+    envA.env += ((lv === "campus" ? 1 : flat ? 0 : lv === "building" ? 0.4 : 0.14) - envA.env) * k; envA.skin += ((lv === "campus" ? 1 : 0) - envA.skin) * k;
+    for (const p of envParts) if (p.skin) { p.a += ((lv === "campus" || (shell && p.b === view.b) ? 1 : 0) - p.a) * k; skinAlpha[p.b] = p.a; }
+    for (const p of campusPart ? [...envParts, { ...campusPart, skin: false, b: -1, a: 1 }] : envParts) {
+      const a = p.skin ? p.a : envA.env;
       p.group.visible = a > 0.02;
       if (p.group.visible) for (const m of p.mats) setAlpha(m, (m.userData.base as number) * a);
       // รถและคนเดินระหว่างอาคาร: เฉพาะระดับแคมปัส (เข้าอาคารแล้วผิวนอกหาย จะเห็นคนที่อยู่ในตัวอาคาร)
@@ -735,7 +767,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const m of under.mats) m.opacity = (m.userData.base as number) * under.a;
     for (const d of under.pk) { let f = reduce ? d.ph : ((t / 5200) * d.sp + d.ph) % 1; if (d.dir < 0) f = 1 - f; d.m.position.copy(d.path.getPointAt(f)); }
     if (under.hub && !reduce) { under.hub.rotation.y = t / 1400; under.hub.rotation.x = t / 2300; }
-    if (view.spin && !drag && !pinDrag && !reduce && lv !== "floor") goal.yaw += dt * 0.072;
+    if (view.spin && !drag && !pinDrag && !reduce && lv !== "floor" && !flat) goal.yaw += dt * 0.072;
     cur.yaw += (goal.yaw - cur.yaw) * k; cur.el += (goal.el - cur.el) * k; cur.x += (goal.x - cur.x) * k; cur.y += (goal.y - cur.y) * k; cur.z += (goal.z - cur.z) * k;
     cur.r += (goal.r / zoom - cur.r) * k;
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
@@ -757,7 +789,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function onDown(e: PointerEvent) {
     const t = e.target as HTMLElement, pinEl = t.closest<HTMLElement>("[data-pid]");
     if (pinEl && view.canMove && level() === "floor") { pinDrag = { pid: Number(pinEl.dataset.pid), el: pinEl, sx: e.clientX, sy: e.clientY, moved: false, x: 0, y: 0 }; return; }
-    if (t.closest("button, input, a, select")) return;
+    if (t.closest("button, input, a, select, [data-ui]")) return;
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
   function onMove(e: PointerEvent) {
@@ -803,10 +835,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (!drag) return;
     const d = drag; drag = null;
     if (d.moved) return;
-    const lv = level(), here = lv === "floor" ? floorOf(view.b!, view.f!) : undefined;
+    const lv = level(), edit = !!view.edit, here = lv === "floor" ? floorOf(view.b!, view.f!) : undefined;
+    if (lv !== "campus" && view.shell) return;
     if (here && view.wall) { if (wallAim) events.onOpening?.(wallAim.room, wallAim.side, wallAim.pos); return; }
     if (here && !view.armed) {
-      const dh = cast(e, [...here.propHits, ...here.deskHits, ...(events.onOpeningPick ? here.openHits : [])]);
+      const dh = cast(e, [...here.propHits, ...here.deskHits, ...(events.onOpeningPick && edit ? here.openHits : [])]);
       if (dh?.object.userData.open) { const o = dh.object.userData.open as { room: number; i: number }; events.onOpeningPick!(o.room, o.i); return; }
       if (dh) { if (dh.object.userData.prop !== undefined) events.onProp?.(dh.object.userData.prop as number); else events.onDesk(dh.object.userData.desk as number); return; }
       events.onProp?.(null);
@@ -817,22 +850,21 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       return;
     }
     const hit = cast(e, floors.filter((x) => x.a > 0.5).map((x) => x.plate));
-    if (lv === "campus" && events.onCampusProp && campusPart) {
-      // ของวางระดับแคมปัสกดเลือกได้ — แต่อาคารที่อยู่ใกล้กล้องกว่ายังชนะ (กดอาคาร = เข้าอาคาร)
-      const ch = cast(e, campusPart.hits);
-      if (ch && (!hit || ch.distance < hit.distance)) { events.onCampusProp(ch.object.userData.campus as number); return; }
-      if (!hit) events.onCampusProp(null);
-    }
     if (lv === "campus") {
-      // กดที่ผิวนอกของอาคาร = เข้าอาคารนั้น (ชิ้นที่ใกล้กล้องที่สุดชนะ)
-      let best: { b: number; d: number } | null = null;
+      // อาคารใต้เคอร์เซอร์: แผ่นชั้นหรือผิวนอก ชิ้นที่ใกล้กล้องที่สุดชนะ
+      let best: { b: number; d: number } | null = hit ? { b: (hit.object.userData.fl as FloorG).b, d: hit.distance } : null;
       for (const s of skinPick) { const h = cast(e, s.objs); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance }; }
-      if (best && (!hit || best.d < hit.distance)) { events.onBuilding(best.b); return; }
+      // นอกโหมดแก้ไข: กดอาคาร = เข้าอาคาร ของวางรอบแคมปัสกดไม่ติด · โหมดแก้ไข: กดของวางหรืออาคารเพื่อเลือก ไม่เปลี่ยนระดับ
+      if (!edit) { if (best) events.onBuilding(best.b); return; }
+      const ch = campusPart ? cast(e, campusPart.hits) : null;
+      if (ch && (!best || ch.distance < best.d)) { events.onCampusProp?.(ch.object.userData.campus as number); return; }
+      events.onCampusProp?.(null);
+      if (best) events.onBuildingPick?.(best.b);
+      return;
     }
     if (!hit) return;
     const fl = hit.object.userData.fl as FloorG;
-    if (lv === "campus") events.onBuilding(fl.b);
-    else if (lv === "building") { if (fl.b === view.b) events.onFloor(fl.b, fl.f); else events.onBuilding(fl.b); }
+    if (lv === "building") { if (edit) return; if (fl.b === view.b) events.onFloor(fl.b, fl.f); else events.onBuilding(fl.b); }
     else if (view.armed && fl === here) {
       const l = fl.g.worldToLocal(hit.point.clone());
       if (view.ghost) { l.x = snapL(l.x); l.z = snapL(l.z); }
@@ -857,7 +889,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   return {
     setView(v) {
-      const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y].join();
+      const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y, !!v.flat, !!v.shell].join();
       view = v;
       if (key !== aimKey) { aimKey = key; aim(); }
       syncGhost(); syncOpening(); syncCampus(); flush();
