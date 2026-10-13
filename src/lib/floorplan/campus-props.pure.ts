@@ -36,6 +36,9 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "meshfence", label: "รั้วตาข่ายเหล็กบนฐานปูน", hint: "ปรับความยาวได้ มีค้ำยันปูนด้านใน", w: 12, d: 1.2, h: 2.1, size: "len" },
   { type: "covidbooth", label: "ตู้ตรวจโควิดเคลื่อนที่", hint: "", w: 1.5, d: 1, h: 2.2, size: "none" },
   { type: "woodshed", label: "โรงเก็บของไม้", hint: "ปรับกว้างและลึกได้", w: 4, d: 2.5, h: 2.6, size: "area" },
+  { type: "slope", label: "ทางลาดเทปูน (ไม่มีราว)", hint: "ปรับกว้างและยาวได้ ปลายสูงอยู่ด้าน −x ของชิ้น", w: 2.5, d: 2.5, h: 0.3, size: "area" },
+  { type: "mini", label: "รถมินิคูเปอร์", hint: "ขนาดตายตัว", w: 3.85, d: 1.75, h: 1.4, size: "none" },
+  { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
   { type: "sgate", label: "ประตูรั้วสแตนเลสบานเลื่อน", hint: "ปรับความยาวได้", w: 6, d: 0.3, h: 1.8, size: "len" },
   { type: "wicket", label: "ประตูรั้วบานเล็ก (เปิดอ้า)", hint: "", w: 1.2, d: 1.2, h: 1.7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
@@ -48,7 +51,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "transformer", label: "หม้อแปลงบนเสาคู่", hint: "", w: 1.4, d: 2.8, h: 8, size: "none" },
   { type: "hospsign", label: "ป้ายชื่อโรงพยาบาล", hint: "", w: 6.5, d: 0.3, h: 3.4, size: "none" },
 ];
-const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "flag", "pole", "transformer", "shrine"]);
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
 export const CAMPUS_FURNITURE = "f:";

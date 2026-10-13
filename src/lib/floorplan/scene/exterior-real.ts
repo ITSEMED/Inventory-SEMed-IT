@@ -17,7 +17,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f, greyD: 0x7c807b, greyL: 0xc3c5c1, yellow: 0xe0c468,
+  net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f, greyD: 0x7c807b, greyL: 0xc3c5c1, yellow: 0xe0c468, inside: 0xf0e2c2, alu: 0xd9dde0,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -93,7 +93,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   const doorSpecs: { code: RealCode; x: number; y0: number; z: number; yaw: number; w: number; h: number }[] = [];
   function door(x: number, y0: number, z: number, yaw: number, w: number, h = 2.4) {
     doorSpecs.push({ code: cur, x, y0, z, yaw, w, h });
-    add("dark", box(0.05, h, w, 0.02, h / 2, 0).rotateY(yaw).translate(x, y0, z));
+    add("inside", box(0.05, h, w, 0.02, h / 2, 0).rotateY(yaw).translate(x, y0, z));
     add("steel", box(0.07, 0.1, w + 0.2, 0.04, h + 0.05, 0).rotateY(yaw).translate(x, y0, z));
   }
   const YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
@@ -465,7 +465,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   }
   // ประตูอัตโนมัติทุกบาน (doorSpecs): สองบานเลื่อนแยกเมื่อมีพนักงานที่มองเห็นอยู่ในระยะ 3 ม. และอยู่ระดับพื้นเดียวกัน (door-sensors.ts) · ปิดเองเมื่อไม่มีใคร
   {
-    const frameM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.dark) })), glassM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.glass) }));
+    const frameM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.alu) })), glassM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.glass) }));
     const wp = new THREE.Vector3(), ds = doorSpecs.map((d) => {
       const dg = new THREE.Group(); dg.position.set(d.x, d.y0, d.z); dg.rotation.y = d.yaw; parts[d.code].group.add(dg);
       const lw = d.w / 2 + 0.03, leaves = [-1, 1].map((s) => {
