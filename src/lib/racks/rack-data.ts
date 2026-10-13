@@ -19,15 +19,15 @@ async function loadRacks(where?: { id: number }): Promise<RackView[]> {
   });
 
   const assetPks = racks.flatMap((r) => r.devices.map((d) => d.assetId));
-  const ports = assetPks.length
-    ? await prisma.networkPort.findMany({
+  // พอร์ตและ NAS ไม่ขึ้นต่อกัน — ยิงพร้อมกัน
+  const [ports, nasRows] = await Promise.all([assetPks.length
+    ? prisma.networkPort.findMany({
         where: { switchAssetId: { in: assetPks } },
         include: { connectedAsset: { select: { assetId: true, deviceName: true, brand: true } } },
         orderBy: { portNumber: "asc" },
       })
-    : [];
-  const nasRows = assetPks.length
-    ? await prisma.nasDevice.findMany({
+    : [], assetPks.length
+    ? prisma.nasDevice.findMany({
         where: { assetId: { in: assetPks } },
         select: {
           assetId: true, name: true, model: true, dsmVersion: true, bayCount: true, health: true, collectedAt: true,
@@ -35,7 +35,7 @@ async function loadRacks(where?: { id: number }): Promise<RackView[]> {
           disks: { select: { slot: true, vendor: true, model: true, serial: true, nominalTb: true, isSsd: true, health: true, status: true, temperatureC: true, powerOnHours: true, poolKey: true }, orderBy: { slot: "asc" } },
         },
       })
-    : [];
+    : []]);
   const nasByAsset = new Map<number, RackNasView>();
   for (const n of nasRows) {
     if (n.assetId == null) continue;

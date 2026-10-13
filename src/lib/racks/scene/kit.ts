@@ -72,7 +72,7 @@ export function createKit(renderer: THREE.WebGLRenderer) {
 
   /* ลายพิมพ์บนตัวเครื่อง: วาดเป็นเวกเตอร์ลง canvas (12 px/มม. กว้างไม่เกิน 4096px) พิกัดเป็น มม. จากกึ่งกลาง แกน y ชี้ขึ้น — รับแสงเงาเหมือนตัวเครื่อง */
   const print = (parent: Parent, W: number, H: number, draw: (g: G2, T: TextFn) => void, z = 1.24, lit = true) => {
-    const S = Math.min(12, 4096 / W, 8192 / H); /* ตู้ 42U: แถบเลข U สูงเกือบ 1.9 ม. — จำกัดด้านสูงด้วย ไม่งั้น canvas ใหญ่เกินขนาด texture */
+    const S = Math.min(7, 4096 / W, 8192 / H); /* 7 px/มม. พอสำหรับเวทีซูมกว้าง 1600px ที่ DPR 1.75 (~5.6 px/มม.) — เดิม 12 ทำให้ต้องอัปโหลด texture รวม ~30 ล้านพิกเซลก่อนภาพแรกขึ้น */ /* ตู้ 42U: แถบเลข U สูงเกือบ 1.9 ม. — จำกัดด้านสูงด้วย ไม่งั้น canvas ใหญ่เกินขนาด texture */
     const t = canvasTex(W * S, H * S, (g) => {
       g.scale(S, S); g.translate(W / 2, H / 2);
       const T: TextFn = (text, x, y, size, color = "#3d444c", align = "center", weight = "500", font = "Arial, Helvetica, sans-serif") => { g.font = `${weight} ${size}px ${font}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = "middle"; g.fillText(text, x, -y); };

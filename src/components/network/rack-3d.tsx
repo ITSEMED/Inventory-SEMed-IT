@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RackSceneHandle, SceneDevice } from "@/lib/racks/scene/rack-scene";
 
+const loadScene = () => import("@/lib/racks/scene/rack-scene");
+/** เริ่มดาวน์โหลดฉาก (three) ล่วงหน้า — เรียกซ้ำได้ เบราว์เซอร์โหลดครั้งเดียว */
+export const preloadRackScene = () => { void loadScene().catch(() => {}); };
+
 /**
  * เวทีของตู้ Rack 3 มิติ (แบบ E — docs/mockups/racks-live-3d.html) — ครอบฉาก three.js ใน src/lib/racks/scene/rack-scene.ts
  * ฉากโหลดด้วย dynamic import หลัง mount (three ไม่เข้า bundle ของหน้าอื่น) · หน้าจอแม่ถือสถานะทั้งหมด: view = เครื่องที่ซูม port = พอร์ตที่เลือก bay = ช่องดิสก์ที่เปิด
@@ -25,7 +29,7 @@ export function Rack3D({
     const stage = stageRef.current, canvas = canvasRef.current, overlay = overlayRef.current;
     if (!stage || !canvas || !overlay) return;
     let dead = false, mounted: RackSceneHandle | null = null;
-    import("@/lib/racks/scene/rack-scene").then((m) => {
+    loadScene().then((m) => {
       if (dead) return;
       mounted = m.mountRackScene({ stage, canvas, overlay }, { totalU: live.current.totalU, devices: live.current.devices }, {
         onDevice: (key) => live.current.onDevice(key), onPort: (key, n) => live.current.onPort(key, n), onBay: (key, slot) => live.current.onBay(key, slot),

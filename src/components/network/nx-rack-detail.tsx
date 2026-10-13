@@ -9,7 +9,7 @@ import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { AddRackDeviceDialog } from "./add-rack-device-dialog";
 import { EditRackDialog } from "./edit-rack-dialog";
 import { PortEditDialog } from "./port-edit-dialog";
-import { Rack3D } from "./rack-3d";
+import { Rack3D, preloadRackScene } from "./rack-3d";
 import { ModeTag, Pager, PortTag, STATUS_CLASS, SortTh, rowKeys, type SortState } from "./nx-rack-parts";
 import { moveRackDevice, removeRackDevice, swapNetworkPortSlots } from "@/lib/actions/racks";
 import {
@@ -39,6 +39,8 @@ const VIEW_KEY = "nxrk-view";
 const subscribeView = (cb: () => void) => { window.addEventListener(VIEW_KEY, cb); return () => window.removeEventListener(VIEW_KEY, cb); };
 const readView = (): ViewMode => { try { return window.localStorage.getItem(VIEW_KEY) === "plan" ? "plan" : "3d"; } catch { return "3d"; } };
 const serverView = (): ViewMode => "3d";
+// เริ่มโหลดฉาก 3 มิติ (three) ทันทีที่สคริปต์ของหน้านี้ทำงาน ไม่รอ hydrate เสร็จ — ข้ามเมื่อผู้ใช้เลือกผังแก้ไขไว้
+if (typeof window !== "undefined" && readView() === "3d") preloadRackScene();
 const DISK_HEALTH: Record<string, string> = { ok: "ปกติ", warn: "ควรเฝ้าดู", fail: "เสีย", rebuild: "กำลังสร้างใหม่" };
 type PortKey = "n" | "label" | "jack" | "room" | "dev" | "vlan" | "st";
 const PAGE_SIZE = 25;
@@ -194,7 +196,10 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
     <div className="nxrk">
       <div className="nxrk-pg nx-enter">
         <div className="nxrk-title">
-          <Link className="nx-chip" href="/network/racks">‹ ตู้ Rack ทั้งหมด</Link>
+          {/* ซูมอยู่ที่เครื่อง: ปุ่มมุมบนซ้ายพากลับขึ้นหนึ่งระดับ (ภาพทั้งตู้) — ผู้ใช้ขอให้ปุ่มกลับอยู่บนซ้ายเสมอ */}
+          {is3d && zoom && device
+            ? <button type="button" className="nx-chip" onClick={() => { setZoom(false); setPortNo(null); setBay(null); }}>‹ ทั้งตู้</button>
+            : <Link className="nx-chip" href="/network/racks">‹ ตู้ Rack ทั้งหมด</Link>}
           <div className="t"><b>{rack.name}</b><span>{rack.siteName}{rack.location ? ` · ${rack.location}` : ""} · {rack.totalU}U · ใช้ {used}U ว่าง {rack.totalU - used}U</span></div>
           <div className="nxrk-lcd" role="status" aria-label="สถานะของตู้">
             <span>ใช้ <b>{pad2(used)}/{pad2(rack.totalU)}U</b></span><span>อุปกรณ์ <b>{pad2(rack.devices.length)}</b></span>
@@ -323,7 +328,6 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
             ) : (
               <>
                 <div className="nxrk-dh">
-                  {is3d && <button type="button" className="nx-chip" onClick={() => { setZoom(false); setPortNo(null); setBay(null); }}>‹ ทั้งตู้</button>}
                   <div className="t"><b>{device.name}</b><span><span className="nxrk-mono">{device.assetId}</span>{device.kind ? ` · ${device.kind}` : ""} · {uRange(device)}{isBeside(device) ? "" : ` · สูง ${device.heightU}U`}</span></div>
                   <div className="nxrk-tools">
                     <Link className="nx-chip" href={`/assets/item/${device.assetId}`}>เปิดหน้าอุปกรณ์ ›</Link>
