@@ -40,7 +40,8 @@ import { NxFloorEditor } from "./nx-floor-editor";
  */
 const KEY: Record<string, SceneCat> = { "11": "ap", "13": "sw", "12": "cam", "10": "acc", "06": "tel" };
 const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "ap", cctv: "cam", control: "ctl", meeting: "tel" };
-const PER_PAGE = 7;
+/** รายการในแผงขวาเลื่อนในกรอบของตัวเอง (.nxfp-rows) — หน้าหนึ่งจึงยาวได้ */
+const PER_PAGE = 30;
 type Pin = PlacementDTO & { b: number; f: number };
 type Desk = DeskDTO & { b: number; f: number };
 type Prop = PropDTO & { b: number; f: number };
@@ -1113,7 +1114,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={propGroup === g.key} onClick={() => pickGroup(g.key)}>{g.label}</button>)}
                 </>}
                 <i className="sep" aria-hidden="true" />
-                {level !== "campus" && <button onClick={() => { dropArms(); setTab("off"); setPage(1); scrollTo(sideBox.current); if (hud) setHudShow((v) => ({ ...v, list: true })); toast.message(level === "floor" ? "เลือกอุปกรณ์จากรายการ “ยังไม่ปัก” แล้วกดบนพื้นชั้น" : "เลือกอุปกรณ์จากรายการ “ยังไม่ปัก” — ถ้าทะเบียนระบุชั้นไว้ ระบบพาไปชั้นนั้นให้"); }}>ปักหมุดอุปกรณ์</button>}
+                {level !== "campus" && <button onClick={() => { dropArms(); setTab("off"); setPage(1); scrollTo(sideBox.current); if (hud) setHudShow((v) => ({ ...v, list: true })); toast.message(level === "floor" ? "เลือกอุปกรณ์จากรายการ “ยังไม่วาง” แล้วกดบนพื้นชั้น" : "เลือกอุปกรณ์จากรายการ “ยังไม่วาง” — ถ้าทะเบียนระบุชั้นไว้ ระบบพาไปชั้นนั้นให้"); }}>ปักหมุดอุปกรณ์</button>}
                 {level === "floor" && <button aria-pressed={paint} title="เลือกลายพื้นและสีผนังของแต่ละห้อง" onClick={() => { const on = !paint; dropArms(); setPaint(on); if (on) setLabels(true); }}>พื้นและผนัง</button>}
                 {level === "floor" && <button aria-pressed={rename} onClick={() => { const on = !rename; dropArms(); setRename(on); if (on) { setLabels(true); setTop(true); } }}>แก้ชื่อห้อง</button>}
                 <button title="วาดห้อง ผนัง ขอบอาคาร และเพิ่มชั้น บนกระดาน 2 มิติ" onClick={() => { dropArms(); setEditing(true); }}>วาดผังห้อง (2 มิติ)</button>
@@ -1392,8 +1393,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
 
           <div className="nxfp-box">
             <div className="nxfp-tabs" role="tablist">
-              <button role="tab" aria-selected={tab === "on"} onClick={() => { setTab("on"); setPage(1); setArm(null); }}>บนผัง {onRows.length}</button>
-              <button role="tab" aria-selected={tab === "off"} onClick={() => { setTab("off"); setPage(1); }}>ยังไม่ปัก {offRows.length}</button>
+              <button role="tab" aria-selected={tab === "on"} onClick={() => { setTab("on"); setPage(1); setArm(null); }}>หมุด {onRows.length}</button>
+              <button role="tab" aria-selected={tab === "off"} onClick={() => { setTab("off"); setPage(1); }}>ยังไม่วาง {offRows.length}</button>
               <button role="tab" aria-selected={tab === "desk"} onClick={() => { setTab("desk"); setPage(1); setArm(null); }}>โต๊ะ {deskRows.length}</button>
               <button role="tab" aria-selected={tab === "prop"} onClick={() => { setTab("prop"); setPage(1); setArm(null); }}>ของวาง {propList.length}</button>
             </div>
@@ -1418,8 +1419,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               </div>
             )}
             <div className="nxfp-grp">{tab === "off" ? "ทั้งทะเบียน" : tab === "prop" ? `วางแล้ว · ${scopeLabel}` : scopeLabel}{layer && tab !== "desk" && tab !== "prop" ? ` · เฉพาะ ${styleOf(layer).label}` : ""}</div>
+            {tab === "off" && canEdit && !edit && total > 0 && (
+              <div className="nxfp-tip"><span>วางอุปกรณ์ลงผังได้ในโหมดแก้ไข</span><button className="nx-chip" onClick={enterEdit}>เข้าโหมดแก้ไข</button></div>
+            )}
+            <div className="nxfp-rows" tabIndex={-1}>
             {total === 0 && (
-              <div className="nxfp-none">{tab === "prop" ? (q ? "ไม่พบของวางตามที่ค้นหา" : `ยังไม่มีของวางในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข แล้วเลือกของจากแถบคลังใต้ฉาก" : ""}`) : tab === "desk" ? (q ? "ไม่พบโต๊ะตามที่ค้นหา" : `ยังไม่มีโต๊ะในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข เปิดชั้น แล้วเลือกหมวด “โต๊ะทำงาน” ในแถบคลังใต้ฉาก" : ""}`) : tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข แล้วเปิดแท็บ “ยังไม่ปัก” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
+              <div className="nxfp-none">{tab === "prop" ? (q ? "ไม่พบของวางตามที่ค้นหา" : `ยังไม่มีของวางในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข แล้วเลือกของจากแถบคลังใต้ฉาก" : ""}`) : tab === "desk" ? (q ? "ไม่พบโต๊ะตามที่ค้นหา" : `ยังไม่มีโต๊ะในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข เปิดชั้น แล้วเลือกหมวด “โต๊ะทำงาน” ในแถบคลังใต้ฉาก" : ""}`) : tab === "on" ? (q || layer ? "ไม่พบอุปกรณ์ตามที่กรอง" : `ยังไม่มีหมุดในส่วนนี้${canEdit ? " — เข้าโหมดแก้ไข แล้วเปิดแท็บ “ยังไม่วาง” เพื่อเริ่มวาง" : ""}`) : "ไม่มีอุปกรณ์ที่ยังไม่ปักตามที่กรอง"}</div>
             )}
             {tab === "on" && onRows.slice((pg - 1) * PER_PAGE, pg * PER_PAGE).map((p) => (
               <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setFly({ x: p.x, y: p.y }); setProp(null); setArm(null); scrollTo(stageBox.current); }}>
@@ -1439,8 +1444,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               if ("c" in row) { const c = row.c; return (
                 <button key={`c${c.id}`} className="nxfp-dev" aria-pressed={camSel === c.id} onClick={() => { setCamSel(c.id); setSel(null); setDesk(null); setProp(null); scrollTo(stageBox.current); }}>
                   <CampusGlyph />
-                  <span className="min-w-0"><b className="nxfp-el">{campusLabel(c)}</b><span className="s nxfp-el">{campusSize(c)}</span></span>
-                  <span className="go">รอบแคมปัส</span>
+                  <span className="min-w-0"><b className="nxfp-el">{campusLabel(c)}{CAMPUS_PROP_BY_TYPE[c.type]?.size !== "none" ? ` · ${campusSize(c)}` : ""}</b><span className="s nxfp-el">{Math.abs(c.x)} ม. ทาง{c.x >= 0 ? "ตะวันออก" : "ตะวันตก"} · {Math.abs(c.z)} ม. ทาง{c.z <= 0 ? "เหนือ" : "ใต้"} ของ 115</span></span>
                 </button>
               ); }
               const p = row.f;
@@ -1466,6 +1470,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 </div>
               );
             })}
+            </div>
             {pages > 1 && (
               <div className="nxfp-pager">
                 <button className="nx-chip" disabled={pg <= 1} onClick={() => setPage(pg - 1)}>ก่อนหน้า</button>

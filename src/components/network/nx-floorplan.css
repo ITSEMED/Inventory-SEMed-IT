@@ -112,6 +112,11 @@
 .nxfp-dev b { display: block; font-weight: 500; font-size: 14.5px; }
 .nxfp-dev .s { display: block; font-size: 13px; color: var(--nx-muted); }
 .nxfp-dev .go { font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+/* แถวของรายการเลื่อนในกรอบนี้ ไม่ดันหน้าให้ยาว */
+.nxfp-rows { max-height: clamp(300px, calc(100vh - 430px), 900px); overflow-y: auto; scrollbar-width: thin; outline: 0; }
+.nxfp.hud .nxfp-rows { max-height: none; overflow: visible; }
+.nxfp-tip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 10px 12px 4px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--nx-w) / .06); font-size: 13.5px; color: var(--nx-soft); }
+.nxfp .nxfp-tip .nx-chip { min-height: 44px; }
 .nxfp-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
 .nxfp-none { padding: 28px 16px; text-align: center; color: var(--nx-muted); font-size: 14px; border-top: 1px solid var(--nx-line); }
 .nxfp-det { display: grid; gap: 14px; padding: 16px; }
@@ -376,8 +381,9 @@
 .nxfp.hud.ed { --hud-bottom: 272px; }
 .nxfp.hud .nxfp-build { position: absolute; z-index: 7; left: 12px; right: 12px; bottom: 76px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--nx-sh-2); }
 /* โหมดแก้ไข: ฉากเตี้ยลงให้แถบเครื่องมือ ฉาก และแถบคลัง อยู่ในจอเดียวกัน · ข้อความตอนกำลังวางลอยทับขอบบนของฉาก */
-.nxfp-stage { scroll-margin-top: 10px; }
-.nxfp.ed:not(.hud) .nxfb-view { height: clamp(300px, calc(100vh - 400px), 760px); }
+/* เลื่อนมาที่ฉากแล้วแถบเครื่องมือต้องพ้นหัวของแอปที่เกาะบนจอ (สูง ~64px) */
+.nxfp-stage { scroll-margin-top: 76px; }
+.nxfp.ed:not(.hud) .nxfb-view { height: clamp(300px, calc(100vh - 440px), 760px); }
 .nxfp-arms { position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; width: max-content; max-width: calc(100% - 24px); }
 .nxfp-arms:empty { display: none; }
 .nxfp-arms .nxfp-note { border: 1px solid var(--nx-info); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
