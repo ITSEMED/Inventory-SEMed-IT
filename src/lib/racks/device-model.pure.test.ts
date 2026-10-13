@@ -19,6 +19,10 @@ describe("matchDeviceModel", () => {
     assert.equal(matchDeviceModel("Dell PowerEdge R450 SV-HIS-01", "เครื่องคอมพิวเตอร์", false), "dell-r450");
     assert.equal(matchDeviceModel("Link Patch Panel CAT6 24 Port", "", false), "patch-panel");
     assert.equal(matchDeviceModel("ที่จัดสาย 1U", "", false), "cable-manager");
+    assert.equal(matchDeviceModel("Fiber Optic Rack Panel 24 Core", "อุปกรณ์เครือข่าย", false), "fiber-panel");
+    assert.equal(matchDeviceModel("Fiber Optic Patch Panel", "", false), "fiber-panel"); // ต้องไม่ตกไปเป็นแผงพักสายทองแดง
+    assert.equal(matchDeviceModel("3BB Router 3BB", "อุปกรณ์เครือข่าย", false), "router");
+    assert.equal(matchDeviceModel("TP-Link ER706W-4G Rounter 4G", "อุปกรณ์เครือข่าย", false), "router"); // สะกดแบบที่บันทึกในทะเบียนจริง
   });
   it("FortiGate รุ่นอื่นไม่ใช้ผังของ 120G", () => assert.equal(matchDeviceModel("Fortinet FortiGate 60F", "อุปกรณ์เครือข่าย", false), "switch"));
   it("ไม่รู้รุ่น: มีพอร์ตที่บันทึก หรือเป็นอุปกรณ์เครือข่าย = สวิตช์ทั่วไป นอกนั้นแผ่นเรียบ", () => {
@@ -46,7 +50,7 @@ describe("ผังพอร์ตตามรุ่น", () => {
     assert.equal(portPrintName("ruijie-nbs-24gt4", 26), "26F");
   });
   it("รูของพอร์ตข้างเคียงต้องไม่ซ้อนกัน (ซ้อนแล้วผิวแผ่นหน้าพัง)", () => {
-    for (const m of ["fortigate-120g", "ruijie-nbs-24gt4"] as const) {
+    for (const m of ["fortigate-120g", "ruijie-nbs-24gt4", "router"] as const) {
       const p = fixedPorts(m)!;
       for (const a of p) for (const b of p) {
         if (a === b || a.type !== b.type || a.y !== b.y) continue;
@@ -101,6 +105,23 @@ describe("toSceneDevices", () => {
     assert.deepEqual([ups.model, ups.beside], ["ups-tower", true]);
     assert.deepEqual([other.model, other.beside, other.ports.length], ["tower", true, 0]);
     assert.deepEqual([inRack.model, inRack.beside], ["blank", false]);
+  });
+  it("สายตัวอย่าง: เครื่องที่ยังไม่ได้บันทึกพอร์ตเสียบสายครบตามเส้นทาง แผงใยแก้ว → เราเตอร์ → FortiGate → สวิตช์ → แผงพักสาย", () => {
+    const rack = [dev(42, "Fiber Optic Rack Panel"), dev(41, "3BB Router"), dev(40, "Fortinet FortiGate 121G"), dev(39, "ที่จัดสาย 1U"), dev(38, "Ruijie RG-NBS3100-24GSFP-P"), dev(37, "Patch Panel CAT6")];
+    const [, router, fw, , sw] = toSceneDevices(rack);
+    const up = (d: typeof sw) => d.ports.filter((p) => p.st === "up").map((p) => p.n);
+    assert.deepEqual(up(router), [1, 2]);
+    assert.deepEqual(up(fw).sort((a, b) => a - b), [1, 25]);
+    assert.equal(up(sw).length, 25);
+    assert.ok(sw.ports.every((p) => (p.st === "up") === !!p.sample));
+    assert.deepEqual([router.ports.find((p) => p.n === 2)!.peer, fw.ports.find((p) => p.n === 1)!.peer, fw.ports.find((p) => p.n === 25)!.peer, sw.ports.find((p) => p.n === 25)!.peer], [40, 41, 38, 40]);
+  });
+  it("สายตัวอย่าง: เครื่องที่บันทึกพอร์ตแล้วแม้พอร์ตเดียว แสดงตามข้อมูลจริงทั้งเครื่อง · ไม่มีแผงติดกัน = ไม่เสียบสายตัวอย่างของแผง", () => {
+    const [, sw] = toSceneDevices([dev(40, "Fortinet FortiGate 121G"), dev(38, "Ruijie RG-NBS3100-24GSFP-P", { ports: [port(3, { status: "in_use" })] }), dev(37, "Patch Panel CAT6")]);
+    assert.deepEqual(sw.ports.filter((p) => p.st === "up").map((p) => [p.n, p.sample]), [[3, undefined]]);
+    const [router, loose] = toSceneDevices([dev(41, "3BB Router"), dev(20, "Ruijie RG-NBS3100-24GSFP-P"), dev(10, "Patch Panel CAT6")]);
+    assert.equal(router.ports.every((p) => p.st === "down"), true);
+    assert.equal(loose.ports.every((p) => p.st === "down"), true);
   });
   it("สวิตช์ทั่วไปใช้รูปแบบหน้าเครื่องที่เลือก", () => {
     const d = dev(2, "TP-Link TL-SG1008");

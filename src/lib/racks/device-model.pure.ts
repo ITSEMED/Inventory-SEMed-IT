@@ -14,6 +14,8 @@ export type DeviceModel =
   | "dell-r450" // Dell PowerEdge R450 (1U)
   | "patch-panel" // แผงพักสาย 24 พอร์ต (1U)
   | "cable-manager" // ที่จัดสาย (1U)
+  | "fiber-panel" // แผงพักสายใยแก้ว (Fiber Optic Rack Panel) ตัวขาว 24 ช่อง SC (1U)
+  | "router" // เราเตอร์ของผู้ให้บริการอินเทอร์เน็ต (1U) — WAN ใยแก้ว 1 ช่อง + LAN 4 ช่อง
   | "ups-tower" // UPS ทรงตั้ง Syndome HE-xK-IoT (วางข้างตู้)
   | "tower" // อุปกรณ์อื่นที่วางข้างตู้ — กล่องตั้งพื้นเรียบ
   | "switch" // สวิตช์/อุปกรณ์เครือข่ายที่ไม่มีแบบตามรุ่น — วาดตามรูปแบบหน้าเครื่องที่เลือก
@@ -34,7 +36,7 @@ export interface ScenePort {
 
 /** ความสูงจริงของรุ่น (U) — ฉากวาดตามนี้เสมอ แม้ในระบบจะบันทึกความสูงไว้ต่างกัน */
 export const MODEL_HEIGHT_U: Record<DeviceModel, number | null> = {
-  "fortigate-120g": 1, "ruijie-nbs-24gt4": 1, "synology-rs1221": 2, "dell-r450": 1, "patch-panel": 1, "cable-manager": 1, "ups-tower": null, tower: null, switch: null, blank: null,
+  "fortigate-120g": 1, "ruijie-nbs-24gt4": 1, "synology-rs1221": 2, "dell-r450": 1, "patch-panel": 1, "cable-manager": 1, "fiber-panel": 1, router: 1, "ups-tower": null, tower: null, switch: null, blank: null,
 };
 
 export function matchDeviceModel(text: string, kind: string, hasRecordedPorts: boolean): DeviceModel {
@@ -43,8 +45,10 @@ export function matchDeviceModel(text: string, kind: string, hasRecordedPorts: b
   if (/nbs3[12]00-?24g/.test(s)) return "ruijie-nbs-24gt4";
   if (/rs1221/.test(s)) return "synology-rs1221";
   if (/\br450\b/.test(s)) return "dell-r450";
+  if (/fib(er|re)\s*optic|ไฟเบอร์|ใยแก้ว|\bodf\b|\bfdu\b/.test(s)) return "fiber-panel";
   if (/patch\s*panel|แผงพักสาย|แพทช์พาเนล/.test(s)) return "patch-panel";
   if (/cable\s*manage|ที่จัดสาย|จัดสาย|รางจัดสาย/.test(s)) return "cable-manager";
+  if (/\b3bb\b|rou?n?ter|เราเตอร์/.test(s) && !/switch|สวิตช์/.test(s)) return "router";
   if (hasRecordedPorts || /switch|สวิตช์|router|เราเตอร์|firewall|ไฟร์วอลล์|\bnbs|forti/.test(s) || /เครือข่าย/.test(kind)) return "switch";
   return "blank";
 }
@@ -67,9 +71,15 @@ const RUIJIE: ScenePort[] = [
   ...[19.9, 39.1, 58.4, 77.4].map((x, i): ScenePort => ({ n: 25 + i, name: `${25 + i}F`, x, y: -9.17, type: "sfp", flip: false })),
 ];
 
+/** เราเตอร์ของผู้ให้บริการ (แบบทั่วไป ยังไม่ได้วัดจากเครื่องจริง): 1 = WAN (ใยแก้ว) · 2–5 = LAN1–LAN4 */
+const ROUTER: ScenePort[] = [
+  { n: 1, name: "WAN", x: -20, y: -1, type: "sfp", flip: false },
+  ...[20, 36, 52, 68].map((x, i): ScenePort => ({ n: 2 + i, name: `LAN${i + 1}`, x, y: -1, type: "rj", flip: false })),
+];
+
 /** ผังพอร์ตตายตัวของรุ่น (null = รุ่นนี้ไม่มีผังตายตัว) */
 export function fixedPorts(model: DeviceModel): ScenePort[] | null {
-  return model === "fortigate-120g" ? FORTIGATE : model === "ruijie-nbs-24gt4" ? RUIJIE : null;
+  return model === "fortigate-120g" ? FORTIGATE : model === "ruijie-nbs-24gt4" ? RUIJIE : model === "router" ? ROUTER : null;
 }
 
 /** พอร์ตของรุ่นที่มีผังตายตัว ในรูปเดียวกับ buildFaceplate — เลขพอร์ตผูกกับตำแหน่งจริงบนเครื่อง จึงไม่ใช้ slotIndex */
@@ -117,11 +127,29 @@ export function genericSwitchPorts(face: FaceplateModel): ScenePort[] {
 const ST = { in_use: "up", faulty: "bad", empty: "down" } as const;
 
 /**
- * อุปกรณ์ของตู้ในรูปที่ฉาก 3 มิติใช้ — รุ่น ผังพอร์ต + สถานะของแต่ละพอร์ต และดิสก์ของ NAS
+ * สายตัวอย่างของมุมมอง 3 มิติ — เฉพาะเครื่องที่ยังไม่มีพอร์ตที่บันทึกเลยสักพอร์ต (fresh) เพื่อให้ตู้ดูเหมือนของจริงก่อนผู้ใช้บันทึกผังพอร์ต
+ * บันทึกพอร์ตของเครื่องไหนแม้พอร์ตเดียว เครื่องนั้นกลับไปแสดงตามข้อมูลจริงทั้งเครื่อง · พอร์ตตัวอย่างติดธง sample ไม่ถูกเขียนลงฐานข้อมูล และไม่นับเป็นพอร์ตใช้งาน
+ * เส้นทาง: แผงใยแก้วที่อยู่เหนือเราเตอร์ติดกัน → WAN ของเราเตอร์ · LAN1 ของเราเตอร์ → พอร์ต 1 ของ FortiGate · X1 ของ FortiGate → 25F ของสวิตช์ (สาย DAC)
+ * · พอร์ต 1–24 ของสวิตช์ → แผงพักสายที่อยู่ใต้ติดกัน
+ */
+function addSampleCables(devices: SceneDevice[], fresh: ReadonlySet<number>): void {
+  const inRack = devices.filter((d) => !d.beside), h = (d: SceneDevice) => MODEL_HEIGHT_U[d.model] ?? d.heightU;
+  const first = (...models: DeviceModel[]) => inRack.filter((d) => models.includes(d.model) && fresh.has(d.key)).sort((a, b) => b.startU - a.startU)[0];
+  const up = (d: SceneDevice, n: number, peer: SceneDevice | null = null) => { const p = d.ports.find((x) => x.n === n); if (p) { p.st = "up"; p.sample = true; p.peer = peer?.key ?? null; } };
+  const router = first("router"), fw = first("fortigate-120g"), sw = first("ruijie-nbs-24gt4", "switch");
+  if (router && inRack.some((o) => o.model === "fiber-panel" && o.startU === router.startU + h(router))) up(router, 1);
+  if (router && fw) { up(router, 2, fw); up(fw, 1, router); }
+  if (fw && sw && sw.ports.some((p) => p.n === 25)) { up(fw, 25, sw); up(sw, 25, fw); }
+  if (sw && inRack.some((o) => o.model === "patch-panel" && o.startU + h(o) === sw.startU)) for (const p of sw.ports) if (p.type === "rj" && p.n <= 24) up(sw, p.n);
+}
+
+/**
+ * อุปกรณ์ของตู้ในรูปที่ฉาก 3 มิติใช้ — รุ่น ผังพอร์ต + สถานะของแต่ละพอร์ต ดิสก์ของ NAS และสายตัวอย่างของเครื่องที่ยังไม่ได้บันทึกพอร์ต (addSampleCables)
  * presets = รูปแบบหน้าเครื่องที่ผู้ใช้เลือกในหน้านี้ ต่อ Asset.id (มีผลเฉพาะสวิตช์ที่ไม่มีแบบตามรุ่น)
  */
 export function toSceneDevices(devices: RackDeviceView[], presets: Record<number, number> = {}): SceneDevice[] {
-  return devices.map((d) => {
+  const fresh = new Set(devices.filter((d) => !d.ports.some(isRecordedPort)).map((d) => d.assetPk));
+  const out = devices.map((d): SceneDevice => {
     const beside = isBeside(d);
     const matched = matchDeviceModel(d.modelText || d.name, d.kind, d.ports.some(isRecordedPort));
     // วางข้างตู้ = ทรงตั้งเสมอ (แบบในตู้ใช้ไม่ได้) · UPS Syndome รุ่น HE มีแบบของตัวเอง
@@ -136,4 +164,6 @@ export function toSceneDevices(devices: RackDeviceView[], presets: Record<number
       disks: model === "synology-rs1221" ? disks : undefined,
     };
   });
+  addSampleCables(out, fresh);
+  return out;
 }

@@ -5,11 +5,13 @@
  *
  * สายในฉาก: พอร์ตที่บันทึกว่า "ใช้งานอยู่" มีหัวสายเสียบ · สองพอร์ตในตู้เดียวกันที่บันทึกเครื่องปลายทางชี้หากัน = สายตรงระหว่างสองพอร์ต
  * · สวิตช์ที่มีแผงพักสายอยู่ใต้ติดกัน = สายแพตช์ลงพอร์ตเลขเดียวกันของแผง (ระบบยังไม่เก็บว่าพอร์ตไหนลงช่องไหนของแผง จึงถือว่าเลขตรงกัน)
+ * · WAN ของเราเตอร์ที่มีแผงใยแก้วอยู่เหนือติดกัน = สายใยแก้วสีเหลืองขึ้นช่อง 1 ของแผง (ถือว่าเป็นช่อง 1 เช่นกัน)
  * · นอกนั้นสายวิ่งออกข้างตู้ด้านซ้าย (ผ่านที่จัดสายถ้ามีอยู่ใต้ติดกัน) — ไฟ Act กะพริบเป็นภาพประกอบ ระบบไม่ได้อ่านทราฟฟิกจริง
+ * พอร์ตที่ติดธง sample = สายตัวอย่างของเครื่องที่ยังไม่ได้บันทึกพอร์ต (device-model.pure.ts → addSampleCables) วาดเหมือนสายจริง แต่ป้ายของปุ่มบอกว่าเป็นตัวอย่าง
  */
 import * as THREE from "three";
 import { MODEL_HEIGHT_U } from "../device-model.pure";
-import { PATCH_PANEL_Y, TOWER_SIZE, buildDevice, faceHeight, patchPanelX, type Bay, type LedRole, type SceneDevice, type ScenePortState } from "./devices";
+import { FIBER_PANEL_Y, PATCH_PANEL_Y, TOWER_SIZE, buildDevice, faceHeight, fiberPanelX, patchPanelX, type Bay, type LedRole, type SceneDevice, type ScenePortState } from "./devices";
 import { RJH, RJW, SFH, SFW, createKit, type Led } from "./kit";
 
 export type { SceneDevice, ScenePortState, SceneDisk, PortState } from "./devices";
@@ -24,7 +26,7 @@ export interface RackSceneHandle {
 }
 interface Els { stage: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
 /** x, z = ตำแหน่งกึ่งกลางหน้าเครื่องในตู้ (อุปกรณ์ในตู้ = 0, 0 · อุปกรณ์ข้างตู้ตั้งพื้นทางขวา) · W, H = ขนาดหน้าเครื่อง */
-interface Dev extends SceneDevice { x: number; z: number; W: number; y: number; H: number; G: THREE.Group; bays: Bay[]; btn: HTMLButtonElement; portBtns: Map<number, HTMLButtonElement>; bayBtns: Map<number, HTMLButtonElement> }
+interface Dev extends SceneDevice { x: number; z: number; W: number; y: number; H: number; G: THREE.Group; bays: Bay[]; caps: THREE.Object3D[]; btn: HTMLButtonElement; portBtns: Map<number, HTMLButtonElement>; bayBtns: Map<number, HTMLButtonElement> }
 
 const U = 44.45, FOV = 18, TOWER_X = 420, TOWER_PITCH = 250;
 const ST_LABEL = { up: "ใช้งานอยู่", down: "ว่าง", bad: "เสีย/มีปัญหา" } as const;
@@ -82,12 +84,12 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
     const own: SceneDevice = { ...d, heightU: h, ports: d.ports.map((p) => ({ ...p })) }; /* สำเนา — ฉากผูกไฟ LED ไว้กับพอร์ต ห้ามเขียนทับข้อมูลของหน้าจอ */
     const built = buildDevice(k, G, own);
     statusLeds.push(...built.leds);
-    devs.push({ ...own, x: G.position.x, z: G.position.z, W: tower?.W ?? 482, y: G.position.y, H: tower?.H ?? faceHeight(h), G, bays: built.bays, btn: document.createElement("button"), portBtns: new Map(), bayBtns: new Map() });
+    devs.push({ ...own, x: G.position.x, z: G.position.z, W: tower?.W ?? 482, y: G.position.y, H: tower?.H ?? faceHeight(h), G, bays: built.bays, caps: built.caps ?? [], btn: document.createElement("button"), portBtns: new Map(), bayBtns: new Map() });
   }
   const byKey = new Map(devs.map((d) => [d.key, d]));
 
   /* ───── หัวสายและสาย ───── */
-  const cableMat = k.std(0x053a1e, 0, 0.6), bootMat = k.std(0x07482a, 0, 0.5), dacMat = k.std(0x0b0c0d, 0.15, 0.5), clear = k.std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 }), sfpBody = k.std(0xc9ced4, 0.9, 0.3), sfpTab = k.std(0x15171a, 0.2, 0.5), sfpTabTen = k.std(0x1d5fd0, 0.2, 0.5);
+  const cableMat = k.std(0x053a1e, 0, 0.6), bootMat = k.std(0x07482a, 0, 0.5), dacMat = k.std(0x0b0c0d, 0.15, 0.5), clear = k.std(0xeaf0f6, 0, 0.15, { transparent: true, opacity: 0.82 }), sfpBody = k.std(0xc9ced4, 0.9, 0.3), sfpTab = k.std(0x15171a, 0.2, 0.5), sfpTabTen = k.std(0x1d5fd0, 0.2, 0.5), fiberMat = k.std(0xe0b21c, 0, 0.5), scMat = k.std(0x1f9d57, 0, 0.45);
   const rjPlug = (G: THREE.Group, x: number, y: number, flip: boolean) => { k.box(10.6, 5.9, 12, clear, x, y + (flip ? 0.9 : -0.9), -2.4, G); k.box(9.4, 7.2, 9, bootMat, x, y + (flip ? 0.6 : -0.6), 7.6, G); };
   const plug = (G: THREE.Group, p: ScenePortState) => {
     if (p.type === "rj") rjPlug(G, p.x, p.y, p.flip);
@@ -109,11 +111,20 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
     }
     for (const d of devs) {
       const pp = d.model === "ruijie-nbs-24gt4" || d.model === "switch" ? below(d, "patch-panel") : undefined, cm = below(d, "cable-manager");
+      const fp = d.model === "router" ? devs.find((o) => o.model === "fiber-panel" && o.startU === d.startU + d.heightU) : undefined;
       for (const p of d.ports) {
         if (p.st === "down" || done.has(p)) continue;
-        plug(d.G, p);
         const y0 = d.y + p.y, lane = ((p.n * 7) % 5) - 2;
-        if (pp && p.type === "rj" && p.n <= 24) { /* สายแพตช์สั้น: พอร์ตสวิตช์ n → พอร์ต n ของแผงพักสายใต้สวิตช์ */
+        if (fp && p.n === 1) { /* สายใยแก้ว: WAN ของเราเตอร์ → ช่อง 1 ของแผงใยแก้วที่อยู่เหนือติดกัน (หัว SC/APC เขียว สายเหลือง ทิ้งโค้งหย่อนตามรัศมีดัดของใยแก้ว) */
+          const px = fiberPanelX(1), py = fp.y + FIBER_PANEL_Y;
+          k.box(SFW - 2, SFH - 2, 14, sfpBody, p.x, p.y, -4.5, d.G); k.box(SFW - 3, 2.2, 3, sfpTabTen, p.x, p.y + 2.6, 3.6, d.G); k.box(6, 5, 9, scMat, p.x, p.y - 0.4, 7, d.G);
+          k.box(6.8, 9.8, 22, scMat, px, FIBER_PANEL_Y, 14, fp.G); k.box(3.4, 3.4, 9, fiberMat, px, FIBER_PANEL_Y, 29, fp.G);
+          if (fp.caps[0]) fp.caps[0].visible = false;
+          tube([[p.x, y0, 11], [p.x, y0 - 1, 24], [p.x - 26, y0 - 9, 38], [(p.x + px) / 2 - 12, y0 - 4, 44], [px + 34, (y0 + py) / 2 - 6, 46], [px + 6, py - 6, 44], [px, py, 33]], 1.15, fiberMat);
+          continue;
+        }
+        plug(d.G, p);
+        if (pp &&p.type === "rj" && p.n <= 24) { /* สายแพตช์สั้น: พอร์ตสวิตช์ n → พอร์ต n ของแผงพักสายใต้สวิตช์ */
           const px = patchPanelX(p.n), py = pp.y + PATCH_PANEL_Y;
           rjPlug(pp.G, px, PATCH_PANEL_Y, true);
           tube([[p.x, y0, 12], [p.x, y0 - 2, 23 + lane], [(p.x + px) / 2, (y0 + py) / 2 + 2, 30 + lane + (p.flip ? 0 : 6)], [px, py + 5, 23 + lane], [px, py, 12]], 2.6, cableMat);
@@ -140,7 +151,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
   };
   for (const d of devs) {
     d.btn = mkBtn(`เปิด ${d.assetId} ${d.name} ตำแหน่ง ${uRange(d)}`, null, () => events.onDevice(d.key));
-    for (const p of d.ports) d.portBtns.set(p.n, mkBtn(`${d.name} พอร์ต ${p.name} — ${ST_LABEL[p.st]}`, false, () => events.onPort(d.key, p.n)));
+    for (const p of d.ports) d.portBtns.set(p.n, mkBtn(`${d.name} พอร์ต ${p.name} — ${p.sample ? "สายตัวอย่าง ยังไม่ได้บันทึกพอร์ตนี้" : ST_LABEL[p.st]}`, false, () => events.onPort(d.key, p.n)));
     for (const b of d.bays) d.bayBtns.set(b.slot, mkBtn(`ช่องดิสก์ ${b.slot} — ${b.hasDisk ? "มีดิสก์ กดเพื่อดึงถาดออกมาดู" : "ว่าง"}`, false, () => events.onBay(d.key, b.slot)));
   }
 
@@ -207,7 +218,7 @@ export function mountRackScene(els: Els, input: RackSceneInput, events: RackScen
     if (reduce && !dirty && !sliding) return;
     if (!still && !moving && !dirty && t - last < 45) return;
     last = t;
-    cam.pos.lerp(cam.toPos, 0.14); cam.look.lerp(cam.toLook, 0.14); camera.position.copy(cam.pos); camera.lookAt(cam.look);
+    cam.pos.lerp(cam.toPos, 0.14); cam.look.lerp(cam.toLook, 0.14); camera.position.copy(cam.pos); camera.lookAt(cam.look); camera.updateMatrixWorld(); /* layout() ฉายตำแหน่งปุ่มด้วยเมทริกซ์ของกล้อง — ต้องเป็นของเฟรมนี้ ไม่งั้นตอนกล้องกระโดด (ลดการเคลื่อนไหว/แท็บเบื้องหลัง) ปุ่มค้างที่มุมมองเก่า */
     ry += (tx - ry) * 0.12; rx += (ty - rx) * 0.12; rack.rotation.set(rx, ry, 0);
     const s = t / 1000, on = !reduce;
     for (const [l, role, n] of statusLeds) l.set(role === "off" ? 0 : role === "on" ? 1 : role === "alarm" ? (!on || s % 1.2 < 0.66 ? 1 : 0.1) : role === "hb" ? (!on || !(s % 2.4 > 1.7 && s % 0.34 > 0.17) ? 1 : 0.15) : !on || Math.sin(s * (5 + (n % 5)) + n) > 0.2 ? 1 : 0.1);

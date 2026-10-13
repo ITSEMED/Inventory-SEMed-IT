@@ -12,6 +12,8 @@ export interface ScenePortState extends ScenePort {
   st: PortState;
   /** Asset.id ของเครื่องปลายทางที่บันทึกไว้ (ใช้จับคู่สายตรงระหว่างสองเครื่องในตู้เดียวกัน) */
   peer?: number | null;
+  /** สายตัวอย่าง: เครื่องนี้ยังไม่ได้บันทึกพอร์ต ฉากเสียบสายให้ดูเหมือนของจริง (addSampleCables ใน device-model.pure.ts) — ไม่ใช่ข้อมูลที่บันทึก */
+  sample?: boolean;
   link?: Led;
   act?: Led;
 }
@@ -35,7 +37,8 @@ export interface SceneDevice {
 /** on = ติดนิ่ง · off = ดับ · hb = กะพริบแบบจังหวะหัวใจ · alarm = กะพริบเตือน · disk = กะพริบตามการอ่านเขียน (ภาพประกอบ) */
 export type LedRole = "on" | "off" | "hb" | "alarm" | "disk";
 export interface Bay { slot: number; x: number; y: number; w: number; h: number; tray: THREE.Group; hasDisk: boolean; z: number }
-export interface Built { leds: Array<[Led, LedRole, number]>; bays: Bay[] }
+/** caps = ฝาปิดกันฝุ่นของแผงใยแก้ว เรียงตามเลขช่อง (ฉากซ่อนฝาของช่องที่มีสายเสียบ) */
+export interface Built { leds: Array<[Led, LedRole, number]>; bays: Bay[]; caps?: THREE.Object3D[] }
 
 const U = 44.45;
 export const faceHeight = (heightU: number) => heightU * U - 0.85;
@@ -187,6 +190,51 @@ function buildPatchPanel(k: Kit, G: THREE.Group) {
     for (let i = 0; i < 4; i++) { g.fillStyle = "#eef0f2"; g.fillRect(-197.5 + i * 100, -15.5, 93, 6.2); }
     xs.forEach((x, i) => T(String(i + 1), x, 12.4, 2.6, "#16191c", "center", "700")); T("CAT6 PATCH PANEL", -214, -16, 2, "#8a9099", "left");
   });
+}
+
+export const FIBER_PANEL_Y = -2;
+/** ตำแหน่งแนวนอนของช่องที่ n บนแผงใยแก้ว 24 ช่อง — ระยะเดียวกับแผงพักสาย */
+export const fiberPanelX = patchPanelX;
+
+/* ── แผงพักสายใยแก้ว 1U ตัวขาว: หัวต่อ SC/APC สีเขียว 24 ช่อง (4 กลุ่ม × 6) ช่องที่ยังไม่ใช้มีฝาปิดกันฝุ่น · แบบทั่วไป ยังไม่ได้วัดจากแผงจริง ── */
+function buildFiberPanel(k: Kit, G: THREE.Group, out: Built) {
+  const H = faceHeight(1), s = k.rectShape(482, H); k.earHoles(s, H);
+  const xs = Array.from({ length: 24 }, (_, i) => fiberPanelX(i + 1));
+  for (const x of xs) s.holes.push(k.rectPath(x, FIBER_PANEL_Y, 9.6, 13.2));
+  k.extrude(s, 1.2, k.tex(0xf3f4f5, 0.12, 0.5, k.speckE, 0.06), G); k.shell(G, H, k.tex(0xf3f4f5, 0.12, 0.5, k.speckB, 0.06), 220);
+  const adapter = k.std(0x1f9d57, 0, 0.45), cap = k.std(0xe4e8ec, 0, 0.55);
+  out.caps = xs.map((x) => {
+    k.box(12, 15.4, 1, adapter, x, FIBER_PANEL_Y, 1.7, G); k.box(9.2, 12.8, 16, adapter, x, FIBER_PANEL_Y, 0, G); k.flat(6.6, 9.6, 0.4, k.pit, x, FIBER_PANEL_Y, 8.1, G);
+    return k.box(7, 10, 5, cap, x, FIBER_PANEL_Y, 9.6, G);
+  });
+  k.print(G, 440, H, (g, T) => {
+    xs.forEach((x, i) => T(String(i + 1), x, 12.6, 2.6, "#2f363d", "center", "700"));
+    T("FIBER OPTIC PANEL  ·  SC/APC  ·  24 CORE", -214, -16.4, 2, "#59626c", "left", "600");
+    g.strokeStyle = "rgba(125,131,139,.5)"; g.lineWidth = 0.28; for (let i = 0; i < 4; i++) g.strokeRect(-198.5 + i * 100, -FIBER_PANEL_Y - 10.2, 95, 20.4);
+  });
+}
+
+/* ── เราเตอร์ของผู้ให้บริการอินเทอร์เน็ต 1U (แบบทั่วไป ยังไม่ได้วัดจากเครื่องจริง): ตัวดำ ชื่อผู้ให้บริการทางซ้าย ไฟสถานะ 5 ดวง ช่อง WAN ใยแก้ว และ LAN 4 ช่อง ── */
+function buildRouter(k: Kit, G: THREE.Group, d: SceneDevice, out: Built) {
+  const H = faceHeight(1), jack = k.std(0x8f959c, 0.8, 0.35), wan = d.ports.find((p) => p.n === 1), wanUp = wan?.st === "up";
+  const plate = facePlate(k, H, d.ports);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 12; c++) plate.holes.push(k.rrShape(7.4, 2.2, 1, 104 + c * 9.4, (r - 2) * 5));
+  k.extrude(plate, 1.2, k.black, G); k.shell(G, H, k.blackB, 220);
+  const ledXs = [-112, -100, -88, -76, -64];
+  k.print(G, 440, H, (g, T) => {
+    if (/3bb/i.test(d.modelText)) { T("3BB", -213, 6.6, 8.4, "#f47b20", "left", "900"); T(d.assetId, -190, 7.4, 2.6, "#aab0b7", "left", "600"); }
+    else T(d.assetId, -213, 6.6, 4.6, "#e8ebee", "left", "700");
+    T(cut(d.name, 34), -213, -3.4, 2.6, "#cfd4d9", "left", "500"); T("FIBER BROADBAND ROUTER", -213, -10.4, 1.8, "#8a9099", "left", "500");
+    ["PWR", "SYS", "PON", "LOS", "NET"].forEach((t, i) => T(t, ledXs[i], 4.4, 1.7, "#aab0b7", "center", "600"));
+    for (const p of d.ports) T(p.name, p.x, p.y + 10.2, 1.9, "#cfd4d9", "center", "600");
+    T("OPTICAL", -20, -13.4, 1.6, "#8a9099", "center", "500"); T("10/100/1000", 44, -13.4, 1.6, "#8a9099", "center", "500");
+  });
+  const roles: Array<[number, LedRole]> = [[LED_GREEN, "on"], [LED_GREEN, "hb"], [LED_GREEN, wanUp ? "on" : "off"], [LED_AMBER, wan?.st === "bad" ? "alarm" : "off"], [LED_GREEN, wanUp ? "disk" : "off"]];
+  roles.forEach(([c, role], i) => out.leds.push([k.led(G, ledXs[i], -1, c, 1.8, 1.4, 1.4), role, i + 3]));
+  for (const p of d.ports) {
+    if (p.type === "rj") { k.rjJack(G, p.x, p.y, p.flip, jack); p.link = k.led(G, p.x - 4.4, p.y + 4.9, LED_GREEN, 1.3, 0.9, 1.35); p.act = k.led(G, p.x + 4.4, p.y + 4.9, LED_AMBER, 1.3, 0.9, 1.35); }
+    else { k.sfpCage(G, p.x, p.y); p.link = none; p.act = k.led(G, p.x, p.y + 6.6, p.st === "bad" ? LED_AMBER : LED_GREEN, 1.4, 1, 1.35); }
+  }
 }
 
 /* ฉลากบนฮาร์ดดิสก์ — หัวแดง-ดำแบบ Seagate IronWolf เมื่อรุ่นเป็นของ Seagate นอกนั้นเป็นฉลากขาวธรรมดา · ข้อความมาจากข้อมูลจริงของลูกนั้น */
@@ -357,6 +405,8 @@ export function buildDevice(k: Kit, G: THREE.Group, d: SceneDevice): Built {
     case "dell-r450": buildR450(k, G, d, out); break;
     case "patch-panel": buildPatchPanel(k, G); k.screws(G, faceHeight(1)); break;
     case "cable-manager": buildCableManager(k, G); k.screws(G, faceHeight(1)); break;
+    case "fiber-panel": buildFiberPanel(k, G, out); k.screws(G, faceHeight(1)); break;
+    case "router": buildRouter(k, G, d, out); k.screws(G, faceHeight(1)); break;
     case "ups-tower": buildUpsTower(k, G, d, out); break;
     case "tower": buildTower(k, G, d, out); break;
     case "switch": buildSwitch(k, G, d, out); k.screws(G, faceHeight(d.heightU)); break;
