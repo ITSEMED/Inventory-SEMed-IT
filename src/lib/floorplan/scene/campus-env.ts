@@ -25,7 +25,15 @@ export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3
 const ROUTE_115_111: Pt[] = [[11, 0.6], [18.5, 0.6], [20.4, -3], [20.4, -8.5], [27, -8.5], [27.6, -6.45], [31.6, -6.45], [31.6, -9]];
 const ROUTE_115_123: Pt[] = [[11, 0.6], [18.5, 0.6], [20.3, 4], [20.3, 9.7], [-31.1, 9.7], [-31.1, 48], [-26, 48], [-20, 48]];
 const ROUTE_111_123: Pt[] = [[31.6, -9], [31.6, -6.45], [27.6, -6.45], [27, -8.5], [20.4, -8.5], [20.3, 9.7], [15.6, 13.4], [-31.1, 13.4], [-31.1, 48.4], [-26, 48], [-20, 48]];
+// คนเข้าออกอาคารมากขึ้น (ผู้ใช้สั่ง 2569-10-13): 115 ↔ ลานจอดฝั่งตรงข้าม · 115 ↔ จุดรับส่งของส่วนต่อเติม 111 · ประตูข้างของ 115 ↔ 123
+const ROUTE_115_LOT: Pt[] = [[11, 0.6], [18.5, 0.6], [20.3, 4], [20.6, 9.5], [27.2, 9.5], [27.6, 14], [31, 17.5], [37, 24]];
+const ROUTE_115_ANNEX: Pt[] = [[11, 0.6], [18.5, 0.6], [20.25, -3], [20.25, -44.5], [27.4, -44.5], [32.5, -46], [35, -46]];
+const ROUTE_SIDE_123: Pt[] = [[2.75, 6.8], [2.75, 8.3], [20.4, 8.3], [20.4, 9.7], [-31.1, 9.7], [-31.1, 48], [-26, 48], [-20, 48]];
 const WALKERS: { route: Pt[]; back: boolean; sit: number; stay: number; ph: number; look: number }[] = [
+  { route: ROUTE_115_LOT, back: false, sit: 6, stay: 9, ph: 13, look: 2 }, { route: ROUTE_115_LOT, back: true, sit: 10, stay: 7, ph: 38, look: 17 },
+  { route: ROUTE_115_ANNEX, back: false, sit: 8, stay: 11, ph: 26, look: 5 }, { route: ROUTE_115_ANNEX, back: true, sit: 12, stay: 9, ph: 3, look: 11 },
+  { route: ROUTE_SIDE_123, back: false, sit: 7, stay: 12, ph: 44, look: 15 }, { route: ROUTE_SIDE_123, back: true, sit: 15, stay: 8, ph: 17, look: 19 },
+  { route: ROUTE_115_LOT, back: false, sit: 16, stay: 6, ph: 58, look: 7 }, { route: ROUTE_111_123, back: true, sit: 9, stay: 13, ph: 35, look: 1 },
   { route: ROUTE_115_111, back: false, sit: 9, stay: 12, ph: 4, look: 3 }, { route: ROUTE_115_111, back: true, sit: 14, stay: 9, ph: 31, look: 8 },
   { route: ROUTE_115_123, back: false, sit: 11, stay: 14, ph: 9, look: 13 }, { route: ROUTE_115_123, back: true, sit: 16, stay: 10, ph: 52, look: 6 },
   { route: ROUTE_111_123, back: false, sit: 13, stay: 12, ph: 20, look: 21 }, { route: ROUTE_115_111, back: false, sit: 18, stay: 8, ph: 47, look: 10 },
@@ -182,15 +190,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   for (let r = 0; r < 4; r++) for (let i = 0; i < 2; i++) house(33 + i * 11.5, 78 + r * 15, K.roofGrey, 9, 10);
   // รั้วและแนวไม้พุ่ม: 115 (รั้วโปร่ง + ไม้พุ่มริมถนน) · 111 (แนวไม้พุ่มหน้าอาคาร)
   // มุมตะวันออกเฉียงใต้ของ 115 เว้นไว้เป็นทางเข้าออก (เส้นทางเดินของคนผ่านตรงนี้)
-  // รั้วตะแกรงเหล็กบนขอบปูนล้อมอาคาร 115 ตามรูป Street View ที่ผู้ใช้ส่ง (2569-10-13): มุมตะวันออกเฉียงใต้ ตลอดด้านใต้ (มีประตูรั้วบานเปิดใกล้ปลายตะวันตก) และล้อมด้านหลังถึงมุมตะวันตกเฉียงเหนือ · หน้าโถงด้านตะวันออกเปิดโล่ง
-  const fence = (x0: number, z0: number, x1: number, z1: number) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = (t: number) => (alongX ? len : t), d = (t: number) => (alongX ? t : len);
-    b.box(w(0.22), 0.4, d(0.22), cx, -0.25, cz, K.walk);
-    for (const y of [0.55, 1.0, 1.45]) b.box(w(0.04), 0.04, d(0.04), cx, y, cz, K.pole);
-    for (let i = 0, n = Math.max(1, Math.round(len / 2.4)); i <= n; i++) b.box(0.07, 1.4, 0.07, x0 + ((x1 - x0) * i) / n, 0.1, z0 + ((z1 - z0) * i) / n, K.pole);
-    for (let i = 0, n = Math.max(2, Math.round(len / 0.3)); i < n; i++) b.box(0.02, 0.95, 0.02, x0 + ((x1 - x0) * (i + 0.5)) / n, 0.5, z0 + ((z1 - z0) * (i + 0.5)) / n, K.pole);
-  };
-  fence(-8.4, 8.9, 19.6, 8.9);
+  // รั้วรอบอาคาร 115 ไม่ได้วาดในสภาพแวดล้อมแล้ว — เป็นของวางรอบแคมปัสชนิด fence (ใส่ให้ด้วย migration 20261013090000) ผู้ใช้ลบหรือขยับเองได้จากหน้าเว็บ (ผู้ใช้สั่ง 2569-10-13)
+
   // ลานหน้าตึก (รถเข้ามาจอดและลงของได้): พื้นคอนกรีตพิมพ์ลายสีอิฐจากตัวตึกถึงขอบซอย · ศาลพระที่มุมใต้ริมรั้ว มีทางเดินข้างศาลไปประตูข้างตึก · สวนน้ำพุในกระบะสีเข้มหน้าโถง · ทางลาดรถเข็นด้านเหนือใต้เฉลียง
   const stamp = dark ? 0x5a4636 : 0xb98a62, planter = dark ? 0x1c1f24 : 0x3c4046;
   b.box(7.3, 0.02, 17.4, 17.3, -0.29, 0.25, stamp, 0, true); b.box(4.6, 0.03, 1.2, 17.2, -0.28, 8.2, K.walk, 0, true);
@@ -198,10 +199,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   b.box(1.9, 0.55, 5.6, 15.95, -0.25, -3.3, planter); b.box(1.6, 0.45, 5.2, 15.95, 0.3, -3.3, K.hedge);
   b.cyl(0.14, 1.5, 15.95, 0.3, -4.9, K.trunk, 0.1); b.ball(1.1, 15.95, 2.3, -4.9, K.tree); b.ball(0.8, 16.3, 1.6, -3.9, K.tree);
   b.cyl(0.55, 0.5, 15.95, 0.3, -1.4, K.white); b.cyl(0.46, 0.04, 15.95, 0.8, -1.4, K.glass); b.cyl(0.07, 0.5, 15.95, 0.8, -1.4, K.white, 0.03);
-  b.box(4.4, 0.16, 1.3, 17.6, -0.25, -9.2, K.walk); for (const z of [-9.9, -8.5]) { b.box(4.4, 0.08, 0.06, 17.6, 0.55, z, K.pole); for (const x of [15.5, 17.6, 19.7]) b.box(0.06, 0.62, 0.06, x, -0.05, z, K.pole); } fence(-17.4, 8.9, -11, 8.9); fence(-17.4, -8.6, -17.4, 8.9); fence(-17.4, -8.6, -13.2, -8.6);
-  b.box(0.06, 1.35, 2.5, -11, 0.1, 7.65, K.pole); for (let i = 0; i < 8; i++) b.box(0.03, 1.2, 0.03, -11, 0.15, 6.5 + i * 0.3, K.pole);
+  b.box(4.4, 0.16, 1.3, 17.6, -0.25, -9.2, K.walk); for (const z of [-9.9, -8.5]) { b.box(4.4, 0.08, 0.06, 17.6, 0.55, z, K.pole); for (const x of [15.5, 17.6, 19.7]) b.box(0.06, 0.62, 0.06, x, -0.05, z, K.pole); }
   b.box(21, 0.02, 1.2, 4.6, -0.29, 8.2, dark ? 0x5a4636 : 0xb98a62, 0, true); b.box(6, 0.02, 1.2, -9.5, -0.29, 8.2, K.walk, 0, true);
-  for (const [x, w] of [[7.5, 4], [12.5, 3.2], [-4, 3]] as const) b.box(w, 1.3, 0.9, x, -0.25, 8.25, K.hedge);
   b.box(1.1, 1.35, 27, 27.4, -0.25, -22.5, K.hedge);
   // ทางเข้าลานจอด: ป้อมยาม ไม้กั้น · รถพยาบาลจอดหน้าอาคาร 111 · หม้อแปลงบนเสาคู่หน้า 111 (เห็นใน Street View)
   b.box(2.2, 2.5, 2.2, 29.1, -0.25, 15.4, K.white); b.box(2.8, 0.18, 2.8, 29.1, 2.25, 15.4, K.roofGrey); b.box(1.4, 0.9, 0.06, 29.1, 1.0, 16.52, K.glass);

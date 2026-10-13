@@ -201,6 +201,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let tours = opts.tours ?? [];
   let props = opts.props ?? [], selId: number | null = null, selMesh: THREE.Mesh | null = null, ghost: THREE.Group | null = null, ghostKey = "";
   let envParts: (EnvPart & { skin: boolean })[] = [], envOrigin = new THREE.Vector3();
+  /** ผิวนอกที่รับการกดเพื่อเข้าอาคาร (แผ่นชั้นข้างในเตี้ยกว่าผิวนอก กดครึ่งบนของตึกจึงเคยไม่ติด) */
+  let skinPick: { b: number; objs: THREE.Object3D[] }[] = [];
+  /**
+   * ลิฟต์ของอาคารที่ผังมีห้องชนิด lift: ตู้กระจกขอบเรืองวิ่งขึ้นลงตามปล่อง จอดทีละชั้น ประตูสว่างตอนจอด มีผู้โดยสาร 0–3 คนเปลี่ยนไปตามเที่ยว — เป็นภาพประกอบ (ระบบไม่รู้ตำแหน่งลิฟต์จริง)
+   * เห็นที่ระดับอาคาร และที่ระดับชั้นเมื่อตู้อยู่ชั้นที่เปิดดู · ลดการเคลื่อนไหว = จอดนิ่งที่ชั้นล่าง
+   */
+  let lifts: { b: number; n: number; g: THREE.Group; car: THREE.Group; shaft: THREE.Object3D; door: THREE.Mesh; riders: THREE.Object3D[]; legs: { t0: number; t1: number; a: number; c: number; move: boolean; riders: number }[]; total: number; h: number }[] = [];
   const envA = { env: 1, skin: 1 };
   let selInfo = new Map<number, { fl: FloorG; x: number; z: number; w: number; d: number }>();
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
@@ -255,7 +262,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     const nextEnvKey = JSON.stringify([dark, buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.core, x.floors.length, x.size ?? null])]), keepEnv = nextEnvKey === envKey && envParts.length > 0;
     envKey = nextEnvKey;
-    if (keepEnv) for (const part of envParts) scene.remove(part.group); else envParts = [];
+    if (keepEnv) for (const part of envParts) scene.remove(part.group); else { envParts = []; skinPick = []; }
+    lifts = [];
     // ของที่ฉากเกาะไว้กับชั้น (กรอบเลือก เงาตัวอย่าง) ถอดออกก่อน — ชั้นที่ใช้ซ้ำจะได้ไม่พาของเก่าติดไปด้วย
     const junk = new THREE.Group();
     for (const m of [selMesh, wallGhost, openSel, ghost]) if (m) junk.add(m);
@@ -312,7 +320,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const isReal = (k?: string | null): k is RealCode => k === "115" || k === "111" || k === "123";
       const real = buildings.some((b) => isReal(b.skin)) ? buildRealExteriors(dark) : null;
       for (const b of buildings) {
-        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); continue; }
+        if (real && isReal(b.skin)) { const p = real[b.skin], h = REAL_HOME[b.skin]; p.group.position.set(b.pos[0] - h[0], -0.25, b.pos[1] - h[1]); scene.add(p.group); envParts.push({ ...p, skin: true }); skinPick.push({ b: buildings.indexOf(b), objs: p.group.children.slice() }); continue; }
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
         if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
       }
@@ -545,6 +553,32 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     wallGhost.visible = false; wallAim = null;
     openSel = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.35, depthWrite: false }));
     openSel.visible = false;
+    // ลิฟต์
+    buildings.forEach((b, bi) => {
+      const n = b.floors.length, r = b.floors.map((rs) => rs.find((x) => x.kind === "lift")).find(Boolean); if (!r || n < 2) return;
+      const [kx, kz] = plateScale(b.size), [x0, z0] = toLocal(r.x, r.y), cw = clamp(r.w * PLATE_W * kx - 0.3, 0.8, 2.2), cd = clamp(r.h * PLATE_D * kz - 0.3, 0.8, 2.2), h = 1.5;
+      const g = new THREE.Group(); g.position.set(b.pos[0], 0, b.pos[1]); g.rotation.y = b.rot ?? 0; g.visible = false;
+      const car = new THREE.Group(); car.position.set((x0 + (r.w * PLATE_W) / 2) * kx, 0, (z0 + (r.h * PLATE_D) / 2) * kz);
+      const edge = new THREE.LineBasicMaterial({ color: K.trim });
+      car.add(new THREE.Mesh(new THREE.BoxGeometry(cw, h, cd).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: K.trim, transparent: true, opacity: 0.16, depthWrite: false })));
+      car.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(cw, h, cd).translate(0, h / 2, 0)), edge));
+      car.add(new THREE.Mesh(new THREE.BoxGeometry(cw, 0.06, cd).translate(0, 0.03, 0), new THREE.MeshLambertMaterial({ color: K.strong })));
+      const door = new THREE.Mesh(new THREE.BoxGeometry(cw * 0.7, h * 0.86, 0.04).translate(0, h * 0.45, cd / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); car.add(door);
+      const riders = [0, 1, 2].map((i) => {
+        const p = new THREE.Group(), shirt = new THREE.MeshLambertMaterial({ color: K.shirt[(bi + i * 2) % K.shirt.length] });
+        p.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.62, 10).translate(0, 0.37, 0), shirt), new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 9).translate(0, 0.84, 0), new THREE.MeshLambertMaterial({ color: K.skin[i % K.skin.length] })));
+        p.position.set((i - 1) * Math.min(0.34, cw / 4), 0.06, i === 1 ? -cd * 0.18 : cd * 0.1); car.add(p); return p;
+      });
+      // ปล่องลิฟต์: ราวตั้งสี่มุม (สูง 1 หน่วย ยืดตามระยะชั้นทุกเฟรม)
+      const shaft = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sz]) => [new THREE.Vector3((sx * (cw + 0.16)) / 2, 0, (sz * (cd + 0.16)) / 2), new THREE.Vector3((sx * (cw + 0.16)) / 2, 1, (sz * (cd + 0.16)) / 2)])), new THREE.LineBasicMaterial({ color: K.line, transparent: true, opacity: 0.55 }));
+      shaft.position.copy(car.position);
+      g.add(car, shaft); scene.add(g);
+      // ลำดับชั้นที่จอด: ล่างสุด → บนสุด → สลับเข้าหากลาง → กลับล่างสุด · จอด 3.4 วินาที วิ่งชั้นละ 1.15 วินาที
+      const seq: number[] = []; for (let lo = 0, hi = n - 1; lo <= hi; lo++, hi--) { seq.push(lo); if (hi !== lo) seq.push(hi); }
+      const legs: (typeof lifts)[number]["legs"] = []; let t = (bi * 2.3) % 3;
+      seq.forEach((a, i) => { const c = seq[(i + 1) % seq.length], load = [2, 1, 3, 0, 2, 1][i % 6]; legs.push({ t0: t, t1: t + 3.4, a, c: a, move: false, riders: load }); t += 3.4; const dur = Math.abs(c - a) * 1.15; legs.push({ t0: t, t1: t + dur, a, c, move: true, riders: load }); t += dur; });
+      lifts.push({ b: bi, n, g, car, shaft, door, riders, legs, total: t, h });
+    });
     campusPart = null; campGhost = null; campSel = null; buildCampus();
     syncSel(); syncGhost(); syncOpening(); size();
   }
@@ -650,6 +684,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       for (const m of fl.mats) setAlpha(m, (m.userData.base as number) * fl.a);
       // ระดับแคมปัส: อาคารที่มีผิวนอกซ่อนชั้นข้างใน (คิ้วสีและขอบแผ่นชั้นเคยโผล่ทะลุผนังผิวนอก ทำให้ตึกไม่เหมือนแบบ) — แผ่นชั้นยังรับการกดเลือกอาคารได้ เพราะการยิงรังสีไม่ดูค่า visible
       fl.g.visible = fl.a > 0.015 && !(lv === "campus" && envA.skin > 0.6 && !!buildings[fl.b]?.skin);
+    }
+    for (const L of lifts) {
+      const show = lv !== "campus" && view.b === L.b, f0 = show ? floorOf(L.b, 0) : undefined, f1 = show ? floorOf(L.b, 1) : undefined;
+      L.g.visible = !!(f0 && f1); if (!f0 || !f1) continue;
+      const tt = reduce ? 0 : ts % L.total, leg = L.legs.find((x) => tt >= x.t0 && tt < x.t1) ?? L.legs[0], u = leg.move ? (tt - leg.t0) / (leg.t1 - leg.t0) : 0, e = u * u * (3 - 2 * u), p = leg.a + (leg.c - leg.a) * e;
+      const step = lv === "building" ? f1.g.position.y - f0.g.position.y : ge;
+      L.car.position.y = f0.g.position.y + p * step + 0.04; L.car.visible = lv === "building" || Math.abs(p - view.f!) < 0.8;
+      L.shaft.visible = lv === "building"; L.shaft.position.y = f0.g.position.y; L.shaft.scale.y = Math.max(0.01, step * (L.n - 1) + L.h + 0.2);
+      L.door.visible = !leg.move; L.riders.forEach((r, i) => { r.visible = i < leg.riders; });
     }
     for (const r of rings) { const f = reduce ? 0.35 : (t / 1800 + r.ph) % 1, s = 1 + f * 2.6; r.m.scale.set(s * r.fl.ix, s * r.fl.iz, 1); (r.m.material as Mat).opacity = (1 - f) * 0.85 * r.fl.a; }
     for (const r of risers) { const below = floorOf(r.fl.b, r.fl.f - 1); if (below) r.m.scale.y = clamp(r.fl.g.position.y - below.g.position.y, 0.01, 14); }
@@ -776,6 +819,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const ch = cast(e, campusPart.hits);
       if (ch && (!hit || ch.distance < hit.distance)) { events.onCampusProp(ch.object.userData.campus as number); return; }
       if (!hit) events.onCampusProp(null);
+    }
+    if (lv === "campus") {
+      // กดที่ผิวนอกของอาคาร = เข้าอาคารนั้น (ชิ้นที่ใกล้กล้องที่สุดชนะ)
+      let best: { b: number; d: number } | null = null;
+      for (const s of skinPick) { const h = cast(e, s.objs); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance }; }
+      if (best && (!hit || best.d < hit.distance)) { events.onBuilding(best.b); return; }
     }
     if (!hit) return;
     const fl = hit.object.userData.fl as FloorG;
