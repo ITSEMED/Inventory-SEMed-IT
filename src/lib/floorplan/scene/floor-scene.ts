@@ -136,7 +136,10 @@ function palette(dark: boolean) {
 
 type Mat = THREE.Material & { opacity: number };
 interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** 1 / สัดส่วนการยืดของชั้น ตามแกน x และ z */ ix: number; iz: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
-const PAN_MAX = 60;
+/** ระยะไกลสุดที่เลื่อนจุดมองออกจากกลางฉากได้ (เมตร) — ครอบลานจอดและอาคารที่ผู้ใช้ย้ายเอง */
+const PAN_MAX = 170;
+/** ผิวนอกของอาคารที่ระดับแคมปัสยืดแนวตั้งให้เท่าความสูงจริง (ชั้นละ ~3.4 ม.) — ชั้นข้างในซ้อนถี่กว่า (GAP_CAMPUS) แต่ผิวนอกบังไว้ */
+const SKIN_Y = 1.75;
 /** ตั้งความทึบของวัสดุ — สลับ transparent ต้องสั่ง needsUpdate ด้วย ไม่งั้น shader ที่คอมไพล์แบบทึบจะบังคับ alpha = 1 (วัสดุดูทึบทั้งที่ opacity ลดแล้ว) */
 function setAlpha(m: Mat, o: number) {
   const t = o < 0.995;
@@ -306,7 +309,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false });
       for (const b of buildings) {
         const skin = b.skin ? buildBuildingSkin(b.skin, b.floors.length, GAP_CAMPUS, WALL_H, dark) : null;
-        if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, 1, kz); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
+        if (skin) { skin.group.position.set(b.pos[0], 0, b.pos[1]); skin.group.rotation.y = b.rot ?? 0; { const [kx, kz] = plateScale(b.size); skin.group.scale.set(kx, SKIN_Y, kz); skin.group.position.y = 0.25 * (SKIN_Y - 1); } scene.add(skin.group); envParts.push({ ...skin, skin: true }); }
       }
     }
     buildings.forEach((b, bi) => {

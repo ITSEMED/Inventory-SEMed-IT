@@ -18,6 +18,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "block", label: "อาคารประกอบ", hint: "อาคารชั้นเดียวที่ไม่มีอุปกรณ์ เช่น โรงเก็บของ", w: 8, d: 6, h: 4, size: "area" },
   { type: "tree", label: "ต้นไม้", hint: "", w: 4.6, d: 4.6, h: 6, size: "none" },
   { type: "guard", label: "ป้อมยาม", hint: "", w: 2.8, d: 2.8, h: 2.7, size: "none" },
+  { type: "mustang", label: "รถสปอร์ต (รถผู้บริหาร)", hint: "ขนาดตายตัว", w: 4.7, d: 1.95, h: 1.1, size: "none" },
   { type: "gate", label: "ไม้กั้นรถ", hint: "", w: 5.4, d: 0.6, h: 1.2, size: "none" },
   { type: "lamp", label: "เสาไฟ", hint: "", w: 2.4, d: 0.6, h: 7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
