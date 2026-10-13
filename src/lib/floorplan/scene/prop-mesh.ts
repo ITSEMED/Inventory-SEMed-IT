@@ -45,9 +45,10 @@ export function renderPropThumbs(types: string[], size = 168): Record<string, st
   for (const type of types) {
     const def = PROP_BY_TYPE[type]; if (!def) continue;
     const g = buildPropGroup(type); scene.add(g);
-    const half = Math.max(def.w, def.d, def.h) * 0.74;
+    // จัดกรอบตามรูปทรงที่ปั้นจริง (ไม่ใช่กรอบ w × d × h) — ของติดเพดาน/ผนังชิ้นเล็กจึงไม่กลายเป็นจุดเล็ก ๆ ในภาพย่อ
+    const bb = new THREE.Box3().setFromObject(g), ctr = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), half = Math.max(sz.x, sz.y, sz.z, 0.25) * 0.78;
     cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
-    cam.position.set(6, 5.2 + def.h / 2, 8); cam.lookAt(0, def.h / 2, 0);
+    cam.position.set(ctr.x + 6, ctr.y + 5.2, ctr.z + 8); cam.lookAt(ctr);
     renderer.render(scene, cam); out[type] = renderer.domElement.toDataURL("image/png");
     scene.remove(g); g.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose(); });
   }
