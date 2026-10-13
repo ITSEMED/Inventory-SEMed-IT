@@ -740,9 +740,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: 0, r: Math.max((rc * bd + rs * bw) / fovT, w / (fovT * aspect)) * 1.24, el: 1.12 });
         cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0;
       }
-      else if (lv === "building") Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: (46 + n * ge * 0.8) * k * big, el: 0.44 });
+      else if (lv === "building") {
+        // ถอยเท่าที่ต้องใช้จริง: ความสูงของกองชั้น + ความลึกของแผ่นชั้นที่เห็นเฉียง และความกว้างตามสัดส่วนจอ (เดิมคูณตามด้านยาวอย่างเดียว อาคารยาวจึงเล็กอยู่กลางจอ และอาคารหลายชั้นถูกตัดชั้นบน)
+        const el = 0.44, aspect = viewEl.clientWidth / Math.max(1, viewEl.clientHeight), dep = rc * bd + rs * bw, wid = rc * bw + rs * bd;
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: ((n - 1) * ge) / 2, r: Math.max(40 * k, (((n - 1) * ge + 4) * Math.cos(el) + dep * 0.75) / fovT, wid / (fovT * aspect)) * 1.3, el });
+      }
       else {
-        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: view.top ? Math.max(36 * k, fit) : 31 * k * big, el: view.top ? 1.53 : 0.8 });
+        // มุมเอียง: อาคารที่ยาวไปทางลึกของจอ (หันคนละทิศกับ 115) ต้องถอยตามความลึกที่เห็นเฉียง ไม่งั้นผังล้นขอบล่าง
+        const aspect = viewEl.clientWidth / Math.max(1, viewEl.clientHeight), tilt = Math.max(31 * k, (rc * bd + rs * bw) * 2.07, ((rc * bw + rs * bd) / (fovT * aspect)) * 1.15); // 2.07 = ระยะต่อความลึกที่ทำให้อาคาร 115 (ลึก 15 ม. ระยะ 31) พอดีจอ
+        Object.assign(goal, { x: b.pos[0], z: b.pos[1], y: view.f! * ge, r: view.top ? Math.max(36 * k, fit) : tilt, el: view.top ? 1.53 : 0.8 });
         const fl = view.focus ? floorOf(view.b!, view.f!) : undefined;
         if (fl && view.focus) { fl.g.updateMatrixWorld(); const [lx, lz] = toLocal(view.focus.x, view.focus.y); v3.set(lx, 0, lz).applyMatrix4(fl.g.matrixWorld); Object.assign(goal, { x: v3.x, z: v3.z, r: 17 * k }); }
         if (view.top) { const tau = Math.PI * 2; cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0; }
