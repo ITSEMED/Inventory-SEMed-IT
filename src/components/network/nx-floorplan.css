@@ -470,3 +470,29 @@
   .nxfp.hud.ed.h-list .nxfp-build { display: none; }
   .nxfp.hud .nxfp-pend { left: 8px; right: 8px; transform: none; width: auto; max-width: none; }
 }
+
+/* ── รอบตรวจด้วยหน้าจำลอง 2569-10-13 ── */
+/* ปุ่ม "เต็มจอ" ไม่ต้องมีในแถบเครื่องมือตอนเต็มจอ (ปุ่มออกอยู่ที่แถบล่าง) — กฎ display ของปุ่มข้อความในแถบเคยชนะกฎซ่อนเดิม */
+.nxfp.hud .nxfp-tb .nxfp-fs { display: none; }
+.nxfp.hud .nxfp-tbl { flex-wrap: nowrap; }
+/* เต็มจอ โหมดแก้ไข จอกว้าง: แผงขวาเริ่มใต้แถวหัว ไม่ต้องรอแถบเครื่องมือ (แถบถูกเลื่อนไปฝั่งซ้ายแล้ว) */
+@media (min-width: 1000px) { .nxfp.hud.ed.h-list .nxfp-side { top: 68px; } }
+/* จอแคบ: แถบสรุปและแถบเครื่องมือเป็นแถวเดียวเลื่อนแนวนอน ฉากจึงขึ้นมาอยู่ในจอแรก */
+@container (max-width: 620px) {
+  .nxfp-cov { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nxfp-cov > * { flex: none; }
+  .nxfp-cov .nxfp-meter { display: none; }
+  .nxfp-tb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nxfp-tbl, .nxfp-tools { flex-wrap: nowrap; flex: none; }
+  .nxfp-tb .ttl { display: none; }
+  .nxfp .nxfp-tb :is(button, select) { flex: none; white-space: nowrap; }
+}
+@media (max-width: 700px) {
+  .nxfp.hud .nxfp-tb .ttl { display: none; }
+  /* โหมดแก้ไข: ปุ่มของแถวหัวขึ้นสองแถว แถบเครื่องมือและแผงต้องเริ่มต่ำลง */
+  .nxfp.hud.ed .nxfp-tb { top: 132px; }
+  .nxfp.hud.ed { --hud-top: 198px; }
+  .nxfp.hud.ed .nxfp-pend { top: 192px; }
+  .nxfp.hud.ed.has-pend { --hud-top: 308px; }
+  .nxfp.hud .nxfp-head { flex-wrap: wrap; }
+}
