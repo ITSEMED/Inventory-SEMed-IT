@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useConfirm } from "@/components/ui/use-confirm";
 import { CreateRackDialog } from "./create-rack-dialog";
 import { EditRackDialog } from "./edit-rack-dialog";
+import { preloadRackScene } from "./rack-3d";
 import { ModeTag, Pager, PortTag, SortTh, rowKeys, type SortState } from "./nx-rack-parts";
 import { deleteRack } from "@/lib/actions/racks";
 import {
@@ -34,6 +35,8 @@ const traceValue = (row: TraceRow, k: TraceKey): string | number | null =>
 
 export function NxRacks({ racks, sites }: { racks: RackView[]; sites: SiteOption[] }) {
   const router = useRouter();
+  // โหลดฉาก 3 มิติของหน้าในตู้ไว้ก่อนตั้งแต่อยู่หน้ารายการ (หลังหน้านี้ขึ้นแล้ว) — กดเปิดตู้แล้วไม่ต้องรอดาวน์โหลด three
+  useEffect(() => { const t = setTimeout(preloadRackScene, 1200); return () => clearTimeout(t); }, []);
   const [site, setSite] = useState("");
   const [filter, setFilter] = useState<PortStatus | null>(null);
   const [query, setQuery] = useState("");
