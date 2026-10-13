@@ -458,6 +458,21 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
+    else if (p.type === "shop") {
+      // ร้านค้าชั้นเดียวหน้าบ้าน (แบบร้าน BE HAPPY บ้านเลขที่ 117 ข้างประตูหลังของ 111 — รูปถ่ายจากผู้ใช้ 2569-10-13): ผนังและชายคาระแนงสีครีม หลังคาเมทัลชีท ประตูเหล็กดัดสีส้มอิฐ ป้ายผ้าหน้าร้าน กระถางต้นไม้ · หน้าร้านอยู่ด้าน +z ของชิ้นงาน
+      const cream = dark ? 0x7d7355 : 0xe9dcae, iron = dark ? 0x7a4a30 : 0xb5613a, fz = d / 2, ow = w * 0.64, ox = w * 0.16;
+      box(w, 2.7, d, 0, 0, 0, cream); box(w + 0.9, 0.12, d + 1.5, 0, 3.42, 0.35, K.roofGrey); box(w + 0.3, 0.72, 0.5, 0, 2.7, fz + 0.1, cream);
+      for (let i = 0; i < 3; i++) box(w + 0.32, 0.07, 0.52, 0, 2.82 + i * 0.22, fz + 0.1, K.white);
+      box(ow, 2.3, 0.08, ox, 0, fz + 0.02, dark ? 0x1f1a17 : 0x4a3a30); box(0.32, 2.4, 0.32, ox - ow / 2 - 0.16, 0, fz + 0.3, K.white);
+      for (let x = ox - ow / 2 + 0.14; x < ox + ow / 2; x += 0.28) box(0.05, 1.1, 0.05, x, 1.0, fz + 0.4, iron);
+      box(ow, 0.07, 0.07, ox, 2.1, fz + 0.4, iron); box(ow * 0.6, 0.07, 0.07, ox, 2.3, fz + 0.4, iron);
+      box(ow, 0.85, 0.05, ox, 0.15, fz + 0.44, K.white);
+      [0x8a6a4a, 0x6fbf5a, 0xe9c94a, 0xd98a3a].forEach((col, i) => box(ow * 0.13, 0.36, 0.055, ox - ow * 0.33 + i * ow * 0.16, 0.6, fz + 0.44, col));
+      box(ow * 0.4, 0.62, 0.04, ox + ow * 0.24, 1.15, fz + 0.48, K.white); box(ow * 0.4, 0.15, 0.045, ox + ow * 0.24, 1.17, fz + 0.48, 0xd9342c);
+      for (let i = 0; i < 3; i++) { const px = ox - ow / 2 - 0.7 - i * 0.5; cyl(0.2, 0.32, px, 0, fz + 0.6, 0x9a5a3a, 0.27); ball(0.36, px, 0.66, fz + 0.6, K.hedge); }
+      const tm = new THREE.MeshLambertMaterial({ map: textTex([["BE HAPPY", "#e8742c", 170]], (ow * 0.62) / 0.36, "center"), color: K.tint, alphaTest: 0.5 }); tm.userData.base = 1; part.mats.push(tm as Mat);
+      const tx = new THREE.Mesh(new THREE.PlaneGeometry(ow * 0.62, 0.36).translate(ox - ow * 0.12, 0.36, fz + 0.47).applyMatrix4(m), tm); part.group.add(tx);
+    }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "guard") { box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }

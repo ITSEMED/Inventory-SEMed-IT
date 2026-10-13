@@ -17,6 +17,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "lawn", label: "สนามหญ้า", hint: "ปรับกว้างและลึกได้", w: 12, d: 10, h: 0.1, size: "area" },
   { type: "gravel", label: "ลานกรวด", hint: "ปรับกว้างและลึกได้ ไม่มีเส้นช่องจอด", w: 20, d: 20, h: 0.1, size: "area" },
   { type: "block", label: "อาคารประกอบ", hint: "อาคารชั้นเดียวที่ไม่มีอุปกรณ์ เช่น โรงเก็บของ", w: 8, d: 6, h: 4, size: "area" },
+  { type: "shop", label: "ร้านค้าหน้าบ้าน", hint: "ปรับหน้ากว้างและลึกได้ มีประตูเหล็กดัดและป้ายหน้าร้าน", w: 9, d: 8, h: 3.5, size: "area" },
   { type: "tree", label: "ต้นไม้", hint: "", w: 4.6, d: 4.6, h: 6, size: "none" },
   { type: "guard", label: "ป้อมยาม", hint: "", w: 2.8, d: 2.8, h: 2.7, size: "none" },
   { type: "mustang", label: "รถสปอร์ต (รถผู้บริหาร)", hint: "ขนาดตายตัว", w: 4.7, d: 1.95, h: 1.1, size: "none" },
