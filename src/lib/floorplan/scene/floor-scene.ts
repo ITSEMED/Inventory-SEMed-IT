@@ -648,7 +648,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       }
       fl.g.position.y += (y - fl.g.position.y) * k; fl.a += (a - fl.a) * k;
       for (const m of fl.mats) setAlpha(m, (m.userData.base as number) * fl.a);
-      fl.g.visible = fl.a > 0.015;
+      // ระดับแคมปัส: อาคารที่มีผิวนอกซ่อนชั้นข้างใน (คิ้วสีและขอบแผ่นชั้นเคยโผล่ทะลุผนังผิวนอก ทำให้ตึกไม่เหมือนแบบ) — แผ่นชั้นยังรับการกดเลือกอาคารได้ เพราะการยิงรังสีไม่ดูค่า visible
+      fl.g.visible = fl.a > 0.015 && !(lv === "campus" && envA.skin > 0.6 && !!buildings[fl.b]?.skin);
     }
     for (const r of rings) { const f = reduce ? 0.35 : (t / 1800 + r.ph) % 1, s = 1 + f * 2.6; r.m.scale.set(s * r.fl.ix, s * r.fl.iz, 1); (r.m.material as Mat).opacity = (1 - f) * 0.85 * r.fl.a; }
     for (const r of risers) { const below = floorOf(r.fl.b, r.fl.f - 1); if (below) r.m.scale.y = clamp(r.fl.g.position.y - below.g.position.y, 0.01, 14); }
