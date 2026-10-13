@@ -16,7 +16,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  tan: 0xc9955a, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
+  tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -250,7 +250,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, jz - 0.12, jz + 0.12)); add('gold', slabAt(M111.x0 - 0.35, M111.x0, 4.2, 6.4, -32.92, -32.68));   // กรอบทองของมุขหน้าต่างมุมตึก                                         // แผงทองตรงรอยต่อกับตัวเดิม
     // ด้านเหนือ (รูปถ่ายจากผู้ใช้ 2569-10-13): ชานบันไดเหล็กชิดตัวอาคาร ใต้หลังคาแบนที่เตี้ยกว่าหลังคาคลุมลาน เสาเหล็กเทา · บันไดขึ้นสองช่วงจากฝั่งซอยไปชานพักชั้น 2 ฝั่งกำแพง · ใต้ชานพักมีตู้ 2 ตู้
     const N = AX.z0, sz = N - 2.2;
-    add('white', slabAt(AX.x0, AX.x1 + 0.4, 0, 0.3, N - 3.0, N)); add('roofW', slabAt(AX.x0 - 0.4, AX.x1 + 0.6, 7.0, 7.3, N - 3.5, N - 0.5)); add('white', slabAt(AX.x0 - 0.35, AX.x1 + 0.55, 6.7, 7.0, N - 3.45, N - 0.5));
+    add('white', slabAt(AX.x0 - 0.3, AX.x1 + 0.4, 0, 0.36, N - 3.0, N)); add('roofW', slabAt(AX.x0 - 0.4, AX.x1 + 0.6, 7.0, 7.3, N - 3.5, N - 0.5)); add('white', slabAt(AX.x0 - 0.35, AX.x1 + 0.55, 6.7, 7.0, N - 3.45, N - 0.5));
     for (const x of [AX.x0 + 0.3, 40.0, 42.9, AX.x1 + 0.2]) add('steel', slabAt(x - 0.09, x + 0.09, 0.3, 6.7, N - 2.94, N - 2.76));
     for (const [xa, ya, xb, yb] of [[36.6, 0.3, 39.4, 1.95], [40.4, 1.95, 43.0, 3.6]] as const) {
       add('steel', beam([xa, ya, sz], [xb, yb, sz], 0.12, 1.1));
@@ -263,8 +263,13 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('concrete', slabAt(33.3, AX.x0, 0, 0.32, -52.9, -42.2)); add('concrete', beam([33.8, 0.04, -41], [33.8, 0.3, -42.3], 0.06, 1.4));   // ชานยกพื้นหน้าประตู + ทางลาด
     for (const z of [-51, -47.3, -43.8]) { for (const y of [0.85, 1.25]) add('steel', slabAt(33.32, 33.38, y, y + 0.05, z - 1.6, z + 1.6)); for (const dz of [-1.6, 0, 1.6]) add('steel', cyl(0.03, 0.03, 1.0, 6, 33.35, 0.3, z + dz)); }
     win(26.64, 1.55, -37.2, YAW.W, 0.8, 0.7);                                                                  // ช่องหน้าต่างของป้อม
-    add('stamp', boxUV(slabAt(26.8, 28.6, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(28.6, AX.x0, 0, 0.09, AX.z0 - 3.0, AX.z1 - 0.4));
-    add('tan', slabAt(28.6, AX.x1 + 0.9, 0, 0.09, AX.z0 - 4.6, AX.z0 - 3.0)); add('concrete', slabAt(26.8, 33.5, 0, 0.05, AX.z0 - 8.5, AX.z0 - 4.6));
+    add('stamp', boxUV(slabAt(26.8, 28.6, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(28.6, AX.x0, 0, 0.2, AX.z0 - 0.4, AX.z1 - 0.4));
+    // พื้นด้านเหนือไล่ระดับ (รูปถ่ายจากผู้ใช้ 2569-10-13): ลานกรวด 0 → ลานคอนกรีตมุมตะวันตกเฉียงเหนือ (ที่จอดมอเตอร์ไซค์) +0.06 → พื้นสีน้ำตาลทองยกขอบ +0.2 ยื่นเลยชานบันไดออกมา 2.2 ม. → ชานบันไดกระเบื้องขาว +0.36
+    add('tan', slabAt(29.4, AX.x1 + 0.4, 0, 0.2, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 29.4, 0, 0.06, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 36.5, 0, 0.06, AX.z0 - 9.8, AX.z0 - 5.2));
+    for (const z of [AX.z0 + 0.1, AX.z1 - 0.7]) add('white', slabAt(AX.cx0 + 0.08, AX.cx0 + 0.97, 0, 1.0, z - 0.45, z + 0.45));   // ฐานเสาของหลังคาคลุมลาน
+    // ริมซอยหน้าลานคอนกรีต: กำแพงบล็อกเตี้ย ต่อด้วยรั้วตาข่ายโครงเหล็ก (ประตูรั้วของลานกรวด)
+    add('block', slabAt(26.55, 26.8, 0, 1.7, AX.z0 - 6.2, AX.z0 - 0.8)); add('block', slabAt(26.5, 26.85, 0, 1.85, AX.z0 - 0.8, AX.z0 - 0.45));
+    for (let z = AX.z0 - 6.2; z > AX.z0 - 22.3; z -= 3.2) { add('steel', slabAt(26.62, 26.72, 0, 2.2, z - 0.05, z + 0.05)); add('mesh', slabAt(26.65, 26.69, 0.15, 2.1, z - 3.15, z - 0.05)); for (const y of [0.1, 2.12]) add('steel', slabAt(26.63, 26.71, y, y + 0.08, z - 3.2, z)); }
     add('stone', boxUV(slabAt(27.0, 27.5, 0, 2.3, -60.5, -55.9), 0.3, 0.3)); add('white', slabAt(26.9, 29.0, 0, 0.5, -61, -55.6));
     add('dark', slabAt(26.9, 27.0, 0.7, 2.0, -59.6, -56.6));
     label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -58.1, YAW.W, 'center');
@@ -325,9 +330,9 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   for (const code of Object.keys(parts) as RealCode[]) {
     cur = code;
     for (const [key, list] of Object.entries(bins[code])) {
-      const mat = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS[key] ?? 0xffffff), ...(TEX[key] ? { map: TEX[key]() } : {}), ...(key === "awning" ? { side: THREE.DoubleSide } : {}), ...(key === "lamp" && dark ? { emissive: 0xffd7a1, emissiveIntensity: 1.2 } : {}) }));
+      const mat = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS[key] ?? 0xffffff), ...(TEX[key] ? { map: TEX[key]() } : {}), ...(key === "awning" ? { side: THREE.DoubleSide } : {}), ...(key === "mesh" ? { transparent: true, opacity: 0.35, depthWrite: false } : {}), ...(key === "lamp" && dark ? { emissive: 0xffd7a1, emissiveIntensity: 1.2 } : {}) }));
       const m = new THREE.Mesh(mergeGeometries(list), mat); list.forEach((g) => g.dispose());
-      m.castShadow = key !== "glass" && key !== "stamp" && key !== "lamp"; m.receiveShadow = key !== "lamp"; parts[code].group.add(m);
+      m.castShadow = key !== "glass" && key !== "stamp" && key !== "lamp" && key !== "mesh"; m.receiveShadow = key !== "lamp"; parts[code].group.add(m);
     }
     if (lits[code].length) parts[code].group.add(new THREE.Mesh(mergeGeometries(lits[code]), keep(new THREE.MeshBasicMaterial({ color: 0xf6d58a }))));
   }

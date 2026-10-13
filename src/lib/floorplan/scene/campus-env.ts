@@ -130,6 +130,30 @@ function pickupParts(): Parts {
   for (const x of [-0.86, 0.86]) for (const z of [-1.6, 1.62]) k.wheel(0.4, 0.28, x, z);
   return k.m;
 }
+/**
+ * รถพยาบาลแบบรถตู้หลังคาสูง: ตัวถังขาว แถบแดงส้มคู่แถบเหลืองเขียวรอบคัน กากบาทแดงข้างตัวถัง แผงไฟฉุกเฉินน้ำเงิน-แดงบนหลังคา กระจกห้องผู้ป่วยทึบ
+ * หน้ารถหัน +z พื้นล้ออยู่ที่ y = 0 · ชิ้นแยกตามสี paint glass dark hub lamp tail stripe stripe2 cross blue red
+ */
+function ambulanceParts(): Parts {
+  const k = partKit();
+  // ตัวถังล่างตลอดคัน · ห้องคนขับ (เตี้ยกว่า) · ห้องผู้ป่วยหลังคาสูง · ครอบหลังคาลาดหน้าห้องผู้ป่วย
+  k.box("paint", 1.95, 0.95, 5.3, 0, 0.38, 0); k.box("paint", 1.88, 0.86, 1.3, 0, 1.33, 1.72); k.box("paint", 1.95, 1.12, 3.72, 0, 1.33, -0.79); k.box("paint", 1.7, 0.2, 0.7, 0, 2.19, 1.35);
+  k.box("paint", 1.86, 0.34, 0.5, 0, 0.99, 2.42);
+  // กระจกหน้าเอียง กระจกข้างห้องคนขับ กระจกทึบห้องผู้ป่วย กระจกประตูท้าย
+  k.m.set("glass", [new THREE.BoxGeometry(1.7, 0.78, 0.05).rotateX(-0.42).translate(0, 1.7, 2.46)]);
+  for (const x of [-0.95, 0.95]) { k.box("glass", 0.03, 0.52, 0.86, x, 1.5, 1.74); k.box("dark", 0.03, 0.44, 1.0, x * 1.035, 1.72, 0.25); k.box("dark", 0.03, 0.44, 1.0, x * 1.035, 1.72, -1.05); k.box("paint", 0.2, 0.16, 0.12, x * 1.12, 1.46, 2.2); }
+  for (const x of [-0.46, 0.46]) k.box("dark", 0.7, 0.46, 0.03, x, 1.7, -2.66);
+  // แถบสีรอบคัน และกากบาทแดงข้างตัวถัง
+  for (const x of [-0.985, 0.985]) { k.box("stripe", 0.03, 0.24, 5.2, x, 0.98, 0); k.box("stripe2", 0.03, 0.1, 5.2, x, 0.86, 0); k.box("cross", 0.03, 0.66, 0.2, x, 1.5, -2.05); k.box("cross", 0.03, 0.2, 0.66, x, 1.73, -2.05); }
+  k.box("stripe", 1.9, 0.24, 0.03, 0, 0.98, -2.66); k.box("stripe2", 1.9, 0.1, 0.03, 0, 0.86, -2.66); k.box("stripe", 1.86, 0.2, 0.03, 0, 1.02, 2.68);
+  // ไฟฉุกเฉิน: แผงบนหลังคาหน้า (น้ำเงินซ้าย แดงขวา) และดวงเล็กมุมหลังคาท้าย
+  k.box("dark", 1.6, 0.06, 0.4, 0, 2.45, 0.78); k.box("blue", 0.62, 0.17, 0.32, -0.46, 2.51, 0.78); k.box("red", 0.62, 0.17, 0.32, 0.46, 2.51, 0.78); k.box("lamp", 0.22, 0.15, 0.3, 0, 2.51, 0.78);
+  for (const x of [-0.74, 0.74]) { k.box(x < 0 ? "blue" : "red", 0.32, 0.12, 0.14, x, 2.45, -2.5); k.box("lamp", 0.38, 0.18, 0.05, x * 0.98, 0.7, 2.67); k.box("tail", 0.14, 0.46, 0.05, x * 1.16, 0.95, -2.66); }
+  // กันชน กระจังหน้า ล้อ
+  k.box("dark", 1.98, 0.22, 0.16, 0, 0.3, 2.68); k.box("dark", 1.98, 0.22, 0.16, 0, 0.3, -2.68); k.box("dark", 1.0, 0.2, 0.04, 0, 0.66, 2.68); k.box("dark", 1.9, 0.1, 5.0, 0, 0.3, 0);
+  for (const x of [-0.87, 0.87]) for (const z of [-1.6, 1.72]) k.wheel(0.37, 0.27, x, z);
+  return k.m;
+}
 /** รถตู้: ตัวถังสูงทรงกล่อง กระจกรอบคัน */
 function vanParts(): Parts {
   const k = partKit();
@@ -195,9 +219,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   b.box(4.4, 0.16, 1.3, 14.3, -0.25, -11, K.walk); for (const z of [-11.7, -10.3]) { b.box(4.4, 0.08, 0.06, 14.3, 0.55, z, K.pole); for (const x of [12.2, 14.3, 16.4]) b.box(0.06, 0.62, 0.06, x, -0.05, z, K.pole); }
   b.box(0.65, 1.35, 31, 27.52, -0.25, -22.5, K.hedge);
   // ทางเข้าลานจอด: ป้อมยาม ไม้กั้น · รถพยาบาลจอดหน้าอาคาร 111 · หม้อแปลงบนเสาคู่หน้า 111 (เห็นใน Street View)
-  // รถพยาบาลจอดใต้หลังคาจุดรับส่งของส่วนต่อเติมอาคาร 111
-  b.box(2, 1.5, 5, 31.2, 0.15, -45.5, K.white); b.box(2.04, 0.28, 5.04, 31.2, 0.75, -45.5, K.roofRed); b.box(1.8, 0.7, 1.4, 31.2, 1.0, -47.6, K.glass); b.box(1.2, 0.18, 0.4, 31.2, 1.65, -46.9, 0x2f7fd6);
-  for (const z of [-47.1, -43.9]) for (const x of [30.3, 32.1]) b.cyl(0.36, 0.3, x, -0.2, z, K.glass);
+  // รถพยาบาลเป็นของวางรอบแคมปัสชนิด ambulance แล้ว (ผู้ใช้สั่ง 2569-10-13: เอาออกจากใต้หลังคาคลุมลาน ไปจอดลานกรวดข้างส่วนต่อเติม)
   for (const z of [-35.5, -33.3]) b.cyl(0.2, 8, 27.1, -0.25, z, K.pole, 0.15); b.box(0.3, 0.2, 2.6, 27.1, 4.6, -34.4, K.pole); b.box(1.2, 1.5, 1.4, 27.1, 4.8, -34.4, K.walk); b.box(0.3, 0.16, 2.6, 27.1, 7, -34.4, K.pole);
   // ต้นไม้ในที่ว่างและริมลานจอด
   ([[-20, -42, 1.2], [-8, -30, 1], [4, -45, 1.3], [-14, -19, 0.9], [8, -24, 1.1], [-24, -27, 1], [-22, 36, 1], [10, 35, 1.1], [44.5, 8, 1.1], [48, 60, 1.2], [-37, -66, 1.1], [-4, -84, 1.1], [12, -128, 1], [46, -86, 1.2], [-26, 70, 1], [8, 108, 1.1], [44, 96, 1], [-38, 118, 1.2], [26, -132, 1]] as const).forEach(([x, z, s]) => {
@@ -436,6 +458,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
+    else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "guard") { box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
     else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
