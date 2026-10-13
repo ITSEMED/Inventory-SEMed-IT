@@ -127,21 +127,22 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('wood', slabAt(BOX.x0, BOX.x1 + 0.05, BOX.y0 - 0.5, BOX.y0 - 0.45, BOX.z0 - 0.05, BOX.z1 + 0.05));
     add('wood', slabAt(BOX.sx0, BOX.x0, BOX.y0 - 0.5, BOX.y0 - 0.45, 3.2, BOX.z1 + 0.05));
     for (const z of [-6, -3, 0, 3, 6]) for (const x of [10, 12.2]) add('lamp', new THREE.CircleGeometry(0.13, 16).rotateX(Math.PI / 2).translate(x, BOX.y0 - 0.51, z));
-    // เสากลมขาวสูงสองชั้นด้านหน้า 3 ต้น (รูปถ่ายผู้ใช้ 2569-10-14: ต้นที่สี่ทางเหนือเป็นเสาเหลี่ยมขาวใต้กันสาด) + 2 ต้นด้านใต้
-    for (const [x, z] of [[12.9, -6.6], [12.9, -2.2], [12.9, 2.2], [12.9, 6.6], [9.2, 7.2], [5.6, 7.2]]) {
+    // เสากลมขาวสูงสองชั้นด้านหน้า 3 ต้น (Street View หน้ากว้าง + รูปถ่ายผู้ใช้ 2569-10-14): ต้นใต้อยู่ที่มุมตะวันออกเฉียงใต้ ต้นเหนือยืนชิดขอบใต้ของระเบียง · ถัดไปทางเหนือเป็นเสาเหลี่ยมขาวใต้ระเบียง ไม่มีเสากลมต้นที่สี่ · ใต้ปีกกล่องด้านใต้ไม่มีเสากลม (เป็นผนังทึบ)
+    for (const [x, z] of [[12.9, -4.6], [12.9, 0.6], [12.9, 5.8]]) {
       add('white', cyl(0.36, 0.36, BOX.y0 - 0.68, 28, x, 0.18, z)); add('white', cyl(0.44, 0.46, 0.16, 28, x, 0.18, z));
     }
-    // โถงกระจกสูงสองชั้นหลังแนวเสา (รูปถ่ายผู้ใช้ + Street View 2569-10-14): กระจกอยู่หลังเสากลมราว 1 ม. ไม่ได้อยู่ลึกถึงตัวตึก · ยาวจากเสาเหลี่ยมใต้ (z 5.0) ถึงผนังกระจกเหนือ (z −3.2) · คานขาวคาดที่ระดับชั้น 2 · ประตูอัตโนมัติบานใหญ่อยู่ช่องซ้ายสุดเมื่อมองจากซอย (ช่องใต้)
-    const LOB = { x: 11.8, zs: 5.0, zn: -4.95, top: BOX.y0 - 0.5 }, lobH = LOB.top - 0.18;
+    // โถงกระจกสูงสองชั้นหลังแนวเสา: กระจกอยู่หลังเสากลมราว 1 ม. · ด้านตะวันออกยาวจากมุมใต้ (z 7.3 เกือบเสมอผนังด้านใต้ของตัวตึก) ถึงขอบระเบียง (z −4.95) มีเสาเหลี่ยมขาวถัดจากเสากลมแต่ละต้น คานขาวคาดระดับชั้น 2 · ประตูอัตโนมัติบานใหญ่อยู่ช่องซ้ายสุดเมื่อมองจากซอย (ช่องใต้) · ด้านใต้เป็นกระจกช่วงสั้นติดมุม (x SG…LOB.x)
+    const LOB = { x: 11.8, zs: 7.3, zn: -4.95, top: BOX.y0 - 0.5 }, lobH = LOB.top - 0.18, SG = 9.8;
     add('glass', new THREE.PlaneGeometry(LOB.zs - LOB.zn, lobH).rotateY(Math.PI / 2).translate(LOB.x + 0.03, 0.18 + lobH / 2, (LOB.zs + LOB.zn) / 2));
     add('glass', new THREE.PlaneGeometry(LOB.x - BOX.x0, lobH).rotateY(Math.PI).translate((LOB.x + BOX.x0) / 2, 0.18 + lobH / 2, LOB.zn - 0.03));
-    add('glass', new THREE.PlaneGeometry(LOB.x - BOX.x0, lobH).translate((LOB.x + BOX.x0) / 2, 0.18 + lobH / 2, LOB.zs + 0.03));
+    add('glass', new THREE.PlaneGeometry(LOB.x - SG, lobH).translate((LOB.x + SG) / 2, 0.18 + lobH / 2, LOB.zs + 0.03));
     add('white', slabAt(LOB.x, LOB.x + 0.14, 3.3, 3.62, LOB.zn, LOB.zs));                                   // คานขาวระดับชั้น 2
-    for (const z of [LOB.zs, 1.3, LOB.zn]) add('white', slabAt(LOB.x - 0.22, LOB.x + 0.3, 0.18, LOB.top, z - 0.28, z + 0.28));   // เสาเหลี่ยมขาวแนวกระจก
-    for (const z of [3.9, 2.55, -0.2, -1.7, -3.3]) add('dark', slabAt(LOB.x + 0.03, LOB.x + 0.08, 0.18, LOB.top, z - 0.025, z + 0.025));   // รอยต่อแผ่นกระจก
-    for (const x of [9.7, 10.75]) for (const z of [LOB.zn - 0.05, LOB.zs + 0.05]) add('dark', slabAt(x - 0.025, x + 0.025, 0.18, LOB.top, z - 0.02, z + 0.02));
-    door(LOB.x, 0.18, 3.7, 0, 2.0, 2.6);
-    add('wall', slabAt(BOX.sx0, BOX.x0, 0.18, 7.15, 3.9, 4.2));                                            // ผนังทึบชั้นล่างฝั่งใต้ของโถง
+    for (const z of [LOB.zs - 0.2, 1.6, -3.6]) add('white', slabAt(LOB.x - 0.22, LOB.x + 0.3, 0.18, LOB.top, z - 0.28, z + 0.28));   // เสาเหลี่ยมขาวแนวกระจก
+    for (const z of [5.0, 2.3, -1.0]) add('dark', slabAt(LOB.x + 0.03, LOB.x + 0.08, 0.18, LOB.top, z - 0.025, z + 0.025));   // รอยต่อแผ่นกระจก
+    add('dark', slabAt(10.8 - 0.025, 10.8 + 0.025, 0.18, LOB.top, LOB.zs + 0.03, LOB.zs + 0.08));
+    door(LOB.x, 0.18, 3.65, 0, 2.4, 2.6);
+    // ใต้ปีกกล่องด้านใต้: ผนังทึบสีขาวสูงสองชั้น ถอยจากหน้ากล่องเล็กน้อย ยาวจากเสาทองถึงกระจกมุมตึก (Street View 2569-10-14 — เดิมเว้าลึกเข้าไปเป็นช่องโล่งมีเสากลม 2 ต้น ซึ่งไม่ตรง ผู้ใช้ทักว่า "แหว่ง")
+    add('wall', slabAt(BOX.sx0, SG, 0.18, LOB.top, 3.9, LOB.zs));
     // ลานใต้ชายคามุมตะวันออกเฉียงเหนือ (ที่นั่งกินข้าวของพนักงาน): พื้นไม้ ผนังหลังมีประตูกระจกบานผลักเข้าอาคาร เสาเหลี่ยมขาวที่มุม
     // ลานนั่งกินข้าว = สี่เหลี่ยม ~5 × 5 ม. (ผู้ใช้ประเมิน 2569-10-14 · 4.75 × 4.15 ในพิกัดไฟล์) ใต้ระเบียงชั้น 2 พอดี รวมส่วนที่ยื่นไปทางซอยและเลยผนังเหนือ — ผนังหลังของลานอยู่ที่ x = DIN
     const DIN = 15.4 - 4.75;
@@ -442,7 +443,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add("steel", beam([44.7, 3.0, zJ], [44.7, 3.0, -24], 0.36)); add("steel", beam([45.15, 3.0, zJ], [45.15, 3.0, -24], 0.36)); add("steel", slabAt(M111.x1, 44.75, 2.55, 2.75, -34, -31));
   } partName = "";
   // กลางคืน: โถงกระจกของ 115 สว่าง
-  if (dark) lits["115"].push(new THREE.PlaneGeometry(7.9, 6.4).rotateY(Math.PI / 2).translate(11.8 + 0.045, 3.6, 0.9));
+  if (dark) lits["115"].push(new THREE.PlaneGeometry(11.2, 6.4).rotateY(Math.PI / 2).translate(11.8 + 0.045, 3.6, 0.75));
 
   // ── วัสดุและ mesh: หนึ่ง mesh ต่อวัสดุต่ออาคาร ──
   const rep = (t: THREE.CanvasTexture) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
