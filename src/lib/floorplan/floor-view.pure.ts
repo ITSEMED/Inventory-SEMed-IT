@@ -67,7 +67,7 @@ export const outline111 = (): [number, number][] => { const { split: s, a0, a1, 
 export const to111Merged = (x: number, y: number): [number, number] => [B111.split + x * (1 - B111.split), B111.y0 + y * (B111.y1 - B111.y0)];
 /** ข้อมูลอาคาร 111 ในฐานข้อมูลรวมส่วนต่อเติมแล้วหรือยัง (ขนาดอาคารตรงกับ B111.size) — ยังไม่รวม = ฉากใช้ตำแหน่งและผิวนอกแบบเดิมของตัวอาคารเดิม */
 export const is111Merged = (size?: readonly [number, number] | null) => !!size && size[0] === B111.size[0] && size[1] === B111.size[1];
-const CAMPUS_POS: Record<string, [number, number]> = { "111": [(MAIN_111.w + MAIN_111.e) / 2, MAIN_111.south - MAIN_111.len / 2], "115": [0, 0], "123": [-15, 48], HOSPITAL: [-7, 26] };
+const CAMPUS_POS: Record<string, [number, number]> = { "111": [(MAIN_111.w + MAIN_111.e) / 2, MAIN_111.south - MAIN_111.len / 2], "115": [0, 0], "123": [-2.75, 48], HOSPITAL: [-7, 26] };
 /** มุมหมุนของแผ่นชั้น (เรเดียน): อาคาร 111 ตัวจริงยาวตามแนวเหนือ-ใต้ ปลายด้านห้องโถง (x = 0 ของผัง) หันไปทางเหนือ */
 const CAMPUS_ROT: Record<string, number> = { "111": -Math.PI / 2 };
 /** อาคารที่ไม่มีในตาราง เรียงเป็นแถวด้านใต้ของแคมปัส ห่างกันพอไม่ให้แผ่นชั้นซ้อนกัน · sizes = ขนาดอาคารตามลำดับเดียวกับ codes (ใช้ดูว่าอาคาร 111 รวมส่วนต่อเติมแล้วหรือยัง) */
@@ -104,5 +104,5 @@ export const campusRotation = (code: string) => CAMPUS_ROT[code] ?? 0;
 export const campusSkin = (code: string, size?: readonly [number, number] | null) => (code === "111" ? (is111Merged(size) ? "111" : "111s") : code === "115" || code === "123" ? code : null);
 /** ป้ายชื่อถนนและลานจอดรถที่ระดับแคมปัส — พิกัดจากจุดกำเนิดของแคมปัส (x, ความสูง, z) */
 export const CAMPUS_LABELS: { text: string; at: [number, number, number] }[] = [
-  { text: "ซอยคุ้มเกล้าเจริญสุข 2", at: [18.5, 0.4, 56] }, { text: "ซอยรังสิต-นครนายก 40", at: [-33.5, 0.4, -40] }, { text: "ลานจอดรถ", at: [31.5, 1.6, 40] },
+  { text: "ซอยคุ้มเกล้าเจริญสุข 2", at: [18.5, 0.4, 56] }, { text: "ซอยรังสิต-นครนายก 40", at: [-22.5, 0.4, -40] }, { text: "ลานจอดรถ", at: [31.5, 1.6, 40] },
 ];
