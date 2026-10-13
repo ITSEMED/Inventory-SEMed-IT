@@ -98,6 +98,8 @@ export function pickCampusProp(hits: Pick<CampusProp, "id" | "type" | "w" | "d">
   const at = next ? order.findIndex((h) => h.id === selected) : -1;
   return order[(at + 1) % order.length].id;
 }
+/** ชิ้นที่กดค้างแล้วลากได้เลยโดยไม่ต้องเลือกก่อน: ของที่ตั้งบนพื้นและยาวไม่เกิน 8 ม. (รถ เสาไฟ ต้นไม้ ป้อม) — พื้นราบและของชิ้นใหญ่ (กำแพง อาคาร) ต้องเลือกก่อน ไม่งั้นหมุนกล้องแล้วของเลื่อน */
+export const campusDragsDirect = (p: Pick<CampusProp, "type" | "w" | "d">): boolean => !isCampusGround(p.type) && Math.max(p.w, p.d) <= 8;
 /** จำนวนช่องจอดของลานจอดขนาด w × d: จอดสองฝั่งตามแนวยาว ช่องละ 2.6 ม. (ลานที่ลึกไม่ถึง 10 ม. จอดได้ฝั่งเดียว) */
 export function parkingBays(w: number, d: number): { perRow: number; rows: 1 | 2 } {
   return { perRow: Math.max(0, Math.floor((w - 0.6) / 2.6)), rows: d >= 10 ? 2 : 1 };

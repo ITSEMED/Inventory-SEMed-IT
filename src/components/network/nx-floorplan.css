@@ -337,6 +337,7 @@
 .nxfp .nxfp-pend { position: absolute; z-index: 6; left: 50%; bottom: 56px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--nx-warn); border-radius: 16px; background: color-mix(in srgb, var(--nx-warn) 14%, var(--nx-surface)); box-shadow: var(--nx-sh-2); }
 .nxfp .nxfp-pend-act { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .nxfp .nxfp-pend .nx-chip { min-height: 44px; }
+.nxfp .nxfp-pend .nx-chip:disabled { opacity: .4; cursor: not-allowed; }
 .nxfp .nx-chip.nxfp-save { background: var(--nx-inv); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; }
 .nxfp.hud .nxfp-pend { bottom: calc(var(--hud-bottom) + 64px); }
 

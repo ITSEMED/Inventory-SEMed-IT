@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
-import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 import { FLOOR_FINISH_TILE, wallFinishColor } from "../finishes.pure";
@@ -236,20 +236,28 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const WIFI_R = 8;
   const dm4 = new THREE.Matrix4();
   // ของวางระดับแคมปัส: กลุ่มแยกที่จุดกำเนิดของแคมปัส จางตามสภาพแวดล้อม · campGhost = เงาตัวอย่างตอนวาง · campSel = กรอบของชิ้นที่เลือก
-  let campusProps = opts.campusProps ?? [], campusPart: (EnvPart & { hits: THREE.Mesh[] }) | null = null, campGhost: THREE.Mesh | null = null, campSel: THREE.Mesh | null = null;
+  let campusProps = opts.campusProps ?? [], campusPart: (EnvPart & { hits: THREE.Mesh[] }) | null = null, campGhost: THREE.Mesh | null = null, campSel: THREE.Mesh | null = null, campHover: THREE.Mesh | null = null;
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.25), groundHit = new THREE.Vector3();
   function buildCampus() {
     if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
-    for (const m of [campGhost, campSel]) if (m) { scene.remove(m); stale.push(m); }
+    for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
     campusPart = buildCampusProps(campusProps, dark); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
     const mk = (o: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false; scene.add(m); return m; };
-    campGhost = mk(0.5); campSel = mk(0.3); syncCampus();
+    campGhost = mk(0.5); campSel = mk(0.3); campHover = mk(0.16); syncCampus();
+  }
+  /** กรอบจางของชิ้นที่จะถูกเลือกเมื่อกด (โหมดแก้ไขระดับแคมปัส) และรูปเคอร์เซอร์: move = กดค้างแล้วลากได้เลย · pointer = กดเพื่อเลือก */
+  function hoverCampus(p: CampusProp | null, cursor = "") {
+    viewEl.style.cursor = cursor;
+    if (!campHover) return;
+    campHover.visible = !!p && p.id !== view.selCampus;
+    if (p) { const h = Math.max(CAMPUS_PROP_BY_TYPE[p.type]?.h ?? 1, 1.2) + 0.3; campHover.position.set(envOrigin.x + p.x, h / 2 - 0.25, envOrigin.z + p.z); campHover.scale.set(Math.max(p.w, 0.8) + 0.6, h, Math.max(p.d, 0.8) + 0.6); campHover.rotation.y = (p.rotation * Math.PI) / 180; }
   }
   function syncCampus() {
     if (!campGhost || !campSel) return;
     const lv = level(), gh = lv === "campus" ? view.campusGhost : null, sel = lv === "campus" && view.selCampus != null ? campusProps.find((p) => p.id === view.selCampus) : undefined;
     if (!gh) campGhost.visible = false; else { campGhost.scale.set(Math.max(gh.w, 0.8), Math.max(gh.h, 1.2), Math.max(gh.d, 0.8)); campGhost.rotation.y = (gh.rotation * Math.PI) / 180; }
     campSel.visible = !!sel;
+    if (campHover && (lv !== "campus" || !view.edit || gh)) hoverCampus(null);
     if (sel) { const h = Math.max(CAMPUS_PROP_BY_TYPE[sel.type]?.h ?? 1, 1.2) + 0.3; campSel.position.set(envOrigin.x + sel.x, h / 2 - 0.25, envOrigin.z + sel.z); campSel.scale.set(Math.max(sel.w, 0.8) + 0.6, h, Math.max(sel.d, 0.8) + 0.6); campSel.rotation.y = (sel.rotation * Math.PI) / 180; }
   }
   let wallGhost: THREE.Mesh | null = null, openSel: THREE.Mesh | null = null, wallAim: { room: number; side: "n" | "e" | "s" | "w"; pos: number } | null = null;
@@ -780,7 +788,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   /** กำลังลากของวางหรือโต๊ะที่เลือกอยู่ในชั้น: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น (พิกัดของกลุ่มชั้น) · x, y = ตำแหน่งใหม่เป็นสัดส่วน */
   let itemDrag: { kind: "prop" | "desk"; id: number; fl: FloorG; ox: number; oz: number; x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   const floorPoint = (fl: FloorG, e: PointerEvent) => { aimRay(e); return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -fl.g.position.y), groundHit) ? fl.g.worldToLocal(groundHit.clone()) : null; };
-  let campDrag: { id: number; ox: number; oz: number; x: number; z: number; sx: number; sy: number; moved: boolean } | null = null;
+  let campDrag: { id: number; ox: number; oz: number; x: number; z: number; sx: number; sy: number; moved: boolean; /** ชิ้นที่ยังไม่ได้เลือก — เลือกให้เมื่อเริ่มลาก */ fresh: boolean } | null = null;
 
   function frame(t: number) {
     // อัตราเข้าหาเป้าหมายคิดจากเวลาจริง ไม่ใช่จำนวนเฟรม — แท็บเบื้องหลังหรือเครื่องช้า (ไม่กี่เฟรมต่อวินาที) ชั้นและกล้องยังไปถึงที่ในเวลาเท่าเดิม
@@ -875,6 +883,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   /** ของวางรอบแคมปัสทุกชิ้นที่แนวเล็งผ่าน เรียงจากใกล้กล้องไปไกล — ตัวเลือกชิ้นอยู่ที่ pickCampusProp */
   const castCampus = (e: PointerEvent) => { aimRay(e); return campusPart ? ray.intersectObjects(campusPart.hits, false).flatMap((h) => { const p = campusProps.find((c) => c.id === h.object.userData.campus); return p ? [{ p, distance: h.distance }] : []; }) : []; };
   let lastPick: { x: number; y: number } | null = null;
+  /**
+   * ชิ้นที่การกดค้างตรงนี้จะลาก — ชิ้นที่เลือกอยู่ถ้าแนวเล็งผ่านมัน (แม้ถูกบัง) · ไม่งั้นชิ้นบนสุดถ้าเป็นของชิ้นเล็กที่ลากได้เลย (fresh) · null = หมุนกล้อง
+   * เลือกพื้นราบอยู่แล้วกดลงบนของที่ตั้งอยู่บนมัน = ไม่ลากพื้น (ผู้ใช้กำลังจะจับของชิ้นนั้น)
+   */
+  function campusGrab(e: PointerEvent): { p: CampusProp; fresh: boolean } | null {
+    const hs = castCampus(e), sel = view.selCampus != null ? campusProps.find((p) => p.id === view.selCampus) : undefined;
+    if (sel && hs.some((h) => h.p.id === sel.id) && !(isCampusGround(sel.type) && hs.some((h) => !isCampusGround(h.p.type)))) return { p: sel, fresh: false };
+    const top = campusProps.find((p) => p.id === pickCampusProp(hs.map((h) => h.p), null, false));
+    return top && campusDragsDirect(top) ? { p: top, fresh: true } : null;
+  }
   const frac = (fl: FloorG, world: THREE.Vector3) => { const l = fl.g.worldToLocal(world.clone()); return { x: clamp((l.x + PLATE_W / 2) / PLATE_W, 0, 1), y: clamp((l.z + PLATE_D / 2) / PLATE_D, 0, 1) }; };
 
   function onDown(e: PointerEvent) {
@@ -886,10 +904,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const it = pid !== undefined && pid === selId ? props.find((p) => p.id === pid) : did !== undefined && did === view.selDesk ? desks.find((d) => d.id === did) : undefined, l = fl && it ? floorPoint(fl, e) : null;
       if (fl && it && l) { const [ix0, iz0] = toLocal(it.x, it.y); itemDrag = { kind: pid !== undefined && pid === selId ? "prop" : "desk", id: it.id, fl, ox: l.x - ix0, oz: l.z - iz0, x: it.x, y: it.y, sx: e.clientX, sy: e.clientY, moved: false }; return; }
     }
-    if (view.edit && level() === "campus" && view.selCampus != null && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
-      // ลากได้เมื่อแนวเล็งผ่านชิ้นที่เลือกอยู่ แม้มีชิ้นอื่นบังอยู่ข้างหน้า · ชิ้นที่เลือกเป็นพื้นราบและกดลงบนของที่ตั้งอยู่บนมัน = ไม่ลากพื้น (ผู้ใช้กำลังจะเลือกของชิ้นนั้น)
-      const hs = castCampus(e), sel = campusProps.find((p) => p.id === view.selCampus);
-      if (sel && hs.some((h) => h.p.id === sel.id) && !(isCampusGround(sel.type) && hs.some((h) => !isCampusGround(h.p.type))) && ray.ray.intersectPlane(ground, groundHit)) { campDrag = { id: sel.id, ox: groundHit.x - envOrigin.x - sel.x, oz: groundHit.z - envOrigin.z - sel.z, x: sel.x, z: sel.z, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+    if (view.edit && level() === "campus" && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
+      const it = campusGrab(e);
+      if (it && ray.ray.intersectPlane(ground, groundHit)) { hoverCampus(null, "move"); campDrag = { id: it.p.id, ox: groundHit.x - envOrigin.x - it.p.x, oz: groundHit.z - envOrigin.z - it.p.z, x: it.p.x, z: it.p.z, sx: e.clientX, sy: e.clientY, moved: false, fresh: it.fresh }; return; }
     }
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
@@ -903,9 +920,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (campDrag) {
       if (Math.abs(e.clientX - campDrag.sx) + Math.abs(e.clientY - campDrag.sy) > 5) campDrag.moved = true;
       aimRay(e);
-      if (campDrag.moved && campSel && ray.ray.intersectPlane(ground, groundHit)) {
+      if (campDrag.moved && campDrag.fresh) { campDrag.fresh = false; events.onCampusProp?.(campDrag.id); }
+      if (campDrag.moved && ray.ray.intersectPlane(ground, groundHit)) {
         campDrag.x = Math.round((groundHit.x - envOrigin.x - campDrag.ox) / CAMPUS_SNAP) * CAMPUS_SNAP; campDrag.z = Math.round((groundHit.z - envOrigin.z - campDrag.oz) / CAMPUS_SNAP) * CAMPUS_SNAP;
-        campSel.position.x = envOrigin.x + campDrag.x; campSel.position.z = envOrigin.z + campDrag.z;
+        if (campSel && view.selCampus === campDrag.id) { campSel.position.x = envOrigin.x + campDrag.x; campSel.position.z = envOrigin.z + campDrag.z; }
       }
       return;
     }
@@ -940,6 +958,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const fl = floorOf(view.b!, view.f!), hit = fl ? cast(e, [fl.plate]) : null;
       if (fl && hit) { const l = fl.g.worldToLocal(hit.point.clone()); ghost.position.set(snapL(l.x), 0, snapL(l.z)); ghost.visible = true; }
     }
+    if (!drag && view.edit && level() === "campus" && !view.campusGhost && !view.pan && campusPart) {
+      if (viewEl.contains(e.target as Node) && !(e.target as HTMLElement).closest("button, input, a, select, [data-ui]")) {
+        const grab = campusGrab(e), top = grab?.p ?? campusProps.find((p) => p.id === pickCampusProp(castCampus(e).map((h) => h.p), null, false));
+        hoverCampus(top ?? null, grab ? "move" : top ? "pointer" : "");
+      } else hoverCampus(null);
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
@@ -948,7 +972,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   function onUp(e: PointerEvent) {
     if (itemDrag) { const d = itemDrag; itemDrag = null; if (d.moved) (d.kind === "prop" ? events.onPropMove : events.onDeskMove)?.(d.id, d.x, d.y); return; }
-    if (campDrag) { const d = campDrag; campDrag = null; if (d.moved) events.onCampusMove?.(d.id, d.x, d.z); return; }
+    if (campDrag) {
+      const d = campDrag; campDrag = null; viewEl.style.cursor = "";
+      if (d.moved) { events.onCampusMove?.(d.id, d.x, d.z); return; }
+      // กดแล้วไม่ได้ลาก = กดเลือกตามปกติ (รวมการกดซ้ำที่จุดเดิมเพื่อเลื่อนไปชิ้นถัดไป)
+      drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: false, gx: goal.x, gz: goal.z };
+    }
     if (pinDrag) { const d = pinDrag; pinDrag = null; if (d.moved) { swallowClick = true; if (d.x || d.y) events.onMove(d.pid, d.x, d.y); } return; }
     if (!drag) return;
     const d = drag; drag = null;

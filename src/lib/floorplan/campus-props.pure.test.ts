@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBays, pickCampusProp } from "./campus-props.pure";
+import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBays, pickCampusProp, campusDragsDirect } from "./campus-props.pure";
 
 test("คลังของวางระดับแคมปัส: ชนิดไม่ซ้ำ และขนาดตั้งต้นผ่านการปัดค่าโดยไม่เปลี่ยน", () => {
   const types = CAMPUS_PROP_CATALOG.map((p) => p.type);
@@ -51,4 +51,13 @@ test("pickCampusProp: ของที่ตั้งบนพื้นชนะ�
   assert.equal(pickCampusProp([paved, car], 3, false), 3);
   // ชิ้นที่เลือกอยู่ไม่ได้อยู่ใต้เคอร์เซอร์ = เริ่มจากชิ้นแรก
   assert.equal(pickCampusProp([paved, car], 99, true), 3);
+});
+
+test("campusDragsDirect: ลากได้เลยเฉพาะของที่ตั้งบนพื้นและยาวไม่เกิน 8 ม.", () => {
+  assert.equal(campusDragsDirect({ type: "mustang", w: 4.7, d: 1.95 }), true);
+  assert.equal(campusDragsDirect({ type: "lamp", w: 2.4, d: 0.6 }), true);
+  assert.equal(campusDragsDirect({ type: "paved", w: 7, d: 24 }), false);
+  assert.equal(campusDragsDirect({ type: "walkway", w: 2, d: 4 }), false);
+  assert.equal(campusDragsDirect({ type: "wall", w: 12, d: 0.3 }), false);
+  assert.equal(campusDragsDirect({ type: "wall", w: 6, d: 0.3 }), true);
 });
