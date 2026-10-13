@@ -65,7 +65,7 @@ export interface SceneTour { b: number; f: number; legs: Pt[][]; wait: number; p
  */
 export interface SceneStaff { seat: Pt; side: Pt; yaw: number; shirt: number; routes: { pts: Pt[]; hide?: boolean; face?: Pt }[]; hold?: Pt }
 /** ของวางจากคลัง: x, y = จุดกลาง (สัดส่วน 0..1) · rotation 0/90/180/270 · scale 0.5–2 */
-export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** มี = เจ้าหน้าที่เป็นคนในฉาก ไม่ปั้นติดกับของ */ staff?: SceneStaff[]; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
+export interface SceneProp { id: number; b: number; f: number; x: number; y: number; type: string; rotation: number; scale: number; /** ล็อก = ไม่รับการกดและการลากในฉาก */ locked?: boolean; /** มี = เจ้าหน้าที่เป็นคนในฉาก ไม่ปั้นติดกับของ */ staff?: SceneStaff[]; /** สถานะของเครื่องที่ผูกทะเบียน (props.pure.ts propTone) — ไม่มี = ไม่ได้ผูก */ tone?: "ok" | "warn" | "crit" | null }
 /** ghost = ของที่กำลังจะวาง (ใช้คู่กับ armed) — ฉากวาดเงาตัวอย่างตามเคอร์เซอร์ และ onPlace คืนตำแหน่งที่ปัดลงตารางแล้ว */
 export interface SceneView { b: number | null; f: number | null; stacked: boolean; top: boolean; spin: boolean; armed: boolean; canMove: boolean; ghost?: { type: string; rotation: number; scale: number } | null; /** ลากเพื่อเลื่อนมุมมองแทนการหมุน */ pan?: boolean;
   /** จุดบนชั้นที่เปิดอยู่ (สัดส่วน 0..1) ที่ให้กล้องบินเข้าไปใกล้ — ใช้ตอนเลือกอุปกรณ์จากรายการ */ focus?: { x: number; y: number } | null;
@@ -582,7 +582,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));
           for (const geo of list) { geo.applyMatrix4(pmx); bk.cast.push(geo); }
         }
-        const hit = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), hitMat); hit.position.set(0, def.h / 2, 0); hit.applyMatrix4(pmx); hit.visible = false; hit.userData.prop = p.id; g.add(hit); fl.propHits.push(hit);
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(def.w, def.h, def.d), hitMat); hit.position.set(0, def.h / 2, 0); hit.applyMatrix4(pmx); hit.visible = false; hit.userData.prop = p.id; g.add(hit); if (!p.locked) fl.propHits.push(hit);
         if (p.tone) {
           // ไฟสถานะของเครื่องที่ผูกทะเบียน: เขียว = ปกติ · ส้ม = ส่งซ่อม/ประกันใกล้หมด · แดง = เลิกใช้แล้วแต่ยังอยู่บนผัง (สองอย่างหลังกะพริบ)
           const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(new THREE.MeshBasicMaterial({ color: p.tone === "ok" ? 0x36d39f : p.tone === "warn" ? 0xf0a030 : 0xff5d55 })));

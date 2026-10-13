@@ -452,3 +452,12 @@
 }
 /* แสงและอากาศในเต็มจอ: อยู่ฝั่งขวาแทนแผงรายการ (เมนูมุมมองปิดแผงรายการให้ตอนเปิด) */
 .nxfp.hud.h-list .nxfp-atm { right: calc(min(380px, 100% - 24px) + 24px); }
+
+/* ── แผงขวาแผงเดียวแบบแท็บ ── */
+.nxfp-dtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nxfp .nxfp-dtabs button { min-height: 44px; padding: 0 6px; font-size: 13.5px; color: var(--nx-soft); border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
+.nxfp .nxfp-dtabs button[aria-selected="true"] { color: var(--nx-text); font-weight: 500; border-bottom-color: var(--nx-text); background: rgb(var(--nx-w) / .05); }
+.nxfp .nxfp-dtabs button:disabled { color: var(--nx-muted); opacity: .55; cursor: default; }
+.nxfp-dpane { display: grid; gap: 12px; min-width: 0; }
+.nxfp-dpane[hidden], .nxfp-box[hidden] { display: none; }
+.nxfp-side .nxfp-atm, .nxfp.hud .nxfp-side .nxfp-atm { position: static; width: auto; max-height: none; overflow: visible; z-index: auto; border-color: var(--nx-line); box-shadow: var(--nx-sh-1); }

@@ -432,10 +432,11 @@ export async function createProp(floorPlanId: number, p: { type: string; x: numb
 }
 
 /** ย้าย หมุน หรือปรับขนาดของวาง */
-export async function updateProp(id: number, d: { x?: number; y?: number; rotation?: number; scale?: number }): Promise<ActionResult> {
+export async function updateProp(id: number, d: { x?: number; y?: number; rotation?: number; scale?: number; locked?: boolean }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("network:update");
-    const data: { x?: number; y?: number; rotation?: number; scale?: number } = {};
+    const data: { x?: number; y?: number; rotation?: number; scale?: number; locked?: boolean } = {};
+    if (typeof d.locked === "boolean") data.locked = d.locked;
     if (d.x !== undefined || d.y !== undefined) {
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return { success: false, error: "พิกัดไม่ถูกต้อง" };
       data.x = clamp01(d.x!); data.y = clamp01(d.y!);
@@ -449,7 +450,7 @@ export async function updateProp(id: number, d: { x?: number; y?: number; rotati
       data.scale = clampPropScale(d.scale);
     }
     const row = await prisma.floorProp.update({ where: { id }, data });
-    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", data.scale !== undefined ? `ปรับขนาดเป็น ${Math.round(data.scale * 100)}%` : ""].filter(Boolean).join(" / ");
+    const what = [data.x !== undefined ? "ย้าย" : "", data.rotation !== undefined ? "หมุน" : "", data.scale !== undefined ? `ปรับขนาดเป็น ${Math.round(data.scale * 100)}%` : "", data.locked !== undefined ? (data.locked ? "ล็อก" : "ปลดล็อก") : ""].filter(Boolean).join(" / ");
     await logAudit({ entity: "floor_prop", entityId: id, entityRef: propLabel(row.type), action: "update", byEmail: email, summary: `${what || "แก้"} ${propLabel(row.type)}` });
     revalidatePath("/network/floorplan");
     return { success: true };

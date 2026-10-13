@@ -3431,6 +3431,7 @@ model FloorProp {
   y           Float // 0..1 แนวตั้งบนแผ่นชั้น
   rotation    Int      @default(0) // 0 | 90 | 180 | 270
   scale       Float    @default(1) // 0.5–2
+  locked      Boolean  @default(false) // ล็อก = กดเลือกและลากในฉากไม่ได้ (ปลดล็อกจากรายการ)
   assetId     Int?     @unique @map("asset_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

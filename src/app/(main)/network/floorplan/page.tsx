@@ -63,7 +63,7 @@ export type PropLinkAsset = {
   serialNo: string | null; dept: string | null; status: string; /** สถานะจาก Agent ของเครื่องนี้ (null = ไม่มี Agent) */ online: boolean | null; warrantyEnd: string | null; /** วันคงเหลือของประกัน (ติดลบ = หมดแล้ว) */ warrantyDays: number | null; location: string | null; propId: number | null;
 };
 /** ของวางบนแผ่นชั้น (FloorProp) — assetId = อุปกรณ์ในทะเบียนที่ผูกไว้ (รายละเอียดอยู่ใน linkable ของหน้า) */
-export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null };
+export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้ */ locked?: boolean };
 
 export type FloorDTO = {
   id: number;
@@ -231,7 +231,7 @@ async function getData(seePeople: boolean) {
         partitions: f.partitions.map((p) => ({ x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 })), outline,
         bgUrl: f.bgImageUrl ? bgUrls[f.bgImageUrl] ?? null : null, bgOpacity: f.bgOpacity,
         placements: f.placements.map((p) => ({ id: p.id, assetId: p.assetId, x: p.x, y: p.y, label: p.label, asset: toAsset(p.asset) })),
-        props: f.props.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, rotation: p.rotation, scale: p.scale, assetId: p.assetId })),
+        props: f.props.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, rotation: p.rotation, scale: p.scale, assetId: p.assetId, locked: p.locked })),
         desks: f.desks.map((d) => ({
           id: d.id, x: d.x, y: d.y, rotation: d.rotation, code: d.code, occupied: d.employeeId !== null, pc: d.employee ? pcOf(d.employee.assignedAssets.map((a) => a.id)) : null,
           employee: seePeople && d.employee ? {
