@@ -16,7 +16,7 @@ export const REAL_HOME: Record<RealCode, [number, number]> = { "115": [0, 0], "1
 
 const COLORS: Record<string, number> = {
   wall: 0xeceae4, wallB: 0xf3f2ee, band: 0xb9bcc0, roof: 0x8d9196, roofW: 0xf2f3f4, concrete: 0xbdbfbf, grey: 0x8f928f, white: 0xf6f6f3, dark: 0x363b42, steel: 0x8b9197,
-  tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
+  sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
 const H115 = 21.25 / 17.2;
@@ -262,7 +262,6 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     // ราวสเตนเลสหน้าทางเข้า ลานคอนกรีตพิมพ์ลาย ป้ายหิน ป้อมโค้งขาวคาดทอง
     add('concrete', slabAt(33.3, AX.x0, 0, 0.32, -52.9, -42.2)); add('concrete', beam([33.8, 0.04, -41], [33.8, 0.3, -42.3], 0.06, 1.4));   // ชานยกพื้นหน้าประตู + ทางลาด
     for (const z of [-51, -47.3, -43.8]) { for (const y of [0.85, 1.25]) add('steel', slabAt(33.32, 33.38, y, y + 0.05, z - 1.6, z + 1.6)); for (const dz of [-1.6, 0, 1.6]) add('steel', cyl(0.03, 0.03, 1.0, 6, 33.35, 0.3, z + dz)); }
-    win(26.64, 1.55, -37.2, YAW.W, 0.8, 0.7);                                                                  // ช่องหน้าต่างของป้อม
     add('stamp', boxUV(slabAt(26.8, 28.6, 0, 0.07, AX.z0 - 0.4, AX.z1 - 0.4), 1, 1)); add('tan', slabAt(28.6, AX.x0, 0, 0.2, AX.z0 - 0.4, AX.z1 - 0.4));
     // พื้นด้านเหนือไล่ระดับ (รูปถ่ายจากผู้ใช้ 2569-10-13): ลานกรวด 0 → ลานคอนกรีตมุมตะวันตกเฉียงเหนือ (ที่จอดมอเตอร์ไซค์) +0.06 → พื้นสีน้ำตาลทองยกขอบ +0.2 ยื่นเลยชานบันไดออกมา 2.2 ม. → ชานบันไดกระเบื้องขาว +0.36
     add('tan', slabAt(29.4, AX.x1 + 0.4, 0, 0.2, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 29.4, 0, 0.06, AX.z0 - 5.2, AX.z0 - 0.4)); add('pad', slabAt(26.9, 36.5, 0, 0.06, AX.z0 - 9.8, AX.z0 - 5.2));
@@ -273,7 +272,19 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('stone', boxUV(slabAt(27.0, 27.5, 0, 2.3, -60.5, -55.9), 0.3, 0.3)); add('white', slabAt(26.9, 29.0, 0, 0.5, -61, -55.6));
     add('dark', slabAt(26.9, 27.0, 0.7, 2.0, -59.6, -56.6));
     label([{ t: 'อาชีวเวชศาสตร์ไทย', color: '#58b04a', px: 120, weight: 700 }, { t: 'Thai Occupational Medicine', color: '#58b04a', px: 70, weight: 600 }, { t: 'by SEMed', color: '#e3bd6f', px: 110, weight: 700 }], 2.8, 1.15, 26.86, 1.35, -58.1, YAW.W, 'center');
-    add('white', cyl(0.9, 0.9, 3.0, 28, 27.55, 0, -37.2)); add('gold', cyl(0.93, 0.93, 0.3, 28, 27.55, 2.75, -37.2)); add('white', cyl(1.0, 1.0, 0.12, 28, 27.55, 3.05, -37.2));
+    // ป้อมยามของ 111 (รูปถ่ายจากผู้ใช้ 2569-10-13): ตู้ยาวขนานซอย ปลายใต้โค้งมน ตั้งบนฐานปูนขาว อยู่ถัดจากเสาใต้ของหลังคาคลุมลาน หน้ามุขหน้าต่างของตัวเดิม · หน้าต่างบานเลื่อนหันเข้าซอย แถบทองแนวตั้งและคาดทองใต้หลังคาช่วงโค้ง ป้ายชื่อบริษัทบนขอบหลังคา
+    {
+      const bx0 = 26.75, bx1 = 28.15, bz0 = -38.35, bz1 = -35.95, cx = (bx0 + bx1) / 2, r = (bx1 - bx0) / 2;
+      add('white', slabAt(bx0 - 0.1, bx1 + 0.1, 0, 0.36, bz0 - 0.1, bz1)); add('white', cyl(r + 0.1, r + 0.1, 0.36, 28, cx, 0, bz1));
+      add('white', slabAt(bx0, bx1, 0.36, 2.55, bz0, bz1)); add('white', cyl(r, r, 2.19, 28, cx, 0.36, bz1));
+      add('gold', cyl(r + 0.015, r + 0.015, 0.26, 28, cx, 2.2, bz1)); add('white', slabAt(bx0 - 0.06, bx1 + 0.06, 2.55, 2.63, bz0 - 0.06, bz1)); add('white', cyl(r + 0.06, r + 0.06, 0.08, 28, cx, 2.55, bz1));
+      for (const z of [bz0 + 0.06, bz1 - 0.12]) add('gold', slabAt(bx0 - 0.015, bx0, 0.36, 2.3, z - 0.06, z + 0.06));
+      win(bx0, 1.6, bz0 + 1.0, YAW.W, 1.15, 1.15);
+      label([{ t: 'บริษัท ศูนย์วิจัยทางการแพทย์อาชีวเวชศาสตร์ไทย จำกัด   เลขที่ ๑๑๑', color: '#2b3f9e', px: 90, weight: 600 }], 2.3, 0.2, bx0 - 0.02, 2.42, (bz0 + bz1) / 2, YAW.W, 'center');
+      add('sign', slabAt(bx0 - 0.03, bx0, 0.8, 2.05, bz1 - 0.75, bz1 - 0.2)); add('white', slabAt(bx0 - 0.04, bx0 - 0.03, 0.98, 1.9, bz1 - 0.71, bz1 - 0.24));
+      add('red', slabAt(bx0 - 0.09, bx0, 1.35, 1.66, bz0 + 0.1, bz0 + 0.38));
+      add('gate', cyl(0.3, 0.38, 0.45, 14, bx0 + 0.35, 0, bz1 + 1.25)); add('hedge', cyl(0.5, 0.42, 0.9, 12, bx0 + 0.35, 0.45, bz1 + 1.25));
+    }
   }
 
   /* ================================================================ อาคาร 123 (บ้าน 2 ชั้น หลังคาจั่วไทยประยุกต์สองมุข หันหน้าเข้าซอยด้านตะวันตก) */
