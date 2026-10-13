@@ -19,6 +19,7 @@ export interface PersonSpec extends Cycle {
   /** ลูกค้าเดินไล่จุดตรวจ: เดินทีละช่วงต่อกัน หยุดที่ปลายช่วงตาม stay แล้วไปช่วงถัดไป ไม่ย้อนกลับ · ช่วงรอ (sit) ก่อนเริ่มรอบใหม่ไม่วาด */ tour?: { path: Pt[]; len: number[]; stay: number }[];
   /** จุดที่หันหน้าเข้าหาตอนยืนอยู่ที่ปลายทาง (คู่สนทนา) — ไม่ใส่ = เหลียวซ้ายขวา */ faceAt?: Pt;
   /** เจ้าหน้าที่ประจำจุด: ยังไม่ลุกจากที่นั่งตราบที่มีลูกค้า (คนที่มี tour) อยู่ในระยะ r จากจุด at — นาฬิกาของคนนี้หยุดเดินระหว่างนั้น */ holdNear?: { at: Pt; r: number };
+  /** ความสูงพื้นที่จุดแต่ละจุดของ path (เมตร · ใช้กับทางเดินที่มีบันได) — ไม่ใส่ = เดินบนพื้นระดับ 0 */ ys?: number[];
   /** สีเสื้อที่กำหนดเอง (ไม่ใส่ = เลือกจากชุดสีตาม look) */ shirt?: number;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
@@ -87,15 +88,16 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         for (const j of tourists) if (shown[j] && Math.hypot(pos[j * 2] - h.at[0], pos[j * 2 + 1] - h.at[1]) < h.r) { hold[i] += dt; break; }
       }
       const tot = len[len.length - 1] ?? 0, pose = poseAt(st, tot, ts + p.ph);
-      let x: number, z: number, want = yaw[i];
+      let x: number, z: number, y = 0, want = yaw[i];
       if (st.seated > 0 || path.length < 2 || (!st.dir && !st.away)) {
         // ลุก/นั่ง: เลื่อนระหว่างที่ยืนข้างเก้าอี้กับเบาะ (ลูกค้าที่รออยู่ยืนที่จุดเริ่ม)
         const sx = p.tour ? path[0][0] : p.seat[0], sz = p.tour ? path[0][1] : p.seat[1];
-        x = path[0][0] + (sx - path[0][0]) * st.seated; z = path[0][1] + (sz - path[0][1]) * st.seated; want = p.seatYaw;
+        x = path[0][0] + (sx - path[0][0]) * st.seated; z = path[0][1] + (sz - path[0][1]) * st.seated; want = p.seatYaw; y = p.ys && path === p.path ? p.ys[0] : 0;
       } else {
         let k = 1; while (k < len.length - 1 && len[k] < st.s) k++;
         const p0 = path[k - 1], p1 = path[k], seg = len[k] - len[k - 1] || 1, q = Math.max(0, Math.min(1, (st.s - len[k - 1]) / seg));
         x = p0[0] + (p1[0] - p0[0]) * q; z = p0[1] + (p1[1] - p0[1]) * q;
+        if (p.ys && path === p.path) y = p.ys[k - 1] + (p.ys[k] - p.ys[k - 1]) * q;
         if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
       }
       pos[i * 2] = x; pos[i * 2 + 1] = z;
@@ -103,7 +105,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       const diff = Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i]));
       yaw[i] = still ? want : yaw[i] + diff * turn;
       // ยืนพักที่ปลายทาง: เหลียวซ้ายขวาช้า ๆ
-      root.makeTranslation(x, 0, z); if (inv) root.multiply(inv);
+      root.makeTranslation(x, y, z); if (inv) root.multiply(inv);
       root.multiply(rot.makeRotationY(yaw[i] + (st.away && !faceAt ? Math.sin((ts + p.ph) * 0.7) * 0.5 : 0)));
       const hidden = waiting || (p.hideSeated && (st.seated > 0.02 || (!st.dir && !st.away))) || (!!hideAway && st.away), sc = hidden ? 0 : scale;
       shown[i] = hidden ? 0 : 1;

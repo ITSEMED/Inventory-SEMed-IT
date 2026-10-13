@@ -181,7 +181,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [camSel, setCamSel] = useState<number | null>(null);
   const [camArm, setCamArm] = useState<CampusArm | null>(null);
   /** หมวดของแถบคลังที่ระดับแคมปัส: ของนอกอาคาร หรือหมวดเฟอร์นิเจอร์ (วางนอกอาคารได้ ชนิด f:<ชนิด>) · camThumbs = ภาพย่อของของนอกอาคาร */
-  const [camGroup, setCamGroup] = useState<"out" | PropGroup>("out");
+  const [camGroup, setCamGroup] = useState<"out" | "light" | PropGroup>("out");
   const [camThumbs, setCamThumbs] = useState<Record<string, string>>({});
   /** ลำดับจุดตรวจสุขภาพที่ลูกค้าในฉากเดินไล่ (ชนิดของวาง) — แก้ที่แท็บของวาง › จุดตรวจสุขภาพ */
   const [checkSeq, setCheckSeq] = useState(checkSequence);
@@ -1036,6 +1036,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <div className="nxfp-bcat" role="group" aria-label="หมวดของคลัง">
                 {level === "campus" ? <>
                   <button aria-pressed={camGroup === "out"} onClick={() => { setCamGroup("out"); dropArms(); }}>ของนอกอาคาร</button>
+                  <button aria-pressed={camGroup === "light"} onClick={() => { setCamGroup("light"); dropArms(); }}>แสงไฟไฟฟ้า</button>
                   {PROP_GROUPS.map((g) => <button key={g.key} aria-pressed={camGroup === g.key} onClick={() => { setCamGroup(g.key); dropArms(); }}>{g.label}</button>)}
                 </> : <>
                   <button aria-pressed={propGroup === "desk"} onClick={() => pickGroup("desk")}>โต๊ะทำงาน</button>
@@ -1049,12 +1050,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 <button title="วาดห้อง ผนัง ขอบอาคาร และเพิ่มชั้น บนกระดาน 2 มิติ" onClick={() => { dropArms(); setEditing(true); }}>วาดผังห้อง (2 มิติ)</button>
               </div>
               <div className="nxfp-bitems">
-                {level === "campus" && camGroup === "out" && CAMPUS_PROP_CATALOG.map((c) => (
+                {level === "campus" && (camGroup === "out" || camGroup === "light") && CAMPUS_PROP_CATALOG.filter((c) => (c.group === "light") === (camGroup === "light")).map((c) => (
                   <button key={c.type} title={c.hint || undefined} aria-pressed={!!camArm && camArm.move === undefined && camArm.type === c.type} onClick={() => pickCampus(c.type)}>
                     {camThumbs[c.type] ? <img src={camThumbs[c.type]} alt="" /> : <i className="th" aria-hidden="true" />}<span>{c.label}</span><em>{c.size === "none" ? "ขนาดตายตัว" : "ปรับขนาดได้"}</em>
                   </button>
                 ))}
-                {level === "campus" && camGroup !== "out" && PROP_CATALOG.filter((p) => p.group === camGroup).map((p) => { const t = `f:${p.type}`; return (
+                {level === "campus" && camGroup !== "out" && camGroup !== "light" && PROP_CATALOG.filter((p) => p.group === camGroup).map((p) => { const t = `f:${p.type}`; return (
                   <button key={t} aria-pressed={!!camArm && camArm.move === undefined && camArm.type === t} onClick={() => pickCampus(t)}>
                     {thumbs[p.type] ? <img src={thumbs[p.type]} alt="" /> : <i className="th" aria-hidden="true" />}<span>{p.label}</span>
                   </button>

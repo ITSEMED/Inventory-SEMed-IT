@@ -30,7 +30,19 @@ const ROUTE_111_123: Pt[] = [[33.8, -9], [33.8, -6.2], [27, -6.2], [26.4, -8.5],
 const ROUTE_115_LOT: Pt[] = [[11, 0.6], [18.5, 0.6], [20.3, 4], [20.6, 9.5], [27.2, 9.5], [27.4, 17.5], [30, 21], [38, 27]];
 const ROUTE_115_ANNEX: Pt[] = [[11, 0.6], [18.5, 0.6], [20.25, -3], [20.25, -44.5], [28.4, -44.5], [33.5, -46], [37.6, -46]];
 const ROUTE_SIDE_123: Pt[] = [[2.9, 8.8], [2.9, 10.3], [20.4, 10.3], [20.4, 12.3], [-31.1, 12.3], [-31.1, 45.2], [-28.5, 45.2], [-24, 45.2]];
-const WALKERS: { route: Pt[]; back: boolean; sit: number; stay: number; ph: number; look: number }[] = [
+// ทางเดินด้านหลังตึก 111 และส่วนต่อเติม (รูปถ่ายผู้ใช้ 2569-10-13, พนักงานเดินรอบซอกตึกและขึ้นบันไดชั้น 2 ข้างนอกได้ 2569-10-14): พิกัดแคมปัส = พิกัดในผิวนอก + 1 ใน x · พื้นทางเดินหลังตึกสูง 0.64 · [x, z, ความสูง]
+// ประตูกระจกทางทิศใต้ของ 111 → ริมตึกด้านใต้ → ซอกหลังตึกผ่านใต้ส่วนยื่น → ทางเดินข้างส่วนต่อเติมเหนือ
+const BACK_WALK: [number, number, number][] = [[34.8, -8.2, 0.64], [34.8, -6.45, 0.64], [46.75, -6.45, 0.64], [46.75, -38.5, 0.64], [46.3, -40, 0.64], [46.3, -53, 0.64], [44.5, -55.5, 0]];
+// บันไดคอนกรีตหลัง 111 (ขึ้นไปทางใต้ ชานพักชั้น 2 อยู่ที่ z −14.6…−7.4): เดินเลียบซอกหลังตึกไปเชิงบันไดทางเหนือ → ขึ้นบันได → ชานพัก → ประตูชั้น 2
+const STAIR_111: [number, number, number][] = [[46.75, -26, 0.64], [46.75, -22.3, 0.64], [45.9, -22.1, 0.64], [45.9, -20.8, 0.64], [45.9, -14.6, 3.7], [45.9, -11, 3.7], [45.4, -11, 3.7]];
+// บันไดเหล็กของส่วนต่อเติม (ฝั่งเหนือ): ลานกรวด → ขึ้นสองช่วง → ชานพักชั้น 2 → ประตูชั้น 2 (ผนังเหนือ)
+const STAIR_ANNEX: [number, number, number][] = [[35.0, -57.5, 0], [37.6, -55.5, 0.3], [40.4, -55.5, 1.95], [44.0, -55.5, 3.6], [44.3, -54.2, 3.62], [44.3, -53.5, 3.62]];
+const flat = (r: [number, number, number][]) => ({ route: r.map(([x, z]) => [x, z] as Pt), ys: r.map((p) => p[2]) });
+const WALKERS: { route: Pt[]; ys?: number[]; hide?: boolean; back: boolean; sit: number; stay: number; ph: number; look: number }[] = [
+  // ทางเดินหลังตึกและบันไดชั้น 2 (หายเข้าประตูที่ปลายทาง)
+  { ...flat(BACK_WALK), hide: true, back: false, sit: 5, stay: 8, ph: 7, look: 4 }, { ...flat(BACK_WALK), hide: true, back: true, sit: 11, stay: 6, ph: 29, look: 9 },
+  { ...flat(STAIR_111), hide: true, back: false, sit: 7, stay: 12, ph: 15, look: 12 }, { ...flat(STAIR_111), hide: true, back: true, sit: 13, stay: 9, ph: 41, look: 16 },
+  { ...flat(STAIR_ANNEX), hide: true, back: false, sit: 9, stay: 10, ph: 22, look: 18 }, { ...flat(STAIR_ANNEX), hide: true, back: true, sit: 6, stay: 14, ph: 50, look: 20 },
   { route: ROUTE_115_LOT, back: false, sit: 6, stay: 9, ph: 13, look: 2 }, { route: ROUTE_115_LOT, back: true, sit: 10, stay: 7, ph: 38, look: 17 },
   { route: ROUTE_115_ANNEX, back: false, sit: 8, stay: 11, ph: 26, look: 5 }, { route: ROUTE_115_ANNEX, back: true, sit: 12, stay: 9, ph: 3, look: 11 },
   { route: ROUTE_SIDE_123, back: false, sit: 7, stay: 12, ph: 44, look: 15 }, { route: ROUTE_SIDE_123, back: true, sit: 15, stay: 8, ph: 17, look: 19 },
@@ -244,9 +256,9 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   const fleets = (["car", "pickup", "van"] as const).map((kind) => { const list = TRAFFIC.filter((t) => t.kind === kind); return { list, set: fleet(VEHICLE[kind](), list.map((c) => K.cars[c.color]), people.shirt) }; });
   const setBike = fleet(bikeParts(), [...bikes.map((c) => K.cars[c.color]), K.roofRed], people.shirt);
   const specs: PersonSpec[] = WALKERS.map((w) => {
-    const path = w.back ? [...w.route].reverse() : w.route, len = [0];
+    const path = w.back ? [...w.route].reverse() : w.route, ys = w.ys && (w.back ? [...w.ys].reverse() : w.ys), len = [0];
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-    return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look };
+    return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look, ys, ...(w.hide ? { hideSeated: true, hideAway: true } : {}) };
   });
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
@@ -425,8 +437,6 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "hedge") box(w, 1.2, 1, 0, 0, 0, K.hedge);
     else if (p.type === "parking") {
       box(w, 0.06, d, 0, -0.04, 0, K.lot, true);
-      // เสาไฟส่องลานตามแนวกลาง ทุก ~16 ม.
-      for (let lx = -w / 2 + 8; lx < w / 2 - 3; lx += 16) { cyl(0.1, 6.5, lx, 0, 0, K.pole, 0.07); box(1.6, 0.1, 0.3, lx, 6.5, 0, dark ? LAMP : K.white); lightAt(lx, 6.4, 0, 11); }
       const { perRow, rows } = parkingBays(w, d), x0 = -(perRow * 2.6) / 2;
       for (let r = 0; r < rows; r++) {
         const edge = (r === 0 ? -1 : 1) * (d / 2 - 0.2), inward = r === 0 ? 1 : -1;
@@ -504,6 +514,11 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "guard") { lightAt(0, 0, 2.0, 3.5); box(2.24, 0.3, 2.24, 0, 2.05, 0, dark ? 0x8a6d3a : 0xd1a95f); box(2.2, 2.5, 2.2, 0, 0, 0, K.white); box(2.8, 0.18, 2.8, 0, 2.5, 0, K.roofGrey); box(1.4, 0.9, 0.06, 0, 1.25, 1.12, K.glass); }
     else if (p.type === "gate") { cyl(0.14, 1.1, -2.4, 0, 0, K.pole); for (let i = 0; i < 7; i++) box(0.7, 0.12, 0.12, -2.0 + i * 0.7, 1.0, 0, i % 2 ? K.white : K.roofRed); }
     else if (p.type === "lamp") { lightAt(1.6, 6.5, 0, 8); cyl(0.16, 7, 0, 0, 0, K.pole, 0.11); box(1.8, 0.12, 0.12, 0.8, 6.8, 0, K.pole); box(0.6, 0.14, 0.3, 1.6, 6.66, 0, dark ? LAMP : K.white); }
+    else if (p.type === "parklamp") { lightAt(0, 6.4, 0, 11); cyl(0.1, 6.5, 0, 0, 0, K.pole, 0.07); box(1.6, 0.1, 0.3, 0, 6.5, 0, dark ? LAMP : K.white); }
+    else if (p.type === "spotlight") { lightAt(0, 7.5, 0.8, 10); cyl(0.14, 8, 0, 0, 0, K.pole, 0.1); box(1.8, 0.12, 0.12, 0, 7.95, 0, K.pole); for (const x of [-0.7, 0, 0.7]) { box(0.5, 0.42, 0.34, x, 7.5, 0.2, dark ? LAMP : K.white); box(0.54, 0.1, 0.38, x, 7.92, 0.2, K.pole); } }
+    else if (p.type === "solar") { lightAt(0, 4.3, 0.4, 7); cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(1.3, 0.05, 0.9, 0, 4.55, -0.1, K.glass); box(1.3, 0.05, 0.9, 0, 4.6, 0.05, K.glass); box(1.34, 0.05, 0.04, 0, 4.64, 0.45, K.pole); box(0.5, 0.12, 0.28, 0, 4.2, 0.35, dark ? LAMP : K.white); box(0.3, 0.42, 0.2, 0, 3.0, 0.15, K.white); }
+    else if (p.type === "bollard") { lightAt(0, 0.85, 0, 2.6); cyl(0.12, 0.8, 0, 0, 0, K.pole, 0.1); box(0.3, 0.1, 0.3, 0, 0.8, 0, dark ? LAMP : K.white); }
+    else if (p.type === "cctv") { cyl(0.09, 4.5, 0, 0, 0, K.pole, 0.07); box(0.12, 0.1, 0.5, 0, 4.25, 0.25, K.pole); box(0.24, 0.22, 0.6, 0, 4.4, 0.55, K.white); box(0.17, 0.15, 0.05, 0, 4.43, 0.86, K.glass); box(0.3, 0.04, 0.66, 0, 4.62, 0.55, K.roofGrey); }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     const hh = Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);
     hit.position.set(0, hh / 2, 0); hit.applyMatrix4(m); hit.visible = false; hit.userData.campus = p.id; part.group.add(hit); part.hits.push(hit);

@@ -9,7 +9,7 @@
 import { PROP_CATALOG } from "./props.pure";
 
 export type CampusSizing = "len" | "area" | "none";
-export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string }
+export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง — ไม่ใส่ = ของนอกอาคาร */ group?: "light" }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
   { type: "fence", label: "รั้วโปร่ง", hint: "ปรับความยาวได้", w: 12, d: 0.2, h: 1.6, size: "len" },
@@ -27,7 +27,12 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "mustang", label: "รถสปอร์ต (รถผู้บริหาร)", hint: "ขนาดตายตัว", w: 4.7, d: 1.95, h: 1.1, size: "none" },
   { type: "ambulance", label: "รถพยาบาล", hint: "ขนาดตายตัว", w: 5.4, d: 2, h: 2.6, size: "none" },
   { type: "gate", label: "ไม้กั้นรถ", hint: "", w: 5.4, d: 0.6, h: 1.2, size: "none" },
-  { type: "lamp", label: "เสาไฟ", hint: "", w: 2.4, d: 0.6, h: 7, size: "none" },
+  { type: "lamp", label: "เสาไฟถนน", hint: "", w: 2.4, d: 0.6, h: 7, size: "none", group: "light" },
+  { type: "parklamp", label: "เสาไฟส่องลานจอด", hint: "โคมเดี่ยว ส่องวงกว้าง", w: 1.6, d: 0.5, h: 6.5, size: "none", group: "light" },
+  { type: "spotlight", label: "สปอร์ตไลท์ (เสา 3 ดวง)", hint: "ส่องลานกว้าง", w: 1.8, d: 1.2, h: 8, size: "none", group: "light" },
+  { type: "solar", label: "ไฟโซล่าเซลล์", hint: "แผงโซล่าบนเสา ไม่ต้องเดินสาย", w: 1.4, d: 1.4, h: 4.5, size: "none", group: "light" },
+  { type: "bollard", label: "ไฟสนามเตี้ย", hint: "ส่องทางเดิน", w: 0.5, d: 0.5, h: 0.9, size: "none", group: "light" },
+  { type: "cctv", label: "กล้องวงจรปิดบนเสา", hint: "หันตามทิศของชิ้น", w: 1.2, d: 0.8, h: 4.5, size: "none", group: "light" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
   { type: "paved", label: "ลานพื้นพิมพ์ลาย", hint: "ปรับกว้างและลึกได้", w: 7, d: 24, h: 0.1, size: "area" },
   { type: "bikes", label: "มอเตอร์ไซค์จอดเรียง", hint: "", w: 3.6, d: 2, h: 1.1, size: "none" },
@@ -38,7 +43,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "transformer", label: "หม้อแปลงบนเสาคู่", hint: "", w: 1.4, d: 2.8, h: 8, size: "none" },
   { type: "hospsign", label: "ป้ายชื่อโรงพยาบาล", hint: "", w: 6.5, d: 0.3, h: 3.4, size: "none" },
 ];
-const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "flag", "pole", "transformer", "shrine"]);
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "flag", "pole", "transformer", "shrine"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
 export const CAMPUS_FURNITURE = "f:";
