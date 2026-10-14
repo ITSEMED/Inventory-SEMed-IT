@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBayFilled, parkingBays, pickCampusProp, campusDragsDirect } from "./campus-props.pure";
+import { CAMPUS_PROP_CATALOG, fillDefault, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBayFilled, parkingBays, pickCampusProp, campusDragsDirect } from "./campus-props.pure";
 
 test("คลังของวางระดับแคมปัส: ชนิดไม่ซ้ำ และขนาดตั้งต้นผ่านการปัดค่าโดยไม่เปลี่ยน", () => {
   const types = CAMPUS_PROP_CATALOG.map((p) => p.type);
@@ -73,4 +73,8 @@ test("ลานจอดรถ: จำนวนรถตามสัดส่ว
   assert.equal(p.fill, 0.45);
   assert.equal(normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: 0, w: 26, d: 18, fill: 3 })!.fill, 1);
   assert.equal(normalizeCampusProp({ type: "lotempty", x: 0, z: 0, rotation: 0, w: 26, d: 18, fill: 0.5 })!.fill, null);
+  // ป่า: ความหนาแน่นปัดทีละ 5% เหมือนลานจอด · ไม่ใส่ = null (ค่าตั้งต้น 100%)
+  assert.equal(normalizeCampusProp({ type: "forest", x: 0, z: 0, rotation: 0, w: 30, d: 20, fill: 0.62 })!.fill, 0.6);
+  assert.equal((normalizeCampusProp({ type: "forest", x: 0, z: 0, rotation: 0, w: 30, d: 20 }) as { fill?: number | null }).fill, null);
+  assert.equal(fillDefault("forest"), 1); assert.equal(fillDefault("parking"), 0.75);
 });

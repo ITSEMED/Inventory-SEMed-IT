@@ -16,7 +16,7 @@ import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, room
 import { bucketPlaced } from "@/lib/floorplan/prop-list.pure";
 import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_ROT_STEP, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
-import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, PARKING_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, FOREST_FILL_DEFAULT, PARKING_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -1688,6 +1688,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       <NumField label="ลึก" unit="ม." value={selCam.d} disabled={def.size !== "area"} onCommit={(v) => changeCampus(selCam, { d: v })} />
                       <NumField label="สูง" unit="ม." step={0.1} value={selCam.h ?? def.h} disabled={!def.tall} onCommit={(v) => changeCampus(selCam, { h: v })} />
                     </div>
+                    {selCam.type === "forest" && <>
+                      {/* ป่า: ความหนาแน่น (ผู้ใช้สั่ง 2569-10-14) — ต้นไม้แต่ละจุดสุ่มคงที่ เพิ่ม % แล้วต้นเดิมยังอยู่ที่เดิม · ป่าโปร่งลงยังช่วยให้ฉากเบาลงด้วย */}
+                      <div className="nxfp-sep" />
+                      <div className="nxfp-tfh"><b>ความหนาแน่น</b><span>0% = เหลือแต่พื้นป่า · 100% = ทึบเต็มที่</span></div>
+                      <div className="nxfp-tfg">
+                        <NumField label="ต้นไม้" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? FOREST_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
+                      </div>
+                    </>}
                     {selCam.type === "parking" && <>
                       {/* ลานจอดรถ: ตั้งจำนวนรถที่จอดอยู่ (0% = ลานโล่ง) — ช่องที่ว่างอยู่คือช่องที่รถขับเข้ามาจอด */}
                       <div className="nxfp-sep" />

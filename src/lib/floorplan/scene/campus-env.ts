@@ -15,7 +15,7 @@ import { pedWaits, speedFactors, type Rect, type Vehicle, type Walker } from "..
 import { WALK_SPEED } from "../person-pose.pure";
 import { inBox, rerouteAvoiding, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
-import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart, withIndex } from "./campus-models";
@@ -820,6 +820,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     const forest = () => {
       let sd = (p.id * 2246822519 + 977) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
       const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length) % a.length];
+      // ความหนาแน่น (p.fill): ตัดสินต่อจุดด้วยค่าสุ่มคงที่ของ (ชิ้น, จุด, ชั้น) หลังสุ่มตำแหน่งครบแล้ว — ลำดับ rnd() ไม่ขึ้นกับ % ต้นที่เหลือจึงอยู่ที่เดิมเสมอ
+      const dens = p.fill ?? FOREST_FILL_DEFAULT; let cell = 0; const keep = (layer: number) => parkingBayFilled(p.id, cell++, layer, dens);
       const C = dark
         ? { floor: 0x16261a, litter: 0x2b2a1c, moss: 0x18361f, leaf: [0x1a4a2e, 0x21542c, 0x173f2a, 0x2c5a26], bush: [0x1d4a2a, 0x24552a, 0x2d5a22], bark: 0x3e3226, inner: 0x6a5a44, rock: 0x4a4e52, cap: 0x6a5642, stem: 0x8a867e }
         : { floor: 0x5f8a4e, litter: 0x8a7a4e, moss: 0x4f7f3e, leaf: [0x2f8a52, 0x3e9a48, 0x2a7444, 0x5aa448], bush: [0x3f8f4a, 0x4fa04e, 0x6aa848], bark: 0x6e5238, inner: 0xd8b98a, rock: 0x8d9096, cap: 0xd9b38c, stem: 0xf1ece2 };
@@ -834,6 +836,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         const x = Math.max(-w / 2 + 0.8, Math.min(w / 2 - 0.8, gx + (rnd() - 0.5) * 3.4)), z = Math.max(-d / 2 + 0.8, Math.min(d / 2 - 0.8, gz + (rnd() - 0.5) * 3.4)), e = edge(x, z);
         if (rnd() > 0.4 + 0.55 * e) continue;
         const hgt = (5 + rnd() * 6) * (0.7 + 0.3 * e), palm = rnd() < 0.08, key = palm ? pick(["forest/tree_palmShort", "forest/tree_palmTall"]) : pick(TREES), leaf = pick(C.leaf), spin = rnd() * 6.28;
+        if (!keep(11)) continue;
         const parts = campusModel(key, { height: hgt });
         if (parts) tint(parts, (mat) => (mat === "woodBark" ? C.bark : leaf), x, z, spin);
         else { cyl((0.22 * hgt) / 6, hgt * 0.45, x, 0, z, C.bark, (0.16 * hgt) / 6); ball(hgt * 0.32, x, hgt * 0.68, z, leaf); }
@@ -844,12 +847,12 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         const x = gx + (rnd() - 0.5) * 1.4, z = gz + (rnd() - 0.5) * 1.4, e = edge(x, z), k = rnd();
         if (rnd() > 0.75 - 0.3 * e || Math.abs(x) > w / 2 - 0.3 || Math.abs(z) > d / 2 - 0.3) continue;
         const list = k < 0.45 ? BUSH : k < 0.7 ? FERN : GRASS, hgt = list === BUSH ? 0.7 + rnd() * 1.1 : list === FERN ? 0.6 + rnd() * 0.6 : 0.4 + rnd() * 0.5;
-        const col = pick(C.bush), parts = campusModel(pick(list), { height: hgt });
-        if (parts) tint(parts, () => col, x, z, rnd() * 6.28); else if (list === BUSH) ball(hgt * 0.6, x, hgt * 0.35, z, col);
+        const col = pick(C.bush), mk = pick(list), sp = rnd() * 6.28; if (!keep(12)) continue; const parts = campusModel(mk, { height: hgt });
+        if (parts) tint(parts, () => col, x, z, sp); else if (list === BUSH) ball(hgt * 0.6, x, hgt * 0.35, z, col);
       }
       // ขอนไม้ ตอไม้ หิน เห็ด กระจายบนพื้นป่า
       const area = w * d;
-      const scatter = (n: number, keys: string[], h0: number, h1: number, f: (mat: string) => number) => { for (let i = 0; i < n; i++) { const parts = campusModel(pick(keys), { height: h0 + rnd() * (h1 - h0) }); const x = (rnd() - 0.5) * Math.max(0, w - 1.5), z = (rnd() - 0.5) * Math.max(0, d - 1.5), s = rnd() * 6.28; if (parts) tint(parts, f, x, z, s); } };
+      const scatter = (n: number, keys: string[], h0: number, h1: number, f: (mat: string) => number) => { for (let i = 0; i < n; i++) { const k = pick(keys), hh = h0 + rnd() * (h1 - h0), x = (rnd() - 0.5) * Math.max(0, w - 1.5), z = (rnd() - 0.5) * Math.max(0, d - 1.5), s = rnd() * 6.28; if (!keep(13)) continue; const parts = campusModel(k, { height: hh }); if (parts) tint(parts, f, x, z, s); } };
       scatter(Math.round(area / 90), ["forest/log"], 0.35, 0.5, wood);
       scatter(Math.round(area / 80), ["forest/stump_old", "forest/stump_round"], 0.3, 0.55, wood);
       scatter(Math.round(area / 60), ["forest/rock_smallA", "forest/rock_largeA"], 0.25, 0.6, (mat) => (mat === "grass" ? C.moss : C.rock));

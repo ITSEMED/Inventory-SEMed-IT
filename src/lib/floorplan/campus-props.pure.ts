@@ -94,9 +94,14 @@ export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEnt
 /** ช่วงความสูงที่ตั้งได้ เทียบกับความสูงของคลัง */
 export const CAMPUS_H_MIN = 0.3, CAMPUS_H_MAX = 3;
 
-export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้จนกว่าจะปลดล็อกจากรายการ */ locked?: boolean; /** ลานจอดรถ: สัดส่วนช่องที่มีรถ 0–1 · null/ไม่ใส่ = PARKING_FILL_DEFAULT */ fill?: number | null }
+export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้จนกว่าจะปลดล็อกจากรายการ */ locked?: boolean; /** ลานจอดรถ: สัดส่วนช่องที่มีรถ 0–1 · ป่า: ความหนาแน่นของต้นไม้ 0–1 · null/ไม่ใส่ = ค่าตั้งต้นของชนิด (fillDefault) */ fill?: number | null }
 /** ลานจอดรถ: ค่าตั้งต้นของสัดส่วนช่องที่มีรถจอด (ผู้ใช้ปรับได้ทีละ 5% ในการ์ดของชิ้น) */
 export const PARKING_FILL_DEFAULT = 0.75, PARKING_FILL_STEP = 0.05;
+/** ป่า: ความหนาแน่นตั้งต้น 100% (เท่าก่อนมีค่านี้) ปรับทีละ 5% เหมือนลานจอด (ผู้ใช้สั่ง 2569-10-14) */
+export const FOREST_FILL_DEFAULT = 1;
+/** ชนิดที่มีค่า fill และค่าตั้งต้น */
+export const FILL_TYPES: Record<string, number> = { parking: PARKING_FILL_DEFAULT, forest: FOREST_FILL_DEFAULT };
+export const fillDefault = (type: string) => FILL_TYPES[type] ?? PARKING_FILL_DEFAULT;
 /** ช่องจอด (แถว r ลำดับ i) ของลานชิ้นนี้มีรถไหม — สุ่มแบบคงที่ตามรหัสของชิ้นและช่อง เพิ่มสัดส่วนแล้วช่องเดิมยังมีรถอยู่ (เติมเพิ่ม ไม่สลับ) */
 export function parkingBayFilled(id: number, i: number, r: number, fill: number | null | undefined): boolean {
   const f = fill ?? PARKING_FILL_DEFAULT; if (f <= 0) return false; if (f >= 1) return true;
@@ -116,7 +121,7 @@ export function normalizeCampusProp<T extends Omit<CampusProp, "id">>(p: T): T |
   return {
     ...p, x: clamp(snap(p.x), -CAMPUS_RANGE, CAMPUS_RANGE), z: clamp(snap(p.z), -CAMPUS_RANGE, CAMPUS_RANGE), rotation,
     w: def.size === "none" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
-    ...("fill" in p || p.type === "parking" ? { fill: p.type === "parking" && typeof p.fill === "number" && Number.isFinite(p.fill) ? clamp(Math.round(p.fill / PARKING_FILL_STEP) * PARKING_FILL_STEP, 0, 1) : null } : {}),
+    ...("fill" in p || p.type in FILL_TYPES ? { fill: p.type in FILL_TYPES && typeof p.fill === "number" && Number.isFinite(p.fill) ? clamp(Math.round(Math.round(p.fill / PARKING_FILL_STEP) * PARKING_FILL_STEP * 100) / 100, 0, 1) : null } : {}),
     h: def.tall && typeof p.h === "number" && Number.isFinite(p.h) && Math.abs(p.h - def.h) > 0.049 ? clamp(Math.round(p.h * 10) / 10, Math.round(def.h * CAMPUS_H_MIN * 10) / 10, Math.round(def.h * CAMPUS_H_MAX * 10) / 10) : null,
   };
 }
