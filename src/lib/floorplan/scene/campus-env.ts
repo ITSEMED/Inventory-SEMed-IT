@@ -16,7 +16,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelsReady, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
+import { campusModel, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -540,6 +540,8 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
 export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { people: CrowdColors; still?: boolean }): EnvPart & { hits: THREE.Mesh[] } {
   const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
+  /** ช่องที่เว้นว่างในแถวมอเตอร์ไซค์/จักรยาน ให้คันที่ขี่เข้ามาจอด (parkingArrivals) — ภาพย่อในคลังและโหมดลดการเคลื่อนไหวจอดเต็มแถว */
+  const moving = !!live && !live.still, freeSlot = (p: CampusProp, n: number) => (moving ? Math.abs(p.id) % n : -1);
   /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
   const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [];
   /** บานประตูที่ขยับเองเมื่อพนักงานเดินมาถึง (ประตูรั้วบานเลื่อนเล็ก) — slide เลื่อนตามแกน x ของชิ้น */
@@ -688,16 +690,17 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       }
     }
     // มอเตอร์ไซค์จอดเรียง: โมเดลคละแบบจากไฟล์ จอดเคียงกันหันหน้าไปทาง +z ของชิ้น · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
-    else if (p.type === "bikes" && campusModelsReady()) { for (let i = 0; i < 4; i++) { const parts = campusModel(GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length], { len: 1.9 }); for (const { mat, color, geo } of parts ?? []) b.geo(generalTone(mat, color, K.cars[(i + 2) % K.cars.length], dark, K.glass), geo.rotateY(-Math.PI / 2).translate(-1.35 + i * 0.9, 0, 0).applyMatrix4(m)); } }
+    else if (p.type === "bikes" && campusModelsReady()) { for (let i = 0; i < 4; i++) { if (i === freeSlot(p, 4)) continue; const parts = campusModel(GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length], { len: 1.9 }); for (const { mat, color, geo } of parts ?? []) b.geo(generalTone(mat, color, K.cars[(i + 2) % K.cars.length], dark, K.glass), geo.rotateY(-Math.PI / 2).translate(-1.35 + i * 0.9, 0, 0).applyMatrix4(m)); } }
     else if (p.type === "bicycles") {
       // จักรยานจอดเรียง 3 คัน (เคียงกัน) · ยังโหลดไม่เสร็จ = โครงเส้นบาง ๆ
       for (let i = 0; i < 3; i++) {
-        const x = -0.8 + i * 0.8, parts = campusModel("bicycle", { len: 1.72 });
+        if (i === freeSlot(p, 3)) continue;
+        const x = -0.8 + i * 0.8, parts = campusModel(GENERAL_BICYCLES[(i + Math.abs(p.id)) % GENERAL_BICYCLES.length], { len: 1.72 });
         if (parts) for (const { mat, color, geo } of parts) b.geo(generalTone(mat, color, K.cars[(i + Math.abs(p.id)) % K.cars.length], dark, K.glass), geo.rotateY(-Math.PI / 2).translate(x, 0, 0).applyMatrix4(m));
         else { for (const z of [-0.55, 0.55]) cyl(0.33, 0.04, x, 0, z, DARK_PART); box(0.04, 0.05, 1.1, x, 0.55, 0, K.cars[i % K.cars.length]); box(0.04, 0.5, 0.04, x, 0.4, -0.2, K.cars[i % K.cars.length]); }
       }
     }
-    else if (p.type === "bikes") { for (let i = 0; i < 4; i++) for (const [key, list] of bikeParts()) { if (key === "rider" || key === "skin") continue; for (const g of list) b.geo(key === "paint" ? K.cars[(i + 2) % K.cars.length] : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).translate(-1.275 + i * 0.85, 0, 0).applyMatrix4(m)); } }
+    else if (p.type === "bikes") { for (let i = 0; i < 4; i++) if (i !== freeSlot(p, 4)) for (const [key, list] of bikeParts()) { if (key === "rider" || key === "skin") continue; for (const g of list) b.geo(key === "paint" ? K.cars[(i + 2) % K.cars.length] : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).translate(-1.275 + i * 0.85, 0, 0).applyMatrix4(m)); } }
     else if (p.type === "fountain") { box(1.9, 0.55, 5.6, 0, 0, 0, dark ? 0x1c1f24 : 0x3c4046); box(1.6, 0.45, 5.2, 0, 0.55, 0, K.hedge); cyl(0.14, 1.5, 0, 0.55, -1.6, K.trunk, 0.1); ball(1.1, 0, 2.55, -1.6, K.tree); ball(0.8, 0.35, 1.85, -0.6, K.tree); cyl(0.55, 0.5, 0, 0.55, 1.9, K.white); cyl(0.46, 0.04, 0, 1.05, 1.9, K.glass); cyl(0.07, 0.5, 0, 1.05, 1.9, K.white, 0.03); }
     else if (p.type === "shrine") { box(1.5, 0.45, 1.5, 0, 0, 0, K.walk); cyl(0.16, 0.9, 0, 0.45, 0, K.white, 0.12); box(1.1, 0.1, 1.1, 0, 1.35, 0, K.white); box(0.7, 0.45, 0.7, 0, 1.45, 0, K.white); box(1.2, 0.12, 1.2, 0, 1.9, 0, K.roofGrey); box(0.7, 0.2, 0.7, 0, 2.02, 0, K.roofGrey); box(0.25, 0.2, 0.25, 0, 2.22, 0, K.roofGrey); }
     else if (p.type === "ramp") { box(4.4, 0.16, 1.3, 0, 0, 0, K.walk); for (const z of [-0.7, 0.7]) { box(4.4, 0.08, 0.06, 0, 0.8, z, K.pole); for (const x of [-2.1, 0, 2.1]) box(0.06, 0.62, 0.06, x, 0.2, z, K.pole); } }
@@ -868,7 +871,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
   part.live ??= []; const host = { group: part.group, live: part.live }, mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
   const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
-  type Car = { rig: ReturnType<typeof vehicleRig>; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
+  type Car = { rig: ReturnType<typeof vehicleRig>; rider?: ReturnType<typeof vehicleRig>; v: number; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
   const cars: Car[] = [], specs: PersonSpec[] = [];
   for (const p of list) {
     if (p.type !== "parking") continue;
@@ -891,9 +894,26 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       const gap = 18 + 14 * j, S = Tb + gap + Ta, stay = 40 + 25 * j, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 37 + Math.abs(p.id) * 13;
       const look = Math.abs(p.id) * 3 + j * 5, model = GENERAL_CARS[(look + j) % GENERAL_CARS.length];
       const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look));
-      cars.push({ rig, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B[0], C[1] - B[1])], Ta, Tb, S, total, ph });
+      cars.push({ rig, v: ARRIVE_SPEED, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B[0], C[1] - B[1])], Ta, Tb, S, total, ph });
       specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
     }
+  }
+  // มอเตอร์ไซค์/จักรยาน: ขี่จากซอยเข้ามาจอดช่องที่เว้นไว้ (หัวไปทาง +z ของชิ้น) คนขี่ลงเดินเข้าโถง 115 แล้วกลับมาถอยออกขี่ไป
+  for (const p of list) {
+    if (p.type !== "bikes" && p.type !== "bicycles") continue;
+    const moto = p.type === "bikes", n = moto ? 4 : 3, i = Math.abs(p.id) % n, th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
+    const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
+    const sx = moto ? -1.35 + i * 0.9 : -0.8 + i * 0.8, C = W(sx, 0), A = W(sx, -2.8), lane = A[0] > 24 ? 25.25 : 22.75, Rn: Pt = [lane, A[1]];
+    if (Math.abs(A[0] - 24) > 40) continue;
+    const v = moto ? 4.5 : 3, inP: Pt[] = [[lane, A[1] - 40], Rn, A, C], backP: Pt[] = [C, A], outP: Pt[] = [A, Rn, [lane, A[1] + 40]];
+    const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / v, Tb = backL[1] / 1.5 + outL[outL.length - 1] / v;
+    const walk: Pt[] = [W(sx + 0.55, 0.2), W(sx + 0.55, -2.8), [SOI, A[1]], ...TO_115], wl = lens(walk);
+    const look = Math.abs(p.id) * 5 + 2, gap = 25 + (Math.abs(p.id) % 3) * 9, S = Tb + gap + Ta, stay = 50 + (Math.abs(p.id) % 4) * 12, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = Math.abs(p.id) * 17;
+    const key = moto ? GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length] : GENERAL_BICYCLES[(i + Math.abs(p.id)) % GENERAL_BICYCLES.length], tone = travelTone(dark, K.cars[(i + 2) % K.cars.length], K, people, look);
+    const rig = vehicleRig(host, liveMat, key, { len: moto ? 1.9 : 1.72 }, moto ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : bicycleParts, tone);
+    const rider = vehicleRig(host, liveMat, null, { len: 1 }, () => riderParts(moto), tone);
+    cars.push({ rig, rider, v, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - A[0], C[1] - A[1])], Ta, Tb, S, total, ph });
+    specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
   }
   if (!cars.length) return;
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE); part.group.add(...crowd.meshes); part.live.push(...crowd.meshes);
@@ -905,11 +925,13 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       const u = (((ts + car.ph) % car.total) + car.total) % car.total, back = car.backL[1] / 1.5;
       let pose: [number, number, number] | null;
       if (u < back) { const [x, z] = at(car.backP, car.backL, u * 1.5); pose = [x, z, car.park[2]]; }                 // ถอยออกจากช่อง (หัวรถยังหันเข้าช่อง)
-      else if (u < car.Tb) pose = at(car.outP, car.outL, (u - back) * ARRIVE_SPEED);                                        // ขับออกไปทางปลายซอย
+      else if (u < car.Tb) pose = at(car.outP, car.outL, (u - back) * car.v);                                               // ขับออกไปทางปลายซอย
       else if (u < car.S - car.Ta) pose = null;                                                                               // ไปแล้ว
-      else if (u < car.S) pose = at(car.inP, car.inL, (u - (car.S - car.Ta)) * ARRIVE_SPEED);                               // ขับเข้ามาจอด
+      else if (u < car.S) pose = at(car.inP, car.inL, (u - (car.S - car.Ta)) * car.v);                                      // ขับเข้ามาจอด
       else pose = car.park;                                                                                                   // จอดอยู่ (คนขับเดินเข้าอาคาร)
       car.rig.set(pose ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero);
+      // คนขี่: เห็นเฉพาะตอนขี่ (จอดแล้วลงเดิน — ตัวคนเดินเป็นของ crowd)
+      car.rider?.set(pose && pose !== car.park ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero);
     }
     crowd.update(ts, dt, false);
     // ประตูอัตโนมัติของ 115 รับรู้คนที่เดินมาจากลานจอดด้วย (ต่อท้ายคนเดินของ buildCampusEnv ที่เขียนไว้ก่อนในเฟรมเดียวกัน)
