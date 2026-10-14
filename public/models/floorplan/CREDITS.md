@@ -43,3 +43,19 @@
 **แบบคมชัด `hq/*.glb`** (รถบริษัทและรถผู้บริหาร — ผู้ใช้สั่ง 2569-10-14): ไฟล์ต้นฉบับเดียวกับแถวด้านบนของแต่ละคัน (`toyota-chr`, `ford-mustang`, `mini-cooper-se`, `toyota-hilux-canopy`, `toyota-coaster`) เก็บลายผิวและวัสดุไว้ ตัดภายใน ลงสีและแยกหลังคาตามคันจริง ลดความละเอียดน้อย บีบอัด meshopt + ลายผิว webp 1024 px · ไฟล์ `general/*.glb` แปลงใหม่ที่ราว 20,000 สามเหลี่ยม (รถเก๋ง) / 6,000 (มอเตอร์ไซค์) บีบอัด meshopt
 
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)
+
+แปลงจากไฟล์ต้นฉบับ 1K: ลายผิวเป็น WebP · ท้องฟ้า HDR ตัดค่าสว่างจัด (ดวงอาทิตย์) และย่อเหลือ 512×256 (สคริปต์ `docs/floorplan-ultra-prototype/pack.py`)
+
+| ไฟล์ | ใช้เป็น | ต้นฉบับ | สัญญาอนุญาต | ที่มา |
+|---|---|---|---|---|
+| `ultra/Asphalt025C-*.webp` | ถนน ลานจอด | Asphalt 025 C | CC0 | https://ambientcg.com/view?id=Asphalt025C |
+| `ultra/Plaster001-*.webp` | ผนังปูนฉาบ | Plaster 001 | CC0 | https://ambientcg.com/view?id=Plaster001 |
+| `ultra/Concrete034-*.webp` | คอนกรีต หลังคาดาดฟ้า ผิวเปียกของพื้นที่มีภาพ | Concrete 034 | CC0 | https://ambientcg.com/view?id=Concrete034 |
+| `ultra/Grass004-*.webp` | สนามหญ้า ที่ดินว่าง | Grass 004 | CC0 | https://ambientcg.com/view?id=Grass004 |
+| `ultra/RoofingTiles013A-*.webp` | หลังคากระเบื้อง | Roofing Tiles 013 A | CC0 | https://ambientcg.com/view?id=RoofingTiles013A |
+| `ultra/PavingStones130-*.webp` | ทางเท้า | Paving Stones 130 | CC0 | https://ambientcg.com/view?id=PavingStones130 |
+| `ultra/sky-day.hdr` | ท้องฟ้ากลางวัน | Kloofendal 48d Partly Cloudy (Pure Sky) | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `ultra/sky-rain.hdr` | ท้องฟ้ามีเมฆ/ฝน | Overcast Soil (Pure Sky) | CC0 | https://polyhaven.com/a/overcast_soil_puresky |
+| `ultra/sky-night.hdr` | ท้องฟ้ากลางคืน | Satara Night | CC0 | https://polyhaven.com/a/satara_night |

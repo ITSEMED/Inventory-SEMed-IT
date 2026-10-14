@@ -29,8 +29,17 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   showFps?: boolean;
   /** แสงและอากาศของฉาก (ไม่ใส่ = ค่ามาตรฐาน) */
   atmos?: SceneAtmos;
+  /**
+   * โหมด Ultra (scene/ultra.ts): 0 = ปิด · 1–3 = ระดับ A/B/C · ระหว่างโหลดไฟล์ครั้งแรกฉากเป็นภาพปกติ
+   * onUltra = สถานะ (loading → on หรือ fail) · onUltraSlow = วาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที (หน้าเว็บลดระดับลงหนึ่งขั้น)
+   */
+  ultra?: 0 | 1 | 2 | 3;
+  /** เพดานของ devicePixelRatio (คุณภาพภาพ: 2 สูง · 1.25 สมดุล · 0.75 ต่ำ · Ultra ใช้ 1.5) — ใส่ซ้ำหลังฉากถูกสร้างใหม่ให้เอง */
+  pixelCap?: number;
+  onUltra?: (state: "loading" | "on" | "fail") => void;
+  onUltraSlow?: () => void;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, ultra = 0, pixelCap = 2, onUltra, onUltraSlow, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -41,8 +50,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props, tours]), [pins, desks, props, tours]);
   const viewSignature = JSON.stringify(view);
   const campusSignature = useMemo(() => JSON.stringify(campusProps), [campusProps]);
-  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported });
-  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported }; });
+  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported, onUltra, onUltraSlow });
+  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported, onUltra, onUltraSlow }; });
   const darkNow = () => live.current.sceneDark ?? isDark();
   const builtPins = useRef(""), builtCampus = useRef("");
 
@@ -95,6 +104,25 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   useEffect(() => { handle.current?.setHiddenParts(hiddenKey ? hiddenKey.split("|") : []); }, [hiddenKey, ready]);
   const hideKey = (hideKinds ?? []).join("|");
   useEffect(() => { handle.current?.setHideKinds(hideKey ? hideKey.split("|") : []); }, [hideKey, ready]);
+  useEffect(() => { handle.current?.setQuality(pixelCap); }, [pixelCap, ready]);
+  // โหมด Ultra: ฉากใหม่ (frame เปลี่ยน) ก็ต้องเปิดซ้ำ — ready เปลี่ยนทุกครั้งที่ฉากถูกสร้าง
+  useEffect(() => {
+    const h = handle.current; if (!h) return;
+    let dead = false;
+    if (ultra) live.current.onUltra?.("loading");
+    void h.setUltra(ultra).then((ok) => { if (!dead && ultra) live.current.onUltra?.(ok ? "on" : "fail"); });
+    if (!ultra) return () => { dead = true; };
+    // ลดระดับเอง: นับวินาทีที่วาดได้ต่ำกว่า 45 fps ติดกัน (0 = ไม่ได้วาด เช่น แท็บเบื้องหลัง — ไม่นับ) · ครบ 5 วินาทีแจ้งหน้าเว็บหนึ่งครั้ง
+    // 6 วินาทีแรกหลังเปิด/เปลี่ยนระดับไม่นับ (โหลดไฟล์ คอมไพล์ shader)
+    let slow = 0, grace = 6;
+    const id = window.setInterval(() => {
+      if (grace > 0) { grace--; return; }
+      const v = h.fps(); if (!v) return;
+      slow = v < 45 ? slow + 1 : 0;
+      if (slow >= 5) { slow = 0; grace = 6; live.current.onUltraSlow?.(); }
+    }, 1000);
+    return () => { dead = true; window.clearInterval(id); };
+  }, [ultra, ready]);
   // ป้าย FPS: อ่านค่าจากฉากทุกครึ่งวินาทีแล้วเขียนลง DOM ตรง ๆ (ไม่ผ่าน state — ไม่ให้หน้าทั้งหน้า render ซ้ำทุกครึ่งวินาที)
   // จุดสี: เขียว ≥50 · ส้ม 30–49 · แดง <30 (แบบ C ที่ผู้ใช้เลือก 2569-10-14, docs/mockups/floorplan-fps-hud-nx.src.html)
   const fpsRef = useRef<HTMLDivElement>(null);

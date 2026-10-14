@@ -41,6 +41,7 @@ import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
 import { FLOOR_FINISH_TILE, wallFinishColor } from "../finishes.pure";
 import { floorFinishTexture } from "./finishes";
+import type { UltraEngine, UltraTier } from "./ultra";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
@@ -147,6 +148,11 @@ export interface FloorSceneHandle {
   setHideKinds(kinds: string[]): void;
   /** เฟรมต่อวินาทีที่วาดจริง (เฉลี่ยทุกครึ่งวินาที) — 0 = ยังไม่ได้วาด / ฉากพ้นจอ */
   fps(): number;
+  /**
+   * โหมด Ultra (scene/ultra.ts): 0 = ปิด · 1–3 = ระดับ A/B/C — ครั้งแรกโหลดลายผิวและท้องฟ้า (~4.6 MB) ก่อน ระหว่างนั้นฉากเป็นภาพปกติ
+   * คืน false = โหลดไม่สำเร็จ (ฉากยังเป็นภาพปกติ)
+   */
+  setUltra(tier: 0 | UltraTier): Promise<boolean>;
   dispose(): void;
 }
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
@@ -207,11 +213,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
   let floors: FloorG[] = [], lightsOn = false, hiddenParts = new Set<string>();
   const skyCache = new Map<string, THREE.CanvasTexture>();
+  /** ultra = เครื่องวาดของโหมด Ultra ที่ใช้อยู่ (null = ภาพปกติ) · ultraKit = ตัวที่โหลดไว้แล้ว เปิดซ้ำไม่ต้องโหลดใหม่ */
+  let ultra: UltraEngine | null = null, ultraKit: Promise<UltraEngine | null> | null = null, ultraGen = 0;
   let atmos: SceneAtmos = ATMOS_DEFAULT, hemiL: THREE.HemisphereLight | null = null, sunL: THREE.DirectionalLight | null = null, rainObj: THREE.LineSegments | null = null, fogOn = false;
   /** ใช้ค่าแสงและอากาศกับฉากปัจจุบัน · recompile = เปิด/ปิดหมอกต้องคอมไพล์ shader ของวัสดุใหม่ (หมอกเป็นค่าที่ฝังตอนคอมไพล์) */
   function applyAtmos(recompile: boolean) {
     const K = palette(dark), w = atmos.weather, ks = w === "clear" ? 1 : w === "cloudy" ? 0.45 : w === "rain" ? 0.3 : 0.5, ka = w === "cloudy" ? 1.12 : w === "rain" ? 0.95 : 1;
-    if (hemiL) hemiL.intensity = K.hemi * Math.PI * atmos.amb * ka;
+    // Ultra: แสงเติมส่วนใหญ่มาจากท้องฟ้า 360° (scene.environment) — ลดแสง Hemisphere ลง ไม่งั้นเงาจางและภาพขาวซีด
+    if (hemiL) hemiL.intensity = K.hemi * Math.PI * atmos.amb * ka * (ultra ? 0.35 : 1);
+    ultra?.setAtmos(dark, w);
     if (sunL) {
       const a = (atmos.az * Math.PI) / 180, e = (clamp(atmos.el, 4, 88) * Math.PI) / 180;
       sunL.intensity = K.sun * Math.PI * atmos.sun * ks; sunL.position.set(150 * Math.cos(e) * Math.sin(a), 150 * Math.sin(e), 150 * Math.cos(e) * Math.cos(a));
@@ -335,6 +345,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
       for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
+      // โหมด Ultra สลับวัสดุไว้ (ultra.ts adopt) — วัสดุเดิมเก็บที่ userData.ultraOrig ทิ้งด้วย (ภาพใช้ร่วมกับตัวคู่ ทิ้งไปแล้วข้างบน)
+      (m.userData?.ultraOrig as THREE.Material | undefined)?.dispose();
     });
   }
   /**
@@ -395,6 +407,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const grid = new THREE.GridHelper(280, 56, K.grid, K.grid);
     (grid.material as Mat).transparent = true; (grid.material as Mat).opacity = 0.55; grid.position.y = -0.5; grid.visible = !hasEnv; scene.add(grid);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(hasEnv ? 900 : 420, hasEnv ? 900 : 420), new THREE.MeshLambertMaterial({ color: hasEnv ? campusLand(dark) : K.ground, transparent: !hasEnv, opacity: hasEnv ? 1 : 0.8, depthWrite: hasEnv }));
+    if (hasEnv) (ground.material as THREE.Material).userData.finish = "land";
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
     const mTree = new THREE.MeshLambertMaterial({ color: K.tree }), mTrunk = new THREE.MeshLambertMaterial({ color: K.trunk });
     if (!hasEnv) TREES.forEach(([x, z], i) => {
@@ -920,7 +933,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
     if (shadowDirty || ++shadowTick % 2 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
-    renderer.render(scene, cam); placeOverlay();
+    if (ultra) ultra.render(scene, cam); else renderer.render(scene, cam);
+    placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
   // ไม่จำกัดเฟรม (ผู้ใช้สั่ง 2569-10-14 — เดิมมีเพดาน ~60) วาดทุกครั้งที่เบราว์เซอร์เรียก = เท่าอัตรารีเฟรชของจอ (60/120/144 Hz)
@@ -933,7 +947,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
-  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
+  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); ultra?.adopt(scene); frame(performance.now()); } };
   /**
    * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileAsync) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
@@ -941,7 +955,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let warming = false;
   const warmThenFlush = () => {
     if (dead) return; warming = true;
-    renderer.compileAsync(scene, cam).catch(() => {}).finally(() => { warming = false; flush(); });
+    // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
+    if (ultra) ultra.adopt(scene);
+    (ultra ? ultra.warm(scene, cam) : renderer.compileAsync(scene, cam)).catch(() => {}).finally(() => { warming = false; flush(); });
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
@@ -1154,11 +1170,26 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setQuality(q) { quality = q; size(); flush(); },
     setHideKinds(kinds) { hideKinds = new Set(kinds); applyHideKinds(); flush(); },
     fps() { return onScreen ? fpsVal : 0; },
+    async setUltra(tier) {
+      const my = ++ultraGen;
+      if (!tier) {
+        if (ultra) { ultra.release(scene); ultra = null; renderer.toneMapping = THREE.NoToneMapping; applyAtmos(false); flush(); }
+        return true;
+      }
+      ultraKit ??= import("./ultra").then((m) => m.loadUltra(renderer)).catch(() => null);
+      const kit = await ultraKit;
+      if (!kit) { ultraKit = null; return false; }
+      // ระหว่างโหลดผู้ใช้เปลี่ยนใจ (กดระดับอื่นหรือปิด) หรือปิดหน้าไปแล้ว — ทำตามคำสั่งล่าสุด
+      if (dead || my !== ultraGen) return true;
+      kit.setTier(tier);
+      if (!ultra) { ultra = kit; applyAtmos(false); warmThenFlush(); } else flush();
+      return true;
+    },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
-      for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); renderer.dispose();
+      for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); void ultraKit?.then((k) => k?.dispose()); renderer.dispose();
     },
   };
 }

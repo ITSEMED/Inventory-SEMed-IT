@@ -25,6 +25,7 @@ import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusS
 import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { NxFloorEditor } from "./nx-floor-editor";
+import { UltraDialog } from "./ultra-dialog";
 
 /**
  * แผนผังอาคาร 3 มิติ /network/floorplan — แบบ C "ตึกจำลอง" (docs/mockups/floorplan-nx-minimal-c.html)
@@ -44,6 +45,13 @@ const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "
 /** รายการในแผงขวาเลื่อนในกรอบของตัวเอง (.nxfp-rows) — หน้าหนึ่งจึงยาวได้ */
 const PER_PAGE = 30;
 /** สวิตช์ "แสดงในฉาก" ของเมนูมุมมอง: [ชนิด (HideKind ใน campus-env.ts), ป้าย, คำอธิบาย] — ของที่ซ่อนยังคำนวณการเคลื่อนต่อ แค่ไม่วาด */
+/** คุณภาพภาพในเมนู "มุมมอง" (ผู้ใช้เลือกแบบปุ่ม 4 ช่อง 2569-10-14 · "ประหยัด" เปลี่ยนเป็น "ต่ำ") */
+type Quality = "0.75" | "1.25" | "2" | "ultra";
+const QUALITY_ROWS: [Quality, string][] = [["0.75", "ต่ำ"], ["1.25", "สมดุล"], ["2", "สูง"], ["ultra", "Ultra"]];
+const QUALITY_NOTE: Record<Quality, string> = {
+  "0.75": "ต่ำ = ความละเอียดต่ำลง เครื่องช้าลื่นขึ้น", "1.25": "สมดุล = ความละเอียดกลาง", "2": "สูง = ภาพปกติ ความละเอียดเต็มจอ",
+  ultra: "Ultra = ลายผิวจริง แสงท้องฟ้า เงาในซอก ไฟเรือง และพื้นเปียกสะท้อนตอนฝน (โหมดโชว์)",
+};
 const HIDE_ROWS: [kind: string, label: string, tip: string][] = [
   ["tree", "ต้นไม้และป่า", "ต้นไม้ ป่า และพื้นที่รกที่วางรอบแคมปัส"],
   ["house", "บ้านรอบ ๆ", "หมู่บ้านข้างเคียงและร้านค้าหน้าบ้าน (ไม่รวมอาคารของเรา)"],
@@ -272,7 +280,24 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [dock, setDock] = useState<"sel" | "list" | "atm">("list");
   /** เมนู "มุมมอง" ของแถบเครื่องมือ · quality = คุณภาพภาพที่เลือกไว้ (เมนูถูกถอดออกจากหน้าเมื่อปิด จึงต้องจำค่าเอง) */
   const [viewMenu, setViewMenu] = useState(false);
-  const [quality, setQuality] = useState("2");
+  /**
+   * คุณภาพภาพ (จำในเครื่อง nxfp-quality): ตัวเลข = เพดาน devicePixelRatio · ultra = โหมดโชว์ (scene/ultra.ts — docs/handoff-floorplan-ultra.md)
+   * ultraTier = ระดับที่ใช้อยู่ (3 = C เต็ม · ลดลงเองเมื่อเครื่องช้า ไม่จำ) · ultraState = สถานะการโหลด · ultraAsk = ป๊อปอัปก่อนเปิด
+   * โหมดแก้ไข = ภาพปกติชั่วคราว (ผู้ใช้ตัดสิน 2569-10-14) ออกแล้วกลับเป็น Ultra · ในอาคาร/ในชั้น = ภาพปกติ (Ultra ทำเฉพาะระดับแคมปัส —
+   * วัดแล้วระดับอาคารที่สภาพแวดล้อมจางโปร่งแสงทั้งฉากได้แค่ ~30 fps)
+   */
+  const [quality, setQualityState] = useState<Quality>("2");
+  const [ultraTier, setUltraTier] = useState<1 | 2 | 3>(3);
+  const [ultraState, setUltraState] = useState<"loading" | "on" | "fail" | null>(null);
+  const [ultraAsk, setUltraAsk] = useState(false);
+  useEffect(() => { try { const q = localStorage.getItem("nxfp-quality"); if (QUALITY_ROWS.some(([v]) => v === q)) setQualityState(q as Quality); } catch { /* ไม่มีที่เก็บ = สูง */ } }, []);
+  const pickQuality = (q: Quality) => { setQualityState(q); if (q === "ultra") setUltraTier(3); try { localStorage.setItem("nxfp-quality", q); } catch { /* ไม่จำก็ได้ */ } };
+  const askUltra = () => { let skip = false; try { skip = localStorage.getItem("nxfp-ultra-noask") === "1"; } catch { /* ถามทุกครั้ง */ } if (skip) pickQuality("ultra"); else { setUltraAsk(true); setViewMenu(false); } };
+  const ultraSlow = () => {
+    if (ultraTier > 1) { const t = (ultraTier - 1) as 1 | 2; setUltraTier(t); toast.message(`ลดคุณภาพภาพเป็น Ultra ${"ABC"[t - 1]} แล้ว`, { description: "เครื่องวาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที · กลับไปเลือกเองได้ที่ มุมมอง → คุณภาพภาพ" }); }
+    else { pickQuality("2"); toast.message("ปิด Ultra แล้ว — ใช้คุณภาพสูงแทน", { description: "เครื่องนี้วาด Ultra ระดับต่ำสุดได้ไม่ถึง 45 fps" }); }
+  };
+  const onUltra = (st: "loading" | "on" | "fail") => { setUltraState(st); if (st === "fail") { pickQuality("2"); toast.error("โหลดไฟล์ของโหมด Ultra ไม่สำเร็จ — ใช้ภาพปกติไปก่อน"); } };
   useEffect(() => {
     if (!viewMenu) return;
     const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest(".nxfp-vmenu, .nxfp-vbtn")) setViewMenu(false); };
@@ -348,6 +373,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
 
   const b = at.b !== null && buildings[at.b] ? at.b : null, f = b !== null && at.f !== null && buildings[b].floors[at.f] ? at.f : null;
   const level = b === null ? "campus" : f === null ? "building" : "floor";
+  const ultraOn = quality === "ultra" && !canAct && level === "campus";
+  const qualityNote = quality !== "ultra" ? QUALITY_NOTE[quality]
+    : canAct ? "อยู่ในโหมดแก้ไข — แสดงภาพปกติชั่วคราว"
+    : level !== "campus" ? "ในอาคารแสดงภาพปกติ — Ultra ใช้ที่ภาพรวมแคมปัส"
+    : ultraState === "loading" ? "กำลังโหลดไฟล์ของ Ultra…"
+    : ultraTier < 3 ? `Ultra ${"ABC"[ultraTier - 1]} — ลดระดับเองเพราะเครื่องวาดไม่ทัน` : QUALITY_NOTE.ultra;
   const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
 
   function go(nb: number | null, nf: number | null) {
@@ -1140,7 +1171,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={hideKinds} showFps={showFps} atmos={atmos} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={hideKinds} showFps={showFps} atmos={atmos} ultra={ultraOn ? ultraTier : 0} pixelCap={ultraOn ? 1.5 : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -1160,11 +1191,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     <hr />
                     {level !== "campus" && <button className="row" title="อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 · เห็นผลตอนฉากเป็นกลางคืน" onClick={() => setLightMode(lightMode === "auto" ? "on" : lightMode === "on" ? "off" : "auto")}>ไฟในอาคาร<span className="val">{lightMode === "auto" ? "อัตโนมัติ" : lightMode === "on" ? "เปิด" : "ปิด"}</span></button>}
                     <button className="row" onClick={() => { setDock("atm"); setViewMenu(false); if (hud) setHudShow((v) => (v.list ? v : { ...v, list: true })); scrollTo(sideBox.current); }}>แสงและอากาศ<span className="val">ปรับ</span></button>
-                    <label className="row">คุณภาพภาพ
-                      <select aria-label="คุณภาพภาพ 3 มิติ" value={quality} onChange={(e) => { setQuality(e.target.value); stageRef.current?.setQuality(Number(e.target.value)); }}>
-                        <option value="2">สูง</option><option value="1.25">สมดุล</option><option value="0.75">ประหยัด</option>
-                      </select>
-                    </label>
+                    <div className="nxfp-q">
+                      <span id="nxfp-q-l">คุณภาพภาพ</span>
+                      <div className="opts" role="group" aria-labelledby="nxfp-q-l">
+                        {QUALITY_ROWS.map(([v, label]) => <button key={v} type="button" aria-pressed={quality === v} onClick={() => (v === "ultra" ? (quality !== "ultra" && askUltra()) : pickQuality(v))}>{label}</button>)}
+                      </div>
+                      <span className="note" aria-live="polite">{qualityNote}</span>
+                    </div>
                     <button className="row" role="switch" aria-checked={showFps} title="จำนวนภาพต่อวินาทีที่เครื่องนี้วาดได้ — จุดเขียว ≥50 · ส้ม 30–49 · แดง ต่ำกว่า 30" onClick={toggleFps}>แสดง FPS<i className="sw" aria-hidden="true" /></button>
                     <button className="row" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={() => { setViewMenu(false); saveImage(); }}>บันทึกภาพ<span className="val">PNG</span></button>
                   </div>
@@ -1826,6 +1859,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       {/* ข้อความแจ้งผลของแอปอยู่นอกกล่องที่เต็มจอ จึงมองไม่เห็น — วางอีกตัวไว้ในกล่องเฉพาะตอนเต็มจอ */}
       {hud && fsEl && createPortal(<Toaster theme="system" position="top-center" closeButton />, fsEl)}
       {confirmDialog}{promptDialog}{exitDialog}
+      <UltraDialog open={ultraAsk} onClose={() => setUltraAsk(false)} onConfirm={() => { setUltraAsk(false); pickQuality("ultra"); }} />
     </div>
   );
 }

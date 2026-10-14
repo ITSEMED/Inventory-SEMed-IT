@@ -1,0 +1,284 @@
+/**
+ * โหมด Ultra ของผังอาคาร 3 มิติ (ระดับแคมปัส · docs/handoff-floorplan-ultra.md) — โหลดเฉพาะตอนผู้ใช้เปิด Ultra (floor-scene.ts import แบบ dynamic)
+ *
+ * วิธีทำ: ไม่สร้างฉากใหม่ — สลับวัสดุ MeshLambert ของฉากเดิมเป็น MeshStandard "คู่" (adopt) แล้วคัดลอกความทึบ/สี/การมองเห็นจากวัสดุเดิมทุกเฟรม (sync)
+ * โค้ดฉากที่จางชั้น/ผิวนอกจึงทำงานกับวัสดุเดิมได้ตามปกติ · ปิด Ultra = คืนวัสดุเดิม (release)
+ *
+ * ลายผิวซ้ำ (CC0 ambientCG) วางแบบ triplanar ตามพิกัดโลก ไม่ต้องมี UV — ใช้กับรูปทรงที่รวมเป็น mesh เดียวแล้วได้ · ชนิดผิวมาจาก userData.finish ที่ตั้งตอนสร้างวัสดุ
+ * (campus-env.ts batch() · exterior-real.ts · ผิวดินใน floor-scene.ts) — วัสดุที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ฯลฯ) ไม่เปลี่ยนสี แต่รับผลพื้นเปียก
+ *
+ * ระดับ (tier): 1 = A ลายผิว แสงท้องฟ้า เงานุ่ม · 2 = B + AO (N8AO) + bloom · 3 = C + พื้นเปียกสะท้อนจริงตอนฝน — ระบบลดระดับเองเมื่อช้า (nx-floorplan.tsx)
+ * กติกาจากต้นแบบ (handoff): ห้าม transmission · ท้องฟ้า HDR ตัดดวงอาทิตย์ออกแล้ว (ไม่งั้นกลบเงาแดด) · tone mapping Neutral (ACES ทำสีซีด)
+ */
+import * as THREE from "three";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { N8AOPass } from "n8ao";
+
+export type UltraTier = 1 | 2 | 3;
+export type UltraWeather = "clear" | "cloudy" | "rain" | "fog";
+export interface UltraEngine {
+  /** สลับวัสดุของ mesh ที่ยังไม่ได้สลับในฉาก + ตั้งท้องฟ้า แผนที่เงา — เรียกทุกครั้งหลังฉากถูกสร้าง/เพิ่มของ (ทำซ้ำได้ ไม่สลับซ้ำ) */
+  adopt(scene: THREE.Scene): void;
+  /** คืนวัสดุเดิมทั้งฉาก (ปิด Ultra หรือเข้าอาคาร) — วัสดุคู่ยังเก็บไว้ใช้ซ้ำ */
+  release(scene: THREE.Scene): void;
+  setAtmos(dark: boolean, weather: UltraWeather): void;
+  setTier(t: UltraTier): void;
+  tier(): UltraTier;
+  /** คอมไพล์ shader ของ Ultra เบื้องหลัง (รวมชุดที่ใช้ตอนวาดภาพสะท้อน) */
+  warm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void;
+  dispose(): void;
+}
+
+/** ชนิดผิว (userData.finish) → ชุดลายผิว · s = ขนาดลายหนึ่งรอบ (ม.) · wet = รับน้ำได้แค่ไหน · str = ความเข้มของลาย */
+interface FinishSpec { set?: string; s?: number; rough: number; metal?: number; wet?: number; str?: number; env?: number }
+const FINISH: Record<string, FinishSpec> = {
+  asphalt: { set: "Asphalt025C", s: 4, rough: 0.85, wet: 1 },
+  paving: { set: "PavingStones130", s: 1.6, rough: 0.8, wet: 1 },
+  plaster: { set: "Plaster001", s: 2.5, rough: 0.9, wet: 0.15, str: 0.8 },
+  concrete: { set: "Concrete034", s: 3, rough: 0.85, wet: 0.9 },
+  roof: { set: "RoofingTiles013A", s: 1.8, rough: 0.7, wet: 0.6 },
+  grass: { set: "Grass004", s: 2.5, rough: 0.95, wet: 0.4 },
+  land: { set: "Grass004", s: 3.5, rough: 0.95, wet: 0.4, str: 0.55 },
+  metal: { rough: 0.38, metal: 0.55 },
+  glass: { rough: 0.05, metal: 0.85, env: 2.2 },
+};
+const SETS = ["Asphalt025C", "Plaster001", "Concrete034", "Grass004", "RoofingTiles013A", "PavingStones130"];
+const BASE = "/models/floorplan/ultra/";
+/** ระนาบของภาพสะท้อนพื้นเปียก: เหนือผิวถนน (-0.25) และขอบทาง (-0.16) — ผิวที่สูงกว่าระนาบจะบังภาพสะท้อนทั้งหมด */
+const REFL_Y = -0.14;
+
+interface TexSet { col: THREE.Texture; rgh: THREE.Texture; nrm: THREE.Texture; mean: THREE.Vector3 }
+interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number }
+
+/** โหลดลายผิวและท้องฟ้า (~4.6 MB ครั้งแรก เบราว์เซอร์เก็บในแคช) แล้วสร้างเครื่องวาด */
+export async function loadUltra(renderer: THREE.WebGLRenderer): Promise<UltraEngine> {
+  const tl = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const tex = (u: string, srgb: boolean) => tl.loadAsync(BASE + u).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; });
+  const sets: Record<string, TexSet> = {};
+  await Promise.all(SETS.map(async (k) => {
+    const [col, rgh, nrm] = await Promise.all([tex(`${k}-color.webp`, true), tex(`${k}-roughness.webp`, false), tex(`${k}-normal.webp`, false)]);
+    sets[k] = { col, rgh, nrm, mean: meanLinear(col.image as CanvasImageSource) };
+  }));
+  const hl = new HDRLoader(), skies: Record<string, THREE.Texture> = {};
+  const pm = new THREE.PMREMGenerator(renderer);
+  await Promise.all((["day", "rain", "night"] as const).map(async (k) => { const h = await hl.loadAsync(`${BASE}sky-${k}.hdr`); h.mapping = THREE.EquirectangularReflectionMapping; skies[k] = pm.fromEquirectangular(h).texture; h.dispose(); }));
+  pm.dispose();
+  return createEngine(renderer, sets, skies);
+}
+
+/** สีเฉลี่ยของลายผิว (ค่าเชิงเส้น) — ลายคูณสีเดิมของวัสดุโดยสีรวมไม่เปลี่ยน */
+function meanLinear(img: CanvasImageSource): THREE.Vector3 {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 16;
+  const g = cv.getContext("2d", { willReadFrequently: true }); if (!g) return new THREE.Vector3(0.5, 0.5, 0.5);
+  g.drawImage(img, 0, 0, 16, 16);
+  const d = g.getImageData(0, 0, 16, 16).data, lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, m = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) m[c] += lin(d[i + c]) / 256;
+  return new THREE.Vector3(Math.max(m[0], 0.02), Math.max(m[1], 0.02), Math.max(m[2], 0.02));
+}
+
+function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>): UltraEngine {
+  let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear";
+  // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
+  const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
+  const U = { wet: { value: 0 }, refl: { value: dummy as THREE.Texture }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, reflPass: { value: 0 }, reflPx: { value: new THREE.Vector2(0.002, 0.002) } };
+  const twinOf = new WeakMap<THREE.Material, Pair>();
+  let pairs: Pair[] = [];
+  const twins = new Set<THREE.Material>();
+
+  function triplanar(m: THREE.MeshStandardMaterial, set: TexSet, scale: number, wetK: number, str: number) {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uCol: { value: set.col }, uRgh: { value: set.rgh }, uNrm: { value: set.nrm }, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U.wet, uWetK: { value: wetK }, uStr: { value: str }, uRefl: U.refl, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflPass: U.reflPass, uReflPx: U.reflPx });
+      sh.vertexShader = "varying vec3 vUW; varying vec3 vUN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+        vec4 uwp = vec4(transformed, 1.0); vec3 un = objectNormal;
+        #ifdef USE_BATCHING
+          uwp = batchingMatrix * uwp; un = mat3(batchingMatrix) * un;
+        #endif
+        #ifdef USE_INSTANCING
+          uwp = instanceMatrix * uwp; un = mat3(instanceMatrix) * un;
+        #endif
+        vUW = (modelMatrix * uwp).xyz; vUN = normalize(mat3(modelMatrix) * un);`);
+      sh.fragmentShader = "varying vec3 vUW; varying vec3 vUN; uniform sampler2D uCol, uRgh, uNrm, uRefl; uniform mat4 uReflMat; uniform vec2 uReflPx; uniform vec3 uMean; uniform float uScale, uWet, uWetK, uStr, uReflOn, uReflPass;\n" + sh.fragmentShader
+        .replace("#include <map_fragment>", `#include <map_fragment>
+          // ตอนวาดภาพสะท้อน: ผิวพื้นที่อยู่ใต้ระนาบสะท้อนไม่ต้องวาด (ไม่งั้นพื้นบังทุกอย่างในภาพสะท้อน)
+          // ตัดใน shader แทน renderer.clippingPlanes — การสลับ clippingPlanes ทุกเฟรมทำให้ three หาโปรแกรม shader ใหม่ของทุกวัสดุ (CPU +8 ms ต่อเฟรม วัดแล้ว)
+          if (uReflPass > 0.5 && vUW.y < ${REFL_Y.toFixed(2)}) discard;
+          vec3 uN = normalize(vUN); vec3 bw = pow(abs(uN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+          vec2 uvX = vUW.zy / uScale, uvY = vUW.xz / uScale, uvZ = vUW.xy / uScale;
+          vec3 tc = texture2D(uCol, uvX).rgb * bw.x + texture2D(uCol, uvY).rgb * bw.y + texture2D(uCol, uvZ).rgb * bw.z;
+          diffuseColor.rgb *= mix(vec3(1.0), tc / uMean, uStr);
+          float wetM = uWet * uWetK * smoothstep(0.6, 0.9, bw.y) * step(0.0, uN.y);
+          float puddle = smoothstep(0.42, 0.62, texture2D(uRgh, vUW.xz / 37.0 + 0.31).g);
+          diffuseColor.rgb *= 1.0 - 0.38 * wetM;`)
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+          float tr = texture2D(uRgh, uvX).g * bw.x + texture2D(uRgh, uvY).g * bw.y + texture2D(uRgh, uvZ).g * bw.z;
+          roughnessFactor = mix(roughnessFactor, roughnessFactor * (0.55 + tr * 0.6), uStr);
+          roughnessFactor = mix(roughnessFactor, mix(0.32, 0.04, puddle), wetM);`)
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+          {
+            vec3 tX = texture2D(uNrm, uvX).xyz * 2.0 - 1.0, tY = texture2D(uNrm, uvY).xyz * 2.0 - 1.0, tZ = texture2D(uNrm, uvZ).xyz * 2.0 - 1.0;
+            tX = vec3(tX.xy + uN.zy, abs(tX.z) * uN.x); tY = vec3(tY.xy + uN.xz, abs(tY.z) * uN.y); tZ = vec3(tZ.xy + uN.xy, abs(tZ.z) * uN.z);
+            vec3 wn = normalize(mix(uN, normalize(tX.zyx * bw.x + tY.xzy * bw.y + tZ.xyz * bw.z), uStr * (1.0 - 0.8 * wetM * puddle)));
+            normal = normalize(mat3(viewMatrix) * wn) * faceDirection;
+          }`)
+        .replace("#include <opaque_fragment>", `
+          if (uReflOn > 0.5 && wetM > 0.001 && vUW.y < 0.9) {
+            vec4 rp = uReflMat * vec4(vUW, 1.0); vec2 ruv = rp.xy / rp.w + (texture2D(uNrm, uvY).xy - 0.5) * 0.012 * (1.0 - puddle);
+            // เกลี่ย 5 จุด: ภาพสะท้อนวาดที่ความละเอียด 40% ถ้าอ่านจุดเดียวจะหยักเป็นขั้น
+            vec3 rc = (texture2D(uRefl, ruv).rgb * 2.0 + texture2D(uRefl, ruv + vec2(uReflPx.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(uReflPx.x, 0.0)).rgb + texture2D(uRefl, ruv + vec2(0.0, uReflPx.y)).rgb + texture2D(uRefl, ruv - vec2(0.0, uReflPx.y)).rgb) / 6.0; float ndv = clamp(dot(normalize(cameraPosition - vUW), uN), 0.0, 1.0);
+            float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+            outgoingLight = mix(outgoingLight, rc, wetM * (1.0 - smoothstep(0.15, 0.85, vUW.y - ${REFL_Y.toFixed(2)})) * clamp((0.3 + 0.7 * puddle) * (0.45 + 0.55 * fr) * 1.8, 0.0, 0.94));
+          }
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => "ultra-tri2:" + set.col.uuid;
+  }
+
+  /** วัสดุคู่ของวัสดุเดิม — MeshLambert → MeshStandard ตามชนิดผิว · วงไฟแบบบวกแสง → สำเนาที่หรี่ลง (มี tone mapping + bloom แล้ว) */
+  function makeTwin(o: THREE.Material): Pair | null {
+    if ((o as THREE.MeshLambertMaterial).isMeshLambertMaterial) {
+      const l = o as THREE.MeshLambertMaterial;
+      const m = new THREE.MeshStandardMaterial({ color: l.color, map: l.map, emissive: l.emissive, emissiveMap: l.emissiveMap, emissiveIntensity: l.emissiveIntensity, side: l.side, transparent: l.transparent, opacity: l.opacity, depthWrite: l.depthWrite, depthTest: l.depthTest, alphaTest: l.alphaTest, vertexColors: l.vertexColors, fog: l.fog, polygonOffset: l.polygonOffset, polygonOffsetFactor: l.polygonOffsetFactor, polygonOffsetUnits: l.polygonOffsetUnits, roughness: 0.88, metalness: 0 });
+      m.userData = l.userData; m.name = l.name;
+      const f = FINISH[l.userData.finish as string];
+      if (f) {
+        m.roughness = f.rough; m.metalness = f.metal ?? 0; if (f.env) m.envMapIntensity = f.env;
+        if (f.set && sets[f.set] && !l.map) triplanar(m, sets[f.set], f.s ?? 3, f.wet ?? 0, f.str ?? 1);
+      }
+      // ผิวที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ลายหินของลาน ฯลฯ): ไม่เปลี่ยนสี แต่หงายขึ้นแล้วเปียกได้
+      if (!f?.set && l.map && !l.transparent) triplanar(m, sets.Concrete034, 3, 1, 0);
+      return { orig: o, twin: m, dim: 1 };
+    }
+    const b = o as THREE.MeshBasicMaterial;
+    if (b.isMeshBasicMaterial && b.blending === THREE.AdditiveBlending) { const m = b.clone(); m.userData = b.userData; return { orig: o, twin: m, dim: 0.4 }; }
+    return null;
+  }
+
+  // แผนที่เงา: Ultra 4096 + ขอบนุ่ม · ค่าเดิมเก็บไว้คืนตอนปิด
+  function shadow(scene: THREE.Scene, on: boolean) {
+    scene.traverse((o) => {
+      const l = o as THREE.DirectionalLight; if (!l.isDirectionalLight || !l.castShadow) return;
+      const n = on ? 4096 : ((l.userData.ultraMap as number | undefined) ?? 2048);
+      if (on && l.userData.ultraMap === undefined) { l.userData.ultraMap = l.shadow.mapSize.x; l.userData.ultraRadius = l.shadow.radius; }
+      // เปลี่ยนขนาด = แผนที่เงาถูกสร้างใหม่ในเฟรมถัดไป — ภาพสะท้อนต้องรอจนมีแผนที่ใหม่ (ดู shadowReady)
+      if (l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); (l.shadow as { map: THREE.WebGLRenderTarget | null }).map = null; reflReady = false; U.reflOn.value = 0; }
+      // รัศมีขอบเงา (texel): กรอบเงา 180 ม. / 4096 ≈ 4.4 ซม. ต่อ texel · 3 texel ≈ 13 ซม. ≈ ขอบเงาจริงของแดดที่ระยะ 10–15 ม.
+      l.shadow.radius = on ? 3 : ((l.userData.ultraRadius as number | undefined) ?? 1);
+    });
+  }
+  const sky = () => (dark ? skies.night : weather === "rain" || weather === "fog" || weather === "cloudy" ? skies.rain : skies.day);
+  const skyK = () => (dark ? 0.6 : weather === "rain" ? 0.7 : 0.6);
+
+  // ── ภาพสะท้อนพื้นเปียก: กล้องสะท้อนข้ามระนาบพื้น ตัดผิวพื้นใต้ระนาบใน shader (uReflPass) ลง RT ความละเอียด 40% วาดเฟรมเว้นเฟรม ระยะ 160 ม. ──
+  const vcam = new THREE.PerspectiveCamera(), reflRT = new THREE.WebGLRenderTarget(16, 16);
+  const vp = new THREE.Vector3(), lp = new THREE.Vector3(), rm = new THREE.Matrix4(), nrm = new THREE.Vector3(0, 1, 0);
+  let reflTick = 0, reflReady = false, reflScene: THREE.Scene | null = null;
+  function placeVcam(cam: THREE.PerspectiveCamera): boolean {
+    vp.setFromMatrixPosition(cam.matrixWorld); if (vp.y < REFL_Y + 0.05) return false;
+    rm.extractRotation(cam.matrixWorld); lp.set(0, 0, -1).applyMatrix4(rm).add(vp);
+    vcam.position.set(vp.x, 2 * REFL_Y - vp.y, vp.z); vcam.up.set(0, 1, 0).applyMatrix4(rm).reflect(nrm); vcam.lookAt(lp.x, 2 * REFL_Y - lp.y, lp.z);
+    vcam.near = cam.near; vcam.far = Math.min(cam.far, 160); vcam.fov = cam.fov; vcam.aspect = cam.aspect; vcam.updateProjectionMatrix(); vcam.updateMatrixWorld();
+    U.reflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    return true;
+  }
+  function renderRefl(scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) {
+    const rw = Math.max(16, Math.round(w * 0.4)), rh = Math.max(16, Math.round(h * 0.4)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); U.reflPx.value.set(1.5 / rw, 1.5 / rh); }
+    if (!placeVcam(cam)) { U.reflOn.value = 0; return; }
+    const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate;
+    U.refl.value = dummy; U.reflOn.value = 0; renderer.shadowMap.needsUpdate = false;
+    U.reflPass.value = 1; renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, vcam); renderer.setRenderTarget(prevT); U.reflPass.value = 0;
+    renderer.shadowMap.needsUpdate = sm; U.refl.value = reflRT.texture; U.reflOn.value = 1;
+  }
+  // ภาพสะท้อนวาดก่อนแผนที่เงาถูกสร้าง = WebGL "Mismatch between texture format and sampler type" (ต้นแบบ) — รอจนเงามีแผนที่แล้ว
+  const shadowReady = (scene: THREE.Scene) => { let ok = false; scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow && l.shadow.map) ok = true; }); return ok; };
+
+  // ── ขั้นตอนหลังเรนเดอร์ (tier ≥ 2): N8AO วาดฉาก + AO → bloom → tone mapping/sRGB ──
+  let composer: EffectComposer | null = null, ao: N8AOPass | null = null, bloom: UnrealBloomPass | null = null;
+  const sz = new THREE.Vector2();
+  function ensureComposer(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    renderer.getDrawingBufferSize(sz);
+    if (!composer) {
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType }));
+      ao = new N8AOPass(scene, cam, sz.x, sz.y);
+      // ขอบเรียบ: ภาพหลักของ N8AO วาดแบบ MSAA 4 เท่า (ไม่มี = ขอบหยักกว่าโหมดปกติที่เปิด antialias)
+      ao.beautyRenderTarget.samples = 4;
+      Object.assign(ao.configuration, { aoRadius: 3, distanceFalloff: 1, intensity: 2.2, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true });
+      ao.setQualityMode("Medium");
+      composer.addPass(ao);
+      bloom = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.12, 0.45, 3); composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+    }
+    const pr = renderer.getPixelRatio();
+    if (composer.renderTarget1.width !== sz.x || composer.renderTarget1.height !== sz.y) { composer.setPixelRatio(pr); composer.setSize(sz.x / pr, sz.y / pr); }
+    ao!.scene = scene; ao!.camera = cam;
+    // กลางวัน: เรืองเฉพาะของที่สว่างจัด (ผนังขาวโดนแดดต้องไม่เรือง) · กลางคืน: ไฟถนน ไฟรถ โถงที่เปิดไฟ
+    bloom!.threshold = dark ? 0.85 : 3; bloom!.strength = dark ? 0.55 : 0.12;
+  }
+
+  function sync() {
+    for (const p of pairs) {
+      const o = p.orig as THREE.MeshLambertMaterial, t = p.twin as THREE.MeshStandardMaterial;
+      if (t.transparent !== o.transparent) { t.transparent = o.transparent; t.needsUpdate = true; }
+      t.opacity = o.opacity; t.visible = o.visible; t.depthWrite = o.depthWrite;
+      if (o.color) t.color.copy(o.color).multiplyScalar(p.dim);
+      if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity; }
+    }
+  }
+
+  const engine: UltraEngine = {
+    adopt(scene) {
+      const next: Pair[] = [], seen = new Set<Pair>();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh; if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        let p = mesh.userData.ultraOrig ? twinOf.get(mesh.userData.ultraOrig as THREE.Material) : undefined;
+        if (!p) {
+          const o = mesh.material as THREE.Material; p = twinOf.get(o) ?? makeTwin(o) ?? undefined; if (!p) return;
+          twinOf.set(o, p); twins.add(p.twin); mesh.userData.ultraOrig = o; mesh.material = p.twin;
+        }
+        if (!seen.has(p)) { seen.add(p); next.push(p); }
+      });
+      // วัสดุคู่ที่ไม่อยู่ในฉากนี้แล้ว (ของฉากเก่าที่ถูกสร้างใหม่) — ทิ้ง (ทิ้งซ้ำกับ floor-scene disposeTree ได้ ไม่มีผล)
+      const live = new Set(next.map((p) => p.twin)); for (const t of twins) if (!live.has(t)) { t.dispose(); twins.delete(t); }
+      pairs = next; sync();
+      scene.environment = sky(); scene.environmentIntensity = skyK();
+      shadow(scene, true);
+    },
+    release(scene) {
+      scene.traverse((obj) => { const mesh = obj as THREE.Mesh; const o = mesh.userData?.ultraOrig as THREE.Material | undefined; if (o) { mesh.material = o; delete mesh.userData.ultraOrig; } });
+      // เก็บวัสดุคู่ไว้ (twinOf) — เปิดกลับ (ออกจากอาคาร ออกจากโหมดแก้ไข) ใช้ shader ที่คอมไพล์แล้วได้ทันที ไม่ต้องรอคอมไพล์ใหม่
+      pairs = []; scene.environment = null; shadow(scene, false);
+      renderer.toneMapping = THREE.NoToneMapping;
+    },
+    setAtmos(d, w) { dark = d; weather = w; U.wet.value = w === "rain" ? 1 : 0; },
+    setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; },
+    tier: () => tier,
+    async warm(scene, cam) {
+      renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
+      await renderer.compileAsync(scene, cam);
+    },
+    render(scene, cam) {
+      sync();
+      scene.environment = sky(); scene.environmentIntensity = skyK();
+      renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
+      if (tier < 2) { renderer.render(scene, cam); return; }
+      ensureComposer(scene, cam);
+      if (tier >= 3 && U.wet.value > 0) {
+        if (scene !== reflScene) { reflScene = scene; reflReady = false; U.reflOn.value = 0; }
+        if (!reflReady) reflReady = shadowReady(scene);
+        // เฟรมเว้นเฟรม: เฟรมที่ไม่วาดใหม่ใช้ภาพและเมทริกซ์ชุดเดิมคู่กัน (ขยับกล้องเร็ว ๆ ภาพสะท้อนตามช้าไปหนึ่งเฟรม)
+        if (reflReady && reflTick++ % 2 === 0) renderRefl(scene, cam, sz.x, sz.y);
+      } else U.reflOn.value = 0;
+      composer!.render();
+    },
+    dispose() {
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); dummy.dispose();
+      for (const t of twins) t.dispose();
+      for (const k of Object.keys(skies)) skies[k].dispose();
+      for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }
+    },
+  };
+  return engine;
+}

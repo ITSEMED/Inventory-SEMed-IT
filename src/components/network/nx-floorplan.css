@@ -564,3 +564,24 @@
   .nxfp.hud.ed.has-pend { --hud-top: 308px; }
   .nxfp.hud .nxfp-head { flex-wrap: wrap; }
 }
+
+/* ── คุณภาพภาพในเมนู "มุมมอง": ปุ่ม 4 ช่อง ต่ำ / สมดุล / สูง / Ultra (docs/mockups/floorplan-ultra-nx.src.html) ── */
+.nxfp-vmenu .nxfp-q { display: grid; gap: 6px; padding: 8px 12px 10px; font-size: 14px; color: var(--nx-text); }
+.nxfp-vmenu .nxfp-q .opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.nxfp .nxfp-vmenu .nxfp-q .opts button { min-height: 44px; font-size: 13px; color: var(--nx-soft); background: none; border-left: 1px solid var(--nx-line); }
+.nxfp .nxfp-vmenu .nxfp-q .opts button:first-child { border-left: 0; }
+.nxfp .nxfp-vmenu .nxfp-q .opts button:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.nxfp .nxfp-vmenu .nxfp-q .opts button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
+.nxfp-vmenu .nxfp-q .note { font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+
+/* ── ป๊อปอัปก่อนเปิด Ultra (ultra-dialog.tsx) — หน้าต่างอยู่นอก .nasx ใช้ token กลางของแอป ── */
+.nxfp-udlg ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.nxfp-udlg li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 14px; line-height: 1.55; color: hsl(var(--muted-foreground)); }
+.nxfp-udlg li b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxfp-udlg li i { font-style: normal; text-align: center; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.nxfp-udlg .warn { margin: 0; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; color: hsl(var(--foreground)); background: hsl(38 92% 50% / .14); border: 1px solid hsl(38 92% 50% / .4); }
+.nxfp-udlg .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxfp-udlg .chk input { width: 20px; height: 20px; accent-color: hsl(var(--foreground)); }
+.nxfp-udlg .act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nxfp-udlg .act .nx-chip { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); background: transparent; }
+.nxfp-udlg .act .nx-chip.solid { background: hsl(var(--foreground)); color: hsl(var(--background)); border-color: hsl(var(--foreground)); }

@@ -160,6 +160,22 @@ function colors(dark: boolean) {
     : { road: 0x858b93, patch: 0x767c84, land: 0xdfe6d6, mark: 0xf4f4ee, grass: 0xa5cf96, lot: 0x9aa0a8, walk: 0xd3d8de, hedge: 0x4f9f60, tree: 0x35a87c, trunk: 0x8a6a48, wall: 0xf1eee8, roofGrey: 0x8e939b, roofRed: 0xa9584a, pole: 0x7b8088, wire: 0x4a4f58, glass: 0x33414f, white: 0xf7f7f4, wood: 0x8a6240, tint: 0xffffff, cars: [0xf2f3f5, 0xb9bec6, 0xc0413b, 0x3f6fc4, 0x40454d] };
 }
 
+/** สีผนังบ้านรอบ ๆ [กลางวัน, กลางคืน] */
+const HOUSE_WALLS = [[0xf1eee8, 0xf3e6c8, 0xf6d9c4, 0xdfe9d6, 0xe3e6ea], [0x4a4f58, 0x4f4a3c, 0x54463e, 0x414a42, 0x454a52]];
+/**
+ * ชนิดผิวของวัสดุจากสี (โหมด Ultra ใช้เลือกลายผิว — scene/ultra.ts FINISH) · batch() รวมของเป็น mesh ตามสี จึงรู้ชนิดได้จากสีของชุด colors()
+ * เพิ่มสีใหม่ใน colors() ที่เป็นผิวถนน หลังคา ผนัง ฯลฯ ให้เพิ่มที่นี่ด้วย ไม่งั้นโหมด Ultra เห็นเป็นสีเรียบไม่มีลาย
+ */
+const FINISH_BY_COLOR = (() => {
+  const m = new Map<number, string>();
+  for (const dark of [false, true]) {
+    const K = colors(dark), put = (f: string, ...cs: number[]) => cs.forEach((c) => m.set(c, f));
+    put("asphalt", K.road, K.patch, K.lot); put("paving", K.walk); put("grass", K.grass); put("land", K.land);
+    put("plaster", K.wall, ...HOUSE_WALLS[dark ? 1 : 0]); put("roof", K.roofGrey, K.roofRed); put("glass", K.glass);
+  }
+  return m;
+})();
+
 /** ชนิดของในฉากที่ผู้ใช้ซ่อนได้จากเมนู "มุมมอง" — mesh ที่ติดป้าย userData.hide ตามชนิดนี้ (floor-scene.ts applyHideKinds) */
 export type HideKind = "tree" | "house" | "car" | "people";
 /**
@@ -189,7 +205,7 @@ function batch() {
     build(part: EnvPart) {
       for (const [kind, L] of layers) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
         // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
-        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); mat.userData.base = 1; part.mats.push(mat as Mat);
+        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); part.mats.push(mat as Mat);
         const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); list.forEach((g) => g.dispose());
       }
     },
@@ -416,7 +432,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // ลานจอดใหญ่ทางใต้ (21.5 × 60 ม.) พร้อมป้อมยามและไม้กั้น เป็นของวางรอบแคมปัสแล้ว (migration 20261013170000) — ผู้ใช้ขยับ ปรับขนาด หรือลบเองได้
   // บ้านข้างเคียง: หมู่บ้านฝั่งตะวันตกของซอย 40 (หลังคาเทา) และฝั่งตะวันออก (หลังคาแดง/เทา)
   // บ้านข้างเคียง: สีผนังสลับกัน หน้าต่างสองชั้นรอบบ้าน ประตูหน้าบ้าน (ด้านใต้) · กลางคืนหน้าต่างบางบานสว่าง (litGeo → mesh เรืองแสงท้ายฟังก์ชัน)
-  const WALLS = dark ? [0x4a4f58, 0x4f4a3c, 0x54463e, 0x414a42, 0x454a52] : [0xf1eee8, 0xf3e6c8, 0xf6d9c4, 0xdfe9d6, 0xe3e6ea], litGeo: THREE.BufferGeometry[] = []; let hn = 0;
+  const WALLS = HOUSE_WALLS[dark ? 1 : 0], litGeo: THREE.BufferGeometry[] = []; let hn = 0;
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => {
     const i = hn++; b.layer("house"); b.box(w, 5.2, d, x, -0.25, z, WALLS[(i * 7 + 3) % WALLS.length]); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); b.box(w + 0.1, 0.12, d + 0.1, x, 2.3, z, K.walk);
     let k = 0;

@@ -21,6 +21,12 @@ const COLORS: Record<string, number> = {
   net: 0x2f9e7e, sign: 0x4d5a3a, tan: 0xc9955a, pad: 0xcfcdc6, block: 0x9a9c9b, mesh: 0xaeb4ba, cream: 0xead9b5, teal: 0x58b5a4, gold: 0xd1a95f, wood: 0x7a5230, gate: 0x8a5a36, red: 0xc23a3a, shutter: 0x9aa0a6, timber: 0xcfc3ad, awning: 0x2f7f63, hedge: 0x4f8a3c, plant: 0x3c4046, blue: 0x3a7bc8, deck: 0xa9713f, greyD: 0x7c807b, greyL: 0xc3c5c1, yellow: 0xe0c468, inside: 0xf0e2c2, mosaic: 0xb7d4ae, plate: 0x565b60, alu: 0xd9dde0,
   glass: 0x41566a, lamp: 0xf3e6c4, frame: 0xf3f4f5, slat: 0xffffff, stone: 0xffffff, stamp: 0xffffff, tile: 0xffffff,
 };
+/** ชนิดผิวของวัสดุตามชื่อสี — โหมด Ultra ใช้เลือกลายผิว (scene/ultra.ts FINISH) · ชื่อที่ไม่อยู่ในตาราง = สีเรียบ */
+const REAL_FINISH: Record<string, string> = {
+  wall: "plaster", wallB: "plaster", white: "plaster", cream: "plaster", roofW: "plaster", band: "plaster",
+  concrete: "concrete", pad: "concrete", block: "concrete", grey: "concrete", greyD: "concrete", greyL: "concrete", roof: "concrete",
+  steel: "metal", alu: "metal", shutter: "metal", plate: "metal", frame: "metal", glass: "glass",
+};
 const H115 = 21.25 / 17.2;
 const THAI = '"Noto Sans Thai", "Leelawadee UI", "Sarabun", "Tahoma", sans-serif';
 
@@ -569,6 +575,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     for (const [bin, list] of Object.entries(bins[code])) {
       const cutAt = bin.indexOf("|"), key = cutAt < 0 ? bin : bin.slice(cutAt + 1);
       const mat = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS[key] ?? 0xffffff), ...(TEX[key] ? { map: TEX[key]() } : {}), ...(key === "awning" ? { side: THREE.DoubleSide } : {}), ...(key === "mesh" ? { transparent: true, opacity: 0.35, depthWrite: false } : {}), ...(key === "lamp" && dark ? { emissive: 0xffd7a1, emissiveIntensity: 1.2 } : {}) }));
+      mat.userData.finish = REAL_FINISH[key];
       const m = new THREE.Mesh(mergeGeometries(list), mat); list.forEach((g) => g.dispose());
       m.castShadow = key !== "glass" && key !== "stamp" && key !== "lamp" && key !== "mesh"; m.receiveShadow = key !== "lamp"; if (cutAt > 0) m.userData.part = `${code}:${bin.slice(0, cutAt)}`; parts[code].group.add(m);
     }
@@ -576,7 +583,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   }
   // ประตูอัตโนมัติทุกบาน (doorSpecs): สองบานเลื่อนแยกเมื่อมีพนักงานที่มองเห็นอยู่ในระยะ 3 ม. และอยู่ระดับพื้นเดียวกัน (door-sensors.ts) · ปิดเองเมื่อไม่มีใคร
   {
-    const frameM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.alu) })), glassM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.glass) }));
+    const frameM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.alu) })), glassM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.glass) })); frameM.userData.finish = "metal"; glassM.userData.finish = "glass";
     const wp = new THREE.Vector3(), ds = doorSpecs.map((d) => {
       const dg = new THREE.Group(); dg.position.set(d.x, d.y0, d.z); dg.rotation.y = d.yaw; parts[d.code].group.add(dg);
       const lw = d.w / 2 + 0.03, leaves = [-1, 1].map((s) => {
