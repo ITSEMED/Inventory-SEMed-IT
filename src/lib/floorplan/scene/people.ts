@@ -23,7 +23,7 @@ export interface PersonSpec extends Cycle {
   /** สีเสื้อที่กำหนดเอง (ไม่ใส่ = เลือกจากชุดสีตาม look) */ shirt?: number;
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
-export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ความสูงพื้นที่ยืน (เมตร) และ 1 = กำลังวาดอยู่ (ไม่ได้ซ่อน) ของแต่ละคน */ alt: Float32Array; shown: Uint8Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
+export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ความสูงพื้นที่ยืน (เมตร) และ 1 = กำลังวาดอยู่ (ไม่ได้ซ่อน) ของแต่ละคน */ alt: Float32Array; shown: Uint8Array; /** ทิศที่กำลังเดิน (x, z หนึ่งหน่วย เรียงต่อกัน · 0, 0 = ไม่ได้เดิน) */ head: Float32Array; /** จุดข้างหน้าตามเส้นทางจริง 0.9 ม. (x, z เรียงต่อกัน · ตรงหัวเลี้ยวจะเลี้ยวตามเส้นทาง ไม่พุ่งตรงตามทิศที่หัน) — มีค่าเฉพาะตอนเดิน */ ahead: Float32Array; /** วินาทีที่นาฬิกาของแต่ละคนถูกรั้งไว้ — เพิ่มค่าจากข้างนอกได้ (คนยืนรอข้ามถนน) คนนั้นจะหยุดอยู่กับที่ */ hold: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
 
 const CYL = 9, BALL = 7, FOLDER = 0xe8c56a, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
@@ -57,7 +57,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     ball.setMatrixAt(idx, a.makeScale(sx, sy, sz).setPosition(px, py, pz).premultiply(root));
   };
 
-  const pos = new Float32Array(n * 2), alt = new Float32Array(n), hold = new Float32Array(n), shown = new Uint8Array(n);
+  const pos = new Float32Array(n * 2), alt = new Float32Array(n), hold = new Float32Array(n), shown = new Uint8Array(n), head = new Float32Array(n * 2), ahead = new Float32Array(n * 2);
   const tourists = specs.map((p, i) => (p.tour?.length ? i : -1)).filter((i) => i >= 0);
   let posed = false;
   function update(ts: number, dt: number, still: boolean) {
@@ -92,6 +92,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       if (st.seated > 0 || path.length < 2 || (!st.dir && !st.away)) {
         // ลุก/นั่ง: เลื่อนระหว่างที่ยืนข้างเก้าอี้กับเบาะ (ลูกค้าที่รออยู่ยืนที่จุดเริ่ม)
         const sx = p.tour ? path[0][0] : p.seat[0], sz = p.tour ? path[0][1] : p.seat[1];
+        head[i * 2] = 0; head[i * 2 + 1] = 0;
         x = path[0][0] + (sx - path[0][0]) * st.seated; z = path[0][1] + (sz - path[0][1]) * st.seated; want = p.seatYaw; y = p.ys && path === p.path ? p.ys[0] : 0;
       } else {
         let k = 1; while (k < len.length - 1 && len[k] < st.s) k++;
@@ -99,6 +100,12 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
         x = p0[0] + (p1[0] - p0[0]) * q; z = p0[1] + (p1[1] - p0[1]) * q;
         if (p.ys && path === p.path) y = p.ys[k - 1] + (p.ys[k] - p.ys[k - 1]) * q;
         if (st.dir) want = Math.atan2((p1[0] - p0[0]) * st.dir, (p1[1] - p0[1]) * st.dir);
+        const hl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; head[i * 2] = st.dir ? ((p1[0] - p0[0]) * st.dir) / hl : 0; head[i * 2 + 1] = st.dir ? ((p1[1] - p0[1]) * st.dir) / hl : 0;
+        if (st.dir) {
+          const s2 = Math.max(0, Math.min(tot, st.s + st.dir * 0.9)); let k2 = 1; while (k2 < len.length - 1 && len[k2] < s2) k2++;
+          const a0 = path[k2 - 1], a1 = path[k2], q2 = Math.max(0, Math.min(1, (s2 - len[k2 - 1]) / (len[k2] - len[k2 - 1] || 1)));
+          ahead[i * 2] = a0[0] + (a1[0] - a0[0]) * q2; ahead[i * 2 + 1] = a0[1] + (a1[1] - a0[1]) * q2;
+        }
       }
       pos[i * 2] = x; pos[i * 2 + 1] = z; alt[i] = y;
       if (st.away && faceAt) want = Math.atan2(faceAt[0] - x, faceAt[1] - z);
@@ -131,5 +138,5 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     cyl.instanceMatrix.needsUpdate = true; ball.instanceMatrix.needsUpdate = true;
   }
   update(0, 0.016, true); posed = false;
-  return { meshes: [cyl, ball], pos, alt, shown, update };
+  return { meshes: [cyl, ball], pos, alt, shown, head, ahead, hold, update };
 }
