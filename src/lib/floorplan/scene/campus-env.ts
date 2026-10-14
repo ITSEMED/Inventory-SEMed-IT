@@ -390,13 +390,118 @@ class Fleet {
   remove(id: number) { const gid = this.mesh.getGeometryIdAt(id); this.mesh.deleteInstance(id); this.mesh.deleteGeometry(gid); this.inst--; }
 }
 /**
+ * ไฟของพาหนะที่วิ่ง (ผู้ใช้สั่ง 2569-10-15): ไฟหน้า + ลำแสงบนถนน และไฟท้าย (กลางคืน) · ไฟเบรก (ชะลอหรือหยุด ทั้งกลางวันกลางคืน) · ไฟเลี้ยวกะพริบ (ก่อนเลี้ยวเข้า-ออกซอยและลานจอด)
+ * ทุกคันของกลุ่มเดียวกัน (host) ใช้ InstancedMesh ร่วมกันชนิดละก้อน — 4 คำสั่งวาดต่อกลุ่ม · ช่องที่ไม่ใช้ = สเกล 0
+ * พิกัดของรถ: หน้ารถ +z · ซ้ายของคนขับ +x (vehicleRig) · สีเกิน 1 = สว่างจัด (โหมด Ultra เรืองด้วย bloom · โหมดปกติตัดที่ 1)
+ */
+export interface LightSpec { len: number; /** ระยะไฟซ้าย-ขวาจากกลางรถ (0 = ดวงเดียว เช่น มอเตอร์ไซค์) */ x: number; head: number; tail: number }
+export const LIGHTS: Record<string, LightSpec> = {
+  car: { len: 4.6, x: 0.62, head: 0.68, tail: 0.85 }, pickup: { len: 5.3, x: 0.7, head: 0.85, tail: 0.95 }, van: { len: 4.74, x: 0.7, head: 0.8, tail: 1.0 },
+  truck: { len: 5.6, x: 0.72, head: 0.85, tail: 0.95 }, moto: { len: 1.95, x: 0, head: 1.0, tail: 0.8 },
+};
+const KIT_N = 96;
+/**
+ * แสงเรืองนุ่ม (ผู้ใช้ขอ 2569-10-15 "แสงไฟรถต้องนุ่มไม่แข็ง"): ทรงกลมที่ความสว่างจางลงตามมุมจากสายตา — กลางดวงสว่าง ขอบค่อย ๆ หายไป ไม่มีขอบคม
+ * บวกแสง ไม่เขียนความลึก · สีต่อดวงจาก instanceColor (ไม่มี = color) · ใช้กับไฟหน้า ไฟท้าย/ไฟเบรก ไฟเลี้ยว
+ */
+function glowMaterial(color: THREE.Color, power: number) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: color }, uOpacity: { value: 1 }, uPow: { value: power } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vec4 wp = instanceMatrix * vec4(position, 1.0); vec4 mv = modelViewMatrix * wp;
+        vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = normalize(-mv.xyz);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #else
+          vC = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity, uPow; varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() { float k = pow(clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), uPow); gl_FragColor = vec4(uColor * vC * k * uOpacity, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+/** ลำแสงไฟหน้าบนถนน: แผ่นภาพที่วาดทีละจุด — กว้างขึ้นและจางลงตามระยะ ขอบซ้ายขวาไล่แบบ gaussian (ไม่มีเส้นขอบ) ปลายจางหาย */
+function beamTexture() {
+  const W = 64, H = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"); if (!g) return new THREE.CanvasTexture(cv);
+  const img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const v = 1 - y / (H - 1), w = 3 + v * 26, I = Math.pow(1 - v, 1.4) * Math.min(1, v * 9 + 0.25);
+    for (let x = 0; x < W; x++) { const d = (x - (W - 1) / 2) / w, a = I * Math.exp(-d * d * 1.6), o = (y * W + x) * 4; img.data[o] = 255; img.data[o + 1] = 236; img.data[o + 2] = 200; img.data[o + 3] = Math.round(a * 255); }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+class LightKit {
+  private head: THREE.InstancedMesh; private beam: THREE.InstancedMesh; private tail: THREE.InstancedMesh; private turn: THREE.InstancedMesh;
+  private used = 0;
+  private readonly m = new THREE.Matrix4(); private readonly o = new THREE.Matrix4(); private readonly zero = new THREE.Matrix4().makeScale(0, 0, 0); private readonly c = new THREE.Color();
+  constructor(part: EnvPart, private dark: boolean) {
+    const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, base = 1) => {
+      // ShaderMaterial ไม่มี opacity ในตัว — ฉากจางของด้วย opacity (setAlpha) จึงต่อเข้า uniform
+      if ((mat as THREE.ShaderMaterial).isShaderMaterial) { const sm = mat as THREE.ShaderMaterial; Object.defineProperty(sm, "opacity", { get: () => sm.uniforms.uOpacity.value as number, set: (v: number) => { sm.uniforms.uOpacity.value = v; }, configurable: true }); }
+      mat.userData.base = base; part.mats.push(mat as Mat);
+      const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.userData.hide = "car"; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, this.zero);
+      part.group.add(im); (part.live ??= []).push(im); return im;
+    };
+    // ไฟหน้า: เลนส์สว่าง · ลำแสง: แผ่นไล่สีบนถนนหน้ารถ (บวกแสง) · ไฟท้าย/ไฟเบรก: แดง (สีต่อดวงผ่าน setColorAt) · ไฟเลี้ยว: ส้ม
+    this.head = mk(new THREE.SphereGeometry(0.2, 14, 10), glowMaterial(new THREE.Color(1.9, 1.8, 1.5), 3), KIT_N * 2);
+    const tex = beamTexture();
+    // แผ่นยาวตามแกน z: ปลายแคบ (v = 0 ของภาพอยู่ล่าง) ติดหน้ารถ
+    this.beam = mk(new THREE.PlaneGeometry(3.4, 7.5).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff0d0 }), KIT_N, 0.42);
+    this.tail = mk(new THREE.SphereGeometry(0.16, 12, 8).scale(1.5, 0.8, 0.6), glowMaterial(new THREE.Color(1, 1, 1), 2.4), KIT_N * 2);
+    this.turn = mk(new THREE.SphereGeometry(0.13, 12, 8), glowMaterial(new THREE.Color(2.4, 1.15, 0.15), 2.4), KIT_N * 4);
+    for (let i = 0; i < KIT_N * 2; i++) this.tail.setColorAt(i, this.c.set(0x000000));
+  }
+  slot(): number | null { return this.used < KIT_N ? this.used++ : null; }
+  /** วางไฟของคันที่ s ตามเมทริกซ์ของรถ (null = ไม่อยู่ในฉาก) · brake = ไฟเบรก · turn: 1 ซ้าย -1 ขวา 0 ไม่เลี้ยว */
+  set(s: number, car: THREE.Matrix4 | null, L: LightSpec, brake: boolean, turn: number) {
+    const { m, o, zero } = this, f = L.len / 2, xs = L.x ? [L.x, -L.x] : [0];
+    const at = (x: number, y: number, z: number) => m.multiplyMatrices(car!, o.makeTranslation(x, y, z));
+    const night = this.dark, blink = turn !== 0 && Math.floor(performance.now() / 380) % 2 === 0;
+    for (let k = 0; k < 2; k++) {
+      const x = xs[k], on = !!car && x !== undefined;
+      this.head.setMatrixAt(s * 2 + k, on && night ? at(x * 0.95, L.head, f - 0.12) : zero);
+      // ไฟท้าย: กลางคืนแดงหรี่ · เบรกแดงจัด (กลางวันเห็นเฉพาะตอนเบรก)
+      const lit = on && (night || brake);
+      this.tail.setMatrixAt(s * 2 + k, lit ? at(x, L.tail, -f + 0.03) : zero);
+      if (lit) this.tail.setColorAt(s * 2 + k, brake ? this.c.setRGB(2.8, 0.18, 0.12) : this.c.setRGB(0.75, 0.06, 0.05));
+    }
+    this.beam.setMatrixAt(s, car && night ? at(0, 0.04, f + 3.7) : zero);
+    // ไฟเลี้ยว: มุมหน้าและมุมหลังฝั่งที่จะเลี้ยว (มอเตอร์ไซค์ห่างจากกลางคัน 0.32)
+    const tx = (L.x || 0.32) + 0.06;
+    for (let k = 0; k < 4; k++) {
+      const side = k < 2 ? 1 : -1, front = k % 2 === 0;
+      this.turn.setMatrixAt(s * 4 + k, car && blink && side === turn ? at(side * tx, front ? L.head : L.tail, front ? f - 0.08 : -f + 0.08) : zero);
+    }
+    this.head.instanceMatrix.needsUpdate = this.beam.instanceMatrix.needsUpdate = this.tail.instanceMatrix.needsUpdate = this.turn.instanceMatrix.needsUpdate = true;
+    if (this.tail.instanceColor) this.tail.instanceColor.needsUpdate = true;
+  }
+}
+const kits = new WeakMap<THREE.Group, LightKit>();
+/** สร้างชุดไฟของกลุ่มนี้ (เรียกก่อน vehicleRig ที่ส่ง light) */
+function lightKit(part: EnvPart, dark: boolean) { let k = kits.get(part.group); if (!k) kits.set(part.group, (k = new LightKit(part, dark))); return k; }
+/** ทิศเลี้ยวจากมุมหันตอนนี้กับมุมหันข้างหน้า (เรเดียน · atan2(dx, dz)) — 1 ซ้าย -1 ขวา 0 ตรงไป */
+export function turnSign(yawNow: number, yawAhead: number): number {
+  let d = yawAhead - yawNow; d = Math.atan2(Math.sin(d), Math.cos(d));
+  return Math.abs(d) < 0.35 ? 0 : d > 0 ? 1 : -1;
+}
+const yawOfM = (m: THREE.Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
+/**
  * พาหนะที่ขยับได้หนึ่งคัน (ชิ้นละสีอยู่ใน Fleet ร่วมของ host) — ใช้โมเดล .glb เมื่อโหลดเสร็จ ก่อนหน้านั้นใช้รูปทรงสำรอง
  * poll() สลับเป็นโมเดลเองเมื่อพร้อม · set(m) วางตำแหน่ง (เมทริกซ์สเกล 0 = ไม่อยู่ในฉาก → ซ่อนชิ้น ไม่ส่งให้การ์ดจอ) · โมเดลหันหน้า +x (ธรรมเนียมของของวาง) จึงหมุนให้หัน +z แบบรถวิ่ง · extra = ชิ้นเพิ่ม (คนขี่) ในกรอบเดียวกัน
  */
-export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts) {
+export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts, light?: LightSpec) {
   let byMat = fleets.get(host); if (!byMat) fleets.set(host, (byMat = new Map()));
   let fleet = byMat.get(mat); if (!fleet) byMat.set(mat, (fleet = new Fleet(host, mat)));
   const F = fleet, col = new THREE.Color(), last = new THREE.Matrix4(); let ids: number[] = [], model = false, placed = false, shown = true;
+  // ไฟ (light): ช่องในชุดไฟของกลุ่ม · เบรก = ความเร็วตอนนี้ต่ำกว่าความเร็วเฉลี่ยช่วงก่อนชัดเจน หรือแทบหยุด (คิดจากระยะที่ขยับต่อเวลา)
+  const kit = light ? kits.get(host.group) : undefined, ls = kit?.slot() ?? null;
+  let lx = NaN, lz = NaN, lt = 0, spd = 0, spdSlow = 0;
   const build = () => {
     const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = withIndex(g); if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
     const m = key ? campusModel(key, fit) : null;
@@ -410,11 +515,20 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
   build();
   return {
     poll() { if (!model && key && campusModelsReady()) build(); },
-    set(m: THREE.Matrix4) {
+    /** turn = ทิศไฟเลี้ยว (turnSign) — ผู้เรียกที่รู้เส้นทางข้างหน้าเป็นคนบอก · parked = จอดดับเครื่อง (ไม่มีไฟ) */
+    set(m: THREE.Matrix4, turn = 0, parked = false) {
       last.copy(m); placed = true;
       const e = m.elements, on = e[0] !== 0 || e[1] !== 0 || e[2] !== 0;
       if (on !== shown) { shown = on; for (const id of ids) F.mesh.setVisibleAt(id, on); }
       if (on) for (const id of ids) F.mesh.setMatrixAt(id, m);
+      if (kit && ls !== null && light) {
+        if (!on || parked) { lx = NaN; kit.set(ls, null, light, false, 0); return; }
+        const now = performance.now() / 1000, x = e[12], z = e[14];
+        if (Number.isFinite(lx) && now > lt) { const v = Math.min(20, Math.hypot(x - lx, z - lz) / (now - lt)); spd += (v - spd) * Math.min(1, (now - lt) * 6); spdSlow += (spd - spdSlow) * Math.min(1, (now - lt) * 1.2); }
+        else spd = spdSlow = 6;
+        lx = x; lz = z; lt = now;
+        kit.set(ls, m, light, spd < 0.4 || spd < spdSlow * 0.72, turn);
+      }
     },
   };
 }
@@ -484,11 +598,14 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   };
   part.live = [...crowd.meshes]; part.group.add(...part.live);
   const host = { group: part.group, live: part.live };
+  lightKit(part, dark);
   const fallbackOf = (kind: (typeof TRAFFIC)[number]["kind"]): (() => Parts) => kind === "moto" ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : kind === "bicycle" ? bicycleParts : VEHICLE[kind];
-  const rigs = TRAFFIC.map((t, i) => vehicleRig(host, liveMat, t.model, { len: t.len }, fallbackOf(t.kind), travelTone(dark, K.cars[t.color % K.cars.length], K, people, i), t.kind === "moto" || t.kind === "bicycle" ? () => riderParts(t.kind === "moto") : undefined));
+  const rigs = TRAFFIC.map((t, i) => vehicleRig(host, liveMat, t.model, { len: t.len }, fallbackOf(t.kind), travelTone(dark, K.cars[t.color % K.cars.length], K, people, i), t.kind === "moto" || t.kind === "bicycle" ? () => riderParts(t.kind === "moto") : undefined, t.kind === "bicycle" ? undefined : { ...LIGHTS[t.kind], len: t.len }));
   // มอเตอร์ไซค์ส่งเอกสาร (PCX + คนขี่) และกระบะตู้ทึบของบริษัท
-  const courier = vehicleRig(host, liveMat, "moto-pcx", { len: 1.95 }, () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; }, travelTone(dark, K.roofRed, K, people, 7), () => riderParts(true));
-  const truck = vehicleRig(host, liveMat, "xenon", { len: 5.6, wid: 2.03 }, xenonParts, (k) => companyTone("xenon", k, dark, K.glass, K.mark));
+  const courier = vehicleRig(host, liveMat, "moto-pcx", { len: 1.95 }, () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; }, travelTone(dark, K.roofRed, K, people, 7), () => riderParts(true), LIGHTS.moto);
+  const truck = vehicleRig(host, liveMat, "xenon", { len: 5.6, wid: 2.03 }, xenonParts, (k) => companyTone("xenon", k, dark, K.glass, K.mark), undefined, LIGHTS.truck);
+  /** ไฟเลี้ยวของคันที่วิ่งตามเส้นทาง: เทียบมุมหันตอนนี้กับอีก 2.5 วินาทีข้างหน้า (pose คืนเมทริกซ์ตัวเดียวกันทุกครั้ง — อ่านมุมก่อนเรียกซ้ำ) */
+  const turnOf = (pose: (t: number) => THREE.Matrix4, t: number) => { const a = pose(t), on = a.elements[0] !== 0 || a.elements[2] !== 0; if (!on) return 0; const y0 = yawOfM(a), b = pose(t + 2.5); return b.elements[0] !== 0 || b.elements[2] !== 0 ? turnSign(y0, yawOfM(b)) : 0; };
   const truckPose = legRunner(TRUCK_LEGS, TRUCK_SPEED, TRUCK_GAP, mtx, zero), courierPose = legRunner(COURIER_LEGS, COURIER_SPEED, COURIER_GAP, mtx, zero);
   /** วิ่งผ่านซอยตามรอบ: นอกช่วงที่อยู่บนถนนไม่วาด */
   const through = (t: (typeof TRAFFIC)[number], ts: number) => {
@@ -507,8 +624,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
       rigs[i].poll(); const m = through(c, ts - tHold[i]); rigs[i].set(m);
       const v = vehicleAt(i, m, HALF[c.kind], c.len, c.speed, tF[i]); if (v) { mine.push(v); apply.push((f) => { tF[i] = f; tHold[i] += dt * (1 - f); }); }
     });
-    truck.poll(); { const t = ts - lead.truck, m = truckPose(t); truck.set(m); const v = vehicleAt(100, m, 1.02, 5.6, TRUCK_SPEED, lead.truckF); if (v) { v.probe = probeOf(truckPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.truckF = f; lead.truck += dt * (1 - f); }); } }
-    courier.poll(); { const t = ts + 40 - lead.courier, m = courierPose(t); courier.set(m); const v = vehicleAt(101, m, 0.4, 1.95, COURIER_SPEED, lead.courierF); if (v) { v.probe = probeOf(courierPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.courierF = f; lead.courier += dt * (1 - f); }); } }
+    truck.poll(); { const t = ts - lead.truck, tn = turnOf(truckPose, t), m = truckPose(t); truck.set(m, tn); const v = vehicleAt(100, m, 1.02, 5.6, TRUCK_SPEED, lead.truckF); if (v) { v.probe = probeOf(truckPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.truckF = f; lead.truck += dt * (1 - f); }); } }
+    courier.poll(); { const t = ts + 40 - lead.courier, tn = turnOf(courierPose, t), m = courierPose(t); courier.set(m, tn); const v = vehicleAt(101, m, 0.4, 1.95, COURIER_SPEED, lead.courierF); if (v) { v.probe = probeOf(courierPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.courierF = f; lead.courier += dt * (1 - f); }); } }
     const all = [...mine, ...trafficBoard.lots], f = speedFactors(all, walkers, CROSSWALKS);
     apply.forEach((fn, k) => fn(f[k]));
     trafficBoard.env = mine.map((v, k) => ({ ...v, f: f[k] }));
@@ -1019,6 +1136,7 @@ const ARRIVE_SPEED = 5;
 function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusProp[], dark: boolean, K: ReturnType<typeof colors>, people: CrowdColors) {
   const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
   part.live ??= []; const host = { group: part.group, live: part.live }, mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  lightKit(part, dark);
   const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
   const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
   type Car = { rig: ReturnType<typeof vehicleRig>; rider?: ReturnType<typeof vehicleRig>; v: number; half: number; len: number; f: number; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
@@ -1050,7 +1168,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       const side = W(bx + 1.3, edge + inward * 2.5), walk = rerouteAvoiding([side, W(bx + 1.3, aisle), A, [SOI, A[1]], ...TO_115], boxes, BANDS), wl = lens(walk);
       const gap = 18 + 14 * j, S = Tb + gap + Ta, stay = 40 + 25 * j, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 37 + Math.abs(p.id) * 13;
       const look = Math.abs(p.id) * 3 + j * 5, model = GENERAL_CARS[(look + j) % GENERAL_CARS.length];
-      const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look));
+      const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look), undefined, LIGHTS.car);
       cars.push({ rig, v: ARRIVE_SPEED, half: 0.9, len: 4.6, f: 1, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B[0], C[1] - B[1])], Ta, Tb, S, total, ph });
       specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
     }
@@ -1068,7 +1186,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const walk = rerouteAvoiding([W(sx + 0.55, 0.2), W(sx + 0.55, -2.8), [SOI, A[1]], ...TO_115], boxes, BANDS), wl = lens(walk);
     const look = Math.abs(p.id) * 5 + 2, gap = 25 + (Math.abs(p.id) % 3) * 9, S = Tb + gap + Ta, stay = 50 + (Math.abs(p.id) % 4) * 12, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = Math.abs(p.id) * 17;
     const key = moto ? GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length] : GENERAL_BICYCLES[(i + Math.abs(p.id)) % GENERAL_BICYCLES.length], tone = travelTone(dark, K.cars[(i + 2) % K.cars.length], K, people, look);
-    const rig = vehicleRig(host, liveMat, key, { len: moto ? 1.9 : 1.72 }, moto ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : bicycleParts, tone);
+    const rig = vehicleRig(host, liveMat, key, { len: moto ? 1.9 : 1.72 }, moto ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : bicycleParts, tone, undefined, moto ? { ...LIGHTS.moto, len: 1.9 } : undefined);
     const rider = vehicleRig(host, liveMat, null, { len: 1 }, () => riderParts(moto), tone);
     cars.push({ rig, rider, v, half: moto ? 0.4 : 0.35, len: moto ? 1.9 : 1.72, f: 1, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - A[0], C[1] - A[1])], Ta, Tb, S, total, ph });
     specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
@@ -1094,7 +1212,9 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       car.rig.poll();
       const u = (((ts + car.ph - crowd.hold[k]) % car.total) + car.total) % car.total, back = car.backL[1] / 1.5;
       const pose = poseOf(car, u);
-      car.rig.set(pose ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero);
+      // ไฟเลี้ยว: ทิศที่รถจะหันในอีก 2.5 วินาที (ถอยออกจากช่องไม่เปิด) · จอดอยู่ = ดับเครื่อง ไม่มีไฟ
+      const ahead = pose && pose !== car.park && u >= back ? poseOf(car, (u + 2.5) % car.total) : null, tn = pose && ahead ? turnSign(pose[2], ahead[2]) : 0;
+      car.rig.set(pose ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero, tn, pose === car.park);
       // คนขี่: เห็นเฉพาะตอนขี่ (จอดแล้วลงเดิน — ตัวคนเดินเป็นของ crowd)
       car.rider?.set(pose && pose !== car.park ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero);
       moving[k] = pose && pose !== car.park ? 1 : 0;
