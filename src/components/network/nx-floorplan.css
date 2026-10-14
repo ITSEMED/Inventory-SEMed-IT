@@ -176,6 +176,27 @@
 .nxfp-bhead .nxfp-bcat { flex: 1 1 0; min-width: 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .nxfp .nxfp-bmin { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 12px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
 .nxfp-build.min .nxfp-bitems { display: none; }
+/* วางต่อเนื่อง (mockup docs/mockups/floorplan-batch-place-nx): ช่องติ๊กในแท็บ "ยังไม่วาง" แถบเริ่ม และการ์ดคิวลอยบนฉาก */
+.nxfp-offr { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--nx-line); }
+.nxfp .nxfp-offr .nxfp-dev { border-top: 0; padding-left: 4px; }
+.nxfp-tick { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.nxfp-tick input { width: 18px; height: 18px; accent-color: var(--nx-info); }
+.nxfp-grpa { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
+.nxfp .nxfp-grpa button { min-height: 44px; padding: 0 10px; font-size: 13px; color: var(--nx-text); text-decoration: underline; }
+.nxfp-qfoot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--nx-line); background: var(--nx-surface); }
+.nxfp-qfoot > span { flex: 1 1 0; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxfp .nxfp-qfoot .nx-chip { min-height: 44px; }
+.nxfp .nxfp-qfoot .nx-chip.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxfp .nxfp-qfoot .nx-chip:disabled { opacity: .45; cursor: not-allowed; }
+.nxfp-arms .nxfp-qcard { width: min(560px, calc(100cqw - 24px)); display: grid; gap: 10px; padding: 12px 14px; }
+.nxfp-qcard .h { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.nxfp-qcard .h b { display: block; font-size: 14.5px; font-weight: 500; }
+.nxfp-qcard .h small { display: block; font-size: 13px; color: var(--nx-soft); }
+.nxfp-qcard .h em { font-style: normal; font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxfp-qcard .bar { height: 4px; border-radius: 4px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.nxfp-qcard .bar i { display: block; height: 100%; background: var(--nx-info); transition: width .2s; }
+.nxfp-qcard .a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--nx-soft); }
+.nxfp-qcard .a .b { display: flex; gap: 8px; }
 .nxfp-pchips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 8px; scrollbar-width: thin; }
 .nxfp .nxfp-pchips button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
 .nxfp .nxfp-pchips button[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-text); background: rgb(var(--nx-w) / .08); font-weight: 500; }

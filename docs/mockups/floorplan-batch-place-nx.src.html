@@ -1,0 +1,157 @@
+<title>ผังอาคาร วางต่อเนื่อง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /network/floorplan โหมดแก้ไข แบบ A "คิวในมือ": ติ๊กหลายเครื่องในแท็บ "ยังไม่วาง" → กดเริ่ม → การ์ดคิวลอยบนฉากบอกเครื่องที่กำลังวาง
+   กดจุดบนพื้นหนึ่งครั้ง = วางเครื่องนั้นแล้วเลื่อนไปเครื่องถัดไปเอง · ข้าม / หยุด ได้ · ทั้งหมดเข้าคิวการแก้ (บันทึกทีเดียว ย้อนทีละขั้นได้)
+   ฉากเป็นภาพจริงชั้น 3 อาคาร 115 · รายชื่อเครื่องเป็นของจริงที่ยังไม่วาง (อ่านจากทะเบียน 2569-10-14) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+/*__CSS:docs/mockups/floorplan-status-nx.img.css__*/
+
+.nasx { background: var(--nx-bg); color: var(--nx-text); margin: -16px -16px -56px; padding: 16px 16px 56px; min-height: 100vh; }
+.mk { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+.mk h1 { margin: 0; font-size: 21px; font-weight: 500; text-wrap: balance; }
+.mk-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); max-width: 92ch; }
+.mk-lay { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+@media (max-width: 1020px) { .mk-lay { grid-template-columns: minmax(0, 1fr); } }
+.mk-main { min-width: 0; border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.mk-stage { position: relative; aspect-ratio: 1162 / 545; max-width: 100%; background-size: cover; background-position: center; cursor: crosshair; }
+.mk-stage.idle { cursor: default; }
+/* การ์ดคิวลอยบนฉาก (ตำแหน่งเดียวกับข้อความ "กำลังวาง" เดิม — กลางบนของฉาก) */
+.mk-sw { position: relative; }
+/* จอแคบ: ฉากเล็ก การ์ดคิวลงไปอยู่ใต้ฉาก ไม่บังจุดที่จะกด */
+@media (max-width: 700px) { .nxfp .mk-q { position: static; transform: none; width: auto; margin: 10px; } }
+.mk-q { position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-2); cursor: default; }
+.mk-q[hidden] { display: none; }
+.mk-qh { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.mk-qth { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--nx-info) 14%, var(--nx-surface)); color: var(--nx-info); font-size: 18px; }
+.mk-qh b { display: block; font-size: 15px; font-weight: 500; }
+.mk-qh span { display: block; font-size: 13px; color: var(--nx-soft); }
+.mk-qn { font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mk-qbar { height: 4px; border-radius: 4px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
+.mk-qbar i { display: block; height: 100%; background: var(--nx-info); transition: width .2s; }
+.mk-qa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.mk-qa .hint { font-size: 13px; color: var(--nx-soft); }
+.mk-qa .row { display: flex; gap: 8px; }
+.nxfp .mk-qa .nx-chip { min-height: 44px; }
+.mk-done { color: var(--nx-ok); font-size: 14px; }
+/* เครื่องที่วางแล้วในฉาก (ฉากจริง = โมเดลของหมวดนั้นพร้อมป้ายรหัส) */
+.mk-pin { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--nx-info); box-shadow: 0 0 0 4px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.mk-pin b { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--nx-text); }
+/* แผงขวา: แท็บ "ยังไม่วาง" มีช่องติ๊ก */
+.mk-side { display: grid; gap: 12px; min-width: 0; }
+.mk-list { border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; display: grid; }
+.mk-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--nx-line); }
+.nxfp .mk-tabs button { min-height: 44px; font-size: 13.5px; color: var(--nx-soft); border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
+.nxfp .mk-tabs button[aria-selected="true"] { color: var(--nx-text); font-weight: 500; border-bottom-color: var(--nx-text); }
+.mk-gh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxfp .mk-gh button { min-height: 44px; padding: 0 10px; font-size: 13px; color: var(--nx-text); text-decoration: underline; }
+.mk-row { display: grid; grid-template-columns: 44px 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 58px; padding: 4px 14px 4px 4px; border-top: 1px solid var(--nx-line); }
+.mk-row label { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.mk-row input { width: 18px; height: 18px; accent-color: var(--nx-info); }
+.mk-row .g { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgb(var(--nx-w) / .07); color: var(--nx-soft); font-size: 13px; }
+.mk-row b { display: block; font-size: 14.5px; font-weight: 500; }
+.mk-row .s { display: block; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-row .go { font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.mk-row.on { background: color-mix(in srgb, var(--nx-info) 8%, var(--nx-surface)); }
+.mk-row.done { opacity: .45; }
+.mk-row.now { box-shadow: inset 3px 0 0 var(--nx-info); }
+.mk-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--nx-line); background: var(--nx-surface); }
+.mk-foot span { font-size: 13.5px; color: var(--nx-soft); }
+.nxfp .mk-foot .nx-chip { min-height: 44px; }
+.nxfp .mk-foot .nx-chip.pri, .nxfp .mk-qa .nx-chip.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxfp .mk-foot .nx-chip:disabled { opacity: .45; cursor: not-allowed; }
+</style>
+
+<div class="nasx"><div class="nxfp nxfb mk" id="mk">
+  <h1>ผังอาคาร: วางอุปกรณ์ต่อเนื่อง</h1>
+  <p class="mk-note">ลองติ๊กเครื่องในแท็บ "ยังไม่วาง" แล้วกด "เริ่มวางทีละเครื่อง" จากนั้นกดจุดบนพื้นในฉาก ระบบวางเครื่องนั้นแล้วเลื่อนไปเครื่องถัดไปให้เอง · ฉากเป็นภาพจริงชั้น 3 อาคาร 115 · รายชื่อเป็นเครื่องจริงที่ยังไม่วาง</p>
+
+  <div class="nxfp-pend" role="group" aria-label="การแก้ที่ยังไม่ได้บันทึก" id="pend" hidden>
+    <span>แก้ไว้ <b id="pendn">0 รายการ</b> ยังไม่ได้บันทึก</span>
+    <span class="nxfp-pend-act"><button class="nx-chip">ย้อน 1 ขั้น</button><button class="nx-chip" disabled>ทำซ้ำ</button><button class="nx-chip crit">ทิ้งการแก้ทั้งหมด</button><button class="nx-chip nxfp-save">บันทึก</button></span>
+  </div>
+
+  <div class="mk-lay">
+    <div class="mk-main">
+      <div class="mk-sw">
+      <div class="mk-stage mk-bg-f3 idle" id="stage" role="application" aria-label="ภาพชั้น 3 อาคาร 115 — กดจุดบนพื้นเพื่อวางเครื่องที่อยู่ในคิว"></div>
+        <div class="mk-q" id="q" hidden>
+          <div class="mk-qh"><span class="mk-qth" aria-hidden="true">▤</span><div><b id="qname"></b><span id="qsub"></span></div><span class="mk-qn" id="qn"></span></div>
+          <div class="mk-qbar"><i id="qbar" style="width:0"></i></div>
+          <div class="mk-qa"><span class="hint" id="qhint">กดจุดบนพื้นเพื่อวาง · หมุนได้ด้วยปุ่ม R ก่อนกด</span><span class="row"><button class="nx-chip" id="skip">ข้ามเครื่องนี้</button><button class="nx-chip" id="stop">หยุด</button></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="mk-side">
+      <div class="mk-list" role="region" aria-label="รายการอุปกรณ์">
+        <div class="mk-tabs" role="tablist"><button role="tab" aria-selected="false">บนผัง 5</button><button role="tab" aria-selected="true">ยังไม่วาง 97</button><button role="tab" aria-selected="false">โต๊ะ 0</button><button role="tab" aria-selected="false">ของวาง 5</button></div>
+        <div id="rows"></div>
+        <div class="mk-foot"><span id="sel">ติ๊กเครื่องที่จะวางบนชั้นนี้</span><button class="nx-chip pri" id="start" disabled>เริ่มวางทีละเครื่อง</button></div>
+      </div>
+      <p class="mk-note">กดแถวโดยไม่ติ๊ก = วางเครื่องเดียวแบบเดิม · ติ๊กแล้วกดเริ่ม = คิวต่อเนื่อง เรียงตามลำดับที่ติ๊ก · ระหว่างวางรายการด้านขวาเน้นเครื่องที่กำลังวาง เครื่องที่วางแล้วจางลง</p>
+    </div>
+  </div>
+</div></div>
+
+<script>
+(function () {
+  var de = document.documentElement, mq = window.matchMedia("(prefers-color-scheme: dark)");
+  function th() { var t = de.getAttribute("data-theme"); de.classList.toggle("dark", t ? t === "dark" : mq.matches); }
+  th(); mq.addEventListener("change", th); new MutationObserver(th).observe(de, { attributes: true, attributeFilter: ["data-theme"] });
+
+  var A = [
+    { g: "here", id: "1004", cat: "ระบบควบคุมการเข้าออก", sub: "ZKTeco · ห้องเซิร์ฟเวอร์ อาคาร 115", ic: "▤" },
+    { g: "here", id: "1002", cat: "ระบบควบคุมการเข้าออก", sub: "ZKTeco · อาคาร 115 IT", ic: "▤" },
+    { g: "here", id: "1006", cat: "ระบบควบคุมการเข้าออก", sub: "ZKTeco · อาคาร 115 FL3(Auto)", ic: "▤" },
+    { g: "other", id: "11013", cat: "Access Point Wifi", sub: "FL1-05 · Reyee · อาคาร 115 ชั้น 1", ic: "◌", at: "115 · ชั้น 1" },
+    { g: "other", id: "11010", cat: "Access Point Wifi", sub: "FL1-02 · Reyee · อาคาร 115 ชั้น 1", ic: "◌", at: "115 · ชั้น 1" },
+    { g: "other", id: "1007", cat: "ระบบควบคุมการเข้าออก", sub: "ZKTeco · อาคาร 115 CCTV", ic: "▤" }
+  ];
+  var picked = [], queue = [], qi = 0, placed = 0, rows = document.getElementById("rows");
+  function render() {
+    var h = "", groups = [["here", "ทะเบียนระบุว่าอยู่ชั้นนี้"], ["other", "เครื่องอื่น"]];
+    groups.forEach(function (g) {
+      var list = A.filter(function (a) { return a.g === g[0]; });
+      h += '<div class="mk-gh"><span>' + g[1] + ' · ' + list.length + '</span>' + (g[0] === "here" ? '<button data-all="here">ติ๊กทั้งกลุ่ม</button>' : "") + '</div>';
+      list.forEach(function (a) {
+        var on = picked.indexOf(a.id) >= 0, done = a.done, now = queue.length && queue[qi] === a.id;
+        h += '<div class="mk-row' + (on ? " on" : "") + (done ? " done" : "") + (now ? " now" : "") + '"><label><input type="checkbox" data-id="' + a.id + '"' + (on ? " checked" : "") + (done ? " disabled" : "") + ' aria-label="เลือก ' + a.id + '"></label><span class="g" aria-hidden="true">' + a.ic + '</span><span style="min-width:0"><b>' + a.id + '</b><span class="s">' + a.cat + ' · ' + a.sub + '</span></span><span class="go">' + (done ? "วางแล้ว" : now ? "กำลังวาง" : on ? "ลำดับ " + (picked.indexOf(a.id) + 1) : a.at ? "ไปชั้นนั้น" : "วาง") + '</span></div>';
+      });
+    });
+    rows.innerHTML = h;
+    var n = picked.length;
+    document.getElementById("sel").textContent = n ? "ติ๊กไว้ " + n + " เครื่อง" : "ติ๊กเครื่องที่จะวางบนชั้นนี้";
+    document.getElementById("start").disabled = !n || queue.length > 0;
+  }
+  rows.addEventListener("change", function (e) { var id = e.target.dataset.id; if (!id) return; var i = picked.indexOf(id); if (e.target.checked && i < 0) picked.push(id); else if (!e.target.checked && i >= 0) picked.splice(i, 1); render(); });
+  rows.addEventListener("click", function (e) { if (e.target.dataset.all) { A.forEach(function (a) { if (a.g === "here" && !a.done && picked.indexOf(a.id) < 0) picked.push(a.id); }); render(); } });
+  var stage = document.getElementById("stage"), q = document.getElementById("q");
+  function showQ() {
+    if (qi >= queue.length) {
+      document.getElementById("qname").textContent = "วางครบ " + placed + " เครื่องแล้ว"; document.getElementById("qsub").textContent = "ยังไม่ได้บันทึก — กด “บันทึก” ในแถบด้านบนเมื่อพร้อม";
+      document.getElementById("qn").textContent = ""; document.getElementById("qbar").style.width = "100%"; document.getElementById("qhint").innerHTML = '<span class="mk-done">ย้อนทีละเครื่องได้ด้วย “ย้อน 1 ขั้น”</span>';
+      document.getElementById("skip").hidden = true; document.getElementById("stop").textContent = "ปิด"; stage.classList.add("idle"); return;
+    }
+    var a = A.filter(function (x) { return x.id === queue[qi]; })[0];
+    document.getElementById("qname").textContent = a.id + " · " + a.cat; document.getElementById("qsub").textContent = a.sub;
+    document.getElementById("qn").textContent = "เครื่องที่ " + (qi + 1) + " จาก " + queue.length; document.getElementById("qbar").style.width = (qi / queue.length * 100) + "%";
+  }
+  document.getElementById("start").addEventListener("click", function () { queue = picked.slice(); qi = 0; q.hidden = false; stage.classList.remove("idle"); document.getElementById("skip").hidden = false; document.getElementById("stop").textContent = "หยุด"; showQ(); render(); });
+  document.getElementById("skip").addEventListener("click", function (e) { e.stopPropagation(); qi++; showQ(); render(); });
+  document.getElementById("stop").addEventListener("click", function (e) { e.stopPropagation(); queue = []; picked = picked.filter(function (id) { return !A.some(function (a) { return a.id === id && a.done; }); }); q.hidden = true; stage.classList.add("idle"); render(); });
+  stage.addEventListener("click", function (e) {
+    if (!queue.length || qi >= queue.length || q.contains(e.target)) return;
+    var r = stage.getBoundingClientRect(), id = queue[qi], a = A.filter(function (x) { return x.id === id; })[0];
+    var p = document.createElement("span"); p.className = "mk-pin"; p.style.left = ((e.clientX - r.left) / r.width * 100) + "%"; p.style.top = ((e.clientY - r.top) / r.height * 100) + "%"; p.innerHTML = "<b>" + id + "</b>"; stage.appendChild(p);
+    a.done = true; placed++; picked.splice(picked.indexOf(id), 1); queue.splice(qi, 0); qi++;
+    document.getElementById("pend").hidden = false; document.getElementById("pendn").textContent = placed + " รายการ";
+    showQ(); render();
+  });
+  render();
+})();
+</script>

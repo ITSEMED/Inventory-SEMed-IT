@@ -311,6 +311,12 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [deskArm, setDeskArm] = useState<"new" | number | null>(null);
   const [assignFor, setAssignFor] = useState<number | null>(null);
   const [arm, setArm] = useState<number | null>(null);
+  /**
+   * วางต่อเนื่อง (mockup docs/mockups/floorplan-batch-place-nx — ผู้ใช้เลือก 2569-10-14): picked = เครื่องที่ติ๊กในแท็บ "ยังไม่วาง" ตามลำดับที่ติ๊ก
+   * queue = คิวที่กำลังวาง (i = เครื่องที่กำลังวาง · placed = วางไปแล้วกี่เครื่อง) — กดพื้นหนึ่งครั้งวางแล้วเลื่อนไปเครื่องถัดไปเอง · i ถึงท้ายคิว = การ์ด "วางครบ"
+   */
+  const [picked, setPicked] = useState<number[]>([]);
+  const [queue, setQueue] = useState<{ ids: number[]; i: number; placed: number } | null>(null);
   const [rename, setRename] = useState(false);
   const [renaming, setRenaming] = useState<{ index: number; value: string } | null>(null);
   const [query, setQuery] = useState("");
@@ -500,15 +506,29 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     if (devType && PROP_BY_TYPE[devType]) {
       // อุปกรณ์บนผังเป็นโมเดลติดตั้ง (ผู้ใช้สั่ง 2569-10-13) — วางของวางชนิดของหมวดนั้นแล้วผูกทะเบียนตอนบันทึก
       const prop: PropDTO = { id, type: devType, x, y, rotation: 0, scale: 1, assetId: asset.id };
-      patchProps(floorId, (ps) => [...ps, prop]); setArm(null); setProp(id); setTab("prop"); setPage(1);
-      stageAdd(pend.current.prop, id, floorId, prop);
+      patchProps(floorId, (ps) => [...ps, prop]); stageAdd(pend.current.prop, id, floorId, prop);
+      if (inQueue(asset.id)) { nextInQueue(true); return; }
+      setArm(null); setProp(id); setTab("prop"); setPage(1);
       return;
     }
     const item: PlacementDTO = { id, assetId: asset.id, x, y, label: null, asset };
-    patchFloor(floorId, (ps) => [...ps, item]);
+    patchFloor(floorId, (ps) => [...ps, item]); stageAdd(pend.current.pin, id, floorId, item);
+    if (inQueue(asset.id)) { nextInQueue(true); return; }
     setArm(null); setSel(id); setTab("on"); setPage(1);
-    stageAdd(pend.current.pin, id, floorId, item);
   }
+  const inQueue = (assetId: number) => !!queue && queue.ids[queue.i] === assetId;
+  /** เลื่อนคิวไปเครื่องถัดไป (done = เครื่องนี้วางแล้ว · ไม่ใช่ = ข้าม) */
+  function nextInQueue(done: boolean) {
+    if (!queue) return;
+    const i = queue.i + 1; setQueue({ ...queue, i, placed: queue.placed + (done ? 1 : 0) }); setArm(queue.ids[i] ?? null);
+  }
+  function startQueue() {
+    if (!canAct) return;
+    if (level !== "floor") { toast.message("เปิดชั้นที่จะวางก่อน แล้วกดเริ่มอีกครั้ง"); return; }
+    const ids = picked.filter((id) => !placedIds.has(id)); if (!ids.length) return;
+    dropArms(); setPicked([]); setQueue({ ids, i: 0, placed: 0 }); setArm(ids[0]); setTop(true); scrollTo(stageBox.current);
+  }
+  const togglePick = (id: number) => setPicked((ps) => (ps.includes(id) ? ps.filter((v) => v !== id) : [...ps, id]));
   function move(pid: number, x: number, y: number) {
     const floorId = floorIdOfPin(pid); if (floorId === null) return;
     patchFloor(floorId, (ps) => ps.map((p) => (p.id === pid ? { ...p, x, y } : p)));
@@ -777,7 +797,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     clearPend(); dropTempSel();
     setBuildings(propBuildings); setCampus(campusProps); setOpenSel(null);
   }
-  const dropArms = () => { setPaint(false); setArm(null); setDeskArm(null); setPropArm(null); setOpenArm(null); setCamArm(null); setRename(false); setRenaming(null); };
+  const dropArms = () => { setQueue(null); setPaint(false); setArm(null); setDeskArm(null); setPropArm(null); setOpenArm(null); setCamArm(null); setRename(false); setRenaming(null); };
   function enterEdit() {
     if (unsupported) { toast.error("เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ จึงแก้ไขผังจากหน้านี้ไม่ได้"); return; }
     setEdit(true); setCamSel(null); setOpenSel(null);
@@ -1129,7 +1149,19 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   {paint && level === "floor" && (
                     <div className="nxfp-note"><span>เลือกลายพื้นหรือสีผนังจากแถบด้านล่าง แล้วกดชื่อห้องที่มีเส้นประเพื่อใช้กับห้องนั้น</span><button className="nx-chip" onClick={() => setPaint(false)}>เสร็จ</button></div>
                   )}
-              {armed && level === "floor" && (
+              {queue && level === "floor" && (queue.i < queue.ids.length ? (() => {
+                const a = pickable.find((x) => x.id === queue.ids[queue.i]); if (!a) return null;
+                return (
+                  <div className="nxfp-note nxfp-qcard" role="status">
+                    <div className="h"><Glyph code={a.categoryCode} /><span className="min-w-0"><b className="nxfp-el">{a.assetId} · {styleOf(a.categoryCode).label}</b><small className="nxfp-el">{line2(a, true)}</small></span><em>เครื่องที่ {queue.i + 1} จาก {queue.ids.length}</em></div>
+                    <div className="bar" aria-hidden="true"><i style={{ width: `${(queue.i / queue.ids.length) * 100}%` }} /></div>
+                    <div className="a"><span>กดจุดบนพื้นเพื่อวาง</span><span className="b"><button className="nx-chip" onClick={() => nextInQueue(false)}>ข้ามเครื่องนี้</button><button className="nx-chip" onClick={() => { setQueue(null); setArm(null); }}>หยุด</button></span></div>
+                  </div>
+                );
+              })() : (
+                <div className="nxfp-note nxfp-qcard" role="status"><span>วางครบ <b>{queue.placed} เครื่อง</b>แล้ว — ยังไม่ได้บันทึก กด “บันทึก” เมื่อพร้อม · ย้อนทีละเครื่องได้ด้วย “ย้อน 1 ขั้น”</span><button className="nx-chip" onClick={() => setQueue(null)}>ปิด</button></div>
+              ))}
+              {armed && level === "floor" && !queue && (
                 <div className="nxfp-note"><span>กดบนพื้นชั้นตรงจุดที่ติดตั้ง <b>{assetName(armed)}</b> ({armed.assetId})</span><button className="nx-chip" onClick={() => setArm(null)}>ยกเลิก</button></div>
               )}
               {deskArm !== null && level === "floor" && (
@@ -1697,16 +1729,29 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               const rf = registryFloor(a.location, buildings), head = level !== "campus" && (i === 0 || part[i - 1].here !== hr);
               return (
                 <div key={a.id} className="contents">
-                  {head && <div className="nxfp-grp">{hr ? `ทะเบียนระบุว่าอยู่${level === "floor" ? "ชั้นนี้" : "อาคารนี้"}` : "เครื่องอื่น"}</div>}
-                  <button className="nxfp-dev" aria-pressed={arm === a.id} onClick={() => pickOff(a)} disabled={!canAct}>
-                    <Glyph code={a.categoryCode} />
-                    <span className="min-w-0"><b className="nxfp-el">{assetName(a)}</b><span className="s nxfp-el">{line2(a, true)}</span></span>
-                    <span className="go">{!canAct ? "" : arm === a.id ? "กำลังวาง" : level === "floor" ? "วาง" : rf && rf.f >= 0 ? "ไปชั้นนั้น" : ""}</span>
-                  </button>
+                  {head && (
+                    <div className="nxfp-grp nxfp-grpa"><span>{hr ? `ทะเบียนระบุว่าอยู่${level === "floor" ? "ชั้นนี้" : "อาคารนี้"}` : "เครื่องอื่น"}</span>
+                      {canAct && hr && <button onClick={() => setPicked((ps) => [...ps, ...offRows.filter((r) => r.here && !ps.includes(r.a.id)).map((r) => r.a.id)])}>ติ๊กทั้งกลุ่ม</button>}
+                    </div>
+                  )}
+                  <div className={canAct ? "nxfp-offr" : "contents"}>
+                    {canAct && <label className="nxfp-tick"><input type="checkbox" checked={picked.includes(a.id)} onChange={() => togglePick(a.id)} aria-label={`เลือก ${a.assetId} ไว้วางต่อเนื่อง`} /></label>}
+                    <button className="nxfp-dev" aria-pressed={arm === a.id} onClick={() => pickOff(a)} disabled={!canAct}>
+                      <Glyph code={a.categoryCode} />
+                      <span className="min-w-0"><b className="nxfp-el">{assetName(a)}</b><span className="s nxfp-el">{line2(a, true)}</span></span>
+                      <span className="go">{!canAct ? "" : arm === a.id ? "กำลังวาง" : picked.includes(a.id) ? `ลำดับ ${picked.indexOf(a.id) + 1}` : level === "floor" ? "วาง" : rf && rf.f >= 0 ? "ไปชั้นนั้น" : ""}</span>
+                    </button>
+                  </div>
                 </div>
               );
             })}
             </div>
+            {tab === "off" && canAct && (
+              <div className="nxfp-qfoot"><span>{picked.length ? `ติ๊กไว้ ${picked.length} เครื่อง` : "ติ๊กเครื่องที่จะวางบนชั้นนี้"}</span>
+                {picked.length > 0 && <button className="nx-chip" onClick={() => setPicked([])}>ล้าง</button>}
+                <button className="nx-chip pri" disabled={!picked.length || (!!queue && queue.i < queue.ids.length)} onClick={startQueue}>เริ่มวางทีละเครื่อง</button>
+              </div>
+            )}
             {pages > 1 && (
               <div className="nxfp-pager">
                 <button className="nx-chip" disabled={pg <= 1} onClick={() => setPage(pg - 1)}>ก่อนหน้า</button>
