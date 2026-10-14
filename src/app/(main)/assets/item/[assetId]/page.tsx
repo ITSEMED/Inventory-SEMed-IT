@@ -63,7 +63,8 @@ import { resolveName } from "@/lib/user-names";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
 import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { AssetDeviceMap, AssetHolder, AssetLifeline, AssetSection, AssetTodo, Kv, KvBlank, NowCell, type HolderView } from "@/components/assets/asset-item-nx";
@@ -719,7 +720,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
             />
             {placedOnMap && (
               // เครื่องที่วางบนผังอาคารแล้ว (อุปกรณ์บนผัง — CONTEXT.md): เปิดผังที่ชั้นนั้นและเลือกเครื่องให้
-              <Link className="nxas-btn" href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}>ดูตำแหน่งบนผัง</Link>
+              <Button asChild variant="outline" size="sm" className="gap-1 text-xs"><Link href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}><MapPin className="h-3.5 w-3.5" aria-hidden="true" /> ดูตำแหน่งบนผัง</Link></Button>
             )}
             {canDelete && (
               <div className="hidden sm:contents">
