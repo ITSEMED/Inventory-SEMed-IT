@@ -17,7 +17,8 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
   { type: "fence", label: "รั้วโปร่ง", hint: "ปรับความยาวได้", w: 12, d: 0.2, h: 1.6, size: "len" },
   { type: "hedge", label: "แนวไม้พุ่ม", hint: "ปรับความยาวได้", w: 10, d: 1, h: 1.2, size: "len" },
-  { type: "parking", label: "ลานจอดรถ", hint: "ปรับกว้างและลึกได้ มีช่องจอดและรถ", w: 26, d: 18, h: 0.2, size: "area" },
+  { type: "parking", label: "ลานจอดรถ", hint: "ปรับกว้างและลึกได้ มีช่องจอดและรถ (ตั้งจำนวนรถได้)", w: 26, d: 18, h: 0.2, size: "area" },
+  { type: "lotempty", label: "ลานจอดรถเปล่า", hint: "มีเส้นช่องจอด ไม่มีรถ — วางรถเองได้", w: 26, d: 18, h: 0.2, size: "area" },
   { type: "canopy", label: "หลังคาจอดรถ", hint: "ปรับกว้างและลึกได้", w: 12, d: 5.5, h: 2.8, size: "area" },
   { type: "road", label: "ถนน / ทางรถ", hint: "ปรับกว้างและยาวได้", w: 6, d: 24, h: 0.1, size: "area" },
   { type: "walkway", label: "ทางเดิน", hint: "ปรับกว้างและยาวได้", w: 2, d: 12, h: 0.1, size: "area" },
@@ -77,7 +78,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
+  parking: "car", lotempty: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
@@ -93,7 +94,16 @@ export const CAMPUS_PROP_BY_TYPE: Record<string, CampusPropDef> = Object.fromEnt
 /** ช่วงความสูงที่ตั้งได้ เทียบกับความสูงของคลัง */
 export const CAMPUS_H_MIN = 0.3, CAMPUS_H_MAX = 3;
 
-export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้จนกว่าจะปลดล็อกจากรายการ */ locked?: boolean }
+export interface CampusProp { id: number; type: string; x: number; z: number; /** องศา ทวนเข็มเมื่อมองจากบน ทีละ 15 */ rotation: number; w: number; d: number; /** ความสูง (เมตร) ของชนิดที่ปรับได้ · null/ไม่ใส่ = ความสูงของคลัง */ h?: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้จนกว่าจะปลดล็อกจากรายการ */ locked?: boolean; /** ลานจอดรถ: สัดส่วนช่องที่มีรถ 0–1 · null/ไม่ใส่ = PARKING_FILL_DEFAULT */ fill?: number | null }
+/** ลานจอดรถ: ค่าตั้งต้นของสัดส่วนช่องที่มีรถจอด (ผู้ใช้ปรับได้ทีละ 5% ในการ์ดของชิ้น) */
+export const PARKING_FILL_DEFAULT = 0.75, PARKING_FILL_STEP = 0.05;
+/** ช่องจอด (แถว r ลำดับ i) ของลานชิ้นนี้มีรถไหม — สุ่มแบบคงที่ตามรหัสของชิ้นและช่อง เพิ่มสัดส่วนแล้วช่องเดิมยังมีรถอยู่ (เติมเพิ่ม ไม่สลับ) */
+export function parkingBayFilled(id: number, i: number, r: number, fill: number | null | undefined): boolean {
+  const f = fill ?? PARKING_FILL_DEFAULT; if (f <= 0) return false; if (f >= 1) return true;
+  let h = (Math.imul(Math.abs(id) + 1, 73856093) ^ Math.imul(i + 1, 19349663) ^ Math.imul(r + 1, 83492791)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+  return h / 4294967296 < f;
+}
 export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160, CAMPUS_RANGE = 260;
 const snap = (v: number) => Math.round(v / CAMPUS_SNAP) * CAMPUS_SNAP;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -106,6 +116,7 @@ export function normalizeCampusProp<T extends Omit<CampusProp, "id">>(p: T): T |
   return {
     ...p, x: clamp(snap(p.x), -CAMPUS_RANGE, CAMPUS_RANGE), z: clamp(snap(p.z), -CAMPUS_RANGE, CAMPUS_RANGE), rotation,
     w: def.size === "none" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
+    ...("fill" in p || p.type === "parking" ? { fill: p.type === "parking" && typeof p.fill === "number" && Number.isFinite(p.fill) ? clamp(Math.round(p.fill / PARKING_FILL_STEP) * PARKING_FILL_STEP, 0, 1) : null } : {}),
     h: def.tall && typeof p.h === "number" && Number.isFinite(p.h) && Math.abs(p.h - def.h) > 0.049 ? clamp(Math.round(p.h * 10) / 10, Math.round(def.h * CAMPUS_H_MIN * 10) / 10, Math.round(def.h * CAMPUS_H_MAX * 10) / 10) : null,
   };
 }

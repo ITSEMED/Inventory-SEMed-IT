@@ -14,10 +14,10 @@ import { walkerSensor } from "./door-sensors";
 import { WALK_SPEED } from "../person-pose.pure";
 import { rerouteAvoiding, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
-import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
+import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -117,7 +117,8 @@ function batch() {
     geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
     build(part: EnvPart) {
       for (const [map, shadow] of [[cast, true], [flat, false]] as const) for (const [color, list] of map) {
-        const mat = new THREE.MeshLambertMaterial({ color }); mat.userData.base = 1; part.mats.push(mat as Mat);
+        // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
+        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); mat.userData.base = 1; part.mats.push(mat as Mat);
         const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; part.group.add(m); list.forEach((g) => g.dispose());
       }
     },
@@ -350,7 +351,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   if (still) return part;
 
   // รถ มอเตอร์ไซค์ จักรยาน: พาหนะละชุด InstancedMesh (vehicleRig) ย้ายตำแหน่งทุกเฟรม · คนเดินระหว่างตึก: buildCrowd
-  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
+  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
   const specs: PersonSpec[] = WALKERS.map((w) => {
     const path = w.back ? [...w.route].reverse() : w.route, ys = w.ys && (w.back ? [...w.ys].reverse() : w.ys), len = [0];
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -567,6 +568,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     const fromModel = (): boolean => {
       const company = COMPANY_CARS[p.type], car = !!company;
       if (!car && p.type !== "tree") return false;
+      // รถบริษัทแบบคมชัด (ลายผิว + วัสดุของไฟล์): วาดเป็นวัตถุของมันเอง ไม่ผ่าน batch · วัสดุเข้า part.mats ให้จางตามสภาพแวดล้อม
+      const hq = car ? campusModelHQ(p.type, def.w) : null;
+      if (hq) { hq.obj.applyMatrix4(m); part.group.add(hq.obj); for (const mt of hq.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat); return true; }
       const parts = car ? campusModel(p.type, { len: def.w, wid: def.d }) : campusModel(`tree${p.id % TREE_MODELS}`, { height: def.h }); if (!parts) return false;
       const dim = new THREE.Color();
       for (const { mat, color, geo } of parts) {
@@ -629,7 +633,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
     else if (p.type === "fence") { box(w, 0.35, 0.2, 0, 0, 0, K.walk); box(w, 0.06, 0.06, 0, 1.5, 0, K.pole); box(w, 0.06, 0.06, 0, 0.85, 0, K.pole); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.45) box(0.05, 1.25, 0.05, x, 0.35, 0, K.pole); }
     else if (p.type === "hedge") box(w, 1.2, 1, 0, 0, 0, K.hedge);
-    else if (p.type === "parking") {
+    else if (p.type === "parking" || p.type === "lotempty") {
       box(w, 0.06, d, 0, -0.04, 0, K.lot, true);
       const { perRow, rows } = parkingBays(w, d), x0 = -(perRow * 2.6) / 2;
       for (let r = 0; r < rows; r++) {
@@ -637,7 +641,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         for (let i = 0; i <= perRow; i++) box(0.12, 0.012, 4.8, x0 + i * 2.6, 0.02, edge + inward * 2.4, K.mark, true);
         for (let i = 0; i < perRow; i++) {
           // รถจอดบางช่อง (เลือกจากเลขของชิ้นและลำดับช่อง ให้คงที่ทุกครั้งที่วาด)
-          if ((Math.abs(p.id) * 7 + i * 5 + r * 3) % 4 === 0) continue;
+          // ช่องว่าง: ตามจำนวนรถที่ผู้ใช้ตั้ง (ลานเปล่าไม่มีรถเลย) — ช่องว่างของลานจอดคือช่องที่รถขับเข้ามาจอด (parkingArrivals)
+          if (p.type === "lotempty" || !parkingBayFilled(p.id, i, r, p.fill)) continue;
           const kind = (i + r + Math.abs(p.id)) % 6 === 1 ? "pickup" : (i + Math.abs(p.id)) % 9 === 4 ? "van" : "car", paint = K.cars[(i * 3 + r + Math.abs(p.id)) % K.cars.length];
           const cm = new THREE.Matrix4().makeTranslation(x0 + i * 2.6 + 1.3, 0.02, edge + inward * 2.5).multiply(new THREE.Matrix4().makeRotationY(inward > 0 ? Math.PI : 0)).premultiply(m);
           // โมเดลจากไฟล์ (หน้ารถหัน +x → หมุนให้หัน +z แบบตัวปั้นเดิม) · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
@@ -902,7 +907,7 @@ const ARRIVE_SPEED = 5;
  * เส้นทางรถ: ปลายซอย → เลนซ้ายหน้าลาน → ปลายทางวิ่งของลาน → หน้าช่อง → เข้าช่อง (หัวเข้า) · คนเดิน: ข้างรถ → ทางวิ่ง → ทางเท้าริมซอย → โถง 115
  */
 function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusProp[], dark: boolean, K: ReturnType<typeof colors>, people: CrowdColors) {
-  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
+  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
   part.live ??= []; const host = { group: part.group, live: part.live }, mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
   const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
@@ -917,7 +922,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const ends = [W(-p.w / 2 - 1, aisle), W(p.w / 2 + 1, aisle)], A = ends.sort((u, v) => Math.hypot(u[0] - 24, u[1]) - Math.hypot(v[0] - 24, v[1]))[0];
     if (Math.abs(A[0] - 24) > 40) continue;
     const empty: { i: number; r: number }[] = [];
-    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if ((Math.abs(p.id) * 7 + i * 5 + r * 3) % 4 === 0) empty.push({ i, r });
+    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if (!parkingBayFilled(p.id, i, r, p.fill)) empty.push({ i, r });
     const pickN = Math.min(3, empty.length);
     for (let j = 0; j < pickN; j++) {
       const { i, r } = empty[Math.floor(((j + 0.5) * empty.length) / pickN)], edge = (r === 0 ? -1 : 1) * (p.d / 2 - 0.2), inward = r === 0 ? 1 : -1, bx = x0 + i * 2.6 + 1.3;

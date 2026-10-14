@@ -16,7 +16,7 @@ import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, room
 import { bucketPlaced } from "@/lib/floorplan/prop-list.pure";
 import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_ROT_STEP, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
-import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, PARKING_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -694,11 +694,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   }
   // ── ของวางระดับแคมปัส: พิกัดเป็นเมตรบนพื้นแคมปัส (+x ตะวันออก +z ใต้) ค่าทุกตัวผ่าน normalizeCampusProp ก่อนแสดงและก่อนส่ง ──
   /** แก้ชิ้นที่วางไว้ (เลื่อน หมุน ปรับขนาด) — เก็บไว้รอผู้ใช้กด "บันทึก" ไม่ส่งเอง */
-  function changeCampus(p: CampusProp, patch: Partial<Pick<CampusProp, "x" | "z" | "rotation" | "w" | "d" | "h">>) {
+  function changeCampus(p: CampusProp, patch: Partial<Pick<CampusProp, "x" | "z" | "rotation" | "w" | "d" | "h" | "fill">>) {
     if (p.locked) return;
     const next = normalizeCampusProp({ ...p, ...patch }); if (!next) return;
     setCampus((list) => list.map((v) => (v.id === p.id ? { ...next, id: p.id } : v)));
-    stageUp(pend.current.cam, p.id, { x: next.x, z: next.z, rotation: next.rotation, w: next.w, d: next.d, h: next.h ?? null });
+    stageUp(pend.current.cam, p.id, { x: next.x, z: next.z, rotation: next.rotation, w: next.w, d: next.d, h: next.h ?? null, fill: next.fill ?? null });
   }
   function placeCampus(x: number, z: number) {
     if (!camArm) return;
@@ -754,7 +754,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     for (const [id, d] of P.pin.up) if (d.x !== undefined && d.y !== undefined) { const { x, y } = d; up(() => Q().pin, id, d, () => movePlacement(id, x, y)); }
     for (const [id, d] of P.desk.up) up(() => Q().desk, id, d, () => updateDesk(id, { x: d.x, y: d.y, rotation: d.rotation }));
     for (const [id, d] of P.prop.up) up(() => Q().prop, id, d, () => updateProp(id, { x: d.x, y: d.y, rotation: d.rotation, scale: d.scale, locked: d.locked }));
-    for (const [id, d] of P.cam.up) up(() => Q().cam, id, d, () => updateCampusProp(id, { x: d.x, z: d.z, rotation: d.rotation, w: d.w, d: d.d, h: d.h, locked: d.locked }));
+    for (const [id, d] of P.cam.up) up(() => Q().cam, id, d, () => updateCampusProp(id, { x: d.x, z: d.z, rotation: d.rotation, w: d.w, d: d.d, h: d.h, locked: d.locked, fill: d.fill }));
     // วางชิ้นใหม่ไม่ลองซ้ำ (อาจได้สองชิ้น) · ไม่สำเร็จ = ชิ้นกลับเข้าคิวด้วย id ชั่วคราวเดิม
     const add = <T,>(st: () => Stage<T>, tid: number, a: { floorId: number; item: T }, run: () => Promise<Res>) => jobs.push({ run, again: false, back: () => { const q = st(); if (!q.add.has(tid)) q.add.set(tid, a); } });
     for (const [tid, a] of P.pin.add) add(() => Q().pin, tid, a, () => addPlacement(a.floorId, a.item.assetId, a.item.x, a.item.y));
@@ -765,7 +765,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       if (!r.success || !r.id || item.assetId === null) return r;
       const l = await linkPropAsset(r.id, item.assetId); return l.success ? l : { success: true, error: `วางแล้วแต่ผูกทะเบียนไม่สำเร็จ — ${l.error ?? "ผูกใหม่จากการ์ดของชิ้น"}` };
     });
-    for (const [tid, a] of P.cam.add) add(() => Q().cam, tid, a, () => createCampusProp({ type: a.item.type, x: a.item.x, z: a.item.z, rotation: a.item.rotation, w: a.item.w, d: a.item.d, h: a.item.h ?? null, locked: a.item.locked }));
+    for (const [tid, a] of P.cam.add) add(() => Q().cam, tid, a, () => createCampusProp({ type: a.item.type, x: a.item.x, z: a.item.z, rotation: a.item.rotation, w: a.item.w, d: a.item.d, h: a.item.h ?? null, locked: a.item.locked, fill: a.item.fill ?? null }));
     for (const [siteId, at] of P.site) jobs.push({ run: () => updateBuildingShape(siteId, { campusX: at.x, campusZ: at.z }), again: true, back: () => { if (!Q().site.has(siteId)) Q().site.set(siteId, at); } });
     if (P.open.size) { const items = [...P.open].map(([roomId, openings]) => ({ roomId, openings })); jobs.push({ run: () => saveRoomOpenings(items, "ปรับประตูและหน้าต่าง"), again: true, back: () => { for (const [k, v] of P.open) if (!Q().open.has(k)) Q().open.set(k, v); } }); }
     for (const [roomId, f] of P.finish) jobs.push({ run: () => setRoomFinish(roomId, f), again: true, back: () => Q().finish.set(roomId, { ...f, ...Q().finish.get(roomId) }) });
@@ -1631,6 +1631,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       <NumField label="ลึก" unit="ม." value={selCam.d} disabled={def.size !== "area"} onCommit={(v) => changeCampus(selCam, { d: v })} />
                       <NumField label="สูง" unit="ม." step={0.1} value={selCam.h ?? def.h} disabled={!def.tall} onCommit={(v) => changeCampus(selCam, { h: v })} />
                     </div>
+                    {selCam.type === "parking" && <>
+                      {/* ลานจอดรถ: ตั้งจำนวนรถที่จอดอยู่ (0% = ลานโล่ง) — ช่องที่ว่างอยู่คือช่องที่รถขับเข้ามาจอด */}
+                      <div className="nxfp-sep" />
+                      <div className="nxfp-tfh"><b>รถในลาน</b><span>0% = ลานโล่ง · 100% = เต็มทุกช่อง</span></div>
+                      <div className="nxfp-tfg">
+                        <NumField label="จอดอยู่" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? PARKING_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
+                      </div>
+                    </>}
                     <div className="nxfp-sep" />
                     <div className="nxfp-acts">
                       <button className="nx-chip" title="กดแล้วกดจุดใหม่บนพื้น — ใช้แทนการลาก" onClick={() => armFromCampus(selCam, true)}><Move size={16} aria-hidden="true" />ย้าย</button>

@@ -34,7 +34,8 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels } from "./campus-models";
+import { campusModelsReady, loadCampusModels, onHQModelsReady, setVehicleEnvironment } from "./campus-models";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
@@ -188,6 +189,8 @@ const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[] }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
+  // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
+  { const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); setVehicleEnvironment(pm.fromScene(room, 0.04).texture); room.dispose(); pm.dispose(); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // ไม่อ่าน log ของ shader หลังคอมไพล์ — การอ่านบังคับให้รอคอมไพล์เสร็จทีละตัว (วัดได้ ~70 ms ต่อการสร้างฉากหนึ่งครั้ง)
   renderer.debug.checkShaderErrors = false;
@@ -908,6 +911,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const flush = () => { if (!dead && viewEl.clientWidth) frame(performance.now()); };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); flush(); } });
+  // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
+  onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); flush(); } });
 
   function aimRay(e: PointerEvent) {
     const r = viewEl.getBoundingClientRect();

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBays, pickCampusProp, campusDragsDirect } from "./campus-props.pure";
+import { CAMPUS_PROP_CATALOG, latLngToCampus, newCampusProp, normalizeCampusProp, parkingBayFilled, parkingBays, pickCampusProp, campusDragsDirect } from "./campus-props.pure";
 
 test("คลังของวางระดับแคมปัส: ชนิดไม่ซ้ำ และขนาดตั้งต้นผ่านการปัดค่าโดยไม่เปลี่ยน", () => {
   const types = CAMPUS_PROP_CATALOG.map((p) => p.type);
@@ -60,4 +60,17 @@ test("campusDragsDirect: ลากได้เลยเฉพาะของท�
   assert.equal(campusDragsDirect({ type: "walkway", w: 2, d: 4 }), false);
   assert.equal(campusDragsDirect({ type: "wall", w: 12, d: 0.3 }), false);
   assert.equal(campusDragsDirect({ type: "wall", w: 6, d: 0.3 }), true);
+});
+
+test("ลานจอดรถ: จำนวนรถตามสัดส่วนที่ตั้ง · เพิ่มสัดส่วนแล้วช่องเดิมยังมีรถ · ค่าปัดทีละ 5% และใช้กับลานจอดเท่านั้น", () => {
+  const count = (f: number | null) => { let n = 0; for (let r = 0; r < 2; r++) for (let i = 0; i < 40; i++) if (parkingBayFilled(12, i, r, f)) n++; return n; };
+  assert.equal(count(0), 0);
+  assert.equal(count(1), 80);
+  assert.ok(Math.abs(count(0.5) - 40) <= 10);
+  assert.ok(Math.abs(count(null) - 60) <= 10);   // ค่าตั้งต้น 75%
+  for (let i = 0; i < 40; i++) if (parkingBayFilled(12, i, 0, 0.3)) assert.equal(parkingBayFilled(12, i, 0, 0.6), true);
+  const p = normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: 0, w: 26, d: 18, fill: 0.43 })!;
+  assert.equal(p.fill, 0.45);
+  assert.equal(normalizeCampusProp({ type: "parking", x: 0, z: 0, rotation: 0, w: 26, d: 18, fill: 3 })!.fill, 1);
+  assert.equal(normalizeCampusProp({ type: "lotempty", x: 0, z: 0, rotation: 0, w: 26, d: 18, fill: 0.5 })!.fill, null);
 });

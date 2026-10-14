@@ -3455,6 +3455,7 @@ model CampusProp {
   d         Float // ความลึก (เมตร)
   locked    Boolean  @default(false) // ล็อก = กดเลือกและลากในฉากไม่ได้ (ปลดล็อกจากรายการ)
   h         Float? // ความสูง (เมตร) ของชนิดที่ปรับได้ — null = ความสูงของคลัง
+  fill      Float? // ลานจอดรถ: สัดส่วนช่องที่มีรถจอด 0–1 — null = ค่าตั้งต้น (PARKING_FILL_DEFAULT)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

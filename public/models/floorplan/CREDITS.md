@@ -40,4 +40,6 @@
 
 ไฟล์ที่ผ่านการแปลงเพิ่มเติม: `bicycle-retro.glb` ตัดแท่นวางและพื้นหญ้าที่ติดมากับไฟล์ · `car-panamera.glb` ตัดชิ้นที่ยื่นออกนอกตัวรถ · `toyota-hilux-canopy.glb` เติมหลังคาไฟเบอร์ (กระจก) และแร็คหลังคา
 
+**แบบคมชัด `hq/*.glb`** (รถบริษัทและรถผู้บริหาร — ผู้ใช้สั่ง 2569-10-14): ไฟล์ต้นฉบับเดียวกับแถวด้านบนของแต่ละคัน (`toyota-chr`, `ford-mustang`, `mini-cooper-se`, `toyota-hilux-canopy`, `toyota-coaster`) เก็บลายผิวและวัสดุไว้ ตัดภายใน ลงสีและแยกหลังคาตามคันจริง ลดความละเอียดน้อย บีบอัด meshopt + ลายผิว webp 1024 px · ไฟล์ `general/*.glb` แปลงใหม่ที่ราว 20,000 สามเหลี่ยม (รถเก๋ง) / 6,000 (มอเตอร์ไซค์) บีบอัด meshopt
+
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

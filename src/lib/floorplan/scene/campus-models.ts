@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** ชิ้นของโมเดล: ชื่อวัสดุในไฟล์ สีของวัสดุ (sRGB) และรูปทรงในกรอบของชิ้นงาน — กลางชิ้นอยู่ที่จุดกำเนิด ฐานอยู่ที่ y = 0 รถยาวตามแกน x หน้ารถหัน +x */
@@ -55,6 +56,15 @@ function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
     if (drop) for (let n: THREE.Object3D | null = mesh; n; n = n.parent) if (n.name.startsWith(drop)) return;
     const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    // ไฟล์ที่บีบอัด (meshopt + quantization) เก็บพิกัด/normal เป็นจำนวนเต็มแบบ normalized — แปลงเป็น Float32 ก่อน applyMatrix4
+    // ไม่งั้นค่าที่เกิน −1…1 หลังแปลงตำแหน่งถูกตัด รูปทรงพังเป็นกล่อง (เจอ 2569-10-14)
+    for (const name of Object.keys(src.attributes)) {
+      const a = src.getAttribute(name) as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+      if (a.array instanceof Float32Array && !a.normalized && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+      const f = new Float32Array(a.count * a.itemSize), get = [a.getX, a.getY, a.getZ, a.getW];
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = get[k].call(a, i);
+      src.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+    }
     if (!src.attributes.normal) src.computeVertexNormals();
     src.applyMatrix4(mesh.matrixWorld);
     const pos = src.attributes.position, nor = src.attributes.normal, mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -81,7 +91,9 @@ function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
 /** โหลดโมเดลทั้งชุด (ครั้งเดียวต่อหน้า) — คืน true เมื่อมีโมเดลให้ใช้ · false เมื่อโหลดไม่ได้ (ผู้เรียกใช้รูปทรงเดิมต่อ) */
 export function loadCampusModels(): Promise<boolean> {
   if (pending) return pending;
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // รถแบบคมชัดโหลดแยก: โหลดไม่ได้ = ใช้แบบรวมสี (FILES) ต่อ ไม่ทำให้ชุดหลักล้ม
+  void Promise.all(Object.entries(HQ_FILES).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => { hqDone = true; hqListeners.forEach((f) => f()); hqListeners.length = 0; });
   pending = Promise.all(Object.entries(FILES).map(async ([key, f]) => { const g = await loader.loadAsync(`/models/floorplan/${f.file}.glb`); baked.set(key, bake(g.scene, !!f.car, f.drop)); }))
     .then(() => true)
     .catch(() => { baked.clear(); return false; });
@@ -89,6 +101,29 @@ export function loadCampusModels(): Promise<boolean> {
 }
 
 export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
+
+/**
+ * รถของบริษัทแบบคมชัด (ผู้ใช้สั่ง 2569-10-14: รถบริษัทให้คมชัด รถทั่วไปขอแค่ไม่แตก) — เก็บลายผิวและวัสดุของไฟล์ไว้ ไม่รวมสีแบบ FILES
+ * ไฟล์ใน public/models/floorplan/hq เตรียมไว้แล้ว: ลงสีตามคันจริง แยกหลังคา เติมชิ้น (หลังคาไฟเบอร์ Hilux) หน้ารถหัน +z กลางรถที่ 0 พื้น y = 0 หน่วยเมตร · บีบอัด meshopt + ลายผิว webp
+ * ฉากวาดเป็น Object3D ต่อคัน (ไม่ผ่าน batch) — รถบริษัทมีไม่กี่คัน ภาระเครื่องน้อย
+ */
+const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster" };
+const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), hqListeners: (() => void)[] = [];
+let hqDone = false, vehicleEnv: THREE.Texture | null = null;
+function prepHQ(root: THREE.Object3D) {
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = 0.9; } hqMats.add(s); } });
+  const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
+}
+/** แผนที่สะท้อนของสีรถ (ฉากสร้างจาก RoomEnvironment ครั้งเดียว) — ไม่มี = สีรถด้านลง */
+export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = tex; for (const m of hqMats) { m.envMap = tex; m.envMapIntensity = 0.9; m.needsUpdate = true; } }
+/** เรียกเมื่อรถแบบคมชัดโหลดเสร็จ (โหลดหลังชุดหลัก) — ฉากวาดของวางใหม่อีกรอบ */
+export function onHQModelsReady(f: () => void) { if (hqDone) f(); else hqListeners.push(f); }
+/** รถแบบคมชัดหนึ่งคัน: Object3D ใหม่ (ใช้รูปทรงและวัสดุร่วม) ย่อ/ขยายให้ยาว len เมตร หน้ารถหัน +x (ธรรมเนียมของของวาง) ฐานที่ y = 0 · ยังไม่โหลด/ไม่มี = null */
+export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
+  const h = hqScenes.get(key); if (!h) return null;
+  const inner = h.root.clone(true), k = len / Math.max(h.size.z, 1e-6); inner.scale.setScalar(k); inner.rotation.y = Math.PI / 2;
+  const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats] };
+}
 
 /**
  * รูปทรงของโมเดล ย่อ/ขยายให้พอดีกับของวาง (สำเนาใหม่ทุกครั้ง ผู้เรียกแปลงตำแหน่งแล้วส่งเข้า batch ได้เลย)
