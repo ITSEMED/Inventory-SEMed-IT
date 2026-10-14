@@ -40,8 +40,8 @@ export const DEVICE_PROP_BY_CATEGORY: Record<string, string> = { "11": "ap_ceili
 export const PROP_SCALE_MIN = 0.5, PROP_SCALE_MAX = 2, PROP_SNAP = 0.25;
 
 export const PROP_CATALOG: PropDef[] = [
-  { type: "copier", label: "เครื่องถ่ายเอกสารตั้งพื้น", group: "office", w: 1.1, d: 0.8, h: 1.0, asset: ["14"] },
-  { type: "printer", label: "เครื่องพิมพ์บนตู้", group: "office", w: 0.6, d: 0.55, h: 0.8, asset: ["14"] },
+  { type: "copier", label: "เครื่องถ่ายเอกสารตั้งพื้น", group: "it", w: 1.1, d: 0.8, h: 1.0, asset: ["14"] },
+  { type: "printer", label: "เครื่องพิมพ์บนตู้", group: "it", w: 0.6, d: 0.55, h: 0.8, asset: ["14"] },
   { type: "filing", label: "ตู้เอกสาร 4 ลิ้นชัก", group: "office", w: 0.5, d: 0.6, h: 1.1 },
   { type: "bookshelf", label: "ชั้นหนังสือ", group: "office", w: 1.0, d: 0.36, h: 1.4 },
   { type: "locker", label: "ตู้ล็อกเกอร์", group: "office", w: 0.9, d: 0.45, h: 1.4 },
@@ -133,7 +133,7 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "biobin", label: "ถังขยะติดเชื้อ", group: "lab", w: 0.45, d: 0.45, h: 0.7 },
   { type: "handpallet", label: "รถลากพาเลต", group: "cold", w: 0.7, d: 1.5, h: 1.15 },
   { type: "sink", label: "อ่างล้างมือ", group: "misc", w: 0.6, d: 0.5, h: 1.1 },
-  { type: "aed", label: "ตู้ AED", group: "misc", w: 0.45, d: 0.3, h: 1.4 },
+  { type: "aed", label: "ตู้ AED", group: "ward", w: 0.45, d: 0.3, h: 1.4 },
   { type: "queue", label: "เสากั้นจัดคิว", group: "misc", w: 1.6, d: 0.36, h: 0.95 },
   // อุปกรณ์ติดตั้ง: ติดเพดาน (สูงเท่าสันผนัง 1.5) ติดผนัง (หลังชิดผนัง หน้าหัน +z) หรือวางบนโต๊ะ — ผูกทะเบียนได้ตามหมวด
   { type: "ap_ceiling", label: "Access Point ติดเพดาน", group: "device", w: 0.4, d: 0.4, h: 1.5, asset: ["11"], air: true },

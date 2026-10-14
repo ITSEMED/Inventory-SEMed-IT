@@ -660,6 +660,24 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
       for (const [c, list] of lg) { const mat = new THREE.MeshLambertMaterial({ color: c }); mat.userData.base = 1; part.mats.push(mat as Mat); const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.castShadow = true; mesh.receiveShadow = true; slide.add(mesh); list.forEach((g) => g.dispose()); }
       holder.add(slide); holder.applyMatrix4(m); part.group.add(holder); gates.push({ holder, slide, open: 0 });
     }
+    else if (p.type === "bench") {
+      // ม้านั่งสวน: ไม้ระแนงที่นั่งสามแผ่น พนักพิงสองแผ่น ขาเหล็กหล่อสองข้าง — ยาวตามแกน x ของชิ้น นั่งหันไปทาง +z
+      const wd = dark ? 0x5a4332 : 0x9a6b45, leg = dark ? 0x2a2e33 : 0x3d4248;
+      for (const z of [-0.16, 0, 0.16]) box(w, 0.04, 0.13, 0, 0.42, z, wd);
+      for (const y of [0.55, 0.72]) box(w, 0.11, 0.035, 0, y, -0.25, wd);
+      for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) { box(0.05, 0.42, 0.5, x, 0, 0, leg); box(0.05, 0.42, 0.05, x, 0.42, -0.24, leg); }
+    }
+    else if (p.type === "signpost") {
+      // ป้ายบอกทาง: เสาเหล็กกลาง แผ่นป้ายเขียวขอบขาวหันสองด้าน (ไม่มีตัวอักษร)
+      const sg = dark ? 0x1f5a44 : 0x2f7f63;
+      cyl(0.05, def.h, 0, 0, 0, K.pole); box(w + 0.06, 0.62, 0.06, 0, def.h - 0.95, 0, K.white); box(w, 0.54, 0.08, 0, def.h - 0.91, 0, sg);
+    }
+    else if (p.type === "hydrant") {
+      // หัวดับเพลิงริมทาง: ตัวแดง ฝาบนโค้ง หัวต่อสายสองข้าง ฐานปูน
+      const rd = dark ? 0x7a1f24 : 0xc8232c;
+      box(0.42, 0.06, 0.42, 0, 0, 0, K.walk); cyl(0.12, 0.55, 0, 0.06, 0, rd); ball(0.13, 0, 0.62, 0, rd); cyl(0.05, 0.08, 0, 0.72, 0, rd);
+      for (const s of [-1, 1]) box(0.12, 0.08, 0.08, s * 0.16, 0.42, 0, rd);
+    }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     // กล่องรับการกด: ของที่ตั้งบนพื้นสูงอย่างน้อย 1.2 ม. ให้กดติดง่าย · พื้นราบบางเท่าตัวจริง ไม่งั้นกล่องของพื้นจะกลืนของเตี้ยที่วางอยู่บนมัน (รถสปอร์ตสูง 1.1 ม. เคยกดไม่ติดเลย)
     const hh = isCampusGround(p.type) ? Math.max(def.h, 0.12) : Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);

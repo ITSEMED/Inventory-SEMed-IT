@@ -11,7 +11,7 @@ import { PROP_CATALOG } from "./props.pure";
 export type CampusSizing = "len" | "area" | "none";
 /** หมวดของของนอกอาคารในแถบคลัง — เดิมรวมเป็นหมวดเดียว 34 ชิ้น ต้องเลื่อนหายาว */
 export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light";
-export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "ไฟและกล้อง" }];
+export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "เสาไฟและกล้อง" }];
 export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง (CAMPUS_GROUPS) — ไม่ใส่ = สิ่งปลูกสร้าง */ group?: CampusGroup }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
@@ -55,14 +55,21 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "pole", label: "เสาไฟฟ้า", hint: "", w: 2.4, d: 0.6, h: 9, size: "none" },
   { type: "transformer", label: "หม้อแปลงบนเสาคู่", hint: "", w: 1.4, d: 2.8, h: 8, size: "none" },
   { type: "hospsign", label: "ป้ายชื่อโรงพยาบาล", hint: "", w: 6.5, d: 0.3, h: 3.4, size: "none" },
+  // เพิ่ม 2569-10-14 (ผู้ใช้ให้เพิ่มของที่ควรมีได้เอง)
+  { type: "bench", label: "ม้านั่งสวน", hint: "ปรับความยาวได้", w: 2, d: 0.6, h: 0.85, size: "len" },
+  { type: "signpost", label: "ป้ายบอกทาง", hint: "", w: 1.2, d: 0.2, h: 2.4, size: "none" },
+  { type: "hydrant", label: "หัวดับเพลิงริมทาง", hint: "", w: 0.5, d: 0.5, h: 0.8, size: "none" },
 ];
-const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine"]);
+const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine", "signpost"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
-  road: "ground", walkway: "ground", lawn: "ground", gravel: "ground", paved: "ground", wild: "ground", slope: "ground", ramp: "ground",
+  road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
   parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car",
-  tree: "green", hedge: "green", fountain: "green", forest: "green",
+  // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
+  tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
+  // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
+  pole: "light", transformer: "light",
 };
 for (const p of CAMPUS_PROP_CATALOG) p.group ??= GROUP_OF[p.type] ?? "build";
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */
