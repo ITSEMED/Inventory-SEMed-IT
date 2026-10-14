@@ -312,8 +312,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
   let aimKey = "", zoom = 1, gen = 0, lastT = 0;
-  /** drawnAt = เวลาของเฟรมที่วาดล่าสุด (เพดานเฟรมเรตใน loop) · shadowTick/shadowDirty = จังหวะวาดแผนที่เงา · onScreen = กล่องฉากอยู่ในจอ */
-  let drawnAt = 0, shadowTick = 0, shadowDirty = true, onScreen = true;
+  /** shadowTick/shadowDirty = จังหวะวาดแผนที่เงา · onScreen = กล่องฉากอยู่ในจอ */
+  let shadowTick = 0, shadowDirty = true, onScreen = true;
   /** ชนิดของที่ผู้ใช้ซ่อน (userData.hide) · fpsN/fpsT = นับเฟรมในช่วงวัด · fpsVal = ค่าล่าสุด */
   let hideKinds = new Set<string>(), fpsN = 0, fpsT = 0, fpsVal = 0;
   /** ของที่ติดป้ายชนิดและไม่ได้ถูกเปิด/ปิดทุกเฟรม (บ้าน ต้นไม้ คนในชั้น) — ของที่ขยับ (part.live) ดูป้ายเองใน frame */
@@ -923,12 +923,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     renderer.render(scene, cam); placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
-  // เพดาน ~60 เฟรม/วินาที: จอ 120/144 Hz เรียก requestAnimationFrame ถี่กว่า 60 ครั้ง ฉากนี้ไม่ได้ลื่นขึ้นแต่การ์ดจอทำงานเพิ่มเท่าตัว
-  // (เผื่อ 4 ms ให้จอ 60 Hz ที่จังหวะคลาดเล็กน้อยยังได้ทุกเฟรม) · กล่องฉากเลื่อนพ้นจอ = ไม่วาด
+  // ไม่จำกัดเฟรม (ผู้ใช้สั่ง 2569-10-14 — เดิมมีเพดาน ~60) วาดทุกครั้งที่เบราว์เซอร์เรียก = เท่าอัตรารีเฟรชของจอ (60/120/144 Hz)
+  // เบราว์เซอร์ไม่ให้วาดเกินอัตรารีเฟรช · กล่องฉากเลื่อนพ้นจอ = ไม่วาด
   function loop(t: number) {
     if (dead) return; raf = requestAnimationFrame(loop);
-    if (!viewEl.clientWidth || !onScreen || t - drawnAt < 1000 / 60 - 4) return;
-    drawnAt = t; frame(t);
+    if (!viewEl.clientWidth || !onScreen) return;
+    frame(t);
     fpsN++; if (t - fpsT >= 500) { fpsVal = fpsT ? (fpsN * 1000) / (t - fpsT) : 0; fpsN = 0; fpsT = t; }
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
