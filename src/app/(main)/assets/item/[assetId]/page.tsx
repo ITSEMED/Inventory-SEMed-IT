@@ -719,7 +719,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
             />
             {placedOnMap && (
               // เครื่องที่วางบนผังอาคารแล้ว (อุปกรณ์บนผัง — CONTEXT.md): เปิดผังที่ชั้นนั้นและเลือกเครื่องให้
-              <Link className="nx-chip nxai-map" href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}>ดูตำแหน่งบนผัง</Link>
+              <Link className="nxas-btn" href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}>ดูตำแหน่งบนผัง</Link>
             )}
             {canDelete && (
               <div className="hidden sm:contents">
