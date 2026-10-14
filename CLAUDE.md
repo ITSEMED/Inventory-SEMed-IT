@@ -496,6 +496,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ### การทำงานในรีโปนี้
 - ตอบผู้ใช้เป็นภาษาไทย สุภาพ สั้น · งาน UI: **ทำ mockup ให้ดูก่อนลงโค้ดเสมอ** แล้วรอผู้ใช้เลือก
 - มี session อื่นใช้ working tree เดียวกันได้ตลอด → `git add <ไฟล์>` ระบุชื่อเสมอ **ห้าม `git add -A`/`.`** · เช็ก `ListAgents` ก่อนปิด process, stash หรือสลับ branch
+- hook `.claude/hooks/git-guard.mjs` (ตั้งใน `.claude/settings.json`) ปฏิเสธ `git stash` · คำสั่งที่มีทั้ง `..HEAD` และ `git push` · `git push … HEAD:main` — โดนบล็อกให้ทำตามข้อความที่ hook ตอบ ห้ามหาทางเลี่ยง (ต้องการไฟล์เวอร์ชันเก่าใช้ `git show HEAD:<ไฟล์>` หรือ `git worktree add`)
 - **push ขึ้น `main` = deploy production ทันที** · build ล้มให้ดู `gh api repos/Ratchanon-ransomware/Inventory-SEMed-IT/commits/<sha>/status` (เคยล้มเพราะดึงฟอนต์ Google ไม่ได้ — push คอมมิตว่างให้ build ใหม่) · CI "Lint" แดงเป็น baseline เดิม ไม่บล็อก deploy
 - รัน `npx tsc --noEmit` (ถ้า OOM ใช้ `NODE_OPTIONS=--max-old-space-size=6144`) และ `npm test` ให้ผ่านก่อน commit ทุกครั้ง
 - **ฐานข้อมูลมีชุดเดียวคือ production**: เขียน `migration.sql` เองแล้ว `prisma migrate deploy` · ตารางใหม่ต้องเข้า `src/lib/backup.ts` + `prisma/restore-snapshot.ts` (+ `prisma/snapshot.ts`, ถังขยะถ้า soft delete) ในคอมมิตเดียวกัน
@@ -509,6 +510,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - `unstable_cache` เก็บผลด้วย JSON → ค่าที่ `return` ห้ามมี `Date`/`Set`/`Map`/`bigint` ที่โค้ดปลายทางเรียก method (cache hit ครั้งที่สองพังทั้งหน้า โดย tsc/test ไม่ฟ้อง) · ข้อมูลผูกผู้ใช้ (`getOperator()`, cookies) ต้องอยู่นอกฟังก์ชันแคช
 - `revalidatePath` ไม่ล้าง Data Cache → ต้องล้าง tag คู่กัน (`src/lib/page-cache-tags.ts`) · **`updateTag()` ใช้ได้เฉพาะ Server Action** · ใน Route Handler ใช้ `revalidateTag(tag, { expire: 0 })` (เคยทำฟอร์มแจ้งซ่อมสาธารณะพัง 500 อยู่ 5 วัน)
 - งานยิงออกนอกจาก Route Handler (Discord, web push) ต้องห่อ `after()` ไม่งั้น Vercel ตัดทิ้งหลังส่ง response
+- **งานที่ทำให้เบราว์เซอร์โหลดทรัพยากรแบบใหม่** (blob:/data: URL, worker, wasm, โฮสต์ใหม่, ไฟล์ .glb ที่มีลายผิวฝัง) ต้องเช็ก CSP ใน `next.config.ts` (คอมเมนต์อธิบายแต่ละข้ออยู่ที่นั่น) แล้วเปิดหน้า production ดู console ก่อนบอกว่าเสร็จ — ชุดทดสอบบนเครื่อง (headless/`file://`) ไม่มี CSP จับไม่ได้ (เคยพลาด: react-pdf, ลายผิวรถผังอาคาร `connect-src blob:`)
 - **กระดานอัปเดตเองแบบเรียลไทม์** (คำร้อง IT/HIS/CRM, กระดานมอบหมาย, ใบซ่อม, งานกราฟิก): จุดที่แก้ข้อมูลเรียก `scheduleRefresh(<หัวข้อ>)` (`src/lib/realtime/broadcast.ts`) **หลัง** `updateTag`/`revalidateTag` เสมอ · หน้าที่ต้องการอัปเดตเองวาง `<RealtimeRefresh topics={[…]} />` · หัวข้ออยู่ที่ `src/lib/realtime/topics.ts` ที่เดียว · สัญญาณเป็น payload ว่างเท่านั้น ห้ามใส่ข้อมูลแถว (ฐานข้อมูลไม่มี RLS) · ต่อ WebSocket ไม่ได้ = ต้องกด refresh เองเหมือนเดิม ไม่มี polling สำรอง
 - ไฟล์ `"use server"`: **ทุก export เป็น endpoint ที่เบราว์เซอร์เรียกได้** ต้องมี `requireCap`/`requireAdmin` · ฟังก์ชันช่วย/ค่าคงที่/ฟังก์ชันที่ครอบ `unstable_cache` ให้อยู่ไฟล์ธรรมดา
 - ห้าม export ข้อมูล/ฟังก์ชันจากไฟล์ `"use client"` ไปเรียกฝั่ง server (พังตอนรันจริง tsc ผ่าน)
