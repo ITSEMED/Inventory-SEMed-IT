@@ -354,7 +354,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   useEffect(() => {
     if (!wantCamThumbs) return;
     let dead = false;
-    import("@/lib/floorplan/scene/campus-env").then((m) => { if (!dead) setCamThumbs((t) => (Object.keys(t).length ? t : m.renderCampusThumbs(CAMPUS_PROP_CATALOG.map((p) => p.type)))); }).catch(() => {});
+    Promise.all([import("@/lib/floorplan/scene/campus-env"), import("@/lib/floorplan/scene/campus-models").then((x) => x.loadCampusModels())]).then(([m]) => { if (!dead) setCamThumbs((t) => (Object.keys(t).length ? t : m.renderCampusThumbs(CAMPUS_PROP_CATALOG.map((p) => p.type)))); }).catch(() => {});
     return () => { dead = true; };
   }, [wantCamThumbs]);
 

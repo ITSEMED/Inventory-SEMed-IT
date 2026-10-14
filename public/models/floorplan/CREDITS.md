@@ -1,0 +1,16 @@
+# ที่มาและสัญญาอนุญาตของโมเดล 3 มิติในโฟลเดอร์นี้
+
+ใช้ในแผนผังอาคาร 3 มิติ (`/network/floorplan`) ผ่าน `src/lib/floorplan/scene/campus-models.ts`
+ไฟล์ที่เป็น CC-BY ต้องคงเครดิตผู้ทำไว้ — ถ้าเปลี่ยนหรือเพิ่มไฟล์ ให้แก้ตารางนี้ในคอมมิตเดียวกัน
+
+| ไฟล์ | ใช้เป็น | ชื่อโมเดล | ผู้ทำ | สัญญาอนุญาต | ที่มา |
+|---|---|---|---|---|---|
+| `sports-car.glb` | รถสปอร์ต (ชนิด `mustang`) | 2015 Dodge Challenger | Grzybek | CC-BY 3.0 | https://poly.pizza/m/1jB8I4t5w4 |
+| `mini.glb` | รถมินิคูเปอร์ (ชนิด `mini`) | Low Poly Mini Cooper | Gilang Romadhan | CC-BY 3.0 | https://poly.pizza/m/2whNujq5rNd |
+| `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
+| `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
+| `tree-default.glb` | ต้นไม้ (ชนิด `tree`) | tree_default — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
+
+สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีใบและลำต้นของต้นไม้ ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
+
+CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

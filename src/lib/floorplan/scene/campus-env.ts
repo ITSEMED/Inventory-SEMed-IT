@@ -15,6 +15,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
+import { campusModel, TREE_MODELS } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -437,6 +438,23 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     const ball = (r: number, x: number, y: number, z: number, color: number) => b.geo(color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z).applyMatrix4(m));
     const w = p.w, d = p.d;
     const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) glows.push(v); };
+    const fromModel = (): boolean => {
+      const car = p.type === "mustang" || p.type === "mini";
+      if (!car && p.type !== "tree") return false;
+      const parts = car ? campusModel(p.type, { len: def.w, wid: def.d }) : campusModel(`tree${p.id % TREE_MODELS}`, { height: def.h }); if (!parts) return false;
+      const paint = p.type === "mustang" ? (dark ? 0x7a1f24 : 0xc8232c) : dark ? 0x153d30 : 0x1f5f4a, dim = new THREE.Color();
+      for (const { mat, color, geo } of parts) {
+        const c = !car ? (mat === "woodBark" ? K.trunk : K.tree)
+          : mat === "Body" || mat === "Paint" ? paint
+          : /window|kaca/i.test(mat) ? K.glass
+          : /brake|tail|stop/i.test(mat) ? TAIL
+          : /headlight/i.test(mat) ? LAMP
+          : dark ? dim.setHex(color).multiplyScalar(0.5).getHex() : color;
+        // ต้นไม้หมุนต่างกันตามรหัสของชิ้น ให้แต่ละต้นไม่หันหน้าเดียวกัน
+        b.geo(c, (car ? geo : geo.rotateY(p.id * 1.3)).applyMatrix4(m));
+      }
+      return true;
+    };
     // เฟอร์นิเจอร์ของในอาคารที่วางนอกอาคาร (ชนิด f:<ชนิด>) ใช้รูปทรงชุดเดียวกับในชั้น
     if (def.furniture) { for (const [pm, list] of propGeometries(def.furniture)) for (const g of list) b.geo(PROP_COLORS[pm], g.applyMatrix4(m)); }
     else if (p.type === "wall") { box(w, 2.2, 0.3, 0, 0, 0, K.wall); box(w + 0.1, 0.12, 0.42, 0, 2.2, 0, K.walk); for (let x = -w / 2; x <= w / 2 + 0.01; x += Math.max(3, w / Math.max(1, Math.round(w / 3.5)))) box(0.42, 2.34, 0.42, x, 0, 0, K.walk); }
@@ -463,6 +481,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
+    // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
+    else if (fromModel()) { /* รวมเข้า batch แล้ว */ }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }
     else if (p.type === "shop") {
       // ร้านค้าหน้าบ้าน (แบบร้าน BE HAPPY บ้านเลขที่ 117 ข้างประตูหลังของ 111 — รูปถ่ายและ Street View จากผู้ใช้ 2569-10-13) · หน้าร้านอยู่ด้าน +z ของชิ้นงาน

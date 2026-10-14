@@ -34,6 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
+import { campusModelsReady, loadCampusModels } from "./campus-models";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
 import { buildPropGroup, propGeometries } from "./prop-mesh";
@@ -897,6 +898,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function loop(t: number) { if (dead) return; raf = requestAnimationFrame(loop); if (viewEl.clientWidth) frame(t); }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   const flush = () => { if (!dead && viewEl.clientWidth) frame(performance.now()); };
+  // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
+  if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); flush(); } });
 
   function aimRay(e: PointerEvent) {
     const r = viewEl.getBoundingClientRect();
