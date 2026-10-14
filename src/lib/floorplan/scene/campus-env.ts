@@ -106,6 +106,17 @@ function batch() {
 
 type Parts = Map<string, THREE.BufferGeometry[]>;
 const DARK_PART = 0x1c1f24, LAMP = 0xfff3c4, TAIL = 0xd9302c;
+/**
+ * สีของรถบริษัทตามคันจริง [กลางวัน, กลางคืน] ต่อชื่อชิ้นในไฟล์ที่แปลงแล้ว (paint / roof / ...) — ชิ้นที่ไม่อยู่ในตารางใช้ COMPANY_PART
+ * เพิ่มรถคันใหม่ = แปลงไฟล์ให้ใช้ชื่อชิ้นชุดเดียวกัน + เพิ่มแถวที่นี่ + FILES ใน campus-models.ts + ชนิดในคลัง
+ */
+const COMPANY_CARS: Record<string, Record<string, [number, number]>> = {
+  // ไฟหน้าของ C-HR เป็นเลนส์ใสสีเทา ไม่ใช่สีเหลืองของ LAMP
+  chr: { paint: [0xeeeeea, 0x8e8e8a], roof: [0x151619, 0x0c0d0f], lamp: [0xc9d0d8, 0x9aa2ab] },
+};
+const COMPANY_PART: Record<string, [number, number]> = {
+  roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a],
+};
 function partKit() {
   const m: Parts = new Map(), add = (k: string, g: THREE.BufferGeometry) => { const l = m.get(k); if (l) l.push(g); else m.set(k, [g]); };
   return {
@@ -441,12 +452,17 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     const w = p.w, d = p.d;
     const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) glows.push(v); };
     const fromModel = (): boolean => {
-      const car = p.type === "mustang" || p.type === "mini";
+      const company = COMPANY_CARS[p.type], car = p.type === "mustang" || p.type === "mini" || !!company;
       if (!car && p.type !== "tree") return false;
       const parts = car ? campusModel(p.type, { len: def.w, wid: def.d }) : campusModel(`tree${p.id % TREE_MODELS}`, { height: def.h }); if (!parts) return false;
       const paint = p.type === "mustang" ? (dark ? 0x7a1f24 : 0xc8232c) : dark ? 0x153d30 : 0x1f5f4a, dim = new THREE.Color();
       for (const { mat, color, geo } of parts) {
+        const tone = company && (company[mat] ?? COMPANY_PART[mat]);
         const c = !car ? (mat === "woodBark" ? K.trunk : K.tree)
+          : tone ? tone[dark ? 1 : 0]
+          : company && mat === "glass" ? K.glass
+          : company && mat === "lamp" ? LAMP
+          : company && mat === "tail" ? TAIL
           : mat === "Body" || mat === "Paint" ? paint
           : /window|kaca/i.test(mat) ? K.glass
           : /brake|tail|stop/i.test(mat) ? TAIL
@@ -626,6 +642,13 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
       for (const x of [-1.3, 0.78]) box(0.08, 0.5, 1.6, x, 0.83, 0, paint); box(0.9, 0.1, 1.66, 1.4, 0.83, 0, paint);
       for (const x of [-1.25, 1.25]) for (const z of [-0.82, 0.82]) { box(0.6, 0.6, 0.16, x, 0, z, DARK_PART); box(0.3, 0.3, 0.17, x, 0.15, z, K.mark); }
       for (const z of [-0.6, 0.6]) { box(0.06, 0.2, 0.26, 1.9, 0.5, z, LAMP); box(0.06, 0.2, 0.2, -1.9, 0.5, z, TAIL); }
+    }
+    else if (p.type === "chr") {
+      // Toyota C-HR (รูปทรงสำรองเมื่อโหลดไฟล์ .glb ไม่ได้): ตัวถังขาวมุก หลังคาดำ ชายล่างดำ หน้ารถหันไปทาง +x ของชิ้น
+      const [paint, roof] = [COMPANY_CARS.chr.paint[dark ? 1 : 0], COMPANY_CARS.chr.roof[dark ? 1 : 0]];
+      box(4.3, 0.22, 1.98, 0, 0.22, 0, DARK_PART); box(4.3, 0.5, 2, 0, 0.42, 0, paint); box(2.3, 0.44, 1.7, -0.3, 0.92, 0, K.glass); box(2.2, 0.1, 1.74, -0.35, 1.36, 0, roof);
+      for (const x of [-1.38, 1.26]) for (const z of [-0.88, 0.88]) { box(0.68, 0.68, 0.2, x, 0, z, DARK_PART); box(0.36, 0.36, 0.21, x, 0.16, z, COMPANY_PART.rim[dark ? 1 : 0]); }
+      for (const z of [-0.65, 0.65]) { box(0.06, 0.14, 0.4, 2.15, 0.66, z, LAMP); box(0.06, 0.16, 0.36, -2.15, 0.72, z, TAIL); }
     }
     else if (p.type === "forest") forest();
     else if (p.type === "wild") {

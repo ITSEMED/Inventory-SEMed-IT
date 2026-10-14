@@ -1,5 +1,5 @@
 /**
- * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถสปอร์ต รถมินิ ต้นไม้ (ผู้ใช้เลือกจากหน้าตัวอย่าง 2569-10-14) และพืช หิน ขอนไม้ ของชนิด "ป่า"
+ * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถสปอร์ต รถมินิ รถของบริษัท (Toyota C-HR) ต้นไม้ (ผู้ใช้เลือกจากหน้าตัวอย่าง 2569-10-14) และพืช หิน ขอนไม้ ของชนิด "ป่า"
  * ไฟล์อยู่ที่ public/models/floorplan · ที่มาและสัญญาอนุญาตของแต่ละไฟล์อยู่ที่ CREDITS.md ในโฟลเดอร์เดียวกัน (รถเป็น CC-BY ต้องคงเครดิตไว้)
  * โหลดครั้งเดียวต่อหน้า แล้วแตกเป็นรูปทรงต่อวัสดุ ให้ buildCampusProps รวมเข้า mesh ต่อสีชุดเดียวกับของที่ปั้นด้วยโค้ด
  * (กติกา "รวมเป็น mesh เดียวต่อสี" ของ campus-env.ts ยังอยู่ — ไม่มี Mesh ต่อชิ้น ไม่มีรูปลายผิว)
@@ -23,6 +23,8 @@ export const FOREST_FILES = [
 const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   mustang: { file: "sports-car", car: true },
   mini: { file: "mini", car: true, drop: "Cylinder" },
+  // รถของบริษัท: ไฟล์ผ่านการแปลงแล้ว (ลายผิว → ชิ้นสีเดียวชื่อ paint / roof / glass / lamp / tail / trim / tire / rim / chrome / silver)
+  chr: { file: "toyota-chr", car: true },
   tree0: { file: "tree-oak" },
   tree1: { file: "tree-detailed" },
   tree2: { file: "tree-default" },

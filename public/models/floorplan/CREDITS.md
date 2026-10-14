@@ -7,6 +7,7 @@
 |---|---|---|---|---|---|
 | `sports-car.glb` | รถสปอร์ต (ชนิด `mustang`) | 2015 Dodge Challenger | Grzybek | CC-BY 3.0 | https://poly.pizza/m/1jB8I4t5w4 |
 | `mini.glb` | รถมินิคูเปอร์ (ชนิด `mini`) | Low Poly Mini Cooper | Gilang Romadhan | CC-BY 3.0 | https://poly.pizza/m/2whNujq5rNd |
+| `toyota-chr.glb` | รถบริษัท Toyota C-HR (ชนิด `chr`) | Toyota C-HR 2020 | ItsDiyor | CC-BY 4.0 | https://sketchfab.com/3d-models/toyota-c-hr-2020-bc9bf0f48e174e918a5187dd1de019f8 |
 | `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-default.glb` | ต้นไม้ (ชนิด `tree`) | tree_default — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
@@ -14,4 +15,6 @@
 
 สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีของพืช ขอนไม้ และหิน ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
 
-CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+ไฟล์ที่ผ่านการแปลงก่อนนำมาใช้ (แก้ไฟล์แล้ว): `toyota-chr.glb` — ตัดลายผิว (texture) ทิ้ง แบ่งชิ้นตามสีที่อ่านจากลายผิว แยกหลังคาเป็นชิ้นของตัวเอง (ทาสีดำตามคันจริง) และลดจำนวนสามเหลี่ยมจากราว 200,000 เหลือราว 12,000
+
+CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

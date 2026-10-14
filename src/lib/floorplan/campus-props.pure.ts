@@ -59,13 +59,15 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "bench", label: "ม้านั่งสวน", hint: "ปรับความยาวได้", w: 2, d: 0.6, h: 0.85, size: "len" },
   { type: "signpost", label: "ป้ายบอกทาง", hint: "", w: 1.2, d: 0.2, h: 2.4, size: "none" },
   { type: "hydrant", label: "หัวดับเพลิงริมทาง", hint: "", w: 0.5, d: 0.5, h: 0.8, size: "none" },
+  // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
+  { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
 ];
 const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine", "signpost"]);
 for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
