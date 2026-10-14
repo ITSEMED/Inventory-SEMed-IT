@@ -33,7 +33,9 @@ const csp = [
   // data: จำเป็นสำหรับ @react-pdf/renderer — มันฝัง WebAssembly มาเป็น data: URI แล้ว fetch ตัวเอง
   // (fetch ถูกคุมด้วย connect-src ไม่ใช่ font-src/script-src) ถ้าบล็อก โปรมิสตอนสร้าง PDF จะไม่ settle
   // เลย = ปุ่มพิมพ์/ดาวน์โหลดหมุนค้างตลอดไปโดยไม่มี error ให้เห็น
-  `connect-src 'self' data: https://*.supabase.co wss://*.supabase.co ${GOOGLE_MAPS.connect}${__impeccableLiveDev}`,
+  // blob: จำเป็นสำหรับโมเดล 3 มิติแบบคมชัดของผังอาคาร (public/models/floorplan/hq) — GLTFLoader แยกลายผิวที่ฝังใน .glb
+  // เป็น blob: URL แล้วโหลดด้วย ImageBitmapLoader ซึ่งใช้ fetch (คุมด้วย connect-src ไม่ใช่ img-src) ถ้าบล็อก รถจะไม่มีลายผิว
+  `connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co ${GOOGLE_MAPS.connect}${__impeccableLiveDev}`,
   // react-pdf สร้าง Web Worker จาก blob: URL — ถ้าไม่ตั้ง worker-src เบราว์เซอร์จะ fallback ไปใช้
   // script-src ซึ่งไม่มี blob: → worker ถูกบล็อก และการเรนเดอร์ PDF ค้างเงียบๆ เหมือนกัน
   "worker-src 'self' blob:",
