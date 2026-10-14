@@ -927,17 +927,26 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   // เบราว์เซอร์ไม่ให้วาดเกินอัตรารีเฟรช · กล่องฉากเลื่อนพ้นจอ = ไม่วาด
   function loop(t: number) {
     if (dead) return; raf = requestAnimationFrame(loop);
-    if (!viewEl.clientWidth || !onScreen) return;
+    if (!viewEl.clientWidth || !onScreen || warming) return;
     frame(t);
     fpsN++; if (t - fpsT >= 500) { fpsVal = fpsT ? (fpsN * 1000) / (t - fpsT) : 0; fpsN = 0; fpsT = t; }
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
-  const flush = () => { if (!dead && viewEl.clientWidth) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
+  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
+  /**
+   * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileAsync) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
+   * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
+   */
+  let warming = false;
+  const warmThenFlush = () => {
+    if (dead) return; warming = true;
+    renderer.compileAsync(scene, cam).catch(() => {}).finally(() => { warming = false; flush(); });
+  };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
-  if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); flush(); } });
+  if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
-  onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); flush(); } });
+  onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); warmThenFlush(); } });
 
   function aimRay(e: PointerEvent) {
     const r = viewEl.getBoundingClientRect();
@@ -1120,7 +1129,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   io.observe(viewEl);
 
   build(); aim(); Object.assign(cur, goal, { r: goal.r });
-  raf = requestAnimationFrame(loop); flush();
+  raf = requestAnimationFrame(loop); warmThenFlush();
 
   return {
     setView(v) {

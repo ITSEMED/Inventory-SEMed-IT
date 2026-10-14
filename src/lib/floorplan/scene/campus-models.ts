@@ -128,8 +128,10 @@ let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0;
  * ภาพย่อสร้างตัววาดใหม่ทุกครั้ง รถคมชัดต้องคอมไพล์ shader และอัปโหลดลายผิวใหม่ วัดได้ 5.4 วิ (ไม่ใช้ 0.6 วิ) ทำให้กดโหมดแก้ไขแล้วหน้าค้าง (ผู้ใช้แจ้ง 2569-10-14)
  */
 export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } finally { hqOff--; } }
+// transmission (กระจกแบบหักเหแสงในไฟล์ .glb) ทำให้ three วาดทั้งฉากซ้ำอีกรอบทุกเฟรม (renderTransmissionPass) และคอมไพล์ shader ชุดที่สอง
+// — วัดบน GTX 1650 SUPER: งานต่อเฟรม 17–20 ms เกินงบ 16.7 ms (ผู้ใช้แจ้งกระตุก 2569-10-14) จึงแปลงเป็นกระจกโปร่งแสงธรรมดา
 function prepHQ(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = 0.9; } hqMats.add(s); } });
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); } s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = 0.9; } hqMats.add(s); } });
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /** แผนที่สะท้อนของสีรถ (ฉากสร้างจาก RoomEnvironment ครั้งเดียว) — ไม่มี = สีรถด้านลง */
