@@ -952,12 +952,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
    * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileAsync) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
    */
-  let warming = false;
+  let warming = false, warmGen = 0;
   const warmThenFlush = () => {
     if (dead) return; warming = true;
     // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
     if (ultra) ultra.adopt(scene);
-    (ultra ? ultra.warm(scene, cam) : renderer.compileAsync(scene, cam)).catch(() => {}).finally(() => { warming = false; flush(); });
+    // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ — compileAsync ของ three ไม่ resolve เลยถ้าวัสดุถูกทิ้งระหว่างรอ (ฉากจะหยุดวาดถาวร)
+    const g = ++warmGen;
+    Promise.race([ultra ? ultra.warm(scene, cam) : renderer.compileAsync(scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g !== warmGen) return; warming = false; flush(); });
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });

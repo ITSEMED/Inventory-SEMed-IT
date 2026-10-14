@@ -117,6 +117,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     let slow = 0, grace = 6;
     const id = window.setInterval(() => {
       if (grace > 0) { grace--; return; }
+      // แท็บเบื้องหลัง: เบราว์เซอร์ชะลอการวาดเอง ไม่ใช่เครื่องช้า — ไม่นับ
+      if (document.visibilityState !== "visible") { slow = 0; return; }
       const v = h.fps(); if (!v) return;
       slow = v < 45 ? slow + 1 : 0;
       if (slow >= 5) { slow = 0; grace = 6; live.current.onUltraSlow?.(); }

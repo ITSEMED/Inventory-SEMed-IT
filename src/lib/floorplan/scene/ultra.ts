@@ -240,8 +240,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
         }
         if (!seen.has(p)) { seen.add(p); next.push(p); }
       });
-      // วัสดุคู่ที่ไม่อยู่ในฉากนี้แล้ว (ของฉากเก่าที่ถูกสร้างใหม่) — ทิ้ง (ทิ้งซ้ำกับ floor-scene disposeTree ได้ ไม่มีผล)
-      const live = new Set(next.map((p) => p.twin)); for (const t of twins) if (!live.has(t)) { t.dispose(); twins.delete(t); }
+      // วัสดุคู่ที่ไม่อยู่ในฉากนี้แล้ว (ของฉากเก่าที่ถูกสร้างใหม่) — แค่เลิกนับ ไม่ทิ้งที่นี่: floor-scene disposeTree ทิ้งเองหลังวาดเฟรมถัดไป
+      // ทิ้งตรงนี้เคยทำ compileAsync ที่ยังรอคอมไพล์อยู่ล้ม ("reading 'isReady'" — วัสดุถูกลบจาก properties ระหว่างรอ) แล้วฉากค้างไม่วาดต่อ
+      const live = new Set(next.map((p) => p.twin)); for (const t of twins) if (!live.has(t)) twins.delete(t);
       pairs = next; sync();
       scene.environment = sky(); scene.environmentIntensity = skyK();
       shadow(scene, true);
