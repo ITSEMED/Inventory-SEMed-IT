@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Pt } from "../floor-walk.pure";
 import { walkerSensor } from "./door-sensors";
+import { WALK_SPEED } from "../person-pose.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -58,12 +59,19 @@ const WALKERS: { route: Pt[]; ys?: number[]; hide?: boolean; back: boolean; sit:
   { route: ROUTE_115_123, back: false, sit: 11, stay: 14, ph: 9, look: 13 }, { route: ROUTE_115_123, back: true, sit: 16, stay: 10, ph: 52, look: 6 },
   { route: ROUTE_111_123, back: false, sit: 13, stay: 12, ph: 20, look: 21 }, { route: ROUTE_115_111, back: false, sit: 18, stay: 8, ph: 47, look: 10 },
 ];
-/** รถในซอย (ขับชิดซ้าย): x ของเลน · ทิศ (1 = ลงใต้) · ความเร็ว หน่วยต่อวินาที · รอบ (วินาที) — นอกช่วงที่วิ่งผ่านรถไม่อยู่ในฉาก */
-const TRAFFIC: { kind: "car" | "pickup" | "van" | "bike"; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
-  { kind: "car", x: 22.75, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { kind: "car", x: 25.25, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
-  { kind: "car", x: SOI40 - 1.7, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { kind: "car", x: SOI40 + 1.7, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
-  { kind: "pickup", x: 25.25, dir: 1, speed: 6, period: 61, ph: 40, color: 4 }, { kind: "van", x: 22.75, dir: -1, speed: 6.5, period: 67, ph: 22, color: 0 },
-  { kind: "bike", x: 22, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "bike", x: SOI40 + 2.6, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
+/**
+ * รถในซอย (ขับชิดซ้าย): x ของเลน · ทิศ (1 = ลงใต้) · ความเร็ว หน่วยต่อวินาที · รอบ (วินาที) — นอกช่วงที่วิ่งผ่านรถไม่อยู่ในฉาก
+ * ทุกคันเป็นโมเดลจากไฟล์ (ผู้ใช้สั่ง 2569-10-14: ตัดรถกล่องออก ประชาชนขับรถ ขี่มอเตอร์ไซค์ ปั่นจักรยาน) · model = คีย์ใน campus-models.ts · len = ความยาวจริง (เมตร)
+ * มอเตอร์ไซค์และจักรยานมีคนขี่ (riderParts) · ยังโหลดโมเดลไม่เสร็จ = รูปทรงสำรองที่ปั้นด้วยโค้ด
+ */
+const TRAFFIC: { kind: "car" | "pickup" | "van" | "moto" | "bicycle"; model: string; len: number; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
+  { kind: "car", model: "car-jazz", len: 4.0, x: 22.75, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { kind: "car", model: "car-accord", len: 4.9, x: 25.25, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
+  { kind: "car", model: "car-civic", len: 4.6, x: SOI40 - 1.7, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { kind: "car", model: "car-teana", len: 4.9, x: SOI40 + 1.7, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
+  { kind: "car", model: "car-camry", len: 4.9, x: 25.25, dir: 1, speed: 6, period: 61, ph: 40, color: 5 }, { kind: "car", model: "car-panamera", len: 5.0, x: 22.75, dir: -1, speed: 6.5, period: 67, ph: 22, color: 4 },
+  { kind: "pickup", model: "hilux", len: 5.3, x: SOI40 + 1.7, dir: 1, speed: 6, period: 71, ph: 50, color: 2 }, { kind: "van", model: "ventury", len: 4.74, x: SOI40 - 1.7, dir: -1, speed: 6, period: 73, ph: 9, color: 0 },
+  { kind: "moto", model: "moto-pcx", len: 1.95, x: 22.1, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "moto", model: "moto-vario", len: 1.9, x: SOI40 + 2.6, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
+  { kind: "moto", model: "moto-ninja", len: 2.05, x: 25.9, dir: 1, speed: 10, period: 41, ph: 5, color: 1 }, { kind: "moto", model: "moto-vespa", len: 1.85, x: SOI40 - 2.6, dir: -1, speed: 8, period: 45, ph: 30, color: 4 },
+  { kind: "bicycle", model: "bicycle", len: 1.75, x: 26.0, dir: 1, speed: 4, period: 80, ph: 12, color: 0 }, { kind: "bicycle", model: "bicycle-retro", len: 1.75, x: SOI40 - 3.0, dir: -1, speed: 3.5, period: 90, ph: 40, color: 2 },
 ];
 /** ซอยทั้งสองยาวออกไปทางเหนือและใต้ของแคมปัส (ภาพดาวเทียม: เป็นหมู่บ้านต่อเนื่องทั้งสองทิศ) */
 const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
@@ -246,6 +254,49 @@ function bikeParts(): Parts {
   return k.m;
 }
 
+/** คนขี่มอเตอร์ไซค์/จักรยาน (หน้าหัน +z ฐานที่พื้น) — ลำตัว แขนจับแฮนด์ ขา หัว และหมวกกันน็อก (มอเตอร์ไซค์) */
+function riderParts(moto: boolean): Parts {
+  const k = partKit(), y = moto ? 0.66 : 0.82, lean = moto ? 0 : 0.12;
+  k.box("rider", 0.36, 0.52, 0.24, 0, y, -0.12 + lean); for (const s of [-1, 1]) { k.box("rider", 0.1, 0.1, 0.42, s * 0.2, y + 0.38, 0.12 + lean); k.box("pants", 0.14, 0.14, 0.4, s * 0.12, y - 0.04, 0.04); k.box("pants", 0.12, y - 0.1, 0.12, s * 0.14, 0.1, 0.24); }
+  k.ball("skin", 0.11, 0, y + 0.66, -0.08 + lean); if (moto) k.ball("helmet", 0.15, 0, y + 0.7, -0.09);
+  return k.m;
+}
+/** จักรยาน (รูปทรงสำรอง): ล้อสองล้อ โครง แฮนด์ — หน้าหัน +z */
+function bicycleParts(): Parts {
+  const k = partKit();
+  k.wheel(0.34, 0.05, 0, 0.55); k.wheel(0.34, 0.05, 0, -0.55); k.box("paint", 0.05, 0.05, 1.0, 0, 0.62, 0); k.box("paint", 0.05, 0.45, 0.05, 0, 0.35, -0.2); k.box("dark", 0.5, 0.04, 0.04, 0, 0.98, 0.5); k.box("dark", 0.16, 0.05, 0.24, 0, 0.92, -0.25);
+  return k.m;
+}
+/** สีของพาหนะที่วิ่ง: สีตัวรถ · ชิ้นคนขี่ (เสื้อ กางเกง ผิว หมวก) · ชิ้นของรูปทรงสำรอง (hub/dark) · ที่เหลือตาม generalTone */
+function travelTone(dark: boolean, paint: number, K: { glass: number; mark: number; cars: number[] }, people: CrowdColors, look: number) {
+  const pick = (l: number[]) => l[look % l.length];
+  return (key: string, color = DARK_PART) => key === "rider" ? pick(people.shirt) : key === "pants" ? pick(people.pants) : key === "skin" ? pick(people.skin) : key === "helmet" ? K.cars[(look + 3) % K.cars.length]
+    : key === "hub" ? K.mark : key === "dark" ? DARK_PART : generalTone(key, color, paint, dark, K.glass);
+}
+/**
+ * พาหนะที่ขยับได้หนึ่งคัน: InstancedMesh จำนวน 1 ต่อชิ้น (สีอยู่ใน instanceColor วัสดุร่วม mat) — ใช้โมเดล .glb เมื่อโหลดเสร็จ ก่อนหน้านั้นใช้รูปทรงสำรอง
+ * poll() สลับเป็นโมเดลเองเมื่อพร้อม · set(m) วางตำแหน่ง · โมเดลหันหน้า +x (ธรรมเนียมของของวาง) จึงหมุนให้หัน +z แบบรถวิ่ง · extra = ชิ้นเพิ่ม (คนขี่) ในกรอบเดียวกัน
+ */
+export function vehicleRig(host: { group: THREE.Group; live?: THREE.Object3D[] }, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts) {
+  const col = new THREE.Color(); let meshes: THREE.InstancedMesh[] = [], model = false, last: THREE.Matrix4 | null = null;
+  const build = () => {
+    const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = g.index ? g.toNonIndexed() : g; if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
+    const m = key ? campusModel(key, fit) : null;
+    if (m) for (const p of m) add(p.mat, p.geo.rotateY(-Math.PI / 2), p.color); else for (const [k, l] of fallback()) for (const g of l) add(k, g);
+    if (extra) for (const [k, l] of extra()) for (const g of l) add(k, g);
+    for (const im of meshes) { host.group.remove(im); im.geometry.dispose(); const i = host.live?.indexOf(im) ?? -1; if (i >= 0) host.live!.splice(i, 1); }
+    meshes = [...parts].map(([k, { list, color }]) => {
+      const im = new THREE.InstancedMesh(mergeGeometries(list), mat, 1); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
+      im.setColorAt(0, col.setHex(tone(k, color))); if (last) im.setMatrixAt(0, last); return im;
+    });
+    host.group.add(...meshes); host.live?.push(...meshes); model = !!m;
+  };
+  build();
+  return {
+    poll() { if (!model && key && campusModelsReady()) build(); },
+    set(m: THREE.Matrix4) { last = m.clone(); for (const im of meshes) { im.setMatrixAt(0, m); im.instanceMatrix.needsUpdate = true; } },
+  };
+}
 export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolean): EnvPart {
   const K = colors(dark), part: EnvPart = { group: new THREE.Group(), mats: [] }, b = batch();
   // ถนน: ซอยคุ้มเกล้าเจริญสุข 2 (ตะวันออกของ 115) · ซอยรังสิต-นครนายก 40 (ตะวันตก) · ทางเชื่อมด้านใต้ของ 115
@@ -296,20 +347,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   if (litGeo.length) { const glow = new THREE.MeshBasicMaterial({ color: 0xf6d58a }); glow.userData.base = 1; part.mats.push(glow as Mat); part.group.add(new THREE.Mesh(mergeGeometries(litGeo), glow)); litGeo.forEach((g) => g.dispose()); }
   if (still) return part;
 
-  // รถและมอเตอร์ไซค์: ชิ้นส่วนรวมเป็น InstancedMesh ต่อสี (สีต่อคันอยู่ใน instanceColor) ย้ายตำแหน่งทุกเฟรม
+  // รถ มอเตอร์ไซค์ จักรยาน: พาหนะละชุด InstancedMesh (vehicleRig) ย้ายตำแหน่งทุกเฟรม · คนเดินระหว่างตึก: buildCrowd
   const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
-  const col = new THREE.Color(), live: THREE.Object3D[] = [];
-  const fleet = (parts: Parts, paints: number[], rider: number[]) => {
-    const meshes = [...parts].map(([key, list]) => {
-      const im = new THREE.InstancedMesh(mergeGeometries(list), liveMat, paints.length); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
-      paints.forEach((p, i) => im.setColorAt(i, col.setHex(key === "paint" ? p : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : key === "rider" ? rider[i % rider.length] : key === "skin" ? people.skin[i % people.skin.length] : DARK_PART)));
-      live.push(im); return im;
-    });
-    return (i: number, m: THREE.Matrix4) => { for (const im of meshes) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } };
-  };
-  const bikes = TRAFFIC.filter((t) => t.kind === "bike");
-  const fleets = (["car", "pickup", "van"] as const).map((kind) => { const list = TRAFFIC.filter((t) => t.kind === kind); return { list, set: fleet(VEHICLE[kind](), list.map((c) => K.cars[c.color]), people.shirt) }; });
-  const setBike = fleet(bikeParts(), [...bikes.map((c) => K.cars[c.color]), K.roofRed], people.shirt);
   const specs: PersonSpec[] = WALKERS.map((w) => {
     const path = w.back ? [...w.route].reverse() : w.route, ys = w.ys && (w.back ? [...w.ys].reverse() : w.ys), len = [0];
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -318,22 +357,13 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
   const bikeTot = bikeLen[bikeLen.length - 1], bikeRun = bikeTot / 5.5, bikeCycle = (bikeRun + 14) * 2;
-  part.live = [...live, ...crowd.meshes]; part.group.add(...part.live);
-  // กระบะตู้ทึบของบริษัท: InstancedMesh คันเดียวต่อชิ้น · ใช้โมเดล .glb เมื่อโหลดเสร็จ (update สลับเอง) ก่อนหน้านั้นใช้รูปทรงสำรอง
-  let truck: THREE.InstancedMesh[] = [], truckModel = false;
-  const buildTruck = () => {
-    const model = campusModel("xenon", { len: 5.6, wid: 2.03 }), parts: Parts = new Map();
-    // ไฟล์รถหันหน้า +x (ธรรมเนียมของของวาง) → หมุนให้หัน +z แบบรถวิ่งคันอื่น
-    if (model) for (const { mat, geo } of model) { geo.rotateY(-Math.PI / 2); const l = parts.get(mat); if (l) l.push(geo); else parts.set(mat, [geo]); }
-    else for (const [k, l] of xenonParts()) parts.set(k, l);
-    for (const im of truck) { part.group.remove(im); im.geometry.dispose(); const i = part.live!.indexOf(im); if (i >= 0) part.live!.splice(i, 1); }
-    truck = [...parts].map(([key, list]) => {
-      const im = new THREE.InstancedMesh(mergeGeometries(list), liveMat, 1); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
-      im.setColorAt(0, col.setHex(companyTone("xenon", key, dark, K.glass, K.mark))); return im;
-    });
-    part.group.add(...truck); part.live!.push(...truck); truckModel = !!model;
-  };
-  buildTruck();
+  part.live = [...crowd.meshes]; part.group.add(...part.live);
+  const host = { group: part.group, live: part.live };
+  const fallbackOf = (kind: (typeof TRAFFIC)[number]["kind"]): (() => Parts) => kind === "moto" ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : kind === "bicycle" ? bicycleParts : VEHICLE[kind];
+  const rigs = TRAFFIC.map((t, i) => vehicleRig(host, liveMat, t.model, { len: t.len }, fallbackOf(t.kind), travelTone(dark, K.cars[t.color % K.cars.length], K, people, i), t.kind === "moto" || t.kind === "bicycle" ? () => riderParts(t.kind === "moto") : undefined));
+  // มอเตอร์ไซค์ส่งเอกสาร (PCX + คนขี่) และกระบะตู้ทึบของบริษัท
+  const courier = vehicleRig(host, liveMat, "moto-pcx", { len: 1.95 }, () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; }, travelTone(dark, K.roofRed, K, people, 7), () => riderParts(true));
+  const truck = vehicleRig(host, liveMat, "xenon", { len: 5.6, wid: 2.03 }, xenonParts, (k) => companyTone("xenon", k, dark, K.glass, K.mark));
   const legs = TRUCK_LEGS.map((l) => {
     const len = [0]; let stop = 0, best = Infinity;
     for (let i = 1; i < l.path.length; i++) {
@@ -360,15 +390,13 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     return d < ROAD_LEN ? mtx.makeRotationY(t.dir > 0 ? 0 : Math.PI).setPosition(t.x, -0.25, t.dir > 0 ? ROAD_Z0 + d : ROAD_Z0 + ROAD_LEN - d) : zero;
   };
   part.update = (ts, dt) => {
-    for (const fl of fleets) fl.list.forEach((c, i) => fl.set(i, through(c, ts)));
-    if (!truckModel && campusModelsReady()) buildTruck();
-    { const m = truckPose(ts); for (const im of truck) { im.setMatrixAt(0, m); im.instanceMatrix.needsUpdate = true; } }
-    bikes.forEach((c, i) => setBike(i, through(c, ts)));
+    TRAFFIC.forEach((c, i) => { rigs[i].poll(); rigs[i].set(through(c, ts)); });
+    truck.poll(); truck.set(truckPose(ts));
     // มอเตอร์ไซค์ส่งเอกสาร: วิ่งไป จอด 14 วิ วิ่งกลับ จอด 14 วิ
     const bu = (ts + 7) % bikeCycle, half = bikeRun + 14, back = bu >= half, t = Math.min(1, (back ? bu - half : bu) / bikeRun), run = (back ? 1 - t : t) * bikeTot;
     let k = 1; while (k < bikeLen.length - 1 && bikeLen[k] < run) k++;
     const p0 = BIKE_ROUTE[k - 1], p1 = BIKE_ROUTE[k], q = (run - bikeLen[k - 1]) / (bikeLen[k] - bikeLen[k - 1] || 1), sg = back ? -1 : 1;
-    setBike(bikes.length, mtx.makeRotationY(Math.atan2((p1[0] - p0[0]) * sg, (p1[1] - p0[1]) * sg)).setPosition(p0[0] + (p1[0] - p0[0]) * q, -0.25, p0[1] + (p1[1] - p0[1]) * q));
+    courier.poll(); courier.set(mtx.makeRotationY(Math.atan2((p1[0] - p0[0]) * sg, (p1[1] - p0[1]) * sg)).setPosition(p0[0] + (p1[0] - p0[0]) * q, -0.25, p0[1] + (p1[1] - p0[1]) * q));
     crowd.update(ts, dt, false);
     { const g = part.group.position; walkerSensor.n = specs.length; for (let i = 0; i < specs.length; i++) { walkerSensor.x[i] = crowd.pos[i * 2] + g.x; walkerSensor.z[i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[i] = crowd.alt[i] + g.y; walkerSensor.shown[i] = crowd.shown[i] === 1; } }
   };
@@ -506,7 +534,10 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
  * ของวางระดับแคมปัสที่ผู้ใช้วางเอง (../campus-props.pure.ts) — รวมเป็น mesh เดียวต่อสีเหมือนสภาพแวดล้อม · hits = กล่องล่องหนสำหรับกดเลือก (userData.campus = id)
  * พิกัดของชิ้นงานเป็นเมตรบนพื้นแคมปัส กลุ่มนี้ถูกวางที่จุดกำเนิดของแคมปัสโดย floor-scene.ts
  */
-export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & { hits: THREE.Mesh[] } {
+/**
+ * live = สีคนและการเคลื่อนไหว (ฉากจริงส่งมา · ภาพย่อในคลังไม่ส่ง) — มีแล้วลานจอดที่อยู่ติดซอยคุ้มเกล้าฯ จะมีรถขับเข้ามาจอดในช่องว่าง คนลงเดินเข้าโถงหน้า 115 แล้วกลับมาขับออก (parkingArrivals)
+ */
+export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { people: CrowdColors; still?: boolean }): EnvPart & { hits: THREE.Mesh[] } {
   const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
   /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
@@ -820,8 +851,72 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     for (let i = 0; i < poleTops.length - 1; i++) { if (poleTops[i].distanceTo(poleTops[i + 1]) > 32) continue; for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-0.6, -0.9], [0.6, -0.9]]) { const a = poleTops[i].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), c = poleTops[i + 1].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), mid = a.clone().lerp(c, 0.5); mid.y -= 0.7; pts.push(a, mid, mid, c); } }
     if (pts.length) { const wire = new THREE.LineBasicMaterial({ color: K.wire }); wire.userData.base = 0.8; part.mats.push(wire as Mat); part.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), wire)); }
   }
+  if (live && !live.still) parkingArrivals(part, list, dark, K, live.people);
   b.build(part);
   return part;
+}
+/** ทางเข้าโถงหน้าอาคาร 115 (ทางเท้าริมซอย → ประตูกระจกอัตโนมัติ) — ปลายทางของคนที่ขับรถมาจอด */
+const TO_115: Pt[] = [[SOI, 3.2], [20.2, 3.2], [16, 4.2], [11.6, 4.4]];
+const ARRIVE_SPEED = 5;
+/**
+ * รถขับเข้ามาจอดในลานจอด (ผู้ใช้สั่ง 2569-10-14): ใช้ช่องที่ลานจอดเว้นว่างไว้ (ไม่ทับรถที่จอดนิ่ง) ลานละไม่เกิน 3 คัน เฉพาะลานที่อยู่ใกล้ซอยคุ้มเกล้าฯ (ฝั่งโรงพยาบาล)
+ * วงจรผูกกับคนขับ (buildCrowd: นั่ง → เดิน → อยู่ในอาคาร → เดินกลับ): ช่วง "นั่ง" = รถถอยออกแล้วขับไป → หายไปพักหนึ่ง → ขับเข้ามาจอด · ช่วงอื่น = จอดอยู่ในช่อง
+ * เส้นทางรถ: ปลายซอย → เลนซ้ายหน้าลาน → ปลายทางวิ่งของลาน → หน้าช่อง → เข้าช่อง (หัวเข้า) · คนเดิน: ข้างรถ → ทางวิ่ง → ทางเท้าริมซอย → โถง 115
+ */
+function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusProp[], dark: boolean, K: ReturnType<typeof colors>, people: CrowdColors) {
+  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
+  part.live ??= []; const host = { group: part.group, live: part.live }, mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
+  const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
+  type Car = { rig: ReturnType<typeof vehicleRig>; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
+  const cars: Car[] = [], specs: PersonSpec[] = [];
+  for (const p of list) {
+    if (p.type !== "parking") continue;
+    const { perRow, rows } = parkingBays(p.w, p.d), x0 = -(perRow * 2.6) / 2, th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
+    const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
+    const aisle = rows === 2 ? 0 : -(p.d / 2 - 0.2) + 7.5;
+    // ปลายทางวิ่งที่ใกล้โถง 115 กว่า · ถนนที่ใช้ = ซอยคุ้มเกล้าฯ (x 24) เท่านั้น — ลานที่ไกลซอยเกิน 40 ม. ไม่มีรถมาจอด
+    const ends = [W(-p.w / 2 - 1, aisle), W(p.w / 2 + 1, aisle)], A = ends.sort((u, v) => Math.hypot(u[0] - 24, u[1]) - Math.hypot(v[0] - 24, v[1]))[0];
+    if (Math.abs(A[0] - 24) > 40) continue;
+    const empty: { i: number; r: number }[] = [];
+    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if ((Math.abs(p.id) * 7 + i * 5 + r * 3) % 4 === 0) empty.push({ i, r });
+    const pickN = Math.min(3, empty.length);
+    for (let j = 0; j < pickN; j++) {
+      const { i, r } = empty[Math.floor(((j + 0.5) * empty.length) / pickN)], edge = (r === 0 ? -1 : 1) * (p.d / 2 - 0.2), inward = r === 0 ? 1 : -1, bx = x0 + i * 2.6 + 1.3;
+      const B = W(bx, aisle), C = W(bx, edge + inward * 2.5), lane = 25.25, Rn: Pt = [lane, A[1]];
+      const inP: Pt[] = [[lane, A[1] - 40], Rn, A, B, C], backP: Pt[] = [C, B], outP: Pt[] = [B, A, Rn, [lane, A[1] + 40]];
+      const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / ARRIVE_SPEED, Tb = backL[1] / 1.5 + outL[outL.length - 1] / ARRIVE_SPEED;
+      // คนขับ: ลงฝั่งขวาของรถ → ทางวิ่ง → ปลายลาน → ข้ามไปทางเท้าริมซอย → โถง 115
+      const side = W(bx + 1.3, edge + inward * 2.5), walk: Pt[] = [side, W(bx + 1.3, aisle), A, [SOI, A[1]], ...TO_115], wl = lens(walk);
+      const gap = 18 + 14 * j, S = Tb + gap + Ta, stay = 40 + 25 * j, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 37 + Math.abs(p.id) * 13;
+      const look = Math.abs(p.id) * 3 + j * 5, model = GENERAL_CARS[(look + j) % GENERAL_CARS.length];
+      const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look));
+      cars.push({ rig, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B[0], C[1] - B[1])], Ta, Tb, S, total, ph });
+      specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
+    }
+  }
+  if (!cars.length) return;
+  const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE); part.group.add(...crowd.meshes); part.live.push(...crowd.meshes);
+  const prev = part.update;
+  part.update = (ts, dt) => {
+    prev?.(ts, dt);
+    for (const car of cars) {
+      car.rig.poll();
+      const u = (((ts + car.ph) % car.total) + car.total) % car.total, back = car.backL[1] / 1.5;
+      let pose: [number, number, number] | null;
+      if (u < back) { const [x, z] = at(car.backP, car.backL, u * 1.5); pose = [x, z, car.park[2]]; }                 // ถอยออกจากช่อง (หัวรถยังหันเข้าช่อง)
+      else if (u < car.Tb) pose = at(car.outP, car.outL, (u - back) * ARRIVE_SPEED);                                        // ขับออกไปทางปลายซอย
+      else if (u < car.S - car.Ta) pose = null;                                                                               // ไปแล้ว
+      else if (u < car.S) pose = at(car.inP, car.inL, (u - (car.S - car.Ta)) * ARRIVE_SPEED);                               // ขับเข้ามาจอด
+      else pose = car.park;                                                                                                   // จอดอยู่ (คนขับเดินเข้าอาคาร)
+      car.rig.set(pose ? mtx.makeRotationY(pose[2]).setPosition(pose[0], -0.25, pose[1]) : zero);
+    }
+    crowd.update(ts, dt, false);
+    // ประตูอัตโนมัติของ 115 รับรู้คนที่เดินมาจากลานจอดด้วย (ต่อท้ายคนเดินของ buildCampusEnv ที่เขียนไว้ก่อนในเฟรมเดียวกัน)
+    const g = part.group.position, n0 = walkerSensor.n;
+    for (let i = 0; i < specs.length; i++) { walkerSensor.x[n0 + i] = crowd.pos[i * 2] + g.x; walkerSensor.z[n0 + i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[n0 + i] = crowd.alt[i] + g.y; walkerSensor.shown[n0 + i] = crowd.shown[i] === 1; }
+    walkerSensor.n = n0 + specs.length;
+  };
 }
 
 /** ภาพย่อของของวางรอบแคมปัสแต่ละชนิด สำหรับแถบคลังของโหมดแก้ไข (data URL ของ PNG พื้นโปร่งใส) — ชนิดที่ปรับขนาดได้วาดเป็นชิ้นตัวอย่างขนาดย่อม · {} เมื่อเปิด WebGL ไม่ได้ */

@@ -244,7 +244,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function buildCampus() {
     if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
     for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
-    campusPart = buildCampusProps(campusProps, dark); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
+    // ส่งสีคนให้ด้วย: ลานจอดมีรถขับเข้ามาจอด คนลงเดินเข้าโรงพยาบาล (ลดการเคลื่อนไหว = ไม่มี)
+    campusPart = buildCampusProps(campusProps, dark, { people: palette(dark), still: reduce }); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
     // edge = เส้นขอบสว่างรอบกรอบ (วาดทับทุกอย่าง) — กรอบพื้นจางอย่างเดียวมองไม่เห็นตอนกลางคืน
     const mk = (o: number, edge = 0) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false;

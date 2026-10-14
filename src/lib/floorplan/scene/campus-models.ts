@@ -20,10 +20,11 @@ export const FOREST_FILES = [
   "log", "stump_old", "stump_round", "rock_smallA", "rock_largeA", "mushroom_tanGroup",
 ] as const;
 /** รถทั่วไป (ไฟล์ใน public/models/floorplan/general) — รถเก๋งสำหรับลานจอด มอเตอร์ไซค์ จักรยาน */
-// ใช้เฉพาะไฟล์ CC-BY — ไฟล์ที่ผู้ใช้ส่งมาแต่เป็นแบบห้ามใช้เชิงพาณิชย์ (Jazz, Teana, Camry, Vespa, Ninja) ไม่ได้ใส่ (2569-10-14)
-export const GENERAL_CARS = ["car-accord", "car-civic"] as const;
-export const GENERAL_MOTOS = ["moto-pcx", "moto-vario", "moto-ola", "moto-scooter"] as const;
-const GENERAL_MODELS = [...GENERAL_CARS, ...GENERAL_MOTOS, "bicycle"];
+// Jazz, Teana, Camry, Vespa, Ninja เป็นสัญญา CC BY-NC(-SA) — ผู้ใช้ยืนยัน 2569-10-14 ว่าใช้ภายในองค์กร ไม่ได้ทำรายได้ จึงใส่ได้ (เครดิตใน CREDITS.md)
+export const GENERAL_CARS = ["car-accord", "car-civic", "car-jazz", "car-teana", "car-camry", "car-panamera"] as const;
+export const GENERAL_MOTOS = ["moto-pcx", "moto-vario", "moto-ola", "moto-scooter", "moto-vespa", "moto-ninja", "moto-bmw"] as const;
+export const GENERAL_BICYCLES = ["bicycle", "bicycle-retro"] as const;
+const GENERAL_MODELS = [...GENERAL_CARS, ...GENERAL_MOTOS, ...GENERAL_BICYCLES];
 /** car = หมุนให้ยาวตามแกน x · drop = ชื่อ node ที่ไม่เอา (แท่นวางที่ติดมากับไฟล์) */
 const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   mustang: { file: "ford-mustang", car: true },

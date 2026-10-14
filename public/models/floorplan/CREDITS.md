@@ -7,7 +7,7 @@
 |---|---|---|---|---|---|
 | `ford-mustang.glb` | รถผู้บริหาร Ford Mustang GT (ชนิด `mustang`) | 2017 Ford Mustang GT | IsaacOldton | CC-BY 4.0 | https://sketchfab.com/3d-models/7dfe5e8c4198432385f596a780c043a3 |
 | `mini-cooper-se.glb` | รถมินิ ทำให้เป็นรุ่น Cooper SE (ชนิด `mini`) | Mini Cooper S Facelift | Car2022 | CC-BY 4.0 | https://sketchfab.com/3d-models/2baca439d2494e02b99596014b49ebd3 |
-| `toyota-hilux-canopy.glb` | รถบริษัท กระบะ Toyota Hilux หลังคาไฟเบอร์ (ชนิด `hilux`) | Toyota_hilux_revo_prerunner_2021_remix | HiQ3D (ดัดแปลงจากงานของ Asadawut.Kaewma) | CC-BY 4.0 | https://sketchfab.com/3d-models/48bf29f9a5b042119ac6618b0105537b |
+| `toyota-hilux-canopy.glb` | รถบริษัท กระบะ Toyota Hilux หลังคาไฟเบอร์ (ชนิด `hilux`) และกระบะในลานจอด/ในซอย | 2022_toyota_hilux | nisarashariff24 (ไฟล์เดียวกับ 2022 Toyota Hilux ของ BHP3D) | CC-BY 4.0 | https://sketchfab.com/3d-models/86cc5ddbc9b447b79913ae42971dad1b |
 | `toyota-chr.glb` | รถบริษัท Toyota C-HR (ชนิด `chr`) | Toyota C-HR 2020 | ItsDiyor | CC-BY 4.0 | https://sketchfab.com/3d-models/toyota-c-hr-2020-bc9bf0f48e174e918a5187dd1de019f8 |
 | `toyota-hiace-ventury.glb` | รถบริษัท รถตู้ Toyota Hiace Ventury (ชนิด `ventury`) | Low Poly 2013 Toyota HiAce | Alvin.Woodly | CC-BY 4.0 | https://sketchfab.com/3d-models/f83b4ed4d8534efb81def77b6c1b642d |
 | `toyota-coaster.glb` | รถบริษัท มินิบัส Toyota Coaster (ชนิด `coaster`) | toyota coaster 2017 | Emmetv96 | CC-BY 4.0 | https://sketchfab.com/3d-models/b59e858adf6944ecba44bd4ce88acfa5 |
@@ -18,6 +18,14 @@
 | `general/moto-ola.glb` | มอเตอร์ไซค์จอดเรียง | OLA Electric Scooter (Blue Color) | neshallads | CC-BY 4.0 | https://sketchfab.com/3d-models/066a6003d4294cedb26b0722eaf27d01 |
 | `general/moto-scooter.glb` | มอเตอร์ไซค์จอดเรียง | scooter | hadiamirudin | CC-BY 4.0 | https://sketchfab.com/3d-models/c1cd90e4a11c43b0bcab34a6fac6c9c7 |
 | `general/bicycle.glb` | จักรยานจอดเรียง (ชนิด `bicycles`) | Bicycle m. | milionna | CC-BY 4.0 | https://sketchfab.com/3d-models/f927bdf50ecd4848b89a8f0961270bc1 |
+| `general/car-jazz.glb` | รถเก๋งทั่วไป (ลานจอด รถวิ่ง) | 2018 Honda Fit / Jazz | ddiaz-design | CC BY-NC-SA 4.0 ¹ | https://sketchfab.com/3d-models/2b1f535f185e4a6abf6b0a3222487704 |
+| `general/car-teana.glb` | รถเก๋งทั่วไป | 2023 Nissan Altima / Teana | ddiaz-design | CC BY-NC-SA 4.0 ¹ | https://sketchfab.com/3d-models/5370d8f6b81a41a89eabfa1b91fc7160 |
+| `general/car-camry.glb` | รถเก๋งทั่วไป | 2025 Toyota Camry (XV80) Hybrid | ddiaz-design | CC BY-NC-SA 4.0 ¹ | https://sketchfab.com/3d-models/53f8cbf2483940fba956f4e740a3a4ae |
+| `general/car-panamera.glb` | รถเก๋งทั่วไป | porsche panamera sport turismo | amogusstrikesback2 | CC-BY 4.0 | https://sketchfab.com/3d-models/0c1f2c68cc094fa18e4a57fab8f0b274 |
+| `general/moto-vespa.glb` | มอเตอร์ไซค์ทั่วไป | Vespa | lokeig | CC BY-NC 4.0 ¹ | https://sketchfab.com/3d-models/368aeee32a784480acae4608441db325 |
+| `general/moto-ninja.glb` | มอเตอร์ไซค์ทั่วไป | 2008 Kawasaki Ninja ZX-10R-EM | outpiston | CC BY-NC-SA 4.0 ¹ | https://sketchfab.com/3d-models/2e11078b866a4b08a66f0b5839c4d8c3 |
+| `general/moto-bmw.glb` | มอเตอร์ไซค์ทั่วไป | BMW S1000RR 2019 | VTX_car | CC BY-NC-SA 4.0 ¹ | https://sketchfab.com/3d-models/f842e86791ae4820aa7d45f76ecc94dc |
+| `general/bicycle-retro.glb` | จักรยานทั่วไป | Retro bike | annzep | CC-BY 4.0 | https://sketchfab.com/3d-models/d9c4d3b44b2e4e4aa24e360c9830c0a1 |
 | `tata-xenon-box.glb` | รถบริษัท กระบะตู้ทึบ TATA Xenon Single Cab (ชนิด `xenon` และรถที่วิ่งรับส่งของในซอย) | — | ปั้นขึ้นเองในโปรเจกต์นี้จากรูปถ่ายคันจริง (ไม่มีโมเดลสาธารณะของรุ่นนี้) | ไม่มีสัญญาอนุญาตภายนอก | — |
 | `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
@@ -27,5 +35,9 @@
 สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีของพืช ขอนไม้ และหิน ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
 
 ไฟล์ที่ผ่านการแปลงก่อนนำมาใช้ (แก้ไฟล์แล้ว — ตัดลายผิวและภายในห้องโดยสาร แบ่งชิ้นตามสี ลดจำนวนสามเหลี่ยมเหลือราว 12,000–15,000 ทุกไฟล์): `ford-mustang.glb` หมุนให้หน้ารถหันทางเดียวกับคันอื่น · `mini-cooper-se.glb` หลังคาดำ ฝาครอบกระจกมองข้างและแถบกระจังสีเหลืองให้เป็นรุ่น Cooper SE · `toyota-hilux-canopy.glb` เติมหลังคาไฟเบอร์ (กระจกข้างและหลัง) และแร็คหลังคาตามรถจริงของบริษัท · `toyota-hiace-ventury.glb` เติมกระจกช่วงท้าย (ไฟล์ต้นฉบับเป็นรุ่นตู้ทึบ) · `toyota-coaster.glb` ขยายเป็นความยาวจริง 6.99 ม. และแบ่งชิ้นตามสีจากลายผิว · `general/*.glb` แปลงอัตโนมัติ (ตัดภายใน แบ่งชิ้นตามสี ชิ้นสีตัวถังเปลี่ยนสีต่อคัน ลดเหลือราว 1,400–8,000 สามเหลี่ยม) · `toyota-chr.glb` — ตัดลายผิว (texture) ทิ้ง แบ่งชิ้นตามสีที่อ่านจากลายผิว แยกหลังคาเป็นชิ้นของตัวเอง (ทาสีดำตามคันจริง) และลดจำนวนสามเหลี่ยมจากราว 200,000 เหลือราว 12,000
+
+¹ สัญญาห้ามใช้เชิงพาณิชย์ — ผู้ใช้ยืนยัน 2569-10-14 ว่าระบบนี้ใช้ภายในองค์กร ไม่ได้ทำรายได้ · ไฟล์ที่ดัดแปลงจากงาน -SA เผยแพร่ภายใต้สัญญาเดียวกัน
+
+ไฟล์ที่ผ่านการแปลงเพิ่มเติม: `bicycle-retro.glb` ตัดแท่นวางและพื้นหญ้าที่ติดมากับไฟล์ · `car-panamera.glb` ตัดชิ้นที่ยื่นออกนอกตัวรถ · `toyota-hilux-canopy.glb` เติมหลังคาไฟเบอร์ (กระจก) และแร็คหลังคา
 
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
