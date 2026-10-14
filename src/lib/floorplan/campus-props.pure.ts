@@ -45,7 +45,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "forest", label: "ป่า (ไม้ใหญ่ ไม้พุ่ม ขอนไม้)", hint: "ปรับกว้างและลึกได้", w: 20, d: 16, h: 0.1, size: "area" },
   { type: "bins", label: "ถังขยะล้อลาก 4 ใบ", hint: "เหลือง เทา เขียว เหลือง", w: 2.8, d: 0.8, h: 1.1, size: "none" },
   { type: "sgate", label: "ประตูรั้วสแตนเลสบานเลื่อน", hint: "ปรับความยาวได้", w: 6, d: 0.3, h: 1.8, size: "len" },
-  { type: "wicket", label: "ประตูรั้วบานเล็ก (เปิดอ้า)", hint: "", w: 1.2, d: 1.2, h: 1.7, size: "none" },
+  { type: "wicket", label: "ประตูรั้วบานเลื่อนเล็ก", hint: "", w: 1.2, d: 1.2, h: 1.7, size: "none" },
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
   { type: "paved", label: "ลานพื้นพิมพ์ลาย", hint: "ปรับกว้างและลึกได้", w: 7, d: 24, h: 0.1, size: "area" },
   { type: "bikes", label: "มอเตอร์ไซค์จอดเรียง", hint: "", w: 3.6, d: 2, h: 1.1, size: "none" },

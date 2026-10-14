@@ -643,7 +643,17 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
       [dark ? 0x8a7420 : 0xe8b820, dark ? 0x4a4f55 : 0x7b8086, dark ? 0x1d4a2c : 0x2f7a43, dark ? 0x8a7420 : 0xe8b820].forEach((c, i) => { const x = -1.05 + i * 0.7; box(0.56, 0.9, 0.66, x, 0.08, 0, c); box(0.62, 0.08, 0.74, x, 0.98, 0, c); for (const dx of [-0.2, 0.2]) box(0.06, 0.16, 0.16, x + dx, 0, -0.3, DARK_PART); });
     }
     else if (p.type === "sgate") { const st = dark ? 0x7b828b : 0xc6ccd3; box(w, 0.06, 0.1, 0, -0.02, 0, K.pole); for (const y of [0.18, 1.62]) box(w, 0.07, 0.07, 0, y, 0, st); box(w, 0.05, 0.05, 0, 0.95, 0, st); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) box(0.035, 1.5, 0.035, x, 0.18, 0, st); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.08, 0.16, 0.2, x, 0.02, 0, K.pole); }
-    else if (p.type === "wicket") { const st = dark ? 0x7b828b : 0xc6ccd3; for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st); for (const y of [0.15, 1.55]) box(0.05, 0.05, 1.1, -0.6, y, 0.6, st); for (let z = 0.1; z <= 1.16; z += 0.15) box(0.03, 1.4, 0.03, -0.6, 0.15, z, st); }
+    else if (p.type === "wicket") {
+      // ประตูรั้วบานเลื่อนเล็ก (ผู้ใช้แก้ 2569-10-14 เดิมเป็นบานเปิดอ้า): เสาสองต้นที่ x = ±0.6 · บานเลื่อนซ้าย-ขวาตามแนวรั้ว วิ่งบนรางพื้นด้านหน้าแนวเสา (+z)
+      // รางยาวสองเท่าของช่องประตูไปทาง -x ให้บานเลื่อนเก็บหลังรั้วได้ · วาดบานเปิดค้างไว้ครึ่งช่องให้เห็นว่าเป็นบานเลื่อนและเห็นทางเดิน
+      const st = dark ? 0x7b828b : 0xc6ccd3, zr = 0.14, open = 0.55;
+      for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st);
+      box(2.5, 0.04, 0.06, -0.6, -0.02, zr, K.pole); box(0.06, 1.7, 0.06, -1.85, 0, zr + 0.08, st);           // รางพื้น · เสากันบานหลุดปลายราง
+      const cx = -open; box(1.16, 0.06, 0.05, cx, 0.12, zr, st); box(1.16, 0.06, 0.05, cx, 1.56, zr, st);           // คานล่าง คานบนของบาน
+      for (let x = cx - 0.56; x <= cx + 0.57; x += 0.14) box(0.03, 1.4, 0.03, x, 0.16, zr, st);                     // ซี่บาน
+      for (const x of [cx - 0.45, cx + 0.45]) box(0.1, 0.1, 0.08, x, 0.02, zr, K.pole);                            // ล้อบนราง
+      box(0.04, 0.16, 0.08, cx + 0.56, 0.85, zr + 0.06, K.pole);                                                    // มือจับ
+    }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     // กล่องรับการกด: ของที่ตั้งบนพื้นสูงอย่างน้อย 1.2 ม. ให้กดติดง่าย · พื้นราบบางเท่าตัวจริง ไม่งั้นกล่องของพื้นจะกลืนของเตี้ยที่วางอยู่บนมัน (รถสปอร์ตสูง 1.1 ม. เคยกดไม่ติดเลย)
     const hh = isCampusGround(p.type) ? Math.max(def.h, 0.12) : Math.max(def.h * sy, 1.2), hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.8), hh, Math.max(d, 0.8)), hitMat);

@@ -189,7 +189,16 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('dark', slabAt(NICHE.x1 - 0.07, NICHE.x1, 1.25, 1.5, NICHE.z + 0.35, NICHE.z + 0.47));   // เครื่องสแกนนิ้วบนผนังข้างของช่องประตู
     partName = "sidepave"; add('yellow', slabAt(1.4, 4.4, 0.18, 0.2, NICHE.z, zs + 1.6)); partName = "";   // พื้นปูนเหลืองหน้าประตูข้าง
     win(-2.2, 2.3, zs, YAW.S, 2.0, 0.6);                                 // ช่องแสงแคบชั้นล่าง
-    add('dark', slabAt(2.2, 3.3, 0.18, 2.5, NICHE.z, NICHE.z + 0.06)); add('glass', new THREE.PlaneGeometry(0.8, 2.0).translate(2.75, 1.3, NICHE.z + 0.07));   // ประตูข้าง (สแกนนิ้ว) อยู่ในช่องเว้าลึก 1 ม.
+    // ประตูข้าง (สแกนนิ้ว) อยู่ในช่องเว้าลึก 1 ม. — บานผลักเปิดเข้า (ผู้ใช้แก้ 2569-10-14 เดิมวาดเป็นกระจกทั้งช่องเหมือนบานอัตโนมัติ):
+    // วงกบสีเข้ม · บานกรอบสเตนเลสลูกฟักกระจก แผ่นกันเตะด้านล่าง · บานพับสามตัวฝั่งตะวันตก · มือจับแนวตั้งฝั่งเครื่องสแกนนิ้ว (ตะวันออก)
+    { const z = NICHE.z;
+      for (const [x0, x1] of [[2.2, 2.27], [3.23, 3.3]]) add('dark', slabAt(x0, x1, 0.18, 2.5, z, z + 0.09));
+      add('dark', slabAt(2.2, 3.3, 2.43, 2.5, z, z + 0.09));
+      add('steel', slabAt(2.27, 3.23, 0.2, 2.43, z, z + 0.05));
+      add('dark', slabAt(2.29, 3.21, 0.24, 0.7, z + 0.05, z + 0.06));
+      add('glass', new THREE.PlaneGeometry(0.78, 1.55).translate(2.75, 1.53, z + 0.055));
+      for (const y of [0.45, 1.3, 2.15]) add('dark', slabAt(2.27, 2.31, y, y + 0.12, z + 0.05, z + 0.08));
+      add('steel', slabAt(3.07, 3.1, 0.92, 1.48, z + 0.1, z + 0.13)); for (const y of [0.96, 1.42]) add('steel', slabAt(3.075, 3.095, y, y + 0.03, z + 0.05, z + 0.1)); }
     add('wallB', slabAt(-12.8, 3.9, 3.45, 3.65, zs, zs + 0.5));          // ชายคาคอนกรีตเหนือชั้นล่าง
     // ระเบียงเล็กชั้น 3 มีราวเหล็กและคอมเพรสเซอร์
     add('concrete', slabAt(1.8, 3.9, F115[2] - 0.1, F115[2], zs, zs + 1.0));
