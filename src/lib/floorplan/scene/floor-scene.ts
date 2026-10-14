@@ -42,6 +42,7 @@ import { buildPropGroup, propGeometries } from "./prop-mesh";
 import { FLOOR_FINISH_TILE, wallFinishColor } from "../finishes.pure";
 import { floorFinishTexture } from "./finishes";
 import type { UltraEngine, UltraTier } from "./ultra";
+import { compileSafe } from "./compile-safe";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
@@ -949,7 +950,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
   const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); ultra?.adopt(scene); frame(performance.now()); } };
   /**
-   * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileAsync) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
+   * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileSafe) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
    */
   let warming = false, warmGen = 0;
@@ -957,9 +958,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (dead) return; warming = true;
     // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
     if (ultra) ultra.adopt(scene);
-    // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ — compileAsync ของ three ไม่ resolve เลยถ้าวัสดุถูกทิ้งระหว่างรอ (ฉากจะหยุดวาดถาวร)
+    // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ (compileSafe ข้ามวัสดุที่ถูกทิ้งระหว่างรอแล้ว แต่กันไว้อีกชั้น — ฉากที่ค้างคือหยุดวาดถาวร)
     const g = ++warmGen;
-    Promise.race([ultra ? ultra.warm(scene, cam) : renderer.compileAsync(scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g !== warmGen) return; warming = false; flush(); });
+    Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g !== warmGen) return; warming = false; flush(); });
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
