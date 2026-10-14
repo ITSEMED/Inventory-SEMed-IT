@@ -146,6 +146,14 @@
 .nxfp-items em { font-style: normal; font-size: 13px; color: var(--nx-ok); }
 .nxfp-th { display: block; width: 44px; height: 44px; border-radius: 8px; background: rgb(var(--nx-w) / .06); object-fit: contain; }
 .nxfp-th.sm { width: 28px; height: 28px; border-radius: 6px; }
+/* แท็บ "ของวาง": แถวชนิด (ภาพย่อใหญ่ขึ้น กดเพื่อกางรายการชิ้น) · แถวชิ้นใต้ชนิดย่อหน้า · ชิปกรองหมวดเลื่อนแนวนอน */
+.nxfp-th.md { width: 40px; height: 40px; border-radius: 8px; }
+.nxfp .nxfp-dev.ptype { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.nxfp .nxfp-dev.sub { padding-left: 34px; min-height: 52px; }
+.nxfp-rot { transform: rotate(180deg); }
+.nxfp-pchips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 8px; scrollbar-width: thin; }
+.nxfp .nxfp-pchips button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
+.nxfp .nxfp-pchips button[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-text); background: rgb(var(--nx-w) / .08); font-weight: 500; }
 .nxfp-nudge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; color: var(--nx-muted); }
 .nxfp-nudge span { margin-right: auto; }
 .nxfp-lab2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--nx-muted); }
