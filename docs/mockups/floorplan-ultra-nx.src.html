@@ -1,0 +1,234 @@
+<title>โหมด Ultra ผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ภาพเทียบโหมด Ultra ของผังอาคาร 3 มิติ (ขั้นที่ 1 ใน docs/handoff-floorplan-ultra.md) — ภาพทุกภาพเรนเดอร์จากโค้ดฉากจริง (mountFloorScene + ข้อมูลอาคารและของวางจาก production แบบอ่านอย่างเดียว)
+   บน GTX 1650 SUPER ที่ 1920×1080 · ต้นแบบ Ultra อยู่ใน scratchpad ยังไม่ได้ลงโค้ดในแอป · ตัวเลข fps อยู่ใน DATA ท้ายไฟล์ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 16px; }
+.mk h1 { margin: 0; font-size: 20px; font-weight: 500; }
+.mk h2 { margin: 6px 0 0; font-size: 16px; font-weight: 500; }
+.mk-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--nx-soft); }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; }
+.mk-ctl .nx-seg button { min-height: 44px; padding: 0 14px; }
+.mk-ctl .lb { font-size: 13px; color: var(--nx-muted); }
+
+/* ภาพเทียบแบบเลื่อนเส้นแบ่ง: ซ้าย = ปกติ · ขวา = ระดับที่เลือก */
+.cmp { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; background: #0b0f12; touch-action: pan-y; user-select: none; }
+.cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cmp .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+.cmp .bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); pointer-events: none; }
+.cmp .knob { position: absolute; top: 50%; left: var(--cut, 50%); width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #0f1419; display: grid; place-items: center; font-size: 15px; box-shadow: 0 4px 14px rgb(0 0 0 / .35); cursor: ew-resize; }
+.cmp .tag { position: absolute; top: 12px; padding: 5px 11px; border-radius: 999px; font-size: 13px; background: rgb(10 14 18 / .66); color: #f4f5f7; backdrop-filter: blur(4px); pointer-events: none; }
+.cmp .tag.l { left: 12px; } .cmp .tag.r { right: 12px; }
+.cmp .fps { position: absolute; bottom: 12px; padding: 5px 11px; border-radius: 999px; font-family: var(--nx-mono); font-size: 13px; background: rgb(10 14 18 / .66); color: #f4f5f7; pointer-events: none; }
+.cmp .fps.l { left: 12px; } .cmp .fps.r { right: 12px; }
+.cmp input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.mk-hint { margin: 0; font-size: 13px; color: var(--nx-muted); }
+
+/* ระดับ */
+.lv { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.lv button { display: grid; gap: 8px; align-content: start; text-align: left; padding: 16px; min-height: 44px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); font: inherit; cursor: pointer; }
+.lv button[aria-pressed="true"] { border-color: var(--nx-ok); box-shadow: 0 0 0 1px var(--nx-ok) inset; }
+.lv .t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 500; }
+.lv .t b { font-family: var(--nx-mono); font-weight: 500; font-size: 13px; color: var(--nx-ok); }
+.lv .t b.mid { color: var(--nx-warn); }
+.lv ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); line-height: 1.5; }
+.lv .new { color: var(--nx-text); }
+
+/* ตาราง fps */
+.tbl { overflow-x: auto; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+.tbl th, .tbl td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl thead th { font-weight: 500; color: var(--nx-muted); font-size: 13px; }
+.tbl td { font-family: var(--nx-mono); font-size: 13px; }
+.tbl td:first-child { font-family: inherit; font-size: 13.5px; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl .lo { color: var(--nx-warn); }
+.mk-cap { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-soft); max-width: 80ch; }
+.mk-cap b { color: var(--nx-text); font-weight: 500; }
+
+/* mockup เมนูและป๊อปอัป */
+.mk-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-vm { position: static; width: min(340px, 100%); max-height: none; }
+.mk-vm .q { display: grid; gap: 6px; padding: 8px 12px 10px; }
+.mk-vm .q > span { font-size: 14px; }
+.mk-vm .qopts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.mk-vm .qopts button { min-height: 44px; font-size: 13px; color: var(--nx-soft); border-left: 1px solid var(--nx-line); background: none; }
+.mk-vm .qopts button:first-child { border-left: 0; }
+.mk-vm .qopts button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
+.mk-vm .qnote { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.mk-vm .qnote.warn { color: var(--nx-warn); }
+.dlg { width: min(460px, 100%); display: grid; gap: 16px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
+.dlg h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.dlg ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.dlg li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.dlg li b { color: var(--nx-text); font-weight: 500; }
+.dlg li i { font-style: normal; font-family: var(--nx-mono); color: var(--nx-muted); text-align: center; }
+.dlg .warn { padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; color: var(--nx-text); background: color-mix(in srgb, var(--nx-warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); }
+.dlg .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--nx-soft); }
+.dlg .chk input { width: 20px; height: 20px; }
+.dlg .act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dlg .act .solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.toast { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-2); font-size: 14px; color: var(--nx-text); width: min(460px, 100%); }
+.toast small { display: block; color: var(--nx-muted); font-size: 13px; }
+.mk-col { display: grid; gap: 12px; flex: 1 1 340px; min-width: 0; }
+@media (max-width: 560px) { .dlg { padding: 20px; border-radius: 22px; } .mk-vm .qopts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk-vm .qopts button:nth-child(3) { border-left: 0; } .mk-vm .qopts button:nth-child(n+3) { border-top: 1px solid var(--nx-line); } }
+</style>
+
+<div id="wrap"><div class="nasx"><div class="nxfp nxfb mk" id="root">
+  <header>
+    <h1>โหมด Ultra — ภาพเทียบก่อนลงโค้ด</h1>
+    <p class="mk-sub">ตึก 115 และลานหน้าตึก · เรนเดอร์จากโค้ดฉากจริงกับข้อมูลจริง บน GTX 1650 SUPER ที่ 1920×1080 · เลือกระดับที่ต้องการเป็น "Ultra"</p>
+  </header>
+
+  <div class="mk-ctl">
+    <span class="lb">อากาศ</span>
+    <div class="nx-seg" role="group" aria-label="อากาศ" id="cond">
+      <button data-v="day-clear" aria-pressed="true">กลางวัน</button>
+      <button data-v="night-clear" aria-pressed="false">กลางคืน</button>
+      <button data-v="day-rain" aria-pressed="false">ฝน</button>
+      <button data-v="night-rain" aria-pressed="false">ฝนกลางคืน</button>
+    </div>
+    <span class="lb">มุม</span>
+    <div class="nx-seg" role="group" aria-label="มุมกล้อง" id="view">
+      <button data-v="front" aria-pressed="true">หน้าตึก</button>
+      <button data-v="plaza" aria-pressed="false">ลานหน้าตึก</button>
+    </div>
+  </div>
+
+  <div class="cmp" id="cmp" style="--cut: 50%">
+    <img id="im0" alt="โหมดปกติ" src="img/0-day-clear-front.jpg">
+    <img id="im1" class="after" alt="ระดับที่เลือก" src="img/2-day-clear-front.jpg">
+    <span class="bar" aria-hidden="true"></span><span class="knob" aria-hidden="true">⇆</span>
+    <span class="tag l">ปกติ (ตอนนี้)</span><span class="tag r" id="tagR">Ultra B</span>
+    <span class="fps l" id="fps0"></span><span class="fps r" id="fps1"></span>
+    <input type="range" min="0" max="100" value="50" aria-label="เลื่อนเส้นแบ่งภาพ ซ้าย = ปกติ ขวา = ระดับที่เลือก" id="cut">
+  </div>
+  <p class="mk-hint">ลากเส้นแบ่งเพื่อเทียบ · fps ในภาพ = ตอนกล้องนิ่ง ไม่จำกัดเฟรม (เครื่องจริงวาดไม่เกินอัตรารีเฟรชของจอ)</p>
+
+  <h2>เลือกระดับ</h2>
+  <div class="lv" id="lv">
+    <button data-l="1" aria-pressed="false">
+      <span class="t">A · ลายผิวและแสงท้องฟ้า <b id="lvf1"></b></span>
+      <ul>
+        <li class="new">ลายผิวจริงซ้ำทั้งฉาก (ปูนฉาบ คอนกรีต ยางมะตอย กระเบื้องหลังคา หญ้า ทางเท้า) จากคลัง CC0</li>
+        <li class="new">แสงสะท้อนจากท้องฟ้า 360° + tone mapping ที่คงสีเดิมของแอป</li>
+        <li>เงาแดดคมขึ้น (แผนที่เงา 4K) · กระจกและโลหะสะท้อนท้องฟ้า</li>
+      </ul>
+    </button>
+    <button data-l="2" aria-pressed="true">
+      <span class="t">B · + เงาในซอก และไฟเรือง <b id="lvf2"></b></span>
+      <ul>
+        <li>ทุกอย่างของ A</li>
+        <li class="new">AO เงาในซอก ใต้ชายคา โคนเสา (เปิดเฉพาะตอนกล้องนิ่ง)</li>
+        <li class="new">bloom: ไฟหน้ารถ เสาไฟ โถงที่เปิดไฟ เรืองแสงตอนกลางคืน</li>
+        <li>ภาพผ่านขั้นตอน HDR + ขอบเรียบ 4 เท่า</li>
+      </ul>
+    </button>
+    <button data-l="3" aria-pressed="false">
+      <span class="t">C · + พื้นเปียกสะท้อนจริง <b id="lvf3"></b></span>
+      <ul>
+        <li>ทุกอย่างของ B</li>
+        <li class="new">ตอนฝนตก: ถนนและลานเปียกสะท้อนตึก รถ เสาไฟ ไฟหน้าร้าน (วาดฉากซ้ำจากมุมกระจกพื้น)</li>
+        <li>ภาพสะท้อนวาดเฟรมเว้นเฟรมที่ความละเอียด 40% ระยะ 160 ม. (ลองแบบเต็มแล้วได้ 51–57 fps ไม่ถึงเป้า)</li>
+        <li>หนักขึ้นเฉพาะตอนฝนตก — อากาศอื่นเท่ากับ B</li>
+      </ul>
+    </button>
+  </div>
+
+  <h2>วัดบนเครื่องนี้ (GTX 1650 SUPER · 1920×1080 · ไม่จำกัดเฟรม)</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>ระดับ</th><th>กลางวัน นิ่ง / หมุน</th><th>กลางคืน นิ่ง / หมุน</th><th>ฝน นิ่ง / หมุน</th><th>ฝนกลางคืน นิ่ง / หมุน</th><th>คำสั่งวาด</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <p class="mk-cap"><b>นิ่ง</b> = กล้องค้างที่มุมหน้าตึก 5 วินาที · <b>หมุน</b> = กล้องหมุนรอบตึก 115 ต่อเนื่อง 6 วินาที (AO ปิดเองระหว่างหมุน) · ตัวเลข = fps เฉลี่ย · สีส้ม = ต่ำกว่า 60 · เป้าที่ตกลงไว้ = 60 fps บนการ์ดรุ่นนี้ · คอมที่บ้าน (GTX 1060 6GB) โหมดปกติได้ 120 fps ตามที่แจ้งไว้</p>
+
+  <h2>เมนูคุณภาพภาพ และป๊อปอัปตอนเปิด (mockup)</h2>
+  <div class="mk-row">
+    <div class="nxfp-vmenu mk-vm" role="group" aria-label="ตัวเลือกมุมมอง (ตัวอย่าง)">
+      <button class="row" role="switch" aria-checked="false">หมุนอัตโนมัติ<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true">แสงตามเวลาจริง<i class="sw" aria-hidden="true"></i></button>
+      <hr>
+      <button class="row">แสงและอากาศ<span class="val">ปรับ</span></button>
+      <div class="q">
+        <span>คุณภาพภาพ</span>
+        <div class="qopts" role="group" aria-label="คุณภาพภาพ 3 มิติ" id="qopts">
+          <button aria-pressed="false" data-q="eco">ประหยัด</button>
+          <button aria-pressed="false" data-q="bal">สมดุล</button>
+          <button aria-pressed="true" data-q="hi">สูง</button>
+          <button aria-pressed="false" data-q="ultra">Ultra</button>
+        </div>
+        <span class="qnote" id="qnote">สูง = ภาพปกติ ความละเอียดเต็มจอ</span>
+      </div>
+      <button class="row" role="switch" aria-checked="true">แสดง FPS<i class="sw" aria-hidden="true"></i></button>
+      <button class="row">บันทึกภาพ<span class="val">PNG</span></button>
+    </div>
+
+    <div class="mk-col">
+      <div class="dlg" role="dialog" aria-labelledby="dlgT" id="dlg">
+        <h3 id="dlgT">เปิดโหมด Ultra</h3>
+        <ul>
+          <li><i>1</i><span><b>ใช้การ์ดจอหนัก</b> — เหมาะกับการโชว์หรือนำเสนอ เครื่องอาจร้อนและพัดลมดังขึ้น</span></li>
+          <li><i>2</i><span><b>โหลดไฟล์เพิ่มประมาณ <span id="mb">25</span> MB</b> (ลายผิวและท้องฟ้า) ครั้งแรกครั้งเดียว เบราว์เซอร์เก็บไว้ใช้ครั้งต่อไป</span></li>
+          <li><i>3</i><span><b>ลดระดับเองถ้าช้า</b> — ต่ำกว่า 45 fps ต่อเนื่อง จะลดลงทีละขั้นจนลื่น แล้วแจ้งให้ทราบ</span></li>
+          <li><i>4</i><span>กดโหมดแก้ไข = กลับเป็นภาพปกติชั่วคราว ออกจากโหมดแก้ไขแล้วกลับเป็น Ultra</span></li>
+        </ul>
+        <div class="warn" id="weak" hidden>การ์ดจอของเครื่องนี้ (<span id="gpuName">Intel UHD Graphics</span>) ต่ำกว่าที่ทดสอบไว้ — เปิดได้ แต่อาจกระตุกและถูกลดระดับเอง</div>
+        <label class="chk"><input type="checkbox"> ไม่ต้องถามอีกในเครื่องนี้</label>
+        <div class="act"><button class="nx-chip">ยกเลิก</button><button class="nx-chip solid">เปิด Ultra</button></div>
+      </div>
+      <div class="nx-seg" role="group" aria-label="จำลองเครื่อง"><button id="m-ok" aria-pressed="true">เครื่องผ่านสเปก</button><button id="m-weak" aria-pressed="false">เครื่องไม่ถึงสเปก</button></div>
+      <div class="toast" role="status"><span>ลดคุณภาพภาพเป็น <b>Ultra A</b> แล้ว<small>เครื่องวาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที · กลับไปเลือกเองได้ที่ มุมมอง → คุณภาพภาพ</small></span></div>
+    </div>
+  </div>
+  <p class="mk-cap"><b>เมนู</b>: เปลี่ยนจากรายการเลือกเป็นปุ่ม 4 ช่อง (ปุ่มสูง 44px กดง่ายกว่า) · จำค่าในเครื่อง · <b>ป๊อปอัป</b> ขึ้นตอนกด Ultra ครั้งแรก (หรือทุกครั้งถ้าไม่ติ๊ก) · กล่องเตือนสีส้มขึ้นเฉพาะการ์ดจอที่อ่อนกว่าที่ทดสอบ · <b>แจ้งเตือนมุมจอ</b> ขึ้นเมื่อระบบลดระดับเอง</p>
+
+  <h2>ข้อควรรู้ของต้นแบบนี้</h2>
+  <ul class="mk-cap" style="padding-left:18px; display:grid; gap:6px;">
+    <li>รูปทรงตึกยังเป็นแบบเดิมทุกจุด — รอบนี้เปลี่ยนแค่วัสดุ แสง และเอฟเฟกต์ (เติมรายละเอียดตึกตามรูปถ่ายเป็นขั้นที่ 3)</li>
+    <li>ลายผิวจับคู่กับวัสดุจากสีในต้นแบบ — ตอนลงโค้ดจริงจะติดชนิดวัสดุตรง ๆ (ปูนฉาบ/คอนกรีต/หลังคา/ถนน) ให้ตรงทุกชิ้น และบีบอัดไฟล์ลายผิวให้เล็กลง</li>
+    <li>ลายผิวและท้องฟ้าทั้งหมดเป็น CC0 จาก ambientCG และ Poly Haven — จะใส่เครดิตใน <code>public/models/floorplan/CREDITS.md</code></li>
+    <li>โหมดปกติไม่เปลี่ยนเลย ไฟล์ของ Ultra โหลดเฉพาะตอนเปิด Ultra</li>
+  </ul>
+</div></div></div>
+
+<script>
+(() => {
+  // fps เฉลี่ยจากชุดวัด (ultra.mjs ใน scratchpad): [ระดับ][อากาศ] = [นิ่ง, หมุน, คำสั่งวาด]
+  const DATA = /*__DATA__*/{};
+  const $ = (id) => document.getElementById(id);
+  let cond = "day-clear", view = "front", lv = "2";
+  const names = { 1: "Ultra A", 2: "Ultra B", 3: "Ultra C" };
+  const f = (l, c) => DATA[l]?.[c];
+  function render() {
+    $("im0").src = `img/0-${cond}-${view}.jpg`; $("im1").src = `img/${lv}-${cond}-${view}.jpg`; $("tagR").textContent = names[lv];
+    const a = f(0, cond), b = f(lv, cond); $("fps0").textContent = a ? `${a[0]} fps` : ""; $("fps1").textContent = b ? `${b[0]} fps` : "";
+    for (const x of document.querySelectorAll("#lv button")) x.setAttribute("aria-pressed", String(x.dataset.l === lv));
+    for (const l of [1, 2, 3]) { const v = f(l, cond); const el = $("lvf" + l); el.textContent = v ? `${v[0]} fps` : ""; el.className = v && v[0] < 60 ? "mid" : ""; }
+  }
+  const seg = (id, set) => { for (const b of document.querySelectorAll(`#${id} button`)) b.onclick = () => { for (const x of document.querySelectorAll(`#${id} button`)) x.setAttribute("aria-pressed", String(x === b)); set(b.dataset.v); render(); }; };
+  seg("cond", (v) => (cond = v)); seg("view", (v) => (view = v));
+  for (const b of document.querySelectorAll("#lv button")) b.onclick = () => { lv = b.dataset.l; render(); };
+  $("cut").oninput = (e) => $("cmp").style.setProperty("--cut", e.target.value + "%");
+  // ตาราง
+  // คำสั่งวาดต่อเฟรม: ฉากจริง 717 · AO วาดฉากซ้ำอีกรอบ (เฉพาะตอนนิ่ง) · พื้นเปียกสะท้อนวาดฉากจากมุมกระจกพื้นอีกรอบ (เฉพาะตอนฝน)
+  const CALLS = { 0: "717", 1: "717", 2: "≈1,430 ตอนนิ่ง", 3: "≈1,430 · ฝน ≈2,150" };
+  const C = ["day-clear", "night-clear", "day-rain", "night-rain"], L ={ 0: "ปกติ (ตอนนี้)", 1: "Ultra A", 2: "Ultra B", 3: "Ultra C" };
+  $("tb").innerHTML = [0, 1, 2, 3].map((l) => `<tr><td>${L[l]}</td>${C.map((c) => { const v = f(l, c); return `<td>${v ? `<span class="${v[0] < 60 ? "lo" : ""}">${v[0]}</span> / <span class="${v[1] < 60 ? "lo" : ""}">${v[1]}</span>` : "—"}</td>`; }).join("")}<td>${CALLS[l]}</td></tr>`).join("");
+  // เมนูคุณภาพ
+  const notes = { eco: "ประหยัด = ความละเอียดต่ำลง เครื่องช้าลื่นขึ้น", bal: "สมดุล = ความละเอียดกลาง", hi: "สูง = ภาพปกติ ความละเอียดเต็มจอ", ultra: "Ultra = ลายผิว แสงท้องฟ้า เงาในซอก ไฟเรือง (โหมดโชว์)" };
+  for (const b of document.querySelectorAll("#qopts button")) b.onclick = () => { for (const x of document.querySelectorAll("#qopts button")) x.setAttribute("aria-pressed", String(x === b)); $("qnote").textContent = notes[b.dataset.q]; };
+  $("m-ok").onclick = () => { $("weak").hidden = true; $("m-ok").setAttribute("aria-pressed", "true"); $("m-weak").setAttribute("aria-pressed", "false"); };
+  $("m-weak").onclick = () => { $("weak").hidden = false; $("m-weak").setAttribute("aria-pressed", "true"); $("m-ok").setAttribute("aria-pressed", "false"); };
+  const W = $("wrap"), mq = matchMedia("(prefers-color-scheme: dark)"), dk = () => { const t = document.documentElement.dataset.theme; W.classList.toggle("dark", t ? t === "dark" : mq.matches); }; dk(); mq.addEventListener("change", dk); new MutationObserver(dk).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  render();
+})();
+</script>

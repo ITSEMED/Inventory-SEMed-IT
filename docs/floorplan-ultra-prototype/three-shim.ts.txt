@@ -1,0 +1,114 @@
+// ต้นแบบ Ultra: แทน "three" ทั้งบันเดิล — ระดับ > 0 เปลี่ยน MeshLambertMaterial เป็น PBR + ลายผิว triplanar (ไม่ต้องมี UV, ใช้กับ mesh ที่รวมแล้วได้)
+import * as T from "three-real";
+export * from "three-real";
+
+type U = { level: number; dark: boolean; cols: Record<string, number>; wet: { value: number }; refl: { value: T.Texture | null }; reflMat: { value: T.Matrix4 }; reflOn: { value: number }; tex: Record<string, Set_> | null; mats: T.Material[] };
+type Set_ = { col: T.Texture; rgh: T.Texture; nrm: T.Texture; mean: T.Vector3 };
+declare const ULTRA: U;
+const U_ = (globalThis as never as { ULTRA: U }).ULTRA;
+
+/** กลุ่มวัสดุจากสีที่โค้ดฉากใช้จริง (campus-env colors() กลางวัน/กลางคืน · exterior-real COLORS และ ×0.55 ตอนกลางคืน) — ของจริงจะติดป้ายชนิดตอนสร้างวัสดุแทน */
+type Cl = { k: string; s: number; rough: number; metal: number; wet: number; str?: number };
+const ASP: Cl = { k: "Asphalt025C", s: 4, rough: 0.85, metal: 0, wet: 1 }, PAV: Cl = { k: "PavingStones130", s: 1.6, rough: 0.8, metal: 0, wet: 1 },
+  PLA: Cl = { k: "Plaster001", s: 2.5, rough: 0.9, metal: 0, wet: 0.15, str: 0.8 }, CON: Cl = { k: "Concrete034", s: 3, rough: 0.85, metal: 0, wet: 0.9 },
+  ROOF: Cl = { k: "RoofingTiles013A", s: 1.8, rough: 0.7, metal: 0, wet: 0.6 }, GRS: Cl = { k: "Grass004", s: 2.5, rough: 0.95, metal: 0, wet: 0.4 }, LAND: Cl = { k: "Grass004", s: 3.5, rough: 0.95, metal: 0, wet: 0.4, str: 0.55 };
+const TABLE = new Map<number, Cl>();
+const put = (cl: Cl, ...hex: number[]) => hex.forEach((h) => TABLE.set(h, cl));
+put(ASP, 0x858b93, 0x1d2128, 0x767c84, 0x171a20, 0x9aa0a8, 0x232831);
+put(PAV, 0xd3d8de, 0x3a4049); put(GRS, 0xa5cf96, 0x173322); put(LAND, 0xdfe6d6, 0x141c18);
+put(PLA, 0xf1eee8, 0x596170); put(ROOF, 0x8e939b, 0x343a44, 0xa9584a, 0x5e3128);
+const sh = (h: number) => new T.Color(h).multiplyScalar(0.55).getHex();
+for (const h of [0xeceae4, 0xf3f2ee, 0xf6f6f3, 0xead9b5, 0xf2f3f4, 0xb9bcc0]) put(PLA, h, sh(h));
+for (const h of [0xbdbfbf, 0xcfcdc6, 0x9a9c9b, 0xc3c5c1, 0x8f928f, 0x7c807b, 0x8d9196]) put(CON, h, sh(h));
+const METAL = new Set<number>(); for (const h of [0x8b9197, 0xd9dde0, 0x9aa0a6, 0xaeb4ba, 0x565b60]) { METAL.add(h); METAL.add(sh(h)); }
+const GLASS = new Set<number>([0x41566a, sh(0x41566a), 0x33414f, 0x1a2330]);
+export function classify(hex: number): Cl | null { return TABLE.get(hex) ?? null; }
+
+function triplanar(m: T.MeshStandardMaterial, set: Set_, scale: number, wetK: number, str: number) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uRefl: U_.refl, uReflMat: U_.reflMat, uReflOn: U_.reflOn, uCol: { value: set.col }, uRgh: { value: set.rgh }, uNrm: { value: set.nrm }, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U_.wet, uWetK: { value: wetK }, uStr: { value: str } });
+    sh.vertexShader = "varying vec3 vUW; varying vec3 vUN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+      vec4 uwp = vec4(transformed, 1.0); vec3 un = objectNormal;
+      #ifdef USE_BATCHING
+        uwp = batchingMatrix * uwp; un = mat3(batchingMatrix) * un;
+      #endif
+      #ifdef USE_INSTANCING
+        uwp = instanceMatrix * uwp; un = mat3(instanceMatrix) * un;
+      #endif
+      vUW = (modelMatrix * uwp).xyz; vUN = normalize(mat3(modelMatrix) * un);`);
+    sh.fragmentShader = "varying vec3 vUW; varying vec3 vUN; uniform sampler2D uCol, uRgh, uNrm, uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform vec3 uMean; uniform float uScale, uWet, uWetK, uStr;\n" + sh.fragmentShader
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec3 uN = normalize(vUN); vec3 bw = pow(abs(uN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+        vec2 uvX = vUW.zy / uScale, uvY = vUW.xz / uScale, uvZ = vUW.xy / uScale;
+        vec3 tc = texture2D(uCol, uvX).rgb * bw.x + texture2D(uCol, uvY).rgb * bw.y + texture2D(uCol, uvZ).rgb * bw.z;
+        diffuseColor.rgb *= mix(vec3(1.0), tc / uMean, uStr);
+        float wetM = uWet * uWetK * smoothstep(0.6, 0.9, bw.y) * step(0.0, uN.y);
+        float puddle = smoothstep(0.42, 0.62, texture2D(uRgh, vUW.xz / 37.0 + 0.31).g);
+        diffuseColor.rgb *= 1.0 - 0.38 * wetM;`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        float tr = texture2D(uRgh, uvX).g * bw.x + texture2D(uRgh, uvY).g * bw.y + texture2D(uRgh, uvZ).g * bw.z;
+        roughnessFactor = mix(roughnessFactor, roughnessFactor * (0.55 + tr * 0.6), uStr);
+        roughnessFactor = mix(roughnessFactor, mix(0.32, 0.04, puddle), wetM);`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        {
+          vec3 tX = texture2D(uNrm, uvX).xyz * 2.0 - 1.0, tY = texture2D(uNrm, uvY).xyz * 2.0 - 1.0, tZ = texture2D(uNrm, uvZ).xyz * 2.0 - 1.0;
+          tX = vec3(tX.xy + uN.zy, abs(tX.z) * uN.x); tY = vec3(tY.xy + uN.xz, abs(tY.z) * uN.y); tZ = vec3(tZ.xy + uN.xy, abs(tZ.z) * uN.z);
+          vec3 wn = normalize(tX.zyx * bw.x + tY.xzy * bw.y + tZ.xyz * bw.z);
+          wn = normalize(mix(uN, wn, uStr * (1.0 - 0.8 * wetM * puddle)));
+          vec3 vn = normalize(mat3(viewMatrix) * wn);
+          normal = vn * faceDirection;
+        }`)
+      .replace("#include <opaque_fragment>", `
+        if (uReflOn > 0.5 && wetM > 0.001 && vUW.y < 0.9) {
+          vec4 rp = uReflMat * vec4(vUW, 1.0); vec2 ruv = rp.xy / rp.w + (texture2D(uNrm, uvY).xy - 0.5) * 0.012 * (1.0 - puddle);
+          vec3 rc = texture2D(uRefl, ruv).rgb; float ndv = clamp(dot(normalize(cameraPosition - vUW), uN), 0.0, 1.0);
+          float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+          if (uReflOn > 1.5) outgoingLight = rc * 2.0; else outgoingLight = mix(outgoingLight, rc, wetM * (1.0 - smoothstep(0.15, 0.85, vUW.y + 0.14)) * clamp((0.3 + 0.7 * puddle) * (0.45 + 0.55 * fr) * 1.8, 0.0, 0.94));
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "tri2" + set.col.uuid;
+}
+
+class UltraLambert extends T.MeshStandardMaterial {
+  constructor(p: T.MeshLambertMaterialParameters = {}) {
+    super(p as T.MeshStandardMaterialParameters);
+    this.roughness = 0.88; this.metalness = 0;
+    const hex = this.color.getHex(); U_.cols[hex.toString(16)] = (U_.cols[hex.toString(16)] ?? 0) + 1;
+    const cl = !this.map && !this.transparent ? classify(hex) : null;
+    const hsl = { h: 0, s: 0, l: 0 }; this.color.getHSL(hsl);
+    // กระจก (เทาน้ำเงินเข้ม) = เงาวาว สะท้อนท้องฟ้า · โลหะสีอ่อนอมฟ้า
+    if (GLASS.has(hex)) { this.roughness = 0.05; this.metalness = 0.85; this.envMapIntensity = 2.2; }
+    else if (METAL.has(hex)) { this.roughness = 0.38; this.metalness = 0.55; }
+    else if (cl && U_.tex?.[cl.k]) { this.roughness = cl.rough; this.metalness = cl.metal; triplanar(this, U_.tex[cl.k] as never, cl.s, cl.wet, cl.str ?? 1); }
+    // วัสดุที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ฯลฯ): ไม่เปลี่ยนสี (str 0) แต่รับผลพื้นเปียกและเงาสะท้อนบนผิวที่หงายขึ้น
+    else if (this.map && !this.transparent && U_.tex?.Concrete034) { this.roughness = 0.85; triplanar(this, U_.tex.Concrete034 as never, 3, 1, 0); }
+    U_.mats.push(this);
+  }
+}
+export const MeshLambertMaterial = (U_.level > 0 ? UltraLambert : T.MeshLambertMaterial) as unknown as typeof T.MeshLambertMaterial;
+
+/** แสงเติม (Hemisphere) ลดลงเมื่อมีแสงจากท้องฟ้า 360° (scene.environment) — ค่าที่ฉากตั้งยังเป็นค่าเดิม */
+class UltraHemi extends T.HemisphereLight {
+  declare _i: number;
+  // @ts-expect-error accessor แทน field
+  get intensity() { return (this._i ?? 1) * (U_.level > 0 ? 0.35 : 1); }
+  set intensity(v: number) { this._i = v; }
+}
+export const HemisphereLight = (U_.level > 0 ? UltraHemi : T.HemisphereLight) as unknown as typeof T.HemisphereLight;
+
+/** ตัวครอบ renderer.render (three กำหนด render บนตัว instance ไม่ใช่ prototype) — ultra-entry ตั้ง globalThis.__wrapRender */
+class HookedRenderer extends T.WebGLRenderer {
+  constructor(p?: T.WebGLRendererParameters) {
+    super(p);
+    const w = (globalThis as never as { __wrapRender?: (r: T.WebGLRenderer, orig: T.WebGLRenderer["render"]) => T.WebGLRenderer["render"] }).__wrapRender;
+    if (w) { const orig = this.render.bind(this); this.render = w(this, orig); }
+  }
+}
+export const WebGLRenderer = HookedRenderer as unknown as typeof T.WebGLRenderer;
+
+/** วงแสงไฟถนน (MeshBasic แบบบวกแสง) — Ultra มี tone mapping + bloom แล้ว ลดความสว่างลงไม่ให้ขาวโพลน */
+class UltraBasic extends T.MeshBasicMaterial {
+  constructor(p?: T.MeshBasicMaterialParameters) { super(p); if (this.blending === T.AdditiveBlending) this.color.multiplyScalar(0.4); }
+}
+export const MeshBasicMaterial = (U_.level > 0 ? UltraBasic : T.MeshBasicMaterial) as unknown as typeof T.MeshBasicMaterial;

@@ -1,0 +1,113 @@
+// ต้นแบบ Ultra บนฉากจริง: mountFloorScene (โค้ดหน้าเว็บ) + อาคาร + ของวางจาก production · ระดับ/อากาศมาจาก query string
+import * as THREE from "three";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { mountFloorScene, ATMOS_DEFAULT, type SceneBuilding } from "@/lib/floorplan/scene/floor-scene";
+import { campusPositions, campusRotation, campusSkin } from "@/lib/floorplan/floor-view.pure";
+
+declare const DATA: { sites: { code: string; w: number; h: number; cx: number | null; cz: number | null; floors: number }[]; props: never[] };
+type U = { level: number; dark: boolean; wx: string; cols: Record<string, number>; wet: { value: number }; refl: { value: THREE.Texture | null }; reflMat: { value: THREE.Matrix4 }; reflOn: { value: number }; tex: Record<string, unknown> | null; mats: THREE.Material[] };
+const W = window as never as Record<string, unknown> & { ULTRA: U };
+const U_ = W.ULTRA, LV = U_.level;
+U_.reflMat.value = new THREE.Matrix4();
+const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true; U_.refl.value = dummy;
+
+const SETS: string[] = ["Asphalt025C", "Plaster001", "Concrete034", "Grass004", "Bricks076A", "RoofingTiles013A", "PavingStones130"];
+async function loadSets() {
+  const tl = new THREE.TextureLoader(), get = (u: string, srgb: boolean) => tl.loadAsync(u).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; });
+  const out: Record<string, unknown> = {};
+  await Promise.all(SETS.map(async (k) => {
+    const b = `/tex/${k}/${k}_1K-JPG_`;
+    const [col, rgh, nrm] = await Promise.all([get(b + "Color.jpg", true), get(b + "Roughness.jpg", false), get(b + "NormalGL.jpg", false)]);
+    // สีเฉลี่ยของลาย (เชิงเส้น) — ลายคูณกับสีเดิมของวัสดุโดยไม่ทำให้สีรวมเปลี่ยน
+    const cv = document.createElement("canvas"); cv.width = cv.height = 16; const g = cv.getContext("2d")!; g.drawImage(col.image as CanvasImageSource, 0, 0, 16, 16);
+    const d = g.getImageData(0, 0, 16, 16).data, lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; const m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) m[c] += lin(d[i + c]) / 256;
+    out[k] = { col, rgh, nrm, mean: new THREE.Vector3(m[0], m[1], m[2]) };
+  }));
+  return out;
+}
+
+async function main() {
+  const t0 = performance.now();
+  if (LV > 0) U_.tex = await loadSets();
+  const envFile = U_.dark ? "satara_night" : U_.wx === "rain" ? "overcast_soil_puresky" : "kloofendal_48d_partly_cloudy_puresky";
+  const hdr = LV > 0 ? await new HDRLoader().setDataType(THREE.FloatType).loadAsync(`/tex/${envFile}_1k.hdr`) : null;
+  // ตัดดวงอาทิตย์ออกจากภาพท้องฟ้า (ค่าสว่างจัด) — ไม่งั้นแสงรอบทิศกลบเงาของแดด (DirectionalLight ของฉากเป็นแดดอยู่แล้ว)
+  if (hdr) { const d = hdr.image.data as Float32Array, cap = W.HDRCAP != null ? +W.HDRCAP : 1.2; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m > cap) { const k = cap / m; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } } hdr.needsUpdate = true; }
+  (W.marks as unknown[]) = [["assets", performance.now() - t0]];
+
+  const view = document.getElementById("v")!, canvas = document.getElementById("c") as HTMLCanvasElement, overlay = document.getElementById("o")!;
+  const sites = DATA.sites.sort((a, b) => ["115", "111", "123"].indexOf(a.code) - ["115", "111", "123"].indexOf(b.code));
+  const pos = campusPositions(sites.map((s) => s.code), sites.map((s) => [s.w, s.h] as const));
+  const buildings: SceneBuilding[] = sites.map((s, i) => ({ pos: s.cx != null && s.cz != null ? [s.cx, s.cz] : pos[i], cut: s.code === "115", core: s.code === "115", rot: campusRotation(s.code), skin: campusSkin(s.code, [s.w, s.h]), size: [s.w, s.h], floors: Array.from({ length: Math.max(1, s.floors) }, () => []) } as unknown as SceneBuilding));
+
+  // ── ครอบ renderer.render: ฉากใหม่ทุกครั้งที่สร้าง (build) → ตั้งแสงท้องฟ้า เงา และ pass ของ Ultra ──
+  let inner = false, composer: EffectComposer | null = null, rp: RenderPass | null = null, gtao: GTAOPass | null = null, bloom: UnrealBloomPass | null = null, envTex: THREE.Texture | null = null, lastScene: THREE.Scene | null = null;
+  const lastM = new THREE.Matrix4(); let stillSince = 0, sceneFrames = 0;
+  // ── เงาสะท้อนบนพื้นเปียก (ระดับ 3, ฝน): วาดฉากจากกล้องสะท้อนข้ามระนาบพื้น (ตัดด้วย oblique clip แบบ Reflector.js) ลง RT ครึ่งความละเอียด ──
+  const RH = -0.14, clipUp = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.14)], vcam = new THREE.PerspectiveCamera(), reflRT = new THREE.WebGLRenderTarget(16, 16); W.reflRT = reflRT;
+  const pl = new THREE.Plane(), q = new THREE.Vector4(), cp = new THREE.Vector4(), vp = new THREE.Vector3(), lp = new THREE.Vector3(), tg = new THREE.Vector3(), rm = new THREE.Matrix4(), nrm = new THREE.Vector3(0, 1, 0), rpos = new THREE.Vector3(0, RH, 0);
+  function renderRefl(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) {
+    const rw = Math.round(w * 0.4), rh = Math.round(h * 0.4); if (reflRT.width !== rw || reflRT.height !== rh) reflRT.setSize(rw, rh);
+    vp.setFromMatrixPosition(cam.matrixWorld); if (vp.y < RH) return;
+    const camPos = vp.clone(); vp.y = 2 * RH - vp.y;
+    rm.extractRotation(cam.matrixWorld); lp.set(0, 0, -1).applyMatrix4(rm).add(camPos); tg.copy(lp); tg.y = 2 * RH - tg.y;
+    vcam.position.copy(vp); vcam.up.set(0, 1, 0).applyMatrix4(rm).reflect(nrm); vcam.lookAt(tg); vcam.far = Math.min(cam.far, 160); vcam.near = cam.near; vcam.updateMatrixWorld(); vcam.projectionMatrix.copy(cam.projectionMatrix);
+    U_.reflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    const prevT = r.getRenderTarget(), sm = r.shadowMap.needsUpdate; U_.refl.value = dummy; U_.reflOn.value = 0; r.shadowMap.needsUpdate = false;
+    r.clippingPlanes = clipUp; r.setRenderTarget(reflRT); r.clear(); r.render(scene, vcam); r.setRenderTarget(prevT); r.clippingPlanes = []; r.shadowMap.needsUpdate = sm;
+    U_.refl.value = reflRT.texture; U_.reflOn.value = W.REFLDBG ? 2 : 1;
+  }
+  const sz = new THREE.Vector2();
+  W.stats = { moving: 0 };
+  (globalThis as never as { __wrapRender: unknown }).__wrapRender = (self: THREE.WebGLRenderer, orig: (s: THREE.Object3D, c: THREE.Camera) => void) => function (this: unknown, s: THREE.Object3D, c: THREE.Camera) {
+    W.R = self; W.S = s; if (inner || self.getRenderTarget() || LV === 0 && !W.CAM && !W.ORBIT) return orig(s, c);
+    const cam = c as THREE.PerspectiveCamera, now = performance.now();
+    const O = W.ORBIT as { c: number[]; r: number; h: number; w: number; a0: number } | undefined, C = W.CAM as { p: number[]; t: number[] } | undefined;
+    if (O) { const a = O.a0 + (now / 1000) * O.w; cam.position.set(O.c[0] + Math.cos(a) * O.r, O.h, O.c[2] + Math.sin(a) * O.r); cam.lookAt(O.c[0], O.c[1], O.c[2]); cam.updateMatrixWorld(); }
+    else if (C) { cam.position.set(C.p[0], C.p[1], C.p[2]); cam.lookAt(C.t[0], C.t[1], C.t[2]); cam.updateMatrixWorld(); }
+    if (LV === 0) return orig(s, c);
+    const scene = s as THREE.Scene;
+    if (!envTex && hdr) { inner = true; const pm = new THREE.PMREMGenerator(self); envTex = pm.fromEquirectangular(hdr).texture; pm.dispose(); inner = false; self.toneMapping = THREE.NeutralToneMapping; self.toneMappingExposure = U_.dark ? 1.1 : 0.95; }
+    if (scene !== lastScene && scene.isScene) { sceneFrames = 0;
+      lastScene = scene; scene.environment = envTex; scene.environmentIntensity = W.ENVI != null ? +W.ENVI : U_.dark ? 0.6 : U_.wx === "rain" ? 0.7 : 0.6;
+      scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow) { const n = 4096; if (!W.KEEPSHADOW && l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); (l.shadow as { map: unknown }).map = null; } l.shadow.radius = LV >= 2 ? 3 : 2; l.shadow.blurSamples = 12; } });
+    }
+    if (LV === 1) return orig(s, c);
+    self.getDrawingBufferSize(sz);
+    if (!composer) {
+      const rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 });
+      composer = new EffectComposer(self, rt); rp = new RenderPass(scene, cam); composer.addPass(rp);
+      gtao = new GTAOPass(scene, cam, sz.x, sz.y); gtao.output = W.AODBG ? GTAOPass.OUTPUT.Denoise : GTAOPass.OUTPUT.Default; gtao.blendIntensity = 1;
+      gtao.updateGtaoMaterial({ radius: 3, distanceExponent: 1.2, thickness: 4, scale: 1.6, samples: 8 });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      if (!W.NOAO) composer.addPass(gtao);
+      bloom = new UnrealBloomPass(sz.clone().multiplyScalar(0.5), U_.dark ? 0.55 : 0.12, 0.45, U_.dark ? 0.85 : 3.0); if (!W.NOBLOOM) composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+    }
+    const pr = self.getPixelRatio(); if (composer.renderTarget1.width !== sz.x || composer.renderTarget1.height !== sz.y) { composer.setPixelRatio(pr); composer.setSize(sz.x / pr, sz.y / pr); }
+    rp!.scene = scene; rp!.camera = cam; gtao!.scene = scene; gtao!.camera = cam;
+    // เทคนิคหนัก (AO) เปิดเฉพาะตอนกล้องนิ่ง — กล้องขยับ = ปิด AO
+    const moved = !lastM.equals(cam.matrixWorld); lastM.copy(cam.matrixWorld);
+    if (moved) stillSince = now;
+    gtao!.enabled = W.AO_ALWAYS ? true : now - stillSince > 250;
+    (W.stats as { moving: number; ao?: boolean }).moving += moved ? 1 : 0; (W.stats as { ao?: boolean }).ao = gtao!.enabled;
+    inner = true; try { if (LV >= 3 && U_.wet.value > 0 && ++sceneFrames > 20 && sceneFrames % 2 === 0) renderRefl(self, scene, cam, sz.x, sz.y); composer.render(); } finally { inner = false; }
+  };
+
+  const noop = () => {};
+  const frames: { t: number; dt: number; work: number }[] = [];
+  const raf0 = window.requestAnimationFrame.bind(window); let last = 0;
+  window.requestAnimationFrame = (cb) => raf0((t) => { const a = performance.now(); cb(t); const work = performance.now() - a; if (last) frames.push({ t, dt: t - last, work }); last = t; });
+  const h = mountFloorScene({ view, canvas, overlay }, buildings, [], [], { onBuilding: noop, onFloor: noop, onPlace: noop, onMove: noop, onDesk: noop } as never, { reduceMotion: false, dark: U_.dark, campusProps: DATA.props as never })!;
+  h.setView({ b: null, f: null, stacked: false, top: false, spin: false, armed: false, canMove: false } as never);
+  if (U_.dark) h.setLights(true);
+  if (U_.wx === "rain") { h.setAtmos({ ...ATMOS_DEFAULT, weather: "rain" }); U_.wet.value = 1; }
+  Object.assign(window, { h, frames, THREE, ready: true });
+}
+main().catch((e) => { console.error("ULTRA", e); (window as never as { fail: string }).fail = String(e); });
