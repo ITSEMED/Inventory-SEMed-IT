@@ -1,6 +1,8 @@
 # Handoff — โหมด Ultra ของผังอาคาร 3 มิติ (`/network/floorplan`)
 
-> **สถานะ (2569-10-14): ขั้นที่ 1 เสร็จ รอผู้ใช้เลือกระดับ** — ภาพเทียบ + fps + mockup เมนูและป๊อปอัป: https://claude.ai/artifact/Q3bzCe6mR8GaGy8Ypcd8MX (`docs/mockups/floorplan-ultra-nx.src.html`) · ต้นแบบที่ใช้เรนเดอร์: `docs/floorplan-ultra-prototype/` (อ่าน README) · ยังไม่ได้แตะโค้ดของแอป
+> **สถานะ (2569-10-14): ขั้นที่ 1 เสร็จ ผู้ใช้เลือกแล้ว → ขั้นที่ 2 ยังไม่เริ่ม** — ภาพเทียบ + fps + mockup: https://claude.ai/artifact/Q3bzCe6mR8GaGy8Ypcd8MX (`docs/mockups/floorplan-ultra-nx.src.html`) · ต้นแบบ: `docs/floorplan-ultra-prototype/` (อ่าน README) · ยังไม่ได้แตะโค้ดของแอป
+>
+> **ผู้ใช้ตัดสิน 2569-10-14 (ห้ามถามซ้ำ)**: Ultra = **ระดับ C** (B + พื้นเปียกสะท้อนตอนฝน) · เมนูคุณภาพภาพเป็นปุ่ม 4 ช่อง **ต่ำ / สมดุล / สูง / Ultra** (เปลี่ยนคำว่า "ประหยัด" เป็น "ต่ำ") · ป๊อปอัปเก็บช่อง "ไม่ต้องถามอีกในเครื่องนี้" · แจ้งเตือนมุมจอตอนลดระดับเองตาม mockup
 > อ่านคู่กับ `docs/handoff-floorplan.md` (สถานะฉากทั้งหมด · ข้อ 1.2–1.3 รถ · กติกาจราจรที่อีก session ทำไว้)
 
 ## ข้อตกลง (ผู้ใช้ยืนยัน ห้ามถามซ้ำ)
