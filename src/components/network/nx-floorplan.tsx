@@ -349,6 +349,20 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     a.href = url; a.download = `floorplan-${building ? building.code : "campus"}${floor ? `-f${floor.floorNo}` : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast.success("บันทึกภาพแล้ว (ไม่รวมป้ายชื่อ)");
   }
+  /** ถ่ายภาพสวย (ขั้นที่ 5 ของ Ultra): ภาพนิ่งคุณภาพสูงสุด ขนาดจอหรือ 4K ไม่มีป้ายชื่อ · shooting = กำลังถ่าย (ปุ่มกดซ้ำไม่ได้) */
+  const [shooting, setShooting] = useState(false);
+  async function savePhoto(kind: "screen" | "4k") {
+    if (shooting) return;
+    setShooting(true); setViewMenu(false);
+    const id = toast.loading(kind === "4k" ? "กำลังถ่ายภาพ 4K…" : "กำลังถ่ายภาพ…");
+    try {
+      const blob = await stageRef.current?.photo(kind);
+      if (!blob) { toast.error("ถ่ายภาพไม่สำเร็จ — ลองขนาดจอ หรือปิดแท็บอื่นที่ใช้การ์ดจอ", { id }); return; }
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = `floorplan-${building ? building.code : "campus"}${floor ? `-f${floor.floorNo}` : ""}-${kind === "4k" ? "4k" : "hq"}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast.success("บันทึกภาพแล้ว", { id, description: "ภาพคุณภาพสูงสุด ไม่รวมป้ายชื่อ" });
+    } finally { setShooting(false); }
+  }
   /** การแก้ที่รอส่ง (เลื่อนทีละช่อง / ลากแถบขนาด) — รวมเป็นครั้งเดียวหลังหยุดมือ */
   const [desk, setDesk] = useState<number | null>(null);
   /** กำลังวางโต๊ะ: "new" = โต๊ะใหม่ · ตัวเลข = ย้ายโต๊ะ id นั้น */
@@ -1200,6 +1214,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     </div>
                     <button className="row" role="switch" aria-checked={showFps} title="จำนวนภาพต่อวินาทีที่เครื่องนี้วาดได้ — จุดเขียว ≥50 · ส้ม 30–49 · แดง ต่ำกว่า 30" onClick={toggleFps}>แสดง FPS<i className="sw" aria-hidden="true" /></button>
                     <button className="row" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={() => { setViewMenu(false); saveImage(); }}>บันทึกภาพ<span className="val">PNG</span></button>
+                    <div className="nxfp-q">
+                      <span id="nxfp-ph-l">ถ่ายภาพสวย</span>
+                      <div className="opts two" role="group" aria-labelledby="nxfp-ph-l">
+                        <button type="button" disabled={shooting} onClick={() => void savePhoto("screen")}>ขนาดจอ</button>
+                        <button type="button" disabled={shooting} onClick={() => void savePhoto("4k")}>4K</button>
+                      </div>
+                      <span className="note">ภาพนิ่งคุณภาพสูงสุด (ลายผิว เงาละเอียด แสงท้องฟ้า) ไม่มีป้ายชื่อ · ใช้เวลาไม่กี่วินาที</span>
+                    </div>
                   </div>
                 )}
                 {/* ข้อความตอนกำลังวาง: ลอยทับขอบบนของฉาก ไม่ดันแถบคลังให้เลื่อนหนีเคอร์เซอร์ */}

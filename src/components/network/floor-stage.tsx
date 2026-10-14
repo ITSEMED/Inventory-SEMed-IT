@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import type { CampusProp } from "@/lib/floorplan/campus-props.pure";
 import type { FloorSceneEvents, FloorSceneHandle, SceneAtmos, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
-export interface FloorStageHandle { snapshot(): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void; /** มุมกล้องรอบแกนตั้งของฉาก (เรเดียน) */ yaw(): number }
+export interface FloorStageHandle { snapshot(): Promise<Blob | null>; /** ถ่ายภาพสวย (Ultra คุณภาพสูงสุด) */ photo(size: "screen" | "4k"): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void; /** มุมกล้องรอบแกนตั้งของฉาก (เรเดียน) */ yaw(): number }
 
 const isDark = () => document.documentElement.classList.contains("dark");
 
@@ -141,7 +141,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     return () => window.clearInterval(id);
   }, [showFps, ready]);
   useImperativeHandle(ref, () => ({
-    snapshot: () => handle.current?.snapshot() ?? Promise.resolve(null),
+    snapshot: () => handle.current?.snapshot() ?? Promise.resolve(null), photo: (s) => handle.current?.photo(s) ?? Promise.resolve(null),
     zoomBy: (k) => handle.current?.zoomBy(k), panBy: (dx, dy) => handle.current?.panBy(dx, dy), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q), yaw: () => handle.current?.yaw() ?? 0,
   }), []);
 

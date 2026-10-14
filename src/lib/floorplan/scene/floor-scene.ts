@@ -154,6 +154,11 @@ export interface FloorSceneHandle {
    * คืน false = โหลดไม่สำเร็จ (ฉากยังเป็นภาพปกติ)
    */
   setUltra(tier: 0 | UltraTier): Promise<boolean>;
+  /**
+   * ถ่ายภาพสวย (ขั้นที่ 5): ภาพนิ่งคุณภาพสูงสุดของมุมที่ดูอยู่ผ่านเส้นทาง Ultra (ลายผิว AO เต็มความละเอียด เงา 8K ภาพสะท้อนเต็ม) → PNG ไม่มีป้าย
+   * size "screen" = ขนาดกล่องฉากจริง (วาด 2 เท่าแล้วย่อ ขอบเนียน) · "4k" = 3840 × 2160 · null = ถ่ายไม่สำเร็จ
+   */
+  photo(size: "screen" | "4k"): Promise<Blob | null>;
   dispose(): void;
 }
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
@@ -1173,6 +1178,35 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setQuality(q) { quality = q; size(); flush(); },
     setHideKinds(kinds) { hideKinds = new Set(kinds); applyHideKinds(); flush(); },
     fps() { return onScreen ? fpsVal : 0; },
+    async photo(kind) {
+      if (dead) return null;
+      ultraKit ??= import("./ultra").then((m) => m.loadUltra(renderer)).catch(() => null);
+      const kit = await ultraKit; if (!kit || dead) return null;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), vw = viewEl.clientWidth, vh = viewEl.clientHeight;
+      const W = kind === "4k" ? 3840 : Math.round(vw * dpr), H = kind === "4k" ? 2160 : Math.round(vh * dpr), ss = kind === "4k" ? 1 : 2;
+      const maxTex = renderer.capabilities.maxTextureSize, k = Math.min(1, maxTex / Math.max(W * ss, H * ss));
+      const RW = Math.floor(W * ss * k), RH = Math.floor(H * ss * k);
+      const wasOn = ultra === kit, prevTier = kit.tier(), prevPR = renderer.getPixelRatio(), aspect = cam.aspect;
+      warming = true;
+      try {
+        if (!wasOn) { ultra = kit; applyAtmos(false); kit.adopt(scene); }
+        kit.setTier(3); kit.setHQ(true, scene);
+        renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); cam.aspect = W / H; cam.updateProjectionMatrix();
+        await kit.warm(scene, cam);
+        // วาดสามรอบ: รอบแรกสร้างแผนที่เงา 8K รอบสองวาดภาพสะท้อน รอบสามคือภาพจริง — อ่านภาพทันทีหลังวาด (บริบทไม่ได้เก็บภาพไว้หลังส่งขึ้นจอ)
+        let out: HTMLCanvasElement | null = null;
+        for (let i = 0; i < 3; i++) { renderer.shadowMap.needsUpdate = true; kit.render(scene, cam); }
+        out = document.createElement("canvas"); out.width = W; out.height = H;
+        const g = out.getContext("2d"); if (!g) return null;
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(els.canvas, 0, 0, W, H);
+        return await new Promise<Blob | null>((res) => out!.toBlob(res, "image/png"));
+      } catch { return null; }
+      finally {
+        kit.setHQ(false, scene); kit.setTier(prevTier);
+        if (!wasOn) { kit.release(scene); ultra = null; renderer.toneMapping = THREE.NoToneMapping; applyAtmos(false); }
+        renderer.setPixelRatio(prevPR); cam.aspect = aspect; size(); warming = false; flush();
+      }
+    },
     async setUltra(tier) {
       const my = ++ultraGen;
       if (!tier) {

@@ -31,6 +31,8 @@ export interface UltraEngine {
   /** คอมไพล์ shader ของ Ultra เบื้องหลัง (รวมชุดที่ใช้ตอนวาดภาพสะท้อน) */
   warm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void;
+  /** ภาพนิ่งคุณภาพสูงสุด (ปุ่มถ่ายภาพสวย): AO เต็มความละเอียด แผนที่เงา 8K ภาพสะท้อนเต็มความละเอียดทุกเฟรม — เปิดเฉพาะระหว่างถ่าย */
+  setHQ(on: boolean, scene: THREE.Scene): void;
   dispose(): void;
 }
 
@@ -82,7 +84,7 @@ function meanLinear(img: CanvasImageSource): THREE.Vector3 {
 }
 
 function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>): UltraEngine {
-  let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear";
+  let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear", hq = false;
   // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
   const U = { wet: { value: 0 }, refl: { value: dummy as THREE.Texture }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, reflPass: { value: 0 }, reflPx: { value: new THREE.Vector2(0.002, 0.002) } };
@@ -162,7 +164,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   function shadow(scene: THREE.Scene, on: boolean) {
     scene.traverse((o) => {
       const l = o as THREE.DirectionalLight; if (!l.isDirectionalLight || !l.castShadow) return;
-      const n = on ? 4096 : ((l.userData.ultraMap as number | undefined) ?? 2048);
+      const n = on ? (hq ? 8192 : 4096) : ((l.userData.ultraMap as number | undefined) ?? 2048);
       if (on && l.userData.ultraMap === undefined) { l.userData.ultraMap = l.shadow.mapSize.x; l.userData.ultraRadius = l.shadow.radius; }
       // เปลี่ยนขนาด = แผนที่เงาถูกสร้างใหม่ในเฟรมถัดไป — ภาพสะท้อนต้องรอจนมีแผนที่ใหม่ (ดู shadowReady)
       if (l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); (l.shadow as { map: THREE.WebGLRenderTarget | null }).map = null; reflReady = false; U.reflOn.value = 0; }
@@ -186,7 +188,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     return true;
   }
   function renderRefl(scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) {
-    const rw = Math.max(16, Math.round(w * 0.4)), rh = Math.max(16, Math.round(h * 0.4)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); U.reflPx.value.set(1.5 / rw, 1.5 / rh); }
+    const k = hq ? 1 : 0.4, rw = Math.max(16, Math.round(w * k)), rh = Math.max(16, Math.round(h * k)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); U.reflPx.value.set(1.5 / rw, 1.5 / rh); }
     if (!placeVcam(cam)) { U.reflOn.value = 0; return; }
     const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate;
     U.refl.value = dummy; U.reflOn.value = 0; renderer.shadowMap.needsUpdate = false;
@@ -215,6 +217,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     const pr = renderer.getPixelRatio();
     if (composer.renderTarget1.width !== sz.x || composer.renderTarget1.height !== sz.y) { composer.setPixelRatio(pr); composer.setSize(sz.x / pr, sz.y / pr); }
     ao!.scene = scene; ao!.camera = cam;
+    if (ao!.configuration.halfRes === hq) { ao!.configuration.halfRes = !hq; ao!.setQualityMode(hq ? "Ultra" : "Medium"); }
     // กลางวัน: เรืองเฉพาะของที่สว่างจัด (ผนังขาวโดนแดดต้องไม่เรือง) · กลางคืน: ไฟถนน ไฟรถ โถงที่เปิดไฟ
     bloom!.threshold = dark ? 0.85 : 3; bloom!.strength = dark ? 0.55 : 0.12;
   }
@@ -256,6 +259,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     },
     setAtmos(d, w) { dark = d; weather = w; U.wet.value = w === "rain" ? 1 : 0; },
     setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; },
+    setHQ(on, scene) { if (hq === on) return; hq = on; shadow(scene, true); },
     tier: () => tier,
     async warm(scene, cam) {
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
@@ -271,7 +275,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
         if (scene !== reflScene) { reflScene = scene; reflReady = false; U.reflOn.value = 0; }
         if (!reflReady) reflReady = shadowReady(scene);
         // เฟรมเว้นเฟรม: เฟรมที่ไม่วาดใหม่ใช้ภาพและเมทริกซ์ชุดเดิมคู่กัน (ขยับกล้องเร็ว ๆ ภาพสะท้อนตามช้าไปหนึ่งเฟรม)
-        if (reflReady && reflTick++ % 2 === 0) renderRefl(scene, cam, sz.x, sz.y);
+        if (reflReady && (hq || reflTick++ % 2 === 0)) renderRefl(scene, cam, sz.x, sz.y);
       } else U.reflOn.value = 0;
       composer!.render();
     },
