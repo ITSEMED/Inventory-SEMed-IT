@@ -152,7 +152,7 @@
 /* ป้ายจ่ายได้ไหม — เป็นคำ มีสีกำกับ */
 .nxpq-ls { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--c, var(--nx-muted)); }
 .nxpq-ls::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; flex: none; }
-.nxpq-ls.go { --c: var(--nx-ok); } .nxpq-ls.short { --c: var(--nx-crit); } .nxpq-ls.wait { --c: var(--nx-warn); } .nxpq-ls.ok, .nxpq-ls.drop { font-weight: 400; }
+.nxpq-ls.go { --c: var(--nx-ok); } .nxpq-ls.short { --c: var(--nx-crit); } .nxpq-ls.wait { --c: var(--nx-warn); } .nxpq-ls.off { --c: var(--nx-soft); } .nxpq-ls.ok, .nxpq-ls.drop { font-weight: 400; }
 /* ของที่ต้องเตรียม */
 .nxpq-prep { display: grid; gap: 12px; padding: 16px 18px; border-radius: 14px; position: sticky; top: 12px; }
 .nasx .nxpq-prep h2 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }

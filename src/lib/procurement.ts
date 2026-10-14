@@ -220,16 +220,18 @@ export function outstandingSummary(items: OutstandingItem[]): { qty: number; lin
 
 // ─── จ่ายได้ไหม (หน้ารายการคำขอ แบบ "เคาน์เตอร์จ่ายของ") ─────────────────
 // เทียบของที่ยังค้างของแต่ละบรรทัดกับคงเหลือในคลัง — onHand = null คือรายการที่ไม่ได้ผูกกับของในคลัง
-// (พนักงานพิมพ์ชื่อเอง) ซึ่งระบบไม่รู้ยอด จึงถือว่าจ่ายได้และให้ IT ตัดสินเอง
+// (พนักงานพิมพ์ชื่อเอง) ซึ่งระบบไม่รู้ยอด → "offstock" (ของนอกคลัง) ยังกดจ่ายได้ แต่ไม่บอกว่า "จ่ายได้เลย"
+// และไม่นับเป็นจ่ายได้ตอนนี้ — เดิมขึ้นเขียว "จ่ายได้เลย" ทั้งที่ไม่มีของ (PR-20261014-0001, 2569-10-14)
 
-export type LineIssueState = "go" | "short" | "wait" | "done" | "dropped";
+export type LineIssueState = "go" | "short" | "offstock" | "wait" | "done" | "dropped";
 
 export function lineIssueState(item: OutstandingItem, onHand: number | null): LineIssueState {
   if (isDropped(item.status)) return "dropped";
   const left = outstandingQty(item);
   if (left === 0) return "done";
   if (item.status === "awaiting_stock") return "wait";
-  return onHand != null && onHand < left ? "short" : "go";
+  if (onHand == null) return "offstock";
+  return onHand < left ? "short" : "go";
 }
 
 /** จำนวนชิ้นของใบนี้ที่จ่ายได้ตอนนี้ = ผลรวมของที่ค้างในบรรทัดที่ของในคลังพอ (ดูทีละบรรทัด ไม่หักกันข้ามบรรทัด) */

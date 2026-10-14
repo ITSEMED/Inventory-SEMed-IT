@@ -59,7 +59,7 @@ const STATUS_TONE: Record<ProcColumnKey, string> = { requested: "none", verified
 /** สีของขั้นปัจจุบันบนราง — รอ IT = ส้ม (ต้องลงมือ) ต่างจากป้ายสถานะที่เป็นสีเทา */
 const RAIL_TONE: Record<ProcColumnKey, string> = { requested: "var(--nx-warn)", verified: "var(--nx-warn)", awaiting: "var(--nx-info)", issued: "var(--nx-ok)", rejected: "var(--nx-crit)" };
 const PRIORITY_TH: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
-const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", wait: "wait", done: "ok", dropped: "drop" };
+const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", offstock: "off", wait: "wait", done: "ok", dropped: "drop" };
 
 /** หน้าต่างถูกวาดนอกหน้า — ผู้เรียกครอบด้วยกล่อง .nasx.nxpd-dlg เพื่อให้ตัวแปรสีของธีมใช้ได้ (ดู procurement-inbox.tsx) */
 type PageOnly = { variant?: "page"; track: TicketTrack; facts: TicketFact[]; oldAssets: { assetId: string; label: string | null }[]; audit: TicketAudit[]; onClose?: undefined };
@@ -172,7 +172,8 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
     const dropped = isDropped(it.status);
     const label = state === "dropped" ? (it.status === "rejected" ? "ไม่อนุมัติ" : "ตัดออก")
       : state === "done" ? "จ่ายครบ" : state === "wait" ? "รอของเข้า"
-      : state === "short" ? (stock ? `ของไม่พอ มี ${stock.toLocaleString()}` : "ของหมด") : "จ่ายได้เลย";
+      : state === "short" ? (stock ? `ของไม่พอ มี ${stock.toLocaleString()}` : "ของหมด")
+      : state === "offstock" ? "ของนอกคลัง" : "จ่ายได้เลย";
     const sub = [
       [it.stockItemBrand, it.stockItemModel].filter(Boolean).join(" ") || null,
       it.categoryLabel ? `ครุภัณฑ์ · ${it.categoryLabel}` : "สิ้นเปลือง",
@@ -195,7 +196,7 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
           <span className="num" data-l="ขอ">{it.quantity.toLocaleString()}</span>
           <span className="num" data-l="จ่ายแล้ว">{it.issuedQty.toLocaleString()}</span>
           <span className="num b" data-l="ค้าง">{dropped ? "—" : left.toLocaleString()}</span>
-          <span className="num" data-l="ในคลัง">{stock == null ? <span className="nxpd-mu">ไม่ผูกคลัง</span> : stock.toLocaleString()}</span>
+          <span className="num" data-l="ในคลัง">{stock == null ? <span className="nxpd-mu">นอกคลัง</span> : stock.toLocaleString()}</span>
           <span className="st"><span className={`nxpq-ls ${LINE_CLASS[state]}`}>{label}</span></span>
         </div>
         {dropped && it.resolutionNote && <p className="nxpd-note">เหตุผล: <b>{it.resolutionNote}</b></p>}

@@ -26,8 +26,8 @@ export type ProcSort = "needed" | "recent" | "who" | "left";
 
 const PER_PAGE = 25;
 const STATUS_TONE: Record<ProcColumnKey, string> = { requested: "none", verified: "low", awaiting: "none", issued: "ok", rejected: "out" };
-const LINE_LABEL: Record<Exclude<LineIssueState, "short" | "dropped">, string> = { go: "จ่ายได้เลย", wait: "รอของเข้า", done: "จ่ายครบ" };
-const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", wait: "wait", done: "ok", dropped: "drop" };
+const LINE_LABEL: Record<Exclude<LineIssueState, "short" | "dropped">, string> = { go: "จ่ายได้เลย", offstock: "ของนอกคลัง", wait: "รอของเข้า", done: "จ่ายครบ" };
+const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", offstock: "off", wait: "wait", done: "ok", dropped: "drop" };
 const PRIORITY_ORDER: Record<RequestPriority, number> = { high: 0, medium: 1, low: 2 };
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE }) : "");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
@@ -208,7 +208,7 @@ export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, 
                             <td className="num" data-l="ขอ">{i.quantity.toLocaleString()}</td>
                             <td className="num" data-l="จ่ายแล้ว">{i.issuedQty.toLocaleString()}</td>
                             <td className="num b" data-l="ค้าง">{state === "dropped" ? "—" : outstandingQty(i).toLocaleString()}</td>
-                            <td className="num" data-l="ในคลัง">{stock == null ? <span className="nxpq-mu">ไม่ผูกคลัง</span> : stock.toLocaleString()}</td>
+                            <td className="num" data-l="ในคลัง">{stock == null ? <span className="nxpq-mu">นอกคลัง</span> : stock.toLocaleString()}</td>
                             <td><span className={`nxpq-ls ${LINE_CLASS[state]}`}>{label}</span></td>
                           </tr>
                         );
@@ -253,7 +253,7 @@ export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, 
                   <span className="n" title={p.name}>{p.stockItemId != null ? <Link href={`/stock/${p.stockItemId}`} style={{ color: "inherit", textDecoration: "none" }}>{p.name}</Link> : p.name}</span>
                   <span className="q">ต้องจ่าย <b>{p.need.toLocaleString()}</b> · {p.requests.toLocaleString()} ใบ</span>
                   <span className="s">
-                    {p.onHand == null ? <span className="nxpq-mu">ไม่ผูกคลัง</span>
+                    {p.onHand == null ? <span className="nxpq-mu">นอกคลัง</span>
                       : p.short > 0 ? <span className="nxpq-ls short">มี {p.onHand.toLocaleString()} ขาด {p.short.toLocaleString()}</span>
                       : <span className="nxpq-ls go">มี {p.onHand.toLocaleString()} พอ</span>}
                   </span>
