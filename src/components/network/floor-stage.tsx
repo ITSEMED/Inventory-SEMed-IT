@@ -103,7 +103,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
     const tick = () => {
       const el = fpsRef.current; if (!el) return;
       const v = Math.round(handle.current?.fps() ?? 0);
-      el.dataset.lv = v >= 50 ? "ok" : v >= 30 ? "mid" : "bad";
+      // 0 = ไม่ได้วาด (แท็บอยู่เบื้องหลัง ฉากพ้นจอ ยังโหลดไม่เสร็จ) — จุดสีเทา ไม่ใช่แดง
+      el.dataset.lv = !v ? "none" : v >= 50 ? "ok" : v >= 30 ? "mid" : "bad";
       const t = el.lastElementChild; if (t) t.textContent = v ? `${v} fps` : "– fps";
     };
     tick(); const id = window.setInterval(tick, 500);
