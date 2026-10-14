@@ -412,14 +412,14 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
       const hx0 = -5.5, hx1 = 2.0, top = 6.2;
       add('wallB', S(hx0, hx1, 0, top, 41.2, 51.6));
       add('tile', S(hx0 - 1.0, hx1 + 0.6, top - 0.15, top + 0.12, 40.3, 52.5));                       // ชายคากว้าง
-      add('tile', gable((hx1 - hx0 + 1.6) / SX, 12.4, Y(2.7), X((hx0 + hx1) / 2), Y(top + 0.12), 46.4, true));
-      add('wallB', gable(0.1, 9.6, Y(2.0), X(hx0) - 0.02, Y(top + 0.12), 46.4, true));                // หน้าจั่วสีขาว
+      add('tile', gable((hx1 - hx0 + 1.6) / SX, 12.4, Y(2.7), X((hx0 + hx1) / 2), Y(top + 0.135), 46.4, true));   // ฐานจั่วสูงกว่าผิวชายคา 1.5 ซม. — ระนาบเดียวกันแล้วกระพริบ
+      add('wallB', gable(0.1, 9.6, Y(2.0), X(hx0) - 0.02, Y(top + 0.135), 46.4, true));                // หน้าจั่วสีขาว
       add('wood', slabAt(X(hx0 - 1.0) - 0.04, X(hx0 - 1.0), Y(top + 0.1), Y(top + 2.9), 46.36, 46.44));  // ช่อฟ้าปลายสัน
       win(X(hx0), Y(4.3), 43.6, YAW.W, 0.9, Y(1.5)); win(X(hx0), Y(4.3), 46.4, YAW.W, 0.9, Y(1.5)); win(X(hx0), Y(4.3), 49.2, YAW.W, 0.9, Y(1.5));
       add('tile', S(hx0 - 1.2, hx0, 3.3, 3.45, 41.2, 51.6));                                         // กันสาดชั้นล่าง
       // เรือนชั้นสองด้านใต้มีระเบียงลูกกรง (เห็นทางขวาของกันสาดในรูปหน้าบ้าน)
-      add('wallB', S(-4.5, 2.0, 0, 6.0, 51.8, 57.6)); add('tile', S(-5.6, 2.6, 5.85, 6.0, 51.4, 58.0));
-      add('tile', gable(8.2 / SX, 6.6, Y(2.2), X(-1.25), Y(6.0), 54.7, true)); add('wallB', gable(0.1, 5.2, Y(1.6), X(-5.6) - 0.02, Y(6.0), 54.7, true));
+      add('wallB', S(-4.5, 2.0, 0, 5.9, 51.8, 57.6)); add('tile', S(-5.6, 2.6, 5.85, 6.0, 52.55, 58.0));   // ผนังต่ำกว่าผิวชายคา และชายคาเริ่มต่อจากชายคาหลัก — ผิวทับระนาบเดียวกันเคยกระพริบ
+      add('tile', gable(8.2 / SX, 6.6, Y(2.2), X(-1.25), Y(6.015), 54.7, true)); add('wallB', gable(0.1, 5.2, Y(1.6), X(-5.6) - 0.02, Y(6.015), 54.7, true));
       add('wood', slabAt(X(-5.6) - 0.04, X(-5.6), Y(6.0), Y(8.3), 54.66, 54.74));
       add('wallB', S(-5.8, -4.5, 3.1, 3.25, 52.2, 57.2));                                            // พื้นระเบียงชั้นสอง
       for (let z = 52.3; z <= 57.15; z += 0.32) add('wood', S(-5.75, -5.7, 3.25, 4.15, z, z + 0.05)); add('wood', S(-5.8, -5.65, 4.1, 4.2, 52.2, 57.2));
@@ -449,7 +449,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
       add('white', S(ox0 - 0.35, ox0, 2.9, 3.45, 41.6, 42.4));
       for (const z of [43.2, 46.8]) win(X(ox0), Y(2.0), z + (z > 45 ? 0.6 : -0.6), YAW.W, 0.7, Y(1.0));
       // หลังคาแบนยื่นหน้าชาน: โครงเหล็กดำ แผ่นฝ้าขาว
-      add('white', S(-12.6, ox1, oh - 0.12, oh - 0.04, oz0, oz1)); for (let z = oz0; z <= oz1 + 0.01; z += 1.65) add('dark', S(-12.6, ox1, oh - 0.2, oh - 0.04, z - 0.05, z + 0.05));
+      add('white', S(-12.6, ox1, oh - 0.12, oh - 0.04, oz0, oz1)); for (let z = oz0; z <= oz1 + 0.01; z += 1.65) add('dark', S(-12.6, ox1, oh - 0.26, oh - 0.125, z - 0.05, z + 0.05));   // คานอยู่ใต้แผ่นทั้งหมด (ผิวบนเท่ากันเคยกระพริบ)
       add('dark', S(-12.65, -12.55, oh - 0.25, oh, oz0, oz1));
       add('steel', S(-12.0, -11.75, oh - 0.45, oh - 0.25, 44.6, 45.4));
       // หน้าต่างเหล็กดัดด้านใต้ (ใต้โรงจอด)
@@ -461,8 +461,8 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     partName = "carport"; {
       const cx0 = -12.6, cx1 = -6.3, cz0 = 48.0, cz1 = 57.8, ch = 3.3;
       add('white', S(cx0, cx1, ch - 0.06, ch, cz0, cz1));
-      for (let x = cx0; x <= cx1 + 0.01; x += (cx1 - cx0) / 4) add('dark', S(x - 0.06, x + 0.06, ch - 0.18, ch, cz0, cz1));
-      for (let z = cz0; z <= cz1 + 0.01; z += 1.4) add('dark', S(cx0, cx1, ch - 0.18, ch, z - 0.05, z + 0.05));
+      for (let x = cx0; x <= cx1 + 0.01; x += (cx1 - cx0) / 4) add('dark', S(x - 0.06, x + 0.06, ch - 0.2, ch - 0.065, cz0, cz1));   // คานอยู่ใต้แผ่นทั้งหมด
+      for (let z = cz0; z <= cz1 + 0.01; z += 1.4) add('dark', S(cx0, cx1, ch - 0.2, ch - 0.07, z - 0.05, z + 0.05));
       for (const z of [51.4, 54.6, 57.6]) add('dark', S(cx0 + 0.05, cx0 + 0.25, 0, ch, z - 0.1, z + 0.1));
       add('steel', S(cx0 - 0.05, cx0 + 0.05, 0, ch - 0.1, 57.5, 57.6));                              // ท่อน้ำฝน
       for (const z of [50.5, 55.0]) add('white', S(-9.6, -9.3, ch - 0.22, ch - 0.18, z - 0.15, z + 0.15));   // โคมเพดาน
@@ -478,7 +478,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
       for (let x = ax0 + 1.2; x < ax1; x += 1.25) add('steel', new THREE.TorusGeometry(r - 0.02, 0.015, 4, 24, Math.PI).rotateY(Math.PI / 2).scale(1, fl, 1).translate(X(x), Y(base), az));
     } partName = "";
     // ── ศาลาหลังคากระเบื้องมุมใต้ริมกำแพง (ทางขวาสุดของรูปหน้าบ้าน)
-    partName = "sala"; add('wallB', S(-16.9, -13.4, 0, 2.6, 58.4, 61.8)); add('tile', S(-17.4, -12.9, 2.55, 2.68, 57.9, 62.3)); add('tile', gable(4.4, 4.2 / SX, Y(1.6), X(-15.15), Y(2.68), 60.1, false)); add('wood', S(-16.92, -16.9, 0.1, 2.3, 59.2, 61.0)); partName = "";
+    partName = "sala"; add('wallB', S(-16.9, -13.4, 0, 2.6, 58.4, 61.8)); add('tile', S(-17.4, -12.9, 2.55, 2.68, 57.9, 62.3)); add('tile', gable(4.4, 4.2 / SX, Y(1.6), X(-15.15), Y(2.695), 60.1, false)); add('wood', S(-16.92, -16.9, 0.1, 2.3, 59.2, 61.0)); partName = "";
     // ── กำแพงปูนริมซอย: ผนังเทาอ่อน เสาเทามีบัวหัวเสา ประตูกลาง (บานเลื่อนสแตนเลสเก็บด้านใต้) ช่องระแนงน้ำตาล พุ่มไม้หนาด้านในทางใต้ของประตู
     partName = "frontwall"; {
       const wx = X(FX - 0.3), wx1 = X(FX);
