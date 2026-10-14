@@ -197,6 +197,8 @@
 .nxfp-qcard .bar i { display: block; height: 100%; background: var(--nx-info); transition: width .2s; }
 .nxfp-qcard .a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--nx-soft); }
 .nxfp-qcard .a .b { display: flex; gap: 8px; }
+.nxfp-arms .nxfp-qcard.done { display: flex; align-items: center; gap: 12px; font-size: 13.5px; }
+.nxfp .nxfp-qcard.done .nx-chip { flex: none; min-height: 44px; }
 .nxfp-pchips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 8px; scrollbar-width: thin; }
 .nxfp .nxfp-pchips button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
 .nxfp .nxfp-pchips button[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-text); background: rgb(var(--nx-w) / .08); font-weight: 500; }

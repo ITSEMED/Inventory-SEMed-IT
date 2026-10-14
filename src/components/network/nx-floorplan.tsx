@@ -722,7 +722,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     setCampus((list) => list.filter((v) => v.id !== p.id)); setCamSel(null);
     stageDel(pend.current.cam, p.id);
   }
-  const clearPend = () => { pend.current = newPend(); setDirty(0); redoStack.current = []; };
+  // ล้างคิวการแก้ (บันทึกหรือทิ้ง) = ปิดการ์ด "วางครบ" ของการวางต่อเนื่องด้วย ข้อความ "ยังไม่ได้บันทึก" จะได้ไม่ค้าง
+  const clearPend = () => { pend.current = newPend(); setDirty(0); redoStack.current = []; setQueue((q) => (q && q.i >= q.ids.length ? null : q)); };
   function restoreSnap(to: Snap) { restoring.current = true; pend.current = clonePend(to.pend); setBuildings(to.buildings); setCampus(to.campus); setDirty(pendSize(to.pend)); dropArms(); dropTempSel(); syncHistN(); }
   /** เลิกทำการแก้ครั้งล่าสุด (ย้อนได้ถึงสภาพที่บันทึกไว้ล่าสุด) · ทำซ้ำ = เอาการแก้ที่เพิ่งเลิกทำกลับมา */
   function undo() { if (saving || hist.current.length < 2) return; redoStack.current.push(hist.current.pop()!); restoreSnap(hist.current[hist.current.length - 1]); }
@@ -1159,7 +1160,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   </div>
                 );
               })() : (
-                <div className="nxfp-note nxfp-qcard" role="status"><span>วางครบ <b>{queue.placed} เครื่อง</b>แล้ว — ยังไม่ได้บันทึก กด “บันทึก” เมื่อพร้อม · ย้อนทีละเครื่องได้ด้วย “ย้อน 1 ขั้น”</span><button className="nx-chip" onClick={() => setQueue(null)}>ปิด</button></div>
+                <div className="nxfp-note nxfp-qcard done" role="status"><span>วางครบ <b>{queue.placed} เครื่อง</b>แล้ว — ยังไม่ได้บันทึก กด “บันทึก” เมื่อพร้อม · ย้อนทีละเครื่องได้ด้วย “ย้อน 1 ขั้น”</span><button className="nx-chip" onClick={() => setQueue(null)}>ปิด</button></div>
               ))}
               {armed && level === "floor" && !queue && (
                 <div className="nxfp-note"><span>กดบนพื้นชั้นตรงจุดที่ติดตั้ง <b>{assetName(armed)}</b> ({armed.assetId})</span><button className="nx-chip" onClick={() => setArm(null)}>ยกเลิก</button></div>
