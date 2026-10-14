@@ -338,28 +338,59 @@ function travelTone(dark: boolean, paint: number, K: { glass: number; mark: numb
   return (key: string, color = DARK_PART) => key === "rider" ? pick(people.shirt) : key === "pants" ? pick(people.pants) : key === "skin" ? pick(people.skin) : key === "helmet" ? K.cars[(look + 3) % K.cars.length]
     : key === "hub" ? K.mark : key === "dark" ? DARK_PART : generalTone(key, color, paint, dark, K.glass);
 }
+type Host = { group: THREE.Group; live?: THREE.Object3D[] };
 /**
- * พาหนะที่ขยับได้หนึ่งคัน: InstancedMesh จำนวน 1 ต่อชิ้น (สีอยู่ใน instanceColor วัสดุร่วม mat) — ใช้โมเดล .glb เมื่อโหลดเสร็จ ก่อนหน้านั้นใช้รูปทรงสำรอง
- * poll() สลับเป็นโมเดลเองเมื่อพร้อม · set(m) วางตำแหน่ง · โมเดลหันหน้า +x (ธรรมเนียมของของวาง) จึงหมุนให้หัน +z แบบรถวิ่ง · extra = ชิ้นเพิ่ม (คนขี่) ในกรอบเดียวกัน
+ * พาหนะที่ขยับได้ทุกคันของกลุ่มเดียวกัน (host + วัสดุ) วาดด้วย BatchedMesh ก้อนเดียว — หนึ่งคำสั่งวาด (+ หนึ่งในรอบเงา) แทนคันละ 5–10 คำสั่ง
+ * แต่ละคันยังเป็นรุ่นและสีของตัวเอง (รูปทรงแยกต่อชิ้นสีในก้อน สีต่อชิ้นผ่าน setColorAt) · ความจุโตเองเมื่อรถเปลี่ยนเป็นโมเดลจากไฟล์
  */
-export function vehicleRig(host: { group: THREE.Group; live?: THREE.Object3D[] }, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts) {
-  const col = new THREE.Color(); let meshes: THREE.InstancedMesh[] = [], model = false, last: THREE.Matrix4 | null = null;
+const fleets = new WeakMap<Host, Map<THREE.Material, Fleet>>();
+class Fleet {
+  readonly mesh: THREE.BatchedMesh;
+  private verts = 0; private idx = 0; private inst = 0; private maxV = 60000; private maxI = 120000; private maxN = 96;
+  constructor(host: Host, mat: THREE.Material) {
+    this.mesh = new THREE.BatchedMesh(this.maxN, this.maxV, this.maxI, mat);
+    this.mesh.castShadow = true; this.mesh.frustumCulled = false; // ตัดนอกกรอบกล้องทีละคันอยู่ในตัว (perObjectFrustumCulled)
+    host.group.add(this.mesh); host.live?.push(this.mesh);
+  }
+  /** รูปทรงหนึ่งชิ้น → id ของชิ้นในก้อน (เก็บเฉพาะ position/normal + index ให้ทุกชิ้นมีชุด attribute เดียวกัน) */
+  add(g: THREE.BufferGeometry, color: THREE.Color, m: THREE.Matrix4 | null): number {
+    withIndex(g); for (const n of Object.keys(g.attributes)) if (n !== "position" && n !== "normal") g.deleteAttribute(n);
+    const v = g.attributes.position.count, i = g.index!.count;
+    if (this.verts + v > this.maxV || this.idx + i > this.maxI) { this.maxV = Math.max(this.maxV * 2, this.verts + v); this.maxI = Math.max(this.maxI * 2, this.idx + i); this.mesh.setGeometrySize(this.maxV, this.maxI); }
+    if (this.inst + 1 > this.maxN) { this.maxN *= 2; this.mesh.setInstanceCount(this.maxN); }
+    const gid = this.mesh.addGeometry(g); this.verts += v; this.idx += i; this.inst++; g.dispose();
+    const id = this.mesh.addInstance(gid); this.mesh.setColorAt(id, color); if (m) this.mesh.setMatrixAt(id, m);
+    return id;
+  }
+  remove(id: number) { const gid = this.mesh.getGeometryIdAt(id); this.mesh.deleteInstance(id); this.mesh.deleteGeometry(gid); this.inst--; }
+}
+/**
+ * พาหนะที่ขยับได้หนึ่งคัน (ชิ้นละสีอยู่ใน Fleet ร่วมของ host) — ใช้โมเดล .glb เมื่อโหลดเสร็จ ก่อนหน้านั้นใช้รูปทรงสำรอง
+ * poll() สลับเป็นโมเดลเองเมื่อพร้อม · set(m) วางตำแหน่ง (เมทริกซ์สเกล 0 = ไม่อยู่ในฉาก → ซ่อนชิ้น ไม่ส่งให้การ์ดจอ) · โมเดลหันหน้า +x (ธรรมเนียมของของวาง) จึงหมุนให้หัน +z แบบรถวิ่ง · extra = ชิ้นเพิ่ม (คนขี่) ในกรอบเดียวกัน
+ */
+export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts) {
+  let byMat = fleets.get(host); if (!byMat) fleets.set(host, (byMat = new Map()));
+  let fleet = byMat.get(mat); if (!fleet) byMat.set(mat, (fleet = new Fleet(host, mat)));
+  const F = fleet, col = new THREE.Color(), last = new THREE.Matrix4(); let ids: number[] = [], model = false, placed = false, shown = true;
   const build = () => {
     const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = withIndex(g); if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
     const m = key ? campusModel(key, fit) : null;
     if (m) for (const p of m) add(p.mat, p.geo.rotateY(-Math.PI / 2), p.color); else for (const [k, l] of fallback()) for (const g of l) add(k, g);
     if (extra) for (const [k, l] of extra()) for (const g of l) add(k, g);
-    for (const im of meshes) { host.group.remove(im); im.geometry.dispose(); const i = host.live?.indexOf(im) ?? -1; if (i >= 0) host.live!.splice(i, 1); }
-    meshes = [...parts].map(([k, { list, color }]) => {
-      const im = new THREE.InstancedMesh(mergeGeometries(list), mat, 1); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
-      im.setColorAt(0, col.setHex(tone(k, color))); if (last) im.setMatrixAt(0, last); return im;
-    });
-    host.group.add(...meshes); host.live?.push(...meshes); model = !!m;
+    for (const id of ids) F.remove(id);
+    ids = [...parts].map(([k, { list, color }]) => { const g = list.length > 1 ? mergeGeometries(list) : list[0]; if (list.length > 1) list.forEach((x) => x.dispose()); return F.add(g, col.setHex(tone(k, color)), placed ? last : null); });
+    if (!shown) for (const id of ids) F.mesh.setVisibleAt(id, false);
+    model = !!m;
   };
   build();
   return {
     poll() { if (!model && key && campusModelsReady()) build(); },
-    set(m: THREE.Matrix4) { last = m.clone(); for (const im of meshes) { im.setMatrixAt(0, m); im.instanceMatrix.needsUpdate = true; } },
+    set(m: THREE.Matrix4) {
+      last.copy(m); placed = true;
+      const e = m.elements, on = e[0] !== 0 || e[1] !== 0 || e[2] !== 0;
+      if (on !== shown) { shown = on; for (const id of ids) F.mesh.setVisibleAt(id, on); }
+      if (on) for (const id of ids) F.mesh.setMatrixAt(id, m);
+    },
   };
 }
 export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolean): EnvPart {

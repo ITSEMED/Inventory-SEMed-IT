@@ -191,7 +191,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
   { const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); setVehicleEnvironment(pm.fromScene(room, 0.04).texture); room.dispose(); pm.dispose(); }
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // three 0.18x เลิกใช้ PCFSoftShadowMap แล้ว (ตั้งไว้ก็ถูกเปลี่ยนเป็น PCF พร้อมคำเตือนใน console) — ตั้งเป็น PCF ตรง ๆ ภาพเท่าเดิม
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // แผนที่เงาไม่ขึ้นกับมุมกล้อง (กรอบเงาตายตัว) ของที่ขยับมีแค่รถ คน ลิฟต์ — วาดเงาใหม่เฟรมเว้นเฟรม (frame) ลดคำสั่งวาดเกือบครึ่ง ภาพเท่าเดิม
   // ฉากเปลี่ยน (flush) วาดเงาใหม่ทันที
   renderer.shadowMap.autoUpdate = false;
@@ -322,7 +323,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function disposeTree(root: THREE.Object3D) {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
-      m.geometry?.dispose();
+      // BatchedMesh (รถที่วิ่ง) ถือ texture ของตำแหน่งและสีไว้เอง — dispose() ของมันคืนทั้ง geometry และ texture
+      if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
       for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
     });
