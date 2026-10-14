@@ -15,7 +15,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, TREE_MODELS, type ModelPart } from "./campus-models";
+import { campusModel, campusModelsReady, TREE_MODELS, type ModelPart } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -67,6 +67,16 @@ const TRAFFIC: { kind: "car" | "pickup" | "van" | "bike"; x: number; dir: 1 | -1
 ];
 /** ซอยทั้งสองยาวออกไปทางเหนือและใต้ของแคมปัส (ภาพดาวเทียม: เป็นหมู่บ้านต่อเนื่องทั้งสองทิศ) */
 const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
+/**
+ * กระบะตู้ทึบของบริษัท (TATA Xenon) ขนของระหว่าง 115 กับ 123 (ผู้ใช้แจ้ง 2569-10-14) — ขับชิดซ้าย
+ * เที่ยวไป: ซอยคุ้มเกล้าฯ ลงใต้ → เลี้ยวขวาเข้าทางเชื่อม → ซอย 40 ลงใต้ → จอดหน้า 123 → ออกปลายซอย
+ * เที่ยวกลับ: ซอย 40 ขึ้นเหนือ → ทางเชื่อม → ซอยคุ้มเกล้าฯ ขึ้นเหนือ → จอดหน้า 115 → ออกปลายซอย · ระหว่างเที่ยวหายจากฉาก TRUCK_GAP วินาที
+ */
+const TRUCK_LEGS: { path: Pt[]; stopAt: Pt; stay: number }[] = [
+  { path: [[25.25, ROAD_Z0], [25.25, 15.7], [SOI40 + 1.7, 15.7], [SOI40 + 1.7, ROAD_Z0 + ROAD_LEN]], stopAt: [SOI40 + 1.7, 46.5], stay: 22 },
+  { path: [[SOI40 - 1.7, ROAD_Z0 + ROAD_LEN], [SOI40 - 1.7, 13.5], [22.75, 13.5], [22.75, ROAD_Z0]], stopAt: [22.75, 0], stay: 22 },
+];
+const TRUCK_SPEED = 6, TRUCK_GAP = 30;
 /** เส้นทางของมอเตอร์ไซค์ส่งเอกสาร: มุมตะวันออกเฉียงใต้ของ 115 → ทางเชื่อม → ซอย 40 → หน้าประตู 123 */
 const BIKE_ROUTE: Pt[] = [[13.6, 14.3], [SOI40 + 2.2, 14.3], [SOI40 + 2.2, 46.5]];
 /** คนเดินระหว่างอาคารวาดใหญ่กว่าสัดส่วนจริง ให้เห็นได้เมื่อมองทั้งแคมปัส */
@@ -113,10 +123,16 @@ const DARK_PART = 0x1c1f24, LAMP = 0xfff3c4, TAIL = 0xd9302c;
 const COMPANY_CARS: Record<string, Record<string, [number, number]>> = {
   // ไฟหน้าของ C-HR เป็นเลนส์ใสสีเทา ไม่ใช่สีเหลืองของ LAMP
   chr: { paint: [0xeeeeea, 0x8e8e8a], roof: [0x151619, 0x0c0d0f], lamp: [0xc9d0d8, 0x9aa2ab] },
+  xenon: { paint: [0xf2f2ef, 0x8e8e8a], silver: [0xb9bcc0, 0x5c5e61] },
 };
 const COMPANY_PART: Record<string, [number, number]> = {
-  roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a],
+  roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a], amber: [0xf0a020, 0x7a5418],
 };
+/** สีของชิ้นรถบริษัทตามชื่อชิ้น (ใช้ทั้งไฟล์ .glb และรูปทรงสำรองที่ปั้นด้วยโค้ด) */
+function companyTone(type: string, key: string, dark: boolean, glass: number, hub: number): number {
+  const t = COMPANY_CARS[type]?.[key] ?? COMPANY_PART[key];
+  return t ? t[dark ? 1 : 0] : key === "glass" ? glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? hub : DARK_PART;
+}
 function partKit() {
   const m: Parts = new Map(), add = (k: string, g: THREE.BufferGeometry) => { const l = m.get(k); if (l) l.push(g); else m.set(k, [g]); };
   return {
@@ -198,6 +214,16 @@ function vanParts(): Parts {
   return k.m;
 }
 const VEHICLE: Record<"car" | "pickup" | "van", () => Parts> = { car: carParts, pickup: pickupParts, van: vanParts };
+/** กระบะตู้ทึบ TATA Xenon (รูปทรงสำรองเมื่อโหลดไฟล์ .glb ไม่ได้): หน้ารถหัน +z ยาว 5.6 ม. แค็บตอนเดียว ตู้ขาวสูง 2.7 ม. */
+function xenonParts(): Parts {
+  const k = partKit();
+  k.box("paint", 1.78, 0.5, 1.15, 0, 0.6, 2.0); k.box("paint", 1.78, 1.28, 1.45, 0, 0.6, 0.72); k.box("glass", 1.66, 0.5, 0.05, 0, 1.28, 1.46);
+  for (const s of [-1, 1]) k.box("glass", 0.05, 0.48, 1.0, s * 0.89, 1.28, 0.8);
+  k.box("dark", 1.84, 0.32, 0.2, 0, 0.42, 2.52); k.box("paint", 1.98, 2.0, 2.6, 0, 0.66, -1.36); k.box("dark", 0.9, 0.2, 4.6, 0, 0.42, -0.2);
+  for (const z of [1.72, -1.43]) for (const s of [-1, 1]) k.wheel(0.36, 0.24, s * 0.79, z);
+  for (const s of [-1, 1]) { k.box("lamp", 0.3, 0.12, 0.05, s * 0.66, 0.85, 2.58); k.box("tail", 0.26, 0.12, 0.05, s * 0.72, 0.52, -2.68); k.box("amber", 0.02, 0.3, 0.05, s * 1.0, 2.2, -0.3); }
+  return k.m;
+}
 /** มอเตอร์ไซค์พร้อมคนขี่: ชิ้นแยกตามสี paint (สีรถ) dark hub lamp tail rider (เสื้อ) skin */
 function bikeParts(): Parts {
   const k = partKit();
@@ -282,6 +308,40 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
   const bikeTot = bikeLen[bikeLen.length - 1], bikeRun = bikeTot / 5.5, bikeCycle = (bikeRun + 14) * 2;
   part.live = [...live, ...crowd.meshes]; part.group.add(...part.live);
+  // กระบะตู้ทึบของบริษัท: InstancedMesh คันเดียวต่อชิ้น · ใช้โมเดล .glb เมื่อโหลดเสร็จ (update สลับเอง) ก่อนหน้านั้นใช้รูปทรงสำรอง
+  let truck: THREE.InstancedMesh[] = [], truckModel = false;
+  const buildTruck = () => {
+    const model = campusModel("xenon", { len: 5.6, wid: 2.03 }), parts: Parts = new Map();
+    // ไฟล์รถหันหน้า +x (ธรรมเนียมของของวาง) → หมุนให้หัน +z แบบรถวิ่งคันอื่น
+    if (model) for (const { mat, geo } of model) { geo.rotateY(-Math.PI / 2); const l = parts.get(mat); if (l) l.push(geo); else parts.set(mat, [geo]); }
+    else for (const [k, l] of xenonParts()) parts.set(k, l);
+    for (const im of truck) { part.group.remove(im); im.geometry.dispose(); const i = part.live!.indexOf(im); if (i >= 0) part.live!.splice(i, 1); }
+    truck = [...parts].map(([key, list]) => {
+      const im = new THREE.InstancedMesh(mergeGeometries(list), liveMat, 1); list.forEach((g) => g.dispose()); im.castShadow = true; im.frustumCulled = false;
+      im.setColorAt(0, col.setHex(companyTone("xenon", key, dark, K.glass, K.mark))); return im;
+    });
+    part.group.add(...truck); part.live!.push(...truck); truckModel = !!model;
+  };
+  buildTruck();
+  const legs = TRUCK_LEGS.map((l) => {
+    const len = [0]; let stop = 0, best = Infinity;
+    for (let i = 1; i < l.path.length; i++) {
+      const [ax, az] = l.path[i - 1], [bx, bz] = l.path[i], sl = Math.hypot(bx - ax, bz - az); len.push(len[i - 1] + sl);
+      const t = Math.max(0, Math.min(1, ((l.stopAt[0] - ax) * (bx - ax) + (l.stopAt[1] - az) * (bz - az)) / (sl * sl || 1))), dd = Math.hypot(ax + (bx - ax) * t - l.stopAt[0], az + (bz - az) * t - l.stopAt[1]);
+      if (dd < best) { best = dd; stop = len[i - 1] + t * sl; }
+    }
+    return { path: l.path, len, stop, stay: l.stay, total: len[len.length - 1], dur: len[len.length - 1] / TRUCK_SPEED + l.stay + TRUCK_GAP };
+  });
+  const truckCycle = legs.reduce((a, l) => a + l.dur, 0);
+  const truckPose = (ts: number) => {
+    let t = ts % truckCycle, leg = legs[0];
+    for (const l of legs) { leg = l; if (t < l.dur) break; t -= l.dur; }
+    const go = leg.stop / TRUCK_SPEED, d = t < go ? t * TRUCK_SPEED : t < go + leg.stay ? leg.stop : (t - leg.stay) * TRUCK_SPEED;
+    if (d > leg.total) return zero;
+    let k = 1; while (k < leg.len.length - 1 && leg.len[k] < d) k++;
+    const p0 = leg.path[k - 1], p1 = leg.path[k], q = (d - leg.len[k - 1]) / (leg.len[k] - leg.len[k - 1] || 1);
+    return mtx.makeRotationY(Math.atan2(p1[0] - p0[0], p1[1] - p0[1])).setPosition(p0[0] + (p1[0] - p0[0]) * q, -0.25, p0[1] + (p1[1] - p0[1]) * q);
+  };
   /** วิ่งผ่านซอยตามรอบ: นอกช่วงที่อยู่บนถนนไม่วาด */
   const through = (t: (typeof TRAFFIC)[number], ts: number) => {
     // รอบในตารางตั้งไว้ตอนซอยยาว 145 หน่วย — ซอยยาวขึ้นเท่าตัว รอบจึงคูณสอง (ไม่งั้นรถวนกลับมาโผล่กลางซอย)
@@ -290,6 +350,8 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   };
   part.update = (ts, dt) => {
     for (const fl of fleets) fl.list.forEach((c, i) => fl.set(i, through(c, ts)));
+    if (!truckModel && campusModelsReady()) buildTruck();
+    { const m = truckPose(ts); for (const im of truck) { im.setMatrixAt(0, m); im.instanceMatrix.needsUpdate = true; } }
     bikes.forEach((c, i) => setBike(i, through(c, ts)));
     // มอเตอร์ไซค์ส่งเอกสาร: วิ่งไป จอด 14 วิ วิ่งกลับ จอด 14 วิ
     const bu = (ts + 7) % bikeCycle, half = bikeRun + 14, back = bu >= half, t = Math.min(1, (back ? bu - half : bu) / bikeRun), run = (back ? 1 - t : t) * bikeTot;
@@ -643,6 +705,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
       for (const x of [-1.25, 1.25]) for (const z of [-0.82, 0.82]) { box(0.6, 0.6, 0.16, x, 0, z, DARK_PART); box(0.3, 0.3, 0.17, x, 0.15, z, K.mark); }
       for (const z of [-0.6, 0.6]) { box(0.06, 0.2, 0.26, 1.9, 0.5, z, LAMP); box(0.06, 0.2, 0.2, -1.9, 0.5, z, TAIL); }
     }
+    else if (p.type === "xenon") { for (const [key, list] of xenonParts()) for (const g of list) b.geo(companyTone("xenon", key, dark, K.glass, K.mark), g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "chr") {
       // Toyota C-HR (รูปทรงสำรองเมื่อโหลดไฟล์ .glb ไม่ได้): ตัวถังขาวมุก หลังคาดำ ชายล่างดำ หน้ารถหันไปทาง +x ของชิ้น
       const [paint, roof] = [COMPANY_CARS.chr.paint[dark ? 1 : 0], COMPANY_CARS.chr.roof[dark ? 1 : 0]];

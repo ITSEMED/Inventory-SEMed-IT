@@ -8,6 +8,7 @@
 | `sports-car.glb` | รถสปอร์ต (ชนิด `mustang`) | 2015 Dodge Challenger | Grzybek | CC-BY 3.0 | https://poly.pizza/m/1jB8I4t5w4 |
 | `mini.glb` | รถมินิคูเปอร์ (ชนิด `mini`) | Low Poly Mini Cooper | Gilang Romadhan | CC-BY 3.0 | https://poly.pizza/m/2whNujq5rNd |
 | `toyota-chr.glb` | รถบริษัท Toyota C-HR (ชนิด `chr`) | Toyota C-HR 2020 | ItsDiyor | CC-BY 4.0 | https://sketchfab.com/3d-models/toyota-c-hr-2020-bc9bf0f48e174e918a5187dd1de019f8 |
+| `tata-xenon-box.glb` | รถบริษัท กระบะตู้ทึบ TATA Xenon Single Cab (ชนิด `xenon` และรถที่วิ่งรับส่งของในซอย) | — | ปั้นขึ้นเองในโปรเจกต์นี้จากรูปถ่ายคันจริง (ไม่มีโมเดลสาธารณะของรุ่นนี้) | ไม่มีสัญญาอนุญาตภายนอก | — |
 | `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-default.glb` | ต้นไม้ (ชนิด `tree`) | tree_default — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
