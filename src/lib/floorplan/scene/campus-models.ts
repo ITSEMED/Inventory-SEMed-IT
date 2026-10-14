@@ -49,13 +49,22 @@ export const TREE_MODELS = 3;
 const baked = new Map<string, Baked>();
 let pending: Promise<boolean> | null = null;
 
+/**
+ * ให้รูปทรงมี index เสมอ — mergeGeometries รวมได้เฉพาะเมื่อทุกชิ้นมีหรือไม่มี index เหมือนกัน · เดิมแปลงทุกชิ้นเป็นแบบไม่มี index (toNonIndexed)
+ * ซึ่งทำให้จุดยอดของกล่อง ทรงกลม และโมเดลจากไฟล์เพิ่มขึ้นหลายเท่า — ชิ้นที่ไม่มี index (ExtrudeGeometry) ใส่ index เรียง 0..n-1 แทน รูปทรงเท่าเดิมทุกจุด
+ */
+export function withIndex(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!g.index) { const n = g.attributes.position.count, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i; g.setIndex(new THREE.BufferAttribute(I, 1)); }
+  return g;
+}
+
 function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
   root.updateMatrixWorld(true);
   const byMat = new Map<string, { color: number; list: THREE.BufferGeometry[] }>();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
     if (drop) for (let n: THREE.Object3D | null = mesh; n; n = n.parent) if (n.name.startsWith(drop)) return;
-    const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const src = mesh.geometry.clone();
     // ไฟล์ที่บีบอัด (meshopt + quantization) เก็บพิกัด/normal เป็นจำนวนเต็มแบบ normalized — แปลงเป็น Float32 ก่อน applyMatrix4
     // ไม่งั้นค่าที่เกิน −1…1 หลังแปลงตำแหน่งถูกตัด รูปทรงพังเป็นกล่อง (เจอ 2569-10-14)
     for (const name of Object.keys(src.attributes)) {
@@ -68,13 +77,17 @@ function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
     if (!src.attributes.normal) src.computeVertexNormals();
     src.applyMatrix4(mesh.matrixWorld);
     const pos = src.attributes.position, nor = src.attributes.normal, mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const groups = mats.length > 1 && src.groups.length ? src.groups : [{ start: 0, count: pos.count, materialIndex: 0 }];
+    // คง index ของไฟล์ไว้ (จุดยอดที่สามเหลี่ยมใช้ร่วมกันประมวลผลครั้งเดียว) — เดิมแตกเป็นจุดยอดต่อมุมสามเหลี่ยม การ์ดจอทำงานส่วนนี้ ~3 เท่า
+    const idx = src.index, total = idx ? idx.count : pos.count;
+    const groups = mats.length > 1 && src.groups.length ? src.groups : [{ start: 0, count: total, materialIndex: 0 }];
     for (const gr of groups) {
-      const mat = mats[gr.materialIndex ?? 0] as THREE.MeshStandardMaterial, n = Math.min(gr.count, pos.count - gr.start); if (n <= 0) continue;
-      // เก็บเฉพาะ position / normal / uv เป็น Float32 ให้รวมกับกล่องและทรงกระบอกของ batch() ได้ (ชุด attribute ต้องตรงกัน)
-      const P = new Float32Array(n * 3), N = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const k = gr.start + i; P[i * 3] = pos.getX(k); P[i * 3 + 1] = pos.getY(k); P[i * 3 + 2] = pos.getZ(k); N[i * 3] = nor.getX(k); N[i * 3 + 1] = nor.getY(k); N[i * 3 + 2] = nor.getZ(k); }
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      const mat = mats[gr.materialIndex ?? 0] as THREE.MeshStandardMaterial, n = Math.min(gr.count, total - gr.start); if (n <= 0) continue;
+      // เก็บเฉพาะ position / normal / uv เป็น Float32 + index ให้รวมกับกล่องและทรงกระบอกของ batch() ได้ (ชุด attribute ต้องตรงกัน) — เฉพาะจุดยอดที่ช่วงนี้ใช้
+      const remap = new Map<number, number>(), I = new Uint32Array(n);
+      for (let i = 0; i < n; i++) { const k = idx ? idx.getX(gr.start + i) : gr.start + i; let v = remap.get(k); if (v === undefined) { v = remap.size; remap.set(k, v); } I[i] = v; }
+      const P = new Float32Array(remap.size * 3), N = new Float32Array(remap.size * 3);
+      for (const [k, v] of remap) { P[v * 3] = pos.getX(k); P[v * 3 + 1] = pos.getY(k); P[v * 3 + 2] = pos.getZ(k); N[v * 3] = nor.getX(k); N[v * 3 + 1] = nor.getY(k); N[v * 3 + 2] = nor.getZ(k); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(remap.size * 2), 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
       const e = byMat.get(mat.name); if (e) e.list.push(g); else byMat.set(mat.name, { color: mat.color.getHex(), list: [g] });
     }
     src.dispose();

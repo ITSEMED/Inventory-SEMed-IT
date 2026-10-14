@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { EnvPart } from "./campus-env";
 import { walkerSensor } from "./door-sensors";
+import { withIndex } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 export type RealCode = "115" | "111" | "123";
@@ -54,7 +55,7 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     return g.translate(cx, y0, cz);
   }
   function add(key: string, g: THREE.BufferGeometry) {
-    if (g.index) g = g.toNonIndexed();
+    g = withIndex(g);
     for (const n of Object.keys(g.attributes)) if (n !== "position" && n !== "normal" && n !== "uv") g.deleteAttribute(n);
     g.clearGroups();
     (bins[cur][partName ? `${partName}|${key}` : key] ??= []).push(g);

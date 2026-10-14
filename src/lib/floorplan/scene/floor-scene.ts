@@ -192,6 +192,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
   { const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); setVehicleEnvironment(pm.fromScene(room, 0.04).texture); room.dispose(); pm.dispose(); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // แผนที่เงาไม่ขึ้นกับมุมกล้อง (กรอบเงาตายตัว) ของที่ขยับมีแค่รถ คน ลิฟต์ — วาดเงาใหม่เฟรมเว้นเฟรม (frame) ลดคำสั่งวาดเกือบครึ่ง ภาพเท่าเดิม
+  // ฉากเปลี่ยน (flush) วาดเงาใหม่ทันที
+  renderer.shadowMap.autoUpdate = false;
   // ไม่อ่าน log ของ shader หลังคอมไพล์ — การอ่านบังคับให้รอคอมไพล์เสร็จทีละตัว (วัดได้ ~70 ms ต่อการสร้างฉากหนึ่งครั้ง)
   renderer.debug.checkShaderErrors = false;
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
@@ -304,6 +307,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
   let aimKey = "", zoom = 1, gen = 0, lastT = 0;
+  /** drawnAt = เวลาของเฟรมที่วาดล่าสุด (เพดานเฟรมเรตใน loop) · shadowTick/shadowDirty = จังหวะวาดแผนที่เงา · onScreen = กล่องฉากอยู่ในจอ */
+  let drawnAt = 0, shadowTick = 0, shadowDirty = true, onScreen = true;
   const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur }, home = { x: 2, z: 0 };
   /** เลื่อนจุดที่กล้องมองจาก (fx, fz) ไปตามแนวจอ dx, dy พิกเซล — ภาพตามนิ้ว/เมาส์ */
   function panTo(fx: number, fz: number, dx: number, dy: number) {
@@ -903,12 +908,19 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cam.lookAt(cur.x, cur.y, cur.z);
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
+    if (shadowDirty || ++shadowTick % 2 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     renderer.render(scene, cam); placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
   }
-  function loop(t: number) { if (dead) return; raf = requestAnimationFrame(loop); if (viewEl.clientWidth) frame(t); }
+  // เพดาน ~60 เฟรม/วินาที: จอ 120/144 Hz เรียก requestAnimationFrame ถี่กว่า 60 ครั้ง ฉากนี้ไม่ได้ลื่นขึ้นแต่การ์ดจอทำงานเพิ่มเท่าตัว
+  // (เผื่อ 4 ms ให้จอ 60 Hz ที่จังหวะคลาดเล็กน้อยยังได้ทุกเฟรม) · กล่องฉากเลื่อนพ้นจอ = ไม่วาด
+  function loop(t: number) {
+    if (dead) return; raf = requestAnimationFrame(loop);
+    if (!viewEl.clientWidth || !onScreen || t - drawnAt < 1000 / 60 - 4) return;
+    drawnAt = t; frame(t);
+  }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
-  const flush = () => { if (!dead && viewEl.clientWidth) frame(performance.now()); };
+  const flush = () => { if (!dead && viewEl.clientWidth) { shadowDirty = true; frame(performance.now()); } };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); flush(); } });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
@@ -1091,6 +1103,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   viewEl.addEventListener("contextmenu", onContext);
   const ro = new ResizeObserver(() => { size(); flush(); });
   ro.observe(viewEl);
+  const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; });
+  io.observe(viewEl);
 
   build(); aim(); Object.assign(cur, goal, { r: goal.r });
   raf = requestAnimationFrame(loop); flush();
@@ -1114,10 +1128,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },
     yaw() { return cur.yaw; },
-    snapshot() { if (dead) return Promise.resolve(null); frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
+    snapshot() { if (dead) return Promise.resolve(null); shadowDirty = true; frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
     setQuality(q) { quality = q; size(); flush(); },
     dispose() {
-      dead = true; cancelAnimationFrame(raf); ro.disconnect();
+      dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
       for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); renderer.dispose();

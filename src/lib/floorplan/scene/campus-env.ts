@@ -18,7 +18,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
+import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart, withIndex } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -163,8 +163,8 @@ function colors(dark: boolean) {
 /** กองรูปทรงตามสี แล้วรวมเป็น mesh เดียวต่อสี — flat = แผ่นราบบนพื้น (ไม่ทอดเงา) */
 function batch() {
   const cast = new Map<number, THREE.BufferGeometry[]>(), flat = new Map<number, THREE.BufferGeometry[]>();
-  // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงแปลงเป็นแบบไม่มี index ทั้งหมด
-  const put = (map: Map<number, THREE.BufferGeometry[]>, color: number, raw: THREE.BufferGeometry) => { const geo = raw.index ? raw.toNonIndexed() : raw; if (geo !== raw) raw.dispose(); const l = map.get(color); if (l) l.push(geo); else map.set(color, [geo]); };
+  // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงใส่ index ให้ทุกชิ้น (withIndex — ไม่แตกจุดยอดเป็นต่อมุมสามเหลี่ยม)
+  const put = (map: Map<number, THREE.BufferGeometry[]>, color: number, raw: THREE.BufferGeometry) => { const geo = withIndex(raw); const l = map.get(color); if (l) l.push(geo); else map.set(color, [geo]); };
   return {
     box(w: number, h: number, d: number, x: number, y0: number, z: number, color: number, rotY = 0, isFlat = false) {
       const geo = new THREE.BoxGeometry(w, h, d); if (rotY) geo.rotateY(rotY);
@@ -345,7 +345,7 @@ function travelTone(dark: boolean, paint: number, K: { glass: number; mark: numb
 export function vehicleRig(host: { group: THREE.Group; live?: THREE.Object3D[] }, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts) {
   const col = new THREE.Color(); let meshes: THREE.InstancedMesh[] = [], model = false, last: THREE.Matrix4 | null = null;
   const build = () => {
-    const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = g.index ? g.toNonIndexed() : g; if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
+    const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = withIndex(g); if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
     const m = key ? campusModel(key, fit) : null;
     if (m) for (const p of m) add(p.mat, p.geo.rotateY(-Math.PI / 2), p.color); else for (const [k, l] of fallback()) for (const g of l) add(k, g);
     if (extra) for (const [k, l] of extra()) for (const g of l) add(k, g);
