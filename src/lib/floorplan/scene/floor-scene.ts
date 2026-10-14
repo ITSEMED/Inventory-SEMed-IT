@@ -246,6 +246,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
     // ส่งสีคนให้ด้วย: ลานจอดมีรถขับเข้ามาจอด คนลงเดินเข้าโรงพยาบาล (ลดการเคลื่อนไหว = ไม่มี)
     campusPart = buildCampusProps(campusProps, dark, { people: palette(dark), still: reduce }); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
+    for (const e of envParts) e.reroute?.(campusProps);   // คนเดินระหว่างตึกหลบของวางชุดใหม่
     // edge = เส้นขอบสว่างรอบกรอบ (วาดทับทุกอย่าง) — กรอบพื้นจางอย่างเดียวมองไม่เห็นตอนกลางคืน
     const mk = (o: number, edge = 0) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: palette(dark).trim, transparent: true, opacity: o, depthWrite: false })); m.visible = false;
@@ -404,7 +405,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     envOrigin = core ? new THREE.Vector3(core.pos[0], 0, core.pos[1]) : new THREE.Vector3();
     if (keepEnv) for (const part of envParts) scene.add(part.group);
     else if (hasEnv) {
-      const env = buildCampusEnv(dark, K, reduce); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false, b: -1, a: 1 });
+      const env = buildCampusEnv(dark, K, reduce); env.reroute?.(campusProps); env.group.position.copy(envOrigin); scene.add(env.group); envParts.push({ ...env, skin: false, b: -1, a: 1 });
       // อาคาร 115 / 111 (รวมส่วนต่อเติม) / 123 ใช้ผิวนอกขนาดจริงจาก exterior-real.ts (พิกัดแคมปัส ไม่ยืดตามแผ่นชั้น) — เลื่อนตามระยะที่อาคารถูกย้ายจากตำแหน่งเดิม · ที่เหลือ (111 ก่อนรวมส่วนต่อเติม) ใช้แบบเดิม
       const isReal = (k?: string | null): k is RealCode => k === "115" || k === "111" || k === "123";
       const real = buildings.some((b) => isReal(b.skin)) ? buildRealExteriors(dark) : null;

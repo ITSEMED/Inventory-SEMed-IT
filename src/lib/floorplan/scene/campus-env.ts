@@ -12,6 +12,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Pt } from "../floor-walk.pure";
 import { walkerSensor } from "./door-sensors";
 import { WALK_SPEED } from "../person-pose.pure";
+import { rerouteAvoiding, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -22,7 +23,8 @@ type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
 /** สีพื้นดินรอบแคมปัส (ฉากใช้แทนพื้นตารางเมื่อมีสภาพแวดล้อม) */
 export const campusLand = (dark: boolean) => (dark ? 0x141c18 : 0xdfe6d6);
-export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3D[]; update?: (ts: number, dt: number) => void }
+/** reroute = ให้คนเดินหลบของวางรอบแคมปัสชุดนี้ (ฉากเรียกทุกครั้งที่ของวางเปลี่ยน) */
+export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3D[]; update?: (ts: number, dt: number) => void; reroute?: (props: CampusProp[]) => void }
 
 /** เส้นทางเดินส่งงาน (พิกัดของแคมปัส): จุดแรกและจุดท้ายอยู่ในตัวอาคาร */
 // เส้นทางของคนเดินส่งงาน — ต้องผ่านประตูจริงเท่านั้น (ผู้ใช้แจ้ง 2569-10-13 ว่าเห็นคนเดินทะลุตึก): 115 ออกทางโถงกระจกด้านหน้า · 111 เข้าออกทางขั้นบันไดและประตูหลังที่ปลายใต้ · 123 เข้าทางประตูรั้วด้านซอย 40
@@ -355,6 +357,11 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look, ys, hideSeated: true, hideAway: !(w.route === ROUTE_115_LOT && !w.back) };
   });
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const bases = specs.map((sp) => sp.path);
+  part.reroute = (props) => {
+    const boxes = walkObstacles(props);
+    specs.forEach((sp, i) => { if (sp.ys) return; const p = rerouteAvoiding(bases[i], boxes), len = [0]; for (let k = 1; k < p.length; k++) len.push(len[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); sp.path = p; sp.len = len; });
+  };
   const bikeLen = [0]; for (let i = 1; i < BIKE_ROUTE.length; i++) bikeLen.push(bikeLen[i - 1] + Math.hypot(BIKE_ROUTE[i][0] - BIKE_ROUTE[i - 1][0], BIKE_ROUTE[i][1] - BIKE_ROUTE[i - 1][1]));
   const bikeTot = bikeLen[bikeLen.length - 1], bikeRun = bikeTot / 5.5, bikeCycle = (bikeRun + 14) * 2;
   part.live = [...crowd.meshes]; part.group.add(...part.live);
@@ -872,7 +879,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
   const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
   const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
   type Car = { rig: ReturnType<typeof vehicleRig>; rider?: ReturnType<typeof vehicleRig>; v: number; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
-  const cars: Car[] = [], specs: PersonSpec[] = [];
+  const cars: Car[] = [], specs: PersonSpec[] = [], boxes = walkObstacles(list);
   for (const p of list) {
     if (p.type !== "parking") continue;
     const { perRow, rows } = parkingBays(p.w, p.d), x0 = -(perRow * 2.6) / 2, th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
@@ -890,7 +897,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       const inP: Pt[] = [[lane, A[1] - 40], Rn, A, B, C], backP: Pt[] = [C, B], outP: Pt[] = [B, A, Rn, [lane, A[1] + 40]];
       const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / ARRIVE_SPEED, Tb = backL[1] / 1.5 + outL[outL.length - 1] / ARRIVE_SPEED;
       // คนขับ: ลงฝั่งขวาของรถ → ทางวิ่ง → ปลายลาน → ข้ามไปทางเท้าริมซอย → โถง 115
-      const side = W(bx + 1.3, edge + inward * 2.5), walk: Pt[] = [side, W(bx + 1.3, aisle), A, [SOI, A[1]], ...TO_115], wl = lens(walk);
+      const side = W(bx + 1.3, edge + inward * 2.5), walk = rerouteAvoiding([side, W(bx + 1.3, aisle), A, [SOI, A[1]], ...TO_115], boxes), wl = lens(walk);
       const gap = 18 + 14 * j, S = Tb + gap + Ta, stay = 40 + 25 * j, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 37 + Math.abs(p.id) * 13;
       const look = Math.abs(p.id) * 3 + j * 5, model = GENERAL_CARS[(look + j) % GENERAL_CARS.length];
       const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look));
@@ -907,7 +914,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     if (Math.abs(A[0] - 24) > 40) continue;
     const v = moto ? 4.5 : 3, inP: Pt[] = [[lane, A[1] - 40], Rn, A, C], backP: Pt[] = [C, A], outP: Pt[] = [A, Rn, [lane, A[1] + 40]];
     const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / v, Tb = backL[1] / 1.5 + outL[outL.length - 1] / v;
-    const walk: Pt[] = [W(sx + 0.55, 0.2), W(sx + 0.55, -2.8), [SOI, A[1]], ...TO_115], wl = lens(walk);
+    const walk = rerouteAvoiding([W(sx + 0.55, 0.2), W(sx + 0.55, -2.8), [SOI, A[1]], ...TO_115], boxes), wl = lens(walk);
     const look = Math.abs(p.id) * 5 + 2, gap = 25 + (Math.abs(p.id) % 3) * 9, S = Tb + gap + Ta, stay = 50 + (Math.abs(p.id) % 4) * 12, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = Math.abs(p.id) * 17;
     const key = moto ? GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length] : GENERAL_BICYCLES[(i + Math.abs(p.id)) % GENERAL_BICYCLES.length], tone = travelTone(dark, K.cars[(i + 2) % K.cars.length], K, people, look);
     const rig = vehicleRig(host, liveMat, key, { len: moto ? 1.9 : 1.72 }, moto ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : bicycleParts, tone);
