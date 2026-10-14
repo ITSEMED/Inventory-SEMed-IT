@@ -60,6 +60,11 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "bench", label: "ม้านั่งสวน", hint: "ปรับความยาวได้", w: 2, d: 0.6, h: 0.85, size: "len" },
   { type: "signpost", label: "ป้ายบอกทาง", hint: "", w: 1.2, d: 0.2, h: 2.4, size: "none" },
   { type: "hydrant", label: "หัวดับเพลิงริมทาง", hint: "", w: 0.5, d: 0.5, h: 0.8, size: "none" },
+  // เพิ่ม 2569-10-14 จากรูปอาคาร 123 ของผู้ใช้
+  { type: "golfcart", label: "รถกอล์ฟ 2 แถว", hint: "หน้ารถหันทาง +x ของชิ้น", w: 2.9, d: 1.3, h: 1.9, size: "none" },
+  { type: "gardenset", label: "โต๊ะหินอ่อน ม้านั่ง และร่มสนาม", hint: "", w: 1.6, d: 1.8, h: 2.6, size: "none" },
+  { type: "stools", label: "กองเก้าอี้พลาสติกซ้อน", hint: "ปรับความยาวได้", w: 2, d: 0.6, h: 1.8, size: "len" },
+  { type: "foambox", label: "กล่องโฟมซ้อน", hint: "ปรับความยาวได้", w: 2, d: 0.7, h: 1.4, size: "len" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
@@ -72,9 +77,9 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
-  tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
+  tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
   pole: "light", transformer: "light",
 };
@@ -140,6 +145,8 @@ export function latLngToCampus(lat: number, lng: number): [x: number, z: number]
  * รหัส = "<อาคาร>:<ชื่อชิ้น>" ตรงกับ partName ใน exterior-real.ts · รายการที่ซ่อนเก็บใน AppSetting floorplan_hidden_parts
  */
 export const BUILTIN_PARTS: Record<string, string> = {
+  "123:office": "สำนักงานชั้นเดียวหน้าบ้าน 123 (ชานยก ราว ประตูกระจก ป้าย หลังคายื่น)", "123:carport": "โรงจอดโครงเหล็กดำหลังคาขาวของ 123", "123:awning": "กันสาดผ้าใบโค้งสีเขียวคลุมทางรถของ 123",
+  "123:sala": "ศาลาหลังคากระเบื้องมุมใต้ของ 123", "123:frontwall": "กำแพง ประตู และพุ่มไม้หน้าบ้าน 123", "123:porchrail": "เฉลียงลูกกรงปูนของตัวบ้าน 123",
   "115:porch": "ระเบียงชั้น 2 ขอบคอนกรีตเทาเข้มมุมตะวันออกเฉียงเหนือของ 115 (คลุมลานนั่งกินข้าว)", "115:porch2": "กล่องคอนกรีตคลุมระเบียงชั้น 2 ด้านเหนือของ 115", "115:northdeck": "พื้นกระเบื้องแดง-ดำใต้ระเบียงด้านเหนือของ 115", "115:sidepave": "พื้นปูนเหลืองหน้าประตูข้างของ 115", "115:tank": "ถังน้ำสแตนเลสและปั๊มหลัง 115", "115:planters": "กระบะต้นไม้หน้าโถง 115",
   "111:booth": "ป้อมยามของ 111", "111:sign": "ป้ายหินและบ่อน้ำพุริมทางเข้าลานของ 111", "111:fence": "กำแพงบล็อกและรั้วตาข่ายริมซอย (หน้าลานกรวด)",
   "111:netwall": "กำแพงตาข่ายเขียวข้างตึก 111", "111:gate": "ประตูหลังและถังน้ำของ 111", "111:wall_e": "กำแพงคอนกรีตด้านหลัง (ฝั่งหมู่บ้าน)",

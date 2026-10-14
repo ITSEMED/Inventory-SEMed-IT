@@ -817,6 +817,34 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       for (const y of [0.55, 0.72]) box(w, 0.11, 0.035, 0, y, -0.25, wd);
       for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) { box(0.05, 0.42, 0.5, x, 0, 0, leg); box(0.05, 0.42, 0.05, x, 0.42, -0.24, leg); }
     }
+    else if (p.type === "golfcart") {
+      // รถกอล์ฟสองแถว (รูปอาคาร 123): ตัวถังขาว หลังคาขาวบนเสาสี่ต้น เบาะสีแทนสองแถว (แถวหลังหันหลัง) ล้อดำ ไฟท้ายแดง — หน้ารถหัน +x
+      const wh = dark ? 0x8f949b : 0xf2f2ef, seat = dark ? 0x5e4a36 : 0xb98a62;
+      box(2.7, 0.35, 1.2, 0, 0.25, 0, wh); box(0.55, 0.45, 1.2, 1.1, 0.55, 0, wh);
+      box(2.6, 0.05, 1.25, -0.05, 1.82, 0, wh); for (const x of [-1.2, 1.05]) for (const z of [-0.55, 0.55]) box(0.05, 1.25, 0.05, x, 0.6, z, K.pole);
+      box(0.55, 0.12, 1.1, 0.25, 0.75, 0, seat); box(0.12, 0.5, 1.1, 0.0, 0.85, 0, seat); box(0.55, 0.12, 1.1, -0.55, 0.75, 0, seat); box(0.12, 0.5, 1.1, -0.3, 0.85, 0, seat);
+      box(0.08, 0.45, 0.05, 0.95, 0.8, -0.35, K.pole);
+      for (const x of [-0.95, 0.95]) for (const z of [-0.6, 0.6]) cyl(0.24, 0.16, x, 0.0, z, DARK_PART);
+      box(0.04, 0.12, 0.12, -1.36, 0.45, -0.45, TAIL); box(0.04, 0.12, 0.12, -1.36, 0.45, 0.45, TAIL);
+    }
+    else if (p.type === "gardenset") {
+      // โต๊ะหินอ่อนสี่เหลี่ยมขาเดียว ม้านั่งหินสองตัว และร่มสนามแบบแขวน (เสาอยู่ข้างโต๊ะ) — ซอกทางเดินด้านเหนือของอาคาร 123
+      const st = dark ? 0x8d8a84 : 0xe6e2da, um = dark ? 0x3a3d2e : 0x6b6f52;
+      box(0.35, 0.68, 0.35, 0, 0, 0, st); box(1.0, 0.07, 0.9, 0, 0.68, 0, st);
+      for (const z of [-0.72, 0.72]) { box(1.0, 0.06, 0.32, 0, 0.42, z, st); box(0.22, 0.42, 0.22, 0, 0, z, st); }
+      cyl(0.04, 2.55, -0.75, 0, 0, K.pole); box(0.9, 0.04, 0.04, -0.3, 2.55, 0, K.pole);
+      b.geo(um, new THREE.ConeGeometry(1.35, 0.4, 4).rotateY(Math.PI / 4).translate(0.1, 2.5, 0).applyMatrix4(m));
+    }
+    else if (p.type === "stools") {
+      // กองเก้าอี้พลาสติกซ้อนสูงเรียงตามความยาว: ขาว แดงขาว น้ำเงิน เทา สลับ (โรงจอดของอาคาร 123)
+      const cols = dark ? [0x9a9a96, 0x7a2a28, 0x22397a, 0x6c7076] : [0xf2f2ee, 0xd23a32, 0x2c4fbf, 0xa9adb3], n = Math.max(1, Math.floor(w / 0.55));
+      for (let i = 0; i < n; i++) { const x = -w / 2 + 0.275 + i * (w / n), hh = 1.1 + ((p.id * 7 + i * 3) % 5) * 0.16, c = cols[(i + p.id) % cols.length]; cyl(0.26, hh, x, 0, 0, c, 0.19); if (c === cols[1]) for (let y = 0.2; y < hh; y += 0.32) box(0.5, 0.07, 0.5, x, y, 0, cols[0]); }
+    }
+    else if (p.type === "foambox") {
+      // กล่องโฟมขาวซ้อน 3 ชั้นเรียงตามความยาว (โรงจอดของอาคาร 123)
+      const fw = dark ? 0xa3a6aa : 0xf6f6f2, n = Math.max(1, Math.round(w / 0.62));
+      for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) box(w / n - 0.04, 0.4, 0.6, -w / 2 + (i + 0.5) * (w / n), j * 0.42, 0, fw);
+    }
     else if (p.type === "signpost") {
       // ป้ายบอกทาง: เสาเหล็กกลาง แผ่นป้ายเขียวขอบขาวหันสองด้าน (ไม่มีตัวอักษร)
       const sg = dark ? 0x1f5a44 : 0x2f7f63;
