@@ -124,9 +124,13 @@ const COMPANY_CARS: Record<string, Record<string, [number, number]>> = {
   // ไฟหน้าของ C-HR เป็นเลนส์ใสสีเทา ไม่ใช่สีเหลืองของ LAMP
   chr: { paint: [0xeeeeea, 0x8e8e8a], roof: [0x151619, 0x0c0d0f], lamp: [0xc9d0d8, 0x9aa2ab] },
   xenon: { paint: [0xf2f2ef, 0x8e8e8a], silver: [0xb9bcc0, 0x5c5e61] },
+  hilux: { paint: [0xb5b5b1, 0x646461] },
+  mustang: { paint: [0xc8232c, 0x7a1f24], rim: [0x2c2e33, 0x17181b] },
+  // Mini Cooper SE (ผู้ใช้ส่งลิงก์รุ่นที่ต้องการ 2569-10-14): ขาว หลังคาดำ ฝาครอบกระจกมองข้างและแถบกระจังสีเหลือง ล้อเทา
+  mini: { paint: [0xeceef0, 0x8e9092], accent: [0xf2c200, 0x7a6200], rim: [0x9a9da2, 0x4e5052] },
 };
 const COMPANY_PART: Record<string, [number, number]> = {
-  roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a], amber: [0xf0a020, 0x7a5418],
+  roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a], amber: [0xf0a020, 0x7a5418], accent: [0xf2c200, 0x7a6200],
 };
 /** สีของชิ้นรถบริษัทตามชื่อชิ้น (ใช้ทั้งไฟล์ .glb และรูปทรงสำรองที่ปั้นด้วยโค้ด) */
 function companyTone(type: string, key: string, dark: boolean, glass: number, hub: number): number {
@@ -514,21 +518,17 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     const w = p.w, d = p.d;
     const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) glows.push(v); };
     const fromModel = (): boolean => {
-      const company = COMPANY_CARS[p.type], car = p.type === "mustang" || p.type === "mini" || !!company;
+      const company = COMPANY_CARS[p.type], car = !!company;
       if (!car && p.type !== "tree") return false;
       const parts = car ? campusModel(p.type, { len: def.w, wid: def.d }) : campusModel(`tree${p.id % TREE_MODELS}`, { height: def.h }); if (!parts) return false;
-      const paint = p.type === "mustang" ? (dark ? 0x7a1f24 : 0xc8232c) : dark ? 0x153d30 : 0x1f5f4a, dim = new THREE.Color();
+      const dim = new THREE.Color();
       for (const { mat, color, geo } of parts) {
         const tone = company && (company[mat] ?? COMPANY_PART[mat]);
         const c = !car ? (mat === "woodBark" ? K.trunk : K.tree)
           : tone ? tone[dark ? 1 : 0]
-          : company && mat === "glass" ? K.glass
-          : company && mat === "lamp" ? LAMP
-          : company && mat === "tail" ? TAIL
-          : mat === "Body" || mat === "Paint" ? paint
-          : /window|kaca/i.test(mat) ? K.glass
-          : /brake|tail|stop/i.test(mat) ? TAIL
-          : /headlight/i.test(mat) ? LAMP
+          : mat === "glass" ? K.glass
+          : mat === "lamp" ? LAMP
+          : mat === "tail" ? TAIL
           : dark ? dim.setHex(color).multiplyScalar(0.5).getHex() : color;
         // ต้นไม้หมุนต่างกันตามรหัสของชิ้น ให้แต่ละต้นไม่หันหน้าเดียวกัน
         b.geo(c, (car ? geo : geo.rotateY(p.id * 1.3)).applyMatrix4(m));
@@ -698,13 +698,14 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
       g.computeVertexNormals(); b.geo(K.walk, g.applyMatrix4(m));
     }
     else if (p.type === "mini") {
-      // มินิคูเปอร์: ตัวถังเขียวเข้ม หลังคาขาว หน้ารถหันไปทาง +x ของชิ้น
-      const paint = dark ? 0x153d30 : 0x1f5f4a;
-      box(3.8, 0.55, 1.7, 0, 0.28, 0, paint); box(2.1, 0.5, 1.56, -0.25, 0.83, 0, K.glass); box(2.2, 0.08, 1.62, -0.25, 1.33, 0, K.white);
+      // Mini Cooper SE (รูปทรงสำรองเมื่อโหลดไฟล์ .glb ไม่ได้): ตัวถังขาว หลังคาดำ หน้ารถหันไปทาง +x ของชิ้น
+      const paint = COMPANY_CARS.mini.paint[dark ? 1 : 0];
+      box(3.8, 0.55, 1.7, 0, 0.28, 0, paint); box(2.1, 0.5, 1.56, -0.25, 0.83, 0, K.glass); box(2.2, 0.08, 1.62, -0.25, 1.33, 0, COMPANY_PART.roof[dark ? 1 : 0]);
       for (const x of [-1.3, 0.78]) box(0.08, 0.5, 1.6, x, 0.83, 0, paint); box(0.9, 0.1, 1.66, 1.4, 0.83, 0, paint);
       for (const x of [-1.25, 1.25]) for (const z of [-0.82, 0.82]) { box(0.6, 0.6, 0.16, x, 0, z, DARK_PART); box(0.3, 0.3, 0.17, x, 0.15, z, K.mark); }
       for (const z of [-0.6, 0.6]) { box(0.06, 0.2, 0.26, 1.9, 0.5, z, LAMP); box(0.06, 0.2, 0.2, -1.9, 0.5, z, TAIL); }
     }
+    else if (p.type === "hilux") { for (const [key, list] of pickupParts()) for (const g of list) b.geo(companyTone("hilux", key, dark, K.glass, K.mark), g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "xenon") { for (const [key, list] of xenonParts()) for (const g of list) b.geo(companyTone("xenon", key, dark, K.glass, K.mark), g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "chr") {
       // Toyota C-HR (รูปทรงสำรองเมื่อโหลดไฟล์ .glb ไม่ได้): ตัวถังขาวมุก หลังคาดำ ชายล่างดำ หน้ารถหันไปทาง +x ของชิ้น

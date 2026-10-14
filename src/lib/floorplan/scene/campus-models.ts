@@ -1,5 +1,5 @@
 /**
- * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถสปอร์ต รถมินิ รถของบริษัท (Toyota C-HR, กระบะตู้ทึบ TATA Xenon) ต้นไม้ (ผู้ใช้เลือกจากหน้าตัวอย่าง 2569-10-14) และพืช หิน ขอนไม้ ของชนิด "ป่า"
+ * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถผู้บริหาร (Ford Mustang GT) รถมินิ (Cooper SE) รถของบริษัท (Toyota C-HR, Hilux หลังคาไฟเบอร์, กระบะตู้ทึบ TATA Xenon) ต้นไม้ (ผู้ใช้ส่งไฟล์และรูปคันจริง 2569-10-14) และพืช หิน ขอนไม้ ของชนิด "ป่า"
  * ไฟล์อยู่ที่ public/models/floorplan · ที่มาและสัญญาอนุญาตของแต่ละไฟล์อยู่ที่ CREDITS.md ในโฟลเดอร์เดียวกัน (รถเป็น CC-BY ต้องคงเครดิตไว้)
  * โหลดครั้งเดียวต่อหน้า แล้วแตกเป็นรูปทรงต่อวัสดุ ให้ buildCampusProps รวมเข้า mesh ต่อสีชุดเดียวกับของที่ปั้นด้วยโค้ด
  * (กติกา "รวมเป็น mesh เดียวต่อสี" ของ campus-env.ts ยังอยู่ — ไม่มี Mesh ต่อชิ้น ไม่มีรูปลายผิว)
@@ -21,8 +21,9 @@ export const FOREST_FILES = [
 ] as const;
 /** car = หมุนให้ยาวตามแกน x · drop = ชื่อ node ที่ไม่เอา (แท่นวางที่ติดมากับไฟล์) */
 const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
-  mustang: { file: "sports-car", car: true },
-  mini: { file: "mini", car: true, drop: "Cylinder" },
+  mustang: { file: "ford-mustang", car: true },
+  mini: { file: "mini-cooper-se", car: true },
+  hilux: { file: "toyota-hilux-canopy", car: true },
   // รถของบริษัท: ไฟล์ผ่านการแปลงแล้ว (ลายผิว → ชิ้นสีเดียวชื่อ paint / roof / glass / lamp / tail / trim / tire / rim / chrome / silver)
   chr: { file: "toyota-chr", car: true },
   // TATA Xenon ไม่มีโมเดลให้ใช้ — ปั้นเองจากรูปถ่ายแล้วส่งออกเป็นไฟล์ (ชื่อชิ้นชุดเดียวกับรถบริษัทคันอื่น + amber แถบสะท้อนแสง)

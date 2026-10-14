@@ -27,7 +27,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "shop", label: "ร้านค้าหน้าบ้าน", hint: "ปรับหน้ากว้างและลึกได้ มีประตูเหล็กดัดและป้ายหน้าร้าน", w: 9, d: 8, h: 3.5, size: "area" },
   { type: "tree", label: "ต้นไม้", hint: "", w: 4.6, d: 4.6, h: 6, size: "none" },
   { type: "guard", label: "ป้อมยาม", hint: "", w: 2.8, d: 2.8, h: 2.7, size: "none" },
-  { type: "mustang", label: "รถสปอร์ต (รถผู้บริหาร)", hint: "ขนาดตายตัว", w: 4.7, d: 1.95, h: 1.1, size: "none" },
+  { type: "mustang", label: "Ford Mustang GT (รถผู้บริหาร)", hint: "ขนาดตายตัว", w: 4.9, d: 2.13, h: 1.4, size: "none" },
   { type: "ambulance", label: "รถพยาบาล", hint: "ขนาดตายตัว", w: 5.4, d: 2, h: 2.6, size: "none" },
   { type: "gate", label: "ไม้กั้นรถ", hint: "", w: 5.4, d: 0.6, h: 1.2, size: "none" },
   { type: "lamp", label: "เสาไฟถนน", hint: "", w: 2.4, d: 0.6, h: 7, size: "none", group: "light" },
@@ -40,7 +40,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "covidbooth", label: "ตู้ตรวจโควิดเคลื่อนที่", hint: "", w: 1.5, d: 1, h: 2.2, size: "none" },
   { type: "woodshed", label: "โรงเก็บของไม้", hint: "ปรับกว้างและลึกได้", w: 4, d: 2.5, h: 2.6, size: "area" },
   { type: "slope", label: "ทางลาดเทปูน (ไม่มีราว)", hint: "ปรับกว้างและยาวได้ ปลายสูงอยู่ด้าน −x ของชิ้น", w: 2.5, d: 2.5, h: 0.3, size: "area" },
-  { type: "mini", label: "รถมินิคูเปอร์", hint: "ขนาดตายตัว", w: 3.85, d: 1.75, h: 1.4, size: "none" },
+  { type: "mini", label: "Mini Cooper SE", hint: "ขาว หลังคาดำ กระจกมองข้างเหลือง", w: 3.88, d: 1.93, h: 1.45, size: "none" },
   { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
   { type: "forest", label: "ป่า (ไม้ใหญ่ ไม้พุ่ม ขอนไม้)", hint: "ปรับกว้างและลึกได้", w: 20, d: 16, h: 0.1, size: "area" },
   { type: "bins", label: "ถังขยะล้อลาก 4 ใบ", hint: "เหลือง เทา เขียว เหลือง", w: 2.8, d: 0.8, h: 1.1, size: "none" },
@@ -61,6 +61,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "hydrant", label: "หัวดับเพลิงริมทาง", hint: "", w: 0.5, d: 0.5, h: 0.8, size: "none" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
+  { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
   { type: "xenon", label: "กระบะตู้ทึบ TATA Xenon (รถบริษัท)", hint: "แค็บตอนเดียว ตู้ทึบขาว", w: 5.6, d: 2.03, h: 2.69, size: "none" },
 ];
 const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine", "signpost"]);
@@ -68,7 +69,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car", xenon: "car",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car", xenon: "car", hilux: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
