@@ -43,6 +43,13 @@ const KEY: Record<string, SceneCat> = { "11": "ap", "13": "sw", "12": "cam", "10
 const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "ap", cctv: "cam", control: "ctl", meeting: "tel" };
 /** รายการในแผงขวาเลื่อนในกรอบของตัวเอง (.nxfp-rows) — หน้าหนึ่งจึงยาวได้ */
 const PER_PAGE = 30;
+/** สวิตช์ "แสดงในฉาก" ของเมนูมุมมอง: [ชนิด (HideKind ใน campus-env.ts), ป้าย, คำอธิบาย] — ของที่ซ่อนยังคำนวณการเคลื่อนต่อ แค่ไม่วาด */
+const HIDE_ROWS: [kind: string, label: string, tip: string][] = [
+  ["tree", "ต้นไม้และป่า", "ต้นไม้ ป่า และพื้นที่รกที่วางรอบแคมปัส"],
+  ["house", "บ้านรอบ ๆ", "หมู่บ้านข้างเคียงและร้านค้าหน้าบ้าน (ไม่รวมอาคารของเรา)"],
+  ["car", "รถที่วิ่ง", "รถ มอเตอร์ไซค์ จักรยานที่วิ่งบนถนนและขับเข้าออกลาน (รถที่จอดนิ่งในลานยังอยู่)"],
+  ["people", "คน", "คนเดินนอกอาคารและคนในชั้น"],
+];
 type Pin = PlacementDTO & { b: number; f: number };
 type Desk = DeskDTO & { b: number; f: number };
 type Prop = PropDTO & { b: number; f: number };
@@ -293,6 +300,18 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [clock, setClock] = useState(true);
   const [night, setNight] = useState<boolean | null>(null);
   useEffect(() => { try { if (localStorage.getItem("nxfp-clock") === "0") setClock(false); } catch { /* ไม่มีที่เก็บ = ใช้ค่าเริ่มต้น */ } }, []);
+  /** ของในฉากที่ผู้ใช้ซ่อน (ชนิดใน HIDE_ROWS) และป้าย FPS — จำค่าไว้ในเครื่อง ใช้ดูว่าอะไรหนักบนเครื่องจริง */
+  const [hideKinds, setHideKinds] = useState<string[]>([]);
+  const [showFps, setShowFps] = useState(false);
+  useEffect(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem("nxfp-hide") ?? "[]");
+      if (Array.isArray(v)) setHideKinds(v.filter((x): x is string => typeof x === "string" && HIDE_ROWS.some(([k]) => k === x)));
+      if (localStorage.getItem("nxfp-fps") === "1") setShowFps(true);
+    } catch { /* ไม่มีที่เก็บ = แสดงครบ ไม่มีป้าย */ }
+  }, []);
+  const toggleHide = (k: string) => setHideKinds((h) => { const n = h.includes(k) ? h.filter((x) => x !== k) : [...h, k]; try { localStorage.setItem("nxfp-hide", JSON.stringify(n)); } catch { /* ไม่จำก็ได้ */ } return n; });
+  const toggleFps = () => setShowFps((v) => { try { localStorage.setItem("nxfp-fps", v ? "0" : "1"); } catch { /* ไม่จำก็ได้ */ } return !v; });
   useEffect(() => {
     if (!clock) { setNight(null); return; }
     const tick = () => { const [h, m] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Bangkok" }).format(new Date()).split(":").map(Number), mins = h * 60 + m; setNight(mins >= 18 * 60 + 30 || mins < 6 * 60); };
@@ -1121,7 +1140,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} atmos={atmos} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={hideKinds} showFps={showFps} atmos={atmos} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -1136,6 +1155,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     {level !== "campus" && <button className="row" role="switch" aria-checked={wifi} title="วงรัศมีสัญญาณโดยประมาณ 8 เมตรรอบ Access Point ที่ปักไว้ (ไม่ได้วัดจริง)" onClick={() => setWifi(!wifi)}>รัศมี Wi-Fi<i className="sw" aria-hidden="true" /></button>}
                     <button className="row" role="switch" aria-checked={pan} title="ลากเพื่อเลื่อนผังซ้าย ขวา ขึ้น ลง แทนการหมุน (หรือกด Shift ค้างแล้วลาก)" onClick={() => setPan(!pan)}>เลื่อนผังด้วยการลาก<i className="sw" aria-hidden="true" /></button>
                     <hr />
+                    <p className="sec">แสดงในฉาก</p>
+                    {HIDE_ROWS.map(([k, label, tip]) => <button key={k} className="row" role="switch" aria-checked={!hideKinds.includes(k)} title={tip} onClick={() => toggleHide(k)}>{label}<i className="sw" aria-hidden="true" /></button>)}
+                    <hr />
                     {level !== "campus" && <button className="row" title="อัตโนมัติ = เปิดในเวลาทำการ 08:00–18:00 · เห็นผลตอนฉากเป็นกลางคืน" onClick={() => setLightMode(lightMode === "auto" ? "on" : lightMode === "on" ? "off" : "auto")}>ไฟในอาคาร<span className="val">{lightMode === "auto" ? "อัตโนมัติ" : lightMode === "on" ? "เปิด" : "ปิด"}</span></button>}
                     <button className="row" onClick={() => { setDock("atm"); setViewMenu(false); if (hud) setHudShow((v) => (v.list ? v : { ...v, list: true })); scrollTo(sideBox.current); }}>แสงและอากาศ<span className="val">ปรับ</span></button>
                     <label className="row">คุณภาพภาพ
@@ -1143,6 +1165,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                         <option value="2">สูง</option><option value="1.25">สมดุล</option><option value="0.75">ประหยัด</option>
                       </select>
                     </label>
+                    <button className="row" role="switch" aria-checked={showFps} title="จำนวนภาพต่อวินาทีที่เครื่องนี้วาดได้ — จุดเขียว ≥50 · ส้ม 30–49 · แดง ต่ำกว่า 30" onClick={toggleFps}>แสดง FPS<i className="sw" aria-hidden="true" /></button>
                     <button className="row" title="บันทึกมุมที่ดูอยู่เป็นไฟล์ภาพ" onClick={() => { setViewMenu(false); saveImage(); }}>บันทึกภาพ<span className="val">PNG</span></button>
                   </div>
                 )}

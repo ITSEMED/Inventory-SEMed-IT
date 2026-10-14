@@ -23,10 +23,14 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   lights?: boolean;
   /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง */
   hiddenParts?: string[];
+  /** ชนิดของในฉากที่ผู้ใช้ซ่อนจากเมนู "มุมมอง" (tree · house · car · people) */
+  hideKinds?: string[];
+  /** ป้าย FPS มุมล่างซ้ายของเวที */
+  showFps?: boolean;
   /** แสงและอากาศของฉาก (ไม่ใส่ = ค่ามาตรฐาน) */
   atmos?: SceneAtmos;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, atmos, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -89,6 +93,22 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   useEffect(() => { if (atmosKey) handle.current?.setAtmos(JSON.parse(atmosKey) as SceneAtmos); }, [atmosKey, ready]);
   const hiddenKey = (hiddenParts ?? []).join("|");
   useEffect(() => { handle.current?.setHiddenParts(hiddenKey ? hiddenKey.split("|") : []); }, [hiddenKey, ready]);
+  const hideKey = (hideKinds ?? []).join("|");
+  useEffect(() => { handle.current?.setHideKinds(hideKey ? hideKey.split("|") : []); }, [hideKey, ready]);
+  // ป้าย FPS: อ่านค่าจากฉากทุกครึ่งวินาทีแล้วเขียนลง DOM ตรง ๆ (ไม่ผ่าน state — ไม่ให้หน้าทั้งหน้า render ซ้ำทุกครึ่งวินาที)
+  // จุดสี: เขียว ≥50 · ส้ม 30–49 · แดง <30 (แบบ C ที่ผู้ใช้เลือก 2569-10-14, docs/mockups/floorplan-fps-hud-nx.src.html)
+  const fpsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showFps) return;
+    const tick = () => {
+      const el = fpsRef.current; if (!el) return;
+      const v = Math.round(handle.current?.fps() ?? 0);
+      el.dataset.lv = v >= 50 ? "ok" : v >= 30 ? "mid" : "bad";
+      const t = el.lastElementChild; if (t) t.textContent = v ? `${v} fps` : "– fps";
+    };
+    tick(); const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [showFps, ready]);
   useImperativeHandle(ref, () => ({
     snapshot: () => handle.current?.snapshot() ?? Promise.resolve(null),
     zoomBy: (k) => handle.current?.zoomBy(k), panBy: (dx, dy) => handle.current?.panBy(dx, dy), resetView: () => handle.current?.resetView(), setQuality: (q) => handle.current?.setQuality(q), yaw: () => handle.current?.yaw() ?? 0,
@@ -100,6 +120,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
       {view.f !== null && <i className="nxfb-scan go" key={`${view.b}-${view.f}`} aria-hidden="true" />}
       <div className="nxfb-ov" ref={overlayRef}>{children}</div>
       {extra}
+      {showFps && <div className="nxfb-fps" ref={fpsRef} aria-hidden="true"><i /><span>– fps</span></div>}
       {ready === 0 && <p className="nxfb-wait">กำลังประกอบฉาก…</p>}
     </div>
   );

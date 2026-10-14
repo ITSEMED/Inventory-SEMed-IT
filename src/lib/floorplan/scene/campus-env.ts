@@ -160,9 +160,17 @@ function colors(dark: boolean) {
     : { road: 0x858b93, patch: 0x767c84, land: 0xdfe6d6, mark: 0xf4f4ee, grass: 0xa5cf96, lot: 0x9aa0a8, walk: 0xd3d8de, hedge: 0x4f9f60, tree: 0x35a87c, trunk: 0x8a6a48, wall: 0xf1eee8, roofGrey: 0x8e939b, roofRed: 0xa9584a, pole: 0x7b8088, wire: 0x4a4f58, glass: 0x33414f, white: 0xf7f7f4, wood: 0x8a6240, tint: 0xffffff, cars: [0xf2f3f5, 0xb9bec6, 0xc0413b, 0x3f6fc4, 0x40454d] };
 }
 
-/** กองรูปทรงตามสี แล้วรวมเป็น mesh เดียวต่อสี — flat = แผ่นราบบนพื้น (ไม่ทอดเงา) */
+/** ชนิดของในฉากที่ผู้ใช้ซ่อนได้จากเมนู "มุมมอง" — mesh ที่ติดป้าย userData.hide ตามชนิดนี้ (floor-scene.ts applyHideKinds) */
+export type HideKind = "tree" | "house" | "car" | "people";
+/**
+ * กองรูปทรงตามสี แล้วรวมเป็น mesh เดียวต่อสี — flat = แผ่นราบบนพื้น (ไม่ทอดเงา)
+ * layer(kind) = ชิ้นที่ใส่ต่อจากนี้แยกกองไว้ต่างหากและติดป้าย userData.hide (ซ่อนแยกได้) · layer(null) กลับกองรวม
+ */
 function batch() {
-  const cast = new Map<number, THREE.BufferGeometry[]>(), flat = new Map<number, THREE.BufferGeometry[]>();
+  const layers = new Map<HideKind | null, { cast: Map<number, THREE.BufferGeometry[]>; flat: Map<number, THREE.BufferGeometry[]> }>();
+  let cast!: Map<number, THREE.BufferGeometry[]>, flat!: Map<number, THREE.BufferGeometry[]>;
+  const layer = (kind: HideKind | null) => { let L = layers.get(kind); if (!L) layers.set(kind, (L = { cast: new Map(), flat: new Map() })); cast = L.cast; flat = L.flat; };
+  layer(null);
   // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงใส่ index ให้ทุกชิ้น (withIndex — ไม่แตกจุดยอดเป็นต่อมุมสามเหลี่ยม)
   const put = (map: Map<number, THREE.BufferGeometry[]>, color: number, raw: THREE.BufferGeometry) => { const geo = withIndex(raw); const l = map.get(color); if (l) l.push(geo); else map.set(color, [geo]); };
   return {
@@ -177,11 +185,12 @@ function batch() {
       put(cast, color, new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(x, y0 + h / 2, z));
     },
     geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
+    layer,
     build(part: EnvPart) {
-      for (const [map, shadow] of [[cast, true], [flat, false]] as const) for (const [color, list] of map) {
+      for (const [kind, L] of layers) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
         // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
         const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); mat.userData.base = 1; part.mats.push(mat as Mat);
-        const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; part.group.add(m); list.forEach((g) => g.dispose());
+        const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); list.forEach((g) => g.dispose());
       }
     },
   };
@@ -349,7 +358,7 @@ class Fleet {
   private verts = 0; private idx = 0; private inst = 0; private maxV = 60000; private maxI = 120000; private maxN = 96;
   constructor(host: Host, mat: THREE.Material) {
     this.mesh = new THREE.BatchedMesh(this.maxN, this.maxV, this.maxI, mat);
-    this.mesh.castShadow = true; this.mesh.frustumCulled = false; // ตัดนอกกรอบกล้องทีละคันอยู่ในตัว (perObjectFrustumCulled)
+    this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.userData.hide = "car"; // ตัดนอกกรอบกล้องทีละคันอยู่ในตัว (perObjectFrustumCulled)
     host.group.add(this.mesh); host.live?.push(this.mesh);
   }
   /** รูปทรงหนึ่งชิ้น → id ของชิ้นในก้อน (เก็บเฉพาะ position/normal + index ให้ทุกชิ้นมีชุด attribute เดียวกัน) */
@@ -409,7 +418,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // บ้านข้างเคียง: สีผนังสลับกัน หน้าต่างสองชั้นรอบบ้าน ประตูหน้าบ้าน (ด้านใต้) · กลางคืนหน้าต่างบางบานสว่าง (litGeo → mesh เรืองแสงท้ายฟังก์ชัน)
   const WALLS = dark ? [0x4a4f58, 0x4f4a3c, 0x54463e, 0x414a42, 0x454a52] : [0xf1eee8, 0xf3e6c8, 0xf6d9c4, 0xdfe9d6, 0xe3e6ea], litGeo: THREE.BufferGeometry[] = []; let hn = 0;
   const house = (x: number, z: number, roof: number, w = 9, d = 9) => {
-    const i = hn++; b.box(w, 5.2, d, x, -0.25, z, WALLS[(i * 7 + 3) % WALLS.length]); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); b.box(w + 0.1, 0.12, d + 0.1, x, 2.3, z, K.walk);
+    const i = hn++; b.layer("house"); b.box(w, 5.2, d, x, -0.25, z, WALLS[(i * 7 + 3) % WALLS.length]); b.hip(w + 1.4, 2.6, d + 1.4, x, 4.95, z, roof); b.box(w + 0.1, 0.12, d + 0.1, x, 2.3, z, K.walk);
     let k = 0;
     const pane = (px: number, py: number, pz: number, alongX: boolean, pw: number) => {
       const lit = dark && (i * 5 + k++ * 3) % 4 === 0, gw = alongX ? pw : 0.07, gd = alongX ? 0.07 : pw;
@@ -421,6 +430,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
       pane(x + sg * (w / 2 + 0.03), y, z, false, d * 0.24);
     }
     b.box(1.1, 2.1, 0.08, x - w * 0.27, -0.25, z + d / 2 + 0.04, K.wood); b.box(1.9, 0.1, 1.0, x - w * 0.27, 2.0, z + d / 2 + 0.5, roof);
+    b.layer(null);
   };
   for (let i = 0; i < 21; i++) for (const x of [-35, -47.5, -60, -72.5]) house(x, -140 + i * 13.2, K.roofGrey, 9.5, 9);
   // ฝั่งตะวันออก: อาคารใหญ่ผนังเหลืองหลังคากระเบื้องน้ำตาล หลังกำแพงของลานกรวด (รูปถ่ายจากผู้ใช้ 2569-10-13) ติดกับ 111 ทางตะวันออกเฉียงเหนือ · บ้านเรียงแถวถัดลงมาทางใต้ และหมู่บ้านด้านเหนือของลานจอด
@@ -440,7 +450,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // ทางเข้าลานจอด: ป้อมยาม ไม้กั้น · รถพยาบาลจอดหน้าอาคาร 111 · หม้อแปลงบนเสาคู่หน้า 111 (เห็นใน Street View)
   // รถพยาบาลเป็นของวางรอบแคมปัสชนิด ambulance แล้ว (ผู้ใช้สั่ง 2569-10-13: เอาออกจากใต้หลังคาคลุมลาน ไปจอดลานกรวดข้างส่วนต่อเติม)
   b.build(part);
-  if (litGeo.length) { const glow = new THREE.MeshBasicMaterial({ color: 0xf6d58a }); glow.userData.base = 1; part.mats.push(glow as Mat); part.group.add(new THREE.Mesh(mergeGeometries(litGeo), glow)); litGeo.forEach((g) => g.dispose()); }
+  if (litGeo.length) { const glow = new THREE.MeshBasicMaterial({ color: 0xf6d58a }); glow.userData.base = 1; part.mats.push(glow as Mat); const lit = new THREE.Mesh(mergeGeometries(litGeo), glow); lit.userData.hide = "house"; part.group.add(lit); litGeo.forEach((g) => g.dispose()); }
   if (still) return part;
 
   // รถ มอเตอร์ไซค์ จักรยาน: พาหนะละชุด InstancedMesh (vehicleRig) ย้ายตำแหน่งทุกเฟรม · คนเดินระหว่างตึก: buildCrowd
@@ -638,6 +648,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
+    // ซ่อนแยกได้จากเมนูมุมมอง: ต้นไม้/ป่า/พื้นที่รก = "tree" · ร้านค้าหน้าบ้าน (บ้านข้างเคียง) = "house"
+    b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" ? "tree" : p.type === "shop" ? "house" : null);
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
     // ความสูงที่ผู้ใช้ตั้ง (ชนิดที่ def.tall): ยืดทั้งชิ้นตามแกนตั้ง
     const sy = def.tall && p.h ? p.h / def.h : 1; if (sy !== 1) m.multiply(new THREE.Matrix4().makeScale(1, sy, 1));

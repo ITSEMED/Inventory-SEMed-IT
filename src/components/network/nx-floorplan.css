@@ -70,6 +70,7 @@
 .nxfp-vmenu [aria-checked="true"] .sw { background: var(--nx-ok); } .nxfp-vmenu [aria-checked="true"] .sw::after { transform: translateX(16px); }
 .nxfp-vmenu .val { font-size: 13px; color: var(--nx-muted); }
 .nxfp-vmenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--nx-line); }
+.nxfp-vmenu .sec { margin: 4px 12px 2px; font-size: 13px; color: var(--nx-muted); }
 .nxfp-vmenu select { width: auto; min-height: 36px; }
 .nxfp.hud .nxfp-vmenu { top: var(--hud-top); left: 50%; transform: translateX(-50%); z-index: 9; }
 @media (prefers-reduced-motion: reduce) { .nxfp-vmenu .sw, .nxfp-vmenu .sw::after { transition: none; } }
@@ -273,6 +274,12 @@
 @container (max-width: 620px) { .nxfb-lift { left: 50%; top: auto; bottom: 8px; transform: translateX(-50%); grid-auto-flow: column; } .nxfb-hint { display: none; } .nxfb-view { height: 440px; } }
 
 /* ของที่เพิ่มตอนลงโค้ดจริง (ไม่มีใน mockup) */
+/* ป้าย FPS (แบบ C "จุดสถานะ", docs/mockups/floorplan-fps-hud-nx.src.html) — มุมล่างซ้าย ไม่รับการกด · ขอบตัวอักษรสีพื้นหลัง อ่านได้ทั้งฉากกลางวันและกลางคืน */
+.nxfb-fps { position: absolute; z-index: 6; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-family: var(--nx-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--nx-text); opacity: .78; text-shadow: 0 0 3px var(--nx-bg), 0 1px 2px var(--nx-bg); pointer-events: none; }
+.nxfb-fps i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-ok) 22%, transparent); }
+.nxfb-fps[data-lv="mid"] i { background: var(--nx-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-warn) 22%, transparent); }
+.nxfb-fps[data-lv="bad"] i { background: var(--nx-crit); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-crit) 22%, transparent); }
+.nxfp.hud .nxfb-fps { bottom: 72px; }
 .nxfb-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
 .nxfp-ttl { padding: 0 12px; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
 .nxfp-form.nxfp-formtop { padding-top: 16px; }

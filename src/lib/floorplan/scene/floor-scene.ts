@@ -143,6 +143,10 @@ export interface FloorSceneHandle {
   snapshot(): Promise<Blob | null>;
   /** เพดานของ devicePixelRatio (2 = สูง · 1.25 = สมดุล · 0.75 = ประหยัด) */
   setQuality(maxRatio: number): void;
+  /** ซ่อนของในฉากตามชนิด (HideKind ใน campus-env.ts: tree · house · car · people) — ไม่สร้างฉากใหม่ */
+  setHideKinds(kinds: string[]): void;
+  /** เฟรมต่อวินาทีที่วาดจริง (เฉลี่ยทุกครึ่งวินาที) — 0 = ยังไม่ได้วาด / ฉากพ้นจอ */
+  fps(): number;
   dispose(): void;
 }
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
@@ -310,6 +314,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let aimKey = "", zoom = 1, gen = 0, lastT = 0;
   /** drawnAt = เวลาของเฟรมที่วาดล่าสุด (เพดานเฟรมเรตใน loop) · shadowTick/shadowDirty = จังหวะวาดแผนที่เงา · onScreen = กล่องฉากอยู่ในจอ */
   let drawnAt = 0, shadowTick = 0, shadowDirty = true, onScreen = true;
+  /** ชนิดของที่ผู้ใช้ซ่อน (userData.hide) · fpsN/fpsT = นับเฟรมในช่วงวัด · fpsVal = ค่าล่าสุด */
+  let hideKinds = new Set<string>(), fpsN = 0, fpsT = 0, fpsVal = 0;
+  /** ของที่ติดป้ายชนิดและไม่ได้ถูกเปิด/ปิดทุกเฟรม (บ้าน ต้นไม้ คนในชั้น) — ของที่ขยับ (part.live) ดูป้ายเองใน frame */
+  const applyHideKinds = () => scene.traverse((o) => { const k = o.userData.hide as string | undefined; if (k) o.visible = !hideKinds.has(k); });
   const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur }, home = { x: 2, z: 0 };
   /** เลื่อนจุดที่กล้องมองจาก (fx, fz) ไปตามแนวจอ dx, dy พิกเซล — ภาพตามนิ้ว/เมาส์ */
   function panTo(fx: number, fz: number, dx: number, dy: number) {
@@ -896,7 +904,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       p.group.visible = a > 0.02;
       if (p.group.visible) for (const m of p.mats) setAlpha(m, (m.userData.base as number) * a);
       // รถและคนเดินระหว่างอาคาร: เฉพาะระดับแคมปัส (เข้าอาคารแล้วผิวนอกหาย จะเห็นคนที่อยู่ในตัวอาคาร)
-      if (p.live) { const on = envA.skin > 0.5; for (const o of p.live) o.visible = on; if (on) p.update?.(ts, dt); }
+      // ชนิดที่ผู้ใช้ซ่อน (รถ คน) ยังคำนวณการเคลื่อนต่อ — กติกาจราจรระหว่างรถกับคนเดินเหมือนเดิม แค่ไม่วาด
+      if (p.live) { const on = envA.skin > 0.5; for (const o of p.live) o.visible = on && !(o.userData.hide && hideKinds.has(o.userData.hide as string)); if (on) p.update?.(ts, dt); }
     }
     const ua = lv === "campus" ? 1 : lv === "building" ? 0.8 : 0.3;
     under.a += (ua - under.a) * k;
@@ -920,9 +929,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if (dead) return; raf = requestAnimationFrame(loop);
     if (!viewEl.clientWidth || !onScreen || t - drawnAt < 1000 / 60 - 4) return;
     drawnAt = t; frame(t);
+    fpsN++; if (t - fpsT >= 500) { fpsVal = fpsT ? (fpsN * 1000) / (t - fpsT) : 0; fpsN = 0; fpsT = t; }
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
-  const flush = () => { if (!dead && viewEl.clientWidth) { shadowDirty = true; frame(performance.now()); } };
+  // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
+  const flush = () => { if (!dead && viewEl.clientWidth) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); flush(); } });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
@@ -1132,6 +1143,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     yaw() { return cur.yaw; },
     snapshot() { if (dead) return Promise.resolve(null); shadowDirty = true; frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
     setQuality(q) { quality = q; size(); flush(); },
+    setHideKinds(kinds) { hideKinds = new Set(kinds); applyHideKinds(); flush(); },
+    fps() { return onScreen ? fpsVal : 0; },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);

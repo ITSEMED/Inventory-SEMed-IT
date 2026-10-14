@@ -33,7 +33,7 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
   const n = specs.length;
   const cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), mat, n * CYL);
   const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 10), mat, n * BALL);
-  for (const m of [cyl, ball]) { m.castShadow = true; m.frustumCulled = false; }
+  for (const m of [cyl, ball]) { m.castShadow = true; m.frustumCulled = false; m.userData.hide = "people"; }
   const col = new THREE.Color(), pick = (list: number[], k: number) => list[((k % list.length) + list.length) % list.length];
   const yaw = specs.map((p) => p.seatYaw);
   specs.forEach((p, i) => {

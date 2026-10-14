@@ -1,0 +1,130 @@
+<title>ป้าย FPS ผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ป้าย FPS บาง ๆ บนเวทีผังอาคาร 3 มิติ — สามแบบให้เลือก · ฉากเป็นภาพนิ่งจากหน้าจริง ตัวเลขในป้ายเป็นค่าจำลองที่ขยับเหมือนของจริง
+   ป้ายอ่านค่าจากฉากเอง (ไม่ผ่าน React) อัปเดตทุก 0.5 วินาที · เปิด/ปิดจากเมนู "มุมมอง" และจำค่าไว้ในเครื่อง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+/*__CSS:docs/mockups/floorplan-layout-ux-nx.img.css__*/
+
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 14px; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); }
+.mk-ctl h1 { flex: 1 1 240px; margin: 0; font-size: 17px; font-weight: 500; }
+.mk-ctl .nx-seg button { min-height: 44px; padding: 0 14px; }
+.mk-cap { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-soft); max-width: 72ch; }
+.mk-stage { position: relative; height: clamp(360px, 58vh, 613px); border-radius: 18px; border: 1px solid var(--nx-line); background-color: #0b0f12; background-position: center; background-size: cover; overflow: hidden; }
+
+/* ของเดิมบนเวที (ให้เห็นว่าป้ายไม่ชนอะไร) */
+.mk-zoom { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: var(--fb-glass); }
+.mk-zoom span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; font-size: 15px; color: var(--nx-soft); }
+.mk-hint { position: absolute; right: 12px; bottom: 10px; max-width: 60%; font-size: 12.5px; color: rgb(var(--nx-w) / .55); text-align: right; }
+
+/* ---- แบบ A: ตัวเลขจาง ไม่มีพื้น (มุมล่างซ้าย) ---- */
+.fps-a { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 10px; align-items: baseline; font-family: var(--nx-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: rgb(var(--nx-w) / .62); text-shadow: 0 1px 2px rgb(0 0 0 / .55); pointer-events: none; }
+.fps-a b { font-weight: 500; color: rgb(var(--nx-w) / .85); }
+.fps-a .lo { color: var(--nx-warn); }
+
+/* ---- แบบ B: แคปซูลบาง + กราฟเวลาเฟรม (มุมล่างซ้าย) ---- */
+.fps-b { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px 0 12px; border-radius: 999px; border: 1px solid var(--nx-line); background: color-mix(in srgb, var(--nx-surface) 55%, transparent); font-family: var(--nx-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--nx-soft); pointer-events: none; }
+.fps-b b { font-weight: 500; color: var(--nx-text); min-width: 2ch; text-align: right; }
+.fps-b canvas { width: 72px; height: 16px; display: block; }
+
+/* ---- แบบ C: จุดสถานะ + ตัวเลข (มุมล่างซ้าย) ---- */
+.fps-c { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-family: var(--nx-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: rgb(var(--nx-w) / .7); text-shadow: 0 1px 2px rgb(0 0 0 / .55); pointer-events: none; }
+.fps-c i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-ok) 22%, transparent); }
+.fps-c.mid i { background: var(--nx-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-warn) 22%, transparent); }
+.fps-c.bad i { background: var(--nx-crit); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-crit) 22%, transparent); }
+
+/* เมนู "มุมมอง" — ตำแหน่งสวิตช์ */
+.mk-menu { display: grid; gap: 2px; width: min(300px, 100%); padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
+.mk-menu label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-size: 14px; }
+.mk-menu label.new { background: rgb(var(--nx-w) / .05); }
+.mk-menu small { margin-left: auto; font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.mk-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-vm { position: static; width: min(340px, 100%); max-height: none; }
+.mk-sec { display: flex; justify-content: space-between; margin: 4px 12px 2px; font-size: 13px; color: var(--nx-muted); }
+.mk-sec span, .mk-new { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-ok); }
+.mk-new { margin-left: 6px; margin-right: auto; }
+.mk-row > .mk-cap { flex: 1 1 320px; min-width: 0; }
+.mk-cap b { color: var(--nx-text); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .fps-c i { box-shadow: none; } }
+</style>
+
+<div id="wrap"><div class="nasx"><div class="nxfp nxfb mk" id="root">
+  <div class="mk-ctl">
+    <h1>ป้าย FPS บนฉาก 3 มิติ</h1>
+    <div class="nx-seg" role="group" aria-label="แบบ">
+      <button id="v-a" aria-pressed="true">A ตัวเลขจาง</button>
+      <button id="v-b" aria-pressed="false">B แคปซูล + กราฟ</button>
+      <button id="v-c" aria-pressed="false">C จุดสถานะ</button>
+    </div>
+    <div class="nx-seg" role="group" aria-label="จำลองเครื่อง">
+      <button id="s-ok" aria-pressed="true">ลื่น</button>
+      <button id="s-lag" aria-pressed="false">สะดุด</button>
+    </div>
+  </div>
+
+  <div class="mk-stage mk-bg-campus" aria-label="ภาพนิ่งของฉากแคมปัสจากหน้าจริง">
+    <div class="mk-zoom" aria-hidden="true"><span>−</span><span>+</span><span>⟲</span></div>
+    <p class="mk-hint">ลากเพื่อหมุน · ล้อเมาส์เพื่อซูม · กดอาคารเพื่อเข้าไปดูชั้น</p>
+    <div class="fps-a" id="fa"><span><b id="a-fps">60</b> fps</span><span id="a-ms">4.6 ms</span></div>
+    <div class="fps-b" id="fb" hidden><span><b id="b-fps">60</b> fps</span><canvas id="b-cv" width="144" height="32"></canvas></div>
+    <div class="fps-c" id="fc" hidden><i></i><span id="c-fps">60 fps</span></div>
+  </div>
+
+  <div class="mk-row">
+    <div class="nxfp-vmenu mk-vm" role="group" aria-label="ตัวเลือกมุมมอง (ตัวอย่าง)">
+      <button class="row" role="switch" aria-checked="false">หมุนอัตโนมัติ<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true">กลางวัน/กลางคืนตามเวลาจริง<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="false">เลื่อนผังด้วยการลาก<i class="sw" aria-hidden="true"></i></button>
+      <hr>
+      <p class="mk-sec">ซ่อนในฉาก <span>ใหม่</span></p>
+      <button class="row" role="switch" aria-checked="true" data-k="tree">ต้นไม้และป่า<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true" data-k="house">บ้านรอบ ๆ<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true" data-k="car">รถที่วิ่ง<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true" data-k="ppl">คน<i class="sw" aria-hidden="true"></i></button>
+      <hr>
+      <button class="row">แสงและอากาศ<span class="val">ปรับ</span></button>
+      <label class="row">คุณภาพภาพ<span class="val">สูง</span></label>
+      <button class="row" role="switch" aria-checked="true" id="tg">แสดง FPS <span class="mk-new">ใหม่</span><i class="sw" aria-hidden="true"></i></button>
+      <button class="row">บันทึกภาพ<span class="val">PNG</span></button>
+    </div>
+    <p class="mk-cap"><b>ซ่อนในฉาก</b> (สวิตช์เปิด = แสดง): แยกสี่อย่าง ต้นไม้และป่า · บ้านรอบ ๆ (หมู่บ้านข้างเคียง ไม่รวมอาคารของเรา) · รถที่วิ่ง (รถจอดในลานยังอยู่) · คน (ทั้งนอกอาคารและในชั้น) — มีผลทันทีโดยไม่สร้างฉากใหม่ เครื่องนี้จำค่าไว้ · ใช้คู่กับป้าย FPS เพื่อดูว่าอะไรหนักบนเครื่องจริง (ภาพนิ่งใน mockup ไม่เปลี่ยนตาม)<br><br><b>ป้าย FPS ทุกแบบ</b>: วางมุมล่างซ้ายของฉาก (มุมเดียวที่ว่างทั้งตอนปกติและเต็มจอ) ไม่รับการกด ไม่บังการลากหมุน · ตัวเลขเฉลี่ยทุกครึ่งวินาที ไม่กระพริบ · <b>ms</b> = เวลาที่เครื่องใช้วาดหนึ่งเฟรม (ไม่เกิน 16.7 ms = ได้ 60 fps เต็ม) · เปิด/ปิดได้ที่เมนู "มุมมอง" เครื่องนี้จำค่าไว้ ค่าเริ่มต้น = ปิด<br><br>
+    <b>A</b> เงียบที่สุด แค่ตัวหนังสือ เปลี่ยนเป็นสีส้มเมื่อต่ำกว่า 45 fps · <b>B</b> มีกราฟเวลาเฟรม 60 จังหวะล่าสุด เห็นจังหวะสะดุดเป็นแท่งพุ่งขึ้น (เหมาะกับไล่ดูว่ากระตุกตอนไหน) · <b>C</b> จุดสีบอกสถานะ เขียว ≥50 · ส้ม 30–49 · แดง &lt;30 · กด "สะดุด" ด้านบนเพื่อดูตอนเครื่องหนัก</p>
+  </div>
+</div></div></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let lag = false, view = "a"; const hist = [];
+  const pick = (v) => { view = v; for (const k of ["a", "b", "c"]) { $("v-" + k).setAttribute("aria-pressed", String(k === v)); $("f" + k).hidden = k !== v || $("tg").getAttribute("aria-checked") !== "true"; } };
+  for (const k of ["a", "b", "c"]) $("v-" + k).onclick = () => pick(k);
+  $("tg").onclick = () => { $("tg").setAttribute("aria-checked", String($("tg").getAttribute("aria-checked") !== "true")); pick(view); };
+  for (const r of document.querySelectorAll("[data-k]")) r.onclick = () => r.setAttribute("aria-checked", String(r.getAttribute("aria-checked") !== "true"));
+  const W = $("wrap"), mq = matchMedia("(prefers-color-scheme: dark)"), dk = () => { const t = document.documentElement.dataset.theme; W.classList.toggle("dark", t ? t === "dark" : mq.matches); }; dk(); mq.addEventListener("change", dk); new MutationObserver(dk).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  $("s-ok").onclick = () => { lag = false; $("s-ok").setAttribute("aria-pressed", "true"); $("s-lag").setAttribute("aria-pressed", "false"); };
+  $("s-lag").onclick = () => { lag = true; $("s-lag").setAttribute("aria-pressed", "true"); $("s-ok").setAttribute("aria-pressed", "false"); };
+  const cv = $("b-cv"), g = cv.getContext("2d");
+  function draw() {
+    const w = cv.width, h = cv.height, css = getComputedStyle(document.querySelector(".nasx"));
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = css.getPropertyValue("--nx-line").trim() || "rgba(255,255,255,.15)"; g.fillRect(0, h - h * (16.7 / 40) , w, 1);
+    hist.forEach((ms, i) => { const bh = Math.min(h, (ms / 40) * h); g.fillStyle = ms > 22 ? (css.getPropertyValue("--nx-warn").trim() || "#ffb340") : "rgba(255,255,255,.55)"; g.fillRect(i * (w / 60), h - bh, w / 60 - 1, bh); });
+  }
+  function tick() {
+    const n = 30; let sum = 0, worst = 0;
+    for (let i = 0; i < n; i++) { let ms = 4.2 + Math.random() * 1.2; if (lag && Math.random() < 0.18) ms = 24 + Math.random() * 18; sum += ms; worst = Math.max(worst, ms); hist.push(lag ? Math.max(ms, 16.7) : ms); if (hist.length > 60) hist.shift(); }
+    const avg = sum / n, fps = lag ? Math.round(1000 / Math.max(16.7, avg + 9)) : 60;
+    $("a-fps").textContent = fps; $("a-ms").textContent = avg.toFixed(1) + " ms"; $("a-fps").parentElement.className = fps < 45 ? "lo" : "";
+    $("b-fps").textContent = fps; $("c-fps").textContent = fps + " fps";
+    $("fc").className = "fps-c" + (fps < 30 ? " bad" : fps < 50 ? " mid" : "");
+    draw();
+  }
+  tick(); setInterval(tick, 500);
+})();
+</script>
