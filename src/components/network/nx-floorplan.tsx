@@ -385,7 +385,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   useEffect(() => {
     if (!wantCamThumbs) return;
     let dead = false;
-    Promise.all([import("@/lib/floorplan/scene/campus-env"), import("@/lib/floorplan/scene/campus-models").then((x) => x.loadCampusModels())]).then(([m]) => { if (!dead) setCamThumbs((t) => (Object.keys(t).length ? t : m.renderCampusThumbs(CAMPUS_PROP_CATALOG.map((p) => p.type)))); }).catch(() => {});
+    // ภาพย่อใช้รถแบบรวมสี (withoutHQ) — รถแบบคมชัดทำให้วาดภาพย่อนาน 5 วิ หน้าค้างตอนกดโหมดแก้ไข
+    Promise.all([import("@/lib/floorplan/scene/campus-env"), import("@/lib/floorplan/scene/campus-models").then(async (x) => { await x.loadCampusModels(); return x; })]).then(([m, cm]) => { if (!dead) setCamThumbs((t) => (Object.keys(t).length ? t : cm.withoutHQ(() => m.renderCampusThumbs(CAMPUS_PROP_CATALOG.map((p) => p.type))))); }).catch(() => {});
     return () => { dead = true; };
   }, [wantCamThumbs]);
 

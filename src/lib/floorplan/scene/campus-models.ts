@@ -109,7 +109,12 @@ export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
  */
 const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster" };
 const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), hqListeners: (() => void)[] = [];
-let hqDone = false, vehicleEnv: THREE.Texture | null = null;
+let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0;
+/**
+ * ทำงานโดยไม่ใช้รถแบบคมชัด — สำหรับภาพย่อในแถบคลัง (144 px ไม่ต้องคมชัด)
+ * ภาพย่อสร้างตัววาดใหม่ทุกครั้ง รถคมชัดต้องคอมไพล์ shader และอัปโหลดลายผิวใหม่ วัดได้ 5.4 วิ (ไม่ใช้ 0.6 วิ) ทำให้กดโหมดแก้ไขแล้วหน้าค้าง (ผู้ใช้แจ้ง 2569-10-14)
+ */
+export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } finally { hqOff--; } }
 function prepHQ(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = 0.9; } hqMats.add(s); } });
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
@@ -120,7 +125,7 @@ export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = 
 export function onHQModelsReady(f: () => void) { if (hqDone) f(); else hqListeners.push(f); }
 /** รถแบบคมชัดหนึ่งคัน: Object3D ใหม่ (ใช้รูปทรงและวัสดุร่วม) ย่อ/ขยายให้ยาว len เมตร หน้ารถหัน +x (ธรรมเนียมของของวาง) ฐานที่ y = 0 · ยังไม่โหลด/ไม่มี = null */
 export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
-  const h = hqScenes.get(key); if (!h) return null;
+  const h = hqOff ? undefined : hqScenes.get(key); if (!h) return null;
   const inner = h.root.clone(true), k = len / Math.max(h.size.z, 1e-6); inner.scale.setScalar(k); inner.rotation.y = Math.PI / 2;
   const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats] };
 }
