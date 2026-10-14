@@ -809,7 +809,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let swallowClick = false;
   /** กำลังลากของรอบแคมปัสที่เลือกอยู่: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น · x, z = ตำแหน่งใหม่ (กรอบเน้นตามเคอร์เซอร์ ตัวชิ้นย้ายตอนปล่อย) */
   /** กำลังลากของวางหรือโต๊ะที่เลือกอยู่ในชั้น: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น (พิกัดของกลุ่มชั้น) · x, y = ตำแหน่งใหม่เป็นสัดส่วน */
-  let itemDrag: { kind: "prop" | "desk"; id: number; fl: FloorG; ox: number; oz: number; x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
+  let itemDrag: { kind: "prop" | "desk"; id: number; fl: FloorG; ox: number; oz: number; x: number; y: number; sx: number; sy: number; moved: boolean; /** ชิ้นที่ยังไม่ได้เลือก — เลือกให้เมื่อเริ่มลาก · กดแล้วไม่ลาก = กดเลือกตามปกติ */ fresh: boolean } | null = null;
+  /** นิ้วที่แตะฉากอยู่ (จอสัมผัส) — สองนิ้ว = บีบซูม ยกเลิกการหมุน/ลากที่เริ่มจากนิ้วแรก */
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: { d: number; zoom: number } | null = null;
+  const touchGap = () => { const [a, c] = [...touches.values()]; return Math.hypot(a.x - c.x, a.y - c.y); };
   const floorPoint = (fl: FloorG, e: PointerEvent) => { aimRay(e); return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -fl.g.position.y), groundHit) ? fl.g.worldToLocal(groundHit.clone()) : null; };
   let campDrag: { id: number; ox: number; oz: number; x: number; z: number; sx: number; sy: number; moved: boolean; /** ชิ้นที่ยังไม่ได้เลือก — เลือกให้เมื่อเริ่มลาก */ fresh: boolean } | null = null;
 
@@ -923,12 +927,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   function onDown(e: PointerEvent) {
     const t = e.target as HTMLElement, pinEl = t.closest<HTMLElement>("[data-pid]");
+    if (e.pointerType === "touch" && !t.closest("button, input, a, select, [data-ui]")) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { pinch = { d: touchGap() || 1, zoom }; drag = null; itemDrag = null; campDrag = null; pinDrag = null; return; }
+      if (touches.size > 2) return;
+    }
     if (pinEl && view.canMove && level() === "floor") { pinDrag = { pid: Number(pinEl.dataset.pid), el: pinEl, sx: e.clientX, sy: e.clientY, moved: false, x: 0, y: 0 }; return; }
     if (t.closest("button, input, a, select, [data-ui]")) return;
     if (view.edit && level() === "floor" && !view.armed && !view.wall && !view.pan && !view.shell && e.button === 0 && !e.shiftKey) {
       const fl = floorOf(view.b!, view.f!), h = fl ? cast(e, [...fl.propHits, ...fl.deskHits]) : null, pid = h?.object.userData.prop as number | undefined, did = h?.object.userData.desk as number | undefined;
-      const it = pid !== undefined && pid === selId ? props.find((p) => p.id === pid) : did !== undefined && did === view.selDesk ? desks.find((d) => d.id === did) : undefined, l = fl && it ? floorPoint(fl, e) : null;
-      if (fl && it && l) { const [ix0, iz0] = toLocal(it.x, it.y); itemDrag = { kind: pid !== undefined && pid === selId ? "prop" : "desk", id: it.id, fl, ox: l.x - ix0, oz: l.z - iz0, x: it.x, y: it.y, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+      // ผลตรวจ UX 2569-10-14: กดค้างที่ของวางหรือโต๊ะชิ้นไหนก็ได้แล้วลากได้เลย ไม่ต้องกดเลือกก่อน (ชิ้นที่ล็อกไม่อยู่ใน propHits)
+      const it = pid !== undefined ? props.find((p) => p.id === pid) : did !== undefined ? desks.find((d) => d.id === did) : undefined, l = fl && it ? floorPoint(fl, e) : null;
+      if (fl && it && l) { const [ix0, iz0] = toLocal(it.x, it.y), kind = pid !== undefined ? "prop" : "desk"; itemDrag = { kind, id: it.id, fl, ox: l.x - ix0, oz: l.z - iz0, x: it.x, y: it.y, sx: e.clientX, sy: e.clientY, moved: false, fresh: kind === "prop" ? pid !== selId : did !== view.selDesk }; return; }
     }
     if (view.edit && level() === "campus" && !view.campusGhost && !view.pan && campusPart && e.button === 0 && !e.shiftKey) {
       const it = campusGrab(e);
@@ -937,10 +947,13 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: !!view.pan || e.shiftKey || e.button === 1 || e.button === 2, gx: goal.x, gz: goal.z };
   }
   function onMove(e: PointerEvent) {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { if (touches.size >= 2) zoom = clamp(pinch.zoom * (touchGap() / pinch.d), 0.5, 4); return; }
     if (itemDrag) {
       const d = itemDrag; if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 5) d.moved = true;
+      if (d.moved && d.fresh) { d.fresh = false; if (d.kind === "prop") events.onProp?.(d.id); else events.onDesk(d.id); }
       const l = d.moved ? floorPoint(d.fl, e) : null;
-      if (l) { const lx = snapL(l.x - d.ox), lz = snapL(l.z - d.oz); d.x = clamp((lx + PLATE_W / 2) / PLATE_W, 0, 1); d.y = clamp((lz + PLATE_D / 2) / PLATE_D, 0, 1); if (d.kind === "prop" && selMesh?.visible) selMesh.position.set(lx, 0.05, lz); }
+      if (l) { const lx = snapL(l.x - d.ox), lz = snapL(l.z - d.oz); d.x = clamp((lx + PLATE_W / 2) / PLATE_W, 0, 1); d.y = clamp((lz + PLATE_D / 2) / PLATE_D, 0, 1); if (d.kind === "prop" && selId === d.id && selMesh?.visible) selMesh.position.set(lx, 0.05, lz); }
       return;
     }
     if (campDrag) {
@@ -997,7 +1010,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     else if (drag.moved) { goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, 0.12, 1.53); }
   }
   function onUp(e: PointerEvent) {
-    if (itemDrag) { const d = itemDrag; itemDrag = null; if (d.moved) (d.kind === "prop" ? events.onPropMove : events.onDeskMove)?.(d.id, d.x, d.y); return; }
+    touches.delete(e.pointerId);
+    // ยกนิ้วระหว่างบีบซูม: จบการบีบเมื่อเหลือนิ้วน้อยกว่าสอง และไม่นับเป็นการกด
+    if (pinch) { if (touches.size < 2) { pinch = null; touches.clear(); } return; }
+    if (itemDrag) {
+      const d = itemDrag; itemDrag = null;
+      if (d.moved) { (d.kind === "prop" ? events.onPropMove : events.onDeskMove)?.(d.id, d.x, d.y); return; }
+      // กดแล้วไม่ได้ลาก = กดเลือกตามปกติ (ทางเดียวกับการกดในฉาก)
+      drag = { x: e.clientX, y: e.clientY, yaw: goal.yaw, el: goal.el, moved: false, pan: false, gx: goal.x, gz: goal.z };
+    }
     if (campDrag) {
       const d = campDrag; campDrag = null; viewEl.style.cursor = "";
       if (d.moved) { events.onCampusMove?.(d.id, d.x, d.z); return; }
@@ -1055,6 +1076,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   viewEl.addEventListener("wheel", onWheel, { passive: false });
+  const onCancel = (e: PointerEvent) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  window.addEventListener("pointercancel", onCancel);
   viewEl.addEventListener("click", onClickCapture, true);
   viewEl.addEventListener("contextmenu", onContext);
   const ro = new ResizeObserver(() => { size(); flush(); });
@@ -1087,7 +1110,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
-      viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext);
+      viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
       for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); renderer.dispose();
     },
   };

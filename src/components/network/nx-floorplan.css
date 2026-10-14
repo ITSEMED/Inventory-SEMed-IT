@@ -192,6 +192,8 @@
 /* ═══ แบบ B "ตึกโปร่งแสง" — เวทีเดียวเป็นฉาก three.js ตามโหมดสีของแอป ═══ */
 .nxfb { --fb-glass: color-mix(in srgb, var(--nx-surface) 72%, transparent); }
 .nxfb-view { position: relative; height: clamp(420px, 66vh, 760px); overflow: hidden; touch-action: pan-y; cursor: grab; background: radial-gradient(90% 70% at 50% 0, rgb(var(--nx-w) / .07), transparent 70%), var(--nx-bg); }
+/* โหมดแก้ไขและเต็มจอ: นิ้วเดียวลากขึ้นลง = เอียงกล้อง (ไม่เลื่อนหน้า) · สองนิ้ว = บีบซูม (floor-scene.ts) — นอกสองโหมดนี้ลากขึ้นลงยังเลื่อนหน้าได้ตามเดิม */
+.nxfp.ed .nxfb-view, .nxfp.hud .nxfb-view { touch-action: none; }
 .nxfb-view.arm { cursor: crosshair; }
 .nxfb-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .nxfb-ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
