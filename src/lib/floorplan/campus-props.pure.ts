@@ -62,6 +62,8 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
+  { type: "ventury", label: "รถตู้ Toyota Hiace Ventury (รถบริษัท)", hint: "ขาว", w: 4.74, d: 2.29, h: 1.93, size: "none" },
+  { type: "coaster", label: "มินิบัส Toyota Coaster (รถบริษัท)", hint: "สีครีม", w: 6.99, d: 2.36, h: 2.43, size: "none" },
   { type: "xenon", label: "กระบะตู้ทึบ TATA Xenon (รถบริษัท)", hint: "แค็บตอนเดียว ตู้ทึบขาว", w: 5.6, d: 2.03, h: 2.69, size: "none" },
 ];
 const TALL = new Set(["wall", "fence", "hedge", "canopy", "block", "shop", "tree", "guard", "lamp", "parklamp", "spotlight", "solar", "cctv", "sgate", "wicket", "meshfence", "covidbooth", "woodshed", "slope", "flag", "pole", "transformer", "shrine", "signpost"]);
@@ -69,7 +71,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car", xenon: "car", hilux: "car",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง

@@ -9,6 +9,8 @@
 | `mini-cooper-se.glb` | รถมินิ ทำให้เป็นรุ่น Cooper SE (ชนิด `mini`) | Mini Cooper S Facelift | Car2022 | CC-BY 4.0 | https://sketchfab.com/3d-models/2baca439d2494e02b99596014b49ebd3 |
 | `toyota-hilux-canopy.glb` | รถบริษัท กระบะ Toyota Hilux หลังคาไฟเบอร์ (ชนิด `hilux`) | Toyota_hilux_revo_prerunner_2021_remix | HiQ3D (ดัดแปลงจากงานของ Asadawut.Kaewma) | CC-BY 4.0 | https://sketchfab.com/3d-models/48bf29f9a5b042119ac6618b0105537b |
 | `toyota-chr.glb` | รถบริษัท Toyota C-HR (ชนิด `chr`) | Toyota C-HR 2020 | ItsDiyor | CC-BY 4.0 | https://sketchfab.com/3d-models/toyota-c-hr-2020-bc9bf0f48e174e918a5187dd1de019f8 |
+| `toyota-hiace-ventury.glb` | รถบริษัท รถตู้ Toyota Hiace Ventury (ชนิด `ventury`) | Low Poly 2013 Toyota HiAce | Alvin.Woodly | CC-BY 4.0 | https://sketchfab.com/3d-models/f83b4ed4d8534efb81def77b6c1b642d |
+| `toyota-coaster.glb` | รถบริษัท มินิบัส Toyota Coaster (ชนิด `coaster`) | toyota coaster 2017 | Emmetv96 | CC-BY 4.0 | https://sketchfab.com/3d-models/b59e858adf6944ecba44bd4ce88acfa5 |
 | `tata-xenon-box.glb` | รถบริษัท กระบะตู้ทึบ TATA Xenon Single Cab (ชนิด `xenon` และรถที่วิ่งรับส่งของในซอย) | — | ปั้นขึ้นเองในโปรเจกต์นี้จากรูปถ่ายคันจริง (ไม่มีโมเดลสาธารณะของรุ่นนี้) | ไม่มีสัญญาอนุญาตภายนอก | — |
 | `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
@@ -17,6 +19,6 @@
 
 สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีของพืช ขอนไม้ และหิน ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
 
-ไฟล์ที่ผ่านการแปลงก่อนนำมาใช้ (แก้ไฟล์แล้ว — ตัดลายผิวและภายในห้องโดยสาร แบ่งชิ้นตามสี ลดจำนวนสามเหลี่ยมเหลือราว 12,000–15,000 ทุกไฟล์): `ford-mustang.glb` หมุนให้หน้ารถหันทางเดียวกับคันอื่น · `mini-cooper-se.glb` หลังคาดำ ฝาครอบกระจกมองข้างและแถบกระจังสีเหลืองให้เป็นรุ่น Cooper SE · `toyota-hilux-canopy.glb` เติมหลังคาไฟเบอร์ (กระจกข้างและหลัง) และแร็คหลังคาตามรถจริงของบริษัท · `toyota-chr.glb` — ตัดลายผิว (texture) ทิ้ง แบ่งชิ้นตามสีที่อ่านจากลายผิว แยกหลังคาเป็นชิ้นของตัวเอง (ทาสีดำตามคันจริง) และลดจำนวนสามเหลี่ยมจากราว 200,000 เหลือราว 12,000
+ไฟล์ที่ผ่านการแปลงก่อนนำมาใช้ (แก้ไฟล์แล้ว — ตัดลายผิวและภายในห้องโดยสาร แบ่งชิ้นตามสี ลดจำนวนสามเหลี่ยมเหลือราว 12,000–15,000 ทุกไฟล์): `ford-mustang.glb` หมุนให้หน้ารถหันทางเดียวกับคันอื่น · `mini-cooper-se.glb` หลังคาดำ ฝาครอบกระจกมองข้างและแถบกระจังสีเหลืองให้เป็นรุ่น Cooper SE · `toyota-hilux-canopy.glb` เติมหลังคาไฟเบอร์ (กระจกข้างและหลัง) และแร็คหลังคาตามรถจริงของบริษัท · `toyota-hiace-ventury.glb` เติมกระจกช่วงท้าย (ไฟล์ต้นฉบับเป็นรุ่นตู้ทึบ) · `toyota-coaster.glb` ขยายเป็นความยาวจริง 6.99 ม. และแบ่งชิ้นตามสีจากลายผิว · `toyota-chr.glb` — ตัดลายผิว (texture) ทิ้ง แบ่งชิ้นตามสีที่อ่านจากลายผิว แยกหลังคาเป็นชิ้นของตัวเอง (ทาสีดำตามคันจริง) และลดจำนวนสามเหลี่ยมจากราว 200,000 เหลือราว 12,000
 
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
