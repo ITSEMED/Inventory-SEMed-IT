@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ExternalLink, Link2, Pencil, Plus, Printer } from "lucide-react";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import {
   PROC_CLOSED, PROC_STATUS_TH, procColumnOf, outstandingQty, outstandingSummary, isDropped, isPartiallyIssued, isPastNeeded, pendingReason, lineIssueState,
@@ -26,6 +26,7 @@ import type { ProcRow, ProcItemRow, ProcIssueEvent } from "@/lib/queries/procure
 import "@/styles/nx-theme.css";
 import "@/components/stock/nx-stock.css";
 import "./nx-procurement.css";
+import "@/components/service-desk/nx-requests.css";
 import "./nx-procurement-detail.css";
 
 /**
@@ -48,13 +49,15 @@ export type TicketTrack = {
   headline: string;
   tone: "late" | "ok" | "";
   neededLabel: string;
-  steps: { key: string; label: string; state: "done" | "active" | "todo" | "dead"; sub: string }[];
+  steps: { key: string; label: string; state: "done" | "active" | "todo" | "dead"; sub: string; who: string | null }[];
   qtyIssued: number; qtyTotal: number; rejected: number; cancelled: number;
 };
 export type TicketFact = { label: string; when: string; by: string | null; note: string | null };
 export type TicketAudit = { id: number; summary: string; by: string | null; when: string };
 
 const STATUS_TONE: Record<ProcColumnKey, string> = { requested: "none", verified: "low", awaiting: "none", issued: "ok", rejected: "out" };
+/** สีของขั้นปัจจุบันบนราง — รอ IT = ส้ม (ต้องลงมือ) ต่างจากป้ายสถานะที่เป็นสีเทา */
+const RAIL_TONE: Record<ProcColumnKey, string> = { requested: "var(--nx-warn)", verified: "var(--nx-warn)", awaiting: "var(--nx-info)", issued: "var(--nx-ok)", rejected: "var(--nx-crit)" };
 const PRIORITY_TH: Record<string, string> = { low: "ไม่เร่ง", medium: "ปกติ", high: "เร่งด่วน" };
 const LINE_CLASS: Record<LineIssueState, string> = { go: "go", short: "short", wait: "wait", done: "ok", dropped: "drop" };
 
@@ -91,6 +94,11 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
   const onHandOf = (i: ProcItemRow) => (i.stockItemId != null ? stockById.get(i.stockItemId)?.onHand ?? null : null);
   const outstanding = outstandingSummary(row.items);
+  // รางขั้น: ขั้นปัจจุบัน = ขั้นที่กำลังทำ · ใบที่ปิดแล้ว (จ่ายครบ/ไม่อนุมัติ/ยกเลิก) หยุดที่ขั้นสุดท้ายและไม่วิ่ง
+  const railActive = track ? track.steps.findIndex((s) => s.state === "active" || s.state === "dead") : -1;
+  const railAt = track ? (railActive >= 0 ? railActive : track.steps.length - 1) : 0;
+  const railStill = closed || railActive < 0;
+  const railTone = RAIL_TONE[col];
 
   // ของที่ขอแบ่งตามสิ่งที่ต้องทำ — ของที่ต้องลงมืออยู่บนเสมอ
   const todo = row.items.filter((i) => pendingReason(i) === "ready");
@@ -390,11 +398,22 @@ export function ProcurementTicketNx({ row, departments, sites, categories, stock
             <b className={track.tone || undefined}>{track.headline}</b>
             <span>ต้องการของภายใน {track.neededLabel}{!closed && outstanding.qty > 0 ? ` · ค้างจ่าย ${outstanding.qty.toLocaleString()} ชิ้น` : ""}</span>
           </div>
-          <ol className="nxpd-steps">
-            {track.steps.map((s) => (
-              <li key={s.key} className={s.state === "active" ? "now" : s.state === "todo" ? undefined : s.state}><b>{s.label}</b><small title={s.sub}>{s.sub}</small></li>
-            ))}
-          </ol>
+          {/* รางแสงตัวเดียวกับขั้นของงานในหน้าคำร้อง/ใบซ่อม (nx-requests.css) — มีสีเฉพาะขั้นปัจจุบัน สีตามสถานะของใบ */}
+          <div className={cn("nxr-rail nxpd-rail", railStill && "done")} style={{ "--c": railTone, "--n": track.steps.length, "--f": `${track.steps.length > 1 ? (railAt / (track.steps.length - 1)) * 100 : 100}%` } as CSSProperties}>
+            <div className="track" aria-hidden="true"><span className="fill" /></div>
+            <ol>
+              {track.steps.map((s, i) => (
+                <li key={s.key} className={i === railAt ? "now" : s.state === "done" ? "ok" : undefined} aria-current={i === railAt ? "step" : undefined}>
+                  <i aria-hidden="true" />
+                  <div className="lab">
+                    <b>{s.label}</b>
+                    <span>{s.sub}</span>
+                    {s.who && <span className="who" title={s.who}>{s.who}</span>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
           {track.qtyTotal > 0 && (
             <div className="nxpd-bar" role="img" aria-label={`จ่ายแล้ว ${track.qtyIssued} จาก ${track.qtyTotal} ชิ้น`}>
               <i style={{ "--p": `${(track.qtyIssued / track.qtyTotal) * 100}%` } as CSSProperties} />

@@ -129,8 +129,12 @@ export default async function ProcurementDetailPage({ params, searchParams }: {
         : s.key === "awaiting" && summary.awaitingStock > 0 ? `${summary.awaitingStock} รายการ`
         : s.key === "issued" && summary.qtyTotal > 0 ? `${summary.qtyIssued}/${summary.qtyTotal} ชิ้น` : null;
       // ใบเก่าที่คีย์ก่อนแก้บั๊กบันทึกเวลา — บอกตรง ๆ ห้าม backfill ด้วย createdAt (จะเป็นเวลาปลอม)
-      const when = at ? formatDateTime(at) : s.state === "done" && s.key !== "review" && s.key !== "awaiting" ? "ไม่ได้บันทึกเวลา" : s.state === "done" ? null : "รอดำเนินการ";
-      return { key: s.key, label: s.label, state: dead && s.key === "issued" ? "dead" : s.state, sub: [when, who].filter(Boolean).join(" · ") };
+      const isDead = dead && s.key === "issued";
+      const when = at ? formatDateTime(at)
+        : isDead ? (request.closedAt ? formatDateTime(request.closedAt) : "ปิดเรื่องแล้ว")
+        : s.state === "done" ? (s.key !== "review" && s.key !== "awaiting" ? "ไม่ได้บันทึกเวลา" : "ผ่านแล้ว")
+        : s.state === "active" ? "ตอนนี้อยู่ขั้นนี้" : "ยังไม่ถึง";
+      return { key: s.key, label: isDead ? (request.status === "rejected" ? "ไม่อนุมัติ" : "ยกเลิกคำขอ") : s.label, state: isDead ? "dead" : s.state, sub: when, who };
     }),
     qtyIssued: summary.qtyIssued, qtyTotal: summary.qtyTotal, rejected: summary.rejected, cancelled: summary.cancelled,
   };

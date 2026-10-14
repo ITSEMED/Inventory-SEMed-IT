@@ -13,11 +13,8 @@
 .nxpd-th { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; justify-content: space-between; }
 .nxpd-th b { font-size: 16px; font-weight: 500; } .nxpd-th b.late { color: var(--nx-crit); } .nxpd-th b.ok { color: var(--nx-ok); }
 .nxpd-th span { font-size: 13.5px; color: var(--nx-soft); }
-.nxpd-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 0; list-style: none; }
-.nxpd-steps li { display: grid; gap: 3px; padding: 10px 12px 0 0; border-top: 3px solid rgb(var(--nx-w) / .12); font-size: 13.5px; min-width: 0; }
-.nxpd-steps li.done { border-top-color: var(--nx-ok); } .nxpd-steps li.now { border-top-color: var(--nx-text); } .nxpd-steps li.dead { border-top-color: var(--nx-crit); }
-.nxpd-steps b { font-weight: 500; } .nxpd-steps li:not(.done):not(.now):not(.dead) b { color: var(--nx-muted); font-weight: 400; }
-.nxpd-steps small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ขั้นของใบใช้รางแสงของ nx-requests.css (.nxr-rail) — ที่นี่แค่บรรทัดชื่อคนไม่ใช้ตัวอักษร mono และตัดเมื่อยาว */
+.nxpd-rail .lab span.who { font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxpd-bar { display: grid; gap: 6px; }
 .nxpd-bar i { display: block; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / .1); overflow: hidden; }
 .nxpd-bar i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 4px; background: var(--nx-ok); }
@@ -71,11 +68,10 @@
 .nxpd-log li:first-child { border-top: 0; padding-top: 0; }
 .nxpd-log small { font-size: 13px; color: var(--nx-muted); }
 
+/* จอแคบ: ธีมซ่อนบรรทัดรองตาม container ชื่อ nxr ซึ่งหน้านี้ไม่มี — ตั้งเองที่ .nxsk */
+@container (max-width: 560px) { .nxpd-rail .lab b { font-size: 13px; } .nxpd-rail li:not(.now) .lab span { display: none; } }
 @container (max-width: 1100px) { .nxpd-cols { grid-template-columns: minmax(0, 1fr); } }
 @container (max-width: 860px) {
-  .nxpd-steps { grid-auto-flow: row; grid-auto-columns: auto; gap: 0; }
-  .nxpd-steps li { border-top: 0; border-left: 3px solid rgb(var(--nx-w) / .12); padding: 6px 0 6px 12px; }
-  .nxpd-steps li.done { border-left-color: var(--nx-ok); } .nxpd-steps li.now { border-left-color: var(--nx-text); } .nxpd-steps li.dead { border-left-color: var(--nx-crit); }
   .nxpd-lh { display: none !important; }
   /* จอแคบ: ชื่ออยู่บน ตัวเลขเรียงต่อกันในบรรทัดเดียวมีคำกำกับ */
   .nxpd-lt { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-left: 38px; align-items: baseline; }
