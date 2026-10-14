@@ -151,6 +151,31 @@
 .nxfp .nxfp-dev.ptype { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .nxfp .nxfp-dev.sub { padding-left: 34px; min-height: 52px; }
 .nxfp-rot { transform: rotate(180deg); }
+/* สถานะและงานซ่อมของอุปกรณ์บนผัง (mockup docs/mockups/floorplan-status-nx — ผู้ใช้เลือก 2569-10-14) */
+.nxfp .nxfp-prob { display: inline-flex; align-items: center; gap: 8px; }
+.nxfp-prob > i, .nxfp-pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-crit); flex: none; display: inline-block; }
+.nxfp-pdot { margin-right: 8px; vertical-align: middle; } .nxfp-pdot.warn { background: var(--nx-warn); }
+.nxfp-prob b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.nxfp-rep { display: grid; gap: 10px; padding-top: 4px; }
+.nxfp-rst { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxfp-rst > i { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-ok); }
+.nxfp-rst.warn { color: var(--nx-warn); } .nxfp-rst.warn > i { background: var(--nx-warn); }
+.nxfp-rst.crit { color: var(--nx-crit); } .nxfp-rst.crit > i { background: var(--nx-crit); }
+.nxfp-rtk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; min-height: 44px; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 7%, var(--nx-surface)); color: inherit; text-decoration: none; }
+.nxfp-rtk b { font-weight: 500; font-family: var(--nx-mono); font-size: 14px; }
+.nxfp-rtk small { grid-column: 1; font-size: 13px; color: var(--nx-soft); }
+.nxfp-rtk em { grid-row: 1 / 3; grid-column: 2; font-style: normal; font-size: 13px; color: var(--nx-soft); }
+.nxfp-rhist { font-size: 13px; color: var(--nx-soft); }
+.nxfp-rhist a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); text-decoration: underline; }
+.nxfp-racts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nxfp .nxfp-racts .nx-chip { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.nxfp .nxfp-racts .nx-chip.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nxfp .nxfp-pend .nx-chip.crit { color: var(--nx-crit); }
+/* แถบคลัง: ปุ่มย่อ/ขยาย และขอบขวาของแถวหมวดจางลง บอกว่ายังเลื่อนไปหมวดอื่นได้ */
+.nxfp-bhead { display: flex; align-items: center; }
+.nxfp-bhead .nxfp-bcat { flex: 1 1 0; min-width: 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.nxfp .nxfp-bmin { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 12px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxfp-build.min .nxfp-bitems { display: none; }
 .nxfp-pchips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 8px; scrollbar-width: thin; }
 .nxfp .nxfp-pchips button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
 .nxfp .nxfp-pchips button[aria-pressed="true"] { color: var(--nx-text); border-color: var(--nx-text); background: rgb(var(--nx-w) / .08); font-weight: 500; }

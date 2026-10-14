@@ -136,8 +136,9 @@ function MaintenanceHistoryCard({
   );
 }
 
-export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
+export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string }> }) {
   const { assetId } = await params;
+  const { repair: repairParam } = await searchParams;
   const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([
     hasCap("asset:update"),
     hasCap("asset:delete"),
@@ -285,6 +286,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
    * (ใบซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + เคยมีเคสเครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด)
    * ใบเฉพาะชิ้นส่วนไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้ — ป้ายชิ้นส่วนมีของตัวเองอยู่แล้ว
    */
+  // วางบนผังอาคารแล้วหรือยัง (ของวางที่ผูกกับเครื่องนี้) — ใช้แสดงปุ่ม "ดูตำแหน่งบนผัง"
+  const placedOnMap = !!(await prisma.floorProp.findFirst({ where: { assetId: asset.id }, select: { id: true } }));
   const openWholeMachineTicket = openTicketRows.find((t) => t.assetComponentId == null) ?? null;
   // ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูกค่าเปลี่ยนแบต UPS ได้ทั้งตอนสร้างใหม่และแก้ไขย้อนหลัง
   // (openTickets ด้านบนยังใช้กับ PrinterTonerHistory ที่ยังเป็นแบบเดิม — ผูกได้เฉพาะใบที่เปิดอยู่)
@@ -711,8 +714,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               locations={assetLocations}
               needsDisposal={isComputer}
               openRepair={openWholeMachineTicket ? { ticketNo: openWholeMachineTicket.ticketNo, type: openWholeMachineTicket.type } : null}
+              autoRepair={repairParam === "1"}
               compact="mobile"
             />
+            {placedOnMap && (
+              // เครื่องที่วางบนผังอาคารแล้ว (อุปกรณ์บนผัง — CONTEXT.md): เปิดผังที่ชั้นนั้นและเลือกเครื่องให้
+              <Link className="nx-chip nxai-map" href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}>ดูตำแหน่งบนผัง</Link>
+            )}
             {canDelete && (
               <div className="hidden sm:contents">
                 <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />

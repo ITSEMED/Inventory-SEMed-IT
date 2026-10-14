@@ -588,6 +588,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
           // ไฟสถานะของเครื่องที่ผูกทะเบียน: เขียว = ปกติ · ส้ม = ส่งซ่อม/ประกันใกล้หมด · แดง = เลิกใช้แล้วแต่ยังอยู่บนผัง (สองอย่างหลังกะพริบ)
           const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(new THREE.MeshBasicMaterial({ color: p.tone === "ok" ? 0x36d39f : p.tone === "warn" ? 0xf0a030 : 0xff5d55 })));
           lamp.position.set(px, def.h * p.scale + 0.2, pz); lamp.scale.set(ix, 1, iz); g.add(lamp); if (p.tone !== "ok") beacons.push({ m: lamp, fl, ph: p.id * 0.7 });
+          // เครื่องที่มีปัญหา: วงบนพื้นรอบตัวเครื่อง ให้เห็นจากไกลโดยไม่ต้องเพิ่มป้าย (ของติดเพดานก็วาดวงที่พื้นใต้ตัวเครื่อง)
+          if (p.tone !== "ok") { const r = Math.max(def.w, def.d) * p.scale * 0.6 + 0.25, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.12, 40).rotateX(-Math.PI / 2), M(new THREE.MeshBasicMaterial({ color: p.tone === "warn" ? 0xf0a030 : 0xff5d55, depthWrite: false }), 0.9)); ring.position.set(px, 0.035, pz); ring.scale.set(ix, 1, iz); ring.renderOrder = 2; g.add(ring); }
         }
         // เจ้าหน้าที่ประจำจุด: นั่งนานกว่าพนักงานทั่วไป ลุกไปทีละเส้นทาง และไม่ลุกตอนมีลูกค้าอยู่หน้าจุด
         (p.staff ?? []).forEach((st, k) => {

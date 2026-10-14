@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarDays, Check, CirclePause, CirclePlay, Copy, PackageCheck, Paperclip, Pencil, Phone, Printer, ShieldCheck, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CirclePause, CirclePlay, Copy, PackageCheck, Paperclip, Pencil, Phone, Printer, ShieldCheck, XCircle, MapPin } from "lucide-react";
 import type { ClaimOutcome, RepairType } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { nxFontVars } from "@/styles/nx-fonts";
@@ -39,7 +39,7 @@ export type RepairTicketViewData = {
   /** สีของสถานะ/ราง — muted = ไม่มีสี (รอส่ง/ยกเลิก) */
   tone: "info" | "warn" | "ok" | "muted";
   symptom: string | null;
-  asset: { dbId: number; assetId: string; name: string; serialNo: string | null; categoryCode: string };
+  asset: { dbId: number; assetId: string; name: string; serialNo: string | null; categoryCode: string; /** วางบนผังอาคารแล้ว (มีลิงก์ "ดูตำแหน่งบนผัง") */ onMap?: boolean };
   /** บรรทัดรองใต้ชื่อเครื่อง: ผู้ใช้/แผนก · อยู่ที่ร้านไหน */
   whereLine: string;
   phone: { number: string; name: string | null } | null;
@@ -336,6 +336,7 @@ export function RepairTicketNxView({ data: t, rcaSlot }: { data: RepairTicketVie
             <span className="sub">
               {t.asset.serialNo && <span className="sn">S/N <span className="nxvt-mono" translate="no">{t.asset.serialNo}</span><CopyButton value={t.asset.serialNo} what=" S/N" /></span>}
               {t.whereLine && <span>{t.whereLine}</span>}
+              {t.asset.onMap && <Link className="nxvt-call" href={`/network/floorplan?asset=${encodeURIComponent(t.asset.assetId)}`}><MapPin aria-hidden="true" />ดูตำแหน่งบนผัง</Link>}
               {t.phone && <a className="nxvt-call" href={`tel:${t.phone.number.replace(/[^0-9+]/g, "")}`}><Phone aria-hidden="true" />{t.phone.number}{t.phone.name ? <small>{t.phone.name}</small> : null}</a>}
             </span>
           </div>

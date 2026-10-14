@@ -630,8 +630,9 @@ export function propVisitSpot(p: PlacedProp, size?: PlateSize | null): [number, 
  * สถานะของของวางที่ผูกทะเบียน จากสถานะเครื่องและวันหมดประกัน — ฉากวาดไฟสถานะเหนือของ การ์ดแสดงข้อความ
  * crit = ชำรุด/สูญหาย/โอนออกแต่ยังอยู่บนผัง · warn = ส่งซ่อม หรือประกันจะหมดใน 30 วัน · ok = ปกติ (ประกันที่หมดไปแล้วไม่นับเป็นเตือน — มีมากเกินไป)
  */
-export function propTone(status: string, warrantyDays: number | null): "ok" | "warn" | "crit" {
-  if (status === "retired" || status === "lost" || status === "transferred") return "crit";
+export function propTone(status: string, warrantyDays: number | null, openTicket = false): "ok" | "warn" | "crit" {
+  // มีใบซ่อมเปิดอยู่ = ต้องตาม (แดง) แม้สถานะในทะเบียนยังเป็นใช้งาน — ผู้ใช้ตกลง 2569-10-14 (ปุ่มกรอง "มีปัญหา" บนผัง)
+  if (openTicket || status === "retired" || status === "lost" || status === "transferred") return "crit";
   if (status === "repair" || (warrantyDays !== null && warrantyDays >= 0 && warrantyDays <= 30)) return "warn";
   return "ok";
 }

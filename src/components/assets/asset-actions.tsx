@@ -52,6 +52,7 @@ export function AssetActions({
   nx = false,
   needsDisposal = false,
   openRepair = null,
+  autoRepair = false,
 }: {
   assetId: number;
   /** Asset.assetId (รหัสที่คนอ่าน) — ใช้แสดงในฟอร์มส่งซ่อม/เคลม */
@@ -71,6 +72,8 @@ export function AssetActions({
   /** ใบซ่อมทั้งเครื่องที่เปิดค้างอยู่ (ถ้ามี) — ไดอะล็อก "รับกลับจากซ่อม" ต้องรู้ว่าเป็นใบเคลมไหม
    *  เพื่อถามผลเคลมด้วย ไม่งั้น closeRepair จะปฏิเสธและกลายเป็นทางตันที่ไม่มีช่องให้กรอก */
   openRepair?: { ticketNo: string; type: RepairType } | null;
+  /** เปิดหน้าต่างส่งซ่อมทันทีเมื่อโหลดหน้า (ลิงก์ "เปิดใบซ่อม" จากผังอาคาร ?repair=1) — ไม่เปิดถ้าเครื่องมีใบซ่อมค้างหรือสถานะส่งซ่อมไม่ได้ */
+  autoRepair?: boolean;
   /**
    * โหมดกระชับ: แสดงปุ่มหลักตัวเดียว ที่เหลือยุบเข้าเมนู "…"
    *
@@ -301,6 +304,8 @@ export function AssetActions({
   const assetName = assetIdStr ?? assetLabel ?? String(assetId);
   const hasRepairAction = plan.lead === "repair" || plan.rest.includes("repair");
   const hasTransferOutAction = plan.rest.includes("transferOut");
+  const autoRepaired = useRef(false);
+  useEffect(() => { if (autoRepair && !autoRepaired.current && hasRepairAction && !openRepair) { autoRepaired.current = true; setRepairOpen(true); } }, [autoRepair, hasRepairAction, openRepair]);
 
   /**
    * แถวปุ่ม 1 แถว — เขียนเป็นฟังก์ชันธรรมดา (ไม่ใช่คอมโพเนนต์ย่อย จะได้ไม่ remount ทุก render)

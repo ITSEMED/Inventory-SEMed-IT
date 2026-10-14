@@ -158,7 +158,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [buildings, setBuildings] = useState(propBuildings);
   useEffect(() => setBuildings(withPend(propBuildings)), [propBuildings]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** ?asset=<รหัสเครื่อง> (ลิงก์ "ดูตำแหน่งบนผัง" จากหน้าอุปกรณ์และหน้าใบซ่อม): ชั้นและของวางที่ผูกกับเครื่องนั้น — null = ไม่ได้มาจากลิงก์หรือเครื่องไม่ได้วางบนผัง */
+  const [fromAsset] = useState<{ b: number; f: number; prop: number } | null>(() => {
+    const code = searchParams.get("asset"), id = code ? linkable.find((x) => x.assetId === code)?.id : undefined; if (id === undefined) return null;
+    for (let bi = 0; bi < propBuildings.length; bi++) for (let fi = 0; fi < propBuildings[bi].floors.length; fi++) { const p = propBuildings[bi].floors[fi].props.find((x) => x.assetId === id); if (p) return { b: bi, f: fi, prop: p.id }; }
+    return null;
+  });
   const [at, setAt] = useState<{ b: number | null; f: number | null }>(() => {
+    if (fromAsset) return { b: fromAsset.b, f: fromAsset.f };
     const bp = searchParams.get("building"), b = bp ? propBuildings.findIndex((x) => String(x.siteId) === bp) : -1;
     if (b < 0) return { b: null, f: null };
     const fp = searchParams.get("floor"), f = fp ? propBuildings[b].floors.findIndex((x) => String(x.floorNo) === fp) : -1;
@@ -191,7 +198,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [layer, setLayer] = useState<string | null>(null);
   const [dupOnly, setDupOnly] = useState(false);
   const [tab, setTab] = useState<"on" | "off" | "desk" | "prop">("on");
-  const [prop, setProp] = useState<number | null>(null);
+  const [prop, setProp] = useState<number | null>(() => fromAsset?.prop ?? null);
+  /** ปุ่มกรอง "มีปัญหา": ฉากและแท็บ "บนผัง" เหลือเฉพาะอุปกรณ์บนผังที่มีใบซ่อมเปิดอยู่ ส่งซ่อม ประกันใกล้หมด หรือเลิกใช้แล้ว (สีเหลือง/แดง) */
+  const [problemOnly, setProblemOnly] = useState(false);
+  /** แถบคลังย่อเหลือแถวหมวด (ผู้ใช้ตกลง 2569-10-14) — จำไว้ในเครื่อง */
+  const [bmin, setBmin] = useState(false);
+  useEffect(() => { try { setBmin(localStorage.getItem("nxfp-bmin") === "1"); } catch { /* เก็บค่าในเครื่องไม่ได้ = เริ่มแบบกาง */ } }, []);
+  const toggleBmin = () => setBmin((v) => { try { localStorage.setItem("nxfp-bmin", v ? "0" : "1"); } catch { /* ไม่จำก็ได้ */ } return !v; });
   const [propArm, setPropArm] = useState<PropArm | null>(null);
   const [propGroup, setPropGroup] = useState<PropGroup | "opening" | "desk" | "recent">("office");
   /** ช่องค้นหาของแถบคลัง · recent = ของที่เพิ่งหยิบ (ขึ้นต้น c: = ระดับแคมปัส · p: = ในชั้น) จำไว้ในเบราว์เซอร์นี้ */
@@ -460,8 +473,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const scenePins = useMemo<ScenePin[]>(() => pins.map((p) => ({ pid: p.id, b: p.b, f: p.f, x: p.x, y: p.y, cat: KEY[p.asset.categoryCode] ?? "sw" })), [pins]);
   const movingProp = propArm?.move;
   /** สถานะของเครื่องที่ผูกกับของวาง (ไฟสถานะในฉากและสีป้าย) — null = ไม่ได้ผูก */
-  const toneOf = useCallback((p: { assetId: number | null }) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return a ? propTone(a.status, a.warrantyDays) : null; }, [linkById]);
-  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, locked: p.locked, tone: toneOf(p), staff: sceneLive.staff.get(p.id) })), [allProps, movingProp, toneOf, sceneLive]);
+  const toneOf = useCallback((p: { assetId: number | null }) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return a ? propTone(a.status, a.warrantyDays, !!a.openTicket) : null; }, [linkById]);
+  const isProblem = useCallback((p: { assetId: number | null }) => { const t = toneOf(p); return t === "warn" || t === "crit"; }, [toneOf]);
+  const problemCount = useMemo(() => allProps.filter((p) => isProblem(p)).length, [allProps, isProblem]);
+  // กรองอยู่: อุปกรณ์บนผังที่ไม่มีปัญหาซ่อนจากฉากชั่วคราว (เฟอร์นิเจอร์และของที่ไม่ผูกทะเบียนยังอยู่)
+  const sceneProps = useMemo<SceneProp[]>(() => allProps.filter((p) => p.id !== movingProp && (!problemOnly || p.assetId === null || isProblem(p))).map((p) => ({ id: p.id, b: p.b, f: p.f, x: p.x, y: p.y, type: p.type, rotation: p.rotation, scale: p.scale, locked: p.locked, tone: toneOf(p), staff: sceneLive.staff.get(p.id) })), [allProps, movingProp, toneOf, sceneLive, problemOnly, isProblem]);
   const sceneView: SceneView = {
     b, f, stacked, top, spin: spin && !canAct, pan, wifi, focus: level === "floor" ? fly : null, armed: (arm !== null || deskArm !== null || propArm !== null) && level === "floor", canMove: canAct && !rename && deskArm === null && !propArm && !openArm,
     selDesk: canAct && level === "floor" ? desk : null, edit: canAct, walls: walls === "shell" ? "half" : walls, shell: level === "floor" ? walls === "shell" : level === "building" && arr === "shell", flat: arr === "flat",
@@ -757,7 +773,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   }
   /** ทิ้งการแก้ที่ค้าง กลับไปใช้ค่าที่บันทึกไว้ล่าสุด */
   async function cancelPending() {
-    if (!(await confirm({ title: `ทิ้งการแก้ ${dirty} รายการ?`, description: "ผังกลับไปเป็นค่าที่บันทึกไว้ล่าสุด และเลิกทำไม่ได้ · ถ้าจะย้อนทีละขั้นใช้ปุ่ม “เลิกทำ”", confirmLabel: "ทิ้งการแก้" }))) return;
+    if (!(await confirm({ title: `ทิ้งการแก้ ${dirty} รายการ?`, description: "ผังกลับไปเป็นค่าที่บันทึกไว้ล่าสุด และย้อนกลับไม่ได้ · ถ้าจะย้อนทีละขั้นใช้ปุ่ม “ย้อน 1 ขั้น”", confirmLabel: "ทิ้งการแก้" }))) return;
     clearPend(); dropTempSel();
     setBuildings(propBuildings); setCampus(campusProps); setOpenSel(null);
   }
@@ -801,11 +817,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const floorItems = cq ? PROP_CATALOG.filter((p) => p.label.toLowerCase().includes(cq)) : recentFloor.map((t) => PROP_BY_TYPE[t]);
   const pendBar = (dirty > 0 || saving || (edit && histN.redo > 0)) && (
     <div className="nxfp-pend" role="status">
-      <span>{saving ? "กำลังบันทึก…" : dirty > 0 ? <>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</> : "เลิกทำครบแล้ว — ผังตรงกับที่บันทึกไว้"}</span>
+      <span>{saving ? "กำลังบันทึก…" : dirty > 0 ? <>แก้ไว้ <b>{dirty} รายการ</b> ยังไม่ได้บันทึก</> : "ย้อนครบแล้ว — ผังตรงกับที่บันทึกไว้"}</span>
       <span className="nxfp-pend-act">
-        <button className="nx-chip" onClick={undo} disabled={saving || histN.undo < 1} title="Ctrl+Z">เลิกทำ</button>
+        <button className="nx-chip" onClick={undo} disabled={saving || histN.undo < 1} title="Ctrl+Z">ย้อน 1 ขั้น</button>
         <button className="nx-chip" onClick={redo} disabled={saving || histN.redo < 1} title="Ctrl+Shift+Z">ทำซ้ำ</button>
-        {dirty > 0 && <><button className="nx-chip" onClick={() => void cancelPending()} disabled={saving}>ยกเลิกการแก้</button><button className="nx-chip nxfp-save" onClick={savePending} disabled={saving} title="Ctrl+S">บันทึก</button></>}
+        {dirty > 0 && <><button className="nx-chip crit" onClick={() => void cancelPending()} disabled={saving}>ทิ้งการแก้ทั้งหมด</button><button className="nx-chip nxfp-save" onClick={savePending} disabled={saving} title="Ctrl+S">บันทึก</button></>}
       </span>
     </div>
   );
@@ -851,7 +867,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const propMatch = (p: Prop) => !q || [propLabel(p), p.assetId !== null ? linkById.get(p.assetId)?.assetId : "", p.assetId !== null ? linkById.get(p.assetId)?.name : ""].some((v) => (v ?? "").toLowerCase().includes(q));
   const propRows = allProps.filter((p) => (q || ((b === null || p.b === b) && (f === null || p.f === f))) && propMatch(p));
   // แท็บ "บนผัง": หมุด + อุปกรณ์ที่วางเป็นโมเดล (ของวางที่ผูกทะเบียน) — ตัวเลขจึงตรงกับแถบสรุป
-  const onList: ({ p: Pin } | { m: Prop })[] = [...onRows.map((p) => ({ p })), ...(dupOnly ? [] : propRows.filter((p) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return !!a && (!layer || a.categoryCode === layer); }).map((m) => ({ m })))];
+  const onList: ({ p: Pin } | { m: Prop })[] = [...(problemOnly ? [] : onRows.map((p) => ({ p }))), ...(dupOnly ? [] : propRows.filter((p) => { const a = p.assetId !== null ? linkById.get(p.assetId) : undefined; return !!a && (!layer || a.categoryCode === layer) && (!problemOnly || isProblem(p)); }).map((m) => ({ m })))];
   const selProp = prop !== null ? allProps.find((p) => p.id === prop) ?? null : null;
   // แท็บของวางที่ระดับแคมปัส: ของวางรอบแคมปัสขึ้นก่อน แล้วตามด้วยของวางในชั้น
   const camRows = level === "campus" ? campus.filter((p) => !q || campusLabel(p).toLowerCase().includes(q)) : [];
@@ -1060,6 +1076,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 </select>
               )}
               <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
+              {(problemCount > 0 || problemOnly) && (
+                <button className="nxfp-ic txt nxfp-prob" aria-pressed={problemOnly} title="แสดงเฉพาะเครื่องที่มีใบซ่อมเปิดอยู่ ส่งซ่อม ประกันใกล้หมด หรือเลิกใช้แล้ว" onClick={() => { const on = !problemOnly; setProblemOnly(on); if (on) { setTab("on"); setPage(1); } }}><i aria-hidden="true" />มีปัญหา <b>{problemCount}</b></button>
+              )}
               {/* ปุ่มที่ใช้ไม่บ่อย (หมุนอัตโนมัติ เวลาจริง ไฟ Wi-Fi แสงและอากาศ คุณภาพ บันทึกภาพ) อยู่ในเมนูนี้ — แถบเครื่องมือจึงเหลือแถวเดียวทุกระดับ */}
               <button className="nxfp-ic txt nxfp-vbtn" aria-expanded={viewMenu} aria-haspopup="true" onClick={() => setViewMenu(!viewMenu)}>มุมมอง <ChevronDown size={16} aria-hidden="true" /></button>
             </div>
@@ -1239,7 +1258,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             </FloorStage>
           )}
           {canAct && !unsupported && (
-            <div className="nxfp-build" role="region" aria-label="คลังของสำหรับวางบนผัง">
+            <div className={`nxfp-build${bmin ? " min" : ""}`} role="region" aria-label="คลังของสำหรับวางบนผัง">
+              <div className="nxfp-bhead">
               <div className="nxfp-bcat" role="group" aria-label="หมวดของคลัง">
                 {level !== "building" && (
                   <label className="nxfp-bfind"><Search size={16} aria-hidden="true" /><input type="search" placeholder="ค้นหาของในคลัง" aria-label="ค้นหาของในคลัง" value={catQ} onChange={(e) => setCatQ(e.target.value)} /></label>
@@ -1260,6 +1280,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 {level === "floor" && <button aria-pressed={paint} title="เลือกลายพื้นและสีผนังของแต่ละห้อง" onClick={() => { const on = !paint; dropArms(); setPaint(on); if (on) setLabels(true); }}>พื้นและผนัง</button>}
                 {level === "floor" && <button aria-pressed={rename} onClick={() => { const on = !rename; dropArms(); setRename(on); if (on) { setLabels(true); setTop(true); } }}>แก้ชื่อห้อง</button>}
                 <button title="วาดห้อง ผนัง ขอบอาคาร และเพิ่มชั้น บนกระดาน 2 มิติ" onClick={() => { dropArms(); setEditing(true); }}>วาดผังห้อง (2 มิติ)</button>
+              </div>
+              <button className="nxfp-bmin" aria-expanded={!bmin} onClick={toggleBmin}><ChevronDown size={18} aria-hidden="true" className={bmin ? undefined : "nxfp-rot"} />{bmin ? "ขยายแถบคลัง" : "ย่อแถบคลัง"}</button>
               </div>
               <div className="nxfp-bitems">
                 {level === "campus" && camItems.map((t) => { const c = CAMPUS_PROP_BY_TYPE[t], src = c.furniture ? thumbs[c.furniture] : camThumbs[t]; return (
@@ -1423,6 +1445,22 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     </div>
                   </div>
                 </>}
+                {linked && (() => {
+                  const tone = toneOf(selProp), tk = linked.openTicket;
+                  const txt = tk ? "มีใบซ่อมเปิดอยู่" : linked.status !== "active" ? STATUS_TH[linked.status] ?? linked.status : linked.warrantyDays !== null && linked.warrantyDays >= 0 && linked.warrantyDays <= 30 ? `ประกันเหลือ ${linked.warrantyDays} วัน` : "ใช้งาน";
+                  return (
+                    <div className="nxfp-rep">
+                      <span className={`nxfp-rst ${tone ?? ""}`}><i aria-hidden="true" />{txt}</span>
+                      {tk && <Link className="nxfp-rtk" href={`/repairs/${encodeURIComponent(tk.no)}`}><b>{tk.no}</b><small>{[tk.status, `เปิดมา ${tk.days} วัน`, tk.vendor].filter(Boolean).join(" · ")}</small><em>ดูใบซ่อม ›</em></Link>}
+                      <span className="nxfp-rhist">{linked.repairCount > 0 ? <>ซ่อมมาแล้ว {linked.repairCount} ใบ · <Link href={`/repairs/device-report?assetId=${linked.id}`}>ประวัติซ่อมของเครื่องนี้</Link></> : "ยังไม่เคยมีใบซ่อม"}</span>
+                      <div className="nxfp-racts">
+                        {tk ? <Link className="nx-chip pri" href={`/repairs/${encodeURIComponent(tk.no)}`}>ดูใบซ่อม</Link>
+                          : !["repair", "lost", "transferred"].includes(linked.status) && <Link className="nx-chip pri" href={`/assets/item/${encodeURIComponent(linked.assetId)}?repair=1`}>เปิดใบซ่อม</Link>}
+                        <Link className="nx-chip" href={`/assets/item/${encodeURIComponent(linked.assetId)}`}>หน้าอุปกรณ์</Link>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {linked && (
                   <div className="nxfp-own">
                     <span className="nxfp-ownh">ทะเบียนที่ผูกไว้</span>
@@ -1430,7 +1468,6 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["Agent", linked.online === null ? "ไม่มี" : linked.online ? "ออนไลน์" : "ไม่ส่งข้อมูลเกิน 90 นาที"], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
                     </dl>
                     <div className="nxfp-row">
-                      <Link className="nx-chip" href={`/assets/item/${encodeURIComponent(linked.assetId)}`}>เปิดหน้าอุปกรณ์</Link>
                       {editable && <button className="nx-chip" onClick={() => linkProp(selProp, null)}>เลิกผูก</button>}
                     </div>
                   </div>
@@ -1620,7 +1657,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <button key={`m${p.id}`} className="nxfp-dev" aria-pressed={prop === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setProp(p.id); setFly({ x: p.x, y: p.y }); setSel(null); setDesk(null); setArm(null); scrollTo(stageBox.current); }}>
                 {thumbs[p.type] ? <img className="nxfp-th sm" src={thumbs[p.type]} alt="" /> : <i className="nxfp-th sm" aria-hidden="true" />}
                 <span className="min-w-0"><b className="nxfp-el">{a.assetId}</b><span className="s nxfp-el">{[a.name, propLabel(p), propRoom(p)].filter(Boolean).join(" · ")}</span></span>
-                <span className="go">{`${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
+                <span className="go">{isProblem(p) && <i className={`nxfp-pdot ${toneOf(p)}`} aria-label="มีปัญหา" />}{`${shortBuilding(buildings[p.b])} · ${shortFloor(buildings[p.b].floors[p.f].name)}`}</span>
               </button>
             ); } const p = row.p; return (
               <button key={p.id} className="nxfp-dev" aria-pressed={sel === p.id} onClick={() => { if (p.b !== b || p.f !== f) go(p.b, p.f); setSel(p.id); setFly({ x: p.x, y: p.y }); setProp(null); setArm(null); scrollTo(stageBox.current); }}>

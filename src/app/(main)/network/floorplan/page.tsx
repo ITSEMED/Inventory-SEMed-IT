@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { OPEN_TICKET_WHERE, REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { getOperator, hasCap } from "@/lib/actions/_session";
@@ -61,6 +62,10 @@ export type DeskEmployeeOption = { id: number; name: string; dept: string | null
 export type PropLinkAsset = {
   id: number; assetId: string; name: string | null; categoryCode: string; categoryName: string; brand: string | null; itemType: string | null;
   serialNo: string | null; dept: string | null; status: string; /** สถานะจาก Agent ของเครื่องนี้ (null = ไม่มี Agent) */ online: boolean | null; warrantyEnd: string | null; /** วันคงเหลือของประกัน (ติดลบ = หมดแล้ว) */ warrantyDays: number | null; location: string | null; propId: number | null;
+  /** ใบซ่อมของทั้งเครื่องที่ยังเปิดอยู่ (ใบล่าสุด) — null = ไม่มี · ทำให้เครื่องเป็นสถานะ "มีปัญหา" สีแดงบนผัง */
+  openTicket: { no: string; status: string; days: number; vendor: string | null } | null;
+  /** จำนวนใบซ่อมทั้งหมดของเครื่อง (ไม่นับใบที่ลบ) */
+  repairCount: number;
 };
 /** ของวางบนแผ่นชั้น (FloorProp) — assetId = อุปกรณ์ในทะเบียนที่ผูกไว้ (รายละเอียดอยู่ใน linkable ของหน้า) */
 export type PropDTO = { id: number; type: string; x: number; y: number; rotation: number; scale: number; assetId: number | null; /** ล็อก = กดเลือกและลากในฉากไม่ได้ แก้ไม่ได้ */ locked?: boolean };
@@ -261,10 +266,21 @@ async function getData(seePeople: boolean) {
     orderBy: { assetId: "asc" },
     select: { id: true, assetId: true, deviceName: true, brand: true, itemType: true, serialNo: true, status: true, warrantyEnd: true, location: true, category: { select: { code: true, nameTh: true } }, department: { select: { name: true } }, floorProp: { select: { id: true } } },
   });
+  // ใบซ่อมของเครื่องเหล่านี้: ใบที่ยังเปิดอยู่ (ใบล่าสุดต่อเครื่อง) และจำนวนใบทั้งหมด — "เปิดอยู่" ใช้นิยามกลาง OPEN_TICKET_WHERE (src/lib/repair-status.ts)
+  // นับเฉพาะใบซ่อม: คำร้องที่ยังไม่ได้แปลงเป็นใบซ่อมไม่ผูกกับเครื่อง (ดู CONTEXT.md › Placed device)
+  const linkIds = linkRows.map((a) => a.id);
+  const [openTickets, ticketCounts] = linkIds.length ? await Promise.all([
+    prisma.repairTicket.findMany({ where: { ...OPEN_TICKET_WHERE, assetId: { in: linkIds }, assetComponentId: null }, orderBy: { createdAt: "desc" }, select: { assetId: true, ticketNo: true, status: true, createdAt: true, vendorName: true } }),
+    prisma.repairTicket.groupBy({ by: ["assetId"], where: { deletedAt: null, assetId: { in: linkIds } }, _count: { _all: true } }),
+  ]) : [[], []];
+  const openByAsset = new Map<number, (typeof openTickets)[number]>(); for (const t of openTickets) if (!openByAsset.has(t.assetId)) openByAsset.set(t.assetId, t);
+  const countByAsset = new Map(ticketCounts.map((c) => [c.assetId, c._count._all]));
   const linkable: PropLinkAsset[] = linkRows.map((a) => ({
     id: a.id, assetId: a.assetId, name: a.deviceName, categoryCode: a.category.code, categoryName: a.category.nameTh, brand: a.brand, itemType: a.itemType, serialNo: a.serialNo,
     dept: a.department?.name ?? null, status: a.status, online: agentOnline.has(a.id) ? agentOnline.get(a.id)! : null, warrantyEnd: a.warrantyEnd ? formatDate(a.warrantyEnd) : null, warrantyDays: daysUntil(a.warrantyEnd), location: a.location, propId: a.floorProp?.id ?? null,
-  }));
+      openTicket: (() => { const t = openByAsset.get(a.id); return t ? { no: t.ticketNo, status: REPAIR_STATUS_LABEL[t.status], days: Math.max(0, -(daysUntil(t.createdAt) ?? 0)), vendor: t.vendorName } : null; })(),
+    repairCount: countByAsset.get(a.id) ?? 0,
+}));
 
   // ลำดับจุดตรวจสุขภาพที่ผู้ใช้ตั้ง (ไม่มี = ค่าเริ่มต้น)
   const seqRow = await prisma.appSetting.findUnique({ where: { key: "floorplan_check_sequence" } });

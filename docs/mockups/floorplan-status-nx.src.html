@@ -1,0 +1,197 @@
+<title>ผังอาคาร สถานะและงานซ่อม</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /network/floorplan แบบ A "ไฟแดงบนเครื่องที่ต้องตาม": สถานะอยู่ที่ตัวเครื่องในฉาก (วงแดง = มีใบซ่อมเปิดอยู่ · วงเหลือง = ประกันใกล้หมด/ส่งซ่อม ตามเดิม)
+   ไม่มีแผงหรือป้ายเพิ่มในฉาก — เพิ่มแค่ปุ่มกรอง "มีปัญหา" หนึ่งปุ่มในแถบเครื่องมือ · งานซ่อมอยู่ในการ์ดของเครื่องด้านขวา (ใบซ่อมที่เปิดอยู่ + ปุ่มสองปุ่ม)
+   ส่วนล่าง: ลิงก์ "ดูตำแหน่งบนผัง" ในหน้าอุปกรณ์และหน้าใบซ่อม · แถบการแก้และแถบคลังของโหมดแก้ไขที่ปรับตาม Q9
+   ฉากเป็นภาพจริงของชั้น 3 อาคาร 115 จาก production (2569-10-14) · ใบซ่อมและสถานะเป็นข้อมูลตัวอย่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+/*__CSS:docs/mockups/floorplan-status-nx.img.css__*/
+
+.nasx { background: var(--nx-bg); color: var(--nx-text); margin: -16px -16px -56px; padding: 16px 16px 56px; min-height: 100vh; }
+.mk { max-width: 1560px; margin: 0 auto; display: grid; gap: 18px; }
+.mk h1 { margin: 0; font-size: 21px; font-weight: 500; text-wrap: balance; }
+.mk h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.mk-note { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); max-width: 90ch; }
+.mk-sec { display: grid; gap: 10px; }
+.mk-lay { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+@media (max-width: 1020px) { .mk-lay { grid-template-columns: minmax(0, 1fr); } }
+.mk-main { min-width: 0; border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.mk-tb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--nx-line); }
+.mk-tb .grow { flex: 1 1 0; }
+.nxfp .mk-tb .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.nxfp .mk-tb .nx-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+/* ปุ่มกรองใหม่: จุดแดงพร้อมจำนวน */
+.mk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-crit); flex: none; }
+.nxfp .mk-tb .nx-chip.prob b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mk-stage { position: relative; aspect-ratio: 1162 / 545; max-width: 100%; background-size: cover; background-position: center; }
+/* วงสถานะรอบตัวเครื่อง (ตำแหน่งเป็น % ของภาพ) — ฉากจริงวาดเป็นวงแสงบนพื้นใต้โมเดล */
+.mk-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--nx-crit); box-shadow: 0 0 0 6px color-mix(in srgb, var(--nx-crit) 22%, transparent); }
+.mk-ring.warn { border-color: var(--nx-warn); box-shadow: 0 0 0 6px color-mix(in srgb, var(--nx-warn) 22%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .mk-ring:not(.warn) { animation: mkp 1.6s ease-in-out infinite; } @keyframes mkp { 50% { box-shadow: 0 0 0 11px color-mix(in srgb, var(--nx-crit) 8%, transparent); } } }
+/* กรองอยู่: ฉากจางเครื่องที่ไม่มีปัญหา (ใน mockup ทำด้วยชั้นจางทับภาพ แล้วเจาะเฉพาะวง) */
+.mk-wash { position: absolute; inset: 0; background: color-mix(in srgb, var(--nx-surface) 55%, transparent); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.only .mk-wash { opacity: 1; }
+.mk-ring { z-index: 1; }
+.mk-tag { position: absolute; z-index: 2; transform: translate(-50%, -150%); padding: 3px 9px; border-radius: 999px; background: var(--nx-crit); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.mk-tag.warn { background: var(--nx-warn); color: #1a1405; }
+.mk-tag { opacity: 0; transition: opacity .2s; } .only .mk-tag { opacity: 1; }
+/* แผงขวา */
+.mk-side { display: grid; gap: 12px; min-width: 0; }
+.mk-card { border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); padding: 16px; display: grid; gap: 12px; }
+.mk-dh { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mk-th { width: 44px; height: 44px; border-radius: 10px; background: rgb(var(--nx-w) / .07); display: grid; place-items: center; color: var(--nx-soft); }
+.mk-dh b { display: block; font-size: 16px; font-weight: 500; }
+.mk-dh span { font-size: 13px; color: var(--nx-muted); font-family: var(--nx-mono); }
+.mk-st { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.mk-st i { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-ok); }
+.mk-st.crit i { background: var(--nx-crit); } .mk-st.crit { color: var(--nx-crit); }
+.mk-tk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 7%, var(--nx-surface)); text-decoration: none; color: inherit; min-height: 44px; }
+.mk-tk b { font-weight: 500; font-family: var(--nx-mono); font-size: 14px; }
+.mk-tk small { grid-column: 1; font-size: 13px; color: var(--nx-soft); }
+.mk-tk em { grid-row: 1 / 3; grid-column: 2; font-style: normal; font-size: 13px; color: var(--nx-soft); }
+.mk-hist { font-size: 13px; color: var(--nx-soft); }
+.mk-hist a { color: var(--nx-text); display: inline-flex; align-items: center; min-height: 44px; }
+.mk-kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13.5px; }
+.mk-kv dt { color: var(--nx-muted); } .mk-kv dd { margin: 0; text-align: right; }
+.mk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nxfp .mk-acts .nx-chip { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.nxfp .mk-acts .nx-chip.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.mk-list { border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.mk-list .nxfp-dev .go { display: inline-flex; align-items: center; gap: 6px; }
+.only .mk-list .ok-row { display: none; }
+.mk-lh { padding: 10px 16px 6px; font-size: 13px; color: var(--nx-muted); }
+.mk-small { font-size: 12.5px; color: var(--nx-muted); }
+/* ส่วนล่าง: หน้าอื่นที่มีลิงก์ไปผัง */
+.mk-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.mk-pg { border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.mk-pg .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxfp .mk-pg .nx-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.mk-new { outline: 2px dashed var(--nx-info); outline-offset: 3px; }
+.mk-cap { font-size: 12.5px; color: var(--nx-info); }
+/* Q9 */
+.mk-ed { border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.mk-bh { display: flex; align-items: center; gap: 0; }
+.mk-bh .nxfp-bcat { flex: 1 1 0; min-width: 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.nxfp .mk-bh .mk-col { flex: none; min-height: 44px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.mk-ed.min .nxfp-bitems { display: none; }
+.mk-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mk-ed.min .mk-col .mk-ic { transform: rotate(180deg); }
+.nxfp .nxfp-pend .nx-chip.crit { color: var(--nx-crit); }
+</style>
+
+<div class="nasx"><div class="nxfp nxfb mk" id="mk">
+  <div class="mk-sec">
+    <h1>ผังอาคาร: สถานะเครื่องและงานซ่อม</h1>
+    <p class="mk-note">ฉากเป็นภาพจริงของชั้น 3 อาคาร 115 · ใบซ่อมและสถานะเป็นข้อมูลตัวอย่าง · ลองกดปุ่ม "มีปัญหา" ในแถบเครื่องมือ และกดแถวในรายการด้านขวาเพื่อสลับการ์ด</p>
+  </div>
+
+  <section class="mk-sec" aria-labelledby="s1">
+    <h2 id="s1">1 · บนผัง: วงสถานะที่ตัวเครื่อง และปุ่มกรองหนึ่งปุ่ม</h2>
+    <div class="mk-lay">
+      <div class="mk-main">
+        <div class="mk-tb">
+          <div class="nx-seg" role="group" aria-label="มุมกล้อง"><button aria-pressed="true">มุมเอียง</button><button aria-pressed="false">มองจากบน</button></div>
+          <button class="nx-chip">ผนังครึ่ง</button>
+          <button class="nx-chip" aria-pressed="true">ป้ายชื่อ</button>
+          <button class="nx-chip">มุมมอง</button>
+          <button class="nx-chip prob mk-new" id="prob" aria-pressed="false" title="แสดงเฉพาะเครื่องที่มีใบซ่อมเปิดอยู่ ส่งซ่อม หรือประกันใกล้หมด"><span class="mk-dot" aria-hidden="true"></span>มีปัญหา <b>2</b></button>
+          <span class="grow"></span>
+          <button class="nx-chip">เต็มจอ</button>
+        </div>
+        <div class="mk-stage mk-bg-f3" role="img" aria-label="ภาพชั้น 3 อาคาร 115 พร้อมวงสถานะรอบกล้อง 12009 และเครื่องสแกนนิ้ว 1016">
+          <div class="mk-wash"></div>
+          <span class="mk-ring" style="left:59.6%;top:47.8%"></span><span class="mk-tag" style="left:59.6%;top:47.8%">12009 · ใบซ่อมเปิดอยู่</span>
+          <span class="mk-ring warn" style="left:65.8%;top:53.4%"></span><span class="mk-tag warn" style="left:65.8%;top:53.4%">1016 · ประกันเหลือ 12 วัน</span>
+        </div>
+      </div>
+      <div class="mk-side">
+        <div class="mk-card" id="card"></div>
+        <div class="mk-list">
+          <div class="mk-lh">บนผัง · ชั้น 3</div>
+          <button class="nxfp-dev" data-k="12009" aria-pressed="true"><span class="mk-th" aria-hidden="true">◉</span><span class="min-w-0"><b class="nxfp-el">12009</b><span class="s nxfp-el">กล้องโดม</span></span><span class="go"><span class="mk-dot" aria-label="มีใบซ่อมเปิดอยู่"></span></span></button>
+          <button class="nxfp-dev" data-k="1016" aria-pressed="false"><span class="mk-th" aria-hidden="true">▤</span><span class="min-w-0"><b class="nxfp-el">1016</b><span class="s nxfp-el">เครื่องสแกนนิ้ว / ควบคุมประตู</span></span><span class="go"><span class="mk-dot" style="background:var(--nx-warn)" aria-label="ประกันใกล้หมด"></span></span></button>
+          <button class="nxfp-dev ok-row" data-k="13001" aria-pressed="false"><span class="mk-th" aria-hidden="true">▭</span><span class="min-w-0"><b class="nxfp-el">13001</b><span class="s nxfp-el">สวิตช์ติดผนัง</span></span><span class="go"></span></button>
+          <button class="nxfp-dev ok-row" data-k="11005" aria-pressed="false"><span class="mk-th" aria-hidden="true">◌</span><span class="min-w-0"><b class="nxfp-el">11005</b><span class="s nxfp-el">Access Point ติดเพดาน</span></span><span class="go"></span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-sec" aria-labelledby="s2">
+    <h2 id="s2">2 · ทางกลับมาที่ผัง: หน้าอุปกรณ์และหน้าใบซ่อม</h2>
+    <div class="mk-two">
+      <div class="mk-pg">
+        <span class="mk-small">หน้าอุปกรณ์ /assets/item/12009 (หัวหน้า)</span>
+        <b style="font-size:18px;font-weight:500">กล้องโดม · 12009</b>
+        <div class="row"><button class="nx-chip">แก้ไข</button><button class="nx-chip">เปิดใบซ่อม</button><a class="nx-chip mk-new" href="#">ดูตำแหน่งบนผัง · 115 ชั้น 3</a></div>
+        <span class="mk-cap">ใหม่: ขึ้นเฉพาะเครื่องที่วางบนผังแล้ว · กดแล้วผังเปิดชั้นนั้นและเลือกเครื่องให้</span>
+      </div>
+      <div class="mk-pg">
+        <span class="mk-small">หน้าใบซ่อม /repairs/R-2569-0456 (กล่องอุปกรณ์)</span>
+        <dl class="mk-kv"><dt>อุปกรณ์</dt><dd>12009 · กล้องโดม</dd><dt>อาการ</dt><dd>ภาพไม่ขึ้นตั้งแต่เช้า</dd></dl>
+        <div class="row"><a class="nx-chip" href="#">หน้าอุปกรณ์</a><a class="nx-chip mk-new" href="#">ดูตำแหน่งบนผัง</a></div>
+        <span class="mk-cap">ใหม่: ลิงก์เดียวกันในกล่องอุปกรณ์ของใบซ่อม</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-sec" aria-labelledby="s3">
+    <h2 id="s3">3 · โหมดแก้ไข: ชื่อปุ่มในแถบการแก้ และแถบคลังที่ย่อได้</h2>
+    <div class="mk-ed" id="ed">
+      <div class="nxfp-pend" role="group" aria-label="การแก้ที่ยังไม่ได้บันทึก">
+        <span>แก้ไว้ <b>2 รายการ</b> ยังไม่ได้บันทึก</span>
+        <span class="nxfp-pend-act"><button class="nx-chip mk-new" title="Ctrl+Z">ย้อน 1 ขั้น</button><button class="nx-chip" disabled title="Ctrl+Shift+Z">ทำซ้ำ</button><button class="nx-chip crit mk-new">ทิ้งการแก้ทั้งหมด</button><button class="nx-chip nxfp-save">บันทึก</button></span>
+      </div>
+      <div class="nxfp-build">
+        <div class="mk-bh">
+          <div class="nxfp-bcat">
+            <label class="nxfp-bfind"><input placeholder="ค้นหาของในคลัง" aria-label="ค้นหาของในคลัง"></label>
+            <button>ใช้ล่าสุด</button><button>โต๊ะทำงาน</button><button>ประตูและหน้าต่าง</button><button>อุปกรณ์ติดตั้ง</button><button aria-pressed="true">สำนักงาน</button><button>ไอที</button><button>พักผ่อน</button><button>โรงพยาบาล</button><button>จุดตรวจสุขภาพ</button><button>ห้องแลป</button><button>ห้องเย็นและคลัง</button><button>ทั่วไป</button>
+          </div>
+          <button class="mk-col mk-new" id="col" aria-expanded="true"><svg class="mk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg><span id="colt">ย่อแถบคลัง</span></button>
+        </div>
+        <div class="nxfp-bitems">
+          <button><span class="th" aria-hidden="true"></span>ตู้เอกสาร 4 ลิ้นชัก</button><button><span class="th" aria-hidden="true"></span>ชั้นหนังสือ</button><button><span class="th" aria-hidden="true"></span>ตู้ล็อกเกอร์</button><button><span class="th" aria-hidden="true"></span>ไวท์บอร์ดขาตั้ง</button><button><span class="th" aria-hidden="true"></span>โต๊ะประชุม</button><button><span class="th" aria-hidden="true"></span>เก้าอี้สำนักงาน</button><button><span class="th" aria-hidden="true"></span>ฉากกั้น</button>
+        </div>
+      </div>
+    </div>
+    <p class="mk-note">ขอบขวาของแถวหมวดจางลงบอกว่ายังมีหมวดต่อ · ปุ่ม "ย่อแถบคลัง" เหลือแถวหมวดแถวเดียว (จำค่าไว้ทั้งโหมดปกติและเต็มจอ) · "ทิ้งการแก้ทั้งหมด" เป็นตัวแดงและยังถามยืนยันก่อนเหมือนเดิม</p>
+  </section>
+</div></div>
+
+<script>
+(function () {
+  // ธีม nx สลับมืดด้วยคลาส .dark ที่ราก (แบบเดียวกับแอป) — ตามโหมดของเครื่องหรือ data-theme ของหน้าที่เผยแพร่
+  var de = document.documentElement, mq = window.matchMedia("(prefers-color-scheme: dark)");
+  function th() { var t = de.getAttribute("data-theme"); de.classList.toggle("dark", t ? t === "dark" : mq.matches); }
+  th(); mq.addEventListener("change", th); new MutationObserver(th).observe(de, { attributes: true, attributeFilter: ["data-theme"] });
+  var mk = document.getElementById("mk"), card = document.getElementById("card");
+  var D = {
+    "12009": { name: "กล้องโดม", st: "crit", stx: "มีใบซ่อมเปิดอยู่", tk: { no: "R-2569-0456", s: "รอซ่อม · เปิดมา 3 วัน", by: "ส่งร้าน ABC" }, hist: 2, room: "โถงทางเดิน" },
+    "1016": { name: "เครื่องสแกนนิ้ว / ควบคุมประตู", st: "warn", stx: "ประกันเหลือ 12 วัน", hist: 0, room: "การตลาด" },
+    "13001": { name: "สวิตช์ติดผนัง", st: "", stx: "ใช้งาน", hist: 1, room: "IT ROOM" },
+    "11005": { name: "Access Point ติดเพดาน", st: "", stx: "ใช้งาน", hist: 0, room: "ทีมผู้ช่วยผู้บริหาร" }
+  };
+  function show(k) {
+    var d = D[k], st = d.st === "crit" ? " crit" : "", col = d.st === "warn" ? ' style="color:var(--nx-warn)"' : "";
+    var h = '<div class="mk-dh"><span class="mk-th" aria-hidden="true">◉</span><div><b>' + d.name + '</b><span>' + k + '</span></div></div>' +
+      '<span class="mk-st' + st + '"' + col + '><i' + (d.st === "warn" ? ' style="background:var(--nx-warn)"' : "") + '></i>' + d.stx + '</span>';
+    if (d.tk) h += '<a class="mk-tk mk-new" href="#"><b>' + d.tk.no + '</b><small>' + d.tk.s + ' · ' + d.tk.by + '</small><em>ดูใบซ่อม ›</em></a>';
+    h += '<dl class="mk-kv"><dt>ห้อง</dt><dd>' + d.room + '</dd><dt>ที่ตั้ง</dt><dd>อาคาร 115 · ชั้น 3</dd></dl>';
+    h += '<div class="mk-hist">' + (d.hist ? 'ซ่อมมาแล้ว ' + d.hist + ' ใบ · <a href="#">ประวัติซ่อมของเครื่องนี้</a>' : 'ยังไม่เคยมีใบซ่อม') + '</div>';
+    h += '<div class="mk-acts mk-new">' + (d.tk ? '<a class="nx-chip pri" href="#">ดูใบซ่อม</a>' : '<button class="nx-chip pri">เปิดใบซ่อม</button>') + '<a class="nx-chip" href="#">หน้าอุปกรณ์</a></div>';
+    card.innerHTML = h;
+    document.querySelectorAll(".mk-list .nxfp-dev").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.k === k ? "true" : "false"); });
+  }
+  document.querySelectorAll(".mk-list .nxfp-dev").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.k); }); });
+  document.getElementById("prob").addEventListener("click", function () { var on = this.getAttribute("aria-pressed") !== "true"; this.setAttribute("aria-pressed", on ? "true" : "false"); mk.classList.toggle("only", on); });
+  document.getElementById("col").addEventListener("click", function () { var ed = document.getElementById("ed"), min = !ed.classList.contains("min"); ed.classList.toggle("min", min); this.setAttribute("aria-expanded", min ? "false" : "true"); document.getElementById("colt").textContent = min ? "ขยายแถบคลัง" : "ย่อแถบคลัง"; });
+  show("12009");
+})();
+</script>

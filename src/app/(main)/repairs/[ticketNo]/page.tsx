@@ -101,6 +101,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   ]);
 
   const assetName = ticket.asset.deviceName ?? ticket.asset.brand ?? ticket.asset.category.nameTh;
+  // เครื่องที่วางบนผังอาคารแล้ว (อุปกรณ์บนผัง — CONTEXT.md) มีลิงก์ "ดูตำแหน่งบนผัง"
+  const onMap = !!(await prisma.floorProp.findFirst({ where: { assetId: ticket.asset.id }, select: { id: true } }));
   const vendorName = ticket.vendorName?.trim() || ticket.vendor?.name || null;
   const vc = ticket.vendor?.contacts[0] ?? null;
   const componentTypeLabel = ticket.assetComponent ? (COMPONENT_TH[ticket.assetComponent.componentType] ?? ticket.assetComponent.componentType) : null;
@@ -195,7 +197,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     typeLabel: REPAIR_TYPE_LABEL[ticket.type], type: ticket.type,
     tone: ticket.status === "in_progress" ? "info" : ticket.status === "waiting_parts" ? "warn" : ticket.status === "returned" ? "ok" : "muted",
     symptom: ticket.symptom,
-    asset: { dbId: ticket.asset.id, assetId: ticket.asset.assetId, name: assetName, serialNo: ticket.asset.serialNo?.trim() || null, categoryCode: ticket.asset.category.code },
+    asset: { dbId: ticket.asset.id, assetId: ticket.asset.assetId, name: assetName, serialNo: ticket.asset.serialNo?.trim() || null, categoryCode: ticket.asset.category.code, onMap },
     whereLine,
     phone: vc?.phone ? { number: vc.phone, name: vc.name ?? null } : null,
     outcomeLabel: ticket.outcome ? REPAIR_OUTCOME_LABEL[ticket.outcome] : null,
