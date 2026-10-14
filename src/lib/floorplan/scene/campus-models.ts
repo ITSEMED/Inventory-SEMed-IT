@@ -1,5 +1,5 @@
 /**
- * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถสปอร์ต รถมินิ และต้นไม้ (ผู้ใช้เลือกจากหน้าตัวอย่าง 2569-10-14)
+ * โมเดลสำเร็จรูป (.glb) ของของวางรอบแคมปัสบางชนิด — รถสปอร์ต รถมินิ ต้นไม้ (ผู้ใช้เลือกจากหน้าตัวอย่าง 2569-10-14) และพืช หิน ขอนไม้ ของชนิด "ป่า"
  * ไฟล์อยู่ที่ public/models/floorplan · ที่มาและสัญญาอนุญาตของแต่ละไฟล์อยู่ที่ CREDITS.md ในโฟลเดอร์เดียวกัน (รถเป็น CC-BY ต้องคงเครดิตไว้)
  * โหลดครั้งเดียวต่อหน้า แล้วแตกเป็นรูปทรงต่อวัสดุ ให้ buildCampusProps รวมเข้า mesh ต่อสีชุดเดียวกับของที่ปั้นด้วยโค้ด
  * (กติกา "รวมเป็น mesh เดียวต่อสี" ของ campus-env.ts ยังอยู่ — ไม่มี Mesh ต่อชิ้น ไม่มีรูปลายผิว)
@@ -13,6 +13,12 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export type ModelPart = { mat: string; color: number; geo: THREE.BufferGeometry };
 type Baked = { parts: ModelPart[]; size: THREE.Vector3 };
 
+/** ไฟล์ใน public/models/floorplan/forest ที่ชนิด "ป่า" ใช้ (ชื่อตรงกับชื่อไฟล์ในชุด Kenney Nature Kit) */
+export const FOREST_FILES = [
+  "tree_fat", "tree_plateau", "tree_tall", "tree_thin", "tree_small", "tree_palmShort", "tree_palmTall",
+  "plant_bush", "plant_bushDetailed", "plant_bushLarge", "plant_bushSmall", "plant_flatTall", "plant_flatShort", "grass_leafs", "grass_leafsLarge", "grass_large",
+  "log", "stump_old", "stump_round", "rock_smallA", "rock_largeA", "mushroom_tanGroup",
+] as const;
 /** car = หมุนให้ยาวตามแกน x · drop = ชื่อ node ที่ไม่เอา (แท่นวางที่ติดมากับไฟล์) */
 const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   mustang: { file: "sports-car", car: true },
@@ -20,6 +26,8 @@ const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   tree0: { file: "tree-oak" },
   tree1: { file: "tree-detailed" },
   tree2: { file: "tree-default" },
+  // ชนิด "ป่า" (Kenney Nature Kit) — ไม้ใหญ่ใช้สามไฟล์ข้างบนร่วมด้วย
+  ...Object.fromEntries(FOREST_FILES.map((n) => [`forest/${n}`, { file: `forest/${n}` }])),
 };
 export const TREE_MODELS = 3;
 

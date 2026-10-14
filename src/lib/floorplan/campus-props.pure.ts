@@ -42,6 +42,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "slope", label: "ทางลาดเทปูน (ไม่มีราว)", hint: "ปรับกว้างและยาวได้ ปลายสูงอยู่ด้าน −x ของชิ้น", w: 2.5, d: 2.5, h: 0.3, size: "area" },
   { type: "mini", label: "รถมินิคูเปอร์", hint: "ขนาดตายตัว", w: 3.85, d: 1.75, h: 1.4, size: "none" },
   { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
+  { type: "forest", label: "ป่า (ไม้ใหญ่ ไม้พุ่ม ขอนไม้)", hint: "ปรับกว้างและลึกได้", w: 20, d: 16, h: 0.1, size: "area" },
   { type: "bins", label: "ถังขยะล้อลาก 4 ใบ", hint: "เหลือง เทา เขียว เหลือง", w: 2.8, d: 0.8, h: 1.1, size: "none" },
   { type: "sgate", label: "ประตูรั้วสแตนเลสบานเลื่อน", hint: "ปรับความยาวได้", w: 6, d: 0.3, h: 1.8, size: "len" },
   { type: "wicket", label: "ประตูรั้วบานเล็ก (เปิดอ้า)", hint: "", w: 1.2, d: 1.2, h: 1.7, size: "none" },
@@ -61,7 +62,7 @@ const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", lawn: "ground", gravel: "ground", paved: "ground", wild: "ground", slope: "ground", ramp: "ground",
   parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car",
-  tree: "green", hedge: "green", fountain: "green",
+  tree: "green", hedge: "green", fountain: "green", forest: "green",
 };
 for (const p of CAMPUS_PROP_CATALOG) p.group ??= GROUP_OF[p.type] ?? "build";
 /** คำนำหน้าชนิดของเฟอร์นิเจอร์ที่วางนอกอาคาร */

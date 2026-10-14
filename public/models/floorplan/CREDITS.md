@@ -10,7 +10,8 @@
 | `tree-oak.glb` | ต้นไม้ (ชนิด `tree`) | tree_oak — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-detailed.glb` | ต้นไม้ (ชนิด `tree`) | tree_detailed — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 | `tree-default.glb` | ต้นไม้ (ชนิด `tree`) | tree_default — Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
+| `forest/*.glb` (22 ไฟล์) | ไม้ใหญ่ ปาล์ม ไม้พุ่ม เฟิร์น หญ้า ขอนไม้ ตอไม้ หิน เห็ด ของชนิด `forest` (ไม้ใหญ่ใช้ `tree-*.glb` สามไฟล์ข้างบนร่วมด้วย) | ชื่อไฟล์ตรงกับชื่อในชุด Nature Kit | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/nature-kit |
 
-สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีใบและลำต้นของต้นไม้ ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
+สิ่งที่ระบบเปลี่ยนตอนแสดงผล (ไม่ได้แก้ไฟล์): สีตัวถังรถ สีของพืช ขอนไม้ และหิน ขนาดให้พอดีกับของวาง และตัดแท่นวางที่ติดมากับไฟล์รถมินิออก
 
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
