@@ -36,7 +36,7 @@ const ROUTE_111_123: Pt[] = [[33.8, -9], [33.8, -6.2], [27, -6.2], [26.4, -8.5],
 // คนเข้าออกอาคารมากขึ้น (ผู้ใช้สั่ง 2569-10-13): 115 ↔ ลานจอดฝั่งตรงข้าม · 115 ↔ จุดรับส่งของส่วนต่อเติม 111 · ประตูข้างของ 115 ↔ 123
 const ROUTE_115_LOT: Pt[] = [...OUT_115, [SOI, 4], [SOI, 9.5], [27.2, 9.5], [27.5, 22.9], [30.5, 23.4], [38, 27]];
 const ROUTE_115_ANNEX: Pt[] = [...OUT_115, [SOI, -3], [SOI, -44.5], [29.6, -44.5], [34, -51.2], [37.4, -51.2]];   // ปลายทาง = ประตูอัตโนมัติบานเหนือของส่วนต่อเติม (ผิวนอก x 36, z −51.2)
-const ROUTE_SIDE_123: Pt[] = [[2.9, 8.6], [2.9, 10.6], [3.5, 11.4], [3.5, 13.2], [SOI40 + 3.2, 13.2], [SOI40 + 3.2, 45.2], [-16.5, 45.2], [-11.8, 45.2]];
+const ROUTE_SIDE_123: Pt[] = [[2.9, 6.4], [2.9, 8.6], [2.9, 10.6], [4, 11.4], [4, 13.2], [SOI40 + 3.2, 13.2], [SOI40 + 3.2, 45.2], [-16.5, 45.2], [-11.8, 45.2]];
 // ทางเดินด้านหลังตึก 111 และส่วนต่อเติม (รูปถ่ายผู้ใช้ 2569-10-13, พนักงานเดินรอบซอกตึกและขึ้นบันไดชั้น 2 ข้างนอกได้ 2569-10-14): พิกัดแคมปัส = พิกัดในผิวนอก + 1 ใน x · พื้นทางเดินหลังตึกสูง 0.64 · [x, z, ความสูง]
 // ประตูกระจกทางทิศใต้ของ 111 → ริมตึกด้านใต้ → ซอกหลังตึกผ่านใต้ส่วนยื่น → ทางเดินข้างส่วนต่อเติมเหนือ
 const BACK_WALK: [number, number, number][] = [[34.8, -8.2, 0.64], [34.8, -6.45, 0.64], [46.75, -6.45, 0.64], [46.75, -38.5, 0.64], [46.3, -40, 0.64], [46.3, -53, 0.64], [44.5, -55.5, 0]];
@@ -427,6 +427,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
   /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
   const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [];
+  /** บานประตูที่ขยับเองเมื่อพนักงานเดินมาถึง (ประตูรั้วบานเลื่อนเล็ก) — slide เลื่อนตามแกน x ของชิ้น */
+  const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
@@ -645,14 +647,18 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     else if (p.type === "sgate") { const st = dark ? 0x7b828b : 0xc6ccd3; box(w, 0.06, 0.1, 0, -0.02, 0, K.pole); for (const y of [0.18, 1.62]) box(w, 0.07, 0.07, 0, y, 0, st); box(w, 0.05, 0.05, 0, 0.95, 0, st); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) box(0.035, 1.5, 0.035, x, 0.18, 0, st); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.08, 0.16, 0.2, x, 0.02, 0, K.pole); }
     else if (p.type === "wicket") {
       // ประตูรั้วบานเลื่อนเล็ก (ผู้ใช้แก้ 2569-10-14 เดิมเป็นบานเปิดอ้า): เสาสองต้นที่ x = ±0.6 · บานเลื่อนซ้าย-ขวาตามแนวรั้ว วิ่งบนรางพื้นด้านหน้าแนวเสา (+z)
-      // รางยาวสองเท่าของช่องประตูไปทาง -x ให้บานเลื่อนเก็บหลังรั้วได้ · วาดบานเปิดค้างไว้ครึ่งช่องให้เห็นว่าเป็นบานเลื่อนและเห็นทางเดิน
-      const st = dark ? 0x7b828b : 0xc6ccd3, zr = 0.14, open = 0.55;
+      // รางยาวไปทาง -x ให้บานเลื่อนเก็บได้ · ตัวบานแยกเป็นกลุ่มของตัวเอง (ไม่รวมเข้า batch) ปิดอยู่ตรงช่อง แล้วเลื่อนเปิดเมื่อพนักงานเดินมาถึง (gates ท้ายฟังก์ชัน)
+      const st = dark ? 0x7b828b : 0xc6ccd3, zr = 0.14;
       for (const x of [-0.6, 0.6]) box(0.08, 1.7, 0.08, x, 0, 0, st);
       box(2.5, 0.04, 0.06, -0.6, -0.02, zr, K.pole); box(0.06, 1.7, 0.06, -1.85, 0, zr + 0.08, st);           // รางพื้น · เสากันบานหลุดปลายราง
-      const cx = -open; box(1.16, 0.06, 0.05, cx, 0.12, zr, st); box(1.16, 0.06, 0.05, cx, 1.56, zr, st);           // คานล่าง คานบนของบาน
-      for (let x = cx - 0.56; x <= cx + 0.57; x += 0.14) box(0.03, 1.4, 0.03, x, 0.16, zr, st);                     // ซี่บาน
-      for (const x of [cx - 0.45, cx + 0.45]) box(0.1, 0.1, 0.08, x, 0.02, zr, K.pole);                            // ล้อบนราง
-      box(0.04, 0.16, 0.08, cx + 0.56, 0.85, zr + 0.06, K.pole);                                                    // มือจับ
+      const lg = new Map<number, THREE.BufferGeometry[]>(), lb = (bw: number, bh: number, bd: number, x: number, y0: number, z: number, c: number) => { const g = new THREE.BoxGeometry(bw, bh, bd).translate(x, y0 + bh / 2, z).toNonIndexed(); const l = lg.get(c); if (l) l.push(g); else lg.set(c, [g]); };
+      lb(1.16, 0.06, 0.05, 0, 0.12, zr, st); lb(1.16, 0.06, 0.05, 0, 1.56, zr, st);                                  // คานล่าง คานบนของบาน
+      for (let x = -0.56; x <= 0.57; x += 0.14) lb(0.03, 1.4, 0.03, x, 0.16, zr, st);                                // ซี่บาน
+      for (const x of [-0.45, 0.45]) lb(0.1, 0.1, 0.08, x, 0.02, zr, K.pole);                                        // ล้อบนราง
+      lb(0.04, 0.16, 0.08, 0.56, 0.85, zr + 0.06, K.pole);                                                           // มือจับ
+      const slide = new THREE.Group(), holder = new THREE.Group();
+      for (const [c, list] of lg) { const mat = new THREE.MeshLambertMaterial({ color: c }); mat.userData.base = 1; part.mats.push(mat as Mat); const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.castShadow = true; mesh.receiveShadow = true; slide.add(mesh); list.forEach((g) => g.dispose()); }
+      holder.add(slide); holder.applyMatrix4(m); part.group.add(holder); gates.push({ holder, slide, open: 0 });
     }
     else if (p.type === "flag") { cyl(0.5, 0.3, 0, 0, 0, K.walk); cyl(0.07, 8.6, 0, 0.3, 0, K.pole, 0.05); box(1.3, 0.8, 0.04, 0.7, 7.9, 0, K.roofRed); }
     // กล่องรับการกด: ของที่ตั้งบนพื้นสูงอย่างน้อย 1.2 ม. ให้กดติดง่าย · พื้นราบบางเท่าตัวจริง ไม่งั้นกล่องของพื้นจะกลืนของเตี้ยที่วางอยู่บนมัน (รถสปอร์ตสูง 1.1 ม. เคยกดไม่ติดเลย)
@@ -668,6 +674,18 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
     const pm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffdc96, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }); pm.userData.base = 0.6; part.mats.push(pm as Mat);
     const pg = pools.map(([x, z, r], i) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, -0.2 + i * 0.0006, z)), pmesh = new THREE.Mesh(mergeGeometries(pg), pm); pmesh.renderOrder = 2; part.group.add(pmesh); pg.forEach((x) => x.dispose());
     if (glows.length) { const gm = new THREE.MeshBasicMaterial({ color: 0xfff0c0 }); gm.userData.base = 1; part.mats.push(gm as Mat); const gg = glows.map((v) => new THREE.SphereGeometry(0.34, 10, 8).translate(v.x, v.y, v.z)); part.group.add(new THREE.Mesh(mergeGeometries(gg), gm)); gg.forEach((x) => x.dispose()); }
+  }
+  if (gates.length) {
+    // เปิดเมื่อมีพนักงานที่มองเห็นอยู่ในระยะ 2.6 ม. ระดับพื้นเดียวกัน (door-sensors.ts เขียนจากคนเดินระดับแคมปัส) — ฉากเรียก update เฉพาะระดับแคมปัส
+    const wp = new THREE.Vector3(), dummy = new THREE.Object3D(); dummy.visible = false; part.group.add(dummy); part.live = [dummy];
+    part.update = (_ts, dt) => {
+      for (const gt of gates) {
+        wp.set(0, 0, 0.14).applyMatrix4(gt.holder.matrixWorld);
+        let near = false; for (let i = 0; i < walkerSensor.n && !near; i++) near = walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - wp.y) < 1.5 && Math.hypot(walkerSensor.x[i] - wp.x, walkerSensor.z[i] - wp.z) < 2.6;
+        gt.open += ((near ? 1 : 0) - gt.open) * Math.min(1, dt * 2.5);
+        gt.slide.position.x = -1.16 * gt.open;
+      }
+    };
   }
   // สายไฟ: โยงเสาไฟฟ้าที่เรียงถัดกัน (เรียงตามแนวเหนือ-ใต้) ถ้าห่างกันไม่เกิน 32 ม. — ขยับหรือลบเสาแล้วสายโยงใหม่เอง
   if (poleTops.length > 1) {

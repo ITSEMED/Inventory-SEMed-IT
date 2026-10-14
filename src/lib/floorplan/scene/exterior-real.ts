@@ -96,6 +96,12 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add("inside", box(0.05, h, w, 0.02, h / 2, 0).rotateY(yaw).translate(x, y0, z));
     add("steel", box(0.07, 0.1, w + 0.2, 0.04, h + 0.05, 0).rotateY(yaw).translate(x, y0, z));
   }
+  /** ประตูบานผลัก (หันออกทาง +z ของไฟล์): บานพับที่ (x, y0, z) บานกว้าง w ไปทาง +x สูง h — เปิดออกหาคนเดิน (ดึงออก) เมื่อมีพนักงานมาถึง · วงกบวาดแยกเอง */
+  const swingSpecs: { code: RealCode; x: number; y0: number; z: number; w: number; h: number }[] = [];
+  function swing(x: number, y0: number, z: number, w: number, h: number) {
+    swingSpecs.push({ code: cur, x, y0, z, w, h });
+    add("inside", slabAt(x, x + w, y0, y0 + h, z - 0.06, z - 0.02));   // ช่องประตูด้านหลังบาน (เห็นตอนบานเปิด)
+  }
   const YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
 
   /* ================================================================ อาคาร 115 (อาคาร ๒๐ ปี) */
@@ -189,16 +195,12 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     add('dark', slabAt(NICHE.x1 - 0.07, NICHE.x1, 1.25, 1.5, NICHE.z + 0.35, NICHE.z + 0.47));   // เครื่องสแกนนิ้วบนผนังข้างของช่องประตู
     partName = "sidepave"; add('yellow', slabAt(1.4, 4.4, 0.18, 0.2, NICHE.z, zs + 1.6)); partName = "";   // พื้นปูนเหลืองหน้าประตูข้าง
     win(-2.2, 2.3, zs, YAW.S, 2.0, 0.6);                                 // ช่องแสงแคบชั้นล่าง
-    // ประตูข้าง (สแกนนิ้ว) อยู่ในช่องเว้าลึก 1 ม. — บานผลักเปิดเข้า (ผู้ใช้แก้ 2569-10-14 เดิมวาดเป็นกระจกทั้งช่องเหมือนบานอัตโนมัติ):
-    // วงกบสีเข้ม · บานกรอบสเตนเลสลูกฟักกระจก แผ่นกันเตะด้านล่าง · บานพับสามตัวฝั่งตะวันตก · มือจับแนวตั้งฝั่งเครื่องสแกนนิ้ว (ตะวันออก)
+    // ประตูข้าง (สแกนนิ้ว) อยู่ในช่องเว้าลึก 1 ม. — บานผลัก (ผู้ใช้แก้ 2569-10-14 เดิมวาดเป็นกระจกทั้งช่องเหมือนบานอัตโนมัติ และตอนคนเดินผ่านบานไม่ขยับ):
+    // วงกบสีเข้มวาดนิ่ง · ตัวบาน (กรอบสเตนเลสลูกฟักกระจก แผ่นกันเตะ บานพับฝั่งตะวันตก มือจับฝั่งเครื่องสแกนนิ้ว) หมุนเปิดออกเมื่อคนเดินมาถึง — swing() / ท้ายฟังก์ชัน
     { const z = NICHE.z;
       for (const [x0, x1] of [[2.2, 2.27], [3.23, 3.3]]) add('dark', slabAt(x0, x1, 0.18, 2.5, z, z + 0.09));
       add('dark', slabAt(2.2, 3.3, 2.43, 2.5, z, z + 0.09));
-      add('steel', slabAt(2.27, 3.23, 0.2, 2.43, z, z + 0.05));
-      add('dark', slabAt(2.29, 3.21, 0.24, 0.7, z + 0.05, z + 0.06));
-      add('glass', new THREE.PlaneGeometry(0.78, 1.55).translate(2.75, 1.53, z + 0.055));
-      for (const y of [0.45, 1.3, 2.15]) add('dark', slabAt(2.27, 2.31, y, y + 0.12, z + 0.05, z + 0.08));
-      add('steel', slabAt(3.07, 3.1, 0.92, 1.48, z + 0.1, z + 0.13)); for (const y of [0.96, 1.42]) add('steel', slabAt(3.075, 3.095, y, y + 0.03, z + 0.05, z + 0.1)); }
+      swing(2.27, 0.2, z + 0.03, 0.96, 2.23); }
     add('wallB', slabAt(-12.8, 3.9, 3.45, 3.65, zs, zs + 0.5));          // ชายคาคอนกรีตเหนือชั้นล่าง
     // ระเบียงเล็กชั้น 3 มีราวเหล็กและคอมเพรสเซอร์
     add('concrete', slabAt(1.8, 3.9, F115[2] - 0.1, F115[2], zs, zs + 1.0));
@@ -514,11 +516,30 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
       });
       return { d, leaves, g: parts[d.code].group, at: new THREE.Vector3(d.x, d.y0, d.z), open: 0 };
     });
+    // บานผลัก (swingSpecs): กลุ่มหมุนที่บานพับ ตัวบานยื่นไปทาง +x · เปิดออก 80° (หมุนรอบแกนตั้งทางลบ = บานหันไปทาง +z ออกนอกอาคาร) เมื่อมีพนักงานในระยะ 2.2 ม.
+    const steelM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.steel) })), darkM = keep(new THREE.MeshLambertMaterial({ color: shade(COLORS.dark) }));
+    const sw = swingSpecs.map((s) => {
+      const pv = new THREE.Group(); pv.position.set(s.x, s.y0, s.z); parts[s.code].group.add(pv);
+      const mk = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; pv.add(o); };
+      mk(s.w, s.h, 0.05, s.w / 2, s.h / 2, 0, steelM);                                    // กรอบบาน
+      mk(s.w - 0.18, 1.55, 0.012, s.w / 2, s.h - 0.9, 0.028, glassM);                     // ลูกฟักกระจก
+      mk(s.w - 0.04, 0.46, 0.012, s.w / 2, 0.27, 0.028, darkM);                           // แผ่นกันเตะ
+      for (const y of [0.3, 1.15, 2.0]) mk(0.04, 0.12, 0.04, 0.02, y, 0.03, darkM);        // บานพับ
+      mk(0.03, 0.56, 0.03, s.w - 0.15, 0.98, 0.085, steelM);                              // มือจับแนวตั้ง
+      for (const y of [0.74, 1.22]) mk(0.02, 0.03, 0.05, s.w - 0.15, y, 0.055, steelM);
+      return { s, pv, g: parts[s.code].group, at: new THREE.Vector3(s.x + s.w / 2, s.y0, s.z + 0.6), open: 0 };
+    });
+    const nearAt = (p: THREE.Vector3, r: number) => { for (let i = 0; i < walkerSensor.n; i++) if (walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - p.y) < 1.5 && Math.hypot(walkerSensor.x[i] - p.x, walkerSensor.z[i] - p.z) < r) return true; return false; };
     // g = กลุ่มชั้นในของอาคาร (ก่อน fit ครอบ) — matrixWorld รวมการยืดขนาดของ 115 / 123 แล้ว
-    for (const code of [...new Set(ds.map((o) => o.d.code))]) {
-      const mine = ds.filter((o) => o.d.code === code), dummy = new THREE.Object3D(); dummy.visible = false; mine[0].g.add(dummy);
+    for (const code of [...new Set([...ds.map((o) => o.d.code), ...sw.map((o) => o.s.code)])]) {
+      const mine = ds.filter((o) => o.d.code === code), mySw = sw.filter((o) => o.s.code === code), dummy = new THREE.Object3D(); dummy.visible = false; parts[code].group.add(dummy);
       parts[code].live = [dummy];
       parts[code].update = (_ts, dt) => {
+        for (const o of mySw) {
+          wp.copy(o.at).applyMatrix4(o.g.matrixWorld);
+          o.open += ((nearAt(wp, 2.2) ? 1 : 0) - o.open) * Math.min(1, dt * 3);
+          o.pv.rotation.y = -1.4 * o.open;
+        }
         for (const o of mine) {
           wp.copy(o.at).applyMatrix4(o.g.matrixWorld);
           let near = false; for (let i = 0; i < walkerSensor.n && !near; i++) near = walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - wp.y) < 1.5 && Math.hypot(walkerSensor.x[i] - wp.x, walkerSensor.z[i] - wp.z) < 3;
