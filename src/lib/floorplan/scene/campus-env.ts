@@ -15,7 +15,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, isCampusGround, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelsReady, TREE_MODELS, type ModelPart } from "./campus-models";
+import { campusModel, campusModelsReady, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -134,6 +134,11 @@ const COMPANY_CARS: Record<string, Record<string, [number, number]>> = {
 const COMPANY_PART: Record<string, [number, number]> = {
   roof: [0x151619, 0x0c0d0f], trim: [DARK_PART, 0x121418], tire: [0x16171a, 0x0e0f11], rim: [0xb4b6ba, 0x5a5b5e], chrome: [0xd4d5d8, 0x6a6b6e], silver: [0x8c8e92, 0x46474a], amber: [0xf0a020, 0x7a5418], accent: [0xf2c200, 0x7a6200],
 };
+/** สีของชิ้นรถทั่วไปจากไฟล์ .glb: paint = สีของคันนั้น · กระจก ไฟ ยาง สีกลาง · ชิ้นอื่น (k0..k5) ใช้สีเดิมของไฟล์ กลางคืนหรี่ลงครึ่ง */
+function generalTone(mat: string, color: number, paint: number, dark: boolean, glass: number): number {
+  return mat === "paint" ? paint : mat === "glass" ? glass : mat === "lamp" ? LAMP : mat === "tail" ? TAIL : mat === "amber" ? COMPANY_PART.amber[dark ? 1 : 0] : mat === "tire" ? COMPANY_PART.tire[dark ? 1 : 0]
+    : dark ? new THREE.Color(color).multiplyScalar(0.5).getHex() : color;
+}
 /** สีของชิ้นรถบริษัทตามชื่อชิ้น (ใช้ทั้งไฟล์ .glb และรูปทรงสำรองที่ปั้นด้วยโค้ด) */
 function companyTone(type: string, key: string, dark: boolean, glass: number, hub: number): number {
   const t = COMPANY_CARS[type]?.[key] ?? COMPANY_PART[key];
@@ -595,7 +600,10 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
           if ((Math.abs(p.id) * 7 + i * 5 + r * 3) % 4 === 0) continue;
           const kind = (i + r + Math.abs(p.id)) % 6 === 1 ? "pickup" : (i + Math.abs(p.id)) % 9 === 4 ? "van" : "car", paint = K.cars[(i * 3 + r + Math.abs(p.id)) % K.cars.length];
           const cm = new THREE.Matrix4().makeTranslation(x0 + i * 2.6 + 1.3, 0.02, edge + inward * 2.5).multiply(new THREE.Matrix4().makeRotationY(inward > 0 ? Math.PI : 0)).premultiply(m);
-          for (const [key, parts] of VEHICLE[kind]()) for (const g of parts) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.applyMatrix4(cm));
+          // โมเดลจากไฟล์ (หน้ารถหัน +x → หมุนให้หัน +z แบบตัวปั้นเดิม) · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
+          const model = kind === "car" ? campusModel(GENERAL_CARS[(i * 7 + r * 3 + Math.abs(p.id)) % GENERAL_CARS.length], { len: 4.6 }) : campusModel(kind === "pickup" ? "hilux" : "ventury", { len: kind === "pickup" ? 5.18 : 4.74 });
+          if (model) for (const { mat, color, geo } of model) b.geo(generalTone(mat, color, paint, dark, K.glass), geo.rotateY(-Math.PI / 2).applyMatrix4(cm));
+          else for (const [key, parts] of VEHICLE[kind]()) for (const g of parts) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.applyMatrix4(cm));
         }
       }
     }
@@ -646,6 +654,16 @@ export function buildCampusProps(list: CampusProp[], dark: boolean): EnvPart & {
         for (let i = 0; i < 9; i++) { const an = i * 0.7; ball(0.34, tx + Math.cos(an) * 2.2, 4.3 + Math.sin(an * 1.7) * 1.3, fz - 2.1 + Math.sin(an) * 2.2, 0xe8c53a); }
         cyl(0.03, 2.1, gx + 4.4, 0, fz + 0.45, K.pole); ball(0.3, gx + 4.4, 2.25, fz + 0.45, 0xd9a54a);
         for (const x of [gx + 3.6, gx + 5.2, gx + 6.0]) { cyl(0.24, 0.34, x, 0, fz + 0.4, 0x9a5a3a, 0.3); ball(0.4, x, 0.7, fz + 0.4, K.hedge); }
+      }
+    }
+    // มอเตอร์ไซค์จอดเรียง: โมเดลคละแบบจากไฟล์ จอดเคียงกันหันหน้าไปทาง +z ของชิ้น · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
+    else if (p.type === "bikes" && campusModelsReady()) { for (let i = 0; i < 4; i++) { const parts = campusModel(GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length], { len: 1.9 }); for (const { mat, color, geo } of parts ?? []) b.geo(generalTone(mat, color, K.cars[(i + 2) % K.cars.length], dark, K.glass), geo.rotateY(-Math.PI / 2).translate(-1.35 + i * 0.9, 0, 0).applyMatrix4(m)); } }
+    else if (p.type === "bicycles") {
+      // จักรยานจอดเรียง 3 คัน (เคียงกัน) · ยังโหลดไม่เสร็จ = โครงเส้นบาง ๆ
+      for (let i = 0; i < 3; i++) {
+        const x = -0.8 + i * 0.8, parts = campusModel("bicycle", { len: 1.72 });
+        if (parts) for (const { mat, color, geo } of parts) b.geo(generalTone(mat, color, K.cars[(i + Math.abs(p.id)) % K.cars.length], dark, K.glass), geo.rotateY(-Math.PI / 2).translate(x, 0, 0).applyMatrix4(m));
+        else { for (const z of [-0.55, 0.55]) cyl(0.33, 0.04, x, 0, z, DARK_PART); box(0.04, 0.05, 1.1, x, 0.55, 0, K.cars[i % K.cars.length]); box(0.04, 0.5, 0.04, x, 0.4, -0.2, K.cars[i % K.cars.length]); }
       }
     }
     else if (p.type === "bikes") { for (let i = 0; i < 4; i++) for (const [key, list] of bikeParts()) { if (key === "rider" || key === "skin") continue; for (const g of list) b.geo(key === "paint" ? K.cars[(i + 2) % K.cars.length] : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).translate(-1.275 + i * 0.85, 0, 0).applyMatrix4(m)); } }

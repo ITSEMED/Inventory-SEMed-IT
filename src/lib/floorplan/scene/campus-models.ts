@@ -19,6 +19,11 @@ export const FOREST_FILES = [
   "plant_bush", "plant_bushDetailed", "plant_bushLarge", "plant_bushSmall", "plant_flatTall", "plant_flatShort", "grass_leafs", "grass_leafsLarge", "grass_large",
   "log", "stump_old", "stump_round", "rock_smallA", "rock_largeA", "mushroom_tanGroup",
 ] as const;
+/** รถทั่วไป (ไฟล์ใน public/models/floorplan/general) — รถเก๋งสำหรับลานจอด มอเตอร์ไซค์ จักรยาน */
+// ใช้เฉพาะไฟล์ CC-BY — ไฟล์ที่ผู้ใช้ส่งมาแต่เป็นแบบห้ามใช้เชิงพาณิชย์ (Jazz, Teana, Camry, Vespa, Ninja) ไม่ได้ใส่ (2569-10-14)
+export const GENERAL_CARS = ["car-accord", "car-civic"] as const;
+export const GENERAL_MOTOS = ["moto-pcx", "moto-vario", "moto-ola", "moto-scooter"] as const;
+const GENERAL_MODELS = [...GENERAL_CARS, ...GENERAL_MOTOS, "bicycle"];
 /** car = หมุนให้ยาวตามแกน x · drop = ชื่อ node ที่ไม่เอา (แท่นวางที่ติดมากับไฟล์) */
 const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   mustang: { file: "ford-mustang", car: true },
@@ -26,6 +31,8 @@ const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   hilux: { file: "toyota-hilux-canopy", car: true },
   ventury: { file: "toyota-hiace-ventury", car: true },
   coaster: { file: "toyota-coaster", car: true },
+  // รถทั่วไปของพนักงานและประชาชน (ผู้ใช้ส่งไฟล์ 2569-10-14): รถในลานจอด มอเตอร์ไซค์จอดเรียง จักรยานจอดเรียง — ไฟล์แปลงอัตโนมัติ ชิ้น paint เปลี่ยนสีต่อคันได้ ชิ้น k0..k5 ใช้สีเดิมของไฟล์
+  ...Object.fromEntries(GENERAL_MODELS.map((n) => [n, { file: `general/${n}`, car: true }])),
   // รถของบริษัท: ไฟล์ผ่านการแปลงแล้ว (ลายผิว → ชิ้นสีเดียวชื่อ paint / roof / glass / lamp / tail / trim / tire / rim / chrome / silver)
   chr: { file: "toyota-chr", car: true },
   // TATA Xenon ไม่มีโมเดลให้ใช้ — ปั้นเองจากรูปถ่ายแล้วส่งออกเป็นไฟล์ (ชื่อชิ้นชุดเดียวกับรถบริษัทคันอื่น + amber แถบสะท้อนแสง)
@@ -37,7 +44,6 @@ const FILES: Record<string, { file: string; car?: boolean; drop?: string }> = {
   ...Object.fromEntries(FOREST_FILES.map((n) => [`forest/${n}`, { file: `forest/${n}` }])),
 };
 export const TREE_MODELS = 3;
-
 const baked = new Map<string, Baked>();
 let pending: Promise<boolean> | null = null;
 

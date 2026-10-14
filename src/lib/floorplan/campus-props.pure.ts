@@ -49,6 +49,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "flag", label: "เสาธง", hint: "", w: 1.6, d: 1.6, h: 9, size: "none" },
   { type: "paved", label: "ลานพื้นพิมพ์ลาย", hint: "ปรับกว้างและลึกได้", w: 7, d: 24, h: 0.1, size: "area" },
   { type: "bikes", label: "มอเตอร์ไซค์จอดเรียง", hint: "", w: 3.6, d: 2, h: 1.1, size: "none" },
+  { type: "bicycles", label: "จักรยานจอดเรียง", hint: "3 คัน", w: 2.4, d: 1.8, h: 1.1, size: "none" },
   { type: "fountain", label: "สวนน้ำพุในกระบะ", hint: "", w: 2, d: 5.6, h: 3.6, size: "none" },
   { type: "shrine", label: "ศาลพระภูมิ", hint: "", w: 1.5, d: 1.5, h: 2.4, size: "none" },
   { type: "ramp", label: "ทางลาดรถเข็นมีราว", hint: "", w: 4.4, d: 1.4, h: 0.9, size: "none" },
@@ -71,7 +72,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car",
+  parking: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
