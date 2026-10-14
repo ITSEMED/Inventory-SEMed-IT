@@ -14,9 +14,11 @@ _Avoid_: Device (reserve "device" for the sub-type of a computer), Item (reserve
 A recorded event in an Asset's lifecycle — assign, return, repair-out, repair-in, retire, transfer, lost.
 _Avoid_: Transaction (that word belongs to consumable stock).
 
-**Placement**:
-A pin locating a real Asset at a point on a Floor of the network floor plan.
-_Avoid_: Pin, Marker, Node.
+**Placement** (หมุด — legacy):
+A pin locating a real Asset at a point on a Floor of the network floor plan. **Being retired**: Assets
+are now shown on the floor plan as a **Placed device** (see the Floor-plan section); the few remaining
+Placements are leftovers, and no new ones are created.
+_Avoid_: Pin, Marker, Node — and avoid using Placement for a Placed device.
 
 **Computer Spec field** (CPU/RAM/VGA/Storage/Motherboard/PSU/Case/Cooler/Other):
 One summary attribute of a computer Asset, shown on its detail page. **BOM-tracked once, source of
@@ -633,6 +635,19 @@ _Avoid_: Zone, Space, Area.
 
 **Outline**:
 The wall-boundary polygon of a Floor. Absent = the Floor is a full rectangle.
+
+**Prop** (ของวาง):
+Any object put on the 3D floor plan from the catalog — furniture, a tree, a fence, a car, a forest, or
+a device model. Either on a Floor (inside a building) or around the campus (outside). Every object on
+the map that a person added can be moved, resized, locked or removed from the page; the only fixed
+scenery is the drawn buildings, roads and neighbouring houses.
+_Avoid_: Object, Item (Item belongs to stock), Decoration.
+
+**Placed device** (อุปกรณ์บนผัง):
+A Prop that is linked to one Asset in the register — the way an Asset is shown on the floor plan. It
+is what "placed / not yet placed" counts and what carries the Asset's status on the map. A Prop of a
+device type that is not linked to any Asset is just a Prop.
+_Avoid_: Placement or Pin (the legacy form), "device" on its own (reserved for the computer sub-type).
 
 **Shape** (building preset):
 A named 3D massing model for a Site — `tower | block | long | L | U | T | house` — that generates the building's footprint in the campus view. Scaled by the Site's width×depth.
