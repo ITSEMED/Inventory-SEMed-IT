@@ -149,6 +149,14 @@ export function setVehicleProbe(tex: THREE.Texture | null, k: number) {
 export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } finally { hqOff--; } }
 // transmission (กระจกแบบหักเหแสงในไฟล์ .glb) ทำให้ three วาดทั้งฉากซ้ำอีกรอบทุกเฟรม (renderTransmissionPass) และคอมไพล์ shader ชุดที่สอง
 // — วัดบน GTX 1650 SUPER: งานต่อเฟรม 17–20 ms เกินงบ 16.7 ms (ผู้ใช้แจ้งกระตุก 2569-10-14) จึงแปลงเป็นกระจกโปร่งแสงธรรมดา
+/**
+ * โมเดลคมชัดที่แคชไว้ (hqScenes decorScenes) ถูกคัดลอกด้วย clone(true) = ทุกชิ้นในฉากใช้รูปทรง วัสดุ และลายผิวชุดเดียวกับแคช — ติดป้าย shared ไว้
+ * floor-scene disposeTree / prop-mesh ข้ามของที่มีป้ายนี้: เดิมแก้ของวางแต่ละครั้ง ฉากทิ้งกลุ่มของวางเก่าพร้อมของที่ใช้ร่วม แล้วรถ/ร้าน/อาคารสำเร็จรูปล่องหน (ยังกดได้) จนกว่าจะรีเฟรช — ผู้ใช้แจ้ง 2569-10-16
+ */
+export const isShared = (x: { userData: Record<string, unknown> } | null | undefined) => !!x?.userData.shared;
+function markShared(root: THREE.Object3D) {
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) x.userData.shared = true; });
+}
 function prepHQ(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); }
     // สีตัวถังที่ไฟล์ไม่ระบุค่าความเป็นโลหะ (Mustang: CARPAINT) — glTF ถือเป็น 1 รถจึงเป็นโลหะสะท้อนแบบโครเมียม สีแดงหาย (ผู้ใช้แจ้ง 2569-10-15 "ควรแดงเงาลึก")
@@ -157,6 +165,7 @@ function prepHQ(root: THREE.Object3D) {
     if (ph.isMeshPhysicalMaterial && /PanameraSportTurismo.*Paint_Material$/.test(s.name) && !ph.clearcoat) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.05; }
     if (/paint|kuzov_main/i.test(s.name) && s.metalness > 0.3) { s.metalness = 0.05; s.roughness = Math.max(s.roughness, 0.35); s.color.multiplyScalar(0.72); if (ph.isMeshPhysicalMaterial) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.04; } }
     s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
+  markShared(root);
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /**
@@ -177,6 +186,7 @@ function prepBaked(src: THREE.Object3D) {
     if (s.emissiveMap) { const b = new THREE.MeshBasicMaterial({ map: s.emissiveMap, side: s.side, toneMapped: false, name: s.name }); b.userData.base = 1; b.userData.night = bakedNight(s.name); b.color.setScalar(vehicleNight ? b.userData.night : 1); bakedMats.add(b); m.material = b; s.dispose(); }
     else if (s.isMeshStandardMaterial) { s.toneMapped = false; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); }
   });
+  markShared(src);
   return centered(src);
 }
 /** ไฟล์ที่ไม่ได้เตรียมกลางไว้ (ดาวน์โหลดมาตรง ๆ หน่วยตามไฟล์): ห่อด้วยกลุ่มที่ย้ายกลางฐานมาที่ 0 · ขนาดใช้หน่วยเดิม campusModelHQ ย่อตาม len เอง */

@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusDecor, DECOR_FILES, campusModelsReady, loadCampusModels, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
+import { campusDecor, DECOR_FILES, isShared, campusModelsReady, loadCampusModels, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -362,11 +362,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       // ต้นไม้สมจริงของ Ultra ใช้รูปทรงและวัสดุร่วมกันทุกฉาก (ultra-trees.ts) — ultra.ts ทิ้งเองตอนปิด
       if (o.userData.ultraKeep) { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); return; }
       // BatchedMesh (รถที่วิ่ง) ถือ texture ของตำแหน่งและสีไว้เอง — dispose() ของมันคืนทั้ง geometry และ texture
-      if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else m.geometry?.dispose();
+      // ของที่ใช้ร่วมกับแคชของโมเดลคมชัด (campus-models isShared) ห้ามทิ้ง — ชิ้นในฉากใหม่ใช้ชุดเดียวกันอยู่
+      if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else if (!isShared(m.geometry)) m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { if (isShared(x)) continue; (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
       // โหมด Ultra สลับวัสดุไว้ (ultra.ts adopt) — วัสดุเดิมเก็บที่ userData.ultraOrig ทิ้งด้วย (ภาพใช้ร่วมกับตัวคู่ ทิ้งไปแล้วข้างบน)
-      (m.userData?.ultraOrig as THREE.Material | undefined)?.dispose();
+      { const o0 = m.userData?.ultraOrig as THREE.Material | undefined; if (o0 && !isShared(o0)) o0.dispose(); }
     });
   }
   /**
