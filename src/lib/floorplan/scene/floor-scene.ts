@@ -985,7 +985,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     parent.insertBefore(cv, els.canvas.nextSibling);
     return () => {
       if (opts.reduceMotion || dead) { cv.remove(); return; }
-      requestAnimationFrame(() => { cv.style.opacity = "0"; setTimeout(() => cv.remove(), 1300); });
+      // ภาพปิดทับถูกวางไว้ก่อนคอมไพล์นานแล้ว ตั้งความทึบได้ทันที (ไม่รอ requestAnimationFrame — แท็บเบื้องหลังไม่เรียก ภาพปิดทับจะค้าง)
+      cv.style.opacity = "0"; setTimeout(() => cv.remove(), 1300);
     };
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด

@@ -1,0 +1,167 @@
+<title>โชว์ตึก ผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* โหมด "โชว์ตึก" ของผังอาคาร 3 มิติ (ข้อเสนอข้อ 6 ใน docs/handoff-floorplan-ultra.md) — สามแบบให้เลือก
+   ฉากเป็นภาพนิ่งจากโค้ดจริง (Ultra กลางวัน ซ่อนรถและคน) · ในของจริงกล้องหมุนช้ารอบตึกที่เลือก ป้ายลอยและแถบเครื่องมือหายไป */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+/*__CSS:docs/mockups/floorplan-showcase-nx.img.css__*/
+
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 14px; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); }
+.mk-ctl h1 { flex: 1 1 240px; margin: 0; font-size: 17px; font-weight: 500; }
+.mk-ctl .nx-seg { flex-wrap: wrap; max-width: 100%; }
+.mk-ctl .nx-seg button { min-height: 44px; padding: 0 12px; }
+.mk-cap { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--nx-soft); max-width: 76ch; }
+.mk-cap b { color: var(--nx-text); font-weight: 500; }
+
+/* แถบเครื่องมือเหนือฉาก (ย่อจากของจริง) */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.mk-bar .g { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mk-bar .t { font-size: 13.5px; color: var(--nx-soft); }
+.mk-pill { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: transparent; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-pill[aria-pressed="true"] { background: var(--nx-text); color: var(--nx-bg, #000); border-color: transparent; }
+.mk-pill svg { width: 16px; height: 16px; }
+
+.mk-stage { position: relative; height: clamp(380px, 60vh, 640px); border-radius: 18px; border: 1px solid var(--nx-line); background-color: #0b0f12; background-position: center; background-size: cover; overflow: hidden; }
+.mk-stage .lbl { position: absolute; padding: 6px 12px; border-radius: 999px; background: rgb(15 18 22 / .72); color: #f4f5f7; font-size: 13px; transition: opacity .5s; }
+.mk-stage.on .lbl, .mk-stage.on .mk-zoom { opacity: 0; }
+.mk-zoom { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .2); background: rgb(15 18 22 / .5); transition: opacity .5s; }
+.mk-zoom span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; font-size: 15px; color: #dfe3e8; }
+.mk-stage.on { animation: mk-pan 26s linear infinite alternate; }
+@keyframes mk-pan { from { background-position: 40% 50%; } to { background-position: 60% 50%; } }
+
+/* A — แถบเล็กกลางล่างตอนกำลังโชว์ */
+.sa-bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: none; align-items: center; gap: 10px; padding: 4px 4px 4px 16px; border-radius: 999px; background: rgb(15 18 22 / .74); color: #f4f5f7; font-size: 13.5px; backdrop-filter: blur(6px); white-space: nowrap; }
+.sa-bar button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: rgb(255 255 255 / .14); color: #fff; font: inherit; cursor: pointer; }
+
+/* B — การ์ดตั้งค่าก่อนเริ่ม + ปุ่มควบคุมมุมล่างตอนโชว์ */
+.sb-card { position: absolute; top: 12px; right: 12px; width: min(320px, calc(100% - 24px)); display: none; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); box-shadow: var(--nx-sh-2); }
+.sb-card h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.sb-card .k { font-size: 13px; color: var(--nx-muted); margin-bottom: 6px; }
+.sb-card .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 12px; border: 1px solid var(--nx-line); }
+.sb-card .seg.two { grid-template-columns: repeat(2, 1fr); }
+.sb-card .seg button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; }
+.sb-card .seg button[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); color: var(--nx-text); }
+.sb-card .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-card .chips button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: transparent; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.sb-card .chips button[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); }
+.sb-card .go { min-height: 46px; border: 0; border-radius: 12px; background: var(--nx-text); color: var(--nx-surface); font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; }
+.sb-ctl { position: absolute; right: 16px; bottom: 16px; display: none; gap: 6px; }
+.sb-ctl button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: rgb(15 18 22 / .74); color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; backdrop-filter: blur(6px); }
+
+/* C — นำเสนอเต็มจอ: การ์ดชื่ออาคารมุมล่างซ้าย วนอาคารทุก 20 วิ */
+.sc-cap { position: absolute; left: 24px; bottom: 24px; display: none; gap: 4px; max-width: min(420px, calc(100% - 48px)); color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .45); }
+.sc-cap small { font-size: 13px; letter-spacing: .02em; opacity: .85; }
+.sc-cap strong { font-size: clamp(26px, 4vw, 40px); font-weight: 500; line-height: 1.1; }
+.sc-cap span { font-size: 14px; opacity: .9; }
+.sc-cap .dots { display: flex; gap: 6px; margin-top: 10px; }
+.sc-cap .dots i { width: 28px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .35); }
+.sc-cap .dots i.on { background: #fff; }
+.sc-x { position: absolute; top: 16px; right: 16px; display: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: rgb(15 18 22 / .6); color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
+
+.mk-stage.va.on .sa-bar { display: flex; }
+.mk-stage.vb.cfg .sb-card { display: grid; }
+.mk-stage.vb.on .sb-ctl { display: flex; }
+.mk-stage.vc.on { border-radius: 0; }
+.mk-stage.vc.on .sc-cap { display: grid; }
+.mk-stage.vc.on .sc-x { display: block; }
+
+.mk-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-vm { position: static; width: min(340px, 100%); max-height: none; }
+.mk-new { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-ok); margin-left: 6px; margin-right: auto; }
+.mk-sub { display: none; padding: 4px 8px 8px; }
+.mk-sub.on { display: block; }
+.mk-row > .mk-cap { flex: 1 1 320px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .mk-stage.on { animation: none; } }
+</style>
+
+<div id="wrap"><div class="nasx"><div class="nxfp nxfb mk" id="root">
+  <div class="mk-ctl">
+    <h1>โหมดโชว์ตึก (Ultra)</h1>
+    <div class="nx-seg" role="group" aria-label="แบบ">
+      <button id="v-a" aria-pressed="true">A สวิตช์ในเมนู</button>
+      <button id="v-b" aria-pressed="false">B ปุ่มโชว์</button>
+      <button id="v-c" aria-pressed="false">C นำเสนอ</button>
+    </div>
+  </div>
+
+  <div class="mk-bar">
+    <div class="g"><span class="t">3 อาคาร · กดอาคารเพื่อเข้าไปดู</span><button class="mk-pill" aria-pressed="true">ป้ายชื่อ</button><button class="mk-pill" id="vm-btn">มุมมอง ▾</button></div>
+    <div class="g">
+      <button class="mk-pill" id="b-show" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>โชว์</button>
+      <button class="mk-pill" id="c-show" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v8H2zM6 14h4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>นำเสนอ</button>
+      <button class="mk-pill">เต็มจอ</button>
+    </div>
+  </div>
+
+  <div class="mk-stage mk-bg-show va" id="stage" aria-label="ภาพนิ่งของฉากแคมปัส โหมด Ultra">
+    <div class="mk-zoom" aria-hidden="true"><span>−</span><span>+</span><span>⟲</span></div>
+    <span class="lbl" style="left:38%;top:9%">อาคาร 115 · 5 ชั้น</span>
+    <span class="lbl" style="left:6%;top:30%">อาคาร 123 · 2 ชั้น</span>
+    <span class="lbl" style="right:6%;top:44%">อาคาร 111 · 2 ชั้น</span>
+
+    <div class="sa-bar" role="status"><span>กำลังโชว์ <b>อาคาร 115</b> · ซ่อนรถและคน</span><button id="a-exit">ออกจากโหมดโชว์</button></div>
+
+    <div class="sb-card" role="dialog" aria-label="ตั้งค่าโหมดโชว์">
+      <h3>โชว์ตึก</h3>
+      <div><div class="k">หมุนรอบอาคาร</div><div class="seg" data-one><button aria-pressed="false">111</button><button aria-pressed="true">115</button><button aria-pressed="false">123</button></div></div>
+      <div><div class="k">ซ่อนระหว่างโชว์</div><div class="chips"><button aria-pressed="true">รถที่วิ่ง</button><button aria-pressed="true">คน</button><button aria-pressed="false">ต้นไม้และป่า</button><button aria-pressed="true">ป้ายชื่อ</button></div></div>
+      <div><div class="k">ความเร็วหมุน</div><div class="seg two" data-one><button aria-pressed="true">ช้า</button><button aria-pressed="false">ปกติ</button></div></div>
+      <button class="go" id="b-go">เริ่มโชว์</button>
+    </div>
+    <div class="sb-ctl"><button id="b-pause" aria-pressed="false">หยุดหมุน</button><button id="b-exit">ออก</button></div>
+
+    <div class="sc-cap" aria-live="polite"><small>SEMed Living Care · โรงพยาบาลซีเมดลีฟวิ่งแคร์</small><strong id="c-name">อาคาร 115</strong><span id="c-meta">5 ชั้น · อุปกรณ์บนผัง 11 เครื่อง</span><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+    <button class="sc-x" id="c-exit">ออก (Esc)</button>
+  </div>
+
+  <div class="mk-row">
+    <div class="nxfp-vmenu mk-vm" id="vm" role="group" aria-label="ตัวเลือกมุมมอง (ตัวอย่าง)">
+      <button class="row" role="switch" aria-checked="false">หมุนอัตโนมัติ<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true">แสงตามเวลาจริง<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="false" id="a-sw">โชว์ตึก <span class="mk-new">ใหม่</span><i class="sw" aria-hidden="true"></i></button>
+      <div class="mk-sub" id="a-sub"><div class="nxfp-q"><span id="a-l">หมุนรอบ</span><div class="opts" role="group" aria-labelledby="a-l"><button type="button" aria-pressed="false">111</button><button type="button" aria-pressed="true">115</button><button type="button" aria-pressed="false">123</button></div><span class="note">ซ่อนรถ คน ป้ายชื่อ และแถบเครื่องมือ · กดที่ฉากหรือ Esc เพื่อออก</span></div></div>
+      <hr>
+      <p class="sec">แสดงในฉาก</p>
+      <button class="row" role="switch" aria-checked="true">ต้นไม้และป่า<i class="sw" aria-hidden="true"></i></button>
+      <button class="row" role="switch" aria-checked="true">รถที่วิ่ง<i class="sw" aria-hidden="true"></i></button>
+      <hr>
+      <div class="nxfp-q"><span id="q-l">คุณภาพภาพ</span><div class="opts" role="group" aria-labelledby="q-l"><button type="button">ต่ำ</button><button type="button">สมดุล</button><button type="button">สูง</button><button type="button" aria-pressed="true">Ultra</button></div></div>
+    </div>
+    <p class="mk-cap" id="cap"></p>
+  </div>
+</div></div></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), st = $("stage");
+  const CAP = {
+    a: "<b>A สวิตช์ในเมนู</b> — เพิ่มแถว \"โชว์ตึก\" ในเมนูมุมมอง เปิดแล้วเลือกอาคารที่จะหมุนรอบ ฉากซ่อนรถ คน ป้ายชื่อ และปุ่มบนเวที เหลือแถบเล็กกลางล่างบอกว่ากำลังโชว์พร้อมปุ่มออก · ซ่อนอะไรตายตัว ไม่ต้องตั้งค่า · ลองกดสวิตช์ในเมนูด้านซ้าย",
+    b: "<b>B ปุ่ม \"โชว์\" บนแถบเครื่องมือ</b> — กดแล้วขึ้นการ์ดเล็กมุมขวาบน เลือกอาคาร สิ่งที่ซ่อน (รถ คน ต้นไม้และป่า ป้ายชื่อ) และความเร็ว แล้วกด \"เริ่มโชว์\" · ระหว่างโชว์มีปุ่ม \"หยุดหมุน\" (ลากหมุนเองได้) และ \"ออก\" มุมขวาล่าง · ยืดหยุ่นที่สุด แต่มีขั้นตอนมากกว่า · ลองกดปุ่ม \"โชว์\" เหนือฉาก",
+    c: "<b>C นำเสนอ</b> — ปุ่ม \"นำเสนอ\" เปิดเต็มจอทันที ซ่อนทุกอย่าง หมุนรอบ 111 → 115 → 123 อาคารละ 20 วินาทีวนไป มีชื่ออาคาร จำนวนชั้น และจำนวนอุปกรณ์บนผังตัวใหญ่มุมซ้ายล่าง · เหมาะเปิดทิ้งไว้บนจอหน้าห้องหรือตอนนำเสนอผู้บริหาร · Esc หรือปุ่มมุมขวาบนเพื่อออก · ลองกดปุ่ม \"นำเสนอ\"",
+  };
+  let v = "a"; const BLD = [["อาคาร 111", "2 ชั้น · อุปกรณ์บนผัง 1 เครื่อง"], ["อาคาร 115", "5 ชั้น · อุปกรณ์บนผัง 11 เครื่อง"], ["อาคาร 123", "2 ชั้น · อุปกรณ์บนผัง 0 เครื่อง"]]; let ci = 1, timer = 0;
+  const reset = () => { st.className = "mk-stage mk-bg-show v" + v; $("a-sw").setAttribute("aria-checked", "false"); $("a-sub").classList.remove("on"); clearInterval(timer); };
+  const pick = (k) => { v = k; for (const x of ["a", "b", "c"]) $("v-" + x).setAttribute("aria-pressed", String(x === k)); $("b-show").hidden = k !== "b"; $("c-show").hidden = k !== "c"; $("cap").innerHTML = CAP[k]; reset(); };
+  for (const x of ["a", "b", "c"]) $("v-" + x).onclick = () => pick(x);
+  $("a-sw").onclick = () => { if (v !== "a") return; const on = $("a-sw").getAttribute("aria-checked") !== "true"; $("a-sw").setAttribute("aria-checked", String(on)); $("a-sub").classList.toggle("on", on); st.classList.toggle("on", on); };
+  $("a-exit").onclick = () => { $("a-sw").click(); };
+  $("b-show").onclick = () => { st.classList.toggle("cfg"); st.classList.remove("on"); };
+  $("b-go").onclick = () => { st.classList.remove("cfg"); st.classList.add("on"); };
+  $("b-exit").onclick = () => st.classList.remove("on");
+  $("b-pause").onclick = () => { const p = $("b-pause").getAttribute("aria-pressed") !== "true"; $("b-pause").setAttribute("aria-pressed", String(p)); $("b-pause").textContent = p ? "หมุนต่อ" : "หยุดหมุน"; st.style.animationPlayState = p ? "paused" : ""; };
+  for (const g of document.querySelectorAll("[data-one]")) for (const b of g.children) b.onclick = () => { for (const o of g.children) o.setAttribute("aria-pressed", String(o === b)); };
+  for (const b of document.querySelectorAll(".sb-card .chips button")) b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+  const showC = () => { $("c-name").textContent = BLD[ci][0]; $("c-meta").textContent = BLD[ci][1]; [...document.querySelectorAll(".sc-cap .dots i")].forEach((d, i) => d.classList.toggle("on", i === ci)); };
+  $("c-show").onclick = () => { st.classList.add("on"); showC(); timer = setInterval(() => { ci = (ci + 1) % 3; showC(); }, 4000); };
+  $("c-exit").onclick = () => { st.classList.remove("on"); clearInterval(timer); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (v === "c") $("c-exit").click(); else if (v === "a" && st.classList.contains("on")) $("a-sw").click(); else st.classList.remove("on", "cfg"); } });
+  const W = $("wrap"), mq = matchMedia("(prefers-color-scheme: dark)"), dk = () => { const t = document.documentElement.dataset.theme; W.classList.toggle("dark", t ? t === "dark" : mq.matches); }; dk(); mq.addEventListener("change", dk); new MutationObserver(dk).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  pick("a");
+})();
+</script>
