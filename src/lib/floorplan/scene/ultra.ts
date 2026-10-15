@@ -19,6 +19,7 @@ import { N8AOPass } from "n8ao";
 import { KawaseBlurPass, KernelSize } from "postprocessing";
 import { compileSafe } from "./compile-safe";
 import { loadTrees, type TreeKit } from "./ultra-trees";
+import { setVehicleProbe } from "./campus-models";
 import type { TreeSpot } from "./campus-env";
 
 /** 1–3 = Ultra A/B/C · 4 = Extreme (ทดลอง — ของ Ultra C + เส้นทางคุณภาพสูงสุดของภาพสวยทุกเฟรม: AO เต็มความละเอียด เงา 8K ภาพสะท้อนเต็มทุกเฟรม · ฉากวาดละเอียด 2 เท่าและวาดเงาทุกเฟรม · docs/handoff-floorplan-ultra.md "ระดับ Extreme") */
@@ -261,6 +262,45 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     bloom!.threshold = dark ? 0.9 : 3; bloom!.strength = dark ? 0.4 : 0.12; bloom!.radius = dark ? 0.25 : 0.45;
   }
 
+  // ── Extreme กลางคืน: ลำแสงใต้โคมไฟ (ผู้ใช้เลือก 2569-10-15) — กรวยโปร่งแสงแบบบวกแสงจากดวงไฟถึงพื้นต่อโคม (InstancedMesh ต่อกลุ่ม) ──
+  // สว่างใกล้ดวงไฟแล้วจางลงถึงพื้น · ขอบกรวยจางตามมุมมอง (ไม่เห็นเป็นกรวยทึบ) · ฝน/หมอกเข้มขึ้น (ละอองน้ำรับแสง) · ระดับอื่นและกลางวันซ่อน
+  const beamGeo = new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);
+  const beamK = { value: 0 };
+  /** กลุ่มต้นไม้สมจริงในฉาก — Extreme สลับไม้ใหญ่ในป่าที่ใกล้กล้องเป็นต้นจริงทุก 12 เฟรม (ultra-trees.ts near) */
+  let treeGroups: THREE.Group[] = [], treeTick = 0;
+  const camLocal = new THREE.Vector3();
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uK: beamK },
+    vertexShader: `varying float vH; varying vec3 vN; varying vec3 vV;
+      void main() { vH = -position.y; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform float uK; varying float vH; varying vec3 vN; varying vec3 vV;
+      void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0), fall = pow(1.0 - clamp(vH, 0.0, 1.0), 2.4) * smoothstep(0.0, 0.06, vH); gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * uK * edge * fall, 1.0); }`,
+  });
+  function buildBeams(list: number[][]) {
+    const m = new THREE.InstancedMesh(beamGeo, beamMat, list.length), q = new THREE.Matrix4();
+    // ดวงไฟอยู่เหนือพื้นของชิ้น (−0.25) — กรวยเริ่มใต้ดวงไฟเล็กน้อย กว้างที่พื้นราวครึ่งรัศมีวงแสง
+    list.forEach(([x, y, z, r], i) => { const h = Math.max(0.3, y - 0.12 + 0.25), w = Math.max(0.6, r * 0.36); m.setMatrixAt(i, q.makeScale(w, h, w).setPosition(x, y - 0.12, z)); });
+    m.computeBoundingSphere(); m.renderOrder = 3; m.userData.ultraKeep = true; m.castShadow = false; m.receiveShadow = false;
+    return m;
+  }
+
+  // ── Extreme: ภาพสะท้อนรอบทิศของฉากจริง (ผู้ใช้เลือก 2569-10-15 แทน SSR แบบเต็มจอที่หนักและขาดเป็นรอยขอบจอ) ──
+  // กล้อง 6 ทิศที่ตำแหน่งกล้องหลัก วาดฉากจริงทีละทิศ (ทิศละ 2 เฟรม ครบรอบ 12 เฟรม) ลงลูกบาศก์ 256 px → กระจกอาคาร รถคมชัด อาคารสำเร็จรูป สะท้อนตึก ต้นไม้ ท้องฟ้าจริง
+  const probeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const probeCam = new THREE.CubeCamera(0.5, 400, probeRT);
+  let probeFace = 0, probeTick = 0, probeOn = false, probeReady = false;
+  function updateProbe(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    if (probeCam.coordinateSystem !== renderer.coordinateSystem) { probeCam.coordinateSystem = renderer.coordinateSystem; probeCam.updateCoordinateSystem(); }
+    if (++probeTick % 2) return;
+    if (probeFace === 0) { probeCam.position.setFromMatrixPosition(cam.matrixWorld); probeCam.updateMatrixWorld(true); }
+    const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate, fc = probeCam.children[probeFace] as THREE.PerspectiveCamera;
+    renderer.shadowMap.needsUpdate = false; probeRT.texture.generateMipmaps = probeFace === 5;
+    renderer.setRenderTarget(probeRT, probeFace); renderer.render(scene, fc); renderer.setRenderTarget(prevT);
+    renderer.shadowMap.needsUpdate = sm;
+    if (probeFace === 5) { probeRT.texture.needsPMREMUpdate = true; probeReady = true; }
+    probeFace = (probeFace + 1) % 6;
+  }
+
   function sync() {
     for (const p of pairs) {
       const o = p.orig as THREE.MeshLambertMaterial, t = p.twin as THREE.MeshStandardMaterial;
@@ -271,7 +311,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity * 0.5; }
       // ผิวที่ต้องสะท้อนท้องฟ้าแรงกว่าทั้งฉาก (กระจก): three ใช้ scene.environmentIntensity แทน envMapIntensity ของวัสดุเมื่อภาพมาจาก scene.environment
       // → ผูกภาพท้องฟ้าเข้าวัสดุตรง ๆ (ค่า env ของ FINISH เดิมจึงไม่เคยมีผลมาก่อน 2569-10-15)
-      if (p.env) { const s = sky(); if (t.envMap !== s) { if (!t.envMap) t.needsUpdate = true; t.envMap = s; } t.envMapIntensity = p.env * skyK(); }
+      if (p.env) { const s = probeOn && probeReady ? probeRT.texture : sky(); if (t.envMap !== s) { if (!t.envMap) t.needsUpdate = true; t.envMap = s; } t.envMapIntensity = p.env * skyK(); }
     }
   }
 
@@ -293,7 +333,11 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       pairs = next; sync();
       // ต้นไม้สมจริง: กลุ่มของสภาพแวดล้อมที่มีจุดต้นไม้ (userData.trees) ได้กลุ่มต้นไม้ใหม่หนึ่งครั้ง
       const hosts: THREE.Object3D[] = []; scene.traverse((o) => { if (Array.isArray(o.userData.trees) && !o.userData.ultraTreeGroup) hosts.push(o); });
-      for (const h of hosts) { const g = trees.build(h.userData.trees as TreeSpot[]); g.traverse((x) => { x.userData.ultraKeep = true; }); h.add(g); h.userData.ultraTreeGroup = g; }
+      for (const h of hosts) { const g = trees.build(h.userData.trees as TreeSpot[]); g.traverse((x) => { x.userData.ultraKeep = true; }); h.add(g); h.userData.ultraTreeGroup = g; treeGroups.push(g); }
+      treeGroups = treeGroups.filter((g) => g.parent);
+      // ลำแสงใต้โคมไฟ: mesh ดวงไฟของกลุ่มของวาง (userData.lampBeams — มีเฉพาะฉากกลางคืน) ได้กรวยหนึ่งชุดต่อ mesh
+      const lamps: THREE.Object3D[] = []; scene.traverse((o) => { if (Array.isArray(o.userData.lampBeams) && !o.userData.ultraBeams && o.parent) lamps.push(o); });
+      for (const o of lamps) { const b = buildBeams(o.userData.lampBeams as number[][]); o.parent!.add(b); o.userData.ultraBeams = b; }
       scene.environment = sky(); scene.environmentIntensity = skyK();
       shadow(scene, true);
     },
@@ -302,6 +346,8 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       // เก็บวัสดุคู่ไว้ (twinOf) — เปิดกลับ (ออกจากอาคาร ออกจากโหมดแก้ไข) ใช้ shader ที่คอมไพล์แล้วได้ทันที ไม่ต้องรอคอมไพล์ใหม่
       const hosts: THREE.Object3D[] = []; scene.traverse((o) => { if (o.userData.ultraTreeGroup) hosts.push(o); });
       for (const h of hosts) { const g = h.userData.ultraTreeGroup as THREE.Group; h.remove(g); g.traverse((x) => { if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).dispose(); }); delete h.userData.ultraTreeGroup; }
+      const lit: THREE.Object3D[] = []; scene.traverse((o) => { if (o.userData.ultraBeams) lit.push(o); });
+      for (const o of lit) { const b = o.userData.ultraBeams as THREE.InstancedMesh; b.parent?.remove(b); b.dispose(); delete o.userData.ultraBeams; }
       pairs = []; scene.environment = null; shadow(scene, false);
       renderer.toneMapping = THREE.NoToneMapping;
     },
@@ -319,6 +365,11 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       scene.environment = sky(); scene.environmentIntensity = skyK();
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
       if (hqScene !== scene) { shadow(scene, true); hqScene = scene; }
+      beamK.value = tier === 4 && dark ? (weather === "rain" || weather === "fog" ? 0.34 : 0.2) : 0; beamMat.visible = beamK.value > 0;
+      // ภาพสะท้อนรอบทิศ: เปิด/ปิดตามระดับ (รถคมชัดเปลี่ยนแผนที่สะท้อนตาม — campus-models.ts)
+      const wantProbe = tier === 4; if (wantProbe !== probeOn) { probeOn = wantProbe; probeReady = false; probeFace = 0; if (!wantProbe) setVehicleProbe(null, 0); }
+      if (probeOn) { updateProbe(scene, cam); if (probeReady) setVehicleProbe(probeRT.texture, dark ? 0.45 : 0.8); }
+      if (++treeTick % 12 === 0) for (const g of treeGroups) if (g.parent) trees.near(g, g.worldToLocal(camLocal.setFromMatrixPosition(cam.matrixWorld)), tier === 4);
       if (tier < 2) { renderer.render(scene, cam); return; }
       ensureComposer(scene, cam);
       if (tier >= 3 && U.wet.value > 0) {
@@ -331,7 +382,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); probeRT.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }

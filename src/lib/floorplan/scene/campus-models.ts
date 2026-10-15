@@ -134,7 +134,14 @@ const envK = () => (vehicleNight ? 0.12 : 0.9);
  * ฉากเปิด/ปิดโหมด Ultra (ฉากเรียกทุกครั้งที่ใช้ค่าแสง): Ultra มีท้องฟ้า 360° จริงเป็น scene.environment แล้ว → วัสดุของไฟล์ทิ้งแผนที่ห้องสว่าง ไปสะท้อนท้องฟ้าของฉากแทน
  * (ผู้ใช้แจ้ง 2569-10-15: ห้องสว่างผ่าน tone mapping + bloom ทำ Mini ขาวจนไม่เห็นรายละเอียด กระจกหน้าเป็นแผ่นเทา)
  */
-export function setVehicleUltra(on: boolean) { if (vehicleUltra === on) return; vehicleUltra = on; for (const m of hqMats) { m.envMap = on ? null : vehicleEnv; m.needsUpdate = true; } }
+export function setVehicleUltra(on: boolean) { if (vehicleUltra === on) return; vehicleUltra = on; if (!on) vehicleProbe = null; for (const m of hqMats) { m.envMap = on ? vehicleProbe : vehicleEnv; m.needsUpdate = true; } }
+let vehicleProbe: THREE.Texture | null = null;
+/** Extreme: ภาพสะท้อนรอบทิศของฉากจริง (ultra.ts probe) ให้รถคมชัดและอาคารสำเร็จรูปสะท้อนตึก ต้นไม้ ท้องฟ้า · null = กลับไปใช้ท้องฟ้าของฉาก */
+export function setVehicleProbe(tex: THREE.Texture | null, k: number) {
+  if (!vehicleUltra) return;
+  for (const m of hqMats) { if (m.envMap !== tex) { if (!m.envMap !== !tex) m.needsUpdate = true; m.envMap = tex; } if (tex) m.envMapIntensity = k; }
+  vehicleProbe = tex;
+}
 /**
  * ทำงานโดยไม่ใช้รถแบบคมชัด — สำหรับภาพย่อในแถบคลัง (144 px ไม่ต้องคมชัด)
  * ภาพย่อสร้างตัววาดใหม่ทุกครั้ง รถคมชัดต้องคอมไพล์ shader และอัปโหลดลายผิวใหม่ วัดได้ 5.4 วิ (ไม่ใช้ 0.6 วิ) ทำให้กดโหมดแก้ไขแล้วหน้าค้าง (ผู้ใช้แจ้ง 2569-10-14)

@@ -13,7 +13,7 @@ import type { Pt } from "../floor-walk.pure";
 import { trafficBoard, walkerSensor } from "./door-sensors";
 import { pedWaits, speedFactors, type Rect, type Vehicle, type Walker } from "../campus-traffic.pure";
 import { WALK_SPEED } from "../person-pose.pure";
-import { areaClear, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, vehicleObstacles, walkObstacles } from "../campus-walk.pure";
+import { areaClear, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -926,7 +926,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   /** ช่องที่เว้นว่างในแถวมอเตอร์ไซค์/จักรยาน ให้คันที่ขี่เข้ามาจอด (parkingArrivals) — ภาพย่อในคลังและโหมดลดการเคลื่อนไหวจอดเต็มแถว */
   const moving = !!live && !live.still, freeSlot = (p: CampusProp, n: number) => (moving ? Math.abs(p.id) % n : -1);
   /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
-  const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [];
+  const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [], glowR: number[] = [];
   /** บานประตูที่ขยับเองเมื่อพนักงานเดินมาถึง (ประตูรั้วบานเลื่อนเล็ก) — slide เลื่อนตามแกน x ของชิ้น */
   const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
   /** ประตูกระจกบานเลื่อนคู่หน้าร้านขายของชำ (ชนิด mart แบบไฟล์) — เปิดเมื่อมีคนเดินมาถึง (martLife) */
@@ -944,7 +944,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     const cyl = (r: number, h: number, x: number, y0: number, z: number, color: number, rTop = r) => b.geo(color, new THREE.CylinderGeometry(rTop, r, h, 10).translate(x, y0 + h / 2, z).applyMatrix4(m));
     const ball = (r: number, x: number, y: number, z: number, color: number) => b.geo(color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z).applyMatrix4(m));
     const w = p.w, d = p.d;
-    const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) glows.push(v); };
+    const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) { glows.push(v); glowR.push(r); } };
     const fromModel = (): boolean => {
       const company = COMPANY_CARS[p.type], car = !!company;
       if (!car && p.type !== "tree") return false;
@@ -1287,7 +1287,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,.42)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
     const pm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffdc96, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }); pm.userData.base = 0.6; part.mats.push(pm as Mat);
     const pg = pools.map(([x, z, r], i) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, -0.2 + i * 0.0006, z)), pmesh = new THREE.Mesh(mergeGeometries(pg), pm); pmesh.renderOrder = 2; part.group.add(pmesh); pg.forEach((x) => x.dispose());
-    if (glows.length) { const gm = new THREE.MeshBasicMaterial({ color: 0xfff0c0 }); gm.userData.base = 1; part.mats.push(gm as Mat); const gg = glows.map((v) => new THREE.SphereGeometry(0.34, 10, 8).translate(v.x, v.y, v.z)); part.group.add(new THREE.Mesh(mergeGeometries(gg), gm)); gg.forEach((x) => x.dispose()); }
+    if (glows.length) { const gm = new THREE.MeshBasicMaterial({ color: 0xfff0c0 }); gm.userData.base = 1; part.mats.push(gm as Mat); const gg = glows.map((v) => new THREE.SphereGeometry(0.34, 10, 8).translate(v.x, v.y, v.z)), gmesh = new THREE.Mesh(mergeGeometries(gg), gm); gg.forEach((x) => x.dispose());
+      // ดวงไฟ [x, y, z, รัศมีวงแสง] — Extreme กลางคืนวาดลำแสงจากดวงไฟลงพื้น (ultra.ts beams)
+      gmesh.userData.lampBeams = glows.map((v, i) => [v.x, v.y, v.z, glowR[i]]); part.group.add(gmesh); }
   }
   if (gates.length) {
     // เปิดเมื่อมีพนักงานที่มองเห็นอยู่ในระยะ 2.6 ม. ระดับพื้นเดียวกัน (door-sensors.ts เขียนจากคนเดินระดับแคมปัส) — ฉากเรียก update เฉพาะระดับแคมปัส
@@ -1365,12 +1367,21 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
     const aisle = rows === 2 ? 0 : -(p.d / 2 - 0.2) + 7.5;
     // ปลายทางวิ่งที่ใกล้โถง 115 กว่า · ถนนที่ใช้ = ซอยคุ้มเกล้าฯ (x 24) เท่านั้น — ลานที่ไกลซอยเกิน 40 ม. ไม่มีรถมาจอด
-    const ends = [W(-p.w / 2 - 1, aisle), W(p.w / 2 + 1, aisle)], A = ends.sort((u, v) => Math.hypot(u[0] - 24, u[1]) - Math.hypot(v[0] - 24, v[1]))[0];
+    // ปลายที่มีของขวาง (ผู้ใช้วางกำแพงปิดขอบลาน ร้านค้าชิดขอบลาน) ใช้ไม่ได้ — จำลอง 2569-10-15: ปลายใต้ของลานใหญ่ตกในกำแพง id 121/122 และร้านขายของชำ รถขับทะลุทั้งสอง · ปิดทั้งสองปลาย = ไม่มีรถมาจอดลานนี้
+    const endBlock = carBoxes(0.9), ends = [W(-p.w / 2 - 1, aisle), W(p.w / 2 + 1, aisle)].filter((e) => !endBlock.some((o) => inBox(o, e[0], e[1])));
+    if (!ends.length) continue;
+    const A = ends.sort((u, v) => Math.hypot(u[0] - 24, u[1]) - Math.hypot(v[0] - 24, v[1]))[0];
     if (Math.abs(A[0] - 24) > 40) continue;
     const empty: { i: number; r: number }[] = [];
+    // ช่องที่ขับไปไม่ถึงจากปลายทางวิ่ง (จำลอง 2569-10-15: หลังคาจอดรถ id 107 คร่อมทางวิ่งเต็มความกว้าง ช่องด้านหลังหลังคาหาทางเลี่ยงไม่เจอ
+    // rerouteAvoiding จึงคืนเส้นตรง รถวิ่งทะลุหลังคาและเสาไฟกลางทางวิ่ง แล้วค้างกับคนเดิน) — ไม่ใช้เป็นที่จอด
+    const reach = (bx: number) => {
+      const path = rerouteAvoiding([A, nudgeOut(endBlock, W(bx, aisle))], endBlock), f = path[0], l = path[path.length - 1], bx2 = endBlock.filter((o) => !inBox(o, f[0], f[1]) && !inBox(o, l[0], l[1]));
+      return path.every((q, k) => k === 0 || !segmentBlocked(bx2, path[k - 1], q));
+    };
     // ช่องว่างที่ผู้ใช้วางของทับไว้ (แถวมอเตอร์ไซค์ในลาน ฯลฯ) ไม่ใช้เป็นที่จอด — รถเคยขับเข้าไปจอดทับของ
     // ทั้งช่อง (กว้าง 2.4 ยาว 4.8 ม.) ต้องว่างจากของ — เดิมดูแค่จุดกลาง รถจึงขับเข้าช่องใต้หลังคาที่มีมอเตอร์ไซค์จอด หรือช่องที่กำแพงกินท้ายช่อง
-    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if (!parkingBayFilled(p.id, i, r, p.fill)) { const [cx, cz] = W(x0 + i * 2.6 + 1.3, (r === 0 ? -1 : 1) * (p.d / 2 - 0.2) + (r === 0 ? 1 : -1) * 2.5); if (areaClear({ x: cx, z: cz, hw: 1.2, hd: 2.4, c, s: sn }, bayBlock)) empty.push({ i, r }); }
+    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if (!parkingBayFilled(p.id, i, r, p.fill)) { const [cx, cz] = W(x0 + i * 2.6 + 1.3, (r === 0 ? -1 : 1) * (p.d / 2 - 0.2) + (r === 0 ? 1 : -1) * 2.5); if (areaClear({ x: cx, z: cz, hw: 1.2, hd: 2.4, c, s: sn }, bayBlock) && reach(x0 + i * 2.6 + 1.3)) empty.push({ i, r }); }
     const pickN = Math.min(3, empty.length);
     for (let j = 0; j < pickN; j++) {
       const { i, r } = empty[Math.floor(((j + 0.5) * empty.length) / pickN)], edge = (r === 0 ? -1 : 1) * (p.d / 2 - 0.2), inward = r === 0 ? 1 : -1, bx = x0 + i * 2.6 + 1.3;

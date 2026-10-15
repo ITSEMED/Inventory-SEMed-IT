@@ -14,10 +14,14 @@ const BASE = "/models/floorplan/ultra/";
 /** สัดส่วนของภาพในแต่ละ atlas (จากตัวอบ: ครึ่งความกว้างของช่อง ÷ ความสูงต้น) — กลางช่องอยู่ที่ครึ่งความสูงต้น */
 const IMPOSTORS = { oak: 0.54, ash: 0.52, bush: 0.665 } as const;
 const AZ = 8, EL = [8, 35, 65];
+const NEAR_R = 70, NEAR_N = 40;
+interface NearSet { spots: TreeSpot[]; imp: THREE.InstancedMesh; reals: THREE.InstancedMesh[]; shown: Set<number> }
 
 export interface TreeKit {
   /** ของใหม่สำหรับจุดต้นไม้ของกลุ่มหนึ่ง (พิกัดของกลุ่มนั้น) */
   build(spots: TreeSpot[]): THREE.Group;
+  /** Extreme: ไม้ใหญ่ในป่าที่ใกล้กล้อง (ระยะ NEAR_R ไม่เกิน NEAR_N ต้นต่อชนิด) เป็นต้นจริงแทนภาพหลายมุม · local = ตำแหน่งกล้องในพิกัดของกลุ่ม · on = false คืนภาพหลายมุมทั้งหมด */
+  near(g: THREE.Group, local: THREE.Vector3, on: boolean): void;
   setDark(dark: boolean): void;
   dispose(): void;
 }
@@ -64,7 +68,7 @@ export async function loadTrees(renderer: THREE.WebGLRenderer): Promise<TreeKit>
   /** รูปทรงต้นไม้จริงต่อชนิด: ไฟล์ส่งออกให้สูง 1 หน่วย ฐานที่ y = 0 */
   const realParts = [oakG, ashG].map((g) => { const out: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) out.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material as THREE.Material }); }); return out; });
 
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   function impostorMesh(kind: keyof typeof mats, spots: TreeSpot[]) {
     const im = new THREE.InstancedMesh(quad, mats[kind].color, spots.length); im.customDepthMaterial = mats[kind].depth; im.castShadow = true; im.frustumCulled = false; im.userData.hide = "tree";
     spots.forEach((p, i) => im.setMatrixAt(i, m4.compose(pos.set(p.x, -0.25, p.z), q.setFromAxisAngle(Y, p.spin), sc.set(p.h, p.h, p.h))));
@@ -84,10 +88,31 @@ export async function loadTrees(renderer: THREE.WebGLRenderer): Promise<TreeKit>
         }
       });
       const f0 = forest.filter((_, i) => i % 2 === 0), f1 = forest.filter((_, i) => i % 2 === 1);
-      if (f0.length) g.add(impostorMesh("oak", f0));
-      if (f1.length) g.add(impostorMesh("ash", f1));
+      // ไม้ใหญ่ในป่า: ภาพหลายมุม + ชุดต้นจริงว่าง (count 0) ไว้ให้ near() ใส่ต้นที่ใกล้กล้อง (Extreme)
+      const sets: NearSet[] = [];
+      ([[f0, "oak", 0], [f1, "ash", 1]] as const).forEach(([fs, kind, k]) => {
+        if (!fs.length) return;
+        const imp = impostorMesh(kind, fs); g.add(imp);
+        const reals = realParts[k].map(({ geo, mat }) => { const im = new THREE.InstancedMesh(geo, mat, Math.min(NEAR_N, fs.length)); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.userData.hide = "tree"; g.add(im); return im; });
+        sets.push({ spots: fs, imp, reals, shown: new Set() });
+      });
+      g.userData.near = sets;
       if (bush.length) g.add(impostorMesh("bush", bush));
       return g;
+    },
+    near(g, local, on) {
+      for (const s of (g.userData.near ?? []) as NearSet[]) {
+        const cap = s.reals[0]?.instanceMatrix.count ?? 0;
+        const pick = on ? s.spots.map((p, i) => [i, (p.x - local.x) ** 2 + (p.z - local.z) ** 2] as const).filter(([, d]) => d < NEAR_R * NEAR_R).sort((a, b) => a[1] - b[1]).slice(0, cap) : [];
+        const now = new Set(pick.map(([i]) => i));
+        if (!now.size && !s.shown.size) continue;
+        const at = (p: TreeSpot) => m4.compose(pos.set(p.x, -0.25, p.z), q.setFromAxisAngle(Y, p.spin), sc.set(p.h, p.h, p.h));
+        for (const i of s.shown) if (!now.has(i)) s.imp.setMatrixAt(i, at(s.spots[i]));
+        for (const i of now) if (!s.shown.has(i)) s.imp.setMatrixAt(i, zero);
+        pick.forEach(([i], k) => { const mm = at(s.spots[i]); for (const r of s.reals) r.setMatrixAt(k, mm); });
+        for (const r of s.reals) { r.count = pick.length; r.instanceMatrix.needsUpdate = true; }
+        s.imp.instanceMatrix.needsUpdate = true; s.shown = now;
+      }
     },
     setDark(dark) { tint.value.setRGB(dark ? 0.3 : 1, dark ? 0.34 : 1, dark ? 0.4 : 1); },
     dispose() {
