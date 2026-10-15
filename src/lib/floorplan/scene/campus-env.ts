@@ -931,10 +931,12 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
   /** ประตูกระจกบานเลื่อนคู่หน้าร้านขายของชำ (ชนิด mart แบบไฟล์) — เปิดเมื่อมีคนเดินมาถึง (martLife) */
   const martDoors: MartDoor[] = [];
+  /** ผิวน้ำของบึง (ชนิด swamp) — กระเพื่อมตามเวลาของฉาก (update ท้ายฟังก์ชัน) */
+  const waters: THREE.MeshStandardMaterial[] = [];
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     // ซ่อนแยกได้จากเมนูมุมมอง: ต้นไม้/ป่า/พื้นที่รก = "tree" · ร้านค้าหน้าบ้าน (บ้านข้างเคียง) = "house"
-    b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" ? "tree" : p.type === "shop" ? "house" : null, p.type === "tree");
+    b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" || p.type === "swamp" ? "tree" : p.type === "shop" ? "house" : null, p.type === "tree");
     if (p.type === "tree") (part.trees ??= []).push({ x: p.x, z: p.z, h: p.h ?? CAMPUS_PROP_BY_TYPE.tree?.h ?? 6, spin: p.id * 1.3, kind: "real" });
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
     // ความสูงที่ผู้ใช้ตั้ง (ชนิดที่ def.tall): ยืดทั้งชิ้นตามแกนตั้ง
@@ -1196,6 +1198,46 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       for (const z of [-0.65, 0.65]) { box(0.06, 0.14, 0.4, 2.15, 0.66, z, LAMP); box(0.06, 0.16, 0.36, -2.15, 0.72, z, TAIL); }
     }
     else if (p.type === "forest") forest();
+    else if (p.type === "swamp") {
+      // บึงน้ำข้างอาคาร 115 (รูปถ่ายผู้ใช้ 2569-10-15): ผิวน้ำมีแหนเขียวสดคลุมเป็นหย่อม กอกกสูง หญ้าแห้งสีฟางเป็นกอ ต้นไม้ขึ้นตามตลิ่งไม่กี่ต้น
+      // ผิวน้ำเป็นวัสดุ PBR ของมันเอง (swampWater — ไม่ผ่าน batch): แหนด้าน น้ำโล่งเงาและกระเพื่อม → Ultra สะท้อนท้องฟ้าเองผ่าน scene.environment
+      let sd = (p.id * 2246822519 + 4441) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const C = dark ? { bank: 0x1d2a18, mud: 0x2a2418, reed: [0x23401f, 0x2c4a22, 0x31461d], dry: [0x5a4f33, 0x4d4430], head: 0x3a2a1c, leaf: [0x1a4a2e, 0x21542c, 0x2c5a26], bark: 0x3e3226 }
+        : { bank: 0x6f8f4f, mud: 0x7a6a48, reed: [0x4f8a3a, 0x63973f, 0x76a24a], dry: [0xc2ac74, 0xb39b62, 0xd2bd86], head: 0x6b4a2c, leaf: [0x2f8a52, 0x3e9a48, 0x2a7444], bark: 0x6e5238 };
+      box(w, 0.06, d, 0, -0.04, 0, C.bank, true);
+      const inset = Math.min(2.2, Math.min(w, d) * 0.12), ww = w - inset * 2, wd = d - inset * 2;
+      if (ww > 1 && wd > 1) { const wm = swampWater(ww, wd, p.id, dark); wm.position.y = 0.025; wm.updateMatrix(); wm.applyMatrix4(m); part.group.add(wm); part.mats.push(wm.material as Mat); waters.push(wm.material as THREE.MeshStandardMaterial); }
+      // กอกก: ใบเรียวยาวเอนต่างทิศ บางกอมีหัวธูปฤาษีสีน้ำตาล · หญ้าแห้ง: กอเตี้ยกว่า ใบหนาแน่น สีฟาง
+      const blade = (x: number, z: number, h: number, lean: number, ang: number, wid: number, color: number) => {
+        const tip = new THREE.Vector3(x + Math.sin(ang) * lean, h, z + Math.cos(ang) * lean), px = Math.cos(ang) * wid, pz = -Math.sin(ang) * wid;
+        const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([x - px, 0, z - pz, x + px, 0, z + pz, tip.x, tip.y, tip.z, x + px, 0, z + pz, x - px, 0, z - pz, tip.x, tip.y, tip.z], 3)).setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1, 1, 0, 0, 0, 0.5, 1], 2)); g.computeVertexNormals();
+        b.geo(color, g.applyMatrix4(m));
+      };
+      const clump = (x: number, z: number, dry: boolean) => {
+        const n = dry ? 18 : 14, hh = dry ? 0.7 + rnd() * 0.6 : 1.5 + rnd() * 1.2, col = dry ? C.dry[Math.floor(rnd() * C.dry.length)] : C.reed[Math.floor(rnd() * C.reed.length)];
+        for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = rnd() * (dry ? 0.7 : 0.45); blade(x + Math.cos(a) * r, z + Math.sin(a) * r, hh * (0.7 + rnd() * 0.4), (dry ? 0.35 : 0.25) * hh * rnd(), rnd() * 6.28, dry ? 0.05 : 0.035, col); }
+        if (!dry && rnd() < 0.35) for (let k = 0; k < 2; k++) { const hx = x + (rnd() - 0.5) * 0.3, hz = z + (rnd() - 0.5) * 0.3, top = hh * 1.05; cyl(0.012, top, hx, 0, hz, C.reed[0]); cyl(0.045, 0.22, hx, top - 0.3, hz, C.head); }
+      };
+      // ริมบึง: กอกกและหญ้าแห้งถี่ตามตลิ่ง · กลางน้ำ: กอกกเป็นแพ ๆ (ตามรูป) · ตลิ่ง: หย่อมโคลน
+      const per = 2 * (ww + wd), nEdge = Math.round(per / 0.6);
+      for (let i = 0; i < nEdge; i++) {
+        let t = (i / nEdge) * per + rnd() * 0.6, x: number, z: number;
+        if (t < ww) { x = -ww / 2 + t; z = -wd / 2; } else if ((t -= ww) < wd) { x = ww / 2; z = -wd / 2 + t; } else if ((t -= wd) < ww) { x = ww / 2 - t; z = wd / 2; } else { t -= ww; x = -ww / 2; z = wd / 2 - t; }
+        x += (rnd() - 0.5) * 1.6; z += (rnd() - 0.5) * 1.6; clump(x, z, rnd() < 0.4);
+      }
+      for (let i = 0, n = Math.round((ww * wd) / 22); i < n; i++) { const cx = (rnd() - 0.5) * ww * 0.85, cz = (rnd() - 0.5) * wd * 0.85, k = 5 + Math.floor(rnd() * 8), dryPatch = rnd() < 0.35; for (let j = 0; j < k; j++) clump(cx + (rnd() - 0.5) * 3, cz + (rnd() - 0.5) * 3, dryPatch ? rnd() < 0.85 : rnd() < 0.2); }
+      for (let i = 0, n = Math.round(per / 6); i < n; i++) b.geo(C.mud, new THREE.CircleGeometry(0.6 + rnd() * 1.1, 10).rotateX(-Math.PI / 2).translate((rnd() - 0.5) * (w - 1.5), 0.012 + i * 0.0004, (rnd() < 0.5 ? -1 : 1) * (d / 2 - 0.9)).applyMatrix4(m), true);
+      // ต้นไม้ประปรายบนตลิ่ง (3–6 ต้น) — Ultra เป็นภาพหลายมุม/ต้นจริงแบบไม้ป่า
+      const TREES = ["tree0", "tree1", "tree2", "forest/tree_fat", "forest/tree_tall"];
+      for (let i = 0, n = 3 + Math.floor(rnd() * 4); i < n; i++) {
+        const side = Math.floor(rnd() * 4), u = rnd() - 0.5, x = side < 2 ? u * (w - 2) : (side === 2 ? -1 : 1) * (w / 2 - 1.1), z = side < 2 ? (side === 0 ? -1 : 1) * (d / 2 - 1.1) : u * (d - 2);
+        const hgt = 5 + rnd() * 5, spin = rnd() * 6.28, leaf = C.leaf[Math.floor(rnd() * C.leaf.length)], key = TREES[Math.floor(rnd() * TREES.length)], parts = campusModel(key, { height: hgt });
+        b.layer("tree", true); { const v = new THREE.Vector3(x, 0, z).applyMatrix4(m); (part.trees ??= []).push({ x: v.x, z: v.z, h: hgt, spin, kind: "forest" }); }
+        if (parts) for (const { mat, geo } of parts) b.geo(mat === "woodBark" ? C.bark : leaf, geo.rotateY(spin).translate(x, 0, z).applyMatrix4(m));
+        else { cyl((0.22 * hgt) / 6, hgt * 0.45, x, 0, z, C.bark, (0.16 * hgt) / 6); ball(hgt * 0.32, x, hgt * 0.68, z, leaf); }
+        b.layer("tree");
+      }
+    }
     else if (p.type === "wild") {
       // ที่ดินรกร้าง (รูปถ่ายผู้ใช้ 2569-10-14): พื้นหญ้ารก พงหญ้าสูง ไม้พุ่ม และไม้ต้นเล็กขึ้นกระจาย — ตำแหน่งสุ่มแบบคงที่ตามรหัสของชิ้น
       let sd = (p.id * 2654435761 + 12345) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -1311,6 +1353,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   }
   if (live && !live.still) parkingArrivals(part, list, dark, K, live.people);
   if (live && !live.still) martLife(part, list, martDoors, live.people);
+  if (waters.length && live && !live.still) { part.live ??= []; if (!part.live.length) { const d0 = new THREE.Object3D(); d0.visible = false; part.group.add(d0); part.live.push(d0); } const prevW = part.update; part.update = (ts, dt) => { prevW?.(ts, dt); for (const wm of waters) (wm.userData.time as { value: number }).value = ts; }; }
   b.build(part);
   return part;
 }
@@ -1556,6 +1599,35 @@ function martLife(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusProp[], do
       d.leaves[0].position.z = 0.9 * d.open; d.leaves[1].position.z = -0.9 * d.open;
     }
   };
+}
+
+/**
+ * ผิวน้ำของบึง (ชนิด swamp): ภาพแหนสุ่มคงที่ตามรหัสชิ้น (canvas) — แหนเขียวสด ด้าน · น้ำโล่งเขียวคล้ำ เงา
+ * map = สี · roughnessMap = ภาพเดียวกัน (ช่อง G: แหนสว่าง = ด้าน, น้ำมืด = เงา) · น้ำโล่งกระเพื่อมด้วยคลื่นไซน์เล็ก ๆ ใน shader (เวลาจาก userData.time)
+ */
+function swampWater(w: number, d: number, id: number, dark: boolean): THREE.Mesh {
+  let sd = (id * 374761393 + 668265263) >>> 0; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const S = 512, cv = document.createElement("canvas"); cv.width = S; cv.height = Math.max(64, Math.round((S * d) / w)); const g = cv.getContext("2d")!;
+  g.fillStyle = dark ? "#0d1a14" : "#1f3a2c"; g.fillRect(0, 0, cv.width, cv.height);
+  // หย่อมแหน: วงกลมนุ่มซ้อนกันหลายชั้น คลุมราวสองในสามของผิวน้ำ
+  for (let i = 0; i < 260; i++) { const x = rnd() * cv.width, y = rnd() * cv.height, r = 10 + rnd() * 46, gr = g.createRadialGradient(x, y, 0, x, y, r); const c = dark ? "58,92,40" : (130 + Math.floor(rnd() * 35)) + "," + (180 + Math.floor(rnd() * 25)) + "," + (60 + Math.floor(rnd() * 25)); gr.addColorStop(0, "rgba(" + c + ",0.95)"); gr.addColorStop(0.7, "rgba(" + c + ",0.75)"); gr.addColorStop(1, "rgba(" + c + ",0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
+  for (let i = 0; i < 1400; i++) { g.fillStyle = dark ? "rgba(70,110,50,0.8)" : "rgba(190,230,110,0.85)"; g.fillRect(rnd() * cv.width, rnd() * cv.height, 1.5, 1.5); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const rough = new THREE.CanvasTexture(cv);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughnessMap: rough, roughness: 1, metalness: 0 });
+  const time = { value: 0 }; mat.userData.time = time; mat.userData.base = 1;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = time;
+    sh.vertexShader = "varying vec3 vSwW;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n vSwW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = "uniform float uTime; varying vec3 vSwW;\n" + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { float open = 1.0 - smoothstep(0.35, 0.55, roughnessFactor);
+        vec2 p = vSwW.xz; float t = uTime;
+        vec2 gw = vec2(cos(p.x * 3.1 + t * 1.7) + 0.6 * cos(p.x * 5.3 - p.y * 2.1 + t * 2.3), cos(p.y * 2.7 + t * 1.3) + 0.6 * cos(p.y * 6.1 + p.x * 1.7 - t * 2.9)) * 0.045 * open;
+        normal = normalize(normal + (viewMatrix * vec4(gw.x, 0.0, gw.y, 0.0)).xyz); }`);
+  };
+  const geo = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.hide = "tree"; mesh.matrixAutoUpdate = false;
+  return mesh;
 }
 
 /** ภาพย่อของของวางรอบแคมปัสแต่ละชนิด สำหรับแถบคลังของโหมดแก้ไข (data URL ของ PNG พื้นโปร่งใส) — ชนิดที่ปรับขนาดได้วาดเป็นชิ้นตัวอย่างขนาดย่อม · {} เมื่อเปิด WebGL ไม่ได้ */

@@ -44,6 +44,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "panamera", label: "Porsche Panamera Turbo S (รถผู้บริหาร)", hint: "ขาวมุก หลังคากระจกดำ", w: 5.05, d: 2.17, h: 1.42, size: "none" },
   { type: "mini", label: "Mini Cooper SE", hint: "ขาว หลังคาดำ กระจกมองข้างเหลือง", w: 3.88, d: 1.93, h: 1.45, size: "none" },
   { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
+  { type: "swamp", label: "บึงน้ำ (แหน กก หญ้าแห้ง)", hint: "ปรับกว้างและลึกได้ · ผิวน้ำมีแหนเป็นหย่อม กอกกและหญ้าแห้งริมบึง ต้นไม้ประปราย", w: 30, d: 20, h: 0.1, size: "area" },
   { type: "forest", label: "ป่า (ไม้ใหญ่ ไม้พุ่ม ขอนไม้)", hint: "ปรับกว้างและลึกได้", w: 20, d: 16, h: 0.1, size: "area" },
   { type: "bins", label: "ถังขยะล้อลาก 4 ใบ", hint: "เหลือง เทา เขียว เหลือง", w: 2.8, d: 0.8, h: 1.1, size: "none" },
   { type: "sgate", label: "ประตูรั้วสแตนเลสบานเลื่อน", hint: "ปรับความยาวได้", w: 6, d: 0.3, h: 1.8, size: "len" },
@@ -87,7 +88,7 @@ const GROUP_OF: Record<string, CampusGroup> = {
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
   parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
-  tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
+  tree: "green", hedge: "green", fountain: "green", forest: "green", swamp: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง
   pole: "light", transformer: "light",
 };
