@@ -42,6 +42,8 @@
 
 **แบบคมชัด `hq/*.glb`** (รถบริษัทและรถผู้บริหาร — ผู้ใช้สั่ง 2569-10-14): ไฟล์ต้นฉบับเดียวกับแถวด้านบนของแต่ละคัน (`toyota-chr`, `ford-mustang`, `mini-cooper-se`, `toyota-hilux-canopy`, `toyota-coaster`) เก็บลายผิวและวัสดุไว้ ตัดภายใน ลงสีและแยกหลังคาตามคันจริง ลดความละเอียดน้อย บีบอัด meshopt + ลายผิว webp 1024 px · ไฟล์ `general/*.glb` แปลงใหม่ที่ราว 20,000 สามเหลี่ยม (รถเก๋ง) / 6,000 (มอเตอร์ไซค์) บีบอัด meshopt
 
+**ร้านกาแฟ `hq/caffe-bernini.glb`** (ของวางชนิด `cafe` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "Caffè Bernini" โดย **Jellepostma** · https://sketchfab.com/3d-models/caffe-bernini-30aec62d7c7f4c58acac204d2eeb49bd · สัญญาอนุญาต **CC-BY 4.0** · แปลงเพิ่มเติม: วัสดุ specular-glossiness → metal-roughness · ลายผิว PNG 4096 px → WebP 4096 px (คุณภาพ 92) · บีบอัด meshopt (ไม่ลดจำนวนสามเหลี่ยม UV 16 บิต) · ไม่ตัดหรือแก้รูปทรง
+
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)

@@ -66,6 +66,8 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "gardenset", label: "โต๊ะหินอ่อน ม้านั่ง และร่มสนาม", hint: "", w: 1.6, d: 1.8, h: 2.6, size: "none" },
   { type: "stools", label: "กองเก้าอี้พลาสติกซ้อน", hint: "ปรับความยาวได้", w: 2, d: 0.6, h: 1.8, size: "len" },
   { type: "foambox", label: "กล่องโฟมซ้อน", hint: "ปรับความยาวได้", w: 2, d: 0.7, h: 1.4, size: "len" },
+  // ร้านกาแฟสำเร็จรูปจาก Sketchfab (ผู้ใช้สั่ง 2569-10-15 วางประดับรอบผัง) — รวมหัวมุมถนนที่ติดมากับไฟล์ ขนาดตามไฟล์ · ไฟล์และเครดิต: campus-models.ts / CREDITS.md
+  { type: "cafe", label: "ร้านกาแฟหัวมุม (Caffè Bernini)", hint: "รวมหัวมุมถนน ซูมเข้าไปดูในร้านได้", w: 10.47, d: 11.7, h: 6.02, size: "none" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
