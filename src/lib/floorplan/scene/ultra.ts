@@ -250,6 +250,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     const pr = renderer.getPixelRatio();
     if (composer.renderTarget1.width !== sz.x || composer.renderTarget1.height !== sz.y) { composer.setPixelRatio(pr); composer.setSize(sz.x / pr, sz.y / pr); }
     ao!.scene = scene; ao!.camera = cam;
+    // รัศมี AO ตามความสูงกล้อง: ภาพแคมปัสปกติ 3 ม. · ซูมใกล้ระดับคนเดิน (กล้องห่าง ~1.5 ม. ซูมเข้าร้านได้แล้ว 419d0a53) เหลือ 0.4 ม. — รัศมี 3 ม. ตอนใกล้ ทำเงามืดเป็นวงใหญ่ผิดสเกล
+    // N8AO อ่านค่านี้เป็น uniform ทุกเฟรม (ไม่คอมไพล์ใหม่)
+    ao!.configuration.aoRadius = THREE.MathUtils.clamp((cam.position.y + 0.3) * 0.08, 0.4, 3);
     if (ao!.configuration.halfRes === hq) { ao!.configuration.halfRes = !hq; ao!.setQualityMode(hq ? "Ultra" : "Medium"); }
     // กลางวัน: เรืองเฉพาะของที่สว่างจัด (ผนังขาวโดนแดดต้องไม่เรือง) · กลางคืน: ไฟถนน ไฟรถ โถงที่เปิดไฟ
     bloom!.threshold = dark ? 0.9 : 3; bloom!.strength = dark ? 0.4 : 0.12; bloom!.radius = dark ? 0.25 : 0.45;
