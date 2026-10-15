@@ -273,6 +273,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [propGrp, setPropGrp] = useState<string | null>(null);
   const [openTypes, setOpenTypes] = useState<Set<string>>(() => new Set());
   const [camArm, setCamArm] = useState<CampusArm | null>(null);
+  /** Shift ค้างอยู่ตอนคลิกวาง = วางต่อได้อีก · ไม่กด = วางชิ้นเดียวแล้วเลิกวางเอง และเลือกชิ้นที่เพิ่งวาง (ผู้ใช้แจ้ง 2569-10-16: วางเสร็จแล้วเมาส์ยังเป็นโหมดวาง หาปุ่มยกเลิกไม่เจอ) */
+  const shiftHeld = useRef(false);
+  useEffect(() => { const k = (e: KeyboardEvent) => { shiftHeld.current = e.shiftKey; }; const off = () => { shiftHeld.current = false; }; window.addEventListener("keydown", k); window.addEventListener("keyup", k); window.addEventListener("blur", off); return () => { window.removeEventListener("keydown", k); window.removeEventListener("keyup", k); window.removeEventListener("blur", off); }; }, []);
   /** หมวดของแถบคลังที่ระดับแคมปัส: ของนอกอาคาร หรือหมวดเฟอร์นิเจอร์ (วางนอกอาคารได้ ชนิด f:<ชนิด>) · camThumbs = ภาพย่อของของนอกอาคาร */
   const [camGroup, setCamGroup] = useState<CampusGroup | PropGroup | "recent">("wall");
   const [camThumbs, setCamThumbs] = useState<Record<string, string>>({});
@@ -716,6 +719,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const id = tempId.current--, item: PropDTO = { id, type: a.type, x, y, rotation: a.rotation, scale: a.scale, assetId: null };
       patchProps(floorId, (ps) => [...ps, item]);
       stageAdd(pend.current.prop, id, floorId, item);
+      if (!shiftHeld.current) { setPropArm(null); setProp(id); }
     }
   }
   // ── ประตูและหน้าต่าง (FloorOpening): วางบนผนังจากฉาก · ข้อมูลชุดเดียวกับตัววาดผัง 2 มิติ ──
@@ -834,6 +838,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       const id = tempId.current--, item: CampusProp = { ...fresh, id };
       setCampus((list) => [...list, item]);
       stageAdd(pend.current.cam, id, 0, item);
+      if (!shiftHeld.current) { setCamArm(null); setCamSel(id); }
     }
   }
   async function removeCampus(p: CampusProp) {
@@ -1324,14 +1329,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               )}
               {propArm && level === "floor" && (
                 <div className="nxfp-note">
-                  <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+                  <span>{propArm.move !== undefined ? "กดบนพื้นชั้นตรงจุดใหม่ของ" : "กดบนพื้นชั้นเพื่อวาง"} <b>{propLabel(propArm)}</b>{propArm.move === undefined ? " — วางแล้วเลิกวางเอง (กด Shift ค้างตอนคลิกเพื่อวางต่อ) · Esc ยกเลิก" : " · Esc ยกเลิก"}</span>
                   <button className="nx-chip" onClick={() => setPropArm({ ...propArm, rotation: (propArm.rotation + PROP_ROT_STEP) % 360 })}>หมุน {PROP_ROT_STEP}°</button>
                   <button className="nx-chip" onClick={() => { if (propArm.move !== undefined) setProp(propArm.move); setPropArm(null); }}>{propArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
                 </div>
               )}
               {camArm && level === "campus" && (
                 <div className="nxfp-note">
-                  <span>{camArm.move !== undefined ? "กดบนพื้นแคมปัสตรงจุดใหม่ของ" : "กดบนพื้นแคมปัสเพื่อวาง"} <b>{campusLabel(camArm)}</b>{camArm.move === undefined ? " — วางซ้ำได้หลายชิ้น" : ""}</span>
+                  <span>{camArm.move !== undefined ? "กดบนพื้นแคมปัสตรงจุดใหม่ของ" : "กดบนพื้นแคมปัสเพื่อวาง"} <b>{campusLabel(camArm)}</b>{camArm.move === undefined ? " — วางแล้วเลิกวางเอง (กด Shift ค้างตอนคลิกเพื่อวางต่อ) · Esc ยกเลิก" : " · Esc ยกเลิก"}</span>
                   {camArm.move === undefined && (() => {
                 // ตั้งขนาดได้ตั้งแต่ก่อนวาง (ผู้ใช้สั่ง 2569-10-13) — ค่าผ่าน normalizeCampusProp เหมือนตอนบันทึก
                 const def = CAMPUS_PROP_BY_TYPE[camArm.type];

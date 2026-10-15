@@ -137,7 +137,9 @@ export function parkingBayFilled(id: number, i: number, r: number, fill: number 
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
   return h / 4294967296 < f;
 }
-export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160, CAMPUS_RANGE = 260;
+export const CAMPUS_SNAP = 0.5, CAMPUS_ROT_STEP = 15, CAMPUS_MIN = 1, CAMPUS_MAX = 160,
+  /** ระยะวางของจากจุดกำเนิด (เมตร) — ครอบซอยที่ต่อถึงถนน 44 หน้าปั๊มบางจาก (z −545 · campus-env ROAD44_Z) เดิม 260 วางปั๊มชิดถนนไม่ได้ (ผู้ใช้แจ้ง 2569-10-16) */
+  CAMPUS_RANGE = 600;
 const snap = (v: number) => Math.round(v / CAMPUS_SNAP) * CAMPUS_SNAP;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
