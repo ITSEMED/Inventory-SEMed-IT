@@ -8,7 +8,7 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { TH_TIME_ZONE, parseDateInput, todayISOInThailand } from "@/lib/utils";
-import { getM365SkuMapping } from "@/lib/m365-sync";
+import { getM365SkuMapping, getM365VanishedAccounts } from "@/lib/m365-sync";
 import { resolvePlanFromLicenses } from "@/lib/m365-plan";
 import { findGraphUserByUpn } from "@/lib/microsoft-graph";
 
@@ -137,6 +137,27 @@ export async function createEmployee(input: {
 export async function createEmployeeFromM365Unmatched(mail: string): Promise<ActionResult & { id?: number }> {
   try {
     const { email: byEmail } = await requireCap("masterdata:create");
+    const r = await createEmployeeFromM365Mail(mail, byEmail);
+    if (!r.ok) return r;
+    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings/m365-sync");
+    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
+    return r;
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ผลของ action แบบหลายรายการ — ทำได้กี่รายการ และรายการที่ไม่ผ่านพร้อมเหตุผลรายคน (ไม่ล้มทั้งชุดเพราะคนเดียว) */
+export type BulkResult = { ok: boolean; done: number; failed: { key: string; name: string; error: string }[]; error?: string };
+
+/** จำนวนสูงสุดต่อครั้ง — แต่ละคนเรียก Graph/เขียน DB ทีละราย ก้อนใหญ่เกินจะชน timeout ของ request */
+const BULK_MAX = 50;
+
+/**
+ * แกนของ "สร้างโปรไฟล์พนักงานจากบัญชี M365" — ใช้ร่วมกันทั้งปุ่มทีละคนและปุ่มหลายคน
+ * ผู้เรียกตรวจสิทธิ์และ revalidate เอง (ไม่ revalidate ที่นี่ จะได้ไม่ล้างแคชซ้ำต่อคนตอนทำหลายคน)
+ */
+async function createEmployeeFromM365Mail(mail: string, byEmail: string | null): Promise<ActionResult & { id?: number }> {
+  {
     const normalized = mail.trim().toLowerCase();
     if (!normalized) return { ok: false, error: "ไม่มีอีเมลให้สร้างโปรไฟล์" };
 
@@ -167,12 +188,92 @@ export async function createEmployeeFromM365Unmatched(mail: string): Promise<Act
       entity: "employee", entityId: row.id, action: "create",
       summary: `สร้างโปรไฟล์พนักงานจากบัญชี Microsoft 365 ที่หาคนตรงกันไม่เจอ (${normalized})`, byEmail: byEmail,
     });
+    return { ok: true, id: row.id };
+  }
+}
 
+/** ผลรวมของรอบ bulk — ok = ทำสำเร็จอย่างน้อยหนึ่งรายการ (รายการที่ล้มอยู่ใน failed) */
+function bulkResult(done: number, failed: BulkResult["failed"]): BulkResult {
+  return { ok: failed.length === 0 || done > 0, done, failed };
+}
+
+/** สร้างโปรไฟล์พนักงานจากบัญชี M365 ที่ไม่เจอคนในระบบ หลายบัญชีในครั้งเดียว (ปุ่มติ๊กเลือกที่ /settings/m365-sync) */
+export async function bulkCreateEmployeesFromM365(mails: string[]): Promise<BulkResult> {
+  try {
+    const { email: byEmail } = await requireCap("masterdata:create");
+    const list = [...new Set((mails ?? []).map((m) => String(m).trim().toLowerCase()).filter(Boolean))];
+    if (list.length === 0) return { ok: false, done: 0, failed: [], error: "ยังไม่ได้เลือกบัญชี" };
+    if (list.length > BULK_MAX) return { ok: false, done: 0, failed: [], error: `เลือกได้ครั้งละไม่เกิน ${BULK_MAX} บัญชี` };
+    let done = 0;
+    const failed: BulkResult["failed"] = [];
+    // ทีละคน ไม่ขนาน — แต่ละคนยิง Graph สดเพื่อยืนยันก่อนสร้าง (ขนานจะชน rate limit และรหัสพนักงานแย่งกัน)
+    for (const mail of list) {
+      const r = await createEmployeeFromM365Mail(mail, byEmail);
+      if (r.ok) done++; else failed.push({ key: mail, name: mail, error: r.error ?? "สร้างไม่สำเร็จ" });
+    }
     revalidatePath("/settings"); revalidateLookups();
     revalidatePath("/settings/m365-sync");
-    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
-    return { ok: true, id: row.id };
-  } catch (e) { return { ok: false, error: (e as Error).message }; }
+    revalidatePath("/software");
+    return bulkResult(done, failed);
+  } catch (e) { return { ok: false, done: 0, failed: [], error: (e as Error).message }; }
+}
+
+/**
+ * กรองเหลือเฉพาะพนักงานที่ "บัญชี M365 หายไปจริง" ตามรายการที่ sync บันทึกไว้ — ปุ่มปิดใช้งาน/ลบหลายคนของหน้า
+ * M365 ต้องไม่ใช้กับ id อะไรก็ได้ที่ client ส่งมา (กันลบคนที่ยังมีบัญชีอยู่ถ้ารายการค้างเก่าหรือมีคนยิงตรง)
+ */
+async function pickVanished(ids: number[]): Promise<{ ok: { id: number; name: string }[]; failed: BulkResult["failed"] }> {
+  const vanished = new Map((await getM365VanishedAccounts()).map((v) => [v.employeeId, v.fullName]));
+  const ok: { id: number; name: string }[] = [];
+  const failed: BulkResult["failed"] = [];
+  for (const id of new Set(ids)) {
+    const name = vanished.get(id);
+    if (name === undefined) failed.push({ key: String(id), name: `พนักงาน #${id}`, error: "ไม่อยู่ในรายการบัญชี M365 ที่ถูกลบแล้ว (อาจจัดการไปแล้ว หรือบัญชีกลับมา) — โหลดหน้าใหม่" });
+    else ok.push({ id, name });
+  }
+  return { ok, failed };
+}
+
+/** ปิดใช้งานพนักงานหลายคนที่บัญชี M365 ถูกลบแล้ว — วันที่พ้นสภาพวันเดียวกันทั้งชุด */
+export async function bulkDeactivateVanishedEmployees(ids: number[], resignDate?: string | null): Promise<BulkResult> {
+  try {
+    const { email } = await requireCap("masterdata:update");
+    const wanted = (ids ?? []).filter((n) => Number.isInteger(n));
+    if (wanted.length === 0) return { ok: false, done: 0, failed: [], error: "ยังไม่ได้เลือกพนักงาน" };
+    if (wanted.length > BULK_MAX) return { ok: false, done: 0, failed: [], error: `เลือกได้ครั้งละไม่เกิน ${BULK_MAX} คน` };
+    const { ok, failed } = await pickVanished(wanted);
+    let done = 0;
+    for (const p of ok) {
+      const r = await setEmployeeActiveCore(p.id, false, resignDate, email);
+      if (r.ok) done++; else failed.push({ key: String(p.id), name: p.name, error: r.error ?? "ปิดใช้งานไม่สำเร็จ" });
+    }
+    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings/m365-sync");
+    return bulkResult(done, failed);
+  } catch (e) { return { ok: false, done: 0, failed: [], error: (e as Error).message }; }
+}
+
+/** ลบพนักงานหลายคนที่บัญชี M365 ถูกลบแล้วลงถังขยะ (คืนอุปกรณ์ที่ถือเข้าคลังให้ทุกคน) */
+export async function bulkDeleteVanishedEmployees(ids: number[]): Promise<BulkResult> {
+  try {
+    const { email } = await requireCap("masterdata:delete");
+    const wanted = (ids ?? []).filter((n) => Number.isInteger(n));
+    if (wanted.length === 0) return { ok: false, done: 0, failed: [], error: "ยังไม่ได้เลือกพนักงาน" };
+    if (wanted.length > BULK_MAX) return { ok: false, done: 0, failed: [], error: `เลือกได้ครั้งละไม่เกิน ${BULK_MAX} คน` };
+    const { ok, failed } = await pickVanished(wanted);
+    let done = 0;
+    for (const p of ok) {
+      try {
+        // ธุรกรรมแยกต่อคน — คนหนึ่งล้มไม่ดึงคนอื่นย้อนกลับ · คืนอุปกรณ์ต่อชิ้นอาจหลายสิบแถว จึงขยาย timeout
+        await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, p.id, email), { timeout: 60_000, maxWait: 15_000 });
+        await logAudit({ entity: "employee", entityId: p.id, entityRef: p.name, action: "delete", byEmail: email, summary: `ลบพนักงาน "${p.name}" (ย้ายไปถังขยะ) — บัญชี Microsoft 365 ถูกลบแล้ว` });
+        done++;
+      } catch (e) { failed.push({ key: String(p.id), name: p.name, error: (e as Error).message }); }
+    }
+    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings/m365-sync");
+    return bulkResult(done, failed);
+  } catch (e) { return { ok: false, done: 0, failed: [], error: (e as Error).message }; }
 }
 
 export async function updateEmployee(input: {
@@ -275,6 +376,16 @@ export async function getEmployeeHistory(employeeId: number): Promise<{ action: 
 export async function setEmployeeActive(id: number, isActive: boolean, resignDate?: string | null): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:update");
+    const r = await setEmployeeActiveCore(id, isActive, resignDate, email);
+    if (!r.ok) return r;
+    revalidatePath("/settings"); revalidateLookups();
+    return r;
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** แกนของเปิด/ปิดใช้งาน — ผู้เรียกตรวจสิทธิ์และ revalidate เอง (ใช้ร่วมกับปุ่มปิดใช้งานหลายคน) */
+async function setEmployeeActiveCore(id: number, isActive: boolean, resignDate: string | null | undefined, email: string | null): Promise<ActionResult> {
+  try {
     // fallback ต้องเป็น "วันนี้ตามเวลาไทย" ไม่ใช่ new Date() ดิบ — Vercel รัน UTC ช่วง 17:00-24:00 น.
     // เวลาไทยจะได้วันย้อนหลังไป 1 วัน (ดู memory `vercel-utc-timezone`)
     const parsedResignDate = isActive ? null : (parseDateInput(resignDate) ?? parseDateInput(todayISOInThailand()));
@@ -292,7 +403,6 @@ export async function setEmployeeActive(id: number, isActive: boolean, resignDat
       entity: "employee", entityId: id, entityRef: emp.fullName, action: "update", byEmail: email,
       summary: isActive ? "เปิดใช้งาน" : `ปิดใช้งาน (พ้นสภาพ ${parsedResignDate?.toISOString().slice(0, 10)})`,
     });
-    revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

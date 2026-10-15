@@ -123,7 +123,7 @@ export async function getM365OrphanLicenses(): Promise<{ employeeId: number; ful
  * (ไม่ใช่แค่ตอนคำนวณ) เพื่อให้พอ IT ไปปิดใช้งานพนักงานคนนั้นผ่านหน้าโปรไฟล์ปกติแล้ว หลุดจากเตือนทันที
  * โดยไม่ต้องรอ sync รอบใหม่มาเขียน AppSetting ทับ
  */
-export async function getM365VanishedAccounts(): Promise<{ employeeId: number; fullName: string; m365Mail: string }[]> {
+export async function getM365VanishedAccounts(): Promise<{ employeeId: number; fullName: string; m365Mail: string; assetCount: number }[]> {
   const raw = await readSetting(M365_VANISHED_KEY);
   let ids: number[] = [];
   try {
@@ -136,7 +136,10 @@ export async function getM365VanishedAccounts(): Promise<{ employeeId: number; f
     select: { id: true, fullName: true, m365Mail: true },
     orderBy: { fullName: "asc" },
   });
-  return employees.map((e) => ({ employeeId: e.id, fullName: e.fullName, m365Mail: e.m365Mail ?? "" }));
+  // อุปกรณ์ที่ยังถืออยู่ — หน้า M365 โชว์ก่อนให้ติ๊กลบ เพราะการลบจะคืนอุปกรณ์เข้าคลังทั้งหมด
+  const held = await prisma.asset.groupBy({ by: ["assignedTo"], where: { assignedTo: { in: employees.map((e) => e.id) } }, _count: { _all: true } });
+  const heldBy = new Map(held.map((h) => [h.assignedTo, h._count._all]));
+  return employees.map((e) => ({ employeeId: e.id, fullName: e.fullName, m365Mail: e.m365Mail ?? "", assetCount: heldBy.get(e.id) ?? 0 }));
 }
 
 export type M365DashboardData = {
@@ -150,7 +153,7 @@ export type M365DashboardData = {
   syncError: string | null;
   unmatched: { mail: string; plan: string; displayName: string | null }[];
   orphans: { employeeId: number; fullName: string; plan: string }[];
-  vanished: { employeeId: number; fullName: string; m365Mail: string }[];
+  vanished: { employeeId: number; fullName: string; m365Mail: string; assetCount: number }[];
 };
 
 /**

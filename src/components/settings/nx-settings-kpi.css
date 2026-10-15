@@ -49,3 +49,28 @@
   .nxks-span .nxdm-fld, .nxks-span .nxdm-fld.yr { width: calc(50% - 7px); } .nxks-span > span { display: none; }
   .nxks-iss { grid-template-columns: minmax(0, 1fr); } .nxks-iss .nxdm-acts { justify-content: flex-start; }
 }
+
+/* M365: ติ๊กเลือกหลายรายการ (nxbk-) — ช่องติ๊กกว้าง 44px เป็นพื้นที่กดทั้งช่อง · แถบทำงานลอยเกาะล่างการ์ด */
+.nxbk-iss { display: grid; grid-template-columns: 44px 190px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxbk-iss:first-child { border-top: 0; }
+.nxbk-iss > .nxdm-tag { white-space: normal; align-items: baseline; }
+.nxbk-iss.sel { background: color-mix(in srgb, var(--nx-info) 7%, transparent); margin-inline: -14px; padding-inline: 14px; border-radius: 12px; }
+.nxbk-pick { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.nxbk-pick.off { cursor: default; }
+.nxbk-pick input, .nxbk-head input { width: 20px; height: 20px; margin: 0; accent-color: var(--nx-info); flex: none; }
+.nxbk-proof { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxbk-proof b { color: var(--nx-bad); font-weight: 500; }
+.nxbk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0 8px; border-bottom: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-muted); }
+.nxbk-head label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; color: var(--nx-text); }
+.nxbk-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 12px; padding: 12px 16px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxbk-bar b { font-weight: 500; }
+.nxbk-bar span { font-size: 14px; color: var(--nx-muted); }
+@container nxr (max-width: 900px) {
+  .nxbk-iss { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+  .nxbk-iss > .nxbk-pick { grid-column: 1; grid-row: 1 / span 3; }
+  .nxbk-iss > .nxdm-tag, .nxbk-iss > .nxdm-main, .nxbk-iss > .nxdm-acts { grid-column: 2; }
+  .nxbk-iss .nxdm-acts { justify-content: flex-start; }
+}
+@container nxr (max-width: 560px) {
+  .nxbk-bar { bottom: 8px; } .nxbk-bar .nxdm-acts { width: 100%; } .nxbk-bar .nxdm-acts .nxr-btn { flex: 1 1 auto; }
+}

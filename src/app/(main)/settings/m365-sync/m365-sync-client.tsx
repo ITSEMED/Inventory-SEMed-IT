@@ -4,13 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, ChevronRight, Plus, RefreshCw, Undo2 } from "lucide-react";
+import { Check, ChevronRight, Plus, RefreshCw, Trash2, Undo2, UserMinus } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-forms.css";
 import "@/components/settings/nx-settings-kpi.css";
 import { runM365SyncNow, saveM365SkuMapping } from "@/lib/actions/m365";
-import { createEmployeeFromM365Unmatched } from "@/lib/actions/masterdata";
+import { bulkCreateEmployeesFromM365, bulkDeactivateVanishedEmployees, bulkDeleteVanishedEmployees, createEmployeeFromM365Unmatched, type BulkResult } from "@/lib/actions/masterdata";
+import { M365BulkDialog, type BulkItem, type BulkKind } from "./m365-bulk-dialog";
 import type { M365DashboardData } from "@/lib/m365-sync";
 import type { M365PlanValue, SkuMapping } from "@/lib/m365-plan";
 import { formatDateTime } from "@/lib/utils";
@@ -21,7 +22,7 @@ type IssueKind = "unmatched" | "orphan" | "vanished";
 const ISSUE: Record<IssueKind, { label: string; tone: "info" | "warn" | "bad"; hint: string }> = {
   unmatched: { label: "ไม่เจอคนในระบบ", tone: "info", hint: "อาจเป็นพนักงานที่ยังไม่ได้เพิ่ม หรืออีเมลในทะเบียนไม่ตรงกับที่ใช้จริง · ถ้าเป็นอีเมลกลางหรืออีเมลของระบบ ข้ามได้" },
   orphan: { label: "พ้นสภาพแล้วยังมี license", tone: "warn", hint: "ถอด license ที่ Microsoft 365 admin center เพื่อลดค่าใช้จ่ายรายเดือน" },
-  vanished: { label: "บัญชีถูกลบ แต่ยังใช้งานอยู่ในระบบ", tone: "bad", hint: "บัญชีหายจาก Microsoft 365 แล้ว ไปปิดใช้งานพนักงานคนนี้ที่ทะเบียนพนักงาน" },
+  vanished: { label: "บัญชีถูกลบจาก M365 แล้ว", tone: "bad", hint: "sync แล้วไม่พบบัญชีนี้ใน Microsoft 365 แต่พนักงานยังเปิดใช้งานอยู่ในทะเบียน" },
 };
 const th = (n: number) => n.toLocaleString("th-TH");
 const head = { title: "เชื่อม Microsoft 365", sub: "ที่นั่งที่จ่ายเงินอยู่มีใครใช้ และมีอะไรต้องจัดการ" };
@@ -43,6 +44,9 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
   const [creatingMail, setCreatingMail] = useState<string | null>(null);
   const [createdMails, setCreatedMails] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<"" | IssueKind>("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkKind, setBulkKind] = useState<BulkKind | null>(null);
+  const [bulking, startBulk] = useTransition();
 
   if (!data.configured) {
     return (
@@ -90,15 +94,63 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
     });
   }
 
-  type Issue = { kind: IssueKind; key: string; name: string; mail: string; plan: string };
+  type Issue = { kind: IssueKind; key: string; name: string; mail: string; plan: string; employeeId?: number; assetCount?: number };
   const issues: Issue[] = [
     ...data.unmatched.map((u): Issue => ({ kind: "unmatched", key: `u:${u.mail}`, name: u.displayName || u.mail, mail: u.mail, plan: u.plan })),
     ...data.orphans.map((o): Issue => ({ kind: "orphan", key: `o:${o.employeeId}`, name: o.fullName, mail: "", plan: o.plan })),
-    ...data.vanished.map((v): Issue => ({ kind: "vanished", key: `v:${v.employeeId}`, name: v.fullName, mail: v.m365Mail, plan: "" })),
+    ...data.vanished.map((v): Issue => ({ kind: "vanished", key: `v:${v.employeeId}`, name: v.fullName, mail: v.m365Mail, plan: "", employeeId: v.employeeId, assetCount: v.assetCount })),
   ];
   const openCount = issues.filter((i) => !(i.kind === "unmatched" && createdMails.has(i.mail))).length;
   const countOf = (k: IssueKind) => issues.filter((i) => i.kind === k).length;
   const shown = issues.filter((i) => !filter || i.kind === filter);
+
+  // ติ๊กเลือกได้เฉพาะ "ไม่เจอคนในระบบ" (ที่ยังไม่ได้สร้าง) กับ "บัญชีถูกลบ" · เลือกข้ามชนิดไม่ได้ — ติ๊กชนิดหนึ่งแล้วอีกชนิดถูกล้าง
+  // เพื่อให้ปุ่มบนแถบล่างมีความหมายเดียวเสมอ
+  const pickable = (i: Issue) => (i.kind === "unmatched" && !createdMails.has(i.mail)) || i.kind === "vanished";
+  const selIssues = issues.filter((i) => selected.has(i.key) && pickable(i));
+  const selKind = selIssues[0]?.kind ?? null;
+  function togglePick(i: Issue, on: boolean) {
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((k) => issues.find((x) => x.key === k)?.kind === i.kind));
+      if (on) next.add(i.key); else next.delete(i.key);
+      return next;
+    });
+  }
+  const groupRows = shown.filter(pickable);
+  const groupAllOn = groupRows.length > 0 && groupRows.every((i) => selected.has(i.key));
+  function toggleGroup(on: boolean) {
+    setSelected(on ? new Set(groupRows.map((i) => i.key)) : new Set());
+  }
+  const syncedLabel = data.lastSyncAt ? `sync ล่าสุด ${formatDateTime(data.lastSyncAt)}` : "ยังไม่เคย sync";
+  const bulkItems: BulkItem[] = selIssues.map((i) => ({ key: i.key, name: i.name, mail: i.mail, assetCount: i.assetCount ?? 0 }));
+
+  function reportBulk(r: BulkResult, doneMsg: string) {
+    if (r.error) { toast.error(r.error); return; }
+    if (r.done > 0) toast.success(`${doneMsg} ${r.done} คน`);
+    if (r.failed.length > 0) {
+      toast.error(`ไม่สำเร็จ ${r.failed.length} คน: ${r.failed.slice(0, 3).map((f) => `${f.name} (${f.error})`).join(" · ")}${r.failed.length > 3 ? " …" : ""}`, { duration: 12000 });
+    }
+  }
+  function runBulk(resignDate: string) {
+    const kind = bulkKind;
+    if (!kind) return;
+    const picked = selIssues;
+    startBulk(async () => {
+      if (kind === "create") {
+        const r = await bulkCreateEmployeesFromM365(picked.map((i) => i.mail));
+        reportBulk(r, "สร้างโปรไฟล์แล้ว");
+        const bad = new Set(r.failed.map((f) => f.key));
+        setCreatedMails((prev) => new Set([...prev, ...picked.map((i) => i.mail).filter((m) => !bad.has(m))]));
+      } else {
+        const ids = picked.map((i) => i.employeeId).filter((n): n is number => n != null);
+        const r = kind === "off" ? await bulkDeactivateVanishedEmployees(ids, resignDate) : await bulkDeleteVanishedEmployees(ids);
+        reportBulk(r, kind === "off" ? "ปิดใช้งานแล้ว" : "ลบลงถังขยะแล้ว");
+      }
+      setBulkKind(null);
+      setSelected(new Set());
+      router.refresh();
+    });
+  }
 
   const seatTile = (plan: "basic" | "standard") => {
     // ที่นั่งคิดจากการจับคู่ที่ "บันทึกไว้" — ตรงกับที่ระบบใช้จริง ไม่ขยับตามร่างที่ยังไม่บันทึก
@@ -179,12 +231,30 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
         <section className="nx-card nx-still nxdm-card">
           {shown.length === 0 ? (
             <div className="nxdm-empty"><b>{filter ? "ไม่มีเรื่องในหมวดนี้" : "ไม่มีเรื่องที่ต้องจัดการ"}</b>{filter ? "กด “ทั้งหมด” เพื่อดูทุกเรื่อง" : "ทุกบัญชีที่มี license จับคู่กับพนักงานในระบบได้ครบ"}</div>
-          ) : shown.map((x) => (
-            <div key={x.key} className="nxks-iss">
+          ) : <>
+            {(filter === "unmatched" || filter === "vanished") && groupRows.length > 0 && (
+              <div className="nxbk-head">
+                <label><input type="checkbox" checked={groupAllOn} onChange={(e) => toggleGroup(e.target.checked)} />เลือกทั้งหมด {th(groupRows.length)} รายการในหมวดนี้</label>
+                <span>{filter === "unmatched" ? "ตรวจชื่อและอีเมลก่อนติ๊ก อีเมลกลางหรืออีเมลของระบบไม่ต้องสร้าง" : "ตรวจหลักฐานใต้ชื่อแต่ละคนก่อนติ๊ก"}</span>
+              </div>
+            )}
+            {shown.map((x) => (
+            <div key={x.key} className={`nxbk-iss${selected.has(x.key) && pickable(x) ? " sel" : ""}`}>
+              {pickable(x)
+                ? <label className="nxbk-pick"><input type="checkbox" checked={selected.has(x.key)} aria-label={`เลือก ${x.name}`} onChange={(e) => togglePick(x, e.target.checked)} /></label>
+                : <span className="nxbk-pick off" aria-hidden="true" />}
               <Tag tone={ISSUE[x.kind].tone}>{ISSUE[x.kind].label}</Tag>
               <div className="nxdm-main">
                 <b>{x.name}{x.plan && <span style={{ fontWeight: 400, color: "var(--nx-muted)" }}>{PLAN_TH[x.plan as M365PlanValue] ?? x.plan}</span>}</b>
-                <small>{x.mail && x.mail !== x.name && <><code>{x.mail}</code> · </>}{ISSUE[x.kind].hint}</small>
+                {x.kind === "vanished" ? (
+                  <div className="nxbk-proof">
+                    <span><b>ไม่พบ</b> <code>{x.mail}</code> ใน Microsoft 365</span>
+                    <span>{syncedLabel}</span>
+                    <span>{x.assetCount ? `ถืออุปกรณ์อยู่ ${th(x.assetCount)} ชิ้น` : "ไม่มีอุปกรณ์ในมือ"}</span>
+                  </div>
+                ) : (
+                  <small>{x.mail && x.mail !== x.name && <><code>{x.mail}</code> · </>}{ISSUE[x.kind].hint}</small>
+                )}
               </div>
               <div className="nxdm-acts">
                 {x.kind === "unmatched" && (createdMails.has(x.mail)
@@ -193,10 +263,27 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
                 {x.kind === "vanished" && <Link className="nxr-btn" href="/settings?tab=emp">เปิดทะเบียนพนักงาน<ChevronRight aria-hidden="true" /></Link>}
               </div>
             </div>
-          ))}
+            ))}
+            {selIssues.length > 0 && (
+              <div className="nxbk-bar" role="region" aria-label="ทำกับรายการที่เลือก">
+                <div><b>เลือกไว้ {th(selIssues.length)} รายการ</b> <span>· {selKind === "unmatched" ? "สร้างโปรไฟล์พนักงานจากบัญชี M365" : "พนักงานที่บัญชี M365 ถูกลบแล้ว"}</span></div>
+                <div className="nxdm-acts">
+                  <button type="button" className="nxr-btn" onClick={() => setSelected(new Set())}>ล้างที่เลือก</button>
+                  {selKind === "unmatched"
+                    ? <button type="button" className="nxr-btn pri" onClick={() => setBulkKind("create")}><Plus aria-hidden="true" />สร้างโปรไฟล์ {th(selIssues.length)} คน</button>
+                    : <>
+                        <button type="button" className="nxr-btn" onClick={() => setBulkKind("off")}><UserMinus aria-hidden="true" />ปิดใช้งาน {th(selIssues.length)} คน</button>
+                        <button type="button" className="nxr-btn dng" onClick={() => setBulkKind("del")}><Trash2 aria-hidden="true" />ลบลงถังขยะ {th(selIssues.length)} คน</button>
+                      </>}
+                </div>
+              </div>
+            )}
+          </>}
         </section>
+        {filter === "" && issues.some(pickable) && <p className="nxdm-note">กรองเป็น “ไม่เจอคนในระบบ” หรือ “บัญชีถูกลบจาก M365 แล้ว” เพื่อติ๊กทั้งหมวดในครั้งเดียว</p>}
       </div>
       {dialog}
+      {bulkKind && <M365BulkDialog kind={bulkKind} items={bulkItems} syncedLabel={syncedLabel} busy={bulking} onClose={() => setBulkKind(null)} onConfirm={runBulk} />}
     </DataPage>
   );
 }
