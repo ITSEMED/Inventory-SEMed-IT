@@ -365,7 +365,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       // ของที่ใช้ร่วมกับแคชของโมเดลคมชัด (campus-models isShared) ห้ามทิ้ง — ชิ้นในฉากใหม่ใช้ชุดเดียวกันอยู่
       if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else if (!isShared(m.geometry)) m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { if (isShared(x)) continue; (x as THREE.MeshLambertMaterial).map?.dispose(); x.dispose(); }
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) { if (isShared(x)) continue; const mp = (x as THREE.MeshLambertMaterial).map; if (mp && !isShared(mp)) mp.dispose(); x.dispose(); }
       // โหมด Ultra สลับวัสดุไว้ (ultra.ts adopt) — วัสดุเดิมเก็บที่ userData.ultraOrig ทิ้งด้วย (ภาพใช้ร่วมกับตัวคู่ ทิ้งไปแล้วข้างบน)
       { const o0 = m.userData?.ultraOrig as THREE.Material | undefined; if (o0 && !isShared(o0)) o0.dispose(); }
     });
@@ -628,14 +628,16 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const alts = !talk && !tripStay.has(d.id) ? (d.walks ?? []).filter((w) => w.length > 1).map((w) => { const ap: Pt[] = [stand, ...w.map(([x, y]) => toLocal(x, y) as Pt)], al = [0]; for (let i = 1; i < ap.length; i++) al.push(al[i - 1] + Math.hypot(ap[i][0] - ap[i - 1][0], ap[i][1] - ap[i - 1][1])); return { path: ap, len: al }; }) : [];
         seated.push({ alts, path, len, seat, seatYaw: Math.PI - a, sit: talk?.sit ?? 9 + ((d.id * 13) % 16), stay: talk?.stay ?? tripStay.get(d.id) ?? 5 + (d.id % 6), ph: talk?.ph ?? (d.id * 37) % 60, look: Math.abs(d.id), hideAway: tripStay.has(d.id), faceAt: talk?.face });
       }
-      const mProp: Partial<Record<PropMat, THREE.Material>> = {};
+      const mProp: Partial<Record<PropMat, THREE.Material>> = {}, decorMats = new Map<THREE.Material, THREE.Material>();
+      const decorMat = (src: THREE.Material) => { let c = decorMats.get(src); if (!c) { c = src.clone(); delete c.userData.shared; M(c, src.opacity); decorMats.set(src, c); } return c; };
       for (const p of props) {
         const def = p.b === bi && p.f === fi ? PROP_BY_TYPE[p.type] : undefined;
         if (!def) continue;
         const [px, pz] = toLocal(p.x, p.y), a = (p.rotation * Math.PI) / 180, pmx = new THREE.Matrix4().makeTranslation(px, 0, pz); if (inv) pmx.multiply(inv); pmx.multiply(new THREE.Matrix4().makeRotationY(-a)).multiply(new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale));
         // แบบโมเดลจริง (โต๊ะคอม ตู้ rack — campus-models DECOR_FILES): หน้าหัน +z กว้างตาม def.w · ยังโหลดไม่เสร็จ = รูปทรงของชนิด like
         const dc = DECOR_FILES[p.type] ? campusDecor(p.type, def.w) : null;
-        if (dc) { dc.obj.applyMatrix4(pmx); g.add(dc.obj); }
+        // วัสดุของโมเดลใช้ร่วมกับแคชและทุกชั้น — คัดลอกต่อชั้น (decorMat) ให้จางตามชั้นได้ผ่าน M() เหมือนของอื่นในชั้น (เดิมไม่จาง: เห็นโต๊ะ/ตู้ลอยทะลุชั้นที่จางอยู่)
+        if (dc) { dc.obj.applyMatrix4(pmx); dc.obj.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !Array.isArray(me.material)) me.material = decorMat(me.material); }); g.add(dc.obj); }
         else for (const [m, list] of propGeometries(p.type, !!p.staff)) {
           const mat = (mProp[m] ??= ML(PROP_COLORS[m]));
           let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));

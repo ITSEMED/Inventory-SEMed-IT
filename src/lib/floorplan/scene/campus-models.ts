@@ -195,7 +195,7 @@ export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } final
  */
 export const isShared = (x: { userData: Record<string, unknown> } | null | undefined) => !!x?.userData.shared;
 function markShared(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) x.userData.shared = true; });
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) { x.userData.shared = true; for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).userData.shared = true; } });
 }
 function prepHQ(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); }
