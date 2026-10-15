@@ -1,19 +1,31 @@
-// แทน "three": ครอบ render ของ renderer ให้วางกล้องหลัก (fov 34, far 900) ตามที่ชุดวัดสั่ง
+// แทน "three": วางกล้องหลัก (far 900) ตามที่ชุดวัดสั่ง — ทับที่ position.set / lookAt ของกล้องเอง
+// (เดิมทับตอน render ซึ่งช้ากว่า tickVehicleLod/trees.near ที่อ่านตำแหน่งกล้องก่อนวาด → รถคมชัดและต้นไม้จริงใกล้กล้องไม่ทำงานในชุดวัด)
 export * from "three-real";
 import * as R from "three-real";
 const W = window as unknown as Record<string, any>;
+function place(cam: R.PerspectiveCamera): boolean {
+  const O = W.ORBIT, C = W.CAM;
+  if (O) { const a = O.a0 + (performance.now() / 1000) * O.w; cam.position.setReal(O.c[0] + Math.cos(a) * O.r, O.h, O.c[2] + Math.sin(a) * O.r); cam.lookAtReal(O.c[0], O.c[1], O.c[2]); return true; }
+  if (C) { cam.position.setReal(C.p[0], C.p[1], C.p[2]); cam.lookAtReal(C.t[0], C.t[1], C.t[2]); return true; }
+  return false;
+}
 export class WebGLRenderer extends R.WebGLRenderer {
   constructor(p?: R.WebGLRendererParameters) {
     super(p);
     W.R = this;
     const orig = this.render.bind(this);
     this.render = (s: R.Object3D, c: R.Camera) => {
-      const cam = c as R.PerspectiveCamera;
+      const cam = c as any;
       if (cam.isPerspectiveCamera && cam.far === 900) {
         W.S = s; W.CAMOBJ = cam;
-        const O = W.ORBIT, C = W.CAM;
-        if (O) { const a = O.a0 + (performance.now() / 1000) * O.w; cam.position.set(O.c[0] + Math.cos(a) * O.r, O.h, O.c[2] + Math.sin(a) * O.r); cam.lookAt(O.c[0], O.c[1], O.c[2]); cam.updateMatrixWorld(); }
-        else if (C) { cam.position.set(C.p[0], C.p[1], C.p[2]); cam.lookAt(C.t[0], C.t[1], C.t[2]); cam.updateMatrixWorld(); }
+        if (!cam.__benched) {
+          cam.__benched = true;
+          const pos = cam.position, set0 = pos.set.bind(pos), look0 = cam.lookAt.bind(cam);
+          pos.setReal = set0; cam.lookAtReal = look0;
+          pos.set = (x: number, y: number, z: number) => { if (!(W.ORBIT || W.CAM)) set0(x, y, z); else place(cam); return pos; };
+          cam.lookAt = (...a: any[]) => { if (!(W.ORBIT || W.CAM)) look0(...a); };
+        }
+        if (place(cam)) cam.updateMatrixWorld();
       }
       return orig(s, c);
     };

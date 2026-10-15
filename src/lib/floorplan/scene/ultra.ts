@@ -244,6 +244,10 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       ao.beautyRenderTarget.samples = 4;
       Object.assign(ao.configuration, { aoRadius: 3, distanceFalloff: 1, intensity: 2.2, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true });
       ao.setQualityMode("Medium");
+      // ปิดโหมดแยกวัตถุโปร่งแสง (N8AO เปิดเองเมื่อฉากมีวัสดุ transparent): วาดทั้งฉากเพิ่ม 2 รอบ + เดินทั้งฉาก 4 รอบทุกเฟรม
+      // = CPU ~54% ของเฟรม ตอนซูมลงพื้น (รถคมชัดชิ้นย่อยเยอะ) วัด 1650S มุมต่ำ ~29 fps — ผู้ใช้แจ้ง RTX 5060 Ti เหลือ 60–75 (2569-10-16)
+      // แลกกับ: ผิวโปร่งแสงที่ไม่เขียนความลึก (กระจก น้ำ) ได้เงาในซอกของสิ่งที่อยู่ข้างหลังทับเล็กน้อย
+      (ao as unknown as { autoDetectTransparency: boolean }).autoDetectTransparency = false; ao.configuration.transparencyAware = false;
       composer.addPass(ao);
       bloom = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.12, 0.45, 3); composer.addPass(bloom);
       // ขั้นสุดท้าย (tone mapping + sRGB) ใส่เกรนละเอียดแบบสามเหลี่ยม ±2/255 ในตัวเดียวกัน (ไม่เพิ่มการวาดเต็มจอ) — กลบแถบสีเป็นขั้นของท้องฟ้ากลางคืนและเงานุ่ม

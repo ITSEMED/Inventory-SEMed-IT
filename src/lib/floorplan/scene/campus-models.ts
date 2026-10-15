@@ -59,6 +59,46 @@ export function withIndex(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
+/** attribute เป็น Float32 ธรรมดา (ไม่ normalized ไม่ interleaved) — ไฟล์ meshopt เก็บเป็นจำนวนเต็มแบบ normalized ซึ่ง applyMatrix4 ตัดค่าเกิน −1…1 (ดู bake) */
+function plainFloat(g: THREE.BufferGeometry) {
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.getAttribute(name) as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    if (a.array instanceof Float32Array && !a.normalized && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const f = new Float32Array(a.count * a.itemSize), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = get[k].call(a, i);
+    g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+  }
+}
+/**
+ * รวมชิ้นย่อยของโมเดลคมชัดที่ใช้วัสดุเดียวกันเป็น mesh เดียว (2569-10-16): ไฟล์จาก Sketchfab แตกเป็นชิ้นละวัสดุหลายร้อยชิ้น
+ * ซูมลงพื้นใกล้รถ/ร้าน = ~1,000 คำสั่งวาดต่อเฟรม CPU ไม่พอ (ผู้ใช้แจ้ง RTX 5060 Ti เหลือ 60–75 fps) — ภาพเท่าเดิม แค่วาดทีเดียวต่อวัสดุ
+ * ข้ามชิ้นหลายวัสดุ มี morph หรือ skin · ชิ้นที่ถูกสะท้อนกลับด้าน (det < 0) กลับลำดับจุดของสามเหลี่ยม ไม่งั้นหน้ากลับด้าน
+ */
+function mergeByMaterial(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map<string, THREE.Mesh[]>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.children.length || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Object.keys(m.geometry.morphAttributes).length) return;
+    const key = m.material.uuid + "|" + Object.keys(m.geometry.attributes).sort().map((k) => k + m.geometry.getAttribute(k).itemSize).join() + "|" + m.castShadow + m.receiveShadow + m.visible + m.renderOrder;
+    const list = groups.get(key); if (list) list.push(m); else groups.set(key, [m]);
+  });
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map((m) => {
+      const g = withIndex(m.geometry.clone()); plainFloat(g);
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(rel);
+      if (rel.determinant() < 0) { const I = g.index!.array; for (let i = 0; i + 2 < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } g.index!.needsUpdate = true; }
+      g.morphAttributes = {}; g.clearGroups(); return g;
+    });
+    const merged = mergeGeometries(geos); geos.forEach((g) => g.dispose()); if (!merged) continue;
+    const first = list[0], one = new THREE.Mesh(merged, first.material);
+    Object.assign(one, { castShadow: first.castShadow, receiveShadow: first.receiveShadow, renderOrder: first.renderOrder, name: first.name });
+    root.add(one);
+    for (const m of list) { m.parent?.remove(m); m.geometry.dispose(); }
+  }
+}
+
 function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
   root.updateMatrixWorld(true);
   const byMat = new Map<string, { color: number; list: THREE.BufferGeometry[] }>();
@@ -165,7 +205,7 @@ function prepHQ(root: THREE.Object3D) {
     if (ph.isMeshPhysicalMaterial && /PanameraSportTurismo.*Paint_Material$/.test(s.name) && !ph.clearcoat) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.05; }
     if (/paint|kuzov_main/i.test(s.name) && s.metalness > 0.3) { s.metalness = 0.05; s.roughness = Math.max(s.roughness, 0.35); s.color.multiplyScalar(0.72); if (ph.isMeshPhysicalMaterial) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.04; } }
     s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
-  markShared(root);
+  mergeByMaterial(root); markShared(root);
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /**
@@ -186,7 +226,7 @@ function prepBaked(src: THREE.Object3D) {
     if (s.emissiveMap) { const b = new THREE.MeshBasicMaterial({ map: s.emissiveMap, side: s.side, toneMapped: false, name: s.name }); b.userData.base = 1; b.userData.night = bakedNight(s.name); b.color.setScalar(vehicleNight ? b.userData.night : 1); bakedMats.add(b); m.material = b; s.dispose(); }
     else if (s.isMeshStandardMaterial) { s.toneMapped = false; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); }
   });
-  markShared(src);
+  mergeByMaterial(src); markShared(src);
   return centered(src);
 }
 /** ไฟล์ที่ไม่ได้เตรียมกลางไว้ (ดาวน์โหลดมาตรง ๆ หน่วยตามไฟล์): ห่อด้วยกลุ่มที่ย้ายกลางฐานมาที่ 0 · ขนาดใช้หน่วยเดิม campusModelHQ ย่อตาม len เอง */
