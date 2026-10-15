@@ -69,7 +69,13 @@
   · B = impostor ทั้งหมด (อบ 8 ทิศ × 3 มุมก้ม ช่องละ 256 px) · C = ต้นเดี่ยว 18 ต้นเป็น ez-tree จริงแบบ InstancedMesh มีเงา + ป่าเป็น impostor (61 ต้น + พุ่ม 158) · fps ทุกแบบ 82–94 (มีโปรแกรมอื่นกิน GPU ~37% ระหว่างวัด)
   · ต้นแบบ + ตัวอบ + atlas อยู่ `docs/floorplan-ultra-prototype/trees/` · ตอนลงโค้ด: ต้องแยกต้นไม้ออกจาก batch ของ `forest()`/ชนิด `tree` (ต้นแบบซ่อนด้วยการตั้งป่า fill 0 ซึ่งตัดพุ่มไม้กับขอนไม้ไปด้วย) · เปลี่ยนต้นกลมของ `buildCampusEnv` ด้วย · เพิ่มเงาของ impostor · ทำเฉพาะ Ultra
 
-## ข้อเสนอที่ยังไม่ได้ทำ (จาก session อื่นที่แกะเว็บ lab.patrickheintzmann.com/demo/demoFormula · 2569-10-15 · รอผู้ใช้เลือก)
+## งานถัดไป (session ใหม่เริ่มที่นี่ · ผู้ใช้สั่ง 2569-10-15)
+
+1. **ตรวจบน production ก่อน** (ผู้ใช้ล็อกอินเบราว์เซอร์ให้แล้ว): `/network/floorplan` → มุมมอง → Ultra → ดูต้นไม้สมจริง (ต้นเดี่ยว 3 มิติ + ป่า impostor) · ไฟล์ `ultra/tree-*.glb` (meshopt + webp ฝังใน GLB — CSP `connect-src blob:` มีแล้ว) · กลางคืน/ฝน · หลังคาลายกระเบื้อง · Mini กลางคืน · console ต้องไม่มี error · **ปิด Ultra คืนค่า `nxfp-quality` = "2" ในเบราว์เซอร์ผู้ใช้หลังทดสอบ** (รอบก่อนลืมทิ้งไว้ เครื่องผู้ใช้กินการ์ดจอ)
+2. **ทำข้อเสนอด้านล่างทุกข้อที่เป็นประโยชน์** (ผู้ใช้อนุมัติ "ทำหมดที่ได้ประโยชน์") — แนะนำลำดับ 1 → 2 → 5 → 6 → 7 → 9 → 3 (วัดก่อนเปลี่ยน) → 4 (ใหญ่สุด) · ข้อ 8 มีแล้ว · ข้อ 6 เป็น UI ใหม่ = ทำ mockup ให้ผู้ใช้ดูก่อน · วัด fps ด้วยชุดวัดเดิมทุกครั้ง (scratchpad หายแล้ว — ประกอบใหม่จาก `docs/floorplan-ultra-prototype/` README: entry ที่เรียก `mountFloorScene` + `setUltra` จริง, Chromium มีหน้าต่าง `--disable-gpu-vsync --disable-frame-rate-limit`)
+3. หลังเสร็จ: อัปเดตไฟล์นี้ + บรรทัดใน CLAUDE.md
+
+## ข้อเสนอ (จาก session อื่นที่แกะเว็บ lab.patrickheintzmann.com/demo/demoFormula · 2569-10-15 · ผู้ใช้อนุมัติให้ทำทุกข้อที่มีประโยชน์)
 
 1. เกลี่ยภาพสะท้อนพื้นเปียกด้วย KawaseBlurPass (postprocessing) + blue noise + มาส์กความแรง
 2. ปรับโทนสี + เกรนฟิล์มเป็น Effect ตัวเดียวท้ายสุด (กลบ banding ท้องฟ้ากลางคืน)
