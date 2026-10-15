@@ -1072,7 +1072,11 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       const plane = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const sm = new THREE.MeshLambertMaterial({ map, color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), sm)); };
       // จอ LED ป้ายราคา: วัสดุไม่รับแสง (สว่างเองทั้งกลางวันกลางคืน · Ultra ไม่เปลี่ยนวัสดุชนิดนี้) — กลางคืน bloom จับเป็นไฟเรือง
       const glow = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const gm = new THREE.MeshBasicMaterial({ map }); gm.userData.base = 1; part.mats.push(gm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), gm)); };
-      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), lightAt, plane, glow, dark, glass: K.glass });
+      // รถจอดนิ่งหน้าร้าน: ตัวปั้นรถทั่วไปของฉาก (VEHICLE.car หน้ารถ +z → หมุนให้หน้ารถ +x ของชิ้น) สีจากชุดรถของฉาก · มอเตอร์ไซค์ไม่มีคนขี่
+      const parked = (parts: Parts, x: number, z: number, rotY: number, tone: number) => { const paint = K.cars[tone % K.cars.length]; for (const [key, list] of parts) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2 + rotY).translate(x, 0, z).applyMatrix4(m)); };
+      const line = (color: number, g: THREE.BufferGeometry) => { const lm = new THREE.LineBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Line(g.applyMatrix4(m), lm)); };
+      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, dark, glass: K.glass,
+        car: (x, z, rotY, tone) => parked(VEHICLE.car(), x, z, rotY, tone), moto: (x, z, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, Math.PI / 2, tone + 2); } });
     }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
