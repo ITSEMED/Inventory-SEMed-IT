@@ -108,7 +108,7 @@ const chatSpot = (c: (typeof CHATS)[number], k: number): Pt => { const a = (k / 
 const TRAFFIC: { kind: "car" | "pickup" | "van" | "moto" | "bicycle"; model: string; len: number; x: number; dir: 1 | -1; speed: number; period: number; ph: number; color: number }[] = [
   { kind: "car", model: "car-jazz", len: 4.0, x: 22.75, dir: -1, speed: 7.5, period: 34, ph: 2, color: 0 }, { kind: "car", model: "car-accord", len: 4.9, x: 25.25, dir: 1, speed: 6.5, period: 43, ph: 15, color: 2 },
   { kind: "car", model: "car-civic", len: 4.6, x: SOI40 - 1.7, dir: -1, speed: 6, period: 49, ph: 6, color: 1 }, { kind: "car", model: "car-teana", len: 4.9, x: SOI40 + 1.7, dir: 1, speed: 7, period: 57, ph: 33, color: 3 },
-  { kind: "car", model: "car-camry", len: 4.9, x: 25.25, dir: 1, speed: 6, period: 61, ph: 40, color: 5 }, { kind: "car", model: "car-panamera", len: 5.0, x: 22.75, dir: -1, speed: 6.5, period: 67, ph: 22, color: 4 },
+  { kind: "car", model: "car-camry", len: 4.9, x: 25.25, dir: 1, speed: 6, period: 61, ph: 40, color: 5 }, { kind: "car", model: "car-teana", len: 4.9, x: 22.75, dir: -1, speed: 6.5, period: 67, ph: 22, color: 4 },
   { kind: "pickup", model: "hilux", len: 5.3, x: SOI40 + 1.7, dir: 1, speed: 6, period: 71, ph: 50, color: 2 }, { kind: "van", model: "ventury", len: 4.74, x: SOI40 - 1.7, dir: -1, speed: 6, period: 73, ph: 9, color: 0 },
   { kind: "moto", model: "moto-pcx", len: 1.95, x: 22.4, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "moto", model: "moto-vario", len: 1.9, x: SOI40 + 2.6, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
   { kind: "moto", model: "moto-ninja", len: 2.05, x: 25.9, dir: 1, speed: 10, period: 41, ph: 5, color: 1 }, { kind: "moto", model: "moto-vespa", len: 1.85, x: SOI40 - 2.6, dir: -1, speed: 8, period: 45, ph: 30, color: 4 },
@@ -306,6 +306,8 @@ const COMPANY_CARS: Record<string, Record<string, [number, number]>> = {
   ventury: { paint: [0xf1f1ee, 0x8e8e8a] },
   coaster: { paint: [0xeee4c8, 0x8c8676] },
   mustang: { paint: [0xc8232c, 0x7a1f24], rim: [0x2c2e33, 0x17181b] },
+  // Porsche Panamera Turbo S รถผู้บริหาร (ผู้ใช้ส่งไฟล์และภาพสีจริง 2569-10-15): ขาวมุก หลังคากระจกดำ — ไฟล์คมชัด hq/porsche-panamera.glb · ค่าตรงนี้ใช้กับรูปทรงสำรอง
+  panamera: { paint: [0xdcdedb, 0x8e9092], rim: [0x3a3c40, 0x1c1d20] },
   // Mini Cooper SE (ผู้ใช้ส่งลิงก์รุ่นที่ต้องการ 2569-10-14): ขาว หลังคาดำ ฝาครอบกระจกมองข้างและแถบกระจังสีเหลือง ล้อเทา
   mini: { paint: [0xeceef0, 0x8e9092], accent: [0xf2c200, 0x7a6200], rim: [0x9a9da2, 0x4e5052] },
 };
@@ -927,6 +929,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   const pools: [number, number, number][] = [], glows: THREE.Vector3[] = [];
   /** บานประตูที่ขยับเองเมื่อพนักงานเดินมาถึง (ประตูรั้วบานเลื่อนเล็ก) — slide เลื่อนตามแกน x ของชิ้น */
   const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
+  /** ประตูกระจกบานเลื่อนคู่หน้าร้านขายของชำ (ชนิด mart แบบไฟล์) — เปิดเมื่อมีคนเดินมาถึง (martLife) */
+  const martDoors: MartDoor[] = [];
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     // ซ่อนแยกได้จากเมนูมุมมอง: ต้นไม้/ป่า/พื้นที่รก = "tree" · ร้านค้าหน้าบ้าน (บ้านข้างเคียง) = "house"
@@ -1057,7 +1061,10 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       // · ร้านขายของชำ และปั๊มน้ำมัน (วัสดุปกติ รับแสงฉาก) — ขนาดตามคลัง (ย่อ/ขยายทั้งชิ้นตามความกว้าง def.w)
       // ยังโหลดไม่เสร็จ/โหลดไม่ได้ = กล่องแทนที่ชั่วคราว
       const hq = campusModelHQ(p.type, def.w);
-      if (hq) { hq.obj.applyMatrix4(m); part.group.add(hq.obj); for (const mt of hq.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat); }
+      if (hq) {
+        hq.obj.applyMatrix4(m); part.group.add(hq.obj); for (const mt of hq.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat);
+        if (p.type === "mart") martDoors.push(martDoor(part, hq.obj, m, dark, p));
+      }
       else if (p.type === "cafe") { box(w * 0.55, 4.2, d * 0.55, -w * 0.08, 0, -d * 0.08, dark ? 0x7a5f5c : 0xe7c6bd); box(w * 0.57, 0.25, d * 0.57, -w * 0.08, 4.2, -d * 0.08, dark ? 0x23305a : 0x3a55c8); }
       else if (p.type === "mart") { box(w, 4.2, d, 0, 0, 0, dark ? 0x6f7270 : 0xe8e6e1); box(w + 0.4, 0.5, d + 0.4, 0, 4.2, 0, dark ? 0x5a2a26 : 0xb2392f); }
       else box(w, 0.05, d, 0, -0.03, 0, dark ? 0x22252a : 0x3b3d42, true);
@@ -1129,6 +1136,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
+    else if (p.type === "panamera") { const paint = COMPANY_CARS.panamera.paint[dark ? 1 : 0]; for (const [key, list] of VEHICLE.car()) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "guard") {
       // ป้อมยาม (รูปถ่ายผู้ใช้ 2569-10-14): ตัวป้อมขาวมุมหนึ่งโค้งมน แถบทองแนวตั้ง ตั้งบนฐานกระเบื้องเทา · หลังคาแบนยื่นกว้างกว่าตัวป้อม ขอบบนขาว ขอบล่างและฝ้าสีทอง
       const gold = dark ? 0x8a6d3a : 0xd1a95f;
@@ -1300,6 +1308,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     if (pts.length) { const wire = new THREE.LineBasicMaterial({ color: K.wire }); wire.userData.base = 0.8; part.mats.push(wire as Mat); part.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), wire)); }
   }
   if (live && !live.still) parkingArrivals(part, list, dark, K, live.people);
+  if (live && !live.still) martLife(part, list, martDoors, live.people);
   b.build(part);
   return part;
 }
@@ -1448,6 +1457,93 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const n0 = walkerSensor.n;
     for (let i = 0; i < specs.length; i++) { walkerSensor.x[n0 + i] = crowd.pos[i * 2] + g.x; walkerSensor.z[n0 + i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[n0 + i] = crowd.alt[i] + g.y; walkerSensor.shown[n0 + i] = crowd.shown[i] === 1; walkerSensor.hx[n0 + i] = crowd.head[i * 2]; walkerSensor.hz[n0 + i] = crowd.head[i * 2 + 1]; }
     walkerSensor.n = n0 + specs.length;
+  };
+}
+
+/**
+ * ร้านขายของชำ (ชนิด mart แบบไฟล์ hq/mini-mart.glb — ผู้ใช้สั่ง 2569-10-15: ประตูสไลด์หน้าร้านเปิดได้ พนักงานเดินเข้าไปซื้อของ · พนักงานคิดเงิน ถูพื้น จัดของ ชุดเขียวอ่อนเส้นขาวแบบ FamilyMart)
+ * พิกัดในชิ้น (ก่อนหมุน/ย้ายตามของวาง · วัดจากไฟล์ด้วยภาพตั้งฉากตาราง 1 ม.): หน้าร้านหันทาง +x · ผนังกระจกหน้าร้าน x 5.19 · กันสาดถึง x 6.1
+ * ช่องประตู = แผ่นกระจก Gray_Glass_1 ของไฟล์ที่ x 5.06, z −1.47…1.78 สูง 2.44 (ฉากซ่อนแผ่นนี้แล้ววาดบานเองใน martDoor) — บานเลื่อนคู่ z −0.8…1.1 · บานติดตายสองข้าง
+ * ชั้นวาง 4 แถว x −2.4…2.4 (แถวที่ z −4.69…−3.67 · −1.85…−0.84 · 0.81…1.85 · 3.64…4.65) ทางเดิน z −5.4, −2.75, 0, 2.75, 5.4 · โซนหลังชั้นวาง x −3.9…−2.4
+ * เคาน์เตอร์คิดเงิน 4 ช่อง x −4.75…−3.9 ที่ z −4.65…−3.25 · −2.25…−0.85 · 0.2…1.6 · 2.6…4.0 (เครื่องคิดเงินที่ z −4.2 · −1.75 · 0.7 · 3.1) · หลังเคาน์เตอร์ถึงผนังหลัง x −6.1 ว่าง (ที่ยืนแคชเชียร์)
+ */
+const MART = {
+  door: { x: 5.06, z0: -1.47, z1: 1.78, a: -0.8, b: 1.1, top: 2.44, mid: 0.15 },
+  /** แคชเชียร์ยืนหลังเครื่องคิดเงิน (ช่อง 2 และ 3) */ tills: [-1.75, 0.7],
+  /** จุดหลังร้านที่พนักงานเข้าออก (ซ่อนตอนอยู่ตรงนี้) */ back: [-5.75, -5.5] as Pt,
+};
+type MartDoor = { p: CampusProp; holder: THREE.Group; leaves: THREE.Group[]; open: number };
+/** บานกระจกเลื่อนคู่ + บานติดตายสองข้าง แทนแผ่นกระจกประตูของไฟล์ (ซ่อนแผ่นเดิม) — บานซ้ายเลื่อนไป +z บานขวาไป −z ซ้อนหลังบานติดตาย */
+function martDoor(part: EnvPart, obj: THREE.Object3D, m: THREE.Matrix4, dark: boolean, p: CampusProp): MartDoor {
+  obj.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && (me.material as THREE.Material).name === "Gray_Glass_1") me.visible = false; });
+  const D = MART.door, h = D.top - 0.02, frame = new THREE.MeshLambertMaterial({ color: dark ? 0x6d7378 : 0xb8bec4 }), glass = new THREE.MeshLambertMaterial({ color: 0xa9c6d3, transparent: true, opacity: 0.3, depthWrite: false });
+  frame.userData.base = 1; glass.userData.base = 0.3; part.mats.push(frame as Mat, glass as Mat);
+  /** บานหนึ่งบาน (กระจก + กรอบอลูมิเนียม) กว้าง z0…z1 ที่ระนาบ x */
+  const leaf = (x: number, z0: number, z1: number) => {
+    const g = new THREE.Group(), w = z1 - z0, zc = (z0 + z1) / 2, fr: THREE.BufferGeometry[] = [];
+    for (const [sy, y] of [[0.07, 0.02], [0.07, h - 0.05]] as const) fr.push(new THREE.BoxGeometry(0.05, sy, w).translate(x, y + sy / 2, zc));
+    for (const z of [z0 + 0.025, z1 - 0.025]) fr.push(new THREE.BoxGeometry(0.05, h, 0.05).translate(x, h / 2 + 0.02, z));
+    const fm = new THREE.Mesh(mergeGeometries(fr), frame); fr.forEach((q) => q.dispose()); fm.castShadow = true;
+    g.add(fm, new THREE.Mesh(new THREE.BoxGeometry(0.015, h - 0.12, w - 0.05).translate(x, h / 2 + 0.02, zc), glass));
+    return g;
+  };
+  const holder = new THREE.Group();
+  holder.add(leaf(D.x + 0.03, D.b, D.z1), leaf(D.x + 0.03, D.z0, D.a));
+  const leaves = [leaf(D.x - 0.04, D.mid, D.b), leaf(D.x - 0.04, D.a, D.mid)];
+  holder.add(...leaves); holder.applyMatrix4(m); part.group.add(holder);
+  return { p, holder, leaves, open: 0 };
+}
+/** ชุดพนักงานร้าน: เสื้อเขียวอ่อน เส้นขาวแนวตั้ง */
+const MART_SHIRT = 0xa9dd9f;
+/**
+ * คนในร้านขายของชำ: ลูกค้า (ออกจากโถง 115 ข้ามทางม้าลาย เดินผ่านชั้นวางไปจ่ายเงินที่เคาน์เตอร์ แล้วเดินกลับ) · แคชเชียร์ 2 คน · พนักงานจัดของ 1 คน (ถือลัง) · พนักงานถูพื้น 1 คน
+ * ลูกค้ารอรถก่อนข้ามถนนแบบคนเดินทั่วไป (crowdWaits) · ทุกคนส่งตำแหน่งเข้า walkerSensor — ประตูเปิดเมื่อมีคนอยู่หน้าประตูในระยะ 1.9 ม. (จุดวัดอยู่นอกบาน 0.65 ม. พนักงานที่ถูพื้นแถวหน้าร้านไม่ทำให้ประตูเปิด)
+ * ร้านที่ไฟล์ยังโหลดไม่เสร็จ (กล่องแทนที่) ไม่มีประตูและไม่มีคน — ฉากสร้างของวางใหม่เมื่อไฟล์มาถึง
+ */
+function martLife(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusProp[], doors: MartDoor[], people: CrowdColors) {
+  if (!doors.length) return;
+  const liveMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); liveMat.userData.base = 1; part.mats.push(liveMat as Mat);
+  const lens = (p: Pt[]) => { const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return l; };
+  const boxes = walkObstacles(list), customers: PersonSpec[] = [], staff: PersonSpec[] = [];
+  for (const d of doors) {
+    const p = d.p, th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id);
+    const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c], Wp = (pts: Pt[]) => pts.map(([x, z]) => W(x, z));
+    const mid = MART.door.mid, F = W(6.2, mid);
+    // ลูกค้า: โถง 115 → ทางเท้าริมซอย → ทางม้าลาย → หน้าร้าน (ทางเลี่ยงของวาง) → ประตู → ทางเดินระหว่างชั้นวาง → หน้าเคาน์เตอร์ช่อง 2/3
+    const outdoor = rerouteAvoiding([...[...TO_115].reverse(), ...crossToSoi(F).reverse(), F], boxes, BANDS);
+    ([[-2.75, 0], [2.75, 1], [0, 1]] as const).forEach(([az, lane], j) => {
+      const tz = MART.tills[lane], pay: Pt = [-3.55, tz + (lane ? 0.25 : 0.35)];
+      const path = [...outdoor, ...Wp([[MART.door.x, mid], [4.2, mid], [3.0, az], [-3.1, az], pay])];
+      customers.push({ path, len: lens(path), seat: path[0], seatYaw: 0, sit: 70 + 35 * j, stay: 14 + 4 * j, ph: j * 53 + id * 7, look: id * 3 + j * 5 + 40, hideSeated: true, hideAway: false, faceAt: W(-4.6, tz) });
+    });
+    const staffOf = (route: Pt[], extra: Partial<PersonSpec> & Pick<PersonSpec, "sit" | "stay" | "ph" | "look">): PersonSpec => { const path = Wp(route); return { path, len: lens(path), seat: path[0], seatYaw: 0, hideSeated: true, hideAway: false, shirt: MART_SHIRT, stripes: true, ...extra }; };
+    // แคชเชียร์: โผล่จากหลังร้านไปยืนหลังเครื่องคิดเงิน หันหน้าเข้าเคาน์เตอร์ (หายเข้าหลังร้านสั้น ๆ เป็นระยะ)
+    MART.tills.forEach((tz, k) => staff.push(staffOf([[-5.75, tz + (k ? 1.5 : -1.3)], [-5.25, tz]], { sit: 5, stay: 110 + 20 * k, ph: id * 11 + k * 61, look: id + 7 + k * 9, faceAt: W(-3.6, tz) })));
+    // พนักงานจัดของ: ถือลังจากหลังร้านไปหยุดหน้าชั้นวาง (วางลังข้างตัว) สลับชั้นวางทีละรอบ
+    const B = MART.back, shelf = (az: number, sx: number, face: number) => ({ path: Wp([B, [-3.2, B[1]], [-3.2, az], [sx, az]]), face: W(sx, face) });
+    const s1 = shelf(-2.75, 1.2, -3.8), s2 = shelf(2.75, -0.6, 3.8), s3 = shelf(0, 0.9, 1.2);
+    const stock = staffOf([B, [-3.2, B[1]], [-3.2, -2.75], [1.2, -2.75]], { sit: 8, stay: 30, ph: id * 5 + 17, look: id + 21, carry: "box", faceAt: s1.face });
+    stock.alts = [s2, s3].map((s) => ({ path: s.path, len: lens(s.path), faceAt: s.face })); staff.push(stock);
+    // พนักงานถูพื้น: เดินไล่ทางเดินระหว่างชั้นวางทีละแถวแล้วย้อนกลับ
+    staff.push(staffOf([B, [-3.2, -5.5], [3.9, -5.5], [3.9, -2.75], [-3.0, -2.75], [-3.0, 2.75], [3.6, 2.75], [3.6, 5.4], [-3.0, 5.4]], { sit: 20, stay: 6, ph: id * 3 + 29, look: id + 33, carry: "mop" }));
+  }
+  const specs = [...customers, ...staff], nc = customers.length;
+  const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE); part.group.add(...crowd.meshes); (part.live ??= []).push(...crowd.meshes);
+  const prev = part.update, wp = new THREE.Vector3();
+  part.update = (ts, dt) => {
+    prev?.(ts, dt);
+    const g = part.group.position;
+    crowd.update(ts, dt, false);
+    crowdWaits(crowd, nc, [...trafficBoard.env, ...trafficBoard.lots], dt);
+    const n0 = walkerSensor.n;
+    for (let i = 0; i < specs.length; i++) { walkerSensor.x[n0 + i] = crowd.pos[i * 2] + g.x; walkerSensor.z[n0 + i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[n0 + i] = crowd.alt[i] + g.y; walkerSensor.shown[n0 + i] = crowd.shown[i] === 1; walkerSensor.hx[n0 + i] = crowd.head[i * 2]; walkerSensor.hz[n0 + i] = crowd.head[i * 2 + 1]; }
+    walkerSensor.n = n0 + specs.length;
+    for (const d of doors) {
+      wp.set(MART.door.x + 0.65, 0, MART.door.mid).applyMatrix4(d.holder.matrixWorld);
+      let near = false; for (let i = 0; i < walkerSensor.n && !near; i++) near = walkerSensor.shown[i] && Math.abs(walkerSensor.y[i] - wp.y) < 1.5 && Math.hypot(walkerSensor.x[i] - wp.x, walkerSensor.z[i] - wp.z) < 1.9;
+      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 3);
+      d.leaves[0].position.z = 0.9 * d.open; d.leaves[1].position.z = -0.9 * d.open;
+    }
   };
 }
 

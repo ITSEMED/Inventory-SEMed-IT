@@ -50,7 +50,9 @@
 
 **ปั๊มน้ำมัน `hq/gas-station.glb`** (ของวางชนิด `gasstation` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "GAS-STATION" โดย **sherif shawky** · https://sketchfab.com/3d-models/gas-station-8d0c47e376fb4becab56aaa4b9c92e3b · สัญญาอนุญาต **Sketchfab Standard** (https://sketchfab.com/licenses) — ผู้ใช้ยืนยัน 2569-10-15 ว่าใช้ในผังทดสอบภายใน ไม่ใช้เชิงพาณิชย์ · แปลงเพิ่มเติม: วัสดุ specular-glossiness → metal-roughness · ลายผิว → WebP · บีบอัด meshopt UV 16 บิต
 
-CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+**รถผู้บริหาร `hq/porsche-panamera.glb`** (ของวางชนิด `panamera` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "2021 Porsche Panamera Turbo S Sport Turismo" โดย **Ddiaz Design** · https://sketchfab.com/3d-models/2021-porsche-panamera-turbo-s-sport-turismo-f2269fdf74f64257a3a9b0872eb9b2d8 · สัญญาอนุญาต **CC-BY-NC-SA 4.0** (ห้ามใช้เชิงพาณิชย์ · งานดัดแปลงใช้สัญญาเดียวกัน) · แปลงเพิ่มเติม: ลงสีตามภาพรุ่นที่ผู้ใช้ต้องการ (https://sketchfab.com/3d-models/3d-model-porsche-panamera-turbo-s-a75730012bb240efb71202e3734dc03f — ขาวมุก หลังคากระจกดำ คาลิปเปอร์เหลืองอมเขียว) · กระจกรถชาเข้มทึบ เลนส์ไฟใส · ตัดเครื่องยนต์และภายในส่วนใหญ่ · ย่อเป็นหน่วยเมตร · ลายผิว WebP 1024 px · บีบอัด meshopt (ไม่ลดจำนวนสามเหลี่ยม) · `general/car-panamera.glb` เลิกใช้แล้ว (ชิ้นไฟหน้ายื่นเกิน)
+
+CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)
 

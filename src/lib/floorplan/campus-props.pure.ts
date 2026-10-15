@@ -41,6 +41,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "covidbooth", label: "ตู้ตรวจโควิดเคลื่อนที่", hint: "", w: 1.5, d: 1, h: 2.2, size: "none" },
   { type: "woodshed", label: "โรงเก็บของไม้", hint: "ปรับกว้างและลึกได้", w: 4, d: 2.5, h: 2.6, size: "area" },
   { type: "slope", label: "ทางลาดเทปูน (ไม่มีราว)", hint: "ปรับกว้างและยาวได้ ปลายสูงอยู่ด้าน −x ของชิ้น", w: 2.5, d: 2.5, h: 0.3, size: "area" },
+  { type: "panamera", label: "Porsche Panamera Turbo S (รถผู้บริหาร)", hint: "ขาวมุก หลังคากระจกดำ", w: 5.05, d: 2.17, h: 1.42, size: "none" },
   { type: "mini", label: "Mini Cooper SE", hint: "ขาว หลังคาดำ กระจกมองข้างเหลือง", w: 3.88, d: 1.93, h: 1.45, size: "none" },
   { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
   { type: "forest", label: "ป่า (ไม้ใหญ่ ไม้พุ่ม ขอนไม้)", hint: "ปรับกว้างและลึกได้", w: 20, d: 16, h: 0.1, size: "area" },
@@ -84,7 +85,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", lotempty: "car", canopy: "car", mustang: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
+  parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง

@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, loadVehicleHQ, onHQModelsReady, setVehicleEnvironment, setVehicleNight } from "./campus-models";
+import { campusModelsReady, loadCampusModels, loadVehicleHQ, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -231,6 +231,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const K = palette(dark), w = atmos.weather, ks = w === "clear" ? 1 : w === "cloudy" ? 0.45 : w === "rain" ? 0.3 : 0.5, ka = w === "cloudy" ? 1.12 : w === "rain" ? 0.95 : 1;
     // Ultra: แสงเติมส่วนใหญ่มาจากท้องฟ้า 360° (scene.environment) — ลดแสง Hemisphere ลง ไม่งั้นเงาจางและภาพขาวซีด
     if (hemiL) hemiL.intensity = K.hemi * Math.PI * atmos.amb * ka * (ultra ? 0.35 : 1);
+    setVehicleUltra(!!ultra);
     ultra?.setAtmos(dark, w);
     if (sunL) {
       const a = (atmos.az * Math.PI) / 180, e = (clamp(atmos.el, 4, 88) * Math.PI) / 180;

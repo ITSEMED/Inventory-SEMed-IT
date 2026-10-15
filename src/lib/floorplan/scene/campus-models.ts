@@ -22,7 +22,8 @@ export const FOREST_FILES = [
 ] as const;
 /** รถทั่วไป (ไฟล์ใน public/models/floorplan/general) — รถเก๋งสำหรับลานจอด มอเตอร์ไซค์ จักรยาน */
 // Jazz, Teana, Camry, Vespa, Ninja เป็นสัญญา CC BY-NC(-SA) — ผู้ใช้ยืนยัน 2569-10-14 ว่าใช้ภายในองค์กร ไม่ได้ทำรายได้ จึงใส่ได้ (เครดิตใน CREDITS.md)
-export const GENERAL_CARS = ["car-accord", "car-civic", "car-jazz", "car-teana", "car-camry", "car-panamera"] as const;
+// car-panamera เลิกใช้ 2569-10-15 (ผู้ใช้แจ้ง "มีส่วนเกิน": ชิ้นไฟหน้ายื่นเฉียงเหนือฝากระโปรง — ไฟล์รวมชิ้นตามสีไว้แล้ว ตัดเฉพาะชิ้นไม่ได้) · ไฟล์ยังอยู่ใน general/ ถ้าได้ไฟล์ที่ดีกว่าค่อยใส่กลับ
+export const GENERAL_CARS = ["car-accord", "car-civic", "car-jazz", "car-teana", "car-camry"] as const;
 export const GENERAL_MOTOS = ["moto-pcx", "moto-vario", "moto-ola", "moto-scooter", "moto-vespa", "moto-ninja", "moto-bmw"] as const;
 export const GENERAL_BICYCLES = ["bicycle", "bicycle-retro"] as const;
 const GENERAL_MODELS = [...GENERAL_CARS, ...GENERAL_MOTOS, ...GENERAL_BICYCLES];
@@ -120,15 +121,20 @@ export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
  * ไฟล์ใน public/models/floorplan/hq เตรียมไว้แล้ว: ลงสีตามคันจริง แยกหลังคา เติมชิ้น (หลังคาไฟเบอร์ Hilux) หน้ารถหัน +z กลางรถที่ 0 พื้น y = 0 หน่วยเมตร · บีบอัด meshopt + ลายผิว webp
  * ฉากวาดเป็น Object3D ต่อคัน (ไม่ผ่าน batch) — รถบริษัทมีไม่กี่คัน ภาระเครื่องน้อย
  */
-const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini", mart: "mini-mart", gasstation: "gas-station" };
+const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", panamera: "porsche-panamera", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini", mart: "mini-mart", gasstation: "gas-station" };
 /** อาคารสำเร็จรูปวัสดุปกติ (รับแสงฉาก ทอดเงา) ที่ไฟล์ไม่ได้เตรียมกลาง — prepHQ แล้วห่อด้วย centered */
 const CENTER_HQ = new Set(["mart", "gasstation"]);
 /** ไฟล์ที่อบแสงไว้ในลายผิวแล้ว (สีพื้นดำ แสงทั้งหมดอยู่ใน emissiveMap) — วาดแบบไม่รับแสงด้วย prepBaked ไม่ผ่าน prepHQ */
 const BAKED_HQ = new Set(["cafe"]);
 const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), bakedMats = new Set<THREE.MeshBasicMaterial>(), hqListeners: (() => void)[] = [];
-let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0, vehicleNight = false;
+let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0, vehicleNight = false, vehicleUltra = false;
 /** ความแรงของภาพสะท้อนบนรถคมชัด: แผนที่สะท้อนเป็นห้องสว่าง (RoomEnvironment) — กลางคืนต้องหรี่ ไม่งั้นสีรถขาว (Mini) สว่างเหมือนเรืองแสง (ผู้ใช้แจ้ง 2569-10-15) */
 const envK = () => (vehicleNight ? 0.12 : 0.9);
+/**
+ * ฉากเปิด/ปิดโหมด Ultra (ฉากเรียกทุกครั้งที่ใช้ค่าแสง): Ultra มีท้องฟ้า 360° จริงเป็น scene.environment แล้ว → วัสดุของไฟล์ทิ้งแผนที่ห้องสว่าง ไปสะท้อนท้องฟ้าของฉากแทน
+ * (ผู้ใช้แจ้ง 2569-10-15: ห้องสว่างผ่าน tone mapping + bloom ทำ Mini ขาวจนไม่เห็นรายละเอียด กระจกหน้าเป็นแผ่นเทา)
+ */
+export function setVehicleUltra(on: boolean) { if (vehicleUltra === on) return; vehicleUltra = on; for (const m of hqMats) { m.envMap = on ? null : vehicleEnv; m.needsUpdate = true; } }
 /**
  * ทำงานโดยไม่ใช้รถแบบคมชัด — สำหรับภาพย่อในแถบคลัง (144 px ไม่ต้องคมชัด)
  * ภาพย่อสร้างตัววาดใหม่ทุกครั้ง รถคมชัดต้องคอมไพล์ shader และอัปโหลดลายผิวใหม่ วัดได้ 5.4 วิ (ไม่ใช้ 0.6 วิ) ทำให้กดโหมดแก้ไขแล้วหน้าค้าง (ผู้ใช้แจ้ง 2569-10-14)
@@ -137,7 +143,13 @@ export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } final
 // transmission (กระจกแบบหักเหแสงในไฟล์ .glb) ทำให้ three วาดทั้งฉากซ้ำอีกรอบทุกเฟรม (renderTransmissionPass) และคอมไพล์ shader ชุดที่สอง
 // — วัดบน GTX 1650 SUPER: งานต่อเฟรม 17–20 ms เกินงบ 16.7 ms (ผู้ใช้แจ้งกระตุก 2569-10-14) จึงแปลงเป็นกระจกโปร่งแสงธรรมดา
 function prepHQ(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); } s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); }
+    // สีตัวถังที่ไฟล์ไม่ระบุค่าความเป็นโลหะ (Mustang: CARPAINT) — glTF ถือเป็น 1 รถจึงเป็นโลหะสะท้อนแบบโครเมียม สีแดงหาย (ผู้ใช้แจ้ง 2569-10-15 "ควรแดงเงาลึก")
+    // → สีรถทั่วไป: ไม่ใช่โลหะ ความเงามาจากชั้นเคลือบใส (clearcoat ของไฟล์) แทน
+    // Panamera: ไฟล์ไม่มีชั้นเคลือบ — สีขาวมุกต้องมีเงาเคลือบแบบในภาพอ้างอิง
+    if (ph.isMeshPhysicalMaterial && /PanameraSportTurismo.*Paint_Material$/.test(s.name) && !ph.clearcoat) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.05; }
+    if (/paint|kuzov_main/i.test(s.name) && s.metalness > 0.3) { s.metalness = 0.05; s.roughness = Math.max(s.roughness, 0.35); s.color.multiplyScalar(0.72); if (ph.isMeshPhysicalMaterial) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.04; } }
+    s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /**
@@ -156,7 +168,7 @@ function prepBaked(src: THREE.Object3D) {
     const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = false; m.receiveShadow = false;
     const s = m.material as THREE.MeshStandardMaterial;
     if (s.emissiveMap) { const b = new THREE.MeshBasicMaterial({ map: s.emissiveMap, side: s.side, toneMapped: false, name: s.name }); b.userData.base = 1; b.userData.night = bakedNight(s.name); b.color.setScalar(vehicleNight ? b.userData.night : 1); bakedMats.add(b); m.material = b; s.dispose(); }
-    else if (s.isMeshStandardMaterial) { s.toneMapped = false; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); }
+    else if (s.isMeshStandardMaterial) { s.toneMapped = false; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); }
   });
   return centered(src);
 }
@@ -167,7 +179,7 @@ function centered(src: THREE.Object3D) {
   return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /** แผนที่สะท้อนของสีรถ (ฉากสร้างจาก RoomEnvironment ครั้งเดียว) — ไม่มี = สีรถด้านลง */
-export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = tex; for (const m of hqMats) { m.envMap = tex; m.envMapIntensity = envK(); m.needsUpdate = true; } }
+export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = tex; for (const m of hqMats) { m.envMap = vehicleUltra ? null : tex; m.envMapIntensity = envK(); m.needsUpdate = true; } }
 /** ฉากเป็นกลางคืนไหม — ฉากเรียกทุกครั้งที่สร้างใหม่ */
 export function setVehicleNight(night: boolean) { vehicleNight = night; for (const m of hqMats) m.envMapIntensity = envK(); for (const m of bakedMats) m.color.setScalar(night ? m.userData.night : 1); }
 /** เรียกเมื่อรถแบบคมชัดโหลดเสร็จ (โหลดหลังชุดหลัก) — ฉากวาดของวางใหม่อีกรอบ */

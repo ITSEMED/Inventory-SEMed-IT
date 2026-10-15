@@ -21,10 +21,14 @@ export interface PersonSpec extends Cycle {
   /** เจ้าหน้าที่ประจำจุด: ยังไม่ลุกจากที่นั่งตราบที่มีลูกค้า (คนที่มี tour) อยู่ในระยะ r จากจุด at — นาฬิกาของคนนี้หยุดเดินระหว่างนั้น */ holdNear?: { at: Pt; r: number };
   /** ความสูงพื้นที่จุดแต่ละจุดของ path (เมตร · ใช้กับทางเดินที่มีบันได) — ไม่ใส่ = เดินบนพื้นระดับ 0 */ ys?: number[];
   /** สีเสื้อที่กำหนดเอง (ไม่ใส่ = เลือกจากชุดสีตาม look) */ shirt?: number;
+  /** เสื้อมีเส้นขาวแนวตั้งหน้า-หลัง (ชุดพนักงานร้านขายของชำ — คู่กับ shirt สีเขียวอ่อน) */ stripes?: boolean;
+  /** ของในมือ: mop = ไม้ถูพื้น (ส่ายไปมาตอนเดิน) · box = ลังสินค้า (ถือตอนเดิน วางข้างตัวตอนยืนที่ปลายทาง) */ carry?: "mop" | "box";
 }
 export interface CrowdColors { shirt: number[]; pants: number[]; skin: number[]; hair: number[]; shoe: number }
 export interface Crowd { meshes: THREE.InstancedMesh[]; /** ตำแหน่งล่าสุดของแต่ละคน (x, z เรียงต่อกัน) */ pos: Float32Array; /** ความสูงพื้นที่ยืน (เมตร) และ 1 = กำลังวาดอยู่ (ไม่ได้ซ่อน) ของแต่ละคน */ alt: Float32Array; shown: Uint8Array; /** ทิศที่กำลังเดิน (x, z หนึ่งหน่วย เรียงต่อกัน · 0, 0 = ไม่ได้เดิน) */ head: Float32Array; /** จุดข้างหน้าตามเส้นทางจริง 0.9 ม. (x, z เรียงต่อกัน · ตรงหัวเลี้ยวจะเลี้ยวตามเส้นทาง ไม่พุ่งตรงตามทิศที่หัน) — มีค่าเฉพาะตอนเดิน */ ahead: Float32Array; /** วินาทีที่นาฬิกาของแต่ละคนถูกรั้งไว้ — เพิ่มค่าจากข้างนอกได้ (คนยืนรอข้ามถนน) คนนั้นจะหยุดอยู่กับที่ */ hold: Float32Array; /** ts = เวลาของฉาก (วินาที) · still = ลดการเคลื่อนไหว (ทุกคนนั่งอยู่กับที่) */ update(ts: number, dt: number, still: boolean): void }
 
+/** EXTRA = ช่องชิ้นเสริมต่อคน: เส้นเสื้อ 10 · ของในมือ 2 */
+const EXTRA = 12;
 const CYL = 9, BALL = 7, FOLDER = 0xe8c56a, HIP_X = 0.085, SHOULDER_X = 0.215, HEAD_R = 0.165;
 
 /** scale = ขยายตัวคนทั้งตัว (คนเดินระหว่างอาคารที่ระดับแคมปัสขยายให้เห็นจากระยะไกล) */
@@ -57,6 +61,14 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
     ball.setMatrixAt(idx, a.makeScale(sx, sy, sz).setPosition(px, py, pz).premultiply(root));
   };
 
+  // ชิ้นเสริมของพนักงานร้าน (เส้นขาวบนเสื้อ ไม้ถูพื้น ลังสินค้า): InstancedMesh ตัวที่สาม สร้างเฉพาะเมื่อมีคนใช้ · คนละ EXTRA ช่อง
+  const extraOf = new Int32Array(n).fill(-1); let nx = 0; specs.forEach((p, i) => { if (p.stripes || p.carry) extraOf[i] = nx++; });
+  const extra = nx ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, nx * EXTRA) : null;
+  if (extra) {
+    extra.castShadow = true; extra.frustumCulled = false; extra.userData.hide = "people";
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    specs.forEach((p, i) => { const e = extraOf[i]; if (e < 0) return; for (let k = 0; k < EXTRA; k++) { extra.setMatrixAt(e * EXTRA + k, zero); extra.setColorAt(e * EXTRA + k, col.setHex(k < 10 ? 0xffffff : k === 10 ? (p.carry === "box" ? 0xc79a5b : 0x9aa0a6) : 0xe8e4d8)); } });
+  }
   const pos = new Float32Array(n * 2), alt = new Float32Array(n), hold = new Float32Array(n), shown = new Uint8Array(n), head = new Float32Array(n * 2), ahead = new Float32Array(n * 2);
   const tourists = specs.map((p, i) => (p.tour?.length ? i : -1)).filter((i) => i >= 0);
   let posed = false;
@@ -134,9 +146,22 @@ export function buildCrowd(specs: PersonSpec[], mat: THREE.Material, colors: Cro
       // ผม: ทรงกลมที่ใหญ่กว่าหัวเล็กน้อย เลื่อนขึ้นและไปข้างหลัง — เหลือหน้าไว้ด้านหน้า จึงเห็นว่าหันไปทางไหน
       const long = (p.look >> 2) % 2 === 1;
       blob(s + 1, 0, hy + (long ? 0.02 : 0.045), long ? -0.05 : -0.035, HEAD_R * 2.12, HEAD_R * (long ? 2.3 : 2.02), HEAD_R * 2.12);
+      const e = extraOf[i];
+      if (extra && e >= 0) {
+        const put = (k: number, sx: number, sy: number, sz: number, px: number, py: number, pz: number, rx = 0) => extra.setMatrixAt(e * EXTRA + k, a.makeRotationX(rx).setPosition(px, py, pz).multiply(b.makeScale(sx, sy, sz)).premultiply(root));
+        // เส้นขาว 5 เส้นหน้า 5 เส้นหลัง แนบผิวลำตัว (ลำตัวเป็นทรงรีครึ่งกว้าง 0.18 ครึ่งลึก 0.105)
+        if (p.stripes) for (let k = 0; k < 5; k++) { const x = -0.13 + k * 0.065, zf = 0.105 * Math.sqrt(Math.max(0, 1 - (x / 0.18) ** 2)) + 0.004; for (const sd of [0, 1]) put(k + sd * 5, 0.014, TORSO * 0.9, 0.008, x, hip + TORSO / 2 - 0.02, sd ? -zf : zf); }
+        if (p.carry === "mop") {
+          // ไม้ถูพื้นถือเฉียงไปข้างหน้า หัวไม้ส่ายซ้ายขวาตอนเดิน (ยืนนิ่ง = ส่ายช้า)
+          const wig = Math.sin((ts + p.ph) * (st.dir ? 4 : 1.5)) * 0.18;
+          put(10, 0.03, 1.35, 0.03, 0.1 + wig * 0.5, 0.62, 0.42, 0.5); put(11, 0.42, 0.05, 0.14, 0.1 + wig, 0.03, 0.74);
+        } else if (p.carry === "box") {
+          if (st.away) put(10, 0.42, 0.3, 0.32, 0.38, 0.15, 0.25); else put(10, 0.42, 0.3, 0.32, 0, hip + 0.22, 0.3);
+        }
+      }
     });
-    cyl.instanceMatrix.needsUpdate = true; ball.instanceMatrix.needsUpdate = true;
+    cyl.instanceMatrix.needsUpdate = true; ball.instanceMatrix.needsUpdate = true; if (extra) extra.instanceMatrix.needsUpdate = true;
   }
   update(0, 0.016, true); posed = false;
-  return { meshes: [cyl, ball], pos, alt, shown, head, ahead, hold, update };
+  return { meshes: extra ? [cyl, ball, extra] : [cyl, ball], pos, alt, shown, head, ahead, hold, update };
 }
