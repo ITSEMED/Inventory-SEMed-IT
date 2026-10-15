@@ -27,11 +27,22 @@ const FOOTPRINT: Record<string, [number, number]> = { pole: [0.4, 0.4], lamp: [0
 /** กล่องหมุนได้: กลาง (x, z) ครึ่งกว้าง/ครึ่งลึก และ cos/sin ของมุม (มุมเดียวกับ CampusProp.rotation) */
 export interface WalkBox { x: number; z: number; hw: number; hd: number; c: number; s: number }
 
+/**
+ * ของแข็งภายในชิ้นที่เดินผ่านได้ทั้งผืน (WALK_THROUGH) — กล่องในพิกัดของชิ้น [กลาง x, กลาง z, กว้าง, ลึก] (handoff-floorplan.md 1.4.3)
+ * ปั๊มน้ำมัน: ร้านแถวยาว · อาคารเล็กหัวลาน · ร้านสะดวกซื้อตัว L (สองกล่อง) · เกาะหัวจ่าย · เกาะป้ายและโครงเหล็ก — เดิมไม่มี คนและรถเดินทะลุ (2569-10-16)
+ */
+const SOLIDS: Record<string, [number, number, number, number][]> = {
+  gasstation: [[-10.375, -10.25, 7.75, 37], [0.825, -23.375, 10.85, 6.75], [-7.375, 15.55, 12.25, 14.9], [3, 20.325, 8.5, 6.15], [4.075, -0.21, 4.91, 9.46], [13.6, -0.075, 2.4, 17.05]],
+};
+
 export function walkObstacles(props: (Pick<CampusProp, "type" | "x" | "z" | "rotation" | "w" | "d"> & { id?: number; fill?: number | null })[], pad = WALK_PAD): WalkBox[] {
   return [...props.filter((p) => !isCampusGround(p.type) && !WALK_THROUGH.has(p.type)).map((p) => {
     const t = (p.rotation * Math.PI) / 180;
     const [fw, fd] = FOOTPRINT[p.type] ?? [p.w, p.d];
     return { x: p.x, z: p.z, hw: fw / 2 + pad, hd: fd / 2 + pad, c: Math.cos(t), s: Math.sin(t) };
+  }), ...props.flatMap((p) => {
+    const t = (p.rotation * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    return (SOLIDS[p.type] ?? []).map(([lx, lz, w, d]) => ({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, hw: w / 2 + pad, hd: d / 2 + pad, c, s }));
   }), ...parkedCarBoxes(props, pad)];
 }
 
