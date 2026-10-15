@@ -47,8 +47,10 @@ export function FloorBench({ onConfig, onClose, campus }: { onConfig: (c: BenchC
 
   const start = async () => {
     abort.current = false; setRows([]); setRunning(true); setCopied(false);
-    const hz = await sample(1000, () => false);
-    info.current = { gpu: gpuName(), screen: `${window.innerWidth}×${window.innerHeight}`, dpr: window.devicePixelRatio, hz: Math.round(hz.fps) };
+    // อัตรารีเฟรชจอ = ระยะเฟรมกลาง (p50) ไม่ใช่ fps เฉลี่ย — วินาทีแรกหลังกดปุ่มหน้ายังวาดไม่นิ่ง (RTX 5060 Ti จอ 240 Hz เคยได้ 166)
+    await wait(1000);
+    const hz = await sample(2000, () => false);
+    info.current = { gpu: gpuName(), screen: `${window.innerWidth}×${window.innerHeight}`, dpr: window.devicePixelRatio, hz: hz.p50 ? Math.round(1000 / hz.p50) : 0 };
     const total = TIERS.length * SCENES.length; let n = 0;
     for (const [tier, tierName] of TIERS) {
       for (const [sceneName, scene] of SCENES) {
