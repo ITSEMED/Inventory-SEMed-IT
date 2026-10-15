@@ -333,13 +333,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let under = { mats: [] as Mat[], pk: [] as { m: THREE.Mesh; path: THREE.CurvePath<THREE.Vector3>; ph: number; dir: number; sp: number }[], hub: null as THREE.Mesh | null, hubP: new THREE.Vector3(), ispP: new THREE.Vector3(), a: 1 };
   let view: SceneView = { b: null, f: null, stacked: false, top: false, spin: true, armed: false, canMove: false };
   let aimKey = "", zoom = 1, gen = 0, lastT = 0;
+  /** ปุ่มเดินที่กดค้างอยู่ (w a s d shift) */
+  const walkKeys = new Set<string>();
   /** shadowTick/shadowDirty = จังหวะวาดแผนที่เงา · onScreen = กล่องฉากอยู่ในจอ */
   let shadowTick = 0, shadowDirty = true, onScreen = true;
   /** ชนิดของที่ผู้ใช้ซ่อน (userData.hide) · fpsN/fpsT = นับเฟรมในช่วงวัด · fpsVal = ค่าล่าสุด */
   let hideKinds = new Set<string>(), fpsN = 0, fpsT = 0, fpsVal = 0;
   /** ของที่ติดป้ายชนิดและไม่ได้ถูกเปิด/ปิดทุกเฟรม (บ้าน ต้นไม้ คนในชั้น) — ของที่ขยับ (part.live) ดูป้ายเองใน frame */
   const applyHideKinds = () => scene.traverse((o) => { const k = o.userData.hide as string | undefined; if (k) o.visible = !hideKinds.has(k); });
-  const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur }, home = { x: 2, z: 0 };
+  const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur }, home = { x: 2, y: -1, z: 0 };
   /** โหมดนำเสนอ: ดัชนีอาคารที่กล้องหมุนรอบ (setShowcase) · null = ปกติ */
   let showcase: number | null = null;
   /** เลื่อนจุดที่กล้องมองจาก (fx, fz) ไปตามแนวจอ dx, dy พิกเซล — ภาพตามนิ้ว/เมาส์ */
@@ -815,7 +817,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (view.top) { const tau = Math.PI * 2; cur.yaw = ((cur.yaw % tau) + tau) % tau; if (cur.yaw > Math.PI) cur.yaw -= tau; goal.yaw = 0; }
       }
     }
-    zoom = 1; home.x = goal.x; home.z = goal.z;
+    zoom = 1; home.x = goal.x; home.y = goal.y; home.z = goal.z;
   }
 
   const anchors = new WeakMap<Element, { raw: string; gen: number; fl: FloorG | null; world: THREE.Vector3 | null; x: number; y: number; z: number; w: number; h: number; /** ค่าที่เขียนลง style ครั้งล่าสุด — ไม่เขียนซ้ำเมื่อกล้องนิ่ง */ tf?: string; vis?: string }>();
@@ -865,6 +867,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
 
   let drag: { x: number; y: number; yaw: number; el: number; moved: boolean; pan: boolean; gx: number; gz: number } | null = null;
+  /** ตำแหน่งกล้องตอนเริ่มลากหันมองรอบตัว (ซูมใกล้ระดับแคมปัส) */
+  let lookFrom: { x: number; y: number; z: number } | null = null;
   let pinDrag: { pid: number; el: HTMLElement; sx: number; sy: number; moved: boolean; x: number; y: number } | null = null;
   let swallowClick = false;
   /** กำลังลากของรอบแคมปัสที่เลือกอยู่: ox, oz = ระยะจากจุดที่จับถึงกลางชิ้น · x, z = ตำแหน่งใหม่ (กรอบเน้นตามเคอร์เซอร์ ตัวชิ้นย้ายตอนปล่อย) */
@@ -951,7 +955,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const d of under.pk) { let f = reduce ? d.ph : ((t / 5200) * d.sp + d.ph) % 1; if (d.dir < 0) f = 1 - f; d.m.position.copy(d.path.getPointAt(f)); }
     if (under.hub && !reduce) { under.hub.rotation.y = t / 1400; under.hub.rotation.x = t / 2300; }
     if ((view.spin || (showcase !== null && lv === "campus")) && !drag && !pinDrag && !reduce && lv !== "floor" && !flat) goal.yaw += dt * 0.072;
-    cur.yaw += (goal.yaw - cur.yaw) * k; cur.el += (goal.el - cur.el) * k; cur.x += (goal.x - cur.x) * k; cur.y += (goal.y - cur.y) * k; cur.z += (goal.z - cur.z) * k;
+    // W A S D เดินในระดับแคมปัส (ผู้ใช้ขอ 2569-10-15) — ไปตามทิศที่กล้องหัน ความเร็วตามระยะกล้อง (ใกล้ = เดินช้า ไกล = เลื่อนเร็ว) · Shift เร็วขึ้น
+    if (walkKeys.size && lv === "campus" && showcase === null) {
+      const f = (walkKeys.has("w") ? 1 : 0) - (walkKeys.has("s") ? 1 : 0), s = (walkKeys.has("d") ? 1 : 0) - (walkKeys.has("a") ? 1 : 0);
+      const v = clamp(cur.r * 0.9, 1.5, 60) * (walkKeys.has("shift") ? 2.5 : 1) * dt, sy = Math.sin(cur.yaw), cy = Math.cos(cur.yaw);
+      goal.x = clamp(goal.x + (-sy * f + cy * s) * v, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(goal.z + (-cy * f - sy * s) * v, home.z - PAN_MAX, home.z + PAN_MAX);
+    }
+    // ซูมใกล้ (มองรอบตัว): ตามเป้าเร็วขึ้น มุมมองไม่หน่วงตามมือ · ทุกค่าใช้อัตราเดียวกัน ไม่งั้นตำแหน่งกล้องแกว่งระหว่างหมุน
+    const kc = lv === "campus" && zoom > 4 && !reduce ? 1 - Math.exp(-dt * 14) : k;
+    cur.yaw += (goal.yaw - cur.yaw) * kc; cur.el += (goal.el - cur.el) * kc; cur.x += (goal.x - cur.x) * kc; cur.y += (goal.y - cur.y) * kc; cur.z += (goal.z - cur.z) * kc;
     cur.r += (goal.r / zoom - cur.r) * k;
     // ซูมใกล้ระดับแคมปัส (เข้าไปดูในร้านกาแฟ — ผู้ใช้แจ้ง 2569-10-15): ยกจุดที่มองขึ้นระดับสายตา ไม่งั้นกล้องจมพื้น
     // ระยะตัดหน้ากล้องลดตามระยะ (ใกล้แล้วผนังตรงหน้าไม่ขาดเป็นรู) · ไกลคง 0.5 ไว้ เส้นจราจรที่ลอยเหนือถนนไม่กี่มิลลิเมตรจะไม่กะพริบ
@@ -1019,7 +1031,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   const cast = (e: MouseEvent, objs: THREE.Object3D[]) => { aimRay(e); return ray.intersectObjects(objs, false)[0] ?? null; };
   /** ของวางรอบแคมปัสทุกชิ้นที่แนวเล็งผ่าน เรียงจากใกล้กล้องไปไกล — ตัวเลือกชิ้นอยู่ที่ pickCampusProp */
-  const castCampus = (e: PointerEvent) => { aimRay(e); return campusPart ? ray.intersectObjects(campusPart.hits, false).flatMap((h) => { const p = campusProps.find((c) => c.id === h.object.userData.campus); return p ? [{ p, distance: h.distance }] : []; }) : []; };
+  const castCampus = (e: MouseEvent) => { aimRay(e); return campusPart ? ray.intersectObjects(campusPart.hits, false).flatMap((h) => { const p = campusProps.find((c) => c.id === h.object.userData.campus); return p ? [{ p, distance: h.distance }] : []; }) : []; };
   let lastPick: { x: number; y: number } | null = null;
   /**
    * ชิ้นที่การกดค้างตรงนี้จะลาก — ชิ้นที่เลือกอยู่ถ้าแนวเล็งผ่านมัน (แม้ถูกบัง) · ไม่งั้นชิ้นบนสุดถ้าเป็นของชิ้นเล็กที่ลากได้เลย (fresh) · null = หมุนกล้อง
@@ -1115,10 +1127,18 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
     if (drag.moved && drag.pan) panTo(drag.gx, drag.gz, dx, dy);
+    else if (drag.moved && level() === "campus" && zoom > 4 && showcase === null) {
+      // ซูมใกล้ระดับแคมปัส (อยู่ในร้าน): ลากแล้ว "หันมองรอบตัว" กล้องอยู่กับที่ ย้ายจุดที่มองแทน — เดิมหมุนรอบจุดข้างหน้า 1.5 ม. กล้องเหวี่ยงทะลุผนัง (ผู้ใช้แจ้ง 2569-10-15 หมุนยาก)
+      // มองเงยได้ (el ติดลบ) ต่างจากมุมมองปกติที่มองลงอย่างเดียว
+      const r = goal.r / zoom, liftAt = (el: number, yaw: number) => [Math.cos(el) * Math.sin(yaw) * r, Math.sin(el) * r, Math.cos(el) * Math.cos(yaw) * r];
+      if (!lookFrom) { const [ox, oy, oz] = liftAt(drag.el, drag.yaw); lookFrom = { x: drag.gx + ox, y: goal.y + oy, z: drag.gz + oz }; }
+      goal.yaw = drag.yaw - dx * 0.005; goal.el = clamp(drag.el + dy * 0.004, -0.9, 1.4);
+      const [ox, oy, oz] = liftAt(goal.el, goal.yaw); goal.x = lookFrom.x - ox; goal.y = lookFrom.y - oy; goal.z = lookFrom.z - oz;
+    }
     else if (drag.moved) { goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, 0.12, 1.53); }
   }
   function onUp(e: PointerEvent) {
-    touches.delete(e.pointerId);
+    touches.delete(e.pointerId); lookFrom = null;
     // ยกนิ้วระหว่างบีบซูม: จบการบีบเมื่อเหลือนิ้วน้อยกว่าสอง และไม่นับเป็นการกด
     if (pinch) { if (touches.size < 2) { pinch = null; touches.clear(); } return; }
     if (itemDrag) {
@@ -1157,7 +1177,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       let best: { b: number; d: number; part?: string } | null = hit ? { b: (hit.object.userData.fl as FloorG).b, d: hit.distance } : null;
       for (const s of skinPick) { const h = cast(e, s.objs.filter((o) => o.visible)); if (h && (!best || h.distance < best.d)) best = { b: s.b, d: h.distance, part: h.object.userData.part as string | undefined }; }
       // นอกโหมดแก้ไข: กดอาคาร = เข้าอาคาร ของวางรอบแคมปัสกดไม่ติด · โหมดแก้ไข: กดของวางหรืออาคารเพื่อเลือก ไม่เปลี่ยนระดับ
-      if (!edit) { if (best) events.onBuilding(best.b); return; }
+      // ของวางที่บังอยู่หน้าอาคาร (ร้านกาแฟ) ไม่ให้กดทะลุไปเข้าอาคารข้างหลัง · ซูมใกล้เกินเพดานเดิม (ดูของ/เดินในร้าน) กดไม่เข้าอาคาร
+      // — ผู้ใช้แจ้ง 2569-10-15: อยู่ในร้านแล้วกดหมุนกล้อง เด้งเข้าผังอาคาร 123 ที่อยู่ด้านหลัง
+      if (!edit) { const front = castCampus(e).reduce((m, h) => Math.min(m, h.distance), Infinity); if (best && zoom <= 4 && front > best.d) events.onBuilding(best.b); return; }
       // ของที่ซ้อนกัน: ของที่ตั้งบนพื้นชนะพื้นราบ · กดซ้ำที่จุดเดิม = เลื่อนไปชิ้นถัดไปที่อยู่ใต้เคอร์เซอร์
       const hs = castCampus(e), again = !!lastPick && Math.abs(e.clientX - lastPick.x) + Math.abs(e.clientY - lastPick.y) <= 6;
       const id = pickCampusProp(hs.map((h) => h.p), view.selCampus ?? null, again), ch = hs.find((h) => h.p.id === id);
@@ -1183,7 +1205,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const z0 = zoom, camp = level() === "campus", max = zoomMax();
     zoom = clamp(zoom * (camp ? Math.exp(-e.deltaY * 0.002) : 1 - e.deltaY * 0.001), 0.5, max);
     if (!camp || showcase !== null) return;
-    const to = (x: number, z: number) => { goal.x = clamp(x, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(z, home.z - PAN_MAX, home.z + PAN_MAX); };
+    // ซูมออกพ้นระยะใกล้: คืนระดับความสูงของจุดที่มอง (ตอนหันมองรอบตัวในร้านเลื่อนขึ้นลงได้)
+    if (zoom <= 4 && z0 > 4) goal.y = home.y;
+    const to =(x: number, z: number) => { goal.x = clamp(x, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(z, home.z - PAN_MAX, home.z + PAN_MAX); };
     if (zoom !== z0) {
       // จุดที่เมาส์ชี้: ตัวของวางก่อน (ชี้หลังคาร้านแล้วไม่ไปจบที่พื้นหลังร้าน) ไม่โดนอะไร = พื้น
       const hit = campusPart ? cast(e, campusPart.hits) : null;
@@ -1195,6 +1219,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       to(goal.x + (dx / l) * step, goal.z + (dz / l) * step);
     }
   };
+  // ปุ่ม W A S D (+ Shift) — ไม่ทำงานตอนพิมพ์ในช่องกรอกหรือมีหน้าต่างเปิด และตอนกดคู่ Ctrl/Alt/Meta · ปล่อยหมดเมื่อหน้าต่างเสียโฟกัส
+  const WALK = new Set(["w", "a", "s", "d"]);
+  const onKey = (e: KeyboardEvent) => {
+    const k = e.key.toLowerCase();
+    if (e.type === "keyup") { walkKeys.delete(k === "shift" ? "shift" : k); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], [role='dialog']")) return;
+    if (WALK.has(k) || (k === "shift" && walkKeys.size)) { walkKeys.add(k); if (WALK.has(k)) e.preventDefault(); }
+  };
+  const onBlurKeys = () => walkKeys.clear();
   const onContext = (e: MouseEvent) => e.preventDefault();
   const onClickCapture = (e: MouseEvent) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } };
 
@@ -1202,6 +1235,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   viewEl.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlurKeys);
   const onCancel = (e: PointerEvent) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
   window.addEventListener("pointercancel", onCancel);
   viewEl.addEventListener("click", onClickCapture, true);
@@ -1285,7 +1319,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
-      viewEl.removeEventListener("wheel", onWheel); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
+      viewEl.removeEventListener("wheel", onWheel); window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", onBlurKeys); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
       for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); void ultraKit?.then((k) => k?.dispose()); renderer.dispose();
     },
   };
