@@ -16,6 +16,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { N8AOPass } from "n8ao";
+import { KawaseBlurPass, KernelSize } from "postprocessing";
 import { compileSafe } from "./compile-safe";
 import { loadTrees, type TreeKit } from "./ultra-trees";
 import type { TreeSpot } from "./campus-env";
@@ -147,9 +148,11 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
           }`)
         .replace("#include <opaque_fragment>", `
           if (uReflOn > 0.5 && wetM > 0.001 && vUW.y < 0.9) {
-            vec4 rp = uReflMat * vec4(vUW, 1.0); vec2 ruv = rp.xy / rp.w + (texture2D(uNrm, uvY).xy - 0.5) * 0.012 * (1.0 - puddle);
-            // เกลี่ย 5 จุด: ภาพสะท้อนวาดที่ความละเอียด 40% ถ้าอ่านจุดเดียวจะหยักเป็นขั้น
-            vec3 rc = (texture2D(uRefl, ruv).rgb * 2.0 + texture2D(uRefl, ruv + vec2(uReflPx.x, 0.0)).rgb + texture2D(uRefl, ruv - vec2(uReflPx.x, 0.0)).rgb + texture2D(uRefl, ruv + vec2(0.0, uReflPx.y)).rgb + texture2D(uRefl, ruv - vec2(0.0, uReflPx.y)).rgb) / 6.0; float ndv = clamp(dot(normalize(cameraPosition - vUW), uN), 0.0, 1.0);
+            // ภาพสะท้อนเกลี่ยด้วย Kawase แล้ว (renderRefl) · สั่นจุดอ่านครึ่งช่องด้วย noise ต่อพิกเซล (interleaved gradient noise) ให้ขั้นของภาพ 40% กลายเป็นเกรนละเอียด
+            // ผิวขรุขระ (ไม่ใช่แอ่งน้ำ) ภาพสะท้อนบิดตามลาย normal มากกว่า — แอ่งน้ำนิ่งเหมือนกระจก
+            float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+            vec4 rp = uReflMat * vec4(vUW, 1.0); vec2 ruv = rp.xy / rp.w + (texture2D(uNrm, uvY).xy - 0.5) * 0.012 * (1.0 - puddle) + ign * uReflPx;
+            vec3 rc = texture2D(uRefl, ruv).rgb; float ndv = clamp(dot(normalize(cameraPosition - vUW), uN), 0.0, 1.0);
             float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
             outgoingLight = mix(outgoingLight, rc, wetM * (1.0 - smoothstep(0.15, 0.85, vUW.y - ${REFL_Y.toFixed(2)})) * clamp((0.3 + 0.7 * puddle) * (0.45 + 0.55 * fr) * 1.8, 0.0, 0.94));
           }
@@ -196,7 +199,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   const skyK = () => (dark ? 0.6 : weather === "rain" ? 0.7 : 0.6);
 
   // ── ภาพสะท้อนพื้นเปียก: กล้องสะท้อนข้ามระนาบพื้น ตัดผิวพื้นใต้ระนาบใน shader (uReflPass) ลง RT ความละเอียด 40% วาดเฟรมเว้นเฟรม ระยะ 160 ม. ──
-  const vcam = new THREE.PerspectiveCamera(), reflRT = new THREE.WebGLRenderTarget(16, 16);
+  const vcam = new THREE.PerspectiveCamera(), reflRT = new THREE.WebGLRenderTarget(16, 16), reflBlurRT = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
+  // เกลี่ยภาพสะท้อนแบบ Kawase (postprocessing — มาพร้อม N8AO อยู่แล้ว) ที่ความละเอียดเดียวกับภาพสะท้อน: ขอบนุ่มแบบผิวเปียกจริง ไม่หยักเป็นขั้น
+  const kawase = new KawaseBlurPass({ kernelSize: KernelSize.VERY_SMALL, resolutionScale: 1 });
   const vp = new THREE.Vector3(), lp = new THREE.Vector3(), rm = new THREE.Matrix4(), nrm = new THREE.Vector3(0, 1, 0);
   let reflTick = 0, reflReady = false, reflScene: THREE.Scene | null = null;
   function placeVcam(cam: THREE.PerspectiveCamera): boolean {
@@ -208,18 +213,19 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     return true;
   }
   function renderRefl(scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) {
-    const k = hq ? 1 : 0.4, rw = Math.max(16, Math.round(w * k)), rh = Math.max(16, Math.round(h * k)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); U.reflPx.value.set(1.5 / rw, 1.5 / rh); }
+    const k = hq ? 1 : 0.4, rw = Math.max(16, Math.round(w * k)), rh = Math.max(16, Math.round(h * k)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); reflBlurRT.setSize(rw, rh); kawase.setSize(rw, rh); U.reflPx.value.set(1 / rw, 1 / rh); }
     if (!placeVcam(cam)) { U.reflOn.value = 0; return; }
     const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate;
     U.refl.value = dummy; U.reflOn.value = 0; renderer.shadowMap.needsUpdate = false;
-    U.reflPass.value = 1; renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, vcam); renderer.setRenderTarget(prevT); U.reflPass.value = 0;
-    renderer.shadowMap.needsUpdate = sm; U.refl.value = reflRT.texture; U.reflOn.value = 1;
+    U.reflPass.value = 1; renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, vcam); U.reflPass.value = 0;
+    kawase.render(renderer, reflRT, reflBlurRT); renderer.setRenderTarget(prevT);
+    renderer.shadowMap.needsUpdate = sm; U.refl.value = reflBlurRT.texture; U.reflOn.value = 1;
   }
   // ภาพสะท้อนวาดก่อนแผนที่เงาถูกสร้าง = WebGL "Mismatch between texture format and sampler type" (ต้นแบบ) — รอจนเงามีแผนที่แล้ว
   const shadowReady = (scene: THREE.Scene) => { let ok = false; scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow && l.shadow.map) ok = true; }); return ok; };
 
   // ── ขั้นตอนหลังเรนเดอร์ (tier ≥ 2): N8AO วาดฉาก + AO → bloom → tone mapping/sRGB ──
-  let composer: EffectComposer | null = null, ao: N8AOPass | null = null, bloom: UnrealBloomPass | null = null;
+  let composer: EffectComposer | null = null, ao: N8AOPass | null = null, bloom: UnrealBloomPass | null = null, grainU: { value: number } | null = null, grainN = 0;
   const sz = new THREE.Vector2();
   function ensureComposer(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     renderer.getDrawingBufferSize(sz);
@@ -232,7 +238,14 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       ao.setQualityMode("Medium");
       composer.addPass(ao);
       bloom = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.12, 0.45, 3); composer.addPass(bloom);
-      composer.addPass(new OutputPass());
+      // ขั้นสุดท้าย (tone mapping + sRGB) ใส่เกรนละเอียดแบบสามเหลี่ยม ±2/255 ในตัวเดียวกัน (ไม่เพิ่มการวาดเต็มจอ) — กลบแถบสีเป็นขั้นของท้องฟ้ากลางคืนและเงานุ่ม
+      const out = new OutputPass(); grainU = { value: 0 }; out.uniforms.uGrain = grainU;
+      out.material.fragmentShader = out.material.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse;\nuniform float uGrain;")
+        .replace(/}\s*$/, `\tvec2 gp = gl_FragCoord.xy + vec2(uGrain * 7.13, uGrain * 3.71);
+\t\tfloat g1 = fract(sin(dot(gp, vec2(12.9898, 78.233))) * 43758.5453), g2 = fract(sin(dot(gp, vec2(39.3468, 11.1353))) * 24634.6345);
+\t\tgl_FragColor.rgb += (g1 + g2 - 1.0) * (2.0 / 255.0);
+\t}`);
+      composer.addPass(out);
     }
     const pr = renderer.getPixelRatio();
     if (composer.renderTarget1.width !== sz.x || composer.renderTarget1.height !== sz.y) { composer.setPixelRatio(pr); composer.setSize(sz.x / pr, sz.y / pr); }
@@ -303,10 +316,11 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
         // เฟรมเว้นเฟรม: เฟรมที่ไม่วาดใหม่ใช้ภาพและเมทริกซ์ชุดเดิมคู่กัน (ขยับกล้องเร็ว ๆ ภาพสะท้อนตามช้าไปหนึ่งเฟรม)
         if (reflReady && (hq || reflTick++ % 2 === 0)) renderRefl(scene, cam, sz.x, sz.y);
       } else U.reflOn.value = 0;
+      if (grainU) grainU.value = grainN = (grainN + 1) % 61;
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); dummy.dispose(); trees.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }

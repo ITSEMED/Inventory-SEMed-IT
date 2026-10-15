@@ -240,8 +240,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     let tex = skyCache.get(skyKey);
     if (!tex) { const cv = document.createElement("canvas"); cv.width = 4; cv.height = 256; const g2 = cv.getContext("2d")!, gr = g2.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, sky[0]); gr.addColorStop(0.62, sky[1]); gr.addColorStop(1, sky[1]); g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; skyCache.set(skyKey, tex); }
     scene.background = tex;
-    const fogCol = new THREE.Color(sky[1]).getHex(), want = w === "fog" || w === "rain";
-    scene.fog = w === "fog" ? new THREE.Fog(fogCol, 8, 115) : w === "rain" ? new THREE.Fog(fogCol, 40, 300) : null;
+    // Ultra กลางวัน: ฟ้าโปร่ง/มีเมฆ ใส่หมอกบางมากระยะไกล (170–440 ม.) สีเดียวกับขอบฟ้า — พื้นดินกลืนเข้ากับท้องฟ้า ไม่เห็นขอบแผ่นพื้นตัดเป็นเส้น
+    const fogCol = new THREE.Color(sky[1]).getHex(), want = w === "fog" || w === "rain" || (!!ultra && !dark);
+    scene.fog = w === "fog" ? new THREE.Fog(fogCol, 8, 115) : w === "rain" ? new THREE.Fog(fogCol, 40, 300) : ultra && !dark ? new THREE.Fog(fogCol, 170, 440) : null;
     if (recompile && want !== fogOn) scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true; });
     fogOn = want;
     if (w === "rain" && !rainObj) {
@@ -962,13 +963,30 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
    */
   let warming = false, warmGen = 0;
-  const warmThenFlush = () => {
+  const warmThenFlush = (after?: () => void) => {
     if (dead) return; warming = true;
     // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
     if (ultra) ultra.adopt(scene);
     // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ (compileSafe ข้ามวัสดุที่ถูกทิ้งระหว่างรอแล้ว แต่กันไว้อีกชั้น — ฉากที่ค้างคือหยุดวาดถาวร)
     const g = ++warmGen;
-    Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g !== warmGen) return; warming = false; flush(); });
+    Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g === warmGen) { warming = false; flush(); } after?.(); });
+  };
+  /**
+   * ภาพนิ่งของเฟรมปัจจุบันวางทับเวที แล้วคืนฟังก์ชันที่จางภาพนั้นออก 1.2 วิ — เปิด Ultra แล้วภาพค่อย ๆ เปลี่ยน ไม่สลับวูบ และบังช่วงที่จอค้างระหว่างคอมไพล์ shader
+   * วางถัดจาก canvas (ใต้ชั้นป้ายลอย) · ผู้ใช้ตั้งลดการเคลื่อนไหว = เอาออกทันทีไม่จาง
+   */
+  const coverFade = (): (() => void) => {
+    const parent = els.canvas.parentElement; if (dead || !parent || !viewEl.clientWidth) return () => {};
+    const cv = document.createElement("canvas"); cv.width = els.canvas.width; cv.height = els.canvas.height;
+    // วาดเฟรมใหม่แล้วคัดลอกทันทีในงานเดียวกัน (บัฟเฟอร์ของ WebGL ยังไม่ถูกล้างจนกว่าจะส่งขึ้นจอ)
+    frame(performance.now()); const g = cv.getContext("2d"); if (!g) return () => {};
+    g.drawImage(els.canvas, 0, 0);
+    Object.assign(cv.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", transition: "opacity 1.2s ease" });
+    parent.insertBefore(cv, els.canvas.nextSibling);
+    return () => {
+      if (opts.reduceMotion || dead) { cv.remove(); return; }
+      requestAnimationFrame(() => { cv.style.opacity = "0"; setTimeout(() => cv.remove(), 1300); });
+    };
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
@@ -1222,7 +1240,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       // ระหว่างโหลดผู้ใช้เปลี่ยนใจ (กดระดับอื่นหรือปิด) หรือปิดหน้าไปแล้ว — ทำตามคำสั่งล่าสุด
       if (dead || my !== ultraGen) return true;
       kit.setTier(tier);
-      if (!ultra) { ultra = kit; applyAtmos(false); warmThenFlush(); } else flush();
+      if (!ultra) { const fade = coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
       return true;
     },
     dispose() {

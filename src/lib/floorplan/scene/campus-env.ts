@@ -542,6 +542,10 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
   // ไฟ (light): ช่องในชุดไฟของกลุ่ม · เบรก = ความเร็วตอนนี้ต่ำกว่าความเร็วเฉลี่ยช่วงก่อนชัดเจน หรือแทบหยุด (คิดจากระยะที่ขยับต่อเวลา)
   const kit = light ? kits.get(host.group) : undefined, ls = kit?.slot() ?? null;
   let lx = NaN, lz = NaN, lt = 0, spd = 0, spdSlow = 0;
+  // ตัวรถเอียงออกนอกโค้ง (รถยนต์/กระบะ/รถตู้ ยาว ≥ 3 ม. — มอเตอร์ไซค์และจักรยานไม่เอียง เพราะคนขี่เป็นชุดแยกที่ต้องเอียงพร้อมกัน)
+  // มุมเอียง ∝ ความเร็ว × อัตราเลี้ยว (แรงเหวี่ยง) เพดาน 2.6° · ค่อย ๆ ขึ้นค่อย ๆ ลง (เข้าหาเป้าราว 0.3 วิ) — ใช้ทั้งสองโหมด (การเคลื่อนไหว ไม่ใช่เอฟเฟกต์ภาพ)
+  const rolls = fit.len >= 3, rollM = new THREE.Matrix4(), rolled = new THREE.Matrix4();
+  let ry = NaN, rx = 0, rz = 0, rt = 0, roll = 0;
   const build = () => {
     const parts = new Map<string, { list: THREE.BufferGeometry[]; color?: number }>(), add = (k: string, g: THREE.BufferGeometry, color?: number) => { const e = parts.get(k); const ng = withIndex(g); if (e) e.list.push(ng); else parts.set(k, { list: [ng], color }); };
     const m = key ? campusModel(key, fit) : null;
@@ -557,8 +561,21 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
     poll() { if (!model && key && campusModelsReady()) build(); },
     /** turn = ทิศไฟเลี้ยว (turnSign) — ผู้เรียกที่รู้เส้นทางข้างหน้าเป็นคนบอก · parked = จอดดับเครื่อง (ไม่มีไฟ) */
     set(m: THREE.Matrix4, turn = 0, parked = false) {
-      last.copy(m); placed = true;
       const e = m.elements, on = e[0] !== 0 || e[1] !== 0 || e[2] !== 0;
+      if (rolls) {
+        const now = performance.now() / 1000, dt = now - rt, yaw = Math.atan2(e[8], e[10]);
+        // จอด/ซ่อน = ตั้งตรงทันที · ช่วงเฟรมแปลก (แท็บกลับมาจากเบื้องหลัง วาร์ปกลับต้นเส้นทาง) = คงมุมเดิม
+        if (!on || parked) roll = 0;
+        else if (Number.isFinite(ry) && dt > 0 && dt < 0.5) {
+          let dy = yaw - ry; if (dy > Math.PI) dy -= 2 * Math.PI; else if (dy < -Math.PI) dy += 2 * Math.PI;
+          const v = Math.min(20, Math.hypot(e[12] - rx, e[14] - rz) / dt), want = THREE.MathUtils.clamp((dy / dt) * v * 0.015, -0.045, 0.045);
+          roll += (want - roll) * Math.min(1, dt * 3.3);
+        }
+        ry = yaw; rx = e[12]; rz = e[14]; rt = now;
+        // หน้ารถ +z · ซ้าย +x: เลี้ยวซ้าย (อัตราเลี้ยวบวก) → ตัวรถเอียงขวา = หมุนรอบแกน z ทางบวก
+        if (on && Math.abs(roll) > 1e-4) m = rolled.multiplyMatrices(m, rollM.makeRotationZ(roll));
+      }
+      last.copy(m); placed = true;
       if (on !== shown) { shown = on; for (const id of ids) F.mesh.setVisibleAt(id, on); }
       if (on) for (const id of ids) F.mesh.setMatrixAt(id, m);
       if (kit && ls !== null && light) {
