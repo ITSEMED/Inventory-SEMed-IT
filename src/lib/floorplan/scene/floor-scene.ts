@@ -193,7 +193,8 @@ function palette(dark: boolean) {
 type Mat = THREE.Material & { opacity: number };
 interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** ผนัง คิ้ว กระจก บานประตู ของชั้น (ยืดหรือซ่อนตาม view.walls) · wk = สัดส่วนความสูงที่ใช้อยู่ (1 = WALL_H) */ walls: THREE.Object3D[]; wk: number; /** 1 / สัดส่วนการยืดของชั้น ตามแกน x และ z */ ix: number; iz: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
 /** ระยะไกลสุดที่เลื่อนจุดมองออกจากกลางฉากได้ (เมตร) — ครอบลานจอดและอาคารที่ผู้ใช้ย้ายเอง */
-const PAN_MAX = 170;
+/** ครอบปั๊มบางจากที่หน้าซอยทางเหนือ (z ~ −540 — campus-env ROAD44_Z) */
+const PAN_MAX = 560;
 /** ระดับแคมปัสซูมเข้าได้จนกล้องห่างจุดที่มองเท่านี้ (เมตร) — เข้าไปยืนดูในร้านกาแฟได้ · ระดับอาคาร/ชั้นคงเพดานซูม 4 เท่า */
 const CLOSE_MIN = 1.5, CLOSE_LIFT = 1.4;
 /** ผิวนอกของอาคารที่ระดับแคมปัสยืดแนวตั้งให้เท่าความสูงจริง (ชั้นละ ~3.4 ม.) — ชั้นข้างในซ้อนถี่กว่า (GAP_CAMPUS) แต่ผิวนอกบังไว้ */
@@ -235,7 +236,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     ultra?.setAtmos(dark, w);
     if (sunL) {
       const a = (atmos.az * Math.PI) / 180, e = (clamp(atmos.el, 4, 88) * Math.PI) / 180;
-      sunL.intensity = K.sun * Math.PI * atmos.sun * ks; sunL.position.set(150 * Math.cos(e) * Math.sin(a), 150 * Math.sin(e), 150 * Math.cos(e) * Math.cos(a));
+      sunL.intensity = K.sun * Math.PI * atmos.sun * ks; sunL.position.set(150 * Math.cos(e) * Math.sin(a), 150 * Math.sin(e), 150 * Math.cos(e) * Math.cos(a)).add(sunL.target.position);
       sunL.color.setHex(atmos.el < 28 && !dark ? 0xffd2a0 : 0xffffff);
     }
     // ท้องฟ้าไล่สีตามช่วงเวลาและอากาศ [บน, ขอบฟ้า] — หมอกใช้สีขอบฟ้า จึงกลืนกับท้องฟ้า
@@ -428,7 +429,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const hasEnv = buildings.some((b) => b.skin);
     const grid = new THREE.GridHelper(280, 56, K.grid, K.grid);
     (grid.material as Mat).transparent = true; (grid.material as Mat).opacity = 0.55; grid.position.y = -0.5; grid.visible = !hasEnv; scene.add(grid);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(hasEnv ? 900 : 420, hasEnv ? 900 : 420), new THREE.MeshLambertMaterial({ color: hasEnv ? campusLand(dark) : K.ground, transparent: !hasEnv, opacity: hasEnv ? 1 : 0.8, depthWrite: hasEnv }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(hasEnv ? 1400 : 420, hasEnv ? 1400 : 420), new THREE.MeshLambertMaterial({ color: hasEnv ? campusLand(dark) : K.ground, transparent: !hasEnv, opacity: hasEnv ? 1 : 0.8, depthWrite: hasEnv }));
     if (hasEnv) (ground.material as THREE.Material).userData.finish = "land";
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
     const mTree = new THREE.MeshLambertMaterial({ color: K.tree }), mTrunk = new THREE.MeshLambertMaterial({ color: K.trunk });
@@ -980,6 +981,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cam.lookAt(cur.x, cur.y + lift, cur.z);
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
+    // กรอบเงาแดด (±90 ม.) ตามจุดที่กล้องมอง ทีละ 4 ม. (ลงตัวกับขนาดช่องของแผนที่เงา — เงาไม่สั่นตอนเลื่อน) · ซอยต่อถึงปั๊มบางจากห่าง ~500 ม. เดิมกรอบอยู่ที่โรงพยาบาลตลอด ไกลไปไม่มีเงา (2569-10-16)
+    if (sunL) { const tx = Math.round(cur.x / 4) * 4, tz = Math.round(cur.z / 4) * 4, tg = sunL.target.position; if (tg.x !== tx || tg.z !== tz) { sunL.position.x += tx - tg.x; sunL.position.z += tz - tg.z; tg.set(tx, 0, tz); sunL.target.updateMatrixWorld(); shadowDirty = true; } }
     // Extreme (ระดับ 4 ของ Ultra) วาดแผนที่เงาทุกเฟรม — ระดับอื่นเว้นเฟรม
     if (shadowDirty || ++shadowTick % 2 === 0 || ultra?.tier() === 4) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     // โหมด Ultra ระดับแคมปัส: รถใกล้กล้อง (≤6 คัน ≤40 ม.) เป็นแบบคมชัด — ไฟล์โหลดตอนเปิด Ultra ครั้งแรก (setUltra)

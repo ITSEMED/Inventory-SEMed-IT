@@ -116,7 +116,12 @@ const TRAFFIC: { kind: "car" | "pickup" | "van" | "moto" | "bicycle"; model: str
   { kind: "bicycle", model: "bicycle", len: 1.75, x: 25.85, dir: 1, speed: 4, period: 80, ph: 12, color: 0 }, { kind: "bicycle", model: "bicycle-retro", len: 1.75, x: SOI40 - 3.0, dir: -1, speed: 3.5, period: 90, ph: 40, color: 2 },
 ];
 /** ซอยทั้งสองยาวออกไปทางเหนือและใต้ของแคมปัส (ภาพดาวเทียม: เป็นหมู่บ้านต่อเนื่องทั้งสองทิศ) */
-const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
+/**
+ * ซอยคุ้มเกล้าฯ และซอย 40 ต่อขึ้นเหนือถึงถนนรังสิต-นครนายก 44 ริมคลอง (ผู้ใช้สั่ง 2569-10-16 — ปั๊มบางจากอยู่หน้าซอย ระหว่างสองซอย)
+ * ระยะจริงจากลานจอดถึงหน้าปั๊ม ~788 ม. ย่อเหลือ ~410 ม. (ผู้ใช้เลือก "ย่อระยะ") · ช่วง z −150…−287 เว้นว่างไว้ให้ผู้ใช้วางตึกอพาร์ทเมนต์
+ * ปั๊มบางจาก (ชนิด bangchak) ที่ตำแหน่งแนะนำ x 1.25 z −412.5 หมุน 0 = หน้าปั๊มชิดถนน 44 ด้านข้างชิดสองซอย
+ */
+const ROAD_Z0 = -540, ROAD_LEN = 680, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2, ROAD44_Z = -545;
 /**
  * กระบะตู้ทึบของบริษัท (TATA Xenon) ขนของระหว่าง 115 กับ 123 (ผู้ใช้แจ้ง 2569-10-14) — ขับชิดซ้าย
  * เที่ยวไป: ซอยคุ้มเกล้าฯ ลงใต้ → เลี้ยวขวาเข้าทางเชื่อม → ซอย 40 ลงใต้ → จอดหน้า 123 → ออกปลายซอย
@@ -678,6 +683,11 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   // ขอบทางและเส้นขอบถนน · ทางม้าลายที่ปากทางเชื่อมและหน้า 111 · ฝาท่อ · รอยปะผิวถนน
   for (const [cx, w] of [[24, 5.5], [SOI40, 7.5]] as const) for (const sgn of [-1, 1]) { b.box(0.45, 0.14, ROAD_LEN, cx + sgn * (w / 2 + 0.22), -0.3, ROAD_MID, K.walk, 0, true); b.box(0.1, 0.012, ROAD_LEN, cx + sgn * (w / 2 - 0.25), -0.245, ROAD_MID, K.mark, 0, true); }
   for (const sgn of [-1, 1]) b.box(24 - SOI40 - 6, 0.14, 0.45, (24 + SOI40) / 2, -0.3, 14.6 + sgn * 2.47, K.walk, 0, true);
+  // ถนนรังสิต-นครนายก 44 (สองเลน เส้นกลางเหลือง) + ทางเท้าฝั่งใต้ + คลองรังสิตฝั่งเหนือ (ตลิ่งหญ้า) — ปากซอยทั้งสองต่อเข้าถนนนี้
+  b.box(240, 0.05, 9, 0, -0.3, ROAD44_Z, K.road, 0, true); b.box(240, 0.012, 0.18, 0, -0.245, ROAD44_Z, 0xe2b93b, 0, true);
+  for (const sgn of [-1, 1]) b.box(240, 0.012, 0.12, 0, -0.245, ROAD44_Z + sgn * 4.1, K.mark, 0, true);
+  b.box(240, 0.14, 1.6, 0, -0.3, ROAD44_Z + 5.3, K.walk, 0, true); b.box(240, 0.06, 6, 0, -0.32, ROAD44_Z - 7.5, K.grass, 0, true);
+  b.box(240, 0.02, 22, 0, -0.31, ROAD44_Z - 21.5, dark ? 0x10242a : 0x4a7f86, 0, true); for (const dz of [-10.2, -32.8]) b.box(240, 0.25, 1.6, 0, -0.31, ROAD44_Z + dz, K.hedge, 0, true);
   for (let i = 0; i < 6; i++) { b.box(0.45, 0.012, 3, 21.7 + i * 0.9, -0.243, 9.5 - 0.0, K.mark, 0, true); b.box(0.45, 0.012, 3, 21.7 + i * 0.9, -0.243, -8.5, K.mark, 0, true); }
   for (const [x, z] of [[24.4, -30], [23.3, 30], [SOI40 + 0.3, 20], [SOI40 - 0.5, -25], [-5, 14.9]] as const) b.cyl(0.42, 0.012, x, -0.25, z, K.pole);
   for (const [x, z, w, d] of [[24.9, 44, 1.6, 3.4], [23.1, -48, 1.4, 2.6], [SOI40 + 0.5, 58, 1.8, 3], [-14, 15.3, 3.2, 1.2]] as const) b.box(w, 0.006, d, x, -0.249, z, K.patch, 0, true);
@@ -1488,15 +1498,18 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id);
     const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
     const GAS = BANGCHAK_BAYS, gateIn = W(...GAS.gateIn);
-    if (Math.abs(gateIn[0] - 24) > 40) continue;
+    if (Math.abs(gateIn[0] - 24) > 40 && Math.abs(gateIn[1] - ROAD44_Z) > 12) continue;
     // เข้าจากปลายซอยฝั่งที่ใกล้ทางเข้าปั๊ม และออกไปทางปลายที่ใกล้ทางออก — ไม่ผ่านทางข้ามหน้า 115 (จำลอง 2569-10-16: รถปั๊ม 3 คันผ่านทางข้ามหน้า 115 แล้วติดค้างกับคนเดินทั้งซอยนาทีที่ 14)
     // ปลาย +z: เลน 22.75 วิ่งมาทาง −z · ปลาย −z: เลน 25.25 วิ่งมาทาง +z (ขับชิดซ้าย)
     const vb = carBoxes(0.9), body = vehicleObstacles(list, 0.1), car = { half: 0.9, len: 4.6 };
-    const gateOut = W(...GAS.gateOut), laneIn = gateIn[1] > ROAD_MID ? 22.75 : 25.25, laneOut = gateOut[1] > ROAD_MID ? 25.25 : 22.75, from = roadEnds(laneIn)[0], to = roadEnds(laneOut)[1];
+    const gateOut = W(...GAS.gateOut), laneIn = gateIn[1] > ROAD_MID ? 22.75 : 25.25, laneOut = gateOut[1] > ROAD_MID ? 25.25 : 22.75;
+    // หน้าปั๊มชิดถนน 44 (ตำแหน่งแนะนำ): เข้า-ออกทางถนน 44 เลนใต้ (ขาไปทางตะวันตก) ไม่ใช้ปลายซอย — จำลอง 2569-10-16: รถปั๊มไปจบที่ปลายซอยตรงจุดที่รถของซอยเกิด/หาย แล้วค้างกันทั้งปากซอย
+    const on44 = Math.abs(gateIn[1] - ROAD44_Z) < 12 && Math.abs(gateOut[1] - ROAD44_Z) < 12, y44 = ROAD44_Z + 2.2;
+    const from: Pt = on44 ? [120, y44] : roadEnds(laneIn)[0], to: Pt = on44 ? [-120, y44] : roadEnds(laneOut)[1];
     GAS.bays.forEach((bay, j) => {
       const C = W(bay.x, bay.z), pre = GAS.inPts(bay).map(([x, z]) => W(x, z)), B0 = pre[pre.length - 2];
-      const inP = roundCorners([from, ...rerouteAvoiding([[laneIn, gateIn[1]], gateIn], vb), ...pre], 3.5, body, 0.6, car);
-      const outP = roundCorners([C, ...GAS.outPts(bay).map(([x, z]) => W(x, z)), ...rerouteAvoiding([gateOut, [laneOut, gateOut[1]]], vb), to], 3.5, body, 0.6, car);
+      const inP = roundCorners([from, ...(on44 ? [[gateIn[0] + 6, y44] as Pt, gateIn] : rerouteAvoiding([[laneIn, gateIn[1]], gateIn], vb)), ...pre], 3.5, body, 0.6, car);
+      const outP = roundCorners([C, ...GAS.outPts(bay).map(([x, z]) => W(x, z)), ...(on44 ? [gateOut, [gateOut[0] - 6, y44] as Pt] : rerouteAvoiding([gateOut, [laneOut, gateOut[1]]], vb)), to], 3.5, body, 0.6, car);
       const inL = lens(inP), outL = lens(outP), v = ARRIVE_SPEED * 0.8, Ta = inL[inL.length - 1] / v, Tb = outL[outL.length - 1] / v;
       const walk = bay.walk.map(([x, z]) => W(x, z)), wl = lens(walk), stay = 16 + 6 * ((id + j) % 3);
       const gap = 14 + 11 * j + (id % 4) * 3, S = Tb + gap + Ta, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 29 + id * 11;

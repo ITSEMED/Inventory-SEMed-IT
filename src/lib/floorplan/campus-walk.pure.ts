@@ -32,7 +32,7 @@ export interface WalkBox { x: number; z: number; hw: number; hd: number; c: numb
  * ปั๊มบางจาก (ตรงกับ scene/bangchak.ts BANGCHAK): อาคารร้านแถวยาว · เกาะหัวจ่าย 6 เกาะ · ป้ายเสาสูง · ร้านกาแฟ · อาคารท้ายแปลง (2569-10-16)
  */
 const SOLIDS: Record<string, [number, number, number, number][]> = {
-  bangchak: [[-12, -52, 13, 140], ...[6.6, 12.4].flatMap((x) => [-110, -102, -94].map((z): [number, number, number, number] => [x, z, 1.2, 5.4])), [2.5, -121.75, 4, 6.5], [-4.2, -124.2, 2.2, 0.5], [-9.5, -124, 1.4, 1.4], [13, -44, 14, 12], [-8, 96.5, 22, 17]],
+  bangchak: [[-12, -52, 13, 140], ...[9.5].flatMap((x) => [-110, -102, -94].map((z): [number, number, number, number] => [x, z, 1.2, 5.4])), [2.5, -121.75, 4, 6.5], [-4.2, -124.2, 2.2, 0.5], [-9.5, -124, 1.4, 1.4], [14.2, -21.5, 10.4, 81], [20.85, -97.25, 0.3, 54.5], [20.85, -20, 0.3, 89], [20.85, 78, 0.3, 93], [-8, 96.5, 22, 17]],
 };
 
 export function walkObstacles(props: (Pick<CampusProp, "type" | "x" | "z" | "rotation" | "w" | "d"> & { id?: number; fill?: number | null })[], pad = WALK_PAD): WalkBox[] {
