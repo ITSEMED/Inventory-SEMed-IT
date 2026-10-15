@@ -1060,7 +1060,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "bangchak") {
       // ปั๊มบางจาก (scene/bangchak.ts) — ป้ายเป็นแผ่นลายผิวของมันเอง (ไม่ผ่าน batch) วัสดุเข้า part.mats ให้จางตามสภาพแวดล้อม
       const plane = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const sm = new THREE.MeshLambertMaterial({ map, color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), sm)); };
-      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), lightAt, plane, dark, glass: K.glass });
+      // จอ LED ป้ายราคา: วัสดุไม่รับแสง (สว่างเองทั้งกลางวันกลางคืน · Ultra ไม่เปลี่ยนวัสดุชนิดนี้) — กลางคืน bloom จับเป็นไฟเรือง
+      const glow = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const gm = new THREE.MeshBasicMaterial({ map }); gm.userData.base = 1; part.mats.push(gm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), gm)); };
+      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), lightAt, plane, glow, dark, glass: K.glass });
     }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
@@ -1478,23 +1480,23 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     driveway(inP); driveway(outP);
     specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
   }
-  // ปั๊มบางจาก (ผู้ใช้สั่ง 2569-10-15/16 — scene/bangchak.ts): รถจากซอยเข้าทางฝั่ง +x ของแปลงที่ z −86 (ใต้หลังคาหัวจ่าย) เลี้ยวขึ้นเหนือเข้าช่องเติมข้างเกาะ จอดเติม แล้วขับต่อขึ้นหน้าปั๊มออกทาง z −123
+  // ปั๊มบางจาก (ผู้ใช้สั่ง 2569-10-15/16 — scene/bangchak.ts): รถจากซอยเข้าทางเข้าหน้าปั๊ม (ด้าน −z ของชิ้นต้องหันเข้าซอย) เข้าช่องเติมข้างเกาะ จอดเติม แล้ววนออกทางออกหน้าปั๊ม (BANGCHAK_BAYS inPts/outPts)
   // พนักงานนั่งเก้าอี้พลาสติกบนเกาะ ลุกเดินมายืนข้างรถตอนรถจอด แล้วกลับไปนั่ง — คู่กับรถคันนั้นในช่องเดียวกันของ crowd.hold (แบบคนขับในลาน: รถช้า = พนักงานรอ)
   const stoolMat = new THREE.MeshLambertMaterial({ color: 0xc8352e }); stoolMat.userData.base = 1; part.mats.push(stoolMat as Mat);
   for (const p of list) {
     if (p.type !== "bangchak") continue;
     const th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id);
     const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
-    const GAS = BANGCHAK_BAYS, gateIn = W(GAS.gateX, GAS.inZ);
+    const GAS = BANGCHAK_BAYS, gateIn = W(...GAS.gateIn);
     if (Math.abs(gateIn[0] - 24) > 40) continue;
     // เข้าจากปลายซอยฝั่งที่ใกล้ทางเข้าปั๊ม และออกไปทางปลายที่ใกล้ทางออก — ไม่ผ่านทางข้ามหน้า 115 (จำลอง 2569-10-16: รถปั๊ม 3 คันผ่านทางข้ามหน้า 115 แล้วติดค้างกับคนเดินทั้งซอยนาทีที่ 14)
     // ปลาย +z: เลน 22.75 วิ่งมาทาง −z · ปลาย −z: เลน 25.25 วิ่งมาทาง +z (ขับชิดซ้าย)
     const vb = carBoxes(0.9), body = vehicleObstacles(list, 0.1), car = { half: 0.9, len: 4.6 };
-    const gateOut0 = W(GAS.gateX, GAS.outZ), laneIn = gateIn[1] > ROAD_MID ? 22.75 : 25.25, laneOut = gateOut0[1] > ROAD_MID ? 25.25 : 22.75, from = roadEnds(laneIn)[0], to = roadEnds(laneOut)[1];
+    const gateOut = W(...GAS.gateOut), laneIn = gateIn[1] > ROAD_MID ? 22.75 : 25.25, laneOut = gateOut[1] > ROAD_MID ? 25.25 : 22.75, from = roadEnds(laneIn)[0], to = roadEnds(laneOut)[1];
     GAS.bays.forEach((bay, j) => {
-      const C = W(bay.x, bay.z), B0 = W(bay.x, GAS.inZ), gateOut = W(GAS.gateX, GAS.outZ);
-      const inP = roundCorners([from, ...rerouteAvoiding([[laneIn, gateIn[1]], gateIn], vb), B0, C], 3.5, body, 0.6, car);
-      const outP = roundCorners([C, W(bay.x, GAS.outZ), ...rerouteAvoiding([gateOut, [laneOut, gateOut[1]]], vb), to], 3.5, body, 0.6, car);
+      const C = W(bay.x, bay.z), pre = GAS.inPts(bay).map(([x, z]) => W(x, z)), B0 = pre[pre.length - 2];
+      const inP = roundCorners([from, ...rerouteAvoiding([[laneIn, gateIn[1]], gateIn], vb), ...pre], 3.5, body, 0.6, car);
+      const outP = roundCorners([C, ...GAS.outPts(bay).map(([x, z]) => W(x, z)), ...rerouteAvoiding([gateOut, [laneOut, gateOut[1]]], vb), to], 3.5, body, 0.6, car);
       const inL = lens(inP), outL = lens(outP), v = ARRIVE_SPEED * 0.8, Ta = inL[inL.length - 1] / v, Tb = outL[outL.length - 1] / v;
       const walk = bay.walk.map(([x, z]) => W(x, z)), wl = lens(walk), stay = 16 + 6 * ((id + j) % 3);
       const gap = 14 + 11 * j + (id % 4) * 3, S = Tb + gap + Ta, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 29 + id * 11;
