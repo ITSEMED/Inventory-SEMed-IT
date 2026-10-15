@@ -976,9 +976,11 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "meshfence") {
       // รั้วตาข่ายเหล็กชุบบนฐานปูนขาว มีค้ำยันปูนลาดเอียงด้านใน (+z ของชิ้น) ทุก ~2.5 ม. (รูปถ่ายผู้ใช้ 2569-10-14)
       const st = dark ? 0x70777f : 0xaab0b6, n = Math.max(1, Math.round(w / 2.5)), step = w / n;
+      // ค้ำยันปูนทรงลาด (รูปถ่าย 902646 · ผู้ใช้ยืนยัน 2569-10-15 ว่าเป็นฐานรั้ว): สูง 0.5 ม. ชิดฐานรั้ว ลาดลงถึงพื้นที่ระยะ 0.95 ม. กว้าง 0.5 ม.
+      const buttress = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0.14, 0), new THREE.Vector2(1.09, 0), new THREE.Vector2(0.14, 0.5)]), { depth: 0.5, bevelEnabled: false }).rotateY(-Math.PI / 2);
       box(w, 0.5, 0.28, 0, 0, 0, K.wall); for (const y of [0.62, 1.2, 1.78, 2.0]) box(w, 0.03, 0.03, 0, y, 0, st);
       for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.2) box(0.02, 1.52, 0.02, x, 0.5, 0, st);
-      for (let i = 0; i <= n; i++) { const x = -w / 2 + i * step; box(0.07, 1.65, 0.07, x, 0.5, 0, st); if (i < n) { const bx = x + step / 2; box(0.55, 0.34, 0.5, bx, 0, 0.38, K.wall); box(0.55, 0.2, 0.4, bx, 0, 0.82, K.wall); } }
+      for (let i = 0; i <= n; i++) { const x = -w / 2 + i * step; box(0.07, 1.65, 0.07, x, 0.5, 0, st); if (i < n) b.geo(K.wall, buttress.clone().translate(x + step / 2 + 0.25, 0, 0).applyMatrix4(m)); }
     }
     else if (p.type === "covidbooth") {
       // ตู้ตรวจโควิดเคลื่อนที่: ตู้ขาวบนล้อ ประตูด้านหน้า (+z) มีฝาครอบช่องลมและกล่องควบคุม ท่อร้อยสายกับปลั๊กฟ้าด้านข้าง
