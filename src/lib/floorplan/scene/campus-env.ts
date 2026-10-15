@@ -19,6 +19,7 @@ import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFil
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
+import { buildBangchak, BANGCHAK_BAYS } from "./bangchak";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -1056,9 +1057,14 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "walkway") box(w, 0.08, d, 0, -0.03, 0, K.walk, true);
     else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
+    else if (p.type === "bangchak") {
+      // ปั๊มบางจาก (scene/bangchak.ts) — ป้ายเป็นแผ่นลายผิวของมันเอง (ไม่ผ่าน batch) วัสดุเข้า part.mats ให้จางตามสภาพแวดล้อม
+      const plane = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const sm = new THREE.MeshLambertMaterial({ map, color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), sm)); };
+      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), lightAt, plane, dark, glass: K.glass });
+    }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
-    else if (p.type === "cafe" || p.type === "mart" || p.type === "gasstation") {
+    else if (p.type === "cafe" || p.type === "mart") {
       // อาคารสำเร็จรูปจากไฟล์ (campus-models.ts): ร้านกาแฟ Caffè Bernini (อบแสงไว้ — prepBaked) รวมหัวมุมถนนที่ติดมา (ผู้ใช้เลือกเก็บไว้ 2569-10-15)
       // · ร้านขายของชำ และปั๊มน้ำมัน (วัสดุปกติ รับแสงฉาก) — ขนาดตามคลัง (ย่อ/ขยายทั้งชิ้นตามความกว้าง def.w)
       // ยังโหลดไม่เสร็จ/โหลดไม่ได้ = กล่องแทนที่ชั่วคราว
@@ -1472,20 +1478,23 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     driveway(inP); driveway(outP);
     specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
   }
-  // ปั๊มน้ำมัน (ผู้ใช้สั่ง 2569-10-15): รถจากซอยเข้าทางเปิดด้าน +x ของชิ้น (z −12 — เลี่ยงเกาะป้ายที่ปากทาง) ขับเข้าช่องเติมข้างเกาะหัวจ่าย จอดเติม แล้วออกทาง z 9.7 (ระหว่างเกาะป้ายกับที่จอดหน้าร้าน)
+  // ปั๊มบางจาก (ผู้ใช้สั่ง 2569-10-15/16 — scene/bangchak.ts): รถจากซอยเข้าทางฝั่ง +x ของแปลงที่ z −86 (ใต้หลังคาหัวจ่าย) เลี้ยวขึ้นเหนือเข้าช่องเติมข้างเกาะ จอดเติม แล้วขับต่อขึ้นหน้าปั๊มออกทาง z −123
   // พนักงานนั่งเก้าอี้พลาสติกบนเกาะ ลุกเดินมายืนข้างรถตอนรถจอด แล้วกลับไปนั่ง — คู่กับรถคันนั้นในช่องเดียวกันของ crowd.hold (แบบคนขับในลาน: รถช้า = พนักงานรอ)
   const stoolMat = new THREE.MeshLambertMaterial({ color: 0xc8352e }); stoolMat.userData.base = 1; part.mats.push(stoolMat as Mat);
   for (const p of list) {
-    if (p.type !== "gasstation") continue;
+    if (p.type !== "bangchak") continue;
     const th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id);
     const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
-    const gateIn = W(GAS.gateX, GAS.inZ);
+    const GAS = BANGCHAK_BAYS, gateIn = W(GAS.gateX, GAS.inZ);
     if (Math.abs(gateIn[0] - 24) > 40) continue;
-    const vb = carBoxes(0.9), body = vehicleObstacles(list, 0.1), car = { half: 0.9, len: 4.6 }, lane = 25.25, [from, to] = roadEnds(lane);
+    // เข้าจากปลายซอยฝั่งที่ใกล้ทางเข้าปั๊ม และออกไปทางปลายที่ใกล้ทางออก — ไม่ผ่านทางข้ามหน้า 115 (จำลอง 2569-10-16: รถปั๊ม 3 คันผ่านทางข้ามหน้า 115 แล้วติดค้างกับคนเดินทั้งซอยนาทีที่ 14)
+    // ปลาย +z: เลน 22.75 วิ่งมาทาง −z · ปลาย −z: เลน 25.25 วิ่งมาทาง +z (ขับชิดซ้าย)
+    const vb = carBoxes(0.9), body = vehicleObstacles(list, 0.1), car = { half: 0.9, len: 4.6 };
+    const gateOut0 = W(GAS.gateX, GAS.outZ), laneIn = gateIn[1] > ROAD_MID ? 22.75 : 25.25, laneOut = gateOut0[1] > ROAD_MID ? 25.25 : 22.75, from = roadEnds(laneIn)[0], to = roadEnds(laneOut)[1];
     GAS.bays.forEach((bay, j) => {
-      const C = W(bay.x, 0), B0 = W(bay.x, GAS.inZ), gateOut = W(GAS.gateX, GAS.outZ);
-      const inP = roundCorners([from, ...rerouteAvoiding([[lane, gateIn[1]], gateIn], vb), B0, C], 3.5, body, 0.6, car);
-      const outP = roundCorners([C, ...bay.out.map(([x, z]) => W(x, z)), ...rerouteAvoiding([gateOut, [lane, gateOut[1]]], vb), to], 3.5, body, 0.6, car);
+      const C = W(bay.x, bay.z), B0 = W(bay.x, GAS.inZ), gateOut = W(GAS.gateX, GAS.outZ);
+      const inP = roundCorners([from, ...rerouteAvoiding([[laneIn, gateIn[1]], gateIn], vb), B0, C], 3.5, body, 0.6, car);
+      const outP = roundCorners([C, W(bay.x, GAS.outZ), ...rerouteAvoiding([gateOut, [laneOut, gateOut[1]]], vb), to], 3.5, body, 0.6, car);
       const inL = lens(inP), outL = lens(outP), v = ARRIVE_SPEED * 0.8, Ta = inL[inL.length - 1] / v, Tb = outL[outL.length - 1] / v;
       const walk = bay.walk.map(([x, z]) => W(x, z)), wl = lens(walk), stay = 16 + 6 * ((id + j) % 3);
       const gap = 14 + 11 * j + (id % 4) * 3, S = Tb + gap + Ta, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 29 + id * 11;
@@ -1493,7 +1502,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 2) % K.cars.length], K, people, look), undefined, LIGHTS.car);
       cars.push({ rig, v, half: 0.9, len: 4.6, f: 1, inP, inL, backP: [C, C], backL: [0, 0], outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B0[0], C[1] - B0[1])], Ta, Tb, S, total, ph });
       driveway(inP); driveway(outP);
-      const seat = W(bay.seat[0], bay.seat[1]), car0 = W(bay.x, 0);
+      const seat = W(bay.seat[0], bay.seat[1]), car0 = W(bay.x, bay.z);
       specs.push({ path: walk, len: wl, seat, seatYaw: Math.atan2(car0[0] - seat[0], car0[1] - seat[1]), sit: S, stay, ph, look: look + 60, shirt: GAS.shirt, faceAt: car0 });
       // เก้าอี้พลาสติกของพนักงาน (บนเกาะ สูง 0.14)
       const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.42, 12).translate(seat[0], -0.25 + 0.14 + 0.21, seat[1]), stoolMat); stool.castShadow = true; part.group.add(stool);
@@ -1560,19 +1569,6 @@ const MART = {
   door: { x: 5.06, z0: -1.47, z1: 1.78, a: -0.8, b: 1.1, top: 2.44, mid: 0.15 },
   /** แคชเชียร์ยืนหลังเครื่องคิดเงิน (ช่อง 2 และ 3) */ tills: [-1.75, 0.7],
   /** จุดหลังร้านที่พนักงานเข้าออก (ซ่อนตอนอยู่ตรงนี้) */ back: [-5.75, -5.5] as Pt,
-};
-/**
- * ปั๊มน้ำมัน (ชนิด gasstation — hq/gas-station.glb) พิกัดในชิ้นก่อนหมุน/ย้ายตามของวาง (handoff-floorplan.md 1.4.3) · ทางเปิดของลานอยู่ด้าน +x (ช่วง z −16…+22) ต้องหันเข้าซอย
- * ช่องเติมสองฝั่งเกาะหัวจ่าย (เกาะ x 1.62…6.53, z −4.94…4.52): ฝั่ง +x กลางรถ x 8.5 · ฝั่ง −x x −0.3 (เดิมวัดได้ −0.6 — ขยับเข้า 0.3 ม. ให้ตัวรถพ้นมุมร้านสะดวกซื้อ x −1.25 ตอนขับออก)
- * seat = เก้าอี้พนักงานบนปลายเกาะ (หลบเสาหลังคา) · walk = ข้างเก้าอี้ → ข้างรถฝั่งเกาะ · out = จุดเลี้ยวออกจากช่องถึงแนวทางออก z outZ
- */
-const GAS = {
-  gateX: 19, inZ: -12, outZ: 9.7, shirt: 0x2f6fb5,
-  bays: [
-    { x: 8.5, seat: [5.0, -4.45] as Pt, walk: [[5.0, -4.85], [7.15, -4.85], [7.15, -0.9]] as Pt[], out: [[8.5, 9.7]] as Pt[] },
-    // ฝั่ง −x เลี้ยวออกที่ z 6.8 ก่อนถึงร้านตัว L (จำลอง: เลี้ยวที่ z 9.7 ท้ายรถกวาดมุมร้าน) แล้วค่อยเฉียงขึ้นทางออกหลังพ้นเกาะหัวจ่าย
-    { x: -0.3, seat: [2.6, 4.2] as Pt, walk: [[2.6, 4.75], [1.1, 4.75], [1.1, 0.9]] as Pt[], out: [[-0.3, 6.8], [9.5, 6.8], [11.2, 9.7]] as Pt[] },
-  ],
 };
 type MartDoor = { p: CampusProp; holder: THREE.Group; leaves: THREE.Group[]; open: number };
 /** บานกระจกเลื่อนคู่ + บานติดตายสองข้าง แทนแผ่นกระจกประตูของไฟล์ (ซ่อนแผ่นเดิม) — บานซ้ายเลื่อนไป +z บานขวาไป −z ซ้อนหลังบานติดตาย */

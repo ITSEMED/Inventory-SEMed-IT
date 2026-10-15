@@ -161,9 +161,9 @@ export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
  * ไฟล์ใน public/models/floorplan/hq เตรียมไว้แล้ว: ลงสีตามคันจริง แยกหลังคา เติมชิ้น (หลังคาไฟเบอร์ Hilux) หน้ารถหัน +z กลางรถที่ 0 พื้น y = 0 หน่วยเมตร · บีบอัด meshopt + ลายผิว webp
  * ฉากวาดเป็น Object3D ต่อคัน (ไม่ผ่าน batch) — รถบริษัทมีไม่กี่คัน ภาระเครื่องน้อย
  */
-const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", panamera: "porsche-panamera", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini", mart: "mini-mart", gasstation: "gas-station" };
+const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", panamera: "porsche-panamera", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini", mart: "mini-mart" };
 /** อาคารสำเร็จรูปวัสดุปกติ (รับแสงฉาก ทอดเงา) ที่ไฟล์ไม่ได้เตรียมกลาง — prepHQ แล้วห่อด้วย centered */
-const CENTER_HQ = new Set(["mart", "gasstation"]);
+const CENTER_HQ = new Set(["mart"]);
 /** ไฟล์ที่อบแสงไว้ในลายผิวแล้ว (สีพื้นดำ แสงทั้งหมดอยู่ใน emissiveMap) — วาดแบบไม่รับแสงด้วย prepBaked ไม่ผ่าน prepHQ */
 const BAKED_HQ = new Set(["cafe"]);
 const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), bakedMats = new Set<THREE.MeshBasicMaterial>(), hqListeners: (() => void)[] = [];
