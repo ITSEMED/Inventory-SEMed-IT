@@ -419,6 +419,9 @@
  * ตัวหนังสือบนฉากเป็นสีขาวเสมอ (วางบนภาพ 3 มิติ ไม่ใช่พื้นของธีม) — เงาตัวอักษรช่วยให้อ่านได้บนฟ้าสว่าง
  */
 .nxfp.present :is(.nxfp-head, .nxfb-dock, .nxfb-lift, .nxfb-tag, .nxfb-flab, .nxfb-fps, .nxfp-arms) { display: none !important; }
+/* เบราว์เซอร์ไม่ให้เต็มจอ = นำเสนอเต็มหน้าต่าง: ยกชั้นขึ้นทับแถบบน และซ่อนแถบเมนูซ้าย (อยู่คนละ stacking context สูงกว่าเนื้อหา ยก z-index อย่างเดียวไม่พ้น) */
+.nxfp.present { z-index: 100; }
+:root.nxfp-presenting .nxs-side { visibility: hidden; }
 .nxfp-pres { position: absolute; z-index: 9; left: 24px; bottom: 24px; display: grid; gap: 4px; max-width: min(460px, calc(100% - 48px)); color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .5), 0 0 2px rgb(0 0 0 / .4); pointer-events: none; }
 .nxfp-pres small { font-size: 13px; letter-spacing: .02em; opacity: .88; }
 .nxfp-pres strong { font-size: clamp(28px, 4vw, 44px); font-weight: 500; line-height: 1.1; }

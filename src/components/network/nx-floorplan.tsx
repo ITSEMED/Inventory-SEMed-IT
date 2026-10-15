@@ -450,6 +450,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     if (document.fullscreenElement) { void document.exitFullscreen(); return; }
     setPresent(null); setHud(false); setFsEl(null);
   }
+  // นำเสนอเต็มหน้าต่าง: ซ่อนแถบเมนูซ้ายของแอป (คลาสบน <html> — nx-floorplan.css) จนจบโหมด
+  const presentInWindow = present !== null && !fsEl;
+  useEffect(() => {
+    if (!presentInWindow) return;
+    document.documentElement.classList.add("nxfp-presenting");
+    return () => document.documentElement.classList.remove("nxfp-presenting");
+  }, [presentInWindow]);
   // Esc ตอนนำเสนอเต็มหน้าต่าง (เต็มจอจริง เบราว์เซอร์จัดการ Esc เอง)
   useEffect(() => {
     if (present === null) return;
@@ -1233,7 +1240,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
                 {present !== null && buildings[present] && (() => {
-                  const x = buildings[present], n = x.floors.reduce((k, fl) => k + fl.placements.length, 0);
+                  // อุปกรณ์บนผัง = หมุด + ของวางที่ผูกทะเบียน (นับไม่ซ้ำเครื่อง — แบบเดียวกับตัวนับ "วางบนผังแล้ว" ด้านบน)
+                  const x = buildings[present], n = new Set(x.floors.flatMap((fl) => [...fl.placements.map((p) => p.assetId), ...fl.props.flatMap((p) => p.assetId ?? [])])).size;
                   return <>
                     <div className="nxfp-pres" aria-live="polite">
                       <small>SEMed Living Care · โรงพยาบาลซีเมดลีฟวิ่งแคร์</small>
