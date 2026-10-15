@@ -104,6 +104,41 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
   const U = { wet: { value: 0 }, refl: { value: dummy as THREE.Texture }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, reflPass: { value: 0 }, reflPx: { value: new THREE.Vector2(0.002, 0.002) } };
+  /**
+   * Extreme: ขอบเงานุ่มตามระยะ (PCSS — 2569-10-16): ค้นหาสิ่งบังในแผนที่ความลึกจากมุมดวงอาทิตย์ (pcssRT) แล้วขยายรัศมี PCF ตามระยะห่างสิ่งบัง–ผิวที่รับเงา
+   * ใกล้สิ่งบัง (โคนเสา ล้อรถ) เงาคม · ไกล (เงายอดไม้ ขอบหลังคา) เงานุ่ม — แผนที่เงาของ three เป็น sampler2DShadow อ่านความลึกดิบไม่ได้ จึงวาดความลึกแยกอีกชุด
+   * ระดับอื่น uOn = 0 = ใช้ getShadow เดิมของ three ทุกอย่าง
+   */
+  const P = { on: { value: 0 }, depth: { value: dummy as THREE.Texture }, k: { value: 0 }, texel: { value: 1 / 4096 } };
+  const PCSS_FN = `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
+uniform float uPcssOn, uPcssK, uPcssTexel; uniform sampler2D uPcssDepth;
+float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+  if ( uPcssOn < 0.5 ) return getShadow( shadowMap, shadowMapSize, shadowIntensity, shadowBias, shadowRadius, shadowCoord );
+  vec4 sc = shadowCoord; sc.xyz /= sc.w; float z = sc.z + shadowBias;
+  if ( sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || z > 1.0 ) return 1.0;
+  float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2, sum = 0.0, n = 0.0;
+  for ( int i = 0; i < 8; i ++ ) { float d = texture2D( uPcssDepth, sc.xy + vogelDiskSample( i, 8, phi ) * ( 28.0 * uPcssTexel ) ).r; if ( d < z - 0.0004 ) { sum += d; n += 1.0; } }
+  // ไม่เจอสิ่งบังในแผนที่ความลึกที่หยาบกว่า (ของบาง ๆ) = ใช้ PCF เดิม ไม่ปล่อยให้เงาหาย
+  if ( n < 0.5 ) return getShadow( shadowMap, shadowMapSize, shadowIntensity, shadowBias, shadowRadius, shadowCoord );
+  float pen = clamp( ( z - sum / n ) * uPcssK, 1.5 * uPcssTexel, 40.0 * uPcssTexel ), s = 0.0;
+  for ( int i = 0; i < 12; i ++ ) s += texture( shadowMap, vec3( sc.xy + vogelDiskSample( i, 12, phi + 1.3 ) * pen, z ) );
+  return mix( 1.0, s / 12.0, shadowIntensity );
+}
+#endif
+`;
+  /** แทรก PCSS ให้วัสดุคู่ (ต่อจาก onBeforeCompile เดิม เช่น triplanar) — คีย์ของ shader ต่อท้าย |pcss */
+  function pcss(m: THREE.Material) {
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => {
+      prev.call(m, sh, r);
+      Object.assign(sh.uniforms, { uPcssOn: P.on, uPcssDepth: P.depth, uPcssK: P.k, uPcssTexel: P.texel });
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n" + PCSS_FN)
+        .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace("getShadow( directionalShadowMap[ i ]", "getShadowPCSS( directionalShadowMap[ i ]"));
+    };
+    m.customProgramCacheKey = () => prevKey.call(m) + "|pcss";
+  }
   const twinOf = new WeakMap<THREE.Material, Pair>();
   let pairs: Pair[] = [];
   const twins = new Set<THREE.Material>();
@@ -184,6 +219,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       }
       // ผิวที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ลายหินของลาน ฯลฯ): ไม่เปลี่ยนสี แต่หงายขึ้นแล้วเปียกได้
       if (!f?.set && l.map && !l.transparent) triplanar(m, sets.Concrete034, 3, 1, 0);
+      pcss(m);
       return { orig: o, twin: m, dim: f?.tint ?? 1, env: f?.env };
     }
     const b = o as THREE.MeshBasicMaterial;
@@ -279,6 +315,22 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   const beamK = { value: 0 };
   /** บัฟเฟอร์เล็กแบบเดียวกับที่ Ultra วาดจริง (HalfFloat · linear) ไว้ให้ prewarm ตั้งเป็นปลายทางระหว่าง compile */
   const warmRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  /** ความลึกจากมุมดวงอาทิตย์สำหรับ PCSS (หาเฉพาะระยะสิ่งบัง — ละเอียดน้อยกว่าแผนที่เงาได้) วาดเฟรมเว้นเฟรม · ความนุ่ม 0.03 ม. ต่อระยะสิ่งบัง 1 ม. */
+  const pcssRT = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: true }); pcssRT.depthTexture = new THREE.DepthTexture(2048, 2048);
+  const pcssMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+  let pcssTick = 0;
+  function renderPcss(scene: THREE.Scene) {
+    const l = casters.get(scene)?.[0];
+    if (!l?.shadow.map) { P.on.value = 0; return; }
+    const sc = l.shadow.camera as THREE.OrthographicCamera;
+    if (pcssTick++ % 2 === 0) {
+      const prevT = renderer.getRenderTarget(), bg = scene.background, ov = scene.overrideMaterial, sm = renderer.shadowMap.needsUpdate;
+      scene.background = null; scene.overrideMaterial = pcssMat; renderer.shadowMap.needsUpdate = false;
+      renderer.setRenderTarget(pcssRT); renderer.clear(); renderer.render(scene, sc);
+      renderer.setRenderTarget(prevT); scene.background = bg; scene.overrideMaterial = ov; renderer.shadowMap.needsUpdate = sm;
+    }
+    P.depth.value = pcssRT.depthTexture!; P.texel.value = 1 / l.shadow.mapSize.x; P.k.value = (0.03 * (sc.far - sc.near)) / (sc.right - sc.left); P.on.value = 1;
+  }
   /** กลุ่มต้นไม้สมจริงในฉาก — Extreme สลับไม้ใหญ่ในป่าที่ใกล้กล้องเป็นต้นจริงทุก 12 เฟรม (ultra-trees.ts near) */
   let treeGroups: THREE.Group[] = [], treeTick = 0;
   let hi2k: Promise<boolean> | null = null, on2k = false; const hiTex: Record<string, THREE.Texture[]> = {};
@@ -392,6 +444,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       const wantProbe = tier === 4; if (wantProbe !== probeOn) { probeOn = wantProbe; probeReady = false; probeFace = 0; if (!wantProbe) setVehicleProbe(null, 0); }
       if (probeOn && shadowsAll(scene)) { updateProbe(scene, cam); if (probeReady) setVehicleProbe(probeRT.texture, dark ? 0.45 : 0.8); }
       if (++treeTick % 12 === 0) for (const g of treeGroups) if (g.parent) trees.near(g, g.worldToLocal(camLocal.setFromMatrixPosition(cam.matrixWorld)), tier === 4);
+      if (tier === 4 && shadowsAll(scene)) renderPcss(scene); else P.on.value = 0;
       if (tier < 2) { renderer.render(scene, cam); return; }
       ensureComposer(scene, cam);
       if (tier >= 3 && U.wet.value > 0) {
@@ -404,7 +457,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); warmRT.dispose(); for (const t of Object.values(hiTex)) for (const x of t) x.dispose(); probeRT.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); warmRT.dispose(); pcssRT.dispose(); pcssMat.dispose(); for (const t of Object.values(hiTex)) for (const x of t) x.dispose(); probeRT.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }
