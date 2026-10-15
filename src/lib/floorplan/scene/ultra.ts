@@ -38,10 +38,14 @@ export interface UltraEngine {
   dispose(): void;
 }
 
-/** ชนิดผิว (userData.finish) → ชุดลายผิว · s = ขนาดลายหนึ่งรอบ (ม.) · wet = รับน้ำได้แค่ไหน · str = ความเข้มของลาย */
-interface FinishSpec { set?: string; s?: number; rough: number; metal?: number; wet?: number; str?: number; env?: number }
+/**
+ * ชนิดผิว (userData.finish) → ชุดลายผิว · s = ขนาดลายหนึ่งรอบ (ม.) · wet = รับน้ำได้แค่ไหน · str = ความเข้มของลาย
+ * hp = ตัดคราบก้อนใหญ่ของภาพออก เหลือแค่เม็ดละเอียด (high-pass) แล้วใส่ความต่างสีจาง ๆ ระดับหลายสิบเมตรแทน — ภาพยางมะตอยมีคราบด่างจางเป็นก้อน
+ * คูณกับสีถนนเทาอ่อนของแอปแล้วกลายเป็นก้อนขาวซ้ำทุกรอบลาย (ผู้ใช้ทักว่าลายถนน/ลานจอดดูแปลก 2569-10-15)
+ */
+interface FinishSpec { set?: string; s?: number; rough: number; metal?: number; wet?: number; str?: number; env?: number; hp?: boolean }
 const FINISH: Record<string, FinishSpec> = {
-  asphalt: { set: "Asphalt025C", s: 4, rough: 0.85, wet: 1 },
+  asphalt: { set: "Asphalt025C", s: 2.2, rough: 0.85, wet: 1, str: 0.8, hp: true },
   paving: { set: "PavingStones130", s: 1.6, rough: 0.8, wet: 1 },
   plaster: { set: "Plaster001", s: 2.5, rough: 0.9, wet: 0.15, str: 0.8 },
   concrete: { set: "Concrete034", s: 3, rough: 0.85, wet: 0.9 },
@@ -95,9 +99,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   let pairs: Pair[] = [];
   const twins = new Set<THREE.Material>();
 
-  function triplanar(m: THREE.MeshStandardMaterial, set: TexSet, scale: number, wetK: number, str: number) {
+  function triplanar(m: THREE.MeshStandardMaterial, set: TexSet, scale: number, wetK: number, str: number, hp = false) {
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uCol: { value: set.col }, uRgh: { value: set.rgh }, uNrm: { value: set.nrm }, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U.wet, uWetK: { value: wetK }, uStr: { value: str }, uRefl: U.refl, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflPass: U.reflPass, uReflPx: U.reflPx });
+      Object.assign(sh.uniforms, { uCol: { value: set.col }, uRgh: { value: set.rgh }, uNrm: { value: set.nrm }, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U.wet, uWetK: { value: wetK }, uStr: { value: str }, uHp: { value: hp ? 1 : 0 }, uRefl: U.refl, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflPass: U.reflPass, uReflPx: U.reflPx });
       sh.vertexShader = "varying vec3 vUW; varying vec3 vUN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
         vec4 uwp = vec4(transformed, 1.0); vec3 un = objectNormal;
         #ifdef USE_BATCHING
@@ -107,7 +111,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
           uwp = instanceMatrix * uwp; un = mat3(instanceMatrix) * un;
         #endif
         vUW = (modelMatrix * uwp).xyz; vUN = normalize(mat3(modelMatrix) * un);`);
-      sh.fragmentShader = "varying vec3 vUW; varying vec3 vUN; uniform sampler2D uCol, uRgh, uNrm, uRefl; uniform mat4 uReflMat; uniform vec2 uReflPx; uniform vec3 uMean; uniform float uScale, uWet, uWetK, uStr, uReflOn, uReflPass;\n" + sh.fragmentShader
+      sh.fragmentShader = "varying vec3 vUW; varying vec3 vUN; uniform sampler2D uCol, uRgh, uNrm, uRefl; uniform mat4 uReflMat; uniform vec2 uReflPx; uniform vec3 uMean; uniform float uScale, uWet, uWetK, uStr, uHp, uReflOn, uReflPass;\n" + sh.fragmentShader
         .replace("#include <map_fragment>", `#include <map_fragment>
           // ตอนวาดภาพสะท้อน: ผิวพื้นที่อยู่ใต้ระนาบสะท้อนไม่ต้องวาด (ไม่งั้นพื้นบังทุกอย่างในภาพสะท้อน)
           // ตัดใน shader แทน renderer.clippingPlanes — การสลับ clippingPlanes ทุกเฟรมทำให้ three หาโปรแกรม shader ใหม่ของทุกวัสดุ (CPU +8 ms ต่อเฟรม วัดแล้ว)
@@ -115,7 +119,18 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
           vec3 uN = normalize(vUN); vec3 bw = pow(abs(uN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
           vec2 uvX = vUW.zy / uScale, uvY = vUW.xz / uScale, uvZ = vUW.xy / uScale;
           vec3 tc = texture2D(uCol, uvX).rgb * bw.x + texture2D(uCol, uvY).rgb * bw.y + texture2D(uCol, uvZ).rgb * bw.z;
-          diffuseColor.rgb *= mix(vec3(1.0), tc / uMean, uStr);
+          vec3 tn = tc / uMean;
+          if (uHp > 0.5) {
+            // high-pass: หารด้วยภาพเดียวกันที่ mip 5 (32 × 32 ช่องต่อรอบลาย — ยังเห็นคราบแต่ไม่เห็นเม็ดหิน) → คราบหาย เหลือเม็ดหิน
+            // ระดับ mip ตายตัว (textureLod) ไม่ใช่ bias — bias ไปบวกกับระดับที่ GPU เลือก ใกล้กล้องเลยได้สีเฉลี่ยทั้งภาพ (ไม่ตัดอะไรเลย) · ไกลกว่า mip 5 ใช้ระดับเดียวกับภาพจริง = ผิวเรียบ
+            float hpL = max(5.0, log2(max(max(length(dFdx(vUW)), length(dFdy(vUW))), 1e-6) / uScale * 1024.0));
+            vec3 tb = textureLod(uCol, uvX, hpL).rgb * bw.x + textureLod(uCol, uvY, hpL).rgb * bw.y + textureLod(uCol, uvZ, hpL).rgb * bw.z;
+            float lum = dot(tc / max(tb, vec3(0.004)), vec3(0.333));
+            // ความต่างสีระดับ 30–40 ม. (ผิวซ่อม รอยล้อ) จากภาพคราบเดิมที่ขยายใหญ่ — ห่างกันมากจนไม่เห็นเป็นตาราง
+            float wear = textureLod(uCol, vUW.xz / 37.0 + 0.17, 4.0).r / uMean.r;
+            tn = vec3(clamp(lum, 0.55, 1.5) * mix(1.0, wear, 0.25));
+          }
+          diffuseColor.rgb *= mix(vec3(1.0), tn, uStr);
           float wetM = uWet * uWetK * smoothstep(0.6, 0.9, bw.y) * step(0.0, uN.y);
           float puddle = smoothstep(0.42, 0.62, texture2D(uRgh, vUW.xz / 37.0 + 0.31).g);
           diffuseColor.rgb *= 1.0 - 0.38 * wetM;`)
@@ -127,7 +142,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
           {
             vec3 tX = texture2D(uNrm, uvX).xyz * 2.0 - 1.0, tY = texture2D(uNrm, uvY).xyz * 2.0 - 1.0, tZ = texture2D(uNrm, uvZ).xyz * 2.0 - 1.0;
             tX = vec3(tX.xy + uN.zy, abs(tX.z) * uN.x); tY = vec3(tY.xy + uN.xz, abs(tY.z) * uN.y); tZ = vec3(tZ.xy + uN.xy, abs(tZ.z) * uN.z);
-            vec3 wn = normalize(mix(uN, normalize(tX.zyx * bw.x + tY.xzy * bw.y + tZ.xyz * bw.z), uStr * (1.0 - 0.8 * wetM * puddle)));
+            vec3 wn = normalize(mix(uN, normalize(tX.zyx * bw.x + tY.xzy * bw.y + tZ.xyz * bw.z), uStr * (1.0 - 0.8 * wetM * puddle) * (1.0 - 0.75 * uHp)));
             normal = normalize(mat3(viewMatrix) * wn) * faceDirection;
           }`)
         .replace("#include <opaque_fragment>", `
@@ -154,7 +169,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       const f = FINISH[l.userData.finish as string];
       if (f) {
         m.roughness = f.rough; m.metalness = f.metal ?? 0; if (f.env) m.envMapIntensity = f.env;
-        if (f.set && sets[f.set] && !l.map) triplanar(m, sets[f.set], f.s ?? 3, f.wet ?? 0, f.str ?? 1);
+        if (f.set && sets[f.set] && !l.map) triplanar(m, sets[f.set], f.s ?? 3, f.wet ?? 0, f.str ?? 1, f.hp);
       }
       // ผิวที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ลายหินของลาน ฯลฯ): ไม่เปลี่ยนสี แต่หงายขึ้นแล้วเปียกได้
       if (!f?.set && l.map && !l.transparent) triplanar(m, sets.Concrete034, 3, 1, 0);
