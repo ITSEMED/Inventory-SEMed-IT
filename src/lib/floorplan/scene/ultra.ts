@@ -231,6 +231,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   }
   // ภาพสะท้อนวาดก่อนแผนที่เงาถูกสร้าง = WebGL "Mismatch between texture format and sampler type" (ต้นแบบ) — รอจนเงามีแผนที่แล้ว
   const shadowReady = (scene: THREE.Scene) => { let ok = false; scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow && l.shadow.map) ok = true; }); return ok; };
+  /** ไฟที่ทอดเงาของแต่ละฉาก (เก็บไว้ ไม่เดินทั้งฉากทุกเฟรม) — ภาพสะท้อนรอบทิศต้องรอให้ทุกดวงมีแผนที่เงา: เข้า Extreme แผนที่เงาถูกสร้างใหม่เป็น 8K ถ้าวาดก่อน = "Mismatch between texture format and sampler type" (เจอ 2569-10-16) */
+  const casters = new WeakMap<THREE.Scene, THREE.DirectionalLight[]>();
+  const shadowsAll = (scene: THREE.Scene) => { let ls = casters.get(scene); if (!ls) { ls = []; scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow) ls!.push(l); }); casters.set(scene, ls); } return ls.every((l) => !!l.shadow.map); };
 
   // ── ขั้นตอนหลังเรนเดอร์ (tier ≥ 2): N8AO วาดฉาก + AO → bloom → tone mapping/sRGB ──
   let composer: EffectComposer | null = null, ao: N8AOPass | null = null, bloom: UnrealBloomPass | null = null, grainU: { value: number } | null = null, grainN = 0;
@@ -387,7 +390,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       const want2k = tier === 4 && Object.keys(hiTex).length > 0;
       if (want2k !== on2k) { on2k = want2k; for (const [k, set] of Object.entries(sets)) { if (!set.u) continue; const t = on2k ? hiTex[k] : null; set.u.col.value = t?.[0] ?? set.col; set.u.rgh.value = t?.[1] ?? set.rgh; set.u.nrm.value = t?.[2] ?? set.nrm; } }
       const wantProbe = tier === 4; if (wantProbe !== probeOn) { probeOn = wantProbe; probeReady = false; probeFace = 0; if (!wantProbe) setVehicleProbe(null, 0); }
-      if (probeOn) { updateProbe(scene, cam); if (probeReady) setVehicleProbe(probeRT.texture, dark ? 0.45 : 0.8); }
+      if (probeOn && shadowsAll(scene)) { updateProbe(scene, cam); if (probeReady) setVehicleProbe(probeRT.texture, dark ? 0.45 : 0.8); }
       if (++treeTick % 12 === 0) for (const g of treeGroups) if (g.parent) trees.near(g, g.worldToLocal(camLocal.setFromMatrixPosition(cam.matrixWorld)), tier === 4);
       if (tier < 2) { renderer.render(scene, cam); return; }
       ensureComposer(scene, cam);
