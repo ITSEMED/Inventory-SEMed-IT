@@ -373,6 +373,9 @@
  */
 .nxfp.hud { position: fixed; inset: 0; z-index: 5; display: block; max-width: none; margin: 0; overflow: hidden; background: var(--nx-bg); --hud-top: 138px; --hud-bottom: 76px; }
 .nxfp.hud .nxfp-lay { display: block; }
+/* ปิดแอนิเมชันเข้าหน้า (nx-rise ใช้ transform) ในเต็มจอ: transform ทำให้ .nxfp-lay กลายเป็นกรอบอ้างอิงของเวทีที่วางแบบ absolute — ความสูง 0 เวทีหายทั้งจอ
+   (เจอตอนเปิดโหมดนำเสนอในแท็บเบื้องหลังที่แอนิเมชันยังไม่วิ่ง · กดเต็มจอภายใน 0.9 วิแรกหลังเปิดหน้าก็โดน) */
+.nxfp.hud > * { animation: none; }
 .nxfp.hud :is(.nxfp-pick, .nxfp-legend, .nxfb-hint, .nxfp-fs) { display: none; }
 .nxfp.hud .nxfp-stage { position: absolute; inset: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 .nxfp.hud .nxfb-view { position: absolute; inset: 0; height: auto; }
