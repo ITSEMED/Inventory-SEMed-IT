@@ -159,6 +159,8 @@ export interface FloorSceneHandle {
    * size "screen" = ขนาดกล่องฉากจริง (วาด 2 เท่าแล้วย่อ ขอบเนียน) · "4k" = 3840 × 2160 · null = ถ่ายไม่สำเร็จ
    */
   photo(size: "screen" | "4k"): Promise<Blob | null>;
+  /** โหมดนำเสนอ (ระดับแคมปัส): เล็งกล้องที่อาคาร b แล้วหมุนช้ารอบอาคารนั้นเรื่อย ๆ · null = กลับมุมแคมปัสปกติ */
+  setShowcase(b: number | null): void;
   dispose(): void;
 }
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
@@ -336,6 +338,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   /** ของที่ติดป้ายชนิดและไม่ได้ถูกเปิด/ปิดทุกเฟรม (บ้าน ต้นไม้ คนในชั้น) — ของที่ขยับ (part.live) ดูป้ายเองใน frame */
   const applyHideKinds = () => scene.traverse((o) => { const k = o.userData.hide as string | undefined; if (k) o.visible = !hideKinds.has(k); });
   const cur = { yaw: 0.75, el: 0.5, r: 150, x: 2, y: -1, z: 0 }, goal = { ...cur }, home = { x: 2, z: 0 };
+  /** โหมดนำเสนอ: ดัชนีอาคารที่กล้องหมุนรอบ (setShowcase) · null = ปกติ */
+  let showcase: number | null = null;
   /** เลื่อนจุดที่กล้องมองจาก (fx, fz) ไปตามแนวจอ dx, dy พิกเซล — ภาพตามนิ้ว/เมาส์ */
   function panTo(fx: number, fz: number, dx: number, dy: number) {
     const k = (2 * Math.tan((cam.fov * Math.PI) / 360) * cur.r) / Math.max(1, viewEl.clientHeight), s = Math.sin(cur.yaw), c = Math.cos(cur.yaw), up = dy / Math.max(0.35, Math.sin(cur.el));
@@ -763,7 +767,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   function aim() {
     const lv = level(), k = Math.max(1, 1.35 / (viewEl.clientWidth / Math.max(1, viewEl.clientHeight)));
-    if (lv === "campus") {
+    const sb = lv === "campus" && showcase !== null ? buildings[showcase] : undefined;
+    if (sb) {
+      // โหมดนำเสนอ: เล็งกลางความสูงของอาคาร ถอยพอให้เห็นทั้งหลังกับลานรอบ ๆ มองเฉียงลงพ้นหลังคาบ้านข้างเคียง (หมุนรอบใน frame)
+      const n = Math.max(1, sb.floors.length), big = Math.max(1, Math.max(sb.size?.[0] || PLATE_W, sb.size?.[1] || PLATE_D) / 30);
+      // กล้องสูงอย่างน้อย 30 ม. (สูงกว่าหลังคาทุกอาคารรวมของบนดาดฟ้า 115) — เดิมวงหมุนรอบ 123 ผ่านกลางยอด 115 แล้วจอขาวทั้งจอ
+      const y = n * 1.3, r = (40 + n * 5) * k * big;
+      Object.assign(goal, { x: sb.pos[0], z: sb.pos[1], y, r, el: Math.max(0.4, Math.asin(Math.min(0.95, (30 - y) / r))) });
+    } else if (lv === "campus") {
       // จัดให้ทุกอาคารอยู่ในกรอบ: เล็งกลางกลุ่มอาคาร ระยะตามระยะกระจาย
       let cx = 0, cz = 0, span = 40;
       if (buildings.length) {
@@ -935,7 +946,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const m of under.mats) m.opacity = (m.userData.base as number) * under.a;
     for (const d of under.pk) { let f = reduce ? d.ph : ((t / 5200) * d.sp + d.ph) % 1; if (d.dir < 0) f = 1 - f; d.m.position.copy(d.path.getPointAt(f)); }
     if (under.hub && !reduce) { under.hub.rotation.y = t / 1400; under.hub.rotation.x = t / 2300; }
-    if (view.spin && !drag && !pinDrag && !reduce && lv !== "floor" && !flat) goal.yaw += dt * 0.072;
+    if ((view.spin || (showcase !== null && lv === "campus")) && !drag && !pinDrag && !reduce && lv !== "floor" && !flat) goal.yaw += dt * 0.072;
     cur.yaw += (goal.yaw - cur.yaw) * k; cur.el += (goal.el - cur.el) * k; cur.x += (goal.x - cur.x) * k; cur.y += (goal.y - cur.y) * k; cur.z += (goal.z - cur.z) * k;
     cur.r += (goal.r / zoom - cur.r) * k;
     cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
@@ -1196,6 +1207,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },
     yaw() { return cur.yaw; },
+    setShowcase(i) { if (i === showcase) return; showcase = i; aim(); },
     snapshot() { if (dead) return Promise.resolve(null); shadowDirty = true; frame(performance.now()); return new Promise((res) => els.canvas.toBlob(res, "image/png")); },
     setQuality(q) { quality = q; size(); flush(); },
     setHideKinds(kinds) { hideKinds = new Set(kinds); applyHideKinds(); flush(); },

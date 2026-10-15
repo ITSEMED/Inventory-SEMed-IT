@@ -413,6 +413,23 @@
 }
 @media (prefers-reduced-motion: reduce) { .nxfp.hud :is(.nxfp-tb, .nxfp-cov, .nxfp-side) { transition: none; } }
 
+/*
+ * ── โหมดนำเสนอ (.nxfp.present — แบบ C ที่ผู้ใช้เลือก 2569-10-15, docs/mockups/floorplan-showcase-nx) ──
+ * เต็มจอ ซ่อนทุกแผง ป้ายลอย และแถบควบคุม · กล้องหมุนช้ารอบอาคารทีละหลัง (setShowcase) · การ์ดชื่ออาคารตัวใหญ่มุมซ้ายล่าง · ปุ่มออกมุมขวาบน
+ * ตัวหนังสือบนฉากเป็นสีขาวเสมอ (วางบนภาพ 3 มิติ ไม่ใช่พื้นของธีม) — เงาตัวอักษรช่วยให้อ่านได้บนฟ้าสว่าง
+ */
+.nxfp.present :is(.nxfp-head, .nxfb-dock, .nxfb-lift, .nxfb-tag, .nxfb-flab, .nxfb-fps, .nxfp-arms) { display: none !important; }
+.nxfp-pres { position: absolute; z-index: 9; left: 24px; bottom: 24px; display: grid; gap: 4px; max-width: min(460px, calc(100% - 48px)); color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .5), 0 0 2px rgb(0 0 0 / .4); pointer-events: none; }
+.nxfp-pres small { font-size: 13px; letter-spacing: .02em; opacity: .88; }
+.nxfp-pres strong { font-size: clamp(28px, 4vw, 44px); font-weight: 500; line-height: 1.1; }
+.nxfp-pres span { font-size: 15px; opacity: .92; }
+.nxfp-pres .dots { display: flex; gap: 6px; margin-top: 10px; }
+.nxfp-pres .dots i { width: 28px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .35); box-shadow: 0 1px 6px rgb(0 0 0 / .3); }
+.nxfp-pres .dots i.on { background: #fff; }
+.nxfp .nxfp-pres-x { position: absolute; z-index: 9; top: 16px; right: 16px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: rgb(15 18 22 / .6); color: #fff; font-size: 14px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; }
+.nxfp .nxfp-pres-x:hover { background: rgb(15 18 22 / .78); }
+@container (max-width: 620px) { .nxfp-pres { left: 16px; bottom: 16px; max-width: calc(100% - 32px); } }
+
 /* แถบการแก้ที่ยังไม่ได้บันทึก — ลอยทับขอบล่างของฉาก ไม่ดันปุ่มและฉากให้เลื่อนตอนโผล่ (เคยดันปุ่ม "เลิกวาง" ลงจนกดพลาดไปโดน "บันทึก") */
 .nxfp:not(.hud) .nxfp-stage { position: relative; }
 /* การแก้ที่ค้าง: แถวเกาะใต้แถบเครื่องมือ (เดิมลอยกลางล่างของฉาก ทับจุดที่เพิ่งวางของ) */

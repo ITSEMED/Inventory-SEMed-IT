@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast, Toaster } from "sonner";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Copy, Lock, LockOpen, Maximize, Move, RotateCcw, RotateCw, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Copy, Lock, LockOpen, Maximize, Move, Presentation, RotateCcw, RotateCw, Search, Trash2, X } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "./nx-floorplan.css";
 import { addPlacement, updateBuildingShape, createCampusProp, createDesk, createProp, deleteCampusProp, deleteDesk, deleteProp, linkPropAsset, movePlacement, saveCheckSequence, saveHiddenParts, saveRoomOpenings, setRoomFinish, removePlacement, renameRoom, updateCampusProp, updateDesk, updateProp, updateRoom } from "@/lib/actions/floorplan";
@@ -233,6 +233,11 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const [hud, setHud] = useState(false);
   const [fsEl, setFsEl] = useState<HTMLElement | null>(null);
   const [hudShow, setHudShow] = useState({ stats: false, tools: true, list: false });
+  /**
+   * โหมดนำเสนอ (แบบ C ที่ผู้ใช้เลือก 2569-10-15 — docs/mockups/floorplan-showcase-nx): เต็มจอ ซ่อนทุกแผง ป้ายลอย รถและคน · กล้องหมุนช้ารอบอาคารทีละหลัง วนทุก 20 วิ
+   * present = ดัชนีอาคารใน buildings ที่กำลังโชว์ · ออกจากเต็มจอ (Esc, F, ปุ่มออก) = จบโหมดเอง
+   */
+  const [present, setPresent] = useState<number | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [linking, setLinking] = useState(false);
   const [linkQ, setLinkQ] = useState("");
@@ -327,6 +332,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   useEffect(() => { try { if (localStorage.getItem("nxfp-clock") === "0") setClock(false); } catch { /* ไม่มีที่เก็บ = ใช้ค่าเริ่มต้น */ } }, []);
   /** ของในฉากที่ผู้ใช้ซ่อน (ชนิดใน HIDE_ROWS) และป้าย FPS — จำค่าไว้ในเครื่อง ใช้ดูว่าอะไรหนักบนเครื่องจริง */
   const [hideKinds, setHideKinds] = useState<string[]>([]);
+  /** โหมดนำเสนอซ่อนรถที่วิ่งและคนเพิ่มจากที่ผู้ใช้ซ่อนไว้ (ไม่จำลงเครื่อง — ออกจากโหมดแล้วกลับเป็นค่าเดิม) */
+  const presentHide = useMemo(() => [...new Set([...hideKinds, "car", "people"])], [hideKinds]);
   const [showFps, setShowFps] = useState(false);
   useEffect(() => {
     try {
@@ -415,7 +422,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
   }, [arm, rename, deskArm, propArm, openArm, camArm]);
   useEffect(() => {
-    const ch = () => { if (!document.fullscreenElement) { setHud(false); setFsEl(null); } };
+    const ch = () => { if (!document.fullscreenElement) { setHud(false); setFsEl(null); setPresent(null); } };
     document.addEventListener("fullscreenchange", ch); return () => document.removeEventListener("fullscreenchange", ch);
   }, []);
   function toggleHud() {
@@ -424,12 +431,30 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     if (!el || !el.requestFullscreen) { toast.error("เบราว์เซอร์นี้เปิดมุมมองเต็มจอไม่ได้"); return; }
     el.requestFullscreen().then(() => { setFsEl(el); setHud(true); }).catch(() => toast.error("เปิดมุมมองเต็มจอไม่สำเร็จ"));
   }
+  /** อาคารที่โชว์ได้ (มีชั้นในระบบ) ตามลำดับของรายการ — เริ่มที่ 115 (อาคารหลัก) */
+  const presentOrder = useMemo(() => buildings.map((x, i) => (x.floors.length > 0 ? i : -1)).filter((i) => i >= 0), [buildings]);
+  function startPresent() {
+    if (!presentOrder.length) return;
+    const el = rootRef.current?.closest(".nasx")?.parentElement ?? null;
+    if (!el || !el.requestFullscreen) { toast.error("เบราว์เซอร์นี้เปิดมุมมองเต็มจอไม่ได้"); return; }
+    if (level !== "campus") go(null, null);
+    setViewMenu(false);
+    const first = presentOrder.find((i) => buildings[i].code === "115") ?? presentOrder[0];
+    const begin = () => { setFsEl(el); setHud(true); setHudShow({ stats: false, tools: false, list: false }); setPresent(first); };
+    if (document.fullscreenElement === el) begin(); else el.requestFullscreen().then(begin).catch(() => toast.error("เปิดมุมมองเต็มจอไม่สำเร็จ"));
+  }
+  // โหมดนำเสนอ: อาคารถัดไปทุก 20 วินาที
+  useEffect(() => {
+    if (present === null || presentOrder.length < 2) return;
+    const t = setTimeout(() => { const k = presentOrder.indexOf(present); setPresent(presentOrder[(k + 1) % presentOrder.length]); }, 20000);
+    return () => clearTimeout(t);
+  }, [present, presentOrder]);
   // เต็มจอ: F เข้า-ออก · H ซ่อน/แสดงแผงทั้งหมด (ไม่ทำงานตอนพิมพ์ในช่องกรอก)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [role='dialog']")) return;
       if (e.key === "f" || e.key === "F") toggleHud();
-      else if (hud && (e.key === "h" || e.key === "H")) setHudShow((s) => (s.stats || s.tools || s.list ? { stats: false, tools: false, list: false } : { stats: false, tools: true, list: true }));
+      else if (hud && present === null && (e.key === "h" || e.key === "H")) setHudShow((s) => (s.stats || s.tools || s.list ? { stats: false, tools: false, list: false } : { stats: false, tools: true, list: true }));
     };
     document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
   });
@@ -1082,7 +1107,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const emptyBuilding = buildings.some((x) => x.floors.length === 0);
 
   return (
-    <div className={`nxfp nxfb nx-enter${level === "campus" && !unsupported && !emptyBuilding ? " at-campus" : ""}${edit ? " ed" : ""}${dirty > 0 || saving || (edit && histN.redo > 0) ? " has-pend" : ""}${hud ? ` hud${hudShow.stats ? " h-stats" : ""}${hudShow.tools ? " h-tools" : ""}${hudShow.list ? " h-list" : ""}` : ""}`} ref={rootRef}>
+    <div className={`nxfp nxfb nx-enter${level === "campus" && !unsupported && !emptyBuilding ? " at-campus" : ""}${edit ? " ed" : ""}${dirty > 0 || saving || (edit && histN.redo > 0) ? " has-pend" : ""}${present !== null ? " present" : ""}${hud ? ` hud${hudShow.stats ? " h-stats" : ""}${hudShow.tools ? " h-tools" : ""}${hudShow.list ? " h-list" : ""}` : ""}`} ref={rootRef}>
       <div className="nxfp-head">
         <nav className="nxfp-path" aria-label="ตำแหน่งที่กำลังดู">
           {crumbs.map((c, i) => (
@@ -1172,6 +1197,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <button className="nxfp-ic" aria-label="ซูมออก" onClick={() => stageRef.current?.zoomBy(0.77)}>−</button>
               <button className="nxfp-ic" aria-label="ซูมเข้า" onClick={() => stageRef.current?.zoomBy(1.3)}>+</button>
               <button className="nxfp-ic" aria-label="รีเซ็ตมุมมอง" title="รีเซ็ตมุมมอง" onClick={() => stageRef.current?.resetView()}><RotateCcw size={17} aria-hidden="true" /></button>
+              {!unsupported && !canAct && presentOrder.length > 0 && <button className="nxfp-ic txt nxfp-fs" title="นำเสนอเต็มจอ: หมุนรอบทีละอาคาร อาคารละ 20 วินาที ซ่อนแผง รถ และคน · กด Esc เพื่อออก" onClick={startPresent}><Presentation size={16} aria-hidden="true" /> นำเสนอ</button>}
               {!unsupported && <button className="nxfp-ic txt nxfp-fs" aria-pressed={hud} title="มุมมองเต็มจอ (กด F) · ในเต็มจอกด H เพื่อซ่อนหรือแสดงแผงทั้งหมด" onClick={toggleHud}><Maximize size={16} aria-hidden="true" /> เต็มจอ</button>}
             </div>
           </div>
@@ -1185,7 +1211,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={hideKinds} showFps={showFps} atmos={atmos} ultra={ultraOn ? ultraTier : 0} pixelCap={ultraOn ? 1.5 : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={present !== null ? presentHide : hideKinds} showcase={present} showFps={showFps} atmos={atmos} ultra={ultraOn ? ultraTier : 0} pixelCap={ultraOn ? 1.5 : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -1193,6 +1219,18 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 onProp: (id) => { setProp(id); setOpenSel(null); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setSel(null); setDesk(null); } },
                 onOpening: placeOpening, onOpeningPick: (ri, i) => { setOpenSel({ ri, i }); setSel(null); setDesk(null); setProp(null); } }} onUnsupported={() => setUnsupported(true)}
               extra={<>
+                {present !== null && buildings[present] && (() => {
+                  const x = buildings[present], n = x.floors.reduce((k, fl) => k + fl.placements.length, 0);
+                  return <>
+                    <div className="nxfp-pres" aria-live="polite">
+                      <small>SEMed Living Care · โรงพยาบาลซีเมดลีฟวิ่งแคร์</small>
+                      <strong>{x.code === "HOSPITAL" ? "โรงพยาบาล" : x.name}</strong>
+                      <span>{x.floors.length} ชั้น · อุปกรณ์บนผัง {n} เครื่อง</span>
+                      {presentOrder.length > 1 && <div className="dots" aria-hidden="true">{presentOrder.map((i) => <i key={i} className={i === present ? "on" : undefined} />)}</div>}
+                    </div>
+                    <button type="button" className="nxfp-pres-x" data-ui="" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else setPresent(null); }}>ออก (Esc)</button>
+                  </>;
+                })()}
                 {viewMenu && (
                   <div className="nxfp-vmenu" data-ui="" role="group" aria-label="ตัวเลือกมุมมอง">
                     <button className="row" role="switch" aria-checked={spin} onClick={() => setSpin(!spin)}>หมุนอัตโนมัติ<i className="sw" aria-hidden="true" /></button>

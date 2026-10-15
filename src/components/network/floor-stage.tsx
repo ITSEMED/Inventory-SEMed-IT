@@ -38,8 +38,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   pixelCap?: number;
   onUltra?: (state: "loading" | "on" | "fail") => void;
   onUltraSlow?: () => void;
+  /** โหมดนำเสนอ: ดัชนีอาคารที่กล้องหมุนรอบ · null/ไม่ใส่ = ปกติ */
+  showcase?: number | null;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, ultra = 0, pixelCap = 2, onUltra, onUltraSlow, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, ultra = 0, pixelCap = 2, onUltra, onUltraSlow, showcase = null, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -105,6 +107,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const hideKey = (hideKinds ?? []).join("|");
   useEffect(() => { handle.current?.setHideKinds(hideKey ? hideKey.split("|") : []); }, [hideKey, ready]);
   useEffect(() => { handle.current?.setQuality(pixelCap); }, [pixelCap, ready]);
+  useEffect(() => { handle.current?.setShowcase(showcase); }, [showcase, ready]);
   // โหมด Ultra: ฉากใหม่ (frame เปลี่ยน) ก็ต้องเปิดซ้ำ — ready เปลี่ยนทุกครั้งที่ฉากถูกสร้าง
   useEffect(() => {
     const h = handle.current; if (!h) return;
