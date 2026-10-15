@@ -56,6 +56,8 @@ CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY-NC-SA 4.0: http
 
 ## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)
 
+`ultra/2k/*.webp` (ระดับ Extreme — 2569-10-15): ชุดเดียวกับตารางด้านล่าง ความละเอียด 2K จาก ambientCG (CC0) แปลงเป็น WebP ด้วยสูตรเดียวกับ `pack.py`
+
 แปลงจากไฟล์ต้นฉบับ 1K: ลายผิวเป็น WebP · ท้องฟ้า HDR ตัดค่าสว่างจัด (ดวงอาทิตย์) และย่อเหลือ 512×256 (สคริปต์ `docs/floorplan-ultra-prototype/pack.py`)
 
 | ไฟล์ | ใช้เป็น | ต้นฉบับ | สัญญาอนุญาต | ที่มา |

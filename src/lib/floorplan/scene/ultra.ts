@@ -65,7 +65,7 @@ const BASE = "/models/floorplan/ultra/";
 /** ระนาบของภาพสะท้อนพื้นเปียก: เหนือผิวถนน (-0.25) และขอบทาง (-0.16) — ผิวที่สูงกว่าระนาบจะบังภาพสะท้อนทั้งหมด */
 const REFL_Y = -0.14;
 
-interface TexSet { col: THREE.Texture; rgh: THREE.Texture; nrm: THREE.Texture; mean: THREE.Vector3 }
+interface TexSet { col: THREE.Texture; rgh: THREE.Texture; nrm: THREE.Texture; mean: THREE.Vector3; /** uniform ร่วมของทุกวัสดุที่ใช้ชุดนี้ — Extreme สลับเป็นภาพ 2K ที่นี่ที่เดียว */ u?: { col: { value: THREE.Texture }; rgh: { value: THREE.Texture }; nrm: { value: THREE.Texture } } }
 interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number; /** ต้นไม้เดิมที่ถูกแทนด้วยต้นไม้สมจริง — มองไม่เห็นตลอด */ hide?: boolean; /** ความแรงของภาพสะท้อนท้องฟ้าเฉพาะวัสดุนี้ (ผูก envMap ตรง — scene.environment ไม่ใช้ envMapIntensity ของวัสดุ) */ env?: number }
 
 /** โหลดลายผิวและท้องฟ้า (~4.6 MB ครั้งแรก เบราว์เซอร์เก็บในแคช) แล้วสร้างเครื่องวาด */
@@ -82,7 +82,9 @@ export async function loadUltra(renderer: THREE.WebGLRenderer): Promise<UltraEng
   await Promise.all((["day", "rain", "night"] as const).map(async (k) => { const h = await hl.loadAsync(`${BASE}sky-${k}.hdr`); h.mapping = THREE.EquirectangularReflectionMapping; skies[k] = pm.fromEquirectangular(h).texture; h.dispose(); }));
   pm.dispose();
   const trees = await loadTrees(renderer);
-  return createEngine(renderer, sets, skies, trees);
+  // Extreme: ลายผิว 2K (ambientCG ชุดเดียวกัน · public/models/floorplan/ultra/2k) โหลดเมื่อเปิด Extreme ครั้งแรก
+  const load2k = () => Promise.all(SETS.map(async (k) => [k, await Promise.all([tex(`2k/${k}-color.webp`, true), tex(`2k/${k}-roughness.webp`, false), tex(`2k/${k}-normal.webp`, false)])] as const));
+  return createEngine(renderer, sets, skies, trees, load2k);
 }
 
 /** สีเฉลี่ยของลายผิว (ค่าเชิงเส้น) — ลายคูณสีเดิมของวัสดุโดยสีรวมไม่เปลี่ยน */
@@ -95,7 +97,7 @@ function meanLinear(img: CanvasImageSource): THREE.Vector3 {
   return new THREE.Vector3(Math.max(m[0], 0.02), Math.max(m[1], 0.02), Math.max(m[2], 0.02));
 }
 
-function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>, trees: TreeKit): UltraEngine {
+function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>, trees: TreeKit, load2k: () => Promise<(readonly [string, THREE.Texture[]])[]>): UltraEngine {
   let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear", hq = false, hqScene: THREE.Scene | null = null;
   // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
@@ -106,7 +108,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
 
   function triplanar(m: THREE.MeshStandardMaterial, set: TexSet, scale: number, wetK: number, str: number, hp = false) {
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uCol: { value: set.col }, uRgh: { value: set.rgh }, uNrm: { value: set.nrm }, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U.wet, uWetK: { value: wetK }, uStr: { value: str }, uHp: { value: hp ? 1 : 0 }, uRefl: U.refl, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflPass: U.reflPass, uReflPx: U.reflPx });
+      Object.assign(sh.uniforms, { uCol: (set.u ??= { col: { value: set.col }, rgh: { value: set.rgh }, nrm: { value: set.nrm } }).col, uRgh: set.u.rgh, uNrm: set.u.nrm, uMean: { value: set.mean }, uScale: { value: scale }, uWet: U.wet, uWetK: { value: wetK }, uStr: { value: str }, uHp: { value: hp ? 1 : 0 }, uRefl: U.refl, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflPass: U.reflPass, uReflPx: U.reflPx });
       sh.vertexShader = "varying vec3 vUW; varying vec3 vUN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
         vec4 uwp = vec4(transformed, 1.0); vec3 un = objectNormal;
         #ifdef USE_BATCHING
@@ -268,6 +270,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   const beamK = { value: 0 };
   /** กลุ่มต้นไม้สมจริงในฉาก — Extreme สลับไม้ใหญ่ในป่าที่ใกล้กล้องเป็นต้นจริงทุก 12 เฟรม (ultra-trees.ts near) */
   let treeGroups: THREE.Group[] = [], treeTick = 0;
+  let hi2k: Promise<boolean> | null = null, on2k = false; const hiTex: Record<string, THREE.Texture[]> = {};
   const camLocal = new THREE.Vector3();
   const beamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uK: beamK },
@@ -367,6 +370,10 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       if (hqScene !== scene) { shadow(scene, true); hqScene = scene; }
       beamK.value = tier === 4 && dark ? (weather === "rain" || weather === "fog" ? 0.34 : 0.2) : 0; beamMat.visible = beamK.value > 0;
       // ภาพสะท้อนรอบทิศ: เปิด/ปิดตามระดับ (รถคมชัดเปลี่ยนแผนที่สะท้อนตาม — campus-models.ts)
+      // ลายผิว 2K: โหลดครั้งแรกที่เข้า Extreme (เบื้องหลัง ระหว่างนั้นใช้ 1K) · ออกจาก Extreme สลับกลับ 1K
+      if (tier === 4 && !hi2k) hi2k = load2k().then((list) => { for (const [k, t] of list) hiTex[k] = t; return true; }).catch(() => false);
+      const want2k = tier === 4 && Object.keys(hiTex).length > 0;
+      if (want2k !== on2k) { on2k = want2k; for (const [k, set] of Object.entries(sets)) { if (!set.u) continue; const t = on2k ? hiTex[k] : null; set.u.col.value = t?.[0] ?? set.col; set.u.rgh.value = t?.[1] ?? set.rgh; set.u.nrm.value = t?.[2] ?? set.nrm; } }
       const wantProbe = tier === 4; if (wantProbe !== probeOn) { probeOn = wantProbe; probeReady = false; probeFace = 0; if (!wantProbe) setVehicleProbe(null, 0); }
       if (probeOn) { updateProbe(scene, cam); if (probeReady) setVehicleProbe(probeRT.texture, dark ? 0.45 : 0.8); }
       if (++treeTick % 12 === 0) for (const g of treeGroups) if (g.parent) trees.near(g, g.worldToLocal(camLocal.setFromMatrixPosition(cam.matrixWorld)), tier === 4);
@@ -382,7 +389,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); probeRT.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); for (const t of Object.values(hiTex)) for (const x of t) x.dispose(); probeRT.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }
