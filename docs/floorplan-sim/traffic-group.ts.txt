@@ -1,0 +1,9 @@
+import { readFileSync } from "node:fs";
+import { speedFactors, pedWaits } from "C:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/src/lib/floorplan/campus-traffic.pure";
+const snaps = JSON.parse(readFileSync(process.argv[2], "utf8")); const s = snaps.find((q: any) => Math.abs(q.t - +process.argv[3]) < 0.3);
+const V = s.vehicles, k = V.findIndex((v: any) => v.id === +process.argv[4]);
+const Wk = s.walkers.filter((w: any) => w.shown && w.y < 1).map((w: any) => ({ i: w.i, x: w.x, z: w.z, hx: w.hx, hz: w.hz }));
+console.log("car", JSON.stringify(V[k]));
+console.log("f all", speedFactors(V, Wk, [])[k].toFixed(2), "no walkers", speedFactors(V, [], [])[k].toFixed(2), "only this car", speedFactors([V[k]], Wk, [])[0].toFixed(2));
+const near = Wk.filter((w: any) => Math.hypot(w.x - V[k].x, w.z - V[k].z) < 6); console.log("near walkers", JSON.stringify(near));
+console.log("without near", speedFactors(V, Wk.filter((w: any) => !near.includes(w)), [])[k].toFixed(2));

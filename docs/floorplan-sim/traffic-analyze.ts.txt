@@ -1,0 +1,34 @@
+// ใครรอใคร: ตัดรถ/คนทีละตัวแล้วดูว่า f ของรถที่ติดกลับมาไหม · คน: pedWaits ด้วย ahead = ตำแหน่ง + ทิศ × 0.9
+import { readFileSync } from "node:fs";
+import { speedFactors, pedWaits, type Rect } from "C:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/src/lib/floorplan/campus-traffic.pure";
+const snaps = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const ROAD_Z0 = -150, ROAD_LEN = 290, SOI40 = -22.5;
+const BANDS: Rect[] = [{ x0: 21.85, x1: 26.6, z0: ROAD_Z0, z1: ROAD_Z0 + ROAD_LEN }, { x0: SOI40 - 3.0, x1: SOI40 + 3.0, z0: ROAD_Z0, z1: ROAD_Z0 + ROAD_LEN }, { x0: SOI40 + 3.0, x1: 21.85, z0: 13.3, z1: 16.95 }];
+const CW: Rect[] = [{ x0: 21.7, x1: 26.4, z0: 8, z1: 11 }, { x0: 21.7, x1: 26.4, z0: -10, z1: -7 }];
+const box = { x0: +process.argv[3] || 14, x1: +process.argv[4] || 32, z0: +process.argv[5] || 5, z1: +process.argv[6] || 22 };
+const pick = (t: number) => snaps.find((s: any) => Math.abs(s.t - t) < 0.3);
+for (const t of process.argv.slice(7).map(Number)) {
+  const s = pick(t); if (!s) continue;
+  const V = s.vehicles, Wk = s.walkers.filter((w: any) => w.shown && w.y < 1).map((w: any) => ({ i: w.i, x: w.x, z: w.z, hx: w.hx, hz: w.hz }));
+  const inB = (x: number, z: number) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1;
+  console.log(`\n=== t ${s.t.toFixed(1)}`);
+  const base = speedFactors(V, Wk, CW);
+  V.forEach((v: any, k: number) => {
+    if (!inB(v.x, v.z)) return;
+    const why: string[] = [];
+    if (base[k] < 0.5) {
+      V.forEach((o: any, j: number) => { if (j === k) return; const f = speedFactors(V.filter((_: any, q: number) => q !== j), Wk, CW)[j < k ? k - 1 : k]; if (f > base[k] + 0.3) why.push(`car${o.id}`); });
+      Wk.forEach((w: any, j: number) => { const f = speedFactors(V, Wk.filter((_: any, q: number) => q !== j), CW)[k]; if (f > base[k] + 0.3) why.push(`ped${w.i}`); });
+      if (speedFactors(V, Wk, [])[k] > base[k] + 0.3) why.push("crosswalk");
+    }
+    console.log(`car ${v.id} @${v.x.toFixed(1)},${v.z.toFixed(1)} h${v.hx.toFixed(1)},${v.hz.toFixed(1)} f=${base[k].toFixed(2)} ${why.join(" ")}`);
+  });
+  for (const w of Wk) {
+    if (!inB(w.x, w.z) || (!w.hx && !w.hz)) continue;
+    const at = { x: w.x, z: w.z }, ahead = { x: w.x + w.hx * 0.9, z: w.z + w.hz * 0.9 };
+    const vv = V.map((v: any, k: number) => ({ ...v, f: base[k] }));
+    const waits = pedWaits(at, ahead, vv, BANDS, CW); const why: string[] = [];
+    if (waits) vv.forEach((v: any, j: number) => { if (!pedWaits(at, ahead, vv.filter((_: any, q: number) => q !== j), BANDS, CW)) why.push(`car${v.id}`); });
+    console.log(`ped ${w.i} @${w.x.toFixed(1)},${w.z.toFixed(1)} h${w.hx.toFixed(2)},${w.hz.toFixed(2)} waits=${waits} ${why.join(" ")}`);
+  }
+}

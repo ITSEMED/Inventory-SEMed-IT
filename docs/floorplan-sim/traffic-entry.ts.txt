@@ -1,0 +1,54 @@
+// จำลองจราจรแคมปัส 600 วินาทีด้วยของวางจริง (อ่านอย่างเดียว) — นับรถค้าง คนค้าง รถ/คนทะลุของ
+import { buildCampusEnv, buildCampusProps } from "@/lib/floorplan/scene/campus-env";
+import { trafficBoard, walkerSensor } from "@/lib/floorplan/scene/door-sensors";
+import { walkObstacles, inBox, bodyClear, type WalkBox } from "@/lib/floorplan/campus-walk.pure";
+
+declare const DATA: { props: any[] };
+const W = window as unknown as Record<string, any>;
+const people = { shirt: [0x3f6fc4, 0xc0413b, 0x2f9e6b], pants: [0x333a44], skin: [0xe0b48a], hair: [0x222222], shoe: 0x222222 };
+function run() {
+  const props = W.PROPS ?? DATA.props;
+  const env = buildCampusEnv(false, people as any, false); env.reroute?.(props);
+  const cp = buildCampusProps(props, false, { people: people as any, still: false });
+  // ของแข็งสำหรับรถ: ทุกอย่างที่ไม่ใช่พื้น (ขนาดจริง) + หลังคาจอดรถทั้งผืน
+  const hard: (WalkBox & { type: string; id: number })[] = [];
+  const solid = walkObstacles(props, 0);
+  let k = 0;
+  for (const p of props) { /* map boxes back to props for names */ }
+  const named = props.filter((p: any) => !["parking", "paved", "gravel", "walkway", "lawn", "grass", "slope", "lotempty", "canopy", "gate", "wicket", "ramp"].includes(p.type));
+  for (const p of props) {
+    const t = (p.rotation * Math.PI) / 180;
+    if (p.type === "canopy") hard.push({ x: p.x, z: p.z, hw: p.w / 2, hd: p.d / 2, c: Math.cos(t), s: Math.sin(t), type: "canopy", id: p.id });
+  }
+  const solidNamed = solid.map((b) => { const p = props.find((q: any) => Math.abs(q.x - b.x) < 1e-6 && Math.abs(q.z - b.z) < 1e-6); return { ...b, type: p?.type ?? "parkedcar", id: p?.id ?? -1 }; });
+  const all = [...solidNamed, ...hard];
+  const dt = 0.05, N = (W.SECS ?? 600) / dt;
+  const stuckV = new Map<number, number>(), stuckP = new Map<number, { t: number; x: number; z: number }>();
+  const ev: any[] = []; const hitSeen = new Set<string>();
+  for (let s = 0; s < N; s++) {
+    const ts = s * dt;
+    env.update?.(ts, dt); cp.update?.(ts, dt);
+    const vs = [...trafficBoard.env, ...trafficBoard.lots];
+    for (const v of vs) {
+      // ทะลุ: มุมรถ 4 มุม + กลาง
+      const px = -v.hz, pz = v.hx, hl = v.len / 2 - 0.15, hw = v.half - 0.1;
+      const pts = [[0, 0], [hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw]].map(([a, b]) => [v.x + v.hx * a + px * b, v.z + v.hz * a + pz * b]);
+      for (const b of all) if (!(b.type === "canopy" && v.half < 0.8) && !(b.type === "bikes" && v.half < 0.8) && !bodyClear([b], v.x, v.z, v.hx, v.hz, v.half - 0.05, v.len / 2 - 0.1)) { const key = `v${v.id}-${b.type}${b.id}`; if (!hitSeen.has(key)) { hitSeen.add(key); ev.push({ t: +ts.toFixed(1), kind: "carHit", v: v.id, obj: b.type, objId: b.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], objAt: [+b.x.toFixed(1), +b.z.toFixed(1)] }); } }
+      if (v.f < 0.05) { const t0 = (stuckV.get(v.id) ?? 0) + dt; stuckV.set(v.id, t0); if (Math.abs(t0 - 20) < dt / 2) ev.push({ t: +ts.toFixed(1), kind: "carStuck20", v: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], near: nearP(v.x, v.z) }); if (false) W.SNAP = { t: ts, vehicles: vs.map((q) => ({ ...q })), walkers: Array.from({ length: walkerSensor.n }, (_, i) => ({ i, x: walkerSensor.x[i], z: walkerSensor.z[i], hx: walkerSensor.hx[i], hz: walkerSensor.hz[i], shown: walkerSensor.shown[i], y: walkerSensor.y[i] })) }; }
+      else stuckV.set(v.id, 0);
+    }
+    if (W.SNAPT && !W.SNAPS) W.SNAPS = []; if (W.SNAPT && ts >= W.SNAPT[0] && ts <= W.SNAPT[1] && s % 10 === 0) W.SNAPS.push({ t: ts, vehicles: vs.map((q) => ({ ...q, probe: q.probe?.map((r) => ({ ...r })) })), walkers: Array.from({ length: walkerSensor.n }, (_, i) => ({ i, x: walkerSensor.x[i], z: walkerSensor.z[i], hx: walkerSensor.hx[i], hz: walkerSensor.hz[i], shown: walkerSensor.shown[i], y: walkerSensor.y[i] })) });
+    for (let i = 0; i < walkerSensor.n; i++) {
+      if (!walkerSensor.shown[i]) { stuckP.delete(i); continue; }
+      const x = walkerSensor.x[i], z = walkerSensor.z[i], moving = walkerSensor.hx[i] || walkerSensor.hz[i];
+      const o = stuckP.get(i);
+      if (moving && o && Math.hypot(o.x - x, o.z - z) < 0.01) { o.t += dt; if (Math.abs(o.t - 20) < dt / 2) ev.push({ t: +ts.toFixed(1), kind: "pedStuck20", p: i, at: [+x.toFixed(1), +z.toFixed(1)], cars: vs.filter((v) => Math.hypot(v.x - x, v.z - z) < 12).map((v) => ({ id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], f: +v.f.toFixed(2) })) }); }
+      else stuckP.set(i, { t: 0, x, z });
+      if (walkerSensor.y[i] < 1) for (const b of solidNamed) if (inBox({ ...b, hw: b.hw - 0.05, hd: b.hd - 0.05 }, x, z)) { const key = `p${i}-${b.type}${b.id}`; if (!hitSeen.has(key)) { hitSeen.add(key); ev.push({ t: +ts.toFixed(1), kind: "pedHit", p: i, obj: b.type, objId: b.id, at: [+x.toFixed(1), +z.toFixed(1)] }); } }
+    }
+  }
+  function nearP(x: number, z: number) { const out: any[] = []; for (let i = 0; i < walkerSensor.n; i++) if (walkerSensor.shown[i] && Math.hypot(walkerSensor.x[i] - x, walkerSensor.z[i] - z) < 10) out.push([i, +walkerSensor.x[i].toFixed(1), +walkerSensor.z[i].toFixed(1)]); return out; }
+  return ev;
+}
+try { W.result = run(); W.result.push({ kind: 'snap', snaps: W.SNAPS }); } catch (e: any) { W.result = { error: String(e?.stack ?? e) }; }
+W.done = true;

@@ -1,0 +1,5 @@
+import { readFileSync } from "node:fs";
+import { campusPositions, campusRotation } from "C:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/src/lib/floorplan/floor-view.pure";
+const d = JSON.parse(readFileSync("C:/Users/IT/AppData/Local/Temp/claude/c--Users-IT-Documents-GitHub-Inventory-SEMed-IT/c05297a7-6133-4701-a298-4a49e4c9974e/scratchpad/bench/realdata.json", "utf8"));
+const pos = campusPositions(d.sites.map((s: any) => s.code), d.sites.map((s: any) => [s.w, s.h]));
+d.sites.forEach((s: any, i: number) => console.log(s.code, "pos", pos[i], "rot", campusRotation(s.code), "size", s.w, s.h));

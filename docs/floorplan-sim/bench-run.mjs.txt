@@ -1,0 +1,58 @@
+// node run.mjs <tier 0-3> <day|night> <clear|rain> <shot|perf|both> [prefix] [views=a,b]
+// หน้าต่าง Chromium จริง 1920×1080 ไม่จำกัดเฟรม · env EXP='{"k":1}' → window.EXP (ทดลองค่าในโค้ด)
+import { createRequire } from "node:module";
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+const repoDir = "c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT";
+const rq = createRequire(repoDir + "/package.json");
+const { build } = rq("esbuild"), { chromium } = rq("playwright");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const [tier = "3", tod = "day", wx = "clear", mode = "both", pre = `${tier}-${tod}-${wx}`, viewSel = ""] = process.argv.slice(2);
+const bundle = path.join(here, "bench.bundle.js");
+if (!process.env.NOBUILD) await build({ entryPoints: [path.join(here, "entry.ts")], bundle: true, outfile: bundle, format: "iife", logLevel: "error", nodePaths: [repoDir + "/node_modules"], loader: { ".glsl": "text" },
+  alias: { "@": (process.env.SRC || repoDir + "/src") }, plugins: [{ name: "shim", setup(b) { b.onResolve({ filter: /^three$/ }, (a) => a.importer.endsWith("shim.ts") ? undefined : ({ path: path.join(here, "shim.ts") })); b.onResolve({ filter: /^three-real$/ }, () => ({ path: repoDir + "/node_modules/three/build/three.module.js" })); b.onResolve({ filter: /^server-only$/ }, () => ({ path: path.join(here, "empty.js") })); } }],
+  define: { DATA: readFileSync(path.join(here, "realdata.json"), "utf8"), "process.env.NODE_ENV": '"production"' } });
+const W = 1920, H = 1080;
+const html = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#0b0f14;overflow:hidden}#v{position:relative;width:${W}px;height:${H}px}#c{width:100%;height:100%;display:block}#o{position:absolute;inset:0;pointer-events:none}</style><div id="v"><canvas id="c"></canvas><div id="o"></div></div>
+<script>window.CFG={tier:${+tier},dark:${tod === "night"},wx:${JSON.stringify(wx)}};window.EXP=${process.env.EXP || "{}"};</script><script src="/b.js"></script>`;
+const browser = await chromium.launch({ headless: false, args: ["--use-angle=d3d11", "--enable-webgl", "--ignore-gpu-blocklist", "--disable-gpu-vsync", "--disable-frame-rate-limit", `--window-size=${W + 40},${H + 140}`] });
+const page = await browser.newPage({ viewport: { width: W, height: H } });
+const errs = []; page.on("pageerror", (e) => errs.push(String(e))); page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errs.push(m.text().slice(0, 300)); });
+await page.route("http://fp.test/**", (r) => {
+  const u = decodeURIComponent(new URL(r.request().url()).pathname);
+  if (u === "/") return r.fulfill({ body: html, contentType: "text/html" });
+  if (u === "/b.js") return r.fulfill({ body: readFileSync(bundle), contentType: "text/javascript" });
+  const f = path.join(repoDir, "public", u);
+  return existsSync(f) ? r.fulfill({ body: readFileSync(f) }) : r.fulfill({ status: 404 });
+});
+await page.goto("http://fp.test/");
+await page.waitForFunction(() => window.ready || window.fail, null, { timeout: 180000 });
+const fail = await page.evaluate(() => window.fail); if (fail) { console.log("FAIL", fail, errs); await browser.close(); process.exit(1); }
+let VIEWS = JSON.parse(readFileSync(path.join(here, "views.json"), "utf8"));
+if (viewSel && viewSel !== "live") VIEWS = VIEWS.filter(([n]) => viewSel.split(",").includes(n));
+if (viewSel !== "live") await page.evaluate((v) => { window.CAM = v; }, VIEWS[0][1]);
+await page.waitForTimeout(+(process.env.SETTLE || 10000));
+const sum = (name, f) => {
+  const dts = f.map((x) => x.dt).sort((a, b) => a - b), w = f.map((x) => x.work).sort((a, b) => a - b), q = (a, p) => a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? 0;
+  const span = f.length ? (f[f.length - 1].t - f[0].t) / 1000 : 0;
+  return { name, fps: +(f.length / (span || 1)).toFixed(1), dtMed: +q(dts, 0.5).toFixed(2), dt95: +q(dts, 0.95).toFixed(2), dtMax: +(dts[dts.length - 1] ?? 0).toFixed(1), over22: f.filter((x) => x.dt > 22.2).length, workMed: +q(w, 0.5).toFixed(2) };
+};
+const take = async (ms) => { await page.evaluate(() => { window.frames.length = 0; }); await page.waitForTimeout(ms); return page.evaluate(() => window.frames.slice()); };
+const out = { tier: +tier, tod, wx, exp: process.env.EXP || "" };
+if (mode !== "shot") {
+  out.idle = sum("still", await take(5000));
+  await page.evaluate(() => { window.CAM = null; window.ORBIT = { c: [6, 4, 0], r: 58, h: 22, w: 0.35, a0: -0.6 }; });
+  out.orbit = sum("orbit", await take(6000));
+  await page.evaluate(() => { window.ORBIT = null; });
+  out.info = await page.evaluate(() => ({ calls: window.R.info.render.calls, tris: window.R.info.render.triangles, programs: window.R.info.programs?.length }));
+}
+if (viewSel === "live") { mkdirSync(path.join(here, "shots"), { recursive: true }); for (let i = 0; i < +(process.env.NSHOT || 3); i++) { await page.waitForTimeout(+(process.env.GAP || 6000)); await page.screenshot({ path: path.join(here, "shots", `${pre}-live${i}.png`) }); if (process.env.NSHOT) console.log(i, await page.evaluate(() => { const c = window.CAMOBJ; return c ? c.position.toArray().map((v) => +v.toFixed(1)) : null; })); } }
+else if (mode !== "perf") {
+  mkdirSync(path.join(here, "shots"), { recursive: true });
+  for (const [name, v] of VIEWS) { await page.evaluate((v) => { window.CAM = v; }, v); await page.waitForTimeout(1500); await page.screenshot({ path: path.join(here, "shots", `${pre}-${name}.png`) }); }
+}
+out.canvases = await page.evaluate(() => document.querySelectorAll("#v canvas").length);
+out.errs = [...new Set(errs)].filter((e) => !e.includes("X4122")).slice(0, 8);
+console.log(JSON.stringify(out));
+await browser.close();

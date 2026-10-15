@@ -1,0 +1,26 @@
+// node run.mjs [secs] — จำลองจราจร พิมพ์เหตุการณ์ (ใช้ realdata.json ของชุดวัด bench)
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+const repoDir = process.env.REPO || "c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT";
+const rq = createRequire("c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/package.json");
+const { build } = rq("esbuild"), { chromium } = rq("playwright");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const secs = +(process.argv[2] || 600);
+const data = readFileSync(path.join(here, "../bench/realdata.json"), "utf8");
+await build({ entryPoints: [path.join(here, "entry.ts")], bundle: true, outfile: path.join(here, "sim.js"), format: "iife", logLevel: "error", nodePaths: ["c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/node_modules"], alias: { "@": repoDir + "/src" }, define: { DATA: data, "process.env.NODE_ENV": '"production"' }, plugins: [{ name: "so", setup(b) { b.onResolve({ filter: /^server-only$/ }, () => ({ path: path.join(here, "../bench/empty.js") })); } }] });
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage();
+page.on("pageerror", (e) => console.log("PAGEERR", String(e)));
+await page.route("http://sim.test/**", (r) => { const u = new URL(r.request().url()).pathname; if (u === "/") return r.fulfill({ body: `<!doctype html><script>window.SECS=${secs};${process.env.SNAPT ? 'window.SNAPT=' + process.env.SNAPT + ';' : ''}${process.env.PROPS ? "window.PROPS=" + readFileSync(process.env.PROPS, "utf8") + ";" : ""}</script><script src="/sim.js"></script>`, contentType: "text/html" }); if (u === "/sim.js") return r.fulfill({ body: readFileSync(path.join(here, "sim.js")), contentType: "text/javascript" }); return r.fulfill({ status: 404 }); });
+await page.goto("http://sim.test/", { waitUntil: "commit" });
+await page.waitForFunction(() => window.done, null, { timeout: 600000 });
+const res = await page.evaluate(() => window.result);
+writeFileSync(path.join(here, `events-${process.env.TAG || "x"}.json`), JSON.stringify(res, null, 1));
+if (res.error) console.log(res.error); else {
+  const by = {}; for (const e of res) by[e.kind] = (by[e.kind] || 0) + 1;
+  console.log(JSON.stringify(by));
+  for (const e of res) console.log(JSON.stringify(e));
+}
+await browser.close();

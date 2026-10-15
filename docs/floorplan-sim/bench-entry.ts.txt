@@ -1,0 +1,28 @@
+// ชุดวัด Ultra บนโค้ดจริง: mountFloorScene + setUltra · ข้อมูลอาคาร/ของวางจาก production (อ่านอย่างเดียว)
+import { mountFloorScene, ATMOS_DEFAULT, type SceneBuilding } from "@/lib/floorplan/scene/floor-scene";
+import { campusPositions, campusRotation, campusSkin } from "@/lib/floorplan/floor-view.pure";
+
+declare const DATA: { sites: { code: string; w: number; h: number; cx: number | null; cz: number | null; floors: number }[]; props: never[] };
+const W = window as unknown as Record<string, any>;
+const CFG = W.CFG as { tier: number; dark: boolean; wx: string };
+
+async function main() {
+  const view = document.getElementById("v")!, canvas = document.getElementById("c") as HTMLCanvasElement, overlay = document.getElementById("o")!;
+  const sites = DATA.sites;
+  const pos = campusPositions(sites.map((s) => s.code), sites.map((s) => [s.w, s.h] as const)), core = Math.max(0, sites.findIndex((s) => s.code === "115"));
+  const buildings = sites.map((s, i) => ({ pos: s.cx != null && s.cz != null ? [s.cx, s.cz] : pos[i], cut: s.code === "115", core: i === core, rot: campusRotation(s.code), skin: campusSkin(s.code, [s.w, s.h]), size: [s.w, s.h], floors: Array.from({ length: s.floors }, () => []) })) as unknown as SceneBuilding[];
+  const frames: { t: number; dt: number; work: number }[] = [];
+  const raf0 = window.requestAnimationFrame.bind(window); let last = 0;
+  window.requestAnimationFrame = (cb) => raf0((t) => { const a = performance.now(); cb(t); const work = performance.now() - a; if (last) frames.push({ t, dt: t - last, work }); last = t; });
+  const noop = () => {};
+  const h = mountFloorScene({ view, canvas, overlay }, buildings, [], [], { onBuilding: noop, onFloor: noop, onPlace: noop, onMove: noop, onDesk: noop } as never, { reduceMotion: false, dark: CFG.dark, campusProps: DATA.props as never })!;
+  h.setView({ b: null, f: null, stacked: false, top: false, spin: false, armed: false, canMove: false } as never);
+  h.setQuality(1);
+  if (CFG.dark) h.setLights(true);
+  if (CFG.wx !== "clear") h.setAtmos({ ...ATMOS_DEFAULT, weather: CFG.wx as never });
+  if (CFG.tier > 0) { const ok = await h.setUltra(CFG.tier as 1 | 2 | 3); if (!ok) throw new Error("setUltra failed"); }
+  if (W.EXP?.hide) h.setHideKinds(W.EXP.hide);
+  if (W.EXP?.show != null) h.setShowcase(W.EXP.show);
+  Object.assign(window, { h, frames, ready: true });
+}
+main().catch((e) => { console.error("BENCH", e); W.fail = String(e && e.stack || e); });

@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { walkObstacles, vehicleObstacles, inBox } from "C:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/src/lib/floorplan/campus-walk.pure";
+const d = JSON.parse(readFileSync("C:/Users/IT/AppData/Local/Temp/claude/c--Users-IT-Documents-GitHub-Inventory-SEMed-IT/c05297a7-6133-4701-a298-4a49e4c9974e/scratchpad/bench/realdata.json", "utf8"));
+const SOI40 = -22.5, BANDS = [{ x0: 21.85, x1: 26.6, z0: -150, z1: 140 }, { x0: SOI40 - 3, x1: SOI40 + 3, z0: -150, z1: 140 }, { x0: SOI40 + 3, x1: 21.85, z0: 13.3, z1: 16.95 }];
+const ob = walkObstacles(d.props, 0.45);
+const near = (x: number, z: number) => d.props.filter((p: any) => Math.hypot(p.x - x, p.z - z) < 6).map((p: any) => `${p.type}#${p.id}@${p.x},${p.z}`).join(" ");
+for (const [n, x, z] of [["115a", 16.6, 6.8], ["115c", 17.6, 1.8], ["111n", 32.0, -54.0], ["123c", -15.5, 47.5]] as [string, number, number][]) {
+  const bad: string[] = [];
+  for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) { if (ob.some((b) => inBox(b, x + dx, z + dz))) bad.push("obst"); if (BANDS.some((b) => x + dx >= b.x0 - 1 && x + dx <= b.x1 + 1 && z + dz >= b.z0 - 1 && z + dz <= b.z1 + 1)) bad.push("road"); }
+  console.log(n, x, z, bad.length ? [...new Set(bad)].join(",") : "OK", "|", near(x, z));
+}
