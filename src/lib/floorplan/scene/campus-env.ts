@@ -985,12 +985,15 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
-    else if (p.type === "cafe") {
-      // ร้านกาแฟ Caffè Bernini (ไฟล์อบแสงไว้แล้ว — campus-models.ts prepBaked) รวมหัวมุมถนนที่ติดมากับไฟล์ (ผู้ใช้เลือกเก็บไว้ 2569-10-15)
-      // ยังโหลดไม่เสร็จ/โหลดไม่ได้ = กล่องตัวร้านสีชมพูหลังคาน้ำเงินแทนที่ชั่วคราว
-      const hq = campusModelHQ("cafe", def.w);
+    else if (p.type === "cafe" || p.type === "mart" || p.type === "gasstation") {
+      // อาคารสำเร็จรูปจากไฟล์ (campus-models.ts): ร้านกาแฟ Caffè Bernini (อบแสงไว้ — prepBaked) รวมหัวมุมถนนที่ติดมา (ผู้ใช้เลือกเก็บไว้ 2569-10-15)
+      // · ร้านขายของชำ และปั๊มน้ำมัน (วัสดุปกติ รับแสงฉาก) — ขนาดตามคลัง (ย่อ/ขยายทั้งชิ้นตามความกว้าง def.w)
+      // ยังโหลดไม่เสร็จ/โหลดไม่ได้ = กล่องแทนที่ชั่วคราว
+      const hq = campusModelHQ(p.type, def.w);
       if (hq) { hq.obj.applyMatrix4(m); part.group.add(hq.obj); for (const mt of hq.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat); }
-      else { box(w * 0.55, 4.2, d * 0.55, -w * 0.08, 0, -d * 0.08, dark ? 0x7a5f5c : 0xe7c6bd); box(w * 0.57, 0.25, d * 0.57, -w * 0.08, 4.2, -d * 0.08, dark ? 0x23305a : 0x3a55c8); }
+      else if (p.type === "cafe") { box(w * 0.55, 4.2, d * 0.55, -w * 0.08, 0, -d * 0.08, dark ? 0x7a5f5c : 0xe7c6bd); box(w * 0.57, 0.25, d * 0.57, -w * 0.08, 4.2, -d * 0.08, dark ? 0x23305a : 0x3a55c8); }
+      else if (p.type === "mart") { box(w, 4.2, d, 0, 0, 0, dark ? 0x6f7270 : 0xe8e6e1); box(w + 0.4, 0.5, d + 0.4, 0, 4.2, 0, dark ? 0x5a2a26 : 0xb2392f); }
+      else box(w, 0.05, d, 0, -0.03, 0, dark ? 0x22252a : 0x3b3d42, true);
     }
     else if (fromModel()) { /* รวมเข้า batch แล้ว */ }
     else if (p.type === "tree") { cyl(0.32, 2.6, 0, 0, 0, K.trunk, 0.24); ball(2.3, 0, 3.85, 0, K.tree); ball(1.5, 1.1, 3.15, 0.6, K.tree); }

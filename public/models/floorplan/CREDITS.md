@@ -44,6 +44,10 @@
 
 **ร้านกาแฟ `hq/caffe-bernini.glb`** (ของวางชนิด `cafe` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "Caffè Bernini" โดย **Jellepostma** · https://sketchfab.com/3d-models/caffe-bernini-30aec62d7c7f4c58acac204d2eeb49bd · สัญญาอนุญาต **CC-BY 4.0** · แปลงเพิ่มเติม: วัสดุ specular-glossiness → metal-roughness · ลายผิว PNG 4096 px → WebP 4096 px (คุณภาพ 92) · บีบอัด meshopt (ไม่ลดจำนวนสามเหลี่ยม UV 16 บิต) · ไม่ตัดหรือแก้รูปทรง
 
+**ร้านขายของชำ `hq/mini-mart.glb`** (ของวางชนิด `mart` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "Supermarket" โดย **mamont nikita** · https://sketchfab.com/3d-models/supermarket-007cf1445a314672bb7dc64445f88033 · สัญญาอนุญาต **CC-BY 4.0** · แปลงเพิ่มเติม: ลายผิว → WebP (คุณภาพ 92) · บีบอัด meshopt UV 16 บิต · ไม่ลดจำนวนสามเหลี่ยม (ไฟล์จาก SketchUp เป็นกล่องเล็กจำนวนมาก ลดแล้วแทบไม่ลง) และคงเส้นขอบไว้
+
+**ปั๊มน้ำมัน `hq/gas-station.glb`** (ของวางชนิด `gasstation` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "GAS-STATION" โดย **sherif shawky** · https://sketchfab.com/3d-models/gas-station-8d0c47e376fb4becab56aaa4b9c92e3b · สัญญาอนุญาต **Sketchfab Standard** (https://sketchfab.com/licenses) — ผู้ใช้ยืนยัน 2569-10-15 ว่าใช้ในผังทดสอบภายใน ไม่ใช้เชิงพาณิชย์ · แปลงเพิ่มเติม: วัสดุ specular-glossiness → metal-roughness · ลายผิว → WebP · บีบอัด meshopt UV 16 บิต
+
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)

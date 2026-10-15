@@ -106,7 +106,7 @@ export function loadCampusModels(): Promise<boolean> {
   if (pending) return pending;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // รถแบบคมชัดโหลดแยก: โหลดไม่ได้ = ใช้แบบรวมสี (FILES) ต่อ ไม่ทำให้ชุดหลักล้ม
-  void Promise.all(Object.entries(HQ_FILES).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, BAKED_HQ.has(key) ? prepBaked(g.scene) : prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => { hqDone = true; hqListeners.forEach((f) => f()); hqListeners.length = 0; });
+  void Promise.all(Object.entries(HQ_FILES).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, BAKED_HQ.has(key) ? prepBaked(g.scene) : CENTER_HQ.has(key) ? centered(prepHQ(g.scene).root) : prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => { hqDone = true; hqListeners.forEach((f) => f()); hqListeners.length = 0; });
   pending = Promise.all(Object.entries(FILES).map(async ([key, f]) => { const g = await loader.loadAsync(`/models/floorplan/${f.file}.glb`); baked.set(key, bake(g.scene, !!f.car, f.drop)); }))
     .then(() => true)
     .catch(() => { baked.clear(); return false; });
@@ -120,7 +120,9 @@ export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
  * ไฟล์ใน public/models/floorplan/hq เตรียมไว้แล้ว: ลงสีตามคันจริง แยกหลังคา เติมชิ้น (หลังคาไฟเบอร์ Hilux) หน้ารถหัน +z กลางรถที่ 0 พื้น y = 0 หน่วยเมตร · บีบอัด meshopt + ลายผิว webp
  * ฉากวาดเป็น Object3D ต่อคัน (ไม่ผ่าน batch) — รถบริษัทมีไม่กี่คัน ภาระเครื่องน้อย
  */
-const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini" };
+const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster", cafe: "caffe-bernini", mart: "mini-mart", gasstation: "gas-station" };
+/** อาคารสำเร็จรูปวัสดุปกติ (รับแสงฉาก ทอดเงา) ที่ไฟล์ไม่ได้เตรียมกลาง — prepHQ แล้วห่อด้วย centered */
+const CENTER_HQ = new Set(["mart", "gasstation"]);
 /** ไฟล์ที่อบแสงไว้ในลายผิวแล้ว (สีพื้นดำ แสงทั้งหมดอยู่ใน emissiveMap) — วาดแบบไม่รับแสงด้วย prepBaked ไม่ผ่าน prepHQ */
 const BAKED_HQ = new Set(["cafe"]);
 const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), bakedMats = new Set<THREE.MeshBasicMaterial>(), hqListeners: (() => void)[] = [];
@@ -156,6 +158,10 @@ function prepBaked(src: THREE.Object3D) {
     if (s.emissiveMap) { const b = new THREE.MeshBasicMaterial({ map: s.emissiveMap, side: s.side, toneMapped: false, name: s.name }); b.userData.base = 1; b.userData.night = bakedNight(s.name); b.color.setScalar(vehicleNight ? b.userData.night : 1); bakedMats.add(b); m.material = b; s.dispose(); }
     else if (s.isMeshStandardMaterial) { s.toneMapped = false; s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); }
   });
+  return centered(src);
+}
+/** ไฟล์ที่ไม่ได้เตรียมกลางไว้ (ดาวน์โหลดมาตรง ๆ หน่วยตามไฟล์): ห่อด้วยกลุ่มที่ย้ายกลางฐานมาที่ 0 · ขนาดใช้หน่วยเดิม campusModelHQ ย่อตาม len เอง */
+function centered(src: THREE.Object3D) {
   const box = new THREE.Box3().setFromObject(src), c = box.getCenter(new THREE.Vector3());
   src.position.sub(new THREE.Vector3(c.x, box.min.y, c.z)); const root = new THREE.Group(); root.add(src);
   return { root, size: box.getSize(new THREE.Vector3()) };
