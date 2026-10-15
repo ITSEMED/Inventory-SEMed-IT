@@ -72,14 +72,14 @@ function plainFloat(g: THREE.BufferGeometry) {
 /**
  * รวมชิ้นย่อยของโมเดลคมชัดที่ใช้วัสดุเดียวกันเป็น mesh เดียว (2569-10-16): ไฟล์จาก Sketchfab แตกเป็นชิ้นละวัสดุหลายร้อยชิ้น
  * ซูมลงพื้นใกล้รถ/ร้าน = ~1,000 คำสั่งวาดต่อเฟรม CPU ไม่พอ (ผู้ใช้แจ้ง RTX 5060 Ti เหลือ 60–75 fps) — ภาพเท่าเดิม แค่วาดทีเดียวต่อวัสดุ
- * ข้ามชิ้นหลายวัสดุ มี morph หรือ skin · ชิ้นที่ถูกสะท้อนกลับด้าน (det < 0) กลับลำดับจุดของสามเหลี่ยม ไม่งั้นหน้ากลับด้าน
+ * ข้ามชิ้นหลายวัสดุ มี morph หรือ skin · ข้ามวัสดุโปร่งแสง/ตัดขอบ (ลายบนตัวรถ กระจก — three เรียงลำดับวาดของโปร่งแสงตามตำแหน่งชิ้น รวมแล้วลำดับผิด เห็นเป็นแถบดำที่กันชน BYD) · ชิ้นที่ถูกสะท้อนกลับด้าน (det < 0) กลับลำดับจุดของสามเหลี่ยม ไม่งั้นหน้ากลับด้าน
  */
 function mergeByMaterial(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map<string, THREE.Mesh[]>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.children.length || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Object.keys(m.geometry.morphAttributes).length) return;
+    if (!m.isMesh || m.children.length || Array.isArray(m.material) || m.material.transparent || m.material.alphaTest > 0 || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Object.keys(m.geometry.morphAttributes).length) return;
     const key = m.material.uuid + "|" + Object.keys(m.geometry.attributes).sort().map((k) => k + m.geometry.getAttribute(k).itemSize).join() + "|" + m.castShadow + m.receiveShadow + m.visible + m.renderOrder;
     const list = groups.get(key); if (list) list.push(m); else groups.set(key, [m]);
   });
@@ -198,7 +198,10 @@ function markShared(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) { x.userData.shared = true; for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).userData.shared = true; } });
 }
 function prepHQ(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); }
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue;
+    // วัสดุที่ไฟล์ตั้งเป็นโปร่งแสง (BLEND) แต่ทึบเต็มและไม่มีภาพ: ตัวโหลดปิด depthWrite ไว้ แล้วระบบจางของฉาก (setAlpha) สลับเป็นทึบภายหลัง = วัสดุทึบที่ไม่เขียนความลึก
+    // ของที่วาดทีหลังทับทั้งแผ่น — สีตัวถัง BYD Dolphin (CarPaint_1) ประตู/บังโคลน/กันชนมองทะลุเห็นข้างในและหญ้าข้างหลัง ต่างกันไปตามลำดับคอมไพล์ (2569-10-16)
+    if (s.transparent && s.opacity >= 0.999 && !s.map && !s.alphaMap && !((s as THREE.MeshPhysicalMaterial).transmission > 0)) { s.transparent = false; s.depthWrite = true; } const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); }
     // สีตัวถังที่ไฟล์ไม่ระบุค่าความเป็นโลหะ (Mustang: CARPAINT) — glTF ถือเป็น 1 รถจึงเป็นโลหะสะท้อนแบบโครเมียม สีแดงหาย (ผู้ใช้แจ้ง 2569-10-15 "ควรแดงเงาลึก")
     // → สีรถทั่วไป: ไม่ใช่โลหะ ความเงามาจากชั้นเคลือบใส (clearcoat ของไฟล์) แทน
     // Panamera: ไฟล์ไม่มีชั้นเคลือบ — สีขาวมุกต้องมีเงาเคลือบแบบในภาพอ้างอิง
@@ -206,7 +209,8 @@ function prepHQ(root: THREE.Object3D) {
     if (/paint|kuzov_main/i.test(s.name) && s.metalness > 0.3) { s.metalness = 0.05; s.roughness = Math.max(s.roughness, 0.35); s.color.multiplyScalar(0.72); if (ph.isMeshPhysicalMaterial) { ph.clearcoat = 1; ph.clearcoatRoughness = 0.04; } }
     s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
   mergeByMaterial(root); markShared(root);
-  const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
+  // precise: กรอบจากจุดยอดจริง — แบบเร็วใช้กรอบของชิ้นที่หมุนเอียงแล้วขยายเป็นกรอบใหญ่ (ห้าง 153 × 144 ม. ทั้งที่ของจริง 118 × 90 — ขนาดในคลังของวางเคยตั้งตามกรอบนี้ กรอบเลือกจึงใหญ่กว่าห้างที่เห็น)
+  const box = new THREE.Box3().setFromObject(root, true); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /**
  * กลางคืนหรี่ภาพอบแสงตามชื่อวัสดุของไฟล์ (แสงในไฟล์เป็นกลางวัน ไม่หรี่ = ผนังสว่างเหมือนเรืองแสงตัดกับฟ้ามืด):
@@ -231,7 +235,7 @@ function prepBaked(src: THREE.Object3D) {
 }
 /** ไฟล์ที่ไม่ได้เตรียมกลางไว้ (ดาวน์โหลดมาตรง ๆ หน่วยตามไฟล์): ห่อด้วยกลุ่มที่ย้ายกลางฐานมาที่ 0 · ขนาดใช้หน่วยเดิม campusModelHQ ย่อตาม len เอง */
 function centered(src: THREE.Object3D) {
-  const box = new THREE.Box3().setFromObject(src), c = box.getCenter(new THREE.Vector3());
+  const box = new THREE.Box3().setFromObject(src, true), c = box.getCenter(new THREE.Vector3());
   src.position.sub(new THREE.Vector3(c.x, box.min.y, c.z)); const root = new THREE.Group(); root.add(src);
   return { root, size: box.getSize(new THREE.Vector3()) };
 }
