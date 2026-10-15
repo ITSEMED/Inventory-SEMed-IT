@@ -42,6 +42,8 @@
 
 **แบบคมชัด `hq/*.glb`** (รถบริษัทและรถผู้บริหาร — ผู้ใช้สั่ง 2569-10-14): ไฟล์ต้นฉบับเดียวกับแถวด้านบนของแต่ละคัน (`toyota-chr`, `ford-mustang`, `mini-cooper-se`, `toyota-hilux-canopy`, `toyota-coaster`) เก็บลายผิวและวัสดุไว้ ตัดภายใน ลงสีและแยกหลังคาตามคันจริง ลดความละเอียดน้อย บีบอัด meshopt + ลายผิว webp 1024 px · ไฟล์ `general/*.glb` แปลงใหม่ที่ราว 20,000 สามเหลี่ยม (รถเก๋ง) / 6,000 (มอเตอร์ไซค์) บีบอัด meshopt
 
+**รถทั่วไปแบบคมชัด `hq/gen-accord.glb` · `hq/gen-civic.glb` · `hq/gen-teana.glb` · `hq/gen-camry.glb`** (โหมด Ultra รถใกล้กล้อง — 2569-10-15): ไฟล์ต้นฉบับ ผู้ทำ และสัญญาอนุญาตเดียวกับแถว `general/car-*` ของรุ่นนั้นด้านบน · แปลงเพิ่มเติม: ตัดชิ้นภายใน · ลดสามเหลี่ยมเฉพาะชิ้นที่ไม่ใช่ตัวถัง/กระจก/ไฟ · ลายผิว WebP · บีบอัด meshopt (normal 12 บิต UV 16 บิต)
+
 **ร้านกาแฟ `hq/caffe-bernini.glb`** (ของวางชนิด `cafe` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "Caffè Bernini" โดย **Jellepostma** · https://sketchfab.com/3d-models/caffe-bernini-30aec62d7c7f4c58acac204d2eeb49bd · สัญญาอนุญาต **CC-BY 4.0** · แปลงเพิ่มเติม: วัสดุ specular-glossiness → metal-roughness · ลายผิว PNG 4096 px → WebP 4096 px (คุณภาพ 92) · บีบอัด meshopt (ไม่ลดจำนวนสามเหลี่ยม UV 16 บิต) · ไม่ตัดหรือแก้รูปทรง
 
 **ร้านขายของชำ `hq/mini-mart.glb`** (ของวางชนิด `mart` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "Supermarket" โดย **mamont nikita** · https://sketchfab.com/3d-models/supermarket-007cf1445a314672bb7dc64445f88033 · สัญญาอนุญาต **CC-BY 4.0** · แปลงเพิ่มเติม: ลายผิว → WebP (คุณภาพ 92) · บีบอัด meshopt UV 16 บิต · ไม่ลดจำนวนสามเหลี่ยม (ไฟล์จาก SketchUp เป็นกล่องเล็กจำนวนมาก ลดแล้วแทบไม่ลง) และคงเส้นขอบไว้
