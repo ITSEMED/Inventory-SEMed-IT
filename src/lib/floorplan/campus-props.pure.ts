@@ -42,6 +42,17 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "woodshed", label: "โรงเก็บของไม้", hint: "ปรับกว้างและลึกได้", w: 4, d: 2.5, h: 2.6, size: "area" },
   { type: "slope", label: "ทางลาดเทปูน (ไม่มีราว)", hint: "ปรับกว้างและยาวได้ ปลายสูงอยู่ด้าน −x ของชิ้น", w: 2.5, d: 2.5, h: 0.3, size: "area" },
   { type: "panamera", label: "Porsche Panamera Turbo S (รถผู้บริหาร)", hint: "ขาวมุก หลังคากระจกดำ", w: 5.05, d: 2.17, h: 1.42, size: "none" },
+  // รถตกแต่ง (ผู้ใช้ส่งไฟล์ 2569-10-15 "วางตกแต่งเอง สวยเหมือนจริง สีเงาสวยตอน Ultra/Extreme") — ไฟล์คมชัด public/models/floorplan/decor โหลดเมื่อมีชิ้นในผังเท่านั้น
+  { type: "sc-m4csl", label: "BMW M4 CSL", hint: "รถตกแต่ง · เทาเข้ม คาดแดง", w: 4.8, d: 2.06, h: 1.4, size: "none" },
+  { type: "sc-centenario", label: "Lamborghini Centenario", hint: "รถตกแต่ง · ดำ ขลิบเหลือง", w: 4.92, d: 2.25, h: 1.14, size: "none" },
+  { type: "sc-revuelto", label: "Lamborghini Revuelto", hint: "รถตกแต่ง · ขาว", w: 4.95, d: 2.27, h: 1.15, size: "none" },
+  { type: "sc-veneno", label: "Lamborghini Veneno", hint: "รถตกแต่ง · ชมพูโรสโกลด์", w: 5.02, d: 2.23, h: 1.21, size: "none" },
+  { type: "sc-p1", label: "McLaren P1", hint: "รถตกแต่ง · ทอง", w: 4.59, d: 2.15, h: 1.19, size: "none" },
+  { type: "sc-750s", label: "McLaren 750S Spider", hint: "รถตกแต่ง · แดง เปิดประทุน", w: 4.57, d: 2.14, h: 1.16, size: "none" },
+  { type: "sc-sl63", label: "Mercedes-AMG SL63", hint: "รถตกแต่ง · ทอง เปิดประทุน", w: 4.71, d: 2.03, h: 1.33, size: "none" },
+  { type: "sc-gt3rs", label: "Porsche 911 GT3 RS", hint: "รถตกแต่ง · ขาว ฝากระโปรงคาร์บอน", w: 4.57, d: 2.03, h: 1.4, size: "none" },
+  { type: "mt-vespa2", label: "Vespa สีเขียวมิ้นต์", hint: "มอเตอร์ไซค์ตกแต่ง", w: 1.85, d: 0.84, h: 1.21, size: "none" },
+  { type: "mt-shadow", label: "Honda Shadow (ครุยเซอร์)", hint: "มอเตอร์ไซค์ตกแต่ง", w: 2.31, d: 0.93, h: 1.25, size: "none" },
   { type: "mini", label: "Mini Cooper SE", hint: "ขาว หลังคาดำ กระจกมองข้างเหลือง", w: 3.88, d: 1.93, h: 1.45, size: "none" },
   { type: "wild", label: "ที่ดินรกร้าง (พงหญ้าและไม้พุ่ม)", hint: "ปรับกว้างและลึกได้", w: 20, d: 20, h: 0.1, size: "area" },
   { type: "swamp", label: "บึงน้ำ (แหน กก หญ้าแห้ง)", hint: "ปรับกว้างและลึกได้ · ผิวน้ำมีแหนเป็นหย่อม กอกกและหญ้าแห้งริมบึง ต้นไม้ประปราย", w: 30, d: 20, h: 0.1, size: "area" },
@@ -73,6 +84,9 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   // ร้านขายของชำสำเร็จรูป (ผู้ใช้สั่ง 2569-10-15 ใช้แทนร้าน BE HAPPY เดิม — แยกชนิด ผู้ใช้ลบร้านเดิมเอง) · ปั๊มน้ำมันหน้าซอย (รวมลานปั๊ม ถนน ที่จอดในไฟล์)
   { type: "mart", label: "ร้านขายของชำ (ร้านสะดวกซื้อสำเร็จรูป)", hint: "ใช้แทนร้าน BE HAPPY", w: 12.2, d: 13.12, h: 4.85, size: "none" },
   // ปั๊มน้ำมัน: ไฟล์กว้าง 62.4 × ลึก 102.8 ม. — ผู้ใช้บอกปั๊มจริงหน้าซอยกว้าง ~40 ม. ลึกไปตามแนวซอย → ย่อทั้งชิ้นตามสัดส่วนให้กว้าง 40 ม. (ด้านยาวตามแกน z ของชิ้น)
+  // แบบบ้าน (ผู้ใช้ส่งไฟล์ 2569-10-15 "เข้าไปดูข้างในได้ ผมจะวางเอง") — ซูมกล้องเข้าไปในบ้านได้
+  { type: "house-modern", label: "บ้านโมเดิร์น 2 ชั้น", hint: "ซูมเข้าไปดูในบ้านได้", w: 14.8, d: 6.47, h: 7.1, size: "none" },
+  { type: "house-suburban", label: "บ้านสองชั้นหลังคาจั่ว มีชาน", hint: "ซูมเข้าไปดูในบ้านได้", w: 16.43, d: 15.58, h: 7.45, size: "none" },
   { type: "gasstation", label: "ปั๊มน้ำมัน (รวมลานปั๊มและที่จอด)", hint: "กว้าง 40 ม. ด้านยาวหมุนให้ตามแนวซอย", w: 40, d: 65.93, h: 4.7, size: "none" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
@@ -86,7 +100,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
+  parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", "sc-m4csl": "car", "sc-centenario": "car", "sc-revuelto": "car", "sc-veneno": "car", "sc-p1": "car", "sc-750s": "car", "sc-sl63": "car", "sc-gt3rs": "car", "mt-vespa2": "car", "mt-shadow": "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", swamp: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง

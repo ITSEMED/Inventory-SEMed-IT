@@ -192,6 +192,38 @@ export function setVehicleNight(night: boolean) { vehicleNight = night; for (con
 /** เรียกเมื่อรถแบบคมชัดโหลดเสร็จ (โหลดหลังชุดหลัก) — ฉากวาดของวางใหม่อีกรอบ */
 export function onHQModelsReady(f: () => void) { if (hqDone) f(); else hqListeners.push(f); }
 /** รถแบบคมชัดหนึ่งคัน: Object3D ใหม่ (ใช้รูปทรงและวัสดุร่วม) ย่อ/ขยายให้ยาว len เมตร หน้ารถหัน +x (ธรรมเนียมของของวาง) ฐานที่ y = 0 · ยังไม่โหลด/ไม่มี = null */
+/**
+ * ของตกแต่งคมชัด (รถ supercar มอเตอร์ไซค์ตกแต่ง แบบบ้าน — public/models/floorplan/decor) โหลดเมื่อมีชิ้นในผังเท่านั้น (ไฟล์รวม ~40 MB ไม่ให้ทุกคนโหลด)
+ * ไฟล์เตรียมแล้ว: หน่วยเมตร กลางฐานที่ 0 · รถ/มอเตอร์ไซค์ยาวตามแกน z หน้า +z · บ้านยาวตามแกน x
+ * campusDecor คืน null ระหว่างโหลด (ผู้เรียกวาดรูปทรงสำรอง) แล้วเรียก onDecorReady ให้ฉากวาดของวางใหม่
+ */
+export const DECOR_FILES: Record<string, { file: string; along: "x" | "z" }> = {
+  "sc-m4csl": { file: "sc-m4csl", along: "z" }, "sc-centenario": { file: "sc-centenario", along: "z" }, "sc-revuelto": { file: "sc-revuelto", along: "z" }, "sc-veneno": { file: "sc-veneno", along: "z" },
+  "sc-p1": { file: "sc-p1", along: "z" }, "sc-750s": { file: "sc-750s", along: "z" }, "sc-sl63": { file: "sc-sl63", along: "z" }, "sc-gt3rs": { file: "sc-gt3rs", along: "z" },
+  "mt-vespa2": { file: "mt-vespa2", along: "z" }, "mt-shadow": { file: "mt-shadow", along: "z" },
+  "house-modern": { file: "house-modern", along: "x" }, "house-suburban": { file: "house-suburban", along: "x" },
+};
+const decorScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), decorPending = new Set<string>(), decorListeners = new Set<() => void>();
+/** ฟังเมื่อของตกแต่งชิ้นใดโหลดเสร็จ — คืนฟังก์ชันเลิกฟัง */
+export function onDecorReady(f: () => void) { decorListeners.add(f); return () => decorListeners.delete(f); }
+/** ของตกแต่งหนึ่งชิ้นยาว len เมตรตามแกน x ของของวาง (หน้ารถหัน +x) · null = ยังโหลดไม่เสร็จ/โหลดไม่ได้ (เริ่มโหลดให้) */
+export function campusDecor(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
+  const spec = DECOR_FILES[key]; if (!spec || hqOff) return null;
+  const h = decorScenes.get(key);
+  if (!h) {
+    if (!decorPending.has(key)) {
+      decorPending.add(key);
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/floorplan/decor/${spec.file}.glb`)
+        .then((g) => { decorScenes.set(key, prepHQ(g.scene)); decorListeners.forEach((f) => f()); })
+        .catch(() => { /* โหลดไม่ได้ = รูปทรงสำรองต่อ */ });
+    }
+    return null;
+  }
+  const inner = h.root.clone(true);
+  if (spec.along === "z") { inner.scale.setScalar(len / Math.max(h.size.z, 1e-6)); inner.rotation.y = Math.PI / 2; } else inner.scale.setScalar(len / Math.max(h.size.x, 1e-6));
+  const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats] };
+}
+
 export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
   const h = hqOff ? undefined : hqScenes.get(key); if (!h) return null;
   const inner = h.root.clone(true), k = len / Math.max(h.size.z, 1e-6); inner.scale.setScalar(k); inner.rotation.y = Math.PI / 2;

@@ -18,7 +18,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
+import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -1138,6 +1138,14 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
+    else if (DECOR_FILES[p.type]) {
+      // ของตกแต่งคมชัด (campus-models.ts DECOR_FILES): รถ supercar มอเตอร์ไซค์ แบบบ้าน — ยังโหลดไม่เสร็จ = รูปทรงสำรอง
+      const dc = campusDecor(p.type, def.w);
+      if (dc) { dc.obj.applyMatrix4(m); part.group.add(dc.obj); for (const mt of dc.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat); }
+      else if (p.type.startsWith("sc-")) { const paint = dark ? 0x6a6d72 : 0xc9ccd1; for (const [key, list] of VEHICLE.car()) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
+      else if (p.type.startsWith("mt-")) { box(w * 0.9, 0.55, 0.3, 0, 0.25, 0, DARK_PART); box(w * 0.4, 0.15, 0.32, -w * 0.1, 0.8, 0, K.roofGrey); }
+      else { box(w, def.h * 0.62, d, 0, 0, 0, K.wall); box(w + 0.4, 0.3, d + 0.4, 0, def.h * 0.62, 0, K.roofGrey); }
+    }
     else if (p.type === "panamera") { const paint = COMPANY_CARS.panamera.paint[dark ? 1 : 0]; for (const [key, list] of VEHICLE.car()) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "guard") {
       // ป้อมยาม (รูปถ่ายผู้ใช้ 2569-10-14): ตัวป้อมขาวมุมหนึ่งโค้งมน แถบทองแนวตั้ง ตั้งบนฐานกระเบื้องเทา · หลังคาแบนยื่นกว้างกว่าตัวป้อม ขอบบนขาว ขอบล่างและฝ้าสีทอง

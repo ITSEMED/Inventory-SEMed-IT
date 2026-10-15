@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, loadVehicleHQ, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
+import { campusModelsReady, loadCampusModels, loadVehicleHQ, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -1028,6 +1028,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
   onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); warmThenFlush(); } });
+  // ของตกแต่งคมชัด (รถ supercar แบบบ้าน) โหลดเมื่อมีชิ้นในผัง — เสร็จแล้ววาดของวางใหม่ · เลิกฟังตอนปิดฉาก (dispose)
+  const offDecor = onDecorReady(() => { if (!dead) { buildCampus(); warmThenFlush(); } });
 
   function aimRay(e: MouseEvent) {
     const r = viewEl.getBoundingClientRect();
@@ -1321,7 +1323,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       return true;
     },
     dispose() {
-      dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
+      dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); offDecor();
       viewEl.removeEventListener("pointerdown", onDown); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
       viewEl.removeEventListener("wheel", onWheel); window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", onBlurKeys); viewEl.removeEventListener("click", onClickCapture, true); viewEl.removeEventListener("contextmenu", onContext); window.removeEventListener("pointercancel", onCancel);
       for (const old of stale) disposeTree(old); stale = []; disposeTree(scene); void ultraKit?.then((k) => k?.dispose()); renderer.dispose();

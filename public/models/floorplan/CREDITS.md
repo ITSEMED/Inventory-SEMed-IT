@@ -52,6 +52,23 @@
 
 **รถผู้บริหาร `hq/porsche-panamera.glb`** (ของวางชนิด `panamera` — ผู้ใช้ดาวน์โหลดให้ 2569-10-15): "2021 Porsche Panamera Turbo S Sport Turismo" โดย **Ddiaz Design** · https://sketchfab.com/3d-models/2021-porsche-panamera-turbo-s-sport-turismo-f2269fdf74f64257a3a9b0872eb9b2d8 · สัญญาอนุญาต **CC-BY-NC-SA 4.0** (ห้ามใช้เชิงพาณิชย์ · งานดัดแปลงใช้สัญญาเดียวกัน) · แปลงเพิ่มเติม: ลงสีตามภาพรุ่นที่ผู้ใช้ต้องการ (https://sketchfab.com/3d-models/3d-model-porsche-panamera-turbo-s-a75730012bb240efb71202e3734dc03f — ขาวมุก หลังคากระจกดำ คาลิปเปอร์เหลืองอมเขียว) · กระจกรถชาเข้มทึบ เลนส์ไฟใส · ตัดเครื่องยนต์และภายในส่วนใหญ่ · ย่อเป็นหน่วยเมตร · ลายผิว WebP 1024 px · บีบอัด meshopt (ไม่ลดจำนวนสามเหลี่ยม) · `general/car-panamera.glb` เลิกใช้แล้ว (ชิ้นไฟหน้ายื่นเกิน)
 
+**ของตกแต่ง `decor/*.glb`** (ผู้ใช้ดาวน์โหลดให้ 2569-10-15 — โหลดเมื่อมีชิ้นในผังเท่านั้น) · แปลงเพิ่มเติม (ยกเว้น `mt-shadow`): หมุนให้หน้ารถหัน +z ย่อเป็นเมตร กลางฐาน · สีตัวรถเป็นสีเคลือบเงา (clearcoat) · ลดสามเหลี่ยมเฉพาะชิ้นที่ไม่ใช่สี/กระจก/ไฟ · ลายผิว WebP ≤1024 · meshopt
+
+| ไฟล์ | ต้นฉบับ | ผู้ทำ | สัญญาอนุญาต |
+|---|---|---|---|
+| `decor/sc-m4csl.glb` | BMW M4csl | Mpgs Studios | CC-BY 4.0 |
+| `decor/sc-centenario.glb` | Lamborghini Centenario LP-770 Interior SDC | SDC PERFORMANCE | CC-BY 4.0 |
+| `decor/sc-revuelto.glb` | Lamborghini Revuelto | Outlaw Games | CC BY-NC 4.0 |
+| `decor/sc-veneno.glb` | Lamborghini venevo | Jonrss | CC-BY 4.0 |
+| `decor/sc-p1.glb` | Mclaren P1 | vecarz | CC-BY 4.0 |
+| `decor/sc-750s.glb` | McLaren Spider | SINNIK | CC-BY 4.0 |
+| `decor/sc-sl63.glb` | Mersedes-Benz SL63 AMG [Free] | Black Snow | CC-BY 4.0 |
+| `decor/sc-gt3rs.glb` | Porsche GT3 RS | Black Snow | CC-BY 4.0 |
+| `decor/mt-vespa2.glb` | Vespa Scooter | Marina Belov | Sketchfab Standard |
+| `decor/mt-shadow.glb` | Honda Shadow RS 2010 | Alex.Ka. | CC BY-NC-ND 4.0 — **ไฟล์ต้นฉบับไม่ดัดแปลง** (ND ห้ามแก้ไฟล์) |
+| `decor/house-modern.glb` | Modern Home | Ciolan-T. Sebastian | CC-BY 4.0 (ตัดหลอดไฟ/กล้องที่ติดมา หมุนให้ตรงแกน หน่วยเมตร) |
+| `decor/house-suburban.glb` | Suburban House V2 | Bogdan Strielecki | CC-BY 4.0 (spec-gloss → metal-rough) |
+
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## โหมด Ultra (`ultra/`) — ลายผิวและท้องฟ้า (โหลดเฉพาะตอนเปิด Ultra · `src/lib/floorplan/scene/ultra.ts`)
