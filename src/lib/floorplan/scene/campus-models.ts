@@ -180,6 +180,39 @@ export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; 
 }
 
 /**
+ * รถทั่วไปแบบคมชัด (โหมด Ultra · รถใกล้กล้อง — ผู้ใช้สั่ง 2569-10-15) โหลดเฉพาะตอนเปิด Ultra ครั้งแรก (~17 MB)
+ * ไฟล์ hq/gen-*.glb เตรียมจากต้นฉบับ: ตัดชิ้นภายใน วัสดุสีตัวถังชื่อ "Paint" (ฉากลงสีต่อคัน) หน้ารถ +z กลางที่ 0 พื้น y = 0 · ไม่ลดสามเหลี่ยมตัวถัง/กระจก/ไฟ
+ * Jazz และ Panamera ไม่มี (ไฟล์ต้นฉบับเปิดประตู/ฝากระโปรงค้าง · มีชิ้นยื่นนอกตัวรถ) — ใช้แบบรวมสีเหมือนเดิม
+ * กระบะ (hilux) ใช้ไฟล์คมชัดของรถบริษัทตัวเดียวกัน
+ */
+const GEN_HQ: Record<string, string> = { "car-accord": "gen-accord", "car-civic": "gen-civic", "car-teana": "gen-teana", "car-camry": "gen-camry" };
+let genPending: Promise<void> | null = null;
+export const hasVehicleHQ = (key: string) => key in GEN_HQ || key === "hilux";
+export function loadVehicleHQ(): Promise<void> {
+  if (genPending) return genPending;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  genPending = Promise.all(Object.entries(GEN_HQ).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => undefined);
+  return genPending;
+}
+const paintCache = new Map<string, THREE.Material>();
+/**
+ * รถหนึ่งคันแบบคมชัดสำหรับรถที่ขยับ/จอด (vehicleRig): หน้ารถ +z ตามธรรมเนียมของ rig ยาว len เมตร ฐาน y = 0
+ * วัสดุชื่อ "Paint" แทนด้วยสำเนาสี paint (แคชต่อสี ใช้ร่วมทุกคันสีเดียวกัน) · ยังไม่โหลด = null
+ */
+export function vehicleHQ(key: string, len: number, paint: number): THREE.Object3D | null {
+  const hq = campusModelHQ(key, len); if (!hq) return null;
+  hq.obj.rotation.y = -Math.PI / 2;
+  hq.obj.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const src = m.material as THREE.MeshStandardMaterial; if (!src || src.name !== "Paint") return;
+    const ck = `${src.uuid}|${paint}`; let pm = paintCache.get(ck);
+    if (!pm) { const c = src.clone(); c.color.setHex(paint); if (c.map) c.map = null; c.needsUpdate = true; hqMats.add(c); pm = c; paintCache.set(ck, pm); }
+    m.material = pm;
+  });
+  const outer = new THREE.Group(); outer.add(hq.obj); outer.matrixAutoUpdate = false; return outer;
+}
+
+/**
  * รูปทรงของโมเดล ย่อ/ขยายให้พอดีกับของวาง (สำเนาใหม่ทุกครั้ง ผู้เรียกแปลงตำแหน่งแล้วส่งเข้า batch ได้เลย)
  * len = ความยาวตามแกน x · wid = ความกว้างตามแกน z (ไม่ใส่ = ตามสัดส่วน) · height = ความสูง (ใช้เมื่อไม่ใส่ len)
  */

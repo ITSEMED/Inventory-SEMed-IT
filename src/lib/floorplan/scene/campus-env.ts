@@ -18,7 +18,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, TREE_MODELS, type ModelPart, withIndex } from "./campus-models";
+import { campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -575,10 +575,35 @@ const yawOfM = (m: THREE.Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
  * พาหนะที่ขยับได้หนึ่งคัน (ชิ้นละสีอยู่ใน Fleet ร่วมของ host) — ใช้โมเดล .glb เมื่อโหลดเสร็จ ก่อนหน้านั้นใช้รูปทรงสำรอง
  * poll() สลับเป็นโมเดลเองเมื่อพร้อม · set(m) วางตำแหน่ง (เมทริกซ์สเกล 0 = ไม่อยู่ในฉาก → ซ่อนชิ้น ไม่ส่งให้การ์ดจอ) · โมเดลหันหน้า +x (ธรรมเนียมของของวาง) จึงหมุนให้หัน +z แบบรถวิ่ง · extra = ชิ้นเพิ่ม (คนขี่) ในกรอบเดียวกัน
  */
+/**
+ * รถใกล้กล้องเป็นแบบคมชัด (โหมด Ultra — ผู้ใช้สั่ง 2569-10-15): ทุก vehicleRig ที่มีไฟล์คมชัดลงทะเบียนที่นี่
+ * ฉากเรียก tickVehicleLod ทุกเฟรม — เลือกได้ไม่เกิน LOD_MAX คันที่ใกล้กล้องที่สุดในรัศมี LOD_R (คันละ 1–4 แสนสามเหลี่ยม เปิดหมดลานจอดเครื่องไม่ไหว)
+ * rig ของฉากที่ถูกทิ้ง (host หลุดจากฉาก) ลบออกเองตอนเดินรายการ
+ */
+type LodRig = { at(): THREE.Matrix4 | null; canHQ: boolean; host: Host; setHQ(on: boolean): void };
+const lodRigs = new Set<LodRig>(), lodGone = new Map<LodRig, number>();
+const LOD_MAX = 6, LOD_R = 40;
+export function tickVehicleLod(on: boolean, cam: THREE.Vector3) {
+  const near: [LodRig, number][] = [];
+  for (const r of lodRigs) {
+    // ไม่อยู่ในฉาก: ฉากใหม่ที่ยังไม่ถูกเพิ่มเข้าฉากก็หลุดชั่วคราวได้ — ลบออกเมื่อหลุดต่อเนื่องเกิน 120 ครั้ง (ฉากเก่าที่ถูกทิ้ง)
+    let o: THREE.Object3D = r.host.group; while (o.parent) o = o.parent;
+    if (!(o as THREE.Scene).isScene) { r.setHQ(false); const n = (lodGone.get(r) ?? 0) + 1; if (n > 120) { lodRigs.delete(r); lodGone.delete(r); } else lodGone.set(r, n); continue; }
+    lodGone.delete(r);
+    const m = on && r.canHQ ? r.at() : null;
+    const d = m ? Math.hypot(m.elements[12] - cam.x, m.elements[13] - cam.y, m.elements[14] - cam.z) : Infinity;
+    if (d <= LOD_R) near.push([r, d]); else r.setHQ(false);
+  }
+  near.sort((a, b) => a[1] - b[1]);
+  near.forEach(([r], i) => r.setHQ(i < LOD_MAX));
+}
 export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts, light?: LightSpec) {
   let byMat = fleets.get(host); if (!byMat) fleets.set(host, (byMat = new Map()));
   let fleet = byMat.get(mat); if (!fleet) byMat.set(mat, (fleet = new Fleet(host, mat)));
   const F = fleet, col = new THREE.Color(), last = new THREE.Matrix4(); let ids: number[] = [], model = false, placed = false, shown = true;
+  // แบบคมชัด (โหมด Ultra รถใกล้กล้อง — tickVehicleLod เลือก): วัตถุแยกตามเมทริกซ์เดียวกับใน Fleet (หลังเอียงตามโค้ง) · เปิดอยู่ = ซ่อนชิ้นใน Fleet
+  let hqObj: THREE.Object3D | null = null, hq = false;
+  const vis = (on: boolean) => { for (const id of ids) F.mesh.setVisibleAt(id, on); };
   // ไฟ (light): ช่องในชุดไฟของกลุ่ม · เบรก = ความเร็วตอนนี้ต่ำกว่าความเร็วเฉลี่ยช่วงก่อนชัดเจน หรือแทบหยุด (คิดจากระยะที่ขยับต่อเวลา)
   const kit = light ? kits.get(host.group) : undefined, ls = kit?.slot() ?? null;
   let lx = NaN, lz = NaN, lt = 0, spd = 0, spdSlow = 0;
@@ -593,10 +618,23 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
     if (extra) for (const [k, l] of extra()) for (const g of l) add(k, g);
     for (const id of ids) F.remove(id);
     ids = [...parts].map(([k, { list, color }]) => { const g = list.length > 1 ? mergeGeometries(list) : list[0]; if (list.length > 1) list.forEach((x) => x.dispose()); return F.add(g, col.setHex(tone(k, color)), placed ? last : null); });
-    if (!shown) for (const id of ids) F.mesh.setVisibleAt(id, false);
+    if (!shown || hq) vis(false);
     model = !!m;
   };
   build();
+  const rig = {
+    /** ตำแหน่งปัจจุบัน (null = ยังไม่วาง/ซ่อนอยู่) — tickVehicleLod ใช้เลือกคันใกล้กล้อง */
+    at: () => (placed && shown ? last : null),
+    canHQ: !!key && hasVehicleHQ(key), host,
+    /** สลับแบบคมชัด — ไฟล์ยังไม่โหลด = คงแบบเดิม */
+    setHQ(on: boolean) {
+      if (on === hq) return;
+      if (on && !hqObj) { hqObj = key ? vehicleHQ(key, fit.len, tone("paint")) : null; if (!hqObj) return; hqObj.userData.hide = F.mesh.userData.hide; host.group.add(hqObj); }
+      hq = on; if (hqObj) { hqObj.visible = on && shown; if (on) { hqObj.matrix.copy(last); hqObj.matrixWorldNeedsUpdate = true; } }
+      vis(shown && !on);
+    },
+  };
+  lodRigs.add(rig);
   return {
     poll() { if (!model && key && campusModelsReady()) build(); },
     /** turn = ทิศไฟเลี้ยว (turnSign) — ผู้เรียกที่รู้เส้นทางข้างหน้าเป็นคนบอก · parked = จอดดับเครื่อง (ไม่มีไฟ) */
@@ -616,8 +654,8 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
         if (on && Math.abs(roll) > 1e-4) m = rolled.multiplyMatrices(m, rollM.makeRotationZ(roll));
       }
       last.copy(m); placed = true;
-      if (on !== shown) { shown = on; for (const id of ids) F.mesh.setVisibleAt(id, on); }
-      if (on) for (const id of ids) F.mesh.setMatrixAt(id, m);
+      if (on !== shown) { shown = on; vis(on && !hq); if (hqObj) hqObj.visible = on && hq; }
+      if (on) { if (!hq) for (const id of ids) F.mesh.setMatrixAt(id, m); else if (hqObj) { hqObj.matrix.copy(m); hqObj.matrixWorldNeedsUpdate = true; } }
       if (kit && ls !== null && light) {
         if (!on || parked) { lx = NaN; kit.set(ls, null, light, false, 0); return; }
         const now = performance.now() / 1000, x = e[12], z = e[14];
@@ -881,6 +919,8 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
 export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { people: CrowdColors; still?: boolean }): EnvPart & { hits: THREE.Mesh[] } {
   const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
+  /** วัสดุร่วมของรถจอดในลานที่เป็นคันแยก (vehicleRig) — สร้างเมื่อมีคันแรก */
+  let lotMat: THREE.MeshLambertMaterial | null = null;
   /** ช่องที่เว้นว่างในแถวมอเตอร์ไซค์/จักรยาน ให้คันที่ขี่เข้ามาจอด (parkingArrivals) — ภาพย่อในคลังและโหมดลดการเคลื่อนไหวจอดเต็มแถว */
   const moving = !!live && !live.still, freeSlot = (p: CampusProp, n: number) => (moving ? Math.abs(p.id) % n : -1);
   /** กลางคืน: วงแสงบนพื้น [x, z, รัศมี] และตำแหน่งดวงไฟ — รวมเป็น mesh เรืองแสงท้ายฟังก์ชัน (ไม่ใช้ไฟจริงต่อดวง เพราะจำนวนมากทำให้ช้า) */
@@ -990,8 +1030,17 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
           const kind = (i + r + Math.abs(p.id)) % 6 === 1 ? "pickup" : (i + Math.abs(p.id)) % 9 === 4 ? "van" : "car", paint = K.cars[(i * 3 + r + Math.abs(p.id)) % K.cars.length];
           const cm = new THREE.Matrix4().makeTranslation(x0 + i * 2.6 + 1.3, 0.02, edge + inward * 2.5).multiply(new THREE.Matrix4().makeRotationY(inward > 0 ? Math.PI : 0)).premultiply(m);
           // โมเดลจากไฟล์ (หน้ารถหัน +x → หมุนให้หัน +z แบบตัวปั้นเดิม) · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
-          const model = kind === "car" ? campusModel(GENERAL_CARS[(i * 7 + r * 3 + Math.abs(p.id)) % GENERAL_CARS.length], { len: 4.6 }) : campusModel(kind === "pickup" ? "hilux" : "ventury", { len: kind === "pickup" ? 5.18 : 4.74 });
-          if (model) for (const { mat, color, geo } of model) b.geo(generalTone(mat, color, paint, dark, K.glass), geo.rotateY(-Math.PI / 2).applyMatrix4(cm));
+          const mKey = kind === "car" ? GENERAL_CARS[(i * 7 + r * 3 + Math.abs(p.id)) % GENERAL_CARS.length] : kind === "pickup" ? "hilux" : "ventury", mLen = kind === "car" ? 4.6 : kind === "pickup" ? 5.18 : 4.74;
+          const model = campusModel(mKey, { len: mLen });
+          // รุ่นที่มีแบบคมชัด: เป็นคันแยก (vehicleRig) ซ่อนทีละคันได้ — โหมด Ultra สลับคันใกล้กล้องเป็นแบบคมชัด (tickVehicleLod) · ตำแหน่ง/ทิศเดิมเป๊ะ (parkedCarBoxes ใช้ช่องชุดเดียวกัน)
+          if (model && hasVehicleHQ(mKey)) {
+            model.forEach((x) => x.geo.dispose());
+            if (!lotMat) { lotMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); lotMat.userData.base = 1; part.mats.push(lotMat as Mat); }
+            vehicleRig(part, lotMat, mKey, { len: mLen }, VEHICLE[kind], (k, c) => generalTone(k, c ?? DARK_PART, paint, dark, K.glass)).set(cm, 0, true);
+            // รถจอดไม่ใช่ "รถที่วิ่ง" — สวิตช์ซ่อนรถในเมนูมุมมองไม่ซ่อนคันที่จอดในลาน (เหมือนตอนรวมอยู่ในก้อนเดิม)
+            const lf = fleets.get(part)?.get(lotMat); if (lf) lf.mesh.userData.hide = undefined;
+          }
+          else if (model) for (const { mat, color, geo } of model) b.geo(generalTone(mat, color, paint, dark, K.glass), geo.rotateY(-Math.PI / 2).applyMatrix4(cm));
           else for (const [key, parts] of VEHICLE[kind]()) for (const g of parts) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.applyMatrix4(cm));
         }
       }

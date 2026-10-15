@@ -33,8 +33,8 @@ import { DOOR_W, nearestWallRun, PLATE_D, PLATE_W, plateScale, type PlateSize, t
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
-import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, onHQModelsReady, setVehicleEnvironment, setVehicleNight } from "./campus-models";
+import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
+import { campusModelsReady, loadCampusModels, loadVehicleHQ, onHQModelsReady, setVehicleEnvironment, setVehicleNight } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -974,6 +974,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
     if (shadowDirty || ++shadowTick % 2 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+    // โหมด Ultra ระดับแคมปัส: รถใกล้กล้อง (≤6 คัน ≤40 ม.) เป็นแบบคมชัด — ไฟล์โหลดตอนเปิด Ultra ครั้งแรก (setUltra)
+    tickVehicleLod(!!ultra && lv === "campus", cam.position);
     if (ultra) ultra.render(scene, cam); else renderer.render(scene, cam);
     placeOverlay();
     if (stale.length) { for (const old of stale) disposeTree(old); stale = []; }
@@ -1312,7 +1314,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (!kit) { ultraKit = null; return false; }
       // ระหว่างโหลดผู้ใช้เปลี่ยนใจ (กดระดับอื่นหรือปิด) หรือปิดหน้าไปแล้ว — ทำตามคำสั่งล่าสุด
       if (dead || my !== ultraGen) return true;
-      kit.setTier(tier);
+      kit.setTier(tier); void loadVehicleHQ();
       if (!ultra) { const fade = coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
       return true;
     },
