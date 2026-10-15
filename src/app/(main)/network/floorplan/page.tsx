@@ -306,7 +306,7 @@ export default async function FloorPlanPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} campusProps={campusProps} hiddenParts={hiddenParts} />
+          <NxFloorplan buildings={buildings} pickable={pickable} canEdit={canEdit} seePeople={seePeople} employees={employees} linkable={linkable} checkSequence={checkSequence} campusProps={campusProps} hiddenParts={hiddenParts} benchAllowed={op.isSystemAdmin} />
         </div>
       </div>
     </PageShell>

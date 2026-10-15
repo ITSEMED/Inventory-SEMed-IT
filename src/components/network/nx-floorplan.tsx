@@ -24,6 +24,7 @@ import { FLOOR_FINISHES, WALL_FINISHES } from "@/lib/floorplan/finishes.pure";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
 import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
+import { FloorBench, type BenchConfig } from "./floor-bench";
 import { NxFloorEditor } from "./nx-floor-editor";
 import { UltraDialog } from "./ultra-dialog";
 
@@ -129,8 +130,8 @@ function Glyph({ code }: { code: string }) {
   return <i className={`nxfp-g k-${KEY[code] ?? "sw"}`} aria-hidden="true"><Icon /></i>;
 }
 
-export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence, campusProps, hiddenParts }: {
-  buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[]; campusProps: CampusProp[]; /** ชิ้นส่วนติดอาคารที่เอาออกจากผังแล้ว (รหัสใน BUILTIN_PARTS) */ hiddenParts: string[];
+export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePeople, employees, linkable, checkSequence, campusProps, hiddenParts, benchAllowed = false }: {
+  /** แอดมินระบบ = เปิดโหมดวัดความเร็วได้ด้วย ?bench=1 */ benchAllowed?: boolean; buildings: BuildingDTO[]; pickable: PlaceAsset[]; canEdit: boolean; seePeople: boolean; employees: DeskEmployeeOption[]; linkable: PropLinkAsset[]; checkSequence: string[]; campusProps: CampusProp[]; /** ชิ้นส่วนติดอาคารที่เอาออกจากผังแล้ว (รหัสใน BUILTIN_PARTS) */ hiddenParts: string[];
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
@@ -394,7 +395,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
 
   const b = at.b !== null && buildings[at.b] ? at.b : null, f = b !== null && at.f !== null && buildings[b].floors[at.f] ? at.f : null;
   const level = b === null ? "campus" : f === null ? "building" : "floor";
-  const ultraOn = quality === "ultra" && !canAct && level === "campus";
+  /** โหมดวัดความเร็ว (?bench=1 เฉพาะแอดมิน — floor-bench.tsx): ค่านี้ทับระดับคุณภาพ กลางวัน/คืน ฝน และการหมุนกล้อง ระหว่างวัดเท่านั้น */
+  const benchOn = benchAllowed && searchParams.get("bench") === "1";
+  const [bench, setBench] = useState<BenchConfig | null>(null);
+  const ultraOn = (bench ? bench.tier > 0 : quality === "ultra") && !canAct && level === "campus";
   const qualityNote = quality !== "ultra" ? QUALITY_NOTE[quality]
     : canAct ? "อยู่ในโหมดแก้ไข — แสดงภาพปกติชั่วคราว"
     : level !== "campus" ? "ในอาคารแสดงภาพปกติ — Ultra ใช้ที่ภาพรวมแคมปัส"
@@ -1231,7 +1235,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={night} lights={lightsOn} hiddenParts={hidden} hideKinds={present !== null ? presentHide : hideKinds} showcase={present} showFps={showFps} atmos={atmos} ultra={ultraOn ? ultraTier : 0} pixelCap={ultraOn ? 1.5 : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={bench ? bench.night : night} lights={bench ? bench.night : lightsOn} hiddenParts={hidden} hideKinds={present !== null ? presentHide : hideKinds} showcase={bench?.orbit ? 0 : present} showFps={showFps} atmos={bench ? { ...atmos, weather: bench.rain ? "rain" : "clear" } : atmos} ultra={ultraOn ? (bench?.tier || ultraTier) as 1 | 2 | 3 : 0} pixelCap={ultraOn ? 1.5 : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={bench ? () => {} : ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -1948,6 +1952,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       {/* ข้อความแจ้งผลของแอปอยู่นอกกล่องที่เต็มจอ จึงมองไม่เห็น — วางอีกตัวไว้ในกล่องเฉพาะตอนเต็มจอ */}
       {hud && fsEl && createPortal(<Toaster theme="system" position="top-center" closeButton />, fsEl)}
       {confirmDialog}{promptDialog}{exitDialog}
+      {benchOn && <FloorBench campus={level === "campus"} onConfig={setBench} onClose={() => router.replace("/network/floorplan")} />}
       <UltraDialog open={ultraAsk} onClose={() => setUltraAsk(false)} onConfirm={() => { setUltraAsk(false); pickQuality("ultra"); }} />
     </div>
   );
