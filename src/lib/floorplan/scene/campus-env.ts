@@ -182,9 +182,36 @@ export type HideKind = "tree" | "house" | "car" | "people";
  * กองรูปทรงตามสี แล้วรวมเป็น mesh เดียวต่อสี — flat = แผ่นราบบนพื้น (ไม่ทอดเงา)
  * layer(kind) = ชิ้นที่ใส่ต่อจากนี้แยกกองไว้ต่างหากและติดป้าย userData.hide (ซ่อนแยกได้) · layer(null) กลับกองรวม
  */
+/**
+ * ลายกระเบื้องหลังคา (ผู้ใช้ส่งรูปหลังคาบ้านทั่วไป 2569-10-15 "จะได้ไม่เป็นเรียบ ๆ"): หนึ่งช่องของภาพ = กระเบื้องลอนหนึ่งแผ่น
+ * แถวขนานชายคา (UV ของหลังคาปั้นหยา: v ไล่จากชายคาขึ้นสัน) · ภาพเป็นสีเทาอ่อน คูณกับสีหลังคาของวัสดุ — ใช้กับทุกหลังคาที่สร้างด้วย hip()
+ */
+let roofTileTex: THREE.CanvasTexture | null = null;
+function roofTiles(): THREE.CanvasTexture {
+  if (roofTileTex) return roofTileTex;
+  const W = 64, H = 64, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  if (g) {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      // ลอนโค้งตามแนวกว้าง (สว่างกลางลอน มืดที่ร่อง) · แต่ละแถวสว่างขึ้นไปทางสัน และมีเงาเข้มใต้ขอบแผ่นบน (ล่างสุดของช่อง = ชายคาของแถว)
+      const u = x / W, v = 1 - y / H, wave = 0.8 + 0.2 * Math.sin(u * Math.PI * 2 - Math.PI / 2) * -1, lap = v < 0.12 ? 0.55 + 0.45 * (v / 0.12) : 1, grad = 0.86 + 0.14 * v;
+      const k = Math.round(255 * Math.min(1, wave * lap * grad)), o = (y * W + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = k; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  roofTileTex = new THREE.CanvasTexture(cv); roofTileTex.colorSpace = THREE.SRGBColorSpace; roofTileTex.wrapS = roofTileTex.wrapT = THREE.RepeatWrapping; roofTileTex.anisotropy = 4;
+  roofTileTex.repeat.set(44, 11); return roofTileTex;
+}
+/** สันหลังคา (ครอบสัน) ตามขอบของหลังคาปั้นหยาจากมุมชายคาถึงยอด */
+function ridgeBeam(a: THREE.Vector3, c: THREE.Vector3, t: number) {
+  const g = new THREE.BoxGeometry(t, t * 0.7, a.distanceTo(c)), o = new THREE.Object3D();
+  o.position.copy(a).add(c).multiplyScalar(0.5); o.lookAt(c); o.updateMatrix(); return g.applyMatrix4(o.matrix);
+}
 function batch() {
   const layers = new Map<HideKind | null, { cast: Map<number, THREE.BufferGeometry[]>; flat: Map<number, THREE.BufferGeometry[]> }>();
   let cast!: Map<number, THREE.BufferGeometry[]>, flat!: Map<number, THREE.BufferGeometry[]>;
+  /** สีที่ใช้เป็นหลังคาปั้นหยา — วัสดุของสีนี้ได้ลายกระเบื้อง */
+  const tileColors = new Set<number>();
   const layer = (kind: HideKind | null) => { let L = layers.get(kind); if (!L) layers.set(kind, (L = { cast: new Map(), flat: new Map() })); cast = L.cast; flat = L.flat; };
   layer(null);
   // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงใส่ index ให้ทุกชิ้น (withIndex — ไม่แตกจุดยอดเป็นต่อมุมสามเหลี่ยม)
@@ -198,14 +225,17 @@ function batch() {
     ball(r: number, x: number, y: number, z: number, color: number) { put(cast, color, new THREE.SphereGeometry(r, 12, 9).translate(x, y, z)); },
     /** หลังคาปั้นหยา: ฐานสี่เหลี่ยม w × d ยอดสูง h */
     hip(w: number, h: number, d: number, x: number, y0: number, z: number, color: number) {
-      put(cast, color, new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(x, y0 + h / 2, z));
+      put(cast, color, new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(x, y0 + h / 2, z)); tileColors.add(color);
+      // ครอบสันสี่เส้นจากมุมชายคาถึงยอด (สีเข้มกว่าแผ่นหลังคาเล็กน้อย เหมือนรูปถ่าย)
+      const top = new THREE.Vector3(x, y0 + h + 0.04, z), cap = new THREE.Color(color).multiplyScalar(0.78).getHex(), t = Math.min(0.26, Math.max(0.12, Math.min(w, d) * 0.02));
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put(cast, cap, ridgeBeam(new THREE.Vector3(x + (sx * w) / 2, y0 + 0.02, z + (sz * d) / 2), top, t));
     },
     geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
     layer,
     build(part: EnvPart) {
       for (const [kind, L] of layers) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
         // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
-        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); part.mats.push(mat as Mat);
+        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(tileColors.has(color) ? { map: roofTiles() } : {}) }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); part.mats.push(mat as Mat);
         const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); list.forEach((g) => g.dispose());
       }
     },
