@@ -128,7 +128,9 @@ export const PARKING_FILL_DEFAULT = 0.75, PARKING_FILL_STEP = 0.05;
 /** ป่า: ความหนาแน่นตั้งต้น 100% (เท่าก่อนมีค่านี้) ปรับทีละ 5% เหมือนลานจอด (ผู้ใช้สั่ง 2569-10-14) */
 export const FOREST_FILL_DEFAULT = 1;
 /** ชนิดที่มีค่า fill และค่าตั้งต้น */
-export const FILL_TYPES: Record<string, number> = { parking: PARKING_FILL_DEFAULT, forest: FOREST_FILL_DEFAULT };
+/** ปั๊มบางจาก: สัดส่วนช่องจอดหน้าร้านที่มีรถ (ผู้ใช้สั่ง 2569-10-16 ให้ปรับได้เหมือนลานจอด) */
+export const BANGCHAK_FILL_DEFAULT = 0.5;
+export const FILL_TYPES: Record<string, number> = { parking: PARKING_FILL_DEFAULT, forest: FOREST_FILL_DEFAULT, bangchak: BANGCHAK_FILL_DEFAULT };
 export const fillDefault = (type: string) => FILL_TYPES[type] ?? PARKING_FILL_DEFAULT;
 /** ช่องจอด (แถว r ลำดับ i) ของลานชิ้นนี้มีรถไหม — สุ่มแบบคงที่ตามรหัสของชิ้นและช่อง เพิ่มสัดส่วนแล้วช่องเดิมยังมีรถอยู่ (เติมเพิ่ม ไม่สลับ) */
 export function parkingBayFilled(id: number, i: number, r: number, fill: number | null | undefined): boolean {

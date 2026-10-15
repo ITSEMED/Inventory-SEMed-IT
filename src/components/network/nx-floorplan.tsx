@@ -16,7 +16,7 @@ import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, room
 import { bucketPlaced } from "@/lib/floorplan/prop-list.pure";
 import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_ROT_STEP, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
-import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, FOREST_FILL_DEFAULT, PARKING_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, FOREST_FILL_DEFAULT, PARKING_FILL_DEFAULT, BANGCHAK_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -1790,6 +1790,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       <div className="nxfp-tfh"><b>ความหนาแน่น</b><span>0% = เหลือแต่พื้นป่า · 100% = ทึบเต็มที่</span></div>
                       <div className="nxfp-tfg">
                         <NumField label="ต้นไม้" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? FOREST_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
+                      </div>
+                    </>}
+                    {selCam.type === "bangchak" && <>
+                      {/* ปั๊มบางจาก: จำนวนรถที่จอดหน้าร้านและลานหลังปั๊ม (ผู้ใช้สั่ง 2569-10-16) */}
+                      <div className="nxfp-sep" />
+                      <div className="nxfp-tfh"><b>รถที่จอดในปั๊ม</b><span>0% = ไม่มีรถจอด · 100% = เต็มทุกช่อง</span></div>
+                      <div className="nxfp-tfg">
+                        <NumField label="จอดอยู่" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? BANGCHAK_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
                       </div>
                     </>}
                     {selCam.type === "parking" && <>

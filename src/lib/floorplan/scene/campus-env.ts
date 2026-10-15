@@ -15,11 +15,11 @@ import { pedWaits, speedFactors, type Rect, type Vehicle, type Walker } from "..
 import { WALK_SPEED } from "../person-pose.pure";
 import { areaClear, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
-import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
+import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
-import { buildBangchak, BANGCHAK_BAYS } from "./bangchak";
+import { buildBangchak, BANGCHAK_BAYS, BANGCHAK_FINISH, bangchakColors } from "./bangchak";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -224,6 +224,8 @@ const FINISH_BY_COLOR = (() => {
     const K = colors(dark), put = (f: string, ...cs: number[]) => cs.forEach((c) => m.set(c, f));
     put("asphalt", K.road, K.patch, K.lot); put("paving", K.walk); put("grass", K.grass); put("land", K.land);
     put("plaster", K.wall, ...HOUSE_WALLS[dark ? 1 : 0]); put("roof", K.roofGrey, K.roofRed); put("glass", K.glass);
+    // ปั๊มบางจาก (bangchak.ts) — สีที่ไม่ชนกับสีของฉากเดิมเท่านั้น (สีซ้ำใช้ผิวเดิม)
+    const P = bangchakColors(dark); for (const [f, keys] of BANGCHAK_FINISH) for (const key of keys) if (!m.has(P[key])) m.set(P[key], f);
   }
   return m;
 })();
@@ -1076,7 +1078,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       const parked = (parts: Parts, x: number, z: number, rotY: number, tone: number) => { const paint = K.cars[tone % K.cars.length]; for (const [key, list] of parts) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2 + rotY).translate(x, 0, z).applyMatrix4(m)); };
       const line = (color: number, g: THREE.BufferGeometry) => { const lm = new THREE.LineBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Line(g.applyMatrix4(m), lm)); };
       buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, dark, glass: K.glass,
-        car: (x, z, rotY, tone) => parked(VEHICLE.car(), x, z, rotY, tone), moto: (x, z, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, Math.PI / 2, tone + 2); } });
+        car: (x, z, rotY, tone) => parked(VEHICLE.car(), x, z, rotY, tone), moto: (x, z, rotY, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, rotY, tone + 2); },
+        filled: (r, i) => parkingBayFilled(p.id, i, r, p.fill ?? fillDefault("bangchak")) });
     }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
