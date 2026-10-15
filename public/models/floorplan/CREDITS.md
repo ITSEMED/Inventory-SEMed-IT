@@ -72,6 +72,8 @@
 | `decor/in-gaming.glb` | Gaming pc setup | Itz_fahertz | CC-BY 4.0 (ลดสามเหลี่ยม ลายผิว 512) |
 | `decor/in-pcset.glb` | Desktop PC | Rakshaan | CC-BY 4.0 |
 | `decor/in-rack.glb` | Server Racking System | wpanayides | CC-BY 4.0 (ลดสามเหลี่ยม) |
+| `decor/bld-mall.glb` | chicken gun supermarket (pre-5.1.0) | amogusstrikesback2 | CC-BY 4.0 (ตัดเมฆและของนอกรัศมี 62 ม. จากกลางแผนที่ · ลดสามเหลี่ยม 20% · ลายผิว 512) |
+| `decor/bld-bar.glb` | Old bar | katydid | Sketchfab Standard (ลายผิว WebP) |
 | `decor/house-modern.glb` | Modern Home | Ciolan-T. Sebastian | CC-BY 4.0 (ตัดหลอดไฟ/กล้องที่ติดมา หมุนให้ตรงแกน หน่วยเมตร) |
 | `decor/house-suburban.glb` | Suburban House V2 | Bogdan Strielecki | CC-BY 4.0 (spec-gloss → metal-rough) |
 

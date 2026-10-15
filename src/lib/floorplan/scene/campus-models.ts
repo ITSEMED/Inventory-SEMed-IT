@@ -203,6 +203,7 @@ export const DECOR_FILES: Record<string, { file: string; along: "x" | "z" }> = {
   "mt-vespa2": { file: "mt-vespa2", along: "z" }, "mt-shadow": { file: "mt-shadow", along: "z" },
   "ev-dolphin": { file: "ev-dolphin", along: "z" },
   "rack3d": { file: "in-rack", along: "x" }, "desk3d-office": { file: "in-office", along: "x" }, "desk3d-pc": { file: "in-deskpc", along: "x" }, "desk3d-gaming": { file: "in-gaming", along: "x" }, "pc3d": { file: "in-pcset", along: "x" },
+  "bld-mall": { file: "bld-mall", along: "x" }, "bld-bar": { file: "bld-bar", along: "x" },
   "house-modern": { file: "house-modern", along: "x" }, "house-suburban": { file: "house-suburban", along: "x" },
 };
 const decorScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), decorPending = new Set<string>(), decorListeners = new Set<() => void>();
