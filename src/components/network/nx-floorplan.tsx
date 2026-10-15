@@ -47,11 +47,15 @@ const ACCENT_KEY: Record<string, SceneAccent> = { server: "sw", net: "sw", it: "
 const PER_PAGE = 30;
 /** สวิตช์ "แสดงในฉาก" ของเมนูมุมมอง: [ชนิด (HideKind ใน campus-env.ts), ป้าย, คำอธิบาย] — ของที่ซ่อนยังคำนวณการเคลื่อนต่อ แค่ไม่วาด */
 /** คุณภาพภาพในเมนู "มุมมอง" (ผู้ใช้เลือกแบบปุ่ม 4 ช่อง 2569-10-14 · "ประหยัด" เปลี่ยนเป็น "ต่ำ") */
-type Quality = "0.75" | "1.25" | "2" | "ultra";
-const QUALITY_ROWS: [Quality, string][] = [["0.75", "ต่ำ"], ["1.25", "สมดุล"], ["2", "สูง"], ["ultra", "Ultra"]];
+type Quality = "0.75" | "1.25" | "2" | "ultra" | "extreme";
+const QUALITY_ROWS: [Quality, string][] = [["0.75", "ต่ำ"], ["1.25", "สมดุล"], ["2", "สูง"], ["ultra", "Ultra"], ["extreme", "Extreme"]];
+/** ระดับของ Ultra ที่แต่ละปุ่มเปิด (ultra.ts UltraTier) — Extreme = 4 · ช้าแล้วลดทีละขั้น Extreme → Ultra C → B → A */
+const MODE_TIER = { ultra: 3, extreme: 4 } as const;
+const tierName = (t: number) => (t === 4 ? "Extreme" : `Ultra ${"ABC"[t - 1]}`);
 const QUALITY_NOTE: Record<Quality, string> = {
   "0.75": "ต่ำ = ความละเอียดต่ำลง เครื่องช้าลื่นขึ้น", "1.25": "สมดุล = ความละเอียดกลาง", "2": "สูง = ภาพปกติ ความละเอียดเต็มจอ",
   ultra: "Ultra = ลายผิวจริง แสงท้องฟ้า เงาในซอก ไฟเรือง และพื้นเปียกสะท้อนตอนฝน (โหมดโชว์)",
+  extreme: "Extreme = Ultra + เงาและเงาในซอกละเอียดเต็ม ภาพสะท้อนรอบทิศ ลายผิว 2K ต้นไม้จริงใกล้กล้อง ลำแสงโคมไฟกลางคืน (การ์ดจอแรง)",
 };
 const HIDE_ROWS: [kind: string, label: string, tip: string][] = [
   ["tree", "ต้นไม้และป่า", "ต้นไม้ ป่า และพื้นที่รกที่วางรอบแคมปัส"],
@@ -293,14 +297,14 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
    * วัดแล้วระดับอาคารที่สภาพแวดล้อมจางโปร่งแสงทั้งฉากได้แค่ ~30 fps)
    */
   const [quality, setQualityState] = useState<Quality>("2");
-  const [ultraTier, setUltraTier] = useState<1 | 2 | 3>(3);
+  const [ultraTier, setUltraTier] = useState<1 | 2 | 3 | 4>(3);
   const [ultraState, setUltraState] = useState<"loading" | "on" | "fail" | null>(null);
-  const [ultraAsk, setUltraAsk] = useState(false);
-  useEffect(() => { try { const q = localStorage.getItem("nxfp-quality"); if (QUALITY_ROWS.some(([v]) => v === q)) setQualityState(q as Quality); } catch { /* ไม่มีที่เก็บ = สูง */ } }, []);
-  const pickQuality = (q: Quality) => { setQualityState(q); if (q === "ultra") setUltraTier(3); try { localStorage.setItem("nxfp-quality", q); } catch { /* ไม่จำก็ได้ */ } };
-  const askUltra = () => { let skip = false; try { skip = localStorage.getItem("nxfp-ultra-noask") === "1"; } catch { /* ถามทุกครั้ง */ } if (skip) pickQuality("ultra"); else { setUltraAsk(true); setViewMenu(false); } };
+  const [ultraAsk, setUltraAsk] = useState<"ultra" | "extreme" | null>(null);
+  useEffect(() => { try { const q = localStorage.getItem("nxfp-quality"); if (QUALITY_ROWS.some(([v]) => v === q)) { setQualityState(q as Quality); if (q === "ultra" || q === "extreme") setUltraTier(MODE_TIER[q]); } } catch { /* ไม่มีที่เก็บ = สูง */ } }, []);
+  const pickQuality = (q: Quality) => { setQualityState(q); if (q === "ultra" || q === "extreme") setUltraTier(MODE_TIER[q]); try { localStorage.setItem("nxfp-quality", q); } catch { /* ไม่จำก็ได้ */ } };
+  const askUltra = (m: "ultra" | "extreme") => { let skip = false; try { skip = localStorage.getItem(`nxfp-${m}-noask`) === "1"; } catch { /* ถามทุกครั้ง */ } if (skip) pickQuality(m); else { setUltraAsk(m); setViewMenu(false); } };
   const ultraSlow = () => {
-    if (ultraTier > 1) { const t = (ultraTier - 1) as 1 | 2; setUltraTier(t); toast.message(`ลดคุณภาพภาพเป็น Ultra ${"ABC"[t - 1]} แล้ว`, { description: "เครื่องวาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที · กลับไปเลือกเองได้ที่ มุมมอง → คุณภาพภาพ" }); }
+    if (ultraTier > 1) { const t = (ultraTier - 1) as 1 | 2 | 3; setUltraTier(t); toast.message(`ลดคุณภาพภาพเป็น ${tierName(t)} แล้ว`, { description: "เครื่องวาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที · กลับไปเลือกเองได้ที่ มุมมอง → คุณภาพภาพ" }); }
     else { pickQuality("2"); toast.message("ปิด Ultra แล้ว — ใช้คุณภาพสูงแทน", { description: "เครื่องนี้วาด Ultra ระดับต่ำสุดได้ไม่ถึง 45 fps" }); }
   };
   const onUltra = (st: "loading" | "on" | "fail") => { setUltraState(st); if (st === "fail") { pickQuality("2"); toast.error("โหลดไฟล์ของโหมด Ultra ไม่สำเร็จ — ใช้ภาพปกติไปก่อน"); } };
@@ -397,15 +401,15 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const level = b === null ? "campus" : f === null ? "building" : "floor";
   /** โหมดวัดความเร็ว (?bench=1 เฉพาะแอดมิน — floor-bench.tsx): ค่านี้ทับระดับคุณภาพ กลางวัน/คืน ฝน และการหมุนกล้อง ระหว่างวัดเท่านั้น */
   const benchOn = benchAllowed && searchParams.get("bench") === "1";
-  /** Extreme (ทดลอง · ?extreme=1): ระดับ Ultra C กลายเป็น Extreme — ช้าแล้วลดระดับเองเป็น Ultra B ตามเดิม (ultraSlow) · ยังไม่มีปุ่มในเมนูจนกว่าผู้ใช้วัดผ่านบนเครื่องจริง */
-  const extremeOn = searchParams.get("extreme") === "1";
   const [bench, setBench] = useState<BenchConfig | null>(null);
-  const ultraOn = (bench ? bench.tier > 0 : quality === "ultra") && !canAct && level === "campus";
-  const qualityNote = quality !== "ultra" ? QUALITY_NOTE[quality]
+  const ultraMode = quality === "ultra" || quality === "extreme", ultraOn = (bench ? bench.tier > 0 : ultraMode) && !canAct && level === "campus";
+  /** ระดับที่ส่งให้ฉาก: โหมดวัดทับ · Extreme ใช้ความละเอียดได้ถึง 2 เท่าของจอ ระดับอื่น 1.5 */
+  const sceneTier = (bench?.tier || ultraTier) as 1 | 2 | 3 | 4;
+  const qualityNote = !ultraMode ? QUALITY_NOTE[quality]
     : canAct ? "อยู่ในโหมดแก้ไข — แสดงภาพปกติชั่วคราว"
     : level !== "campus" ? "ในอาคารแสดงภาพปกติ — Ultra ใช้ที่ภาพรวมแคมปัส"
     : ultraState === "loading" ? "กำลังโหลดไฟล์ของ Ultra…"
-    : ultraTier < 3 ? `Ultra ${"ABC"[ultraTier - 1]} — ลดระดับเองเพราะเครื่องวาดไม่ทัน` : QUALITY_NOTE.ultra;
+    : ultraTier < MODE_TIER[quality as "ultra" | "extreme"] ? `${tierName(ultraTier)} — ลดระดับเองเพราะเครื่องวาดไม่ทัน` : QUALITY_NOTE[quality];
   const building = b !== null ? buildings[b] : null, floor = building && f !== null ? building.floors[f] : null;
 
   function go(nb: number | null, nf: number | null) {
@@ -1237,7 +1241,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
           {unsupported ? (
             <div className="nxfp-none">เบราว์เซอร์นี้เปิดภาพ 3 มิติไม่ได้ — เลือกอาคารและชั้นจากตัวเลือกด้านบน แล้วดูอุปกรณ์จากรายการ</div>
           ) : (
-            <FloorStage ref={stageRef} sceneDark={bench ? bench.night : night} lights={bench ? bench.night : lightsOn} hiddenParts={hidden} hideKinds={present !== null ? presentHide : hideKinds} showcase={bench?.orbit ? 0 : present} showFps={showFps} atmos={bench ? { ...atmos, weather: bench.rain ? "rain" : "clear" } : atmos} ultra={ultraOn ? (bench?.tier || (extremeOn && ultraTier === 3 ? 4 : ultraTier)) as 1 | 2 | 3 | 4 : 0} pixelCap={ultraOn ? ((bench?.tier || (extremeOn && ultraTier === 3 ? 4 : ultraTier)) === 4 ? 2 : 1.5) : quality === "ultra" ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={bench ? () => {} : ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
+            <FloorStage ref={stageRef} sceneDark={bench ? bench.night : night} lights={bench ? bench.night : lightsOn} hiddenParts={hidden} hideKinds={present !== null ? presentHide : hideKinds} showcase={bench?.orbit ? 0 : present} showFps={showFps} atmos={bench ? { ...atmos, weather: bench.rain ? "rain" : "clear" } : atmos} ultra={ultraOn ? sceneTier : 0} pixelCap={ultraOn ? (sceneTier === 4 ? 2 : 1.5) : ultraMode ? 2 : Number(quality)} onUltra={onUltra} onUltraSlow={bench ? () => {} : ultraSlow} buildings={sceneBuildings} pins={scenePins} desks={sceneDesks} props={sceneProps} tours={sceneLive.tours} campusProps={sceneCampus} selectedProp={selProp && !propArm ? selProp.id : null} view={sceneView} label="ผังอาคาร 3 มิติ — ใช้ปุ่มชั้นและรายการอุปกรณ์เพื่อนำทางด้วยคีย์บอร์ด"
               events={{ onCampusPlace: placeCampus, onPropMove: (id, x, y) => { const p = allProps.find((v) => v.id === id); if (p) { patchProps(floorIdOfProp(p), (ps) => ps.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.prop, id, { x, y }); } },
                 onDeskMove: (id, x, y) => { const floorId = floorIdOfDesk(id); if (floorId !== null) { patchDesks(floorId, (ds) => ds.map((v) => (v.id === id ? { ...v, x, y } : v))); stageUp(pend.current.desk, id, { x, y }); } },
                 onCampusMove: (id, x, z) => { const p = campus.find((v) => v.id === id); if (p) changeCampus(p, { x, z }); }, onPartPick: (part) => { setPartSel(part); setCamSel(null); setBldSel(null); scrollTo(sideBox.current); }, onBuildingPick: (nb) => { setPartSel(null); setBldSel(nb); setCamSel(null); scrollTo(sideBox.current); }, onCampusProp: (id) => { setCamSel(id); if (id !== null && hud && wideHud()) setHudShow((v) => (v.list ? v : { ...v, list: true })); if (id !== null) { setPartSel(null); setBldSel(null); setSel(null); setDesk(null); setProp(null); setOpenSel(null); } },
@@ -1273,7 +1277,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     <div className="nxfp-q">
                       <span id="nxfp-q-l">คุณภาพภาพ</span>
                       <div className="opts" role="group" aria-labelledby="nxfp-q-l">
-                        {QUALITY_ROWS.map(([v, label]) => <button key={v} type="button" aria-pressed={quality === v} onClick={() => (v === "ultra" ? (quality !== "ultra" && askUltra()) : pickQuality(v))}>{label}</button>)}
+                        {QUALITY_ROWS.map(([v, label]) => <button key={v} type="button" aria-pressed={quality === v} onClick={() => (v === "ultra" || v === "extreme" ? (quality !== v ? askUltra(v) : ultraTier < MODE_TIER[v] && pickQuality(v)) : pickQuality(v))}>{label}</button>)}
                       </div>
                       <span className="note" aria-live="polite">{qualityNote}</span>
                     </div>
@@ -1955,7 +1959,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       {hud && fsEl && createPortal(<Toaster theme="system" position="top-center" closeButton />, fsEl)}
       {confirmDialog}{promptDialog}{exitDialog}
       {benchOn && <FloorBench campus={level === "campus"} onConfig={setBench} onClose={() => router.replace("/network/floorplan")} />}
-      <UltraDialog open={ultraAsk} onClose={() => setUltraAsk(false)} onConfirm={() => { setUltraAsk(false); pickQuality("ultra"); }} />
+      <UltraDialog mode={ultraAsk ?? "ultra"} open={ultraAsk !== null} onClose={() => setUltraAsk(null)} onConfirm={() => { if (ultraAsk) pickQuality(ultraAsk); setUltraAsk(null); }} />
     </div>
   );
 }

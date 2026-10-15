@@ -590,7 +590,7 @@
 
 /* ── คุณภาพภาพในเมนู "มุมมอง": ปุ่ม 4 ช่อง ต่ำ / สมดุล / สูง / Ultra (docs/mockups/floorplan-ultra-nx.src.html) ── */
 .nxfp-vmenu .nxfp-q { display: grid; gap: 6px; padding: 8px 12px 10px; font-size: 14px; color: var(--nx-text); }
-.nxfp-vmenu .nxfp-q .opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.nxfp-vmenu .nxfp-q .opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
 .nxfp .nxfp-vmenu .nxfp-q .opts button { min-height: 44px; font-size: 13px; color: var(--nx-soft); background: none; border-left: 1px solid var(--nx-line); }
 .nxfp .nxfp-vmenu .nxfp-q .opts button:first-child { border-left: 0; }
 .nxfp .nxfp-vmenu .nxfp-q .opts button:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
