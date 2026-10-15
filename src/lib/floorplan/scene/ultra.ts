@@ -35,6 +35,8 @@ export interface UltraEngine {
   tier(): UltraTier;
   /** คอมไพล์ shader ของ Ultra เบื้องหลัง (รวมชุดที่ใช้ตอนวาดภาพสะท้อน) */
   warm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
+  /** คอมไพล์ shader ของฉาก (หรือของที่เพิ่งเพิ่มเข้าฉาก) แบบที่ Ultra ใช้วาดจริง — ไม่บล็อกหน้า */
+  prewarm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void;
   /** ภาพนิ่งคุณภาพสูงสุด (ปุ่มถ่ายภาพสวย): AO เต็มความละเอียด แผนที่เงา 8K ภาพสะท้อนเต็มความละเอียดทุกเฟรม — เปิดเฉพาะระหว่างถ่าย */
   setHQ(on: boolean, scene: THREE.Scene): void;
@@ -268,6 +270,8 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
   // สว่างใกล้ดวงไฟแล้วจางลงถึงพื้น · ขอบกรวยจางตามมุมมอง (ไม่เห็นเป็นกรวยทึบ) · ฝน/หมอกเข้มขึ้น (ละอองน้ำรับแสง) · ระดับอื่นและกลางวันซ่อน
   const beamGeo = new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);
   const beamK = { value: 0 };
+  /** บัฟเฟอร์เล็กแบบเดียวกับที่ Ultra วาดจริง (HalfFloat · linear) ไว้ให้ prewarm ตั้งเป็นปลายทางระหว่าง compile */
+  const warmRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   /** กลุ่มต้นไม้สมจริงในฉาก — Extreme สลับไม้ใหญ่ในป่าที่ใกล้กล้องเป็นต้นจริงทุก 12 เฟรม (ultra-trees.ts near) */
   let treeGroups: THREE.Group[] = [], treeTick = 0;
   let hi2k: Promise<boolean> | null = null, on2k = false; const hiTex: Record<string, THREE.Texture[]> = {};
@@ -359,9 +363,15 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; const want = t === 4; if (want !== hq) { hq = want; hqScene = null; } },
     setHQ(on, scene) { if (hq === on) return; hq = on; shadow(scene, true); hqScene = scene; },
     tier: () => tier,
+    // ระดับ B ขึ้นไปวาดผ่าน N8AO/composer ลงบัฟเฟอร์ HalfFloat (สีแบบ linear) ไม่ใช่จอ (sRGB) — shader ทั้งสองแบบเป็นคนละชุด (outputColorSpace อยู่ในคีย์ของ shader)
+    // เดิมอุ่นด้วย compile ตรง ๆ = ได้ชุดของจอ ไม่ตรงกับที่วาดจริง → เฟรมแรกคอมไพล์ใหม่ทั้งหมด (ฉากกระตุก/ค้างตอนเปิด Ultra กลับจากอาคาร — ผู้ใช้แจ้ง 2569-10-15)
+    prewarm(scene, cam) {
+      const prev = renderer.getRenderTarget(); if (tier >= 2) renderer.setRenderTarget(warmRT);
+      try { return compileSafe(renderer, scene, cam); } finally { renderer.setRenderTarget(prev); }
+    },
     async warm(scene, cam) {
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
-      await compileSafe(renderer, scene, cam);
+      await engine.prewarm(scene, cam);
     },
     render(scene, cam) {
       sync();
@@ -389,7 +399,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); for (const t of Object.values(hiTex)) for (const x of t) x.dispose(); probeRT.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); reflBlurRT.dispose(); kawase.dispose(); dummy.dispose(); trees.dispose(); beamGeo.dispose(); beamMat.dispose(); warmRT.dispose(); for (const t of Object.values(hiTex)) for (const x of t) x.dispose(); probeRT.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }

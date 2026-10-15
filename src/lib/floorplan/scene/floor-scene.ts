@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, loadVehicleHQ, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
+import { campusModelsReady, loadCampusModels, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -1141,7 +1141,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       goal.yaw = drag.yaw - dx * 0.005; goal.el = clamp(drag.el + dy * 0.004, -0.9, 1.4);
       const [ox, oy, oz] = liftAt(goal.el, goal.yaw); goal.x = lookFrom.x - ox; goal.y = lookFrom.y - oy; goal.z = lookFrom.z - oz;
     }
-    else if (drag.moved) { goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, 0.12, 1.53); }
+    // ระดับแคมปัส: มุมก้มต่ำสุดตามความสูงกล้อง — ลงได้จนกล้องอยู่ราว 1.6 ม. เหนือพื้น (ผู้ใช้แจ้ง 2569-10-15 "มุมสูงต่ำปรับยาก บางทีมองต่ำได้ บางทีไม่ได้":
+    // เดิมล็อก 0.12 เรเดียน ส่วนตอนซูมใกล้มาก (มองรอบตัว) ก้มเงยได้เต็ม ผู้ใช้จึงเจอสองพฤติกรรมสลับกันตามระยะซูม) · ระดับอาคาร/ชั้นคงเดิม
+    else if (drag.moved) { const rr = Math.max(1, goal.r / zoom), elMin = level() === "campus" ? Math.max(0.02, Math.asin(clamp((1.6 - goal.y) / rr, -1, 1))) : 0.12; goal.yaw = drag.yaw - dx * 0.006; goal.el = clamp(drag.el + dy * 0.005, Math.min(elMin, 0.12), 1.53); }
   }
   function onUp(e: PointerEvent) {
     touches.delete(e.pointerId); lookFrom = null;
@@ -1258,6 +1260,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setView(v) {
       const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y, !!v.flat, !!v.shell].join();
       view = v;
+      // ออกจากระดับแคมปัสขณะเปิด Ultra: ปิด Ultra ก่อนวาดเฟรมแรกของมุมใหม่ (หน้าเว็บสั่ง setUltra(0) ตามมาทีหลังในเฟรมเดียวกัน)
+      // ผู้ใช้แจ้ง 2569-10-15 กดเข้าอาคารแล้ว Chrome ค้าง — เดิมเฟรมแรกในอาคารวาดเป็น Ultra = คอมไพล์ shader Ultra ของห้องทุกชั้นทั้งหมดในเฟรมเดียว (วัดได้ 2–3 วิ)
+      if (ultra && v.b !== null) { ultra.release(scene); ultra = null; renderer.toneMapping = THREE.NoToneMapping; applyAtmos(false); }
       if (key !== aimKey) { aimKey = key; aim(); }
       syncGhost(); syncOpening(); syncCampus(); flush();
     },
@@ -1318,7 +1323,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (!kit) { ultraKit = null; return false; }
       // ระหว่างโหลดผู้ใช้เปลี่ยนใจ (กดระดับอื่นหรือปิด) หรือปิดหน้าไปแล้ว — ทำตามคำสั่งล่าสุด
       if (dead || my !== ultraGen) return true;
-      kit.setTier(tier); void loadVehicleHQ();
+      kit.setTier(tier);
+      // รถคมชัดโหลดเสร็จ: อุ่น shader + ส่งลายผิวขึ้นการ์ดจอไว้ก่อน (ใต้พื้นลึก มองไม่เห็น) แล้วเอาออก — รถคันแรกที่เข้าใกล้กล้องไม่กระตุก
+      void loadVehicleHQ().then(() => {
+        if (dead || !ultra) return;
+        const g = new THREE.Group(); g.position.set(home.x, -500, home.z); for (const o of vehicleHQWarmSet()) g.add(o); scene.add(g); g.updateMatrixWorld(true);
+        g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of ([] as THREE.Material[]).concat(m.material)) for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) renderer.initTexture(v as THREE.Texture); });
+        const done = () => { scene.remove(g); };
+        void (ultra ? ultra.prewarm(scene, cam) : Promise.resolve()).finally(done);
+      });
       if (!ultra) { const fade = coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
       return true;
     },

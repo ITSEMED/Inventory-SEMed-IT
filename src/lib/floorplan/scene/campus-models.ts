@@ -239,6 +239,8 @@ export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; 
 const GEN_HQ: Record<string, string> = { "car-accord": "gen-accord", "car-civic": "gen-civic", "car-teana": "gen-teana", "car-camry": "gen-camry" };
 let genPending: Promise<void> | null = null;
 export const hasVehicleHQ = (key: string) => key in GEN_HQ || key === "hilux";
+/** รถคมชัดทุกรุ่นคันละหนึ่ง (สีเทา) — ฉากเพิ่มเข้าฉากชั่วคราวเพื่ออุ่น shader และส่งลายผิวขึ้นการ์ดจอก่อนรถจริงเข้าใกล้กล้อง (เดิมกระตุกตอนรถคันแรกสลับเป็นแบบคมชัด) */
+export function vehicleHQWarmSet(): THREE.Object3D[] { return [...Object.keys(GEN_HQ), "hilux"].map((k) => vehicleHQ(k, 4.6, 0x8a8d92)).filter((o): o is THREE.Object3D => !!o); }
 export function loadVehicleHQ(): Promise<void> {
   if (genPending) return genPending;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
