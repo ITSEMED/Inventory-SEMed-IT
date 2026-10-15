@@ -122,7 +122,9 @@ export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
  */
 const HQ_FILES: Record<string, string> = { chr: "toyota-chr", mustang: "ford-mustang", mini: "mini-cooper-se", hilux: "toyota-hilux-canopy", coaster: "toyota-coaster" };
 const hqScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), hqMats = new Set<THREE.MeshStandardMaterial>(), hqListeners: (() => void)[] = [];
-let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0;
+let hqDone = false, vehicleEnv: THREE.Texture | null = null, hqOff = 0, vehicleNight = false;
+/** ความแรงของภาพสะท้อนบนรถคมชัด: แผนที่สะท้อนเป็นห้องสว่าง (RoomEnvironment) — กลางคืนต้องหรี่ ไม่งั้นสีรถขาว (Mini) สว่างเหมือนเรืองแสง (ผู้ใช้แจ้ง 2569-10-15) */
+const envK = () => (vehicleNight ? 0.12 : 0.9);
 /**
  * ทำงานโดยไม่ใช้รถแบบคมชัด — สำหรับภาพย่อในแถบคลัง (144 px ไม่ต้องคมชัด)
  * ภาพย่อสร้างตัววาดใหม่ทุกครั้ง รถคมชัดต้องคอมไพล์ shader และอัปโหลดลายผิวใหม่ วัดได้ 5.4 วิ (ไม่ใช้ 0.6 วิ) ทำให้กดโหมดแก้ไขแล้วหน้าค้าง (ผู้ใช้แจ้ง 2569-10-14)
@@ -131,11 +133,13 @@ export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } final
 // transmission (กระจกแบบหักเหแสงในไฟล์ .glb) ทำให้ three วาดทั้งฉากซ้ำอีกรอบทุกเฟรม (renderTransmissionPass) และคอมไพล์ shader ชุดที่สอง
 // — วัดบน GTX 1650 SUPER: งานต่อเฟรม 17–20 ms เกินงบ 16.7 ms (ผู้ใช้แจ้งกระตุก 2569-10-14) จึงแปลงเป็นกระจกโปร่งแสงธรรมดา
 function prepHQ(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); } s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = 0.9; } hqMats.add(s); } });
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue; const ph = s as THREE.MeshPhysicalMaterial; if (ph.transmission > 0) { ph.transmission = 0; ph.transparent = true; ph.opacity = Math.min(ph.opacity, 0.55); } s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
   const box = new THREE.Box3().setFromObject(root); return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /** แผนที่สะท้อนของสีรถ (ฉากสร้างจาก RoomEnvironment ครั้งเดียว) — ไม่มี = สีรถด้านลง */
-export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = tex; for (const m of hqMats) { m.envMap = tex; m.envMapIntensity = 0.9; m.needsUpdate = true; } }
+export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = tex; for (const m of hqMats) { m.envMap = tex; m.envMapIntensity = envK(); m.needsUpdate = true; } }
+/** ฉากเป็นกลางคืนไหม — ฉากเรียกทุกครั้งที่สร้างใหม่ */
+export function setVehicleNight(night: boolean) { vehicleNight = night; for (const m of hqMats) m.envMapIntensity = envK(); }
 /** เรียกเมื่อรถแบบคมชัดโหลดเสร็จ (โหลดหลังชุดหลัก) — ฉากวาดของวางใหม่อีกรอบ */
 export function onHQModelsReady(f: () => void) { if (hqDone) f(); else hqListeners.push(f); }
 /** รถแบบคมชัดหนึ่งคัน: Object3D ใหม่ (ใช้รูปทรงและวัสดุร่วม) ย่อ/ขยายให้ยาว len เมตร หน้ารถหัน +x (ธรรมเนียมของของวาง) ฐานที่ y = 0 · ยังไม่โหลด/ไม่มี = null */

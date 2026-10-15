@@ -219,7 +219,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     ao!.scene = scene; ao!.camera = cam;
     if (ao!.configuration.halfRes === hq) { ao!.configuration.halfRes = !hq; ao!.setQualityMode(hq ? "Ultra" : "Medium"); }
     // กลางวัน: เรืองเฉพาะของที่สว่างจัด (ผนังขาวโดนแดดต้องไม่เรือง) · กลางคืน: ไฟถนน ไฟรถ โถงที่เปิดไฟ
-    bloom!.threshold = dark ? 0.85 : 3; bloom!.strength = dark ? 0.55 : 0.12;
+    bloom!.threshold = dark ? 0.9 : 3; bloom!.strength = dark ? 0.4 : 0.12; bloom!.radius = dark ? 0.25 : 0.45;
   }
 
   function sync() {
@@ -228,7 +228,8 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       if (t.transparent !== o.transparent) { t.transparent = o.transparent; t.needsUpdate = true; }
       t.opacity = o.opacity; t.visible = o.visible; t.depthWrite = o.depthWrite;
       if (o.color) t.color.copy(o.color).multiplyScalar(p.dim);
-      if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity; }
+      // ของเรืองแสงในวัสดุ Lambert (ดาวน์ไลท์ใต้ระเบียง หน้าต่างที่เปิดไฟ): Ultra มี bloom แล้ว ค่าเดิมทำให้เรืองเป็นก้อนใหญ่ — หรี่ลงครึ่งหนึ่ง
+      if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity * 0.5; }
     }
   }
 

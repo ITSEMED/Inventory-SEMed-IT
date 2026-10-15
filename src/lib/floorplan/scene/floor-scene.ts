@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, onHQModelsReady, setVehicleEnvironment } from "./campus-models";
+import { campusModelsReady, loadCampusModels, onHQModelsReady, setVehicleEnvironment, setVehicleNight } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -385,6 +385,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function build() {
     /** สีของภายในชั้น: กลางคืนที่เปิดไฟในอาคารใช้ชุดสว่าง (ภายนอกยังมืด) */
     const darkIn = dark && !lightsOn, KI = palette(darkIn);
+    setVehicleNight(dark);
     const K = palette(dark), old = new Map(floors.map((x) => [`${x.b}-${x.f}`, x]));
     const nextEnvKey = JSON.stringify([dark, buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.core, x.floors.length, x.size ?? null])]), keepEnv = nextEnvKey === envKey && envParts.length > 0;
     envKey = nextEnvKey;
