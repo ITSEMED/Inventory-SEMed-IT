@@ -974,7 +974,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     cam.lookAt(cur.x, cur.y + lift, cur.z);
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
-    if (shadowDirty || ++shadowTick % 2 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+    // Extreme (ระดับ 4 ของ Ultra) วาดแผนที่เงาทุกเฟรม — ระดับอื่นเว้นเฟรม
+    if (shadowDirty || ++shadowTick % 2 === 0 || ultra?.tier() === 4) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     // โหมด Ultra ระดับแคมปัส: รถใกล้กล้อง (≤6 คัน ≤40 ม.) เป็นแบบคมชัด — ไฟล์โหลดตอนเปิด Ultra ครั้งแรก (setUltra)
     tickVehicleLod(!!ultra && lv === "campus", cam.position);
     if (ultra) ultra.render(scene, cam); else renderer.render(scene, cam);

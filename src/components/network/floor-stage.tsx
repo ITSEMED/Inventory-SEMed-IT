@@ -30,10 +30,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   /** แสงและอากาศของฉาก (ไม่ใส่ = ค่ามาตรฐาน) */
   atmos?: SceneAtmos;
   /**
-   * โหมด Ultra (scene/ultra.ts): 0 = ปิด · 1–3 = ระดับ A/B/C · ระหว่างโหลดไฟล์ครั้งแรกฉากเป็นภาพปกติ
+   * โหมด Ultra (scene/ultra.ts): 0 = ปิด · 1–3 = ระดับ A/B/C · 4 = Extreme (ทดลอง) · ระหว่างโหลดไฟล์ครั้งแรกฉากเป็นภาพปกติ
    * onUltra = สถานะ (loading → on หรือ fail) · onUltraSlow = วาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที (หน้าเว็บลดระดับลงหนึ่งขั้น)
    */
-  ultra?: 0 | 1 | 2 | 3;
+  ultra?: 0 | 1 | 2 | 3 | 4;
   /** เพดานของ devicePixelRatio (คุณภาพภาพ: 2 สูง · 1.25 สมดุล · 0.75 ต่ำ · Ultra ใช้ 1.5) — ใส่ซ้ำหลังฉากถูกสร้างใหม่ให้เอง */
   pixelCap?: number;
   onUltra?: (state: "loading" | "on" | "fail") => void;

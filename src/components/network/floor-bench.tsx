@@ -7,10 +7,10 @@ import { useRef, useState } from "react";
  * หน้าจอแม่ถือสถานะของฉาก (ระดับ/กลางวัน-คืน/ฝน/หมุนกล้อง) แล้วรับค่าที่นี่ผ่าน onConfig · ที่นี่เก็บเวลาเฟรมจาก requestAnimationFrame
  * เบราว์เซอร์ปิด vsync ไม่ได้ → fps ติดเพดานจอ (60/144) ดูที่ p95 และจำนวนสะดุดแทน · เวลา GPU ต่อเฟรมยังไม่ได้วัด (ฉากไม่เปิด WebGL context ให้)
  */
-export interface BenchConfig { tier: 0 | 1 | 2 | 3; night: boolean; rain: boolean; orbit: boolean }
+export interface BenchConfig { tier: 0 | 1 | 2 | 3 | 4; night: boolean; rain: boolean; orbit: boolean }
 interface Row { label: string; phase: "นิ่ง" | "หมุน"; fps: number; p50: number; p95: number; max: number; stutter: number }
 
-const TIERS: [BenchConfig["tier"], string][] = [[0, "ปกติ"], [1, "Ultra A"], [2, "Ultra B"], [3, "Ultra C"]];
+const TIERS: [BenchConfig["tier"], string][] = [[0, "ปกติ"], [1, "Ultra A"], [2, "Ultra B"], [3, "Ultra C"], [4, "Extreme (ทดลอง)"]];
 const SCENES: [string, Pick<BenchConfig, "night" | "rain">][] = [["กลางวัน", { night: false, rain: false }], ["กลางคืน", { night: true, rain: false }], ["ฝน", { night: false, rain: true }]];
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const quant = (a: number[], p: number) => a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? 0;
@@ -89,7 +89,7 @@ export function FloorBench({ onConfig, onClose, campus }: { onConfig: (c: BenchC
         <b style={{ fontSize: 15 }}>วัดความเร็วผัง 3 มิติ</b>
         <button type="button" onClick={() => { abort.current = true; onConfig(null); onClose(); }} style={{ minHeight: 44, minWidth: 44 }} aria-label="ปิดโหมดวัด">✕</button>
       </div>
-      <p style={{ margin: "8px 0" }}>วัดทุกระดับ (ปกติ · Ultra A/B/C) × กลางวัน/กลางคืน/ฝน อย่างละ ~10 วินาที รวม ~2–3 นาที · อย่าสลับแท็บหรือแตะเมาส์ระหว่างวัด · ต้องอยู่มุมแคมปัส (ไม่ได้เข้าอาคาร)</p>
+      <p style={{ margin: "8px 0" }}>วัดทุกระดับ (ปกติ · Ultra A/B/C · Extreme) × กลางวัน/กลางคืน/ฝน อย่างละ ~10 วินาที รวม ~3 นาที · อย่าสลับแท็บหรือแตะเมาส์ระหว่างวัด · ต้องอยู่มุมแคมปัส (ไม่ได้เข้าอาคาร)</p>
       {!campus && <p style={{ margin: "8px 0", color: "hsl(var(--destructive))" }}>ตอนนี้เข้าอาคารหรือชั้นอยู่ — กลับมุมแคมปัสก่อน ไม่งั้น Ultra จะไม่ทำงานและผลวัดไม่ตรง</p>}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <button type="button" disabled={running || !campus} onClick={start} style={{ minHeight: 44, padding: "0 16px", fontWeight: 600 }}>{running ? "กำลังวัด…" : rows.length ? "วัดใหม่" : "เริ่มวัด"}</button>

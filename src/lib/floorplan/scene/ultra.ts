@@ -21,7 +21,8 @@ import { compileSafe } from "./compile-safe";
 import { loadTrees, type TreeKit } from "./ultra-trees";
 import type { TreeSpot } from "./campus-env";
 
-export type UltraTier = 1 | 2 | 3;
+/** 1–3 = Ultra A/B/C · 4 = Extreme (ทดลอง — ของ Ultra C + เส้นทางคุณภาพสูงสุดของภาพสวยทุกเฟรม: AO เต็มความละเอียด เงา 8K ภาพสะท้อนเต็มทุกเฟรม · ฉากวาดละเอียด 2 เท่าและวาดเงาทุกเฟรม · docs/handoff-floorplan-ultra.md "ระดับ Extreme") */
+export type UltraTier = 1 | 2 | 3 | 4;
 export type UltraWeather = "clear" | "cloudy" | "rain" | "fog";
 export interface UltraEngine {
   /** สลับวัสดุของ mesh ที่ยังไม่ได้สลับในฉาก + ตั้งท้องฟ้า แผนที่เงา — เรียกทุกครั้งหลังฉากถูกสร้าง/เพิ่มของ (ทำซ้ำได้ ไม่สลับซ้ำ) */
@@ -94,7 +95,7 @@ function meanLinear(img: CanvasImageSource): THREE.Vector3 {
 }
 
 function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>, trees: TreeKit): UltraEngine {
-  let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear", hq = false;
+  let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear", hq = false, hqScene: THREE.Scene | null = null;
   // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
   const U = { wet: { value: 0 }, refl: { value: dummy as THREE.Texture }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, reflPass: { value: 0 }, reflPx: { value: new THREE.Vector2(0.002, 0.002) } };
@@ -305,8 +306,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       renderer.toneMapping = THREE.NoToneMapping;
     },
     setAtmos(d, w) { dark = d; weather = w; U.wet.value = w === "rain" ? 1 : 0; trees.setDark(d); },
-    setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; },
-    setHQ(on, scene) { if (hq === on) return; hq = on; shadow(scene, true); },
+    // Extreme = เปิด hq ค้างไว้ (แผนที่เงาเปลี่ยนขนาดในเฟรมถัดไปที่วาด — setTier ไม่มีฉากในมือ)
+    setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; const want = t === 4; if (want !== hq) { hq = want; hqScene = null; } },
+    setHQ(on, scene) { if (hq === on) return; hq = on; shadow(scene, true); hqScene = scene; },
     tier: () => tier,
     async warm(scene, cam) {
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
@@ -316,6 +318,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       sync();
       scene.environment = sky(); scene.environmentIntensity = skyK();
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
+      if (hqScene !== scene) { shadow(scene, true); hqScene = scene; }
       if (tier < 2) { renderer.render(scene, cam); return; }
       ensureComposer(scene, cam);
       if (tier >= 3 && U.wet.value > 0) {
