@@ -37,19 +37,23 @@ export function PerformancePageClient({
     return employees.some((e) => e.id === fromUrl) ? fromUrl : null;
   });
 
+  // view แยกจาก selectedId: กลับไปหน้าเลือกแล้ว selectedId ยังจำคนที่เพิ่งดูไว้ให้เคอร์เซอร์เริ่มที่คนนั้น
+  const [view, setView] = useState<"select" | "status">(() => (selectedId != null ? "status" : "select"));
+
   function selectEmployee(id: number) {
     setSelectedId(id);
+    setView("status");
     const params = new URLSearchParams(searchParams.toString());
     params.set("employee", String(id));
     window.history.replaceState(null, "", `/performance?${params.toString()}`);
   }
 
   function backToSelect() {
-    setSelectedId(null);
+    setView("select");
     window.history.replaceState(null, "", "/performance");
   }
 
-  const showSelect = !selectedId || !employees.some((e) => e.id === selectedId);
+  const showSelect = view === "select" || selectedId == null || !employees.some((e) => e.id === selectedId);
   const subtitle = showSelect ? "เลือกดูข้อมูลพนักงาน" : "คะแนนการทำงาน · ทักษะ · วันลา";
 
   return (
@@ -59,7 +63,7 @@ export function PerformancePageClient({
           <NxFx />
           <DataPage className="nxpb" title="IT Performance Board" sub={subtitle} back={null}>
             {showSelect ? (
-              <CharacterSelect employees={employees} onSelect={selectEmployee} />
+              <CharacterSelect employees={employees} skills={skills} year={year} initialId={selectedId} onSelect={selectEmployee} />
             ) : (
               <PerformanceBoard
                 initialEmployees={employees}
@@ -68,6 +72,8 @@ export function PerformancePageClient({
                 years={years}
                 canEdit={canEdit}
                 leaveQuotas={leaveQuotas}
+                employeeId={selectedId as number}
+                onSelect={selectEmployee}
                 onBack={backToSelect}
               />
             )}

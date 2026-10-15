@@ -196,7 +196,7 @@ export function ProfileClip({
 
   return (
     <>
-    <div>
+    <div className="nxpb-fig">
       <div
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -207,7 +207,7 @@ export function ProfileClip({
           e.currentTarget.style.setProperty("--pb-px", "0");
           e.currentTarget.style.setProperty("--pb-py", "0");
         }}
-        className="nx-card nx-still nxpb-clip"
+        className="nxpb-frame nxpb-clip"
       >
         {employee.clipUrl ? (
           <video
@@ -230,30 +230,32 @@ export function ProfileClip({
         ))}
       </div>
 
-      {canEdit && (
-        <div className="nxpb-tools">
-          <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
-            <Camera aria-hidden /> {uploading ? "กำลังอัปโหลด…" : "เลือกคลิป .mp4"}
-          </button>
-          <button type="button" className="nxr-btn" onClick={playClip} disabled={!employee.clipUrl}>
-            <RefreshCw aria-hidden /> เล่นซ้ำ
-          </button>
-          <button
-            type="button"
-            className="nxr-btn"
-            onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
-            aria-pressed={loopClip}
-          >
-            <Repeat aria-hidden /> วนไป–กลับ
-          </button>
-          {employee.clipUrl && (
-            <button type="button" className="nxr-btn dng" onClick={handleRemove} disabled={removing}>
-              <Trash2 aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
+      <div className="nxpb-tools">
+        <button type="button" className="nxr-btn" onClick={playClip} disabled={!employee.clipUrl}>
+          <RefreshCw aria-hidden /> เล่นซ้ำ
+        </button>
+        <button
+          type="button"
+          className="nxr-btn"
+          onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
+          aria-pressed={loopClip}
+        >
+          <Repeat aria-hidden /> วนไป–กลับ
+        </button>
+        {canEdit && (
+          <>
+            <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+              <Camera aria-hidden /> {uploading ? "กำลังอัปโหลด…" : employee.clipUrl ? "เปลี่ยนคลิป .mp4" : "เลือกคลิป .mp4"}
             </button>
-          )}
-          <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
-        </div>
-      )}
+            {employee.clipUrl && (
+              <button type="button" className="nxr-btn dng" onClick={handleRemove} disabled={removing}>
+                <Trash2 aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
+              </button>
+            )}
+            <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
+          </>
+        )}
+      </div>
     </div>
     {dialog}
     </>

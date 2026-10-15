@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import { MAX_SKILL_LEVEL } from "@/lib/performance/constants";
+import { Tag } from "@/components/settings/nx-data-parts";
 import type { BoardEmployee, BoardSkill } from "./types";
 
+/**
+ * รายการทักษะของคนที่เลือก — ผู้มีสิทธิ์ปรับระดับด้วยปุ่ม − + (กดครั้งละ 1 ขั้น บันทึกทันทีต่อครั้ง)
+ * แทนแถบเลื่อนเดิม: แถบเลื่อนต้องลากแม่น ๆ และต้องคอมมิตตอนปล่อย ส่วนปุ่มกดทีเดียวชัดเจนทั้งเมาส์ นิ้ว และคีย์บอร์ด
+ * ผู้ไม่มีสิทธิ์เห็นแค่ตัวเลขกับแถบ
+ */
 export function SkillEditor({
+  unrated,
   skills,
   employee,
   canEdit,
@@ -14,6 +20,8 @@ export function SkillEditor({
   onDelete,
   onAdd,
 }: {
+  /** ยังไม่ได้ให้ระดับทักษะสักด้าน — โชว์ป้ายบอกว่ายังไม่ประเมิน */
+  unrated: boolean;
   skills: BoardSkill[];
   employee: BoardEmployee;
   canEdit: boolean;
@@ -23,82 +31,62 @@ export function SkillEditor({
   onAdd: () => void;
 }) {
   return (
-    <div className="nxpb-sec">
+    <>
       <h2>
-        ระดับทักษะ
-        {canEdit && (
-          <button type="button" className="nxr-btn" onClick={onAdd}>
-            + เพิ่มทักษะ
-          </button>
-        )}
+        <span>ทักษะ <small>ระดับ 0–{MAX_SKILL_LEVEL}{canEdit ? " · ปรับด้วยปุ่ม − +" : ""}</small></span>
       </h2>
-      {skills.map((s) => (
-        <SkillRow
-          key={s.id}
-          skill={s}
-          value={employee.skillLevels[s.id] ?? 0}
-          employeeId={employee.id}
-          canEdit={canEdit}
-          onCommit={(level) => onLevelChange(s.id, level)}
-          onRename={() => onRename(s)}
-          onDelete={() => onDelete(s.id)}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ลาก slider แล้วคอมมิตแค่ตอนปล่อยเมาส์/คีย์ ไม่ใช่ทุก step ที่ค่าขยับ — เดิม onChange ยิง
-// server action ทันทีทุก step (ลาก 0→5 = 5 ครั้งติด) เปลือง DB write + full page revalidate
-// โดยไม่จำเป็น และ response กลับมาไม่เรียงลำดับได้ระหว่างทาง ทำ UI กระพริบ
-function SkillRow({
-  skill, value, employeeId, canEdit, onCommit, onRename, onDelete,
-}: {
-  skill: BoardSkill; value: number; employeeId: number; canEdit: boolean;
-  onCommit: (level: number) => void; onRename: () => void; onDelete: () => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const pct = (draft / MAX_SKILL_LEVEL) * 100;
-
-  return (
-    <div className={`nxpb-skill${canEdit ? " edit" : ""}`}>
-      {canEdit ? (
-        <button type="button" className="nxpb-link" onClick={onRename} title="แก้ไขชื่อทักษะ">
-          {skill.label}
-        </button>
-      ) : (
-        <span>{skill.label}</span>
+      {unrated && (
+        <div className="nxpb-unrated">
+          <Tag tone="info">ยังไม่ประเมิน</Tag>
+          <span>{canEdit ? "กด + เพื่อให้ระดับทักษะแต่ละด้าน" : "ผู้มีสิทธิ์ยังไม่ได้ให้ระดับ"}</span>
+        </div>
       )}
-      <label className="sr-only" htmlFor={`skill-${employeeId}-${skill.id}`}>{skill.label}</label>
-      <input
-        id={`skill-${employeeId}-${skill.id}`}
-        type="range"
-        className="nxpb-range"
-        min={0}
-        max={MAX_SKILL_LEVEL}
-        step={1}
-        value={draft}
-        disabled={!canEdit}
-        onChange={(e) => setDraft(Number(e.target.value))}
-        onMouseUp={() => draft !== value && onCommit(draft)}
-        onTouchEnd={() => draft !== value && onCommit(draft)}
-        onKeyUp={() => draft !== value && onCommit(draft)}
-        aria-label={`ระดับทักษะ ${skill.label}`}
-        aria-valuetext={`${draft} จาก ${MAX_SKILL_LEVEL}`}
-        style={{ "--pb-fill": `linear-gradient(90deg, var(--nx-text) ${pct}%, rgb(var(--nx-w) / 0.12) ${pct}%)` } as React.CSSProperties}
-      />
-      <b>{draft}</b>
+      {skills.map((s) => {
+        const level = employee.skillLevels[s.id] ?? 0;
+        return (
+          <div key={s.id} className="nxpb-skill">
+            <span className="nm">
+              {canEdit ? (
+                <button type="button" className="nxpb-link" onClick={() => onRename(s)} title="แก้ไขชื่อทักษะ">{s.label}</button>
+              ) : s.label}
+            </span>
+            <span className="x">
+              {canEdit ? (
+                <>
+                  <span className="nxpb-step" role="group" aria-label={`ระดับ ${s.label}`}>
+                    <button
+                      type="button"
+                      className="nxr-btn"
+                      aria-label={`ลดระดับ ${s.label}`}
+                      disabled={level <= 0}
+                      onClick={() => onLevelChange(s.id, level - 1)}
+                    ><Minus aria-hidden="true" /></button>
+                    <b aria-live="polite">{level}/{MAX_SKILL_LEVEL}</b>
+                    <button
+                      type="button"
+                      className="nxr-btn"
+                      aria-label={`เพิ่มระดับ ${s.label}`}
+                      disabled={level >= MAX_SKILL_LEVEL}
+                      onClick={() => onLevelChange(s.id, level + 1)}
+                    ><Plus aria-hidden="true" /></button>
+                  </span>
+                  <button type="button" className="nxr-btn nxpb-icon" onClick={() => onDelete(s.id)} aria-label={`ลบทักษะ ${s.label}`}>
+                    <X aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <b className="lv">{level}/{MAX_SKILL_LEVEL}</b>
+              )}
+            </span>
+            <i className="bar" aria-hidden="true" style={{ "--p": level / MAX_SKILL_LEVEL } as React.CSSProperties} />
+          </div>
+        );
+      })}
       {canEdit && (
-        <button
-          type="button"
-          className="nxr-btn nxpb-icon"
-          onClick={onDelete}
-          aria-label={`ลบทักษะ ${skill.label}`}
-        >
-          <X aria-hidden />
-        </button>
+        <div className="nxpb-add">
+          <button type="button" className="nxr-btn" onClick={onAdd}><Plus aria-hidden="true" />เพิ่มทักษะ</button>
+        </div>
       )}
-    </div>
+    </>
   );
 }

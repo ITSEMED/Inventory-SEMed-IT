@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { Tag } from "@/components/settings/nx-data-parts";
+import { computeScore, gradeOf, isAwayToday } from "@/lib/performance/scoring";
+import { MAX_SKILL_LEVEL } from "@/lib/performance/constants";
+import { isRated, topSkill } from "@/lib/performance/summary";
 import { ModeToggle, type Mode } from "./mode-toggle";
-import type { BoardEmployee } from "./types";
+import type { BoardEmployee, BoardSkill } from "./types";
 
 const ATTRACT_IDLE_MS = 15000;
 const ATTRACT_STEP_MS = 1800;
@@ -15,31 +20,42 @@ function initials(name: string): string {
   return name.trim().slice(0, 1).toUpperCase();
 }
 
-function FighterCard({
-  employee,
-  spotlit,
-  confirming,
-  playAll,
-  onSelect,
-  onHoverPlay,
+const CORNERS = ["lt", "rt", "lb", "rb"] as const;
+
+/**
+ * แผ่นตัวละครหนึ่งแผ่นในแถวยืนเรียง — แผ่นที่ชี้อยู่ (cur) กางกว้างและโชว์ข้อมูลครบ แผ่นอื่นหุบ
+ * ทั้งแผ่นเป็นปุ่มเดียว (ปุ่ม "ดูสถานะ" ข้างในเป็นแค่ป้าย ห้ามซ้อน button ใน button)
+ */
+function Panel({
+  employee, index, skills, year, current, confirming, playing, hoverCapable, onPoint, onChoose,
 }: {
   employee: BoardEmployee;
-  spotlit: boolean;
+  index: number;
+  skills: BoardSkill[];
+  year: number;
+  current: boolean;
   confirming: boolean;
-  playAll: boolean;
-  onSelect: () => void;
-  onHoverPlay: (playing: boolean) => void;
+  playing: boolean;
+  /** อุปกรณ์มีเมาส์ — จอสัมผัสจำลอง mouseenter ตอนแตะ ถ้าให้ชี้แล้วย้ายเคอร์เซอร์ แตะครั้งแรกจะกลายเป็นเลือกทันที */
+  hoverCapable: boolean;
+  /** เมาส์/คีย์บอร์ดชี้มาที่แผ่นนี้ — แค่ย้ายเคอร์เซอร์ ยังไม่เลือก */
+  onPoint: () => void;
+  onChoose: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [hoverCapable, setHoverCapable] = useState(true);
+  const levels = employee.skillLevels;
+  const rated = isRated(levels, skills);
+  const score = computeScore(skills.map((s) => levels[s.id] ?? 0), employee.leaveEntries, year).total;
+  const top = topSkill(levels, skills);
+  const away = isAwayToday(employee.leaveEntries);
+  const firstName = employee.fullName.trim().split(/\s+/)[0] ?? employee.fullName;
 
   useEffect(() => {
-    setHoverCapable(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
-  }, []);
-
-  useEffect(() => {
-    if (spotlit) videoRef.current?.play().catch(() => {});
-  }, [spotlit]);
+    const v = videoRef.current;
+    if (!v) return;
+    if (playing) v.play().catch(() => {});
+    else { v.pause(); v.currentTime = 0; }
+  }, [playing]);
 
   // สลับแท็บออกไป → เบราว์เซอร์ pause/reclaim วิดีโอพื้นหลังเอง แล้วตอนกลับมามักกระพริบดำก่อนเฟรมใหม่จะ decode ทัน
   // ป้องกันโดย pause เองล่วงหน้าตอนแท็บซ่อน แล้วค่อย resume เฉพาะตัวที่กำลังเล่นอยู่จริงตอนแท็บกลับมา
@@ -59,56 +75,54 @@ function FighterCard({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  // สลับไปโหมด "เล่นพร้อมกันทั้งหมด" → เล่นทันที ไม่ต้องรอ hover
-  useEffect(() => {
-    if (playAll) videoRef.current?.play().catch(() => {});
-  }, [playAll]);
-
-  const play = () => { onHoverPlay(true); videoRef.current?.play().catch(() => {}); };
-  const stop = () => {
-    onHoverPlay(false);
-    if (playAll) return; // โหมดเล่นพร้อมกัน — ไม่หยุดตอนเมาส์ออก
-    const v = videoRef.current;
-    if (v) { v.pause(); v.currentTime = 0; }
-  };
-
-  const useHover = hoverCapable && !playAll;
-
   return (
     <button
       type="button"
-      className={`nxpb-fighter${confirming ? " confirm" : ""}${spotlit ? " spot" : ""}`}
-      onClick={onSelect}
-      onMouseEnter={useHover ? play : undefined}
-      onMouseLeave={useHover ? stop : undefined}
-      onFocus={useHover ? play : undefined}
-      onBlur={useHover ? stop : undefined}
-      aria-label={`เลือกดูข้อมูลของ ${employee.fullName}`}
+      className={`nxpb-pan${current ? " cur" : ""}${confirming ? " go" : ""}`}
+      data-pan={employee.id}
+      style={{ animationDelay: `${Math.min(index, 10) * 0.05}s` }}
+      aria-current={current}
+      aria-label={current ? `ดูสถานะของ ${employee.fullName}` : `เลือก ${employee.fullName}`}
+      onClick={onChoose}
+      onMouseEnter={hoverCapable ? onPoint : undefined}
+      onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) onPoint(); }}
     >
-      <div className="nxpb-portrait">
-        {employee.clipUrl ? (
-          <>
-            <span className="nxpb-hint">{useHover ? "HOVER · PLAY" : ""}</span>
-            <video
-              ref={videoRef}
-              src={employee.clipUrl}
-              poster={employee.clipPosterUrl ?? undefined}
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              autoPlay={!useHover}
-              aria-hidden
-            />
-          </>
-        ) : (
-          <div className="nxpb-initial" aria-hidden>{initials(employee.fullName)}</div>
-        )}
-      </div>
-      <div className="nxpb-plate">
-        <b>{employee.fullName}</b>
-        <small>{employee.jobTitle ?? employee.departmentName ?? ""}</small>
-      </div>
+      {employee.clipUrl ? (
+        <video
+          ref={videoRef}
+          src={employee.clipUrl}
+          poster={employee.clipPosterUrl ?? undefined}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden
+        />
+      ) : (
+        <span className="ini" aria-hidden="true">{initials(employee.fullName)}</span>
+      )}
+      {CORNERS.map((c) => <i key={c} className={`nxpb-corner ${c}`} aria-hidden="true" />)}
+      <span className="no">{String(index + 1).padStart(2, "0")}</span>
+      {away && <span className="away"><Tag tone="warn">ลาอยู่</Tag></span>}
+      <span className="foot">
+        <span className="mini">
+          <b>{firstName}</b>
+          <small>{score}{rated ? "" : " · ยังไม่ประเมิน"}</small>
+        </span>
+        <span className="full">
+          <span>
+            <span className="nm">{employee.fullName}</span>
+            <span className="rl">{employee.jobTitle ?? employee.departmentName ?? ""}</span>
+          </span>
+          <span className="nxpb-facts">
+            <span><span>คะแนน</span><b>{score}</b></span>
+            <span><span>อันดับ</span><b className="sm">{rated ? gradeOf(score) : "ยังไม่ประเมิน"}</b></span>
+            <span><span>ทักษะเด่น</span><b className="sm">{top ? `${top.label} ${top.level}/${MAX_SKILL_LEVEL}` : "—"}</b></span>
+            <span><span>วันนี้</span><b className="sm">{away ? "ลาอยู่" : "ว่าง"}</b></span>
+            <span className="push nxr-btn pri">ดูสถานะ<ChevronRight aria-hidden="true" /></span>
+          </span>
+        </span>
+      </span>
     </button>
   );
 }
@@ -136,47 +150,57 @@ function PlayModeToggle({ mode, setMode }: { mode: PlayMode; setMode: (m: PlayMo
   );
 }
 
-export function CharacterSelect({ employees, onSelect }: { employees: BoardEmployee[]; onSelect: (id: number) => void }) {
+export function CharacterSelect({
+  employees, skills, year, initialId, onSelect,
+}: {
+  employees: BoardEmployee[];
+  skills: BoardSkill[];
+  year: number;
+  /** ตัวที่เคอร์เซอร์อยู่ตอนเปิดหน้า (กลับมาจากหน้าสถานะ = คนที่เพิ่งดู) */
+  initialId: number | null;
+  onSelect: (id: number) => void;
+}) {
   const [mode, setMode] = useState<Mode>("desk");
   const [playMode, setPlayMode] = useState<PlayMode>("hover");
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
-  const [spotlitIndex, setSpotlitIndex] = useState<number | null>(null);
-  const [userHovering, setUserHovering] = useState(false);
+  const [cursorId, setCursorId] = useState<number | null>(() =>
+    initialId != null && employees.some((e) => e.id === initialId) ? initialId : (employees[0]?.id ?? null));
+  const [hoverCapable, setHoverCapable] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attractTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("pb-mode") as Mode | null;
     if (saved) setMode(saved);
     const savedPlay = window.localStorage.getItem(PLAY_MODE_KEY) as PlayMode | null;
     if (savedPlay) setPlayMode(savedPlay);
+    setHoverCapable(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
   }, []);
   const setModeAndSave = (m: Mode) => { setMode(m); window.localStorage.setItem("pb-mode", m); };
   const setPlayModeAndSave = (m: PlayMode) => { setPlayMode(m); window.localStorage.setItem(PLAY_MODE_KEY, m); };
   const playAll = playMode === "all";
 
-  // attract mode: ไม่มีใครโต้ตอบนานพอ → ไล่ spotlight ทีละการ์ด, มีการโต้ตอบเมื่อไหร่หยุดทันที
+  // attract mode: ไม่มีใครโต้ตอบนานพอ → ไล่เคอร์เซอร์ทีละแผ่น, มีการโต้ตอบเมื่อไหร่หยุดทันที
   const stopAttract = () => {
     if (attractTimer.current) { clearInterval(attractTimer.current); attractTimer.current = null; }
-    setSpotlitIndex(null);
   };
   const armIdleTimer = () => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     idleTimer.current = setTimeout(() => {
       let i = 0;
       attractTimer.current = setInterval(() => {
-        setSpotlitIndex(i % employees.length);
+        setCursorId(employees[i % employees.length]?.id ?? null);
         i += 1;
       }, ATTRACT_STEP_MS);
     }, ATTRACT_IDLE_MS);
   };
 
   useEffect(() => {
-    if (playAll) { stopAttract(); return; } // ทุกการ์ดเล่นพร้อมกันอยู่แล้ว — ไม่ต้องมี attract mode มาไล่ spotlight ซ้ำ
-    if (userHovering) return; // ระหว่างชี้การ์ดอยู่ ไม่ต้องนับถอยหลัง attract
+    if (playAll) return; // ทุกแผ่นเล่นพร้อมกันอยู่แล้ว — ไม่ต้องมี attract mode มาไล่เคอร์เซอร์ซ้ำ
     armIdleTimer();
     const onActivity = () => { stopAttract(); armIdleTimer(); };
-    // สลับไปแท็บอื่น = ไม่มีใครแตะจอ ก็ยังนับเป็น "idle" ได้ ทำให้ attract mode เผลอไล่ spotlight/เล่นวิดีโอ
+    // สลับไปแท็บอื่น = ไม่มีใครแตะจอ ก็ยังนับเป็น "idle" ได้ ทำให้ attract mode เผลอไล่เคอร์เซอร์/เล่นวิดีโอ
     // อยู่หลังฉากตอนแท็บถูกซ่อน — ตัดตรงนี้: ซ่อนแท็บให้หยุดเลย, กลับมาให้นับเวลาใหม่เหมือนเพิ่งมีการโต้ตอบ
     const onVisibility = () => {
       if (document.hidden) { stopAttract(); if (idleTimer.current) clearTimeout(idleTimer.current); }
@@ -187,20 +211,37 @@ export function CharacterSelect({ employees, onSelect }: { employees: BoardEmplo
     window.addEventListener("touchstart", onActivity);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      stopAttract();
       window.removeEventListener("pointermove", onActivity);
       window.removeEventListener("keydown", onActivity);
       window.removeEventListener("touchstart", onActivity);
       document.removeEventListener("visibilitychange", onVisibility);
       if (idleTimer.current) clearTimeout(idleTimer.current);
-      if (attractTimer.current) clearInterval(attractTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userHovering, employees.length, playAll]);
+  }, [employees.length, playAll]);
 
-  const handleSelect = (id: number) => {
+  const point = (id: number) => { stopAttract(); setCursorId(id); };
+
+  const choose = (id: number) => {
+    // แตะครั้งแรกบนจอสัมผัส = ย้ายเคอร์เซอร์ไปแผ่นนั้น (กางออกให้ดูก่อน) แตะซ้ำที่แผ่นเดิมถึงจะเลือก
+    // เมาส์ชี้แล้วเคอร์เซอร์อยู่ที่แผ่นนั้นอยู่แล้ว คลิกครั้งเดียวเลือกเลย
+    if (id !== cursorId) { point(id); return; }
     stopAttract();
     setConfirmingId(id);
     setTimeout(() => onSelect(id), CONFIRM_MS);
+  };
+
+  // ลูกศรเลื่อนเคอร์เซอร์ (วนรอบ) — ดักเฉพาะตอนโฟกัสอยู่ในแถวแผ่น ไม่แย่งลูกศรของสวิตช์ด้านบน
+  const onLineKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+    const i = employees.findIndex((x) => x.id === cursorId);
+    const n = employees.length;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1
+      : (i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1) + n) % n;
+    e.preventDefault();
+    point(employees[next].id);
+    lineRef.current?.querySelectorAll<HTMLButtonElement>("[data-pan]")[next]?.focus({ preventScroll: true });
   };
 
   if (employees.length === 0) {
@@ -211,27 +252,38 @@ export function CharacterSelect({ employees, onSelect }: { employees: BoardEmplo
     );
   }
 
+  const awayCount = employees.filter((e) => isAwayToday(e.leaveEntries)).length;
+
   return (
     <div className="nxpb-cs" data-mode={mode}>
       <div className="nxpb-bar">
-        <h2>SEMed IT PERFORMANCE BOARD · ทีมไอที · {employees.length} คน</h2>
+        <h2>ทีมไอที {employees.length} คน · {awayCount > 0 ? `${awayCount} คนลาวันนี้` : "ไม่มีใครลาวันนี้"}</h2>
         <span className="nxpb-sp" />
         <PlayModeToggle mode={playMode} setMode={setPlayModeAndSave} />
         <ModeToggle mode={mode} setMode={setModeAndSave} />
       </div>
 
-      <div className="nxpb-roster">
+      <div ref={lineRef} className="nxpb-line" role="group" aria-label="รายชื่อทีมไอที" onKeyDown={onLineKeyDown}>
         {employees.map((emp, i) => (
-          <FighterCard
+          <Panel
             key={emp.id}
             employee={emp}
-            playAll={playAll}
-            spotlit={spotlitIndex === i}
+            index={i}
+            skills={skills}
+            year={year}
+            current={cursorId === emp.id}
             confirming={confirmingId === emp.id}
-            onSelect={() => handleSelect(emp.id)}
-            onHoverPlay={setUserHovering}
+            playing={playAll || cursorId === emp.id}
+            hoverCapable={hoverCapable}
+            onPoint={() => point(emp.id)}
+            onChoose={() => choose(emp.id)}
           />
         ))}
+      </div>
+
+      <div className="nxpb-keys">
+        <span><kbd>←</kbd><kbd>→</kbd>เลื่อน</span>
+        <span><kbd>Enter</kbd>ดูสถานะ</span>
       </div>
     </div>
   );

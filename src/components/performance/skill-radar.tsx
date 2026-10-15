@@ -9,7 +9,7 @@ export function SkillRadar({ data }: { data: SkillPoint[] }) {
   const chartData = data.map((d) => ({ subject: d.label, value: d.level }));
 
   return (
-    <div style={{ position: "relative", width: "100%", maxWidth: 430, margin: "0 auto", aspectRatio: "1", minHeight: 360 }}>
+    <div style={{ position: "relative", width: "100%", maxWidth: 430, margin: "0 auto", aspectRatio: "1", minHeight: 240 }}>
       <ResponsiveContainer width="100%" height="100%">
         <RadarChart aria-hidden="true" accessibilityLayer={false} data={chartData} outerRadius="68%">
           <PolarGrid stroke="var(--nx-line-hi)" />
