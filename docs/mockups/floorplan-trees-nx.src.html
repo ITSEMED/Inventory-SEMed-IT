@@ -1,0 +1,158 @@
+<title>ต้นไม้สมจริง ผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ภาพเทียบโหมด Ultra ของผังอาคาร 3 มิติ (ขั้นที่ 1 ใน docs/handoff-floorplan-ultra.md) — ภาพทุกภาพเรนเดอร์จากโค้ดฉากจริง (mountFloorScene + ข้อมูลอาคารและของวางจาก production แบบอ่านอย่างเดียว)
+   บน GTX 1650 SUPER ที่ 1920×1080 · ต้นแบบ Ultra อยู่ใน scratchpad ยังไม่ได้ลงโค้ดในแอป · ตัวเลข fps อยู่ใน DATA ท้ายไฟล์ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 16px; }
+.mk h1 { margin: 0; font-size: 20px; font-weight: 500; }
+.mk h2 { margin: 6px 0 0; font-size: 16px; font-weight: 500; }
+.mk-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--nx-soft); }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; }
+.mk-ctl .nx-seg button { min-height: 44px; padding: 0 14px; }
+.mk-ctl .lb { font-size: 13px; color: var(--nx-muted); }
+
+/* ภาพเทียบแบบเลื่อนเส้นแบ่ง: ซ้าย = ปกติ · ขวา = ระดับที่เลือก */
+.cmp { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; background: #0b0f12; touch-action: pan-y; user-select: none; }
+.cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cmp .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+.cmp .bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); pointer-events: none; }
+.cmp .knob { position: absolute; top: 50%; left: var(--cut, 50%); width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #0f1419; display: grid; place-items: center; font-size: 15px; box-shadow: 0 4px 14px rgb(0 0 0 / .35); cursor: ew-resize; }
+.cmp .tag { position: absolute; top: 12px; padding: 5px 11px; border-radius: 999px; font-size: 13px; background: rgb(10 14 18 / .66); color: #f4f5f7; backdrop-filter: blur(4px); pointer-events: none; }
+.cmp .tag.l { left: 12px; } .cmp .tag.r { right: 12px; }
+.cmp .fps { position: absolute; bottom: 12px; padding: 5px 11px; border-radius: 999px; font-family: var(--nx-mono); font-size: 13px; background: rgb(10 14 18 / .66); color: #f4f5f7; pointer-events: none; }
+.cmp .fps.l { left: 12px; } .cmp .fps.r { right: 12px; }
+.cmp input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.mk-hint { margin: 0; font-size: 13px; color: var(--nx-muted); }
+
+/* ระดับ */
+.lv { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.lv button { display: grid; gap: 8px; align-content: start; text-align: left; padding: 16px; min-height: 44px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); font: inherit; cursor: pointer; }
+.lv button[aria-pressed="true"] { border-color: var(--nx-ok); box-shadow: 0 0 0 1px var(--nx-ok) inset; }
+.lv .t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 500; }
+.lv .t b { font-family: var(--nx-mono); font-weight: 500; font-size: 13px; color: var(--nx-ok); }
+.lv .t b.mid { color: var(--nx-warn); }
+.lv ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); line-height: 1.5; }
+.lv .new { color: var(--nx-text); }
+
+/* ตาราง fps */
+.tbl { overflow-x: auto; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+.tbl th, .tbl td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl thead th { font-weight: 500; color: var(--nx-muted); font-size: 13px; }
+.tbl td { font-family: var(--nx-mono); font-size: 13px; }
+.tbl td:first-child { font-family: inherit; font-size: 13.5px; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl .lo { color: var(--nx-warn); }
+.mk-cap { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-soft); max-width: 80ch; }
+.mk-cap b { color: var(--nx-text); font-weight: 500; }
+
+/* mockup เมนูและป๊อปอัป */
+.mk-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-vm { position: static; width: min(340px, 100%); max-height: none; }
+.mk-vm .q { display: grid; gap: 6px; padding: 8px 12px 10px; }
+.mk-vm .q > span { font-size: 14px; }
+.mk-vm .qopts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.mk-vm .qopts button { min-height: 44px; font-size: 13px; color: var(--nx-soft); border-left: 1px solid var(--nx-line); background: none; }
+.mk-vm .qopts button:first-child { border-left: 0; }
+.mk-vm .qopts button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
+.mk-vm .qnote { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.mk-vm .qnote.warn { color: var(--nx-warn); }
+.dlg { width: min(460px, 100%); display: grid; gap: 16px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-2); }
+.dlg h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.dlg ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.dlg li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.dlg li b { color: var(--nx-text); font-weight: 500; }
+.dlg li i { font-style: normal; font-family: var(--nx-mono); color: var(--nx-muted); text-align: center; }
+.dlg .warn { padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; color: var(--nx-text); background: color-mix(in srgb, var(--nx-warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); }
+.dlg .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--nx-soft); }
+.dlg .chk input { width: 20px; height: 20px; }
+.dlg .act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dlg .act .solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.toast { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-2); font-size: 14px; color: var(--nx-text); width: min(460px, 100%); }
+.toast small { display: block; color: var(--nx-muted); font-size: 13px; }
+.mk-col { display: grid; gap: 12px; flex: 1 1 340px; min-width: 0; }
+@media (max-width: 560px) { .dlg { padding: 20px; border-radius: 22px; } .mk-vm .qopts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk-vm .qopts button:nth-child(3) { border-left: 0; } .mk-vm .qopts button:nth-child(n+3) { border-top: 1px solid var(--nx-line); } }
+</style>
+
+<div id="wrap"><div class="nasx"><div class="nxfp nxfb mk" id="root">
+  <header>
+    <h1>ขั้นที่ 4 — ต้นไม้สมจริง ภาพเทียบก่อนลงโค้ด</h1>
+    <p class="mk-sub">โหมด Ultra ระดับ C · ฉากจริงกับข้อมูลจริง (ป่าสองผืนตั้ง 60% แล้ว) · GTX 1650 SUPER 1920×1080 · เลือกแบบที่ต้องการ</p>
+  </header>
+  <div class="mk-ctl">
+    <span class="lb">เวลา</span>
+    <div class="nx-seg" role="group" aria-label="เวลา" id="cond"><button data-v="day" aria-pressed="true">กลางวัน</button><button data-v="night" aria-pressed="false">กลางคืน</button></div>
+    <span class="lb">มุม</span>
+    <div class="nx-seg" role="group" aria-label="มุมกล้อง" id="view"><button data-v="park" aria-pressed="true">ป่าทางใต้</button><button data-v="street" aria-pressed="false">ริมซอย</button><button data-v="front" aria-pressed="false">หน้าตึก</button><button data-v="aerial" aria-pressed="false">มุมสูง</button></div>
+  </div>
+  <div class="cmp" id="cmp" style="--cut: 50%">
+    <img id="im0" alt="ต้นไม้เดิม" src="img/A-day-park.jpg">
+    <img id="im1" class="after" alt="แบบที่เลือก" src="img/C-day-park.jpg">
+    <span class="bar" aria-hidden="true"></span><span class="knob" aria-hidden="true">⇆</span>
+    <span class="tag l">ต้นไม้เดิม</span><span class="tag r" id="tagR">แบบ C</span>
+    <input type="range" min="0" max="100" value="50" aria-label="เลื่อนเส้นแบ่งภาพ ซ้าย = ต้นไม้เดิม ขวา = แบบที่เลือก" id="cut">
+  </div>
+  <p class="mk-hint">ลากเส้นแบ่งเพื่อเทียบ</p>
+  <h2>เลือกแบบ</h2>
+  <div class="lv" id="lv">
+    <button data-l="B" aria-pressed="false">
+      <span class="t">B · ภาพหลายมุมทั้งหมด <b>82–88 fps</b></span>
+      <ul>
+        <li class="new">ต้นไม้ทุกต้นเป็นภาพของต้นไม้สมจริงที่อบไว้ 24 มุม หันหากล้องเสมอ (impostor)</li>
+        <li>เบาที่สุด เพิ่มต้นได้อีกมาก</li>
+        <li>ยังไม่มีเงาใต้ต้น และใกล้ ๆ จะเห็นว่าเป็นภาพแบน</li>
+      </ul>
+    </button>
+    <button data-l="C" aria-pressed="true">
+      <span class="t">C · ผสม (แนะนำ) <b>85–94 fps</b></span>
+      <ul>
+        <li class="new">ต้นไม้เดี่ยวที่วางในผัง (18 ต้น) เป็นต้นไม้ 3 มิติจริง มีกิ่งก้าน มีเงาบนพื้น</li>
+        <li>ป่าสองผืนใช้ภาพหลายมุม (61 ต้น + พุ่มไม้ 158 พุ่ม)</li>
+        <li>ใกล้แล้วยังดูเป็นต้นไม้จริง ไกลออกไปเบาเครื่อง</li>
+      </ul>
+    </button>
+  </div>
+  <h2>วัดบนเครื่องนี้ (Ultra C · ไม่จำกัดเฟรม · กล้องนิ่ง / หมุน)</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>แบบ</th><th>รอบที่ 1</th><th>รอบที่ 2</th><th>สามเหลี่ยมของต้นไม้</th></tr></thead>
+    <tbody>
+      <tr><td>เดิม (Kenney)</td><td>82 / —*</td><td>93 / 87</td><td>ต้นละ ~1k</td></tr>
+      <tr><td>B ภาพหลายมุม</td><td>88 / 81</td><td>86 / 82</td><td>ต้นละ 2 (ภาพ)</td></tr>
+      <tr><td>C ผสม</td><td>93 / 85</td><td>94 / 86</td><td>ต้นเดี่ยว 7–22k · ป่า 2</td></tr>
+    </tbody>
+  </table></div>
+  <p class="mk-cap">ระหว่างวัดมีโปรแกรมอื่นในเครื่องใช้การ์ดจอ ~37% ตลอด ตัวเลขจึงแกว่ง ใช้เทียบกันเอง · * รอบนั้นสะดุดจากโปรแกรมอื่น · ทุกแบบเกิน 60 fps</p>
+  <h2>ข้อควรรู้ของต้นแบบนี้</h2>
+  <ul class="mk-cap" style="padding-left:18px; display:grid; gap:6px;">
+    <li>ต้นไม้สมจริงมาจากตัวสร้างต้นไม้ ez-tree (สัญญาอนุญาต MIT) 3 แบบ: โอ๊ก แอช และพุ่มไม้ — อบเป็นภาพครั้งเดียว ไฟล์ภาพรวม ~1.5 MB โหลดเฉพาะตอนเปิด Ultra</li>
+    <li>ต้นกลมสีฟ้าเขียวริมซอยและหน้าป้าย (ต้นไม้ที่ติดมากับฉาก) ยังเป็นแบบเดิมในภาพนี้ — ตอนลงโค้ดจะเปลี่ยนด้วย</li>
+    <li>ตอนลงโค้ด: เพิ่มเงาใต้ต้นของภาพหลายมุม · ต้นไม้ขยับใบตามลมเบา ๆ · สวิตช์ "ต้นไม้และป่า" ในเมนูมุมมองยังซ่อนได้</li>
+    <li>เฉพาะโหมด Ultra โหมดปกติยังเป็นต้นไม้เดิม</li>
+  </ul>
+</div></div></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let cond = "day", view = "park", lv = "C";
+  function render() {
+    $("im0").src = `img/A-${cond}-${view}.jpg`; $("im1").src = `img/${lv}-${cond}-${view}.jpg`; $("tagR").textContent = "แบบ " + lv;
+    for (const x of document.querySelectorAll("#lv button")) x.setAttribute("aria-pressed", String(x.dataset.l === lv));
+  }
+  const seg = (id, set) => { for (const b of document.querySelectorAll(`#${id} button`)) b.onclick = () => { for (const x of document.querySelectorAll(`#${id} button`)) x.setAttribute("aria-pressed", String(x === b)); set(b.dataset.v); render(); }; };
+  seg("cond", (v) => (cond = v)); seg("view", (v) => (view = v));
+  for (const b of document.querySelectorAll("#lv button")) b.onclick = () => { lv = b.dataset.l; render(); };
+  $("cut").oninput = (e) => $("cmp").style.setProperty("--cut", e.target.value + "%");
+  const W = $("wrap"), mq = matchMedia("(prefers-color-scheme: dark)"), dk = () => { const t = document.documentElement.dataset.theme; W.classList.toggle("dark", t ? t === "dark" : mq.matches); }; dk(); mq.addEventListener("change", dk); new MutationObserver(dk).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  render();
+})();
+</script>

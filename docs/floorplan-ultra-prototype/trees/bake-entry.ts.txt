@@ -1,0 +1,35 @@
+// อบต้นไม้สมจริงเป็นภาพหลายมุม (impostor atlas): 8 ทิศรอบต้น × 3 มุมก้ม → atlas 8 × 3 ช่อง พื้นโปร่งใส
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Tree } from "@dgreenheck/ez-tree";
+const W = window as never as Record<string, unknown>;
+const AZ = 8, EL = [8, 35, 65], CELL = 256;
+async function bake(url: string) {
+  let root: THREE.Object3D;
+  if (url.startsWith("ez:")) { const [, preset, seed] = url.split(":"); const t = new Tree(); t.loadPreset(preset); t.options.seed = Number(seed); t.generate(); root = new THREE.Group(); root.add(t); await new Promise((r) => setTimeout(r, 1500)); }
+  else root = (await new GLTFLoader().loadAsync(url)).scene;
+  root.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  root.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) { m.alphaTest = Math.max(m.alphaTest, 0.4); m.transparent = false; m.side = THREE.DoubleSide; } });
+  const canvas = document.createElement("canvas"); canvas.width = CELL * AZ; canvas.height = CELL * EL.length;
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(canvas.width, canvas.height, false);
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene(); scene.add(root);
+  const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.9;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 1.2));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.6); scene.add(sun, sun.target);
+  const R = Math.max(size.x, size.z) / 2, H = size.y, half = Math.max(R, H / 2) * 1.04;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 1000);
+  r.setScissorTest(true);
+  for (let e = 0; e < EL.length; e++) for (let a = 0; a < AZ; a++) {
+    const az = (a / AZ) * Math.PI * 2, el = (EL[e] * Math.PI) / 180, d = 200;
+    cam.position.set(Math.sin(az) * Math.cos(el) * d, H / 2 + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d); cam.lookAt(0, H / 2, 0); cam.updateMatrixWorld();
+    // แสงจากด้านบนเยื้องมาทางกล้อง: เห็นทรงพุ่มเป็นก้อน แต่ไม่ผูกกับทิศแดดของฉาก
+    sun.position.copy(cam.position).normalize().multiplyScalar(50).add(new THREE.Vector3(0, 80, 0));
+    const x = a * CELL, y = (EL.length - 1 - e) * CELL; r.setViewport(x, y, CELL, CELL); r.setScissor(x, y, CELL, CELL); r.render(scene, cam);
+  }
+  let tris = 0; root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3; });
+  return { png: canvas.toDataURL("image/png"), meta: { az: AZ, el: EL, cell: CELL, half, height: H, radius: R, tris } };
+}
+W.bake = bake; W.ready = true;
