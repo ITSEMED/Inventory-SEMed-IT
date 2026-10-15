@@ -51,6 +51,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "sc-750s", label: "McLaren 750S Spider", hint: "รถตกแต่ง · แดง เปิดประทุน", w: 4.57, d: 2.14, h: 1.16, size: "none" },
   { type: "sc-sl63", label: "Mercedes-AMG SL63", hint: "รถตกแต่ง · ทอง เปิดประทุน", w: 4.71, d: 2.03, h: 1.33, size: "none" },
   { type: "sc-gt3rs", label: "Porsche 911 GT3 RS", hint: "รถตกแต่ง · ขาว ฝากระโปรงคาร์บอน", w: 4.57, d: 2.03, h: 1.4, size: "none" },
+  { type: "ev-dolphin", label: "BYD Dolphin (รถไฟฟ้า)", hint: "รถตกแต่ง · สีเทา", w: 4.29, d: 2.0, h: 1.57, size: "none" },
   { type: "mt-vespa2", label: "Vespa สีเขียวมิ้นต์", hint: "มอเตอร์ไซค์ตกแต่ง", w: 1.85, d: 0.84, h: 1.21, size: "none" },
   { type: "mt-shadow", label: "Honda Shadow (ครุยเซอร์)", hint: "มอเตอร์ไซค์ตกแต่ง", w: 2.31, d: 0.93, h: 1.25, size: "none" },
   { type: "mini", label: "Mini Cooper SE", hint: "ขาว หลังคาดำ กระจกมองข้างเหลือง", w: 3.88, d: 1.93, h: 1.45, size: "none" },
@@ -100,7 +101,7 @@ for (const p of CAMPUS_PROP_CATALOG) if (TALL.has(p.type)) p.tall = true;
 const GROUP_OF: Record<string, CampusGroup> = {
   wall: "wall", fence: "wall", meshfence: "wall", sgate: "wall", wicket: "wall",
   road: "ground", walkway: "ground", gravel: "ground", paved: "ground", slope: "ground", ramp: "ground",
-  parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", "sc-m4csl": "car", "sc-centenario": "car", "sc-revuelto": "car", "sc-veneno": "car", "sc-p1": "car", "sc-750s": "car", "sc-sl63": "car", "sc-gt3rs": "car", "mt-vespa2": "car", "mt-shadow": "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
+  parking: "car", lotempty: "car", canopy: "car", mustang: "car", panamera: "car", "sc-m4csl": "car", "sc-centenario": "car", "sc-revuelto": "car", "sc-veneno": "car", "sc-p1": "car", "sc-750s": "car", "sc-sl63": "car", "sc-gt3rs": "car", "mt-vespa2": "car", "ev-dolphin": "car", "mt-shadow": "car", ambulance: "car", mini: "car", bikes: "car", bicycles: "car", gate: "car", chr: "car", xenon: "car", hilux: "car", ventury: "car", coaster: "car", golfcart: "car",
   // พื้นที่ที่มีพืชขึ้น (สนามหญ้า ที่รกร้าง ป่า) อยู่หมวดต้นไม้และสวน ไม่ใช่พื้นและถนน · ม้านั่งสวนอยู่กับสวน
   tree: "green", hedge: "green", fountain: "green", forest: "green", swamp: "green", lawn: "green", wild: "green", bench: "green", gardenset: "green",
   // เสาไฟฟ้าและหม้อแปลงอยู่กับเสาไฟถนน (หมวด "เสาไฟและกล้อง") ไม่ใช่สิ่งปลูกสร้าง

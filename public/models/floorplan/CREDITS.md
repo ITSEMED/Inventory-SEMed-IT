@@ -66,6 +66,12 @@
 | `decor/sc-gt3rs.glb` | Porsche GT3 RS | Black Snow | CC-BY 4.0 |
 | `decor/mt-vespa2.glb` | Vespa Scooter | Marina Belov | Sketchfab Standard |
 | `decor/mt-shadow.glb` | Honda Shadow RS 2010 | Alex.Ka. | CC BY-NC-ND 4.0 — **ไฟล์ต้นฉบับไม่ดัดแปลง** (ND ห้ามแก้ไฟล์) |
+| `decor/ev-dolphin.glb` | 2024 BYD Dolphin | Ddiaz Design | CC BY-NC-SA 4.0 (สีตัวรถเปลี่ยนเป็นเทาตามที่ผู้ใช้สั่ง) |
+| `decor/in-office.glb` | Low-poly office | Stanislav Kyrychenko | CC-BY 4.0 |
+| `decor/in-deskpc.glb` | desk and pc | linus1178 | CC-BY 4.0 |
+| `decor/in-gaming.glb` | Gaming pc setup | Itz_fahertz | CC-BY 4.0 (ลดสามเหลี่ยม ลายผิว 512) |
+| `decor/in-pcset.glb` | Desktop PC | Rakshaan | CC-BY 4.0 |
+| `decor/in-rack.glb` | Server Racking System | wpanayides | CC-BY 4.0 (ลดสามเหลี่ยม) |
 | `decor/house-modern.glb` | Modern Home | Ciolan-T. Sebastian | CC-BY 4.0 (ตัดหลอดไฟ/กล้องที่ติดมา หมุนให้ตรงแกน หน่วยเมตร) |
 | `decor/house-suburban.glb` | Suburban House V2 | Bogdan Strielecki | CC-BY 4.0 (spec-gloss → metal-rough) |
 

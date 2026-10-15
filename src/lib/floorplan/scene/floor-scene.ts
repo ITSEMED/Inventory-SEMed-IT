@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusModelsReady, loadCampusModels, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
+import { campusDecor, DECOR_FILES, campusModelsReady, loadCampusModels, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -632,7 +632,10 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         const def = p.b === bi && p.f === fi ? PROP_BY_TYPE[p.type] : undefined;
         if (!def) continue;
         const [px, pz] = toLocal(p.x, p.y), a = (p.rotation * Math.PI) / 180, pmx = new THREE.Matrix4().makeTranslation(px, 0, pz); if (inv) pmx.multiply(inv); pmx.multiply(new THREE.Matrix4().makeRotationY(-a)).multiply(new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale));
-        for (const [m, list] of propGeometries(p.type, !!p.staff)) {
+        // แบบโมเดลจริง (โต๊ะคอม ตู้ rack — campus-models DECOR_FILES): หน้าหัน +z กว้างตาม def.w · ยังโหลดไม่เสร็จ = รูปทรงของชนิด like
+        const dc = DECOR_FILES[p.type] ? campusDecor(p.type, def.w) : null;
+        if (dc) { dc.obj.applyMatrix4(pmx); g.add(dc.obj); }
+        else for (const [m, list] of propGeometries(p.type, !!p.staff)) {
           const mat = (mProp[m] ??= ML(PROP_COLORS[m]));
           let bk = buckets.get(mat); if (!bk) buckets.set(mat, (bk = { cast: [], flat: [] }));
           for (const geo of list) { geo.applyMatrix4(pmx); bk.cast.push(geo); }
@@ -1029,7 +1032,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
   onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); warmThenFlush(); } });
   // ของตกแต่งคมชัด (รถ supercar แบบบ้าน) โหลดเมื่อมีชิ้นในผัง — เสร็จแล้ววาดของวางใหม่ · เลิกฟังตอนปิดฉาก (dispose)
-  const offDecor = onDecorReady(() => { if (!dead) { buildCampus(); warmThenFlush(); } });
+  const offDecor = onDecorReady(() => { if (!dead) { build(); buildCampus(); warmThenFlush(); } });
 
   function aimRay(e: MouseEvent) {
     const r = viewEl.getBoundingClientRect();

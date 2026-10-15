@@ -50,6 +50,8 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "chair", label: "เก้าอี้สำนักงาน", group: "office", w: 0.5, d: 0.5, h: 0.9 },
   { type: "partition", label: "ฉากกั้น", group: "office", w: 1.4, d: 0.3, h: 1.2 },
   { type: "rack", label: "ตู้เซิร์ฟเวอร์ (Rack)", group: "it", w: 0.6, d: 0.9, h: 1.55, asset: ["13", "01"] },
+  // โมเดลจริงที่ผู้ใช้ส่งไฟล์ 2569-10-15 (public/models/floorplan/decor · โหลดเมื่อมีชิ้นในผังเท่านั้น)
+  { type: "rack3d", label: "ตู้ Rack 42U (โมเดลจริง)", group: "it", w: 0.8, d: 1.14, h: 2.07, asset: ["13", "01"] },
   { type: "wallcab", label: "ตู้ Network ติดผนัง", group: "it", w: 0.6, d: 0.4, h: 1.45, asset: ["13"] },
   { type: "tv", label: "ทีวี / จอประชุม", group: "it", w: 1.3, d: 0.4, h: 1.25, asset: ["08"] },
   { type: "ups", label: "เครื่องสำรองไฟตั้งพื้น", group: "it", w: 0.3, d: 0.5, h: 0.55, asset: ["05"] },
@@ -84,6 +86,10 @@ export const PROP_CATALOG: PropDef[] = [
   { type: "bin", label: "ถังขยะ", group: "misc", w: 0.4, d: 0.4, h: 0.48 },
   { type: "extinguisher", label: "ถังดับเพลิง", group: "misc", w: 0.25, d: 0.25, h: 0.6 },
   { type: "deskpc", label: "โต๊ะทำงานพร้อม PC", group: "office", w: 1.5, d: 1.3, h: 1.2, asset: ["01"] },
+  { type: "desk3d-office", label: "โต๊ะทำงานมีฉากกั้น + PC (โมเดลจริง)", group: "office", w: 1.5, d: 1.89, h: 1.47, asset: ["01"] },
+  { type: "desk3d-pc", label: "โต๊ะไม้ + PC (โมเดลจริง)", group: "office", w: 1.2, d: 0.54, h: 0.89, asset: ["01"] },
+  { type: "desk3d-gaming", label: "โต๊ะคอมเกมมิ่ง + เก้าอี้ (โมเดลจริง)", group: "office", w: 1.8, d: 1.65, h: 1.73, asset: ["01"] },
+  { type: "pc3d", label: "ชุดคอม PC จอ คีย์บอร์ด (วางบนโต๊ะ · โมเดลจริง)", group: "office", w: 0.95, d: 0.51, h: 0.5, asset: ["01"] },
   { type: "desknb", label: "โต๊ะทำงานพร้อม Notebook", group: "office", w: 1.2, d: 1.25, h: 0.92, asset: ["01"] },
   { type: "lowcab", label: "ตู้เตี้ยเก็บเอกสาร", group: "office", w: 1.2, d: 0.45, h: 0.75 },
   { type: "shredder", label: "เครื่องทำลายเอกสาร", group: "office", w: 0.4, d: 0.32, h: 0.6, asset: ["14"] },
@@ -171,6 +177,12 @@ const smallDesk = (k: PropKit, w: number, d: number, z: number, top: PropMat = "
 const seat = (k: PropKit, x: number, m: PropMat) => { k.box(0.44, 0.07, 0.42, x, 0.34, 0.02, m); k.box(0.44, 0.38, 0.06, x, 0.4, -0.2, m); };
 
 export const PROP_BUILDERS: Record<string, (k: PropKit) => void> = {
+  // แบบโมเดลจริง (scene/campus-models.ts DECOR_FILES): รูปทรงย่อระหว่างโหลดไฟล์ / ภาพย่อในคลัง — กรอบตรงกับไฟล์
+  rack3d(k) { k.box(0.8, 2.0, 1.1, 0, 0.05, 0, "dark"); k.box(0.7, 1.8, 0.02, 0, 0.15, 0.56, "glass"); },
+  "desk3d-office"(k) { k.box(1.5, 0.04, 0.75, 0, 0.72, -0.5, "wood"); k.box(0.04, 1.45, 1.5, -0.73, 0, -0.18, "wood"); k.box(0.5, 0.35, 0.05, 0, 0.76, -0.75, "screen"); k.box(0.5, 0.9, 0.5, 0.1, 0, 0.55, "blue"); },
+  "desk3d-pc"(k) { k.box(1.2, 0.04, 0.54, 0, 0.72, 0, "wood"); for (const x of [-0.55, 0.55]) k.box(0.05, 0.72, 0.5, x, 0, 0, "wood"); k.box(0.5, 0.17, 0.04, 0, 0.72, -0.1, "screen"); },
+  "desk3d-gaming"(k) { k.box(1.8, 0.04, 0.7, 0, 0.72, -0.45, "wood"); k.box(0.7, 0.4, 0.05, 0, 0.76, -0.7, "screen"); k.box(0.6, 1.3, 0.6, 0, 0, 0.5, "dark"); k.box(0.2, 0.5, 0.45, 0.75, 0.76, -0.5, "dark"); },
+  pc3d(k) { k.box(0.2, 0.42, 0.4, -0.38, 0, 0, "dark"); k.box(0.55, 0.36, 0.04, 0.15, 0.12, -0.15, "screen"); k.box(0.42, 0.03, 0.15, 0.15, 0, 0.15, "dark"); },
   copier(k) {
     k.box(0.8, 0.72, 0.72, 0.1, 0, 0, "white"); k.box(0.8, 0.07, 0.72, 0.1, 0.72, 0, "steel"); k.box(0.62, 0.13, 0.5, 0.1, 0.79, -0.08, "white");
     for (const y of [0.12, 0.3]) k.box(0.68, 0.03, 0.02, 0.1, y, 0.365, "dark");

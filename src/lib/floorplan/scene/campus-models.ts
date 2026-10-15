@@ -201,6 +201,8 @@ export const DECOR_FILES: Record<string, { file: string; along: "x" | "z" }> = {
   "sc-m4csl": { file: "sc-m4csl", along: "z" }, "sc-centenario": { file: "sc-centenario", along: "z" }, "sc-revuelto": { file: "sc-revuelto", along: "z" }, "sc-veneno": { file: "sc-veneno", along: "z" },
   "sc-p1": { file: "sc-p1", along: "z" }, "sc-750s": { file: "sc-750s", along: "z" }, "sc-sl63": { file: "sc-sl63", along: "z" }, "sc-gt3rs": { file: "sc-gt3rs", along: "z" },
   "mt-vespa2": { file: "mt-vespa2", along: "z" }, "mt-shadow": { file: "mt-shadow", along: "z" },
+  "ev-dolphin": { file: "ev-dolphin", along: "z" },
+  "rack3d": { file: "in-rack", along: "x" }, "desk3d-office": { file: "in-office", along: "x" }, "desk3d-pc": { file: "in-deskpc", along: "x" }, "desk3d-gaming": { file: "in-gaming", along: "x" }, "pc3d": { file: "in-pcset", along: "x" },
   "house-modern": { file: "house-modern", along: "x" }, "house-suburban": { file: "house-suburban", along: "x" },
 };
 const decorScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), decorPending = new Set<string>(), decorListeners = new Set<() => void>();
