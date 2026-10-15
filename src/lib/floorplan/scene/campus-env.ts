@@ -88,6 +88,19 @@ const WALKERS: { route: Pt[]; ys?: number[]; hide?: boolean; back: boolean; sit:
   { route: ROUTE_111_123, back: false, sit: 13, stay: 12, ph: 20, look: 21 }, { route: ROUTE_115_111, back: false, sit: 18, stay: 8, ph: 47, look: 10 },
 ];
 /**
+ * คนยืนคุยกัน (ผู้ใช้สั่ง 2569-10-15 "เพิ่มฉากคนยืนคุยกันได้ แต่ห้ามคุยกันกลางถนน"): กลุ่มละ 2–3 คน เดินออกจากประตูอาคารพร้อมกัน ไปยืนล้อมวงหันหน้าเข้าหากัน แล้วกลับเข้าอาคาร
+ * จุดยืนตรวจแล้วกับของวางจริง: ห่างแถบถนนเกิน 1 ม. ไม่ทับของ (ขยายขอบ 0.45 ม.) ไม่อยู่บนทางเดินหลักหรือทางรถในลาน — ย้ายจุดต้องตรวจซ้ำ (ชุดจำลองใน handoff-floorplan.md)
+ * door = จุดออกจากอาคาร (ซ่อนอยู่ตอนรอ) · at = กลางวง · n = จำนวนคน · sit = วินาทีที่อยู่ในอาคาร · stay = วินาทีที่ยืนคุย
+ */
+const CHATS: { door: Pt; at: Pt; n: number; sit: number; stay: number; ph: number; look: number }[] = [
+  { door: OUT_115[0], at: [16.6, 6.8], n: 3, sit: 55, stay: 95, ph: 12, look: 23 },   // ลานหน้าโถง 115 ด้านเหนือของทางเดิน
+  { door: OUT_115[0], at: [17.6, 1.8], n: 2, sit: 80, stay: 70, ph: 61, look: 31 },   // ลานหน้าโถง 115 ด้านใต้ (ข้างลานปูพื้น)
+  { door: [37.4, -51.2], at: [32.0, -54.0], n: 2, sit: 70, stay: 85, ph: 37, look: 41 },   // หน้าประตูส่วนต่อเติม 111 (ลานกรวด)
+  { door: [-11.8, 45.2], at: [-15.5, 47.5], n: 2, sit: 65, stay: 80, ph: 5, look: 47 },   // ข้างประตูอาคาร 123
+];
+/** จุดยืนของคน k ในวง: รอบกลางวงรัศมี 0.55 ม. (หันหน้าเข้ากลางวงด้วย faceAt) */
+const chatSpot = (c: (typeof CHATS)[number], k: number): Pt => { const a = (k / c.n) * Math.PI * 2 + 0.6; return [c.at[0] + Math.sin(a) * 0.55, c.at[1] + Math.cos(a) * 0.55]; };
+/**
  * รถในซอย (ขับชิดซ้าย): x ของเลน · ทิศ (1 = ลงใต้) · ความเร็ว หน่วยต่อวินาที · รอบ (วินาที) — นอกช่วงที่วิ่งผ่านรถไม่อยู่ในฉาก
  * ทุกคันเป็นโมเดลจากไฟล์ (ผู้ใช้สั่ง 2569-10-14: ตัดรถกล่องออก ประชาชนขับรถ ขี่มอเตอร์ไซค์ ปั่นจักรยาน) · model = คีย์ใน campus-models.ts · len = ความยาวจริง (เมตร)
  * มอเตอร์ไซค์และจักรยานมีคนขี่ (riderParts) · ยังโหลดโมเดลไม่เสร็จ = รูปทรงสำรองที่ปั้นด้วยโค้ด
@@ -674,6 +687,11 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
     return { path, len, seat: path[0], seatYaw: 0, sit: w.sit, stay: w.stay, ph: w.ph, look: w.look, ys, hideSeated: true, hideAway: !(w.route === ROUTE_115_LOT && !w.back) };
   });
+  // คนยืนคุยกัน: ต่อท้ายคนเดิน (ดัชนีเกิน WALKERS.length) — reroute หลบของให้เหมือนคนเดินทั่วไป
+  for (const c of CHATS) for (let k = 0; k < c.n; k++) {
+    const path: Pt[] = [c.door, chatSpot(c, k)];
+    specs.push({ path, len: [0, Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1])], seat: path[0], seatYaw: 0, sit: c.sit, stay: c.stay, ph: c.ph, look: c.look + k * 7, hideSeated: true, hideAway: false, faceAt: c.at });
+  }
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const bases = specs.map((sp) => sp.path);
   part.reroute = (props) => {
@@ -682,7 +700,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
       if (sp.ys) return;
       // คนเดินไปลานจอดใหญ่: ไปขึ้นรถคันที่จอดอยู่ (ซ่อนเมื่อถึงประตูรถ) — ไม่ไปยืนกลางทางวิ่งของลาน
       let base = bases[i];
-      if (WALKERS[i].route === ROUTE_115_LOT) { const fwd = [...ROUTE_115_LOT.slice(0, LOT_CURB_IDX + 1), ...toCar]; base = WALKERS[i].back ? fwd.reverse() : fwd; sp.hideAway = sp.hideAway || !WALKERS[i].back; }
+      if (WALKERS[i]?.route === ROUTE_115_LOT) { const fwd = [...ROUTE_115_LOT.slice(0, LOT_CURB_IDX + 1), ...toCar]; base = WALKERS[i].back ? fwd.reverse() : fwd; sp.hideAway = sp.hideAway || !WALKERS[i].back; }
       const p = rerouteAvoiding(base, boxes, BANDS), len = [0]; for (let k = 1; k < p.length; k++) len.push(len[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); sp.path = p; sp.len = len;
     });
   };
