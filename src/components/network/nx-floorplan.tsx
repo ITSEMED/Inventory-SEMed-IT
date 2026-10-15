@@ -436,13 +436,26 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   function startPresent() {
     if (!presentOrder.length) return;
     const el = rootRef.current?.closest(".nasx")?.parentElement ?? null;
-    if (!el || !el.requestFullscreen) { toast.error("เบราว์เซอร์นี้เปิดมุมมองเต็มจอไม่ได้"); return; }
     if (level !== "campus") go(null, null);
     setViewMenu(false);
     const first = presentOrder.find((i) => buildings[i].code === "115") ?? presentOrder[0];
-    const begin = () => { setFsEl(el); setHud(true); setHudShow({ stats: false, tools: false, list: false }); setPresent(first); };
-    if (document.fullscreenElement === el) begin(); else el.requestFullscreen().then(begin).catch(() => toast.error("เปิดมุมมองเต็มจอไม่สำเร็จ"));
+    // เบราว์เซอร์ไม่ให้เต็มจอ (iframe แท็บที่ไม่ได้โฟกัส นโยบายองค์กร) = นำเสนอเต็มหน้าต่างแทน — แบบ hud วางด้วย position: fixed อยู่แล้ว
+    const begin = (fs: boolean) => { setFsEl(fs ? el : null); setHud(true); setHudShow({ stats: false, tools: false, list: false }); setPresent(first); };
+    if (el && document.fullscreenElement === el) begin(true);
+    else if (el?.requestFullscreen) el.requestFullscreen().then(() => begin(true)).catch(() => begin(false));
+    else begin(false);
   }
+  /** จบโหมดนำเสนอ: ถ้าเต็มจออยู่ ออกจากเต็มจอ (fullscreenchange ล้างสถานะเอง) · ถ้าเต็มหน้าต่าง ล้างเอง */
+  function endPresent() {
+    if (document.fullscreenElement) { void document.exitFullscreen(); return; }
+    setPresent(null); setHud(false); setFsEl(null);
+  }
+  // Esc ตอนนำเสนอเต็มหน้าต่าง (เต็มจอจริง เบราว์เซอร์จัดการ Esc เอง)
+  useEffect(() => {
+    if (present === null) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.fullscreenElement) endPresent(); };
+    document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   // โหมดนำเสนอ: อาคารถัดไปทุก 20 วินาที
   useEffect(() => {
     if (present === null || presentOrder.length < 2) return;
@@ -1228,7 +1241,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       <span>{x.floors.length} ชั้น · อุปกรณ์บนผัง {n} เครื่อง</span>
                       {presentOrder.length > 1 && <div className="dots" aria-hidden="true">{presentOrder.map((i) => <i key={i} className={i === present ? "on" : undefined} />)}</div>}
                     </div>
-                    <button type="button" className="nxfp-pres-x" data-ui="" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else setPresent(null); }}>ออก (Esc)</button>
+                    <button type="button" className="nxfp-pres-x" data-ui="" onClick={endPresent}>ออก (Esc)</button>
                   </>;
                 })()}
                 {viewMenu && (
