@@ -194,6 +194,8 @@ type Mat = THREE.Material & { opacity: number };
 interface FloorG { g: THREE.Group; b: number; f: number; mats: Mat[]; plate: THREE.Mesh; deskHits: THREE.Mesh[]; propHits: THREE.Mesh[]; openHits: THREE.Mesh[]; a: number; /** ผนัง คิ้ว กระจก บานประตู ของชั้น (ยืดหรือซ่อนตาม view.walls) · wk = สัดส่วนความสูงที่ใช้อยู่ (1 = WALL_H) */ walls: THREE.Object3D[]; wk: number; /** 1 / สัดส่วนการยืดของชั้น ตามแกน x และ z */ ix: number; iz: number; /** ข้อมูลทั้งหมดที่ใช้สร้างชั้นนี้ (build › floorSig) — เท่าเดิม = ใช้ชั้นเดิมซ้ำ ไม่สร้างใหม่ */ sig: string }
 /** ระยะไกลสุดที่เลื่อนจุดมองออกจากกลางฉากได้ (เมตร) — ครอบลานจอดและอาคารที่ผู้ใช้ย้ายเอง */
 const PAN_MAX = 170;
+/** ระดับแคมปัสซูมเข้าได้จนกล้องห่างจุดที่มองเท่านี้ (เมตร) — เข้าไปยืนดูในร้านกาแฟได้ · ระดับอาคาร/ชั้นคงเพดานซูม 4 เท่า */
+const CLOSE_MIN = 1.5, CLOSE_LIFT = 1.4;
 /** ผิวนอกของอาคารที่ระดับแคมปัสยืดแนวตั้งให้เท่าความสูงจริง (ชั้นละ ~3.4 ม.) — ชั้นข้างในซ้อนถี่กว่า (GAP_CAMPUS) แต่ผิวนอกบังไว้ */
 const SKIN_Y = 1.75;
 /** ตั้งความทึบของวัสดุ — สลับ transparent ต้องสั่ง needsUpdate ด้วย ไม่งั้น shader ที่คอมไพล์แบบทึบจะบังคับ alpha = 1 (วัสดุดูทึบทั้งที่ opacity ลดแล้ว) */
@@ -346,6 +348,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     goal.x = clamp(fx - c * dx * k - s * up * k, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(fz + s * dx * k - c * up * k, home.z - PAN_MAX, home.z + PAN_MAX);
   }
   const level = () => (view.b === null ? "campus" : view.f === null ? "building" : "floor");
+  /** เพดานตัวคูณซูม: ระดับแคมปัสเข้าใกล้ได้จนระยะกล้อง CLOSE_MIN · ระดับอื่น 4 เท่าเหมือนเดิม */
+  const zoomMax = () => (level() === "campus" ? Math.max(4, goal.r / CLOSE_MIN) : 4);
   const gapOpen = () => (view.stacked ? GAP_STACK : GAP_OPEN);
   const floorOf = (b: number, f: number) => floors.find((x) => x.b === b && x.f === f);
 
@@ -949,8 +953,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     if ((view.spin || (showcase !== null && lv === "campus")) && !drag && !pinDrag && !reduce && lv !== "floor" && !flat) goal.yaw += dt * 0.072;
     cur.yaw += (goal.yaw - cur.yaw) * k; cur.el += (goal.el - cur.el) * k; cur.x += (goal.x - cur.x) * k; cur.y += (goal.y - cur.y) * k; cur.z += (goal.z - cur.z) * k;
     cur.r += (goal.r / zoom - cur.r) * k;
-    cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
-    cam.lookAt(cur.x, cur.y, cur.z);
+    // ซูมใกล้ระดับแคมปัส (เข้าไปดูในร้านกาแฟ — ผู้ใช้แจ้ง 2569-10-15): ยกจุดที่มองขึ้นระดับสายตา ไม่งั้นกล้องจมพื้น
+    // ระยะตัดหน้ากล้องลดตามระยะ (ใกล้แล้วผนังตรงหน้าไม่ขาดเป็นรู) · ไกลคง 0.5 ไว้ เส้นจราจรที่ลอยเหนือถนนไม่กี่มิลลิเมตรจะไม่กะพริบ
+    const lift = lv === "campus" ? clamp((12 - cur.r) / 10, 0, 1) * CLOSE_LIFT : 0, near = lv === "campus" ? clamp(cur.r * 0.02, 0.03, 0.5) : 0.5;
+    if (Math.abs(cam.near - near) > 1e-3) { cam.near = near; cam.updateProjectionMatrix(); }
+    cam.position.set(cur.x + cur.r * Math.cos(cur.el) * Math.sin(cur.yaw), cur.y + lift + cur.r * Math.sin(cur.el), cur.z + cur.r * Math.cos(cur.el) * Math.cos(cur.yaw));
+    cam.lookAt(cur.x, cur.y + lift, cur.z);
     // ฝนไม่ตกในอาคาร: ระดับชั้นมองลงไปในห้อง เส้นฝนจะทับผังและป้ายชื่อห้อง
     if (rainObj) { rainObj.visible = atmos.weather === "rain" && level() !== "floor"; if (rainObj.visible) rainObj.position.set(cur.x, reduce ? 0 : -((ts * 46) % 35), cur.z); }
     if (shadowDirty || ++shadowTick % 2 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -1005,11 +1013,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
   onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); warmThenFlush(); } });
 
-  function aimRay(e: PointerEvent) {
+  function aimRay(e: MouseEvent) {
     const r = viewEl.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
   }
-  const cast = (e: PointerEvent, objs: THREE.Object3D[]) => { aimRay(e); return ray.intersectObjects(objs, false)[0] ?? null; };
+  const cast = (e: MouseEvent, objs: THREE.Object3D[]) => { aimRay(e); return ray.intersectObjects(objs, false)[0] ?? null; };
   /** ของวางรอบแคมปัสทุกชิ้นที่แนวเล็งผ่าน เรียงจากใกล้กล้องไปไกล — ตัวเลือกชิ้นอยู่ที่ pickCampusProp */
   const castCampus = (e: PointerEvent) => { aimRay(e); return campusPart ? ray.intersectObjects(campusPart.hits, false).flatMap((h) => { const p = campusProps.find((c) => c.id === h.object.userData.campus); return p ? [{ p, distance: h.distance }] : []; }) : []; };
   let lastPick: { x: number; y: number } | null = null;
@@ -1048,7 +1056,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   function onMove(e: PointerEvent) {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch) { if (touches.size >= 2) zoom = clamp(pinch.zoom * (touchGap() / pinch.d), 0.5, 4); return; }
+    if (pinch) { if (touches.size >= 2) zoom = clamp(pinch.zoom * (touchGap() / pinch.d), 0.5, zoomMax()); return; }
     if (itemDrag) {
       const d = itemDrag; if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 5) d.moved = true;
       if (d.moved && d.fresh) { d.fresh = false; if (d.kind === "prop") events.onProp?.(d.id); else events.onDesk(d.id); }
@@ -1168,7 +1176,25 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const p = frac(fl, fl.g.localToWorld(l)); events.onPlace(p.x, p.y);
     }
   }
-  const onWheel = (e: WheelEvent) => { e.preventDefault(); zoom = clamp(zoom * (1 - e.deltaY * 0.001), 0.5, 4); };
+  // ระดับแคมปัส: ซูมเข้าหาจุดที่เมาส์ชี้บนพื้น (ชี้ร้านแล้วหมุนล้อเข้าไปได้เลย) และก้าวละมากขึ้น เพราะช่วงซูมยาวถึงระยะ 1.5 ม.
+  // โหมดนำเสนอคงซูมเข้ากลางจอ (aim() ตั้งจุดหมุนรอบอาคารเอง)
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const z0 = zoom, camp = level() === "campus", max = zoomMax();
+    zoom = clamp(zoom * (camp ? Math.exp(-e.deltaY * 0.002) : 1 - e.deltaY * 0.001), 0.5, max);
+    if (!camp || showcase !== null) return;
+    const to = (x: number, z: number) => { goal.x = clamp(x, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(z, home.z - PAN_MAX, home.z + PAN_MAX); };
+    if (zoom !== z0) {
+      // จุดที่เมาส์ชี้: ตัวของวางก่อน (ชี้หลังคาร้านแล้วไม่ไปจบที่พื้นหลังร้าน) ไม่โดนอะไร = พื้น
+      const hit = campusPart ? cast(e, campusPart.hits) : null;
+      if (hit) groundHit.copy(hit.point); else if (!ray.ray.intersectPlane(ground, groundHit)) return;
+      const f = 1 - z0 / zoom; to(goal.x + (groundHit.x - goal.x) * f, goal.z + (groundHit.z - goal.z) * f);
+    } else if (zoom >= max && e.deltaY < 0) {
+      // ซูมสุดแล้วยังหมุนเข้า = เดินหน้าไปตามทิศที่กล้องมอง (ผ่านประตู/ผนังเข้าไปในร้านได้)
+      const dx = cur.x - cam.position.x, dz = cur.z - cam.position.z, l = Math.hypot(dx, dz) || 1, step = Math.min(1.2, -e.deltaY * 0.005);
+      to(goal.x + (dx / l) * step, goal.z + (dz / l) * step);
+    }
+  };
   const onContext = (e: MouseEvent) => e.preventDefault();
   const onClickCapture = (e: MouseEvent) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } };
 
@@ -1203,7 +1229,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setAtmos(a) { atmos = a; applyAtmos(true); flush(); },
     setHiddenParts(list) { hiddenParts = new Set(list); applyHidden(); flush(); },
     setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); flush(); },
-    zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, 4); },
+    zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, zoomMax()); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },
     yaw() { return cur.yaw; },
