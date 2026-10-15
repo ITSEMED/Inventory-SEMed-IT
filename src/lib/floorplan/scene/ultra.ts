@@ -44,7 +44,7 @@ export interface UltraEngine {
  * hp = ตัดคราบก้อนใหญ่ของภาพออก เหลือแค่เม็ดละเอียด (high-pass) แล้วใส่ความต่างสีจาง ๆ ระดับหลายสิบเมตรแทน — ภาพยางมะตอยมีคราบด่างจางเป็นก้อน
  * คูณกับสีถนนเทาอ่อนของแอปแล้วกลายเป็นก้อนขาวซ้ำทุกรอบลาย (ผู้ใช้ทักว่าลายถนน/ลานจอดดูแปลก 2569-10-15)
  */
-interface FinishSpec { set?: string; s?: number; rough: number; metal?: number; wet?: number; str?: number; env?: number; hp?: boolean }
+interface FinishSpec { set?: string; s?: number; rough: number; metal?: number; wet?: number; str?: number; env?: number; hp?: boolean; /** ค่าคูณสีเดิม (กระจกเข้มกว่าสีของแอป) */ tint?: number }
 const FINISH: Record<string, FinishSpec> = {
   asphalt: { set: "Asphalt025C", s: 2.2, rough: 0.85, wet: 1, str: 0.8, hp: true },
   paving: { set: "PavingStones130", s: 1.6, rough: 0.8, wet: 1 },
@@ -54,7 +54,9 @@ const FINISH: Record<string, FinishSpec> = {
   grass: { set: "Grass004", s: 2.5, rough: 0.95, wet: 0.4 },
   land: { set: "Grass004", s: 3.5, rough: 0.95, wet: 0.4, str: 0.55 },
   metal: { rough: 0.38, metal: 0.55 },
-  glass: { rough: 0.05, metal: 0.85, env: 2.2 },
+  // กระจกเข้มตามมุมมอง (ผู้ใช้เลือก 2569-10-15): ไม่ใช่โลหะ → สะท้อนแบบ Fresnel มองตรงเห็นข้างในมืด (~4%) มองเฉียงสะท้อนท้องฟ้าเกือบเต็ม
+  // เดิม metal 0.85 = กระจกเงาทุกมุม · ในอาคารยังไม่วาดตอนดูระดับแคมปัส จึงเข้มแทนการมองทะลุ · กลางคืนเห็นไฟในอาคารเรือง ๆ
+  glass: { rough: 0.04, metal: 0.2, env: 3.5, tint: 0.6 },
 };
 const SETS = ["Asphalt025C", "Plaster001", "Concrete034", "Grass004", "RoofingTiles013A", "PavingStones130"];
 const BASE = "/models/floorplan/ultra/";
@@ -62,7 +64,7 @@ const BASE = "/models/floorplan/ultra/";
 const REFL_Y = -0.14;
 
 interface TexSet { col: THREE.Texture; rgh: THREE.Texture; nrm: THREE.Texture; mean: THREE.Vector3 }
-interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number; /** ต้นไม้เดิมที่ถูกแทนด้วยต้นไม้สมจริง — มองไม่เห็นตลอด */ hide?: boolean }
+interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number; /** ต้นไม้เดิมที่ถูกแทนด้วยต้นไม้สมจริง — มองไม่เห็นตลอด */ hide?: boolean; /** ความแรงของภาพสะท้อนท้องฟ้าเฉพาะวัสดุนี้ (ผูก envMap ตรง — scene.environment ไม่ใช้ envMapIntensity ของวัสดุ) */ env?: number }
 
 /** โหลดลายผิวและท้องฟ้า (~4.6 MB ครั้งแรก เบราว์เซอร์เก็บในแคช) แล้วสร้างเครื่องวาด */
 export async function loadUltra(renderer: THREE.WebGLRenderer): Promise<UltraEngine> {
@@ -176,7 +178,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       }
       // ผิวที่มีภาพของตัวเอง (ถนนมีเส้นจราจร ลายหินของลาน ฯลฯ): ไม่เปลี่ยนสี แต่หงายขึ้นแล้วเปียกได้
       if (!f?.set && l.map && !l.transparent) triplanar(m, sets.Concrete034, 3, 1, 0);
-      return { orig: o, twin: m, dim: 1 };
+      return { orig: o, twin: m, dim: f?.tint ?? 1, env: f?.env };
     }
     const b = o as THREE.MeshBasicMaterial;
     if (b.isMeshBasicMaterial && b.blending === THREE.AdditiveBlending) { const m = b.clone(); m.userData = b.userData; return { orig: o, twin: m, dim: 0.4 }; }
@@ -266,6 +268,9 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       if (o.color) t.color.copy(o.color).multiplyScalar(p.dim);
       // ของเรืองแสงในวัสดุ Lambert (ดาวน์ไลท์ใต้ระเบียง หน้าต่างที่เปิดไฟ): Ultra มี bloom แล้ว ค่าเดิมทำให้เรืองเป็นก้อนใหญ่ — หรี่ลงครึ่งหนึ่ง
       if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity * 0.5; }
+      // ผิวที่ต้องสะท้อนท้องฟ้าแรงกว่าทั้งฉาก (กระจก): three ใช้ scene.environmentIntensity แทน envMapIntensity ของวัสดุเมื่อภาพมาจาก scene.environment
+      // → ผูกภาพท้องฟ้าเข้าวัสดุตรง ๆ (ค่า env ของ FINISH เดิมจึงไม่เคยมีผลมาก่อน 2569-10-15)
+      if (p.env) { const s = sky(); if (t.envMap !== s) { if (!t.envMap) t.needsUpdate = true; t.envMap = s; } t.envMapIntensity = p.env * skyK(); }
     }
   }
 
