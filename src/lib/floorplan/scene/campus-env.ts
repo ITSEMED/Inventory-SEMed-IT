@@ -13,7 +13,7 @@ import type { Pt } from "../floor-walk.pure";
 import { trafficBoard, walkerSensor } from "./door-sensors";
 import { pedWaits, speedFactors, type Rect, type Vehicle, type Walker } from "../campus-traffic.pure";
 import { WALK_SPEED } from "../person-pose.pure";
-import { inBox, rerouteAvoiding, walkObstacles } from "../campus-walk.pure";
+import { areaClear, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, vehicleObstacles, walkObstacles } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -45,6 +45,25 @@ const ROUTE_115_123: Pt[] = [...OUT_115, [SOI, 4], [SOI, 12.4], [20.6, 13.0], [S
 const ROUTE_111_123: Pt[] = [[33.8, -9], [33.8, -6.2], [27, -6.2], [26.4, -8.5], [SOI, -8.5], [SOI, 15.4], [15.6, 17.35], [SOI40 + 3.2, 17.35], [SOI40 + 3.2, 45.2], [-16.5, 45.2], [-11.8, 45.2]];
 // คนเข้าออกอาคารมากขึ้น (ผู้ใช้สั่ง 2569-10-13): 115 ↔ ลานจอดฝั่งตรงข้าม · 115 ↔ จุดรับส่งของส่วนต่อเติม 111 · ประตูข้างของ 115 ↔ 123
 const ROUTE_115_LOT: Pt[] = [...OUT_115, [SOI, 4], [SOI, 9.5], [27.2, 9.5], [27.5, 22.9], [30.5, 23.4], [38, 27]];
+/** จุดขอบทางหน้าลานจอดใหญ่ใน ROUTE_115_LOT ([27.5, 22.9]) — ต่อจากนี้ reroute เปลี่ยนเป็นทางไปประตูรถที่จอดอยู่ (lotWalkEnd) */
+const LOT_CURB_IDX = OUT_115.length + 3;
+/**
+ * ปลายทางของคนที่เดินไปลานจอดใหญ่ (ผู้ใช้แจ้ง 2569-10-15: บางคนไปยืนค้างกลางลานจอด รถไปไหนไม่ได้) — เดิมปลายทางคือ (38, 27) กลางทางวิ่งของลาน คนยืนรอ 7–9 วิ
+ * รถในลานวิ่งผ่านไม่ได้และคนก็ไม่หลบ → ตอนนี้เดินจากขอบทาง (LOT_CURB_IDX) แทรกระหว่างรถที่จอดอยู่ไปประตูคนขับของคันที่ใกล้ที่สุดแล้วซ่อน (ขึ้นรถ)
+ * ไม่มีรถจอด = หยุดที่ขอบทาง
+ */
+function lotWalkEnd(props: CampusProp[]): Pt[] {
+  const curb = ROUTE_115_LOT[LOT_CURB_IDX], cars = parkedCarBoxes(props, 0);
+  let best: { door: Pt; d: number } | null = null;
+  for (const b of cars) {
+    // ประตูข้างรถ: ห่างจากแกนกลางตามด้านกว้างของกล่อง (hw) 0.45 ม. ทั้งสองข้าง — เลือกข้างที่ใกล้ขอบทาง
+    for (const sgn of [-1, 1]) {
+      const lx = sgn * (b.hw + 0.45), door: Pt = [b.x + lx * b.c, b.z - lx * b.s], d = Math.hypot(door[0] - curb[0], door[1] - curb[1]);
+      if (d < 18 && (!best || d < best.d)) best = { door, d };
+    }
+  }
+  return best ? [best.door] : [];
+}
 const ROUTE_115_ANNEX: Pt[] = [...OUT_115, [SOI, -3], [SOI, -44.5], [29.6, -44.5], [34, -51.2], [37.4, -51.2]];   // ปลายทาง = ประตูอัตโนมัติบานเหนือของส่วนต่อเติม (ผิวนอก x 36, z −51.2)
 const ROUTE_SIDE_123: Pt[] = [[2.9, 6.4], [2.9, 8.6], [2.9, 10.6], [4, 11.4], [4, 13.0], [SOI40 + 3.2, 13.0], [SOI40 + 3.2, 45.2], [-16.5, 45.2], [-11.8, 45.2]];
 // ทางเดินด้านหลังตึก 111 และส่วนต่อเติม (รูปถ่ายผู้ใช้ 2569-10-13, พนักงานเดินรอบซอกตึกและขึ้นบันไดชั้น 2 ข้างนอกได้ 2569-10-14): พิกัดแคมปัส = พิกัดในผิวนอก + 1 ใน x · พื้นทางเดินหลังตึกสูง 0.64 · [x, z, ความสูง]
@@ -80,7 +99,7 @@ const TRAFFIC: { kind: "car" | "pickup" | "van" | "moto" | "bicycle"; model: str
   { kind: "pickup", model: "hilux", len: 5.3, x: SOI40 + 1.7, dir: 1, speed: 6, period: 71, ph: 50, color: 2 }, { kind: "van", model: "ventury", len: 4.74, x: SOI40 - 1.7, dir: -1, speed: 6, period: 73, ph: 9, color: 0 },
   { kind: "moto", model: "moto-pcx", len: 1.95, x: 22.4, dir: -1, speed: 9, period: 29, ph: 11, color: 2 }, { kind: "moto", model: "moto-vario", len: 1.9, x: SOI40 + 2.6, dir: 1, speed: 8, period: 37, ph: 21, color: 3 },
   { kind: "moto", model: "moto-ninja", len: 2.05, x: 25.9, dir: 1, speed: 10, period: 41, ph: 5, color: 1 }, { kind: "moto", model: "moto-vespa", len: 1.85, x: SOI40 - 2.6, dir: -1, speed: 8, period: 45, ph: 30, color: 4 },
-  { kind: "bicycle", model: "bicycle", len: 1.75, x: 26.0, dir: 1, speed: 4, period: 80, ph: 12, color: 0 }, { kind: "bicycle", model: "bicycle-retro", len: 1.75, x: SOI40 - 3.0, dir: -1, speed: 3.5, period: 90, ph: 40, color: 2 },
+  { kind: "bicycle", model: "bicycle", len: 1.75, x: 25.85, dir: 1, speed: 4, period: 80, ph: 12, color: 0 }, { kind: "bicycle", model: "bicycle-retro", len: 1.75, x: SOI40 - 3.0, dir: -1, speed: 3.5, period: 90, ph: 40, color: 2 },
 ];
 /** ซอยทั้งสองยาวออกไปทางเหนือและใต้ของแคมปัส (ภาพดาวเทียม: เป็นหมู่บ้านต่อเนื่องทั้งสองทิศ) */
 const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
@@ -91,8 +110,10 @@ const ROAD_Z0 = -150, ROAD_LEN = 290, ROAD_MID = ROAD_Z0 + ROAD_LEN / 2;
  */
 // เลนของทางเชื่อม (ถนนกว้าง z 12.35–16.85): ขาเข้าตะวันตก z 16.05 · ขาออกตะวันออก z 14.2 — คนเดินชิดขอบเหนือที่ z 13.0 จึงพ้นแนวรถ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถทะลุคน)
 const LANE_W = 16.05, LANE_E = 14.2;
+// เลี้ยวขวาจากซอยคุ้มเกล้าฯ เข้าทางเชื่อม: ชิดเลนซ้ายเข้ามา 0.65 ม. ก่อนถึงปากทาง แล้วเลี้ยวที่ x 24.6 — ตัวรถหมุนรอบจุดกลางที่มุม ท้ายกระบะ (ยาว 5.6 ม.) กวาดออกไป 2.8 ม.
+// เลี้ยวที่ x 25.25 เดิม ท้ายทับรถที่จอดในลานริมปากทาง (x ≥ 27.55) · ตัดมุม 45° ท้ายทับมุมร้าน (x 27.5, z 14.1) — จำลองแล้วทั้งคู่ (ผู้ใช้แจ้ง 2569-10-15: รถเลี้ยวทะลุ) · มุมอื่นคงแหลม (ด้านในมุมเป็นทางเท้า)
 const TRUCK_LEGS: { path: Pt[]; stopAt: Pt; stay: number }[] = [
-  { path: [[25.25, ROAD_Z0], [25.25, LANE_W], [SOI40 + 1.7, LANE_W], [SOI40 + 1.7, ROAD_Z0 + ROAD_LEN]], stopAt: [SOI40 + 1.7, 46.5], stay: 12 },
+  { path: [[25.25, ROAD_Z0], [25.25, 9.5], [24.6, 12.5], [24.6, LANE_W], [SOI40 + 1.7, LANE_W], [SOI40 + 1.7, ROAD_Z0 + ROAD_LEN]], stopAt: [SOI40 + 1.7, 46.5], stay: 12 },
   { path: [[SOI40 - 1.7, ROAD_Z0 + ROAD_LEN], [SOI40 - 1.7, LANE_E], [22.75, LANE_E], [22.75, ROAD_Z0]], stopAt: [22.75, 0], stay: 12 },
 ];
 const TRUCK_SPEED = 6, TRUCK_GAP = 30;
@@ -108,6 +129,12 @@ const BANDS: Rect[] = [
   { x0: SOI40 + 3.0, x1: 21.85, z0: 13.3, z1: 16.95 },
 ];
 const CROSSWALKS: Rect[] = [{ x0: 21.7, x1: 26.4, z0: 8, z1: 11 }, { x0: 21.7, x1: 26.4, z0: -10, z1: -7 }];
+/**
+ * ทางรถเข้าออกลานจอดที่ตัดทางเท้าฝั่งตะวันออกของซอยคุ้มเกล้าฯ (CURB_E) — ทำงานแบบทางม้าลาย: รถหยุดก่อนทางเท้าเมื่อมีคนเดินมา คนบนทางเท้าเดินต่อ
+ * parkingArrivals เติมตามเส้นทางรถของลานชุดปัจจุบัน (สร้างใหม่ทุกครั้งที่ของวางเปลี่ยน) · เดิมรถหยุดช้าจนตัวรถคร่อมทางเท้าแล้ว คนเดินผ่านไม่ได้ รอกันจนค้างทั้งซอย (จำลอง 30 นาที 2569-10-15)
+ */
+const DRIVEWAYS: Rect[] = [];
+const crossings = () => (DRIVEWAYS.length ? [...CROSSWALKS, ...DRIVEWAYS] : CROSSWALKS);
 /** ครึ่งความกว้างของพาหนะแต่ละชนิด (เมตร) */
 const HALF: Record<string, number> = { car: 0.9, pickup: 0.95, van: 0.95, moto: 0.4, bicycle: 0.35 };
 /** รถหนึ่งคันตามตำแหน่งที่วาดเฟรมนี้ (makeRotationY: ทิศหน้ารถ = คอลัมน์แกน z) — null = ซ่อนอยู่ */
@@ -126,7 +153,7 @@ function crowdWaits(crowd: { pos: Float32Array; head: Float32Array; ahead: Float
     const x = crowd.pos[i * 2], z = crowd.pos[i * 2 + 1];
     // จุดข้างหน้าตามเส้นทางจริง (หัวเลี้ยวเลี้ยวตาม) — เดิมพุ่งตรงตามทิศที่หัน คนขับที่จะเลี้ยวเลียบขอบซอยในอีก 0.5 ม. จึงถูกนับว่าข้ามถนนตัดหน้ารถที่กำลังเลี้ยวเข้าลาน แล้วรอกันกับรถคันนั้น
     const ax = crowd.ahead[i * 2], az = crowd.ahead[i * 2 + 1];
-    if (Math.hypot(ax - x, az - z) > 0.05 && pedWaits({ x, z }, { x: ax, z: az }, vehicles, BANDS, CROSSWALKS)) crowd.hold[i] += dt;
+    if (Math.hypot(ax - x, az - z) > 0.05 && pedWaits({ x, z }, { x: ax, z: az }, vehicles, BANDS, crossings())) crowd.hold[i] += dt;
   }
 }
 /** ตำแหน่งข้างหน้าตามเส้นทาง 0.3–1.2 วินาที (รถที่กำลังจะเลี้ยวต้องดูเลนที่จะเลี้ยวเข้าไป) — pose คืน matrix ที่ใช้ร่วมกัน จึงอ่านค่าทันที */
@@ -650,8 +677,14 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
   const crowd = buildCrowd(specs, liveMat, people, WALKER_SCALE), mtx = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const bases = specs.map((sp) => sp.path);
   part.reroute = (props) => {
-    const boxes = walkObstacles(props);
-    specs.forEach((sp, i) => { if (sp.ys) return; const p = rerouteAvoiding(bases[i], boxes, BANDS), len = [0]; for (let k = 1; k < p.length; k++) len.push(len[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); sp.path = p; sp.len = len; });
+    const boxes = walkObstacles(props), toCar = lotWalkEnd(props);
+    specs.forEach((sp, i) => {
+      if (sp.ys) return;
+      // คนเดินไปลานจอดใหญ่: ไปขึ้นรถคันที่จอดอยู่ (ซ่อนเมื่อถึงประตูรถ) — ไม่ไปยืนกลางทางวิ่งของลาน
+      let base = bases[i];
+      if (WALKERS[i].route === ROUTE_115_LOT) { const fwd = [...ROUTE_115_LOT.slice(0, LOT_CURB_IDX + 1), ...toCar]; base = WALKERS[i].back ? fwd.reverse() : fwd; sp.hideAway = sp.hideAway || !WALKERS[i].back; }
+      const p = rerouteAvoiding(base, boxes, BANDS), len = [0]; for (let k = 1; k < p.length; k++) len.push(len[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); sp.path = p; sp.len = len;
+    });
   };
   part.live = [...crowd.meshes]; part.group.add(...part.live);
   const host = { group: part.group, live: part.live };
@@ -683,7 +716,7 @@ export function buildCampusEnv(dark: boolean, people: CrowdColors, still: boolea
     });
     truck.poll(); { const t = ts - lead.truck, tn = turnOf(truckPose, t), m = truckPose(t); truck.set(m, tn); const v = vehicleAt(100, m, 1.02, 5.6, TRUCK_SPEED, lead.truckF); if (v) { v.probe = probeOf(truckPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.truckF = f; lead.truck += dt * (1 - f); }); } }
     courier.poll(); { const t = ts + 40 - lead.courier, tn = turnOf(courierPose, t), m = courierPose(t); courier.set(m, tn); const v = vehicleAt(101, m, 0.4, 1.95, COURIER_SPEED, lead.courierF); if (v) { v.probe = probeOf(courierPose, t, v.x, v.z); mine.push(v); apply.push((f) => { lead.courierF = f; lead.courier += dt * (1 - f); }); } }
-    const all = [...mine, ...trafficBoard.lots], f = speedFactors(all, walkers, CROSSWALKS);
+    const all = [...mine, ...trafficBoard.lots], f = speedFactors(all, walkers, crossings());
     apply.forEach((fn, k) => fn(f[k]));
     trafficBoard.env = mine.map((v, k) => ({ ...v, f: f[k] }));
     crowd.update(ts, dt, false);
@@ -1202,6 +1235,19 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
 }
 /** ทางเข้าโถงหน้าอาคาร 115 (ทางเท้าริมซอย → ประตูกระจกอัตโนมัติ) — ปลายทางของคนที่ขับรถมาจอด */
 const TO_115: Pt[] = [[SOI, 3.2], [20.2, 3.2], [16, 4.2], [11.6, 4.4]];
+/** ขอบทางฝั่งตะวันออกของซอยคุ้มเกล้าฯ (นอกแถบถนน x 26.6 ก่อนเข้าลาน) */
+const CURB_E = 27.0;
+/**
+ * คนที่จอดรถฝั่งตะวันออกของซอยคุ้มเกล้าฯ เดินเลียบขอบทางไปข้ามที่ทางม้าลายที่ใกล้ที่สุด แล้วมาขึ้นทางเท้าฝั่ง 115
+ * (ผู้ใช้แจ้ง 2569-10-15: คนยืนค้างกลางลาน/ข้างถนน รถติดยาว) — เดิมเดินออกทางรถเข้าลานแล้วข้ามถนนตรงปากทาง: รถที่กำลังเลี้ยวเข้าลานรอคนที่ยืนบนทางเลี้ยว
+ * คนนั้นรอรถคันเดียวกันที่ขวางแนวข้าม รอกันเองไม่จบ แล้วคิวลามทั้งซอย (จำลอง 30 นาทีเจอที่ปากลานใหญ่) · ทางม้าลายห่างเกิน 35 ม. = ข้ามตรงเหมือนเดิม
+ */
+function crossToSoi(A: Pt): Pt[] {
+  if (A[0] < 24) return [[SOI, A[1]]];
+  const cw = CROSSWALKS.map((c) => (c.z0 + c.z1) / 2).sort((a, b) => Math.abs(a - A[1]) - Math.abs(b - A[1]))[0];
+  if (cw === undefined || Math.abs(cw - A[1]) > 35) return [[SOI, A[1]]];
+  return [[CURB_E, A[1]], [CURB_E, cw], [SOI, cw]];
+}
 const ARRIVE_SPEED = 5;
 /**
  * รถขับเข้ามาจอดในลานจอด (ผู้ใช้สั่ง 2569-10-14): ใช้ช่องที่ลานจอดเว้นว่างไว้ (ไม่ทับรถที่จอดนิ่ง) ลานละไม่เกิน 3 คัน เฉพาะลานที่อยู่ใกล้ซอยคุ้มเกล้าฯ (ฝั่งโรงพยาบาล)
@@ -1216,11 +1262,23 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
   const at = (p: Pt[], l: number[], d: number): [number, number, number] => { let k = 1; while (k < l.length - 1 && l[k] < d) k++; const a = p[k - 1], c = p[k], q = Math.max(0, Math.min(1, (d - l[k - 1]) / (l[k] - l[k - 1] || 1))); return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, Math.atan2(c[0] - a[0], c[1] - a[1])]; };
   type Car = { rig: ReturnType<typeof vehicleRig>; rider?: ReturnType<typeof vehicleRig>; v: number; half: number; len: number; f: number; inP: Pt[]; inL: number[]; backP: Pt[]; backL: number[]; outP: Pt[]; outL: number[]; park: [number, number, number]; Ta: number; Tb: number; S: number; total: number; ph: number };
   const cars: Car[] = [], specs: PersonSpec[] = [], boxes = walkObstacles(list);
+  DRIVEWAYS.length = 0;
+  /** จุดที่เส้นทางรถตัดแนวทางเท้า x = CURB_E → แถบทางเท้ายาว 5.6 ม. รอบจุดนั้น (กว้างพอรับคนที่เดินเฉียง x 26.7–27.6) */
+  const driveway = (path: Pt[]) => {
+    for (let i = 1; i < path.length; i++) {
+      const [ax, az] = path[i - 1], [bx, bz] = path[i];
+      if ((ax - CURB_E) * (bx - CURB_E) > 0 || ax === bx) continue;
+      const z = az + ((CURB_E - ax) / (bx - ax)) * (bz - az), r = { x0: CURB_E - 0.35, x1: CURB_E + 0.6, z0: z - 2.8, z1: z + 2.8 };
+      const o = DRIVEWAYS.find((d) => d.z0 <= r.z1 && r.z0 <= d.z1);
+      if (o) { o.z0 = Math.min(o.z0, r.z0); o.z1 = Math.max(o.z1, r.z1); } else DRIVEWAYS.push(r);
+    }
+  };
   /**
    * ทางรถจากเลนถึงช่องจอดหลบของวาง (ผู้ใช้แจ้ง 2569-10-14: รถขับทะลุกำแพง ทะลุรถที่จอด) — ของกันทางขยายเท่าครึ่งความกว้างรถ รวมรถที่จอดนิ่งในลาน
    * เข้าจากปลายซอยตามทิศของเลน (ขับชิดซ้าย: เลน 25.25 ลงใต้มาจากเหนือ · เลน 22.75 ขึ้นเหนือมาจากใต้) และออกไปจนสุดซอย — เดิมโผล่และหายห่างลาน 40 ม.
    */
-  const carBoxes = (half: number) => walkObstacles(list, half + 0.25);
+  // รถยนต์หลบหลังคาจอดรถด้วย (vehicleObstacles) · มอเตอร์ไซค์/จักรยานขี่เข้าใต้หลังคาได้ (walkObstacles)
+  const carBoxes = (half: number) => (half >= 0.8 ? vehicleObstacles : walkObstacles)(list, half + 0.25), bayBlock = vehicleObstacles(list, 0.1);
   const roadEnds = (lane: number): [Pt, Pt] => (lane > 24 ? [[lane, ROAD_Z0], [lane, ROAD_Z0 + ROAD_LEN]] : [[lane, ROAD_Z0 + ROAD_LEN], [lane, ROAD_Z0]]);
   for (const p of list) {
     if (p.type !== "parking") continue;
@@ -1232,19 +1290,23 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     if (Math.abs(A[0] - 24) > 40) continue;
     const empty: { i: number; r: number }[] = [];
     // ช่องว่างที่ผู้ใช้วางของทับไว้ (แถวมอเตอร์ไซค์ในลาน ฯลฯ) ไม่ใช้เป็นที่จอด — รถเคยขับเข้าไปจอดทับของ
-    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if (!parkingBayFilled(p.id, i, r, p.fill)) { const [cx, cz] = W(x0 + i * 2.6 + 1.3, (r === 0 ? -1 : 1) * (p.d / 2 - 0.2) + (r === 0 ? 1 : -1) * 2.5); if (!boxes.some((bx) => inBox(bx, cx, cz))) empty.push({ i, r }); }
+    // ทั้งช่อง (กว้าง 2.4 ยาว 4.8 ม.) ต้องว่างจากของ — เดิมดูแค่จุดกลาง รถจึงขับเข้าช่องใต้หลังคาที่มีมอเตอร์ไซค์จอด หรือช่องที่กำแพงกินท้ายช่อง
+    for (let r = 0; r < rows; r++) for (let i = 0; i < perRow; i++) if (!parkingBayFilled(p.id, i, r, p.fill)) { const [cx, cz] = W(x0 + i * 2.6 + 1.3, (r === 0 ? -1 : 1) * (p.d / 2 - 0.2) + (r === 0 ? 1 : -1) * 2.5); if (areaClear({ x: cx, z: cz, hw: 1.2, hd: 2.4, c, s: sn }, bayBlock)) empty.push({ i, r }); }
     const pickN = Math.min(3, empty.length);
     for (let j = 0; j < pickN; j++) {
       const { i, r } = empty[Math.floor(((j + 0.5) * empty.length) / pickN)], edge = (r === 0 ? -1 : 1) * (p.d / 2 - 0.2), inward = r === 0 ? 1 : -1, bx = x0 + i * 2.6 + 1.3;
-      const B = W(bx, aisle), C = W(bx, edge + inward * 2.5), lane = 25.25, Rn: Pt = [lane, A[1]], [from, to] = roadEnds(lane), vb = carBoxes(0.9);
-      const inP: Pt[] = [from, ...rerouteAvoiding([Rn, A, B, C], vb)], backP: Pt[] = [C, B], outP: Pt[] = [...rerouteAvoiding([B, A, Rn], vb), to];
+      // จุดหน้าช่องและปลายทางวิ่งที่ตกในของ (เสาไฟกลางทางวิ่งของลาน) ถูกเลื่อนออกขอบก่อน — ของที่ครอบจุดต้น/ปลายของเส้นทางไม่ถูกนับเป็นของกันทาง รถจึงเคยวิ่งทับเสาไฟ
+      // เส้นทางมนมุม (roundCorners) ตรวจโค้งกับของจริงขยายเท่าครึ่งตัวรถ — มุมแหลมทำให้มุมรถกวาดทะลุกำแพงตอนเลี้ยว
+      const vb = carBoxes(0.9), body = vehicleObstacles(list, 0.1), car = { half: 0.9, len: 4.6 }, B = nudgeOut(vb, W(bx, aisle)), C = W(bx, edge + inward * 2.5), lane = 25.25, A2 = nudgeOut(vb, A), Rn: Pt = [lane, A2[1]], [from, to] = roadEnds(lane);
+      const inP: Pt[] = roundCorners([from, ...rerouteAvoiding([Rn, A2, B, C], vb)], 3.5, body, 0.6, car), backP: Pt[] = [C, B], outP: Pt[] = roundCorners([...rerouteAvoiding([B, A2, Rn], vb), to], 3.5, body, 0.6, car);
       const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / ARRIVE_SPEED, Tb = backL[1] / 1.5 + outL[outL.length - 1] / ARRIVE_SPEED;
       // คนขับ: ลงฝั่งขวาของรถ → ทางวิ่ง → ปลายลาน → ข้ามไปทางเท้าริมซอย → โถง 115
-      const side = W(bx + 1.3, edge + inward * 2.5), walk = rerouteAvoiding([side, W(bx + 1.3, aisle), A, [SOI, A[1]], ...TO_115], boxes, BANDS), wl = lens(walk);
+      const side = W(bx + 1.3, edge + inward * 2.5), walk = rerouteAvoiding([side, W(bx + 1.3, aisle), ...(A[0] < 24 ? [A] : []), ...crossToSoi(A), ...TO_115], boxes, BANDS), wl = lens(walk);
       const gap = 18 + 14 * j, S = Tb + gap + Ta, stay = 40 + 25 * j, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = j * 37 + Math.abs(p.id) * 13;
       const look = Math.abs(p.id) * 3 + j * 5, model = GENERAL_CARS[(look + j) % GENERAL_CARS.length];
       const rig = vehicleRig(host, liveMat, model, { len: 4.6 }, VEHICLE.car, travelTone(dark, K.cars[(look + 1) % K.cars.length], K, people, look), undefined, LIGHTS.car);
       cars.push({ rig, v: ARRIVE_SPEED, half: 0.9, len: 4.6, f: 1, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - B[0], C[1] - B[1])], Ta, Tb, S, total, ph });
+      driveway(inP); driveway(outP);
       specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
     }
   }
@@ -1253,17 +1315,20 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     if (p.type !== "bikes" && p.type !== "bicycles") continue;
     const moto = p.type === "bikes", n = moto ? 4 : 3, i = Math.abs(p.id) % n, th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
     const W = (lx: number, lz: number): Pt => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c];
-    const sx = moto ? -1.35 + i * 0.9 : -0.8 + i * 0.8, C = W(sx, 0), A = W(sx, -2.8), lane = A[0] > 24 ? 25.25 : 22.75, Rn: Pt = [lane, A[1]];
+    // เข้าช่องจากด้านที่ว่าง: แถวที่หันหน้าชนผนัง (แถวใต้หลังคาติดผนังร้าน) จุดหน้าช่องตกในตัวร้าน รถเคยขี่ทะลุผนังเข้าไปจอด — ใช้อีกด้านแทน
+    const sx = moto ? -1.35 + i * 0.9 : -0.8 + i * 0.8, vb = carBoxes(moto ? 0.4 : 0.35), fz = vb.some((o) => inBox(o, ...W(sx, -2.8))) && !vb.some((o) => inBox(o, ...W(sx, 2.8))) ? 2.8 : -2.8;
+    const C = W(sx, 0), A = W(sx, fz), lane = A[0] > 24 ? 25.25 : 22.75, Rn: Pt = [lane, A[1]];
     if (Math.abs(A[0] - 24) > 40) continue;
-    const [from, to] = roadEnds(lane), vb = carBoxes(moto ? 0.4 : 0.35);
-    const v = moto ? 4.5 : 3, inP: Pt[] = [from, ...rerouteAvoiding([Rn, A, C], vb)], backP: Pt[] = [C, A], outP: Pt[] = [...rerouteAvoiding([A, Rn], vb), to];
+    const [from, to] = roadEnds(lane);
+    const v = moto ? 4.5 : 3, inP: Pt[] = roundCorners([from, ...rerouteAvoiding([Rn, A, C], vb)], 1.5, vb), backP: Pt[] = [C, A], outP: Pt[] = roundCorners([...rerouteAvoiding([A, Rn], vb), to], 1.5, vb);
     const inL = lens(inP), backL = lens(backP), outL = lens(outP), Ta = inL[inL.length - 1] / v, Tb = backL[1] / 1.5 + outL[outL.length - 1] / v;
-    const walk = rerouteAvoiding([W(sx + 0.55, 0.2), W(sx + 0.55, -2.8), [SOI, A[1]], ...TO_115], boxes, BANDS), wl = lens(walk);
+    const walk = rerouteAvoiding([W(sx + 0.55, 0.2 * Math.sign(fz)), W(sx + 0.55, fz), ...crossToSoi(A), ...TO_115], boxes, BANDS), wl = lens(walk);
     const look = Math.abs(p.id) * 5 + 2, gap = 25 + (Math.abs(p.id) % 3) * 9, S = Tb + gap + Ta, stay = 50 + (Math.abs(p.id) % 4) * 12, total = S + (2 * wl[wl.length - 1]) / WALK_SPEED + stay, ph = Math.abs(p.id) * 17;
     const key = moto ? GENERAL_MOTOS[(i + Math.abs(p.id)) % GENERAL_MOTOS.length] : GENERAL_BICYCLES[(i + Math.abs(p.id)) % GENERAL_BICYCLES.length], tone = travelTone(dark, K.cars[(i + 2) % K.cars.length], K, people, look);
     const rig = vehicleRig(host, liveMat, key, { len: moto ? 1.9 : 1.72 }, moto ? () => { const m = bikeParts(); m.delete("rider"); m.delete("skin"); return m; } : bicycleParts, tone, undefined, moto ? { ...LIGHTS.moto, len: 1.9 } : undefined);
     const rider = vehicleRig(host, liveMat, null, { len: 1 }, () => riderParts(moto), tone);
     cars.push({ rig, rider, v, half: moto ? 0.4 : 0.35, len: moto ? 1.9 : 1.72, f: 1, inP, inL, backP, backL, outP, outL, park: [C[0], C[1], Math.atan2(C[0] - A[0], C[1] - A[1])], Ta, Tb, S, total, ph });
+    driveway(inP); driveway(outP);
     specs.push({ path: walk, len: wl, seat: walk[0], seatYaw: 0, sit: S, stay, ph, look, hideSeated: true, hideAway: true });
   }
   if (!cars.length) return;
@@ -1304,7 +1369,7 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     const walkers = campusWalkers(g);
     // เฉพาะคนที่รถของตัวเองจอดอยู่ — คนขับใช้นาฬิกาเดียวกับรถ ถ้ารถเห็นคนขับตัวเอง (เฟรมที่เดินถึงรถพอดี) รถหยุด นาฬิกาของทั้งคู่ก็ค้างตลอดไป
     for (let i = 0; i < specs.length; i++) if (!moving[i] && crowd.shown[i] && (crowd.head[i * 2] || crowd.head[i * 2 + 1])) walkers.push({ x: crowd.pos[i * 2], z: crowd.pos[i * 2 + 1], hx: crowd.head[i * 2], hz: crowd.head[i * 2 + 1] });
-    const all = [...trafficBoard.env, ...mine], f = speedFactors(all, walkers, CROSSWALKS), off = trafficBoard.env.length;
+    const all = [...trafficBoard.env, ...mine], f = speedFactors(all, walkers, crossings()), off = trafficBoard.env.length;
     mine.forEach((v, j) => { const k = idx[j], fk = moving[k] ? f[off + j] : 1; cars[k].f = fk; if (moving[k]) crowd.hold[k] += dt * (1 - fk); v.f = fk; });
     trafficBoard.lots = mine;
     crowd.update(ts, dt, false);

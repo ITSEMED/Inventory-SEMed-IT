@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inBox, rerouteAvoiding, segmentBlocked, walkObstacles, type Pt } from "./campus-walk.pure";
+import { areaClear, inBox, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles, type Pt } from "./campus-walk.pure";
 
 test("ของที่กันทาง: เฉพาะของที่ไม่ใช่พื้น และไม่ใช่ของที่ลอด/ผ่านได้", () => {
   const boxes = walkObstacles([
@@ -87,4 +87,42 @@ test("จุดเลี้ยวที่ตกในของถูกเล�
   assert.ok(Math.abs(x - 21.55) < 1e-6 && z < -8.47, `${x},${z}`);
   const p = rerouteAvoiding([[21.55, 15], [21.55, -8.3], [26.4, -8.5]], box);
   assert.ok(p.some(([px, pz]) => Math.abs(px - 21.55) < 0.6 && pz < -8.4), JSON.stringify(p));
+});
+
+test("ของกันทางรถยนต์รวมหลังคาจอดรถทั้งผืน (คนลอดได้ รถยนต์ไม่เข้า — ใต้หลังคาคือที่จอดมอเตอร์ไซค์)", () => {
+  const props = [{ type: "canopy", x: 20, z: 0, rotation: 0, w: 12, d: 5.5 }, { type: "lawn", x: 0, z: 0, rotation: 0, w: 5, d: 5 }];
+  assert.equal(walkObstacles(props).length, 0);
+  const v = vehicleObstacles(props, 0);
+  assert.equal(v.length, 1);
+  assert.equal(inBox(v[0], 25.9, 2.7), true);
+  assert.equal(inBox(v[0], 26.1, 0), false);
+});
+
+test("ช่องจอดว่างต้องว่างทั้งผืน ไม่ใช่แค่จุดกลาง", () => {
+  const boxes = walkObstacles([{ type: "wall", x: 0, z: 2.3, rotation: 0, w: 4, d: 0.3 }], 0);
+  const bay = { x: 0, z: 0, hw: 1.2, hd: 2.4, c: 1, s: 0 };
+  assert.equal(inBox(boxes[0], 0, 0), false);   // จุดกลางว่าง
+  assert.equal(areaClear(bay, boxes), false);   // แต่ปลายช่องทับกำแพง
+  assert.equal(areaClear({ ...bay, z: -1 }, boxes), true);
+});
+
+test("มนมุมเส้นทางรถ: มุมฉากกลายเป็นโค้งที่อยู่ห่างจากจุดมุม ต้นและปลายเท่าเดิม", () => {
+  const p: Pt[] = [[0, 0], [0, 10], [10, 10]];
+  const r = roundCorners(p, 3);
+  assert.deepEqual(r[0], [0, 0]); assert.deepEqual(r[r.length - 1], [10, 10]);
+  assert.ok(r.length > 4);
+  // ไม่มีจุดไหนตรงมุมเดิม · จุดกลางของโค้งห่างมุม r(√2 − 1) ≈ 1.24
+  const near = Math.min(...r.map(([x, z]) => Math.hypot(x, z - 10)));
+  assert.ok(near > 1.1 && near < 1.4, String(near));
+  // ทุกช่วงสั้นพอ ไม่มีช่วงไหนกระโดดข้ามโค้ง
+  for (let i = 1; i < r.length; i++) assert.ok(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) <= 10);
+});
+
+test("มนมุม: โค้งที่ชนของถูกลดรัศมี จนชนไม่ได้ก็คงมุมเดิม", () => {
+  const p: Pt[] = [[0, 0], [0, 10], [10, 10]];
+  const inner = walkObstacles([{ type: "block", x: 1.2, z: 8.8, rotation: 0, w: 1, d: 1 }], 0);
+  const r = roundCorners(p, 6, inner);
+  for (let i = 1; i < r.length; i++) assert.equal(segmentBlocked(inner, r[i - 1], r[i]), false);
+  const wall = walkObstacles([{ type: "block", x: 0.825, z: 9.175, rotation: 0, w: 1.35, d: 1.35 }], 0);   // กินด้านในมุมทั้งหมด แต่ไม่แตะเส้นทางเดิม
+  assert.deepEqual(roundCorners(p, 3, wall), p);
 });

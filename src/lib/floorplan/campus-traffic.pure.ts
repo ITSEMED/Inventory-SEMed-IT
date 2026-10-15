@@ -15,6 +15,8 @@ export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export const COMMIT = 4;
 /** ระยะรอบทางม้าลายที่นับว่าคน "กำลังจะข้าม" (ยืนรอที่ขอบ) */
 export const CW_ZONE = 1.5;
+/** ความลึกที่ก้าวถัดไปของคนเฉียดเข้าในขอบรถที่หยุดอยู่ได้โดยยังเดินต่อ (pedWaits) */
+const GRAZE = 0.25;
 const PERSON_R = 0.15;   // ครึ่งความกว้างตัวคน — คนเดินริมขอบซอย (x 21.55) ห่างกลางเลน 22.75 อยู่ 1.2 ม. จึงไม่ทำให้รถหยุด
 
 const inRect = (r: Rect, x: number, z: number, pad = 0) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
@@ -137,6 +139,9 @@ export function pedWaits(at: Walker, ahead: Walker, vehicles: Vehicle[], bands: 
     // ระยะเผื่อเท่าครึ่งตัวคน เท่ากับที่รถใช้นับคนที่ขวางหน้า — เดิมคนเผื่อ 0.3 รถเผื่อ 0.35 คนเดินเลียบขอบซอยข้างรถบรรทุกที่จอดส่งของจึงรอรถ ขณะที่รถรอคนนั้น
     const r = rel(v, ahead.x, ahead.z); if (Math.abs(r.along) > v.len / 2 + PERSON_R || r.lat > v.half + PERSON_R) continue;
     if (v.f > 0.2) return true;
+    // รถที่หยุดอยู่: ก้าวถัดไปแค่เฉียดข้างรถ (ไม่ลึกเข้าไปในตัวรถ) = เดินต่อ — รถหยุดให้คนนี้อยู่ ถ้าคนรอด้วยจะรอกันไม่จบ
+    // (จำลอง 30 นาที 2569-10-15: รถออกจากลานจอดให้คนที่เดินเลียบขอบทาง คนรอรถเพราะก้าวถัดไปเฉียดข้างรถ 14 ซม. ค้างทั้งซอย)
+    if (r.lat > v.half - GRAZE || Math.abs(r.along) > v.len / 2 - GRAZE) continue;
     const a = rel(v, at.x, at.z);
     if (a.along > v.len / 2 || (Math.abs(a.along) <= v.len / 2 && a.lat < v.half + PERSON_R)) continue;
     return true;
