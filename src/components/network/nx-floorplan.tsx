@@ -213,7 +213,8 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   const lastIn = useRef<{ b: number; f: number } | null>(null);
   const [top, setTop] = useState(false);
   const [labels, setLabels] = useState(true);
-  const [spin, setSpin] = useState(true);
+  // ไม่หมุนกล้องเองตอนเปิดหน้า (ผู้ใช้สั่ง 2569-10-16) — เปิดได้ที่เมนูมุมมอง → หมุนอัตโนมัติ
+  const [spin, setSpin] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const [layer, setLayer] = useState<string | null>(null);
   const [dupOnly, setDupOnly] = useState(false);
