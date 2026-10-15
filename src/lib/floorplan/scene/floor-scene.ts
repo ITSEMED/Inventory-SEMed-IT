@@ -980,6 +980,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     // Extreme (ระดับ 4 ของ Ultra) วาดแผนที่เงาทุกเฟรม — ระดับอื่นเว้นเฟรม
     if (shadowDirty || ++shadowTick % 2 === 0 || ultra?.tier() === 4) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     // โหมด Ultra ระดับแคมปัส: รถใกล้กล้อง (≤6 คัน ≤40 ม.) เป็นแบบคมชัด — ไฟล์โหลดตอนเปิด Ultra ครั้งแรก (setUltra)
+    placeLights();
     tickVehicleLod(!!ultra && lv === "campus", cam.position);
     if (ultra) ultra.render(scene, cam); else renderer.render(scene, cam);
     placeOverlay();
@@ -995,19 +996,73 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
-  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; ultra?.adopt(scene); if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
+  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; hoistLights(); ultra?.adopt(scene); if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
   /**
    * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileSafe) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
    */
+  /**
+   * ไฟจุด (PointLight) ทุกดวงย้ายมาอยู่กลุ่มที่มองเห็นเสมอ ตำแหน่งตามจุดยึดเดิม (userData.hoisted) · จุดยึดถูกซ่อน (ผิวนอกจางหายตอนเข้าอาคาร ตู้ลิฟต์ที่แคมปัส) = หรี่เป็น 0 แทนการซ่อน
+   * three นับไฟเฉพาะที่มองเห็น และจำนวนไฟอยู่ในคีย์ของ shader — ไฟหายหรือโผล่กลางการเคลื่อน = ทุกวัสดุคอมไพล์ใหม่ในเฟรมนั้น (กลางคืนกดเข้าอาคารค้าง 1–4 วิ วัด 2569-10-16)
+   */
+  let lightRig: THREE.Group | null = null, lightAnchors: THREE.Object3D[] = [];
+  const hoistLights = () => {
+    if (!lightRig || lightRig.parent !== scene) { lightRig = new THREE.Group(); lightRig.name = "light-rig"; scene.add(lightRig); }
+    const rig = lightRig, found: THREE.Light[] = [], anchors: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.userData.hoisted) anchors.push(o);
+      else if ((o as THREE.PointLight).isPointLight && o.parent !== rig) found.push(o as THREE.Light);
+    });
+    for (const l of found) {
+      const a = new THREE.Object3D(); a.position.copy(l.position); a.userData.hoisted = l; l.userData.base = l.intensity;
+      l.parent!.add(a); anchors.push(a);
+    }
+    for (const a of anchors) rig.add(a.userData.hoisted as THREE.Light);
+    lightAnchors = anchors; placeLights();
+  };
+  const shownInScene = (o: THREE.Object3D) => { let p: THREE.Object3D | null = o; while (p) { if (!p.visible) return false; if (p === scene) return true; p = p.parent; } return false; };
+  const placeLights = () => {
+    for (const a of lightAnchors) { const l = a.userData.hoisted as THREE.Light; a.getWorldPosition(l.position); l.intensity = shownInScene(a) ? (l.userData.base as number) : 0; }
+  };
   let warming = false, warmGen = 0;
+  /** ชนิดปลายทางที่อุ่น shader ของรถคมชัดแล้ว (setUltra) */
+  const vehWarmed = new Set<string>();
+  /**
+   * เปลี่ยนระดับ (แคมปัส ↔ อาคาร ↔ ชั้น): ชั้น ผิวนอก สภาพแวดล้อม จางเป็นโปร่งแสงระหว่างเคลื่อน — shader แบบโปร่งแสง (และด้านหลังของวัสดุสองหน้า) เป็นคนละชุดกับแบบทึบ
+   * เดิมคอมไพล์ในเฟรมแรกของการเคลื่อน = หน้าค้าง (กดเข้าอาคารครั้งแรก ~2 วิ · กลับแคมปัสขณะเปิด Ultra ~0.7–1.5 วิ วัดบน GTX 1650 SUPER 2569-10-16)
+   * → รอบอุ่นถัดไปตั้งวัสดุที่จะจางเป็นโปร่งแสงชั่วคราว (fadeHeld) คอมไพล์ แล้วคืนค่าและคอมไพล์แบบทึบซ้ำ (ส่วนใหญ่อยู่ในแคช) ก่อนวาด · ครั้งต่อไปทุกชุดอยู่ในแคชแล้ว
+   * fadeWanted ค้างไว้จนรอบที่ทำครบจบ — รอบที่ถูกรอบใหม่รับช่วงกลางทาง (warmGen) ไม่คืนค่า รอบใหม่คืนให้ทั้งหมด
+   */
+  let fadeWanted = false;
+  const fadeHeld = new Set<Mat>();
   const warmThenFlush = (after?: () => void) => {
     if (dead) return; warming = true;
+    hoistLights();
     // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
     if (ultra) ultra.adopt(scene);
     // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ (compileSafe ข้ามวัสดุที่ถูกทิ้งระหว่างรอแล้ว แต่กันไว้อีกชั้น — ฉากที่ค้างคือหยุดวาดถาวร)
+    const g = ++warmGen, fade = fadeWanted;
+    const compile = () => Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
+    if (fade) {
+      const mats: Mat[] = [...floors.flatMap((fl) => fl.mats), ...envParts.flatMap((p) => p.mats), ...(campusPart?.mats ?? [])];
+      for (const m of mats) if (!m.transparent) { fadeHeld.add(m); m.transparent = true; m.needsUpdate = true; }
+      ultra?.adopt(scene); // วัสดุคู่ของ Ultra คัดลอกค่าโปร่งแสงจากวัสดุเดิม (sync)
+    }
+    compile()
+      .then(() => {
+        if (!fade || g !== warmGen) return;
+        for (const m of fadeHeld) if (m.transparent) { m.transparent = false; m.needsUpdate = true; }
+        fadeHeld.clear(); fadeWanted = false; ultra?.adopt(scene);
+        return compile();
+      })
+      // เวลาที่รอคอมไพล์ไม่นับเป็นเวลาของแอนิเมชัน — ไม่งั้นเฟรมแรกหลังรอกระโดดไปเกือบถึงปลายทาง (กล้องและการจางของกดเข้าอาคารไม่เห็นการเคลื่อน)
+      .finally(() => { if (g === warmGen) { warming = false; lastT = performance.now(); flush(); } after?.(); });
+  };
+  /** เริ่มหลังงานปัจจุบัน (setTimeout 0): ออกจากอาคารขณะเปิด Ultra หน้าเว็บสั่ง setUltra ตามมาทันที — รอบของ Ultra รับช่วงพร้อม fadeWanted ไม่ต้องคอมไพล์ชุดของโหมดปกติทิ้งเปล่า */
+  const warmFade = () => {
+    if (dead) return; warming = true; fadeWanted = true;
     const g = ++warmGen;
-    Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).finally(() => { if (g === warmGen) { warming = false; flush(); } after?.(); });
+    setTimeout(() => { if (!dead && g === warmGen) warmThenFlush(); }, 0);
   };
   /**
    * ภาพนิ่งของเฟรมปัจจุบันวางทับเวที แล้วคืนฟังก์ชันที่จางภาพนั้นออก 1.2 วิ — เปิด Ultra แล้วภาพค่อย ๆ เปลี่ยน ไม่สลับวูบ และบังช่วงที่จอค้างระหว่างคอมไพล์ shader
@@ -1261,13 +1316,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
 
   return {
     setView(v) {
-      const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y, !!v.flat, !!v.shell].join();
+      const key = [v.b, v.f, v.stacked, v.top, v.focus?.x, v.focus?.y, !!v.flat, !!v.shell].join(), lv0 = level();
       view = v;
       // ออกจากระดับแคมปัสขณะเปิด Ultra: ปิด Ultra ก่อนวาดเฟรมแรกของมุมใหม่ (หน้าเว็บสั่ง setUltra(0) ตามมาทีหลังในเฟรมเดียวกัน)
       // ผู้ใช้แจ้ง 2569-10-15 กดเข้าอาคารแล้ว Chrome ค้าง — เดิมเฟรมแรกในอาคารวาดเป็น Ultra = คอมไพล์ shader Ultra ของห้องทุกชั้นทั้งหมดในเฟรมเดียว (วัดได้ 2–3 วิ)
       if (ultra && v.b !== null) { ultra.release(scene); ultra = null; renderer.toneMapping = THREE.NoToneMapping; applyAtmos(false); }
       if (key !== aimKey) { aimKey = key; aim(); }
-      syncGhost(); syncOpening(); syncCampus(); flush();
+      syncGhost(); syncOpening(); syncCampus();
+      if (level() !== lv0) warmFade(); else flush();
     },
     setBuildings(next) { buildings = next; build(); flush(); },
     setCampusProps(list) { campusProps = list; buildCampus(); flush(); },
@@ -1328,14 +1384,19 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       if (dead || my !== ultraGen) return true;
       kit.setTier(tier);
       // รถคมชัดโหลดเสร็จ: อุ่น shader + ส่งลายผิวขึ้นการ์ดจอไว้ก่อน (ใต้พื้นลึก มองไม่เห็น) แล้วเอาออก — รถคันแรกที่เข้าใกล้กล้องไม่กระตุก
-      void loadVehicleHQ().then(() => {
-        if (dead || !ultra) return;
+      // ครั้งเดียวต่อชนิดปลายทาง (A วาดลงจอ · B ขึ้นไปลงบัฟเฟอร์ HalfFloat) — วัสดุของรถคมชัดแคชไว้ตลอด shader ที่อุ่นแล้วไม่หาย
+      // เดิมอุ่นทุกครั้งที่เปิด Ultra (กลับจากอาคารทุกครั้ง) = คัดลอกรถ 6 แบบ + คอมไพล์ทั้งฉากซ้ำ หน้าค้างช่วงสั้น ๆ ทุกครั้ง
+      const vk = tier >= 2 ? "hdr" : "ldr";
+      if (!vehWarmed.has(vk)) void loadVehicleHQ().then(() => {
+        if (dead || !ultra || vehWarmed.has(vk)) return;
+        vehWarmed.add(vk);
         const g = new THREE.Group(); g.position.set(home.x, -500, home.z); for (const o of vehicleHQWarmSet()) g.add(o); scene.add(g); g.updateMatrixWorld(true);
         g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of ([] as THREE.Material[]).concat(m.material)) for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) renderer.initTexture(v as THREE.Texture); });
         const done = () => { scene.remove(g); };
         void (ultra ? ultra.prewarm(scene, cam) : Promise.resolve()).finally(done);
       });
-      if (!ultra) { const fade = coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
+      // ระหว่างรอคอมไพล์อยู่แล้ว (ออกจากอาคาร — warmFade) จอค้างภาพเฟรมก่อนอยู่ ไม่ต้องวาดภาพปิดทับ: coverFade วาดเฟรมปกติของมุมใหม่ทันที = คอมไพล์ shader ของโหมดปกติแบบหน้าค้าง (~0.5 วิ)
+      if (!ultra) { const fade = warming ? () => {} : coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
       return true;
     },
     dispose() {

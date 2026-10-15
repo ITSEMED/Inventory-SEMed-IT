@@ -365,10 +365,8 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     tier: () => tier,
     // ระดับ B ขึ้นไปวาดผ่าน N8AO/composer ลงบัฟเฟอร์ HalfFloat (สีแบบ linear) ไม่ใช่จอ (sRGB) — shader ทั้งสองแบบเป็นคนละชุด (outputColorSpace อยู่ในคีย์ของ shader)
     // เดิมอุ่นด้วย compile ตรง ๆ = ได้ชุดของจอ ไม่ตรงกับที่วาดจริง → เฟรมแรกคอมไพล์ใหม่ทั้งหมด (ฉากกระตุก/ค้างตอนเปิด Ultra กลับจากอาคาร — ผู้ใช้แจ้ง 2569-10-15)
-    prewarm(scene, cam) {
-      const prev = renderer.getRenderTarget(); if (tier >= 2) renderer.setRenderTarget(warmRT);
-      try { return compileSafe(renderer, scene, cam); } finally { renderer.setRenderTarget(prev); }
-    },
+    // compileSafe ทยอยคอมไพล์หลายช่วง — ตั้งปลายทางให้เองทุกช่วง
+    prewarm(scene, cam) { return compileSafe(renderer, scene, cam, tier >= 2 ? warmRT : undefined); },
     async warm(scene, cam) {
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
       await engine.prewarm(scene, cam);

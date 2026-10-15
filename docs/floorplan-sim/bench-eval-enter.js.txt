@@ -1,0 +1,18 @@
+(async () => {
+  const W = window, h = W.h, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const V = (b) => ({ b, f: null, stacked: false, top: false, spin: false, armed: false, canMove: false });
+  const run = async (label, fn, ms = 4000) => {
+    W.frames.length = 0; W.CAM = null;
+    const t0 = performance.now(); await fn(); const call = performance.now() - t0;
+    await sleep(ms);
+    const f = W.frames.slice(), dts = f.map((x) => x.dt), works = f.map((x) => x.work);
+    const big = f.filter((x) => x.dt > 50).map((x) => Math.round(x.dt) + "/" + Math.round(x.work));
+    return { label, call: Math.round(call), n: f.length, maxDt: Math.round(Math.max(0, ...dts)), maxWork: Math.round(Math.max(0, ...works)), big: big.slice(0, 8), progs: W.R.info.programs?.length };
+  };
+  const out = [];
+  for (let i = 0; i < 2; i++) {
+    out.push(await run("enter" + i, async () => { h.setView(V(0)); await h.setUltra(0); }));
+    out.push(await run("back" + i, async () => { h.setView(V(null)); await h.setUltra(W.CFG.tier); }));
+  }
+  return out;
+})()

@@ -33,4 +33,5 @@
 `node run.mjs <tier 0-3> <day|night> <clear|rain> <shot|perf|both> [prefix] [view1,view2|live]`
 - เรียก `mountFloorScene` + `setUltra` จริง · `shim.ts` ครอบ `render` ของ renderer วางกล้องหลัก (กล้องที่ `far === 900`) ตาม `views.json`
 - env: `EXP='{"hide":["car","people"],"show":1}'` (ซ่อนชนิด / โหมดนำเสนอรอบอาคาร) · `SETTLE` มิลลิวินาทีก่อนถ่าย · `SRC=<worktree>/src` วัดโค้ดเวอร์ชันอื่น (เทียบก่อน–หลังด้วย `git worktree add`) · `live` + `NSHOT`/`GAP` ถ่ายต่อเนื่องไม่ล็อกกล้อง
+- วัดกระตุกตอนกดเข้า/ออกอาคาร: `EVAL="$(cat eval-enter.js)"` (คัดลอกจาก `bench-eval-enter.js.txt`) ใช้คู่โหมด `perf` และมุมใดมุมหนึ่ง เช่น `node run.mjs 3 night rain perf x plaza`
 - fps แกว่งมากเมื่อ session อื่นใช้การ์ดจอพร้อมกัน — เทียบสองเวอร์ชันให้สลับรันอย่างน้อยสองรอบ
