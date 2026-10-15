@@ -48,10 +48,16 @@ if (mode !== "shot") {
   out.info = await page.evaluate(() => ({ calls: window.R.info.render.calls, tris: window.R.info.render.triangles, programs: window.R.info.programs?.length }));
 }
 if (viewSel === "live") { mkdirSync(path.join(here, "shots"), { recursive: true }); for (let i = 0; i < +(process.env.NSHOT || 3); i++) { await page.waitForTimeout(+(process.env.GAP || 6000)); await page.screenshot({ path: path.join(here, "shots", `${pre}-live${i}.png`) }); if (process.env.NSHOT) console.log(i, await page.evaluate(() => { const c = window.CAMOBJ; return c ? c.position.toArray().map((v) => +v.toFixed(1)) : null; })); } }
+else if (mode === "photo") {
+  mkdirSync(path.join(here, "shots"), { recursive: true });
+  for (const [name, v] of VIEWS) { await page.evaluate((v) => { window.CAM = v; }, v); await page.waitForTimeout(2500); await page.screenshot({ path: path.join(here, "shots", pre + "-" + name + "-ultra.png") }); const d = await page.evaluate(async () => { const b = await window.h.photo("screen"); if (!b) return null; const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768)); return btoa(s); }); if (d) writeFileSync(path.join(here, "shots", pre + "-" + name + "-extreme.png"), Buffer.from(d, "base64")); else console.log("photo null", name); }
+}
 else if (mode !== "perf") {
   mkdirSync(path.join(here, "shots"), { recursive: true });
   for (const [name, v] of VIEWS) { await page.evaluate((v) => { window.CAM = v; }, v); await page.waitForTimeout(1500); await page.screenshot({ path: path.join(here, "shots", `${pre}-${name}.png`) }); }
 }
+if (process.env.PROFILE) { const cdp = await page.context().newCDPSession(page); await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start"); await page.evaluate(process.env.PROFILE); const { profile } = await cdp.send("Profiler.stop"); const self = new Map(), byId = new Map(profile.nodes.map((n) => [n.id, n])); const dt = profile.timeDeltas; for (let i = 0; i < profile.samples.length; i++) { const n = byId.get(profile.samples[i]); const k = n.callFrame.functionName + " @" + n.callFrame.lineNumber; self.set(k, (self.get(k) ?? 0) + (dt[i] ?? 0) / 1000); } out.prof = [...self].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => k + " " + v.toFixed(0)); writeFileSync(path.join(here, "prof.json"), JSON.stringify(profile)); }
+if (process.env.EVAL) out.eval = await page.evaluate(process.env.EVAL);
 out.canvases = await page.evaluate(() => document.querySelectorAll("#v canvas").length);
 out.errs = [...new Set(errs)].filter((e) => !e.includes("X4122")).slice(0, 8);
 console.log(JSON.stringify(out));

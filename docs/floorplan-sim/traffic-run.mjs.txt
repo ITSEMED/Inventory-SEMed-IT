@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import fs2 from "node:fs";
 const repoDir = process.env.REPO || "c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT";
 const rq = createRequire("c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/package.json");
 const { build } = rq("esbuild"), { chromium } = rq("playwright");
@@ -13,7 +14,7 @@ await build({ entryPoints: [path.join(here, "entry.ts")], bundle: true, outfile:
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 page.on("pageerror", (e) => console.log("PAGEERR", String(e)));
-await page.route("http://sim.test/**", (r) => { const u = new URL(r.request().url()).pathname; if (u === "/") return r.fulfill({ body: `<!doctype html><script>window.SECS=${secs};${process.env.SNAPT ? 'window.SNAPT=' + process.env.SNAPT + ';' : ''}${process.env.PROPS ? "window.PROPS=" + readFileSync(process.env.PROPS, "utf8") + ";" : ""}</script><script src="/sim.js"></script>`, contentType: "text/html" }); if (u === "/sim.js") return r.fulfill({ body: readFileSync(path.join(here, "sim.js")), contentType: "text/javascript" }); return r.fulfill({ status: 404 }); });
+await page.route("http://sim.test/**", (r) => { const u = new URL(r.request().url()).pathname; if (u === "/") return r.fulfill({ body: `<!doctype html><script>window.SECS=${secs};${process.env.SNAPT ? 'window.SNAPT=' + process.env.SNAPT + ';' : ''}${process.env.PROPS ? "window.PROPS=" + readFileSync(process.env.PROPS, "utf8") + ";" : ""}</script><script src="/sim.js"></script>`, contentType: "text/html" }); if (u === "/sim.js") return r.fulfill({ body: readFileSync(path.join(here, "sim.js")), contentType: "text/javascript" }); const f = path.join("c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT/public", decodeURIComponent(u)); return fs2.existsSync(f) ? r.fulfill({ body: readFileSync(f) }) : r.fulfill({ status: 404 }); });
 await page.goto("http://sim.test/", { waitUntil: "commit" });
 await page.waitForFunction(() => window.done, null, { timeout: 600000 });
 const res = await page.evaluate(() => window.result);
