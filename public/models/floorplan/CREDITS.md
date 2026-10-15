@@ -59,3 +59,5 @@ CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://cr
 | `ultra/sky-day.hdr` | ท้องฟ้ากลางวัน | Kloofendal 48d Partly Cloudy (Pure Sky) | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | `ultra/sky-rain.hdr` | ท้องฟ้ามีเมฆ/ฝน | Overcast Soil (Pure Sky) | CC0 | https://polyhaven.com/a/overcast_soil_puresky |
 | `ultra/sky-night.hdr` | ท้องฟ้ากลางคืน | Satara Night | CC0 | https://polyhaven.com/a/satara_night |
+| `ultra/tree-oak.glb` · `ultra/tree-ash.glb` | ต้นไม้ 3 มิติจริงของต้นเดี่ยวในโหมด Ultra | ez-tree (preset Oak Large seed 7 · Ash Large seed 3) ส่งออกเป็น GLB + meshopt/webp | MIT (Copyright (c) 2024 Daniel Greenheck) | https://github.com/dgreenheck/ez-tree |
+| `ultra/impostor-oak.webp` · `ultra/impostor-ash.webp` · `ultra/impostor-bush.webp` | ภาพหลายมุมของต้นไม้ในป่า (Ultra) | อบจาก ez-tree (Oak Large · Ash Large · Bush 1) ด้วย `docs/floorplan-ultra-prototype/trees/bake.mjs` | MIT (Copyright (c) 2024 Daniel Greenheck) | https://github.com/dgreenheck/ez-tree |

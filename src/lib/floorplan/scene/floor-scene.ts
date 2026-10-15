@@ -347,6 +347,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   function disposeTree(root: THREE.Object3D) {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
+      // ต้นไม้สมจริงของ Ultra ใช้รูปทรงและวัสดุร่วมกันทุกฉาก (ultra-trees.ts) — ultra.ts ทิ้งเองตอนปิด
+      if (o.userData.ultraKeep) { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); return; }
       // BatchedMesh (รถที่วิ่ง) ถือ texture ของตำแหน่งและสีไว้เอง — dispose() ของมันคืนทั้ง geometry และ texture
       if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
@@ -954,7 +956,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
-  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; if (hideKinds.size) applyHideKinds(); ultra?.adopt(scene); frame(performance.now()); } };
+  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; ultra?.adopt(scene); if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
   /**
    * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileSafe) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)

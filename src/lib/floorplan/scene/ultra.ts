@@ -17,6 +17,8 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { N8AOPass } from "n8ao";
 import { compileSafe } from "./compile-safe";
+import { loadTrees, type TreeKit } from "./ultra-trees";
+import type { TreeSpot } from "./campus-env";
 
 export type UltraTier = 1 | 2 | 3;
 export type UltraWeather = "clear" | "cloudy" | "rain" | "fog";
@@ -55,7 +57,7 @@ const BASE = "/models/floorplan/ultra/";
 const REFL_Y = -0.14;
 
 interface TexSet { col: THREE.Texture; rgh: THREE.Texture; nrm: THREE.Texture; mean: THREE.Vector3 }
-interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number }
+interface Pair { orig: THREE.Material; twin: THREE.Material; dim: number; /** ต้นไม้เดิมที่ถูกแทนด้วยต้นไม้สมจริง — มองไม่เห็นตลอด */ hide?: boolean }
 
 /** โหลดลายผิวและท้องฟ้า (~4.6 MB ครั้งแรก เบราว์เซอร์เก็บในแคช) แล้วสร้างเครื่องวาด */
 export async function loadUltra(renderer: THREE.WebGLRenderer): Promise<UltraEngine> {
@@ -70,7 +72,8 @@ export async function loadUltra(renderer: THREE.WebGLRenderer): Promise<UltraEng
   const pm = new THREE.PMREMGenerator(renderer);
   await Promise.all((["day", "rain", "night"] as const).map(async (k) => { const h = await hl.loadAsync(`${BASE}sky-${k}.hdr`); h.mapping = THREE.EquirectangularReflectionMapping; skies[k] = pm.fromEquirectangular(h).texture; h.dispose(); }));
   pm.dispose();
-  return createEngine(renderer, sets, skies);
+  const trees = await loadTrees(renderer);
+  return createEngine(renderer, sets, skies, trees);
 }
 
 /** สีเฉลี่ยของลายผิว (ค่าเชิงเส้น) — ลายคูณสีเดิมของวัสดุโดยสีรวมไม่เปลี่ยน */
@@ -83,7 +86,7 @@ function meanLinear(img: CanvasImageSource): THREE.Vector3 {
   return new THREE.Vector3(Math.max(m[0], 0.02), Math.max(m[1], 0.02), Math.max(m[2], 0.02));
 }
 
-function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>): UltraEngine {
+function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet>, skies: Record<string, THREE.Texture>, trees: TreeKit): UltraEngine {
   let tier: UltraTier = 3, dark = false, weather: UltraWeather = "clear", hq = false;
   // uniform ที่วัสดุทุกตัวใช้ร่วมกัน (เปลี่ยนค่าเดียวมีผลทั้งฉาก ไม่ต้องคอมไพล์ใหม่)
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
@@ -142,6 +145,8 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
 
   /** วัสดุคู่ของวัสดุเดิม — MeshLambert → MeshStandard ตามชนิดผิว · วงไฟแบบบวกแสง → สำเนาที่หรี่ลง (มี tone mapping + bloom แล้ว) */
   function makeTwin(o: THREE.Material): Pair | null {
+    // ต้นไม้เดิมที่ Ultra แทนด้วยต้นไม้สมจริง (campus-env TreeSpot)
+    if (o.userData.ultraSwap) return { orig: o, twin: new THREE.MeshBasicMaterial({ visible: false }), dim: 1, hide: true };
     if ((o as THREE.MeshLambertMaterial).isMeshLambertMaterial) {
       const l = o as THREE.MeshLambertMaterial;
       const m = new THREE.MeshStandardMaterial({ color: l.color, map: l.map, emissive: l.emissive, emissiveMap: l.emissiveMap, emissiveIntensity: l.emissiveIntensity, side: l.side, transparent: l.transparent, opacity: l.opacity, depthWrite: l.depthWrite, depthTest: l.depthTest, alphaTest: l.alphaTest, vertexColors: l.vertexColors, fog: l.fog, polygonOffset: l.polygonOffset, polygonOffsetFactor: l.polygonOffsetFactor, polygonOffsetUnits: l.polygonOffsetUnits, roughness: 0.88, metalness: 0 });
@@ -226,7 +231,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
     for (const p of pairs) {
       const o = p.orig as THREE.MeshLambertMaterial, t = p.twin as THREE.MeshStandardMaterial;
       if (t.transparent !== o.transparent) { t.transparent = o.transparent; t.needsUpdate = true; }
-      t.opacity = o.opacity; t.visible = o.visible; t.depthWrite = o.depthWrite;
+      t.opacity = o.opacity; t.visible = p.hide ? false : o.visible; t.depthWrite = o.depthWrite;
       if (o.color) t.color.copy(o.color).multiplyScalar(p.dim);
       // ของเรืองแสงในวัสดุ Lambert (ดาวน์ไลท์ใต้ระเบียง หน้าต่างที่เปิดไฟ): Ultra มี bloom แล้ว ค่าเดิมทำให้เรืองเป็นก้อนใหญ่ — หรี่ลงครึ่งหนึ่ง
       if (o.emissive && t.emissive) { t.emissive.copy(o.emissive); t.emissiveIntensity = o.emissiveIntensity * 0.5; }
@@ -249,16 +254,21 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       // ทิ้งตรงนี้เคยทำ compileAsync ของ three ที่ยังรอคอมไพล์อยู่ล้ม ("reading 'isReady'" — วัสดุถูกลบจาก properties ระหว่างรอ) แล้วฉากค้างไม่วาดต่อ
       const live = new Set(next.map((p) => p.twin)); for (const t of twins) if (!live.has(t)) twins.delete(t);
       pairs = next; sync();
+      // ต้นไม้สมจริง: กลุ่มของสภาพแวดล้อมที่มีจุดต้นไม้ (userData.trees) ได้กลุ่มต้นไม้ใหม่หนึ่งครั้ง
+      const hosts: THREE.Object3D[] = []; scene.traverse((o) => { if (Array.isArray(o.userData.trees) && !o.userData.ultraTreeGroup) hosts.push(o); });
+      for (const h of hosts) { const g = trees.build(h.userData.trees as TreeSpot[]); g.traverse((x) => { x.userData.ultraKeep = true; }); h.add(g); h.userData.ultraTreeGroup = g; }
       scene.environment = sky(); scene.environmentIntensity = skyK();
       shadow(scene, true);
     },
     release(scene) {
       scene.traverse((obj) => { const mesh = obj as THREE.Mesh; const o = mesh.userData?.ultraOrig as THREE.Material | undefined; if (o) { mesh.material = o; delete mesh.userData.ultraOrig; } });
       // เก็บวัสดุคู่ไว้ (twinOf) — เปิดกลับ (ออกจากอาคาร ออกจากโหมดแก้ไข) ใช้ shader ที่คอมไพล์แล้วได้ทันที ไม่ต้องรอคอมไพล์ใหม่
+      const hosts: THREE.Object3D[] = []; scene.traverse((o) => { if (o.userData.ultraTreeGroup) hosts.push(o); });
+      for (const h of hosts) { const g = h.userData.ultraTreeGroup as THREE.Group; h.remove(g); g.traverse((x) => { if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).dispose(); }); delete h.userData.ultraTreeGroup; }
       pairs = []; scene.environment = null; shadow(scene, false);
       renderer.toneMapping = THREE.NoToneMapping;
     },
-    setAtmos(d, w) { dark = d; weather = w; U.wet.value = w === "rain" ? 1 : 0; },
+    setAtmos(d, w) { dark = d; weather = w; U.wet.value = w === "rain" ? 1 : 0; trees.setDark(d); },
     setTier(t) { tier = t; if (t < 3) U.reflOn.value = 0; },
     setHQ(on, scene) { if (hq === on) return; hq = on; shadow(scene, true); },
     tier: () => tier,
@@ -281,7 +291,7 @@ function createEngine(renderer: THREE.WebGLRenderer, sets: Record<string, TexSet
       composer!.render();
     },
     dispose() {
-      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); dummy.dispose();
+      composer?.dispose(); ao?.dispose(); bloom?.dispose(); reflRT.dispose(); dummy.dispose(); trees.dispose();
       for (const t of twins) t.dispose();
       for (const k of Object.keys(skies)) skies[k].dispose();
       for (const s of Object.values(sets)) { s.col.dispose(); s.rgh.dispose(); s.nrm.dispose(); }

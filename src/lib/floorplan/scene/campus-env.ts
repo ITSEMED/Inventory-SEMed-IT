@@ -25,7 +25,13 @@ type Mat = THREE.Material & { opacity: number };
 /** สีพื้นดินรอบแคมปัส (ฉากใช้แทนพื้นตารางเมื่อมีสภาพแวดล้อม) */
 export const campusLand = (dark: boolean) => (dark ? 0x141c18 : 0xdfe6d6);
 /** reroute = ให้คนเดินหลบของวางรอบแคมปัสชุดนี้ (ฉากเรียกทุกครั้งที่ของวางเปลี่ยน) */
-export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3D[]; update?: (ts: number, dt: number) => void; reroute?: (props: CampusProp[]) => void }
+/**
+ * ต้นไม้ที่โหมด Ultra เปลี่ยนเป็นต้นไม้สมจริง (ขั้นที่ 4 แบบ C — scene/ultra.ts trees): พิกัดในกลุ่มของ EnvPart · h = ความสูง (ม.)
+ * real = ต้นเดี่ยวที่วางในผัง → ต้นไม้ 3 มิติจริง · forest = ไม้ใหญ่ในป่า → ภาพหลายมุม · bush = ไม้พุ่มในป่า → ภาพหลายมุม
+ * รูปทรงเดิมของต้นเหล่านี้อยู่ในวัสดุที่ติด userData.ultraSwap (batch layer(kind, true)) — Ultra ซ่อนวัสดุนั้นแล้ววาดของใหม่แทน
+ */
+export interface TreeSpot { x: number; z: number; h: number; spin: number; kind: "real" | "forest" | "bush" }
+export interface EnvPart { group: THREE.Group; mats: Mat[]; live?: THREE.Object3D[]; update?: (ts: number, dt: number) => void; reroute?: (props: CampusProp[]) => void; trees?: TreeSpot[] }
 
 /** เส้นทางเดินส่งงาน (พิกัดของแคมปัส): จุดแรกและจุดท้ายอยู่ในตัวอาคาร */
 // เส้นทางของคนเดินส่งงาน — ต้องผ่านประตูจริงเท่านั้น (ผู้ใช้แจ้ง 2569-10-13 ว่าเห็นคนเดินทะลุตึก): 115 ออกทางโถงกระจกด้านหน้า · 111 เข้าออกทางขั้นบันไดและประตูหลังที่ปลายใต้ · 123 เข้าทางประตูรั้วด้านซอย 40
@@ -208,11 +214,12 @@ function ridgeBeam(a: THREE.Vector3, c: THREE.Vector3, t: number) {
   o.position.copy(a).add(c).multiplyScalar(0.5); o.lookAt(c); o.updateMatrix(); return g.applyMatrix4(o.matrix);
 }
 function batch() {
-  const layers = new Map<HideKind | null, { cast: Map<number, THREE.BufferGeometry[]>; flat: Map<number, THREE.BufferGeometry[]> }>();
+  const layers = new Map<string, { kind: HideKind | null; swap: boolean; cast: Map<number, THREE.BufferGeometry[]>; flat: Map<number, THREE.BufferGeometry[]> }>();
   let cast!: Map<number, THREE.BufferGeometry[]>, flat!: Map<number, THREE.BufferGeometry[]>;
   /** สีที่ใช้เป็นหลังคาปั้นหยา — วัสดุของสีนี้ได้ลายกระเบื้อง */
   const tileColors = new Set<number>();
-  const layer = (kind: HideKind | null) => { let L = layers.get(kind); if (!L) layers.set(kind, (L = { cast: new Map(), flat: new Map() })); cast = L.cast; flat = L.flat; };
+  /** swap = ของที่โหมด Ultra เปลี่ยนเป็นต้นไม้สมจริง (TreeSpot) — วัสดุแยกจากของชนิดเดียวกันที่ไม่เปลี่ยน */
+  const layer = (kind: HideKind | null, swap = false) => { const key = `${kind}|${swap ? 1 : 0}`; let L = layers.get(key); if (!L) layers.set(key, (L = { kind, swap, cast: new Map(), flat: new Map() })); cast = L.cast; flat = L.flat; };
   layer(null);
   // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงใส่ index ให้ทุกชิ้น (withIndex — ไม่แตกจุดยอดเป็นต่อมุมสามเหลี่ยม)
   const put = (map: Map<number, THREE.BufferGeometry[]>, color: number, raw: THREE.BufferGeometry) => { const geo = withIndex(raw); const l = map.get(color); if (l) l.push(geo); else map.set(color, [geo]); };
@@ -233,11 +240,14 @@ function batch() {
     geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
     layer,
     build(part: EnvPart) {
-      for (const [kind, L] of layers) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
+      for (const L of layers.values()) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
+        const kind = L.kind;
         // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
-        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(tileColors.has(color) ? { map: roofTiles() } : {}) }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); part.mats.push(mat as Mat);
+        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(tileColors.has(color) ? { map: roofTiles() } : {}) }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); if (L.swap) mat.userData.ultraSwap = true; part.mats.push(mat as Mat);
         const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); list.forEach((g) => g.dispose());
       }
+      // จุดต้นไม้ที่ Ultra เปลี่ยนเป็นต้นไม้สมจริง (ultra.ts หาจาก userData ของกลุ่ม)
+      if (part.trees?.length) part.group.userData.trees = part.trees;
     },
   };
 }
@@ -812,7 +822,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   for (const p of list) {
     const def = CAMPUS_PROP_BY_TYPE[p.type]; if (!def) continue;
     // ซ่อนแยกได้จากเมนูมุมมอง: ต้นไม้/ป่า/พื้นที่รก = "tree" · ร้านค้าหน้าบ้าน (บ้านข้างเคียง) = "house"
-    b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" ? "tree" : p.type === "shop" ? "house" : null);
+    b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" ? "tree" : p.type === "shop" ? "house" : null, p.type === "tree");
+    if (p.type === "tree") (part.trees ??= []).push({ x: p.x, z: p.z, h: p.h ?? CAMPUS_PROP_BY_TYPE.tree?.h ?? 6, spin: p.id * 1.3, kind: "real" });
     const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
     // ความสูงที่ผู้ใช้ตั้ง (ชนิดที่ def.tall): ยืดทั้งชิ้นตามแกนตั้ง
     const sy = def.tall && p.h ? p.h / def.h : 1; if (sy !== 1) m.multiply(new THREE.Matrix4().makeScale(1, sy, 1));
@@ -868,8 +879,10 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         const hgt = (5 + rnd() * 6) * (0.7 + 0.3 * e), palm = rnd() < 0.08, key = palm ? pick(["forest/tree_palmShort", "forest/tree_palmTall"]) : pick(TREES), leaf = pick(C.leaf), spin = rnd() * 6.28;
         if (!keep(11)) continue;
         const parts = campusModel(key, { height: hgt });
+        b.layer("tree", true); { const v = new THREE.Vector3(x, 0, z).applyMatrix4(m); (part.trees ??= []).push({ x: v.x, z: v.z, h: hgt, spin, kind: "forest" }); }
         if (parts) tint(parts, (mat) => (mat === "woodBark" ? C.bark : leaf), x, z, spin);
         else { cyl((0.22 * hgt) / 6, hgt * 0.45, x, 0, z, C.bark, (0.16 * hgt) / 6); ball(hgt * 0.32, x, hgt * 0.68, z, leaf); }
+        b.layer("tree");
       }
       // ไม้พุ่ม เฟิร์น กอหญ้า: ตารางช่องละ 1.8 ม. ขอบป่าหนากว่ากลางป่า
       const BUSH = ["forest/plant_bush", "forest/plant_bushDetailed", "forest/plant_bushLarge", "forest/plant_bushSmall"], FERN = ["forest/plant_flatTall", "forest/plant_flatShort"], GRASS = ["forest/grass_leafs", "forest/grass_leafsLarge", "forest/grass_large"];
@@ -878,7 +891,10 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         if (rnd() > 0.75 - 0.3 * e || Math.abs(x) > w / 2 - 0.3 || Math.abs(z) > d / 2 - 0.3) continue;
         const list = k < 0.45 ? BUSH : k < 0.7 ? FERN : GRASS, hgt = list === BUSH ? 0.7 + rnd() * 1.1 : list === FERN ? 0.6 + rnd() * 0.6 : 0.4 + rnd() * 0.5;
         const col = pick(C.bush), mk = pick(list), sp = rnd() * 6.28; if (!keep(12)) continue; const parts = campusModel(mk, { height: hgt });
+        // ไม้พุ่ม (ไม่รวมเฟิร์นและกอหญ้า) เปลี่ยนเป็นพุ่มไม้สมจริงในโหมด Ultra
+        if (list === BUSH) { b.layer("tree", true); const v = new THREE.Vector3(x, 0, z).applyMatrix4(m); (part.trees ??= []).push({ x: v.x, z: v.z, h: hgt * 1.2, spin: sp, kind: "bush" }); }
         if (parts) tint(parts, () => col, x, z, sp); else if (list === BUSH) ball(hgt * 0.6, x, hgt * 0.35, z, col);
+        if (list === BUSH) b.layer("tree");
       }
       // ขอนไม้ ตอไม้ หิน เห็ด กระจายบนพื้นป่า
       const area = w * d;
