@@ -11,7 +11,7 @@ import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
-  { id: number; fullName: string; nickname: string | null; department: string | null }[]
+  { id: number; fullName: string; nickname: string | null; department: string | null; employeeCode: string | null }[]
 > {
   await requireAuth();
   const rows = await prisma.employee.findMany({
@@ -36,6 +36,8 @@ export async function searchEmployees(query: string): Promise<
     fullName: e.fullName,
     nickname: e.nickname,
     department: e.department?.name ?? null,
+    // หน้าต่างผูกพนักงานของคำขอสิทธิ์ใช้แยกโปรไฟล์ชื่อซ้ำ (ตัวเลือกพนักงานตัวอื่นไม่ได้ใช้)
+    employeeCode: e.employeeCode,
   }));
 }
 

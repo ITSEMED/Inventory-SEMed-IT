@@ -1,0 +1,160 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าต่างผูกพนักงาน แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "เทียบกับใบคำขอ" — หน้าต่างผูกคำขอสิทธิ์กับพนักงานในทะเบียน (/access-requests/[id]) */
+/*__NX_THEME__*/
+/*__CSS:src/components/pm/nx-pm-dialogs.css__*/
+/* ── โครงจำลองของ mockup (ลอกจาก software-dialogs-nx-minimal) ── */
+.mk-root.nasx { min-height: 100dvh; display: flex; flex-direction: column; background: var(--nx-bg); }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--nx-line); }
+.mk-bar p { font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+@media (max-width: 640px) { .mk-bar p { display: none; } .mk-stage { height: calc(100dvh - 190px); } }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg button { min-height: 40px; }
+.mk-stage { position: relative; flex: 1; min-height: 620px; height: calc(100dvh - 150px); overflow: hidden; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-page { padding: 28px 24px; display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
+.mk-page i { display: block; border-radius: 20px; border: 1px solid var(--nx-line); height: 96px; }
+.mk-page i:first-child { height: 150px; }
+.dialog-overlay { position: absolute; inset: 0; }
+.dialog-content { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 32px); max-height: 90%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.dialog-content :where(ul, ol) { list-style: none; }
+.dialog-content :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.mk-x { position: absolute; right: 14px; top: 14px; width: 44px; height: 44px; border: 0; background: none; border-radius: 12px; color: hsl(var(--muted-foreground)); cursor: pointer; font-size: 18px; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > label, .mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > label b, .mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-f > small.err { color: hsl(var(--destructive)); }
+.mk-in, .mk-sel, .mk-date { width: 100%; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+textarea.mk-in { padding: 11px 14px; resize: vertical; min-height: 44px; }
+.mk-in::placeholder { color: hsl(var(--muted-foreground)); }
+.mk-sel { appearance: none; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; text-overflow: ellipsis; }
+.mk-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left; }
+.mk-date span { color: hsl(var(--muted-foreground)); font-size: 13px; }
+.mk-in.bad, .mk-sel.bad, .mk-date.bad { border-color: hsl(var(--destructive)); }
+@media (max-width: 639px) { .mk-in, .mk-sel, .mk-date { font-size: 16px; } }
+.mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); box-shadow: var(--btn-sh); }
+.mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-btn[disabled] { opacity: 0.5; cursor: default; }
+.mk-sum { border: 1px solid hsl(var(--destructive) / 0.4); background: hsl(var(--destructive) / 0.07); border-radius: 16px; padding: 12px 16px; font-size: 14px; }
+.mk-sum b { font-weight: 500; color: hsl(var(--destructive)); }
+.mk-sum ul { margin-top: 4px; padding-left: 18px; list-style: disc; }
+.mk-note { font-size: 13px; color: var(--nx-muted); padding: 10px 16px 14px; border-top: 1px solid var(--nx-line); line-height: 1.7; }
+.mk-note b { color: var(--nx-text); font-weight: 500; }
+/* mockup: ตัวแปรฟอนต์ที่แอปตั้งให้ผ่าน next/font + ปุ่มของแอป (Button) */
+:root { --destructive: 2 62% 40%; } .dark { --destructive: 0 84% 60%; }
+:root { --font-geist: "Geist"; --font-geist-mono: "Geist Mono"; --font-noto-thai: "Noto Sans Thai"; }
+.mk-root, .dialog-content { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+.nxpe .mk-btn { border: 1px solid hsl(var(--border-strong)); background: transparent; color: hsl(var(--foreground)); border-radius: 12px; min-height: 44px; padding: 0 20px; }
+.nxpe .mk-btn:hover { background: hsl(var(--foreground) / 0.06); }
+.nxpe .mk-btn.pri { background: hsl(var(--foreground)); color: hsl(var(--card)); border-color: transparent; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+/*__NXPE_START__*/
+/* หน้าต่าง "ผูกกับพนักงานในทะเบียน" ของหน้าคำขอสิทธิ์ — ตัวย่อ nxpe- ใช้คู่กับ nxpw- (components/pm/nx-pm-dialogs.css) และ NX_DIALOG
+   หน้าต่างถูก portal ไปนอก .nasx จึงใช้ token กลาง ห้ามใช้ --nx-* */
+.nxpe { gap: 18px; }
+/* ข้อมูลผู้ขอจากใบ — ต้นทางที่ใช้เทียบ */
+.nxpe-src { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: hsl(var(--foreground) / 0.04); }
+.nxpe-src .av { grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpe-src .n { font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); overflow-wrap: anywhere; }
+.nxpe-src .m { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpe-src .m span { overflow-wrap: anywhere; }
+.nxpe-src .lbl { grid-column: 1 / -1; font-size: 13px; color: hsl(var(--muted-foreground)); margin-bottom: 4px; }
+/* ช่องค้นหา + รายการในตัวหน้าต่าง (ไม่มีเมนูลอย) */
+.nxpe-q { position: relative; }
+.nxpe-q svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: hsl(var(--muted-foreground)); pointer-events: none; }
+.nxpe-q .mk-in { padding-left: 40px; padding-right: 76px; }
+.nxpe-q .clr { position: absolute; transform: none; right: 0; top: 0; min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: 12px; font: inherit; font-size: 13px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxpe-q .clr:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+.nxpe-list { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow-y: auto; overscroll-behavior: contain; max-height: min(320px, 42dvh); }
+.nxpe-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; width: 100%; min-height: 60px; padding: 10px 14px; border: 0; border-top: 1px solid hsl(var(--border) / 0.6); background: none; font: inherit; text-align: left; color: hsl(var(--foreground)); cursor: pointer; }
+.nxpe-row:first-child { border-top: 0; }
+.nxpe-row:hover { background: hsl(var(--foreground) / 0.04); }
+.nxpe-row .rd { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px hsl(var(--border-strong)); }
+.nxpe-row[aria-checked="true"] { background: hsl(var(--foreground) / 0.07); }
+.nxpe-row[aria-checked="true"] .rd { box-shadow: inset 0 0 0 5px hsl(var(--foreground)); }
+.nxpe-row .t { display: grid; gap: 2px; min-width: 0; }
+.nxpe-row .t b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpe-row .t b i { font-style: normal; font-weight: 400; color: hsl(var(--muted-foreground)); }
+.nxpe-row .t small { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpe-row .t small code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; }
+.nxpe-row .t small .miss { color: hsl(var(--destructive)); }
+.nxpe-tag { justify-self: end; font-size: 13px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: hsl(var(--foreground)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpe-tag.now { background: hsl(var(--foreground)); color: hsl(var(--card)); box-shadow: none; }
+.nxpe-tag.warn { color: hsl(var(--destructive)); box-shadow: inset 0 0 0 1px hsl(var(--destructive) / 0.45); }
+.nxpe-hint { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpe-empty { display: grid; gap: 6px; justify-items: center; padding: 28px 16px; text-align: center; color: hsl(var(--muted-foreground)); }
+.nxpe-empty b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxpe-empty a { color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.nxpe-skel { display: grid; gap: 1px; }
+.nxpe-skel i { display: block; height: 60px; background: hsl(var(--foreground) / 0.04); }
+@media (max-width: 560px) {
+  .nxpe-row { grid-template-columns: auto minmax(0, 1fr); }
+  .nxpe-tag { grid-column: 2; justify-self: start; }
+}
+/*__NXPE_END__*/
+</style>
+
+<div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>เทียบกับใบคำขอ</b> — โชว์ชื่อ ตำแหน่ง แผนกจากใบไว้ด้านบน ค้นหาให้เองตั้งแต่เปิด รายการอยู่ในหน้าต่างเลย (ไม่มีเมนูลอย) แต่ละแถวบอกรหัสพนักงานและแผนก แยกโปรไฟล์ซ้ำออกได้ แถบล่างบอกว่าจะผูกกับใคร</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานะ" id="states"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage">
+    <div class="mk-page" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="dialog-overlay"></div>
+    <div class="dialog-content surface nx-dlg nxpw nxpe" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h" style="max-width:600px"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ICO_Q='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const REQ={no:"FM-IT-01-0-0005",name:"นางสาว พิชญา มาใหญ่",ini:"พ",job:"เจ้าหน้าที่ประจำคลินิก",dept:"แผนงานและการพยาบาล",code:null};
+const EMP=[
+ {id:258,n:"พิชญา มาใหญ่",nick:"แทน",code:"6908176063",dept:"ส่งเสริมสุขภาพ"},
+ {id:271,n:"พิชญา มาใหญ่ (แทน)",nick:null,code:null,dept:null},
+ {id:251,n:"สุพิชญา มุ่งงาม",nick:"แพม",code:"6908106062",dept:"ส่งเสริมสุขภาพ"},
+ {id:300,n:"พิชยา สายโสภา",nick:"อ้อม",code:"6807011021",dept:"ทะเบียน"},
+ {id:301,n:"วรรธนันท์ จันทร์พิลา",nick:"นิว",code:"6805203007",dept:"วิทยาศาสตร์การแพทย์"},
+ {id:302,n:"อรรถพฐ พิทักษ์วัฒนานนท์",nick:"พฐ",code:"6702115010",dept:"ทะเบียน"}];
+const STATES=[["open","เพิ่งเปิด"],["pick","เลือกแล้ว"],["change","เปลี่ยนคนที่ผูก"],["none","ค้นไม่เจอ"],["err","กดบันทึกโดยยังไม่เลือก"],["load","กำลังค้นหา"]];
+let st="open",S;
+function init(){S={q:st==="none"?"ณัฐชา ทองดี":"พิชญา มาใหญ่",pick:st==="pick"?258:null,cur:st==="change"?271:null,err:st==="err",load:st==="load"};}
+const nameParts=s=>s.replace(/^(นาย|นางสาว|นาง)\s*/,"");
+function results(){const q=S.q.trim();if(!q)return EMP;return EMP.filter(e=>(e.n+" "+(e.nick||"")+" "+(e.code||"")).includes(q)||e.n.includes(q.split(" ")[0]));}
+function row(e){const exact=e.n===nameParts(REQ.name),thin=!e.code&&!e.dept;
+ const tag=S.cur===e.id?'<span class="nxpe-tag now">ผูกอยู่ตอนนี้</span>':thin?'<span class="nxpe-tag warn">โปรไฟล์ไม่ครบ อาจซ้ำ</span>':exact?'<span class="nxpe-tag">ชื่อตรงกับใบ</span>':'';
+ return '<button type="button" role="radio" class="nxpe-row" data-pick="'+e.id+'" aria-checked="'+(S.pick===e.id)+'"><span class="rd" aria-hidden="true"></span><span class="t"><b>'+esc(e.n)+(e.nick?' <i>('+esc(e.nick)+')</i>':'')+'</b><small>'+(e.code?'<code>'+e.code+'</code>':'<span class="miss">ไม่มีรหัสพนักงาน</span>')+(e.dept?'<span>'+esc(e.dept)+'</span>':'<span class="miss">ไม่มีแผนก</span>')+'</small></span>'+tag+'</button>';}
+function render(keep){const d=$("dlg"),y=d.scrollTop,list=results(),cur=EMP.find(e=>e.id===S.cur),p=EMP.find(e=>e.id===S.pick);
+ const head='<div class="mk-hd"><h2 id="dlg-h">'+(cur?"เปลี่ยนพนักงานที่ผูก":"ผูกกับพนักงานในทะเบียน")+'</h2><p>ผูกแล้วระบบจะรู้ว่าคนนี้มีสิทธิ์อะไรบ้าง ใช้ปิดสิทธิ์ให้ครบตอนพนักงานลาออก</p></div>';
+ const src='<div class="nxpe-src"><span class="lbl">ผู้ขอตามใบ '+REQ.no+'</span><span class="av" aria-hidden="true">'+REQ.ini+'</span><span class="n">'+REQ.name+'</span><span class="m"><span>'+REQ.job+'</span><span>'+REQ.dept+'</span><span>'+(REQ.code?'รหัส '+REQ.code:'ไม่ได้กรอกรหัสพนักงาน')+'</span></span></div>';
+ const sum=S.err&&!S.pick?'<div class="mk-sum" role="alert"><b>ยังบันทึกไม่ได้</b><ul><li>เลือกพนักงานจากรายการด้านล่าง 1 คน</li></ul></div>':'';
+ const q='<section class="nxpw-sec"><div class="nxpw-sh"><h3>เลือกพนักงาน</h3><span>'+(S.load?"กำลังค้นหา…":'พบ <b>'+list.length+'</b> คน')+'</span></div><div class="nxpe-q">'+ICO_Q+'<input class="mk-in'+(S.err&&!S.pick?" bad":"")+'" data-k="q" value="'+esc(S.q)+'" placeholder="พิมพ์ชื่อ ชื่อเล่น หรือรหัสพนักงาน" aria-label="ค้นหาพนักงาน">'+(S.q?'<button type="button" class="clr" data-clr="1">ล้าง</button>':'')+'</div>'
+  +(S.load?'<div class="nxpe-list nxpe-skel" aria-hidden="true"><i></i><i></i><i></i></div>':list.length?'<div class="nxpe-list" role="radiogroup" aria-label="ผลการค้นหาพนักงาน">'+list.map(row).join("")+'</div>':'<div class="nxpe-list"><div class="nxpe-empty"><b>ไม่พบ “'+esc(S.q)+'” ในทะเบียนพนักงาน</b><span>ลองพิมพ์ชื่อเล่นหรือรหัสพนักงาน หรือเพิ่มพนักงานใหม่ก่อน</span><a href="#">ไปที่ทะเบียนพนักงาน</a></div></div>')
+  +(S.err&&!S.pick?'<small class="nxpw-err">เลือกพนักงานจากทะเบียน</small>':'<small class="nxpe-hint">ค้นจากชื่อในใบให้แล้ว ถ้าเจอชื่อซ้ำ ดูรหัสพนักงานและแผนกก่อนเลือก</small>')+'</section>';
+ const out=p?'<span>จะผูกกับ <b>'+esc(p.n)+'</b>'+(p.code?' · <b>'+p.code+'</b>':'')+'</span>'+(cur&&cur.id!==p.id?'<span>แทน '+esc(cur.n)+'</span>':''):S.err?'<span class="no">ยังไม่ได้เลือกพนักงาน</span>':'<span>ยังไม่ได้เลือกพนักงาน</span>';
+ const foot='<div class="nxpw-foot"><div class="nxpw-out">'+out+'</div><div class="nxpw-acts"><button type="button" class="mk-btn">ยกเลิก</button><button type="button" class="mk-btn pri" data-save="1">'+(cur?"เปลี่ยนคนที่ผูก":"ผูกพนักงาน")+'</button></div></div>';
+ d.innerHTML='<button type="button" class="mk-x" aria-label="ปิดหน้าต่างผูกพนักงาน">✕</button>'+head+sum+src+q+foot;d.scrollTop=y;
+ $("states").innerHTML=STATES.map(([k,l])=>'<button type="button" data-st="'+k+'" aria-pressed="'+(k===st)+'">'+l+'</button>').join("");
+ if(keep){const el=d.querySelector('[data-k="'+keep+'"]');if(el){el.focus();const n=el.value.length;el.setSelectionRange(n,n)}}}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let x;
+ if(x=c("[data-st]")){st=x.dataset.st;init();return render()}
+ if(x=c("[data-pick]")){S.pick=+x.dataset.pick;S.err=false;return render()}
+ if(c("[data-clr]")){S.q="";return render("q")}
+ if(c("[data-save]")){if(!S.pick){S.err=true;render()}}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.k){S[t.dataset.k]=t.value;S.load=false;render(t.dataset.k)}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+setMode(true);init();render();
+</script>

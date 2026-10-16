@@ -1,0 +1,52 @@
+/* หน้าต่าง "ผูกกับพนักงานในทะเบียน" ของหน้าคำขอสิทธิ์ (/access-requests/[id]) — ตัวย่อ nxpe-
+   แบบที่ผู้ใช้เลือก: docs/mockups/access-employee-link-nx-minimal.html แบบ A "เทียบกับใบคำขอ" (2569-10-16)
+   ใช้คู่กับ nxpw- (components/pm/nx-pm-dialogs.css) และ NX_DIALOG · หน้าต่างถูก portal ไปนอก .nasx จึงใช้ token กลาง ห้ามใช้ --nx-*
+   รายการพนักงานอยู่ในหน้าต่างเลย ไม่มีเมนูลอย — เมนูลอยในหน้าต่างสั้นเคยดันให้หน้าต่างเลื่อนจนหัวข้อหาย (ผู้ใช้แจ้ง 2569-10-16) */
+.nxpe { gap: 18px; }
+.nxpe-hd { display: grid; gap: 4px; padding-right: 36px; }
+
+/* ข้อมูลผู้ขอจากใบ — ต้นทางที่ใช้เทียบ */
+.nxpe-src { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: hsl(var(--foreground) / 0.04); }
+.nxpe-src .lbl { grid-column: 1 / -1; font-size: 13px; color: hsl(var(--muted-foreground)); margin-bottom: 4px; }
+.nxpe-src .av { grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpe-src .n { font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); overflow-wrap: anywhere; min-width: 0; }
+.nxpe-src .m { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: hsl(var(--muted-foreground)); min-width: 0; }
+.nxpe-src .m span { overflow-wrap: anywhere; }
+
+/* ช่องค้นหา */
+.nxpe-q { position: relative; }
+.nxpe-q > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: hsl(var(--muted-foreground)); pointer-events: none; }
+.nxpe-q input { padding-left: 40px; padding-right: 72px; }
+.nxpe-q .clr { position: absolute; right: 0; top: 0; min-height: 44px; padding: 0 14px; border: 0; background: none; border-radius: 12px; font: inherit; font-size: 13px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxpe-q .clr:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+
+/* รายการผลค้นหา (เลือกได้ 1 คน) */
+.nxpe-list { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow-y: auto; overscroll-behavior: contain; max-height: min(320px, 42dvh); }
+.nxpe-list.bad { border-color: hsl(var(--destructive)); }
+.nxpe-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; width: 100%; min-height: 60px; padding: 10px 14px; border: 0; border-top: 1px solid hsl(var(--border) / 0.6); background: none; font: inherit; text-align: left; color: hsl(var(--foreground)); cursor: pointer; }
+.nxpe-row:first-child { border-top: 0; }
+.nxpe-row:hover { background: hsl(var(--foreground) / 0.04); }
+.nxpe-row:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.nxpe-row .rd { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px hsl(var(--border-strong)); }
+.nxpe-row[aria-checked="true"] { background: hsl(var(--foreground) / 0.07); }
+.nxpe-row[aria-checked="true"] .rd { box-shadow: inset 0 0 0 5px hsl(var(--foreground)); }
+.nxpe-row .t { display: grid; gap: 2px; min-width: 0; }
+.nxpe-row .t b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpe-row .t b i { font-style: normal; font-weight: 400; color: hsl(var(--muted-foreground)); }
+.nxpe-row .t small { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpe-row .t small code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; }
+.nxpe-row .t small .miss { color: hsl(var(--destructive)); }
+.nxpe-tag { justify-self: end; font-size: 13px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: hsl(var(--foreground)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpe-tag.now { background: hsl(var(--foreground)); color: hsl(var(--card)); box-shadow: none; }
+.nxpe-tag.warn { color: hsl(var(--destructive)); box-shadow: inset 0 0 0 1px hsl(var(--destructive) / 0.45); }
+.nxpe-hint { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpe-empty { display: grid; gap: 6px; justify-items: center; padding: 24px 16px; text-align: center; color: hsl(var(--muted-foreground)); }
+.nxpe-empty b { color: hsl(var(--foreground)); font-weight: 500; overflow-wrap: anywhere; }
+.nxpe-empty a { color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.nxpe-skel { display: grid; gap: 1px; }
+.nxpe-skel i { display: block; height: 60px; background: hsl(var(--foreground) / 0.04); }
+
+@media (max-width: 560px) {
+  .nxpe-row { grid-template-columns: auto minmax(0, 1fr); }
+  .nxpe-tag { grid-column: 2; justify-self: start; }
+}

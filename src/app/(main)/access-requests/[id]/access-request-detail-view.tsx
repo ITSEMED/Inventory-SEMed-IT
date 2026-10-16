@@ -8,7 +8,7 @@ import { ArrowLeft, Check, X, Link2, Printer, FileText } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { searchEmployees } from "@/lib/actions/lookups";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,8 @@ import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSyste
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/access-requests/nx-access.css";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/access-requests/nx-access-link.css";
 
 type Req = AccessRequest & {
   employee: Pick<Employee, "id" | "fullName"> | null;
@@ -464,9 +466,9 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
         </DialogContent>
       </Dialog>
       <Dialog open={open === "employee"} onOpenChange={(v) => { if (!v) setOpen(null); }}>
-        <DialogContent className={NX_DIALOG}>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxpe max-w-[600px]")}>
           {open === "employee" && (
-            <EmployeeForm current={req.employee} pending={pending} onCancel={() => setOpen(null)}
+            <EmployeeForm req={req} deptName={deptName ?? null} current={req.employee} pending={pending} onCancel={() => setOpen(null)}
               onSubmit={(employeeId) => exec("employee", () => linkAccessRequestEmployee(req.id, employeeId), () => { toast.success("ผูกคำขอกับพนักงานแล้ว"); setOpen(null); router.refresh(); })} />
           )}
         </DialogContent>
@@ -548,21 +550,130 @@ function NameForm({ req, pending, onSubmit, onCancel }: {
   );
 }
 
-function EmployeeForm({ current, pending, onSubmit, onCancel }: {
-  current: Pick<Employee, "id" | "fullName"> | null; pending: boolean; onCancel: () => void; onSubmit: (employeeId: number) => void;
+type LinkHit = Awaited<ReturnType<typeof searchEmployees>>[number];
+
+/**
+ * หน้าต่างผูกคำขอกับพนักงานในทะเบียน — แบบ A "เทียบกับใบคำขอ" (docs/mockups/access-employee-link-nx-minimal.html)
+ * โชว์ข้อมูลผู้ขอจากใบไว้เทียบ ค้นด้วยชื่อในใบให้ตั้งแต่เปิด รายการอยู่ในหน้าต่าง (ไม่ใช่เมนูลอย) และแต่ละแถวบอก
+ * รหัสพนักงาน + แผนก เพราะทะเบียนจริงมีโปรไฟล์ชื่อซ้ำ (เช่นรายการที่ไม่มีรหัสและไม่มีแผนก) ที่เลือกผิดได้ง่าย
+ */
+function EmployeeForm({ req, deptName, current, pending, onSubmit, onCancel }: {
+  req: Req; deptName: string | null; current: Pick<Employee, "id" | "fullName"> | null; pending: boolean; onCancel: () => void; onSubmit: (employeeId: number) => void;
 }) {
-  const [pick, setPick] = useState<Emp | null>(current ? { id: current.id, fullName: current.fullName, department: null } : null);
+  const reqName = `${req.firstName} ${req.lastName}`.trim();
+  const [query, setQuery] = useState(reqName);
+  const [hits, setHits] = useState<LinkHit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [pick, setPick] = useState<LinkHit | null>(null);
   const [error, setError] = useState<string>();
+  const first = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    const isFirst = first.current;
+    first.current = false;
+    const t = setTimeout(async () => {
+      try {
+        let r = await searchEmployees(query.trim());
+        // เปิดครั้งแรกด้วยชื่อเต็มในใบแล้วไม่เจอ (นามสกุลสะกดต่าง) — ลองชื่อต้นอย่างเดียวให้
+        if (isFirst && r.length === 0 && req.firstName.trim()) r = await searchEmployees(req.firstName.trim());
+        if (active) setHits(r);
+      } catch {
+        if (active) { setHits([]); setFailed(true); }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, isFirst ? 0 : 200);
+    return () => { active = false; clearTimeout(t); };
+  }, [query, req.firstName]);
+
+  const fullReqName = `${req.titlePrefix ?? ""} ${reqName}`.trim();
+  const showError = !!error && !pick;
+  const changing = current && pick && pick.id !== current.id;
+
   return (
     <>
-      <DialogHeader>
+      <div className="nxpe-hd">
         <DialogTitle>{current ? "เปลี่ยนพนักงานที่ผูก" : "ผูกกับพนักงานในทะเบียน"}</DialogTitle>
-        <DialogDescription>ผูกแล้วระบบจะรู้ว่าคนนี้มีสิทธิ์อะไรอยู่บ้าง ใช้ตอนพนักงานลาออกเพื่อปิดสิทธิ์ให้ครบ</DialogDescription>
-      </DialogHeader>
-      <Field label="พนักงาน" required error={error}>
-        <EmployeeCombobox value={pick} onChange={(v) => { setPick(v); setError(undefined); }} placeholder="เลือกพนักงาน" allowCustom={false} />
-      </Field>
-      <Foot pending={pending} label="บันทึก" onCancel={onCancel} onOk={() => { if (!pick?.id) { setError("เลือกพนักงานจากทะเบียน"); return; } onSubmit(pick.id); }} />
+        <DialogDescription>ผูกแล้วระบบจะรู้ว่าคนนี้มีสิทธิ์อะไรบ้าง ใช้ปิดสิทธิ์ให้ครบตอนพนักงานลาออก</DialogDescription>
+      </div>
+
+      <div className="nxpe-src">
+        <span className="lbl">ผู้ขอตามใบ {req.requestNo}</span>
+        <span className="av" aria-hidden="true">{req.firstName.trim().charAt(0)}</span>
+        <span className="n">{fullReqName}</span>
+        <span className="m">
+          {req.jobTitle && <span>{req.jobTitle}</span>}
+          {deptName && <span>{deptName}</span>}
+          <span>{req.employeeCode ? `รหัส ${req.employeeCode}` : "ไม่ได้กรอกรหัสพนักงาน"}</span>
+        </span>
+      </div>
+
+      <section className="nxpw-sec">
+        <div className="nxpw-sh">
+          <h3 id="nxpe-pick-h">เลือกพนักงาน</h3>
+          <span aria-live="polite">{loading ? "กำลังค้นหา…" : failed ? "" : <>พบ <b>{hits.length}</b> คน</>}</span>
+        </div>
+        <div className="nxpe-q">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="พิมพ์ชื่อ ชื่อเล่น หรือรหัสพนักงาน" aria-label="ค้นหาพนักงาน" autoComplete="off" />
+          {query && <button type="button" className="clr" onClick={() => { setQuery(""); inputRef.current?.focus(); }}>ล้าง</button>}
+        </div>
+        {loading ? (
+          <div className="nxpe-list nxpe-skel" aria-hidden="true"><i /><i /><i /></div>
+        ) : failed ? (
+          <div className="nxpe-list"><div className="nxpe-empty"><b>ค้นหาไม่สำเร็จ</b><span>ลองพิมพ์ใหม่อีกครั้ง หรือรีเฟรชหน้า</span></div></div>
+        ) : hits.length === 0 ? (
+          <div className="nxpe-list">
+            <div className="nxpe-empty">
+              <b>{query.trim() ? <>ไม่พบ &ldquo;{query.trim()}&rdquo; ในทะเบียนพนักงาน</> : "พิมพ์ชื่อเพื่อค้นหา"}</b>
+              {query.trim() && <><span>ลองพิมพ์ชื่อเล่นหรือรหัสพนักงาน หรือเพิ่มพนักงานใหม่ก่อน</span><Link href="/settings?tab=emp">ไปที่ทะเบียนพนักงาน</Link></>}
+            </div>
+          </div>
+        ) : (
+          <div className={cn("nxpe-list", showError && "bad")} role="radiogroup" aria-labelledby="nxpe-pick-h">
+            {hits.map((e) => {
+              const thin = !e.employeeCode && !e.department;
+              const tag = current?.id === e.id ? <span className="nxpe-tag now">ผูกอยู่ตอนนี้</span>
+                : thin ? <span className="nxpe-tag warn">โปรไฟล์ไม่ครบ อาจซ้ำ</span>
+                : e.fullName.trim() === reqName ? <span className="nxpe-tag">ชื่อตรงกับใบ</span> : null;
+              return (
+                <button key={e.id} type="button" role="radio" aria-checked={pick?.id === e.id} className="nxpe-row" onClick={() => { setPick(e); setError(undefined); }}>
+                  <span className="rd" aria-hidden="true" />
+                  <span className="t">
+                    <b>{e.fullName}{e.nickname && <> <i>({e.nickname})</i></>}</b>
+                    <small>
+                      {e.employeeCode ? <code>{e.employeeCode}</code> : <span className="miss">ไม่มีรหัสพนักงาน</span>}
+                      {e.department ? <span>{e.department}</span> : <span className="miss">ไม่มีแผนก</span>}
+                    </small>
+                  </span>
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {showError ? <small className="nxpw-err" role="alert">{error}</small> : <small className="nxpe-hint">ค้นจากชื่อในใบให้แล้ว ถ้าเจอชื่อซ้ำ ดูรหัสพนักงานและแผนกก่อนเลือก</small>}
+      </section>
+
+      <div className="nxpw-foot">
+        <div className="nxpw-out">
+          {pick ? <>
+            <span>จะผูกกับ <b>{pick.fullName}</b>{pick.employeeCode && <> · <b>{pick.employeeCode}</b></>}</span>
+            {changing && <span>แทน {current.fullName}</span>}
+          </> : <span className={showError ? "no" : undefined}>ยังไม่ได้เลือกพนักงาน</span>}
+        </div>
+        <div className="nxpw-acts">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>ยกเลิก</Button>
+          <Button type="button" variant="primary" loading={pending} onClick={() => { if (!pick) { setError("เลือกพนักงานจากรายการ 1 คน"); return; } onSubmit(pick.id); }}>
+            {current ? "เปลี่ยนคนที่ผูก" : "ผูกพนักงาน"}
+          </Button>
+        </div>
+      </div>
     </>
   );
 }
