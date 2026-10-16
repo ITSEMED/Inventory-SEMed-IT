@@ -97,6 +97,8 @@ export function AlertBell() {
     setClearing(true);
     try {
       await clearNotifications();
+      // ล้างรายคนแล้ว (ผู้ใช้สั่ง 2569-10-16): โหลดรายการใหม่ (รายการที่ล้างไว้ไม่แสดง) และเลขแดงใหม่ทันที — เดิมกดแล้วจอไม่เปลี่ยนเลยจนดูเหมือนปุ่มเสีย
+      setGroups(null);
       await refreshPulse();
     } finally {
       setClearing(false);
@@ -139,7 +141,7 @@ export function AlertBell() {
                 type="button"
                 onClick={handleClear}
                 disabled={clearing}
-                title="ล้างการแจ้งเตือนใหม่ — ไม่ลบ/ไม่ปิดงานที่ยังค้างอยู่ แค่ให้ป๊อปอัป/กระดิ่งเริ่มนับใหม่ (sync ทุกเครื่อง)"
+                title="ล้างรายการทั้งหมดในกระดิ่งของคุณ — กลับมาเองเมื่อมีรายการใหม่หรือสถานะเปลี่ยน · ไม่ปิดงานจริง และไม่กระทบคนอื่น (ดูครบที่หน้าแจ้งเตือน)"
                 className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-2xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <Eraser className="h-3 w-3" /> ล้าง

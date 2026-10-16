@@ -103,8 +103,9 @@ export default async function DashboardPage() {
   const pmDue = alerts.pmOverdue.length + alerts.pmDueToday.length;
   const nasIssues = alerts.nasDegraded.length + alerts.nasOffline.length + alerts.nasLowSpace.length;
   const actions: NxDashboardData["actions"] = [
+    // NAS ขึ้นก่อนทุกการ์ด และแดงเมื่อข้อมูลไม่เข้าด้วย (ผู้ใช้ตัดสิน 2569-10-16 — ข้อมูล NAS ค้าง 8 วันโดยไม่มีใครเห็น เพราะเดิมเป็นการ์ดสีส้มปนกับรายการอื่น) · บอกสาเหตุจากรายการแรก
+    ...(nasIssues > 0 ? [{ href: "/network/nas", label: "NAS ต้องตรวจสอบ", count: nasIssues, sub: alerts.nasDegraded.length > 0 ? "ดิสก์หรือ RAID ผิดปกติ" : alerts.nasOffline.length > 0 ? `ข้อมูลไม่เข้า — ${alerts.nasOffline[0].sub}`.slice(0, 90) : "พื้นที่เหลือต่ำ", tone: (alerts.nasDegraded.length > 0 || alerts.nasOffline.length > 0 ? "crit" : "warn") as NxTone }] : []),
     ...(alerts.overdueLoan.length > 0 ? [{ href: "/loans", label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, tone: "crit" as NxTone }] : []),
-    ...(nasIssues > 0 ? [{ href: "/network/nas", label: "NAS ต้องตรวจสอบ", count: nasIssues, sub: alerts.nasDegraded.length > 0 ? "ดิสก์หรือ RAID ผิดปกติ" : alerts.nasOffline.length > 0 ? "ขาดการติดต่อ" : "พื้นที่เหลือต่ำ", tone: (alerts.nasDegraded.length > 0 ? "crit" : "warn") as NxTone }] : []),
     ...(pmDue > 0 ? [{ href: "/pm", label: "PM เกินกำหนด / ครบวันนี้", count: pmDue, sub: alerts.pmOverdue.length > 0 ? `เกินกำหนด ${alerts.pmOverdue.length}` : undefined, tone: "warn" as NxTone }] : []),
     { href: "/alerts", label: `ประกัน / แบต UPS / SIM ใกล้หมด`, count: expiringSoon.length, sub: `ภายใน ${RED_TIER_DAYS} วัน`, tone: "warn" },
     { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา รอดำเนินการ", count: d.reportedOpen, sub: `ดำเนินการแล้ว ${d.reportedDone.toLocaleString()} จาก ${d.reportedTotal.toLocaleString()}`, progress: d.reportedTotal ? d.reportedDone / d.reportedTotal : undefined, tone: "info" },

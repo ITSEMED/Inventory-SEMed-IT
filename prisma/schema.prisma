@@ -3952,6 +3952,9 @@ model NotifyState {
   /// เท่านั้น · bellScoped=false = เห็นทุกกลุ่ม · ผู้ดูแลระบบเห็นทุกกลุ่มเสมอไม่ว่าค่านี้เป็นอะไร (resolveBellScope)
   bellScope  String[] @default([]) @map("bell_scope")
   bellScoped Boolean  @default(false) @map("bell_scoped")
+  /// รายการที่ผู้ใช้กด "ล้าง" ในกระดิ่ง (ลายนิ้วมือ "<หมวด>:<entityId>:<conditionParts>" — src/lib/bell-dismiss.ts) — ซ่อนจากกระดิ่ง/เลขแดงของคนนี้คนเดียว
+  /// กลับมาเองเมื่อสถานะของรายการเปลี่ยน (conditionParts เปลี่ยน) · กดล้างครั้งใหม่เขียนทับทั้งชุด · ไม่กระทบ /alerts /today และคนอื่น
+  bellDismissed String[] @default([]) @map("bell_dismissed")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("notify_states")

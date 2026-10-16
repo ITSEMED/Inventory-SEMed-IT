@@ -1,7 +1,8 @@
 "use server";
 
 import { thTodayDate } from "@/lib/utils";
-import { getAlerts } from "@/lib/alerts";
+import { getAlerts, getCachedAlerts } from "@/lib/alerts";
+import { dismissedStillCounted, withoutDismissed, type BellAlertLists } from "@/lib/bell-dismiss";
 import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -156,6 +157,12 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       expiry: warrantySoon + upsSoon + simSoon,
       backlog: 0,
     };
+    // รายการที่ผู้ใช้กด "ล้าง" ไว้และยังค้างอยู่ หักออกจากเลขแดงของคนนี้ (bell-dismiss.ts) — รายการใหม่ยังนับสดจากจำนวนข้างบน
+    // ใช้รายการจากแคชกลาง (getCachedAlerts 120 วิ ใช้ร่วมทุกคน) เฉพาะเมื่อเคยกดล้าง — คนที่ไม่เคยกดไม่มีงานเพิ่ม
+    if (state.bellDismissed.length) {
+      const sub = dismissedStillCounted((await getCachedAlerts()) as unknown as Partial<BellAlertLists>, new Set(state.bellDismissed));
+      for (const k of scope) redByScope[k] = Math.max(0, redByScope[k] - (sub[k] ?? 0));
+    }
     let redCount = 0;
     for (const k of scope) redCount += redByScope[k];
 
@@ -226,44 +233,46 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       key: string, label: string, tone: AlertTone, tier: AlertTier, href: string, items: AlertItem[]
     ): AlertGroup | null => (items.length ? { key, label, tone, tier, count: items.length, href, items: top3(items) } : null);
 
+    // รายการที่ผู้ใช้กด "ล้าง" ไว้ไม่แสดงในกระดิ่งของคนนี้ (bell-dismiss.ts)
+    const dis = new Set(state.bellDismissed), w = (cat: string, items: AlertItem[]) => withoutDismissed(cat, items, dis);
     const raw: (AlertGroup | null)[] = [
       // ── ต้องลงมือวันนี้ (ตรงกับเลขแดงบนกระดิ่ง) ──
-      g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", a.pendingRequests),
-      g("hisRequests", "คำร้องระบบ HIS รอรับเข้า", "red", "today", "/his", a.hisPendingRequests),
-      g("crmRequests", "คำร้องระบบ CRM รอรับเข้า", "red", "today", "/crm", a.crmPendingRequests),
-      g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", a.pendingAccessRequests),
-      g("designPending", "งานกราฟิกรอรับงาน", "red", "today", "/design", a.designPendingRequests),
-      g("designOverdue", "งานกราฟิกเลยกำหนดส่ง", "red", "today", "/design", a.designOverdue),
-      g("repair", "ส่งซ่อมเกินกำหนดคืน", "red", "today", "/repairs", a.overdueRepair),
-      g("repairToday", "ส่งซ่อมครบกำหนดคืนวันนี้", "amber", "today", "/repairs", a.dueTodayRepair),
-      g("loan", "ยืมอุปกรณ์เกินกำหนดคืน", "red", "today", "/loans", a.overdueLoan),
-      g("pm", "PM เกินกำหนด", "amber", "today", "/pm", a.pmOverdue),
-      g("pmToday", "PM ครบกำหนดวันนี้", "amber", "today", "/pm", a.pmDueToday),
-      g("outofstock", "ของสิ้นเปลืองหมด", "red", "today", "/stock", a.outOfStock),
-      g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", a.nasDegraded),
-      g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", a.nasOffline),
-      g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", a.nasLowSpace),
+      g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", w("pendingRequests", a.pendingRequests)),
+      g("hisRequests", "คำร้องระบบ HIS รอรับเข้า", "red", "today", "/his", w("hisPendingRequests", a.hisPendingRequests)),
+      g("crmRequests", "คำร้องระบบ CRM รอรับเข้า", "red", "today", "/crm", w("crmPendingRequests", a.crmPendingRequests)),
+      g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", w("pendingAccessRequests", a.pendingAccessRequests)),
+      g("designPending", "งานกราฟิกรอรับงาน", "red", "today", "/design", w("designPendingRequests", a.designPendingRequests)),
+      g("designOverdue", "งานกราฟิกเลยกำหนดส่ง", "red", "today", "/design", w("designOverdue", a.designOverdue)),
+      g("repair", "ส่งซ่อมเกินกำหนดคืน", "red", "today", "/repairs", w("overdueRepair", a.overdueRepair)),
+      g("repairToday", "ส่งซ่อมครบกำหนดคืนวันนี้", "amber", "today", "/repairs", w("dueTodayRepair", a.dueTodayRepair)),
+      g("loan", "ยืมอุปกรณ์เกินกำหนดคืน", "red", "today", "/loans", w("overdueLoan", a.overdueLoan)),
+      g("pm", "PM เกินกำหนด", "amber", "today", "/pm", w("pmOverdue", a.pmOverdue)),
+      g("pmToday", "PM ครบกำหนดวันนี้", "amber", "today", "/pm", w("pmDueToday", a.pmDueToday)),
+      g("outofstock", "ของสิ้นเปลืองหมด", "red", "today", "/stock", w("outOfStock", a.outOfStock)),
+      g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", w("nasDegraded", a.nasDegraded)),
+      g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", w("nasOffline", a.nasOffline)),
+      g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", w("nasLowSpace", a.nasLowSpace)),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
       g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [
-        ...a.warranty.filter((w) => isRedTier(w.days)),
-        ...a.sim.filter((s) => isRedTier(s.days)),
-        ...a.upsBattery.filter((u) => isRedTier(u.days)),
-        ...a.software.filter((s) => isRedTier(s.days)),
-        ...a.componentWarranty.filter((c) => isRedTier(c.days)),
-        ...a.ispContract.filter((i) => isRedTier(i.days)),
-        ...a.contractExpiring.filter((c) => isRedTier(c.days)),
+        ...w("warranty", a.warranty).filter((w) => isRedTier(w.days)),
+        ...w("sim", a.sim).filter((s) => isRedTier(s.days)),
+        ...w("upsBattery", a.upsBattery).filter((u) => isRedTier(u.days)),
+        ...w("software", a.software).filter((s) => isRedTier(s.days)),
+        ...w("componentWarranty", a.componentWarranty).filter((c) => isRedTier(c.days)),
+        ...w("ispContract", a.ispContract).filter((i) => isRedTier(i.days)),
+        ...w("contractExpiring", a.contractExpiring).filter((c) => isRedTier(c.days)),
       ]),
 
       // ── กองงานสะสม — เห็นได้แต่ไม่บวกเลขแดง ทำวันนี้ก็ไม่จบ ──
-      g("noowner", "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", "slate", "backlog", "/alerts", a.noOwner),
-      g("warrantyExpired", "ประกันหมดไปแล้ว", "slate", "backlog", "/alerts", a.warrantyExpired),
-      g("lowstock", "ของสิ้นเปลืองใกล้หมด", "slate", "backlog", "/stock", a.lowStock),
+      g("noowner", "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", "slate", "backlog", "/alerts", w("noOwner", a.noOwner)),
+      g("warrantyExpired", "ประกันหมดไปแล้ว", "slate", "backlog", "/alerts", w("warrantyExpired", a.warrantyExpired)),
+      g("lowstock", "ของสิ้นเปลืองใกล้หมด", "slate", "backlog", "/stock", w("lowStock", a.lowStock)),
       g("expiryLater", "ประกัน / สัญญา ใกล้หมดในอีก 1–3 เดือน", "slate", "backlog", "/alerts", [
-        ...a.warranty.filter((w) => !isRedTier(w.days)),
-        ...a.componentWarranty.filter((c) => !isRedTier(c.days)),
-        ...a.software.filter((s) => !isRedTier(s.days)),
-        ...a.ispContract.filter((i) => !isRedTier(i.days)),
-        ...a.contractExpiring.filter((c) => !isRedTier(c.days)),
+        ...w("warranty", a.warranty).filter((w) => !isRedTier(w.days)),
+        ...w("componentWarranty", a.componentWarranty).filter((c) => !isRedTier(c.days)),
+        ...w("software", a.software).filter((s) => !isRedTier(s.days)),
+        ...w("ispContract", a.ispContract).filter((i) => !isRedTier(i.days)),
+        ...w("contractExpiring", a.contractExpiring).filter((c) => !isRedTier(c.days)),
       ]),
     ];
 
