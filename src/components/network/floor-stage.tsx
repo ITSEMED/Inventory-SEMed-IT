@@ -2,11 +2,12 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CampusProp } from "@/lib/floorplan/campus-props.pure";
-import type { FloorSceneEvents, FloorSceneHandle, SceneAtmos, SceneBuilding, SceneDesk, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
+import type { FloorSceneEvents, FloorSceneHandle, SceneAtmos, SceneBuilding, SceneDesk, SceneLoad, ScenePin, SceneProp, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
 
 export interface FloorStageHandle { snapshot(): Promise<Blob | null>; /** ถ่ายภาพสวย (Ultra คุณภาพสูงสุด) */ photo(size: "screen" | "4k"): Promise<Blob | null>; zoomBy(factor: number): void; panBy(dx: number, dy: number): void; resetView(): void; setQuality(maxRatio: number): void; /** มุมกล้องรอบแกนตั้งของฉาก (เรเดียน) */ yaw(): number }
 
 const isDark = () => document.documentElement.classList.contains("dark");
+const LOAD_START: SceneLoad = { pct: 4, step: "เปิดโปรแกรมวาดภาพ 3 มิติ", done: false };
 
 /**
  * เวทีของแผนผังอาคาร 3 มิติ — ครอบฉาก three.js ใน src/lib/floorplan/scene/floor-scene.ts
@@ -45,6 +46,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
+  /** ภาพโหลดแบบ A (ผู้ใช้เลือก 2569-10-16, docs/mockups/floorplan-loading-nx.src.html): การ์ดกลางเวทีบนฉากเบลอ บังการกดจนฉากวาดเฟรมแรกครบ · null = ไม่แสดง */
+  const [load, setLoad] = useState<SceneLoad | null>(LOAD_START);
   const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
   // โครง = จำนวนอาคาร ชั้นต่ออาคาร และตำแหน่ง/ผิวนอก — เปลี่ยนแล้วต้องสร้างฉากใหม่ทั้งฉาก · อย่างอื่น (ห้อง ผนัง ประตู) อัปเดตในฉากเดิม กล้องไม่ขยับ
   const frame = useMemo(() => JSON.stringify(buildings.map((x) => [x.pos, x.rot ?? 0, x.skin ?? null, x.cut, x.core, x.floors.length])), [buildings]);
@@ -60,7 +63,10 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   useEffect(() => {
     const el = viewRef.current, canvas = canvasRef.current, overlay = overlayRef.current;
     if (!el || !canvas || !overlay) return;
-    let dead = false, mounted: FloorSceneHandle | null = null;
+    let dead = false, mounted: FloorSceneHandle | null = null, fade: number | undefined;
+    setLoad(LOAD_START);
+    // ครบแล้วการ์ดจางหาย 0.45 วิ (data-done) ก่อนเอาออก
+    const onLoad = (p: SceneLoad) => { if (dead) return; setLoad(p); if (p.done) fade = window.setTimeout(() => { if (!dead) setLoad(null); }, 450); };
     import("@/lib/floorplan/scene/floor-scene").then((m) => {
       if (dead) return;
       builtPins.current = JSON.stringify([live.current.pins, live.current.desks, live.current.props, live.current.tours]);
@@ -70,11 +76,11 @@ export const FloorStage = forwardRef<FloorStageHandle, {
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
         onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
         onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id), onBuildingPick: (b) => live.current.events.onBuildingPick?.(b), onPartPick: (part) => live.current.events.onPartPick?.(part), onCampusMove: (id, x, z) => live.current.events.onCampusMove?.(id, x, z), onPropMove: (id, x, y) => live.current.events.onPropMove?.(id, x, y), onDeskMove: (id, x, y) => live.current.events.onDeskMove?.(id, x, y),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps });
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps, onLoad });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
-    return () => { dead = true; mounted?.dispose(); handle.current = null; };
+    return () => { dead = true; window.clearTimeout(fade); mounted?.dispose(); handle.current = null; };
   }, [frame]);
 
   useEffect(() => {
@@ -155,7 +161,16 @@ export const FloorStage = forwardRef<FloorStageHandle, {
       <div className="nxfb-ov" ref={overlayRef}>{children}</div>
       {extra}
       {showFps && <div className="nxfb-fps" ref={fpsRef} aria-hidden="true"><i /><span>– fps</span></div>}
-      {ready === 0 && <p className="nxfb-wait">กำลังประกอบฉาก…</p>}
+      {load && (
+        <div className="nxfb-ld" data-done={load.done || undefined}>
+          <div className="nxfb-ld-card" role="status" aria-live="polite">
+            <h2>กำลังเตรียมผังแคมปัส</h2>
+            <p>{load.step}</p>
+            <div className="nxfb-ld-bar" aria-hidden="true"><i style={{ width: `${load.pct}%` }} /></div>
+            <div className="nxfb-ld-n"><span>{load.pct}%</span><span>ใช้งานได้เมื่อครบ</span></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

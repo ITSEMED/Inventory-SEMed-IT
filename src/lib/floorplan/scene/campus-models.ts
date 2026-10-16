@@ -245,6 +245,8 @@ export function setVehicleEnvironment(tex: THREE.Texture | null) { vehicleEnv = 
 export function setVehicleNight(night: boolean) { vehicleNight = night; for (const m of hqMats) m.envMapIntensity = envK(); for (const m of bakedMats) m.color.setScalar(night ? m.userData.night : 1); }
 /** เรียกเมื่อรถแบบคมชัดโหลดเสร็จ (โหลดหลังชุดหลัก) — ฉากวาดของวางใหม่อีกรอบ */
 export function onHQModelsReady(f: () => void) { if (hqDone) f(); else hqListeners.push(f); }
+/** เหมือน onHQModelsReady แบบ Promise (เริ่มโหลดผ่าน loadCampusModels) */
+export const hqModelsReady = () => new Promise<void>((r) => onHQModelsReady(r));
 /** รถแบบคมชัดหนึ่งคัน: Object3D ใหม่ (ใช้รูปทรงและวัสดุร่วม) ย่อ/ขยายให้ยาว len เมตร หน้ารถหัน +x (ธรรมเนียมของของวาง) ฐานที่ y = 0 · ยังไม่โหลด/ไม่มี = null */
 /**
  * ของตกแต่งคมชัด (รถ supercar มอเตอร์ไซค์ตกแต่ง แบบบ้าน — public/models/floorplan/decor) โหลดเมื่อมีชิ้นในผังเท่านั้น (ไฟล์รวม ~40 MB ไม่ให้ทุกคนโหลด)
@@ -260,22 +262,28 @@ export const DECOR_FILES: Record<string, { file: string; along: "x" | "z" }> = {
   "bld-mall": { file: "bld-mall", along: "x" }, "bld-bar": { file: "bld-bar", along: "x" },
   "house-modern": { file: "house-modern", along: "x" }, "house-suburban": { file: "house-suburban", along: "x" },
 };
-const decorScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), decorPending = new Set<string>(), decorListeners = new Set<() => void>();
+const decorScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), decorPending = new Map<string, Promise<void>>(), decorListeners = new Set<() => void>();
 /** ฟังเมื่อของตกแต่งชิ้นใดโหลดเสร็จ — คืนฟังก์ชันเลิกฟัง */
 export function onDecorReady(f: () => void) { decorListeners.add(f); return () => decorListeners.delete(f); }
+/** เริ่มโหลดของตกแต่งหนึ่งชนิด (ครั้งเดียวต่อหน้า) — สำเร็จหรือโหลดไม่ได้ก็ resolve (ผู้เรียกใช้รูปทรงสำรอง) */
+function startDecor(key: string): Promise<void> {
+  const spec = DECOR_FILES[key]; if (!spec || decorScenes.has(key)) return Promise.resolve();
+  let p = decorPending.get(key);
+  if (!p) {
+    p = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/floorplan/decor/${spec.file}.glb`)
+      .then((g) => { decorScenes.set(key, prepHQ(g.scene)); decorListeners.forEach((f) => f()); })
+      .catch(() => { /* โหลดไม่ได้ = รูปทรงสำรองต่อ */ });
+    decorPending.set(key, p);
+  }
+  return p;
+}
+/** โหลดของตกแต่งของชนิดในผังล่วงหน้า (ภาพโหลดตอนเปิดหน้า — รอครบแล้วสร้างฉากครั้งเดียว) · ชนิดที่ไม่ใช่ของตกแต่งข้ามไป */
+export const loadDecor = (keys: Iterable<string>): Promise<void> => Promise.all([...new Set(keys)].map(startDecor)).then(() => {});
 /** ของตกแต่งหนึ่งชิ้นยาว len เมตรตามแกน x ของของวาง (หน้ารถหัน +x) · null = ยังโหลดไม่เสร็จ/โหลดไม่ได้ (เริ่มโหลดให้) */
 export function campusDecor(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
   const spec = DECOR_FILES[key]; if (!spec || hqOff) return null;
   const h = decorScenes.get(key);
-  if (!h) {
-    if (!decorPending.has(key)) {
-      decorPending.add(key);
-      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/floorplan/decor/${spec.file}.glb`)
-        .then((g) => { decorScenes.set(key, prepHQ(g.scene)); decorListeners.forEach((f) => f()); })
-        .catch(() => { /* โหลดไม่ได้ = รูปทรงสำรองต่อ */ });
-    }
-    return null;
-  }
+  if (!h) { void startDecor(key); return null; }
   const inner = h.root.clone(true);
   if (spec.along === "z") { inner.scale.setScalar(len / Math.max(h.size.z, 1e-6)); inner.rotation.y = Math.PI / 2; } else inner.scale.setScalar(len / Math.max(h.size.x, 1e-6));
   const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats] };
