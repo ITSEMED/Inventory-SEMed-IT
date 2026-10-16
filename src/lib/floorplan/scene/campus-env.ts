@@ -272,6 +272,13 @@ function batch() {
   layer(null);
   // รูปทรงที่มี index (กล่อง ทรงกระบอก) กับที่ไม่มี (ExtrudeGeometry) รวมกันไม่ได้ จึงใส่ index ให้ทุกชิ้น (withIndex — ไม่แตกจุดยอดเป็นต่อมุมสามเหลี่ยม)
   const put = (map: Map<number, THREE.BufferGeometry[]>, color: number, raw: THREE.BufferGeometry) => { const geo = withIndex(raw); const l = map.get(color); if (l) l.push(geo); else map.set(color, [geo]); };
+  /**
+   * รวมเป็นก้อนตามชนิดผิว (FINISH_BY_COLOR — ชุดที่ Ultra ใช้เลือกลายผิว) ไม่ใช่ตามสี: สีฝังเป็นสีจุดยอด (2569-10-16)
+   * เดิมก้อนละสี ~120 ก้อน = 120 คำสั่งวาด × (ภาพหลัก + เงา + AO) ราวครึ่งหนึ่งของทั้งเฟรม — ชุดวัด GTX 1650 SUPER Ultra C เครื่องติดที่ CPU ส่งคำสั่งวาด
+   * หลังคากระเบื้อง (มีลายผิวของตัวเอง) ยังแยกตามสี
+   */
+  const tint = new THREE.Color();
+  const painted = (g: THREE.BufferGeometry, color: number) => { tint.setHex(color); const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = tint.r; c[i * 3 + 1] = tint.g; c[i * 3 + 2] = tint.b; } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); return g; };
   return {
     box(w: number, h: number, d: number, x: number, y0: number, z: number, color: number, rotY = 0, isFlat = false) {
       const geo = new THREE.BoxGeometry(w, h, d); if (rotY) geo.rotateY(rotY);
@@ -289,11 +296,21 @@ function batch() {
     geo(color: number, g: THREE.BufferGeometry, isFlat = false) { put(isFlat ? flat : cast, color, g); },
     layer,
     build(part: EnvPart) {
-      for (const L of layers.values()) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) for (const [color, list] of map) {
+      for (const L of layers.values()) for (const [map, shadow] of [[L.cast, true], [L.flat, false]] as const) {
         const kind = L.kind;
-        // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
-        const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(tileColors.has(color) ? { map: roofTiles() } : {}) }); mat.userData.base = 1; mat.userData.finish = FINISH_BY_COLOR.get(color); if (L.swap) mat.userData.ultraSwap = true; part.mats.push(mat as Mat);
-        const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); list.forEach((g) => g.dispose());
+        // จัดกลุ่ม: หลังคากระเบื้องตามสี (มีลาย) · ที่เหลือตามชนิดผิว
+        const groups = new Map<string, { tile: number | null; finish: string | undefined; list: THREE.BufferGeometry[] }>();
+        for (const [color, list] of map) {
+          const tile = tileColors.has(color), finish = FINISH_BY_COLOR.get(color), key = tile ? `t${color}` : `f${finish ?? ""}`;
+          let G = groups.get(key); if (!G) groups.set(key, (G = { tile: tile ? color : null, finish, list: [] }));
+          for (const g of list) G.list.push(tile ? g : painted(g, color));
+        }
+        for (const G of groups.values()) {
+          // สองด้าน: ผิวรถจากไฟล์ที่ลดความละเอียดมีช่องบาง/หน้าคว่ำ — ด้านเดียวจะมองทะลุ (ผู้ใช้แจ้ง 2569-10-14 ว่ารถดูแตกและทะลุ)
+          const mat = new THREE.MeshLambertMaterial(G.tile !== null ? { color: G.tile, side: THREE.DoubleSide, map: roofTiles() } : { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
+          mat.userData.base = 1; mat.userData.finish = G.finish; if (L.swap) mat.userData.ultraSwap = true; part.mats.push(mat as Mat);
+          const m = new THREE.Mesh(mergeGeometries(G.list), mat); m.castShadow = shadow; m.receiveShadow = true; if (kind) m.userData.hide = kind; part.group.add(m); G.list.forEach((g) => g.dispose());
+        }
       }
       // จุดต้นไม้ที่ Ultra เปลี่ยนเป็นต้นไม้สมจริง (ultra.ts หาจาก userData ของกลุ่ม)
       if (part.trees?.length) part.group.userData.trees = part.trees;
