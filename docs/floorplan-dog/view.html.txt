@@ -1,0 +1,104 @@
+<!doctype html><meta charset=utf-8><style>html,body{margin:0;background:#cfc7bb}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(900, 700); document.body.appendChild(R.domElement); R.outputColorSpace = THREE.SRGBColorSpace;
+const S = new THREE.Scene(); S.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 4, 3); S.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshLambertMaterial({ color: 0xa8743f })); floor.rotation.x = -Math.PI / 2; S.add(floor);
+const cam = new THREE.PerspectiveCamera(30, 900 / 700, 1, 5000); R.setClearColor(0xcfc7bb);
+const g = await new GLTFLoader().loadAsync(window.SRC);
+const root = g.scene; S.add(root);
+if (window.TEX) { const tx = await new THREE.TextureLoader().loadAsync(window.TEX); tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; root.traverse((o) => { if (o.isMesh) { o.material.map = tx; o.material.needsUpdate = true; } }); }
+const box = new THREE.Box3().setFromObject(root); window.SIZE = box.getSize(new THREE.Vector3()).toArray(); window.MIN = box.min.toArray();
+const mixer = new THREE.AnimationMixer(root);
+window.ANIMS = g.animations.map((a) => a.name);
+window.pose = (name, t) => { mixer.stopAllAction(); const a = g.animations.find((x) => x.name.includes(name)); if (a) { const ac = mixer.clipAction(a); ac.play(); mixer.setTime(t ?? 0); } root.updateMatrixWorld(true); };
+window.shot = (p, t) => { cam.position.set(...p); cam.lookAt(...t); R.render(S, cam); return R.domElement.toDataURL("image/png"); };
+window.root = root; window.THREE = THREE;
+window.bake = (N) => {
+  let sk = null; root.traverse((o) => { if (o.isSkinnedMesh) sk = o; });
+  const lo = new THREE.Vector3(-20, -2, -42), span = new THREE.Vector3(55, 92, 105);
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { lo: { value: lo }, span: { value: span } },
+    vertexShader: "uniform vec3 lo; uniform vec3 span; varying vec3 vp; void main(){ vec4 w = modelMatrix * vec4(position,1.); vp = (w.xyz - lo) / span; gl_Position = vec4(uv.x*2.-1., 1.-uv.y*2., 0., 1.); }",
+    fragmentShader: "varying vec3 vp; void main(){ gl_FragColor = vec4(clamp(vp,0.,1.),1.); }" });
+  const m = new THREE.Mesh(sk.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(sk.matrixWorld); m.matrixWorld.copy(sk.matrixWorld);
+  const sc = new THREE.Scene(); sc.add(m); const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+  const rr = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: false }); rr.setPixelRatio(1); rr.setSize(N, N); rr.setClearColor(0x000000, 0); rr.outputColorSpace = THREE.LinearSRGBColorSpace; rr.render(sc, oc);
+  return rr.domElement.toDataURL("image/png");
+};
+
+let SK = null; root.traverse((o) => { if (o.isSkinnedMesh) SK = o; }); root.updateMatrixWorld(true);
+const ramp = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+window.reshape = (o) => {
+  const g = SK.geometry, pos = g.attributes.position; if (!window._orig) window._orig = pos.array.slice();
+  const M = SK.matrixWorld.clone(), Mi = M.clone().invert(), v = new THREE.Vector3(), O = window._orig;
+  // vertices skinned to the tail stay as they are (the hip widening used to thicken the tail)
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, tailIdx = new Set(SK.skeleton.bones.map((b, i) => (/^tail_/.test(b.name) ? i : -1)).filter((i) => i >= 0));
+  const legIdx = new Set(SK.skeleton.bones.map((b, i) => (/(knee|ankle|foot|toes|elbow|wrist|hand|ring|pinkie|mid|index)_jnt/.test(b.name) ? i : -1)).filter((i) => i >= 0));
+  const legW = (i) => { let t = 0; for (let k = 0; k < 4; k++) if (legIdx.has(si.getComponent(i, k))) t += sw.getComponent(i, k); return t; };
+  const tailW = (i) => { let t = 0; for (let k = 0; k < 4; k++) if (tailIdx.has(si.getComponent(i, k))) t += sw.getComponent(i, k); return t; };
+  for (let i = 0; i < pos.count; i++) {
+    v.set(O[i * 3], O[i * 3 + 1], O[i * 3 + 2]).applyMatrix4(M); let { x, y, z } = v;
+    // body only: skin weights decide what is leg or tail (a height cut-off left a flat, boxy underside)
+    const tw = (1 - Math.min(1, tailW(i) * 1.5)) * (1 - Math.min(1, legW(i) * 1.3)), w = tw * ramp(z, -36, -24) * (1 - ramp(z, 12, 24)) * ramp(y, o.legTop ?? 22, (o.legTop ?? 22) + 6), yc = o.yc ?? 46;
+    x *= 1 + (o.wide ?? 0) * w + tw * (o.hips ?? 0) * ramp(z, -34, -22) * (1 - ramp(z, -6, 6)) * ramp(y, (o.legTop ?? 22), (o.legTop ?? 22) + 6);
+    { const k = (o.belly ?? 0) + ((o.back ?? 0) - (o.belly ?? 0)) * ramp(y, yc - 8, yc + 8); y = yc + (y - yc) * (1 + k * w); }   // smooth belly→back blend (a hard switch at yc left a crease along the flanks)
+    const wn = ramp(z, 18, 25) * (1 - ramp(z, 31, 37)) * ramp(y, 40, 48); x *= 1 + (o.neck ?? 0) * wn;
+    if (o.muzzle && z > o.mz0) z += (z - o.mz0) * o.muzzle * (1 - ramp(y, 70, 74));
+    v.set(x, y, z).applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  pos.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox();
+};
+const bone = (pfx) => SK.skeleton.bones.find((b) => b.name.startsWith(pfx));
+window.FIX = null;
+window.boneFix = (o) => {
+  if (!o) return;
+  for (const s of ["L", "R"]) {
+    const t = bone(s + "_ear_tip_jnt"), b = bone(s + "_ear_base_jnt");
+    if (t && o.ear) t.rotateOnAxis(new THREE.Vector3(...o.earAxis), o.ear * (s === "L" ? 1 : o.earMirror ?? 1));
+    if (b && o.earBase) b.rotateOnAxis(new THREE.Vector3(...o.earBaseAxis), o.earBase * (s === "L" ? 1 : o.earMirror ?? 1));
+  }
+  if (o.jaw) bone("jaw_jnt").rotateOnAxis(new THREE.Vector3(...o.jawAxis), o.jaw);
+  if (o.lid) for (const sd of ["L", "R"]) bone(sd + "_upper_lid_base_jnt").rotateOnAxis(new THREE.Vector3(...o.lidAxis), o.lid);
+  if (o.head) bone("head_jnt").scale.setScalar(o.head);
+  // longer trunk: push the pelvis back and the front spine forward along the spine (local offsets from the centre of gravity)
+  if (o.stretchBack) bone("pelvis_jnt").position.multiplyScalar(o.stretchBack);
+  if (o.stretchFront) bone("spine_1_jnt").position.multiplyScalar(o.stretchFront);
+  if (o.tail) { for (let i = 1; i <= 7; i++) { const tb = bone(`tail_${i}_jnt`); if (!tb) continue; if (i > 1) tb.quaternion.slerp(new THREE.Quaternion(), o.tail); } const t1 = bone("tail_1_jnt"); if (o.tailDrop) t1.rotateOnAxis(new THREE.Vector3(...o.tailAxis), o.tailDrop); for (let i = o.tailCut ?? 9; i <= 7; i++) { const tb = bone(`tail_${i}_jnt`); if (tb) tb.scale.setScalar(0.05); } }
+  root.updateMatrixWorld(true);
+};
+// every pose starts from the rest state: bones that the clip does not animate (lids, ears, tail tips) would otherwise keep the previous tweak and accumulate
+const REST = SK.skeleton.bones.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+const pose0 = window.pose; window.pose = (n, t) => { SK.skeleton.bones.forEach((b, i) => { b.position.copy(REST[i][0]); b.quaternion.copy(REST[i][1]); b.scale.copy(REST[i][2]); }); pose0(n, t); window.boneFix(window.FIX); };
+
+const V = THREE.Vector3, Q = THREE.Quaternion;
+function ccd(chain, target, iters = 24, damp = 1) {
+  const ep = new V(), lp = new V(), pq = new Q();
+  for (let it = 0; it < iters; it++) for (let i = 1; i < chain.length; i++) {
+    const L = chain[i]; root.updateMatrixWorld(true); chain[0].getWorldPosition(ep); L.getWorldPosition(lp);
+    const a = ep.clone().sub(lp).normalize(), b = target.clone().sub(lp).normalize(); if (a.distanceTo(b) < 1e-4) continue;
+    const qw = new Q().setFromUnitVectors(a, b); if (damp < 1) qw.slerp(new Q(), 1 - damp);
+    L.parent.getWorldQuaternion(pq); const loc = pq.clone().invert().multiply(qw).multiply(pq); L.quaternion.premultiply(loc);
+  }
+  root.updateMatrixWorld(true);
+}
+const moveWorld = (b, d) => { root.updateMatrixWorld(true); const w = b.getWorldPosition(new V()).add(d); b.position.copy(b.parent.worldToLocal(w)); root.updateMatrixWorld(true); };
+window.lie = (o) => {
+  const B = bone;
+  moveWorld(B("COG_jnt"), new V(0, -(o.drop ?? 32), o.fwd ?? 0));
+  if (o.spine) for (const n of ["spine_1_jnt", "spine_2_jnt", "chest_jnt"]) B(n).rotateOnAxis(new V(...o.spineAxis), o.spine);
+  // aim: rotate bone b so that the direction b → c (child c) points along world dir d
+  const aim = (b, c, d) => { root.updateMatrixWorld(true); const bp = b.getWorldPosition(new V()), cp = c.getWorldPosition(new V()); const qw = new Q().setFromUnitVectors(cp.sub(bp).normalize(), d.clone().normalize()); const pq = b.parent.getWorldQuaternion(new Q()); b.quaternion.premultiply(pq.clone().invert().multiply(qw).multiply(pq)); root.updateMatrixWorld(true); };
+  for (const [s, k] of [["L", 1], ["R", -1]]) {
+    // front: wrist placed on the floor ahead (shoulder + elbow), then the paw continues forward flat
+    ccd([B(s + "_wrist_jnt"), B(s + "_elbow_jnt"), B(s + "_shoulder_jnt")], new V(k * o.fx, o.fy, o.fz), 30, 0.7);
+    aim(B(s + "_wrist_jnt"), B(s + "_hand_jnt"), new V(k * (o.fSpread ?? 0.1), -(o.fPitch ?? 0.15), 1));
+    aim(B(s + "_hand_jnt"), B(s.charAt(0) + "F_toes_jnt"), new V(k * (o.fSpread ?? 0.1), -0.05, 1));
+    // hind: hock placed beside the body (hip + knee), then the foot points forward flat
+    ccd([B(s + "_ankle_jnt"), B(s + "_knee_jnt"), B(s + "_hip_jnt")], new V(k * o.hx, o.hy, o.hz), 30, 0.7);
+    aim(B(s + "_ankle_jnt"), B(s + "_foot_jnt"), new V(k * (o.hSpread ?? 0.25), -(o.hPitch ?? 0.2), 1));
+  }
+  ccd([B("nose_jnt"), B("head_jnt"), B("neck_mid_jnt"), B("neck_base_jnt")], new V(o.nx ?? 0, o.ny, o.nz), 20, 0.6);   // bone tweaks were applied by pose() — applying them again here rotated the lids twice (eyes open)
+};
+window.ready = true;
+</script>

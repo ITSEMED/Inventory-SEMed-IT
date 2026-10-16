@@ -1,0 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs";
+const b = readFileSync(process.argv[2]); const len = b.readUInt32LE(12); const j = JSON.parse(b.subarray(20, 20 + len).toString());
+const binStart = 20 + len + 8;
+console.log(JSON.stringify(j.materials, null, 0));
+j.images.forEach((im, i) => { const bv = j.bufferViews[im.bufferView]; writeFileSync(`${process.argv[3]}/tex${i}.png`, b.subarray(binStart + (bv.byteOffset || 0), binStart + (bv.byteOffset || 0) + bv.byteLength)); console.log(i, bv.byteLength); });
+console.log(JSON.stringify(j.textures), JSON.stringify(j.nodes.filter(n=>n.mesh!==undefined)));

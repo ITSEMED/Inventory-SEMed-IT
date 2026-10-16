@@ -1,0 +1,10 @@
+import { readFileSync } from "node:fs";
+const b = readFileSync(process.argv[2]); const len = b.readUInt32LE(12); const j = JSON.parse(b.subarray(20, 20 + len).toString());
+console.log("asset", JSON.stringify(j.asset));
+console.log("meshes", j.meshes.map((m) => m.name + ":" + m.primitives.length).join(", "));
+console.log("materials", j.materials?.map((m) => m.name + (m.pbrMetallicRoughness?.baseColorTexture ? "[tex]" : "")).join(", "));
+console.log("images", j.images?.map((i) => (i.name || i.uri) + ":" + i.mimeType).join(", "), "textures", j.textures?.length);
+console.log("skins", j.skins?.map((s) => s.joints.length).join(","));
+console.log("anims", j.animations?.map((a) => a.name + "(" + a.channels.length + ")").join(", "));
+const names = j.skins?.[0]?.joints.map((i) => j.nodes[i].name); console.log("joints", names?.join(" | "));
+console.log("extUsed", j.extensionsUsed);

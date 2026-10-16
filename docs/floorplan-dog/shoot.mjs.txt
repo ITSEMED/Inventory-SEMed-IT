@@ -1,0 +1,13 @@
+import { createRequire } from "node:module"; import { readFileSync, writeFileSync, existsSync } from "node:fs"; import path from "node:path";
+const repo = "c:/Users/IT/Documents/GitHub/Inventory-SEMed-IT", rq = createRequire(repo + "/package.json"), { chromium } = rq("playwright");
+const [glb, outPrefix, specJson] = process.argv.slice(2); const spec = JSON.parse(readFileSync(specJson, "utf8"));
+const here = path.dirname(new URL(import.meta.url).pathname.slice(1));
+const b = await chromium.launch({ headless: false, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] }); const pg = await b.newPage({ viewport: { width: 900, height: 700 } });
+const errs = []; pg.on("pageerror", (e) => errs.push(String(e))); pg.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0, 200)); });
+await pg.route("http://dog.test/**", (r) => { const u = decodeURIComponent(new URL(r.request().url()).pathname); if (u === "/") return r.fulfill({ contentType: "text/html", body: readFileSync(path.join(here, "view.html")) });
+  if (u === "/m.glb") return r.fulfill({ body: readFileSync(glb) }); if (u === "/tex.png") return r.fulfill({ body: readFileSync(process.env.TEX), contentType: "image/png" }); if (u.startsWith("/three/")) { const f = path.join(repo, "node_modules", u); return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: "text/javascript" }) : r.fulfill({ status: 404 }); } return r.fulfill({ status: 404 }); });
+await pg.addInitScript((tex) => { window.SRC = "/m.glb"; if (tex) window.TEX = "/tex.png"; }, process.env.TEX || "");
+await pg.goto("http://dog.test/"); await pg.waitForFunction(() => window.ready, null, { timeout: 120000 });
+console.log(JSON.stringify(await pg.evaluate(() => ({ anims: window.ANIMS, size: window.SIZE, min: window.MIN }))));
+for (const s of spec) { const d = await pg.evaluate(({ s }) => { window.pose(s.anim, s.t); if (s.js) eval(s.js); return window.shot(s.p, s.at); }, { s }); writeFileSync(`${outPrefix}-${s.name}.png`, Buffer.from(d.split(",")[1], "base64")); }
+console.log(JSON.stringify(errs)); await b.close();

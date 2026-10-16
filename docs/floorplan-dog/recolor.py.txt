@@ -1,0 +1,99 @@
+"""Repaint the Shiba base-colour texture as the user's black-and-tan dog (photos 2569-10-16).
+Regions come from a baked 3D position map (posmap.png: rgb = (pos - LO) / SPAN, alpha = texel used)."""
+import sys
+import numpy as np
+from PIL import Image, ImageFilter
+
+d = sys.argv[1]
+LO = np.array([-20, -2, -42.0]); SPAN = np.array([55, 92, 105.0])
+src = np.asarray(Image.open(f"{d}/tex0.png").convert("RGB")).astype(np.float32) / 255
+pm = np.asarray(Image.open(f"{d}/posmap.png").convert("RGBA")).astype(np.float32) / 255
+P = LO + pm[..., :3] * SPAN; used = pm[..., 3] > 0.5
+H, W = used.shape
+x, y, z = P[..., 0], P[..., 1], P[..., 2]
+
+def near(c, r, soft=1.2):
+    dd = np.sqrt(((P - np.array(c)) ** 2).sum(-1))
+    return np.clip((r + soft - dd) / (2 * soft), 0, 1)
+def below(v, lim, soft=1.5):
+    return np.clip((lim + soft - v) / (2 * soft), 0, 1)
+def seg_dist(a, b):
+    a, b = np.array(a), np.array(b); ab = b - a
+    t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)[..., None]
+    return np.sqrt(((P - (a + t * ab)) ** 2).sum(-1))
+
+# ── landmarks: bind pose (skin inverse-bind matrices) — symmetric about x = 0, head toward +z ──
+EYE = (4.9, 70.1, 50.9); BROW = (4.6, 73.2, 53.2)
+NOSE = (0, 65.4, 60.9); MC = (6.5, 62.4, 52.4); UPL = (4.2, 61.4, 58.3); LOWL = (3.1, 59.4, 56.3); SQUINT = (6.4, 67.5, 52.7)
+EAR, EAR_TIP = (8, 78.2, 41.8), (10.7, 81, 42.4)
+TAIL1 = (0, 59.6, -20.5)
+ax = np.abs(x)
+def nearm(c, r, soft=1.0):   # mirrored landmark (both sides)
+    dd = np.sqrt((ax - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2)
+    return np.clip((r + soft - dd) / (2 * soft), 0, 1)
+
+tan = np.zeros((H, W), np.float32)
+tan = np.maximum(tan, nearm(BROW, 1.15, 0.45))                                  # eyebrow dots (photo: small, round)
+cheek = np.maximum.reduce([nearm((5.0, 62.6, 56.5), 2.8), nearm(MC, 2.6), nearm(UPL, 2.4), nearm(LOWL, 2.6)])
+cheek *= below(y, 64.6, 0.9) * np.clip((ax - 1.6) / 1.2, 0, 1)                  # a band along the lower side of the muzzle (photo 2) — black above, not on top of the muzzle
+tan = np.maximum(tan, cheek)
+tan = np.maximum(tan, near((0, 58.6, 54.5), 3.2) * below(y, 60.0, 0.8))         # under the chin
+tan = np.maximum(tan, nearm((4.5, 40, 32), 3.0)); tan = np.maximum(tan, nearm((5.0, 31, 27), 3.6))   # chest marks (photo 1: tan between the forelegs)
+front = (z > 8).astype(np.float32); hind = (z < -8).astype(np.float32)
+tan = np.maximum(tan, front * below(y, 19.5, 2.0)); tan = np.maximum(tan, hind * below(y, 20.5, 2.5))
+tan = np.maximum(tan, near((0, 55.5, -22), 4.0) * below(y, 58.0, 1.0))         # under the tail
+
+tan *= used   # texels outside the UV islands have no position (they read as the lowest corner = a hind foot) — the blur used to bleed their tan into every island edge
+grey_toes = below(y, 3.2, 1.0) * np.maximum(front, hind)
+grey_muzzle = near((0, 58.6, 55.5), 2.4, 1.0) * 0.8 + nearm((2.6, 62.6, 59.0), 1.6, 0.8) * 0.5
+nose_pad = near(NOSE, 2.9, 0.6)
+inner_ear = np.maximum(nearm(EAR, 4.5), nearm(EAR_TIP, 3.5))
+L_EYE, R_EYE = EYE, (-EYE[0], EYE[1], EYE[2])
+
+# keep: eyes, very dark originals (nose, pads, claws, lips), red tongue/gums, top strip (eyeballs, teeth, claws, pads islands)
+lum = src @ np.array([0.299, 0.587, 0.114], np.float32)
+sat = src.max(-1) - src.min(-1)
+keep = nearm(EYE, 1.6, 0.2) > 0.5
+keep |= (lum < 0.16) & (inner_ear < 0.3)   # dark originals (nose, pads, claws) — not the Shiba's dark-pink inner ear
+keep |= (src[..., 0] > 0.45) & (src[..., 0] > src[..., 1] * 1.6) & (sat > 0.35) & (near((0, 61.5, 50), 9.0, 0.5) > 0.5)   # tongue/gums only inside the mouth (the rule used to catch the Shiba's orange fur along seams)
+keep[: int(H * 0.115), :] = True
+keep |= ~used
+
+# fur detail: luminance relative to its local mean (strands, shading painted into the texture)
+# local mean over painted texels only (normalised blur) — the black outside of each island used to make bright rims along the seams
+def nblur(a, r):
+    A = Image.fromarray((np.clip(a * used, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)); U = Image.fromarray((used * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))
+    return np.asarray(A).astype(np.float32) / np.maximum(np.asarray(U).astype(np.float32), 1)
+mean = nblur(lum, 4)
+det = np.clip(lum / np.maximum(mean, 0.05), 0.9, 1.14)[..., None]
+
+BLACK = np.array([0.105, 0.098, 0.100]); SHEEN = np.array([0.20, 0.17, 0.15])
+TAN = np.array([0.70, 0.46, 0.24]); TAN_LEG = np.array([0.76, 0.52, 0.28])
+GREY = np.array([0.66, 0.62, 0.58]); EAR = np.array([0.50, 0.34, 0.22])
+# sun-faded grey-brown sheen over the back, shoulders and hips (both photos) — strongest along the top line, patchy (low-frequency noise)
+rng = np.random.default_rng(3); nz = Image.fromarray((rng.random((64, 64)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(24))
+nz = np.asarray(nz).astype(np.float32) / 255
+SHEEN = np.array([0.30, 0.26, 0.23])
+back = (np.clip((y - 44) / 16, 0, 1) * (0.45 + 0.55 * nz) * (1 - np.clip((z - 34) / 8, 0, 1)))[..., None] * 0.75
+base = BLACK * (1 - back) + SHEEN * back
+leg = np.clip((22 - y) / 8, 0, 1)[..., None]
+tcol = TAN * (1 - leg) + TAN_LEG * leg
+t = np.clip(nblur(tan, 2.5), 0, 1)[..., None]   # edge-aware: a plain blur faded the tan at every island edge (dark rings round the wrists)
+col = base * (1 - t) + tcol * t
+g = np.clip(grey_toes + grey_muzzle, 0, 1)[..., None] * 0.85; col = col * (1 - g) + GREY * g
+e = (inner_ear * (lum > 0.55))[..., None] * 0.8; col = col * (1 - e) + EAR * e
+np_ = nose_pad[..., None]; col = col * (1 - np_) + np.array([0.05, 0.05, 0.055]) * np_
+col = np.clip(col * det, 0, 1)
+out = np.where(keep[..., None], src, col)
+# seams: texels just outside each UV island (not in the position map) take the colour of the nearest painted texel (dilate 6 px)
+ok = used.copy(); o2 = out.copy()
+for _ in range(16):
+    acc = np.zeros_like(o2); n = np.zeros(ok.shape, np.float32)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        sh = np.roll(np.roll(ok, dy, 0), dx, 1); acc += np.roll(np.roll(o2, dy, 0), dx, 1) * sh[..., None]; n += sh
+    grow = (~ok) & (n > 0); o2[grow] = acc[grow] / n[grow][:, None]; ok |= grow
+top = np.zeros(ok.shape, bool); top[: int(H * 0.115), :] = True
+out = np.where((top | used)[..., None], out, o2)
+Image.fromarray((out * 255).astype(np.uint8)).save(f"{d}/tex0_dog.png")
+Image.fromarray((out * 255).astype(np.uint8)).resize((1024, 1024)).save(f"{d}/tex0_dog_small.png")
+print("ok", float(t.mean()))
