@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import * as RP from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { cn, employeeDisplayName } from "@/lib/utils";
@@ -47,39 +48,55 @@ export function EmployeeCombobox({
     return () => { active = false; clearTimeout(t); };
   }, [query, open, search]);
 
+  // แผงรายการเป็น Radix Popover แบบเดียวกับ ui/combobox.tsx (อ่านเหตุผลเต็มที่นั่น) — เดิมเป็น div absolute
+  // ใต้ปุ่ม พออยู่ในหน้าต่างที่สั้นและ overflow-y-auto (DialogContent) แผงจะดันให้หน้าต่างเลื่อนลงจนหัวข้อ
+  // และปุ่มบันทึกหลุดจอ เหลือเห็นแค่รายการ (ผู้ใช้แจ้ง 2569-10-16 หน้าต่าง "ผูกพนักงาน" ที่ /access-requests/[id])
+  // อยู่ใน Dialog: เปิดแบบ modal (ตัดสินตอน mount เท่านั้น ห้ามย้ายไป onOpenChange) แต่ portal ไป body ไม่ใช่เข้า
+  // Dialog — DialogContent มี transform + overflow-y-auto แผงที่ portal เข้าไปจะยังดันให้หน้าต่างเลื่อนแบบเดิม
+  const [modal, setModal] = useState(false);
   useEffect(() => {
-    function onClick(e: MouseEvent) {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    setModal(!!boxRef.current?.closest('[role="dialog"]'));
   }, []);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div ref={boxRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border sm:h-9 border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
-      >
-        <span className={cn("min-w-0 truncate", !value && "text-muted-foreground")}>
-          {value ? employeeDisplayName(value.fullName, value.nickname) : placeholder}
-        </span>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      </button>
+    <RP.Root open={open} onOpenChange={setOpen} modal={modal}>
+      <div ref={boxRef} className="relative">
+        <RP.Trigger asChild>
+          <button
+            type="button"
+            className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border sm:h-9 border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+          >
+            <span className={cn("min-w-0 truncate", !value && "text-muted-foreground")}>
+              {value ? employeeDisplayName(value.fullName, value.nickname) : placeholder}
+            </span>
+            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </button>
+        </RP.Trigger>
+      </div>
 
-      {open && (
-        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-border bg-card shadow-xl backdrop-blur-xl">
+      <RP.Portal>
+        <RP.Content
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
+          style={{ width: "var(--radix-popover-trigger-width)" }}
+          // pointer-events-auto: Dialog ตั้ง pointer-events:none ทั้ง body (ดู ui/combobox.tsx)
+          className="pointer-events-auto z-[120] overflow-hidden rounded-xl border border-border bg-popover shadow-xl"
+        >
           <Command shouldFilter={false}>
             <div className="border-b border-border px-3">
               <Command.Input
+                ref={inputRef}
                 value={query}
                 onValueChange={setQuery}
                 placeholder="พิมพ์ชื่อพนักงาน..."
                 className="h-9 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
             </div>
-            <Command.List className="max-h-56 overflow-y-auto p-1">
+            <Command.List className="max-h-[min(14rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain p-1">
               {loading && (
                 <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...
@@ -117,8 +134,8 @@ export function EmployeeCombobox({
               ))}
             </Command.List>
           </Command>
-        </div>
-      )}
-    </div>
+        </RP.Content>
+      </RP.Portal>
+    </RP.Root>
   );
 }
