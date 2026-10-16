@@ -1,0 +1,4 @@
+{"shape":{"wide":0.6,"hips":0.3,"belly":0.42,"back":0.1,"neck":0.42,"muzzle":0.34,"mz0":53},
+ "lieFix":{"ear":0.12,"earAxis":[1,0,0],"earBase":-0.3,"earBaseAxis":[0,0,1],"earMirror":-1,"jaw":0.34,"jawAxis":[0,0,1],"lid":1.0,"lidAxis":[1,0,0],"head":0.92,"stretchBack":1.7,"stretchFront":1.5,"tail":1,"tailDrop":0.9,"tailAxis":[1,0,0],"tailCut":6},
+ "standFix":{"ear":0.12,"earAxis":[1,0,0],"earBase":-0.3,"earBaseAxis":[0,0,1],"earMirror":-1,"jaw":0.34,"jawAxis":[0,0,1],"head":0.92,"stretchBack":1.7,"stretchFront":1.5,"tail":1,"tailDrop":0.4,"tailAxis":[1,0,0],"tailCut":6},
+ "lie":{"drop":28,"fx":19,"fy":3.5,"fz":56,"hx":23,"hy":5,"hz":-18,"ny":5.5,"nz":63,"fSpread":0.2,"hSpread":0.5}}

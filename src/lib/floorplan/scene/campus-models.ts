@@ -10,6 +10,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 /** ชิ้นของโมเดล: ชื่อวัสดุในไฟล์ สีของวัสดุ (sRGB) และรูปทรงในกรอบของชิ้นงาน — กลางชิ้นอยู่ที่จุดกำเนิด ฐานอยู่ที่ y = 0 รถยาวตามแกน x หน้ารถหัน +x */
 export type ModelPart = { mat: string; color: number; geo: THREE.BufferGeometry };
@@ -278,8 +279,38 @@ function startDecor(key: string): Promise<void> {
   }
   return p;
 }
+/**
+ * สัตว์ที่ขยับได้ (โมเดลมีโครงกระดูก + คลิปท่า — สุนัขประจำตึก ผู้ใช้สั่ง 2569-10-16) โหลดเมื่อมีชิ้นในผังเท่านั้น
+ * ไฟล์ทำจากโมเดลฐานด้วย docs/floorplan-dog/ (ทรง ลายขน ท่านอน/ยืน/นั่ง/เดิน อบลงไฟล์แล้ว) · หัวหัน +z ในไฟล์ หน่วยตามไฟล์ (ย่อตามความยาว len)
+ * ไม่ผ่าน prepHQ/mergeByMaterial (รวม mesh แล้วโครงกระดูกหลุด) · สำเนาใช้รูปทรงและวัสดุร่วม (ป้าย shared — disposeTree ข้าม)
+ */
+export const ANIMATED_FILES: Record<string, string> = { dog: "decor/dog-semed" };
+const animScenes = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[]; size: THREE.Vector3 }>(), animPending = new Map<string, Promise<void>>();
+function startAnimated(key: string): Promise<void> {
+  const file = ANIMATED_FILES[key]; if (!file || animScenes.has(key)) return Promise.resolve();
+  let p = animPending.get(key);
+  if (!p) {
+    p = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/floorplan/${file}.glb`).then((g) => {
+      g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; mt.userData.base = 1; mt.side = THREE.FrontSide; });
+      markShared(g.scene);
+      const box = new THREE.Box3().setFromObject(g.scene, true);
+      animScenes.set(key, { scene: g.scene, clips: g.animations, size: box.getSize(new THREE.Vector3()) });
+      decorListeners.forEach((f) => f());
+    }).catch(() => { /* โหลดไม่ได้ = รูปทรงสำรอง */ });
+    animPending.set(key, p);
+  }
+  return p;
+}
+/** สัตว์หนึ่งตัว: Object3D ใหม่ หัวหัน +x ของของวาง ยาว len เมตร ฐาน y = 0 + mixer และคลิปตามชื่อ · ยังไม่โหลด = null (เริ่มโหลดให้) */
+export function campusAnimated(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[]; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip> } | null {
+  const h = animScenes.get(key); if (!h) { void startAnimated(key); return null; }
+  const inner = cloneSkinned(h.scene); inner.scale.multiplyScalar(len / Math.max(h.size.z, 1e-6)); inner.rotation.y = Math.PI / 2;
+  const obj = new THREE.Group(); obj.add(inner); const mats: THREE.Material[] = [];
+  inner.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const x of ([] as THREE.Material[]).concat(m.material)) if (!mats.includes(x)) mats.push(x); });
+  return { obj, mats, mixer: new THREE.AnimationMixer(inner), clips: Object.fromEntries(h.clips.map((c) => [c.name, c])) };
+}
 /** โหลดของตกแต่งของชนิดในผังล่วงหน้า (ภาพโหลดตอนเปิดหน้า — รอครบแล้วสร้างฉากครั้งเดียว) · ชนิดที่ไม่ใช่ของตกแต่งข้ามไป */
-export const loadDecor = (keys: Iterable<string>): Promise<void> => Promise.all([...new Set(keys)].map(startDecor)).then(() => {});
+export const loadDecor = (keys: Iterable<string>): Promise<void> => Promise.all([...new Set(keys)].map((k) => (ANIMATED_FILES[k] ? startAnimated(k) : startDecor(k)))).then(() => {});
 /** ของตกแต่งหนึ่งชิ้นยาว len เมตรตามแกน x ของของวาง (หน้ารถหัน +x) · null = ยังโหลดไม่เสร็จ/โหลดไม่ได้ (เริ่มโหลดให้) */
 export function campusDecor(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
   const spec = DECOR_FILES[key]; if (!spec || hqOff) return null;

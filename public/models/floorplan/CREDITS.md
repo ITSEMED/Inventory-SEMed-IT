@@ -56,6 +56,7 @@
 
 | ไฟล์ | ต้นฉบับ | ผู้ทำ | สัญญาอนุญาต |
 |---|---|---|---|
+| `decor/dog-semed.glb` | Animated Dog, Shiba Inu (https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474) — ดัดแปลง: ทรงตัว ลายขนดำแต้มน้ำตาล ท่านอน/ยืน/นั่ง/เดิน ให้เหมือนสุนัขประจำตึก (docs/floorplan-dog/) | quander | CC-BY 4.0 |
 | `decor/sc-m4csl.glb` | BMW M4csl | Mpgs Studios | CC-BY 4.0 |
 | `decor/sc-centenario.glb` | Lamborghini Centenario LP-770 Interior SDC | SDC PERFORMANCE | CC-BY 4.0 |
 | `decor/sc-revuelto.glb` | Lamborghini Revuelto | Outlaw Games | CC BY-NC 4.0 |

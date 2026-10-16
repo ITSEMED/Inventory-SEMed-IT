@@ -100,5 +100,68 @@ window.lie = (o) => {
   }
   ccd([B("nose_jnt"), B("head_jnt"), B("neck_mid_jnt"), B("neck_base_jnt")], new V(o.nx ?? 0, o.ny, o.nz), 20, 0.6);   // bone tweaks were applied by pose() — applying them again here rotated the lids twice (eyes open)
 };
+
+// ── export: bake shape + coat + clips into one glb (lie: static pose + breathing · stand / sit: the file's clips with the tweaks applied every frame) ──
+window.exportDog = async (o) => {
+  const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+  window.reshape(o.shape);
+  // textures: base colour 1024 JPEG · metal-rough 512
+  const shrink = (tx, n, mime) => { const cv = document.createElement("canvas"); cv.width = cv.height = n; cv.getContext("2d").drawImage(tx.image, 0, 0, n, n); const t2 = new THREE.CanvasTexture(cv); t2.flipY = false; t2.colorSpace = tx.colorSpace; t2.userData.mimeType = mime; return t2; };
+  const mat = SK.material; mat.map = shrink(mat.map, 1024, "image/jpeg"); if (mat.metalnessMap) { const m2 = shrink(mat.metalnessMap, 512, "image/png"); mat.metalnessMap = m2; mat.roughnessMap = m2; }
+  const bones = SK.skeleton.bones, sample = () => bones.map((b) => [b.position.toArray(), b.quaternion.toArray(), b.scale.toArray()]);
+  const clipOf = (name, frames, dt) => {
+    const tracks = [];
+    bones.forEach((b, i) => {
+      const P = frames.map((f) => f[i][0]), R = frames.map((f) => f[i][1]), S = frames.map((f) => f[i][2]), times = frames.map((_, k) => k * dt);
+      const same = (A) => A.every((a) => a.every((v, j) => Math.abs(v - A[0][j]) < 1e-5));
+      const restSame = (A, r) => same(A) && A[0].every((v, j) => Math.abs(v - r[j]) < 1e-5);
+      // only what this clip changes from the rest pose — a static track is a single key
+      const t1 = (A) => (same(A) ? [times[0]] : times), v1 = (A) => (same(A) ? A[0] : A.flat());
+      if (!restSame(R, REST[i][1].toArray())) tracks.push(new THREE.QuaternionKeyframeTrack(b.name + ".quaternion", t1(R), v1(R)));
+      if (!restSame(P, REST[i][0].toArray())) tracks.push(new THREE.VectorKeyframeTrack(b.name + ".position", t1(P), v1(P)));
+      if (!restSame(S, REST[i][2].toArray())) tracks.push(new THREE.VectorKeyframeTrack(b.name + ".scale", t1(S), v1(S)));
+    });
+    return new THREE.AnimationClip(name, frames.length > 1 ? (frames.length - 1) * dt : 0, tracks);
+  };
+  const clips = [];
+  // lie: pose once, then breathing on the breathe joint (slow, 3.6 s loop)
+  window.FIX = o.lieFix; window.pose("standing", 0.5); window.lie(o.lie);
+  const lieF = [], br = bone("breathe_jnt"), br0 = br.scale.clone();
+  for (let k = 0; k <= 18; k++) { br.scale.copy(br0).multiplyScalar(1 + 0.035 * Math.sin((k / 18) * Math.PI * 2)); lieF.push(sample()); }
+  clips.push(clipOf("lie", lieF, 0.2));
+  for (const [name, src] of [["stand", "standing"], ["sit", "sitting"]]) {
+    const a = g.animations.find((x) => x.name.includes(src)), fr = [], dt = 1 / 15;
+    window.FIX = o.standFix;
+    for (let t = 0; t <= a.duration + 1e-6; t += dt) { window.pose(src, t); fr.push(sample()); }
+    clips.push(clipOf(name, fr, dt));
+  }
+  { const fr = [], n = 24; window.FIX = o.standFix; for (let k = 0; k <= n; k++) { window.walkPose(o.walk ?? {}, k / n); fr.push(sample()); } clips.push(clipOf("walk", fr, (o.walk?.period ?? 1.1) / n)); }
+  window.FIX = null; window.pose("standing", 0.5);
+  // rest pose for the exported skeleton = as loaded (bind) · clips carry every change
+  SK.skeleton.bones.forEach((b, i) => { b.position.copy(REST[i][0]); b.quaternion.copy(REST[i][1]); b.scale.copy(REST[i][2]); });
+  const buf = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false });
+  const bytes = new Uint8Array(buf); let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { b64: btoa(s), clips: clips.map((c) => [c.name, +c.duration.toFixed(2), c.tracks.length]) };
+};
+
+// walk cycle in place (4-beat: LH → LF → RH → RF) — each paw follows an ellipse (forward on the ground, lifted on the way back) solved with the same CCD as the lying pose
+window.walkPose = (o, ph) => {
+  window.pose("standing", o.t0 ?? 0.5);
+  const B = bone; root.updateMatrixWorld(true);
+  const foot = (n) => B(n).getWorldPosition(new V());
+  const legs = [["L_foot_jnt", ["L_foot_jnt", "L_ankle_jnt", "L_knee_jnt", "L_hip_jnt"], 0], ["L_hand_jnt", ["L_hand_jnt", "L_wrist_jnt", "L_elbow_jnt", "L_shoulder_jnt"], 0.25], ["R_foot_jnt", ["R_foot_jnt", "R_ankle_jnt", "R_knee_jnt", "R_hip_jnt"], 0.5], ["R_hand_jnt", ["R_hand_jnt", "R_wrist_jnt", "R_elbow_jnt", "R_shoulder_jnt"], 0.75]];
+  const base = legs.map(([n]) => foot(n));
+  // body bob twice per cycle + a little sway
+  moveWorld(B("COG_jnt"), new V(Math.sin(ph * Math.PI * 2) * (o.sway ?? 0.6), Math.cos(ph * Math.PI * 4) * (o.bob ?? 0.8) - (o.bob ?? 0.8), 0));
+  legs.forEach(([n, chain, off], i) => {
+    const a = ((ph + off) % 1) * Math.PI * 2, stance = Math.cos(a) > -0.2;   // ~60% of the cycle on the ground
+    const dz = (o.stride ?? 9) * Math.sin(a), dy = stance ? 0 : (o.lift ?? 4.5) * Math.sin((Math.acos(Math.max(-1, Math.min(1, Math.cos(a)))) - Math.acos(-0.2)) / (Math.PI - Math.acos(-0.2)) * Math.PI);
+    ccd(chain.map((c) => B(c)), base[i].clone().add(new V(0, dy, dz)), 16, 0.8);
+  });
+  B("head_jnt").rotateOnAxis(new V(1, 0, 0), Math.sin(ph * Math.PI * 4) * (o.nod ?? 0.04));
+  root.updateMatrixWorld(true);
+};
+
+window.minY = () => { root.updateMatrixWorld(true); SK.skeleton.update(); const v = new THREE.Vector3(), pos = SK.geometry.attributes.position; const ys = []; for (let i = 0; i < pos.count; i += 3) { SK.getVertexPosition(i, v); v.applyMatrix4(SK.matrixWorld); ys.push(v.y); } ys.sort((a, b) => a - b); return [ys[0], ys[Math.floor(ys.length * 0.01)], ys[Math.floor(ys.length * 0.05)]].map((x) => +x.toFixed(1)); };
 window.ready = true;
 </script>

@@ -18,7 +18,7 @@ import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
-import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
+import { campusAnimated, campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
 import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_DOORS, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors, type BangchakKit } from "./bangchak";
 import { BANGCHAK_PIECE, pieceAt, pieceCenter } from "../bangchak-pieces.pure";
 
@@ -956,6 +956,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
   const gates: { holder: THREE.Group; slide: THREE.Group; open: number }[] = [];
   /** ประตูกระจกบานเลื่อนคู่หน้าร้านขายของชำ (ชนิด mart แบบไฟล์) — เปิดเมื่อมีคนเดินมาถึง (martLife) */
   const martDoors: MartDoor[] = [];
+  /** สุนัขประจำตึก (ชนิด dog) — โมเดลมีโครงกระดูก เล่นคลิปท่าตามเวลาของฉาก (dogLife ท้ายฟังก์ชัน) */
+  const dogs: DogRig[] = [];
   /** ผิวน้ำของบึง (ชนิด swamp) — กระเพื่อมตามเวลาของฉาก (update ท้ายฟังก์ชัน) */
   const waters: THREE.MeshStandardMaterial[] = [];
   for (const p of list) {
@@ -1194,6 +1196,12 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     }
     else if (p.type === "ambulance") { const AC: Record<string, number> = { paint: dark ? 0xb9bcc2 : 0xf6f7f8, glass: K.glass, lamp: LAMP, tail: TAIL, hub: K.mark, stripe: 0xe2452a, stripe2: 0xd8e23a, cross: 0xd42a2a, blue: 0x2f7fd6, red: 0xe0342c }; for (const [key, list] of ambulanceParts()) for (const g of list) b.geo(AC[key] ?? DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
     else if (p.type === "mustang") { for (const [key, list] of mustangParts()) for (const g of list) b.geo(key === "paint" ? (dark ? 0x7a1f24 : 0xc8232c) : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2).applyMatrix4(m)); }
+    else if (p.type === "dog") {
+      // สุนัขประจำตึก (campus-models campusAnimated) — ยังโหลดไม่เสร็จ = ก้อนสีดำรูปตัวนอนหมอบ
+      const an = campusAnimated("dog", def.w);
+      if (an) { an.obj.applyMatrix4(m); an.obj.userData.hide = "people"; part.group.add(an.obj); for (const mt of an.mats) if (!part.mats.includes(mt as Mat)) part.mats.push(mt as Mat); dogs.push({ ...an, id: p.id }); }
+      else { box(w * 0.75, 0.32, d * 0.75, -w * 0.05, 0, 0, dark ? 0x141314 : 0x1e1c1c); ball(0.14, w * 0.36, 0.2, 0, dark ? 0x141314 : 0x1e1c1c); }
+    }
     else if (DECOR_FILES[p.type]) {
       // ของตกแต่งคมชัด (campus-models.ts DECOR_FILES): รถ supercar มอเตอร์ไซค์ แบบบ้าน — ยังโหลดไม่เสร็จ = รูปทรงสำรอง
       const dc = campusDecor(p.type, def.w);
@@ -1415,11 +1423,50 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     for (let i = 0; i < poleTops.length - 1; i++) { if (poleTops[i].distanceTo(poleTops[i + 1]) > 32) continue; for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-0.6, -0.9], [0.6, -0.9]]) { const a = poleTops[i].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), c = poleTops[i + 1].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), mid = a.clone().lerp(c, 0.5); mid.y -= 0.7; pts.push(a, mid, mid, c); } }
     if (pts.length) { const wire = new THREE.LineBasicMaterial({ color: K.wire }); wire.userData.base = 0.8; part.mats.push(wire as Mat); part.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), wire)); }
   }
+  if (dogs.length) dogLife(part, dogs, !!live && !live.still);
   if (live && !live.still) parkingArrivals(part, list, dark, K, live.people);
   if (live && !live.still) martLife(part, list, martDoors, live.people);
   if (waters.length && live && !live.still) { part.live ??= []; if (!part.live.length) { const d0 = new THREE.Object3D(); d0.visible = false; part.group.add(d0); part.live.push(d0); } const prevW = part.update; part.update = (ts, dt) => { prevW?.(ts, dt); for (const wm of waters) (wm.userData.time as { value: number }).value = ts; }; }
   b.build(part);
   return part;
+}
+type DogRig = { obj: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; id: number };
+/**
+ * ชีวิตของสุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-16): นอนประจำจุดที่วาง (ท่าในรูปตัวจริง หลับตา หายใจ) → ลุกยืน → เดินวนเป็นวงกลมรัศมี DOG_R หนึ่งรอบ กลับมาที่เดิม → นั่ง → นอน
+ * ทุกตัวเริ่มคนละจังหวะ (ตามรหัสของชิ้น) · ความเร็วเดินตรงกับคลิป (ก้าวละ ~0.18 ม. ต่อรอบ 1.1 วิ × timeScale) เท้าไม่ไถล · ทางเดินวงกลมไม่หลบของ — วางในที่โล่ง
+ * ลดการเคลื่อนไหว/ภาพย่อในคลัง = นอนนิ่ง
+ */
+const DOG_R = 2.2, DOG_WALK_RATE = 1.6, DOG_SPEED = 0.26;
+function dogLife(part: EnvPart, dogs: DogRig[], moving: boolean) {
+  part.live ??= [];
+  const st = dogs.map((dg) => {
+    const act = (n: string) => (dg.clips[n] ? dg.mixer.clipAction(dg.clips[n]) : null);
+    const A: Record<string, THREE.AnimationAction | null> = { lie: act("lie"), stand: act("stand"), sit: act("sit"), walk: act("walk") };
+    A.lie?.play(); if (A.walk) A.walk.timeScale = DOG_WALK_RATE;
+    part.live!.push(dg.obj); dg.mixer.update(0.01);
+    const home = dg.obj.position.clone(), yaw0 = dg.obj.rotation.y, seed = Math.abs(dg.id);
+    // วงเดิน: เริ่มและจบที่จุดวาง ออกเดินไปทางหัว (+x ของชิ้น) เลี้ยวซ้ายวนกลับ
+    const fx = Math.cos(yaw0), fz = -Math.sin(yaw0), cx = home.x - fz * DOG_R, cz = home.z + fx * DOG_R;
+    const a0 = Math.atan2(home.z - cz, home.x - cx), dir = Math.sign(-Math.sin(a0) * fx + Math.cos(a0) * fz) || 1;
+    return { dg, A, cur: "lie", home, yaw0, seed, cx, cz, a0, dir };
+  });
+  if (!moving) return;
+  const LAP = (2 * Math.PI * DOG_R) / DOG_SPEED, prev = part.update;
+  part.update = (ts, dt) => {
+    prev?.(ts, dt);
+    for (const s of st) {
+      const L = 50 + (s.seed % 5) * 11, T = L + 3 + LAP + 6, t = (ts + s.seed * 17) % T;
+      const want = t < L ? "lie" : t < L + 3 ? "stand" : t < L + 3 + LAP ? "walk" : "sit";
+      if (want !== s.cur && s.A[want]) { const to = s.A[want]!; to.reset().play(); s.A[s.cur]?.crossFadeTo(to, 0.7, false); s.cur = want; }
+      const o = s.dg.obj;
+      if (want === "walk") {
+        const a = s.a0 + s.dir * ((t - L - 3) / LAP) * Math.PI * 2;
+        o.position.set(s.cx + Math.cos(a) * DOG_R, s.home.y, s.cz + Math.sin(a) * DOG_R);
+        const tx = -Math.sin(a) * s.dir, tz = Math.cos(a) * s.dir; o.rotation.y = Math.atan2(-tz, tx);
+      } else { o.position.copy(s.home); o.rotation.y = s.yaw0; }
+      s.dg.mixer.update(dt);
+    }
+  };
 }
 /** ทางเข้าโถงหน้าอาคาร 115 (ทางเท้าริมซอย → ประตูกระจกอัตโนมัติ) — ปลายทางของคนที่ขับรถมาจอด */
 const TO_115: Pt[] = [[SOI, 3.2], [20.2, 3.2], [16, 4.2], [11.6, 4.4]];

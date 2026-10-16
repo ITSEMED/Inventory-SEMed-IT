@@ -11,8 +11,8 @@ import { BANGCHAK_PIECES, pieceCenter, pieceSize } from "./bangchak-pieces.pure"
 
 export type CampusSizing = "len" | "area" | "dep" | "none";
 /** หมวดของของนอกอาคารในแถบคลัง — เดิมรวมเป็นหมวดเดียว 34 ชิ้น ต้องเลื่อนหายาว */
-export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light" | "bangchak";
-export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "เสาไฟและกล้อง" }, { key: "bangchak", label: "ปั๊มบางจาก" }];
+export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light" | "bangchak" | "animal";
+export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "เสาไฟและกล้อง" }, { key: "bangchak", label: "ปั๊มบางจาก" }, { key: "animal", label: "สัตว์" }];
 export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง (CAMPUS_GROUPS) — ไม่ใส่ = สิ่งปลูกสร้าง */ group?: CampusGroup }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
@@ -104,6 +104,8 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
     const hint = p.empty ? `ปรับหน้ากว้างได้ · วางที่ x ปั๊ม ${cx >= 0 ? "+" : "−"} ${Math.abs(cx)} หมุนเท่าปั๊ม = แนวเดียวกับร้านข้างเคียง · ${face}` : `${w} × ${d} ม. · ตำแหน่งเดิม: x ปั๊ม ${cx >= 0 ? "+" : "−"} ${Math.abs(cx)} · z ปั๊ม ${cz >= 0 ? "+" : "−"} ${Math.abs(cz)} หมุนเท่าปั๊ม${face ? ` · ${face}` : ""}`;
     return { type: p.type, label: p.label, hint, w, d, h: p.h, size: p.empty ? "dep" : "none", group: "bangchak" };
   }),
+  // สุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-16 จากรูปตัวจริง — docs/floorplan-dog/README.md): โมเดลมีโครงกระดูก ท่านอน ยืน นั่ง เดิน · นอนประจำจุดแล้วลุกเดินวนรอบจุดเป็นพัก ๆ (campus-env dogLife)
+  { type: "dog", label: "สุนัขประจำตึก (ดำแต้มน้ำตาล)", hint: "นอนประจำจุด ลุกเดินวนรอบจุดเป็นพัก ๆ · หัวหัน +x ของชิ้น", w: 0.98, d: 0.6, h: 0.85, size: "none", group: "animal" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
