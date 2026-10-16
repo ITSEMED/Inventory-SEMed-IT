@@ -295,17 +295,17 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
   /** เมนู "มุมมอง" ของแถบเครื่องมือ · quality = คุณภาพภาพที่เลือกไว้ (เมนูถูกถอดออกจากหน้าเมื่อปิด จึงต้องจำค่าเอง) */
   const [viewMenu, setViewMenu] = useState(false);
   /**
-   * คุณภาพภาพ (จำในเครื่อง nxfp-quality): ตัวเลข = เพดาน devicePixelRatio · ultra = โหมดโชว์ (scene/ultra.ts — docs/handoff-floorplan-ultra.md)
+   * คุณภาพภาพ (ไม่จำในเครื่อง — เริ่ม "สมดุล" ทุกครั้ง): ตัวเลข = เพดาน devicePixelRatio · ultra = โหมดโชว์ (scene/ultra.ts — docs/handoff-floorplan-ultra.md)
    * ultraTier = ระดับที่ใช้อยู่ (3 = C เต็ม · ลดลงเองเมื่อเครื่องช้า ไม่จำ) · ultraState = สถานะการโหลด · ultraAsk = ป๊อปอัปก่อนเปิด
    * โหมดแก้ไข = ภาพปกติชั่วคราว (ผู้ใช้ตัดสิน 2569-10-14) ออกแล้วกลับเป็น Ultra · ในอาคาร/ในชั้น = ภาพปกติ (Ultra ทำเฉพาะระดับแคมปัส —
    * วัดแล้วระดับอาคารที่สภาพแวดล้อมจางโปร่งแสงทั้งฉากได้แค่ ~30 fps)
    */
-  const [quality, setQualityState] = useState<Quality>("2");
+  // เปิดหน้าเริ่มที่ "สมดุล" ทุกครั้ง ไม่จำค่าที่เลือกครั้งก่อน (ผู้ใช้สั่ง 2569-10-16 — เดิมจำ Ultra/Extreme ไว้ แล้วเปิดเมนูมาค้างไปพักหนึ่งเพราะต้องคอมไพล์ภาพหนักตั้งแต่โหลด)
+  const [quality, setQualityState] = useState<Quality>("1.25");
   const [ultraTier, setUltraTier] = useState<1 | 2 | 3 | 4>(3);
   const [ultraState, setUltraState] = useState<"loading" | "on" | "fail" | null>(null);
   const [ultraAsk, setUltraAsk] = useState<"ultra" | "extreme" | null>(null);
-  useEffect(() => { try { const q = localStorage.getItem("nxfp-quality"); if (QUALITY_ROWS.some(([v]) => v === q)) { setQualityState(q as Quality); if (q === "ultra" || q === "extreme") setUltraTier(MODE_TIER[q]); } } catch { /* ไม่มีที่เก็บ = สูง */ } }, []);
-  const pickQuality = (q: Quality) => { setQualityState(q); if (q === "ultra" || q === "extreme") setUltraTier(MODE_TIER[q]); try { localStorage.setItem("nxfp-quality", q); } catch { /* ไม่จำก็ได้ */ } };
+  const pickQuality = (q: Quality) => { setQualityState(q); if (q === "ultra" || q === "extreme") setUltraTier(MODE_TIER[q]); };
   const askUltra = (m: "ultra" | "extreme") => { let skip = false; try { skip = localStorage.getItem(`nxfp-${m}-noask`) === "1"; } catch { /* ถามทุกครั้ง */ } if (skip) pickQuality(m); else { setUltraAsk(m); setViewMenu(false); } };
   const ultraSlow = () => {
     if (ultraTier > 1) { const t = (ultraTier - 1) as 1 | 2 | 3; setUltraTier(t); toast.message(`ลดคุณภาพภาพเป็น ${tierName(t)} แล้ว`, { description: "เครื่องวาดได้ต่ำกว่า 45 fps ต่อเนื่อง 5 วินาที · กลับไปเลือกเองได้ที่ มุมมอง → คุณภาพภาพ" }); }
@@ -436,7 +436,13 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
     document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
   }, [arm, rename, deskArm, propArm, openArm, camArm]);
   useEffect(() => {
-    const ch = () => { if (!document.fullscreenElement) { setHud(false); setFsEl(null); setPresent(null); } };
+    // เต็มจอ: ขอ Keyboard Lock (Chrome/Edge) ให้หน้ารับ Ctrl+W/A/S/D และ Space แทนเบราว์เซอร์ — ปุ่มบินขึ้นลงของ floor-scene (Ctrl+W เดิมปิดแท็บ) · ไม่ล็อก Esc = ออกเต็มจอได้ตามปกติ
+    type KbLock = { lock?(codes: string[]): Promise<void>; unlock?(): void };
+    const kb = (navigator as Navigator & { keyboard?: KbLock }).keyboard;
+    const ch = () => {
+      if (document.fullscreenElement) { kb?.lock?.(["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight"]).catch(() => {}); return; }
+      kb?.unlock?.(); setHud(false); setFsEl(null); setPresent(null);
+    };
     document.addEventListener("fullscreenchange", ch); return () => document.removeEventListener("fullscreenchange", ch);
   }, []);
   function toggleHud() {
@@ -1365,7 +1371,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                     ))}
                   </div>
                 )}
-                <p className="nxfb-hint">{pan ? "ลากเพื่อเลื่อนผัง" : "ลากเพื่อหมุน · Shift+ลาก หรือคลิกขวาลากเพื่อเลื่อน"} · เลื่อนล้อเพื่อซูม · เส้นสาย จุดวิ่ง และการเดินของคนเป็นภาพประกอบ</p>
+                <p className="nxfb-hint">{pan ? "ลากเพื่อเลื่อนผัง" : "ลากเพื่อหมุน · Shift+ลาก หรือคลิกขวาลากเพื่อเลื่อน"} · เลื่อนล้อเพื่อซูม{fsEl && level === "campus" ? " · W A S D เดิน · Space บินขึ้น · Ctrl ดิ่งลง · Shift เร็วขึ้น" : ""} · เส้นสาย จุดวิ่ง และการเดินของคนเป็นภาพประกอบ</p>
               </>}>
               {level === "campus" && <>
                 {buildings.map((x, i) => x.floors.length > 0 && (

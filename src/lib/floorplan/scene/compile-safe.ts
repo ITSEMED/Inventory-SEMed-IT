@@ -55,6 +55,16 @@ export function compileSafe(renderer: THREE.WebGLRenderer, scene: THREE.Object3D
         }
       } finally { part = []; if (target !== undefined) renderer.setRenderTarget(prev); }
       if (i < reps.length) { setTimeout(step, 0); return; }
+      upload();
+    };
+    // ส่งลายผิวขึ้นการ์ดจอทีละช่วงก่อนวาดจริง (2569-10-16): เดิมลายผิวทุกแผ่น (ป้ายร้าน canvas ของปั๊ม ลายของโมเดล) ขึ้นในเฟรมแรกพร้อมกัน ~1.2–1.7 วิ = เปิดเมนูแล้วค้าง
+    const texs: THREE.Texture[] = [], seenTex = new Set<THREE.Texture>();
+    for (const o of reps) for (const x of [(o as THREE.Mesh).material].flat() as THREE.Material[]) for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture && !seenTex.has(v as THREE.Texture)) { seenTex.add(v as THREE.Texture); texs.push(v as THREE.Texture); }
+    let ti = 0;
+    const upload = () => {
+      const t0 = performance.now();
+      while (ti < texs.length && performance.now() - t0 < SLICE_MS) { const t = texs[ti++]; if (t.image) try { renderer.initTexture(t); } catch { /* ลายผิวที่ถูกทิ้งระหว่างรอ — ข้าม */ } }
+      if (ti < texs.length) { setTimeout(upload, 0); return; }
       if (renderer.extensions.has("KHR_parallel_shader_compile")) check(); else setTimeout(check, 10);
     };
     step();

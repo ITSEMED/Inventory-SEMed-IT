@@ -19,7 +19,7 @@ import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, 
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
-import { buildBangchak, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors } from "./bangchak";
+import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors } from "./bangchak";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -1069,7 +1069,8 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "walkway") box(w, 0.08, d, 0, -0.03, 0, K.walk, true);
     else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
-    else if (p.type === "bangchak") {
+    else if (p.type === "bangchak" || p.type === "cockpit") {
+      // Cockpit (ชนิด cockpit — แยกจากท้ายปั๊ม 2569-10-16 รอบ 9) ใช้ชุดตัวช่วยเดียวกัน
       // ปั๊มบางจาก (scene/bangchak.ts) — ป้ายเป็นแผ่นลายผิวของมันเอง (ไม่ผ่าน batch) วัสดุเข้า part.mats ให้จางตามสภาพแวดล้อม
       const plane = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const sm = new THREE.MeshLambertMaterial({ map, color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), sm)); };
       // จอ LED ป้ายราคา: วัสดุไม่รับแสง (สว่างเองทั้งกลางวันกลางคืน · Ultra ไม่เปลี่ยนวัสดุชนิดนี้) — กลางคืน bloom จับเป็นไฟเรือง
@@ -1088,7 +1089,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         if (model && hasVehicleHQ(mKey)) { model.forEach((q) => q.geo.dispose()); if (!lotMat) { lotMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); lotMat.userData.base = 1; part.mats.push(lotMat as Mat); } vehicleRig(part, lotMat, mKey, { len: 4.6 }, VEHICLE.car, (kk, c) => generalTone(kk, c ?? DARK_PART, paint, dark, K.glass)).set(cm, 0, true); return; }
         model?.forEach((q) => q.geo.dispose()); parked(VEHICLE.car(), x, z, rotY, tone);
       };
-      buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, pane, lit, dark, glass: K.glass,
+      (p.type === "cockpit" ? buildCockpit : buildBangchak)({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, pane, lit, dark, glass: K.glass,
         car: realCar, moto: (x, z, rotY, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, rotY, tone + 2); },
         filled: (r, i) => parkingBayFilled(p.id, i, r, p.fill ?? fillDefault("bangchak")) });
       for (const [color, list] of litGeo) { const lm = new THREE.MeshBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Mesh(mergeGeometries(list), lm)); list.forEach((g) => g.dispose()); }
@@ -1631,7 +1632,21 @@ type MartDoor = { p: CampusProp; holder: THREE.Group; leaves: THREE.Group[]; ope
 /** บานกระจกเลื่อนคู่ + บานติดตายสองข้าง แทนแผ่นกระจกประตูของไฟล์ (ซ่อนแผ่นเดิม) — บานซ้ายเลื่อนไป +z บานขวาไป −z ซ้อนหลังบานติดตาย */
 function martDoor(part: EnvPart, obj: THREE.Object3D, m: THREE.Matrix4, dark: boolean, p: CampusProp): MartDoor {
   obj.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && (me.material as THREE.Material).name === "Gray_Glass_1") me.visible = false; });
-  const D = MART.door, h = D.top - 0.02, frame = new THREE.MeshLambertMaterial({ color: dark ? 0x6d7378 : 0xb8bec4 }), glass = new THREE.MeshLambertMaterial({ color: 0xa9c6d3, transparent: true, opacity: 0.3, depthWrite: false });
+  // กรอบขาวของบานประตูในไฟล์อยู่ใน mesh รวมของตัวอาคาร (หลายวัสดุ — material_0, Silver, Concrete_rough_02 ฯลฯ) — ผู้ใช้แจ้ง 2569-10-16 ว่ากรอบขาวด้านนอกไม่เลื่อนตาม เลื่อนแค่บานที่ฉากวาดเอง
+  // ตัดสามเหลี่ยมที่อยู่ในช่องประตูทั้งหมด (ระหว่างวงกบซ้าย-ขวา ใต้คานบน) ออกจาก mesh นั้น — วงกบ ธรณี และคานที่พาดเต็มช่องมีจุดยอดนอกช่องจึงยังอยู่ · บานที่วาดเองใช้กรอบขาวแทน
+  const D = MART.door;
+  obj.updateMatrixWorld(true);
+  const inv = obj.matrixWorld.clone().invert(), v3 = new THREE.Vector3();
+  obj.traverse((o) => {
+    const me = o as THREE.Mesh, g = me.geometry;
+    if (!me.isMesh || g.userData.doorCut) return;
+    const toObj = inv.clone().multiply(me.matrixWorld), pos = g.attributes.position, inside = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) { v3.fromBufferAttribute(pos, i).applyMatrix4(toObj); inside[i] = v3.x > D.x - 0.26 && v3.x < D.x + 0.34 && v3.z > D.z0 + 0.08 && v3.z < D.z1 - 0.08 && v3.y > -0.01 && v3.y < D.top + 0.03 ? 1 : 0; }
+    const idx = g.index ? g.index.array : Array.from({ length: pos.count }, (_, i) => i), keep: number[] = [];
+    for (let t = 0; t < idx.length; t += 3) if (!(inside[idx[t]] && inside[idx[t + 1]] && inside[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    g.setIndex(keep); g.userData.doorCut = true;
+  });
+  const h = D.top - 0.02, frame = new THREE.MeshLambertMaterial({ color: dark ? 0x8f9398 : 0xf2f3f5 }), glass = new THREE.MeshLambertMaterial({ color: 0xa9c6d3, transparent: true, opacity: 0.3, depthWrite: false });
   frame.userData.base = 1; glass.userData.base = 0.3; part.mats.push(frame as Mat, glass as Mat);
   /** บานหนึ่งบาน (กระจก + กรอบอลูมิเนียม) กว้าง z0…z1 ที่ระนาบ x */
   const leaf = (x: number, z0: number, z1: number) => {

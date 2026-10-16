@@ -968,6 +968,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       const f = (walkKeys.has("w") ? 1 : 0) - (walkKeys.has("s") ? 1 : 0), s = (walkKeys.has("d") ? 1 : 0) - (walkKeys.has("a") ? 1 : 0);
       const v = clamp(cur.r * 0.9, 1.5, 60) * (walkKeys.has("shift") ? 2.5 : 1) * dt, sy = Math.sin(cur.yaw), cy = Math.cos(cur.yaw);
       goal.x = clamp(goal.x + (-sy * f + cy * s) * v, home.x - PAN_MAX, home.x + PAN_MAX); goal.z = clamp(goal.z + (-cy * f - sy * s) * v, home.z - PAN_MAX, home.z + PAN_MAX);
+      // บินขึ้นลง (Space / Ctrl — เฉพาะเต็มจอ ดู onKey): ยกจุดเล็งทั้งจุด กล้องขึ้นตาม · ไม่ต่ำกว่าพื้น ไม่สูงเกิน 300 ม.
+      const u = (walkKeys.has("space") ? 1 : 0) - (walkKeys.has("control") ? 1 : 0);
+      if (u) goal.y = clamp(goal.y + u * Math.max(v, 3 * dt * (walkKeys.has("shift") ? 2.5 : 1)), 0, 300);
     }
     // ซูมใกล้ (มองรอบตัว): ตามเป้าเร็วขึ้น มุมมองไม่หน่วงตามมือ · ทุกค่าใช้อัตราเดียวกัน ไม่งั้นตำแหน่งกล้องแกว่งระหว่างหมุน
     const kc = lv === "campus" && zoom > 4 && !reduce ? 1 - Math.exp(-dt * 14) : k;
@@ -1089,11 +1092,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     };
   };
   // โมเดลสำเร็จรูปของของวางรอบแคมปัส (รถ ต้นไม้) โหลดตามหลัง — เสร็จแล้วสร้างของวางใหม่หนึ่งรอบ ระหว่างรอใช้รูปทรงที่ปั้นด้วยโค้ด
-  if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) { buildCampus(); warmThenFlush(); } });
+  // รวมการสร้างใหม่: ไฟล์โมเดลทยอยมาถึงหลายชุด (ของวาง · รถคมชัด · ของตกแต่ง) ห่างกันไม่กี่ร้อยมิลลิวินาที — เดิมสร้างของวางใหม่ทุกชุด (ชุดละ ~0.5–2 วิ บล็อกหน้าเว็บ)
+  // และของตกแต่งสร้างซ้ำสองรอบ (build() สร้างของวางให้อยู่แล้ว) = เปิดเมนูแล้วค้างเป็นพัก ๆ (ผู้ใช้แจ้ง 2569-10-16) · ตอนนี้รอเงียบ 0.4 วิแล้วสร้างครั้งเดียว
+  let rebuildTimer: ReturnType<typeof setTimeout> | undefined, rebuildAll = false;
+  const rebuildSoon = (all: boolean) => { rebuildAll ||= all; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(() => { if (dead) return; if (rebuildAll) build(); else buildCampus(); rebuildAll = false; warmThenFlush(); }, 400); };
+  if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) rebuildSoon(false); });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
-  onHQModelsReady(() => { if (!dead && campusModelsReady()) { buildCampus(); warmThenFlush(); } });
-  // ของตกแต่งคมชัด (รถ supercar แบบบ้าน) โหลดเมื่อมีชิ้นในผัง — เสร็จแล้ววาดของวางใหม่ · เลิกฟังตอนปิดฉาก (dispose)
-  const offDecor = onDecorReady(() => { if (!dead) { build(); buildCampus(); warmThenFlush(); } });
+  onHQModelsReady(() => { if (!dead && campusModelsReady()) rebuildSoon(false); });
+  // ของตกแต่งคมชัด (รถ supercar แบบบ้าน ของในชั้น) โหลดเมื่อมีชิ้นในผัง — เสร็จแล้ววาดใหม่ทั้งฉาก (build สร้างของวางด้วย) · เลิกฟังตอนปิดฉาก (dispose)
+  const offDecor = onDecorReady(() => { if (!dead) rebuildSoon(true); });
 
   function aimRay(e: MouseEvent) {
     const r = viewEl.getBoundingClientRect();
@@ -1293,11 +1300,17 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   };
   // ปุ่ม W A S D (+ Shift) — ไม่ทำงานตอนพิมพ์ในช่องกรอกหรือมีหน้าต่างเปิด และตอนกดคู่ Ctrl/Alt/Meta · ปล่อยหมดเมื่อหน้าต่างเสียโฟกัส
   const WALK = new Set(["w", "a", "s", "d"]);
+  // โหมดเต็มจอ (ผู้ใช้ขอ 2569-10-16 "เหมือนในเกม"): Space บินขึ้นแนวดิ่ง · Ctrl ดิ่งลง · Shift เร็วขึ้น (กดก่อนหรือหลังก็ได้) · Ctrl+W/A/S/D ใช้เดินพร้อมดิ่งได้
+  // (Ctrl+W ปิดแท็บของเบราว์เซอร์ — nx-floorplan ขอ Keyboard Lock ตอนเข้าเต็มจอเพื่อรับคีย์นี้แทน) · นอกเต็มจอ Space/Ctrl ทำงานแบบเดิมของหน้า
+  const flying = () => !!document.fullscreenElement && level() === "campus";
   const onKey = (e: KeyboardEvent) => {
-    const k = e.key.toLowerCase();
-    if (e.type === "keyup") { walkKeys.delete(k === "shift" ? "shift" : k); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], [role='dialog']")) return;
-    if (WALK.has(k) || (k === "shift" && walkKeys.size)) { walkKeys.add(k); if (WALK.has(k)) e.preventDefault(); }
+    const k = e.key === " " ? "space" : e.key.toLowerCase();
+    if (e.type === "keyup") { walkKeys.delete(k); if (k === "space" && flying()) e.preventDefault(); return; }
+    if (e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], [role='dialog']")) return;
+    const fly = flying();
+    if (fly && (k === "space" || k === "control")) { walkKeys.add(k); e.preventDefault(); return; }
+    if (e.ctrlKey && !fly) return;
+    if (WALK.has(k) || (k === "shift" && (walkKeys.size || fly))) { walkKeys.add(k); if (WALK.has(k)) e.preventDefault(); }
   };
   const onBlurKeys = () => walkKeys.clear();
   const onContext = (e: MouseEvent) => e.preventDefault();

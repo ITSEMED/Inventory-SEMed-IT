@@ -176,12 +176,14 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
           }
           diffuseColor.rgb *= mix(vec3(1.0), tn, uStr);
           float wetM = uWet * uWetK * smoothstep(0.6, 0.9, bw.y) * step(0.0, uN.y);
-          float puddle = smoothstep(0.42, 0.62, texture2D(uRgh, vUW.xz / 37.0 + 0.31).g);
+          // ฝนตก: ผิวเปียกทั่วไป = หมาด (เงาน้อย สะท้อนจาง) · เฉพาะแอ่งน้ำเป็นกระจก — ผู้ใช้แจ้ง 2569-10-16 ว่าถนน Extreme สะท้อนทั้งเส้นเหมือนน้ำท่วม
+          // (เดิมผิวนอกแอ่ง roughness 0.32 + สะท้อน 30–54% · แอ่งครอบ ~ครึ่งถนน) — ลดแอ่งเหลือเป็นหย่อม ผิวนอกแอ่ง roughness 0.58 สะท้อน ~6–10%
+          float puddle = smoothstep(0.5, 0.64, texture2D(uRgh, vUW.xz / 37.0 + 0.31).g);
           diffuseColor.rgb *= 1.0 - 0.38 * wetM;`)
         .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
           float tr = texture2D(uRgh, uvX).g * bw.x + texture2D(uRgh, uvY).g * bw.y + texture2D(uRgh, uvZ).g * bw.z;
           roughnessFactor = mix(roughnessFactor, roughnessFactor * (0.55 + tr * 0.6), uStr);
-          roughnessFactor = mix(roughnessFactor, mix(0.32, 0.04, puddle), wetM);`)
+          roughnessFactor = mix(roughnessFactor, mix(0.58, 0.05, puddle), wetM);`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           {
             vec3 tX = texture2D(uNrm, uvX).xyz * 2.0 - 1.0, tY = texture2D(uNrm, uvY).xyz * 2.0 - 1.0, tZ = texture2D(uNrm, uvZ).xyz * 2.0 - 1.0;
@@ -197,7 +199,7 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
             vec4 rp = uReflMat * vec4(vUW, 1.0); vec2 ruv = rp.xy / rp.w + (texture2D(uNrm, uvY).xy - 0.5) * 0.012 * (1.0 - puddle) + ign * uReflPx;
             vec3 rc = texture2D(uRefl, ruv).rgb; float ndv = clamp(dot(normalize(cameraPosition - vUW), uN), 0.0, 1.0);
             float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
-            outgoingLight = mix(outgoingLight, rc, wetM * (1.0 - smoothstep(0.15, 0.85, vUW.y - ${REFL_Y.toFixed(2)})) * clamp((0.3 + 0.7 * puddle) * (0.45 + 0.55 * fr) * 1.8, 0.0, 0.94));
+            outgoingLight = mix(outgoingLight, rc, wetM * (1.0 - smoothstep(0.15, 0.85, vUW.y - ${REFL_Y.toFixed(2)})) * clamp((0.06 + 0.94 * puddle) * (0.45 + 0.55 * fr) * 1.6, 0.0, 0.9));
           }
           #include <opaque_fragment>`);
     };
