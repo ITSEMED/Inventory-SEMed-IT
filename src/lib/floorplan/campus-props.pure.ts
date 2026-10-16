@@ -2,16 +2,17 @@
  * ของวางระดับแคมปัสของผังอาคาร 3 มิติ — กำแพง รั้ว ลานจอดรถ ต้นไม้ ป้อมยาม ฯลฯ ที่ผู้ใช้วางรอบอาคารเอง (สถานที่จริงเปลี่ยนได้ ภาพดาวเทียมตามไม่ทัน)
  * ตรรกะล้วน ไม่แตะ three.js · ตัวปั้นอยู่ที่ scene/campus-env.ts (buildCampusProps)
  * พิกัด = เมตรบนพื้นแคมปัส จุดกำเนิดคือกึ่งกลางอาคารหลัก (115) · +x ตะวันออก · +z ใต้ — ระบบเดียวกับ CAMPUS_POS ใน floor-view.pure.ts
- * size: "len" = ปรับความยาวได้ (w) · "area" = ปรับได้ทั้งกว้าง (w) และลึก (d) · "none" = ขนาดตายตัว
+ * size: "len" = ปรับความยาวได้ (w) · "area" = ปรับได้ทั้งกว้าง (w) และลึก (d) · "dep" = ปรับได้เฉพาะลึก (d — หน้ากว้างของห้องร้านว่างในปั๊ม) · "none" = ขนาดตายตัว
  * tall = ปรับความสูงได้ (CampusProp.h เป็นเมตร · null = ความสูงของคลัง) — ตัวปั้นยืดทั้งชิ้นตามแกนตั้ง
  * เฟอร์นิเจอร์ของในอาคาร (props.pure.ts) วางนอกอาคารได้ด้วยชนิด "f:<ชนิดของเฟอร์นิเจอร์>" (furniture = ชนิดเดิม) — ขนาดตายตัว ปรับความสูงได้
  */
 import { PROP_CATALOG } from "./props.pure";
+import { BANGCHAK_PIECES, pieceCenter, pieceSize } from "./bangchak-pieces.pure";
 
-export type CampusSizing = "len" | "area" | "none";
+export type CampusSizing = "len" | "area" | "dep" | "none";
 /** หมวดของของนอกอาคารในแถบคลัง — เดิมรวมเป็นหมวดเดียว 34 ชิ้น ต้องเลื่อนหายาว */
-export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light";
-export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "เสาไฟและกล้อง" }];
+export type CampusGroup = "wall" | "ground" | "car" | "green" | "build" | "light" | "bangchak";
+export const CAMPUS_GROUPS: { key: CampusGroup; label: string }[] = [{ key: "wall", label: "รั้วและกำแพง" }, { key: "ground", label: "พื้นและถนน" }, { key: "car", label: "รถและที่จอด" }, { key: "green", label: "ต้นไม้และสวน" }, { key: "build", label: "สิ่งปลูกสร้าง" }, { key: "light", label: "เสาไฟและกล้อง" }, { key: "bangchak", label: "ปั๊มบางจาก" }];
 export interface CampusPropDef { type: string; label: string; hint: string; w: number; d: number; h: number; size: CampusSizing; tall?: boolean; furniture?: string; /** หมวดในแถบคลัง (CAMPUS_GROUPS) — ไม่ใส่ = สิ่งปลูกสร้าง */ group?: CampusGroup }
 export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "wall", label: "กำแพงทึบ", hint: "ปรับความยาวได้", w: 12, d: 0.3, h: 2.2, size: "len" },
@@ -94,8 +95,15 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
   { type: "bld-bar", label: "ร้านเหล้า (เปิดหลังคา เห็นข้างใน)", hint: "", w: 19.14, d: 10.89, h: 3.9, size: "none" },
   // ปั๊มบางจาก สาขาเลียบคลองรังสิต (ผู้ใช้สั่ง 2569-10-16 แทนปั๊มสำเร็จรูปสีส้มเดิม "gasstation") — ปั้นด้วยโค้ดใน scene/bangchak.ts · หน้าปั๊ม (ทางเข้า-ออก ด้าน −z ของชิ้น) หันเข้าซอย
   // ร้าน Cockpit แยกจากท้ายปั๊ม (ผู้ใช้ขอ 2569-10-16 ให้ขยับได้เอง) — หน้าร้านหัน −z (หมุน 0) · ตำแหน่งเดิม = x ปั๊ม − 8 · z ปั๊ม + 98
-  { type: "cockpit", label: "ร้าน Cockpit (ซ่อมรถ เปลี่ยนยาง ถ่ายน้ำมันเครื่อง)", hint: "22 × 14 ม. · ท้ายปั๊มบางจาก: x ปั๊ม − 8 · z ปั๊ม + 98 หมุน 0", w: 22, d: 14, h: 7.5, size: "none" },
-  { type: "bangchak", label: "ปั๊มบางจาก (หัวจ่าย ร้านขายของชำ ห้องน้ำ ร้านอาหาร ร้านซักผ้า)", hint: "40 × 250 ม. · วางที่ x 1 z −413.5 หมุน 0 = หน้าซอยติดถนน 44 กึ่งกลางระหว่างสองซอย", w: 40, d: 250, h: 12.2, size: "none" },
+  { type: "cockpit", label: "ร้าน Cockpit (ซ่อมรถ เปลี่ยนยาง ถ่ายน้ำมันเครื่อง)", hint: "22 × 14 ม. · ท้ายปั๊มบางจาก: x ปั๊ม − 8 · z ปั๊ม + 98 หมุน 0", w: 22, d: 14, h: 7.5, size: "none", group: "bangchak" },
+  // ร้านในปั๊มแยกเป็นชิ้นของมันเอง 2569-10-16 รอบ 10 (bangchak-pieces.pure.ts) — ชิ้นปั๊มเหลือลานโล่ง หลังคาหัวจ่าย ป้าย ลานจอด
+  { type: "bangchak", label: "ปั๊มบางจาก (ลาน หลังคาหัวจ่าย ป้าย ลานจอด — ร้านเป็นชิ้นแยก)", hint: "40 × 250 ม. · วางที่ x 1 z −413.5 หมุน 0 = หน้าซอยติดถนน 44 กึ่งกลางระหว่างสองซอย", w: 40, d: 250, h: 14.8, size: "none", group: "bangchak" },
+  ...BANGCHAK_PIECES.map((p): CampusPropDef => {
+    const [cx, cz] = pieceCenter(p), [w, d] = pieceSize(p);
+    const face = p.side < 0 ? "หน้าร้านหัน +x" : p.side > 0 ? "หน้าร้านหัน −x" : "";
+    const hint = p.empty ? `ปรับหน้ากว้างได้ · วางที่ x ปั๊ม ${cx >= 0 ? "+" : "−"} ${Math.abs(cx)} หมุนเท่าปั๊ม = แนวเดียวกับร้านข้างเคียง · ${face}` : `${w} × ${d} ม. · ตำแหน่งเดิม: x ปั๊ม ${cx >= 0 ? "+" : "−"} ${Math.abs(cx)} · z ปั๊ม ${cz >= 0 ? "+" : "−"} ${Math.abs(cz)} หมุนเท่าปั๊ม${face ? ` · ${face}` : ""}`;
+    return { type: p.type, label: p.label, hint, w, d, h: p.h, size: p.empty ? "dep" : "none", group: "bangchak" };
+  }),
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },
@@ -132,7 +140,9 @@ export const FOREST_FILL_DEFAULT = 1;
 /** ชนิดที่มีค่า fill และค่าตั้งต้น */
 /** ปั๊มบางจาก: สัดส่วนช่องจอดหน้าร้านที่มีรถ (ผู้ใช้สั่ง 2569-10-16 ให้ปรับได้เหมือนลานจอด) */
 export const BANGCHAK_FILL_DEFAULT = 0.5;
-export const FILL_TYPES: Record<string, number> = { parking: PARKING_FILL_DEFAULT, forest: FOREST_FILL_DEFAULT, bangchak: BANGCHAK_FILL_DEFAULT };
+export const FILL_TYPES: Record<string, number> = { parking: PARKING_FILL_DEFAULT, forest: FOREST_FILL_DEFAULT, bangchak: BANGCHAK_FILL_DEFAULT, ...Object.fromEntries(BANGCHAK_PIECES.filter((p) => p.stalls).map((p) => [p.type, BANGCHAK_FILL_DEFAULT])) };
+/** ชิ้นของปั๊มบางจากที่ตั้งจำนวนรถจอดได้ (ตัวปั๊ม: ลานข้างและลานหลัง · ร้าน: ช่องจอดหน้าร้าน) */
+export const isBangchakFill = (type: string) => type !== "parking" && type !== "forest" && type in FILL_TYPES;
 export const fillDefault = (type: string) => FILL_TYPES[type] ?? PARKING_FILL_DEFAULT;
 /** ช่องจอด (แถว r ลำดับ i) ของลานชิ้นนี้มีรถไหม — สุ่มแบบคงที่ตามรหัสของชิ้นและช่อง เพิ่มสัดส่วนแล้วช่องเดิมยังมีรถอยู่ (เติมเพิ่ม ไม่สลับ) */
 export function parkingBayFilled(id: number, i: number, r: number, fill: number | null | undefined): boolean {
@@ -154,7 +164,7 @@ export function normalizeCampusProp<T extends Omit<CampusProp, "id">>(p: T): T |
   const rotation = (((Math.round(p.rotation / CAMPUS_ROT_STEP) * CAMPUS_ROT_STEP) % 360) + 360) % 360;
   return {
     ...p, x: clamp(snap(p.x), -CAMPUS_RANGE, CAMPUS_RANGE), z: clamp(snap(p.z), -CAMPUS_RANGE, CAMPUS_RANGE), rotation,
-    w: def.size === "none" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
+    w: def.size === "none" || def.size === "dep" ? def.w : clamp(snap(p.w), CAMPUS_MIN, CAMPUS_MAX), d: def.size === "area" || def.size === "dep" ? clamp(snap(p.d), CAMPUS_MIN, CAMPUS_MAX) : def.d,
     ...("fill" in p || p.type in FILL_TYPES ? { fill: p.type in FILL_TYPES && typeof p.fill === "number" && Number.isFinite(p.fill) ? clamp(Math.round(Math.round(p.fill / PARKING_FILL_STEP) * PARKING_FILL_STEP * 100) / 100, 0, 1) : null } : {}),
     h: def.tall && typeof p.h === "number" && Number.isFinite(p.h) && Math.abs(p.h - def.h) > 0.049 ? clamp(Math.round(p.h * 10) / 10, Math.round(def.h * CAMPUS_H_MIN * 10) / 10, Math.round(def.h * CAMPUS_H_MAX * 10) / 10) : null,
   };

@@ -19,7 +19,8 @@ import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, 
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
-import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_DOORS, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors } from "./bangchak";
+import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_DOORS, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors, type BangchakKit } from "./bangchak";
+import { BANGCHAK_PIECE, pieceAt, pieceCenter } from "../bangchak-pieces.pure";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -951,7 +952,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     // ซ่อนแยกได้จากเมนูมุมมอง: ต้นไม้/ป่า/พื้นที่รก = "tree" · ร้านค้าหน้าบ้าน (บ้านข้างเคียง) = "house"
     b.layer(p.type === "tree" || p.type === "forest" || p.type === "wild" || p.type === "swamp" ? "tree" : p.type === "shop" ? "house" : null, p.type === "tree");
     if (p.type === "tree") (part.trees ??= []).push({ x: p.x, z: p.z, h: p.h ?? CAMPUS_PROP_BY_TYPE.tree?.h ?? 6, spin: p.id * 1.3, kind: "real" });
-    const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180));
+    const m = new THREE.Matrix4().makeTranslation(p.x, -0.25, p.z).multiply(new THREE.Matrix4().makeRotationY((p.rotation * Math.PI) / 180)), m0 = m;
     // ความสูงที่ผู้ใช้ตั้ง (ชนิดที่ def.tall): ยืดทั้งชิ้นตามแกนตั้ง
     const sy = def.tall && p.h ? p.h / def.h : 1; if (sy !== 1) m.multiply(new THREE.Matrix4().makeScale(1, sy, 1));
     // ตัวปั้นในกรอบของชิ้นงาน (กลางชิ้นอยู่ที่จุดกำเนิด ยาวตามแกน x) แล้วย้ายไปตำแหน่งจริง
@@ -1069,9 +1070,14 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     else if (p.type === "walkway") box(w, 0.08, d, 0, -0.03, 0, K.walk, true);
     else if (p.type === "lawn") box(w, 0.05, d, 0, -0.04, 0, K.grass, true);
     else if (p.type === "gravel") box(w, 0.06, d, 0, -0.04, 0, dark ? 0x3a3d43 : 0x8d9095, true);
-    else if (p.type === "bangchak" || p.type === "cockpit") {
-      // Cockpit (ชนิด cockpit — แยกจากท้ายปั๊ม 2569-10-16 รอบ 9) ใช้ชุดตัวช่วยเดียวกัน
+    else if (p.type === "bangchak" || p.type === "cockpit" || BANGCHAK_PIECE[p.type]) {
+      // Cockpit (ชนิด cockpit — แยกจากท้ายปั๊ม 2569-10-16 รอบ 9) และชิ้นร้านของปั๊ม (bc-* — แยก 2569-10-16 รอบ 10) ใช้ชุดตัวช่วยเดียวกัน
       // ปั๊มบางจาก (scene/bangchak.ts) — ป้ายเป็นแผ่นลายผิวของมันเอง (ไม่ผ่าน batch) วัสดุเข้า part.mats ให้จางตามสภาพแวดล้อม
+      // ชิ้นร้าน: ตัวปั้นเขียนด้วยพิกัดในปั๊ม → เลื่อนทั้งชิ้นให้กึ่งกลางของช่วงร้านอยู่ที่จุดกำเนิดของชิ้น (กรอบเลือก/ลากตรงกับตัวร้าน)
+      const pc = BANGCHAK_PIECE[p.type], [pcx, pcz] = pc ? pieceCenter(pc) : [0, 0], m = pcx || pcz ? m0.clone().multiply(new THREE.Matrix4().makeTranslation(-pcx, 0, -pcz)) : m0;
+      const box = (bw: number, h: number, bd: number, x: number, y0: number, z: number, color: number, flat = false) => b.geo(color, new THREE.BoxGeometry(bw, h, bd).translate(x, y0 + h / 2, z).applyMatrix4(m), flat);
+      const cyl = (r: number, h: number, x: number, y0: number, z: number, color: number, rTop = r) => b.geo(color, new THREE.CylinderGeometry(rTop, r, h, 10).translate(x, y0 + h / 2, z).applyMatrix4(m));
+      const lightAt = (lx: number, ly: number, lz: number, r: number) => { if (!dark) return; const v = new THREE.Vector3(lx, ly, lz).applyMatrix4(m); pools.push([v.x, v.z, r]); if (ly > 0.5) { glows.push(v); glowR.push(r); } };
       const plane = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const sm = new THREE.MeshLambertMaterial({ map, color: K.tint }); sm.userData.base = 1; part.mats.push(sm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), sm)); };
       // จอ LED ป้ายราคา: วัสดุไม่รับแสง (สว่างเองทั้งกลางวันกลางคืน · Ultra ไม่เปลี่ยนวัสดุชนิดนี้) — กลางคืน bloom จับเป็นไฟเรือง
       const glow = (map: THREE.Texture, pw: number, ph: number, x: number, y: number, z: number, rotY: number) => { const gm = new THREE.MeshBasicMaterial({ map }); gm.userData.base = 1; part.mats.push(gm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y, z).applyMatrix4(m), gm)); };
@@ -1089,9 +1095,10 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
         if (model && hasVehicleHQ(mKey)) { model.forEach((q) => q.geo.dispose()); if (!lotMat) { lotMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); lotMat.userData.base = 1; part.mats.push(lotMat as Mat); } vehicleRig(part, lotMat, mKey, { len: 4.6 }, VEHICLE.car, (kk, c) => generalTone(kk, c ?? DARK_PART, paint, dark, K.glass)).set(cm, 0, true); return; }
         model?.forEach((q) => q.geo.dispose()); parked(VEHICLE.car(), x, z, rotY, tone);
       };
-      (p.type === "cockpit" ? buildCockpit : buildBangchak)({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, pane, lit, dark, glass: K.glass,
+      const kit: BangchakKit = { box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, pane, lit, dark, glass: K.glass,
         car: realCar, moto: (x, z, rotY, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, rotY, tone + 2); },
-        filled: (r, i) => parkingBayFilled(p.id, i, r, p.fill ?? fillDefault("bangchak")) });
+        filled: (r, i) => parkingBayFilled(p.id, i, r, p.fill ?? fillDefault(p.type)) };
+      if (p.type === "cockpit") buildCockpit(kit); else buildBangchak(kit, p.type, { w, d });
       for (const [color, list] of litGeo) { const lm = new THREE.MeshBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Mesh(mergeGeometries(list), lm)); list.forEach((g) => g.dispose()); }
     }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
@@ -1550,16 +1557,26 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       // เก้าอี้พลาสติกของพนักงาน (บนเกาะ สูง 0.14)
       const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.42, 12).translate(seat[0], -0.25 + 0.14 + 0.21, seat[1]), stoolMat); stool.castShadow = true; part.group.add(stool);
     });
-    // ลูกค้าและพนักงานในร้าน (BANGCHAK_PEOPLE · ผู้ใช้สั่ง 2569-10-16): ลูกค้าลงจากรถที่จอดนิ่งหน้าร้าน (ช่องที่มีรถใกล้ประตูที่สุด — ตาม fill เดียวกับตัวปั้น) เดินเข้าร้านแล้วกลับไปที่รถ
-    // พนักงานยืนหลังเคาน์เตอร์ · ทางเดินกระเบื้องยกพื้น 0.14 ม. (ys) · ไม่ผูกกับรถที่วิ่ง จึงต่อท้าย specs หลังคนที่คู่กับรถทั้งหมด (shopPeople)
-    const fill = p.fill ?? fillDefault("bangchak"), Wp = (pts: Pt[]) => pts.map(([x, z]) => W(x, z)), yaw = (a: Pt, b2: Pt) => Math.atan2(b2[0] - a[0], b2[1] - a[1]);
+  }
+  // ลูกค้าและพนักงานในร้านของปั๊ม (BANGCHAK_PEOPLE · ผู้ใช้สั่ง 2569-10-16) — แยกร้านเป็นชิ้น 2569-10-16 รอบ 10: คน ประตู และพนักงานไปอยู่กับชิ้นร้านที่ประตู/จุดยืนอยู่ (pieceAt)
+  // ลูกค้าลงจากรถที่จอดนิ่งหน้าร้าน (ช่องที่มีรถใกล้ประตูที่สุด — ตาม fill ของชิ้นร้านเดียวกับตัวปั้น) เดินเข้าร้านแล้วกลับไปที่รถ · รถจอดอยู่หน้าร้านอื่น (ไปห้องน้ำ) = โผล่ที่ขอบทางเดิน
+  // พนักงานยืนหลังเคาน์เตอร์ · ทางเดินกระเบื้องยกพื้น 0.14 ม. (ys) · ไม่ผูกกับรถที่วิ่ง จึงต่อท้าย specs หลังคนที่คู่กับรถทั้งหมด (shopPeople)
+  for (const p of list) {
+    const pc = BANGCHAK_PIECE[p.type]; if (!pc || pc.empty || pc.side === 0) continue;
+    const th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id), [pcx, pcz] = pieceCenter(pc);
+    // พิกัดในปั๊ม → โลก (ชิ้นเลื่อนกึ่งกลางของช่วงร้านไปที่จุดกำเนิด)
+    const W = (px: number, pz: number): Pt => { const lx = px - pcx, lz = pz - pcz; return [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c]; };
+    const mine = (pt: readonly [number, number]) => pieceAt(pt[0], pt[1])?.type === p.type;
+    const fill = p.fill ?? fillDefault(p.type), Wp = (pts: Pt[]) => pts.map(([x, z]) => W(x, z)), yaw = (a: Pt, b2: Pt) => Math.atan2(b2[0] - a[0], b2[1] - a[1]);
     BANGCHAK_PEOPLE.visits.forEach((v, k) => {
+      if (!mine(v.door)) return;
       const cur = BANGCHAK_CURB[v.side], onWalk = ([x]: Pt) => (x >= Math.min(...cur.walk) && x <= Math.max(...cur.walk) ? 0.14 : 0);
       let local: Pt[];
       if (v.seat) local = v.route;
       else {
         let best: number | null = null;
-        for (let z = v.z0 + 0.2, i = 0; z + 2.5 <= v.z1 + 0.01; z += 2.5, i++) { const cz = z + 1.25; if (parkingBayFilled(p.id, i, v.row, fill) && (best === null || Math.abs(cz - v.door[1]) < Math.abs(best - v.door[1]))) best = cz; }
+        // ช่องจอดของร้านนี้เท่านั้น (ลูกค้าห้องน้ำจอดหน้าร้านอื่น — คนละชิ้น คนละ fill)
+        if (mine([cur.car, (v.z0 + v.z1) / 2])) for (let z = v.z0 + 0.2, i = 0; z + 2.5 <= v.z1 + 0.01; z += 2.5, i++) { const cz = z + 1.25; if (parkingBayFilled(p.id, i, v.row, fill) && (best === null || Math.abs(cz - v.door[1]) < Math.abs(best - v.door[1]))) best = cz; }
         const sz = best === null ? v.door[1] : best + (v.door[1] >= best ? 1.25 : -1.25);
         local = [...(best === null ? [] : [[cur.car, sz] as Pt]), [cur.edge, sz], v.door, ...v.route];
       }
@@ -1568,7 +1585,8 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
         look: id * 5 + k * 11 + 90, hideSeated: !v.seat, hideAway: !!v.hide, faceAt: W(...v.face), ys: local.map(onWalk) });
     });
     for (const d of BANGCHAK_DOORS) {
-      const holder = new THREE.Group(), half = d.w / 2, h = 2.4, x = d.x + 0.07 * d.face, y0 = 0.14;
+      if (!mine([d.x, d.z])) continue;
+      const holder = new THREE.Group(), inner = new THREE.Group(), half = d.w / 2, h = 2.4, x = d.x + 0.07 * d.face, y0 = 0.14;
       const leaf = (z0: number, z1: number) => {
         const g = new THREE.Group(), w = z1 - z0, zc = (z0 + z1) / 2, fr: THREE.BufferGeometry[] = [];
         for (const y of [y0, y0 + h - 0.07]) fr.push(new THREE.BoxGeometry(0.05, 0.07, w).translate(x, y + 0.035, zc));
@@ -1579,10 +1597,10 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
         return g;
       };
       const leaves = [leaf(d.z - half, d.z), leaf(d.z, d.z + half)];
-      holder.add(...leaves); holder.position.set(p.x, -0.25, p.z); holder.rotation.y = th; part.group.add(holder);
+      inner.add(...leaves); inner.position.set(-pcx, 0, -pcz); holder.add(inner); holder.position.set(p.x, -0.25, p.z); holder.rotation.y = th; part.group.add(holder);
       pumpDoors.push({ leaves, c: W(d.x + 0.4 * d.face, d.z), half, open: 0 });
     }
-    BANGCHAK_PEOPLE.staff.forEach((s, k) => { const path = Wp(s.route); shopPeople.push({ path, len: lens(path), seat: path[0], seatYaw: 0, sit: 6 + (k % 3) * 2, stay: s.stay, ph: k * 23 + id * 5, look: id + k * 13 + 140, hideSeated: true, hideAway: false, shirt: s.shirt, faceAt: W(...s.face) }); });
+    BANGCHAK_PEOPLE.staff.forEach((s, k) => { if (!mine(s.route[0])) return; const path = Wp(s.route); shopPeople.push({ path, len: lens(path), seat: path[0], seatYaw: 0, sit: 6 + (k % 3) * 2, stay: s.stay, ph: k * 23 + id * 5, look: id + k * 13 + 140, hideSeated: true, hideAway: false, shirt: s.shirt, faceAt: W(...s.face) }); });
   }
   // คนในร้านของปั๊มอยู่ท้าย specs และไม่ส่งเข้าเซนเซอร์คนเดิน (รถ/ประตู) — พนักงานหลังเคาน์เตอร์แถวร้าน −x ห่างเลนซอยข้างปั๊มไม่ถึง 1 ม. (ปั๊มกว้าง 40 ม. ชิดซอย)
   // จำลอง 2569-10-16: รถในซอยเห็นพนักงานเดินในร้านเป็นคนข้ามถนน หยุดรอค้างทั้งซอย

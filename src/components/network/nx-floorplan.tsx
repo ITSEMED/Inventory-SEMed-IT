@@ -16,7 +16,7 @@ import { buildWalkGrid, corridorY, deskSeat, deskWalk, doorFront, findPath, room
 import { bucketPlaced } from "@/lib/floorplan/prop-list.pure";
 import { CHECK_STATION_TYPES, clampPropScale, DEVICE_PROP_BY_CATEGORY, PROP_BY_TYPE, PROP_CATALOG, PROP_GROUPS, PROP_ROT_STEP, PROP_SCALE_MAX, PROP_SCALE_MIN, PROP_COLORS, PROP_SNAP, propFootprint, propStaffSeats, propTone, propVisitSpot, type PropGroup } from "@/lib/floorplan/props.pure";
 import { clampOpeningPos, OPENING_BY_TYPE, OPENING_CATALOG, OPENING_MAX_W, OPENING_MIN_W, type EdOpening } from "@/lib/floorplan/editor.pure";
-import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, FOREST_FILL_DEFAULT, PARKING_FILL_DEFAULT, BANGCHAK_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { BUILTIN_PARTS, CAMPUS_GROUPS, CAMPUS_PROP_BY_TYPE, CAMPUS_PROP_CATALOG, CAMPUS_ROT_STEP, CAMPUS_SNAP, normalizeCampusProp, FOREST_FILL_DEFAULT, PARKING_FILL_DEFAULT, BANGCHAK_FILL_DEFAULT, PARKING_FILL_STEP, parkingBays, isBangchakFill, type CampusGroup, type CampusProp } from "@/lib/floorplan/campus-props.pure";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
@@ -118,7 +118,7 @@ const OpeningIcon = ({ type }: { type: string }) => (
 const deskName = (d: { id: number; code: string | null }) => d.code?.trim() || (d.id < 0 ? "โต๊ะใหม่" : `D-${String(d.id).padStart(3, "0")}`);
 const CampusGlyph = () => <i className="nxfp-g nxfb-dk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V8l2-2 2 2v12M15 20V8l2-2 2 2v12M3 12h18M3 16h18" /></svg></i>;
 const campusLabel = (p: { type: string }) => CAMPUS_PROP_BY_TYPE[p.type]?.label ?? p.type;
-const campusSize = (p: CampusProp) => { const s = CAMPUS_PROP_BY_TYPE[p.type]?.size; return s === "area" ? `${p.w} × ${p.d} ม.` : s === "len" ? `ยาว ${p.w} ม.` : "ขนาดตายตัว"; };
+const campusSize = (p: CampusProp) => { const s = CAMPUS_PROP_BY_TYPE[p.type]?.size; return s === "area" ? `${p.w} × ${p.d} ม.` : s === "len" ? `ยาว ${p.w} ม.` : s === "dep" ? `หน้ากว้าง ${p.d} ม.` : "ขนาดตายตัว"; };
 type CampusArm = { type: string; w: number; d: number; rotation: number; /** ความสูงที่ตั้งไว้ก่อนวาง (ไม่ใส่ = ความสูงของคลัง) */ h?: number | null; /** id ของชิ้นที่กำลังย้าย (ไม่มี = วางชิ้นใหม่ วางซ้ำได้) */ move?: number };
 const DeskGlyph = () => <i className="nxfp-g nxfb-dk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9h18M5 9v9M19 9v9M9 9v5h6V9" /></svg></i>;
 const styleOf = (code: string) => CAT[code] ?? FALLBACK;
@@ -1351,7 +1351,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 const ctl = (label: string, k: "w" | "d" | "h", dv: number, val: string) => (
                   <span className="nxfp-armsz" key={k}>{label} {val} ม.<button className="nxfp-ic" aria-label={`${label} ลดลง`} onClick={() => step(k, -dv)}>−</button><button className="nxfp-ic" aria-label={`${label} เพิ่มขึ้น`} onClick={() => step(k, dv)}>+</button></span>
                 );
-                return <>{def.size !== "none" && ctl(def.size === "len" ? "ยาว" : "กว้าง", "w", 1, String(camArm.w))}{def.size === "area" && ctl("ลึก", "d", 1, String(camArm.d))}{def.tall && ctl("สูง", "h", 0.2, (camArm.h ?? def.h).toFixed(1))}</>;
+                return <>{(def.size === "len" || def.size === "area") && ctl(def.size === "len" ? "ยาว" : "กว้าง", "w", 1, String(camArm.w))}{def.size === "area" && ctl("ลึก", "d", 1, String(camArm.d))}{def.size === "dep" && ctl("หน้ากว้าง", "d", 1, String(camArm.d))}{def.tall && ctl("สูง", "h", 0.2, (camArm.h ?? def.h).toFixed(1))}</>;
               })()}
               <button className="nx-chip" onClick={() => setCamArm({ ...camArm, rotation: (camArm.rotation + CAMPUS_ROT_STEP) % 360 })}>หมุน 15°</button>
                   <button className="nx-chip" onClick={() => { if (camArm.move !== undefined) setCamSel(camArm.move); setCamArm(null); }}>{camArm.move !== undefined ? "ยกเลิก" : "เลิกวาง"}</button>
@@ -1479,7 +1479,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
               <div className="nxfp-bitems">
                 {level === "campus" && camItems.map((t) => { const c = CAMPUS_PROP_BY_TYPE[t], src = c.furniture ? thumbs[c.furniture] : camThumbs[t]; return (
                   <button key={t} title={c.hint || undefined} aria-pressed={!!camArm && camArm.move === undefined && camArm.type === t} onClick={() => pickCampus(t)}>
-                    {src ? <img src={src} alt="" /> : <i className="th" aria-hidden="true" />}<span>{c.label}</span>{!c.furniture && <em>{c.size === "none" ? (c.tall ? "ปรับสูงได้" : "ขนาดตายตัว") : c.size === "len" ? "ปรับยาวได้" : "ปรับกว้างลึกได้"}</em>}
+                    {src ? <img src={src} alt="" /> : <i className="th" aria-hidden="true" />}<span>{c.label}</span>{!c.furniture && <em>{c.size === "none" ? (c.tall ? "ปรับสูงได้" : "ขนาดตายตัว") : c.size === "len" ? "ปรับยาวได้" : c.size === "dep" ? "ปรับหน้ากว้างได้" : "ปรับกว้างลึกได้"}</em>}
                   </button>
                 ); })}
                 {level === "campus" && camItems.length === 0 && <p className="msg">{cq ? `ไม่พบของที่ชื่อมีคำว่า “${catQ.trim()}” ในคลัง` : "หมวดนี้ยังไม่มีของ"}</p>}
@@ -1785,10 +1785,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                       {[0, 90, 180, 270].map((a) => <button key={a} aria-pressed={selCam.rotation === a} onClick={() => changeCampus(selCam, { rotation: a })}>{a}°</button>)}
                     </div>
                     <div className="nxfp-sep" />
-                    <div className="nxfp-tfh"><b>ขนาด</b><span>{def.size === "none" ? (def.tall ? "ปรับได้เฉพาะความสูง" : "ชิ้นนี้ขนาดตายตัว") : def.size === "len" ? "ปรับความยาว" : "ปรับกว้างและลึก"}</span></div>
+                    <div className="nxfp-tfh"><b>ขนาด</b><span>{def.size === "none" ? (def.tall ? "ปรับได้เฉพาะความสูง" : "ชิ้นนี้ขนาดตายตัว") : def.size === "len" ? "ปรับความยาว" : def.size === "dep" ? "ปรับหน้ากว้างของร้าน (ตามแนวลึกของปั๊ม)" : "ปรับกว้างและลึก"}</span></div>
                     <div className="nxfp-tfg three">
-                      <NumField label={def.size === "area" ? "กว้าง" : "ยาว"} unit="ม." value={selCam.w} disabled={def.size === "none"} onCommit={(v) => changeCampus(selCam, { w: v })} />
-                      <NumField label="ลึก" unit="ม." value={selCam.d} disabled={def.size !== "area"} onCommit={(v) => changeCampus(selCam, { d: v })} />
+                      <NumField label={def.size === "area" ? "กว้าง" : "ยาว"} unit="ม." value={selCam.w} disabled={def.size === "none" || def.size === "dep"} onCommit={(v) => changeCampus(selCam, { w: v })} />
+                      <NumField label={def.size === "dep" ? "หน้ากว้าง" : "ลึก"} unit="ม." value={selCam.d} disabled={def.size !== "area" && def.size !== "dep"} onCommit={(v) => changeCampus(selCam, { d: v })} />
                       <NumField label="สูง" unit="ม." step={0.1} value={selCam.h ?? def.h} disabled={!def.tall} onCommit={(v) => changeCampus(selCam, { h: v })} />
                     </div>
                     {selCam.type === "forest" && <>
@@ -1799,10 +1799,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                         <NumField label="ต้นไม้" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? FOREST_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
                       </div>
                     </>}
-                    {selCam.type === "bangchak" && <>
+                    {isBangchakFill(selCam.type) && <>
                       {/* ปั๊มบางจาก: จำนวนรถที่จอดหน้าร้านและลานหลังปั๊ม (ผู้ใช้สั่ง 2569-10-16) */}
                       <div className="nxfp-sep" />
-                      <div className="nxfp-tfh"><b>รถที่จอดในปั๊ม</b><span>0% = ไม่มีรถจอด · 100% = เต็มทุกช่อง</span></div>
+                      <div className="nxfp-tfh"><b>{selCam.type === "bangchak" ? "รถที่จอดในปั๊ม" : "รถที่จอดหน้าร้าน"}</b><span>0% = ไม่มีรถจอด · 100% = เต็มทุกช่อง</span></div>
                       <div className="nxfp-tfg">
                         <NumField label="จอดอยู่" unit="%" step={PARKING_FILL_STEP * 100} value={Math.round((selCam.fill ?? BANGCHAK_FILL_DEFAULT) * 100)} onCommit={(v) => changeCampus(selCam, { fill: Math.max(0, Math.min(100, v)) / 100 })} />
                       </div>

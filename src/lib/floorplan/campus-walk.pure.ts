@@ -6,6 +6,7 @@
  * ของที่ครอบจุดต้นหรือปลายของช่วงไม่นับ (คนลงจากมอเตอร์ไซค์ในแถวจอด เดินออกจากป้อม)
  */
 import { isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "./campus-props.pure";
+import { BANGCHAK_PIECES, BANGCHAK_PUMP_SOLIDS, bangchakSolids } from "./bangchak-pieces.pure";
 
 export type Pt = [number, number];
 export const WALK_CELL = 0.5, WALK_PAD = 0.2;
@@ -16,8 +17,9 @@ const inCost = (r: CostRect[], x: number, z: number) => r.some((c) => x >= c.x0 
 /**
  * หลังคาจอดรถ (ลอดใต้ได้) · ไม้กั้นรถ · ประตูรั้วบานเล็ก (เปิดเองเมื่อคนเดินมาถึง) · ทางลาดมีราว (เดินขึ้นได้)
  * ปั๊มบางจาก (bangchak): ทั้งแปลง 40 × 250 ม. รวมลานและทางรถ — นับทั้งกล่องจะขวางทางทั้งหมด ของแข็งข้างในอยู่ใน SOLIDS
+ * ชิ้นร้านของปั๊ม (bc-*): ชิ้นรวมทางเดินและช่องจอดหน้าร้าน — ของแข็งคือตัวร้าน (bangchakSolids) · หลังคาผ้าใบลอยเหนือหัว ไม่กันทาง
  */
-const WALK_THROUGH = new Set(["canopy", "gate", "wicket", "ramp", "bangchak", "bld-mall"]);
+const WALK_THROUGH = new Set(["canopy", "gate", "wicket", "ramp", "bangchak", "bld-mall", ...BANGCHAK_PIECES.map((p) => p.type)]);
 /**
  * ของที่กินที่บนพื้นน้อยกว่าขนาดของชิ้น (ชิ้นวัดที่กิ่งหรือแขนด้านบน): เสาไฟ เสาไฟฟ้า กล้องบนเสา ต้นไม้ — คนและรถลอดใต้ได้ นับเฉพาะโคนเสาหรือลำต้น [กว้าง, ลึก]
  * เดิมนับเต็มความกว้างของแขนเสาไฟฟ้า (2.4 ม.) คนจึงเดินอ้อมลงไปกลางถนน
@@ -29,10 +31,10 @@ export interface WalkBox { x: number; z: number; hw: number; hd: number; c: numb
 
 /**
  * ของแข็งภายในชิ้นที่เดินผ่านได้ทั้งผืน (WALK_THROUGH) — กล่องในพิกัดของชิ้น [กลาง x, กลาง z, กว้าง, ลึก] (handoff-floorplan.md 1.4.3)
- * ปั๊มบางจาก (ตรงกับ scene/bangchak.ts BANGCHAK): อาคารร้านแถวยาว · เกาะหัวจ่าย 6 เกาะ · ป้ายเสาสูง · ร้านกาแฟ · แถวร้านแยกเป็นช่วง (ช่องว่าง 2 ม. สองข้างห้องน้ำ ลาน EV เดินผ่านได้ — 2569-10-16 รอบ 9) · Cockpit แยกเป็นชนิด cockpit แล้ว
+ * ปั๊มบางจาก (ตรงกับ scene/bangchak.ts — ค่าอยู่ที่ bangchak-pieces.pure.ts): เกาะหัวจ่าย ตู้พนักงาน เกาะกลาง ป้ายราคา ศาล · ร้านแต่ละร้านเป็นชิ้นของมันเอง (bangchakSolids) · Cockpit แยกเป็นชนิด cockpit
  */
 const SOLIDS: Record<string, [number, number, number, number][]> = {
-  bangchak: [[-14.5, -70.5, 11, 55], [-14.5, -35, 11, 12], [-14.5, -2, 11, 22], [-14.75, -20, 10.5, 14], [-17.4, 16.5, 0.4, 14], [16.2, -21.5, 6.4, 81], ...[-112, -103, -94].map((z): [number, number, number, number] => [11, z, 7.2, 1.4]), [7.7, -103, 1.8, 1.6], [2.5, -122.15, 7, 5.7], [-9.6, -123.4, 0.5, 2.2], [-13.2, -123.6, 1.4, 1.4], [19.85, -97.25, 0.3, 54.5], [19.85, -20, 0.3, 89], [19.85, 78, 0.3, 93]],
+  bangchak: BANGCHAK_PUMP_SOLIDS,
 };
 
 export function walkObstacles(props: (Pick<CampusProp, "type" | "x" | "z" | "rotation" | "w" | "d"> & { id?: number; fill?: number | null })[], pad = WALK_PAD): WalkBox[] {
@@ -42,7 +44,7 @@ export function walkObstacles(props: (Pick<CampusProp, "type" | "x" | "z" | "rot
     return { x: p.x, z: p.z, hw: fw / 2 + pad, hd: fd / 2 + pad, c: Math.cos(t), s: Math.sin(t) };
   }), ...props.flatMap((p) => {
     const t = (p.rotation * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
-    return (SOLIDS[p.type] ?? []).map(([lx, lz, w, d]) => ({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, hw: w / 2 + pad, hd: d / 2 + pad, c, s }));
+    return (SOLIDS[p.type] ?? bangchakSolids(p.type, p.w, p.d) ?? []).map(([lx, lz, w, d]) => ({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, hw: w / 2 + pad, hd: d / 2 + pad, c, s }));
   }), ...parkedCarBoxes(props, pad)];
 }
 
