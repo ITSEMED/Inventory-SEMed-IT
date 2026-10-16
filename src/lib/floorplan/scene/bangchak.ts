@@ -19,18 +19,23 @@ export const BANGCHAK = {
   median: { x0: -1, x1: 6, z0: -125, z1: -119.3 }, pylon: { x: 4.6, z: -121.2 }, price: { x: -9.6, z: -123.4 }, shrine: { x: -13.2, z: -123.6 },
   /** ร้านแถวยาวฝั่ง −x: ตัวอาคาร x0…x1 · ทางเดินกระเบื้องถึง walk · ช่องจอดลึก 5 ม. ถึง stall */
   row: { x0: -20, x1: -9, walk: -6.4, stall: -1.4, h: 4.6 },
+  // ลำดับจากหน้าปั๊มไปหลัง (ผู้ใช้ให้ 2569-10-16 พร้อมรูปหน้าร้าน): Lemon Farm · KFC · เงินติดล้อ (4 ม.) · เจ๊แดง (8 ม.) · ช่องว่าง 2 ม. · ห้องน้ำหญิง (ซ้ายเมื่อหันหน้าเข้าร้าน = +z) ชาย (−z) ด้านหน้าเป็นอ่างล้างมือกระจกส่อง
+  // · ห้องน้ำคนพิการ 2 ม. · ทางเดิน 1 ม. ไปโถปัสสาวะด้านหลัง · Inthanin (ศาลา B.inthanin) · ข้าวแกงครัวสยาม · ติ่มซำ (เห็นในรูปถ่ายเดิม ผู้ใช้ไม่ได้ระบุลำดับ — วางท้ายแถว)
   shops: [
-    { z0: -98, z1: -80, title: "Lemon Farm", sub: "Organic & Healthy", kind: "lemon", bg: "#2f7a3a" },
-    { z0: -80, z1: -58, title: "KFC", sub: "", kind: "kfc", bg: "#c8102e" },
-    { z0: -58, z1: -50, title: "ห้องน้ำ", sub: "ชาย · หญิง · ผู้พิการ", kind: "wc", bg: "#6fb93a" },
-    { z0: -50, z1: -32, title: "ติ่มซำ ศาลาแดง", sub: "อาหาร และเครื่องดื่ม", kind: "dimsum", bg: "#d6242c" },
-    { z0: -32, z1: -8, title: "ข้าวแกงครัวสยาม", sub: "อาหารไทย", kind: "siam", bg: "#ffffff" },
-    { z0: -8, z1: 18, title: "เจ๊แดงสามย่าน", sub: "ก๋วยเตี๋ยวเรือ · บะหมี่เกี๊ยว", kind: "food", bg: "#d33a2c" },
+    { z0: -98, z1: -80, title: "Lemon Farm", sub: "Organic & Sustainable", kind: "lemon", bg: "#b5776b" },
+    { z0: -80, z1: -58, title: "KFC", sub: "", kind: "kfc", bg: "#9e1b2a" },
+    { z0: -58, z1: -54, title: "เงินติดล้อ", sub: "", kind: "loan", bg: "#1f5fbf" },
+    { z0: -54, z1: -46, title: "เจ๊แดง สามย่าน", sub: "", kind: "jaedang", bg: "#ffffff" },
+    { z0: -46, z1: -44, title: "", sub: "", kind: "gap", bg: "#ffffff" },
+    { z0: -44, z1: -32, title: "ห้องน้ำ", sub: "", kind: "wc", bg: "#ffffff" },
+    { z0: -32, z1: -31, title: "", sub: "", kind: "gap", bg: "#ffffff" },
+    { z0: -17, z1: 5, title: "ข้าวแกงครัวสยาม", sub: "อาหารไทย", kind: "siam", bg: "#ffffff" },
+    { z0: 5, z1: 23, title: "ติ่มซำ ศาลาแดง", sub: "อาหาร และเครื่องดื่ม", kind: "dimsum", bg: "#d6242c" },
   ],
   /** ลานข้าง Lemon Farm (ระหว่างหน้าปั๊มกับหัวแถวร้าน) ตีเส้นจอดสองแถวหันหลังชนกันมีทางวิ่งกลาง (ผู้ใช้สั่ง 2569-10-16) */
   sideLot: { z0: -114, z1: -99.5 },
   /** ศาลา Inthanin ท้ายแถวฝั่ง −x */
-  inthanin: { x0: -19, x1: -9.5, z0: 21, z1: 35 },
+  inthanin: { x0: -20, x1: -9.5, z0: -31, z1: -17 },
   /** อาคารขาวสองชั้นฝั่ง +x: ตัวอาคาร x0…x1 · ทางเดินถึง walk · ช่องจอดถึง stall · ร้านชั้นล่าง (หัวอาคาร z0…z0+12 คาเฟ่กระจก) */
   annex: { x0: 13, x1: 20, z0: -62, z1: 19, h: 7.6, walk: 10.4, stall: 5.4 },
   annexShops: [
@@ -175,6 +180,40 @@ const amazonLogoTex = () => tex(256, 256, (c) => {
   c.beginPath(); c.moveTo(70, 140); c.quadraticCurveTo(128, 60, 190, 100); c.quadraticCurveTo(140, 110, 120, 160); c.closePath(); c.fill();
   c.font = FONT(30, 600); c.textAlign = "center"; c.fillText("café amazon", 128, 210);
 });
+/** หัวตู้จ่าย "Gasohol S · EVO" พื้นเขียวเข้ม */
+const evoHeaderTex = () => tex(256, 80, (c) => { c.fillStyle = "#24402a"; c.fillRect(0, 0, 256, 80); c.fillStyle = "#ffffff"; c.font = FONT(16, 500); c.textBaseline = "middle"; c.fillText("Gasohol S", 10, 40); c.fillStyle = "#8cc63f"; c.font = 'italic 800 52px "Geist", sans-serif'; c.fillText("EVO", 110, 44); });
+/** ตัวอักษร LED ขาว Lemon Farm บนผนังชมพูอิฐ */
+const lemonLedTex = () => tex(1024, 220, (c) => {
+  c.fillStyle = "#b5776b"; c.fillRect(0, 0, 1024, 220); c.fillStyle = "#f6fbff"; c.shadowColor = "#ffffff"; c.shadowBlur = 10; c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = 'italic 700 118px "Noto Sans Thai", "Geist", cursive'; c.fillText("Lemon Farm", 512, 92); c.font = FONT(44, 600); c.fillText("Organic & Sustainable", 512, 180);
+});
+/** หน้าร้าน KFC: แผ่นแดงเข้ม แถบ III ตัวอักษร KFC ขาว ป้ายถังผู้พัน */
+const kfcFacadeTex = () => tex(1024, 240, (c) => {
+  c.fillStyle = "#9e1b2a"; c.fillRect(0, 0, 1024, 240); c.strokeStyle = "#7d1420"; c.lineWidth = 3; for (let x = 0; x < 1024; x += 128) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 240); c.stroke(); }
+  c.fillStyle = "#ffffff"; c.shadowColor = "#ffffff"; c.shadowBlur = 8; for (let i = 0; i < 3; i++) c.fillRect(70 + i * 34, 30, 20, 120);
+  c.font = '800 130px "Geist", sans-serif'; c.textBaseline = "middle"; c.fillText("KFC", 560, 110); c.shadowBlur = 0;
+  c.fillStyle = "#ffffff"; c.fillRect(250, 40, 150, 170); c.fillStyle = "#c8102e"; c.fillRect(262, 40, 22, 170); c.fillRect(366, 40, 22, 170);
+  c.fillStyle = "#1c1f24"; c.beginPath(); c.arc(325, 105, 32, 0, Math.PI * 2); c.stroke(); c.lineWidth = 4; for (const x of [312, 338]) { c.beginPath(); c.arc(x, 100, 9, 0, Math.PI * 2); c.stroke(); } c.beginPath(); c.moveTo(310, 160); c.lineTo(325, 152); c.lineTo(340, 160); c.lineTo(340, 146); c.lineTo(325, 152); c.lineTo(310, 146); c.fill();
+});
+/** ป้ายเงินติดล้อบนขอบหลังคา: พื้นน้ำเงิน โลโก้ S แดง-น้ำเงินในวงกลมขาว */
+const ngernLogo = (c: CanvasRenderingContext2D, x: number, y: number, r: number) => { c.fillStyle = "#ffffff"; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.lineWidth = r * 0.28; c.strokeStyle = "#e1252b"; c.beginPath(); c.arc(x, y - r * 0.25, r * 0.4, Math.PI * 0.9, Math.PI * 2.1); c.stroke(); c.strokeStyle = "#1f5fbf"; c.beginPath(); c.arc(x, y + r * 0.25, r * 0.4, -Math.PI * 0.1, Math.PI * 1.1); c.stroke(); };
+const ngernSignTex = () => tex(1024, 240, (c) => { c.fillStyle = "#1f5fbf"; c.fillRect(0, 0, 1024, 240); ngernLogo(c, 170, 120, 80); c.fillStyle = "#ffffff"; c.font = FONT(110); c.textBaseline = "middle"; c.fillText("เงินติดล้อ", 290, 126); });
+/** ป้ายใหญ่บนหลังคา: สินเชื่อเงินด่วน */
+const ngernBoardTex = () => tex(512, 420, (c) => {
+  c.fillStyle = "#1f5fbf"; c.fillRect(0, 0, 512, 420); c.fillStyle = "#e1252b"; c.fillRect(0, 0, 512, 170); c.fillStyle = "#ffffff"; c.textAlign = "center"; c.font = FONT(74); c.fillText("สินเชื่อ", 256, 72); c.fillText("เงินด่วน", 256, 152);
+  c.font = FONT(34, 600); c.textAlign = "left"; ["รถทุกประเภท", "ประกันผ่อนสด", "พ.ร.บ."].forEach((t, i) => c.fillText("✓ " + t, 90, 220 + i * 44)); c.fillStyle = "#e8d23a"; c.fillRect(90, 350, 330, 50); c.fillStyle = "#1c1f24"; c.textAlign = "center"; c.fillText("ไม่ง้อคนค้ำ", 256, 386);
+});
+const ngernFlagTex = () => tex(96, 384, (c) => { c.fillStyle = "#1f5fbf"; c.fillRect(0, 0, 96, 384); ngernLogo(c, 48, 50, 34); c.save(); c.translate(48, 230); c.rotate(Math.PI / 2); c.fillStyle = "#ffffff"; c.font = FONT(40); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("เงินติดล้อ", 0, 0); c.restore(); });
+/** ป้ายเจ๊แดง: พื้นขาว รูปหน้าเจ๊แดงในวงกลมชมพู ชื่อร้านสีแดง สโลแกนน้ำเงิน */
+const jaedangSignTex = () => tex(1024, 240, (c) => {
+  c.fillStyle = "#ffffff"; c.fillRect(0, 0, 1024, 240); c.fillStyle = "#f2a7a0"; c.beginPath(); c.arc(140, 120, 100, 0, Math.PI * 2); c.fill();
+  // ผมทรงบ็อบสีแดงคลุมศีรษะลงข้างแก้ม · หน้า ตา คิ้ว ปากยิ้ม (ลายเส้นแดงบนพื้นชมพูแบบโลโก้จริง)
+  c.fillStyle = "#e04a3c"; c.beginPath(); c.ellipse(140, 104, 64, 70, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#fde3d6"; c.beginPath(); c.ellipse(140, 126, 44, 52, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = "#e04a3c"; c.beginPath(); c.ellipse(128, 78, 46, 22, -0.25, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "#c0392b"; c.lineWidth = 4; for (const x of [124, 158]) { c.beginPath(); c.arc(x, 118, 5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(x - 10, 104); c.lineTo(x + 10, 102); c.stroke(); }
+  c.beginPath(); c.arc(141, 146, 15, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); c.fillStyle = "#fde3d6"; c.fillRect(124, 172, 34, 30);
+  c.fillStyle = "#e1252b"; c.font = FONT(120); c.textBaseline = "middle"; c.fillText("เจ๊แดง", 290, 104); c.font = FONT(44, 600); c.fillStyle = "#1f5fbf"; c.fillText("สามย่าน", 670, 60); c.fillText("ตำนานความอร่อยแห่งสามย่าน", 290, 198);
+});
 /** ป้ายชนิดน้ำมันของเกาะ 1–3 */
 const fuelTagTex = () => [0, 1, 2].map(fuelTag1);
 /** ตัวอักษร KFC สีแดงบนพื้นโปร่ง (บนหลังคา) */
@@ -204,7 +243,7 @@ const palette = (dark: boolean) => ({
     concrete: dark ? 0x45484a : 0xbfc2be, asphalt: dark ? 0x2c2f32 : 0x8a8e92, mark: dark ? 0x9a9c98 : 0xf2f2ee, steel: dark ? 0x7f8488 : 0xd9dde0, frame: dark ? 0x55595c : 0xb5b9bc,
     black: 0x1e2124, red: dark ? 0x7a2622 : 0xd8382f, tile: dark ? 0x5c5a56 : 0xc9c3b8, soffit: dark ? 0x8a8c8a : 0xf6f6f2, paver: dark ? 0x3e4143 : 0x8f9396, bush: dark ? 0x22401f : 0x4f8f3a,
     gold: dark ? 0x7a6230 : 0xd6ab4a, soil: dark ? 0x2a2420 : 0x6b5a48, panel: dark ? 0x6c6e70 : 0xd3d4d2, membrane: dark ? 0xb4b6b3 : 0xfafaf7, wood: dark ? 0x5a4330 : 0xb98757, woodDark: dark ? 0x3e2e22 : 0x8a6240,
-    kfcRed: dark ? 0x6a1a1c : 0xc8102e, pump: dark ? 0x909391 : 0xf6f7f4, brick: dark ? 0x4a3a32 : 0x9d7a66, dimsum: dark ? 0x6e1a1e : 0xd6242c,
+    kfcRed: dark ? 0x6a1a1c : 0xc8102e, pump: dark ? 0x909391 : 0xf6f7f4, kfcDeep: dark ? 0x4a1016 : 0x9e1b2a, lemonWall: dark ? 0x5a3a34 : 0xb5776b, brick: dark ? 0x4a3a32 : 0x9d7a66, dimsum: dark ? 0x6e1a1e : 0xd6242c,
 });
 /** ชนิดผิวของสีในปั๊ม (campus-env FINISH_BY_COLOR → ultra.ts FINISH): พื้นคอนกรีตเปียกสะท้อนได้ · แอสฟัลต์ใต้หลังคา · ทางเดินกระเบื้อง · ผนังปูนฉาบ · ตู้จ่าย/เสาเหล็กมันวาว */
 export const BANGCHAK_FINISH: [finish: string, keys: (keyof ReturnType<typeof palette>)[]][] = [
@@ -237,7 +276,7 @@ export function buildBangchak(k: BangchakKit) {
   }
 
   // ── เกาะหัวจ่าย 3 เกาะ (วางขวาง ยาวตาม x) ใต้เสา 1-2-3 ──
-  const I = B.island, hl = I.len / 2, fuel = fuelTagTex(), nums = [islandNo(1), islandNo(2), islandNo(3)], dispTex = dispenserLedTex();
+  const I = B.island, hl = I.len / 2, fuel = fuelTagTex(), nums = [islandNo(1), islandNo(2), islandNo(3)], dispTex = dispenserLedTex(), evoTex = evoHeaderTex();
   I.zs.forEach((iz, n) => {
     // ฐานเกาะ: ขอบขาวสูง 0.18 คาดเขียว ปลายโค้ง
     geo(C.white, slab(I.x - hl, iz - 0.7, I.x + hl, iz + 0.7, 0.68, 0.18, 0)); geo(C.green, slab(I.x - hl + 0.05, iz - 0.65, I.x + hl - 0.05, iz + 0.65, 0.6, 0.03, 0.18));
@@ -249,18 +288,22 @@ export function buildBangchak(k: BangchakKit) {
     // ป้ายชนิดน้ำมันบนแขนเสา (เลขช่องจ่ายหัวท้าย) หันหน้าสองฝั่ง
     box(4.6, 0.75, 0.16, I.x, 3.15, iz, C.green); for (const sz of [-1, 1]) plane(fuel[n], 4.4, 0.6, I.x, 3.52, iz + sz * 0.09, sz < 0 ? Math.PI : 0);
     // ตู้จ่าย 2 ตู้ (สายสองฝั่ง): ฐานเทา ตัวขาวสูง 2.3 ม. หน้าจอดำสองชั้น หัวจ่าย 3 หัวต่อฝั่ง สายห้อยเป็นวง ครอบบนเขียว
+    // ตู้จ่าย 2 ตู้ แบบ EVO (รูป 2569-10-16): โครงขาวเปิดกลาง เสาข้างสองต้น หัวป้าย "EVO" สีเขียวเข้มบนสุด · กลางตู้จอ LED และปุ่มเลือกน้ำมัน
+    // ล่างเป็นช่องเสียบหัวจ่ายสีตามน้ำมัน (ส้ม E20 · เขียว 91 · ฟ้า 95 · กรมท่า ดีเซล) สายดำห้อยจากคานบนลงหัวจ่าย · สองฝั่งเติมได้
     for (const dx of [-1.9, 1.9]) {
       const x = I.x + dx;
-      box(1.15, 0.12, 0.7, x, 0.18, iz, C.frame); box(1.05, 2.25, 0.55, x, 0.3, iz, C.pump); box(1.1, 0.08, 0.6, x, 2.55, iz, C.green);
+      box(1.25, 0.12, 0.72, x, 0.18, iz, C.frame);
+      for (const ex of [-0.58, 0.58]) box(0.12, 2.45, 0.6, x + ex, 0.3, iz, C.pump);
+      box(1.3, 0.12, 0.62, x, 2.75, iz, C.pump); box(1.3, 0.42, 0.66, x, 2.87, iz, C.deep); for (const sz of [-1, 1]) plane(evoTex, 1.2, 0.38, x, 3.08, iz + sz * 0.335, sz < 0 ? Math.PI : 0);
+      box(1.05, 0.75, 0.42, x, 1.15, iz, C.pump); box(1.05, 0.85, 0.42, x, 0.3, iz, C.pump);
       for (const sz of [-1, 1]) {
-        const fz = iz + sz * 0.28;
-        box(0.62, 0.42, 0.03, x, 1.85, fz, C.black); box(0.62, 0.22, 0.03, x, 1.5, fz, C.black); box(0.8, 0.05, 0.035, x, 1.2, fz, C.green);
-        k.glow(dispTex, 0.56, 0.36, x, 2.06, fz + sz * 0.02, sz < 0 ? Math.PI : 0);   // จอแสดงบาท/ลิตร (LED เรืองแสง)
-        plane(logo, 0.3, 0.3, x - 0.32, 2.42, fz + sz * 0.02, sz < 0 ? Math.PI : 0);
-        for (let b = 0; b < 4; b++) box(0.11, 0.08, 0.02, x - 0.21 + b * 0.14, 1.5, fz + sz * 0.025, [0x2a7fd0, 0x1f9a6e, 0xe4572e, 0xb08a3a][b]);   // ปุ่มเลือกน้ำมันสี
-        for (const [hi, hx] of ([[0, -0.3], [1, 0], [2, 0.3]] as const)) {
-          box(0.08, 0.26, 0.09, x + hx, 0.95, fz + sz * 0.04, [0x2a7fd0, 0x2a9a4a, 0xe8b830][hi]);
-          geo(C.black, new THREE.TorusGeometry(0.22, 0.018, 5, 12, Math.PI).rotateZ(Math.PI).translate(x + hx, 0.9, fz + sz * 0.1));
+        const fz = iz + sz * 0.215, ry = sz < 0 ? Math.PI : 0;
+        k.glow(dispTex, 0.5, 0.3, x + 0.12, 1.62, fz + sz * 0.005, ry); box(0.95, 0.12, 0.02, x, 1.34, fz, C.white);
+        for (let b = 0; b < 4; b++) box(0.2, 0.1, 0.02, x - 0.32 + b * 0.21, 1.86, fz + sz * 0.005, [0xe4572e, 0x1f9a6e, 0x2a7fd0, 0x1f3f7a][b]);
+        for (let b = 0; b < 4; b++) {
+          const hx = x - 0.36 + b * 0.24, col = [0xe4572e, 0x1f9a6e, 0x2a7fd0, 0x1f3f7a][b];
+          box(0.18, 0.42, 0.04, hx, 0.55, fz + sz * 0.01, col); box(0.07, 0.22, 0.12, hx, 0.62, fz + sz * 0.07, col);
+          cyl(0.016, 1.9, hx + 0.04, 0.82, fz + sz * 0.16, C.black); geo(C.black, new THREE.TorusGeometry(0.16, 0.016, 5, 10, Math.PI).rotateZ(Math.PI).translate(hx + 0.04, 0.5, fz + sz * 0.16));
         }
       }
     }
@@ -380,67 +423,117 @@ export function buildBangchak(k: BangchakKit) {
     box(0.6, 0.85, z1 - z0 - 1.5, xf - sd * 1.5, 0, (z0 + z1) / 2, C.white); box(0.05, 1.0, z1 - z0 - 1.5, xf - sd * 1.85, 1.2, (z0 + z1) / 2, 0xdff0f5);
   };
 
+  /**
+   * ห้องน้ำ (รูป 2569-10-16): อาคารปูนขาว-เทาหลังคาแบนขอบดำ · ด้านหน้าติดทางเดินเป็นเคาน์เตอร์หินดำอ่างล้างมือเรียงยาว กระจกส่องแผ่นใหญ่ ใต้หลังคาเพอร์โกล่าเหล็กดำระแนง
+   * ฝั่ง +z (ซ้ายเมื่อหันหน้าเข้า) หญิง · ฝั่ง −z ชาย · ห้องน้ำคนพิการ 2 ม. ปลาย −z สุด (ฝั่ง Inthanin) · บานเกล็ดดำแนวตั้ง · ป้ายห้องน้ำส้ม/ฟ้า
+   */
+  const restroomBlock = (z0: number, z1: number) => {
+    const xb = R.x0, xf = R.x1, zc = (z0 + z1) / 2, L = z1 - z0, dis = z0 + 2, mid = (dis + z1) / 2;
+    box(xf - xb - 2.2, rH - 0.3, L - 0.1, (xb + xf - 2.2) / 2, 0, zc, C.white);                       // ห้องส้วมด้านหลัง (ทึบ)
+    box(0.2, rH - 0.3, mid - dis, xf - 2.2, 0, (dis + mid) / 2, C.panel); box(0.2, rH - 0.3, z1 - mid, xf - 2.2, 0, (mid + z1) / 2, C.panel);
+    box(2.2, 0.05, L, xf - 1.1, 0.01, zc, C.tile, true);
+    // เคาน์เตอร์หินดำ อ่างล้างมือ ก๊อก กระจก (ชาย/หญิงคนละชุด)
+    for (const [a, b] of [[dis + 0.4, mid - 0.6], [mid + 0.6, z1 - 0.4]] as const) {
+      box(0.65, 0.12, b - a, xf - 2.0, 0.85, (a + b) / 2, C.black); for (let z = a + 0.3; z < b; z += 0.9) box(0.04, 0.85, 0.04, xf - 1.95, 0, z, C.black);
+      for (let z = a + 0.6; z < b - 0.3; z += 1.2) { cyl(0.18, 0.08, xf - 2.0, 0.92, z, C.white); cyl(0.02, 0.25, xf - 2.25, 0.97, z, C.steel); }
+      for (let z = a + 0.4; z < b - 0.4; z += 1.6) box(0.04, 1.0, 1.3, xf - 2.12, 1.25, z + 0.65, 0xdfeff3);
+    }
+    // ป้าย: หญิง (ส้ม) ชาย (ฟ้า) · ทางเข้าห้องส้วมระหว่างสองชุด
+    box(0.06, 0.55, 0.4, xf - 2.08, 2.6, mid + 0.35, 0xee7d2b); box(0.06, 0.55, 0.4, xf - 2.08, 2.6, mid - 0.35, 0x2f6fd6);
+    box(0.1, 2.3, 1.0, xf - 2.12, 0, mid, C.black);
+    // ห้องน้ำคนพิการ 2 ม. ปลาย −z: ประตูบานเลื่อน ป้ายฟ้า · ราวจับ
+    box(xf - xb, rH - 0.3, 2, (xb + xf) / 2, 0, z0 + 1, C.white); box(0.06, 2.2, 1.2, xf + 0.02, 0, z0 + 1, C.panel); box(0.06, 0.5, 0.5, xf + 0.05, 2.5, z0 + 1, 0x2f6fd6);
+    for (const z of [z0 + 0.2, z0 + 1.8]) box(0.6, 0.04, 0.04, xf + 0.4, 0.9, z, C.steel);
+    // บานเกล็ดดำแนวตั้งช่วงบนผนัง · หลังคาแบนขอบดำ · เพอร์โกล่าเหล็กดำระแนงคลุมเคาน์เตอร์ เสาดำ
+    for (let z = dis + 0.3; z < z1 - 0.2; z += 0.35) box(0.06, 1.2, 0.08, xf - 2.15, 2.9, z, C.black);
+    box(xf - xb + 0.3, 0.35, L + 0.3, (xb + xf) / 2, rH - 0.3, zc, 0x3a3e44);
+    box(2.6, 0.12, L - 2.2, xf + 0.1, rH - 0.9, (dis + z1) / 2, C.black); for (let z = dis + 0.2; z < z1; z += 0.5) box(2.6, 0.06, 0.08, xf + 0.1, rH - 0.95, z, C.steel);
+    for (const z of [dis + 0.5, mid, z1 - 0.5]) box(0.16, rH - 0.9, 0.16, xf + 1.3, 0, z, C.black);
+    for (const z of [dis + 2, z1 - 2]) k.lit(0.6, 0.03, 0.3, xf - 1.6, rH - 1.0, z, 0xfff4dc);
+    // ทางเดิน 1 ม. ไปโถปัสสาวะด้านหลัง (ช่อง gap ถัดไป) — โถปัสสาวะติดผนังหลัง
+    for (let i = 0; i < 3; i++) box(0.35, 0.6, 0.3, xb + 0.4, 0.5, z0 - 0.5 + 0 * i, C.white);
+  };
+
   // ── ลานข้าง Lemon Farm: เส้นจอดสองแถว (หัวรถชนกำแพงด้านหน้าร้าน และหันเข้าหากัน) ทางวิ่งกลาง ──
   { const sl = B.sideLot; stalls(-20, -15.2, sl.z0, sl.z1); stalls(-5.4, -10.2, sl.z0, sl.z1); }
 
-  // ── ร้านแถวยาวฝั่ง −x: ชั้นเดียว ผนังหลังทึบ หน้าร้านกระจกกรอบดำ เสาดำเหลี่ยมริมทางเดิน กันสาดขาวขอบดำ ทางเดินกระเบื้อง ป้ายบนหลังคา ──
-  const R = B.row, rH = R.h;
+  // ── ร้านแถวยาวฝั่ง −x: ชั้นเดียว ลึกชนกำแพงหลัง หน้ากระจกกรอบดำ เสาดำเหลี่ยมริมทางเดิน กันสาดขาว ทางเดินกระเบื้อง ──
+  const R = B.row, rH = R.h, walkway = (z0: number, z1: number) => {
+    const L = z1 - z0, zc = (z0 + z1) / 2;
+    box(R.walk - R.x1 + 0.5, 0.22, L, (R.x1 + R.walk) / 2 + 0.25, rH - 0.25, zc, C.soffit); box(0.08, 0.3, L, R.walk + 0.5, rH - 0.3, zc, C.black);
+    for (let z = z0 + 1.5; z < z1; z += 6) box(0.28, rH - 0.25, 0.28, R.walk + 0.25, 0, z, C.black);
+    box(R.walk - R.x1, 0.14, L, (R.x1 + R.walk) / 2, 0, zc, C.tile);
+    for (let z = z0 + 3; z < z1; z += 7) lightAt((R.x1 + R.walk) / 2, rH - 0.4, z, 6);
+  };
+  const front = (s: { z0: number; z1: number }, mullion: number, frame: number) => {
+    const L = s.z1 - s.z0, zc = (s.z0 + s.z1) / 2;
+    k.pane(L - 0.8, 3.0, R.x1 + 0.02, 0.1, zc, Math.PI / 2);
+    for (let z = s.z0 + 0.4; z <= s.z1 - 0.3; z += mullion) box(0.1, 3.05, 0.09, R.x1 + 0.06, 0.1, z, frame);
+    box(0.1, 0.1, L - 0.8, R.x1 + 0.06, 3.1, zc, frame);
+  };
   for (const s of B.shops) {
     const L = s.z1 - s.z0, zc = (s.z0 + s.z1) / 2;
-    const face = s.kind === "kfc" ? C.wood : s.kind === "lemon" ? C.wood : s.kind === "dimsum" ? C.dimsum : C.white;
-    room(R.x0, R.x1 - 0.1, s.z0, s.z1, rH - 0.3, s.kind === "kfc" ? C.kfcRed : s.kind === "dimsum" ? C.dimsum : C.white, s.kind === "lemon" || s.kind === "kfc" ? C.wood : C.tile);
-    // ผนังเหนือหน้ากระจก (สีร้าน) · หน้ากระจกใสกรอบดำ (บานสูง 3 ม.) แบ่งช่องทุก 1.8 ม.
-    box(0.25, rH - 3.3, L - 0.1, R.x1 - 0.12, 3.15, zc, face);
-    k.pane(L - 1.2, 3.0, R.x1 + 0.02, 0.1, zc, Math.PI / 2);
-    for (let z = s.z0 + 0.6; z <= s.z1 - 0.5; z += 1.8) box(0.1, 3.05, 0.08, R.x1 + 0.06, 0.1, z, C.black);
-    box(0.1, 0.1, L - 1.2, R.x1 + 0.06, 3.1, zc, C.black);
-    // ของข้างใน (เห็นผ่านกระจก)
-    if (s.kind === "lemon") lemonShop(R.x0 + 0.25, R.x1, s.z0, s.z1);
-    if (s.kind === "kfc") dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.kfcRed, C.white, C.kfcRed, menuTex("KFC", "#c8102e"));
-    if (s.kind === "dimsum") dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.dimsum, C.woodDark, C.dimsum, menuTex("ติ่มซำ", "#d6242c"));
-    if (s.kind === "siam") dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.woodDark, C.wood, C.black, menuTex("ข้าวแกง", "#3a3a3c"));
-    if (s.kind === "food") dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.red, C.white, C.red, menuTex("ก๋วยเตี๋ยว", "#d33a2c"));
-    if (s.kind === "wc") { restroom(R.x0 + 0.25, R.x1, s.z0, s.z1); for (const [z, col] of [[s.z0 + 2, 0x2f6fd6], [s.z1 - 2, 0xd64e7a]] as const) box(0.06, 0.6, 0.6, R.x1 + 0.1, 2.2, z, col); }
-    // โลโก้ร้านบนผนังหน้าร้าน
-    if (s.kind === "kfc") plane(kfcTex(), 1.6, 1.6, R.x1 + 0.12, 3.95, zc - 5, Math.PI / 2);
-    if (s.kind === "lemon") plane(lemonLogoTex(), 1.4, 1.4, R.x1 + 0.08, 3.85, s.z1 - 2, Math.PI / 2);
-    if (s.kind === "dimsum") plane(dimsumLogoTex(), 1.2, 1.2, R.x1 + 0.08, 3.85, s.z0 + 1.5, Math.PI / 2);
-    // ป้ายชื่อร้านเหนือหน้ากระจก
-    plane(shopSign(s.title, s.sub, s.bg, s.kind === "siam" ? "#1e2124" : "#ffffff"), Math.min(L - 1.2, 12), 0.75, R.x1 + 0.08, 3.6, zc, Math.PI / 2);
-    // กันสาดขาวคลุมทางเดิน ขอบดำบาง · เสาดำเหลี่ยมริมทางเดินทุก 6 ม.
-    box(R.walk - R.x1 + 0.5, 0.22, L, (R.x1 + R.walk) / 2 + 0.25, rH - 0.25, zc, C.soffit); box(0.08, 0.3, L, R.walk + 0.5, rH - 0.3, zc, C.black);
-    for (let z = s.z0 + 1.5; z < s.z1; z += 6) box(0.28, rH - 0.25, 0.28, R.walk + 0.25, 0, z, C.black);
-    box(R.walk - R.x1, 0.14, L, (R.x1 + R.walk) / 2, 0, zc, C.tile);
-    for (let z = s.z0 + 3; z < s.z1; z += 7) lightAt((R.x1 + R.walk) / 2, rH - 0.4, z, 6);
-    // หลังคา: ขอบดำ ป้ายบนหลังคาบางร้าน
+    walkway(s.z0, s.z1);
     box(R.x1 - R.x0 + 0.2, 0.3, L, (R.x0 + R.x1) / 2, rH, zc, C.white); box(0.06, 0.32, L, R.x1 + 0.1, rH, zc, C.black);
-    if (s.kind === "siam") { for (const dz of [-3, 3]) box(0.15, 1.4, 0.15, R.x1 - 1.5, rH + 0.3, zc + dz, C.black); box(0.2, 2.2, 10, R.x1 - 1.5, rH + 1.7, zc, C.white); plane(shopSign("ข้าวแกงครัวสยาม", "", "#ffffff", "#1e2124"), 9.6, 2.0, R.x1 - 1.38, rH + 2.8, zc, Math.PI / 2); }
-    if (s.kind === "lemon") { box(0.2, 1.1, 8, R.x1 - 0.6, rH + 0.3, zc, C.woodDark); plane(shopSign("Lemon Farm", "", "#3a2a1c", "#cfe36a"), 7.6, 1.0, R.x1 - 0.48, rH + 0.85, zc, Math.PI / 2); }
-    // KFC: แถบแดงตลอดหน้าร้าน + ตัวอักษร KFC บนหลังคา + ป้ายสามเหลี่ยมคว่ำลายไม้ขอบแดงริมทางเดิน
-    if (s.kind === "kfc") {
-      box(0.3, 0.9, L, R.x1 + 0.1, rH - 0.95, zc, C.kfcRed); box(0.2, 1.0, 6, R.x1 - 0.4, rH + 0.3, zc - 6, C.kfcRed);
-      plane(kfcWordTex(), 5.6, 0.95, R.x1 - 0.28, rH + 0.8, zc - 6, Math.PI / 2);
+    if (s.kind === "gap") { box(0.25, rH, L, R.x0 + 0.12, 0, zc, C.white); box(R.x1 - R.x0, 0.05, L, (R.x0 + R.x1) / 2, 0.01, zc, C.tile, true); continue; }
+    if (s.kind === "wc") { restroomBlock(s.z0, s.z1); continue; }
+    const wall = s.kind === "kfc" ? C.kfcDeep : s.kind === "lemon" ? C.lemonWall : s.kind === "dimsum" ? C.dimsum : C.white;
+    room(R.x0, R.x1 - 0.1, s.z0, s.z1, rH - 0.3, s.kind === "kfc" ? C.kfcDeep : s.kind === "dimsum" ? C.dimsum : C.white, s.kind === "lemon" || s.kind === "kfc" ? C.wood : C.tile);
+    // ผนังหน้าร้านเหนือกระจก (สีร้าน)
+    box(0.25, rH - 3.3, L - 0.1, R.x1 - 0.12, 3.15, zc, wall);
+    if (s.kind === "lemon") {
+      // ผนังชมพูอิฐ ตัวอักษร LED ขาว "Lemon Farm" + "Organic & Sustainable" เหนือประตู (รูป 2569-10-16) · ประตูกระจกกรอบดำ
+      front(s, 2.2, C.black); for (const dz of [-L / 2 + 0.3, L / 2 - 0.3]) box(0.3, 3.2, 0.5, R.x1 + 0.05, 0, zc + dz, C.lemonWall);
+      k.glow(lemonLedTex(), 6, 1.3, R.x1 + 0.08, 3.9, zc + 2, Math.PI / 2);
+      lemonShop(R.x0 + 0.25, R.x1, s.z0, s.z1);
+    } else if (s.kind === "kfc") {
+      // แผ่นผนังแดงเข้มแบ่งช่อง ตัวอักษร KFC ขาวไฟ LED · แถบ III · ป้ายถังผู้พัน · ประตูกระจกกรอบดำ · ด้านซ้ายกระจกบานยาว
+      front(s, 2.4, C.black); for (let z = s.z0 + 2; z < s.z1; z += 2) box(0.04, rH - 0.4, 0.03, R.x1 + 0.02, 0.1, z, C.kfcRed);
+      box(0.15, 3.2, 4.4, R.x1 + 0.04, 0, s.z0 + 3.2, C.kfcDeep);
+      k.glow(kfcFacadeTex(), 7, 1.6, R.x1 + 0.08, 3.85, s.z0 + 5, Math.PI / 2);
+      dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.wood, C.white, C.kfcRed, menuTex("KFC", "#c8102e"));
+      // ป้ายสามเหลี่ยมคว่ำลายไม้ขอบแดงริมทางเดิน (ภาพเรนเดอร์ของปั๊ม)
       const tri = new THREE.Shape(); tri.moveTo(-2.4, 5.6); tri.lineTo(2.4, 5.6); tri.lineTo(0, 0.25); tri.closePath();
-      const tx = R.walk + 0.9, tz = zc + 3;
+      const tx = R.walk + 0.9, tz = zc + 4;
       geo(C.wood, new THREE.ExtrudeGeometry(tri, { depth: 0.5, bevelEnabled: false }).rotateY(Math.PI / 2).translate(tx - 0.25, 0, tz));
       geo(C.black, new THREE.ExtrudeGeometry(tri, { depth: 0.56, bevelEnabled: false }).scale(1.06, 1.02, 1).rotateY(Math.PI / 2).translate(tx - 0.28, -0.1, tz));
       box(0.9, 0.5, 5.4, tx, 5.6, tz, C.kfcRed); box(0.95, 0.12, 5.5, tx, 6.1, tz, C.white);
       for (const sx of [-1, 1]) plane(kfcTex(), 1.6, 1.6, tx + sx * 0.3, 4.3, tz, (sx * Math.PI) / 2);
+    } else if (s.kind === "loan") {
+      // เงินติดล้อ: ร้านแคบ 4 ม. ป้ายน้ำเงินบนขอบหลังคา + ป้ายใหญ่ "สินเชื่อเงินด่วน" ตั้งบนหลังคา · ธงญี่ปุ่นน้ำเงินหน้าร้าน
+      front(s, 1.9, C.black); box(0.3, 1.0, L, R.x1 + 0.12, rH - 1.05, zc, 0x1f5fbf);
+      plane(ngernSignTex(), L - 0.2, 0.95, R.x1 + 0.3, rH - 0.55, zc, Math.PI / 2);
+      for (const dz of [-1.4, 1.4]) box(0.15, 1.6, 0.15, R.x1 - 1.2, rH + 0.3, zc + dz, C.black);
+      box(0.2, 3.4, L, R.x1 - 1.2, rH + 1.6, zc, 0x1f5fbf); plane(ngernBoardTex(), L - 0.2, 3.3, R.x1 - 1.08, rH + 3.3, zc, Math.PI / 2);
+      for (const dz of [-1.5, 1.5]) { cyl(0.03, 2.6, R.x1 + 1.1, 0, zc + dz, C.frame); plane(ngernFlagTex(), 0.5, 2.0, R.x1 + 1.1, 1.5, zc + dz + 0.27, Math.PI / 2); }
+      box(1.4, 0.75, 0.6, R.x1 - 1.5, 0, zc, C.white); for (const dz of [-0.6, 0.6]) box(0.45, 0.45, 0.45, R.x1 - 0.8, 0, zc + dz, 0x1f5fbf);
+    } else if (s.kind === "jaedang") {
+      // เจ๊แดง: ป้ายขาวกรอบแดงรูปหน้าเจ๊แดงในวงกลม · กรอบประตูหน้าต่างแดง · เก้าอี้ทรงสูงแดงหน้าร้าน · แผงไม้ระแนงข้างร้าน
+      front(s, 1.6, C.red); box(0.3, 1.1, L, R.x1 + 0.12, rH - 1.15, zc, C.red);
+      plane(jaedangSignTex(), L - 0.3, 1.0, R.x1 + 0.3, rH - 0.62, zc, Math.PI / 2);
+      for (let i = 0; i < 4; i++) { const z = s.z0 + 2.2 + i * 1.2; box(0.42, 0.04, 0.42, R.x1 + 0.6, 0.62, z, C.red); for (const [dx, dz2] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) box(0.04, 0.62, 0.04, R.x1 + 0.6 + dx, 0, z + dz2, C.red); }
+      for (let z = s.z1 - 0.9; z < s.z1 - 0.1; z += 0.12) box(0.05, 3.1, 0.06, R.x1 + 0.1, 0, z, C.wood);
+      dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.red, C.white, C.red, menuTex("เจ๊แดง สามย่าน", "#d33a2c"));
+    } else {
+      front(s, 1.8, C.black);
+      if (s.kind === "siam") { dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.woodDark, C.wood, C.black, menuTex("ข้าวแกง", "#3a3a3c")); for (const dz of [-3, 3]) box(0.15, 1.4, 0.15, R.x1 - 1.5, rH + 0.3, zc + dz, C.black); box(0.2, 2.2, 10, R.x1 - 1.5, rH + 1.7, zc, C.white); plane(shopSign("ข้าวแกงครัวสยาม", "", "#ffffff", "#1e2124"), 9.6, 2.0, R.x1 - 1.38, rH + 2.8, zc, Math.PI / 2); }
+      if (s.kind === "dimsum") { dining(R.x0 + 0.25, R.x1, s.z0, s.z1, rH - 0.3, C.dimsum, C.woodDark, C.dimsum, menuTex("ติ่มซำ", "#d6242c")); plane(dimsumLogoTex(), 1.2, 1.2, R.x1 + 0.08, 3.85, s.z0 + 1.5, Math.PI / 2); }
+      plane(shopSign(s.title, s.sub, s.bg, s.kind === "siam" ? "#1e2124" : "#ffffff"), Math.min(L - 1.2, 12), 0.75, R.x1 + 0.08, 3.6, zc, Math.PI / 2);
     }
-    stalls(R.walk, R.stall, s.z0, s.z1, s.kind === "wc");
+    stalls(R.walk, R.stall, s.z0, s.z1);
   }
   // ── ศาลา Inthanin ท้ายแถว: กล่องขาว หน้ากระจกสูง หลังคาโค้งขอบดำยื่นยาว เสาตัว V สีดำ ป้ายกลมแดง ──
   { const t = B.inthanin, tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2, tw = t.x1 - t.x0, td = t.z1 - t.z0, sign = inthaninTex();
     room(t.x0, t.x1 - 0.1, t.z0, t.z1, 5, C.brick, C.woodDark); box(tw, 0.3, td, tx, 5, tz, C.white); box(tw, 1, 0.2, tx, 4, t.z0 + 0.1, C.white);
-    k.pane(td - 2, 4, t.x1 + 0.02, 0.15, tz, Math.PI / 2); k.pane(tw - 1.5, 3.8, tx, 0.15, t.z0 - 0.02, Math.PI);
+    k.pane(td - 2, 4, t.x1 + 0.02, 0.15, tz, Math.PI / 2);
     dining(t.x0 + 0.25, t.x1, t.z0, t.z1, 5, C.woodDark, C.wood, C.woodDark, menuTex("Inthanin", "#3a3a3c"));
     for (let z = t.z0 + 1; z < t.z1; z += 2) box(0.08, 4, 0.06, t.x1 + 0.05, 0.15, z, C.black);
-    geo(C.soffit, slab(t.x0 - 1, t.z0 - 2.5, t.x1 + 3.5, t.z1 + 1, 1.6, 0.3, 5.2)); geo(C.black, slab(t.x0 - 1.05, t.z0 - 2.55, t.x1 + 3.55, t.z1 + 1.05, 1.6, 0.12, 5.5, 0.15));
+    geo(C.soffit, slab(t.x0, t.z0 - 0.4, t.x1 + 3.5, t.z1 + 0.4, 1.6, 0.3, 5.2)); geo(C.black, slab(t.x0 - 0.05, t.z0 - 0.45, t.x1 + 3.55, t.z1 + 0.45, 1.6, 0.12, 5.5, 0.15));
     for (const z of [t.z0 + 2, t.z0 + 7, t.z1 - 2]) for (const sg of [-1, 1]) geo(C.black, new THREE.BoxGeometry(0.22, 5.6, 0.22).rotateX(sg * 0.33).translate(t.x1 + 2.6, 2.7, z + sg * 0.9));
     plane(sign, 1.6, 1.6, t.x1 + 0.06, 6.4, tz, Math.PI / 2); cyl(0.85, 0.12, t.x1 + 0.03, 5.6, tz, C.black);
     for (let z = t.z0 + 1.5; z < t.z1 - 1; z += 3) table(t.x1 + 1.6, z, C.wood, C.black);
     lightAt(t.x1 + 1.5, 4.8, tz, 8);
-    stalls(t.x1 + 3.5, t.x1 + 8.5, t.z0 - 2, t.z1);
+    stalls(R.walk, R.stall, t.z0, t.z1);
   }
 
   // ── อาคารขาวสองชั้นฝั่ง +x: ผนังขาว ชั้นบนแผ่นฉลุลายสามเหลี่ยม ชั้นล่างหน้ากระจกกรอบดำ เสาขาว · หัวอาคาร (ทางหน้าปั๊ม) คาเฟ่กระจกสองชั้นหลังคาโค้ง ──

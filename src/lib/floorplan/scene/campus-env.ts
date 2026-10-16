@@ -1078,8 +1078,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       const parked = (parts: Parts, x: number, z: number, rotY: number, tone: number) => { const paint = K.cars[tone % K.cars.length]; for (const [key, list] of parts) for (const g of list) b.geo(key === "paint" ? paint : key === "glass" ? K.glass : key === "lamp" ? LAMP : key === "tail" ? TAIL : key === "hub" ? K.mark : DARK_PART, g.rotateY(Math.PI / 2 + rotY).translate(x, 0, z).applyMatrix4(m)); };
       const line = (color: number, g: THREE.BufferGeometry) => { const lm = new THREE.LineBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Line(g.applyMatrix4(m), lm)); };
       const pane = (pw: number, ph: number, x: number, y0: number, z: number, rotY: number) => { const gm = new THREE.MeshLambertMaterial({ color: K.glass, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }); gm.userData.base = 0.22; gm.userData.finish = "glass"; part.mats.push(gm as Mat); part.group.add(new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateY(rotY).translate(x, y0 + ph / 2, z).applyMatrix4(m), gm)); };
-      const litMats = new Map<number, THREE.MeshBasicMaterial>();
-      const lit = (lw: number, lh: number, ld: number, x: number, y0: number, z: number, color: number) => { let lm = litMats.get(color); if (!lm) { lm = new THREE.MeshBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); litMats.set(color, lm); } part.group.add(new THREE.Mesh(new THREE.BoxGeometry(lw, lh, ld).translate(x, y0 + lh / 2, z).applyMatrix4(m), lm)); };
+      // แผงไฟสว่างเอง: เก็บรูปทรงต่อสีแล้วรวมเป็น mesh เดียวหลังปั้นเสร็จ (แยกชิ้นละ mesh = หลายร้อยคำสั่งวาด fps ที่ปั๊มตก ~40%)
+      const litGeo = new Map<number, THREE.BufferGeometry[]>();
+      const lit = (lw: number, lh: number, ld: number, x: number, y0: number, z: number, color: number) => { const g = new THREE.BoxGeometry(lw, lh, ld).translate(x, y0 + lh / 2, z).applyMatrix4(m); const l = litGeo.get(color); if (l) l.push(g); else litGeo.set(color, [g]); };
       // รถจอดนิ่ง: โมเดลรถทั่วไปจากไฟล์แบบเดียวกับลานจอด (GENERAL_CARS — ผู้ใช้ขอ 2569-10-16) · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
       const realCar = (x: number, z: number, rotY: number, tone: number) => {
         const mKey = GENERAL_CARS[tone % GENERAL_CARS.length], paint = K.cars[(tone * 3) % K.cars.length], model = campusModel(mKey, { len: 4.6 });
@@ -1090,6 +1091,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       buildBangchak({ box, cyl, geo: (color, g) => b.geo(color, g.applyMatrix4(m)), line, lightAt, plane, glow, pane, lit, dark, glass: K.glass,
         car: realCar, moto: (x, z, rotY, tone) => { const mp = bikeParts(); mp.delete("rider"); mp.delete("skin"); parked(mp, x, z, rotY, tone + 2); },
         filled: (r, i) => parkingBayFilled(p.id, i, r, p.fill ?? fillDefault("bangchak")) });
+      for (const [color, list] of litGeo) { const lm = new THREE.MeshBasicMaterial({ color }); lm.userData.base = 1; part.mats.push(lm as Mat); part.group.add(new THREE.Mesh(mergeGeometries(list), lm)); list.forEach((g) => g.dispose()); }
     }
     else if (p.type === "block") { box(w, 3.6, d, 0, 0, 0, K.wall); box(w + 0.6, 0.3, d + 0.6, 0, 3.6, 0, K.roofGrey); box(1.1, 2.1, 0.08, 0, 0, d / 2 + 0.04, K.wood); }
     // โมเดลสำเร็จรูป (campus-models.ts): รถสปอร์ต รถมินิ ต้นไม้ — ยังโหลดไม่เสร็จหรือโหลดไม่ได้ = ตกไปใช้รูปทรงที่ปั้นด้วยโค้ดในกิ่งถัดไป
