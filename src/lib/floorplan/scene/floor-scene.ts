@@ -1013,7 +1013,12 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   }
   /** วาดทันทีหนึ่งเฟรม — แท็บที่อยู่เบื้องหลังหยุด requestAnimationFrame เวทีจะว่างจนกว่าจะกลับมาที่แท็บ */
   // ทุกครั้งที่ฉากถูกสร้างใหม่ (build/buildCampus) จะตามด้วย flush — ใส่การซ่อนตามชนิดที่นี่ ของที่สร้างใหม่จึงซ่อนตามค่าเดิมเสมอ
-  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; hoistLights(); ultra?.adopt(scene); if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
+  /**
+   * วัสดุสองหน้าทุกตัววาดรอบเดียว (forceSinglePass): three วาดวัสดุโปร่งแสง + DoubleSide สองรอบ และสั่ง needsUpdate ทุกรอบ = หาชุด shader ใหม่ (getParameters) ทุกการวาด
+   * วัสดุของฉากส่วนใหญ่เป็นสองหน้า — ตอนจาง (เข้า/ออกอาคาร) ทุกชิ้นกลายเป็นโปร่งแสงพร้อมกัน fps วูบ · กระจกหน้าร้านในปั๊ม · วัสดุคู่ของ Ultra (ผู้ใช้แจ้ง 2569-10-16 fps 120 → 20 ตอนหันกล้อง)
+   */
+  const singlePass = () => scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (m) for (const x of Array.isArray(m) ? m : [m]) if (x.side === THREE.DoubleSide) x.forceSinglePass = true; });
+  const flush = () => { if (!dead && viewEl.clientWidth && !warming) { shadowDirty = true; hoistLights(); ultra?.adopt(scene); singlePass(); if (hideKinds.size) applyHideKinds(); frame(performance.now()); } };
   /**
    * คอมไพล์ shader ของฉากเบื้องหลัง (KHR_parallel_shader_compile ผ่าน compileSafe) ก่อนวาด — ระหว่างนั้นไม่วาด จอค้างภาพเฟรมก่อนแต่หน้าเว็บไม่ค้าง
    * เดิมวาดทันทีหลังสร้างฉากใหม่ เบราว์เซอร์ต้องรอคอมไพล์ shader ทุกตัวในเฟรมนั้น = หน้าค้าง 2.8–4.5 วิ (วัดบน GTX 1650 SUPER ผู้ใช้แจ้ง 2569-10-14)
@@ -1057,6 +1062,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     hoistLights();
     // Ultra: สลับวัสดุก่อนคอมไพล์ shader ที่จะใช้จริง
     if (ultra) ultra.adopt(scene);
+    singlePass();
     // รอบที่สั่งทีหลังเป็นตัวปลดเท่านั้น · กันค้าง 5 วิ (compileSafe ข้ามวัสดุที่ถูกทิ้งระหว่างรอแล้ว แต่กันไว้อีกชั้น — ฉากที่ค้างคือหยุดวาดถาวร)
     const g = ++warmGen, fade = fadeWanted;
     const compile = () => Promise.race([ultra ? ultra.warm(scene, cam) : compileSafe(renderer, scene, cam), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
@@ -1423,8 +1429,14 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         if (ultra) { ultra.release(scene); ultra = null; renderer.toneMapping = THREE.NoToneMapping; applyAtmos(false); flush(); }
         return true;
       }
+      // ครั้งแรกที่เปิด Ultra (หรือระดับปลายทางใหม่): การ์ดโหลดแบบเดียวกับตอนเปิดหน้า (ผู้ใช้ขอ 2569-10-16 — GTX 1060 Ultra C บางมุม fps หลักเดียว ตอนรถคมชัด/shader โหลดกลางทาง)
+      // บังการกดจนโหลดไฟล์ Ultra + รถคมชัด และอุ่น shader ครบ · ครั้งต่อไป (กลับจากอาคาร ลดระดับเอง) ไม่มีงานหนัก ไม่ขึ้นการ์ด
+      const vk = tier >= 2 ? "hdr" : "ldr", heavy = !ultraKit || !vehWarmed.has(vk);
+      const report = (pct: number, step: string, done = false) => { if (heavy && !dead && my === ultraGen) opts.onLoad?.({ pct, step, done }); };
+      report(8, "โหลดไฟล์โหมด Ultra");
       ultraKit ??= import("./ultra").then((m) => m.loadUltra(renderer)).catch(() => null);
       const kit = await ultraKit;
+      if (!kit) report(100, "เปิด Ultra ไม่ได้", true);
       if (!kit) { ultraKit = null; return false; }
       // ระหว่างโหลดผู้ใช้เปลี่ยนใจ (กดระดับอื่นหรือปิด) หรือปิดหน้าไปแล้ว — ทำตามคำสั่งล่าสุด
       if (dead || my !== ultraGen) return true;
@@ -1432,17 +1444,24 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       // รถคมชัดโหลดเสร็จ: อุ่น shader + ส่งลายผิวขึ้นการ์ดจอไว้ก่อน (ใต้พื้นลึก มองไม่เห็น) แล้วเอาออก — รถคันแรกที่เข้าใกล้กล้องไม่กระตุก
       // ครั้งเดียวต่อชนิดปลายทาง (A วาดลงจอ · B ขึ้นไปลงบัฟเฟอร์ HalfFloat) — วัสดุของรถคมชัดแคชไว้ตลอด shader ที่อุ่นแล้วไม่หาย
       // เดิมอุ่นทุกครั้งที่เปิด Ultra (กลับจากอาคารทุกครั้ง) = คัดลอกรถ 6 แบบ + คอมไพล์ทั้งฉากซ้ำ หน้าค้างช่วงสั้น ๆ ทุกครั้ง
-      const vk = tier >= 2 ? "hdr" : "ldr";
-      if (!vehWarmed.has(vk)) void loadVehicleHQ().then(() => {
+      report(30, "โหลดรถคมชัด");
+      const cars = vehWarmed.has(vk) ? Promise.resolve() : loadVehicleHQ().then(async () => {
         if (dead || !ultra || vehWarmed.has(vk)) return;
-        vehWarmed.add(vk);
+        vehWarmed.add(vk); report(55, "เตรียมรถคมชัด");
         const g = new THREE.Group(); g.position.set(home.x, -500, home.z); for (const o of vehicleHQWarmSet()) g.add(o); scene.add(g); g.updateMatrixWorld(true);
         g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of ([] as THREE.Material[]).concat(m.material)) for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) renderer.initTexture(v as THREE.Texture); });
-        const done = () => { scene.remove(g); };
-        void (ultra ? ultra.prewarm(scene, cam) : Promise.resolve()).finally(done);
-      });
+        // วัสดุคู่ของ Ultra ให้ชุดอุ่นด้วย (ชุดเพิ่งเข้าฉาก — adopt รอบก่อนไม่เห็น) แล้วคอมไพล์ + วาดทดลองหนึ่งครั้ง
+        try { ultra.adopt(scene); await ultra.prewarm(scene, cam); if (ultra && !dead) ultra.touch(scene, g); } finally { scene.remove(g); }
+      }).catch(() => {});
       // ระหว่างรอคอมไพล์อยู่แล้ว (ออกจากอาคาร — warmFade) จอค้างภาพเฟรมก่อนอยู่ ไม่ต้องวาดภาพปิดทับ: coverFade วาดเฟรมปกติของมุมใหม่ทันที = คอมไพล์ shader ของโหมดปกติแบบหน้าค้าง (~0.5 วิ)
-      if (!ultra) { const fade = warming ? () => {} : coverFade(); ultra = kit; applyAtmos(false); warmThenFlush(fade); } else flush();
+      if (!ultra) { const fade = warming ? () => {} : coverFade(); ultra = kit; applyAtmos(false); report(42, "เตรียมภาพโหมด Ultra"); await new Promise<void>((r) => warmThenFlush(() => { fade(); r(); })); } else flush();
+      if (heavy) {
+        await Promise.race([cars, new Promise((r) => setTimeout(r, 25000))]);
+        // วาดทดลองทั้งฉากหนึ่งครั้งด้วยกล้องที่เห็นทั้งแคมปัส: ของที่ยังไม่เคยเข้าจอ (สุนัข ป่า ร้านไกล ๆ) จ่ายค่าเริ่มใช้ shader ตอนนี้ใต้การ์ด — เดิม fps วูบ 120 → 20 ตอนหันกล้องไปทางใหม่ (ผู้ใช้แจ้ง 2569-10-16)
+        report(90, "เตรียมภาพทั้งแคมปัส"); await new Promise((r) => setTimeout(r, 30));
+        if (ultra && !dead && my === ultraGen) { ultra.adopt(scene); ultra.touch(scene, campusPart?.group ?? scene); }
+        report(100, "พร้อมใช้งาน", true);
+      }
       return true;
     },
     dispose() {

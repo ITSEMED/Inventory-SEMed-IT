@@ -197,7 +197,8 @@ export function withoutHQ<T>(f: () => T): T { hqOff++; try { return f(); } final
  */
 export const isShared = (x: { userData: Record<string, unknown> } | null | undefined) => !!x?.userData.shared;
 function markShared(root: THREE.Object3D) {
-  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) { x.userData.shared = true; for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).userData.shared = true; } });
+  // forceSinglePass: วัสดุโปร่งแสงสองหน้า three วาดสองรอบ (หลัง แล้วหน้า) และสั่ง needsUpdate ทุกรอบ = หาชุด shader ใหม่ทุกการวาด (กระจก/ไฟของรถคมชัด — วัดได้ ~120 ms ต่อ 4 วิ 2569-10-16)
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) { x.userData.shared = true; x.forceSinglePass = true; for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).userData.shared = true; } });
 }
 function prepHQ(root: THREE.Object3D) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue;
@@ -337,7 +338,10 @@ const GEN_HQ: Record<string, string> = { "car-accord": "gen-accord", "car-civic"
 let genPending: Promise<void> | null = null;
 export const hasVehicleHQ = (key: string) => key in GEN_HQ || key === "hilux";
 /** รถคมชัดทุกรุ่นคันละหนึ่ง (สีเทา) — ฉากเพิ่มเข้าฉากชั่วคราวเพื่ออุ่น shader และส่งลายผิวขึ้นการ์ดจอก่อนรถจริงเข้าใกล้กล้อง (เดิมกระตุกตอนรถคันแรกสลับเป็นแบบคมชัด) */
-export function vehicleHQWarmSet(): THREE.Object3D[] { return [...Object.keys(GEN_HQ), "hilux"].map((k) => vehicleHQ(k, 4.6, 0x8a8d92)).filter((o): o is THREE.Object3D => !!o); }
+export function vehicleHQWarmSet(): THREE.Object3D[] {
+  // แบบเต็มและแบบระยะกลาง (วัสดุ mid-solid / mid-glass เป็นคนละชุด shader — เดิมไม่ได้อุ่น รถในลานคันแรกที่เปลี่ยนเป็นแบบกลางกระตุก ~0.2 วิ)
+  return [...Object.keys(GEN_HQ), "hilux"].flatMap((k) => [vehicleHQ(k, 4.6, 0x8a8d92), vehicleHQ(k, 4.6, 0x8a8d92, true)]).filter((o): o is THREE.Object3D => !!o);
+}
 export function loadVehicleHQ(): Promise<void> {
   if (genPending) return genPending;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -405,7 +409,7 @@ function buildMid(key: string) {
   for (const [mat, a] of paints) if (a.I.length) add(geo(a), mat, true);
   if (solid.I.length) add(geo(solid), lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, name: "mid-solid" })), true);
   const gm = glassMat as THREE.MeshStandardMaterial | null;
-  if (glass.I.length) add(geo(glass), lit(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: gm?.opacity ?? 0.5, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, name: "mid-glass" })), false);
+  if (glass.I.length) add(geo(glass), lit(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: gm?.opacity ?? 0.5, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true, name: "mid-glass" })), false);
   midScenes.set(key, { root, size: h.size });
 }
 const paintCache = new Map<string, THREE.Material>();

@@ -37,6 +37,8 @@ export interface UltraEngine {
   warm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
   /** คอมไพล์ shader ของฉาก (หรือของที่เพิ่งเพิ่มเข้าฉาก) แบบที่ Ultra ใช้วาดจริง — ไม่บล็อกหน้า */
   prewarm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
+  /** วาดของชุดนี้หนึ่งครั้งด้วยกล้องชั่วคราวลงปลายทางชนิดเดียวกับที่ Ultra วาดจริง — จ่ายค่าเริ่มใช้งานครั้งแรกของ shader (getUniforms ฯลฯ) ตอนโหลด ไม่ใช่ตอนของนั้นเข้าจอครั้งแรก */
+  touch(scene: THREE.Scene, obj: THREE.Object3D): void;
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void;
   /** ภาพนิ่งคุณภาพสูงสุด (ปุ่มถ่ายภาพสวย): AO เต็มความละเอียด แผนที่เงา 8K ภาพสะท้อนเต็มความละเอียดทุกเฟรม — เปิดเฉพาะระหว่างถ่าย */
   setHQ(on: boolean, scene: THREE.Scene): void;
@@ -428,6 +430,19 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
     // เดิมอุ่นด้วย compile ตรง ๆ = ได้ชุดของจอ ไม่ตรงกับที่วาดจริง → เฟรมแรกคอมไพล์ใหม่ทั้งหมด (ฉากกระตุก/ค้างตอนเปิด Ultra กลับจากอาคาร — ผู้ใช้แจ้ง 2569-10-15)
     // compileSafe ทยอยคอมไพล์หลายช่วง — ตั้งปลายทางให้เองทุกช่วง
     prewarm(scene, cam) { return compileSafe(renderer, scene, cam, tier >= 2 ? warmRT : undefined); },
+    // วัดบน GTX 1650 SUPER Ultra C (2569-10-16): shader ของรถคมชัดคอมไพล์ไว้แล้ว แต่ใช้ครั้งแรกตอนรถเข้าใกล้กล้อง = เฟรมค้าง 0.2–0.45 วิ (เวลาอยู่ใน getProgramParameter)
+    // ระดับ A วาดลงจอ (มีโทนสีในคีย์ shader) — วาดลงจอแค่พิกเซลเดียวที่มุม เฟรมถัดไปวาดทับ · B ขึ้นไปลงบัฟเฟอร์ HalfFloat แบบเดียวกับของจริง
+    touch(scene, obj) {
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), r = Math.max(1, box.getSize(new THREE.Vector3()).length());
+      const tc = new THREE.PerspectiveCamera(70, 1, 0.1, r * 3); tc.position.copy(c).add(new THREE.Vector3(0, r * 0.35, r * 0.9)); tc.lookAt(c); tc.updateMatrixWorld();
+      const prev = renderer.getRenderTarget(), env = scene.environment, envK = scene.environmentIntensity, tm = renderer.toneMapping;
+      scene.environment = sky(); scene.environmentIntensity = skyK(); renderer.toneMapping = THREE.NeutralToneMapping;
+      try {
+        if (tier >= 2) { renderer.setRenderTarget(warmRT); renderer.render(scene, tc); }
+        else { const vp = new THREE.Vector4(), sc = renderer.getScissorTest(); renderer.getViewport(vp); renderer.setRenderTarget(null); renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true); renderer.render(scene, tc); renderer.setScissorTest(sc); renderer.setViewport(vp); }
+      } finally { renderer.setRenderTarget(prev); scene.environment = env; scene.environmentIntensity = envK; renderer.toneMapping = tm; }
+    },
     async warm(scene, cam) {
       renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = dark ? 1.1 : 0.95;
       await engine.prewarm(scene, cam);

@@ -64,12 +64,15 @@ const ramp = (gap: number, stop: number, zone: number) => Math.max(0, Math.min(1
  */
 export function speedFactors(vehicles: Vehicle[], walkers: Walker[], crosswalks: Rect[]): number[] {
   const n = vehicles.length, blockBy: number[][] = vehicles.map(() => []), fv = new Array<number>(n).fill(1), fo = new Array<number>(n).fill(1);
+  // ผลเหมือนเดิมทุกค่า — แค่ไม่สร้างวัตถุต่อคู่ (rel) และคิด "มีคนจะข้ามทางม้าลายนี้ไหม" ครั้งเดียวต่อทางม้าลาย (เดิมคิดซ้ำทุกคัน) · ชุดวัด GTX 1650 SUPER: ~6% ของ CPU ต่อเฟรม (2569-10-16)
+  const cwWants = crosswalks.map((cw) => walkers.some((w) => wantsToCross(cw, w)));
   for (let i = 0; i < n; i++) {
     const v = vehicles[i];
     for (let j = 0; j < n; j++) {
       if (i === j) continue;
-      const o = vehicles[j], { along, lat } = rel(v, o.x, o.z);
+      const o = vehicles[j], dx0 = o.x - v.x, dz0 = o.z - v.z, along = dx0 * v.hx + dz0 * v.hz;
       if (along <= 0 || along > 30) continue;
+      const lat = Math.abs(dx0 * v.hz - dz0 * v.hx);
       const dot = v.hx * o.hx + v.hz * o.hz, cross = Math.abs(v.hx * o.hz - v.hz * o.hx);
       // คันที่สวนมาคนละเลน: ห่างด้านข้างเกินผลรวมครึ่งความกว้างก็ไม่ชน · คันเดียวกันทาง/ตัดผ่าน: เผื่อ 0.15 ม.
       const need = v.half + o.half + (dot < -0.5 ? -0.05 : 0.15);
@@ -91,15 +94,17 @@ export function speedFactors(vehicles: Vehicle[], walkers: Walker[], crosswalks:
       for (const w of walkers) if (Math.hypot(w.x - pr.x, w.z - pr.z) < v.half + PERSON_R) fo[i] = Math.min(fo[i], ramp(pr.d, 1.5, 5));
     }
     for (const w of walkers) {
-      const { along, lat } = rel(v, w.x, w.z);
+      const dxw = w.x - v.x, dzw = w.z - v.z, along = dxw * v.hx + dzw * v.hz;
+      if (along <= -v.len / 2 - PERSON_R) continue;
+      const lat = Math.abs(dxw * v.hz - dzw * v.hx);
       // คนที่อยู่ข้างตัวรถแล้ว (เดินอ้อมรถที่จอดยื่นลงถนนแล้วเฉียงเข้าข้างรถ) ก็หยุด — เดิมดูแค่ข้างหน้า รถจึงแล่นทับคนที่อยู่ข้างตัว
       if (along <= -v.len / 2 - PERSON_R || lat >= v.half + PERSON_R) continue;
       // คนที่เดินสวนเข้าหารถ: หยุดห่างกว่า (3 ม.) ให้คนมีที่เดินเฉียงกลับขึ้นขอบทาง — หยุดห่าง 0.8 ม. คนเดินชนหน้ารถที่จอดรอตัวเองอยู่
       const toward = (w.hx ?? 0) * v.hx + (w.hz ?? 0) * v.hz < -0.5;
       fo[i] = Math.min(fo[i], ramp(along - v.len / 2 - PERSON_R, toward ? 3 : 0.8, 5));
     }
-    for (const cw of crosswalks) {
-      const sp = rectSpan(v, cw);
+    for (let c = 0; c < crosswalks.length; c++) {
+      const cw = crosswalks[c], sp = rectSpan(v, cw);
       if (!sp) continue;
       // ห้ามจอดคาทางม้าลาย: คันหน้าที่ช้าอยู่หลังทางม้าลายเหลือที่ไม่พอทั้งคัน = รอก่อนถึงทางม้าลาย
       // (เดิมรถต่อคิวจอดทับทางม้าลาย คนข้ามไม่ได้ ขณะที่คันหน้ารอคนนั้นอยู่ — รอกันเป็นวงจนค้างทั้งถนน)
@@ -108,7 +113,7 @@ export function speedFactors(vehicles: Vehicle[], walkers: Walker[], crosswalks:
         const { along, lat } = rel(v, o.x, o.z); if (along <= 0 || lat > v.half + o.half) continue;
         if (along - v.len / 2 - o.len / 2 < sp[1] + v.len + 1) fo[i] = Math.min(fo[i], ramp(sp[0], 0.5, 6));
       }
-      if (!walkers.some((w) => wantsToCross(cw, w)) || sp[0] < COMMIT) continue;
+      if (!cwWants[c] || sp[0] < COMMIT) continue;
       fo[i] = Math.min(fo[i], ramp(sp[0], COMMIT + 0.5, 8));
     }
   }
