@@ -589,31 +589,33 @@ const yawOfM = (m: THREE.Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
 /**
  * รถใกล้กล้องเป็นแบบคมชัด (โหมด Ultra — ผู้ใช้สั่ง 2569-10-15): ทุก vehicleRig ที่มีไฟล์คมชัดลงทะเบียนที่นี่
  * ฉากเรียก tickVehicleLod ทุกเฟรม — เลือกได้ไม่เกิน LOD_MAX คันที่ใกล้กล้องที่สุดในรัศมี LOD_R (คันละ 1–4 แสนสามเหลี่ยม เปิดหมดลานจอดเครื่องไม่ไหว)
+ * ระดับ (2569-10-16): ใกล้กว่า LOD_NEAR = แบบเต็ม (2) · ไกลกว่านั้น = แบบระยะกลางลดสามเหลี่ยม (1 — campus-models buildMid) · ยังไม่มีแบบกลาง = แบบเต็ม
  * rig ของฉากที่ถูกทิ้ง (host หลุดจากฉาก) ลบออกเองตอนเดินรายการ
  */
-type LodRig = { at(): THREE.Matrix4 | null; canHQ: boolean; host: Host; setHQ(on: boolean): void };
+type LodRig = { at(): THREE.Matrix4 | null; canHQ: boolean; host: Host; setHQ(level: 0 | 1 | 2): void };
 const lodRigs = new Set<LodRig>(), lodGone = new Map<LodRig, number>();
-const LOD_MAX = 6, LOD_R = 40;
+const LOD_MAX = 6, LOD_R = 40, LOD_NEAR = 12;
 export function tickVehicleLod(on: boolean, cam: THREE.Vector3) {
   const near: [LodRig, number][] = [];
   for (const r of lodRigs) {
     // ไม่อยู่ในฉาก: ฉากใหม่ที่ยังไม่ถูกเพิ่มเข้าฉากก็หลุดชั่วคราวได้ — ลบออกเมื่อหลุดต่อเนื่องเกิน 120 ครั้ง (ฉากเก่าที่ถูกทิ้ง)
     let o: THREE.Object3D = r.host.group; while (o.parent) o = o.parent;
-    if (!(o as THREE.Scene).isScene) { r.setHQ(false); const n = (lodGone.get(r) ?? 0) + 1; if (n > 120) { lodRigs.delete(r); lodGone.delete(r); } else lodGone.set(r, n); continue; }
+    if (!(o as THREE.Scene).isScene) { r.setHQ(0); const n = (lodGone.get(r) ?? 0) + 1; if (n > 120) { lodRigs.delete(r); lodGone.delete(r); } else lodGone.set(r, n); continue; }
     lodGone.delete(r);
     const m = on && r.canHQ ? r.at() : null;
     const d = m ? Math.hypot(m.elements[12] - cam.x, m.elements[13] - cam.y, m.elements[14] - cam.z) : Infinity;
-    if (d <= LOD_R) near.push([r, d]); else r.setHQ(false);
+    if (d <= LOD_R) near.push([r, d]); else r.setHQ(0);
   }
   near.sort((a, b) => a[1] - b[1]);
-  near.forEach(([r], i) => r.setHQ(i < LOD_MAX));
+  near.forEach(([r, d], i) => r.setHQ(i >= LOD_MAX ? 0 : d <= LOD_NEAR ? 2 : 1));
 }
 export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, fit: { len: number; wid?: number }, fallback: () => Parts, tone: (key: string, fileColor?: number) => number, extra?: () => Parts, light?: LightSpec) {
   let byMat = fleets.get(host); if (!byMat) fleets.set(host, (byMat = new Map()));
   let fleet = byMat.get(mat); if (!fleet) byMat.set(mat, (fleet = new Fleet(host, mat)));
   const F = fleet, col = new THREE.Color(), last = new THREE.Matrix4(); let ids: number[] = [], model = false, placed = false, shown = true;
   // แบบคมชัด (โหมด Ultra รถใกล้กล้อง — tickVehicleLod เลือก): วัตถุแยกตามเมทริกซ์เดียวกับใน Fleet (หลังเอียงตามโค้ง) · เปิดอยู่ = ซ่อนชิ้นใน Fleet
-  let hqObj: THREE.Object3D | null = null, hq = false;
+  // hqObjs[1] = แบบระยะกลาง · hqObjs[2] = แบบเต็ม (สร้างเมื่อใช้ครั้งแรก) · hq = ระดับที่แสดงอยู่ (0 = ชิ้นใน Fleet)
+  const hqObjs: (THREE.Object3D | null)[] = [null, null, null]; let hq: 0 | 1 | 2 = 0;
   const vis = (on: boolean) => { for (const id of ids) F.mesh.setVisibleAt(id, on); };
   // ไฟ (light): ช่องในชุดไฟของกลุ่ม · เบรก = ความเร็วตอนนี้ต่ำกว่าความเร็วเฉลี่ยช่วงก่อนชัดเจน หรือแทบหยุด (คิดจากระยะที่ขยับต่อเวลา)
   const kit = light ? kits.get(host.group) : undefined, ls = kit?.slot() ?? null;
@@ -638,11 +640,20 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
     at: () => (placed && shown ? last : null),
     canHQ: !!key && hasVehicleHQ(key), host,
     /** สลับแบบคมชัด — ไฟล์ยังไม่โหลด = คงแบบเดิม */
-    setHQ(on: boolean) {
-      if (on === hq) return;
-      if (on && !hqObj) { hqObj = key ? vehicleHQ(key, fit.len, tone("paint")) : null; if (!hqObj) return; hqObj.userData.hide = F.mesh.userData.hide; host.group.add(hqObj); }
-      hq = on; if (hqObj) { hqObj.visible = on && shown; if (on) { hqObj.matrix.copy(last); hqObj.matrixWorldNeedsUpdate = true; } }
-      vis(shown && !on);
+    setHQ(want: 0 | 1 | 2) {
+      const make = (k: 1 | 2) => {
+        if (hqObjs[k] || !key) return hqObjs[k];
+        const o = vehicleHQ(key, fit.len, tone("paint"), k === 1);
+        if (o) { o.userData.hide = F.mesh.userData.hide; o.visible = false; host.group.add(o); hqObjs[k] = o; }
+        return o;
+      };
+      let lv = want;
+      if (lv === 1 && !make(1)) lv = 2;   // ยังไม่มีแบบกลาง → แบบเต็ม
+      if (lv === 2 && !make(2)) return;   // ไฟล์คมชัดยังไม่โหลด = คงแบบเดิม
+      if (lv === hq) return;
+      hq = lv;
+      for (const k of [1, 2] as const) { const o = hqObjs[k]; if (!o) continue; o.visible = k === lv && shown; if (k === lv) { o.matrix.copy(last); o.matrixWorldNeedsUpdate = true; } }
+      vis(shown && !lv);
     },
   };
   lodRigs.add(rig);
@@ -665,8 +676,8 @@ export function vehicleRig(host: Host, mat: THREE.Material, key: string | null, 
         if (on && Math.abs(roll) > 1e-4) m = rolled.multiplyMatrices(m, rollM.makeRotationZ(roll));
       }
       last.copy(m); placed = true;
-      if (on !== shown) { shown = on; vis(on && !hq); if (hqObj) hqObj.visible = on && hq; }
-      if (on) { if (!hq) for (const id of ids) F.mesh.setMatrixAt(id, m); else if (hqObj) { hqObj.matrix.copy(m); hqObj.matrixWorldNeedsUpdate = true; } }
+      if (on !== shown) { shown = on; vis(on && !hq); const o = hqObjs[hq]; if (o) o.visible = on; }
+      if (on) { if (!hq) for (const id of ids) F.mesh.setMatrixAt(id, m); else { const o = hqObjs[hq]; if (o) { o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; } } }
       if (kit && ls !== null && light) {
         if (!on || parked) { lx = NaN; kit.set(ls, null, light, false, 0); return; }
         const now = performance.now() / 1000, x = e[12], z = e[14];

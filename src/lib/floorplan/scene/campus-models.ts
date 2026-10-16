@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** ชิ้นของโมเดล: ชื่อวัสดุในไฟล์ สีของวัสดุ (sRGB) และรูปทรงในกรอบของชิ้นงาน — กลางชิ้นอยู่ที่จุดกำเนิด ฐานอยู่ที่ y = 0 รถยาวตามแกน x หน้ารถหัน +x */
@@ -289,8 +290,8 @@ export function campusDecor(key: string, len: number): { obj: THREE.Object3D; ma
   const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats] };
 }
 
-export function campusModelHQ(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
-  const h = hqOff ? undefined : hqScenes.get(key); if (!h) return null;
+export function campusModelHQ(key: string, len: number, mid = false): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
+  const h = hqOff ? undefined : (mid ? midScenes : hqScenes).get(key); if (!h) return null;
   const inner = h.root.clone(true), k = len / Math.max(h.size.z, 1e-6); inner.scale.setScalar(k); inner.rotation.y = Math.PI / 2;
   const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats, ...bakedMats] };
 }
@@ -309,16 +310,80 @@ export function vehicleHQWarmSet(): THREE.Object3D[] { return [...Object.keys(GE
 export function loadVehicleHQ(): Promise<void> {
   if (genPending) return genPending;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  genPending = Promise.all(Object.entries(GEN_HQ).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => undefined);
+  genPending = Promise.all(Object.entries(GEN_HQ).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } }))
+    // แบบระยะกลาง: ลดสามเหลี่ยมหลังโหลด (ไม่ต้องโหลดไฟล์เพิ่ม) — ทำทีละคันพักระหว่างคัน ไม่บล็อกหน้าเว็บก้อนเดียว
+    .then(async () => { try { await MeshoptSimplifier.ready; } catch { return; } for (const key of [...Object.keys(GEN_HQ), "hilux"]) { await new Promise((r) => setTimeout(r, 0)); buildMid(key); } });
   return genPending;
+}
+/**
+ * รถคมชัดแบบระยะกลาง (ผู้ใช้สั่ง 2569-10-16 "LOD รถคมชัดใกล้กล้อง — fps ตก") — สร้างหลังโหลดจากโมเดลคมชัด ไม่ต้องโหลดไฟล์เพิ่ม
+ * วัดบน GTX 1650 SUPER Ultra C มุมต่ำ: รถคมชัด 6 คันกิน ~5 ms/เฟรม (66 → 89 fps เมื่อปิด) และต้นทุนคือ **จำนวนคำสั่งวาด** (+155 ต่อเฟรม คันละ ~26 ชิ้นวัสดุ × เงา/AO) ไม่ใช่จำนวนสามเหลี่ยม
+ * — ลดสามเหลี่ยมอย่างเดียว (1.3M → 0.47M) fps ไม่ขยับ · จึงรวมทั้งคันเหลือ 3 ชิ้น: สีตัวถัง (Paint — ลงสีต่อคันเหมือนแบบเต็ม) · ชิ้นทึบอื่นทั้งหมดรวมเป็นชิ้นเดียว
+ *   สีของวัสดุ (คูณสีเฉลี่ยของลายผิว) ฝังเป็นสีจุดยอด · กระจก/ชิ้นโปร่งแสงรวมเป็นชิ้นเดียว · ลดสามเหลี่ยมเหลือราว MID_RATIO ด้วย meshoptimizer (ล็อกขอบของแต่ละชิ้น กันรอยแยก)
+ * ระยะ 12–40 ม. ลายผิวเล็ก ๆ (ยาง ตราสัญลักษณ์) มองไม่เห็นอยู่แล้ว
+ */
+const MID_RATIO = 0.35, MID_MIN_INDEX = 3000;
+const midScenes = new Map<string, { root: THREE.Object3D; size: THREE.Vector3 }>(), avgCache = new Map<THREE.Texture, THREE.Color>();
+/** สีเฉลี่ยของลายผิว (ย่อภาพเหลือ 1 พิกเซล) · อ่านภาพไม่ได้ = ขาว */
+function avgColor(t: THREE.Texture | null | undefined): THREE.Color {
+  const w = new THREE.Color(1, 1, 1); if (!t?.image) return w;
+  let c = avgCache.get(t);
+  if (!c) {
+    c = w;
+    try { const cv = document.createElement("canvas"); cv.width = cv.height = 1; const g = cv.getContext("2d", { willReadFrequently: true }); if (g) { g.drawImage(t.image as CanvasImageSource, 0, 0, 1, 1); const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; c = new THREE.Color().setRGB(r / 255, gg / 255, b / 255, THREE.SRGBColorSpace); } } catch { /* ภาพข้ามโดเมน/ยังไม่พร้อม */ }
+    avgCache.set(t, c);
+  }
+  return c;
+}
+function buildMid(key: string) {
+  const h = hqScenes.get(key); if (!h || midScenes.has(key) || !MeshoptSimplifier.supported) return;
+  h.root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(h.root.matrixWorld).invert(), M = new THREE.Matrix4(), NM = new THREE.Matrix3(), v = new THREE.Vector3();
+  type Acc = { P: number[]; N: number[]; C: number[]; I: number[] };
+  const acc = (): Acc => ({ P: [], N: [], C: [], I: [] }), solid = acc(), glass = acc(), paints = new Map<THREE.Material, Acc>();
+  let glassMat: THREE.MeshStandardMaterial | null = null;
+  h.root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return;
+    const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+    const g = m.geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal"); if (!pos || !nor) return;
+    let I: Uint32Array = g.index ? new Uint32Array(g.index.array as ArrayLike<number>) : Uint32Array.from({ length: pos.count }, (_, i) => i);
+    if (I.length >= MID_MIN_INDEX && pos instanceof THREE.BufferAttribute && pos.array instanceof Float32Array && pos.itemSize === 3 && pos.array.length === pos.count * 3) {
+      const [out] = MeshoptSimplifier.simplify(I, pos.array, 3, Math.max(3, Math.floor((I.length * MID_RATIO) / 3) * 3), 0.02, ["LockBorder"]);
+      if (out.length >= 3) I = out;
+    }
+    const paint = mat?.name === "Paint", see = !!mat?.transparent;
+    const into = paint ? (paints.get(mat) ?? (paints.set(mat, acc()), paints.get(mat)!)) : see ? glass : solid;
+    if (see && !glassMat) glassMat = mat;
+    const col = paint ? new THREE.Color(1, 1, 1) : (mat?.color ?? new THREE.Color(1, 1, 1)).clone().multiply(avgColor(mat?.map));
+    M.multiplyMatrices(inv, m.matrixWorld); NM.getNormalMatrix(M);
+    const remap = new Map<number, number>(), base = into.P.length / 3;
+    for (const k of I) {
+      let r = remap.get(k);
+      if (r === undefined) {
+        r = base + remap.size; remap.set(k, r);
+        v.fromBufferAttribute(pos, k).applyMatrix4(M); into.P.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(nor, k).applyMatrix3(NM).normalize(); into.N.push(v.x, v.y, v.z);
+        into.C.push(col.r, col.g, col.b);
+      }
+      into.I.push(r);
+    }
+  });
+  const geo = (a: Acc) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(a.P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(a.N, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(a.C, 3)); g.setIndex(a.I); g.computeBoundingSphere(); g.userData.shared = true; return g; };
+  const lit = (m: THREE.MeshStandardMaterial) => { m.userData.base = m.opacity; m.userData.shared = true; if (vehicleEnv) { m.envMap = vehicleUltra ? null : vehicleEnv; m.envMapIntensity = envK(); } hqMats.add(m); return m; };
+  const root = new THREE.Group(), add = (g: THREE.BufferGeometry, mat: THREE.Material, shadow: boolean) => { const mesh = new THREE.Mesh(g, mat); mesh.castShadow = shadow; mesh.receiveShadow = true; root.add(mesh); };
+  for (const [mat, a] of paints) if (a.I.length) add(geo(a), mat, true);
+  if (solid.I.length) add(geo(solid), lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, name: "mid-solid" })), true);
+  const gm = glassMat as THREE.MeshStandardMaterial | null;
+  if (glass.I.length) add(geo(glass), lit(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: gm?.opacity ?? 0.5, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, name: "mid-glass" })), false);
+  midScenes.set(key, { root, size: h.size });
 }
 const paintCache = new Map<string, THREE.Material>();
 /**
  * รถหนึ่งคันแบบคมชัดสำหรับรถที่ขยับ/จอด (vehicleRig): หน้ารถ +z ตามธรรมเนียมของ rig ยาว len เมตร ฐาน y = 0
- * วัสดุชื่อ "Paint" แทนด้วยสำเนาสี paint (แคชต่อสี ใช้ร่วมทุกคันสีเดียวกัน) · ยังไม่โหลด = null
+ * วัสดุชื่อ "Paint" แทนด้วยสำเนาสี paint (แคชต่อสี ใช้ร่วมทุกคันสีเดียวกัน) · ยังไม่โหลด = null · mid = แบบระยะกลาง (ยังไม่ได้ลด = null — ผู้เรียกใช้แบบเต็ม)
  */
-export function vehicleHQ(key: string, len: number, paint: number): THREE.Object3D | null {
-  const hq = campusModelHQ(key, len); if (!hq) return null;
+export function vehicleHQ(key: string, len: number, paint: number, mid = false): THREE.Object3D | null {
+  const hq = campusModelHQ(key, len, mid); if (!hq) return null;
   hq.obj.rotation.y = -Math.PI / 2;
   hq.obj.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
