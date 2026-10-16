@@ -48,7 +48,7 @@ export const FormErrorSummary = React.forwardRef<
             <button
               type="button"
               onClick={() => focusFieldByKey(key, idPrefix)}
-              className="text-left text-sm text-destructive underline decoration-destructive/40 underline-offset-4 hover:decoration-destructive"
+              className="inline-flex min-h-[44px] items-center text-left text-sm text-destructive underline decoration-destructive/40 underline-offset-4 hover:decoration-destructive"
             >
               {msg}
             </button>

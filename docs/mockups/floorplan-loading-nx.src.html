@@ -1,0 +1,93 @@
+<title>ภาพโหลดผังอาคาร</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ภาพระหว่างเปิดหน้าผังอาคาร 3 มิติ (ผู้ใช้เลือกทำ mockup ก่อน 2569-10-16) — สองแบบให้เลือก
+   พฤติกรรมเดียวกันทั้งสองแบบ: อาคารและพื้นขึ้นก่อนในเฟรมแรก แล้วค่อยทยอยวางของรอบแคมปัส (ปั๊ม ลานจอด ต้นไม้ รถ) ทีละช่วงสั้น ๆ หน้าเว็บไม่ค้าง
+   ฉากในภาพเป็นภาพนิ่งจากหน้าจริง · ตัวเลขความคืบหน้าเป็นค่าจำลองที่ขยับเหมือนของจริง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; font-size: 14px; }
+/*__NX_THEME__*/
+/*__CSS:src/components/network/nx-floorplan.css__*/
+/*__CSS:docs/mockups/floorplan-layout-ux-nx.img.css__*/
+
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 14px; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); }
+.mk-ctl h1 { flex: 1 1 240px; margin: 0; font-size: 17px; font-weight: 500; color: var(--page-fg); }
+.mk-ctl .nx-seg button { min-height: 44px; padding: 0 14px; }
+.mk-cap { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--page-fg); opacity: .72; max-width: 72ch; }
+.mk-stage { position: relative; height: clamp(360px, 58vh, 613px); border-radius: 18px; border: 1px solid var(--nx-line); background-color: #0b0f12; background-position: center; background-size: cover; overflow: hidden; }
+.mk-stage .veil { position: absolute; inset: 0; background: rgb(6 8 10 / .55); backdrop-filter: blur(3px) saturate(.7); transition: opacity .6s; }
+.mk-zoom { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); }
+.mk-zoom span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; font-size: 15px; color: var(--nx-soft); }
+
+/* ---- แบบ A: การ์ดกลางเวที บนฉากจางเบลอ ---- */
+.ld-a { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 32px)); padding: 18px 20px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6); display: grid; gap: 10px; }
+.ld-a h2 { margin: 0; font-size: 15px; font-weight: 500; color: rgb(255 255 255 / .92); }
+.ld-a p { margin: 0; font-size: 13px; color: rgb(255 255 255 / .62); }
+.ld-bar { height: 6px; border-radius: 999px; background: rgb(255 255 255 / .12); overflow: hidden; }
+.ld-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #7cc8ff; transition: width .35s; }
+.ld-steps { display: flex; justify-content: space-between; font-family: var(--nx-mono); font-size: 12.5px; color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
+
+/* ---- แบบ B: ฉากใช้ได้ทันที แถบบางขอบบน + ป้ายเล็กมุมล่างซ้าย ---- */
+.ld-b-top { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgb(255 255 255 / .08); }
+.ld-b-top i { display: block; height: 100%; width: 0; background: #7cc8ff; box-shadow: 0 0 12px #7cc8ff; transition: width .35s; }
+.ld-b-pill { position: absolute; left: 12px; bottom: 12px; display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); font-size: 12.5px; color: rgb(255 255 255 / .78); }
+.ld-b-pill b { font-family: var(--nx-mono); font-weight: 500; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .92); }
+.ld-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .25); border-top-color: #7cc8ff; animation: sp 0.9s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ld-spin { animation: none; } }
+[hidden] { display: none !important; }
+</style>
+
+<div class="mk nasx">
+  <div class="mk-ctl">
+    <h1>ภาพระหว่างเปิดผังอาคาร 3 มิติ</h1>
+    <div class="nx-seg" role="group" aria-label="เลือกแบบ">
+      <button type="button" aria-pressed="true" data-v="a">แบบ A · การ์ดกลางจอ</button>
+      <button type="button" aria-pressed="false" data-v="b">แบบ B · แถบบางขอบบน</button>
+    </div>
+    <div class="nx-seg" role="group" aria-label="เล่นซ้ำ"><button type="button" id="replay">เล่นซ้ำ</button></div>
+  </div>
+  <p class="mk-cap" id="cap"></p>
+
+  <div class="mk-stage mk-bg-campus" aria-label="ภาพนิ่งของฉากแคมปัสจากหน้าจริง">
+    <div class="mk-zoom" aria-hidden="true"><span>−</span><span>+</span><span>⟲</span></div>
+    <div class="veil" id="veil"></div>
+    <div class="ld-a" id="va" role="status" aria-live="polite">
+      <h2>กำลังเตรียมผังแคมปัส</h2>
+      <p id="va-step">วาดอาคาร</p>
+      <div class="ld-bar"><i id="va-bar"></i></div>
+      <div class="ld-steps"><span id="va-n">0%</span><span>ใช้งานได้เมื่อครบ</span></div>
+    </div>
+    <div id="vb" hidden>
+      <div class="ld-b-top" aria-hidden="true"><i id="vb-bar"></i></div>
+      <div class="ld-b-pill" role="status" aria-live="polite"><span class="ld-spin" aria-hidden="true"></span><span id="vb-step">กำลังวางของรอบแคมปัส</span><b id="vb-n">0%</b></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STEPS = ["วาดอาคาร", "วางลานจอดและถนน", "วางปั๊มน้ำมันและร้านค้า", "วางต้นไม้และของตกแต่ง", "โหลดรถและโมเดลคมชัด", "เตรียมภาพ"];
+  const CAP = {
+    a: "แบบ A — ฉากจางและเบลอ มีการ์ดบอกขั้นที่กำลังทำกลางจอ กดหรือหมุนกล้องไม่ได้จนครบ (ราว 3–5 วินาที) แล้วการ์ดจางหาย · เห็นชัดว่ายังไม่พร้อม แต่ต้องรอ",
+    b: "แบบ B — อาคารขึ้นทันทีและหมุน/ซูม/กดอาคารได้เลย ของรอบแคมปัสโผล่ทีละกลุ่ม มีแค่แถบบางขอบบนกับป้ายเล็กมุมล่างซ้าย หายเองเมื่อครบ · ใช้งานได้เร็วกว่า แต่ช่วงแรกฉากยังไม่ครบ",
+  };
+  let v = "a", t = 0, timer = 0;
+  const $ = (id) => document.getElementById(id);
+  const draw = () => {
+    const p = Math.min(100, Math.round(t)), step = STEPS[Math.min(STEPS.length - 1, Math.floor((p / 100) * STEPS.length))];
+    $("va").hidden = v !== "a"; $("vb").hidden = v !== "b";
+    $("veil").style.opacity = v === "a" && p < 100 ? "1" : "0";
+    if (v === "a") { $("va-bar").style.width = p + "%"; $("va-n").textContent = p + "%"; $("va-step").textContent = step; $("va").style.opacity = p < 100 ? "1" : "0"; }
+    else { $("vb-bar").style.width = p + "%"; $("vb-n").textContent = p + "%"; $("vb-step").textContent = step; $("vb").style.opacity = p < 100 ? "1" : "0"; }
+    $("cap").textContent = CAP[v];
+  };
+  const play = () => { clearInterval(timer); t = 0; draw(); timer = setInterval(() => { t += 4 + Math.random() * 5; draw(); if (t >= 100) clearInterval(timer); }, 220); };
+  document.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { v = b.dataset.v; document.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); play(); }));
+  $("replay").addEventListener("click", play);
+  play();
+})();
+</script>

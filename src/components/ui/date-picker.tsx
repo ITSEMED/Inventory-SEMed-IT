@@ -355,7 +355,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           type="button"
           aria-label="ล้างวันที่"
           onClick={() => onChange("")}
-          className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] sm:h-7 sm:w-7"
+          className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] sm:h-7 sm:w-7 sm:after:absolute sm:after:-inset-2 sm:after:content-['']"
         >
           <X className="h-3.5 w-3.5" />
         </button>

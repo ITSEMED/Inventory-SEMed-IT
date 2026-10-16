@@ -181,7 +181,7 @@ export function AssetPicker({
           placeholder={placeholder}
           autoFocus={autoFocus}
         />
-        <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" title="สแกนด้วยกล้อง" aria-label="สแกนบาร์โค้ดค้นหาอุปกรณ์ด้วยกล้อง" onClick={() => setScanOpen(true)}>
+        <Button type="button" variant="outline" size="icon" className="relative h-11 w-11 shrink-0 sm:h-9 sm:w-9 sm:after:absolute sm:after:-inset-1 sm:after:content-['']" title="สแกนด้วยกล้อง" aria-label="สแกนบาร์โค้ดค้นหาอุปกรณ์ด้วยกล้อง" onClick={() => setScanOpen(true)}>
           <ScanLine className="h-4 w-4" />
         </Button>
       </div>
