@@ -1082,9 +1082,9 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
       const litGeo = new Map<number, THREE.BufferGeometry[]>();
       const lit = (lw: number, lh: number, ld: number, x: number, y0: number, z: number, color: number) => { const g = new THREE.BoxGeometry(lw, lh, ld).translate(x, y0 + lh / 2, z).applyMatrix4(m); const l = litGeo.get(color); if (l) l.push(g); else litGeo.set(color, [g]); };
       // รถจอดนิ่ง: โมเดลรถทั่วไปจากไฟล์แบบเดียวกับลานจอด (GENERAL_CARS — ผู้ใช้ขอ 2569-10-16) · ยังโหลดไม่เสร็จ = ตัวปั้นเดิม
-      const realCar = (x: number, z: number, rotY: number, tone: number) => {
+      const realCar = (x: number, z: number, rotY: number, tone: number, y = 0) => {
         const mKey = GENERAL_CARS[tone % GENERAL_CARS.length], paint = K.cars[(tone * 3) % K.cars.length], model = campusModel(mKey, { len: 4.6 });
-        const cm = new THREE.Matrix4().makeTranslation(x, 0.02, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 + rotY)).premultiply(m);
+        const cm = new THREE.Matrix4().makeTranslation(x, 0.02 + y, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 + rotY)).premultiply(m);
         if (model && hasVehicleHQ(mKey)) { model.forEach((q) => q.geo.dispose()); if (!lotMat) { lotMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); lotMat.userData.base = 1; part.mats.push(lotMat as Mat); } vehicleRig(part, lotMat, mKey, { len: 4.6 }, VEHICLE.car, (kk, c) => generalTone(kk, c ?? DARK_PART, paint, dark, K.glass)).set(cm, 0, true); return; }
         model?.forEach((q) => q.geo.dispose()); parked(VEHICLE.car(), x, z, rotY, tone);
       };
