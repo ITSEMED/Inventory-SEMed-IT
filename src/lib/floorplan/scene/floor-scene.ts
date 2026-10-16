@@ -1353,7 +1353,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       for (const q of parts) void q.then(() => { got++; if (booting) report(30 + got * 9, "โหลดรถและโมเดลคมชัด"); });
       await Promise.race([Promise.all(parts), new Promise((r) => setTimeout(r, 8000))]); if (dead) return;
       report(62, "วางของรอบแคมปัส"); await breathe(); if (dead) return;
-      booting = false; clearTimeout(rebuildTimer); build();
+      // หยุดวาดตั้งแต่สร้างจนอุ่น shader เสร็จ: ช่วงพักให้การ์ดวาดขั้นใหม่ (breathe) วงวาดจะวาดฉากใหม่ที่ยังไม่คอมไพล์ = คอมไพล์ในเฟรมนั้นทั้งหมด หน้าค้าง ~4 วิ (วัดในชุดวัดหน้า React 2569-10-16)
+      booting = false; clearTimeout(rebuildTimer); warming = true; build();
       report(84, "เตรียมภาพ"); await breathe(); await warmed();
       report(100, "พร้อมใช้งาน", true);
     })();
