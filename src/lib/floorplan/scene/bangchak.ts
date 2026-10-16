@@ -76,6 +76,29 @@ export const BANGCHAK_ROW = { side: 0, shop: (i: number) => 2 + i, inthanin: 19,
 
 type P2 = [number, number];
 /**
+ * ประตูกระจกบานเลื่อนอัตโนมัติของร้านในปั๊ม (ผู้ใช้เลือก 2569-10-16 — ทุกร้านแบบ FamilyMart · เดิมลูกค้าเดินทะลุกระจก) ร้านละ 1 ประตู
+ * x = ระนาบกระจกหน้าร้าน · z = กลางประตู · w = กว้างทั้งคู่บาน · face = ทิศที่หน้าร้านหัน (+1 = +x แถวร้าน −x · −1 = −x อาคารขาว)
+ * ตัวปั้นเว้นช่องกระจกตรงประตู (paneDoor) · campus-env วาดบานที่เลื่อนได้และเปิดเมื่อลูกค้าเดินใกล้ · ทางเดินลูกค้า (BANGCHAK_PEOPLE) ผ่านกลางประตู
+ */
+export interface BangchakDoor { kind: string; x: number; z: number; w: number; face: 1 | -1; frame: "black" | "oak" | "red" }
+export const BANGCHAK_DOORS: BangchakDoor[] = [
+  { kind: "lemon", x: -8.98, z: -89.2, w: 2, face: 1, frame: "black" },
+  { kind: "kfc", x: -8.98, z: -68.7, w: 2, face: 1, frame: "black" },
+  { kind: "loan", x: -8.98, z: -56, w: 1.6, face: 1, frame: "black" },
+  { kind: "jaedang", x: -8.98, z: -51.2, w: 1.6, face: 1, frame: "red" },
+  { kind: "gateaux", x: -8.98, z: -45.4, w: 1.0, face: 1, frame: "oak" },
+  { kind: "inthanin", x: -9.48, z: -21, w: 2, face: 1, frame: "black" },
+  { kind: "siam", x: -8.98, z: -1.7, w: 2, face: 1, frame: "black" },
+  { kind: "laundry", x: 12.98, z: -45.5, w: 1.8, face: -1, frame: "black" },
+  { kind: "barber", x: 12.98, z: -33.2, w: 1.6, face: -1, frame: "black" },
+  { kind: "yoguruto", x: 12.98, z: -21.3, w: 1.8, face: -1, frame: "black" },
+  { kind: "coin", x: 12.98, z: -5.5, w: 1.8, face: -1, frame: "black" },
+  { kind: "amazon", x: 13.2, z: -54.6, w: 2, face: -1, frame: "black" },
+];
+const doorOf = (kind: string) => BANGCHAK_DOORS.find((d) => d.kind === kind)!;
+/** ชื่อร้านในอาคารขาว → ชนิดประตู */
+const ANNEX_DOOR: Record<string, string> = { "ร้านซักผ้า": "laundry", ADDICT: "barber", Yoguruto: "yoguruto", "Coin Laundry": "coin" };
+/**
  * คนในร้านของปั๊ม (ผู้ใช้สั่ง 2569-10-16 "ลูกค้าเดินเข้าร้าน") — campus-env ทำเป็นคนเดิน พิกัดในชิ้น ต้องตรงกับผังข้างในร้านของ buildBangchak (โต๊ะ ชั้นวาง เคาน์เตอร์ ทางเดินระหว่างโต๊ะ)
  * visit = ลูกค้า: ลงจากรถที่จอดในแถว row ช่วง z0…z1 (ช่องที่มีรถใกล้ประตูที่สุด — ไม่มีรถ = โผล่ที่ขอบทางเดิน) → ขอบทางเดิน (side −1 ร้านแถวยาว / +1 อาคารขาว) → door (นอกกระจก) → route → หยุดหันหน้าเข้า face แล้วเดินกลับไปขึ้นรถ
  *   hide = เข้าห้องส้วม (หายที่ปลายทาง) · seat = ลูกค้านั่งโต๊ะในร้านอยู่ก่อน (ไม่มาจากรถ) ลุกเดินตาม route แล้วกลับมานั่ง
@@ -88,26 +111,28 @@ export const BANGCHAK_CURB = { [-1]: { edge: -6.8, car: -3.75, walk: [-9, -6.4] 
 export const BANGCHAK_PEOPLE = (() => {
   const S = BANGCHAK.shops, at = (kind: string) => S.findIndex((s) => s.kind === kind), A = BANGCHAK.annexShops, R = BANGCHAK_ROW;
   const row = (i: number) => ({ row: R.shop(i), side: -1 as const, z0: S[i].z0, z1: S[i].z1 }), ann = (i: number) => ({ row: R.annex(i), side: 1 as const, z0: A[i].z0, z1: A[i].z1 });
-  const counter = (z: number): Pick<BangchakVisit, "door" | "route" | "face"> => ({ door: [-8.65, z], route: [[-9.6, z], [-17.5, z]], face: [-18.45, z] });
+  // ทุกคนเดินผ่านกลางประตูบานเลื่อนของร้าน (BANGCHAK_DOORS): นอกประตู 0.5 ม. → ในประตู 0.6 ม. → ทางเดินในร้าน
+  const via = (kind: string, inner: P2[]): Pick<BangchakVisit, "door" | "route"> => { const d = doorOf(kind); return { door: [d.x + 0.5 * d.face, d.z], route: [[d.x - 0.6 * d.face, d.z], ...inner] }; };
+  const counter = (kind: string, z: number): Pick<BangchakVisit, "door" | "route" | "face"> => ({ ...via(kind, [[-17.5, z]]), face: [-18.45, z] });
   const lemon = at("lemon"), kfc = at("kfc"), jd = at("jaedang"), gx = at("gateaux"), siam = at("siam"), wc = S[at("wc")];
   const wcMid = (wc.z0 + 2 + wc.z1) / 2;
   const visits: BangchakVisit[] = [
-    { ...row(lemon), door: [-8.65, -88.35], route: [[-9.6, -88.35], [-16, -88.35]], face: [-16, -87.2], stay: 24 },                       // เลือกของหน้าชั้นวาง
-    { ...row(lemon), door: [-8.65, -90], route: [[-9.6, -90], [-11.9, -90], [-11.9, -95.8], [-10.6, -95.8]], face: [-10.6, -96.7], stay: 14 },   // จ่ายเงิน
-    { ...row(kfc), ...counter(-68.7), stay: 16 },
-    { ...row(kfc), ...counter(-68.7), route: [[-14.25, -68.7], [-17.5, -68.7]], seat: [-14.25, -68.2], seatYaw: 0, stay: 10 },             // นั่งโต๊ะอยู่ ลุกไปสั่งเพิ่ม
-    { ...row(jd), ...counter(-51.5), door: [-8.4, -51.2], stay: 15 },                                                                     // ประตูอยู่ระหว่างเก้าอี้แดงหน้าร้าน
-    { ...row(gx), door: [-8.65, -45.4], route: [[-9.6, -45.4], [-16.6, -45.4], [-18.1, -45.2]], face: [-18.9, -45.2], stay: 14 },
-    { ...row(siam), ...counter(-1.7), stay: 18 },
-    { row: R.inthanin, side: -1, z0: BANGCHAK.inthanin.z0, z1: BANGCHAK.inthanin.z1, door: [-8.4, -21], route: [[-9.9, -20.1], [-17.5, -20.1]], face: [-18.45, -20.1], stay: 16 },
-    // ห้องน้ำ: เดินตามทางเดินจากรถหน้าเจ๊แดง / Gateaux ไปทางเข้าห้องส้วม (ระหว่างอ่างล้างมือฝั่งชายกับหญิง) แล้วหายเข้าไป
+    { ...row(lemon), ...via("lemon", [[-11, -88.35], [-16, -88.35]]), face: [-16, -87.2], stay: 24 },                               // เลือกของหน้าชั้นวาง
+    { ...row(lemon), ...via("lemon", [[-11.9, -89.2], [-11.9, -95.8], [-10.6, -95.8]]), face: [-10.6, -96.7], stay: 14 },          // จ่ายเงิน
+    { ...row(kfc), ...counter("kfc", -68.7), stay: 16 },
+    { ...row(kfc), door: [-9.6, -68.7], route: [[-14.25, -68.7], [-17.5, -68.7]], face: [-18.45, -68.7], seat: [-14.25, -68.2], seatYaw: 0, stay: 10 },   // นั่งโต๊ะอยู่ ลุกไปสั่งเพิ่ม (ไม่ผ่านประตู)
+    { ...row(jd), ...via("jaedang", [[-11, -51.5], [-17.5, -51.5]]), face: [-18.45, -51.5], stay: 15 },                            // ประตูอยู่ระหว่างเก้าอี้แดงหน้าร้าน
+    { ...row(gx), ...via("gateaux", [[-16.6, -45.4], [-18.1, -45.2]]), face: [-18.9, -45.2], stay: 14 },
+    { ...row(siam), ...counter("siam", -1.7), stay: 18 },
+    { row: R.inthanin, side: -1, z0: BANGCHAK.inthanin.z0, z1: BANGCHAK.inthanin.z1, ...via("inthanin", [[-10.6, -20.1], [-17.5, -20.1]]), face: [-18.45, -20.1], stay: 16 },
+    // ห้องน้ำ (ไม่มีประตูกระจก): เดินตามทางเดินจากรถหน้าเจ๊แดง / Gateaux ไปทางเข้าห้องส้วม (ระหว่างอ่างล้างมือฝั่งชายกับหญิง) แล้วหายเข้าไป
     { ...row(jd), door: [-7.5, wcMid - 1], route: [[-10.4, wcMid], [-11.4, wcMid]], face: [-12, wcMid], stay: 30, hide: true },
     { ...row(gx), door: [-7.5, wcMid - 1], route: [[-10.4, wcMid + 0.3], [-11.4, wcMid + 0.3]], face: [-12, wcMid + 0.3], stay: 40, hide: true },
-    { ...ann(0), door: [12.65, -45.5], route: [[13.6, -45.5], [17.6, -45.5]], face: [18.55, -45.5], stay: 26 },                          // ร้านซักผ้า: ยืนหน้าเครื่อง
-    { ...ann(1), door: [12.65, -33.2], route: [[13.6, -33.2], [17.2, -32.1]], face: [18.5, -32.1], stay: 30 },                          // ร้านตัดผม
-    { ...ann(2), door: [12.65, -21.3], route: [[13.6, -21.3], [17.1, -21.3]], face: [17.85, -21.3], stay: 14 },                         // Yoguruto
-    { ...ann(3), door: [12.65, -5.5], route: [[13.6, -5.5], [17.6, -5.5]], face: [18.55, -5.5], stay: 28 },                            // Coin Laundry
-    { ...ann(0), door: [11.6, -52.8], route: [[13.6, -55.4], [17.6, -55.4]], face: [18.4, -55.4], stay: 15 },                           // Cafe Amazon (หัวอาคาร)
+    { ...ann(0), ...via("laundry", [[17.6, -45.5]]), face: [18.55, -45.5], stay: 26 },                                             // ร้านซักผ้า: ยืนหน้าเครื่อง
+    { ...ann(1), ...via("barber", [[17.2, -32.1]]), face: [18.5, -32.1], stay: 30 },                                               // ร้านตัดผม
+    { ...ann(2), ...via("yoguruto", [[17.1, -21.3]]), face: [17.85, -21.3], stay: 14 },                                            // Yoguruto
+    { ...ann(3), ...via("coin", [[17.6, -5.5]]), face: [18.55, -5.5], stay: 28 },                                                  // Coin Laundry
+    { ...ann(0), ...via("amazon", [[17.6, -55.4]]), face: [18.4, -55.4], stay: 15 },                                               // Cafe Amazon (หัวอาคาร)
   ];
   const staff: BangchakStaff[] = [
     { route: [[-19.45, -71.5], [-19.35, -69]], face: [-18.45, -69], shirt: 0xc8102e, stay: 80 },
@@ -345,6 +370,12 @@ export const bangchakColors = palette;
 export function buildBangchak(k: BangchakKit) {
   const { box, cyl, lightAt, plane, glow, dark } = k, B = BANGCHAK, C = palette(dark);
   const geo = (color: number, g: THREE.BufferGeometry) => k.geo(color, g);
+  /** กระจกหน้าร้านที่เว้นช่องประตูบานเลื่อนของร้านนี้ (BANGCHAK_DOORS — บานที่เลื่อนได้วาดใน campus-env) · กว้าง w ตามแนว z กลางที่ zc */
+  const paneDoor = (kind: string, w: number, h: number, x: number, y0: number, zc: number, rotY: number) => {
+    const d = BANGCHAK_DOORS.find((q) => q.kind === kind), a = zc - w / 2, b = zc + w / 2;
+    if (!d || d.z - d.w / 2 < a || d.z + d.w / 2 > b) { k.pane(w, h, x, y0, zc, rotY); return; }
+    for (const [p, q] of [[a, d.z - d.w / 2], [d.z + d.w / 2, b]]) if (q - p > 0.05) k.pane(q - p, h, x, y0, (p + q) / 2, rotY);
+  };
   // ── พื้น: คอนกรีตทั้งแปลง (แผ่นคอนกรีตมีรอยต่อ) · ใต้หลังคาหัวจ่ายแอสฟัลต์ ──
   box(40, 0.05, 250, 0, -0.04, 0, C.concrete, true);
   for (let z = -120; z < 125; z += 6) box(40, 0.01, 0.05, 0, 0.012, z, C.frame, true);
@@ -555,7 +586,7 @@ export function buildBangchak(k: BangchakKit) {
     // หน้าร้าน: ผนังขาวเหนือกระจก ระแนงขาวแนวตั้งยื่นออก · กระจกเต็มหน้า กรอบไม้ (เสาข้าง เสาประตู คานล่าง คานกลาง คานบน) · มือจับประตูยาว · ป้าย
     box(0.25, rH - 3.3, L - 0.1, xf - 0.12, 3.15, zc, C.white);
     for (let z = z0 + 0.08; z < z1; z += 0.14) box(0.12, rH - 3.25, 0.05, xf + 0.1, 3.2, z, C.white);
-    k.pane(L - 0.3, 3.0, xf + 0.02, 0.1, zc, Math.PI / 2);
+    paneDoor("gateaux", L - 0.3, 3.0, xf + 0.02, 0.1, zc, Math.PI / 2);
     for (const z of [z0 + 0.06, z0 + 1.15, z1 - 0.06]) box(0.14, 3.1, 0.12, xf + 0.05, 0.05, z, C.oak);
     for (const y of [0.05, 2.3, 3.05]) box(0.14, 0.1, L, xf + 0.05, y, zc, C.oak);
     box(0.04, 0.9, 0.04, xf + 0.16, 0.85, z0 + 1.0, C.steel);
@@ -635,9 +666,9 @@ export function buildBangchak(k: BangchakKit) {
     box(R.walk - R.x1, 0.14, L, (R.x1 + R.walk) / 2, 0, zc, C.tile);
     for (let z = z0 + 3; z < z1; z += 7) lightAt((R.x1 + R.walk) / 2, rH - 0.4, z, 6);
   };
-  const front = (s: { z0: number; z1: number }, mullion: number, frame: number) => {
+  const front = (s: { z0: number; z1: number; kind: string }, mullion: number, frame: number) => {
     const L = s.z1 - s.z0, zc = (s.z0 + s.z1) / 2;
-    k.pane(L - 0.8, 3.0, R.x1 + 0.02, 0.1, zc, Math.PI / 2);
+    paneDoor(s.kind, L - 0.8, 3.0, R.x1 + 0.02, 0.1, zc, Math.PI / 2);
     for (let z = s.z0 + 0.4; z <= s.z1 - 0.3; z += mullion) box(0.1, 3.05, 0.09, R.x1 + 0.06, 0.1, z, frame);
     box(0.1, 0.1, L - 0.8, R.x1 + 0.06, 3.1, zc, frame);
   };
@@ -698,7 +729,7 @@ export function buildBangchak(k: BangchakKit) {
   // ── ศาลา Inthanin ท้ายแถว: กล่องขาว หน้ากระจกสูง หลังคาโค้งขอบดำยื่นยาว เสาตัว V สีดำ ป้ายกลมแดง ──
   { const t = B.inthanin, tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2, tw = t.x1 - t.x0, td = t.z1 - t.z0, sign = inthaninTex();
     room(t.x0, t.x1 - 0.1, t.z0, t.z1, 5, C.brick, C.woodDark); box(tw, 0.3, td, tx, 5, tz, C.white); box(tw, 1, 0.2, tx, 4, t.z0 + 0.1, C.white);
-    k.pane(td - 2, 4, t.x1 + 0.02, 0.15, tz, Math.PI / 2);
+    paneDoor("inthanin", td - 2, 4, t.x1 + 0.02, 0.15, tz, Math.PI / 2);
     dining(t.x0 + 0.25, t.x1, t.z0, t.z1, 5, C.woodDark, C.wood, C.woodDark, menuTex("Inthanin", "#3a3a3c"));
     for (let z = t.z0 + 1; z < t.z1; z += 2) box(0.08, 4, 0.06, t.x1 + 0.05, 0.15, z, C.black);
     geo(C.soffit, slab(t.x0, t.z0 - 0.4, t.x1 + 3.5, t.z1 + 0.4, 1.6, 0.3, 5.2)); geo(C.black, slab(t.x0 - 0.05, t.z0 - 0.45, t.x1 + 3.55, t.z1 + 0.45, 1.6, 0.12, 5.5, 0.15));
@@ -719,7 +750,7 @@ export function buildBangchak(k: BangchakKit) {
   // ร้านชั้นล่าง
   B.annexShops.forEach((s, si) => {
     const L = s.z1 - s.z0, zc = (s.z0 + s.z1) / 2;
-    room(A.x1, A.x0 + 0.1, s.z0, s.z1, 3.9, C.white, C.tile); k.pane(L - 0.8, 2.9, A.x0 - 0.02, 0.15, zc, -Math.PI / 2);
+    room(A.x1, A.x0 + 0.1, s.z0, s.z1, 3.9, C.white, C.tile); paneDoor(ANNEX_DOOR[s.title] ?? "", L - 0.8, 2.9, A.x0 - 0.02, 0.15, zc, -Math.PI / 2);
     if (s.title === "ADDICT") barber(A.x1 - 0.25, A.x0, s.z0, s.z1); else if (/ซักผ้า|Laundry/.test(s.title)) laundry(A.x1 - 0.25, A.x0, s.z0, s.z1);
     else if (s.title === "Yoguruto") dining(A.x1 - 0.25, A.x0, s.z0, s.z1, 3.9, 0xf2a23a, C.white, 0xf2a23a, menuTex("Yoguruto", "#f2a23a")); for (let z = s.z0 + 0.4; z <= s.z1; z += 1.8) box(0.1, 2.95, 0.08, A.x0 - 0.06, 0.15, z, C.black);
     plane(shopSign(s.title, s.sub, s.bg), Math.min(L - 1, 9), 0.65, A.x0 - 0.08, 3.4, zc, -Math.PI / 2);
@@ -731,7 +762,7 @@ export function buildBangchak(k: BangchakKit) {
   // หัวอาคาร: คาเฟ่กระจกสองชั้น ผนังข้างขาวลายฉลุ หลังคาโค้งขอบดำยื่น
   { const z0 = A.z0, z1 = A.z0 + 12, zc = (z0 + z1) / 2;
     for (const z of [z0 + 0.6, z1 - 0.6]) box(A.x1 - A.x0, A.h + 0.4, 1.2, ac, 0, z, C.white);
-    k.pane(z1 - z0 - 2.4, A.h - 0.4, A.x0 + 0.2, 0.3, zc, -Math.PI / 2); box(A.x1 - A.x0, 0.06, z1 - z0 - 1.2, ac, 0.01, zc, C.woodDark, true);
+    paneDoor("amazon", z1 - z0 - 2.4, A.h - 0.4, A.x0 + 0.2, 0.3, zc, -Math.PI / 2); box(A.x1 - A.x0, 0.06, z1 - z0 - 1.2, ac, 0.01, zc, C.woodDark, true);
     box(1, 1.05, 4, A.x1 - 1, 0, zc, 0x1b5a3a); k.glow(menuTex("Cafe Amazon", "#1b5a3a"), 3.5, 1.0, A.x1 - 0.2, 2.6, zc, -Math.PI / 2); plane(amazonLogoTex(), 1.3, 1.3, A.x0 + 0.1, 5.8, zc, -Math.PI / 2);
     for (let z = z0 + 2; z < z1 - 1; z += 3) { k.lit(1, 0.03, 0.5, ac, 3.55, z, 0xfff4dc); k.lit(1, 0.03, 0.5, ac, A.h - 0.25, z, 0xfff4dc); }
     for (let z = z0 + 1.2; z <= z1 - 1.2; z += 1.6) box(0.1, A.h - 0.4, 0.1, A.x0 + 0.15, 0.3, z, C.black);
@@ -778,7 +809,7 @@ export function buildBangchak(k: BangchakKit) {
       if (L >= 12) { const z = s.z0 + L * 0.6; for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) box(0.08, 1.2, 0.08, R.x0 + 4 + dx, top, z + dz, C.frame); geo(C.steel, new THREE.CylinderGeometry(0.6, 0.6, 1.5, 18).translate(R.x0 + 4, top + 1.95, z)); geo(C.steel, new THREE.SphereGeometry(0.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(R.x0 + 4, top + 2.7, z)); }
       // มือจับประตูสแตนเลสคู่ · กระถางต้นไม้สองข้างประตู (ร้านที่กว้างพอและไม่มีเก้าอี้หน้าร้าน)
       if (s.kind === "gateaux") continue;
-      for (const dz of [-0.12, 0.12]) box(0.04, 1.0, 0.04, R.x1 + 0.14, 0.75, zc + dz, C.steel);
+      // มือจับอยู่ในบานประตูเลื่อนแล้ว (campus-env BANGCHAK_DOORS)
       if (L > 5 && s.kind !== "jaedang") for (const dz of [-1.6, 1.6]) { cyl(0.28, 0.55, R.x1 + 0.55, 0.14, zc + dz, 0x2f3134, 0.22); geo(C.bush, new THREE.SphereGeometry(0.42, 10, 8).scale(1, 1.5, 1).translate(R.x1 + 0.55, 1.15, zc + dz)); }
     }
     // ถังขยะแยกประเภทสองใบชิดแนวเสาทางเดิน

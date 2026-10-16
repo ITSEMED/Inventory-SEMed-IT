@@ -19,7 +19,7 @@ import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, 
 import { PROP_COLORS } from "../props.pure";
 import { propGeometries } from "./prop-mesh";
 import { campusDecor, DECOR_FILES, campusModel, campusModelHQ, campusModelsReady, GENERAL_BICYCLES, GENERAL_CARS, GENERAL_MOTOS, hasVehicleHQ, TREE_MODELS, type ModelPart, vehicleHQ, withIndex } from "./campus-models";
-import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors } from "./bangchak";
+import { buildBangchak, buildCockpit, BANGCHAK_BAYS, BANGCHAK_CURB, BANGCHAK_DOORS, BANGCHAK_FINISH, BANGCHAK_PEOPLE, bangchakColors } from "./bangchak";
 
 type Mat = THREE.Material & { opacity: number };
 /** live = ของที่ขยับ (ฉากซ่อนเมื่อออกจากระดับแคมปัส) · update เรียกทุกเฟรมเมื่อ live แสดงอยู่ */
@@ -1514,6 +1514,13 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
   // พนักงานนั่งเก้าอี้พลาสติกบนเกาะ ลุกเดินมายืนข้างรถตอนรถจอด แล้วกลับไปนั่ง — คู่กับรถคันนั้นในช่องเดียวกันของ crowd.hold (แบบคนขับในลาน: รถช้า = พนักงานรอ)
   const stoolMat = new THREE.MeshLambertMaterial({ color: 0xc8352e }); stoolMat.userData.base = 1; part.mats.push(stoolMat as Mat);
   const shopPeople: PersonSpec[] = [];
+  // ประตูกระจกบานเลื่อนของร้านในปั๊ม (BANGCHAK_DOORS · ผู้ใช้เลือก 2569-10-16): บานคู่เลื่อนออกสองข้างเมื่อลูกค้าเดินเข้าใกล้ 1.8 ม. — เปิดตามตำแหน่งคนในร้านโดยตรง
+  // (คนกลุ่มนี้ไม่อยู่ใน walkerSensor) · c = จุดวัดหน้าประตู (พิกัดของกลุ่ม)
+  const pumpDoors: { leaves: THREE.Object3D[]; c: Pt; half: number; open: number }[] = [];
+  const doorGlass = new THREE.MeshLambertMaterial({ color: 0xa9c6d3, transparent: true, opacity: 0.3, depthWrite: false }); doorGlass.userData.base = 0.3; doorGlass.userData.finish = "glass";
+  const doorFrames: Record<string, THREE.MeshLambertMaterial> = {};
+  const doorFrame = (k: string) => (doorFrames[k] ??= (() => { const fm = new THREE.MeshLambertMaterial({ color: k === "oak" ? (dark ? 0x6a5a44 : 0xe3c89a) : k === "red" ? (dark ? 0x7a2622 : 0xd8382f) : 0x1e2124 }); fm.userData.base = 1; part.mats.push(fm as Mat); return fm; })());
+  part.mats.push(doorGlass as Mat);
   for (const p of list) {
     if (p.type !== "bangchak") continue;
     const th = (p.rotation * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), id = Math.abs(p.id);
@@ -1560,6 +1567,21 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
       shopPeople.push({ path, len: lens(path), seat, seatYaw: v.seat ? yaw(seat, W(v.seat[0], v.seat[1] + 1)) : 0, sit: v.seat ? 45 + (id % 4) * 6 : 35 + 19 * (k % 4) + (id % 5) * 4, stay: v.stay, ph: k * 31 + id * 7,
         look: id * 5 + k * 11 + 90, hideSeated: !v.seat, hideAway: !!v.hide, faceAt: W(...v.face), ys: local.map(onWalk) });
     });
+    for (const d of BANGCHAK_DOORS) {
+      const holder = new THREE.Group(), half = d.w / 2, h = 2.4, x = d.x + 0.07 * d.face, y0 = 0.14;
+      const leaf = (z0: number, z1: number) => {
+        const g = new THREE.Group(), w = z1 - z0, zc = (z0 + z1) / 2, fr: THREE.BufferGeometry[] = [];
+        for (const y of [y0, y0 + h - 0.07]) fr.push(new THREE.BoxGeometry(0.05, 0.07, w).translate(x, y + 0.035, zc));
+        for (const z of [z0 + 0.025, z1 - 0.025]) fr.push(new THREE.BoxGeometry(0.05, h, 0.05).translate(x, y0 + h / 2, z));
+        fr.push(new THREE.BoxGeometry(0.06, 0.6, 0.03).translate(x + 0.03 * d.face, y0 + 1.0, z1 === d.z ? z1 - 0.1 : z0 + 0.1));   // มือจับ
+        const fm = new THREE.Mesh(mergeGeometries(fr), doorFrame(d.frame)); fr.forEach((q) => q.dispose()); fm.castShadow = true;
+        g.add(fm, new THREE.Mesh(new THREE.BoxGeometry(0.015, h - 0.14, w - 0.05).translate(x, y0 + h / 2, zc), doorGlass));
+        return g;
+      };
+      const leaves = [leaf(d.z - half, d.z), leaf(d.z, d.z + half)];
+      holder.add(...leaves); holder.position.set(p.x, -0.25, p.z); holder.rotation.y = th; part.group.add(holder);
+      pumpDoors.push({ leaves, c: W(d.x + 0.4 * d.face, d.z), half, open: 0 });
+    }
     BANGCHAK_PEOPLE.staff.forEach((s, k) => { const path = Wp(s.route); shopPeople.push({ path, len: lens(path), seat: path[0], seatYaw: 0, sit: 6 + (k % 3) * 2, stay: s.stay, ph: k * 23 + id * 5, look: id + k * 13 + 140, hideSeated: true, hideAway: false, shirt: s.shirt, faceAt: W(...s.face) }); });
   }
   // คนในร้านของปั๊มอยู่ท้าย specs และไม่ส่งเข้าเซนเซอร์คนเดิน (รถ/ประตู) — พนักงานหลังเคาน์เตอร์แถวร้าน −x ห่างเลนซอยข้างปั๊มไม่ถึง 1 ม. (ปั๊มกว้าง 40 ม. ชิดซอย)
@@ -1609,6 +1631,11 @@ function parkingArrivals(part: EnvPart & { hits: THREE.Mesh[] }, list: CampusPro
     trafficBoard.lots = mine;
     crowd.update(ts, dt, false);
     crowdWaits(crowd, nPaired, all, dt);
+    for (const d of pumpDoors) {
+      let near = false; for (let i = nPaired; i < specs.length && !near; i++) near = crowd.shown[i] === 1 && Math.hypot(crowd.pos[i * 2] - d.c[0], crowd.pos[i * 2 + 1] - d.c[1]) < 1.8;
+      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 3);
+      d.leaves[0].position.z = -d.half * 0.92 * d.open; d.leaves[1].position.z = d.half * 0.92 * d.open;
+    }
     // ประตูอัตโนมัติของ 115 รับรู้คนที่เดินมาจากลานจอดด้วย (ต่อท้ายคนเดินของ buildCampusEnv ที่เขียนไว้ก่อนในเฟรมเดียวกัน)
     const n0 = walkerSensor.n;
     for (let i = 0; i < nPaired; i++) { walkerSensor.x[n0 + i] = crowd.pos[i * 2] + g.x; walkerSensor.z[n0 + i] = crowd.pos[i * 2 + 1] + g.z; walkerSensor.y[n0 + i] = crowd.alt[i] + g.y; walkerSensor.shown[n0 + i] = crowd.shown[i] === 1; walkerSensor.hx[n0 + i] = crowd.head[i * 2]; walkerSensor.hz[n0 + i] = crowd.head[i * 2 + 1]; }
