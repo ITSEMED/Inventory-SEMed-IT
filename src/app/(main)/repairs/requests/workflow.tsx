@@ -41,8 +41,6 @@ export type RequestWorkflow = {
   singleStream: boolean;
   /** ลิงก์ "ประวัติคำร้องปิดแล้วทั้งหมด" — null = ยังไม่มีหน้าประวัติของกระดานนี้ */
   historyHref: string | null;
-  /** การ์ดสถิติหัวโหมดรายการ: คีย์แท็บ + สีตัวเลข (ต้องตรงกับ accent ของคอลัมน์เดียวกันบนกระดาน) */
-  cardTabs: readonly { key: string; accent: string }[];
   /**
    * คอลัมน์ที่ **โหมดรายการ** ยกออกมาเป็นตารางแยกบนสุด ("คำร้องใหม่ ยังไม่มีใครรับ")
    * — งานที่ยังไม่มีใครแตะเลยเคยเป็นแค่แท็บหนึ่งที่ต้องกดก่อนถึงจะเห็น พอเปิดมาที่แท็บ "ทั้งหมด"
@@ -96,14 +94,6 @@ export const IT_REQUEST_WORKFLOW: RequestWorkflow = {
   lockedStatus: "converted",
   singleStream: false,
   historyHref: "/repairs/requests/history",
-  cardTabs: [
-    { key: "all", accent: "text-foreground" },
-    { key: "reviewing", accent: "text-warm" },
-    { key: "waiting_parts", accent: "text-violet" },
-    { key: "converted", accent: "text-violet" },
-    { key: "closed", accent: "text-primary" },
-    { key: "overdue", accent: "text-destructive" },
-  ],
   collapseColumns: ["closed"],
   kpiFilter: { label: "เกิน SLA เดือนนี้ (KPI)", breached: breachedResolveSla },
   spotlightColumn: "new",
@@ -118,13 +108,6 @@ export const PROGRAMMER_REQUEST_WORKFLOW: RequestWorkflow = {
   lockedStatus: null,
   singleStream: true,
   historyHref: null,
-  cardTabs: [
-    { key: "all", accent: "text-foreground" },
-    { key: "reviewing", accent: "text-warm" },
-    { key: "testing", accent: "text-sky" },
-    { key: "closed", accent: "text-primary" },
-    { key: "overdue", accent: "text-destructive" },
-  ],
   collapseColumns: ["closed"],
   // KPI ของโปรแกรมเมอร์คือ P1 (ตอบรับภายใน SLA) ไม่ใช่ M2 ของ IT — ชิปนี้จึงต้องวัดคนละเส้นตาย
   kpiFilter: { label: "เกิน SLA ตอบรับเดือนนี้ (KPI)", breached: breachedRespondSla },

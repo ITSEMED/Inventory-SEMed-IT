@@ -345,7 +345,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </ol>
             </div>
 
-            <div className="nxr-acts">
+            <div className={cn("nxr-acts", ((request.status === "converted" && request.convertedTicket) || closed) && "one")}>
               {request.status === "converted" && request.convertedTicket ? (
                 <>
                   <p>ส่งซ่อมอยู่ จัดการต่อที่ใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
