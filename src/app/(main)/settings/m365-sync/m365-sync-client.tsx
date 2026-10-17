@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Check, ChevronRight, Plus, RefreshCw, Trash2, Undo2, UserMinus } from "lucide-react";
-import { useConfirm } from "@/components/ui/use-confirm";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-forms.css";
 import "@/components/settings/nx-settings-kpi.css";
 import { runM365SyncNow, saveM365SkuMapping } from "@/lib/actions/m365";
-import { bulkCreateEmployeesFromM365, bulkDeactivateVanishedEmployees, bulkDeleteVanishedEmployees, createEmployeeFromM365Unmatched, type BulkResult } from "@/lib/actions/masterdata";
-import { M365BulkDialog, type BulkItem, type BulkKind } from "./m365-bulk-dialog";
+import { bulkCreateEmployeesFromM365, bulkDeactivateVanishedEmployees, bulkDeleteVanishedEmployees, type BulkResult } from "@/lib/actions/masterdata";
+import { M365BulkDialog, type BulkItem, type BulkKind, type CreatePlacement } from "./m365-bulk-dialog";
 import type { M365DashboardData } from "@/lib/m365-sync";
 import type { M365PlanValue, SkuMapping } from "@/lib/m365-plan";
 import { formatDateTime } from "@/lib/utils";
@@ -33,15 +32,14 @@ const employeesLink = <Link className="nxr-btn" href="/settings?tab=emp">ทะ�
  * → ตารางจับคู่ license (ปุ่มเลือก 3 ทาง บันทึกครั้งเดียว) → เรื่องที่ต้องจัดการรวมรายการเดียว กรองตามชนิด
  * จับคู่ได้ license เดียวต่อแพ็กเกจ (assignM365License หยิบตัวแรกที่จับคู่ไว้ — server ปฏิเสธถ้าซ้ำ หน้าจอย้ายตัวเดิมเป็น "ไม่นับ" ให้ทันที)
  */
-export function M365SyncClient({ data }: { data: M365DashboardData }) {
+export function M365SyncClient({ data, departments, jobTitles }: { data: M365DashboardData; departments: { id: number; name: string }[]; jobTitles: string[] }) {
   const router = useRouter();
-  const { confirm, dialog } = useConfirm();
   const [syncing, startSync] = useTransition();
   const [saving, startSave] = useTransition();
-  const [creating, startCreate] = useTransition();
   const [savedMapping, setSavedMapping] = useState<SkuMapping>(data.mapping);
   const [mapping, setMapping] = useState<SkuMapping>(data.mapping);
-  const [creatingMail, setCreatingMail] = useState<string | null>(null);
+  /** อีเมลของปุ่ม "สร้างโปรไฟล์พนักงาน" ทีละคน — เปิดหน้าต่างเดียวกับปุ่มหลายคน (ต้องเลือกแผนก/ตำแหน่งก่อน) */
+  const [oneMail, setOneMail] = useState<string | null>(null);
   const [createdMails, setCreatedMails] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<"" | IssueKind>("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -79,21 +77,6 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
     const r = await saveM365SkuMapping(mapping);
     if (r.ok) { setSavedMapping(mapping); toast.success("บันทึกการจับคู่ license แล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
   });
-  // ถามก่อน — กดครั้งเดียวสร้างแถวพนักงานจริงในทะเบียน (อีเมลกลาง/อีเมลระบบไม่ควรกลายเป็นพนักงาน)
-  async function createEmployee(mail: string) {
-    const ok = await confirm({ title: "สร้างโปรไฟล์พนักงานจากบัญชีนี้?", description: `จะเพิ่ม ${mail} เข้าทะเบียนพนักงาน พร้อมรหัสพนักงานใหม่ ถ้าเป็นอีเมลกลางหรืออีเมลของระบบ ไม่ต้องสร้าง`, confirmLabel: "สร้างโปรไฟล์" });
-    if (!ok) return;
-    setCreatingMail(mail);
-    startCreate(async () => {
-      const r = await createEmployeeFromM365Unmatched(mail);
-      setCreatingMail(null);
-      if (!r.ok) { toast.error(r.error ?? "สร้างโปรไฟล์ไม่สำเร็จ"); return; }
-      toast.success("สร้างโปรไฟล์พนักงานแล้ว แก้แผนกและตำแหน่งเพิ่มได้ที่ทะเบียนพนักงาน");
-      setCreatedMails((prev) => new Set(prev).add(mail));
-      router.refresh();
-    });
-  }
-
   type Issue = { kind: IssueKind; key: string; name: string; mail: string; plan: string; employeeId?: number; assetCount?: number };
   const issues: Issue[] = [
     ...data.unmatched.map((u): Issue => ({ kind: "unmatched", key: `u:${u.mail}`, name: u.displayName || u.mail, mail: u.mail, plan: u.plan })),
@@ -122,7 +105,8 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
     setSelected(on ? new Set(groupRows.map((i) => i.key)) : new Set());
   }
   const syncedLabel = data.lastSyncAt ? `sync ล่าสุด ${formatDateTime(data.lastSyncAt)}` : "ยังไม่เคย sync";
-  const bulkItems: BulkItem[] = selIssues.map((i) => ({ key: i.key, name: i.name, mail: i.mail, assetCount: i.assetCount ?? 0 }));
+  const dialogIssues = oneMail ? issues.filter((i) => i.kind === "unmatched" && i.mail === oneMail) : selIssues;
+  const bulkItems: BulkItem[] = dialogIssues.map((i) => ({ key: i.key, name: i.name, mail: i.mail, assetCount: i.assetCount ?? 0 }));
 
   function reportBulk(r: BulkResult, doneMsg: string) {
     if (r.error) { toast.error(r.error); return; }
@@ -131,13 +115,15 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
       toast.error(`ไม่สำเร็จ ${r.failed.length} คน: ${r.failed.slice(0, 3).map((f) => `${f.name} (${f.error})`).join(" · ")}${r.failed.length > 3 ? " …" : ""}`, { duration: 12000 });
     }
   }
-  function runBulk(resignDate: string) {
+  function closeDialog() { setBulkKind(null); setOneMail(null); }
+  function runBulk(resignDate: string, placements: Record<string, CreatePlacement>) {
     const kind = bulkKind;
     if (!kind) return;
-    const picked = selIssues;
+    const picked = dialogIssues;
+    const single = oneMail != null;
     startBulk(async () => {
       if (kind === "create") {
-        const r = await bulkCreateEmployeesFromM365(picked.map((i) => i.mail));
+        const r = await bulkCreateEmployeesFromM365(picked.map((i) => ({ mail: i.mail, departmentId: Number(placements[i.key]?.departmentId), jobTitle: placements[i.key]?.jobTitle ?? "" })));
         reportBulk(r, "สร้างโปรไฟล์แล้ว");
         const bad = new Set(r.failed.map((f) => f.key));
         setCreatedMails((prev) => new Set([...prev, ...picked.map((i) => i.mail).filter((m) => !bad.has(m))]));
@@ -146,8 +132,8 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
         const r = kind === "off" ? await bulkDeactivateVanishedEmployees(ids, resignDate) : await bulkDeleteVanishedEmployees(ids);
         reportBulk(r, kind === "off" ? "ปิดใช้งานแล้ว" : "ลบลงถังขยะแล้ว");
       }
-      setBulkKind(null);
-      setSelected(new Set());
+      closeDialog();
+      if (!single) setSelected(new Set());
       router.refresh();
     });
   }
@@ -259,7 +245,7 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
               <div className="nxdm-acts">
                 {x.kind === "unmatched" && (createdMails.has(x.mail)
                   ? <Tag tone="ok">สร้างโปรไฟล์แล้ว</Tag>
-                  : <button type="button" className="nxr-btn" disabled={creating} onClick={() => createEmployee(x.mail)}><Plus aria-hidden="true" />{creating && creatingMail === x.mail ? "กำลังสร้าง…" : "สร้างโปรไฟล์พนักงาน"}</button>)}
+                  : <button type="button" className="nxr-btn" disabled={bulking} onClick={() => { setOneMail(x.mail); setBulkKind("create"); }}><Plus aria-hidden="true" />{bulking && oneMail === x.mail ? "กำลังสร้าง…" : "สร้างโปรไฟล์พนักงาน"}</button>)}
                 {x.kind === "vanished" && <Link className="nxr-btn" href="/settings?tab=emp">เปิดทะเบียนพนักงาน<ChevronRight aria-hidden="true" /></Link>}
               </div>
             </div>
@@ -282,8 +268,7 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
         </section>
         {filter === "" && issues.some(pickable) && <p className="nxdm-note">กรองเป็น “ไม่เจอคนในระบบ” หรือ “บัญชีถูกลบจาก M365 แล้ว” เพื่อติ๊กทั้งหมวดในครั้งเดียว</p>}
       </div>
-      {dialog}
-      {bulkKind && <M365BulkDialog kind={bulkKind} items={bulkItems} syncedLabel={syncedLabel} busy={bulking} onClose={() => setBulkKind(null)} onConfirm={runBulk} />}
+      {bulkKind && <M365BulkDialog key={oneMail ?? "bulk"} kind={bulkKind} items={bulkItems} syncedLabel={syncedLabel} busy={bulking} departments={departments} jobTitles={jobTitles} onClose={closeDialog} onConfirm={runBulk} />}
     </DataPage>
   );
 }

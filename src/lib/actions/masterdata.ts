@@ -125,26 +125,19 @@ export async function createEmployee(input: {
 
 /**
  * สร้างโปรไฟล์พนักงานใหม่จากบัญชี Microsoft 365 ที่หาคนตรงกันในระบบไม่เจอ
- * (ปุ่ม "สร้างโปรไฟล์พนักงาน" ในลิสต์ unmatched ของหน้า /settings/m365-sync)
+ * (ปุ่ม "สร้างโปรไฟล์พนักงาน" ทั้งทีละคนและติ๊กหลายคนในลิสต์ unmatched ของหน้า /settings/m365-sync
+ * — ทั้งสองปุ่มเรียก bulkCreateEmployeesFromM365 ผ่านหน้าต่างเดียวกันที่บังคับเลือกแผนก/ตำแหน่ง)
  *
- * ตั้งใจให้ IT กดยืนยันทีละราย ไม่ auto-create ทั้งก้อนตอน sync — ลิสต์ unmatched มีทั้งคนจริงที่ยัง
+ * ตั้งใจให้ IT กดยืนยันเอง ไม่ auto-create ทั้งก้อนตอน sync — ลิสต์ unmatched มีทั้งคนจริงที่ยัง
  * ไม่เคยเพิ่มในระบบ และเมลกลาง/mailbox ที่ไม่ใช่คน (เช่น academic2@, securesupport@ ดู CLAUDE.md
  * หัวข้อ "เติม M365 seat ที่หายไป") ให้แอดมินเห็นชื่อ+อีเมลก่อนกดสร้างจริงทุกครั้ง
  *
  * ดึงข้อมูลจาก Graph สดอีกครั้ง (ไม่เชื่อ mail/plan ที่ client ส่งมา) กัน mapping ฝั่ง client
  * ไม่ตรงกับที่เซิร์ฟเวอร์คำนวณจริง ณ ตอนกด — ถ้า Graph หาไม่เจอ/license ไม่แม็ปแล้ว ก็ไม่ควรสร้าง
+ *
+ * แผนกและตำแหน่งที่เลือกให้แต่ละคน — jobTitle ต้องเป็นชื่อในตาราง Position
  */
-export async function createEmployeeFromM365Unmatched(mail: string): Promise<ActionResult & { id?: number }> {
-  try {
-    const { email: byEmail } = await requireCap("masterdata:create");
-    const r = await createEmployeeFromM365Mail(mail, byEmail);
-    if (!r.ok) return r;
-    revalidatePath("/settings"); revalidateLookups();
-    revalidatePath("/settings/m365-sync");
-    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
-    return r;
-  } catch (e) { return { ok: false, error: (e as Error).message }; }
-}
+export type M365Placement = { departmentId: number; jobTitle: string };
 
 /** ผลของ action แบบหลายรายการ — ทำได้กี่รายการ และรายการที่ไม่ผ่านพร้อมเหตุผลรายคน (ไม่ล้มทั้งชุดเพราะคนเดียว) */
 export type BulkResult = { ok: boolean; done: number; failed: { key: string; name: string; error: string }[]; error?: string };
@@ -156,10 +149,21 @@ const BULK_MAX = 50;
  * แกนของ "สร้างโปรไฟล์พนักงานจากบัญชี M365" — ใช้ร่วมกันทั้งปุ่มทีละคนและปุ่มหลายคน
  * ผู้เรียกตรวจสิทธิ์และ revalidate เอง (ไม่ revalidate ที่นี่ จะได้ไม่ล้างแคชซ้ำต่อคนตอนทำหลายคน)
  */
-async function createEmployeeFromM365Mail(mail: string, byEmail: string | null): Promise<ActionResult & { id?: number }> {
+async function createEmployeeFromM365Mail(mail: string, placement: M365Placement, byEmail: string | null): Promise<ActionResult & { id?: number }> {
   {
     const normalized = mail.trim().toLowerCase();
     if (!normalized) return { ok: false, error: "ไม่มีอีเมลให้สร้างโปรไฟล์" };
+    // แผนกและตำแหน่งบังคับเลือกตอนสร้าง (ผู้ใช้สั่ง 2569-10-17) — ไม่ต้องไปแก้ซ้ำที่ทะเบียนพนักงานทีหลัง
+    const departmentId = Number(placement?.departmentId);
+    const jobTitle = String(placement?.jobTitle ?? "").trim();
+    if (!Number.isInteger(departmentId) || departmentId <= 0) return { ok: false, error: "ยังไม่ได้เลือกแผนก" };
+    if (!jobTitle) return { ok: false, error: "ยังไม่ได้เลือกตำแหน่งงาน" };
+    const [dept, position] = await Promise.all([
+      prisma.department.findFirst({ where: { id: departmentId, deletedAt: null }, select: { id: true } }),
+      prisma.position.findUnique({ where: { name: jobTitle }, select: { name: true } }),
+    ]);
+    if (!dept) return { ok: false, error: "ไม่พบแผนกที่เลือก (อาจถูกลบไปแล้ว) — โหลดหน้าใหม่" };
+    if (!position) return { ok: false, error: `ไม่พบตำแหน่ง "${jobTitle}" ในรายการตำแหน่งงาน — โหลดหน้าใหม่` };
 
     const existing = await prisma.employee.findFirst({
       where: { deletedAt: null, OR: [{ email: { equals: normalized, mode: "insensitive" } }, { m365Mail: { equals: normalized, mode: "insensitive" } }] },
@@ -177,6 +181,8 @@ async function createEmployeeFromM365Mail(mail: string, byEmail: string | null):
       data: {
         fullName: graphUser.displayName?.trim() || normalized,
         email: normalized,
+        departmentId: dept.id,
+        jobTitle: position.name,
         m365Mail: normalized,
         m365Plan: plan,
         m365PlanManualOverride: false, // มาจาก Graph จริง ไม่ใช่คนพิมพ์ → sync ดูแลต่อได้ปกติ
@@ -198,17 +204,22 @@ function bulkResult(done: number, failed: BulkResult["failed"]): BulkResult {
 }
 
 /** สร้างโปรไฟล์พนักงานจากบัญชี M365 ที่ไม่เจอคนในระบบ หลายบัญชีในครั้งเดียว (ปุ่มติ๊กเลือกที่ /settings/m365-sync) */
-export async function bulkCreateEmployeesFromM365(mails: string[]): Promise<BulkResult> {
+export async function bulkCreateEmployeesFromM365(items: ({ mail: string } & M365Placement)[]): Promise<BulkResult> {
   try {
     const { email: byEmail } = await requireCap("masterdata:create");
-    const list = [...new Set((mails ?? []).map((m) => String(m).trim().toLowerCase()).filter(Boolean))];
+    const byMail = new Map<string, M365Placement>();
+    for (const it of items ?? []) {
+      const m = String(it?.mail ?? "").trim().toLowerCase();
+      if (m && !byMail.has(m)) byMail.set(m, { departmentId: it.departmentId, jobTitle: it.jobTitle });
+    }
+    const list = [...byMail.keys()];
     if (list.length === 0) return { ok: false, done: 0, failed: [], error: "ยังไม่ได้เลือกบัญชี" };
     if (list.length > BULK_MAX) return { ok: false, done: 0, failed: [], error: `เลือกได้ครั้งละไม่เกิน ${BULK_MAX} บัญชี` };
     let done = 0;
     const failed: BulkResult["failed"] = [];
     // ทีละคน ไม่ขนาน — แต่ละคนยิง Graph สดเพื่อยืนยันก่อนสร้าง (ขนานจะชน rate limit และรหัสพนักงานแย่งกัน)
     for (const mail of list) {
-      const r = await createEmployeeFromM365Mail(mail, byEmail);
+      const r = await createEmployeeFromM365Mail(mail, byMail.get(mail)!, byEmail);
       if (r.ok) done++; else failed.push({ key: mail, name: mail, error: r.error ?? "สร้างไม่สำเร็จ" });
     }
     revalidatePath("/settings"); revalidateLookups();

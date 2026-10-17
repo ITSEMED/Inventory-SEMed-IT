@@ -255,6 +255,15 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
     return { has: basic + standard, basic, standard, unset };
   }, [people, kind]);
 
+  // ขาดแผนก / ขาดตำแหน่ง — นับเฉพาะคนที่ยังใช้งานอยู่ (คนพ้นสภาพแล้วไม่ต้องตามเติม) ผู้ใช้ขอ 2569-10-17
+  const [missing, setMissing] = useState<"dept" | "role" | null>(null);
+  const missCounts = useMemo(() => {
+    if (kind !== "employee") return { dept: 0, role: 0 };
+    let dept = 0, role = 0;
+    for (const p of people) if (p.isActive) { if (!p.departmentId) dept++; if (!p.role) role++; }
+    return { dept, role };
+  }, [people, kind]);
+
   const team = embedded
     ? people.filter((m) => personMatches(m, search))
     : people
@@ -262,9 +271,10 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
         .filter((m) => status === "all" || (status === "on") === m.isActive)
         .filter((m) => !adminOnly || m.isAdmin)
         .filter((m) => !suspOnly || isSuspicious(m))
-        .filter((m) => m365Filter === null || (m365Filter === "has" ? hasM365(m.m365Plan) : m.m365Plan == null));
-  const filtering = dept !== ALL_DEPTS || status !== "all" || adminOnly || suspOnly || m365Filter !== null;
-  const clearFilters = () => { setDept(ALL_DEPTS); setStatus("all"); setAdminOnly(false); setSuspOnly(false); setM365Filter(null); setPage(0); };
+        .filter((m) => m365Filter === null || (m365Filter === "has" ? hasM365(m.m365Plan) : m.m365Plan == null))
+        .filter((m) => missing === null || (m.isActive && (missing === "dept" ? !m.departmentId : !m.role)));
+  const filtering = dept !== ALL_DEPTS || status !== "all" || adminOnly || suspOnly || m365Filter !== null || missing !== null;
+  const clearFilters = () => { setDept(ALL_DEPTS); setStatus("all"); setAdminOnly(false); setSuspOnly(false); setM365Filter(null); setMissing(null); setPage(0); };
   // ตัวกรองเปลี่ยนแล้วหน้าที่เปิดอยู่อาจเกินจำนวนหน้าจริง — หนีบไว้แทนการ reset ใน effect
   const pageCount = Math.max(1, Math.ceil(team.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -344,6 +354,8 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
             {kind === "user" && chip("ผู้ดูแลระบบ", adminCount, adminOnly, () => setAdminOnly((v) => !v))}
             {kind === "employee" && chip("มี M365", m365Counts.has, m365Filter === "has", () => setM365Filter((v) => (v === "has" ? null : "has")), { sub: `Basic ${m365Counts.basic} · Standard ${m365Counts.standard}` })}
             {kind === "employee" && chip("ยังไม่ระบุ M365", m365Counts.unset, m365Filter === "unset", () => setM365Filter((v) => (v === "unset" ? null : "unset")), { title: "ยังไม่ได้ระบุว่ามี license หรือไม่ — คนละอย่างกับ “ยืนยันแล้วว่าไม่มี”" })}
+            {kind === "employee" && missCounts.dept > 0 && chip("ยังไม่มีแผนก", missCounts.dept, missing === "dept", () => setMissing((v) => (v === "dept" ? null : "dept")), { warn: true, title: "พนักงานที่ใช้งานอยู่แต่ยังไม่ได้เลือกแผนก" })}
+            {kind === "employee" && missCounts.role > 0 && chip("ยังไม่มีตำแหน่ง", missCounts.role, missing === "role", () => setMissing((v) => (v === "role" ? null : "role")), { warn: true, title: "พนักงานที่ใช้งานอยู่แต่ยังไม่ได้เลือกตำแหน่งงาน" })}
             {kind === "employee" && suspCount > 0 && chip("น่าสงสัย", suspCount, suspOnly, () => setSuspOnly((v) => !v), { warn: true, title: "แสดงเฉพาะแถวที่อาจเป็นอุปกรณ์ใส่ผิด (รหัสคล้าย asset id / ไม่มีอีเมล+แผนก)" })}
           </div>
           <div className="nxset-acts">
@@ -499,6 +511,8 @@ function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
       {kind === "employee" && <span className={cn("nxset-tag", !hasM365(m.m365Plan) && "dim")} title={`Microsoft 365: ${m365Style(m.m365Plan).label}`}>{m365Style(m.m365Plan).label}</span>}
       <span className={cn("nxset-tag", !hasDv && "dim")}>{hasDv ? `ถือครอง ${m.deviceCount} ชิ้น` : "ไม่มีอุปกรณ์"}</span>
       {m.disbursed != null && m.disbursed > 0 && <span className="nxset-tag">เบิก {m.disbursed}</span>}
+      {kind === "employee" && !m.departmentId && <span className="nxset-tag warn">ยังไม่มีแผนก</span>}
+      {kind === "employee" && !m.role && <span className="nxset-tag warn">ยังไม่มีตำแหน่ง</span>}
       {kind === "employee" && isSuspicious(m) && <span className="nxset-tag warn" title="อาจเป็นอุปกรณ์ที่ใส่ผิดช่องพนักงาน — ตรวจสอบและย้าย/ลบ">น่าสงสัย</span>}
     </div>
   );
