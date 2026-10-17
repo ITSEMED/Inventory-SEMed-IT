@@ -150,7 +150,9 @@ export function GlobalSearch() {
 
   const inputProps = {
     value: q,
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value),
+    // พิมพ์แล้วเปิดกล่องผลลัพธ์ด้วย — เดิมเปิดเฉพาะตอนโฟกัส (ซึ่งยังไม่มีผล) หรือกดลูกศร/Enter
+    // ผู้ใช้พิมพ์แล้วไม่เห็นอะไรขึ้นเลยจนกว่าจะกดลูกศรลง (เจอบน production 2569-10-17)
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setQ(e.target.value); setOpen(true); },
     onKeyDown,
     type: "search" as const,
     role: "combobox" as const,
