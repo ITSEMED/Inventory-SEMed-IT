@@ -86,7 +86,7 @@ const getCachedCategoryAssets = unstable_cache(
       },
       orderBy: { assetId: "asc" },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   // "ซ่อม N ครั้ง · ฿X" — คำนวณครั้งเดียวทั้งหมวด แหล่งเดียวกับหน้ารายละเอียดอุปกรณ์ (getAssetRepairAggregates)

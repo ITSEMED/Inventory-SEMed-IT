@@ -1,0 +1,87 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รหัสอุปกรณ์ในหัวหน้า</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* หัวหน้ารายละเอียดอุปกรณ์ /assets/item/[assetId] — แถวใต้ชื่อ (สถานะ · รหัส · หมวด) ตัวเล็ก 14px สีจาง
+   ผู้ใช้แจ้ง 2569-10-17: รหัสเล็กไป ดูยาก และไม่รู้ว่าเป็น Asset ID · ใช้ทุกหมวด (หน้าเดียวกัน)
+   แบบ A = ป้ายรหัสมีชื่อกำกับในแถวเดิม · แบบ B = แถวข้อมูลมีหัวข้อกำกับทุกช่อง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/assets/nx-asset-item.css__*/
+.mk { max-width: 1100px; margin: 0 auto; display: grid; gap: 22px; container-type: inline-size; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 70ch; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-card { border: 1px solid var(--nx-line); border-radius: 18px; padding: 22px 24px 26px; }
+.mk-tag { margin: 0 0 14px; font-size: 13px; color: var(--nx-muted); letter-spacing: .02em; }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+
+/* ── แบบ A: ป้ายรหัสในแถวเดิม ── */
+.nxai-id p.a { gap: 10px 16px; font-size: 15px; margin-top: 14px; }
+.a .nxai-pill { font-size: 15px; }
+.nxai-code { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 0 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 12px; background: rgb(var(--nx-w) / .03); }
+.nxai-code small { font-size: 13px; letter-spacing: .08em; color: var(--nx-muted); text-transform: uppercase; }
+.nxai-code strong { font-family: var(--font-geist-mono), monospace; font-size: 22px; font-weight: 500; color: var(--nx-text); letter-spacing: .02em; }
+.nxai-copy { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 11px; background: none; color: var(--nx-muted); cursor: pointer; }
+.nxai-copy:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.nxai-copy svg { width: 16px; height: 16px; }
+
+/* ── แบบ B: แถวข้อมูลมีหัวข้อทุกช่อง ── */
+.nxai-facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 16px 0 0; }
+.nxai-facts div { display: grid; gap: 4px; min-width: 0; }
+.nxai-facts dt { font-size: 13px; color: var(--nx-muted); }
+.nxai-facts dd { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 16px; color: var(--nx-text); }
+.nxai-facts dd.id { font-family: var(--font-geist-mono), monospace; font-size: 26px; font-weight: 500; letter-spacing: .02em; }
+.nxai-facts .nxai-pill { font-size: 16px; }
+@container (max-width: 520px) { .nxai-facts { gap: 12px 24px; } .nxai-facts dd.id { font-size: 24px; } }
+</style>
+
+<div class="nasx">
+  <div class="mk">
+    <div class="mk-bar">
+      <p>หัวหน้ารายละเอียดอุปกรณ์ ใช้กับทุกหมวด ตัวอย่างนี้คือจอ <b>16002015</b> · เทียบของเดิมกับ 2 แบบ</p>
+      <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+    </div>
+
+    <section class="mk-card">
+      <p class="mk-tag"><b>ของเดิม</b> · 14px สีจาง ไม่มีชื่อกำกับ</p>
+      <a class="nxai-back" href="#">‹ จอมอนิเตอร์</a>
+      <header class="nxai-head"><div class="nxai-id">
+        <h2 class="nxai-name">จอภาพ</h2>
+        <p><span class="nxai-pill info">สำรอง</span><span class="nxai-mono">16002015</span><span>จอมอนิเตอร์ · Full HD</span></p>
+      </div></header>
+    </section>
+
+    <section class="mk-card">
+      <p class="mk-tag"><b>แบบ A · ป้ายรหัส</b> · รหัสอยู่ในกรอบ มีคำว่า ASSET ID กำกับ ตัวเลข 22px + ปุ่มคัดลอก · สถานะ/หมวดขยายเป็น 15px</p>
+      <a class="nxai-back" href="#">‹ จอมอนิเตอร์</a>
+      <header class="nxai-head"><div class="nxai-id">
+        <h2 class="nxai-name">จอภาพ</h2>
+        <p class="a">
+          <span class="nxai-code"><small>Asset ID</small><strong>16002015</strong>
+            <button type="button" class="nxai-copy" aria-label="คัดลอกรหัสอุปกรณ์ 16002015"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          </span>
+          <span class="nxai-pill info">สำรอง</span>
+          <span>จอมอนิเตอร์ · Full HD</span>
+        </p>
+      </div></header>
+    </section>
+
+    <section class="mk-card">
+      <p class="mk-tag"><b>แบบ B · หัวข้อกำกับทุกช่อง</b> · "รหัสอุปกรณ์ (Asset ID)" / "สถานะ" / "หมวด" เป็นหัวข้อเล็กเหนือค่า · รหัส 26px</p>
+      <a class="nxai-back" href="#">‹ จอมอนิเตอร์</a>
+      <header class="nxai-head"><div class="nxai-id">
+        <h2 class="nxai-name">จอภาพ</h2>
+        <dl class="nxai-facts">
+          <div><dt>รหัสอุปกรณ์ (Asset ID)</dt><dd class="id">16002015
+            <button type="button" class="nxai-copy" aria-label="คัดลอกรหัสอุปกรณ์ 16002015"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></dd></div>
+          <div><dt>สถานะ</dt><dd><span class="nxai-pill info">สำรอง</span></dd></div>
+          <div><dt>หมวด</dt><dd>จอมอนิเตอร์ · Full HD</dd></div>
+        </dl>
+      </div></header>
+    </section>
+  </div>
+</div>

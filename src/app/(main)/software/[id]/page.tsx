@@ -43,7 +43,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       },
       orderBy: { id: "asc" },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.asset.findMany({ where: { category: { code: "01" } }, select: { id: true, assetId: true, deviceName: true }, orderBy: { assetId: "asc" } }),
     // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — หน้าทะเบียนใช้ตัวเดียวกัน
     loadSeatConsumers(),

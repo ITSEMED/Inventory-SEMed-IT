@@ -27,6 +27,7 @@ import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { CopyAssetButton } from "@/components/assets/copy-asset-button";
+import { CopyAssetIdButton } from "@/components/assets/copy-asset-id-button";
 import { DeleteAssetButton } from "@/components/assets/delete-asset-button";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
@@ -621,11 +622,22 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                   <header className="nxai-head">
                     <div className="nxai-id">
                       <h2 className="nxai-name">{headName}</h2>
-                      <p>
-                        <span className={cn("nxai-pill", STATUS_TONE[asset.status])}>{statusLabel(asset.status)}</span>
-                        <span className="nxai-mono">{asset.assetId}</span>
-                        <span>{asset.category.nameTh}{typeText ? ` · ${typeText}` : ""}</span>
-                      </p>
+                      {/* แบบ B (docs/mockups/asset-item-id-label.html, ผู้ใช้เลือก 2569-10-17): เดิมเป็นแถวตัว 14px สีจาง
+                          ไม่มีชื่อกำกับ — ผู้ใช้แจ้งว่ารหัสเล็กดูยากและไม่รู้ว่าเป็น Asset ID */}
+                      <dl className="nxai-facts">
+                        <div>
+                          <dt>รหัสอุปกรณ์ (Asset ID)</dt>
+                          <dd className="id">{asset.assetId}<CopyAssetIdButton assetId={asset.assetId} /></dd>
+                        </div>
+                        <div>
+                          <dt>สถานะ</dt>
+                          <dd><span className={cn("nxai-pill", STATUS_TONE[asset.status])}>{statusLabel(asset.status)}</span></dd>
+                        </div>
+                        <div>
+                          <dt>หมวด</dt>
+                          <dd>{asset.category.nameTh}{typeText ? ` · ${typeText}` : ""}</dd>
+                        </div>
+                      </dl>
                     </div>
                     {/* ลำดับความสำคัญของปุ่มบนมือถือ (<640px): ปุ่มหลักตาม planAssetActions + เมนู "…" · "แก้ไข" ท้ายแถว
                         "คัดลอก" กับ "ลบ" ซ่อนที่จอเล็ก (งานแก้ทะเบียนที่โต๊ะ ไม่ใช่งานหน้าเครื่อง) */}

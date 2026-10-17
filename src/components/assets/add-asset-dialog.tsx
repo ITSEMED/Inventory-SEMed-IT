@@ -127,27 +127,33 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
   /** error ของแถวเสริม (bulk) — คนละก้อนจาก errorMap ของฟอร์มหลัก เพราะเป็นการตรวจข้าม
    * หลายแถวพร้อมกัน (ซ้ำกันเอง/ซ้ำกับ DB) ไม่ใช่ "ช่องนี้ว่าง" ที่ผูกกับ key เดียวได้ */
   const [bulkError, setBulkError] = useState<string | null>(null);
-  type ExtraItem = { assetId: string; serialNo: string; remark: string };
+  // warrantyAdvice ต่อชิ้น: เลข Advice ของร้านต่างกันทุกเครื่อง (ผู้ใช้แจ้ง 2569-10-17) เหมือน SN
+  // autoId: รหัสยังเป็นค่าที่ระบบรันให้ (ผู้ใช้ยังไม่แก้เอง) — เปลี่ยนรหัสแถวแรกแล้วรันใหม่ตาม
+  type ExtraItem = { assetId: string; serialNo: string; warrantyAdvice: string; remark: string; autoId: boolean };
   const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
   const MAX_QTY = 20;
 
   // รันรหัสถัดไปให้แถวเสริมอัตโนมัติจากรหัสของแถวแรก (เลขท้ายบวกไปเรื่อย ๆ คงความกว้างเดิม)
   // เป็นแค่ค่าเสนอ แก้เองได้ — รหัสซ้ำจริงเช็คที่เซิร์ฟเวอร์ตอนบันทึกอีกที (createAssetsBulk)
+  // รันใหม่ทุกครั้งที่รหัสแถวแรกเปลี่ยนด้วย (ผู้ใช้แจ้ง 2569-10-17: ตั้งจำนวนก่อนเลือกแผนก แถวเสริมค้างรหัสเก่า)
   useEffect(() => {
     const count = Math.max(0, quantity - 1);
     if (count === 0) { setExtraItems([]); return; }
     // บวกเลขท้ายสุดของรหัส — เดิมตัดเลขหมวดออกเป็น prefix ซึ่งผิดกับรหัสผูกแผนก (16002015 → 26002016)
     const base = f.assetId.trim();
     setExtraItems((prev) => Array.from({ length: count }, (_, i) => {
-      if (prev[i]) return prev[i];
-      return { assetId: incrementAssetId(base, i + 1), serialNo: "", remark: "" };
+      const auto = incrementAssetId(base, i + 1);
+      const it = prev[i];
+      if (!it) return { assetId: auto, serialNo: "", warrantyAdvice: "", remark: "", autoId: true };
+      return it.autoId ? { ...it, assetId: auto } : it;
     }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quantity]);
+  }, [quantity, f.assetId]);
 
   function setExtraItem<K extends keyof ExtraItem>(i: number, k: K, v: ExtraItem[K]) {
-    setExtraItems((items) => items.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)));
+    setExtraItems((items) => items.map((it, idx) => (idx === i ? { ...it, [k]: v, ...(k === "assetId" ? { autoId: false } : {}) } : it)));
   }
+  const showAdvice = fieldConfig?.warrantyAdvice?.visible !== false;
+  const adviceLabel = fieldConfig?.warrantyAdvice?.label ?? "เลข Advice / เลขรับประกัน (ร้าน)";
 
   const { draft, applyDraft, clearDraft } = useFormDraft(
     open ? `asset-draft:${categoryCode}` : null,
@@ -324,8 +330,8 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
     if (miss.length > 0) { focusFirstError(toErrorMap(miss), { summaryRef }); return; }
 
     const items = [
-      { assetId: f.assetId.trim(), serialNo: f.serialNo || null, remark: f.remark || null },
-      ...extraItems.map((it) => ({ assetId: it.assetId.trim(), serialNo: it.serialNo || null, remark: it.remark || null })),
+      { assetId: f.assetId.trim(), serialNo: f.serialNo || null, warrantyAdvice: f.warrantyAdvice || null, remark: f.remark || null },
+      ...extraItems.map((it) => ({ assetId: it.assetId.trim(), serialNo: it.serialNo || null, warrantyAdvice: it.warrantyAdvice || null, remark: it.remark || null })),
     ];
     if (items.some((it) => !it.assetId)) {
       setBulkError("กรอกรหัสอุปกรณ์ให้ครบทุกแถว");
@@ -483,11 +489,16 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
               {bulkError && <p className="text-2xs text-destructive">{bulkError}</p>}
               <div className="space-y-2">
                 {extraItems.map((it, i) => (
-                  <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-                    <Input placeholder="รหัสอุปกรณ์" value={it.assetId} onChange={(e) => setExtraItem(i, "assetId", e.target.value)} className="font-mono" />
-                    <Input placeholder="Serial No." value={it.serialNo} onChange={(e) => setExtraItem(i, "serialNo", e.target.value)} />
+                  <div key={i} className={showAdvice
+                    ? "grid grid-cols-1 gap-2 sm:grid-cols-2"
+                    : "grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"}>
+                    <Input placeholder="รหัสอุปกรณ์" aria-label={`รหัสอุปกรณ์ ชิ้นที่ ${i + 2}`} value={it.assetId} onChange={(e) => setExtraItem(i, "assetId", e.target.value)} className="font-mono" />
+                    <Input placeholder="Serial No." aria-label={`Serial No. ชิ้นที่ ${i + 2}`} value={it.serialNo} onChange={(e) => setExtraItem(i, "serialNo", e.target.value)} />
+                    {showAdvice && (
+                      <Input placeholder={adviceLabel} aria-label={`${adviceLabel} ชิ้นที่ ${i + 2}`} value={it.warrantyAdvice} onChange={(e) => setExtraItem(i, "warrantyAdvice", e.target.value)} />
+                    )}
                     <div className="flex gap-2">
-                      <Input placeholder="หมายเหตุ" value={it.remark} onChange={(e) => setExtraItem(i, "remark", e.target.value)} />
+                      <Input placeholder="หมายเหตุ" aria-label={`หมายเหตุ ชิ้นที่ ${i + 2}`} value={it.remark} onChange={(e) => setExtraItem(i, "remark", e.target.value)} />
                       <Button
                         type="button" variant="ghost" size="icon" aria-label={`ลบแถว ${it.assetId || i + 2}`}
                         onClick={() => { setExtraItems((items) => items.filter((_, idx) => idx !== i)); setQuantity((q) => Math.max(1, q - 1)); }}

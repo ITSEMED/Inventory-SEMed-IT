@@ -26,7 +26,7 @@ export default async function SoftwarePage() {
       },
       orderBy: { softwareName: "asc" },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     // เครื่องคอมพิวเตอร์ (หมวด 01) สำหรับผูกคีย์
     prisma.asset.findMany({
       where: { category: { code: "01" } },

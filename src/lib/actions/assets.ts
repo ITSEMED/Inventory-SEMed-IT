@@ -699,7 +699,8 @@ const BULK_CREATE_LIMIT = 20;
  */
 export async function createAssetsBulk(input: {
   categoryCode: string;
-  items: { assetId: string; serialNo?: string | null; remark?: string | null }[];
+  /** warrantyAdvice ต่อชิ้น (เลข Advice ของร้านต่างกันทุกเครื่อง) — ไม่ส่งมา = ใช้ค่าเดียวกันทั้งชุดจาก data */
+  items: { assetId: string; serialNo?: string | null; warrantyAdvice?: string | null; remark?: string | null }[];
   /** สาขาจริงที่เลือกจาก dropdown — ทั้งชุดอยู่สาขาเดียวกัน (ไม่ส่งมา = fallback ไปเดาจาก assetId ต่อชิ้น) */
   siteId?: number | null;
   data: AssetCreateData;
@@ -731,7 +732,10 @@ export async function createAssetsBulk(input: {
     const prepared: { assetId: string; d: AssetCreateData; customData: Record<string, string> }[] = [];
     for (const it of input.items) {
       const assetId = it.assetId.trim();
-      const d: AssetCreateData = { ...input.data, serialNo: it.serialNo?.trim() || null, remark: it.remark?.trim() || null };
+      const d: AssetCreateData = {
+        ...input.data, serialNo: it.serialNo?.trim() || null, remark: it.remark?.trim() || null,
+        ...(it.warrantyAdvice !== undefined && { warrantyAdvice: it.warrantyAdvice?.trim() || null }),
+      };
       const cf = await validateAndCleanCustomData(input.categoryCode, d.customData);
       if (!cf.ok) return { ok: false, error: `${assetId}: ${cf.error}` };
       const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);

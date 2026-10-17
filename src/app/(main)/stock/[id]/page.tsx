@@ -46,7 +46,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
         },
       },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
     prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),

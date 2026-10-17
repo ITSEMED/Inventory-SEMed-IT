@@ -29,7 +29,7 @@ const getCachedStockData = unstable_cache(
         include: { category: { select: { nameTh: true } } },
         orderBy: { name: "asc" },
       }),
-      prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
       prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
       prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),

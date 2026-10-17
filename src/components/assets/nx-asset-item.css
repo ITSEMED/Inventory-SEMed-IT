@@ -29,6 +29,17 @@
 .nxai-id { min-width: 0; }
 .nasx .nxai-name { margin: 0; font-size: clamp(34px, 6cqi, 52px); font-weight: 200; line-height: 1.05; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .nxai-id p { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 14px; color: var(--nx-muted); }
+/* แถวรหัส · สถานะ · หมวด ใต้ชื่อ — มีหัวข้อกำกับทุกช่อง (แบบ B: docs/mockups/asset-item-id-label.html) */
+.nxai-facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 16px 0 0; }
+.nxai-facts > div { display: grid; gap: 4px; min-width: 0; }
+.nasx .nxai-facts dt { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxai-facts dd { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 16px; color: var(--nx-text); overflow-wrap: anywhere; }
+.nasx .nxai-facts dd.id { font-family: var(--font-geist-mono), monospace; font-size: 26px; font-weight: 500; letter-spacing: .02em; }
+.nxai-facts .nxai-pill { font-size: 16px; }
+.nasx .nxai-copy { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 11px; background: none; color: var(--nx-muted); cursor: pointer; }
+.nasx .nxai-copy:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.nxai-copy svg { width: 16px; height: 16px; }
+@container (max-width: 520px) { .nxai-facts { gap: 12px 24px; } .nasx .nxai-facts dd.id { font-size: 24px; } }
 .nxai-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* แถบ "ตอนนี้" — การ์ดเดียว 3 ช่อง */
