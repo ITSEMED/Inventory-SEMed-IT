@@ -2,32 +2,36 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
-import { Upload, Trash2, Plus, Save, X, Loader2, Undo2, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
+import { Loader2, Plus, Save, Search, Trash2, Undo2, Upload, X } from "lucide-react";
 import {
   getKpiFormTemplateData, uploadKpiFormTemplate, deleteKpiFormTemplate, saveKpiFieldPlacements,
   type KpiFormTemplateData, type KpiFieldPlacementInput,
 } from "@/lib/actions/kpi-form-templates";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { cn } from "@/lib/utils";
+import { KPI_FORM_FIELDS } from "@/lib/kpi-form-fields";
+import { ghostRowOffsets, pageSizeLabel, unsavedCount } from "@/lib/pm/pm-form-settings-view.pure";
+import { KPI_SINGLE_ROW_KEYS, KPI_SPLIT_KEYS, isRepeatingRow, kpiMonthRuler, kpiRowContext, kpiRowFlags, kpiTotalRowY } from "@/lib/pdf-layout/layout-b.pure";
+import { FieldBox, NudgePad, NumInput, PaperSheet, PdfPageImage, useFitWidth } from "@/components/settings/pdf-layout-parts";
 
-const CANVAS_WIDTH_PX = 700;
-const ZOOM_MIN = 0.5;
-const ZOOM_MAX = 3;
-const ZOOM_STEP = 0.25;
-
+const GROUPS = ["header", "row", "total", "signature"] as const;
 const GROUP_LABEL: Record<string, string> = {
-  header: "หัวใบ", row: "แถวข้อมูลรายเดือน (มกราคม)", total: "แถวรวม/เฉลี่ย", signature: "บล็อกลงชื่อ",
+  header: "หัวใบ", row: "แถวข้อมูลรายเดือน (วางแถวมกราคม)", total: "แถวรวม/เฉลี่ย", signature: "บล็อกลงชื่อ",
 };
+const ALIGN_LABEL = { left: "ซ้าย", center: "กลาง", right: "ขวา" } as const;
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const dot = (c: string) => <i className="nxpf-dot" style={{ "--c": `var(${c})` } as React.CSSProperties} />;
 
 /**
- * ตัวแก้ไขตำแหน่งช่องข้อมูลบนแม่แบบ FM-MR-16-1 — ลากวางกล่องข้อความทับรูปหน้ากระดาษจริง เหมือนตัวแก้ไข
- * ของฟอร์ม FM-IT-01/09/10 (access-form-layout-editor.tsx) ทุกประการ แต่มี 2 อย่างที่ต่างออกไป:
+ * ตัวแก้ไขตำแหน่งช่องข้อมูลบนแม่แบบ FM-MR-16-1 — ธีม nx แบบ B "ตารางพิกัดตามส่วนของใบ" (ผู้ใช้เลือก 2569-10-17
+ * docs/mockups/kpi-layout-editor-nx-b.src.html) กระดาษกว้างเต็มคอลัมน์ขวา (ผู้ใช้สั่งให้เต็มหน้า วางกรอบง่าย)
  *
- *  1. ใบเดียวใช้ได้ทุก KPI — ไม่มีแท็บสลับฟอร์มเหมือนฝั่งนั้น (FM-IT มี 3 ฟอร์มคนละหน้าตา)
- *  2. ช่องที่เป็นกลุ่ม "row" ซ้ำ 12 ครั้งตามเดือน — วางแค่ตำแหน่งแถวมกราคม (rowCount=1 = แค่แถวเดียว
- *     ยังไม่ซ้ำ) แล้วตั้ง rowCount=12 + rowHeight (ระยะห่างแต่ละแถว หน่วย pt) ในแผงคุณสมบัติ ระบบจะ
- *     คำนวณตำแหน่งเดือนถัดๆ ไปเองตอนพิมพ์จริง (ดู kpi-form-render.ts) — ไม่ต้องลากวางทีละ 12 กล่อง
+ *  - ซ้าย: รายการช่องแยก 4 ส่วนของใบ ทุกแถวโชว์พิกัดเป็นตัวเลข · คอลัมน์รายเดือนที่ Y/ระยะห่างไม่ตรงคอลัมน์อื่นมีป้าย
+ *    (kpiRowContext/kpiRowFlags) · กดแถว = กางแก้ในที่ · ช่องที่ยังไม่วาง กดแล้ววางทันที
+ *  - ขวา: กระดาษติดจอ ลากย้าย/ปรับขนาด/ลูกศรเหมือนเดิม
+ *  - แถวกลุ่ม "row" ซ้ำ 12 เดือน: วางแค่แถวมกราคม แล้วตั้ง rowCount + rowHeight (kpi-form-render.ts คำนวณเดือนถัดไปเอง)
+ *    ไม้บรรทัดเดือนบอกว่าแต่ละเดือนลงที่ y เท่าไร และเตือนเมื่อแถวท้ายทับแถวรวม
+ * ตรรกะโหลด/อัปโหลด/ลบ/เลิกทำ/บันทึก/จำกัดค่า เป็นของเดิมทั้งหมด
  */
 export function KpiFormLayoutEditor() {
   const [data, setData] = useState<KpiFormTemplateData | null | undefined>(undefined);
@@ -39,7 +43,7 @@ export function KpiFormLayoutEditor() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [zoom, setZoom] = useState(1);
-  const canvasRef = useRef<HTMLDivElement>(null);
+  const [fitRef, fitW] = useFitWidth(900);
   const { confirm, dialog } = useConfirm();
 
   const undoStackRef = useRef<Record<string, KpiFieldPlacementInput>[]>([]);
@@ -51,7 +55,7 @@ export function KpiFormLayoutEditor() {
   }
   function undo() {
     const prev = undoStackRef.current.pop();
-    if (prev) setPlacements(prev);
+    if (prev) { setPlacements(prev); if (selected && !prev[selected]) setSelected(null); }
     setCanUndo(undoStackRef.current.length > 0);
   }
 
@@ -97,7 +101,7 @@ export function KpiFormLayoutEditor() {
   }
 
   async function handleDeleteTemplate() {
-    const ok = await confirm({ title: "ลบแม่แบบฟอร์มนี้?", description: "ตำแหน่งช่องที่วางไว้ทั้งหมดจะหายไปด้วย", tone: "destructive" });
+    const ok = await confirm({ title: "ลบแม่แบบ FM-MR-16-1?", description: `ตำแหน่งช่องที่วางไว้ทั้งหมด (${Object.keys(savedPlacements).length} ช่อง) จะหายไปด้วย และการส่งออก PDF ทับแม่แบบจากหน้าใบ KPI จะใช้ไม่ได้จนกว่าจะอัปโหลดใหม่`, tone: "destructive", confirmLabel: "ลบแม่แบบ" });
     if (!ok) return;
     const r = await deleteKpiFormTemplate();
     if (r.ok) { toast.success("ลบแล้ว"); load(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
@@ -132,8 +136,7 @@ export function KpiFormLayoutEditor() {
     updateField(key, { [field]: v } as Partial<KpiFieldPlacementInput>);
   }
 
-  // ขยับด้วยปุ่ม — ทางเลือกของคนที่ใช้มือถือ/จอสัมผัส: กล่องบนผังเป็นขนาดจริงของช่องบนกระดาษ (สูงแค่ ~10–20px
-  // ที่ซูม 100%) ใช้นิ้วลากให้แม่นไม่ได้ และขยายกล่องไม่ได้เพราะจะทับช่องข้าง ๆ จนผังผิดจากของจริง
+  // ขยับด้วยปุ่ม — ทางเลือกของจอสัมผัส: กล่องบนกระดาษเป็นขนาดจริงของช่อง ใช้นิ้วลากให้แม่นไม่ได้
   function nudge(key: string, dx: number, dy: number) {
     pushHistory();
     const p = placements[key];
@@ -147,86 +150,224 @@ export function KpiFormLayoutEditor() {
     if (r.ok) { toast.success("บันทึกตำแหน่งช่องแล้ว"); setSavedPlacements(placements); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
   }
 
+  const uploadLabel = (text: string, primary = false) => (
+    <label className={cn("nxr-btn nxpf-up", primary && "pri")} aria-disabled={uploading}>
+      {uploading ? <Loader2 className="nxpf-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+      {text}
+      <input type="file" accept="application/pdf" className="sr-only" disabled={uploading} onChange={handleUpload} />
+    </label>
+  );
+
   if (loadError) {
     return (
-      <div className="space-y-3 rounded-xl border border-dashed border-destructive/40 p-6 text-center">
-        <p className="text-sm font-medium text-destructive">โหลดข้อมูลไม่สำเร็จ</p>
-        <p className="text-xs text-muted-foreground">{loadError}</p>
-        <Button size="sm" variant="outline" onClick={load}>ลองใหม่</Button>
+      <div className="nxpf nxlb">
+        <section className="nx-card nx-still nxpf-drop" role="alert">
+          <h3>โหลดแม่แบบไม่สำเร็จ</h3>
+          <p>{loadError}</p>
+          <button type="button" className="nxr-btn" onClick={load}>ลองใหม่</button>
+        </section>
       </div>
     );
   }
 
-  if (data === undefined) return <p className="text-sm text-muted-foreground">กำลังโหลด…</p>;
+  if (data === undefined) {
+    return (
+      <div className="nxpf nxlb" aria-busy="true">
+        <span className="nx-sk h-[76px]" aria-hidden="true" />
+        <span className="nx-sk h-[420px]" aria-hidden="true" />
+        <span className="sr-only" role="status">กำลังโหลดแม่แบบ…</span>
+      </div>
+    );
+  }
 
   if (data === null) {
     return (
-      <div className="space-y-3 rounded-xl border border-dashed border-border p-6 text-center">
-        <p className="text-sm text-foreground">ยังไม่มีแม่แบบ PDF สำหรับ FM-MR-16-1</p>
-        <p className="text-xs text-muted-foreground">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว — ระบบจะพิมพ์โดยวางค่าทับไฟล์นี้ตรง ๆ แทนการวาดฟอร์มขึ้นใหม่</p>
-        <label className="mx-auto inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-input bg-card/60 px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/30 aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
-          {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
-          เลือกไฟล์ PDF
-          <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={handleUpload} />
-        </label>
+      <div className="nxpf nxlb">
+        <div className="nxpf-empty">
+          <section className="nx-card nx-still nxpf-drop">
+            <h3>ยังไม่มีแม่แบบ PDF ของใบ FM-MR-16-1</h3>
+            <p>อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว ระบบจะพิมพ์ค่าทับไฟล์นี้ตรง ๆ แทนการวาดฟอร์มขึ้นใหม่ · ตอนนี้ส่งออกได้เฉพาะแบบที่ระบบวาดเอง</p>
+            <ul>
+              <li>ใบเดียวใช้ได้กับ KPI ทุกข้อ</li>
+              <li>แถวรายเดือนวางแค่มกราคม แล้วตั้งให้ซ้ำ 12 เดือน</li>
+              <li>ถ้าไฟล์มีหลายหน้า วางช่องได้เฉพาะหน้าแรก</li>
+            </ul>
+            {uploadLabel("เลือกไฟล์ PDF", true)}
+          </section>
+          <section className="nx-card nx-still">
+            <div className="nxpf-fh"><h2>ช่องข้อมูลที่ระบบเติมให้</h2><span>{KPI_FORM_FIELDS.length} ช่อง</span></div>
+            {GROUPS.map((g) => {
+              const items = KPI_FORM_FIELDS.filter((f) => f.group === g);
+              return (
+                <div key={g}>
+                  <p className="nxpf-gl">{GROUP_LABEL[g]} · {items.length} ช่อง</p>
+                  <ul className="nxpf-reg">{items.map((f) => <li key={f.key}>{f.label}</li>)}</ul>
+                </div>
+              );
+            })}
+          </section>
+        </div>
+        {dialog}
       </div>
     );
   }
 
-  const canvasWidthPx = CANVAS_WIDTH_PX * zoom;
+  const canvasWidthPx = Math.max(280, fitW) * zoom;
   const scale = canvasWidthPx / data.pageWidth;
   const canvasHeightPx = data.pageHeight * scale;
-  const unplaced = data.fieldRegistry.filter((f) => !placements[f.key]);
-  const placed = data.fieldRegistry.filter((f) => placements[f.key]);
-  const selectedGroup = selected ? data.fieldRegistry.find((f) => f.key === selected)?.group : null;
+  const registry = data.fieldRegistry;
+  const groupOf = (k: string) => registry.find((f) => f.key === k)?.group;
+  const rowCtx = kpiRowContext(placements, groupOf);
+  const totalY = kpiTotalRowY(placements, groupOf);
+  const unsaved = unsavedCount(placements, savedPlacements);
+  const placedCount = registry.filter((f) => placements[f.key]).length;
+  const q = search.trim().toLowerCase();
+  const noMatch = q !== "" && !registry.some((f) => f.label.toLowerCase().includes(q));
+
+  function editPanel(key: string, group: string) {
+    const p = placements[key];
+    const ruler = group === "row" && !KPI_SINGLE_ROW_KEYS.has(key) ? kpiMonthRuler(p, totalY) : null;
+    const clash = ruler?.some((m) => m.clash);
+    const last = p.rowCount > 0 ? r1(p.y + p.rowHeight * (p.rowCount - 1) + p.height) : p.y;
+    return (
+      <div className="nxlb-ed">
+        <div className="nxpf-grid nxlb-g3">
+          <NumInput label="X (pt)" value={p.x} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "x", v)} />
+          <NumInput label="Y (pt)" value={p.y} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "y", v)} />
+          <NumInput label="กว้าง (pt)" value={p.width} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "width", v)} />
+          <NumInput label="สูง (pt)" value={p.height} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "height", v)} />
+          <NumInput label="ขนาดตัวอักษร" value={p.fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "fontSize", v)} />
+          <label>
+            จัดแนว
+            <select className="nxpf-in" value={p.align} onChange={(e) => { pushHistory(); updateField(key, { align: e.target.value as KpiFieldPlacementInput["align"] }); }}>
+              <option value="left">ซ้าย</option>
+              <option value="center">กลาง</option>
+              <option value="right">ขวา</option>
+            </select>
+          </label>
+        </div>
+        <NudgePad hint="สำหรับจอสัมผัส หรือเล็งให้ตรงเส้นของตาราง" onNudge={(dx, dy) => nudge(key, dx, dy)} />
+        {/* เฉพาะช่องกลุ่ม "row" ที่ซ้ำได้ — วางแค่แถวมกราคม ระบบคำนวณเดือนถัดไปเองตอนพิมพ์ (kpi-form-render.ts) */}
+        {group === "row" && (
+          <div className="nxpf-rep">
+            <div className="nxpf-grid">
+              <NumInput label="จำนวนแถว" value={p.rowCount} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "rowCount", v)} />
+              <NumInput label="ระยะห่างแถว (pt)" value={p.rowHeight} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "rowHeight", v)} />
+            </div>
+            {ruler ? (
+              <>
+                <p>วางเฉพาะแถว <b>มกราคม</b> ระบบพิมพ์เดือนถัดไปลงมาตามระยะห่างนี้ · 1 = แถวเดียว (ยังไม่ซ้ำ) · 12 = ซ้ำครบทุกเดือน</p>
+                <ol className="nxlb-ruler" aria-label="ตำแหน่ง y ของแต่ละเดือน (pt)">
+                  {ruler.map((m) => <li key={m.month} className={cn(m.y == null && "off", m.clash && "bad")}><span>{m.month}</span><b>{m.y ?? "—"}</b></li>)}
+                </ol>
+                {totalY == null ? (
+                  <p className="nxlb-warn">{dot("--nx-muted")}ยังไม่ได้วางแถว “รวม/เฉลี่ย” จึงยังเช็กไม่ได้ว่าแถวท้ายชนหรือไม่</p>
+                ) : clash ? (
+                  <p className="nxlb-warn">{dot("--nx-crit")}แถวท้ายลงทับแถว “รวม/เฉลี่ย” (y {r1(totalY)} pt) — ลดระยะห่างแถว</p>
+                ) : (
+                  <p className="nxlb-warn">{dot("--nx-ok")}เดือนสุดท้ายจบที่ y {last} pt ไม่ชนแถว “รวม/เฉลี่ย” ({r1(totalY)} pt)</p>
+                )}
+              </>
+            ) : (
+              <p>ป้ายชื่อคอลัมน์ย่อยพิมพ์ <b>ครั้งเดียว</b> เหนือแถวมกราคมเสมอ ไม่ว่าจะตั้งจำนวนแถวเท่าไร ระบบวาดเส้นแบ่งคอลัมน์ยาวลงไปถึงแถวธันวาคมเอง</p>
+            )}
+          </div>
+        )}
+        {KPI_SPLIT_KEYS.has(key) && (
+          <p className="nxlb-note"><b>ช่องนี้แบ่งคอลัมน์ย่อยเอง</b> ตามจำนวนค่าข้อมูลของ KPI แต่ละข้อ (2–3 ช่อง) วางให้กว้างเต็มคอลัมน์บนกระดาษ เส้นประในกล่องเป็นแค่ตัวอย่าง</p>
+        )}
+        <footer>
+          <button type="button" className="nxr-btn" onClick={() => setSelected(null)}><X aria-hidden="true" />พับ</button>
+          <button type="button" className="nxr-btn dng" onClick={() => removeField(key)}><Trash2 aria-hidden="true" />เอาช่องนี้ออกจากกระดาษ</button>
+        </footer>
+      </div>
+    );
+  }
+
+  function row(f: { key: string; label: string; group: string }) {
+    const p = placements[f.key];
+    const on = selected === f.key && !!p;
+    const rep = isRepeatingRow(f.key, f.group, p);
+    const flags = rep && p ? kpiRowFlags(p, rowCtx) : null;
+    const meta = p
+      ? `x ${r1(p.x)} · y ${r1(p.y)} · ${r1(p.width)}×${r1(p.height)} · ${r1(p.fontSize)}pt ${ALIGN_LABEL[p.align]}${rep ? ` · ×${p.rowCount} ทุก ${r1(p.rowHeight)}` : ""}`
+      : "ยังไม่ได้วาง — ไม่พิมพ์ค่านี้";
+    const changed = p && JSON.stringify(p) !== JSON.stringify(savedPlacements[f.key]);
+    return (
+      <div key={f.key} className={cn("nxlb-it", on && "on", !p && "todo")}>
+        <button type="button" className="nxlb-r" aria-expanded={p ? on : undefined}
+          onClick={() => { if (!p) addField(f.key); else setSelected(on ? null : f.key); }}>
+          <span>
+            <b>{f.label}</b>
+            <small>{meta}</small>
+            {flags?.yOff && rowCtx && <span className="nxlb-flag">{dot("--nx-warn")}Y ไม่ตรงคอลัมน์อื่น (ส่วนใหญ่ {rowCtx.y})</span>}
+            {flags?.gapOff && rowCtx && <span className="nxlb-flag">{dot("--nx-warn")}ระยะห่างแถวไม่เท่าคอลัมน์อื่น ({rowCtx.rowHeight})</span>}
+          </span>
+          <span className="st">{p ? (changed ? <>{dot("--nx-warn")}ยังไม่บันทึก</> : <>{dot("--nx-ok")}วางแล้ว</>) : <><Plus aria-hidden="true" />วาง</>}</span>
+        </button>
+        {on && editPanel(f.key, f.group)}
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          ลากกล่องเพื่อย้าย · ลากมุมล่างขวาเพื่อปรับขนาด (หรือโฟกัสกล่องแล้วใช้ลูกศร · Shift+ลูกศรปรับขนาด) · พิกัดหน่วย pt ของ PDF จริง
-          {dirty && <span className="ml-2 font-medium text-warm">· มีการแก้ไขที่ยังไม่ได้บันทึก</span>}
+    <div className="nxpf nxlb">
+      <section className="nx-card nx-still nxlb-tb">
+        <p>
+          <span>{dot(unsaved ? "--nx-warn" : "--nx-ok")}<b>{unsaved ? `ยังไม่ได้บันทึก ${unsaved} ช่อง` : "บันทึกแล้วทุกช่อง"}</b></span>
+          <span>วางแล้ว {placedCount} จาก {registry.length} ช่อง</span>
+          <span>FM-MR-16-1 · {pageSizeLabel(data.pageWidth, data.pageHeight)} · ใช้กับ KPI ทุกข้อ</span>
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-2">
-          <label className="tap-target inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Upload className="h-3.5 w-3.5" aria-hidden />} อัปโหลดใหม่
-            <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={handleUpload} />
-          </label>
-          <button type="button" onClick={handleDeleteTemplate} className="tap-target text-xs text-muted-foreground hover:text-destructive">ลบแม่แบบ</button>
-          <Button size="sm" variant="outline" onClick={undo} disabled={!canUndo} title="เลิกทำ (Ctrl/Cmd+Z)"><Undo2 className="h-3.5 w-3.5" /> เลิกทำ</Button>
-          <Button size="sm" onClick={handleSave} loading={saving}><Save className="h-3.5 w-3.5" /> บันทึกตำแหน่ง</Button>
+        <div className="nxpf-acts">
+          {uploadLabel("อัปโหลดใหม่")}
+          <button type="button" className="nxr-btn dng" onClick={handleDeleteTemplate}><Trash2 aria-hidden="true" />ลบแม่แบบ</button>
+          <button type="button" className="nxr-btn" onClick={undo} disabled={!canUndo} title="เลิกทำ (Ctrl/Cmd+Z)"><Undo2 aria-hidden="true" />เลิกทำ</button>
+          <button type="button" className="nxr-btn pri" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="nxpf-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}บันทึกตำแหน่ง
+          </button>
         </div>
-      </div>
+      </section>
 
-      <div className="flex items-center gap-1.5">
-        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="ซูมออก">
-          <ZoomOut className="h-3.5 w-3.5" />
-        </Button>
-        <button type="button" onClick={() => setZoom(1)} className="w-14 rounded-lg border border-border px-2 py-1 text-center text-xs text-muted-foreground hover:text-foreground max-sm:h-11" title="รีเซ็ตเป็น 100%">
-          {Math.round(zoom * 100)}%
-        </button>
-        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(2)))} disabled={zoom >= ZOOM_MAX} aria-label="ซูมเข้า">
-          <ZoomIn className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <div className="nxlb-cols" onKeyDownCapture={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !(e.target instanceof HTMLInputElement && e.target.type === "search")) { e.preventDefault(); undo(); } }}>
+        <div className="nxlb-list">
+          <label className="nxr-search nxpf-find">
+            <Search aria-hidden="true" />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหาช่อง" aria-label="ค้นหาช่องข้อมูล" spellCheck={false} autoComplete="off" />
+          </label>
+          {GROUPS.map((g) => {
+            const all = registry.filter((f) => f.group === g);
+            const items = all.filter((f) => !q || f.label.toLowerCase().includes(q));
+            if (!items.length) return null;
+            return (
+              <section key={g} className="nx-card nx-still nxlb-card" aria-label={GROUP_LABEL[g]}>
+                <header><h2>{GROUP_LABEL[g]}</h2><span>{all.filter((f) => placements[f.key]).length}/{all.length}</span></header>
+                {g === "row" && rowCtx && <p>คอลัมน์ส่วนใหญ่วางแถวมกราคมที่ y <b>{rowCtx.y}</b> pt ระยะห่างแถว <b>{rowCtx.rowHeight}</b> pt · คอลัมน์ที่ไม่ตรงมีป้ายเตือน</p>}
+                {items.map(row)}
+              </section>
+            );
+          })}
+          {noMatch && <p className="nxpf-hint">ไม่พบช่องที่ตรงกับ “{search.trim()}”</p>}
+        </div>
 
-      <div
-        className="flex flex-wrap gap-4"
-        onKeyDownCapture={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
-        }}
-      >
-        <div className="max-h-[75dvh] max-w-full overflow-auto rounded-lg border border-border">
-          <div ref={canvasRef} className="relative shrink-0 bg-card shadow-sm" style={{ width: canvasWidthPx, height: canvasHeightPx }}>
+        <aside className="nxlb-prev">
+          <PaperSheet
+            label="กระดาษของแม่แบบ FM-MR-16-1" zoom={zoom} setZoom={setZoom} dirty={dirty} fitRef={fitRef}
+            widthPx={canvasWidthPx} heightPx={canvasHeightPx}
+            hint="ลากกล่องเพื่อย้าย ลากมุมล่างขวาเพื่อปรับขนาด · โฟกัสกล่องแล้วกดลูกศรเพื่อย้ายทีละจุด Shift + ลูกศรเพื่อปรับขนาด · พิกัดเป็นหน่วย pt ของไฟล์ PDF จริง · กล่องสีม่วงคือคอลัมน์ที่ซ้ำ 12 เดือน · กดกล่องเพื่อกางช่องนั้นในรายการซ้าย"
+          >
             {data.pdfUrl && <PdfPageImage pdfUrl={data.pdfUrl} widthPx={canvasWidthPx} heightPx={canvasHeightPx} />}
-            {placed.map((f) => {
+            {registry.filter((f) => placements[f.key]).map((f) => {
               const p = placements[f.key];
+              const rep = isRepeatingRow(f.key, f.group, p);
               return (
                 <FieldBox
                   key={f.key}
                   label={f.label}
                   selected={selected === f.key}
-                  repeating={p.rowCount > 1}
+                  repeating={rep}
+                  badge={rep ? `× ${p.rowCount} แถว` : undefined}
+                  split={KPI_SPLIT_KEYS.has(f.key)}
+                  ghostOffsetsPx={rep ? ghostRowOffsets(p.rowCount, p.rowHeight).map((o) => o * scale) : []}
                   xPx={p.x * scale} yPx={p.y * scale} widthPx={p.width * scale} heightPx={p.height * scale} xPt={p.x} yPt={p.y}
                   fontSizePx={p.fontSize * scale} align={p.align}
                   onSelect={() => setSelected(f.key)}
@@ -238,285 +379,10 @@ export function KpiFormLayoutEditor() {
                 />
               );
             })}
-          </div>
-        </div>
-
-        <div className="min-w-[220px] flex-1 space-y-3">
-          {/* เลือกช่องที่วางแล้วจากรายการ — แทนการจิ้มกล่องเล็ก ๆ บนผัง (บนมือถือแทบกดไม่โดน) */}
-          {placed.length > 0 && (
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">ช่องที่วางแล้ว ({placed.length})</span>
-              <Select value={selected ?? ""} onChange={(e) => setSelected(e.target.value || null)}>
-                <option value="">— เลือกช่องเพื่อแก้ไข —</option>
-                {placed.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-              </Select>
-            </label>
-          )}
-
-          {selected && placements[selected] && (
-            <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-foreground">{data.fieldRegistry.find((f) => f.key === selected)?.label}</p>
-                <button type="button" onClick={() => setSelected(null)} aria-label="ปิด" className="tap-target text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ตำแหน่ง</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">X (pt)</span><NumInput value={placements[selected].x} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "x", v)} /></label>
-                  <label className="space-y-1"><span className="text-muted-foreground">Y (pt)</span><NumInput value={placements[selected].y} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "y", v)} /></label>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="mr-1 text-2xs text-muted-foreground">ขยับทีละ 1pt</span>
-                  {([
-                    { icon: ArrowLeft, label: "ขยับซ้าย", dx: -1, dy: 0 },
-                    { icon: ArrowUp, label: "ขยับขึ้น", dx: 0, dy: -1 },
-                    { icon: ArrowDown, label: "ขยับลง", dx: 0, dy: 1 },
-                    { icon: ArrowRight, label: "ขยับขวา", dx: 1, dy: 0 },
-                  ] as const).map(({ icon: Icon, label, dx, dy }) => (
-                    <Button key={label} type="button" size="icon" variant="outline" aria-label={label} title={label}
-                      className="shrink-0 max-sm:size-11" onClick={() => nudge(selected, dx, dy)}>
-                      <Icon className="h-3.5 w-3.5" />
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ขนาด</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">กว้าง (pt)</span><NumInput value={placements[selected].width} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "width", v)} /></label>
-                  <label className="space-y-1"><span className="text-muted-foreground">สูง (pt)</span><NumInput value={placements[selected].height} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "height", v)} /></label>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ตัวอักษร</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">ขนาด</span><NumInput value={placements[selected].fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "fontSize", v)} /></label>
-                  <label className="space-y-1">
-                    <span className="text-muted-foreground">จัดแนว</span>
-                    <Select value={placements[selected].align} onChange={(e) => { pushHistory(); updateField(selected, { align: e.target.value as KpiFieldPlacementInput["align"] }); }}>
-                      <option value="left">ซ้าย</option>
-                      <option value="center">กลาง</option>
-                      <option value="right">ขวา</option>
-                    </Select>
-                  </label>
-                </div>
-              </div>
-
-              {/* เฉพาะช่องกลุ่ม "row" เท่านั้นที่ซ้ำได้ — วางแค่ตำแหน่งแถวมกราคมแล้วตั้งจำนวนแถว+ระยะห่างตรงนี้
-                  ระบบคำนวณตำแหน่งเดือนถัดไปเองตอนพิมพ์ (kpi-form-render.ts) ไม่ต้องลากวางทีละ 12 กล่อง */}
-              {selectedGroup === "row" && (
-                <div className="space-y-1 rounded-lg border border-primary/20 bg-primary/[0.03] p-2">
-                  <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">แถวซ้ำ (12 เดือน)</p>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="space-y-1"><span className="text-muted-foreground">จำนวนแถว</span><NumInput value={placements[selected].rowCount} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowCount", v)} /></label>
-                    <label className="space-y-1"><span className="text-muted-foreground">ระยะห่างแถว (pt)</span><NumInput value={placements[selected].rowHeight} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowHeight", v)} /></label>
-                  </div>
-                  <p className="text-2xs text-muted-foreground">1 = แถวเดียว (ยังไม่ซ้ำ) · 12 = ซ้ำครบทุกเดือน</p>
-                </div>
-              )}
-
-              <button type="button" onClick={() => removeField(selected)} className="tap-target flex items-center gap-1 text-xs text-destructive hover:underline"><Trash2 className="h-3 w-3" /> เอาช่องนี้ออกจากฟอร์ม</button>
-            </div>
-          )}
-
-          {data.fieldRegistry.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">ช่องที่ยังไม่ได้วาง ({unplaced.length})</p>
-              {data.fieldRegistry.length > 6 && (
-                <input
-                  value={search} onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ค้นหาช่อง…" spellCheck={false} autoComplete="off"
-                  className="w-full rounded-lg border border-input bg-background/60 px-2.5 py-1.5 text-xs max-sm:h-11"
-                />
-              )}
-              {unplaced.length === 0 ? (
-                <p className="text-2xs text-muted-foreground">วางครบทุกช่องแล้ว</p>
-              ) : (
-                ["header", "row", "total", "signature"].map((group) => (
-                  <UnplacedGroup
-                    key={group}
-                    group={group}
-                    items={unplaced.filter((f) => f.group === group && f.label.toLowerCase().includes(search.trim().toLowerCase()))}
-                    onAdd={addField}
-                  />
-                ))
-              )}
-            </div>
-          )}
-        </div>
+          </PaperSheet>
+        </aside>
       </div>
       {dialog}
-    </div>
-  );
-}
-
-/** กลุ่มช่องที่ยังไม่ได้วาง แยกตาม group (header/row/total/signature) — คืน null ถ้ากลุ่มนั้นว่าง */
-function UnplacedGroup({ group, items, onAdd }: { group: string; items: { key: string; label: string }[]; onAdd: (key: string) => void }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="space-y-1">
-      <p className="text-2xs text-muted-foreground">{GROUP_LABEL[group]}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {items.map((f) => (
-          <button key={f.key} type="button" onClick={() => onAdd(f.key)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground max-sm:min-h-11 max-sm:px-3.5">
-            <Plus className="h-3 w-3" /> {f.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function NumInput({ value, onChange, onFocus }: { value: number; onChange: (v: number) => void; onFocus?: () => void }) {
-  return (
-    <input
-      type="number"
-      value={Math.round(value * 10) / 10}
-      onFocus={onFocus}
-      onChange={(e) => onChange(Number(e.target.value) || 0)}
-      className="w-full rounded-lg border border-input bg-background/60 px-2 py-1 text-xs max-sm:h-11"
-    />
-  );
-}
-
-/** เรนเดอร์หน้าแรกของ PDF เป็นรูปพื้นหลังด้วย pdfjs-dist — เหมือน access-form-layout-editor.tsx ทุกประการ
- *  (workerSrc แบบ static path เดียวกัน กัน Turbopack resolve พัง ดูคอมเมนต์เต็มในไฟล์ต้นแบบ) */
-function PdfPageImage({ pdfUrl, widthPx, heightPx }: { pdfUrl: string; widthPx: number; heightPx: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    setError(null);
-    (async () => {
-      try {
-        const pdfjsLib = await import("pdfjs-dist");
-        pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        const doc = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
-        const page = await doc.getPage(1);
-        if (cancelled) return;
-        const viewport = page.getViewport({ scale: widthPx / page.getViewport({ scale: 1 }).width });
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-      } catch (e) {
-        if (!cancelled) setError((e as Error).message || "แสดงตัวอย่าง PDF ไม่สำเร็จ");
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [pdfUrl, widthPx]);
-  if (error) {
-    return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-muted/20 p-4 text-center">
-        <p className="text-xs font-medium text-destructive">แสดงตัวอย่าง PDF ไม่สำเร็จ</p>
-        <p className="text-2xs text-muted-foreground">{error}</p>
-      </div>
-    );
-  }
-  return <canvas ref={canvasRef} className="absolute left-0 top-0" style={{ width: widthPx, height: heightPx }} />;
-}
-
-const KEY_STEP_PX = 1;
-
-function FieldBox({
-  label, selected, repeating, xPx, yPx, widthPx, heightPx, xPt, yPt, fontSizePx, align, onSelect, onDragStart, onMove, onResize, canvasWidthPx, canvasHeightPx,
-}: {
-  label: string; selected: boolean; repeating: boolean; xPx: number; yPx: number; widthPx: number; heightPx: number; xPt: number; yPt: number;
-  fontSizePx: number; align: "left" | "center" | "right";
-  onSelect: () => void; onDragStart: () => void; onMove: (dx: number, dy: number) => void; onResize: (dw: number, dh: number) => void;
-  canvasWidthPx: number; canvasHeightPx: number;
-}) {
-  const dragRef = useRef<{ mode: "move" | "resize"; startX: number; startY: number } | null>(null);
-  const [liveAnnouncement, setLiveAnnouncement] = useState("");
-
-  function onPointerDownBox(e: React.PointerEvent) {
-    e.stopPropagation();
-    onSelect();
-    onDragStart();
-    dragRef.current = { mode: "move", startX: e.clientX, startY: e.clientY };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function onPointerDownHandle(e: React.PointerEvent) {
-    e.stopPropagation();
-    onSelect();
-    onDragStart();
-    dragRef.current = { mode: "resize", startX: e.clientX, startY: e.clientY };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function onPointerMove(e: React.PointerEvent) {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    dragRef.current.startX = e.clientX;
-    dragRef.current.startY = e.clientY;
-    if (dragRef.current.mode === "move") {
-      const clampedDx = Math.max(-xPx, Math.min(dx, canvasWidthPx - xPx - widthPx));
-      const clampedDy = Math.max(-yPx, Math.min(dy, canvasHeightPx - yPx - heightPx));
-      onMove(clampedDx, clampedDy);
-    } else {
-      onResize(dx, dy);
-    }
-  }
-  function onPointerUp() { dragRef.current = null; }
-
-  function onKeyDown(e: React.KeyboardEvent) {
-    const deltas: Record<string, [number, number]> = {
-      ArrowUp: [0, -KEY_STEP_PX], ArrowDown: [0, KEY_STEP_PX], ArrowLeft: [-KEY_STEP_PX, 0], ArrowRight: [KEY_STEP_PX, 0],
-    };
-    const d = deltas[e.key];
-    if (!d) return;
-    e.preventDefault();
-    onDragStart();
-    if (e.shiftKey) {
-      onResize(d[0], d[1]);
-      setLiveAnnouncement(`${label}: ปรับขนาดแล้ว`);
-    } else {
-      onMove(Math.max(-xPx, Math.min(d[0], canvasWidthPx - xPx - widthPx)), Math.max(-yPx, Math.min(d[1], canvasHeightPx - yPx - heightPx)));
-      setLiveAnnouncement(`${label}: ตำแหน่ง x ${Math.round(xPt)}, y ${Math.round(yPt)} pt`);
-    }
-  }
-
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`ช่อง ${label} — ตำแหน่งปัจจุบัน x ${Math.round(xPt)} y ${Math.round(yPt)} pt — ลูกศรย้าย, Shift+ลูกศรปรับขนาด`}
-      onPointerDown={onPointerDownBox}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onFocus={onSelect}
-      onKeyDown={onKeyDown}
-      style={{ left: xPx, top: yPx, width: widthPx, height: heightPx, touchAction: "none" }}
-      className={`absolute cursor-move select-none overflow-hidden rounded-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${selected ? "border-primary bg-primary/15 text-primary" : repeating ? "border-violet/50 bg-violet/[0.08] text-violet/80 hover:bg-violet/15" : "border-primary/50 bg-primary/[0.08] text-primary/80 hover:bg-primary/15"}`}
-    >
-      <span className="absolute -top-4 left-0 max-w-full truncate rounded-sm bg-card px-1 text-2xs leading-tight text-muted-foreground">
-        {label}{repeating && " ×12"}
-      </span>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 truncate px-0.5 text-foreground/70"
-        style={{ fontSize: fontSizePx, lineHeight: `${fontSizePx}px`, textAlign: align }}
-      >
-        {label}
-      </div>
-      <div
-        onPointerDown={onPointerDownHandle}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        aria-hidden="true"
-        title="ลากเพื่อปรับขนาด"
-        style={{ touchAction: "none" }}
-        className="absolute -bottom-2.5 -right-2.5 flex h-6 w-6 cursor-nwse-resize items-center justify-center"
-      >
-        <span className="h-3 w-3 rounded-sm border border-primary bg-card" />
-      </div>
-      <span role="status" aria-live="polite" className="sr-only">{liveAnnouncement}</span>
     </div>
   );
 }

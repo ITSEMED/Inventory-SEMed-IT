@@ -1,0 +1,101 @@
+/*
+ * ตัววางช่องบนแม่แบบ PDF แบบ B — ใบ KPI (/kpi/settings) และใบขอสิทธิ์ (/settings/access-approval แท็บแบบฟอร์ม PDF)
+ * ธีม nx · ตัวย่อ nxlb- · วางบน .nxpf (ชิ้นส่วน nxpf- ของตัวแก้ไขใบ PM ทั้งชุด) ใต้ .nxr (@container nxr)
+ * แบบที่ผู้ใช้เลือก: docs/mockups/{kpi,access}-layout-editor-nx-b.src.html — ต่างจาก mockup ข้อเดียว:
+ * กระดาษกว้างเต็มคอลัมน์ขวา ไม่มีเพดาน 1000/700px (ผู้ใช้สั่ง 2569-10-17 "ทำให้เต็มหน้า ตัวหน้ากระดาษจะได้วางกรอบง่ายๆ")
+ */
+.nxlb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+
+/* ── กล่องบนกระดาษ ── */
+.nxlb .nxpf-box > u { color: rgb(31 37 48 / .82); }
+.nxlb .nxpf-box > em { font-size: 13px; }
+.nxlb .nxpf-box.nxlb-rep { border-color: #5b3fb0; background: rgb(91 63 176 / .08); }
+.nxlb .nxpf-box.nxlb-rep > em { background: #5b3fb0; }
+.nxlb .nxpf-box[aria-pressed="true"] { border-color: #1d5fd6; background: rgb(29 95 214 / .12); }
+.nxlb .nxpf-box[aria-pressed="true"] > em { background: #1d5fd6; }
+.nxlb .nxpf-ghost { border-color: #8a77c9; }
+.nxlb .nxpf-ghost.on { border-color: #1d5fd6; }
+/* เส้นแบ่งจำลองของคอลัมน์ "ค่าข้อมูลที่ใช้คำนวณ" — ของจริงแบ่งตามจำนวนค่าข้อมูลของ KPI แต่ละข้อ */
+.nxlb-split { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed #5b3fb0; pointer-events: none; }
+/* กระดาษติดจอ: กรอบเลื่อนสูงไม่เกินจอ · gutter คงที่กันความกว้างแกว่งตอนแถบเลื่อนโผล่/หาย (ความกว้างกระดาษวัดจากกรอบนี้) */
+.nxlb .nxpf-scroll { max-height: calc(100dvh - 160px); scrollbar-gutter: stable; }
+
+/* ── แถบบนสุด: สถานะ + ปุ่ม ── */
+.nxlb-tb { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; padding: 14px 18px; }
+.nxlb-tb p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13.5px; color: var(--nx-muted); min-width: 0; }
+.nxlb-tb p b { font-weight: 500; color: var(--nx-text); }
+.nxlb-tb p > span { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ── สองคอลัมน์: รายการซ้าย กระดาษขวา (กว้างที่สุดเท่าที่เหลือ) ── */
+.nxlb-cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxlb-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.nxlb-prev { position: sticky; top: 16px; min-width: 0; }
+
+/* ── การ์ดของส่วนใบ (KPI) ── */
+.nxlb-card { display: grid; gap: 0; padding: 16px 18px 8px; }
+.nxlb-card > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.nxlb-card > header span { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxlb-card > p { margin: 6px 0 4px; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxlb-card > p b { font-family: var(--nx-mono); font-weight: 500; color: var(--nx-text); }
+.nxlb-card > header + .nxlb-it, .nxlb-card > p + .nxlb-it { margin-top: 8px; }
+
+/* ── เส้นทางของคำขอ (ใบขอสิทธิ์) ── */
+.nxlb-path { display: grid; gap: 0; padding: 18px 20px 10px; }
+.nxlb-st { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 14px; position: relative; padding-bottom: 14px; }
+.nxlb-st::before { content: ""; position: absolute; left: 16.5px; top: 36px; bottom: 0; width: 1px; background: var(--nx-line-hi); }
+.nxlb-st:last-child::before { display: none; }
+.nxlb-st > i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-muted); }
+.nxlb-st.done > i { border-color: var(--nx-ok); color: var(--nx-ok); }
+.nxlb-st > i svg { width: 16px; height: 16px; }
+.nxlb-st > div { min-width: 0; }
+.nxlb-st header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; min-height: 34px; }
+.nxlb-st header b { font-weight: 500; font-size: 15px; }
+.nxlb-st header small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxlb-st header p { flex-basis: 100%; margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxlb-st header + .nxlb-it { margin-top: 8px; }
+
+/* ── แถวของช่อง ── */
+.nxlb-it { border-top: 1px solid var(--nx-line); }
+.nasx .nxlb-r, .nxlb-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; width: calc(100% + 16px); margin-inline: -8px; min-height: 56px; padding: 8px; border-radius: 12px; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxlb-r:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxlb-it.on .nxlb-r { background: rgb(var(--nx-w) / 0.08); }
+.nxlb-r > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.nxlb-r b { font-weight: 400; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxlb-r q { font-size: 13.5px; color: var(--nx-soft); quotes: "“" "”"; overflow-wrap: anywhere; }
+.nxlb-r small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nxlb-r .st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxlb-r .st svg { width: 14px; height: 14px; }
+.nxlb-it.todo .nxlb-r .st { color: var(--nx-text); }
+.nxlb-flag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-soft); }
+
+/* ── แก้ในที่ ── */
+.nxlb-ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 8px 0 18px; }
+.nxlb-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxlb-ed footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.nxlb-nudge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); }
+.nxlb-nudge p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-muted); }
+.nxlb-nudge p b { display: block; font-weight: 500; color: var(--nx-text); }
+.nxlb-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 4px; }
+.nxlb-pad .u { grid-column: 2; grid-row: 1; } .nxlb-pad .l { grid-column: 1; grid-row: 2; } .nxlb-pad .d { grid-column: 2; grid-row: 2; } .nxlb-pad .r { grid-column: 3; grid-row: 2; }
+/* ไม้บรรทัดเดือน: แต่ละเดือนจะพิมพ์ลงที่ y เท่าไร */
+.nxlb-ruler { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 64px), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nxlb-ruler li { display: grid; gap: 1px; padding: 6px 8px; border-radius: 10px; background: rgb(var(--nx-w) / 0.05); font-size: 13px; color: var(--nx-muted); min-width: 0; }
+.nxlb-ruler li b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxlb-ruler li.off { opacity: .45; }
+.nxlb-ruler li.bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-crit) 55%, transparent); }
+.nxlb-warn { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); }
+.nxlb-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgb(var(--nx-w) / 0.045); font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxlb-note b { font-weight: 500; color: var(--nx-text); }
+
+/* ── สลับฟอร์ม (ใบขอสิทธิ์) ── */
+.nxlb-forms { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.nxlb-forms > span { font-size: 13.5px; color: var(--nx-muted); }
+.nasx .nxlb .nxlb-forms .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxlb .nxlb-forms .nx-seg button { min-height: 44px; }
+.nxlb-forms .nxpf-dot { display: inline-block; margin-left: 8px; vertical-align: middle; }
+
+@container nxr (max-width: 1000px) { .nxlb-cols { grid-template-columns: minmax(0, 1fr); } .nxlb-prev { position: static; order: -1; } .nxlb .nxpf-scroll { max-height: 70dvh; } }
+@container nxr (max-width: 560px) {
+  .nxlb-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxlb-card { padding-inline: 14px; } .nxlb-nudge { grid-template-columns: minmax(0, 1fr); }
+  .nxlb-path { padding-inline: 14px; } .nxlb-st { grid-template-columns: minmax(0, 1fr); } .nxlb-st > i, .nxlb-st::before { display: none; }
+}

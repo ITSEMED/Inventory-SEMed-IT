@@ -6,7 +6,6 @@ import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { todayISOInThailand } from "@/lib/utils";
 import { KpiSettingsView, type MetricSettingRow } from "./kpi-settings-view";
-import { KpiFormLayoutEditor } from "@/components/settings/kpi-form-layout-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -67,10 +66,6 @@ export default async function KpiSettingsPage() {
           <NxFx />
           <KpiSettingsView metrics={metrics} departments={departments} y1DepartmentIds={y1DepartmentIds} />
         </div>
-      </div>
-      {/* ตัวแก้ไขลากวางยังธีมเดิม — ต้องอยู่นอก .nasx (ปุ่ม Tailwind ใต้ .nasx เสียพื้นและขอบ ดู CLAUDE.md) */}
-      <div className="mx-auto w-full max-w-[1560px] px-4 pb-10">
-        <KpiFormLayoutEditor />
       </div>
     </PageShell>
   );

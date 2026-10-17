@@ -644,10 +644,9 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
           <div hidden={tab !== "tasks"} style={{ display: tab === "tasks" ? "contents" : undefined }}><TasksTab tasks={taskTemplates} /></div>
           <div hidden={tab !== "heads"} style={{ display: tab === "heads" ? "contents" : undefined }}><HeadsTab departments={departments} employees={employees} /></div>
           <div hidden={tab !== "line"} style={{ display: tab === "line" ? "contents" : undefined }}><LineTab departments={departments} employees={employees} appUsers={appUsers} templates={templates} /></div>
-          {tab === "forms" && <p className="nxdm-note">ตัวจัดตำแหน่งช่องบนแบบฟอร์ม PDF อยู่ด้านล่าง ยังเป็นหน้าตาเดิม จะย้ายเข้าธีมพร้อมตัวแก้ไขลากวางของหน้า KPI</p>}
+          {tab === "forms" && <AccessFormLayoutTabs />}
         </DataPage>
       </div>
-      {tab === "forms" && <div className="mx-auto w-full max-w-[1560px] px-4 pb-10"><AccessFormLayoutTabs /></div>}
     </>
   );
 }

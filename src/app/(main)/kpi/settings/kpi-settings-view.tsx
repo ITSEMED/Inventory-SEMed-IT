@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronRight, Pencil, Search, Undo2 } from "lucide-react";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
+import { KpiFormLayoutEditor } from "@/components/settings/kpi-form-layout-editor";
 import "@/components/settings/nx-settings-forms.css";
 import "@/components/settings/nx-settings-kpi.css";
 import { saveKpiProjectDepartments, updateKpiMetric } from "@/lib/actions/kpi";
@@ -57,7 +58,7 @@ const neverEffective = (m: MetricSettingRow) =>
 /**
  * ตั้งค่า KPI (แบบ A "ใบเป้า", ธีม nx): ใบละข้อ กรองตามฝ่ายจากชิ้นสรุป กางแก้ในที่ทีละข้อ (updateKpiMetric ต่อข้อ เหมือนเดิม)
  * ห้ามมีปุ่มลบ — เลิกใช้ตัวชี้วัดให้ตั้งเดือนสิ้นสุด (งวดเก่ายังอ้างถึงนิยาม) · ปีในหน้าจอเป็น พ.ศ. แปลงเป็น ค.ศ. ก่อนส่ง
- * ตัวแก้ไขแม่แบบ PDF (KpiFormLayoutEditor) ยังธีมเดิม จึงวาดนอก .nasx ที่ page.tsx
+ * ตัวแก้ไขแม่แบบ PDF (KpiFormLayoutEditor) แบบ B อยู่หัวข้อสุดท้าย กว้างเต็มหน้า (components/settings/nx-pdf-layout-b.css)
  */
 export function KpiSettingsView({ metrics, departments, y1DepartmentIds }: { metrics: MetricSettingRow[]; departments: Dept[]; y1DepartmentIds: number[] }) {
   const [filter, setFilter] = useState("");
@@ -87,7 +88,8 @@ export function KpiSettingsView({ metrics, departments, y1DepartmentIds }: { met
       <Y1Departments departments={departments} selectedIds={y1DepartmentIds} />
       <div className="nxdm-sec">
         <h2><span>แม่แบบพิมพ์ PDF (FM-MR-16-1)</span></h2>
-        <p className="nxdm-note">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ ใบเดียวใช้ได้ทุก KPI · ตัวจัดตำแหน่งอยู่ด้านล่าง ยังเป็นหน้าตาเดิม</p>
+        <p className="nxdm-note">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ ใบเดียวใช้ได้ทุก KPI · ยังไม่มีแม่แบบ = ส่งออกเป็นแบบที่ระบบวาดเอง</p>
+        <KpiFormLayoutEditor />
       </div>
     </DataPage>
   );
