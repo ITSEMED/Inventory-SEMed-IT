@@ -19,7 +19,7 @@ import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
-  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
+  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, matchMix, MIX_OTHER, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
   extraSortKey, SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
   type BaseSortKey, type CareItem, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
@@ -154,7 +154,11 @@ export function AssetListNx({
   const axis = useMemo(() => mixAxisOf(rows, variant), [rows, variant]);
   const nameMode = useMemo(() => nameModeOf(rows), [rows]);
   const showDetailCol = useMemo(() => detailWorthColumn(rows, variant, nowMs), [rows, variant, nowMs]);
-  const care = useMemo(() => careItems(variant, categoryCode).map((c) => ({ ...c, count: rows.filter((r) => c.match(r, nowMs)).length })), [rows, variant, categoryCode, nowMs]);
+  // แผง "ต้องดูแล" นับเฉพาะชนิดเครื่องที่เลือกอยู่ (ผู้ใช้ขอ 2569-10-17: กด Notebook แล้วต้องเห็นตัวเลขของ Notebook)
+  // เปอร์เซ็นต์เทียบกับชนิดนั้นด้วย · ไม่ได้เลือกชนิด = ทั้งหมวดเหมือนเดิม
+  const careScope = useMemo(() => (s.type ? rows.filter((r) => matchMix(variant, r, s.type, mix, axis)) : rows), [rows, s.type, variant, mix, axis]);
+  const careOf = s.type ? ` ${s.type === MIX_OTHER ? "กลุ่มอื่น ๆ" : s.type}` : "หมวด"; // เว้นวรรคหน้าชื่อชนิด (มักเป็นอังกฤษ)
+  const care = useMemo(() => careItems(variant, categoryCode).map((c) => ({ ...c, count: careScope.filter((r) => c.match(r, nowMs)).length })), [careScope, variant, categoryCode, nowMs]);
   const visible = useMemo(
     () => sortRows(filterRows(rows, s, variant, nowMs, mix, axis), s.sort, s.dir, commonSite, nameMode),
     [rows, s, variant, nowMs, mix, axis, commonSite, nameMode],
@@ -328,12 +332,12 @@ export function AssetListNx({
                 </div>
               </div>
               <div className="nxas-care">
-                <h2>ต้องดูแล · กดเพื่อดูรายการ</h2>
+                <h2>ต้องดูแล{s.type ? ` เฉพาะ${careOf}` : ""} · กดเพื่อดูรายการ</h2>
                 <div className="nxas-cells" style={{ "--n": Math.max(1, care.length) } as CSSProperties}>
                   {care.map((c) => c.count > 0 ? (
                     <button key={c.key} type="button" className={cn("nxas-cell", c.tone)} aria-pressed={s.care === c.key} onClick={() => filter({ care: s.care === c.key ? "" : c.key })}>
                       <span className="n">{c.count}</span><span className="k">{c.label}</span>
-                      <span className="s">{Math.round((c.count / rows.length) * 100)}% ของหมวด</span>
+                      <span className="s">{Math.round((c.count / Math.max(1, careScope.length)) * 100)}% ของ{careOf}</span>
                     </button>
                   ) : (
                     <div key={c.key} className="nxas-cell zero"><span className="n">0</span><span className="k">{c.label}</span><span className="s">ไม่มี</span></div>
