@@ -282,22 +282,19 @@
 .nxfb-fps[data-lv="none"] i { background: var(--nx-muted); box-shadow: none; }
 .nxfp.hud .nxfb-fps { bottom: 72px; }
 .nxfb-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
-/* ภาพโหลดแบบ A (ผู้ใช้เลือก 2569-10-16 — docs/mockups/floorplan-loading-nx.src.html): ฉากจางเบลอ การ์ดกลางเวที บังการกดจนครบ แล้วจางหาย
-   ฉากหลังมืดเสมอ (ทั้งสองโหมดสี) — สีตายตัวตาม mockup · แถบมีประกายวิ่ง (transform — compositor วาดเองระหว่างที่ฉากสร้างของวางบล็อกหน้าเว็บ) */
-.nxfb-ld { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 16px; background: rgb(6 8 10 / .55); backdrop-filter: blur(3px) saturate(.7); -webkit-backdrop-filter: blur(3px) saturate(.7); transition: opacity .45s; }
-.nxfb-ld[data-done] { opacity: 0; pointer-events: none; }
-/* ระหว่างโหลด ป้าย/ปุ่มบนฉากซ่อนไว้ — อยู่ใต้ฉากเบลอก็จริง แต่เบลอแค่ 3px ป้ายยังคมจนดูเหมือนลอยทับการ์ด (handoff 2569-10-16) · ขึ้นพร้อมฉากตอนโหลดเสร็จ */
-.nxfb-view:has(> .nxfb-ld:not([data-done])) > .nxfb-ov { opacity: 0; visibility: hidden; }
-.nxfb-view > .nxfb-ov { transition: opacity .45s; }
-.nxfb-ld-card { width: min(360px, 100%); box-sizing: border-box; padding: 18px 20px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6); display: grid; gap: 10px; }
-.nxfb-ld-card h2 { margin: 0; font-size: 15px; font-weight: 500; color: rgb(255 255 255 / .92); }
-.nxfb-ld-card p { margin: 0; font-size: 13px; color: rgb(255 255 255 / .66); }
-.nxfb-ld-bar { position: relative; height: 6px; border-radius: 999px; background: rgb(255 255 255 / .12); overflow: hidden; }
-.nxfb-ld-bar i { display: block; height: 100%; border-radius: inherit; background: #7cc8ff; transition: width .35s; }
-.nxfb-ld-bar::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: nxfb-ld-run 1.3s linear infinite; }
-@keyframes nxfb-ld-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-.nxfb-ld-n { display: flex; justify-content: space-between; font-family: var(--nx-mono); font-size: 12.5px; color: rgb(255 255 255 / .58); font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .nxfb-ld-bar::after { animation: none; display: none; } .nxfb-ld, .nxfb-ld-bar i { transition: none; } }
+/* ภาพโหลดแบบ B (ผู้ใช้เปลี่ยนจาก A เป็น B 2569-10-17 — docs/mockups/floorplan-loading-nx.src.html): ฉากใช้ได้ทันที ไม่มีฉากเบลอ ไม่บังการกด
+   แถบบาง 3px ที่ขอบบน + ป้ายเล็กมุมล่างซ้าย (วงหมุน ขั้นที่ทำ %) แล้วจางหายเมื่อครบ · สีตายตัวตาม mockup (ลอยบนฉาก 3 มิติ อ่านออกทั้งสองโหมดสี) */
+.nxfb-ld { position: absolute; inset: 0; z-index: 6; pointer-events: none; transition: opacity .45s; }
+.nxfb-ld[data-done] { opacity: 0; }
+.nxfb-ld-top { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgb(255 255 255 / .08); }
+.nxfb-ld-top i { display: block; height: 100%; background: #7cc8ff; box-shadow: 0 0 12px #7cc8ff; transition: width .35s; }
+.nxfb-ld-pill { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 12.5px; color: rgb(255 255 255 / .78); }
+.nxfb-view:has(> .nxfb-fps) .nxfb-ld-pill { bottom: 40px; }   /* ป้าย fps อยู่มุมเดียวกัน — ยกป้ายโหลดขึ้นเหนือมัน */
+.nxfb-ld-pill span:not(.nxfb-ld-spin) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxfb-ld-pill b { font-family: var(--nx-mono); font-weight: 500; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .92); }
+.nxfb-ld-spin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .25); border-top-color: #7cc8ff; animation: nxfb-ld-sp .9s linear infinite; }
+@keyframes nxfb-ld-sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nxfb-ld-spin { animation: none; } .nxfb-ld, .nxfb-ld-top i { transition: none; } }
 .nxfp-ttl { padding: 0 12px; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
 .nxfp-form.nxfp-formtop { padding-top: 16px; }
 .nxfp-none.nxfp-noline { border-top: 0; }

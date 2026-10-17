@@ -46,7 +46,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
-  /** ภาพโหลดแบบ A (ผู้ใช้เลือก 2569-10-16, docs/mockups/floorplan-loading-nx.src.html): การ์ดกลางเวทีบนฉากเบลอ บังการกดจนฉากวาดเฟรมแรกครบ · null = ไม่แสดง */
+  /** ภาพโหลดแบบ B (ผู้ใช้เปลี่ยนจาก A เป็น B 2569-10-17, docs/mockups/floorplan-loading-nx.src.html): ฉากใช้ได้ทันที
+   *  แถบบางขอบบน + ป้ายเล็กมุมล่างซ้าย ไม่บังการกด · หายเองเมื่อครบ · null = ไม่แสดง */
   const [load, setLoad] = useState<SceneLoad | null>(LOAD_START);
   const signature = useMemo(() => JSON.stringify(buildings), [buildings]);
   // โครง = จำนวนอาคาร ชั้นต่ออาคาร และตำแหน่ง/ผิวนอก — เปลี่ยนแล้วต้องสร้างฉากใหม่ทั้งฉาก · อย่างอื่น (ห้อง ผนัง ประตู) อัปเดตในฉากเดิม กล้องไม่ขยับ
@@ -163,11 +164,11 @@ export const FloorStage = forwardRef<FloorStageHandle, {
       {showFps && <div className="nxfb-fps" ref={fpsRef} aria-hidden="true"><i /><span>– fps</span></div>}
       {load && (
         <div className="nxfb-ld" data-done={load.done || undefined}>
-          <div className="nxfb-ld-card" role="status" aria-live="polite">
-            <h2>กำลังเตรียมผังแคมปัส</h2>
-            <p>{load.step}</p>
-            <div className="nxfb-ld-bar" aria-hidden="true"><i style={{ width: `${load.pct}%` }} /></div>
-            <div className="nxfb-ld-n"><span>{load.pct}%</span><span>ใช้งานได้เมื่อครบ</span></div>
+          <div className="nxfb-ld-top" aria-hidden="true"><i style={{ width: `${load.pct}%` }} /></div>
+          <div className="nxfb-ld-pill" role="status" aria-live="polite">
+            <span className="nxfb-ld-spin" aria-hidden="true" />
+            <span>{load.step}</span>
+            <b>{load.pct}%</b>
           </div>
         </div>
       )}

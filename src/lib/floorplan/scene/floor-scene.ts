@@ -92,7 +92,7 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
  * แสงและอากาศของฉาก (ผู้ใช้ปรับเองจากแผง "แสงและอากาศ"): az = ทิศของดวงอาทิตย์ (องศา 0 = ใต้ · 90 = ตะวันออก · -90 = ตะวันตก) · el = ความสูงของดวงอาทิตย์ (องศา)
  * sun / amb = ตัวคูณความเข้มแสงแดดและแสงเติมในเงา · weather: clear ฟ้าโปร่ง · cloudy มีเมฆ (แดดอ่อน) · rain ฝนตก (เม็ดฝน + หมอกบาง) · fog หมอก
  */
-/** ความคืบหน้าของการเปิดฉากครั้งแรก (ภาพโหลดแบบ A — การ์ดกลางเวที) · done = วาดเฟรมแรกของฉากครบแล้ว */
+/** ความคืบหน้าของการเปิดฉากครั้งแรก (ภาพโหลดแบบ B — แถบบางขอบบน + ป้ายมุมล่าง ไม่บังการกด · เปลี่ยนจาก A 2569-10-17) · done = วาดเฟรมแรกของฉากครบแล้ว */
 export interface SceneLoad { pct: number; step: string; done: boolean }
 export interface SceneAtmos { az: number; el: number; sun: number; amb: number; weather: "clear" | "cloudy" | "rain" | "fog" }
 export const ATMOS_DEFAULT: SceneAtmos = { az: 54, el: 54, sun: 1, amb: 1, weather: "clear" };
@@ -278,7 +278,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let campusProps = opts.campusProps ?? [], campusPart: (EnvPart & { hits: THREE.Mesh[] }) | null = null, campGhost: THREE.Mesh | null = null, campSel: THREE.Mesh | null = null, campHover: THREE.Mesh | null = null;
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.25), groundHit = new THREE.Vector3();
   /**
-   * เปิดฉากครั้งแรก (ภาพโหลดแบบ A ผู้ใช้เลือก 2569-10-16): ระหว่างนี้ของวางรอบแคมปัสยังไม่สร้าง — รอไฟล์โมเดลครบก่อนแล้วสร้างครั้งเดียว (boot ท้ายฟังก์ชัน)
+   * เปิดฉากครั้งแรก (ภาพโหลดแบบ B — ผู้ใช้เปลี่ยนจาก A 2569-10-17): ระหว่างนี้ของวางรอบแคมปัสยังไม่สร้าง — รอไฟล์โมเดลครบก่อนแล้วสร้างครั้งเดียว (boot ท้ายฟังก์ชัน)
    * เดิมสร้างทันทีด้วยรูปทรงสำรอง แล้วสร้างซ้ำทุกครั้งที่ไฟล์ชุดหนึ่งมาถึง (ของวาง · รถคมชัด · ของตกแต่ง) รอบละ 0.6–0.8 วิ บล็อกหน้าเว็บ (วัด 2569-10-16 ของวางจริง 138 ชิ้น)
    */
   let booting = true;
@@ -1349,7 +1349,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   build(); aim(); Object.assign(cur, goal, { r: goal.r });
   raf = requestAnimationFrame(loop);
   // ── เปิดฉากครั้งแรก: อาคาร → รอไฟล์โมเดล (เพดาน 8 วิ — ช้ากว่านั้นใช้รูปทรงสำรองไปก่อน ไฟล์มาถึงทีหลังสร้างใหม่ตามปกติ) → สร้างของวางครั้งเดียว → คอมไพล์ shader + เฟรมแรก ──
-  // ระหว่างขั้นคืนงานให้เบราว์เซอร์ (การ์ดความคืบหน้าวาดขั้นใหม่ได้) · หน้าเว็บแสดงการ์ดบังเวทีจน done
+  // ระหว่างขั้นคืนงานให้เบราว์เซอร์ (ป้ายความคืบหน้าวาดขั้นใหม่ได้) · หน้าเว็บแสดงแถบบาง + ป้ายมุมล่างจน done (ไม่บังการกด)
   {
     const report = (pct: number, step: string, done = false) => { if (!dead) opts.onLoad?.({ pct, step, done }); };
     const breathe = () => new Promise<void>((r) => setTimeout(r, 40));
