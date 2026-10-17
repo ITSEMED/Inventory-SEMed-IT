@@ -1,0 +1,238 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แม่แบบใบ KPI nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* แบบ A "ใบติดตาม KPI บนโต๊ะ" — ตัวแก้ไขแม่แบบ FM-MR-16-1 ใต้หน้า /kpi/settings
+   งานของส่วนนี้: วางแม่แบบใบเดียวที่ใช้กับทุก KPI แล้วบอกระบบว่าค่าแต่ละตัวพิมพ์ทับตรงไหน
+   สิ่งที่เฉพาะของใบ KPI (ต่างจากใบ PM และใบขอสิทธิ์):
+     1. ตาราง 12 เดือน — วางแค่แถวมกราคม ตั้งจำนวนแถว+ระยะห่าง → กระดาษแสดงอีก 11 เดือนเป็นเงา และแผงขวาบอกว่าแต่ละเดือนจะลงที่ y เท่าไร
+        (ไม้บรรทัดเดือน) ให้เห็นทันทีว่าธันวาคมชนแถว "รวม/เฉลี่ย" หรือไม่
+     2. คอลัมน์ "ค่าข้อมูลที่ใช้คำนวณ" แบ่งเป็นช่องย่อยเองตามจำนวนค่าข้อมูลของ KPI แต่ละข้อ → กล่องบนกระดาษมีเส้นแบ่งจำลอง
+     3. ใบแนวนอน กว้าง — กระดาษอยู่ซ้าย ค่าตัวเลขของช่องที่เลือก + รายการช่อง 4 ส่วนของใบอยู่รางขวา
+   ทุกปุ่มของตัวแก้ไขเดิมยังอยู่ครบ (อัปโหลดใหม่ ลบแม่แบบ เลิกทำ บันทึก ซูม 3 ปุ่ม ช่องตัวเลข 6 ช่อง ปุ่มขยับ 4 ทิศ แถวซ้ำ เอาช่องออก
+   ค้นหาช่อง ช่องที่ยังไม่วางแยกตามส่วน ช่องที่วางแล้วเลือกจากรายการได้ ลาก/ปรับขนาด/คีย์ลูกศร เตือนก่อนออกจากหน้า) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/pm/nx-pm.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-kpi.css__*/
+/*__CSS:src/components/pm/nx-pm-form-settings.css__*/
+
+/* ── โครงของ mockup (ไม่ใช่ของหน้าจริง) ── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-old { padding: 16px 18px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* กระดาษตัวอย่าง (ของจริงเป็นภาพหน้าแรกของไฟล์ PDF ที่อัปโหลด วาดด้วย pdfjs) — ข้อความวาดผ่าน ::after ให้เหมือนภาพ ไม่ใช่ข้อความของหน้า */
+.mk-paper { position: absolute; inset: 0; color: #1a1d22; font-family: "Sarabun", "Noto Sans Thai", sans-serif; pointer-events: none; }
+.mk-paper span { position: absolute; box-sizing: border-box; white-space: nowrap; line-height: 1.25; }
+.mk-paper span::after { content: attr(data-t); }
+.mk-paper .t { font-weight: 600; text-align: center; }
+.mk-paper .l { color: #2f343b; }
+.mk-paper .d { border-bottom: 1px dotted #7d838b; }
+.mk-paper .c { border: 0.75px solid #6f757d; margin: -0.4px; text-align: center; display: grid; place-items: center; white-space: normal; line-height: 1.15; }
+.mk-paper .c.h { background: #eceef1; font-weight: 600; }
+.mk-paper .k { border: 0.9px solid #3d434b; }
+.mk-paper .r { border: 0.9px solid #3d434b; }
+
+/*__NXKL_START__*/
+/* ตัวแก้ไขแม่แบบใบ KPI (FM-MR-16-1) — ธีม nx · ตัวย่อ nxkl- · วางบน .nxpf (ใช้ชิ้นส่วน nxpf- ทั้งชุด เพิ่มเฉพาะของใบ KPI) */
+.nxkl .nxr-wrap { max-width: 1180px; }
+.nxkl-sec { display: grid; gap: 14px; }
+/* กระดาษ: 100% = พอดีกรอบ ไม่เกิน 1000px (เดิม 700px ตายตัว ล้นจอมือถือ) · พิกัดเป็น pt คูณ --s */
+.nasx .nxkl .nxpf-scroll { container-type: inline-size; }
+.nxkl .nxpf-page { --s: calc(min(1000px, 100cqw) * var(--z, 1) / var(--pw)); width: calc(var(--s) * var(--pw)); height: calc(var(--s) * var(--ph)); }
+.nxkl .nxpf-box > u::after { content: attr(data-t); }
+.nxkl .nxpf-box > u { color: rgb(31 37 48 / .82); }
+.nxkl .nxpf-box > em { font-size: 13px; }
+.nxkl .nxpf-box.rep { border-style: solid; border-color: #5b3fb0; background: rgb(91 63 176 / .08); }
+.nxkl .nxpf-box.rep > em { background: #5b3fb0; }
+.nxkl .nxpf-box.rep[aria-pressed="true"], .nxkl .nxpf-box[aria-pressed="true"] { border-color: #1d5fd6; background: rgb(29 95 214 / .12); }
+.nxkl .nxpf-box[aria-pressed="true"] > em { background: #1d5fd6; }
+.nxkl .nxpf-ghost { border-color: #8a77c9; }
+/* เส้นแบ่งจำลองของคอลัมน์ "ค่าข้อมูลที่ใช้คำนวณ" — ของจริงแบ่งตามจำนวนค่าข้อมูลของ KPI แต่ละข้อ (2–3 ช่อง) */
+.nxkl-split { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed #5b3fb0; pointer-events: none; }
+.nxkl-tag { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+/* ปุ่มขยับทีละ 1 pt: กากบาท 4 ทิศ (ทางเลือกของจอสัมผัส — กล่องบนกระดาษสูงแค่ ~15px ใช้นิ้วลากให้แม่นไม่ได้) */
+.nxkl-nudge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); }
+.nxkl-nudge p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-muted); }
+.nxkl-nudge p b { display: block; font-weight: 500; color: var(--nx-text); }
+.nxkl-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 4px; }
+.nxkl-pad .u { grid-column: 2; grid-row: 1; } .nxkl-pad .l { grid-column: 1; grid-row: 2; } .nxkl-pad .d { grid-column: 2; grid-row: 2; } .nxkl-pad .r { grid-column: 3; grid-row: 2; }
+/* ไม้บรรทัดเดือน: แต่ละเดือนจะพิมพ์ลงที่ y เท่าไร */
+.nxkl-ruler { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nxkl-ruler li { display: grid; gap: 1px; padding: 6px 8px; border-radius: 10px; background: rgb(var(--nx-w) / 0.05); font-size: 13px; color: var(--nx-muted); min-width: 0; }
+.nxkl-ruler li b { font-family: var(--nx-mono); font-weight: 500; font-size: 13.5px; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxkl-ruler li.off { opacity: .45; }
+.nxkl-ruler li.bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-crit) 55%, transparent); }
+.nxkl-warn { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); }
+.nxkl-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgb(var(--nx-w) / 0.045); font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxkl-note b { font-weight: 500; color: var(--nx-text); }
+.nxkl-grp > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; font-size: 13.5px; color: var(--nx-muted); cursor: pointer; list-style: none; }
+.nxkl-grp > summary::-webkit-details-marker { display: none; }
+.nxkl-grp > summary span { font-family: var(--nx-mono); font-size: 13px; }
+.nxkl-grp > summary::after { content: "+"; font-size: 16px; }
+.nxkl-grp[open] > summary::after { content: "−"; }
+.nxpf-f .nxkl-x { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 560px) { .nxkl-ruler { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nxkl-nudge { grid-template-columns: minmax(0, 1fr); } }
+/*__NXKL_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ใบติดตาม KPI บนโต๊ะ</b> — กระดาษแนวนอนอยู่ซ้าย แถว 12 เดือนเป็นเงาใต้แถวมกราคม · รางขวา: ค่าของช่องที่เลือก (มีปุ่มขยับ 4 ทิศและไม้บรรทัดบอก y ของทุกเดือน) → บันทึก → รายการช่องตาม 4 ส่วนของใบ → ไฟล์ต้นฉบับ · mockup นี้ลากกล่อง แก้ตัวเลข ขยับ ซูม เลิกทำได้จริง · กระดาษเป็นภาพจำลอง ไม่ใช่ไฟล์ FM-MR-16-1 จริง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานะ"><button type="button" data-st="has" aria-pressed="true">มีแม่แบบ</button><button type="button" data-st="none" aria-pressed="false">ยังไม่มี</button><button type="button" data-st="load" aria-pressed="false">กำลังโหลด</button><button type="button" data-st="err" aria-pressed="false">โหลดไม่สำเร็จ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxdm nxcfg nxks nxpf nxkl"><div class="nxr-wrap" id="page"></div></div>
+    </div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),up:I('<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),zin:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>'),zout:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),trash:I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),x:I('<path d="M6 6l12 12M18 6 6 18"/>'),save:I('<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"/>'),aU:I('<path d="M12 19V5M5 12l7-7 7 7"/>'),aD:I('<path d="M12 5v14M19 12l-7 7-7-7"/>'),aL:I('<path d="M19 12H5M12 19l-7-7 7-7"/>'),aR:I('<path d="M5 12h14M12 5l7 7-7 7"/>'),rep:I('<path d="M4 7h16M4 12h16M4 17h16"/>')};
+
+// ── ทะเบียนช่องจริงจาก src/lib/kpi-form-fields.ts (26 ช่อง 4 ส่วน) ──
+const GROUP={header:"หัวใบ",row:"แถวข้อมูลรายเดือน (วางแถวมกราคม)",total:"แถวรวม/เฉลี่ย",signature:"บล็อกลงชื่อ"};
+const REG=[["header_year","KPI ประจำปี","header"],["header_objective","วัตถุประสงค์","header"],["header_indicator","ดัชนีชี้วัด (KPI)","header"],["header_target_text","ค่าเป้าหมาย KPI","header"],["header_formula","วิธีคำนวณ","header"],["header_verifier_name","ผู้ตรวจสอบ/รับรอง","header"],["cadence_monthly_mark","checkbox: ทุกเดือน","header"],["cadence_quarterly_mark","checkbox: ทุกไตรมาส","header"],["cadence_yearly_mark","checkbox: ทุกสิ้นปี","header"],["cadence_other_mark","checkbox: อื่นๆ","header"],["cadence_other_text","อื่นๆ — ข้อความ","header"],
+ ["col_input_values_header","หัวคอลัมน์ ค่าข้อมูลที่ใช้คำนวณ (ครั้งเดียว บนสุด)","row"],["col_input_values","ค่าข้อมูลที่ใช้คำนวณ (แบ่งอัตโนมัติ)","row"],["col_kpi_value","ค่า KPI","row"],["col_verifier_name","ชื่อผู้ตรวจสอบ/รับรอง (รายเดือน)","row"],["col_reason_not_met","สาเหตุ KPI ไม่ถึงเป้าหมาย","row"],["col_root_cause","สาเหตุราก","row"],["col_corrective_action","การปรับปรุงแก้ไข","row"],["col_owner","ผู้รับผิดชอบ","row"],["col_fix_status","สถานะการแก้ไข","row"],["col_remark","หมายเหตุ","row"],
+ ["total_input_values","รวม/เฉลี่ย — ค่าข้อมูล (แบ่งอัตโนมัติ)","total"],["total_kpi_value","รวม/เฉลี่ย — ค่า KPI","total"],
+ ["approver_name","ผู้อนุมัติ — ชื่อ","signature"],["approver_title","ผู้อนุมัติ — ตำแหน่ง","signature"],["reporter_position","ผู้รายงาน — ตำแหน่ง (คงที่)","signature"]].map(([key,label,group])=>({key,label,group}));
+const SPLIT=new Set(["col_input_values","total_input_values"]);
+const MONTHS=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+// ── ตำแหน่งตัวอย่าง หน่วย pt บน A4 แนวนอน 842×595 · [x,y,กว้าง,สูง,ตัวอักษร,จัดแนว,จำนวนแถว,ระยะห่างแถว] ──
+const PW=842,PH=595,TOTAL_Y=464;
+const P0={header_year:[100,58,80,15,10,"left",1,0],header_verifier_name:[650,58,160,15,10,"left",1,0],header_objective:[100,78,710,15,10,"left",1,0],header_indicator:[100,98,420,15,10,"left",1,0],header_target_text:[620,98,190,15,10,"left",1,0],header_formula:[100,118,710,15,10,"left",1,0],
+ cadence_monthly_mark:[118,140,10,11,10,"center",1,0],cadence_quarterly_mark:[198,140,10,11,10,"center",1,0],cadence_yearly_mark:[286,140,10,11,10,"center",1,0],cadence_other_mark:[366,140,10,11,10,"center",1,0],
+ col_input_values_header:[82,187,146,12,8,"center",1,0],col_input_values:[82,202,146,18,9,"center",12,22],col_kpi_value:[232,202,46,18,9,"center",12,22],col_verifier_name:[282,202,76,18,8,"center",12,22],col_reason_not_met:[362,202,86,18,8,"left",12,22],col_root_cause:[452,202,76,18,8,"left",12,22],col_corrective_action:[532,202,96,18,8,"left",12,22],col_owner:[632,202,66,18,8,"center",12,22],
+ total_input_values:[82,466,146,18,9,"center",1,0],total_kpi_value:[232,466,46,18,9,"center",1,0],approver_name:[560,529,170,15,10,"center",1,0],approver_title:[560,547,170,15,10,"center",1,0],reporter_position:[100,547,170,15,10,"center",1,0]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let SAVED=clone(P0),P=clone(P0);
+P.col_kpi_value[1]=203;P.col_corrective_action[2]=98; // 2 ช่องที่ขยับแล้วยังไม่บันทึก
+let state="has",sel="col_kpi_value",zoom=1,q="",undoStack=[clone(SAVED)];
+const lab=k=>REG.find(f=>f.key===k).label,grp=k=>REG.find(f=>f.key===k).group;
+const changed=()=>Object.keys({...P,...SAVED}).filter(k=>JSON.stringify(P[k])!==JSON.stringify(SAVED[k])).length;
+const push=()=>{undoStack.push(clone(P));if(undoStack.length>50)undoStack.shift()};
+const r1=v=>Math.round(v*10)/10;
+
+// ── กระดาษจำลอง FM-MR-16-1 ──
+const pt=v=>'calc(var(--s) * '+v+')';
+function at(cls,x,y,w,h,t,f,extra){return '<span class="'+cls+'" data-t="'+esc(t||"")+'" style="left:'+pt(x)+';top:'+pt(y)+(w!=null?';width:'+pt(w):'')+(h!=null?';height:'+pt(h):'')+';font-size:'+pt(f||8.5)+(extra||'')+'"></span>'}
+function paper(){let p=at("t",0,20,PW,null,"แบบติดตามผลการดำเนินงานตามตัวชี้วัด (KPI)",13)+at("l",742,22,null,null,"FM-MR-16-1",8)+at("r",30,50,782,110);
+ [["KPI ประจำปี",54,[100,180]],["วัตถุประสงค์",74,[100,810]],["ดัชนีชี้วัด (KPI)",94,[100,520]],["วิธีคำนวณ",114,[100,810]]].forEach(([t,y,d])=>{p+=at("l",36,y+4,null,null,t,8.5)+at("d",d[0],y+4,d[1]-d[0],14)});
+ p+=at("l",560,58,null,null,"ผู้ตรวจสอบ/รับรอง",8.5)+at("d",650,58,160,14)+at("l",550,98,null,null,"ค่าเป้าหมาย KPI",8.5)+at("d",620,98,190,14);
+ p+=at("l",36,139,null,null,"ความถี่ในการติดตาม",8.5);[[118,"ทุกเดือน"],[198,"ทุกไตรมาส"],[286,"ทุกสิ้นปี"],[366,"อื่นๆ ระบุ"]].forEach(([x,t])=>{p+=at("k",x,140,10,10)+at("l",x+14,139,null,null,t,8.5)});p+=at("d",420,140,180,12);
+ const X=[30,80,230,280,360,450,530,630,700,760,812],H=["เดือน","ค่าข้อมูลที่ใช้คำนวณ","ค่า KPI","ผู้ตรวจสอบ/ รับรอง","สาเหตุ KPI ไม่ถึงเป้าหมาย","สาเหตุราก","การปรับปรุงแก้ไข","ผู้รับผิดชอบ","สถานะการแก้ไข","หมายเหตุ"];
+ for(let c=0;c<10;c++){const w=X[c+1]-X[c];p+=c===1?at("c h",X[c],168,w,18,H[c],7.5)+at("c",X[c],186,w,14,"",7):at("c h",X[c],168,w,32,H[c],7.5);
+  for(let i=0;i<12;i++)p+=at("c",X[c],200+22*i,w,22,c===0?MONTHS[i]:"",8);p+=at("c"+(c===0?" h":""),X[c],TOTAL_Y,w,22,c===0?"รวม/เฉลี่ย":"",7.5)}
+ p+=at("l",60,511,null,null,"ลงชื่อ ......................................................... ผู้รายงาน",8.5)+at("l",96,530,null,null,"(.......................................................)",8.5)+at("l",70,548,null,null,"ตำแหน่ง",8.5)+at("d",100,548,170,13);
+ p+=at("l",520,511,null,null,"ลงชื่อ ......................................................... ผู้อนุมัติ",8.5)+at("l",556,530,null,null,"(.......................................................)",8.5)+at("l",526,548,null,null,"ตำแหน่ง",8.5)+at("d",560,548,170,13)+at("l",742,576,null,null,"Rev.00",7);
+ return '<div class="mk-paper" aria-hidden="true">'+p+'</div>'}
+function box(k){const v=P[k],on=sel===k,n=v[6],rep=n>1&&k!=="col_input_values_header";let h='';
+ if(rep)for(let i=1;i<n;i++)h+='<i class="nxpf-ghost'+(on?" on":"")+'" style="left:'+pt(v[0])+';top:'+pt(v[1]+v[7]*i)+';width:'+pt(v[2])+';height:'+pt(v[3])+'"></i>';
+ const split=SPLIT.has(k)?'<i class="nxkl-split" style="left:33.3%"></i><i class="nxkl-split" style="left:66.6%"></i>':'';
+ return h+'<div class="nxpf-box'+(rep?" rep":"")+'" role="button" tabindex="0" data-box="'+k+'" aria-pressed="'+on+'" aria-label="ช่อง '+esc(lab(k))+' ตำแหน่ง x '+Math.round(v[0])+' y '+Math.round(v[1])+' pt'+(rep?' ซ้ำ '+n+' แถว':'')+' — ลูกศรย้าย, Shift+ลูกศรปรับขนาด" style="left:'+pt(v[0])+';top:'+pt(v[1])+';width:'+pt(v[2])+';height:'+pt(v[3])+';touch-action:none">'
+  +(on?'<em aria-hidden="true">'+esc(lab(k))+(rep?' × '+n+' แถว':'')+'</em>':'')+'<u aria-hidden="true" data-t="'+esc(lab(k))+'" style="font-size:'+pt(v[4])+';line-height:'+pt(v[4])+';text-align:'+v[5]+'"></u>'+split+'<div class="nxpf-grip" data-grip="'+k+'" aria-hidden="true" title="ลากเพื่อปรับขนาด" style="touch-action:none"><s></s></div></div>'}
+function sheet(){return '<section class="nxpm-panel nx-still nxpf-sheet" aria-label="กระดาษของแม่แบบ"><div class="nxpf-bar"><div class="nxpf-zoom"><button type="button" class="nxpf-ic" data-z="-1" aria-label="ซูมออก"'+(zoom<=.5?" disabled":"")+'>'+ICON.zout+'</button><button type="button" class="nxpf-ic" data-z="0" aria-label="ซูม '+Math.round(zoom*100)+'% กดเพื่อรีเซ็ตเป็น 100%">'+Math.round(zoom*100)+'%</button><button type="button" class="nxpf-ic" data-z="1" aria-label="ซูมเข้า"'+(zoom>=3?" disabled":"")+'>'+ICON.zin+'</button></div>'
+ +'<span class="nxpf-dirty" role="status"><i class="nxpf-dot" style="--c:var('+(changed()?"--nx-warn":"--nx-ok")+')"></i>'+(changed()?"มีการแก้ไขที่ยังไม่ได้บันทึก":"บันทึกแล้วทุกช่อง")+'</span></div>'
+ +'<div class="nxpf-scroll"><div class="nxpf-page" id="pg" style="--pw:'+PW+';--ph:'+PH+';--z:'+zoom+'">'+paper()+Object.keys(P).map(box).join("")+'</div></div>'
+ +'<p class="nxpf-hint">ลากกล่องเพื่อย้าย ลากมุมล่างขวาเพื่อปรับขนาด · โฟกัสกล่องแล้วกดลูกศรเพื่อย้ายทีละจุด Shift + ลูกศรเพื่อปรับขนาด · พิกัดเป็นหน่วย pt ของไฟล์ PDF จริง · กล่องสีม่วงคือคอลัมน์ที่ซ้ำ 12 เดือน เส้นประด้านล่างคือเดือนถัดไป</p></section>'}
+
+const num=(l,i,u)=>'<label>'+l+(u?' ('+u+')':'')+'<input class="nxpf-in" type="number" data-i="'+i+'" value="'+r1(P[sel][i])+'"></label>';
+function ruler(v){const n=v[6],rh=v[7];let li='',bad=false;MONTHS.forEach((m,i)=>{const y=v[1]+rh*i,on=i<n,clash=on&&y+v[3]>TOTAL_Y;if(clash)bad=true;li+='<li class="'+(on?"":"off")+(clash?" bad":"")+'"><span>'+m+'</span><b>'+(on?r1(y):"—")+'</b></li>'});
+ return '<ol class="nxkl-ruler" aria-label="ตำแหน่ง y ของแต่ละเดือน (pt)">'+li+'</ol>'+(bad?'<p class="nxkl-warn"><i class="nxpf-dot" style="--c:var(--nx-crit)"></i>แถวท้ายลงทับแถว “รวม/เฉลี่ย” (y '+TOTAL_Y+' pt) — ลดระยะห่างแถว</p>':'<p class="nxkl-warn"><i class="nxpf-dot" style="--c:var(--nx-ok)"></i>เดือนสุดท้ายจบที่ y '+r1(v[1]+rh*(n-1)+v[3])+' pt ไม่ชนแถว “รวม/เฉลี่ย” ('+TOTAL_Y+' pt)</p>')}
+function inspector(){if(!sel||!P[sel])return '<section class="nx-card nx-still nxpf-insp"><h2>ช่องที่เลือก</h2><p class="nxpf-hint">กดกล่องบนกระดาษ หรือกดชื่อช่องในรายการด้านล่าง เพื่อแก้ตำแหน่งและขนาด</p></section>';
+ const v=P[sel],g=grp(sel);
+ let h='<section class="nx-card nx-still nxpf-insp" aria-label="ช่องที่เลือก"><header><div><h2>ช่องที่เลือก</h2><b>'+esc(lab(sel))+'</b><div class="nxkl-tag">'+GROUP[g].replace(" (วางแถวมกราคม)","")+'</div></div><button type="button" class="nxpf-ic" data-close aria-label="เลิกเลือกช่องนี้">'+ICON.x+'</button></header>'
+  +'<div class="nxpf-grid">'+num("X",0,"pt")+num("Y",1,"pt")+num("กว้าง",2,"pt")+num("สูง",3,"pt")+num("ขนาดตัวอักษร",4)+'<label>จัดแนว<select class="nxpf-in" data-i="5"><option value="left"'+(v[5]==="left"?" selected":"")+'>ซ้าย</option><option value="center"'+(v[5]==="center"?" selected":"")+'>กลาง</option><option value="right"'+(v[5]==="right"?" selected":"")+'>ขวา</option></select></label></div>'
+  +'<div class="nxkl-nudge"><p><b>ขยับทีละ 1 pt</b>สำหรับจอสัมผัส หรือเล็งให้ตรงเส้นของตาราง</p><div class="nxkl-pad"><button type="button" class="nxpf-ic u" data-n="0,-1" aria-label="ขยับขึ้น">'+ICON.aU+'</button><button type="button" class="nxpf-ic l" data-n="-1,0" aria-label="ขยับซ้าย">'+ICON.aL+'</button><button type="button" class="nxpf-ic d" data-n="0,1" aria-label="ขยับลง">'+ICON.aD+'</button><button type="button" class="nxpf-ic r" data-n="1,0" aria-label="ขยับขวา">'+ICON.aR+'</button></div></div>';
+ if(g==="row"){h+='<div class="nxpf-rep"><div class="nxpf-grid">'+num("จำนวนแถว",6)+num("ระยะห่างแถว",7,"pt")+'</div>'
+  +(sel==="col_input_values_header"?'<p>ป้ายชื่อคอลัมน์ย่อยพิมพ์ <b>ครั้งเดียว</b> เหนือแถวมกราคมเสมอ ไม่ว่าจะตั้งจำนวนแถวเท่าไร ระบบวาดเส้นแบ่งคอลัมน์ยาวลงไปถึงแถวธันวาคมเอง</p>'
+   :'<p>วางเฉพาะแถว <b>มกราคม</b> ระบบพิมพ์เดือนถัดไปลงมาตามระยะห่างนี้ · 1 = แถวเดียว (ยังไม่ซ้ำ) · 12 = ซ้ำครบทุกเดือน</p>'+ruler(v))+'</div>'}
+ if(SPLIT.has(sel))h+='<p class="nxkl-note"><b>ช่องนี้แบ่งคอลัมน์ย่อยเอง</b> ตามจำนวนค่าข้อมูลของ KPI แต่ละข้อ (2–3 ช่อง เช่น “สำรองข้อมูลทั้งหมด / ที่สำเร็จ”) วางให้กว้างเต็มคอลัมน์บนกระดาษ เส้นประในกล่องเป็นแค่ตัวอย่าง</p>';
+ return h+'<button type="button" class="nxr-btn dng" data-rm>'+ICON.trash+'เอาช่องนี้ออกจากกระดาษ</button></section>'}
+function saveCard(){const k=Object.keys(P).length,c=changed();return '<section class="nx-card nx-still nxpf-save"><p>วางแล้ว <b>'+k+' จาก '+REG.length+' ช่อง</b> · '+(c?'ยังไม่ได้บันทึก <b>'+c+' ช่อง</b>':'บันทึกแล้วทุกช่อง')+' · ใช้กับใบ KPI ทุกข้อ</p><button type="button" class="nxr-btn pri" data-save>'+ICON.save+'บันทึกตำแหน่ง</button><button type="button" class="nxr-btn" data-undo title="เลิกทำ (Ctrl/Cmd+Z)"'+(undoStack.length>1?"":" disabled")+'>'+ICON.undo+'เลิกทำ</button></section>'}
+function fieldList(placed){const ql=q.trim().toLowerCase(),un=REG.filter(f=>!P[f.key]).length;
+ let h='<section class="nx-card nx-still"><div class="nxpf-fh"><h2>ช่องข้อมูลที่ระบบเติมให้</h2><span>'+(placed?(un?'ยังไม่วาง '+un+' · วางแล้ว '+(REG.length-un):'วางครบทุกช่องแล้ว'):REG.length+' ช่อง')+'</span></div>';
+ if(placed)h+='<label class="nxr-search nxpf-find">'+ICON.search+'<input type="search" id="q" value="'+esc(q)+'" placeholder="ค้นหาช่อง" aria-label="ค้นหาช่องข้อมูล" spellcheck="false" autocomplete="off"></label>';
+ let any=false;Object.keys(GROUP).forEach(g=>{const items=REG.filter(f=>f.group===g&&(!ql||f.label.toLowerCase().includes(ql)));if(!items.length)return;any=true;
+  if(!placed){h+='<p class="nxpf-gl">'+GROUP[g]+' · '+items.length+' ช่อง</p><ul class="nxpf-reg">'+items.map(f=>'<li>'+esc(f.label)+'</li>').join("")+'</ul>';return}
+  const done=items.filter(f=>P[f.key]).length,open=ql||done<items.length||items.some(f=>f.key===sel);
+  h+='<details class="nxkl-grp"'+(open?' open':'')+'><summary>'+GROUP[g]+'<span>'+done+'/'+items.length+'</span></summary>'+items.map(f=>{const v=P[f.key];return '<button type="button" class="nxpf-f'+(v?"":" todo")+'" data-field="'+f.key+'" aria-pressed="'+(sel===f.key)+'"><b>'+esc(f.label)+'</b><span>'+(v?(v[6]>1&&f.key!=="col_input_values_header"?'<span class="nxkl-x">×'+v[6]+'</span>':'')+'<i class="nxpf-dot" style="--c:var(--nx-ok)"></i>วางแล้ว':ICON.plus+'วาง')+'</span></button>'}).join("")+'</details>'});
+ if(!any)h+='<p class="nxpf-gl">ไม่พบช่องที่ตรงกับคำค้น</p>';return h+'</section>'}
+const fileCard=()=>'<section class="nx-card nx-still nxpf-file"><h2>ไฟล์ต้นฉบับ</h2><div class="nxpf-set"><span>เปลี่ยนไฟล์ PDF<small>FM-MR-16-1 · A4 แนวนอน 842 × 595 pt · ตำแหน่งช่องที่วางไว้ยังอยู่</small></span><label class="nxr-btn nxpf-up" tabindex="0">'+ICON.up+'อัปโหลดใหม่</label></div><div class="nxpf-set"><span>ลบแม่แบบ<small>ตำแหน่งช่องทั้งหมดหายไปด้วย ส่งออก PDF ทับแม่แบบจากหน้าใบ KPI จะใช้ไม่ได้</small></span><button type="button" class="nxr-btn dng" data-del>'+ICON.trash+'ลบ</button></div></section>';
+function steps(){const has=state==="has",c=changed();const st=(n,cls,t,s)=>'<div class="nxpf-step '+cls+'"><i>'+(cls==="done"?ICON.check:n)+'</i><b>'+t+'</b><span>'+s+'</span></div>';
+ return '<section class="nxpm-panel nx-still nxpf-steps" aria-label="ขั้นของการตั้งค่า">'+st(1,has?"done":"now","ไฟล์ PDF ต้นฉบับ",has?"FM-MR-16-1 · หน้าแรกของไฟล์":"ยังไม่ได้อัปโหลด")+st(2,has?(Object.keys(P).length===REG.length?"done":"now"):"wait","วางช่องข้อมูลบนกระดาษ",has?"วางแล้ว "+Object.keys(P).length+" จาก "+REG.length+" ช่อง":"ทำได้หลังมีไฟล์ต้นฉบับ")+st(3,has&&!c?"done":"wait","บันทึก แล้วส่งออก PDF ทับแม่แบบได้",has?(c?"มีการแก้ไขที่ยังไม่ได้บันทึก":"บันทึกแล้ว"):"ตอนนี้ส่งออกได้เฉพาะแบบที่ระบบวาดเอง")+'</section>'}
+function editor(){
+ if(state==="load")return '<span class="nx-sk" style="height:76px" aria-hidden="true"></span><span class="nx-sk" style="height:420px" aria-hidden="true"></span><span class="sr-only" role="status">กำลังโหลดแม่แบบ…</span>';
+ if(state==="err")return '<section class="nx-card nx-still nxpf-drop" role="alert"><h3>โหลดแม่แบบไม่สำเร็จ</h3><p>Session หมดอายุ กรุณาเข้าสู่ระบบใหม่ (ข้อความจากระบบ)</p><button type="button" class="nxr-btn">ลองใหม่</button></section>';
+ if(state==="none")return steps()+'<div class="nxpf-empty"><section class="nx-card nx-still nxpf-drop"><h3>ยังไม่มีแม่แบบ PDF ของใบ FM-MR-16-1</h3><p>อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว ระบบจะพิมพ์ค่าทับไฟล์นี้ตรง ๆ แทนการวาดฟอร์มขึ้นใหม่</p><ul><li>ใบเดียวใช้ได้กับ KPI ทุกข้อ</li><li>แถวรายเดือนวางแค่มกราคม แล้วตั้งให้ซ้ำ 12 เดือน</li><li>ถ้าไฟล์มีหลายหน้า วางช่องได้เฉพาะหน้าแรก</li></ul><label class="nxr-btn pri nxpf-up" tabindex="0">'+ICON.up+'เลือกไฟล์ PDF</label></section>'+fieldList(false)+'</div>';
+ return steps()+'<div class="nxpf-cols">'+sheet()+'<aside class="nxpf-rail">'+inspector()+saveCard()+fieldList(true)+fileCard()+'</aside></div>'}
+function page(){return '<div class="nxrp-title"><div><h1>ตั้งค่า KPI แผนก IT</h1><p>แต่ละข้อวัดอะไร เป้าเท่าไร และใช้ตั้งแต่เมื่อไร · แก้แล้วมีผลกับงวดที่ยังไม่ล็อก</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>'
+ +'<div class="mk-old">ชิ้นสรุปกรองตามฝ่าย · ใบตัวชี้วัด 9 ข้อ · แผนกที่นับเข้า KPI Y1 — เป็นธีม nx แล้ว ไม่เปลี่ยน (ย่อไว้ใน mockup)</div>'
+ +'<div class="nxdm-sec nxkl-sec"><h2><span>แม่แบบพิมพ์ PDF (FM-MR-16-1)</span></h2><p class="nxdm-note">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ ใบเดียวใช้ได้ทุก KPI · ยังไม่มีแม่แบบ = ส่งออกเป็นแบบที่ระบบวาดเอง</p>'+editor()+'</div>'}
+
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(keep){const el=document.querySelector(keep);if(el){el.focus();if(el.setSelectionRange&&el.type!=="number"){const n=el.value.length;el.setSelectionRange(n,n)}}}}
+function clamp(k,i,raw){const v=P[k];let x=raw;if(i===0)x=Math.max(0,Math.min(raw,PW-v[2]));else if(i===1)x=Math.max(0,Math.min(raw,PH-v[3]));else if(i===2)x=Math.max(10,Math.min(raw,PW-v[0]));else if(i===3)x=Math.max(6,Math.min(raw,PH-v[1]));else if(i===4)x=Math.max(4,Math.min(raw,72));else if(i===6)x=Math.max(1,Math.min(raw,12));else if(i===7)x=Math.max(0,raw);v[i]=x}
+const ask=(title,body,label,yes)=>{$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxpf"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn dng" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';
+ $("dlg").onclick=e=>{const b=e.target.closest("[data-dlg]");if(!b)return;$("dlg").innerHTML="";if(b.dataset.dlg==="yes")yes()};$("dlg").querySelector('[data-dlg="no"]').focus()};
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-field],[data-z],[data-close],[data-n],[data-rm],[data-undo],[data-save],[data-del]");if(!b)return;const d=b.dataset;
+ if(d.field){if(!P[d.field]){push();const o=(Object.keys(P).length%10)*24;P[d.field]=[40+o,40+o,160,20,10,"left",1,0]}sel=d.field}
+ else if(d.z!=null)zoom=d.z==="0"?1:Math.max(.5,Math.min(3,+(zoom+(+d.z)*.25).toFixed(2)));
+ else if("close" in d)sel=null;
+ else if(d.n){push();const [dx,dy]=d.n.split(",").map(Number);clamp(sel,dx?0:1,dx?P[sel][0]+dx:P[sel][1]+dy)}
+ else if("rm" in d){push();delete P[sel];sel=null}
+ else if("undo" in d){if(undoStack.length>1){P=undoStack.pop();if(!P[sel])sel=null}}
+ else if("save" in d){SAVED=clone(P);undoStack=[clone(P)]}
+ else if("del" in d){ask("ลบแม่แบบ FM-MR-16-1?","ตำแหน่งช่องที่วางไว้ทั้งหมด ("+Object.keys(P).length+" ช่อง) จะหายไปด้วย และการส่งออก PDF ทับแม่แบบจากหน้าใบ KPI จะใช้ไม่ได้จนกว่าจะอัปโหลดใหม่","ลบแม่แบบ",()=>setState("none"));return}
+ render()});
+$("page").addEventListener("focusin",e=>{if(e.target.matches(".nxpf-in"))push()});
+$("page").addEventListener("change",e=>{const t=e.target;if(t.matches(".nxpf-in[data-i]")){const i=+t.dataset.i;if(i===5)P[sel][5]=t.value;else clamp(sel,i,Number(t.value)||0);render()}});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("#q")}});
+$("page").addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();if(undoStack.length>1){P=undoStack.pop();render()}return}
+ const b=e.target.closest("[data-box]");if(!b)return;const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(!m)return;e.preventDefault();push();const k=b.dataset.box,v=P[k];
+ if(e.shiftKey){clamp(k,2,v[2]+m[0]);clamp(k,3,v[3]+m[1])}else{clamp(k,0,v[0]+m[0]);clamp(k,1,v[1]+m[1])}sel=k;render('[data-box="'+k+'"]')});
+// ลาก: ย้ายจากตัวกล่อง ปรับขนาดจากมุม — อัปเดตเฉพาะกล่องระหว่างลาก แล้ววาดใหม่ทั้งหน้าตอนปล่อย
+let drag=null;
+$("page").addEventListener("pointerdown",e=>{const g=e.target.closest("[data-grip]"),b=e.target.closest("[data-box]");if(!b)return;const k=b.dataset.box;e.preventDefault();
+ if(sel!==k){sel=k;render();}push();const el=document.querySelector('[data-box="'+k+'"]'),s=$("pg").getBoundingClientRect().width/PW;
+ drag={k,mode:g?"resize":"move",x:e.clientX,y:e.clientY,s,el};el.setPointerCapture?.(e.pointerId)});
+window.addEventListener("pointermove",e=>{if(!drag)return;const {k,s}=drag,v=P[k],dx=(e.clientX-drag.x)/s,dy=(e.clientY-drag.y)/s;drag.x=e.clientX;drag.y=e.clientY;
+ if(drag.mode==="move"){clamp(k,0,v[0]+dx);clamp(k,1,v[1]+dy)}else{clamp(k,2,v[2]+dx);clamp(k,3,v[3]+dy)}
+ const el=document.querySelector('[data-box="'+k+'"]');if(el){el.style.left=pt(v[0]);el.style.top=pt(v[1]);el.style.width=pt(v[2]);el.style.height=pt(v[3])}});
+window.addEventListener("pointerup",()=>{if(drag){drag=null;render()}});
+const setState=s=>{state=s;document.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.st===s));if(s==="has"&&!Object.keys(P).length){P=clone(P0)}render()};
+document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>setState(b.dataset.st));
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

@@ -1,0 +1,311 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แม่แบบใบขอสิทธิ์ nx B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* แบบ B "ตามเส้นทางของคำขอ" — แท็บ "แบบฟอร์ม PDF" ของ /settings/access-approval
+   ใบขอสิทธิ์ไม่ได้ถูกเติมครั้งเดียว: ค่าบนกระดาษโผล่ทีละช่วงตามที่คำขอเดิน (ยื่น → ขั้นอนุมัติ 1–4 → แจ้งผล → ผู้ขอรับทราบ)
+   คนตั้งค่าตรวจงานด้วยการพิมพ์คำขอจริงที่อยู่ในช่วงต่าง ๆ แล้วถามว่า "ตอนขั้นที่ 2 อนุมัติ ชื่อไปลงตรงไหน" จึงให้รายการเป็นหลัก เรียงตามเส้นทางนั้น:
+     - ซ้าย: เส้นเวลา 7 ช่วง (FM-IT-10 มี 4) แต่ละช่วงบอกว่า "พิมพ์เมื่อไร" และช่องของช่วงนั้น พร้อมตัวอย่างค่าที่จะพิมพ์ (ตามรูปแบบจริงใน resolveAccessFormFieldValue)
+       ชื่อขั้นอนุมัติใช้คำบนกระดาษจริง (ผู้บังคับบัญชา · HR · IT · กรรมการผู้จัดการ) · ช่องที่กระดาษไม่มีที่วางติดป้าย "ไม่บังคับ"
+     - กดแถว = กางแก้ในที่ (ช่องตัวเลข 6 ช่อง ปุ่มขยับ ข้อเท็จจริงของช่อง เอาช่องออก)
+     - ขวา: กระดาษติดจอ ยังลากได้ · แถบบนสุดแถบเดียว: สถานะ + ไฟล์ต้นฉบับ + เลิกทำ/บันทึก
+   ทุกปุ่มของตัวแก้ไขเดิมยังอยู่ครบ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/pm/nx-pm.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/settings/nx-settings-access.css__*/
+/*__CSS:src/components/pm/nx-pm-form-settings.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-dlg { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.mk-dlg section { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.mk-dlg h3 { margin: 0; font-size: 17px; font-weight: 500; } .mk-dlg p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--nx-muted); }
+.mk-dlg .mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mk-paper { position: absolute; inset: 0; color: #1a1d22; font-family: "Sarabun", "Noto Sans Thai", sans-serif; pointer-events: none; }
+.mk-paper span { position: absolute; box-sizing: border-box; white-space: nowrap; line-height: 1.25; }
+.mk-paper span::after { content: attr(data-t); }
+.mk-paper .t { font-weight: 600; text-align: center; }
+.mk-paper .b { font-weight: 600; }
+.mk-paper .l { color: #2f343b; }
+.mk-paper .d { border-bottom: 1px dotted #7d838b; }
+.mk-paper .c { border: 0.75px solid #4b5159; margin: -0.4px; display: grid; align-items: center; padding-left: 3px; }
+.mk-paper .k { border: 0.9px solid #3d434b; }
+.mk-paper .r { border: 0.9px solid #3d434b; }
+.mk-paper .g { background: #e9ecef; color: #8a9099; display: grid; place-items: center; border-radius: 3px; }
+.mk-paper .cut { border-top: 1.2px dotted #3d434b; }
+.mk-paper .hr { border-top: 1.5px solid #1a1d22; }
+/* สำเนาชุดล่างของ FM-IT-10 — ระบบวางช่องได้ตำแหน่งเดียว (ชุดบน) สำเนาล่างจะว่างเสมอ */
+.mk-paper .dup { background: repeating-linear-gradient(135deg, rgb(120 128 140 / .10) 0 8px, transparent 8px 16px); display: grid; place-items: center; color: #4b5159; font-family: "Geist", "Noto Sans Thai", sans-serif; }
+
+/*__NXAL_START__*/
+/* ตัวแก้ไขแม่แบบใบขอสิทธิ์ FM-IT-01/09/10 — ธีม nx · ตัวย่อ nxal- · วางบน .nxpf (ใช้ชิ้นส่วน nxpf- ทั้งชุด เพิ่มเฉพาะของใบขอสิทธิ์) */
+.nxal-sec { display: grid; gap: 14px; }
+.nxal-forms { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.nxal-forms > span { font-size: 13.5px; color: var(--nx-muted); }
+.nasx .nxal .nxal-forms .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxal .nx-seg button { min-height: 44px; }
+.nxal-forms .nxpf-dot { display: inline-block; margin-left: 8px; vertical-align: middle; }
+.nasx .nxal .nxpf-scroll { container-type: inline-size; }
+.nxal .nxpf-page { --s: calc(min(700px, 100cqw) * var(--z, 1) / var(--pw)); width: calc(var(--s) * var(--pw)); height: calc(var(--s) * var(--ph)); }
+.nxal .nxpf-box > u::after { content: attr(data-t); }
+.nxal .nxpf-box > u { color: rgb(31 37 48 / .82); }
+.nxal .nxpf-box > em { font-size: 13px; }
+.nxal-tag { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxal-nudge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); }
+.nxal-nudge p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nx-muted); }
+.nxal-nudge p b { display: block; font-weight: 500; color: var(--nx-text); }
+.nxal-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 4px; }
+.nxal-pad .u { grid-column: 2; grid-row: 1; } .nxal-pad .l { grid-column: 1; grid-row: 2; } .nxal-pad .d { grid-column: 2; grid-row: 2; } .nxal-pad .r { grid-column: 3; grid-row: 2; }
+.nxal-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgb(var(--nx-w) / 0.045); font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxal-note b { font-weight: 500; color: var(--nx-text); }
+.nxal-grp > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; font-size: 13.5px; color: var(--nx-muted); cursor: pointer; list-style: none; }
+.nxal-grp > summary::-webkit-details-marker { display: none; }
+.nxal-grp > summary span { font-family: var(--nx-mono); font-size: 13px; margin-left: auto; }
+.nxal-grp > summary::after { content: "+"; font-size: 16px; }
+.nxal-grp[open] > summary::after { content: "−"; }
+.nxpf-f.opt span { color: var(--nx-muted); }
+.nxal-opt { font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 560px) { .nxal-nudge { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── แบบ B: เส้นทางของคำขอ ── */
+.nxal-tb { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; padding: 14px 18px; }
+.nxal-tb p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13.5px; color: var(--nx-muted); min-width: 0; }
+.nxal-tb p b { font-weight: 500; color: var(--nx-text); }
+.nxal-tb p > span { display: inline-flex; align-items: center; gap: 8px; }
+.nxal-cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 20px; align-items: start; }
+.nxal-prev { position: sticky; top: 16px; min-width: 0; }
+.nxal-path { display: grid; gap: 0; padding: 18px 20px 10px; }
+.nxal-st { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 14px; position: relative; padding-bottom: 14px; }
+.nxal-st::before { content: ""; position: absolute; left: 16.5px; top: 36px; bottom: 0; width: 1px; background: var(--nx-line-hi); }
+.nxal-st:last-child::before { display: none; }
+.nxal-st > i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-muted); }
+.nxal-st.done > i { border-color: var(--nx-ok); color: var(--nx-ok); } .nxal-st > i svg { width: 16px; height: 16px; }
+.nxal-st header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; min-height: 34px; }
+.nxal-st header b { font-weight: 500; font-size: 15px; }
+.nxal-st header small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxal-st header p { flex-basis: 100%; margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxal-it { border-top: 1px solid var(--nx-line); }
+.nxal-st header + .nxal-it { margin-top: 8px; }
+.nasx .nxal-r, .nxal-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; width: calc(100% + 16px); margin-inline: -8px; min-height: 56px; padding: 8px; border-radius: 12px; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxal-r:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxal-it.on .nxal-r { background: rgb(var(--nx-w) / 0.08); }
+.nxal-r > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.nxal-r b { font-weight: 400; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxal-r q { font-size: 13.5px; color: var(--nx-soft); quotes: "“" "”"; overflow-wrap: anywhere; }
+.nxal-r small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxal-r .st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxal-r .st svg { width: 14px; height: 14px; }
+.nxal-it.todo .nxal-r .st { color: var(--nx-text); }
+.nxal-ed { display: grid; gap: 14px; padding: 8px 0 18px; }
+.nxal-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxal-ed footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+@container nxr (max-width: 1000px) { .nxal-cols { grid-template-columns: minmax(0, 1fr); } .nxal-prev { position: static; order: -1; } }
+@container nxr (max-width: 560px) { .nxal-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxal-path { padding-inline: 14px; } .nxal-st { grid-template-columns: minmax(0, 1fr); } .nxal-st > i { display: none; } .nxal-st::before { display: none; } }
+/*__NXAL_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>ตามเส้นทางของคำขอ</b> — รายการช่องเรียงตามช่วงที่ค่าโผล่บนกระดาษ (ยื่นคำขอ → ขั้นอนุมัติ 1–4 → แจ้งผล → รับทราบ) แต่ละช่องมีตัวอย่างค่าที่จะพิมพ์ · กดแถวเพื่อกางแก้ · กระดาษขวาติดจอ ยังลากได้ · mockup นี้ลาก แก้ตัวเลข ขยับ ซูม เลิกทำ สลับฟอร์มได้จริง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานะ"><button type="button" data-st="has" aria-pressed="true">มีแม่แบบ</button><button type="button" data-st="none" aria-pressed="false">ยังไม่มี</button><button type="button" data-st="load" aria-pressed="false">กำลังโหลด</button><button type="button" data-st="err" aria-pressed="false">โหลดไม่สำเร็จ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxdm nxac nxpf nxal"><div class="nxr-wrap" id="page"></div></div>
+    </div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),check:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),up:I('<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),zin:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>'),zout:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),trash:I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),x:I('<path d="M6 6l12 12M18 6 6 18"/>'),save:I('<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"/>'),aU:I('<path d="M12 19V5M5 12l7-7 7 7"/>'),aD:I('<path d="M12 5v14M19 12l-7 7-7-7"/>'),aL:I('<path d="M19 12H5M12 19l-7-7 7-7"/>'),aR:I('<path d="M5 12h14M12 5l7 7-7 7"/>')};
+
+// ── ทะเบียนช่องจริงจาก src/lib/access-form-fields.ts ──
+const stepF=n=>[[`step${n}Name`,`ขั้นอนุมัติที่ ${n} — ชื่อผู้ลงนาม`],[`step${n}Date`,`ขั้นอนุมัติที่ ${n} — วันที่ลงนาม`],[`step${n}ApprovedAt`,`ขั้นอนุมัติที่ ${n} — วัน-เวลาที่กดอนุมัติจริง`]];
+const OUTCOME=[["noticeToName","เรียน [ชื่อผู้ขอ]"],["outcomeApprovedMark","☑ อนุมัติ (ช่องแรก)"],["outcomeRejectedMark","☑ ไม่อนุมัติ (ช่องแรก)"],["outcomeRejectReason","เหตุผลที่ไม่อนุมัติ"],["outcomeDate","วันที่แจ้งผล"]];
+const MD=[["mdApprovedMark","☑ อนุมัติ (ข้างลายเซ็น MD)"],["mdRejectedMark","☑ ไม่อนุมัติ (ข้างลายเซ็น MD)"]];
+const ACK=[["acknowledgedName","รับทราบ — ชื่อผู้ขอ"],["acknowledgedDate","รับทราบ — วันที่"]];
+const HEAD=[["requestNo","เลขที่คำขอ"],["titlePrefixFirstName","คำนำหน้า + ชื่อ (บล็อกแรก)"],["lastName","นามสกุล (บล็อกที่สอง)"],["jobTitle","ตำแหน่ง"],["departmentName","แผนก"],["nationalIdMasked","เลขบัตรประชาชน (ปิดบัง)"]];
+const FIELDS={
+ "FM-IT-01":[...HEAD,["systemsBlock","รายการระบบที่ขอ"],["requestedUsername","ชื่อผู้ใช้งานที่ขอ"],["submittedDateTH","วันที่ยื่นคำขอ"],["requesterSignatureName","ลายเซ็นผู้ขอ — ชื่อผู้ขอเอง"],...stepF(1),...stepF(2),...stepF(3),...stepF(4),...OUTCOME,...MD,["issuedAccountsBlock","บัญชีที่ออกให้จริง"],...ACK],
+ "FM-IT-09":[...HEAD,["systemsBlock","ระบบที่มีสิทธิ์หลังแก้ไข"],["reasonBlock","วัตถุประสงค์ของการแก้ไขสิทธิ์"],["submittedDateTH","วันที่ยื่นคำขอ"],["requesterSignatureName","ลายเซ็นผู้ขอ — ชื่อผู้ขอเอง"],...stepF(1),...stepF(2),...stepF(3),...stepF(4),...OUTCOME,...MD,...ACK],
+ "FM-IT-10":[["requestNo","เลขที่คำขอ"],["employeeCode","รหัสพนักงาน"],["fullName","ชื่อ-สกุล"],["jobTitle","ตำแหน่ง"],["departmentName","สังกัดหน่วยงาน/แผนก"],["systemsBlock","รายการระบบที่ยกเลิก"],["submittedDateTH","วันที่ยื่นคำขอ"],...stepF(1),...stepF(2),...stepF(3)]};
+const FORMS=[["FM-IT-01","FM-IT-01 · ขอสิทธิ์"],["FM-IT-09","FM-IT-09 · แก้ไขสิทธิ์"],["FM-IT-10","FM-IT-10 · ยกเลิกสิทธิ์"]];
+// ส่วนของกระดาษ (จัดกลุ่มรายการ) — คีย์ → ส่วน
+const GROUP_A={req:"ส่วนบน · ข้อมูลผู้ขอ",sys:"ส่วนบน · ระบบและบัญชีที่ขอ",sig:"ส่วนบน · ลายเซ็นผู้ขอและขั้นอนุมัติ",out:"ส่วนล่าง · แจ้งผลอนุมัติ",ack:"ส่วนล่าง · ผู้ขอรับทราบ"};
+const GROUP_10={req:"ข้อมูลผู้ขอ",sys:"ระบบที่ยกเลิก",sig:"ลายเซ็น 3 ขั้น"};
+function groupOf(k){if(/^step\d/.test(k)||k==="requesterSignatureName"||k.startsWith("md"))return "sig";if(["systemsBlock","requestedUsername","reasonBlock"].includes(k))return "sys";if(OUTCOME.some(o=>o[0]===k)||k==="issuedAccountsBlock")return "out";if(k.startsWith("acknowledged"))return "ack";return "req"}
+// ไม่บังคับวาง: กระดาษไม่มีที่ว่างหรือมีช่องอื่นแทนแล้ว (จาก CLAUDE.md "ข้อจำกัดที่ตั้งใจปล่อยไว้" + คอมเมนต์ใน access-form-fields.ts)
+function optReason(f,k){if(/ApprovedAt$/.test(k))return "ไม่บังคับวาง — ใช้เมื่ออยากให้เห็นวัน-เวลาที่กดอนุมัติจริง";if(f!=="FM-IT-10"&&(/^step\dDate$/.test(k)||k==="outcomeDate"||k==="acknowledgedDate"))return "กระดาษไม่มีเส้นวันที่ตรงนี้ — ข้อมูลยังดูได้ในหน้าเว็บ";return null}
+
+// ── ตำแหน่งตัวอย่าง หน่วย pt บน A4 595×842 · [x,y,กว้าง,สูง,ตัวอักษร,จัดแนว] ──
+const PW=595,PH=842;
+const BASE01={requestNo:[440,104,120,12,8,"right"],titlePrefixFirstName:[168,128,70,14,10,"left"],lastName:[276,128,96,14,10,"left"],jobTitle:[406,128,150,14,10,"left"],departmentName:[58,144,170,14,10,"left"],nationalIdMasked:[358,144,198,14,10,"left"],
+ systemsBlock:[66,272,250,42,9,"left"],submittedDateTH:[388,301,108,13,9,"center"],requesterSignatureName:[388,283,108,13,9,"center"],
+ step1Name:[46,378,104,13,9,"center"],step2Name:[168,378,104,13,9,"center"],step3Name:[292,378,104,13,9,"center"],step4Name:[416,378,122,13,9,"center"],mdApprovedMark:[413,353,11,11,10,"center"],mdRejectedMark:[483,353,11,11,10,"center"],
+ noticeToName:[56,528,240,14,10,"left"],outcomeApprovedMark:[74,582,14,14,12,"center"],outcomeRejectedMark:[74,670,14,14,12,"center"],outcomeRejectReason:[170,670,378,14,10,"left"],acknowledgedName:[394,734,108,13,9,"center"]};
+const P0={"FM-IT-01":{...BASE01,requestedUsername:[126,203,158,14,10,"left"],issuedAccountsBlock:[126,614,172,38,9,"left"]},
+ "FM-IT-09":{...BASE01,reasonBlock:[40,202,516,32,9,"left"]},
+ "FM-IT-10":{requestNo:[440,74,116,12,8,"right"],submittedDateTH:[440,88,116,12,8,"right"],employeeCode:[100,107,165,13,10,"left"],fullName:[318,107,232,13,10,"left"],jobTitle:[90,130,175,13,10,"left"],departmentName:[368,130,180,13,10,"left"],systemsBlock:[250,180,250,40,9,"left"],
+  step1Name:[70,281,112,13,9,"center"],step1Date:[82,304,80,12,9,"center"],step2Name:[366,281,114,13,9,"center"],step2Date:[380,304,80,12,9,"center"],step3Name:[70,336,112,13,9,"center"],step3Date:[82,359,80,12,9,"center"]}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DB=clone(P0); // ค่าที่บันทึกไว้ (จำลองฐานข้อมูล)
+let form="FM-IT-01",SAVED,P,undoStack,state="has",sel="systemsBlock",zoom=1,q="";
+const HAS={"FM-IT-01":true,"FM-IT-09":true,"FM-IT-10":true};
+function loadForm(f){form=f;SAVED=clone(DB[f]);P=clone(DB[f]);undoStack=[clone(P)];if(!P[sel])sel=null;state=HAS[f]?"has":"none"}
+loadForm("FM-IT-01");P.outcomeRejectReason[0]=176;P.systemsBlock[3]=44; // 2 ช่องที่ขยับแล้วยังไม่บันทึก
+const REG=()=>FIELDS[form].map(([key,label])=>({key,label}));
+const lab=k=>FIELDS[form].find(f=>f[0]===k)[1];
+const changed=()=>Object.keys({...P,...SAVED}).filter(k=>JSON.stringify(P[k])!==JSON.stringify(SAVED[k])).length;
+const push=()=>{undoStack.push(clone(P));if(undoStack.length>50)undoStack.shift()};
+const r1=v=>Math.round(v*10)/10;
+const req=()=>REG().filter(f=>!optReason(form,f.key)),opt=()=>REG().filter(f=>optReason(form,f.key));
+
+// ── กระดาษจำลอง (ถอดตำแหน่งจากไฟล์ FM-IT ต้นฉบับในรีโป) ──
+const pt=v=>'calc(var(--s) * '+v+')';
+function at(cls,x,y,w,h,t,f){return '<span class="'+cls+'" data-t="'+esc(t||"")+'" style="left:'+pt(x)+';top:'+pt(y)+(w!=null?';width:'+pt(w):'')+(h!=null?';height:'+pt(h):'')+';font-size:'+pt(f||8.5)+'"></span>'}
+const L=(x,y,t,f)=>at("l",x,y,null,null,t,f),D=(x1,x2,y)=>at("d",x1,y,x2-x1,13),K=(x,y,s)=>at("k",x,y,s||8,s||8);
+function paper0109(nine){let p=at("g",30,18,112,42,"โลโก้",8)+at("g",470,18,90,42,"ตรา ISO",8)
+ +at("t",0,92,PW,null,nine?"แบบฟอร์มการแก้ไขสิทธิ์ระบบสารสนเทศและแอปพลิเคชัน":"แบบฟอร์มขอสิทธิ์การใช้งานระบบสารสนเทศและแอปพลิเคชัน",11);
+ p+=L(36,129,"ข้าพเจ้า (นาย / นาง / นางสาว)")+D(166,238,128)+L(240,129,"นามสกุล")+D(274,372,128)+L(376,129,"ตำแหน่ง")+D(404,558,128);
+ p+=L(36,145,"แผนก")+D(56,230,144)+L(232,145,"รหัสบัตรประจำตัวประชาชนเลขที่")+D(356,558,144);
+ p+=L(36,161,nine?"มีความประสงค์จะแก้ไขสิทธิ์การใช้งานระบบ":"มีความประสงค์จะขอสิทธิ์การใช้งานระบบ")+K(200,162)+L(212,161,"Cloud Server file storage")+K(306,162)+L(318,161,"Network Attached Storage (NAS)")+K(442,162)+L(454,161,"อื่นๆ ระบุ :")+D(492,558,160);
+ p+=L(36,177,"ของระบบเซิร์ฟเวอร์ โรงพยาบาล SEMed Living Care");
+ if(nine)p+=L(36,191,"วัตถุประสงค์ของการแก้ไขสิทธิ์")+D(40,558,206)+D(40,558,222);
+ else p+=at("c",58,198,64,24,"ชื่อผู้ใช้งาน",8)+at("c",122,198,166,24)+at("c",58,222,64,24,"รหัสผู้ใช้งาน",8)+at("c",122,222,166,24)+L(296,205,"( ชื่อภาษาอังกฤษ ตามด้วยอักษรตัวแรกของนามสกุล )",6.5)+L(296,229,"( จำนวน 8 – 12 ตัว ตัวพิมพ์ใหญ่ เล็ก ตัวเลข และอักขระพิเศษ )",6.5);
+ p+=L(66,256,"ข้าพเจ้าขอรับรองว่าข้อความข้างต้นเป็นจริงทุกประการ")+D(388,496,270)+L(382,284,"(                                         )")+L(404,302,"....... /....... /.......")+L(418,320,"ผู้ขออนุมัติ");
+ [[36,158,"ผู้บังคับบัญชา / ผู้ตรวจสอบ",""],[158,282,"แผนกทรัพยากรบุคคลและธุรการ","ผู้ตรวจสอบ"],[282,404,"แผนกเทคโนโลยีสารสนเทศ","ผู้ตรวจสอบ"]].forEach(([a,b,t1,t2])=>{p+=at("c",a,346,b-a,96)+D(a+14,b-14,364)+L(a+8,379,"(                                    )")+L(a+8,398,t1,7.5)+(t2?L(a+30,412,t2,7.5):"")});
+ p+=at("c",404,346,154,96)+K(412,352,12)+L(428,353,"อนุมัติ",7.5)+K(482,352,12)+L(498,353,"ไม่อนุมัติ",7.5)+D(420,540,368)+L(424,398,"( นายพันธุ์ศิษฐ์ ชลิบทอง )",7.5)+L(448,411,"กรรมการผู้จัดการ",7.5)+L(462,424,"ผู้อนุมัติ",7.5);
+ p+=L(22,450,"ประกาศใช้วันที่ 6/3/2568",7)+L(280,450,"หน้า 1/2",7)+L(522,450,nine?"FM-IT-09/0":"FM-IT-01/0",7)+at("cut",10,466,575,1);
+ p+=at("t",0,486,PW,null,"แบบฟอร์มการแจ้งอนุมัติสิทธิ์การเข้าถึงข้อมูลและแอปพลิเคชัน",11)+L(30,530,"เรียน")+D(54,298,528);
+ p+=L(66,550,"จากที่ท่านได้แจ้งความประสงค์เพื่อขอดำเนินการเพิ่มสิทธิ์การเข้าถึงข้อมูลและแอพพลิเคชันนั้น ทางแผนกเทคโนโลยีสารสนเทศ ขอแจ้งผลการ",7.5)+L(30,564,"ดำเนินการดังนี้",7.5);
+ p+=K(72,580,18)+L(106,584,"อนุมัติ")+K(144,585)+L(156,584,"Cloud Server file storage")+K(262,585)+L(274,584,"Network Attached Storage (NAS)")+K(410,585)+L(422,584,"อื่นๆ ระบุ :")+D(458,548,583);
+ p+=at("c",58,612,64,22,"ชื่อผู้ใช้งาน",8)+at("c",122,612,180,22)+at("c",58,634,64,22,"รหัสผู้ใช้งาน",8)+at("c",122,634,180,22);
+ p+=K(72,668,18)+L(106,672,"ไม่อนุมัติ    เพราะ")+D(168,548,670);
+ p+=at("r",30,700,292,110)+at("b",40,708,null,null,"ข้อปฏิบัติเบื้องต้น",8.5)+L(40,728,"1.ห้ามนำเปิดเผยข้อมูล Username ,Password ให้กับบุคคลอื่นทราบ",7.5)+L(40,746,"2.ห้ามนำ Username ,Password นี้ให้บุคคลอื่นไปใช้",7.5)+L(40,764,"3.การนำ Username ,Password นี้ไปใช้ในทางมิชอบ ทางแผนก",7.5)+L(40,782,"เทคโนโลยีสารสนเทศ จะดำเนินการยกเลิกทันที โดยไม่ต้องแจ้งให้ทราบ",7.5);
+ p+=D(392,502,720)+L(386,736,"(                                          )")+L(430,754,"รับทราบ")+D(392,502,772)+L(386,788,"(                                          )")+L(398,806,"แผนกเทคโนโลยีสารสนเทศ");
+ return p+L(22,824,"ประกาศใช้วันที่ 6/3/2568",7)+L(280,824,"หน้า 2/2",7)+L(522,824,nine?"FM-IT-09/0":"FM-IT-01/0",7)}
+function paper10copy(o){let p=at("r",27,14+o,541,384)+at("g",40,22+o,100,38,"โลโก้",8)+at("g",485,22+o,72,38,"ตรา ISO",8)+at("t",120,36+o,360,null,"แบบฟอร์มขอยกเลิกสิทธิ์การใช้งานระบบเทคโนโลยีสารสนเทศ",10.5);
+ p+=at("b",46,108+o,null,null,"รหัสพนักงาน",8.5)+D(99,270,107+o)+at("b",272,108+o,null,null,"ชื่อ - สกุล",8.5)+D(316,553,107+o)+at("b",46,131+o,null,null,"ตำแหน่ง",8.5)+D(86,270,130+o)+at("b",272,131+o,null,null,"สังกัดหน่วยงาน/แผนก",8.5)+D(365,549,130+o);
+ p+=L(46,157+o,"รายละเอียดข้อมูลในระบบสารสนเทศ")+K(52,183+o,9)+L(66,181+o,"Server Cloud file storage")+K(52,206+o,9)+L(66,204+o,"Network Attached Storage (NAS)")+K(52,229+o,9)+L(66,227+o,"อื่นๆ ระบุ")+D(104,345,226+o);
+ p+=L(46,286+o,"ลงชื่อ")+D(70,185,282+o)+L(188,286+o,"(หัวหน้างาน)")+L(344,286+o,"ลงชื่อ")+D(366,482,282+o)+L(486,286+o,"(ฝ่ายบุคคลฯ)")+L(82,306+o,"........../........../........")+L(378,306+o,"........../........../........");
+ p+=L(46,341+o,"ลงชื่อ")+D(70,185,337+o)+L(188,341+o,"(แผนกเทคโนโลยีสารสนเทศ)")+L(82,361+o,"........../........../........");
+ return p+L(46,384+o,"วันที่ประกาศใช้ 6/3/2568",7.5)+L(285,384+o,"Page 1/1",7.5)+L(500,384+o,"FM-IT-10/0",7.5)}
+function paper(){const p=form==="FM-IT-10"?paper10copy(0)+at("hr",27,413,541,1)+paper10copy(417)+at("dup",27,431,541,384,"สำเนาชุดล่าง — วางช่องได้เฉพาะชุดบน ชุดนี้พิมพ์ออกมาว่างเสมอ",9):paper0109(form==="FM-IT-09");return '<div class="mk-paper" aria-hidden="true">'+p+'</div>'}
+function box(k){const v=P[k],on=sel===k;
+ return '<div class="nxpf-box" role="button" tabindex="0" data-box="'+k+'" aria-pressed="'+on+'" aria-label="ช่อง '+esc(lab(k))+' ตำแหน่ง x '+Math.round(v[0])+' y '+Math.round(v[1])+' pt — ลูกศรย้าย, Shift+ลูกศรปรับขนาด" style="left:'+pt(v[0])+';top:'+pt(v[1])+';width:'+pt(v[2])+';height:'+pt(v[3])+';touch-action:none">'
+  +(on?'<em aria-hidden="true">'+esc(lab(k))+'</em>':'')+'<u aria-hidden="true" data-t="'+esc(lab(k))+'" style="font-size:'+pt(v[4])+';line-height:'+pt(v[4])+';text-align:'+v[5]+'"></u><div class="nxpf-grip" data-grip="'+k+'" aria-hidden="true" title="ลากเพื่อปรับขนาด" style="touch-action:none"><s></s></div></div>'}
+function sheet(){return '<section class="nxpm-panel nx-still nxpf-sheet" aria-label="กระดาษของแม่แบบ '+form+'"><div class="nxpf-bar"><div class="nxpf-zoom"><button type="button" class="nxpf-ic" data-z="-1" aria-label="ซูมออก"'+(zoom<=.5?" disabled":"")+'>'+ICON.zout+'</button><button type="button" class="nxpf-ic" data-z="0" aria-label="ซูม '+Math.round(zoom*100)+'% กดเพื่อรีเซ็ตเป็น 100%">'+Math.round(zoom*100)+'%</button><button type="button" class="nxpf-ic" data-z="1" aria-label="ซูมเข้า"'+(zoom>=3?" disabled":"")+'>'+ICON.zin+'</button></div>'
+ +'<span class="nxpf-dirty" role="status"><i class="nxpf-dot" style="--c:var('+(changed()?"--nx-warn":"--nx-ok")+')"></i>'+(changed()?"มีการแก้ไขที่ยังไม่ได้บันทึก":"บันทึกแล้วทุกช่อง")+'</span></div>'
+ +'<div class="nxpf-scroll"><div class="nxpf-page" id="pg" style="--pw:'+PW+';--ph:'+PH+';--z:'+zoom+'">'+paper()+Object.keys(P).map(box).join("")+'</div></div>'
+ +'<p class="nxpf-hint">ลากกล่องเพื่อย้าย ลากมุมล่างขวาเพื่อปรับขนาด · โฟกัสกล่องแล้วกดลูกศรเพื่อย้ายทีละจุด Shift + ลูกศรเพื่อปรับขนาด · พิกัดเป็นหน่วย pt ของไฟล์ PDF จริง · กดกล่องเพื่อกางช่องนั้นในรายการซ้าย</p></section>'}
+
+// ข้อเท็จจริงของช่อง ที่คนวางต้องรู้ (จาก access-form-fields.ts / CLAUDE.md)
+function fact(k){if(/Mark$/.test(k))return '<b>พิมพ์เป็นตัว “X”</b> ไม่ใช่ ☑ — ฟอนต์ที่ฝังลง PDF ไม่มีเครื่องหมายกาถูก วางกล่องให้ตรงกลางช่องสี่เหลี่ยมบนกระดาษ'+(k.startsWith("md")?' · ช่องข้างลายเซ็น MD แสดงผลเดียวกับช่องแรกด้านล่าง':'');
+ if(k==="systemsBlock")return '<b>พิมพ์หลายบรรทัด</b> “X ชื่อระบบ” ทีละบรรทัด — ระบบให้เลือกได้ 7 ระบบ แต่กระดาษมีช่องกาแค่ 3 ช่อง จึงวางเป็นก้อนข้อความในที่ว่าง ไม่วางทับช่องกาทีละช่อง';
+ if(k==="issuedAccountsBlock")return '<b>พิมพ์หลายบรรทัด</b> “ระบบ: ชื่อผู้ใช้” ตามบัญชีที่ IT ออกให้จริง วางให้สูงพอ 2–3 บรรทัด';
+ if(/Name$/.test(k)&&(k.startsWith("step")||k==="requesterSignatureName"||k==="acknowledgedName"))return '<b>พิมพ์ชื่อเปล่า</b> ไม่ใส่วงเล็บ — กระดาษพิมพ์วงเล็บไว้แล้ว วางกล่องให้อยู่ในวงเล็บ'+(k.startsWith("step")?' · ว่างจนกว่าขั้นนี้จะลงนาม':'');
+ if(k==="outcomeRejectReason")return 'พิมพ์เฉพาะใบที่ <b>ไม่อนุมัติ</b> — วางต่อจากคำว่า “เพราะ”';
+ const o=optReason(form,k);return o?'<b>ไม่บังคับวาง</b> · '+o:null}
+const num=(l,i,u)=>'<label>'+l+(u?' ('+u+')':'')+'<input class="nxpf-in" type="number" data-i="'+i+'" value="'+r1(P[sel][i])+'"></label>';
+const SAMPLE={requestNo:()=>form+"-0-0002",titlePrefixFirstName:"นางสาว กมลวรรณ",lastName:"ศรีสุข",fullName:"นางสาว กมลวรรณ ศรีสุข",jobTitle:"พยาบาลวิชาชีพ",departmentName:"พยาบาล",employeeCode:"3304",nationalIdMasked:"x-xxxx-xxxxx-xx-4821",
+ systemsBlock:"X HIS ↵ X Microsoft 365 (Basic)",requestedUsername:"kamonwan.s",reasonBlock:"ย้ายไปแผนกผู้ป่วยนอก ต้องใช้ระบบ CRM",submittedDateTH:"14 ตุลาคม 2569",requesterSignatureName:"นางสาว กมลวรรณ ศรีสุข",
+ noticeToName:"นางสาว กมลวรรณ ศรีสุข",outcomeApprovedMark:"X (เมื่ออนุมัติ)",outcomeRejectedMark:"X (เมื่อไม่อนุมัติ)",outcomeRejectReason:"พิมพ์เฉพาะใบที่ไม่อนุมัติ",outcomeDate:"16 ตุลาคม 2569",mdApprovedMark:"X (เมื่ออนุมัติ)",mdRejectedMark:"X (เมื่อไม่อนุมัติ)",
+ issuedAccountsBlock:"HIS: kamonwan.s ↵ M365: kamonwan.s@…",acknowledgedName:"นางสาว กมลวรรณ ศรีสุข",acknowledgedDate:"16/10/2569 14:05"};
+const SIGNERS=["นายวีระ ทองดี","นางสุนีย์ แก้วใส","นายธนพล รุ่งเรือง","นายพันธุ์ศิษฐ์ ชลิบทอง"];
+function sample(k){const m=/^step(\d)(Name|Date|ApprovedAt)$/.exec(k);if(m)return m[2]==="Name"?SIGNERS[m[1]-1]:m[2]==="Date"?"15 ตุลาคม 2569":"15/10/2569 10:4"+m[1];const v=SAMPLE[k];return typeof v==="function"?v():v}
+function stages(){const ten=form==="FM-IT-10",names=ten?["หัวหน้างาน","ฝ่ายบุคคลฯ","แผนกเทคโนโลยีสารสนเทศ"]:["ผู้บังคับบัญชา / ผู้ตรวจสอบ","แผนกทรัพยากรบุคคลและธุรการ","แผนกเทคโนโลยีสารสนเทศ","กรรมการผู้จัดการ (ผู้อนุมัติ)"],keys=FIELDS[form].map(f=>f[0]);
+ const st=[{t:"ยื่นคำขอ",w:"พิมพ์ได้ทันทีที่ผู้ขอยื่น",k:keys.filter(k=>["req","sys"].includes(groupOf(k))||k==="requesterSignatureName")}];
+ names.forEach((n,i)=>st.push({t:"ขั้นที่ "+(i+1)+" · "+n,w:"ว่างจนกว่าขั้นนี้จะลงนาม · ชื่อตามที่ตั้งในสายอนุมัติ",k:keys.filter(k=>k.startsWith("step"+(i+1)))}));
+ if(!ten){st.push({t:"แจ้งผลอนุมัติ (ส่วนล่างของกระดาษ)",w:"พิมพ์เมื่อ IT แจ้งผล · ช่องกาข้างลายเซ็น MD แสดงผลเดียวกัน",k:keys.filter(k=>groupOf(k)==="out"||k.startsWith("md"))});st.push({t:"ผู้ขอรับทราบ",w:"พิมพ์เมื่อผู้ขอกดรับทราบผล",k:keys.filter(k=>groupOf(k)==="ack")})}
+ return st}
+function edit(){const v=P[sel],f=fact(sel);
+ return '<div class="nxal-ed"><div class="nxpf-grid nxal-g3">'+num("X",0,"pt")+num("Y",1,"pt")+num("กว้าง",2,"pt")+num("สูง",3,"pt")+num("ขนาดตัวอักษร",4)+'<label>จัดแนว<select class="nxpf-in" data-i="5"><option value="left"'+(v[5]==="left"?" selected":"")+'>ซ้าย</option><option value="center"'+(v[5]==="center"?" selected":"")+'>กลาง</option><option value="right"'+(v[5]==="right"?" selected":"")+'>ขวา</option></select></label></div>'
+  +'<div class="nxal-nudge"><p><b>ขยับทีละ 1 pt</b>สำหรับจอสัมผัส หรือเล็งให้ตรงเส้นประบนกระดาษ</p><div class="nxal-pad"><button type="button" class="nxpf-ic u" data-n="0,-1" aria-label="ขยับขึ้น">'+ICON.aU+'</button><button type="button" class="nxpf-ic l" data-n="-1,0" aria-label="ขยับซ้าย">'+ICON.aL+'</button><button type="button" class="nxpf-ic d" data-n="0,1" aria-label="ขยับลง">'+ICON.aD+'</button><button type="button" class="nxpf-ic r" data-n="1,0" aria-label="ขยับขวา">'+ICON.aR+'</button></div></div>'
+  +(f?'<p class="nxal-note">'+f+'</p>':'')+'<footer><button type="button" class="nxr-btn" data-close>'+ICON.x+'พับ</button><button type="button" class="nxr-btn dng" data-rm>'+ICON.trash+'เอาช่องนี้ออกจากฟอร์ม</button></footer></div>'}
+function item(k){const v=P[k],on=sel===k,o=optReason(form,k);
+ const meta=v?'x '+r1(v[0])+' · y '+r1(v[1])+' · '+r1(v[2])+'×'+r1(v[3])+' · '+r1(v[4])+'pt':(o?'ไม่บังคับ — '+o.replace("ไม่บังคับวาง — ",""):'ยังไม่ได้วาง — ไม่พิมพ์ค่านี้');
+ const st=v?(JSON.stringify(v)!==JSON.stringify(SAVED[k])?'<i class="nxpf-dot" style="--c:var(--nx-warn)"></i>ยังไม่บันทึก':'<i class="nxpf-dot" style="--c:var(--nx-ok)"></i>วางแล้ว'):ICON.plus+'วาง';
+ return '<div class="nxal-it'+(on?" on":"")+(v||o?"":" todo")+'"><button type="button" class="nxal-r" data-field="'+k+'" aria-expanded="'+(on&&!!v)+'"><span><b>'+esc(lab(k))+'</b><q>'+esc(sample(k))+'</q><small>'+esc(meta)+'</small></span><span class="st">'+st+'</span></button>'+(on&&v?edit():'')+'</div>'}
+function journey(){const ql=q.trim().toLowerCase();let any=false;
+ const h=stages().map((s,i)=>{const ks=s.k.filter(k=>!ql||lab(k).toLowerCase().includes(ql));if(!ks.length)return '';any=true;const need=s.k.filter(k=>!optReason(form,k)),done=need.filter(k=>P[k]).length,ok=done===need.length;
+  return '<section class="nxal-st'+(ok?" done":"")+'" aria-label="'+esc(s.t)+'"><i>'+(ok?ICON.check:i+1)+'</i><div><header><b>'+esc(s.t)+'</b><small>'+done+'/'+need.length+(s.k.length>need.length?' · ไม่บังคับ '+(s.k.length-need.length):'')+'</small><p>'+esc(s.w)+'</p></header>'+ks.map(item).join("")+'</div></section>'}).join("");
+ return '<section class="nx-card nx-still nxal-path" aria-label="ช่องข้อมูลตามเส้นทางของคำขอ">'+h+(any?'':'<p class="nxpf-hint">ไม่พบช่องที่ตรงกับคำค้น</p>')+'</section>'}
+function toolbar(){const rq=req(),c=changed();
+ return '<section class="nx-card nx-still nxal-tb"><p><span><i class="nxpf-dot" style="--c:var('+(c?"--nx-warn":"--nx-ok")+')"></i><b>'+(c?'ยังไม่ได้บันทึก '+c+' ช่อง':'บันทึกแล้วทุกช่อง')+'</b></span><span>ต้องวาง '+rq.filter(f=>P[f.key]).length+' จาก '+rq.length+' ช่อง</span><span>'+form+' · A4 แนวตั้ง</span></p>'
+  +'<div class="nxpf-acts"><label class="nxr-btn nxpf-up" tabindex="0">'+ICON.up+'อัปโหลดใหม่</label><button type="button" class="nxr-btn dng" data-del>'+ICON.trash+'ลบแม่แบบ</button><button type="button" class="nxr-btn" data-undo title="เลิกทำ (Ctrl/Cmd+Z)"'+(undoStack.length>1?"":" disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" data-save>'+ICON.save+'บันทึกตำแหน่ง</button></div></section>'}
+function fieldList(){let h='<section class="nx-card nx-still"><div class="nxpf-fh"><h2>ช่องข้อมูลของ '+form+'</h2><span>'+REG().length+' ช่อง</span></div>';
+ stages().forEach(s=>{h+='<p class="nxpf-gl">'+esc(s.t)+' · '+s.k.length+' ช่อง</p><ul class="nxpf-reg">'+s.k.map(k=>'<li>'+esc(lab(k))+'</li>').join("")+'</ul>'});return h+'</section>'}
+function editor(){
+ if(state==="load")return '<span class="nx-sk" style="height:76px" aria-hidden="true"></span><span class="nx-sk" style="height:420px" aria-hidden="true"></span><span class="sr-only" role="status">กำลังโหลดแม่แบบ…</span>';
+ if(state==="err")return '<section class="nx-card nx-still nxpf-drop" role="alert"><h3>โหลดแม่แบบ '+form+' ไม่สำเร็จ</h3><p>Session หมดอายุ กรุณาเข้าสู่ระบบใหม่ (ข้อความจากระบบ)</p><button type="button" class="nxr-btn">ลองใหม่</button></section>';
+ if(state==="none")return '<div class="nxpf-empty"><section class="nx-card nx-still nxpf-drop"><h3>ยังไม่มีแม่แบบ PDF สำหรับ '+FORMS.find(f=>f[0]===form)[1]+'</h3><p>อัปโหลดไฟล์ PDF ต้นฉบับที่สแกน/อนุมัติแล้วจริง ระบบจะพิมพ์โดยวางค่าทับไฟล์นี้ตรง ๆ แทนการวาดฟอร์มขึ้นใหม่</p><ul><li>ระหว่างนี้ใบที่พิมพ์ใช้ฟอร์มที่ระบบวาดเองแทนโดยอัตโนมัติ</li><li>แต่ละฟอร์มมีแม่แบบของตัวเอง</li><li>ถ้าไฟล์มีหลายหน้า วางช่องได้เฉพาะหน้าแรก</li></ul><label class="nxr-btn pri nxpf-up" tabindex="0">'+ICON.up+'เลือกไฟล์ PDF</label></section>'+fieldList()+'</div>';
+ return toolbar()+'<div class="nxal-cols"><div style="display:grid;gap:14px;min-width:0"><label class="nxr-search nxpf-find">'+ICON.search+'<input type="search" id="q" value="'+esc(q)+'" placeholder="ค้นหาช่อง" aria-label="ค้นหาช่องข้อมูล" spellcheck="false" autocomplete="off"></label>'+journey()+'</div><aside class="nxal-prev">'+sheet()+'</aside></div>'}
+function formSeg(){return '<div class="nxal-forms"><span>ฟอร์ม</span><div class="nx-seg" role="group" aria-label="เลือกฟอร์ม">'+FORMS.map(([k,l])=>'<button type="button" data-form="'+k+'" aria-pressed="'+(form===k)+'">'+l+(form===k&&changed()?'<i class="nxpf-dot" style="--c:var(--nx-warn)" title="ยังไม่ได้บันทึก"></i>':'')+'</button>').join("")+'</div></div>'}
+function page(){const tabs=[["สายอนุมัติ"],["ระบบที่ขอได้ · 7"],["เช็กลิสต์งาน IT · 9"],["หัวหน้าแผนก · 18/23"],["ผูกบัญชี LINE"],["แบบฟอร์ม PDF",1]];
+ return '<div class="nxrp-title"><div><h1>สายอนุมัติสิทธิ์ใช้งานระบบ</h1><p>คำขอสิทธิ์เดินผ่านใครบ้าง ขอระบบอะไรได้ และ IT ต้องทำอะไรหลังอนุมัติ (FM-IT-01 / 09 / 10)</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>'
+ +'<div class="nx-seg nxac-seg" role="group" aria-label="หมวด">'+tabs.map(([t,on])=>'<button type="button" aria-pressed="'+!!on+'">'+t+'</button>').join("")+'</div>'
+ +'<div class="nxdm-sec nxal-sec"><p class="nxdm-note">อัปโหลดไฟล์ PDF ต้นฉบับที่สแกน/อนุมัติแล้วจริง แล้วลากวางกล่องข้อมูลทับตำแหน่งที่ต้องการ — ตอนพิมพ์ระบบวางค่าจริงทับไฟล์นี้ตรง ๆ เอกสารที่ได้จึงเหมือนต้นฉบับ · ยังไม่ได้อัปโหลด/วางตำแหน่ง = ใช้ฟอร์มที่ระบบวาดเองแทนโดยอัตโนมัติ</p>'+formSeg()+editor()+'</div>'}
+
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(keep){const el=document.querySelector(keep);if(el){el.focus();if(el.setSelectionRange&&el.type!=="number"){const n=el.value.length;el.setSelectionRange(n,n)}}}}
+function clamp(k,i,raw){const v=P[k];let x=raw;if(i===0)x=Math.max(0,Math.min(raw,PW-v[2]));else if(i===1)x=Math.max(0,Math.min(raw,PH-v[3]));else if(i===2)x=Math.max(10,Math.min(raw,PW-v[0]));else if(i===3)x=Math.max(6,Math.min(raw,PH-v[1]));else if(i===4)x=Math.max(4,Math.min(raw,72));v[i]=x}
+const ask=(title,body,label,yes)=>{$("dlg").innerHTML='<div class="nasx"><div class="nxr nxdm nxpf"><div class="mk-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><section><h3>'+esc(title)+'</h3><p>'+body+'</p><div class="mk-acts"><button type="button" class="nxr-btn" data-dlg="no">ยกเลิก</button><button type="button" class="nxr-btn dng" data-dlg="yes">'+esc(label)+'</button></div></section></div></div></div>';
+ $("dlg").onclick=e=>{const b=e.target.closest("[data-dlg]");if(!b)return;$("dlg").innerHTML="";if(b.dataset.dlg==="yes")yes()};$("dlg").querySelector('[data-dlg="no"]').focus()};
+function switchTo(f){if(f===form)return;const go=()=>{loadForm(f);setPressed();render()};
+ if(changed())ask("ยังไม่ได้บันทึกตำแหน่งช่อง","สลับฟอร์มตอนนี้จะทำให้การลากวางที่ยังไม่ได้กด “บันทึกตำแหน่ง” ของ "+form+" ("+changed()+" ช่อง) หายไป — สลับเลยไหม?","สลับเลย",go);else go()}
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-field],[data-z],[data-close],[data-n],[data-rm],[data-undo],[data-save],[data-del],[data-form]");if(!b)return;const d=b.dataset;
+ if(d.form){switchTo(d.form);return}
+ if(d.field){if(!P[d.field]){push();const o=(Object.keys(P).length%10)*24;P[d.field]=[40+o,40+o,160,20,10,"left"];sel=d.field}else sel=(sel===d.field&&b.classList.contains("nxal-r"))?null:d.field}
+ else if(d.z!=null)zoom=d.z==="0"?1:Math.max(.5,Math.min(3,+(zoom+(+d.z)*.25).toFixed(2)));
+ else if("close" in d)sel=null;
+ else if(d.n){push();const [dx,dy]=d.n.split(",").map(Number);clamp(sel,dx?0:1,dx?P[sel][0]+dx:P[sel][1]+dy)}
+ else if("rm" in d){push();delete P[sel];sel=null}
+ else if("undo" in d){if(undoStack.length>1){P=undoStack.pop();if(!P[sel])sel=null}}
+ else if("save" in d){DB[form]=clone(P);SAVED=clone(P);undoStack=[clone(P)]}
+ else if("del" in d){ask("ลบแม่แบบฟอร์มนี้?","ตำแหน่งช่องที่วางไว้ทั้งหมดของ "+form+" ("+Object.keys(P).length+" ช่อง) จะหายไปด้วย ใบที่พิมพ์จะกลับไปใช้ฟอร์มที่ระบบวาดเอง","ลบแม่แบบ",()=>{HAS[form]=false;DB[form]={};loadForm(form);setPressed();render()});return}
+ render()});
+$("page").addEventListener("focusin",e=>{if(e.target.matches(".nxpf-in"))push()});
+$("page").addEventListener("change",e=>{const t=e.target;if(t.matches(".nxpf-in[data-i]")){const i=+t.dataset.i;if(i===5)P[sel][5]=t.value;else clamp(sel,i,Number(t.value)||0);render()}});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("#q")}});
+$("page").addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();if(undoStack.length>1){P=undoStack.pop();render()}return}
+ const b=e.target.closest("[data-box]");if(!b)return;const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(!m)return;e.preventDefault();push();const k=b.dataset.box,v=P[k];
+ if(e.shiftKey){clamp(k,2,v[2]+m[0]);clamp(k,3,v[3]+m[1])}else{clamp(k,0,v[0]+m[0]);clamp(k,1,v[1]+m[1])}sel=k;render('[data-box="'+k+'"]')});
+let drag=null;
+$("page").addEventListener("pointerdown",e=>{const g=e.target.closest("[data-grip]"),b=e.target.closest("[data-box]");if(!b)return;const k=b.dataset.box;e.preventDefault();
+ if(sel!==k){sel=k;render()}push();const s=$("pg").getBoundingClientRect().width/PW;drag={k,mode:g?"resize":"move",x:e.clientX,y:e.clientY,s}});
+window.addEventListener("pointermove",e=>{if(!drag)return;const {k,s}=drag,v=P[k],dx=(e.clientX-drag.x)/s,dy=(e.clientY-drag.y)/s;drag.x=e.clientX;drag.y=e.clientY;
+ if(drag.mode==="move"){clamp(k,0,v[0]+dx);clamp(k,1,v[1]+dy)}else{clamp(k,2,v[2]+dx);clamp(k,3,v[3]+dy)}
+ const el=document.querySelector('[data-box="'+k+'"]');if(el){el.style.left=pt(v[0]);el.style.top=pt(v[1]);el.style.width=pt(v[2]);el.style.height=pt(v[3])}});
+window.addEventListener("pointerup",()=>{if(drag){drag=null;render()}});
+window.addEventListener("beforeunload",e=>{if(changed())e.preventDefault()});
+const setPressed=()=>document.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.st===state));
+document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{const s=b.dataset.st;if(s==="has"&&!HAS[form]){HAS[form]=true;DB[form]=clone(P0[form]);loadForm(form)}else if(s==="none"){HAS[form]=false;DB[form]={};loadForm(form)}state=s;setPressed();render()});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>
