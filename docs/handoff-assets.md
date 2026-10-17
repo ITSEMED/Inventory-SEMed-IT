@@ -15,6 +15,7 @@
 | `/assets/labels` พิมพ์ป้าย | A `asset-labels-nx-minimal.html` | `app/(main)/assets/labels/label-generator.tsx` · `nx-asset-labels.css` |
 
 ที่ควรรู้ก่อนแก้:
+- **ย้ายสาขา/จุดติดตั้งภายในองค์กร (2569-10-17, commit 3e4e99d5)**: แก้ช่อง "สาขา"/"ที่ตั้ง" ในฟอร์มแก้ไข → `updateAsset` ลง movement ชนิด `relocate` ("ย้ายที่ตั้ง", ต้นทาง/ปลายทาง = "สาขา · จุด" จาก `lib/asset-relocation.ts`) + audit มีช่อง "สาขา" · ห้ามใช้ `transfer` แทน (หลายจุดอ่านเป็นการเปลี่ยนผู้ถือ) · `transfer_out` = โอนออกนอกองค์กรเท่านั้น · แถว relocate ไม่กำหนดสถานะ (`definesState` ใน `movement-correction.ts`) · ยังไม่ได้กดบันทึกจริงบน production
 - หน้ารายการปรับตามข้อมูลของหมวดเอง: `nameModeOf` (ตั้งชื่อไม่ถึงครึ่ง → รหัสเป็นตัวหลัก) · `detailWorthColumn` (มีค่า <1/5 → ไม่ตั้งคอลัมน์) · `mixAxisOf` (ช่องประเภทว่างเกินครึ่ง → แบ่งตามยี่ห้อ) · `isBlankValue` ("-" ไม่นับเป็นค่า) · ตัวกรอง `moreFiltersFor(variant)` ทุกตัวมี "ไม่ระบุ" · ตัวกรอง/การเรียง/หน้า อยู่ใน URL
 - หน้ารายละเอียดมี `.nasx` 3 ก้อน (`.nxai-top`, `.nxai-bar`, `.nxai-pane`) แต่ละก้อนมี `.nxr.nxai` ของตัวเอง (container query แยกกัน) · ตัวแปรของแท็บภาพรวมอยู่ก่อน `return` ใน `page.tsx`
 - `RevealField` `RoomSelector` `LoanableToggle` `AssetPhoto` `InspectionPanel` `AssetDocuments` เปลี่ยน markup เป็น nx แล้ว ต้องอยู่ใน `.nasx .nxai` · ตรรกะและ action เดิม
