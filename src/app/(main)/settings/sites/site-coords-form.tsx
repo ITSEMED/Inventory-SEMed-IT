@@ -19,6 +19,7 @@ import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-sites.css";
 import { BranchLocationManager } from "./branch-location-manager";
 import type { SiteKind } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 interface SiteRow {
   id: number;
@@ -224,7 +225,7 @@ function AddSiteDialog() {
       <DialogTrigger asChild>
         <button type="button" className="nxr-btn pri"><Plus aria-hidden="true" />เพิ่มสาขา/อาคาร</button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className={NX_DLG}>
         <DialogHeader>
           <DialogTitle>เพิ่มสาขา/อาคารใหม่</DialogTitle>
         </DialogHeader>

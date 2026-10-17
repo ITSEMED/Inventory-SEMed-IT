@@ -21,6 +21,7 @@ import { formatKpiValue, type KpiRecord, type KpiStatus } from "@/lib/kpi/comput
 import { periodLabel, type KpiCadence, type KpiUnit } from "@/lib/kpi/definitions";
 import { KpiExportButtons } from "./export-buttons";
 import { KpiRecordsTable } from "./kpi-records-table";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type PeriodRow = {
   month: number;
@@ -527,7 +528,7 @@ export function NxKpiSheet({ metric, year, rows, summary, yearStatus, canWrite, 
 
       {/* รายการเต็มของงวด — หน้าต่างวาดนอก .nasx (portal) ตารางจึงใช้คลาสกลางได้ตามเดิม */}
       <Dialog open={recsOpen} onOpenChange={setRecsOpen}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className={`${NX_DLG} max-w-4xl`}>
           <DialogHeader>
             <DialogTitle>รายการที่ประกอบเป็นตัวเลขงวด {row ? full(row.month) : ""}</DialogTitle>
             <DialogDescription>ทุกใบที่ถูกนับ ไม่นับ หรือตัดออก พร้อมเหตุผล</DialogDescription>

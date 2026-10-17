@@ -18,6 +18,7 @@ import { returnComponentFromRepair, type ComponentReturnOutcome } from "@/lib/ac
 import { WIPE_METHOD_LABEL, DATA_BEARING_COMPONENT_TYPES } from "@/lib/wipe-method";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
 import type { WipeMethod, ClaimOutcome, RepairType } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["destroy", "purge", "clear", "na"];
 
@@ -133,7 +134,7 @@ export function ReturnComponentDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-lg overflow-y-auto`}>
           <DialogHeader><DialogTitle>รับคืนชิ้นส่วน — {label}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">

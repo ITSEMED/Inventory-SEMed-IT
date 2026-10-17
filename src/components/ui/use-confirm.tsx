@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogD
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * ยืนยันก่อนทำ แบบเรียกเป็น promise — สลับจาก `window.confirm` ได้ทีละบรรทัด
@@ -110,7 +111,7 @@ export function usePrompt() {
 
   const dialog = (
     <Dialog open={opts != null} onOpenChange={(v) => { if (!v) settle(null); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={`${NX_DLG} max-w-sm`}>
         <DialogHeader>
           <DialogTitle>{opts?.title ?? ""}</DialogTitle>
           {opts?.description && <DialogDescription>{opts.description}</DialogDescription>}

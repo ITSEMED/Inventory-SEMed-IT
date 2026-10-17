@@ -27,6 +27,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { ClaimOutcome } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Cat = { id: number; code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number; hasComponents?: boolean };
@@ -257,7 +258,7 @@ export function OpenRepairDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

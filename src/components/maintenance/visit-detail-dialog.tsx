@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { VisitDetailHeader, VisitDetailBody, type VisitDetailFull } from "./visit-detail-body";
 import type { ExpenseCreateContext } from "./create-expense-from-visit-button";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type { VisitDetailFull };
 
@@ -23,7 +24,7 @@ export function VisitDetailDialog({ visit, vendorNames = [], assetDbId, expenseC
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มท้ายฟอร์มจะหลุดจอ */}
-        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto p-0">
+        <DialogContent className={`${NX_DLG} max-h-[88dvh] max-w-xl overflow-y-auto p-0`}>
           <DialogHeader className="sr-only"><DialogTitle>ใบงาน {visit.visitNo}</DialogTitle></DialogHeader>
           <VisitDetailHeader visit={visit} />
           <div className="px-6 pb-6 pt-4">

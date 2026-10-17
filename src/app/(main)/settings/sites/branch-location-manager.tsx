@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/branch-locations";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * จัดการรายการ "สถานที่" แบบปิดของสาขานี้ (ดู docs/adr/0005-branch-location-closed-list.md) —
@@ -104,7 +105,7 @@ export function BranchLocationManager({ branchId, branchName, triggerClassName }
           <MapPinPlus className="h-3.5 w-3.5" aria-hidden="true" /> จัดการสถานที่
         </button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
+      <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-lg overflow-y-auto`}>
         <DialogHeader><DialogTitle>สถานที่ของ {branchName}</DialogTitle></DialogHeader>
 
         <form onSubmit={submitAdd} className="flex items-end gap-2">

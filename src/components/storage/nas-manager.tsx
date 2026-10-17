@@ -16,6 +16,7 @@ import { formatDateTime } from "@/lib/utils";
 import { createNasDevice, deleteNasDevice, regenerateNasToken, remapNasPayload, updateNasDevice } from "@/lib/actions/nas";
 import type { NasAdminInfo } from "@/lib/nas/nas-page-data";
 import { NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Caps = { create: boolean; update: boolean; remove: boolean };
 type Errors = Record<string, string>;
@@ -226,7 +227,7 @@ export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { adm
 
       {/* เพิ่ม NAS */}
       <Dialog open={addOpen} onOpenChange={(v) => guardAdd(v, setAddOpen)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>เพิ่ม NAS ที่ติดตามสถานะ</DialogTitle>
             <DialogDescription>ระบบจะออก token ให้ 1 ชุด สำหรับใส่ตอนติดตั้งตัวส่งบนเครื่องในวง LAN</DialogDescription>
@@ -249,7 +250,7 @@ export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { adm
 
       {/* ตั้งค่า */}
       <Dialog open={setOpen} onOpenChange={(v) => guardSet(v, setSetOpen)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>ตั้งค่า NAS</DialogTitle>
             <DialogDescription>เปลี่ยนเกณฑ์แล้วระบบจะคิดสถานะ “พื้นที่ต่ำ” ใหม่จากรายงานล่าสุดทันที</DialogDescription>
@@ -278,7 +279,7 @@ export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { adm
 
       {/* token ครั้งเดียว */}
       <Dialog open={reveal != null} onOpenChange={(v) => { if (!v) setReveal(null); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>Token ของ &ldquo;{reveal?.name}&rdquo;</DialogTitle>
             <DialogDescription>คัดลอกเก็บไว้ตอนนี้ — ปิดหน้าต่างนี้แล้วจะดูค่าเต็มอีกไม่ได้ ต้องออก token ใหม่แทน</DialogDescription>

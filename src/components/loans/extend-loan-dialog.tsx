@@ -18,6 +18,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { formatDate } from "@/lib/utils";
 import { MAX_EXTENSION_DAYS } from "@/lib/loan-extension";
 import { extendLoan } from "@/lib/actions/loans";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
@@ -73,7 +74,7 @@ export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
         </button>
       </DialogTrigger>
       )}
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">

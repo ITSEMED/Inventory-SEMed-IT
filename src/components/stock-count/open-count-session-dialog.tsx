@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { openCountSession } from "@/lib/actions/stock-count";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export function OpenCountSessionDialog({ categories, presetCategoryId, triggerClassName, triggerLabel = "เปิดรอบนับใหม่", hideIcon }: {
   categories: { id: number; nameTh: string }[];
@@ -60,7 +61,7 @@ export function OpenCountSessionDialog({ categories, presetCategoryId, triggerCl
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, setOpen); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>เปิดรอบนับสต็อกใหม่</DialogTitle>
             <DialogDescription>เลือกหมวดสินค้าที่จะนับ — นับได้ทีละหมวดต่อรอบ</DialogDescription>

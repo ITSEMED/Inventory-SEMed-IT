@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { deleteDefectEntry, updateDefectEntry } from "@/lib/actions/defects";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export function DefectRowActions({ id, assetTag, notes, movementDate, movementType }: {
   id: number; assetTag: string; notes: string | null; movementDate: string; movementType: "retire" | "lost";
@@ -45,7 +46,7 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
       <button type="button" className="nxr-btn" onClick={() => setEdit(true)} disabled={pending}><Pencil aria-hidden="true" />แก้ไขรายการ</button>
       <button type="button" className="nxr-btn del" onClick={del} disabled={pending}><Trash2 aria-hidden="true" />ลบรายการ</button>
       <Dialog open={edit} onOpenChange={(o) => { if (!pending) guardClose(o, setEdit); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={`${NX_DLG} max-w-md`}>
           <DialogHeader><DialogTitle>แก้ไขรายการ ({assetTag})</DialogTitle></DialogHeader>
           <form onSubmit={save} className="contents">
             <div className="grid gap-3">

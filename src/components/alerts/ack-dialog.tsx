@@ -14,6 +14,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { ALERT_CATEGORY_BY_KEY, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { MAX_STATE_SNOOZE_DAYS } from "@/lib/alerts/ack-key";
 import { ackAlert } from "@/lib/actions/alert-acks";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type AckTarget = { alertKey: string; condHash: string; category: AlertCategoryKey; name: string };
 
@@ -67,7 +68,7 @@ export function AckDialog({
   return (
     <>
     <Dialog open={target != null} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">

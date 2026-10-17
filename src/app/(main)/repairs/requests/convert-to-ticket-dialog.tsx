@@ -21,6 +21,7 @@ import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-p
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { convertRequestToTicket, convertRequestAndIssueParts } from "@/lib/actions/repair-requests";
 import { searchItTechnicians } from "@/lib/actions/lookups";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type WorkType = "repair" | "claim" | "internal";
 
@@ -90,7 +91,7 @@ export function ConvertToTicketDialog({ request, vendorNames, open, onOpenChange
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Wrench className="h-4 w-4 text-primary" aria-hidden="true" /> เปิดใบซ่อมจากคำร้องนี้</DialogTitle>
             <DialogDescription>ผู้แจ้ง {request.reporterName} · ชื่อและแผนกผู้ส่งซ่อมดึงจากคำร้องให้อัตโนมัติ</DialogDescription>

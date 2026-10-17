@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { todayISOInThailand } from "@/lib/utils";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type BulkKind = "create" | "off" | "del";
 export type BulkItem = { key: string; name: string; mail: string; assetCount: number };
@@ -34,7 +35,7 @@ export function M365BulkDialog({ kind, items, syncedLabel, busy, onClose, onConf
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !busy) onClose(); }}>
-      <DialogContent className="max-w-[520px]">
+      <DialogContent className={`${NX_DLG} max-w-[520px]`}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild>

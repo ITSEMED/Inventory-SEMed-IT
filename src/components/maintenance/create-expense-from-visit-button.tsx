@@ -17,6 +17,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { formatCurrency } from "@/lib/utils";
 import { createExpense } from "@/lib/actions/budget";
 import type { ExpenseDocType, PaymentChannel } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type ExpenseCreateContext = {
   categories: { id: number; nameTh: string }[];
@@ -115,7 +116,7 @@ export function CreateExpenseFromVisitButton({ ctx, prefill, renderTrigger }: {
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle>สร้างใบเบิกจ่ายจาก visit นี้</DialogTitle>
             <DialogDescription>เติมข้อมูลจาก visit มาให้แล้ว — ตรวจทาน/เลือกหมวดงบก่อนบันทึก</DialogDescription>

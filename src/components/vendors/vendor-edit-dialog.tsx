@@ -16,6 +16,7 @@ import {
   VendorFormFields, EMPTY_VENDOR_FORM, validateVendorForm, validateVendorLogo, type VendorFormState,
 } from "./vendor-form-fields";
 import type { VendorProfile } from "./vendor-detail-view";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * แก้ไขข้อมูลผู้ให้บริการ — ช่องมาจาก VendorFormFields ชุดเดียวกับไดอะล็อกเพิ่ม (2569-09-23)
@@ -105,7 +106,7 @@ export function VendorEditDialog({ vendor, vendors, trigger }: {
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpenAndReset); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>แก้ไขข้อมูลผู้ให้บริการ</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <FormErrorSummary ref={summaryRef} errors={errors} />

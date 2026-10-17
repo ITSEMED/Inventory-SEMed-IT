@@ -34,6 +34,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import type { ReportSpec } from "@/lib/export/report-document";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * หน้าโครงการ — ธีม nx แบบ A (docs/mockups/budget-projects-nx-minimal.html ฟังก์ชัน proj())
@@ -411,7 +412,7 @@ export function ProjectBoard({
       )}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>ลบกิจกรรม</DialogTitle>
             <DialogDescription>ลบ “{confirmDel?.name}”? ผลจริงรายสัปดาห์ของกิจกรรมนี้จะถูกลบไปด้วย</DialogDescription>
@@ -591,7 +592,7 @@ function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
   return (
     <>
     <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle>{activity ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}</DialogTitle>
           <DialogDescription>แถบ Plan ในตารางจะคำนวณจากวันเริ่ม/วันเป้าหมายที่กรอกที่นี่</DialogDescription>
@@ -657,7 +658,7 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
   return (
     <>
     <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle>ขอแก้ไขโครงการ</DialogTitle>
           <DialogDescription>โครงการนี้อนุมัติแล้ว การแก้ไขต้องผ่านการอนุมัติอีกครั้ง</DialogDescription>
@@ -716,7 +717,7 @@ function ClosureDialog({ projectId, initial, onClose, onSaved }: {
   return (
     <>
     <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle>สรุปปิดโครงการ + บทเรียนที่ได้</DialogTitle>
           <DialogDescription>ต้องกรอกครบทั้ง 3 ช่องก่อนกดอนุมัติเอกสารของโครงการที่เสร็จแล้ว (นับ KPI Y1)</DialogDescription>

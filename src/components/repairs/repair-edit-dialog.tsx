@@ -27,6 +27,7 @@ import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { symmetrizeGrid } from "@/lib/symmetrize-grid";
 import type { RepairType, RepairStatus, ClaimOutcome, RepairOutcome } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
  *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
@@ -218,7 +219,7 @@ export function RepairEditDialog({ init, renderTrigger }: {
       )}
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>แก้ไขใบซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
@@ -389,7 +390,7 @@ export function RepairEditDialog({ init, renderTrigger }: {
 
       {addOpen && (
         <Dialog open onOpenChange={(v) => !addPending && !v && setAddOpen(false)}>
-          <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
+          <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-2xl overflow-y-auto`}>
             <DialogHeader><DialogTitle>เพิ่มชิ้นส่วนใหม่ + ผูกกับใบซ่อมนี้</DialogTitle></DialogHeader>
             <form onSubmit={submitNewComponent} className="contents">
               <div className="grid gap-3">

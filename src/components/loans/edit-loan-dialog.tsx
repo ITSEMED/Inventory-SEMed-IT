@@ -17,6 +17,7 @@ import {
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { updateLoanBorrower } from "@/lib/actions/loans";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type DepartmentOption = { id: number; name: string };
 
@@ -88,7 +89,7 @@ export function EditLoanDialog({
         </button>
       </DialogTrigger>
       )}
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">

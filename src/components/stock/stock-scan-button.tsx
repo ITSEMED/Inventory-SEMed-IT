@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 // html5-qrcode (~250KB) เดิม import ตรงๆ ที่หัวไฟล์ — ทั้งที่ `{open && <BarcodeScanner />}` ด้านล่าง
 // กัน "เรนเดอร์" ไว้จนกว่าจะเปิดไดอะล็อกแล้วก็ตาม แต่ไม่ได้กัน "บันเดิล" เพราะ static import ถูกรวมเข้า
@@ -28,7 +29,7 @@ export function StockScanButton({ triggerClassName }: { /** หน้าใน�
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={`${NX_DLG} max-w-md`}>
           <DialogHeader>
             <DialogTitle>สแกนบาร์โค้ด</DialogTitle>
             <DialogDescription>สแกนสติ๊กเกอร์อุปกรณ์ หรือรหัส SKU ของรายการในคลัง</DialogDescription>

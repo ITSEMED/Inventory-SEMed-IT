@@ -30,6 +30,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import type { BudgetProjectStatus, BudgetDocStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * รายการโครงการ — ธีม nx แบบ A (docs/mockups/budget-projects-nx-minimal.src.html ฟังก์ชัน list())
@@ -260,7 +261,7 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs, initia
       {edit && <ProjectDialog year={year} departments={departments} row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบโครงการ</DialogTitle><DialogDescription>“{confirmDel?.name}” จะถูกย้ายไปถังขยะ (กู้คืนได้จาก /settings/trash) — โครงการที่อนุมัติแล้วลบไม่ได้ ต้องตีกลับเป็นร่างก่อน</DialogDescription></DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmDel(null)} disabled={pending}>ยกเลิก</Button>
@@ -326,7 +327,7 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
   return (
     <>
     <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader><DialogTitle>{row ? "แก้ไขโครงการ" : "เพิ่มโครงการ"}</DialogTitle><DialogDescription>ปีงบ {year}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">

@@ -25,6 +25,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { createExpense, updateExpense, deleteExpense } from "@/lib/actions/budget";
 import { setExpenseProject } from "@/lib/actions/budget-projects";
 import type { ExpenseDocType, ExpenseStatus, PaymentChannel } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Cat = { id: number; nameTh: string; color: string };
 type Vendor = { id: number; name: string };
@@ -241,7 +242,7 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
       )}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบรายการเบิกจ่าย</DialogTitle>
             <DialogDescription>ลบ {confirmDel?.docNo} ({confirmDel?.title})? กู้คืนไม่ได้</DialogDescription>
@@ -278,7 +279,7 @@ function ProjectLinkDialog({ row, projects, onClose, onSaved }: { row: Row; proj
   return (
     <>
     <Dialog open onOpenChange={(v) => { if (!pending) guardClose(v, applyOpen); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={`${NX_DLG} max-w-sm`}>
         <DialogHeader>
           <DialogTitle>เปลี่ยนโครงการ</DialogTitle>
           <DialogDescription>{row.docNo} — {row.title}</DialogDescription>
@@ -375,7 +376,7 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
   return (
     <>
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyOpen); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle>{row ? "แก้ไขรายการเบิกจ่าย" : "บันทึกเบิกจ่าย"}</DialogTitle>
           <DialogDescription>สุทธิ = ฐาน + VAT − หัก ณ ที่จ่าย · ปีงบ {year}</DialogDescription>

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createKbCategory, renameKbCategory, deleteKbCategory } from "@/lib/actions/kb-category";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type KbCategoryRow = { id: number; name: string; code: string | null; articleCount: number };
 
@@ -88,7 +89,7 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>{edit ? `แก้ไข "${edit.name}"` : "เพิ่มหมวดคลังความรู้"}</DialogTitle></DialogHeader>
           <form onSubmit={submitForm} className="contents">
             <div className="space-y-3">
@@ -111,7 +112,7 @@ export function KbCategoryTab({ categories }: { categories: KbCategoryRow[] }) {
 
       {/* ยืนยันลบ */}
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>ลบ &quot;{del?.name}&quot;?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
             {del && del.articleCount > 0

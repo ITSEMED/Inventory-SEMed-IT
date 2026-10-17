@@ -20,6 +20,7 @@ import { retireAsset, markLost } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import type { WipeMethod } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Found = AssetHit;
 type Category = { id: number; code: string; nameTh: string };
@@ -101,7 +102,7 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
         <AlertTriangle aria-hidden="true" />แจ้งอุปกรณ์ชำรุด / สูญหาย
       </button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader><DialogTitle>แจ้งอุปกรณ์ชำรุด / สูญหาย</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

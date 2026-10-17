@@ -24,6 +24,7 @@ import { searchItStaff } from "@/lib/actions/lookups";
 import { uploadLoanAttachment, removeLoanAttachment } from "@/lib/actions/media";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type LoanCustodyDialogData = {
   id: number;
@@ -162,7 +163,7 @@ export function LoanCustodyDialog({
       </span>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
         {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มยืนยันจะหลุดจอ */}
-        <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[88dvh] max-w-lg overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle>{title} · {loan.loanNo}</DialogTitle>
           </DialogHeader>

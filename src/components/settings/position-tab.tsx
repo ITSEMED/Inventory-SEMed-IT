@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 import { createPosition, renamePosition, deletePosition, mergePosition } from "@/lib/actions/position";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type PositionRow = { id: number; name: string; usageCount: number };
 /** คนที่ใช้ตำแหน่งนี้อยู่ — พนักงาน หรือผู้ใช้งานที่ไม่ได้ผูกกับพนักงานที่ใช้ตำแหน่งเดียวกัน (ไม่นับซ้ำคนเดียวกัน) */
@@ -164,7 +165,7 @@ export function PositionTab({ positions, members }: { positions: PositionRow[]; 
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardFormClose(o, (v) => !v && closeForm()); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขตำแหน่ง "${edit.name}"` : "เพิ่มตำแหน่งใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submitForm} className="contents">
             <div>
@@ -181,7 +182,7 @@ export function PositionTab({ positions, members }: { positions: PositionRow[]; 
 
       {/* ยืนยันลบ */}
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>ลบตำแหน่ง &quot;{del?.name}&quot;?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
             {del && usage(del) > 0
@@ -200,7 +201,7 @@ export function PositionTab({ positions, members }: { positions: PositionRow[]; 
 
       {/* รวมตำแหน่งซ้ำ */}
       <Dialog open={!!from} onOpenChange={(o) => { if (!pending) guardMergeClose(o, (v) => !v && setFrom(null)); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>รวม &quot;{from?.name}&quot; เข้ากับ</DialogTitle></DialogHeader>
           <form onSubmit={submitMerge} className="contents">
             <Select value={toId} onChange={(e) => setToId(e.target.value)}>

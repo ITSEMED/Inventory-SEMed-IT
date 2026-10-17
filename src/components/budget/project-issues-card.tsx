@@ -17,6 +17,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { formatDate } from "@/lib/utils";
 import { upsertProjectIssue, deleteProjectIssue } from "@/lib/actions/budget-projects";
 import type { BudgetProjectIssueStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * Problem & Countermeasure — วินัยแบบ Obeya/A3: โครงการที่ล่าช้าต้องมีมาตรการแก้ที่เขียนไว้เป็นลายลักษณ์
@@ -132,7 +133,7 @@ export function ProjectIssuesCard({ projectId, issues, canWrite, isDelayed }: {
       )}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>ลบรายการปัญหา</DialogTitle>
             <DialogDescription>ลบ “{confirmDel?.problem}”? กู้คืนไม่ได้</DialogDescription>
@@ -187,7 +188,7 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle>{row ? "แก้ไขปัญหา" : "เพิ่มปัญหา"}</DialogTitle>
           <DialogDescription>บันทึกว่าติดอะไร และจะแก้อย่างไร ใครรับผิดชอบ</DialogDescription>

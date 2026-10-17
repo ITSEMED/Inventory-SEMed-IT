@@ -8,6 +8,7 @@ import {
 import { searchAll } from "@/lib/actions/lookups";
 import { shouldJumpDirectly, EXACT_SCORE, type SearchHit, type SearchHitType } from "@/lib/search-score";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const TYPE_META: Record<SearchHitType, { label: string; icon: typeof Laptop }> = {
   asset: { label: "อุปกรณ์", icon: Laptop },
@@ -201,7 +202,7 @@ export function GlobalSearch() {
       </button>
 
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
-        <DialogContent className="max-w-lg gap-3">
+        <DialogContent className={`${NX_DLG} max-w-lg gap-3`}>
           <DialogHeader>
             <DialogTitle>ค้นหา</DialogTitle>
           </DialogHeader>

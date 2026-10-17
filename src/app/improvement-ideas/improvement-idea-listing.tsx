@@ -7,6 +7,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { EmployeeOption } from "@/lib/public-form-options";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * ขั้น 0 ของ wizard (Variant C) — "เจอปัญหานี้อยู่แล้วหรือยัง?" โชว์ไอเดีย**ทั้งหมด**เรียงตามจำนวนคนที่เจอปัญหาเดียวกันมากสุดก่อน
@@ -274,7 +275,7 @@ export function ImprovementIdeaListing({
           โชว์ title/description เต็ม + frequency/workaround ถ้ามี + ปุ่มสนับสนุนตัวเดียวกับในแถว
           หน้าต่างถูก portal ไปนอก .nasx: ใช้คลาส token กลาง (ธีม nx ตั้งค่าใหม่ให้ในกล่อง) ไม่ใช้ --nx-* */}
       <Dialog open={detailIdea != null} onOpenChange={(open) => { if (!open) { setDetailId(null); setPendingLikeId(null); } }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           {detailIdea && (() => {
             const dCount = counts[detailIdea.id] ?? detailIdea.supporterCount;
             const dSupported = supportedIds.has(detailIdea.id);

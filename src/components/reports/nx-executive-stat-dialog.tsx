@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
+import { NX_DLG } from "@/styles/nx-fonts";
 import "./nx-report-executive.css";
 
 /**
@@ -27,7 +28,7 @@ export function NxStatDialogTile({ label, value, sub, title, items, empty = "ไ
         <span className="nxex-more">ดูรายการ<ChevronRight aria-hidden="true" /></span>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[80dvh] max-w-lg overflow-hidden">
+        <DialogContent className={`${NX_DLG} max-h-[80dvh] max-w-lg overflow-hidden`}>
           <DialogHeader>
             <DialogTitle>{title} · {items.length}</DialogTitle>
           </DialogHeader>

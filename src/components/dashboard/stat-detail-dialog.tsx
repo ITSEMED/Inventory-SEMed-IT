@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type StatItem = {
   id: string | number;
@@ -35,7 +36,7 @@ export function StatDetailDialog({
         {children}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[80dvh] max-w-lg overflow-hidden">
+        <DialogContent className={`${NX_DLG} max-h-[80dvh] max-w-lg overflow-hidden`}>
           <DialogHeader>
             <DialogTitle>{title} · {items.length}</DialogTitle>
           </DialogHeader>

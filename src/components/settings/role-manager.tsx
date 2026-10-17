@@ -18,6 +18,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { CAPABILITIES, CAPABILITY_CATEGORY_LABEL, CAPABILITY_CATEGORY_ORDER } from "@/lib/permissions";
 import { createRole, deleteRole, setRoleCapabilities, updateRole, type RoleRow } from "@/lib/actions/permissions";
 import { DataPage, Tag } from "./nx-data-parts";
+import { NX_DLG } from "@/styles/nx-fonts";
 import "./nx-settings-access.css";
 
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((v) => b.has(v));
@@ -272,7 +273,7 @@ function RoleFormDialog({ mode, role, roles, onClose, onCreated }: { mode: "crea
   return (
     <>
     <Dialog open={mode !== null} onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
-      <DialogContent>
+      <DialogContent className={NX_DLG}>
         <DialogHeader>
           <DialogTitle>{mode === "create" ? "สร้างบทบาทใหม่" : "แก้ชื่อ/คำอธิบายบทบาท"}</DialogTitle>
           <DialogDescription>{mode === "create" ? "สร้างแล้วไปติ๊กสิทธิ์ที่ต้องการ แล้วกดบันทึก" : "สิทธิ์ของบทบาทแก้ที่หน้าหลัก"}</DialogDescription>

@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { LEAVE_LABELS, LEAVE_TYPES } from "@/lib/performance/constants";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export function AddLeaveDialog({
   open,
@@ -42,7 +43,7 @@ export function AddLeaveDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(o) => { if (saving) return; guardClose(o, (v) => { onOpenChange(v); if (!v) reset(); }); }}>
-      <DialogContent>
+      <DialogContent className={NX_DLG}>
         <form
           onSubmit={async (e) => {
             e.preventDefault();

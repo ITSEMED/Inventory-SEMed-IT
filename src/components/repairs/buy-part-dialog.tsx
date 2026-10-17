@@ -18,6 +18,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { formatCurrency } from "@/lib/utils";
 import { listVendors } from "@/lib/actions/lookups";
 import { purchasePartForRepair } from "@/lib/actions/stock";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * "ซื้อมาใช้กับใบนี้" — ทางลัดสำหรับอะไหล่ที่สั่งมาเฉพาะงาน (buy-to-order) ไม่ได้ซื้อมาสต็อก
@@ -106,7 +107,7 @@ export function BuyPartDialog({ ticketId, ticketNo, renderTrigger }: {
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader><DialogTitle>ซื้ออะไหล่มาใช้กับใบซ่อม {ticketNo}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">

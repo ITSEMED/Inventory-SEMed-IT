@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createLoanDirect } from "@/lib/actions/loans";
 import { LoanDevicePicker, type LoanableAsset } from "@/app/loan-request/loan-device-picker";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type DepartmentOption = { id: number; name: string };
 
@@ -125,7 +126,7 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
       </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader><DialogTitle>สร้างรายการยืม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

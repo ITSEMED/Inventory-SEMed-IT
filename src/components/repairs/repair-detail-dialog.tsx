@@ -16,6 +16,7 @@ import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import type { RepairType } from "@prisma/client";
 import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type { RepairTicketFull };
 
@@ -60,7 +61,7 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
         <ScrollText className="h-3.5 w-3.5" /> รายละเอียด
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto p-0">
+        <DialogContent className={`${NX_DLG} max-h-[88dvh] max-w-xl overflow-y-auto p-0`}>
           {/* Header band */}
           <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-primary/12 via-card to-card px-6 pb-4 pt-5">
             <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />

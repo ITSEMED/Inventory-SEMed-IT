@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NX_DLG } from "@/styles/nx-fonts";
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -33,7 +34,7 @@ export function ConfirmDialog({
   const danger = tone === "destructive";
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) onOpenChange(v); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {danger && (

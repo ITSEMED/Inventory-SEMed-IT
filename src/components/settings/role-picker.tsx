@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { setUserRoles } from "@/lib/actions/users";
 import { cn } from "@/lib/utils";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type RoleOption = { id: number; key: string; name: string; description: string | null; isSystemAdmin: boolean };
 
@@ -59,7 +60,7 @@ export function UserRolesDialog({ userId, userName, current, open, onOpenChange 
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!pending) { if (o) { setIds(current); setError(""); } onOpenChange(o); } }}>
-      <DialogContent>
+      <DialogContent className={NX_DLG}>
         <DialogHeader>
           <DialogTitle>บทบาทของ {userName}</DialogTitle>
           <DialogDescription>สิทธิ์ที่ได้ = ผลรวมของทุกบทบาทที่เลือก</DialogDescription>

@@ -12,6 +12,7 @@ import { createExternalApiKey, revokeExternalApiKey } from "@/lib/actions/extern
 import type { ExternalApiScope } from "@/lib/external-api-auth";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { DataPage, Tag } from "./nx-data-parts";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type KeyRow = {
   id: number; name: string; keyPrefix: string; scopes: string[]; isActive: boolean;
@@ -203,7 +204,7 @@ export function ExternalApiKeysView({ initialKeys, nameMap, days, calls, baseUrl
     <>
       {/* หน้าต่างอยู่นอก .nasx — ใช้ชิ้นส่วนกลาง (สีมาจากกฎท้าย nx-theme.css) ไม่ใช้คลาส nxdm- */}
       <Dialog open={formOpen} onOpenChange={(v) => { if (!pending) setFormOpen(v); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>ออก key ใหม่</DialogTitle>
             <DialogDescription>ตั้งชื่อระบบที่ถือ key และเลือกข้อมูลที่ให้ดึง key เต็มจะแสดงครั้งเดียวหลังออก</DialogDescription>
@@ -224,7 +225,7 @@ export function ExternalApiKeysView({ initialKeys, nameMap, days, calls, baseUrl
       </Dialog>
 
       <Dialog open={reveal != null} onOpenChange={(v) => { if (!v) setReveal(null); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>key ของ “{reveal?.name}”</DialogTitle>
             <DialogDescription>คัดลอกเก็บตอนนี้ ปิดหน้าต่างแล้วดูค่าเต็มอีกไม่ได้ ถ้าทำหายต้องออก key ใหม่แทน</DialogDescription>

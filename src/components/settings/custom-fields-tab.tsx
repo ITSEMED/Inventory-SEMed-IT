@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DLG } from "@/styles/nx-fonts";
 import {
   listCustomFields,
   upsertCustomField,
@@ -236,7 +237,7 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
 
       {/* เพิ่ม / แก้ไข */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseForm(o, (v) => !v && closeForm()); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขฟิลด์ “${edit.label}”` : "เพิ่มฟิลด์เพิ่มเติม"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="space-y-3">
@@ -274,7 +275,7 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
 
       {/* ยืนยันลบ */}
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>ลบฟิลด์ “{del?.label}”?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">การลบนี้ย้อนกลับไม่ได้ ข้อมูลที่กรอกไว้ในฟิลด์นี้ของอุปกรณ์เดิมจะไม่ถูกลบ แต่จะไม่แสดงผลอีก</p>
           <DialogFooter>

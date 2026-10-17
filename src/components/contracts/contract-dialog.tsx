@@ -21,6 +21,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { createContract, updateContract, deleteContract } from "@/lib/actions/contracts";
 import { uploadContractAttachment, removeContractAttachment } from "@/lib/actions/media";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** ค่าที่ Contract.billingCycle ตั้งใจให้เป็น (ดูคอมเมนต์ที่ schema) — ชุดค่าปิด ไม่ใช่คำที่มีหลากหลาย จึงเป็น Select ไม่ใช่ Combobox */
 const BILLING_CYCLES: { value: string; label: string }[] = [
@@ -242,7 +243,7 @@ export function ContractDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[88dvh] max-w-xl overflow-y-auto`}>
           <DialogHeader><DialogTitle>{isEdit ? `แก้ไขสัญญา ${contract!.contractNo}` : "เพิ่มสัญญาใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

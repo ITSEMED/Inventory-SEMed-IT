@@ -21,6 +21,7 @@ import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionMember, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
+import { NX_DLG } from "@/styles/nx-fonts";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -236,7 +237,7 @@ function DepartmentsTab({ items, employees, search, onOpenEmployees }: {
 
       {/* เพิ่ม / แก้ไข แผนก */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseDeptForm(o, (v) => { if (!v) closeForm(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>{edit ? `แก้ไขแผนก “${edit.name}”` : "เพิ่มแผนกใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submitDeptForm} className="contents">
           <div className="space-y-3">
@@ -259,7 +260,7 @@ function DepartmentsTab({ items, employees, search, onOpenEmployees }: {
 
       {/* ยืนยันลบ */}
       <Dialog open={!!del} onOpenChange={(o) => !o && setDel(null)}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>ลบแผนก “{del?.name}”?</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground">
             {del && ((del.assetCount ?? 0) > 0 || empCount(del) > 0)
@@ -278,7 +279,7 @@ function DepartmentsTab({ items, employees, search, onOpenEmployees }: {
 
       {/* รวมแผนกซ้ำ */}
       <Dialog open={!!from} onOpenChange={(o) => { if (!pending) guardCloseMerge(o, (v) => { if (!v) setFrom(null); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>รวม “{from?.name}” เข้ากับ</DialogTitle></DialogHeader>
           <form onSubmit={submitMerge} className="contents">
           <Select value={toId} onChange={(e) => setToId(e.target.value)}>

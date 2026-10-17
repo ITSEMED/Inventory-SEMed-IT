@@ -21,6 +21,7 @@ import { setAppSettings } from "@/lib/actions/app-settings";
 import { lockedTicketFieldOptions } from "@/lib/ticket-config";
 import { NON_IT_FORM_TEXTS, TICKET_FORM_TEXT_DEFAULTS, type TicketFormTextKey } from "@/lib/ticket-form-texts";
 import type { TicketFieldType } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean; streamCode: string | null };
 type StreamOption = { code: string; name: string };
@@ -269,7 +270,7 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
   return (
     <>
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, (o) => !o && onClose()); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "หัวข้อของระบบ แก้ได้เฉพาะชื่อ การบังคับกรอก และตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">

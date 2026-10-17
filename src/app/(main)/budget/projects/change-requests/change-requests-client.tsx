@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/utils";
 import { decideProjectChange } from "@/lib/actions/budget-projects";
 import { decidePlanChange } from "@/lib/actions/budget";
 import type { BudgetDocStatus, ProjectChangeRequestStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * คำขอแก้ไข — ธีม nx แบบ A (docs/mockups/budget-admin-nx-minimal.html ฟังก์ชัน cr())
@@ -185,7 +186,7 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle>{approve ? `อนุมัติให้แก้ไข${KIND_LABEL[row.kind]}` : "ไม่อนุมัติคำขอแก้ไข"}</DialogTitle>
           <DialogDescription>

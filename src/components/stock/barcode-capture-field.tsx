@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CameraPreviewFrame, ScannerControls } from "@/components/scan/barcode-scanner";
 import { useBarcodeScanner } from "@/hooks/use-barcode-scanner";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const FORMATS = [
   Html5QrcodeSupportedFormats.CODE_128,
@@ -35,7 +36,7 @@ export function BarcodeCaptureField({ value, onChange, id }: { value: string; on
         <ScanLine className="h-4 w-4" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={`${NX_DLG} max-w-md`}>
           <DialogHeader>
             <DialogTitle>สแกนบาร์โค้ด</DialogTitle>
             <DialogDescription>เล็งกล้องไปที่บาร์โค้ดบนกล่องสินค้า</DialogDescription>

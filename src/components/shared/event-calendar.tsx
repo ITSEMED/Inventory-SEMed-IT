@@ -15,6 +15,7 @@ import { useUrlState } from "@/lib/use-url-state";
 import { buildIcs } from "@/lib/utils/ics";
 import { triggerDownload } from "@/lib/export/csv";
 import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /**
  * หนึ่งบรรทัดใน popup
@@ -576,7 +577,7 @@ function DayEventsDialog({
   if (day == null) return null;
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-h-[80dvh] max-w-sm overflow-y-auto">
+      <DialogContent className={`${NX_DLG} max-h-[80dvh] max-w-sm overflow-y-auto`}>
         <DialogHeader>
           <DialogTitle className="text-base">
             {formatDate(new Date(year, month, day))} · {items.length} รายการ
@@ -689,7 +690,7 @@ export function EventDetailDialog({
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
+      <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-md overflow-y-auto`}>
         <DialogHeader>
           <DialogTitle className="flex items-start gap-2 text-base">
             <span className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border", meta?.cls)}>

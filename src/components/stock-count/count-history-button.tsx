@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/utils";
 import type { CountSessionItemRow } from "@/lib/actions/stock-count";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** ปุ่มดูประวัติการนับก่อนหน้า — โผล่เฉพาะรายการที่ถูกนับมากกว่า 1 ครั้งในรอบเดียวกัน (append-only)
  *  ตามที่ design spec สัญญาไว้ว่า "นับซ้ำชิ้นเดิม...ยังดูประวัติการนับก่อนหน้าได้" */
@@ -24,7 +25,7 @@ export function CountHistoryButton({ item, triggerClassName }: { item: CountSess
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>ประวัติการนับ — {item.name}</DialogTitle>
             <DialogDescription>นับทั้งหมด {item.history.length} ครั้งในรอบนี้ (เรียงเก่า→ใหม่)</DialogDescription>

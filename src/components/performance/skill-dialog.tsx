@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BoardSkill } from "./types";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export function SkillDialog({
   open,
@@ -35,7 +36,7 @@ export function SkillDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!saving) guardClose(v, onOpenChange); }}>
-      <DialogContent>
+      <DialogContent className={NX_DLG}>
         <form
           onSubmit={async (e) => {
             e.preventDefault();

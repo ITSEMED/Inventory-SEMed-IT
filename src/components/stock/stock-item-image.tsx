@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { uploadStockItemImage, removeStockItemImage } from "@/lib/actions/stock";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 
@@ -92,7 +93,7 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
 
       {imageUrl && (
         <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-          <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl items-center justify-center p-4">
+          <DialogContent className={`${NX_DLG} flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl items-center justify-center p-4`}>
             <DialogTitle className="sr-only">รูป {name}</DialogTitle>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl} alt={`รูป ${name}`} className="max-h-[80dvh] w-full object-contain" />

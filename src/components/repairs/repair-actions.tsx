@@ -29,6 +29,7 @@ import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outco
 import { focusFirstError } from "@/lib/focus-first-error";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
 import type { RepairOutcome, ClaimOutcome, RepairType } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 function todayISO() {
   const d = new Date();
@@ -42,7 +43,7 @@ function CancelRepairDialog({ id, open, onOpenChange, pending, start, onCancelle
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={`${NX_DLG} max-w-sm`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-4 w-4" /> ยืนยันยกเลิกใบงาน
@@ -307,7 +308,7 @@ export function RepairActions({
         />
       ) : (
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>รับคืนจากซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submitReturn} className="contents">
           <div className="grid gap-3">

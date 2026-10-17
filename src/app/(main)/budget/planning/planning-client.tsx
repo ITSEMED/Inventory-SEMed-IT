@@ -19,6 +19,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { cn, formatCurrency, formatDate, formatTime } from "@/lib/utils";
 import { upsertBudgetLine, deleteBudgetLine, setBudgetPlanStatus, requestPlanChange } from "@/lib/actions/budget";
 import type { BudgetCapex, BudgetDocStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 type MonthKey = (typeof MK)[number];
@@ -318,7 +319,7 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
       {addOpen && <AddLineDialog year={year} categories={categories} onClose={() => setAddOpen(false)} onAdded={(row) => { setRows((prev) => [...prev, row]); setAddOpen(false); }} />}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบรายการงบ</DialogTitle>
             <DialogDescription>ลบ “{confirmDel?.name}” ออกจากแผนงบ {year}? กู้คืนไม่ได้</DialogDescription>
@@ -331,7 +332,7 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
       </Dialog>
 
       <Dialog open={!!confirmFill} onOpenChange={(v) => !v && setConfirmFill(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Copy className="h-4 w-4" /> เติมค่าเท่ากันทุกเดือน</DialogTitle>
             <DialogDescription>
@@ -373,7 +374,7 @@ function RequestChangeDialog({ year, onClose, onSaved }: { year: number; onClose
 
   return (
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle>ขอแก้ไขแผนงบปีงบ {year}</DialogTitle>
           <DialogDescription>ผู้มีสิทธิ์อนุมัติงบจะเห็นคำขอนี้ที่หน้า “คำขอแก้ไข”</DialogDescription>
@@ -419,7 +420,7 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
   return (
     <>
     <Dialog open onOpenChange={(v) => { if (saving) return; guardClose(v, (ok) => { if (!ok) onClose(); }); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={`${NX_DLG} max-w-md`}>
         <DialogHeader>
           <DialogTitle>เพิ่มรายการงบ</DialogTitle>
           <DialogDescription>เพิ่มแถวใหม่ในแผนงบปี {year} แล้วกรอกยอดรายเดือนในตาราง</DialogDescription>
