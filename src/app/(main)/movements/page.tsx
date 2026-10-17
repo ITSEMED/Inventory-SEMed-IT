@@ -28,7 +28,7 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
 
   const [assetMoves, stockTxns] = await Promise.all([
     prisma.assetMovement.findMany({
-      where: { movementType: { in: ["assign", "return", "receive", "transfer", "lost"] }, voidedAt: null, createdAt },
+      where: { movementType: { in: ["assign", "return", "receive", "transfer", "relocate", "lost"] }, voidedAt: null, createdAt },
       include: {
         asset: { select: { assetId: true, deviceName: true, brand: true, series: true, category: { select: { nameTh: true } } } },
         toEmployee: { select: { fullName: true } }, fromEmployee: { select: { fullName: true } },

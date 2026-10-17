@@ -21,6 +21,7 @@ import { closeRepair } from "./repairs";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { defaultPmRequired } from "@/lib/pm-types";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { relocationMovement } from "@/lib/asset-relocation";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -937,7 +938,7 @@ export async function updateAsset(input: {
       getOperator(),
       prisma.asset.findUnique({
         where: { id: input.assetId },
-        include: { vendor: { select: { name: true } }, category: { select: { code: true } }, computerSpecs: { select: { assetId: true } } },
+        include: { vendor: { select: { name: true } }, site: { select: { name: true } }, category: { select: { code: true } }, computerSpecs: { select: { assetId: true } } },
       }),
     ]);
     if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
@@ -1018,6 +1019,23 @@ export async function updateAsset(input: {
         })
       );
     }
+    // ย้ายสาขา/จุดติดตั้งผ่านฟอร์มแก้ไข → ลงประวัติเป็น "ย้ายที่ตั้ง" (ไม่เปลี่ยนผู้ถือ — คนละชนิดกับ transfer)
+    const afterSiteId = d.siteId !== undefined ? d.siteId : before.siteId;
+    const afterSiteName = afterSiteId === before.siteId ? before.site?.name ?? null
+      : afterSiteId == null ? null : (await prisma.site.findUnique({ where: { id: afterSiteId }, select: { name: true } }))?.name ?? null;
+    const relocation = relocationMovement(
+      { siteId: before.siteId, siteName: before.site?.name ?? null, location: before.location },
+      { siteId: afterSiteId, siteName: afterSiteName, location: d.location !== undefined ? d.location : before.location },
+    );
+    if (relocation) {
+      ops.push(prisma.assetMovement.create({
+        data: {
+          assetId: input.assetId, movementType: "relocate",
+          fromLocation: relocation.fromLocation, toLocation: relocation.toLocation,
+          movementDate: thTodayDate(), performedByEmail: email, notes: relocation.notes,
+        },
+      }));
+    }
     await prisma.$transaction(ops);
     const changes = before ? diffFields(
       {
@@ -1026,16 +1044,17 @@ export async function updateAsset(input: {
         itemType: before.itemType, location: before.location,
         dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
-        vendorName: before.vendor?.name ?? null, status: before.status, remark: before.remark,
+        vendorName: before.vendor?.name ?? null, siteName: before.site?.name ?? null, status: before.status, remark: before.remark,
         color: before.color, labelAttached: before.labelAttached, pmRequired: before.pmRequired,
       },
       { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
-        warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
+        warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
+        siteName: d.siteId !== undefined ? afterSiteName : undefined },
       {
         deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N",
         manufacturerBarcode: "บาร์โค้ดผู้ผลิต", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
-        purchasePrice: "ราคา", vendorName: "ผู้ขาย", status: "สถานะ", remark: "หมายเหตุ",
+        purchasePrice: "ราคา", vendorName: "ผู้ขาย", siteName: "สาขา", status: "สถานะ", remark: "หมายเหตุ",
         color: "สี", labelAttached: "ติด Label แล้ว", pmRequired: "อยู่ในแผน PM ประจำปี",
       },
     ) : "";
@@ -1596,7 +1615,7 @@ export async function correctMovement(input: {
 
       const siblings = await tx.assetMovement.findMany({
         where: { assetId: old.assetId },
-        select: { id: true, movementDate: true, voidedAt: true },
+        select: { id: true, movementDate: true, voidedAt: true, movementType: true },
       });
       const restate = isLatestLiveMovement(old.id, siblings);
 

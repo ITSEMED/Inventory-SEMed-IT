@@ -171,7 +171,7 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
       const movement = await tx.assetMovement.create({
         data: {
           assetId: scan.assetId!,
-          movementType: "transfer",
+          movementType: "relocate",
           fromLocation: scan.previousLocation,
           toLocation: scan.scannedLocation,
           performedByEmail: email,

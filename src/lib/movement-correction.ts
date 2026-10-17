@@ -12,7 +12,10 @@ import type { MovementType, AssetStatus } from "@prisma/client";
 export const MOVEMENT_CORRECTION_WARNING =
   "แก้ประวัติแล้ว แต่สถานะปัจจุบันของอุปกรณ์มาจากรายการที่ใหม่กว่า จึงไม่ถูกเปลี่ยน";
 
-export type MovementOrderRow = { id: number; movementDate: Date; voidedAt: Date | null };
+/** `movementType` ส่งมาเมื่อมี — แถว "ย้ายที่ตั้ง" (relocate) ไม่กำหนดสถานะ/ผู้ถือ จึงไม่นับเป็นรายการที่กำหนดสถานะปัจจุบัน */
+export type MovementOrderRow = { id: number; movementDate: Date; voidedAt: Date | null; movementType?: MovementType };
+
+const definesState = (m: { movementType?: MovementType }) => m.movementType !== "relocate";
 
 /**
  * รายการนี้เป็นรายการล่าสุดที่ยังไม่ถูกยกเลิกของอุปกรณ์นั้นหรือเปล่า
@@ -21,7 +24,7 @@ export type MovementOrderRow = { id: number; movementDate: Date; voidedAt: Date 
  * ถ้ามีรายการที่ใหม่กว่า แปลว่าสถานะปัจจุบันมาจากรายการนั้น การไปเขียนทับจะทำให้ข้อมูลย้อนยุค
  */
 export function isLatestLiveMovement(movementId: number, all: MovementOrderRow[]): boolean {
-  const live = all.filter((m) => m.voidedAt == null);
+  const live = all.filter((m) => m.voidedAt == null && definesState(m));
   if (live.length === 0) return false;
   const latest = live.reduce((a, b) => {
     const t = b.movementDate.getTime() - a.movementDate.getTime();
@@ -50,7 +53,7 @@ export type MovementRow = MovementOrderRow & MovementFacts;
  * คืน null เมื่อไม่เหลือรายการใดเลย (ผู้เรียกต้องตัดสินใจเองว่าจะให้สถานะอะไร)
  */
 export function latestLiveAfterRemoval(removedId: number, all: MovementRow[]): MovementRow | null {
-  const live = all.filter((m) => m.id !== removedId && m.voidedAt == null);
+  const live = all.filter((m) => m.id !== removedId && m.voidedAt == null && definesState(m));
   if (live.length === 0) return null;
   return live.reduce((a, b) => {
     const t = b.movementDate.getTime() - a.movementDate.getTime();
@@ -92,5 +95,8 @@ export function assetStateFromMovement(m: MovementFacts): AssetStatePatch {
       return { status: "lost", ...to };
     case "transfer_out":
       return { status: "transferred", assignedTo: null, departmentId: to.departmentId, location: to.location };
+    case "relocate":
+      // ย้ายที่ตั้งไม่บอกสถานะ — ผู้เรียกกรองแถวนี้ออกก่อนแล้ว (definesState) ถึงตรงนี้คือใช้ผิด
+      throw new Error("รายการย้ายที่ตั้งไม่ได้กำหนดสถานะของอุปกรณ์");
   }
 }

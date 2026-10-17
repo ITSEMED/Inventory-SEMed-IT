@@ -1,6 +1,6 @@
 import type { MovementType } from "@prisma/client";
 import type { LucideIcon } from "lucide-react";
-import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle, LogOut } from "lucide-react";
+import { ArrowRightLeft, Undo2, Wrench, PackageCheck, PackagePlus, Trash2, HelpCircle, LogOut, MapPin } from "lucide-react";
 
 /**
  * ป้ายภาษาไทยของ MovementType — แหล่งเดียว (เดิมประกาศซ้ำใน 3 ไฟล์ คำไทยไม่ตรงกัน เช่น
@@ -18,6 +18,7 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   transfer: "โอนย้าย",
   lost: "สูญหาย",
   transfer_out: "โอนออกนอกองค์กร",
+  relocate: "ย้ายที่ตั้ง",
 };
 
 /** ป้ายสั้น — ใช้ในที่แคบ (badge/dashboard) */
@@ -31,6 +32,7 @@ export const MOVEMENT_TYPE_LABEL_SHORT: Record<MovementType, string> = {
   transfer: "โอนย้าย",
   lost: "สูญหาย",
   transfer_out: "โอนออก",
+  relocate: "ย้ายที่ตั้ง",
 };
 
 export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
@@ -43,6 +45,7 @@ export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
   transfer: ArrowRightLeft,
   lost: HelpCircle,
   transfer_out: LogOut,
+  relocate: MapPin,
 };
 
 /**
@@ -64,6 +67,7 @@ export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
   transfer: "text-warm",
   lost: "text-destructive",
   transfer_out: "text-sky",
+  relocate: "text-primary",
 };
 
 /**
@@ -81,6 +85,7 @@ export const MOVEMENT_TYPE_PILL: Record<MovementType, string> = {
   transfer: "text-warm border-warm/30 bg-warm/10",
   lost: "text-destructive border-destructive/30 bg-destructive/10",
   transfer_out: "text-sky border-sky/30 bg-sky/10",
+  relocate: "text-primary border-primary/30 bg-primary/10",
 };
 
 /** ใช้กับ <Badge variant=...> ที่ reuse สีสถานะ asset (active/spare/repair/retired/lost) */
@@ -94,4 +99,5 @@ export const MOVEMENT_TYPE_BADGE_VARIANT: Record<MovementType, "active" | "spare
   transfer: "active",
   lost: "lost",
   transfer_out: "transferred",
+  relocate: "active",
 };

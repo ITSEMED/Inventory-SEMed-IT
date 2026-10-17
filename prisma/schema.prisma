@@ -50,6 +50,8 @@ enum MovementType {
   lost
   /// โอนออกนอกองค์กร (คู่กับ AssetStatus.transferred) — คนละเรื่องกับ transfer ที่ย้ายภายใน
   transfer_out
+  /// ย้ายที่ตั้งภายในองค์กร (สาขา/จุดติดตั้ง) ไม่เปลี่ยนผู้ถือ — src/lib/asset-relocation.ts
+  relocate
 }
 
 enum AlertType {

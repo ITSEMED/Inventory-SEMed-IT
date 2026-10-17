@@ -111,3 +111,13 @@ test("ลบแล้วสถานะต้องมาจากรายก�
   assert.equal(assetStateFromMovement(next).status, "spare");
   assert.equal(assetStateFromMovement(next).assignedTo, null);
 });
+
+test("ย้ายที่ตั้ง (relocate) ไม่นับเป็นรายการที่กำหนดสถานะ", () => {
+  const rows = [
+    { id: 1, movementDate: new Date("2026-10-01"), voidedAt: null, movementType: "assign" as const, toEmployeeId: 7 },
+    { id: 2, movementDate: new Date("2026-10-05"), voidedAt: null, movementType: "relocate" as const },
+  ];
+  assert.equal(isLatestLiveMovement(1, rows), true);
+  assert.equal(isLatestLiveMovement(2, rows), false);
+  assert.equal(latestLiveAfterRemoval(99, rows)?.id, 1);
+});
