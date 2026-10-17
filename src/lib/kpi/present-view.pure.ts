@@ -110,7 +110,11 @@ export function teamRequests(reqs: PresentRequest[], team: string): PresentReque
 /** ลำดับสไลด์ของเดือนและตัวกรองหนึ่งชุด — สไลด์สถิติขึ้นเมื่อทีมนั้นมีคำร้องถึงเดือนที่เลือกเท่านั้น */
 export function buildSlides(args: { metrics: PresentMetric[]; requests: PresentRequest[]; month: number; team: string; status: string }): PresentSlide[] {
   const shown = metricsInMonth(args.metrics, args.month, args.team).filter((m) => !args.status || periodOf(m, args.month)?.status === args.status);
-  const hasStats = teamRequests(args.requests, args.team).some((r) => r.month <= args.month);
+  const upTo = teamRequests(args.requests, args.team).filter((r) => r.month <= args.month);
+  const hasStats = upTo.length > 0;
+  // ซ่อนสไลด์ความพึงพอใจจนกว่าจะมีคะแนน (ผู้ใช้สั่ง 2569-10-17 — เดิมขึ้นหน้าว่าง "0 จาก 12 ใบ")
+  // นับสะสมถึงเดือนที่เลือก: มีคะแนนแม้ใบเดียวก็ขึ้น แล้วสลับ "เฉพาะเดือน/สะสม" ในสไลด์ได้ตามเดิม
+  const hasRatings = upTo.some((r) => r.rating != null);
   return [
     { type: "cover", title: "หน้าปก" },
     { type: "summary", title: "สรุปเดือน" },
@@ -120,7 +124,7 @@ export function buildSlides(args: { metrics: PresentMetric[]; requests: PresentR
           { type: "who", title: "ใครแจ้งมากที่สุด" },
           { type: "types", title: "แจ้งเรื่องอะไร" },
           { type: "speed", title: "ความเร็วในการตอบรับและแก้ไข" },
-          { type: "satisfaction", title: "ความพึงพอใจ" },
+          ...(hasRatings ? [{ type: "satisfaction", title: "ความพึงพอใจ" }] : []),
         ] as PresentSlide[])
       : []),
     ...shown.map((m): PresentSlide => ({ type: "kpi", title: m.name, key: m.key, code: m.code, status: periodOf(m, args.month)!.status })),

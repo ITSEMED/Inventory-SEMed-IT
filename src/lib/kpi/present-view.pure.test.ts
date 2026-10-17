@@ -106,3 +106,12 @@ test("อันดับ ปริมาณงาน และ % ผ่านร
   assert.equal(t[8].keys.length, 3);
   assert.equal(t[11].rate, null);
 });
+
+test("สไลด์ความพึงพอใจขึ้นเมื่อมีคะแนนอย่างน้อย 1 ใบ (สะสมถึงเดือนที่เลือก) ไม่งั้นซ่อน", () => {
+  const types = (reqs: PresentRequest[], month = 9) => buildSlides({ metrics: [], requests: reqs, month, team: "", status: "" }).map((x) => x.type);
+  assert.equal(types([req({ rating: null })]).includes("satisfaction"), false);
+  assert.equal(types([req({ rating: null })]).includes("speed"), true);
+  assert.equal(types([req({ rating: 4 })]).includes("satisfaction"), true);
+  // คะแนนของเดือนหลังเดือนที่เลือกไม่นับ
+  assert.equal(types([req({ no: "a", rating: null }), req({ no: "b", month: 10, rating: 5 })], 9).includes("satisfaction"), false);
+});
