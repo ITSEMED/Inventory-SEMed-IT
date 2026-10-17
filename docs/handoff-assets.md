@@ -35,7 +35,7 @@
 
 ## ยังไม่ได้ทำ (ไม่บล็อกอะไร)
 
-- ไดอะล็อกของปุ่มจัดการ (เบิก คืน โอน ส่งซ่อม แก้ไข ฯลฯ), `RcaEntry`, `MovementAttachments`, ฟอร์มแก้ไขในแผงแบต — ได้สีและฟอนต์จากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่
+- ไดอะล็อกของปุ่มจัดการ (เบิก คืน โอน ส่งซ่อม แก้ไข ฯลฯ) และหน้าต่างอื่นทุกตัวใน `components/assets` ใส่ `NX_DLG` แล้ว (ฟอนต์ + ขนาดหัวข้อ/ช่องของธีม, 2569-10-17 `cd559dcb`) · โครงในหน้าต่างยังเป็นแบบเดิม ไม่ได้ออกแบบใหม่ · `RcaEntry`, `MovementAttachments`, ฟอร์มแก้ไขในแผงแบต ยังได้สีจากกฎกลางอย่างเดียว
 - ทำเพิ่มได้ถ้าผู้ใช้สั่ง: ปุ่มเกาะขอบล่างบนมือถือของหน้ารายละเอียด (`.nxai-dock` มีใน CSS ต้อง `createPortal` ตาม `DESIGN.md` §15) · ช่อง "ยังไม่ระบุ" ของการ์ดทะเบียนกดแล้วเปิดช่องแก้ไข
 - **รอผู้ใช้ตัดสิน** ลบไฟล์ที่ไม่มีหน้าไหนเรียกแล้วหรือไม่: `asset-info-fields.tsx` · `assigned-employee-card.tsx` · `asset-list-table.tsx` (ต้องคง type `AssetRow` ที่ไฟล์อื่น import) · `asset-row-view.tsx` · `asset-card-grid.tsx` · `computer-card-grid.tsx` · `asset-category-nav.tsx` (เทสต์ `nav-coverage` import `ASSET_CATEGORY_NAV_HREFS` จากไฟล์นี้) · `care-chips.tsx`
 
