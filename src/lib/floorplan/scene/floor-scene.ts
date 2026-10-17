@@ -32,7 +32,7 @@ import { CAT_SWATCH, hexFor } from "@/lib/room-palette";
 import { DOOR_W, nearestWallRun, PLATE_D, PLATE_W, plateScale, type PlateSize, type Pt, type WalkSolid, type WallRun } from "../floor-walk.pure";
 import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
-import { buildRealExteriors, REAL_HOME, type RealCode } from "./exterior-real";
+import { buildRealExteriors, EAVE_LIGHTS, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
 import { campusDecor, DECOR_FILES, isShared, campusModelsReady, hqModelsReady, loadCampusModels, loadDecor, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -42,7 +42,7 @@ import { buildPropGroup, propGeometries } from "./prop-mesh";
 import { FLOOR_FINISH_TILE, wallFinishColor } from "../finishes.pure";
 import { floorFinishTexture } from "./finishes";
 import type { UltraEngine, UltraTier } from "./ultra";
-import { compileSafe } from "./compile-safe";
+import { compileSafe, precompileVariant } from "./compile-safe";
 
 export type SceneCat = "ap" | "sw" | "cam" | "acc" | "tel";
 export type SceneAccent = SceneCat | "ctl";
@@ -209,7 +209,7 @@ function setAlpha(m: Mat, o: number) {
 }
 const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 
-export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[]; onLoad?: (p: SceneLoad) => void }): FloorSceneHandle | null {
+export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; /** ไฟในอาคารตอนเปิดฉาก — ส่งมาตั้งแต่แรก ไม่งั้นหน้าเว็บสั่ง setLights ตามมา = สร้างฉากซ้ำทั้งชุดระหว่างโหลด */ lights?: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[]; onLoad?: (p: SceneLoad) => void }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
@@ -224,7 +224,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
-  let floors: FloorG[] = [], lightsOn = false, hiddenParts = new Set<string>();
+  let floors: FloorG[] = [], lightsOn = opts.lights ?? false, hiddenParts = new Set<string>();
   const skyCache = new Map<string, THREE.CanvasTexture>();
   /** ultra = เครื่องวาดของโหมด Ultra ที่ใช้อยู่ (null = ภาพปกติ) · ultraKit = ตัวที่โหลดไว้แล้ว เปิดซ้ำไม่ต้องโหลดใหม่ */
   let ultra: UltraEngine | null = null, ultraKit: Promise<UltraEngine | null> | null = null, ultraGen = 0;
@@ -282,13 +282,20 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
    * เดิมสร้างทันทีด้วยรูปทรงสำรอง แล้วสร้างซ้ำทุกครั้งที่ไฟล์ชุดหนึ่งมาถึง (ของวาง · รถคมชัด · ของตกแต่ง) รอบละ 0.6–0.8 วิ บล็อกหน้าเว็บ (วัด 2569-10-16 ของวางจริง 138 ชิ้น)
    */
   let booting = true;
-  function buildCampus() {
-    if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
-    for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
+  /** ข้อมูลที่ของวางรอบแคมปัสชุดปัจจุบันสร้างจาก — build() ใช้ชุดเดิมต่อเมื่อไม่มีอะไรเปลี่ยน (รายการเป็นอาร์เรย์เดิม เทียบด้วยตัวอ้างอิง) */
+  let campusSrc: { list: CampusProp[]; key: string } | null = null;
+  const campusInput = () => {
     // ส่งสีคนให้ด้วย: ลานจอดมีรถขับเข้ามาจอด คนลงเดินเข้าโรงพยาบาล (ลดการเคลื่อนไหว = ไม่มี)
     const list = booting ? [] : campusProps;
     // ตัวอาคารเป็นกล่องกันทางของสุนัข (ไม่ใช่ของวาง) — พิกัดแคมปัส = พิกัดฉาก − envOrigin · ขยายขอบ 1 ม. เผื่อกันสาด/บันไดหน้าอาคาร
     const blockers = buildings.map((b) => ({ x: b.pos[0] - envOrigin.x, z: b.pos[1] - envOrigin.z, hw: (b.size?.[0] || PLATE_W) / 2 + 1, hd: (b.size?.[1] || PLATE_D) / 2 + 1, c: Math.cos(b.rot ?? 0), s: Math.sin(b.rot ?? 0) }));
+    return { list, blockers, key: JSON.stringify([dark, reduce, envOrigin.toArray(), blockers]) };
+  };
+  function buildCampus() {
+    if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
+    for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
+    const { list, blockers, key } = campusInput();
+    campusSrc = { list, key };
     campusPart = buildCampusProps(list, dark, { people: palette(dark), still: reduce, blockers }); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
     for (const e of envParts) e.reroute?.(list);   // คนเดินระหว่างตึกหลบของวางชุดใหม่
     // edge = เส้นขอบสว่างรอบกรอบ (วาดทับทุกอย่าง) — กรอบพื้นจางอย่างเดียวมองไม่เห็นตอนกลางคืน
@@ -769,7 +776,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
       lifts.push({ b: bi, n, g, car, shaft, door, riders, legs, total: t, h });
     });
     applyHidden(); rainObj = null; applyAtmos(false);
-    campusPart = null; campGhost = null; campSel = null; buildCampus();
+    // ของวางรอบแคมปัส (รถ ปั๊ม ลานจอด เส้นทางรถ ~1 วิ กับของวางจริง 149 ชิ้น) ไม่ขึ้นกับไฟในอาคาร ห้อง หมุด โต๊ะ — ย้ายชุดเดิมมาฉากใหม่ถ้าข้อมูลที่ใช้สร้างไม่เปลี่ยน (วัด 2569-10-17)
+    const cin = campusInput();
+    if (campusPart && campusSrc && campusSrc.list === cin.list && campusSrc.key === cin.key) {
+      scene.add(campusPart.group); for (const m of [campGhost, campSel, campHover]) if (m) scene.add(m); syncCampus();
+    } else { campusPart = null; campGhost = null; campSel = null; buildCampus(); }
     syncSel(); syncGhost(); syncOpening(); size();
   }
   /** กรอบเน้นของช่องเปิดที่เลือก + ซ่อนเงาตัวอย่างเมื่อเลิกวาง */
@@ -1081,7 +1092,27 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
         return compile();
       })
       // เวลาที่รอคอมไพล์ไม่นับเป็นเวลาของแอนิเมชัน — ไม่งั้นเฟรมแรกหลังรอกระโดดไปเกือบถึงปลายทาง (กล้องและการจางของกดเข้าอาคารไม่เห็นการเคลื่อน)
-      .finally(() => { if (g === warmGen) { warming = false; lastT = performance.now(); flush(); } after?.(); });
+      .finally(() => { if (g === warmGen) { warming = false; lastT = performance.now(); flush(); prewarmSoon(); } after?.(); });
+  };
+  /**
+   * shader ของอีกโหมดกลางวัน/กลางคืน คอมไพล์ล่วงหน้าเบื้องหลังหลังฉากพร้อมทุกครั้ง (precompileVariant ใน compile-safe.ts) — กดสลับแล้ววัสดุใหม่ได้โปรแกรมจากแคช
+   * ไฟของโหมดนั้น = ไฟชุดเดียวกับฉากตอนนี้ ± ไฟใต้ชายคา (EAVE_LIGHTS มีเฉพาะกลางคืน) · หมอก (Ultra กลางวันมีหมอก) ตาม applyAtmos
+   * ไม่ทำระหว่างเปิดฉากครั้งแรก (ฉากยังจะถูกสร้างใหม่) · ระหว่างอุ่นหรือฉากเปลี่ยน = เลิกกลางทาง รอบหน้าเริ่มใหม่
+   */
+  let preGen = 0;
+  const prewarmSoon = () => {
+    const g = ++preGen;
+    setTimeout(() => {
+      if (dead || g !== preGen || warming || booting) return;
+      const other = !dark, live = scene, fake = new THREE.Scene();
+      live.traverseVisible((o) => { const l = o as THREE.Light; if (l.isLight && !l.userData.eave) fake.add(l.clone(false)); });
+      if (other) for (const code of ["111", "115"] as const) if (buildings.some((b) => b.skin === code)) for (let i = 0; i < EAVE_LIGHTS[code].length; i++) fake.add(new THREE.PointLight());
+      const w = atmos.weather;
+      if (w === "fog" || w === "rain" || (!!ultra && !other)) fake.fog = new THREE.Fog(0, 1, 2); // ในคีย์ shader มีแค่ว่ามีหมอกแบบเส้นตรงหรือไม่
+      fake.environment = live.environment;
+      const alive = () => !dead && g === preGen && scene === live && !warming && dark !== other;
+      void (ultra ? ultra.variant(live, cam, fake, alive) : precompileVariant(renderer, live, cam, fake, alive)).catch(() => {});
+    }, 1500);
   };
   /** เริ่มหลังงานปัจจุบัน (setTimeout 0): ออกจากอาคารขณะเปิด Ultra หน้าเว็บสั่ง setUltra ตามมาทันที — รอบของ Ultra รับช่วงพร้อม fadeWanted ไม่ต้องคอมไพล์ชุดของโหมดปกติทิ้งเปล่า */
   const warmFade = () => {
@@ -1383,10 +1414,11 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setCampusProps(list) { campusProps = list; buildCampus(); flush(); },
     setContent(nextPins, nextDesks, nextProps, nextTours) { pins = nextPins; desks = nextDesks; if (nextProps) props = nextProps; if (nextTours) tours = nextTours; build(); flush(); },
     setSelected(id) { selId = id; syncSel(); flush(); },
-    setDark(d) { if (d === dark) return; dark = d; build(); flush(); },
+    // สร้างใหม่แล้วคอมไพล์ shader เบื้องหลังก่อนวาด (warmThenFlush) — เดิม flush() วาดทันที หน้าค้างรอคอมไพล์ทั้งฉาก (สลับเป็นกลางวันครั้งแรกค้าง 10 วิบน production 2569-10-17)
+    setDark(d) { if (d === dark) return; dark = d; build(); warmThenFlush(); },
     setAtmos(a) { atmos = a; applyAtmos(true); flush(); },
     setHiddenParts(list) { hiddenParts = new Set(list); applyHidden(); flush(); },
-    setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); flush(); },
+    setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); warmThenFlush(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, zoomMax()); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },

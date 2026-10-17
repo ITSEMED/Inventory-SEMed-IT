@@ -36,6 +36,15 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: 
 }
 function mulberry(seed: number) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+/**
+ * ไฟใต้ชายคา (กลางคืนเท่านั้น) ต่ออาคาร — floor-scene ใช้นับจำนวนไฟของโหมดกลางคืนเพื่อคอมไพล์ shader ไว้ล่วงหน้าตอนเป็นกลางวัน (precompileVariant)
+ * เพิ่ม/ลดดวงที่นี่ที่เดียว · ไฟจุดใหม่ที่มีเฉพาะบางโหมด ต้องติด userData.eave และนับในนี้ด้วย ไม่งั้นสลับกลางวัน/กลางคืนกลับไปค้างคอมไพล์
+ */
+export const EAVE_LIGHTS: Record<"111" | "115", readonly (readonly [number, number, number])[]> = {
+  "111": [[30.7, 7.6, -49.5], [30.7, 7.6, -43.5], [33.2, 3.0, -39.4], [45.2, 3.1, -35.5], [45.2, 3.1, -28.5]],
+  "115": [[13.0, 6.4, 3.5], [13.0, 6.4, -0.6], [13.0, 3.1, -7.0]],
+};
+
 export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
   const V2 = THREE.Vector2, V3 = THREE.Vector3, rng = mulberry(115);
   const parts: Record<RealCode, EnvPart> = { "115": { group: new THREE.Group(), mats: [] }, "111": { group: new THREE.Group(), mats: [] }, "123": { group: new THREE.Group(), mats: [] } };
@@ -627,8 +636,8 @@ export function buildRealExteriors(dark: boolean): Record<RealCode, EnvPart> {
     }
   }
   // ไฟใต้ชายคา (กลางคืน): ไฟจริงไม่กี่ดวงส่องลงพื้นใต้หลังคาคลุมลานส่วนต่อเติม กันสาดทองของ 111 และทางเดินหลังตึก (ผู้ใช้สั่ง 2569-10-14 ให้ดวงไฟบนฝ้ามีแสงจริง) — ไม่ทำรายดวงเพราะจำนวนไฟในฉากมีผลกับทุกวัสดุ
-  if (dark) for (const [x, y, z] of [[30.7, 7.6, -49.5], [30.7, 7.6, -43.5], [33.2, 3.0, -39.4], [45.2, 3.1, -35.5], [45.2, 3.1, -28.5]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["111"].group.add(l); }
-  if (dark) for (const [x, y, z] of [[13.0, 6.4, 3.5], [13.0, 6.4, -0.6], [13.0, 3.1, -7.0]] as const) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); parts["115"].group.add(l); }
+  if (dark) for (const [x, y, z] of EAVE_LIGHTS["111"]) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); l.userData.eave = true; parts["111"].group.add(l); }
+  if (dark) for (const [x, y, z] of EAVE_LIGHTS["115"]) { const l = new THREE.PointLight(0xffd9a8, 34, 13, 2); l.position.set(x, y, z); l.userData.eave = true; parts["115"].group.add(l); }
   // ความสูงชั้นของ 115: ผู้ใช้ประเมินจากการยืนในอาคารว่าชั้นละ 4–4.5 ม. (2569-10-13) รูปทรงข้างบนวาดไว้ชั้นละ ~3.4 ม. (รวม 17.2 ม.) จึงยืดแนวตั้งให้ได้ชั้นละ ~4.25 ม. (รวม ~21 ม.)
   /** ปรับขนาดผิวนอกของอาคารให้ได้ขนาดจริง โดยคงจุด (cx, cz) ไว้กับที่ — กลุ่มนอกเป็นตัวที่ฉากเลื่อนตำแหน่ง */
   const fit = (code: RealCode, sx: number, sy: number, sz: number, cx: number, cz: number) => { const inner = parts[code].group, outer = new THREE.Group(); inner.scale.set(sx, sy, sz); inner.position.set(cx * (1 - sx), 0, cz * (1 - sz)); outer.add(inner); parts[code].group = outer; };

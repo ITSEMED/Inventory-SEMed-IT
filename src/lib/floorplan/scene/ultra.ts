@@ -17,7 +17,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { N8AOPass } from "n8ao";
 import { KawaseBlurPass, KernelSize } from "postprocessing";
-import { compileSafe } from "./compile-safe";
+import { compileSafe, precompileVariant } from "./compile-safe";
 import { loadTrees, type TreeKit } from "./ultra-trees";
 import { setVehicleProbe } from "./campus-models";
 import type { TreeSpot } from "./campus-env";
@@ -37,6 +37,8 @@ export interface UltraEngine {
   warm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
   /** คอมไพล์ shader ของฉาก (หรือของที่เพิ่งเพิ่มเข้าฉาก) แบบที่ Ultra ใช้วาดจริง — ไม่บล็อกหน้า */
   prewarm(scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
+  /** precompileVariant (compile-safe.ts) แบบที่ Ultra วาดจริง: ปลายทาง ท้องฟ้า โทนสี — คอมไพล์ shader ของอีกโหมดกลางวัน/กลางคืนไว้ล่วงหน้า */
+  variant(scene: THREE.Scene, cam: THREE.Camera, lightsFrom: THREE.Scene, alive: () => boolean): Promise<void>;
   /** วาดของชุดนี้หนึ่งครั้งด้วยกล้องชั่วคราวลงปลายทางชนิดเดียวกับที่ Ultra วาดจริง — จ่ายค่าเริ่มใช้งานครั้งแรกของ shader (getUniforms ฯลฯ) ตอนโหลด ไม่ใช่ตอนของนั้นเข้าจอครั้งแรก */
   touch(scene: THREE.Scene, obj: THREE.Object3D): void;
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void;
@@ -432,6 +434,10 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
     // เดิมอุ่นด้วย compile ตรง ๆ = ได้ชุดของจอ ไม่ตรงกับที่วาดจริง → เฟรมแรกคอมไพล์ใหม่ทั้งหมด (ฉากกระตุก/ค้างตอนเปิด Ultra กลับจากอาคาร — ผู้ใช้แจ้ง 2569-10-15)
     // compileSafe ทยอยคอมไพล์หลายช่วง — ตั้งปลายทางให้เองทุกช่วง
     prewarm(scene, cam) { return compileSafe(renderer, scene, cam, tier >= 2 ? warmRT : undefined); },
+    variant(scene, cam, lightsFrom, alive) {
+      lightsFrom.environment = sky(); lightsFrom.environmentIntensity = skyK(); renderer.toneMapping = THREE.NeutralToneMapping;
+      return precompileVariant(renderer, scene, cam, lightsFrom, alive, tier >= 2 ? warmRT : undefined);
+    },
     // วัดบน GTX 1650 SUPER Ultra C (2569-10-16): shader ของรถคมชัดคอมไพล์ไว้แล้ว แต่ใช้ครั้งแรกตอนรถเข้าใกล้กล้อง = เฟรมค้าง 0.2–0.45 วิ (เวลาอยู่ใน getProgramParameter)
     // ระดับ A วาดลงจอ (มีโทนสีในคีย์ shader) — วาดลงจอแค่พิกเซลเดียวที่มุม เฟรมถัดไปวาดทับ · B ขึ้นไปลงบัฟเฟอร์ HalfFloat แบบเดียวกับของจริง
     touch(scene, obj) {

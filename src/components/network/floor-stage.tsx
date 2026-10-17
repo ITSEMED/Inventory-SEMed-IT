@@ -56,8 +56,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props, tours]), [pins, desks, props, tours]);
   const viewSignature = JSON.stringify(view);
   const campusSignature = useMemo(() => JSON.stringify(campusProps), [campusProps]);
-  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported, onUltra, onUltraSlow });
-  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, view, events, onUnsupported, onUltra, onUltraSlow }; });
+  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, view, events, onUnsupported, onUltra, onUltraSlow });
+  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, view, events, onUnsupported, onUltra, onUltraSlow }; });
   const darkNow = () => live.current.sceneDark ?? isDark();
   const builtPins = useRef(""), builtCampus = useRef("");
 
@@ -77,7 +77,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
         onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
         onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id), onBuildingPick: (b) => live.current.events.onBuildingPick?.(b), onPartPick: (part) => live.current.events.onPartPick?.(part), onCampusMove: (id, x, z) => live.current.events.onCampusMove?.(id, x, z), onPropMove: (id, x, y) => live.current.events.onPropMove?.(id, x, y), onDeskMove: (id, x, y) => live.current.events.onDeskMove?.(id, x, y),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps, onLoad });
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), lights: !!live.current.lights, props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps, onLoad });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });

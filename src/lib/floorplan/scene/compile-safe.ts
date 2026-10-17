@@ -70,3 +70,44 @@ export function compileSafe(renderer: THREE.WebGLRenderer, scene: THREE.Object3D
     step();
   });
 }
+
+/**
+ * คอมไพล์ shader ชุดที่ฉากนี้จะใช้เมื่อแสงเป็นแบบ `lightsFrom` ไว้ล่วงหน้าเบื้องหลัง โดยไม่แตะภาพที่วาดอยู่ (2569-10-17)
+ * ใช้กับกลางวัน ↔ กลางคืน: กลางคืนมีไฟจุดเพิ่ม และจำนวนไฟอยู่ในคีย์ shader ของ three — เดิมกดสลับแล้วทุกวัสดุคอมไพล์ใหม่ หน้าค้าง 10–13 วิ
+ * (ใส่ไฟครบทั้งสองโหมดแทนไม่ได้: กลางวันใน Ultra fps ลด ~20% เพราะวัสดุ PBR คิดไฟทุกดวงทุกพิกเซลแม้ความสว่าง 0)
+ *
+ * ทีละช่วง ~8 ms: คอมไพล์ mesh กลุ่มหนึ่งกับไฟของ `lightsFrom` แล้วคืนเป็นไฟของฉากจริงในช่วงเดียวกันทันที (โปรแกรมเดิมอยู่ในแคชของวัสดุ ไม่คอมไพล์ซ้ำ)
+ * — ถ้าไม่คืน เฟรมถัดไปทุกวัสดุต้องหาโปรแกรมใหม่พร้อมกันในเฟรมเดียว (CPU 0.3–0.5 วิ)
+ * โปรแกรมที่ได้อยู่ในแคชของ three ตราบที่วัสดุชุดนี้ยังอยู่ — ฉากสลับโหมดแล้วสร้างวัสดุใหม่ ได้โปรแกรมเดิมจากแคชทันที · ตัวคอมไพล์จริงทำเบื้องหลัง (KHR_parallel_shader_compile) ไม่ต้องรอผล
+ * `alive()` = false (ฉากถูกสร้างใหม่ ปิด หรือกำลังอุ่น) → เลิกกลางทาง · `target` เหมือน compileSafe
+ */
+export function precompileVariant(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, lightsFrom: THREE.Scene, alive: () => boolean, target?: THREE.WebGLRenderTarget | null): Promise<void> {
+  const reps: THREE.Object3D[] = [], seen = new Set<string>();
+  scene.traverseVisible((o) => {
+    const m = o as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+    if (!(m.isMesh || m.isPoints || m.isLine || m.isSprite) || !m.material) return;
+    const k = shapeKey(o); let fresh = false;
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) { const id = x.uuid + "|" + k; if (!seen.has(id)) { seen.add(id); fresh = true; } }
+    if (fresh) reps.push(o);
+  });
+  const batch = new THREE.Object3D(); let part: THREE.Object3D[] = [];
+  batch.traverse = (cb) => { for (const o of part) cb(o); };
+  batch.traverseVisible = () => {};
+  let i = 0;
+  return new Promise((resolve) => {
+    const step = () => {
+      if (!alive()) { resolve(); return; }
+      const t0 = performance.now(), prev = renderer.getRenderTarget();
+      if (target !== undefined) renderer.setRenderTarget(target);
+      try {
+        while (i < reps.length && performance.now() - t0 < SLICE_MS) {
+          part = reps.slice(i, i + 4); i += 4;
+          renderer.compile(batch, cam, lightsFrom);
+          renderer.compile(batch, cam, scene);
+        }
+      } catch { i = reps.length; /* วัสดุที่ถูกทิ้งระหว่างทาง — เลิก ไม่ใช่งานจำเป็น */ } finally { part = []; if (target !== undefined) renderer.setRenderTarget(prev); }
+      if (i < reps.length) setTimeout(step, 0); else resolve();
+    };
+    step();
+  });
+}
