@@ -16,6 +16,7 @@ import { listActiveComponentSpecFields } from "@/lib/actions/asset-components";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
 import { symmetrizeGrid } from "@/lib/symmetrize-grid";
+import { usesDeptAssetId } from "@/lib/asset-id";
 
 export { BLANK_ASSET_FORM, type AssetFormState };
 
@@ -329,8 +330,10 @@ export function AssetForm({
     mainGridItems.push({
       key: "assetId",
       node: (
-        <Field id="f-assetId" label="Asset ID" required error={errors?.assetId}>
-          <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
+        <Field id="f-assetId" label="Asset ID" required error={errors?.assetId}
+          // หมวด 01/02 รหัสผูกแผนก — ระบบเติมให้หลังเลือกแผนก (add-asset-dialog.tsx)
+          hint={usesDeptAssetId(categoryCode) ? "เติมให้อัตโนมัติตามแผนกที่เลือก" : undefined}>
+          <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder={usesDeptAssetId(categoryCode) ? "เลือกแผนกก่อน" : "เช่น 11001234"} />
         </Field>
       ),
     });

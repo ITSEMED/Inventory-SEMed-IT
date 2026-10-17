@@ -7,7 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { STATUS_MOVE, clearsOwner, type StatusValue } from "@/lib/asset-status-rules";
-import { computeNextAssetId } from "@/lib/asset-id";
+import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 
 // ─── ชนิดข้อมูลแถวที่ parse มาจากไฟล์ (ฝั่ง client ส่งมาแบบนี้) ────────────────────
@@ -406,20 +406,35 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
       }
 
       // 3) อุปกรณ์ create — คำนวณเลขถัดไปทีละหมวดใน memory กันสองแถวชนกัน
-      const nextSeqByCategory = new Map<string, { prefix: string; next: number; width: number }>();
+      // หมวด 01/02 รหัสผูกแผนก (16002014 = แผนก 1600 · หมวด 2 · ลำดับ 014 — ดู asset-id.ts) นับลำดับแยกต่อ prefix
+      // แผนกที่ไม่เคยมีรหัส 8 หลัก (เดา 4 หลักไม่ได้) ตกไปใช้แบบเลขหมวดล้วนเหมือนเดิม — ตรวจ/แก้รหัสเองหลังนำเข้า
+      const nextSeqByKey = new Map<string, { prefix: string; next: number; width: number }>();
+      const deptPrefixCache = new Map<number, string | null>();
+      async function deptPrefixOf(departmentId: number | null): Promise<string | null> {
+        if (!departmentId) return null;
+        if (!deptPrefixCache.has(departmentId)) {
+          const ids = await tx.asset.findMany({ where: { departmentId }, select: { assetId: true } });
+          deptPrefixCache.set(departmentId, deptAssetIdPrefix(ids.map((a) => a.assetId)));
+        }
+        return deptPrefixCache.get(departmentId)!;
+      }
       let assetsCreated = 0;
       for (const { row } of c.assetCreates) {
         const categoryId = c.catByCode.get(row.categoryCode)!;
-        const prefix = String(parseInt(row.categoryCode, 10));
-        let seq = nextSeqByCategory.get(row.categoryCode);
+        const rowDeptId = row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null;
+        const deptPrefix = usesDeptAssetId(row.categoryCode) ? await deptPrefixOf(rowDeptId) : null;
+        const prefix = deptPrefix ? `${deptPrefix}${parseInt(row.categoryCode, 10)}` : String(parseInt(row.categoryCode, 10));
+        let seq = nextSeqByKey.get(prefix);
         if (!seq) {
-          const existingIds = await tx.asset.findMany({ where: { categoryId }, select: { assetId: true } });
-          const computed = computeNextAssetId(prefix, existingIds.map((a) => a.assetId));
+          const existingIds = (await tx.asset.findMany({ where: { categoryId }, select: { assetId: true } })).map((a) => a.assetId);
+          const computed = deptPrefix
+            ? computeNextDeptAssetId(row.categoryCode, deptPrefix, existingIds)
+            : computeNextAssetId(prefix, existingIds);
           const width = computed.length - prefix.length;
           seq = { prefix, next: parseInt(computed.slice(prefix.length), 10), width };
         }
         const assetId = `${seq.prefix}${String(seq.next).padStart(seq.width, "0")}`;
-        nextSeqByCategory.set(row.categoryCode, { ...seq, next: seq.next + 1 });
+        nextSeqByKey.set(prefix, { ...seq, next: seq.next + 1 });
 
         const status: StatusValue = (row.status.trim() ? parseStatusStrict(row.status) : "spare") ?? "spare";
         const assignedResolved = c.resolveAssignedTo(row.assignedTo);

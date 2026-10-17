@@ -138,9 +138,10 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   useEffect(() => {
     if (offChoice !== "direct" || !catCode) return;
     let active = true;
-    nextAssetId(catCode).then((id) => { if (active && id) setAssetId(id); }).catch(() => {});
+    // หมวด 01/02 รหัสผูกแผนก — คิดใหม่เมื่อเปลี่ยนแผนกด้วย ("" = แผนกนี้เดาไม่ได้ ล้างค่าเดิมที่เป็นของแผนกก่อน)
+    nextAssetId(catCode, form.deptId ? Number(form.deptId) : null).then((id) => { if (active) setAssetId(id); }).catch(() => {});
     return () => { active = false; };
-  }, [offChoice, catCode]);
+  }, [offChoice, catCode, form.deptId]);
 
   const done = (createdAssetId?: string) => {
     if (createdAssetId) {

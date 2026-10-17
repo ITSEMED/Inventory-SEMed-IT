@@ -19,6 +19,7 @@ import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
 import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
 import { assetIdTaken } from "@/lib/actions/assets";
+import { incrementAssetId, usesDeptAssetId } from "@/lib/asset-id";
 import { missingRequiredFields, type MissingField } from "@/lib/assets/required-check";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
@@ -134,14 +135,11 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
   useEffect(() => {
     const count = Math.max(0, quantity - 1);
     if (count === 0) { setExtraItems([]); return; }
+    // บวกเลขท้ายสุดของรหัส — เดิมตัดเลขหมวดออกเป็น prefix ซึ่งผิดกับรหัสผูกแผนก (16002015 → 26002016)
     const base = f.assetId.trim();
-    const prefix = String(parseInt(categoryCode, 10));
-    const width = base.length - prefix.length;
-    const startNum = width > 0 ? parseInt(base.slice(prefix.length), 10) : NaN;
     setExtraItems((prev) => Array.from({ length: count }, (_, i) => {
       if (prev[i]) return prev[i];
-      const genId = Number.isFinite(startNum) ? `${prefix}${String(startNum + i + 1).padStart(width, "0")}` : "";
-      return { assetId: genId, serialNo: "", remark: "" };
+      return { assetId: incrementAssetId(base, i + 1), serialNo: "", remark: "" };
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quantity]);
@@ -176,13 +174,32 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
     let active = true;
     getAddAssetFormData(categoryCode).then(({ nextId, options, customFields: cf, fieldConfig: c }) => {
       if (!active) return;
-      if (nextId) setF((s) => (s.assetId ? s : { ...s, assetId: nextId }));
+      if (nextId) setF((s) => { if (s.assetId) return s; autoIdRef.current = nextId; return { ...s, assetId: nextId }; });
       setOpts(options);
       setCustomFields(cf.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required })));
       setFieldConfig(c);
     });
     return () => { active = false; };
   }, [open, categoryCode]);
+
+  /**
+   * หมวด 01/02 รหัสผูกแผนก (16002014 = แผนก 1600) — เติมรหัสใหม่ทุกครั้งที่เปลี่ยนแผนก
+   * ทับเฉพาะตอนช่องว่างหรือยังเป็นค่าที่ระบบเติมให้รอบก่อน ถ้าผู้ใช้พิมพ์รหัสเองแล้วไม่แตะ
+   */
+  const autoIdRef = useRef("");
+  useEffect(() => {
+    if (!open || !usesDeptAssetId(categoryCode)) return;
+    let active = true;
+    nextAssetId(categoryCode, f.departmentId ? Number(f.departmentId) : null).then((id) => {
+      if (!active) return;
+      setF((s) => {
+        if (s.assetId.trim() !== "" && s.assetId !== autoIdRef.current) return s;
+        autoIdRef.current = id;
+        return { ...s, assetId: id };
+      });
+    });
+    return () => { active = false; };
+  }, [open, categoryCode, f.departmentId]);
 
   // ปุ่ม "คัดลอก" จากหน้ารายละเอียดอุปกรณ์ (asset-copy-button.tsx) เก็บฟอร์มไว้ก่อนพาไปหน้านี้
   // เช็คตอน mount ครั้งเดียว — ใช้ sessionStorage ไม่ใช้ query string (กัน prerender ตอน build)
@@ -277,7 +294,10 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
         // (ไม่เด้ง modal พิมพ์ป้ายซ้อน modal เพิ่มอุปกรณ์ทุกรอบ)
         setBatchCreated((b) => [...b, createdId]);
         setF(carryOverFields(f));
-        nextAssetId(categoryCode).then((id) => { if (id) setF((s) => ({ ...s, assetId: id })); });
+        nextAssetId(categoryCode, f.departmentId ? Number(f.departmentId) : null).then((id) => {
+          autoIdRef.current = id;
+          setF((s) => ({ ...s, assetId: id }));
+        });
       } else {
         setOpen(false);
         setF({ ...BLANK_ASSET_FORM });

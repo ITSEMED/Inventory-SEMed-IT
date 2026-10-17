@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap, requireAuth } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
-import { computeNextAssetId } from "@/lib/asset-id";
+import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { normSerial } from "@/lib/data-quality/predicates";
@@ -885,13 +885,23 @@ export async function assetIdTaken(assetId: string): Promise<boolean> {
   }
 }
 
-export async function nextAssetId(categoryCode: string): Promise<string> {
+/**
+ * หมวด 01/02 รหัสผูกแผนก (ดู DEPT_SCHEME_CATEGORIES ใน asset-id.ts) — ไม่ส่งแผนก หรือแผนกไม่เคยมีรหัส 8 หลัก
+ * → คืน "" ให้ผู้ใช้เลือกแผนก/พิมพ์เอง (ห้าม fallback ไปแบบเลขหมวดล้วน — นั่นคือบั๊กที่ออก 2018/2019)
+ */
+export async function nextAssetId(categoryCode: string, departmentId?: number | null): Promise<string> {
   try {
     await requireAuth();
     const category = await prisma.assetCategory.findUnique({ where: { code: categoryCode }, select: { id: true, code: true } });
     if (!category) return "";
-    const prefix = String(parseInt(category.code, 10));
     const rows = await prisma.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
+    if (usesDeptAssetId(category.code)) {
+      if (!departmentId) return "";
+      const deptRows = await prisma.asset.findMany({ where: { departmentId }, select: { assetId: true } });
+      const deptPrefix = deptAssetIdPrefix(deptRows.map((a) => a.assetId));
+      return deptPrefix ? computeNextDeptAssetId(category.code, deptPrefix, rows.map((a) => a.assetId)) : "";
+    }
+    const prefix = String(parseInt(category.code, 10));
     return computeNextAssetId(prefix, rows.map((a) => a.assetId));
   } catch {
     return "";
