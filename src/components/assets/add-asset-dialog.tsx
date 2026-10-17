@@ -25,6 +25,7 @@ import { useFormDraft } from "@/lib/use-form-draft";
 import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** ช่องบังคับที่เป็น dropdown ปิด (native <Select>) — ข้อความ error ใช้ "กรุณาเลือก..." แทน "กรุณากรอก..."
  * ให้ตรงกับวิธีที่ผู้ใช้ต้องโต้ตอบกับช่องนั้นจริง (ตามกติกา error-clarity ของฟอร์มอื่นในระบบ) */
@@ -430,7 +431,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { if (!v) cancelDialog(); }); }}>
-        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-2xl overflow-y-auto`}>
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); if (quantity > 1) submitBulk(); else submit("close"); }} className="contents">
 
@@ -518,7 +519,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
       </Dialog>
       {confirmDialog}
       <Dialog open={!!createdAssetIds} onOpenChange={(o) => !o && setCreatedAssetIds(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์สำเร็จ</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {createdAssetIds && createdAssetIds.length > 1 ? (

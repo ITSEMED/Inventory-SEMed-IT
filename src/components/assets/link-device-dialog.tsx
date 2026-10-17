@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { linkAssetToParent, searchLinkableDevices } from "@/lib/actions/links";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** ผูกอุปกรณ์ใดๆ เข้ากับอุปกรณ์นี้ในฐานะ "อุปกรณ์หลัก" — เปิดกว้างทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว
  * (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต ที่จับคู่กันเองโดยธรรมชาติ ไม่ผ่านคอม) */
@@ -50,7 +51,7 @@ export function LinkDeviceDialog({
         <Plus className="h-3.5 w-3.5" /> ผูกอุปกรณ์
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>ผูกอุปกรณ์เข้ากับรายการนี้</DialogTitle>
             <DialogDescription>ค้นหาอุปกรณ์ที่ยังไม่ถูกผูก</DialogDescription>

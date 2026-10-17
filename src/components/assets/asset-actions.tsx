@@ -33,6 +33,7 @@ import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
 import type { WipeMethod, RepairOutcome, ClaimOutcome, RepairType } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
@@ -426,7 +427,7 @@ export function AssetActions({
 
       {/* เบิก */}
       <Dialog open={open === "issue"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "issue" : null)); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>{hasUser ? "โอนอุปกรณ์ให้ผู้ใช้คนใหม่" : "เบิกอุปกรณ์"}</DialogTitle>
             <DialogDescription>{hasUser ? "ย้ายผู้ถือครองไปยังพนักงานคนใหม่ทันที (ไม่ต้องคืนเข้าคลังก่อน) — ระบบบันทึกประวัติจากคนเดิม→คนใหม่ให้อัตโนมัติ" : "จ่ายอุปกรณ์ให้พนักงาน/แผนก และบันทึกประวัติการเบิก"}</DialogDescription>
@@ -469,7 +470,7 @@ export function AssetActions({
 
       {/* คืน */}
       <Dialog open={open === "return"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "return" : null)); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>คืนอุปกรณ์เข้าคลัง</DialogTitle>
             <DialogDescription>คืนอุปกรณ์กลับเข้าคลัง สถานะจะเปลี่ยนเป็น “สำรอง”</DialogDescription>
@@ -504,7 +505,7 @@ export function AssetActions({
       {/* รับกลับจากซ่อม — ฟิลด์ต้องเท่ากับปุ่ม "รับคืน" ที่หน้า /repairs ไม่งั้นใบซ่อมที่ปิดจากทางนี้
           จะไม่มีค่าซ่อมจริง/ผลการซ่อม/ผู้รับคืน แล้วรายงานค่าซ่อมนับขาดไปเงียบ ๆ */}
       <Dialog open={open === "receive"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "receive" : null)); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>รับกลับจากซ่อม</DialogTitle>
             <DialogDescription>ปิดใบซ่อมที่ค้างอยู่และคืนอุปกรณ์เข้าคลัง</DialogDescription>
@@ -570,7 +571,7 @@ export function AssetActions({
 
       {/* แจ้งสูญหาย */}
       <Dialog open={open === "lost"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "lost" : null)); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์สูญหาย</DialogTitle>
             <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “สูญหาย” และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>
@@ -597,7 +598,7 @@ export function AssetActions({
       {/* แจ้งชำรุด — ฟอร์มเดียวกับ report-defect-dialog.tsx (หน้า /defects) เพื่อให้กรอกจากหน้าเครื่องได้ตรง
           ไม่ต้องอ้อมไปค้นหาเครื่องซ้ำอีกรอบ */}
       <Dialog open={open === "retire"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "retire" : null)); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์ชำรุด / ปลดระวาง</DialogTitle>
             <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ชำรุด” ปลดผู้ใช้งาน และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>

@@ -7,3 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 /** ใส่เป็น className ของกล่องที่ครอบ .nasx ในทุกหน้าที่ใช้ธีมนี้ (รวม loading.tsx) */
 export const nxFontVars = `${geist.variable} ${geistMono.variable}`;
+
+/** className ของหน้าต่าง (DialogContent) ที่เปิดจากหน้าธีมนี้ — ตัวแปรฟอนต์ + ธงให้ nx-theme.css ใช้ฟอนต์เดียวกับหน้า
+ *  (หน้าต่างถูก portal ไปที่ body นอกกล่องที่ใส่ nxFontVars ไว้ จึงต้องส่งตัวแปรฟอนต์มาเอง) */
+export const NX_DLG = `${nxFontVars} nx-dlg`;

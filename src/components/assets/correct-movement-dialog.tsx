@@ -21,6 +21,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { correctMovement } from "@/lib/actions/assets";
 import type { MovementItem } from "./movement-timeline";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 /** ชนิดที่แก้ได้ — ตรงกับที่ correctMovement() รับ (ไม่มี lost เพราะมีหน้า /defects ของตัวเอง) */
 const CORRECTABLE = ["assign", "transfer", "return", "receive", "repair_out", "repair_in", "retire"] as const;
@@ -122,7 +123,7 @@ export function CorrectMovementDialog({
   return (
     <>
     <Dialog open={movement != null} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">

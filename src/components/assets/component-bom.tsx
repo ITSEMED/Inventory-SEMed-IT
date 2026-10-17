@@ -33,6 +33,7 @@ import {
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
 import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type ComponentRow = {
   id: number;
@@ -417,7 +418,7 @@ export function ComponentBom({
       <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={openAdd}>เพิ่มชิ้นส่วน</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] max-w-2xl overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
           </DialogHeader>
@@ -505,7 +506,7 @@ function SendComponentDialog({ row, vendors, assetIdStr, onClose, onDone }: { ro
   if (createdTicketNo) {
     return (
       <Dialog open onOpenChange={(o) => { if (!o) onDone(); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>เปิดใบซ่อมแล้ว — {createdTicketNo}</DialogTitle>
           </DialogHeader>
@@ -531,7 +532,7 @@ function SendComponentDialog({ row, vendors, assetIdStr, onClose, onDone }: { ro
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={`${NX_DLG} max-w-lg`}>
         <DialogHeader>
           <DialogTitle>ส่งซ่อม / เคลม — {label}</DialogTitle>
         </DialogHeader>

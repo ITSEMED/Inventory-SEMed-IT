@@ -21,6 +21,7 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { QuickAddPopover } from "@/components/ui/quick-add-popover";
 import { createEmployee } from "@/lib/actions/masterdata";
 import { createVendor } from "@/lib/actions/vendor";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type Option = { id: number; name: string };
 type TicketOption = { id: number; ticketNo: string };
@@ -209,7 +210,7 @@ export function PrinterTonerHistory({
       <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={() => setOpen(true)}>บันทึกการเปลี่ยนหมึก</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>บันทึกการเปลี่ยนหมึก</DialogTitle>
             <DialogDescription>บันทึกการเปลี่ยนหมึก/ตลับ เพื่อคิดต้นทุนหมึกต่อเครื่อง</DialogDescription>

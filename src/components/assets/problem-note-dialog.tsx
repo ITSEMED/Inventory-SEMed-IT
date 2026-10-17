@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createProblemNote, markProblemNoteResolved } from "@/lib/actions/asset-problem-notes";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 export type NoteKind = "problem" | "note";
 
@@ -131,7 +132,7 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
       </div>
 
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader><DialogTitle>{kind === "note" ? "เพิ่มโน้ตทั่วไป" : "บันทึกสาเหตุที่แท้จริง"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">

@@ -19,6 +19,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement, updateUpsType } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 type CurrentDetail = {
   batterySerialNo: string | null;
@@ -237,7 +238,7 @@ function AddForgottenBatteryButton({
     <>
       <button type="button" className="nxai-btn sm ghost" onClick={() => setOpen(true)}>เพิ่มก้อนที่ลืมใส่</button>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>เพิ่มแบตที่ลืมใส่</DialogTitle>
             <DialogDescription>เพิ่มแบตอีกก้อนเข้ารายการเปลี่ยนนี้ ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน</DialogDescription>
@@ -542,7 +543,7 @@ export function UpsBatteryHistory({
       <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={() => setOpen(true)}>บันทึกการเปลี่ยนแบต</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={NX_DLG}>
           <DialogHeader>
             <DialogTitle>บันทึกการเปลี่ยนแบตเตอรี่ UPS</DialogTitle>
             <DialogDescription>กรอกข้อมูลการเปลี่ยนแบตครั้งนี้ ระบบจะอัปเดตวันครบกำหนดถัดไปให้อัตโนมัติ</DialogDescription>

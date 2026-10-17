@@ -15,6 +15,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { updateDisposal } from "@/lib/actions/assets";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import type { WipeMethod } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
@@ -52,7 +53,7 @@ export function DisposalRowActions({ id, wipeMethod, destination, verifiedByEmai
         <Pencil aria-hidden="true" />แก้ไข
       </button>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={`${NX_DLG} max-w-md`}>
           <DialogHeader><DialogTitle>แก้ไขบันทึกการปลดระวาง</DialogTitle></DialogHeader>
           <form onSubmit={save} className="contents">
             <div className="grid gap-3">

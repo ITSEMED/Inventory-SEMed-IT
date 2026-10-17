@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { searchAssetsAny, resolveScanToAssetHit } from "@/lib/actions/lookups";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import type { AssetStatus } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 // dynamic เพราะ html5-qrcode (~250KB) อยู่หลังนี้ — AssetPicker mount ในหลายจุดรวมทั้งซ้ำหลายแถวในหน้า
 // รายการ (เช่น OpenRepairDialog ใน /repairs) ไม่อยาก bundle เข้าไปเลยทั้งที่ไม่เคยกดสแกน
@@ -187,7 +188,7 @@ export function AssetPicker({
       </div>
       {scanFeedback && <p className="mt-1 text-2xs text-destructive">{scanFeedback}</p>}
       <Dialog open={scanOpen} onOpenChange={setScanOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={`${NX_DLG} max-w-md`}>
           <DialogHeader>
             <DialogTitle>สแกนบาร์โค้ดค้นหาอุปกรณ์</DialogTitle>
             <DialogDescription>เล็งกล้องไปที่บาร์โค้ดบนสติ๊กเกอร์อุปกรณ์</DialogDescription>

@@ -20,6 +20,7 @@ import { getTransferOutFacts } from "@/lib/actions/lookups";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import type { WipeMethod } from "@prisma/client";
+import { NX_DLG } from "@/styles/nx-fonts";
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 type Facts = NonNullable<Awaited<ReturnType<typeof getTransferOutFacts>>>;
@@ -113,7 +114,7 @@ export function TransferOutDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, onOpenChange); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto sm:max-w-2xl`}>
           <DialogHeader>
             <DialogTitle>โอนอุปกรณ์ออกนอกองค์กร</DialogTitle>
             <DialogDescription>ใช้เมื่อยกให้หรือขายเครื่องที่ยังใช้งานได้ให้หน่วยงานอื่น เครื่องจะออกจากทะเบียนใช้งาน แต่ประวัติทั้งหมดยังอยู่</DialogDescription>
