@@ -129,13 +129,13 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
 // ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
 export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:create");
+    const { email } = await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
     if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
 
-    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
+    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, email: true } });
     const path = `users/${userId}/photo-${Date.now()}.${extFor(file)}`;
     await uploadObject(path, file, "image");
     if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
@@ -143,6 +143,7 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
     // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
     const linkedEmp = await prisma.appUser.findUnique({ where: { id: userId }, select: { employeeId: true } });
     if (linkedEmp?.employeeId) await prisma.employee.update({ where: { id: linkedEmp.employeeId }, data: { photoPath: path } }).catch(() => {});
+    await logAudit({ entity: "user", entityId: userId, entityRef: user.email, action: "update", byEmail: email, summary: user.photoPath ? "เปลี่ยนรูปผู้ใช้งาน" : "เพิ่มรูปผู้ใช้งาน" });
 
     revalidatePath("/settings");
     return { ok: true };
@@ -153,19 +154,20 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
 
 export async function uploadEmployeePhoto(employeeId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:create");
+    const { email } = await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
     if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
 
-    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { photoPath: true } });
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { photoPath: true, fullName: true } });
     const path = `employees/${employeeId}/photo-${Date.now()}.${extFor(file)}`;
     await uploadObject(path, file, "image");
     if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
     // ซิงก์รูปไปยังผู้ใช้ที่ผูกกัน
     await prisma.appUser.updateMany({ where: { employeeId }, data: { photoPath: path } }).catch(() => {});
+    await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "update", byEmail: email, summary: emp.photoPath ? "เปลี่ยนรูปพนักงาน" : "เพิ่มรูปพนักงาน" });
 
     revalidatePath("/settings");
     return { ok: true };
@@ -212,15 +214,16 @@ export async function createClipUploadTicket(
  *  posterPath ไม่บังคับ — เผื่อ browser จับภาพเฟรมแรกไม่สำเร็จ (เช่นไม่รองรับ) ก็ยังบันทึกคลิปได้ปกติ แค่ไม่มีภาพตัวอย่าง */
 export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("performance:update");
+    const { email } = await requireCap("performance:update");
     if (!path.startsWith(`employees/${employeeId}/clip-`)) return { ok: false, error: "path ไม่ถูกต้อง" };
     if (posterPath && !posterPath.startsWith(`employees/${employeeId}/clip-poster-`)) return { ok: false, error: "poster path ไม่ถูกต้อง" };
 
-    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true } });
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true, fullName: true } });
     const stale = [emp.clipPath && emp.clipPath !== path ? emp.clipPath : null, emp.clipPosterPath && emp.clipPosterPath !== posterPath ? emp.clipPosterPath : null]
       .filter((p): p is string => !!p);
     if (stale.length) await removeObjects(stale).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path, clipPosterPath: posterPath ?? null } });
+    await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "update", byEmail: email, summary: emp.clipPath ? "เปลี่ยนคลิปโปรไฟล์" : "เพิ่มคลิปโปรไฟล์" });
 
     revalidatePath("/performance");
     return { ok: true };
@@ -231,11 +234,12 @@ export async function confirmEmployeeClip(employeeId: number, path: string, post
 
 export async function removeEmployeeClip(employeeId: number): Promise<ActionResult> {
   try {
-    await requireCap("performance:update");
-    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true } });
+    const { email } = await requireCap("performance:update");
+    const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true, fullName: true } });
     const stale = [emp.clipPath, emp.clipPosterPath].filter((p): p is string => !!p);
     if (stale.length) await removeObjects(stale).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null, clipPosterPath: null } });
+    if (emp.clipPath) await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "update", byEmail: email, summary: "ลบคลิปโปรไฟล์" });
     revalidatePath("/performance");
     return { ok: true };
   } catch (e) {
@@ -245,10 +249,11 @@ export async function removeEmployeeClip(employeeId: number): Promise<ActionResu
 
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
+    const { email } = await requireCap("asset:update");
+    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, email: true } });
     if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });
+    if (user.photoPath) await logAudit({ entity: "user", entityId: userId, entityRef: user.email, action: "update", byEmail: email, summary: "ลบรูปผู้ใช้งาน" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
@@ -282,6 +287,8 @@ export async function uploadMovementAttachment(
         uploadedByEmail: email,
       },
     });
+    const mv = await prisma.assetMovement.findUnique({ where: { id: movementId }, select: { asset: { select: { assetId: true } } } });
+    await logAudit({ entity: "asset_movement", entityId: movementId, entityRef: mv?.asset.assetId, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     revalidatePath("/assets/item/[assetId]", "page");
     revalidatePath("/movements");
     return { ok: true };
@@ -308,6 +315,8 @@ export async function uploadRepairAttachment(
     await prisma.repairAttachment.create({
       data: { repairTicketId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null, uploadedByEmail: email },
     });
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: repairTicketId }, select: { ticketNo: true } });
+    await logAudit({ entity: "repair", entityId: repairTicketId, entityRef: ticket?.ticketNo, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     revalidatePath("/repairs");
     return { ok: true };
   } catch (e) {
@@ -317,10 +326,11 @@ export async function uploadRepairAttachment(
 
 export async function removeRepairAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const att = await prisma.repairAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("asset:update");
+    const att = await prisma.repairAttachment.findUniqueOrThrow({ where: { id }, include: { ticket: { select: { ticketNo: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.repairAttachment.delete({ where: { id } });
+    await logAudit({ entity: "repair", entityId: att.repairTicketId, entityRef: att.ticket.ticketNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/repairs");
     return { ok: true };
   } catch (e) {
@@ -387,6 +397,8 @@ export async function uploadLoanAttachment(
     await prisma.assetLoanAttachment.create({
       data: { loanId, phase, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    const loan = await prisma.assetLoan.findUnique({ where: { id: loanId }, select: { loanNo: true } });
+    await logAudit({ entity: "loan", entityId: loanId, entityRef: loan?.loanNo, action: "update", byEmail: email, summary: `แนบไฟล์ (${phase === "handover" ? "ส่งมอบ" : "รับคืน"}): ${file.name.slice(0, 120)}` });
     revalidatePath("/loans");
     return { ok: true };
   } catch (e) {
@@ -396,10 +408,11 @@ export async function uploadLoanAttachment(
 
 export async function removeLoanAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const att = await prisma.assetLoanAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("asset:update");
+    const att = await prisma.assetLoanAttachment.findUniqueOrThrow({ where: { id }, include: { loan: { select: { loanNo: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.assetLoanAttachment.delete({ where: { id } });
+    await logAudit({ entity: "loan", entityId: att.loanId, entityRef: att.loan.loanNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/loans");
     return { ok: true };
   } catch (e) {
@@ -421,6 +434,8 @@ export async function uploadContractAttachment(contractId: number, formData: For
     await prisma.contractAttachment.create({
       data: { contractId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    const contract = await prisma.contract.findUnique({ where: { id: contractId }, select: { contractNo: true } });
+    await logAudit({ entity: "contract", entityId: contractId, entityRef: contract?.contractNo, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     // /contracts + /contracts/[contractNo] เป็น unstable_cache (60s) ตั้งแต่ 2569-09-23 —
     // revalidatePath อย่างเดียวไม่ล้าง Data Cache ให้ ต้อง updateTag คู่กันเสมอ ไม่งั้นหน้ารายการยัง
     // เห็นจำนวนไฟล์แนบเดิมค้างอยู่จนกว่าจะครบ 60 วิ
@@ -450,6 +465,7 @@ export async function uploadCapaAttachment(capaActionId: number, formData: FormD
     await prisma.capaAttachment.create({
       data: { capaActionId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    await logAudit({ entity: "rca_case", entityId: action.rcaCaseId, entityRef: action.rcaCase.caseNo, action: "update", byEmail: email, summary: `แนบหลักฐานมาตรการ: ${file.name.slice(0, 120)}` });
     revalidatePath(`/rca/${action.rcaCase.caseNo}`);
     return { ok: true };
   } catch (e) {
@@ -459,11 +475,12 @@ export async function uploadCapaAttachment(capaActionId: number, formData: FormD
 
 export async function removeCapaAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("rca:update");
-    const att = await prisma.capaAttachment.findUniqueOrThrow({ where: { id }, include: { action: { select: { rcaCase: { select: { caseNo: true, status: true } } } } } });
+    const { email } = await requireCap("rca:update");
+    const att = await prisma.capaAttachment.findUniqueOrThrow({ where: { id }, include: { action: { select: { rcaCaseId: true, rcaCase: { select: { caseNo: true, status: true } } } } } });
     if (att.action.rcaCase.status === "closed" || att.action.rcaCase.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว ลบไฟล์ไม่ได้" };
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.capaAttachment.delete({ where: { id } });
+    await logAudit({ entity: "rca_case", entityId: att.action.rcaCaseId, entityRef: att.action.rcaCase.caseNo, action: "update", byEmail: email, summary: `ลบหลักฐานมาตรการ: ${att.fileName ?? ""}`.trim() });
     revalidatePath(`/rca/${att.action.rcaCase.caseNo}`);
     return { ok: true };
   } catch (e) {
@@ -544,10 +561,11 @@ export async function removePriceQuoteAttachment(id: number): Promise<ActionResu
 
 export async function removeContractAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("contract:update");
-    const att = await prisma.contractAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("contract:update");
+    const att = await prisma.contractAttachment.findUniqueOrThrow({ where: { id }, include: { contract: { select: { contractNo: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.contractAttachment.delete({ where: { id } });
+    await logAudit({ entity: "contract", entityId: att.contractId, entityRef: att.contract.contractNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/vendors");
     revalidatePath("/contracts", "layout");
     updateTag(PAGE_CACHE_TAGS.contracts);
@@ -564,13 +582,15 @@ export async function uploadKbAttachment(kbArticleId: number, formData: FormData
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    await requireCap("kb:create");
+    const { email } = await requireCap("kb:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `kb/${kbArticleId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
     await prisma.kbAttachment.create({
       data: { kbArticleId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null },
     });
+    const article = await prisma.kbArticle.findUnique({ where: { id: kbArticleId }, select: { articleCode: true } });
+    await logAudit({ entity: "kb_article", entityId: kbArticleId, entityRef: article?.articleCode, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     revalidatePath("/kb");
     return { ok: true };
   } catch (e) {
@@ -580,10 +600,11 @@ export async function uploadKbAttachment(kbArticleId: number, formData: FormData
 
 export async function removeKbAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("kb:update");
-    const att = await prisma.kbAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("kb:update");
+    const att = await prisma.kbAttachment.findUniqueOrThrow({ where: { id }, include: { article: { select: { articleCode: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.kbAttachment.delete({ where: { id } });
+    await logAudit({ entity: "kb_article", entityId: att.kbArticleId, entityRef: att.article.articleCode, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/kb");
     return { ok: true };
   } catch (e) {
@@ -593,10 +614,11 @@ export async function removeKbAttachment(id: number): Promise<ActionResult> {
 
 export async function removeMovementAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("asset:update");
+    const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id }, include: { movement: { select: { asset: { select: { assetId: true } } } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.movementAttachment.delete({ where: { id } });
+    await logAudit({ entity: "asset_movement", entityId: att.movementId, entityRef: att.movement.asset.assetId, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -673,6 +695,7 @@ export async function saveMySignature(dataUrl: string): Promise<ActionResult> {
     if (user.signaturePath) await removeObjects([user.signaturePath]).catch(() => {});
 
     await prisma.appUser.update({ where: { id: user.id }, data: { signaturePath: path } });
+    await logAudit({ entity: "user", entityId: user.id, entityRef: op.email, action: "update", byEmail: op.email, summary: user.signaturePath ? "เปลี่ยนลายเซ็นประจำตัว" : "ตั้งลายเซ็นประจำตัว" });
     revalidatePath("/profile");
     return { ok: true };
   } catch (e) {
@@ -688,6 +711,7 @@ export async function deleteMySignature(): Promise<ActionResult> {
     if (!user) return { ok: false, error: "ไม่พบบัญชีผู้ใช้งาน" };
     if (user.signaturePath) await removeObjects([user.signaturePath]).catch(() => {});
     await prisma.appUser.update({ where: { id: user.id }, data: { signaturePath: null, showSignatureImage: false } });
+    if (user.signaturePath) await logAudit({ entity: "user", entityId: user.id, entityRef: op.email, action: "update", byEmail: op.email, summary: "ลบลายเซ็นประจำตัว" });
     revalidatePath("/profile");
     return { ok: true };
   } catch (e) {
@@ -702,6 +726,7 @@ export async function setShowSignatureImage(show: boolean): Promise<ActionResult
     const op = await requireAuth();
     if (!op.email) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
     await prisma.appUser.update({ where: { email: op.email }, data: { showSignatureImage: show } });
+    await logAudit({ entity: "user", entityRef: op.email, action: "update", byEmail: op.email, summary: show ? "เปิดการแสดงภาพลายเซ็นบนเอกสาร" : "ปิดการแสดงภาพลายเซ็นบนเอกสาร" });
     revalidatePath("/profile");
     return { ok: true };
   } catch (e) {
@@ -723,6 +748,8 @@ export async function uploadSoftwareRegisterAttachment(entryId: number, formData
     await prisma.softwareRegisterAttachment.create({
       data: { entryId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    const entry = await prisma.softwareRegisterEntry.findUnique({ where: { id: entryId }, select: { registrationNo: true } });
+    await logAudit({ entity: "software_register_entry", entityId: entryId, entityRef: entry?.registrationNo, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     revalidatePath("/software/register");
     return { ok: true };
   } catch (e) {
@@ -732,10 +759,11 @@ export async function uploadSoftwareRegisterAttachment(entryId: number, formData
 
 export async function removeSoftwareRegisterAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:update");
-    const att = await prisma.softwareRegisterAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("software:update");
+    const att = await prisma.softwareRegisterAttachment.findUniqueOrThrow({ where: { id }, include: { entry: { select: { registrationNo: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.softwareRegisterAttachment.delete({ where: { id } });
+    await logAudit({ entity: "software_register_entry", entityId: att.entryId, entityRef: att.entry.registrationNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/software/register");
     return { ok: true };
   } catch (e) {
@@ -757,6 +785,8 @@ export async function uploadBudgetProjectAttachment(projectId: number, formData:
     await prisma.budgetProjectAttachment.create({
       data: { projectId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    const project = await prisma.budgetProject.findUnique({ where: { id: projectId }, select: { name: true } });
+    await logAudit({ entity: "budget_project", entityId: projectId, action: "update", byEmail: email, summary: `แนบไฟล์ในโครงการ "${project?.name ?? projectId}": ${file.name.slice(0, 120)}` });
     revalidatePath("/budget/projects");
     return { ok: true };
   } catch (e) {
@@ -766,10 +796,11 @@ export async function uploadBudgetProjectAttachment(projectId: number, formData:
 
 export async function removeBudgetProjectAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("budget:update");
-    const att = await prisma.budgetProjectAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("budget:update");
+    const att = await prisma.budgetProjectAttachment.findUniqueOrThrow({ where: { id }, include: { project: { select: { name: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.budgetProjectAttachment.delete({ where: { id } });
+    await logAudit({ entity: "budget_project", entityId: att.projectId, action: "update", byEmail: email, summary: `ลบไฟล์แนบในโครงการ "${att.project.name}": ${att.fileName ?? ""}`.trim() });
     revalidatePath("/budget/projects");
     return { ok: true };
   } catch (e) {
