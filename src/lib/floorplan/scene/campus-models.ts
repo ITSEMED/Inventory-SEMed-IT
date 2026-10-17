@@ -144,12 +144,10 @@ function bake(root: THREE.Object3D, car: boolean, drop?: string): Baked {
   return { parts, size: box.getSize(new THREE.Vector3()) };
 }
 
-/** โหลดโมเดลทั้งชุด (ครั้งเดียวต่อหน้า) — คืน true เมื่อมีโมเดลให้ใช้ · false เมื่อโหลดไม่ได้ (ผู้เรียกใช้รูปทรงเดิมต่อ) */
+/** โหลดโมเดลรถแบบรวมสีทั้งชุด (~3 MB ครั้งเดียวต่อหน้า) — คืน true เมื่อมีโมเดลให้ใช้ · false เมื่อโหลดไม่ได้ (ผู้เรียกใช้รูปทรงเดิมต่อ) · โมเดลละเอียดโหลดแยกที่ loadDetailModels */
 export function loadCampusModels(): Promise<boolean> {
   if (pending) return pending;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // รถแบบคมชัดโหลดแยก: โหลดไม่ได้ = ใช้แบบรวมสี (FILES) ต่อ ไม่ทำให้ชุดหลักล้ม
-  void Promise.all(Object.entries(HQ_FILES).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, BAKED_HQ.has(key) ? prepBaked(g.scene) : CENTER_HQ.has(key) ? centered(prepHQ(g.scene).root) : prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } })).then(() => { hqDone = true; hqListeners.forEach((f) => f()); hqListeners.length = 0; });
   pending = Promise.all(Object.entries(FILES).map(async ([key, f]) => { const g = await loader.loadAsync(`/models/floorplan/${f.file}.glb`); baked.set(key, bake(g.scene, !!f.car, f.drop)); }))
     .then(() => true)
     .catch(() => { baked.clear(); return false; });
@@ -157,6 +155,25 @@ export function loadCampusModels(): Promise<boolean> {
 }
 
 export const campusModelsReady = () => baked.size === Object.keys(FILES).length;
+
+/**
+ * โมเดลละเอียด (รถบริษัทคมชัด ร้านในปั๊ม ของตกแต่ง สุนัข) — ปิด = ทุกตัวคืน null ผู้เรียกวาดรูปทรงสำรอง (poly) และไม่เริ่มโหลดไฟล์ (ผู้ใช้สั่ง 2569-10-17)
+ * ฉากปิดไว้ตอนเปิดหน้า (พร้อมใช้ใน ~4–5 วิ แทน 13–19 วิ — ไฟล์ละเอียดรวม ~80 MB, ร้านในปั๊มสองไฟล์ 2.2 ล้านสามเหลี่ยม) แล้วเปิดเมื่อ loadDetailModels ครบ · ระดับภาพ "ต่ำ" ปิดตลอด
+ */
+let detail = false;
+export const modelDetail = () => detail;
+export function setModelDetail(on: boolean) { detail = on; }
+let hqPending: Promise<void> | null = null;
+/** โหลดโมเดลละเอียดที่ฉากต้องใช้ให้ครบ (รถคมชัด + ร้านในปั๊มทุกครั้ง · ของตกแต่ง/สุนัขตามชนิดใน keys) — โหลดไม่ได้ก็ resolve (ใช้รูปทรงสำรองต่อ) · ไม่แตะสวิตช์ detail */
+export function loadDetailModels(keys: Iterable<string>): Promise<void> {
+  if (!hqPending) {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    hqPending = Promise.all(Object.entries(HQ_FILES).map(async ([key, file]) => { try { const g = await loader.loadAsync(`/models/floorplan/hq/${file}.glb`); hqScenes.set(key, BAKED_HQ.has(key) ? prepBaked(g.scene) : CENTER_HQ.has(key) ? prepHQ(g.scene, true) : prepHQ(g.scene)); } catch { /* ใช้แบบรวมสี */ } }))
+      .then(() => { hqDone = true; hqListeners.forEach((f) => f()); hqListeners.length = 0; });
+  }
+  const want = [...new Set(keys)].filter((k) => DECOR_FILES[k] || ANIMATED_FILES[k]);
+  return Promise.all([hqPending, ...want.map((k) => (ANIMATED_FILES[k] ? startAnimated(k) : startDecor(k)))]).then(() => {});
+}
 
 /**
  * รถของบริษัทแบบคมชัด (ผู้ใช้สั่ง 2569-10-14: รถบริษัทให้คมชัด รถทั่วไปขอแค่ไม่แตก) — เก็บลายผิวและวัสดุของไฟล์ไว้ ไม่รวมสีแบบ FILES
@@ -200,7 +217,7 @@ function markShared(root: THREE.Object3D) {
   // forceSinglePass: วัสดุโปร่งแสงสองหน้า three วาดสองรอบ (หลัง แล้วหน้า) และสั่ง needsUpdate ทุกรอบ = หาชุด shader ใหม่ทุกการวาด (กระจก/ไฟของรถคมชัด — วัดได้ ~120 ms ต่อ 4 วิ 2569-10-16)
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of ([] as THREE.Material[]).concat(m.material)) { x.userData.shared = true; x.forceSinglePass = true; for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).userData.shared = true; } });
 }
-function prepHQ(root: THREE.Object3D) {
+function prepHQ(root: THREE.Object3D, center = false) {
   root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; for (const mat of ([] as THREE.Material[]).concat(m.material)) { const s = mat as THREE.MeshStandardMaterial; if (!s.isMeshStandardMaterial) continue;
     // วัสดุที่ไฟล์ตั้งเป็นโปร่งแสง (BLEND) แต่ทึบเต็มและไม่มีภาพ: ตัวโหลดปิด depthWrite ไว้ แล้วระบบจางของฉาก (setAlpha) สลับเป็นทึบภายหลัง = วัสดุทึบที่ไม่เขียนความลึก
     // ของที่วาดทีหลังทับทั้งแผ่น — สีตัวถัง BYD Dolphin (CarPaint_1) ประตู/บังโคลน/กันชนมองทะลุเห็นข้างในและหญ้าข้างหลัง ต่างกันไปตามลำดับคอมไพล์ (2569-10-16)
@@ -213,7 +230,10 @@ function prepHQ(root: THREE.Object3D) {
     s.userData.base = s.opacity; if (vehicleEnv) { s.envMap = vehicleUltra ? null : vehicleEnv; s.envMapIntensity = envK(); } hqMats.add(s); } });
   mergeByMaterial(root); markShared(root);
   // precise: กรอบจากจุดยอดจริง — แบบเร็วใช้กรอบของชิ้นที่หมุนเอียงแล้วขยายเป็นกรอบใหญ่ (ห้าง 153 × 144 ม. ทั้งที่ของจริง 118 × 90 — ขนาดในคลังของวางเคยตั้งตามกรอบนี้ กรอบเลือกจึงใหญ่กว่าห้างที่เห็น)
-  const box = new THREE.Box3().setFromObject(root, true); return { root, size: box.getSize(new THREE.Vector3()) };
+  const box = new THREE.Box3().setFromObject(root, true);
+  // center: ย้ายกลางฐานมาที่ 0 ด้วยกรอบเดียวกัน (เดิมห่อด้วย centered() ที่หากรอบละเอียดซ้ำอีกรอบ — mini-mart 1.76 ล้านสามเหลี่ยม ~0.25 วิต่อรอบ บล็อกหน้า)
+  if (center) { const c = box.getCenter(new THREE.Vector3()); root.position.sub(new THREE.Vector3(c.x, box.min.y, c.z)); const g = new THREE.Group(); g.add(root); return { root: g as THREE.Object3D, size: box.getSize(new THREE.Vector3()) }; }
+  return { root, size: box.getSize(new THREE.Vector3()) };
 }
 /**
  * กลางคืนหรี่ภาพอบแสงตามชื่อวัสดุของไฟล์ (แสงในไฟล์เป็นกลางวัน ไม่หรี่ = ผนังสว่างเหมือนเรืองแสงตัดกับฟ้ามืด):
@@ -304,6 +324,7 @@ function startAnimated(key: string): Promise<void> {
 }
 /** สัตว์หนึ่งตัว: Object3D ใหม่ หัวหัน +x ของของวาง ยาว len เมตร ฐาน y = 0 + mixer และคลิปตามชื่อ · ยังไม่โหลด = null (เริ่มโหลดให้) */
 export function campusAnimated(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[]; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip> } | null {
+  if (!detail) return null;
   const h = animScenes.get(key); if (!h) { void startAnimated(key); return null; }
   const inner = cloneSkinned(h.scene); inner.scale.multiplyScalar(len / Math.max(h.size.z, 1e-6)); inner.rotation.y = Math.PI / 2;
   const obj = new THREE.Group(); obj.add(inner); const mats: THREE.Material[] = [];
@@ -314,7 +335,7 @@ export function campusAnimated(key: string, len: number): { obj: THREE.Object3D;
 export const loadDecor = (keys: Iterable<string>): Promise<void> => Promise.all([...new Set(keys)].map((k) => (ANIMATED_FILES[k] ? startAnimated(k) : startDecor(k)))).then(() => {});
 /** ของตกแต่งหนึ่งชิ้นยาว len เมตรตามแกน x ของของวาง (หน้ารถหัน +x) · null = ยังโหลดไม่เสร็จ/โหลดไม่ได้ (เริ่มโหลดให้) */
 export function campusDecor(key: string, len: number): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
-  const spec = DECOR_FILES[key]; if (!spec || hqOff) return null;
+  const spec = DECOR_FILES[key]; if (!spec || hqOff || !detail) return null;
   const h = decorScenes.get(key);
   if (!h) { void startDecor(key); return null; }
   const inner = h.root.clone(true);
@@ -323,7 +344,7 @@ export function campusDecor(key: string, len: number): { obj: THREE.Object3D; ma
 }
 
 export function campusModelHQ(key: string, len: number, mid = false): { obj: THREE.Object3D; mats: THREE.Material[] } | null {
-  const h = hqOff ? undefined : (mid ? midScenes : hqScenes).get(key); if (!h) return null;
+  const h = hqOff || !detail ? undefined : (mid ? midScenes : hqScenes).get(key); if (!h) return null;
   const inner = h.root.clone(true), k = len / Math.max(h.size.z, 1e-6); inner.scale.setScalar(k); inner.rotation.y = Math.PI / 2;
   const obj = new THREE.Group(); obj.add(inner); return { obj, mats: [...hqMats, ...bakedMats] };
 }

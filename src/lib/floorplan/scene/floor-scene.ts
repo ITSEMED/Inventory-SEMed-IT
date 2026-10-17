@@ -34,7 +34,7 @@ import { WALK_SPEED } from "../person-pose.pure";
 import { PROP_BY_TYPE, PROP_COLORS, PROP_SNAP, type PropMat } from "../props.pure";
 import { buildRealExteriors, EAVE_LIGHTS, REAL_HOME, type RealCode } from "./exterior-real";
 import { buildBuildingSkin, buildCampusEnv, buildCampusProps, campusLand, tickVehicleLod, type EnvPart } from "./campus-env";
-import { campusDecor, DECOR_FILES, isShared, campusModelsReady, hqModelsReady, loadCampusModels, loadDecor, loadVehicleHQ, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
+import { campusDecor, DECOR_FILES, isShared, campusModelsReady, loadCampusModels, loadDetailModels, loadVehicleHQ, modelDetail, setModelDetail, vehicleHQWarmSet, onDecorReady, onHQModelsReady, setVehicleEnvironment, setVehicleNight, setVehicleUltra } from "./campus-models";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CAMPUS_PROP_BY_TYPE, CAMPUS_SNAP, campusDragsDirect, isCampusGround, pickCampusProp, type CampusProp } from "../campus-props.pure";
 import { buildCrowd, type Crowd, type PersonSpec } from "./people";
@@ -133,6 +133,8 @@ export interface FloorSceneHandle {
   setDark(dark: boolean): void;
   /** ไฟในอาคารเปิดอยู่ไหม — เปิดตอนฉากเป็นกลางคืน: ภายในชั้นใช้สีชุดสว่าง และดาวน์ไลท์มีวงแสงบนพื้น */
   setLights(on: boolean): void;
+  /** โมเดลละเอียด: false = รถ ร้านในปั๊ม ของตกแต่ง สุนัข เป็นรูปทรงสำรอง (poly) ไม่โหลดไฟล์ · true = โหลดเบื้องหลังแล้วสลับครั้งเดียวเมื่อครบ */
+  setDetail(on: boolean): void;
   /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง (ซ่อน) */
   setHiddenParts(list: string[]): void;
   /** แสงและอากาศ — ปรับในฉากเดิม ไม่สร้างฉากใหม่ */
@@ -209,7 +211,7 @@ function setAlpha(m: Mat, o: number) {
 }
 const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 
-export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; /** ไฟในอาคารตอนเปิดฉาก — ส่งมาตั้งแต่แรก ไม่งั้นหน้าเว็บสั่ง setLights ตามมา = สร้างฉากซ้ำทั้งชุดระหว่างโหลด */ lights?: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[]; onLoad?: (p: SceneLoad) => void }): FloorSceneHandle | null {
+export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; /** ไฟในอาคารตอนเปิดฉาก — ส่งมาตั้งแต่แรก ไม่งั้นหน้าเว็บสั่ง setLights ตามมา = สร้างฉากซ้ำทั้งชุดระหว่างโหลด */ lights?: boolean; /** โมเดลละเอียด (false = poly ทั้งหมด — ระดับภาพ "ต่ำ") · ค่าเริ่ม true */ detail?: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[]; onLoad?: (p: SceneLoad) => void }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
   // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
@@ -289,7 +291,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const list = booting ? [] : campusProps;
     // ตัวอาคารเป็นกล่องกันทางของสุนัข (ไม่ใช่ของวาง) — พิกัดแคมปัส = พิกัดฉาก − envOrigin · ขยายขอบ 1 ม. เผื่อกันสาด/บันไดหน้าอาคาร
     const blockers = buildings.map((b) => ({ x: b.pos[0] - envOrigin.x, z: b.pos[1] - envOrigin.z, hw: (b.size?.[0] || PLATE_W) / 2 + 1, hd: (b.size?.[1] || PLATE_D) / 2 + 1, c: Math.cos(b.rot ?? 0), s: Math.sin(b.rot ?? 0) }));
-    return { list, blockers, key: JSON.stringify([dark, reduce, envOrigin.toArray(), blockers]) };
+    return { list, blockers, key: JSON.stringify([dark, reduce, modelDetail(), envOrigin.toArray(), blockers]) };
   };
   function buildCampus() {
     if (campusPart) { scene.remove(campusPart.group); stale.push(campusPart.group); }
@@ -435,7 +437,8 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
      * แก้อะไรในชั้นเดียว ชั้นอื่นจึงไม่ถูกสร้างใหม่ (วัดกับโต๊ะ 217 ตัว ของวาง 360 ชิ้น: สร้างทุกชั้น ~170 ms) · เพิ่มข้อมูลใหม่ที่ชั้นใช้ ต้องเพิ่มในนี้ด้วย ไม่งั้นแก้แล้วฉากไม่เปลี่ยน
      */
     const floorSig = (b: SceneBuilding, bi: number, fi: number) => JSON.stringify([
-      dark, lightsOn, b.pos, b.rot ?? 0, b.cut, b.size ?? null, b.floors[fi], b.outlines?.[fi] ?? null, b.partitions?.[fi] ?? null,
+      // โมเดลละเอียดมีผลเฉพาะชั้นที่มีของตกแต่งละเอียด (โต๊ะ/แร็ค 3 มิติ) — ชั้นอื่นไม่ต้องสร้างใหม่ตอนสลับ poly ↔ ละเอียด
+      dark, lightsOn, modelDetail() && props.some((x) => x.b === bi && x.f === fi && !!DECOR_FILES[x.type]), b.pos, b.rot ?? 0, b.cut, b.size ?? null, b.floors[fi], b.outlines?.[fi] ?? null, b.partitions?.[fi] ?? null,
       pins.filter((x) => x.b === bi && x.f === fi), desks.filter((x) => x.b === bi && (x.f === fi || x.tripF === fi)), props.filter((x) => x.b === bi && x.f === fi), tours.filter((x) => x.b === bi && x.f === fi),
     ]);
     const hitMat = new THREE.MeshBasicMaterial();
@@ -1145,9 +1148,26 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   const rebuildSoon = (all: boolean) => { if (booting) return; rebuildAll ||= all; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(() => { if (dead) return; if (rebuildAll) build(); else buildCampus(); rebuildAll = false; warmThenFlush(); }, 400); };
   if (!campusModelsReady()) void loadCampusModels().then((ok) => { if (ok && !dead) rebuildSoon(false); });
   // รถบริษัทแบบคมชัดโหลดตามหลัง — เสร็จแล้ววาดของวางรอบแคมปัสใหม่
-  onHQModelsReady(() => { if (!dead && campusModelsReady()) rebuildSoon(false); });
+  onHQModelsReady(() => { if (!dead && campusModelsReady() && modelDetail()) rebuildSoon(false); });
   // ของตกแต่งคมชัด (รถ supercar แบบบ้าน ของในชั้น) โหลดเมื่อมีชิ้นในผัง — เสร็จแล้ววาดใหม่ทั้งฉาก (build สร้างของวางด้วย) · เลิกฟังตอนปิดฉาก (dispose)
-  const offDecor = onDecorReady(() => { if (!dead) rebuildSoon(true); });
+  // ระหว่าง loadDetailModels (สวิตช์ยังปิด) ไฟล์ที่มาถึงไม่ต้องสร้างใหม่ — สร้างครั้งเดียวตอนครบ (applyDetail)
+  const offDecor = onDecorReady(() => { if (!dead && modelDetail()) rebuildSoon(true); });
+  /**
+   * โมเดลละเอียดเปิดเมื่อโหลดครบทุกไฟล์แล้วเท่านั้น แล้วสร้างฉากใหม่ครั้งเดียว (ผู้ใช้สั่ง 2569-10-17: เปิดหน้าเป็น poly ก่อน แล้วค่อยเปลี่ยนเป็นละเอียด)
+   * ทยอยสลับทีละไฟล์ไม่ได้: แต่ละรอบสร้างของวางแคมปัสใหม่ ~1 วิ (ไฟล์มาห่างกันหลายวินาที = ค้างเป็นพัก ๆ)
+   */
+  let wantDetail = opts.detail ?? true, detailGen = 0;
+  // สวิตช์อยู่ระดับโมดูล (แคชโมเดลใช้ร่วมทุกฉาก) — ฉากใหม่ที่ขอ poly ต้องปิดก่อนสร้างครั้งแรก · ฉากที่ขอละเอียดและไฟล์อยู่ในแคชแล้ว (กลับมาหน้านี้อีกครั้ง) ใช้ละเอียดได้เลย
+  if (!wantDetail) setModelDetail(false);
+  const applyDetail = () => {
+    const g = ++detailGen;
+    if (!wantDetail) { if (modelDetail()) { setModelDetail(false); build(); warmThenFlush(); } return; }
+    if (modelDetail()) return;
+    void loadDetailModels([...campusProps.map((p) => p.type), ...props.map((p) => p.type)]).then(() => {
+      if (dead || g !== detailGen || !wantDetail || modelDetail()) return;
+      setModelDetail(true); clearTimeout(rebuildTimer); build(); warmThenFlush();
+    });
+  };
 
   function aimRay(e: MouseEvent) {
     const r = viewEl.getBoundingClientRect();
@@ -1387,15 +1407,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     const warmed = () => new Promise<void>((r) => warmThenFlush(r));
     void (async () => {
       report(12, "วาดอาคาร"); await warmed(); if (dead) return;
-      const parts = [loadCampusModels().then(() => {}), hqModelsReady(), loadDecor([...campusProps.map((p) => p.type), ...props.map((p) => p.type)])];
-      let got = 0; report(30, "โหลดรถและโมเดลคมชัด");
-      for (const q of parts) void q.then(() => { got++; if (booting) report(30 + got * 9, "โหลดรถและโมเดลคมชัด"); });
-      await Promise.race([Promise.all(parts), new Promise((r) => setTimeout(r, 8000))]); if (dead) return;
+      // เปิดฉากด้วยรถแบบรวมสี (~3 MB) และรูปทรงสำรอง (poly) — โมเดลละเอียดโหลดเบื้องหลังหลังพร้อมใช้งาน (applyDetail)
+      report(30, "โหลดรถ");
+      await Promise.race([loadCampusModels(), new Promise((r) => setTimeout(r, 8000))]); if (dead) return;
       report(62, "วางของรอบแคมปัส"); await breathe(); if (dead) return;
       // หยุดวาดตั้งแต่สร้างจนอุ่น shader เสร็จ: ช่วงพักให้การ์ดวาดขั้นใหม่ (breathe) วงวาดจะวาดฉากใหม่ที่ยังไม่คอมไพล์ = คอมไพล์ในเฟรมนั้นทั้งหมด หน้าค้าง ~4 วิ (วัดในชุดวัดหน้า React 2569-10-16)
       booting = false; clearTimeout(rebuildTimer); warming = true; build();
       report(84, "เตรียมภาพ"); await breathe(); await warmed();
       report(100, "พร้อมใช้งาน", true);
+      if (!dead) applyDetail();
     })();
   }
 
@@ -1419,6 +1439,7 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     setAtmos(a) { atmos = a; applyAtmos(true); flush(); },
     setHiddenParts(list) { hiddenParts = new Set(list); applyHidden(); flush(); },
     setLights(on) { if (on === lightsOn) return; lightsOn = on; build(); warmThenFlush(); },
+    setDetail(on) { if (on === wantDetail) return; wantDetail = on; if (!booting) applyDetail(); },
     zoomBy(factor) { zoom = clamp(zoom * factor, 0.5, zoomMax()); },
     panBy(dx, dy) { panTo(goal.x, goal.z, dx, dy); },
     resetView() { aim(); },

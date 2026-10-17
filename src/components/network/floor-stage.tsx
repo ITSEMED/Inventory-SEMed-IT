@@ -22,6 +22,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   sceneDark?: boolean | null;
   /** ไฟในอาคารเปิดอยู่ไหม (ภายในชั้นสว่างแม้ฉากเป็นกลางคืน) */
   lights?: boolean;
+  /** โมเดลละเอียด (false = poly ทั้งหมด — ระดับภาพ "ต่ำ") · ค่าเริ่ม true */
+  detail?: boolean;
   /** ชิ้นส่วนติดอาคารที่ผู้ใช้เอาออกจากผัง */
   hiddenParts?: string[];
   /** ชนิดของในฉากที่ผู้ใช้ซ่อนจากเมนู "มุมมอง" (tree · house · car · people) */
@@ -42,7 +44,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   /** โหมดนำเสนอ: ดัชนีอาคารที่กล้องหมุนรอบ · null/ไม่ใส่ = ปกติ */
   showcase?: number | null;
   onUnsupported: () => void; children: ReactNode; extra?: ReactNode;
-}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, hiddenParts, hideKinds, showFps, atmos, ultra = 0, pixelCap = 2, onUltra, onUltraSlow, showcase = null, view, events, label, onUnsupported, children, extra }, ref) {
+}>(function FloorStage({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, detail = true, hiddenParts, hideKinds, showFps, atmos, ultra = 0, pixelCap = 2, onUltra, onUltraSlow, showcase = null, view, events, label, onUnsupported, children, extra }, ref) {
   const viewRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null);
   const handle = useRef<FloorSceneHandle | null>(null);
   const [ready, setReady] = useState(0);
@@ -56,8 +58,8 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   const pinSignature = useMemo(() => JSON.stringify([pins, desks, props, tours]), [pins, desks, props, tours]);
   const viewSignature = JSON.stringify(view);
   const campusSignature = useMemo(() => JSON.stringify(campusProps), [campusProps]);
-  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, view, events, onUnsupported, onUltra, onUltraSlow });
-  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, view, events, onUnsupported, onUltra, onUltraSlow }; });
+  const live = useRef({ buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, detail, view, events, onUnsupported, onUltra, onUltraSlow });
+  useEffect(() => { live.current = { buildings, pins, desks, props, tours, campusProps, selectedProp, sceneDark, lights, detail, view, events, onUnsupported, onUltra, onUltraSlow }; });
   const darkNow = () => live.current.sceneDark ?? isDark();
   const builtPins = useRef(""), builtCampus = useRef("");
 
@@ -77,7 +79,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
         onPlace: (x, y) => live.current.events.onPlace(x, y), onMove: (pid, x, y) => live.current.events.onMove(pid, x, y), onDesk: (id) => live.current.events.onDesk(id), onProp: (id) => live.current.events.onProp?.(id),
         onOpening: (room, side, pos) => live.current.events.onOpening?.(room, side, pos), onOpeningPick: (room, i) => live.current.events.onOpeningPick?.(room, i),
         onCampusPlace: (x, z) => live.current.events.onCampusPlace?.(x, z), onCampusProp: (id) => live.current.events.onCampusProp?.(id), onBuildingPick: (b) => live.current.events.onBuildingPick?.(b), onPartPick: (part) => live.current.events.onPartPick?.(part), onCampusMove: (id, x, z) => live.current.events.onCampusMove?.(id, x, z), onPropMove: (id, x, y) => live.current.events.onPropMove?.(id, x, y), onDeskMove: (id, x, y) => live.current.events.onDeskMove?.(id, x, y),
-      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), lights: !!live.current.lights, props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps, onLoad });
+      }, { reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, dark: darkNow(), lights: !!live.current.lights, detail: live.current.detail, props: live.current.props, tours: live.current.tours, campusProps: live.current.campusProps, onLoad });
       if (!mounted) { live.current.onUnsupported(); return; }
       handle.current = mounted; mounted.setView(live.current.view); mounted.setSelected(live.current.selectedProp); setReady((n) => n + 1);
     }).catch(() => { if (!dead) live.current.onUnsupported(); });
@@ -107,6 +109,7 @@ export const FloorStage = forwardRef<FloorStageHandle, {
   }, []);
   useEffect(() => { handle.current?.setDark(sceneDark ?? isDark()); }, [sceneDark, ready]);
   useEffect(() => { handle.current?.setLights(!!lights); }, [lights, ready]);
+  useEffect(() => { handle.current?.setDetail(detail); }, [detail, ready]);
   const atmosKey = atmos ? JSON.stringify(atmos) : "";
   useEffect(() => { if (atmosKey) handle.current?.setAtmos(JSON.parse(atmosKey) as SceneAtmos); }, [atmosKey, ready]);
   const hiddenKey = (hiddenParts ?? []).join("|");
