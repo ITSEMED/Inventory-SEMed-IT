@@ -227,3 +227,36 @@ export function passRateByMonth(metrics: PresentMetric[]): { month: number; rate
     return { month, rate: due ? Math.round((pass / due) * 100) : null, pass, due, empty, keys };
   });
 }
+
+/**
+ * ตัวกรองคำร้องที่ใช้ร่วมทุกสไลด์สถิติ (คลิกแท่ง/ชิ้นโดนัทแล้วกรองทั้งสไลด์แบบ Power BI — ผู้ใช้ขอ 2569-10-17
+ * แบบ: docs/mockups/kpi-present-donut.html) · d แผนก · w ผู้แจ้ง · t ประเภท · p ความสำคัญ · s ช่องรับงาน
+ * ค่าว่างจับคู่กับ "ไม่ระบุ" แบบเดียวกับ rankBy() ตัวเลขบนแท่งกับรายการที่กรองได้จึงตรงกันเสมอ
+ */
+export type ReqFilter = { by: "d" | "w" | "t" | "p" | "s"; key: string; label: string };
+export const REQ_FILTER_DIM: Record<ReqFilter["by"], string> = { d: "แผนก", w: "ผู้แจ้ง", t: "ประเภท", p: "ความสำคัญ", s: "ช่องรับงาน" };
+export function matchReq(r: PresentRequest, f: ReqFilter): boolean {
+  switch (f.by) {
+    case "d": return (r.department || "ไม่ระบุ") === f.key;
+    case "w": return (r.reporter || "ไม่ระบุ") === f.key;
+    case "t": return r.types.length ? r.types.includes(f.key) : f.key === "ไม่ระบุ";
+    case "p": return r.priority === f.key;
+    case "s": return r.streamCode === f.key;
+  }
+}
+
+/** ส่วนโค้งของโดนัท (วงรัศมี r ใช้ stroke-dasharray) — ชิ้นที่เป็น 0 ไม่วาด · เว้นช่องระหว่างชิ้นเมื่อมีมากกว่า 1 ชิ้น */
+export function donutArcs(values: number[], r = 50, gap = 2): { i: number; dash: string; offset: number }[] {
+  const C = 2 * Math.PI * r, total = values.reduce((a, b) => a + b, 0);
+  if (total <= 0) return [];
+  const g = values.filter((v) => v > 0).length > 1 ? gap : 0;
+  const out: { i: number; dash: string; offset: number }[] = [];
+  let off = 0;
+  values.forEach((v, i) => {
+    if (v <= 0) return;
+    const len = (v / total) * C;
+    out.push({ i, dash: `${Math.max(0.5, len - g).toFixed(2)} ${C.toFixed(2)}`, offset: Number((-off).toFixed(2)) });
+    off += len;
+  });
+  return out;
+}

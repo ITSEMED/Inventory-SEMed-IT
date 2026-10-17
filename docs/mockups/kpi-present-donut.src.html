@@ -1,0 +1,183 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>โดนัทและตัวกรองร่วม</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* โหมดนำเสนอ KPI (/kpi/present) — เพิ่มโดนัทและการคลิกแล้วกรองทั้งสไลด์ (ผู้ใช้ขอ 2569-10-17 เทียบ Power BI/Looker)
+   แบบ A: โดนัทเฉพาะจุดที่เป็น "ส่วนของทั้งหมด" ไม่เกิน 4 ส่วน (สถานะ KPI ของเดือน · ความสำคัญ) — แผนก/ประเภทที่มีหลายรายการยังเป็นแท่ง
+   คลิกแท่ง = ตัวกรองคำร้องที่ใช้ร่วมทุกสไลด์สถิติจนกว่าจะล้าง · ดูรายการย้ายไปปุ่มในป้ายตัวกรอง
+   ตัวเลขจากข้อมูลจริงเดือนกันยายน 2569 */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/kpi/nx-kpi.css__*/
+/*__CSS:src/components/kpi/present/nx-kpi-present.css__*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-tag { margin: 18px 16px 6px; font-size: 13.5px; color: var(--nx-muted); }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+.mk-frame { height: 640px; border-top: 1px solid var(--nx-line); border-bottom: 1px solid var(--nx-line); }
+.mk-frame .nxpz { grid-template-rows: minmax(0, 1fr); }
+.mk-frame .nasx.nxpz-root { position: relative; inset: auto; z-index: auto; }
+
+/* ── ใหม่: โดนัท ── */
+.nxpz-dnw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 1.6vw, 26px); align-items: center; }
+.nxpz-dn { position: relative; width: clamp(150px, 15vw, 210px); aspect-ratio: 1; }
+.nxpz-dn svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.nxpz-dn circle { fill: none; stroke-width: 15; }
+.nxpz-dn .bg { stroke: rgb(var(--nx-w) / 0.07); }
+.nxpz-dn .seg { stroke: var(--t, var(--c, var(--nx-c1))); transition: opacity .2s; }
+.nxpz-dn .seg[data-s="nodata"] { --t: var(--nx-muted); }
+.nxpz-dn.dim .seg:not(.on) { opacity: .25; }
+.nxpz-dnc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+.nxpz-dnc b { font-size: clamp(30px, 3.4vw, 46px); font-weight: 200; line-height: 1; letter-spacing: -.02em; }
+.nxpz-dnc b small { font-size: .5em; color: var(--nx-muted); margin-left: 2px; }
+.nxpz-dnc span { font-size: 13px; color: var(--nx-muted); }
+.nxpz-dnl { display: grid; gap: 2px; }
+.nasx .nxpz-dnl button { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 10px; margin-inline: -10px; border: 0; border-radius: 12px; background: none; color: var(--nx-soft); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.nasx .nxpz-dnl button:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxpz-dnl button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.09); color: var(--nx-text); }
+.nxpz-dnl i { width: 12px; height: 12px; border-radius: 4px; background: var(--t, var(--c, var(--nx-c1))); }
+.nxpz-dnl [data-s="nodata"] i { --t: var(--nx-muted); }
+.nxpz-dnl b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxpz-dnl small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* ── ใหม่: ตัวกรองคำร้องที่ใช้ร่วมทุกสไลด์สถิติ ── */
+.nxpz-xf { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px 0 14px; border-radius: 999px; border: 1px solid var(--nx-info); background: rgb(var(--nx-w) / 0.06); font-size: 14px; color: var(--nx-soft); }
+.nxpz-xf b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxpz-xf button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.nasx .nxpz-xf button.x { width: 36px; padding: 0; text-decoration: none; font-size: 16px; }
+.nasx .nxpz-xf button:hover { background: rgb(var(--nx-w) / 0.08); }
+.nxpz-hb.has button:not([aria-pressed="true"]) { opacity: .45; }
+.nasx .nxpz-hb button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.09); }
+/* หน้าสรุป: คอลัมน์ซ้ายแคบ — โดนัทอยู่บน คำอธิบายสีเต็มความกว้างข้างล่าง */
+.nxpz-dnw.stack { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.nxpz-dnw.stack .nxpz-dnl { width: 100%; }
+@media (max-width: 640px) { .nxpz-dnw { grid-template-columns: minmax(0, 1fr); justify-items: center; } .nxpz-dnl { width: 100%; } }
+</style>
+
+<div class="mk-bar">
+  <p>โหมดนำเสนอ KPI · <b>แบบ A</b> — โดนัทเฉพาะจุดที่เป็นสัดส่วนของทั้งหมด และคลิกแท่งแล้วกรองทั้งสไลด์ · ลองกดแท่งประเภทปัญหาในกรอบที่ 2</p>
+  <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+</div>
+
+<p class="mk-tag"><b>1 · สรุปเดือน</b> — แถบบางเปลี่ยนเป็นโดนัท ตรงกลางคือ "ถึงเป้า / ข้อที่ตัดสินผล" · คำอธิบายสีกดกรองการ์ดได้ (แทนปุ่มสถานะเดิม)</p>
+<div class="mk-frame"><div class="nasx nxpz-root" style="height:100%"><div class="nxr nxkpi nxpz"><div class="nxpz-stage"><div class="nxpz-slide">
+  <div class="nxpz-eye"><span>สรุปเดือน</span><span>กันยายน 2569</span></div>
+  <div class="nxpz-sum">
+    <div class="nxpz-big">
+      <div class="nxpz-dnw stack">
+        <div class="nxpz-dn" role="img" aria-label="ถึงเป้า 2 ไม่ถึงเป้า 1 ยังไม่กรอก 2 ไม่มีข้อมูล 2">
+          <svg viewBox="0 0 120 120" id="dn1"></svg>
+          <div class="nxpz-dnc"><b>2<small>/3</small></b><span>ถึงเป้า</span></div>
+        </div>
+        <div class="nxpz-dnl" role="group" aria-label="กรองการ์ดตามสถานะ" id="lg1"></div>
+      </div>
+      <p class="nxpz-lead">ข้อที่ถึงเป้า จากข้อที่ตัดสินผลแล้วในเดือนนี้</p>
+    </div>
+    <div class="nxpz-tiles"><div class="nxpz-grid">
+      <button type="button" class="nxpz-tile" data-s="pass"><header><span class="nxkpi-code">M2</span><span><b>แก้ปัญหาเสร็จภายใน SLA</b><em>ฝ่ายสนับสนุน IT</em></span></header><strong>100%</strong><small>เป้า ไม่น้อยกว่า 90%</small><footer><span class="nxpz-pill" data-s="pass">✓ ถึงเป้า</span></footer></button>
+      <button type="button" class="nxpz-tile" data-s="pass"><header><span class="nxkpi-code">M3</span><span><b>การรับมือเหตุขัดข้องของระบบ</b><em>ฝ่ายสนับสนุน IT</em></span></header><strong>10 นาที</strong><small>เป้า ไม่เกิน 30 นาที</small><footer><span class="nxpz-pill" data-s="pass">✓ ถึงเป้า</span></footer></button>
+      <button type="button" class="nxpz-tile" data-s="fail"><header><span class="nxkpi-code">G3</span><span><b>จำนวนชิ้นงานที่ผลิต</b><em>กราฟิก</em></span></header><strong>0</strong><small>เป้า ไม่น้อยกว่า 5 ชิ้น/เดือน</small><footer><span class="nxpz-pill" data-s="fail">✕ ไม่ถึงเป้า</span></footer></button>
+      <button type="button" class="nxpz-tile" data-s="empty"><header><span class="nxkpi-code">M4</span><span><b>การจัดการมัลแวร์ที่ตรวจพบ</b><em>ฝ่ายสนับสนุน IT</em></span></header><strong>—</strong><small>เป้า 100%</small><footer><span class="nxpz-pill" data-s="empty">! ยังไม่กรอก</span></footer></button>
+      <button type="button" class="nxpz-tile" data-s="empty"><header><span class="nxkpi-code">P1</span><span><b>ตอบรับคำขอ/บั๊กภายใน SLA</b><em>โปรแกรมเมอร์</em></span></header><strong>—</strong><small>เป้า ไม่น้อยกว่า 90%</small><footer><span class="nxpz-pill" data-s="empty">! ไม่มีข้อมูล</span></footer></button>
+    </div></div>
+  </div>
+</div></div></div></div></div>
+
+<p class="mk-tag"><b>2 · แจ้งเรื่องอะไร</b> — ความสำคัญเป็นโดนัท · <b>กดแท่ง Software</b> แล้วโดนัท หัวข้อ และทุกสไลด์สถิติกรองตาม · ป้ายบนขวามีปุ่มดูรายการและปุ่มล้าง</p>
+<div class="mk-frame"><div class="nasx nxpz-root" style="height:100%"><div class="nxr nxkpi nxpz"><div class="nxpz-stage"><div class="nxpz-slide">
+  <div class="nxpz-kh">
+    <div class="nxpz-eye"><span>แจ้งเรื่องอะไร</span><span>เฉพาะ ก.ย.</span><span>ข้อมูลประกอบ ไม่ใช่ค่า KPI</span></div>
+    <div class="nxpz-chips" id="xfbox"></div>
+  </div>
+  <h1 class="nxpz-h1" id="h2">เรื่องที่แจ้งมากที่สุดคือ Software 5 ใบ</h1>
+  <div class="nxpz-two">
+    <section class="nx-card nx-still nxpz-box">
+      <div class="nxpz-kh"><h2>ประเภทปัญหา</h2><span class="nxpz-aside">กดเพื่อกรองทั้งสไลด์ · หนึ่งใบเลือกได้หลายประเภท</span></div>
+      <div class="nxpz-hb" id="hb2"></div>
+    </section>
+    <section class="nx-card nx-still nxpz-box">
+      <div class="nxpz-kh"><h2>ความสำคัญของใบที่แจ้ง</h2><span class="nxpz-aside" id="pri-n">13 ใบ</span></div>
+      <div class="nxpz-dnw">
+        <div class="nxpz-dn" role="img" id="dn2wrap"><svg viewBox="0 0 120 120" id="dn2"></svg><div class="nxpz-dnc"><b id="dn2n">13</b><span>ใบ</span></div></div>
+        <div class="nxpz-dnl" id="lg2"></div>
+      </div>
+    </section>
+  </div>
+</div></div></div></div></div>
+
+<p class="mk-tag"><b>3 · ใครแจ้งมากที่สุด</b> (สไลด์ถัดไป ยังกรอง Software อยู่) — ป้ายเดียวกันขึ้นทุกสไลด์สถิติ ตัวเลขทั้งหน้าเป็นของ Software จนกว่าจะกด ✕</p>
+<div class="mk-frame" style="height:560px"><div class="nasx nxpz-root" style="height:100%"><div class="nxr nxkpi nxpz"><div class="nxpz-stage"><div class="nxpz-slide">
+  <div class="nxpz-kh">
+    <div class="nxpz-eye"><span>ใครแจ้งมากที่สุด</span><span>เฉพาะ ก.ย.</span><span>ข้อมูลประกอบ ไม่ใช่ค่า KPI</span></div>
+    <div class="nxpz-chips"><span class="nxpz-xf">กรองอยู่: <b>ประเภท Software</b><button type="button">ดูรายการ 5 ใบ</button><button type="button" class="x" aria-label="ล้างตัวกรอง ประเภท Software">✕</button></span></div>
+  </div>
+  <h1 class="nxpz-h1">บัญชีและการเงิน แจ้ง Software มากที่สุด 2 ใบ จาก 5 ใบ (40%)</h1>
+  <div class="nxpz-two">
+    <section class="nx-card nx-still nxpz-box">
+      <div class="nxpz-kh"><h2>แผนกที่แจ้งมากที่สุด</h2><span class="nxpz-aside">4 แผนก</span></div>
+      <div class="nxpz-hb">
+        <button type="button"><span>1</span><b>บัญชีและการเงิน</b><u><i style="width:100%"></i></u><em>2</em></button>
+        <button type="button"><span>2</span><b>ประมวลผลและวิเคราะห์ข้อมูล</b><u><i style="width:50%"></i></u><em>1</em></button>
+        <button type="button"><span>3</span><b>ระบบคุณภาพ (ISO)</b><u><i style="width:50%"></i></u><em>1</em></button>
+        <button type="button"><span>4</span><b>ทะเบียน</b><u><i style="width:50%"></i></u><em>1</em></button>
+      </div>
+    </section>
+    <section class="nx-card nx-still nxpz-box">
+      <div class="nxpz-kh"><h2>ผู้แจ้งมากที่สุด</h2><span class="nxpz-aside">5 คน</span></div>
+      <div class="nxpz-hb">
+        <button type="button"><span>1</span><b>ปิยากรณ์ ชาเหลา</b><u><i style="width:100%"></i></u><em>1</em></button>
+        <button type="button"><span>2</span><b>บุษบา</b><u><i style="width:100%"></i></u><em>1</em></button>
+        <button type="button"><span>3</span><b>สุมินตรา พูลผล</b><u><i style="width:100%"></i></u><em>1</em></button>
+      </div>
+    </section>
+  </div>
+</div></div></div></div></div>
+
+<script>
+const C = 2 * Math.PI * 50;
+function donut(svg, parts) {
+  const total = parts.reduce((s, p) => s + p.n, 0) || 1;
+  let off = 0, html = '<circle class="bg" cx="60" cy="60" r="50"/>';
+  for (const p of parts) {
+    if (!p.n) continue;
+    const len = (p.n / total) * C, gap = parts.filter((x) => x.n).length > 1 ? 2 : 0;
+    html += `<circle class="seg${p.on ? " on" : ""}" ${p.s ? `data-s="${p.s}"` : ""} ${p.c ? `data-c="${p.c}"` : ""} cx="60" cy="60" r="50" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}"/>`;
+    off += len;
+  }
+  svg.innerHTML = html;
+}
+const legend = (el, parts, sub) => { el.innerHTML = parts.map((p) => `<button type="button" ${p.s ? `data-s="${p.s}"` : ""} ${p.c ? `data-c="${p.c}"` : ""} aria-pressed="false"><i></i><span>${p.label}${sub ? `<small>${sub(p)}</small>` : ""}</span><b>${p.n}</b></button>`).join(""); };
+// 1 สรุปเดือน
+const st = [{ s: "pass", label: "ถึงเป้า", n: 2 }, { s: "fail", label: "ไม่ถึงเป้า", n: 1 }, { s: "empty", label: "ยังไม่กรอก", n: 2 }, { s: "nodata", label: "ไม่มีข้อมูล", n: 2 }];
+donut(document.getElementById("dn1"), st);
+legend(document.getElementById("lg1"), st);
+// 2 ประเภท + ความสำคัญ (ข้อมูลจริง ก.ย. — ตัวเลขของแต่ละประเภทเป็นตัวอย่างการกรอง)
+const types = [["Software", 5, [2, 2, 1]], ["อื่นๆ", 5, [1, 3, 1]], ["Hardware", 5, [0, 2, 3]], ["Network", 1, [0, 1, 0]]];
+const all = [3, 6, 4];
+let pick = null;
+function render() {
+  const mx = Math.max(...types.map((t) => t[1]));
+  const hb = document.getElementById("hb2");
+  hb.className = "nxpz-hb" + (pick ? " has" : "");
+  hb.innerHTML = types.map(([k, n], i) => `<button type="button" aria-pressed="${pick === k}" data-k="${k}"><span>${i + 1}</span><b>${k}</b><u><i style="width:${(n / mx) * 100}%"></i></u><em>${n}</em></button>`).join("");
+  hb.querySelectorAll("button").forEach((b) => b.onclick = () => { pick = pick === b.dataset.k ? null : b.dataset.k; render(); });
+  const pr = pick ? types.find((t) => t[0] === pick)[2] : all;
+  const parts = [{ c: 1, label: "สูง", n: pr[0] }, { c: 2, label: "ปานกลาง", n: pr[1] }, { c: 3, label: "ต่ำ", n: pr[2] }];
+  donut(document.getElementById("dn2"), parts);
+  legend(document.getElementById("lg2"), parts, (p) => `${Math.round((p.n / (pr[0] + pr[1] + pr[2])) * 100)}%`);
+  const total = pr[0] + pr[1] + pr[2];
+  document.getElementById("dn2n").textContent = total;
+  document.getElementById("pri-n").textContent = `${total} ใบ`;
+  document.getElementById("dn2wrap").setAttribute("aria-label", `ความสำคัญ สูง ${pr[0]} ปานกลาง ${pr[1]} ต่ำ ${pr[2]}`);
+  document.getElementById("h2").textContent = pick ? `${pick} ${total} ใบ · ส่วนใหญ่ความสำคัญ${["สูง", "ปานกลาง", "ต่ำ"][pr.indexOf(Math.max(...pr))]}` : "เรื่องที่แจ้งมากที่สุดคือ Software 5 ใบ";
+  document.getElementById("xfbox").innerHTML = pick ? `<span class="nxpz-xf">กรองอยู่: <b>ประเภท ${pick}</b><button type="button">ดูรายการ ${total} ใบ</button><button type="button" class="x" aria-label="ล้างตัวกรอง ประเภท ${pick}">✕</button></span>` : "";
+  const x = document.querySelector("#xfbox .x"); if (x) x.onclick = () => { pick = null; render(); };
+}
+render();
+</script>

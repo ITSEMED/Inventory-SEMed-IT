@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KpiStatus } from "./compute";
 import {
-  axisMax, buildSlides, chartPeriods, countStatus, deltaVsPrev, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
+  axisMax, buildSlides, donutArcs, matchReq, chartPeriods, countStatus, deltaVsPrev, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
   type PresentMetric, type PresentRequest,
 } from "./present-view.pure";
 
@@ -114,4 +114,26 @@ test("สไลด์ความพึงพอใจขึ้นเมื่�
   assert.equal(types([req({ rating: 4 })]).includes("satisfaction"), true);
   // คะแนนของเดือนหลังเดือนที่เลือกไม่นับ
   assert.equal(types([req({ no: "a", rating: null }), req({ no: "b", month: 10, rating: 5 })], 9).includes("satisfaction"), false);
+});
+
+test("ตัวกรองคำร้องร่วม: ค่าว่างตรงกับ ไม่ระบุ เหมือน rankBy · ประเภทหลายค่า", () => {
+  const r = req({ department: null, types: ["Software", "Network"], reporter: "", priority: "high", streamCode: "his" });
+  assert.equal(matchReq(r, { by: "d", key: "ไม่ระบุ", label: "" }), true);
+  assert.equal(matchReq(r, { by: "t", key: "Network", label: "" }), true);
+  assert.equal(matchReq(r, { by: "t", key: "Hardware", label: "" }), false);
+  assert.equal(matchReq(req({ types: [] }), { by: "t", key: "ไม่ระบุ", label: "" }), true);
+  assert.equal(matchReq(r, { by: "w", key: "ไม่ระบุ", label: "" }), true);
+  assert.equal(matchReq(r, { by: "p", key: "high", label: "" }), true);
+  assert.equal(matchReq(r, { by: "s", key: "crm", label: "" }), false);
+});
+
+test("โดนัท: ชิ้นต่อกันรอบวง ข้ามชิ้นที่เป็น 0 ชิ้นเดียวไม่เว้นช่อง", () => {
+  const C = 2 * Math.PI * 50;
+  const a = donutArcs([2, 0, 2]);
+  assert.deepEqual(a.map((x) => x.i), [0, 2]);
+  assert.equal(a[0].offset, 0);
+  assert.ok(Math.abs(a[1].offset + C / 2) < 0.01);
+  assert.ok(Math.abs(parseFloat(a[0].dash) - (C / 2 - 2)) < 0.01);
+  assert.ok(Math.abs(parseFloat(donutArcs([5])[0].dash) - C) < 0.01);
+  assert.deepEqual(donutArcs([0, 0]), []);
 });
