@@ -1,0 +1,1 @@
+(async () => { const s = (ms) => new Promise((r) => setTimeout(r, ms)); while (!window.booted) await s(200); return JSON.stringify({ ready: window.bootLog[window.bootLog.length - 1][0], max: window.bootMax, slow: window.bootSlow, mount: window.mountMs }); })()

@@ -1,0 +1,27 @@
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), raf = () => new Promise((r) => requestAnimationFrame(r));
+  while (!window.booted) await sleep(200);
+  window.CAM = null; window.ORBIT = null; await sleep(+(window.EXP.pre || 3000));
+  const v = document.getElementById("v"), f = window.frames, R = v.getBoundingClientRect(), cx = R.left + R.width / 2, cy = R.top + R.height / 2;
+  const res = [];
+  const phase = async (name, fn) => {
+    f.length = 0; const p0 = window.R.info.programs.length; const t = performance.now(); await fn(); const span = (performance.now() - t) / 1000;
+    const d = f.map((x) => x.dt).sort((a, b) => a - b), q = (p) => Math.round(d[Math.min(d.length - 1, Math.floor(d.length * p))] || 0);
+    res.push([name, Math.round(f.length / span), "p50 " + q(0.5), "p95 " + q(0.95), "max " + Math.round(d[d.length - 1] || 0), ">50ms " + d.filter((x) => x > 50).length, "newProg " + (window.R.info.programs.length - p0)]);
+  };
+  const pe = (type, x, y, tgt) => (tgt || v).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y, isPrimary: true }));
+  const drag = async (dx, dy, ms) => { pe("pointerdown", cx, cy); const t = performance.now(); let k; while ((k = (performance.now() - t) / ms) < 1) { pe("pointermove", cx + dx * k, cy + dy * k, window); await raf(); } pe("pointerup", cx + dx, cy + dy, window); };
+  const wheel = async (dy, n) => { for (let i = 0; i < n; i++) { v.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: dy, clientX: cx, clientY: cy })); await sleep(60); } await sleep(600); };
+  const key = async (k, ms) => { window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); await sleep(ms); window.dispatchEvent(new KeyboardEvent("keyup", { key: k, bubbles: true })); await sleep(300); };
+  await phase("still", () => sleep(2500));
+  await phase("rotate-drag", async () => { await drag(700, 0, 2500); await drag(-900, 120, 2500); });
+  await phase("zoom-in", () => wheel(-120, 25));
+  await phase("zoom-out", () => wheel(120, 35));
+  await phase("walk-wasd", async () => { await key("w", 2500); await key("a", 1500); await key("s", 2500); await key("d", 1500); });
+  await phase("zoom-in-deep", () => wheel(-120, 45));
+  await phase("rotate-close", async () => { await drag(900, -80, 3000); });
+  await phase("walk-close", async () => { await key("w", 3000); await key("d", 2000); await key("s", 2000); });
+  await phase("zoom-out-far", () => wheel(120, 60));
+  await phase("rotate-far", async () => { await drag(-800, 60, 2500); });
+  return JSON.stringify(res);
+})()

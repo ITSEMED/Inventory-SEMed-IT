@@ -1,0 +1,18 @@
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (!window.booted) await sleep(200); await sleep(+(window.EXP.wait || 0));
+  const out = { mountMs: window.mountMs, bootLog: window.bootLog, bootMax: window.bootMax, bootSlow: window.bootSlow, sw: [] };
+  const f = window.frames, dark0 = window.CFG.dark;
+  const meas = async (label, act) => {
+    await sleep(1500); f.length = 0; const p0 = window.R.info.programs.length; const t = performance.now(); act(); const sync = Math.round(performance.now() - t);
+    const rf0 = window.R.info.render.frame; let shown = -1; (function w(){ if (window.R.info.render.frame !== rf0) { shown = Math.round(performance.now() - t); return; } if (performance.now() - t < 5000) requestAnimationFrame(w); })();
+    await sleep(5000);
+    const d = f.map((x) => x.dt);
+    out.sw.push({ label, shown, sync, prog: window.R.info.programs.length, progBefore: p0, max: Math.round(Math.max(0, ...d)), slow: f.filter((x) => x.dt > 50).map((x) => [Math.round(x.t - t), Math.round(x.dt)]).slice(0, 12) });
+  };
+  await meas("setDark->" + !dark0, () => window.h.setDark(!dark0));
+  await meas("setDark->" + dark0, () => window.h.setDark(dark0));
+  await meas("setLights->" + !dark0, () => window.h.setLights(!dark0));
+  await meas("setLights->" + dark0, () => window.h.setLights(dark0));
+  return JSON.stringify(out);
+})()

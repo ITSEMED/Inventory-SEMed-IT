@@ -14,10 +14,10 @@ async function main() {
   const frames: { t: number; dt: number; work: number }[] = [];
   const raf0 = window.requestAnimationFrame.bind(window); let last = 0;
   window.requestAnimationFrame = (cb) => raf0((t) => { const a = performance.now(); cb(t); const work = performance.now() - a; if (last) frames.push({ t, dt: t - last, work }); last = t; });
-  const noop = () => {};
-  const h = mountFloorScene({ view, canvas, overlay }, buildings, [], [], { onBuilding: noop, onFloor: noop, onPlace: noop, onMove: noop, onDesk: noop } as never, { reduceMotion: false, dark: CFG.dark, campusProps: DATA.props as never })!;
+  const noop = () => {}; W.bootLog = []; const T0 = performance.now(); W.T0 = T0;
+  const tm = performance.now(); const h = mountFloorScene({ view, canvas, overlay }, buildings, [], [], { onBuilding: noop, onFloor: noop, onPlace: noop, onMove: noop, onDesk: noop } as never, { reduceMotion: false, dark: CFG.dark, lights: CFG.dark, campusProps: DATA.props as never, onLoad: (x: any) => { W.bootLog.push([Math.round(performance.now() - T0), x.pct, x.step]); if (x.done) { W.booted = true; W.bootMax = Math.round(Math.max(0, ...frames.map((f) => f.dt))); W.bootSlow = frames.filter((f) => f.dt > 100).map((f) => [Math.round(f.t - T0), Math.round(f.dt)]); } } } as never)!;
   h.setView({ b: null, f: null, stacked: false, top: false, spin: false, armed: false, canMove: false } as never);
-  h.setQuality(1);
+  W.mountMs = Math.round(performance.now() - tm); h.setQuality(1);
   if (CFG.dark) h.setLights(true);
   if (CFG.wx !== "clear") h.setAtmos({ ...ATMOS_DEFAULT, weather: CFG.wx as never });
   if (CFG.tier > 0) { const ok = await h.setUltra(CFG.tier as 1 | 2 | 3); if (!ok) throw new Error("setUltra failed"); }
