@@ -81,7 +81,8 @@ export function EmployeeCombobox({
           align="start"
           sideOffset={4}
           collisionPadding={8}
-          onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
+          // preventScroll: กันหน้าเลื่อนไปหาแผงก่อน Radix วางตำแหน่งเสร็จ (ดู ui/combobox.tsx)
+          onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }); }}
           style={{ width: "var(--radix-popover-trigger-width)" }}
           // pointer-events-auto: Dialog ตั้ง pointer-events:none ทั้ง body (ดู ui/combobox.tsx)
           className="pointer-events-auto z-[120] overflow-hidden rounded-xl border border-border bg-popover shadow-xl"

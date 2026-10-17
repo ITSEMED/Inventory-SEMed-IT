@@ -88,7 +88,10 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
   // เปิดมุมมองปี → เลื่อนให้ปีปัจจุบันอยู่ในสายตา (ช่วงปีอาจยาวเป็นร้อยปี)
   React.useEffect(() => {
     if (view !== "year") return;
-    yearListRef.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "center" });
+    // เลื่อนเฉพาะกล่องรายการปี ไม่ใช้ scrollIntoView ที่เลื่อนหน้าต่าง/หน้าที่ครอบอยู่ด้วย (ดู ui/combobox.tsx 2569-10-17)
+    const box = yearListRef.current;
+    const cur = box?.querySelector<HTMLElement>('[data-current="true"]');
+    if (box && cur) box.scrollTop = cur.offsetTop - (box.clientHeight - cur.offsetHeight) / 2;
   }, [view]);
 
   const outOfRange = (y: number, m: number) => {
@@ -245,7 +248,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         )}
 
         {view === "year" && (
-          <div ref={yearListRef} className="grid h-full grid-cols-4 content-start gap-1.5 overflow-y-auto overscroll-contain pt-1">
+          <div ref={yearListRef} className="relative grid h-full grid-cols-4 content-start gap-1.5 overflow-y-auto overscroll-contain pt-1">
             {years.map((y) => {
               const isCur = y === month.getFullYear();
               return (

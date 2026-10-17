@@ -139,9 +139,20 @@ export function Combobox({
   }
 
   React.useEffect(() => { setActiveIndex(0); }, [rows.length, query]);
+  /**
+   * เลื่อนเฉพาะกล่องรายการเอง — ห้ามใช้ scrollIntoView (ผู้ใช้แจ้ง 2569-10-17: กดช่องยี่ห้อ/รุ่นในหน้าต่าง
+   * "เพิ่มอุปกรณ์" แล้วหน้าต่างเด้งขึ้นไปบนสุด) scrollIntoView เลื่อนกล่องบรรพบุรุษทุกชั้นด้วย รวมถึง
+   * DialogContent ที่แผงนี้ portal เข้าไป — ตอนแผงเพิ่ง mount Radix ยังวางแผงไว้ที่ translate(0,-200%)
+   * (เหนือหน้าต่าง) ก่อนวัดตำแหน่งจริง หน้าต่างจึงถูกเลื่อนขึ้นไปหาแผงที่ยังไม่เข้าที่
+   */
+  const listRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!open) return;
-    optionRefs.current.get(rows[activeIndex]?.id ?? "")?.scrollIntoView({ block: "nearest" });
+    const box = listRef.current;
+    const el = optionRefs.current.get(rows[activeIndex]?.id ?? "");
+    if (!box || !el) return;
+    if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight;
   }, [activeIndex, open, rows]);
 
   const pick = (v: string) => { onChange(v); onOpenChange(false); };
@@ -210,7 +221,8 @@ export function Combobox({
           sideOffset={4}
           avoidCollisions={openDirection === "auto"}
           collisionPadding={8}
-          onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
+          // preventScroll: เหตุผลเดียวกับการเลื่อนรายการด้านบน — focus() ธรรมดาจะเลื่อนหน้าต่างไปหาแผงที่ยังไม่เข้าที่
+          onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }); }}
           style={{ width: "var(--radix-popover-trigger-width)" }}
           className={cn(
             // ทึบ (bg-popover) ไม่ใช้ .surface ที่โปร่ง 70% — กันเมนูใสเห็นทะลุฟอร์มด้านหลัง
@@ -241,7 +253,7 @@ export function Combobox({
               อยู่ค่อนล่างของจอมือถือ รายการจะยื่นพ้นขอบล่างไป 60-135px แล้วเลื่อนลงไปดูตัวเลือกท้าย ๆ
               ไม่ได้เลย (สแกน 2569-08-30 เจอที่ /access-requests/new, /loan-request, /today)
               ลบ 8px เผื่อ collisionPadding ที่ตั้งไว้ด้านบน */}
-          <div id={listboxId} role="listbox" className="max-h-[min(16rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain p-1">
+          <div ref={listRef} id={listboxId} role="listbox" className="relative max-h-[min(16rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain p-1">
             {rows.length === 0 && (
               <div role="status" aria-live="polite" className="px-3 py-3 text-xs text-muted-foreground">
                 ไม่พบตัวเลือกที่ตรงกับ &ldquo;{query}&rdquo;
