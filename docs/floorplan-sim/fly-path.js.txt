@@ -1,0 +1,17 @@
+(async () => {
+  // smooth camera path (eye, target) — each leg 1.6 s, like walking/turning in the app
+  const P = [
+    [[53,22,36],[8,4,0]], [[34,13,16],[13,3,-1]], [[23,1.7,-4],[23,1.2,20]], [[23,1.7,-4],[0,1,-30]], [[23.5,2,-4.6],[19.2,0.55,-6.3]],
+    [[22,14,-48],[2,0,-66]], [[5,3,-60],[-20,1,-70]], [[12,9,-14],[0,2,-34]], [[-21,5,53],[-15.5,0.5,47.5]], [[-30,6,40],[-10,1,20]],
+    [[-40,60,60],[-130,0,-30]], [[-90,8,-10],[-130,1,-30]], [[40,14,-150],[10,2,-250]], [[30,12,-380],[0,3,-430]], [[5,3,-440],[-10,1,-455]],
+    [[14,3,-470],[-12,2,-460]], [[0,40,-520],[0,0,-430]], [[60,25,-300],[10,0,-100]], [[18,1.6,0],[16,0.2,-2]], [[60,40,50],[10,0,0]]];
+  const W = window, lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), out = [];
+  const lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push([e.startTime, e.duration]); }).observe({ type: "longtask" });
+  for (let i = 1; i < P.length; i++) {
+    const t0 = performance.now(), dur = 1600; W.frames.length = 0;
+    await new Promise((res) => { const step = () => { const u = Math.min(1, (performance.now() - t0) / dur), e = u * u * (3 - 2 * u); W.CAM = { p: lerp(P[i - 1][0], P[i][0], e), t: lerp(P[i - 1][1], P[i][1], e) }; if (u < 1) requestAnimationFrame(step); else setTimeout(res, 700); }; step(); });
+    const f = W.frames.slice(), dts = f.map((x) => x.dt), bad = dts.filter((d) => d > 33).length, worst = Math.max(...dts), lts = lt.filter(([s]) => s >= t0).map(([, d]) => Math.round(d));
+    out.push([i, Math.round(f.length / ((performance.now() - t0) / 1000)), Math.round(worst), bad, lts.join("+")]);
+  }
+  return JSON.stringify(out);
+})()

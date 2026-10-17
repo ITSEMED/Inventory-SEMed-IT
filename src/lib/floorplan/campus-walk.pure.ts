@@ -236,3 +236,27 @@ export function rerouteAvoiding(path: Pt[], boxes: WalkBox[], costly: CostRect[]
   return out;
 }
 
+
+/**
+ * ทางเดินเล่นของสุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-17 จากงานต่อยอดที่เสนอ): ออกจากจุดที่วาง เดินไปจุดสุ่ม 2–3 จุดรอบตัว แล้วกลับมาที่เดิม
+ * จุดสุ่มอยู่ห่าง 1.5–r ม. · ทุกจุดและทุกช่วงต้องไม่ชน boxes (ของกันทาง + อาคาร + ถนน/บึงที่ผู้เรียกใส่มา) · สุ่มด้วย seed เดิมได้ทางเดิมทุกครั้ง
+ * หาได้น้อยกว่า 2 จุด = null (ผู้เรียกกลับไปเดินวงกลมเดิม หรือนอนอยู่กับที่) · คืน [บ้าน, จุดที่ 1, …, บ้าน]
+ */
+export function dogWanderRoute(home: Pt, seed: number, boxes: WalkBox[], r = 5, stops = 3): Pt[] | null {
+  let st = (seed * 2654435761) >>> 0 || 1;
+  const rnd = () => { st ^= st << 13; st >>>= 0; st ^= st >>> 17; st ^= st << 5; st >>>= 0; return st / 4294967296; };
+  const near = boxes.filter((b) => Math.hypot(b.x - home[0], b.z - home[1]) < r + Math.hypot(b.hw, b.hd) + 1);
+  const free = (p: Pt) => !near.some((b) => inBox(b, p[0], p[1]));
+  const route: Pt[] = [home];
+  for (let tries = 0; tries < 80 && route.length <= stops; tries++) {
+    const a = rnd() * Math.PI * 2, d = 1.5 + rnd() * (r - 1.5), p: Pt = [home[0] + Math.cos(a) * d, home[1] + Math.sin(a) * d], prev = route[route.length - 1];
+    if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 1.2 || !free(p) || segmentBlocked(near, prev, p)) continue;
+    // จุดสุดท้ายต้องเดินกลับบ้านได้ — ถ้ากลับไม่ได้ ไม่รับจุดนี้ (จุดกลางทางไม่ต้องเช็ก เพราะจุดถัดไปจะเป็นตัวเช็กเอง)
+    if (route.length === stops && segmentBlocked(near, p, home)) continue;
+    route.push(p);
+  }
+  while (route.length > 1 && segmentBlocked(near, route[route.length - 1], home)) route.pop();
+  if (route.length < 3) return null;
+  route.push(home);
+  return route;
+}

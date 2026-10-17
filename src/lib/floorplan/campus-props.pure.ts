@@ -105,7 +105,7 @@ export const CAMPUS_PROP_CATALOG: CampusPropDef[] = [
     return { type: p.type, label: p.label, hint, w, d, h: p.h, size: p.empty ? "dep" : "none", group: "bangchak" };
   }),
   // สุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-16 จากรูปตัวจริง — docs/floorplan-dog/README.md): โมเดลมีโครงกระดูก ท่านอน ยืน นั่ง เดิน · นอนประจำจุดแล้วลุกเดินวนรอบจุดเป็นพัก ๆ (campus-env dogLife)
-  { type: "dog", label: "สุนัขประจำตึก (ดำแต้มน้ำตาล)", hint: "นอนประจำจุด ลุกเดินวนรอบจุดเป็นพัก ๆ · หัวหัน +x ของชิ้น", w: 0.98, d: 0.6, h: 0.85, size: "none", group: "animal" },
+  { type: "dog", label: "สุนัขประจำตึก (ดำแต้มน้ำตาล)", hint: "นอนประจำจุด ลุกเดินเล่นรอบจุดเป็นพัก ๆ (หลบของ ถนน และอาคาร) · หัวหัน +x ของชิ้น", w: 0.98, d: 0.6, h: 0.85, size: "none", group: "animal" },
   // รถของบริษัท (ผู้ใช้ส่งรูปคันจริง 2569-10-14) — โมเดลจากไฟล์ .glb ตามรุ่นจริง (campus-models.ts)
   { type: "chr", label: "Toyota C-HR (รถบริษัท)", hint: "ขาวมุก หลังคาดำ", w: 4.36, d: 2.05, h: 1.57, size: "none" },
   { type: "hilux", label: "กระบะ Toyota Hilux หลังคาไฟเบอร์ (รถบริษัท)", hint: "บรอนซ์เงิน มีแร็คหลังคา", w: 5.18, d: 2.01, h: 1.86, size: "none" },

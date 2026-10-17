@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaClear, inBox, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles, type Pt } from "./campus-walk.pure";
+import { areaClear, dogWanderRoute, inBox, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles, type Pt } from "./campus-walk.pure";
 
 test("ของที่กันทาง: เฉพาะของที่ไม่ใช่พื้น และไม่ใช่ของที่ลอด/ผ่านได้", () => {
   const boxes = walkObstacles([
@@ -125,4 +125,24 @@ test("มนมุม: โค้งที่ชนของถูกลดรั
   for (let i = 1; i < r.length; i++) assert.equal(segmentBlocked(inner, r[i - 1], r[i]), false);
   const wall = walkObstacles([{ type: "block", x: 0.825, z: 9.175, rotation: 0, w: 1.35, d: 1.35 }], 0);   // กินด้านในมุมทั้งหมด แต่ไม่แตะเส้นทางเดิม
   assert.deepEqual(roundCorners(p, 3, wall), p);
+});
+
+test("ทางเดินเล่นของสุนัข: เริ่มและจบที่บ้าน ไม่ชนของ และได้ทางเดิมเมื่อ seed เดิม", () => {
+  const boxes = walkObstacles([{ type: "guard", x: 3, z: 0, rotation: 0, w: 2.8, d: 2.8 }]);
+  const a = dogWanderRoute([0, 0], 7, boxes), b = dogWanderRoute([0, 0], 7, boxes);
+  assert.ok(a);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a![0], [0, 0]);
+  assert.deepEqual(a![a!.length - 1], [0, 0]);
+  assert.ok(a!.length >= 4);
+  for (let k = 1; k < a!.length; k++) assert.equal(segmentBlocked(boxes, a![k - 1], a![k]), false);
+  for (const p of a!) assert.ok(Math.hypot(p[0], p[1]) <= 5.0001);
+});
+
+test("ทางเดินเล่นของสุนัข: ถูกล้อมรอบจนไม่มีที่เดิน = null", () => {
+  const ring = walkObstacles([
+    { type: "wall", x: 0, z: 1, rotation: 0, w: 3, d: 0.3 }, { type: "wall", x: 0, z: -1, rotation: 0, w: 3, d: 0.3 },
+    { type: "wall", x: 1, z: 0, rotation: 90, w: 3, d: 0.3 }, { type: "wall", x: -1, z: 0, rotation: 90, w: 3, d: 0.3 },
+  ]);
+  assert.equal(dogWanderRoute([0, 0], 3, ring), null);
 });

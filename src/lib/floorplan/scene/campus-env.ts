@@ -13,7 +13,7 @@ import type { Pt } from "../floor-walk.pure";
 import { trafficBoard, walkerSensor } from "./door-sensors";
 import { pedWaits, speedFactors, type Rect, type Vehicle, type Walker } from "../campus-traffic.pure";
 import { WALK_SPEED } from "../person-pose.pure";
-import { areaClear, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles } from "../campus-walk.pure";
+import { areaClear, dogWanderRoute, inBox, nudgeOut, parkedCarBoxes, rerouteAvoiding, roundCorners, segmentBlocked, vehicleObstacles, walkObstacles, type WalkBox } from "../campus-walk.pure";
 import { buildCrowd, type CrowdColors, type PersonSpec } from "./people";
 import { CAMPUS_PROP_BY_TYPE, FOREST_FILL_DEFAULT, fillDefault, isCampusGround, parkingBayFilled, parkingBays, type CampusProp } from "../campus-props.pure";
 import { PROP_COLORS } from "../props.pure";
@@ -960,7 +960,7 @@ export function buildBuildingSkin(code: string, floors: number, gap: number, wal
 /**
  * live = สีคนและการเคลื่อนไหว (ฉากจริงส่งมา · ภาพย่อในคลังไม่ส่ง) — มีแล้วลานจอดที่อยู่ติดซอยคุ้มเกล้าฯ จะมีรถขับเข้ามาจอดในช่องว่าง คนลงเดินเข้าโถงหน้า 115 แล้วกลับมาขับออก (parkingArrivals)
  */
-export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { people: CrowdColors; still?: boolean }): EnvPart & { hits: THREE.Mesh[] } {
+export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { people: CrowdColors; still?: boolean; /** กล่องกันทางเพิ่ม (ตัวอาคาร — ไม่ใช่ของวาง) พิกัดแคมปัส · ตอนนี้ใช้กับทางเดินเล่นของสุนัข */ blockers?: WalkBox[] }): EnvPart & { hits: THREE.Mesh[] } {
   const K = colors(dark), part: EnvPart & { hits: THREE.Mesh[] } = { group: new THREE.Group(), mats: [], hits: [] }, b = batch();
   const hitMat = new THREE.MeshBasicMaterial(), poleTops: THREE.Vector3[] = [];
   /** วัสดุร่วมของรถจอดในลานที่เป็นคันแยก (vehicleRig) — สร้างเมื่อมีคันแรก */
@@ -1440,7 +1440,7 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
     for (let i = 0; i < poleTops.length - 1; i++) { if (poleTops[i].distanceTo(poleTops[i + 1]) > 32) continue; for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-0.6, -0.9], [0.6, -0.9]]) { const a = poleTops[i].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), c = poleTops[i + 1].clone().add(new THREE.Vector3(dx, dy - 0.25, 0)), mid = a.clone().lerp(c, 0.5); mid.y -= 0.7; pts.push(a, mid, mid, c); } }
     if (pts.length) { const wire = new THREE.LineBasicMaterial({ color: K.wire }); wire.userData.base = 0.8; part.mats.push(wire as Mat); part.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), wire)); }
   }
-  if (dogs.length) dogLife(part, dogs, !!live && !live.still);
+  if (dogs.length) dogLife(part, dogs, !!live && !live.still, list, live?.blockers ?? []);
   if (live && !live.still) parkingArrivals(part, list, dark, K, live.people);
   if (live && !live.still) martLife(part, list, martDoors, live.people);
   if (waters.length && live && !live.still) { part.live ??= []; if (!part.live.length) { const d0 = new THREE.Object3D(); d0.visible = false; part.group.add(d0); part.live.push(d0); } const prevW = part.update; part.update = (ts, dt) => { prevW?.(ts, dt); for (const wm of waters) (wm.userData.time as { value: number }).value = ts; }; }
@@ -1449,38 +1449,59 @@ export function buildCampusProps(list: CampusProp[], dark: boolean, live?: { peo
 }
 type DogRig = { obj: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; id: number };
 /**
- * ชีวิตของสุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-16): นอนประจำจุดที่วาง (ท่าในรูปตัวจริง หลับตา หายใจ) → ลุกยืน → เดินวนเป็นวงกลมรัศมี DOG_R หนึ่งรอบ กลับมาที่เดิม → นั่ง → นอน
- * ทุกตัวเริ่มคนละจังหวะ (ตามรหัสของชิ้น) · ความเร็วเดินตรงกับคลิป (ก้าวละ ~0.18 ม. ต่อรอบ 1.1 วิ × timeScale) เท้าไม่ไถล · ทางเดินวงกลมไม่หลบของ — วางในที่โล่ง
- * ลดการเคลื่อนไหว/ภาพย่อในคลัง = นอนนิ่ง
+ * ชีวิตของสุนัขประจำตึก (ผู้ใช้สั่ง 2569-10-16): นอนประจำจุดที่วาง (ท่าในรูปตัวจริง หลับตา หายใจ) → ลุกยืน → เดินเล่นแล้วกลับมาที่เดิม → นั่ง → นอน
+ * เดินเล่น (2569-10-17): ไปจุดสุ่ม 2–3 จุดรอบตัวไม่เกิน DOG_R ม. หลบของวาง อาคาร ถนน บึง ป่า และลานจอด (dogWanderRoute) แวะยืนดมจุดละ DOG_SNIFF วิ
+ * หาทางไม่ได้ (วางในที่แคบ) = ไม่ออกเดิน แค่ลุกยืนแล้วนั่ง · ทุกตัวเริ่มคนละจังหวะและได้ทางเดินคนละแบบ (ตามรหัสของชิ้น)
+ * ความเร็วเดินตรงกับคลิป (ก้าวละ ~0.18 ม. ต่อรอบ 1.1 วิ × timeScale) เท้าไม่ไถล · หันตัวนุ่มตอนเลี้ยว · ลดการเคลื่อนไหว/ภาพย่อในคลัง = นอนนิ่ง
  */
-const DOG_R = 2.2, DOG_WALK_RATE = 1.6, DOG_SPEED = 0.26;
-function dogLife(part: EnvPart, dogs: DogRig[], moving: boolean) {
+const DOG_R = 5, DOG_WALK_RATE = 1.6, DOG_SPEED = 0.26, DOG_SNIFF = 2.5;
+/** ชนิดพื้นราบที่สุนัขไม่เดินเข้า (พื้นราบอื่นไม่นับเป็นของกันทางใน walkObstacles) */
+const DOG_AVOID_GROUND = new Set(["road", "swamp", "forest", "wild", "parking"]);
+type DogLeg = { kind: "walk"; a: Pt; b: Pt; dur: number } | { kind: "stand"; at: Pt; dur: number };
+function dogLife(part: EnvPart, dogs: DogRig[], moving: boolean, list: CampusProp[], blockers: WalkBox[]) {
   part.live ??= [];
+  const boxes: WalkBox[] = moving ? [
+    ...walkObstacles(list.filter((p) => p.type !== "dog"), 0.35),
+    ...list.filter((p) => DOG_AVOID_GROUND.has(p.type)).map((p) => { const t = (p.rotation * Math.PI) / 180; return { x: p.x, z: p.z, hw: p.w / 2 + 0.3, hd: p.d / 2 + 0.3, c: Math.cos(t), s: Math.sin(t) }; }),
+    ...BANDS.map((r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, hw: (r.x1 - r.x0) / 2 + 0.3, hd: (r.z1 - r.z0) / 2 + 0.3, c: 1, s: 0 })),
+    ...blockers,
+  ] : [];
   const st = dogs.map((dg) => {
     const act = (n: string) => (dg.clips[n] ? dg.mixer.clipAction(dg.clips[n]) : null);
     const A: Record<string, THREE.AnimationAction | null> = { lie: act("lie"), stand: act("stand"), sit: act("sit"), walk: act("walk") };
     A.lie?.play(); if (A.walk) A.walk.timeScale = DOG_WALK_RATE;
     part.live!.push(dg.obj); dg.mixer.update(0.01);
     const home = dg.obj.position.clone(), yaw0 = dg.obj.rotation.y, seed = Math.abs(dg.id);
-    // วงเดิน: เริ่มและจบที่จุดวาง ออกเดินไปทางหัว (+x ของชิ้น) เลี้ยวซ้ายวนกลับ
-    const fx = Math.cos(yaw0), fz = -Math.sin(yaw0), cx = home.x - fz * DOG_R, cz = home.z + fx * DOG_R;
-    const a0 = Math.atan2(home.z - cz, home.x - cx), dir = Math.sign(-Math.sin(a0) * fx + Math.cos(a0) * fz) || 1;
-    return { dg, A, cur: "lie", home, yaw0, seed, cx, cz, a0, dir };
+    const route = moving && A.walk ? dogWanderRoute([home.x, home.z], seed + 1, boxes, DOG_R) : null, legs: DogLeg[] = [];
+    if (route) for (let k = 1; k < route.length; k++) {
+      legs.push({ kind: "walk", a: route[k - 1], b: route[k], dur: Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]) / DOG_SPEED });
+      if (k < route.length - 1) legs.push({ kind: "stand", at: route[k], dur: DOG_SNIFF });
+    }
+    const out = legs.reduce((n, l) => n + l.dur, 0);
+    return { dg, A, cur: "lie", home, yaw0, seed, legs, out, yaw: yaw0 };
   });
   if (!moving) return;
-  const LAP = (2 * Math.PI * DOG_R) / DOG_SPEED, prev = part.update;
+  const prev = part.update;
   part.update = (ts, dt) => {
     prev?.(ts, dt);
     for (const s of st) {
-      const L = 50 + (s.seed % 5) * 11, T = L + 3 + LAP + 6, t = (ts + s.seed * 17) % T;
-      const want = t < L ? "lie" : t < L + 3 ? "stand" : t < L + 3 + LAP ? "walk" : "sit";
-      if (want !== s.cur && s.A[want]) { const to = s.A[want]!; to.reset().play(); s.A[s.cur]?.crossFadeTo(to, 0.7, false); s.cur = want; }
-      const o = s.dg.obj;
+      const L = 50 + (s.seed % 5) * 11, T = L + 3 + s.out + 6, t = (ts + s.seed * 17) % T, o = s.dg.obj;
+      let want = t < L ? "lie" : t < L + 3 ? "stand" : t < L + 3 + s.out ? "walk" : "sit", face = s.yaw0;
+      o.position.copy(s.home);
       if (want === "walk") {
-        const a = s.a0 + s.dir * ((t - L - 3) / LAP) * Math.PI * 2;
-        o.position.set(s.cx + Math.cos(a) * DOG_R, s.home.y, s.cz + Math.sin(a) * DOG_R);
-        const tx = -Math.sin(a) * s.dir, tz = Math.cos(a) * s.dir; o.rotation.y = Math.atan2(-tz, tx);
-      } else { o.position.copy(s.home); o.rotation.y = s.yaw0; }
+        let u = t - L - 3, leg = s.legs[0];
+        for (const l of s.legs) { leg = l; if (u < l.dur) break; u -= l.dur; }
+        if (leg.kind === "stand") { want = "stand"; o.position.set(leg.at[0], s.home.y, leg.at[1]); face = s.yaw; }
+        else {
+          const f = Math.min(1, u / leg.dur), dx = leg.b[0] - leg.a[0], dz = leg.b[1] - leg.a[1];
+          o.position.set(leg.a[0] + dx * f, s.home.y, leg.a[1] + dz * f); face = Math.atan2(-dz, dx);
+        }
+      }
+      if (want !== s.cur && s.A[want]) { const to = s.A[want]!; to.reset().play(); s.A[s.cur]?.crossFadeTo(to, 0.7, false); s.cur = want; }
+      // หันตัวนุ่ม: ระหว่างเดินค่อย ๆ หมุนเข้าหาทิศของช่วง · นอน/นั่งที่บ้านกลับทิศที่วาง
+      const diff = Math.atan2(Math.sin(face - s.yaw), Math.cos(face - s.yaw));
+      s.yaw += diff * Math.min(1, dt * (want === "walk" ? 5 : 2.5));
+      o.rotation.y = s.yaw;
       s.dg.mixer.update(dt);
     }
   };

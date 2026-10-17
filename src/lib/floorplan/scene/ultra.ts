@@ -246,22 +246,24 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
   const sky = () => (dark ? skies.night : weather === "rain" || weather === "fog" || weather === "cloudy" ? skies.rain : skies.day);
   const skyK = () => (dark ? 0.6 : weather === "rain" ? 0.7 : 0.6);
 
-  // ── ภาพสะท้อนพื้นเปียก: กล้องสะท้อนข้ามระนาบพื้น ตัดผิวพื้นใต้ระนาบใน shader (uReflPass) ลง RT ความละเอียด 40% วาดเฟรมเว้นเฟรม ระยะ 160 ม. ──
+  // ── ภาพสะท้อนพื้นเปียก: กล้องสะท้อนข้ามระนาบพื้น ตัดผิวพื้นใต้ระนาบใน shader (uReflPass) ลง RT ความละเอียด 34% วาดเฟรมเว้นเฟรม (กล้องนิ่งทุก 3 เฟรม) ระยะ 120 ม. ──
+  //    ภาพสวย (hq) เต็มความละเอียด ทุกเฟรม 160 ม. · ลดจาก 40% / 160 ม. เมื่อ 2569-10-17 (ฝนกลางคืนกิน GPU)
   const vcam = new THREE.PerspectiveCamera(), reflRT = new THREE.WebGLRenderTarget(16, 16), reflBlurRT = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
   // เกลี่ยภาพสะท้อนแบบ Kawase (postprocessing — มาพร้อม N8AO อยู่แล้ว) ที่ความละเอียดเดียวกับภาพสะท้อน: ขอบนุ่มแบบผิวเปียกจริง ไม่หยักเป็นขั้น
   const kawase = new KawaseBlurPass({ kernelSize: KernelSize.VERY_SMALL, resolutionScale: 1 });
   const vp = new THREE.Vector3(), lp = new THREE.Vector3(), rm = new THREE.Matrix4(), nrm = new THREE.Vector3(0, 1, 0);
   let reflTick = 0, reflReady = false, reflScene: THREE.Scene | null = null;
+  const reflCamLast = new THREE.Matrix4();
   function placeVcam(cam: THREE.PerspectiveCamera): boolean {
     vp.setFromMatrixPosition(cam.matrixWorld); if (vp.y < REFL_Y + 0.05) return false;
     rm.extractRotation(cam.matrixWorld); lp.set(0, 0, -1).applyMatrix4(rm).add(vp);
     vcam.position.set(vp.x, 2 * REFL_Y - vp.y, vp.z); vcam.up.set(0, 1, 0).applyMatrix4(rm).reflect(nrm); vcam.lookAt(lp.x, 2 * REFL_Y - lp.y, lp.z);
-    vcam.near = cam.near; vcam.far = Math.min(cam.far, 160); vcam.fov = cam.fov; vcam.aspect = cam.aspect; vcam.updateProjectionMatrix(); vcam.updateMatrixWorld();
+    vcam.near = cam.near; vcam.far = Math.min(cam.far, hq ? 160 : 120); vcam.fov = cam.fov; vcam.aspect = cam.aspect; vcam.updateProjectionMatrix(); vcam.updateMatrixWorld();
     U.reflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
     return true;
   }
   function renderRefl(scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) {
-    const k = hq ? 1 : 0.4, rw = Math.max(16, Math.round(w * k)), rh = Math.max(16, Math.round(h * k)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); reflBlurRT.setSize(rw, rh); kawase.setSize(rw, rh); U.reflPx.value.set(1 / rw, 1 / rh); }
+    const k = hq ? 1 : 0.34, rw = Math.max(16, Math.round(w * k)), rh = Math.max(16, Math.round(h * k)); if (reflRT.width !== rw || reflRT.height !== rh) { reflRT.setSize(rw, rh); reflBlurRT.setSize(rw, rh); kawase.setSize(rw, rh); U.reflPx.value.set(1 / rw, 1 / rh); }
     if (!placeVcam(cam)) { U.reflOn.value = 0; return; }
     const prevT = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate;
     U.refl.value = dummy; U.reflOn.value = 0; renderer.shadowMap.needsUpdate = false;
@@ -467,8 +469,10 @@ float getShadowPCSS( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadow
       if (tier >= 3 && U.wet.value > 0) {
         if (scene !== reflScene) { reflScene = scene; reflReady = false; U.reflOn.value = 0; }
         if (!reflReady) reflReady = shadowReady(scene);
-        // เฟรมเว้นเฟรม: เฟรมที่ไม่วาดใหม่ใช้ภาพและเมทริกซ์ชุดเดิมคู่กัน (ขยับกล้องเร็ว ๆ ภาพสะท้อนตามช้าไปหนึ่งเฟรม)
-        if (reflReady && (hq || reflTick++ % 2 === 0)) renderRefl(scene, cam, sz.x, sz.y);
+        // เฟรมเว้นเฟรมตอนกล้องขยับ · กล้องนิ่งวาดทุก 3 เฟรม (2569-10-17: ภาพสะท้อนวาดทั้งฉากซ้ำ ฝนกลางคืนกิน GPU — ของที่ขยับในภาพสะท้อนตามช้าไม่เกิน 2 เฟรม มองไม่ออกบนผิวน้ำที่เกลี่ยแล้ว)
+        // เฟรมที่ไม่วาดใหม่ใช้ภาพและเมทริกซ์ชุดเดิมคู่กัน
+        const camMoved = !reflCamLast.equals(cam.matrixWorld); if (camMoved) reflCamLast.copy(cam.matrixWorld);
+        if (reflReady && (hq || reflTick++ % (camMoved ? 2 : 3) === 0)) renderRefl(scene, cam, sz.x, sz.y);
       } else U.reflOn.value = 0;
       if (grainU) grainU.value = grainN = (grainN + 1) % 61;
       composer!.render();

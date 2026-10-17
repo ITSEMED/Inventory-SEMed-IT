@@ -287,7 +287,9 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
     for (const m of [campGhost, campSel, campHover]) if (m) { scene.remove(m); stale.push(m); }
     // ส่งสีคนให้ด้วย: ลานจอดมีรถขับเข้ามาจอด คนลงเดินเข้าโรงพยาบาล (ลดการเคลื่อนไหว = ไม่มี)
     const list = booting ? [] : campusProps;
-    campusPart = buildCampusProps(list, dark, { people: palette(dark), still: reduce }); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
+    // ตัวอาคารเป็นกล่องกันทางของสุนัข (ไม่ใช่ของวาง) — พิกัดแคมปัส = พิกัดฉาก − envOrigin · ขยายขอบ 1 ม. เผื่อกันสาด/บันไดหน้าอาคาร
+    const blockers = buildings.map((b) => ({ x: b.pos[0] - envOrigin.x, z: b.pos[1] - envOrigin.z, hw: (b.size?.[0] || PLATE_W) / 2 + 1, hd: (b.size?.[1] || PLATE_D) / 2 + 1, c: Math.cos(b.rot ?? 0), s: Math.sin(b.rot ?? 0) }));
+    campusPart = buildCampusProps(list, dark, { people: palette(dark), still: reduce, blockers }); campusPart.group.position.copy(envOrigin); scene.add(campusPart.group);
     for (const e of envParts) e.reroute?.(list);   // คนเดินระหว่างตึกหลบของวางชุดใหม่
     // edge = เส้นขอบสว่างรอบกรอบ (วาดทับทุกอย่าง) — กรอบพื้นจางอย่างเดียวมองไม่เห็นตอนกลางคืน
     const mk = (o: number, edge = 0) => {

@@ -286,6 +286,9 @@
    ฉากหลังมืดเสมอ (ทั้งสองโหมดสี) — สีตายตัวตาม mockup · แถบมีประกายวิ่ง (transform — compositor วาดเองระหว่างที่ฉากสร้างของวางบล็อกหน้าเว็บ) */
 .nxfb-ld { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 16px; background: rgb(6 8 10 / .55); backdrop-filter: blur(3px) saturate(.7); -webkit-backdrop-filter: blur(3px) saturate(.7); transition: opacity .45s; }
 .nxfb-ld[data-done] { opacity: 0; pointer-events: none; }
+/* ระหว่างโหลด ป้าย/ปุ่มบนฉากซ่อนไว้ — อยู่ใต้ฉากเบลอก็จริง แต่เบลอแค่ 3px ป้ายยังคมจนดูเหมือนลอยทับการ์ด (handoff 2569-10-16) · ขึ้นพร้อมฉากตอนโหลดเสร็จ */
+.nxfb-view:has(> .nxfb-ld:not([data-done])) > .nxfb-ov { opacity: 0; visibility: hidden; }
+.nxfb-view > .nxfb-ov { transition: opacity .45s; }
 .nxfb-ld-card { width: min(360px, 100%); box-sizing: border-box; padding: 18px 20px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .16); background: rgb(14 18 22 / .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6); display: grid; gap: 10px; }
 .nxfb-ld-card h2 { margin: 0; font-size: 15px; font-weight: 500; color: rgb(255 255 255 / .92); }
 .nxfb-ld-card p { margin: 0; font-size: 13px; color: rgb(255 255 255 / .66); }
