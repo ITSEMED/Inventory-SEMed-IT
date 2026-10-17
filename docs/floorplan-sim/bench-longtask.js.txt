@@ -1,0 +1,11 @@
+(async () => {
+  const s = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (!window.booted) await s(100);
+  await s(Math.max(0, 26000 - (performance.now() - window.T0)));
+  const E = await new Promise((r) => { const o = new PerformanceObserver((l) => { r(l.getEntries()); o.disconnect(); }); o.observe({ type: "longtask", buffered: true }); setTimeout(() => r([]), 1000); });
+  const T0 = window.T0, ready = window.bootLog[window.bootLog.length - 1][0];
+  const big = E.filter((e) => e.duration > 100).map((e) => [Math.round(e.startTime - T0), Math.round(e.duration)]);
+  const pre = big.filter((x) => x[0] < ready), post = big.filter((x) => x[0] >= ready);
+  const sum = (a) => a.reduce((t, x) => t + x[1], 0);
+  return JSON.stringify({ ready, pre: [pre.length, sum(pre), Math.max(0, ...pre.map((x) => x[1]))], post: [post.length, sum(post), Math.max(0, ...post.map((x) => x[1]))], postList: post });
+})()

@@ -26,7 +26,9 @@ await page.route("http://fp.test/**", (r) => {
   const f = path.join(repoDir, "public", u);
   return existsSync(f) ? r.fulfill({ body: readFileSync(f) }) : r.fulfill({ status: 404 });
 });
-await page.goto("http://fp.test/");
+let early = null; if (process.env.EARLY) { early = await page.context().newCDPSession(page); await early.send("Profiler.enable"); await early.send("Profiler.setSamplingInterval", { interval: 500 }); await early.send("Profiler.start"); }
+await page.goto("http://fp.test/", { waitUntil: "commit" });
+if (early) { await page.waitForTimeout(+process.env.EARLY); const { profile } = await early.send("Profiler.stop"); writeFileSync(path.join(here, "prof.json"), JSON.stringify(profile)); console.log(JSON.stringify({ early: true })); await browser.close(); process.exit(0); }
 await page.waitForFunction(() => window.ready || window.fail, null, { timeout: 180000 });
 const fail = await page.evaluate(() => window.fail); if (fail) { console.log("FAIL", fail, errs); await browser.close(); process.exit(1); }
 let VIEWS = JSON.parse(readFileSync(path.join(here, "views.json"), "utf8"));

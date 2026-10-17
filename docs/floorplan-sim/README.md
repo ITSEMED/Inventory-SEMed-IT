@@ -48,3 +48,4 @@
 - `bench-boot.js.txt` — เวลาจนพร้อมใช้งาน + เฟรมนานสุดระหว่างโหลด · ผลแกว่งมากรอบต่อรอบ (ลำดับไฟล์โมเดลมาถึง) รันอย่างน้อยสองรอบ
 - ชุดวัดส่งห้อง/หมุด/โต๊ะเป็นค่าว่าง — ช่วงเปิดหน้าบน production (ห้องจริง ~90 ห้อง + หน้า React) วัดได้ด้วย Long Animation Frames ในแท็บจริง ไม่ใช่ที่นี่
 - วัดบน production โดยตรง: หา handle ของฉากจาก React fiber ของ `<canvas>` (`memoizedState` ที่ `current.setDark` เป็นฟังก์ชัน) แล้วจับเวลา `setDark`/`setLights` แบบ synchronous — ใช้ได้แม้แท็บของส่วนขยาย Chrome ถูกลดเฟรมเหลือ 1 fps (rAF วัดไม่ได้ในแท็บนั้น)
+- `bench-longtask.js.txt` — long task (>100 ms) ก่อน/หลังพร้อมใช้งาน ใช้คู่โหมดวาง `x` มุม `live` + `NSHOT=0` (เริ่มทันทีหลังเปิดฉาก) · `EXP='{"detail":false}'` = ระดับภาพ "ต่ำ" (poly) · `EARLY=<ms>` = profile ตั้งแต่ก่อนเปิดหน้า (เขียน prof.json) · `page.goto` ใช้ `waitUntil: "commit"` แล้ว · ตัวจับเฟรมไม่ทำงานช่วง ~8 วิแรก (Chromium ยังไม่วาด) ใช้ long task แทน
