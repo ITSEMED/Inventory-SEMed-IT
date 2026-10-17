@@ -6,6 +6,7 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSignedUrls } from "@/lib/media";
 import { postDiscord, postTelegram } from "@/lib/notify";
+import { BACKUP_TABLES, prismaDelegateName, stripBackupFields, type BackupTableKey } from "@/lib/backup-tables";
 
 export const BACKUP_BUCKET = "db-backups";
 export const BACKUP_VERSION = 1;
@@ -23,53 +24,10 @@ export const MANUAL_BACKUP_RETENTION_DAYS = 2;
 /** ชื่อไฟล์ที่กดเองมี -manual ต่อท้าย เพื่อให้แยก retention ได้จากชื่อโดยไม่ต้องโหลดไฟล์มาอ่าน meta */
 const MANUAL_SUFFIX = "-manual";
 
-/** รายชื่อ key ทุกตารางที่ createBackup() ต้อง dump — คู่กับ return ของ collectAllTables() ห้ามให้เพี้ยนกัน */
-export const EXPECTED_BACKUP_TABLE_KEYS = [
-  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields",
-  "budgetCategories", "departments", "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers",
-  "budgetPlans", "budgetProjects", "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails",
-  "assetNetworkDetails", "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails", "assetComponents",
-  "assetMovements", "movementAttachments", "repairTickets", "repairComments", "repairAttachments",
-  "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
-  "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
-  "assetInspections", "pmChecklistTemplates", "pmChecklistTemplateItems", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
-  "alertNotifications", "softwareLicenses", "licenseKeys", "repairRequests",
-  "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements", "floorDesks", "floorProps", "floorOpenings", "floorPartitions", "campusProps",
-  "budgetLines", "expenses", "auditLogs",
-  "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
-  "accessProvisionTaskTemplates", "accessRequests",
-  "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
-  "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
-  "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
-  "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "systemIncidents", "orgHolidays",
-  "designRequests", "designRequestPauses",
-  // เดิมมีแค่ budgetProjects (ตัวแม่) — ตารางลูก 4 ตัวนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้างโมดูล
-  // โครงการงบประมาณ (feat(budget) 8a5b72e7) restore แล้วได้โครงการเปล่า กิจกรรม/ผลงานรายสัปดาห์
-  // ทั้งปี/ปัญหา/คำขอแก้ไข หายเกลี้ยง — พบตอน audit โมดูลนี้ 2569-09-05
-  "budgetProjectActivities", "budgetProjectWeeks", "budgetProjectIssues", "budgetProjectChangeRequests",
-  "budgetProjectAttachments",
-  // ตารางใหม่จาก wayfinder ticket #13 (เอกสารการเงินหลังอนุมัติ) — คำขอแก้ไขแผนงบรายปี
-  "budgetPlanChangeRequests",
-  // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ImprovementIdea ไม่มีไฟล์แนบ (T-G ตัดช่องแนบไฟล์ออก)
-  "improvementIdeas", "ideaSupporters",
-  "roles", "roleCapabilities", "userRoleAssignments",
-  // API key ภายนอก + log การเรียก (AK3) — ExternalApiKey ไม่เคยอยู่ใน backup มาก่อน (เก็บเฉพาะ hash ไม่ใช่ key จริง)
-  "externalApiKeys", "externalApiCalls",
-  // RCA + CAPA — ตารางใหม่พร้อมตัวคอมมิตแรก (ไม่ซ้ำรอยโมดูลเก่าที่ backup ตกหล่นตอนสร้าง)
-  "rcaCases", "capaActions", "capaAttachments", "fmeaItems",
-  // เครื่องมือเปรียบเทียบราคา (ADR 0022) — ตารางใหม่พร้อมตัวคอมมิตแรก (ใบเสนอราคา/ราคาที่ร้านเสนอ/ผลเลือกผู้ชนะ เป็นหลักฐานประกอบการตัดสินใจซื้อ)
-  "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
-  // ยกเครื่องโมดูล vendor/contract (2569-09-23) — 4 ตารางนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้าง
-  // ตอนนี้ VendorContact เป็นแหล่งเดียวของผู้ติดต่อร้าน (แทน Vendor.contact/phone/email ที่ backup
-  // อยู่แล้วผ่าน "vendors" ข้างบน) — ถ้าไม่เพิ่มตรงนี้ก่อน แปลว่าย้ายข้อมูลจากตารางที่ backup อยู่
-  // ไปตารางที่ไม่เคย backup เลย restore ครั้งถัดไปจะได้ร้านที่ไม่มีผู้ติดต่อเหมือนก่อนแก้บั๊กนี้
-  "vendorContacts", "contracts", "contractAssets", "contractAttachments",
-  // ติดตามสถานะ NAS — ตัวเครื่อง (ไม่รวม lastPayload ดิบ) + วอลุ่ม + ประวัติพื้นที่รายวัน (เติมกลับเองไม่ได้)
-  // ดิสก์/pool ไม่ backup: รายงานรอบถัดไปจาก NAS สร้างใหม่ทั้งชุดอยู่แล้ว
-  "nasDevices", "nasVolumes", "nasVolumeSnapshots",
-] as const;
+/** รายชื่อ key ทุกตารางที่ createBackup() ต้อง dump — มาจาก BACKUP_TABLES (src/lib/backup-tables.ts) แหล่งเดียว */
+export const EXPECTED_BACKUP_TABLE_KEYS: readonly BackupTableKey[] = BACKUP_TABLES.map((t) => t.key);
 
-// Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
+// Backups issue one sequential query per table (~170). The pooled DATABASE_URL (pgbouncer
 // transaction mode, port 6543) doesn't reliably hold prepared statements across
 // that many round trips — use the direct/session connection instead, same fix
 // as prisma/import-excel.ts.
@@ -78,165 +36,16 @@ const backupPrisma = new PrismaClient({
 });
 
 /**
- * Every table in the schema, in FK-safe restore order (parents before children — same order
- * prisma/restore-snapshot.ts uses to wipe+reinsert). Sequential — see note above.
- * ครอบคลุมทั้ง 58 model ในสคีมา (เดิมมีแค่ 25 — ตารางที่ backup ไม่เคยดั๊มพ์ เช่น pmSchedules/floorPlans/
- * assetComponents จะหายไปเงียบๆ ตอน restore เพราะสคริปต์ restore ลบทุกตารางใน INSERT_ORDER ก่อนเสมอ
- * แล้วไม่มีข้อมูลมาเติมกลับให้ — ตอนนี้แก้ให้ backup ครอบคลุมเท่ากับที่ restore คาดหวังแล้ว)
+ * ทุกตารางใน BACKUP_TABLES (src/lib/backup-tables.ts) ตามลำดับ restore (แม่ก่อนลูก) — ทีละ query
+ * ตามโน้ตข้างบน · เพิ่มตารางใหม่ที่ backup-tables.ts ที่เดียว (เทสต์ฟ้องถ้าลืม)
  */
-async function collectAllTables() {
-  const sites = await backupPrisma.site.findMany();
-  const vendors = await backupPrisma.vendor.findMany();
-  const assetCategories = await backupPrisma.assetCategory.findMany();
-  const notifyLogs = await backupPrisma.notifyLog.findMany();
-  const appSettings = await backupPrisma.appSetting.findMany();
-  const ticketFields = await backupPrisma.ticketField.findMany();
-  const budgetCategories = await backupPrisma.budgetCategory.findMany();
-  const departments = await backupPrisma.department.findMany();
-  const categoryCustomFields = await backupPrisma.categoryCustomField.findMany();
-  const categoryFieldDefs = await backupPrisma.categoryFieldDef.findMany();
-  const employees = await backupPrisma.employee.findMany();
-  const appUsers = await backupPrisma.appUser.findMany();
-  const budgetPlans = await backupPrisma.budgetPlan.findMany();
-  const budgetProjects = await backupPrisma.budgetProject.findMany();
-  const assets = await backupPrisma.asset.findMany();
-  const assetComputerSpecs = await backupPrisma.assetComputerSpec.findMany();
-  const assetUpsDetails = await backupPrisma.assetUpsDetail.findMany();
-  const assetMobileDetails = await backupPrisma.assetMobileDetail.findMany();
-  const assetNetworkDetails = await backupPrisma.assetNetworkDetail.findMany();
-  const assetPhoneDetails = await backupPrisma.assetPhoneDetail.findMany();
-  const assetTvDetails = await backupPrisma.assetTvDetail.findMany();
-  const assetPrinterDetails = await backupPrisma.assetPrinterDetail.findMany();
-  const assetComponents = await backupPrisma.assetComponent.findMany();
-  const assetMovements = await backupPrisma.assetMovement.findMany();
-  const movementAttachments = await backupPrisma.movementAttachment.findMany();
-  const repairTickets = await backupPrisma.repairTicket.findMany();
-  const repairComments = await backupPrisma.repairComment.findMany();
-  const repairAttachments = await backupPrisma.repairAttachment.findMany();
-  const upsBatteryReplacements = await backupPrisma.upsBatteryReplacement.findMany();
-  const upsBatteries = await backupPrisma.upsBattery.findMany();
-  const printerTonerReplacements = await backupPrisma.printerTonerReplacement.findMany();
-  const assetDisposals = await backupPrisma.assetDisposal.findMany();
-  const assetProblemNotes = await backupPrisma.assetProblemNote.findMany();
-  const maintenanceVisits = await backupPrisma.maintenanceVisit.findMany();
-  const maintenanceVisitRounds = await backupPrisma.maintenanceVisitRound.findMany();
-  const maintenanceSigners = await backupPrisma.maintenanceSigner.findMany();
-  const maintenanceAttachments = await backupPrisma.maintenanceAttachment.findMany();
-  const maintenanceParts = await backupPrisma.maintenancePart.findMany();
-  const assetAttachments = await backupPrisma.assetAttachment.findMany();
-  const assetInspections = await backupPrisma.assetInspection.findMany();
-  const pmChecklistTemplates = await backupPrisma.pmChecklistTemplate.findMany();
-  const pmChecklistTemplateItems = await backupPrisma.pmChecklistTemplateItem.findMany();
-  const pmBatches = await backupPrisma.pmBatch.findMany();
-  const pmSchedules = await backupPrisma.pmSchedule.findMany();
-  const pmChecklistItems = await backupPrisma.pmChecklistItem.findMany();
-  const pmChecklistItemEvents = await backupPrisma.pmChecklistItemEvent.findMany();
-  const stockItems = await backupPrisma.stockItem.findMany();
-  const stockTransactions = await backupPrisma.stockTransaction.findMany();
-  const alertNotifications = await backupPrisma.alertNotification.findMany();
-  const softwareLicenses = await backupPrisma.softwareLicense.findMany();
-  const licenseKeys = await backupPrisma.licenseKey.findMany();
-  const repairRequests = await backupPrisma.repairRequest.findMany();
-  const procurementRequests = await backupPrisma.procurementRequest.findMany();
-  const procurementRequestItems = await backupPrisma.procurementRequestItem.findMany();
-  const floorPlans = await backupPrisma.floorPlan.findMany();
-  const floorRooms = await backupPrisma.floorRoom.findMany();
-  const devicePlacements = await backupPrisma.devicePlacement.findMany();
-  const floorDesks = await backupPrisma.floorDesk.findMany();
-  const floorProps = await backupPrisma.floorProp.findMany();
-  const floorOpenings = await backupPrisma.floorOpening.findMany();
-  const floorPartitions = await backupPrisma.floorPartition.findMany();
-  const campusProps = await backupPrisma.campusProp.findMany();
-  const budgetLines = await backupPrisma.budgetLine.findMany();
-  const expenses = await backupPrisma.expense.findMany();
-  const auditLogs = await backupPrisma.auditLog.findMany();
-  const accessSystemOptions = await backupPrisma.accessSystemOption.findMany();
-  const accessSystemOptionVariants = await backupPrisma.accessSystemOptionVariant.findMany();
-  const accessApprovalTemplates = await backupPrisma.accessApprovalTemplate.findMany();
-  const accessApprovalTemplateSteps = await backupPrisma.accessApprovalTemplateStep.findMany();
-  const accessProvisionTaskTemplates = await backupPrisma.accessProvisionTaskTemplate.findMany();
-  const accessRequests = await backupPrisma.accessRequest.findMany();
-  const accessRequestSystems = await backupPrisma.accessRequestSystem.findMany();
-  const accessRequestAccounts = await backupPrisma.accessRequestAccount.findMany();
-  const accessRequestSteps = await backupPrisma.accessRequestStep.findMany();
-  const accessApprovalTokens = await backupPrisma.accessApprovalToken.findMany();
-  const accessProvisionTasks = await backupPrisma.accessProvisionTask.findMany();
-  const lineLinkCodes = await backupPrisma.lineLinkCode.findMany();
-  const accessFormTemplates = await backupPrisma.accessFormTemplate.findMany();
-  const accessFormFieldPlacements = await backupPrisma.accessFormFieldPlacement.findMany();
-  // ตารางที่เพิ่มเข้ามาทีหลังแล้วไม่เคยถูก backup มาก่อน (ช่องโหว่เดิม เจอตอนต่อโมดูล RequestStream
-  // 2569-09-04) — กู้คืนก่อนหน้านี้จะเสียตัวเลข KPI/เหตุขัดข้อง/วันหยุดองค์กรทั้งหมดเงียบๆ
-  const requestStreams = await backupPrisma.requestStream.findMany();
-  const kpiMetrics = await backupPrisma.kpiMetric.findMany();
-  const kpiMetricInputs = await backupPrisma.kpiMetricInput.findMany();
-  const kpiEntries = await backupPrisma.kpiEntry.findMany();
-  const kpiPeriodNotes = await backupPrisma.kpiPeriodNote.findMany();
-  const kpiPeriodLocks = await backupPrisma.kpiPeriodLock.findMany();
-  const kpiFormTemplates = await backupPrisma.kpiFormTemplate.findMany();
-  const kpiFormFieldPlacements = await backupPrisma.kpiFormFieldPlacement.findMany();
-  const kpiPrintArchives = await backupPrisma.kpiPrintArchive.findMany();
-  const systemIncidents = await backupPrisma.systemIncident.findMany();
-  const orgHolidays = await backupPrisma.orgHoliday.findMany();
-  const designRequests = await backupPrisma.designRequest.findMany();
-  const designRequestPauses = await backupPrisma.designRequestPause.findMany();
-  const budgetProjectActivities = await backupPrisma.budgetProjectActivity.findMany();
-  const budgetProjectWeeks = await backupPrisma.budgetProjectWeek.findMany();
-  const budgetProjectIssues = await backupPrisma.budgetProjectIssue.findMany();
-  const budgetProjectChangeRequests = await backupPrisma.budgetProjectChangeRequest.findMany();
-  const budgetProjectAttachments = await backupPrisma.budgetProjectAttachment.findMany();
-  const budgetPlanChangeRequests = await backupPrisma.budgetPlanChangeRequest.findMany();
-  const improvementIdeas = await backupPrisma.improvementIdea.findMany();
-  const ideaSupporters = await backupPrisma.ideaSupporter.findMany();
-  const roles = await backupPrisma.role.findMany();
-  const roleCapabilities = await backupPrisma.roleCapability.findMany();
-  const userRoleAssignments = await backupPrisma.userRoleAssignment.findMany();
-  const externalApiKeys = await backupPrisma.externalApiKey.findMany();
-  const externalApiCalls = await backupPrisma.externalApiCall.findMany();
-  const rcaCases = await backupPrisma.rcaCase.findMany();
-  const capaActions = await backupPrisma.capaAction.findMany();
-  const capaAttachments = await backupPrisma.capaAttachment.findMany();
-  const fmeaItems = await backupPrisma.fmeaItem.findMany();
-  const priceComparisons = await backupPrisma.priceComparison.findMany();
-  const priceComparisonItems = await backupPrisma.priceComparisonItem.findMany();
-  const priceQuotes = await backupPrisma.priceQuote.findMany();
-  const priceQuoteLines = await backupPrisma.priceQuoteLine.findMany();
-  const priceQuoteAttachments = await backupPrisma.priceQuoteAttachment.findMany();
-  const vendorContacts = await backupPrisma.vendorContact.findMany();
-  const contracts = await backupPrisma.contract.findMany();
-  const contractAssets = await backupPrisma.contractAsset.findMany();
-  const contractAttachments = await backupPrisma.contractAttachment.findMany();
-  // lastPayload = JSON ดิบก้อนใหญ่ที่รายงานรอบถัดไปเขียนทับ — ตัดออก (undefined หายไปเองตอน JSON.stringify)
-  const nasDevices = (await backupPrisma.nasDevice.findMany()).map((d) => ({ ...d, lastPayload: undefined }));
-  const nasVolumes = await backupPrisma.nasVolume.findMany();
-  const nasVolumeSnapshots = await backupPrisma.nasVolumeSnapshot.findMany();
-
-  return {
-    sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, budgetCategories,
-    departments, categoryCustomFields, categoryFieldDefs, employees, appUsers, budgetPlans, budgetProjects,
-    assets, assetComputerSpecs, assetUpsDetails, assetMobileDetails, assetNetworkDetails, assetPhoneDetails,
-    assetTvDetails, assetPrinterDetails, assetComponents, assetMovements, movementAttachments,
-    repairTickets, repairComments, repairAttachments, upsBatteryReplacements, upsBatteries, printerTonerReplacements,
-    assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
-    assetAttachments, assetInspections, pmChecklistTemplates, pmChecklistTemplateItems, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
-    stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys,
-    repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements, floorDesks, floorProps, floorOpenings, floorPartitions, campusProps,
-    budgetLines, expenses, auditLogs,
-    accessSystemOptions, accessSystemOptionVariants, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
-    accessRequests, accessRequestSystems, accessRequestAccounts,
-    accessRequestSteps, accessApprovalTokens, accessProvisionTasks, lineLinkCodes,
-    accessFormTemplates, accessFormFieldPlacements,
-    requestStreams, kpiMetrics, kpiMetricInputs, kpiEntries, kpiPeriodNotes, kpiPeriodLocks,
-    kpiFormTemplates, kpiFormFieldPlacements, kpiPrintArchives, systemIncidents, orgHolidays,
-    designRequests, designRequestPauses,
-    budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
-    budgetProjectAttachments, budgetPlanChangeRequests,
-    improvementIdeas, ideaSupporters, roles, roleCapabilities, userRoleAssignments,
-    externalApiKeys, externalApiCalls,
-    rcaCases, capaActions, capaAttachments, fmeaItems,
-    priceComparisons, priceComparisonItems, priceQuotes, priceQuoteLines, priceQuoteAttachments,
-    vendorContacts, contracts, contractAssets, contractAttachments,
-    nasDevices, nasVolumes, nasVolumeSnapshots,
-  };
+async function collectAllTables(): Promise<Record<BackupTableKey, Record<string, unknown>[]>> {
+  const out = {} as Record<BackupTableKey, Record<string, unknown>[]>;
+  const client = backupPrisma as unknown as Record<string, { findMany: () => Promise<Record<string, unknown>[]> }>;
+  for (const t of BACKUP_TABLES) {
+    out[t.key] = stripBackupFields(t.key, await client[prismaDelegateName(t.model)].findMany());
+  }
+  return out;
 }
 
 export interface BackupFile {
@@ -453,11 +262,12 @@ export async function buildFullBackupZip(): Promise<Buffer> {
     Object.entries(tables).map(([k, v]) => [k, (v as unknown[]).length])
   );
 
-  const imagePaths = tables.assets
+  const assets = tables.assets as { assetId: string; deviceName: string | null; imageUrl: string | null }[];
+  const imagePaths = assets
     .map((a) => a.imageUrl)
     .filter((url): url is string => Boolean(url));
   const signedMap = await getSignedUrls(imagePaths);
-  const imagesManifest = tables.assets
+  const imagesManifest = assets
     .filter((a) => a.imageUrl)
     .map((a) => ({
       assetId: a.assetId,
