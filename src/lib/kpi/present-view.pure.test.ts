@@ -54,7 +54,10 @@ test("keepSlide: อยู่ข้อเดิมถ้ายังมี ไ�
 });
 
 test("นับสถานะของเดือน และทีมของคำร้อง", () => {
-  assert.deepEqual(countStatus(M, 9), { pass: 1, fail: 1, empty: 1 });
+  assert.deepEqual(countStatus(M, 9), { pass: 1, fail: 1, empty: 1, noData: 0 });
+  // สูตรอัตโนมัติที่ไม่มีผล = ไม่มีข้อมูล (นับรวมใน empty ด้วย เพราะตัวกรองสถานะใช้ empty ชุดเดียว)
+  const auto = [...M, metric("p1", "programmer", { 9: ["empty", null] }, { auto: true })];
+  assert.deepEqual(countStatus(auto, 9), { pass: 1, fail: 1, empty: 2, noData: 1 });
   const R = [req({ no: "a" }), req({ no: "b", programmer: true, streamCode: "his" })];
   assert.deepEqual(teamRequests(R, "support").map((r) => r.no), ["a"]);
   assert.deepEqual(teamRequests(R, "programmer").map((r) => r.no), ["b"]);
@@ -98,6 +101,8 @@ test("อันดับ ปริมาณงาน และ % ผ่านร
   assert.deepEqual([w.incoming.length, w.closed.length, w.carried.length], [3, 2, 1]);
   assert.deepEqual(workload(R, 10).carried.map((r) => r.no), ["4"]);
   const t = passRateByMonth(M);
-  assert.deepEqual(t[8], { month: 9, rate: 33, pass: 1, due: 3 });
+  // ฐาน = ข้อที่ตัดสินผลแล้ว (pass+fail) เหมือนหน้าสรุปเดือน — ข้อที่ยังไม่มีผลไม่ดึงร้อยละลง
+  assert.deepEqual({ ...t[8], keys: undefined }, { month: 9, rate: 50, pass: 1, due: 2, empty: 1, keys: undefined });
+  assert.equal(t[8].keys.length, 3);
   assert.equal(t[11].rate, null);
 });

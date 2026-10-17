@@ -167,6 +167,8 @@
 .nxpz-rt { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .nxpz-rt th { text-align: left; font-weight: 500; font-size: 13.5px; color: var(--nx-muted); padding: 8px 10px; border-bottom: 1px solid var(--nx-line-hi); white-space: nowrap; }
 .nxpz-rt td { padding: 10px; border-bottom: 1px solid var(--nx-line); vertical-align: top; line-height: 1.5; overflow-wrap: break-word; } .nxpz-rt td.w { min-width: 220px; } .nxpz-rt td.no { font-family: var(--nx-mono); font-size: 13.5px; white-space: nowrap; }
+/* ช่องข้อมูล (ผู้แจ้ง แผนก วันที่ …) กว้างอย่างน้อย 8em — เดิมชื่อคนแตกเป็น 3–4 บรรทัดขณะคอลัมน์ "ผล" กว้างเกิน (ตรวจบน production 2569-10-17) */
+.nxpz-rt td[data-l]:not(.w) { min-width: 8em; }
 .nxpz-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 6px 28px; font-size: 15px; color: var(--nx-soft); } .nxpz-help li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--nx-line); }
 .nxpz-dot { position: fixed; z-index: 40; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none; background: #ff3b30; box-shadow: 0 0 0 6px rgb(255 59 48 / .25), 0 0 26px 8px rgb(255 59 48 / .55); }
 .nxpz.pointing, .nxpz.pointing * { cursor: none !important; }
@@ -182,7 +184,7 @@
 @media (max-width: 900px) {
   .nxpz-clock, .nxpz-navr .wide { display: none; }
   .nxpz-mxr { grid-template-columns: repeat(12, minmax(0, 1fr)); } .nxpz-mxr > span:first-child { grid-column: 1 / -1; padding-top: 8px; } .nxpz-mxr.hd > span:first-child { display: none; }
-  .nxpz-rt thead { display: none; } .nxpz-rt tr { display: grid; padding: 10px 0; border-bottom: 1px solid var(--nx-line); } .nxpz-rt td { border: 0; padding: 2px 0; } .nxpz-rt td[data-l]::before { content: attr(data-l) " · "; color: var(--nx-muted); font-size: 13px; }
+  .nxpz-rt thead { display: none; } .nxpz-rt tr { display: grid; padding: 10px 0; border-bottom: 1px solid var(--nx-line); } .nxpz-rt td { border: 0; padding: 2px 0; } .nxpz-rt td[data-l]::before { content: attr(data-l) " · "; color: var(--nx-muted); font-size: 13px; } .nxpz-rt td[data-l], .nxpz-rt td[data-l]:not(.w) { min-width: 0; }
 }
 @media (max-width: 560px) {
   .nxpz-strip { grid-template-columns: repeat(min(var(--n), 4), minmax(0, 1fr)); } .nxpz-navl .lbl, .nxpz-navr .lbl { display: none; }

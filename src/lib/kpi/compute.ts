@@ -18,7 +18,10 @@ import {
 } from "@/lib/business-hours";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
-import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
+import { IMPACT_META, resolveDueDate, respondDueDate } from "@/lib/request-priority";
+/** ระดับความด่วนในตารางรายการที่นับ — แสดงเป็นคำไทยชุดเดียวกับสไลด์สถิติของโหมดนำเสนอ (present-stats.ts)
+ *  เดิมส่งค่าดิบ high/medium/low ไปถึงหน้าจอ (ผู้ใช้เห็นในโหมดนำเสนอ 2569-10-17) · แสดงผลอย่างเดียว ไม่กระทบสูตร */
+const priorityText = (p: string): string => (IMPACT_META as Record<string, { label: string }>)[p]?.label ?? p;
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
   type AutoSourceKey,
@@ -445,7 +448,7 @@ export function computeTicketSla(input: AutoInput): AutoResult {
       t.reporterName ?? null,
       t.departmentName ?? null,
       t.summary ?? null,
-      t.priority,
+      priorityText(t.priority),
       fmtOffenderDate(t.createdAt),
       fmtOffenderDate(due),
       finished ? fmtOffenderDate(finished) : null,
@@ -674,7 +677,7 @@ export function computeRequestAckSla(input: AutoInput): AutoResult {
       t.departmentName ?? null,
       t.summary ?? null,
       t.streamCode ?? null,
-      t.priority,
+      priorityText(t.priority),
       fmtOffenderDate(t.createdAt),
       fmtOffenderDate(due),
       t.respondedAt ? fmtOffenderDate(t.respondedAt) : null,

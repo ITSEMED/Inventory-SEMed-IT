@@ -82,14 +82,22 @@ export function metricsInMonth(metrics: PresentMetric[], month: number, team: st
   return metrics.filter((m) => periodOf(m, month) && (!team || m.role === team));
 }
 
-export function countStatus(metrics: PresentMetric[], month: number): { pass: number; fail: number; empty: number } {
-  const n = { pass: 0, fail: 0, empty: 0 };
+/**
+ * empty = ทุกข้อที่ยังไม่มีผล (ตรงกับตัวกรองสถานะ "empty") · noData = ส่วนของ empty ที่เป็นสูตรอัตโนมัติ
+ * สูตรอัตโนมัติที่ไม่มีผล = เดือนนั้นไม่มีรายการให้นับ ไม่ใช่ "ยังไม่กรอก" (ตรวจบน production 2569-10-17
+ * P1/G1 ขึ้น "ยังไม่กรอก" ทั้งที่ไม่มีอะไรให้กรอก) — ป้ายแยกด้วย emptyLabel()
+ */
+export function countStatus(metrics: PresentMetric[], month: number): { pass: number; fail: number; empty: number; noData: number } {
+  const n = { pass: 0, fail: 0, empty: 0, noData: 0 };
   for (const m of metrics) {
     const s = periodOf(m, month)?.status;
     if (s === "pass" || s === "fail" || s === "empty") n[s]++;
+    if (s === "empty" && m.auto) n.noData++;
   }
   return n;
 }
+/** ป้ายของข้อที่ยังไม่มีผล: กรอกมือ = "ยังไม่กรอก" · ระบบคำนวณเอง = "ไม่มีข้อมูล" */
+export const emptyLabel = (auto: boolean): string => (auto ? "ไม่มีข้อมูล" : "ยังไม่กรอก");
 
 /** คำร้องของทีมที่เลือก: support = ช่องที่ไม่ใช่โปรแกรมเมอร์ · programmer = HIS/CRM · ทีมอื่น (เช่น กราฟิก) ไม่ได้รับงานทางคำร้อง */
 export function teamRequests(reqs: PresentRequest[], team: string): PresentRequest[] {
@@ -194,15 +202,24 @@ export const average = (values: number[]): number | null => (values.length ? val
  * % ของข้อที่ถึงเป้ารายเดือน ของตัวชี้วัดชุดที่ส่งมา — กติกาเดียวกับ getPortfolioPassRateTrend():
  * ตัวหาร = ผ่าน + ไม่ผ่าน + ยังไม่กรอก · เดือนที่ไม่มีงวดถึงกำหนด = null
  */
-export function passRateByMonth(metrics: PresentMetric[]): { month: number; rate: number | null; pass: number; due: number }[] {
+/**
+ * ร้อยละของข้อที่ถึงเป้า "จากข้อที่ตัดสินผลแล้ว" รายเดือน — ฐานเดียวกับหน้าสรุปเดือน (2/3)
+ * เดิมนับข้อที่ยังไม่มีผลเป็นตัวหารด้วย กันยายนจึงขึ้น 29% (2 จาก 7) ขัดกับหน้าสรุปที่บอก 2/3 และดูเหมือนผลงานตก
+ * ทั้งที่แค่ยังกรอกไม่ครบ (ตรวจบน production 2569-10-17) · empty = จำนวนข้อที่ยังไม่มีผล (แสดงในคำอธิบาย)
+ * keys = ตัวชี้วัดที่มีงวดในเดือนนั้น — ให้หน้าจอรู้ว่าเดือนไหนคิดจากชุดตัวชี้วัดอื่น (ชุดเดิมก่อนเปลี่ยน)
+ */
+export function passRateByMonth(metrics: PresentMetric[]): { month: number; rate: number | null; pass: number; due: number; empty: number; keys: string[] }[] {
   return Array.from({ length: 12 }, (_, i) => {
     const month = i + 1;
-    let pass = 0, due = 0;
+    let pass = 0, due = 0, empty = 0;
+    const keys: string[] = [];
     for (const m of metrics) {
       const s = periodOf(m, month)?.status;
       if (s === "pass") pass++;
-      if (s === "pass" || s === "fail" || s === "empty") due++;
+      if (s === "pass" || s === "fail") due++;
+      if (s === "empty") empty++;
+      if (s === "pass" || s === "fail" || s === "empty") keys.push(m.key);
     }
-    return { month, rate: due ? Math.round((pass / due) * 100) : null, pass, due };
+    return { month, rate: due ? Math.round((pass / due) * 100) : null, pass, due, empty, keys };
   });
 }

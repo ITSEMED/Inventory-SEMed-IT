@@ -16,7 +16,7 @@ import { Status } from "@/components/kpi/nx-kpi-parts";
 import { getKpiPeriodRecords } from "@/lib/actions/kpi-records";
 import type { KpiRecord, KpiStatus } from "@/lib/kpi/compute";
 import {
-  average, axisMax, buildSlides, chartPeriods, countStatus, deltaVsPrev, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, teamRequests, workload,
+  average, axisMax, buildSlides, chartPeriods, countStatus, deltaVsPrev, emptyLabel, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, teamRequests, workload,
   type PresentMetric, type PresentRequest, type PresentSlide,
 } from "@/lib/kpi/present-view.pure";
 import { PresentChart, type PresentChartPoint } from "./present-chart";
@@ -26,10 +26,16 @@ type Range = "all" | 6 | 3;
 type Overlay = null | { kind: "toc" } | { kind: "help" } | { kind: "records"; key: string } | { kind: "requests"; by: "d" | "w" | "t" | "p" | "s"; key: string; label: string };
 type StatusFilter = "" | "pass" | "fail" | "empty";
 
-const STATUS_CHIPS: [StatusFilter, string][] = [["", "ทั้งหมด"], ["pass", "ถึงเป้า"], ["fail", "ไม่ถึงเป้า"], ["empty", "ยังไม่กรอก"]];
+const STATUS_CHIPS: [StatusFilter, string][] = [["", "ทั้งหมด"], ["pass", "ถึงเป้า"], ["fail", "ไม่ถึงเป้า"], ["empty", "ยังไม่มีผล"]];
 const PRIORITIES = ["high", "medium", "low"] as const;
 const LEGEND: KpiStatus[] = ["pass", "fail", "empty", "annual_target", "no_target", "future"];
 const withGlyph = (s: KpiStatus) => `${KPI_STATUS_META[s].glyph ? `${KPI_STATUS_META[s].glyph} ` : ""}${KPI_STATUS_META[s].label}`;
+/** ป้ายสถานะของตัวชี้วัดข้อหนึ่ง — สูตรอัตโนมัติที่ยังไม่มีผลขึ้น "ไม่มีข้อมูล" แทน "ยังไม่กรอก" (emptyLabel) */
+const statusText = (m: { auto: boolean }, s: KpiStatus) => (s === "empty" ? `${KPI_STATUS_META.empty.glyph ? `${KPI_STATUS_META.empty.glyph} ` : ""}${emptyLabel(m.auto)}` : withGlyph(s));
+/** ป้ายสรุปจำนวนของเดือน: ถึงเป้า · ไม่ถึงเป้า · ยังไม่กรอก (กรอกมือ) · ไม่มีข้อมูล (สูตรอัตโนมัติ) */
+const countPills = (c: { pass: number; fail: number; empty: number; noData: number }, unit = "") =>
+  ([["pass", KPI_STATUS_META.pass.label, c.pass], ["fail", KPI_STATUS_META.fail.label, c.fail], ["empty", emptyLabel(false), c.empty - c.noData], ["empty", emptyLabel(true), c.noData]] as const)
+    .filter(([, , n]) => n > 0).map(([st, label, n]) => <Pill key={label} status={st}>{label} {n}{unit}</Pill>);
 /** ชื่อทีมแบบสั้นสำหรับแถบตัวกรอง ("ฝ่ายสนับสนุน IT (IT Support)" → "ฝ่ายสนับสนุน IT") */
 const subscribeNever = () => () => undefined;
 const shortRole = (label: string) => label.replace(/\s*\(.*\)\s*$/, "");
@@ -216,7 +222,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
       </div>
       <div className="nxpz-glance">
         <Pill>{inMonth.length} ตัวชี้วัด</Pill>
-        {(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <Pill key={s} status={s}>{KPI_STATUS_META[s].label} {counts[s]}</Pill>)}
+        {countPills(counts)}
         {month === inProgressMonth && <Pill status="empty">เดือนนี้ยังไม่จบ ตัวเลขยังเปลี่ยนได้</Pill>}
       </div>
       <div className="nxpz-acts"><button type="button" className="nxr-btn pri" onClick={() => go(1)}><Play aria-hidden="true" />เริ่มนำเสนอ</button></div>
@@ -242,8 +248,8 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
       <div className="nxpz-sum">
         <div className="nxpz-big">
           <span className="nxpz-num">{judged ? counts.pass : "—"}{judged > 0 && <small>/ {judged}</small>}</span>
-          <p className="nxpz-lead">{judged ? "ข้อที่ถึงเป้า จากข้อที่ตัดสินผลแล้วในเดือนนี้" : "เดือนนี้ยังไม่มีข้อที่ตัดสินผล"}{counts.empty > 0 && ` · ยังไม่กรอก ${counts.empty} ข้อ`}</p>
-          <div className="nxpz-bar" role="img" aria-label={`ถึงเป้า ${counts.pass} ไม่ถึงเป้า ${counts.fail} ยังไม่กรอก ${counts.empty}`}>
+          <p className="nxpz-lead">{judged ? "ข้อที่ถึงเป้า จากข้อที่ตัดสินผลแล้วในเดือนนี้" : "เดือนนี้ยังไม่มีข้อที่ตัดสินผล"}{counts.empty - counts.noData > 0 && ` · ยังไม่กรอก ${counts.empty - counts.noData} ข้อ`}{counts.noData > 0 && ` · ไม่มีข้อมูลให้คำนวณ ${counts.noData} ข้อ`}</p>
+          <div className="nxpz-bar" role="img" aria-label={`ถึงเป้า ${counts.pass} ไม่ถึงเป้า ${counts.fail} ยังไม่มีผล ${counts.empty}`}>
             {(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <i key={s} data-s={s} style={{ flex: counts[s] }} />)}
           </div>
           <div className="nxpz-chips" role="group" aria-label="กรองการ์ดตามสถานะ">{statusChips}</div>
@@ -258,7 +264,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
                     <header><Code m={m} /><span><b>{m.name}</b><em>{shortRole(m.roleLabel)}</em></span></header>
                     <strong>{p.value == null ? "—" : p.valueText}</strong>
                     <small>เป้า {m.targetText ?? "—"}</small>
-                    <footer><Pill status={p.status} />{spark(m)}</footer>
+                    <footer><Pill status={p.status}>{statusText(m, p.status)}</Pill>{spark(m)}</footer>
                   </button>
                 );
               })}
@@ -289,7 +295,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
               {ps.map((q) => (
                 <tr key={q.month} className={q.month === month ? "on" : undefined}>
                   <td>{q.label}</td>{m.inputs.map((x) => <td key={x.key}>{q.inputs[x.key] ?? "—"}</td>)}
-                  <td>{q.value == null ? "—" : q.valueText}</td><td><Status status={q.status} /></td>
+                  <td>{q.value == null ? "—" : q.valueText}</td><td><Status status={q.status} label={q.status === "empty" ? statusText(m, q.status) : undefined} /></td>
                 </tr>
               ))}
             </tbody>
@@ -309,7 +315,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
     } else {
       const pts: PresentChartPoint[] = ps.map((q) => ({
         month: q.month, label: q.short, full: `${q.label} ${be}`, v: q.status === "future" ? null : q.value, valueText: q.valueText,
-        statusLabel: KPI_STATUS_META[q.status].label, empty: q.status === "empty", part: q.month === inProgressMonth,
+        statusLabel: q.status === "empty" ? emptyLabel(m.auto) : KPI_STATUS_META[q.status].label, empty: q.status === "empty", part: q.month === inProgressMonth,
       }));
       const mx = pct ? 100 : axisMax(Math.max(target ?? 0, ...pts.map((q) => q.v ?? 0)) * 1.2);
       chart = (
@@ -333,7 +339,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
             <div className="nxpz-hero" data-s={p.status}>
               {p.value == null ? <span className="nxpz-num">ยังไม่มีผล</span> : <BigNum text={p.valueText} />}
               <div className="nxpz-hmeta">
-                <Pill status={p.status} />
+                <Pill status={p.status}>{statusText(m, p.status)}</Pill>
                 <span>เป้า <b>{m.targetText ?? "—"}</b></span>
                 {d && (d.diff === 0
                   ? <span className="nxpz-delta">เท่ากับ {d.prevShort}</span>
@@ -561,10 +567,18 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
 
   const yearSlide = () => {
     const trend = passRateByMonth(metrics.filter((m) => !team || m.role === team));
+    // เดือนที่คิดจากตัวชี้วัดชุดอื่นทั้งหมด (ชุดเดิมก่อนเปลี่ยน) — ตารางข้างกันแสดงเฉพาะชุดของเดือนที่นำเสนอ
+    // ถ้าไม่บอก คนดูจะงงว่าเส้นช่วงนั้นมาจากไหน (ตรวจบน production 2569-10-17: ม.ค.–ส.ค. มาจากชุด legacy)
+    const nowKeys = new Set(inMonth.map((m) => m.key));
+    const otherSet = trend.filter((t) => t.keys.length > 0 && t.keys.every((k) => !nowKeys.has(k))).map((t) => t.month);
     const pts: PresentChartPoint[] = trend.map((t) => ({
       month: t.month, label: TM(t.month), full: `${TF(t.month)} ${be}`, v: t.month <= maxMonth ? t.rate : null, valueText: t.rate != null ? `${t.rate}%` : undefined,
-      part: t.month === inProgressMonth, tip: t.due ? `ถึงเป้า ${t.pass} จาก ${t.due} ข้อ` : undefined,
+      part: t.month === inProgressMonth,
+      tip: t.due || t.empty
+        ? [t.due ? `ถึงเป้า ${t.pass} จาก ${t.due} ข้อที่ตัดสินผลแล้ว` : "ยังไม่มีข้อที่ตัดสินผล", t.empty ? `ยังไม่มีผล ${t.empty} ข้อ` : "", otherSet.includes(t.month) ? "คิดจากตัวชี้วัดชุดเดิม" : ""].filter(Boolean).join(" · ")
+        : undefined,
     }));
+    const otherText = otherSet.length ? (otherSet.length === 1 ? TM(otherSet[0]) : `${TM(otherSet[0])}–${TM(otherSet[otherSet.length - 1])}`) : "";
     return (
       <div className="nxpz-slide">
         <div className="nxpz-eye"><span>ภาพรวมทั้งปี</span><span>ปี {be}</span></div>
@@ -586,8 +600,8 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
             <div className="nxpz-lgd" style={{ marginTop: 10 }}>{LEGEND.map((s) => <Status key={s} status={s} label={withGlyph(s)} />)}</div>
           </section>
           <section className="nx-card nx-still nxpz-kr">
-            <div className="nxpz-kh"><h2>% ผ่านเกณฑ์รวมทุกข้อ รายเดือน</h2></div>
-            <div className="nxpz-lgd"><span data-c={1}><i />ร้อยละของข้อที่ถึงเป้า{teamLabel ? ` · ${shortRole(teamLabel)}` : ""}</span><span>เส้นประ = เดือนที่ยังไม่จบ</span></div>
+            <div className="nxpz-kh"><h2>% ถึงเป้า รายเดือน</h2></div>
+            <div className="nxpz-lgd"><span data-c={1}><i />ร้อยละของข้อที่ถึงเป้า จากข้อที่ตัดสินผลแล้ว{teamLabel ? ` · ${shortRole(teamLabel)}` : ""}</span><span>เส้นประ = เดือนที่ยังไม่จบ</span>{otherText && <span>{otherText} คิดจากตัวชี้วัดชุดเดิม</span>}</div>
             <PresentChart points={pts} kind="line" max={100} suffix="%" selected={month} onPick={(mo) => refilter({ month: mo })} ariaLabel="ร้อยละของข้อที่ถึงเป้า รายเดือน" />
           </section>
         </div>
@@ -599,7 +613,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
     <div className="nxpz-slide nxpz-cover">
       <div className="nxpz-eye"><span>จบการนำเสนอ</span><span>{TF(month)} {be}</span></div>
       <h1>คำถามและข้อเสนอแนะ</h1>
-      <div className="nxpz-glance">{(["pass", "fail", "empty"] as const).map((s) => counts[s] > 0 && <Pill key={s} status={s}>{KPI_STATUS_META[s].label} {counts[s]} ข้อ</Pill>)}</div>
+      <div className="nxpz-glance">{countPills(counts, " ข้อ")}</div>
       <div className="nxpz-acts">
         <button type="button" className="nxr-btn" onClick={() => go(1)}>กลับไปหน้าสรุปเดือน</button>
         <button type="button" className="nxr-btn" onClick={() => setOverlay({ kind: "toc" })}><LayoutGrid aria-hidden="true" />เปิดสารบัญ</button>
