@@ -4,6 +4,7 @@ import { AssetListNx } from "@/components/assets/asset-list-nx";
 import type { RowVariant } from "@/components/assets/asset-row-config";
 import { NxFx } from "@/components/nx/nx-fx";
 import { getAssetCategoryCounts, getCategoryAssets } from "@/lib/assets-query";
+import { hasCap } from "@/lib/actions/_session";
 import { nxFontVars } from "@/styles/nx-fonts";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
@@ -25,7 +26,7 @@ export async function AssetCategoryPage({ code, variant, path, title, unit, note
   /** ข้อความต่อท้ายบรรทัดรองของแถบหัว */
   note?: string;
 }) {
-  const [{ rows, departments, stats }, categoryCounts] = await Promise.all([getCategoryAssets(code), getAssetCategoryCounts()]);
+  const [{ rows, departments, stats }, categoryCounts, canDelete] = await Promise.all([getCategoryAssets(code), getAssetCategoryCounts(), hasCap("asset:delete")]);
   // "ตอนนี้" อ่านครั้งเดียวที่ server แล้วส่งลง client (ห้ามอ่านนาฬิกาซ้ำใน client — ดู asset-list-nx.tsx)
   const nowMs = new Date().getTime();
   return (
@@ -34,7 +35,7 @@ export async function AssetCategoryPage({ code, variant, path, title, unit, note
         <div className="nasx">
           <NxFx />
           <AssetListNx nowMs={nowMs} rows={rows} departments={departments} revalidatePath={path} variant={variant}
-            categoryCode={code} title={title} unit={unit} categoryCounts={categoryCounts} />
+            categoryCode={code} title={title} unit={unit} categoryCounts={categoryCounts} canDelete={canDelete} />
         </div>
       </div>
     </PageShell>

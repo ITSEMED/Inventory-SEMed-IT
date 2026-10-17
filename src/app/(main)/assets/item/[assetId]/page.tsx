@@ -138,9 +138,9 @@ function MaintenanceHistoryCard({
   );
 }
 
-export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string }> }) {
+export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string; edit?: string }> }) {
   const { assetId } = await params;
-  const { repair: repairParam } = await searchParams;
+  const { repair: repairParam, edit: editParam } = await searchParams;
   const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([
     hasCap("asset:update"),
     hasCap("asset:delete"),
@@ -663,7 +663,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
               edrInstalled: spec?.edrInstalled ?? false,
             }} />
             </div>
-            <AssetEditDialog triggerClassName="order-1 nxai-pri" init={{
+            <AssetEditDialog triggerClassName="order-1 nxai-pri" defaultOpen={editParam === "1"} init={{
               id: asset.id, categoryCode: asset.category.code,
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
               manufacturerBarcode: asset.manufacturerBarcode,

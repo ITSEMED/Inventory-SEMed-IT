@@ -153,23 +153,32 @@ export function matchMix(variant: RowVariant, r: AssetRow, key: string, mix: { k
   return key === MIX_OTHER ? !mix.some((m) => m.key === k) : k === key;
 }
 
-export type SortKey = "name" | "dev" | "who" | "war" | "st";
-export const SORT_LABEL: Record<SortKey, string> = { name: "ชื่อ / รหัส", dev: "ยี่ห้อ / รุ่น", who: "อยู่กับใคร / ที่ไหน", war: "ประกัน", st: "สถานะ" };
-export const isSortKey = (v: string | null): v is SortKey => v != null && v in SORT_LABEL;
+export type BaseSortKey = "name" | "dev" | "who" | "war" | "st";
+/** `x:<key>` = คอลัมน์เพิ่มเติมจากเมนู "คอลัมน์" (EXTRAS) — ผู้ใช้ขอ 2569-10-17 ให้กดเรียงวันที่เพิ่มได้ */
+export type SortKey = BaseSortKey | `x:${string}`;
+export const SORT_LABEL: Record<BaseSortKey, string> = { name: "ชื่อ / รหัส", dev: "ยี่ห้อ / รุ่น", who: "อยู่กับใคร / ที่ไหน", war: "ประกัน", st: "สถานะ" };
+export const extraSortKey = (key: string): SortKey => `x:${key}`;
+const extraOf = (k: string): Extra | undefined => (k.startsWith("x:") ? EXTRAS.find((e) => e.key === k.slice(2)) : undefined);
+export const isSortKey = (v: string | null): v is SortKey => v != null && (v in SORT_LABEL || extraOf(v) != null);
+/** เลขเวลาเติมศูนย์ให้ยาวเท่ากัน (เทียบเป็นข้อความได้) — ไม่ใช้ toISOString() ที่โยน error เมื่อวันที่อ่านไม่ออก */
+const timeKey = (d: string | Date | null | undefined): string | null => {
+  const t = d ? new Date(d).getTime() : NaN;
+  return Number.isFinite(t) && t >= 0 ? String(t).padStart(15, "0") : null;
+};
 
 /** เรียงตามคอลัมน์ — แถวที่ไม่มีค่าอยู่ท้ายเสมอไม่ว่าเรียงทิศไหน (เครื่องที่ยังไม่ตั้งชื่อ ไม่ระบุประกัน) */
 export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite: string | null, mode: NameMode = "name"): AssetRow[] {
+  const extra = extraOf(key);
   const val = (r: AssetRow): string | null => {
+    // ช่องว่างคืน null = อยู่ท้ายเสมอทั้งสองทิศ (กติกาเดียวกับคอลัมน์หลัก)
+    if (extra) return extra.sort ? extra.sort(r) : isBlank(extra.get(r, 0)) ? null : extra.get(r, 0);
     switch (key) {
       case "name": return mode === "id" ? r.assetId : hasName(r) ? nameOf(r) : null;
       case "dev": return modelOf(r) || null;
       case "who": { const w = whoWhere(r, commonSite); return w.kind === "none" ? null : w.main; }
-      case "war": {
-        // เลขเวลาเติมศูนย์ให้ยาวเท่ากัน (เทียบเป็นข้อความได้) — ไม่ใช้ toISOString() ที่โยน error เมื่อวันที่อ่านไม่ออก
-        const t = r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : NaN;
-        return Number.isFinite(t) && t >= 0 ? String(t).padStart(15, "0") : null;
-      }
+      case "war": return timeKey(r.warrantyEnd);
       case "st": return statusLabel(r.status);
+      default: return null;
     }
   };
   return [...rows].sort((a, b) => {
@@ -238,7 +247,8 @@ export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant,
  * ช่องเพิ่มเติมของอุปกรณ์ — ใช้ทั้งเมนู "คอลัมน์" (เปิดแล้วขึ้นเป็นบรรทัดใต้ยี่ห้อ/รุ่น) แผงเครื่อง และไฟล์ส่งออก
  * หมวดไหนไม่มีค่าเลยในช่องใด ช่องนั้นไม่ขึ้นในเมนู (ดู extrasFor)
  */
-export type Extra = { key: string; label: string; get: (r: AssetRow, nowMs: number) => string };
+/** sort: ค่าที่ใช้เรียงเมื่อข้อความที่แสดงเรียงตามตัวอักษรไม่ถูก (วันที่ ราคา) · kind "date": กล่องเรียงใช้คำ "ล่าสุด/เก่าสุด" */
+export type Extra = { key: string; label: string; get: (r: AssetRow, nowMs: number) => string; sort?: (r: AssetRow) => string | null; kind?: "date" };
 export const EXTRAS: Extra[] = [
   { key: "serialNo", label: "Serial No.", get: (r) => r.serialNo ?? "" },
   { key: "cpu", label: "CPU", get: (r) => r.cpu ?? "" },
@@ -252,14 +262,14 @@ export const EXTRAS: Extra[] = [
   { key: "deskPhone", label: "เบอร์โต๊ะ", get: (r) => r.deskPhoneNumber ?? "" },
   { key: "ip", label: "IP / Port", get: (r) => [r.ipAddress, r.port != null ? `port ${r.port}` : null, r.deviceNumber != null ? `#${r.deviceNumber}` : null].filter(Boolean).join(" · ") },
   { key: "label", label: "Label", get: (r) => r.label ?? "" },
-  { key: "battery", label: "เปลี่ยนแบตถัดไป", get: (r) => (r.upsNextBattery ? formatDate(r.upsNextBattery) : "") },
+  { key: "battery", label: "เปลี่ยนแบตถัดไป", get: (r) => (r.upsNextBattery ? formatDate(r.upsNextBattery) : ""), sort: (r) => timeKey(r.upsNextBattery), kind: "date" },
   { key: "numberLabel", label: "NO", get: (r) => r.numberLabel ?? "" },
   { key: "site", label: "สาขา", get: (r) => r.siteName ?? "" },
-  { key: "assignedDate", label: "วันที่เบิก", get: (r) => (r.assignedDate ? formatDate(r.assignedDate) : "") },
-  { key: "dateAdded", label: "วันที่เพิ่ม", get: (r) => (r.dateAdded ? formatDate(r.dateAdded) : "") },
-  { key: "price", label: "ราคา", get: (r) => (r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "") },
+  { key: "assignedDate", label: "วันที่เบิก", get: (r) => (r.assignedDate ? formatDate(r.assignedDate) : ""), sort: (r) => timeKey(r.assignedDate), kind: "date" },
+  { key: "dateAdded", label: "วันที่เพิ่ม", get: (r) => (r.dateAdded ? formatDate(r.dateAdded) : ""), sort: (r) => timeKey(r.dateAdded), kind: "date" },
+  { key: "price", label: "ราคา", get: (r) => (r.purchasePrice != null ? formatCurrency(r.purchasePrice) : ""), sort: (r) => (r.purchasePrice != null ? String(Math.round(Number(r.purchasePrice) * 100)).padStart(15, "0") : null) },
   { key: "vendor", label: "ผู้ขาย", get: (r) => r.vendorName ?? "" },
-  { key: "agent", label: "Agent รายงานล่าสุด", get: (r) => (r.agentLastSeen ? formatDate(r.agentLastSeen) : "") },
+  { key: "agent", label: "Agent รายงานล่าสุด", get: (r) => (r.agentLastSeen ? formatDate(r.agentLastSeen) : ""), sort: (r) => timeKey(r.agentLastSeen), kind: "date" },
   { key: "remark", label: "หมายเหตุ", get: (r) => r.remark ?? "" },
 ];
 export const extrasFor = (rows: AssetRow[], nowMs: number): Extra[] => EXTRAS.filter((e) => rows.some((r) => !isBlank(e.get(r, nowMs))));

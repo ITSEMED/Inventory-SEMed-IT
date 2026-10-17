@@ -259,6 +259,20 @@
 .nxas-exs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--nx-soft); }
 .nxas-exs span { overflow-wrap: anywhere; }
 .nxas-exs i { font-style: normal; color: var(--nx-muted); }
+/* คอลัมน์จริงของช่องที่เลือก (แบบ: docs/mockups/asset-list-extra-columns.html, 2569-10-17) — แบบตารางใช้คอลัมน์ ซ่อนบรรทัดใต้ยี่ห้อ
+   แบบการ์ด (จอแคบ/มุมมองการ์ด) ไม่มีหัวคอลัมน์ ซ่อนคอลัมน์แล้วกลับไปใช้บรรทัด · เลือกหลายช่องจนกว้างเกิน ตารางเลื่อนซ้ายขวาได้ */
+.nxas-tscroll { overflow-x: auto; }
+.nxas-tbl .c-x { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxas-tbl td.c-x { color: var(--nx-soft); }
+.nxas-tbl .c-dev .nxas-exs { display: none; }
+.nasx .nxas-tcard.cards td.c-x { display: none; }
+.nasx .nxas-tcard.cards .c-dev .nxas-exs { display: flex; }
+@container nxast (max-width: 800px) {
+  .nasx .nxas-tcard td.c-x { display: none; }
+  .nasx .nxas-tcard .c-dev .nxas-exs { display: flex; }
+  .nasx .nxas-tscroll { overflow-x: visible; }
+}
+.nasx .nxas-tcard.cards .nxas-tscroll { overflow-x: visible; }
 .nasx .nxas-fix { color: var(--nx-warn); text-decoration: underline; text-underline-offset: 3px; }
 .nxas-line { display: block; }
 .nxas-sk-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }

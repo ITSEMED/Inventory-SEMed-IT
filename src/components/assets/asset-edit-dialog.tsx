@@ -77,12 +77,20 @@ function toDateInput(v: string | null): string {
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 }
 
-export function AssetEditDialog({ init, triggerClassName }: {
+export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }: {
   init: Init;
+  /** เปิดหน้าต่างทันทีเมื่อเข้าหน้า — มาจากเมนู "…" > "แก้ไข" ในหน้ารายการ (ลิงก์ ?edit=1) */
+  defaultOpen?: boolean;
   /** คลาสเพิ่มให้ปุ่ม "แก้ไข" — ผู้เรียกใช้จัดลำดับปุ่มในแถวของตัวเองได้ (เช่น order-* บนมือถือ) */
   triggerClassName?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
+  // ลบ ?edit=1 ออกจาก URL หลังเปิดแล้ว — กดรีเฟรชหรือกดย้อนกลับมาจะได้ไม่เด้งหน้าต่างซ้ำ
+  useEffect(() => {
+    if (!defaultOpen) return;
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("edit")) { u.searchParams.delete("edit"); window.history.replaceState(window.history.state, "", u); }
+  }, [defaultOpen]);
   const [pending, start] = useTransition();
   const initialForm: AssetFormState = useMemo(() => ({
     ...BLANK_ASSET_FORM,

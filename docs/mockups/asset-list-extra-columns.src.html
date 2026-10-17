@@ -1,0 +1,107 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คอลัมน์เพิ่มเติมในทะเบียน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* หน้ารายการอุปกรณ์ (ทุกหมวด) — เมนู "คอลัมน์" เดิมเพิ่มเป็นบรรทัดเล็กใต้ยี่ห้อ/รุ่น และขึ้นเฉพาะแถวที่มีค่า
+   ผู้ใช้แจ้ง 2569-10-17: เลือก "วันที่เพิ่ม" แล้วไม่เห็นบนแถว อยากกดเรียงล่าสุด/เก่าสุดได้ → เป็นคอลัมน์จริง
+   ข้อมูลตัวอย่างจากทะเบียนจอภาพจริง (มีวันที่เพิ่ม 15/95 เครื่อง) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/assets/nx-assets.css__*/
+.mk { max-width: 1100px; margin: 0 auto; display: grid; gap: 22px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mk-bar p, .mk-tag { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 76ch; }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-narrow { max-width: 360px; }
+.mk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.mk-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); font-size: 14px; color: var(--nx-text); }
+.mk-chip i { font-style: normal; font-size: 13px; padding: 0 7px; border-radius: 9px; background: rgb(var(--nx-w) / .1); }
+.mk-sel { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 14px; }
+svg { width: 13px; height: 13px; }
+
+/* ── ใหม่: คอลัมน์เพิ่มเติม ── */
+.nxas-tscroll { overflow-x: auto; }
+.nxas-tbl .c-x { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxas-tbl td.c-x { color: var(--nx-soft); }
+/* แบบตาราง: คอลัมน์จริงแทนบรรทัดใต้ยี่ห้อ · แบบการ์ด (จอแคบ): ไม่มีหัวคอลัมน์ กลับไปเป็นบรรทัด */
+.nxas-tbl .c-dev .nxas-exs { display: none; }
+@container nxast (max-width: 800px) {
+  .nasx .nxas-tcard td.c-x { display: none; }
+  .nasx .nxas-tcard .c-dev .nxas-exs { display: flex; }
+}
+</style>
+
+<div class="nasx"><div class="nxas">
+  <div class="mk">
+    <div class="mk-bar">
+      <p>หน้ารายการอุปกรณ์ ใช้กับทุกหมวด · ตัวอย่างนี้คือจอภาพ เลือก <b>วันที่เพิ่ม</b> จากปุ่มคอลัมน์ แล้วเรียงล่าสุดก่อน</p>
+      <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+    </div>
+
+    <p class="mk-tag"><b>จอกว้าง</b> · ช่องที่เลือกเป็นคอลัมน์ต่อจาก "ประกัน" กดหัวคอลัมน์สลับ ล่าสุด ↔ เก่าสุด · เครื่องที่ไม่มีวันที่ขึ้น "—" อยู่ท้ายเสมอ · เลือกหลายช่องจนล้นจอ ตารางเลื่อนซ้ายขวาได้</p>
+    <div class="mk-wide">
+      <div class="mk-tools">
+        <span class="mk-chip">คอลัมน์ <i>1</i></span>
+      </div>
+      <div class="nxas-list">
+        <div class="nx-card nxas-tcard"><div class="nxas-tscroll">
+          <table class="nxas-tbl nosec">
+            <thead><tr>
+              <th class="c-sel"><label class="nxas-ck"><input type="checkbox" aria-label="เลือกทุกรายการ"></label></th>
+              <th class="c-id" aria-sort="none"><button type="button" class="nxas-sort">รหัส <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+              <th class="c-dev" aria-sort="none"><button type="button" class="nxas-sort">ยี่ห้อ / รุ่น <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+              <th class="c-who" aria-sort="none"><button type="button" class="nxas-sort">อยู่กับใคร / ที่ไหน <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+              <th class="c-war" aria-sort="none"><button type="button" class="nxas-sort">ประกัน <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+              <th class="c-x" aria-sort="descending"><button type="button" class="nxas-sort">วันที่เพิ่ม <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button></th>
+              <th class="c-st" aria-sort="none"><button type="button" class="nxas-sort">สถานะ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div></div>
+      </div>
+    </div>
+
+    <p class="mk-tag"><b>จอแคบ (การ์ด)</b> · ไม่มีหัวคอลัมน์ ค่าขึ้นเป็นบรรทัดใต้ยี่ห้อเหมือนเดิม · เรียงผ่านกล่อง "เรียงตาม" ซึ่งมีช่องที่เลือกเพิ่มเข้ามา</p>
+    <div class="mk-narrow">
+      <div class="mk-tools">
+        <span class="mk-chip">คอลัมน์ <i>1</i></span>
+        <select class="mk-sel" aria-label="เรียงตาม">
+          <option>รหัส · น้อยไปมาก</option>
+          <option selected>วันที่เพิ่ม · ล่าสุดก่อน</option>
+          <option>วันที่เพิ่ม · เก่าสุดก่อน</option>
+        </select>
+      </div>
+      <div class="nxas-list">
+        <div class="nx-card nxas-tcard">
+          <table class="nxas-tbl nosec"><tbody id="rows2"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+const data = [
+  ["16002017", "MSI PRO MP251 E2", "ประมวลผลและวิเคราะห์ข้อมูล", "อาคาร 115 ชั้น 4", "ถึง ต.ค. 2572", "17 ต.ค. 2569", "สำรอง", "info"],
+  ["16002016", "MSI PRO MP251 E2", "ประมวลผลและวิเคราะห์ข้อมูล", "อาคาร 115 ชั้น 4", "ถึง ต.ค. 2572", "17 ต.ค. 2569", "สำรอง", "info"],
+  ["16002015", "MSI PRO MP251 E2", "ประมวลผลและวิเคราะห์ข้อมูล", "อาคาร 115 ชั้น 4", "ถึง ต.ค. 2572", "17 ต.ค. 2569", "สำรอง", "info"],
+  ["11202002", "AOC 24B2XH", "อาชีวอนามัย", "อาคาร 123 ชั้น 1", "ไม่ระบุ", "15 มิ.ย. 2569", "ใช้งาน", "ok"],
+  ["15002014", "Dell P2422H", "เทคโนโลยีสารสนเทศ", "อาคาร 115 ชั้น 3", "ถึง พ.ค. 2572", "31 พ.ค. 2569", "ใช้งาน", "ok"],
+  ["2001", "Acer V226HQL", "เทคโนโลยีสารสนเทศ", "อาคาร 115 ชั้น 3", "ไม่ระบุ", "", "ใช้งาน", "ok"],
+];
+const row = (d, narrow) => `<tr>
+  <td class="c-sel"><label class="nxas-ck"><input type="checkbox" aria-label="เลือก ${d[0]}"></label></td>
+  <td class="c-id"><button type="button" class="nxas-name"><span class="nxas-mono">${d[0]}</span></button></td>
+  <td class="c-dev"><b>${d[1]}</b><span class="nxas-exs"><span><i>วันที่เพิ่ม</i> ${d[5] || "—"}</span></span></td>
+  <td class="c-who"><b>${d[2]}</b><span class="nxas-sub">${d[3]}</span></td>
+  <td class="c-war">${d[4] === "ไม่ระบุ" ? '<span class="nxas-dim">ไม่ระบุ</span>' : d[4]}</td>
+  <td class="c-x">${d[5] || '<span class="nxas-dim">—</span>'}</td>
+  <td class="c-st"><span class="nxas-pill ${d[7]}">${d[6]}</span></td>
+</tr>`;
+document.getElementById("rows").innerHTML = data.map((d) => row(d)).join("");
+document.getElementById("rows2").innerHTML = data.slice(0, 4).map((d) => row(d, true)).join("");
+</script>

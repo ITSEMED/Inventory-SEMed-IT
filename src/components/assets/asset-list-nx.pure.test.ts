@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AssetRow } from "./asset-list-table";
-import { filterOptions, moreFiltersFor, NONE_VALUE, panelTitle, buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
+import { filterOptions, moreFiltersFor, NONE_VALUE, panelTitle, buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, isSortKey, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
 
 const NOW = Date.parse("2026-10-07T05:00:00Z");
 const row = (p: Partial<AssetRow>): AssetRow => ({
@@ -157,4 +157,27 @@ test("ผู้เบิกที่พิมพ์ชื่อเอง: นั
   assert.deepEqual(filterRows(rows, { ...NO_FILTER, more: { holder: "มีผู้ถือครอง" } }, "generic", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
   // พนักงานที่ผูกไว้มาก่อนชื่อที่พิมพ์เอง
   assert.match(whoWhere(row({ recipientName: "ก", assignedEmployee: { fullName: "สมชาย ใจดี", nickname: null } }), null).main, /สมชาย/);
+});
+
+test("คอลัมน์เพิ่มเติม: วันที่เพิ่มเรียงตามเวลาจริง ช่องว่างอยู่ท้ายทั้งสองทิศ (ผู้ใช้ขอ 2569-10-17)", () => {
+  const rows = [
+    row({ assetId: "2001", dateAdded: null }),
+    row({ assetId: "15002014", dateAdded: "2026-05-31" }),
+    row({ assetId: "16002015", dateAdded: "2026-10-17" }),
+    row({ assetId: "16002011", dateAdded: "2025-10-31" }),
+  ];
+  assert.deepEqual(sortRows(rows, "x:dateAdded", -1, null).map((r) => r.assetId), ["16002015", "15002014", "16002011", "2001"]);
+  assert.deepEqual(sortRows(rows, "x:dateAdded", 1, null).map((r) => r.assetId), ["16002011", "15002014", "16002015", "2001"]);
+});
+
+test("คอลัมน์เพิ่มเติม: ราคาเรียงตามตัวเลข ไม่ใช่ตัวอักษร (900 < 12,000)", () => {
+  const rows = [row({ assetId: "A", purchasePrice: 12000 }), row({ assetId: "B", purchasePrice: 900 }), row({ assetId: "C" })];
+  assert.deepEqual(sortRows(rows, "x:price", 1, null).map((r) => r.assetId), ["B", "A", "C"]);
+});
+
+test("คีย์เรียงจาก URL: รับเฉพาะคอลัมน์ที่มีจริง", () => {
+  assert.equal(isSortKey("x:dateAdded"), true);
+  assert.equal(isSortKey("war"), true);
+  assert.equal(isSortKey("x:nope"), false);
+  assert.equal(isSortKey("x:"), false);
 });

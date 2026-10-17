@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, LogOut, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, LogOut, Pencil, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -54,6 +54,8 @@ export function AssetActions({
   needsDisposal = false,
   openRepair = null,
   autoRepair = false,
+  onEdit,
+  onDelete,
 }: {
   assetId: number;
   /** Asset.assetId (รหัสที่คนอ่าน) — ใช้แสดงในฟอร์มส่งซ่อม/เคลม */
@@ -93,6 +95,12 @@ export function AssetActions({
    * เปลี่ยนเฉพาะหน้าตาของปุ่ม ไดอะล็อกและกติกาว่าสถานะไหนทำอะไรได้ยังเป็นชุดเดียวกัน
    */
   nx?: boolean;
+  /**
+   * รายการ "แก้ไข" / "ลบ" ท้ายเมนู "…" (โหมดกระชับ) — ผู้ใช้ขอ 2569-10-17 ให้ทำจากหน้ารายการได้เลย
+   * ไม่ส่งมา = ไม่มีรายการนั้น (เช่นไม่มีสิทธิ์ asset:delete) · ตัวเรียกเป็นคนทำงานจริงเอง
+   */
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost" | "retire">(null);
   const [repairOpen, setRepairOpen] = useState(false);
@@ -338,7 +346,7 @@ export function AssetActions({
           );
         })()}
         {isCompact
-          ? restKeys.length > 0 && (
+          ? (restKeys.length > 0 || onEdit || onDelete) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {/* type="button" ชัดเจน — <button> ที่ไม่ระบุ type คือ submit ถ้าวันหนึ่งปุ่มนี้ไปอยู่ในฟอร์ม */}
@@ -372,6 +380,17 @@ export function AssetActions({
                     </DropdownMenuItem>
                   );
                 })}
+                {/* แก้ไข / ลบ อยู่ท้ายเมนู คั่นด้วยเส้น — คนละกลุ่มกับการเปลี่ยนสถานะเครื่องด้านบน */}
+                {onEdit && (
+                  <DropdownMenuItem onSelect={onEdit} className={cn(nx && "min-h-11 text-sm", restKeys.length > 0 && "mt-1 border-t border-border pt-2")}>
+                    <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> แก้ไข
+                  </DropdownMenuItem>
+                )}
+                {onDelete && (
+                  <DropdownMenuItem onSelect={onDelete} className={cn(nx && "min-h-11 text-sm", "text-muted-foreground focus:text-destructive", !onEdit && restKeys.length > 0 && "mt-1 border-t border-border pt-2")}>
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ลบ
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )

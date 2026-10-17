@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
-import { bulkChangeStatus, bulkInspect } from "@/lib/actions/assets";
+import { bulkChangeStatus, bulkInspect, deleteAsset } from "@/lib/actions/assets";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { AssetActions } from "./asset-actions";
@@ -20,8 +20,8 @@ import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
   buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
-  SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
-  type CareItem, type ListFilter, type SortKey,
+  extraSortKey, SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
+  type BaseSortKey, type CareItem, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
@@ -111,7 +111,7 @@ function writeState(s: ListState) {
  * กติกา "หมวดนี้ต้องดูแลอะไร / โชว์ชิปอะไร" ยังมาจาก ROW_CONFIG (asset-row-config.ts) ที่เดียว
  */
 export function AssetListNx({
-  rows, departments, revalidatePath, variant, categoryCode, title, unit = "เครื่อง", nowMs, categoryCounts,
+  rows, departments, revalidatePath, variant, categoryCode, title, unit = "เครื่อง", nowMs, categoryCounts, canDelete = false,
 }: {
   rows: AssetRow[]; departments: Dept[]; revalidatePath: string; variant: RowVariant; categoryCode: string; title: string;
   /** ลักษณนามของหมวด (เครื่อง / จอ / ชิ้น) */
@@ -119,6 +119,8 @@ export function AssetListNx({
   /** "ตอนนี้" จาก server — ห้ามเรียก Date.now() ตอน render (SSR กับ hydrate ได้คนละค่า = React #418) */
   nowMs: number;
   categoryCounts: Record<string, number>;
+  /** มีสิทธิ์ asset:delete — เมนู "…" ท้ายแถวมีรายการ "ลบ" (เซิร์ฟเวอร์เช็กซ้ำ) */
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -166,6 +168,17 @@ export function AssetListNx({
   // เครื่องที่โอนออกนอกองค์กรยังอยู่ในรายการ (กรองดูได้) แต่ไม่นับในยอดรวมของหมวด
   const ownedCount = rows.length - countOf("transferred");
   const statuses = (["active", "spare", "repair", "retired", "lost", "transferred"] as const).filter((st) => countOf(st) > 0);
+  /**
+   * ตัวเลขบนปุ่มสถานะ — นับตามตัวกรองอื่นที่เลือกอยู่ (ชนิดเครื่อง คำค้น ตัวกรองเพิ่มเติม รายการต้องดู) ยกเว้นสถานะเอง
+   * ผู้ใช้ขอ 2569-10-17: กด Notebook 70 แล้วปุ่ม ทั้งหมด/ใช้งาน/สำรอง ต้องนับเฉพาะ Notebook ไม่ใช่ทั้งหมวด
+   * ยอดใหญ่หัวหน้ายังเป็นของทั้งหมวด (countOf) · "ทั้งหมด" ไม่นับเครื่องที่โอนออก เหมือนเดิม (filterRows st="" ตัดออกให้)
+   */
+  const stCounts = useMemo(() => {
+    const out: Record<string, number> = { "": filterRows(rows, { ...s, st: "" }, variant, nowMs, mix, axis).length };
+    for (const st of statuses) out[st] = filterRows(rows, { ...s, st }, variant, nowMs, mix, axis).length;
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, s.q, s.type, s.care, s.more, variant, nowMs, mix, axis, statuses.join(",")]);
   // ตัวกรองที่มีตัวเลือกเดียว (ทั้งหมวดค่าเดียวกัน) ไม่ขึ้น — เลือกแล้วไม่ได้คัดอะไรออก
   const moreFilters = useMemo(
     () => moreFiltersFor(variant).map((f) => ({ ...f, options: filterOptions(rows, f) })).filter((f) => f.options.length >= 2),
@@ -225,12 +238,29 @@ export function AssetListNx({
     }
   }
 
+  // ลบจากเมนู "…" ท้ายแถว — ข้อความยืนยันเดียวกับปุ่มลบในหน้ารายละเอียด (delete-asset-button.tsx)
+  // await confirm() นอก startTransition (React 19 หน่วง state ที่เปิดกล่องยืนยันไว้จน action จบ)
+  const deleteRow = async (r: AssetRow) => {
+    const ok = await confirm({
+      title: `ลบอุปกรณ์ ${r.assetId}?`,
+      description: "ใช้สำหรับรายการที่คีย์ผิด/ซ้ำเท่านั้น กู้คืนได้ภายหลังจากถังขยะ — ถ้าเป็นเครื่องที่เลิกใช้งานจริงให้กด \"ปลดระวาง\" แทน เพื่อรักษาหลักฐานตามระบบ ISO",
+      confirmLabel: "ลบอุปกรณ์",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    startBulk(async () => {
+      const res = await deleteAsset({ assetId: r.id, revalidatePaths: [revalidatePath] });
+      if (res.ok) { toast.success(`ลบอุปกรณ์ ${r.assetId} แล้ว — กู้คืนได้ที่ถังขยะ`); router.refresh(); }
+      else toast.error(res.error ?? "ลบไม่สำเร็จ");
+    });
+  };
+
   const th = (k: SortKey, cls: string, label?: string) => {
     const active = s.sort === k;
     return (
       <th className={cls} aria-sort={active ? (s.dir === 1 ? "ascending" : "descending") : "none"}>
         <button type="button" className="nxas-sort" onClick={() => toggleSort(k)}>
-          {label ?? SORT_LABEL[k]}
+          {label ?? SORT_LABEL[k as BaseSortKey]}
           {active ? (s.dir === 1 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />) : <ChevronsUpDown aria-hidden="true" />}
         </button>
       </th>
@@ -321,9 +351,9 @@ export function AssetListNx({
               <input type="search" value={s.q} onChange={(e) => filter({ q: e.target.value })} placeholder="ค้นหาชื่อ รหัส ยี่ห้อ ผู้ใช้ แผนก ที่ตั้ง" aria-label="ค้นหาอุปกรณ์" />
             </label>
             <div className="nxas-sts" role="group" aria-label="กรองตามสถานะ">
-              <button type="button" className="nxas-chip" aria-pressed={!s.st} onClick={() => filter({ st: "" })}>ทั้งหมด <i>{ownedCount}</i></button>
+              <button type="button" className="nxas-chip" aria-pressed={!s.st} onClick={() => filter({ st: "" })}>ทั้งหมด <i>{stCounts[""]}</i></button>
               {statuses.map((st) => (
-                <button key={st} type="button" className="nxas-chip" aria-pressed={s.st === st} onClick={() => filter({ st })}>{statusLabel(st)} <i>{countOf(st)}</i></button>
+                <button key={st} type="button" className="nxas-chip" aria-pressed={s.st === st} onClick={() => filter({ st })}>{statusLabel(st)} <i>{stCounts[st] ?? 0}</i></button>
               ))}
             </div>
             <button type="button" className="nxas-chip" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
@@ -348,10 +378,18 @@ export function AssetListNx({
             {/* จอแคบแถวเป็นการ์ด หัวคอลัมน์หาย — เรียงผ่านรายการนี้แทน */}
             <select className="nxas-in nxas-sortsel" aria-label="เรียงตาม" value={`${s.sort}.${s.dir}`}
               onChange={(e) => { const [k, d] = e.target.value.split("."); if (isSortKey(k)) update({ sort: k, dir: d === "-1" ? -1 : 1 }); }}>
-              {(Object.keys(SORT_LABEL) as SortKey[]).flatMap((k) => [
+              {(Object.keys(SORT_LABEL) as BaseSortKey[]).flatMap((k) => [
                 <option key={`${k}.1`} value={`${k}.1`}>เรียง: {k === "name" ? nameHead : SORT_LABEL[k]} น้อย→มาก</option>,
                 <option key={`${k}.-1`} value={`${k}.-1`}>เรียง: {k === "name" ? nameHead : SORT_LABEL[k]} มาก→น้อย</option>,
               ])}
+              {shownExtras.flatMap((e) => {
+                const k = extraSortKey(e.key);
+                const [up, down] = e.kind === "date" ? ["เก่าสุดก่อน", "ล่าสุดก่อน"] : ["น้อย→มาก", "มาก→น้อย"];
+                return [
+                  <option key={`${k}.1`} value={`${k}.1`}>เรียง: {e.label} {up}</option>,
+                  <option key={`${k}.-1`} value={`${k}.-1`}>เรียง: {e.label} {down}</option>,
+                ];
+              })}
             </select>
             <div className="nx-seg nxas-view" role="group" aria-label="มุมมอง">
               <button type="button" aria-pressed={s.view === "list"} onClick={() => update({ view: "list" })}>รายการ</button>
@@ -407,6 +445,7 @@ export function AssetListNx({
                     {rows.length === 0 ? `ยังไม่มี${title}ในทะเบียน กด “เพิ่มอุปกรณ์” เพื่อเริ่มรายการแรก` : "ไม่พบรายการที่ตรงกับตัวกรอง ลองเอาตัวกรองออกทีละตัว หรือกด “ล้างทั้งหมด”"}
                   </p>
                 ) : (
+                  <div className="nxas-tscroll">
                   <table className={cn("nxas-tbl", !showDetailCol && "nosec")}>
                     <thead>
                       <tr>
@@ -416,6 +455,8 @@ export function AssetListNx({
                         {th("who", "c-who")}
                         <th className="c-sec">{detailHead}</th>
                         {th("war", "c-war")}
+                        {/* คอลัมน์ที่เลือกจากเมนู "คอลัมน์" — กดเรียงได้ (แบบ: docs/mockups/asset-list-extra-columns.html) */}
+                        {shownExtras.map((e) => <Fragment key={e.key}>{th(extraSortKey(e.key), "c-x", e.label)}</Fragment>)}
                         {th("st", "c-st")}
                         <th className="c-act"><span className="nx-sr">การจัดการ</span></th>
                       </tr>
@@ -448,7 +489,8 @@ export function AssetListNx({
                                 )}
                                 {shownExtras.length > 0 && (
                                   <span className="nxas-exs">
-                                    {shownExtras.map((e) => { const v = e.get(r, nowMs); return isBlankValue(v) ? null : <span key={e.key}><i>{e.label}</i> {v}</span>; })}
+                                    {/* แบบการ์ด (จอแคบ) ไม่มีหัวคอลัมน์ — แสดงเป็นบรรทัด ช่องว่างขึ้น "—" ให้เห็นว่าเลือกไว้แล้ว · แบบตารางซ่อนด้วย CSS */}
+                                    {shownExtras.map((e) => { const v = e.get(r, nowMs); return <span key={e.key}><i>{e.label}</i> {isBlankValue(v) ? "—" : v}</span>; })}
                                   </span>
                                 )}
                               </td>
@@ -462,6 +504,7 @@ export function AssetListNx({
                                 ))}
                               </td>
                               <td className={cn("c-war", war.late && "l")}>{war.known ? war.text : <span className="nxas-dim">{war.text}</span>}</td>
+                              {shownExtras.map((e) => { const v = e.get(r, nowMs); return <td key={e.key} className="c-x">{isBlankValue(v) ? <span className="nxas-dim">—</span> : v}</td>; })}
                               <td className="c-st">
                                 <span className={cn("nxas-pill", STATUS_TONE[r.status])}>{statusLabel(r.status)}</span>
                                 {r.openRepair && (
@@ -477,12 +520,14 @@ export function AssetListNx({
                                 <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status}
                                   hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]}
                                   openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null}
-                                  needsDisposal={categoryCode === "01"} compact nx />
+                                  needsDisposal={categoryCode === "01"} compact nx
+                                  onEdit={() => router.push(`/assets/item/${encodeURIComponent(r.assetId)}?edit=1`)}
+                                  onDelete={canDelete ? () => { void deleteRow(r); } : undefined} />
                               </td>
                             </tr>
                             {isCur && !side && (
                               <tr className="nxas-inl">
-                                <td colSpan={8} onClick={(e) => e.stopPropagation()}><AssetPanel r={r} {...panelProps} /></td>
+                                <td colSpan={8 + shownExtras.length} onClick={(e) => e.stopPropagation()}><AssetPanel r={r} {...panelProps} /></td>
                               </tr>
                             )}
                           </Fragment>
@@ -490,6 +535,7 @@ export function AssetListNx({
                       })}
                     </tbody>
                   </table>
+                  </div>
                 )}
                 {visible.length > 0 && (
                   <div className="nxas-pager">
