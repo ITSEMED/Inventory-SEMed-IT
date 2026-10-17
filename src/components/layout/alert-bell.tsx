@@ -7,18 +7,12 @@ import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock,
 import { cn } from "@/lib/utils";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { usePathname } from "next/navigation";
-import { getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
+import { getAlertSummary, type AlertGroup } from "@/lib/actions/alerts";
 import { clearNotifications } from "@/lib/actions/notify-popup";
 import { useAlertPulse, useAlertPulseRefresh } from "@/components/layout/alert-pulse-provider";
 
 const HOVER_DELAY = 120;
 
-const TONE: Record<AlertTone, { dot: string; text: string; ring: string }> = {
-  red:   { dot: "bg-destructive",       text: "text-destructive",       ring: "ring-destructive/25" },
-  amber: { dot: "bg-warm",              text: "text-warm",              ring: "ring-warm/25" },
-  sky:   { dot: "bg-violet",            text: "text-violet",            ring: "ring-violet/25" },
-  slate: { dot: "bg-muted-foreground",  text: "text-muted-foreground",  ring: "ring-border-strong/25" },
-};
 // key ต้องตรงกับที่ getAlertSummary() สร้าง — ไม่ตรงจะตกไปใช้ไอคอนกระดิ่งกลาง ๆ แทน
 const ICON: Record<string, typeof Inbox> = {
   requests: Inbox, repair: Wrench, repairToday: Clock, loan: CalendarRange,
@@ -128,46 +122,40 @@ export function AlertBell() {
           role="dialog"
           aria-modal="true"
           aria-label="สรุปการแจ้งเตือน"
-          // w-[21rem] (≈357px) คงที่ล้นจอ 375px แน่ ๆ เมื่อรวม padding ของ topbar (px-4) เข้าไปด้วย —
-          // min() หดความกว้างลงตามจอจริง ไม่เกินระยะขอบ 1rem ทั้งสองข้างเมื่อจอแคบกว่า 21rem+2rem
-          className="surface-menu absolute right-0 top-full z-50 mt-2 w-[min(21rem,calc(100vw_-_2rem))] rounded-2xl border border-border/80 p-2 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.7),0_0_44px_-16px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 duration-150"
+          // ความกว้าง min(23rem, จอ − 2rem) อยู่ใน .nxs-bell-pop — ค่าคงที่ล้นจอ 375px เมื่อรวม padding ของแถบบน
+          className="nxs-pop nxs-bell-pop"
         >
-          <div className="flex items-center justify-between px-2 pb-2 pt-1">
-            <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การแจ้งเตือน</p>
+          <div className="nxs-bell-h">
+            <b>การแจ้งเตือน</b>
             <div className="flex items-center gap-2">
               {/* บอกให้ชัดว่าเลขนี้คืออะไร — "N รายการ" ลอย ๆ ทำให้เข้าใจผิดว่าเป็นยอดรวมทุกอย่าง */}
-              {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">ต้องทำวันนี้ {count}</span>}
+              {count > 0 && <span>ต้องทำวันนี้ {count}</span>}
               <button
                 type="button"
                 onClick={handleClear}
                 disabled={clearing}
                 title="ล้างรายการทั้งหมดในกระดิ่งของคุณ — กลับมาเองเมื่อมีรายการใหม่หรือสถานะเปลี่ยน · ไม่ปิดงานจริง และไม่กระทบคนอื่น (ดูครบที่หน้าแจ้งเตือน)"
-                className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-2xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="nxs-bell-clear"
               >
-                <Eraser className="h-3 w-3" /> ล้าง
+                <Eraser aria-hidden="true" /> ล้าง
               </button>
             </div>
           </div>
 
           {groups === null ? (
-            <div className="space-y-1.5 px-2 py-3" aria-busy="true" aria-label="กำลังโหลดการแจ้งเตือน">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="h-6 w-6 shrink-0 animate-pulse rounded-lg bg-foreground/[0.07]" />
-                  <span className="h-3 flex-1 animate-pulse rounded bg-foreground/[0.07]" />
-                </div>
-              ))}
+            <div className="nxs-bell-sk" aria-busy="true" aria-label="กำลังโหลดการแจ้งเตือน">
+              {[0, 1, 2].map((i) => <span key={i} />)}
             </div>
           ) : groups.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-3 py-7 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><Check className="h-5 w-5" /></span>
-              <p className="text-sm text-foreground">ไม่มีเรื่องค้าง</p>
-              <p className="text-xs text-muted-foreground">ทุกอย่างเรียบร้อยดี</p>
+            <div className="nxs-bell-empty">
+              <i><Check aria-hidden="true" /></i>
+              <b>ไม่มีเรื่องค้าง</b>
+              <small>ทุกอย่างเรียบร้อยดี</small>
             </div>
           ) : (
             // ไล่เข้ามาทีละแถว (stagger สั้นกว่าดีฟอลต์ เพราะเมนูนี้เปิดด้วย hover ได้ ต้องไม่รู้สึกอืด)
             // ส่งเป็น array ชุดเดียวรวมเส้นแบ่ง เพื่อให้ลำดับการไล่ต่อเนื่องทั้งก้อน
-            <AnimatedList stagger={0.03} className="max-h-[26rem] space-y-1 overflow-y-auto">
+            <AnimatedList stagger={0.03} className="nxs-bell-list">
               {[
                 /* สองชั้น: "ต้องทำวันนี้" คือสิ่งที่เลขแดงนับ ส่วนกองงานสะสมเห็นได้แต่ไม่บวกเลข
                    ถ้าไม่แยก กองที่มีเป็นร้อยจะกลบงานจริงไม่กี่รายการจนหาไม่เจอ */
@@ -176,11 +164,7 @@ export function AlertBell() {
                 )),
                 ...(groups.some((g) => g.tier === "backlog")
                   ? [
-                      <p key="__backlog-divider" className="flex items-center gap-2 px-2 pb-1 pt-3 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
-                        <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
-                        ค้างสะสม · ไม่ต้องรีบวันนี้
-                        <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
-                      </p>,
+                      <p key="__backlog-divider" className="nxs-bell-div">ค้างสะสม · ไม่ต้องรีบวันนี้</p>,
                       ...groups.filter((g) => g.tier === "backlog").map((g) => (
                         <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
                       )),
@@ -190,9 +174,8 @@ export function AlertBell() {
             </AnimatedList>
           )}
 
-          <Link href="/alerts" onClick={() => setOpen(false)}
-            className="mt-1.5 flex items-center justify-center gap-1 rounded-xl border border-border-strong py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-            ดูการแจ้งเตือนทั้งหมด <ChevronRight className="h-3.5 w-3.5" />
+          <Link href="/alerts" onClick={() => setOpen(false)} className="nxs-bell-all">
+            ดูการแจ้งเตือนทั้งหมด <ChevronRight aria-hidden="true" />
           </Link>
         </div>
       )}
@@ -200,22 +183,21 @@ export function AlertBell() {
   );
 }
 
+/** สีของแต่ละระดับมาจาก data-t → --t ใน nx-shell.css (แดง = ด่วน · เหลือง = ใกล้ถึง · ฟ้า = ข้อมูล · เทา = สะสม) */
 function GroupRow({ g, onNavigate }: { g: AlertGroup; onNavigate: () => void }) {
-  const tone = TONE[g.tone];
   const Icon = ICON[g.key] ?? Bell;
   return (
-    <Link href={g.href} onClick={onNavigate}
-      className="block rounded-xl px-2 py-2 transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-      <div className="flex items-center gap-2">
-        <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ring-1", tone.ring, tone.text)}><Icon className="h-3.5 w-3.5" /></span>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{g.label}</span>
-        <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-2xs font-bold tabular-nums text-primary-foreground", tone.dot)}>{g.count}</span>
+    <Link href={g.href} onClick={onNavigate} className="nxs-bell-g" data-t={g.tone}>
+      <div className="nxs-bell-gh">
+        <span className="nxs-bell-ic"><Icon aria-hidden="true" /></span>
+        <b>{g.label}</b>
+        <span className="nxs-bell-n">{g.count}</span>
       </div>
-      <ul className="mt-1 space-y-0.5 pl-8">
+      <ul>
         {g.items.map((it, i) => (
-          <li key={i} className="truncate text-2xs text-muted-foreground">{it.name} · {it.sub}</li>
+          <li key={i}>{it.name} · {it.sub}</li>
         ))}
-        {g.count > g.items.length && <li className="text-2xs text-muted-foreground">และอีก {g.count - g.items.length} รายการ</li>}
+        {g.count > g.items.length && <li>และอีก {g.count - g.items.length} รายการ</li>}
       </ul>
     </Link>
   );

@@ -179,3 +179,51 @@
 .nxs-pm .nxs-pm-it:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
 .nxs-pm .nxs-pm-it.out:hover { background: color-mix(in srgb, var(--nx-crit) 12%, transparent); color: var(--nx-crit); }
 .nxs-pm-it:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* ───────── กล่องลอยของแถบบน: กระดิ่ง (alert-bell.tsx) และผลค้นหา (global-search.tsx) ─────────
+   วาดในแถบบนตรง ๆ (ไม่ portal) จึงอยู่ใต้ .nxs และใช้ token --nx-* ได้ · หน้าตาเดียวกับเมนูโปรไฟล์ (.nxs-pm) */
+.nxs-pop { position: absolute; z-index: 60; top: calc(100% + 8px); padding: 8px; border-radius: 20px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); color: var(--nx-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; animation: nxs-fly .18s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .nxs-pop { animation: none; } }
+.nxs-bell-pop { right: 0; width: min(23rem, calc(100vw - 2rem)); display: grid; gap: 4px; }
+.nxs-bell-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 8px; border-bottom: 1px solid var(--nx-line); margin-bottom: 2px; }
+.nxs-bell-h b { font-weight: 500; font-size: 15px; }
+.nxs-bell-h span { font-size: 13px; color: var(--nx-muted); font-family: var(--nx-mono); }
+.nxs-pop .nxs-bell-clear { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-soft); transition: background .15s, color .15s; }
+.nxs-pop .nxs-bell-clear:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxs-bell-clear:disabled { opacity: .5; }
+.nxs-bell-clear svg { width: 14px; height: 14px; }
+.nxs-bell-list { max-height: 26rem; overflow-y: auto; display: grid; gap: 2px; }
+.nxs-bell-g { display: block; padding: 10px; border-radius: 14px; text-decoration: none; color: inherit; transition: background .15s; }
+.nxs-bell-g:hover { background: rgb(var(--nx-w) / 0.06); }
+.nxs-bell-gh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.nxs-bell-ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--t) 35%, transparent); color: var(--t); }
+.nxs-bell-ic svg { width: 15px; height: 15px; }
+.nxs-bell-gh b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxs-bell-n { min-width: 26px; height: 22px; padding: 0 7px; border-radius: 99px; display: grid; place-items: center; font-family: var(--nx-mono); font-size: 13px; background: color-mix(in srgb, var(--t) 16%, transparent); color: var(--t); }
+.nxs-bell-g ul { margin: 6px 0 0; padding: 0 0 0 38px; list-style: none; display: grid; gap: 2px; }
+.nxs-bell-g li { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxs-bell-g[data-t="red"] { --t: var(--nx-crit); } .nxs-bell-g[data-t="amber"] { --t: var(--nx-warn); }
+.nxs-bell-g[data-t="sky"] { --t: var(--nx-info); } .nxs-bell-g[data-t="slate"] { --t: var(--nx-muted); }
+.nxs-bell-div { display: flex; align-items: center; gap: 10px; padding: 12px 8px 4px; font-size: 13px; color: var(--nx-muted); }
+.nxs-bell-div::before, .nxs-bell-div::after { content: ""; height: 1px; flex: 1; background: var(--nx-line); }
+.nxs-bell-empty { display: grid; justify-items: center; gap: 6px; padding: 26px 12px; text-align: center; }
+.nxs-bell-empty i { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--nx-ok) 35%, transparent); color: var(--nx-ok); }
+.nxs-bell-empty i svg { width: 20px; height: 20px; }
+.nxs-bell-empty b { font-weight: 500; font-size: 14px; }
+.nxs-bell-empty small { font-size: 13px; color: var(--nx-muted); }
+.nxs-bell-sk { display: grid; gap: 10px; padding: 12px 8px; }
+.nxs-bell-sk span { display: block; height: 14px; border-radius: 7px; background: rgb(var(--nx-w) / 0.07); animation: nx-pulse 1.6s ease-in-out infinite; }
+.nxs-bell-all { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 4px; border-radius: 14px; border: 1px solid var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); text-decoration: none; transition: background .15s, color .15s; }
+.nxs-bell-all:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxs-bell-all svg { width: 15px; height: 15px; }
+.nxs-pop :is(a, button):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+.nxs-find-pop { left: 0; width: min(26rem, calc(100vw - 2rem)); padding: 6px; overflow: hidden; }
+.nxs-find-pop [role="listbox"] { max-height: 60dvh; overflow-y: auto; }
+.nxs-find-pop [role="group"] > p { position: sticky; top: 0; z-index: 1; padding: 8px 10px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--nx-muted); background: var(--nx-surface); }
+.nxs-find-pop [role="option"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 0; text-align: left; color: var(--nx-text); background: none; }
+.nxs-find-pop [role="option"]:hover, .nxs-find-pop [role="option"][aria-selected="true"] { background: rgb(var(--nx-w) / 0.07); }
+.nxs-find-pop [role="option"] svg { width: 15px; height: 15px; flex: none; color: var(--nx-muted); }
+.nxs-find-pop [role="option"] span span:first-child { font-size: 14px; font-weight: 500; }
+.nxs-find-pop [role="option"] span span + span { font-size: 13px; color: var(--nx-muted); }
+.nxs-find-empty { padding: 18px 12px; text-align: center; font-size: 13.5px; color: var(--nx-muted); }

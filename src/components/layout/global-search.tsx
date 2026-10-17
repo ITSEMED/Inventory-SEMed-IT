@@ -174,13 +174,15 @@ export function GlobalSearch() {
           aria-label="ค้นหาทั้งระบบ"
         />
         {loading && <Loader2 className="absolute right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin" style={{ color: "var(--nx-muted)" }} aria-hidden="true" />}
+        {/* กล่องผลลัพธ์บนจอกว้างใช้หน้าตาธีม nx (.nxs-find-pop ใน nx-shell.css ทับคลาสของ ResultList)
+            ส่วน ResultList ในหน้าต่างมือถือด้านล่างยังใช้ token กลางของหน้าต่าง */}
         {open && ordered.length > 0 && (
-          <div className="surface-menu absolute z-50 mt-1 w-96 overflow-hidden rounded-xl dark:shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
+          <div className="nxs-pop nxs-find-pop">
             <ResultList hits={results} active={active} listId={listId} onPick={go} onHover={setActive} />
           </div>
         )}
         {open && !loading && q.trim() && ordered.length === 0 && (
-          <div className="surface-menu absolute z-50 mt-1 w-96 rounded-xl px-3 py-4 text-center text-xs text-muted-foreground">
+          <div className="nxs-pop nxs-find-pop nxs-find-empty">
             ไม่พบอะไรที่ตรงกับ “{q.trim()}”
           </div>
         )}
