@@ -214,15 +214,17 @@ const snapL = (v: number) => Math.round(v / PROP_SNAP) * PROP_SNAP;
 export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPins: ScenePin[], initialDesks: SceneDesk[], events: FloorSceneEvents, opts: { reduceMotion: boolean; dark: boolean; /** ไฟในอาคารตอนเปิดฉาก — ส่งมาตั้งแต่แรก ไม่งั้นหน้าเว็บสั่ง setLights ตามมา = สร้างฉากซ้ำทั้งชุดระหว่างโหลด */ lights?: boolean; /** โมเดลละเอียด (false = poly ทั้งหมด — ระดับภาพ "ต่ำ") · ค่าเริ่ม true */ detail?: boolean; props?: SceneProp[]; tours?: SceneTour[]; campusProps?: CampusProp[]; onLoad?: (p: SceneLoad) => void }): FloorSceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: true }); } catch { return null; }
-  // แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียว ไม่ได้ใช้เป็นแสงของทั้งฉาก
-  { const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); setVehicleEnvironment(pm.fromScene(room, 0.04).texture); room.dispose(); pm.dispose(); }
+  // ตั้งก่อนวาด/คอมไพล์อะไรทั้งนั้น (เดิมตั้งหลัง PMREMGenerator = ตอนเปิดหน้ารออ่าน log ~1 วิ วัดบน production 2569-10-17)
+  renderer.debug.checkShaderErrors = false;
+  /** แผนที่สะท้อนให้สีรถบริษัทแบบคมชัด (วัสดุ PBR ของไฟล์) — สร้างครั้งเดียวตอนสลับเป็นโมเดลละเอียด (applyDetail) ไม่ใช่ตอนเปิดฉาก: คอมไพล์และวาด cubemap บล็อกหน้า · ไม่ได้ใช้เป็นแสงของทั้งฉาก */
+  let vehEnvMade = false;
+  const ensureVehicleEnv = () => { if (vehEnvMade) return; vehEnvMade = true; const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); setVehicleEnvironment(pm.fromScene(room, 0.04).texture); room.dispose(); pm.dispose(); };
   // three 0.18x เลิกใช้ PCFSoftShadowMap แล้ว (ตั้งไว้ก็ถูกเปลี่ยนเป็น PCF พร้อมคำเตือนใน console) — ตั้งเป็น PCF ตรง ๆ ภาพเท่าเดิม
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // แผนที่เงาไม่ขึ้นกับมุมกล้อง (กรอบเงาตายตัว) ของที่ขยับมีแค่รถ คน ลิฟต์ — วาดเงาใหม่เฟรมเว้นเฟรม (frame) ลดคำสั่งวาดเกือบครึ่ง ภาพเท่าเดิม
   // ฉากเปลี่ยน (flush) วาดเงาใหม่ทันที
   renderer.shadowMap.autoUpdate = false;
   // ไม่อ่าน log ของ shader หลังคอมไพล์ — การอ่านบังคับให้รอคอมไพล์เสร็จทีละตัว (วัดได้ ~70 ms ต่อการสร้างฉากหนึ่งครั้ง)
-  renderer.debug.checkShaderErrors = false;
   const { view: viewEl, overlay } = els, reduce = opts.reduceMotion;
   const cam = new THREE.PerspectiveCamera(34, 1, 0.5, 900), ray = new THREE.Raycaster(), v3 = new THREE.Vector3();
   let scene = new THREE.Scene(), dark = opts.dark, pins = initialPins, desks = initialDesks, quality = 2, dead = false, raf = 0;
@@ -1159,13 +1161,15 @@ export function mountFloorScene(els: Els, buildings: SceneBuilding[], initialPin
   let wantDetail = opts.detail ?? true, detailGen = 0;
   // สวิตช์อยู่ระดับโมดูล (แคชโมเดลใช้ร่วมทุกฉาก) — ฉากใหม่ที่ขอ poly ต้องปิดก่อนสร้างครั้งแรก · ฉากที่ขอละเอียดและไฟล์อยู่ในแคชแล้ว (กลับมาหน้านี้อีกครั้ง) ใช้ละเอียดได้เลย
   if (!wantDetail) setModelDetail(false);
+  // แผนที่สะท้อนเดิมผูกกับ renderer ของฉากก่อน (ปิดไปแล้ว) — ฉากที่เปิดด้วยโมเดลละเอียดทันทีต้องสร้างของตัวเองก่อนสร้างครั้งแรก
+  if (modelDetail()) ensureVehicleEnv();
   const applyDetail = () => {
     const g = ++detailGen;
     if (!wantDetail) { if (modelDetail()) { setModelDetail(false); build(); warmThenFlush(); } return; }
     if (modelDetail()) return;
     void loadDetailModels([...campusProps.map((p) => p.type), ...props.map((p) => p.type)]).then(() => {
       if (dead || g !== detailGen || !wantDetail || modelDetail()) return;
-      setModelDetail(true); clearTimeout(rebuildTimer); build(); warmThenFlush();
+      ensureVehicleEnv(); setModelDetail(true); clearTimeout(rebuildTimer); build(); warmThenFlush();
     });
   };
 
