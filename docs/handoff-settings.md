@@ -233,7 +233,7 @@
 
 ขนาดในวงเล็บ = จำนวนบรรทัดของไฟล์ในโฟลเดอร์ของหน้า ไม่รวมตัวประกอบใน `src/components/`
 
-- ตัวแก้ไขลากวางของแท็บแบบฟอร์ม PDF ใน `/settings/access-approval` (`access-form-layout-editor.tsx`) ยังธีมเดิม ใช้ `nxpf-` เป็นต้นแบบ
+- ตัวแก้ไขลากวางของแท็บแบบฟอร์ม PDF ใน `/settings/access-approval` และของ `/kpi/settings` เป็นแบบ B แล้ว (2569-10-17 `b2c8ff3d`): รายการช่องซ้าย 420px (KPI แยก 4 ส่วนของใบ + ป้ายคอลัมน์รายเดือนที่ไม่ตรง + ไม้บรรทัดเดือน · ใบขอสิทธิ์เรียงตามเส้นทางของคำขอ + ตัวอย่างค่า + ป้ายไม่บังคับ) กระดาษขวากว้างเต็มคอลัมน์ ติดจอ (ความกว้างวัดจากกรอบด้วย `useFitWidth`) · CSS `components/settings/nx-pdf-layout-b.css` · ยังไม่ได้กดบันทึกตำแหน่งจริงบน production
 - **ยังธีมเดิม**: สาขา อาคาร ห้อง `/settings/sites` + `[id]` (~1,100 บรรทัด 9 ไฟล์: `site-coords-form` `branch-location-manager` `room-manager` `site-detail-form` `site-photo-gallery` `site-detail-map*`) · ตัวแก้ไขลากวางของ `/kpi/settings` (`kpi-form-layout-editor.tsx`)
 
 ธีมใหม่แล้วในแท็บนี้: แจ้งเตือนรายคน · หน้าค่าตั้ง 5 หน้า · วงเงินอนุมัติค่าซ่อม · หน้าจัดการข้อมูล 5 หน้า · หน้าสิทธิ์และบันทึก 4 หน้า · ฟอร์ม Ticket · งานกราฟิก · แจ้งเตือนและเชื่อมต่อ · ตั้งค่า Service Desk · ตั้งค่า KPI · เชื่อม M365 · `/service` (หน้าสาธารณะ)

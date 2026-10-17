@@ -607,7 +607,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ของที่ใช้ร่วมกันหลายหน้า (ความกว้างมาตรฐาน 1560px · โครงโหลดกลาง `(main)/loading.tsx` · `NxCalendar` · แถวปุ่มที่เลื่อนแนวนอน · ตาราง 12 คอลัมน์ของ NAS) และรายการหน้าที่ปรับรอบ 2569-10-08: `docs/handoff-nx-layout.md` — อ่านก่อนแก้ไฟล์กลุ่มนี้
 
-ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ — ต้องทำ mockup ก่อน) · toast, กระดิ่ง, ผลค้นหา (`.nxs-pop` ใน `nx-shell.css`) และหน้าต่างของหมวดอุปกรณ์ (`NX_DLG` ใน `styles/nx-fonts.ts` — หน้าต่างใหม่ในหน้าธีม nx ให้ใส่ตัวนี้) เข้าธีมแล้ว 2569-10-17
+ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ไม่มีแล้ว — ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` เป็นแบบ B กระดาษเต็มความกว้าง (`nxlb-`, ชิ้นส่วนร่วม `components/settings/pdf-layout-parts.tsx`, ตรรกะ `lib/pdf-layout/layout-b.pure.ts`) 2569-10-17 · toast, กระดิ่ง, ผลค้นหา (`.nxs-pop` ใน `nx-shell.css`) และหน้าต่างของหมวดอุปกรณ์ (`NX_DLG` ใน `styles/nx-fonts.ts` — หน้าต่างใหม่ในหน้าธีม nx ให้ใส่ตัวนี้) เข้าธีมแล้ว 2569-10-17
 
 ### งานค้างที่ไม่มีไฟล์ของหมวด
 
