@@ -148,6 +148,17 @@ export async function assignGraphLicense(userId: string, skuId: string): Promise
   return { ok: false, error: j.error?.message ?? `ผูก license ไม่สำเร็จ (HTTP ${r.status})` };
 }
 
+/** ถอดไลเซนส์ (ตอนพนักงานลาออก — lib/employees/offboard.ts) · endpoint เดียวกับ assignGraphLicense แค่ส่ง removeLicenses */
+export async function removeGraphLicenses(userId: string, skuIds: string[]): Promise<{ ok: boolean; error?: string }> {
+  const r = await graphFetch(`/users/${userId}/assignLicense`, {
+    method: "POST",
+    body: JSON.stringify({ addLicenses: [], removeLicenses: skuIds }),
+  });
+  if (r.ok) return { ok: true };
+  const j = await r.json().catch(() => ({}));
+  return { ok: false, error: j.error?.message ?? `ถอด license ไม่สำเร็จ (HTTP ${r.status})` };
+}
+
 /** ตั้งรหัสผ่านใหม่ + บังคับเปลี่ยนตอนล็อกอินครั้งแรก — caller เป็นคนสุ่มรหัสมาเองแล้วเอาไปโชว์ */
 export async function resetGraphUserPassword(userId: string, password: string): Promise<{ ok: boolean; error?: string }> {
   const r = await graphFetch(`/users/${userId}`, {

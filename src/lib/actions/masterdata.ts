@@ -2,10 +2,14 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { hasCap, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
+import {
+  loadOffboardingInfo, returnOffboardingItems, deactivateEmployeeLogin, removeEmployeeM365License, type OffboardingInfo,
+} from "@/lib/employees/offboard";
+import { createRevokeFromGrant } from "./access-requests";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { TH_TIME_ZONE, parseDateInput, todayISOInThailand } from "@/lib/utils";
 import { getM365SkuMapping, getM365VanishedAccounts } from "@/lib/m365-sync";
@@ -391,6 +395,73 @@ export async function setEmployeeActive(id: number, isActive: boolean, resignDat
     if (!r.ok) return r;
     revalidatePath("/settings"); revalidateLookups();
     return r;
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ข้อมูลของหน้าต่างลาออก — ของที่ถือ บัญชี และสิทธิ์ (lib/employees/offboard.ts) */
+export async function getOffboardingInfo(employeeId: number): Promise<{ ok: boolean; error?: string; info?: OffboardingInfo }> {
+  try {
+    await requireCap("masterdata:update");
+    const info = await loadOffboardingInfo(employeeId);
+    return info ? { ok: true, info } : { ok: false, error: "ไม่พบพนักงาน" };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/**
+ * ตั้งพนักงานเป็นลาออก พร้อมเก็บของ/ปิดสิทธิ์ที่ติ๊กไว้ (แบบที่ผู้ใช้เลือก: docs/mockups/employee-offboarding.html)
+ *
+ * ทำตามลำดับ: ตั้งวันพ้นสภาพ → คืนอุปกรณ์/ซิมที่ติ๊ก (ที่ไม่ติ๊ก = ยังไม่ได้ของคืน ค้างผูกกับคนนี้และขึ้นแจ้งเตือน)
+ * → ปิดบัญชีเข้าระบบถ้าถึงวันแล้ว (วันข้างหน้า = cron /api/cron/notify ปิดให้) → ใบ FM-IT-10 → ถอด M365
+ * ขั้นหลังวันพ้นสภาพพลาดได้โดยไม่ย้อนขั้นก่อน — คืน `warnings` ให้หน้าจอบอกว่าข้อไหนยังไม่สำเร็จ
+ */
+export async function offboardEmployee(input: {
+  employeeId: number;
+  resignDate: string;
+  returnAssetIds: number[];
+  returnSimIds: number[];
+  createRevoke: boolean;
+  removeM365: boolean;
+}): Promise<{ ok: boolean; error?: string; warnings?: string[] }> {
+  try {
+    const { email } = await requireCap("masterdata:update");
+    // ตรวจสิทธิ์ของทุกขั้นที่ติ๊กไว้ก่อนเริ่มเขียน — ไม่ให้ตั้งลาออกไปแล้วค่อยมาติดสิทธิ์ครึ่งทาง
+    if ((input.returnAssetIds.length || input.returnSimIds.length) && !(await hasCap("asset:update"))) {
+      return { ok: false, error: "บัญชีนี้ไม่มีสิทธิ์คืนอุปกรณ์ (asset:update) — เอาติ๊กอุปกรณ์ออกก่อน หรือให้ผู้มีสิทธิ์ทำ" };
+    }
+    if (input.createRevoke && !(await hasCap("access:create"))) return { ok: false, error: "บัญชีนี้ไม่มีสิทธิ์สร้างใบยกเลิกสิทธิ์ (access:create)" };
+    if (input.removeM365 && !(await hasCap("access:provision"))) return { ok: false, error: "บัญชีนี้ไม่มีสิทธิ์ถอดไลเซนส์ M365 (access:provision)" };
+
+    const r = await setEmployeeActiveCore(input.employeeId, false, input.resignDate, email);
+    if (!r.ok) return r;
+
+    const warnings: string[] = [];
+    const returned = await returnOffboardingItems(input.employeeId, input.returnAssetIds, input.returnSimIds, email);
+    for (const tag of returned.assets) {
+      await logAudit({ entity: "asset", entityRef: tag, action: "update", byEmail: email, summary: "คืนเข้า คลัง IT (พนักงานลาออก)" });
+    }
+
+    // วันพ้นสภาพถึงแล้ว (วันนี้หรือย้อนหลัง) = ปิดบัญชีทันที · วันข้างหน้าให้ cron รายวันปิด
+    if (input.resignDate <= todayISOInThailand()) {
+      try { await deactivateEmployeeLogin(input.employeeId, email); }
+      catch (e) { warnings.push(`ปิดบัญชีเข้าระบบไม่สำเร็จ: ${(e as Error).message}`); }
+    }
+
+    if (input.createRevoke) {
+      const info = await loadOffboardingInfo(input.employeeId);
+      if (info?.grant && !info.grant.existingRevokeNo) {
+        const rv = await createRevokeFromGrant(info.grant.id);
+        if (!rv.ok) warnings.push(`สร้างใบ FM-IT-10 ไม่สำเร็จ: ${rv.error}`);
+      }
+    }
+
+    if (input.removeM365) {
+      try { await removeEmployeeM365License(input.employeeId, email); }
+      catch (e) { warnings.push(`ถอดไลเซนส์ M365 ไม่สำเร็จ: ${(e as Error).message}`); }
+    }
+
+    revalidatePath("/settings"); revalidateLookups();
+    updateTag("dashboard-alerts");
+    return { ok: true, warnings };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 

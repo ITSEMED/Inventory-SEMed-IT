@@ -1,0 +1,189 @@
+<title>รายการเก็บคืนตอนลาออก</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* งานของหน้าต่างนี้: เจ้าหน้าที่ IT ได้รับแจ้งว่าพนักงานลาออก → ตั้งวันพ้นสภาพ และเก็บของ/ปิดสิทธิ์ให้ครบในครั้งเดียว
+   เดิม "ปิดใช้งาน" ถามแค่วันที่ แล้วไม่ทำอะไรต่อ: อุปกรณ์ยังผูกกับคนลาออก บัญชีเข้าระบบยังล็อกอินได้ ไลเซนส์ M365 ยังนับที่นั่ง
+   สิ่งที่เฉพาะของงานนี้: ของที่ "ยังไม่ได้รับคืนจริง" ต้องค้างไว้ได้ ไม่ใช่คืนเข้าคลังในระบบทั้งที่ของยังอยู่กับคน */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl button { min-height: 44px; }
+[hidden] { display: none !important; }
+.mk-stage { position: relative; min-height: 640px; max-width: 1200px; margin: 0 auto; border-radius: 26px; overflow: hidden; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── หน้าต่างลาออก (ตัวย่อ nxof-) ───── */
+.nxof-scrim { display: grid; place-items: start center; padding: 28px 12px; background: rgb(0 0 0 / 0.35); min-height: 640px; }
+.nxof-dlg { width: min(620px, 100%); display: grid; gap: 20px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-2); }
+.nxof-hd { display: grid; gap: 6px; }
+.nxof-hd small { font-size: 13px; color: var(--nx-muted); }
+.nxof-hd h2 { margin: 0; font-weight: 400; font-size: 24px; letter-spacing: -0.01em; text-wrap: balance; }
+.nxof-fld { display: grid; gap: 8px; }
+.nxof-fld label { font-size: 14px; font-weight: 500; }
+.nxof-fld input { min-height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); padding: 0 14px; font: inherit; font-size: 15px; width: min(240px, 100%); box-sizing: border-box; }
+.nxof-fld small { font-size: 13px; color: var(--nx-muted); line-height: 1.55; }
+.nxof-sec { display: grid; gap: 10px; }
+.nxof-sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.nxof-sh h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxof-sh h3 span { font-weight: 400; color: var(--nx-muted); margin-left: 6px; }
+.nxof-sh button { min-height: 44px; font: inherit; font-size: 13.5px; color: var(--nx-soft); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.nxof-list { display: grid; border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxof-it { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 60px; padding: 6px 14px 6px 6px; border-top: 1px solid var(--nx-line); cursor: pointer; }
+.nxof-it:first-child { border-top: 0; }
+.nxof-it:hover { background: rgb(var(--nx-w) / 0.035); }
+.nxof-it input { width: 20px; height: 20px; margin: 0 auto; accent-color: var(--nx-ok); cursor: pointer; }
+.nxof-it .t { display: grid; gap: 2px; min-width: 0; }
+.nxof-it .t b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxof-it .t span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxof-it code { font-family: var(--nx-mono); font-size: 13px; }
+.nxof-st { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.nxof-st.ok { color: var(--nx-ok); border-color: color-mix(in srgb, var(--nx-ok) 45%, transparent); }
+.nxof-st.keep { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxof-st.auto { color: var(--nx-soft); border-color: var(--nx-line-hi); }
+.nxof-it.info { cursor: default; }
+.nxof-it.info .ic { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); }
+.nxof-it.info .ic svg { width: 16px; height: 16px; }
+.nxof-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--nx-line); }
+.nxof-sum { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; min-width: 0; flex: 1 1 260px; }
+.nxof-sum b { color: var(--nx-text); font-weight: 500; }
+.nxof-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.nasx .nxof-btns .nxr-btn { min-height: 44px; padding-inline: 18px; }
+
+/* ───── หลังยืนยัน: แผงโปรไฟล์ + แจ้งเตือน ───── */
+.nxof-after { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding: 24px; }
+@container nxr (max-width: 760px) { .nxof-after { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+.nxof-card { display: grid; gap: 14px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); }
+.nxof-card h3 { margin: 0; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxof-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.nxof-who i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); font-style: normal; font-size: 18px; flex: none; }
+.nxof-who div { display: grid; gap: 2px; min-width: 0; }
+.nxof-who b { font-weight: 500; font-size: 16px; }
+.nxof-who span { font-size: 13px; color: var(--nx-muted); }
+.nxof-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxof-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxof-row .t { display: grid; gap: 2px; min-width: 0; }
+.nxof-row .t b { font-weight: 500; font-size: 14.5px; }
+.nxof-row .t span { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxof-row .nxr-btn { min-height: 44px; }
+.nxof-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); background: color-mix(in srgb, var(--nx-warn) 7%, transparent); color: inherit; text-decoration: none; min-height: 44px; }
+.nxof-alert i { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 10px var(--nx-warn); }
+.nxof-alert .t { display: grid; gap: 2px; min-width: 0; }
+.nxof-alert b { font-weight: 500; font-size: 14.5px; }
+.nxof-alert span { font-size: 13px; color: var(--nx-soft); }
+.nxof-alert em { font-style: normal; font-size: 22px; font-weight: 300; font-family: var(--nx-mono); }
+.nxof-note { font-size: 13px; color: var(--nx-muted); line-height: 1.6; margin: 0; }
+</style>
+
+<div class="mk-bar">
+  <p><b>รายการเก็บคืนตอนลาออก</b> — แทนหน้าต่าง "ปิดใช้งาน" เดิมที่ถามแค่วันที่ · ตัวอย่างจากพนักงานจริงที่ถืออุปกรณ์ 5 ชิ้น (ยังไม่ได้ลาออก)</p>
+  <div class="mk-ctl nasx">
+    <div class="nx-seg" role="group" aria-label="สภาพที่แสดง">
+      <button type="button" data-s="dlg" aria-pressed="true">1 · หน้าต่างลาออก</button>
+      <button type="button" data-s="after" aria-pressed="false">2 · หลังยืนยัน (ค้างคืน 1 ชิ้น)</button>
+    </div>
+    <button type="button" class="nxr-btn" id="theme">สลับโหมดสี</button>
+  </div>
+</div>
+
+<div class="nasx nxr mk-stage">
+  <!-- ── 1: หน้าต่างลาออก ── -->
+  <div class="nxof-scrim" data-v="dlg">
+    <div class="nxof-dlg" role="dialog" aria-modal="true" aria-labelledby="of-t">
+      <div class="nxof-hd">
+        <small>เจ้าหน้าที่ตัวแทนขาย · การตลาด</small>
+        <h2 id="of-t">ตั้งสนธิเป็นพนักงานลาออก</h2>
+      </div>
+
+      <div class="nxof-fld">
+        <label for="of-date">วันที่พ้นสภาพ</label>
+        <input id="of-date" type="text" value="18 ต.ค. 2569" inputmode="none">
+        <small>บัญชีเข้าระบบปิดเองในวันนี้ ถ้าเลือกวันข้างหน้า ระบบปิดให้ตอนเช้าของวันนั้น</small>
+      </div>
+
+      <section class="nxof-sec" aria-labelledby="of-a">
+        <div class="nxof-sh">
+          <h3 id="of-a">อุปกรณ์ที่ถือครอง<span>5 ชิ้น</span></h3>
+          <button type="button" id="all">ติ๊กว่าได้คืนครบทุกชิ้น</button>
+        </div>
+        <p class="nxof-note">ติ๊กเฉพาะชิ้นที่ได้รับคืนแล้วจริง ชิ้นที่ติ๊กจะกลับเข้าคลังเป็นสำรอง ชิ้นที่ไม่ติ๊กยังผูกกับสนธิและขึ้นแจ้งเตือน "ลาออกแล้วยังค้างคืน" จนกว่าจะได้คืน</p>
+        <div class="nxof-list" id="assets">
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>คอมพิวเตอร์ PC-40-02</b><span>Custom · <code>14001002</code></span></span><span class="nxof-st ok">คืนเข้าคลัง</span></label>
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>คอมพิวเตอร์ PC-31-02</b><span>Custom · <code>13101002</code></span></span><span class="nxof-st ok">คืนเข้าคลัง</span></label>
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>จอมอนิเตอร์ Acer VG220Q</b><span><code>14002003</code></span></span><span class="nxof-st ok">คืนเข้าคลัง</span></label>
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>เครื่องสำรองไฟ APC Easy UPS</b><span><code>5037</code></span></span><span class="nxof-st ok">คืนเข้าคลัง</span></label>
+          <label class="nxof-it"><input type="checkbox"><span class="t"><b>โทรศัพท์มือถือ</b><span><code>9009</code></span></span><span class="nxof-st keep">ค้างคืน</span></label>
+        </div>
+      </section>
+
+      <section class="nxof-sec" aria-labelledby="of-b">
+        <div class="nxof-sh"><h3 id="of-b">บัญชีและสิทธิ์</h3></div>
+        <div class="nxof-list">
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>ถอดไลเซนส์ Microsoft 365 Basic</b><span>คืนที่นั่งให้คนอื่นใช้ · ทำผ่านระบบเชื่อม M365</span></span><span class="nxof-st ok">ถอด</span></label>
+          <label class="nxof-it"><input type="checkbox" checked><span class="t"><b>สร้างใบ FM-IT-10 ยกเลิกสิทธิ์</b><span>จากใบขอสิทธิ์ที่อนุมัติแล้ว: HIS, Cloud</span></span><span class="nxof-st ok">สร้างใบ</span></label>
+          <div class="nxof-it info"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="t"><b>บัญชีเข้าระบบนี้</b><span>ปิดและออกจากระบบทุกเครื่อง 18 ต.ค. 2569</span></span><span class="nxof-st auto">อัตโนมัติ</span></div>
+        </div>
+      </section>
+
+      <div class="nxof-foot">
+        <div class="nxof-sum" id="sum" aria-live="polite"></div>
+        <div class="nxof-btns">
+          <button type="button" class="nxr-btn">ยกเลิก</button>
+          <button type="button" class="nxr-btn pri" data-go="after">ยืนยันลาออก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 2: หลังยืนยัน ── -->
+  <div class="nxof-after" data-v="after" hidden>
+    <section class="nxof-card">
+      <h3>โปรไฟล์พนักงาน</h3>
+      <div class="nxof-who"><i aria-hidden="true">ส</i><div><b>สนธิ</b><span>เจ้าหน้าที่ตัวแทนขาย · การตลาด</span></div></div>
+      <div class="nxof-tags">
+        <span class="nxr-tag sig" style="--c: var(--nx-muted)">ลาออก 18 ต.ค. 2569</span>
+        <span class="nxr-tag sig" style="--c: var(--nx-warn)">ค้างคืน 1 ชิ้น</span>
+      </div>
+      <div>
+        <div class="nxof-row"><span class="t"><b>โทรศัพท์มือถือ</b><span><code style="font-family:var(--nx-mono)">9009</code> · ค้างคืนตั้งแต่ 18 ต.ค.</span></span><button type="button" class="nxr-btn">ได้รับคืนแล้ว</button></div>
+        <div class="nxof-row"><span class="t"><b>ใบ FM-IT-10 ยกเลิกสิทธิ์</b><span>รออนุมัติขั้นที่ 1 · HIS, Cloud</span></span><button type="button" class="nxr-btn">เปิดใบ</button></div>
+      </div>
+      <p class="nxof-note">คืนเข้าคลังแล้ว 4 ชิ้น · ถอด M365 แล้ว · ปิดบัญชีเข้าระบบแล้ว — ดูในประวัติของแต่ละอุปกรณ์</p>
+    </section>
+    <section class="nxof-card">
+      <h3>ศูนย์แจ้งเตือน (หมวดใหม่)</h3>
+      <a class="nxof-alert" href="#" onclick="return false">
+        <i aria-hidden="true"></i>
+        <span class="t"><b>ลาออกแล้วยังค้างคืนอุปกรณ์</b><span>สนธิ · โทรศัพท์มือถือ 9009</span></span>
+        <em>1</em>
+      </a>
+      <p class="nxof-note">ขึ้นทุกวันจนกว่าจะกด "ได้รับคืนแล้ว" · เกิน 30 วันเปลี่ยนเป็นสีแดง</p>
+    </section>
+  </div>
+</div>
+
+<script>
+const R = document.documentElement;
+function show(s) {
+  document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+  document.querySelectorAll("[data-v]").forEach((el) => { el.hidden = el.dataset.v !== s; });
+}
+function sync() {
+  const rows = [...document.querySelectorAll("#assets .nxof-it")];
+  let back = 0, keep = 0;
+  rows.forEach((r) => { const on = r.querySelector("input").checked; on ? back++ : keep++;
+    const st = r.querySelector(".nxof-st"); st.className = "nxof-st " + (on ? "ok" : "keep"); st.textContent = on ? "คืนเข้าคลัง" : "ค้างคืน"; });
+  document.getElementById("sum").innerHTML = `คืนเข้าคลัง <b>${back} ชิ้น</b>${keep ? ` · ค้างคืน <b>${keep} ชิ้น</b>` : ""} · ถอด M365 · สร้างใบ FM-IT-10 · ปิดบัญชี 18 ต.ค.`;
+}
+document.addEventListener("change", sync);
+document.getElementById("all").onclick = () => { document.querySelectorAll("#assets input").forEach((i) => (i.checked = true)); sync(); };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-s],[data-go]"); if (b) show(b.dataset.s || b.dataset.go); });
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : true) R.classList.add("dark");
+sync(); show(location.hash.slice(1) || "dlg");
+</script>

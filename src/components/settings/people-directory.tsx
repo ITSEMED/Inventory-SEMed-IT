@@ -34,6 +34,7 @@ import { employeeDisplayName, todayISOInThailand } from "@/lib/utils";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
 import "./nx-settings-profile.css";
+import { OffboardingDialog } from "./offboarding-dialog";
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 
 export type DirAsset = { id: number; tag: string; type: string; model: string; serial: string };
@@ -295,7 +296,7 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
   // ได้ก็จริง แต่ไม่ควรให้ปุ่มเดียวลบข้อมูลคนได้ทันทีโดยไม่ถามเลยสักครั้ง
   const requestRemove = (m: Person) => setPending(m);
   // ปิดใช้งานต้องถามก่อนเสมอ (ผู้ใช้สั่ง 2569-10-09 — เคยปิดบัญชีผู้ดูแลระบบโดยไม่ตั้งใจ):
-  //   พนักงาน → ถามวันที่พ้นสภาพ (ResignDateDialog) · ผู้ใช้ → กล่องยืนยัน เตือนเพิ่มถ้าเป็นผู้ดูแลระบบ
+  //   พนักงาน → หน้าต่างลาออก (OffboardingDialog: วันพ้นสภาพ + ติ๊กของที่ได้คืน + ปิดสิทธิ์) · ผู้ใช้ → กล่องยืนยัน เตือนเพิ่มถ้าเป็นผู้ดูแลระบบ
   // ถามให้จบก่อนแล้วค่อย startTransition (เปิด dialog จากใน transition ทำให้ปุ่มค้างเงียบๆ บน React 19)
   const toggleActive = async (m: Person) => {
     if (kind === "employee" && m.isActive) { setResignFor(m); return; }
@@ -314,15 +315,6 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
     startTx(async () => {
       const r = kind === "employee" ? await setEmployeeActive(m.id, true) : await setUserActive({ id: m.id, isActive: !m.isActive });
       if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
-    });
-  };
-  const confirmResign = (resignDate: string) => {
-    const m = resignFor;
-    setResignFor(null);
-    if (!m) return;
-    startTx(async () => {
-      const r = await setEmployeeActive(m.id, false, resignDate);
-      if (r.ok) { toast.success(`ปิดใช้งาน ${m.name} แล้ว`); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   };
 
@@ -430,7 +422,7 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
       {mergeFrom && <MergeEmployeeDialog from={mergeFrom} people={people} onClose={() => setMergeFrom(null)} onDone={() => { setMergeFrom(null); router.refresh(); }} />}
 
       {/* ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee) */}
-      {resignFor && <ResignDateDialog person={resignFor} onClose={() => setResignFor(null)} onConfirm={confirmResign} />}
+      {resignFor && <OffboardingDialog employeeId={resignFor.id} name={resignFor.name} onClose={() => setResignFor(null)} onDone={() => { setResignFor(null); router.refresh(); }} />}
 
       {/* ยืนยันก่อนลบเสมอ (employee/user) — ข้อความเปลี่ยนตามว่าถือครองอุปกรณ์อยู่หรือไม่ */}
       {pending && (
@@ -509,7 +501,10 @@ function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
     <div className="nxset-tags">
       {/* M365 แสดงทุกสถานะ (รวม "ยังไม่ระบุ") เฉพาะ employee — userToPerson ไม่ได้ส่ง m365Plan มา */}
       {kind === "employee" && <span className={cn("nxset-tag", !hasM365(m.m365Plan) && "dim")} title={`Microsoft 365: ${m365Style(m.m365Plan).label}`}>{m365Style(m.m365Plan).label}</span>}
-      <span className={cn("nxset-tag", !hasDv && "dim")}>{hasDv ? `ถือครอง ${m.deviceCount} ชิ้น` : "ไม่มีอุปกรณ์"}</span>
+      {/* ลาออกแล้วแต่ยังถือของ = ของที่ไม่ได้ติ๊กคืนตอนตั้งลาออก (OffboardingDialog) — ขึ้นเป็นป้ายเตือน */}
+      {kind === "employee" && !m.isActive && hasDv
+        ? <span className="nxset-tag warn">ค้างคืน {m.deviceCount} ชิ้น</span>
+        : <span className={cn("nxset-tag", !hasDv && "dim")}>{hasDv ? `ถือครอง ${m.deviceCount} ชิ้น` : "ไม่มีอุปกรณ์"}</span>}
       {m.disbursed != null && m.disbursed > 0 && <span className="nxset-tag">เบิก {m.disbursed}</span>}
       {kind === "employee" && !m.departmentId && <span className="nxset-tag warn">ยังไม่มีแผนก</span>}
       {kind === "employee" && !m.role && <span className="nxset-tag warn">ยังไม่มีตำแหน่ง</span>}
@@ -1023,27 +1018,6 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
         <div className="flex gap-2.5">
           <Button variant="outline" onClick={onClose} disabled={saving} className="flex-1">ยกเลิก</Button>
           <Button onClick={submit} disabled={saving || toId == null} loading={saving} className="flex-1 bg-gradient-to-br from-violet to-violet/80 text-white hover:brightness-110">ยืนยันรวมโปรไฟล์</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/* ---------------- ถามวันที่พ้นสภาพก่อนปิดใช้งาน ------------------ */
-function ResignDateDialog({ person, onClose, onConfirm }: { person: Person; onClose: () => void; onConfirm: (resignDate: string) => void }) {
-  const [date, setDate] = useState(todayISOInThailand);
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="block max-w-[380px] rounded-[20px] p-[26px]" aria-describedby={undefined}>
-        <DialogTitle className="m-0 mb-1.5 text-lg font-bold">ปิดใช้งาน {person.name}</DialogTitle>
-        <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
-          ระบุวันที่พ้นสภาพ — ใช้คำนวณกราฟคนเข้า-ออกที่หน้าภาพรวมพนักงาน แก้ไขภายหลังได้ที่โปรไฟล์
-        </p>
-        <label className={LBL}>วันที่พ้นสภาพ</label>
-        <DatePicker value={date} onChange={setDate} clearable={false} className="mb-5" />
-        <div className="flex gap-2.5">
-          <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
-          <Button variant="destructive" onClick={() => onConfirm(date)} disabled={!date} className="flex-1">ยืนยันปิดใช้งาน</Button>
         </div>
       </DialogContent>
     </Dialog>

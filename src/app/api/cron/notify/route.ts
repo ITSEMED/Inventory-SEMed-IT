@@ -3,6 +3,7 @@ import { getAlerts, ALERT_QUERY_CAP } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
 import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
 import { syncM365Licenses } from "@/lib/m365-sync";
+import { deactivateDueResignedLogins } from "@/lib/employees/offboard";
 import { prisma } from "@/lib/prisma";
 import { ALERT_CATEGORIES } from "@/lib/alerts/registry";
 import { planReap, listsFromAlerts } from "@/lib/alerts/reaper";
@@ -53,6 +54,14 @@ export async function GET(request: NextRequest) {
     await syncM365Licenses();
   } catch {
     // เงียบไว้ — ลองใหม่พรุ่งนี้ ไม่ใช่เรื่องเร่งด่วน
+  }
+
+  // ปิดบัญชีของพนักงานที่ตั้งวันลาออกล่วงหน้าไว้แล้วถึงวันแล้ว (หน้าต่างลาออก — lib/employees/offboard.ts)
+  // cron นี้รัน 08:00 น. เวลาไทย = ปิดตอนเช้าของวันพ้นสภาพ ตามที่หน้าต่างบอกผู้ใช้
+  try {
+    await deactivateDueResignedLogins();
+  } catch (e) {
+    console.error("deactivate resigned logins failed:", (e as Error).message);
   }
 
   try {
