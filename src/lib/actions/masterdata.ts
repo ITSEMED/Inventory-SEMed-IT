@@ -439,6 +439,9 @@ export async function offboardEmployee(input: {
     for (const tag of returned.assets) {
       await logAudit({ entity: "asset", entityRef: tag, action: "update", byEmail: email, summary: "คืนเข้า คลัง IT (พนักงานลาออก)" });
     }
+    for (const phone of returned.sims) {
+      await logAudit({ entity: "sim", entityRef: phone, action: "update", byEmail: email, summary: "คืนซิมเป็นสำรอง (พนักงานลาออก)" });
+    }
 
     // วันพ้นสภาพถึงแล้ว (วันนี้หรือย้อนหลัง) = ปิดบัญชีทันที · วันข้างหน้าให้ cron รายวันปิด
     if (input.resignDate <= todayISOInThailand()) {
