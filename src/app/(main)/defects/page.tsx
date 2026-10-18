@@ -14,6 +14,7 @@ import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator, requireAuth, hasCap } from "@/lib/actions/_session";
 import { getAssetCategories } from "@/lib/lookups";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
 const LONG_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: TH_TIME_ZONE });
@@ -28,9 +29,10 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   await requireAuth();
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" }); // ค่าเริ่มต้น = ทั้งปี
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   // operator/canReport/categories/events ไม่ขึ้นต่อกันเลย — ยิงคู่ขนาน
-  const [operator, canReport, categories, events] = await Promise.all([
+  const [operator, canReport, categories, events, prevKinds] = await Promise.all([
     getOperator(),
     hasCap("asset:update"),
     getAssetCategories(),
@@ -43,7 +45,12 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
       },
       orderBy: [{ movementDate: "desc" }, { id: "desc" }],
     }),
+    // งวดก่อน: นับชำรุด/สูญหาย เงื่อนไขเดียวกัน ต่างแค่ช่วงวัน
+    prisma.assetMovement.groupBy({ by: ["movementType"], where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: prev.from, lte: prev.to }, voidedAt: null }, _count: { _all: true } }),
   ]);
+  const prevRetire = prevKinds.find((k) => k.movementType === "retire")?._count._all ?? 0;
+  const prevLost = prevKinds.find((k) => k.movementType === "lost")?._count._all ?? 0;
+  const prevTotal = prevRetire + prevLost;
 
   // movementDate เป็นคอลัมน์ DATE (เที่ยงคืน UTC) — วันที่ตามปฏิทินคือ 10 ตัวแรกของ ISO ตรง ๆ
   const rows: DefectRow[] = events.map((e) => {
@@ -80,12 +87,12 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
     docSlug: "defects",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
-    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: [
-      { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${sum.n}` },
-      { label: "ชำรุด (retired)", value: `${sum.kinds.retire}` },
-      { label: "สูญหาย (lost)", value: `${sum.kinds.lost}` },
+      { label: "อุปกรณ์เสีย/สูญหายรวม", value: `${sum.n}`, ...compareDelta(sum.n, prevTotal || null, { word: prev.word, higherIsGood: false }) },
+      { label: "ชำรุด (retired)", value: `${sum.kinds.retire}`, ...compareDelta(sum.kinds.retire, prevTotal ? prevRetire : null, { word: prev.word, higherIsGood: false }) },
+      { label: "สูญหาย (lost)", value: `${sum.kinds.lost}`, ...compareDelta(sum.kinds.lost, prevTotal ? prevLost : null, { word: prev.word, higherIsGood: false }) },
       { label: "ประเภทที่พบมากสุด", value: sum.categories[0]?.name ?? "-" },
     ],
     callouts: topOutlierInsight(sum.categories.map((c) => ({ name: c.name, value: c.n })), { subject: "ประเภทที่ชำรุด/สูญหายบ่อยที่สุด" }),

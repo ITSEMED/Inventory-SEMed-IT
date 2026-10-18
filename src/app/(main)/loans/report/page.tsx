@@ -13,6 +13,7 @@ import { formatDate, formatDateTime, thTodayDate } from "@/lib/utils";
 import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const STATUS_TH: Record<string, string> = {
   requested: "รออนุมัติ", approved: "รอมารับ", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
@@ -23,9 +24,10 @@ const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 export default async function LoanReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   const trendWindow = trailingMonthsRangeTh(12);
-  const [operator, loans, trendLoans] = await Promise.all([
+  const [operator, loans, trendLoans, prevLoans] = await Promise.all([
     getOperator(),
     prisma.assetLoan.findMany({
       where: loanReportWhere(range.from, range.to),
@@ -39,7 +41,11 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
       where: loanReportWhere(trendWindow.from, trendWindow.to),
       select: { createdAt: true, status: true },
     }),
+    // งวดก่อน: เงื่อนไขเดียวกัน ต่างแค่ช่วงวัน — นับเฉพาะเหตุการณ์ (ยืม/คืน/ยกเลิก) ไม่เทียบสถานะ ณ วันนี้
+    prisma.assetLoan.findMany({ where: loanReportWhere(prev.from, prev.to), select: { status: true } }),
   ]);
+  const pc = (cur: number, prevN: number, higherIsGood: boolean | null) =>
+    compareDelta(cur, prevLoans.length ? prevN : null, { word: prev.word, higherIsGood });
 
   // เกินกำหนดคืน = ยังถือเครื่องอยู่ (picked_up) และเลยวันคืนแล้ว — เทียบเที่ยงคืนวันนี้ (endDate เป็น @db.Date)
   // เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
@@ -79,11 +85,11 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
   }
 
   const summary = [
-    { label: "การยืมทั้งหมด", value: `${loans.length}` },
-    { label: "คืนแล้ว", value: `${returned}` },
+    { label: "การยืมทั้งหมด", value: `${loans.length}`, ...pc(loans.length, prevLoans.length, null) },
+    { label: "คืนแล้ว", value: `${returned}`, ...pc(returned, prevLoans.filter((l) => l.status === "returned").length, true) },
     { label: "กำลังยืม", value: `${pickedUp}` },
     { label: "เกินกำหนดคืน", value: `${overdue}` },
-    { label: "ยกเลิก", value: `${cancelled}` },
+    { label: "ยกเลิก", value: `${cancelled}`, ...pc(cancelled, prevLoans.filter((l) => l.status === "cancelled").length, false) },
   ];
   const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
   const generatedAt = formatDateTime(new Date());
@@ -94,7 +100,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
     docSlug: "loans",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
-    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: summary,
     callouts: pendingShareInsight(overdue, pickedUp, { subject: "การยืมที่ถืออยู่และเกินกำหนดคืน" }),

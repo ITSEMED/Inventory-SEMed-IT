@@ -16,6 +16,7 @@ import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
@@ -28,30 +29,24 @@ const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "sh
 export default async function RepairsReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  // งวดก่อนยาวเท่ากัน — การ์ดตัวเลขใน PDF บอกดีขึ้น/แย่ลง (ผู้ใช้เลือก 2569-10-18 ทุกรายงานที่มีช่วงเวลา)
+  const prev = previousRange(range);
+  const ticketWhere = (r: { from: Date; to: Date }) => ({ deletedAt: null, OR: [{ sentDate: { gte: r.from, lte: r.to } }, { createdAt: { gte: r.from, lte: r.to } }] });
+  const visitWhere = (r: { from: Date; to: Date }) => ({
+    deletedAt: null,
+    status: { not: "cancelled" as const },
+    OR: [{ visitDate: { gte: r.from, lte: r.to } }, { createdAt: { gte: r.from, lte: r.to } }],
+  });
+  const ASSET_INC = { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } };
 
   // ช่วง 12 เดือนย้อนหลังสำหรับกราฟแนวโน้ม — แยกจาก range ที่ผู้ใช้เลือกบนหน้า
   // (เลือก "วันนี้" แล้วกราฟไม่ควรเหลือจุดเดียว) ดู trailingMonthsRangeTh()
   const trendWindow = trailingMonthsRangeTh(12);
 
   // tickets กับ visits คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
-  const [tickets, visits, trendTickets, trendVisits, operator] = await Promise.all([
-    prisma.repairTicket.findMany({
-      where: { deletedAt: null, OR: [{ sentDate: { gte: range.from, lte: range.to } }, { createdAt: { gte: range.from, lte: range.to } }] },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
-      orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }],
-    }),
-    prisma.maintenanceVisit.findMany({
-      where: {
-        deletedAt: null,
-        status: { not: "cancelled" },
-        OR: [
-          { visitDate: { gte: range.from, lte: range.to } },
-          { createdAt: { gte: range.from, lte: range.to } },
-        ],
-      },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } } },
-      orderBy: { visitDate: "desc" },
-    }),
+  const [tickets, visits, trendTickets, trendVisits, operator, prevTickets, prevVisits] = await Promise.all([
+    prisma.repairTicket.findMany({ where: ticketWhere(range), include: ASSET_INC, orderBy: [{ sentDate: "desc" }, { createdAt: "desc" }] }),
+    prisma.maintenanceVisit.findMany({ where: visitWhere(range), include: ASSET_INC, orderBy: { visitDate: "desc" } }),
     prisma.repairTicket.findMany({
       where: { deletedAt: null, sentDate: { gte: trendWindow.from, lte: trendWindow.to } },
       select: { sentDate: true, type: true, cost: true },
@@ -61,12 +56,15 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
       select: { visitDate: true, totalCost: true },
     }),
     getOperator(),
+    // งวดก่อน — เงื่อนไขเดียวกับงวดนี้ทุกอย่าง ต่างแค่ช่วงวัน (ต่อท้าย Promise.all เพราะ destructuring เป็น positional)
+    prisma.repairTicket.findMany({ where: ticketWhere(prev), include: ASSET_INC }),
+    prisma.maintenanceVisit.findMany({ where: visitWhere(prev), include: ASSET_INC }),
   ]);
 
   // แถวของหน้าจอ + วันที่ดิบสำหรับ PDF (PDF ใช้รูปวันที่เต็มแบบเดิม หน้าจอใช้แบบสั้น)
   type Row = ReportRow & { startDate: Date | null; endDate: Date | null };
   const short = (d: Date | null) => (d ? SHORT_DATE.format(d) : null);
-  const ticketRows: Row[] = tickets.map((t) => ({
+  const ticketRow = (t: (typeof tickets)[number]): Row => ({
     no: t.ticketNo,
     href: `/repairs/${t.ticketNo}`,
     kind: t.type,
@@ -86,9 +84,10 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     state: t.status === "returned" ? "done" : t.status === "cancelled" ? "cancelled" : "active",
     returned: t.status === "returned",
     outcome: t.outcome,
-  }));
+  });
+  const ticketRows = tickets.map(ticketRow);
   // งาน on-site (MaintenanceVisit) ไม่มี concept ผลการซ่อมแบบมีโครงสร้าง (คนละโมเดลกับ RepairTicket)
-  const visitRows: Row[] = visits.map((v) => ({
+  const visitRow = (v: (typeof visits)[number]): Row => ({
     no: v.visitNo,
     href: `/maintenance/${v.visitNo}`,
     kind: "visit",
@@ -108,9 +107,15 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     state: v.status === "completed" ? "done" : "active",
     returned: false,
     outcome: null,
-  }));
+  });
+  const visitRows = visits.map(visitRow);
   const rows = [...ticketRows, ...visitRows].sort((a, b) => b.sortMs - a.sortMs);
   const sum = summarizeReport(rows);
+  const sumPrev = summarizeReport([...prevTickets.map(ticketRow), ...prevVisits.map(visitRow)]);
+  // งวดก่อนไม่มีงานเลย = ส่ง null ให้ compareDelta เขียนว่า "ยังไม่มีข้อมูล" ทุกการ์ด
+  const pv = (n: number) => (sumPrev.n ? n : null);
+  const cmp = (cur: number, prevN: number, higherIsGood: boolean | null, format?: (n: number) => string) =>
+    compareDelta(cur, pv(prevN), { word: prev.word, higherIsGood, format });
 
   // งานรายเดือนในช่วงที่เลือก (กราฟของ PDF) — bucket ตามปฏิทินไทย
   const monthMap = new Map<string, number>();
@@ -154,15 +159,15 @@ export default async function RepairsReportPage({ searchParams }: { searchParams
     docSlug: "repairs",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
-    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: [
-      { label: "งานทั้งหมด", value: `${sum.n}` },
-      { label: "ซ่อม", value: `${sum.repairs}` },
-      { label: "เคลมประกัน", value: `${sum.claims}` },
-      { label: "รับคืนแล้ว", value: `${sum.returned}` },
-      { label: "ซ่อมไม่ได้", value: `${sum.unrepairable}` },
-      { label: "ค่าซ่อมรวม", value: formatCurrency(sum.cost) },
+      { label: "งานทั้งหมด", value: `${sum.n}`, ...cmp(sum.n, sumPrev.n, false) },
+      { label: "ซ่อม", value: `${sum.repairs}`, ...cmp(sum.repairs, sumPrev.repairs, false) },
+      { label: "เคลมประกัน", value: `${sum.claims}`, ...cmp(sum.claims, sumPrev.claims, null) },
+      { label: "รับคืนแล้ว", value: `${sum.returned}`, ...cmp(sum.returned, sumPrev.returned, true) },
+      { label: "ซ่อมไม่ได้", value: `${sum.unrepairable}`, ...cmp(sum.unrepairable, sumPrev.unrepairable, false) },
+      { label: "ค่าซ่อมรวม", value: formatCurrency(sum.cost), ...cmp(sum.cost, sumPrev.cost, false, (n) => formatCurrency(n)) },
     ],
     callouts: topOutlierInsight(
       sum.categories.map((c) => ({ name: c.name, value: c.cost })),
