@@ -5,6 +5,7 @@ import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
 import { IncidentDetailTable, type IncidentDetailRow } from "@/components/reports/incident-detail-table";
 import "@/components/reports/nx-report-incidents.css";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 import { buildIncidentSpec } from "@/lib/export/report-specs";
 import { getOperator, requireAuth } from "@/lib/actions/_session";
 import { formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
@@ -37,11 +38,12 @@ export default async function IncidentReportPage({
   await requireAuth();
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน (ตัวกรองระบบ/สาเหตุ/ผู้ให้บริการเดียวกัน)
   const category = CATEGORIES.includes(sp.category as IncidentCategoryKey) ? (sp.category as IncidentCategoryKey) : null;
   const responsibility = RESPONSIBILITIES.includes(sp.resp as IncidentResponsibilityKey) ? (sp.resp as IncidentResponsibilityKey) : null;
   const vendorId = sp.vendor && Number.isFinite(Number(sp.vendor)) ? Number(sp.vendor) : null;
 
-  const [operator, raw, vendorRows] = await Promise.all([
+  const [operator, raw, vendorRows, prevRaw] = await Promise.all([
     getOperator(),
     prisma.systemIncident.findMany({
       where: {
@@ -72,6 +74,16 @@ export default async function IncidentReportPage({
       select: { vendor: { select: { id: true, name: true } } },
       distinct: ["vendorId"],
     }),
+    prisma.systemIncident.findMany({
+      where: {
+        deletedAt: null,
+        detectedAt: { gte: prev.from, lte: prev.to },
+        ...(category ? { category } : {}),
+        ...(responsibility ? { responsibility } : {}),
+        ...(vendorId ? { vendorId } : {}),
+      },
+      select: { id: true, title: true, category: true, responsibility: true, cause: true, detectedAt: true, actionStartedAt: true, mitigatedAt: true, restoredAt: true },
+    }),
   ]);
 
   const rows: IncidentReportRow[] = raw.map((r) => ({
@@ -86,12 +98,14 @@ export default async function IncidentReportPage({
     .sort((a, b) => a.name.localeCompare(b.name, "th"));
 
   const s = summarizeIncidents(rows);
+  const sp0 = summarizeIncidents(prevRaw.map((r) => ({ ...r, vendorName: null })));
+  const word = prev.word;
   const monthly = monthlyCounts(rows, TH_TIME_ZONE);
   const vendorStats = byVendor(rows);
   const monthlyMax = Math.max(1, ...monthly.map((m) => m.count));
 
   const filterBits = [
-    `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     category ? `ระบบ: ${CATEGORY_TH[category]}` : null,
     responsibility ? `สาเหตุอยู่ที่: ${RESPONSIBILITY_TH[responsibility]}` : null,
     vendorId ? `ผู้ให้บริการ: ${vendors.find((v) => v.id === vendorId)?.name ?? vendorId}` : null,
@@ -114,10 +128,10 @@ export default async function IncidentReportPage({
     filterLabel: filterBits.join(" · "),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     kpis: [
-      { label: "เหตุขัดข้องทั้งหมด", value: `${s.total} ครั้ง` },
-      { label: "ผู้ใช้เดือดร้อนรวม", value: fmtMinutes(s.userImpactCounted ? s.userImpactTotal : null) },
-      { label: "รอผู้ให้บริการรวม", value: fmtMinutes(s.vendorWaitCounted ? s.vendorWaitTotal : null) },
-      { label: "เริ่มลงมือเฉลี่ย", value: fmtMinutes(s.avgResponse), tone: s.avgResponse != null && s.avgResponse > 30 ? "warn" : "ok" },
+      { label: "เหตุขัดข้องทั้งหมด", value: `${s.total} ครั้ง`, ...compareDelta(s.total, sp0.total || null, { word, higherIsGood: false, format: (n) => `${n} ครั้ง` }) },
+      { label: "ผู้ใช้เดือดร้อนรวม", value: fmtMinutes(s.userImpactCounted ? s.userImpactTotal : null), ...(s.userImpactCounted ? compareDelta(s.userImpactTotal, sp0.userImpactCounted ? sp0.userImpactTotal : null, { word, higherIsGood: false, format: (n) => fmtMinutes(n) }) : {}) },
+      { label: "รอผู้ให้บริการรวม", value: fmtMinutes(s.vendorWaitCounted ? s.vendorWaitTotal : null), ...(s.vendorWaitCounted ? compareDelta(s.vendorWaitTotal, sp0.vendorWaitCounted ? sp0.vendorWaitTotal : null, { word, higherIsGood: false, format: (n) => fmtMinutes(n) }) : {}) },
+      { label: "เริ่มลงมือเฉลี่ย", value: fmtMinutes(s.avgResponse), tone: s.avgResponse != null && s.avgResponse > 30 ? "warn" : "ok", ...(s.avgResponse != null ? compareDelta(Math.round(s.avgResponse), sp0.avgResponse != null ? Math.round(sp0.avgResponse) : null, { word, higherIsGood: false, format: (n) => fmtMinutes(n) }) : {}) },
     ],
     callouts: [
       ...(s.byResponsibility.external > 0

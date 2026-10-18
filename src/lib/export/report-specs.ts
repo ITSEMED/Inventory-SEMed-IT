@@ -6,6 +6,7 @@ import type { MttrReport } from "@/lib/utils/mttr";
 import type { Tone } from "./pdf-theme";
 import { ORG } from "./pdf-theme";
 import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
+import { compareDelta } from "@/lib/report-compare";
 
 const num = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
 const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -221,6 +222,10 @@ export type MttrSpecInput = {
   generatedAt?: string;
   filterLabel?: string;
   preparedBy?: PreparedBy;
+  /** ภาพรวมของงวดก่อน (buildMttrReport().overall ของช่วงก่อนหน้าที่ยาวเท่ากัน) — ไม่ใส่ = ไม่มีบรรทัดเทียบงวดก่อน */
+  prevOverall?: { median: number | null; mean: number | null; p90: number | null; count: number };
+  /** คำเรียกงวดก่อน ("เดือนก่อน") จาก previousRange().word */
+  prevWord?: string;
 };
 
 /**
@@ -228,6 +233,13 @@ export type MttrSpecInput = {
  * ย้ายกฎ "เฉลี่ยสูงกว่ากลางเกินเท่าตัว" มาจาก mttr/page.tsx เดิม (เขียนอยู่ใน JSX เฉพาะหน้าเว็บ
  * เว็บกับ PDF จึงเคยเห็นข้อสังเกตคนละชุด) ให้ report-insights.ts เป็นแหล่งเดียว ทั้งเว็บและ PDF เรียกร่วมกัน
  */
+/** เทียบงวดก่อนของเวลาซ่อม (วัน ทศนิยม 1 ตำแหน่ง) — นานขึ้น = แย่ลง · งวดก่อนไม่มีใบที่ปิด = "ยังไม่มีข้อมูล" */
+function mttrDelta(cur: number | null, prev: number | null | undefined, input: MttrSpecInput) {
+  if (cur == null || !input.prevWord || !input.prevOverall) return {};
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return compareDelta(r1(cur), input.prevOverall.count && prev != null ? r1(prev) : null, { word: input.prevWord, higherIsGood: false, format: (n) => `${r1(n).toFixed(1)} วัน` });
+}
+
 export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
   const o = input.vendorReport.overall;
   const vendorItems = input.vendorReport.groups.map((g) => ({ name: g.label, count: g.mean != null ? Math.round(g.mean * 10) / 10 : 0 }));
@@ -240,9 +252,9 @@ export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
     filterSummary: input.filterLabel,
     logo: true,
     kpis: [
-      { label: "กลาง (median)", value: `${fmtDays(o.median)} วัน` },
-      { label: "เฉลี่ย (mean)", value: `${fmtDays(o.mean)} วัน` },
-      { label: "ช้าสุด 10% (p90)", value: `${fmtDays(o.p90)} วัน` },
+      { label: "กลาง (median)", value: `${fmtDays(o.median)} วัน`, ...mttrDelta(o.median, input.prevOverall?.median, input) },
+      { label: "เฉลี่ย (mean)", value: `${fmtDays(o.mean)} วัน`, ...mttrDelta(o.mean, input.prevOverall?.mean, input) },
+      { label: "ช้าสุด 10% (p90)", value: `${fmtDays(o.p90)} วัน`, ...mttrDelta(o.p90, input.prevOverall?.p90, input) },
       { label: "ยังไม่คืน", value: String(input.vendorReport.excluded.notReturned), tone: input.vendorReport.excluded.notReturned > 0 ? "warn" : "ok" },
     ],
     callouts: [

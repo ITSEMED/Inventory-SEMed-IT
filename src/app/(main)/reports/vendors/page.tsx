@@ -16,6 +16,7 @@ import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import "@/components/reports/nx-reports.css";
 import "@/components/reports/nx-report-ops.css";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,11 @@ function Shell({ sub, actions, children }: { sub: string; actions?: ReactNode; c
 export default async function VendorScorecardPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   // operator ไม่ผูกกับ tickets เลย (แค่ preparedBy ตอน export PDF) — เดิมรอ tickets+allAssetTickets
   // (2 round-trip ต่อกัน) ก่อนค่อยไปรอ operator อีกที ยิงคู่ขนานกับ tickets (ก้อนแรกสุด) แทน
-  const [tickets, operator] = await Promise.all([
+  const [tickets, operator, prevAgg] = await Promise.all([
     // ดึงใบซ่อมทุกใบที่ไม่ยกเลิกในช่วงเวลาที่เลือก (ใช้จัดกลุ่มตามร้าน)
     prisma.repairTicket.findMany({
       where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
@@ -55,7 +57,10 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       orderBy: { createdAt: "desc" },
     }),
     getOperator(),
+    // งวดก่อน: เงื่อนไขเดียวกัน ต่างแค่ช่วงวัน
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: prev.from, lte: prev.to } }, _count: { _all: true }, _sum: { cost: true } }),
   ]);
+  const prevN = prevAgg._count._all, prevCost = prevAgg._sum.cost != null ? Number(prevAgg._sum.cost) : 0;
 
   // ใบซ่อม "ทุกร้าน ทุกช่วงเวลา" ของเครื่องที่ปรากฏในช่วงที่เลือก — ใช้หา follow-up ข้ามช่วงเวลาได้ถูกต้อง
   // (ไม่จำกัดแค่ในช่วง range เพราะซ่อมซ้ำอาจเกิดหลัง range สิ้นสุดพอดี)
@@ -124,11 +129,11 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
     docSlug: "vendors",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     kpis: [
       { label: "ร้าน/ศูนย์ซ่อมทั้งหมด", value: `${displayRows.length}` },
-      { label: "ใบซ่อมทั้งหมด", value: `${tickets.length}` },
-      { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost) },
+      { label: "ใบซ่อมทั้งหมด", value: `${tickets.length}`, ...compareDelta(tickets.length, prevN || null, { word: prev.word, higherIsGood: false }) },
+      { label: "ค่าซ่อมรวม", value: formatCurrency(totalCost), ...compareDelta(totalCost, prevN ? prevCost : null, { word: prev.word, higherIsGood: false, format: (n) => formatCurrency(n) }) },
       { label: "เวลาซ่อมเฉลี่ย", value: avgTurnaroundAll != null ? `${avgTurnaroundAll.toFixed(1)} วัน` : "-" },
     ],
     logo: true,

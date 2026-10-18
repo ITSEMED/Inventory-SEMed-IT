@@ -11,6 +11,7 @@ import "@/components/reports/nx-report-finance.css";
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 export const dynamic = "force-dynamic";
 
@@ -80,11 +81,20 @@ const getCachedShowbackData = unstable_cache(
 export default async function ShowbackReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
-  const [[assets, tickets, visits, batteries, toners, issues], operator] = await Promise.all([
+  const [[assets, tickets, visits, batteries, toners, issues], operator, prevData] = await Promise.all([
     getCachedShowbackData(range.from.toISOString(), range.to.toISOString()),
     getOperator(),
+    getCachedShowbackData(prev.from.toISOString(), prev.to.toISOString()),
   ]);
+  // ต้นทุนของงวดก่อน — รวมแบบเดียวกับงวดนี้ (ค่าซ่อม = ใบซ่อม + ช่างหน้างาน · สิ้นเปลือง = แบต + หมึก + เบิกจากคลัง)
+  const [, pT, pV, pB, pTn, pI] = prevData;
+  const num = (v: unknown) => (v != null ? Number(v) : 0);
+  const prevRepair = pT.reduce((x, t) => x + num(t.cost), 0) + pV.reduce((x, v) => x + num(v.totalCost), 0);
+  const prevConsumable = pB.reduce((x, b) => x + num(b.price), 0) + pTn.reduce((x, t) => x + num(t.price), 0) + pI.reduce((x, i) => x + i.quantity * num(i.stockItem.unitPrice), 0);
+  const prevHasData = pT.length + pV.length + pB.length + pTn.length + pI.length > 0;
+  const money = (cur: number, prevN: number) => compareDelta(cur, prevHasData ? prevN : null, { word: prev.word, higherIsGood: false, format: (n) => formatCurrency(n) });
 
   const assetInputs: ShowbackAssetInput[] = assets.map((a) => ({
     departmentId: a.departmentId, departmentName: a.department?.name ?? NO_DEPT,
@@ -140,13 +150,13 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
     docSlug: "showback",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     kpis: [
       { label: "แผนกทั้งหมด", value: `${rows.length}` },
       { label: "มูลค่าเครื่องรวม (ปัจจุบัน ไม่ผูกช่วงเวลา)", value: formatCurrency(totalAssetValue) },
-      { label: "ค่าซ่อม+ช่างเข้าหน้างาน (ช่วงที่เลือก)", value: formatCurrency(totalRepairCost) },
-      { label: "วัสดุสิ้นเปลือง (ช่วงที่เลือก)", value: formatCurrency(totalConsumableCost) },
-      { label: "รวมต้นทุนดำเนินงานช่วงนี้ (ไม่รวมมูลค่าเครื่อง)", value: formatCurrency(totalPeriodCost) },
+      { label: "ค่าซ่อม+ช่างเข้าหน้างาน (ช่วงที่เลือก)", value: formatCurrency(totalRepairCost), ...money(totalRepairCost, prevRepair) },
+      { label: "วัสดุสิ้นเปลือง (ช่วงที่เลือก)", value: formatCurrency(totalConsumableCost), ...money(totalConsumableCost, prevConsumable) },
+      { label: "รวมต้นทุนดำเนินงานช่วงนี้ (ไม่รวมมูลค่าเครื่อง)", value: formatCurrency(totalPeriodCost), ...money(totalPeriodCost, prevRepair + prevConsumable) },
     ],
     logo: true,
     callouts: topOutlierInsight(rows.map((r) => ({ name: r.departmentName, value: r.totalCost })), { subject: "แผนกที่มีต้นทุน IT สูงสุด", unit: "บาท" }),

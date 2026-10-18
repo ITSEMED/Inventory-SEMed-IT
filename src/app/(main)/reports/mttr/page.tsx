@@ -11,6 +11,7 @@ import { meanMedianSkewInsight } from "@/lib/export/report-insights";
 import { buildMttrSpec } from "@/lib/export/report-specs";
 import { getOperator } from "@/lib/actions/_session";
 import "@/components/reports/nx-report-ops.css";
+import { previousRange } from "@/lib/report-compare";
 
 export const dynamic = "force-dynamic";
 
@@ -49,14 +50,18 @@ export default async function MttrReportPage({
 }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   // operator ไม่ได้ใช้กรอง query tickets เลย (แค่ preparedBy ตอน export PDF) — เดิมรอ sequential ก่อน
   // findMany ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
-  const [operator, ticketsRaw] = await Promise.all([
+  const [operator, ticketsRaw, prevTicketsRaw] = await Promise.all([
     getOperator(),
     // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
     getCachedMttrTickets(range.from.toISOString(), range.to.toISOString()),
+    getCachedMttrTickets(prev.from.toISOString(), prev.to.toISOString()),
   ]);
+  // งวดก่อน: คิดด้วย buildMttrReport ตัวเดียวกัน (ใช้แค่ภาพรวม การจัดกลุ่มไม่สำคัญ)
+  const prevOverall = buildMttrReport(prevTicketsRaw.map((t) => ({ groupKey: "-", groupLabel: "-", createdAt: new Date(t.createdAt), returnedDate: t.returnedDate ? new Date(t.returnedDate) : null }))).overall;
   // revive Date เสมอ (ดูคำเตือนเรื่อง JSON round-trip ที่ getCachedMttrTickets ด้านบน)
   const tickets = ticketsRaw.map((t) => ({
     ...t,
@@ -85,8 +90,9 @@ export default async function MttrReportPage({
   const pdfSpec = buildMttrSpec({
     vendorReport, categoryReport,
     generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
-    filterLabel: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    filterLabel: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
+    prevOverall, prevWord: prev.word,
   });
 
   const ex = vendorReport.excluded;

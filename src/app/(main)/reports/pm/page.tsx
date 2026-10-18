@@ -10,6 +10,7 @@ import { PmInspectionsTable, type InspectionRow } from "@/components/reports/pm-
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import "@/components/reports/nx-report-ops.css";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const TITLE = "ผลตรวจ PM ประจำปี";
 const SUBTITLE = "สรุปผลตรวจอุปกรณ์ให้ผู้บริหารรับทราบ";
@@ -17,9 +18,10 @@ const SUBTITLE = "สรุปผลตรวจอุปกรณ์ให้�
 export default async function PmReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
   const rangeText = `${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`;
 
-  const [operator, inspections, activeAssetCount] = await Promise.all([
+  const [operator, inspections, activeAssetCount, prevInspections] = await Promise.all([
     getOperator(),
     // เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-F) — หน้านี้อ้างว่าเป็น "ผลตรวจ PM ประจำปี" โดยเฉพาะ
     // แต่เดิมนับทุก AssetInspection ปนกันทั้ง 3 ที่มา (ปิดงาน PM / คนติ๊กเองหน้า asset / ปิดรอบตรวจนับ
@@ -35,6 +37,8 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     // ตัวหาร = เครื่องที่อยู่ในแผน PM จริง (pmRequired) ไม่ใช่ทุกเครื่อง active — เดิมนับ "active" เฉยๆ
     // ด้วย (ไม่รวม spare) ปรับให้ตรงกับ IN_SERVICE ของ /reports/compliance (T-C)
     prisma.asset.count({ where: { status: { in: ["active", "spare"] }, pmRequired: true } }),
+    // งวดก่อน: เงื่อนไขเดียวกัน (source="pm") ต่างแค่ช่วงวัน
+    prisma.assetInspection.findMany({ where: { inspectionDate: { gte: prev.from, lte: prev.to }, source: "pm" }, select: { result: true, asset: { select: { assetId: true } } } }),
   ]);
 
   if (inspections.length === 0) {
@@ -67,6 +71,9 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
   const inspectedAssetCount = new Set(rows.map((r) => r.assetId)).size;
   // เทียบกับอุปกรณ์ active ทั้งหมด — ไม่ใช่แค่ในช่วงที่กรอง เพราะ "ยังไม่ตรวจ" ต้องมองทั้งระบบ
   const notInspectedCount = Math.max(0, activeAssetCount - inspectedAssetCount);
+  const pc = (cur: number, prevN: number, higherIsGood: boolean | null) =>
+    compareDelta(cur, prevInspections.length ? prevN : null, { word: prev.word, higherIsGood });
+  const prevInspected = new Set(prevInspections.map((i) => i.asset.assetId)).size;
 
   const resultDonut = [
     { name: "ผ่าน", value: passCount },
@@ -112,12 +119,12 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
     docSlug: "pm",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: [
-      { label: "ตรวจแล้ว (อุปกรณ์)", value: `${inspectedAssetCount}` },
-      { label: "ผ่าน", value: `${passCount}` },
-      { label: "ไม่ผ่าน", value: `${failCount}` },
+      { label: "ตรวจแล้ว (อุปกรณ์)", value: `${inspectedAssetCount}`, ...pc(inspectedAssetCount, prevInspected, true) },
+      { label: "ผ่าน", value: `${passCount}`, ...pc(passCount, prevInspections.filter((i) => i.result === "ผ่าน").length, true) },
+      { label: "ไม่ผ่าน", value: `${failCount}`, ...pc(failCount, prevInspections.filter((i) => i.result === "ไม่ผ่าน").length, false) },
       { label: "ยังไม่ตรวจ", value: `${notInspectedCount}` },
     ],
     charts: [
