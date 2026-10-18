@@ -20,6 +20,7 @@ import {
 } from "@/lib/service-desk-report";
 import { buildProgrammerRequestsSpec } from "@/lib/export/report-specs";
 import "./nx-programmer-report.css";
+import { previousRange } from "@/lib/report-compare";
 
 const PAGE_SIZE = 50;
 // โทนของป้ายความเร่งด่วน (จุดสี + ข้อความเสมอ) — ต่ำ = เทากลาง
@@ -40,6 +41,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
 }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   const [cfg, bh, stream, operator] = await Promise.all([
     getTicketConfig(),
@@ -92,6 +94,20 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
   const slaPct = slaResult ? slaPercent(slaResult.inputs.ontime ?? null, slaResult.inputs.total ?? null) : null;
   const combined = tickets.length > 0 ? computeProgrammerCombinedSla(tickets, slaCtx) : { intake: 0, ontime: null, total: null, waiting: 0, pct: null };
 
+  // งวดก่อน: query และ SLA ตัวเดียวกัน ต่างแค่ช่วงวัน (กติกา: ห้ามคิด % SLA เอง ใช้ computeGroupSla)
+  const prevRows = await prisma.repairRequest.findMany({
+    where: { deletedAt: null, streamId: stream.id, createdAt: { gte: prev.from, lte: prev.to } },
+    select: { id: true, requestNo: true, status: true, priority: true, createdAt: true, closedAt: true, respondedAt: true, assignedToEmail: true, description: true, reporterName: true, reporterSurname: true, department: { select: { name: true } }, pauses: { select: { startedAt: true, endedAt: true } } },
+  });
+  const prevTickets: ReportTicketRow[] = prevRows.map((r) => ({
+    id: r.id, requestNo: r.requestNo, status: r.status, priority: r.priority, createdAt: r.createdAt,
+    closedAt: r.closedAt, respondedAt: r.respondedAt, assignedToEmail: r.assignedToEmail,
+    description: r.description, reporterName: [r.reporterName, r.reporterSurname].filter(Boolean).join(" "),
+    departmentName: r.department?.name ?? null, streamCode, streamName, streamAccent: "neutral",
+    convertedTicketCreatedAt: null, pauses: r.pauses,
+  }));
+  const prevSla = prevTickets.length > 0 ? computeGroupSla(prevTickets, [streamCode], { ...slaCtx, range: prev }) : null;
+
   const finishedRows = tickets.filter((t) => t.closedAt);
   const respondedRows = tickets.filter((t) => t.respondedAt);
   const avg = (list: number[]) => (list.length > 0 ? list.reduce((s, x) => s + x, 0) / list.length : null);
@@ -142,7 +158,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
     return { label, pct: slaPercent(r.inputs.ontime ?? null, r.inputs.total ?? null) };
   });
 
-  const filterLabel = `ช่วงเวลา: ${range.label}`;
+  const filterLabel = `ช่วงเวลา: ${range.label} · เทียบกับ${prev.word} (${prev.label})`;
   const pdfSpec = buildProgrammerRequestsSpec({
     streamName,
     intake: tickets.length,
@@ -162,6 +178,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
       statusLabel: r.statusLabel, createdAtText: formatDate(r.createdAt), finishedAtText: r.finishedAt ? formatDate(r.finishedAt) : "—",
       slaOutcomeLabel: r.slaOutcomeLabel,
     })),
+    prev: { word: prev.word, intake: prevTickets.length, finished: prevTickets.filter((t) => t.closedAt).length, slaPct: prevSla ? slaPercent(prevSla.inputs.ontime ?? null, prevSla.inputs.total ?? null) : null },
     generatedAt: formatDateTime(new Date()), // เดิมเป็น ISO ดิบ "2026-09-29T09:10:39.758Z" โผล่ในหัว PDF
     filterLabel,
     preparedBy: operator?.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,

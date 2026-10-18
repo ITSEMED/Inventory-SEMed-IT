@@ -3,6 +3,7 @@ import { ReportPage } from "@/components/reports/nx-report-page";
 import { resolveRange } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
 import { VendorSpendReport, type OverviewRow, type ItemRow } from "./vendor-spend-report";
+import { previousRange } from "@/lib/report-compare";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,10 @@ export default async function VendorSpendReportPage({
 }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  const prev = previousRange(range); // หน้าสรุป PDF เทียบงวดก่อนที่ยาวเท่ากัน
   const vendorId = sp.vendor ? Number(sp.vendor) : null;
 
-  const [assets, stockTxns, vendors, selectedVendor, operator] = await Promise.all([
+  const [assets, stockTxns, vendors, selectedVendor, operator, prevAssets, prevStock] = await Promise.all([
     prisma.asset.findMany({
       where: {
         vendorId: vendorId != null ? vendorId : { not: null },
@@ -53,7 +55,16 @@ export default async function VendorSpendReportPage({
     prisma.vendor.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     vendorId != null ? prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true } }) : Promise.resolve(null),
     getOperator(),
+    // งวดก่อน: เงื่อนไขเดียวกัน (ร้านที่เลือกด้วย) ต่างแค่ช่วงวัน — ใช้แค่ยอดรวม จำนวนรายการ จำนวนร้าน
+    prisma.asset.findMany({ where: { vendorId: vendorId != null ? vendorId : { not: null }, dateAdded: { gte: prev.from, lte: prev.to } }, select: { vendorId: true, purchasePrice: true } }),
+    prisma.stockTransaction.findMany({ where: { txnType: "receive", vendorId: vendorId != null ? vendorId : { not: null }, txnDate: { gte: prev.from, lte: prev.to } }, select: { vendorId: true, quantity: true, unitPrice: true } }),
   ]);
+  const prevSummary = {
+    word: prev.word, label: prev.label,
+    total: prevAssets.reduce((x, a) => x + (a.purchasePrice != null ? Number(a.purchasePrice) : 0), 0) + prevStock.reduce((x, t) => x + (t.unitPrice != null ? Number(t.unitPrice) * t.quantity : 0), 0),
+    lines: prevAssets.length + prevStock.length,
+    vendors: new Set([...prevAssets.map((a) => a.vendorId), ...prevStock.map((t) => t.vendorId)]).size,
+  };
 
   // แถวรายชิ้นรวมสองแหล่ง — asset นับ 1 ชิ้นต่อแถวเสมอ (ครุภัณฑ์ทะเบียนเดี่ยว) ส่วนคลังมี quantity จริง
   const itemRows: ItemRow[] = [
@@ -115,6 +126,7 @@ export default async function VendorSpendReportPage({
         from={sp.from}
         to={sp.to}
         rangeLabel={range.label}
+        prev={prevSummary}
         preparedBy={operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined}
       />
     </ReportPage>

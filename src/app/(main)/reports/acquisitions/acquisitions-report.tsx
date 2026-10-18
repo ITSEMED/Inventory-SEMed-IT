@@ -71,7 +71,7 @@ const searchText = (r: Row) => [r.assetId, r.name, r.categoryLabel, r.vendorName
 const sourceOf = (r: Row) => r.source ?? "unknown";
 const rowLabel = (r: Row) => `เปิดอุปกรณ์ ${r.assetId} ${r.name}`;
 
-export function AcquisitionsReport({ rows }: { rows: Row[] }) {
+export function AcquisitionsReport({ rows, preparedBy }: { rows: Row[]; preparedBy?: { name: string; jobTitle?: string | null } }) {
   const router = useRouter();
   const years = useMemo(() => Array.from(new Set(rows.map((r) => be(r.dateAdded)))).sort((a, b) => b - a), [rows]);
   const [year, setYear] = useState<number | "all">(years[0] ?? "all");
@@ -137,6 +137,14 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         })),
         totalCount: exportRows.length,
         totalValue: exportRows.reduce((s, r) => s + (r.price ?? 0), 0),
+        preparedBy,
+        // งวดก่อน: เลือกเดือน = เดือนก่อน (ม.ค. → ธ.ค. ปีก่อน) · เลือกทั้งปี = ปีก่อน · "ทั้งหมด" = ไม่เทียบ
+        prev: (() => {
+          if (year === "all") return undefined;
+          const [py, pm] = month === "all" ? [year - 1, "all" as const] : month === 1 ? [year - 1, 12] : [year, month - 1];
+          const list = rows.filter((r) => be(r.dateAdded) === py && (pm === "all" || monthOf(r.dateAdded) === pm));
+          return { word: month === "all" ? "ปีก่อน" : "เดือนก่อน", count: list.length, value: list.reduce((s, r) => s + (r.price ?? 0), 0) };
+        })(),
         filterLabel: `ครุภัณฑ์รับเข้า · ${label}`,
         generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
       });

@@ -10,6 +10,7 @@ import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { PERIOD_LABEL } from "@/lib/report-range";
 import { ORG } from "@/lib/export/pdf-theme";
 import "@/components/reports/nx-report-finance.css";
+import { compareDelta } from "@/lib/report-compare";
 
 export type OverviewRow = { vendorId: number; vendorName: string; itemCount: number; lineCount: number; total: number };
 export type ItemRow = {
@@ -28,6 +29,8 @@ type Shared = {
   selectedVendorId: number | null;
   period: string; from?: string; to?: string; rangeLabel: string;
   preparedBy?: { name: string; jobTitle?: string | null };
+  /** ยอดของงวดก่อน (ช่วงก่อนหน้าที่ยาวเท่ากัน ตัวกรองร้านเดียวกัน) — หน้าสรุป PDF เทียบงวดก่อน */
+  prev?: { word: string; label: string; total: number; lines: number; vendors: number };
 };
 
 export function VendorSpendReport({ selectedVendorName, overviewRows, itemRows, ...shared }: Shared & {
@@ -83,7 +86,7 @@ const overviewSearch = (r: OverviewView) => r.vendorName;
 const overviewRowLabel = (r: OverviewView) => `ดูรายการที่ซื้อจาก ${r.vendorName}`;
 
 function OverviewMode({ overviewRows, ...shared }: Shared & { overviewRows: OverviewRow[] }) {
-  const { period, from, to, rangeLabel, preparedBy } = shared;
+  const { period, from, to, rangeLabel, preparedBy, prev } = shared;
   const go = useGoVendor(period, from, to);
   const totalAll = overviewRows.reduce((s, r) => s + r.total, 0);
   const rows = useMemo<OverviewView[]>(
@@ -98,22 +101,41 @@ function OverviewMode({ overviewRows, ...shared }: Shared & { overviewRows: Over
     "ร้านค้า": r.vendorName, "จำนวนชิ้น": r.itemCount, "จำนวนรายการ": r.lineCount, "ยอดรวม": r.total,
   }));
   const pdfCols = ["ร้านค้า", "จำนวนชิ้น", "จำนวนรายการ", "ยอดรวม"];
+  const expTotal = exportRows.reduce((s, r) => s + r.total, 0);
+  const expLines = exportRows.reduce((s, r) => s + r.lineCount, 0);
+  const top5 = [...exportRows].sort((a, b) => b.total - a.total).slice(0, 5);
+  const top5Pct = expTotal > 0 ? Math.round((top5.reduce((s, r) => s + r.total, 0) / expTotal) * 100) : 0;
+  const leader = top5[0];
+  const cmp = (cur: number, p: number | undefined, money = false) =>
+    prev ? compareDelta(cur, prev.lines ? p : null, { word: prev.word, format: money ? (n) => formatCurrency(n) : undefined }) : {};
   const pdfSpec = exportRows.length ? {
     title: "รายงานค่าใช้จ่ายตามร้านค้า",
     org: ORG,
     docSlug: "vendor-spend",
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[period] ?? "กำหนดเอง"} · ${rangeLabel}`,
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[period] ?? "กำหนดเอง"} · ${rangeLabel}${prev ? ` · เทียบกับ${prev.word} (${prev.label})` : ""}`,
     kpis: [
-      { label: "ร้านค้าทั้งหมด", value: `${exportRows.length}` },
-      { label: "ยอดซื้อรวมทุกร้าน", value: formatCurrency(exportRows.reduce((s, r) => s + r.total, 0)) },
+      { label: "ยอดซื้อรวมทุกร้าน", value: formatCurrency(expTotal), ...cmp(expTotal, prev?.total, true) },
+      { label: "ร้านค้าทั้งหมด", value: `${exportRows.length}`, ...cmp(exportRows.length, prev?.vendors) },
+      { label: "จำนวนรายการซื้อ", value: `${expLines}`, ...cmp(expLines, prev?.lines) },
+      { label: "5 ร้านแรก", value: `${top5Pct}%`, delta: "ของยอดซื้อทั้งช่วง", ...(top5Pct >= 70 && exportRows.length > 5 ? { tone: "warn" as const } : {}) },
+    ],
+    // การกระจุกตัวของยอดซื้อ — ผู้บริหารมักถามว่า "พึ่งร้านไหนอยู่ร้านเดียวหรือเปล่า"
+    callouts: leader && exportRows.length > 5 && top5Pct >= 60
+      ? [{ tone: "warn" as const, text: `ยอดซื้อกระจุกที่ 5 ร้านแรก (${top5Pct}%) — รายใหญ่สุด ${leader.vendorName} ${expTotal > 0 ? Math.round((leader.total / expTotal) * 100) : 0}% ของยอดทั้งช่วง` }]
+      : [],
+    charts: [
+      { type: "ranked" as const, heading: "ร้านค้า 10 อันดับแรก (บาท)", items: [...exportRows].sort((a, b) => b.total - a.total).slice(0, 10).map((r) => ({ name: r.vendorName, count: Math.round(r.total) })) },
+      { type: "donut" as const, heading: "สัดส่วนยอดซื้อ", items: [...top5.map((r) => ({ name: r.vendorName, count: Math.round(r.total) })), ...(exportRows.length > 5 ? [{ name: "ร้านอื่น ๆ", count: Math.round(expTotal - top5.reduce((s, r) => s + r.total, 0)) }] : [])] },
     ],
     logo: true,
     appendix: true,
+    appendixHeading: `ภาคผนวก — ค่าใช้จ่ายแยกตามร้านค้าทั้งหมด (${exportRows.length})`,
     preparedBy,
     table: {
       heading: `ค่าใช้จ่ายแยกตามร้านค้า (${exportRows.length})`,
       columns: pdfCols,
+      colFlex: [3, 1, 1, 1.4],
       rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
     },
   } : undefined;
@@ -183,7 +205,7 @@ const itemSearch = (r: ItemRow) => `${r.label} ${r.refLabel}`;
 const itemKind = (r: ItemRow) => r.kind;
 
 function VendorMode({ vendorId, vendorName, itemRows, ...shared }: Shared & { vendorId: number; vendorName: string | null; itemRows: ItemRow[] }) {
-  const { period, from, to, rangeLabel, preparedBy } = shared;
+  const { period, from, to, rangeLabel, preparedBy, prev } = shared;
   const [exportRows, setExportRows] = useState<ItemRow[]>(itemRows);
   const [kindFilter, setKindFilter] = useState("all");
   const totalSelected = itemRows.reduce((s, r) => s + r.lineTotal, 0);
@@ -202,10 +224,10 @@ function VendorMode({ vendorId, vendorName, itemRows, ...shared }: Shared & { ve
     org: ORG,
     docSlug: "vendor-spend",
     generatedAt: formatDateTime(new Date()),
-    filterSummary: `ร้านค้า: ${vendorName ?? "-"} · ช่วงเวลา: ${PERIOD_LABEL[period] ?? "กำหนดเอง"} · ${rangeLabel}`,
+    filterSummary: `ร้านค้า: ${vendorName ?? "-"} · ช่วงเวลา: ${PERIOD_LABEL[period] ?? "กำหนดเอง"} · ${rangeLabel}${prev ? ` · เทียบกับ${prev.word} (${prev.label})` : ""}`,
     kpis: [
-      { label: "จำนวนรายการ", value: `${exportRows.length}` },
-      { label: "ยอดรวม", value: formatCurrency(exportRows.reduce((s, r) => s + r.lineTotal, 0)) },
+      { label: "จำนวนรายการ", value: `${exportRows.length}`, ...(prev ? compareDelta(exportRows.length, prev.lines || null, { word: prev.word }) : {}) },
+      { label: "ยอดรวม", value: formatCurrency(exportRows.reduce((s, r) => s + r.lineTotal, 0)), ...(prev ? compareDelta(exportRows.reduce((s, r) => s + r.lineTotal, 0), prev.lines ? prev.total : null, { word: prev.word, format: (n) => formatCurrency(n) }) : {}) },
     ],
     logo: true,
     appendix: true,

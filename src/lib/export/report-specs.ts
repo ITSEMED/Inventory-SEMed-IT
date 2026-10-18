@@ -171,9 +171,13 @@ const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "
 export type AcquisitionsSpecInput = {
   rows: { assetId: string; name: string; categoryLabel: string; sourceLabel: string; dateDisplay: string; dateIso?: string; price: number | null }[];
   totalCount: number; totalValue: number; filterLabel: string; generatedAt?: string; preparedBy?: PreparedBy;
+  /** งวดก่อน (ปีก่อน หรือเดือนก่อนเมื่อเลือกเดือน) จากข้อมูลชุดเดียวกัน — ไม่ใส่ = ไม่มีบรรทัดเทียบ */
+  prev?: { word: string; count: number; value: number };
 };
 
 export function buildAcquisitionsSpec(input: AcquisitionsSpecInput): ReportSpec {
+  const priced = input.rows.filter((r) => r.price != null && r.price > 0).length;
+  const pricedPct = input.rows.length ? Math.round((priced / input.rows.length) * 100) : 0;
   const monthMap = new Map<string, number>();
   for (const r of input.rows) {
     if (!r.dateIso) continue;
@@ -197,9 +201,14 @@ export function buildAcquisitionsSpec(input: AcquisitionsSpecInput): ReportSpec 
     filterSummary: input.filterLabel,
     logo: true,
     kpis: [
-      { label: "จำนวนรับเข้า", value: `${num(input.totalCount)} ตัว` },
-      { label: "มูลค่ารวม", value: num(input.totalValue) },
+      { label: "จำนวนรับเข้า", value: `${num(input.totalCount)} ตัว`, ...(input.prev ? compareDelta(input.totalCount, input.prev.count || null, { word: input.prev.word, format: (n) => `${num(n)} ตัว` }) : {}) },
+      { label: "มูลค่ารวม (บาท)", value: num(input.totalValue), ...(input.prev ? compareDelta(input.totalValue, input.prev.count ? input.prev.value : null, { word: input.prev.word, format: (n) => num(n) }) : {}) },
+      { label: "กรอกราคาครบ", value: `${pricedPct}%`, delta: `${priced} จาก ${input.rows.length} ตัว`, ...(pricedPct < 80 && input.rows.length ? { tone: "warn" as const } : {}) },
     ],
+    // ราคาขาด = มูลค่ารวมต่ำกว่าจริง ผู้บริหารต้องรู้ก่อนอ่านตัวเลข (แบบหน้าสรุปใหม่ 2569-10-18)
+    callouts: pricedPct < 80 && input.rows.length
+      ? [{ tone: "warn" as const, text: `มี ${input.rows.length - priced} จาก ${input.rows.length} ตัวยังไม่กรอกราคา — มูลค่ารวมจึงต่ำกว่าที่ซื้อจริง ควรเติมราคาในทะเบียนอุปกรณ์` }]
+      : [],
     charts: [
       ...(byMonth.length ? [{ type: "column" as const, heading: "รับเข้ารายเดือน", items: byMonth.map((m) => ({ name: m.label, count: m.n })) }] : []),
       ...(byCategory.length ? [{ type: "donut" as const, heading: "รับเข้าตามหมวด", items: byCategory }] : []),
@@ -320,6 +329,8 @@ export type ProgrammerRequestsSpecInput = {
   generatedAt?: string;
   filterLabel?: string;
   preparedBy?: PreparedBy;
+  /** งวดก่อน (ช่วงก่อนหน้าที่ยาวเท่ากัน) — % SLA คิดด้วย computeGroupSla ตัวเดียวกัน · ไม่ใส่ = ไม่มีบรรทัดเทียบ */
+  prev?: { word: string; intake: number; finished: number; slaPct: number | null };
 };
 
 export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput): ReportSpec {
@@ -332,13 +343,14 @@ export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput):
     filterSummary: input.filterLabel,
     logo: true,
     kpis: [
-      { label: "รับเข้า", value: num(input.intake) },
-      { label: "จบแล้ว", value: num(input.finished) },
+      { label: "รับเข้า", value: num(input.intake), ...(input.prev ? compareDelta(input.intake, input.prev.intake || null, { word: input.prev.word }) : {}) },
+      { label: "จบแล้ว", value: num(input.finished), ...(input.prev ? compareDelta(input.finished, input.prev.intake ? input.prev.finished : null, { word: input.prev.word, higherIsGood: true }) : {}) },
       { label: "ค้าง (ณ ตอนนี้)", value: num(input.openNow) },
       {
         label: `ตอบรับทัน SLA (เฉพาะ ${input.streamName})`,
         value: input.slaPct != null ? `${Math.round(input.slaPct)}%` : "—",
         tone: input.slaPct == null ? undefined : input.slaPct >= 90 ? "ok" : input.slaPct >= 70 ? "warn" : "critical",
+        ...(input.prev && input.slaPct != null ? compareDelta(Math.round(input.slaPct), input.prev.slaPct != null ? Math.round(input.prev.slaPct) : null, { word: input.prev.word, higherIsGood: true, percentPoints: true }) : {}),
       },
     ],
     callouts: [

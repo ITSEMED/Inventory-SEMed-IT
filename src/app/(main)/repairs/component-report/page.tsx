@@ -15,6 +15,7 @@ import { formatDate, formatCurrency, formatDateTime, TH_TIME_ZONE } from "@/lib/
 import { thresholdCountInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
@@ -90,15 +91,22 @@ function monthlyCounts(dates: Date[]) {
 export default async function ComponentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; type?: string; source?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
   const mode: ComponentReportMode = sp.type === "ups" ? "ups" : "component";
   // ดีฟอลต์ "manual" (อัพเกรดจริงที่คนกรอกเอง) — "agent_sync" เป็นแท็บแยกไว้เผื่ออยากตรวจของที่ agent เจอเอง
   const source: ComponentReportSource = sp.source === "agent_sync" ? "agent_sync" : "manual";
 
-  const [components, upsReplacements, operator] = await Promise.all([
+  const [components, upsReplacements, operator, prevComponents, prevUps] = await Promise.all([
     mode === "component" ? buildComponentReport(range, source) : Promise.resolve([]),
     mode === "ups" ? buildUpsBatteryReport(range) : Promise.resolve([]),
     getOperator(),
+    // งวดก่อน: ตัวสร้างรายงานตัวเดียวกัน ต่างแค่ช่วงวัน — ใช้แค่จำนวนครั้งและมูลค่ารวม
+    mode === "component" ? buildComponentReport(prev, source) : Promise.resolve([]),
+    mode === "ups" ? buildUpsBatteryReport(prev) : Promise.resolve([]),
   ]);
+  const prevList: { price: unknown }[] = mode === "ups" ? prevUps : prevComponents;
+  const prevN = prevList.length;
+  const prevTotal = prevList.reduce((x: number, r) => x + (r.price != null ? Number(r.price) : 0), 0);
 
   const componentStatus = (c: (typeof components)[number]) =>
     c.replacedById ? (["replaced", "ถูกแทนที่"] as const) : c.status === "active" ? (["active", "ใช้งานอยู่"] as const) : (["removed", "ถอดแล้ว"] as const);
@@ -169,15 +177,15 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
     org: ORG,
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
-    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     callouts: repeats.map((r) => r.ins),
     appendix: true,
     appendixOrientation: "landscape" as const,
   };
   const kpiCommon = (allLabel: string, deviceLabel: string, topLabel: string, top: string) => [
-    { label: allLabel, value: `${sum.n} ครั้ง` },
-    { label: "มูลค่ารวม", value: formatCurrency(sum.total) },
+    { label: allLabel, value: `${sum.n} ครั้ง`, ...compareDelta(sum.n, prevN || null, { word: prev.word, format: (n) => `${n} ครั้ง` }) },
+    { label: "มูลค่ารวม", value: formatCurrency(sum.total), ...compareDelta(sum.total, prevN ? prevTotal : null, { word: prev.word, higherIsGood: false, format: (n) => formatCurrency(n) }) },
     { label: deviceLabel, value: `${sum.devices.length} เครื่อง` },
     { label: topLabel, value: top },
   ];

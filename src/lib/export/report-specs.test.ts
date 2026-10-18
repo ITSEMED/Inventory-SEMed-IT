@@ -104,11 +104,29 @@ test("acquisitions spec: KPIs + table reflects passed rows", () => {
     totalCount: 1, totalValue: 20000, filterLabel: "ปี 2569",
   });
   assert.equal(spec.filterSummary, "ปี 2569");
-  assert.equal(spec.kpis?.length, 2);
+  // หน้าสรุปแบบใหม่ (2569-10-18): จำนวน · มูลค่า · กรอกราคาครบ
+  assert.equal(spec.kpis?.length, 3);
+  assert.equal(spec.kpis?.[2].value, "100%");
+  assert.deepEqual(spec.callouts, []);
   assert.deepEqual(spec.table?.columns, ["Asset ID", "ชื่อ/รุ่น", "หมวด", "วิธีได้มา", "วันที่รับเข้า", "ราคา"]);
   assert.equal(spec.table?.rows[0][0], "A1");
 });
 
+
+test("acquisitions spec: เทียบงวดก่อน + เตือนเมื่อราคาขาดเกิน 20%", () => {
+  const spec = buildAcquisitionsSpec({
+    rows: [
+      { assetId: "A1", name: "PC", categoryLabel: "คอม", sourceLabel: "ซื้อ", dateDisplay: "-", price: 20000 },
+      { assetId: "A2", name: "จอ", categoryLabel: "จอ", sourceLabel: "ซื้อ", dateDisplay: "-", price: null },
+    ],
+    totalCount: 2, totalValue: 20000, filterLabel: "ปี 2569",
+    prev: { word: "ปีก่อน", count: 4, value: 10000 },
+  });
+  assert.equal(spec.kpis?.[0].delta, "▼ 2 ตัว (−50%) จากปีก่อน");
+  assert.equal(spec.kpis?.[1].delta, "▲ 10,000 (+100%) จากปีก่อน");
+  assert.equal(spec.kpis?.[2].tone, "warn");
+  assert.match(spec.callouts?.[0].text ?? "", /^มี 1 จาก 2 ตัวยังไม่กรอกราคา/);
+});
 
 test("kpi summary spec: มีข้อความกำกับไม่ใช่ FM-MR-16-1 + ไม่มีตารางสาเหตุเมื่อไม่มีงวดตก", () => {
   const spec = buildKpiSummarySpec({

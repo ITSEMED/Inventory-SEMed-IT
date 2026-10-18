@@ -14,6 +14,7 @@ import { formatDate, formatDateTime, formatCurrency, TH_TIME_ZONE } from "@/lib/
 import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "เบิกออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
 const TXN_COLOR: Record<string, string> = { receive: "var(--nx-ok)", issue: "var(--nx-text)", return: "var(--nx-info)", adjust: "var(--nx-warn)", issue_cancelled: "var(--nx-muted)", cancel: "var(--nx-info)" };
@@ -28,9 +29,10 @@ const TIME = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digi
 export default async function StockReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   const trendWindow = trailingMonthsRangeTh(12);
-  const [operator, items, txns, openingRows, trendTxns] = await Promise.all([
+  const [operator, items, txns, openingRows, trendTxns, prevTxns] = await Promise.all([
     getOperator(),
     prisma.stockItem.findMany({ select: { id: true, name: true, unit: true, unitPrice: true, reorderLevel: true, isActive: true }, orderBy: { name: "asc" } }),
     prisma.stockTransaction.findMany({
@@ -56,6 +58,8 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
       where: { txnDate: { gte: trendWindow.from, lte: trendWindow.to } },
       select: { txnDate: true, txnType: true, quantity: true },
     }),
+    // งวดก่อน: รายการเคลื่อนไหวของช่วงก่อนหน้า (แยกประเภทด้วย flowOf ตัวเดียวกัน)
+    prisma.stockTransaction.findMany({ where: { txnDate: { gte: prev.from, lte: prev.to } } }),
   ]);
 
   // เลขที่คำขอเบิก — StockTransaction เก็บแค่ id ของรายการ (ไม่ทำ Prisma relation ตามแบบ
@@ -76,6 +80,13 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     const f = flows[flowOf(t)];
     f.count += 1; f.qty += t.quantity; f.value += valueOf(t);
   }
+  const prevFlows: Record<FlowKey, FlowSummary> = { in: { count: 0, qty: 0, value: 0 }, int: { count: 0, qty: 0, value: 0 }, cus: { count: 0, qty: 0, value: 0 }, oth: { count: 0, qty: 0, value: 0 } };
+  for (const t of prevTxns) {
+    const f = prevFlows[flowOf(t)];
+    f.count += 1; f.qty += t.quantity; f.value += txnValue(t.quantity, t.unitPrice != null ? Number(t.unitPrice) : null, priceOf.get(t.stockItemId) ?? null);
+  }
+  const pc = (cur: number, prevN: number, money = false) =>
+    compareDelta(cur, prevTxns.length ? prevN : null, { word: prev.word, format: money ? (n) => formatCurrency(n) : undefined });
   const other = {
     returns: txns.filter((t) => t.txnType === "return").length,
     adjusts: txns.filter((t) => t.txnType === "adjust").length,
@@ -148,17 +159,17 @@ export default async function StockReportPage({ searchParams }: { searchParams: 
     docSlug: "stock",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
-    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: [
-      { label: "รายการเคลื่อนไหว", value: `${txns.length}` },
-      { label: "รับเข้า (หน่วย)", value: `${flows.in.qty}` },
-      { label: "จ่ายใช้ในองค์กร (หน่วย)", value: `${flows.int.qty}` },
-      { label: "จ่ายให้ลูกค้า (หน่วย)", value: `${flows.cus.qty}` },
+      { label: "รายการเคลื่อนไหว", value: `${txns.length}`, ...pc(txns.length, prevTxns.length) },
+      { label: "รับเข้า (หน่วย)", value: `${flows.in.qty}`, ...pc(flows.in.qty, prevFlows.in.qty) },
+      { label: "จ่ายใช้ในองค์กร (หน่วย)", value: `${flows.int.qty}`, ...pc(flows.int.qty, prevFlows.int.qty) },
+      { label: "จ่ายให้ลูกค้า (หน่วย)", value: `${flows.cus.qty}`, ...pc(flows.cus.qty, prevFlows.cus.qty) },
       { label: "คงเหลือปลายงวด (หน่วย)", value: `${closingUnits}` },
-      { label: "มูลค่ารับเข้า", value: formatCurrency(flows.in.value) },
-      { label: "มูลค่าจ่าย · ในองค์กร", value: formatCurrency(flows.int.value) },
-      { label: "มูลค่าจ่าย · ลูกค้า", value: formatCurrency(flows.cus.value) },
+      { label: "มูลค่ารับเข้า", value: formatCurrency(flows.in.value), ...pc(flows.in.value, prevFlows.in.value, true) },
+      { label: "มูลค่าจ่าย · ในองค์กร", value: formatCurrency(flows.int.value), ...pc(flows.int.value, prevFlows.int.value, true) },
+      { label: "มูลค่าจ่าย · ลูกค้า", value: formatCurrency(flows.cus.value), ...pc(flows.cus.value, prevFlows.cus.value, true) },
     ],
     callouts: topOutlierInsight(byItem.map((i) => ({ name: i.name, value: i.qty })), { subject: "รายการที่เบิกถี่ผิดปกติ" }),
     charts: byItem.length ? [{ type: "ranked" as const, heading: "เบิกออกมากสุด (หน่วย)", items: byItem.slice(0, 10).map((i) => ({ name: i.name, count: i.qty })) }] : undefined,

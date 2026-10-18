@@ -13,6 +13,7 @@ import { filterIssueTxns, personKey, departmentKey } from "@/lib/stock-issue-fil
 import { txnValue } from "@/lib/stock/stock-report.pure";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 
 type Agg = { name: string; times: number; qty: number; value: number };
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
@@ -21,6 +22,7 @@ const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "sh
 export default async function StockByDepartmentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; person?: string; dept?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
+  const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน
 
   // Next.js คืน string[] ได้ถ้า URL ใส่ query ซ้ำ (เช่น ?person=a&person=b) ทั้งที่ type ประกาศว่าเป็น string
   // เผื่อไว้ก่อน .trim() ไม่งั้นลิงก์ที่แก้มือหรือแชร์มาแบบซ้ำ param จะทำหน้าแตกทั้งหน้า (500)
@@ -34,7 +36,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   // Prisma แปล `not` เป็น SQL ที่ตัดแถว NULL ทิ้ง — วัดบน prod 2026-08-07: ธุรกรรมเบิก 5 แถว
   // เป็น null 2 แถว รายงานเห็นแค่ 3 (คอมเมนต์ที่ actions/stock.ts:125 เตือนไว้ล่วงหน้าแล้ว)
   // operator ไม่ได้ใช้กรอง query txns เลย (แค่ preparedBy ตอน export PDF) — ยิงคู่ขนานแทนรอ sequential
-  const [operator, txns] = await Promise.all([
+  const [operator, txns, prevTxns] = await Promise.all([
     getOperator(),
     prisma.stockTransaction.findMany({
       where: {
@@ -50,6 +52,15 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
         repairTicket: { select: { ticketNo: true } },
       },
       orderBy: [{ txnDate: "desc" }, { id: "desc" }],
+    }),
+    // งวดก่อน: เงื่อนไขเดียวกัน ต่างแค่ช่วงวัน (กรองแผนก/ผู้เบิกด้วย filterIssueTxns ตัวเดียวกันด้านล่าง)
+    prisma.stockTransaction.findMany({
+      where: { txnType: "issue", OR: [{ issueType: null }, { issueType: { not: "customer" } }], txnDate: { gte: prev.from, lte: prev.to } },
+      include: {
+        stockItem: { select: { name: true, unit: true, unitPrice: true } },
+        employee: { select: { fullName: true, department: { select: { name: true } } } },
+        department: { select: { name: true } },
+      },
     }),
   ]);
 
@@ -85,6 +96,11 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
 
   const totalQty = shown.reduce((s, t) => s + t.quantity, 0);
   const totalValue = shown.reduce((s, t) => s + lineValue(t), 0);
+  const prevShown = filterIssueTxns(prevTxns, activeFilter);
+  const pc = (cur: number, prevN: number, money = false) =>
+    compareDelta(cur, prevShown.length ? prevN : null, { word: prev.word, format: money ? (n) => formatCurrency(n) : undefined });
+  const prevQty = prevShown.reduce((x, t) => x + t.quantity, 0);
+  const prevValue = prevShown.reduce((x, t) => x + txnValue(t.quantity, t.unitPrice != null ? Number(t.unitPrice) : null, t.stockItem?.unitPrice != null ? Number(t.stockItem.unitPrice) : null), 0);
 
   const rows: DeptIssueRow[] = shown.map((t, idx) => {
     const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
@@ -137,9 +153,9 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   const periodLabel = PERIOD_LABEL[range.period] ?? "กำหนดเอง";
   const generatedAt = formatDateTime(new Date());
   const summary = [
-    { label: "ครั้งที่เบิก", value: `${shown.length}` },
-    { label: "จำนวนรวม (หน่วย)", value: `${totalQty}` },
-    { label: "มูลค่ารวม", value: formatCurrency(totalValue) },
+    { label: "ครั้งที่เบิก", value: `${shown.length}`, ...pc(shown.length, prevShown.length) },
+    { label: "จำนวนรวม (หน่วย)", value: `${totalQty}`, ...pc(totalQty, prevQty) },
+    { label: "มูลค่ารวม", value: formatCurrency(totalValue), ...pc(totalValue, prevValue, true) },
     { label: "จำนวนแผนก", value: `${byDepartment.length}` },
     { label: "จำนวนผู้เบิก", value: `${byPerson.length}` },
   ];
@@ -151,7 +167,7 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt,
     filterSummary: [
-      `ช่วงเวลา: ${periodLabel} · ${range.label}`,
+      `ช่วงเวลา: ${periodLabel} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
       activeFilter.dept ? `แผนก: ${activeFilter.dept}` : "",
       activeFilter.person ? `ผู้เบิก: ${activeFilter.person}` : "",
       "เฉพาะการเบิกใช้ในองค์กร",
