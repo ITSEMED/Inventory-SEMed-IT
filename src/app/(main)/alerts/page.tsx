@@ -59,6 +59,7 @@ export default async function AlertsPage() {
           nasDegraded: a.nasDegraded,
           nasOffline: a.nasOffline,
           nasLowSpace: a.nasLowSpace,
+          resignedHolding: a.resignedHolding,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

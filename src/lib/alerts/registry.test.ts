@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALERT_CATEGORIES, ALERT_CATEGORY_BY_KEY, categoriesFor, countRedTier } from "./registry";
 
-test("registry: ครบ 41 หมวดและ key ไม่ซ้ำ", () => {
-  assert.equal(ALERT_CATEGORIES.length, 41);
-  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 41);
+test("registry: ครบ 42 หมวดและ key ไม่ซ้ำ", () => {
+  assert.equal(ALERT_CATEGORIES.length, 42);
+  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 42);
 });
 
 test("registry: ทุกหมวดมีข้อความครบ ไม่มีช่องว่างหลุด", () => {
@@ -18,11 +18,11 @@ test("registry: ทุกหมวดมีข้อความครบ ไม
 });
 
 test("registry: ทุกหมวดต้องอยู่บนกระดาน /alerts — กระดานคือที่รวมที่ครบที่สุด", () => {
-  assert.equal(categoriesFor("board").length, 41);
+  assert.equal(categoriesFor("board").length, 42);
 });
 
 test("registry: ทุกหมวดต้องเข้า digest — ไม่งั้นจะมีเรื่องที่ไม่มีใครรู้เลย", () => {
-  assert.equal(categoriesFor("digest").length, 41);
+  assert.equal(categoriesFor("digest").length, 42);
 });
 
 test("registry: countdown ทุกตัวต้อง throttle digest ส่วน state ต้องไม่ throttle", () => {
@@ -42,7 +42,7 @@ test("registry: กองงานสะสมไม่ขึ้นหน้า�
   const chronic = ALERT_CATEGORIES.filter((c) => c.redRule === "never").map((c) => c.key);
   // kpiPending = งานเอกสารรายเดือน กรอกช้าไปวันสองวันไม่ได้ทำให้ระบบพัง — ไม่ควรบวกเลขแดง
   // แต่ยังอยู่ใน /today เพราะกดเข้าไปกรอกทีละงวดได้จริง (เหตุผลเดียวกับ noOwner/lowStock)
-  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "kpiPending", "lowStock", "m365OrphanLicense", "m365VanishedAccount", "noOwner", "projectChangeRequestPending", "projectOverdue", "waitingPartsLong", "warrantyExpired"]);
+  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "kpiPending", "lowStock", "m365OrphanLicense", "m365VanishedAccount", "noOwner", "projectChangeRequestPending", "projectOverdue", "resignedHolding", "waitingPartsLong", "warrantyExpired"]);
   for (const k of chronic) {
     assert.ok(!ALERT_CATEGORY_BY_KEY[k as keyof typeof ALERT_CATEGORY_BY_KEY].surfaces.includes("dashboard"), `${k} ไม่ควรอยู่หน้าแรก`);
   }
@@ -55,6 +55,8 @@ test("registry: กองงานสะสมไม่ขึ้นหน้า�
   assert.ok(ALERT_CATEGORY_BY_KEY.projectChangeRequestPending.surfaces.includes("today"));
   // รออะไหล่ค้างนาน — ไม่มีเพดานหยุดนาฬิกาแล้ว (2569-09-30) หมวดนี้คือตัวกันลืมแทน กดเข้าใบได้จาก /today
   assert.ok(ALERT_CATEGORY_BY_KEY.waitingPartsLong.surfaces.includes("today"));
+  // ลาออกแล้วยังค้างคืน — กดเข้าโปรไฟล์แล้ว "ได้รับคืนแล้ว" ทีละชิ้นได้จาก /today
+  assert.ok(ALERT_CATEGORY_BY_KEY.resignedHolding.surfaces.includes("today"));
 });
 
 test("countRedTier: กองข้อมูลค้างต้องไม่ทำให้เลขแดงบวม (เคสจริง noOwner 92)", () => {

@@ -88,6 +88,7 @@ export type Alerts = {
   nasDegraded: AlertItem[];   // NAS ที่ดิสก์/RAID/วอลุ่มผิดปกติ (NasDevice.health = degraded)
   nasOffline: AlertItem[];    // NAS ที่ไม่มีข้อมูลชุดใหม่เกิน NAS_STALE_HOURS
   nasLowSpace: AlertItem[];   // วอลุ่มของ NAS ที่พื้นที่เหลือต่ำกว่าเกณฑ์
+  resignedHolding: AlertItem[]; // อุปกรณ์ที่ยังผูกกับพนักงานที่ลาออกแล้ว (ไม่ได้ติ๊กคืนตอนตั้งลาออก)
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -145,7 +146,7 @@ export const WAITING_PARTS_LONG_DAYS = 30;
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
-  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50, waitingPartsLong: 50,
+  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50, waitingPartsLong: 50, resignedHolding: 100,
   pendingProcurementRequests: 50, pendingLoanRequests: 50, procurementStockArrived: 200,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
@@ -555,6 +556,23 @@ export async function getAlerts(): Promise<Alerts> {
     };
   });
 
+  // ลาออกแล้วยังค้างคืน — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน) · ไม่รวมคนที่ลบ (soft delete คืนของให้แล้ว)
+  const resignedRows = await prisma.asset.findMany({
+    where: { assignedEmployee: { isActive: false, deletedAt: null } },
+    select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } }, assignedEmployee: { select: { id: true, fullName: true, resignDate: true } } },
+    orderBy: { assetId: "asc" }, take: ALERT_QUERY_CAP.resignedHolding,
+  });
+  const resignedHolding: AlertItem[] = resignedRows.map((a) => {
+    const emp = a.assignedEmployee!;
+    const days = emp.resignDate ? Math.max(0, Math.floor((now.getTime() - emp.resignDate.getTime()) / 86400000)) : null;
+    return {
+      entityId: a.id, conditionParts: `${emp.id}`, assetId: a.assetId,
+      name: `${emp.fullName} · ${a.category?.nameTh ?? "อุปกรณ์"} ${a.deviceName ?? a.assetId}`.trim(),
+      sub: `ลาออก${emp.resignDate ? ` ${ymd(emp.resignDate)}` : "แล้ว"} — ยังไม่ได้รับคืน${days != null ? ` (${days} วัน)` : ""}`,
+      href: "/settings?tab=emp", days: null,
+    };
+  });
+
   // NAS (ADR 0026) — query แยกเช่นกัน มีไม่กี่เครื่อง ไม่ดึง lastPayload · กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
   const nasRows = await prisma.nasDevice.findMany({
     select: {
@@ -674,7 +692,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
-    nasDegraded, nasOffline, nasLowSpace,
+    nasDegraded, nasOffline, nasLowSpace, resignedHolding,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

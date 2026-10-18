@@ -265,6 +265,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
 
       // ── กองงานสะสม — เห็นได้แต่ไม่บวกเลขแดง ทำวันนี้ก็ไม่จบ ──
       g("noowner", "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", "slate", "backlog", "/alerts", w("noOwner", a.noOwner)),
+      g("resignedHolding", "ลาออกแล้วยังค้างคืนอุปกรณ์", "slate", "backlog", "/settings?tab=emp", w("resignedHolding", a.resignedHolding)),
       g("warrantyExpired", "ประกันหมดไปแล้ว", "slate", "backlog", "/alerts", w("warrantyExpired", a.warrantyExpired)),
       g("lowstock", "ของสิ้นเปลืองใกล้หมด", "slate", "backlog", "/stock", w("lowStock", a.lowStock)),
       g("expiryLater", "ประกัน / สัญญา ใกล้หมดในอีก 1–3 เดือน", "slate", "backlog", "/alerts", [

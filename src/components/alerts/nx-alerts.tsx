@@ -34,7 +34,7 @@ export type AlertsData = {
   m365OrphanLicense: AlertItem[]; m365VanishedAccount: AlertItem[]; kpiPending: AlertItem[];
   projectOverdue: AlertItem[]; projectChangeRequestPending: AlertItem[]; pendingProcurementRequests: AlertItem[];
   pendingLoanRequests: AlertItem[]; procurementStockArrived: AlertItem[];
-  nasDegraded: AlertItem[]; nasOffline: AlertItem[]; nasLowSpace: AlertItem[];
+  nasDegraded: AlertItem[]; nasOffline: AlertItem[]; nasLowSpace: AlertItem[]; resignedHolding: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

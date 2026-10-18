@@ -1,5 +1,5 @@
 import {
-  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
+  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow, PackageMinus,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
@@ -71,7 +71,8 @@ export type AlertCategoryKey =
   | "procurementStockArrived"
   | "nasDegraded"
   | "nasOffline"
-  | "nasLowSpace";
+  | "nasLowSpace"
+  | "resignedHolding";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -163,6 +164,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 3 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
+  // ลาออกแล้วยังไม่ได้ของคืน — ชิ้นที่ไม่ได้ติ๊กคืนตอนตั้งลาออก (OffboardingDialog) · เรื้อรังแบบ noOwner:
+  // ต้องรอคนเอาของมาคืน ทำวันนี้ไม่จบ จึงไม่บวกเลขแดง แต่อยู่ /today ให้กด "ได้รับคืนแล้ว" ที่โปรไฟล์ได้
+  { key: "resignedHolding", title: "ลาออกแล้วยังค้างคืนอุปกรณ์", digestLabel: "📦 พนักงานลาออกแล้วยังค้างคืนอุปกรณ์", icon: PackageMinus, severity: "warning", empty: "ไม่มีพนักงานลาออกที่ค้างคืนอุปกรณ์", href: "/settings?tab=emp", surfaces: ["today", ...QUIET], kind: "state", entity: "asset", redRule: "never" },
   { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
   // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่กรอก — ไล่ทุกงวดที่ค้างตั้งแต่ต้นปี ไม่ใช่แค่งวดล่าสุด
   // (ผู้ใช้บอกว่างานหนักจนลืมกรอกสะสมได้หลายเดือน) · redRule=never เพราะเป็นงานเอกสารรายเดือน

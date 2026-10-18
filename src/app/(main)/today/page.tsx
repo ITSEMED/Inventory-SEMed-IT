@@ -47,6 +47,7 @@ export default async function TodayPage() {
             nasDegraded: a.nasDegraded,
             nasOffline: a.nasOffline,
             nasLowSpace: a.nasLowSpace,
+            resignedHolding: a.resignedHolding,
           }}
         />
       </div>

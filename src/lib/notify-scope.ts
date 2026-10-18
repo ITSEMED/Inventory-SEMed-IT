@@ -36,7 +36,7 @@ export const BELL_GROUP_SCOPE: Record<string, BellScopeKey> = {
   loan: "stock", outofstock: "stock",
   nasDegraded: "nas", nasOffline: "nas", nasLowSpace: "nas",
   expirySoon: "expiry",
-  noowner: "backlog", warrantyExpired: "backlog", lowstock: "backlog", expiryLater: "backlog",
+  noowner: "backlog", warrantyExpired: "backlog", lowstock: "backlog", expiryLater: "backlog", resignedHolding: "backlog",
 };
 
 /** href ของจุดแดงที่เมนูข้าง (menuDots ใน getAlertPulse) → กลุ่มงาน */
