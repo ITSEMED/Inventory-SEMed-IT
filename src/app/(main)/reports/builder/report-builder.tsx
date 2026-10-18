@@ -20,12 +20,12 @@ import { DEFAULT_BUILDER_STATE, type BuilderUrlState } from "./report-url-state"
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import "@/components/reports/nx-report-builder.css";
 
-interface Props { rows: ReportRow[]; categories: string[]; departments: string[]; sites: string[]; }
+interface Props { rows: ReportRow[]; categories: string[]; departments: string[]; sites: string[]; preparedBy?: { name: string; jobTitle?: string | null } }
 
 const SEARCHABLE = (r: ReportRow) =>
   [r.assetId, r.deviceName, r.brand, r.series, r.serialNo, r.department, r.site, r.location, r.assignedTo, r.vendor, r.category, r.remark].join(" ");
 
-export function ReportBuilder({ rows, categories, departments, sites }: Props) {
+export function ReportBuilder({ rows, categories, departments, sites, preparedBy }: Props) {
   const router = useRouter();
 
   const [selected, setSelected] = useState<ColumnKey[]>(DEFAULT_BUILDER_STATE.columns);
@@ -149,7 +149,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       const spec = buildBuilderReportSpec({
-        view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
+        view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page, preparedBy,
         generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await downloadReportPdf({ ...spec, inkSaver }, `report-${stamp()}.pdf`);
@@ -162,7 +162,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
       const spec = buildBuilderReportSpec({
-        view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
+        view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page, preparedBy,
         generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await printReportPdf({ ...spec, inkSaver });

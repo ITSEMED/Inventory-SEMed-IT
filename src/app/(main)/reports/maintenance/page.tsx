@@ -259,7 +259,7 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   return (
     <ReportPage className="nxmn" title={TITLE} subtitle={SUBTITLE}
       sub={`${rangeLabel} · ${riskRows.length.toLocaleString("th-TH")} เครื่อง`}>
-      <NxReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" />
+      <NxReportToolbar basePath="/reports/maintenance" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="predictive-maintenance" pdfSpec={pdfSpec} pdfName="predictive-maintenance" pdfCtrlP />
       <div className="screen-only nxmn-screen">
         <MaintenanceRiskTable
           assets={riskRows}
@@ -298,72 +298,6 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
         />
       </div>
 
-        {/* ── เวอร์ชันพิมพ์ PDF (ตารางล้วน ไม่มีกราฟ) ── */}
-        <div className="print-only print-root">
-          <div className="mb-4 border-b-2 border-primary/50 pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">รายงาน Predictive Maintenance · วิเคราะห์ความเสี่ยง</h1>
-                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
-                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
-            {[
-              { l: "อุปกรณ์ที่เคยซ่อม", v: `${byAsset.size} (${tickets.length} ใบงาน)` },
-              { l: "ค่าซ่อมสะสม", v: formatCurrency(totalRepairCost) },
-              { l: "เสี่ยงสูง (≥60)", v: `${highCount} · วิกฤต ${criticalCount}` },
-              { l: "ค่าซ่อมเฉลี่ย/ปี", v: formatCurrency(histAvg) },
-            ].map((s) => (
-              <div key={s.l} className="rounded-lg border border-border p-2">
-                <p className="text-2xs text-muted-foreground">{s.l}</p>
-                <p className="font-manrope text-sm font-bold">{s.v}</p>
-              </div>
-            ))}
-          </div>
-
-          <h2 className="mb-2 text-sm font-semibold">พยากรณ์ค่าซ่อมบำรุง (3 ปีข้างหน้า)</h2>
-          <table className="mb-4 w-1/2 text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-1">ปี</th><th className="py-1 text-right">ค่าซ่อมที่คาดการณ์</th></tr></thead>
-            <tbody>
-              {forecast.map((f) => (
-                <tr key={f.year} className="border-b border-border/50">
-                  <td className="py-1">{f.year}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(f.projectedCost)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <h2 className="mb-2 text-sm font-semibold">วิเคราะห์ความเสี่ยงรายชิ้น ({riskSorted.length})</h2>
-          <table className="w-full text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">SN / IP</th><th className="py-1">หมวด</th>
-              <th className="py-1 text-right">ซ่อม</th><th className="py-1 text-right">ค่าซ่อม</th><th className="py-1 text-right">อายุ(ปี)</th><th className="py-1 text-right">คะแนน</th><th className="py-1">ระดับ</th><th className="py-1">คำแนะนำ</th>
-            </tr></thead>
-            <tbody>
-              {riskSorted.map((r) => (
-                <tr key={r.assetId} className="border-b border-border/50">
-                  <td className="py-1 font-mono text-primary">{r.assetId}</td>
-                  <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
-                  <td className="py-1">{r.serialNo ?? r.ip ?? "-"}</td>
-                  <td className="py-1">{r.category}</td>
-                  <td className="py-1 text-right tabular-nums">{r.repairCount}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.totalRepairCost)}</td>
-                  <td className="py-1 text-right tabular-nums">{Math.round(r.ageYears * 10) / 10}</td>
-                  <td className="py-1 text-right tabular-nums">{r.riskScore}</td>
-                  <td className="py-1">{r.riskLevel}</td>
-                  <td className="py-1">{r.recommendation}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
     </ReportPage>
   );
 }

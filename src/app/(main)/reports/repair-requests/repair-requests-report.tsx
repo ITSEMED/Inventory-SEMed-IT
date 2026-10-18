@@ -19,6 +19,7 @@ import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
 import type { PreparedBy } from "@/lib/export/report-specs";
+import { ORG } from "@/lib/export/pdf-theme";
 import "@/components/reports/nx-report-requests.css";
 
 export interface RepairRequestRow {
@@ -329,7 +330,7 @@ export function RepairRequestsReport({
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf({
         title: "รายงานคำร้องแจ้งปัญหา IT",
-        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
+        org: ORG,
         docSlug: "repair-requests",
         inkSaver,
         // ทับเฉพาะขนาดฟอนต์ตามที่ผู้ใช้เลือก — ขนาด/แนวกระดาษยังเป็นของรายงานนี้เอง

@@ -8,6 +8,7 @@ import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 import type { FormSpec, FormField, FormSection, FormSignature } from "@/lib/export/form-document";
+import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
@@ -203,7 +204,7 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
   ];
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบงานซ่อม / เคลมอุปกรณ์ IT",
     formCode: docNo,
@@ -212,7 +213,7 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
     accent: "#C2410C",
     sections,
     signatures,
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

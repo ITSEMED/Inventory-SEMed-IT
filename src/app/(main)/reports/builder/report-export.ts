@@ -6,6 +6,7 @@
 import { formatCurrency } from "@/lib/utils";
 import type { ReportSpec } from "@/lib/export/report-document";
 import { COLUMN_DEFS, cellValue, computeSummary, type Agg, type ColumnKey, type PageOpts, type ReportRow, type ViewMode } from "./report-columns";
+import { ORG } from "@/lib/export/pdf-theme";
 
 export type ExportTable = { header: string[]; body: string[][] };
 
@@ -39,6 +40,8 @@ export function buildBuilderReportSpec(opts: {
   filterSummary: string;
   page: PageOpts;
   generatedAt: string;
+  /** ผู้ออกรายงาน (บัญชีที่ล็อกอิน) */
+  preparedBy?: { name: string; jobTitle?: string | null };
 }): ReportSpec {
   const { header, body } = buildExportTable(opts);
   // มุมมอง "สรุป" มีกราฟจัดกลุ่มให้ในตัวอยู่แล้ว — ใช้เป็นหน้าสรุปแล้วดันตารางไปภาคผนวก
@@ -46,7 +49,8 @@ export function buildBuilderReportSpec(opts: {
   const isSummary = opts.view === "summary";
   const spec: ReportSpec = {
     title: "รายงานกำหนดเอง",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Report Builder",
+    org: ORG,
+    preparedBy: opts.preparedBy,
     docSlug: "custom",
     generatedAt: opts.generatedAt,
     filterSummary: opts.filterSummary || undefined,

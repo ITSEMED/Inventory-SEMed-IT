@@ -180,7 +180,7 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
       subtitle="ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก — ใช้ประกอบการขออนุมัติงบประมาณ"
       sub={`ต้นทุนการใช้ทรัพยากร IT แยกตามแผนก · ${periodLabel} · ${range.label}`}
     >
-      <NxReportToolbar basePath="/reports/showback" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="it-showback" pdfSpec={pdfSpec} pdfName="it-showback" />
+      <NxReportToolbar basePath="/reports/showback" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="it-showback" pdfSpec={pdfSpec} pdfName="it-showback" pdfCtrlP />
 
       <div className="screen-only nxfn-stack">
         <section className="nxdm-sec">
@@ -254,34 +254,6 @@ export default async function ShowbackReportPage({ searchParams }: { searchParam
         )}
       </div>
 
-      <div className="print-only print-root nxfn-print">
-        <header>
-          <div>
-            <h1>IT Showback — ต้นทุน IT รายแผนก</h1>
-            <p>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-          </div>
-          <div>
-            <p>ช่วง: <b>{periodLabel}</b> · {range.label}</p>
-            <p>พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-          </div>
-        </header>
-        <table>
-          <thead><tr>
-            <th>แผนก</th><th>มูลค่าเครื่อง</th><th>ค่าซ่อม</th><th>วัสดุ</th><th>รวม</th>
-          </tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.departmentId ?? "none"}>
-                <td>{r.departmentName}</td>
-                <td>{formatCurrency(r.assetValue)}</td>
-                <td>{formatCurrency(r.repairCost)}</td>
-                <td>{formatCurrency(r.consumableCost)}</td>
-                <td>{formatCurrency(r.totalCost)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </ReportPage>
   );
 }

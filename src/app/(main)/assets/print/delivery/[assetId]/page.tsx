@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { FormSpec } from "@/lib/export/form-document";
+import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
 
 function formatDateTH(date: Date | null) {
   if (!date) return "-";
@@ -24,7 +25,7 @@ export default async function DeliveryPrintPage({ params }: { params: Promise<{ 
   if (!asset) notFound();
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบส่งมอบอุปกรณ์ IT",
     formCode: "FM-IT-19",
@@ -65,7 +66,7 @@ export default async function DeliveryPrintPage({ params }: { params: Promise<{ 
       { role: "ผู้ส่งมอบ (IT Department)", lines: [{ label: "ตำแหน่ง" }] },
       { role: "ผู้รับมอบ", nameValue: asset.assignedEmployee?.fullName, lines: [{ label: "แผนก", value: asset.department?.name }] },
     ],
-    footer: "FM-IT-19 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus",
+    footer: `FM-IT-19 · ${ORG} · พิมพ์จากระบบ SEMed Nexus`,
   };
 
   return (

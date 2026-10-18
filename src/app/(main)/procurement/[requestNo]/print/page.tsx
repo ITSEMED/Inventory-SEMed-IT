@@ -6,6 +6,7 @@ import { resolveApproverDisplay } from "@/lib/resolve-approver";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PROC_ITEM_TH, type ItemStatus, type IssueMode } from "@/lib/procurement";
 import type { FormSpec } from "@/lib/export/form-document";
+import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
@@ -116,7 +117,7 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
       : null;
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบเบิกอุปกรณ์ IT",
     formCode: docNo,
@@ -157,7 +158,7 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
       approverSig,
       ...(issuedItems.length === 0 ? [{ role: "ผู้รับของ" }] : singleRecipientName ? [{ role: "ผู้รับของ", nameValue: singleRecipientName }] : []),
     ],
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

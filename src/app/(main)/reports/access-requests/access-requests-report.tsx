@@ -11,6 +11,7 @@ import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 import { REPORT_FONT_PT_CHOICES } from "@/lib/export/report-font";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AccessRequestKind } from "@prisma/client";
+import { ORG } from "@/lib/export/pdf-theme";
 import "@/styles/nx-theme.css";
 import "@/components/access-requests/nx-access-report.css";
 
@@ -42,6 +43,8 @@ export interface AccessRequestReportRow {
 interface Props {
   rows: AccessRequestReportRow[];
   departments: { id: number; name: string }[];
+  /** ผู้ออกรายงาน (บัญชีที่ล็อกอิน) — พิมพ์ท้ายทุกหน้าของ PDF */
+  preparedBy?: { name: string; jobTitle?: string | null };
 }
 
 const STATUS_TH: Record<string, string> = {
@@ -155,7 +158,7 @@ function rankDepartments(src: AccessRequestReportRow[], deptKey: DeptKeyOf) {
     .slice(0, RANK_SIZE);
 }
 
-export function AccessRequestsReport({ rows, departments }: Props) {
+export function AccessRequestsReport({ rows, departments, preparedBy }: Props) {
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [deptFilter, setDeptFilter] = useState<string>("all");
@@ -382,7 +385,8 @@ export function AccessRequestsReport({ rows, departments }: Props) {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf({
         title: "รายงานคำขอสิทธิ์ใช้งานระบบ",
-        org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
+        org: ORG,
+        preparedBy,
         docSlug: "access-requests",
         inkSaver,
         // ทับเฉพาะขนาดฟอนต์ตามที่ผู้ใช้เลือก — ขนาด/แนวกระดาษยังเป็นของรายงานนี้เอง

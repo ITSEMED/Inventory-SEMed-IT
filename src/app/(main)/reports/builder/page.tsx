@@ -1,12 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { ReportBuilder } from "./report-builder";
+import { getOperator } from "@/lib/actions/_session";
 import type { ReportRow } from "./report-columns";
 import { ageYearsOf, warrantyDaysOf } from "@/lib/report-fields";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReportBuilderPage() {
+  const op = await getOperator();
   const [assets, categories, departments, sites] = await Promise.all([
     prisma.asset.findMany({
       include: {
@@ -69,6 +71,7 @@ export default async function ReportBuilderPage() {
         categories={categoryOptions}
         departments={departmentOptions}
         sites={siteOptions}
+        preparedBy={op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined}
       />
     </ReportPage>
   );

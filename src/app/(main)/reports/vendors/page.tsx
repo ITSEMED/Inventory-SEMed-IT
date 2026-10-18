@@ -7,7 +7,6 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { DataPage } from "@/components/settings/nx-data-parts";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
-import { OpsPrintButton } from "@/components/reports/nx-ops-table";
 import { VendorScorecardTable, type VendorScorecardDisplayRow } from "@/components/reports/vendor-scorecard-table";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildVendorScorecard, type VendorTicketInput } from "@/lib/utils/vendor-scorecard";
@@ -72,7 +71,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
 
   if (tickets.length === 0) {
     return (
-      <Shell sub={`${rangeText} · ยังไม่มีใบซ่อม`} actions={<OpsPrintButton />}>
+      <Shell sub={`${rangeText} · ยังไม่มีใบซ่อม`}>
         <NxReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} />
         <section className="nx-card nx-still nxrt-pad">
           <div className="nxdm-empty">
@@ -151,7 +150,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
 
   return (
     <Shell sub={`${rangeText} · ${displayRows.length.toLocaleString("th-TH")} ร้าน ${tickets.length.toLocaleString("th-TH")} ใบงาน`}>
-      <NxReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="vendor-scorecard" pdfSpec={pdfSpec} pdfName="vendor-scorecard" />
+      <NxReportToolbar basePath="/reports/vendors" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="vendor-scorecard" pdfSpec={pdfSpec} pdfName="vendor-scorecard" pdfCtrlP />
       <div className="screen-only" style={{ display: "grid", gap: 22, minWidth: 0 }}>
           <div className="nxdm-sec">
             <h2>สรุปภาพรวม</h2>
@@ -183,36 +182,6 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
           </div>
       </div>
 
-        <div className="print-only print-root">
-          <div className="mb-4 border-b-2 border-primary/50 pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">รายงานคะแนนร้านซ่อม (Vendor Scorecard)</h1>
-                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
-                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-              </div>
-            </div>
-          </div>
-          <table className="w-full text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1">ร้าน/ศูนย์ซ่อม</th><th className="py-1 text-right">จำนวนใบ</th><th className="py-1 text-right">ค่าซ่อมรวม</th><th className="py-1 text-right">เวลาเฉลี่ย(วัน)</th><th className="py-1 text-right">% ซ่อมซ้ำ</th>
-            </tr></thead>
-            <tbody>
-              {displayRows.map((r) => (
-                <tr key={r.vendorKey} className="border-b border-border/50">
-                  <td className="py-1">{r.vendorLabel}</td>
-                  <td className="py-1 text-right tabular-nums">{r.ticketCount}</td>
-                  <td className="py-1 text-right tabular-nums">{formatCurrency(r.totalCost)}</td>
-                  <td className="py-1 text-right tabular-nums">{r.avgTurnaroundDays != null ? r.avgTurnaroundDays.toFixed(1) : "-"}</td>
-                  <td className="py-1 text-right tabular-nums">{r.recurrenceRatePercent != null ? `${r.recurrenceRatePercent.toFixed(0)}%` : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
     </Shell>
   );
 }

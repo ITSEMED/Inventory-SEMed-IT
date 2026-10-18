@@ -12,11 +12,13 @@ import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { groupLicensePlans } from "@/lib/software/license-view.pure";
 import { SoftwareComplianceNxView, type ComplianceRow } from "@/components/software/software-compliance-nx-view";
+import { getOperator } from "@/lib/actions/_session";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareCompliancePage() {
+  const op = await getOperator();
   const [licenses, consumersFor] = await Promise.all([
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
@@ -76,6 +78,7 @@ export default async function SoftwareCompliancePage() {
             // "วันนี้" คิดฝั่ง server ตามเวลาไทย แล้วส่งลง client (ห้ามใช้เวลาของเบราว์เซอร์ตอน render)
             asOfLabel={formatDate(new Date())}
             todayISO={todayISOInThailand()}
+            preparedBy={op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined}
           />
         </div>
       </div>

@@ -7,6 +7,7 @@ import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
 import { downloadCsv } from "@/lib/export/csv";
 import type { ReportSpec } from "@/lib/export/report-document";
 import { LICENSE_EXPIRING_DAYS } from "@/lib/software/license-view.pure";
+import { ORG } from "@/lib/export/pdf-theme";
 import {
   buildFindings, checkLicense, licenseResult, matchesComplianceFilter, summarizeCompliance,
   COMPLIANCE_CHECKS, RESULT_LABEL, type CheckResult, type ComplianceFilter, type ComplianceLicense,
@@ -46,7 +47,9 @@ const evidenceText = (r: ComplianceRow) =>
   [r.hasContract ? "สัญญา" : null, r.keyCount > 0 ? `คีย์ ${r.keyCount}` : null, r.isoNo ? `ISO ${r.isoNo}` : null].filter(Boolean).join(" · ") || "ไม่มี";
 
 /** รายงาน Compliance `/software/compliance` — แบบ: docs/mockups/software-compliance-nx-minimal.html */
-export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOfLabel, todayISO }: {
+export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOfLabel, todayISO, preparedBy }: {
+  /** ผู้ออกรายงาน (บัญชีที่ล็อกอิน) — พิมพ์ท้ายทุกหน้าของ PDF */
+  preparedBy?: { name: string; jobTitle?: string | null };
   rows: ComplianceRow[];
   /** ใบที่ยกเลิกการใช้งานแล้ว — ไม่อยู่ในขอบเขตของรายงาน แสดงเป็นจำนวนท้ายตาราง */
   cancelledCount: number;
@@ -67,7 +70,8 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
 
   const pdfSpec: ReportSpec = useMemo(() => ({
     title: "รายงานตรวจลิขสิทธิ์ซอฟต์แวร์",
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
+    org: ORG,
+    preparedBy,
     docSlug: "software-compliance",
     generatedAt: asOfLabel,
     logo: true,

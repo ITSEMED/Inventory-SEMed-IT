@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_ENTRY_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import type { RegisterRow } from "./register-types";
+import { ORG_NAME, ORG_UNIT } from "@/lib/export/pdf-theme";
 
 /** ลำดับ/รายการฟิลด์ตรงกับแบบฟอร์มกระดาษจริง FM-IT-12/0 ทุกช่อง — ห้ามสลับลำดับ
  *  (หมายเลขทะเบียน → ชื่อโปรแกรม → รายละเอียดการใช้งาน → ประเภทสิทธิ์การใช้งาน → วันที่ติดตั้ง →
@@ -22,8 +23,8 @@ function buildSingleEntrySpec(r: RegisterRow): FormSpec {
     new Date(),
   )];
   return {
-    org: "บริษัท เซเมด จำกัด",
-    subOrg: "SEMed Living Care",
+    org: ORG_NAME,
+    subOrg: ORG_UNIT,
     // ชื่อฟอร์มตรงตามหัวกระดาษต้นฉบับเป๊ะ (เดิมใช้ "ใบขึ้นทะเบียนซอฟต์แวร์ · {เลขทะเบียน}" ซึ่งไม่ใช่ชื่อ
     // ที่พิมพ์อยู่บนแบบฟอร์มจริง — เลขทะเบียนอยู่ในตารางแถวแรกอยู่แล้ว ไม่ต้องซ้ำในหัวเรื่อง)
     title: "แบบฟอร์มการจดทะเบียน Software",
@@ -31,7 +32,7 @@ function buildSingleEntrySpec(r: RegisterRow): FormSpec {
     date: formatDate(new Date()),
     // แบบฟอร์มต้นฉบับไม่มีแถบหัวข้อสีคั่นเหนือช่อง "ชื่อโปรแกรม" — ชื่อโปรแกรมเป็นแค่แถวแรกในตารางฟิลด์
     // (เดิมใส่ heading: r.name ซ้อนไว้ด้วย กลายเป็นแถบหัวข้อที่ไม่มีในต้นฉบับ)
-    footer: `วันปรกาศใช้ ${effectiveDateDMY()} · ${SOFTWARE_REGISTER_ENTRY_DOC_META.formCode} · บริษัท เซเมด จำกัด`,
+    footer: `วันปรกาศใช้ ${effectiveDateDMY()} · ${SOFTWARE_REGISTER_ENTRY_DOC_META.formCode} · ${ORG_NAME}`,
     logo: true,
     sections: [
       {

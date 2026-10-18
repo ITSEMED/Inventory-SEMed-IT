@@ -7,7 +7,8 @@ import { safeText } from "./pdf-fonts";
  * ทั้งที่ public/semed-logo.png จริงมีอัตราส่วน 2.5:1 (900×360px) ผลคือ objectFit:"contain"
  * บีบความสูงจริงเหลือแค่ ~11pt (เตี้ยกว่าตัวหนังสือ title ข้าง ๆ) — กล่องนี้ตั้งความกว้าง/สูงตามอัตราส่วนจริง
  *
- * เลขที่เอกสารเป็นเลขรัน "<slug>-<YYYYMMDD>-<HHmm>" สร้างตอนกดออกเอกสาร ไม่ผูกกับตาราง counter ใน DB
+ * เลขที่เอกสารเป็น "<slug>-<ปปปปดดวว>-<HHmm>" ปี พ.ศ. (ผู้ใช้เลือก 2569-10-18 — เดิมเป็นปี ค.ศ.) สร้างตอนกดออกเอกสาร
+ * ไม่ใช่เลขรัน: รายงานสร้างใหม่ได้ทุกครั้งที่กด เลขรันจะพุ่งโดยไม่มีความหมาย ไม่ผูกกับตาราง counter ใน DB
  * (ถ้าต้องการเลขรันต่อเนื่องจริง เช่น -0001, -0002 ต้องเพิ่มตาราง counter ทีหลัง)
  */
 
@@ -15,7 +16,7 @@ export function buildDocNo(slug: string, at: Date = new Date()): string {
   // ใช้ getFullYear/getMonth ตรง ๆ ได้ที่นี่ — ค่านี้ไม่ผูกกับ business logic ใด ๆ เป็นแค่ label
   // อ้างอิงเวลาที่ "กดสร้างเอกสารในเบราว์เซอร์ของผู้ใช้" ซึ่งเป็นเวลาไทยอยู่แล้ว (ต่าง context จาก
   // report-range.ts ที่รันบนเซิร์ฟเวอร์ UTC)
-  const y = at.getFullYear();
+  const y = at.getFullYear() + 543;
   const m = String(at.getMonth() + 1).padStart(2, "0");
   const d = String(at.getDate()).padStart(2, "0");
   const hh = String(at.getHours()).padStart(2, "0");

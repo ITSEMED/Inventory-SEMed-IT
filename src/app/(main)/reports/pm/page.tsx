@@ -6,7 +6,6 @@ import { seriesSlots, slotOf } from "@/lib/chart-colors";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
-import { OpsPrintButton } from "@/components/reports/nx-ops-table";
 import { PmInspectionsTable, type InspectionRow } from "@/components/reports/pm-inspections-table";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
@@ -40,7 +39,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
 
   if (inspections.length === 0) {
     return (
-      <ReportPage title={TITLE} subtitle={SUBTITLE} sub={`${rangeText} · ยังไม่มีผลตรวจ`} className="nxop" actions={<OpsPrintButton />}>
+      <ReportPage title={TITLE} subtitle={SUBTITLE} sub={`${rangeText} · ยังไม่มีผลตรวจ`} className="nxop">
         <NxReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} />
         <section className="nx-card nx-still nxrt-pad">
           <div className="nxdm-empty">
@@ -145,7 +144,7 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
       title={TITLE} subtitle={SUBTITLE} className="nxop nxop-doc"
       sub={`${rangeText} · ตรวจ ${rows.length.toLocaleString("th-TH")} ครั้ง`}
     >
-      <NxReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="pm-inspections" pdfSpec={pdfSpec} pdfName="pm-inspections" />
+      <NxReportToolbar basePath="/reports/pm" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="pm-inspections" pdfSpec={pdfSpec} pdfName="pm-inspections" pdfCtrlP />
       <div className="screen-only" style={{ display: "grid", gap: 22, minWidth: 0 }}>
           {/* ── Summary ── */}
           <div className="nxdm-sec">
@@ -219,56 +218,6 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
           </div>
       </div>
 
-        {/* ── เวอร์ชันพิมพ์ PDF ── */}
-        <div className="print-only print-root">
-          <div className="mb-4 border-b-2 border-primary/50 pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-manrope text-lg font-bold">รายงานผลตรวจ PM ประจำปี</h1>
-                <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>ช่วง: <b className="text-foreground">{PERIOD_LABEL[range.period] ?? "กำหนดเอง"}</b> · {range.label}</p>
-                <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
-            {[
-              { l: "ตรวจแล้ว (อุปกรณ์)", v: `${inspectedAssetCount} (${rows.length} ครั้ง)` },
-              { l: "ผ่าน", v: `${passCount}` },
-              { l: "ไม่ผ่าน", v: `${failCount}` },
-              { l: "ยังไม่ตรวจ", v: `${notInspectedCount}` },
-            ].map((s) => (
-              <div key={s.l} className="rounded-lg border border-border p-2">
-                <p className="text-2xs text-muted-foreground">{s.l}</p>
-                <p className="font-manrope text-sm font-bold">{s.v}</p>
-              </div>
-            ))}
-          </div>
-
-          <h2 className="mb-2 text-sm font-semibold">รายการผลตรวจ ({rows.length})</h2>
-          <table className="w-full text-2xs">
-            <thead><tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">แผนก</th>
-              <th className="py-1">วันที่ตรวจ</th><th className="py-1">ผู้ตรวจ</th><th className="py-1">ผลตรวจ</th><th className="py-1">หมายเหตุ</th>
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-border/50">
-                  <td className="py-1 font-mono text-primary">{r.assetId}</td>
-                  <td className="py-1">{r.deviceName ?? "-"}</td>
-                  <td className="py-1">{r.departmentName ?? "ไม่ระบุแผนก"}</td>
-                  <td className="py-1">{r.inspectionDate ? formatDate(r.inspectionDate.toISOString()) : "-"}</td>
-                  <td className="py-1">{r.inspectorName ?? "-"}</td>
-                  <td className="py-1">{r.result ?? "-"}</td>
-                  <td className="py-1">{r.notes ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
     </ReportPage>
   );
 }

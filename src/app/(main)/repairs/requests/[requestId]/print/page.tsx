@@ -6,6 +6,7 @@ import { PRIORITY_META, STATUS_META } from "../../shared";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
 import { getTicketConfig } from "@/lib/ticket-config";
 import type { FormSpec, FormField } from "@/lib/export/form-document";
+import { ORG_NAME } from "@/lib/export/pdf-theme";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
@@ -73,7 +74,7 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   }));
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: docTitle,
     formCode: docNo,
@@ -94,7 +95,7 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
       { role: receiverRole, nameValue: request.assignedToEmail ?? undefined, qrDataUrl, docNo, mode: qrDataUrl ? "receipt" : undefined,
         signedAt: formatDateTime(request.createdAt) },
     ],
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ${ownerLine} · เอกสารนี้ยืนยันว่ามีการแจ้งปัญหาเข้าระบบจริง · พิมพ์เมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · ${ORG_NAME} · ${ownerLine} · เอกสารนี้ยืนยันว่ามีการแจ้งปัญหาเข้าระบบจริง · พิมพ์เมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

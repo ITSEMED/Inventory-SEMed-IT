@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { FormSpec } from "@/lib/export/form-document";
+import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
 
 function formatDateTH(date: Date | null) {
   if (!date) return "-";
@@ -24,7 +25,7 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
   if (!asset) notFound();
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบส่งซ่อม / เคลมอุปกรณ์ IT",
     formCode: "FM-IT-20",
@@ -66,7 +67,7 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
       { role: "ผู้รับเรื่อง (IT)" },
       { role: "ผู้รับอุปกรณ์คืน" },
     ],
-    footer: "FM-IT-20 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus",
+    footer: `FM-IT-20 · ${ORG} · พิมพ์จากระบบ SEMed Nexus`,
   };
 
   return (

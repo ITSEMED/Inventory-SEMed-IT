@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
@@ -33,8 +33,13 @@ export function NxExcelButton({ rows, name }: { rows: Record<string, unknown>[];
   return <button type="button" className="nxr-btn" disabled={busy || !rows.length} onClick={run}><FileSpreadsheet aria-hidden="true" />{busy ? "กำลังส่งออก…" : "Excel"}</button>;
 }
 
-export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName }: {
+export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName, ctrlP }: {
   pdfSpec: ReportSpec; pdfName: string;
+  /**
+   * กด Ctrl+P / ⌘P แล้วพิมพ์ PDF ตัวเดียวกับปุ่ม "พิมพ์" แทนการพิมพ์หน้าเว็บ — ผู้ใช้เลือก 2569-10-18 ให้หน้าที่เคยมีสำเนาพิมพ์
+   * HTML ซ้ำกับ PDF (ผู้บริหาร PM ผู้ให้บริการ Predictive Showback) เหลือหน้าตาเดียว · เปิดเฉพาะหน้าที่ส่งมา ไม่กระทบหน้าอื่น
+   */
+  ctrlP?: boolean;
   /** มี = เพิ่มปุ่ม Excel ไว้หน้าปุ่มพิมพ์ (ข้อมูลชุดเดียวกับ ReportToolbar เดิม) */
   excelRows?: Record<string, unknown>[]; excelName?: string;
   /** หน้าที่มีปุ่มหลักของตัวเองอยู่แล้ว (เช่น /defects มีปุ่มแจ้งอุปกรณ์ชำรุด) — ปุ่มดาวน์โหลดเป็นปุ่มโปร่ง หน้าหนึ่งมีปุ่มสีทึบปุ่มเดียว */
@@ -43,6 +48,16 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName }: 
   const [busy, setBusy] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
   const [fontPt, setFontPt] = useReportFontPt();
+
+  const runRef = useRef<(a: "download" | "print") => void>(() => {});
+  useEffect(() => {
+    if (!ctrlP) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); runRef.current("print"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ctrlP]);
 
   async function run(action: "download" | "print") {
     setBusy(true);
@@ -56,6 +71,8 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName }: 
       toast.error(`${action === "download" ? "สร้าง PDF ไม่สำเร็จ" : "พิมพ์ PDF ไม่สำเร็จ"}: ${(e as Error).message}`);
     } finally { setBusy(false); }
   }
+  // อัปเดตหลัง render (ห้ามเขียน ref ระหว่าง render) — ปุ่มลัดเรียกฟังก์ชันล่าสุดที่เห็น busy/inkSaver/fontPt ปัจจุบัน
+  useEffect(() => { runRef.current = (a) => { if (!busy) void run(a); }; });
 
   return (
     <div className="nxrp-out">
@@ -76,7 +93,7 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName }: 
 /**
  * แถบเครื่องมือของหน้ารายงานที่มีช่วงเวลา — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม) + NxPdfActions
  */
-export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams, pdfQuiet, excelRows, excelName }: {
+export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams, pdfQuiet, pdfCtrlP, excelRows, excelName }: {
   basePath: string; period: string; from?: string; to?: string;
   /** ไม่ส่ง = หน้านั้นไม่มีเอกสาร PDF (แสดงเฉพาะช่วงเวลา และปุ่ม Excel ถ้ามี) */
   pdfSpec?: ReportSpec; pdfName?: string;
@@ -85,6 +102,8 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, 
   keepParams?: Record<string, string | undefined>;
   /** ส่งต่อเป็น quiet ของ NxPdfActions */
   pdfQuiet?: boolean;
+  /** ส่งต่อเป็น ctrlP ของ NxPdfActions — Ctrl+P พิมพ์ PDF แทนหน้าเว็บ */
+  pdfCtrlP?: boolean;
 }) {
   const router = useRouter();
   const [customOpen, setCustomOpen] = useState(period === "custom");
@@ -105,7 +124,7 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, 
           <button type="button" className="nxr-chip" aria-pressed={customOpen} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>กำหนดเอง</button>
         </div>
         {pdfSpec
-          ? <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName ?? excelName ?? "report"} quiet={pdfQuiet} excelRows={excelRows} excelName={excelName} />
+          ? <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName ?? excelName ?? "report"} quiet={pdfQuiet} ctrlP={pdfCtrlP} excelRows={excelRows} excelName={excelName} />
           : excelRows && <div className="nxrp-out"><NxExcelButton rows={excelRows} name={excelName ?? "report"} /></div>}
       </div>
       {customOpen && (

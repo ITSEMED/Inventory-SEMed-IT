@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/utils";
 import { deriveRegisterStatus, REGISTER_STATUS_LABEL } from "@/lib/utils/software-register-status";
 import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import type { RegisterRow } from "./register-types";
+import { ORG_NAME, ORG_UNIT } from "@/lib/export/pdf-theme";
 
 function buildSpec(rows: RegisterRow[]): FormSpec {
   const tableRows: FormTableRow[] = rows.map((r) => ({
@@ -17,8 +18,8 @@ function buildSpec(rows: RegisterRow[]): FormSpec {
   }));
 
   return {
-    org: "บริษัท เซเมด จำกัด",
-    subOrg: "SEMed Living Care",
+    org: ORG_NAME,
+    subOrg: ORG_UNIT,
     title: "ทะเบียนซอฟต์แวร์",
     formCode: SOFTWARE_REGISTER_DOC_META.formCode,
     date: formatDate(new Date()),

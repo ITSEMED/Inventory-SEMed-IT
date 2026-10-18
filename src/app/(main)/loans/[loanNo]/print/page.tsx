@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 import { LOAN_STATUS_META } from "@/lib/loan-status";
 import type { FormSpec } from "@/lib/export/form-document";
 import type { SignatureBlockData } from "@/lib/export/pdf-signature";
+import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
@@ -66,7 +67,7 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
   ];
 
   const pdfSpec: FormSpec = {
-    org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+    org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบยืม-คืนอุปกรณ์ IT",
     formCode: docNo,
@@ -90,7 +91,7 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
       },
     ],
     signatures,
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

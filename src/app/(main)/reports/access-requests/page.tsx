@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { AccessSubnav } from "@/components/layout/module-subnavs";
-import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { requireAuth, hasCap, getOperator } from "@/lib/actions/_session";
 import { AccessRequestsReport, type AccessRequestReportRow } from "./access-requests-report";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
@@ -22,6 +22,7 @@ export default async function AccessRequestsReportPage() {
     );
   }
 
+  const op = await getOperator();
   const [requests, departments] = await Promise.all([
     prisma.accessRequest.findMany({
       where: { deletedAt: null },
@@ -66,7 +67,7 @@ export default async function AccessRequestsReportPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <AccessRequestsReport rows={rows} departments={departmentOptions} />
+          <AccessRequestsReport rows={rows} departments={departmentOptions} preparedBy={op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined} />
         </div>
       </div>
     </PageShell>

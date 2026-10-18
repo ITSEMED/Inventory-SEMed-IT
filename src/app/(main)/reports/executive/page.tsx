@@ -9,7 +9,7 @@ import { NxStatDialogTile } from "@/components/reports/nx-executive-stat-dialog"
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
 import { AssetDepreciationTable, DepreciationFilterProvider, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
-import { formatCurrency, formatDateTime, formatDate, TH_TIME_ZONE } from "@/lib/utils";
+import { formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -295,7 +295,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
       subtitle="Depreciation & Budget Forecasting"
       sub={`ช่วงเวลา: ${periodLabel} · ${range.label} · ทรัพย์สิน ${assets.length.toLocaleString("th-TH")} ชิ้น`}
     >
-      <NxReportToolbar basePath="/reports/executive" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" />
+      <NxReportToolbar basePath="/reports/executive" period={range.period} from={sp.from} to={sp.to} excelRows={excelRows} excelName="depreciation-report" pdfSpec={pdfSpec} pdfName="depreciation-report" pdfCtrlP />
 
       <div className="screen-only nxex-screen">
         {/* ── Executive summary ── */}
@@ -391,82 +391,6 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
         {years.length > 0 && <PeriodReport events={events} years={years} />}
       </div>
 
-      {/* ── เวอร์ชันพิมพ์ (ตารางล้วน ไม่มีกราฟ) — คงของเดิม · สี/พื้นถูกบังคับเป็นโทนกระดาษโดยกฎ .print-root ใน globals.css ── */}
-      <div className="print-only print-root">
-        <div className="mb-4 border-b-2 border-border pb-3">
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="font-manrope text-lg font-bold">รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</h1>
-              <p className="text-sm text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ระบบทรัพย์สิน IT</p>
-            </div>
-            <div className="text-right text-xs text-muted-foreground">
-              <p>ช่วง: <b className="text-foreground">{periodLabel}</b> · {range.label}</p>
-              <p className="mt-0.5">พิมพ์เมื่อ {formatDateTime(new Date())}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
-          {[
-            { l: "มูลค่าทรัพย์สินรวม", v: formatCurrency(totalValue) },
-            { l: "มูลค่าคงเหลือ (NBV)", v: formatCurrency(totalNBV) },
-            { l: "ค่าซ่อมช่วงนี้", v: `${formatCurrency(repairCost)} (${repairCount})` },
-            { l: "ควรเปลี่ยน/เตือน", v: `${refreshCount} / ${warnCount}` },
-          ].map((s) => (
-            <div key={s.l} className="rounded-lg border border-border p-2">
-              <p className="text-2xs text-muted-foreground">{s.l}</p>
-              <p className="font-manrope text-sm font-bold">{s.v}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mb-4 grid grid-cols-2 gap-4">
-          <PrintTable title="มูลค่าคงเหลือแยกตามหมวด" head={["หมวด", "จำนวน", "NBV"]}
-            rows={byCategory.map((c) => [c.name, String(c.count), formatCurrency(c.nbv)])} />
-          <PrintTable title="พยากรณ์งบเปลี่ยนทดแทน (3 ปี)" head={["ปี", "งบประมาณ"]}
-            rows={forecast.map((f) => [String(f.year), formatCurrency(f.totalRefreshCost)])} />
-          <PrintTable title="มูลค่าซื้อแยกตามหมวด" head={["หมวด", "มูลค่า"]}
-            rows={spendByCategory.map((s) => [s.name, formatCurrency(s.value)])} />
-          <PrintTable title="มูลค่าซื้อแยกตามปี" head={["ปี", "มูลค่า"]}
-            rows={spendByYear.map((s) => [s.name, formatCurrency(s.value)])} />
-        </div>
-
-        <h2 className="mb-2 text-sm font-semibold">ตารางค่าเสื่อมราคารายชิ้น ({depRows.length})</h2>
-        <table className="w-full text-2xs">
-          <thead><tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-1">Asset ID</th><th className="py-1">อุปกรณ์</th><th className="py-1">หมวด</th>
-            <th className="py-1 text-right">ราคาซื้อ</th><th className="py-1 text-right">NBV</th><th className="py-1 text-right">อายุใช้ไป</th><th className="py-1">สถานะ</th>
-          </tr></thead>
-          <tbody>
-            {depRows.map((r) => (
-              <tr key={r.assetId} className="border-b border-border/50">
-                <td className="py-1 font-mono">{r.assetId}</td>
-                <td className="py-1">{r.deviceName ?? r.brand ?? "-"}</td>
-                <td className="py-1">{r.categoryName}</td>
-                <td className="py-1 text-right tabular-nums">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}</td>
-                <td className="py-1 text-right tabular-nums">{formatCurrency(r.nbv)}</td>
-                <td className="py-1 text-right tabular-nums">{Math.round(r.lifeRatio * 100)}%</td>
-                <td className="py-1">{r.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </ReportPage>
-  );
-}
-
-function PrintTable({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) {
-  return (
-    <div>
-      <h3 className="mb-1 text-xs font-semibold">{title}</h3>
-      <table className="w-full text-2xs">
-        <thead><tr className="border-b border-border text-left text-muted-foreground">{head.map((h, i) => <th key={i} className={`py-1 ${i > 0 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.length === 0 ? <tr><td colSpan={head.length} className="py-2 text-center text-muted-foreground">-</td></tr>
-            : rows.map((r, ri) => <tr key={ri} className="border-b border-border/50">{r.map((c, ci) => <td key={ci} className={`py-1 ${ci > 0 ? "text-right tabular-nums" : ""}`}>{c}</td>)}</tr>)}
-        </tbody>
-      </table>
-    </div>
   );
 }
