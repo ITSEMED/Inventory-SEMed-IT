@@ -165,13 +165,14 @@ export const getStockVariantLabels = unstable_cache(
 export const getTechnicianNames = unstable_cache(
   async () => {
     const [visits, rounds, tickets] = await Promise.all([
-      prisma.maintenanceVisit.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
-      prisma.maintenanceVisitRound.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
-      prisma.repairTicket.findMany({ where: { technicianName: { not: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
+      // ไม่รวมใบในถังขยะ — เดิมไม่กรอง ชื่อทดสอบจากใบนัดที่ลบไปแล้ว ("ช่าง 1", "กกกก") ค้างอยู่ใน dropdown (ผู้ใช้แจ้ง 2569-10-18)
+      prisma.maintenanceVisit.findMany({ where: { technicianName: { not: null }, deletedAt: null }, select: { technicianName: true }, distinct: ["technicianName"] }),
+      prisma.maintenanceVisitRound.findMany({ where: { technicianName: { not: null }, visit: { deletedAt: null } }, select: { technicianName: true }, distinct: ["technicianName"] }),
+      prisma.repairTicket.findMany({ where: { technicianName: { not: null }, deletedAt: null }, select: { technicianName: true }, distinct: ["technicianName"] }),
     ]);
     return Array.from(new Set([...visits, ...rounds, ...tickets].map((r) => r.technicianName as string)));
   },
-  ["lk:technician-names"],
+  ["lk:technician-names:v2"], // v2: เปลี่ยนเงื่อนไข (ตัดถังขยะ) — key ใหม่ให้ผลเก่าในแคชไม่ถูกใช้ต่อ
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.technicianNames] },
 );
 
