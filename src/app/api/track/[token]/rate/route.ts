@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { isDeclinedRequest } from "@/lib/request-declined";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 export const runtime = "nodejs";
 
@@ -79,6 +82,10 @@ export async function POST(
         ratedAt: new Date(),
       },
     });
+    // หน้าต่าง QR ที่เจ้าหน้าที่เปิดค้างอยู่ (request-rating-qr-dialog.tsx) เปลี่ยนเป็น "ได้รับคะแนนแล้ว" เองจากสัญญาณนี้
+    // Route Handler ใช้ updateTag ไม่ได้ — revalidateTag(..., { expire: 0 }) ก่อนยิงสัญญาณเสมอ (CLAUDE.md)
+    revalidateTag(PAGE_CACHE_TAGS.serviceRequests, { expire: 0 });
+    scheduleRefresh("repair-requests");
 
     return NextResponse.json({ success: true });
   } catch (e) {

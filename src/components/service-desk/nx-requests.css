@@ -482,3 +482,11 @@
 .nxr-rail li.skip i { background: var(--nx-surface); border: 2px dashed rgb(var(--nx-w) / 0.32); }
 /* ปุ่มหัวหน้ารายละเอียด (กลับกระดาน / พิมพ์ใบรับแจ้ง) สูง 42px ต่ำกว่าเกณฑ์สัมผัส 44px บนจอแคบ */
 @media (max-width: 860px) { .nxr-link { min-height: 44px; } }
+
+/* ── คะแนนจากผู้แจ้งในแผง "งานนี้ปิดแล้ว" (docs/mockups/request-rating-qr.html) — หน้าต่าง QR อยู่ใน request-rating-qr-dialog.tsx ── */
+.nxrq-wait { display: flex; align-items: center; gap: 8px; }
+.nxrq-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 10px var(--nx-warn); flex: none; }
+.nxrq-rate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxrq-rate b { font-weight: 500; font-size: 15px; }
+.nxrq-rate b small { font-weight: 400; font-size: 13px; color: var(--nx-muted); margin-left: 6px; }
+.nxrq-rate q { font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; }

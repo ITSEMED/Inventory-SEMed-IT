@@ -16,6 +16,7 @@ import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { NavActiveOverride } from "@/components/layout/nav-active-override";
+import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         department: { select: { name: true } },
         convertedTicket: { select: { ticketNo: true, status: true } },
         comments: { orderBy: { createdAt: "asc" } },
-        stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } },
+        stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true, collectRating: true } },
         pauses: { select: { startedAt: true, endedAt: true }, orderBy: { startedAt: "asc" } },
       },
     }),
@@ -72,6 +73,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
         <div className="nasx">
         <NxFx />
+        {/* ผู้แจ้งสแกน QR ให้คะแนน → API ยิงสัญญาณนี้ → หน้าต่าง QR ที่เปิดค้างอยู่สลับเป็น "ได้รับคะแนนแล้ว" เอง */}
+        <RealtimeRefresh topics={["repair-requests"]} />
         {/* ใบ HIS/CRM ใช้ URL นี้ร่วมกับ IT — บอกแถบเมนูให้ไฮไลต์เมนูของระบบนั้นแทน "คำร้องแจ้งปัญหา" */}
         {isProgrammerStream(row.streamCode) && <NavActiveOverride href={streamBoardHref(row.streamCode)} />}
         <RequestDetailPanel
@@ -83,6 +86,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           existingIncidentId={existingIncident?.id ?? null}
           streamOptions={streams}
           hadPause={request.pauses.length > 0}
+          rating={request.rating != null ? { value: request.rating, comment: request.ratingComment, ratedAt: request.ratedAt?.toISOString() ?? null } : null}
+          collectRating={request.stream?.collectRating ?? false}
         />
         </div>
         </BusinessHoursProvider>

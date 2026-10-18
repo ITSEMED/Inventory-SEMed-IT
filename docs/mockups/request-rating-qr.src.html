@@ -1,0 +1,182 @@
+<title>QR ให้คะแนนคำร้อง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* งานของหน้านี้: เจ้าหน้าที่เพิ่งแก้ปัญหาเสร็จต่อหน้าผู้แจ้ง → กดปิดงาน → ยื่นจอ/มือถือให้ผู้แจ้งสแกนให้ดาวทันที
+   ตอนนี้คำร้องที่ปิดแล้ว 20 ใบ ได้คะแนน 0 ใบ เพราะผู้แจ้งต้องกลับไปเปิดลิงก์ติดตามเอง (ไม่มีอีเมล/LINE ให้ส่งไปเตือน) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+
+/* ───── โครงของ mockup ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl button { min-height: 44px; }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding-top: 8px; }
+[hidden] { display: none !important; }
+
+/* ───── ของใหม่ (ตัวย่อ nxrq-) ───── */
+/* แถวคะแนนในแผง "งานนี้ปิดแล้ว" */
+.nxrq-rate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxrq-stars { display: inline-flex; gap: 3px; }
+.nxrq-stars svg { width: 22px; height: 22px; }
+.nxrq-stars .on { color: var(--nx-warn); fill: currentColor; }
+.nxrq-stars .off { color: rgb(var(--nx-w) / 0.22); }
+.nxrq-rate b { font-weight: 500; font-size: 15px; }
+.nxrq-rate b small { font-weight: 400; font-size: 13px; color: var(--nx-muted); margin-left: 6px; }
+.nxrq-rate q { font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxrq-wait { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--nx-soft); }
+.nxrq-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 10px var(--nx-warn); flex: none; }
+
+/* หน้าต่าง QR */
+.nxrq-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(6px); }
+.nxrq-dlg { width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: 18px; justify-items: center; text-align: center; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-2, 0 30px 80px rgb(0 0 0 / .45)); animation: nxrq-in .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes nxrq-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .nxrq-dlg { animation: none; } }
+.nxrq-dlg small.k { font-size: 13px; color: var(--nx-muted); letter-spacing: .04em; }
+.nxrq-dlg h2 { margin: 0; font-weight: 400; font-size: 24px; line-height: 1.35; letter-spacing: -0.01em; }
+.nxrq-dlg p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); max-width: 36ch; }
+.nxrq-qr { width: min(280px, 72vw); aspect-ratio: 1; padding: 14px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .06), 0 18px 50px rgb(0 0 0 / .25); }
+.nxrq-qr svg { display: block; width: 100%; height: 100%; }
+.nxrq-live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-muted); }
+.nxrq-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); animation: nxrq-pulse 1.6s ease-in-out infinite; }
+@keyframes nxrq-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .nxrq-live i { animation: none; } }
+.nxrq-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.nasx .nxrq-row .nxr-btn { min-height: 44px; padding-inline: 18px; }
+.nxrq-done { display: grid; gap: 10px; justify-items: center; padding: 8px 0; }
+.nxrq-done .nxrq-stars svg { width: 34px; height: 34px; }
+.nxrq-foot { font-size: 13px; color: var(--nx-muted); line-height: 1.55; border-top: 1px solid var(--nx-line); padding-top: 14px; width: 100%; }
+</style>
+
+<div class="mk-bar">
+  <p><b>QR ให้คะแนน</b> — กดสลับดูแต่ละสภาพ · หน้ารายละเอียดคำร้องเดิม เปลี่ยนเฉพาะแผง "ขั้นของงาน" ตอนปิดงาน + หน้าต่างใหม่</p>
+  <div class="mk-ctl nasx">
+    <div class="nx-seg" role="group" aria-label="สภาพที่แสดง">
+      <button type="button" data-s="dlg" aria-pressed="true">1 · กดปิดงาน → QR</button>
+      <button type="button" data-s="dlgdone" aria-pressed="false">2 · ผู้แจ้งให้ดาวแล้ว (หน้าต่างเดิม)</button>
+      <button type="button" data-s="wait" aria-pressed="false">3 · ปิดแล้ว ยังไม่ได้คะแนน</button>
+      <button type="button" data-s="rated" aria-pressed="false">4 · ได้คะแนนแล้ว</button>
+    </div>
+    <button type="button" class="nxr-btn" id="theme">สลับโหมดสี</button>
+  </div>
+</div>
+
+<div class="nasx nxr nxr-bg">
+  <div class="nxr-wrap nx-enter nxr-detail">
+    <div class="nxr-dhead">
+      <span class="no" translate="no">RQ-20261012-0001</span>
+      <a class="nxr-link" href="#"><span>กลับกระดาน</span></a>
+      <a class="nxr-link" href="#"><span>พิมพ์ใบรับแจ้ง</span></a>
+    </div>
+    <div class="nxr-title">
+      <small>แจ้งปัญหา IT ทั่วไปภายในองค์กร · อาคาร 115</small>
+      <h1>เครื่องสำรองไฟไม่ทำงาน มีเสียงดัง เปิดเครื่องไม่ได้</h1>
+      <div>
+        <span class="nxr-st" style="--c: var(--nx-ok)"><span class="nxr-dot" aria-hidden="true"></span>ปิดงาน</span>
+        <span class="nxr-tag">Hardware</span>
+      </div>
+    </div>
+
+    <div class="nxr-dt">
+      <section class="nx-card stage">
+        <h2>ขั้นของงาน</h2>
+        <div class="nxr-rail done" style="--c: var(--nx-ok); --n: 4; --f: 100%">
+          <div class="track" aria-hidden="true"><span class="fill"></span></div>
+          <ol>
+            <li class="ok"><i aria-hidden="true"></i><div class="lab"><b>แจ้งเข้า</b><span>12 ต.ค. 17:01</span></div></li>
+            <li class="ok"><i aria-hidden="true"></i><div class="lab"><b>กำลังตรวจสอบ</b><span>12 ต.ค. 17:02</span></div></li>
+            <li class="skip"><i aria-hidden="true"></i><div class="lab"><b>รออะไหล่</b><span>ไม่ได้ใช้ขั้นนี้</span></div></li>
+            <li class="now" aria-current="step"><i aria-hidden="true"></i><div class="lab"><b>ปิดงาน</b><span>16 ต.ค. 13:30</span></div></li>
+          </ol>
+        </div>
+
+        <div class="nxr-acts one">
+          <!-- สภาพ 3: ยังไม่ได้คะแนน -->
+          <div data-v="wait dlg dlgdone">
+            <p class="nxrq-wait"><i aria-hidden="true"></i>งานนี้ปิดแล้ว · คุณศิรินภายังไม่ได้ให้คะแนน</p>
+          </div>
+          <button type="button" class="nxr-do pri" data-v="wait dlg dlgdone" data-open>
+            <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span>
+            <span><b>แสดง QR ให้ผู้แจ้งให้คะแนน</b><span class="d">ยื่นจอให้สแกนด้วยมือถือ ให้ 1–5 ดาว ใช้ไม่ถึงนาที</span></span>
+            <span class="go" aria-hidden="true"></span>
+          </button>
+          <!-- สภาพ 4: ได้คะแนนแล้ว -->
+          <div data-v="rated" hidden>
+            <p>งานนี้ปิดแล้ว</p>
+          </div>
+          <div class="nxrq-rate" data-v="rated" hidden>
+            <span class="nxrq-stars" role="img" aria-label="4 จาก 5 ดาว"><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="off" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span>
+            <b>คะแนนจากผู้แจ้ง 4/5<small>16 ต.ค. 13:32</small></b>
+            <q>แก้ไวมากค่ะ ขอบคุณที่ช่วยยกเครื่องลงไปให้</q>
+          </div>
+          <button type="button" class="nxr-do">
+            <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
+            <span><b>เปิดเคสนี้ใหม่</b><span class="d">กลับไปขั้นกำลังตรวจสอบ นาฬิกา SLA เดินต่อ</span></span>
+            <span class="go" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+
+      <div class="nxr-side">
+        <section class="nx-card">
+          <h2>เวลาที่เหลือ (SLA แก้ไขเสร็จ)</h2>
+          <div class="nxr-slabig quiet" style="--c: var(--nx-ok)">ปิดงานแล้ว</div>
+        </section>
+        <section class="nx-card">
+          <h2>ผู้แจ้ง</h2>
+          <p style="margin:0;font-size:14px;color:var(--nx-soft)">ศิรินภา · แผนกพยาบาล · ไม่มีช่องทางติดต่อกลับ (ฟอร์มสาธารณะไม่เก็บอีเมล/เบอร์)</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่าง QR — เปิดเองหลังกด "ปิดงาน" สำเร็จ (ถ้าช่องรับงานเปิดเก็บคะแนน และไม่ใช่ใบที่ไม่รับดำเนินการ) -->
+  <div class="nxrq-scrim" id="dlg" data-v="dlg dlgdone">
+    <div class="nxrq-dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+      <div data-v="dlg" style="display:contents">
+        <small class="k" translate="no">RQ-20261012-0001 · ปิดงานแล้ว</small>
+        <h2 id="dlg-t">ให้คุณศิรินภาสแกนเพื่อให้คะแนน</h2>
+        <div class="nxrq-qr" aria-label="QR ลิงก์ให้คะแนนคำร้อง RQ-20261012-0001"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h35v35H0z"/><path stroke="#0b0c0e" d="M1 1.5h7m2 0h1m1 0h3m2 0h1m1 0h3m1 0h2m2 0h7M1 2.5h1m5 0h1m4 0h1m1 0h3m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h2m1 0h3m2 0h1m3 0h4m2 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h11m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h5m2 0h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h1m2 0h2m1 0h3m4 0h2m3 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h2m4 0h2m5 0h1m1 0h2M1 9.5h1m1 0h5m2 0h1m1 0h7m4 0h3m1 0h5M1 10.5h1m2 0h2m2 0h3m1 0h1m2 0h1m1 0h1m1 0h2m3 0h1m2 0h2m1 0h2m1 0h1M4 11.5h4m2 0h3m3 0h1m1 0h2m1 0h3m2 0h2m1 0h1m1 0h2M4 12.5h2m2 0h3m4 0h1m1 0h1m3 0h3m2 0h2m1 0h4M1 13.5h1m1 0h1m1 0h6m1 0h1m5 0h1m2 0h3m1 0h2m1 0h3m1 0h1M1 14.5h1m1 0h2m5 0h2m3 0h3m2 0h1m3 0h1m1 0h3m1 0h1m1 0h2M3 15.5h1m2 0h2m2 0h1m2 0h1m9 0h1m2 0h3m2 0h2M1 16.5h2m3 0h1m3 0h2m2 0h1m2 0h1m4 0h7m2 0h1M1 17.5h2m1 0h1m1 0h4m1 0h3m1 0h1m2 0h1m4 0h1m1 0h2m1 0h2m3 0h1M2 18.5h2m1 0h1m2 0h2m4 0h2m3 0h3m1 0h2m2 0h2m1 0h2m1 0h1M5 19.5h3m1 0h1m1 0h1m2 0h3m1 0h2m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2M8 20.5h2m1 0h1m1 0h1m1 0h3m1 0h2m1 0h3m3 0h6M4 21.5h1m1 0h2m2 0h1m1 0h1m1 0h3m1 0h1m2 0h3m1 0h2m2 0h2M1 22.5h2m1 0h3m2 0h4m2 0h2m2 0h2m1 0h1m1 0h1m1 0h2m2 0h1m2 0h1M1 23.5h1m1 0h2m2 0h2m2 0h1m1 0h2m1 0h2m9 0h2m3 0h1M1 24.5h1m2 0h1m4 0h1m1 0h4m1 0h2m1 0h1m2 0h1m2 0h2m1 0h1m1 0h2m1 0h1M1 25.5h1m4 0h3m2 0h1m1 0h1m2 0h4m1 0h1m1 0h1m1 0h5m3 0h1M9 26.5h1m4 0h2m1 0h1m1 0h7m3 0h1m1 0h1m1 0h1M1 27.5h7m2 0h1m3 0h4m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m1 0h2M1 28.5h1m5 0h1m1 0h3m4 0h1m4 0h5m3 0h3m1 0h1M1 29.5h1m1 0h3m1 0h1m1 0h1m2 0h2m4 0h1m1 0h4m1 0h6M1 30.5h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h2m1 0h1m5 0h1m2 0h1m1 0h3M1 31.5h1m1 0h3m1 0h1m1 0h1m3 0h4m4 0h2m1 0h1m2 0h2m1 0h2M1 32.5h1m5 0h1m2 0h2m1 0h5m2 0h1m1 0h2m5 0h3M1 33.5h7m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m3 0h2m1 0h2m1 0h1m1 0h1"/></svg>
+</div>
+        <p>เปิดกล้องมือถือแล้วสแกน จะเข้าหน้าให้ดาวของงานนี้ทันที ไม่ต้องล็อกอิน</p>
+        <span class="nxrq-live"><i aria-hidden="true"></i>รอคะแนน… หน้าต่างนี้จะเปลี่ยนเองเมื่อผู้แจ้งส่ง</span>
+        <div class="nxrq-row">
+          <button type="button" class="nxr-btn" title="เปิดเมนูแชร์ของเครื่อง เช่น ส่งเข้า LINE ของผู้แจ้ง — แสดงเฉพาะเครื่องที่รองรับ (มือถือ)">แชร์ลิงก์</button>
+          <button type="button" class="nxr-btn" title="ไฟล์ PNG มีเลขที่ใบกำกับ ผู้แจ้งเปิดแอปสแกนแล้วเลือกรูปจากคลังภาพได้">บันทึกรูป QR</button>
+          <button type="button" class="nxr-btn">คัดลอกลิงก์</button>
+          <button type="button" class="nxr-btn" data-close>ไว้ทีหลัง</button>
+        </div>
+        <div class="nxrq-foot">ทำงานบนมือถือ: กด "แชร์ลิงก์" ส่งเข้า LINE ของผู้แจ้งได้เลย · ปิดหน้าต่างไปก่อนได้ เปิด QR นี้อีกครั้งได้จากปุ่มในหน้าคำร้อง และผู้แจ้งสแกน QR บนใบรับแจ้งได้เหมือนกัน</div>
+      </div>
+      <div data-v="dlgdone" class="nxrq-done" hidden>
+        <small class="k" translate="no">RQ-20261012-0001</small>
+        <span class="nxrq-stars" role="img" aria-label="4 จาก 5 ดาว"><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="on" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24" class="off" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span>
+        <h2>ได้รับคะแนน 4/5 แล้ว</h2>
+        <p>“แก้ไวมากค่ะ ขอบคุณที่ช่วยยกเครื่องลงไปให้”</p>
+        <div class="nxrq-row"><button type="button" class="nxr-btn pri" data-close>เสร็จ</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const R = document.documentElement;
+let cur = "dlg";
+function show(s) {
+  cur = s;
+  document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+  document.querySelectorAll("[data-v]").forEach((el) => { el.hidden = !el.dataset.v.split(" ").includes(s); });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s);
+  if (e.target.closest("[data-close]")) show(cur === "dlgdone" ? "rated" : "wait");
+  if (e.target.closest("[data-open]")) show("dlg");
+});
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : true) R.classList.add("dark");
+show(location.hash.slice(1) || "dlg");
+</script>

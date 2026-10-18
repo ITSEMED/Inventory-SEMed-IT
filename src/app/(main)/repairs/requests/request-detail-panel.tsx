@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition, type CSSProperties, type ReactNode 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Ban, Check, CirclePause, Printer, RotateCcw, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Check, CirclePause, Printer, QrCode, RotateCcw, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,7 @@ import { ConvertToTicketDialog } from "./convert-to-ticket-dialog";
 import { useTicketLabels } from "./ticket-labels";
 import { fmtRelDue, slaProgress } from "./list-logic";
 import { quickActionsFor, stageVar, type QuickAction } from "./quick-actions";
+import { RequestRatingQrDialog, Stars, type RequestRating } from "@/components/service-desk/request-rating-qr-dialog";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 
@@ -69,7 +70,7 @@ const ACTION_ICON: Record<QuickAction["kind"], ReactNode> = {
  * ลำดับการอ่าน: อาการ → ใครแจ้ง ที่ไหน → อยู่ขั้นไหน + ทำอะไรต่อ → เวลาที่เหลือ → ที่เหลือเป็นแถวคู่สูงเท่ากัน
  * แบบที่อนุมัติ: docs/mockups/requests-board-nx-minimal.html
  */
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, hadPause, onCommentsChanged }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, hadPause, rating = null, collectRating = false, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
   /** เคยถูกยกระดับเป็นเหตุขัดข้องระบบ (KPI M3) ไปแล้วหรือยัง — null = ยังไม่เคย */
   existingIncidentId?: number | null;
@@ -77,6 +78,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   streamOptions?: { code: string; name: string }[];
   /** เคยเข้าขั้น "รออะไหล่" จริงไหม (มีช่วงหยุดนาฬิกา) — ใช้บอกบนรางว่าขั้นนั้นผ่านจริงหรือไม่ได้ใช้ */
   hadPause?: boolean;
+  /** คะแนนที่ผู้แจ้งให้ (null = ยังไม่ให้) */
+  rating?: (RequestRating & { ratedAt: string | null }) | null;
+  /** ช่องรับงานนี้เปิดเก็บคะแนนไหม (RequestStream.collectRating) — ปิด = ไม่มี QR ให้คะแนน */
+  collectRating?: boolean;
   onCommentsChanged?: () => void;
 }) {
   const router = useRouter();
@@ -92,6 +97,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const [escalateCategory, setEscalateCategory] = useState<IncidentCategory>("network");
   const [descExpanded, setDescExpanded] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const descIsLong = (request.description ?? "").length > 110 || (request.description ?? "").includes("\n");
 
   // นาฬิกาสำหรับ SLA — เริ่มที่ null แล้วเซ็ตหลัง mount (Date.now() ฝั่ง server กับ client ไม่ตรงกัน = hydration mismatch)
@@ -118,6 +124,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   // เวลาที่ระบบเก็บจริงมีแค่ 3 จุด — ขั้นที่ไม่มีเวลาห้ามเดา
   const timeOf = (key: string) => (key === "new" ? request.createdAt : key === "reviewing" ? request.respondedAt : key === "closed" ? request.closedAt : null);
   const declined = isDeclinedRequest(request);
+  const reporterFirstName = request.reporterName.split(" ")[0] || request.reporterName;
   // หลักฐานว่าใบนี้เคยอยู่ขั้นนั้นจริง — เดิมทุกขั้นที่อยู่ก่อนขั้นปัจจุบันขึ้น "ผ่านแล้ว" หมด ใบที่ปิดตรงจากขั้นตรวจสอบจึงดูเหมือน
   // เคยรออะไหล่และส่งซ่อม · null = ระบบไม่ได้เก็บไว้ (ขั้นรอทดสอบของ HIS/CRM) แสดงเป็น "—" ไม่เดา
   const evidenceOf = (key: string): boolean | null =>
@@ -155,8 +162,21 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     if (reason == null) return;
     apply(() => declineRequest(request.id, reason), `ปิดคำร้อง ${request.requestNo} (ไม่รับดำเนินการ)`);
   }
+  // QR ให้คะแนน: เฉพาะช่องที่เปิดเก็บคะแนน มีลิงก์ติดตาม และไม่ใช่ใบที่ไม่รับดำเนินการ (API ปฏิเสธใบพวกนั้นอยู่แล้ว)
+  const canRate = collectRating && !!request.trackToken && !declined;
   function runAction(a: QuickAction) {
     if (a.kind === "ticket") { setConvertOpen(true); return; }
+    if (a.status === "closed") {
+      // ปิดงานสำเร็จ → เปิด QR ให้ผู้แจ้งสแกนทันที (ผู้แจ้งมักยืนอยู่ตรงนั้นตอนแก้เสร็จ)
+      start(async () => {
+        const r = await updateRequestStatus(request.id, "closed");
+        if (!r.success) { toast.error(r.error ?? "ผิดพลาด"); return; }
+        toast.success("ปิดงานแล้ว");
+        router.refresh();
+        if (canRate) setQrOpen(true);
+      });
+      return;
+    }
     if (a.kind === "decline") { void onDecline(); return; }
     if (a.kind === "take") {
       // มอบหมายก่อนเสมอ: ถ้ามอบหมายไม่ผ่านจะไม่เปลี่ยนสถานะ
@@ -357,7 +377,23 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </>
               ) : closed ? (
                 <>
-                  <p>งานนี้ปิดแล้ว</p>
+                  {canRate && !rating ? (
+                    <p className="nxrq-wait"><i aria-hidden="true" />งานนี้ปิดแล้ว · คุณ{reporterFirstName}ยังไม่ได้ให้คะแนน</p>
+                  ) : <p>งานนี้ปิดแล้ว</p>}
+                  {rating && (
+                    <div className="nxrq-rate">
+                      <Stars value={rating.value} />
+                      <b>คะแนนจากผู้แจ้ง {rating.value}/5{rating.ratedAt && <small>{SHORT_DT.format(new Date(rating.ratedAt))}</small>}</b>
+                      {rating.comment && <q>{rating.comment}</q>}
+                    </div>
+                  )}
+                  {canRate && !rating && (
+                    <button type="button" className="nxr-do pri" onClick={() => setQrOpen(true)}>
+                      <span className="ic"><QrCode aria-hidden="true" /></span>
+                      <span><b>แสดง QR ให้ผู้แจ้งให้คะแนน</b><span className="d">ยื่นจอให้สแกนด้วยมือถือ ให้ 1–5 ดาว ใช้ไม่ถึงนาที</span></span>
+                      <span className="go" aria-hidden="true" />
+                    </button>
+                  )}
                   <button type="button" className="nxr-do" disabled={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}>
                     <span className="ic"><RotateCcw aria-hidden="true" /></span>
                     <span><b>เปิดเคสนี้ใหม่</b><span className="d">กลับไปขั้นกำลังตรวจสอบ นาฬิกา SLA เดินต่อ</span></span>
@@ -377,6 +413,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </>
               )}
             </div>
+            {canRate && request.trackToken && (
+              <RequestRatingQrDialog open={qrOpen} onOpenChange={setQrOpen} requestNo={request.requestNo} trackToken={request.trackToken}
+                reporterFirstName={reporterFirstName} rating={rating} />
+            )}
             {request.streamCode === "it_support" && !request.convertedTicket && (
               <ConvertToTicketDialog request={{ id: request.id, reporterName: request.reporterName }} vendorNames={vendorNames} open={convertOpen} onOpenChange={setConvertOpen} />
             )}
