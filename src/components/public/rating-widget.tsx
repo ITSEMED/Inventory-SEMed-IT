@@ -18,11 +18,15 @@ export function RatingWidget({
   endpoint,
   existingRating,
   existingComment,
+  id,
 }: {
   /** เส้นทาง API เต็ม เช่น `/api/track/${trackToken}/rate` หรือ `/api/track-design/${trackToken}/rate` */
   endpoint: string;
   existingRating: number | null;
   existingComment: string | null;
+  /** id ของ section — หน้าติดตามใช้ "rate" ให้ QR ตอนปิดงาน (/track/<token>#rate) เลื่อนมาที่ดาว
+   *  ต้องใส่ที่ section ตรง ๆ ห้ามห่อ div: nx-public.css ซ่อนคอลัมน์ข้างเมื่อไม่มี .nxtk-act เป็นลูกโดยตรง */
+  id?: string;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState(0);
@@ -35,7 +39,7 @@ export function RatingWidget({
     const finalRating = submitted ? rating : existingRating!;
     const finalComment = submitted ? comment : existingComment;
     return (
-      <section className="nxtk-act">
+      <section className="nxtk-act" id={id} style={id ? { scrollMarginTop: 16 } : undefined}>
         <h2>ขอบคุณสำหรับการให้คะแนน</h2>
         <div className="nxtk-stars" role="img" aria-label={`${finalRating} จาก 5 ดาว ${RATING_WORDS[finalRating] ?? ""}`}>
           {[1, 2, 3, 4, 5].map((n) => (
@@ -77,7 +81,7 @@ export function RatingWidget({
   }
 
   return (
-    <section className="nxtk-act">
+    <section className="nxtk-act" id={id} style={id ? { scrollMarginTop: 16 } : undefined}>
       <h2>งานนี้เป็นอย่างไรบ้าง</h2>
       <p>ให้คะแนนการบริการครั้งนี้ — 1 ดาว = ต้องปรับปรุง · 5 ดาว = ดีมาก</p>
       <div className="nxtk-stars" role="group" aria-label="คะแนน">

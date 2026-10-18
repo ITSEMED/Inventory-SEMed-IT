@@ -280,13 +280,12 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
 
         {/* id="rate": QR ให้คะแนนที่เจ้าหน้าที่ยื่นให้ตอนปิดงานชี้มาที่ /track/<token>#rate — เปิดแล้วเลื่อนมาที่ดาวเลย */}
         {completed && !request.declined && request.trackToken && (
-          <div id="rate" style={{ scrollMarginTop: 16 }}>
-            <RatingWidget
-              endpoint={`/api/track/${request.trackToken}/rate`}
-              existingRating={request.rating}
-              existingComment={request.ratingComment}
-            />
-          </div>
+          <RatingWidget
+            id="rate"
+            endpoint={`/api/track/${request.trackToken}/rate`}
+            existingRating={request.rating}
+            existingComment={request.ratingComment}
+          />
         )}
 
         <TrackFolds>
