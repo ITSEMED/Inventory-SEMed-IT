@@ -199,6 +199,33 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
             ))}
           </section>
 
+          {/* ผู้ใช้สั่ง 2569-10-18: ย้ายขึ้นมาไว้เหนือการ์ดทรัพย์สิน IT ทั้งหมด (เดิมอยู่แถวล่างคู่กับ KPI) */}
+          <article className="nx-card nx-rv" id="nxd-h" style={{ "--i": 2 } as React.CSSProperties} aria-labelledby="nxd-c6">
+            <h2 id="nxd-c6">สุขภาพข้อมูล &amp; แจ้งเตือน</h2>
+            <p className="nx-big">{data.health ? `${data.health.score}%` : "—"}<small>ข้อมูลครบ</small></p>
+            <p className="nx-note">{data.health ? `${fmt(data.health.issues)} จุดยังต้องตรวจ · ` : "ตรวจสุขภาพข้อมูลไม่สำเร็จ · "}แจ้งเตือนทั้งหมด {fmt(alertTotal)} รายการ</p>
+            <div className="nxd-health">
+              <Link href="/health" aria-label={`สุขภาพข้อมูล ${data.health?.score ?? "-"} เปอร์เซ็นต์`}>
+                <svg viewBox="0 0 128 128" aria-hidden="true">
+                  <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} style={{ stroke: "rgb(var(--nx-w) / 0.08)" }} />
+                  {data.health && (
+                    <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 52 * (data.health.score / 100)} ${2 * Math.PI * 52}`} transform="rotate(-90 64 64)"
+                      style={{ stroke: data.health.score >= 80 ? "var(--nx-ok)" : data.health.score >= 60 ? "var(--nx-warn)" : "var(--nx-crit)", filter: "drop-shadow(0 0 6px currentColor)" }} />
+                  )}
+                  <text x={64} y={70} textAnchor="middle" style={{ fill: "var(--nx-text)", fontSize: 22, fontWeight: 300 }}>{data.health ? `${data.health.score}%` : "—"}</text>
+                </svg>
+              </Link>
+              <div className="nxd-stack">
+                {([["critical", "เร่งด่วน", "crit"], ["warning", "เตือน", "warn"], ["info", "งานค้าง", "info"]] as const).map(([k, label, tone]) => (
+                  <Link key={k} href="/alerts" className={`c-${tone}`}>
+                    <span className="l"><span>{label}</span><b>{fmt(data.alertCounts[k])}</b></span>
+                    <span className="t"><i style={{ width: `${alertTotal ? (data.alertCounts[k] / alertTotal) * 100 : 0}%` }} /></span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </article>
+
           <section className="nx-hero nx-rv" style={{ "--i": 2 } as React.CSSProperties} aria-labelledby="nxd-hk">
             <p className="nx-k" id="nxd-hk">ทรัพย์สิน IT ทั้งหมด</p>
             <p className="nx-num"><b>{fmt(shown)}</b><span>ชิ้น</span></p>
@@ -316,7 +343,7 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
               </article>
             </div>
 
-            <div className="nxd-row2">
+            <div className="nxd-row2 solo">
               <article className="nx-card" id="nxd-kpi" aria-labelledby="nxd-c5">
                 <h2 id="nxd-c5">KPI เดือน{data.kpi ? `${MONTH_TH[data.kpi.month - 1]} ${data.kpi.year + 543}` : "นี้"}</h2>
                 {data.kpi ? (
@@ -345,32 +372,6 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
                   <p className="nxd-empty">โหลดสรุป KPI ไม่สำเร็จ — ดูที่หน้า KPI</p>
                 )}
                 <Link className="nxd-more" href="/kpi">ดูภาพรวม KPI →</Link>
-              </article>
-
-              <article className="nx-card" id="nxd-h" aria-labelledby="nxd-c6">
-                <h2 id="nxd-c6">สุขภาพข้อมูล &amp; แจ้งเตือน</h2>
-                <p className="nx-big">{data.health ? `${data.health.score}%` : "—"}<small>ข้อมูลครบ</small></p>
-                <p className="nx-note">{data.health ? `${fmt(data.health.issues)} จุดยังต้องตรวจ · ` : "ตรวจสุขภาพข้อมูลไม่สำเร็จ · "}แจ้งเตือนทั้งหมด {fmt(alertTotal)} รายการ</p>
-                <div className="nxd-health">
-                  <Link href="/health" aria-label={`สุขภาพข้อมูล ${data.health?.score ?? "-"} เปอร์เซ็นต์`}>
-                    <svg viewBox="0 0 128 128" aria-hidden="true">
-                      <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} style={{ stroke: "rgb(var(--nx-w) / 0.08)" }} />
-                      {data.health && (
-                        <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 52 * (data.health.score / 100)} ${2 * Math.PI * 52}`} transform="rotate(-90 64 64)"
-                          style={{ stroke: data.health.score >= 80 ? "var(--nx-ok)" : data.health.score >= 60 ? "var(--nx-warn)" : "var(--nx-crit)", filter: "drop-shadow(0 0 6px currentColor)" }} />
-                      )}
-                      <text x={64} y={70} textAnchor="middle" style={{ fill: "var(--nx-text)", fontSize: 22, fontWeight: 300 }}>{data.health ? `${data.health.score}%` : "—"}</text>
-                    </svg>
-                  </Link>
-                  <div className="nxd-stack">
-                    {([["critical", "เร่งด่วน", "crit"], ["warning", "เตือน", "warn"], ["info", "งานค้าง", "info"]] as const).map(([k, label, tone]) => (
-                      <Link key={k} href="/alerts" className={`c-${tone}`}>
-                        <span className="l"><span>{label}</span><b>{fmt(data.alertCounts[k])}</b></span>
-                        <span className="t"><i style={{ width: `${alertTotal ? (data.alertCounts[k] / alertTotal) * 100 : 0}%` }} /></span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
               </article>
             </div>
           </div>
