@@ -74,6 +74,9 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
     preparedBy,
     docSlug: "software-compliance",
     generatedAt: asOfLabel,
+    // ช่องเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ — 1 ใน 6 รายงานที่ยื่นผู้บริหาร (ผู้ใช้เลือก 2569-10-18)
+    signoff: true,
+    signDate: asOfLabel,
     logo: true,
     filterSummary: `ใบสิทธิ์ที่ใช้งานอยู่ ${summary.licenses} ใบ ${summary.plans} แผน · ไม่รวมที่ยกเลิกแล้ว ${cancelledCount} ใบ`,
     kpis: [

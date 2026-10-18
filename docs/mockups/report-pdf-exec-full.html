@@ -1,0 +1,462 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายงานผู้บริหารฉบับเต็ม</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&family=Geist:wght@400;500&family=Noto+Sans+Thai:wght@400;500&display=swap">
+<style>
+/* รายงาน PDF (ReportSpec) — หน้าสรุปแบบใหม่ ผู้ใช้ทบทวนกับ Claude 2569-10-18
+   ตัดสินแล้ว: เทียบงวดก่อนทุกรายงานที่มีช่วงเวลา · ลายเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ เฉพาะรายงานผู้บริหาร 6 ตัว
+   อ่านได้ทั้งกระดาษ A4 และมือถือ · กล่องหน้ากระดาษจำลอง A4 (595×842pt) ด้วยฟอนต์ Sarabun เหมือน PDF จริง · ตัวเลขเป็นตัวอย่าง */
+:root { --page-bg: #e9ecef; --page-fg: #17251d; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: monospace; }
+:root.dark { --page-bg: #101312; --page-fg: #e9efe9; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*
+ * ธีมดาร์กมินิมอล (nx) — ส่วนกลางที่ทุกหน้าในธีมนี้ใช้ร่วมกัน (ADR 0025 · DESIGN.md §15)
+ * .nasx = รากของธีม (ชื่อมาจากหน้าแรกที่ใช้คือ /network/nas — คงชื่อไว้ ไม่เปลี่ยน) · ทุก class ขึ้นต้น nx-
+ * ตามโหมดสว่าง/มืดของแอป (.dark บน html) · สีสดมีไว้บอกสถานะเท่านั้น
+ * ไฟล์นี้มีเฉพาะ token + ชิ้นส่วนพื้นฐาน — ของเฉพาะหน้าอยู่ในไฟล์ของหน้านั้น
+ *   (components/storage/nas-dark.css, components/dashboard/nx-dashboard.css) และต้อง import ไฟล์นี้ก่อนเสมอ
+ * กับดัก: reset ปุ่มต้องเป็น :where(button) (specificity ต่ำ) · SVG ห้ามใส่ var() ใน presentation attribute ให้ใช้ style
+ */
+.nasx, .nxs {
+  /* โทนสว่าง (ค่าเริ่มต้น) ตามโหมดสว่างของแอป · ตัวเครื่อง NAS ยังเป็นไทเทเนียมเข้มทั้งสองโหมดเพราะเป็นภาพของ "ของจริง" */
+  color-scheme: light;
+  --nx-w: 15 20 30; /* สีฐานของการวางทับ: ดำเย็นในโหมดสว่าง / ขาวในโหมดมืด */
+  --nx-bg: #f3f5f8;
+  --nx-surface: #ffffff;
+  --nx-line: rgb(var(--nx-w) / 0.12);
+  --nx-line-hi: rgb(var(--nx-w) / 0.24);
+  --nx-text: #0f1419;
+  --nx-soft: #394352;
+  --nx-muted: #566070;
+  --nx-ok: #096848;
+  --nx-warn: #914d00;
+  --nx-crit: #b32d2d;
+  --nx-info: #1d5fd0;
+  --nx-inv: #151a22;
+  --nx-inv-text: #ffffff;
+  --nx-num-a: #0b0f16;
+  --nx-num-b: #657083;
+  --nx-num-watch-a: #6b3a00;
+  --nx-num-low-a: #7f1d1d;
+  --nx-fill-a: #9aa5b5;
+  --nx-fill-b: #1b2330;
+  /* chart series colors: 8 fixed slots, order must not change (validated for color-blind separation in both modes) - use via data-c / --c */
+  --nx-c1: #2a78d6; --nx-c2: #eb6834; --nx-c3: #1baf7a; --nx-c4: #eda100; --nx-c5: #e87ba4; --nx-c6: #008300; --nx-c7: #6250d6; --nx-c8: #e34948;
+  --nx-c0: #a3acb9;
+  --nx-card-a: #ffffff;
+  --nx-card-b: #f7f9fc;
+  --nx-card-edge: rgb(var(--nx-w) / 0.9);
+  --nx-halo: rgba(60, 100, 170, 0.12);
+  /* สีบนตัวเครื่อง (ไม่เปลี่ยนตามโหมด) */
+  --nx-d-text: #f4f5f7;
+  --nx-d-muted: #8a8f99;
+  --nx-d-ok: #34d399;
+  --nx-d-warn: #ffb340;
+  --nx-d-crit: #ff5d55;
+  --nx-d-info: #9ec1ff;
+  --nx-tone: var(--nx-ok);
+  --nx-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* ชั้นความสูงของพื้นผิว (แสง/เงา) — โหมดสว่างใช้เงาจริง โหมดมืดใช้เส้นแสงด้านบน + เงาดำ */
+  --nx-sh-c: 15 20 30;
+  --nx-sh-1: 0 1px 2px rgb(15 20 30 / 0.06), 0 10px 26px -14px rgb(15 20 30 / 0.20);
+  --nx-sh-2: 0 2px 4px rgb(15 20 30 / 0.07), 0 18px 40px -16px rgb(15 20 30 / 0.28);
+  --nx-sh-pop: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38);
+  --nx-sh-btn: 0 1px 2px rgb(15 20 30 / 0.10);
+  --nx-spot: rgb(40 90 200 / 0.05);
+  --nx-spot-edge: rgb(40 90 200 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.9);
+}
+.nasx {
+  /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
+  position: relative;
+  color: var(--nx-text);
+  padding: 16px clamp(0px, 2vw, 24px) 32px;
+  line-height: 1.6;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif;
+  font-size: 15px;
+}
+/* chart series slot -> --c (set on a mark or on a chart container; marks read var(--c, var(--nx-c1))) */
+.nasx [data-c="0"] { --c: var(--nx-c0); } .nasx [data-c="1"] { --c: var(--nx-c1); } .nasx [data-c="2"] { --c: var(--nx-c2); }
+.nasx [data-c="3"] { --c: var(--nx-c3); } .nasx [data-c="4"] { --c: var(--nx-c4); } .nasx [data-c="5"] { --c: var(--nx-c5); }
+.nasx [data-c="6"] { --c: var(--nx-c6); } .nasx [data-c="7"] { --c: var(--nx-c7); } .nasx [data-c="8"] { --c: var(--nx-c8); }
+.dark .nasx, .dark .nxs {
+  color-scheme: dark;
+  --nx-w: 255 255 255;
+  --nx-bg: #060709;
+  --nx-surface: #0e0f12;
+  --nx-text: #f4f5f7;
+  --nx-soft: #b9bec8;
+  --nx-muted: #8a8f99;
+  --nx-ok: #34d399;
+  --nx-warn: #ffb340;
+  --nx-crit: #ff5d55;
+  --nx-info: #9ec1ff;
+  --nx-inv: #f4f5f7;
+  --nx-inv-text: #0a0a0a;
+  --nx-num-a: #ffffff;
+  --nx-num-b: #8a90a0;
+  --nx-num-watch-a: #fff3d6;
+  --nx-num-low-a: #ffe1de;
+  --nx-fill-a: #5d6370;
+  --nx-fill-b: #e9ecf2;
+  --nx-c1: #3987e5; --nx-c2: #d95926; --nx-c3: #199e70; --nx-c4: #c98500; --nx-c5: #d55181; --nx-c6: #008300; --nx-c7: #9085e9; --nx-c8: #e66767;
+  --nx-c0: #5d6370;
+  --nx-card-a: rgb(var(--nx-w) / 0.045);
+  --nx-card-b: rgb(var(--nx-w) / 0.012);
+  --nx-card-edge: rgb(var(--nx-w) / 0.06);
+  --nx-halo: rgba(150, 170, 210, 0.13);
+  --nx-sh-c: 0 0 0;
+  --nx-sh-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --nx-sh-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 22px 46px -18px rgb(0 0 0 / 0.95);
+  --nx-sh-pop: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --nx-sh-btn: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --nx-spot: rgb(255 255 255 / 0.055);
+  --nx-spot-edge: rgb(255 255 255 / 0.42);
+  --nx-top-hi: rgb(255 255 255 / 0.16);
+}
+.nasx * { box-sizing: border-box; }
+.nasx :where(h2, p, ul) { margin: 0; padding: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
+.nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1560px; margin-inline: auto; }
+
+.nx-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.nx-name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.nx-meta { color: var(--nx-muted); font-size: 13px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; font-weight: 500; }
+.nx-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-tone); box-shadow: 0 0 10px var(--nx-tone); animation: nx-breathe 2.6s ease-in-out infinite; }
+
+.nx-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.nx-k { color: var(--nx-muted); font-size: 14px; letter-spacing: 0.08em; }
+.nx-num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.nx-num b { font-weight: 200; font-size: clamp(88px, 20vw, 200px); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nx-num.watch b { background-image: linear-gradient(180deg, var(--nx-num-watch-a) 20%, var(--nx-warn) 100%); }
+.nx-num.low b { background-image: linear-gradient(180deg, var(--nx-num-low-a) 20%, var(--nx-crit) 100%); }
+.nx-num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--nx-muted); }
+.nx-sub { color: var(--nx-soft); font-size: clamp(15px, 2.2vw, 18px); }
+.nx-sub b { font-weight: 500; color: var(--nx-text); }
+.nx-gap { color: var(--nx-muted); font-size: 14px; min-height: 22px; }
+
+.nx-banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--nx-surface)); font-weight: 500; }
+.nx-banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+
+.nx-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+.nx-seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); transition: background 0.2s, color 0.2s; }
+.nx-seg button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nx-chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); transition: background 0.2s; }
+.nx-chip:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nx-chip:disabled { color: var(--nx-muted); border-color: var(--nx-line); cursor: not-allowed; }
+
+.nx-cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .nx-cards { grid-template-columns: minmax(0, 1fr); } }
+.nx-card { position: relative; isolation: isolate; min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); transition: box-shadow .3s; }
+@media (max-width: 560px) { .nx-card { padding: 20px; } }
+.nx-card h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nx-big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.nx-big small { font-size: 0.34em; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 10px; }
+.nx-note { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nx-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.nx-cgrid { stroke: rgb(var(--nx-w) / 0.06); stroke-width: 1; fill: none; }
+.nx-ax { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nx-crosst { font-size: 13px; font-weight: 500; fill: var(--nx-text); }
+.nx-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--nx-muted); font-size: 13px; }
+.nx-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nx-lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.nx-dp { background: var(--nx-inv); }
+.nx-dd { background: rgb(var(--nx-w) / 0.16); }
+.nx-dx { border: 1px dashed var(--nx-crit); }
+
+.nx-list { list-style: none; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nx-list h2 { padding: 22px 24px 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nx-row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--nx-line); transition: background 0.15s; }
+.nx-row:hover, .nx-row.hl { background: rgb(var(--nx-w) / 0.045); }
+.nx-rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nx-rm { flex: 1; min-width: 0; }
+.nx-rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nx-rm span { color: var(--nx-muted); font-size: 13px; }
+.nx-rt { flex: none; text-align: right; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); min-width: 52px; }
+.nx-rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--nx-ok)); }
+.nx-rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.nx-rs.warn { --c: var(--nx-warn); }
+.nx-rs.crit { --c: var(--nx-crit); }
+@media (max-width: 560px) {
+  .nx-row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; }
+  .nx-rt { margin-left: auto; }
+  .nx-rs { min-width: 0; }
+  .nx-rm { flex-basis: calc(100% - 50px); }
+}
+.nx-foot { text-align: center; color: var(--nx-muted); font-size: 13px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.nx-rv { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(18px); } }
+/* ── เข้าหน้า (อัตโนมัติทุกหน้าในธีม) ──
+   ส่วนที่เป็นลูกโดยตรงของกล่องหน้า (.nx-wrap หรือกล่องที่ใส่ .nx-enter) ลอยขึ้นไล่ลำดับจากบนลงล่าง
+   การ์ดใบที่ 2 เป็นต้นไปในแถวเดียวกันเหลื่อมตามอีกเล็กน้อย · กำหนดลำดับเองได้ด้วย --i · ไม่เอาใส่ .nx-still
+   ใช้ :where() ให้ specificity ต่ำ — ไฟล์ของหน้าทับได้ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว (กฎด้านล่าง) */
+.nasx :where(.nx-wrap, .nx-enter) > :where(:not(.nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, var(--nx-row, 0)) * 110ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(2)) { --nx-row: 1; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(3)) { --nx-row: 2; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(4)) { --nx-row: 3; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(5)) { --nx-row: 4; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(6)) { --nx-row: 5; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(:nth-child(n + 7)) { --nx-row: 6; }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 2):not(.nx-rv, .nx-still)) { animation: nx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--nx-row, 0) * 110ms + 90ms); }
+.nasx :where(.nx-wrap, .nx-enter) > :where(*) > :where(.nx-card, .nx-hero, .nx-list):where(:nth-child(n + 3):not(.nx-rv, .nx-still)) { animation-delay: calc(var(--nx-row, 0) * 110ms + 180ms); }
+@keyframes nx-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes nx-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .nasx *, .nasx *::before, .nasx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ตัวเลขพระเอกเต้นเบา ๆ เมื่อค่าเข้าเขตเตือน */
+.nx-pulse .nx-num b { animation: nx-pulse 2.4s ease-in-out infinite; }
+@keyframes nx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nx-pulse .nx-num b { animation: none !important; } }
+/* โครงร่างตอนกำลังโหลด (loading.tsx ของหน้าในธีมนี้) — แสงกวาดสีกลาง ไม่ใช้สี accent ของธีม Nexus */
+.nx-sk { display: block; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nx-sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--nx-w) / 0.07), transparent); animation: nx-sweep 1.6s ease-in-out infinite; }
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* ── แสงบนการ์ด: สปอตไลต์ตามเมาส์ (ขอบสว่างเฉพาะช่วงใกล้เคอร์เซอร์ + แสงจางในเนื้อการ์ด) ──
+   --mx/--my ตั้งโดย <NxFx /> (components/nx/nx-fx.tsx) · ไม่มีเมาส์/ลดการเคลื่อนไหว = ไม่ทำงาน */
+.nx-card::before, .nx-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nx-card::before { padding: 1px; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot-edge), transparent 62%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; z-index: 2; }
+.nx-card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--nx-spot), transparent 65%); z-index: 0; }
+@media (hover: hover) { .nx-card:hover::before, .nx-card:hover::after { opacity: 1; } .nx-card:hover { box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-2); } }
+@media (prefers-reduced-motion: reduce) { .nx-card::before, .nx-card::after { display: none; } }
+/* ปุ่ม/แคปซูลของธีม: นูนเล็กน้อย กดแล้วจม */
+.nx-chip, .nx-pill { box-shadow: var(--nx-sh-btn); }
+.nx-chip { transition: background .2s, transform .12s, box-shadow .2s; }
+.nx-chip:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: none; }
+
+/* ── เมนูแบบเลื่อนลงของตัวควบคุมกลาง (ui/select, ui/dropdown-menu) เมื่ออยู่ในหน้าธีม nx ──
+   เมนูถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) และกำหนดสีเองในกฎนี้
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) */
+body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #ffffff; --nxp-line: rgb(15 20 30 / 0.14); --nxp-text: #0f1419; --nxp-muted: #566070; --nxp-hi: rgb(15 20 30 / 0.07);
+  background: var(--nxp-bg) !important; border: 1px solid var(--nxp-line) !important; border-radius: 18px !important; padding: 6px !important;
+  color: var(--nxp-text); backdrop-filter: none !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+}
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] > :is([role="listbox"], [role="menu"]) {
+  --nxp-bg: #15171b; --nxp-line: rgb(255 255 255 / 0.13); --nxp-text: #f4f5f7; --nxp-muted: #8a8f99; --nxp-hi: rgb(255 255 255 / 0.09);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) {
+  min-height: 38px; border-radius: 12px; font-size: 14px; color: var(--nxp-text);
+}
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"])[data-highlighted] {
+  background: var(--nxp-hi) !important; color: var(--nxp-text) !important;
+}
+/* รายการที่ย้อนไม่ได้ในเมนู (className="text-destructive") — กฎสีข้างบนทับคลาสนี้ จึงต้องตั้งสีแดงของธีม nx ให้เอง ทั้งตอนปกติและตอนชี้ */
+body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #b32d2d !important; }
+.dark body:has(.nasx) [data-radix-popper-content-wrapper] [role="menuitem"].text-destructive { color: #ff5d55 !important; }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) svg { color: var(--nxp-text); }
+body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role="menu"]) .text-muted-foreground { color: var(--nxp-muted); }
+@media (max-width: 860px) {
+  body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
+}
+
+/* ── <select> แบบเนทีฟของเบราว์เซอร์ (เช่น ตัวกรองหน้า /logs) ──
+   ช่องใช้พื้นโปร่ง rgb(var(--nx-w) / .04) เบราว์เซอร์จึงวาดรายการที่กางออกบนพื้นขาว แต่ตัวอักษรเป็นสีอ่อนของธีมมืด
+   → ตัวเลือกอ่านไม่ออก · ตั้งพื้นทึบและสีตัวอักษรให้ <option> เอง (ตามโหมดสี) */
+.nasx select { color-scheme: inherit; }
+.nasx select option, .nasx select optgroup { background-color: var(--nx-surface); color: var(--nx-text); }
+
+/* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
+   ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน
+   วิธี: ตั้งค่า token ของธีมเดิม (--primary, --svc, --ring, --card, --border …) ใหม่เป็นสีกลางเฉพาะในกล่องนี้
+   ตัวควบคุมกลางข้างใน (Field, Input, Select, DatePicker, ปุ่ม) จึงเปลี่ยนตามเองโดยไม่ต้องแก้ทีละตัว
+   หน้าธีมเดิมไม่กระทบ (ไม่มี .nasx ในหน้า) · แบบ: docs/mockups/design-nx-minimal.html */
+body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --svc: var(--primary); --svc-soft: var(--primary); --svc-ink: var(--primary-foreground);
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+  --nxp-line: rgb(15 20 30 / 0.16); --nxp-sh: 0 4px 10px rgb(15 20 30 / 0.10), 0 34px 70px -20px rgb(15 20 30 / 0.42);
+  background: linear-gradient(180deg, #ffffff, #f7f9fc) !important; backdrop-filter: none !important;
+  border: 1px solid var(--nxp-line) !important; box-shadow: var(--nxp-sh) !important;
+  color: hsl(var(--foreground));
+}
+.dark body:has(.nasx) :is(.dialog-content, .surface-menu[role="dialog"]) {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+  --nxp-line: rgb(255 255 255 / 0.16); --nxp-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 40px 90px -24px rgb(0 0 0 / 1);
+  background: linear-gradient(180deg, #17191d, #101114) !important;
+}
+body:has(.nasx) .dialog-content:not([class*="inset-y-0"]) { border-radius: 26px !important; padding: 26px; gap: 18px; }
+body:has(.nasx) .dialog-content::before { display: none; }
+body:has(.nasx) .dialog-content h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+body:has(.nasx) .dialog-content :is(.text-xs, .text-2xs) { font-size: 13px; }
+body:has(.nasx) .dialog-content :is(input, textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border-radius: 14px; }
+body:has(.nasx) .dialog-content :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"], button[aria-haspopup="dialog"]) { min-height: 44px; }
+body:has(.nasx) .dialog-overlay { background: rgb(15 20 30 / 0.38); backdrop-filter: blur(6px); }
+.dark body:has(.nasx) .dialog-overlay { background: rgb(0 0 0 / 0.6); }
+/* หน้าที่ส่งตัวแปรฟอนต์ของธีมมากับหน้าต่าง (className={nxFontVars}) ได้ฟอนต์เดียวกับหน้า */
+body:has(.nasx) .dialog-content.nx-dlg { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
+
+/* ── toast (sonner, <Toaster> ใน app/layout.tsx) เมื่ออยู่ในหน้าธีม nx ──
+   วาดที่ body นอก .nasx/.nxs จึงไม่มี --nx-* · ตั้งสีเองแบบเดียวกับหน้าต่างข้างบน และต้อง !important
+   เพราะ classNames ของ <Toaster> ใส่ ! มาทุกตัว · สีของชนิด (สำเร็จ/ผิดพลาด/เตือน/ข้อมูล) = สีสถานะของธีม */
+body:has(.nasx) [data-sonner-toast] {
+  --nxt-bg: #ffffff; --nxt-line: rgb(15 20 30 / 0.16); --nxt-text: #0f1419; --nxt-muted: #566070;
+  --nxt-ok: #096848; --nxt-warn: #914d00; --nxt-crit: #b32d2d; --nxt-info: #1d5fd0;
+  background: var(--nxt-bg) !important; border: 1px solid var(--nxt-line) !important; border-radius: 18px !important;
+  backdrop-filter: none !important; color: var(--nxt-text) !important; padding: 14px 16px !important; gap: 10px !important;
+  box-shadow: 0 4px 10px rgb(15 20 30 / 0.10), 0 28px 60px -18px rgb(15 20 30 / 0.38) !important;
+  font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif !important; font-size: 14px;
+}
+.dark body:has(.nasx) [data-sonner-toast] {
+  --nxt-bg: #15171b; --nxt-line: rgb(255 255 255 / 0.13); --nxt-text: #f4f5f7; --nxt-muted: #8a8f99;
+  --nxt-ok: #34d399; --nxt-warn: #ffb340; --nxt-crit: #ff5d55; --nxt-info: #9ec1ff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -20px rgb(0 0 0 / 1) !important;
+}
+body:has(.nasx) [data-sonner-toast] [data-title] { color: var(--nxt-text) !important; font-weight: 500 !important; font-size: 14px; }
+body:has(.nasx) [data-sonner-toast] [data-description] { color: var(--nxt-muted) !important; font-size: 13px; }
+body:has(.nasx) [data-sonner-toast] [data-icon] { color: var(--nxt-muted); }
+body:has(.nasx) [data-sonner-toast][data-type="success"] [data-icon] { color: var(--nxt-ok); }
+body:has(.nasx) [data-sonner-toast][data-type="error"] [data-icon] { color: var(--nxt-crit); }
+body:has(.nasx) [data-sonner-toast][data-type="warning"] [data-icon] { color: var(--nxt-warn); }
+body:has(.nasx) [data-sonner-toast][data-type="info"] [data-icon] { color: var(--nxt-info); }
+body:has(.nasx) [data-sonner-toast][data-type="error"] { border-color: color-mix(in srgb, var(--nxt-crit) 45%, transparent) !important; }
+body:has(.nasx) [data-sonner-toast] [data-close-button] { background: var(--nxt-bg) !important; border: 1px solid var(--nxt-line) !important; color: var(--nxt-muted) !important; }
+body:has(.nasx) [data-sonner-toast] [data-close-button]:hover { color: var(--nxt-text) !important; }
+body:has(.nasx) [data-sonner-toast] :is([data-button], [data-action]) { min-height: 32px; padding: 0 12px !important; border-radius: 999px !important; background: var(--nxt-text) !important; color: var(--nxt-bg) !important; font-size: 13px !important; font-weight: 500; }
+body:has(.nasx) [data-sonner-toast] [data-cancel] { background: transparent !important; color: var(--nxt-muted) !important; border: 1px solid var(--nxt-line) !important; }
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1280px; margin: 0 auto; padding: 16px; }
+.mk-bar p { margin: 0; font-size: 14px; line-height: 1.6; max-width: 80ch; opacity: .8; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.mk-row { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; padding: 8px 16px 40px; max-width: 1280px; margin: 0 auto; }
+.mk-col { display: grid; gap: 10px; justify-items: center; min-width: 0; }
+.mk-cap { font-size: 14px; max-width: 595px; line-height: 1.55; opacity: .85; }
+.mk-cap b { font-weight: 600; }
+
+/* ── หน้ากระดาษจำลอง (สีกระดาษคงที่ ไม่ตามโหมดมืด — เหมือน PDF จริง) ── */
+.pg { --ac: #2f7d4e; --ink: #17251d; --mu: #5f7268; --ln: #e3ebe4; --zb: #f4f8f5; --ok: #2f7d4e; --wa: #b7791f; --cr: #c0392b;
+  position: relative; width: min(595px, calc(100vw - 32px)); aspect-ratio: 595 / 842; background: #fff; color: var(--ink); font-family: "Sarabun", sans-serif;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; container-type: inline-size; }
+.pg-in { position: absolute; inset: 0; padding: 5.2cqi 5cqi 6.8cqi; display: flex; flex-direction: column; gap: 2cqi; font-size: 1.55cqi; }
+.pg::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1cqi; background: var(--ac); }
+.lh { display: flex; justify-content: space-between; gap: 2cqi; align-items: flex-start; }
+.lh-l { display: flex; gap: 1.6cqi; align-items: center; min-width: 0; }
+.logo { width: 13cqi; height: 5.2cqi; border-radius: 1cqi; background: #e8f1ea; color: var(--ac); display: grid; place-items: center; font-weight: 600; font-size: 1.7cqi; flex: none; }
+.ttl { border-left: .5cqi solid var(--ac); padding-left: 1.8cqi; min-width: 0; }
+.ttl b { display: block; font-size: 2.9cqi; font-weight: 600; line-height: 1.25; }
+.ttl span { font-size: 1.45cqi; color: var(--mu); }
+.doc { border: .15cqi solid var(--mu); border-radius: 1cqi; padding: .8cqi 1.3cqi; font-size: 1.3cqi; color: var(--mu); line-height: 1.6; flex: none; }
+.doc b { color: var(--ink); font-weight: 600; }
+.flt { background: var(--zb); border: .15cqi solid var(--ln); border-radius: 1.3cqi; padding: 1.2cqi 1.6cqi; font-size: 1.35cqi; color: var(--mu); }
+.st { font-size: 1.9cqi; font-weight: 600; margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2cqi; }
+.kpi { border: .15cqi solid var(--ln); border-top: .5cqi solid var(--t, var(--ac)); border-radius: 1.3cqi; padding: 1.4cqi; min-width: 0; }
+.kpi i { display: block; font-style: normal; font-size: 1.35cqi; color: var(--mu); line-height: 1.35; }
+.kpi b { display: block; font-size: 2.9cqi; font-weight: 600; color: var(--ac); margin-top: .4cqi; line-height: 1.2; }
+.kpi .d { display: block; font-size: 1.3cqi; margin-top: .4cqi; line-height: 1.35; color: var(--mu); }
+.kpi .d.good { color: var(--ok); } .kpi .d.bad { color: var(--cr); }
+.kpi.cr { --t: var(--cr); } .kpi.cr b { color: var(--cr); } .kpi.wa { --t: var(--wa); }
+.co { border-left: .6cqi solid var(--t, var(--ac)); background: var(--zb); border-radius: 0 1.2cqi 1.2cqi 0; padding: 1.1cqi 1.6cqi; font-size: 1.45cqi; line-height: 1.5; }
+.co.wa { --t: var(--wa); } .co.cr { --t: var(--cr); }
+.co b { font-weight: 600; }
+.ch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2cqi; }
+.box { border: .15cqi solid var(--ln); border-radius: 1.3cqi; padding: 1.4cqi; min-width: 0; }
+.box h4 { margin: 0 0 1cqi; font-size: 1.5cqi; font-weight: 600; }
+.bars { display: grid; gap: .8cqi; }
+.bar { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr) 7cqi; gap: 1cqi; align-items: center; font-size: 1.3cqi; }
+.bar span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar u { display: block; height: 1.4cqi; border-radius: .4cqi; background: var(--ln); text-decoration: none; } .bar u i { display: block; height: 100%; border-radius: .4cqi; background: var(--ac); }
+.bar em { font-style: normal; text-align: right; font-weight: 600; }
+.cols { display: flex; align-items: flex-end; gap: 1cqi; height: 13cqi; padding-top: 1cqi; }
+.cols div { flex: 1; display: grid; gap: .4cqi; justify-items: center; font-size: 1.2cqi; color: var(--mu); }
+.cols s { display: block; width: 100%; background: var(--ac); border-radius: .4cqi .4cqi 0 0; text-decoration: none; }
+.cols s.prev { background: #b9cfc0; }
+.cols .now { color: var(--ink); font-weight: 600; }
+.lg { display: flex; gap: 2cqi; font-size: 1.2cqi; color: var(--mu); margin-top: .8cqi; }
+.lg i { display: inline-block; width: 1.2cqi; height: 1.2cqi; border-radius: .3cqi; margin-right: .6cqi; vertical-align: -.1cqi; background: var(--ac); } .lg i.prev { background: #b9cfc0; }
+.sig { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2cqi; padding-top: 1.6cqi; border-top: .15cqi dashed var(--ln); }
+.sig div { display: grid; gap: .6cqi; justify-items: center; text-align: center; font-size: 1.35cqi; color: var(--mu); }
+.sig .ln { width: 90%; border-bottom: .15cqi solid var(--ink); height: 4.4cqi; }
+.sig b { color: var(--ink); font-weight: 600; font-size: 1.45cqi; }
+.sig .fill { color: var(--ink); }
+.ft { position: absolute; left: 5cqi; right: 5cqi; bottom: 2.6cqi; display: flex; justify-content: space-between; gap: 2cqi; font-size: 1.2cqi; color: var(--mu); border-top: .15cqi solid var(--ln); padding-top: .8cqi; }
+.ft span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 1.35cqi; }
+.tbl th { text-align: left; background: var(--ac); color: #fff; font-weight: 600; padding: .7cqi .8cqi; }
+.tbl td { padding: .6cqi .8cqi; border-bottom: .15cqi solid var(--ln); }
+.tbl tr:nth-child(even) td { background: var(--zb); }
+.tbl .r { text-align: right; }
+.new { position: absolute; top: 1.8cqi; right: 2cqi; background: #fff4d6; color: #7a5300; font-family: "Geist", sans-serif; font-size: 1.3cqi; padding: .3cqi 1cqi; border-radius: 99px; }
+
+.tbl { font-size: 1.25cqi; } .tbl td { padding: .45cqi .7cqi; } .tbl th { padding: .6cqi .7cqi; }
+.mk-stack { display: grid; gap: 22px; justify-items: center; padding: 8px 16px 48px; }
+</style>
+<div class="mk-bar">
+  <p>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา <b>ฉบับเต็ม 4 หน้า</b> ด้วยข้อมูลจริง ณ 18 ต.ค. 69 13:09 (ดึงจากฐานข้อมูลแบบอ่านอย่างเดียว) · หน้าสรุปแบบใหม่ + ภาคผนวกครบทุกแถว · หน้ากระดาษจำลอง A4 ด้วยฟอนต์เดียวกับ PDF</p>
+  <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี (พื้นหลัง)</button>
+</div>
+<div class="mk-stack">
+<div class="pg"><div class="pg-in">
+  <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+  <div class="doc">เลขที่เอกสาร <b>depreciation-25691018-1309</b><br>ออกเมื่อ <b>18 ต.ค. 69 13:09</b></div></div>
+  <div class="flt">ช่วงเวลา: ปีนี้ (1 ม.ค. – 18 ต.ค. 2569) · เทียบกับปี 2568 ช่วงวันเดียวกัน</div>
+  <p class="st">ภาพรวม</p>
+  <div class="kpis">
+    <div class="kpi"><i>มูลค่าทรัพย์สินรวม</i><b>฿1.95M</b><span class="d">▲ ฿755K (+63%) จากปี 2568</span></div>
+    <div class="kpi"><i>มูลค่าคงเหลือ (NBV)</i><b>฿766K</b><span class="d">39% ของราคาซื้อ · คิดจาก 111 ชิ้น</span></div>
+    <div class="kpi"><i>ค่าซ่อม/เคลมปีนี้</i><b>฿18,389</b><span class="d">15 ใบ · ปี 2568 ยังไม่มีข้อมูล</span></div>
+    <div class="kpi"><i>จำนวนทรัพย์สิน</i><b>935</b><span class="d">▲ 149 ชิ้น (+19%) จากปี 2568</span></div>
+  </div>
+  <div class="co wa">มีราคาซื้อและวันที่ได้มาครบ <b>เพียง 111 จาก 935 ชิ้น (12%)</b> — มูลค่าคงเหลือและอายุใช้งานคิดจากชุดนี้เท่านั้น ควรเติมข้อมูลราคาให้ครบก่อนใช้วางงบ</div>
+  <div class="co wa">อุปกรณ์ที่ใกล้หรือเกินอายุใช้งาน <b>1 ชิ้น</b> · ปีก่อน 0 ชิ้น</div>
+  <div class="co">ค่าซ่อม/เคลมปีนี้ <b>฿18,389 จาก 15 ใบ</b> — เริ่มบันทึกใบซ่อมในระบบตั้งแต่ ก.ค. 2569</div>
+  <div class="ch">
+    <div class="box"><h4>ค่าซ่อมรายเดือน ปี 2569 เทียบ 2568</h4>
+      <div class="cols"><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">ม.ค.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">ก.พ.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">มี.ค.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">เม.ย.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">พ.ค.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">มิ.ย.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:1.8921089130593474cqi"></s><span style="grid-column:1/-1;text-align:center">ก.ค.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:9cqi"></s><span style="grid-column:1/-1;text-align:center">ส.ค.</span></div><div class="" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:1.1891378932768815cqi"></s><span style="grid-column:1/-1;text-align:center">ก.ย.</span></div><div class="now" style="display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.2cqi"><s class="prev" style="height:0cqi"></s><s style="height:0.2cqi"></s><span style="grid-column:1/-1;text-align:center">ต.ค.</span></div></div>
+      <div class="lg"><span><i class="prev"></i>ปี 2568</span><span><i></i>ปี 2569</span></div></div>
+    <div class="box"><h4>มูลค่าคงเหลือตามหมวด</h4><div class="bars">
+      <div class="bar"><span>เครื่องคอมพิวเตอร์ (35)</span><u><i style="width:100%"></i></u><em>฿595K</em></div><div class="bar"><span>เครื่องสำรองไฟ (3)</span><u><i style="width:8.591181345747476%"></i></u><em>฿51K</em></div><div class="bar"><span>จอมอนิเตอร์ (11)</span><u><i style="width:7.17112858229842%"></i></u><em>฿43K</em></div><div class="bar"><span>อุปกรณ์เสริม (52)</span><u><i style="width:6.615728197560814%"></i></u><em>฿39K</em></div><div class="bar"><span>เครื่องพิมพ์ (7)</span><u><i style="width:5.368008280764685%"></i></u><em>฿32K</em></div><div class="bar"><span>อุปกรณ์เครือข่าย (3)</span><u><i style="width:1.0922754507063874%"></i></u><em>฿6,497</em></div></div></div>
+  </div>
+  <div class="sig">
+    <div><span>ผู้จัดทำ</span><span class="ln"></span><b class="fill">(รัชชานนท์ เสือสิงห์)</b><span class="fill">ฝ่ายเทคโนโลยีสารสนเทศ</span><span>วันที่ 18 ต.ค. 2569</span></div>
+    <div><span>ผู้ตรวจสอบ</span><span class="ln"></span><b>(.................................)</b><span>ตำแหน่ง ......................</span><span>วันที่ ....../....../......</span></div>
+    <div><span>ผู้อนุมัติ</span><span class="ln"></span><b>(.................................)</b><span>ตำแหน่ง ......................</span><span>วันที่ ....../....../......</span></div>
+  </div>
+  <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 1 / 4</span></div>
+</div></div>
+<div class="pg"><div class="pg-in">
+  <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+  <div class="doc">เลขที่เอกสาร <b>depreciation-25691018-1309</b><br>ออกเมื่อ <b>18 ต.ค. 69 13:09</b></div></div>
+  <p class="st">ภาคผนวก — รายการทรัพย์สินที่มีราคาซื้อ (111) · เรียงจากใช้อายุไปมากที่สุด</p>
+  <table class="tbl"><thead><tr><th>Asset ID</th><th>อุปกรณ์</th><th>หมวด</th><th class="r">ราคาซื้อ</th><th>ได้มาเมื่อ</th><th class="r">NBV</th><th class="r">อายุใช้ไป</th><th>สถานะ</th></tr></thead><tbody>
+  <tr><td>5063</td><td>เครื่องสำรองไฟห้องเซิฟเวอร</td><td>เครื่องสำรองไฟ</td><td class="r">30,000</td><td>1 ต.ค. 65</td><td class="r">5,717</td><td class="r">81%</td><td style="color:#b7791f;font-weight:600">ใกล้หมดอายุ</td></tr><tr><td>13002</td><td>Ruijie</td><td>อุปกรณ์เครือข่าย</td><td class="r">9,490</td><td>3 ธ.ค. 65</td><td class="r">2,136</td><td class="r">77%</td><td>ใช้งานได้</td></tr><tr><td>4026</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">1,450</td><td>14 มี.ค. 66</td><td class="r">407</td><td class="r">72%</td><td>ใช้งานได้</td></tr><tr><td>4039</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4040</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4041</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4042</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4044</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4045</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4046</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4047</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4043</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>8 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4048</td><td>Kingston</td><td>อุปกรณ์เสริม</td><td class="r">95</td><td>9 ส.ค. 66</td><td class="r">34</td><td class="r">64%</td><td>ใช้งานได้</td></tr><tr><td>4032</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4036</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4037</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4031</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4033</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4034</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4035</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4038</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">670</td><td>30 มิ.ย. 67</td><td class="r">362</td><td class="r">46%</td><td>ใช้งานได้</td></tr><tr><td>4119</td><td>WD</td><td>อุปกรณ์เสริม</td><td class="r">2,890</td><td>6 ส.ค. 67</td><td class="r">1,619</td><td class="r">44%</td><td>ใช้งานได้</td></tr><tr><td>11201007</td><td>NB-12-03</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>25 มิ.ย. 68</td><td class="r">9,543</td><td class="r">44%</td><td>ใช้งานได้</td></tr><tr><td>11201008</td><td>NB-12-04</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>25 มิ.ย. 68</td><td class="r">9,543</td><td class="r">44%</td><td>ใช้งานได้</td></tr><tr><td>14045</td><td>Canon</td><td>เครื่องพิมพ์</td><td class="r">3,190</td><td>1 ก.ย. 67</td><td class="r">1,832</td><td class="r">43%</td><td>ใช้งานได้</td></tr><tr><td>18101029</td><td>NB-81-29</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ส.ค. 68</td><td class="r">9,959</td><td class="r">38%</td><td>ใช้งานได้</td></tr><tr><td>18101030</td><td>NB-81-30</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ส.ค. 68</td><td class="r">9,959</td><td class="r">38%</td><td>ใช้งานได้</td></tr><tr><td>18101035</td><td>NB-81-35</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>30 ก.ย. 68</td><td class="r">11,047</td><td class="r">35%</td><td>ใช้งานได้</td></tr><tr><td>18101033</td><td>NB-81-33</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>30 ก.ย. 68</td><td class="r">11,047</td><td class="r">35%</td><td>ใช้งานได้</td></tr><tr><td>18101034</td><td>NB-81-34</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>30 ก.ย. 68</td><td class="r">11,047</td><td class="r">35%</td><td>ใช้งานได้</td></tr><tr><td>11201009</td><td>NB-12-05</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>24 ต.ค. 68</td><td class="r">11,420</td><td class="r">33%</td><td>ใช้งานได้</td></tr><tr><td>11201010</td><td>NB-12-06</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>24 ต.ค. 68</td><td class="r">11,420</td><td class="r">33%</td><td>ใช้งานได้</td></tr><tr><td>11201011</td><td>NB-12-07</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>24 ต.ค. 68</td><td class="r">11,420</td><td class="r">33%</td><td>ใช้งานได้</td></tr><tr><td>11201012</td><td>NB-12-08</td><td>เครื่องคอมพิวเตอร์</td><td class="r">16,990</td><td>24 ต.ค. 68</td><td class="r">11,420</td><td class="r">33%</td><td>ใช้งานได้</td></tr><tr><td>4168</td><td>Ugreen</td><td>อุปกรณ์เสริม</td><td class="r">170</td><td>30 เม.ย. 68</td><td class="r">120</td><td class="r">29%</td><td>ใช้งานได้</td></tr><tr><td>4169</td><td>WD</td><td>อุปกรณ์เสริม</td><td class="r">2,090</td><td>30 มิ.ย. 68</td><td class="r">1,546</td><td class="r">26%</td><td>ใช้งานได้</td></tr><tr><td>4170</td><td>WD</td><td>อุปกรณ์เสริม</td><td class="r">2,090</td><td>30 มิ.ย. 68</td><td class="r">1,546</td><td class="r">26%</td><td>ใช้งานได้</td></tr><tr><td>4171</td><td>WD</td><td>อุปกรณ์เสริม</td><td class="r">2,090</td><td>30 มิ.ย. 68</td><td class="r">1,546</td><td class="r">26%</td><td>ใช้งานได้</td></tr>
+  </tbody></table>
+  <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 2 / 4</span></div>
+</div></div>
+<div class="pg"><div class="pg-in">
+  <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา (ต่อ)</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+  <div class="doc">เลขที่เอกสาร <b>depreciation-25691018-1309</b><br>ออกเมื่อ <b>18 ต.ค. 69 13:09</b></div></div>
+  
+  <table class="tbl"><thead><tr><th>Asset ID</th><th>อุปกรณ์</th><th>หมวด</th><th class="r">ราคาซื้อ</th><th>ได้มาเมื่อ</th><th class="r">NBV</th><th class="r">อายุใช้ไป</th><th>สถานะ</th></tr></thead><tbody>
+  <tr><td>15002009</td><td>AOC</td><td>จอมอนิเตอร์</td><td class="r">3,490</td><td>31 ส.ค. 68</td><td class="r">2,700</td><td class="r">23%</td><td>ใช้งานได้</td></tr><tr><td>15001012</td><td>PC-50-03</td><td>เครื่องคอมพิวเตอร์</td><td class="r">40,000</td><td>31 ส.ค. 68</td><td class="r">30,949</td><td class="r">23%</td><td>ใช้งานได้</td></tr><tr><td>15002008</td><td>AOC</td><td>จอมอนิเตอร์</td><td class="r">3,490</td><td>31 ส.ค. 68</td><td class="r">2,700</td><td class="r">23%</td><td>ใช้งานได้</td></tr><tr><td>15002010</td><td>Viewsonic</td><td>จอมอนิเตอร์</td><td class="r">13,900</td><td>31 ส.ค. 68</td><td class="r">10,755</td><td class="r">23%</td><td>ใช้งานได้</td></tr><tr><td>15001014</td><td>PC-50-05</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,990</td><td>31 ต.ค. 68</td><td class="r">16,134</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4211</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4220</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4219</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4218</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4217</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4216</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4215</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4214</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>16001010</td><td>PC-60-10</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ต.ค. 68</td><td class="r">12,906</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>16001011</td><td>PC-60-11</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ต.ค. 68</td><td class="r">12,906</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>16001012</td><td>PC-60-12</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ต.ค. 68</td><td class="r">12,906</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>16001013</td><td>PC-60-13</td><td>เครื่องคอมพิวเตอร์</td><td class="r">15,990</td><td>31 ต.ค. 68</td><td class="r">12,906</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4226</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4224</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4223</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4222</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4221</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4225</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4213</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>4212</td><td>ZOWEETEK</td><td>อุปกรณ์เสริม</td><td class="r">188</td><td>31 ต.ค. 68</td><td class="r">152</td><td class="r">19%</td><td>ใช้งานได้</td></tr><tr><td>15001016</td><td>PC-50-07</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001017</td><td>PC-50-08</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001019</td><td>PC-50-10</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001018</td><td>PC-50-09</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001021</td><td>PC-50-12</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001020</td><td>PC-50-11</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001025</td><td>PC-50-16</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>31 ธ.ค. 68</td><td class="r">16,726</td><td class="r">16%</td><td>ใช้งานได้</td></tr><tr><td>15001037</td><td>PC-50-28</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001033</td><td>PC-50-24</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001038</td><td>PC-50-29</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001039</td><td>PC-50-30</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001040</td><td>PC-50-31</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001036</td><td>PC-50-27</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr>
+  </tbody></table>
+  <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 3 / 4</span></div>
+</div></div>
+<div class="pg"><div class="pg-in">
+  <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา (ต่อ)</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+  <div class="doc">เลขที่เอกสาร <b>depreciation-25691018-1309</b><br>ออกเมื่อ <b>18 ต.ค. 69 13:09</b></div></div>
+  
+  <table class="tbl"><thead><tr><th>Asset ID</th><th>อุปกรณ์</th><th>หมวด</th><th class="r">ราคาซื้อ</th><th>ได้มาเมื่อ</th><th class="r">NBV</th><th class="r">อายุใช้ไป</th><th>สถานะ</th></tr></thead><tbody>
+  <tr><td>15001042</td><td>PC-50-33</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001034</td><td>PC-50-25</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15001035</td><td>PC-50-26</td><td>เครื่องคอมพิวเตอร์</td><td class="r">19,900</td><td>4 พ.ค. 69</td><td class="r">18,077</td><td class="r">9%</td><td>ใช้งานได้</td></tr><tr><td>15002014</td><td>MSI</td><td>จอมอนิเตอร์</td><td class="r">4,050</td><td>31 พ.ค. 69</td><td class="r">3,739</td><td class="r">8%</td><td>ใช้งานได้</td></tr><tr><td>15002013</td><td>MSI</td><td>จอมอนิเตอร์</td><td class="r">4,050</td><td>31 พ.ค. 69</td><td class="r">3,739</td><td class="r">8%</td><td>ใช้งานได้</td></tr><tr><td>15001043</td><td>PC-50-34</td><td>เครื่องคอมพิวเตอร์</td><td class="r">54,990</td><td>9 มิ.ย. 69</td><td class="r">51,038</td><td class="r">7%</td><td>ใช้งานได้</td></tr><tr><td>11201013</td><td>PC-12-07</td><td>เครื่องคอมพิวเตอร์</td><td class="r">51,125</td><td>9 มิ.ย. 69</td><td class="r">47,451</td><td class="r">7%</td><td>ใช้งานได้</td></tr><tr><td>11202002</td><td>MSI</td><td>จอมอนิเตอร์</td><td class="r">4,650</td><td>15 มิ.ย. 69</td><td class="r">4,331</td><td class="r">7%</td><td>ใช้งานได้</td></tr><tr><td>13021</td><td>D-Link</td><td>อุปกรณ์เครือข่าย</td><td class="r">2,290</td><td>23 ก.ค. 69</td><td class="r">2,181</td><td class="r">5%</td><td>ใช้งานได้</td></tr><tr><td>13020</td><td>D-Link</td><td>อุปกรณ์เครือข่าย</td><td class="r">2,290</td><td>23 ก.ค. 69</td><td class="r">2,181</td><td class="r">5%</td><td>ใช้งานได้</td></tr><tr><td>4242</td><td>NITA</td><td>อุปกรณ์เสริม</td><td class="r">2,247</td><td>5 ส.ค. 69</td><td class="r">2,156</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>4243</td><td>NITA</td><td>อุปกรณ์เสริม</td><td class="r">2,247</td><td>5 ส.ค. 69</td><td class="r">2,156</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>4244</td><td>NITA</td><td>อุปกรณ์เสริม</td><td class="r">2,247</td><td>5 ส.ค. 69</td><td class="r">2,156</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>4245</td><td>NITA</td><td>อุปกรณ์เสริม</td><td class="r">2,247</td><td>5 ส.ค. 69</td><td class="r">2,156</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>14068</td><td>Canon</td><td>เครื่องพิมพ์</td><td class="r">3,190</td><td>11 ส.ค. 69</td><td class="r">3,071</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>4246</td><td>เครื่องตรวจสายสัญญาณ LAN</td><td>อุปกรณ์เสริม</td><td class="r">610</td><td>12 ส.ค. 69</td><td class="r">588</td><td class="r">4%</td><td>ใช้งานได้</td></tr><tr><td>4247</td><td>SYMBOL</td><td>อุปกรณ์เสริม</td><td class="r">2,050</td><td>24 ส.ค. 69</td><td class="r">1,988</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>14070</td><td>Canon</td><td>เครื่องพิมพ์</td><td class="r">4,990</td><td>24 ส.ค. 69</td><td class="r">4,839</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>14071</td><td>TSC</td><td>เครื่องพิมพ์</td><td class="r">6,490</td><td>24 ส.ค. 69</td><td class="r">6,294</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>14072</td><td>TSC</td><td>เครื่องพิมพ์</td><td class="r">6,490</td><td>24 ส.ค. 69</td><td class="r">6,294</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>14073</td><td>TSC</td><td>เครื่องพิมพ์</td><td class="r">6,490</td><td>24 ส.ค. 69</td><td class="r">6,294</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>5064</td><td>เครื่องสำรองไฟ</td><td>เครื่องสำรองไฟ</td><td class="r">27,900</td><td>24 ส.ค. 69</td><td class="r">27,056</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>5065</td><td>เครื่องสำรองไฟ</td><td>เครื่องสำรองไฟ</td><td class="r">18,900</td><td>24 ส.ค. 69</td><td class="r">18,328</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>4248</td><td>External HDD</td><td>อุปกรณ์เสริม</td><td class="r">3,690</td><td>27 ส.ค. 69</td><td class="r">3,584</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>4249</td><td>TP-Link</td><td>อุปกรณ์เสริม</td><td class="r">590</td><td>27 ส.ค. 69</td><td class="r">573</td><td class="r">3%</td><td>ใช้งานได้</td></tr><tr><td>4252</td><td>ฮาร์ดดิสพกพา</td><td>อุปกรณ์เสริม</td><td class="r">2,960</td><td>3 ก.ย. 69</td><td class="r">2,887</td><td class="r">2%</td><td>ใช้งานได้</td></tr><tr><td>4250</td><td>ฮาร์ดดิสพกพา</td><td>อุปกรณ์เสริม</td><td class="r">2,960</td><td>3 ก.ย. 69</td><td class="r">2,887</td><td class="r">2%</td><td>ใช้งานได้</td></tr><tr><td>4251</td><td>ฮาร์ดดิสพกพา</td><td>อุปกรณ์เสริม</td><td class="r">2,960</td><td>3 ก.ย. 69</td><td class="r">2,887</td><td class="r">2%</td><td>ใช้งานได้</td></tr><tr><td>4253</td><td>ฮาร์ดดิสพกพา</td><td>อุปกรณ์เสริม</td><td class="r">2,960</td><td>3 ก.ย. 69</td><td class="r">2,887</td><td class="r">2%</td><td>ใช้งานได้</td></tr><tr><td>14074</td><td>LASER Printer</td><td>เครื่องพิมพ์</td><td class="r">3,390</td><td>3 ก.ย. 69</td><td class="r">3,306</td><td class="r">2%</td><td>ใช้งานได้</td></tr><tr><td>12102003</td><td>Dell</td><td>จอมอนิเตอร์</td><td class="r">4,500</td><td>17 ต.ค. 69</td><td class="r">4,497</td><td class="r">0%</td><td>ใช้งานได้</td></tr><tr><td>16002016</td><td>จอภาพ</td><td>จอมอนิเตอร์</td><td class="r">2,650</td><td>17 ต.ค. 69</td><td class="r">2,648</td><td class="r">0%</td><td>ใช้งานได้</td></tr><tr><td>16002015</td><td>จอภาพ</td><td>จอมอนิเตอร์</td><td class="r">2,650</td><td>17 ต.ค. 69</td><td class="r">2,648</td><td class="r">0%</td><td>ใช้งานได้</td></tr><tr><td>16002018</td><td>จอภาพ</td><td>จอมอนิเตอร์</td><td class="r">2,350</td><td>17 ต.ค. 69</td><td class="r">2,348</td><td class="r">0%</td><td>ใช้งานได้</td></tr><tr><td>16002017</td><td>จอภาพ</td><td>จอมอนิเตอร์</td><td class="r">2,550</td><td>17 ต.ค. 69</td><td class="r">2,548</td><td class="r">0%</td><td>ใช้งานได้</td></tr>
+  </tbody></table>
+  <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 4 / 4</span></div>
+</div></div>
+</div>

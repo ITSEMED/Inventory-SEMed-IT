@@ -43,9 +43,11 @@ export function calcNBV(
   purchasePrice: number,
   dateAdded: Date,
   usefulLifeYears: number,
+  /** คิด ณ เวลาไหน (ms) — ไม่ใส่ = ตอนนี้ (พฤติกรรมเดิม) · รายงานใช้คิดค่า ณ สิ้นงวดก่อนเพื่อเทียบงวด */
+  asOf: number = Date.now(),
 ): NBVResult {
   const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
-  const ageYears = (Date.now() - dateAdded.getTime()) / MS_PER_YEAR;
+  const ageYears = Math.max(0, (asOf - dateAdded.getTime()) / MS_PER_YEAR);
   const depreciationPerYear = purchasePrice / usefulLifeYears;
   const nbv = Math.max(0, purchasePrice - depreciationPerYear * ageYears);
   const lifeRatio = ageYears / usefulLifeYears;

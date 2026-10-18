@@ -38,7 +38,11 @@ export type ReportSpec = {
   org?: string;
   generatedAt?: string;
   filterSummary?: string;
-  kpis?: { label: string; value: string; delta?: string; tone?: Tone }[];
+  /**
+   * delta = ข้อความ "เทียบงวดก่อน" (สร้างด้วย compareDelta ใน lib/report-compare.ts) · deltaTone = ดีขึ้น/แย่ลง
+   * ตามทิศที่ดีของตัวเลขนั้น (ค่าซ่อมเพิ่ม = bad) — ไม่ใส่ = สีจาง ไม่ตัดสิน
+   */
+  kpis?: { label: string; value: string; delta?: string; deltaTone?: "good" | "bad"; tone?: Tone }[];
   /** กลุ่มกราฟแท่งแนวนอน (วางเรียงกัน เช่น Top ผู้แจ้ง / Top แผนก) */
   barGroups?: { heading: string; items: { name: string; count: number }[] }[];
   /** ตารางรายการหลัก */
@@ -66,6 +70,16 @@ export type ReportSpec = {
   docSlug?: string;
   /** ผู้ออกรายงาน — พิมพ์ท้ายเอกสารว่า "ผู้ออกรายงาน: ชื่อ · ตำแหน่ง" สำหรับรายงานที่ผู้บริหารดู */
   preparedBy?: { name: string; jobTitle?: string | null };
+  /**
+   * ช่องเซ็น ผู้จัดทำ / ผู้ตรวจสอบ / ผู้อนุมัติ ท้ายหน้าสรุป — ผู้ใช้เลือก 2569-10-18 ให้มีเฉพาะรายงานที่ยื่นผู้บริหาร 6 ตัว
+   * (สรุปผู้บริหาร · ภาพรวม KPI · งบสรุปบอร์ด/ฉบับเต็ม · Compliance ISO · ตรวจลิขสิทธิ์ซอฟต์แวร์)
+   * ช่องผู้จัดทำเติมชื่อ/ตำแหน่งจาก preparedBy และวันที่จาก signDate · อีก 2 ช่องเว้นให้เซ็นมือ
+   */
+  signoff?: boolean;
+  /** วันที่ของช่องผู้จัดทำ (เช่น "18 ต.ค. 2569") — ไม่ใส่ = เว้นจุดให้เขียนเอง */
+  signDate?: string;
+  /** หัวข้อหน้าภาคผนวก — ไม่ใส่ = "ภาคผนวก — รายการทั้งหมด" */
+  appendixHeading?: string;
 };
 
 /**
@@ -151,6 +165,13 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // ตัวเลขเป็น lineHeight × fontSize แล้วประมวลส่วน fixed ซ้ำจากค่าที่แปลงแล้วทุกหน้า → คูณทบจนเป็นพันล้าน
     // PDF ที่ยาวเกิน ~10 หน้าพังทั้งไฟล์ "unsupported number" (บั๊กจริง 2569-09-29: /health, /reports/lifecycle)
     footerText: { fontSize: f(7.5), color: MUTED },
+    // ช่องเซ็นท้ายหน้าสรุป — marginTop:auto ดันลงล่างสุดของหน้า (เหนือ footer) ถ้าเนื้อหาสั้น
+    signRow: { flexDirection: "row", marginTop: "auto", paddingTop: 14, borderTopWidth: 1, borderTopColor: LINE, borderTopStyle: "dashed", marginHorizontal: -6 },
+    signCell: { flex: 1, paddingHorizontal: 6, alignItems: "center" },
+    signRole: { fontSize: f(8.5), color: MUTED },
+    signLine: { width: "88%", height: 30, borderBottomWidth: 1, borderBottomColor: INK, marginBottom: 4 },
+    signName: { fontSize: f(9), fontWeight: "bold", color: INK, textAlign: "center" },
+    signMeta: { fontSize: f(8), color: MUTED, textAlign: "center", marginTop: 1 },
     // ข้อความฝั่งซ้าย (ชื่อรายงาน · องค์กร · ผู้ออกรายงาน) ยาวได้ไม่จำกัดเพราะ preparedBy เป็นชื่อ-
     // ตำแหน่งคนจริง — เดิมไม่มี flex/minWidth กำกับ ถ้าข้อความยาวพอ จะไปทับเลขหน้าฝั่งขวา (บั๊กแบบ-
     // เดียวกับหัวกระดาษ ดู pdf-letterhead.tsx) ให้ฝั่งซ้ายหดตามพื้นที่ที่เหลือแทน
@@ -343,7 +364,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
                   <View style={[st.kpiInner, { borderTopColor: k.tone ? tones[k.tone].fg : palette.line }]}>
                     <Text style={st.kpiLabel}>{safeText(k.label)}</Text>
                     <Text style={[st.kpiValue, k.tone ? { color: tones[k.tone].fg } : {}]}>{safeText(k.value)}</Text>
-                    {k.delta ? <Text style={[st.kpiDelta, { color: k.tone ? tones[k.tone].fg : palette.muted }]}>{safeText(k.delta)}</Text> : null}
+                    {k.delta ? <Text style={[st.kpiDelta, { color: k.deltaTone === "good" ? tones.ok.fg : k.deltaTone === "bad" ? tones.critical.fg : k.tone ? tones[k.tone].fg : palette.muted }]}>{safeText(k.delta)}</Text> : null}
                   </View>
                 </View>
               ))}
@@ -374,12 +395,16 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           </View>
         ) : null}
 
+        {/* ช่องเซ็นอยู่ท้าย "หน้าสรุป" เสมอ — มีภาคผนวกก็วางก่อนขึ้นหน้าภาคผนวก (ผู้บริหารเซ็นรับรองบทสรุป ไม่ใช่ตารางดิบ) */}
+        {useAppendix && spec.signoff ? <SignOff spec={spec} st={st} /> : null}
+
         {!useAppendix && spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} contentWidth={bodyWidth} /> : null}
         {!useAppendix && spec.tables?.map((t, i) => (
           <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>
             <TableBlockView block={t} styles={st} palette={palette} contentWidth={bodyWidth} />
           </View>
         ))}
+        {!useAppendix && spec.signoff ? <SignOff spec={spec} st={st} /> : null}
 
         {footer}
       </Page>
@@ -389,7 +414,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           <View style={st.band} fixed />
           {letterhead}
           <View style={st.rule} />
-          <Text style={st.sectionTitle}>{safeText("ภาคผนวก — รายการทั้งหมด")}</Text>
+          <Text style={st.sectionTitle}>{safeText(spec.appendixHeading ?? "ภาคผนวก — รายการทั้งหมด")}</Text>
           {spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} contentWidth={appendixWidth} /> : null}
           {spec.tables?.map((t, i) => (
             <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>
@@ -400,6 +425,29 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
         </Page>
       ) : null}
     </Document>
+  );
+}
+
+/** ช่องเซ็น 3 ช่อง — wrap={false} ไม่ให้ช่องเซ็นถูกตัดข้ามหน้า */
+function SignOff({ spec, st }: { spec: ReportSpec; st: ReturnType<typeof buildStyles> }) {
+  const dots = "(.................................)";
+  const cells: { role: string; name: string; meta: string; date: string }[] = [
+    { role: "ผู้จัดทำ", name: spec.preparedBy ? `(${spec.preparedBy.name})` : dots, meta: spec.preparedBy?.jobTitle || "ตำแหน่ง ......................", date: spec.signDate ? `วันที่ ${spec.signDate}` : "วันที่ ....../....../......" },
+    { role: "ผู้ตรวจสอบ", name: dots, meta: "ตำแหน่ง ......................", date: "วันที่ ....../....../......" },
+    { role: "ผู้อนุมัติ", name: dots, meta: "ตำแหน่ง ......................", date: "วันที่ ....../....../......" },
+  ];
+  return (
+    <View style={st.signRow} wrap={false}>
+      {cells.map((c) => (
+        <View key={c.role} style={st.signCell}>
+          <Text style={st.signRole}>{safeText(c.role)}</Text>
+          <View style={st.signLine} />
+          <Text style={st.signName}>{safeText(c.name)}</Text>
+          <Text style={st.signMeta}>{safeText(c.meta)}</Text>
+          <Text style={st.signMeta}>{safeText(c.date)}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 

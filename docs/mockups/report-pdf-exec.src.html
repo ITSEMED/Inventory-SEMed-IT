@@ -1,0 +1,189 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าสรุปรายงาน PDF</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&family=Geist:wght@400;500&family=Noto+Sans+Thai:wght@400;500&display=swap">
+<style>
+/* รายงาน PDF (ReportSpec) — หน้าสรุปแบบใหม่ ผู้ใช้ทบทวนกับ Claude 2569-10-18
+   ตัดสินแล้ว: เทียบงวดก่อนทุกรายงานที่มีช่วงเวลา · ลายเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ เฉพาะรายงานผู้บริหาร 6 ตัว
+   อ่านได้ทั้งกระดาษ A4 และมือถือ · กล่องหน้ากระดาษจำลอง A4 (595×842pt) ด้วยฟอนต์ Sarabun เหมือน PDF จริง · ตัวเลขเป็นตัวอย่าง */
+:root { --page-bg: #e9ecef; --page-fg: #17251d; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: monospace; }
+:root.dark { --page-bg: #101312; --page-fg: #e9efe9; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1280px; margin: 0 auto; padding: 16px; }
+.mk-bar p { margin: 0; font-size: 14px; line-height: 1.6; max-width: 80ch; opacity: .8; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.mk-row { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; padding: 8px 16px 40px; max-width: 1280px; margin: 0 auto; }
+.mk-col { display: grid; gap: 10px; justify-items: center; min-width: 0; }
+.mk-cap { font-size: 14px; max-width: 595px; line-height: 1.55; opacity: .85; }
+.mk-cap b { font-weight: 600; }
+
+/* ── หน้ากระดาษจำลอง (สีกระดาษคงที่ ไม่ตามโหมดมืด — เหมือน PDF จริง) ── */
+.pg { --ac: #2f7d4e; --ink: #17251d; --mu: #5f7268; --ln: #e3ebe4; --zb: #f4f8f5; --ok: #2f7d4e; --wa: #b7791f; --cr: #c0392b;
+  position: relative; width: min(595px, calc(100vw - 32px)); aspect-ratio: 595 / 842; background: #fff; color: var(--ink); font-family: "Sarabun", sans-serif;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; container-type: inline-size; }
+.pg-in { position: absolute; inset: 0; padding: 5.2cqi 5cqi 6.8cqi; display: flex; flex-direction: column; gap: 2cqi; font-size: 1.55cqi; }
+.pg::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1cqi; background: var(--ac); }
+.lh { display: flex; justify-content: space-between; gap: 2cqi; align-items: flex-start; }
+.lh-l { display: flex; gap: 1.6cqi; align-items: center; min-width: 0; }
+.logo { width: 13cqi; height: 5.2cqi; border-radius: 1cqi; background: #e8f1ea; color: var(--ac); display: grid; place-items: center; font-weight: 600; font-size: 1.7cqi; flex: none; }
+.ttl { border-left: .5cqi solid var(--ac); padding-left: 1.8cqi; min-width: 0; }
+.ttl b { display: block; font-size: 2.9cqi; font-weight: 600; line-height: 1.25; }
+.ttl span { font-size: 1.45cqi; color: var(--mu); }
+.doc { border: .15cqi solid var(--mu); border-radius: 1cqi; padding: .8cqi 1.3cqi; font-size: 1.3cqi; color: var(--mu); line-height: 1.6; flex: none; }
+.doc b { color: var(--ink); font-weight: 600; }
+.flt { background: var(--zb); border: .15cqi solid var(--ln); border-radius: 1.3cqi; padding: 1.2cqi 1.6cqi; font-size: 1.35cqi; color: var(--mu); }
+.st { font-size: 1.9cqi; font-weight: 600; margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2cqi; }
+.kpi { border: .15cqi solid var(--ln); border-top: .5cqi solid var(--t, var(--ac)); border-radius: 1.3cqi; padding: 1.4cqi; min-width: 0; }
+.kpi i { display: block; font-style: normal; font-size: 1.35cqi; color: var(--mu); line-height: 1.35; }
+.kpi b { display: block; font-size: 2.9cqi; font-weight: 600; color: var(--ac); margin-top: .4cqi; line-height: 1.2; }
+.kpi .d { display: block; font-size: 1.3cqi; margin-top: .4cqi; line-height: 1.35; color: var(--mu); }
+.kpi .d.good { color: var(--ok); } .kpi .d.bad { color: var(--cr); }
+.kpi.cr { --t: var(--cr); } .kpi.cr b { color: var(--cr); } .kpi.wa { --t: var(--wa); }
+.co { border-left: .6cqi solid var(--t, var(--ac)); background: var(--zb); border-radius: 0 1.2cqi 1.2cqi 0; padding: 1.1cqi 1.6cqi; font-size: 1.45cqi; line-height: 1.5; }
+.co.wa { --t: var(--wa); } .co.cr { --t: var(--cr); }
+.co b { font-weight: 600; }
+.ch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2cqi; }
+.box { border: .15cqi solid var(--ln); border-radius: 1.3cqi; padding: 1.4cqi; min-width: 0; }
+.box h4 { margin: 0 0 1cqi; font-size: 1.5cqi; font-weight: 600; }
+.bars { display: grid; gap: .8cqi; }
+.bar { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr) 7cqi; gap: 1cqi; align-items: center; font-size: 1.3cqi; }
+.bar span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar u { display: block; height: 1.4cqi; border-radius: .4cqi; background: var(--ln); text-decoration: none; } .bar u i { display: block; height: 100%; border-radius: .4cqi; background: var(--ac); }
+.bar em { font-style: normal; text-align: right; font-weight: 600; }
+.cols { display: flex; align-items: flex-end; gap: 1cqi; height: 13cqi; padding-top: 1cqi; }
+.cols div { flex: 1; display: grid; gap: .4cqi; justify-items: center; font-size: 1.2cqi; color: var(--mu); }
+.cols s { display: block; width: 100%; background: var(--ac); border-radius: .4cqi .4cqi 0 0; text-decoration: none; }
+.cols s.prev { background: #b9cfc0; }
+.cols .now { color: var(--ink); font-weight: 600; }
+.lg { display: flex; gap: 2cqi; font-size: 1.2cqi; color: var(--mu); margin-top: .8cqi; }
+.lg i { display: inline-block; width: 1.2cqi; height: 1.2cqi; border-radius: .3cqi; margin-right: .6cqi; vertical-align: -.1cqi; background: var(--ac); } .lg i.prev { background: #b9cfc0; }
+.sig { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2cqi; padding-top: 1.6cqi; border-top: .15cqi dashed var(--ln); }
+.sig div { display: grid; gap: .6cqi; justify-items: center; text-align: center; font-size: 1.35cqi; color: var(--mu); }
+.sig .ln { width: 90%; border-bottom: .15cqi solid var(--ink); height: 4.4cqi; }
+.sig b { color: var(--ink); font-weight: 600; font-size: 1.45cqi; }
+.sig .fill { color: var(--ink); }
+.ft { position: absolute; left: 5cqi; right: 5cqi; bottom: 2.6cqi; display: flex; justify-content: space-between; gap: 2cqi; font-size: 1.2cqi; color: var(--mu); border-top: .15cqi solid var(--ln); padding-top: .8cqi; }
+.ft span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 1.35cqi; }
+.tbl th { text-align: left; background: var(--ac); color: #fff; font-weight: 600; padding: .7cqi .8cqi; }
+.tbl td { padding: .6cqi .8cqi; border-bottom: .15cqi solid var(--ln); }
+.tbl tr:nth-child(even) td { background: var(--zb); }
+.tbl .r { text-align: right; }
+.new { position: absolute; top: 1.8cqi; right: 2cqi; background: #fff4d6; color: #7a5300; font-family: "Geist", sans-serif; font-size: 1.3cqi; padding: .3cqi 1cqi; border-radius: 99px; }
+</style>
+
+<div class="mk-bar">
+  <p>รายงาน PDF · หน้าสรุปแบบใหม่ — เทียบของเดิม (ซ้าย) กับแบบใหม่ (ขวา) · กรอบเหลือง <b>ใหม่</b> = ส่วนที่เพิ่ม · ใช้หน้าตาเดียวกันทุกรายงาน ต่างกันที่ตัวเลข/กราฟของแต่ละเรื่อง</p>
+  <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี (พื้นหลัง)</button>
+</div>
+
+<div class="mk-row">
+  <div class="mk-col">
+    <p class="mk-cap"><b>1 · ของเดิม</b> — รายงานสรุปผู้บริหาร: การ์ดตัวเลขไม่บอกว่าดีขึ้นหรือแย่ลง · ไม่มีที่ให้เซ็นรับรอง · ชื่อองค์กร/เลขเอกสารแก้แล้วในขั้นที่ 1</p>
+    <div class="pg"><div class="pg-in">
+      <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+        <div class="doc">เลขที่เอกสาร <b>executive-25691018-0930</b><br>ออกเมื่อ <b>18 ต.ค. 69 09:30</b></div></div>
+      <div class="flt">ช่วงเวลา: เดือนนี้ (1–18 ต.ค. 2569)</div>
+      <p class="st">ภาพรวม</p>
+      <div class="kpis">
+        <div class="kpi"><i>มูลค่าทรัพย์สินรวม</i><b>฿8.42M</b></div>
+        <div class="kpi"><i>มูลค่าคงเหลือ (NBV)</i><b>฿3.10M</b></div>
+        <div class="kpi"><i>ค่าซ่อมช่วงนี้</i><b>฿48,200</b></div>
+        <div class="kpi"><i>จำนวนทรัพย์สิน</i><b>933</b></div>
+      </div>
+      <div class="co wa">มีอุปกรณ์ <b>142 ชิ้น</b> หมดอายุใช้งานหรือใกล้หมด (เกิน 80% ของอายุ)</div>
+      <div class="ch">
+        <div class="box"><h4>มูลค่าคงเหลือ</h4><div class="cols" style="height:11cqi"><div style="flex:3"><s style="height:5.5cqi"></s>NBV 37%</div></div></div>
+        <div class="box"><h4>แยกตามหมวด</h4><div class="bars">
+          <div class="bar"><span>คอมพิวเตอร์</span><u><i style="width:100%"></i></u><em>฿4.9M</em></div>
+          <div class="bar"><span>เครือข่าย</span><u><i style="width:34%"></i></u><em>฿1.7M</em></div>
+          <div class="bar"><span>จอภาพ</span><u><i style="width:16%"></i></u><em>฿0.8M</em></div></div></div>
+      </div>
+      <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 1 / 6</span></div>
+    </div></div>
+  </div>
+
+  <div class="mk-col">
+    <p class="mk-cap"><b>2 · แบบใหม่</b> — ทุกการ์ดบอก "เทียบงวดก่อน" สีเขียว = ดีขึ้น แดง = แย่ลง (ค่าซ่อมขึ้น = แย่ลง) · กราฟเทียบ 6 งวด · ท้ายหน้าสรุปมีช่องเซ็น 3 ช่อง ช่องผู้จัดทำเติมชื่อให้เอง</p>
+    <div class="pg"><span class="new">ใหม่</span><div class="pg-in">
+      <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานสรุปผู้บริหาร · ค่าเสื่อมราคา</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+        <div class="doc">เลขที่เอกสาร <b>executive-25691018-0930</b><br>ออกเมื่อ <b>18 ต.ค. 69 09:30</b></div></div>
+      <div class="flt">ช่วงเวลา: เดือนนี้ (1–18 ต.ค. 2569) · เทียบกับ ก.ย. 2569 ช่วงวันเดียวกัน (1–18 ก.ย.)</div>
+      <p class="st">ภาพรวม</p>
+      <div class="kpis">
+        <div class="kpi"><i>มูลค่าทรัพย์สินรวม</i><b>฿8.42M</b><span class="d good">▲ ฿0.21M (+2.6%) จาก ก.ย.</span></div>
+        <div class="kpi"><i>มูลค่าคงเหลือ (NBV)</i><b>฿3.10M</b><span class="d">▼ ฿0.04M (−1.3%) ตามค่าเสื่อม</span></div>
+        <div class="kpi cr"><i>ค่าซ่อมช่วงนี้</i><b>฿48,200</b><span class="d bad">▲ ฿17,900 (+59%) แย่ลง</span></div>
+        <div class="kpi"><i>จำนวนทรัพย์สิน</i><b>933</b><span class="d">▲ 12 ชิ้น จาก ก.ย.</span></div>
+      </div>
+      <div class="co cr">ค่าซ่อมเดือนนี้ <b>สูงกว่าเดือนก่อน 59%</b> มาจากจอภาพ 3 เครื่องและ UPS 2 เครื่อง (คิดเป็น 71% ของค่าซ่อม)</div>
+      <div class="co wa">มีอุปกรณ์ <b>142 ชิ้น</b> หมดอายุใช้งานหรือใกล้หมด เพิ่มขึ้น 9 ชิ้นจากเดือนก่อน</div>
+      <div class="ch">
+        <div class="box"><h4>ค่าซ่อมรายเดือน (6 เดือนล่าสุด)</h4>
+          <div class="cols"><div><s class="prev" style="height:5cqi"></s>พ.ค.</div><div><s class="prev" style="height:7cqi"></s>มิ.ย.</div><div><s class="prev" style="height:4cqi"></s>ก.ค.</div><div><s class="prev" style="height:6cqi"></s>ส.ค.</div><div><s class="prev" style="height:5.5cqi"></s>ก.ย.</div><div class="now"><s style="height:9cqi"></s>ต.ค.</div></div>
+          <div class="lg"><span><i class="prev"></i>งวดก่อน</span><span><i></i>งวดนี้</span></div></div>
+        <div class="box"><h4>แยกตามหมวด</h4><div class="bars">
+          <div class="bar"><span>คอมพิวเตอร์</span><u><i style="width:100%"></i></u><em>฿4.9M</em></div>
+          <div class="bar"><span>เครือข่าย</span><u><i style="width:34%"></i></u><em>฿1.7M</em></div>
+          <div class="bar"><span>จอภาพ</span><u><i style="width:16%"></i></u><em>฿0.8M</em></div></div></div>
+      </div>
+      <div class="sig">
+        <div><span>ผู้จัดทำ</span><span class="ln"></span><b class="fill">(รัชชานนท์ เสือสิงห์)</b><span class="fill">IT Support</span><span>วันที่ 18 ต.ค. 2569</span></div>
+        <div><span>ผู้ตรวจสอบ</span><span class="ln"></span><b>(.................................)</b><span>ตำแหน่ง ......................</span><span>วันที่ ....../....../......</span></div>
+        <div><span>ผู้อนุมัติ</span><span class="ln"></span><b>(.................................)</b><span>ตำแหน่ง ......................</span><span>วันที่ ....../....../......</span></div>
+      </div>
+      <div class="ft"><span>รายงานสรุปผู้บริหาร · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 1 / 6</span></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="mk-row">
+  <div class="mk-col">
+    <p class="mk-cap"><b>3 · ของเดิม</b> — รายงานยอดซื้อจากผู้ขาย: มีแค่ 2 ตัวเลขแล้วต่อด้วยตารางยาว (เทตารางดิบ) ผู้บริหารต้องอ่านเองว่าอะไรสำคัญ</p>
+    <div class="pg"><div class="pg-in">
+      <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานยอดซื้อจากผู้ขาย</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+        <div class="doc">เลขที่เอกสาร <b>vendor-spend-25691018-0931</b><br>ออกเมื่อ <b>18 ต.ค. 69 09:31</b></div></div>
+      <div class="flt">ปีงบประมาณ 2569</div>
+      <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="kpi"><i>ยอดซื้อรวม</i><b>฿2,184,500</b></div>
+        <div class="kpi"><i>จำนวนผู้ขาย</i><b>27</b></div>
+      </div>
+      <table class="tbl"><thead><tr><th>ผู้ขาย</th><th class="r">จำนวนครั้ง</th><th class="r">ยอดซื้อ</th></tr></thead><tbody>
+        <tr><td>บจก. ไอทีซิตี้</td><td class="r">14</td><td class="r">612,300</td></tr><tr><td>บจก. แอดไวซ์</td><td class="r">9</td><td class="r">405,900</td></tr>
+        <tr><td>บจก. เจไอบี</td><td class="r">11</td><td class="r">298,450</td></tr><tr><td>บจก. ซินเน็ค</td><td class="r">4</td><td class="r">201,000</td></tr>
+        <tr><td>บจก. บานาน่า</td><td class="r">6</td><td class="r">144,800</td></tr><tr><td>…อีก 22 ราย</td><td class="r"></td><td class="r"></td></tr></tbody></table>
+      <div class="ft"><span>รายงานยอดซื้อจากผู้ขาย · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span><span>หน้า 1 / 2</span></div>
+    </div></div>
+  </div>
+  <div class="mk-col">
+    <p class="mk-cap"><b>4 · แบบใหม่</b> — รายงานที่เคยเป็นตารางดิบได้หน้าสรุปแบบเดียวกับรายงานอื่น: ตัวเลขสำคัญ + เทียบปีก่อน · ข้อสังเกตอัตโนมัติ (การกระจุกตัว) · อันดับผู้ขาย · ตารางเต็มย้ายไปภาคผนวก · ไม่มีช่องเซ็น (ไม่ใช่รายงานผู้บริหาร 6 ตัว)</p>
+    <div class="pg"><span class="new">ใหม่</span><div class="pg-in">
+      <div class="lh"><div class="lh-l"><span class="logo">SEMed</span><div class="ttl"><b>รายงานยอดซื้อจากผู้ขาย</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ</span></div></div>
+        <div class="doc">เลขที่เอกสาร <b>vendor-spend-25691018-0931</b><br>ออกเมื่อ <b>18 ต.ค. 69 09:31</b></div></div>
+      <div class="flt">ปีงบประมาณ 2569 · เทียบกับปีงบ 2568</div>
+      <p class="st">ภาพรวม</p>
+      <div class="kpis">
+        <div class="kpi"><i>ยอดซื้อรวม</i><b>฿2.18M</b><span class="d">▲ ฿0.32M (+17%) จากปีงบ 68</span></div>
+        <div class="kpi"><i>จำนวนผู้ขาย</i><b>27</b><span class="d">▼ 4 ราย</span></div>
+        <div class="kpi"><i>จำนวนรายการซื้อ</i><b>96</b><span class="d">▲ 11 รายการ</span></div>
+        <div class="kpi wa"><i>5 รายแรก</i><b>76%</b><span class="d">ของยอดซื้อทั้งปี</span></div>
+      </div>
+      <div class="co wa">ยอดซื้อ <b>กระจุกที่ 5 ผู้ขาย (76%)</b> — รายใหญ่สุด บจก. ไอทีซิตี้ 28% ของยอดทั้งปี</div>
+      <div class="ch">
+        <div class="box"><h4>ผู้ขาย 5 อันดับแรก (บาท)</h4><div class="bars">
+          <div class="bar"><span>บจก. ไอทีซิตี้</span><u><i style="width:100%"></i></u><em>612K</em></div>
+          <div class="bar"><span>บจก. แอดไวซ์</span><u><i style="width:66%"></i></u><em>406K</em></div>
+          <div class="bar"><span>บจก. เจไอบี</span><u><i style="width:49%"></i></u><em>298K</em></div>
+          <div class="bar"><span>บจก. ซินเน็ค</span><u><i style="width:33%"></i></u><em>201K</em></div>
+          <div class="bar"><span>บจก. บานาน่า</span><u><i style="width:24%"></i></u><em>145K</em></div></div></div>
+        <div class="box"><h4>ยอดซื้อรายไตรมาส</h4>
+          <div class="cols"><div><s class="prev" style="height:6cqi"></s>Q1/68</div><div><s class="prev" style="height:7cqi"></s>Q2/68</div><div><s style="height:8cqi"></s>Q1/69</div><div class="now"><s style="height:9.5cqi"></s>Q2/69</div></div>
+          <div class="lg"><span><i class="prev"></i>ปีงบก่อน</span><span><i></i>ปีงบนี้</span></div></div>
+      </div>
+      <p class="st" style="margin-top:auto;font-size:1.4cqi;font-weight:400;color:#5f7268">ตารางผู้ขายทั้ง 27 ราย อยู่ที่ภาคผนวก หน้า 2</p>
+      <div class="ft"><span>รายงานยอดซื้อจากผู้ขาย · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่ายเทคโนโลยีสารสนเทศ · ผู้ออกรายงาน: รัชชานนท์ เสือสิงห์</span><span>หน้า 1 / 2</span></div>
+    </div></div>
+  </div>
+</div>

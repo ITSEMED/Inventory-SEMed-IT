@@ -128,6 +128,8 @@ export function buildComplianceSpec(report: ComplianceReport, opts?: { generated
   return {
     title: "รายงานตรวจสอบ & ISO Compliance",
     org: ORG,
+    // ช่องเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ — 1 ใน 6 รายงานที่ยื่นผู้บริหาร (ผู้ใช้เลือก 2569-10-18)
+    signoff: true,
     generatedAt: opts?.generatedAt,
     docSlug: "compliance",
     preparedBy: opts?.preparedBy,
@@ -398,6 +400,8 @@ export function buildKpiOverviewSpec(input: KpiOverviewSpecInput): ReportSpec {
   return {
     title: `ภาพรวมตัวชี้วัด KPI ปี ${input.year + 543}`,
     org: ORG,
+    // ช่องเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ — 1 ใน 6 รายงานที่ยื่นผู้บริหาร (ผู้ใช้เลือก 2569-10-18)
+    signoff: true,
     generatedAt: input.generatedAt,
     docSlug: "kpi-overview",
     preparedBy: input.preparedBy,

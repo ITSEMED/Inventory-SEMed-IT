@@ -69,6 +69,8 @@ export function buildBudgetFinancialSpec(input: {
   return {
     title: "รายงานงบประมาณ IT ประจำปี",
     org: ORG,
+    // ช่องเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ — 1 ใน 6 รายงานที่ยื่นผู้บริหาร (ผู้ใช้เลือก 2569-10-18)
+    signoff: true,
     generatedAt: input.generatedAt,
     docSlug: "budget-financial",
     preparedBy: input.preparedBy,
@@ -134,6 +136,8 @@ export function buildBudgetBoardSpec(input: {
   return {
     title: "สรุปงบประมาณ IT สำหรับบอร์ด",
     org: ORG,
+    // ช่องเซ็น ผู้จัดทำ/ผู้ตรวจสอบ/ผู้อนุมัติ — 1 ใน 6 รายงานที่ยื่นผู้บริหาร (ผู้ใช้เลือก 2569-10-18)
+    signoff: true,
     generatedAt: input.generatedAt,
     docSlug: "budget-board",
     preparedBy: input.preparedBy,

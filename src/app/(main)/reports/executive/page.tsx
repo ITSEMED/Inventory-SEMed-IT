@@ -11,9 +11,9 @@ import { DepreciationSummary } from "@/components/reports/depreciation-summary";
 import { AssetDepreciationTable, DepreciationFilterProvider, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
 import { formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
-import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
+import { resolveRange, PERIOD_LABEL, thaiParts } from "@/lib/report-range";
+import { previousRange, compareDelta } from "@/lib/report-compare";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
-import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import "@/components/reports/nx-report-executive.css";
@@ -38,6 +38,8 @@ function Tile({ label, value, sub, text }: { label: string; value: string; sub?:
 export default async function ExecutiveReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
+  // งวดก่อนที่ยาวเท่ากัน — การ์ดตัวเลขในหน้าสรุป PDF บอกดีขึ้น/แย่ลง (แบบ: docs/mockups/report-pdf-exec-full.html)
+  const prev = previousRange(range);
   // ทุก query ในก้อนนี้ (รวมถึง repairAllTime/visitAllTime/stockReceives/stockIssuesAll/buyAssets/moves/
   // stockTx/depAssets ที่เดิมอยู่คนละ Promise.all ข้างล่าง) ไม่ได้ต้องใช้ผลจากกันเองเลย แต่เดิมถูกแยกยิง
   // เป็น 3 รอบ sequential (round-trip ต่อรอบ) ทั้งที่ยิงพร้อมกันได้หมดตั้งแต่ต้น — หน้านี้หนัก (all-time
@@ -46,6 +48,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     assets, categories, issueByCat, stockIssues, repairAgg, repairCount, operator,
     repairAllTime, visitAllTime, stockReceiveAgg, stockIssueAggByGroup, customerItemRows, internalItemRows,
     buyAssets, moves, stockTx, depAssets,
+    repairPrevAgg, repairPrevCount, repairInRange,
   ] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
@@ -99,6 +102,10 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
       where: { purchasePrice: { not: null }, dateAdded: { not: null }, status: { in: ["active", "spare"] } },
       select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true, status: true, itemType: true, categoryId: true },
     }),
+    // ค่าซ่อมงวดก่อน (ช่วงยาวเท่ากัน) และใบซ่อมของงวดนี้รายใบสำหรับกราฟรายเดือนใน PDF
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: prev.from, lte: prev.to } }, _sum: { cost: true } }),
+    prisma.repairTicket.count({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: prev.from, lte: prev.to } } }),
+    prisma.repairTicket.findMany({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } }, select: { createdAt: true, cost: true } }),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
@@ -233,6 +240,29 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     });
   }
 
+  // ── ค่าของงวดก่อน (ณ สิ้นงวดก่อน) ด้วยสูตรเดียวกัน — ทรัพย์สินที่ได้มาหลังสิ้นงวดก่อนไม่นับ ──
+  const prevT = prev.to.getTime();
+  let nbvPrev = 0, eolPrev = 0;
+  for (const a of depAssets) {
+    if (a.dateAdded!.getTime() > prevT) continue;
+    const r = calcNBV(Number(a.purchasePrice!), a.dateAdded!, getUsefulLife(catCodeOf.get(a.categoryId) ?? "", a.itemType), prevT);
+    nbvPrev += r.nbv;
+    if (r.status !== "ok") eolPrev++;
+  }
+  const valuePrev = assets.reduce((s, a) => s + (a.purchasePrice && (!a.dateAdded || a.dateAdded.getTime() <= prevT) ? Number(a.purchasePrice) : 0), 0);
+  const countPrev = assets.filter((a) => !a.dateAdded || a.dateAdded.getTime() <= prevT).length;
+  const repairCostPrev = repairPrevAgg._sum.cost ? Number(repairPrevAgg._sum.cost) : 0;
+  // ค่าซ่อมรายเดือนของงวดนี้ (เดือนตามปฏิทินไทย เรียงตามเวลา)
+  const repairByMonth = new Map<string, { t: number; cost: number }>();
+  for (const t of repairInRange) {
+    const p = thaiParts(t.createdAt);
+    const key = `${["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."][p.m]} ${String(p.y + 543).slice(2)}`;
+    const cur = repairByMonth.get(key) ?? { t: p.y * 12 + p.m, cost: 0 };
+    cur.cost += t.cost ? Number(t.cost) : 0;
+    repairByMonth.set(key, cur);
+  }
+  const repairMonthly = [...repairByMonth.entries()].sort((a, b) => a[1].t - b[1].t).map(([name, v]) => ({ name, count: Math.round(v.cost) }));
+
   const byCategory = [...nbvByCategory.entries()]
     .map(([name, v]) => ({ name, count: v.count, nbv: v.nbv }))
     .sort((a, b) => b.nbv - a.nbv);
@@ -246,10 +276,12 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   const forecast = forecastBudget(forecastInput, 3);
   const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.totalRefreshCost }));
 
-  const excelRows = depRows.map((r) => ({
+  // สถานะเป็นคำไทย — เดิมพิมพ์ค่าดิบ ok/warn/refresh ลง PDF/Excel (ตรวจ 2569-10-18)
+  const STATUS_TH: Record<string, string> = { ok: "ใช้งานได้", warn: "ใกล้หมดอายุ", refresh: "ควรเปลี่ยน" };
+  const excelRows = [...depRows].sort((a, b) => b.lifeRatio - a.lifeRatio).map((r) => ({
     "Asset ID": r.assetId, "อุปกรณ์": r.deviceName ?? r.brand ?? "", "หมวด": r.categoryName,
     "ราคาซื้อ": r.purchasePrice ?? "", "วันที่ได้มา": r.dateAdded ? new Date(r.dateAdded).toLocaleDateString("th-TH") : "",
-    "มูลค่าคงเหลือ(NBV)": Math.round(r.nbv), "อายุใช้ไป(%)": Math.round(r.lifeRatio * 100), "สถานะ": r.status,
+    "มูลค่าคงเหลือ(NBV)": Math.round(r.nbv), "อายุใช้ไป(%)": Math.round(r.lifeRatio * 100), "สถานะ": STATUS_TH[r.status] ?? r.status,
   }));
 
   const pdfCols = excelRows.length ? Object.keys(excelRows[0]) : [];
@@ -261,22 +293,29 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     docSlug: "depreciation",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
     generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
-    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
+    filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label} · เทียบกับ${prev.word} (${prev.label})`,
     logo: true,
     kpis: [
-      { label: "มูลค่าทรัพย์สินรวม", value: formatCurrency(totalValue) },
-      { label: "มูลค่าคงเหลือ (NBV)", value: formatCurrency(totalNBV) },
-      { label: "ค่าซ่อม/เคลมช่วงนี้", value: `${formatCurrency(repairCost)} (${repairCount})` },
-      { label: "จำนวนทรัพย์สิน", value: `${assets.length} ชิ้น` },
+      { label: "มูลค่าทรัพย์สินรวม", value: formatCurrency(totalValue), ...compareDelta(totalValue, valuePrev, { word: prev.word, format: (n) => formatCurrency(n) }) },
+      { label: "มูลค่าคงเหลือ (NBV)", value: formatCurrency(totalNBV), delta: `${totalValue > 0 ? Math.round((totalNBV / totalValue) * 100) : 0}% ของราคาซื้อ · คิดจาก ${depAssets.length} ชิ้น` },
+      { label: "ค่าซ่อม/เคลมช่วงนี้", value: `${formatCurrency(repairCost)} (${repairCount})`, ...compareDelta(repairCost, repairPrevCount ? repairCostPrev : null, { word: prev.word, format: (n) => formatCurrency(n), higherIsGood: false }) },
+      { label: "จำนวนทรัพย์สิน", value: `${assets.length} ชิ้น`, ...compareDelta(assets.length, countPrev, { word: prev.word, format: (n) => `${n} ชิ้น` }) },
     ],
-    callouts: pendingShareInsight(warnCount + refreshCount, depAssets.length, { subject: "อุปกรณ์ที่ใกล้/เกินอายุใช้งาน ควรวางแผนเปลี่ยน" }),
+    callouts: [
+      // ราคาซื้อ/วันที่ได้มาไม่ครบ = มูลค่าคงเหลือคิดจากชุดย่อย ผู้บริหารต้องรู้ก่อนใช้ตัวเลขวางงบ (ข้อมูลจริง 2569-10-18: 111 จาก 935)
+      ...(depAssets.length < assets.length ? [{ tone: (depAssets.length / Math.max(1, assets.length) < 0.5 ? "warn" : "ok") as "warn" | "ok", text: `มีราคาซื้อและวันที่ได้มาครบเพียง ${depAssets.length} จาก ${assets.length} ชิ้น (${Math.round((depAssets.length / Math.max(1, assets.length)) * 100)}%) — มูลค่าคงเหลือและอายุใช้งานคิดจากชุดนี้เท่านั้น ควรเติมราคาให้ครบก่อนใช้วางงบ` }] : []),
+      ...(warnCount + refreshCount > 0 ? [{ tone: "warn" as const, text: `อุปกรณ์ที่ใกล้หรือเกินอายุใช้งาน ${warnCount + refreshCount} ชิ้น${refreshCount ? ` (ควรเปลี่ยนแล้ว ${refreshCount} ชิ้น)` : ""} · ณ สิ้น${prev.word} ${eolPrev} ชิ้น` }] : []),
+    ],
     charts: [
-      { type: "gauge" as const, heading: "มูลค่าคงเหลือ (NBV) เทียบมูลค่าซื้อ", value: totalValue > 0 ? Math.round((totalNBV / totalValue) * 100) : 0 },
+      ...(repairMonthly.length ? [{ type: "column" as const, heading: "ค่าซ่อม/เคลมรายเดือน (บาท)", items: repairMonthly }] : []),
       ...(byCategory.length ? [{ type: "donut" as const, heading: "จำนวนทรัพย์สินตามหมวด", items: byCategory.slice(0, 10).map((c) => ({ name: c.name, count: c.count })) }] : []),
     ],
+    signoff: true,
+    signDate: formatDate(new Date()),
     appendix: true,
+    appendixHeading: `ภาคผนวก — รายการทรัพย์สินที่มีราคาซื้อ (${excelRows.length}) · เรียงจากใช้อายุไปมากที่สุด`,
     table: {
-      heading: `รายการทรัพย์สิน (${excelRows.length})`,
+      heading: `รายการทรัพย์สิน (${excelRows.length}) · NBV คิด ณ ${formatDate(new Date())} · มูลค่าคงเหลือ ณ สิ้น${prev.word} ${formatCurrency(nbvPrev)}`,
       columns: pdfCols,
       colFlex: pdfColFlex,
       rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
