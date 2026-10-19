@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { replyLine } from "@/lib/notify";
 import { decideByToken } from "@/lib/actions/access-approval-public";
+import { decideChangeByToken } from "@/lib/actions/change-approval-public";
 import { accessApprovalUrl } from "@/lib/access-request-token";
 
 export const runtime = "nodejs";
@@ -57,6 +58,12 @@ async function handlePostback(data: string, replyToken: string | undefined): Pro
   if (sep === -1) return;
   const action = data.slice(0, sep);
   const rawToken = data.slice(sep + 1);
+  // ใบขอเปลี่ยนแปลงระบบ (lib/changes-server.ts) — การ์ดมีปุ่มอนุมัติแบบ postback ส่วนไม่อนุมัติเป็นลิงก์ไปหน้ากรอกเหตุผลอยู่แล้ว
+  if (action === "chg-approve") {
+    const r = await decideChangeByToken({ rawToken, approve: true, via: "line" });
+    if (replyToken) await replyLine(replyToken, [{ type: "text", text: r.ok ? "✅ อนุมัติใบขอเปลี่ยนแปลงแล้ว ขอบคุณครับ" : `ทำรายการไม่สำเร็จ: ${r.error ?? "ไม่ทราบสาเหตุ"}` }]);
+    return;
+  }
   if (action !== "approve" && action !== "reject") return;
 
   // ไม่อนุมัติต้องมีเหตุผล แต่ปุ่มในการ์ด LINE ไม่มีช่องกรอก — ส่งลิงก์หน้าอนุมัติกลับไปให้กรอกเหตุผลที่นั่นแทน (ยังไม่บันทึกอะไร)

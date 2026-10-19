@@ -420,6 +420,8 @@ model Employee {
   lineLinkCodes             LineLinkCode[]
   reportedIdeas             ImprovementIdea[]         @relation("IdeaReporter")
   ideaSupport               IdeaSupporter[]
+  ownedChangeSystems        ChangeSystem[]            @relation("ChangeSystemOwner")
+  changeApprovals           SystemChangeApproval[]    @relation("ChangeApprover")
 
   @@index([departmentId])
   @@map("employees")
@@ -2276,6 +2278,7 @@ model RepairRequest {
   convertedTicket RepairTicket?   @relation(fields: [convertedTicketId], references: [id])
   comments        RepairComment[]
   systemIncidents SystemIncident[]
+  systemChanges   SystemChange[]
   pauses          RepairRequestPause[]
 
   rcaCases RcaCase[]
@@ -4911,6 +4914,7 @@ model SystemIncident {
   repairTicket  RepairTicket?  @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
 
   rcaCases      RcaCase[]
+  systemChanges SystemChange[]
   @@index([detectedAt])
   @@index([vendorId])
   @@map("system_incidents")
@@ -5039,6 +5043,7 @@ model RcaCase {
   recurrences  RcaCase[]           @relation("RcaRecurrence")
   actions      CapaAction[]
   fmeaItems    FmeaItem[]
+  systemChanges SystemChange[]
 
   @@index([status])
   @@index([ownerEmail])
@@ -5388,4 +5393,111 @@ model NasVolumeSnapshot {
 
   @@unique([volumeId, day])
   @@map("nas_volume_snapshots")
+}
+
+/// ระบบที่อยู่ในขอบเขตการเปลี่ยนแปลง (HIS / CRM / Inventory / Checkpoint / อื่น ๆ) — ผู้ดูแลแก้ได้ที่ /changes (ปุ่มตั้งค่า)
+/// แบบที่ผู้ใช้เลือก: docs/mockups/changes-nx-a.html
+model ChangeSystem {
+  id              Int       @id @default(autoincrement())
+  code            String    @unique @db.VarChar(30)
+  name            String    @db.VarChar(80)
+  description     String?   @db.VarChar(150)
+  /// เจ้าของระบบ (ตัวแทนผู้ใช้) — ขั้นอนุมัติของงานความเสี่ยงกลาง/สูง · ว่าง = ใบของระบบนี้ไม่มีขั้นเจ้าของระบบ
+  ownerEmployeeId Int?      @map("owner_employee_id")
+  sortOrder       Int       @default(0) @map("sort_order")
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  owner   Employee?      @relation("ChangeSystemOwner", fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  changes SystemChange[]
+
+  @@map("change_systems")
+}
+
+/// ใบขอเปลี่ยนแปลงระบบ (CHG-ปีพ.ศ.-ลำดับ) — ขอ → สายอนุมัติ → ลงมือ → บันทึกผล
+/// สูตรความเสี่ยง/สายอนุมัติ/สถานะที่แสดงอยู่ที่ src/lib/changes.ts ที่เดียว
+model SystemChange {
+  id                    Int       @id @default(autoincrement())
+  changeNo              String    @unique @map("change_no") @db.VarChar(30)
+  title                 String    @db.VarChar(200)
+  systemId              Int       @map("system_id")
+  /// standard (อนุมัติไว้ล่วงหน้า) | normal (ผ่านสายอนุมัติก่อนลงมือ) | emergency (ลงมือก่อน อนุมัติย้อนหลัง)
+  changeType            String    @map("change_type") @db.VarChar(10)
+  /// ผลกระทบถ้าพลาด 1–3 × โอกาสพลาด 1–3 → riskLevel 1–3 (คำนวณตอนบันทึก ไม่มีใครเลือกเอง)
+  impact                Int
+  likelihood            Int
+  riskLevel             Int       @map("risk_level")
+  reason                String
+  plan                  String
+  testPlan              String    @map("test_plan")
+  rollbackPlan          String    @map("rollback_plan")
+  rollbackMinutes       Int       @map("rollback_minutes")
+  plannedStart          DateTime  @map("planned_start")
+  plannedMinutes        Int       @map("planned_minutes")
+  /// นาทีที่ผู้ใช้ใช้ระบบไม่ได้ตามแผน (0 = ทำงานต่อได้)
+  downtimeMinutes       Int       @default(0) @map("downtime_minutes")
+  userNotice            String?   @map("user_notice")
+  /// ผู้ลงมือ — อนุมัติใบของตัวเองไม่ได้ (อ้าง AppUser.email)
+  implementerEmail      String    @map("implementer_email") @db.VarChar(120)
+  implementerName       String    @map("implementer_name") @db.VarChar(120)
+  /// draft | pending | approved | in_progress | done | rejected | cancelled
+  status                String    @default("draft") @db.VarChar(20)
+  /// success | partial | rolled_back — เขียนตอนบันทึกผล
+  result                String?   @db.VarChar(12)
+  startedAt             DateTime? @map("started_at")
+  endedAt               DateTime? @map("ended_at")
+  actualDowntimeMinutes Int?      @map("actual_downtime_minutes")
+  resultNote            String?   @map("result_note")
+  cancelReason          String?   @map("cancel_reason")
+  sourceRequestId       Int?      @map("source_request_id")
+  incidentId            Int?      @map("incident_id")
+  rcaCaseId             Int?      @map("rca_case_id")
+  submittedAt           DateTime? @map("submitted_at")
+  createdByEmail        String?   @map("created_by_email") @db.VarChar(120)
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  system        ChangeSystem           @relation(fields: [systemId], references: [id], onDelete: Restrict)
+  sourceRequest RepairRequest?         @relation(fields: [sourceRequestId], references: [id], onDelete: SetNull)
+  incident      SystemIncident?        @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  rcaCase       RcaCase?               @relation(fields: [rcaCaseId], references: [id], onDelete: SetNull)
+  approvals     SystemChangeApproval[]
+
+  @@index([status, plannedStart])
+  @@index([systemId, plannedStart])
+  @@map("system_changes")
+}
+
+/// ขั้นอนุมัติของใบขอเปลี่ยนแปลง — สร้างตอนส่งขออนุมัติจาก approvalChain() (หัวหน้า IT → เจ้าของระบบ → ผู้อำนวยการ)
+/// โทเคนลิงก์อนุมัติเก็บเป็นแฮชเท่านั้น หนึ่งขั้นมีโทเคนที่ใช้ได้ได้ทีละอัน (ออกใหม่ = ทับของเดิม)
+model SystemChangeApproval {
+  id                 Int       @id @default(autoincrement())
+  changeId           Int       @map("change_id")
+  stepNo             Int       @map("step_no")
+  /// it_head | owner | director
+  role               String    @db.VarChar(20)
+  label              String    @db.VarChar(150)
+  /// ว่าง = ยังไม่ได้ตั้งผู้อนุมัติ → ผู้ดูแลระบบตัดสินแทนได้
+  approverEmployeeId Int?      @map("approver_employee_id")
+  /// ขั้นของงานฉุกเฉิน — อนุมัติหลังลงมือแล้ว
+  retroactive        Boolean   @default(false)
+  /// pending | approved | rejected
+  decision           String    @default("pending") @db.VarChar(10)
+  decidedAt          DateTime? @map("decided_at")
+  decidedByName      String?   @map("decided_by_name") @db.VarChar(120)
+  decidedByEmail     String?   @map("decided_by_email") @db.VarChar(120)
+  /// app | line | link
+  decidedVia         String?   @map("decided_via") @db.VarChar(10)
+  note               String?
+  tokenHash          String?   @unique @map("token_hash") @db.VarChar(64)
+  tokenExpiresAt     DateTime? @map("token_expires_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  change   SystemChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  approver Employee?    @relation("ChangeApprover", fields: [approverEmployeeId], references: [id], onDelete: SetNull)
+
+  @@unique([changeId, stepNo])
+  @@index([approverEmployeeId, decision])
+  @@map("system_change_approvals")
 }

@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
-  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive, ShieldOff, KeyRound, CalendarPlus, Palette, FolderKanban, SmartphoneNfc, BatteryCharging,
+  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive, ShieldOff, KeyRound, CalendarPlus, Palette, FolderKanban, SmartphoneNfc, BatteryCharging, GitPullRequestArrow,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -75,12 +75,12 @@ export type CalendarKindMeta = {
   icon?: KindIconName;
 };
 
-export type KindIconName = "repair" | "visit" | "pm" | "loan" | "contract" | "warranty" | "license" | "design" | "project" | "sim" | "battery";
+export type KindIconName = "repair" | "visit" | "pm" | "loan" | "contract" | "warranty" | "license" | "design" | "project" | "sim" | "battery" | "change";
 
 /** map ชื่อ → คอมโพเนนต์ ทำฝั่ง client เท่านั้น */
 export const KIND_ICON: Record<KindIconName, typeof Wrench> = {
   repair: Wrench, visit: HardHat, pm: ClipboardCheck, loan: CalendarRange, contract: FileText,
-  warranty: ShieldOff, license: KeyRound, design: Palette, project: FolderKanban, sim: SmartphoneNfc, battery: BatteryCharging,
+  warranty: ShieldOff, license: KeyRound, design: Palette, project: FolderKanban, sim: SmartphoneNfc, battery: BatteryCharging, change: GitPullRequestArrow,
 };
 
 /** ป้ายสถานะเวลา — เป็นคำเสมอ ไม่ให้ตีความจากสีอย่างเดียว */

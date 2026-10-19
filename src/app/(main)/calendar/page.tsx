@@ -7,7 +7,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { buildTodayCalendarEvents, type SimExpirySource } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { loadCalendarChanges } from "@/lib/changes-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ const KIND_META: Record<string, CalendarKindMeta> = {
   sim: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "SIM หมดอายุ", icon: "sim" },
   battery: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "เปลี่ยนแบต UPS", icon: "battery" },
   license: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "ไลเซนส์หมดอายุ", icon: "license" },
+  change: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "เปลี่ยนแปลงระบบ", icon: "change" },
 };
 
 /**
@@ -137,6 +139,9 @@ export default async function CalendarPage() {
     }),
   ]);
 
+  // ใบขอเปลี่ยนแปลงระบบ — เห็นเฉพาะคนที่มีสิทธิ์ดูโมดูลนี้
+  const changes = (await hasCap("change:view")) ? await loadCalendarChanges(from, to) : [];
+
   const registeredSimAssets = new Set(simRegister.map((m) => m.assetId).filter((id): id is number => id != null));
   const sims: SimExpirySource[] = [
     ...simRegister.map((m) => ({
@@ -207,11 +212,12 @@ export default async function CalendarPage() {
       assetKey: u.asset.assetId, assetId: u.asset.assetId, assetLabel: u.asset.deviceName ?? u.asset.brand ?? u.asset.assetId,
       nextBatteryChangeDate: u.nextBatteryChangeDate!.toISOString(), batterySerialNo: u.batterySerialNo,
     })),
+    changes,
     licenses: licenses.map((l) => ({ id: l.id, name: l.softwareName ?? "ไม่ระบุชื่อ", publisher: l.publisher, expiryDate: l.expiryDate!.toISOString() })),
   }, now);
 
   return (
-    <PageShell title="ปฏิทินงาน" subtitle="งานช่าง · PM · ซ่อม · ยืม · สัญญา · ประกัน · ไลเซนส์ · SIM · กราฟิก · โครงการ · แบต UPS">
+    <PageShell title="ปฏิทินงาน" subtitle="งานช่าง · PM · ซ่อม · ยืม · สัญญา · ประกัน · ไลเซนส์ · SIM · กราฟิก · โครงการ · แบต UPS · เปลี่ยนแปลงระบบ">
       {/* ธีม nx (ADR 0025) — /loans/calendar, PM ยังใช้ EventCalendar เดิม
           todayKey คิดฝั่ง server ตามเวลาไทย (Vercel เป็น UTC) ให้ server/client วาด "วันนี้" ตรงกัน */}
       <div className={nxFontVars}>

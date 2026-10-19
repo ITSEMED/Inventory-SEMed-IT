@@ -74,6 +74,8 @@ export async function proxy(request: NextRequest) {
     // เป็น base64url ไม่ใช่ Crockford base32 แบบ kb/pm จึงใช้ charset กว้างกว่า แต่ยังปักหัวท้าย+จำกัด
     // ความยาวขั้นต่ำเพื่อไม่ให้จับ path อื่นที่ขึ้นต้น /approve-access โดยไม่ตั้งใจ
     /^\/approve-access\/[A-Za-z0-9_-]{20,}$/.test(request.nextUrl.pathname) ||
+    // ลิงก์อนุมัติใบขอเปลี่ยนแปลงระบบ (เจ้าของระบบ/ผู้อำนวยการที่ไม่มีบัญชี) — โทเคนชนิดเดียวกับข้างบน
+    /^\/approve-change\/[A-Za-z0-9_-]{20,}$/.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/api/track") ||
     // คลังความรู้ (KEDB) — เข้าถึงผ่าน QR code ไม่ต้องล็อกอิน แต่จำกัดเฉพาะ path สาธารณะจริงๆ เท่านั้น
     // (/kb/{token} 1 segment และ /kb/category/{code}) — ห้ามใช้ startsWith("/kb/") เฉยๆ เพราะจะดึงหน้าเจ้าหน้าที่

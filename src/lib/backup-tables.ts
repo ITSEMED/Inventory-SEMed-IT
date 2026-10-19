@@ -173,6 +173,10 @@ export const BACKUP_TABLES = [
   { key: "pdpaActivities", model: "PdpaActivity" },
   { key: "pdpaRequests", model: "PdpaRequest" },
   { key: "pdpaBreaches", model: "PdpaBreach" },
+  // การเปลี่ยนแปลงระบบ — อ้างพนักงาน คำร้อง เหตุขัดข้อง และ RCA (ทั้งหมดอยู่ก่อนหน้าแล้ว)
+  { key: "changeSystems", model: "ChangeSystem" },
+  { key: "systemChanges", model: "SystemChange" },
+  { key: "systemChangeApprovals", model: "SystemChangeApproval" },
   { key: "kbCategories", model: "KbCategory" },
   { key: "kbArticles", model: "KbArticle" },
   { key: "kbTags", model: "KbTag" },

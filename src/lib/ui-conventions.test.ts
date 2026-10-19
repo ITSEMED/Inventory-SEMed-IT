@@ -440,6 +440,8 @@ test("ทุก export ในไฟล์ \"use server\" ต้องมี guar
     "src/lib/actions/access-requests.ts:acknowledgeAccessRequest", // หน้าติดตามสาธารณะ กด "รับทราบ" (ต้องมี trackToken)
     "src/lib/actions/access-approval-public.ts:loadApprovalByToken", // ลิงก์อนุมัติเฉพาะกิจ (ต้องมีโทเคน)
     "src/lib/actions/access-approval-public.ts:decideByToken",       // ลิงก์อนุมัติเฉพาะกิจ (ต้องมีโทเคน)
+    "src/lib/actions/change-approval-public.ts:loadChangeApprovalByToken", // ลิงก์อนุมัติใบขอเปลี่ยนแปลง (ต้องมีโทเคน)
+    "src/lib/actions/change-approval-public.ts:decideChangeByToken",       // ลิงก์/การ์ด LINE อนุมัติใบขอเปลี่ยนแปลง (ต้องมีโทเคน)
     "src/lib/actions/login-guard.ts:signIn",            // ตัวล็อกอินเอง (มี throttle ในตัว)
     "src/lib/actions/users.ts:changeOwnPassword",       // เปลี่ยนรหัสตัวเอง (ผูกกับ session ผู้เรียก)
   ]);

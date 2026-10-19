@@ -14,6 +14,7 @@ const sql2 = readFileSync("prisma/migrations/20261002140000_split_capabilities/m
 const sqlAddedModules = [
   readFileSync("prisma/migrations/20261003090000_price_comparison/migration.sql", "utf8"),
   readFileSync("prisma/migrations/20261019120000_pdpa_register/migration.sql", "utf8"),
+  readFileSync("prisma/migrations/20261019140000_system_changes/migration.sql", "utf8"),
 ];
 
 function staffAfterMigrations(): string[] {

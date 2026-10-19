@@ -7,7 +7,7 @@
 /** โมดูลที่แตกสิทธิ์เป็น ดู/เพิ่ม/แก้ไข/ลบ (ADR 0021 เฟส 2) — รูปแบบ `module:action` */
 export const CAP_MODULES = [
   "asset", "stock", "repair", "pm", "procurement", "budget", "contract", "software", "network", "agent",
-  "masterdata", "kb", "performance", "kpi", "design", "idea", "rca", "access", "pricecompare", "pdpa",
+  "masterdata", "kb", "performance", "kpi", "design", "idea", "rca", "access", "pricecompare", "pdpa", "change",
 ] as const;
 export type CapModule = (typeof CAP_MODULES)[number];
 export type CapAction = "view" | "create" | "update" | "delete";
@@ -121,6 +121,8 @@ const MODULE_DEFS: { key: CapModule; label: string; category: CapabilityCategory
   // เครื่องมือ IT: เปรียบเทียบราคา — ผู้บริหารรับเป็นใบพิมพ์ ไม่ได้เข้าเครื่องมือเอง จึงไม่เปิด "ดู" ให้ viewer โดยปริยาย
   { key: "pricecompare", label: "เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์)", category: "procurement_budget", viewerCanView: false },
   // ทะเบียน PDPA — ข้อมูลอ่อนไหว (คำขอเจ้าของข้อมูล/เหตุละเมิด): staff ดูได้ เพิ่ม/แก้/ลบ เป็นของผู้ดูแล · viewer ไม่เห็น
+  // การเปลี่ยนแปลงระบบ — staff ขอ/ลงมือ/บันทึกผล · การอนุมัติไม่ใช่สิทธิ์ของบทบาท ผูกกับตัวผู้อนุมัติตามสาย (lib/changes.ts) · ลบได้เฉพาะใบร่าง
+  { key: "change", label: "การเปลี่ยนแปลงระบบ (ขอ/ลงมือ/บันทึกผล — อนุมัติได้เฉพาะผู้อนุมัติตามสาย)", category: "software_network" },
   { key: "pdpa", label: "ทะเบียน PDPA (กิจกรรมการประมวลผล/คำขอเจ้าของข้อมูล/เหตุละเมิด)", category: "sensitive", adminOnlyWrite: true, viewerCanView: false },
 ];
 const ACTION_LABEL: Record<CapAction, string> = { view: "ดู", create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };

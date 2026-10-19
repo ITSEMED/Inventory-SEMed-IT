@@ -63,6 +63,12 @@ export type ProjectEndSource = { id: number; name: string; endDate: string; stat
 export type SimExpirySource = { key: string; label: string; expiryDate: string; href: string; holder?: string | null; carrier?: string | null; source: string };
 export type BatterySource = { assetKey: string; assetId: string; assetLabel: string; nextBatteryChangeDate: string; batterySerialNo?: string | null };
 
+/** ใบขอเปลี่ยนแปลงระบบที่กำหนดลงมือ (ร่าง/ยกเลิก/ไม่อนุมัติไม่ขึ้นปฏิทิน) — dayKey/time เป็นเวลาไทยจาก server */
+export type ChangeSource = {
+  id: number; changeNo: string; title: string; systemName: string; dayKey: string; time: string; timeRange: string;
+  status: string; statusLabel: string; implementerName: string; downtimeLabel: string;
+};
+
 export type TodayCalendarSources = {
   visits: VisitSource[];
   pm: PmSource[];
@@ -76,6 +82,7 @@ export type TodayCalendarSources = {
   projects?: ProjectEndSource[];
   sims?: SimExpirySource[];
   batteries?: BatterySource[];
+  changes?: ChangeSource[];
 };
 
 const DESIGN_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
@@ -268,6 +275,13 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
         detail: facts([["โครงการ", p.name], ["แผนก", p.departmentName]]),
       };
     }),
+    ...(sources.changes ?? []).map((c): CalendarEvent => ({
+      // วันลงมือตามปฏิทินไทยที่ server คิดให้ (เวลา 00:30 น. ถ้าส่ง ISO ตรง ๆ จะเป็นวันก่อนหน้าในเวลา UTC)
+      key: `change${c.id}`, date: `${c.dayKey}T00:00:00+07:00`, kind: "change", label: `${c.systemName} · ${c.title}`, href: `/changes/${c.changeNo}`,
+      sortTime: c.time, statusLabel: c.statusLabel,
+      statusTone: c.status === "pending" ? "warn" : c.status === "done" ? "done" : "open",
+      detail: facts([["เลขที่", c.changeNo], ["ระบบ", c.systemName], ["เวลา", `${c.timeRange} น.`], ["ระบบหยุด", c.downtimeLabel], ["ผู้ลงมือ", c.implementerName]]),
+    })),
     ...(sources.sims ?? []).map((m): CalendarEvent => ({
       key: `sim${m.key}`, date: m.expiryDate, kind: "sim", label: `SIM หมด ${m.label}`, href: m.href,
       detail: facts([["หมายเลข / อุปกรณ์", m.label], ["ผู้ถือ", m.holder], ["ค่ายมือถือ", m.carrier], ["แหล่งข้อมูล", m.source]]),
