@@ -164,7 +164,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     trackHref: undefined,
     icon: Building2,
     hubTitle: "ปัญหาระบบ รปภ/แม่บ้าน/ยานพาหนะ",
-    hubDesc: "ระบบงานรักษาความปลอดภัย แม่บ้าน และยานพาหนะ — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
+    hubDesc: "ระบบงาน รปภ. แม่บ้าน ยานพาหนะ — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
     skin: FACILITY_SKIN,
   },
   design: {
