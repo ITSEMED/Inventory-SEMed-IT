@@ -5,7 +5,7 @@ import { listPendingKpiPeriods } from "@/lib/kpi/pending";
 import { currentFiscalYearBE, daysUntil, thTodayDate } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
-import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
+import { ALERT_CATEGORIES, countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
 import { conditionHash } from "@/lib/alerts/ack-hash";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
@@ -717,4 +717,8 @@ export async function getAlerts(): Promise<Alerts> {
  * invalidate ได้แค่ตอนอ่านซ้ำที่ path "/alerts" เอง (ผ่าน implicit soft tag) หน้าอื่นที่เรียก getCachedAlerts
  * (เช่น /dashboard) ไม่โดน invalidate เลย — ใส่ tags จริงเพื่อให้ revalidateTag("dashboard-alerts") ใช้ได้ทุกหน้า
  */
-export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts"], { revalidate: 120, tags: ["dashboard-alerts"] });
+// keyParts มีรายชื่อหมวดทั้งหมด: unstable_cache คืนค่าเก่าก่อนหนึ่งครั้งตอนหมดอายุ (stale-while-revalidate) — หลัง deploy
+// ที่เพิ่มหมวด request แรกได้ object รุ่นเก่าที่ไม่มีฟิลด์ใหม่ แล้ว todayWorkTotal() ฯลฯ พังด้วย .length ของ undefined
+// (เจอจริง 2569-10-18: dashboard ขึ้น React #441 ครั้งเดียวหลังเพิ่ม resignedHolding) · key เปลี่ยนเอง = ไม่หยิบรุ่นเก่ามาใช้
+const ALERT_SHAPE_KEY = ALERT_CATEGORIES.map((c) => c.key).sort().join(",");
+export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts", ALERT_SHAPE_KEY], { revalidate: 120, tags: ["dashboard-alerts"] });
