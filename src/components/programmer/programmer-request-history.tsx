@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isP1Stream, type ProgrammerStreamCode } from "@/lib/programmer-workflow";
+import type { ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { PageShell } from "@/components/layout/page-shell";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
@@ -95,7 +95,6 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
             perDay={minutesPerDay(bh.config)} nowYm={thaiDayParts(now).ym} nowMs={now.getTime()}
             capped={rows.length >= MAX_ROWS} exportName={`${streamCode}-request-history`}
             p1={{ pct: p1Pct, ontime: p1.inputs.ontime ?? 0, total: p1.inputs.total ?? 0 }}
-            kpiP1={isP1Stream(streamCode)}
           />
         </div>
       </div>

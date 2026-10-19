@@ -314,8 +314,6 @@ export type ProgrammerRequestsSpecInput = {
   slaOntime: number | null;
   slaTotal: number | null;
   slaWaiting: number;
-  /** false = stream นี้ไม่อยู่ใน KPI P1 (เช่น facility) — ไม่ใส่บรรทัดเลขรวม HIS+CRM · ไม่ใส่ = true */
-  inP1?: boolean;
   combinedSlaPct: number | null;
   combinedSlaOntime: number | null;
   combinedSlaTotal: number | null;
@@ -355,12 +353,12 @@ export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput):
         ...(input.prev && input.slaPct != null ? compareDelta(Math.round(input.slaPct), input.prev.slaPct != null ? Math.round(input.prev.slaPct) : null, { word: input.prev.word, higherIsGood: true, percentPoints: true }) : {}),
       },
     ],
-    callouts: input.inP1 === false ? [] : [
+    callouts: [
       {
         tone: "ok",
         text: input.combinedSlaPct != null
-          ? `%ตอบรับทัน SLA รวม HIS+CRM เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1): ${Math.round(input.combinedSlaPct)}% (${input.combinedSlaOntime}/${input.combinedSlaTotal} ใบ)`
-          : "ยังไม่มีข้อมูลพอสำหรับ KPI P1 รวม HIS+CRM ในช่วงเวลานี้",
+          ? `%ตอบรับทัน SLA รวม HIS+CRM+รปภ/แม่บ้าน/ยานพาหนะ เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1): ${Math.round(input.combinedSlaPct)}% (${input.combinedSlaOntime}/${input.combinedSlaTotal} ใบ)`
+          : "ยังไม่มีข้อมูลพอสำหรับ KPI P1 (รวม HIS+CRM+รปภ/แม่บ้าน/ยานพาหนะ) ในช่วงเวลานี้",
       },
     ],
     // ⚠️ ตัดกราฟที่ไม่มีรายการออกไปเลย ไม่ส่ง items: [] เข้าไป — react-pdf เรนเดอร์สถานะ "ไม่มีข้อมูล"

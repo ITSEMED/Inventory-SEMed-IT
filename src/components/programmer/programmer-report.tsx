@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isP1Stream, type ProgrammerStreamCode } from "@/lib/programmer-workflow";
+import type { ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { prisma } from "@/lib/prisma";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
@@ -93,8 +93,6 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
 
   const slaResult = tickets.length > 0 ? computeGroupSla(tickets, [streamCode], slaCtx) : null;
   const slaPct = slaResult ? slaPercent(slaResult.inputs.ontime ?? null, slaResult.inputs.total ?? null) : null;
-  // ช่องที่ไม่อยู่ใน KPI P1 (facility) ไม่โชว์เลขรวม HIS+CRM — ไม่เกี่ยวกับงานของช่องนั้น
-  const inP1 = isP1Stream(streamCode);
   const combined = tickets.length > 0 ? computeProgrammerCombinedSla(tickets, slaCtx) : { intake: 0, ontime: null, total: null, waiting: 0, pct: null };
 
   // งวดก่อน: query และ SLA ตัวเดียวกัน ต่างแค่ช่วงวัน (กติกา: ห้ามคิด % SLA เอง ใช้ computeGroupSla)
@@ -169,7 +167,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
     openNow: tickets.filter((t) => t.status !== "closed").length,
     slaPct, slaOntime: slaResult?.inputs.ontime ?? null, slaTotal: slaResult?.inputs.total ?? null,
     slaWaiting: slaResult ? (slaResult.extras?.find((e) => e.key === "waiting")?.value ?? 0) : 0,
-    inP1, combinedSlaPct: combined.pct, combinedSlaOntime: combined.ontime, combinedSlaTotal: combined.total,
+    combinedSlaPct: combined.pct, combinedSlaOntime: combined.ontime, combinedSlaTotal: combined.total,
     avgRespondText: avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond),
     avgResolveText: avgResolve == null ? "—" : fmtBusinessMinutes(avgResolve),
     avgRatingText: null,
@@ -245,13 +243,13 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
         </section>
       </div>
 
-      {inP1 && <div className="nxpr-p1">
+      <div className="nxpr-p1">
         <p className="nxdm-note">
-          %ตอบรับทัน SLA รวม HIS+CRM เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1 เป๊ะ):{" "}
+          %ตอบรับทัน SLA รวม HIS+CRM+รปภ/แม่บ้าน/ยานพาหนะ เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1 เป๊ะ):{" "}
           <b>{combined.pct != null ? `${Math.round(combined.pct)}% (${combined.ontime}/${combined.total})` : "—"}</b>
         </p>
         <Link href="/kpi/p1_ack_sla" className="nxr-btn no-print">ดู KPI P1</Link>
-      </div>}
+      </div>
 
       <div className="nxdm-two">
         <section className="nx-card nx-still nxrt-pad">

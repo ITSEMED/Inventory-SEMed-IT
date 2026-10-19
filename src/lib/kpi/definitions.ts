@@ -731,11 +731,11 @@ export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
     name: "ตอบรับคำขอ/บั๊กภายใน SLA",
     role: "programmer",
     cadence: "monthly",
-    objective: "เพื่อให้ผู้ขอ (HIS/CRM) รู้ว่ามีคนรับเรื่องแล้วภายในเวลาที่เหมาะสม",
+    objective: "เพื่อให้ผู้ขอ (HIS/CRM/รปภ-แม่บ้าน-ยานพาหนะ) รู้ว่ามีคนรับเรื่องแล้วภายในเวลาที่เหมาะสม",
     indicator: "คำขอ/บั๊กที่แจ้งเข้ามาได้รับการตอบรับ (เปลี่ยนสถานะออกจาก 'ใหม่') ภายใน SLA ที่ตั้งไว้",
     formula:
       "(จำนวนที่ตอบรับทันเวลา ÷ จำนวนเรื่องที่แจ้งเข้ามาทั้งหมดในเดือน) × 100 " +
-      "— SLA ตอบรับตั้งแยกตาม stream (his/crm) ที่หน้า /settings/service-desk",
+      "— SLA ตอบรับตั้งแยกตาม stream (his/crm/facility) ที่หน้า /settings/service-desk",
     targetText: "ไม่น้อยกว่า 90%",
     targetValue: 90,
     direction: "higher",
@@ -753,7 +753,8 @@ export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
       { key: "ontime", label: "ตอบรับทันเวลา" },
       { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
     ],
-    streamCodes: ["his", "crm"],
+    // facility (ระบบ รปภ/แม่บ้าน/ยานพาหนะ) นับรวมตั้งแต่ 2569-10-19 — ผู้ใช้สั่ง: "เป็นการแก้ปัญหาระบบเหมือนกัน"
+    streamCodes: ["his", "crm", "facility"],
   },
 ];
 

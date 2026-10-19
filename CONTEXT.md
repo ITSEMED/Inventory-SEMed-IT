@@ -404,9 +404,9 @@ work closed recently meet SLA", a trend question, not the official monthly figur
 around them.
 
 **Programmer-combined SLA**:
-`p1_ack_sla` is a single KPI metric scoped to `streamCodes: ["his","crm"]` together — there is no
-separate "P1 for HIS" metric. A per-stream report (`/reports/his`, `/reports/crm`) therefore always
-shows two numbers: its own stream's % (what that team can act on) and the combined HIS+CRM % (what
+`p1_ack_sla` is a single KPI metric scoped to `streamCodes: ["his","crm","facility"]` together — there is no
+separate "P1 for HIS" metric. A per-stream report (`/reports/his`, `/reports/crm`, `/reports/facility`) therefore always
+shows two numbers: its own stream's % (what that team can act on) and the combined programmer-stream % (what
 actually reconciles with `/kpi/p1_ack_sla`) — never present only the per-stream number labeled "KPI
 P1".
 

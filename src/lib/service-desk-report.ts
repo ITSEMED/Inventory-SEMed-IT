@@ -3,7 +3,7 @@ import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business
 import { computePausedBusinessMinutes, type PauseIntervalInput } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { getRequestStreams } from "@/lib/stream-config";
-import { isP1Stream, isProgrammerStream, P1_STREAM_CODES, streamBoardHref } from "@/lib/programmer-workflow";
+import { isProgrammerStream, PROGRAMMER_STREAM_CODES, streamBoardHref } from "@/lib/programmer-workflow";
 import type { TicketConfig } from "@/lib/ticket-config";
 import {
   computeTicketSla,
@@ -188,9 +188,9 @@ export function computeAllStreamSla(tickets: ReportTicketRow[], ctxIn: SlaCtx): 
  *  streamCodes เป็น ["his","crm"] รวมกัน ไม่ใช่แยกต่อ stream — หน้ารายงาน HIS/CRM ต้องโชว์เลขนี้คู่กับ
  *  %เฉพาะ stream ของตัวเองเสมอ (ผู้ใช้ยืนยัน 2569-09-08 — ห้ามโชว์แค่เลขแยกแล้วอ้างว่า "ตรงกับ KPI") */
 export function computeProgrammerCombinedSla(tickets: ReportTicketRow[], ctxIn: SlaCtx): SlaSummary {
-  const rows = tickets.filter((t) => isP1Stream(t.streamCode));
+  const rows = tickets.filter((t) => isProgrammerStream(t.streamCode));
   if (rows.length === 0) return { intake: 0, ontime: null, total: null, waiting: 0, pct: null };
-  return toSlaSummary(computeGroupSla(rows, [...P1_STREAM_CODES], ctxIn));
+  return toSlaSummary(computeGroupSla(rows, [...PROGRAMMER_STREAM_CODES], ctxIn));
 }
 
 const DESIGN_STATUS_LABEL: Record<string, string> = {

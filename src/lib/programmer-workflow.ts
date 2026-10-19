@@ -49,12 +49,6 @@ export type ProgrammerStreamCode = (typeof PROGRAMMER_STREAM_CODES)[number];
 export const isProgrammerStream = (streamCode: string): streamCode is ProgrammerStreamCode =>
   (PROGRAMMER_STREAM_CODES as readonly string[]).includes(streamCode);
 
-/** stream ที่ตัวชี้วัด KPI P1 (p1_ack_sla) รวมเป็นก้อนเดียว — **ไม่ใช่** ทุก stream ของโปรแกรมเมอร์:
- *  "facility" (ระบบ รปภ/แม่บ้าน/ยานพาหนะ เพิ่ม 2569-10-19) ใช้ขั้นตอนเดียวกันแต่ไม่อยู่ใน P1
- *  ค่าที่ KPI ใช้จริงคือ KpiMetric.streamCodes ในฐานข้อมูล — ตัวนี้ใช้แค่หน้ารายงาน/ประวัติที่โชว์เลข P1 คู่กัน */
-export const P1_STREAM_CODES: readonly string[] = ["his", "crm"];
-export const isP1Stream = (streamCode: string) => P1_STREAM_CODES.includes(streamCode);
-
 /**
  * กระดานปฏิบัติการของ stream หนึ่ง ๆ — **แหล่งเดียวของทั้งระบบ** (ปุ่ม "กลับ" ในหน้ารายละเอียดคำร้อง,
  * การ์ดบน /service-desk-overview, ลิงก์ในแจ้งเตือน) เดิมปุ่ม "กลับ" hardcode `/repairs/requests` ไว้
