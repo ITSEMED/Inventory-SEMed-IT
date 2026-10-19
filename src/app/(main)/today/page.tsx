@@ -48,6 +48,8 @@ export default async function TodayPage() {
             nasOffline: a.nasOffline,
             nasLowSpace: a.nasLowSpace,
             resignedHolding: a.resignedHolding,
+            pdpaBreachUnreported: a.pdpaBreachUnreported,
+            pdpaRequestDue: a.pdpaRequestDue,
           }}
         />
       </div>

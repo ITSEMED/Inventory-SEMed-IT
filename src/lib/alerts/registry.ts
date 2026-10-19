@@ -3,7 +3,7 @@ import {
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
-  HardDrive, ServerCrash, Unplug,
+  HardDrive, ServerCrash, Unplug, Siren, ScrollText,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -33,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -72,7 +72,9 @@ export type AlertCategoryKey =
   | "nasDegraded"
   | "nasOffline"
   | "nasLowSpace"
-  | "resignedHolding";
+  | "resignedHolding"
+  | "pdpaBreachUnreported"
+  | "pdpaRequestDue";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -123,6 +125,10 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // redRule never = กองงานสะสม ไม่ใช่เหตุด่วนวันนี้ (ส่วนใหญ่รอร้านจริง ๆ ไม่มีอะไรให้ลงมือ)
   { key: "waitingPartsLong", title: "รออะไหล่นานเกิน 30 วัน", digestLabel: "⏳ รออะไหล่นานเกิน 30 วัน", icon: Hourglass, severity: "warning", empty: "ไม่มีใบที่รออะไหล่ค้างนาน", href: "/repairs/requests", surfaces: ["today", ...QUIET], kind: "state", entity: "request", redRule: "never" },
   { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", digestLabel: "💬 ผู้แจ้งตอบกลับ รอทีมตอบ", icon: MessageSquare, severity: "warning", empty: "ไม่มีข้อความใหม่จากผู้แจ้ง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  // PDPA (ทะเบียน /pdpa) — เหตุละเมิดต้องแจ้ง สคส. ภายใน 72 ชม. (ม.37(4)) และคำขอเจ้าของข้อมูลต้องตอบภายใน 30 วัน (ม.30)
+  // ทั้งคู่เป็นเส้นตายตามกฎหมาย จึงบวกเลขแดง · รายการมีแค่เลขที่+ชื่อเหตุ/ประเภทคำขอ ไม่มีชื่อเจ้าของข้อมูล (lib/pdpa-alerts.ts)
+  { key: "pdpaBreachUnreported", title: "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", digestLabel: "🚨 เหตุละเมิด PDPA ยังไม่แจ้ง สคส. (72 ชม.)", icon: Siren, severity: "critical", empty: "ไม่มีเหตุละเมิดที่ค้างแจ้ง สคส.", href: "/pdpa?tab=breach", surfaces: ALL, kind: "state", entity: "pdpa_breach", redRule: "always" },
+  { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", digestLabel: "📄 คำขอเจ้าของข้อมูล (PDPA) ใกล้ครบกำหนดตอบ", icon: ScrollText, severity: "warning", empty: "ไม่มีคำขอเจ้าของข้อมูลใกล้ครบกำหนด", href: "/pdpa?tab=dsr", surfaces: ALL, kind: "state", entity: "pdpa_request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
   { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", digestLabel: "🎨 งานกราฟิกรอรับงาน", icon: Palette, severity: "info", empty: "ไม่มีงานกราฟิกรอรับ", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },

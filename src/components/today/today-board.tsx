@@ -44,6 +44,8 @@ export type TodayData = {
   nasOffline: AlertItem[];
   nasLowSpace: AlertItem[];
   resignedHolding: AlertItem[];
+  pdpaBreachUnreported: AlertItem[];
+  pdpaRequestDue: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -54,6 +56,7 @@ type Tone = "crit" | "warn" | "info";
 // หมวดงานค้างที่ระบุ tone เอง: ของหมด (แดง — กระทบงานทันที) · ของใกล้หมด/ไม่มีผู้ถือครอง/รออะไหล่นาน (เหลือง)
 // ลำดับในรายการนี้ = ลำดับการ์ดในแต่ละส่วน (การ์ดจับคู่ซ้าย-ขวาตามลำดับ)
 const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
+  { key: "pdpaBreachUnreported", title: "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", urgency: "overdue", tone: "crit" },   // เส้นตายตามกฎหมาย 72 ชม.
   { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", urgency: "overdue" },
   { key: "pmOverdue", title: "PM เกินกำหนด", urgency: "overdue" },
   { key: "ackOverdue", title: "เกิน SLA ตอบรับ ยังไม่มีใครรับ", urgency: "overdue" },
@@ -61,6 +64,7 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "projectOverdue", title: "โครงการเลยกำหนดแต่ยังไม่เสร็จ", urgency: "overdue" },
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", urgency: "today" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", urgency: "today" },
+  { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", urgency: "today", tone: "warn" },
   { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", urgency: "today", tone: "crit" },
   { key: "nasOffline", title: "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", urgency: "overdue", tone: "crit" },   // ขึ้นกองเกินกำหนด สีแดง (ผู้ใช้ตัดสิน 2569-10-16 — ระบบเฝ้าระวังมองไม่เห็น NAS)
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด", urgency: "backlog", tone: "crit" },

@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { listPendingKpiPeriods } from "@/lib/kpi/pending";
-import { currentFiscalYearBE, daysUntil, thTodayDate } from "@/lib/utils";
+import { currentFiscalYearBE, daysUntil, thTodayDate, todayISOInThailand } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
 import { ALERT_CATEGORIES, countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
@@ -19,6 +19,7 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessMinutes } from "@/lib/business-hours";
 import { buildNasAlerts } from "@/lib/nas/nas-alerts";
+import { buildPdpaBreachAlerts, buildPdpaRequestAlerts, PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -89,6 +90,8 @@ export type Alerts = {
   nasOffline: AlertItem[];    // NAS ที่ไม่มีข้อมูลชุดใหม่เกิน NAS_STALE_HOURS
   nasLowSpace: AlertItem[];   // วอลุ่มของ NAS ที่พื้นที่เหลือต่ำกว่าเกณฑ์
   resignedHolding: AlertItem[]; // อุปกรณ์ที่ยังผูกกับพนักงานที่ลาออกแล้ว (ไม่ได้ติ๊กคืนตอนตั้งลาออก)
+  pdpaBreachUnreported: AlertItem[]; // เหตุละเมิด PDPA ที่ยังไม่แจ้ง สคส. และไม่ได้บันทึกเหตุผลที่ไม่ต้องแจ้ง
+  pdpaRequestDue: AlertItem[];  // คำขอเจ้าของข้อมูลที่ยังเปิด เหลือ ≤ 7 วันก่อนครบ 30 วัน หรือเลยแล้ว
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -146,7 +149,7 @@ export const WAITING_PARTS_LONG_DAYS = 30;
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
-  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50, waitingPartsLong: 50, resignedHolding: 100,
+  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50, waitingPartsLong: 50, resignedHolding: 100, pdpaBreachUnreported: 50, pdpaRequestDue: 50,
   pendingProcurementRequests: 50, pendingLoanRequests: 50, procurementStockArrived: 200,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
@@ -593,6 +596,24 @@ export async function getAlerts(): Promise<Alerts> {
   });
   const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
 
+  // PDPA — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน) · กติกาและข้อความอยู่ที่ lib/pdpa-alerts.ts
+  // เงื่อนไขต้องตรงกับตัวนับใน getAlertPulse (actions/alerts.ts)
+  const [pdpaBreachRows, pdpaRequestRows] = await Promise.all([
+    prisma.pdpaBreach.findMany({
+      where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null },
+      select: { id: true, breachNo: true, title: true, discoveredAt: true },
+      orderBy: { discoveredAt: "asc" }, take: ALERT_QUERY_CAP.pdpaBreachUnreported,
+    }),
+    prisma.pdpaRequest.findMany({
+      where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } },
+      select: { id: true, requestNo: true, requestType: true, dueDate: true },
+      orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pdpaRequestDue,
+    }),
+  ]);
+  const pdpaBreachUnreported = buildPdpaBreachAlerts(pdpaBreachRows, now.getTime());
+  // dueDate เป็น @db.Date (เที่ยงคืน UTC ของวันนั้น) — 10 ตัวแรกของ ISO คือวันที่ตรง ๆ
+  const pdpaRequestDue = buildPdpaRequestAlerts(pdpaRequestRows.map((r) => ({ ...r, dueDate: r.dueDate.toISOString().slice(0, 10) })), todayISOInThailand(now));
+
   // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
   const kpiPendingRows = await listPendingKpiPeriods(now);
   const kpiPending: AlertItem[] = kpiPendingRows.map((k) => ({
@@ -701,7 +722,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
-    nasDegraded, nasOffline, nasLowSpace, resignedHolding,
+    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

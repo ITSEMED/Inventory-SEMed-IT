@@ -36,11 +36,15 @@ const PAGE = 25;
 function dueTone(left: number) { return left <= 3 ? "crit" : left <= 10 ? "warn" : "ok"; }
 function reviewDue(a: PdpaActivityRow, todayKey: string) { return !a.reviewedAt || daysLeft(a.reviewedAt, todayKey) <= -PDPA_REVIEW_DAYS; }
 
-export function PdpaView({ data, todayKey, canCreate, canUpdate, canDelete }: {
+const TABS: readonly Tab[] = ["ov", "ropa", "dsr", "breach", "reveal"];
+
+export function PdpaView({ data, todayKey, canCreate, canUpdate, canDelete, initialTab }: {
   data: PdpaPageData; todayKey: string; canCreate: boolean; canUpdate: boolean; canDelete: boolean;
+  /** ค่า ?tab= ของ URL (ยังไม่ได้ตรวจ) — ลิงก์จากศูนย์แจ้งเตือนเปิดแท็บเหตุละเมิด/คำขอตรง ๆ */
+  initialTab?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("ov");
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t === initialTab) ?? "ov");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "sensitive" | "cross" | "review">("all");

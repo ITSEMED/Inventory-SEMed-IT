@@ -13,6 +13,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 import { NAS_LATE_HOURS, NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import { PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 import { BELL_GROUP_SCOPE, MENU_DOT_SCOPE, resolveBellScope, type BellScopeKey } from "@/lib/notify-scope";
 
 /**
@@ -69,6 +70,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace,
       unreadIt, unreadHis, unreadCrm, unreadDesign,
       latestIt, latestHis, latestCrm, latestDesign,
+      pdpaBreachOpen, pdpaRequestDue,
     ] = await Promise.all([
         // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
@@ -140,6 +142,9 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
               select: { requesterName: true, title: true },
             })
           : Promise.resolve(null),
+        // PDPA 2 หมวด — ต่อท้ายสุดเท่านั้น (destructuring ตามตำแหน่ง) · เงื่อนไขตรงกับ lib/alerts.ts
+        prisma.pdpaBreach.count({ where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null } }),
+        prisma.pdpaRequest.count({ where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } } }),
       ]);
 
     // แจ้งเตือนรายคน: เลขแดง จุดแดงที่เมนู และเสียง/ชื่อแท็บ นับเฉพาะกลุ่มงานของคนนี้ (src/lib/notify-scope.ts)
@@ -155,6 +160,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       stock: outOfStock + overdueLoan + procurementPending + loanPending,
       nas: nasDegraded + nasOffline + nasLowSpace,
       expiry: warrantySoon + upsSoon + simSoon,
+      pdpa: pdpaBreachOpen + pdpaRequestDue,
       backlog: 0,
     };
     // รายการที่ผู้ใช้กด "ล้าง" ไว้และยังค้างอยู่ หักออกจากเลขแดงของคนนี้ (bell-dismiss.ts) — รายการใหม่ยังนับสดจากจำนวนข้างบน
@@ -176,6 +182,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       "/access-requests": pendingAccessRequests,
       "/procurement": procurementPending,
       "/loans": loanPending,
+      "/pdpa": pdpaBreachOpen + pdpaRequestDue,
     };
     const menuDots: MenuDots = Object.fromEntries(
       Object.entries(allDots).filter(([href]) => { const k = MENU_DOT_SCOPE[href]; return !k || scope.has(k); }),
@@ -252,6 +259,8 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", w("nasDegraded", a.nasDegraded)),
       g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", w("nasOffline", a.nasOffline)),
       g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", w("nasLowSpace", a.nasLowSpace)),
+      g("pdpaBreach", "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", "red", "today", "/pdpa?tab=breach", w("pdpaBreachUnreported", a.pdpaBreachUnreported)),
+      g("pdpaRequest", "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", "amber", "today", "/pdpa?tab=dsr", w("pdpaRequestDue", a.pdpaRequestDue)),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
       g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [
         ...w("warranty", a.warranty).filter((w) => isRedTier(w.days)),

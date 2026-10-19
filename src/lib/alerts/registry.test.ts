@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALERT_CATEGORIES, ALERT_CATEGORY_BY_KEY, categoriesFor, countRedTier } from "./registry";
 
-test("registry: ครบ 42 หมวดและ key ไม่ซ้ำ", () => {
-  assert.equal(ALERT_CATEGORIES.length, 42);
-  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 42);
+test("registry: ครบ 44 หมวดและ key ไม่ซ้ำ", () => {
+  assert.equal(ALERT_CATEGORIES.length, 44);
+  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 44);
 });
 
 test("registry: ทุกหมวดมีข้อความครบ ไม่มีช่องว่างหลุด", () => {
@@ -18,11 +18,11 @@ test("registry: ทุกหมวดมีข้อความครบ ไม
 });
 
 test("registry: ทุกหมวดต้องอยู่บนกระดาน /alerts — กระดานคือที่รวมที่ครบที่สุด", () => {
-  assert.equal(categoriesFor("board").length, 42);
+  assert.equal(categoriesFor("board").length, 44);
 });
 
 test("registry: ทุกหมวดต้องเข้า digest — ไม่งั้นจะมีเรื่องที่ไม่มีใครรู้เลย", () => {
-  assert.equal(categoriesFor("digest").length, 42);
+  assert.equal(categoriesFor("digest").length, 44);
 });
 
 test("registry: countdown ทุกตัวต้อง throttle digest ส่วน state ต้องไม่ throttle", () => {

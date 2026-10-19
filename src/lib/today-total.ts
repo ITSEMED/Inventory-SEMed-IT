@@ -12,6 +12,7 @@ export function todayWorkTotal(a: Alerts): number {
     a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
     a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length + a.waitingPartsLong.length +
     a.pendingProcurementRequests.length + a.pendingLoanRequests.length + a.procurementStockArrived.length +
-    a.nasDegraded.length + a.nasOffline.length + a.nasLowSpace.length + a.resignedHolding.length
+    a.nasDegraded.length + a.nasOffline.length + a.nasLowSpace.length + a.resignedHolding.length +
+    a.pdpaBreachUnreported.length + a.pdpaRequestDue.length
   );
 }
