@@ -405,8 +405,8 @@ export function AssetForm({
             { key: "cooler", node: specField("ชุดระบายความร้อน", "cooler") },
             { key: "otherSpec", node: specField("ชิ้นส่วนอื่น", "otherSpec") },
             { key: "monitorInfo", node: field("จอ / ข้อความ", "monitorInfo") },
-            { key: "inspection2567", node: field("ผลตรวจสอบปีงบ 2567", "inspection2567") },
-            { key: "inspection2568", node: field("ผลตรวจสอบปีงบ 2568", "inspection2568") },
+            // ผลตรวจสอบรายปีงบบันทึกที่ InspectionPanel ในหน้ารายละเอียด (ตาราง AssetInspection) — ช่อง inspection2567/2568
+            // แบบเดิมจาก Excel เอาออกจากฟอร์มแล้ว (2569-10-19: ว่างทุกแถว ซ้ำกับของใหม่ กรอกแล้วรายงานไม่เห็น)
             { key: "etcNote", node: field("หมายเหตุอื่น ๆ", "etcNote") },
             { key: "osLicenseType", node: (
               <Field label="OS License">

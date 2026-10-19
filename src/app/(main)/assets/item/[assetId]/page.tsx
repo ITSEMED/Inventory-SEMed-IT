@@ -526,7 +526,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
   const specRows = spec ? rows([
     ["Power Supply", spec.psu], ["เคส", spec.caseChassis], ["ชุดระบายความร้อน", spec.cooler], ["ชิ้นส่วนอื่น", spec.otherSpec],
     ["จอ (ข้อความ)", spec.monitorInfo],
-    ["ผลตรวจสอบปีงบ 2567", spec.inspection2567], ["ผลตรวจสอบปีงบ 2568", spec.inspection2568], ["หมายเหตุอื่น ๆ", spec.etcNote],
+    ["หมายเหตุอื่น ๆ", spec.etcNote],
     // ข้อมูล UPS เดิม (นำเข้าจาก Excel ก่อนมี "อุปกรณ์ที่ผูกกับรายการนี้") — ประวัติอย่างเดียว ไม่มีช่องแก้ไข
     legacyUpsAsset && ["UPS ที่ผูกไว้เดิม", <Link key="ups" className="nxai-add" href={`/assets/item/${legacyUpsAsset.assetId}`}>{legacyUpsAsset.assetId}{legacyUpsAsset.deviceName ? ` · ${legacyUpsAsset.deviceName}` : ""}</Link>],
     spec.upsBatteryExp && ["แบต UPS หมดอายุ (บันทึกเดิม)", formatDate(spec.upsBatteryExp)],
