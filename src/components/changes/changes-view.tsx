@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Plus, Settings2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
+import { calendarOnlyHref } from "@/lib/calendar-kinds";
 import {
   CHANGE_TYPE_TH, RISK_TH, RISK_TONE, activeStep, changeStatusView, fmtChangeMinutes, type Level,
 } from "@/lib/changes";
@@ -165,7 +166,7 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
           </div>
           <div className="nxcg-head-r">
             {canAdmin && <button type="button" className="nxr-btn" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />ตั้งค่าสายอนุมัติ</button>}
-            <Link href="/calendar" className="nxr-btn"><CalendarRange aria-hidden="true" />ดูในปฏิทิน</Link>
+            <Link href={calendarOnlyHref("change", "changes")} className="nxr-btn"><CalendarRange aria-hidden="true" />ดูในปฏิทิน</Link>
             {canCreate && <button type="button" className="nxr-btn pri" onClick={() => setFormSeq((s) => (s ?? 0) + 1)}><Plus aria-hidden="true" />ขอเปลี่ยนแปลง</button>}
           </div>
         </header>

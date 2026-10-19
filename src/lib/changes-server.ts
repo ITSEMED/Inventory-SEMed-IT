@@ -250,7 +250,7 @@ export async function loadChangeSystems(): Promise<ChangeSystemRow[]> {
 /** ตัวเลือกของฟอร์ม: ผู้ลงมือ (บัญชีผู้ใช้ที่ใช้งานอยู่) · พนักงาน (ตั้งผู้อนุมัติ) · คำร้อง/เหตุขัดข้อง/RCA ล่าสุด (ผูกใบ) */
 export async function loadChangeFormOptions() {
   const since = new Date(Date.now() - 120 * 86400000);
-  const [users, employees, incidents, rcas] = await Promise.all([
+  const [users, employees, incidents, rcas, requests] = await Promise.all([
     prisma.appUser.findMany({ where: { isActive: true }, select: { email: true, fullName: true }, orderBy: { fullName: "asc" } }),
     prisma.employee.findMany({
       where: { deletedAt: null, isActive: true },
@@ -259,12 +259,20 @@ export async function loadChangeFormOptions() {
     }),
     prisma.systemIncident.findMany({ where: { deletedAt: null, detectedAt: { gte: since } }, select: { id: true, title: true, detectedAt: true }, orderBy: { detectedAt: "desc" }, take: 60 }),
     prisma.rcaCase.findMany({ where: { deletedAt: null }, select: { id: true, caseNo: true, title: true }, orderBy: { id: "desc" }, take: 60 }),
+    // คำร้องต้นเรื่อง — ทุกช่องรับงาน (IT/HIS/CRM) 120 วันล่าสุด · ยังพิมพ์เลขที่ของคำร้องเก่ากว่านี้เองได้
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, createdAt: { gte: since } },
+      select: { requestNo: true, description: true, stream: { select: { name: true } } },
+      orderBy: { createdAt: "desc" }, take: 300,
+    }),
   ]);
   return {
     implementers: users.map((u) => ({ email: u.email, name: u.fullName ?? u.email })),
     employees: employees.map((e): PersonOption => ({ id: e.id, name: personName(e), hasLine: !!(e.lineUserId ?? e.appUser?.lineUserId) })),
     incidents: incidents.map((i) => ({ id: i.id, label: `${fmtThDate(i.detectedAt)} · ${i.title}` })),
     rcaCases: rcas.map((r) => ({ id: r.id, label: `${r.caseNo} · ${r.title}` })),
+    // ตัวเลือกของช่องคำร้องต้นเรื่อง: "<เลขที่> · <ช่อง> · <อาการย่อ>" — ฟอร์มและ server ตัดเอาเฉพาะเลขที่ก่อน " · " (requestNoFromLabel)
+    requests: requests.map((r) => [r.requestNo, r.stream?.name, r.description.replace(/s+/g, " ").slice(0, 70)].filter(Boolean).join(" · ")),
   };
 }
 

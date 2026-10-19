@@ -8,6 +8,7 @@ import { ArrowUpRight, CalendarRange, Check, ChevronLeft, MoreHorizontal, Play, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn } from "@/lib/utils";
+import { calendarOnlyHref } from "@/lib/calendar-kinds";
 import { beginChange, deleteChangeDraft, resendChangeApproval } from "@/lib/actions/changes";
 import { IMPACT_TH, LIKELIHOOD_TH, activeStep, canCancelChange, canEditChange, changeStatusView, fmtChangeMinutes } from "@/lib/changes";
 import type { ChangeRow, ChangeSystemRow } from "@/lib/changes-server";
@@ -188,7 +189,7 @@ export function ChangeDetail({ row, clash, systems, viewer, canUpdate, canDelete
                 {row.sourceRequest && <li><Link href={`/repairs/requests/${row.sourceRequest.id}`}><span>คำร้อง {row.sourceRequest.requestNo}<br /><small>ต้นเรื่องของงานนี้</small></span><ArrowUpRight aria-hidden="true" /></Link></li>}
                 {row.incident && <li><Link href={`/incidents/${row.incident.id}`}><span>{row.incident.title}<br /><small>เหตุขัดข้องที่เกิดจากงานนี้</small></span><ArrowUpRight aria-hidden="true" /></Link></li>}
                 {row.rcaCase && <li><Link href={`/rca/${row.rcaCase.caseNo}`}><span>{row.rcaCase.caseNo} {row.rcaCase.title}<br /><small>วิเคราะห์สาเหตุราก</small></span><ArrowUpRight aria-hidden="true" /></Link></li>}
-                <li><Link href="/calendar"><span>ปฏิทิน<br /><small>{row.dateLabel}</small></span><CalendarRange aria-hidden="true" /></Link></li>
+                <li><Link href={calendarOnlyHref("change", "changes")}><span>ปฏิทิน<br /><small>{row.dateLabel}</small></span><CalendarRange aria-hidden="true" /></Link></li>
                 {row.status === "done" && !row.incident && <li><Link href="/incidents"><span>บันทึกเหตุขัดข้อง<br /><small>ถ้าพบปัญหาหลังลงมือ แล้วกลับมาผูกที่ แก้ผล</small></span><Plus aria-hidden="true" /></Link></li>}
               </ul>
               <p className="nxcg-note">สร้างโดย {row.createdByEmail ?? "—"} เมื่อ {row.createdLabel}</p>

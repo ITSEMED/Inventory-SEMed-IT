@@ -158,3 +158,8 @@ export function fmtChangeMinutes(v: number | null | undefined, zeroLabel = "0 �
   const h = v / 60;
   return `${Number.isInteger(h) ? h : h.toFixed(1)} ชม.`;
 }
+
+/** ค่าในช่องคำร้องต้นเรื่องเป็นได้ทั้งเลขที่เปล่า ๆ หรือป้าย "<เลขที่> · <ช่อง> · <อาการ>" จากรายการ — คืนเฉพาะเลขที่ */
+export function requestNoFromLabel(v: string | null | undefined): string {
+  return (v ?? "").split(" · ")[0].trim();
+}

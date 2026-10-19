@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeStep, approvalChain, changeClashes, changeRisk, changeStatusView, fmtChangeMinutes, nextChangeNo } from "./changes";
+import { activeStep, approvalChain, changeClashes, changeRisk, changeStatusView, fmtChangeMinutes, nextChangeNo, requestNoFromLabel } from "./changes";
 
 test("changeRisk: ผลคูณ ≥6 สูง · 3–4 กลาง · ≤2 ต่ำ", () => {
   assert.equal(changeRisk(1, 1), 1);
@@ -68,4 +68,11 @@ test("fmtChangeMinutes", () => {
   assert.equal(fmtChangeMinutes(45), "45 นาที");
   assert.equal(fmtChangeMinutes(120), "2 ชม.");
   assert.equal(fmtChangeMinutes(90), "1.5 ชม.");
+});
+
+test("requestNoFromLabel: ป้ายจากรายการหรือเลขที่ที่พิมพ์เอง → เลขที่", () => {
+  assert.equal(requestNoFromLabel("RQ-20261017-0012 · IT Support · พิมพ์ใบสั่งยาไม่ออก"), "RQ-20261017-0012");
+  assert.equal(requestNoFromLabel("  RQ-20261017-0012 "), "RQ-20261017-0012");
+  assert.equal(requestNoFromLabel(""), "");
+  assert.equal(requestNoFromLabel(null), "");
 });

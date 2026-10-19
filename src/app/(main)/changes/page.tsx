@@ -29,7 +29,7 @@ export default async function ChangesPage() {
             rows={page.rows} systems={page.systems} days={page.days} businessHoursText={page.businessHoursText}
             viewer={{ ...viewer, isAdmin: op.isSystemAdmin }} canCreate={canCreate} canAdmin={op.isSystemAdmin}
             nowMs={now.getTime()} capped={page.capped}
-            options={{ implementers: options.implementers, employees: options.employees, ...approvers }}
+            options={{ implementers: options.implementers, employees: options.employees, requests: options.requests, ...approvers }}
           />
         </div>
       </div>

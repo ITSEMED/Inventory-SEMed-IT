@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -27,6 +28,8 @@ export type ChangeFormOptions = {
   employees: PersonOption[];
   itHeadEmployeeId: number | null;
   directorEmployeeId: number | null;
+  /** ป้าย "<เลขที่> · <ช่อง> · <อาการย่อ>" ของคำร้อง 120 วันล่าสุด */
+  requests: string[];
 };
 
 const TH_OFFSET_MS = 7 * 3600000;
@@ -180,8 +183,8 @@ export function ChangeFormDialog({ row, systems, options, viewerEmail, rows, onC
               <Field label="ทำไมต้องเปลี่ยน" required error={errors.reason} id="f-reason">
                 <Textarea rows={2} value={f.reason} onChange={(e) => set("reason", e.target.value)} placeholder="ปัญหาหรือคำขอที่เป็นต้นเรื่อง" />
               </Field>
-              <Field label="คำร้องต้นเรื่อง" hint="ไม่บังคับ เช่น RQ-20261017-0012" error={errors.sourceRequestNo} id="f-sourceRequestNo">
-                <Input value={f.sourceRequestNo} onChange={(e) => set("sourceRequestNo", e.target.value.trim())} />
+              <Field label="คำร้องต้นเรื่อง" hint="ไม่บังคับ · ค้นจากเลขที่หรืออาการ (คำร้อง 120 วันล่าสุด) หรือพิมพ์เลขที่ของคำร้องที่เก่ากว่านั้นเอง" error={errors.sourceRequestNo} id="f-sourceRequestNo">
+                <Combobox value={f.sourceRequestNo} onChange={(v) => set("sourceRequestNo", v)} options={options.requests} placeholder="ค้นหาคำร้อง เช่น RQ-20261017-0012" />
               </Field>
             </fieldset>
 

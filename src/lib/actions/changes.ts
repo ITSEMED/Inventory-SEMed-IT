@@ -8,7 +8,7 @@ import { logAudit } from "./audit";
 import { writeAppSettings } from "@/lib/app-settings-write";
 import { todayISOInThailand } from "@/lib/utils";
 import {
-  CHANGE_RESULTS, CHANGE_TYPES, activeStep, canCancelChange, canEditChange, changeRisk, isLevel, nextChangeNo,
+  CHANGE_RESULTS, CHANGE_TYPES, activeStep, canCancelChange, canEditChange, changeRisk, isLevel, nextChangeNo, requestNoFromLabel,
   type ChangeResult, type ChangeStatus, type ChangeType, type Decision,
 } from "@/lib/changes";
 import { CHANGE_APPROVER_KEYS, applyChangeDecision, buildApprovalRows, sendLineForActiveChangeStep } from "@/lib/changes-server";
@@ -67,11 +67,11 @@ export async function saveChange(input: SaveChangeInput): Promise<Result> {
   const [system, implementer, sourceRequest] = await Promise.all([
     prisma.changeSystem.findUnique({ where: { id: input.systemId }, select: { id: true, name: true, isActive: true, ownerEmployeeId: true } }),
     prisma.appUser.findUnique({ where: { email: t(input.implementerEmail) }, select: { email: true, fullName: true, isActive: true } }),
-    t(input.sourceRequestNo) ? prisma.repairRequest.findFirst({ where: { requestNo: t(input.sourceRequestNo) }, select: { id: true } }) : null,
+    requestNoFromLabel(input.sourceRequestNo) ? prisma.repairRequest.findFirst({ where: { requestNo: requestNoFromLabel(input.sourceRequestNo) }, select: { id: true } }) : null,
   ]);
   if (!system || !system.isActive) e.systemId = "เลือกระบบ";
   if (!implementer || !implementer.isActive) e.implementerEmail = "เลือกผู้ลงมือจากบัญชีผู้ใช้ที่ยังใช้งานอยู่";
-  if (t(input.sourceRequestNo) && !sourceRequest) e.sourceRequestNo = `ไม่พบคำร้องเลขที่ ${t(input.sourceRequestNo)}`;
+  if (requestNoFromLabel(input.sourceRequestNo) && !sourceRequest) e.sourceRequestNo = `ไม่พบคำร้องเลขที่ ${requestNoFromLabel(input.sourceRequestNo)}`;
   if (Object.keys(e).length) return { ok: false, error: "ยังกรอกไม่ครบ", fieldErrors: e };
 
   const impact = input.impact as 1 | 2 | 3, likelihood = input.likelihood as 1 | 2 | 3;

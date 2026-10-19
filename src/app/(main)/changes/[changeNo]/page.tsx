@@ -27,7 +27,7 @@ export default async function ChangeDetailPage({ params }: { params: Promise<{ c
           <ChangeDetail
             row={detail.row} clash={detail.clash} systems={systems}
             viewer={{ ...viewer, isAdmin: op.isSystemAdmin }} canUpdate={canUpdate} canDelete={canDelete} nowMs={currentTimeMs()}
-            options={{ implementers: options.implementers, employees: options.employees, ...approvers }}
+            options={{ implementers: options.implementers, employees: options.employees, requests: options.requests, ...approvers }}
             incidents={options.incidents} rcaCases={options.rcaCases}
           />
         </div>

@@ -1,8 +1,10 @@
 import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import type { CalendarKindMeta } from "@/components/shared/event-calendar";
 import { NxCalendar } from "@/components/calendar/nx-calendar";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { CALENDAR_BACK, CALENDAR_KIND_META as KIND_META } from "@/lib/calendar-kinds";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { buildTodayCalendarEvents, type SimExpirySource } from "@/lib/today-calendar";
@@ -12,32 +14,17 @@ import { loadCalendarChanges } from "@/lib/changes-server";
 
 export const dynamic = "force-dynamic";
 
-// เดิม visit/pm สีม่วงเหมือนกันเป๊ะ แยกได้แค่ไอคอน — คำอธิบายสัญลักษณ์เห็นจุดม่วง 2 จุดติดกัน
-// แยกไม่ออกว่าอันไหนคืออะไรจนกว่าจะจำไอคอนได้ (ผู้ใช้แจ้ง 2569-08-20) ย้าย pm ไปฟ้า (สีเดียวที่ยังว่าง)
-const KIND_META: Record<string, CalendarKindMeta> = {
-  visit: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
-  pm: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "PM ครบกำหนด", icon: "pm" },
-  repair: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "คาดว่าจะได้เครื่องคืน", icon: "repair" },
-  loan: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "กำหนดคืนอุปกรณ์ยืม", icon: "loan" },
-  contract: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "สัญญาหมดอายุ", icon: "contract" },
-  // สีธีมใช้ครบ 5 สีแล้ว — ชนิดใหม่ซ้ำสีกับของเดิม แยกด้วยไอคอนเท่านั้น (DESIGN.md §6: ห้ามพึ่งสีอย่างเดียว)
-  warranty: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "ประกันอุปกรณ์หมด", icon: "warranty" },
-  design: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "กำหนดส่งงานกราฟิก", icon: "design" },
-  project: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "วันสิ้นสุดโครงการ", icon: "project" },
-  sim: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "SIM หมดอายุ", icon: "sim" },
-  battery: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "เปลี่ยนแบต UPS", icon: "battery" },
-  license: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "ไลเซนส์หมดอายุ", icon: "license" },
-  change: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "เปลี่ยนแปลงระบบ", icon: "change" },
-};
-
 /**
  * ปฏิทินงาน — ทุกอย่างที่มี "วันนัด" จริงในระบบ ไว้ที่เดียว แทนที่จะต้องเปิดหลายหน้า
  * ช่างเข้าหน้างาน + PM ครบกำหนด + วันคาดว่าจะได้เครื่องซ่อมคืน + กำหนดคืนอุปกรณ์ยืม + สัญญาหมดอายุ
  * ดึงช่วง ±2/+3 เดือนจากวันนี้พอ (เหมือน /repairs/calendar) — เลื่อนดูเดือนอื่นได้แต่ไม่โหลดทั้งประวัติ
  */
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
+  // เปิดมาจากหน้าอื่นแบบกรองชนิดเดียว (เช่น "ดูในปฏิทิน" ของ /changes) — มีปุ่มกลับให้ ไม่ต้องพึ่งปุ่มย้อนกลับของเบราว์เซอร์
+  const { from: backFrom } = await searchParams;
+  const back = backFrom ? CALENDAR_BACK[backFrom] ?? null : null;
   const now = new Date();
   const { from, to } = calendarWindowRange(now);
 
@@ -221,6 +208,11 @@ export default async function CalendarPage() {
       {/* ธีม nx (ADR 0025) — /loans/calendar, PM ยังใช้ EventCalendar เดิม
           todayKey คิดฝั่ง server ตามเวลาไทย (Vercel เป็น UTC) ให้ server/client วาด "วันนี้" ตรงกัน */}
       <div className={nxFontVars}>
+        {back && (
+          <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />{back.label}
+          </Link>
+        )}
         <NxCalendar events={events} kindMeta={KIND_META} todayKey={todayKey} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />
       </div>
     </PageShell>
