@@ -36,6 +36,7 @@ export async function defaultPopupCategories(email: string, op: Pick<Operator, "
     };
     if (owns("his")) cats.push("hisPendingRequests");
     if (owns("crm")) cats.push("crmPendingRequests");
+    if (owns("facility")) cats.push("facilityPendingRequests");
   } catch {
     /* stream lookup ล้มไม่ควรพังทั้งฟังก์ชัน — เหลือแค่ pendingRequests ค่าเริ่มต้น */
   }
@@ -108,7 +109,8 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
     const isDefaultOn =
       category === "pendingRequests" ||
       (category === "hisPendingRequests" && streamOwns("his", u.email)) ||
-      (category === "crmPendingRequests" && streamOwns("crm", u.email));
+      (category === "crmPendingRequests" && streamOwns("crm", u.email)) ||
+      (category === "facilityPendingRequests" && streamOwns("facility", u.email));
     if (isDefaultOn) out.push(u.email);
   }
   return out;

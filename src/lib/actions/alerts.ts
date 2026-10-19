@@ -71,6 +71,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       unreadIt, unreadHis, unreadCrm, unreadDesign,
       latestIt, latestHis, latestCrm, latestDesign,
       pdpaBreachOpen, pdpaRequestDue,
+      facilityPending, unreadFacility, latestFacility,
     ] = await Promise.all([
         // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
@@ -145,6 +146,19 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         // PDPA 2 หมวด — ต่อท้ายสุดเท่านั้น (destructuring ตามตำแหน่ง) · เงื่อนไขตรงกับ lib/alerts.ts
         prisma.pdpaBreach.count({ where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null } }),
         prisma.pdpaRequest.count({ where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } } }),
+        // คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ (stream facility, 2569-10-19) — ต่อท้ายสุดเหมือน PDPA ด้านบน
+        // ตัวนับค้าง + ตัวนับ/รายการล่าสุดของป๊อปอัป แบบเดียวกับ HIS/CRM
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "facility" } } }),
+        subscribed.includes("facilityPendingRequests")
+          ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "facility" }, createdAt: { gt: clearedAt } } })
+          : Promise.resolve(0),
+        subscribed.includes("facilityPendingRequests")
+          ? prisma.repairRequest.findFirst({
+              where: { status: "new", deletedAt: null, stream: { code: "facility" }, createdAt: { gt: clearedAt } },
+              orderBy: { createdAt: "desc" },
+              select: { reporterName: true, reporterSurname: true, description: true },
+            })
+          : Promise.resolve(null),
       ]);
 
     // แจ้งเตือนรายคน: เลขแดง จุดแดงที่เมนู และเสียง/ชื่อแท็บ นับเฉพาะกลุ่มงานของคนนี้ (src/lib/notify-scope.ts)
@@ -154,6 +168,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       it: newRequests,
       his: hisPending,
       crm: crmPending,
+      facility: facilityPending,
       design: designPendingRequests + designOverdue,
       access: pendingAccessRequests,
       repair: overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday,
@@ -178,6 +193,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       "/repairs/requests": newRequests,
       "/his": hisPending,
       "/crm": crmPending,
+      "/facility": facilityPending,
       "/design": designPendingRequests,
       "/access-requests": pendingAccessRequests,
       "/procurement": procurementPending,
@@ -190,6 +206,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
 
     const counts: Record<PopupCategoryKey, number> = {
       pendingRequests: unreadIt, hisPendingRequests: unreadHis, crmPendingRequests: unreadCrm, designPendingRequests: unreadDesign,
+      facilityPendingRequests: unreadFacility,
     };
     const fullName = (a?: string | null, b?: string | null) => [a, b].filter(Boolean).join(" ").trim() || "ไม่ระบุชื่อ";
     const latestByKey: Record<PopupCategoryKey, { name: string; detail: string } | null> = {
@@ -197,6 +214,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       hisPendingRequests: latestHis ? { name: fullName(latestHis.reporterName, latestHis.reporterSurname), detail: latestHis.description } : null,
       crmPendingRequests: latestCrm ? { name: fullName(latestCrm.reporterName, latestCrm.reporterSurname), detail: latestCrm.description } : null,
       designPendingRequests: latestDesign ? { name: latestDesign.requesterName || "ไม่ระบุชื่อ", detail: latestDesign.title } : null,
+      facilityPendingRequests: latestFacility ? { name: fullName(latestFacility.reporterName, latestFacility.reporterSurname), detail: latestFacility.description } : null,
     };
     const popup: PopupPulseItem[] = subscribed.map((key) => ({
       key, label: POPUP_CATEGORY_META[key].label, href: POPUP_CATEGORY_META[key].href, unreadCount: counts[key],
@@ -247,6 +265,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", w("pendingRequests", a.pendingRequests)),
       g("hisRequests", "คำร้องระบบ HIS รอรับเข้า", "red", "today", "/his", w("hisPendingRequests", a.hisPendingRequests)),
       g("crmRequests", "คำร้องระบบ CRM รอรับเข้า", "red", "today", "/crm", w("crmPendingRequests", a.crmPendingRequests)),
+      g("facilityRequests", "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ รอรับเข้า", "red", "today", "/facility", w("facilityPendingRequests", a.facilityPendingRequests)),
       g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", w("pendingAccessRequests", a.pendingAccessRequests)),
       g("designPending", "งานกราฟิกรอรับงาน", "red", "today", "/design", w("designPendingRequests", a.designPendingRequests)),
       g("designOverdue", "งานกราฟิกเลยกำหนดส่ง", "red", "today", "/design", w("designOverdue", a.designOverdue)),

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X, Ticket, HeartPulse, Contact, Palette, type LucideIcon } from "lucide-react";
+import { X, Ticket, HeartPulse, Building2, Contact, Palette, type LucideIcon } from "lucide-react";
 import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 import { POPUP_CATEGORY_META, type PopupAccent, type PopupCategoryKey } from "@/lib/notify-popup";
 import { cn } from "@/lib/utils";
@@ -48,6 +48,7 @@ const ICON: Record<PopupCategoryKey, LucideIcon> = {
   pendingRequests: Ticket,
   hisPendingRequests: HeartPulse,
   crmPendingRequests: Contact,
+  facilityPendingRequests: Building2,
   designPendingRequests: Palette, // ตัวเดียวกับที่ registry.ts ใช้กับ designPendingRequests อยู่แล้ว
 };
 

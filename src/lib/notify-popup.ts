@@ -10,6 +10,7 @@ export const POPUP_CATEGORY_KEYS = [
   "pendingRequests",
   "hisPendingRequests",
   "crmPendingRequests",
+  "facilityPendingRequests",
   "designPendingRequests",
 ] as const;
 
@@ -27,6 +28,7 @@ export const POPUP_CATEGORY_META: Record<PopupCategoryKey, { label: string; href
   pendingRequests: { label: "คำร้องแจ้งปัญหา IT ใหม่", href: "/repairs/requests", emoji: "🎫", accent: "primary" },
   hisPendingRequests: { label: "คำร้องระบบ HIS ใหม่", href: "/his", emoji: "🏥", accent: "sky" },
   crmPendingRequests: { label: "คำร้องระบบ CRM ใหม่", href: "/crm", emoji: "📇", accent: "warm" },
+  facilityPendingRequests: { label: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ ใหม่", href: "/facility", emoji: "🏢", accent: "sky" },
   designPendingRequests: { label: "งานกราฟิกใหม่", href: "/design", emoji: "🎨", accent: "violet" },
 };
 
@@ -35,4 +37,5 @@ export const STREAM_CODE_TO_POPUP_CATEGORY: Record<string, PopupCategoryKey> = {
   it_support: "pendingRequests",
   his: "hisPendingRequests",
   crm: "crmPendingRequests",
+  facility: "facilityPendingRequests",
 };

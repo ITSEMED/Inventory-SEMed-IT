@@ -26,7 +26,7 @@ export type AlertsData = {
   warranty: AlertItem[]; warrantyExpired: AlertItem[]; upsBattery: AlertItem[]; sim: AlertItem[];
   software: AlertItem[]; softwareRegister: AlertItem[]; lowStock: AlertItem[]; outOfStock: AlertItem[];
   noOwner: AlertItem[]; overdueRepair: AlertItem[]; dueTodayRepair: AlertItem[]; pendingRequests: AlertItem[];
-  hisPendingRequests: AlertItem[]; crmPendingRequests: AlertItem[]; ackOverdue: AlertItem[]; waitingPartsLong: AlertItem[];
+  hisPendingRequests: AlertItem[]; crmPendingRequests: AlertItem[]; facilityPendingRequests: AlertItem[]; ackOverdue: AlertItem[]; waitingPartsLong: AlertItem[];
   reporterConfirmed: AlertItem[]; reporterReplied: AlertItem[]; pendingAccessRequests: AlertItem[];
   designPendingRequests: AlertItem[]; designOverdue: AlertItem[]; pmOverdue: AlertItem[]; pmDueToday: AlertItem[];
   ispContract: AlertItem[]; contractExpiring: AlertItem[]; componentWarranty: AlertItem[]; overdueLoan: AlertItem[];

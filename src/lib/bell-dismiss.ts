@@ -13,7 +13,7 @@ import { isRedTier } from "@/lib/utils/alert-throttle";
  * (เช่น คำขอเบิก/ยืมนับในเลขแดงแต่ไม่มีกลุ่มใน popover)
  */
 export type BellAlertLists = Record<
-  | "pendingRequests" | "hisPendingRequests" | "crmPendingRequests" | "designPendingRequests" | "designOverdue" | "pendingAccessRequests"
+  | "pendingRequests" | "hisPendingRequests" | "crmPendingRequests" | "facilityPendingRequests" | "designPendingRequests" | "designOverdue" | "pendingAccessRequests"
   | "overdueRepair" | "dueTodayRepair" | "pmOverdue" | "pmDueToday" | "outOfStock" | "overdueLoan" | "pendingProcurementRequests" | "pendingLoanRequests"
   | "nasDegraded" | "nasOffline" | "nasLowSpace" | "warranty" | "upsBattery" | "sim" | "software" | "componentWarranty" | "ispContract" | "contractExpiring"
   | "noOwner" | "warrantyExpired" | "lowStock" | "pdpaBreachUnreported" | "pdpaRequestDue",
@@ -25,6 +25,7 @@ export const bellFingerprint = (category: string, it: Pick<AlertItem, "entityId"
 /** หมวดที่เลขแดงของแต่ละกลุ่มงานนับ (ต้องตรงกับ redByScope) — red = เฉพาะที่เข้าเกณฑ์แดงของหมวดนับถอยหลัง */
 const COUNTED: Record<Exclude<BellScopeKey, "backlog">, [keyof BellAlertLists, "red"?][]> = {
   it: [["pendingRequests"]], his: [["hisPendingRequests"]], crm: [["crmPendingRequests"]],
+  facility: [["facilityPendingRequests"]],
   design: [["designPendingRequests"], ["designOverdue"]], access: [["pendingAccessRequests"]],
   repair: [["overdueRepair"], ["dueTodayRepair"], ["pmOverdue"], ["pmDueToday"]],
   stock: [["outOfStock"], ["overdueLoan"], ["pendingProcurementRequests"], ["pendingLoanRequests"]],

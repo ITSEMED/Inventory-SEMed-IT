@@ -22,6 +22,7 @@ export type TodayData = {
   pendingRequests: PendingRequestAlertItem[];
   hisPendingRequests: AlertItem[];
   crmPendingRequests: AlertItem[];
+  facilityPendingRequests: AlertItem[];
   ackOverdue: AlertItem[];
   waitingPartsLong: AlertItem[];
   reporterConfirmed: AlertItem[];
@@ -74,6 +75,7 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", urgency: "backlog" },
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", urgency: "backlog" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", urgency: "backlog" },
+  { key: "facilityPendingRequests", title: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ รอรับเข้า", urgency: "backlog" },
   { key: "waitingPartsLong", title: "รออะไหล่นานเกิน 30 วัน", urgency: "backlog", tone: "warn" },
   { key: "reporterConfirmed", title: "ผู้แจ้งยืนยันแล้ว รอปิดงาน", urgency: "backlog" },
   { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", urgency: "backlog" },

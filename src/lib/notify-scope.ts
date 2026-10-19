@@ -7,7 +7,7 @@
  */
 import type { PopupCategoryKey } from "@/lib/notify-popup";
 
-export const BELL_SCOPE_KEYS = ["it", "his", "crm", "design", "access", "repair", "stock", "nas", "expiry", "pdpa", "backlog"] as const;
+export const BELL_SCOPE_KEYS = ["it", "his", "crm", "facility", "design", "access", "repair", "stock", "nas", "expiry", "pdpa", "backlog"] as const;
 export type BellScopeKey = (typeof BELL_SCOPE_KEYS)[number];
 
 export function isBellScopeKey(v: string): v is BellScopeKey {
@@ -19,6 +19,7 @@ export const BELL_SCOPE_META: { key: BellScopeKey; title: string; desc: string; 
   { key: "it", title: "คำร้อง IT", desc: "คำร้องใหม่รอรับเข้า", menus: ["คำร้อง IT"] },
   { key: "his", title: "คำร้องระบบ HIS", desc: "คำร้อง HIS ใหม่รอรับเข้า", menus: ["HIS"] },
   { key: "crm", title: "คำร้องระบบ CRM", desc: "คำร้อง CRM ใหม่รอรับเข้า", menus: ["CRM"] },
+  { key: "facility", title: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ", desc: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ ใหม่รอรับเข้า", menus: ["รปภ/แม่บ้าน/ยานพาหนะ"] },
   { key: "design", title: "งานกราฟิก", desc: "งานรอรับ · งานเลยกำหนดส่ง", menus: ["งานกราฟิก"] },
   { key: "access", title: "คำขอสิทธิ์", desc: "คำขอสิทธิ์ใช้ระบบรออนุมัติ", menus: ["คำขอสิทธิ์"] },
   { key: "repair", title: "ใบซ่อมและ PM", desc: "ส่งซ่อมเกินกำหนดคืน/ครบวันนี้ · PM เกินกำหนด/ครบวันนี้", menus: [] },
@@ -31,7 +32,7 @@ export const BELL_SCOPE_META: { key: BellScopeKey; title: string; desc: string; 
 
 /** key ของกลุ่มใน popover กระดิ่ง (getAlertSummary) → กลุ่มงาน · key ที่ไม่อยู่ในนี้แสดงให้ทุกคน (กันกลุ่มใหม่หายเงียบ) */
 export const BELL_GROUP_SCOPE: Record<string, BellScopeKey> = {
-  requests: "it", hisRequests: "his", crmRequests: "crm", accessRequests: "access",
+  requests: "it", hisRequests: "his", crmRequests: "crm", facilityRequests: "facility", accessRequests: "access",
   designPending: "design", designOverdue: "design",
   repair: "repair", repairToday: "repair", pm: "repair", pmToday: "repair",
   loan: "stock", outofstock: "stock",
@@ -43,13 +44,13 @@ export const BELL_GROUP_SCOPE: Record<string, BellScopeKey> = {
 
 /** href ของจุดแดงที่เมนูข้าง (menuDots ใน getAlertPulse) → กลุ่มงาน */
 export const MENU_DOT_SCOPE: Record<string, BellScopeKey> = {
-  "/repairs/requests": "it", "/his": "his", "/crm": "crm", "/design": "design",
+  "/repairs/requests": "it", "/his": "his", "/crm": "crm", "/facility": "facility", "/design": "design",
   "/access-requests": "access", "/procurement": "stock", "/loans": "stock",
   "/pdpa": "pdpa",
 };
 
 export const POPUP_CATEGORY_SCOPE: Record<PopupCategoryKey, BellScopeKey> = {
-  pendingRequests: "it", hisPendingRequests: "his", crmPendingRequests: "crm", designPendingRequests: "design",
+  pendingRequests: "it", hisPendingRequests: "his", crmPendingRequests: "crm", facilityPendingRequests: "facility", designPendingRequests: "design",
 };
 
 /**

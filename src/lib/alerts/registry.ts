@@ -60,6 +60,7 @@ export type AlertCategoryKey =
   | "projectChangeRequestPending"
   | "hisPendingRequests"
   | "crmPendingRequests"
+  | "facilityPendingRequests"
   | "designPendingRequests"
   | "designOverdue"
   | "reporterConfirmed"
@@ -114,6 +115,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // รวมกองกันแปลว่าแต่ละคนต้องอ่านตัวเลขที่มีงานของอีกคนปนอยู่ทุกครั้ง และกดแล้วไปไม่ถึงคิวของตัวเอง
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", digestLabel: "📥 คำร้องระบบ HIS รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง HIS ค้าง", href: "/his", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", digestLabel: "📥 คำร้องระบบ CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง CRM ค้าง", href: "/crm", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  { key: "facilityPendingRequests", title: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ รอรับเข้า", digestLabel: "📥 คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง รปภ/แม่บ้าน/ยานพาหนะ ค้าง", href: "/facility", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   // สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ (ยืนยันว่าใช้งานได้ / พิมพ์ตอบกลับ) — ทั้งคู่ "ไม่เปลี่ยนสถานะ
   // เอง" ตามที่ออกแบบไว้ (docs/adr/0011) ถ้าไม่มีหมวดนี้ สัญญาณจะจมอยู่ในใบจนกว่าจะมีคนบังเอิญเปิดเจอ
   // ใบที่ "ยังไม่มีใครกดรับเรื่อง" และเลยเส้นตาย SLA ตอบรับไปแล้ว — เป็นสัญญาณเดียวที่จับได้ว่า

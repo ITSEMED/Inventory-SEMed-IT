@@ -19,6 +19,7 @@ export const DEFAULT_PUSH_TEMPLATES: Record<PopupCategoryKey, PushTemplate> = {
   pendingRequests: { title: "🎫 คำร้องแจ้งปัญหา IT ใหม่ {requestNo}", body: "{name} · {detail}" },
   hisPendingRequests: { title: "🏥 คำร้องระบบ HIS ใหม่ {requestNo}", body: "{name} · {detail}" },
   crmPendingRequests: { title: "📇 คำร้องระบบ CRM ใหม่ {requestNo}", body: "{name} · {detail}" },
+  facilityPendingRequests: { title: "🏢 คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ ใหม่ {requestNo}", body: "{name} · {detail}" },
   designPendingRequests: { title: "🎨 งานกราฟิกใหม่ {requestNo}", body: "{name} · {detail}" },
 };
 

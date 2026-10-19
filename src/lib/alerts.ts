@@ -66,6 +66,7 @@ export type Alerts = {
   reporterReplied: AlertItem[]; // ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม รอทีมอ่าน/ตอบ
   hisPendingRequests: AlertItem[]; // คำร้องระบบ HIS รอรับเข้า (ณภัทรดูแล)
   crmPendingRequests: AlertItem[]; // คำร้องระบบ CRM รอรับเข้า (ปรเมศวร์ดูแล)
+  facilityPendingRequests: AlertItem[]; // คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ รอรับเข้า (stream facility, 2569-10-19)
   pendingAccessRequests: PendingAccessRequestAlertItem[]; // คำขอสิทธิ์ใช้งานระบบรออนุมัติ
   designPendingRequests: AlertItem[]; // งานกราฟิกรอรับงาน (สถานะ new)
   designOverdue: AlertItem[]; // งานกราฟิกรับแล้วแต่เลย committedDueDate ยังไม่ส่งมอบ
@@ -643,6 +644,8 @@ export async function getAlerts(): Promise<Alerts> {
     .filter((r) => r.stream.code === "his").map((r) => toProgrammerItem(r, "/his"));
   const crmPendingRequests: AlertItem[] = programmerPendingRequestRows
     .filter((r) => r.stream.code === "crm").map((r) => toProgrammerItem(r, "/crm"));
+  const facilityPendingRequests: AlertItem[] = programmerPendingRequestRows
+    .filter((r) => r.stream.code === "facility").map((r) => toProgrammerItem(r, "/facility"));
   const designPendingRequests: AlertItem[] = designPendingRequestRows.map((d) => ({
     entityId: d.id, conditionParts: "1",
     name: `${d.requestNo} · ${d.requesterName}`, sub: d.title, href: `/design/${d.id}`, days: null,
@@ -719,7 +722,7 @@ export async function getAlerts(): Promise<Alerts> {
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
-    hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
+    hisPendingRequests, crmPendingRequests, facilityPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
     nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue,

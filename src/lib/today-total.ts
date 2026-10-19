@@ -9,7 +9,7 @@ export function todayWorkTotal(a: Alerts): number {
     a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length + a.pendingAccessRequests.length +
     a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length +
     a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length +
-    a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
+    a.hisPendingRequests.length + a.crmPendingRequests.length + a.facilityPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
     a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length + a.waitingPartsLong.length +
     a.pendingProcurementRequests.length + a.pendingLoanRequests.length + a.procurementStockArrived.length +
     a.nasDegraded.length + a.nasOffline.length + a.nasLowSpace.length + a.resignedHolding.length +

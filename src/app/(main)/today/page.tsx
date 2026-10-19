@@ -26,6 +26,7 @@ export default async function TodayPage() {
             pendingRequests: a.pendingRequests,
             hisPendingRequests: a.hisPendingRequests,
             crmPendingRequests: a.crmPendingRequests,
+            facilityPendingRequests: a.facilityPendingRequests,
             ackOverdue: a.ackOverdue,
             waitingPartsLong: a.waitingPartsLong,
             reporterConfirmed: a.reporterConfirmed,
