@@ -1,0 +1,189 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สายอนุมัติการเปลี่ยนแปลง nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบค่าตั้ง + ผังว่าใบไปถึงใคร" — หน้า /settings/change-approval (ย้ายจากหน้าต่างในหน้า /changes)
+   คนเปิดหน้านี้คือผู้ดูแลระบบ ถาม 3 อย่าง:
+     1. แต่ละขั้นเป็นใคร และคนนั้นจะได้การ์ดอนุมัติทาง LINE ไหม → แถวผู้อนุมัติ + ป้ายสถานะ LINE
+     2. ระบบไหนมีเจ้าของระบบแล้ว                              → รายการระบบ ตั้งเจ้าของ เปิด/ปิด เพิ่มระบบ
+     3. ถ้ามีใบเข้ามา จะไปถึงใครบ้าง                           → ผัง ระบบ × ประเภท/ความเสี่ยง คำนวณสดตามที่เลือก (กติกาเดียวกับ approvalChain())
+   ใช้ชิ้นส่วนของหน้าค่าตั้ง (nxcfg-) เดิม + ตัวย่อของหน้านี้ nxca- */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/changes/nx-changes.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXCA_START__*/
+/* สายอนุมัติการเปลี่ยนแปลงระบบ (/settings/change-approval) — ธีม nx · ตัวย่อ nxca- บนฐาน nxcfg- */
+.nxca .nxr-wrap { max-width: 1100px; }
+.nxca-head-r { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxca-sel, .nasx .nxca-sel { min-width: 0; width: 100%; min-height: 44px; padding: 0 40px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; color: var(--nx-text); font: inherit; font-size: 14.5px; appearance: none; }
+.nasx .nxca-sel:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxca-line { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxca-line i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxca-line.ok { color: var(--nx-ok); } .nxca-line.warn { color: var(--nx-warn); } .nxca-line.crit { color: var(--nx-crit); }
+/* แถวผู้อนุมัติประจำตำแหน่ง */
+.nxca-who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 8px 24px; align-items: center; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxca-who:first-child { border-top: 0; }
+.nxca-who .ctl { display: grid; gap: 6px; }
+/* รายการระบบ */
+.nxca-sys { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) auto; gap: 10px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxca-sys.hd { border-top: 0; padding: 12px 0 4px; font-size: 13px; color: var(--nx-muted); }
+.nxca-sys code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxca-sys .own { display: grid; gap: 4px; min-width: 0; }
+.nxca-sys.off > :not(.sw) { opacity: .55; }
+.nxca-sys .k { display: none; font-size: 13px; color: var(--nx-muted); }
+.nxca-add { display: grid; grid-template-columns: 140px minmax(0, 260px) max-content; gap: 8px; justify-content: start; padding: 4px 0 16px; }
+.nxca-add .err { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--nx-crit); }
+/* ผังว่าใบไปถึงใคร */
+.nxca-map { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
+.nxca-map th, .nxca-map td { padding: 12px 10px; border-top: 1px solid var(--nx-line); text-align: left; vertical-align: top; min-width: 0; overflow-wrap: anywhere; }
+.nxca-map thead th { border-top: 0; font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+.nxca-map thead th small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); opacity: .8; }
+.nxca-map tbody th { font-weight: 500; font-size: 14.5px; width: 120px; }
+.nxca-map tbody th small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxca-chain { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.nxca-chain li { display: flex; gap: 6px; align-items: baseline; line-height: 1.45; }
+.nxca-chain li::before { content: attr(data-n); flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; color: var(--nx-muted); border: 1px solid var(--nx-line-hi); }
+.nxca-chain li.miss { color: var(--nx-warn); }
+.nxca-chain li.retro::after { content: "ย้อนหลัง"; font-size: 13px; color: var(--nx-muted); }
+.nxca-none { color: var(--nx-muted); }
+.nxca-cards { display: none; gap: 12px; }
+.nxca-cardsys { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxca-cardsys:first-child { border-top: 0; }
+.nxca-cardsys h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxca-cardsys dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nxca-cardsys dt { font-size: 13px; color: var(--nx-muted); }
+.nxca-cardsys dd { margin: 0; }
+.nxca-legend { margin: 0; padding: 4px 0 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); list-style: none; }
+.nxca-legend b { font-weight: 500; color: var(--nx-warn); }
+
+@container nxr (max-width: 900px) {
+  .nxca-sys { grid-template-columns: minmax(0, 1fr) auto; } .nxca-sys.hd { display: none; }
+  .nxca-sys .k { display: block; } .nxca-sys .nm { grid-column: 1 / -1; } .nxca-sys .own { grid-column: 1 / -1; } .nxca-sys .ds { grid-column: 1 / -1; }
+  .nxca-map { display: none; } .nxca-cards { display: grid; }
+}
+@container nxr (max-width: 560px) {
+  .nxca-who { grid-template-columns: minmax(0, 1fr); }
+  .nxca-add { grid-template-columns: minmax(0, 1fr); }
+  .nxca-head-r, .nxca-head-r .nxr-btn { width: 100%; justify-content: center; }
+}
+/*__NXCA_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>สายอนุมัติการเปลี่ยนแปลงระบบ</b> ย้ายออกจากหน้า /changes มาเป็นหน้าในตั้งค่า (เข้าได้เฉพาะผู้ดูแลระบบ) · ลองเปลี่ยนคนในช่อง ผัง "ใบไปถึงใคร" ด้านล่างเปลี่ยนตาม · ชื่อพนักงานเป็นตัวอย่าง · รายชื่อ 5 ระบบเป็นของจริง · ปุ่ม "ค่าจริงตอนนี้" = ยังไม่ได้ตั้งใครเลย</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าที่ดู"><button type="button" id="v-set" aria-pressed="true">หน้าตั้งค่า</button><button type="button" id="v-chg" aria-pressed="false">หน้า /changes ตอนยังไม่ตั้ง</button></div>
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-ex" aria-pressed="true">ตัวอย่างตั้งครบ</button><button type="button" id="d-real" aria-pressed="false">ค่าจริงตอนนี้</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxcfg nxca" id="root"><div class="nxr-wrap" id="page"></div><div class="nxr-toast nx-still" id="toast" role="status" hidden></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),save:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),ext:I('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),warn:I('<path d="M12 3 2 21h20L12 3zM12 10v5M12 18h.01"/>')};
+
+// พนักงานตัวอย่าง (ไม่ใช่ของจริง) — line = ผูก LINE แล้ว
+const EMP=[[1,"สมชาย ใจดี (ตัวอย่าง)",true],[2,"วิภา รักษ์งาน (ตัวอย่าง)",true],[3,"ประเสริฐ มั่นคง (ตัวอย่าง)",false],[4,"กมลวรรณ ศรีสุข (ตัวอย่าง)",true],[5,"ธนากร ทองดี (ตัวอย่าง)",false]];
+// ระบบของจริงใน change_systems ตอนนี้ (5 แถว ยังไม่ตั้งเจ้าของ)
+const SYS_REAL=[{id:1,code:"HIS",name:"HIS",desc:"ระบบโรงพยาบาล",owner:null,on:true},{id:2,code:"CRM",name:"CRM",desc:"ระบบลูกค้าสัมพันธ์",owner:null,on:true},{id:3,code:"INVENTORY",name:"Inventory",desc:"ระบบนี้ (ทรัพย์สินและงาน IT)",owner:null,on:true},{id:4,code:"CHECKPOINT",name:"Checkpoint",desc:"ตรวจระบบ IT ประจำวัน",owner:null,on:true},{id:5,code:"OTHER",name:"อื่น ๆ",desc:"เครือข่าย Microsoft 365 และระบบอื่น",owner:null,on:true}];
+const EX={it:1,dir:2,owners:{HIS:4,CRM:3,INVENTORY:1}};
+let data="ex",view="set",S,S0,addErr="";
+function load(){const sys=JSON.parse(JSON.stringify(SYS_REAL));if(data==="ex")sys.forEach(s=>s.owner=EX.owners[s.code]??null);
+ S={it:data==="ex"?EX.it:null,dir:data==="ex"?EX.dir:null,sys};S0=JSON.parse(JSON.stringify(S));addErr=""}
+const emp=id=>EMP.find(e=>e[0]===id)||null;
+const lineChip=id=>{const e=emp(id);if(!e)return'<span class="nxca-line warn"><i></i>ยังไม่ได้ตั้ง — ผู้ดูแลระบบอนุมัติแทน</span>';
+ return e[2]?'<span class="nxca-line ok"><i></i>ผูก LINE แล้ว — ได้การ์ดอนุมัติทาง LINE</span>':'<span class="nxca-line"><i></i>ยังไม่ผูก LINE — ต้องเข้ามาอนุมัติในระบบ</span>'};
+const sel=(key,val,empty,label)=>'<select class="nxca-sel" data-k="'+key+'" aria-label="'+esc(label)+'"><option value="">'+empty+'</option>'+EMP.map(e=>'<option value="'+e[0]+'"'+(e[0]===val?' selected':'')+'>'+esc(e[1])+(e[2]?'':' · ยังไม่ผูก LINE')+'</option>').join("")+'</select>';
+// กติกาเดียวกับ approvalChain() ใน src/lib/changes.ts
+const COLS=[["std","มาตรฐาน","อนุมัติไว้ล่วงหน้า"],["emer","ฉุกเฉิน","ลงมือก่อน"],["r1","ปกติ · ความเสี่ยงต่ำ",""],["r2","ปกติ · ความเสี่ยงกลาง",""],["r3","ปกติ · ความเสี่ยงสูง",""]];
+function chain(s,col){if(col==="std")return null;const it={role:"หัวหน้า IT",id:S.it};
+ if(col==="emer")return[{...it,retro:true}];const st=[it],r=+col.slice(1);
+ if(r>=2&&s.owner)st.push({role:"เจ้าของระบบ",id:s.owner});if(r>=3)st.push({role:"ผู้อำนวยการ",id:S.dir});
+ // คนเดียวกันได้ขั้นเดียว — เจ้าของระบบที่เป็นหัวหน้า IT เอง (หรือผู้อำนวยการ) ไม่ต้องอนุมัติซ้ำ
+ return st.filter((x,i)=>x.id==null||st.findIndex(y=>y.id===x.id)===i)}
+const dupOwners=()=>S.sys.filter(s=>s.on&&s.owner&&(s.owner===S.it||s.owner===S.dir)).map(s=>s.name);
+const chainHtml=(s,col)=>{const c=chain(s,col);if(!c)return'<span class="nxca-none">ไม่ต้องรออนุมัติ</span>';
+ return'<ol class="nxca-chain">'+c.map((x,i)=>{const e=emp(x.id);return'<li data-n="'+(i+1)+'" class="'+(e?'':'miss')+(x.retro?' retro':'')+'">'+(e?esc(e[1].replace(" (ตัวอย่าง)","")):x.role+' (ยังไม่ตั้ง)')+'</li>'}).join("")+'</ol>'};
+const dirtyN=()=>{let n=(S.it!==S0.it)+(S.dir!==S0.dir);S.sys.forEach(s=>{const o=S0.sys.find(x=>x.id===s.id);if(!o)n++;else n+=["name","desc","owner","on"].filter(k=>s[k]!==o[k]).length});return n};
+
+function setPage(){const act=S.sys.filter(s=>s.on),missing=[!S.it&&"หัวหน้า IT",!S.dir&&"ผู้อำนวยการ"].filter(Boolean),noOwner=act.filter(s=>!s.owner&&s.code!=="OTHER").map(s=>s.name);
+ const n=dirtyN();
+ return '<div class="nxrp-title"><div><h1>สายอนุมัติการเปลี่ยนแปลงระบบ</h1><p>ใครอนุมัติใบขอเปลี่ยนแปลง · มีผลกับใบที่ส่งหลังบันทึก ใบที่ส่งไปแล้วใช้ผู้อนุมัติเดิม</p></div><div class="nxca-head-r"><a class="nxr-btn" href="#" data-x="chg">'+ICON.ext+'หน้าการเปลี่ยนแปลงระบบ</a><a class="nxr-btn" href="#" data-x="set">'+ICON.left+'ตั้งค่า</a></div></div>'
+ +'<div class="nxcfg-sec"><h2>ผู้อนุมัติประจำตำแหน่ง</h2><section class="nx-card nx-still nxcfg-card">'
+ +'<div class="nxca-who"><div class="nxcfg-lab"><b>หัวหน้า IT'+(S.it!==S0.it?' <span class="nxcfg-own"><i></i>แก้แล้ว</span>':'')+'</b><small>ขั้นแรกของทุกใบ (ยกเว้นงานมาตรฐาน) · อนุมัติย้อนหลังงานฉุกเฉิน</small></div><div class="ctl">'+sel("it",S.it,"— ยังไม่ได้ตั้ง —","หัวหน้า IT")+lineChip(S.it)+'</div></div>'
+ +'<div class="nxca-who"><div class="nxcfg-lab"><b>ผู้อำนวยการ'+(S.dir!==S0.dir?' <span class="nxcfg-own"><i></i>แก้แล้ว</span>':'')+'</b><small>ขั้นสุดท้ายของงานปกติที่ความเสี่ยงสูง</small></div><div class="ctl">'+sel("dir",S.dir,"— ยังไม่ได้ตั้ง —","ผู้อำนวยการ")+lineChip(S.dir)+'</div></div>'
+ +'</section></div>'
+ +'<div class="nxcfg-sec"><h2>ระบบและเจ้าของระบบ · '+act.length+' ระบบที่ใช้งาน</h2><section class="nx-card nx-still nxcfg-card">'
+ +'<div class="nxca-sys hd"><span>รหัส</span><span>ชื่อ</span><span>คำอธิบาย</span><span>เจ้าของระบบ (อนุมัติงานความเสี่ยงกลาง/สูง)</span><span>ใช้งาน</span></div>'
+ +S.sys.map(s=>'<div class="nxca-sys'+(s.on?'':' off')+'"><code>'+esc(s.code)+'</code>'
+  +'<label class="nm"><span class="k">ชื่อ</span><input class="nxcfg-in" data-s="'+s.id+':name" value="'+esc(s.name)+'" aria-label="ชื่อระบบ '+esc(s.code)+'" maxlength="80"></label>'
+  +'<label class="ds"><span class="k">คำอธิบาย</span><input class="nxcfg-in" data-s="'+s.id+':desc" value="'+esc(s.desc)+'" aria-label="คำอธิบายระบบ '+esc(s.code)+'" maxlength="150"></label>'
+  +'<div class="own"><span class="k">เจ้าของระบบ</span>'+sel("own:"+s.id,s.owner,"— ไม่มีขั้นเจ้าของระบบ —","เจ้าของระบบ "+s.name)+(s.owner?lineChip(s.owner):'<span class="nxca-line"><i></i>ใบของระบบนี้ข้ามขั้นเจ้าของระบบ</span>')+'</div>'
+  +'<button type="button" class="nxcfg-sw sw" role="switch" data-on="'+s.id+'" aria-checked="'+s.on+'" aria-label="ใช้งานระบบ '+esc(s.name)+'"><i></i>'+(s.on?"ใช้งาน":"ปิดอยู่")+'</button></div>').join("")
+ +'<div class="nxca-add"><input class="nxcfg-in" id="nc" placeholder="รหัส เช่น LIS" aria-label="รหัสระบบใหม่" maxlength="30"><input class="nxcfg-in" id="nn" placeholder="ชื่อระบบ" aria-label="ชื่อระบบใหม่" maxlength="80"><button type="button" class="nxr-btn" id="add">'+ICON.plus+'เพิ่มระบบ</button>'+(addErr?'<p class="err" role="alert">'+addErr+'</p>':'')+'</div>'
+ +'<div class="nxcfg-lab" style="padding-bottom:16px"><small>ระบบที่มีใบอยู่แล้วลบไม่ได้ ปิดใช้งานแทน (ไม่ขึ้นเป็นตัวเลือกในใบใหม่ ใบเดิมยังอยู่)</small></div></section></div>'
+ +'<div class="nxcfg-sec"><h2>ใบแต่ละแบบไปถึงใคร (ตามที่เลือกด้านบน ยังไม่บันทึกก็เห็น)</h2><section class="nx-card nx-still nxcfg-card">'
+ +'<table class="nxca-map"><thead><tr><th scope="col" style="width:120px">ระบบ</th>'+COLS.map(c=>'<th scope="col">'+c[1]+(c[2]?'<small>'+c[2]+'</small>':'')+'</th>').join("")+'</tr></thead><tbody>'
+ +act.map(s=>'<tr><th scope="row">'+esc(s.name)+'<small>'+(s.owner?'มีเจ้าของระบบ':'ไม่มีเจ้าของระบบ')+'</small></th>'+COLS.map(c=>'<td>'+chainHtml(s,c[0])+'</td>').join("")+'</tr>').join("")+'</tbody></table>'
+ +'<div class="nxca-cards">'+act.map(s=>'<div class="nxca-cardsys"><h3>'+esc(s.name)+'</h3><dl>'+COLS.map(c=>'<div><dt>'+c[1]+'</dt><dd>'+chainHtml(s,c[0])+'</dd></div>').join("")+'</dl></div>').join("")+'</div>'
+ +'<ul class="nxca-legend"><li>ผู้ลงมืออนุมัติใบของตัวเองไม่ได้</li>'+(missing.length?'<li><b>'+missing.join(" และ ")+' ยังไม่ได้ตั้ง</b> — ผู้ดูแลระบบอนุมัติแทนไปก่อน</li>':'')+(dupOwners().length?"<li>"+esc(dupOwners().join(", "))+" — เจ้าของระบบเป็นคนเดียวกับผู้อนุมัติขั้นอื่น อนุมัติครั้งเดียว ไม่ซ้ำขั้น</li>":"")+(noOwner.length?'<li>'+esc(noOwner.join(", "))+' ไม่มีเจ้าของระบบ — งานความเสี่ยงกลางผ่านแค่หัวหน้า IT</li>':'')+'</ul></section></div>'
+ +'<div class="nxcfg-save"><p class="'+(n?"":"ok")+'"><i></i>'+(n?'แก้ไข '+n+' ช่อง ยังไม่ได้บันทึก':'ค่าที่เห็นคือค่าที่บันทึกไว้')+'</p><div><button type="button" class="nxr-btn" id="undo"'+(n?"":" disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri" id="save">'+ICON.save+'บันทึก</button></div></div>'}
+
+// หน้า /changes ตอนยังไม่ได้ตั้งผู้อนุมัติ — แถบบอกผู้ดูแลระบบ (คนอื่นไม่เห็นแถบนี้)
+function chgPage(){const missing=[!S.it&&"หัวหน้า IT",!S.dir&&"ผู้อำนวยการ"].filter(Boolean);
+ return '<div class="nxrp-title"><div><h1>การเปลี่ยนแปลงระบบ</h1><p>ขอ · อนุมัติ · ลงมือ · บันทึกผล ทุกครั้งที่แก้ระบบ HIS CRM Inventory Checkpoint</p></div><div class="nxcg-head-r"><a class="nxr-btn" href="#" data-x="cal">ดูในปฏิทิน</a><button type="button" class="nxr-btn pri" data-x="new">'+ICON.plus+'ขอเปลี่ยนแปลง</button></div></div>'
+ +(missing.length?'<p class="nxcg-note warn" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px">ยังไม่ได้ตั้ง '+missing.join(" และ ")+' — ระหว่างนี้ผู้ดูแลระบบอนุมัติแทน และไม่มีการ์ด LINE ส่งให้ใคร <a href="#" data-x="goset" style="color:inherit;text-underline-offset:4px;display:inline-flex;align-items:center;min-height:44px">ตั้งผู้อนุมัติ</a></p>':'<p class="nxcg-note">ตั้งผู้อนุมัติครบแล้ว แถบนี้ไม่แสดง</p>')
+ +'<div class="nxrp-pods">'+["รออนุมัติ","ลงมือ 7 วันข้างหน้า","สำเร็จโดยไม่ย้อนกลับ","ย้อนกลับ"].map(k=>'<div class="nxrp-pod zero" style="--c:var(--nx-info)"><span class="k">'+k+'</span><span class="v">0</span><span class="s">ส่วนที่เหลือของหน้าเหมือนเดิม</span></div>').join("")+'</div>'
+ +'<p class="nxcg-note">ปุ่ม "ตั้งค่าสายอนุมัติ" ที่หัวหน้าเดิมถูกเอาออก · แถบเตือนด้านบนเห็นเฉพาะผู้ดูแลระบบ</p>'}
+
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+const SAY={chg:"ในแอปจริงจะไปหน้า /changes",set:"ในแอปจริงจะกลับไปหน้าตั้งค่า",cal:"ในแอปจริงจะเปิดปฏิทิน",new:"ในแอปจริงจะเปิดหน้าต่างขอเปลี่ยนแปลง",goset:"ในแอปจริงจะไปหน้า /settings/change-approval"};
+function render(keep){const y=scrollY;$("root").classList.toggle("nxcg",view==="chg");$("page").innerHTML=view==="set"?setPage():chgPage();scrollTo(0,y);
+ if(keep){const el=document.querySelector(keep);if(el){el.focus();if(el.tagName==="INPUT"){const n=el.value.length;try{el.setSelectionRange(n,n)}catch{}}}}}
+$("page").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.value?+e.target.value:null;
+ if(k==="it")S.it=v;else if(k==="dir")S.dir=v;else if(k.startsWith("own:"))S.sys.find(s=>s.id===+k.slice(4)).owner=v;render('[data-k="'+k+'"]')});
+$("page").addEventListener("input",e=>{const k=e.target.dataset.s;if(!k)return;const [id,f]=k.split(":");S.sys.find(s=>s.id===+id)[f]=e.target.value;render('[data-s="'+k+'"]')});
+$("page").addEventListener("click",e=>{const t=e.target;const x=t.closest("[data-x]");if(x){e.preventDefault();toast(SAY[x.dataset.x]);return}
+ const sw=t.closest("[data-on]");if(sw){const s=S.sys.find(s=>s.id===+sw.dataset.on);s.on=!s.on;render('[data-on="'+s.id+'"]');return}
+ if(t.closest("#undo")){S=JSON.parse(JSON.stringify(S0));addErr="";render();return}
+ if(t.closest("#save")){S0=JSON.parse(JSON.stringify(S));render();toast("ในแอปจริงจะบันทึก แล้วใบที่ส่งหลังจากนี้ใช้ผู้อนุมัติชุดนี้");return}
+ if(t.closest("#add")){const c=$("nc").value.trim().toUpperCase(),n=$("nn").value.trim();
+  addErr=!/^[A-Z0-9_]{2,30}$/.test(c)?"รหัสใช้ A–Z 0–9 _ ยาว 2–30 ตัว เช่น LIS":S.sys.some(s=>s.code===c)?"รหัส "+c+" มีอยู่แล้ว":!n?"กรอกชื่อระบบ":"";
+  if(!addErr)S.sys.push({id:Date.now(),code:c,name:n,desc:"",owner:null,on:true});render(addErr?(/รหัส/.test(addErr)?"#nc":"#nn"):undefined);return}});
+function setData(d){data=d;$("d-ex").setAttribute("aria-pressed",d==="ex");$("d-real").setAttribute("aria-pressed",d==="real");load();render()}
+function setView(v){view=v;$("v-set").setAttribute("aria-pressed",v==="set");$("v-chg").setAttribute("aria-pressed",v==="chg");if(v==="chg")setData("real");else render()}
+$("d-ex").onclick=()=>setData("ex");$("d-real").onclick=()=>setData("real");
+$("v-set").onclick=()=>setView("set");$("v-chg").onclick=()=>setView("chg");
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);load();render();
+</script>

@@ -1,0 +1,55 @@
+/* แบบที่ผู้ใช้เลือก: docs/mockups/settings-change-approval-nx-a.html (แบบ A "ใบค่าตั้ง + ผังว่าใบไปถึงใคร") */
+/* สายอนุมัติการเปลี่ยนแปลงระบบ (/settings/change-approval) — ธีม nx · ตัวย่อ nxca- บนฐาน nxcfg- */
+.nxca .nxr-wrap { max-width: 1100px; }
+.nxca-head-r { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxca-sel, .nasx .nxca-sel { min-width: 0; width: 100%; min-height: 44px; padding: 0 40px 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; color: var(--nx-text); font: inherit; font-size: 14.5px; appearance: none; }
+.nasx .nxca-sel:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxca-line { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxca-line i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxca-line.ok { color: var(--nx-ok); } .nxca-line.warn { color: var(--nx-warn); } .nxca-line.crit { color: var(--nx-crit); }
+/* แถวผู้อนุมัติประจำตำแหน่ง */
+.nxca-who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 8px 24px; align-items: center; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxca-who:first-child { border-top: 0; }
+.nxca-who .ctl { display: grid; gap: 6px; }
+/* รายการระบบ */
+.nxca-sys { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) auto; gap: 10px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxca-sys.hd { border-top: 0; padding: 12px 0 4px; font-size: 13px; color: var(--nx-muted); }
+.nxca-sys code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxca-sys .own { display: grid; gap: 4px; min-width: 0; }
+.nxca-sys.off > :not(.sw) { opacity: .55; }
+.nxca-sys .k { display: none; font-size: 13px; color: var(--nx-muted); }
+.nxca-add { display: grid; grid-template-columns: 140px minmax(0, 260px) max-content; gap: 8px; justify-content: start; padding: 4px 0 16px; }
+.nxca-add .err { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--nx-crit); }
+/* ผังว่าใบไปถึงใคร */
+.nxca-map { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
+.nxca-map th, .nxca-map td { padding: 12px 10px; border-top: 1px solid var(--nx-line); text-align: left; vertical-align: top; min-width: 0; overflow-wrap: anywhere; }
+.nxca-map thead th { border-top: 0; font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+.nxca-map thead th small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); opacity: .8; }
+.nxca-map tbody th { font-weight: 500; font-size: 14.5px; width: 120px; }
+.nxca-map tbody th small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxca-chain { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.nxca-chain li { display: flex; gap: 6px; align-items: baseline; line-height: 1.45; }
+.nxca-chain li::before { content: attr(data-n); flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; color: var(--nx-muted); border: 1px solid var(--nx-line-hi); }
+.nxca-chain li.miss { color: var(--nx-warn); }
+.nxca-chain li.retro::after { content: "ย้อนหลัง"; font-size: 13px; color: var(--nx-muted); }
+.nxca-none { color: var(--nx-muted); }
+.nxca-cards { display: none; gap: 12px; }
+.nxca-cardsys { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxca-cardsys:first-child { border-top: 0; }
+.nxca-cardsys h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxca-cardsys dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nxca-cardsys dt { font-size: 13px; color: var(--nx-muted); }
+.nxca-cardsys dd { margin: 0; }
+.nxca-legend { margin: 0; padding: 4px 0 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); list-style: none; }
+.nxca-legend b { font-weight: 500; color: var(--nx-warn); }
+
+@container nxr (max-width: 900px) {
+  .nxca-sys { grid-template-columns: minmax(0, 1fr) auto; } .nxca-sys.hd { display: none; }
+  .nxca-sys .k { display: block; } .nxca-sys .nm { grid-column: 1 / -1; } .nxca-sys .own { grid-column: 1 / -1; } .nxca-sys .ds { grid-column: 1 / -1; }
+  .nxca-map { display: none; } .nxca-cards { display: grid; }
+}
+@container nxr (max-width: 560px) {
+  .nxca-who { grid-template-columns: minmax(0, 1fr); }
+  .nxca-add { grid-template-columns: minmax(0, 1fr); }
+  .nxca-head-r, .nxca-head-r .nxr-btn { width: 100%; justify-content: center; }
+}

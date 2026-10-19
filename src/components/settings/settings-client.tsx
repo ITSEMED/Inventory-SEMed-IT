@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition, type CSSProperties } from 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -336,6 +336,7 @@ type SystemLink = { href: string; label: string; desc: string; icon: typeof Shie
 const SYSTEM_LINKS: SystemLink[] = [
   { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck, category: "access" },
   { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound, category: "access" },
+  { href: "/settings/change-approval", label: "สายอนุมัติการเปลี่ยนแปลงระบบ", desc: "หัวหน้า IT · ผู้อำนวยการ · เจ้าของระบบ HIS/CRM/Inventory/Checkpoint", icon: GitPullRequestArrow, category: "access" },
   { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone, category: "access" },
   { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText, category: "access" },
 

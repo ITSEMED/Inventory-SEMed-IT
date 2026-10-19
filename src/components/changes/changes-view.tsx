@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Plus, Settings2, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { calendarOnlyHref } from "@/lib/calendar-kinds";
@@ -11,7 +11,6 @@ import {
 } from "@/lib/changes";
 import type { ChangeRow, ChangeSystemRow, PersonOption, ScheduleDay } from "@/lib/changes-server";
 import { ChangeFormDialog, type ChangeFormOptions } from "@/components/changes/change-form-dialog";
-import { ChangeSettingsDialog } from "@/components/changes/change-settings-dialog";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -70,9 +69,9 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
   const [span, setSpan] = useState<7 | 14>(7);
   const [formSeq, setFormSeq] = useState<number | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const n = rows.length;
+  const missingApprovers = [options.itHeadEmployeeId == null && "หัวหน้า IT", options.directorEmployeeId == null && "ผู้อำนวยการ"].filter(Boolean) as string[];
   const status = useMemo(() => new Map(rows.map((r) => [r.id, changeStatusView(r)])), [rows]);
   const week = useMemo(() => new Set(days.slice(0, 7).map((d) => d.key)), [days]);
   const since90 = nowMs - 90 * 86400000;
@@ -165,11 +164,18 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
             <p>ขอ · อนุมัติ · ลงมือ · บันทึกผล ทุกครั้งที่แก้ระบบ {systems.filter((s) => s.isActive && s.code !== "OTHER").map((s) => s.name).join(" ")}</p>
           </div>
           <div className="nxcg-head-r">
-            {canAdmin && <button type="button" className="nxr-btn" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />ตั้งค่าสายอนุมัติ</button>}
             <Link href={calendarOnlyHref("change", "changes")} className="nxr-btn"><CalendarRange aria-hidden="true" />ดูในปฏิทิน</Link>
             {canCreate && <button type="button" className="nxr-btn pri" onClick={() => setFormSeq((s) => (s ?? 0) + 1)}><Plus aria-hidden="true" />ขอเปลี่ยนแปลง</button>}
           </div>
         </header>
+
+        {/* ตั้งผู้อนุมัติอยู่ที่ /settings/change-approval (ผู้ดูแลระบบ) — แถบนี้เห็นเฉพาะผู้ดูแลระบบ และเฉพาะตอนยังตั้งไม่ครบ */}
+        {canAdmin && missingApprovers.length > 0 && (
+          <p className="nxcg-note warn nxcg-setnote">
+            ยังไม่ได้ตั้ง {missingApprovers.join(" และ ")} — ระหว่างนี้ผู้ดูแลระบบอนุมัติแทน และไม่มีการ์ด LINE ส่งให้ใคร
+            <Link href="/settings/change-approval">ตั้งผู้อนุมัติ</Link>
+          </p>
+        )}
 
         <div className="nxrp-pods">
           {pod(mine.length ? "warn" : "ok", "รออนุมัติ", pend.length,
@@ -347,9 +353,6 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
 
       {canCreate && formSeq != null && (
         <ChangeFormDialog key={formSeq} row={null} systems={systems.filter((s) => s.isActive)} options={options} viewerEmail={viewer.email} rows={rows} onClose={() => setFormSeq(null)} />
-      )}
-      {canAdmin && settingsOpen && (
-        <ChangeSettingsDialog systems={systems} employees={options.employees} itHeadEmployeeId={options.itHeadEmployeeId} directorEmployeeId={options.directorEmployeeId} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   );

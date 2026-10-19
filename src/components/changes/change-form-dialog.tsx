@@ -18,7 +18,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { cn } from "@/lib/utils";
 import { saveChange } from "@/lib/actions/changes";
 import {
-  APPROVAL_ROLE_TH, CHANGE_TYPES, CHANGE_TYPE_HINT, CHANGE_TYPE_TH, IMPACT_TH, LIKELIHOOD_TH, RISK_TH, approvalChain, changeRisk,
+  APPROVAL_ROLE_TH, CHANGE_TYPES, CHANGE_TYPE_HINT, CHANGE_TYPE_TH, IMPACT_TH, LIKELIHOOD_TH, RISK_TH, approvalChain, changeRisk, dropRepeatApprovers,
   type ChangeType, type Level,
 } from "@/lib/changes";
 import type { ChangeRow, ChangeSystemRow, PersonOption } from "@/lib/changes-server";
@@ -100,7 +100,9 @@ export function ChangeFormDialog({ row, systems, options, viewerEmail, rows, onC
 
   const system = systems.find((s) => String(s.id) === f.systemId) ?? null;
   const risk = changeRisk(f.impact, f.likelihood);
-  const chain = approvalChain(f.changeType, risk, system?.ownerEmployeeId != null);
+  // ลำดับเดียวกับที่ server สร้าง (buildApprovalRows): คนเดียวกันได้ขั้นเดียว
+  const idOf = (role: keyof typeof APPROVAL_ROLE_TH) => (role === "owner" ? system?.ownerEmployeeId ?? null : role === "it_head" ? options.itHeadEmployeeId : options.directorEmployeeId);
+  const chain = dropRepeatApprovers(approvalChain(f.changeType, risk, system?.ownerEmployeeId != null).map((s) => ({ ...s, approverEmployeeId: idOf(s.role) })));
   const nameOf = (id: number | null) => (id == null ? null : options.employees.find((e) => e.id === id)?.name ?? null);
   const approverOf = (role: keyof typeof APPROVAL_ROLE_TH) =>
     role === "owner" ? system?.ownerName ?? null : nameOf(role === "it_head" ? options.itHeadEmployeeId : options.directorEmployeeId);

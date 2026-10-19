@@ -8,7 +8,7 @@ import { loadBusinessHours } from "@/lib/business-hours-server";
 import { businessMinutesBetween, thDateKey, type BusinessHoursConfig } from "@/lib/business-hours";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
-  APPROVAL_ROLE_TH, approvalChain, changeClashes, isLevel, type ApprovalRole, type ChangeResult, type ChangeStatus, type ChangeType,
+  APPROVAL_ROLE_TH, approvalChain, changeClashes, dropRepeatApprovers, isLevel, type ApprovalRole, type ChangeResult, type ChangeStatus, type ChangeType,
   type Decision, type Level,
 } from "@/lib/changes";
 
@@ -35,13 +35,13 @@ export async function buildApprovalRows(input: { type: ChangeType; risk: Level; 
   const who: Record<ApprovalRole, number | null> = {
     it_head: approvers.itHeadEmployeeId, owner: input.system.ownerEmployeeId, director: approvers.directorEmployeeId,
   };
-  return chain.map((s, i) => ({
-    stepNo: i + 1,
+  const rows = chain.map((s) => ({
     role: s.role,
     label: s.role === "owner" ? `เจ้าของระบบ ${input.system.name}` : APPROVAL_ROLE_TH[s.role],
     approverEmployeeId: who[s.role],
     retroactive: s.retroactive,
   }));
+  return dropRepeatApprovers(rows).map((r, i) => ({ stepNo: i + 1, ...r }));
 }
 
 export function changeApprovalUrl(rawToken: string): string {
@@ -247,16 +247,22 @@ export async function loadChangeSystems(): Promise<ChangeSystemRow[]> {
   }));
 }
 
+/** พนักงานที่ตั้งเป็นผู้อนุมัติได้ (พร้อมสถานะผูก LINE) — หน้า /settings/change-approval และตัวอย่างสายอนุมัติในฟอร์ม */
+export async function loadChangeApproverOptions(): Promise<PersonOption[]> {
+  const employees = await prisma.employee.findMany({
+    where: { deletedAt: null, isActive: true },
+    select: { id: true, fullName: true, nickname: true, lineUserId: true, appUser: { select: { lineUserId: true } } },
+    orderBy: { fullName: "asc" },
+  });
+  return employees.map((e) => ({ id: e.id, name: personName(e), hasLine: !!(e.lineUserId ?? e.appUser?.lineUserId) }));
+}
+
 /** ตัวเลือกของฟอร์ม: ผู้ลงมือ (บัญชีผู้ใช้ที่ใช้งานอยู่) · พนักงาน (ตั้งผู้อนุมัติ) · คำร้อง/เหตุขัดข้อง/RCA ล่าสุด (ผูกใบ) */
 export async function loadChangeFormOptions() {
   const since = new Date(Date.now() - 120 * 86400000);
   const [users, employees, incidents, rcas, requests] = await Promise.all([
     prisma.appUser.findMany({ where: { isActive: true }, select: { email: true, fullName: true }, orderBy: { fullName: "asc" } }),
-    prisma.employee.findMany({
-      where: { deletedAt: null, isActive: true },
-      select: { id: true, fullName: true, nickname: true, lineUserId: true, appUser: { select: { lineUserId: true } } },
-      orderBy: { fullName: "asc" },
-    }),
+    loadChangeApproverOptions(),
     prisma.systemIncident.findMany({ where: { deletedAt: null, detectedAt: { gte: since } }, select: { id: true, title: true, detectedAt: true }, orderBy: { detectedAt: "desc" }, take: 60 }),
     prisma.rcaCase.findMany({ where: { deletedAt: null }, select: { id: true, caseNo: true, title: true }, orderBy: { id: "desc" }, take: 60 }),
     // คำร้องต้นเรื่อง — ทุกช่องรับงาน (IT/HIS/CRM) 120 วันล่าสุด · ยังพิมพ์เลขที่ของคำร้องเก่ากว่านี้เองได้
@@ -268,7 +274,7 @@ export async function loadChangeFormOptions() {
   ]);
   return {
     implementers: users.map((u) => ({ email: u.email, name: u.fullName ?? u.email })),
-    employees: employees.map((e): PersonOption => ({ id: e.id, name: personName(e), hasLine: !!(e.lineUserId ?? e.appUser?.lineUserId) })),
+    employees,
     incidents: incidents.map((i) => ({ id: i.id, label: `${fmtThDate(i.detectedAt)} · ${i.title}` })),
     rcaCases: rcas.map((r) => ({ id: r.id, label: `${r.caseNo} · ${r.title}` })),
     // ตัวเลือกของช่องคำร้องต้นเรื่อง: "<เลขที่> · <ช่อง> · <อาการย่อ>" — ฟอร์มและ server ตัดเอาเฉพาะเลขที่ก่อน " · " (requestNoFromLabel)

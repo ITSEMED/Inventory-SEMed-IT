@@ -76,3 +76,11 @@ test("requestNoFromLabel: ป้ายจากรายการหรือเ
   assert.equal(requestNoFromLabel(""), "");
   assert.equal(requestNoFromLabel(null), "");
 });
+
+test("dropRepeatApprovers: คนเดียวกันได้ขั้นเดียว · ขั้นที่ยังไม่ตั้งคนไม่นับว่าซ้ำ", async () => {
+  const { dropRepeatApprovers } = await import("./changes");
+  const steps = [{ role: "it_head", approverEmployeeId: 1 }, { role: "owner", approverEmployeeId: 1 }, { role: "director", approverEmployeeId: 2 }];
+  assert.deepEqual(dropRepeatApprovers(steps).map((s) => s.role), ["it_head", "director"]);
+  const unset = [{ role: "it_head", approverEmployeeId: null }, { role: "director", approverEmployeeId: null }];
+  assert.equal(dropRepeatApprovers(unset).length, 2);
+});

@@ -163,3 +163,17 @@ export function fmtChangeMinutes(v: number | null | undefined, zeroLabel = "0 �
 export function requestNoFromLabel(v: string | null | undefined): string {
   return (v ?? "").split(" · ")[0].trim();
 }
+
+/**
+ * คนเดียวกันอนุมัติได้ขั้นเดียว — เจ้าของระบบที่เป็นหัวหน้า IT หรือผู้อำนวยการเอง ไม่ต้องอนุมัติซ้ำ (ผู้ใช้ยืนยัน 2569-10-19)
+ * เก็บขั้นแรกที่เจอของแต่ละคน · ขั้นที่ยังไม่ได้ตั้งคน (null) ไม่ถือว่าซ้ำกัน
+ */
+export function dropRepeatApprovers<T extends { approverEmployeeId: number | null }>(steps: readonly T[]): T[] {
+  const seen = new Set<number>();
+  return steps.filter((s) => {
+    if (s.approverEmployeeId == null) return true;
+    if (seen.has(s.approverEmployeeId)) return false;
+    seen.add(s.approverEmployeeId);
+    return true;
+  });
+}

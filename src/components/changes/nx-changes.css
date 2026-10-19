@@ -193,3 +193,5 @@ th[aria-sort="ascending"] .nxcg-sort svg { transform: rotate(180deg); }
   .nxcg-steps li { grid-template-columns: 20px minmax(0, 1fr); } .nxcg-steps time, .nxcg-steps em { grid-column: 2; text-align: left; } .nxcg-steps span { grid-column: 2; }
   .nxcg-acts .nxr-btn { flex: 1 1 auto; justify-content: center; }
 }
+.nxcg-setnote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.nasx .nxcg-setnote a, .nxcg-setnote a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
