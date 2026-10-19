@@ -557,18 +557,27 @@ export async function getAlerts(): Promise<Alerts> {
   });
 
   // ลาออกแล้วยังค้างคืน — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน) · ไม่รวมคนที่ลบ (soft delete คืนของให้แล้ว)
-  const resignedRows = await prisma.asset.findMany({
-    where: { assignedEmployee: { isActive: false, deletedAt: null } },
-    select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } }, assignedEmployee: { select: { id: true, fullName: true, resignDate: true } } },
-    orderBy: { assetId: "asc" }, take: ALERT_QUERY_CAP.resignedHolding,
+  // หนึ่งรายการต่อพนักงาน รวมทั้งอุปกรณ์และซิม · conditionParts = ของที่ยังค้าง → คืนบางชิ้นแล้ว ack เดิมหมดผลเอง
+  const resignedRows = await prisma.employee.findMany({
+    where: { isActive: false, deletedAt: null, OR: [{ assignedAssets: { some: {} } }, { simsHeld: { some: { deletedAt: null } } }] },
+    select: {
+      id: true, fullName: true, resignDate: true,
+      assignedAssets: { select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } } }, orderBy: { assetId: "asc" } },
+      simsHeld: { where: { deletedAt: null }, select: { id: true, phoneNumber: true } },
+    },
+    orderBy: { resignDate: "asc" }, take: ALERT_QUERY_CAP.resignedHolding,
   });
-  const resignedHolding: AlertItem[] = resignedRows.map((a) => {
-    const emp = a.assignedEmployee!;
+  const resignedHolding: AlertItem[] = resignedRows.map((emp) => {
     const days = emp.resignDate ? Math.max(0, Math.floor((now.getTime() - emp.resignDate.getTime()) / 86400000)) : null;
+    const held = [
+      ...emp.assignedAssets.map((a) => `${a.category?.nameTh ?? "อุปกรณ์"} ${a.deviceName ?? a.assetId}`.trim()),
+      ...emp.simsHeld.map((s) => `ซิม ${s.phoneNumber}`),
+    ];
     return {
-      entityId: a.id, conditionParts: `${emp.id}`, assetId: a.assetId,
-      name: `${emp.fullName} · ${a.category?.nameTh ?? "อุปกรณ์"} ${a.deviceName ?? a.assetId}`.trim(),
-      sub: `ลาออก${emp.resignDate ? ` ${ymd(emp.resignDate)}` : "แล้ว"} — ยังไม่ได้รับคืน${days != null ? ` (${days} วัน)` : ""}`,
+      entityId: emp.id,
+      conditionParts: [...emp.assignedAssets.map((a) => `a${a.id}`), ...emp.simsHeld.map((s) => `s${s.id}`)].join(","),
+      name: `${emp.fullName} · ค้างคืน ${held.length} รายการ`,
+      sub: `ลาออก${emp.resignDate ? ` ${ymd(emp.resignDate)}` : "แล้ว"}${days != null ? ` (${days} วัน)` : ""} — ${held.slice(0, 3).join(", ")}${held.length > 3 ? ` และอีก ${held.length - 3}` : ""}`,
       href: "/settings?tab=emp", days: null,
     };
   });
