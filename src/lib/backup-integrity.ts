@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { postDiscord, postTelegram } from "@/lib/notify";
+import { checkBackupForeignKeys, type FkViolation } from "@/lib/backup-fk-check";
 import {
   BACKUP_VERSION,
   EXPECTED_BACKUP_TABLE_KEYS,
@@ -34,11 +35,7 @@ export interface CountDrift {
   pct: number;
 }
 
-export interface FkViolation {
-  relation: string;
-  count: number;
-  sample: string[];
-}
+export type { FkViolation };
 
 export interface IntegrityCheckResult {
   ok: boolean;
@@ -51,37 +48,6 @@ export interface IntegrityCheckResult {
   countDrift: CountDrift[];
   fkViolations: FkViolation[];
   error?: string;
-}
-
-function idSet(rows: unknown[] | undefined, idKey = "id"): Set<string> {
-  const set = new Set<string>();
-  for (const r of rows ?? []) {
-    const v = (r as Record<string, unknown>)?.[idKey];
-    if (v !== undefined && v !== null) set.add(String(v));
-  }
-  return set;
-}
-
-/** ตรวจว่าทุกแถวใน `rows` ที่มีค่า `fkField` ไม่ null ต้องชี้ไปยัง id ที่มีอยู่จริงใน `refIds` */
-function checkFk(
-  relation: string,
-  rows: unknown[] | undefined,
-  fkField: string,
-  refIds: Set<string>,
-  labelField = "assetId"
-): FkViolation | null {
-  const bad: string[] = [];
-  for (const r of rows ?? []) {
-    const row = r as Record<string, unknown>;
-    const fk = row[fkField];
-    if (fk === undefined || fk === null) continue;
-    if (!refIds.has(String(fk))) {
-      bad.push(String(row[labelField] ?? row["id"] ?? fk));
-      if (bad.length >= 20) break; // เก็บตัวอย่างพอเป็นหลักฐาน ไม่ต้องไล่ทุกแถว
-    }
-  }
-  if (bad.length === 0) return null;
-  return { relation, count: bad.length, sample: bad.slice(0, 5) };
 }
 
 /**
@@ -157,23 +123,8 @@ export async function runBackupIntegrityCheck(): Promise<IntegrityCheckResult> {
     }
   }
 
-  const fkViolations: FkViolation[] = [];
-  const employeeIds = idSet(data.employees);
-  const departmentIds = idSet(data.departments);
-  const categoryIds = idSet(data.assetCategories);
-  const assetIds = idSet(data.assets, "id");
-
-  const assignedToCheck = checkFk("Asset.assignedTo → Employee", data.assets, "assignedTo", employeeIds, "assetId");
-  if (assignedToCheck) fkViolations.push(assignedToCheck);
-  const deptCheck = checkFk("Asset.departmentId → Department", data.assets, "departmentId", departmentIds, "assetId");
-  if (deptCheck) fkViolations.push(deptCheck);
-  const catCheck = checkFk("Asset.categoryId → AssetCategory", data.assets, "categoryId", categoryIds, "assetId");
-  if (catCheck) fkViolations.push(catCheck);
-  const upsCheck = checkFk("AssetUpsDetail.assetId → Asset", data.assetUpsDetails, "assetId", assetIds, "assetId");
-  if (upsCheck) fkViolations.push(upsCheck);
-  const computerCheck = checkFk("AssetComputerSpec.assetId → Asset", data.assetComputerSpecs, "assetId", assetIds, "assetId");
-  if (computerCheck) fkViolations.push(computerCheck);
-  // AssetUpsDetail/AssetComputerSpec ใช้ assetId (int, ชี้ Asset.id) เป็น PK เอง — labelField เดิมพอสำหรับดูว่า id ไหนพัง
+  // ทุกความสัมพันธ์ของทุกตาราง (อ่านจาก Prisma DMMF) — เดิมเช็กมือแค่ 5 คู่ · ดู backup-fk-check.ts
+  const fkViolations: FkViolation[] = checkBackupForeignKeys(data as Record<string, unknown[] | undefined>);
 
   const ok = structuralOk && countDrift.length === 0 && fkViolations.length === 0;
 
