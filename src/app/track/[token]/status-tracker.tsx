@@ -250,7 +250,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
           เดิมทุกอย่างซ้อนลงมาในคอลัมน์ซ้ายยาวเกินจอ ขณะที่คอลัมน์ขวาว่าง */}
       <div className="nxtk-head">
         <TrackHeader
-          service={request.streamCode === "his" ? "his" : request.streamCode === "crm" ? "crm" : "repair"}
+          service={request.streamCode === "his" ? "his" : request.streamCode === "crm" ? "crm" : request.streamCode === "facility" ? "facility" : "repair"}
           kind={kind}
           heading={headline(request, current, programmer, waitingPartsLabel)}
           sub={sub || null}

@@ -28,6 +28,7 @@ function revalidateRequestPaths() {
   revalidatePath("/repairs/requests");
   revalidatePath("/his");
   revalidatePath("/crm");
+  revalidatePath("/facility");
   // ทั้ง 3 หน้าครอบด้วย unstable_cache แท็กเดียวกัน (PAGE_CACHE_TAGS.serviceRequests) — updateTag
   // คู่กับ revalidatePath เสมอ (revalidatePath ไม่แตะ Data Cache ของ unstable_cache)
   updateTag(PAGE_CACHE_TAGS.serviceRequests);

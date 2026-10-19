@@ -1,4 +1,4 @@
-import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, Lightbulb, type LucideIcon } from "lucide-react";
+import { Wrench, Stethoscope, Contact, Building2, Palette, ShoppingCart, Laptop, KeyRound, Lightbulb, type LucideIcon } from "lucide-react";
 
 /**
  * แหล่งความจริงเดียวของ "บริการสาธารณะ" — ใช้ร่วมกันโดยหน้าฮับ (/service), หน้าฟอร์มทั้งหมด, และหน้า
@@ -32,7 +32,7 @@ import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, 
  * static เท่านั้น ประกอบสตริงแล้วคลาสจะไม่ถูก generate เข้าไฟล์ CSS จริง
  */
 
-export type ServiceKey = "repair" | "his" | "crm" | "design" | "procurement" | "loan" | "access" | "idea";
+export type ServiceKey = "repair" | "his" | "crm" | "facility" | "design" | "procurement" | "loan" | "access" | "idea";
 
 type ServiceSkin = {
   /** ใส่ลง CSS custom property --svc ผ่าน inline style เท่านั้น (เช่น style={{ "--svc": skin.varRef } as React.CSSProperties}) */
@@ -113,6 +113,20 @@ const CRM_SKIN: ServiceSkin = {
   pillHoverBorder: "hover:border-lime/50", pillHoverBg: "hover:bg-lime/[0.12]",
 };
 
+/** ปัญหาระบบ รปภ/แม่บ้าน/ยานพาหนะ (stream facility, 2569-10-19) — เทาน้ำเงิน (steel) ดูเหตุผลใน globals.css */
+const FACILITY_SKIN: ServiceSkin = {
+  varRef: "var(--steel)",
+  inkRef: "var(--steel-foreground)",
+  chip: "border-steel/25 bg-steel/10 text-steel",
+  text: "text-steel",
+  heroGlow: "bg-steel/15",
+  blob: "bg-steel/10",
+  beam: "via-steel",
+  rail: "bg-steel",
+  pillBorder: "border-steel/30", pillBg: "bg-steel/[0.07]",
+  pillHoverBorder: "hover:border-steel/50", pillHoverBg: "hover:bg-steel/[0.12]",
+};
+
 export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
   repair: {
     key: "repair",
@@ -143,6 +157,15 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubTitle: "ปัญหาระบบ CRM",
     hubDesc: "ระบบลูกค้าสัมพันธ์ (CRM) — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
     skin: CRM_SKIN,
+  },
+  facility: {
+    key: "facility",
+    href: "/report-issue?stream=facility",
+    trackHref: undefined,
+    icon: Building2,
+    hubTitle: "ปัญหาระบบ รปภ/แม่บ้าน/ยานพาหนะ",
+    hubDesc: "ระบบงานรักษาความปลอดภัย แม่บ้าน และยานพาหนะ — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
+    skin: FACILITY_SKIN,
   },
   design: {
     key: "design",
@@ -255,12 +278,12 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
 
 /** ลำดับการ์ดบนหน้า /service — repair/his/crm เรียงติดกันเพราะเป็นตระกูล "แจ้งปัญหา" เดียวกัน
  *  "idea" อยู่ท้ายสุด (การ์ดใบที่ 8, T-I) — เป็นการ "เสนอ" ไม่ใช่ "แจ้ง/ขอ" แบบ 7 ใบข้างหน้า */
-export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "design", "procurement", "loan", "access", "idea"];
+export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "facility", "design", "procurement", "loan", "access", "idea"];
 
 /** กลุ่มของป้ายบริการบนหน้า /service (ธีม nx แบบ B) — จัดตามสิ่งที่ผู้แจ้งจะทำ ไม่ใช่ตามทีมที่รับเรื่อง
  *  ต้องครอบคลุมทุกบริการและเรียงตรงกับ SERVICE_ORDER (มีเทสต์บังคับใน service-hub-hours.pure.test.ts) */
 export const SERVICE_GROUPS: { key: string; title: string; hint: string; services: ServiceKey[] }[] = [
-  { key: "report", title: "แจ้งปัญหา", hint: "มีอะไรเสีย หรือใช้งานไม่ได้", services: ["repair", "his", "crm"] },
+  { key: "report", title: "แจ้งปัญหา", hint: "มีอะไรเสีย หรือใช้งานไม่ได้", services: ["repair", "his", "crm", "facility"] },
   { key: "request", title: "ขอใช้บริการ", hint: "ขอของ ขอสิทธิ์ หรือขอให้ทำงานให้", services: ["design", "procurement", "loan", "access"] },
   { key: "suggest", title: "เสนอแนะ", hint: "อยากให้ระบบดีขึ้นตรงไหน", services: ["idea"] },
 ];

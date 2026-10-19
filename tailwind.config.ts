@@ -76,6 +76,8 @@ const config: Config = {
         /** สีบริการ "เสนอไอเดียปรับปรุงพัฒนาระบบ" บนหน้าสาธารณะ (/service, /improvement-ideas) —
             เพิ่มใหม่ (T-I, 2569-09-14) ดู globals.css */
         gold: "hsl(var(--gold))",
+        /** สีบริการ "ปัญหาระบบ รปภ/แม่บ้าน/ยานพาหนะ" (stream facility, 2569-10-19) ดู globals.css */
+        steel: "hsl(var(--steel))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isP1Stream, type ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { PageShell } from "@/components/layout/page-shell";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
@@ -23,7 +24,7 @@ const MAX_ROWS = 500;
  * (จำกัดแค่ 500 แถวล่าสุดกันหน้าค้างเมื่อข้อมูลสะสมมาก เหมือนหน้าของ IT)
  */
 export async function ProgrammerRequestHistory({ streamCode, title, backHref, backLabel }: {
-  streamCode: "his" | "crm"; title: string; backHref: string; backLabel: string;
+  streamCode: ProgrammerStreamCode; title: string; backHref: string; backLabel: string;
 }) {
   const [cfg, bh, stream] = await Promise.all([
     getTicketConfig(),
@@ -94,6 +95,7 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
             perDay={minutesPerDay(bh.config)} nowYm={thaiDayParts(now).ym} nowMs={now.getTime()}
             capped={rows.length >= MAX_ROWS} exportName={`${streamCode}-request-history`}
             p1={{ pct: p1Pct, ontime: p1.inputs.ontime ?? 0, total: p1.inputs.total ?? 0 }}
+            kpiP1={isP1Stream(streamCode)}
           />
         </div>
       </div>

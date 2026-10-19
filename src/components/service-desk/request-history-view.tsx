@@ -41,7 +41,7 @@ const RANGE_LABEL: Record<Range, string> = { all: "ทุกช่วงเว�
  * เวลาทั้งหมดเป็น "นาทีทำการ" ที่ server คิดมาให้แล้ว (lib/request-history.ts) — ที่นี่ไม่คำนวณเวลาเอง
  * ตัวย่อ class ของหน้านี้คือ nxh-
  */
-export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, showRating, perDay, nowYm, nowMs, capped, exportName, p1 }: {
+export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, showRating, perDay, nowYm, nowMs, capped, exportName, p1, kpiP1 = true }: {
   rows: RequestHistoryRow[];
   variant: "it" | "programmer";
   backHref: string; backLabel: string;
@@ -57,6 +57,8 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
   exportName: string;
   /** KPI P1 ของเดือนนี้ — คำนวณฝั่ง server ด้วยสูตรเดียวกับหน้า KPI (เฉพาะ programmer) */
   p1?: { pct: number | null; ontime: number; total: number };
+  /** false = stream นี้ไม่อยู่ใน KPI P1 (facility) — ตัวเลขยังเป็น %ตอบรับทันของ stream นี้ แต่ไม่ติดป้าย/ลิงก์ KPI */
+  kpiP1?: boolean;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -249,7 +251,7 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
             </section>
           ) : (
             <section className="nx-card nxh-card">
-              <h2>ตอบรับทันกำหนดเดือนนี้ (KPI P1)</h2>
+              <h2>{kpiP1 ? "ตอบรับทันกำหนดเดือนนี้ (KPI P1)" : "ตอบรับทันกำหนดเดือนนี้"}</h2>
               <div className={cn("nxh-fig", p1?.pct == null && "none")}>
                 {p1?.pct == null ? "—" : `${Math.round(p1.pct)}%`}
                 <small>{p1?.pct == null ? "ยังไม่มีคำร้องแจ้งเข้าเดือนนี้" : `เป้า 90% · ${p1.ontime}/${p1.total} ใบที่แจ้งเข้าเดือนนี้`}</small>
@@ -266,7 +268,7 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
                     <div><span>ไม่รับดำเนินการ</span><b>{declinedCount} ใบ</b></div>
                   </div>
                 </div>
-                <p className="nx-note">ตัวเลขที่ส่ง QMR ดูที่หน้า <Link href="/kpi/p1_ack_sla" style={{ textDecoration: "underline" }}>KPI</Link></p>
+                {kpiP1 && <p className="nx-note">ตัวเลขที่ส่ง QMR ดูที่หน้า <Link href="/kpi/p1_ack_sla" style={{ textDecoration: "underline" }}>KPI</Link></p>}
               </div>
             </section>
           )}

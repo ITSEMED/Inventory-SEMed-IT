@@ -45,6 +45,7 @@ export const DISCORD_CATEGORY_COLOR: Record<string, number> = {
   it_support: 0x3b82f6, // blue
   his: 0x0ea5e9, // sky
   crm: 0xf59e0b, // amber
+  facility: 0x64748b, // slate
   design: 0xf97316, // orange
   procurement: 0x10b981, // emerald
   loan: 0xec4899, // pink

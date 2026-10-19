@@ -24,7 +24,7 @@ export const metadata = {
 
 // stream.code → การ์ด/สี/ไอคอนที่ตรงกันบน /service (ดู public-services.ts) — stream ใหม่ในอนาคตที่ยัง
 // ไม่มีการ์ดของตัวเองจะ fallback เป็น "repair" (สี IT ทั่วไป) แทนที่จะพังทั้งหน้า
-const SERVICE_KEY_BY_STREAM: Record<string, ServiceKey> = { it_support: "repair", his: "his", crm: "crm" };
+const SERVICE_KEY_BY_STREAM: Record<string, ServiceKey> = { it_support: "repair", his: "his", crm: "crm", facility: "facility" };
 
 /** แปลงนาที → ข้อความอ่านง่าย ("30 นาที" / "2 ชม.") — ใช้โชว์ SLA ตอบรับจริงของ stream นั้น
  *  ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม: ตั้ง SLA เฉพาะของ HIS ไว้ที่ /settings/service-desk แล้ว

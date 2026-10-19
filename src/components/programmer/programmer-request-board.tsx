@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
@@ -19,7 +20,7 @@ import { PROGRAMMER_REQUEST_WORKFLOW } from "@/app/(main)/repairs/requests/workf
  * ProgrammerBoard/ProgrammerCard) ที่ตัดสโคปเหลือแค่บอร์ด+ช่องค้นหา แล้วไม่เคยตามการแก้บอร์ด IT ทัน
  */
 export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
-  streamCode: "his" | "crm"; title: string; subtitle: string;
+  streamCode: ProgrammerStreamCode; title: string; subtitle: string;
 }) {
   // หน้าประวัติของแต่ละ stream (/his/history, /crm/history) — คนละหน้ากับของ IT เพราะตัวเลขสรุป
   // (เวลาตอบรับ/คะแนนความพึงพอใจ) เป็นของทีมนั้นโดยนิยาม

@@ -109,7 +109,7 @@ export default async function TrackPage({
   }));
 
   // ช่องรับงาน → บริการบน /service (สี ไอคอน และชื่อเดียวกับป้ายที่ผู้แจ้งกดเข้ามา) ช่องใหม่ที่ยังไม่มีป้าย = แจ้งซ่อม IT
-  const serviceKey: ServiceKey = requestView?.streamCode === "his" ? "his" : requestView?.streamCode === "crm" ? "crm" : "repair";
+  const serviceKey: ServiceKey = requestView?.streamCode === "his" ? "his" : requestView?.streamCode === "crm" ? "crm" : requestView?.streamCode === "facility" ? "facility" : "repair";
 
   // แบบ: docs/mockups/service-track-nx-minimal-b.html — คำตอบเป็นประโยคอยู่บนสุด (แทนชื่อหน้าที่ตั้งได้ใน track_title
   // ซึ่งยังใช้ที่หน้าค้นรหัส /track) ข้อความท้ายหน้า track_footer ยังใช้เหมือนเดิม

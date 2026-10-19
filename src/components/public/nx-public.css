@@ -32,6 +32,7 @@
 :root[data-svc="repair"], .nasx.nxsf-root[data-s="repair"] { --svc: 27 52% 30%; }
 :root[data-svc="his"], .nasx.nxsf-root[data-s="his"] { --svc: 189 53% 26%; }
 :root[data-svc="crm"], .nasx.nxsf-root[data-s="crm"] { --svc: 105 31% 27%; }
+:root[data-svc="facility"], .nasx.nxsf-root[data-s="facility"] { --svc: 215 28% 32%; }
 :root[data-svc="design"], .nasx.nxsf-root[data-s="design"] { --svc: 324 43% 34%; }
 :root[data-svc="procurement"], .nasx.nxsf-root[data-s="procurement"] { --svc: 258 41% 41%; }
 :root[data-svc="loan"], .nasx.nxsf-root[data-s="loan"] { --svc: 166 56% 25%; }
@@ -40,6 +41,7 @@
 :root.dark[data-svc="repair"], .dark .nasx.nxsf-root[data-s="repair"] { --svc: 38 68% 60%; }
 :root.dark[data-svc="his"], .dark .nasx.nxsf-root[data-s="his"] { --svc: 187 53% 58%; }
 :root.dark[data-svc="crm"], .dark .nasx.nxsf-root[data-s="crm"] { --svc: 98 41% 60%; }
+:root.dark[data-svc="facility"], .dark .nasx.nxsf-root[data-s="facility"] { --svc: 215 25% 70%; }
 :root.dark[data-svc="design"], .dark .nasx.nxsf-root[data-s="design"] { --svc: 326 52% 70%; }
 :root.dark[data-svc="procurement"], .dark .nasx.nxsf-root[data-s="procurement"] { --svc: 259 41% 71%; }
 :root.dark[data-svc="loan"], .dark .nasx.nxsf-root[data-s="loan"] { --svc: 163 43% 52%; }

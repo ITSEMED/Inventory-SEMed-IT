@@ -314,6 +314,8 @@ export type ProgrammerRequestsSpecInput = {
   slaOntime: number | null;
   slaTotal: number | null;
   slaWaiting: number;
+  /** false = stream นี้ไม่อยู่ใน KPI P1 (เช่น facility) — ไม่ใส่บรรทัดเลขรวม HIS+CRM · ไม่ใส่ = true */
+  inP1?: boolean;
   combinedSlaPct: number | null;
   combinedSlaOntime: number | null;
   combinedSlaTotal: number | null;
@@ -353,7 +355,7 @@ export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput):
         ...(input.prev && input.slaPct != null ? compareDelta(Math.round(input.slaPct), input.prev.slaPct != null ? Math.round(input.prev.slaPct) : null, { word: input.prev.word, higherIsGood: true, percentPoints: true }) : {}),
       },
     ],
-    callouts: [
+    callouts: input.inP1 === false ? [] : [
       {
         tone: "ok",
         text: input.combinedSlaPct != null

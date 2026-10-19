@@ -1,4 +1,5 @@
 import "server-only";
+import type { ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { keepAttachmentPaths, signRowAttachments } from "@/lib/media";
@@ -23,7 +24,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
  * ⚠️ ห้ามเซ็น signed URL ของรูปแนบไว้ข้างในนี้ — เซ็นนอก cache ที่ loadProgrammerRequests() ด้านล่าง
  */
 const getCachedProgrammerRequests = unstable_cache(
-  async (streamCode: "his" | "crm") => {
+  async (streamCode: ProgrammerStreamCode) => {
   const [cfg, bh] = await Promise.all([getTicketConfig(), loadBusinessHours()]);
   const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
@@ -70,7 +71,7 @@ const getCachedProgrammerRequests = unstable_cache(
  * คำขอแรกที่กลับมาเปิดจะได้โทเคนที่หมดอายุแล้ว รูปแนบจึงไม่ขึ้นโดยไม่มี error ให้เห็น
  * (บั๊กจริงที่เจอบนหน้า /vendors 2569-09-17)
  */
-export async function loadProgrammerRequests(streamCode: "his" | "crm") {
+export async function loadProgrammerRequests(streamCode: ProgrammerStreamCode) {
   const { rows: cachedRows, now, cfg, businessHoursDto } = await getCachedProgrammerRequests(streamCode);
   return { rows: await signRowAttachments(cachedRows), now, cfg, businessHoursDto };
 }

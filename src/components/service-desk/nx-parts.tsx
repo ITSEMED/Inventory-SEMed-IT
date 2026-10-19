@@ -15,7 +15,7 @@ export const accentVar = (key: string | null | undefined) => ACCENT_VAR[key ?? "
 export const cvar = (color: string) => ({ "--c": color }) as CSSProperties;
 
 /** ชื่อย่อของช่องรับงาน — ชื่อเต็ม ("แจ้งปัญหา IT ทั่วไปภายในองค์กร") ยาวเกินช่อง ใช้ชื่อเต็มใน title/aria-label แทน */
-const SHORT: Record<string, string> = { it_support: "IT", his: "HIS", crm: "CRM", design: "กราฟิก" };
+const SHORT: Record<string, string> = { it_support: "IT", his: "HIS", crm: "CRM", facility: "รปภ/แม่บ้าน/รถ", design: "กราฟิก" };
 export const shortStream = (code: string, name: string) => SHORT[code] ?? name;
 
 /** อายุงานแบบสั้น — เกิน 48 ชม. อ่านเป็นวันง่ายกว่า */

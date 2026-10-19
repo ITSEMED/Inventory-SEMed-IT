@@ -15,7 +15,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck, Scale,
+  Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale,
   HardDrive, DatabaseBackup, ShieldCheck, GitPullRequestArrow,
   Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
 } from "lucide-react";
@@ -81,6 +81,7 @@ const navGroups = [
       // ไม่ใช่แค่ตัวกรองในบอร์ดเดียวกันอีกต่อไป (ดู CLAUDE.md "แยกหน้า HIS/CRM")
       { href: "/his",               label: "คำร้องระบบ HIS", icon: Stethoscope },
       { href: "/crm",               label: "คำร้องระบบ CRM", icon: Contact },
+      { href: "/facility",          label: "คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ", icon: Building2 },
       { href: "/repairs/dispatch", label: "กระดานมอบหมายงาน", icon: Users },
       { href: "/design",           label: "งานสั่งทำกราฟิก", icon: Palette },
       { href: "/access-requests",  label: "ขอ/ยกเลิกสิทธิ์ใช้งานระบบ", icon: KeyRound },
