@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, Plus, Search, Trash2 } from "lucide-react";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { softDeleteAccessRequest } from "@/lib/actions/access-requests";
 import { toast } from "sonner";
 import { cn, formatDate } from "@/lib/utils";
 import {
@@ -105,10 +107,30 @@ const sortValueOf = (s: Sort) => (s ? `${s.key}-${s.dir === 1 ? "asc" : "desc"}`
  * (docs/mockups/access-requests-nx-minimal.html) แบบเดียวกับตารางของ /design · ความสามารถที่ DataTable เคยให้
  * (เรียง ซ่อนคอลัมน์ ส่งออก Excel) ทำซ้ำไว้ที่นี่ตามที่ผู้ใช้สั่ง 2569-10-05
  */
-export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = false }: {
-  rows: AccessListRow[]; mineIds: number[]; todayKey: string; canCreate: boolean; queue?: boolean;
+export function AccessListView({ rows, mineIds, todayKey, canCreate, canDelete = false, queue = false }: {
+  rows: AccessListRow[]; mineIds: number[]; todayKey: string; canCreate: boolean;
+  /** มีสิทธิ์ access:delete — แสดงปุ่มลบท้ายแถว (ย้ายเข้าถังขยะ กู้คืนได้ที่ /settings/trash) */
+  canDelete?: boolean;
+  queue?: boolean;
 }) {
   const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [deleting, startDelete] = useTransition();
+  // ถามยืนยันให้จบก่อนแล้วค่อย startTransition (เปิดกล่องจากใน transition ทำให้ปุ่มค้างเงียบบน React 19)
+  async function removeRow(r: AccessListRow) {
+    const ok = await confirm({
+      title: `ลบคำขอ ${r.requestNo}?`,
+      description: `คำขอของ ${r.fullName || "-"} จะย้ายไปถังขยะและหายจากรายการนี้ กู้คืนได้ที่ ตั้งค่า › ถังขยะ`,
+      confirmLabel: "ลบคำขอ",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    startDelete(async () => {
+      const res = await softDeleteAccessRequest(r.id);
+      if (res.ok) { toast.success(`ลบคำขอ ${r.requestNo} แล้ว`); router.refresh(); }
+      else toast.error(res.error ?? "ลบไม่สำเร็จ");
+    });
+  }
   const [stage, setStage] = useState("all");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -348,9 +370,19 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
                           </div>
                         </td>
                         <td className="c-act" onClick={(e) => e.stopPropagation()}>
-                          {isMine && r.current && (
-                            <Link href={`/access-requests/${r.id}`} className="nxr-btn pri">{r.current.mode === "sign_only" ? "ลงนาม" : "พิจารณา"}</Link>
-                          )}
+                          {(isMine && r.current) || canDelete ? (
+                            <div className="nxp-acts">
+                              {isMine && r.current && (
+                                <Link href={`/access-requests/${r.id}`} className="nxr-btn pri">{r.current.mode === "sign_only" ? "ลงนาม" : "พิจารณา"}</Link>
+                              )}
+                              {canDelete && (
+                                <button type="button" className="nxp-del" disabled={deleting} onClick={() => void removeRow(r)}
+                                  aria-label={`ลบคำขอ ${r.requestNo} ของ ${r.fullName || "-"}`} title="ลบคำขอ (ย้ายไปถังขยะ)">
+                                  <Trash2 aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -367,6 +399,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
           )}
         </div>
       </div>
+      {confirmDialog}
     </div>
   );
 }

@@ -23,7 +23,7 @@
 .nxp-tbl tbody tr:first-child td { border-top: 0; }
 .nxp-tbl tbody tr { cursor: pointer; transition: background .15s; }
 .nxp-tbl tbody tr:hover { background: rgb(var(--nx-w) / 0.04); }
-.nxp-tbl .w-who { width: 27%; } .nxp-tbl .w-sys { width: 19%; } .nxp-tbl .w-st { width: 190px; } .nxp-tbl .w-ch { width: 23%; } .nxp-tbl .w-at { width: 122px; } .nxp-tbl .w-act { width: 124px; }
+.nxp-tbl .w-who { width: 27%; } .nxp-tbl .w-sys { width: 19%; } .nxp-tbl .w-st { width: 190px; } .nxp-tbl .w-ch { width: 23%; } .nxp-tbl .w-at { width: 122px; } .nxp-tbl .w-act { width: 176px; }
 .nxp-who { display: grid; gap: 4px; min-width: 0; }
 .nxp-who b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxp-who span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--nx-muted); }
@@ -35,6 +35,12 @@
 .nxp-none { color: var(--nx-muted); }
 .nxp-tbl .k { display: none; }
 .nxp-tbl td.c-act { text-align: right; }
+/* ปุ่มท้ายแถว: พิจารณา/ลงนาม + ลบ (ลบ = ย้ายเข้าถังขยะ เฉพาะผู้มีสิทธิ์ access:delete) */
+.nxp-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.nasx .nxp-del { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--nx-crit) 40%, transparent); background: transparent; color: var(--nx-crit); cursor: pointer; transition: background .15s; }
+.nasx .nxp-del:hover { background: color-mix(in srgb, var(--nx-crit) 12%, transparent); }
+.nasx .nxp-del:disabled { opacity: .5; cursor: default; }
+.nxp-del svg { width: 17px; height: 17px; }
 .nasx .nxp-tbl .nxr-btn { min-height: 40px; white-space: nowrap; }
 .nxp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
 .nxp-empty { padding: 44px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }

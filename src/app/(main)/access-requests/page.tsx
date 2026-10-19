@@ -39,10 +39,11 @@ const getCachedAccessRequests = unstable_cache(
 export default async function AccessRequestsPage() {
   // "ใบไหนรอฉัน" ผูกกับตัวผู้ใช้ จึงคิดนอกฟังก์ชัน cache เสมอ
   const op = await requireAuth();
-  const [rows, mineIds, canCreate] = await Promise.all([
+  const [rows, mineIds, canCreate, canDelete] = await Promise.all([
     getCachedAccessRequests(),
     getMyPendingAccessRequestIds(op),
     hasCap("access:create"),
+    hasCap("access:delete"),
   ]);
 
   return (
@@ -50,7 +51,7 @@ export default async function AccessRequestsPage() {
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
-          <AccessListView rows={rows} mineIds={mineIds} todayKey={todayISOInThailand()} canCreate={canCreate} />
+          <AccessListView rows={rows} mineIds={mineIds} todayKey={todayISOInThailand()} canCreate={canCreate} canDelete={canDelete} />
         </div>
       </div>
     </PageShell>
