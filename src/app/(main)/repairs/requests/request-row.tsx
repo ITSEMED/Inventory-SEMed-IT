@@ -69,7 +69,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
   const attachments = r.attachments.filter(Boolean).length;
   const closed = !wf.isOpenish(r.status) && !REQUEST_CLOCK_STOPPED_STATUSES.has(r.status);
   // รอทดสอบ (HIS/CRM) · ส่งซ่อมอยู่ (IT) = นาฬิกาหยุดแต่ยังไม่ปิด — ต้องไม่ขึ้นว่า "ปิดแล้ว" (ข้อความเดียวกับชื่อขั้นบนกระดาน)
-  const stopped = REQUEST_CLOCK_STOPPED_STATUSES.has(r.status) ? (r.status === "testing" ? "รอทดสอบ/ยืนยัน" : "ส่งซ่อมอยู่") : undefined;
+  const stopped = REQUEST_CLOCK_STOPPED_STATUSES.has(r.status) ? (r.status === "testing" ? "รอทดสอบ" : "ส่งซ่อม") : undefined;
   const done = wf.collapseColumns.includes(wf.columnOf(r));
 
   return (
