@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/actions/client-errors";
 
 /**
  * ตัวจับ error ระดับบนสุด — ใช้เฉพาะตอน RootLayout เอง (src/app/layout.tsx) ล่ม ซึ่ง error.tsx
@@ -11,7 +12,11 @@ import { useEffect } from "react";
  * inline style ล้วนให้ชัวร์ว่าอย่างน้อยหน้านี้ขึ้นได้เสมอ
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => {
+    console.error(error);
+    // ไม่มี digest = พังฝั่งเบราว์เซอร์ (มี digest = พังที่ server ซึ่ง onRequestError บันทึกแล้ว) → ส่งเข้า error_logs
+    if (!error?.digest) void reportClientError({ message: error?.message ?? String(error), stack: error?.stack ?? null, path: window.location.pathname }).catch(() => {});
+  }, [error]);
 
   return (
     <html lang="th">

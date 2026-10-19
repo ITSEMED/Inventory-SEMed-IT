@@ -2784,6 +2784,22 @@ enum InspectionSource {
   stocktake
 }
 
+/// error ตอนรันจริง — server (onRequestError), client (error boundary), audit (logAudit เขียนไม่สำเร็จ) · src/lib/error-log.ts
+model ErrorLog {
+  id        Int      @id @default(autoincrement())
+  source    String   @db.VarChar(20)
+  digest    String?  @db.VarChar(40)
+  path      String?  @db.VarChar(300)
+  route     String?  @db.VarChar(200)
+  message   String
+  stack     String?
+  userEmail String?  @map("user_email") @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("error_logs")
+}
+
 model AssetInspection {
   id             Int              @id @default(autoincrement())
   assetId        Int              @map("asset_id")

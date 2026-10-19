@@ -208,6 +208,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   NasDisk: "รายงานรอบถัดไปจาก NAS สร้างใหม่ทั้งชุด",
   NasPool: "รายงานรอบถัดไปจาก NAS สร้างใหม่ทั้งชุด",
   AgentSharedSecret: "ความลับที่ใช้ยืนยันตัว Agent หมุนเองทุก 7 วัน — ไม่ควรมีสำเนาในไฟล์ backup",
+  ErrorLog: "บันทึก error ชั่วคราวไว้ไล่ปัญหา — ไม่ใช่ข้อมูลธุรกิจ กู้คืนไม่จำเป็น",
 };
 
 /** คอลัมน์ที่ตัดทิ้งก่อนเขียนลงไฟล์ backup/snapshot (และไม่ถูกเติมกลับตอน restore) */

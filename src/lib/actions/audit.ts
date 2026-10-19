@@ -27,7 +27,10 @@ export async function logAudit(input: {
         byEmail: input.byEmail ?? null,
       },
     });
-  } catch {
-    /* logging must not break the mutation */
+  } catch (e) {
+    // logging must not break the mutation — แต่ต้องไม่หายเงียบ (เดิม catch ว่าง แถว audit หายโดยไม่มีใครรู้)
+    console.error("logAudit failed:", (e as Error).message);
+    const { recordError } = await import("@/lib/error-log");
+    await recordError({ source: "audit", message: `logAudit เขียนไม่สำเร็จ: ${(e as Error).message}`, route: `${input.entity} ${input.action}`, userEmail: input.byEmail ?? null });
   }
 }

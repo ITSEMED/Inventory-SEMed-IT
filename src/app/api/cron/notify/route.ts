@@ -64,6 +64,13 @@ export async function GET(request: NextRequest) {
     console.error("deactivate resigned logins failed:", (e as Error).message);
   }
 
+  // error_logs (src/lib/error-log.ts) เก็บ 90 วัน — ข้อมูลไล่ปัญหา ไม่ใช่ข้อมูลธุรกิจ
+  try {
+    await prisma.errorLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 90 * 86400000) } } });
+  } catch (e) {
+    console.error("error log cleanup failed:", (e as Error).message);
+  }
+
   try {
     const alerts = await getAlerts();
     // แยก try/catch — เป็นงาน housekeeping ไม่ควรทำให้ digest รายวันไม่ส่ง

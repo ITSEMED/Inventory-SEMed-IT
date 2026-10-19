@@ -13,3 +13,26 @@
 export function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") process.env.TZ = "Asia/Bangkok";
 }
+
+/**
+ * error ฝั่ง server ทุกตัว (render, route handler, server action) → ตาราง error_logs + Discord (src/lib/error-log.ts)
+ * import แบบ dynamic เฉพาะ nodejs — ไฟล์นี้ถูกโหลดใน edge runtime ด้วย ซึ่งใช้ Prisma ไม่ได้ · ต้อง await ตามเอกสารของ Next
+ */
+export async function onRequestError(
+  err: unknown,
+  request: { path: string; method: string },
+  context: { routePath: string; routeType: string },
+) {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { recordError } = await import("@/lib/error-log");
+  const e = err instanceof Error ? err : null;
+  const digest = typeof err === "object" && err !== null && "digest" in err ? String((err as { digest: unknown }).digest) : null;
+  await recordError({
+    source: "server",
+    message: e?.message ?? String(err),
+    stack: e?.stack ?? null,
+    digest,
+    path: `${request.method} ${request.path}`,
+    route: `${context.routeType} ${context.routePath}`,
+  });
+}
