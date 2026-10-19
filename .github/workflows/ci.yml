@@ -1,13 +1,21 @@
 name: CI
 
+# ไม่รันตอน push เข้า main (2569-10-19): รีโปนี้ push ตรงเข้า main ทุกครั้ง (ไม่เคยมี PR) CI รันเดือนละ ~600 รอบ ~2,025 นาที
+# = หมดโควตาฟรี 2,000 นาทีของ Actions Linux ภายในวันที่ 14 และ Lint แดงทุกรอบ (baseline เดิม) · Vercel deploy ไม่พึ่ง CI
+# ตอนนี้รันเฉพาะ pull request หรือกดรันเองที่แท็บ Actions (workflow_dispatch) — ถ้าจะเปิดรันทุก push ให้คิดนาทีก่อน
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# รอบใหม่ของ PR เดียวกันยกเลิกรอบเก่า ไม่เสียนาทีซ้ำ
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
