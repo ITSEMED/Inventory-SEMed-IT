@@ -169,6 +169,10 @@ export const BACKUP_TABLES = [
   { key: "priceQuotes", model: "PriceQuote" },
   { key: "priceQuoteLines", model: "PriceQuoteLine" },
   { key: "priceQuoteAttachments", model: "PriceQuoteAttachment" },
+  // ทะเบียน PDPA — อ้างแผนกอย่างเดียว
+  { key: "pdpaActivities", model: "PdpaActivity" },
+  { key: "pdpaRequests", model: "PdpaRequest" },
+  { key: "pdpaBreaches", model: "PdpaBreach" },
   { key: "kbCategories", model: "KbCategory" },
   { key: "kbArticles", model: "KbArticle" },
   { key: "kbTags", model: "KbTag" },

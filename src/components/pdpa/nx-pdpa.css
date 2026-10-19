@@ -1,0 +1,93 @@
+/* หน้า /pdpa — ทะเบียน PDPA (แบบที่ผู้ใช้เลือก: docs/mockups/pdpa-register.html) · หน้าต่างฟอร์มอยู่นอก .nasx ใช้ token กลาง (pdpa-dialogs.tsx) */
+.nxpp { container-type: inline-size; container-name: nxpp; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.nxpp-wrap { display: grid; gap: 22px; max-width: 1560px; margin: 0 auto; }
+.nxpp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.nxpp-head h1 { margin: 0; font-weight: 400; font-size: clamp(26px, 3.2cqi, 36px); letter-spacing: -0.015em; }
+.nxpp-head p { margin: 6px 0 0; font-size: 14px; color: var(--nx-muted); max-width: 62ch; line-height: 1.6; }
+.nasx .nxpp-head .nxr-btn { min-height: 44px; padding-inline: 18px; }
+.nxpp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxpp-tabs .nxr-chip { min-height: 44px; }
+.nxpp-tabs b { font-family: var(--nx-mono); font-weight: 500; margin-left: 6px; }
+
+/* ต้องดำเนินการ */
+.nxpp-act { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
+@container nxpp (max-width: 900px) { .nxpp-act { grid-template-columns: minmax(0, 1fr); } }
+.nxpp-card { display: grid; gap: 14px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nxpp-card > h2 { margin: 0; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxpp-breach { border-color: color-mix(in srgb, var(--nx-crit) 50%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--nx-crit) 9%, var(--nx-card-a)), var(--nx-card-b)); }
+.nxpp-clock { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nxpp-clock b { font-family: var(--nx-mono); font-weight: 300; font-size: clamp(44px, 6cqi, 64px); letter-spacing: -0.02em; color: var(--nx-crit); line-height: 1; }
+.nxpp-clock span { font-size: 14px; color: var(--nx-soft); }
+.nxpp-bar { height: 8px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxpp-bar i { display: block; height: 100%; background: var(--nx-crit); box-shadow: 0 0 12px var(--nx-crit); border-radius: inherit; }
+.nxpp-breach p { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.nxpp-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nxpp-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 14px; align-items: start; }
+.nxpp-steps i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); margin-top: 2px; }
+.nxpp-steps li.ok i { background: var(--nx-ok); border-color: var(--nx-ok); }
+.nxpp-steps li.ok span { color: var(--nx-muted); text-decoration: line-through; }
+.nasx .nxpp-row-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.nasx .nxpp-row-btns .nxr-btn { min-height: 44px; }
+.nxpp-quiet { display: flex; align-items: center; gap: 12px; }
+.nxpp-quiet i { width: 10px; height: 10px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 10px var(--nx-ok); }
+.nxpp-quiet b { font-weight: 500; font-size: 16px; }
+.nxpp-quiet span { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* รายการคำขอที่ใกล้เส้นตาย */
+.nxpp-list { display: grid; }
+.nxpp-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--nx-line); min-height: 44px; color: inherit; text-decoration: none; }
+.nxpp-li:first-child { border-top: 0; }
+.nxpp-li .t { display: grid; gap: 2px; min-width: 0; }
+.nxpp-li b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-li small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-due { font-family: var(--nx-mono); font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.nxpp-due.crit { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxpp-due.warn { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxpp-due.ok { color: var(--nx-soft); border-color: var(--nx-line-hi); }
+
+/* ความครอบคลุมรายแผนก */
+.nxpp-cov { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.nxpp-dep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); min-height: 44px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.nxpp-dep:hover { border-color: var(--nx-line-hi); }
+.nxpp-dep b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-dep small { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+.nxpp-dep em { grid-row: span 2; font-style: normal; font-family: var(--nx-mono); font-size: 13px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); }
+.nxpp-dep.none { border-style: dashed; border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); }
+.nxpp-dep.none em { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxpp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+
+/* ตาราง RoPA */
+.nxpp-tblw { border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxpp-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nxpp-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 14px 16px; border-bottom: 1px solid var(--nx-line); }
+.nxpp-tbl td { padding: 14px 16px; border-top: 1px solid var(--nx-line); font-size: 14px; vertical-align: top; }
+.nxpp-tbl tbody tr:first-child td { border-top: 0; }
+.nxpp-tbl tbody tr { cursor: pointer; } .nxpp-tbl tbody tr:hover { background: rgb(var(--nx-w) / 0.035); }
+.nxpp-tbl .c1 { width: 31%; } .nxpp-tbl .c2 { width: 22%; } .nxpp-tbl .c3 { width: 20%; } .nxpp-tbl .c4 { width: 14%; } .nxpp-tbl .c5 { width: 13%; }
+.nxpp-two { display: grid; gap: 3px; min-width: 0; }
+.nxpp-two b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpp-two small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxpp-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.nxpp-tbl .k { display: none; }
+@container nxpp (max-width: 760px) {
+  .nxpp-tbl, .nxpp-tbl tbody, .nxpp-tbl tr, .nxpp-tbl td { display: block; width: auto; }
+  .nxpp-tbl thead { display: none; }
+  .nxpp-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 16px; border-top: 1px solid var(--nx-line); }
+  .nxpp-tbl tbody tr:first-child { border-top: 0; }
+  .nxpp-tbl td, .nxpp-tbl td[class] { padding: 0; border: 0; width: auto; }
+  .nxpp-tbl td.c1, .nxpp-tbl td.c2 { grid-column: 1 / -1; }
+  .nxpp-tbl .k { display: block; font-size: 12.5px; color: var(--nx-muted); margin-bottom: 3px; }
+}
+.nxpp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxpp-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.nasx .nxpp-tools .nxr-chip { min-height: 44px; }
+.nxpp-search { display: inline-flex; flex: 0 1 300px; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: 180px; }
+.nxpp-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+
+.nxpp-empty { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+.nasx .nxpp-li.btn { width: 100%; background: none; border: 0; border-top: 1px solid var(--nx-line); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nasx .nxpp-li.btn:first-child { border-top: 0; }
+.nxpp-li.btn:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.nxpp-status { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); white-space: nowrap; color: var(--nx-soft); }
+/* แท็บของหน้าใช้ role="tab" + aria-selected (aria-pressed ใช้กับ tab ไม่ได้) — สีตอนเลือกแบบเดียวกับ .nxr-chip[aria-pressed] */
+.nxpp-tabs .nxr-chip[aria-selected="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }

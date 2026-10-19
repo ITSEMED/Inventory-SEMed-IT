@@ -16,7 +16,7 @@ import {
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck, Scale,
-  HardDrive, DatabaseBackup,
+  HardDrive, DatabaseBackup, ShieldCheck,
   Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
 } from "lucide-react";
 import "@/styles/nx-theme.css";
@@ -165,6 +165,7 @@ const navGroups = [
       // ใบ KPI รายตัว (/kpi/[metricKey]) → กดจากตารางในหน้านี้ ไม่ใช่ลิงก์แยกในเมนู
       { href: "/kpi", label: "ตัวชี้วัด KPI", icon: Target },
       { href: "/reports", label: "ศูนย์รายงาน", icon: BarChart3 },
+      { href: "/pdpa", label: "ทะเบียน PDPA", icon: ShieldCheck },
     ],
   },
 ];

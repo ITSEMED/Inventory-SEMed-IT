@@ -1,0 +1,302 @@
+<title>ทะเบียน PDPA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* งานของหน้านี้: องค์กรยังไม่มี DPO — หน้านี้คือทะเบียน PDPA กลางของทั้งบริษัท ที่ IT ดูแลแทน
+   สิ่งที่เฉพาะของเรื่องนี้: นาฬิกาตามกฎหมาย (เหตุละเมิดต้องแจ้งสำนักงานภายใน 72 ชม. · คำขอเจ้าของข้อมูลตอบภายใน 30 วัน)
+   ข้อมูลสุขภาพ = ข้อมูลอ่อนไหว ม.26 (โรงพยาบาลมีเกือบทุกแผนก) · แผนกที่ยังไม่ได้ลงทะเบียนกิจกรรม = ช่องโหว่ที่ต้องเห็น */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl button { min-height: 44px; }
+[hidden] { display: none !important; }
+
+/* ───── หน้า (ตัวย่อ nxpp-) ───── */
+.nxpp { container-type: inline-size; container-name: nxpp; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.nxpp-wrap { display: grid; gap: 22px; max-width: 1560px; margin: 0 auto; }
+.nxpp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.nxpp-head h1 { margin: 0; font-weight: 400; font-size: clamp(26px, 3.2cqi, 36px); letter-spacing: -0.015em; }
+.nxpp-head p { margin: 6px 0 0; font-size: 14px; color: var(--nx-muted); max-width: 62ch; line-height: 1.6; }
+.nasx .nxpp-head .nxr-btn { min-height: 44px; padding-inline: 18px; }
+.nxpp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxpp-tabs .nxr-chip { min-height: 44px; }
+.nxpp-tabs b { font-family: var(--nx-mono); font-weight: 500; margin-left: 6px; }
+
+/* ต้องดำเนินการ */
+.nxpp-act { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
+@container nxpp (max-width: 900px) { .nxpp-act { grid-template-columns: minmax(0, 1fr); } }
+.nxpp-card { display: grid; gap: 14px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nxpp-card > h2 { margin: 0; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxpp-breach { border-color: color-mix(in srgb, var(--nx-crit) 50%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--nx-crit) 9%, var(--nx-card-a)), var(--nx-card-b)); }
+.nxpp-clock { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nxpp-clock b { font-family: var(--nx-mono); font-weight: 300; font-size: clamp(44px, 6cqi, 64px); letter-spacing: -0.02em; color: var(--nx-crit); line-height: 1; }
+.nxpp-clock span { font-size: 14px; color: var(--nx-soft); }
+.nxpp-bar { height: 8px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxpp-bar i { display: block; height: 100%; background: var(--nx-crit); box-shadow: 0 0 12px var(--nx-crit); border-radius: inherit; }
+.nxpp-breach p { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.nxpp-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nxpp-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 14px; align-items: start; }
+.nxpp-steps i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); margin-top: 2px; }
+.nxpp-steps li.ok i { background: var(--nx-ok); border-color: var(--nx-ok); }
+.nxpp-steps li.ok span { color: var(--nx-muted); text-decoration: line-through; }
+.nasx .nxpp-row-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.nasx .nxpp-row-btns .nxr-btn { min-height: 44px; }
+.nxpp-quiet { display: flex; align-items: center; gap: 12px; }
+.nxpp-quiet i { width: 10px; height: 10px; border-radius: 50%; background: var(--nx-ok); box-shadow: 0 0 10px var(--nx-ok); }
+.nxpp-quiet b { font-weight: 500; font-size: 16px; }
+.nxpp-quiet span { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* รายการคำขอที่ใกล้เส้นตาย */
+.nxpp-list { display: grid; }
+.nxpp-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--nx-line); min-height: 44px; color: inherit; text-decoration: none; }
+.nxpp-li:first-child { border-top: 0; }
+.nxpp-li .t { display: grid; gap: 2px; min-width: 0; }
+.nxpp-li b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-li small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-due { font-family: var(--nx-mono); font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.nxpp-due.crit { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxpp-due.warn { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxpp-due.ok { color: var(--nx-soft); border-color: var(--nx-line-hi); }
+
+/* ความครอบคลุมรายแผนก */
+.nxpp-cov { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.nxpp-dep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); min-height: 44px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.nxpp-dep:hover { border-color: var(--nx-line-hi); }
+.nxpp-dep b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpp-dep small { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+.nxpp-dep em { grid-row: span 2; font-style: normal; font-family: var(--nx-mono); font-size: 13px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); }
+.nxpp-dep.none { border-style: dashed; border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); }
+.nxpp-dep.none em { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxpp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+
+/* ตาราง RoPA */
+.nxpp-tblw { border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxpp-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nxpp-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 14px 16px; border-bottom: 1px solid var(--nx-line); }
+.nxpp-tbl td { padding: 14px 16px; border-top: 1px solid var(--nx-line); font-size: 14px; vertical-align: top; }
+.nxpp-tbl tbody tr:first-child td { border-top: 0; }
+.nxpp-tbl tbody tr { cursor: pointer; } .nxpp-tbl tbody tr:hover { background: rgb(var(--nx-w) / 0.035); }
+.nxpp-tbl .c1 { width: 31%; } .nxpp-tbl .c2 { width: 22%; } .nxpp-tbl .c3 { width: 20%; } .nxpp-tbl .c4 { width: 14%; } .nxpp-tbl .c5 { width: 13%; }
+.nxpp-two { display: grid; gap: 3px; min-width: 0; }
+.nxpp-two b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpp-two small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxpp-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.nxpp-tbl .k { display: none; }
+@container nxpp (max-width: 760px) {
+  .nxpp-tbl, .nxpp-tbl tbody, .nxpp-tbl tr, .nxpp-tbl td { display: block; width: auto; }
+  .nxpp-tbl thead { display: none; }
+  .nxpp-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 16px; border-top: 1px solid var(--nx-line); }
+  .nxpp-tbl tbody tr:first-child { border-top: 0; }
+  .nxpp-tbl td, .nxpp-tbl td[class] { padding: 0; border: 0; width: auto; }
+  .nxpp-tbl td.c1, .nxpp-tbl td.c2 { grid-column: 1 / -1; }
+  .nxpp-tbl .k { display: block; font-size: 12.5px; color: var(--nx-muted); margin-bottom: 3px; }
+}
+.nxpp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxpp-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.nasx .nxpp-tools .nxr-chip { min-height: 44px; }
+.nxpp-search { display: inline-flex; flex: 0 1 300px; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: 180px; }
+.nxpp-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+
+/* หน้าต่างรายละเอียดกิจกรรม */
+.nxpp-scrim { display: grid; place-items: start center; padding: 24px 12px; background: rgb(0 0 0 / 0.38); border-radius: 26px; }
+.nxpp-dlg { width: min(720px, 100%); display: grid; gap: 18px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-2); }
+.nxpp-dlg h2 { margin: 0; font-weight: 400; font-size: 22px; }
+.nxpp-dlg small.k2 { font-size: 13px; color: var(--nx-muted); }
+.nxpp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@container nxpp (max-width: 640px) { .nxpp-grid { grid-template-columns: minmax(0, 1fr); } }
+.nxpp-f { display: grid; gap: 6px; min-width: 0; }
+.nxpp-f.full { grid-column: 1 / -1; }
+.nxpp-f label { font-size: 14px; font-weight: 500; }
+.nxpp-f .in { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 14px; box-sizing: border-box; }
+.nxpp-f small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxpp-chk { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxpp-chk span { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); }
+.nxpp-chk span.on { background: rgb(var(--nx-w) / 0.12); border-color: var(--nx-text); }
+.nxpp-chk span.sens.on { border-color: var(--nx-warn); color: var(--nx-warn); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); }
+.nxpp-dfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nasx .nxpp-dfoot .nxr-btn { min-height: 44px; padding-inline: 18px; }
+</style>
+
+<div class="mk-bar">
+  <p><b>ทะเบียน PDPA</b> (หน้าใหม่ <code>/pdpa</code>) — ทะเบียนกลางทั้งองค์กรแทน DPO · ข้อมูลตัวอย่าง ยกเว้นรายชื่อแผนกและบันทึกการเปิดดูซึ่งเป็นของจริง</p>
+  <div class="mk-ctl nasx">
+    <div class="nx-seg" role="group" aria-label="สภาพที่แสดง">
+      <button type="button" data-s="ov" aria-pressed="true">1 · ภาพรวม (มีเหตุละเมิด)</button>
+      <button type="button" data-s="ovq" aria-pressed="false">2 · ภาพรวม (ปกติ)</button>
+      <button type="button" data-s="ropa" aria-pressed="false">3 · ทะเบียนกิจกรรม</button>
+      <button type="button" data-s="dlg" aria-pressed="false">4 · รายละเอียดกิจกรรม</button>
+    </div>
+    <button type="button" class="nxr-btn" id="theme">สลับโหมดสี</button>
+  </div>
+</div>
+
+<div class="nasx nxpp">
+  <div class="nxpp-wrap">
+    <div class="nxpp-head">
+      <div>
+        <h1>ทะเบียน PDPA</h1>
+        <p>ข้อมูลส่วนบุคคลที่องค์กรเก็บ ใครขอใช้สิทธิ์ และเหตุละเมิด — ทะเบียนกลางตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</p>
+      </div>
+      <button type="button" class="nxr-btn pri" data-v="ov ovq">+ บันทึกคำขอเจ้าของข้อมูล</button>
+      <button type="button" class="nxr-btn pri" data-v="ropa dlg" hidden>+ เพิ่มกิจกรรม</button>
+    </div>
+
+    <div class="nxpp-tabs nasx" role="tablist" aria-label="ส่วนของทะเบียน">
+      <button type="button" class="nxr-chip" role="tab" data-v-press="ov ovq">ภาพรวม</button>
+      <button type="button" class="nxr-chip" role="tab" data-v-press="ropa dlg">กิจกรรมการประมวลผล<b>18</b></button>
+      <button type="button" class="nxr-chip" role="tab">คำขอเจ้าของข้อมูล<b>3</b></button>
+      <button type="button" class="nxr-chip" role="tab">เหตุละเมิด<b>1</b></button>
+      <button type="button" class="nxr-chip" role="tab">การเปิดดูข้อมูลลับ<b>5</b></button>
+    </div>
+
+    <!-- ── ภาพรวม ── -->
+    <div class="nxpp-act" data-v="ov ovq">
+      <section class="nxpp-card nxpp-breach" data-v="ov" aria-labelledby="br-t">
+        <h2 id="br-t">เหตุละเมิดที่ยังไม่ได้แจ้งสำนักงาน (ม.37)</h2>
+        <div class="nxpp-clock"><b>41:15</b><span>ชั่วโมง เหลือก่อนครบ 72 ชม. · พบเมื่อ 17 ต.ค. 14:20</span></div>
+        <div class="nxpp-bar" aria-hidden="true"><i style="width: 43%"></i></div>
+        <p><b>ส่งอีเมลรายชื่อผู้รับบริการแนบผิดผู้รับ</b> — แผนกการตลาด · ประมาณ 120 ราย · ความเสี่ยงสูง (มีเบอร์โทรและแผนกที่รักษา)</p>
+        <ol class="nxpp-steps">
+          <li class="ok"><i aria-hidden="true"></i><span>ระงับเหตุ: ขอให้ผู้รับลบอีเมลแล้ว</span></li>
+          <li class="ok"><i aria-hidden="true"></i><span>ประเมินความเสี่ยง: สูง</span></li>
+          <li><i aria-hidden="true"></i><span>แจ้ง สคส. (สำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล) ภายใน 72 ชม.</span></li>
+          <li><i aria-hidden="true"></i><span>แจ้งเจ้าของข้อมูล — ต้องแจ้งเพราะความเสี่ยงสูง</span></li>
+        </ol>
+        <div class="nxpp-row-btns"><button type="button" class="nxr-btn">เปิดบันทึกเหตุ</button><button type="button" class="nxr-btn">บันทึกว่าแจ้งสำนักงานแล้ว</button></div>
+      </section>
+      <section class="nxpp-card" data-v="ovq" hidden aria-labelledby="br-q">
+        <h2 id="br-q">เหตุละเมิด</h2>
+        <div class="nxpp-quiet"><i aria-hidden="true"></i><div><b>ไม่มีเหตุที่ค้างอยู่</b><span>เหตุล่าสุดปิดเมื่อ 3 ก.ย. 2569 · พบเหตุใหม่ให้บันทึกทันที นาฬิกา 72 ชม. เริ่มนับจากเวลาที่พบ</span></div></div>
+        <div class="nxpp-row-btns"><button type="button" class="nxr-btn">+ บันทึกเหตุละเมิด</button></div>
+      </section>
+
+      <section class="nxpp-card" aria-labelledby="dsr-t">
+        <h2 id="dsr-t">คำขอเจ้าของข้อมูลที่ยังไม่ตอบ · ตอบภายใน 30 วัน</h2>
+        <div class="nxpp-list">
+          <a class="nxpp-li" href="#"><span class="t"><b>ขอสำเนาประวัติการรักษา</b><small>DSR-2569-0007 · ผู้รับบริการ · ทะเบียน · รับเมื่อ 22 ก.ย.</small></span><span class="nxpp-due crit">เหลือ 3 วัน</span></a>
+          <a class="nxpp-li" href="#"><span class="t"><b>ขอลบข้อมูล ไม่รับข่าวสารแล้ว</b><small>DSR-2569-0008 · ลูกค้า · การตลาด · รับเมื่อ 6 ต.ค.</small></span><span class="nxpp-due warn">เหลือ 17 วัน</span></a>
+          <a class="nxpp-li" href="#"><span class="t"><b>ขอแก้ไขที่อยู่ในประวัติพนักงาน</b><small>DSR-2569-0009 · พนักงาน · ทรัพยากรบุคคลและธุรการ · รับเมื่อ 15 ต.ค.</small></span><span class="nxpp-due ok">เหลือ 26 วัน</span></a>
+        </div>
+      </section>
+    </div>
+
+    <section class="nxpp-card" data-v="ov ovq" aria-labelledby="cov-t">
+      <h2 id="cov-t">กิจกรรมที่ลงทะเบียนแล้วรายแผนก · 14 จาก 23 แผนก</h2>
+      <p class="nxpp-legend"><span>ตัวเลข = จำนวนกิจกรรม</span><span>กรอบประสีเหลือง = ยังไม่ลงทะเบียน (กดเพื่อเพิ่ม)</span><span>"ข้อมูลอ่อนไหว" = มีข้อมูลสุขภาพ/ชีวภาพ ม.26</span></p>
+      <div class="nxpp-cov">
+        <button type="button" class="nxpp-dep"><b>ทะเบียน</b><small>ข้อมูลอ่อนไหว 2</small><em>3</em></button>
+        <button type="button" class="nxpp-dep"><b>วิทยาศาสตร์การแพทย์</b><small>ข้อมูลอ่อนไหว 2</small><em>2</em></button>
+        <button type="button" class="nxpp-dep"><b>รังสีวิทยา</b><small>ข้อมูลอ่อนไหว 1 · ส่ง cloud</small><em>1</em></button>
+        <button type="button" class="nxpp-dep"><b>แผนงานและการพยาบาล</b><small>ข้อมูลอ่อนไหว 2</small><em>2</em></button>
+        <button type="button" class="nxpp-dep"><b>ทรัพยากรบุคคลและธุรการ</b><small>เลขบัตร · บัญชีธนาคาร</small><em>3</em></button>
+        <button type="button" class="nxpp-dep"><b>การตลาด</b><small>ใช้ความยินยอม</small><em>2</em></button>
+        <button type="button" class="nxpp-dep"><b>เทคโนโลยีสารสนเทศ</b><small>บัญชีผู้ใช้ · กล้องวงจรปิด</small><em>2</em></button>
+        <button type="button" class="nxpp-dep"><b>อาชีวอนามัย</b><small>ข้อมูลอ่อนไหว 1</small><em>1</em></button>
+        <button type="button" class="nxpp-dep"><b>บัญชีและการเงิน</b><small>บัญชีธนาคาร</small><em>1</em></button>
+        <button type="button" class="nxpp-dep"><b>ส่งเสริมสุขภาพ</b><small>ข้อมูลอ่อนไหว 1</small><em>1</em></button>
+        <button type="button" class="nxpp-dep none"><b>หน่วยแพทย์</b><small>ยังไม่ลงทะเบียน</small><em>0</em></button>
+        <button type="button" class="nxpp-dep none"><b>ประมวลผลและวิเคราะห์ข้อมูล</b><small>ยังไม่ลงทะเบียน</small><em>0</em></button>
+        <button type="button" class="nxpp-dep none"><b>จัดซื้อจัดจ้าง</b><small>ยังไม่ลงทะเบียน</small><em>0</em></button>
+        <button type="button" class="nxpp-dep none"><b>ยานพาหนะ</b><small>ยังไม่ลงทะเบียน</small><em>0</em></button>
+      </div>
+      <p class="nxpp-legend"><span>และอีก 9 แผนก — กดดูทั้งหมด</span></p>
+    </section>
+
+    <section class="nxpp-card" data-v="ov ovq" aria-labelledby="rv-t">
+      <h2 id="rv-t">การเปิดดูข้อมูลลับในระบบนี้ล่าสุด · บันทึกอัตโนมัติจาก audit</h2>
+      <div class="nxpp-list">
+        <div class="nxpp-li"><span class="t"><b>เปิดดูเลขบัตรประชาชนเต็ม</b><small>admin@semed.co.th · คำขอสิทธิ์ · 16 ต.ค. 10:14</small></span><span class="nxpp-due ok">คำขอสิทธิ์</span></div>
+        <div class="nxpp-li"><span class="t"><b>เปิดดูเลขบัตรประชาชนเต็ม</b><small>admin@semed.co.th · คำขอสิทธิ์ · 26 ส.ค. 14:02</small></span><span class="nxpp-due ok">คำขอสิทธิ์</span></div>
+        <div class="nxpp-li"><span class="t"><b>เปิดดูรหัสล็อกอินอุปกรณ์เครือข่าย</b><small>admin@semed.co.th · อุปกรณ์ · 20 ส.ค. 17:36</small></span><span class="nxpp-due ok">อุปกรณ์</span></div>
+      </div>
+    </section>
+
+    <!-- ── ทะเบียนกิจกรรม ── -->
+    <div class="nxpp-tools" data-v="ropa dlg" hidden>
+      <label class="nxpp-search"><input placeholder="ค้นหากิจกรรม แผนก ประเภทข้อมูล" aria-label="ค้นหากิจกรรม"></label>
+      <div class="mk-ctl">
+        <button type="button" class="nxr-chip" aria-pressed="true">ทั้งหมด 18</button>
+        <button type="button" class="nxr-chip" aria-pressed="false">ข้อมูลอ่อนไหว 9</button>
+        <button type="button" class="nxr-chip" aria-pressed="false">ส่งออกนอกองค์กร/cloud 6</button>
+        <button type="button" class="nxr-chip" aria-pressed="false">ครบรอบทบทวน 2</button>
+        <button type="button" class="nxr-chip" aria-pressed="false">ส่งออก Excel</button>
+      </div>
+    </div>
+    <div class="nxpp-tblw" data-v="ropa" hidden>
+      <table class="nxpp-tbl">
+        <thead><tr><th class="c1">กิจกรรม · แผนก</th><th class="c2">ข้อมูลที่เก็บ</th><th class="c3">ฐานทางกฎหมาย</th><th class="c4">ส่งต่อให้</th><th class="c5">เก็บนาน · ทบทวน</th></tr></thead>
+        <tbody>
+          <tr><td class="c1"><div class="nxpp-two"><b>ลงทะเบียนและเวชระเบียนผู้รับบริการ</b><small>ทะเบียน · ผู้รับบริการ</small></div></td>
+            <td class="c2"><span class="k">ข้อมูลที่เก็บ</span><div class="nxpp-tags"><span class="nxr-tag sig" style="--c: var(--nx-warn)">สุขภาพ</span><span class="nxr-tag">เลขบัตร</span><span class="nxr-tag">ติดต่อ</span></div></td>
+            <td class="c3"><span class="k">ฐานทางกฎหมาย</span><div class="nxpp-two"><span>สัญญา (ม.24(3))</span><small>เวชกรรม ม.26(5)(ก)</small></div></td>
+            <td class="c4"><span class="k">ส่งต่อให้</span><div class="nxpp-two"><span>HIS (cloud)</span><small>สปสช. · ประกัน</small></div></td>
+            <td class="c5"><span class="k">เก็บนาน · ทบทวน</span><div class="nxpp-two"><span>5 ปีหลังรับบริการครั้งสุดท้าย</span><small>ทบทวน มี.ค. 2570</small></div></td></tr>
+          <tr><td class="c1"><div class="nxpp-two"><b>ผลตรวจทางห้องปฏิบัติการ</b><small>วิทยาศาสตร์การแพทย์ · ผู้รับบริการ</small></div></td>
+            <td class="c2"><span class="k">ข้อมูลที่เก็บ</span><div class="nxpp-tags"><span class="nxr-tag sig" style="--c: var(--nx-warn)">สุขภาพ</span><span class="nxr-tag sig" style="--c: var(--nx-warn)">พันธุกรรม</span></div></td>
+            <td class="c3"><span class="k">ฐานทางกฎหมาย</span><div class="nxpp-two"><span>สัญญา (ม.24(3))</span><small>เวชกรรม ม.26(5)(ก)</small></div></td>
+            <td class="c4"><span class="k">ส่งต่อให้</span><div class="nxpp-two"><span>แลปภายนอก</span><small>มีสัญญา DPA</small></div></td>
+            <td class="c5"><span class="k">เก็บนาน · ทบทวน</span><div class="nxpp-two"><span>5 ปี</span><small class="warn" style="color:var(--nx-warn)">ครบรอบทบทวนแล้ว</small></div></td></tr>
+          <tr><td class="c1"><div class="nxpp-two"><b>ส่งข่าวสารและโปรโมชันทาง LINE OA</b><small>การตลาด · ลูกค้า</small></div></td>
+            <td class="c2"><span class="k">ข้อมูลที่เก็บ</span><div class="nxpp-tags"><span class="nxr-tag">ติดต่อ</span><span class="nxr-tag">LINE ID</span></div></td>
+            <td class="c3"><span class="k">ฐานทางกฎหมาย</span><div class="nxpp-two"><span>ความยินยอม (ม.19)</span><small>ถอนได้ทุกเมื่อ</small></div></td>
+            <td class="c4"><span class="k">ส่งต่อให้</span><div class="nxpp-two"><span>LINE (ต่างประเทศ)</span><small>ม.28</small></div></td>
+            <td class="c5"><span class="k">เก็บนาน · ทบทวน</span><div class="nxpp-two"><span>จนกว่าจะถอนความยินยอม</span><small>ทบทวน ม.ค. 2570</small></div></td></tr>
+          <tr><td class="c1"><div class="nxpp-two"><b>บริหารงานบุคคลและเงินเดือน</b><small>ทรัพยากรบุคคลและธุรการ · พนักงาน</small></div></td>
+            <td class="c2"><span class="k">ข้อมูลที่เก็บ</span><div class="nxpp-tags"><span class="nxr-tag">เลขบัตร</span><span class="nxr-tag">บัญชีธนาคาร</span><span class="nxr-tag sig" style="--c: var(--nx-warn)">สุขภาพ</span></div></td>
+            <td class="c3"><span class="k">ฐานทางกฎหมาย</span><div class="nxpp-two"><span>สัญญาจ้าง · กฎหมายแรงงาน</span><small>ม.24(3)(6)</small></div></td>
+            <td class="c4"><span class="k">ส่งต่อให้</span><div class="nxpp-two"><span>ประกันสังคม · สรรพากร</span><small>ธนาคาร</small></div></td>
+            <td class="c5"><span class="k">เก็บนาน · ทบทวน</span><div class="nxpp-two"><span>10 ปีหลังพ้นสภาพ</span><small>ทบทวน ก.พ. 2570</small></div></td></tr>
+          <tr><td class="c1"><div class="nxpp-two"><b>บัญชีผู้ใช้และสิทธิ์ระบบสารสนเทศ</b><small>เทคโนโลยีสารสนเทศ · พนักงาน</small></div></td>
+            <td class="c2"><span class="k">ข้อมูลที่เก็บ</span><div class="nxpp-tags"><span class="nxr-tag">เลขบัตร</span><span class="nxr-tag">อีเมล</span><span class="nxr-tag">ลายเซ็น</span></div></td>
+            <td class="c3"><span class="k">ฐานทางกฎหมาย</span><div class="nxpp-two"><span>ประโยชน์โดยชอบ (ม.24(5))</span><small>ความปลอดภัยระบบ</small></div></td>
+            <td class="c4"><span class="k">ส่งต่อให้</span><div class="nxpp-two"><span>Microsoft 365 · Supabase</span><small>cloud ต่างประเทศ</small></div></td>
+            <td class="c5"><span class="k">เก็บนาน · ทบทวน</span><div class="nxpp-two"><span>2 ปีหลังปิดบัญชี</span><small>ทบทวน ต.ค. 2570</small></div></td></tr>
+        </tbody>
+      </table>
+      <div class="nxpp-foot"><span>แสดง 5 จาก 18 กิจกรรม</span><button type="button" class="nxr-btn">แสดงเพิ่ม</button></div>
+    </div>
+
+    <!-- ── รายละเอียดกิจกรรม (หน้าต่าง) ── -->
+    <div class="nxpp-scrim" data-v="dlg" hidden>
+      <div class="nxpp-dlg" role="dialog" aria-labelledby="dl-t">
+        <div><small class="k2">ROPA-014 · ทบทวนล่าสุด 12 มี.ค. 2569 โดย ศิรินภา</small><h2 id="dl-t">ลงทะเบียนและเวชระเบียนผู้รับบริการ</h2></div>
+        <div class="nxpp-grid">
+          <div class="nxpp-f"><label>แผนกเจ้าของกิจกรรม</label><div class="in">ทะเบียน</div></div>
+          <div class="nxpp-f"><label>เจ้าของข้อมูล</label><div class="in">ผู้รับบริการ · ญาติผู้ติดต่อฉุกเฉิน</div></div>
+          <div class="nxpp-f full"><label>วัตถุประสงค์</label><div class="in">ระบุตัวผู้รับบริการ จัดทำเวชระเบียน นัดหมาย และเรียกเก็บค่ารักษา</div></div>
+          <div class="nxpp-f full"><label>ประเภทข้อมูล</label>
+            <div class="nxpp-chk"><span class="on">ชื่อ-ที่อยู่-ติดต่อ</span><span class="on">เลขบัตรประชาชน</span><span class="sens on">ข้อมูลสุขภาพ (ม.26)</span><span class="sens">ชีวภาพ (ม.26)</span><span class="sens">ศาสนา (ม.26)</span><span>บัญชีธนาคาร</span><span>รูปภาพ/วิดีโอ</span></div>
+            <small>ข้อมูลอ่อนไหว (ม.26) ต้องมีฐานเฉพาะ — ระบบจะขอให้เลือกข้อยกเว้นของ ม.26 ด้านล่าง</small></div>
+          <div class="nxpp-f"><label>ฐานทางกฎหมาย (ม.24)</label><div class="in">สัญญา — ให้บริการตามที่ผู้รับบริการร้องขอ</div></div>
+          <div class="nxpp-f"><label>ข้อยกเว้นสำหรับข้อมูลอ่อนไหว (ม.26)</label><div class="in">เวชกรรม/การรักษา ม.26(5)(ก)</div></div>
+          <div class="nxpp-f"><label>ส่งต่อหรือเปิดเผยให้</label><div class="in">HIS (cloud ในประเทศ) · สปสช. · บริษัทประกัน</div></div>
+          <div class="nxpp-f"><label>ส่งไปต่างประเทศ (ม.28)</label><div class="in">ไม่มี</div></div>
+          <div class="nxpp-f"><label>ระยะเวลาเก็บ</label><div class="in">5 ปีหลังรับบริการครั้งสุดท้าย</div><small>เวชระเบียนตามประกาศกระทรวงสาธารณสุข</small></div>
+          <div class="nxpp-f"><label>มาตรการความปลอดภัย</label><div class="in">สิทธิ์ตามบทบาท · เข้ารหัส · audit log</div></div>
+        </div>
+        <div class="nxpp-dfoot"><span>ทบทวนปีละครั้ง · ครั้งถัดไป มี.ค. 2570</span><span class="mk-ctl"><button type="button" class="nxr-btn">ยืนยันว่าทบทวนแล้ว</button><button type="button" class="nxr-btn pri">บันทึก</button></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const R = document.documentElement;
+function show(s) {
+  document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+  document.querySelectorAll("[data-v]").forEach((el) => { el.hidden = !el.dataset.v.split(" ").includes(s); });
+  document.querySelectorAll("[data-v-press]").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.vPress.split(" ").includes(s))));
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s);
+  const t = e.target.closest("[data-v-press]"); if (t) show(t.dataset.vPress.split(" ")[0]);
+  if (e.target.closest(".nxpp-tbl tbody tr")) show("dlg");
+});
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : true) R.classList.add("dark");
+show(location.hash.slice(1) || "ov");
+</script>

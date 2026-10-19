@@ -13,6 +13,7 @@ const sql2 = readFileSync("prisma/migrations/20261002140000_split_capabilities/m
 // โมดูลที่เพิ่มทีหลังด้วย migration ของตัวเอง (บทบาท staff ได้สิทธิ์ที่ระบุใน VALUES ของแต่ละไฟล์)
 const sqlAddedModules = [
   readFileSync("prisma/migrations/20261003090000_price_comparison/migration.sql", "utf8"),
+  readFileSync("prisma/migrations/20261019120000_pdpa_register/migration.sql", "utf8"),
 ];
 
 function staffAfterMigrations(): string[] {
@@ -39,6 +40,6 @@ test("migration roles: สิทธิ์ staff หลัง migration เฟส
 });
 
 test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent/budget/performance/design/idea/rca/pricecompare", () => {
-  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view", "design:view", "idea:view", "rca:view", "pricecompare:view"].includes(c));
+  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view", "design:view", "idea:view", "rca:view", "pricecompare:view", "pdpa:view"].includes(c));
   assert.deepEqual(views.sort(), [...DEFAULT_ROLE_CAPS.viewer].sort());
 });

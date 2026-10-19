@@ -328,6 +328,9 @@ model Department {
   accessRequests              AccessRequest[]
   designRequests              DesignRequest[]
   improvementIdeas            ImprovementIdea[]
+  pdpaActivities              PdpaActivity[]
+  pdpaRequests                PdpaRequest[]
+  pdpaBreaches                PdpaBreach[]
 
   @@map("departments")
 }
@@ -2782,6 +2785,79 @@ enum InspectionSource {
   pm
   manual
   stocktake
+}
+
+/// ทะเบียน PDPA (src/lib/pdpa.ts) — กิจกรรมการประมวลผล RoPA ม.39 · dataCategories/legalBasis เป็น key ใน lib/pdpa.ts
+model PdpaActivity {
+  id               Int         @id @default(autoincrement())
+  name             String      @db.VarChar(200)
+  departmentId     Int?        @map("department_id")
+  dataSubjects     String      @map("data_subjects") @db.VarChar(300)
+  purpose          String
+  dataCategories   String[]    @default([]) @map("data_categories")
+  legalBasis       String      @map("legal_basis") @db.VarChar(30)
+  sensitiveBasis   String?     @map("sensitive_basis") @db.VarChar(40)
+  recipients       String?
+  crossBorder      String?     @map("cross_border")
+  retention        String      @db.VarChar(300)
+  securityMeasures String?     @map("security_measures")
+  reviewedAt       DateTime?   @map("reviewed_at") @db.Date
+  reviewedByEmail  String?     @map("reviewed_by_email") @db.VarChar(120)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  department       Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@map("pdpa_activities")
+}
+
+/// คำขอใช้สิทธิ์ของเจ้าของข้อมูล (ม.30-36) — dueDate = receivedAt + 30 วัน
+model PdpaRequest {
+  id             Int         @id @default(autoincrement())
+  requestNo      String      @unique @map("request_no") @db.VarChar(30)
+  requestType    String      @map("request_type") @db.VarChar(20)
+  subjectName    String      @map("subject_name") @db.VarChar(200)
+  subjectType    String      @map("subject_type") @db.VarChar(60)
+  contact        String?     @db.VarChar(200)
+  departmentId   Int?        @map("department_id")
+  detail         String
+  receivedAt     DateTime    @map("received_at") @db.Date
+  dueDate        DateTime    @map("due_date") @db.Date
+  status         String      @default("open") @db.VarChar(20)
+  response       String?
+  closedAt       DateTime?   @map("closed_at")
+  handledByEmail String?     @map("handled_by_email") @db.VarChar(120)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  department     Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([status, dueDate])
+  @@map("pdpa_requests")
+}
+
+/// เหตุละเมิดข้อมูลส่วนบุคคล (ม.37) — แจ้ง สคส. ภายใน 72 ชม. นับจาก discoveredAt (ความเสี่ยงต่ำไม่ต้องแจ้ง: officeNotRequiredReason)
+model PdpaBreach {
+  id                      Int         @id @default(autoincrement())
+  breachNo                String      @unique @map("breach_no") @db.VarChar(30)
+  title                   String      @db.VarChar(200)
+  description             String
+  departmentId            Int?        @map("department_id")
+  discoveredAt            DateTime    @map("discovered_at")
+  affectedCount           Int?        @map("affected_count")
+  dataCategories          String[]    @default([]) @map("data_categories")
+  riskLevel               String?     @map("risk_level") @db.VarChar(10)
+  containedAt             DateTime?   @map("contained_at")
+  containment             String?
+  officeNotifiedAt        DateTime?   @map("office_notified_at")
+  officeNotRequiredReason String?     @map("office_not_required_reason")
+  subjectsNotifiedAt      DateTime?   @map("subjects_notified_at")
+  closedAt                DateTime?   @map("closed_at")
+  reportedByEmail         String?     @map("reported_by_email") @db.VarChar(120)
+  createdAt               DateTime    @default(now()) @map("created_at")
+  updatedAt               DateTime    @updatedAt @map("updated_at")
+  department              Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@map("pdpa_breaches")
 }
 
 /// error ตอนรันจริง — server (onRequestError), client (error boundary), audit (logAudit เขียนไม่สำเร็จ) · src/lib/error-log.ts
