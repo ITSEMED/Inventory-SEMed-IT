@@ -7,6 +7,7 @@ import { type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
 import { StatusPill, AssigneePill } from "./row-selects";
 import { SlaBar } from "./sla-bar";
+import { REQUEST_CLOCK_STOPPED_STATUSES } from "@/lib/request-overdue";
 import { StreamBadge } from "./stream-badge";
 import { PriorityTag, RequestSignals } from "./request-card";
 import { RequestQuickActions } from "./request-actions";
@@ -66,7 +67,9 @@ const stop = (e: React.MouseEvent) => e.stopPropagation();
 function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign, onDelete }: Props) {
   const wf = useRequestWorkflow();
   const attachments = r.attachments.filter(Boolean).length;
-  const closed = !wf.isOpenish(r.status);
+  const closed = !wf.isOpenish(r.status) && !REQUEST_CLOCK_STOPPED_STATUSES.has(r.status);
+  // รอทดสอบ (HIS/CRM) · ส่งซ่อมอยู่ (IT) = นาฬิกาหยุดแต่ยังไม่ปิด — ต้องไม่ขึ้นว่า "ปิดแล้ว" (ข้อความเดียวกับชื่อขั้นบนกระดาน)
+  const stopped = REQUEST_CLOCK_STOPPED_STATUSES.has(r.status) ? (r.status === "testing" ? "รอทดสอบ/ยืนยัน" : "ส่งซ่อมอยู่") : undefined;
   const done = wf.collapseColumns.includes(wf.columnOf(r));
 
   return (
@@ -112,7 +115,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       </td>
 
       <td className="c-sla">
-        <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
+        <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed} stopped={stopped} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
       </td>
 
       <td className="c-act" onClick={stop}>
