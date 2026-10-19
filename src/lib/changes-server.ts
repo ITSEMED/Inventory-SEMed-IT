@@ -65,8 +65,9 @@ export async function sendLineForActiveChangeStep(changeId: number): Promise<voi
     if (!step.approverEmployeeId) return;
     const emp = await prisma.employee.findUnique({
       where: { id: step.approverEmployeeId },
-      select: { lineUserId: true, appUser: { select: { lineUserId: true } } },
+      select: { lineUserId: true, appUser: { select: { lineUserId: true, email: true } } },
     });
+    if (isSameEmail(emp?.appUser?.email, c.implementerEmail)) return;
     const lineUserId = emp?.lineUserId ?? emp?.appUser?.lineUserId ?? null;
     if (!lineUserId) return;
 
@@ -121,6 +122,8 @@ const fmtDT = (d: Date | null) => (d ? `${fmtThDate(d)} ${fmtThTime(d)} น.` : 
 export type ChangeStepRow = {
   id: number; stepNo: number; role: ApprovalRole; label: string; retroactive: boolean; decision: Decision;
   approverEmployeeId: number | null; approverName: string | null; approverHasLine: boolean;
+  /** ผู้อนุมัติของขั้นนี้คือผู้ลงมือเอง (เทียบอีเมลบัญชี) — ผู้ดูแลระบบอนุมัติแทน (canDecideChange) */
+  approverIsImplementer: boolean;
   decidedAtLabel: string | null; decidedByName: string | null; decidedVia: string | null; note: string | null;
 };
 export type ChangeRow = {
@@ -150,12 +153,13 @@ const CHANGE_INCLUDE = {
   sourceRequest: { select: { id: true, requestNo: true } },
   incident: { select: { id: true, title: true } },
   rcaCase: { select: { id: true, caseNo: true, title: true } },
-  approvals: { orderBy: { stepNo: "asc" as const }, include: { approver: { select: { fullName: true, nickname: true, lineUserId: true, appUser: { select: { lineUserId: true } } } } } },
+  approvals: { orderBy: { stepNo: "asc" as const }, include: { approver: { select: { fullName: true, nickname: true, lineUserId: true, appUser: { select: { lineUserId: true, email: true } } } } } },
 } as const;
 type LoadedChange = NonNullable<Awaited<ReturnType<typeof loadOne>>>;
 const loadOne = (where: { id?: number; changeNo?: string }) => prisma.systemChange.findFirst({ where, include: CHANGE_INCLUDE });
 
 const level = (n: number): Level => (isLevel(n) ? n : 1);
+export const isSameEmail = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 const personName = (e: { fullName: string; nickname: string | null }) => (e.nickname ? `${e.fullName} (${e.nickname})` : e.fullName);
 
 function toRow(c: LoadedChange, cfg: BusinessHoursConfig): Omit<ChangeRow, "clashWith"> {
@@ -181,6 +185,7 @@ function toRow(c: LoadedChange, cfg: BusinessHoursConfig): Omit<ChangeRow, "clas
       id: a.id, stepNo: a.stepNo, role: a.role as ApprovalRole, label: a.label, retroactive: a.retroactive, decision: a.decision as Decision,
       approverEmployeeId: a.approverEmployeeId, approverName: a.approver ? personName(a.approver) : null,
       approverHasLine: !!(a.approver?.lineUserId ?? a.approver?.appUser?.lineUserId),
+      approverIsImplementer: isSameEmail(a.approver?.appUser?.email, c.implementerEmail),
       decidedAtLabel: fmtDT(a.decidedAt), decidedByName: a.decidedByName, decidedVia: a.decidedVia, note: a.note,
     })),
   };

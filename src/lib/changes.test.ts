@@ -84,3 +84,14 @@ test("dropRepeatApprovers: คนเดียวกันได้ขั้น�
   const unset = [{ role: "it_head", approverEmployeeId: null }, { role: "director", approverEmployeeId: null }];
   assert.equal(dropRepeatApprovers(unset).length, 2);
 });
+
+test("canDecideChange: ผู้อนุมัติที่ตั้งไว้ · ขั้นว่าง = ผู้ดูแลระบบ · ผู้อนุมัติเป็นผู้ลงมือ = ผู้ดูแลระบบแทน · ผู้ลงมือห้ามเสมอ", async () => {
+  const { canDecideChange } = await import("./changes");
+  const v = (employeeId: number | null, isAdmin = false, isImplementer = false) => ({ employeeId, isAdmin, isImplementer });
+  assert.equal(canDecideChange({ approverEmployeeId: 5, approverIsImplementer: false }, v(5)), true);
+  assert.equal(canDecideChange({ approverEmployeeId: 5, approverIsImplementer: false }, v(9, true)), false);
+  assert.equal(canDecideChange({ approverEmployeeId: null, approverIsImplementer: false }, v(9, true)), true);
+  assert.equal(canDecideChange({ approverEmployeeId: 5, approverIsImplementer: true }, v(9, true)), true);
+  assert.equal(canDecideChange({ approverEmployeeId: 5, approverIsImplementer: true }, v(5, true, true)), false);
+  assert.equal(canDecideChange({ approverEmployeeId: 5, approverIsImplementer: true }, v(9)), false);
+});

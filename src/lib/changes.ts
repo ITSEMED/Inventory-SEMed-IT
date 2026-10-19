@@ -177,3 +177,18 @@ export function dropRepeatApprovers<T extends { approverEmployeeId: number | nul
     return true;
   });
 }
+
+/**
+ * ใครตัดสินขั้นนี้ในระบบได้ — แหล่งเดียวของทั้งปุ่มในหน้าจอ (waitsFor) และ decideChangeStep ฝั่ง server
+ * - ผู้ลงมือตัดสินใบของตัวเองไม่ได้เสมอ
+ * - ขั้นที่ตั้งคนไว้: คนนั้น · ขั้นที่ยังไม่ตั้งคน: ผู้ดูแลระบบ
+ * - ขั้นที่ผู้อนุมัติเป็นผู้ลงมือเอง (เช่น เจ้าของระบบลงมือในระบบของตัวเอง): ผู้ดูแลระบบอนุมัติแทน (ผู้ใช้เลือก 2569-10-19)
+ */
+export function canDecideChange(
+  step: { approverEmployeeId: number | null; approverIsImplementer: boolean },
+  viewer: { employeeId: number | null; isAdmin: boolean; isImplementer: boolean },
+): boolean {
+  if (viewer.isImplementer) return false;
+  if (step.approverEmployeeId == null || step.approverIsImplementer) return viewer.isAdmin;
+  return step.approverEmployeeId === viewer.employeeId;
+}

@@ -93,6 +93,7 @@ export function ChangeDetail({ row, clash, systems, viewer, canUpdate, canDelete
             <span>
               {s.decision !== "pending"
                 ? `${s.decision === "approved" ? "อนุมัติ" : "ไม่อนุมัติ"} โดย ${s.decidedByName ?? who}${s.decidedVia ? ` ผ่าน${VIA_TH[s.decidedVia] ?? s.decidedVia}` : ""}${s.note ? ` — ${s.note}` : ""}`
+                : isNow && s.approverIsImplementer ? `${who} เป็นผู้ลงมือของใบนี้เอง — ผู้ดูแลระบบอนุมัติแทน`
                 : isNow ? `${who}${s.approverHasLine ? " · ส่งการ์ด LINE ให้แล้ว" : s.approverName ? " · ยังไม่ผูก LINE ต้องเข้ามาอนุมัติในระบบ" : ""}` : who}
             </span>
           </li>

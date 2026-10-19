@@ -8,10 +8,10 @@ import { logAudit } from "./audit";
 import { writeAppSettings } from "@/lib/app-settings-write";
 import { todayISOInThailand } from "@/lib/utils";
 import {
-  CHANGE_RESULTS, CHANGE_TYPES, activeStep, canCancelChange, canEditChange, changeRisk, isLevel, nextChangeNo, requestNoFromLabel,
+  CHANGE_RESULTS, CHANGE_TYPES, activeStep, canCancelChange, canDecideChange, canEditChange, changeRisk, isLevel, nextChangeNo, requestNoFromLabel,
   type ChangeResult, type ChangeStatus, type ChangeType, type Decision,
 } from "@/lib/changes";
-import { CHANGE_APPROVER_KEYS, applyChangeDecision, buildApprovalRows, sendLineForActiveChangeStep } from "@/lib/changes-server";
+import { CHANGE_APPROVER_KEYS, applyChangeDecision, buildApprovalRows, isSameEmail, sendLineForActiveChangeStep } from "@/lib/changes-server";
 
 /**
  * การเปลี่ยนแปลงระบบ (หน้า /changes) — ทุก action ตรวจสิทธิ์ change:* (ตั้งค่าสายอนุมัติ = ผู้ดูแลระบบ) และบันทึก audit (entity "system_change")
@@ -148,16 +148,24 @@ export async function decideChangeStep(input: { changeId: number; approve: boole
   const step = activeStep(c.approvals.map((a) => ({ ...a, decision: a.decision as Decision })));
   if (!step) return { ok: false, error: "ใบนี้ไม่มีขั้นที่รออนุมัติ" };
   if (!step.retroactive && c.status !== "pending") return { ok: false, error: "ใบนี้ไม่ได้อยู่ระหว่างรออนุมัติ" };
-  if (op.email && op.email.toLowerCase() === c.implementerEmail.toLowerCase()) return { ok: false, error: "ผู้ลงมืออนุมัติใบของตัวเองไม่ได้" };
-  const me = op.email ? await prisma.appUser.findUnique({ where: { email: op.email }, select: { employeeId: true } }) : null;
-  const allowed = step.approverEmployeeId != null ? me?.employeeId === step.approverEmployeeId : op.isSystemAdmin;
-  if (!allowed) return { ok: false, error: step.approverEmployeeId != null ? `ขั้นนี้เป็นของ${step.label} คนที่ตั้งไว้เท่านั้น` : "ขั้นนี้ยังไม่ได้ตั้งผู้อนุมัติ ผู้ดูแลระบบตัดสินแทนได้" };
+  const isImplementer = isSameEmail(op.email, c.implementerEmail);
+  if (isImplementer) return { ok: false, error: "ผู้ลงมืออนุมัติใบของตัวเองไม่ได้" };
+  const [me, approver] = await Promise.all([
+    op.email ? prisma.appUser.findUnique({ where: { email: op.email }, select: { employeeId: true } }) : null,
+    step.approverEmployeeId != null ? prisma.employee.findUnique({ where: { id: step.approverEmployeeId }, select: { appUser: { select: { email: true } } } }) : null,
+  ]);
+  const approverIsImplementer = isSameEmail(approver?.appUser?.email, c.implementerEmail);
+  const allowed = canDecideChange({ approverEmployeeId: step.approverEmployeeId, approverIsImplementer }, { employeeId: me?.employeeId ?? null, isAdmin: op.isSystemAdmin, isImplementer });
+  if (!allowed) {
+    return { ok: false, error: step.approverEmployeeId == null ? "ขั้นนี้ยังไม่ได้ตั้งผู้อนุมัติ ผู้ดูแลระบบตัดสินแทนได้"
+      : approverIsImplementer ? "ผู้อนุมัติของขั้นนี้คือผู้ลงมือเอง ผู้ดูแลระบบตัดสินแทนได้" : `ขั้นนี้เป็นของ${step.label} คนที่ตั้งไว้เท่านั้น` };
+  }
 
   const r = await applyChangeDecision({ changeId: c.id, stepId: step.id, approve: input.approve, note, actor: { name: op.name ?? op.email, email: op.email, via: "app" } });
   if (!r.ok) return { ok: false, error: r.error };
   await logAudit({
     entity: "system_change", entityId: c.id, entityRef: c.changeNo, action: "update", byEmail: op.email,
-    summary: `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ขั้น ${step.stepNo} (${step.label})${note ? ` · ${note}` : ""}`,
+    summary: `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ขั้น ${step.stepNo} (${step.label})${approverIsImplementer ? " แทนผู้ลงมือ" : ""}${note ? ` · ${note}` : ""}`,
   });
   if (r.nextPending) after(() => sendLineForActiveChangeStep(c.id));
   revalidate(c.changeNo);

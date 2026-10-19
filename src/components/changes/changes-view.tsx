@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { calendarOnlyHref } from "@/lib/calendar-kinds";
 import {
-  CHANGE_TYPE_TH, RISK_TH, RISK_TONE, activeStep, changeStatusView, fmtChangeMinutes, type Level,
+  CHANGE_TYPE_TH, RISK_TH, RISK_TONE, activeStep, canDecideChange, changeStatusView, fmtChangeMinutes, type Level,
 } from "@/lib/changes";
 import type { ChangeRow, ChangeSystemRow, PersonOption, ScheduleDay } from "@/lib/changes-server";
 import { ChangeFormDialog, type ChangeFormOptions } from "@/components/changes/change-form-dialog";
@@ -32,8 +32,9 @@ export function waitsFor(row: ChangeRow, viewer: ChangeViewer): boolean {
   const step = activeStep(row.steps);
   if (!step) return false;
   if (!step.retroactive && row.status !== "pending") return false;
-  if (viewer.email && viewer.email.toLowerCase() === row.implementerEmail.toLowerCase()) return false;
-  return step.approverEmployeeId != null ? step.approverEmployeeId === viewer.employeeId : viewer.isAdmin;
+  const isImplementer = !!viewer.email && viewer.email.toLowerCase() === row.implementerEmail.toLowerCase();
+  const full = row.steps.find((s) => s.id === step.id);
+  return canDecideChange({ approverEmployeeId: step.approverEmployeeId, approverIsImplementer: full?.approverIsImplementer ?? false }, { employeeId: viewer.employeeId, isAdmin: viewer.isAdmin, isImplementer });
 }
 
 export function RiskMark({ level }: { level: Level }) {

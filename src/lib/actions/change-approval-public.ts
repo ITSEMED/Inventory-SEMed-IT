@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { logAudit } from "./audit";
 import { hashAccessToken } from "@/lib/access-request-token-server";
 import { CHANGE_TYPE_TH, IMPACT_TH, LIKELIHOOD_TH, RISK_TH, fmtChangeMinutes, isLevel } from "@/lib/changes";
-import { applyChangeDecision, fmtThDate, fmtThTime, sendLineForActiveChangeStep } from "@/lib/changes-server";
+import { applyChangeDecision, fmtThDate, fmtThTime, isSameEmail, sendLineForActiveChangeStep } from "@/lib/changes-server";
 
 /**
  * อนุมัติใบขอเปลี่ยนแปลงผ่านลิงก์เฉพาะกิจ (/approve-change/[token]) และปุ่มในการ์ด LINE — ไม่ต้องล็อกอิน
@@ -21,19 +21,24 @@ export type PublicChangeView = {
 };
 export type LoadChangeApprovalResult =
   | { ok: true; view: PublicChangeView }
-  | { ok: false; reason: "invalid" | "expired" | "closed" | "not_your_turn" };
+  | { ok: false; reason: "invalid" | "expired" | "closed" | "not_your_turn" | "self" };
 
 async function findStep(rawToken: string) {
   if (!/^[A-Za-z0-9_-]{20,}$/.test(rawToken)) return null;
   return prisma.systemChangeApproval.findUnique({
     where: { tokenHash: hashAccessToken(rawToken) },
-    include: { change: { include: { system: { select: { name: true } }, approvals: { orderBy: { stepNo: "asc" } } } } },
+    include: {
+      approver: { select: { appUser: { select: { email: true } } } },
+      change: { include: { system: { select: { name: true } }, approvals: { orderBy: { stepNo: "asc" } } } },
+    },
   });
 }
 type Found = NonNullable<Awaited<ReturnType<typeof findStep>>>;
 
-function gate(step: Found): "ok" | "expired" | "closed" | "not_your_turn" {
+function gate(step: Found): "ok" | "expired" | "closed" | "not_your_turn" | "self" {
   if (!step.tokenExpiresAt || step.tokenExpiresAt.getTime() <= Date.now()) return "expired";
+  // ผู้อนุมัติของขั้นนี้คือผู้ลงมือเอง — อนุมัติผ่านลิงก์ไม่ได้ ให้ผู้ดูแลระบบอนุมัติแทนในระบบ
+  if (isSameEmail(step.approver?.appUser?.email, step.change.implementerEmail)) return "self";
   if (step.decision !== "pending") return "closed";
   const c = step.change;
   // ขั้นปกติ: ใบต้องยังรออนุมัติ · ขั้นย้อนหลังของงานฉุกเฉิน: ใบกำลังลงมือหรือเสร็จแล้วก็ได้
@@ -72,7 +77,7 @@ export async function decideChangeByToken(input: { rawToken: string; approve: bo
     const step = await findStep(input.rawToken);
     if (!step) return { ok: false, error: "ไม่พบลิงก์นี้" };
     const g = gate(step);
-    if (g !== "ok") return { ok: false, error: g === "expired" ? "ลิงก์นี้หมดอายุแล้ว ติดต่อฝ่าย IT ให้ส่งใหม่" : g === "not_your_turn" ? "ยังไม่ถึงขั้นของคุณ" : "ใบนี้ตัดสินไปแล้วหรือปิดแล้ว" };
+    if (g !== "ok") return { ok: false, error: g === "expired" ? "ลิงก์นี้หมดอายุแล้ว ติดต่อฝ่าย IT ให้ส่งใหม่" : g === "not_your_turn" ? "ยังไม่ถึงขั้นของคุณ" : g === "self" ? "คุณเป็นผู้ลงมือของใบนี้ อนุมัติเองไม่ได้ ผู้ดูแลระบบจะอนุมัติแทน" : "ใบนี้ตัดสินไปแล้วหรือปิดแล้ว" };
     const approver = step.approverEmployeeId ? await prisma.employee.findUnique({ where: { id: step.approverEmployeeId }, select: { fullName: true } }) : null;
     const r = await applyChangeDecision({
       changeId: step.changeId, stepId: step.id, approve: input.approve, note,
