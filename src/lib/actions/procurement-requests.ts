@@ -11,7 +11,7 @@ import { logAudit } from "./audit";
 import { issueStockToInternal, issueStockToCustomer, issueStock, receiveStock, createStockItem } from "./stock";
 import { createAsset, issueAsset } from "./assets";
 import { parseDateInput, todayISOInThailand } from "@/lib/utils";
-import { itemStatusAfterIssue, nextLineNo, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
+import { itemStatusAfterIssue, nextLineNo, procItemActionBlockReason, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -240,32 +240,66 @@ export async function receiveItemToStock(itemId: number, input: {
     const op = await requireCap("procurement:create");
     const item = await prisma.procurementRequestItem.findUnique({
       where: { id: itemId },
-      include: { request: { select: { id: true, requestNo: true, status: true, poNumber: true } } },
+      include: { request: { select: { id: true, requestNo: true, status: true, poNumber: true, deletedAt: true } } },
     });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
-    if (item.status === "issued" || item.status === "cancelled" || item.status === "rejected") return { success: false, error: "รายการนี้ปิดแล้ว" };
+    const blocked = procItemActionBlockReason(item, item.request);
+    if (blocked) return { success: false, error: blocked };
+    // createdStockItemId ถูกตั้งเมื่อรับเข้าคลังไปแล้ว — เดิมไม่เช็ค กดซ้ำ (ดับเบิลคลิก/สองแท็บ) รับเข้าซ้ำได้
+    if (item.createdStockItemId != null) return { success: false, error: "รายการนี้รับเข้าคลังไปแล้ว — จ่ายจากรายการคลังเดิมได้เลย" };
     // รับเข้าเฉพาะที่ยังเหลือ — เดิมรับเต็ม item.quantity แม้จ่ายไปบางส่วนแล้ว ทำให้คลังเกินจริง
     const remaining = Math.max(0, item.quantity - item.issuedQty);
     if (remaining === 0) return { success: false, error: "รายการนี้จ่ายครบแล้ว" };
 
-    let stockItemId = input.stockItemId ?? item.stockItemId ?? null;
-    if (stockItemId) {
-      const r = await receiveStock({ stockItemId, quantity: remaining, documentNo: input.documentNo ?? item.request.poNumber, note: input.note ?? null, procurementRequestItemId: itemId });
-      if (!r.ok) return { success: false, error: r.error };
+    // จองรายการแบบ atomic ก่อนแตะคลัง: ตั้ง createdStockItemId ด้วย updateMany ที่มีเงื่อนไข "ยังเป็น null"
+    // สองคำขอที่มาพร้อมกันจะชนะได้แค่คำขอเดียว (row lock ของ Postgres เช็คเงื่อนไขกับค่าล่าสุด)
+    // ทางสร้างรายการคลังใหม่ต้องรู้ id ก่อนจอง จึงสร้างรายการเปล่า (ยอด 0) ก่อน แล้วค่อยรับเข้าด้วย receiveStock
+    // (ได้แถวรับเข้าที่ผูกคำขอ + เลข PO ด้วย — เดิมเป็นแถว "ยอดยกมาเริ่มต้น" ที่ไม่ผูกอะไรเลย)
+    const existingStockId = input.stockItemId ?? item.stockItemId ?? null;
+    let stockItemId: number;
+    let createdNew = false;
+    if (existingStockId) {
+      stockItemId = existingStockId;
     } else {
       const r = await createStockItem({
         name: input.newItemName?.trim() || item.itemDescription,
         categoryId: input.categoryId ?? item.categoryId ?? null,
-        initialQty: remaining,
+        initialQty: 0,
         canConvertToAsset: true,
       });
       if (!r.ok || !r.id) return { success: false, error: r.error ?? "สร้างรายการคลังไม่สำเร็จ" };
       stockItemId = r.id;
+      createdNew = true;
+    }
+    // ทิ้งรายการคลังเปล่าที่เพิ่งสร้าง (ยังไม่มีธุรกรรม/การอ้างอิงใด ๆ) เมื่อจองไม่สำเร็จหรือรับเข้าพัง
+    const dropNew = async () => {
+      if (!createdNew) return;
+      const del = await prisma.stockItem.deleteMany({ where: { id: stockItemId, onHand: 0, transactions: { none: {} } } }).catch(() => ({ count: 0 }));
+      if (del.count > 0) {
+        await logAudit({ entity: "stock_item", entityId: stockItemId, action: "delete", byEmail: op.email, summary: `ลบรายการคลังเปล่าที่สร้างไว้ (รับเข้าตามคำขอ ${item.request.requestNo} ไม่สำเร็จ)` });
+      }
+    };
+
+    const claim = await prisma.procurementRequestItem.updateMany({
+      where: { id: itemId, createdStockItemId: null, status: { in: ["pending", "awaiting_stock"] } },
+      data: { createdStockItemId: stockItemId },
+    });
+    if (claim.count === 0) {
+      await dropNew();
+      return { success: false, error: "รายการนี้รับเข้าคลังไปแล้ว — รีเฟรชหน้าเพื่อดูยอดล่าสุด" };
+    }
+
+    const r = await receiveStock({ stockItemId, quantity: remaining, documentNo: input.documentNo ?? item.request.poNumber, note: input.note ?? null, procurementRequestItemId: itemId });
+    if (!r.ok) {
+      // ปลดการจองคืนให้กดใหม่ได้
+      await prisma.procurementRequestItem.updateMany({ where: { id: itemId, createdStockItemId: stockItemId }, data: { createdStockItemId: null } });
+      await dropNew();
+      return { success: false, error: r.error ?? "รับเข้าคลังไม่สำเร็จ" };
     }
 
     await prisma.procurementRequestItem.update({
       where: { id: itemId },
-      data: { createdStockItemId: stockItemId, status: "pending" },
+      data: { status: "pending" },
     });
     await auditReq(item.request.id, "update", `รับเข้าคลังรายการ #${item.lineNo} ${remaining} หน่วย (stock #${stockItemId})`, op.email);
     revalidate();
@@ -326,10 +360,12 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
     const op = await requireCap("procurement:create");
     const item = await prisma.procurementRequestItem.findUnique({
       where: { id: itemId },
-      include: { request: { select: { id: true, requestNo: true, poNumber: true, departmentId: true, status: true } } },
+      include: { request: { select: { id: true, requestNo: true, poNumber: true, departmentId: true, status: true, deletedAt: true } } },
     });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
-    if (item.status === "cancelled") return { success: false, error: "รายการนี้ถูกตัดออกแล้ว" };
+    // เดิมบล็อกแค่ cancelled — รายการที่ไม่อนุมัติ และใบที่ปิด/ยกเลิก/ลบไปแล้ว ยังจ่ายของออกจากคลังได้
+    const blocked = procItemActionBlockReason(item, item.request);
+    if (blocked) return { success: false, error: blocked };
     const req = item.request;
 
     // ── จำนวนที่จะจ่ายรอบนี้ ──
@@ -342,7 +378,9 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
 
     // โหมดที่ "ออกเลขครุภัณฑ์" สร้างอุปกรณ์ได้ครั้งละ 1 ตัวเท่านั้น (คนละเครื่อง = คนละ serial/เลขครุภัณฑ์)
     // จึงบังคับ 1 ชิ้นต่อครั้งแล้วให้กดซ้ำ ดีกว่าปั๊มเครื่องหลายตัวจากฟอร์มเดียวที่กรอก serial มาชุดเดียว
-    const perCallCap = input.mode === "direct_asset" ? 1 : input.mode === "internal" ? (input.pieces?.length || 1) : asked;
+    // internal: pieces คือชิ้นส่วนของ "ชุดเดียว" (เช่น คีย์บอร์ด+เมาส์) — issueStockToInternal หักคลัง 1 หน่วยเสมอ
+    // เดิมนับเป็น pieces.length ชิ้น ใบขอ 2 ชุดจึงปิดว่าจ่ายครบทั้งที่ของออกไปชุดเดียว
+    const perCallCap = input.mode === "direct_asset" || input.mode === "internal" ? 1 : asked;
     const qty = Math.min(asked, perCallCap);
 
     let createdAssetIdStr: string | undefined;
@@ -403,10 +441,21 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
       if (!stockItemId) return { success: false, error: "ต้องเลือกรายการคลังที่จะจ่าย" };
       usedStockItemId = stockItemId;
 
+      // ตรวจช่องที่บังคับให้ครบ "ก่อน" รับเข้าคลัง — เดิมรับเข้าก่อนแล้วค่อยเจอว่าขาดผู้เบิก/ชื่อบริษัท
+      // ผู้ใช้กรอกเพิ่มแล้วกดใหม่ ของถูกรับเข้าซ้ำอีกรอบ (ยอดคลังเกินจริง)
+      if (input.mode === "internal" && !input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
+      if (input.mode === "customer" && !input.recipientOrg?.trim()) return { success: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
+
+      // รับเข้า + จ่ายเป็น action ของคลังคนละตัว (คนละธุรกรรม — รวมเป็นธุรกรรมเดียวต้องรื้อ signature ของ
+      // action คลังทั้งชุดให้รับ tx) ถ้ารับเข้าสำเร็จแต่จ่ายพัง ของที่รับเข้าคงอยู่ในคลังจริง (ของมาถึงจริง)
+      // จึงบอกผู้ใช้ชัด ๆ ว่าไม่ต้องกรอกจำนวนรับเข้าซ้ำตอนกดใหม่
+      let receivedNote = "";
       if (input.receiveQty && input.receiveQty > 0) {
         const rr = await receiveStock({ stockItemId, quantity: input.receiveQty, note: `รับเข้าก่อนจ่ายตามคำขอ ${req.requestNo}`, procurementRequestItemId: itemId });
         if (!rr.ok) return { success: false, error: rr.error ?? "รับเข้าไม่สำเร็จ" };
+        receivedNote = ` — รับเข้าคลัง ${input.receiveQty} หน่วยไปแล้ว ตอนกดใหม่ไม่ต้องกรอกจำนวนรับเข้าซ้ำ`;
       }
+      const failed = (msg: string) => ({ success: false, error: `${msg}${receivedNote}` });
 
       if (input.mode === "internal") {
         if (!input.employeeId) return { success: false, error: "ต้องระบุผู้เบิก" };
@@ -430,7 +479,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           returnedOldDisposition: disposition === "lost" ? "lost" : "retired",
           procurementRequestItemId: itemId,
         });
-        if (!r.ok || !r.createdAssetId) return { success: false, error: r.error ?? "เบิกจ่ายไม่สำเร็จ" };
+        if (!r.ok || !r.createdAssetId) return failed(r.error ?? "เบิกจ่ายไม่สำเร็จ");
         createdAssetIdStr = r.createdAssetId;
         const asset = await prisma.asset.findUnique({ where: { assetId: r.createdAssetId }, select: { id: true } });
         createdAssetNumericId = asset?.id ?? null;
@@ -448,7 +497,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           note: input.note ?? `ส่งมอบตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
           procurementRequestItemId: itemId,
         });
-        if (!r.ok) return { success: false, error: r.error ?? "ส่งมอบไม่สำเร็จ" };
+        if (!r.ok) return failed(r.error ?? "ส่งมอบไม่สำเร็จ");
       } else {
         const r = await issueStock({
           stockItemId, quantity: qty,
@@ -458,7 +507,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
           procurementRequestItemId: itemId,
         });
-        if (!r.ok) return { success: false, error: r.error ?? "เบิกไม่สำเร็จ" };
+        if (!r.ok) return failed(r.error ?? "เบิกไม่สำเร็จ");
       }
     }
 

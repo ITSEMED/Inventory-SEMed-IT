@@ -166,6 +166,25 @@ export function itemStatusAfterIssue(issuedQty: number, quantity: number, onHand
   return onHandLeft == null || onHandLeft > 0 ? "pending" : "awaiting_stock";
 }
 
+/**
+ * รายการนี้ยังจ่าย/รับเข้าคลังได้ไหม — คืนข้อความเหตุผลถ้าไม่ได้ · null = ได้
+ * เดิมจ่ายบล็อกแค่รายการที่ "ตัดออก" (cancelled) รายการที่ไม่อนุมัติ และรายการในใบที่ปิด/ยกเลิก/ลบไปแล้ว
+ * ยังจ่ายของออกจากคลังได้ · ใช้ทั้ง issueRequestItem และ receiveItemToStock
+ */
+export function procItemActionBlockReason(
+  item: { status: ItemStatus },
+  request: { status: ProcurementStatus; deletedAt: Date | null },
+): string | null {
+  if (request.deletedAt) return "คำขอนี้ถูกลบแล้ว";
+  if (request.status === "cancelled") return "คำขอนี้ถูกยกเลิกแล้ว";
+  if (request.status === "rejected") return "คำขอนี้ไม่อนุมัติแล้ว";
+  if (request.status === "issued") return "คำขอนี้ปิดแล้ว";
+  if (item.status === "cancelled") return "รายการนี้ถูกตัดออกแล้ว";
+  if (item.status === "rejected") return "รายการนี้ไม่อนุมัติแล้ว";
+  if (item.status === "issued") return "รายการนี้จ่ายครบแล้ว";
+  return null;
+}
+
 /** จ่ายไปแล้วบางส่วนแต่ยังไม่ครบ — ต้องแยกจาก "ยังไม่ได้เริ่มจ่ายเลย" ในการแสดงผล */
 export function isPartiallyIssued(item: { status: ItemStatus; quantity: number; issuedQty: number }): boolean {
   return !isDropped(item.status) && item.issuedQty > 0 && item.issuedQty < item.quantity;

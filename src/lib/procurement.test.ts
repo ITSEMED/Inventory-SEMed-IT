@@ -4,7 +4,7 @@ import {
   itemStatusAfterIssue,
   rollupRequestStatus, procColumnOf, procFilterCounts, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
   issuedQtyProgress, isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, outstandingAcrossRequests,
-  lineIssueState, issuableNowQty, prepList,
+  lineIssueState, issuableNowQty, prepList, procItemActionBlockReason,
 } from "./procurement";
 
 const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected") => ({ status });
@@ -254,4 +254,22 @@ test("itemStatusAfterIssue: จ่ายไม่ครบและของใ�
 });
 test("itemStatusAfterIssue: จ่ายไม่ครบแบบไม่ตัดคลัง (ออกเลขครุภัณฑ์ทีละเครื่อง) → รอจ่ายต่อ", () => {
   assert.equal(itemStatusAfterIssue(1, 2, null), "pending");
+});
+
+test("procItemActionBlockReason: open item on open request -> allowed", () => {
+  for (const s of ["requested", "verified"] as const) {
+    assert.equal(procItemActionBlockReason({ status: "pending" }, { status: s, deletedAt: null }), null);
+    assert.equal(procItemActionBlockReason({ status: "awaiting_stock" }, { status: s, deletedAt: null }), null);
+  }
+});
+
+test("procItemActionBlockReason: rejected/cancelled/issued item or closed/deleted request -> blocked", () => {
+  const open = { status: "requested" as const, deletedAt: null };
+  assert.ok(procItemActionBlockReason({ status: "rejected" }, open));
+  assert.ok(procItemActionBlockReason({ status: "cancelled" }, open));
+  assert.ok(procItemActionBlockReason({ status: "issued" }, open));
+  for (const s of ["cancelled", "rejected", "issued"] as const) {
+    assert.ok(procItemActionBlockReason({ status: "pending" }, { status: s, deletedAt: null }), s);
+  }
+  assert.ok(procItemActionBlockReason({ status: "pending" }, { status: "requested", deletedAt: new Date() }));
 });
