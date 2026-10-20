@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { STATUS_MOVE, clearsOwner, type StatusValue } from "@/lib/asset-status-rules";
 import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
@@ -564,6 +565,8 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
     }, { timeout: 60_000, maxWait: 15_000 });
 
     revalidatePath("/assets");
+    // ตารางอุปกรณ์ครอบ unstable_cache — revalidatePath ข้างบนไม่ล้าง Data Cache ต้อง updateTag คู่กัน
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidatePath("/settings");
     updateTag("dashboard-alerts");
     return { ok: true, ...result };

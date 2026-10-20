@@ -11,6 +11,7 @@ import {
 } from "@/lib/employees/offboard";
 import { createRevokeFromGrant } from "./access-requests";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { TH_TIME_ZONE, parseDateInput, todayISOInThailand } from "@/lib/utils";
 import { getM365SkuMapping, getM365VanishedAccounts } from "@/lib/m365-sync";
 import { resolvePlanFromLicenses } from "@/lib/m365-plan";
@@ -25,6 +26,13 @@ type ActionResult = { ok: boolean; error?: string };
  */
 function revalidateLookups() {
   for (const tag of Object.values(LOOKUP_TAGS)) updateTag(tag);
+}
+
+/** จุดที่แก้ผู้ถือครอง/แผนกของอุปกรณ์ (คืนของพนักงานที่ลบ, รวมพนักงาน/แผนก) — ตารางอุปกรณ์ครอบ unstable_cache
+ *  revalidatePath อย่างเดียวไม่ล้าง ต้อง updateTag คู่กัน */
+function revalidateAssetPages() {
+  revalidatePath("/assets", "layout");
+  updateTag(PAGE_CACHE_TAGS.assets);
 }
 
 // ── Employees ──
@@ -82,7 +90,7 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
       if (shared === 0) await purgeMedia([fromEmp.photoPath]);
     }
     await logAudit({ entity: "employee", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมพนักงานซ้ำ" });
-    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings"); revalidateLookups(); revalidateAssetPages();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -285,7 +293,7 @@ export async function bulkDeleteVanishedEmployees(ids: number[]): Promise<BulkRe
         done++;
       } catch (e) { failed.push({ key: String(p.id), name: p.name, error: (e as Error).message }); }
     }
-    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings"); revalidateLookups(); revalidateAssetPages();
     revalidatePath("/settings/m365-sync");
     return bulkResult(done, failed);
   } catch (e) { return { ok: false, done: 0, failed: [], error: (e as Error).message }; }
@@ -496,9 +504,12 @@ export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:delete");
     const target = await prisma.employee.findUnique({ where: { id }, select: { fullName: true } });
-    await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email));
+    // คืนอุปกรณ์ต่อชิ้นอาจหลายสิบแถว — ขยาย timeout เหมือนจุดลบพนักงานพร้อมบัญชี M365 ด้านบน
+    await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email), { timeout: 60_000, maxWait: 15_000 });
     await logAudit({ entity: "employee", entityId: id, entityRef: target?.fullName ?? null, action: "delete", byEmail: email, summary: `ลบพนักงาน "${target?.fullName ?? id}" (ย้ายไปถังขยะ)` });
     revalidatePath("/settings"); revalidateLookups();
+    // ชิ้นที่ถูกคืนเข้าคลังต้องไม่ค้างชื่อผู้ถือเดิมในตารางอุปกรณ์ (unstable_cache)
+    revalidateAssetPages();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -643,7 +654,7 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
       await tx.department.delete({ where: { id: input.fromId } });
     });
     await logAudit({ entity: "department", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมแผนกซ้ำ" });
-    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings"); revalidateLookups(); revalidateAssetPages();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

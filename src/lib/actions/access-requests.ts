@@ -382,8 +382,10 @@ export async function issueOutcomeNotice(input: {
     if (pendingTasks > 0) return { ok: false, error: `ยังทำเช็คลิสต์ไม่ครบ (ค้าง ${pendingTasks} รายการ)` };
 
     await prisma.$transaction(async (tx) => {
-      await tx.accessRequest.update({
-        where: { id: input.requestId },
+      // อัปเดตแบบมีเงื่อนไขสถานะ (atomic) — เช็คสถานะข้างบนอยู่นอกทรานแซกชัน กดส่งซ้ำ/สองหน้าต่างพร้อมกัน
+      // เคยผ่านทั้งคู่ แล้วคืนอุปกรณ์ + ลบพนักงานซ้ำสองรอบ (movement "return" ซ้อน)
+      const claimed = await tx.accessRequest.updateMany({
+        where: { id: input.requestId, status: { in: ["provisioning", "approved"] } },
         data: {
           status: "completed",
           outcomeApproved: true,
@@ -393,14 +395,20 @@ export async function issueOutcomeNotice(input: {
           completedAt: new Date(),
         },
       });
+      if (claimed.count === 0) throw new Error("คำขอนี้ถูกปิดไปแล้ว");
       // ใบยกเลิกสิทธิ์ (FM-IT-10) ปิดสมบูรณ์แล้ว = พนักงานออกจริง — คืนอุปกรณ์ทุกชิ้นอัตโนมัติ +
       // ปิดการใช้งาน (ตกลงกับผู้ใช้แล้ว) ใช้ utility เดียวกับที่ลบพนักงานจากหน้าตั้งค่าใช้อยู่แล้ว
       // ไม่ทำกับใบขอสิทธิ์ (grant) เพราะปิดใบแปลว่า "เปิดสิทธิ์ให้ครบแล้ว" ไม่ใช่คนออก
       if (req.kind === "revoke" && req.employeeId) {
         await unassignAndSoftDeleteEmployee(tx, req.employeeId, op.email);
       }
-    });
+    }, { timeout: 60_000, maxWait: 15_000 }); // คืนอุปกรณ์ต่อชิ้นอาจหลายสิบแถว
 
+    if (req.kind === "revoke" && req.employeeId) {
+      // ทะเบียนอุปกรณ์ครอบ unstable_cache — ชิ้นที่เพิ่งคืนเข้าคลังต้องไม่ค้างชื่อผู้ถือเดิม
+      revalidatePath("/assets", "layout");
+      updateTag(PAGE_CACHE_TAGS.assets);
+    }
     await auditReq(input.requestId, "update", `แจ้งผลและปิดใบ${req.kind === "revoke" && req.employeeId ? " — ปิดการใช้งานพนักงาน + คืนอุปกรณ์อัตโนมัติ" : ""}`, op.email);
     revalidate();
     return { ok: true };
