@@ -39,6 +39,16 @@
 - ทำเพิ่มได้ถ้าผู้ใช้สั่ง: ปุ่มเกาะขอบล่างบนมือถือของหน้ารายละเอียด (`.nxai-dock` มีใน CSS ต้อง `createPortal` ตาม `DESIGN.md` §15) · ช่อง "ยังไม่ระบุ" ของการ์ดทะเบียนกดแล้วเปิดช่องแก้ไข
 - **รอผู้ใช้ตัดสิน** ลบไฟล์ที่ไม่มีหน้าไหนเรียกแล้วหรือไม่: `asset-info-fields.tsx` · `assigned-employee-card.tsx` · `asset-list-table.tsx` (ต้องคง type `AssetRow` ที่ไฟล์อื่น import) · `asset-row-view.tsx` · `asset-card-grid.tsx` · `computer-card-grid.tsx` · `asset-category-nav.tsx` (เทสต์ `nav-coverage` import `ASSET_CATEGORY_NAV_HREFS` จากไฟล์นี้) · `care-chips.tsx`
 
+## เปลี่ยนรหัสทรัพย์สิน (2569-10-20)
+
+ผู้ใช้ขอ: แผนกถูกยุบรวม ต้องย้ายรหัสให้เรียงต่อแผนกใหม่ · แบบ A "ป้ายเดิม → ป้ายใหม่" (`docs/mockups/asset-recode-nx-a.html`) · เฉพาะผู้ดูแลระบบ
+- ทีละเครื่อง: ปุ่ม "เปลี่ยนรหัส" ในแถบปุ่มหน้าเครื่อง (`recode-asset-button.tsx`) · หลายเครื่อง: แถบเลือกในหน้าหมวด (`bulk-recode-dialog.tsx`, ข้ามเครื่องชำรุด/โอนออก/สูญหายเป็นค่าเริ่มต้น, ชื่อเครื่องไม่เปลี่ยน) · สรุป: `/assets/recodes` (ลิงก์ "ประวัติเปลี่ยนรหัส" ในแถบหมวด)
+- ตรรกะออกเลข `lib/assets/recode-plan.ts` (มีเทสต์) · คำสั่ง `lib/actions/asset-recode.ts` · ตาราง `asset_recodes` + `Asset.previousAssetIds` + `MovementType.recode`
+- รหัสเดิมยังค้นหา/สแกน/ตรวจนับเจอ · ลิงก์เก่าและหน้าพิมพ์ redirect (`lib/assets/previous-code.ts`) · `assetIdTaken`/`nextAssetId`/`createAsset(s)` ห้ามใช้รหัสเดิมซ้ำ · นำเข้า Excel ที่มีรหัสเดิมบอกรหัสใหม่
+- ทดสอบกดจริงบน production แล้ว (เครื่องทดสอบ ลบแล้วนับแถวเท่าเดิม): ทีละเครื่อง (เสนอ 15001044 ถูก) · หลายเครื่อง · รหัสซ้ำขึ้น error ใต้ช่อง · เปลี่ยนกลับเป็นรหัสเดิมของตัวเอง · ลิงก์เก่า redirect · ค้นหาด้วยรหัสเดิม · แถบ "พิมพ์ป้ายใหม่" · หน้าสรุป
+- ยังไม่ได้ทดสอบ: จอ 360px (ปุ่มซ่อนบนจอแคบเหมือนปุ่มลบ) · สแกนป้ายเก่าด้วยกล้อง · นำเข้า Excel ที่มีรหัสเดิม · **เครื่องจริง 17001020 ยังไม่ได้เปลี่ยนรหัส** — ผู้ใช้กดเอง
+- ข้อสังเกต: audit ของแบบหลายเครื่องไม่ผูก entityId (1 แถวต่อชุด อ้าง batchId ใน summary) — รายละเอียดต่อเครื่องอยู่ใน `asset_recodes`
+
 ## โอนออกนอกองค์กร (2569-10-08)
 
 ผู้ใช้เลือกแบบ A "ใบส่งมอบ" (`docs/mockups/asset-transfer-out-nx-minimal.html`) · นิยามอยู่ที่ `CONTEXT.md` → Transfer Out
