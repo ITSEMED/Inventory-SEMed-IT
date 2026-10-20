@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { getRequestStreams } from "@/lib/stream-config";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -43,8 +44,12 @@ export async function defaultPopupCategories(email: string, op: Pick<Operator, "
   return cats;
 }
 
-/** อ่านแถว NotifyState ของอีเมลนี้ — สร้างให้อัตโนมัติถ้ายังไม่มี (clearedAt=now กันของเก่าย้อนมาเด้งรัว) */
-export async function getOrCreateNotifyState(email: string) {
+/**
+ * อ่านแถว NotifyState ของอีเมลนี้ — สร้างให้อัตโนมัติถ้ายังไม่มี (clearedAt=now กันของเก่าย้อนมาเด้งรัว)
+ * ครอบ React cache(): ต่อหนึ่งคำขอ อ่านครั้งเดียว — getAlertPulse เรียกตรงและเรียกผ่าน effectivePopupCategories ซ้อนกัน
+ * (ไม่มีผู้เรียกที่เขียนแถวนี้แล้วอ่านซ้ำในคำขอเดียวกัน — ถ้าจะเพิ่ม ต้องอ่านด้วย prisma ตรง ๆ แทน)
+ */
+export const getOrCreateNotifyState = cache(async function getOrCreateNotifyState(email: string) {
   const existing = await prisma.notifyState.findUnique({ where: { userEmail: email } });
   if (existing) return existing;
   try {
@@ -55,7 +60,7 @@ export async function getOrCreateNotifyState(email: string) {
     if (retry) return retry;
     throw new Error("ไม่สามารถสร้างสถานะแจ้งเตือนได้");
   }
-}
+});
 
 /** หมวดที่มีผลจริงสำหรับผู้ใช้คนนี้ (custom ถ้าตั้งเองแล้ว ไม่งั้นใช้ default อัตโนมัติ) */
 export async function effectivePopupCategories(email: string, op: Pick<Operator, "isActive" | "isSystemAdmin" | "roleIds">): Promise<PopupCategoryKey[]> {

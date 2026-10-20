@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getAlertPulse, type PopupPulseItem } from "@/lib/actions/alerts";
 
 /**
@@ -26,12 +26,19 @@ const PulseContext = createContext<PulseContextValue | null>(null);
 const POLL_MS = 60_000;
 const EMPTY_PULSE: AlertPulse = { newRequests: 0, redCount: 0, popup: [], menuDots: {} };
 
+/** ค่าชีพจรเป็น JSON ล้วน (ตัวเลข/ข้อความ) เทียบด้วย JSON.stringify ได้ตรงตัว — ลำดับ key มาจาก action ตัวเดียวกันเสมอ */
+function samePulse(a: AlertPulse, b: AlertPulse): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function AlertPulseProvider({ children }: { children: React.ReactNode }) {
   const [pulse, setPulse] = useState<AlertPulse>(EMPTY_PULSE);
 
   const tick = useCallback(async () => {
     try {
-      setPulse(await getAlertPulse());
+      const next = await getAlertPulse();
+      // ค่าไม่เปลี่ยน = คืน object เดิม — ไม่งั้นทุกรอบ poll สร้าง object ใหม่ แล้ว Sidebar/กระดิ่ง/ป๊อปอัปเรนเดอร์ใหม่ทั้งหมดทุก 60 วิ
+      setPulse((prev) => (samePulse(prev, next) ? prev : next));
     } catch {
       /* เงียบไว้ — ชีพจรแจ้งเตือนพังไม่ควรทำให้ทั้งหน้าพัง (พฤติกรรมเดิมของกระดิ่ง) */
     }
@@ -46,7 +53,8 @@ export function AlertPulseProvider({ children }: { children: React.ReactNode }) 
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [tick]);
 
-  return <PulseContext.Provider value={{ pulse, refresh: tick }}>{children}</PulseContext.Provider>;
+  const value = useMemo(() => ({ pulse, refresh: tick }), [pulse, tick]);
+  return <PulseContext.Provider value={value}>{children}</PulseContext.Provider>;
 }
 
 /**

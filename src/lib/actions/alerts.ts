@@ -1,19 +1,15 @@
 "use server";
 
-import { thTodayDate } from "@/lib/utils";
-import { getAlerts, getCachedAlerts } from "@/lib/alerts";
+import { getCachedAlerts } from "@/lib/alerts";
+import { getSharedPulseCounts } from "@/lib/alerts/pulse-counts";
 import { dismissedStillCounted, withoutDismissed, type BellAlertLists } from "@/lib/bell-dismiss";
 import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
 import { requireAuth } from "./_session";
 import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
-import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
-import { NAS_LATE_HOURS, NAS_STALE_HOURS } from "@/lib/nas/report-util";
-import { PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 import { BELL_GROUP_SCOPE, MENU_DOT_SCOPE, resolveBellScope, type BellScopeKey } from "@/lib/notify-scope";
 
 /**
@@ -21,6 +17,7 @@ import { BELL_GROUP_SCOPE, MENU_DOT_SCOPE, resolveBellScope, type BellScopeKey }
  *
  * ⚠️ ห้ามเรียก getAlerts() ที่นี่: มันยิง findMany 14 ชุด (สแกน asset/stock/PM/ใบซ่อมทั้งก้อน
  *    พร้อม include) แพงเกินสำหรับงานที่รันตามนาฬิกา — ที่นี่ใช้ `count()` ล้วนบนคอลัมน์ที่มี index
+ *    ตัวนับที่ไม่ขึ้นกับผู้ใช้อยู่ที่ alerts/pulse-counts.ts (แคชร่วม 30 วิ) ที่นี่นับสดเฉพาะส่วนที่ผูกผู้ใช้
  *
  * `redCount` = "ต้องลงมือวันนี้" ตามที่ registry กำหนด (redRule !== "never")
  * เดิมกระดิ่งนับแค่ 2 หมวด (คำร้องใหม่ + ซ่อมเกินกำหนด) จาก 17 หมวด — แบตเตอรี่ UPS
@@ -45,62 +42,31 @@ export type AlertPulseResult = { newRequests: number; redCount: number; popup: P
 export async function getAlertPulse(): Promise<AlertPulseResult> {
   try {
     const op = await requireAuth();
-    // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn/dueDate เป็น @db.Date (เที่ยงคืน UTC)
-    // เทียบกับ now ตรงๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
-    const now = new Date();
-    const todayStart = thTodayDate();
-    // คอลัมน์ที่เทียบเป็นวันที่ล้วน (เที่ยงคืน UTC ของวันนั้น) — ปลายช่วงของ "วันนี้" จึงนับจาก todayStart ไม่ใช่นาฬิกาของเครื่อง
-    const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
-    const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
-    const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
-    const nasStaleBefore = new Date(now.getTime() - NAS_STALE_HOURS * 3_600_000), nasLateBefore = new Date(now.getTime() - NAS_LATE_HOURS * 3_600_000);
 
     // ป๊อปอัปกลางจอ/Web Push ใช้ baseline "ล้างการแจ้งเตือนล่าสุด" ของผู้ใช้คนนี้ (sync ทุกเครื่อง
     // ที่ล็อกอินบัญชีเดียวกัน — เก็บใน DB ไม่ใช่ localStorage) แยกจาก redCount โดยสิ้นเชิง: redCount
     // ยังคงหมายถึง "ต้องลงมือวันนี้" ของจริงเหมือนเดิม กดล้างแล้วไม่หาย ไม่งั้นจะดูเหมือนงานหายไป
-    const [state, subscribed] = await Promise.all([
+    // getOrCreateNotifyState ครอบ React cache() — effectivePopupCategories เรียกซ้ำข้างในก็ไม่ยิง query ที่สอง
+    const [state, subscribed, shared] = await Promise.all([
       getOrCreateNotifyState(op.email!),
       effectivePopupCategories(op.email!, op),
+      // ตัวนับที่ไม่ขึ้นกับผู้ใช้ — แคชร่วมทุกคน 30 วิ (alerts/pulse-counts.ts) เดิมยิงสด ~24 query ต่อ poll ต่อแท็บ
+      getSharedPulseCounts(),
     ]);
     const clearedAt = state.clearedAt;
-
-    const [
+    const {
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
-      procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace,
+      procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace, pdpaBreachOpen, pdpaRequestDue, facilityPending,
+    } = shared;
+
+    // ส่วนที่ผูกผู้ใช้ — นับสดเสมอ (ห้ามย้ายเข้าแคชกลาง): "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" เฉพาะหมวดที่เปิดป๊อปอัปได้
+    const [
       unreadIt, unreadHis, unreadCrm, unreadDesign,
       latestIt, latestHis, latestCrm, latestDesign,
-      pdpaBreachOpen, pdpaRequestDue,
-      facilityPending, unreadFacility, latestFacility,
+      unreadFacility, latestFacility,
     ] = await Promise.all([
-        // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
-        prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { lt: todayStart } } }),
-        prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { gte: todayStart, lte: todayEnd } } }),
-        prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { lt: todayStart }, deletedAt: null } }),
-        prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd }, deletedAt: null } }),
-        prisma.stockItem.count({ where: { isActive: true, onHand: { lte: 0 } } }),
-        prisma.assetLoan.count({ where: { status: "picked_up", endDate: { lt: todayStart } } }),
-        prisma.asset.count({ where: { warrantyEnd: { gte: now, lte: redWindow }, status: { in: ["active", "spare"] } } }),
-        prisma.assetUpsDetail.count({ where: { nextBatteryChangeDate: { gte: now, lte: redWindow } } }),
-        prisma.assetMobileDetail.count({ where: { simExpiry: { gte: now, lte: redWindow } } }),
-        prisma.accessRequest.count({ where: { status: "pending", deletedAt: null } }),
-        // คำร้อง HIS/CRM แยกหมวดกัน (เดิมรวมเป็นก้อนเดียว "programmerPendingRequests" — ตอนนี้ต้องแยก
-        // เพราะป๊อปอัปต้องรู้ว่าใครสมัครหมวดไหนไว้) ผลรวมยังเท่าของเดิมสำหรับ redCount
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "his" } } }),
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "crm" } } }),
-        prisma.designRequest.count({ where: { status: "new", deletedAt: null } }),
-        prisma.designRequest.count({ where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } } }),
-        // คำขอเบิกของ/ยืมของใหม่ — เดิมไม่นับเลยแม้แต่ในกระดิ่ง (ดู registry.ts สำหรับที่มา)
-        // ต้องตรงกับ pendingProcurementRequests ใน lib/alerts.ts — มีรายการรอตัดสิน ไม่ใช่แค่ status="requested"
-        prisma.procurementRequest.count({ where: { status: { in: ["requested", "verified"] }, deletedAt: null, items: { some: { status: "pending" } } } }),
-        prisma.assetLoan.count({ where: { status: "requested" } }),
-        // NAS 3 หมวด — เงื่อนไขต้องตรงกับ buildNasAlerts() ใน lib/nas/nas-alerts.ts
-        prisma.nasDevice.count({ where: { health: "degraded" } }),
-        prisma.nasDevice.count({ where: { OR: [{ collectedAt: { lt: nasLateBefore } }, { collectedAt: null, createdAt: { lt: nasStaleBefore } }] } }),
-        prisma.nasVolume.count({ where: { isLowSpace: true } }),
-        // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
-        // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
+        // ใช้ createdAt (เวลาที่แจ้งเข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
         subscribed.includes("pendingRequests")
           ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID, createdAt: { gt: clearedAt } } })
           : Promise.resolve(0),
@@ -143,12 +109,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
               select: { requesterName: true, title: true },
             })
           : Promise.resolve(null),
-        // PDPA 2 หมวด — ต่อท้ายสุดเท่านั้น (destructuring ตามตำแหน่ง) · เงื่อนไขตรงกับ lib/alerts.ts
-        prisma.pdpaBreach.count({ where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null } }),
-        prisma.pdpaRequest.count({ where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } } }),
-        // คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ (stream facility, 2569-10-19) — ต่อท้ายสุดเหมือน PDPA ด้านบน
-        // ตัวนับค้าง + ตัวนับ/รายการล่าสุดของป๊อปอัป แบบเดียวกับ HIS/CRM
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "facility" } } }),
+        // stream facility — ตัวนับ/รายการล่าสุดของป๊อปอัป แบบเดียวกับ HIS/CRM · ต่อท้ายสุด (destructuring ตามตำแหน่ง)
         subscribed.includes("facilityPendingRequests")
           ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "facility" }, createdAt: { gt: clearedAt } } })
           : Promise.resolve(0),
@@ -245,13 +206,15 @@ const top3 = (xs: AlertItem[]) => xs.slice(0, 3).map((x) => ({ name: x.name, sub
 
 /**
  * สรุปแจ้งเตือนแบบจัดกลุ่ม สำหรับ popover กระดิ่ง
- * ⚠️ แพง: getAlerts() = 14 queries — เรียกได้เฉพาะ "ตอนผู้ใช้เปิด popover" เท่านั้น
+ * ⚠️ แพง: getAlerts() ~45 queries — เรียกได้เฉพาะ "ตอนผู้ใช้เปิด popover" เท่านั้น
+ *    ใช้ getCachedAlerts() (แคชกลาง 120 วิ ชุดเดียวกับ /alerts /today /dashboard) — ที่ต้องสดจริงคือ
+ *    clearNotifications (จำลายนิ้วมือของรายการที่ผู้ใช้เพิ่งเห็น) กับ cron เท่านั้น
  *    ห้ามเอาไปใส่ setInterval (เคยพลาดมาแล้ว) — งานตามนาฬิกาใช้ getAlertPulse()
  */
 export async function getAlertSummary(): Promise<AlertSummary> {
   try {
     const op = await requireAuth();
-    const [a, state] = await Promise.all([getAlerts(), getOrCreateNotifyState(op.email!)]);
+    const [a, state] = await Promise.all([getCachedAlerts(), getOrCreateNotifyState(op.email!)]);
     const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
 
     const g = (
