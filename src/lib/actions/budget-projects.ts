@@ -133,9 +133,10 @@ export async function deleteProjectActivity(id: number): Promise<ActionResult> {
     const op = await requireCap("budget:delete");
     const activity = await prisma.budgetProjectActivity.findUnique({
       where: { id },
-      select: { name: true, project: { select: { name: true, docStatus: true } } },
+      select: { name: true, project: { select: { name: true, docStatus: true, deletedAt: true } } },
     });
-    if (!activity) return { ok: false, error: "ไม่พบกิจกรรม" };
+    // โครงการในถังขยะแก้ไม่ได้ (ทุก query ของโมดูลนี้ต้องกรอง deletedAt — เดิมจุดนี้กับ move/toggle ลืม)
+    if (!activity || activity.project.deletedAt) return { ok: false, error: "ไม่พบกิจกรรม" };
     await assertProjectEditable(activity.project.docStatus);
     // ช่องผลจริงถูกลบตามด้วย onDelete: Cascade — ตั้งใจ เพราะผลรายสัปดาห์ไม่มีความหมายถ้าไม่มีกิจกรรม
     await prisma.budgetProjectActivity.delete({ where: { id } });
@@ -152,9 +153,9 @@ export async function moveProjectActivity(id: number, direction: "up" | "down"):
     const op = await requireCap("budget:update");
     const activity = await prisma.budgetProjectActivity.findUnique({
       where: { id },
-      select: { projectId: true, sortOrder: true, project: { select: { name: true, docStatus: true } } },
+      select: { projectId: true, sortOrder: true, project: { select: { name: true, docStatus: true, deletedAt: true } } },
     });
-    if (!activity) return { ok: false, error: "ไม่พบกิจกรรม" };
+    if (!activity || activity.project.deletedAt) return { ok: false, error: "ไม่พบกิจกรรม" };
     await assertProjectEditable(activity.project.docStatus);
 
     const siblings = await prisma.budgetProjectActivity.findMany({
@@ -195,9 +196,9 @@ export async function toggleActivityWeek(activityId: number, slot: number): Prom
     }
     const activity = await prisma.budgetProjectActivity.findUnique({
       where: { id: activityId },
-      select: { id: true, name: true, picEmail: true, project: { select: { name: true, docStatus: true, picEmail: true } } },
+      select: { id: true, name: true, picEmail: true, project: { select: { name: true, docStatus: true, picEmail: true, deletedAt: true } } },
     });
-    if (!activity) return { ok: false, error: "ไม่พบกิจกรรม" };
+    if (!activity || activity.project.deletedAt) return { ok: false, error: "ไม่พบกิจกรรม" };
 
     const allowed = canMarkActual({
       docStatus: activity.project.docStatus,
@@ -435,7 +436,8 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
     });
     // ดึงกิจกรรมที่มีอยู่แล้วมากันซ้ำ — คนที่แก้ 2 แถวเสียแล้วอัปโหลด "ทั้งไฟล์" ใหม่ ไม่ควรได้ของซ้ำทั้งชุด
     const existingActivities = await prisma.budgetProjectActivity.findMany({
-      where: { project: { fiscalYearBE } },
+      // เฉพาะโครงการที่ยังไม่ถูกลบ — กิจกรรมของโครงการในถังขยะไม่ควรทำให้แถวที่นำเข้าถูกมองว่าซ้ำ
+      where: { project: { fiscalYearBE, deletedAt: null } },
       select: { projectId: true, name: true },
     });
     const parsed = parseImportRows(rows, projects.map((p) => ({ id: p.id, name: p.name })), existingActivities);
