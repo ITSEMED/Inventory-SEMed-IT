@@ -55,7 +55,7 @@ test("เส้นเวลา: วาดตามสัดส่วนจริ
   assert.equal(l.events[1].tone, "crit");
 });
 
-test("เส้นเวลา: ประกันยังไม่หมด เส้นยาวถึงวันหมดประกัน · จุดที่ชิดกันไม่ขึ้นป้าย · เก็บรายการเคลื่อนย้าย 4 รายการล่าสุด", () => {
+test("เส้นเวลา: ประกันยังไม่หมด เส้นยาวถึงวันหมดประกัน · จุดที่ชิดกันย้ายป้ายขึ้นเหนือเส้น · เก็บรายการเคลื่อนย้าย 4 รายการล่าสุด", () => {
   const future = lifeline({ nowMs: NOW, dateAdded: "2025-10-07", osInstalledAt: null, warrantyEnd: new Date(NOW + 365 * DAY), movements: [] })!;
   assert.equal(future.outFrom, null);
   assert.equal(future.events.at(-1)!.key, "warranty");
@@ -64,7 +64,9 @@ test("เส้นเวลา: ประกันยังไม่หมด �
   const l = lifeline({ nowMs: NOW, dateAdded: new Date(NOW - 1000 * DAY), osInstalledAt: null, warrantyEnd: null, movements: moves })!;
   const mv = l.events.filter((e) => e.key.startsWith("mv-"));
   assert.equal(mv.length, 4);
-  assert.equal(mv.filter((e) => e.showLabel).length, 1);
+  // ป้ายลง 2 แถว (ใต้เส้น + เหนือเส้น) ชิดกันมากกว่านั้นจึงซ่อน
+  assert.equal(mv.filter((e) => e.showLabel).length, 2);
+  assert.deepEqual(mv.filter((e) => e.showLabel).map((e) => e.lane).sort(), [0, 1]);
   assert.match(mv.at(-1)!.label, /คนที่ 5/);
 });
 

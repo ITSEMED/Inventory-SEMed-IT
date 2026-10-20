@@ -33,11 +33,11 @@ export function AssetLifeline({ events, okTo, outFrom }: { events: LifeEvent[]; 
       {/* หัวข้อเห็นเฉพาะจอแคบ (รายการ) — บนแกน ป้ายของจุดบอกเองว่าเป็นเส้นเวลา ไม่ต้องเสียความสูงให้หัวข้ออีกแถว */}
       <h2>เส้นเวลาของเครื่อง</h2>
       {/* จอกว้าง: แกนตามสัดส่วนเวลาจริง (ภาพประกอบ — เนื้อหาเดียวกันอยู่ในรายการข้างล่างสำหรับจอแคบและโปรแกรมอ่านจอ) */}
-      <div className="nxai-axis" aria-hidden="true">
+      <div className={cn("nxai-axis", events.some((e) => e.showLabel && e.lane === 1) && "two")} aria-hidden="true">
         {okTo != null && <span className="seg" style={{ left: 0, width: `${outFrom ?? okTo}%` }} />}
         {outFrom != null && <span className="seg out" style={{ left: `${outFrom}%`, width: `${100 - outFrom}%` }} />}
         {events.map((e) => (
-          <span key={e.key} className={cn("nxai-ev", e.edge)} style={{ left: `${e.pos}%`, ...toneVar(e.tone) }} title={`${e.label} ${fmtShort(e.at)}`}>
+          <span key={e.key} className={cn("nxai-ev", e.edge, e.lane === 1 && "up")} style={{ left: `${e.pos}%`, ...toneVar(e.tone) }} title={`${e.label} ${fmtShort(e.at)}`}>
             <i />
             {e.showLabel && <span>{e.label}<small>{fmtShort(e.at)}</small></span>}
           </span>

@@ -70,6 +70,13 @@
 .nxai-ev span { font-size: 13px; color: var(--nx-soft); white-space: nowrap; text-align: center; line-height: 1.35; }
 .nxai-ev span small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
 .nxai-ev.crit { --t: var(--nx-crit); } .nxai-ev.now { --t: var(--nx-text); } .nxai-ev.first { translate: 0 0; justify-items: start; } .nxai-ev.first span { text-align: left; } .nxai-ev.last { translate: -100% 0; justify-items: end; } .nxai-ev.last span { text-align: right; }
+/* ป้ายแถวบน (lane 1) — จุดที่ชิดกับจุดอื่นย้ายป้ายขึ้นเหนือเส้น (asset-item-nx.pure.ts lifeline) แกนสูงขึ้นเฉพาะเมื่อมีแถวบน */
+.nxai-axis.two { height: 112px; }
+.nxai-axis.two::before, .nxai-axis.two .seg { top: 57px; }
+.nxai-axis.two .nxai-ev { top: 48px; }
+.nxai-ev.up span { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; }
+.nxai-ev.up.first span { left: 0; translate: 0 0; }
+.nxai-ev.up.last span { left: auto; right: 0; translate: 0 0; }
 .nxai-lifelist { display: none; }
 @container nxr (max-width: 700px) {
   .nasx .nxai-axis { display: none; }

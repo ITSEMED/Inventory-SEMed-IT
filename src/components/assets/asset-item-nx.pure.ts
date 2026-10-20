@@ -99,12 +99,12 @@ const MOVE_LABEL: Record<string, (who: string | null) => string> = {
   return: () => "คืนเข้าคลัง", repair_out: () => "ส่งซ่อม", repair_in: () => "รับกลับจากซ่อม", retire: () => "ปลดระวาง", lost: () => "สูญหาย", relocate: () => "ย้ายที่ตั้ง", recode: () => "เปลี่ยนรหัส",
 };
 
-export type LifeEvent = { key: string; label: string; at: number; tone: Tone; pos: number; showLabel: boolean; edge: "first" | "last" | "" };
+export type LifeEvent = { key: string; label: string; at: number; tone: Tone; pos: number; showLabel: boolean; /** 0 = ป้ายใต้เส้น · 1 = เหนือเส้น */ lane: 0 | 1; edge: "first" | "last" | "" };
 /**
  * เส้นเวลาของเครื่อง — วาดตามสัดส่วนเวลาจริง
  *
  * จุดบนเส้น: วันที่รับเข้า · วันติดตั้ง Windows (จาก Agent) · รายการเคลื่อนย้าย 4 รายการล่าสุด · วันหมดประกัน · วันนี้
- * จุดที่ชิดกันเกินไปยังอยู่บนเส้น แต่ไม่ขึ้นป้าย (กันป้ายทับกัน) — รายการเต็มอยู่ในแท็บประวัติ
+ * จุดที่ชิดกันย้ายป้ายขึ้นไปเหนือเส้น ชิดจนลงไม่ได้ทั้งสองแถวจึงไม่ขึ้นป้าย — รายการเต็มอยู่ในแท็บประวัติ
  * คืน null เมื่อมีจุดไม่ถึง 2 จุด (ไม่มีอะไรให้วาด)
  */
 export function lifeline(i: {
@@ -123,20 +123,28 @@ export function lifeline(i: {
   const start = raw[0].at, end = raw[raw.length - 1].at;
   if (raw.length < 2 || end - start < DAY) return null;
   const pos = (t: number) => ((t - start) / (end - start)) * 100;
+  // ป้ายวางได้ 2 แถว: ใต้เส้น (lane 0) และเหนือเส้น (lane 1) — จุดที่ชิดกันย้ายป้ายขึ้นไปเหนือเส้น
+  // (ผู้ใช้แจ้ง 2569-10-20: จุดที่ไม่มีป้ายต้องชี้เมาส์ถึงจะรู้ว่าคืออะไร · เลือกแบบ A "ป้ายสลับบน-ล่าง")
+  // ปลายเส้น/วันนี้/ประกัน วางก่อน แล้วจึงเป็นจุดอื่นตามลำดับเวลา · ชิดจนลงไม่ได้ทั้งสองแถวจึงซ่อนป้าย (อยู่ในแท็บประวัติ)
   const GAP = 13;
-  const forced = raw.filter((e, n) => e.force || n === 0 || n === raw.length - 1).map((e) => pos(e.at));
-  const shown: number[] = [];
-  const events = raw.map((e, n): LifeEvent => {
-    const p = pos(e.at), isEdge = n === 0 || n === raw.length - 1;
-    const show = e.force || isEdge || (forced.every((f) => Math.abs(f - p) >= GAP) && shown.every((f) => Math.abs(f - p) >= GAP));
-    if (show && !e.force && !isEdge) shown.push(p);
-    return { key: e.key, label: e.label, at: e.at, tone: e.key === "now" ? "info" : e.tone, pos: p, showLabel: show, edge: n === 0 ? "first" : n === raw.length - 1 ? "last" : "" };
-  });
-  // ป้ายที่บังคับขึ้นสองอันชิดกันเอง (เช่น ประกันหมดเมื่อวาน) — ซ่อนป้ายของจุดที่ไม่ใช่ปลายเส้น
-  for (const e of events) {
-    if (!e.showLabel || e.edge) continue;
-    if (events.some((o) => o !== e && o.showLabel && o.edge && Math.abs(o.pos - e.pos) < GAP)) e.showLabel = false;
+  const lanes: number[][] = [[], []];
+  const fits = (lane: number, p: number) => lanes[lane].every((f) => Math.abs(f - p) >= GAP);
+  const isEdge = (n: number) => n === 0 || n === raw.length - 1;
+  const order = raw.map((_, n) => n).sort((a, b) => Number(raw[b].force || isEdge(b)) - Number(raw[a].force || isEdge(a)) || a - b);
+  const placed = new Map<number, 0 | 1 | null>();
+  for (const n of order) {
+    const p = pos(raw[n].at);
+    const lane: 0 | 1 | null = fits(0, p) ? 0 : fits(1, p) ? 1 : (raw[n].force || isEdge(n)) ? 1 : null;
+    if (lane != null) lanes[lane].push(p);
+    placed.set(n, lane);
   }
+  const events = raw.map((e, n): LifeEvent => {
+    const lane = placed.get(n) ?? null;
+    return {
+      key: e.key, label: e.label, at: e.at, tone: e.key === "now" ? "info" : e.tone, pos: pos(e.at),
+      showLabel: lane != null, lane: lane ?? 0, edge: n === 0 ? "first" : n === raw.length - 1 ? "last" : "",
+    };
+  });
   return { events, okTo: war != null ? pos(Math.min(war, end)) : null, outFrom: war != null && war < i.nowMs ? pos(war) : null };
 }
 
