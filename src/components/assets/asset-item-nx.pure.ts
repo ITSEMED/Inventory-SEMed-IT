@@ -120,6 +120,15 @@ export function lifeline(i: {
   if (war != null) raw.push({ key: "warranty", label: war < i.nowMs ? "ประกันหมด" : "ประกันจะหมด", at: war, tone: war < i.nowMs ? "crit" : "ok", force: true });
   raw.push({ key: "now", label: "วันนี้", at: i.nowMs, tone: "", force: true });
   raw.sort((a, b) => a.at - b.at);
+  // เหตุการณ์วันเดียวกัน (เวลาไทย) รวมเป็นจุดเดียว ป้ายต่อกันด้วย " · " — เช่น เบิกเครื่องวันนี้ จุด "เบิก" ทับจุด "วันนี้"
+  // พอดีจนป้ายหนึ่งถูกซ่อน (เจอจริง 17001020, 2569-10-20) · จุดที่รวมแล้วใช้คีย์/สี/การบังคับขึ้นป้ายของตัวที่สำคัญกว่า
+  const thDay = (t: number) => Math.floor((t + 7 * 3_600_000) / DAY);
+  for (let n = raw.length - 1; n > 0; n--) {
+    const a = raw[n - 1], b = raw[n];
+    if (thDay(a.at) !== thDay(b.at)) continue;
+    const main = b.force || b.tone ? b : a;
+    raw.splice(n - 1, 2, { ...main, label: `${a.label} · ${b.label}`, force: a.force || b.force });
+  }
   const start = raw[0].at, end = raw[raw.length - 1].at;
   if (raw.length < 2 || end - start < DAY) return null;
   const pos = (t: number) => ((t - start) / (end - start)) * 100;

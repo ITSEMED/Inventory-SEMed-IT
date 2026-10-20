@@ -70,6 +70,16 @@ test("เส้นเวลา: ประกันยังไม่หมด �
   assert.match(mv.at(-1)!.label, /คนที่ 5/);
 });
 
+test("เส้นเวลา: เหตุการณ์วันเดียวกับวันนี้รวมเป็นจุดเดียว ไม่มีป้ายถูกซ่อน", () => {
+  const l = lifeline({
+    nowMs: NOW, dateAdded: new Date(NOW - 600 * DAY), osInstalledAt: null, warrantyEnd: new Date(NOW + 400 * DAY),
+    movements: [{ type: "assign", date: new Date(NOW - 2 * 3_600_000), who: "รัชชานนท์" }, { type: "transfer", date: new Date(NOW - 50 * DAY), who: null }],
+  })!;
+  assert.deepEqual(l.events.map((e) => e.key), ["added", "mv-1", "now", "warranty"]);
+  assert.equal(l.events.find((e) => e.key === "now")!.label, "เบิกให้ รัชชานนท์ · วันนี้");
+  assert.ok(l.events.every((e) => e.showLabel));
+});
+
 test("ผังเครื่อง: ใช้ค่าจาก Agent ก่อน เห็นช่อง RAM ทีละช่องและดิสก์ตามความจุ", () => {
   const m = deviceMap({
     agent: { cpuModel: "Intel(R) Core(TM) i5-9600 CPU @ 3.10GHz", cpuCores: 6, cpuSocket: "LGA1151", ramSlotsTotal: 4, ramSlotsUsed: 2, ramTotalMb: 16384, ramUsedPercent: 90, gpuName: "NVIDIA GeForce GTX 1650 SUPER", gpuBrand: "Gigabyte", baseboard: "ROG STRIX B365-G GAMING", biosVersion: "0803", ipAddress: "192.168.1.72", dhcpEnabled: false, netSpeedMbps: 1000 },
