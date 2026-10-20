@@ -1,7 +1,8 @@
 "use server";
 
 import { thTodayDate } from "@/lib/utils";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { Prisma, type StocktakeScanResult } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireAuth } from "./_session";
@@ -174,6 +175,8 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
           movementType: "relocate",
           fromLocation: scan.previousLocation,
           toLocation: scan.scannedLocation,
+          // คอลัมน์ @db.Date — ค่า default ของ DB เป็นวันที่ตาม UTC (ช่วง 00:00–06:59 น. ได้วันของเมื่อวาน)
+          movementDate: thTodayDate(),
           performedByEmail: email,
           notes: `ปรับตำแหน่งจากรอบตรวจนับ #${scan.sessionId}`,
         },
@@ -188,6 +191,8 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
       summary: `ปรับตำแหน่งจากรอบตรวจนับ: ${scan.previousLocation ?? "(ว่าง)"} → ${scan.scannedLocation}`,
     });
     revalidatePath("/assets/item/[assetId]", "page");
+    // ตำแหน่ง/ผลตรวจประจำปีโผล่ในหน้ารายการอุปกรณ์ซึ่งครอบด้วย unstable_cache — revalidatePath ไม่ล้างให้
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidateStocktake(scan.sessionId);
     return { ok: true };
   } catch (e) {
@@ -219,11 +224,17 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
         });
         countedCount = countedAssetIds.length;
 
-        for (const { assetId } of countedAssetIds) {
-          await tx.assetInspection.upsert({
-            where: { assetId_fiscalYear: { assetId: assetId!, fiscalYear: session.fiscalYear } },
-            create: { assetId: assetId!, fiscalYear: session.fiscalYear, inspectionDate: thTodayDate(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
-            update: { inspectionDate: thTodayDate(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+        // เดิม upsert ทีละเครื่อง (~900 round trip ต่อการปิดรอบหนึ่งครั้ง เสี่ยงชน timeout ของ transaction)
+        // แยกเป็น 2 คำสั่งรวด: updateMany แถวที่มีอยู่แล้วของปีนี้ + createMany ที่เหลือ (skipDuplicates
+        // กันชน unique [assetId, fiscalYear] ถ้ามีแถวเกิดขึ้นระหว่างทาง) ผลลัพธ์เท่ากับ upsert รายตัว
+        const ids = countedAssetIds.map((r) => r.assetId!);
+        const today = thTodayDate();
+        const fields = { inspectionDate: today, result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` };
+        if (ids.length > 0) {
+          await tx.assetInspection.updateMany({ where: { fiscalYear: session.fiscalYear, assetId: { in: ids } }, data: fields });
+          await tx.assetInspection.createMany({
+            data: ids.map((assetId) => ({ assetId, fiscalYear: session.fiscalYear, ...fields })),
+            skipDuplicates: true,
           });
         }
         // WHERE status:"open" ในเงื่อนไข update เดิมไม่มี — ถึงเช็คด้านบนผ่านแล้วก็ยังควรกำกับตรงนี้
@@ -240,7 +251,7 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
           data: { status: "closed", closedAt: new Date(), closedByEmail: email, snapshot: snapshot as unknown as Prisma.InputJsonValue },
         });
         if (closed.count === 0) throw new Error("รอบนี้ปิดไปแล้ว");
-      }, { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { timeout: 60_000, maxWait: 15_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (e) {
       if ((e as { code?: string }).code === "P2034") return { ok: false, error: "มีคนกำลังปิดรอบนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
       throw e;
@@ -251,6 +262,8 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
       summary: `ปิดรอบตรวจนับ — นับได้ ${countedCount} เครื่อง`,
     });
     revalidatePath("/assets/item/[assetId]", "page");
+    // ตำแหน่ง/ผลตรวจประจำปีโผล่ในหน้ารายการอุปกรณ์ซึ่งครอบด้วย unstable_cache — revalidatePath ไม่ล้างให้
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidateStocktake(input.sessionId);
     return { ok: true };
   } catch (e) {

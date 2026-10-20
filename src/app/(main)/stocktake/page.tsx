@@ -3,7 +3,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { listSessions } from "@/lib/actions/stocktake";
-import { daysUntil, formatDate } from "@/lib/utils";
+import { currentFiscalYearBE, daysUntil, formatDate } from "@/lib/utils";
 import { getNameMap } from "@/lib/user-names.server";
 import { OpenSessionDialog } from "@/components/stocktake/open-session-dialog";
 import { StocktakeProgressCard } from "@/components/stocktake/stocktake-progress";
@@ -34,7 +34,7 @@ export default async function StocktakePage() {
                 </div>
                 <div className="nxst-acts">
                   {/* หนึ่งหน้ามีปุ่มสีทึบปุ่มเดียว — มีรอบเปิดอยู่ ปุ่มหลักคือ "เริ่มนับ/นับต่อ" ของรอบนั้น */}
-                  <OpenSessionDialog solid={openRounds.length === 0} />
+                  <OpenSessionDialog solid={openRounds.length === 0} currentFiscalYear={currentFiscalYearBE()} />
                 </div>
               </header>
 

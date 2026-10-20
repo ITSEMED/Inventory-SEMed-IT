@@ -13,19 +13,18 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { openSession } from "@/lib/actions/stocktake";
 
-// ปีงบประมาณไทยปัจจุบัน (พ.ศ.) — ใช้เป็นค่าตั้งต้นให้กรอกน้อยที่สุด ยังแก้เองได้
-const CURRENT_FISCAL_YEAR = new Date().getFullYear() + 543;
-
-/** solid = เป็นปุ่มหลักของหน้า (ใช้เมื่อไม่มีรอบเปิดอยู่) — ปุ่มใช้คลาสของธีม nx เพราะหน้าที่เรียกอยู่ใต้ .nasx */
-export function OpenSessionDialog({ solid = false }: { solid?: boolean }) {
+/** solid = เป็นปุ่มหลักของหน้า (ใช้เมื่อไม่มีรอบเปิดอยู่) — ปุ่มใช้คลาสของธีม nx เพราะหน้าที่เรียกอยู่ใต้ .nasx
+ *  currentFiscalYear = ปีงบประมาณไทยปัจจุบัน (พ.ศ.) คิดฝั่ง server ด้วย currentFiscalYearBE() เป็นค่าตั้งต้นให้กรอกน้อยที่สุด
+ *  (เดิมคิดในไฟล์นี้เป็น ปี ค.ศ. + 543 ซึ่งผิดช่วง ต.ค.–ธ.ค. — ปีงบเริ่ม 1 ต.ค.) */
+export function OpenSessionDialog({ solid = false, currentFiscalYear }: { solid?: boolean; currentFiscalYear: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [fiscalYear, setFiscalYear] = useState(String(CURRENT_FISCAL_YEAR));
+  const [fiscalYear, setFiscalYear] = useState(String(currentFiscalYear));
   const [title, setTitle] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [fyError, setFyError] = useState<string | null>(null);
 
-  const isDirty = open && (fiscalYear !== String(CURRENT_FISCAL_YEAR) || title !== "");
+  const isDirty = open && (fiscalYear !== String(currentFiscalYear) || title !== "");
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
