@@ -94,6 +94,7 @@ export const BACKUP_TABLES = [
   { key: "upsBatteries", model: "UpsBattery" },
   { key: "printerTonerReplacements", model: "PrinterTonerReplacement" },
   { key: "assetDisposals", model: "AssetDisposal" },
+  { key: "assetRecodes", model: "AssetRecode" },
   { key: "assetProblemNotes", model: "AssetProblemNote" },
   { key: "maintenanceVisits", model: "MaintenanceVisit" },
   { key: "maintenanceVisitRounds", model: "MaintenanceVisitRound" },

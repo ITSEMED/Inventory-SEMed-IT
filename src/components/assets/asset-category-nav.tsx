@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Cpu, Monitor, Keyboard, Package, Zap, Printer,
   Phone, Smartphone, Tablet,
-  Network, Wifi, Tv2, Camera, ShieldCheck, Barcode,
+  Network, Wifi, Tv2, Camera, ShieldCheck, Barcode, Tag,
 } from "lucide-react";
 import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ const CATEGORIES = [
 const GROUPS = ["อุปกรณ์หลัก", "สื่อสาร", "โครงสร้างพื้นฐาน"] as const;
 
 /** ทุก href ของแถบนี้ — ให้ nav-coverage.test.ts รวบไปตรวจว่าไม่มีลิงก์ตาย */
-export const ASSET_CATEGORY_NAV_HREFS = [...CATEGORIES.map((c) => ASSET_CATEGORY_ROUTES[c.code]), "/assets/labels"];
+export const ASSET_CATEGORY_NAV_HREFS = [...CATEGORIES.map((c) => ASSET_CATEGORY_ROUTES[c.code]), "/assets/labels", "/assets/recodes"];
 
 export function AssetCategoryNav() {
   const pathname = usePathname();
@@ -83,6 +83,13 @@ export function AssetCategoryNav() {
         >
           <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="whitespace-nowrap">พิมพ์ป้าย Barcode</span>
+        </Link>
+        <Link
+          href="/assets/recodes"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="whitespace-nowrap">ประวัติเปลี่ยนรหัส</span>
         </Link>
       </ScrollRow>
     </nav>

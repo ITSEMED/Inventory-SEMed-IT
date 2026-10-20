@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { currentCodeForPrevious } from "@/lib/assets/previous-code";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -22,7 +23,11 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
     include: { category: true, department: true, assignedEmployee: true, site: true, computerSpecs: true },
   });
 
-  if (!asset) notFound();
+  if (!asset) {
+    const now = await currentCodeForPrevious(assetId);
+    if (now) redirect(`/assets/print/rma/${encodeURIComponent(now)}`);
+    notFound();
+  }
 
   const pdfSpec: FormSpec = {
     org: ORG_NAME,

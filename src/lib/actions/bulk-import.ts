@@ -116,7 +116,7 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
     db.vendor.findMany({ select: { id: true, name: true } }),
     db.asset.findMany({
       select: {
-        id: true, assetId: true, deviceName: true, itemType: true, brand: true, series: true, serialNo: true,
+        id: true, assetId: true, previousAssetIds: true, deviceName: true, itemType: true, brand: true, series: true, serialNo: true,
         location: true, dateAdded: true, warrantyEnd: true, purchasePrice: true, status: true, updatedAt: true,
         departmentId: true, vendorId: true, assignedTo: true,
         department: { select: { name: true } }, vendor: { select: { name: true } }, assignedEmployee: { select: { fullName: true } },
@@ -132,6 +132,8 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
   const deptByName = new Map(depts.map((d) => [d.name.trim().toLowerCase(), d]));
   const vendorByName = new Map(vendors.map((v) => [v.name.trim().toLowerCase(), v]));
   const assetById = new Map(existingAssets.map((a) => [a.assetId, a]));
+  // รหัสเดิม → รหัสปัจจุบัน (เปลี่ยนรหัสแล้ว) — ไฟล์ Excel เก่าที่ยังมีรหัสเดิมต้องบอกให้ชัด ไม่ใช่ "ไม่พบรหัส"
+  const currentByPrevious = new Map(existingAssets.flatMap((a) => a.previousAssetIds.map((p) => [p, a.assetId] as const)));
   const empById = new Map(existingEmployees.map((e) => [e.id, e]));
 
   // ชื่อพนักงาน (lowercase) → รายการ id ที่ตรง — ใช้ตรวจชื่อกำกวม (เช่น "Lab"/"LAB" คนละคน)
@@ -177,7 +179,13 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
       if (seenAssetIds.has(assetId)) { assetErrors.push({ ref, message: `รหัสอุปกรณ์ "${assetId}" ซ้ำกันในไฟล์นี้` }); continue; }
       seenAssetIds.add(assetId);
       existing = assetById.get(assetId);
-      if (!existing) { assetErrors.push({ ref, message: `ไม่พบรหัสอุปกรณ์ "${assetId}" ในระบบ — เว้นว่างช่องรหัสถ้าต้องการเพิ่มใหม่` }); continue; }
+      if (!existing) {
+        const now = currentByPrevious.get(assetId);
+        assetErrors.push({ ref, message: now
+          ? `"${assetId}" เป็นรหัสเดิม เครื่องนี้เปลี่ยนรหัสเป็น ${now} แล้ว — แก้รหัสในไฟล์เป็น ${now}`
+          : `ไม่พบรหัสอุปกรณ์ "${assetId}" ในระบบ — เว้นว่างช่องรหัสถ้าต้องการเพิ่มใหม่` });
+        continue;
+      }
       if (assetDiffs(row, existing).length === 0) continue;
     }
 

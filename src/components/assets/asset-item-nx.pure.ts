@@ -96,7 +96,7 @@ export function todoItems(i: {
 
 const MOVE_LABEL: Record<string, (who: string | null) => string> = {
   receive: () => "รับเข้า", assign: (w) => (w ? `เบิกให้ ${w}` : "เบิก"), transfer: (w) => (w ? `โอนให้ ${w}` : "โอน"),
-  return: () => "คืนเข้าคลัง", repair_out: () => "ส่งซ่อม", repair_in: () => "รับกลับจากซ่อม", retire: () => "ปลดระวาง", lost: () => "สูญหาย", relocate: () => "ย้ายที่ตั้ง",
+  return: () => "คืนเข้าคลัง", repair_out: () => "ส่งซ่อม", repair_in: () => "รับกลับจากซ่อม", retire: () => "ปลดระวาง", lost: () => "สูญหาย", relocate: () => "ย้ายที่ตั้ง", recode: () => "เปลี่ยนรหัส",
 };
 
 export type LifeEvent = { key: string; label: string; at: number; tone: Tone; pos: number; showLabel: boolean; edge: "first" | "last" | "" };

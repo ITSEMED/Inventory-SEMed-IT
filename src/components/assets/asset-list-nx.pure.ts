@@ -189,7 +189,7 @@ export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite
 }
 
 export const searchTextOf = (r: AssetRow): string =>
-  [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname, r.recipientName,
+  [r.assetId, ...(r.previousAssetIds ?? []), r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname, r.recipientName,
     r.department?.name, r.location, r.siteName, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ").toLowerCase();
 
 /**

@@ -22,7 +22,7 @@ export const STOCK_TXN_LABEL: Record<string, string> = {
   receive: "รับเข้า", issue: "เบิก", return: "คืน", adjust: "ปรับยอด", issue_cancelled: "เบิก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก",
 };
 
-const ASSET_KIND: Record<string, MoveKind> = { assign: "out", return: "back", receive: "in", transfer: "move", relocate: "move", lost: "oth" };
+const ASSET_KIND: Record<string, MoveKind> = { assign: "out", return: "back", receive: "in", transfer: "move", relocate: "move", recode: "move", lost: "oth" };
 const STOCK_KIND: Record<string, MoveKind> = { issue: "out", return: "back", receive: "in", adjust: "oth", issue_cancelled: "oth", cancel: "oth" };
 
 export function kindOf(src: MoveSource, type: string): MoveKind {

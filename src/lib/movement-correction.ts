@@ -15,7 +15,7 @@ export const MOVEMENT_CORRECTION_WARNING =
 /** `movementType` ส่งมาเมื่อมี — แถว "ย้ายที่ตั้ง" (relocate) ไม่กำหนดสถานะ/ผู้ถือ จึงไม่นับเป็นรายการที่กำหนดสถานะปัจจุบัน */
 export type MovementOrderRow = { id: number; movementDate: Date; voidedAt: Date | null; movementType?: MovementType };
 
-const definesState = (m: { movementType?: MovementType }) => m.movementType !== "relocate";
+const definesState = (m: { movementType?: MovementType }) => m.movementType !== "relocate" && m.movementType !== "recode";
 
 /**
  * รายการนี้เป็นรายการล่าสุดที่ยังไม่ถูกยกเลิกของอุปกรณ์นั้นหรือเปล่า
@@ -96,7 +96,8 @@ export function assetStateFromMovement(m: MovementFacts): AssetStatePatch {
     case "transfer_out":
       return { status: "transferred", assignedTo: null, departmentId: to.departmentId, location: to.location };
     case "relocate":
+    case "recode":
       // ย้ายที่ตั้งไม่บอกสถานะ — ผู้เรียกกรองแถวนี้ออกก่อนแล้ว (definesState) ถึงตรงนี้คือใช้ผิด
-      throw new Error("รายการย้ายที่ตั้งไม่ได้กำหนดสถานะของอุปกรณ์");
+      throw new Error("รายการย้ายที่ตั้ง/เปลี่ยนรหัสไม่ได้กำหนดสถานะของอุปกรณ์");
   }
 }

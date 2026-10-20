@@ -1,7 +1,8 @@
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { currentCodeForPrevious } from "@/lib/assets/previous-code";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
@@ -29,6 +30,7 @@ import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { CopyAssetButton } from "@/components/assets/copy-asset-button";
 import { CopyAssetIdButton } from "@/components/assets/copy-asset-id-button";
 import { DeleteAssetButton } from "@/components/assets/delete-asset-button";
+import { RecodeAssetButton } from "@/components/assets/recode-asset-button";
 import { InspectionPanel } from "@/components/assets/inspection-panel";
 import { UpsBatteryHistory } from "@/components/assets/ups-battery-history";
 import { PrinterTonerHistory } from "@/components/assets/printer-toner-history";
@@ -157,7 +159,12 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     where: { assetId },
     select: { siteId: true, category: { select: { code: true } } },
   });
-  if (!head) notFound();
+  if (!head) {
+    // ลิงก์เก่าของเครื่องที่เปลี่ยนรหัสแล้ว → หน้าของรหัสใหม่ (src/lib/actions/asset-recode.ts)
+    const now = await currentCodeForPrevious(assetId);
+    if (now) redirect(`/assets/item/${encodeURIComponent(now)}`);
+    notFound();
+  }
   const catCode = head.category.code;
   const rel = (r: CategoryRelation) => (needsRelation(r, catCode) ? true : undefined);
 
@@ -629,6 +636,13 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                           <dt>รหัสอุปกรณ์ (Asset ID)</dt>
                           <dd className="id">{asset.assetId}<CopyAssetIdButton assetId={asset.assetId} /></dd>
                         </div>
+                        {/* เปลี่ยนรหัสแล้ว — ป้ายเก่าที่ติดเครื่อง/เอกสารเก่ายังอ้างเลขนี้ (asset-recode.ts) */}
+                        {asset.previousAssetIds.length > 0 && (
+                          <div>
+                            <dt>รหัสเดิม</dt>
+                            <dd className="font-mono tabular-nums text-muted-foreground">{[...asset.previousAssetIds].reverse().join(" · ")}</dd>
+                          </div>
+                        )}
                         <div>
                           <dt>สถานะ</dt>
                           <dd><span className={cn("nxai-pill", STATUS_TONE[asset.status])}>{statusLabel(asset.status)}</span></dd>
@@ -733,6 +747,18 @@ export default async function AssetDetailPage({ params, searchParams }: { params
             {placedOnMap && (
               // เครื่องที่วางบนผังอาคารแล้ว (อุปกรณ์บนผัง — CONTEXT.md): เปิดผังที่ชั้นนั้นและเลือกเครื่องให้
               <Button asChild variant="outline" size="sm" className="gap-1 text-xs"><Link href={`/network/floorplan?asset=${encodeURIComponent(asset.assetId)}`}><MapPin className="h-3.5 w-3.5" aria-hidden="true" /> ดูตำแหน่งบนผัง</Link></Button>
+            )}
+            {operator.isSystemAdmin && (
+              <div className="hidden sm:contents">
+                <RecodeAssetButton
+                  asset={{
+                    id: asset.id, assetId: asset.assetId, deviceName: asset.deviceName,
+                    model: [asset.brand, asset.series].filter(Boolean).join(" ") || null, serialNo: asset.serialNo,
+                    place: asset.location, holder: asset.assignedEmployee?.fullName ?? null, departmentId: asset.departmentId,
+                  }}
+                  departments={departments.map((d) => ({ id: d.id, name: d.name }))}
+                />
+              </div>
             )}
             {canDelete && (
               <div className="hidden sm:contents">

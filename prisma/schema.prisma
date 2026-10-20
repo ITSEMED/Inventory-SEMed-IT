@@ -52,6 +52,8 @@ enum MovementType {
   transfer_out
   /// ย้ายที่ตั้งภายในองค์กร (สาขา/จุดติดตั้ง) ไม่เปลี่ยนผู้ถือ — src/lib/asset-relocation.ts
   relocate
+  /// เปลี่ยนรหัสทรัพย์สิน (Asset.assetId) — รายละเอียดเต็มอยู่ใน AssetRecode · src/lib/actions/asset-recode.ts
+  recode
 }
 
 enum AlertType {
@@ -315,6 +317,8 @@ model Department {
   assets                      Asset[]
   movementsFrom               AssetMovement[]              @relation("MovementFromDept")
   movementsTo                 AssetMovement[]              @relation("MovementToDept")
+  recodesFrom                 AssetRecode[]                @relation("RecodeFromDept")
+  recodesTo                   AssetRecode[]                @relation("RecodeToDept")
   softwareLicenses            SoftwareLicense[]
   stockTransactions           StockTransaction[]           @relation("StockTxnDept")
   repairRequests              RepairRequest[]
@@ -548,6 +552,9 @@ model CategoryFieldDef {
 model Asset {
   id                Int                @id @default(autoincrement())
   assetId           String             @unique @map("asset_id") @db.VarChar(20)
+  /// รหัสเดิมทั้งหมดของเครื่องนี้ (เก่าสุดก่อน) จากการเปลี่ยนรหัส — ใช้ค้นหา/สแกนป้ายเก่า/พาลิงก์เก่าไปหน้าใหม่
+  /// และกันไม่ให้รหัสเดิมถูกออกให้เครื่องอื่น (assetIdTaken/nextAssetId นับรวมด้วย) · ดู AssetRecode
+  previousAssetIds  String[]           @default([]) @map("previous_asset_ids")
   assetCode         String?            @map("asset_code") @db.VarChar(50)
   categoryId        Int                @map("category_id")
   itemType          String?            @map("item_type") @db.VarChar(50)
@@ -635,6 +642,7 @@ model Asset {
   budgetExpenses           Expense[]
   procurementReplacements  ProcurementRequest[]      @relation("ProcurementOldAsset")
   disposals                AssetDisposal[]
+  recodes                  AssetRecode[]
   problemNotes             AssetProblemNote[]
   contracts                ContractAsset[]
   loans                    AssetLoan[]
@@ -651,6 +659,7 @@ model Asset {
   @@index([warrantyEnd])
   @@index([parentAssetId])
   @@index([floorRoomId])
+  @@index([previousAssetIds], type: Gin)
   @@map("assets")
 }
 
@@ -1489,6 +1498,33 @@ model AssetDisposal {
 
   @@index([assetId])
   @@map("asset_disposals")
+}
+
+/// ประวัติการเปลี่ยนรหัสทรัพย์สิน (ผู้ใช้ขอ 2569-10-20: แผนกถูกยุบรวม ต้องย้ายรหัสให้เรียงต่อแผนกใหม่)
+/// fromDepartmentId = แผนกเจ้าของ "ชุดเลข" ของรหัสเดิม (เช่น 1700 → ส่งเสริมสุขภาพ) ไม่ใช่แผนกในทะเบียน ณ ตอนนั้น
+/// — เครื่องบางเครื่องย้ายแผนกไปก่อนแล้วแต่รหัสยังเป็นของแผนกเดิม หาไม่เจอจึงใช้แผนกในทะเบียนแทน
+/// batchId = ชุดเดียวกันเมื่อเปลี่ยนหลายเครื่องพร้อมกัน · หน้าสรุป /assets/recodes
+model AssetRecode {
+  id                Int      @id @default(autoincrement())
+  assetId           Int      @map("asset_id")
+  oldAssetId        String   @map("old_asset_id") @db.VarChar(20)
+  newAssetId        String   @map("new_asset_id") @db.VarChar(20)
+  oldDeviceName     String?  @map("old_device_name") @db.VarChar(100)
+  newDeviceName     String?  @map("new_device_name") @db.VarChar(100)
+  fromDepartmentId  Int?     @map("from_department_id")
+  toDepartmentId    Int?     @map("to_department_id")
+  reason            String
+  batchId           String?  @map("batch_id") @db.VarChar(40)
+  byEmail           String?  @map("by_email") @db.VarChar(120)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  asset          Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  fromDepartment Department? @relation("RecodeFromDept", fields: [fromDepartmentId], references: [id], onDelete: SetNull)
+  toDepartment   Department? @relation("RecodeToDept", fields: [toDepartmentId], references: [id], onDelete: SetNull)
+
+  @@index([assetId])
+  @@index([createdAt])
+  @@map("asset_recodes")
 }
 
 // ─── CONTRACTS & SLA ─────────────────────────────────────────────────────────

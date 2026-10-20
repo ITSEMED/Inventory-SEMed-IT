@@ -314,8 +314,9 @@ async function getAssetDetail(input: { assetId: string }) {
   const id = (input.assetId ?? "").trim();
   if (!id) return { error: "กรุณาระบุ asset_id" };
 
-  const a = await prisma.asset.findUnique({
-    where: { assetId: id },
+  const a = await prisma.asset.findFirst({
+    // รหัสเดิม (เปลี่ยนรหัสแล้ว) ก็หาเจอ — asset-recode.ts
+    where: { OR: [{ assetId: id }, { previousAssetIds: { has: id } }] },
     select: {
       assetId: true,
       deviceName: true,

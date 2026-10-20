@@ -20,6 +20,8 @@ import type { RepairType } from "@prisma/client";
 export type AssetRow = {
   id: number;
   assetId: string;
+  /** รหัสเดิมจากการเปลี่ยนรหัส (asset-recode.ts) — ใช้ค้นหาเท่านั้น */
+  previousAssetIds?: string[];
   itemType: string | null;
   deviceName: string | null;
   brand: string | null;

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
-  ArrowDown, ArrowUp, Barcode, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Cpu, Download,
+  ArrowDown, ArrowUp, Barcode, Camera, Tag, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Cpu, Download,
   ExternalLink, Keyboard, Monitor, Network, Package, Phone, Printer, Search, ShieldCheck, SlidersHorizontal, Smartphone, Tablet, Tv2, Wifi, X, Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -15,6 +15,7 @@ import { bulkChangeStatus, bulkInspect, deleteAsset } from "@/lib/actions/assets
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { AssetActions } from "./asset-actions";
+import { BulkRecodeDialog } from "./bulk-recode-dialog";
 import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
@@ -111,7 +112,7 @@ function writeState(s: ListState) {
  * กติกา "หมวดนี้ต้องดูแลอะไร / โชว์ชิปอะไร" ยังมาจาก ROW_CONFIG (asset-row-config.ts) ที่เดียว
  */
 export function AssetListNx({
-  rows, departments, revalidatePath, variant, categoryCode, title, unit = "เครื่อง", nowMs, categoryCounts, canDelete = false,
+  rows, departments, revalidatePath, variant, categoryCode, title, unit = "เครื่อง", nowMs, categoryCounts, canDelete = false, canRecode = false,
 }: {
   rows: AssetRow[]; departments: Dept[]; revalidatePath: string; variant: RowVariant; categoryCode: string; title: string;
   /** ลักษณนามของหมวด (เครื่อง / จอ / ชิ้น) */
@@ -121,6 +122,8 @@ export function AssetListNx({
   categoryCounts: Record<string, number>;
   /** มีสิทธิ์ asset:delete — เมนู "…" ท้ายแถวมีรายการ "ลบ" (เซิร์ฟเวอร์เช็กซ้ำ) */
   canDelete?: boolean;
+  /** ผู้ดูแลระบบ — แถบเลือกหลายรายการมีปุ่ม "เปลี่ยนรหัส" (asset-recode.ts · เซิร์ฟเวอร์เช็กซ้ำ) */
+  canRecode?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -135,6 +138,7 @@ export function AssetListNx({
   const [ovOpen, setOvOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bulkPending, startBulk] = useTransition();
+  const [bulkRecodeOpen, setBulkRecodeOpen] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const wrapRef = useRef<HTMLDivElement>(null);
   const wide = useWide(wrapRef, SPLIT_PX);
@@ -307,6 +311,7 @@ export function AssetListNx({
           ))}
           <div className="nxas-catg">
             <Link href="/assets/labels" className="nxas-cat"><Barcode aria-hidden="true" />พิมพ์ป้าย Barcode</Link>
+            <Link href="/assets/recodes" className="nxas-cat"><Tag aria-hidden="true" />ประวัติเปลี่ยนรหัส</Link>
           </div>
         </nav>
 
@@ -436,9 +441,15 @@ export function AssetListNx({
                   <option value="retired">ยกเลิก</option>
                 </select>
                 <button type="button" className="nxas-btn" disabled={bulkPending} onClick={bulkPm}>บันทึกตรวจ PM {fiscalYear}</button>
+                {canRecode && <button type="button" className="nxas-btn" disabled={bulkPending} onClick={() => setBulkRecodeOpen(true)}>เปลี่ยนรหัส</button>}
                 <button type="button" className="nxas-btn" disabled={bulkPending} onClick={() => setPicked(new Set())}>ยกเลิกการเลือก</button>
               </div>
             </div>
+          )}
+
+          {canRecode && (
+            <BulkRecodeDialog open={bulkRecodeOpen} onOpenChange={setBulkRecodeOpen} assetIds={pickedRows.map((r) => r.id)}
+              departments={departments} onDone={() => { setPicked(new Set()); router.refresh(); }} />
           )}
 
           <div className={cn("nxas-split", side && "on")}>

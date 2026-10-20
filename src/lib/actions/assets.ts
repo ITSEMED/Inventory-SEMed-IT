@@ -650,11 +650,11 @@ export async function createAsset(input: {
     // exists/category/operator ไม่ขึ้นต่อกันเลย (คนละตาราง คนละเงื่อนไข) — เดิมรอทีละตัว 3 round-trip
     // ยิงคู่ขนานแทน แล้วค่อยเช็ค error ตามลำดับเดิม (exists ก่อน category) กันพฤติกรรมเปลี่ยน
     const [exists, category, operator] = await Promise.all([
-      prisma.asset.findUnique({ where: { assetId } }),
+      prisma.asset.findFirst({ where: { OR: [{ assetId }, { previousAssetIds: { has: assetId } }] }, select: { assetId: true } }),
       prisma.assetCategory.findUnique({ where: { code: input.categoryCode } }),
       getOperator(),
     ]);
-    if (exists) return { ok: false, error: `Asset ID ${assetId} มีอยู่แล้ว` };
+    if (exists) return { ok: false, error: exists.assetId === assetId ? `Asset ID ${assetId} มีอยู่แล้ว` : `${assetId} เป็นรหัสเดิมของ ${exists.assetId} (เปลี่ยนรหัสแล้ว) — ห้ามนำมาใช้ซ้ำ` };
     if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
     const { email } = operator;
     const d = input.data;
@@ -721,7 +721,7 @@ export async function createAssetsBulk(input: {
     const category = await prisma.assetCategory.findUnique({ where: { code: input.categoryCode } });
     if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
 
-    const existing = await prisma.asset.findMany({ where: { assetId: { in: ids } }, select: { assetId: true } });
+    const existing = await prisma.asset.findMany({ where: { OR: [{ assetId: { in: ids } }, { previousAssetIds: { hasSome: ids } }] }, select: { assetId: true } });
     if (existing.length > 0) return { ok: false, error: `รหัสถูกใช้ไปแล้ว: ${existing.map((e) => e.assetId).join(", ")}` };
 
     const { email } = await getOperator();
@@ -879,7 +879,8 @@ export async function assetIdTaken(assetId: string): Promise<boolean> {
     await requireAuth();
     const id = assetId.trim();
     if (!id) return false;
-    const row = await prisma.asset.findUnique({ where: { assetId: id }, select: { id: true } });
+    // รหัสเดิมของเครื่องที่เปลี่ยนรหัสแล้วก็นับว่าถูกใช้ — ห้ามออกให้เครื่องอื่น (ค้นป้ายเก่าแล้วจะเจอสองเครื่อง)
+    const row = await prisma.asset.findFirst({ where: { OR: [{ assetId: id }, { previousAssetIds: { has: id } }] }, select: { id: true } });
     return row != null;
   } catch {
     // fail-closed: เช็กพังไม่รู้เหตุผล (DB ล่ม/หมด session) ต้องถือว่า "อาจจะซ้ำ" แล้วบล็อกไว้ก่อน —
@@ -898,15 +899,17 @@ export async function nextAssetId(categoryCode: string, departmentId?: number | 
     await requireAuth();
     const category = await prisma.assetCategory.findUnique({ where: { code: categoryCode }, select: { id: true, code: true } });
     if (!category) return "";
-    const rows = await prisma.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true } });
+    // นับรวมรหัสเดิม (previousAssetIds) — เลขที่ถูกย้ายออกไปแล้วต้องไม่ถูกออกซ้ำ (asset-recode.ts)
+    const rows = await prisma.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true, previousAssetIds: true } });
+    const codes = rows.flatMap((a) => [a.assetId, ...a.previousAssetIds]);
     if (usesDeptAssetId(category.code)) {
       if (!departmentId) return "";
       const deptRows = await prisma.asset.findMany({ where: { departmentId }, select: { assetId: true } });
       const deptPrefix = deptAssetIdPrefix(deptRows.map((a) => a.assetId));
-      return deptPrefix ? computeNextDeptAssetId(category.code, deptPrefix, rows.map((a) => a.assetId)) : "";
+      return deptPrefix ? computeNextDeptAssetId(category.code, deptPrefix, codes) : "";
     }
     const prefix = String(parseInt(category.code, 10));
-    return computeNextAssetId(prefix, rows.map((a) => a.assetId));
+    return computeNextAssetId(prefix, codes);
   } catch {
     return "";
   }

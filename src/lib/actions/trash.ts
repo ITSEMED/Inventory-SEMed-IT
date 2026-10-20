@@ -265,6 +265,8 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
     const created = await tx.asset.create({
       data: {
         assetId: a.assetId, categoryId: category.id,
+        // รหัสเดิมจากการเปลี่ยนรหัส — snapshot ก่อนมีคอลัมน์นี้ไม่มีค่า → []
+        previousAssetIds: Array.isArray(a.previousAssetIds) ? (a.previousAssetIds as string[]) : [],
         assetCode: (a.assetCode as string | null) ?? null,
         itemType: (a.itemType as string | null) ?? null,
         deviceName: (a.deviceName as string | null) ?? null,

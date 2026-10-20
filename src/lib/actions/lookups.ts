@@ -451,6 +451,7 @@ export async function resolveScanToAssetHit(
         { assetId: { equals: q, mode: "insensitive" } },
         { serialNo: { equals: q, mode: "insensitive" } },
         { assetCode: { equals: q, mode: "insensitive" } },
+        { previousAssetIds: { hasSome: [q, q.toUpperCase()] } },
         { networkDetails: { label: { equals: q, mode: "insensitive" } } },
       ],
     },
@@ -475,6 +476,7 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
         { assetId: { equals: q, mode: "insensitive" } },
         { serialNo: { equals: q, mode: "insensitive" } },
         { assetCode: { equals: q, mode: "insensitive" } },
+        { previousAssetIds: { hasSome: [q, q.toUpperCase()] } },
         { networkDetails: { label: { equals: q, mode: "insensitive" } } },
       ],
     },
@@ -512,6 +514,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       where: {
         OR: [
           { assetId: like }, { serialNo: like }, { deviceName: like }, { brand: like },
+          { previousAssetIds: { hasSome: [q, q.toUpperCase()] } },
           { assignedEmployee: { fullName: like } },
         ],
       },
@@ -617,8 +620,12 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       type: "asset" as const,
       href: `/assets/item/${r.assetId}`,
       title: r.assetId,
-      sub: [r.deviceName, r.brand, r.assignedEmployee?.fullName, r.category.nameTh].filter(Boolean).join(" · "),
-      score: scoreHit(q, [r.assetId, r.serialNo, r.deviceName, r.brand, r.assignedEmployee?.fullName]),
+      // ค้นด้วยรหัสเดิม (เปลี่ยนรหัสแล้ว) — บอกให้รู้ว่าทำไมเครื่องนี้ขึ้นมา ทั้งที่รหัสบนหัวไม่ตรงกับที่พิมพ์
+      sub: [
+        r.previousAssetIds.some((p) => p.toUpperCase() === q.toUpperCase()) ? `รหัสเดิม ${q.toUpperCase()}` : null,
+        r.deviceName, r.brand, r.assignedEmployee?.fullName, r.category.nameTh,
+      ].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.assetId, ...r.previousAssetIds, r.serialNo, r.deviceName, r.brand, r.assignedEmployee?.fullName]),
       recency: r.createdAt.getTime(),
     })),
     ...components.map((c) => ({

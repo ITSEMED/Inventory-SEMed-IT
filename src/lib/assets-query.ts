@@ -51,7 +51,7 @@ const getCachedCategoryAssets = unstable_cache(
       where: { category: { code } },
       select: {
         // เฉพาะคอลัมน์ที่ตารางใช้จริง (เดิม include ดึงทุกคอลัมน์ของ Asset)
-        id: true, assetId: true, itemType: true, deviceName: true, brand: true, series: true,
+        id: true, assetId: true, previousAssetIds: true, itemType: true, deviceName: true, brand: true, series: true,
         serialNo: true, location: true, status: true, warrantyEnd: true, assignedDate: true,
         purchasePrice: true, remark: true, screenSize: true, dateAdded: true, imageUrl: true,
         department: { select: { name: true } },
@@ -108,6 +108,7 @@ const getCachedCategoryAssets = unstable_cache(
   const rows: CachedAssetRow[] = (assets as (typeof assets[number] & Rel)[]).map((a) => ({
     id: a.id,
     assetId: a.assetId,
+    previousAssetIds: a.previousAssetIds,
     itemType: a.itemType,
     deviceName: a.deviceName,
     brand: a.brand,
