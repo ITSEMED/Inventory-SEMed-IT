@@ -121,9 +121,9 @@ async function loadSourceData(year: number): Promise<SourceData> {
         department: { select: { name: true } },
       },
     }),
-    // ใบขอสิทธิ์ที่อนุมัติครบแล้ว + งานเปิดสิทธิ์ที่ต้องทำ
+    // ใบขอสิทธิ์ที่อนุมัติครบแล้ว + งานเปิดสิทธิ์ที่ต้องทำ (M1 ชุดเก่า) — ใบที่ลบเข้าถังขยะแล้วไม่นับ
     prisma.accessRequest.findMany({
-      where: { kind: "grant", createdAt: { gte: new Date(from.getTime() - 90 * 86400000), lte: to } },
+      where: { kind: "grant", deletedAt: null, createdAt: { gte: new Date(from.getTime() - 90 * 86400000), lte: to } },
       select: {
         id: true,
         steps: { select: { decidedAt: true, decision: true } },

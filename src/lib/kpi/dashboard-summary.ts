@@ -85,8 +85,9 @@ async function computeKpiMonthCard(): Promise<KpiMonthCard> {
   };
 }
 
-// cache สั้น เหมือนการ์ดสถิติอื่นบนหน้าแรก (getDashboardCounts) — ไม่ผูก revalidateTag เพราะการ์ดนี้
-// เป็นแค่ตัวเลขสรุปเสริม ไม่ต้องอัปเดตทันทีที่มีคนกรอก
+// ไม่ผูก revalidateTag เพราะการ์ดนี้เป็นแค่ตัวเลขสรุปเสริม ไม่ต้องอัปเดตทันทีที่มีคนกรอก
+// 10 นาที (เดิม 120 วิ): loadKpiYear() ดึงข้อมูลต้นทางทั้งปี (คำร้อง/เหตุขัดข้อง/งานกราฟิกทั้งปี) ทั้งที่การ์ดใช้แค่เดือนนี้
+// — ทำ loader แบบรายเดือนต้องแยกเส้นทางคำนวณงวดออกจาก loadKpiYear ซึ่งเสี่ยงให้ตัวเลขการ์ดกับหน้า /kpi ไม่ตรงกัน จึงยืด TTL แทน
 export const getCachedKpiMonthCard = unstable_cache(computeKpiMonthCard, ["kpi-month-card"], {
-  revalidate: 120,
+  revalidate: 600,
 });

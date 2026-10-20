@@ -1028,6 +1028,49 @@ test("สรุปทั้งปีคิดจากผลรวมค่า�
   assert.equal(Math.round((s.value ?? 0) * 100) / 100, 50.5);
 });
 
+test("M3 สรุปทั้งปี = ผลรวมนาทีทั้งปี ÷ จำนวนเหตุทั้งปี ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายเดือน · ค่ารายเดือนไม่เปลี่ยน", () => {
+  const sep = computePeriod({
+    metric: M3, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
+    // ก.ย. มีเหตุเดียว 60 นาที
+    auto: autoInput({ incidents: [{ category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 10, 0) }] }),
+  });
+  const OCT = { from: th(2026, 10, 1, 0, 0), to: th(2026, 10, 31, 23, 59) };
+  const oct = computePeriod({
+    metric: M3, period: { year: 2026, month: 10 }, stored: {}, now: th(2026, 11, 1, 9, 0),
+    // ต.ค. มี 3 เหตุ 10 นาทีทุกเหตุ
+    auto: autoInput({
+      range: OCT,
+      incidents: [5, 6, 7].map((d) => ({ category: "server" as const, detectedAt: th(2026, 10, d, 9, 0), actionStartedAt: th(2026, 10, d, 9, 10) })),
+    }),
+  });
+  assert.equal(sep.value, 60);
+  assert.equal(oct.value, 10);
+  assert.deepEqual(sep.meanParts, { sum: 60, count: 1 });
+  // (60 + 30) ÷ 4 = 22.5 — เฉลี่ยของค่าเฉลี่ยรายเดือนจะได้ (60 + 10) ÷ 2 = 35 ซึ่งให้น้ำหนักเหตุเดียวเท่ากับ 3 เหตุ
+  assert.equal(summarizeYear(M3, [sep, oct]).value, 22.5);
+});
+
+test("M3 สรุปทั้งปี: งวดที่ล็อกแล้วใช้ค่าที่ล็อก ถ่วงด้วยจำนวนเหตุจากข้อมูลสด · ไม่รู้จำนวน = ถอยกลับสูตรเดิม", () => {
+  const OCT = { from: th(2026, 10, 1, 0, 0), to: th(2026, 10, 31, 23, 59) };
+  const locked = computePeriod({
+    metric: M3, period: { year: 2026, month: 10 }, stored: {}, now: th(2026, 11, 1, 9, 0),
+    locked: { inputs: { network: 0, server: 2, cloud: 0 }, value: 40 },
+    auto: autoInput({
+      range: OCT,
+      incidents: [5, 6].map((d) => ({ category: "server" as const, detectedAt: th(2026, 10, d, 9, 0), actionStartedAt: th(2026, 10, d, 9, 10) })),
+    }),
+  });
+  assert.equal(locked.value, 40, "ค่าที่ล็อกไว้ต้องไม่เปลี่ยน");
+  assert.deepEqual(locked.meanParts, { sum: 80, count: 2 });
+  const sep = { period: PERIOD, inputs: { network: 1, server: 0, cloud: 0 }, value: 10, status: "pass" as const, meanParts: { sum: 10, count: 1 } };
+  // (10 + 80) ÷ 3 = 30
+  assert.equal(summarizeYear(M3, [sep, locked]).value, 30);
+  // งวดที่ไม่มี meanParts (เช่น ล็อกไว้แต่ข้อมูลสดถูกลบ) → เฉลี่ยของค่ารายเดือนแบบเดิม
+  const { meanParts: _drop, ...noParts } = locked;
+  assert.equal(summarizeYear(M3, [sep, noParts]).value, 25);
+  assert.equal(summarizeYear(M3, []).value, null);
+});
+
 // ── G1: design_ontime (ส่งงานกราฟิกตรงกำหนดที่ยืนยันไว้) ──────────────────────
 
 const G1 = metric({

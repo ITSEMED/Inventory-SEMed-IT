@@ -93,6 +93,9 @@ export type KpiPeriodResult = {
   /** เฉพาะงวดที่ล็อกแล้ว — ค่าที่คำนวณสดจากข้อมูลปัจจุบัน (ต่างจาก value ที่มาจาก snapshot เสมอ)
    *  ใช้แค่แสดงแบนเนอร์เทียบเลขใน dialog ห้ามหน้าไหนอื่นอ่านค่านี้ไปใช้แทน value */
   liveValue?: number | null;
+  /** เฉพาะ KPI แบบค่าเฉลี่ย (M3): ผลรวมนาทีและจำนวนเหตุที่นับเข้าค่าเฉลี่ยของงวดนี้ (value = sum ÷ count)
+   *  ให้ summarizeYear() คิดค่าทั้งปีจากผลรวมค่าดิบ ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายเดือน · ตัวเลขล้วน ผ่าน unstable_cache ได้ */
+  meanParts?: { sum: number; count: number };
 };
 
 /** ผลของ record หนึ่งแถวต่อ KPI งวดนั้น — ใช้แค่จัดสี/จัดกลุ่มใน UI ความจริงเต็มอยู่ที่ outcomeLabel
@@ -359,6 +362,8 @@ export type AutoResult = {
   extras?: KpiPeriodResult["extras"];
   recordCount?: number;
   records?: KpiRecord[];
+  /** สูตรแบบค่าเฉลี่ย (M3): ผลรวมและจำนวนที่หารกันเป็น value — ใช้สรุปทั้งปีจากค่าดิบ */
+  meanParts?: { sum: number; count: number };
 };
 
 /**
@@ -592,6 +597,7 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   return {
     inputs,
     value: avg,
+    meanParts: { sum: durations.reduce((a, b) => a + b, 0), count: durations.length },
     extras: extras.length ? extras : undefined,
     recordCount,
     records: input.withRecords ? buildRecords() : undefined,
@@ -956,6 +962,9 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
       recordCount: res.recordCount,
       records: res.records,
       liveValue: res.value !== undefined ? res.value : valueFromInputs(metric, res.inputs),
+      // ค่าที่ล็อกไว้คงเดิม (sum ÷ count = locked.value พอดี) — ยืมแค่ "จำนวนเหตุ" จากข้อมูลสดมาเป็นน้ำหนักตอนสรุปทั้งปี
+      // snapshot ไม่ได้เก็บจำนวนเหตุที่นับเข้าค่าเฉลี่ยไว้ (ช่องดิบ network/server/cloud รวมเหตุที่ยังไม่บันทึกเวลาด้วย)
+      meanParts: res.meanParts && locked.value != null ? { sum: locked.value * res.meanParts.count, count: res.meanParts.count } : undefined,
     };
   }
 
@@ -968,6 +977,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
   let recordCount: number | undefined;
   let records: KpiRecord[] | undefined;
   let autoKeys: string[] | undefined;
+  let meanParts: KpiPeriodResult["meanParts"];
 
   const source = findAutoSource(metric.autoSourceKey);
   if (source && args.auto) {
@@ -1001,6 +1011,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     extras = res.extras;
     recordCount = res.recordCount;
     records = res.records;
+    meanParts = res.meanParts;
   }
 
   if (metric.valueMode !== "auto") value = valueFromInputs(metric, inputs);
@@ -1022,7 +1033,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     status = "annual_target";
   }
 
-  return { period, inputs, value, status, reason, autoKeys, extras, recordCount, records };
+  return { period, inputs, value, status, reason, autoKeys, extras, recordCount, records, meanParts };
 }
 
 function isBefore(p: KpiPeriod, at: { year: number; month: number }): boolean {
@@ -1045,8 +1056,16 @@ export function summarizeYear(
   if (metric.valueMode === "sum" || metric.valueMode === "input") {
     return { inputs, value: valueFromInputs(metric, inputs) };
   }
-  const vals = results.map((r) => r.value).filter((v): v is number => v != null);
-  return { inputs, value: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null };
+  const valued = results.filter((r) => r.value != null);
+  if (valued.length === 0) return { inputs, value: null };
+  // ค่าเฉลี่ยทั้งปี (M3) = ผลรวมนาทีทั้งปี ÷ จำนวนเหตุทั้งปี (ผู้ใช้ตัดสิน) — เฉลี่ยของค่าเฉลี่ยรายเดือนให้น้ำหนัก
+  // เดือนที่มีเหตุ 1 ครั้งเท่ากับเดือนที่มี 20 ครั้ง · ถ้ามีงวดไหนไม่รู้จำนวนเหตุ (ล็อกไว้แต่ข้อมูลสดถูกลบไป) ถอยกลับไปสูตรเดิม
+  if (valued.every((r) => r.meanParts && r.meanParts.count > 0)) {
+    let sum = 0, count = 0;
+    for (const r of valued) { sum += r.meanParts!.sum; count += r.meanParts!.count; }
+    return { inputs, value: sum / count };
+  }
+  return { inputs, value: valued.reduce((a, r) => a + r.value!, 0) / valued.length };
 }
 
 export { DEFAULT_BUSINESS_HOURS, businessMinutesBetween };
