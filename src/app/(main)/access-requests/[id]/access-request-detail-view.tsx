@@ -388,12 +388,13 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             สำหรับผู้ตรวจ ISO · templateVersion = เวอร์ชันสายอนุมัติที่ snapshot ไว้ตอนสร้างคำขอ */}
         {(decided.length > 0 || req.templateVersion != null) && (
           <details className="nx-card nxr-other">
-            <summary><b>หลักฐานการอนุมัติ</b><span>สำหรับผู้ตรวจ ISO · ช่องทาง เวลา และที่อยู่ IP ของแต่ละขั้น</span></summary>
+            <summary><b>หลักฐานการอนุมัติ</b><span>สำหรับผู้ตรวจ ISO · ผู้อนุมัติ ตำแหน่ง ช่องทาง เวลา และที่อยู่ IP ของแต่ละขั้น</span></summary>
             <div className="in">
               <ul className="nxp-iso">
                 {decided.map((s) => (
                   <li key={s.id}>
-                    <b>ขั้นที่ {s.stepNo} · {s.decidedByName ?? "ไม่ได้บันทึกชื่อ"}</b>
+                    {/* ตำแหน่ง: snapshot ตอนกด ถ้าไม่มีใช้ตำแหน่งที่พิมพ์ในฟอร์ม — ลำดับเดียวกับ access-request-form-specs.ts */}
+                    <b>ขั้นที่ {s.stepNo} · {s.decidedByName ?? "ไม่ได้บันทึกชื่อ"}{(s.decidedByTitle ?? s.printedTitle) && <> · {s.decidedByTitle ?? s.printedTitle}</>}</b>
                     <em>{fmt(s.decidedAt)}</em>
                     <span>
                       {s.decidedVia === "link" ? "ผ่านลิงก์เฉพาะกิจ" : s.decidedVia === "app" ? "ผ่านการเข้าสู่ระบบ" : "ไม่ระบุช่องทาง"}
