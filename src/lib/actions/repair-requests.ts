@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import type { RepairCommentItem } from "@/components/repairs/repair-comments";
 import { openRepair, deleteRepairTicket } from "./repairs";
 import { issueStock } from "./stock";
-import { pickBulkTargets } from "./repair-requests.pure";
+import { pickBulkTargets, requestStatusChangeError } from "./repair-requests.pure";
 import type { RequestPriority, RequestStatus } from "@prisma/client";
 import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
@@ -106,7 +106,11 @@ async function syncRequestPause(
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:update");
-    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true, resolutionNote: true } });
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true, resolutionNote: true, deletedAt: true } });
+    const guard = requestStatusChangeError(before, status);
+    if (guard) return { success: false, error: guard };
+    // สถานะเดิมอยู่แล้ว → ไม่ทำอะไร (กดปิดซ้ำเคยประทับ closedAt ใหม่ + ล้างธงผู้แจ้งยืนยัน ทำให้ KPI M2 ขยับ)
+    if (before?.status === status) return { success: true };
     // "รออะไหล่" มีความหมายเฉพาะงานที่ต้องสั่งของ (ใบซ่อม IT) — คำร้อง HIS/CRM ไม่มีทางเข้าสถานะนี้ได้
     if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
       return { success: false, error: "สถานะ \"รออะไหล่\" ใช้ได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
@@ -498,12 +502,15 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
     const op = await requireCap("repair:update");
     if (ids.length === 0) return { success: true, done: 0, skipped: 0 };
     if (ids.length > BULK_MAX) return { success: false, done: 0, skipped: 0, error: `เลือกได้ไม่เกิน ${BULK_MAX} รายการต่อครั้ง` };
+    // type กันไว้แล้ว แต่ action เรียกตรงได้ — "ส่งซ่อมอยู่" ต้องผ่านการเปิดใบซ่อมเท่านั้น
+    if ((status as string) === "converted") return { success: false, done: 0, skipped: 0, error: "ตั้งสถานะ \"ส่งซ่อมอยู่\" ได้จากการเปิดใบซ่อมเท่านั้น" };
 
     const rows = await prisma.repairRequest.findMany({
       where: { id: { in: ids }, deletedAt: null },
       select: { id: true, status: true, requestNo: true, respondedAt: true, streamId: true, resolutionNote: true },
     });
-    let targets = new Set(pickBulkTargets(rows, "status"));
+    // ข้ามแถวที่อยู่สถานะปลายทางอยู่แล้ว — ปิดซ้ำห้ามประทับ closedAt ใหม่ (ดู pickBulkTargets)
+    let targets = new Set(pickBulkTargets(rows, "status", status));
     // เหมือนกับ updateRequestStatus เดี่ยว — "รออะไหล่" ใช้ได้เฉพาะคำร้อง IT support
     if (status === "waiting_parts") {
       const nonIt = new Set(rows.filter((r) => r.streamId !== IT_SUPPORT_STREAM_ID).map((r) => r.id));
