@@ -106,6 +106,8 @@ export async function uploadAssetPhoto(assetId: number, formData: FormData): Pro
     await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: asset.imageUrl ? "เปลี่ยนรูปประจำเครื่อง" : "เพิ่มรูปประจำเครื่อง" });
 
     revalidatePath("/assets/item/[assetId]", "page");
+    // ตารางอุปกรณ์แสดงรูปย่อ และครอบ unstable_cache — ต้องล้างแท็กคู่กัน
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -120,6 +122,7 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: null } });
     if (asset.imageUrl) await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: "ลบรูปประจำเครื่อง" });
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -779,13 +782,15 @@ export async function uploadBudgetProjectAttachment(projectId: number, formData:
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
     const { email } = await requireCap("budget:create");
+    // ตรวจโครงการก่อนอัปโหลด — เดิมแนบไฟล์เข้าโครงการที่อยู่ในถังขยะได้ (และอัปโหลดไฟล์ไปก่อนแล้วค่อยหา)
+    const project = await prisma.budgetProject.findUnique({ where: { id: projectId, deletedAt: null }, select: { name: true } });
+    if (!project) return { ok: false, error: "ไม่พบโครงการ" };
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `budget-projects/${projectId}/attachments/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
     await prisma.budgetProjectAttachment.create({
       data: { projectId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
-    const project = await prisma.budgetProject.findUnique({ where: { id: projectId }, select: { name: true } });
     await logAudit({ entity: "budget_project", entityId: projectId, action: "update", byEmail: email, summary: `แนบไฟล์ในโครงการ "${project?.name ?? projectId}": ${file.name.slice(0, 120)}` });
     revalidatePath("/budget/projects");
     return { ok: true };

@@ -450,6 +450,8 @@ export async function offboardEmployee(input: {
     for (const phone of returned.sims) {
       await logAudit({ entity: "sim", entityRef: phone, action: "update", byEmail: email, summary: "คืนซิมเป็นสำรอง (พนักงานลาออก)" });
     }
+    // returnOffboardingItems (lib/employees/offboard.ts) อยู่นอกไฟล์ action จึงล้างแท็กเองไม่ได้ — ล้างที่นี่
+    if (returned.assets.length > 0) revalidateAssetPages();
 
     // วันพ้นสภาพถึงแล้ว (วันนี้หรือย้อนหลัง) = ปิดบัญชีทันที · วันข้างหน้าให้ cron รายวันปิด
     if (input.resignDate <= todayISOInThailand()) {

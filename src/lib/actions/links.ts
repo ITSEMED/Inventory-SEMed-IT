@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireAuth } from "./_session";
 import { wouldCreateCycle } from "@/lib/assets/link-cycle";
@@ -41,6 +42,7 @@ export async function linkAssetToParent(input: {
     await logAudit({ entity: "asset", entityId: input.parentAssetId, entityRef: parentRef, action: "update", byEmail: email, summary: `ผูกอุปกรณ์ ${child.assetId} เข้ากับเครื่องนี้` });
     await logAudit({ entity: "asset", entityId: input.childAssetId, entityRef: child.assetId, action: "update", byEmail: email, summary: `ผูกเข้ากับ ${parentRef ?? "อุปกรณ์หลัก"}` });
     for (const p of input.revalidatePaths ?? []) revalidatePath(p);
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -67,6 +69,7 @@ export async function unlinkDevice(input: {
       await logAudit({ entity: "asset", entityId: input.childAssetId, entityRef: before.assetId, action: "update", byEmail: email, summary: `ยกเลิกการผูกกับ ${parentRef ?? "อุปกรณ์หลัก"}` });
     }
     for (const p of input.revalidatePaths ?? []) revalidatePath(p);
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

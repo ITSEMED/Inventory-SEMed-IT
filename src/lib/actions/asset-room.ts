@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -114,6 +115,7 @@ export async function bulkAssignRoomByDepartment(input: {
     }
 
     revalidatePath("/assets");
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidatePath("/network/floorplan");
     revalidatePath("/rooms");
     return { success: true, count: res.count };
@@ -156,6 +158,7 @@ export async function assignAssetsToRoom(assetIds: string[], floorRoomId: number
     }
 
     revalidatePath("/assets");
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidatePath("/network/floorplan");
     revalidatePath("/rooms");
     return { success: true, count: res.count };
@@ -185,6 +188,7 @@ export async function setAssetRoom(assetId: number, floorRoomId: number | null):
     await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary });
 
     revalidatePath(`/assets/item/${asset.assetId}`);
+    updateTag(PAGE_CACHE_TAGS.assets);
     revalidatePath("/rooms");
     return { success: true };
   } catch (e) {

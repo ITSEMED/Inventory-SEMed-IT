@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -109,4 +110,5 @@ export async function listLegacyLocations(branchId: number): Promise<{ label: st
 function revalidateBranchLocations() {
   revalidatePath("/settings/sites");
   revalidatePath("/assets", "layout");
+  updateTag(PAGE_CACHE_TAGS.assets);
 }

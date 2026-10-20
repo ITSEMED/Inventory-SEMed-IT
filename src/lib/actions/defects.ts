@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -44,6 +45,7 @@ export async function deleteDefectEntry(movementId: number, reason?: string): Pr
     });
     revalidatePath("/defects");
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -102,6 +104,7 @@ export async function updateDefectEntry(input: {
     });
     revalidatePath("/defects");
     revalidatePath("/assets/item/[assetId]", "page");
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
