@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Sidebar } from "@/components/layout/sidebar";
 import { getOperator, operatorCaps } from "@/lib/actions/_session";
 import { deniedPrefixes } from "@/lib/nav-view-caps";
@@ -15,6 +16,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   // จำนวนครั้งที่ผู้ใช้กดเปลี่ยนหน้า — เดิมมี 2 Prisma query + 2 Supabase Storage call
   // ตอนนี้เหลือ 1 query (getOperator, cache ต่อ request อยู่แล้ว) + Storage ที่ cache ข้าม request
   // (การ์ดต้อนรับย้ายไปให้ client ดึงเองตอนจะโชว์จริง — ดู WelcomeToast)
+  // หน้าใต้ (main) ต้อง render ต่อคำขอจริงเสมอ — เดิมบางหน้า (เช่น /assistant) ถูก prerender ตอน build ด้วย getOperator() ว่าง
+  // (headers() โยน error ตอน prerender แล้ว getOperator กลืนไว้) ซึ่งชนกับด่านด้านล่าง
+  await connection();
   const op = await getOperator();
   // ด่านกลางของทุกหน้าใต้ (main): proxy ตรวจแค่ "มี session Supabase" — บัญชีที่ถูกปิดใช้งาน/ไม่มี AppUser
   // (เช่น ลาออกแล้ว หรือเข้าด้วย SSO โดยไม่มีบัญชีในระบบ) เดิมยังเปิดหน้าที่ไม่มี <RequireView> ได้ (dashboard, รายงาน, /settings)
