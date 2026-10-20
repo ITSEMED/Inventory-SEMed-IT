@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowRight, Check, Printer, Tag } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -44,7 +43,6 @@ export function RecodeAssetButton({ asset, departments }: {
   const [name, setName] = useState("");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [done, setDone] = useState<string | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   // เลขที่เสนอตามแผนกที่เลือก — ถ้าผู้ใช้พิมพ์รหัสเองแล้ว ไม่ทับ
@@ -65,17 +63,16 @@ export function RecodeAssetButton({ asset, departments }: {
   }, [open, deptId, asset.id, codeTouched]);
 
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const isDirty = open && !done && (codeTouched || name !== "" || reason !== "" || deptId !== String(asset.departmentId ?? ""));
+  const isDirty = open && (codeTouched || name !== "" || reason !== "" || deptId !== String(asset.departmentId ?? ""));
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   function reset() {
     setDeptId(asset.departmentId ? String(asset.departmentId) : ""); setCode(""); setCodeTouched(false);
-    setSuggestion(null); setName(""); setReason(""); setErrors({}); setDone(null);
+    setSuggestion(null); setName(""); setReason(""); setErrors({});
   }
   function close(v: boolean) {
     if (v) { setOpen(true); return; }
     setOpen(false);
-    if (done) router.replace(`/assets/item/${encodeURIComponent(done)}`);
     reset();
   }
   const clearError = (k: string) => setErrors((p) => (p[k] ? { ...p, [k]: "" } : p));
@@ -99,7 +96,9 @@ export function RecodeAssetButton({ asset, departments }: {
         return;
       }
       toast.success(`เปลี่ยนรหัสแล้ว ${asset.assetId} → ${r.newAssetId}`);
-      setDone(r.newAssetId);
+      // หน้าเดิม (รหัสเก่า) ใช้ไม่ได้แล้ว — ไปหน้ารหัสใหม่ ซึ่งแสดงแถบ "เปลี่ยนรหัสแล้ว · พิมพ์ป้ายใหม่" จาก ?recoded=
+      setOpen(false);
+      router.replace(`/assets/item/${encodeURIComponent(r.newAssetId)}?recoded=${encodeURIComponent(asset.assetId)}`);
     });
   }
 
@@ -111,27 +110,13 @@ export function RecodeAssetButton({ asset, departments }: {
       <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Tag className="h-3.5 w-3.5" aria-hidden="true" /> เปลี่ยนรหัส
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { if (!pending) (done ? close(o) : guardClose(o, close)); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, close); }}>
         <DialogContent className={`${NX_DLG} max-h-[85dvh] overflow-y-auto sm:max-w-2xl`}>
           <DialogHeader>
             <DialogTitle>เปลี่ยนรหัสทรัพย์สิน</DialogTitle>
             <DialogDescription>ใช้เมื่อเครื่องย้ายไปแผนกอื่นถาวร หรือแผนกเดิมถูกยุบรวม ให้รหัสเรียงต่อกับแผนกใหม่ ประวัติทั้งหมดของเครื่องตามไปด้วย</DialogDescription>
           </DialogHeader>
 
-          {done ? (
-            <div className="grid gap-4">
-              <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-3 rounded-2xl border border-primary/40 bg-primary/[0.07] p-4 text-sm text-muted-foreground">
-                <Check className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
-                <span><b className="font-medium text-foreground">เปลี่ยนรหัสแล้ว {asset.assetId} → {done}</b> · พิมพ์ป้ายใหม่ไปติดเครื่องได้เลย ป้ายเก่ายังสแกนเจอเครื่องนี้</span>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => close(false)}>เปิดหน้าเครื่อง</Button>
-                <Button asChild variant="primary" className="gap-1.5">
-                  <Link href={`/assets/labels?preselect=${encodeURIComponent(done)}`}><Printer className="h-4 w-4" aria-hidden="true" /> พิมพ์ป้ายใหม่</Link>
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : (
           <form onSubmit={submit} className="contents">
             <div className="grid gap-4">
               <FormErrorSummary ref={summaryRef} errors={errors} />
@@ -199,7 +184,6 @@ export function RecodeAssetButton({ asset, departments }: {
               <Button type="submit" variant="primary" loading={pending} className="gap-1.5"><Tag className="h-4 w-4" aria-hidden="true" /> เปลี่ยนรหัส</Button>
             </DialogFooter>
           </form>
-          )}
         </DialogContent>
       </Dialog>
       {confirmDialog}

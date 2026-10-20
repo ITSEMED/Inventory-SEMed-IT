@@ -140,9 +140,9 @@ function MaintenanceHistoryCard({
   );
 }
 
-export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string; edit?: string }> }) {
+export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string; edit?: string; recoded?: string }> }) {
   const { assetId } = await params;
-  const { repair: repairParam, edit: editParam } = await searchParams;
+  const { repair: repairParam, edit: editParam, recoded: recodedParam } = await searchParams;
   const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([
     hasCap("asset:update"),
     hasCap("asset:delete"),
@@ -626,6 +626,15 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                   <Link className="nxai-back" href={assetCategoryHref(asset.category.code) ?? "/assets/computers"}>
                     <ChevronLeft aria-hidden="true" />{asset.category.nameTh}
                   </Link>
+                  {/* เพิ่งเปลี่ยนรหัส (recode-asset-button.tsx พามาที่นี่พร้อม ?recoded=รหัสเดิม) — ชี้ไปพิมพ์ป้ายใหม่ทันที */}
+                  {recodedParam && asset.previousAssetIds.includes(recodedParam) && (
+                    <div role="status" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-primary/40 bg-primary/[0.07] px-4 py-3 text-sm text-muted-foreground">
+                      <span className="min-w-0 flex-1"><b className="font-medium text-foreground">เปลี่ยนรหัสแล้ว {recodedParam} → {asset.assetId}</b> · พิมพ์ป้ายใหม่ไปติดเครื่อง ป้ายเก่ายังสแกนเจอเครื่องนี้</span>
+                      <Link href={`/assets/labels?preselect=${encodeURIComponent(asset.assetId)}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border-strong px-4 font-medium text-foreground hover:bg-foreground/[0.06]">
+                        พิมพ์ป้ายใหม่
+                      </Link>
+                    </div>
+                  )}
                   <header className="nxai-head">
                     <div className="nxai-id">
                       <h2 className="nxai-name">{headName}</h2>
