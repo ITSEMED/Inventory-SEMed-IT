@@ -54,6 +54,9 @@
   --nx-spot: rgb(40 90 200 / 0.05);
   --nx-spot-edge: rgb(40 90 200 / 0.42);
   --nx-top-hi: rgb(255 255 255 / 0.9);
+  /* สีประจำบริการ (HSL) ของการ์ดบน /service — ใช้ร่วมกับป๊อปอัปคำร้องใหม่กลางจอ (nx-shell.css .nxca-) · ย้ายมาจาก service-hub-nx.css */
+  --nxhb-repair: 28 90% 31%; --nxhb-his: 185 75% 26%; --nxhb-crm: 95 60% 26%; --nxhb-facility: 215 28% 34%; --nxhb-design: 330 62% 40%;
+  --nxhb-procurement: 262 52% 48%; --nxhb-loan: 160 84% 25%; --nxhb-access: 214 82% 40%; --nxhb-idea: 52 85% 26%;
 }
 .nasx {
   /* กล่องของหน้าในธีมนี้ = ระนาบเดียวกับ shell ไม่มีกรอบ/พื้นของตัวเอง (พื้นและแสงเรืองด้านบนอยู่ที่ .nxs-main) */
@@ -102,6 +105,8 @@
   --nx-spot: rgb(255 255 255 / 0.055);
   --nx-spot-edge: rgb(255 255 255 / 0.42);
   --nx-top-hi: rgb(255 255 255 / 0.16);
+  --nxhb-repair: 38 92% 50%; --nxhb-his: 185 70% 48%; --nxhb-crm: 95 55% 50%; --nxhb-facility: 215 25% 70%; --nxhb-design: 330 80% 68%;
+  --nxhb-procurement: 262 55% 68%; --nxhb-loan: 160 84% 39%; --nxhb-access: 217 91% 60%; --nxhb-idea: 50 90% 52%;
 }
 .nasx * { box-sizing: border-box; }
 .nasx :where(h2, p, ul) { margin: 0; padding: 0; }

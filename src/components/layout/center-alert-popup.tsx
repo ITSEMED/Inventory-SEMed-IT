@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X, Ticket, HeartPulse, Building2, Contact, Palette, type LucideIcon } from "lucide-react";
+import { X, ArrowRight } from "lucide-react";
 import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
-import { POPUP_CATEGORY_META, type PopupAccent, type PopupCategoryKey } from "@/lib/notify-popup";
-import { cn } from "@/lib/utils";
+import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
+import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 
 /**
  * ป๊อปอัปกลางจอ เด้งเองเมื่อมีคำร้อง/งานใหม่เข้ามาในหมวดที่ผู้ใช้คนนี้เปิดไว้ (ตั้งได้ที่ /profile) —
@@ -25,32 +25,19 @@ import { cn } from "@/lib/utils";
  * SVG ที่คุมได้แน่นอนเหมือนไอคอนที่เหลือทั้งแอป (2) hover/focus แล้วนาฬิกา auto-dismiss หยุดนับ — อ่าน
  * เนื้อหา 2 บรรทัดที่ยาวขึ้นได้ทันโดยไม่ต้องรีบ (3) เคารพ prefers-reduced-motion — ตัด entrance
  * animation กับแถบนับถอยหลังออกให้คนที่ตั้งค่านี้ไว้ (toast ยังหายตรงเวลาเดิม แค่ไม่มีแอนิเมชัน)
+ *
+ * 2569-10-20 ย้ายเข้าธีม nx (แบบ A docs/mockups/center-alert-nx-minimal.html ผู้ใช้เลือก) — หน้าตาอยู่ที่
+ * nx-shell.css (.nxca-) · ไอคอนและสีของแต่ละใบมาจากการ์ดบริการบน /service ที่หมวดนั้นตรงกัน
+ * (POPUP_CATEGORY_META[key].service → PUBLIC_SERVICES.icon + --nxhb-<บริการ>) ผู้ใช้ขอให้สีตรงกับ /service
  */
 
 type Toast = {
-  id: string; key: PopupCategoryKey; accent: PopupAccent; label: string; href: string;
+  id: string; key: PopupCategoryKey; service: ServiceKey; label: string; goLabel: string; href: string;
   diff: number; name: string; detail: string;
 };
 
-const AUTO_DISMISS_MS = 15_000; // ต้องตรงกับ animate-toast-shrink ใน tailwind.config.ts เสมอ
+const AUTO_DISMISS_MS = 15_000; // ต้องตรงกับ nxca-shrink ใน nx-shell.css เสมอ
 const MAX_VISIBLE = 3;
-
-const ACCENT: Record<PopupAccent, { icon: string; btn: string; bar: string }> = {
-  primary: { icon: "bg-primary/15 text-primary", btn: "bg-primary/15 text-primary border-primary/30 hover:bg-primary/25", bar: "bg-primary" },
-  sky:     { icon: "bg-sky/15 text-sky",         btn: "bg-sky/15 text-sky border-sky/30 hover:bg-sky/25",                 bar: "bg-sky" },
-  warm:    { icon: "bg-warm/15 text-warm",       btn: "bg-warm/15 text-warm border-warm/30 hover:bg-warm/25",             bar: "bg-warm" },
-  violet:  { icon: "bg-violet/15 text-violet",   btn: "bg-violet/15 text-violet border-violet/30 hover:bg-violet/25",     bar: "bg-violet" },
-};
-
-/** ไอคอนต่อหมวด — เลือกให้สื่อความหมายเฉพาะเจาะจงกว่า Inbox ทั่วไปที่ registry.ts ใช้ (กระดิ่ง/บอร์ด
- *  แยกด้วย label+href อยู่แล้ว แต่ป๊อปอัปนี้ต้องแยกด้วยสายตาไวๆ ระหว่างซ้อนกันหลายใบ) */
-const ICON: Record<PopupCategoryKey, LucideIcon> = {
-  pendingRequests: Ticket,
-  hisPendingRequests: HeartPulse,
-  crmPendingRequests: Contact,
-  facilityPendingRequests: Building2,
-  designPendingRequests: Palette, // ตัวเดียวกับที่ registry.ts ใช้กับ designPendingRequests อยู่แล้ว
-};
 
 /** ตัวจับเวลาที่ pause/resume ได้จริง (ไม่ใช่แค่ setTimeout เดียวจบ) — เก็บ remaining ms ไว้ตอน pause
  *  แล้วนับต่อจากตรงนั้นตอน resume แทนที่จะรีเซ็ตเป็น AUTO_DISMISS_MS ใหม่ */
@@ -115,8 +102,9 @@ export function CenterAlertPopupHost() {
           additions.push({
             id: `${item.key}-${item.unreadCount}-${Date.now()}`,
             key: item.key,
-            accent: meta.accent,
+            service: meta.service,
             label: item.label,
+            goLabel: meta.goLabel,
             href: item.href,
             diff: item.unreadCount - before,
             name: item.latest?.name ?? "",
@@ -144,14 +132,9 @@ export function CenterAlertPopupHost() {
   if (toasts.length === 0) return null;
 
   return (
-    <div
-      className="pointer-events-none fixed inset-0 z-[95] flex flex-col items-center justify-center gap-3 px-4"
-      aria-live="polite"
-    >
+    <div className="nxca" aria-live="polite">
       {toasts.map((t) => {
-        const a = ACCENT[t.accent];
-        const Icon = ICON[t.key];
-        const sub = [t.name, t.detail].filter(Boolean).join(" · ");
+        const Icon = PUBLIC_SERVICES[t.service].icon;
         const paused = pausedIds.has(t.id);
         return (
           <div
@@ -165,48 +148,34 @@ export function CenterAlertPopupHost() {
               timers.resume(t.id);
               setPausedIds((cur) => { const next = new Set(cur); next.delete(t.id); return next; });
             }}
-            className="surface-menu pointer-events-auto w-full max-w-[28rem] rounded-2xl border border-border/80 p-5 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_46px_-18px_hsl(var(--primary)/0.35)] shadow-2xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+            className={paused ? "nxca-card paused" : "nxca-card"}
+            data-s={t.service}
           >
-            <div className="flex items-start gap-3">
-              <span className={cn("flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px]", a.icon)}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+            <div className="nxca-h">
+              <span className="nxca-ic">
+                <Icon strokeWidth={1.6} aria-hidden="true" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-manrope text-base font-bold tracking-tight text-foreground">{t.label}</p>
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                  {sub || (t.diff > 1 ? `เข้ามาใหม่ ${t.diff} รายการ` : "เข้ามาใหม่ 1 รายการ")}
-                </p>
-                {t.diff > 1 && sub && (
-                  <p className="mt-0.5 text-2xs text-muted-foreground">และอีก {t.diff - 1} รายการ</p>
-                )}
-                <div className="mt-4 flex items-stretch gap-2">
-                  <Link
-                    href={t.href}
-                    onClick={() => dismiss(t.id)}
-                    className={cn(
-                      "flex h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[11px] border text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                      a.btn
-                    )}
-                  >
-                    ไปดู <span aria-hidden="true">→</span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => dismiss(t.id)}
-                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[11px] border border-border text-muted-foreground transition-colors hover:border-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    aria-label="ปิด"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+              <div className="min-w-0">
+                <div className="nxca-k"><i aria-hidden="true" />เข้ามาใหม่ · {t.diff} รายการ</div>
+                <p className="nxca-t">{t.label}</p>
               </div>
             </div>
-            <div className="mt-4 h-[3px] overflow-hidden rounded-full bg-foreground/[0.08]">
-              <span
-                className={cn("block h-full w-full origin-left motion-safe:animate-toast-shrink", a.bar)}
-                style={paused ? { animationPlayState: "paused" } : undefined}
-              />
+            {(t.name || t.detail) && (
+              <div className="nxca-who">
+                {t.name && <b>{t.name}</b>}
+                {t.detail && <span>{t.detail}</span>}
+              </div>
+            )}
+            {t.diff > 1 && (t.name || t.detail) && <p className="nxca-more">และอีก {t.diff - 1} รายการ</p>}
+            <div className="nxca-act">
+              <Link href={t.href} onClick={() => dismiss(t.id)} className="nxca-go">
+                {t.goLabel} <ArrowRight strokeWidth={1.8} aria-hidden="true" />
+              </Link>
+              <button type="button" onClick={() => dismiss(t.id)} className="nxca-x" aria-label={`ปิดแจ้งเตือน${t.label}`}>
+                <X strokeWidth={1.8} aria-hidden="true" />
+              </button>
             </div>
+            <span className="nxca-bar" aria-hidden="true"><i /></span>
           </div>
         );
       })}

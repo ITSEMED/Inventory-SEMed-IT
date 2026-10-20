@@ -227,3 +227,41 @@
 .nxs-find-pop [role="option"] span span:first-child { font-size: 14px; font-weight: 500; }
 .nxs-find-pop [role="option"] span span + span { font-size: 13px; color: var(--nx-muted); }
 .nxs-find-empty { padding: 18px 12px; text-align: center; font-size: 13.5px; color: var(--nx-muted); }
+
+/* ───────── ป๊อปอัปคำร้อง/งานใหม่กลางจอ (center-alert-popup.tsx) — แบบ A docs/mockups/center-alert-nx-minimal.html ─────────
+   วาดใต้ .app-root.nxs (ไม่ portal) จึงใช้ --nx-* และ --nxhb-* ได้ · สีของแต่ละใบ = การ์ดบริการบน /service
+   (สูตรเดียวกับ .nxhb-row: --nxhb-<บริการ> ผสม --nx-soft 62%) — สีบอกช่องรับงาน มีชื่อหมวดกำกับเสมอ
+   แถบนับเวลา 15 วิ ต้องตรงกับ AUTO_DISMISS_MS · หยุดนับระหว่างชี้/โฟกัส (คลาส .paused จากคอมโพเนนต์) */
+.nxca { position: fixed; inset: 0; z-index: 95; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px; overflow: hidden; }
+.nxca-card { pointer-events: auto; position: relative; flex: none; width: min(28rem, 100%); padding: 18px 18px 0; border-radius: 22px; overflow: hidden;
+  --t: color-mix(in srgb, hsl(var(--h)) 62%, var(--nx-soft));
+  border: 1px solid color-mix(in srgb, var(--t) 22%, var(--nx-line-hi)); background: linear-gradient(180deg, color-mix(in srgb, var(--t) 6%, var(--nx-surface)), var(--nx-surface) 60%);
+  box-shadow: var(--nx-sh-pop); color: var(--nx-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; animation: nxca-in .22s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes nxca-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+.nxca-card[data-s="repair"] { --h: var(--nxhb-repair); } .nxca-card[data-s="his"] { --h: var(--nxhb-his); }
+.nxca-card[data-s="crm"] { --h: var(--nxhb-crm); } .nxca-card[data-s="facility"] { --h: var(--nxhb-facility); }
+.nxca-card[data-s="design"] { --h: var(--nxhb-design); }
+.nxca-h { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.nxca-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--t); border: 1px solid color-mix(in srgb, var(--t) 38%, transparent); background: color-mix(in srgb, var(--t) 10%, transparent); }
+.nxca-ic svg { width: 20px; height: 20px; }
+.nxca-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--nx-muted); font-family: var(--nx-mono); letter-spacing: .02em; }
+.nxca-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 22%, transparent); animation: nx-breathe 2.4s ease-in-out infinite; }
+.nxca-t { margin: 2px 0 0; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxca-who { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--nx-w) / 0.045); border: 1px solid var(--nx-line); min-width: 0; }
+.nxca-who b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxca-who span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; color: var(--nx-soft); }
+.nxca-more { margin: 6px 0 0; font-size: 13px; color: var(--nx-muted); }
+.nxca-act { display: flex; gap: 8px; margin: 14px 0 16px; }
+.nxca-go { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; font-weight: 500; text-decoration: none; text-align: center; box-shadow: var(--nx-sh-btn); transition: opacity .15s; }
+.nxca-go:hover { opacity: .88; }
+.nxca-go svg { width: 16px; height: 16px; }
+.nxca-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-muted); cursor: pointer; transition: background .15s, color .15s; }
+.nxca-x:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxca-x svg { width: 16px; height: 16px; }
+.nxca-card :is(a, button):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxca-bar { display: block; height: 3px; margin: 0 -18px; background: rgb(var(--nx-w) / 0.07); }
+.nxca-bar i { display: block; height: 100%; background: var(--t); transform-origin: left; animation: nxca-shrink 15s linear forwards; }
+.nxca-card.paused .nxca-bar i { animation-play-state: paused; }
+@keyframes nxca-shrink { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nxca-card, .nxca-k i { animation: none; } .nxca-bar { display: none; } }
+@media (max-width: 420px) { .nxca-card { padding: 16px 16px 0; } .nxca-bar { margin: 0 -16px; } .nxca-h { gap: 12px; } }

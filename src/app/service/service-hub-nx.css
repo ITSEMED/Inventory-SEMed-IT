@@ -53,13 +53,9 @@
 
 /* ── บริการ: ป้ายแยกใบ สีประจำบริการชุดเดียวกับหน้าฟอร์มปลายทาง (globals.css --warm/--teal/--lime/--magenta/--violet/--primary/--sky/--gold) ──
    สีในหน้านี้บอกว่าเป็นบริการไหน ไม่ใช่สถานะ · ทุกป้ายมีไอคอนและชื่อกำกับ ไม่สื่อด้วยสีอย่างเดียว */
-.nasx .nxhb-svc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
-  --nxhb-ink: #ffffff;
-  --nxhb-repair: 28 90% 31%; --nxhb-his: 185 75% 26%; --nxhb-crm: 95 60% 26%; --nxhb-facility: 215 28% 34%; --nxhb-design: 330 62% 40%;
-  --nxhb-procurement: 262 52% 48%; --nxhb-loan: 160 84% 25%; --nxhb-access: 214 82% 40%; --nxhb-idea: 52 85% 26%; }
-.dark .nasx .nxhb-svc { --nxhb-ink: #0a0c0f;
-  --nxhb-repair: 38 92% 50%; --nxhb-his: 185 70% 48%; --nxhb-crm: 95 55% 50%; --nxhb-facility: 215 25% 70%; --nxhb-design: 330 80% 68%;
-  --nxhb-procurement: 262 55% 68%; --nxhb-loan: 160 84% 39%; --nxhb-access: 217 91% 60%; --nxhb-idea: 50 90% 52%; }
+/* ค่าสีของแต่ละบริการ (--nxhb-repair … --nxhb-idea) ย้ายไป nx-theme.css (.nasx, .nxs) — ป๊อปอัปคำร้องใหม่กลางจอใช้ชุดเดียวกัน */
+.nasx .nxhb-svc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; --nxhb-ink: #ffffff; }
+.dark .nasx .nxhb-svc { --nxhb-ink: #0a0c0f; }
 .nasx .nxhb-grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .nasx .nxhb-grp h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding-inline: 4px; font-size: 18px; font-weight: 600; color: var(--nx-text); letter-spacing: -0.005em; }
 .nasx .nxhb-grp h2 small { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; }

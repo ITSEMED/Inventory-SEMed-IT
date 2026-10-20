@@ -1,0 +1,144 @@
+<meta charset="utf-8">
+<title>ป๊อปอัปคำร้องใหม่ nx แบบ A</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>document.documentElement.classList.add("dark");</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup: ป๊อปอัปกลางจอเมื่อมีคำร้อง/งานใหม่เข้ามา (components/layout/center-alert-popup.tsx) ในธีม nx — แบบ A "ใบรับเรื่องที่เพิ่งเข้า"
+   งานของการ์ด: บอกในแวบเดียวว่า "เข้ามาที่ช่องไหน ใครแจ้ง อาการอะไร" แล้วพาไปกระดานนั้น
+   หน้าตาชุดเดียวกับกระดิ่ง (.nxs-pop) และ toast ของธีม: พื้นผิว --nx-surface ขอบ --nx-line-hi มุม 22px
+   สีและไอคอนของช่องรับงานตรงกับการ์ดบน /service ใช้แค่ไอคอน จุด และแถบนับเวลา (สีสดในธีมนี้ไว้บอกสถานะ ไม่ทาทั้งปุ่ม)
+   ปุ่ม "ไปดู" = ปุ่มทึบสีกลับด้าน (--nx-inv) ปุ่มเดียวของการ์ด · ปุ่มปิด 44px · ทำงานเดิมครบ: ซ้อน 3 ใบ หายเองใน 15 วิ หยุดนับเมื่อชี้/โฟกัส */
+:root { --font-geist: "Geist"; --font-geist-mono: "Geist Mono"; --font-noto-thai: "Noto Sans Thai"; }
+html, body { height: 100%; margin: 0; }
+body { background: #060709; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+html:not(.dark) body { background: #f3f5f8; }
+/*__NX_THEME__*/
+
+/* ── ฉากหลังจำลอง: กระดานคำร้อง ── */
+.mk-bg { position: fixed; inset: 0; padding: 28px clamp(16px, 4vw, 56px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 84px; gap: 18px; align-content: start; }
+.mk-bg i { border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.mk-bg i:nth-child(1) { grid-column: span 12; height: 44px; border: 0; background: none; }
+.mk-bg i:nth-child(n+2) { grid-column: span 4; grid-row: span 4; }
+.mk-bar { position: fixed; z-index: 300; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); }
+.mk-bar .nx-chip { min-height: 44px; font-size: 13px; backdrop-filter: blur(12px); }
+
+/* ── ป๊อปอัป (ตัวย่อ nxca-) — ของจริงจะอยู่ใน nx-shell.css (ป๊อปอัปวาดใต้ .nxs จึงใช้ --nx-* ได้) ── */
+.nxca { position: fixed; inset: 0; z-index: 95; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 16px; }
+.nxca-card { pointer-events: auto; position: relative; width: min(28rem, 100%); padding: 18px 18px 0; border-radius: 22px; overflow: hidden; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); color: var(--nx-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; animation: nxca-in .22s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes nxca-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+/* สีช่องรับงาน = สูตรเดียวกับการ์ดบน /service (service-hub-nx.css: --nxhb-* ผสม --nx-soft 62%) */
+.nxca { --nxhb-repair: 28 90% 31%; --nxhb-his: 185 75% 26%; --nxhb-crm: 95 60% 26%; --nxhb-facility: 215 28% 34%; --nxhb-design: 330 62% 40%; }
+.dark .nxca { --nxhb-repair: 38 92% 50%; --nxhb-his: 185 70% 48%; --nxhb-crm: 95 55% 50%; --nxhb-facility: 215 25% 70%; --nxhb-design: 330 80% 68%; }
+.nxca-card { --t: color-mix(in srgb, hsl(var(--h)) 62%, var(--nx-soft)); border-color: color-mix(in srgb, var(--t) 22%, var(--nx-line-hi)); background: linear-gradient(180deg, color-mix(in srgb, var(--t) 6%, var(--nx-surface)), var(--nx-surface) 60%); }
+.nxca-card[data-s="repair"] { --h: var(--nxhb-repair); } .nxca-card[data-s="his"] { --h: var(--nxhb-his); }
+.nxca-card[data-s="crm"] { --h: var(--nxhb-crm); } .nxca-card[data-s="facility"] { --h: var(--nxhb-facility); }
+.nxca-card[data-s="design"] { --h: var(--nxhb-design); }
+.nxca-h { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.nxca-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--t); border: 1px solid color-mix(in srgb, var(--t) 38%, transparent); background: color-mix(in srgb, var(--t) 10%, transparent); }
+.nxca-ic svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.nxca-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--nx-muted); font-family: var(--nx-mono); letter-spacing: .02em; }
+.nxca-k .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 22%, transparent); animation: nx-breathe 2.4s ease-in-out infinite; }
+@keyframes nx-breathe { 50% { opacity: .45; } }
+.nxca-t { margin: 2px 0 0; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxca-who { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: rgb(var(--nx-w) / 0.045); border: 1px solid var(--nx-line); min-width: 0; }
+.nxca-who b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxca-who span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; color: var(--nx-soft); }
+.nxca-more { margin: 6px 0 0; font-size: 13px; color: var(--nx-muted); }
+.nxca-act { display: flex; gap: 8px; margin: 14px 0 16px; }
+.nxca-go { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); transition: opacity .15s; }
+.nxca-go:hover { opacity: .88; }
+.nxca-go svg { width: 16px; height: 16px; }
+.nxca-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-muted); cursor: pointer; transition: background .15s, color .15s; }
+.nxca-x:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxca-x svg { width: 16px; height: 16px; }
+.nxca-card :is(a, button):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+/* แถบนับเวลาเกาะขอบล่างของการ์ด (เต็มความกว้าง ไม่ลอยในเนื้อ) */
+.nxca-bar { display: block; height: 3px; margin: 0 -18px; background: rgb(var(--nx-w) / 0.07); }
+.nxca-bar i { display: block; height: 100%; background: var(--t); transform-origin: left; animation: nxca-shrink 15s linear forwards; }
+.nxca-card:hover .nxca-bar i, .nxca-card:focus-within .nxca-bar i { animation-play-state: paused; }
+@keyframes nxca-shrink { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nxca-card, .nxca-k .dot { animation: none; } .nxca-bar { display: none; } }
+@media (max-width: 420px) { .nxca-card { padding: 16px 16px 0; } .nxca-bar { margin: 0 -16px; } .nxca-h { gap: 12px; } }
+</style>
+
+<div class="nxs nasx" style="padding:0">
+<div class="mk-bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<div class="nxca" aria-live="polite" id="setA">
+  <div class="nxca-card" data-s="repair" role="status">
+    <div class="nxca-h">
+      <span class="nxca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+      <div style="min-width:0">
+        <div class="nxca-k"><span class="dot"></span>เข้ามาใหม่ · 1 รายการ</div>
+        <p class="nxca-t">คำร้องแจ้งปัญหา IT ใหม่</p>
+      </div>
+    </div>
+    <div class="nxca-who"><b>ณัฐกานต์ เนียรศิริ</b><span>คอมค้าง ไม่สามารถทำงานได้</span></div>
+    <div class="nxca-act">
+      <a class="nxca-go" href="#">ไปที่กระดานคำร้อง <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button class="nxca-x" type="button" aria-label="ปิดแจ้งเตือนคำร้องแจ้งปัญหา IT ใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <span class="nxca-bar"><i></i></span>
+  </div>
+
+  <div class="nxca-card" data-s="his" role="status">
+    <div class="nxca-h">
+      <span class="nxca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span>
+      <div style="min-width:0">
+        <div class="nxca-k"><span class="dot"></span>เข้ามาใหม่ · 3 รายการ</div>
+        <p class="nxca-t">คำร้องระบบ HIS ใหม่</p>
+      </div>
+    </div>
+    <div class="nxca-who"><b>พรพิมล ศรีสวัสดิ์วงศ์ไพบูลย์ (แผนกเภสัชกรรม)</b><span>พิมพ์ใบสั่งยาไม่ออก ขึ้นข้อความว่าไม่พบเครื่องพิมพ์ทุกครั้งที่กดพิมพ์จากหน้าจ่ายยา ลองรีสตาร์ทแล้วก็ยังเป็นอยู่</span></div>
+    <p class="nxca-more">และอีก 2 รายการ</p>
+    <div class="nxca-act">
+      <a class="nxca-go" href="#">ไปที่กระดาน HIS <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button class="nxca-x" type="button" aria-label="ปิดแจ้งเตือนคำร้องระบบ HIS ใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <span class="nxca-bar"><i></i></span>
+  </div>
+
+  <div class="nxca-card" data-s="design" role="status">
+    <div class="nxca-h">
+      <span class="nxca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2Z"/></svg></span>
+      <div style="min-width:0">
+        <div class="nxca-k"><span class="dot"></span>เข้ามาใหม่ · 2 รายการ</div>
+        <p class="nxca-t">งานกราฟิกใหม่</p>
+      </div>
+    </div>
+    <div class="nxca-act">
+      <a class="nxca-go" href="#">ไปที่งานกราฟิก <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button class="nxca-x" type="button" aria-label="ปิดแจ้งเตือนงานกราฟิกใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <span class="nxca-bar"><i></i></span>
+  </div>
+</div>
+
+<div class="nxca" aria-live="polite" id="setB" hidden>
+  <div class="nxca-card" data-s="crm" role="status">
+    <div class="nxca-h">
+      <span class="nxca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v2M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg></span>
+      <div style="min-width:0"><div class="nxca-k"><span class="dot"></span>เข้ามาใหม่ · 1 รายการ</div><p class="nxca-t">คำร้องระบบ CRM ใหม่</p></div>
+    </div>
+    <div class="nxca-who"><b>วรรณภา ใจดี</b><span>ค้นหาข้อมูลลูกค้าไม่เจอ</span></div>
+    <div class="nxca-act"><a class="nxca-go" href="#">ไปที่กระดาน CRM <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><button class="nxca-x" type="button" aria-label="ปิดแจ้งเตือนคำร้องระบบ CRM ใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <span class="nxca-bar"><i></i></span>
+  </div>
+  <div class="nxca-card" data-s="facility" role="status">
+    <div class="nxca-h">
+      <span class="nxca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4"/></svg></span>
+      <div style="min-width:0"><div class="nxca-k"><span class="dot"></span>เข้ามาใหม่ · 1 รายการ</div><p class="nxca-t">คำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ ใหม่</p></div>
+    </div>
+    <div class="nxca-who"><b>สมชาย ประจำการ</b><span>บันทึกการจองรถไม่ได้</span></div>
+    <div class="nxca-act"><a class="nxca-go" href="#">ไปที่กระดาน รปภ/แม่บ้าน/ยานพาหนะ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><button class="nxca-x" type="button" aria-label="ปิดแจ้งเตือนคำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ ใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <span class="nxca-bar"><i></i></span>
+  </div>
+</div>
+
+<div class="mk-bar">
+  <button class="nx-chip" type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสว่าง/มืด</button>
+  <button class="nx-chip" type="button" onclick="document.querySelectorAll('.nxca-card').forEach(c=>{const b=c.querySelector('.nxca-bar i');b.style.animation='none';b.offsetWidth;b.style.animation='';c.style.animation='none';c.offsetWidth;c.style.animation='';})">เล่นใหม่</button>
+  <button class="nx-chip" type="button" onclick="setA.hidden=!setA.hidden;setB.hidden=!setB.hidden">ดูชุด CRM / รปภ</button>
+</div>
+</div>
