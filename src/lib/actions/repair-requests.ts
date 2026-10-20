@@ -57,7 +57,8 @@ async function auditRequest(id: number, action: "update" | "delete", summary: st
 /** ดึงความคิดเห็นของคำร้องหนึ่งใบ — ใช้โหลด panel รายละเอียดแบบ lazy ตอนคลิกเลือกแถวในมุมมอง "รายการ" */
 export async function getRequestDetail(id: number): Promise<{ success: true; comments: RepairCommentItem[] } | { success: false; error: string }> {
   try {
-    await requireAuth();
+    // ความเห็นรวม internal (บันทึกภายในของทีม) — ต้องมีสิทธิ์ดูงานซ่อม ไม่ใช่แค่ล็อกอิน
+    await requireCap("repair:view");
     const request = await prisma.repairRequest.findUnique({
       where: { id, deletedAt: null },
       select: { comments: { orderBy: { createdAt: "asc" } } },

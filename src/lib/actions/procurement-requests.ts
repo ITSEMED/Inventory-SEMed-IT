@@ -297,9 +297,11 @@ export async function receiveItemToStock(itemId: number, input: {
       return { success: false, error: r.error ?? "รับเข้าคลังไม่สำเร็จ" };
     }
 
+    // ผูก stockItemId ด้วยถ้ารายการยังไม่ผูกกับคลัง — หน้าต่างจ่ายของ (issue-item-dialog) ดูแค่ stockItemId ว่าเป็น
+    // "ของในคลัง" ถ้าไม่ผูก หลังรับเข้าแล้วจะยังเห็นตัวเลือก "รับเข้าคลัง" ซึ่งตอนนี้ถูกกันไม่ให้รับซ้ำแล้ว = จ่ายต่อไม่ได้
     await prisma.procurementRequestItem.update({
       where: { id: itemId },
-      data: { status: "pending" },
+      data: { status: "pending", ...(item.stockItemId == null ? { stockItemId } : {}) },
     });
     await auditReq(item.request.id, "update", `รับเข้าคลังรายการ #${item.lineNo} ${remaining} หน่วย (stock #${stockItemId})`, op.email);
     revalidate();

@@ -132,7 +132,8 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
 // ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
 export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:create");
+    // รูปของบัญชีผู้ใช้ (รวมแอดมิน) — เดิมใช้สิทธิ์ asset:* ใครแก้อุปกรณ์ได้ก็เปลี่ยน/ลบรูปของบัญชีอื่นได้
+    const { email } = await requireCap("users:manage");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -218,7 +219,7 @@ export async function createClipUploadTicket(
 export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null): Promise<ActionResult> {
   try {
     const { email } = await requireCap("performance:update");
-    if (!path.startsWith(`employees/${employeeId}/clip-`)) return { ok: false, error: "path ไม่ถูกต้อง" };
+    if (!path.startsWith(`employees/${employeeId}/clip-`) || path.includes("..") || path.includes("\\")) return { ok: false, error: "path ไม่ถูกต้อง" };
     if (posterPath && !posterPath.startsWith(`employees/${employeeId}/clip-poster-`)) return { ok: false, error: "poster path ไม่ถูกต้อง" };
 
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true, fullName: true } });
@@ -252,7 +253,7 @@ export async function removeEmployeeClip(employeeId: number): Promise<ActionResu
 
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:update");
+    const { email } = await requireCap("users:manage");
     const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, email: true } });
     if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });

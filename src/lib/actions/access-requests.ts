@@ -448,25 +448,6 @@ export async function revealEmployeeNationalId(employeeId: number): Promise<{ ok
   }
 }
 
-export type AccessRequestDetail = Prisma.PromiseReturnType<typeof loadAccessRequestDetail>;
-
-/** โหลดคำขอ 1 ใบพร้อมทุกความสัมพันธ์ที่หน้ารายละเอียด/คิวอนุมัติต้องใช้ */
-export async function loadAccessRequestDetail(id: number) {
-  await requireAuth();
-  return prisma.accessRequest.findUnique({
-    where: { id },
-    include: {
-      employee: { select: { id: true, fullName: true } },
-      supervisor: { select: { id: true, fullName: true } },
-      department: { select: { id: true, name: true } },
-      systems: { include: { option: true } },
-      steps: { orderBy: { stepNo: "asc" } },
-      tasks: { orderBy: { sortOrder: "asc" } },
-      accounts: true,
-    },
-  });
-}
-
 /**
  * เช็คแบบเบามาก (PK lookup + step แถวเดียวหลักหน่วย) ว่าใบนี้ขยับไปหรือยัง — สำหรับหน้ารายละเอียดที่เปิดค้าง
  * ไว้ให้ poll เป็นระยะ (ดู access-request-detail-view.tsx) เพื่อรู้ว่ามีคนอนุมัติผ่านช่องทางอื่น (เช่นกดผ่าน

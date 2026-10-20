@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest, after } from "next/server";
+import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
+import { parseSignaturePng } from "@/lib/signature-data-url";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
@@ -22,18 +24,6 @@ interface LoanRequestBody {
   endDate?: string;
   signatureDataUrl?: string;
   website?: string; // honeypot
-}
-
-/** เหตุผลเดียวกับ report-issue: x-real-ip ก่อน แล้วค่อย fallback ไปตัวขวาสุดของ x-forwarded-for */
-function getClientIp(request: NextRequest): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
 }
 
 /** สร้างใบยืมเดียว (ในทรานแซกชันของตัวเอง) — คืน null ถ้าเครื่องนี้ชนคิว ไม่โยน error ให้ทั้งคำขอล้ม */
@@ -88,7 +78,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, created: [], skipped: [], requestGroupToken: null });
   }
 
-  const ip = getClientIp(request);
+  const ip = getClientIp(request.headers);
 
   try {
     // เดิมนับเป็น "แถว assetLoan" — ฟอร์มนี้เลือกได้ถึง 10 เครื่อง/ครั้ง ต่างจาก report-issue/
@@ -102,6 +92,15 @@ export async function POST(request: NextRequest) {
     });
     if (recentGroups.length >= 5) {
       return NextResponse.json({ success: false, error: "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
+    }
+    // เพดานรวมทุก IP ต่อชั่วโมง (นับเป็นครั้งที่ส่ง ไม่ใช่จำนวนเครื่อง) — กันจองเครื่องทั้งคลังด้วยการกระจาย IP
+    const hourGroups = await prisma.assetLoan.findMany({
+      where: { ipAddress: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+      select: { requestGroupToken: true },
+      distinct: ["requestGroupToken"],
+    });
+    if (hourGroups.length >= PUBLIC_FORM_HOURLY_CAP) {
+      return NextResponse.json({ success: false, error: "ขณะนี้มีคำขอเข้ามาจำนวนมากผิดปกติ กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย IT โดยตรง" }, { status: 429 });
     }
 
     // validate + cap ก่อนแตะ DB — กัน body ที่ไม่ใช่ array ของ number ล้มด้วย 500 ทั่วไป และกันขอทีเดียวหมดคลัง (จำกัด 10 ชิ้น/ครั้ง)
@@ -146,9 +145,9 @@ export async function POST(request: NextRequest) {
     }
 
     let signaturePath: string | null = null;
-    if (body.signatureDataUrl?.startsWith("data:image/png;base64,")) {
+    const buffer = parseSignaturePng(body.signatureDataUrl);
+    if (buffer) {
       const { createAdminClient, MEDIA_BUCKET } = await import("@/lib/supabase/admin");
-      const buffer = Buffer.from(body.signatureDataUrl.split(",")[1], "base64");
       const path = `loans/pending/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
       const admin = createAdminClient();
       const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });

@@ -18,7 +18,7 @@ import { oldAssetDispositionBlockReason } from "@/lib/stock/replace-old-asset.pu
 
 type ActionResult = { ok: boolean; error?: string };
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]; // ไม่รับ SVG — เป็นเอกสารที่มีสคริปต์ฝังได้
 const MB = 1024 * 1024;
 
 function revalidateStock(id?: number) {
