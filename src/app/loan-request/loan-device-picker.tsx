@@ -8,6 +8,8 @@ export type LoanableAsset = {
   id: number;
   assetId: string;
   label: string;
+  /** ชื่อเครื่องที่ IT ตั้ง (Asset.deviceName เช่น NB-10-01) — null = ไม่แสดงเพิ่ม */
+  deviceName: string | null;
   sublabel: string;
   iconKey: LoanDeviceIconKey;
   imageUrl: string | null;
@@ -59,9 +61,10 @@ export function LoanDevicePicker({
               </span>
               <span className="tx">
                 <b>{a.label}</b>
-                {a.sublabel && <small>{a.sublabel}</small>}
+                {a.sublabel && a.sublabel !== a.deviceName && <small>{a.sublabel}</small>}
                 <span className="st">
                   {a.bookedUntil ? <span className="busy">ติดจองถึง {formatDate(a.bookedUntil)}</span> : <span>ว่าง</span>}
+                  {a.deviceName && <code>{a.deviceName}</code>}
                   <code>{a.assetId}</code>
                 </span>
               </span>

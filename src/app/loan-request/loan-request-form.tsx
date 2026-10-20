@@ -26,8 +26,8 @@ function todayISO(): string {
 export function LoanRequestForm({ assets, departments, employees }: { assets: LoanableAsset[]; departments: DepartmentOption[]; employees: EmployeeOption[] }) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{
-    created: { loanNo: string; assetLabel: string }[];
-    skipped: { assetLabel: string; reason: string }[];
+    created: { loanNo: string; assetLabel: string; deviceName?: string | null }[];
+    skipped: { assetLabel: string; deviceName?: string | null; reason: string }[];
     requestGroupToken: string | null;
   } | null>(null);
   const [honeypot, setHoneypot] = useState("");
@@ -124,7 +124,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       >
         <ul className="grid gap-1 text-sm text-muted-foreground">
           {result.created.map((c) => (
-            <li key={c.loanNo}><span className="font-mono text-foreground">{c.loanNo}</span> · {c.assetLabel}</li>
+            <li key={c.loanNo}><span className="font-mono text-foreground">{c.loanNo}</span> · {c.assetLabel}{c.deviceName && <> · <span className="font-mono">{c.deviceName}</span></>}</li>
           ))}
         </ul>
         {result.skipped.length > 0 && (
@@ -133,7 +133,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
               {result.skipped.length} เครื่องไม่ได้ถูกส่งคำขอ — เหตุผลแยกตามเครื่อง
             </p>
             <ul className="mt-1 text-sm text-muted-foreground">
-              {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel} — {s.reason}</li>)}
+              {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel}{s.deviceName && <> · <span className="font-mono">{s.deviceName}</span></>} — {s.reason}</li>)}
             </ul>
           </div>
         )}

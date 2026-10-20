@@ -44,6 +44,7 @@ export default async function LoanRequestPage() {
     id: a.id,
     assetId: a.assetId,
     label: loanDeviceLabel(a),
+    deviceName: a.deviceName,
     sublabel: a.sublabel,
     iconKey: loanDeviceIconKey(a),
     imageUrl: a.imagePath ? (signed[a.imagePath] ?? null) : null,

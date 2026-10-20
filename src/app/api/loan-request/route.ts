@@ -132,6 +132,7 @@ export async function POST(request: NextRequest) {
     const invalidAssets = assets.filter((a) => !a.isLoanable || !LOANABLE_ASSET_STATUSES.includes(a.status as (typeof LOANABLE_ASSET_STATUSES)[number]));
     const invalidSkipped = invalidAssets.map((a) => ({
       assetLabel: loanDeviceLabel({ categoryCode: a.category.code, categoryNameTh: a.category.nameTh, itemType: a.itemType }),
+      deviceName: a.deviceName,
       reason: "เครื่องนี้ปิดให้ยืมแล้ว",
     }));
     if (validAssets.length === 0) {
@@ -151,8 +152,9 @@ export async function POST(request: NextRequest) {
     const buddhistYear = startDate!.getFullYear() + 543;
     const requestGroupToken = generateTrackToken();
 
-    const created: { loanNo: string; assetLabel: string }[] = [];
-    const skipped: { assetLabel: string; reason: string }[] = [...invalidSkipped];
+    // deviceName (เช่น NB-10-01) ส่งแยกจาก assetLabel ให้หน้ายืนยันโชว์ชื่อเครื่อง — ข้อความ Discord ใช้ assetLabel เดิม
+    const created: { loanNo: string; assetLabel: string; deviceName: string | null }[] = [];
+    const skipped: { assetLabel: string; deviceName: string | null; reason: string }[] = [...invalidSkipped];
 
     for (const asset of validAssets) {
       const label = loanDeviceLabel({ categoryCode: asset.category.code, categoryNameTh: asset.category.nameTh, itemType: asset.itemType });
@@ -165,9 +167,9 @@ export async function POST(request: NextRequest) {
         purpose: body.purpose!.trim(), signaturePath,
       });
       if (result) {
-        created.push({ loanNo: result.loanNo, assetLabel: label });
+        created.push({ loanNo: result.loanNo, assetLabel: label, deviceName: asset.deviceName });
       } else {
-        skipped.push({ assetLabel: label, reason: "ติดจองแล้วในช่วงเวลานี้" });
+        skipped.push({ assetLabel: label, deviceName: asset.deviceName, reason: "ติดจองแล้วในช่วงเวลานี้" });
       }
     }
 
