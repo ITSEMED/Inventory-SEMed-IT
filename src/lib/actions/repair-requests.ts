@@ -219,9 +219,8 @@ export async function convertRequestToTicket(input: {
   try {
     const op = await requireCap("repair:create");
     const req = await prisma.repairRequest.findUnique({ where: { id: input.requestId } });
-    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
-    if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };
-    // "ใบซ่อม" (RepairTicket) มีความหมายเฉพาะอุปกรณ์ IT — คำร้อง HIS/CRM ไม่มีอุปกรณ์ให้ส่งซ่อม
+    if (!req || req.deletedAt) return { success: false, error: "ไม่พบคำร้อง" };
+    if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };    // "ใบซ่อม" (RepairTicket) มีความหมายเฉพาะอุปกรณ์ IT — คำร้อง HIS/CRM ไม่มีอุปกรณ์ให้ส่งซ่อม
     // (เฟส 2 ของแผน — เช็คนี้เตรียมไว้ก่อนเปิด stream อื่นใช้งานจริง ตอนนี้ทุกใบยังเป็น it_support หมด)
     if (req.streamId !== IT_SUPPORT_STREAM_ID) return { success: false, error: "แปลงเป็นใบซ่อมได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
     const symptom = input.symptom?.trim() || [req.problemTypes.join(", "), req.description].filter(Boolean).join(" — ").slice(0, 500);

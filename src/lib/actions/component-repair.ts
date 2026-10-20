@@ -8,6 +8,7 @@ import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
 import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
@@ -429,4 +430,8 @@ function revalidateComponent(assetId: number) {
   // revalidateRepairs() ใน actions/repairs.ts สำหรับเหตุผลเต็ม)
   updateTag(PAGE_CACHE_TAGS.assets);
   updateTag(PAGE_CACHE_TAGS.repairsDashboard);
+  // การ์ด "กำลังซ่อม/เคลม" บน dashboard นับใบซ่อมที่เปิดอยู่ (เหมือน revalidateRepairs)
+  updateTag("dashboard-counts");
+  // เตะกระดานใบซ่อมที่เปิดค้างบนเครื่องอื่น — หลัง updateTag เสมอ
+  scheduleRefresh("repair-tickets");
 }

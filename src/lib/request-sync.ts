@@ -1,7 +1,25 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/actions/audit";
 import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
+
+/**
+ * ล้างแคชกระดานคำร้องทั้งหมด (/repairs/requests, /his, /crm, /facility) — ชุดเดียวกับ
+ * revalidateRequestPaths() ใน actions/repair-requests.ts สำหรับ action ฝั่งใบซ่อมที่แก้คำร้องต้นทางทางอ้อม
+ * (เดิม revalidatePath อย่างเดียว ไม่แตะ Data Cache ของ unstable_cache กระดานจึงค้างสถานะ "ส่งซ่อมอยู่")
+ * ⚠️ มี updateTag — เรียกได้จาก Server Action เท่านั้น (ผู้เรียกทุกจุดตอนนี้เป็น action ใน repairs.ts/component-repair.ts)
+ */
+export function revalidateServiceRequestPages(): void {
+  revalidatePath("/repairs/requests");
+  revalidatePath("/his");
+  revalidatePath("/crm");
+  revalidatePath("/facility");
+  updateTag(PAGE_CACHE_TAGS.serviceRequests);
+  // หลัง updateTag เสมอ (CLAUDE.md "กระดานอัปเดตเองแบบเรียลไทม์")
+  scheduleRefresh("repair-requests");
+}
 
 /**
  * ซิงก์คำร้องแจ้งปัญหาตามสถานะของใบซ่อมที่มันแปลงไป
@@ -38,8 +56,8 @@ export async function syncRequestFromTicket(ticketId: number, ticketStatus: stri
       action: "update",
       summary: `ใบซ่อมเปลี่ยนเป็น "${ticketStatus}" → คำร้องเป็น "${STATUS_META[next]?.label ?? next}"`,
     });
-    revalidatePath("/repairs/requests");
     revalidatePath("/repairs");
+    revalidateServiceRequestPages();
   } catch {
     // ตั้งใจกลืน — ดูเหตุผลใน doc comment ข้างบน
   }

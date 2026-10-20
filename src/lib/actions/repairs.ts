@@ -12,14 +12,15 @@ import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
-import { syncRequestFromTicket } from "@/lib/request-sync";
+import { syncRequestFromTicket, revalidateServiceRequestPages } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
-import { OPEN_TICKET_WHERE, REPAIR_STATUS_LABEL } from "@/lib/repair-status";
+import { OPEN_TICKET_WHERE, REPAIR_STATUS_LABEL, isOpenRepairStatus } from "@/lib/repair-status";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
+import { openRepairBlockedReason } from "@/lib/assets/status-guards";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -98,6 +99,9 @@ export async function openRepair(input: {
       try {
         await prisma.$transaction(async (tx) => {
           const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+          // เครื่องที่ปลดระวาง/สูญหาย/โอนออกไปแล้ว เปิดใบซ่อมไม่ได้ (ใช้กับ convertRequestToTicket ด้วย เพราะเรียกผ่านที่นี่)
+          const gone = openRepairBlockedReason(asset.status);
+          if (gone) throw new Error(gone);
           // กันเปิดใบซ่อม "ทั้งเครื่อง" ซ้ำ — เครื่องที่สถานะเป็น repair อยู่แล้วแปลว่ามีใบซ่อมทั้งเครื่องเปิดอยู่จริง
           // (asset.status ถูกตั้งเป็น repair เฉพาะตอน machineGoesToo=true เท่านั้น ดูด้านล่าง) เปิดซ้ำจะทำให้
           // นับค่าใช้จ่าย/บอร์ดของค้างที่ร้านผิดเป็น 2 เท่า และไม่รู้ว่าใบไหนคือใบจริง
@@ -304,7 +308,12 @@ export async function closeRepair(input: {
     // ใบซ่อมชิ้นส่วนต้องรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair)
     // เพราะต้องบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน — closeRepair ไม่รู้เรื่องนี้
     // เช็คก่อนเขียนอะไรทั้งนั้น กันไม่ให้มีทางลัดมาปิดใบซ่อมชิ้นส่วนแบบไม่สมบูรณ์
-    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true, approvedAt: true, type: true, claimOutcome: true } });
+    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true, approvedAt: true, type: true, claimOutcome: true, status: true, deletedAt: true } });
+    // ปิดได้เฉพาะใบที่ยังเปิดอยู่ — เดิมไม่เช็ค กดรับคืนซ้ำ/รับคืนใบที่ยกเลิกแล้ว จะเขียน repair_in ซ้ำและตีสถานะเครื่องใหม่
+    // (เช็คซ้ำแบบ atomic ในทรานแซกชันด้านล่างอีกชั้น กันกดพร้อมกันสองหน้าต่าง)
+    if (!preCheck || preCheck.deletedAt || !isOpenRepairStatus(preCheck.status)) {
+      return { ok: false, error: "ใบซ่อมนี้ปิดหรือยกเลิกไปแล้ว" };
+    }
     if (preCheck?.assetComponentId != null) {
       return { ok: false, error: "ใบนี้เป็นใบซ่อมชิ้นส่วน ต้องรับคืนจากหน้ารายละเอียดเครื่อง เพื่อบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน" };
     }
@@ -345,8 +354,9 @@ export async function closeRepair(input: {
         const emp = await tx.employee.findUnique({ where: { id: input.toEmployeeId }, select: { departmentId: true } });
         resolvedDeptId = emp?.departmentId ?? null;
       }
-      const ticket = await tx.repairTicket.update({
-        where: { id: input.id },
+      // อัปเดตแบบมีเงื่อนไข "ยังเปิดอยู่" — ใครปิด/ยกเลิกตัดหน้าไปก่อน count = 0 → ยกเลิกทั้งทรานแซกชัน
+      const claimed = await tx.repairTicket.updateMany({
+        where: { id: input.id, ...OPEN_TICKET_WHERE },
         data: {
           status: "returned",
           returnedDate: returned,
@@ -363,6 +373,8 @@ export async function closeRepair(input: {
           replacementSerial: newSerial ?? undefined,
         },
       });
+      if (claimed.count === 0) throw new Error("ใบซ่อมนี้ปิดหรือยกเลิกไปแล้ว");
+      const ticket = await tx.repairTicket.findUniqueOrThrow({ where: { id: input.id }, select: { assetId: true, ticketNo: true } });
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ตอนรับคืนก็ต้องไม่แตะ ไม่งั้นเครื่องที่ยังใช้งานอยู่จะโดนตีกลับเป็น spare
       // และผู้ถือครองจะถูกล้างทิ้งทั้งที่ของไม่เคยออกจากโต๊ะ
@@ -486,10 +498,14 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
     const { email } = await requireCap("repair:update");
     let releasedStockItemIds: number[] = [];
     await prisma.$transaction(async (tx) => {
-      const ticket = await tx.repairTicket.update({
-        where: { id: input.id },
+      // ยกเลิกได้เฉพาะใบที่ยังเปิดอยู่ (อัปเดตแบบมีเงื่อนไข = atomic) — เดิมยกเลิกใบที่รับคืนแล้วได้
+      // ผลคืออะไหล่ที่ใช้ไปจริงถูกคืนเข้าสต็อก ค่าใช้จ่ายจริงหาย และ movement repair_in ถูก void
+      const claimed = await tx.repairTicket.updateMany({
+        where: { id: input.id, ...OPEN_TICKET_WHERE },
         data: { status: "cancelled", cost: null, estimatedCost: null },
       });
+      if (claimed.count === 0) throw new Error("ยกเลิกได้เฉพาะใบซ่อมที่ยังเปิดอยู่ (ใบนี้ปิดหรือยกเลิกไปแล้ว)");
+      const ticket = await tx.repairTicket.findUniqueOrThrow({ where: { id: input.id }, select: { assetId: true, ticketNo: true, assetComponentId: true } });
       releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id, email, `ยกเลิกใบซ่อม ${ticket.ticketNo}`);
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
@@ -532,15 +548,20 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
 export async function approveRepair(input: { id: number }): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:approve");
-    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { ticketNo: true, cost: true, estimatedCost: true } });
-    if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { ticketNo: true, cost: true, estimatedCost: true, status: true, deletedAt: true, approvedAt: true } });
+    if (!ticket || ticket.deletedAt) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    // อนุมัติมีไว้ปลดล็อกการปิดงาน — ใบที่ปิด/ยกเลิกไปแล้ว หรืออนุมัติไปแล้ว ไม่มีอะไรให้อนุมัติ
+    // (เดิมกดซ้ำได้ ประทับผู้อนุมัติ/เวลาใหม่ทับของเดิม)
+    if (!isOpenRepairStatus(ticket.status)) return { ok: false, error: "อนุมัติได้เฉพาะใบซ่อมที่ยังเปิดอยู่" };
+    if (ticket.approvedAt) return { ok: false, error: "ใบซ่อมนี้อนุมัติไปแล้ว" };
     // วงเงินเช็คจากค่าประมาณการระหว่างใบยังเปิด (ค่าจริงยังไม่มี) — log ต้องบันทึกยอดเดียวกับที่ถูกอนุมัติ
     const approvedAmount = ticket.cost ?? ticket.estimatedCost;
     const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
-    await prisma.repairTicket.update({
-      where: { id: input.id },
+    const claimed = await prisma.repairTicket.updateMany({
+      where: { id: input.id, ...OPEN_TICKET_WHERE, approvedAt: null },
       data: { approvedBy: approverEmployee?.id ?? null, approvedAt: new Date() },
     });
+    if (claimed.count === 0) return { ok: false, error: "ใบซ่อมนี้ถูกปิด/ยกเลิก หรืออนุมัติไปแล้ว" };
     await logAudit({
       entity: "repair", entityId: input.id, entityRef: ticket.ticketNo, action: "update", byEmail: op.email,
       summary: `อนุมัติค่าซ่อมเกินวงเงิน (${approvedAmount != null ? Number(approvedAmount).toLocaleString("th-TH") : "-"}฿)`,
@@ -646,6 +667,24 @@ async function purgeStorage(paths: string[]) {
   try { await createAdminClient().storage.from(MEDIA_BUCKET).remove(clean); } catch {}
 }
 
+/**
+ * ปลดคำร้องต้นทาง (RQ) ออกจากใบซ่อมที่กำลังจะถูกลบ — เรียกใน transaction เดียวกับการลบใบ
+ * - คำร้องที่ยัง "ส่งซ่อมอยู่" (converted) → กลับเป็น "กำลังตรวจสอบ" ไม่งั้นค้าง converted ทั้งที่ไม่มีใบซ่อม
+ * - คำร้องที่ปิดไปแล้ว (ใบซ่อมรับคืน/ยกเลิกแล้ว) → ปลดแค่ FK คงสถานะและ closedAt เดิมไว้
+ *   (เดิมรีเซ็ตทุกใบเป็น reviewing + ล้าง closedAt — ลบประวัติซ่อมแล้วงานที่จบไปแล้วกลับมาเปิดใหม่ KPI M2 ขยับ)
+ */
+async function detachSourceRequestsInTx(tx: Prisma.TransactionClient, ticketIds: number[]): Promise<void> {
+  if (ticketIds.length === 0) return;
+  await tx.repairRequest.updateMany({
+    where: { convertedTicketId: { in: ticketIds }, status: "converted" },
+    data: { status: "reviewing", convertedTicketId: null, closedAt: null },
+  });
+  await tx.repairRequest.updateMany({
+    where: { convertedTicketId: { in: ticketIds } },
+    data: { convertedTicketId: null },
+  });
+}
+
 /** ลบใบงานซ่อมถาวร (หายจาก DB จริง) — ลบไฟล์แนบ + ร่องรอย movement + คืนสถานะเครื่อง */
 export async function deleteRepairTicket(input: { id: number }): Promise<ActionResult> {
   try {
@@ -683,10 +722,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       // ถ้าใบซ่อมนี้แปลงมาจากคำร้อง (RQ) → รีเซ็ตคำร้องต้นทางกลับ "กำลังตรวจสอบ" ก่อนลบใบซ่อม
       // เคลียร์ FK เองอย่างชัดเจน แทนที่จะพึ่ง onDelete: SetNull เฉย ๆ ไม่งั้นคำร้องจะค้างสถานะ
       // "แปลงเป็นใบซ่อมแล้ว" (converted) ทั้งที่ใบซ่อมถูกลบไปแล้ว
-      const src = await tx.repairRequest.findUnique({ where: { convertedTicketId: input.id }, select: { id: true } });
-      if (src) {
-        await tx.repairRequest.update({ where: { id: src.id }, data: { status: "reviewing", convertedTicketId: null, closedAt: null } });
-      }
+      await detachSourceRequestsInTx(tx, [input.id]);
       await tx.repairTicket.delete({ where: { id: input.id } }); // cascade แถวไฟล์แนบ + set null คำร้องต้นทาง
     });
     await purgeStorage(paths);
@@ -701,6 +737,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       releasedStockItemIds.forEach((id) => revalidatePath(`/stock/${id}`));
     }
     revalidateRepairs();
+    revalidateServiceRequestPages();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -716,7 +753,16 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
     if (tickets.length === 0) return { ok: true, deleted: 0 };
     const paths = tickets.flatMap((t) => [...t.attachments.map((a) => a.filePath), t.signaturePath].filter((p): p is string => !!p));
     const nos = tickets.map((t) => t.ticketNo);
+    let releasedStockItemIds: number[] = [];
     await prisma.$transaction(async (tx) => {
+      // คืนอะไหล่ + ปลดคำร้องต้นทาง เหมือน deleteRepairTicket ทีละใบ — เดิมไม่ทำ อะไหล่หายจากสต็อกถาวร
+      // และคำร้องที่ "ส่งซ่อมอยู่" ค้าง converted ทั้งที่ใบซ่อมถูกลบไปแล้ว
+      const released = new Set<number>();
+      for (const t of tickets) {
+        for (const id of await releaseRepairPartsInTx(tx, t.id, email, `ลบประวัติซ่อมของเครื่อง (ใบ ${t.ticketNo})`)) released.add(id);
+      }
+      releasedStockItemIds = [...released];
+      await detachSourceRequestsInTx(tx, tickets.map((t) => t.id));
       // ที่นี่ asset.status ใช้ตัดสินใจได้ถูกต้อง (ต่างจาก deleteRepairTicket/cancelRepair)
       // เพราะฟังก์ชันนี้ลบ "ทุกใบซ่อมของเครื่องนี้" พร้อมกันในทรานแซกชันเดียว —
       // ใบใดก็ตามที่เคยตั้ง asset.status = "repair" ต้องเป็นใบของ assetId นี้เท่านั้น
@@ -729,11 +775,22 @@ export async function deleteAssetRepairHistory(assetId: number): Promise<ActionR
       });
       // Rule 2: กลับเป็น spare ต้องไม่มีเจ้าของค้าง — เหมือน closeRepair/cancelRepair/deleteRepairTicket
       if (asset?.status === "repair") await tx.asset.update({ where: { id: assetId }, data: { status: "spare", assignedTo: null, assignedDate: null } });
-      await tx.repairTicket.deleteMany({ where: { assetId } });
-    });
+      // ลบเฉพาะใบที่อ่านมา (คืนอะไหล่ไปแล้ว) — ใบที่เพิ่งเปิดแทรกเข้ามาระหว่างนี้ไม่ถูกลบโดยไม่คืนอะไหล่
+      await tx.repairTicket.deleteMany({ where: { id: { in: tickets.map((t) => t.id) } } });
+    }, { timeout: 60_000, maxWait: 15_000 });
     await purgeStorage(paths);
-    await logAudit({ entity: "asset", entityId: assetId, action: "delete", byEmail: email, summary: `ลบประวัติซ่อมทั้งหมด (${tickets.length} ใบ)` });
+    await logAudit({
+      entity: "asset", entityId: assetId, action: "delete", byEmail: email,
+      summary: `ลบประวัติซ่อมทั้งหมด (${tickets.length} ใบ)${releasedStockItemIds.length ? ` — คืนอะไหล่ ${releasedStockItemIds.length} รายการเข้าสต็อก` : ""}`,
+    });
+    if (releasedStockItemIds.length) {
+      await clearLowStockAlertsIfResolved(releasedStockItemIds);
+      revalidatePath("/stock");
+      revalidatePath("/movements");
+      releasedStockItemIds.forEach((id) => revalidatePath(`/stock/${id}`));
+    }
     revalidateRepairs();
+    revalidateServiceRequestPages();
     return { ok: true, deleted: tickets.length };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
