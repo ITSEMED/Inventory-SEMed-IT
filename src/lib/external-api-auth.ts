@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getClientIp } from "@/lib/client-ip";
 
 export type ExternalApiScope = "employees" | "departments" | "sites";
 export const EXTERNAL_API_SCOPES: ExternalApiScope[] = ["employees", "departments", "sites"];
@@ -127,7 +128,9 @@ export function withExternalApi(
       }
     }
     const keyId = auth.ok ? auth.keyId : auth.keyId ?? null;
-    const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
+    // ตัวซ้ายสุดของ x-forwarded-for ผู้เรียกปลอมเองได้ — ใช้ตัวกลางที่อ่าน x-real-ip/ตัวขวาสุดแทน
+    const ipRaw = getClientIp(request.headers);
+    const ip = ipRaw === "unknown" ? null : ipRaw;
     const entry = {
       keyId,
       method: request.method.slice(0, 8),

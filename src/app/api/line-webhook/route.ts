@@ -32,8 +32,22 @@ async function handleLinkCode(rawText: string, replyToken: string | undefined, l
   const code = rawText.trim();
   if (!/^\d{6}$/.test(code)) return; // ไม่ใช่รูปแบบรหัส 6 หลัก — เงียบไว้ ไม่ตอบ กันสแปม/ข้อความคุยเล่นอื่น ๆ
 
+  // กันเดารหัส: รหัสมีแค่ 6 หลัก ใครก็แอด OA แล้วส่งเลขรัว ๆ ได้ ถ้าเดาถูกตอนที่ IT เปิดรหัสค้างไว้ จะได้ผูก LINE ของตัวเอง
+  // เข้ากับบัญชีผู้อนุมัติ · ผิดได้ 5 ครั้ง/10 นาทีต่อบัญชี LINE และรวมทั้งระบบ 50 ครั้ง/10 นาที
+  const since = new Date(Date.now() - 10 * 60 * 1000);
+  const [mine, all] = await Promise.all([
+    prisma.auditLog.count({ where: { entity: "line_link_fail", entityRef: lineUserId.slice(0, 60), createdAt: { gte: since } } }),
+    prisma.auditLog.count({ where: { entity: "line_link_fail", createdAt: { gte: since } } }),
+  ]);
+  if (mine >= 5 || all >= 50) {
+    if (replyToken) await replyLine(replyToken, [{ type: "text", text: "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่ หรือติดต่อฝ่าย IT" }]);
+    return;
+  }
+
   const row = await prisma.lineLinkCode.findUnique({ where: { code } });
   if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
+    await prisma.auditLog.create({ data: { entity: "line_link_fail", entityRef: lineUserId.slice(0, 60), action: "create", summary: "รหัสผูก LINE ไม่ถูกต้อง" } })
+      .catch((e) => console.error("line_link_fail audit failed:", (e as Error).message));
     if (replyToken) await replyLine(replyToken, [{ type: "text", text: "รหัสนี้ใช้ไม่ได้แล้ว (หมดอายุ/ใช้ไปแล้ว) — ขอรหัสใหม่จากฝ่าย IT" }]);
     return;
   }

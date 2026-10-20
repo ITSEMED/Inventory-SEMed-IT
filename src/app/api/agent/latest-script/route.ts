@@ -3,6 +3,7 @@ import { renderAgentScript, AGENT_CURRENT_VERSION } from "@/lib/agent-computers/
 import { verifyAgentAuth, isAgentRateLimited } from "@/lib/agent-computers/auth";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { getCurrentAgentSecret } from "@/lib/agent-computers/shared-secret";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -24,12 +25,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "deviceUid is required" }, { status: 400 });
   }
 
+  // อ่านก่อน verify — verifyAgentAuth อาจ graduate เครื่องที่มาด้วย secret กลางในคำขอนี้เอง (ต้องยังได้ secret กลางกลับไป)
+  const device = await prisma.agentDevice.findUnique({ where: { deviceUid }, select: { deviceSecretHash: true } });
   const { ok } = await verifyAgentAuth(request, deviceUid);
   if (!ok) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const secret = await getCurrentAgentSecret();
+  // เครื่องที่ graduate แล้ว (มี token เฉพาะเครื่อง) ไม่ใช้ secret กลางอีกเลย — เดิมฝัง secret กลางล่าสุดให้ทุกครั้ง
+  // ทำให้ใครก็ได้ที่อ่านไฟล์ token บนเครื่องใดเครื่องหนึ่งได้ (ผู้ใช้ทั่วไปอ่าน C:\ProgramData ได้) ขอ secret ตัวใหม่ได้ตลอด
+  // การหมุน secret ทุก 7 วันจึงไม่มีผล · เครื่องที่ยังใช้ secret กลางอยู่ยังได้ตัวใหม่ตามเดิม (ต้องใช้ตอนหมุน)
+  const secret = device?.deviceSecretHash ? "" : await getCurrentAgentSecret();
 
   const serverUrl =
     (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "") ||

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest, after } from "next/server";
+import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
@@ -26,19 +27,6 @@ interface DesignRequestBody {
   requestedDueDate?: string;
   attachments?: string[];
   website?: string; // honeypot
-}
-
-/** ดู clientIp() ใน api/design-request/upload/route.ts — เหตุผลเดียวกัน (x-real-ip ก่อน แล้ว fallback
- *  ไปตัวขวาสุดของ x-forwarded-for ที่ผู้เรียกปลอมเองไม่ได้) */
-function getClientIp(request: NextRequest): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
 }
 
 /** prefix ของวันนี้: DG-YYYYMMDD- (เดินคนละสายกับ RepairRequest.requestNo — ตาราง/ลำดับคนละชุด) */
@@ -69,11 +57,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, requestNo: "FAKE-000" });
   }
 
-  const ip = getClientIp(request);
+  const ip = getClientIp(request.headers);
 
   try {
     // Rate limit: 5 ใบ/10 นาทีต่อ IP — ตัวนับแยกตารางของตัวเอง (design_requests) จึงไม่ปนกับ
     // ตัวนับของ report-issue (repair_requests) อยู่แล้วโดยธรรมชาติ ไม่ต้องแยก stream เหมือนที่นั่น
+    // เพดานรวมทุก IP ต่อชั่วโมง — ตัวนับต่อ IP ด้านล่างหลบได้ด้วยการกระจาย IP (แต่ละใบยิงแจ้งเตือนออกนอกระบบ)
+    const hourTotal = await prisma.designRequest.count({ where: { ipAddress: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
+    if (hourTotal >= PUBLIC_FORM_HOURLY_CAP) {
+      return NextResponse.json({ success: false, error: "ขณะนี้มีคำร้องเข้ามาจำนวนมากผิดปกติ กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย IT โดยตรง" }, { status: 429 });
+    }
     const recentCount = await prisma.designRequest.count({
       where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
     });
@@ -95,7 +88,7 @@ export async function POST(request: NextRequest) {
     // เก็บเฉพาะ path ที่อยู่ใน design/ (กันยัด path มั่ว — คนละ prefix กับ tickets/ ของ report-issue โดยตั้งใจ)
     const MAX_FILES = 5;
     const attachments = Array.isArray(body.attachments)
-      ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("design/")).slice(0, MAX_FILES)
+      ? body.attachments.filter((p) => typeof p === "string" && /^design\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.webp$/.test(p)).slice(0, MAX_FILES)
       : [];
 
     const quantity = typeof body.quantity === "number" && Number.isFinite(body.quantity) && body.quantity > 0 ? Math.round(body.quantity) : null;

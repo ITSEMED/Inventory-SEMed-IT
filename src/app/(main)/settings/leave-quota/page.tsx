@@ -4,7 +4,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { LEAVE_QUOTAS, LEAVE_LABELS, LEAVE_TYPES } from "@/lib/performance/constants";
 import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/lib/performance/leave-quota-config";
 import { LeaveQuotaConfigForm, type LeaveQuotaRow } from "./leave-quota-config-form";

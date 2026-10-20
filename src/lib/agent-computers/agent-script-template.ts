@@ -10,7 +10,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.7.4";
+export const AGENT_CURRENT_VERSION = "1.7.5";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -237,8 +237,21 @@ function Get-FirstIPv4 {
 # After auth succeeds via the shared secret, the server issues a per-device token back in the
 # response (deviceSecret) - saved here and used instead of SharedSecret from then on. Server still
 # accepts SharedSecret too (dual-support) in case this file is lost or the machine gets reset.
+# The per-device token must not be readable by normal users (ProgramData is world-readable by default).
+# Restrict the file to SYSTEM (S-1-5-18) and Administrators (S-1-5-32-544) only - SIDs, so it works on
+# any Windows display language. Runs every time (cheap, idempotent) so machines that graduated before
+# this version get fixed on their next scheduled run.
+function Protect-DeviceSecretFile {
+  try {
+    if (Test-Path $DeviceSecretFile) {
+      & icacls.exe $DeviceSecretFile /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
+    }
+  } catch {}
+}
+
 function Get-EffectiveSecret {
   if (Test-Path $DeviceSecretFile) {
+    Protect-DeviceSecretFile
     $s = (Get-Content $DeviceSecretFile -Raw).Trim()
     if ($s) { return $s }
   }
@@ -248,6 +261,7 @@ function Get-EffectiveSecret {
 function Save-DeviceSecret([string]$Secret) {
   if ([string]::IsNullOrWhiteSpace($Secret)) { return }
   Set-Content -Path $DeviceSecretFile -Value $Secret -NoNewline
+  Protect-DeviceSecretFile
   Write-AgentLog "upgraded to per-device auth token"
 }
 

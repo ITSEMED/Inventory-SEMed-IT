@@ -1,5 +1,5 @@
 import "server-only";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { POPUP_CATEGORY_KEYS, type PopupCategoryKey } from "@/lib/notify-popup";
 import { DEFAULT_PUSH_TEMPLATES, type PushTemplate } from "@/lib/push-template";
 

@@ -143,7 +143,8 @@ export async function updateKbArticle(id: number, input: KbArticleInput): Promis
 // ถ้านับตรงนั้นจะนับ view เกินจริงทุกครั้งที่กดบันทึก/แนบไฟล์)
 export async function recordKbArticleView(id: number): Promise<void> {
   try {
-    await prisma.kbArticle.update({ where: { id }, data: { viewCount: { increment: 1 } } });
+    // endpoint นี้เรียกได้โดยไม่ล็อกอิน (หน้าสาธารณะ) — นับเฉพาะบทความที่ยังไม่ถูกลบ ไม่ให้ไล่ id ปั่นตัวเลขของบทความในถังขยะ
+    await prisma.kbArticle.updateMany({ where: { id, deletedAt: null }, data: { viewCount: { increment: 1 } } });
   } catch {
     // เอกสารอาจถูกลบไปแล้ว — เงียบไว้ ไม่ใช่ error ที่ user ต้องรู้
   }
@@ -152,11 +153,12 @@ export async function recordKbArticleView(id: number): Promise<void> {
 // โหวต helpful/not-helpful จากหน้าสแกน QR สาธารณะ (/kb/[token]) — ไม่ล็อกอิน กันโหวตซ้ำด้วย localStorage ฝั่ง client เท่านั้น
 export async function voteKbArticleFeedback(publicToken: string, helpful: boolean): Promise<{ ok: boolean }> {
   try {
-    await prisma.kbArticle.update({
-      where: { publicToken },
+    // โหวตได้เฉพาะบทความที่เผยแพร่และยังไม่ถูกลบ (หน้าที่คนนอกเห็นจริง)
+    const r = await prisma.kbArticle.updateMany({
+      where: { publicToken, published: true, deletedAt: null },
       data: helpful ? { helpfulCount: { increment: 1 } } : { notHelpfulCount: { increment: 1 } },
     });
-    return { ok: true };
+    return { ok: r.count > 0 };
   } catch {
     return { ok: false };
   }

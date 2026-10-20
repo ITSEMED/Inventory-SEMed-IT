@@ -1,6 +1,6 @@
 import { requireCap, hasCap } from "@/lib/actions/_session";
 import { listBoardData } from "@/lib/actions/performance";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/lib/performance/leave-quota-config";
 import { PerformancePageClient } from "@/components/performance/performance-page-client";
 

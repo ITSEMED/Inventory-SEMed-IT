@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { StatusTracker } from "./status-tracker";
 import { isDeclinedRequest } from "@/lib/request-declined";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { PublicShell } from "@/components/public/public-shell";

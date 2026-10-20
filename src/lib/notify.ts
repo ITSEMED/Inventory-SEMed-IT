@@ -82,11 +82,18 @@ export async function postDiscord(payload: { content?: string; embeds?: DiscordE
     if (cfg.discordWebhookUrl || Object.keys(cfg.discordChannels).length > 0) await logNotify("discord", false, `${logPrefix}ยังไม่ได้ตั้งค่า Discord webhook`);
     return { ok: false, error: "ยังไม่ได้ตั้งค่า Discord webhook (ตั้งได้ที่หน้าตั้งค่า หรือ env DISCORD_WEBHOOK_URL)" };
   }
+  // ส่งได้เฉพาะ webhook ของ Discord จริง — ค่าในฐานข้อมูลถูกแก้เป็น URL อื่นได้ (เช่นตอนที่ตารางยังเปิดผ่าน Data API)
+  // แล้วระบบจะ POST เนื้อหาคำร้อง/ลิงก์อนุมัติออกไปที่นั่นเงียบ ๆ (blind SSRF + ข้อมูลรั่ว)
+  if (!/^https:\/\/(?:discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\//.test(url)) {
+    await logNotify("discord", false, `${logPrefix}ปฏิเสธการส่ง: webhook ไม่ใช่ที่อยู่ของ Discord`);
+    return { ok: false, error: "webhook ไม่ใช่ที่อยู่ของ Discord" };
+  }
   try {
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      // allowed_mentions ว่าง = ไม่ ping ใครเลย — ข้อความบางส่วนมาจากผู้ใช้ (เช่น client error) ใส่ @everyone มาก็ไม่ดังทั้งห้อง
+      body: JSON.stringify({ ...payload, allowed_mentions: { parse: [] } }),
     });
     // Discord ตอบ 204 No Content เมื่อสำเร็จ
     if (!r.ok && r.status !== 204) {

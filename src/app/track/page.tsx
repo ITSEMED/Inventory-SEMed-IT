@@ -1,4 +1,4 @@
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { CombinedTrackLookup } from "@/app/service/combined-track-lookup";
 import "@/app/service/service-hub-nx.css";

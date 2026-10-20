@@ -22,20 +22,27 @@ const GOOGLE_MAPS = {
   font: "https://fonts.gstatic.com",
 };
 
+// โฮสต์ Supabase ของโปรเจกต์นี้เท่านั้น — เดิมอนุญาต *.supabase.co (ทุกโปรเจกต์ของทุกคน) ทำให้สคริปต์ที่ฉีดเข้ามาได้
+// ส่งข้อมูลออกไปเก็บที่โปรเจกต์ Supabase ของผู้โจมตีได้ และ image optimizer กลายเป็น proxy ของทุกโปรเจกต์ (เปลืองโควตา)
+// ไม่มี env ตอน build (เช่นเครื่อง dev ที่ยังไม่ตั้ง) → ถอยไปใช้ wildcard เดิม ไม่ให้หน้าเว็บพัง
+const SUPABASE_HOST = (() => {
+  try { return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host || "*.supabase.co"; } catch { return "*.supabase.co"; }
+})();
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${GOOGLE_MAPS.script}${isDev ? " 'unsafe-eval'" : ""}${__impeccableLiveDev}`,
   `style-src 'self' 'unsafe-inline' ${GOOGLE_MAPS.style}`,
-  `img-src 'self' data: blob: https://*.supabase.co ${GOOGLE_MAPS.img}`,
+  `img-src 'self' data: blob: https://${SUPABASE_HOST} ${GOOGLE_MAPS.img}`,
   // คลิปโปรไฟล์ (.mp4) โหลดจาก Supabase Storage ตรง — ไม่มี media-src จะ fallback ไป default-src 'self' แล้ว <video> ถูกบล็อกทั้งหมด (การ์ดขึ้นดำ/ว่างเปล่า)
-  "media-src 'self' blob: https://*.supabase.co",
+  `media-src 'self' blob: https://${SUPABASE_HOST}`,
   `font-src 'self' data: ${GOOGLE_MAPS.font}`,
   // data: จำเป็นสำหรับ @react-pdf/renderer — มันฝัง WebAssembly มาเป็น data: URI แล้ว fetch ตัวเอง
   // (fetch ถูกคุมด้วย connect-src ไม่ใช่ font-src/script-src) ถ้าบล็อก โปรมิสตอนสร้าง PDF จะไม่ settle
   // เลย = ปุ่มพิมพ์/ดาวน์โหลดหมุนค้างตลอดไปโดยไม่มี error ให้เห็น
   // blob: จำเป็นสำหรับโมเดล 3 มิติแบบคมชัดของผังอาคาร (public/models/floorplan/hq) — GLTFLoader แยกลายผิวที่ฝังใน .glb
   // เป็น blob: URL แล้วโหลดด้วย ImageBitmapLoader ซึ่งใช้ fetch (คุมด้วย connect-src ไม่ใช่ img-src) ถ้าบล็อก รถจะไม่มีลายผิว
-  `connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co ${GOOGLE_MAPS.connect}${__impeccableLiveDev}`,
+  `connect-src 'self' data: blob: https://${SUPABASE_HOST} wss://${SUPABASE_HOST} ${GOOGLE_MAPS.connect}${__impeccableLiveDev}`,
   // react-pdf สร้าง Web Worker จาก blob: URL — ถ้าไม่ตั้ง worker-src เบราว์เซอร์จะ fallback ไปใช้
   // script-src ซึ่งไม่มี blob: → worker ถูกบล็อก และการเรนเดอร์ PDF ค้างเงียบๆ เหมือนกัน
   "worker-src 'self' blob:",
@@ -62,12 +69,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // ไม่บอกคนนอกว่าใช้ Next.js (X-Powered-By)
+  poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "*.supabase.co",
+        hostname: SUPABASE_HOST,
       },
     ],
   },
@@ -90,7 +99,12 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // โมเดล/ลายผิวของผังอาคาร 3 มิติ (public/models ~150 MB) — ค่าเริ่มต้นของ Vercel คือ max-age=0 ทุกครั้งที่เปิดผัง
+      // เบราว์เซอร์จึงถามเซิร์ฟเวอร์ใหม่ทุกไฟล์ · ชื่อไฟล์ไม่มีเลขเวอร์ชัน จึงใช้ 1 วัน + ใช้ของเก่าต่อได้ระหว่างโหลดใหม่ 7 วัน (ไม่ใช่ immutable)
+      { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+    ];
   },
   // 2569-09-23: /contracts กลับมาเป็นทะเบียนสัญญาของตัวเองแล้ว (ไม่ใช่ /vendors อีกต่อไป) —
   // ลบ redirect เดิม 2 บรรทัดที่เคยส่ง /contracts -> /vendors ทิ้ง (เคย "เปลี่ยนชื่อ" มาก่อนหน้านี้

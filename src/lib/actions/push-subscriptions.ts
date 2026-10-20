@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
+import { isKnownPushEndpoint } from "@/lib/push-endpoint";
 
 export type PushSubscriptionInput = {
   endpoint: string;
@@ -15,6 +16,8 @@ export type PushSubscriptionInput = {
 export async function subscribePush(input: PushSubscriptionInput): Promise<void> {
   const op = await requireAuth();
   if (!input.endpoint || !input.p256dh || !input.auth) throw new Error("ข้อมูล subscription ไม่ครบ");
+  // endpoint คือที่ที่ server จะ POST ไปตอนส่งแจ้งเตือน — รับเฉพาะ push service ของเบราว์เซอร์จริง กันใส่ URL ภายในมาให้ยิงแทน
+  if (!isKnownPushEndpoint(input.endpoint)) throw new Error("ไม่รองรับ push service นี้");
   await prisma.pushSubscription.upsert({
     where: { endpoint: input.endpoint },
     create: {

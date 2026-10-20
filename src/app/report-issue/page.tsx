@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { ReportForm } from "./report-form";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { TICKET_FORM_TEXT_DEFAULTS } from "@/lib/ticket-form-texts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { getRequestStreams } from "@/lib/stream-config";
@@ -44,7 +44,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const [departments, sites, texts, cfg, employeeRows, scannedDevice] = await Promise.all([
     getDepartments(),
-    prisma.site.findMany({ orderBy: { code: "asc" } }),
+    // หน้าสาธารณะ — ส่งเฉพาะที่ dropdown ใช้ (เดิมทั้งแถว: ที่อยู่ ผู้ติดต่อ เบอร์โทร พิกัด ไปอยู่ใน props ให้คนนอกเห็น)
+    prisma.site.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),
     getTicketConfig(),
     // ส่งเฉพาะ ชื่อ+แผนก (ไม่เผยข้อมูลอื่น) ให้ Combobox ค้นหา/เลือกชื่อผู้แจ้งแล้วดึงแผนกอัตโนมัติ

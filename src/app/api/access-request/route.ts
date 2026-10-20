@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createAccessRequestCore } from "@/lib/access-request-create";
 import { getClientIp } from "@/lib/client-ip";
+import { parseSignaturePng } from "@/lib/signature-data-url";
 
 export const runtime = "nodejs";
 
@@ -71,9 +72,9 @@ export async function POST(request: NextRequest) {
     // ลายเซ็นสดของผู้ขอ — อัปโหลดก่อนสร้างใบ (ยังไม่มี id ตอนนี้ ใช้ path ชั่วคราวแบบเดียวกับ
     // api/loan-request/route.ts ที่ทำมาก่อนแล้ว) ล้มเหลวเงียบๆ ไม่ block การยื่นคำขอทั้งใบ
     let requesterSignaturePath: string | null = null;
-    if (body.signatureDataUrl?.startsWith("data:image/png;base64,")) {
+    const buffer = parseSignaturePng(body.signatureDataUrl);
+    if (buffer) {
       const { createAdminClient, MEDIA_BUCKET } = await import("@/lib/supabase/admin");
-      const buffer = Buffer.from(body.signatureDataUrl.split(",")[1], "base64");
       const path = `access-requests/pending/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
       const admin = createAdminClient();
       const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
         firstName: body.firstName!.trim(),
         lastName: body.lastName!.trim(),
         jobTitle: body.jobTitle?.trim() || null,
-        departmentId: body.departmentId ?? null,
+        departmentId: Number.isInteger(body.departmentId) ? body.departmentId! : null,
         nationalId: body.nationalId?.replace(/[^0-9]/g, "") || null,
         requestedUsername: body.requestedUsername?.trim() || null,
         systemOptionIds,
@@ -103,6 +104,8 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ success: true, requestNo: result.requestNo, trackToken: result.trackToken });
   } catch (e) {
-    return NextResponse.json({ success: false, error: (e as Error).message }, { status: 500 });
+    // route สาธารณะ — ห้ามส่งข้อความ error ดิบกลับ (ข้อความของ Prisma เผยชื่อตาราง/ฟิลด์) รายละเอียดไปอยู่ใน log ฝั่ง server
+    console.error("access-request public submit failed:", (e as Error).message);
+    return NextResponse.json({ success: false, error: "ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }, { status: 500 });
   }
 }

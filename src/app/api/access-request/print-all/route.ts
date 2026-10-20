@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { mergeAccessRequestForms } from "@/lib/access-form-merge";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  *  (คำขอที่ยังไม่ได้ผูกพนักงาน — พิมพ์ชื่อลอยตอนยื่น) */
 export async function GET(req: Request) {
   try {
-    await requireAuth();
+    await requireCap("access:view");
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 403 });
   }

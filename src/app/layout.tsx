@@ -19,6 +19,9 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"
 export const metadata: Metadata = {
   title: "SEMed Nexus",
   description: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  // ระบบภายใน — หน้าสาธารณะหลายหน้ามี token ใน URL (ติดตามคำร้อง, ลิงก์อนุมัติ, KB/PM จาก QR) ถ้าลิงก์หลุดไปอยู่ที่ไหน
+  // เครื่องมือค้นหาไม่ควรเก็บไปแสดงต่อ (คู่กับ app/robots.ts)
+  robots: { index: false, follow: false },
 };
 
 /**

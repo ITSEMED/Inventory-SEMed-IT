@@ -12,7 +12,7 @@ import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { ok: boolean; error?: string; id?: number };
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]; // ไม่รับ SVG — เป็นเอกสารที่มีสคริปต์ฝังได้ เปิดตรงจาก Storage แล้วรันได้
 const MB = 1024 * 1024;
 
 export type SoftwareInput = {

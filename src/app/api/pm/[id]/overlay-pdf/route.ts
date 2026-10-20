@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { renderPmFormOverlay, archivePmPrintPdf } from "@/lib/pm-form-render";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   let email: string | null = null;
   try {
-    email = (await requireAuth()).email;
+    email = (await requireCap("pm:view")).email;
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 403 });
   }

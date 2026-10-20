@@ -23,7 +23,7 @@ type FieldDTO = {
   options: string[]; source: string | null; mapsTo: string | null; required: boolean;
 };
 interface ReportFormProps {
-  departments: DepartmentOption[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number;
+  departments: DepartmentOption[]; sites: Pick<Site, "id" | "code" | "name">[]; fields: FieldDTO[]; maxFiles: number;
   priorityLabels: Record<string, string>;
   /** ประโยค SLA ตอบรับที่คำนวณจาก stream นี้แล้วโดย page.tsx (ผู้รับผิดชอบ+เวลาต่อระดับความเร่งด่วน) —
    *  ต้องคำนวณที่ server เพราะ SLA ผูกกับ stream (นาที) ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม) */

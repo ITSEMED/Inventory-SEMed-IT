@@ -13,7 +13,8 @@ export const runtime = "nodejs";
  * เพื่อให้คนที่ไม่ถนัด PowerShell ใช้งานได้ง่ายขึ้น — สคริปต์ข้างในยังเหมือนเดิมทุกอย่าง.
  */
 export async function GET(request: NextRequest) {
-  await requireCap("agent:view");
+  // ไฟล์นี้มี secret กลางที่ใช้ลงทะเบียนเครื่องใหม่ได้ — ต้องเป็นคนที่เพิ่มเครื่องได้ (agent:create) ไม่ใช่แค่สิทธิ์ดู
+  await requireCap("agent:create");
 
   const secret = await getCurrentAgentSecret();
 

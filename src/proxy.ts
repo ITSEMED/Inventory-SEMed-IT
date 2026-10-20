@@ -166,6 +166,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // ทุก request ที่ผ่าน matcher นี้จะโดน getClaims() + เขียน cookie last_activity
   // ไฟล์สแตติกจึงต้องกันออกให้ครบ — ของเดิมกันแค่รูป ทำให้ฟอนต์ (public/fonts/Sarabun-*.ttf
-  // ที่ react-pdf โหลด) วิ่งผ่าน auth check ทุกครั้งโดยไม่จำเป็น
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|ttf|woff|woff2|otf|mp4|pdf|txt|xml|webmanifest|glb)$).*)"],
+  // ที่ react-pdf โหลด) วิ่งผ่าน auth check ทุกครั้งโดยไม่จำเป็น · .hdr (ท้องฟ้าโหมด Ultra) / .mjs (pdf.worker 1.2 MB) / .js (sw.js)
+  // เพิ่ม 2569-10-20 · path ที่ข้าม proxy ไม่ได้รับ header ตัวตน — getOperator ตรวจลายเซ็นเอง และ (main)/layout ไม่ render ให้คนที่ไม่ล็อกอิน
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|ttf|woff|woff2|otf|mp4|pdf|txt|xml|webmanifest|glb|hdr|mjs|js)$).*)"],
 };

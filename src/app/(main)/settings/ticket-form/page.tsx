@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { requireCap } from "@/lib/actions/_session";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { TICKET_FORM_TEXT_DEFAULTS, type TicketFormTextKey } from "@/lib/ticket-form-texts";

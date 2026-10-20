@@ -161,7 +161,9 @@ export async function createAccessRequestCore(
         // เลือกจากทะเบียนตำแหน่งหรือพิมพ์ใหม่ก็ได้ในฟอร์ม — ตัวที่พิมพ์ใหม่บันทึกเข้าทะเบียนอัตโนมัติ
         // ตรงนี้ (ตกลงกับผู้ใช้แล้ว) กันไม่ให้ตำแหน่งกระจายเป็น string อิสระเพิ่มขึ้นเรื่อย ๆ
         const jobTitleTrimmed = input.jobTitle?.trim();
-        if (jobTitleTrimmed) {
+        // ฟอร์มสาธารณะ: คนนอกพิมพ์อะไรก็ได้แล้วโผล่ในรายการตำแหน่งของเจ้าหน้าที่ — รับเข้าทะเบียนเฉพาะข้อความสั้นที่ไม่มีลิงก์
+        const mayRegister = !!jobTitleTrimmed && (ctx.source !== "public" || (jobTitleTrimmed.length <= 60 && !/https?:|www\./i.test(jobTitleTrimmed)));
+        if (jobTitleTrimmed && mayRegister) {
           const existingPosition = await tx.position.findFirst({ where: { name: { equals: jobTitleTrimmed, mode: "insensitive" } } });
           if (!existingPosition) await tx.position.create({ data: { name: jobTitleTrimmed } });
         }

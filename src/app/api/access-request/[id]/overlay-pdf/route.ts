@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { renderAccessFormOverlay } from "@/lib/access-form-render";
 import { ACCESS_GRANT_DOC_META, ACCESS_MODIFY_DOC_META, ACCESS_REVOKE_DOC_META } from "@/lib/utils/access-request-doc-meta";
 import type { AccessFormCode } from "@/lib/access-form-fields";
@@ -17,7 +17,7 @@ const FORM_CODE_BY_KIND: Record<string, AccessFormCode> = {
  *  หน้า print เรียกใช้เป็นทางเลือกแทน react-pdf เมื่อมีแม่แบบให้ใช้แล้วเท่านั้น */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await requireAuth();
+    await requireCap("access:view");
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 403 });
   }

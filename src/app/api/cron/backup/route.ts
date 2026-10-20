@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron-auth";
 import { createBackup } from "@/lib/backup";
 import { runStorageGc } from "@/lib/storage-gc";
 import { runBackupIntegrityCheck } from "@/lib/backup-integrity";
@@ -14,9 +15,7 @@ export const maxDuration = 60;
  */
 export async function GET(request: NextRequest) {
   // Fail-closed: ต้องตั้ง CRON_SECRET และ header ต้องตรง (ถ้าไม่ตั้ง = ปฏิเสธ ไม่เปิดโล่ง)
-  const secret = process.env.CRON_SECRET;
-  const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!isCronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

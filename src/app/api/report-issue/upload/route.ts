@@ -1,4 +1,5 @@
 import { todayISOInThailand } from "@/lib/utils";
+import { getClientIp } from "@/lib/client-ip";
 import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
@@ -8,23 +9,6 @@ export const runtime = "nodejs";
 
 const MB = 1024 * 1024;
 const MAX_INPUT = 6 * MB; // รับไม่เกิน 6MB (จะถูกบีบให้เล็กลงมาก)
-
-/**
- * IP ผู้เรียกจริง — ต้องอ่านให้ผู้เรียกปลอมไม่ได้ ไม่งั้น rate-limit ด้านล่างหมุน header ผ่านง่ายๆ
- * x-real-ip ที่ Vercel edge ตั้งให้เชื่อถือได้สุด (ผู้เรียกเขียนทับไม่ได้)
- * ถ้าไม่มี ค่อย fallback ไป x-forwarded-for แต่ต้องอ่าน "ตัวขวาสุด" (ค่าที่ edge เติมท้ายสุด)
- * ไม่ใช่ตัวซ้ายสุด — ตัวซ้ายสุดคือค่าที่ client ใส่มาเองปลอมได้
- */
-function clientIp(req: NextRequest): string {
-  const real = req.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const f = req.headers.get("x-forwarded-for");
-  if (f) {
-    const parts = f.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
-}
 
 /** ตรวจ magic bytes ว่าเป็นรูปจริง (กัน client ปลอมชนิดไฟล์) */
 function isImage(buf: Buffer): boolean {
@@ -38,12 +22,10 @@ function isImage(buf: Buffer): boolean {
 export async function POST(request: NextRequest) {
   try {
     const form = await request.formData();
-    // stream แค่ใช้แยกตัวนับ rate-limit (§F ในแผน) — HIS/CRM ที่ถูกยิงถล่มต้องไม่บล็อกการอัปโหลดของ IT
-    // ไม่ validate ว่า stream มีจริง/active เพราะฟอร์มยังไม่ได้สร้าง RepairRequest ตอนนี้ (แค่พักไฟล์ไว้)
-    const streamTag = (String(form.get("streamCode") ?? "it_support")).slice(0, 20);
-    // rate-limit: กันสแปมอัปโหลด (นับ request ล่าสุด 10 นาทีต่อ IP+stream ผ่าน audit_logs)
-    const ip = clientIp(request);
-    const entityRef = `${ip}:${streamTag}`.slice(0, 60);
+    // rate-limit: กันสแปมอัปโหลด (นับ request ล่าสุด 10 นาทีต่อ IP ผ่าน audit_logs) — เดิมนับต่อ IP+streamCode
+    // ซึ่ง streamCode มาจาก client โดยไม่ตรวจ ส่งค่าใหม่ทุกครั้งก็ได้ตัวนับใหม่ = อัปโหลดไม่จำกัดจน Storage เต็ม
+    const ip = getClientIp(request.headers);
+    const entityRef = ip.slice(0, 60);
     const recent = await prisma.auditLog.count({
       where: { entity: "ticket_upload", entityRef, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
     });

@@ -182,6 +182,17 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
   }
 }
 
+/** คนที่มีแค่ users:manage (ไม่ใช่แอดมิน) ห้ามแตะบัญชีที่มีบทบาทผู้ดูแลระบบ — เดิมรีเซ็ตรหัสผ่านของแอดมิน
+ *  แล้วล็อกอินแทนได้ (ยกระดับสิทธิ์ตัวเองเป็นแอดมิน) · หาเป้าหมายด้วย id หรือ email อย่างใดอย่างหนึ่ง */
+async function assertMayManageUser(op: { isSystemAdmin: boolean }, target: { id?: number; email?: string }): Promise<void> {
+  if (op.isSystemAdmin) return;
+  const u = await prisma.appUser.findFirst({
+    where: target.id != null ? { id: target.id } : { email: { equals: target.email ?? "", mode: "insensitive" } },
+    select: { roleAssignments: { select: { role: { select: { isSystemAdmin: true } } } } },
+  });
+  if (u?.roleAssignments.some((a) => a.role.isSystemAdmin)) throw new Error("เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการบัญชีผู้ดูแลระบบได้");
+}
+
 /** ลบผู้ใช้ (AppUser + Supabase auth + รูป) — ลบตัวเองไม่ได้ */
 export async function deleteUser(input: { id: number }): Promise<ActionResult> {
   try {
@@ -189,10 +200,11 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
     const u = await prisma.appUser.findUnique({ where: { id: input.id } });
     if (!u) return { ok: false, error: "ไม่พบผู้ใช้" };
     if (op.email && u.email.toLowerCase() === op.email.toLowerCase()) return { ok: false, error: "ลบบัญชีตัวเองไม่ได้" };
+    await assertMayManageUser(op, { id: input.id });
 
     const admin = createAdminClient();
-    // ลบ auth user (หาโดย email)
-    const { data } = await admin.auth.admin.listUsers();
+    // ลบ auth user (หาโดย email) — perPage กว้าง: ค่าเริ่มต้นคืนแค่ 50 คนแรก
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
     const authUser = data.users.find((x) => x.email?.toLowerCase() === u.email.toLowerCase());
     if (authUser) await admin.auth.admin.deleteUser(authUser.id).catch(() => {});
     // ลบรูปใน storage
@@ -222,9 +234,12 @@ export async function setUserRoles(input: { id: number; roleIds: number[] }): Pr
 
 export async function setUserActive(input: { id: number; isActive: boolean }): Promise<ActionResult> {
   try {
-    await requireCap("users:manage");
+    const op = await requireCap("users:manage");
+    await assertMayManageUser(op, { id: input.id });
     if (!input.isActive) await assertAdminRemains(prisma, input.id);
-    await prisma.appUser.update({ where: { id: input.id }, data: { isActive: input.isActive } });
+    const u = await prisma.appUser.update({ where: { id: input.id }, data: { isActive: input.isActive }, select: { email: true } });
+    // ปิดใช้งานแล้ว session ที่ค้างอยู่หลุดเองที่ด่านกลางของ (main)/layout และ requireAuth ทุก action
+    await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: input.isActive ? "เปิดใช้งานผู้ใช้" : "ปิดใช้งานผู้ใช้" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
@@ -239,8 +254,9 @@ export async function resetUserPassword(input: { email: string; password: string
   try {
     const op = await requireCap("users:manage");
     if (input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
+    await assertMayManageUser(op, { email: input.email });
     const admin = createAdminClient();
-    const { data } = await admin.auth.admin.listUsers();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
     const user = data.users.find((u) => u.email?.toLowerCase() === input.email.toLowerCase());
     if (!user) return { ok: false, error: "ไม่พบผู้ใช้ในระบบ auth" };
     const { error } = await admin.auth.admin.updateUserById(user.id, { password: input.password });

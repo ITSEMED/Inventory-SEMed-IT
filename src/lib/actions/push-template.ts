@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "./_session";
 import { logAudit } from "./audit";
-import { getAppSettings } from "./app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { POPUP_CATEGORY_KEYS, POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 import { DEFAULT_PUSH_TEMPLATES, isValidPushTemplateCategory, type PushTemplate } from "@/lib/push-template";
 import { PUSH_TEMPLATES_SETTING_KEY, parsePushTemplatesRaw } from "@/lib/push-template-store";

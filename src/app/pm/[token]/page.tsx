@@ -20,11 +20,6 @@ export const metadata = {
   description: "ข้อมูลของอุปกรณ์เครื่องนี้ ประวัติการตรวจเช็คประจำปี และงานซ่อม",
 };
 
-const OS_LICENSE_LABEL: Record<string, string> = {
-  OEM: "Windows OEM", FPP: "Windows FPP", HOME: "Windows Home", HOME_OEM: "Windows Home (OEM)",
-  PRO: "Windows Pro", VOLUME: "Volume License", LINUX: "Linux", NONE: "ไม่มีลิขสิทธิ์",
-};
-
 // สีของจุดสถานะ — มีข้อความกำกับเสมอ (ASSET_STATUS_LABEL)
 const STATUS_TONE: Record<AssetStatus, string> = {
   active: "var(--nx-ok)", spare: "var(--nx-warn)", repair: "var(--nx-warn)", retired: "var(--nx-crit)", lost: "var(--nx-crit)", transferred: "var(--nx-info)",
@@ -66,7 +61,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
           computerSpecs: {
             select: {
               deviceType: true, cpu: true, ram: true, vga: true,
-              monitorInfo: true, osLicenseType: true, osGenuine: true, edrInstalled: true,
+              monitorInfo: true,
             },
           },
           inspections: {
@@ -206,12 +201,8 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
                         <Fact label="RAM" value={spec.ram} />
                         <Fact label="การ์ดจอ" value={spec.vga} />
                         <Fact label="จอที่ใช้" value={spec.monitorInfo} />
-                        <Fact
-                          label="ระบบปฏิบัติการ"
-                          value={spec.osLicenseType ? OS_LICENSE_LABEL[spec.osLicenseType] : null}
-                          note={spec.osLicenseType && spec.osGenuine ? "ลิขสิทธิ์แท้" : null}
-                        />
-                        <Fact label="โปรแกรมป้องกันไวรัส (EDR)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
+                        {/* ไม่แสดงสถานะ EDR และลิขสิทธิ์ระบบปฏิบัติการบนหน้าสาธารณะ — ใครถ่ายรูปสติ๊กเกอร์ก็รู้ว่าเครื่องไหนไม่มี
+                            โปรแกรมป้องกันไวรัสหรือใช้ Windows ไม่มีลิขสิทธิ์ (ข้อมูลยังดูได้ในหน้าอุปกรณ์ฝั่งเจ้าหน้าที่) */}
                       </FactList>
                     </>
                   )}

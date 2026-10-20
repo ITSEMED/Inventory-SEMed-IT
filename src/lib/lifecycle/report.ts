@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { parseUsefulLifeConfig, usefulLifeYears } from "./config";
 import { assetAgeYears, straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
 import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";

@@ -56,7 +56,15 @@ export function printPdfBlob(blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 120000);
 }
 
-const esc = (v: Cell) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+/** กัน CSV/formula injection — ข้อความที่ขึ้นต้นด้วย = + - @ tab หรือ CR จะถูก Excel ตีเป็นสูตร (เช่น =HYPERLINK
+ *  ที่ส่งข้อมูลออก) ข้อมูลบางคอลัมน์มาจากฟอร์มสาธารณะได้ จึงเติม ' นำหน้าให้เป็นข้อความเสมอ · ตัวเลขจริงไม่แตะ */
+export function csvSafe(v: Cell): string {
+  if (typeof v === "number") return String(v);
+  const s = String(v ?? "");
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
+const esc = (v: Cell) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 
 /** ดาวน์โหลดตารางเป็น CSV */
 export function downloadCsv(filename: string, headers: string[], rows: Cell[][]) {

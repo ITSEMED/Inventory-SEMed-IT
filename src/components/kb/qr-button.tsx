@@ -35,12 +35,20 @@ export function QrButton({ url, title, nx = false, label = "QR Code" }: { url: s
     if (!dataUrl) return;
     const w = window.open("", "_blank", "width=420,height=560");
     if (!w) return;
-    w.document.write(`<!doctype html><html><head><title>${title}</title></head><body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;">
-      <img src="${dataUrl}" style="width:320px;height:320px" />
-      <p style="margin-top:12px;font-size:16px;font-weight:600;">${title}</p>
-      <script>window.onload = () => window.print();</script>
-    </body></html>`);
-    w.document.close();
+    // สร้างด้วย DOM + textContent เท่านั้น — เดิมต่อ title (ชื่อบทความ/ชื่อของในคลังที่ผู้ใช้พิมพ์เอง) ลง HTML ดิบ
+    // ด้วย document.write ตั้งชื่อเป็น <img onerror=...> ได้ = รันสคริปต์ในหน้าต่างเดียว origin กับแอป (stored XSS)
+    const d = w.document;
+    d.title = title;
+    Object.assign(d.body.style, { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100vh", margin: "0", fontFamily: "sans-serif", textAlign: "center" });
+    const img = d.createElement("img");
+    img.src = dataUrl;
+    Object.assign(img.style, { width: "320px", height: "320px" });
+    const p = d.createElement("p");
+    p.textContent = title;
+    Object.assign(p.style, { marginTop: "12px", fontSize: "16px", fontWeight: "600" });
+    d.body.append(img, p);
+    if (img.complete) w.print();
+    else img.onload = () => w.print();
   }
 
   return (

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest, after } from "next/server";
+import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
@@ -26,19 +27,6 @@ function optionalText(v: string | undefined): string | null {
   const trimmed = v?.trim();
   if (!trimmed) return null;
   return trimmed.slice(0, 200);
-}
-
-/** เหมือน clientIp() ใน api/design-request/route.ts — x-real-ip ก่อน แล้ว fallback ไปตัวขวาสุดของ
- *  x-forwarded-for (ผู้เรียกปลอมเองไม่ได้ ตัวซ้ายสุด/กลางปลอมได้) */
-function getClientIp(request: NextRequest): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
 }
 
 /** prefix ของวันนี้: II-YYYYMMDD- (เดินคนละสาย/คนละตารางกับ RepairRequest/DesignRequest โดยธรรมชาติ) */
@@ -71,10 +59,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, ideaNo: "FAKE-000" });
   }
 
-  const ip = getClientIp(request);
+  const ip = getClientIp(request.headers);
 
   try {
     // Rate limit: 5 ใบ/10 นาทีต่อ IP — ตัวนับแยกตารางของตัวเอง (improvement_ideas) เหมือน design_requests
+    // เพดานรวมทุก IP ต่อชั่วโมง — ตัวนับต่อ IP ด้านล่างหลบได้ด้วยการกระจาย IP (แต่ละใบยิงแจ้งเตือนออกนอกระบบ)
+    const hourTotal = await prisma.improvementIdea.count({ where: { ipAddress: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
+    if (hourTotal >= PUBLIC_FORM_HOURLY_CAP) {
+      return NextResponse.json({ success: false, error: "ขณะนี้มีคำร้องเข้ามาจำนวนมากผิดปกติ กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย IT โดยตรง" }, { status: 429 });
+    }
     const recentCount = await prisma.improvementIdea.count({
       where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
     });

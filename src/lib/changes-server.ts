@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { pushLine, type LineMessage } from "@/lib/notify";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { generateAccessApprovalToken, hashAccessToken } from "@/lib/access-request-token-server";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { businessMinutesBetween, thDateKey, type BusinessHoursConfig } from "@/lib/business-hours";

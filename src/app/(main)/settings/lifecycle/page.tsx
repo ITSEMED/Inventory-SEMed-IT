@@ -5,7 +5,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { requireAdmin } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { parseUsefulLifeConfig, DEFAULT_USEFUL_LIFE } from "@/lib/lifecycle/config";
 import { USEFUL_LIFE_KEY } from "@/lib/lifecycle/report";
 import { LifecycleConfigForm, type CategoryLife } from "./lifecycle-config-form";

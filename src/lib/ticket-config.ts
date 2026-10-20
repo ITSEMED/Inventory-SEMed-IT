@@ -1,4 +1,4 @@
-import { getAppSettings } from "@/lib/actions/app-settings";
+import { getAppSettings } from "@/lib/app-settings-read";
 import { PRIORITY_META, STATUS_META } from "@/app/(main)/repairs/requests/shared";
 
 /**

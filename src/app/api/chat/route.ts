@@ -2,11 +2,14 @@ import { assetTools, executeAssetTool } from "@/lib/ai/tools";
 import { buildAnswerCards, type ToolCall } from "@/lib/ai/answer-cards";
 import { geminiGenerate, type GeminiContent, type GeminiPart } from "@/lib/gemini";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const MAX_ITERATIONS = 6;
+// เพดานขนาดบทสนทนาที่ส่งมา — กันยิงข้อความยาวเป็นเมกะไบต์ไปคิดค่า Gemini (client ส่งประวัติทั้งหมดมาทุกครั้ง)
+const MAX_MESSAGES = 20;
+const MAX_TOTAL_CHARS = 20_000;
 
 // กันยิงรัว: จำกัด 20 ข้อความ/5 นาที ต่อผู้ใช้ (in-memory — best-effort ต่ออินสแตนซ์เดียว
 // ไม่ครอบคลุมหลาย instance พร้อมกัน แต่กันสคริปต์/คลิกรัวที่ทำ quota Gemini หมดทั้งองค์กรได้ในเคสทั่วไป)
@@ -59,9 +62,10 @@ export async function POST(request: Request) {
   // AppUser row (role=null) หรือถูกปิดใช้งานแล้ว ยังเรียกดูข้อมูลอุปกรณ์ทั้งองค์กรผ่าน AI ได้อยู่
   let op;
   try {
-    op = await requireAuth();
+    // เครื่องมือของผู้ช่วยคืนรายละเอียดอุปกรณ์ทั้งองค์กร (S/N ราคา ผู้ถือ) → ต้องมีสิทธิ์ดูทะเบียนอุปกรณ์ ไม่ใช่แค่ล็อกอิน
+    op = await requireCap("asset:view");
   } catch {
-    return Response.json({ error: "กรุณาเข้าสู่ระบบก่อนใช้งาน" }, { status: 401 });
+    return Response.json({ error: "บัญชีนี้ไม่มีสิทธิ์ดูทะเบียนอุปกรณ์ จึงใช้ผู้ช่วยไม่ได้" }, { status: 403 });
   }
   if (isRateLimited(op.email ?? "unknown")) {
     return Response.json({ error: "ถามถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" }, { status: 429 });
@@ -78,7 +82,10 @@ export async function POST(request: Request) {
 
   const contents: GeminiContent[] = uiMessages
     .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-MAX_MESSAGES)
     .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+  const totalChars = contents.reduce((n, c) => n + (c.parts[0]?.text?.length ?? 0), 0);
+  if (totalChars > MAX_TOTAL_CHARS) return Response.json({ error: "บทสนทนายาวเกินไป กรุณาเริ่มบทสนทนาใหม่" }, { status: 413 });
 
   if (contents.length === 0) return Response.json({ error: "ไม่มีข้อความให้ประมวลผล" }, { status: 400 });
 

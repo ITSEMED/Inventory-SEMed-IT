@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest, after } from "next/server";
+import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
 import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
@@ -25,19 +26,6 @@ interface Body {
   priority?: string;
   reporterPhone?: string;
   website?: string; // honeypot
-}
-
-/** ดู clientIp() ใน api/report-issue/upload/route.ts — x-real-ip ก่อน แล้วค่อย fallback ไปตัวขวาสุด
- *  ของ x-forwarded-for (ไม่ใช่ซ้ายสุดซึ่งผู้เรียกปลอมเองได้ ใช้หลบ rate-limit ได้) */
-function getClientIp(request: NextRequest): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
 }
 
 /** prefix ของวันนี้: PR-YYYYMMDD- */
@@ -68,10 +56,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, requestNo: "FAKE-000" });
   }
 
-  const ip = getClientIp(request);
+  const ip = getClientIp(request.headers);
 
   try {
     // Rate limit: max 5 submissions per IP in the last 10 minutes
+    // เพดานรวมทุก IP ต่อชั่วโมง — ตัวนับต่อ IP ด้านล่างหลบได้ด้วยการกระจาย IP (แต่ละใบยิงแจ้งเตือนออกนอกระบบ)
+    const hourTotal = await prisma.procurementRequest.count({ where: { ipAddress: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
+    if (hourTotal >= PUBLIC_FORM_HOURLY_CAP) {
+      return NextResponse.json({ success: false, error: "ขณะนี้มีคำร้องเข้ามาจำนวนมากผิดปกติ กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย IT โดยตรง" }, { status: 429 });
+    }
     const recentCount = await prisma.procurementRequest.count({
       where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
     });

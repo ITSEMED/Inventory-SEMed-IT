@@ -1,4 +1,5 @@
 import { computePriority } from "@/lib/request-priority";
+import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -39,19 +40,6 @@ interface ReportIssueBody {
   assetToken?: string;
 }
 
-/** ดู clientIp() ใน api/report-issue/upload/route.ts — เหตุผลเดียวกัน: x-real-ip ก่อน แล้วค่อย fallback
- *  ไปตัวขวาสุดของ x-forwarded-for (ไม่ใช่ซ้ายสุดซึ่งผู้เรียกปลอมเองได้) */
-function getClientIp(request: NextRequest): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
-}
-
 /** prefix ของวันนี้: <STREAM_PREFIX>-YYYYMMDD- — เลขที่ใบแยกสายกันตาม stream (RQ/HIS/CRM) เดินคนละชุด */
 function dailyPrefix(streamPrefix: string, now = new Date()): string {
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
@@ -81,7 +69,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, requestNo: "FAKE-000" });
   }
 
-  const ip = getClientIp(request);
+  const ip = getClientIp(request.headers);
   const cfg = await getTicketConfig();
 
   // stream ปลายทาง — ไม่ส่ง/ไม่ตรง/ปิดใช้งานอยู่ → fallback it_support (ค่าเริ่มต้นที่ active เสมอ)
@@ -94,6 +82,11 @@ export async function POST(request: NextRequest) {
   try {
     // Basic rate limiting: max 5 submissions per IP+stream in the last 10 minutes — แยกตัวนับต่อ stream
     // กันบั๊ก HIS/CRM ที่มีคนแจ้งรัวๆ บล็อกไม่ให้ IP เดียวกัน (ทั้งแผนกอยู่หลัง NAT เดียวกัน) แจ้งซ่อม IT ด่วนได้
+    // เพดานรวมทุก IP ต่อชั่วโมง — ตัวนับต่อ IP ด้านล่างหลบได้ด้วยการกระจาย IP (แต่ละใบยิงแจ้งเตือนออกนอกระบบ)
+    const hourTotal = await prisma.repairRequest.count({ where: { ipAddress: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
+    if (hourTotal >= PUBLIC_FORM_HOURLY_CAP) {
+      return NextResponse.json({ success: false, error: "ขณะนี้มีคำร้องเข้ามาจำนวนมากผิดปกติ กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย IT โดยตรง" }, { status: 429 });
+    }
     const recentCount = await prisma.repairRequest.count({
       where: {
         ipAddress: ip,
@@ -141,7 +134,7 @@ export async function POST(request: NextRequest) {
 
     // เก็บเฉพาะ path รูปที่อยู่ใน tickets/ (กันยัด path มั่ว) และไม่เกินจำนวนที่ตั้งค่าไว้
     const attachments = Array.isArray(body.attachments)
-      ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("tickets/")).slice(0, cfg.maxFiles)
+      ? body.attachments.filter((p) => typeof p === "string" && /^tickets\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.webp$/.test(p)).slice(0, cfg.maxFiles)
       : [];
 
     // มอบหมายอัตโนมัติตามเจ้าของประเภทคำร้อง (ตั้งที่ /settings/service-desk)

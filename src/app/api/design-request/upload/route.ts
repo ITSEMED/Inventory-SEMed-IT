@@ -1,4 +1,5 @@
 import { todayISOInThailand } from "@/lib/utils";
+import { getClientIp } from "@/lib/client-ip";
 import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
@@ -8,18 +9,6 @@ export const runtime = "nodejs";
 
 const MB = 1024 * 1024;
 const MAX_INPUT = 6 * MB; // รับไม่เกิน 6MB (จะถูกบีบให้เล็กลงมาก)
-
-/** ดู clientIp() ใน api/report-issue/upload/route.ts — เหตุผลเดียวกันทุกจุด */
-function clientIp(req: NextRequest): string {
-  const real = req.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const f = req.headers.get("x-forwarded-for");
-  if (f) {
-    const parts = f.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return "unknown";
-}
 
 /** ตรวจ magic bytes ว่าเป็นรูปจริง (กัน client ปลอมชนิดไฟล์) */
 function isImage(buf: Buffer): boolean {
@@ -35,7 +24,7 @@ export async function POST(request: NextRequest) {
     const form = await request.formData();
     // ตัวนับ rate-limit ของโมดูลกราฟิกแยกจาก report-issue โดยสิ้นเชิง (entity คนละชื่อ) — ยิงถล่มฝั่งไหน
     // ไม่กระทบอีกฝั่ง
-    const ip = clientIp(request);
+    const ip = getClientIp(request.headers);
     const entityRef = ip.slice(0, 60);
     const recent = await prisma.auditLog.count({
       where: { entity: "design_upload", entityRef, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },

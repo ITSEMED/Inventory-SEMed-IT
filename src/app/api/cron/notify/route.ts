@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron-auth";
 import { getAlerts, ALERT_QUERY_CAP } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
 import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
@@ -33,9 +34,7 @@ export const maxDuration = 60;
  * Fail-closed ด้วย CRON_SECRET (Vercel Cron ส่ง Bearer ให้อัตโนมัติเมื่อตั้ง env นี้).
  */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!isCronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
