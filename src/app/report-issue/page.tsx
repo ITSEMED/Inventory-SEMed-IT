@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
@@ -17,10 +18,16 @@ export const dynamic = "force-dynamic";
 
 const DEFAULTS = { form_title: TICKET_FORM_TEXT_DEFAULTS.form_title, form_subtitle: TICKET_FORM_TEXT_DEFAULTS.form_subtitle, form_footer: TICKET_FORM_TEXT_DEFAULTS.form_footer };
 
-export const metadata = {
-  title: "แจ้งปัญหา IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
-  description: "ระบบแจ้งปัญหา / ขอซ่อมอุปกรณ์ IT สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
-};
+// ชื่อแท็บตาม stream ที่เปิด — เดิมเป็นค่าคงที่ "แจ้งปัญหา IT" ทุก stream (HIS/CRM/facility ก็ขึ้นว่า IT)
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ stream?: string }> }): Promise<Metadata> {
+  const { stream } = await searchParams;
+  const key = SERVICE_KEY_BY_STREAM[stream ?? ""];
+  const title = key && key !== "repair" ? PUBLIC_SERVICES[key].hubTitle : "แจ้งปัญหา IT";
+  return {
+    title: `${title} — โรงพยาบาลซีเมดลีฟวิ่งแคร์`,
+    description: "ระบบแจ้งปัญหาสำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
+  };
+}
 
 // stream.code → การ์ด/สี/ไอคอนที่ตรงกันบน /service (ดู public-services.ts) — stream ใหม่ในอนาคตที่ยัง
 // ไม่มีการ์ดของตัวเองจะ fallback เป็น "repair" (สี IT ทั่วไป) แทนที่จะพังทั้งหน้า
