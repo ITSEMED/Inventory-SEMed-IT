@@ -2,6 +2,9 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { levClose } from "@/lib/vendor-name";
+// installedDate ของชิ้นส่วนที่ agent เพิ่มให้ — ตั้งเองด้วยวันนี้ตามเวลาไทย (default now() ของคอลัมน์ @db.Date
+// บน Vercel ที่เป็น UTC ได้วันที่ของเมื่อวานถ้า sync ช่วง 00:00–06:59 น.)
+import { thTodayDate } from "@/lib/utils";
 
 type Db = typeof prisma | Prisma.TransactionClient;
 
@@ -183,7 +186,7 @@ async function syncSerialedComponents(
       await db.assetComponent.create({
         data: {
           assetId, componentType, serialNo: item.serialNo, brand: item.brand, model: item.model, spec: item.spec,
-          status: "active", source: "agent_sync", notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers",
+          status: "active", source: "agent_sync", installedDate: thTodayDate(), notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers",
         },
       });
       touchedAny = true;
@@ -191,7 +194,7 @@ async function syncSerialedComponents(
     } else if (activeRows.length === 0) {
       // ไม่มี serial และยังไม่มีแถว active เลย — เพิ่มแบบ best-effort (ไม่มีอะไรให้ชนซ้ำ)
       await db.assetComponent.create({
-        data: { assetId, componentType, brand: item.brand, model: item.model, spec: item.spec, status: "active", source: "agent_sync", notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers (ไม่มี serial จาก BIOS/WMI)" },
+        data: { assetId, componentType, brand: item.brand, model: item.model, spec: item.spec, status: "active", source: "agent_sync", installedDate: thTodayDate(), notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers (ไม่มี serial จาก BIOS/WMI)" },
       });
       touchedAny = true;
     }
@@ -234,7 +237,7 @@ async function syncUnserialedSingleton(
   if (activeRows.length === 0) {
     for (const item of items) {
       await db.assetComponent.create({
-        data: { assetId, componentType, brand: item.brand, model: item.model, spec: item.spec, status: "active", source: "agent_sync", notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers" },
+        data: { assetId, componentType, brand: item.brand, model: item.model, spec: item.spec, status: "active", source: "agent_sync", installedDate: thTodayDate(), notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers" },
       });
       notes.push({ kind: CHANGE_KIND_BY_COMPONENT[componentType], severity: "info", detail: `พบ${COMPONENT_LABEL_TH[componentType]}ใหม่ เพิ่มลง BOM อัตโนมัติ: ${item.model}` });
     }

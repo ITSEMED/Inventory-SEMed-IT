@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 
 type ActionResult = { success: boolean; error?: string };
@@ -321,10 +321,14 @@ export async function addBatteryToReplacement(input: {
   try {
     const { email } = await requireCap("asset:create");
     await prisma.$transaction(async (tx) => {
+      // วันติดตั้ง = วันที่ของครั้งที่เปลี่ยน (เหมือนตอนบันทึกครั้งแรก) — เดิมไม่ส่ง ตกไปที่ default now()
+      // ของคอลัมน์ @db.Date ได้วันที่บันทึก (และช่วงเช้ามืดได้วันของเมื่อวาน) แทนวันที่เปลี่ยนจริง
+      const replacement = await tx.upsBatteryReplacement.findUnique({ where: { id: input.replacementId }, select: { replacedDate: true } });
       await tx.upsBattery.create({
         data: {
           replacementId: input.replacementId,
           assetId: input.assetId,
+          installedDate: replacement?.replacedDate ?? thTodayDate(),
           slot: input.slot ?? null,
           serialNo: input.serialNo?.trim() || null,
           warrantyNo: input.warrantyNo?.trim() || null,

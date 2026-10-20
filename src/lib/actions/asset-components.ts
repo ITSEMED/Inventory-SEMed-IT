@@ -80,7 +80,8 @@ export async function addComponent(input: ComponentInput & { assetId: number }):
         warrantyAdvice: input.warrantyAdvice || null,
         price: input.price != null ? input.price : null,
         vendorId: input.vendorId ?? null,
-        installedDate: toDate(input.installedDate) ?? new Date(),
+        // คอลัมน์ @db.Date — new Date() ช่วง 00:00–06:59 น. เวลาไทยได้วันที่ของเมื่อวาน (Vercel เป็น UTC)
+        installedDate: toDate(input.installedDate) ?? thTodayDate(),
         notes: input.notes || null,
         status: "active",
       },
