@@ -81,7 +81,9 @@ export default function LoginClient() {
       ? `เซสชันหมดเวลา (ไม่มีการใช้งานเกิน ${IDLE_TIMEOUT_LABEL}) กรุณาเข้าสู่ระบบใหม่`
       : params.get("reset") === "1"
         ? "ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย"
-        : "";
+        : params.get("inactive") === "1"
+          ? "บัญชีนี้ยังไม่ได้เปิดใช้งานในระบบ หรือถูกปิดใช้งานแล้ว — ติดต่อฝ่าย IT"
+          : "";
   const notice = ownNotice ?? urlNotice;
 
   const hour = useSyncExternalStore(subscribeHour, getHour, getServerHour);

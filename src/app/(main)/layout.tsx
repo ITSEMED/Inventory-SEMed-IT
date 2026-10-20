@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { getOperator, operatorCaps } from "@/lib/actions/_session";
 import { deniedPrefixes } from "@/lib/nav-view-caps";
@@ -15,6 +16,12 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   // ตอนนี้เหลือ 1 query (getOperator, cache ต่อ request อยู่แล้ว) + Storage ที่ cache ข้าม request
   // (การ์ดต้อนรับย้ายไปให้ client ดึงเองตอนจะโชว์จริง — ดู WelcomeToast)
   const op = await getOperator();
+  // ด่านกลางของทุกหน้าใต้ (main): proxy ตรวจแค่ "มี session Supabase" — บัญชีที่ถูกปิดใช้งาน/ไม่มี AppUser
+  // (เช่น ลาออกแล้ว หรือเข้าด้วย SSO โดยไม่มีบัญชีในระบบ) เดิมยังเปิดหน้าที่ไม่มี <RequireView> ได้ (dashboard, รายงาน, /settings)
+  // email มีค่า = อ่าน AppUser สำเร็จแล้วจริง → ไม่ active = ออกจากระบบ · email ว่าง = ยังไม่ล็อกอิน (path ที่ proxy ข้าม) หรือ DB ล่ม
+  // → โยน error แทน redirect (redirect ไป /login ตอน DB ล่มจะวนกับ proxy ที่ส่งคนล็อกอินแล้วกลับ /dashboard)
+  if (op.email && !op.isActive) redirect("/auth/inactive");
+  if (!op.email) throw new Error("ไม่พบผู้ใช้ที่ล็อกอิน");
   const { email, name, jobTitle, photoPath } = op;
   const caps = await operatorCaps(op);
   const photoUrl = await getCachedSignedUrl(photoPath);

@@ -1,6 +1,7 @@
 import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, operatorCaps } from "@/lib/actions/_session";
+import { RequireView } from "@/components/layout/require-view";
 import { getSignedUrls } from "@/lib/media";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { nxFontVars } from "@/styles/nx-fonts";
@@ -10,9 +11,18 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   // op และ accessRequestRows ไม่ขึ้นกับ query ชุดหลักเลย — เดิม op รอก่อนเดี่ยวๆ แล้ว accessRequestRows
   // รอหลัง Promise.all อีกรอบ รวมเป็นก้อนเดียวทั้งหมด
-  const [op, users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
-    getOperator(),
-    prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } }),
+  // ด่านสิทธิ์ของหน้า — เดิมไม่มีเลย (ไม่อยู่ใน nav-view-caps และไม่มี layout) ทุกคนที่มี session เปิดดูรายชื่อ
+  // ผู้ใช้/พนักงานทั้งองค์กรได้ (ข้อมูลไปกับ props ของ client แม้ UI จะซ่อนแท็บไว้) · รายชื่อ AppUser ส่งเฉพาะแอดมิน
+  // เพราะแท็บผู้ใช้งานแสดงเฉพาะแอดมิน (settings-client: isAdmin)
+  const op = await getOperator();
+  const caps = await operatorCaps(op);
+  if (!op.isActive || !(op.isSystemAdmin || caps.has("users:manage") || caps.has("masterdata:manage"))) {
+    return <RequireView cap="masterdata:manage">{null}</RequireView>;
+  }
+  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
+    op.isSystemAdmin
+      ? prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } })
+      : Promise.resolve([]),
     prisma.employee.findMany({
       where: { deletedAt: null },
       include: {

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getSignedUrl } from "@/lib/media";
 import { roleLabel } from "@/lib/user-display";
 import { ALL_CAPS, type Capability } from "@/lib/permissions";
+import { USER_EMAIL_HEADER, USER_EMAIL_SIG_HEADER, verifyUserEmail } from "@/lib/identity-header";
 
 /** ผู้ที่ล็อกอิน — isActive=false คือไม่มีบัญชีในระบบ/ถูกปิดใช้งาน (เดิมเช็คด้วย role == null)
  *  isSystemAdmin/roleIds = ตัวจริงที่ requireCap/requireAdmin ใช้ (ผลรวมสิทธิ์ของทุกบทบาทที่ผูกไว้ — ADR 0021) */
@@ -32,9 +33,14 @@ export type OperatorCard = {
 export const getOperator = cache(async function getOperator(): Promise<Operator> {
   const empty: Operator = { email: null, isActive: false, isSystemAdmin: false, roleIds: [], roleNames: [], roleDescription: "", name: null, jobTitle: null, photoPath: null };
   try {
-    // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
+    // ใช้ email ที่ proxy ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — เชื่อเฉพาะเมื่อลายเซ็นตรง เพราะ proxy ไม่ได้รันกับทุก path
+    // (header ที่ client ปลอมมาเองหลุดถึงตรงนี้ได้ — ดู identity-header.ts) · ไม่มี/ไม่ตรง → fallback ไป getUser()
     let email: string | null = null;
-    try { email = (await headers()).get("x-user-email"); } catch {}
+    try {
+      const h = await headers();
+      const claimed = h.get(USER_EMAIL_HEADER);
+      if (claimed && (await verifyUserEmail(claimed, h.get(USER_EMAIL_SIG_HEADER)))) email = claimed;
+    } catch {}
     if (!email) {
       const supabase = await createClient();
       const { data } = await supabase.auth.getUser();
@@ -112,8 +118,10 @@ export async function requireAdmin(): Promise<Operator> {
 const capsOfRole = (roleId: number) =>
   unstable_cache(
     async () => (await prisma.roleCapability.findMany({ where: { roleId }, select: { capability: true } })).map((r) => r.capability),
-    ["role-caps-v2", String(roleId)],
-    { tags: ["role-permissions"] },
+    // revalidate: migration ที่เพิ่ม/ถอนสิทธิ์ (ไม่ผ่าน setRoleCapabilities) ไม่ได้ล้าง tag นี้ และ Data Cache อยู่ข้าม deploy
+    // เดิมไม่มีอายุเลย → สิทธิ์จาก migration ไม่มีผลจนกว่าแอดมินจะกดบันทึกบทบาท (ถอนสิทธิ์ก็ค้าง) · ตอนนี้ช้าสุด 5 นาที
+    ["role-caps-v3", String(roleId)],
+    { tags: ["role-permissions"], revalidate: 300 },
   )();
 
 export const grantedCapsForRoles = cache(async (roleIds: number[]): Promise<Set<string>> => {

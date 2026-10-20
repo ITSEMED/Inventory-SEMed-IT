@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
+import { USER_EMAIL_HEADER, USER_EMAIL_SIG_HEADER, signUserEmail } from "@/lib/identity-header";
 
 // throttle เดียวกับฝั่ง client (idle-logout.tsx: COOKIE_THROTTLE) — เดิมฝั่งนี้เขียน Set-Cookie
 // ใหม่ทุก request ไม่มีการหน่วงเลย (ต่างจาก client ที่หน่วงไว้แล้ว) ทำให้ response ของทุก request
@@ -13,9 +14,10 @@ const COOKIE_WRITE_THROTTLE_MS = 20 * 1000;
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
 export async function proxy(request: NextRequest) {
-  // กัน client ปลอม header — ลบทิ้งก่อน แล้วค่อยเซ็ตจาก user ที่ตรวจแล้ว
+  // กัน client ปลอม header — ลบทิ้งก่อน แล้วค่อยเซ็ตจาก user ที่ตรวจแล้ว (พร้อมลายเซ็น — ดู identity-header.ts)
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.delete("x-user-email");
+  requestHeaders.delete(USER_EMAIL_HEADER);
+  requestHeaders.delete(USER_EMAIL_SIG_HEADER);
 
   // เก็บ cookie ที่ Supabase สั่ง refresh ไว้ แล้วค่อยแปะให้ response สุดท้ายทีเดียว
   const pendingCookies: CookieToSet[] = [];
@@ -42,7 +44,13 @@ export async function proxy(request: NextRequest) {
   const authed = !!claimsData?.claims;
 
   // ส่ง email ที่ตรวจแล้วผ่าน header → หน้าเพจ/action ไม่ต้องตรวจซ้ำ (ลดยิงเน็ต 1 รอบ/คลิก)
-  if (email) requestHeaders.set("x-user-email", email);
+  if (email) {
+    const sig = await signUserEmail(email);
+    if (sig) {
+      requestHeaders.set(USER_EMAIL_HEADER, email);
+      requestHeaders.set(USER_EMAIL_SIG_HEADER, sig);
+    }
+  }
 
   const applyCookies = (res: NextResponse) => {
     pendingCookies.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
@@ -113,6 +121,8 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/api/nas/report" ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
+    // ปุ่ม "เข้าสู่ระบบด้วย Microsoft 365" ในหน้า /login — คนกดยังไม่ได้ล็อกอินเสมอ (เดิมไม่อยู่ใน allowlist กดแล้วเด้งกลับ /login)
+    request.nextUrl.pathname === "/auth/sso" ||
     request.nextUrl.pathname.startsWith("/reset-password");
 
   // ถ้าไม่ได้ login และไม่ได้อยู่ที่หน้า /login หรือ public route → redirect ไป /login
