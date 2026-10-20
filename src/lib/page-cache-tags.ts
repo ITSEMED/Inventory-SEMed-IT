@@ -28,4 +28,7 @@ export const PAGE_CACHE_TAGS = {
   improvementIdeas: "page:improvement-ideas",
   // ทะเบียนสัญญา /contracts + /contracts/[contractNo] (ยกเครื่องโมดูล vendor/contract 2569-09-23)
   contracts: "page:contracts",
+  // รายงานสุขภาพข้อมูล (/health + การ์ดบน /dashboard) — แคช 10 นาที ล้างเมื่อแก้ asset
+  // (getCachedDataQuality ผูกแท็ก assets + dashboard-alerts ไว้ด้วย จุดเขียน asset/stock/loan/masterdata เดิมจึงล้างให้เอง)
+  dataQuality: "page:data-quality",
 } as const;
