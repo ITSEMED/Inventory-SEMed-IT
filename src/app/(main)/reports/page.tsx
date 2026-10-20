@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { REPORT_SECTIONS } from "@/lib/report-hub";
 
-export const dynamic = "force-static";
+// เดิม force-static — แต่ layout ของ (main) ต้องรู้ผู้ใช้ทุกคำขอ (ด่านบัญชีไม่ active) จึงเป็น static ไม่ได้
 
 const ICONS = {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,
