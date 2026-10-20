@@ -7,6 +7,7 @@ import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
 import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
+import { publicLoanRangeError } from "@/lib/loans/loan-request-limits";
 
 export const runtime = "nodejs";
 
@@ -119,6 +120,11 @@ export async function POST(request: NextRequest) {
     if (startDate) {
       const todayStart = thTodayDate();
       if (startDate < todayStart) errors.push("วันที่จะใช้ต้องไม่ใช่วันที่ผ่านมาแล้ว");
+      // ฟอร์มไม่ต้องล็อกอิน — เดิมไม่จำกัดวันคืน ส่งคำขอยืมยาวถึงปี 2600 แล้วเครื่องติดจองจนคนอื่นจองไม่ได้
+      else if (endDate && endDate >= startDate) {
+        const rangeError = publicLoanRangeError(startDate, endDate, todayStart);
+        if (rangeError) errors.push(rangeError);
+      }
     }
     if (errors.length > 0) return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
 

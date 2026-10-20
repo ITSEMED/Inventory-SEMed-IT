@@ -6,13 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
-import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
+import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { CUSTODY_LABELS, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type LoanConditionGrade = "good" | "minor_flaw" | "damaged";
@@ -74,6 +75,13 @@ export async function createLoanDirect(input: {
     const endDate = new Date(input.endDate);
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
     if (endDate < startDate) return { success: false, error: "วันคืนต้องไม่ก่อนวันเริ่มยืม" };
+    // กติกาเดียวกับฟอร์มสาธารณะ (/api/loan-request) — เครื่องต้องเปิดให้ยืมและยังใช้งาน/สำรองอยู่
+    // เดิมไม่เช็ค เรียก action ตรงสร้างใบยืมให้เครื่องที่ส่งซ่อม/ปลดระวาง/โอนออกไปแล้วได้
+    const asset = await prisma.asset.findUnique({ where: { id: input.assetId }, select: { isLoanable: true, status: true } });
+    if (!asset) return { success: false, error: "ไม่พบอุปกรณ์นี้" };
+    if (!asset.isLoanable || !(LOANABLE_ASSET_STATUSES as readonly string[]).includes(asset.status)) {
+      return { success: false, error: "เครื่องนี้ไม่ได้เปิดให้ยืม หรือไม่อยู่ในสถานะที่ยืมได้" };
+    }
     // ใบที่ IT คีย์เองได้สถานะ "อนุมัติแล้ว" ทันที — คนคีย์คือผู้อนุมัติ ต้องบันทึกไว้ให้ดูย้อนหลังได้ว่าใครอนุมัติ เมื่อไร
     // (เดิมไม่บันทึก เส้นเวลาของใบขึ้น "ไม่ได้บันทึกเวลา" และช่องผู้อนุมัติในใบพิมพ์ว่าง — ผู้ใช้สั่ง 2569-10-08)
     const approver = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
@@ -133,7 +141,12 @@ async function setStatus(id: number, status: "approved" | "cancelled", byEmail?:
   if (status === "cancelled" && !["requested", "approved"].includes(existing.status)) {
     return { success: false, error: "ยกเลิกได้เฉพาะรายการที่ยังไม่ได้รับเครื่อง" };
   }
-  await prisma.assetLoan.update({ where: { id }, data: { status } });
+  // เขียนแบบมีเงื่อนไขสถานะเดิม (เช็ค-แล้ว-เขียนในคำสั่งเดียว) — ระหว่างอ่านกับเขียนอาจมีคนส่งมอบ/ยกเลิกไปแล้ว
+  const res = await prisma.assetLoan.updateMany({
+    where: { id, status: status === "cancelled" ? { in: ["requested", "approved"] } : existing.status },
+    data: { status },
+  });
+  if (res.count === 0) return { success: false, error: "สถานะของใบนี้เพิ่งเปลี่ยน — กรุณารีเฟรชหน้าแล้วลองใหม่" };
   await auditLoan(id, "update", status === "cancelled" ? `ยกเลิกใบยืม (เดิม ${existing.status})` : "อนุมัติคำขอยืม", byEmail);
   revalidateAll();
   return { success: true };
@@ -150,8 +163,9 @@ export async function approveLoan(id: number): Promise<ActionResult> {
     if (existing.status !== "requested") return { success: false, error: "ใบนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว — อาจมีคนอนุมัติ/ยกเลิกไปก่อนหน้า" };
     // เดิมเขียนแค่ status ไม่เคยบันทึกว่าใครอนุมัติ — ทำให้พิมพ์ใบยืมไม่มีชื่อผู้อนุมัติให้แสดง
     const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
-    await prisma.assetLoan.update({
-      where: { id },
+    // where มีสถานะเดิมด้วย — สองคนกดพร้อมกัน คนหลังได้ count 0 แทนการเขียนทับชื่อผู้อนุมัติคนแรก
+    const res = await prisma.assetLoan.updateMany({
+      where: { id, status: "requested" },
       data: {
         status: "approved",
         approvedByEmployeeId: approverEmployee?.id ?? null,
@@ -159,6 +173,7 @@ export async function approveLoan(id: number): Promise<ActionResult> {
         approvedAt: new Date(),
       },
     });
+    if (res.count === 0) return { success: false, error: "ใบนี้ไม่ได้อยู่ในสถานะรออนุมัติแล้ว — อาจมีคนอนุมัติ/ยกเลิกไปก่อนหน้า" };
     await auditLoan(id, "update", "อนุมัติคำขอยืม", op.email);
     revalidateAll();
     return { success: true };
@@ -204,8 +219,9 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
       return { success: false, error: "อัปโหลดลายเซ็นไม่สำเร็จ กรุณาลองใหม่" };
     }
     try {
-      await prisma.assetLoan.update({
-        where: { id },
+      // where มีสถานะเดิม — ระหว่างเช็คกับเขียนอาจมีคนยกเลิก/ส่งมอบไปแล้ว (กันเขียนทับข้อมูลส่งมอบของคนแรก)
+      const res = await prisma.assetLoan.updateMany({
+        where: { id, status: "approved" },
         data: {
           status: "picked_up",
           handoverAt: new Date(input.at),
@@ -217,6 +233,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
           handoverSignaturePath: signaturePath,
         },
       });
+      if (res.count === 0) throw new Error("สถานะของใบนี้เพิ่งเปลี่ยน — กรุณารีเฟรชหน้าแล้วลองใหม่");
     } catch (e) {
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
@@ -247,8 +264,9 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
       return { success: false, error: "อัปโหลดลายเซ็นไม่สำเร็จ กรุณาลองใหม่" };
     }
     try {
-      await prisma.assetLoan.update({
-        where: { id },
+      // where มีสถานะเดิม — กันรับคืนซ้ำสองแท็บเขียนทับข้อมูลรับคืนของคนแรก
+      const res = await prisma.assetLoan.updateMany({
+        where: { id, status: "picked_up" },
         data: {
           status: "returned",
           returnedAt: new Date(input.at),
@@ -260,6 +278,7 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
           returnedSignaturePath: signaturePath,
         },
       });
+      if (res.count === 0) throw new Error("สถานะของใบนี้เพิ่งเปลี่ยน — กรุณารีเฟรชหน้าแล้วลองใหม่");
     } catch (e) {
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
@@ -283,6 +302,8 @@ export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean)
     await Promise.all(changed.map((a) => logAudit({ entity: "asset", entityId: a.id, entityRef: a.assetId, action: "update", byEmail: email, summary: isLoanable ? "เปิดให้ยืมได้" : "ปิดไม่ให้ยืม" })));
     revalidateAll();
     revalidatePath("/assets/item/[assetId]", "page");
+    // หน้ารายการอุปกรณ์ครอบด้วย unstable_cache — revalidatePath ไม่ล้าง Data Cache ให้
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
