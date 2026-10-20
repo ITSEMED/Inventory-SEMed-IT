@@ -157,3 +157,14 @@
   .nxlg .nxlg-lede { max-width: 48ch; }
   .nxlg-pub { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
 }
+
+/* ── หน้าตั้งรหัสผ่านใหม่ (/reset-password) ใช้ชิ้นส่วนของหน้านี้: กล่องเดียวกลางจอ ไม่มีภาพเครือข่าย/แถบบริการ ── */
+.nasx.nxlg.nxrp { height: auto; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; place-items: center; padding: 16px; }
+.nxrp .nxlg-side { grid-column: 1; grid-row: 1; order: 0; width: min(440px, 100%); padding: 0; overflow: visible; }
+.nxrp .nxlg-wait { display: flex; align-items: center; gap: 10px; color: var(--nx-soft); font-size: 14.5px; }
+.nxrp .nxlg-wait svg { animation: nxrp-spin 1s linear infinite; }
+@keyframes nxrp-spin { to { transform: rotate(360deg); } }
+.nxrp .nxlg-cancel { text-align: center; font-size: 14px; color: var(--nx-soft); text-decoration: none; min-height: 44px; display: grid; place-items: center; }
+.nxrp .nxlg-cancel:hover { color: var(--nx-text); }
+.nxrp a.nxlg-go { text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .nxrp .nxlg-wait svg { animation: none; } }

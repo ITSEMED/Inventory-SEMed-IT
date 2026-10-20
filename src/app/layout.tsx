@@ -3,6 +3,7 @@ import { Noto_Sans_Thai, Anuphan, IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { nxFontVars } from "@/styles/nx-fonts";
 
 // ฟอนต์หลักของทั้งระบบ (Thai + Latin) — เนื้อหา/ฟอร์ม/ตาราง
 const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"] });
@@ -23,23 +24,25 @@ export const metadata: Metadata = {
 /**
  * ไม่ล็อก maximumScale / userScalable — ผู้ใช้ต้องซูมได้เสมอ
  * themeColor ทำให้แถบ URL ของเบราว์เซอร์มือถือกลืนกับพื้นหลังของธีมที่ใช้อยู่
- * ค่าคู่นี้ต้องซิงก์มือกับ --background ใน globals.css เสมอ (คนละกลไก คนละไฟล์ — ไม่มีทางอ่านค่าจริง
- * จาก CSS ตอน build) ธีม Verdant Console: light = hsl(128 16% 95.4%), dark = hsl(128 11% 2.9%)
+ * ค่าคู่นี้ต้องซิงก์มือกับ --nx-bg ใน styles/nx-theme.css เสมอ (คนละกลไก คนละไฟล์ — ไม่มีทางอ่านค่าจริง
+ * จาก CSS ตอน build) ธีม nx: light = #f3f5f8, dark = #060709 (เดิมเป็นสีเขียวอ่อนของธีม Verdant Console)
  */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover", // ให้ env(safe-area-inset-*) มีค่าจริงบนเครื่องที่มีรอยบาก
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1f5f2" }, // = hsl(128 16% 95.4%)
-    { media: "(prefers-color-scheme: dark)", color: "#070807" }, // = hsl(128 11% 2.9%)
+    { media: "(prefers-color-scheme: light)", color: "#f3f5f8" }, // = --nx-bg (โหมดสว่าง)
+    { media: "(prefers-color-scheme: dark)", color: "#060709" }, // = --nx-bg (โหมดมืด)
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" suppressHydrationWarning>
-      <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} antialiased`}>
+      {/* nxFontVars (Geist) ที่ body: หน้าต่าง/เมนู/toast ที่ portal ไป body ได้ฟอนต์ของธีม nx ทุกตัว
+          ไม่ต้องส่ง NX_DLG ทีละหน้าต่างอีก (กฎอยู่ท้าย nx-theme.css "หน้าต่าง (ui/dialog)") */}
+      <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} ${nxFontVars} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
           {/* ย้ายมาจาก (main)/layout.tsx (2569-09-14) — เดิมมีแค่ที่นั่น แปลว่าทุกหน้าสาธารณะ

@@ -4,8 +4,11 @@ import { useEffect } from "react";
 import { reportClientError } from "@/lib/actions/client-errors";
 import { AlertTriangle, RotateCcw, Home } from "lucide-react";
 import Link from "next/link";
+import "@/styles/nx-theme.css";
+import "@/styles/nx-status.css";
 
-/** Error boundary สำหรับทุกหน้าใน (main) — แทนจอขาว "Application error" */
+/** Error boundary สำหรับทุกหน้าใน (main) — แทนจอขาว "Application error" · ธีม nx (styles/nx-status.css ใช้ร่วมกับหน้า 404)
+ *  วางในกรอบเนื้อหาของ shell (.nxs) จึงไม่ต้องตั้งพื้นเอง · ฟอนต์ Geist มาจาก .app-root */
 export default function MainError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
@@ -14,30 +17,16 @@ export default function MainError({ error, reset }: { error: Error & { digest?: 
   }, [error]);
 
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 p-6 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/10">
-        <AlertTriangle className="h-7 w-7 text-destructive" />
-      </div>
-      <div>
-        <h2 className="font-manrope text-lg font-bold text-foreground">เกิดข้อผิดพลาดในการแสดงหน้านี้</h2>
-        <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          ระบบเจอปัญหาชั่วคราว ลองใหม่อีกครั้ง หากยังพบปัญหาให้แจ้งผู้ดูแลระบบ
-        </p>
-        {error?.digest && <p className="mt-2 font-mono text-2xs text-muted-foreground">ref: {error.digest}</p>}
-      </div>
-      <div className="flex items-center gap-2">
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110"
-        >
-          <RotateCcw className="h-4 w-4" /> ลองใหม่
-        </button>
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <Home className="h-4 w-4" /> กลับหน้าหลัก
-        </Link>
+    <div className="nasx nxst">
+      <div className="nxst-card">
+        <span className="nxst-ic crit"><AlertTriangle aria-hidden="true" /></span>
+        <h2>เกิดข้อผิดพลาดในการแสดงหน้านี้</h2>
+        <p>ระบบเจอปัญหาชั่วคราว ลองใหม่อีกครั้ง หากยังพบปัญหาให้แจ้งผู้ดูแลระบบ</p>
+        {error?.digest && <span className="nxst-ref">ref: {error.digest}</span>}
+        <div className="nxst-act">
+          <button type="button" onClick={reset} className="nxst-btn solid"><RotateCcw aria-hidden="true" /> ลองใหม่</button>
+          <Link href="/dashboard" className="nxst-btn"><Home aria-hidden="true" /> กลับหน้าหลัก</Link>
+        </div>
       </div>
     </div>
   );

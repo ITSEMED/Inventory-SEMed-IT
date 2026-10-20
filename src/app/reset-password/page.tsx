@@ -4,7 +4,24 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Loader2, AlertCircle, KeyRound, CheckCircle2 } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/app/login/login-nx.css";
+import { nxFontVars } from "@/styles/nx-fonts";
+
+/** ธีม nx (2569-10-20): ใช้ชิ้นส่วนของหน้า /login (login-nx.css .nxlg- + .nxrp- กล่องเดียวกลางจอ) มืดเสมอเหมือนหน้า login */
+const ICON = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+const ALERT_ICON = (
+  <svg {...ICON} width="16" height="16" strokeWidth="1.6">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 8v4.6M12 15.8v.1" />
+  </svg>
+);
+const LOCK_ICON = (
+  <svg {...ICON} width="18" height="18" strokeWidth="1.8">
+    <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
+    <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+  </svg>
+);
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -24,6 +41,7 @@ export default function ResetPasswordPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
     if (pw.length < 8) { setError("รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร"); return; }
     if (pw !== confirm) { setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
@@ -36,73 +54,82 @@ export default function ResetPasswordPage() {
     router.push("/login?reset=1");
   };
 
-  const card: React.CSSProperties = {
-    width: "min(420px,92vw)", background: "#050a16", border: "1px solid rgba(60,120,255,.25)",
-    borderRadius: 18, padding: 28, boxShadow: "0 30px 90px rgba(0,0,0,.6),0 0 60px rgba(60,120,255,.08)",
-    fontFamily: "var(--font-noto-thai), system-ui, sans-serif", color: "#dcfce7",
-  };
-  const inp: React.CSSProperties = {
-    width: "100%", boxSizing: "border-box", height: 44, borderRadius: 11, padding: "0 12px",
-    background: "rgba(8,14,30,.7)", border: "1px solid rgba(60,120,255,.25)", color: "#eafff2",
-    fontFamily: "inherit", fontSize: 14, outline: "none",
-  };
+  const eye = (
+    <button type="button" className="nxlg-eye" aria-label={show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"} aria-pressed={show} onClick={() => setShow((v) => !v)}>
+      <svg {...ICON} width="18" height="18" strokeWidth="1.8">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+        {show && <path d="M4 20 20 4" />}
+      </svg>
+    </button>
+  );
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
-      background: "radial-gradient(ellipse 90% 70% at 50% 34%, #081428 0%, #060d1c 48%, #050a16 100%)" }}>
-      <div style={card}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, borderRadius: 11, background: "rgba(60,120,255,.12)", border: "1px solid rgba(60,120,255,.3)" }}>
-            <KeyRound className="h-[18px] w-[18px]" style={{ color: "#8fb6ff" }} />
-          </span>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "#eafff2" }}>ตั้งรหัสผ่านใหม่</h1>
-            <p style={{ margin: "2px 0 0", fontSize: 12, color: "rgba(165,195,255,.6)" }}>SEMed Nexus</p>
-          </div>
-        </div>
-
-        {ready === "checking" && (
-          <p style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "rgba(165,195,255,.7)" }}>
-            <Loader2 className="h-4 w-4 animate-spin" /> กำลังตรวจสอบลิงก์ …
-          </p>
-        )}
-
-        {ready === "invalid" && (
-          <div style={{ marginTop: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, borderRadius: 10, padding: "10px 12px", background: "rgba(251,113,133,.1)", border: "1px solid rgba(251,113,133,.35)", color: "#fda4af", fontSize: 13 }}>
-              <AlertCircle className="h-4 w-4 shrink-0" /> ลิงก์ไม่ถูกต้องหรือหมดอายุ — กรุณาขอลิงก์รีเซ็ตใหม่
+    <div className={`dark ${nxFontVars}`}>
+      <div className="nasx nxlg nxrp">
+        <i className="nxlg-env" aria-hidden />
+        <i className="nxlg-grain" aria-hidden />
+        <div className="nxlg-side">
+          <main className="nx-card nxlg-card">
+            <i className="nxlg-edge" aria-hidden />
+            <div>
+              <p className="nxlg-hi">SEMed Nexus</p>
+              <h1>ตั้งรหัสผ่านใหม่</h1>
+              <p>ใช้รหัสผ่านนี้เข้าสู่ระบบครั้งถัดไป</p>
             </div>
-            <Link href="/login" style={{ display: "inline-block", marginTop: 14, fontSize: 13, color: "#8fb6ff" }}>← กลับหน้าเข้าสู่ระบบ</Link>
-          </div>
-        )}
 
-        {ready === "ok" && (
-          <form onSubmit={submit} style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-            <label style={{ fontSize: 12, color: "rgba(165,195,255,.7)" }}>รหัสผ่านใหม่
-              <input type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)}
-                aria-label="รหัสผ่านใหม่" autoComplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" required style={{ ...inp, marginTop: 5 }} />
-            </label>
-            <label style={{ fontSize: 12, color: "rgba(165,195,255,.7)" }}>ยืนยันรหัสผ่านใหม่
-              <input type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)}
-                aria-label="ยืนยันรหัสผ่านใหม่" autoComplete="new-password" placeholder="พิมพ์ซ้ำอีกครั้ง" required style={{ ...inp, marginTop: 5 }} />
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "rgba(165,195,255,.7)", cursor: "pointer" }}>
-              <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> แสดงรหัสผ่าน
-            </label>
-
-            {error && (
-              <div role="alert" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 8, borderRadius: 10, padding: "9px 12px", background: "rgba(251,113,133,.1)", border: "1px solid rgba(251,113,133,.35)", color: "#fda4af", fontSize: 12.5 }}>
-                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-              </div>
+            {ready === "checking" && (
+              <p className="nxlg-wait" role="status">
+                <svg {...ICON} width="18" height="18" strokeWidth="2"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
+                กำลังตรวจสอบลิงก์ …
+              </p>
             )}
 
-            <button type="submit" disabled={loading} style={{ height: 46, borderRadius: 12, border: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "#04140a", background: "linear-gradient(180deg,#5b9dff,#3c78ff)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, opacity: loading ? 0.7 : 1 }}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {loading ? "กำลังบันทึก…" : "บันทึกรหัสผ่านใหม่"}
-            </button>
-            <Link href="/login" style={{ textAlign: "center", fontSize: 12.5, color: "rgba(165,195,255,.6)" }}>ยกเลิก · กลับหน้าเข้าสู่ระบบ</Link>
-          </form>
-        )}
+            {ready === "invalid" && (
+              <>
+                <div className="nxlg-alert" data-tone="error" role="alert">
+                  {ALERT_ICON}
+                  <span>ลิงก์ไม่ถูกต้องหรือหมดอายุ — กรุณาขอลิงก์รีเซ็ตใหม่จากหน้าเข้าสู่ระบบ</span>
+                </div>
+                <Link className="nxlg-go" href="/login">กลับหน้าเข้าสู่ระบบ</Link>
+              </>
+            )}
+
+            {ready === "ok" && (
+              <form className="nxlg-form" onSubmit={submit} noValidate>
+                <div className="nxlg-fld">
+                  <div><label htmlFor="rp-new">รหัสผ่านใหม่</label></div>
+                  <div className="nxlg-in">
+                    {LOCK_ICON}
+                    <input id="rp-new" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)}
+                      autoComplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" required />
+                    {eye}
+                  </div>
+                </div>
+                <div className="nxlg-fld">
+                  <div><label htmlFor="rp-confirm">ยืนยันรหัสผ่านใหม่</label></div>
+                  <div className="nxlg-in">
+                    {LOCK_ICON}
+                    <input id="rp-confirm" type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)}
+                      autoComplete="new-password" placeholder="พิมพ์ซ้ำอีกครั้ง" required />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="nxlg-alert" data-tone="error" role="alert" aria-live="assertive">
+                    {ALERT_ICON}
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <button type="submit" className={`nxlg-go${loading ? " busy" : ""}`} aria-disabled={loading || undefined}>
+                  {loading ? "กำลังบันทึก…" : "บันทึกรหัสผ่านใหม่"}
+                </button>
+                <Link href="/login" className="nxlg-cancel">ยกเลิก · กลับหน้าเข้าสู่ระบบ</Link>
+              </form>
+            )}
+          </main>
+        </div>
       </div>
     </div>
   );

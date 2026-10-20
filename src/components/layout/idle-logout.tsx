@@ -93,26 +93,19 @@ export function IdleLogout() {
       aria-modal="true"
       aria-labelledby="idle-warn-title"
       aria-describedby="idle-warn-desc"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/75 p-4 backdrop-blur-md"
+      className="nxil"
     >
-      <div className="w-full max-w-sm rounded-xl border bg-background p-6 shadow-xl">
-        <h2 id="idle-warn-title" className="text-lg font-semibold text-foreground">
-          กำลังจะออกจากระบบ
-        </h2>
-        <p id="idle-warn-desc" className="mt-2 text-sm text-muted-foreground" aria-live="polite">
-          ไม่มีการใช้งานมาสักพัก ระบบจะออกจากระบบอัตโนมัติใน{" "}
-          <span className="font-semibold tabular-nums text-foreground">{secLeft}</span> วินาที
+      {/* ธีม nx (.nxil- ใน nx-shell.css) — วาดใต้ .app-root.nxs จึงใช้ --nx-* ได้ · แถบ = เวลาที่เหลือจาก 60 วิ */}
+      <div className="nxil-card">
+        <span className="nxil-n" aria-hidden="true">{secLeft}</span>
+        <h2 id="idle-warn-title">กำลังจะออกจากระบบ</h2>
+        <p id="idle-warn-desc" aria-live="polite">
+          ไม่มีการใช้งานมาสักพัก ระบบจะออกจากระบบอัตโนมัติใน <b>{secLeft}</b> วินาที
         </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            autoFocus
-            onClick={() => resetRef.current()}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            อยู่ต่อในระบบ
-          </button>
-        </div>
+        <span className="nxil-bar" aria-hidden="true"><i style={{ transform: `scaleX(${secLeft / (WARN_MS / 1000)})` }} /></span>
+        <button type="button" autoFocus onClick={() => resetRef.current()} className="nxil-go">
+          อยู่ต่อในระบบ
+        </button>
       </div>
     </div>
   );

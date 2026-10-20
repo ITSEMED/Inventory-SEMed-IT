@@ -18,31 +18,31 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     if (!error?.digest) void reportClientError({ message: error?.message ?? String(error), stack: error?.stack ?? null, path: window.location.pathname }).catch(() => {});
   }, [error]);
 
+  // สีชุดเดียวกับธีม nx โหมดมืด (--nx-bg/--nx-surface/--nx-text/--nx-soft/--nx-crit) — เขียนค่าตรงเพราะไฟล์นี้
+  // ต้องไม่พึ่ง CSS ภายนอก (ดูคอมเมนต์ด้านบน) · หน้าตาเดียวกับ (main)/error.tsx และหน้า 404 (styles/nx-status.css)
+  const pill = { display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 20px", borderRadius: 999, fontSize: 14, fontWeight: 500, textDecoration: "none", cursor: "pointer", fontFamily: "inherit" } as const;
   return (
     <html lang="th">
-      <body style={{ margin: 0, fontFamily: "system-ui, -apple-system, sans-serif", background: "#0b0d14", color: "#e6e8ef" }}>
-        <div style={{ display: "flex", minHeight: "100vh", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
-          <div style={{ fontSize: 40 }}>⚠️</div>
-          <div>
-            <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>ระบบขัดข้อง</h1>
-            <p style={{ marginTop: 8, maxWidth: 420, fontSize: 14, color: "#9aa0b4" }}>
+      <body style={{ margin: 0, fontFamily: "system-ui, -apple-system, 'Noto Sans Thai', sans-serif", background: "#060709", color: "#f4f5f7" }}>
+        <div style={{ display: "grid", minHeight: "100vh", placeItems: "center", padding: "24px 16px", textAlign: "center" }}>
+          <div style={{ display: "grid", justifyItems: "center", gap: 12, width: "min(28rem, 100%)" }}>
+            <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="0.5" y="0.5" width="63" height="63" rx="20" fill="rgba(255,93,85,.1)" stroke="rgba(255,93,85,.35)" />
+              <path d="M32 22v12M32 40h.01M29.4 15.8 15.3 40a3 3 0 0 0 2.6 4.5h28.2a3 3 0 0 0 2.6-4.5L34.6 15.8a3 3 0 0 0-5.2 0Z" fill="none" stroke="#ff5d55" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <h1 style={{ fontSize: 22, fontWeight: 500, margin: 0 }}>ระบบขัดข้อง</h1>
+            <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.65, color: "#b9bec8" }}>
               เกิดข้อผิดพลาดร้ายแรงที่ทำให้แสดงหน้าเว็บไม่ได้ ลองรีเฟรชอีกครั้ง หากยังพบปัญหาให้แจ้งผู้ดูแลระบบ
             </p>
-            {error?.digest && <p style={{ marginTop: 8, fontSize: 11, color: "#5c6178" }}>ref: {error.digest}</p>}
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              onClick={reset}
-              style={{ cursor: "pointer", borderRadius: 12, border: "none", background: "#4f7cff", padding: "8px 16px", fontSize: 14, fontWeight: 600, color: "#fff" }}
-            >
-              ลองใหม่
-            </button>
-            <a
-              href="/dashboard"
-              style={{ borderRadius: 12, border: "1px solid #2a2e3d", padding: "8px 16px", fontSize: 14, fontWeight: 500, color: "#9aa0b4", textDecoration: "none" }}
-            >
-              กลับหน้าหลัก
-            </a>
+            {error?.digest && <p style={{ margin: 0, fontSize: 13, color: "#8a8f99", fontFamily: "ui-monospace, Consolas, monospace" }}>ref: {error.digest}</p>}
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 8 }}>
+              <button type="button" onClick={reset} style={{ ...pill, border: 0, background: "#f4f5f7", color: "#0a0a0a" }}>
+                ลองใหม่
+              </button>
+              <a href="/dashboard" style={{ ...pill, border: "1px solid rgba(255,255,255,.24)", color: "#f4f5f7", background: "rgba(255,255,255,.04)" }}>
+                กลับหน้าหลัก
+              </a>
+            </div>
           </div>
         </div>
       </body>
