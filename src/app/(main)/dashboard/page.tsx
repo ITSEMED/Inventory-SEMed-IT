@@ -14,7 +14,8 @@ import { getCachedKpiMonthCard } from "@/lib/kpi/dashboard-summary";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { CATEGORY_ROUTE } from "@/lib/category-routes";
 import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
-import { daysUntil, employeeDisplayName, formatDate, TH_TIME_ZONE } from "@/lib/utils";
+import { daysUntil, employeeDisplayName, formatDate, TH_TIME_ZONE, thTodayDate } from "@/lib/utils";
+import { warrantySoonWhere } from "@/lib/alerts/expiry-where";
 
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
@@ -49,21 +50,20 @@ async function getDashboardData() {
     getDashboardCounts(),
     // หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน (WARRANTY_WINDOW_DAYS) ไม่งั้นการ์ดกับ /alerts บอกคนละช่วง
     // ดึงทั้งหมดในหน้าต่าง (จำกัด 50) เพื่อวาดจุดบนเส้นเวลาได้ครบ — รายการแสดงแค่ 4–6 แถวแรก
+    // where ตัวเดียวกับ /alerts (เริ่มที่เที่ยงคืนวันนี้ — warrantyEnd เป็น @db.Date เทียบกับ new Date() แถวที่หมดวันนี้หลุด)
     prisma.asset.findMany({
-      where: {
-        warrantyEnd: { gte: new Date(), lte: new Date(Date.now() + WARRANTY_WINDOW_DAYS * 86400000) },
-        status: { in: ["active", "spare"] },
-      },
+      where: warrantySoonWhere(thTodayDate(), WARRANTY_WINDOW_DAYS),
       select: { assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "asc" },
       take: 50,
     }),
     prisma.assetMovement.findMany({
       where: { voidedAt: null },
-      include: {
-        asset: { include: { category: true, assignedEmployee: { select: { fullName: true, nickname: true } } } },
-        toEmployee: true,
-        toDepartment: true,
+      select: {
+        id: true, movementType: true, toLocation: true, notes: true, createdAt: true,
+        asset: { select: { assetId: true, deviceName: true, category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true, nickname: true } } } },
+        toEmployee: { select: { fullName: true } },
+        toDepartment: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 6,

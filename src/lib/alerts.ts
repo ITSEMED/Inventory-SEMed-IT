@@ -3,11 +3,16 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { listPendingKpiPeriods } from "@/lib/kpi/pending";
 import { currentFiscalYearBE, daysUntil, thTodayDate, todayISOInThailand } from "@/lib/utils";
+import type { AlertAck } from "@prisma/client";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
 import { ALERT_CATEGORIES, countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
 import { buildAlertKey, isSuppressed } from "@/lib/alerts/ack-key";
 import { conditionHash } from "@/lib/alerts/ack-hash";
+import {
+  dateWindow, ispContractWhere, mobileSimWhere, networkSimWhere, softwareLicenseExpiryWhere, upsBatteryWhere,
+  warrantyExpiredWhere, warrantySoonWhere,
+} from "@/lib/alerts/expiry-where";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
@@ -104,11 +109,11 @@ export type Alerts = {
  * ทำที่นี่ที่เดียวปลายทางของ getAlerts() ทุก surface (หน้าแรก/today/กระดาน/กระดิ่ง/digest)
  * จึงเคารพการปิดเตือนโดยอัตโนมัติ ไม่ต้องไล่ใส่ตัวกรองทีละหน้า
  */
-async function applyAcks<T extends Record<string, AlertItem[]>>(
-  raw: T, now: Date,
-): Promise<{ visible: T; suppressed: SuppressedAlert[] }> {
-  // ตารางนี้เล็กตลอดไป (reaper ใน cron กวาดแถวที่เงื่อนไขหายแล้วทิ้งทุกวัน) ดึงทั้งตารางถูกกว่าไล่ query ทีละหมวด
-  const acks = await prisma.alertAck.findMany();
+function applyAcks<T extends Record<string, AlertItem[]>>(
+  raw: T, now: Date, acks: AlertAck[],
+): { visible: T; suppressed: SuppressedAlert[] } {
+  // acks = ทั้งตาราง alert_acks — ตารางนี้เล็กตลอดไป (reaper ใน cron กวาดแถวที่เงื่อนไขหายแล้วทิ้งทุกวัน)
+  // ดึงทั้งตารางถูกกว่าไล่ query ทีละหมวด · ผู้เรียกดึงมาพร้อม query อื่นแล้วส่งเข้ามา
   const byKey = new Map(acks.map((k) => [k.alertKey, k]));
   const suppressed: SuppressedAlert[] = [];
   const visible = {} as T;
@@ -162,40 +167,93 @@ function ymd(d: Date | null | undefined): string {
 
 export async function getAlerts(): Promise<Alerts> {
   const now = new Date();
-  const in90 = new Date(Date.now() + 90 * 86400000);
-  const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = currentFiscalYearBE(now);
-  const todayStart = thTodayDate();
+  const todayStart = thTodayDate(now);
   // คอลัมน์ที่เทียบเป็นวันที่ล้วน (เที่ยงคืน UTC ของวันนั้น) — ปลายช่วงของ "วันนี้" จึงนับจาก todayStart ไม่ใช่นาฬิกาของเครื่อง
   const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
-  const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
+  // ช่วง "ใกล้หมด" ของคอลัมน์ @db.Date ทั้งหมดเริ่มที่เที่ยงคืนวันนี้ (dateWindow) — เดิมเริ่มที่ new Date()
+  // แถวที่หมด "วันนี้" จึงหลุดจากหมวดใกล้หมดตั้งแต่ 07:00 น. (ประกันไปโผล่ใน "หมดแล้ว" ก่อนหมดจริง)
+  const in90 = dateWindow(todayStart, 90);
+  const in60 = dateWindow(todayStart, CONTRACT_EXPIRY_WINDOW_DAYS);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows, awaitingStockItemRows] = await Promise.all([
+  // query ที่ไม่ต้องรอผลของ Promise.all ใหญ่ — เริ่มพร้อมกันเลย (เดิม await ทีละตัวต่อท้าย ~8 รอบ round-trip)
+  // แยกเป็นอาร์เรย์ของตัวเองเพื่อไม่ต้องแตะ destructuring แบบ positional ของก้อนใหญ่ด้านล่าง
+  const waitingSince = new Date(now.getTime() - WAITING_PARTS_LONG_DAYS * 86400000);
+  const extrasPromise = Promise.all([
+    // คำร้องที่ค้าง "รออะไหล่" นานผิดปกติ — นับจากช่วงหยุดนาฬิกาที่ยังเปิดอยู่ ไม่ใช่ updatedAt (แก้ช่องอื่นของใบแล้ว updatedAt ขยับ)
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, status: "waiting_parts", pauses: { some: { endedAt: null, startedAt: { lte: waitingSince } } } },
+      select: { id: true, requestNo: true, reporterName: true, pauses: { where: { endedAt: null }, select: { startedAt: true }, orderBy: { startedAt: "asc" }, take: 1 } },
+      orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.waitingPartsLong,
+    }),
+    // ลาออกแล้วยังค้างคืน · ไม่รวมคนที่ลบ (soft delete คืนของให้แล้ว)
+    prisma.employee.findMany({
+      where: { isActive: false, deletedAt: null, OR: [{ assignedAssets: { some: {} } }, { simsHeld: { some: { deletedAt: null } } }] },
+      select: {
+        id: true, fullName: true, resignDate: true,
+        assignedAssets: { select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } } }, orderBy: { assetId: "asc" } },
+        simsHeld: { where: { deletedAt: null }, select: { id: true, phoneNumber: true } },
+      },
+      orderBy: { resignDate: "asc" }, take: ALERT_QUERY_CAP.resignedHolding,
+    }),
+    // NAS (ADR 0026) — มีไม่กี่เครื่อง ไม่ดึง lastPayload · กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
+    prisma.nasDevice.findMany({
+      select: {
+        id: true, name: true, lowSpaceThresholdGb: true, health: true, reasons: true,
+        lastReportAt: true, collectedAt: true, lastCollectorError: true, createdAt: true,
+        volumes: { select: { id: true, name: true, sizeGb: true, freeGb: true, isLowSpace: true }, orderBy: { id: "asc" } },
+      },
+      orderBy: { id: "asc" },
+    }),
+    // PDPA — กติกาและข้อความอยู่ที่ lib/pdpa-alerts.ts · เงื่อนไขต้องตรงกับตัวนับใน getAlertPulse (actions/alerts.ts)
+    prisma.pdpaBreach.findMany({
+      where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null },
+      select: { id: true, breachNo: true, title: true, discoveredAt: true },
+      orderBy: { discoveredAt: "asc" }, take: ALERT_QUERY_CAP.pdpaBreachUnreported,
+    }),
+    prisma.pdpaRequest.findMany({
+      where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } },
+      select: { id: true, requestNo: true, requestType: true, dueDate: true },
+      orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pdpaRequestDue,
+    }),
+    // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
+    listPendingKpiPeriods(now),
+    getTicketConfig(),
+    loadBusinessHours(),
+    // ตาราง ack ทั้งตาราง (applyAcks) — ไม่ขึ้นกับผลของ query อื่น
+    prisma.alertAck.findMany(),
+  ]);
+
+  const [mainRows, extraRows] = await Promise.all([Promise.all([
+    // ประกันใกล้หมด — ไม่ใส่ take: dashboard ใช้ .length เป็น "ประกันหมดใน 90 วัน" และ reaper ถือว่าหมวดที่ไม่มีเพดานคือครบ
+    // ดึงเฉพาะคอลัมน์ที่ใช้ (เดิม include ดึงทั้งแถว Asset ~60 คอลัมน์)
     prisma.asset.findMany({
-      where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
-      include: { category: { select: { nameTh: true } } },
+      where: warrantySoonWhere(todayStart, 90),
+      select: { id: true, assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "asc" },
     }),
     prisma.asset.findMany({
-      where: { warrantyEnd: { lt: now }, status: { in: ["active", "spare"] } },
-      include: { category: { select: { nameTh: true } } },
+      where: warrantyExpiredWhere(todayStart),
+      select: { id: true, assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "desc" }, take: ALERT_QUERY_CAP.warrantyExpired,
     }),
+    // UPS/SIM/ISP — where มาจาก alerts/expiry-where.ts ที่เดียว ใช้ร่วมกับตัวนับของกระดิ่ง (getAlertPulse)
+    // ตัดเครื่อง retired/transferred/lost ใน query เลย (เดิมกรองใน JS ฝั่งนี้ แต่ตัวนับไม่กรอง เลขแดงจึงไม่ถึง 0)
     prisma.assetUpsDetail.findMany({
-      where: { nextBatteryChangeDate: { gte: now, lte: in30 } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
+      where: upsBatteryWhere(todayStart, 30),
+      select: { assetId: true, nextBatteryChangeDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.assetMobileDetail.findMany({
-      where: { simExpiry: { gte: now, lte: in30 } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      where: mobileSimWhere(todayStart, 30),
+      select: { assetId: true, simExpiry: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     // SIM ของอุปกรณ์เครือข่าย (router 4G ฯลฯ) — ใช้ simRenewalDate (category 13)
     prisma.assetNetworkDetail.findMany({
-      where: { simRenewalDate: { gte: now, lte: in30 } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
+      where: networkSimWhere(todayStart, 30),
+      select: { assetId: true, simRenewalDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.softwareLicense.findMany({
-      where: { expiryDate: { gte: now, lte: in90 } },
+      where: softwareLicenseExpiryWhere(todayStart, 90),
       select: { id: true, softwareName: true, publisher: true, expiryDate: true },
       orderBy: { expiryDate: "asc" },
     }),
@@ -204,7 +262,7 @@ export async function getAlerts(): Promise<Alerts> {
     // where อยู่ที่ src/lib/untraceable-asset.ts ที่เดียว ใช้ร่วมกับกฎ /health
     prisma.asset.findMany({
       where: UNTRACEABLE_ASSET_WHERE,
-      include: { category: { select: { nameTh: true } } },
+      select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } },
       orderBy: { assetId: "asc" }, take: ALERT_QUERY_CAP.noOwner,
     }),
     // ส่งซ่อมเกินกำหนดคืน — เทียบกับ "เที่ยงคืนวันนี้" ไม่ใช่ now ตรงๆ เพราะ expectedReturn เป็น @db.Date
@@ -212,13 +270,13 @@ export async function getAlerts(): Promise<Alerts> {
     // กลายเป็นนับซ้ำกับ dueTodayRepair ด้านล่าง
     prisma.repairTicket.findMany({
       where: { ...OPEN_TICKET_WHERE, expectedReturn: { lt: todayStart } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: { id: true, ticketNo: true, expectedReturn: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
     // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน — เพื่อให้ทีมตามงานก่อนจะกลายเป็นเกินกำหนด)
     prisma.repairTicket.findMany({
       where: { ...OPEN_TICKET_WHERE, expectedReturn: { gte: todayStart, lte: todayEnd } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
+      select: { id: true, ticketNo: true, expectedReturn: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { expectedReturn: "asc" },
     }),
     // ใบแจ้งซ่อมรอรับเข้า (ยังไม่แปลงเป็นใบงาน)
@@ -243,8 +301,8 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // สัญญา ISP (Router) ใกล้หมดใน 90 วัน
     prisma.assetNetworkDetail.findMany({
-      where: { ispContractEnd: { gte: now, lte: in90 } },
-      include: { asset: { select: { assetId: true, deviceName: true, brand: true, status: true } } },
+      where: ispContractWhere(todayStart, 90),
+      select: { assetId: true, ispContractEnd: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { ispContractEnd: "asc" },
     }),
     // ประกันชิ้นส่วนคอม — เดิมระบบไม่เคยมองตารางนี้เลย CPU/GPU/SSD หมดประกันจึงไม่มีใครรู้
@@ -252,18 +310,18 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.assetComponent.findMany({
       where: {
         status: "active",
-        warrantyEnd: { gte: now, lte: in90 },
+        warrantyEnd: in90,
         asset: { status: { in: ["active", "spare"] } },
         // ชิ้นที่ส่งซ่อม/เคลมอยู่ตอนนี้ ไม่ต้องเตือนเรื่องประกัน — ของอยู่ที่ร้านแล้ว
         // เตือนไปก็ทำอะไรไม่ได้ กลายเป็น noise บังรายการที่ยังต้องจัดการจริง
         claimTickets: { none: OPEN_TICKET_WHERE },
       },
-      include: { asset: { select: { assetId: true, deviceName: true } } },
+      select: { id: true, componentType: true, brand: true, model: true, warrantyEnd: true, asset: { select: { assetId: true, deviceName: true } } },
       orderBy: { warrantyEnd: "asc" },
     }),
     // สัญญา/MA ใกล้หมด (60 วัน)
     prisma.contract.findMany({
-      where: { deletedAt: null, endDate: { gte: now, lte: in60 } },
+      where: { deletedAt: null, endDate: in60 },
       select: { id: true, contractNo: true, title: true, endDate: true },
       orderBy: { endDate: "asc" },
     }),
@@ -279,7 +337,8 @@ export async function getAlerts(): Promise<Alerts> {
     // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) เหตุผลเดียวกับ overdueRepair ด้านบน
     prisma.assetLoan.findMany({
       where: { status: "picked_up", endDate: { lt: todayStart } },
-      include: {
+      select: {
+        id: true, loanNo: true, endDate: true, borrowerName: true, borrowerSurname: true,
         asset: { select: { assetId: true, deviceName: true, brand: true } },
         department: { select: { name: true } },
       },
@@ -287,7 +346,7 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // ทะเบียนซอฟต์แวร์ ISO ที่ยังไม่ยกเลิก ไม่ผูก license จริง (ผูกแล้วนับซ้ำกับ "software" ข้างบน) และไม่ใช่ตลอดชีพ
     prisma.softwareRegisterEntry.findMany({
-      where: { status: "active", softwareLicenseId: null, isPerpetual: false, expiryDate: { gte: now, lte: in90 } },
+      where: { status: "active", softwareLicenseId: null, isPerpetual: false, expiryDate: in90 },
       select: { id: true, registrationNo: true, name: true, expiryDate: true },
       orderBy: { expiryDate: "asc" },
     }),
@@ -386,7 +445,9 @@ export async function getAlerts(): Promise<Alerts> {
       },
       orderBy: { id: "asc" }, take: ALERT_QUERY_CAP.procurementStockArrived,
     }),
-  ]);
+  ]), extrasPromise]);
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows, awaitingStockItemRows] = mainRows;
+  const [waitingPartsRows, resignedRows, nasRows, pdpaBreachRows, pdpaRequestRows, kpiPendingRows, ackCfg, ackBh, ackRows] = extraRows;
   // คงเหลือของคลังที่รายการเหล่านั้นรออยู่ — createdStockItemId ไม่มี relation ใน schema จึงดึงแยกรอบเดียว
   const awaitedStockIds = [...new Set(awaitingStockItemRows.map((i) => i.stockItemId ?? i.createdStockItemId).filter((x): x is number => x != null))];
   const awaitedStock = awaitedStockIds.length
@@ -399,7 +460,7 @@ export async function getAlerts(): Promise<Alerts> {
     assetId: a.assetId, name: `${a.assetId} · ${a.deviceName ?? a.brand ?? a.category.nameTh}`,
     sub: `ประกันหมดใน ${daysTo(a.warrantyEnd!)} วัน`, href: `/assets/item/${a.assetId}`, days: daysTo(a.warrantyEnd!),
   }));
-  const upsBattery: AlertItem[] = upsRows.filter((u) => u.asset.status !== "retired" && u.asset.status !== "transferred").map((u) => ({
+  const upsBattery: AlertItem[] = upsRows.map((u) => ({
     entityId: u.assetId, conditionParts: ymd(u.nextBatteryChangeDate),
     assetId: u.asset.assetId, name: `${u.asset.assetId} · ${u.asset.deviceName ?? u.asset.brand ?? "UPS"}`,
     sub: u.nextBatteryChangeDate ? `เปลี่ยนแบตใน ${daysTo(u.nextBatteryChangeDate)} วัน` : "ถึงกำหนดเปลี่ยนแบต",
@@ -412,7 +473,7 @@ export async function getAlerts(): Promise<Alerts> {
       sub: m.simExpiry ? `SIM หมดใน ${daysTo(m.simExpiry)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${m.asset.assetId}`,
       days: m.simExpiry ? daysTo(m.simExpiry) : 0,
     })),
-    ...netSimRows.filter((nrow) => nrow.asset.status !== "retired" && nrow.asset.status !== "transferred").map((nrow) => ({
+    ...netSimRows.map((nrow) => ({
       entityId: nrow.assetId, conditionParts: ymd(nrow.simRenewalDate),
       assetId: nrow.asset.assetId, name: `${nrow.asset.assetId} · ${nrow.asset.deviceName ?? nrow.asset.brand ?? "อุปกรณ์เครือข่าย"}`,
       sub: nrow.simRenewalDate ? `SIM หมดใน ${daysTo(nrow.simRenewalDate)} วัน` : "SIM ใกล้หมด", href: `/assets/item/${nrow.asset.assetId}`,
@@ -482,7 +543,7 @@ export async function getAlerts(): Promise<Alerts> {
     entityId: p.id, conditionParts: ymd(p.dueDate),
     name: `${p.pmNo} · ${p.deviceName}`, sub: "ครบกำหนดวันนี้", href: `/pm`, days: 0,
   }));
-  const ispContract: AlertItem[] = ispRows.filter((r) => r.asset.status !== "retired" && r.asset.status !== "transferred").map((r) => ({
+  const ispContract: AlertItem[] = ispRows.map((r) => ({
     entityId: r.assetId, conditionParts: ymd(r.ispContractEnd),
     assetId: r.asset.assetId, name: `${r.asset.assetId} · ${r.asset.deviceName ?? r.asset.brand ?? "Router"}`,
     sub: r.ispContractEnd ? `สัญญา ISP หมดใน ${daysTo(r.ispContractEnd)} วัน` : "สัญญา ISP ใกล้หมด",
@@ -542,14 +603,8 @@ export async function getAlerts(): Promise<Alerts> {
     href: "/settings/m365-sync", days: null,
   }));
 
-  // คำร้องที่ค้าง "รออะไหล่" นานผิดปกติ — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน)
+  // คำร้องที่ค้าง "รออะไหล่" นานผิดปกติ (query อยู่ใน extrasPromise)
   // นับจากช่วงหยุดนาฬิกาที่ยังเปิดอยู่ ไม่ใช่ updatedAt (แก้ช่องอื่นของใบแล้ว updatedAt ขยับ)
-  const waitingSince = new Date(now.getTime() - WAITING_PARTS_LONG_DAYS * 86400000);
-  const waitingPartsRows = await prisma.repairRequest.findMany({
-    where: { deletedAt: null, status: "waiting_parts", pauses: { some: { endedAt: null, startedAt: { lte: waitingSince } } } },
-    select: { id: true, requestNo: true, reporterName: true, pauses: { where: { endedAt: null }, select: { startedAt: true }, orderBy: { startedAt: "asc" }, take: 1 } },
-    orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.waitingPartsLong,
-  });
   const waitingPartsLong: AlertItem[] = waitingPartsRows.map((r) => {
     const since = r.pauses[0]?.startedAt ?? now;
     const days = Math.floor((now.getTime() - since.getTime()) / 86400000);
@@ -560,17 +615,8 @@ export async function getAlerts(): Promise<Alerts> {
     };
   });
 
-  // ลาออกแล้วยังค้างคืน — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน) · ไม่รวมคนที่ลบ (soft delete คืนของให้แล้ว)
+  // ลาออกแล้วยังค้างคืน (query อยู่ใน extrasPromise)
   // หนึ่งรายการต่อพนักงาน รวมทั้งอุปกรณ์และซิม · conditionParts = ของที่ยังค้าง → คืนบางชิ้นแล้ว ack เดิมหมดผลเอง
-  const resignedRows = await prisma.employee.findMany({
-    where: { isActive: false, deletedAt: null, OR: [{ assignedAssets: { some: {} } }, { simsHeld: { some: { deletedAt: null } } }] },
-    select: {
-      id: true, fullName: true, resignDate: true,
-      assignedAssets: { select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } } }, orderBy: { assetId: "asc" } },
-      simsHeld: { where: { deletedAt: null }, select: { id: true, phoneNumber: true } },
-    },
-    orderBy: { resignDate: "asc" }, take: ALERT_QUERY_CAP.resignedHolding,
-  });
   const resignedHolding: AlertItem[] = resignedRows.map((emp) => {
     const days = emp.resignDate ? Math.max(0, Math.floor((now.getTime() - emp.resignDate.getTime()) / 86400000)) : null;
     const held = [
@@ -586,37 +632,14 @@ export async function getAlerts(): Promise<Alerts> {
     };
   });
 
-  // NAS (ADR 0026) — query แยกเช่นกัน มีไม่กี่เครื่อง ไม่ดึง lastPayload · กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
-  const nasRows = await prisma.nasDevice.findMany({
-    select: {
-      id: true, name: true, lowSpaceThresholdGb: true, health: true, reasons: true,
-      lastReportAt: true, collectedAt: true, lastCollectorError: true, createdAt: true,
-      volumes: { select: { id: true, name: true, sizeGb: true, freeGb: true, isLowSpace: true }, orderBy: { id: "asc" } },
-    },
-    orderBy: { id: "asc" },
-  });
+  // NAS (ADR 0026) — กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
   const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
 
-  // PDPA — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน) · กติกาและข้อความอยู่ที่ lib/pdpa-alerts.ts
-  // เงื่อนไขต้องตรงกับตัวนับใน getAlertPulse (actions/alerts.ts)
-  const [pdpaBreachRows, pdpaRequestRows] = await Promise.all([
-    prisma.pdpaBreach.findMany({
-      where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null },
-      select: { id: true, breachNo: true, title: true, discoveredAt: true },
-      orderBy: { discoveredAt: "asc" }, take: ALERT_QUERY_CAP.pdpaBreachUnreported,
-    }),
-    prisma.pdpaRequest.findMany({
-      where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } },
-      select: { id: true, requestNo: true, requestType: true, dueDate: true },
-      orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pdpaRequestDue,
-    }),
-  ]);
+  // PDPA — กติกาและข้อความอยู่ที่ lib/pdpa-alerts.ts
   const pdpaBreachUnreported = buildPdpaBreachAlerts(pdpaBreachRows, now.getTime());
   // dueDate เป็น @db.Date (เที่ยงคืน UTC ของวันนั้น) — 10 ตัวแรกของ ISO คือวันที่ตรง ๆ
   const pdpaRequestDue = buildPdpaRequestAlerts(pdpaRequestRows.map((r) => ({ ...r, dueDate: r.dueDate.toISOString().slice(0, 10) })), todayISOInThailand(now));
 
-  // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
-  const kpiPendingRows = await listPendingKpiPeriods(now);
   const kpiPending: AlertItem[] = kpiPendingRows.map((k) => ({
     entityId: k.metricId, conditionParts: `${k.year}-${k.month}`,
     name: k.metricName, sub: `ยังไม่ได้กรอกผลของ${k.periodLabel} ${k.year + 543}`,
@@ -658,8 +681,6 @@ export async function getAlerts(): Promise<Alerts> {
 
   // เกิน SLA ตอบรับแล้วยังไม่มีใครกดรับ — เส้นตายคิดด้วย mergeStreamSla() + นาฬิกาเวลาทำการ ชุดเดียว
   // กับกระดานและ KPI P1 (ห้ามคำนวณเองซ้ำ ไม่งั้นกระดิ่งจะเตือนคนละเวลากับที่บอร์ดติดธง)
-  const ackCfg = await getTicketConfig();
-  const ackBh = await loadBusinessHours();
   const ackOverdue: AlertItem[] = unacknowledgedRows
     .map((r) => {
       const sla = mergeStreamSla(r.stream, ackCfg);
@@ -716,7 +737,7 @@ export async function getAlerts(): Promise<Alerts> {
   });
 
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
-  const { visible, suppressed } = await applyAcks({
+  const { visible, suppressed } = applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
@@ -726,7 +747,7 @@ export async function getAlerts(): Promise<Alerts> {
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
     nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue,
-  }, now);
+  }, now, ackRows);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
   // ของเดิมนับ warrantyExpired (229 รายการ) กับ lowStock เข้ามาด้วย เลขเลยค้างหลักร้อยตลอดจนไม่ได้บอกอะไร
