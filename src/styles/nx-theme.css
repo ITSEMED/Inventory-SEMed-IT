@@ -254,6 +254,15 @@ body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="listbox"], [role=
   body:has(.nasx) [data-radix-popper-content-wrapper] :is([role="option"], [role="menuitem"]) { min-height: 44px; }
 }
 
+/* ── ui/empty-state (EmptyState) ใต้ .nasx หรือ shell (.nxs) — กล่องเส้นประของธีม ตัวอักษร ≥13px ── */
+:is(.nasx, .nxs) .nx-empty { border-radius: 22px; border: 1px dashed var(--nx-line-hi); background: rgb(var(--nx-w) / 0.02); color: var(--nx-text); }
+:is(.nasx, .nxs) .nx-empty > [aria-hidden] { color: var(--nx-muted); }
+:is(.nasx, .nxs) .nx-empty .text-sm { font-size: 14.5px; font-weight: 500; color: var(--nx-text); }
+:is(.nasx, .nxs) .nx-empty .text-xs { font-size: 13.5px; color: var(--nx-soft); }
+/* ชิปที่เป็นลิงก์ของหน้าปัจจุบัน (แถบเลือกเครื่อง/มุมมอง) */
+.nx-chip[aria-current="page"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+a.nx-chip { display: inline-flex; align-items: center; text-decoration: none; }
+
 /* ── <select> แบบเนทีฟของเบราว์เซอร์ (เช่น ตัวกรองหน้า /logs) ──
    ช่องใช้พื้นโปร่ง rgb(var(--nx-w) / .04) เบราว์เซอร์จึงวาดรายการที่กางออกบนพื้นขาว แต่ตัวอักษรเป็นสีอ่อนของธีมมืด
    → ตัวเลือกอ่านไม่ออก · ตั้งพื้นทึบและสีตัวอักษรให้ <option> เอง (ตามโหมดสี) */

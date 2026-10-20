@@ -1,0 +1,42 @@
+/*
+ * แผนที่ทรัพย์สิน (/sites/map) ธีม nx · ตัวย่อ nxsm- · import styles/nx-theme.css ก่อนไฟล์นี้
+ * กรอบแผนที่ = การ์ด nx · รายการสาขาใต้แผนที่เป็นการ์ดกดได้ (กด = เลื่อนแผนที่ไปที่หมุด) · ป๊อปอัปบนหมุดวาดในฟองสีขาวของ
+ * Google Maps เสมอ จึงใช้สีโหมดสว่างของ nx ตายตัว (.nxsm-iw) ไม่ตามโหมดของแอป
+ */
+.nxsm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.nxsm-map { height: clamp(360px, 62vh, 620px); border-radius: 24px; overflow: hidden; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxsm-note { height: clamp(360px, 62vh, 620px); display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; border-radius: 24px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; }
+.nxsm-note svg { width: 30px; height: 30px; color: var(--nx-muted); stroke-width: 1.5; }
+.nxsm-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.nxsm-h h2 { font-size: 15px; font-weight: 500; }
+.nxsm-h span { font-size: 13px; color: var(--nx-muted); }
+.nxsm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.nasx .nxsm-site { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px 10px 10px; border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); text-align: left; transition: background .15s, border-color .15s; }
+.nasx .nxsm-site:hover:not(:disabled) { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxsm-site[aria-pressed="true"] { border-color: color-mix(in srgb, var(--nx-info) 55%, transparent); background: color-mix(in srgb, var(--nx-info) 9%, var(--nx-surface)); }
+.nasx .nxsm-site:disabled { cursor: not-allowed; opacity: .55; }
+.nasx .nxsm-site:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxsm-site i { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); }
+.nxsm-site[aria-pressed="true"] i { color: var(--nx-info); border-color: color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxsm-site i svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.nxsm-site b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsm-site small { display: block; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsm-site em { font-style: normal; font-family: var(--nx-mono); font-size: 15px; color: var(--nx-text); }
+
+/* ป๊อปอัปบนหมุด (InfoWindow ของ Google — พื้นขาวเสมอ) */
+.nxsm-iw { width: 250px; font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; color: #0f1419; }
+.nxsm-iw-h { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgb(15 20 30 / 0.12); }
+.nxsm-iw-h i { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; border: 1px solid rgb(15 20 30 / 0.24); color: #394352; }
+.nxsm-iw-h i svg { width: 18px; height: 18px; }
+.nxsm-iw-h b { display: block; font-size: 14px; font-weight: 500; }
+.nxsm-iw-h small { display: block; font-size: 12.5px; color: #566070; font-family: var(--font-geist-mono), ui-monospace, monospace; }
+.nxsm-iw-n { display: flex; align-items: baseline; gap: 6px; margin: 10px 0; }
+.nxsm-iw-n strong { font-size: 30px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; }
+.nxsm-iw-n span { font-size: 12.5px; color: #566070; }
+.nxsm-iw-cat { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.nxsm-iw-cat span { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgb(15 20 30 / 0.16); color: #394352; }
+.nxsm-iw-cat b { font-weight: 500; color: #0f1419; }
+.nxsm-iw-st { display: flex; flex-wrap: wrap; gap: 6px 12px; padding-top: 9px; border-top: 1px solid rgb(15 20 30 / 0.12); }
+.nxsm-iw-st span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #394352; }
+.nxsm-iw-st span::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: var(--dot, #a3acb9); }
+.nxsm-iw-st b { font-weight: 500; color: #0f1419; }

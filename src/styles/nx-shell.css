@@ -14,6 +14,38 @@
 .nxs-main:has(.nasx.t-ok) { --nx-halo: color-mix(in srgb, var(--nx-ok) 15%, transparent); }
 .nxs svg.lucide, .nxs-side svg, .nxs-top svg, .nxs-bottom svg { stroke-width: 1.6; flex: none; }
 
+/* ── token ของธีมเดิม (globals.css §0: --primary, --card, --border …) ตั้งใหม่เป็นสีกลางของ nx ทั้งแอป (2569-10-20) ──
+   ผู้ใช้สั่งให้ทั้งระบบเป็นธีม nx: เนื้อหาที่ยังเขียนด้วยคลาส Tailwind/คอมโพเนนต์กลาง (Button, Field, Input, Card, DataTable,
+   EmptyState …) ในหน้า (main) เปลี่ยนเป็นสีของ nx เองโดยไม่ต้องแก้ทีละไฟล์ — วิธีเดียวกับหน้าต่าง (nx-theme.css) และฟอร์มสาธารณะ
+   (.nxsf-root ใน nx-public.css ค่าชุดเดียวกัน) · สีสถานะ (--warm/--sky/--destructive …) ไม่แตะ · ของที่ portal ไป body ใช้กฎของหน้าต่าง */
+.app-root.nxs {
+  --primary: 217 24% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 217 24% 11%; --primary-bright: 217 24% 11%;
+  --ring: 216 76% 46%; --accent-foreground: 217 24% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 26% 96%;
+  --foreground: 210 25% 8%; --card-foreground: 210 25% 8%; --popover-foreground: 210 25% 8%; --muted-foreground: 217 13% 39%;
+  --secondary: 220 16% 91%; --muted: 220 16% 91%; --accent: 220 16% 91%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+}
+.dark .app-root.nxs {
+  --primary: 220 16% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 16% 96%; --primary-bright: 220 16% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 16% 96%;
+  --card: 225 13% 6%; --popover: 225 13% 6%; --background: 220 20% 3%;
+  --foreground: 220 16% 96%; --card-foreground: 220 16% 96%; --popover-foreground: 220 16% 96%; --muted-foreground: 220 7% 57%;
+  --secondary: 220 8% 14%; --muted: 220 8% 14%; --accent: 220 8% 14%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+}
+/* ตารางกลาง (ui/data-table.tsx .nx-dt) — หัวตารางเรียบไม่มีพื้นไล่สี ตัวอักษร ≥13px เส้นแบ่งแถวของธีม */
+.nxs .nx-dt thead tr { background: none; border-color: var(--nx-line); }
+.nxs .nx-dt th { font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--nx-muted); }
+.nxs .nx-dt th button { text-transform: none; letter-spacing: .02em; }
+.nxs .nx-dt tbody tr { border-color: var(--nx-line); }
+.nxs .nx-dt tbody tr:hover { background: rgb(var(--nx-w) / 0.035); }
+.nxs .nx-dt :is(.text-xs, .text-2xs) { font-size: 13px; }
+.nxs .nx-dt input[type="search"], .nxs .nx-dt input[type="text"] { border-radius: 999px; }
+/* ฟอนต์ของเนื้อหาเดิมในกรอบเนื้อหา = ฟอนต์ของธีม (หัวข้อ font-manrope/font-display ของธีมเดิมตามไปด้วย) */
+.nxs-main { font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; }
+.nxs-main :is(.font-manrope, .font-display, .font-sans) { font-family: inherit; }
+
 /* ───────── sidebar ───────── */
 .nxs-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; flex-direction: column; width: min(300px, 86vw); height: 100vh; height: 100dvh; background: var(--nx-surface); border-right: 1px solid var(--nx-line-hi); transform: translateX(-102%); transition: transform .25s cubic-bezier(.2,.8,.2,1), width .28s cubic-bezier(.2,.8,.2,1); box-shadow: 16px 0 44px -36px rgb(var(--nx-sh-c) / 0.45); }
 .nxs-side.open { transform: none; }

@@ -5,11 +5,7 @@ import type { SiteMapData } from "./page";
 
 const MapInner = dynamic(() => import("./map-inner"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-      กำลังโหลดแผนที่...
-    </div>
-  ),
+  loading: () => <span className="nx-sk nxsm-map" style={{ display: "block" }} aria-label="กำลังโหลดแผนที่" />,
 });
 
 export function SiteMap({ sites }: { sites: SiteMapData[] }) {

@@ -15,7 +15,8 @@ export function EmptyState({ icon, title, description, action, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center", className)}>
+    // nx-empty: ใต้ .nasx หน้าตาเปลี่ยนเป็นธีม nx (กฎใน styles/nx-theme.css)
+    <div className={cn("nx-empty flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center", className)}>
       {icon && <div className="text-muted-foreground" aria-hidden>{icon}</div>}
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">{title}</p>

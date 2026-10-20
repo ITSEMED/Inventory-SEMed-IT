@@ -4,6 +4,9 @@ import { PageShell } from "@/components/layout/page-shell";
 import { RoomSubnav } from "@/components/layout/module-subnavs";
 import { prisma } from "@/lib/prisma";
 import { SiteMap } from "./site-map";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "./site-map-nx.css";
 import type { AssetStatus } from "@prisma/client";
 
 export interface SiteMapCategoryCount {
@@ -82,7 +85,11 @@ export default async function SiteMapPage() {
 
   return (
     <PageShell subnav={<RoomSubnav />} title="แผนที่ทรัพย์สิน" subtitle="ภาพรวมอุปกรณ์ IT ตามสาขา/อาคาร">
-      <SiteMap sites={data} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <SiteMap sites={data} />
+        </div>
+      </div>
     </PageShell>
   );
 }

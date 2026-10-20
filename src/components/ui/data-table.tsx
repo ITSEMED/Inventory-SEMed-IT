@@ -368,7 +368,8 @@ export function DataTable<T>({
   }, []);
 
   return (
-    <div className="space-y-4">
+    // nx-dt: ในแอป (.nxs) หัวตาราง/เส้น/ขนาดอักษรเป็นแบบธีม nx (กฎใน styles/nx-shell.css) — สีมาจาก token ที่ .nxs ตั้งใหม่แล้ว
+    <div className="nx-dt space-y-4">
       {/* useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้
           ครอบไว้ที่นี่ทีเดียว หน้าที่เรียก DataTable จึงไม่ต้องรู้เรื่องนี้ */}
       {urlState && (

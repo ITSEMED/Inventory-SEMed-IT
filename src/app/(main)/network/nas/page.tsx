@@ -6,7 +6,6 @@ import { NasManager } from "@/components/storage/nas-manager";
 import { hasCap, requireCap } from "@/lib/actions/_session";
 import { loadNasPageData } from "@/lib/nas/nas-page-data";
 import { buildNasFreshnessView } from "@/lib/nas/freshness-view";
-import { cn } from "@/lib/utils";
 import { HardDrive } from "lucide-react";
 import { Geist, Geist_Mono } from "next/font/google";
 
@@ -43,7 +42,7 @@ export default async function NasPage({ searchParams }: { searchParams: Promise<
                 key={d.id}
                 href={`/network/nas?nas=${d.id}`}
                 aria-current={d.id === admin?.id ? "page" : undefined}
-                className={cn("rounded-lg border px-3 py-1.5 text-xs font-medium transition-all", d.id === admin?.id ? "neb-pill-active" : "neb-pill")}
+                className="nx-chip"
               >
                 {d.name}
               </Link>
