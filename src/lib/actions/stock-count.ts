@@ -7,7 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { resolveScan } from "./lookups";
 import { adjustStock } from "./stock";
-import { latestLineByItem, validateCountedQty, categoryMismatch, sessionProgress } from "./stock-count.pure";
+import { latestLineByItem, validateCountedQty, categoryMismatch, sessionProgress, countAdjustTarget } from "./stock-count.pure";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -190,8 +190,6 @@ export async function confirmCountLine(input: { lineId: number }): Promise<Actio
     });
     if (claim.count === 0) return { ok: true }; // มีคนอื่นยืนยันไปพอดีแล้ว
 
-    // เช็คยอดระบบ "สด" ตอนนี้ ไม่ใช้ systemOnHand ที่ snapshot ไว้ตอนนับ — กันเคสมีคนจ่าย/รับของ
-    // แทรกระหว่างนับกับตอนกดยืนยัน
     const item = await prisma.stockItem.findUnique({ where: { id: line.stockItemId } });
     if (!item) {
       // ย้อน claim กลับ — รายการถูกลบไปแล้ว ยืนยันไม่ได้จริง ให้กลับไปสถานะเดิม
@@ -199,11 +197,19 @@ export async function confirmCountLine(input: { lineId: number }): Promise<Actio
       return { ok: false, error: "ไม่พบรายการนี้ในระบบ (อาจถูกลบไปแล้ว)" };
     }
 
-    if (item.onHand !== line.countedQty) {
+    // ปรับด้วย "ส่วนต่างที่นับได้" (นับได้ − ยอดระบบตอนนับ) บวกกับยอดสด — เดิมเขียนทับเป็น countedQty
+    // ตรง ๆ รายการเบิก/รับที่เกิดระหว่างนับกับกดยืนยันจึงหายไปจากยอด (ดู countAdjustTarget)
+    // adjustStock บวกส่วนต่างแบบ atomic และปฏิเสธเองถ้าผลติดลบ — เช็คล่วงหน้าตรงนี้แค่ให้ข้อความชัด
+    const delta = line.countedQty - line.systemOnHand;
+    if (delta !== 0) {
+      if (countAdjustTarget(item.onHand, line) == null) {
+        await prisma.stockCountLine.update({ where: { id: line.id }, data: { confirmed: false, confirmedByEmail: null, confirmedAt: null } });
+        return { ok: false, error: `ปรับยอดแล้วจะติดลบ (คงเหลือตอนนี้ ${item.onHand} ${item.unit} ส่วนต่างที่นับได้ ${delta}) — กรุณานับใหม่` };
+      }
       const adj = await adjustStock({
         stockItemId: item.id,
-        newOnHand: line.countedQty,
-        note: `ปรับจากรอบนับสต็อก #${line.sessionId}`,
+        delta,
+        note: `ปรับจากรอบนับสต็อก #${line.sessionId} (${delta > 0 ? "+" : ""}${delta})`,
       });
       if (!adj.ok) {
         // ปรับยอดไม่สำเร็จ — ย้อน claim กลับให้กดยืนยันใหม่ได้

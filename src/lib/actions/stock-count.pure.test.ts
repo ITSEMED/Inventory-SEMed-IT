@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { latestLineByItem, countItemStatus, validateCountedQty, categoryMismatch, sheetStatus, sessionProgress, type CountLineLike } from "./stock-count.pure";
+import { latestLineByItem, countItemStatus, validateCountedQty, categoryMismatch, sheetStatus, sessionProgress, countAdjustTarget, type CountLineLike } from "./stock-count.pure";
 
 function line(p: Partial<CountLineLike> & { id: number; stockItemId: number }): CountLineLike {
   return { countedQty: 0, countedAt: new Date(2026, 0, 1), countedByEmail: null, confirmed: false, ...p };
@@ -75,4 +75,16 @@ test("sessionProgress: นับซ้ำใช้ครั้งล่าสุ
   ]);
   assert.deepEqual(p, { counted: 2, variance: 1 });
   assert.deepEqual(sessionProgress([]), { counted: 0, variance: 0 });
+});
+
+test("countAdjustTarget: ใช้ส่วนต่างที่นับได้บวกกับยอดสด — ไม่ทับรายการเบิกที่แทรกระหว่างนับกับยืนยัน", () => {
+  // นับได้ 8 ตอนระบบมี 10 (หาย 2) แล้วมีคนเบิกไป 3 ก่อนกดยืนยัน (ยอดสด 7) → ต้องเหลือ 5 ไม่ใช่ 8
+  assert.equal(countAdjustTarget(7, { countedQty: 8, systemOnHand: 10 }), 5);
+  // นับเกิน 2 แล้วมีรับเข้า 4 ระหว่างทาง
+  assert.equal(countAdjustTarget(14, { countedQty: 12, systemOnHand: 10 }), 16);
+  // ไม่มีอะไรแทรก = เท่ากับยอดที่นับได้
+  assert.equal(countAdjustTarget(10, { countedQty: 8, systemOnHand: 10 }), 8);
+  // ติดลบ → null
+  assert.equal(countAdjustTarget(1, { countedQty: 0, systemOnHand: 5 }), null);
+  assert.equal(countAdjustTarget(5, { countedQty: 0, systemOnHand: 5 }), 0);
 });

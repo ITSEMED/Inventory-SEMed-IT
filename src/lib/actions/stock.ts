@@ -13,6 +13,8 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
 import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
+import { OPEN_TICKET_WHERE, repairTicketPartsBlockReason } from "@/lib/repair-status";
+import { oldAssetDispositionBlockReason } from "@/lib/stock/replace-old-asset.pure";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -117,6 +119,7 @@ export async function createStockItem(input: {
             quantity: input.initialQty,
             balanceAfter: input.initialQty,
             performedByEmail: email,
+            txnDate: thTodayDate(),
             note: "ยอดยกมาเริ่มต้น",
           },
         });
@@ -355,7 +358,8 @@ export async function issueStock(input: {
  *
  * รับเข้า+เบิกออกอยู่ใน $transaction เดียว และ **ไม่เรียก moveStock ซ้ำสองรอบ** เพราะสองรอบนั้นเป็นคนละ
  * ธุรกรรม — ถ้ารอบเบิกพัง ของจะค้างเป็นยอดคงเหลือที่ไม่มีใครตั้งใจให้มี ผลรวมต่อ onHand ของที่นี่เป็น
- * ศูนย์พอดี (+qty แล้ว -qty) จึงไม่ต้องใช้ atomicDecrementOnHand: ไม่มีทาง oversell ของที่เพิ่งรับเข้าเอง
+ * ศูนย์พอดี (+qty แล้ว -qty) แต่ยังบวก/ลบแบบ atomic ทีละขั้นเพื่อให้ balanceAfter ในสมุดตรงกับยอดจริง
+ * เมื่อมีรายการอื่นของสินค้าเดียวกันแทรกพร้อมกัน
  */
 export async function purchasePartForRepair(input: {
   repairTicketId: number;
@@ -382,9 +386,10 @@ export async function purchasePartForRepair(input: {
 
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.repairTicketId },
-      select: { id: true, ticketNo: true, deletedAt: true },
+      select: { id: true, ticketNo: true, status: true, deletedAt: true },
     });
-    if (!ticket || ticket.deletedAt) return { ok: false, error: "ไม่พบใบซ่อมนี้" };
+    const blocked = repairTicketPartsBlockReason(ticket);
+    if (blocked || !ticket) return { ok: false, error: blocked ?? "ไม่พบใบซ่อมนี้" };
 
     const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
     // หมวด "อะไหล่" (16) — ของที่ซื้อมาเปลี่ยนชิ้นส่วนอยู่หมวดนี้เสมอ จะได้โผล่ในตัวเลือกอะไหล่ของใบซ่อม
@@ -413,18 +418,25 @@ export async function purchasePartForRepair(input: {
             },
           });
 
-      const afterReceive = item.onHand + input.quantity;
+      // บวกแล้วลบแบบ atomic ทีละคำสั่ง (ไม่ใช้ item.onHand ที่อ่านไว้) — ถ้ามีรายการอื่นแทรก ยอดคงเหลือ
+      // ในสมุด (balanceAfter) ต้องเป็นยอดจริงหลังแต่ละขั้น ไม่ใช่ค่าที่เดาจากการอ่านตอนต้น
+      const afterReceive = (await tx.stockItem.update({
+        where: { id: item.id }, data: { onHand: { increment: input.quantity } }, select: { onHand: true },
+      })).onHand;
+      const afterIssue = await atomicDecrementOnHand(tx, item.id, input.quantity);
+      if (afterIssue == null) throw new Error("ตัดยอดอะไหล่ไม่สำเร็จ — กรุณาลองใหม่");
+      const today = thTodayDate();
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id, txnType: "receive", quantity: input.quantity, balanceAfter: afterReceive,
-          performedByEmail: email, vendorId, unitPrice: input.unitPrice,
+          performedByEmail: email, vendorId, unitPrice: input.unitPrice, txnDate: today,
           warrantyEnd: parseDateInput(input.partWarrantyEnd ?? null),
           note: `ซื้อเพื่อใช้กับใบซ่อม ${ticket.ticketNo}`,
         },
       });
       await tx.stockTransaction.create({
         data: {
-          stockItemId: item.id, txnType: "issue", quantity: input.quantity, balanceAfter: item.onHand,
+          stockItemId: item.id, txnType: "issue", quantity: input.quantity, balanceAfter: afterIssue, txnDate: today,
           performedByEmail: email, unitPrice: input.unitPrice, issueType: "internal",
           repairTicketId: ticket.id, partWarrantyEnd: parseDateInput(input.partWarrantyEnd ?? null),
           note: input.note?.trim() || null,
@@ -561,7 +573,27 @@ export async function issueStockToInternal(input: {
       : [{ label: null, serialNo: input.serialNo ?? null }];
     const when = input.txnDate ? parseDateInput(input.txnDate) ?? thTodayDate() : thTodayDate();
 
+    let oldDone: { id: number; assetId: string; disposition: "retired" | "lost" } | null = null;
     const firstAssetId = await prisma.$transaction(async (tx) => {
+      // ตรวจของเก่าก่อนทำอะไร — กติกาเดียวกับปลดระวาง/แจ้งสูญหายที่หน้าอุปกรณ์ (ดู replace-old-asset.pure.ts)
+      const disposition = input.returnedOldDisposition ?? "retired";
+      const old = input.returnedOldAssetId
+        ? await tx.asset.findUnique({
+            where: { id: input.returnedOldAssetId },
+            include: {
+              computerSpecs: { select: { assetId: true } },
+              repairTickets: { where: OPEN_TICKET_WHERE, select: { id: true }, take: 1 },
+            },
+          })
+        : null;
+      if (old) {
+        const blocked = oldAssetDispositionBlockReason({
+          assetId: old.assetId, status: old.status,
+          isComputer: old.computerSpecs != null, hasOpenRepairTicket: old.repairTickets.length > 0,
+        }, disposition);
+        if (blocked) throw new Error(blocked);
+      }
+
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       // 1 หน่วยสต็อก (เช่น 1 กล่องชุด) → หัก onHand เพียง 1 ไม่ว่าจะได้ Asset กี่ชิ้น
       const newOnHand = await atomicDecrementOnHand(tx, item.id, 1);
@@ -676,26 +708,23 @@ export async function issueStockToInternal(input: {
       });
 
       // รับคืนของเก่า → ตั้งเป็นชำรุด (retired) หรือ สูญหาย (lost) ตาม disposition
-      if (input.returnedOldAssetId) {
-        const old = await tx.asset.findUnique({ where: { id: input.returnedOldAssetId } });
-        if (old) {
-          const disposition = input.returnedOldDisposition ?? "retired";
-          const word = disposition === "lost" ? "สูญหาย" : "เสีย";
-          await tx.assetMovement.create({
-            data: {
-              assetId: old.id,
-              movementType: disposition === "lost" ? "lost" : "retire",
-              fromEmployeeId: old.assignedTo,
-              fromDepartmentId: old.departmentId,
-              fromLocation: old.location,
-              movementDate: when,
-              performedByEmail: email,
-              documentNo: input.documentNo ?? null,
-              notes: `ของเก่า (${word}) พร้อมเบิกของใหม่ ${created[0].assetId}${input.returnedOldNote ? ` · ${input.returnedOldNote}` : ""}`,
-            },
-          });
-          await tx.asset.update({ where: { id: old.id }, data: { status: disposition, assignedTo: null, assignedDate: null } });
-        }
+      if (old) {
+        const word = disposition === "lost" ? "สูญหาย" : "เสีย";
+        await tx.assetMovement.create({
+          data: {
+            assetId: old.id,
+            movementType: disposition === "lost" ? "lost" : "retire",
+            fromEmployeeId: old.assignedTo,
+            fromDepartmentId: old.departmentId,
+            fromLocation: old.location,
+            movementDate: when,
+            performedByEmail: email,
+            documentNo: input.documentNo ?? null,
+            notes: `ของเก่า (${word}) พร้อมเบิกของใหม่ ${created[0].assetId}${input.returnedOldNote ? ` · ${input.returnedOldNote}` : ""}`,
+          },
+        });
+        await tx.asset.update({ where: { id: old.id }, data: { status: disposition, assignedTo: null, assignedDate: null } });
+        oldDone = { id: old.id, assetId: old.assetId, disposition };
       }
 
       return created[0].assetId;
@@ -708,41 +737,78 @@ export async function issueStockToInternal(input: {
     // ทางนี้สร้าง Asset จริงเหมือนหน้า "เพิ่มอุปกรณ์" จึงต้องลง audit เหมือนกัน
     // ไม่งั้นอุปกรณ์ที่เกิดจากคลังจะไม่มีร่องรอยว่าใครเป็นคนสร้างและเมื่อไหร่
     await logAudit({ entity: "asset", entityRef: firstAssetId, action: "create", byEmail: email, summary: "เพิ่มอุปกรณ์ใหม่ (แปลงจากคลังวัสดุสิ้นเปลือง)" });
+    // ของเก่าเปลี่ยนสถานะก็ต้องมีร่องรอยของตัวเอง (เดิมไม่มี audit ของเครื่องเก่าเลย)
+    const od = oldDone as { id: number; assetId: string; disposition: "retired" | "lost" } | null;
+    if (od) {
+      await logAudit({
+        entity: "asset", entityId: od.id, entityRef: od.assetId, action: "update", byEmail: email,
+        summary: `${od.disposition === "lost" ? "แจ้งสูญหาย" : "ปลดระวาง"} (ของเก่า เบิกของใหม่ ${firstAssetId} ทดแทน)`,
+      });
+    }
+    // ทางนี้สร้าง Asset ใหม่ (และอาจเปลี่ยนสถานะของเก่า) — ล้างแคชหน้ารายการอุปกรณ์ด้วย
+    updateTag(PAGE_CACHE_TAGS.assets);
     return { ok: true, createdAssetId: firstAssetId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
-/** Set an absolute on-hand count; logs the signed delta. Returns the created transaction's id
- *  so callers that need to link back to it (e.g. stock-count.ts) don't have to re-query for it. */
+/** ปรับยอดคงเหลือ — ส่งได้ 2 แบบ: `newOnHand` (ตั้งยอดสัมบูรณ์ จากปุ่มปรับยอด) หรือ `delta` (บวก/ลบส่วนต่าง
+ *  จากรอบนับสต็อก) คืน id ของธุรกรรมให้ผู้เรียกผูกกลับได้ (เช่น stock-count.ts) ไม่ต้อง query ซ้ำ
+ *  ทั้งสองแบบเขียนแบบ atomic: เดิมอ่าน onHand แล้วเขียนค่าสัมบูรณ์กลับ ถ้ามีรายการเบิกแทรกระหว่างนั้น
+ *  ยอดเบิกจะหายไปเงียบ ๆ (lost update ใต้ READ COMMITTED) */
 export async function adjustStock(input: {
-  stockItemId: number; newOnHand: number; note?: string | null;
+  stockItemId: number; newOnHand?: number; delta?: number; note?: string | null;
 }): Promise<ActionResult & { transactionId?: number }> {
   try {
-    if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
+    const byDelta = input.delta != null;
+    if (byDelta ? !Number.isInteger(input.delta) : !Number.isInteger(input.newOnHand)) return { ok: false, error: "จำนวนต้องเป็นเลขจำนวนเต็ม" };
+    if (!byDelta && (input.newOnHand as number) < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
     const { email } = await requireCap("stock:update");
     const adjusted = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
-      const delta = input.newOnHand - item.onHand;
-      await tx.stockItem.update({ where: { id: item.id }, data: { onHand: input.newOnHand } });
+      let before: number;
+      let after: number;
+      if (byDelta) {
+        // บวก/ลบส่วนต่างในคำสั่งเดียว — WHERE กันติดลบเช็คกับค่าล่าสุดจริง (row lock) ไม่ใช่ค่าที่อ่านไว้
+        const rows = await tx.$queryRaw<{ on_hand: number }[]>(
+          Prisma.sql`UPDATE stock_items SET on_hand = on_hand + ${input.delta} WHERE id = ${item.id} AND on_hand + ${input.delta} >= 0 RETURNING on_hand`
+        );
+        if (!rows[0]) throw new Error(`ปรับยอดแล้วจะติดลบ (คงเหลือตอนนี้ ${item.onHand} ${item.unit}) — กรุณานับใหม่`);
+        after = rows[0].on_hand;
+        before = after - (input.delta as number);
+      } else {
+        // ตั้งยอดสัมบูรณ์: เขียนแบบมีเงื่อนไขว่ายอดยังเท่าที่อ่านไว้ (optimistic lock) ถ้ามีรายการอื่นแทรก
+        // อ่านใหม่แล้วลองอีกครั้ง — ใน READ COMMITTED การอ่านรอบถัดไปเห็นค่าที่ commit แล้ว
+        before = item.onHand;
+        let done = false;
+        for (let attempt = 0; attempt < 3 && !done; attempt++) {
+          if (attempt > 0) before = (await tx.stockItem.findUniqueOrThrow({ where: { id: item.id }, select: { onHand: true } })).onHand;
+          const r = await tx.stockItem.updateMany({ where: { id: item.id, onHand: before }, data: { onHand: input.newOnHand } });
+          done = r.count === 1;
+        }
+        if (!done) throw new Error("มีรายการเคลื่อนไหวของสินค้านี้พร้อมกัน — กรุณาลองใหม่อีกครั้ง");
+        after = input.newOnHand as number;
+      }
+      const delta = after - before;
       const txn = await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
           txnType: "adjust",
           quantity: Math.abs(delta),
-          balanceAfter: input.newOnHand,
+          balanceAfter: after,
           performedByEmail: email,
+          txnDate: thTodayDate(),
           note: input.note ?? `ปรับยอด (${delta >= 0 ? "+" : ""}${delta})`,
         },
       });
-      return { transactionId: txn.id, name: item.name, unit: item.unit, before: item.onHand };
+      return { transactionId: txn.id, name: item.name, unit: item.unit, before, after };
     });
     const { transactionId } = adjusted;
     await syncLowStockAlert(input.stockItemId);
     await logAudit({
       entity: "stock_item", entityId: input.stockItemId, entityRef: adjusted.name, action: "update", byEmail: email,
-      summary: `ปรับยอด ${adjusted.name} ${adjusted.before} → ${input.newOnHand} ${adjusted.unit}`,
+      summary: `ปรับยอด ${adjusted.name} ${adjusted.before} → ${adjusted.after} ${adjusted.unit}`,
     });
     revalidateStock(input.stockItemId);
     return { ok: true, transactionId };
@@ -768,6 +834,12 @@ async function moveStock(input: {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     const { email } = await requireCap("stock:update");
+    // เบิกเข้าใบซ่อมได้เฉพาะใบที่ยังเปิดอยู่ — เดิมไม่เช็คเลย เบิกเข้าใบที่ยกเลิก/ลบ/รับคืนแล้วได้
+    if (input.repairTicketId != null) {
+      const t = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { status: true, deletedAt: true } });
+      const blocked = repairTicketPartsBlockReason(t);
+      if (blocked) return { ok: false, error: blocked };
+    }
     const moved = await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
@@ -780,18 +852,20 @@ async function moveStock(input: {
         newOnHand = decremented;
         if (input.unitPrice != null) await tx.stockItem.update({ where: { id: item.id }, data: { unitPrice: input.unitPrice } });
       } else {
-        // รับเข้า/คืน (delta บวก) ไม่มีความเสี่ยง oversell — อัปเดตตรงๆ ได้
-        newOnHand = item.onHand + input.delta;
-        await tx.stockItem.update({
+        // รับเข้า/คืน (delta บวก) ไม่มีความเสี่ยง oversell แต่ต้องบวกแบบ increment ในคำสั่งเดียว — เดิมเขียน
+        // ค่าสัมบูรณ์ item.onHand + delta ที่อ่านไว้ ถ้ามีรายการเบิกแทรกระหว่างอ่านกับเขียน ยอดเบิกจะหายไป
+        const updated = await tx.stockItem.update({
           where: { id: item.id },
           // ราคา/วันหมดประกันล่าสุด = ค่าปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว) — warrantyEnd
           // อัปเดตเฉพาะตอน receive จริง (คืนของ/return ไม่มีความหมายเรื่องประกัน จึงไม่แตะฟิลด์นี้)
           data: {
-            onHand: newOnHand,
+            onHand: { increment: input.delta },
             ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}),
             ...(input.txnType === "receive" && input.warrantyEnd != null ? { warrantyEnd: parseDateInput(input.warrantyEnd) } : {}),
           },
+          select: { onHand: true },
         });
+        newOnHand = updated.onHand;
       }
       // ทางที่รับเข้าแบบเร็ว (/today, รับของตามคำขอจัดซื้อ) ไม่ได้ถามราคา → แถวธุรกรรมเคยได้ unitPrice = null
       // แล้วรายงานมูลค่าซื้อ (reports/page.tsx) ที่คิด quantity × unitPrice นับรอบนั้นเป็น 0 บาทเงียบ ๆ

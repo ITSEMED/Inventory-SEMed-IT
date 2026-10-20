@@ -51,3 +51,11 @@ export function validateCountedQty(qty: number): string | null {
 export function categoryMismatch(itemCategoryId: number | null, sessionCategoryId: number): boolean {
   return itemCategoryId !== sessionCategoryId;
 }
+
+/** ยอดเป้าหมายตอนยืนยันแถวนับ = ยอดระบบ "สด" + ส่วนต่างที่นับได้ (นับได้ − ยอดระบบตอนนับ)
+ *  เดิมเขียนทับเป็น countedQty ตรง ๆ ทำให้รายการเบิก/รับที่เกิดระหว่างนับกับกดยืนยันหายไปจากยอด
+ *  คืน null ถ้าปรับแล้วติดลบ (ของถูกเบิกออกไปมากกว่าที่เหลือหลังหักส่วนต่าง) — ให้ผู้ใช้นับใหม่ */
+export function countAdjustTarget(liveOnHand: number, line: { countedQty: number; systemOnHand: number }): number | null {
+  const target = liveOnHand + (line.countedQty - line.systemOnHand);
+  return target < 0 ? null : target;
+}

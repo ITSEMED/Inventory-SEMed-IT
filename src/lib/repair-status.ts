@@ -56,3 +56,15 @@ export const REPAIR_STATUS_META: Record<RepairStatus, { label: string; cls: stri
   returned:      { label: REPAIR_STATUS_LABEL.returned,      cls: "border-primary/30 bg-primary/15 text-primary",   dot: "bg-primary" },
   cancelled:     { label: REPAIR_STATUS_LABEL.cancelled,     cls: "border-border-strong/50 bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
+
+/**
+ * ใบซ่อมรับอะไหล่ (เบิกจากคลัง/ซื้อเฉพาะงาน) ได้ไหม — คืนข้อความเหตุผลถ้าไม่ได้ · null = ได้
+ * ใบที่ยกเลิก/ลบไปแล้วไม่มีงานให้ใช้อะไหล่ ส่วนใบที่รับคืนแล้วปิดค่าซ่อมจริง (`cost`) ไปแล้ว
+ * เบิกเพิ่มทีหลังจะทำให้ค่าอะไหล่ของใบเปลี่ยนเองย้อนหลัง
+ */
+export function repairTicketPartsBlockReason(ticket: { status: RepairStatus; deletedAt: Date | null } | null): string | null {
+  if (!ticket || ticket.deletedAt) return "ไม่พบใบซ่อมนี้";
+  if (ticket.status === "cancelled") return "ใบซ่อมนี้ถูกยกเลิกแล้ว — เบิกอะไหล่เข้าใบนี้ไม่ได้";
+  if (ticket.status === "returned") return "ใบซ่อมนี้ปิดงาน (รับคืน) แล้ว — เบิกอะไหล่เข้าใบนี้ไม่ได้";
+  return null;
+}
