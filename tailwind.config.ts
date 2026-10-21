@@ -93,10 +93,12 @@ const config: Config = {
         // Noto Sans Thai นำหน้า — ครอบทั้งไทยและละติน ทำให้ตัวอักษรเข้าชุดกัน
         // (เดิม Geist กินละติน / Plex กินไทย → x-height กับน้ำหนักไม่ตรงกัน)
         sans:    ["var(--font-noto-thai)", "system-ui", "sans-serif"],
-        mono:    ["var(--font-plex-mono)", "var(--font-noto-thai)", "monospace"],
+        // Geist Mono ของธีม nx (nxFontVars ใน app/layout.tsx) — ตัวเดียวทั้งแอป เลิกโหลด IBM Plex Mono ซ้ำ
+        mono:    ["var(--font-geist-mono)", "var(--font-noto-thai)", "monospace"],
         manrope: ["var(--font-noto-thai)", "system-ui", "sans-serif"],
         // Verdant Console: หัวข้อ h1 + ตัวเลขสถิติ/แดชบอร์ดเท่านั้น (ล็อกจาก Phase 0 mockup)
         // ตกลงเนื้อหาปกติ/ฟอร์ม/ตารางยังเป็น font-sans (Noto Sans Thai) เหมือนเดิม
+        // --font-anuphan โหลดเฉพาะหน้า /styleguide (ที่เดียวที่ยังใช้) — หน้าอื่นตกไป Noto Sans Thai
         display: ["var(--font-anuphan)", "var(--font-noto-thai)", "system-ui", "sans-serif"],
       },
       // type scale เดียวของทั้งระบบ — line-height สูงกว่า default เพราะไทยมีสระบน/ล่าง

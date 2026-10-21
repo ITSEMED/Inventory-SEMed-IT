@@ -94,8 +94,9 @@ export interface SceneView { b: number | null; f: number | null; stacked: boolea
  */
 /** ความคืบหน้าของการเปิดฉากครั้งแรก (ภาพโหลดแบบ B — แถบบางขอบบน + ป้ายมุมล่าง ไม่บังการกด · เปลี่ยนจาก A 2569-10-17) · done = วาดเฟรมแรกของฉากครบแล้ว */
 export interface SceneLoad { pct: number; step: string; done: boolean }
-export interface SceneAtmos { az: number; el: number; sun: number; amb: number; weather: "clear" | "cloudy" | "rain" | "fog" }
-export const ATMOS_DEFAULT: SceneAtmos = { az: 54, el: 54, sun: 1, amb: 1, weather: "clear" };
+// ค่าคงที่ที่หน้าจอใช้ก่อนฉากโหลด อยู่ในไฟล์ pure (ไม่ import three) — ดูเหตุผลที่ scene-consts.pure.ts
+import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos } from "./scene-consts.pure";
+export { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos };
 export interface FloorSceneEvents {
   onBuilding(b: number): void;
   onFloor(b: number, f: number): void;
@@ -170,9 +171,6 @@ export interface FloorSceneHandle {
 interface Els { view: HTMLElement; canvas: HTMLCanvasElement; overlay: HTMLElement }
 
 export { PLATE_W, PLATE_D };
-export const WALL_H = 1.5, PIN_H = 2.4, DESK_LABEL_H = 1.75;
-/** สัดส่วน 0..1 บนแผ่นชั้น → พิกัดในแผ่น (ใช้คู่กับ data-at) */
-export const toLocal = (x: number, y: number): [number, number] => [x * PLATE_W - PLATE_W / 2, y * PLATE_D - PLATE_D / 2];
 
 const GAP_CAMPUS = 1.95, GAP_OPEN = 9, GAP_STACK = 4, RISER_X = -5.8, RISER_Z = -4.6, UNDER_Y = -6, WALL_T = 0.16;
 /** เฟอร์นิเจอร์เทียบกับตัวคน (person-pose.pure.ts): ผิวโต๊ะ · ผิวเบาะ (HIP_SEAT = ค่านี้ + ครึ่งความหนาต้นขา) · ระยะเก้าอี้จากกลางโต๊ะ · ระยะที่ยืนข้างเก้าอี้ */

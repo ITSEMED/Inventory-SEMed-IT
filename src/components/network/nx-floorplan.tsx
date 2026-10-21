@@ -22,7 +22,9 @@ import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { DeskAssignDialog } from "./desk-assign-dialog";
 import { FLOOR_FINISHES, WALL_FINISHES } from "@/lib/floorplan/finishes.pure";
 import { CAMPUS_LABELS, PIN_CATEGORIES, campusPositions, campusRotation, campusSkin, coverage, duplicateAssetIds, registryFloor, roomFloorKindOf, roomNoVisitOf } from "@/lib/floorplan/floor-view.pure";
-import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos, type SceneAccent, type SceneBuilding, type SceneCat, type SceneDesk, type ScenePin, type SceneProp, type SceneStaff, type SceneTour, type SceneView } from "@/lib/floorplan/scene/floor-scene";
+// ค่าจากไฟล์ pure เท่านั้น — import ค่าจาก floor-scene ตรง ๆ จะลาก three.js (~1 MB) มาโหลดทันที (floor-stage import() ทีหลังเอง)
+import { ATMOS_DEFAULT, DESK_LABEL_H, PIN_H, WALL_H, toLocal, type SceneAtmos } from "@/lib/floorplan/scene/scene-consts.pure";
+import type { SceneAccent, SceneBuilding, SceneCat, SceneDesk, ScenePin, SceneProp, SceneStaff, SceneTour, SceneView } from "@/lib/floorplan/scene/floor-scene";
 import { FloorStage, type FloorStageHandle } from "./floor-stage";
 import { FloorBench, type BenchConfig } from "./floor-bench";
 import { NxFloorEditor } from "./nx-floor-editor";

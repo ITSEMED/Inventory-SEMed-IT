@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
 
 /**
  * รายการที่ไล่เข้ามาทีละชิ้นตอนโหลด — ดัดแปลงจาก Magic UI `animated-list`
@@ -19,6 +18,11 @@ import { motion, useReducedMotion } from "motion/react";
  *
  * scale เริ่มต้นใช้ 0.95 ไม่ใช่ 0 ของต้นฉบับ — ที่ 0 ตัวหนังสือในแถวจะถูกบีบแบนตอนสปริง
  * (ต้นฉบับใช้กับการ์ดแจ้งเตือนไอคอนใหญ่ ไม่ใช่แถวข้อมูลที่มีข้อความหลายบรรทัด)
+ *
+ * 3. เป็น CSS animation (`animated-list-in` ใน globals.css) ไม่ใช่ motion/react — ตัวนี้อยู่ในกระดิ่งซึ่งอยู่ทุกหน้า
+ *    เดิมลาก motion ทั้งไลบรารีเข้า bundle ของทุกหน้าเพื่อเอฟเฟกต์ 0.4 วิ · fill-mode ต้องเป็น backwards
+ *    (ไม่ใช่ both) — animation ที่แตะ transform แล้วค้างผลไว้หลังจบ ทำให้ stacking context ค้างถาวร
+ *    (ดูคอมเมนต์ของ reveal-up ใน globals.css) · เครื่องที่ตั้งลดการเคลื่อนไหวปิดใน CSS
  */
 
 const STAGGER_SECONDS = 0.05;
@@ -35,29 +39,14 @@ export function AnimatedList({
   stagger = STAGGER_SECONDS,
   ...props
 }: AnimatedListProps) {
-  const reduceMotion = useReducedMotion();
   const items = React.Children.toArray(children);
-
-  // เครื่องที่ตั้งลดการเคลื่อนไหว: เรนเดอร์ตรง ๆ ไม่ผ่าน motion เลย
-  if (reduceMotion) {
-    return (
-      <div className={className} {...props}>
-        {children}
-      </div>
-    );
-  }
 
   return (
     <div className={className} {...props}>
       {items.map((item, i) => (
-        <motion.div
-          key={(item as React.ReactElement).key ?? i}
-          initial={{ opacity: 0, scale: 0.95, y: 6 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 350, damping: 40, delay: i * stagger }}
-        >
+        <div key={(item as React.ReactElement).key ?? i} className="animated-list-item" style={{ animationDelay: `${i * stagger}s` }}>
           {item}
-        </motion.div>
+        </div>
       ))}
     </div>
   );

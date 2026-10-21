@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Thai, Anuphan, IBM_Plex_Mono } from "next/font/google";
+import { Noto_Sans_Thai } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -7,11 +7,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 
 // ฟอนต์หลักของทั้งระบบ (Thai + Latin) — เนื้อหา/ฟอร์ม/ตาราง
 const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"] });
-// ฟอนต์หัวข้อ + ตัวเลขสำคัญ (ธีม Verdant Console) — ล็อกจาก Phase 0 mockup ที่ผู้ใช้เลือก
-// ใช้เฉพาะ h1/สถิติ/แดชบอร์ด ไม่ใช้กับเนื้อหาทั่วไป ดู tailwind.config.ts key "display"
-const anuphan = Anuphan({ variable: "--font-anuphan", subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"] });
-// mono คู่ตระกูลกับ Noto Sans Thai — หลายหน้าอ้าง "IBM Plex Mono" อยู่แล้วแต่ไม่เคยโหลด
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
+// Anuphan (font-display ของธีม Verdant Console เดิม) เหลือใช้แค่ /styleguide — โหลดในหน้านั้นเอง ไม่ preload ทุกหน้า
+// mono ใช้ Geist Mono ของธีม nx ตัวเดียว (nxFontVars ด้านล่าง) — เดิมโหลด IBM Plex Mono ซ้ำอีกตระกูลทุกหน้า
 // ฟอนต์ฉาก 3D HUD (Orbitron / Chakra Petch) ย้ายไป src/lib/fonts-display.ts แล้ว
 // ประกาศไว้ตรงนี้ = ทุกหน้าต้อง preload รวมถึงหน้า System Portal สาธารณะที่ไม่ได้ใช้มันเลย
 // (วัดได้ 2569-08-30: หน้านั้น preload 18 ไฟล์ ใช้จริง 3 ตระกูล) — ดูเหตุผลเต็มในไฟล์นั้น
@@ -45,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="th" suppressHydrationWarning>
       {/* nxFontVars (Geist) ที่ body: หน้าต่าง/เมนู/toast ที่ portal ไป body ได้ฟอนต์ของธีม nx ทุกตัว
           ไม่ต้องส่ง NX_DLG ทีละหน้าต่างอีก (กฎอยู่ท้าย nx-theme.css "หน้าต่าง (ui/dialog)") */}
-      <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} ${nxFontVars} antialiased`}>
+      <body className={`${notoThai.variable} ${nxFontVars} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
           {/* ย้ายมาจาก (main)/layout.tsx (2569-09-14) — เดิมมีแค่ที่นั่น แปลว่าทุกหน้าสาธารณะ

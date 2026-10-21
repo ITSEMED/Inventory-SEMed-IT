@@ -27,6 +27,18 @@ import { SkillDialog } from "./skill-dialog";
 import type { BoardEmployee, BoardSkill } from "./types";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
+/** นาฬิกามุมหัวบอร์ด — คอมโพเนนต์ใบของตัวเอง ให้ re-render แค่ตรงนี้ทุกวินาที (เดิม state อยู่ใน PerformanceBoard ทั้งบอร์ด render ใหม่ทุก 1 วินาที) */
+function BoardClock() {
+  const [clock, setClock] = useState("");
+  useEffect(() => {
+    const fmt = () => new Date().toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE });
+    setClock(fmt());
+    const t = setInterval(() => setClock(fmt()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <span>{clock}</span>;
+}
+
 /**
  * หน้าสถานะของพนักงานหนึ่งคน (แบบ B "แถวยืนเรียง") — หัวเป็นตัวสลับคนซ้าย/ขวา · คลิป + คะแนน + บันไดอันดับ ·
  * ทักษะ (ปุ่ม − +) + เรดาร์ · โควตาวันลา 4 แถบ (กดกรอง) · เส้นเวลาและประวัติการลา
@@ -72,18 +84,11 @@ export function PerformanceBoard({
     const fromUrl = searchParams.get("filter");
     return (LEAVE_TYPES as readonly string[]).includes(fromUrl ?? "") ? (fromUrl as LeaveType) : null;
   });
-  const [clock, setClock] = useState("");
   const [replaySignal, setReplaySignal] = useState(0);
   const [scoreShown, setScoreShown] = useState(0);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [skillDialog, setSkillDialog] = useState<{ open: boolean; skill: BoardSkill | null }>({ open: false, skill: null });
 
-  useEffect(() => {
-    const fmt = () => new Date().toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE });
-    setClock(fmt());
-    const t = setInterval(() => setClock(fmt()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   // ลิงก์ที่แชร์มาอาจระบุปีต่างจากปีปัจจุบันที่เซิร์ฟเวอร์ดึงมาให้ตอนแรก — ถ้า URL ขอปีอื่น ต้อง fetch ข้อมูลปีนั้นซ้ำฝั่ง client
   useEffect(() => {
@@ -182,7 +187,7 @@ export function PerformanceBoard({
           <button type="button" className="nxr-btn" onClick={onBack}>
             <ArrowLeft aria-hidden /> กลับไปเลือกตัวละคร
           </button>
-          <span className="nxpb-clock"><i aria-hidden="true" /><span>{clock}</span></span>
+          <span className="nxpb-clock"><i aria-hidden="true" /><BoardClock /></span>
           <span className="nxpb-sp" />
           <ModeToggle mode={mode} setMode={setMode} />
           <FullscreenButton />

@@ -64,17 +64,27 @@ function useDensity(): [Density, (d: Density) => void] {
   return [d, writeDensity];
 }
 
-function useClock() {
+function useClock(everyMs: number) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(new Date()), everyMs);
     const first = setTimeout(() => setNow(new Date()), 0);
     return () => {
       clearInterval(id);
       clearTimeout(first);
     };
-  }, []);
+  }, [everyMs]);
   return now;
+}
+
+/**
+ * ตัวเลขนาฬิกาที่เดินทุกวินาที — แยกเป็นคอมโพเนนต์ใบของตัวเอง ให้ re-render แค่ตรงนี้
+ * (เดิม useClock อยู่ใน NxDashboard ทำให้ทั้งหน้า รวมกราฟและตาราง render ใหม่ทุก 1 วินาที)
+ */
+function LiveTime() {
+  const now = useClock(1000);
+  const hms = now ? now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: TH_TIME_ZONE }) : "--:--:--";
+  return <p className="nxd-time" suppressHydrationWarning>{hms.slice(0, 5)}<span>{hms.slice(5)}</span></p>;
 }
 
 function useCountUp(to: number) {
@@ -118,14 +128,14 @@ function ringSegments(status: NxDashboardData["status"], total: number) {
 
 export function NxDashboard({ data }: { data: NxDashboardData }) {
   const [density, setDensity] = useDensity();
-  const now = useClock();
+  // คำทักทายกับวันที่เปลี่ยนเป็นชั่วโมง/วัน — ทั้งหน้าเดินทุกนาทีพอ วินาทีอยู่ใน <LiveTime>
+  const now = useClock(60_000);
   const shown = useCountUp(data.total);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   const hour = now ? Number(now.toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: TH_TIME_ZONE })) : 9;
   const greet = hour < 5 ? "ดึกแล้ว" : hour < 12 ? "อรุณสวัสดิ์" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
   const dateStr = now ? now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TH_TIME_ZONE }) : " ";
-  const hms = now ? now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: TH_TIME_ZONE }) : "--:--:--";
 
   const pending = data.actions.reduce((a, x) => a + x.count, 0);
   const active = data.status.find((s) => s.key === "active")?.count ?? 0;
@@ -160,7 +170,7 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
               <p className="nxd-name">ยินดีต้อนรับ, <b>คุณ{data.name || "ผู้ใช้งาน"}</b></p>
             </div>
             <div className="nxd-clock">
-              <p className="nxd-time" suppressHydrationWarning>{hms.slice(0, 5)}<span>{hms.slice(5)}</span></p>
+              <LiveTime />
               <div className="nxd-date">
                 <span suppressHydrationWarning>{dateStr}</span>
                 {pending > 0 && <span className="nx-pill">{fmt(pending)} เรื่องต้องดำเนินการ</span>}

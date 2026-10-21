@@ -7,6 +7,8 @@ import { channelName, REFRESH_EVENT, type RefreshTopic } from "@/lib/realtime/to
 
 /** หน่วงก่อนรีเฟรช — กันพายุ refresh ตอนมีหลาย event ไล่กันมาติด ๆ (เช่นแปลงคำร้องเป็นใบซ่อมทีเดียว 5 ใบ) */
 const DEBOUNCE_MS = 400;
+/** ซ่อนนานกว่านี้แล้วกลับมา = รีเฟรชเผื่อไว้ แม้ช่องไม่ได้รายงานว่าหลุด (เบราว์เซอร์อาจระงับ socket ของแท็บเบื้องหลังเงียบ ๆ) */
+const STALE_HIDDEN_MS = 5 * 60_000;
 
 /**
  * ตัวรับสัญญาณเรียลไทม์ — วางในหน้า server component ได้เลย ไม่ต้องแก้ client component เดิม
@@ -52,19 +54,27 @@ export function RealtimeRefresh({ topics }: { topics: RefreshTopic[] }) {
       }, DEBOUNCE_MS);
     };
 
+    // ช่องเคยหลุด (CLOSED/CHANNEL_ERROR/TIMED_OUT) = อาจพลาดสัญญาณไปแล้ว — Realtime ไม่ replay ย้อนหลัง
+    let missed = false;
     const channels = list.map((t) =>
       supabase
         .channel(channelName(t))
         .on("broadcast", { event: REFRESH_EVENT }, kick)
-        .subscribe()
+        .subscribe((status) => { if (status !== "SUBSCRIBED") missed = true; })
     );
 
-    // กลับมาที่แท็บ → เก็บตกสัญญาณที่พลาดตอนซ่อน และเก็บตกช่วงที่ socket หลุดแล้วต่อใหม่
-    // (Realtime ไม่ replay ข้อความย้อนหลังให้ ช่วงที่หลุดจึงเป็นช่องโหว่ที่ต้องปิดด้วยวิธีนี้)
+    // กลับมาที่แท็บ → รีเฟรชเฉพาะเมื่อจำเป็น: มีสัญญาณค้างตอนซ่อน · ช่องเคยหลุด · ซ่อนนานเกิน STALE_HIDDEN_MS
+    // (เดิมรีเฟรชทุกครั้งที่สลับแท็บ แม้ไม่มีอะไรเปลี่ยน = ยิง RSC ทั้งหน้าทุกครั้งที่ผู้ใช้สลับไปมา)
+    let hiddenAt = document.hidden ? Date.now() : 0;
     const onVis = () => {
-      if (document.hidden) return;
-      if (pending.current) { pending.current = false; router.refresh(); return; }
-      router.refresh();
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      const stale = hiddenAt > 0 && Date.now() - hiddenAt > STALE_HIDDEN_MS;
+      hiddenAt = 0;
+      if (pending.current || missed || stale) {
+        pending.current = false;
+        missed = false;
+        router.refresh();
+      }
     };
     document.addEventListener("visibilitychange", onVis);
 

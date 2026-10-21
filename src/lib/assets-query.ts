@@ -1,6 +1,5 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import type { AssetRow } from "@/components/assets/asset-list-table";
@@ -188,11 +187,9 @@ export async function getCategoryAssets(code: string): Promise<{
   stats: { total: number; active: number; spare: number; repair: number; retired: number };
 }> {
   const { rows: cachedRows, departments, stats } = await getCachedCategoryAssets(code);
-  const signedPhotos = await getSignedUrls(cachedRows.map((r) => r.photoPath).filter((p): p is string => !!p));
-  const rows: AssetRow[] = cachedRows.map(({ photoPath, ...r }) => ({
-    ...r,
-    photoUrl: photoPath ? signedPhotos[photoPath] ?? null : null,
-  }));
+  // หน้ารายการธีม nx (asset-list-nx.tsx) ไม่แสดงรูปเลย — เดิมเซ็น signed URL รูปของทุกแถวทุกคำขอ (ยิง Storage
+  // ฟรี ๆ ทุกครั้งที่เปิดหมวด) จึงไม่เซ็นแล้ว · ถ้ากลับมาแสดงรูปอีก ให้เซ็นตรงนี้ (นอก cache) ไม่ใช่ข้างใน
+  const rows: AssetRow[] = cachedRows.map(({ photoPath: _photoPath, ...r }) => ({ ...r, photoUrl: null }));
   return { rows, departments, stats };
 }
 

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { Anuphan } from "next/font/google";
 import { TopBar } from "@/components/layout/topbar";
 import { getOperator } from "@/lib/actions/_session";
 import { StyleguideClient } from "./styleguide-client";
@@ -15,6 +16,9 @@ import { StyleguideClient } from "./styleguide-client";
  * จำกัดเฉพาะ admin — ไม่ใช่หน้าที่ staff ทั่วไปต้องเห็น ตามแพตเทิร์นเดียวกับ
  * src/app/(main)/settings/permissions/page.tsx
  */
+// font-display (tailwind.config.ts) — ใช้ที่หน้านี้หน้าเดียวแล้ว จึงโหลดที่นี่แทน root layout
+const anuphan = Anuphan({ variable: "--font-anuphan", subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"] });
+
 export default async function StyleguidePage() {
   const op = await getOperator();
   if (!op.isSystemAdmin) {
@@ -27,7 +31,7 @@ export default async function StyleguidePage() {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className={`flex flex-col ${anuphan.variable}`}>
       <TopBar title="Style Guide" subtitle="Verdant Console — token สีและชิ้นส่วน UI ทุกชิ้นในที่เดียว" />
       <StyleguideClient />
     </div>
