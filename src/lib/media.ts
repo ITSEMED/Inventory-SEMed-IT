@@ -43,14 +43,17 @@ export const getSignedUrl = cache(async function getSignedUrl(path: string | nul
  */
 export async function getCachedSignedUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
+  // เซ็นไม่สำเร็จ (Storage สะดุด) ต้อง throw ไม่ใช่คืน null — unstable_cache ไม่เก็บผลที่ throw
+  // แต่เก็บ null ไว้เต็ม 30 นาที (เดิมรูปโปรไฟล์หายไปครึ่งชั่วโมงจากการสะดุดครั้งเดียว)
   const hit = await unstable_cache(
     async () => {
       const url = await getSignedUrl(path);
-      return url ? { url, expiresAt: Date.now() + TTL * 1000 } : null;
+      if (!url) throw new Error("sign failed");
+      return { url, expiresAt: Date.now() + TTL * 1000 };
     },
     ["signed-url", path],
     { revalidate: 60 * 30, tags: [`signed-url:${path}`] },
-  )();
+  )().catch(() => null);
   if (!hit) return null;
   // เผื่อเวลาไว้ 5 นาที — กันเคสที่โทเคนหมดอายุระหว่างที่หน้ายังเปิดค้างอยู่
   if (hit.expiresAt - Date.now() < 5 * 60 * 1000) return getSignedUrl(path);

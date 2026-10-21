@@ -83,9 +83,10 @@ export async function verifyExternalApiKey(
     return { ok: false, status: 429, error: "เรียกบ่อยเกินไป กรุณาลองใหม่ภายหลัง", keyId: record.id };
   }
 
-  prisma.externalApiKey
+  // best-effort หลังส่ง response — promise ลอยๆ ถูก Vercel ตัดทิ้งได้ ต้องห่อ after()
+  after(() => prisma.externalApiKey
     .update({ where: { id: record.id }, data: { lastUsedAt: new Date() } })
-    .catch(() => {});
+    .then(() => undefined, () => undefined));
 
   return { ok: true, keyId: record.id, name: record.name };
 }

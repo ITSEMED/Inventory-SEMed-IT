@@ -19,7 +19,7 @@ import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 
 type StreamOption = { code: string; name: string; count: number; accent: string };
-import { IT_REQUEST_WORKFLOW, RequestWorkflowProvider, type RequestWorkflow } from "./workflow";
+import { IT_REQUEST_WORKFLOW, PROGRAMMER_REQUEST_WORKFLOW, RequestWorkflowProvider, type RequestWorkflow } from "./workflow";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
 import { ConvertProvider } from "./convert-context";
@@ -33,19 +33,21 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, workflow = IT_REQUEST_WORKFLOW, historyHref, vendorNames = [] }: {
+export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, workflowKey = "it", historyHref, vendorNames = [] }: {
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; currentEmail: string | null;
   /**
    * ชุดขั้นตอนงานของกระดานนี้ (ดู workflow.tsx) — ไม่ส่ง = กระดานของทีม IT support
-   * /his และ /crm ส่ง PROGRAMMER_REQUEST_WORKFLOW เข้ามาแทน แล้วได้หน้าจอชุดเดียวกันทั้งหมด
+   * /his /crm /facility ส่ง "programmer" แล้วได้หน้าจอชุดเดียวกันทั้งหมด
+   * ส่งเป็นคีย์ ไม่ใช่ตัว workflow — ตัว workflow มีฟังก์ชันอยู่ข้างใน ส่งข้ามจาก server component ไม่ได้
+   * (เดิม server import ค่าจากไฟล์ "use client" นี้ไปส่งต่อ ใช้ได้เพราะกลายเป็น client reference แต่เปราะ)
    */
-  workflow?: RequestWorkflow;
+  workflowKey?: RequestWorkflow["key"];
   /** ลิงก์หน้าประวัติของบอร์ดนี้ — ไม่ส่ง = ใช้ค่าของ workflow (HIS/CRM ใช้ workflow ร่วมกันจึงต้องส่งเอง) */
   historyHref?: string | null;
   /** รายชื่อร้านสำหรับป็อปอัพเปิดใบซ่อม (ชนิดงานส่งซ่อมนอก/เคลม) — ใช้เฉพาะกระดาน IT */
   vendorNames?: string[];
 }) {
-  const wf = workflow;
+  const wf = workflowKey === "programmer" ? PROGRAMMER_REQUEST_WORKFLOW : IT_REQUEST_WORKFLOW;
   const history = historyHref === undefined ? wf.historyHref : historyHref;
   const router = useRouter();
   const { params, set: setUrl } = useUrlState();

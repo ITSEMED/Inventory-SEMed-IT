@@ -38,8 +38,11 @@ function revalidateRepairs() {
   // คู่กันเสมอ (revalidatePath ไม่แตะ Data Cache ของ unstable_cache) กันชิป "กำลังซ่อม"/ตัวเลขค้างเก่า
   updateTag(PAGE_CACHE_TAGS.assets);
   updateTag(PAGE_CACHE_TAGS.repairsDashboard);
+  // คำร้องที่เปิดใบซ่อมไว้แสดงสถานะใบ และรับคืนแล้วคำร้องปิดเอง — กระดานคำร้องต้องได้ทั้งแท็กและสัญญาณด้วย
+  // (เดิมกระดานคำร้องที่เปิดค้างไว้ไม่รู้ว่าคำร้องถูกปิดไปแล้ว จนกด refresh เอง)
+  updateTag(PAGE_CACHE_TAGS.serviceRequests);
   // เตะหน้า /repairs ที่เปิดค้างอยู่บนเครื่องอื่นให้ดึงข้อมูลใหม่เอง (ดู lib/realtime/topics.ts)
-  scheduleRefresh("repair-tickets");
+  scheduleRefresh(["repair-tickets", "repair-requests"]);
 }
 
 /**

@@ -1,4 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { notifyReporterActivity } from "@/lib/track-reporter-activity";
@@ -64,14 +67,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     await prisma.repairComment.create({
       data: { repairRequestId: existing.id, body: text, authorEmail: null, internal: false },
     });
-    await notifyReporterActivity({
+    // Route Handler ใช้ updateTag ไม่ได้ — revalidateTag(..., { expire: 0 }) ก่อนยิงสัญญาณเสมอ (CLAUDE.md)
+    // ป้าย "ผู้แจ้งยืนยัน/ตอบกลับ" บนกระดานและหมวดกระดิ่งอ่านจากแคชของคำร้อง + แคชแจ้งเตือน
+    revalidateTag(PAGE_CACHE_TAGS.serviceRequests, { expire: 0 });
+    revalidateTag("dashboard-alerts", { expire: 0 });
+    scheduleRefresh("repair-requests");
+    // Discord ยิงหลังส่ง response (ไม่ให้ผู้แจ้งรอ) — ต้องห่อ after() ไม่งั้น Vercel ตัดทิ้ง
+    after(() => notifyReporterActivity({
       requestId: existing.id,
       requestNo: existing.requestNo,
       kind: "reply",
       assignedToEmail: existing.assignedToEmail,
       body: text,
       streamCode: existing.stream.code,
-    });
+    }));
 
     return NextResponse.json({ success: true });
   } catch (e) {

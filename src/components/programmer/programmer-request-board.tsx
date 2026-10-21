@@ -8,7 +8,6 @@ import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { getOperator } from "@/lib/actions/_session";
 import { loadProgrammerRequests } from "@/lib/programmer-requests";
 import { RequestsInbox } from "@/app/(main)/repairs/requests/requests-inbox";
-import { PROGRAMMER_REQUEST_WORKFLOW } from "@/app/(main)/repairs/requests/workflow";
 
 /**
  * กระดานคำร้องของโปรแกรมเมอร์ (/his, /crm) — ใช้ <RequestsInbox> ตัวเดียวกับบอร์ด IT ทั้งดุ้น
@@ -44,7 +43,7 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
           serverNow={now}
           labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
           currentEmail={operator.email}
-          workflow={PROGRAMMER_REQUEST_WORKFLOW}
+          workflowKey="programmer"
           historyHref={historyHref}
         />
           </div>

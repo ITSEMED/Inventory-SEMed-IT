@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -8,8 +8,36 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { expenseNet } from "@/lib/budget-expense-totals";
 import { formatCurrency, thTodayDate } from "@/lib/utils";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { LOOKUP_TAGS } from "@/lib/lookups";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 type ActionResult = { ok: boolean; error?: string };
+
+/**
+ * แท็ก unstable_cache ของหน้าที่แสดงของแต่ละชนิด — revalidatePath ด้านล่างไม่ล้าง Data Cache ให้
+ * (เดิมกู้คืนแล้วรายการไม่โผล่จนแคชหมดอายุเอง) ชุดเดียวกับที่จุดลบของแต่ละโมดูลล้างอยู่แล้ว
+ */
+const RESTORE_TAGS: Partial<Record<TrashKind, string[]>> = {
+  asset: [PAGE_CACHE_TAGS.assets, "dashboard-alerts", "dashboard-counts"],
+  employee: [LOOKUP_TAGS.employees, PAGE_CACHE_TAGS.phoneDirectory],
+  department: [LOOKUP_TAGS.departments],
+  request: [PAGE_CACHE_TAGS.serviceRequests, PAGE_CACHE_TAGS.serviceDeskOverview, "dashboard-alerts"],
+  procurement: [PAGE_CACHE_TAGS.procurement, "dashboard-alerts"],
+  access_request: [PAGE_CACHE_TAGS.accessRequests],
+  design_request: [PAGE_CACHE_TAGS.design],
+  idea: [PAGE_CACHE_TAGS.improvementIdeas],
+  contract: [PAGE_CACHE_TAGS.contracts, PAGE_CACHE_TAGS.vendors],
+  pm_schedule: ["dashboard-alerts"],
+  pm_batch: ["dashboard-alerts"],
+};
+
+function revalidateRestored(kind: TrashKind) {
+  for (const tag of RESTORE_TAGS[kind] ?? []) updateTag(tag);
+  // กระดานที่เปิดค้างอยู่บนเครื่องอื่นดึงใหม่เอง (หลัง updateTag เสมอ — lib/realtime/topics.ts)
+  if (kind === "request") scheduleRefresh("repair-requests");
+  if (kind === "design_request") scheduleRefresh("design-requests");
+}
 export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison";
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -324,7 +352,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
       const assetId = await restoreAssetSnapshot(id, email);
       await logAudit({ entity: "asset", entityRef: assetId, action: "update", byEmail: email, summary: "กู้คืนอุปกรณ์จากถังขยะ" });
       revalidatePath("/settings/trash");
-      revalidatePath("/assets");
+      revalidateRestored("asset");
       return { ok: true };
     }
     if (kind === "employee") await prisma.employee.update({ where: { id }, data: { deletedAt: null, isActive: true } });
@@ -357,6 +385,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     }
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
+    revalidateRestored(kind);
     revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/tools/price-compare", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

@@ -1,6 +1,9 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "./audit";
 import { hashAccessToken } from "@/lib/access-request-token-server";
@@ -51,11 +54,11 @@ export async function loadApprovalByToken(rawToken: string): Promise<LoadApprova
   const state = tokenState(token, new Date());
   if (state !== "valid") return { ok: false, reason: state };
 
-  // เขียนกลับสถิติการเปิดดู — best-effort ไม่บล็อกการโหลดหน้า
-  prisma.accessApprovalToken.update({
+  // เขียนกลับสถิติการเปิดดู — best-effort ไม่บล็อกการโหลดหน้า · ห่อ after() (promise ลอยๆ ถูก Vercel ตัดทิ้งหลังส่ง response)
+  after(() => prisma.accessApprovalToken.update({
     where: { id: token.id },
     data: { viewCount: { increment: 1 }, firstViewedAt: token.firstViewedAt ?? new Date() },
-  }).catch(() => {});
+  }).then(() => undefined, () => undefined));
 
   const { request, step } = token;
   if (request.status !== "pending") return { ok: false, reason: "closed" };
@@ -143,6 +146,9 @@ export async function decideByToken(input: {
       entity: "access_request", entityId: request.id, entityRef: request.requestNo, action: "update",
       summary: `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ผ่านลิงก์เฉพาะกิจ ขั้นที่ ${step.stepNo} (${step.label})`,
     });
+    // ชุดเดียวกับ revalidate() ใน actions/access-requests.ts — /access-requests ครอบ unstable_cache
+    revalidatePath("/access-requests", "layout");
+    updateTag(PAGE_CACHE_TAGS.accessRequests);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

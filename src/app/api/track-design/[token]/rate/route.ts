@@ -1,4 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 
@@ -72,6 +75,9 @@ export async function POST(
         ratedAt: new Date(),
       },
     });
+    // คะแนนโผล่ในกระดาน/หน้ารายละเอียดงานกราฟิกที่ครอบ unstable_cache — Route Handler ใช้ revalidateTag(..., { expire: 0 })
+    revalidateTag(PAGE_CACHE_TAGS.design, { expire: 0 });
+    scheduleRefresh("design-requests");
 
     return NextResponse.json({ success: true });
   } catch (e) {

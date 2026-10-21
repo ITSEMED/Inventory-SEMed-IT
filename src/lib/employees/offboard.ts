@@ -6,6 +6,7 @@ import { assertAdminRemains } from "@/lib/roles";
 import { isGraphConfigured, findGraphUserByUpn, removeGraphLicenses } from "@/lib/microsoft-graph";
 import { getM365SkuMapping } from "@/lib/m365-sync";
 import { logAudit } from "@/lib/actions/audit";
+import { planUnassign, UNASSIGN_STOCK_LOCATION } from "@/lib/employees/unassign-plan";
 
 /**
  * ขั้นตอนพนักงานลาออก — แบบที่ผู้ใช้เลือก: docs/mockups/employee-offboarding.html
@@ -91,17 +92,28 @@ export async function returnOffboardingItems(
 ): Promise<{ assets: string[]; sims: string[] }> {
   return prisma.$transaction(async (tx) => {
     const held = assetIds.length
-      ? await tx.asset.findMany({ where: { id: { in: assetIds }, assignedTo: employeeId }, select: { id: true, assetId: true, departmentId: true, location: true } })
+      ? await tx.asset.findMany({ where: { id: { in: assetIds }, assignedTo: employeeId }, select: { id: true, assetId: true, status: true, departmentId: true, location: true } })
       : [];
     for (const a of held) {
-      await tx.assetMovement.create({
-        data: {
-          assetId: a.id, movementType: "return", fromEmployeeId: employeeId, fromDepartmentId: a.departmentId,
-          fromLocation: a.location, toLocation: "คลัง IT", movementDate: thTodayDate(), performedByEmail: byEmail,
-          notes: "คืนตอนพนักงานลาออก",
-        },
+      // กติกาเดียวกับ unassignAndSoftDeleteEmployee (unassign-plan.ts): เฉพาะ active/spare กลับคลัง —
+      // เครื่องที่ส่งซ่อมอยู่/ปลดระวาง/สูญหาย ปลดผู้ถือครองอย่างเดียว ไม่ลง movement "return"
+      // (เดิมตั้งทุกชิ้นเป็น spare ทำให้เครื่องที่อยู่ร้านซ่อมหายจากบอร์ด "ค้างที่ร้าน" และ closeRepair ข้าม repair_in)
+      const { toStock } = planUnassign(a.status);
+      if (toStock) {
+        await tx.assetMovement.create({
+          data: {
+            assetId: a.id, movementType: "return", fromEmployeeId: employeeId, fromDepartmentId: a.departmentId,
+            fromLocation: a.location, toLocation: UNASSIGN_STOCK_LOCATION, movementDate: thTodayDate(), performedByEmail: byEmail,
+            notes: "คืนตอนพนักงานลาออก",
+          },
+        });
+      }
+      await tx.asset.update({
+        where: { id: a.id },
+        data: toStock
+          ? { status: "spare", assignedTo: null, assignedDate: null, location: UNASSIGN_STOCK_LOCATION }
+          : { assignedTo: null, assignedDate: null },
       });
-      await tx.asset.update({ where: { id: a.id }, data: { status: "spare", assignedTo: null, assignedDate: null, location: "คลัง IT" } });
     }
     const sims = simIds.length
       ? await tx.sim.findMany({ where: { id: { in: simIds }, holderEmployeeId: employeeId }, select: { id: true, phoneNumber: true } })
