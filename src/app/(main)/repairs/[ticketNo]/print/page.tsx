@@ -9,10 +9,13 @@ import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-ap
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 import type { FormSpec, FormField, FormSection, FormSignature } from "@/lib/export/form-document";
 import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
+import { viewGate } from "@/components/layout/require-view";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
 export default async function RepairPrintPage({ params }: { params: Promise<{ ticketNo: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const { ticketNo } = await params;
 
   const ticket = await prisma.repairTicket.findUnique({

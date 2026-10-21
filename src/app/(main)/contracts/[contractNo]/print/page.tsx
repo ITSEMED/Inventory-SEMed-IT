@@ -4,10 +4,13 @@ import { DocumentPreview } from "@/components/assets/document-preview";
 import { getOperator } from "@/lib/actions/_session";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
 import { buildContractSummarySpec, licensePlanLabel } from "@/lib/export/contract-summary-spec";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function ContractPrintPage({ params }: { params: Promise<{ contractNo: string }> }) {
+  const denied = await viewGate("contract:view");
+  if (denied) return denied;
   const { contractNo } = await params;
 
   const [contract, op] = await Promise.all([

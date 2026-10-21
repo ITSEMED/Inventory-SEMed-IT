@@ -8,6 +8,7 @@ import { minutesPerDay } from "@/lib/business-hours";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { toHistoryRow, thaiDayParts } from "@/lib/request-history";
 import { RequestHistoryView } from "@/components/service-desk/request-history-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ const MAX_ROWS = 500;
  * หน้าจอใช้ร่วมกับ /his/history และ /crm/history (components/service-desk/request-history-view.tsx)
  */
 export default async function RepairRequestsHistoryPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const [cfg, bh, requests] = await Promise.all([
     getTicketConfig(),
     loadBusinessHours(),

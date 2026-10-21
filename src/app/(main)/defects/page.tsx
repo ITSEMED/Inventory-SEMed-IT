@@ -15,6 +15,7 @@ import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator, requireAuth, hasCap } from "@/lib/actions/_session";
 import { getAssetCategories } from "@/lib/lookups";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
 const LONG_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: TH_TIME_ZONE });
@@ -25,6 +26,8 @@ const LONG_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "sho
  * เอกสาร PDF (pdfSpec) คงโครงเดิมไว้ทุกอย่าง — รอบเข้าธีม nx เปลี่ยนเฉพาะหน้าจอ
  */
 export default async function DefectsPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const sp = await searchParams;

@@ -15,6 +15,7 @@ import { REPAIR_STATUS_LABEL as STATUS_TH } from "@/lib/repair-status";
 import { thresholdCountInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
+import { viewGate } from "@/components/layout/require-view";
 
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
 // ใบซ่อมที่นับเป็น "ประวัติ" ของเครื่อง: ไม่ใช่ใบที่ยกเลิก และไม่ใช่ใบที่ถูกลบ (ย้ายลงถังขยะ)
@@ -30,6 +31,8 @@ const VISIT_STATUS_TH: Record<string, string> = { open: "กำลังดำ�
  * เอกสาร PDF (pdfSpec) คงโครงเดิมไว้ทุกอย่าง — รอบเข้าธีม nx เปลี่ยนเฉพาะหน้าจอ
  */
 export default async function DeviceRepairReportPage({ searchParams }: { searchParams: Promise<{ assetId?: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const parsed = sp.assetId ? Number(sp.assetId) : NaN;
   const assetId = Number.isInteger(parsed) && parsed > 0 ? parsed : null;

@@ -8,8 +8,11 @@ import { prisma } from "@/lib/prisma";
 import { getBulkLinkSuggestions } from "@/lib/agent-computers/asset-link";
 import { offlineTierOf, silentMinutesOf } from "@/lib/agent-computers-query";
 import { BulkDeviceLink, type UnlinkedDeviceRow } from "@/components/agent-computers/bulk-device-link";
+import { viewGate } from "@/components/layout/require-view";
 
 export default async function AgentBulkLinkPage() {
+  const denied = await viewGate("agent:view");
+  if (denied) return denied;
   await requireCap("agent:update");
 
   const unlinked = await prisma.agentDevice.findMany({

@@ -3,11 +3,14 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { NxRacks } from "@/components/network/nx-racks";
 import { getRackSites, getRackViews } from "@/lib/racks/rack-data";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** รายการตู้ Rack — หน้าจอ: components/network/nx-racks.tsx · ข้อมูล: lib/racks/rack-data.ts · ตรรกะ: lib/racks/rack-view.pure.ts */
 export default async function NetworkRacksPage() {
+  const denied = await viewGate("network:view");
+  if (denied) return denied;
   const [racks, sites] = await Promise.all([getRackViews(), getRackSites()]);
 
   return (

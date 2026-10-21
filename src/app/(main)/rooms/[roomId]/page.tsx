@@ -11,8 +11,11 @@ import { formatDateTime } from "@/lib/utils";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { buildPlanIndex, floorNote } from "@/lib/rooms/room-view.pure";
 import { ROOM_ASSET_SELECT, toRoomAssetRow } from "@/lib/rooms/room-asset-row";
+import { viewGate } from "@/components/layout/require-view";
 
 export default async function RoomRosterPage({ params }: { params: Promise<{ roomId: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const { roomId } = await params;

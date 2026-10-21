@@ -18,6 +18,7 @@ import { billingLabel } from "@/components/contracts/contract-labels";
 import { ContractTermBar } from "@/components/contracts/contract-term-bar";
 import { ContractAttachmentsPanel } from "@/components/contracts/contract-attachments-panel";
 import { ContractDialog, type ContractDetail } from "@/components/contracts/contract-dialog";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ function currentTimeMs(): number {
 const SPLIT = { display: "grid", gap: 8, paddingTop: 16, borderTop: "1px solid var(--nx-line)" } as const;
 
 export default async function ContractDetailPage({ params }: { params: Promise<{ contractNo: string }> }) {
+  const denied = await viewGate("contract:view");
+  if (denied) return denied;
   const { contractNo } = await params;
 
   const [contract, allAssets, vendorOptions, sites] = await Promise.all([

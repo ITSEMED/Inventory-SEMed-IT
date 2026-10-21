@@ -13,6 +13,7 @@ import { NxKpiSheet, type PeriodRow } from "./nx-kpi-sheet";
 import { kpiCode } from "@/lib/kpi/overview-view.pure";
 import { isGeminiConfigured } from "@/lib/gemini";
 import { getNameMap } from "@/lib/user-names.server";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ export default async function KpiMetricPage({
   params: Promise<{ metricKey: string }>;
   searchParams: Promise<{ year?: string }>;
 }) {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   await requireAuth();
   const { metricKey } = await params;
   const sp = await searchParams;

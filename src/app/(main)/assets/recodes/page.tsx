@@ -4,6 +4,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { TH_TIME_ZONE, cn } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ const DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", 
  * "ย้ายแผนก คงรหัส" คือแถวที่รหัสเดิม = รหัสใหม่ (หมวดที่รหัสไม่ผูกแผนก ในการเปลี่ยนแบบหลายเครื่อง)
  */
 export default async function AssetRecodesPage({ searchParams }: { searchParams: Promise<{ pair?: string; p?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const [rows, depts] = await Promise.all([
     prisma.assetRecode.findMany({

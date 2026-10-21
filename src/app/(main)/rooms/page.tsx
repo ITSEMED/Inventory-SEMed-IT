@@ -8,8 +8,11 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { RoomsNxView } from "@/components/rooms/rooms-nx-view";
 import { buildRoomsView } from "@/lib/rooms/room-view.pure";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { viewGate } from "@/components/layout/require-view";
 
 export default async function RoomsPage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const canBulkAssign = await hasCap("masterdata:manage");

@@ -6,6 +6,7 @@ import { KbList, type KbArticleCard, type KbCategoryOpt } from "@/components/kb/
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,8 @@ const getCachedKbData = unstable_cache(
 );
 
 export default async function KbListPage() {
+  const denied = await viewGate("kb:view");
+  if (denied) return denied;
   const { cards: cachedCards, categoryOpts } = await getCachedKbData();
 
   // เซ็น signed URL ตรงนี้ "ทุกคำขอ" — นอก unstable_cache เสมอ (ดูเหตุผลเต็มที่คำเตือนด้านบน)

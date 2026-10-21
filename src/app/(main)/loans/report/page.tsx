@@ -14,6 +14,7 @@ import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 const STATUS_TH: Record<string, string> = {
   requested: "รออนุมัติ", approved: "รอมารับ", picked_up: "กำลังยืม", returned: "คืนแล้ว", cancelled: "ยกเลิก",
@@ -22,6 +23,8 @@ const STATUS_TH: Record<string, string> = {
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 export default async function LoanReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const range = resolveRange(sp);
   const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน

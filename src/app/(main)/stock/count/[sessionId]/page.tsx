@@ -5,11 +5,14 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { StockCountSheetNx } from "@/components/stock-count/stock-count-sheet-nx";
 import { getCountSessionDetail } from "@/lib/actions/stock-count";
 import { formatDate } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** ใบนับของรอบ — หน้าจอ: components/stock-count/stock-count-sheet-nx.tsx */
 export default async function StockCountSessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const { sessionId } = await params;
   const id = Number(sessionId);
   if (!Number.isFinite(id)) notFound();

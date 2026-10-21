@@ -4,6 +4,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { NxRackDetail } from "@/components/network/nx-rack-detail";
 import { getRackSites, getRackView } from "@/lib/racks/rack-data";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ export default async function RackDetailPage({
 }: {
   params: Promise<{ rackId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const denied = await viewGate("network:view");
+  if (denied) return denied;
   const [{ rackId }, sp] = await Promise.all([params, searchParams]);
   const id = Number(rackId);
   if (!Number.isInteger(id)) notFound();

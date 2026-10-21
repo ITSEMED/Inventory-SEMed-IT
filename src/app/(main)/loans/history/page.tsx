@@ -5,6 +5,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { todayISOInThailand } from "@/lib/utils";
 import { LoanHistoryNxView, type LoanHistoryNxRow } from "@/components/loans/loan-history-nx-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
  * ซึ่งเป็นคิวงานที่ยังไม่จบ (รออนุมัติ/รอรับ/กำลังยืม) — สองหน้านี้ตอบคำถามคนละอย่าง
  */
 export default async function LoansHistoryPage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const loans = await prisma.assetLoan.findMany({
     where: { status: { in: ["returned", "cancelled"] } },
     include: { asset: { select: { assetId: true, deviceName: true, brand: true } }, department: { select: { name: true } } },

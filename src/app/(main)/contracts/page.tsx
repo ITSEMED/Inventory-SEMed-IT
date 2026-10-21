@@ -7,6 +7,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { ContractsListView, type ContractListRow } from "./contracts-list-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,8 @@ const getCachedContractsData = unstable_cache(
 );
 
 export default async function ContractsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const denied = await viewGate("contract:view");
+  if (denied) return denied;
   const [{ rows, vendorOptions, assetOptions, sites }, sp] = await Promise.all([getCachedContractsData(), searchParams]);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const totalValue = rows.reduce((s, r) => s + (r.value ?? 0), 0);

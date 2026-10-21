@@ -17,12 +17,15 @@ import { getSignedUrl } from "@/lib/media";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels, getVendors } from "@/lib/lookups";
 import "@/styles/nx-theme.css";
 import "@/components/stock/nx-stock.css";
+import { viewGate } from "@/components/layout/require-view";
 
 const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
 
 export default async function StockItemPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const { id } = await params;
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();

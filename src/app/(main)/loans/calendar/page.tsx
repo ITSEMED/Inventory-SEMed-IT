@@ -7,6 +7,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { todayISOInThailand } from "@/lib/utils";
 import { getLoanableOptions, type LoanDeviceRow } from "@/lib/loans/loanable-options";
 import { LoanCalendarNxView, type CalendarLoan } from "@/components/loans/loan-calendar-nx-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ function monthShift(iso: string, n: number): string {
  * โหลดใบยืมทุกสถานะยกเว้นยกเลิก ในช่วง −2/+3 เดือนจากเดือนนี้ (CALENDAR_WINDOW) — เลื่อนเดือนฝั่ง client ได้ภายในช่วงนั้น
  */
 export default async function LoansCalendarPage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const today = todayISOInThailand();
   const firstMonth = monthShift(today, -CALENDAR_WINDOW.back), lastMonth = monthShift(today, CALENDAR_WINDOW.ahead);
   const from = new Date(`${firstMonth}-01T00:00:00.000Z`);

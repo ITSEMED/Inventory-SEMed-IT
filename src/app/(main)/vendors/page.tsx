@@ -9,6 +9,7 @@ import { getSignedUrls } from "@/lib/media";
 import { daysUntil, todayISOInThailand } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import type { VendorContract, VendorRow } from "@/lib/vendors/vendor-view.pure";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,8 @@ const getCachedVendorsData = unstable_cache(
 
 /** ทะเบียนผู้ให้บริการ — หน้าจอ: components/vendors/nx-vendors.tsx · ตรรกะ: lib/vendors/vendor-view.pure.ts */
 export default async function VendorsPage({ searchParams }: { searchParams: Promise<{ view?: string; v?: string }> }) {
+  const denied = await viewGate("masterdata:view");
+  if (denied) return denied;
   const [{ view, v }, cachedRows] = await Promise.all([searchParams, getCachedVendorsData()]);
 
   // เซ็น signed URL ตรงนี้ "ทุกคำขอ" — นอก unstable_cache เสมอ (ดูเหตุผลเต็มที่คำเตือนด้านบน)

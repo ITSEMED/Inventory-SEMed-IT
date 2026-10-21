@@ -7,6 +7,7 @@ import { isProgrammerStream } from "@/lib/programmer-workflow";
 import { getTicketConfig } from "@/lib/ticket-config";
 import type { FormSpec, FormField } from "@/lib/export/form-document";
 import { ORG_NAME } from "@/lib/export/pdf-theme";
+import { viewGate } from "@/components/layout/require-view";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
@@ -18,6 +19,8 @@ const PROBLEM_TYPE_LABELS: Record<string, string> = {
 type ExtraEntry = { label: string; value: unknown };
 
 export default async function RequestReceiptPrintPage({ params }: { params: Promise<{ requestId: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const { requestId } = await params;
   const id = Number(requestId);
   if (!Number.isFinite(id)) notFound();

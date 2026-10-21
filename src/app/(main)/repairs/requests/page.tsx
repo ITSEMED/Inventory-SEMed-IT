@@ -14,6 +14,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { RequestsInbox } from "./requests-inbox";
 import { toRow } from "./row-mapper";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,8 @@ const getCachedItSupportRequests = unstable_cache(
 );
 
 export default async function RepairRequestsPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const [{ cfg, staff, now, rows: cachedRows, businessHoursDto, vendorNames }, operator] = await Promise.all([
     getCachedItSupportRequests(),
     getOperator(),

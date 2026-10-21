@@ -9,6 +9,7 @@ import { loadPresentRequests } from "@/lib/kpi/present-stats";
 import type { PresentMetric } from "@/lib/kpi/present-view.pure";
 import { NxKpiPresent } from "@/components/kpi/present/nx-kpi-present";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
  * นำเสนอเฉพาะ KPI รายเดือน (รายไตรมาส/รายปีไม่มีงวดของ "เดือนนี้" ให้เล่า)
  */
 export default async function KpiPresentPage({ searchParams }: { searchParams: Promise<{ year?: string; m?: string; k?: string }> }) {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   const operator = await requireAuth();
   const sp = await searchParams;
   const years = await listKpiYears();

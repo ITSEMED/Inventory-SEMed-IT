@@ -16,6 +16,7 @@ import { thresholdCountInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
@@ -89,6 +90,8 @@ function monthlyCounts(dates: Date[]) {
  * ตัวเลขสรุป: lib/repair-component-report.ts (ใช้ร่วมกันทั้งหน้าจอและ PDF) · เอกสาร PDF คงโครงและถ้อยคำเดิมไว้ทุกอย่าง
  */
 export default async function ComponentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; type?: string; source?: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const range = resolveRange(sp);
   const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน

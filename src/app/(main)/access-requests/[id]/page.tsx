@@ -13,6 +13,7 @@ import { listApprovalLinks } from "@/lib/actions/access-approval-links";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessDays } from "@/lib/business-hours";
 import { getSignedUrl } from "@/lib/media";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ function currentTimeMs(): number {
 }
 
 export default async function AccessRequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("access:view");
+  if (denied) return denied;
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id)) notFound();

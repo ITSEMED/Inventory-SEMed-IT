@@ -14,12 +14,15 @@ import { txnValue } from "@/lib/stock/stock-report.pure";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 type Agg = { name: string; times: number; qty: number; value: number };
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
 
 /** รายงานการเบิกใช้ในองค์กร รายแผนก / รายคน — หน้าจอ: components/stock/stock-dept-report-nx-view.tsx */
 export default async function StockByDepartmentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; person?: string; dept?: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const range = resolveRange(sp);
   const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน

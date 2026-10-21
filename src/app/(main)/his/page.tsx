@@ -1,4 +1,5 @@
 import { ProgrammerRequestBoard } from "@/components/programmer/programmer-request-board";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,9 @@ export const dynamic = "force-dynamic";
  *
  * หน้าจอเหมือนบอร์ด IT ทุกประการ (ดู ProgrammerRequestBoard) ต่างแค่คอลัมน์/สถานะของงานซอฟต์แวร์
  */
-export default function HisRequestsPage() {
+export default async function HisRequestsPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   return (
     <ProgrammerRequestBoard
       streamCode="his"

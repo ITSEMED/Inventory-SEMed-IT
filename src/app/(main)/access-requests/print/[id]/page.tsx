@@ -6,8 +6,11 @@ import { requireAuth } from "@/lib/actions/_session";
 import { buildAccessGrantSpec, buildAccessModifySpec, buildAccessRevokeSpec } from "@/lib/export/access-request-form-specs";
 import { accessDocMetaForKind } from "@/lib/utils/access-request-doc-meta";
 import type { AccessFormCode } from "@/lib/access-form-fields";
+import { viewGate } from "@/components/layout/require-view";
 
 export default async function AccessRequestPrintPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("access:view");
+  if (denied) return denied;
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id)) notFound();

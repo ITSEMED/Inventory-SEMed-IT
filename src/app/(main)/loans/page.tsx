@@ -11,6 +11,7 @@ import { getSignedUrls } from "@/lib/media";
 import { getOperator } from "@/lib/actions/_session";
 import { loanDeviceLabel, loanDeviceIconKey } from "@/lib/utils/loan-device-label";
 import type { LoanableAsset } from "@/app/loan-request/loan-device-picker";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 const CONDITION_TEXT = { good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด" } as const;
 
 export default async function LoansPage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const [loans, closed, assets, departments, operator] = await Promise.all([
     prisma.assetLoan.findMany({
       where: { status: { in: ["requested", "approved", "picked_up"] } },

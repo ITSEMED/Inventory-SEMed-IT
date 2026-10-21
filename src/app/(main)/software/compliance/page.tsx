@@ -13,11 +13,14 @@ import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { groupLicensePlans } from "@/lib/software/license-view.pure";
 import { SoftwareComplianceNxView, type ComplianceRow } from "@/components/software/software-compliance-nx-view";
 import { getOperator } from "@/lib/actions/_session";
+import { viewGate } from "@/components/layout/require-view";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareCompliancePage() {
+  const denied = await viewGate("software:view");
+  if (denied) return denied;
   const op = await getOperator();
   const [licenses, consumersFor] = await Promise.all([
     prisma.softwareLicense.findMany({

@@ -9,6 +9,7 @@ import { thaiDayParts } from "@/lib/request-history";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ const MAX_ROWS = 500;
  * หน้าจอ: components/repairs/repair-history-view.tsx · ตรรกะกรอง/จัดกลุ่ม: lib/repair-history.ts
  */
 export default async function RepairHistoryPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const asset = { select: { assetId: true, deviceName: true, brand: true, assignedEmployee: { select: { fullName: true } } } };
   const [tickets, visits] = await Promise.all([
     prisma.repairTicket.findMany({

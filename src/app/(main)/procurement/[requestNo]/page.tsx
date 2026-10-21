@@ -9,6 +9,7 @@ import { buildProcSteps, procItemSummary } from "@/lib/procurement-flow";
 import { loanProgress } from "@/lib/loan-progress";
 import { ISSUE_EVENT_SELECT, groupIssueEvents, toProcRow } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketNx, type TicketFact, type TicketTrack } from "@/components/procurement/procurement-ticket-nx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export default async function ProcurementDetailPage({ params, searchParams }: {
   params: Promise<{ requestNo: string }>;
   searchParams: Promise<{ issue?: string }>;
 }) {
+  const denied = await viewGate("procurement:view");
+  if (denied) return denied;
   const { requestNo } = await params;
   const { issue } = await searchParams;
   const openIssueItemId = issue && /^\d+$/.test(issue) ? Number(issue) : null;

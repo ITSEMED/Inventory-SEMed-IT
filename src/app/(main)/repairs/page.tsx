@@ -15,6 +15,7 @@ import { resolveName } from "@/lib/user-names";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 import { getOperator } from "@/lib/actions/_session";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -150,6 +151,8 @@ const getCachedRepairsPageData = unstable_cache(
 );
 
 export default async function RepairsPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   // operator ผูกกับผู้ใช้ — ดึงนอก cache เสมอ (prefill "ผู้ตรวจสอบยืนยัน" ตอนรับคืนชิ้นส่วน)
   const [cached, operator] = await Promise.all([getCachedRepairsPageData(), getOperator()]);
   const { repairStats, repairLists, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount } = cached;

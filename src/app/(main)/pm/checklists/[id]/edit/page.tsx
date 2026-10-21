@@ -5,10 +5,13 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { TemplateEditor, type EditorInit } from "../../template-editor";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function EditTemplatePage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("pm:view");
+  if (denied) return denied;
   await requireCap("pm:update");
   const { id } = await params;
   const tid = Number(id);

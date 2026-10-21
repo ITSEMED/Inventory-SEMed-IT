@@ -17,10 +17,13 @@ import { resolveName } from "@/lib/user-names";
 import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { NavActiveOverride } from "@/components/layout/nav-active-override";
 import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function RequestDetailPage({ params }: { params: Promise<{ requestId: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const { requestId } = await params;
   const id = Number(requestId);
   if (!Number.isFinite(id)) notFound();

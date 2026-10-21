@@ -6,12 +6,15 @@ import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { todayISOInThailand } from "@/lib/utils";
 import { KpiSettingsView, type MetricSettingRow } from "./kpi-settings-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 const CADENCE_LABEL = { monthly: "รายเดือน", quarterly: "รายไตรมาส", yearly: "รายปี" } as const;
 
 export default async function KpiSettingsPage() {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   await requireAuth();
   const canAdmin = await hasCap("kpi:admin");
   if (!canAdmin) {

@@ -7,10 +7,13 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 import { PROC_ITEM_TH, type ItemStatus, type IssueMode } from "@/lib/procurement";
 import type { FormSpec } from "@/lib/export/form-document";
 import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
+import { viewGate } from "@/components/layout/require-view";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
 export default async function ProcurementPrintPage({ params }: { params: Promise<{ requestNo: string }> }) {
+  const denied = await viewGate("procurement:view");
+  if (denied) return denied;
   const { requestNo } = await params;
 
   const request = await prisma.procurementRequest.findUnique({

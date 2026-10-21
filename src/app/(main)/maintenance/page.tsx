@@ -8,6 +8,7 @@ import { TH_TIME_ZONE } from "@/lib/utils";
 import { thDateKey } from "@/lib/business-hours";
 import { MaintenanceOverviewNx, type OverviewVisit } from "@/components/maintenance/maintenance-overview-nx";
 import type { VendorOption } from "@/components/maintenance/create-visit-dialog";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 
 export default async function MaintenancePage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   await requireAuth();
 
   // หน้ารายการไม่แสดงรูปลายเซ็น/ไฟล์แนบ จึงไม่ดึงและไม่ sign URL (ของพวกนั้นอยู่ที่หน้าใบงาน)

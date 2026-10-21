@@ -14,6 +14,7 @@ import type { VisitDetailFull } from "@/components/maintenance/visit-detail-body
 import { VisitDetailNx } from "@/components/maintenance/visit-detail-nx";
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { getExpenseCreateContext } from "@/lib/queries/expense-context";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ export const dynamic = "force-dynamic";
  * หน้าต่างดูเร็วในหน้าอุปกรณ์ (visit-detail-dialog.tsx) ยังใช้ VisitDetailBody เดิม · action ทุกตัวเป็นชุดเดียวกัน
  */
 export default async function MaintenanceVisitPage({ params }: { params: Promise<{ visitNo: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   await requireAuth();
   const { visitNo } = await params;
 

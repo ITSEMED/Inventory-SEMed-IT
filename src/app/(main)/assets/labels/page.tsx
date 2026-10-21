@@ -3,10 +3,13 @@ import { PageShell } from "@/components/layout/page-shell";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { LabelGenerator, type LabelAssetRow } from "./label-generator";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function AssetLabelsPage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const [assets, categories] = await Promise.all([
     prisma.asset.findMany({
       include: {

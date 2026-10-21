@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { KbArticleForm } from "@/components/kb/kb-article-form";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,8 @@ function siteUrl(): string {
 }
 
 export default async function KbNewPage() {
+  const denied = await viewGate("kb:view");
+  if (denied) return denied;
   const [categories, tags] = await Promise.all([
     prisma.kbCategory.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.kbTag.findMany({ select: { name: true }, orderBy: { name: "asc" } }),

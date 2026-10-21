@@ -11,6 +11,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ const getCachedAccessRequests = unstable_cache(
 );
 
 export default async function AccessRequestsPage() {
+  const denied = await viewGate("access:view");
+  if (denied) return denied;
   // "ใบไหนรอฉัน" ผูกกับตัวผู้ใช้ จึงคิดนอกฟังก์ชัน cache เสมอ
   const op = await requireAuth();
   const [rows, mineIds, canCreate, canDelete] = await Promise.all([

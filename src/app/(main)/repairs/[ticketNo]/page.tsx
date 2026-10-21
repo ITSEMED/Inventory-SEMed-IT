@@ -21,6 +21,7 @@ import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 import { groupRepairAudit, repairRailSteps, repairTicketHero } from "@/lib/repair-ticket-view";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ const railDate = (d: Date) => d.toLocaleDateString("th-TH", { day: "numeric", mo
 const railDateTime = (d: Date) => d.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 
 export default async function RepairTicketPage({ params }: { params: Promise<{ ticketNo: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const { ticketNo } = await params;
 
   const ticket = await prisma.repairTicket.findUnique({

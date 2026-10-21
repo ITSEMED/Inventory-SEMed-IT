@@ -8,6 +8,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { todayISOInThailand } from "@/lib/utils";
 import { visitRoundEvents } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { viewGate } from "@/components/layout/require-view";
 
 const KIND_META: Record<string, CalendarKindMeta> = {
   visit: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "ช่างเข้าหน้างาน", icon: "visit" },
@@ -22,6 +23,8 @@ export const dynamic = "force-dynamic";
  * ดึงช่วง ±2 เดือนจากวันนี้พอ — ปฏิทินเลื่อนดูเดือนอื่นได้ แต่ไม่จำเป็นต้องโหลดทั้งประวัติ
  */
 export default async function RepairCalendarPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const now = new Date();
   const { from, to } = calendarWindowRange(now);
 

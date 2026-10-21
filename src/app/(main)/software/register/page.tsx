@@ -12,11 +12,14 @@ import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
 import { getSignedUrls } from "@/lib/media";
 import { getDepartments } from "@/lib/lookups";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
+import { viewGate } from "@/components/layout/require-view";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareRegisterPage() {
+  const denied = await viewGate("software:view");
+  if (denied) return denied;
   const now = new Date();
   const [entries, departments, licenses, distinctLicenseTypes, consumersFor] = await Promise.all([
     prisma.softwareRegisterEntry.findMany({

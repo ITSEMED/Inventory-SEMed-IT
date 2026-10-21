@@ -12,11 +12,14 @@ import { getAgentSecretStatus } from "@/lib/agent-computers/shared-secret";
 import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds } from "@/lib/agent-computers/health-thresholds";
 import "@/styles/nx-theme.css";
 import "@/components/agent-computers/nx-agent.css";
+import { viewGate } from "@/components/layout/require-view";
 
 const TITLE = "ตั้งค่า Agent";
 const SUBTITLE = "เกณฑ์สุขภาพเครื่อง · Blacklist ซอฟต์แวร์ · รายชื่อ EDR · Secret กลาง";
 
 export default async function AgentComputersSettingsPage() {
+  const denied = await viewGate("agent:view");
+  if (denied) return denied;
   await requireAuth();
   const canWrite = await hasCap("agent:update");
 

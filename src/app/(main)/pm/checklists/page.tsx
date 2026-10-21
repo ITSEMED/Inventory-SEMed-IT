@@ -5,6 +5,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { hasCap } from "@/lib/actions/_session";
 import { PmChecklistsNx } from "@/components/pm/pm-checklists-nx";
 import type { TemplateView } from "@/lib/pm/pm-checklists-view.pure";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ const num = (v: { toString(): string } | null) => (v == null ? "" : String(Numbe
  * ดึงข้อตรวจของทุกแม่แบบมาด้วย เพราะหน้านี้แสดงใบตรวจของแม่แบบที่เลือกทันที (แม่แบบมีหลักสิบ ข้อรวมหลักร้อย)
  */
 export default async function PmChecklistsPage() {
+  const denied = await viewGate("pm:view");
+  if (denied) return denied;
   const [rows, usage, canCreate, canUpdate] = await Promise.all([
     prisma.pmChecklistTemplate.findMany({
       orderBy: [{ deviceType: "asc" }, { code: "asc" }],

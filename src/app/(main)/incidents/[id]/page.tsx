@@ -9,6 +9,7 @@ import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { CATEGORY_TH } from "@/lib/incident-report";
 import { loadIncidentM3Target } from "@/lib/incidents-m3";
 import { toIncidentViewRow } from "@/lib/incidents-row";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ const currentTimeMs = () => Date.now();
  * ทางเข้าหลัก: KPI M3 (การรับมือเหตุขัดข้อง), ทะเบียน /incidents, ตารางเหตุขัดข้องของผู้ขาย, ผลค้นหา global search
  */
 export default async function IncidentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   await requireAuth();
   const { id } = await params;
   const incidentId = Number(id);

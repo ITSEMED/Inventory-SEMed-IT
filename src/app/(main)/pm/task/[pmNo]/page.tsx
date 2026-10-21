@@ -7,6 +7,7 @@ import { hasCap } from "@/lib/actions/_session";
 import { getPreviousItemValues } from "@/lib/queries/pm-previous-values";
 import { PmTaskPanel, type PanelItem } from "./pm-task-panel";
 import type { PmItemKindValue, PmItemResultValue } from "@/lib/pm-item-result";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
  * /pm/[token] เป็นหน้าสาธารณะของสติ๊กเกอร์ QR ที่ครองระดับ dynamic เดียวกันอยู่ (Next ห้ามชื่อ slug ต่างกัน)
  */
 export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: string }> }) {
+  const denied = await viewGate("pm:view");
+  if (denied) return denied;
   const { pmNo } = await params;
   const task = await prisma.pmSchedule.findFirst({
     where: { pmNo: decodeURIComponent(pmNo), deletedAt: null },

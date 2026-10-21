@@ -6,6 +6,7 @@ import { KbViewTracker } from "@/components/kb/kb-view-tracker";
 import { KbArticleView } from "@/components/kb/kb-article-view";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ function siteUrl(): string {
 }
 
 export default async function KbDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("kb:view");
+  if (denied) return denied;
   const { id } = await params;
   const articleId = Number(id);
   if (!Number.isFinite(articleId)) notFound();

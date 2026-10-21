@@ -5,6 +5,7 @@ import { DocumentPreview } from "@/components/assets/document-preview";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { FormSpec } from "@/lib/export/form-document";
 import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
+import { viewGate } from "@/components/layout/require-view";
 
 function formatDateTH(date: Date | null) {
   if (!date) return "-";
@@ -16,6 +17,8 @@ function today() {
 }
 
 export default async function DeliveryPrintPage({ params }: { params: Promise<{ assetId: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { assetId } = await params;
 
   const asset = await prisma.asset.findUnique({

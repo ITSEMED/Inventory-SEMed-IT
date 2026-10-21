@@ -11,6 +11,25 @@ import type { Capability } from "@/lib/permissions";
  */
 export async function RequireView({ cap, children }: { cap: Capability; children: React.ReactNode }) {
   if (await hasCap(cap)) return <>{children}</>;
+  return <ViewDenied cap={cap} />;
+}
+
+/**
+ * ด่านเดียวกับ <RequireView> แต่เรียกใน page.tsx — layout ไม่ re-render ตอนเปลี่ยนหน้าภายในโมดูล
+ * (partial rendering ของ Next) และคำขอ RSC ระบุได้ว่ามี layout อยู่แล้ว จึงขอแค่ segment ของ page ได้
+ * ด่านที่ layout อย่างเดียวจึงไม่พอ (ผลตรวจ 2569-10-20 P2) · คืนหน้าจอ "ไม่มีสิทธิ์" แทนการ throw
+ * เพราะ page ถูกเรนเดอร์คู่กับ layout ตอนโหลดครั้งแรกด้วย (throw = error ใน log ทุกครั้งที่คนไม่มีสิทธิ์เปิด)
+ *
+ *   const denied = await viewGate("asset:view");
+ *   if (denied) return denied;
+ *
+ * เทสต์ nav-view-caps บังคับให้ทุกหน้าใต้โมดูลใน VIEW_CAP_BY_PREFIX มีด่านนี้ (หรือ requireCap สิทธิ์เดียวกัน)
+ */
+export async function viewGate(cap: Capability): Promise<React.ReactElement | null> {
+  return (await hasCap(cap)) ? null : <ViewDenied cap={cap} />;
+}
+
+function ViewDenied({ cap }: { cap: Capability }) {
   return (
     <PageShell title="ไม่มีสิทธิ์เข้าหน้านี้" subtitle="บัญชีของคุณยังไม่ได้รับสิทธิ์ดูข้อมูลส่วนนี้">
       <BackLink href="/dashboard" label="กลับหน้าหลัก" className="w-fit" />

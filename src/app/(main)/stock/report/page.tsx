@@ -15,6 +15,7 @@ import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 const TXN_TH: Record<string, string> = { receive: "รับเข้า", issue: "เบิกออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "เบิกออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
 const TXN_COLOR: Record<string, string> = { receive: "var(--nx-ok)", issue: "var(--nx-text)", return: "var(--nx-info)", adjust: "var(--nx-warn)", issue_cancelled: "var(--nx-muted)", cancel: "var(--nx-info)" };
@@ -27,6 +28,8 @@ const TIME = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digi
  * ยกมา/ปลายงวดใช้ balanceAfter ที่บันทึกไว้กับรายการ (ดู buildStatement)
  */
 export default async function StockReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const range = resolveRange(sp);
   const prev = previousRange(range); // การ์ดตัวเลขใน PDF เทียบงวดก่อนที่ยาวเท่ากัน

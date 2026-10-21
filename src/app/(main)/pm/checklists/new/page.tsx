@@ -4,11 +4,14 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { TemplateEditor, type EditorInit } from "../template-editor";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** สร้างแม่แบบใหม่ — ?from=<id> = ทำสำเนาจากแม่แบบเดิม (ข้อเดียวกัน รหัส/ชื่อให้ตั้งใหม่) */
 export default async function NewTemplatePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const denied = await viewGate("pm:view");
+  if (denied) return denied;
   await requireCap("pm:create");
   const { from } = await searchParams;
   const fromId = Number(from);

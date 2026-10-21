@@ -6,11 +6,14 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { CountScreen } from "@/components/stocktake/count-screen-lazy";
 import { getDiscrepancies, getRecentScans, getSessionPlaces, getSessionProgress } from "@/lib/actions/stocktake";
 import { formatDateTime } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** หน้าเดินนับ — ธีม nx แบบ A "เส้นทางเดินนับ" (docs/mockups/stocktake-nx-minimal.html) · ?at= คือจุดที่เลือกมาจากหน้ารอบ */
 export default async function StocktakeCountPage({ params, searchParams }: { params: Promise<{ sessionId: string }>; searchParams: Promise<{ at?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { sessionId } = await params;
   const { at } = await searchParams;
   const id = Number(sessionId);

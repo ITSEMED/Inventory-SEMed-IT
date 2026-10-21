@@ -5,9 +5,12 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { NxIpam } from "@/components/network/nx-ipam";
 import { getIpamSubnets } from "@/lib/ipam/ipam-data";
+import { viewGate } from "@/components/layout/require-view";
 
 /** IPAM — หน้าจอ: components/network/nx-ipam.tsx · ข้อมูล: lib/ipam/ipam-data.ts · ตรรกะของผัง: lib/ipam/ipam.pure.ts */
 export default async function IpamPage() {
+  const denied = await viewGate("network:view");
+  if (denied) return denied;
   const subnets = await getIpamSubnets();
   const withReg = subnets.filter((s) => s.reg.length > 0);
 

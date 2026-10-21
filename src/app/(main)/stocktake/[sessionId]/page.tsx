@@ -9,6 +9,7 @@ import { daysUntil, formatDate, formatDateTime } from "@/lib/utils";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import type { StocktakeView } from "@/components/stocktake/stocktake-progress";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ const VIEWS: StocktakeView[] = ["pending", "mismatch", "unreg"];
 
 /** หน้ารอบตรวจนับ — ธีม nx แบบ A "เส้นทางเดินนับ" (docs/mockups/stocktake-nx-minimal.html) */
 export default async function StocktakeSessionPage({ params, searchParams }: { params: Promise<{ sessionId: string }>; searchParams: Promise<{ view?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { sessionId } = await params;
   const { view } = await searchParams;
   const id = Number(sessionId);

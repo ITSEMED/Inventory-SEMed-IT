@@ -13,6 +13,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +77,8 @@ const getCachedDispatchData = unstable_cache(
 );
 
 export default async function DispatchBoardPage() {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const { cfg, staff, itReceiverEmails, businessHoursDto, rows: cachedRows, now } = await getCachedDispatchData();
   // เซ็นรูปแนบนอก cache ทุกคำขอเสมอ (ดูคำเตือนด้านบน)
   const rows = await signRowAttachments(cachedRows);

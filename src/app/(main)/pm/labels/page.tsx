@@ -4,6 +4,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { PmLabelsNx } from "@/components/pm/pm-labels-nx";
 import type { LabelRow } from "@/lib/pm/pm-labels-view.pure";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ const PM_CATEGORY_CODES = ["01", "14", "10", "11", "13", "12"]; // computer/prin
  * ส่งที่ตั้งของเครื่องไปด้วย เพราะอุปกรณ์ติดผนังจำนวนมากไม่มีชื่อเครื่อง ที่ตั้งคือสิ่งเดียวที่บอกว่าเป็นตัวไหน
  */
 export default async function PmLabelsPage() {
+  const denied = await viewGate("pm:view");
+  if (denied) return denied;
   const assets = await prisma.asset.findMany({
     where: { category: { code: { in: PM_CATEGORY_CODES } }, status: { in: ["active", "spare", "repair"] } },
     select: {

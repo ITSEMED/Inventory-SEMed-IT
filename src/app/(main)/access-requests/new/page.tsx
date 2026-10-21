@@ -6,10 +6,13 @@ import { getDepartments } from "@/lib/lookups";
 import { NewAccessRequestForm } from "./new-access-request-form";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewAccessRequestPage() {
+  const denied = await viewGate("access:view");
+  if (denied) return denied;
   await requireCap("access:create");
 
   const [departments, systemOptions, employees, templates, positions] = await Promise.all([

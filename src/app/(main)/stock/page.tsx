@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 import { buildReorderRows } from "@/lib/stock-reorder";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,8 @@ const getCachedStockData = unstable_cache(
 );
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const { tab } = await searchParams;
   const [{ items, departments, categories, employees, sites, moves, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     getCachedStockData(),

@@ -14,10 +14,13 @@ import { formatTrackToken } from "@/lib/track-token";
 import { accessoryRows, parseAccessories } from "@/lib/loans/loan-view.pure";
 import type { LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { LoanDetailNxView, type LoanCustodyRecord, type LoanDetailData } from "@/components/loans/loan-detail-nx-view";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoanDetailPage({ params }: { params: Promise<{ loanNo: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { loanNo } = await params;
 
   const loan = await prisma.assetLoan.findUnique({

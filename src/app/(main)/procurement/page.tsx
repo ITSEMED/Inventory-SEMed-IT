@@ -7,6 +7,7 @@ import { ProcurementInbox } from "./procurement-inbox";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,8 @@ const getCachedProcurementData = unstable_cache(
 );
 
 export default async function ProcurementPage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+  const denied = await viewGate("procurement:view");
+  if (denied) return denied;
   const allClosed = (await searchParams).closed === "all";
   const [{ rows, departments, sites, stockPick, vendors, categories }, operator] = await Promise.all([
     getCachedProcurementData(allClosed),

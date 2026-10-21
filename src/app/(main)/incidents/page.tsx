@@ -8,6 +8,7 @@ import { summarizeIncidents, type IncidentReportRow } from "@/lib/incident-repor
 import { loadIncidentM3 } from "@/lib/incidents-m3";
 import { toIncidentViewRow } from "@/lib/incidents-row";
 import { todayISOInThailand } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ const currentTime = () => new Date();
  * ตัวเลขแยกช่วงเวลาและ PDF อยู่ที่ /reports/incidents
  */
 export default async function IncidentsPage() {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   await requireAuth();
   const now = currentTime();
 

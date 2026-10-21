@@ -14,6 +14,7 @@ import { daysUntil, formatDate } from "@/lib/utils";
 import { getSignedUrls } from "@/lib/media";
 import type { EdOpening, EdWall, LayoutRoomRow, Side } from "@/lib/floorplan/editor.pure";
 import { CAMPUS_PROP_BY_TYPE, type CampusProp } from "@/lib/floorplan/campus-props.pure";
+import { viewGate } from "@/components/layout/require-view";
 
 const MAIN_SITE_CODES = ["115", "111", "123"];
 // หมวดอุปกรณ์ network/infra ที่วางบนแปลนได้: IP Phone, Access Control, Access Point, CCTV, Network
@@ -297,6 +298,8 @@ async function getData(seePeople: boolean) {
 }
 
 export default async function FloorPlanPage() {
+  const denied = await viewGate("network:view");
+  if (denied) return denied;
   const op = await getOperator();
   const [canEdit, seePeople] = await Promise.all([op.isSystemAdmin ? true : hasCap("network:update"), canSeeDeskPeople(op)]);
   const { buildings, pickable, employees, linkable, checkSequence, campusProps, hiddenParts } = await getData(seePeople);

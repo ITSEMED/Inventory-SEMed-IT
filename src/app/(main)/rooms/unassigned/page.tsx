@@ -9,8 +9,11 @@ import { UnassignedNxView } from "@/components/rooms/rooms-sub-nx-view";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { buildPlanIndex, isClueKind } from "@/lib/rooms/room-view.pure";
 import { ROOM_ASSET_SELECT, toRoomAssetRow } from "@/lib/rooms/room-asset-row";
+import { viewGate } from "@/components/layout/require-view";
 
 export default async function UnassignedRoomPage({ searchParams }: { searchParams: Promise<{ clue?: string; b?: string; floor?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const sp = await searchParams;

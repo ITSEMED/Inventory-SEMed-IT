@@ -8,10 +8,13 @@ import { LOAN_STATUS_META } from "@/lib/loan-status";
 import type { FormSpec } from "@/lib/export/form-document";
 import type { SignatureBlockData } from "@/lib/export/pdf-signature";
 import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
+import { viewGate } from "@/components/layout/require-view";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
 export default async function LoanPrintPage({ params }: { params: Promise<{ loanNo: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { loanNo } = await params;
 
   const loan = await prisma.assetLoan.findUnique({

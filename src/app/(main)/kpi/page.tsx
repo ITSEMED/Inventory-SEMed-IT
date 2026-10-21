@@ -12,6 +12,7 @@ import { NxKpiOverview } from "@/components/kpi/nx-kpi-overview";
 import type { NxKpiPoint } from "@/components/kpi/nx-kpi-chart";
 import { buildKpiOverviewSpec } from "@/lib/export/report-specs";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export default async function KpiOverviewPage({
 }: {
   searchParams: Promise<{ year?: string }>;
 }) {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   const operator = await requireAuth();
   const sp = await searchParams;
   const years = await listKpiYears();

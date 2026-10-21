@@ -13,11 +13,14 @@ import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { buildSeatLedger, joinSeatBases, licenseVerdict, termElapsedPct, type LedgerSeat } from "@/lib/software/license-view.pure";
 import type { SoftwareFormInit } from "../software-form-dialog";
 import { SoftwareDetailNxView, type DetailPlan, type LicenseDetail } from "@/components/software/software-detail-nx-view";
+import { viewGate } from "@/components/layout/require-view";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const denied = await viewGate("software:view");
+  if (denied) return denied;
   const { id } = await params;
   const licenseId = Number(id);
   if (!Number.isInteger(licenseId)) notFound();

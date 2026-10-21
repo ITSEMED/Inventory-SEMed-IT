@@ -7,6 +7,7 @@ import { MOVEMENT_TYPE_LABEL_SHORT } from "@/lib/movement-type";
 import { STOCK_TXN_LABEL, kindOf, resolveMoveRange } from "@/lib/movements/movement-view.pure";
 import { requireAuth } from "@/lib/actions/_session";
 import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).joi
  * ดึงตามช่วงวันที่ของ query (?range=&from=&to= — ค่าเริ่มต้น 90 วันล่าสุด) กรองที่ createdAt ตามเวลาไทย
  */
 export default async function MovementsPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   // หน้านี้มีฟิลด์ recipientOrg/dataCategory ที่ schema ระบุว่าเป็น "PDPA log" (ข้อมูลลูกค้า) — ตรวจสิทธิ์ที่นี่ด้วย ไม่พึ่ง proxy อย่างเดียว
   await requireAuth();
   const range = resolveMoveRange(await searchParams);

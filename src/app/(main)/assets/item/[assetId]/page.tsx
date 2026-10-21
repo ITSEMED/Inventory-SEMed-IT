@@ -74,6 +74,7 @@ import { AssetDeviceMap, AssetHolder, AssetLifeline, AssetSection, AssetTodo, Kv
 import { deviceMap, fmtShort, lifeline, todoItems, warrantyNow, type AgentLite } from "@/components/assets/asset-item-nx.pure";
 import { STATUS_TONE, statusLabel, isBlankValue } from "@/components/assets/asset-list-nx.pure";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
+import { viewGate } from "@/components/layout/require-view";
 
 const ACQUISITION_TH: Record<string, string> = {
   purchase: "ซื้อ (จัดซื้อ)", from_stock: "แปลงจากคลัง", donation: "รับบริจาค", transfer: "โอนย้าย",
@@ -141,6 +142,8 @@ function MaintenanceHistoryCard({
 }
 
 export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string; edit?: string; recoded?: string }> }) {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const { assetId } = await params;
   const { repair: repairParam, edit: editParam, recoded: recodedParam } = await searchParams;
   const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([

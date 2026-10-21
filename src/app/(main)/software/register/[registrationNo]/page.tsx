@@ -12,12 +12,15 @@ import { getDepartments } from "@/lib/lookups";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SoftwareRegisterDetailNxView, type RegisterDetail } from "@/components/software/software-register-detail-nx-view";
 import type { RegisterRow } from "../register-types";
+import { viewGate } from "@/components/layout/require-view";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
     บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
 const AUDIT_ACTION_LABEL: Record<string, string> = { create: "เพิ่มทะเบียน", update: "แก้ไข" };
 
 export default async function SoftwareRegisterEntryPage({ params }: { params: Promise<{ registrationNo: string }> }) {
+  const denied = await viewGate("software:view");
+  if (denied) return denied;
   const { registrationNo } = await params;
 
   // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว

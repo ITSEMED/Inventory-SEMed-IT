@@ -17,6 +17,7 @@ import { topOutlierInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
 import { previousRange, compareDelta } from "@/lib/report-compare";
+import { viewGate } from "@/components/layout/require-view";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
@@ -27,6 +28,8 @@ const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "sh
  * เอกสาร PDF (pdfSpec) คงโครงเดิมไว้ทุกอย่าง — รอบเข้าธีม nx เปลี่ยนเฉพาะหน้าจอ
  */
 export default async function RepairsReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
+  const denied = await viewGate("repair:view");
+  if (denied) return denied;
   const sp = await searchParams;
   const range = resolveRange(sp);
   // งวดก่อนยาวเท่ากัน — การ์ดตัวเลขใน PDF บอกดีขึ้น/แย่ลง (ผู้ใช้เลือก 2569-10-18 ทุกรายงานที่มีช่วงเวลา)

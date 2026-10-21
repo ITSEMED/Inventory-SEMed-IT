@@ -4,11 +4,14 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { CountEntryScreen } from "@/components/stock-count/count-entry-screen-lazy";
 import { getCountSessionDetail } from "@/lib/actions/stock-count";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** หน้าเดินนับ — หน้าจอ: components/stock-count/count-entry-screen.tsx (โหลดแบบ lazy เพราะมีไลบรารีสแกน) */
 export default async function StockCountEntryPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const { sessionId } = await params;
   const id = Number(sessionId);
   if (!Number.isFinite(id)) notFound();

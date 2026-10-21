@@ -12,6 +12,7 @@ import { kpiCode } from "@/lib/kpi/overview-view.pure";
 import { buildKpiRecordsSpec } from "@/lib/export/report-specs";
 import { ORG, type Tone } from "@/lib/export/pdf-theme";
 import { NxKpiRecords } from "./nx-kpi-records";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,8 @@ export default async function KpiRecordsReportPage({
   params: Promise<{ metricKey: string }>;
   searchParams: Promise<{ year?: string; m?: string }>;
 }) {
+  const denied = await viewGate("kpi:view");
+  if (denied) return denied;
   const operator = await requireAuth();
   const { metricKey } = await params;
   const sp = await searchParams;

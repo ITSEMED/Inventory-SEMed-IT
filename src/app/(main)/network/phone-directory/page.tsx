@@ -10,6 +10,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { daysUntil } from "@/lib/utils";
 import { NxPhoneDirectory } from "./nx-phone-directory";
 import type { PhoneEntry, SimKind, SimRow } from "./types";
+import { viewGate } from "@/components/layout/require-view";
 
 /** ชนิดของซิมมาจากหมวดของเครื่องที่ผูกอยู่ — รหัสหมวดชุดเดียวกับ MOBILE_CATEGORY_CODES / NETWORK_CATEGORY_CODE ใน actions/sim.ts */
 const SIM_KIND_BY_CATEGORY: Record<string, SimKind> = { "07": "แท็บเล็ต", "09": "มือถือ", "13": "เราเตอร์" };
@@ -101,6 +102,8 @@ const getCachedPhoneDirectoryData = unstable_cache(
 
 /** ทะเบียนเบอร์โทร — หน้าจอ: nx-phone-directory.tsx · ตรรกะ: lib/phone-directory/phone-view.pure.ts */
 export default async function PhoneDirectoryPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string }> }) {
+  const denied = await viewGate("network:view");
+  if (denied) return denied;
   const { tab, view } = await searchParams;
   const [{ entries, departments, sites, simRows }, simAssetOptionsRaw] = await Promise.all([
     getCachedPhoneDirectoryData(),

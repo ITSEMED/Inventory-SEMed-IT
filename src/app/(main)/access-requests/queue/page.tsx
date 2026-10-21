@@ -9,10 +9,13 @@ import { getMyPendingAccessRequestIds } from "@/lib/access-request-queue";
 import { todayISOInThailand } from "@/lib/utils";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccessRequestQueuePage() {
+  const denied = await viewGate("access:view");
+  if (denied) return denied;
   const op = await getOperator();
   if (!op.isActive) {
     return (

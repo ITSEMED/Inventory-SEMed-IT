@@ -9,11 +9,14 @@ import { OpenSessionDialog } from "@/components/stocktake/open-session-dialog";
 import { StocktakeProgressCard } from "@/components/stocktake/stocktake-progress";
 import "@/styles/nx-theme.css";
 import "@/components/stocktake/nx-stocktake.css";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
 /** รายการรอบตรวจนับ — ธีม nx แบบ A "เส้นทางเดินนับ" (docs/mockups/stocktake-nx-minimal.html) */
 export default async function StocktakePage() {
+  const denied = await viewGate("asset:view");
+  if (denied) return denied;
   const sessions = await listSessions();
   const nameMap = await getNameMap(sessions.map((s) => s.openedByEmail));
   const openRounds = sessions.filter((s) => s.status === "open");

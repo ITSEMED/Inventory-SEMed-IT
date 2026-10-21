@@ -6,6 +6,7 @@ import { listCountSessions, countStockItemsByCategory } from "@/lib/actions/stoc
 import { listCategories } from "@/lib/actions/lookups";
 import { StockCountListNx, type CountCategoryCard, type CountSessionView } from "@/components/stock-count/stock-count-list-nx";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "sh
 
 /** รอบนับสต็อก — หน้าจอ: components/stock-count/stock-count-list-nx.tsx */
 export default async function StockCountPage() {
+  const denied = await viewGate("stock:view");
+  if (denied) return denied;
   const [sessions, categories, itemCounts] = await Promise.all([listCountSessions(), listCategories(), countStockItemsByCategory()]);
   const nameOf = new Map(categories.map((c) => [c.id, c.nameTh]));
 
