@@ -38,7 +38,11 @@
 - ทำไปแล้วในรอบก่อน: matcher ของ proxy กัน .hdr/.mjs/.js · Cache-Control ของ `/models/*`
 - ตรวจบน production แล้ว: นาฬิกาเดิน · หน้าโหลดแค่ Noto Sans Thai/Geist/Geist Mono · กระดิ่งเปิดได้ animation จบแล้ว transform เป็น none · ผังอาคาร 3 มิติโหลดได้ ป้ายอาคารตรงตำแหน่ง ไม่มี error console
 - ยังไม่ได้วัด: ขนาด JS ที่ลดลงจริงของหน้าผังอาคาร (แท็บของส่วนขยายถูก throttle วัดเวลาไม่ได้ความ)
-**ช่วง 5 ที่เหลือ (วันที่ย่อย)**: `repairs/requests/workflow.tsx:66` เดือน UTC · `print-by-kind/route.ts:39` ปี UTC · `kpi/[metricKey]/records/page.tsx:43` · trend anchor `service-desk-overview.ts:264`/`programmer-report.tsx:130` · `calendar-window.ts` · วันคงเหลือประกัน 3 component ใช้ `daysUntil()` · `fmtBusinessMinutes` 8 จุดไม่ส่ง perDay · `toLocaleDateString` ไม่มี timeZone 3 จุด · `ticket-config.ts:48` ค่า default SLA ตอบรับต้องเป็น 60/120/240
+**ช่วง 5 ที่เหลือ (วันที่ย่อย): เสร็จแล้ว** (`e4a45c32`, 2569-10-21) — เดือน/ปีไทยใน `workflow.tsx` `print-by-kind` `kpi/[metricKey]/records` และเลขใบซ่อม (`repairs.ts nextTicketNo`) · จุดยึดกราฟแนวโน้มใช้ `trailingMonthsRangeTh().from` · `calendarWindowRange` คิดจากปฏิทินไทยและครอบวันสุดท้ายทั้งวัน (เดิมงานวันสุดท้ายของช่วงตกหล่น) + เทสต์ไม่ขึ้นกับเขตเวลา · วันคงเหลือประกัน 3 จุดใช้ `daysUntil()` · `fmtBusinessMinutes` 8 จุดส่ง `minutesPerDay` (หน้าภาพรวมได้จาก `ServiceDeskOverview.minutesPerDay`) · `toLocaleDateString` 3 จุดใส่ timeZone · default SLA ตอบรับ 60/120/240
+- **เจอเพิ่มและแก้แล้ว**: `BusinessHoursProvider` ไม่ส่งช่วงพักต่อ → ฝั่งเบราว์เซอร์นับ 12:00–13:00 เป็นเวลาทำการ (แถบ SLA บนหน้าจอไม่ตรงกับเส้นตายของ server)
+- **ยังไม่ได้ตัดสิน (ถามผู้ใช้)**: default SLA "แก้เสร็จ" ใน `TICKET_DEFAULTS` ยังเป็น 240/1440/4320 ไม่ตรงค่าที่ผู้ใช้กำหนด 120/240/480 (มีเทสต์ `ticket-config.test.ts` ล็อกค่าเดิมไว้ตั้งใจ · มีผลเฉพาะตอนไม่มีค่าใน DB)
+- ไม่ได้รัน `capture-m2-golden.ts`: M2 ใช้ SLA แก้เสร็จฝั่ง server ซึ่งรอบนี้ไม่แตะ และสคริปต์เขียนไฟล์ทองทับ (ต่างจากเดิมด้วยข้อมูลใหม่อยู่แล้ว)
+- ตรวจบน production แล้ว: `/calendar` `/repairs/calendar` `/service-desk-overview` (ตัวเลขเฉลี่ยแสดงตามนาทีทำการจริง) `/reports/his` `/reports/crm` `/reports/repair-requests` `/reports/executive` `/kpi/m2/records` `/vendors` `/assets/computers` หน้าเครื่อง — 200 ไม่มี error console ที่ `/calendar`
 **ช่วง 9 — งานใหญ่ (ถามผู้ใช้ก่อนทีละข้อ)**: CSP แบบ nonce · idle timeout ฝั่ง server · ลายเซ็นสคริปต์ Agent · ด่านสิทธิ์ระดับ page (~40 หน้าพึ่ง layout) · อนุมัติก่อนลงทะเบียนเครื่อง Agent ใหม่
 
 ## รอผู้ใช้ทำใน Dashboard (โค้ดทำแทนไม่ได้)
