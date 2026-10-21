@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getOperator } from "@/lib/actions/_session";
+import { IDLE_COOKIE } from "@/lib/idle-cookie";
 
 /**
  * ปลายทางของด่านกลางใน (main)/layout.tsx — session Supabase ยังใช้ได้ แต่ไม่มี AppUser หรือถูกปิดใช้งาน
@@ -15,6 +16,6 @@ export async function GET(request: NextRequest) {
     await supabase.auth.signOut();
   }
   const res = NextResponse.redirect(new URL("/login?inactive=1", request.url));
-  res.cookies.set("last_activity", "", { path: "/", maxAge: 0 });
+  res.cookies.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
   return res;
 }

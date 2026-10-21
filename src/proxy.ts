@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
+import { IDLE_COOKIE, IDLE_COOKIE_OPTIONS, LEGACY_IDLE_COOKIE, decideIdle, idleCheckEnabled, loginTimeMs, makeIdleCookie, readIdleCookie } from "@/lib/idle-cookie";
 import { USER_EMAIL_HEADER, USER_EMAIL_SIG_HEADER, signUserEmail } from "@/lib/identity-header";
 
 // throttle เดียวกับฝั่ง client (idle-logout.tsx: COOKIE_THROTTLE) — เดิมฝั่งนี้เขียน Set-Cookie
@@ -130,41 +130,41 @@ export async function proxy(request: NextRequest) {
     return applyCookies(NextResponse.redirect(new URL("/login", request.url)));
   }
 
-  // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard (พร้อมรีเซ็ตนาฬิกา idle)
+  // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard (คุกกี้ idle จะออกให้ที่คำขอ /dashboard ถัดไป)
   if (authed && request.nextUrl.pathname.startsWith("/login")) {
-    const res = NextResponse.redirect(new URL("/dashboard", request.url));
-    res.cookies.set("last_activity", String(Date.now()), { path: "/", sameSite: "lax", maxAge: Math.ceil(IDLE_TIMEOUT_MS / 1000) * 2 });
-    return applyCookies(res);
+    return applyCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
   }
 
-  // ── Idle timeout (ดูค่าจริงที่ IDLE_TIMEOUT_MS — backstop ฝั่ง server) ──
-  // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
-  if (authed && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
-    const la = request.cookies.get("last_activity")?.value;
-    const last = la ? parseInt(la, 10) : NaN;
+  // ── Idle timeout ฝั่ง server (ค่าเวลา IDLE_TIMEOUT_MS · กลไกคุกกี้เซ็นลายเซ็นอยู่ที่ idle-cookie.ts) ──
+  // เบราว์เซอร์แก้คุกกี้นี้เองไม่ได้ (httpOnly + HMAC ผูก session_id) — ต่อเวลาได้ด้วยคำขอที่ผ่าน proxy เท่านั้น
+  if (authed && idleCheckEnabled() && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
+    const claims = claimsData!.claims as Record<string, unknown>;
+    const sessionId = String(claims.session_id ?? claims.sub ?? "");
     const now = Date.now();
-    if (!Number.isNaN(last) && now - last > IDLE_TIMEOUT_MS) {
+    const cookieTs = await readIdleCookie(request.cookies.get(IDLE_COOKIE)?.value, sessionId, now);
+    const decision = decideIdle({ cookieTs, loginAt: loginTimeMs(claims), now, throttleMs: COOKIE_WRITE_THROTTLE_MS });
+    if (decision.kind === "expired") {
       await supabase.auth.signOut();
-      const res = NextResponse.redirect(new URL("/login?timeout=1", request.url));
-      res.cookies.set("last_activity", "", { path: "/", maxAge: 0 });
+      // คำขอเบื้องหลัง (ping / server action / RSC) redirect ไปก็ไม่มีใครเห็น — ตอบ 401 ให้ฝั่งเบราว์เซอร์จัดการเอง
+      const res = request.nextUrl.pathname === "/api/session/ping"
+        ? new NextResponse(null, { status: 401 })
+        : NextResponse.redirect(new URL("/login?timeout=1", request.url));
+      res.cookies.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
       return applyCookies(res);
     }
-    // ต่ออายุ timestamp เมื่อมี navigation — หน่วงไว้เหมือนฝั่ง client กันเขียน Set-Cookie ใหม่
-    // ทุก request (รวม RSC prefetch/server action ที่ยิงถี่มาก ไม่ใช่แค่ตอน user คลิกจริง)
-    // maxAge ของคุกกี้ต้องยาวกว่า IDLE_TIMEOUT_MS เสมอ — เดิม hardcode 60*60 (1 ชม.) ไว้แยกจากค่า
-    // idle timeout จริง ตอนนั้นไม่มีปัญหาเพราะ timeout ตั้งไว้แค่ 15 นาที (สั้นกว่ามาก) แต่ถ้า timeout
-    // ยาวกว่าอายุคุกกี้เมื่อไร คุกกี้จะหายก่อนครบเวลา แล้วโค้ดด้านบน (Number.isNaN(last)) จะตีความว่า
-    // "ยังไม่เคยมี activity" แล้วรีเซ็ตนาฬิกาใหม่เงียบๆ แทนที่จะเด้งออกจริงตามเวลาที่ตั้งไว้
-    if (Number.isNaN(last) || now - last > COOKIE_WRITE_THROTTLE_MS) {
-      pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: Math.ceil(IDLE_TIMEOUT_MS / 1000) * 2 } });
+    // หน่วงการเขียนใหม่ไว้ที่ COOKIE_WRITE_THROTTLE_MS — ไม่ให้ทุก RSC prefetch/server action มี Set-Cookie เปลี่ยนค่า (ดูหัวไฟล์)
+    if (decision.refresh) {
+      const value = await makeIdleCookie(sessionId, now);
+      if (value) pendingCookies.push({ name: IDLE_COOKIE, value, options: IDLE_COOKIE_OPTIONS });
     }
+    if (request.cookies.has(LEGACY_IDLE_COOKIE)) pendingCookies.push({ name: LEGACY_IDLE_COOKIE, value: "", options: { path: "/", maxAge: 0 } });
   }
 
   return applyCookies(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 export const config = {
-  // ทุก request ที่ผ่าน matcher นี้จะโดน getClaims() + เขียน cookie last_activity
+  // ทุก request ที่ผ่าน matcher นี้จะโดน getClaims() + ตรวจ/เขียนคุกกี้ idle (idle-cookie.ts)
   // ไฟล์สแตติกจึงต้องกันออกให้ครบ — ของเดิมกันแค่รูป ทำให้ฟอนต์ (public/fonts/Sarabun-*.ttf
   // ที่ react-pdf โหลด) วิ่งผ่าน auth check ทุกครั้งโดยไม่จำเป็น · .hdr (ท้องฟ้าโหมด Ultra) / .mjs (pdf.worker 1.2 MB) / .js (sw.js)
   // เพิ่ม 2569-10-20 · path ที่ข้าม proxy ไม่ได้รับ header ตัวตน — getOperator ตรวจลายเซ็นเอง และ (main)/layout ไม่ render ให้คนที่ไม่ล็อกอิน

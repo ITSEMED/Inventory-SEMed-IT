@@ -5,23 +5,21 @@ import { createClient } from "@/lib/supabase/client";
 import { IDLE_TIMEOUT_MS as IDLE_MS } from "@/lib/session-config";
 
 const WARN_MS = 60 * 1000;          // เตือนล่วงหน้า 60 วินาทีก่อนเด้งออก
-const COOKIE_THROTTLE = 20 * 1000;  // เขียน cookie อย่างมากทุก 20 วิ
-// อายุคุกกี้ต้องยาวกว่า IDLE_MS เสมอ (เหมือน proxy.ts ที่เช็คฝั่งเซิร์ฟเวอร์) — ไม่งั้นถ้าปิดแท็บไปแล้ว
-// เปิดใหม่หลังคุกกี้หมดอายุแต่ยังไม่ถึงเวลา idle จริง proxy.ts จะเห็นคุกกี้หายแล้วตีความว่า "เพิ่งเข้าใหม่"
-// แทนที่จะบังคับออกจากระบบตามเวลาที่ตั้งไว้จริง (ตัว setTimeout ในไฟล์นี้บังคับ logout ได้เองถ้าแท็บยังเปิด
-// ค้างอยู่ แต่ถ้าปิดแท็บไปแล้ว มีแค่คุกกี้นี้เท่านั้นที่ยังบอกได้ว่าห่างจาก activity ล่าสุดไปเท่าไร)
-const COOKIE_MAX_AGE_SEC = Math.ceil(IDLE_MS / 1000) * 2;
+// คุกกี้เวลาใช้งานล่าสุด server เป็นคนออกและเซ็น (httpOnly — src/lib/idle-cookie.ts) ฝั่งนี้เขียนเองไม่ได้แล้ว
+// ขยับเมาส์/พิมพ์โดยไม่เปลี่ยนหน้า = ไม่มีคำขอผ่าน proxy → ต้อง ping ให้ server ต่อเวลา · ระยะนี้ผูกกับ
+// IDLE_SERVER_GRACE_MS ใน idle-cookie.ts (server เผื่อเวลาให้ไว้แล้ว) ถ้าขยายตรงนี้ต้องขยายฝั่งนั้นด้วย
+const PING_THROTTLE_MS = 60 * 1000;
 
 /** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกินเวลาที่ตั้งไว้ (ดู IDLE_TIMEOUT_MS) — เตือนล่วงหน้า 60 วิ ให้กด "อยู่ต่อ" ได้ */
 export function IdleLogout() {
   const warnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdown = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastCookie = useRef(0);
+  const lastPing = useRef(0);
   const loggingOut = useRef(false);
   // วินาทีที่เหลือก่อนเด้งออก — null = ยังไม่เตือน (ไม่แสดง modal)
   const [secLeft, setSecLeft] = useState<number | null>(null);
   // เก็บ reset ล่าสุดไว้ให้ปุ่ม "อยู่ต่อ" เรียกได้ (reset ถูกสร้างใหม่ใน effect)
-  const resetRef = useRef<() => void>(() => {});
+  const resetRef = useRef<(force?: boolean) => void>(() => {});
   // mirror secLeft ลง ref เพื่อให้ event handler (สร้างครั้งเดียว) อ่านค่าล่าสุดได้
   const secLeftRef = useRef<number | null>(null);
   secLeftRef.current = secLeft;
@@ -38,7 +36,6 @@ export function IdleLogout() {
       if (loggingOut.current) return;
       loggingOut.current = true;
       clearTimers();
-      document.cookie = "last_activity=; path=/; max-age=0";
       try { await createClient().auth.signOut(); } catch { /* ignore */ }
       window.location.href = "/login?timeout=1";
     };
@@ -54,16 +51,25 @@ export function IdleLogout() {
       }, 1000);
     };
 
-    const reset = () => {
+    // force = ปุ่ม "อยู่ต่อ" — ต้องถึง server ทันที ไม่รอ throttle (เวลาในคุกกี้อาจใกล้หมดแล้ว)
+    const ping = (force: boolean) => {
+      const now = Date.now();
+      if (!force && now - lastPing.current < PING_THROTTLE_MS) return;
+      lastPing.current = now;
+      fetch("/api/session/ping", { method: "POST", cache: "no-store", credentials: "same-origin" })
+        .then((res) => {
+          // 401 = server ตัดสินว่าหมดเวลาแล้ว · ถูกพาไป /login = session หายไปแล้ว (ออกจากระบบที่แท็บอื่น ฯลฯ)
+          if (res.status === 401 || (res.redirected && new URL(res.url).pathname.startsWith("/login"))) logout();
+        })
+        .catch(() => { lastPing.current = 0; }); // เน็ตหลุด — ขยับครั้งถัดไปค่อยลองใหม่
+    };
+
+    const reset = (force = false) => {
       if (loggingOut.current) return;
       clearTimers();
       setSecLeft(null);
       warnTimer.current = setTimeout(startWarning, IDLE_MS - WARN_MS);
-      const now = Date.now();
-      if (now - lastCookie.current > COOKIE_THROTTLE) {
-        lastCookie.current = now;
-        document.cookie = `last_activity=${now}; path=/; max-age=${COOKIE_MAX_AGE_SEC}; samesite=lax`;
-      }
+      ping(force);
     };
     resetRef.current = reset;
 
@@ -76,7 +82,8 @@ export function IdleLogout() {
     const onVisible = () => { if (document.visibilityState === "visible" && secLeftRef.current === null) reset(); };
     document.addEventListener("visibilitychange", onVisible);
 
-    reset(); // เริ่มจับเวลา + เขียน cookie แรก
+    lastPing.current = Date.now(); // หน้านี้เพิ่งโหลดผ่าน proxy มา (ต่อเวลาให้แล้ว) ไม่ต้อง ping ซ้ำทันที
+    reset(); // เริ่มจับเวลา
     return () => {
       events.forEach((e) => window.removeEventListener(e, onActivity));
       document.removeEventListener("visibilitychange", onVisible);
@@ -103,7 +110,7 @@ export function IdleLogout() {
           ไม่มีการใช้งานมาสักพัก ระบบจะออกจากระบบอัตโนมัติใน <b>{secLeft}</b> วินาที
         </p>
         <span className="nxil-bar" aria-hidden="true"><i style={{ transform: `scaleX(${secLeft / (WARN_MS / 1000)})` }} /></span>
-        <button type="button" autoFocus onClick={() => resetRef.current()} className="nxil-go">
+        <button type="button" autoFocus onClick={() => resetRef.current(true)} className="nxil-go">
           อยู่ต่อในระบบ
         </button>
       </div>
