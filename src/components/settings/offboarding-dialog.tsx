@@ -51,11 +51,13 @@ export function OffboardingDialog({ employeeId, name, onClose, onDone }: {
   }, [employeeId]);
 
   const items = useMemo(() => info ? [
-    ...info.assets.map((a) => ({ key: `a${a.id}`, title: a.title, sub: a.sub, tag: a.assetId })),
-    ...info.sims.map((s) => ({ key: `s${s.id}`, title: `ซิม ${s.carrier ?? ""}`.trim(), sub: "", tag: s.phoneNumber })),
+    ...info.assets.map((a) => ({ key: `a${a.id}`, title: a.title, sub: a.sub, tag: a.assetId, toStock: a.toStock })),
+    ...info.sims.map((s) => ({ key: `s${s.id}`, title: `ซิม ${s.carrier ?? ""}`.trim(), sub: "", tag: s.phoneNumber, toStock: true })),
   ] : [], [info]);
 
   const keep = items.length - items.filter((i) => back.has(i.key)).length;
+  // ชิ้นที่ส่งซ่อม/ปลดระวาง/สูญหายอยู่ ติ๊กแล้วปลดผู้ถือครองอย่างเดียว ไม่กลับคลัง (offboard.ts → planUnassign)
+  const releaseOnly = items.filter((i) => back.has(i.key) && !i.toStock).length;
   const canRevoke = !!info?.grant && !info.grant.existingRevokeNo;
   const canM365 = !!info?.m365?.canRemove;
   const today = todayISOInThailand();
@@ -68,7 +70,8 @@ export function OffboardingDialog({ employeeId, name, onClose, onDone }: {
   });
 
   const summary = [
-    items.length ? `คืนเข้าคลัง ${items.length - keep} ชิ้น` : null,
+    items.length - keep - releaseOnly > 0 ? `คืนเข้าคลัง ${items.length - keep - releaseOnly} ชิ้น` : null,
+    releaseOnly ? `ปลดผู้ถือครอง ${releaseOnly} ชิ้น` : null,
     keep ? `ค้างคืน ${keep} ชิ้น` : null,
     canM365 && m365 ? "ถอด M365" : null,
     canRevoke && revoke ? "สร้างใบ FM-IT-10" : null,
@@ -129,7 +132,7 @@ export function OffboardingDialog({ employeeId, name, onClose, onDone }: {
               ) : (
                 <>
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    ติ๊กเฉพาะชิ้นที่ได้รับคืนแล้วจริง ชิ้นที่ติ๊กจะกลับเข้าคลังเป็นสำรอง ชิ้นที่ไม่ติ๊กยังผูกกับ{name}และขึ้นแจ้งเตือน &quot;ลาออกแล้วยังค้างคืน&quot; จนกว่าจะได้คืน
+                    ติ๊กเฉพาะชิ้นที่ได้รับคืนแล้วจริง ชิ้นที่ติ๊กจะกลับเข้าคลังเป็นสำรอง (ชิ้นที่ส่งซ่อม/ชำรุด/สูญหายอยู่ ปลดผู้ถือครองอย่างเดียว คงสถานะเดิม) ชิ้นที่ไม่ติ๊กยังผูกกับ{name}และขึ้นแจ้งเตือน &quot;ลาออกแล้วยังค้างคืน&quot; จนกว่าจะได้คืน
                   </p>
                   <ul className="overflow-hidden rounded-[18px] border border-border">
                     {items.map((it) => {
@@ -143,7 +146,7 @@ export function OffboardingDialog({ employeeId, name, onClose, onDone }: {
                               <span className="truncate text-[13px] text-muted-foreground">{it.sub ? `${it.sub} · ` : ""}<code className="font-mono">{it.tag}</code></span>
                             </span>
                             <span className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[13px]", on ? "border-primary/50 text-primary" : "border-warm/50 text-warm")}>
-                              {on ? "คืนเข้าคลัง" : "ค้างคืน"}
+                              {on ? (it.toStock ? "คืนเข้าคลัง" : "ปลดผู้ถือครอง") : "ค้างคืน"}
                             </span>
                           </label>
                         </li>

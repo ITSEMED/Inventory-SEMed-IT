@@ -19,7 +19,8 @@ export type OffboardingInfo = {
   employeeId: number;
   name: string;
   subtitle: string;
-  assets: { id: number; assetId: string; title: string; sub: string }[];
+  /** toStock = ติ๊กคืนแล้วกลับคลังเป็นสำรองจริงไหม (planUnassign) — false = ส่งซ่อม/ปลดระวาง/สูญหาย ปลดผู้ถือครองอย่างเดียว */
+  assets: { id: number; assetId: string; title: string; sub: string; toStock: boolean }[];
   sims: { id: number; phoneNumber: string; carrier: string | null }[];
   /** ใบยืมที่ส่งมอบให้คนนี้แล้วยังไม่คืน — ปิดใบยืมต้องกรอกผู้รับคืน/สภาพ ทำที่หน้าใบยืม ไม่ทำในหน้าต่างนี้ */
   openLoans: { loanNo: string; assetId: string }[];
@@ -37,7 +38,7 @@ export async function loadOffboardingInfo(employeeId: number): Promise<Offboardi
       department: { select: { name: true } },
       assignedAssets: {
         orderBy: { assetId: "asc" },
-        select: { id: true, assetId: true, deviceName: true, brand: true, series: true, category: { select: { nameTh: true } } },
+        select: { id: true, assetId: true, status: true, deviceName: true, brand: true, series: true, category: { select: { nameTh: true } } },
       },
       simsHeld: { where: { deletedAt: null }, select: { id: true, phoneNumber: true, carrier: true } },
       appUser: { select: { id: true, email: true, isActive: true } },
@@ -71,6 +72,7 @@ export async function loadOffboardingInfo(employeeId: number): Promise<Offboardi
         assetId: a.assetId,
         title: [a.category?.nameTh ?? "อุปกรณ์", a.deviceName || model].filter(Boolean).join(" "),
         sub: a.deviceName && model ? model : "",
+        toStock: planUnassign(a.status).toStock,
       };
     }),
     sims: e.simsHeld,
