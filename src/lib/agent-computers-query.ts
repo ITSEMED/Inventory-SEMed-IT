@@ -6,6 +6,7 @@ import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-templa
 import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds, type AgentHealthThresholds } from "@/lib/agent-computers/health-thresholds";
 import { resolveDeviceType } from "@/lib/agent-computers/device-type";
 import type { OverviewDevice } from "@/lib/agent-computers/overview-view.pure";
+import { APPROVED_AGENT } from "@/lib/agent-computers/enrollment";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
@@ -53,6 +54,7 @@ export function serverNowMs(): number {
 
 export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
   const devices = await prisma.agentDevice.findMany({
+    where: APPROVED_AGENT,
     select: {
       id: true,
       deviceUid: true,
@@ -206,14 +208,14 @@ export async function getAgentChanges(filter: AgentChangeFilter = {}): Promise<A
 
 /** รายชื่อเครื่อง (id+hostname) สำหรับ dropdown filter ในหน้าการเปลี่ยนแปลง */
 export async function getAgentDeviceOptions(): Promise<{ id: number; hostname: string }[]> {
-  return prisma.agentDevice.findMany({ select: { id: true, hostname: true }, orderBy: { hostname: "asc" } });
+  return prisma.agentDevice.findMany({ where: APPROVED_AGENT, select: { id: true, hostname: true }, orderBy: { hostname: "asc" } });
 }
 
 export type AgentDeviceDetail = NonNullable<Awaited<ReturnType<typeof getAgentDevice>>>;
 
 export async function getAgentDevice(id: number) {
-  const device = await prisma.agentDevice.findUnique({
-    where: { id },
+  const device = await prisma.agentDevice.findFirst({
+    where: { id, ...APPROVED_AGENT },
     include: {
       disks: true,
       ramModules: true,
@@ -241,7 +243,7 @@ export type AgentStaleOfflineRow = { id: number; hostname: string; lastHeartbeat
 export async function getStaleOfflineDevices(): Promise<AgentStaleOfflineRow[]> {
   const cutoff = new Date(Date.now() - STALE_OFFLINE_DAYS * 24 * 60 * 60 * 1000);
   return prisma.agentDevice.findMany({
-    where: { OR: [{ lastHeartbeatAt: null }, { lastHeartbeatAt: { lt: cutoff } }] },
+    where: { ...APPROVED_AGENT, OR: [{ lastHeartbeatAt: null }, { lastHeartbeatAt: { lt: cutoff } }] },
     select: { id: true, hostname: true, lastHeartbeatAt: true },
     orderBy: { hostname: "asc" },
   });
@@ -267,7 +269,7 @@ export type AgentEdrMissingRow = { id: number; hostname: string };
 
 export async function getEdrMissingDevices(): Promise<AgentEdrMissingRow[]> {
   return prisma.agentDevice.findMany({
-    where: { edrInstalled: false },
+    where: { edrInstalled: false, ...APPROVED_AGENT },
     select: { id: true, hostname: true },
     orderBy: { hostname: "asc" },
   });
@@ -307,6 +309,7 @@ export async function getAgentOverviewDevices(now: number = Date.now()): Promise
   const HOUR = 60 * 60 * 1000;
   const days = (d: Date | null) => (d ? Math.floor((now - d.getTime()) / (24 * HOUR)) : null);
   const devices = await prisma.agentDevice.findMany({
+      where: APPROVED_AGENT,
       select: {
         id: true, hostname: true, ipAddress: true, osName: true, osRelease: true, osGenuine: true, officeGenuine: true, edrInstalled: true,
         lastPatchAt: true, lastHeartbeatAt: true, lastFullScanAt: true, agentVersion: true, assetId: true,

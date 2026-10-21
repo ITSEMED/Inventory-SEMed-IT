@@ -1,0 +1,79 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent รออนุมัติ แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — คิว "เครื่องใหม่รออนุมัติ" บนแท็บรายการเครื่อง (/agent-computers/devices)
+   งานของคนดู: ตัดสินว่าเครื่องที่เพิ่งติดต่อเข้ามาครั้งแรกเป็นเครื่องขององค์กรจริงไหม
+   → ให้เห็นข้อมูลที่ใช้ตัดสิน (ชื่อเครื่อง IP ผู้ใช้ที่ล็อกอิน ยี่ห้อ/รุ่น S/N และเครื่องในทะเบียนที่ S/N ตรงกัน) แล้วกดอนุมัติ/ปฏิเสธในแถวเดียว
+   การ์ดนี้ขึ้นเฉพาะตอนมีเครื่องรอ · เครื่องที่ปฏิเสธแล้วพับไว้ท้ายการ์ด กลับมาอนุมัติได้ */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__CSS:src/components/agent-computers/nx-agent.css__*/
+.mk { padding: 14px 16px 40px; }
+.mk-in { max-width: 1320px; margin: 0 auto; display: grid; gap: 16px; }
+.mk-h b { display: block; font-size: 22px; font-weight: 500; }
+.mk-h span { font-size: 14px; color: var(--nx-muted); }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── ของใหม่ (จะย้ายเข้า nx-agent.css) ── */
+.nxag-enr { container-type: inline-size; }
+.nxag-enr .nxag-ch small { color: var(--nx-muted); font-size: 13.5px; }
+.nxag-enr-l { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.nxag-enr-r { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 8px 18px; align-items: center; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 14px; background: rgb(var(--nx-w) / 0.02); }
+.nxag-enr-r .h b { display: block; font-size: 15px; font-weight: 500; }
+.nxag-enr-r .h small, .nxag-enr-r .t small { display: block; color: var(--nx-muted); font-size: 13px; margin-top: 2px; }
+.nxag-enr-r .t { font-size: 13.5px; color: var(--nx-soft); min-width: 0; overflow-wrap: anywhere; }
+.nxag-enr-r .lb { display: block; color: var(--nx-muted); font-size: 13px; }
+.nxag-enr-r .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.nasx .nxag-btn.ok { border-color: color-mix(in oklab, var(--nx-ok) 55%, transparent); color: var(--nx-text); }
+.nasx .nxag-btn.ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+.nxag-enr-x { margin-top: 12px; border-top: 1px solid var(--nx-line); padding-top: 10px; }
+.nxag-enr-x summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--nx-muted); font-size: 13.5px; }
+@container (max-width: 860px) {
+  .nxag-enr-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nxag-enr-r .acts { grid-column: 1 / -1; justify-content: stretch; }
+  .nxag-enr-r .acts .nxag-btn { flex: 1 1 0; justify-content: center; }
+}
+@container (max-width: 480px) { .nxag-enr-r { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="nasx mk">
+  <div class="mk-in">
+    <div class="mk-ctl"><button type="button" class="nxag-btn" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button><button type="button" class="nxag-btn" onclick="document.getElementById('q').hidden=!document.getElementById('q').hidden">ซ่อน/แสดงคิว (ไม่มีเครื่องรอ = ไม่มีการ์ด)</button></div>
+    <div class="mk-h"><b>รายการเครื่อง</b><span>เครื่องที่รายงานตัวทั้งหมด 17 เครื่อง · ออนไลน์ 12 เครื่อง · รออนุมัติ 2 เครื่อง</span></div>
+
+    <section class="nx-card nxag-enr" id="q" aria-labelledby="enr-h">
+      <div class="nxag-ch"><h2 id="enr-h">เครื่องใหม่รออนุมัติ · 2 เครื่อง</h2><small>ยังไม่นับในภาพรวม รายงาน และผูกทะเบียนไม่ได้จนกว่าจะอนุมัติ — อนุมัติแล้วเครื่องจะสแกนเต็มในรอบถัดไป (~20 นาที)</small></div>
+      <ul class="nxag-enr-l">
+        <li class="nxag-enr-r">
+          <span class="h"><b>NB-33-07</b><small>192.168.10.57 · ติดต่อครั้งแรก 12 นาทีที่แล้ว</small></span>
+          <span class="t"><span class="lb">เครื่อง</span>Lenovo ThinkPad E14 Gen 5<small>S/N PF4XK2LM · Windows 11 Pro</small></span>
+          <span class="t"><span class="lb">ในทะเบียน</span><span class="nxag-tag">S/N ตรงกับ 11001207</span><small>ผู้ใช้ที่ล็อกอิน SEMED\nurse.ward3</small></span>
+          <span class="acts"><button type="button" class="nxag-btn ok">อนุมัติ</button><button type="button" class="nxag-btn">ปฏิเสธ</button></span>
+        </li>
+        <li class="nxag-enr-r">
+          <span class="h"><b>DESKTOP-8F2KQ1A</b><small>10.8.0.14 · ติดต่อครั้งแรก 3 ชม. ที่แล้ว</small></span>
+          <span class="t"><span class="lb">เครื่อง</span>ไม่ทราบรุ่น<small>ไม่มี S/N · Windows 10 Home</small></span>
+          <span class="t"><span class="lb">ในทะเบียน</span><span class="nxag-tag warn">ไม่พบเครื่องที่ S/N ตรงกัน</span><small>ผู้ใช้ที่ล็อกอิน DESKTOP-8F2KQ1A\user</small></span>
+          <span class="acts"><button type="button" class="nxag-btn ok">อนุมัติ</button><button type="button" class="nxag-btn">ปฏิเสธ</button></span>
+        </li>
+      </ul>
+      <details class="nxag-enr-x">
+        <summary>ปฏิเสธแล้ว 1 เครื่อง — เครื่องเหล่านี้ส่งข้อมูลเข้ามาไม่ได้</summary>
+        <ul class="nxag-enr-l">
+          <li class="nxag-enr-r">
+            <span class="h"><b>KALI</b><small>203.0.113.9 · ปฏิเสธเมื่อ 2 วันที่แล้ว โดย it@semed.co.th</small></span>
+            <span class="t"><span class="lb">เครื่อง</span>innotek GmbH VirtualBox<small>S/N 0 · ไม่ทราบระบบ</small></span>
+            <span class="t"><span class="lb">ในทะเบียน</span><span class="nxag-tag warn">ไม่พบเครื่องที่ S/N ตรงกัน</span></span>
+            <span class="acts"><button type="button" class="nxag-btn ok">อนุมัติ</button></span>
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="nx-card"><div class="nxag-ch"><h2>(ตาราง "รายการเครื่อง" เดิม ไม่เปลี่ยน)</h2></div></section>
+  </div>
+</div>

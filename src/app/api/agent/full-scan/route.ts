@@ -5,7 +5,8 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
 import { AGENT_FIELD_LIMITS as L, AGENT_ARRAY_LIMITS as A, clamp } from "@/lib/agent-computers/limits";
 import { detectChanges, isStalePatch, type PrevSnapshot } from "@/lib/agent-computers/change-detection";
-import { verifyAgentAuth, isAgentRateLimited } from "@/lib/agent-computers/auth";
+import { verifyAgentAuth, isAgentRateLimited, canEnrollNewAgentDevice } from "@/lib/agent-computers/auth";
+import { AGENT_ENROLLMENT } from "@/lib/agent-computers/enrollment";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 import { syncBomFromAgent } from "@/lib/agent-computers/asset-link";
 
@@ -131,9 +132,41 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "deviceUid and hostname are required" }, { status: 400 });
   }
 
-  const { ok, issuedSecret } = await verifyAgentAuth(request, deviceUid);
-  if (!ok) {
+  const auth = await verifyAgentAuth(request, deviceUid);
+  if (!auth.ok) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { issuedSecret } = auth;
+
+  // เครื่องที่ยังไม่อนุมัติ (enrollment.ts): เก็บแค่ข้อมูลให้แอดมินดูประกอบการตัดสินใจ — ไม่เก็บสเปก ซอฟต์แวร์
+  // การเปลี่ยนแปลง ไม่ซิงก์ BOM ไม่นับกราฟออนไลน์ · อนุมัติแล้ว requestFullScan จะสั่งสแกนเต็มรอบใหม่ให้เอง
+  if (auth.enrollment !== "approved") {
+    if (auth.enrollment === "new" && !(await canEnrollNewAgentDevice())) {
+      return NextResponse.json({ error: "enrollment queue full" }, { status: 429 });
+    }
+    const identity = {
+      hostname,
+      ipAddress: clamp(body.ipAddress, L.ipAddress),
+      agentVersion: clamp(body.agentVersion, L.agentVersion),
+      manufacturer: clamp(body.system?.manufacturer, L.manufacturer),
+      model: clamp(body.system?.model, L.model),
+      serialNo: clamp(body.system?.serialNo, L.serialNo),
+      loggedOnUser: clamp(body.loggedOnUser, L.loggedOnUser),
+      osName: clamp(body.os?.name, L.osName),
+      macAddress: clamp(body.macAddress, L.macAddress),
+      lastHeartbeatAt: new Date(),
+    };
+    try {
+      await prisma.agentDevice.upsert({
+        where: { deviceUid },
+        update: identity,
+        create: { deviceUid, ...identity, enrollmentStatus: AGENT_ENROLLMENT.pending },
+      });
+    } catch (e) {
+      return NextResponse.json({ success: false, error: e instanceof Error ? e.message : "full-scan failed" }, { status: 500 });
+    }
+    revalidateTag(PAGE_CACHE_TAGS.agentComputers, { expire: 0 });
+    return NextResponse.json({ success: true, flaggedCount: 0, changesLogged: 0, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, enrollment: AGENT_ENROLLMENT.pending });
   }
 
   // .slice(0, N) กันแถวเกินเพดานก่อนแตะ DB เลย — ดูเหตุผลที่ AGENT_ARRAY_LIMITS (limits.ts)
@@ -321,7 +354,8 @@ export async function POST(request: NextRequest) {
       const device = await tx.agentDevice.upsert({
         where: { deviceUid },
         update: scalars,
-        create: { deviceUid, ...scalars },
+        // มาถึงตรงนี้ได้เฉพาะเครื่องที่อนุมัติแล้ว (มีแถวอยู่) — create ทำงานเฉพาะตอนแถวถูกลบระหว่างทาง ให้กลับเข้าคิวรออนุมัติ
+        create: { deviceUid, ...scalars, enrollmentStatus: AGENT_ENROLLMENT.pending },
       });
 
       // ไม่ผูกกับ Asset อัตโนมัติแล้ว (เปลี่ยนไปเป็นระบบ "แนะนำให้คนกดยืนยัน" ที่หน้ารายละเอียดเครื่องแทน

@@ -4,6 +4,8 @@ import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
+import { AGENT_ENROLLMENT, APPROVED_AGENT } from "@/lib/agent-computers/enrollment";
 import { syncBomFromAgent } from "@/lib/agent-computers/asset-link";
 import { rotateAgentSharedSecret } from "@/lib/agent-computers/shared-secret";
 import { AGENT_HEALTH_LIMITS, AGENT_HEALTH_THRESHOLDS_KEY } from "@/lib/agent-computers/health-thresholds";
@@ -43,6 +45,11 @@ export async function updateAgentDeviceSerial(
  * (ไม่รวมทุกคู่ไว้ในทรานแซกชันเดียว) เพื่อไม่ให้ 1 คู่ที่ conflict ทำให้คู่อื่นที่ถูกต้อง rollback ไปด้วย
  */
 async function linkOne(deviceId: number, assetId: number): Promise<Result> {
+  // เครื่องที่ยังไม่อนุมัติไม่มีสเปก/ชิ้นส่วนให้ซิงก์ และอาจเป็นเครื่องปลอม (enrollment.ts) — ต้องอนุมัติก่อนผูก
+  const target = await prisma.agentDevice.findUnique({ where: { id: deviceId }, select: { enrollmentStatus: true } });
+  if (target?.enrollmentStatus !== AGENT_ENROLLMENT.approved) {
+    return { ok: false, error: "เครื่องนี้ยังไม่ได้อนุมัติการลงทะเบียน — อนุมัติที่แท็บรายการเครื่องก่อน" };
+  }
   const existing = await prisma.agentDevice.findUnique({ where: { assetId }, select: { id: true, hostname: true } });
   if (existing && existing.id !== deviceId) {
     return { ok: false, error: `Asset นี้ผูกกับเครื่อง "${existing.hostname}" อยู่แล้ว — ต้องถอนก่อน` };
@@ -189,11 +196,44 @@ export async function requestFullScan(deviceId: number): Promise<Result> {
 export async function requestFullScanAll(): Promise<Result & { count: number }> {
   try {
     await requireCap("agent:create");
-    const { count } = await prisma.agentDevice.updateMany({ data: { forceFullScanRequestedAt: new Date() } });
+    const { count } = await prisma.agentDevice.updateMany({ where: APPROVED_AGENT, data: { forceFullScanRequestedAt: new Date() } });
     revalidatePath("/agent-computers/devices");
     return { ok: true, count };
   } catch (e) {
     return { ok: false, error: (e as Error).message, count: 0 };
+  }
+}
+
+/**
+ * ตัดสินคำขอลงทะเบียนของเครื่องใหม่ (enrollment.ts) — อนุมัติ = เข้าภาพรวม/รายงานได้ และสั่ง full scan ในรอบ heartbeat ถัดไป
+ * (ตอนรออนุมัติเก็บแค่ข้อมูลระบุตัว) · ปฏิเสธ = verifyAgentAuth ไม่รับข้อมูลจากเครื่องนี้อีก แถวยังอยู่ในรายการ "ปฏิเสธแล้ว"
+ * กลับมาอนุมัติทีหลังได้ · ใช้ได้กับเครื่องที่ยังไม่อนุมัติเท่านั้น (เครื่องที่อนุมัติแล้วเลิกใช้ ใช้ปุ่มลบเครื่องแทน)
+ */
+export async function decideAgentEnrollment(deviceId: number, decision: "approve" | "reject"): Promise<Result> {
+  try {
+    const op = await requireCap("agent:update");
+    const device = await prisma.agentDevice.findUnique({ where: { id: deviceId }, select: { hostname: true, enrollmentStatus: true } });
+    if (!device) return { ok: false, error: "ไม่พบเครื่องนี้แล้ว" };
+    if (device.enrollmentStatus === AGENT_ENROLLMENT.approved) return { ok: false, error: "เครื่องนี้อนุมัติไปแล้ว" };
+    if (decision === "reject" && device.enrollmentStatus === AGENT_ENROLLMENT.rejected) return { ok: false, error: "เครื่องนี้ถูกปฏิเสธไปแล้ว" };
+    const now = new Date();
+    // updateMany + เงื่อนไขสถานะเดิม กันแอดมินสองคนกดพร้อมกันแล้วทับผลกัน
+    const { count } = await prisma.agentDevice.updateMany({
+      where: { id: deviceId, enrollmentStatus: device.enrollmentStatus },
+      data: decision === "approve"
+        ? { enrollmentStatus: AGENT_ENROLLMENT.approved, enrollmentDecidedAt: now, enrollmentDecidedBy: op.email, forceFullScanRequestedAt: now }
+        : { enrollmentStatus: AGENT_ENROLLMENT.rejected, enrollmentDecidedAt: now, enrollmentDecidedBy: op.email },
+    });
+    if (count === 0) return { ok: false, error: "สถานะของเครื่องนี้เพิ่งถูกเปลี่ยน — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
+    await logAudit({
+      entity: "agent_device", entityId: deviceId, entityRef: device.hostname, action: "update", byEmail: op.email,
+      summary: decision === "approve" ? `อนุมัติการลงทะเบียนเครื่อง Agent ${device.hostname}` : `ปฏิเสธการลงทะเบียนเครื่อง Agent ${device.hostname}`,
+    });
+    updateTag(PAGE_CACHE_TAGS.agentComputers);
+    revalidatePath("/agent-computers", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
   }
 }
 

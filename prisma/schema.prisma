@@ -861,6 +861,12 @@ model AgentDevice {
   // (แทนที่จะรอรอบ 3am) แล้วเคลียร์กลับเป็น null เก็บเป็น timestamp (ไม่ใช่ boolean) เพื่อ debug ได้
   // ว่าเคยถูกหยิบไปใช้จริงเมื่อไหร่ — ดู requestFullScan ใน src/lib/actions/agent-computers.ts
   forceFullScanRequestedAt DateTime? @map("force_full_scan_requested_at")
+  // การลงทะเบียน (ผลตรวจ 2569-10-20 ช่วง 9) — เครื่องใหม่ที่รายงานตัวด้วย secret กลางเข้ามาเป็น "pending" ก่อน
+  // ไม่เข้าภาพรวม/BOM/รายงานจนกว่าแอดมินกดอนุมัติ · "rejected" = ปฏิเสธ verifyAgentAuth ไม่รับข้อมูลอีก
+  // ค่าเริ่มต้นของคอลัมน์เป็น approved ให้แถวเดิมทั้งหมดผ่าน — โค้ดที่สร้างแถวใหม่ต้องใส่ pending เอง (enrollment.ts)
+  enrollmentStatus    String    @default("approved") @map("enrollment_status") @db.VarChar(10)
+  enrollmentDecidedAt DateTime? @map("enrollment_decided_at")
+  enrollmentDecidedBy String?   @map("enrollment_decided_by") @db.VarChar(255)
   firstSeenAt     DateTime  @default(now()) @map("first_seen_at")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")

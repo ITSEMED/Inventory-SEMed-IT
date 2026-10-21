@@ -3,6 +3,7 @@ import crypto from "crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getValidAgentSecrets } from "@/lib/agent-computers/shared-secret";
+import { AGENT_ENROLLMENT, MAX_PENDING_AGENT_DEVICES } from "@/lib/agent-computers/enrollment";
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -38,10 +39,19 @@ function timingSafeStringEqual(a: string, b: string): boolean {
  * แอดมินจะกด "รีเซ็ต token" ให้ (resetAgentDeviceSecret ใน src/lib/actions/agent-computers.ts)
  * ซึ่งจะ set deviceSecretHash กลับเป็น null ให้เครื่องนั้น graduate ใหม่รอบถัดไปได้
  */
+/**
+ * enrollment บอก caller ว่าเครื่องนี้อยู่ขั้นไหนของการลงทะเบียน (enrollment.ts):
+ * "new" = ยังไม่มีแถว (caller ต้องเช็กเพดานคิวแล้วสร้างเป็น pending) · "pending" = รอแอดมินอนุมัติ · "approved" = ปกติ
+ * เครื่องที่ถูกปฏิเสธ (rejected) ไม่ผ่านด่านนี้เลย
+ */
+export type AgentAuthResult =
+  | { ok: false }
+  | { ok: true; issuedSecret?: string; enrollment: "new" | "pending" | "approved" };
+
 export async function verifyAgentAuth(
   request: NextRequest,
   deviceUid: string
-): Promise<{ ok: boolean; issuedSecret?: string }> {
+): Promise<AgentAuthResult> {
   const auth = request.headers.get("authorization") ?? "";
   const match = auth.match(/^Bearer (.+)$/);
   if (!match) return { ok: false };
@@ -49,12 +59,14 @@ export async function verifyAgentAuth(
 
   const device = await prisma.agentDevice.findUnique({
     where: { deviceUid },
-    select: { deviceSecretHash: true },
+    select: { deviceSecretHash: true, enrollmentStatus: true },
   });
+  if (device?.enrollmentStatus === AGENT_ENROLLMENT.rejected) return { ok: false };
+  const enrollment = !device ? "new" : device.enrollmentStatus === AGENT_ENROLLMENT.approved ? "approved" : "pending";
 
   if (device?.deviceSecretHash) {
     if (timingSafeStringEqual(hashToken(token), device.deviceSecretHash)) {
-      return { ok: true };
+      return { ok: true, enrollment };
     }
     // graduate แล้ว — secret กลางใช้แทนไม่ได้อีกต่อไป (กัน spoofing ข้ามเครื่อง)
     return { ok: false };
@@ -66,12 +78,18 @@ export async function verifyAgentAuth(
     if (device) {
       const issued = generateDeviceSecret();
       await prisma.agentDevice.update({ where: { deviceUid }, data: { deviceSecretHash: hashToken(issued) } });
-      return { ok: true, issuedSecret: issued };
+      return { ok: true, issuedSecret: issued, enrollment };
     }
-    return { ok: true };
+    return { ok: true, enrollment };
   }
 
   return { ok: false };
+}
+
+/** เครื่องใหม่ (enrollment "new") สร้างแถว pending ได้ไหม — false = คิวรออนุมัติเต็ม (ดู MAX_PENDING_AGENT_DEVICES) */
+export async function canEnrollNewAgentDevice(): Promise<boolean> {
+  const pending = await prisma.agentDevice.count({ where: { enrollmentStatus: AGENT_ENROLLMENT.pending } });
+  return pending < MAX_PENDING_AGENT_DEVICES;
 }
 
 function getClientIp(request: NextRequest): string {

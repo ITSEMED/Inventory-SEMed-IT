@@ -7,6 +7,7 @@ import { requireCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { getBulkLinkSuggestions } from "@/lib/agent-computers/asset-link";
 import { offlineTierOf, silentMinutesOf } from "@/lib/agent-computers-query";
+import { APPROVED_AGENT } from "@/lib/agent-computers/enrollment";
 import { BulkDeviceLink, type UnlinkedDeviceRow } from "@/components/agent-computers/bulk-device-link";
 import { viewGate } from "@/components/layout/require-view";
 
@@ -16,7 +17,7 @@ export default async function AgentBulkLinkPage() {
   await requireCap("agent:update");
 
   const unlinked = await prisma.agentDevice.findMany({
-    where: { assetId: null },
+    where: { assetId: null, ...APPROVED_AGENT },
     select: { id: true, hostname: true, ipAddress: true, serialNo: true, baseboardSerial: true, loggedOnUser: true, lastHeartbeatAt: true },
     orderBy: { hostname: "asc" },
   });

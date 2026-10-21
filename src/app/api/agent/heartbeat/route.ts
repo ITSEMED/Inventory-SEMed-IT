@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
-import { verifyAgentAuth, isAgentRateLimited } from "@/lib/agent-computers/auth";
+import { verifyAgentAuth, isAgentRateLimited, canEnrollNewAgentDevice } from "@/lib/agent-computers/auth";
+import { AGENT_ENROLLMENT } from "@/lib/agent-computers/enrollment";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 
 export const runtime = "nodejs";
@@ -49,9 +50,14 @@ export async function POST(request: NextRequest) {
   const ramUsedPercent = clampPercent(body.ramUsedPercent);
   const cpuUsedPercent = clampPercent(body.cpuUsedPercent);
 
-  const { ok, issuedSecret } = await verifyAgentAuth(request, deviceUid);
-  if (!ok) {
+  const auth = await verifyAgentAuth(request, deviceUid);
+  if (!auth.ok) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { issuedSecret } = auth;
+  // เครื่องใหม่เข้าคิวรออนุมัติ (enrollment.ts) — คิวเต็ม = ไม่สร้างแถวเพิ่ม เครื่องจะลองใหม่รอบถัดไปเอง
+  if (auth.enrollment === "new" && !(await canEnrollNewAgentDevice())) {
+    return NextResponse.json({ error: "enrollment queue full" }, { status: 429 });
   }
 
   try {
@@ -62,9 +68,13 @@ export async function POST(request: NextRequest) {
         ...(ramUsedPercent !== undefined ? { ramUsedPercent } : {}),
         ...(cpuUsedPercent !== undefined ? { cpuUsedPercent } : {}),
       },
-      create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent },
-      select: { id: true, forceFullScanRequestedAt: true },
+      create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent, enrollmentStatus: AGENT_ENROLLMENT.pending },
+      select: { id: true, forceFullScanRequestedAt: true, enrollmentStatus: true },
     });
+    if (device.enrollmentStatus !== AGENT_ENROLLMENT.approved) {
+      // รออนุมัติ: บันทึกแค่ว่ายังติดต่อมา ไม่นับเข้ากราฟออนไลน์ และไม่สั่ง full scan (full-scan ของเครื่องที่ยังไม่อนุมัติก็เก็บแค่ข้อมูลระบุตัว)
+      return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan: false, enrollment: device.enrollmentStatus });
+    }
 
     // ถ้าแอดมินเคยกด "ขอสแกนข้อมูลล่าสุด" ไว้ (requestFullScan/requestFullScanAll) ส่งต่อให้ Agent
     // ครั้งเดียวแล้วรีเซ็ต (เหมือน issuedSecret/latestVersion) — ล้างเฉพาะตอนมี flag (นานๆ ครั้ง) ทางปกติ

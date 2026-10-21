@@ -427,3 +427,24 @@
 .nasx .nxag-linkbtn:hover { color: var(--nx-crit); }
 .nxag-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); font-size: 13.5px; line-height: 1.55; margin-top: 10px; }
 .nasx a.nxag-fc { text-decoration: none; }
+
+/* ── คิวเครื่องใหม่รออนุมัติ (แท็บรายการเครื่อง · แบบ A docs/mockups/agent-enrollment-nx.html · agent-enrollment-queue.tsx) ── */
+.nxag-enr { container-type: inline-size; margin-bottom: 16px; }
+.nxag-enr .nxag-ch small { color: var(--nx-muted); font-size: 13.5px; }
+.nxag-enr-l { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.nxag-enr-r { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 8px 18px; align-items: center; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 14px; background: rgb(var(--nx-w) / 0.02); }
+.nxag-enr-r .h b { display: block; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxag-enr-r .h small, .nxag-enr-r .t small { display: block; color: var(--nx-muted); font-size: 13px; margin-top: 2px; }
+.nxag-enr-r .t { font-size: 13.5px; color: var(--nx-soft); min-width: 0; overflow-wrap: anywhere; }
+.nxag-enr-r .lb { display: block; color: var(--nx-muted); font-size: 13px; }
+.nxag-enr-r .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.nasx .nxag-btn.ok { border-color: color-mix(in oklab, var(--nx-ok) 55%, transparent); color: var(--nx-text); }
+.nasx .nxag-btn.ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+.nxag-enr-x { margin-top: 12px; border-top: 1px solid var(--nx-line); padding-top: 10px; }
+.nxag-enr-x summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--nx-muted); font-size: 13.5px; }
+@container (max-width: 860px) {
+  .nxag-enr-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nxag-enr-r .acts { grid-column: 1 / -1; justify-content: stretch; }
+  .nxag-enr-r .acts .nxag-btn { flex: 1 1 0; }
+}
+@container (max-width: 480px) { .nxag-enr-r { grid-template-columns: minmax(0, 1fr); } }
