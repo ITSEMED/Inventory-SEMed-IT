@@ -83,9 +83,9 @@ const getCachedRepairsPageData = unstable_cache(
     getNameMap(active.map((t) => t.createdByEmail)),
     // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    // ชื่อ "ผู้รับคืน"/"ช่างซ่อม" ที่เคยกรอกไว้ — ต้องอิงประวัติทั้งหมด (dropdown แนะนำ) แต่ select
-    // แค่ 2 คอลัมน์สั้นๆ เบากว่าดึงทั้งแถวพร้อม relation มาก
-    prisma.repairTicket.findMany({ where: { deletedAt: null }, select: { receivedBy: true, technicianName: true } }),
+    // ชื่อ "ผู้รับคืน"/"ช่างซ่อม" ที่เคยกรอกไว้ — ต้องอิงประวัติทั้งหมด (dropdown แนะนำ) ให้ DB ตัดคู่ซ้ำ
+    // ด้วย GROUP BY (ไม่ใช้ distinct ของ Prisma ซึ่งดึงทุกแถวมาตัดซ้ำในหน่วยความจำ)
+    prisma.repairTicket.groupBy({ by: ["receivedBy", "technicianName"], where: { deletedAt: null } }),
   ]);
   const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้

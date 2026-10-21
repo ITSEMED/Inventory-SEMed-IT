@@ -73,7 +73,13 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const [signed, auditLog, employees, operator, canApprove, canEdit, hasRca, threshold, nameMap, departments, repairHistoryRows, sentMachine] = await Promise.all([
     // ลายเซ็นผู้รับคืนอยู่ใน bucket เดียวกับไฟล์แนบ — เซ็นครั้งเดียวพร้อมกันไม่ต้องยิงเพิ่ม
     getSignedUrls([...ticket.attachments.map((a) => a.filePath), ...(ticket.signaturePath ? [ticket.signaturePath] : [])]),
-    prisma.auditLog.findMany({ where: { entity: "repair", entityRef: ticketNo }, orderBy: { createdAt: "desc" } }),
+    // เฉพาะคอลัมน์ที่ groupRepairAudit ใช้ (ไม่ลาก before/after JSON ทั้งก้อน) + เพดานแถว กันใบที่ถูกแก้ซ้ำนับพันครั้ง
+    prisma.auditLog.findMany({
+      where: { entity: "repair", entityRef: ticketNo },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
+    }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
       select: { fullName: true },

@@ -1,5 +1,5 @@
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
-import { getExpenseCreateContext } from "@/lib/queries/expense-context";
+import { getExpenseCreateContexts } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound, redirect } from "next/navigation";
 import { currentCodeForPrevious } from "@/lib/assets/previous-code";
@@ -250,10 +250,22 @@ export default async function AssetDetailPage({ params, searchParams }: { params
 
   if (!asset) notFound();
 
-  // สถานที่ (locations) / จุดเสียบพอร์ตเครือข่าย / สัญญาที่เกี่ยวข้อง — ไม่ขึ้นต่อกันเลยทั้งสามตัว
-  // เดิมยิงรายการสถานที่รอเดี่ยวๆ ก่อน แล้วค่อยยิง 2 ตัวหลังเป็นคู่ขนานอีกรอบ = 2 round-trip
-  // ทั้งที่ยิงคู่ขนานทั้งหมดพร้อมกันได้เลย (asset.category.code / asset.id มีอยู่แล้วตั้งแต่ query ก่อนหน้า)
-  const [assetLocations, portConnection, relatedContracts] = await Promise.all([
+  // Sign ALL media paths in ONE batch (แทน 6 await เรียงกัน → 1 รอบ)
+  const allMediaPaths = [
+    ...(asset.imageUrl ? [asset.imageUrl] : []),
+    ...(asset.assignedEmployee?.photoPath ? [asset.assignedEmployee.photoPath] : []),
+    ...asset.attachments.map((a) => a.filePath),
+    ...asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath)),
+    ...asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath)),
+    ...asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p),
+    ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
+    ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
+  ];
+  const legacyUpsAssetId = asset.computerSpecs?.upsAssetId ?? null;
+
+  // ทุกอย่างที่เหลือพึ่งแค่ผลของ query หลักด้านบน ไม่ขึ้นต่อกันเอง → ยิงพร้อมกันรอบเดียว
+  // (เดิมแยกเป็น 5 รอบเรียงกัน: สถานที่/พอร์ต/สัญญา → ผังอาคาร → รูป/ประวัติ/audit → UPS เดิม → ใบเบิกต่อรอบ PM)
+  const [assetLocations, portConnection, relatedContracts, placedOnMapRow, allSigned, repairHistoryRows, nameMap, agentDevice, auditLog, legacyUpsAsset, expenseContexts] = await Promise.all([
     // ที่ตั้ง (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงในสาขาเดียวกับเครื่องนี้ — ใช้ทำ Combobox ในไดอะล็อก
     // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง
     listAssetLocations(asset.id),
@@ -271,7 +283,37 @@ export default async function AssetDetailPage({ params, searchParams }: { params
       include: { vendor: { select: { name: true } } },
       orderBy: { endDate: "asc" },
     }),
+    // วางบนผังอาคารแล้วหรือยัง (ของวางที่ผูกกับเครื่องนี้) — ใช้แสดงปุ่ม "ดูตำแหน่งบนผัง"
+    prisma.floorProp.findFirst({ where: { assetId: asset.id }, select: { id: true } }),
+    getSignedUrls(allMediaPaths),
+    // แถวดิบสำหรับทั้งการ์ดสรุป (งานซ่อมสะสม/ค่าซ่อมสะสม) และกราฟ "แนวโน้มงานซ่อมและค่าใช้จ่าย"
+    // — เดิมเรียก getAssetRepairAggregate() แยกอีกตัว ยิง query ซ้ำ (ticket/visit/battery/toner ชุด
+    // เดียวกัน where-clause เดียวกัน) มาคำนวณเฉพาะยอดรวม ทั้งที่ mergeRepairAggregate() คำนวณจาก
+    // แถวดิบชุดนี้ได้ตรงๆ อยู่แล้ว (เทสต์ยืนยันว่าค่าเท่ากันเป๊ะ) ตัดเหลือ query เดียวจบ
+    getAssetRepairHistoryRows(asset.id),
+    getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
+    // มีสิทธิ์ดูและมี Agent ผูกอยู่ไหม — ถ้าไม่เข้าเงื่อนไข ไม่ query เลย (asset ส่วนใหญ่ไม่มี Agent ผูก)
+    canViewAgent && asset.agentDevice ? getAgentDevice(asset.agentDevice.id) : Promise.resolve(null),
+    // ประวัติการแก้ไขข้อมูลเครื่อง — updateAsset/closeRepair เขียน diff รายฟิลด์ไว้ครบ (เช่น
+    // "S/N: เก่า→ใหม่" ตอนรับคืนแบบได้ของทดแทน) แต่เดิมไม่มีที่ให้ดูนอกจาก /logs ของแอดมิน
+    // entityRef = รหัสอุปกรณ์ที่คนอ่าน (updateAsset ใช้ค่านี้) — คนละตัวกับ entityId ที่เป็น id ในตาราง
+    prisma.auditLog.findMany({
+      where: { entity: "asset", entityRef: asset.assetId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
+    }),
+    // upsAssetId/upsBatteryExp เก่าจากยุคก่อนมี Asset.parentAssetId (ผูก UPS เป็น "ลูก" ของคอมพิวเตอร์)
+    // ไม่มี relation ให้ include ตรง ๆ — resolve เองเฉพาะแถวที่ยังมีค่าเก่าอยู่ (ส่วนใหญ่เป็น null)
+    // แสดงเป็นข้อมูลประวัติอย่างเดียว ไม่ให้แก้ใหม่ (ผูก UPS จริงใช้ "อุปกรณ์ที่ผูกกับรายการนี้" แทน)
+    legacyUpsAssetId
+      ? prisma.asset.findUnique({ where: { id: legacyUpsAssetId }, select: { assetId: true, deviceName: true } })
+      : Promise.resolve(null),
+    // ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ต้องรู้ทั้งหมวดงบ/ผู้ขาย/โครงการ + ใบเบิกเดิม (ถ้ามี) ของทุกรอบ PM
+    // — ดึงรวมครั้งเดียว (เดิมเรียกทีละ visit: 20 รอบ = 80 query พร้อมกัน)
+    getExpenseCreateContexts(asset.maintenanceVisits.map((v) => ({ id: v.id, referenceDateIso: (v.completedDate ?? v.visitDate).toISOString() }))),
   ]);
+  const placedOnMap = !!placedOnMapRow;
 
   // เดิมกรองเหลือเฉพาะห้องในอาคารเดียวกับ Asset.siteId แต่ตั้งแต่ 2569-08-25 siteId ของ Asset
   // หมายถึงสาขาแล้ว ไม่ใช่อาคาร (ดู getRoomsForSite ด้านบน) — เลิกกรองตามอาคาร โชว์ทุกห้องของทุกอาคาร
@@ -295,8 +337,6 @@ export default async function AssetDetailPage({ params, searchParams }: { params
    * (ใบซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + เคยมีเคสเครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด)
    * ใบเฉพาะชิ้นส่วนไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้ — ป้ายชิ้นส่วนมีของตัวเองอยู่แล้ว
    */
-  // วางบนผังอาคารแล้วหรือยัง (ของวางที่ผูกกับเครื่องนี้) — ใช้แสดงปุ่ม "ดูตำแหน่งบนผัง"
-  const placedOnMap = !!(await prisma.floorProp.findFirst({ where: { assetId: asset.id }, select: { id: true } }));
   const openWholeMachineTicket = openTicketRows.find((t) => t.assetComponentId == null) ?? null;
   // ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูกค่าเปลี่ยนแบต UPS ได้ทั้งตอนสร้างใหม่และแก้ไขย้อนหลัง
   // (openTickets ด้านบนยังใช้กับ PrinterTonerHistory ที่ยังเป็นแบบเดิม — ผูกได้เฉพาะใบที่เปิดอยู่)
@@ -309,37 +349,6 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     .map((c) => ({ id: c.id, label: COMPONENT_LABEL[c.componentType] ?? c.componentType, serialNo: c.serialNo, warrantyEnd: c.warrantyEnd!, daysLeft: daysTo(c.warrantyEnd!) }))
     .sort((a, b) => a.warrantyEnd.getTime() - b.warrantyEnd.getTime());
 
-  // Sign ALL media paths in ONE batch + fetch cost aggregate concurrently (แทน 6 await เรียงกัน → 1 รอบ)
-  const allMediaPaths = [
-    ...(asset.imageUrl ? [asset.imageUrl] : []),
-    ...(asset.assignedEmployee?.photoPath ? [asset.assignedEmployee.photoPath] : []),
-    ...asset.attachments.map((a) => a.filePath),
-    ...asset.movements.flatMap((m) => m.attachments.map((a) => a.filePath)),
-    ...asset.repairTickets.flatMap((t) => t.attachments.map((a) => a.filePath)),
-    ...asset.maintenanceVisits.map((v) => v.signaturePath).filter((p): p is string => !!p),
-    ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
-    ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
-  ];
-  const [allSigned, repairHistoryRows, nameMap, agentDevice, auditLog] = await Promise.all([
-    getSignedUrls(allMediaPaths),
-    // แถวดิบสำหรับทั้งการ์ดสรุป (งานซ่อมสะสม/ค่าซ่อมสะสม) และกราฟ "แนวโน้มงานซ่อมและค่าใช้จ่าย"
-    // — เดิมเรียก getAssetRepairAggregate() แยกอีกตัว ยิง query ซ้ำ (ticket/visit/battery/toner ชุด
-    // เดียวกัน where-clause เดียวกัน) มาคำนวณเฉพาะยอดรวม ทั้งที่ mergeRepairAggregate() คำนวณจาก
-    // แถวดิบชุดนี้ได้ตรงๆ อยู่แล้ว (เทสต์ยืนยันว่าค่าเท่ากันเป๊ะ) ตัดเหลือ query เดียวจบ
-    getAssetRepairHistoryRows(asset.id),
-    getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
-    // มีสิทธิ์ดูและมี Agent ผูกอยู่ไหม — ถ้าไม่เข้าเงื่อนไข ไม่ query เลย (asset ส่วนใหญ่ไม่มี Agent ผูก)
-    canViewAgent && asset.agentDevice ? getAgentDevice(asset.agentDevice.id) : Promise.resolve(null),
-    // ประวัติการแก้ไขข้อมูลเครื่อง — updateAsset/closeRepair เขียน diff รายฟิลด์ไว้ครบ (เช่น
-    // "S/N: เก่า→ใหม่" ตอนรับคืนแบบได้ของทดแทน) แต่เดิมไม่มีที่ให้ดูนอกจาก /logs ของแอดมิน
-    // entityRef = รหัสอุปกรณ์ที่คนอ่าน (updateAsset ใช้ค่านี้) — คนละตัวกับ entityId ที่เป็น id ในตาราง
-    prisma.auditLog.findMany({
-      where: { entity: "asset", entityRef: asset.assetId },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
-    }),
-  ]);
   const repairAgg = mergeRepairAggregate(
     repairHistoryRows.tickets.map((t) => t.cost),
     repairHistoryRows.visits.map((v) => ({ kind: v.kind, totalCost: v.totalCost })),
@@ -359,12 +368,6 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     })),
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
-  // upsAssetId/upsBatteryExp เก่าจากยุคก่อนมี Asset.parentAssetId (ผูก UPS เป็น "ลูก" ของคอมพิวเตอร์)
-  // ไม่มี relation ให้ include ตรง ๆ — resolve เองเฉพาะแถวที่ยังมีค่าเก่าอยู่ (ส่วนใหญ่เป็น null)
-  // แสดงเป็นข้อมูลประวัติอย่างเดียว ไม่ให้แก้ใหม่ (ผูก UPS จริงใช้ "อุปกรณ์ที่ผูกกับรายการนี้" แทน)
-  const legacyUpsAsset = spec?.upsAssetId
-    ? await prisma.asset.findUnique({ where: { id: spec.upsAssetId }, select: { assetId: true, deviceName: true } })
-    : null;
 
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (repairAgg คำนวณขนานด้านบนแล้ว) ──
   const repairCostTotal = repairAgg.totalCost; // ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุ (หมึก/แบต)
@@ -419,12 +422,6 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: maintenanceSigned[a.filePath] ?? null })),
     createdByEmail: v.createdByEmail, createdByName: resolveName(nameMap, v.createdByEmail), createdAt: v.createdAt.toISOString(),
   }));
-  // ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ต้องรู้ทั้งหมวดงบ/ผู้ขาย/โครงการ + ใบเบิกเดิม (ถ้ามี) — ต่อ 1 visit
-  // จำนวน visit ต่อเครื่องน้อยอยู่แล้ว (ไม่กี่รอบ) ยอมแลก N คิวรีเล็กๆ เอาความง่าย ไม่ต้อง batch เอง
-  const expenseContextEntries = await Promise.all(
-    maintenanceVisits.map(async (v) => [v.id, await getExpenseCreateContext(v.id, v.completedDate ?? v.visitDate)] as const),
-  );
-  const expenseContexts = new Map(expenseContextEntries);
   const isPrinter = asset.category.code === "14";
 
   // ── ผู้เคยใช้งาน (past users) — สรุปช่วงการถือครองจาก movements ──

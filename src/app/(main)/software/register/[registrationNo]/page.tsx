@@ -49,6 +49,8 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
     prisma.auditLog.findMany({
       where: { entity: "software_register_entry", entityRef: registrationNo },
       orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
     }),
     getSignedUrls(entry.attachments.map((a) => a.filePath)),
   ]);

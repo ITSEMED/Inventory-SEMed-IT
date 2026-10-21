@@ -552,17 +552,19 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
         assetsUpdated++;
       }
 
-      await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `bulk import: เพิ่ม ${assetsCreated} แก้ไข ${assetsUpdated} อุปกรณ์` });
-      if (c.empCreates.length || c.empUpdates.length || c.empDeletes.length) {
-        await logAudit({ entity: "employee", action: "update", byEmail: email, summary: `bulk import: เพิ่ม ${c.empCreates.length} แก้ไข ${c.empUpdates.length} ลบ ${c.empDeletes.length} พนักงาน` });
-      }
-
       return { assetsCreated, assetsUpdated, employeesCreated: c.empCreates.length, employeesUpdated: c.empUpdates.length, employeesDeleted: c.empDeletes.length };
     // ทั้งก้อนนี้เขียนทีละแถวแบบ sequential (พนักงาน + อุปกรณ์ + movement ของอุปกรณ์ที่ถูกคืน
     // ตอนลบพนักงาน) ไฟล์จริงขนาด ~170 แถวยิงคำสั่งไปกว่าร้อยครั้ง พอบวก latency ของ Supabase
     // pooler ต่อครั้งแล้วชน default timeout ของ Prisma ที่ 5 วิพอดี (เจอจริง: 5043ms) แล้ว
     // rollback ทั้งไฟล์ — ตั้งให้ยาวพอสำหรับไฟล์เต็มทะเบียน เท่ากับ stocktake.ts ที่หนักพอกัน
     }, { timeout: 60_000, maxWait: 15_000 });
+
+    // logAudit เขียนผ่าน client หลัก — เรียกหลัง commit เท่านั้น (เดิมเรียกข้างใน $transaction ทำให้ 1 การนำเข้า
+    // ถือ 2 connection พร้อมกันบน pool 15 ช่อง และยังบันทึกไว้แม้ transaction จะ rollback ทีหลัง)
+    await logAudit({ entity: "asset", action: "update", byEmail: email, summary: `bulk import: เพิ่ม ${result.assetsCreated} แก้ไข ${result.assetsUpdated} อุปกรณ์` });
+    if (result.employeesCreated || result.employeesUpdated || result.employeesDeleted) {
+      await logAudit({ entity: "employee", action: "update", byEmail: email, summary: `bulk import: เพิ่ม ${result.employeesCreated} แก้ไข ${result.employeesUpdated} ลบ ${result.employeesDeleted} พนักงาน` });
+    }
 
     revalidatePath("/assets");
     // ตารางอุปกรณ์ครอบ unstable_cache — revalidatePath ข้างบนไม่ล้าง Data Cache ต้อง updateTag คู่กัน

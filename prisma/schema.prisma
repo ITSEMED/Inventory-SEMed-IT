@@ -660,6 +660,7 @@ model Asset {
   @@index([parentAssetId])
   @@index([floorRoomId])
   @@index([previousAssetIds], type: Gin)
+  @@index([vendorId])
   @@map("assets")
 }
 
@@ -1193,6 +1194,7 @@ model UpsBatteryReplacement {
 
   @@index([assetId])
   @@index([repairTicketId])
+  @@index([vendorId])
   @@map("ups_battery_replacements")
 }
 
@@ -1241,6 +1243,7 @@ model PrinterTonerReplacement {
 
   @@index([assetId])
   @@index([repairTicketId])
+  @@index([vendorId])
   @@map("printer_toner_replacements")
 }
 
@@ -1283,6 +1286,7 @@ model AssetComponent {
 
   @@index([assetId])
   @@index([status])
+  @@index([vendorId])
   @@map("asset_components")
 }
 
@@ -1458,6 +1462,8 @@ model AssetMovement {
   @@index([movementDate])
   @@index([createdAt])
   @@index([voidedAt])
+  @@index([toEmployeeId])
+  @@index([fromEmployeeId])
   @@map("asset_movements")
 }
 
@@ -1767,6 +1773,7 @@ model AssetLoan {
 
   @@index([assetId, startDate, endDate])
   @@index([requestGroupToken])
+  @@index([status, endDate])
   @@map("asset_loans")
 }
 
@@ -1975,6 +1982,7 @@ model RepairTicket {
   @@index([assetId])
   @@index([status])
   @@index([status, createdAt])
+  @@index([vendorId])
   @@map("repair_tickets")
 }
 
@@ -2051,6 +2059,7 @@ model MaintenanceVisit {
   @@index([assetId])
   @@index([status])
   @@index([visitDate])
+  @@index([vendorId])
   @@map("maintenance_visits")
 }
 
@@ -2325,6 +2334,7 @@ model RepairRequest {
   @@index([deletedAt])
   @@index([ipAddress])
   @@index([streamId])
+  @@index([streamId, status, deletedAt])
   @@map("repair_requests")
 }
 
@@ -2795,6 +2805,8 @@ model AuditLog {
   @@index([entity])
   @@index([createdAt])
   @@index([entity, createdAt])
+  @@index([entity, entityRef, createdAt])
+  @@index([entity, entityId, createdAt])
   @@map("audit_logs")
 }
 
@@ -3002,6 +3014,7 @@ model PmSchedule {
   @@index([status])
   @@index([dueDate])
   @@index([batchId])
+  @@index([assetId, status])
   @@map("pm_schedules")
 }
 
@@ -3397,6 +3410,9 @@ model StockTransaction {
   @@index([createdAt])
   @@index([repairTicketId])
   @@index([procurementRequestItemId])
+  @@index([vendorId])
+  @@index([departmentId])
+  @@index([employeeId])
   @@map("stock_transactions")
 }
 
@@ -3807,6 +3823,7 @@ model Expense {
   @@index([status])
   @@index([projectId])
   @@index([visitId])
+  @@index([vendorId])
   @@map("expenses")
 }
 

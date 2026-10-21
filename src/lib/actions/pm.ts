@@ -88,25 +88,19 @@ async function buildChecklistRows(input: {
 }
 
 /** เลขลำดับ PM สูงสุดที่มีจริง (max-based) — กันเลขซ้ำหลังลบ (count-based พัง) */
+// ให้ฐานข้อมูลหาค่าสูงสุดเองแล้วคืนแถวเดียว (เดิมโหลดเลข PM ทุกใบตั้งแต่เริ่มระบบมาไล่ในโค้ด)
+// เทียบเป็นตัวเลข ไม่ใช่ข้อความ — "PM-10000" ต้องมากกว่า "PM-9999"
 async function maxPmSeq(): Promise<number> {
-  const rows = await prisma.pmSchedule.findMany({ where: { pmNo: { startsWith: "PM-" } }, select: { pmNo: true } });
-  let max = 0;
-  for (const r of rows) {
-    const n = parseInt(r.pmNo.slice(3), 10);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return max;
+  const [row] = await prisma.$queryRaw<{ max: number | null }[]>`
+    SELECT MAX(CAST(SUBSTRING(pm_no FROM 4) AS INTEGER)) AS max FROM pm_schedules WHERE pm_no ~ '^PM-[0-9]{1,9}$'`;
+  return row?.max ?? 0;
 }
 const pmNoOf = (n: number) => `PM-${String(n).padStart(4, "0")}`;
 
 async function maxBatchSeq(): Promise<number> {
-  const rows = await prisma.pmBatch.findMany({ where: { batchNo: { startsWith: "PMB-" } }, select: { batchNo: true } });
-  let max = 0;
-  for (const r of rows) {
-    const n = parseInt(r.batchNo.slice(4), 10);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return max;
+  const [row] = await prisma.$queryRaw<{ max: number | null }[]>`
+    SELECT MAX(CAST(SUBSTRING(batch_no FROM 5) AS INTEGER)) AS max FROM pm_batches WHERE batch_no ~ '^PMB-[0-9]{1,9}$'`;
+  return row?.max ?? 0;
 }
 const batchNoOf = (n: number) => `PMB-${String(n).padStart(4, "0")}`;
 

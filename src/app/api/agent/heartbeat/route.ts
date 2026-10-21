@@ -55,29 +55,30 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // ถ้าแอดมินเคยกด "ขอสแกนข้อมูลล่าสุด" ไว้ (requestFullScan/requestFullScanAll) เคลียร์ flag
-    // ในทีเดียวกับ update นี้เลย (hand-off ครั้งเดียวแล้วรีเซ็ต เหมือน issuedSecret/latestVersion)
-    const before = await prisma.agentDevice.findUnique({ where: { deviceUid }, select: { forceFullScanRequestedAt: true } });
-    const forceFullScan = before?.forceFullScanRequestedAt != null;
-
     const device = await prisma.agentDevice.upsert({
       where: { deviceUid },
       update: {
         hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(),
         ...(ramUsedPercent !== undefined ? { ramUsedPercent } : {}),
         ...(cpuUsedPercent !== undefined ? { cpuUsedPercent } : {}),
-        ...(forceFullScan ? { forceFullScanRequestedAt: null } : {}),
       },
       create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent },
+      select: { id: true, forceFullScanRequestedAt: true },
     });
+
+    // ถ้าแอดมินเคยกด "ขอสแกนข้อมูลล่าสุด" ไว้ (requestFullScan/requestFullScanAll) ส่งต่อให้ Agent
+    // ครั้งเดียวแล้วรีเซ็ต (เหมือน issuedSecret/latestVersion) — ล้างเฉพาะตอนมี flag (นานๆ ครั้ง) ทางปกติ
+    // จึงไม่ต้องอ่านแถวก่อนอีกรอบ · เทียบกับค่าที่อ่านได้ กันไปล้างคำขอใหม่ที่แอดมินกดเข้ามาระหว่างนี้
+    const requestedAt = device.forceFullScanRequestedAt;
+    const forceFullScan = requestedAt != null;
+    if (requestedAt) {
+      await prisma.agentDevice.updateMany({ where: { id: device.id, forceFullScanRequestedAt: requestedAt }, data: { forceFullScanRequestedAt: null } });
+    }
 
     const hourBucket = new Date();
     hourBucket.setMinutes(0, 0, 0);
-    await prisma.agentHeartbeatBucket.upsert({
-      where: { deviceId_hourBucket: { deviceId: device.id, hourBucket } },
-      update: {},
-      create: { deviceId: device.id, hourBucket },
-    });
+    // INSERT … ON CONFLICT DO NOTHING คำสั่งเดียว (upsert ที่ update ว่างอาจกลายเป็นอ่าน+เขียน 2 รอบ)
+    await prisma.agentHeartbeatBucket.createMany({ data: [{ deviceId: device.id, hourBucket }], skipDuplicates: true });
 
     return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan });
   } catch (e) {
