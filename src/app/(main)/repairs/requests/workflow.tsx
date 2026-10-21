@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import type { RequestStatus } from "@prisma/client";
 import type { KanbanColumn } from "@/components/kanban/kanban-board";
+import { todayISOInThailand } from "@/lib/utils";
 import { COLUMNS, EDITABLE_STATUSES, columnOf, isOpenish, type Row } from "./shared";
 import {
   PROGRAMMER_COLUMNS,
@@ -64,9 +65,8 @@ export type RequestWorkflow = {
 
 /** อยู่ในเดือนเดียวกับตอนนี้ไหม (ฐานของ KPI รายเดือนคือ "ใบที่แจ้งเข้ามาในเดือนนั้น") */
 function createdThisMonth(r: Row, nowMs: number): boolean {
-  const c = new Date(r.createdAt);
-  const now = new Date(nowMs);
-  return c.getUTCFullYear() === now.getUTCFullYear() && c.getUTCMonth() === now.getUTCMonth();
+  // เดือนตามปฏิทินไทย (yyyy-mm) — เดิมเทียบเดือน UTC ทำให้ใบที่แจ้ง 00:00–06:59 น. ของวันที่ 1 ตกไปเดือนก่อน
+  return todayISOInThailand(new Date(r.createdAt)).slice(0, 7) === todayISOInThailand(new Date(nowMs)).slice(0, 7);
 }
 
 /** M2 — ปิดงานเกินเส้นตาย หรือยังไม่ปิดแล้วเลยเส้นตายไปแล้ว */

@@ -7,7 +7,7 @@ import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTon
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AssetHit } from "@/components/assets/asset-picker";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
-import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
+import { daysUntil, formatDate, todayISOInThailand, TH_TIME_ZONE } from "@/lib/utils";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -708,7 +708,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       type: "incident" as const,
       href: `/incidents/${i.id}`,
       title: i.title,
-      sub: [{ network: "Network", server: "Server", cloud: "Cloud" }[i.category], i.detectedAt.toLocaleDateString("th-TH")].filter(Boolean).join(" · "),
+      sub: [{ network: "Network", server: "Server", cloud: "Cloud" }[i.category], i.detectedAt.toLocaleDateString("th-TH", { timeZone: TH_TIME_ZONE })].filter(Boolean).join(" · "),
       score: scoreHit(q, [i.title, i.cause]),
       recency: i.detectedAt.getTime(),
     })),

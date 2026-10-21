@@ -1,4 +1,4 @@
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { NxFx } from "@/components/nx/nx-fx";
@@ -40,7 +40,8 @@ export default async function KpiRecordsReportPage({
   const { metricKey } = await params;
   const sp = await searchParams;
 
-  const data = await loadKpiYear(Number(sp.year) || new Date().getUTCFullYear(), { metricKey, withRecords: true });
+  // ปีปัจจุบันตามเวลาไทย (Vercel เป็น UTC — คืนวันที่ 31 ธ.ค. หลัง 17:00 น. ยังได้ปีเก่า)
+  const data = await loadKpiYear(Number(sp.year) || Number(todayISOInThailand().slice(0, 4)), { metricKey, withRecords: true });
   const metricYear = data.metrics.find((m) => m.metric.key === metricKey);
   if (!metricYear) notFound();
 

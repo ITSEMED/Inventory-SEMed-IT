@@ -37,8 +37,12 @@ export function BusinessHoursProvider({
         startMinute: value.startMinute,
         endMinute: value.endMinute,
         holidays: value.holidays,
+        // ช่วงพักต้องส่งต่อด้วย — เดิมตกหล่น ฝั่งเบราว์เซอร์นับ 12:00–13:00 เป็นเวลาทำการ (วันละ 480 แทน 420 นาที)
+        // แถบ SLA/เวลาคงเหลือบนหน้าจอจึงไม่ตรงกับเส้นตายที่ server คำนวณ
+        breakStartMinute: value.breakStartMinute,
+        breakEndMinute: value.breakEndMinute,
       }),
-    [value.workdays, value.startMinute, value.endMinute, value.holidays]
+    [value.workdays, value.startMinute, value.endMinute, value.holidays, value.breakStartMinute, value.breakEndMinute]
   );
   return <BusinessHoursContext value={cfg}>{children}</BusinessHoursContext>;
 }

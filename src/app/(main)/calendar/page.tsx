@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { CALENDAR_BACK, CALENDAR_KIND_META as KIND_META } from "@/lib/calendar-kinds";
 import { nxFontVars } from "@/styles/nx-fonts";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { TH_TIME_ZONE, thTodayDate } from "@/lib/utils";
 import { buildTodayCalendarEvents, type SimExpirySource } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
@@ -29,7 +29,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const { from, to } = calendarWindowRange(now);
 
   // ประกัน/ไลเซนส์: เอาเฉพาะที่ "ยังไม่หมด" — ที่หมดไปแล้วมีเป็นร้อย (หน้า /alerts รวมไว้แล้ว) ท่วมปฏิทินโดยไม่มีอะไรให้ลงมือ
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // "วันนี้" ตามเวลาไทยในรูปเดียวกับคอลัมน์ @db.Date (ประกัน/ไลเซนส์) — ไม่พึ่งเขตเวลาของเครื่อง
+  const startOfToday = thTodayDate(now);
   const futureFrom = startOfToday > from ? startOfToday : from;
 
   const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses, holidays, designs, projects, simRegister, mobileSims, networkSims, upsBatteries] = await Promise.all([

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { currentFiscalYearBE, parseDateInput, thTodayDate } from "@/lib/utils";
+import { currentFiscalYearBE, parseDateInput, thTodayDate, TH_TIME_ZONE } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
 import { cycleStepLabel, planPmCopy, suggestNextDate, type CopySkip } from "@/lib/pm-copy-plan";
@@ -176,7 +176,7 @@ export async function createPmSchedule(input: {
         select: { pmNo: true, dueDate: true },
       });
       if (existing) {
-        return { success: false, error: `เครื่องนี้มีแผน PM ${existing.pmNo} ค้างอยู่แล้ว (กำหนด ${existing.dueDate.toLocaleDateString("th-TH")}) — ปิดงานเดิมก่อนสร้างใหม่` };
+        return { success: false, error: `เครื่องนี้มีแผน PM ${existing.pmNo} ค้างอยู่แล้ว (กำหนด ${existing.dueDate.toLocaleDateString("th-TH", { timeZone: TH_TIME_ZONE })}) — ปิดงานเดิมก่อนสร้างใหม่` };
       }
     }
 

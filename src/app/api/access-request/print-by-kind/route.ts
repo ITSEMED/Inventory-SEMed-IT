@@ -36,7 +36,8 @@ export async function GET(req: Request) {
   if (yearParam) {
     const year = Number(yearParam);
     if (!Number.isInteger(year)) return NextResponse.json({ error: "year ไม่ถูกต้อง" }, { status: 400 });
-    dateRange = { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
+    // ขอบปีตามเวลาไทย (1 ม.ค. 00:00 น. ไทย = 31 ธ.ค. 17:00 UTC) — เดิมใช้ขอบ UTC ใบที่ยื่นคืนวันที่ 1 ม.ค. ก่อน 07:00 น. ตกไปปีก่อน
+    dateRange = { gte: new Date(`${year}-01-01T00:00:00+07:00`), lt: new Date(`${year + 1}-01-01T00:00:00+07:00`) };
   }
 
   const rows = await prisma.accessRequest.findMany({

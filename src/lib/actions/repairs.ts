@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
-import { parseDateInput, thTodayDate } from "@/lib/utils";
+import { parseDateInput, thTodayDate, todayISOInThailand } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
@@ -50,7 +50,7 @@ function revalidateRepairs() {
  * รับ tx ได้ เพื่ออ่านค่าภายในทรานแซกชันเดียวกับตอน create → กัน race
  */
 async function nextTicketNo(client: Prisma.TransactionClient | typeof prisma = prisma): Promise<string> {
-  const year = new Date().getFullYear() + 543; // พ.ศ.
+  const year = Number(todayISOInThailand().slice(0, 4)) + 543; // พ.ศ. ตามเวลาไทย (Vercel เป็น UTC — 1 ม.ค. ก่อน 07:00 น. เคยได้ปีเก่า)
   const prefix = `RP-${year}-`;
   const rows = await client.repairTicket.findMany({ where: { ticketNo: { startsWith: prefix } }, select: { ticketNo: true } });
   let max = 0;

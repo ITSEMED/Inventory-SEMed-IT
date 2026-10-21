@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
-import { addBusinessMinutes, businessMinutesBetween } from "@/lib/business-hours";
+import { addBusinessMinutes, businessMinutesBetween, minutesPerDay } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
@@ -10,7 +10,7 @@ import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { isRequestOverdue, REQUEST_CLOCK_STOPPED_STATUSES, type OverdueRequestInput } from "@/lib/request-overdue";
 import { DESIGN_STATUS_META, DESIGN_STATUS_ORDER } from "@/lib/design/status";
 import { TH_TIME_ZONE } from "@/lib/utils";
-import { monthKeyTh, trailingMonthKeysTh, type ReportRange } from "@/lib/report-range";
+import { monthKeyTh, trailingMonthKeysTh, trailingMonthsRangeTh, type ReportRange } from "@/lib/report-range";
 import {
   loadStreamSlaMinutes,
   computeAllStreamSla,
@@ -140,6 +140,8 @@ export type RequestsTabData = {
 };
 
 export type ServiceDeskOverview = {
+  /** นาทีทำการต่อวันจากค่าตั้งจริง (minutesPerDay) — ให้หน้าจอแปลงนาทีเป็น "วัน ชม." ตรงกับเวลาทำการ ไม่ใช่ 420 ตายตัว */
+  minutesPerDay: number;
   streams: StreamStat[];
   design: DesignStat;
   totals: { open: number; overdue: number; unassigned: number; newToday: number; finished: number };
@@ -260,11 +262,9 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
   const cutNow = new Date(now - rangeLengthMs);
   const prevSince = new Date(now - 2 * rangeLengthMs);
 
-  // กราฟ SLA รายเดือนคงที่ 6 เดือนเสมอ (ไม่ผูก range) — คำนวณ anchor จาก "วันนี้" ตรง ๆ
-  const trendAnchor = new Date(now);
-  trendAnchor.setDate(1);
-  trendAnchor.setMonth(trendAnchor.getMonth() - (TREND_MONTHS - 1));
-  const trendSince = trendAnchor;
+  // กราฟ SLA รายเดือนคงที่ 6 เดือนเสมอ (ไม่ผูก range) — 00:00 น. เวลาไทยของวันที่ 1 ของเดือนแรก
+  // (เดิม setDate/setMonth ตามเวลาเครื่อง + ติดเวลาของวันนี้มาด้วย ทำให้เดือนแรกของกราฟขาดแถวช่วงต้นเดือน)
+  const trendSince = trailingMonthsRangeTh(TREND_MONTHS, nowDate).from;
 
   // ขอบเขตล่างของ query "ใบที่จบแล้ว" ต้องครอบทั้ง 3 ความต้องการพร้อมกัน: กราฟ 6 เดือน (trendSince),
   // เทียบความเร็วช่วงก่อนหน้า (prevSince), และนับ "จบแล้วในช่วงที่เลือก" ตามปฏิทินจริง (range.from) —
@@ -596,6 +596,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
 
   const streamList = [...stats.values()];
   return {
+    minutesPerDay: minutesPerDay(bh.config),
     streams: streamList,
     design,
     totals: {

@@ -31,7 +31,8 @@ import { parseTicketConfig, TICKET_DEFAULTS, SLA_MAX_MINUTES } from "./ticket-co
 test("parseTicketConfig: ไม่มีค่าเลย = ค่าเริ่มต้น (นาที) เท่าเดิมกับที่เคยเป็นชั่วโมง", () => {
   const c = parseTicketConfig({});
   assert.deepEqual(c.slaResolveMinutes, { high: 240, medium: 1440, low: 4320 });
-  assert.deepEqual(c.slaRespondMinutes, { high: 60, medium: 240, low: 480 });
+  // ตอบรับ = ค่าที่ผู้ใช้กำหนด IT 60/120/240 (เดิม 60/240/480 ไม่ตรงกับ CLAUDE.md)
+  assert.deepEqual(c.slaRespondMinutes, { high: 60, medium: 120, low: 240 });
   assert.equal(c.slaDefaultMinutes, 1440);
   assert.deepEqual(TICKET_DEFAULTS.slaResolveMinutes, c.slaResolveMinutes);
 });

@@ -280,7 +280,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   const STATUS_TH: Record<string, string> = { ok: "ใช้งานได้", warn: "ใกล้หมดอายุ", refresh: "ควรเปลี่ยน" };
   const excelRows = [...depRows].sort((a, b) => b.lifeRatio - a.lifeRatio).map((r) => ({
     "Asset ID": r.assetId, "อุปกรณ์": r.deviceName ?? r.brand ?? "", "หมวด": r.categoryName,
-    "ราคาซื้อ": r.purchasePrice ?? "", "วันที่ได้มา": r.dateAdded ? new Date(r.dateAdded).toLocaleDateString("th-TH") : "",
+    "ราคาซื้อ": r.purchasePrice ?? "", "วันที่ได้มา": r.dateAdded ? new Date(r.dateAdded).toLocaleDateString("th-TH", { timeZone: TH_TIME_ZONE }) : "",
     "มูลค่าคงเหลือ(NBV)": Math.round(r.nbv), "อายุใช้ไป(%)": Math.round(r.lifeRatio * 100), "สถานะ": STATUS_TH[r.status] ?? r.status,
   }));
 

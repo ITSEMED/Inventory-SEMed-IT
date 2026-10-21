@@ -50,7 +50,7 @@ import { buildMttrReport } from "@/lib/utils/mttr";
 import { AssetRepairTrendChart } from "@/components/assets/lazy-charts";
 import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-table";
 import { AUDIT_ACTION_LABEL } from "@/components/audit/audit-trail-list";
-import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
+import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName, daysUntil } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
@@ -343,7 +343,8 @@ export default async function AssetDetailPage({ params, searchParams }: { params
   const allRepairTickets = asset.repairTickets.map((t) => ({ id: t.id, ticketNo: t.ticketNo }));
 
   // ประกันรายชิ้นส่วน (คอม) — แยกจากประกันตัวเครื่อง เพราะแต่ละชิ้น (SSD/RAM/…) ประกันคนละเวลา
-  const daysTo = (d: Date) => Math.round((new Date(new Date(d).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  // วันตามปฏิทินไทย (toDateString เดิมขึ้นกับเขตเวลาของเครื่อง — Vercel เป็น UTC)
+  const daysTo = (d: Date) => daysUntil(d) ?? 0;
   const componentWarranties = asset.components
     .filter((c) => c.status === "active" && c.warrantyEnd)
     .map((c) => ({ id: c.id, label: COMPONENT_LABEL[c.componentType] ?? c.componentType, serialNo: c.serialNo, warrantyEnd: c.warrantyEnd!, daysLeft: daysTo(c.warrantyEnd!) }))

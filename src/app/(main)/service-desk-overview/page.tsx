@@ -109,7 +109,7 @@ function Skeleton() {
 async function OverviewData({ range, tab, streamFilter, query }: { range: ReportRange; tab: Tab; streamFilter: string | null; query: string }) {
   const data = await loadServiceDeskOverview(range);
   if (tab === "requests") {
-    return <AllRequestsTable data={data.requestsTab} streamFilter={streamFilter} query={query} rangeLabel={range.label} />;
+    return <AllRequestsTable data={data.requestsTab} perDay={data.minutesPerDay} streamFilter={streamFilter} query={query} rangeLabel={range.label} />;
   }
 
   const { streams, design, totals, urgent, workload, intake, intakeUnit, intakeMax, slaTrend, speed, topDepartments } = data;
@@ -160,8 +160,8 @@ async function OverviewData({ range, tab, streamFilter, query }: { range: Report
             <em>เฉลี่ย {(intakeTotal / Math.max(1, intake.length)).toFixed(1)} ใบต่อ{INTAKE_UNIT_LABEL[intakeUnit]}</em>
           </div>
           <div className="nxsd-kpi"><span>ปิดงานแล้ว</span><b>{totals.finished}<small>ใบ</small></b><em>ค้างอยู่ตอนนี้ {totals.open} ใบ</em></div>
-          <SpeedCell label="ตอบรับเฉลี่ย" value={speed.respondMinutes} prev={speed.prevRespondMinutes} sample={speed.respondSample} prevSample={speed.prevRespondSample} />
-          <SpeedCell label="ปิดงานเฉลี่ย" value={speed.resolveMinutes} prev={speed.prevResolveMinutes} sample={speed.resolveSample} prevSample={speed.prevResolveSample} />
+          <SpeedCell perDay={data.minutesPerDay} label="ตอบรับเฉลี่ย" value={speed.respondMinutes} prev={speed.prevRespondMinutes} sample={speed.respondSample} prevSample={speed.prevRespondSample} />
+          <SpeedCell perDay={data.minutesPerDay} label="ปิดงานเฉลี่ย" value={speed.resolveMinutes} prev={speed.prevResolveMinutes} sample={speed.resolveSample} prevSample={speed.prevResolveSample} />
         </div>
       </section>
 
@@ -284,15 +284,17 @@ function WorkloadBar({ row: w, max }: { row: WorkloadRow; max: number }) {
  * เวลาเฉลี่ยหนึ่งค่า + ทิศทางเทียบกับช่วงก่อนหน้าที่ยาวเท่ากัน — เร็วขึ้น (ตัวเลขลดลง) = ดี
  * ซ่อน % เทียบเมื่อกลุ่มตัวอย่างฝั่งใดฝั่งหนึ่งน้อยกว่า 5 ใบ (% ที่ได้ไม่มีความหมาย แสดง "จาก N ใบ" แทน)
  */
-function SpeedCell({ label, value, prev, sample, prevSample }: {
+function SpeedCell({ label, value, prev, sample, prevSample, perDay }: {
   label: string; value: SpeedStat["respondMinutes"]; prev: number | null; sample: number; prevSample: number;
+  /** นาทีทำการต่อวันจากค่าตั้งจริง — ไม่ส่ง = fmtBusinessMinutes ใช้ 420 ตายตัว */
+  perDay: number;
 }) {
   const enough = sample >= 5 && prevSample >= 5;
   const delta = enough && value !== null && prev !== null && prev > 0 ? ((value - prev) / prev) * 100 : null;
   return (
     <div className="nxsd-kpi">
       <span>{label}</span>
-      {value === null ? <b>—</b> : <Duration text={fmtBusinessMinutes(value)} />}
+      {value === null ? <b>—</b> : <Duration text={fmtBusinessMinutes(value, perDay)} />}
       {sample === 0 ? <em>ไม่มีข้อมูลในช่วงนี้</em>
         : delta === null || Math.abs(delta) < 1 ? <em>นับเวลาทำการ · จาก {sample} ใบ</em>
         : <em className={delta < 0 ? "up" : "down"}>{delta < 0 ? `เร็วขึ้น ${Math.abs(Math.round(delta))}%` : `ช้าลง ${Math.round(delta)}%`} · จาก {sample} ใบ</em>}

@@ -45,7 +45,9 @@ const DEFAULT_STATUS_LABELS: Record<StatusKey, string> = {
 export const TICKET_DEFAULTS: TicketConfig = {
   slaResolveMinutes: { high: 4 * 60, medium: 24 * 60, low: 72 * 60 },
   slaDefaultMinutes: 24 * 60,
-  slaRespondMinutes: { high: 60, medium: 4 * 60, low: 8 * 60 },
+  // ตอบรับ = ค่าที่ผู้ใช้กำหนด (CLAUDE.md "ค่า SLA ที่ผู้ใช้กำหนด ห้ามเปลี่ยน": IT 60/120/240) — ใช้เฉพาะตอนไม่มีค่าในฐานข้อมูล
+  // (เดิม 60/240/480 ไม่ตรงกับค่าจริง)
+  slaRespondMinutes: { high: 60, medium: 120, low: 240 },
   maxFiles: 3,
   retentionDays: 90,
   discordEnabled: true,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cn, TH_TIME_ZONE, employeeDisplayName } from "@/lib/utils";
+import { cn, TH_TIME_ZONE, employeeDisplayName, daysUntil } from "@/lib/utils";
 import { Shield, ShieldOff, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";
 import { OpenRepairChip } from "./open-repair-chip";
@@ -141,7 +141,8 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
   const badge = config.typeBadge?.(r) ?? null;
   const chips = config.chips(r, nowMs);
   const warExpired = isExpired(r.warrantyEnd, nowMs);
-  const warLeft = r.warrantyEnd && !warExpired ? Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / 86_400_000) : null;
+  // นับเป็นวันตามปฏิทินไทย (daysUntil) — Math.ceil ของชั่วโมงที่เหลือคลาดได้ 1 วันตามเวลาที่เปิดหน้า
+  const warLeft = r.warrantyEnd && !warExpired ? daysUntil(r.warrantyEnd, new Date(nowMs)) : null;
 
   return (
     // border-border/50 เดิมจาง (~1.05:1 บน light mode — มองไม่เห็นจริง) และ rounded-xl ทุกแถว

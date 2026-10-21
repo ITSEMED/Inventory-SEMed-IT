@@ -15,7 +15,7 @@ import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests
 import { Tag } from "@/components/settings/nx-data-parts";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import type { RepairOutcome } from "@prisma/client";
-import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business-hours";
+import { businessMinutesBetween, minutesPerDay, type BusinessHoursConfig } from "@/lib/business-hours";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
 import type { PreparedBy } from "@/lib/export/report-specs";
@@ -355,7 +355,7 @@ export function RepairRequestsReport({
             label: "ทันกำหนด SLA (M2)", value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`,
             tone: sla.pct == null ? undefined : sla.pct >= 90 ? "ok" : sla.pct >= 70 ? "warn" : "critical",
           },
-          { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes) },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes, minutesPerDay(businessHoursConfig)) },
         ],
         charts: [
           ...(byMonthPdf.length ? [{ type: "column" as const, heading: "คำร้องเปิดใหม่รายเดือน", items: byMonthPdf.map((m) => ({ name: m.label, count: m.n })) }] : []),
@@ -408,7 +408,7 @@ export function RepairRequestsReport({
       sub: sla.total != null ? `${sla.ontime}/${sla.total} ใบ${sla.waiting > 0 ? ` · รอผล ${sla.waiting}` : ""}` : undefined,
     },
     {
-      label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes), cls: " md",
+      label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes, minutesPerDay(businessHoursConfig)), cls: " md",
       sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined,
     },
   ];

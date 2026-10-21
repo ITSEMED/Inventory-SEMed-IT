@@ -34,8 +34,10 @@ const slaShort = (label: string) => label.split(" — ")[0].replace("เสร�
  * (?streamFilter=) ไม่ใช้ client state เพื่อไม่ต้อง serialize Date ข้าม server/client boundary
  * ธีม nx: จอคอมเป็นตารางเส้นบาง · จอแคบ (≤860px) แถวละการ์ด แตะได้ทั้งใบ (ลิงก์เลขที่ขยายคลุมทั้งแถว)
  */
-export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
+export function AllRequestsTable({ data, streamFilter, query, rangeLabel, perDay }: {
   data: RequestsTabData;
+  /** นาทีทำการต่อวันจากค่าตั้งจริง (ServiceDeskOverview.minutesPerDay) */
+  perDay: number;
   streamFilter: string | null;
   /** query string ของช่วงเวลา (period/from/to) ที่ต้องคงไว้ตอนกดกรอง — ขึ้นต้นด้วย & เสมอถ้าไม่ว่าง */
   query: string;
@@ -111,7 +113,7 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
                 const status = <span className="nxsd-tag" style={cvar(finished ? "var(--nx-muted)" : "var(--nx-warn)")}>{r.statusLabel}</span>;
                 const sla = <span className="nxsd-tag" style={cvar(slaTone(r.slaOutcomeLabel))} title={r.slaOutcomeLabel}>{slaShort(r.slaOutcomeLabel)}</span>;
                 const date = formatDate(r.createdAt);
-                const dur = r.durationMinutes != null ? fmtBusinessMinutes(r.durationMinutes) : null;
+                const dur = r.durationMinutes != null ? fmtBusinessMinutes(r.durationMinutes, perDay) : null;
                 return (
                   <tr key={`${r.kind}-${r.id}`}>
                     <td><Link href={r.href} className="no" translate="no">{r.requestNo}</Link></td>

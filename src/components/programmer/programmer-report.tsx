@@ -7,10 +7,10 @@ import { Tag } from "@/components/settings/nx-data-parts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
-import { businessMinutesBetween } from "@/lib/business-hours";
+import { businessMinutesBetween, minutesPerDay } from "@/lib/business-hours";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { CHART_TONE, seriesSlots, slotOf } from "@/lib/chart-colors";
-import { resolveRange, trailingMonthKeysTh } from "@/lib/report-range";
+import { resolveRange, trailingMonthKeysTh, trailingMonthsRangeTh } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
 import { PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
 import { slaPercent } from "@/lib/kpi/compute";
@@ -127,9 +127,8 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
   // ไม่ผูกกับ range ที่เลือก เพราะเป็นคนละคำถาม ("แนวโน้มระยะยาว" vs "ตัวเลขของช่วงที่เลือกตอนนี้")
   const monthKeys = trailingMonthKeysTh(6);
   const trendFrom = new Date(range.from);
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setDate(1);
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+  // 00:00 น. เวลาไทยของวันที่ 1 เมื่อ 5 เดือนก่อน — ชุดเดียวกับ monthKeys ด้านบน (เดิมคิดตามเวลาเครื่อง + ติดเวลาของวันนี้)
+  const sixMonthsAgo = trailingMonthsRangeTh(6).from;
   const trendQueryFrom = trendFrom < sixMonthsAgo ? trendFrom : sixMonthsAgo;
   const trendRows = trendQueryFrom < range.from
     ? await prisma.repairRequest.findMany({
@@ -168,8 +167,8 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
     slaPct, slaOntime: slaResult?.inputs.ontime ?? null, slaTotal: slaResult?.inputs.total ?? null,
     slaWaiting: slaResult ? (slaResult.extras?.find((e) => e.key === "waiting")?.value ?? 0) : 0,
     combinedSlaPct: combined.pct, combinedSlaOntime: combined.ontime, combinedSlaTotal: combined.total,
-    avgRespondText: avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond),
-    avgResolveText: avgResolve == null ? "—" : fmtBusinessMinutes(avgResolve),
+    avgRespondText: avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond, minutesPerDay(bh.config)),
+    avgResolveText: avgResolve == null ? "—" : fmtBusinessMinutes(avgResolve, minutesPerDay(bh.config)),
     avgRatingText: null,
     monthlyTrend,
     byDepartment,
@@ -238,7 +237,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
         </section>
         <section className="nx-card nx-still nxdm-tile">
           <h3>เวลาตอบรับเฉลี่ย</h3>
-          <strong className="md">{avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond)}</strong>
+          <strong className="md">{avgRespond == null ? "—" : fmtBusinessMinutes(avgRespond, minutesPerDay(bh.config))}</strong>
           <small>{`จาก ${respondedRows.length} ใบ`}</small>
         </section>
       </div>

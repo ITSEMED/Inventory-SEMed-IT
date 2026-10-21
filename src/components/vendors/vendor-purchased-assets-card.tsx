@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/data-table";
-import { formatDate, formatCurrency, cn } from "@/lib/utils";
+import { formatDate, formatCurrency, cn, daysUntil } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 
 // เกณฑ์ที่เริ่มโชว์ช่องค้นหา — ร้านที่ขายของให้เยอะ (บ่อยครั้งคือร้านหลัก) กลายเป็นการ์ดยาวไล่สายตาไม่จบ
@@ -25,7 +25,8 @@ const WARRANTY_SOON_DAYS = 90;
 
 function warrantyState(warrantyEnd: string | null, nowMs: number): { kind: "none" | "active" | "soon" | "expired"; days: number | null } {
   if (!warrantyEnd) return { kind: "none", days: null };
-  const days = Math.ceil((new Date(warrantyEnd).getTime() - nowMs) / 86400000);
+  // นับเป็นวันตามปฏิทินไทย — Math.ceil ของชั่วโมงที่เหลือคลาดได้ 1 วันตามเวลาที่เปิดหน้า
+  const days = daysUntil(warrantyEnd, new Date(nowMs)) ?? 0;
   if (days < 0) return { kind: "expired", days };
   if (days <= WARRANTY_SOON_DAYS) return { kind: "soon", days };
   return { kind: "active", days };

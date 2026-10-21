@@ -24,6 +24,7 @@ import { escalateRequestToIncident } from "@/lib/actions/incidents";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { useBusinessHours } from "@/components/business-hours-provider";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
+import { minutesPerDay } from "@/lib/business-hours";
 import { formatTrackToken } from "@/lib/track-token";
 import { IMPACT_META, URGENCY_META, computePriority, type PriorityLevel } from "@/lib/request-priority";
 import {
@@ -443,7 +444,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </div>
                 {/* เวลาที่นาฬิกาหยุดเพราะรอของ — กำหนดข้างบนรวมค่านี้ไว้แล้ว บอกไว้ให้เห็นว่าทำไมกำหนดถึงเลื่อนออกไป */}
                 {(request.pausedMinutes ?? 0) > 0 && (
-                  <div><dt>หยุดนาฬิการอของ</dt><dd>{fmtBusinessMinutes(request.pausedMinutes ?? 0)}</dd></div>
+                  <div><dt>หยุดนาฬิการอของ</dt><dd>{fmtBusinessMinutes(request.pausedMinutes ?? 0, minutesPerDay(bh))}</dd></div>
                 )}
                 {/* งวด KPI ของใบนี้ + ผลเบื้องต้นตามกฎ 3 กองของ M2 (ตัวเลขจริงคำนวณที่ lib/kpi/compute.ts เท่านั้น) */}
                 <div>
