@@ -81,7 +81,7 @@
 .nxvt-inline > div { flex: 1 1 200px; min-width: 0; }
 .nxvt-done { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
 .nxvt-done .res { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.nxvt-sign { display: block; width: 180px; max-width: 100%; height: 64px; object-fit: contain; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: #e9ebef; padding: 4px; }
+.nasx .nxvt-sign, .nxvt-sign { display: block; width: 180px; max-width: 100%; height: 64px; object-fit: contain; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: #e9ebef; padding: 4px; }
 
 /* การ์ดข้าง */
 .nxvt .nxr-kv dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 4px; }

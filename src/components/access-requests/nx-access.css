@@ -212,7 +212,7 @@
 }
 
 .nxp-err { color: var(--nx-crit); font-size: 13.5px; font-weight: 500; }
-.nxp-sig { display: block; height: 64px; max-width: 100%; padding: 4px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: #fff; }
+.nasx .nxp-sig, .nxp-sig { display: block; width: 220px; height: 64px; max-width: 100%; padding: 4px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: #fff; }
 .nxp-who b a { color: inherit; text-decoration: none; }
 .nxp-who b a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .nxp-sk-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }

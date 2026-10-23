@@ -1,28 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-/** ปุ่มรูปย่อที่กดแล้วขยายเต็มจอ — ใช้กับรูปที่ thumbnail เล็กเกินไปจนดูรายละเอียดไม่ได้ (เช่น ลายเซ็น) */
-export function ImageLightbox({ src, alt, className }: { src: string; alt: string; className?: string }) {
+/** ปุ่มรูปย่อที่กดแล้วขยายเต็มจอ — ใช้กับรูปที่ thumbnail เล็กเกินไปจนดูรายละเอียดไม่ได้ (เช่น ลายเซ็น)
+ *  ภาพขยายวางบนพื้นขาวเสมอ: ลายเซ็นเป็น PNG พื้นใสหมึกเข้ม บนพื้นการ์ดของโหมดมืดจะมองไม่เห็นหมึก
+ *  และยืดให้กว้างอย่างน้อยเท่ากล่อง (ไฟล์ลายเซ็นกว้างแค่ ~300px ถ้าคงขนาดจริงจะแทบไม่ใหญ่ขึ้น) */
+export function ImageLightbox({ src, alt, className, caption }: { src: string; alt: string; className?: string; caption?: string }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const trigger = triggerRef.current;
+    closeRef.current?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      trigger?.focus();
+    };
   }, [open]);
 
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`ขยายรูป: ${alt}`}
+        title="กดเพื่อขยาย"
         className={className ? `${className} cursor-zoom-in transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40` : undefined}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -33,15 +44,16 @@ export function ImageLightbox({ src, alt, className }: { src: string; alt: strin
           role="dialog"
           aria-modal="true"
           aria-label={alt}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 p-6 backdrop-blur-md data-[state=open]:animate-in data-[state=open]:fade-in-0"
+          className="pointer-events-auto fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-background/90 p-4 backdrop-blur-md data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:p-6"
           data-state="open"
           onClick={() => setOpen(false)}
         >
           <button
+            ref={closeRef}
             type="button"
             onClick={() => setOpen(false)}
             aria-label="ปิด"
-            className="absolute right-4 top-4 rounded-lg p-2 text-foreground/80 hover:bg-foreground/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-foreground/80 hover:bg-foreground/[0.08] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -49,9 +61,11 @@ export function ImageLightbox({ src, alt, className }: { src: string; alt: strin
           <img
             src={src}
             alt={alt}
-            className="max-h-full max-w-full rounded-xl border border-border bg-card object-contain shadow-2xl"
+            className="max-h-[calc(100%-4rem)] w-[min(100%,720px)] rounded-xl border border-border object-contain p-3 shadow-2xl"
+            style={{ background: "#fff" }}
             onClick={(e) => e.stopPropagation()}
           />
+          {caption && <p className="max-w-[720px] text-center text-sm text-foreground/80" onClick={(e) => e.stopPropagation()}>{caption}</p>}
         </div>,
         document.body
       )}

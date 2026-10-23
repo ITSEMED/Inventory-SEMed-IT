@@ -31,6 +31,7 @@ import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSystemOption, AccessSystemOptionVariant, AccessProvisionTask, AccessRequestAccount, Employee, Department } from "@prisma/client";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 import "@/components/access-requests/nx-access.css";
 import "@/components/pm/nx-pm-dialogs.css";
 import "@/components/access-requests/nx-access-link.css";
@@ -362,8 +363,8 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
               {requesterSignatureUrl && (
                 <>
                   <h2>ลายเซ็นผู้ขอ (ตอนส่งฟอร์ม)</h2>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- signed URL อายุสั้นจาก Storage ไม่ผ่าน next/image */}
-                  <img src={requesterSignatureUrl} alt="ลายเซ็นผู้ขอ" className="nxp-sig" />
+                  {/* signed URL อายุสั้นจาก Storage — ImageLightbox ใช้ <img> ตรง ไม่ผ่าน next/image */}
+                  <ImageLightbox src={requesterSignatureUrl} alt="ลายเซ็นผู้ขอ" caption={fullName ? `ลายเซ็นของ ${fullName}` : undefined} className="nxp-sig" />
                 </>
               )}
             </section>

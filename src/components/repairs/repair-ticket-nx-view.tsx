@@ -19,6 +19,7 @@ import { RepairEditDialog, type RepairEditInit } from "@/components/repairs/repa
 import { RepairPartsCard, type IssuedPart } from "@/components/repairs/repair-parts-card";
 import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
 import type { RailStep, RepairHero } from "@/lib/repair-ticket-view";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "./nx-repair-ticket.css";
@@ -380,8 +381,7 @@ export function RepairTicketNxView({ data: t, rcaSlot }: { data: RepairTicketVie
                     <div><dt>ผู้รับคืน</dt><dd className={t.result.by ? undefined : "dim"}>{t.result.by ?? "ไม่ได้ระบุ"}{t.result.at && <small>{t.result.at}</small>}</dd></div>
                     {t.result.wipe && <div><dt>วิธีล้าง/ทำลายข้อมูล</dt><dd>{t.result.wipe}</dd></div>}
                     {t.result.signatureUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <div><dt>ลายเซ็นผู้รับคืน</dt><dd><img className="nxvt-sign" src={t.result.signatureUrl} alt={`ลายเซ็นของ ${t.result.by ?? "ผู้รับคืน"}`} /></dd></div>
+                      <div><dt>ลายเซ็นผู้รับคืน</dt><dd><ImageLightbox className="nxvt-sign" src={t.result.signatureUrl} alt={`ลายเซ็นของ ${t.result.by ?? "ผู้รับคืน"}`} caption={t.result.at ? `${t.result.by ?? "ผู้รับคืน"} · ${t.result.at}` : undefined} /></dd></div>
                     )}
                   </dl>
                   {t.result.text
