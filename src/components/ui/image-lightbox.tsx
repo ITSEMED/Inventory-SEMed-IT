@@ -34,7 +34,7 @@ export function ImageLightbox({ src, alt, className, caption }: { src: string; a
         onClick={() => setOpen(true)}
         aria-label={`ขยายรูป: ${alt}`}
         title="กดเพื่อขยาย"
-        className={className ? `${className} cursor-zoom-in transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40` : undefined}
+        className={className ? `nx-zoom ${className} cursor-zoom-in transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40` : undefined}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} className="h-full w-full object-contain" />

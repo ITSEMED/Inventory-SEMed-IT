@@ -358,10 +358,11 @@
 }
 .nasx .nxr-detail [role="combobox"] { min-height: 44px; padding-inline: 14px; }
 .nasx .nxr-detail [role="combobox"]:hover { background: rgb(var(--nx-w) / 0.08); }
-.nasx .nxr-detail .nx-card button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) {
+/* .nx-zoom = ปุ่มรูปย่อของ ImageLightbox (กรอบลายเซ็น) ต้องคงพื้นขาวและขนาดของตัวเอง ไม่ใช่ปุ่มแคปซูล */
+.nasx .nxr-detail .nx-card button:not(.nxr-do):not(.nx-zoom):not([role="combobox"]):not([role="checkbox"]) {
   min-height: 40px; padding-inline: 18px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 13.5px;
 }
-.nasx .nxr-detail .nx-card button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nasx .nxr-detail .nx-card button:not(.nxr-do):not(.nx-zoom):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
 .nasx .nxr-detail .nx-card .nxr-danger { border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
 .nasx .nxr-detail .text-xs, .nasx .nxr-detail .text-2xs { font-size: 13px; }
 /* ตาราง: ชื่อผู้รับผิดชอบเต็มไม่ถูกตัด */
