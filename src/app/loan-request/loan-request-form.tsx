@@ -13,17 +13,23 @@ import { Field } from "@/components/ui/field";
 import { SignatureField } from "@/components/public/signature-field";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
+import { addDaysISO, formatRangeTH, overlapping, suggestFreeWindow } from "@/lib/loans/booking-ranges.pure";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 /** ช่องของฟอร์มนี้สูงและตัวอักษรเท่าฟอร์มแจ้งซ่อม กราฟิก เบิก (inputClass ของฟอร์มเหล่านั้น) */
 const CONTROL = "h-auto px-3.5 py-3 text-base";
 
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** คำอธิบายใต้ปฏิทินว่าวันที่ปิดเป็นคิวของเครื่องไหน */
+function bookedNote(picked: LoanableAsset[]): string | undefined {
+  const tags = picked.filter((a) => a.bookings.length > 0).map((a) => a.deviceName ?? a.assetId);
+  return tags.length ? `มีคนจองแล้ว เลือกไม่ได้ · ${tags.join(", ")}` : undefined;
 }
 
-export function LoanRequestForm({ assets, departments, employees }: { assets: LoanableAsset[]; departments: DepartmentOption[]; employees: EmployeeOption[] }) {
+/**
+ * today = "วันนี้" ตามเวลาไทยที่ server คิดส่งมา (yyyy-mm-dd) — เดิมคิดจากนาฬิกาเบราว์เซอร์ ซึ่งตอน render ฝั่ง server
+ * (Vercel = UTC) ช่วง 00:00–06:59 น. ได้วันที่ของเมื่อวาน
+ */
+export function LoanRequestForm({ assets, departments, employees, today }: { assets: LoanableAsset[]; departments: DepartmentOption[]; employees: EmployeeOption[]; today: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{
     created: { loanNo: string; assetLabel: string; deviceName?: string | null }[];
@@ -54,10 +60,31 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     if (deptId) setDepartmentId(deptId);
   }
   const [purpose, setPurpose] = useState("");
-  const [startDate, setStartDate] = useState(todayISO());
+  const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // คิวจองของเครื่องที่เลือก (แบบ A — docs/mockups/loan-booking-calendar-nx-minimal.html)
+  // ปฏิทิน "วันที่จะใช้" ปิดวันที่เครื่องใดเครื่องหนึ่งที่เลือกติดคิว · "วันที่คืน" ปิดถึงวันก่อนคิวถัดไป
+  // จึงลากช่วงคร่อมคิวไม่ได้ · ที่ยังชนได้ (เลือกวันก่อนแล้วค่อยเพิ่มเครื่อง) เตือนใต้ช่องวันที่ทันที
+  const picked = assets.filter((a) => assetIds.has(a.id));
+  const bookedRanges = picked.flatMap((a) => a.bookings);
+  const nextBookingAfterStart = startDate
+    ? bookedRanges.filter((r) => r.from > startDate).reduce<string | null>((m, r) => (m === null || r.from < m ? r.from : m), null)
+    : null;
+  const rangeEnd = endDate && endDate >= startDate ? endDate : startDate;
+  const clashes = startDate
+    ? picked.flatMap((a) => {
+        const hit = overlapping(a.bookings, startDate, rangeEnd);
+        return hit.length ? [{ asset: a, ranges: hit }] : [];
+      })
+    : [];
+  const suggestion = clashes.length ? suggestFreeWindow(picked.map((a) => a.bookings), startDate, rangeEnd) : null;
+  // ชนหมดแล้ว → ล้างธงผิดพลาดของรอบกดส่งก่อน ไม่งั้นชนครั้งใหม่จะขึ้นสีผิดพลาดทันทีทั้งที่ยังไม่ได้กดส่ง
+  if (clashes.length === 0 && errors.dates) setErrors(({ dates: _dates, ...rest }) => rest);
+  const currentYear = Number(today.slice(0, 4));
+  const deviceTag = (a: LoanableAsset) => a.deviceName ?? a.assetId;
 
 
 
@@ -80,6 +107,8 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     if (!startDate) next.startDate = "กรุณาเลือกวันที่จะใช้";
     if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
     if (startDate && endDate && endDate < startDate) next.endDate = "วันที่คืนต้องไม่ก่อนวันที่จะใช้";
+    // เดิมส่งได้แล้ว server ข้ามเครื่องที่ชนไปเงียบ ๆ (หรือตอบว่า "ถูกจองไปแล้วทั้งหมด" หลังกรอกครบ) — กันตั้งแต่ก่อนส่ง
+    if (clashes.length > 0) next.dates = `ช่วงวันที่ชนกับคิวจอง ${clashes.length} เครื่อง — เปลี่ยนวันที่หรือเอาเครื่องที่ชนออกก่อนส่ง`;
     return next;
   }
 
@@ -148,10 +177,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       <section className="nxsf-sec">
       <h2>อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small></h2>
       <div id="f-assets">
-        <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
+        <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} currentYear={currentYear} />
         {assetIds.size > 0 && <p className="nxsf-picked" aria-live="polite">เลือกแล้ว <b>{assetIds.size} เครื่อง</b></p>}
         {errors.assets && <p role="alert" className="nxsf-err">{errors.assets}</p>}
-        <p className="nxsf-help">เครื่องที่ติดจองยังเลือกได้ ฝ่าย IT ตรวจวันที่ชนกันตอนอนุมัติ</p>
+        <p className="nxsf-help">เครื่องที่มีคิวจองยังเลือกได้ ปฏิทินวันที่ด้านล่างจะปิดวันที่จองแล้วให้</p>
       </div>
 
       </section>
@@ -172,9 +201,37 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       </Field>
       <div id="f-purpose"><Field size="lg" label="ใช้สำหรับงานอะไร" required error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required className="px-3.5 py-3 text-base" /></Field></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div id="f-startDate"><Field size="lg" label="วันที่จะใช้" required error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} min={todayISO()} className={CONTROL} /></Field></div>
-        <div id="f-endDate"><Field size="lg" label="วันที่คืน" required error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} min={startDate || todayISO()} className={CONTROL} /></Field></div>
+        <div id="f-startDate"><Field size="lg" label="วันที่จะใช้" required error={errors.startDate}>
+          <DatePicker value={startDate} onChange={setStartDate} min={today} className={CONTROL}
+            unavailable={bookedRanges} unavailableNote={bookedNote(picked)} />
+        </Field></div>
+        <div id="f-endDate"><Field size="lg" label="วันที่คืน" required error={errors.endDate}>
+          <DatePicker value={endDate} onChange={setEndDate} min={startDate || today}
+            max={nextBookingAfterStart ? addDaysISO(nextBookingAfterStart, -1) : undefined} className={CONTROL}
+            unavailable={bookedRanges} unavailableNote={bookedNote(picked)} />
+        </Field></div>
       </div>
+      {clashes.length > 0 && (
+        // errors.dates ใช้เป็นแค่ธง "กดส่งแล้วยังชน" — ข้อความคิดจาก clashes ปัจจุบันเสมอ ไม่ใช้ข้อความที่เก็บไว้ตอนกดส่ง
+        <div id="f-dates" role={errors.dates ? "alert" : "status"} className={errors.dates ? "nxsf-clash err" : "nxsf-clash"}>
+          <p className="hd">
+            ช่วงวันที่ที่เลือกชนกับคิวจอง {clashes.length} เครื่อง{errors.dates && " — เปลี่ยนวันที่หรือเอาเครื่องที่ชนออกก่อนส่ง"}
+          </p>
+          <ul>
+            {clashes.map(({ asset, ranges }) => (
+              <li key={asset.id}>
+                <span><b>{deviceTag(asset)}</b> · {asset.label} ติดคิว {ranges.map((r, i) => <em key={r.from}>{i > 0 && ", "}{formatRangeTH(r, currentYear)}</em>)}</span>
+                <button type="button" className="nx-chip" onClick={() => toggleAsset(asset.id)}>เอาเครื่องนี้ออก</button>
+              </li>
+            ))}
+          </ul>
+          {suggestion && (
+            <button type="button" className="nx-chip" onClick={() => { setStartDate(suggestion.from); setEndDate(suggestion.to); }}>
+              ใช้วันที่ {formatRangeTH(suggestion, currentYear)} แทน (ว่างทุกเครื่อง)
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="nxsf-f">
         <span className="nxsf-lb">ลายเซ็นผู้ยืม <small>ไม่บังคับ</small></span>

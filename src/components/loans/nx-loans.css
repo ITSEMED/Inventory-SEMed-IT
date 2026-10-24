@@ -164,6 +164,9 @@
 .dialog-content .nxsf-lend small { color: hsl(var(--muted-foreground)); font-size: 13.5px; overflow-wrap: anywhere; }
 .dialog-content .nxsf-lend .st { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 2px; color: hsl(var(--muted-foreground)); font-size: 13.5px; }
 .dialog-content .nxsf-lend .st code { font-size: 13px; }
+.dialog-content .nxsf-lend .q { display: flex; align-items: baseline; gap: 6px; margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.dialog-content .nxsf-lend .q svg { flex: none; width: 13px; height: 13px; transform: translateY(2px); }
+.dialog-content .nxsf-lend .q em { font-style: normal; font-variant-numeric: tabular-nums; color: hsl(var(--foreground)); white-space: nowrap; }
 .dialog-content .nxsf-lend label:hover { background: hsl(var(--foreground) / .06); }
 .dialog-content .nxsf-lend label:has(input:checked) { border-color: hsl(var(--foreground)); background: hsl(var(--foreground) / .08); }
 .dialog-content .nxsf-lend label:has(input:checked) > i { border-color: hsl(var(--foreground)); background: hsl(var(--foreground)); color: hsl(var(--background)); }

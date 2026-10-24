@@ -638,6 +638,23 @@
 .nasx .nxsf-lend .st span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--nx-ok)); transform: translateY(-1px); }
 .nasx .nxsf-lend .st span.busy { --tone: var(--nx-warn); }
 .nasx .nxsf-lend .st code { font-family: var(--nx-mono); font-size: 12.5px; letter-spacing: 0.04em; color: var(--nx-muted); }
+/* คิวจองล่วงหน้าในแถวเครื่อง — docs/mockups/loan-booking-calendar-nx-minimal.html แบบ A (2569-10-24) */
+.nasx .nxsf-lend .q { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--nx-soft); }
+.nasx .nxsf-lend .q svg { flex: none; width: 13px; height: 13px; color: var(--nx-muted); transform: translateY(2px); }
+.nasx .nxsf-lend .q em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nasx .nxsf-lend .q.none { color: var(--nx-muted); }
+/* ช่วงวันที่ชนกับคิวจอง: สีเฝ้าระวังตอนยังแก้ได้ → สีผิดพลาด (.err) เมื่อกดส่งทั้งที่ยังชน */
+.nasx .nxsf-clash { --tone: var(--nx-warn); display: grid; gap: 10px; padding: 14px 14px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent); background: color-mix(in srgb, var(--tone) 9%, var(--nx-surface)); min-width: 0; }
+.nasx .nxsf-clash.err { --tone: var(--nx-crit); }
+.nasx .nxsf-clash .hd { margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; font-weight: 500; line-height: 1.5; color: var(--nx-text); }
+.nasx .nxsf-clash .hd::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); transform: translateY(-1px); }
+.nasx .nxsf-clash ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nasx .nxsf-clash li { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: 12px; background: rgb(var(--nx-w) / 0.04); min-width: 0; }
+.nasx .nxsf-clash li > span { font-size: 14px; line-height: 1.5; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nasx .nxsf-clash li b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxsf-clash em { font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nasx .nxsf-clash .nx-chip { min-height: 44px; max-width: 100%; text-align: left; white-space: normal; font-size: 14px; font-weight: 500; }
+.nasx .nxsf-clash > .nx-chip { justify-self: start; }
 .nasx .nxsf-lend label:hover { background: rgb(var(--nx-w) / 0.06); }
 .nasx .nxsf-lend label:has(input:checked) { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 11%, transparent); }
 .nasx .nxsf-lend label:has(input:checked) > i { border-color: var(--c); background: var(--c); color: var(--nx-bg); }

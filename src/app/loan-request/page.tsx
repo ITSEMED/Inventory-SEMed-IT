@@ -11,6 +11,7 @@ import { getSignedUrls } from "@/lib/media";
 import { loanDeviceLabel, loanDeviceIconKey } from "@/lib/utils/loan-device-label";
 import type { LoanableAsset } from "./loan-device-picker";
 import { getDepartments } from "@/lib/lookups";
+import { todayISOInThailand } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export default async function LoanRequestPage() {
     iconKey: loanDeviceIconKey(a),
     imageUrl: a.imagePath ? (signed[a.imagePath] ?? null) : null,
     bookedUntil: a.bookedUntil,
-    bookedPurpose: a.bookedPurpose,
+    bookings: a.bookings,
   }));
 
   return (
@@ -66,7 +67,7 @@ export default async function LoanRequestPage() {
         <>รอฝ่าย IT <b>ตรวจสอบและอนุมัติ</b></>,
         <>เปิดดูสถานะของทุกเครื่องในคำขอได้ที่หน้าติดตาม</>,
       ]} />}>
-        <LoanRequestForm assets={assets} departments={departments} employees={employees} />
+        <LoanRequestForm assets={assets} departments={departments} employees={employees} today={todayISOInThailand()} />
       </ServicePanel>
 
       <PublicFooter note="ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" />

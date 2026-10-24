@@ -23,7 +23,7 @@ export async function getLoanableOptions(): Promise<{ loanableAssets: LoanableAs
       iconKey: loanDeviceIconKey(a),
       imageUrl: a.imagePath ? (signed[a.imagePath] ?? null) : null,
       bookedUntil: a.bookedUntil,
-      bookedPurpose: a.bookedPurpose,
+      bookings: a.bookings,
     })),
     devices: assets.map((a) => ({
       id: a.id,

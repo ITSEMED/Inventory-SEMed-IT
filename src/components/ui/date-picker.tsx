@@ -62,9 +62,16 @@ export interface DatePickerProps {
   id?: string;
   title?: string;
   "aria-label"?: string;
+  /** ช่วงวันที่ที่เลือกไม่ได้เพราะมีคนจองแล้ว (yyyy-mm-dd รวมขอบเขต) — ลายเส้นทแยง ขีดฆ่า กดไม่ได้ (ฟอร์มขอยืม) */
+  unavailable?: { from: string; to: string }[];
+  /** คำอธิบายใต้ปฏิทินเมื่อมี unavailable เช่น "มีคนจองแล้ว เลือกไม่ได้" */
+  unavailableNote?: string;
 }
 
-export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id: idProp, title, ...rest }: DatePickerProps) {
+/** ลายของวันที่จองแล้ว — ใช้ทั้งช่องวันและตัวอย่างในคำอธิบาย (แผงอยู่นอก .nasx จึงใช้ token กลาง --warm) */
+const BOOKED_HATCH = "bg-[repeating-linear-gradient(135deg,hsl(var(--warm)/0.2)_0_4px,transparent_4px_8px)]";
+
+export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id: idProp, title, unavailable, unavailableNote, ...rest }: DatePickerProps) {
   // รับ id/aria-describedby จาก <Field> ที่ครอบอยู่ เหมือน Input/Textarea — ถ้าไม่ทำ
   // <Label htmlFor> ของ Field จะชี้ไปยัง id ที่ไม่มีอยู่จริง แล้วปุ่มนี้จะไม่มีชื่อจากป้ายกำกับ
   // (ฟอร์มขอยืมมีปุ่มวันที่สองปุ่มที่ชื่อ "เลือกวันที่" เหมือนกันเป๊ะ — แยกไม่ออกด้วย screen reader)
@@ -82,6 +89,14 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
   const minDate = min ? parseISO(min) : undefined;
   const maxDate = max ? parseISO(max) : undefined;
   const years = React.useMemo(() => yearRange(minDate, maxDate), [min, max]); // eslint-disable-line react-hooks/exhaustive-deps
+  const booked = React.useMemo(
+    () => (unavailable ?? []).flatMap((r) => {
+      const from = parseISO(r.from), to = parseISO(r.to);
+      return from && to ? [{ from, to }] : [];
+    }),
+    [unavailable],
+  );
+  const isBooked = (d: Date) => booked.some((r) => d >= r.from && d <= r.to);
 
   React.useEffect(() => { if (open && selected) setMonth(selected); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { if (!open) setView("day"); }, [open]);
@@ -273,7 +288,12 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
             showOutsideDays
             startMonth={minDate ?? new Date(2000, 0)}
             endMonth={maxDate ?? new Date(2100, 11)}
-            disabled={[minDate ? { before: minDate } : undefined, maxDate ? { after: maxDate } : undefined].filter(Boolean) as never}
+            disabled={[minDate ? { before: minDate } : undefined, maxDate ? { after: maxDate } : undefined, ...booked].filter(Boolean) as never}
+            modifiers={{ booked }}
+            modifiersClassNames={{
+              // เขียนคลาสเต็มตรงนี้ (ไม่ต่อสตริงจาก BOOKED_HATCH) — Tailwind หาคลาสจากข้อความในไฟล์ ต่อสตริงแล้วไม่ถูกสร้าง
+              booked: "[&_button]:!text-warm [&_button]:line-through [&_button]:decoration-[1.5px] [&_button]:bg-[repeating-linear-gradient(135deg,hsl(var(--warm)/0.2)_0_4px,transparent_4px_8px)]",
+            }}
             formatters={{ formatWeekdayName: (d) => TH_WD[d.getDay()] }}
             classNames={{
               root: "w-full",
@@ -299,11 +319,17 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           />
         )}
       </div>
+      {booked.length > 0 && unavailableNote && (
+        <p className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
+          <span aria-hidden="true" className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 rounded border border-warm/50", BOOKED_HATCH)} />
+          <span>{unavailableNote}</span>
+        </p>
+      )}
       <div className="mt-2 flex items-center gap-1 border-t border-border/70 pt-2">
         {[{ l: "วันนี้", n: 0 }, { l: "พรุ่งนี้", n: 1 }, { l: "+7 วัน", n: 7 }].map((q) => {
           const target = addDays(q.n);
-          // ปุ่มลัดต้องเคารพ min/max เหมือนตารางวัน — ห้ามเลือกวันนอกช่วงที่ผู้เรียกกำหนด
-          const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate);
+          // ปุ่มลัดต้องเคารพ min/max และวันที่จองแล้วเหมือนตารางวัน — ห้ามเลือกวันที่ผู้เรียกกำหนดว่าเลือกไม่ได้
+          const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate) || isBooked(target);
           return (
             <button key={q.n} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
               className="flex-1 rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.4)] hover:text-[hsl(var(--svc))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:pointer-events-none disabled:opacity-25">

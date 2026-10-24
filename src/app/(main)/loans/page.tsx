@@ -68,7 +68,7 @@ export default async function LoansPage() {
     iconKey: loanDeviceIconKey(a),
     imageUrl: a.imagePath ? (assetImageSigned[a.imagePath] ?? null) : null,
     bookedUntil: a.bookedUntil,
-    bookedPurpose: a.bookedPurpose,
+    bookings: a.bookings,
   }));
 
   // เครื่องในตารางจอง = เครื่องที่เปิดให้ยืมและยังใช้งานได้ (ชุดเดียวกับที่ฟอร์มให้เลือก)

@@ -1,0 +1,193 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คิวจองในฟอร์มขอยืม</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /loan-request — ให้ผู้ยืมเห็นคิวจองล่วงหน้าก่อนกดส่ง (2569-10-24)
+   ปัญหาเดิม: ป้าย "ติดจองถึง" ขึ้นเฉพาะเครื่องที่ไม่ว่าง "วันนี้" การจองล่วงหน้าไม่โผล่เลย
+   ผู้ยืมรู้ว่าวันชนก็ตอนกดส่ง (กรอกครบและเซ็นแล้ว) และระบบไม่บอกว่าวันไหนว่าง
+   แบบ A — คิวในแถวเครื่อง + ปฏิทินเลือกวันขีดฆ่าวันที่จองแล้ว + เตือนทันทีใต้ช่องวันที่
+   แบบ B — แถวเครื่องมีปุ่ม "ดูคิวจอง" กางปฏิทินเดือนของเครื่องนั้นในรายการ + เตือนใต้ช่องวันที่แบบเดียวกัน
+   กรอบทุกอันเป็นจอ 360×686 (มือถือของผู้ใช้) · ชื่อเครื่องและวันที่เป็นข้อมูลตัวอย่าง · วันนี้ = ส. 24 ต.ค. 2569 */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/public/nx-public.css__*/
+
+.nasx.mk-nasx { padding: 16px 16px 48px; min-height: 0; }
+.mk-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar h1 { margin: 0; font-size: 20px; font-weight: 500; color: var(--nx-text); }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.mk-sec > h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--nx-text); }
+.mk-sec > p { margin: 0; max-width: 76ch; font-size: 14.5px; line-height: 1.65; color: var(--nx-soft); }
+.mk-tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; font-weight: 500; color: var(--nx-muted); vertical-align: 2px; }
+.mk-row { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+.mk-fig { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; width: 360px; max-width: 100%; }
+.mk-fig figcaption { display: grid; gap: 3px; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.mk-fig figcaption b { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+
+/* กรอบจอมือถือ 360×686 */
+.mk-ph { position: relative; width: 100%; height: 686px; overflow: hidden; border-radius: 26px; border: 1px solid var(--nx-line-hi); container-type: inline-size; }
+.mk-ph .nasx.nxsf-root { min-height: 0; height: 100%; padding: 12px 12px 0; box-sizing: border-box; }
+.mk-ph .mk-scroll { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.mk-ph .nxsf-bar { position: absolute; left: 8px; right: 8px; bottom: 10px; margin: 0; z-index: 5; }
+
+/* ช่องจำลองของ DatePicker (ของจริงเป็นปุ่ม) */
+.mk-fld { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 55px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font-size: 16px; }
+.mk-fld span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-fld svg { flex: none; width: 16px; height: 16px; color: var(--nx-muted); }
+.mk-fld.on { border-color: var(--c); outline: 2px solid color-mix(in srgb, var(--c) 35%, transparent); outline-offset: 1px; }
+.mk-fld.warn { border-color: color-mix(in srgb, var(--nx-warn) 70%, var(--nx-line)); }
+.mk-req { margin-left: 2px; font-style: normal; color: var(--nx-crit); }
+.mk-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+
+/* ── ของใหม่ในแถวเครื่อง: บรรทัดคิวจอง ── */
+.nasx .nxsf-lend .q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxsf-lend .q svg { width: 13px; height: 13px; color: var(--nx-muted); transform: translateY(2px); }
+.nasx .nxsf-lend .q em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nasx .nxsf-lend .q.none { color: var(--nx-muted); }
+.nasx .nxsf-lend .st span.busy { --tone: var(--nx-warn); }
+
+/* แบบ B: ปุ่ม "ดูคิวจอง" อยู่นอก <label> (ห้ามซ้อนปุ่มใน label ของช่องติ๊ก) */
+.mk-lendb li { display: grid; gap: 0; }
+.mk-lendb li > label { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.mk-qbtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px 0 48px; border: 1px solid var(--nx-line-hi); border-top: 0; border-radius: 0 0 16px 16px; background: rgb(var(--nx-w) / 0.02); color: var(--nx-soft); font-size: 14px; }
+.mk-qbtn b { font-weight: 500; color: var(--nx-text); }
+.mk-qbtn svg { width: 16px; height: 16px; color: var(--nx-muted); }
+.mk-qbtn.open svg { transform: rotate(180deg); }
+.mk-qpanel { padding: 4px 12px 14px 12px; border: 1px solid var(--nx-line-hi); border-top: 1px dashed var(--nx-line); border-radius: 0 0 16px 16px; margin-top: -1px; background: rgb(var(--nx-w) / 0.02); }
+.mk-qbtn.open { border-radius: 0; }
+
+/* ปฏิทิน (ทั้งแผงของ DatePicker และปฏิทินคิวในแบบ B) */
+.mk-cal { padding: 12px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); color: var(--nx-text); }
+.mk-cal.flat { padding: 0; border: 0; background: none; box-shadow: none; }
+.mk-cal .hd { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 14.5px; font-weight: 600; text-align: center; }
+.mk-cal .hd i { display: grid; place-items: center; height: 28px; font-style: normal; color: var(--nx-muted); }
+.mk-cal.flat .hd i { height: 44px; }
+.mk-cal .gr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; row-gap: 2px; }
+.mk-cal .gr u { display: grid; place-items: center; height: 28px; text-decoration: none; font-size: 13px; color: var(--nx-muted); }
+.mk-cal .gr b { position: relative; display: grid; place-items: center; width: 40px; max-width: 100%; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mk-cal .gr b.pad { visibility: hidden; }
+.mk-cal .gr b.off { color: color-mix(in srgb, var(--nx-muted) 45%, transparent); }
+.mk-cal .gr b.today { font-weight: 600; color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.mk-cal .gr b.sel { background: var(--c); color: var(--nx-bg); font-weight: 600; }
+.mk-cal .gr b.rng { background: color-mix(in srgb, var(--c) 18%, transparent); border-radius: 0; }
+/* วันที่มีคนจองแล้ว: ลายเส้นทแยง + ขีดฆ่า + จางลง (ไม่พึ่งสีอย่างเดียว) — ในปฏิทินเลือกวันกดไม่ได้ */
+.mk-cal .gr b.bk { color: var(--nx-warn); text-decoration: line-through; text-decoration-thickness: 1.5px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-warn) 16%, transparent) 0 4px, transparent 4px 8px); }
+.mk-cal .gr b.bk.clash { outline: 2px solid var(--nx-warn); outline-offset: -2px; }
+.mk-cal .lg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--nx-soft); }
+.mk-cal .lg i { display: inline-block; width: 16px; height: 16px; margin-right: 6px; border-radius: 5px; vertical-align: -3px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-warn) 35%, transparent) 0 3px, transparent 3px 6px); border: 1px solid color-mix(in srgb, var(--nx-warn) 50%, transparent); }
+.mk-cal .lg code { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.mk-cal .ft { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--nx-line); }
+.mk-cal .ft span { display: grid; place-items: center; min-height: 32px; border-radius: 10px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.mk-pop { position: absolute; z-index: 20; left: 12px; right: 12px; }
+
+/* เตือนทันทีใต้ช่องวันที่ — สีเฝ้าระวัง ไม่ใช่สีผิดพลาด (ยังแก้ได้ ยังไม่ได้กดส่ง) */
+.mk-clash { display: grid; gap: 10px; padding: 14px 14px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 50%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, var(--nx-surface)); }
+.mk-clash > p { margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; font-weight: 500; color: var(--nx-text); }
+.mk-clash > p::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); transform: translateY(-1px); }
+.mk-clash ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mk-clash li { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgb(var(--nx-w) / 0.04); }
+.mk-clash li span { font-size: 14px; line-height: 1.5; color: var(--nx-soft); }
+.mk-clash li span b { font-weight: 500; color: var(--nx-text); }
+.mk-clash li span em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--nx-warn); font-weight: 500; }
+.mk-clash .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-clash .acts span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 14px; font-weight: 500; color: var(--nx-text); }
+.mk-free { margin: 0; font-size: 13.5px; color: var(--nx-soft); }
+.mk-free b { font-weight: 500; color: var(--nx-ok); font-variant-numeric: tabular-nums; }
+</style>
+
+<div class="nasx mk-nasx" data-s="loan">
+  <div class="mk-page">
+    <div class="mk-bar">
+      <h1>ฟอร์มขอยืม: ให้เห็นคิวจองก่อนกดส่ง</h1>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+
+    <section class="mk-sec">
+      <h2>แบบ A · คิวในแถวเครื่อง + ปฏิทินขีดฆ่าวันที่จองแล้ว <span class="mk-tag">แนะนำ</span></h2>
+      <p>ไม่ต้องกดเปิดอะไรเพิ่ม: แถวเครื่องบอกคิวจองที่จะถึง 2 ช่วงแรก ปฏิทินเลือกวันขีดฆ่าวันที่เครื่องที่เลือกไว้มีคนจองแล้วและกดไม่ได้ ถ้าช่วงที่เลือกคร่อมวันจอง ระบบเตือนใต้ช่องวันที่ทันทีพร้อมทางแก้ ไม่ต้องรอกดส่ง</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-ph" data-v="a1"></div><figcaption><b>1 · เลือกเครื่อง</b>"ว่างวันนี้" กับ "ไม่ว่างวันนี้ ถึง …" ยังอยู่ เพิ่มบรรทัดคิวจองล่วงหน้า (เกิน 2 ช่วงขึ้น "+อีก N ช่วง") ไม่แสดงชื่อคนยืมหรือเหตุผลการยืม เพราะหน้านี้ไม่ต้องล็อกอิน</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="a2"></div><figcaption><b>2 · เลือกวันที่</b>วันที่จองแล้วเป็นลายเส้นทแยง ขีดฆ่า และกดไม่ได้ ใต้ปฏิทินบอกว่าเป็นคิวของเครื่องไหน (เลือกหลายเครื่อง = รวมคิวทุกเครื่องที่เลือก)</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="a3"></div><figcaption><b>3 · ช่วงวันที่คร่อมวันจอง</b>เลือก 3–5 พ.ย. แต่ NB-10-01 ติดคิว 4–6 พ.ย. → เตือนทันที บอกช่วงที่ว่างให้ และมีปุ่ม "เอาเครื่องนี้ออก" · ถ้ากดส่งทั้งที่ยังชน ข้อความนี้เปลี่ยนเป็นสีผิดพลาดและไม่ส่ง (เดิมเครื่องที่ชนถูกข้ามไปเงียบ ๆ)</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="mk-sec">
+      <h2>แบบ B · กดดูคิวจองทีละเครื่อง (ปฏิทินเดือน)</h2>
+      <p>แถวเครื่องมีปุ่ม "ดูคิวจอง" ใต้แถว กดแล้วกางปฏิทินเดือนของเครื่องนั้นในรายการ เลื่อนดูเดือนถัดไปได้ ปฏิทินเลือกวันคงเหมือนเดิม ส่วนการเตือนใต้ช่องวันที่ใช้แบบเดียวกับแบบ A</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-ph" data-v="b1"></div><figcaption><b>1 · รายการเครื่อง</b>แต่ละเครื่องมีปุ่ม "ดูคิวจอง" สูง 44px บอกจำนวนช่วงที่จองไว้ แยกจากแถวที่กดเพื่อเลือกเครื่อง</figcaption></figure>
+        <figure class="mk-fig"><div class="mk-ph" data-v="b2"></div><figcaption><b>2 · กางคิวของเครื่อง</b>ปฏิทินพฤศจิกายนของ NB-10-01 วันที่จองเป็นลายเส้นทแยง ดูได้ทีละเครื่อง ต้องเลื่อนผ่านปฏิทินก่อนถึงเครื่องถัดไป</figcaption></figure>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const R=document.documentElement;
+const I=(p)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={down:I('<path d="m6 9 6 6 6-6"/>'),cal:I('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
+  check:I('<path d="M20 6 9 17l-5-5"/>'),laptop:I('<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>'),
+  tablet:I('<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/>'),send:I('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>')};
+
+// ข้อมูลตัวอย่าง — วันนี้ ส. 24 ต.ค. 2569
+const DEV=[
+  {id:1,label:"โน้ตบุ๊ก Lenovo ThinkPad E14",dn:"NB-10-01",aid:"13000101",ic:"laptop",busy:null,q:["28–30 ต.ค.","4–6 พ.ย."],more:0},
+  {id:2,label:"โน้ตบุ๊ก Dell Latitude 3440",dn:"NB-10-02",aid:"13000102",ic:"laptop",busy:"27 ต.ค.",q:["10–12 พ.ย.","18 พ.ย."],more:1},
+  {id:3,label:"แท็บเล็ต iPad 10.9 นิ้ว",dn:"TB-07-01",aid:"12070001",ic:"tablet",busy:null,q:[],more:0},
+];
+function row(d,checked,variant){
+  const st=d.busy?'<span class="busy">ไม่ว่างวันนี้ ถึง '+d.busy+'</span>':'<span>ว่างวันนี้</span>';
+  const q=variant==="a"?(d.q.length?'<span class="q">'+IC.cal+'คิวจอง <em>'+d.q.join('</em> · <em>')+'</em>'+(d.more?' · +อีก '+d.more+' ช่วง':'')+'</span>':'<span class="q none">'+IC.cal+'ยังไม่มีคิวจองล่วงหน้า</span>'):'';
+  return '<label><input type="checkbox" '+(checked?'checked':'')+' tabindex="-1"><i aria-hidden="true">'+IC.check+'</i><span class="pic" aria-hidden="true">'+IC[d.ic]+'</span><span class="tx"><b>'+d.label+'</b><span class="st">'+st+'<code>'+d.dn+'</code><code>'+d.aid+'</code></span>'+q+'</span></label>';
+}
+function list(sel,variant,openId){
+  return '<ul class="nxsf-lend'+(variant==="b"?' mk-lendb':'')+'">'+DEV.map(d=>{
+    let h='<li>'+row(d,sel.includes(d.id),variant);
+    if(variant==="b"){const n=d.q.length+d.more+(d.busy?1:0);const open=openId===d.id;
+      h+='<div class="mk-qbtn'+(open?' open':'')+'"><span>'+(n?'ดูคิวจอง <b>'+n+' ช่วง</b>':'ยังไม่มีคิวจอง')+'</span>'+(n?IC.down:'')+'</div>';
+      if(open)h+='<div class="mk-qpanel">'+cal({flat:true,title:"พฤศจิกายน 2569",start:0,days:30,bk:[4,5,6],lg:'<span><i></i>จองแล้ว</span><span>คิวเดือนนี้ 4–6 พ.ย.</span>'})+'</div>';}
+    return h+'</li>';}).join('')+'</ul>';
+}
+// ปฏิทินหนึ่งเดือน: start = วันในสัปดาห์ของวันที่ 1 (0 = อา.)
+function cal(o){
+  let g=["อา","จ","อ","พ","พฤ","ศ","ส"].map(d=>'<u>'+d+'</u>').join('');
+  for(let i=0;i<o.start;i++)g+='<b class="pad"></b>';
+  for(let d=1;d<=o.days;d++){const c=[];
+    if(o.off&&d<o.off)c.push("off");if(o.today===d)c.push("today");
+    if((o.bk||[]).includes(d))c.push("bk");if((o.clash||[]).includes(d))c.push("clash");
+    if((o.sel||[]).includes(d))c.push("sel");else if(o.rng&&d>o.rng[0]&&d<o.rng[1])c.push("rng");
+    g+='<b class="'+c.join(' ')+'">'+d+'</b>';}
+  return '<div class="mk-cal'+(o.flat?' flat':'')+'"><div class="hd"><i>‹</i><span>'+o.title+'</span><i>›</i></div><div class="gr">'+g+'</div>'+(o.lg?'<div class="lg">'+o.lg+'</div>':'')+(o.ft?'<div class="ft"><span>วันนี้</span><span>พรุ่งนี้</span><span>+7 วัน</span></div>':'')+'</div>';
+}
+const fld=(lb,body,extra)=>'<div class="nxsf-f"><span class="nxsf-lb">'+lb+'<i class="mk-req">*</i></span>'+body+(extra||'')+'</div>';
+const box=(txt,cls)=>'<div class="mk-fld '+(cls||'')+'">'+IC.cal+'<span>'+txt+'</span></div>';
+const sec=(h,inner)=>'<section class="nxsf-sec"><h2>'+h+'</h2>'+inner+'</section>';
+const bar='<div class="nxsf-bar"><span class="nxsf-prog"><span>ส่งแล้วรอฝ่าย IT ตรวจสอบและอนุมัติ</span></span><span class="nxsf-send" style="pointer-events:none">ส่งคำขอยืม '+IC.send+'</span></div>';
+const shell=(inner)=>'<div class="nasx nxsf-root" data-s="loan"><div class="mk-scroll">'+inner+'</div>'+bar+'</div>';
+const picked=(n)=>'<p class="nxsf-picked">เลือกแล้ว <b>'+n+' เครื่อง</b></p>';
+const dates=(a,b,cls)=>'<div class="mk-pair">'+fld("วันที่จะใช้",box(a,cls))+fld("วันที่คืน",box(b,cls))+'</div>';
+
+const V={
+  a1:()=>shell(sec('อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small>',list([1],"a")+picked(1))),
+  a2:()=>shell(sec('ผู้ขอและการใช้งาน','<div class="nxsf-f"><span class="nxsf-lb">ใช้สำหรับงานอะไร<i class="mk-req">*</i></span><div class="mk-fld"><span>อบรมพนักงานใหม่ ห้องประชุม 2</span></div></div>'
+      +'<div class="mk-pair">'+fld("วันที่จะใช้",box("เลือกวันที่","on"))+fld("วันที่คืน",box("เลือกวันที่"))+'</div><div style="height:420px"></div>'))
+      +'<div class="mk-pop" style="top:236px">'+cal({title:"ตุลาคม 2569",start:4,days:31,off:24,today:24,bk:[28,29,30],ft:true,lg:'<span><i></i>มีคนจองแล้ว เลือกไม่ได้</span><code>NB-10-01</code>'})+'</div>',
+  a3:()=>shell(sec('ผู้ขอและการใช้งาน',dates("3 พ.ย. 2569","5 พ.ย. 2569","warn")
+      +'<div class="mk-clash" role="status"><p>ช่วงวันที่ที่เลือกชนกับคิวจอง 1 เครื่อง</p><ul><li><span><b>NB-10-01</b> · โน้ตบุ๊ก Lenovo ThinkPad E14 ติดคิว <em>4–6 พ.ย.</em></span><p class="mk-free">ช่วงที่ว่างใกล้ที่สุด: <b>31 ต.ค.–3 พ.ย.</b> หรือ <b>ตั้งแต่ 7 พ.ย.</b></p><div class="acts"><span>เอาเครื่องนี้ออก</span><span>ใช้วันที่ 7–9 พ.ย.</span></div></li></ul></div>'
+      +'<p class="nxsf-help">อีก 1 เครื่องที่เลือก (TB-07-01) ว่างทั้งช่วง</p>'
+      +'<div class="nxsf-f"><span class="nxsf-lb">ลายเซ็นผู้ยืม <small>ไม่บังคับ</small></span><div style="height:132px;border-radius:14px;background:#fff"></div></div>')),
+  b1:()=>shell(sec('อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small>',list([1],"b",null)+picked(1))),
+  b2:()=>shell(sec('อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small>',list([1],"b",1))),
+};
+document.querySelectorAll(".mk-ph").forEach(ph=>{ph.innerHTML=V[ph.dataset.v]();});
+
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);document.getElementById("m-dark").setAttribute("aria-pressed",dark);document.getElementById("m-light").setAttribute("aria-pressed",!dark);}
+document.getElementById("m-dark").onclick=()=>mode(true);document.getElementById("m-light").onclick=()=>mode(false);
+mode(new URLSearchParams(location.search).get("mode")!=="light");
+</script>
