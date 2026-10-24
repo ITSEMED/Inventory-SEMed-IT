@@ -18,6 +18,8 @@ import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type Departmen
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { SignatureField } from "@/components/public/signature-field";
 import type { AccessRequestKind } from "@prisma/client";
+import { PasswordRedirect } from "@/components/public/password-redirect";
+import { looksLikePasswordIssue } from "@/lib/password-hint";
 
 type SystemOption = { id: number; nameTh: string; isOther: boolean; forGrant: boolean; forModify: boolean };
 /** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน */
@@ -25,6 +27,8 @@ const DRAFT_KEY = "access-request-draft-v1";
 
 export function AccessRequestForm({ departments, systemOptions, jobTitleOptions }: { departments: DepartmentOption[]; systemOptions: SystemOption[]; jobTitleOptions: string[] }) {
   const [kind, setKind] = useState<Extract<AccessRequestKind, "grant" | "modify">>("grant");
+  /** เลือก "ลืมรหัสผ่าน / เข้าระบบไม่ได้" — ไม่ใช่ประเภทคำขอ แค่ซ่อนฟอร์มแล้วส่งต่อไปแจ้ง IT */
+  const [passwordMode, setPasswordMode] = useState(false);
   const [titlePrefix, setTitlePrefix] = useState<string>("นาย");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -152,6 +156,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
   function resetForm() {
     setKind("grant");
+    setPasswordMode(false);
     setTitlePrefix("นาย"); setFirstName(""); setLastName(""); setJobTitle(""); setDepartmentId("");
     setNationalId(""); setRequestedUsername(""); setSystemIds(new Set()); setOtherText(""); setReason("");
     setSignature(null);
@@ -188,15 +193,24 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         <Field size="lg" id="kind" label="ประเภทคำขอ" group>
           <div className="nxsf-opts">
             {(["grant", "modify"] as const).map((k) => (
-              <button key={k} type="button" className={cn("nxsf-opt radio nxsf-pick", kind === k && "on")} aria-pressed={kind === k}
-                onClick={() => { setKind(k); setSystemIds(new Set()); }}>
+              <button key={k} type="button" className={cn("nxsf-opt radio nxsf-pick", !passwordMode && kind === k && "on")} aria-pressed={!passwordMode && kind === k}
+                onClick={() => { setPasswordMode(false); setKind(k); setSystemIds(new Set()); }}>
                 <i><Check aria-hidden strokeWidth={3} /></i>
                 <span><b>{accessRequestKindLabel(k)}</b></span>
               </button>
             ))}
+            {/* ตัวเลือกที่ 3 ไม่ใช่ประเภทคำขอจริง — เลือกแล้วฟอร์มถูกแทนด้วยกล่องส่งต่อไปแจ้ง IT (แบบ B ผู้ใช้เลือก 2569-10-24)
+                เพราะพนักงานกรอก "ลืมรหัสผ่าน M365" มาเป็นคำขอสิทธิ์ ซึ่งต้องผ่านสายอนุมัติโดยไม่จำเป็น */}
+            <button type="button" className={cn("nxsf-opt radio nxsf-pick wide", passwordMode && "on")} aria-pressed={passwordMode}
+              onClick={() => setPasswordMode(true)}>
+              <i><Check aria-hidden strokeWidth={3} /></i>
+              <span><b>ลืมรหัสผ่าน / เข้าระบบไม่ได้</b><small>ไม่ต้องรออนุมัติ — ส่งต่อไปฝ่าย IT</small></span>
+            </button>
           </div>
         </Field>
       </section>
+
+      {passwordMode ? <PasswordRedirect /> : (<>
 
       <FormSection title="ข้อมูลผู้ขอ">
         <div className="space-y-5">
@@ -294,6 +308,8 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
           >
             <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={skyAccent(!!errors.reason)} />
           </Field>
+          {/* ยังพิมพ์เรื่องรหัสผ่านลงช่องเหตุผล → ชี้ไปแจ้ง IT (ไม่บล็อก — คำขอสิทธิ์จริงบางใบก็พูดถึงรหัสผ่านได้) */}
+          {looksLikePasswordIssue(reason) && <PasswordRedirect slim />}
         </div>
       </FormSection>
 
@@ -309,6 +325,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
       {/* นับช่องที่จำเป็นตามประเภทคำขอ: 7 ช่อง + ชื่อระบบอื่น ๆ เมื่อติ๊ก "อื่น ๆ" */}
       <FormSubmitBar label="ส่งคำขอ" loading={loading}
         total={7 + (otherOption && systemIds.has(otherOption.id) ? 1 : 0)} missing={Object.keys(validate()).length} />
+      </>)}
       {guardDialog}
     </form>
   );

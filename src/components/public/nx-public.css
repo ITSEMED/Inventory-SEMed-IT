@@ -85,6 +85,19 @@
 /* ตัวเลือก: ปุ่มใหญ่ทั้งใบ (ช่องติ๊ก/วงกลมของจริงซ่อนไว้แต่ยังใช้คีย์บอร์ดได้) */
 .nasx .nxsf-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1); }
 .nasx .nxsf-opts.col { grid-template-columns: minmax(0, 1fr); }
+.nasx .nxsf-opts > .wide { grid-column: 1 / -1; }
+.nasx .nxsf-opt small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+/* ส่งต่อเรื่องรหัสผ่านไปแจ้ง IT (PasswordRedirect) — docs/mockups/access-not-password-nx-minimal.html แบบ B */
+.nasx .nxsf-redirect { display: grid; gap: 12px; padding: 16px 16px 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-info) 40%, var(--nx-line)); background: color-mix(in srgb, var(--nx-info) 7%, var(--nx-surface)); }
+.nasx .nxsf-redirect .hd { margin: 0; display: flex; gap: 10px; align-items: flex-start; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--nx-text); }
+.nasx .nxsf-redirect .hd svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--nx-info); }
+.nasx .nxsf-redirect p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.nasx .nxsf-redirect .go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 15px; font-weight: 600; text-decoration: none; }
+.nasx .nxsf-redirect .go svg { width: 18px; height: 18px; }
+.nasx .nxsf-redirect .go:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; }
+.nasx .nxsf-redirect.slim { padding: 12px 14px; gap: 8px; }
+.nasx .nxsf-redirect.slim .hd { font-size: 14.5px; font-weight: 500; }
+.nasx .nxsf-redirect.slim .go { min-height: 44px; justify-self: start; background: none; color: var(--nx-text); border: 1px solid var(--nx-line-hi); font-size: 14px; font-weight: 500; }
 .nasx .nxsf-opt { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 52px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); cursor: pointer; transition: background .15s, border-color .15s; }
 .nasx .nxsf-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .nasx .nxsf-opt i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--nx-line-hi); color: transparent; transition: background .15s, border-color .15s; }
