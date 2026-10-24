@@ -167,6 +167,19 @@
 .dialog-content .nxsf-lend .q { display: flex; align-items: baseline; gap: 6px; margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
 .dialog-content .nxsf-lend .q svg { flex: none; width: 13px; height: 13px; transform: translateY(2px); }
 .dialog-content .nxsf-lend .q em { font-style: normal; font-variant-numeric: tabular-nums; color: hsl(var(--foreground)); white-space: nowrap; }
+/* กล่องเตือนวันชนคิวจอง (LoanClashNotice) — หน้าต่างอยู่นอก .nasx ใช้ token กลาง: เฝ้าระวัง = --warm, ผิดพลาด = --destructive */
+.dialog-content .nxsf-clash { --tone: var(--warm); display: grid; gap: 10px; padding: 14px 14px 12px; border-radius: 14px; border: 1px solid hsl(var(--tone) / .5); background: hsl(var(--tone) / .08); min-width: 0; }
+.dialog-content .nxsf-clash.err { --tone: var(--destructive); }
+.dialog-content .nxsf-clash .hd { margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; font-weight: 500; line-height: 1.5; color: hsl(var(--foreground)); }
+.dialog-content .nxsf-clash .hd::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--tone)); transform: translateY(-1px); }
+.dialog-content .nxsf-clash ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dialog-content .nxsf-clash li { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: 12px; background: hsl(var(--foreground) / .04); min-width: 0; }
+.dialog-content .nxsf-clash li > span { font-size: 14px; line-height: 1.5; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.dialog-content .nxsf-clash li b, .dialog-content .nxsf-clash em { font-style: normal; font-weight: 500; color: hsl(var(--foreground)); }
+.dialog-content .nxsf-clash em { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dialog-content .nxsf-clash button { display: inline-flex; align-items: center; justify-self: start; max-width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid hsl(var(--border-strong, var(--border))); background: hsl(var(--foreground) / .04); color: hsl(var(--foreground)); font-size: 14px; font-weight: 500; text-align: left; white-space: normal; }
+.dialog-content .nxsf-clash button:hover { background: hsl(var(--foreground) / .08); }
+.dialog-content .nxsf-clash button:focus-visible { outline: 2px solid hsl(var(--foreground)); outline-offset: 2px; }
 .dialog-content .nxsf-lend label:hover { background: hsl(var(--foreground) / .06); }
 .dialog-content .nxsf-lend label:has(input:checked) { border-color: hsl(var(--foreground)); background: hsl(var(--foreground) / .08); }
 .dialog-content .nxsf-lend label:has(input:checked) > i { border-color: hsl(var(--foreground)); background: hsl(var(--foreground)); color: hsl(var(--background)); }

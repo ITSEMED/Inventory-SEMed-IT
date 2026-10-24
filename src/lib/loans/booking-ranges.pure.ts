@@ -63,6 +63,26 @@ export function formatRangeTH(r: BookingRange, currentYear: number): string {
 }
 
 /**
+ * ทุกอย่างที่ฟอร์มยืมต้องรู้จากคิวของเครื่องที่เลือก — ใช้ทั้งฟอร์มสาธารณะและหน้าต่าง "สร้างรายการยืม" ของเจ้าหน้าที่
+ * - booked: วันที่ปิดในปฏิทิน (รวมคิวทุกเครื่องที่เลือก)
+ * - endMax: วันที่คืนได้ไกลสุด = วันก่อนคิวถัดไปหลังวันที่จะใช้ (null = ไม่จำกัด) → ลากช่วงคร่อมคิวไม่ได้
+ * - clashes: เครื่องที่ช่วง [start, end] ชนคิว (end ว่าง/ก่อน start = เช็กวันเดียว) · suggestion: ช่วงว่างที่เสนอ
+ */
+export function bookingGuard<T extends { bookings: readonly BookingRange[] }>(picked: readonly T[], start: string, end: string) {
+  const booked = picked.flatMap((a) => a.bookings);
+  const next = start ? booked.filter((r) => r.from > start).reduce<string | null>((m, r) => (m === null || r.from < m ? r.from : m), null) : null;
+  const rangeEnd = end && end >= start ? end : start;
+  const clashes = start
+    ? picked.flatMap((asset) => {
+        const ranges = overlapping(asset.bookings, start, rangeEnd);
+        return ranges.length ? [{ asset, ranges }] : [];
+      })
+    : [];
+  const suggestion = clashes.length ? suggestFreeWindow(picked.map((a) => a.bookings), start, rangeEnd) : null;
+  return { booked, endMax: next ? addDaysISO(next, -1) : null, clashes, suggestion };
+}
+
+/**
  * ช่วงว่างแรกที่ยาวเท่าช่วงที่ขอ สำหรับทุกเครื่องที่ให้มา — เริ่มหาตั้งแต่วันถัดจากคิวที่ชนวันสุดท้าย
  * ไม่เจอภายใน maxDays วัน (หรือข้อมูลผิดรูป) คืน null
  */

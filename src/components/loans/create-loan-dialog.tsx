@@ -17,6 +17,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createLoanDirect } from "@/lib/actions/loans";
 import { LoanDevicePicker, type LoanableAsset } from "@/app/loan-request/loan-device-picker";
+import { LoanClashNotice, bookedNote } from "@/app/loan-request/loan-clash-notice";
+import { bookingGuard } from "@/lib/loans/booking-ranges.pure";
 import { NX_DLG } from "@/styles/nx-fonts";
 
 type DepartmentOption = { id: number; name: string };
@@ -65,6 +67,12 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
+  // คิวจองของเครื่องที่เลือก — ตรรกะและกล่องเตือนชุดเดียวกับฟอร์มสาธารณะ /loan-request (bookingGuard, LoanClashNotice)
+  // เดิมรู้ว่าชนก็ต่อเมื่อกดบันทึกแล้ว createLoanDirect ตอบกลับทีละเครื่อง
+  const picked = assets.filter((a) => assetIds.has(a.id));
+  const { booked, endMax, clashes, suggestion } = bookingGuard(picked, startDate, endDate);
+  if (clashes.length === 0 && errors.dates) setErrors(({ dates: _dates, ...rest }) => rest);
+
   function reset() {
     setAssetIds(presetIds()); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
     setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote(""); setErrors({});
@@ -86,6 +94,7 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
     if (!startDate) next.startDate = "กรุณาเลือกวันที่จะใช้";
     if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
     else if (startDate && endDate < startDate) next.endDate = "วันที่คืนต้องไม่ก่อนวันที่จะใช้";
+    if (clashes.length > 0) next.dates = `ช่วงวันที่ชนกับคิวจอง ${clashes.length} เครื่อง`;
     return next;
   }
 
@@ -159,11 +168,17 @@ export function CreateLoanDialog({ assets, departments, controlled, presetAssetI
               <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} />
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="วันที่จะใช้" required error={errors.startDate} id="f-startDate"><DatePicker value={startDate} onChange={setStartDate} clearable={false} /></Field>
+              <Field label="วันที่จะใช้" required error={errors.startDate} id="f-startDate">
+                <DatePicker value={startDate} onChange={setStartDate} clearable={false} unavailable={booked} unavailableNote={bookedNote(picked)} />
+              </Field>
               <Field label="วันที่คืน" required error={errors.endDate} id="f-endDate">
-                <DatePicker value={endDate} onChange={setEndDate} min={startDate || undefined} />
+                <DatePicker value={endDate} onChange={setEndDate} min={startDate || undefined} max={endMax ?? undefined}
+                  unavailable={booked} unavailableNote={bookedNote(picked)} />
               </Field>
             </div>
+            <LoanClashNotice id="f-dates" clashes={clashes} suggestion={suggestion} submitted={!!errors.dates}
+              currentYear={Number(todayISO().slice(0, 4))}
+              onRemove={toggleAsset} onUseSuggestion={(r) => { setStartDate(r.from); setEndDate(r.to); }} />
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
           </div>
           <DialogFooter>
