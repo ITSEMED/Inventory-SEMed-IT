@@ -93,6 +93,11 @@ export function LoansNxView({
   const [page, setPage] = useState(1);
   // หน้าต่างที่เปิดจากเมนูของแถวต้องวาดนอกเมนู (วางใต้ DropdownMenuContent แล้วถูกถอดออกพร้อมเมนู)
   const [rowDialog, setRowDialog] = useState<{ kind: "edit" | "extend"; loan: LoanQueueRow } | null>(null);
+  // คิวอื่นของเครื่องเดียวกัน (หน้าต่างแก้ไขวัน/ต่ออายุใช้ปิดวันที่ชน) — loans คือใบที่ยังเปิดอยู่ทั้งหมด
+  // (requested/approved/picked_up) ชุดเดียวกับที่ server ใช้กันชนใน assetHasLoanConflict
+  const otherBookingsOf = (loan: LoanQueueRow) => loans
+    .filter((l) => l.assetDbId === loan.assetDbId && l.id !== loan.id && l.end >= today)
+    .map((l) => ({ from: l.start, to: l.end }));
   const [create, setCreate] = useState<{ key: number; assetId: number | null } | null>(null);
 
   const counts = useMemo(() => countLoans(loans, today), [loans, today]);
@@ -330,7 +335,7 @@ export function LoansNxView({
                         <DropdownMenuItem asChild><Link href={`/loans/${l.loanNo}`}>เปิดใบยืม</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link href={`/assets/item/${l.assetId}`}>เปิดหน้าอุปกรณ์</Link></DropdownMenuItem>
                         {l.trackToken && <DropdownMenuItem onSelect={() => { void copy(`${window.location.origin}/track-loan/${l.trackToken}`, "คัดลอกลิงก์ติดตามแล้ว"); }}>คัดลอกลิงก์ติดตามให้ผู้ยืม</DropdownMenuItem>}
-                        <DropdownMenuItem onSelect={() => setRowDialog({ kind: "edit", loan: l })}>แก้ไขข้อมูลผู้ยืม</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setRowDialog({ kind: "edit", loan: l })}>{l.status === "picked_up" ? "แก้ไขข้อมูลผู้ยืม" : "แก้ไขใบยืม / เปลี่ยนวัน"}</DropdownMenuItem>
                         {l.status === "picked_up" && <DropdownMenuItem onSelect={() => setRowDialog({ kind: "extend", loan: l })}>ต่ออายุการยืม</DropdownMenuItem>}
                         {l.status !== "requested" && <DropdownMenuItem asChild><Link href={`/loans/${l.loanNo}/print`}>พิมพ์ใบยืม</Link></DropdownMenuItem>}
                         {l.status !== "picked_up" && (
@@ -381,6 +386,7 @@ export function LoansNxView({
       {rowDialog?.kind === "edit" && (
         <EditLoanDialog
           key={rowDialog.loan.id} loanId={rowDialog.loan.id} departments={departments}
+          dates={rowDialog.loan.status === "picked_up" ? undefined : { start: rowDialog.loan.start, end: rowDialog.loan.end, otherBookings: otherBookingsOf(rowDialog.loan) }}
           initial={{
             borrowerName: rowDialog.loan.borrowerName, borrowerSurname: rowDialog.loan.borrowerSurname, borrowerPhone: rowDialog.loan.borrowerPhone,
             departmentId: rowDialog.loan.departmentId, purpose: rowDialog.loan.purpose, note: rowDialog.loan.note,
@@ -391,10 +397,7 @@ export function LoansNxView({
       {rowDialog?.kind === "extend" && (
         <ExtendLoanDialog
           key={rowDialog.loan.id} loanId={rowDialog.loan.id} currentEnd={rowDialog.loan.end}
-          // คิวอื่นของเครื่องเดียวกัน — loans คือใบที่ยังเปิดอยู่ทั้งหมด (requested/approved/picked_up) ชุดเดียวกับที่ server ใช้กันชน
-          otherBookings={loans
-            .filter((l) => l.assetDbId === rowDialog.loan.assetDbId && l.id !== rowDialog.loan.id && l.end >= today)
-            .map((l) => ({ from: l.start, to: l.end }))}
+          otherBookings={otherBookingsOf(rowDialog.loan)}
           controlled={{ open: true, onOpenChange: (o) => { if (!o) setRowDialog(null); } }}
         />
       )}

@@ -110,6 +110,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
     departmentId: loan.departmentId, departmentName: loan.department?.name ?? null,
     purpose: loan.purpose, note: loan.note,
     sourceText: loan.createdByEmail ? `IT คีย์เอง · ${loan.createdByEmail}` : `ฟอร์มพนักงาน${loan.signaturePath ? " · เซ็นชื่อตอนขอแล้ว" : ""}`,
+    startISO: loan.startDate.toISOString().slice(0, 10),
     endISO: loan.endDate.toISOString().slice(0, 10),
     otherBookings: upcomingBookings(otherLoans, todayISOInThailand()),
     trackToken: loan.trackToken, trackCode: loan.trackToken ? formatTrackToken(loan.trackToken) : null,

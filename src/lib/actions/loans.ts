@@ -369,15 +369,20 @@ export async function extendLoan(input: { id: number; newEndDate: string; reason
   }
 }
 
+/** สถานะที่ยังเปลี่ยนวันยืม-คืนในใบได้ตรง ๆ — รับเครื่องไปแล้วต้องใช้ "ต่ออายุ" (extendLoan) ที่เก็บประวัติแยก */
+const DATE_EDITABLE_STATUSES = ["requested", "approved"] as const;
+
 /**
- * แก้ไขข้อมูลผู้ยืม/วัตถุประสงค์/หมายเหตุ — เดิมกรอกได้แค่ตอนสร้างใบยืม (createLoanDirect)
- * แล้วไม่มีที่ไหนแก้ทีหลังได้เลย พิมพ์ชื่อ/เบอร์ผิดต้องยกเลิกใบแล้วสร้างใหม่ทั้งใบ
- * ไม่แตะ assetId/วันที่/สถานะ — ช่องพวกนั้นมีปุ่มเฉพาะของตัวเองอยู่แล้ว (ต่ออายุ/ยกเลิก/ส่งมอบ-รับคืน)
+ * แก้ไขข้อมูลผู้ยืม/วัตถุประสงค์/หมายเหตุ และวันยืม-คืน — เดิมกรอกได้แค่ตอนสร้างใบยืม (createLoanDirect)
+ * แล้วไม่มีที่ไหนแก้ทีหลังได้เลย พิมพ์ชื่อ/เบอร์/วันผิดต้องยกเลิกใบแล้วสร้างใหม่ทั้งใบ
+ * วันที่: ส่งมาเฉพาะใบที่รออนุมัติ/อนุมัติแล้วแต่ยังไม่รับเครื่อง (ผู้ใช้สั่ง 2569-10-24) — เช็คชนคิวอื่นของเครื่องเดียวกัน
+ * ใน transaction แบบ Serializable เหมือน createLoanDirect · ไม่แตะ assetId/สถานะ
  */
 export async function updateLoanBorrower(input: {
   id: number;
   borrowerName: string; borrowerSurname?: string | null; borrowerPhone?: string | null;
   departmentId?: number | null; purpose: string; note?: string | null;
+  startDate?: string; endDate?: string;
 }): Promise<ActionResult> {
   try {
     const op = await requireCap("asset:update");
@@ -385,19 +390,49 @@ export async function updateLoanBorrower(input: {
     if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
     const purpose = input.purpose.trim();
     if (!purpose) return { success: false, error: "กรุณาระบุงานที่ใช้" };
+    const wantsDates = !!(input.startDate || input.endDate);
+    const startDate = input.startDate ? new Date(input.startDate) : null;
+    const endDate = input.endDate ? new Date(input.endDate) : null;
+    if (wantsDates) {
+      if (!startDate || !endDate || Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return { success: false, error: "วันที่ไม่ถูกต้อง" };
+      if (endDate < startDate) return { success: false, error: "วันคืนต้องไม่ก่อนวันเริ่มยืม" };
+    }
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-    await prisma.assetLoan.update({
-      where: { id: input.id },
-      data: {
-        borrowerName,
-        borrowerSurname: input.borrowerSurname?.trim() || null,
-        borrowerPhone: input.borrowerPhone?.trim() || null,
-        departmentId: input.departmentId ?? null,
-        purpose,
-        note: input.note?.trim() || null,
-      },
-    });
-    await auditLoan(input.id, "update", `แก้ไขข้อมูลผู้ยืม/งานที่ใช้ (${borrowerName})`, op.email);
+    let dateNote = "";
+    try {
+      await prisma.$transaction(async (tx) => {
+        const loan = await tx.assetLoan.findUnique({ where: { id: input.id }, select: { assetId: true, status: true, startDate: true, endDate: true } });
+        if (!loan) throw new Error("ไม่พบรายการยืม");
+        let dates: { startDate: Date; endDate: Date } | undefined;
+        if (wantsDates && startDate && endDate && (iso(startDate) !== iso(loan.startDate) || iso(endDate) !== iso(loan.endDate))) {
+          if (!(DATE_EDITABLE_STATUSES as readonly string[]).includes(loan.status)) {
+            throw new Error(loan.status === "picked_up" ? "รับเครื่องไปแล้ว — เลื่อนกำหนดคืนด้วยปุ่ม \"ต่ออายุการยืม\"" : "ใบนี้ปิดแล้ว แก้วันที่ไม่ได้");
+          }
+          if (await assetHasLoanConflict(tx, loan.assetId, startDate, endDate, input.id)) {
+            throw new Error("ช่วงวันที่ใหม่ชนกับคิวจองอื่นของเครื่องนี้");
+          }
+          dates = { startDate, endDate };
+          dateNote = ` · เปลี่ยนวัน ${iso(loan.startDate)}–${iso(loan.endDate)} → ${iso(startDate)}–${iso(endDate)}`;
+        }
+        await tx.assetLoan.update({
+          where: { id: input.id },
+          data: {
+            borrowerName,
+            borrowerSurname: input.borrowerSurname?.trim() || null,
+            borrowerPhone: input.borrowerPhone?.trim() || null,
+            departmentId: input.departmentId ?? null,
+            purpose,
+            note: input.note?.trim() || null,
+            ...dates,
+          },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { success: false, error: "มีคนกำลังจองเครื่องนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      throw e;
+    }
+    await auditLoan(input.id, "update", `แก้ไขข้อมูลผู้ยืม/งานที่ใช้ (${borrowerName})${dateNote}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {

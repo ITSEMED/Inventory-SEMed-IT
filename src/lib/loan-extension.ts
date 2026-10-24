@@ -26,7 +26,7 @@ export function validateExtension(input: {
   if (status === "cancelled") return { ok: false, error: "ใบนี้ถูกยกเลิกแล้ว ต่ออายุไม่ได้" };
   // ใบที่ยังไม่อนุมัติยังแก้ช่วงวันที่ในใบได้ตรง ๆ การต่ออายุจึงไม่ใช่เครื่องมือที่ถูกสำหรับขั้นนี้
   if (status !== "approved" && status !== "picked_up") {
-    return { ok: false, error: "ใบที่ยังไม่อนุมัติ ให้แก้ช่วงวันที่ในใบแทนการต่ออายุ" };
+    return { ok: false, error: "ใบที่ยังไม่อนุมัติ ให้แก้ช่วงวันที่ด้วย \"แก้ไขใบยืม\" แทนการต่ออายุ" };
   }
 
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

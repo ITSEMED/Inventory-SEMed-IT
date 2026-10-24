@@ -58,7 +58,9 @@ export type LoanDetailData = {
   purpose: string;
   note: string | null;
   sourceText: string;
-  /** yyyy-mm-dd — ค่าตั้งต้นของหน้าต่างต่ออายุ */
+  /** yyyy-mm-dd — ค่าตั้งต้นของหน้าต่างแก้ไขวัน */
+  startISO: string;
+  /** yyyy-mm-dd — ค่าตั้งต้นของหน้าต่างต่ออายุ/แก้ไขวัน */
   endISO: string;
   /** คิวอื่นที่ยังไม่จบของเครื่องเดียวกัน — หน้าต่างต่ออายุใช้ปิดวันที่ชน */
   otherBookings: BookingRange[];
@@ -100,6 +102,8 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
   const acc = accessorySummary(loan.accessories);
   const canCancel = loan.status === "requested" || loan.status === "approved";
   const canExtend = loan.status === "approved" || loan.status === "picked_up";
+  // เปลี่ยนวันในใบได้จนกว่าจะรับเครื่อง (DATE_EDITABLE_STATUSES ใน actions/loans.ts) — หลังจากนั้นใช้ต่ออายุ
+  const datesEditable = loan.status === "requested" || loan.status === "approved";
 
   function run(fn: (id: number) => Promise<{ success: boolean; error?: string }>, okMsg: string) {
     startTransition(async () => {
@@ -191,7 +195,7 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
                 <button type="button" className="nxln-btn ic" aria-label="เพิ่มเติม"><MoreHorizontal aria-hidden="true" /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setDialog("edit")}>แก้ไขข้อมูลผู้ยืม</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDialog("edit")}>{datesEditable ? "แก้ไขใบยืม / เปลี่ยนวัน" : "แก้ไขข้อมูลผู้ยืม"}</DropdownMenuItem>
                 {canExtend && <DropdownMenuItem onSelect={() => setDialog("extend")}>ต่ออายุการยืม</DropdownMenuItem>}
                 <DropdownMenuItem asChild><Link href={`/assets/item/${loan.asset.assetId}`}>เปิดหน้าอุปกรณ์</Link></DropdownMenuItem>
                 {canCancel && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void cancel(); }}>{loan.status === "requested" ? "ไม่อนุมัติ (ยกเลิกคำขอ)" : "ยกเลิกใบยืม"}</DropdownMenuItem>}
@@ -344,6 +348,7 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
       {dialog === "edit" && (
         <EditLoanDialog
           loanId={loan.id} departments={departments}
+          dates={datesEditable ? { start: loan.startISO, end: loan.endISO, otherBookings: loan.otherBookings } : undefined}
           initial={{ borrowerName: loan.borrowerName, borrowerSurname: loan.borrowerSurname, borrowerPhone: loan.borrowerPhone, departmentId: loan.departmentId, purpose: loan.purpose, note: loan.note }}
           controlled={{ open: true, onOpenChange: (o) => { if (!o) setDialog(null); } }}
         />
