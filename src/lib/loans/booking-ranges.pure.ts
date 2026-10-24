@@ -83,6 +83,18 @@ export function bookingGuard<T extends { bookings: readonly BookingRange[] }>(pi
 }
 
 /**
+ * ช่วงที่ต่ออายุได้ของใบยืม — กำหนดคืนใหม่ต้องหลังกำหนดเดิม ไม่เกิน maxDays และไม่คร่อมคิวของคนอื่นบนเครื่องเดียวกัน
+ * others = คิวอื่นของเครื่องนี้ (ไม่รวมใบนี้เอง) · คืน max < min เมื่อมีคิวต่อทันทีจนต่อไม่ได้เลย (blockedBy = คิวนั้น)
+ */
+export function extensionWindow(currentEnd: string, others: readonly BookingRange[], maxDays: number) {
+  const min = addDaysISO(currentEnd, 1);
+  const cap = addDaysISO(currentEnd, maxDays);
+  const blockedBy = others.filter((r) => r.to >= min && r.from <= cap).sort((a, b) => a.from.localeCompare(b.from))[0] ?? null;
+  const max = blockedBy ? addDaysISO(blockedBy.from, -1) : cap;
+  return { min, max, blockedBy, canExtend: max >= min };
+}
+
+/**
  * ช่วงว่างแรกที่ยาวเท่าช่วงที่ขอ สำหรับทุกเครื่องที่ให้มา — เริ่มหาตั้งแต่วันถัดจากคิวที่ชนวันสุดท้าย
  * ไม่เจอภายใน maxDays วัน (หรือข้อมูลผิดรูป) คืน null
  */

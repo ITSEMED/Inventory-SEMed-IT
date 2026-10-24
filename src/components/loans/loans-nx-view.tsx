@@ -391,6 +391,10 @@ export function LoansNxView({
       {rowDialog?.kind === "extend" && (
         <ExtendLoanDialog
           key={rowDialog.loan.id} loanId={rowDialog.loan.id} currentEnd={rowDialog.loan.end}
+          // คิวอื่นของเครื่องเดียวกัน — loans คือใบที่ยังเปิดอยู่ทั้งหมด (requested/approved/picked_up) ชุดเดียวกับที่ server ใช้กันชน
+          otherBookings={loans
+            .filter((l) => l.assetDbId === rowDialog.loan.assetDbId && l.id !== rowDialog.loan.id && l.end >= today)
+            .map((l) => ({ from: l.start, to: l.end }))}
           controlled={{ open: true, onOpenChange: (o) => { if (!o) setRowDialog(null); } }}
         />
       )}

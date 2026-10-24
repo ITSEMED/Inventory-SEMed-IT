@@ -12,6 +12,7 @@ import { accessorySummary, type AccessoryRow, type AnyLoanStatus } from "@/lib/l
 import { CUSTODY_LABELS } from "@/lib/loans/custody-labels";
 import { EditLoanDialog } from "./edit-loan-dialog";
 import { ExtendLoanDialog } from "./extend-loan-dialog";
+import type { BookingRange } from "@/lib/loans/booking-ranges.pure";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "./loan-custody-dialog";
 import "@/styles/nx-theme.css";
 import "./nx-loans.css";
@@ -59,6 +60,8 @@ export type LoanDetailData = {
   sourceText: string;
   /** yyyy-mm-dd — ค่าตั้งต้นของหน้าต่างต่ออายุ */
   endISO: string;
+  /** คิวอื่นที่ยังไม่จบของเครื่องเดียวกัน — หน้าต่างต่ออายุใช้ปิดวันที่ชน */
+  otherBookings: BookingRange[];
   trackToken: string | null;
   trackCode: string | null;
   asset: { assetId: string; name: string; category: string; serialNo: string | null; baseAccessories: string[] };
@@ -346,7 +349,7 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
         />
       )}
       {dialog === "extend" && (
-        <ExtendLoanDialog loanId={loan.id} currentEnd={loan.endISO} controlled={{ open: true, onOpenChange: (o) => { if (!o) setDialog(null); } }} />
+        <ExtendLoanDialog loanId={loan.id} currentEnd={loan.endISO} otherBookings={loan.otherBookings} controlled={{ open: true, onOpenChange: (o) => { if (!o) setDialog(null); } }} />
       )}
       {confirmDialog}
     </div>

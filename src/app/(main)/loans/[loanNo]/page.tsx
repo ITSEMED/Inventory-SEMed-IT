@@ -6,7 +6,8 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { getSignedUrls } from "@/lib/media";
 import { getOperator } from "@/lib/actions/_session";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, todayISOInThailand } from "@/lib/utils";
+import { upcomingBookings } from "@/lib/loans/booking-ranges.pure";
 import { getDepartments } from "@/lib/lookups";
 import { LOAN_STATUS_META } from "@/lib/loan-status";
 import { loanProgress } from "@/lib/loan-progress";
@@ -34,10 +35,15 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   });
   if (!loan) notFound();
 
-  const [signed, operator, departments] = await Promise.all([
+  const [signed, operator, departments, otherLoans] = await Promise.all([
     getSignedUrls(loan.attachments.map((a) => a.filePath)),
     getOperator(),
     getDepartments(),
+    // คิวอื่นของเครื่องเดียวกัน — หน้าต่างต่ออายุปิดวันที่ชน (สถานะชุดเดียวกับที่ assetHasLoanConflict ใช้)
+    prisma.assetLoan.findMany({
+      where: { assetId: loan.assetId, id: { not: loan.id }, status: { in: ["requested", "approved", "picked_up"] } },
+      select: { startDate: true, endDate: true },
+    }),
   ]);
   const operatorEmployee = operator.email
     ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
@@ -105,6 +111,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
     purpose: loan.purpose, note: loan.note,
     sourceText: loan.createdByEmail ? `IT คีย์เอง · ${loan.createdByEmail}` : `ฟอร์มพนักงาน${loan.signaturePath ? " · เซ็นชื่อตอนขอแล้ว" : ""}`,
     endISO: loan.endDate.toISOString().slice(0, 10),
+    otherBookings: upcomingBookings(otherLoans, todayISOInThailand()),
     trackToken: loan.trackToken, trackCode: loan.trackToken ? formatTrackToken(loan.trackToken) : null,
     asset: { assetId: loan.asset.assetId, name: assetLabel, category: loan.asset.category.nameTh, serialNo: loan.asset.serialNo, baseAccessories: loan.asset.loanAccessories },
     steps: {

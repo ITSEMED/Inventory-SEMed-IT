@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { formatDate } from "@/lib/utils";
 import { MAX_EXTENSION_DAYS } from "@/lib/loan-extension";
+import { extensionWindow, formatRangeTH, type BookingRange } from "@/lib/loans/booking-ranges.pure";
 import { extendLoan } from "@/lib/actions/loans";
 import { NX_DLG } from "@/styles/nx-fonts";
 
@@ -26,8 +27,10 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
 /** ปุ่มลัด — คนขอต่อมักคิดเป็น "อีกกี่วัน" ไม่ใช่ "วันที่เท่าไหร่" */
 const QUICK = [3, 7, 14] as const;
 
-export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
+export function ExtendLoanDialog({ loanId, currentEnd, otherBookings = [], controlled }: {
   loanId: number; currentEnd: string | Date;
+  /** คิวอื่นที่ยังไม่จบของเครื่องเดียวกัน (ไม่รวมใบนี้) — ปิดวันในปฏิทินและจำกัดกำหนดคืนใหม่ไว้ก่อนคิวถัดไป */
+  otherBookings?: BookingRange[];
   /** ส่งมาเมื่อผู้เรียกเปิด/ปิดหน้าต่างเอง (เช่น เปิดจากรายการในเมนู ซึ่งต้องวาดหน้าต่างนอกเมนู) — ไม่วาดปุ่มเปิดของตัวเอง */
   controlled?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
@@ -36,8 +39,12 @@ export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
   const [innerOpen, setInnerOpen] = useState(false);
   const open = controlled?.open ?? innerOpen;
   const setOpen = controlled?.onOpenChange ?? setInnerOpen;
-  const initialDate = iso(addDays(end, 7));
+  // ช่วงที่เลือกได้คิดจาก extensionWindow() ชุดเดียวกับที่ทดสอบไว้ — server ยังกันชนซ้ำใน extendLoan
+  const win = extensionWindow(iso(end), otherBookings, MAX_EXTENSION_DAYS);
+  const plus7 = iso(addDays(end, 7));
+  const initialDate = win.canExtend ? (plus7 <= win.max ? plus7 : win.max) : "";
   const [date, setDate] = useState(initialDate);
+  const currentYear = Number(iso(new Date()).slice(0, 4));
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,7 +57,9 @@ export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!date) errs.date = "กรุณาเลือกกำหนดคืนใหม่";
+    if (!win.canExtend && win.blockedBy) errs.date = `ต่ออายุไม่ได้ — มีคิวจองของคนอื่นเริ่ม ${formatRangeTH(win.blockedBy, currentYear)} ต่อจากกำหนดคืนทันที`;
+    else if (!date) errs.date = "กรุณาเลือกกำหนดคืนใหม่";
+    else if (date > win.max) errs.date = `เลือกได้ถึง ${formatDate(win.max)} — หลังจากนั้นมีคิวจองของคนอื่น`;
     if (!reason.trim()) errs.reason = "ต้องระบุเหตุผลที่ขอต่ออายุ";
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
@@ -94,19 +103,30 @@ export function ExtendLoanDialog({ loanId, currentEnd, controlled }: {
         <div className="grid gap-4">
           <FormErrorSummary ref={summaryRef} errors={errors} />
 
-          <Field label="กำหนดคืนใหม่" required error={errors.date} id="f-date" hint={`ต่อได้ครั้งละไม่เกิน ${MAX_EXTENSION_DAYS} วันจากกำหนดเดิม`}>
+          {/* ต่อไม่ได้เลย: กล่องด้านล่างคือข้อความผิดพลาด (เปลี่ยนเป็นสีผิดพลาดเมื่อกดบันทึก) ไม่ซ้ำใต้ช่องอีกรอบ */}
+          <Field label="กำหนดคืนใหม่" required error={win.canExtend ? errors.date : undefined} id="f-date"
+            hint={win.blockedBy && win.canExtend
+              ? `ต่อได้ถึง ${formatDate(win.max)} — มีคิวจองของคนอื่น ${formatRangeTH(win.blockedBy, currentYear)}`
+              : `ต่อได้ครั้งละไม่เกิน ${MAX_EXTENSION_DAYS} วันจากกำหนดเดิม`}>
             <div className="grid gap-2">
-              <DatePicker value={date} onChange={setDate} min={iso(addDays(end, 1))} max={iso(addDays(end, MAX_EXTENSION_DAYS))} clearable={false} />
+              {!win.canExtend && win.blockedBy && (
+                <p role={errors.date ? "alert" : "status"} className={errors.date ? "nxsf-clash err" : "nxsf-clash"}><span className="hd">ต่ออายุไม่ได้ — เครื่องนี้มีคิวจองของคนอื่น {formatRangeTH(win.blockedBy, currentYear)} ต่อจากกำหนดคืนทันที ให้คืนตามกำหนดหรือเปลี่ยนเครื่องให้ผู้ยืม</span></p>
+              )}
+              <DatePicker value={date} onChange={setDate} min={win.min} max={win.canExtend ? win.max : win.min} clearable={false} disabled={!win.canExtend}
+                unavailable={otherBookings} unavailableNote="มีคนจองเครื่องนี้แล้ว เลือกไม่ได้" />
               <div className="flex flex-wrap gap-2">
                 {QUICK.map((n) => {
                   const v = iso(addDays(end, n));
+                  const off = !win.canExtend || v > win.max;
                   return (
                     <button
                       key={n}
                       type="button"
                       onClick={() => setDate(v)}
+                      disabled={off}
+                      title={off ? "ชนคิวจองของคนอื่น" : undefined}
                       aria-pressed={date === v}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-35 ${
                         date === v ? "border-primary/40 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"
                       }`}
                     >
