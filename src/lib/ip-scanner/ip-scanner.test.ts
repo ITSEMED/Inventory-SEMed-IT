@@ -4,7 +4,7 @@ import { isLocallyAdministered, macKey, normalizeMac, vendorOf } from "./mac";
 import { ipToInt, parseIpv4, vlanOfIp } from "./vlans";
 import { mergeObservations, parseScanPayload, type ScanObservation } from "./payload";
 import { planVlanUpdate, type ExistingHost } from "./plan";
-import { buildMatchContext, buildVlanRows, classifyHost, inScanWindow, vlanFreshness, type AssetRef, type ScanHostInput } from "./match";
+import { buildMatchContext, buildVlanRows, classifyHost, inScanWindow, newUnknownHosts, vlanFreshness, type AssetRef, type ScanHostInput } from "./match";
 
 describe("mac", () => {
   it("แปลงทุกรูปแบบเป็นรูปเดียวกัน", () => {
@@ -203,5 +203,31 @@ describe("freshness", () => {
     assert.equal(vlanFreshness(th("2026-10-26T08:00:00"), th("2026-10-26T09:00:00")), "fresh");
     assert.equal(vlanFreshness(th("2026-10-26T07:00:00"), th("2026-10-26T09:00:00")), "stale");
     assert.equal(vlanFreshness(th("2026-10-24T18:00:00"), th("2026-10-26T07:30:00")), "fresh");
+  });
+});
+
+describe("newUnknownHosts", () => {
+  const ctx = buildMatchContext([asset(1, { ip: "192.168.1.10" })], []);
+  const day = 86_400_000;
+  const now = Date.parse("2026-11-10T03:00:00Z");
+  const base = now - 20 * day;
+  const at = (ms: number) => new Date(ms).toISOString();
+  const hosts = [
+    host(1, "F8:BC:12:00:00:01", "192.168.1.10", { firstSeenAt: at(now - day) }), // ตรงทะเบียน
+    host(2, "F8:BC:12:00:00:02", "192.168.1.20", { firstSeenAt: at(now - day) }), // ใหม่ ไม่รู้จัก ✓
+    host(3, "DA:BC:12:00:00:03", "192.168.1.21", { firstSeenAt: at(now - day) }), // สุ่ม MAC
+    host(4, "F8:BC:12:00:00:04", "192.168.1.22", { firstSeenAt: at(now - day), label: "ทีวี" }), // รู้จักแล้ว
+    host(5, "F8:BC:12:00:00:05", "192.168.1.23", { firstSeenAt: at(now - 9 * day) }), // เก่ากว่า 7 วัน
+    host(6, "F8:BC:12:00:00:06", "192.168.1.24", { firstSeenAt: at(now - day), missedScans: 2 }), // ไม่ออนไลน์แล้ว
+  ];
+  it("เฉพาะไม่รู้จัก ออนไลน์ และเห็นครั้งแรกภายใน 7 วัน", () => {
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: base, nowMs: now }).map((r) => r.hostId), [2]);
+  });
+  it("ไม่นับเครื่องที่เจอใน 24 ชม. แรกของการสแกน (ข้อมูลตั้งต้น)", () => {
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: now - 2 * day + 3_600_000, nowMs: now }), []);
+  });
+  it("ข้อมูลไม่สด/ยังไม่เคยสแกน = ไม่เตือน", () => {
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "stale", baselineStartMs: base, nowMs: now }), []);
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: null, nowMs: now }), []);
   });
 });

@@ -47,6 +47,7 @@ export default async function AlertsPage() {
           contractExpiring: a.contractExpiring,
           overdueLoan: a.overdueLoan,
           agentOffline: a.agentOffline,
+          ipScanNewUnknown: a.ipScanNewUnknown,
           agentEdrMissing: a.agentEdrMissing,
           agentCriticalChange: a.agentCriticalChange,
           m365OrphanLicense: a.m365OrphanLicense,

@@ -3,7 +3,7 @@ import {
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
-  HardDrive, ServerCrash, Unplug, Siren, ScrollText,
+  HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -33,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -53,6 +53,7 @@ export type AlertCategoryKey =
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
   | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange"
+  | "ipScanNewUnknown"
   | "m365OrphanLicense"
   | "m365VanishedAccount"
   | "kpiPending"
@@ -171,6 +172,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // ส่วนการเปลี่ยนแปลงระดับ critical (เช่น EDR ถูกถอน/เพิ่ม local admin) ต้องรู้วันนั้นเลยจึงเข้าเลขแดงเหมือนงานวันนี้ ──
   { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 3 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
+  // สแกน IP (/tools/ip-scanner) — เครื่องไม่รู้จักที่เพิ่งโผล่ในวง VLAN 1 (ไม่นับมือถือสุ่ม MAC/ที่ตั้งชื่อไว้แล้ว)
+  // ต้องตรวจว่าเป็นของใคร แต่หลายเครื่องคือโน้ตบุ๊ก/อุปกรณ์ของพนักงาน ไม่ใช่เหตุด่วนทุกเครื่อง จึงไม่บวกเลขแดง · รายการสร้างที่ ip-scanner/alert.ts
+  { key: "ipScanNewUnknown", title: "เครื่องไม่รู้จักโผล่ใหม่ในวงแลน", digestLabel: "📡 เครื่องไม่รู้จักโผล่ใหม่ในวงแลน (7 วัน)", icon: Radar, severity: "warning", empty: "ไม่มีเครื่องแปลกหน้าใหม่ในวงแลน", href: "/tools/ip-scanner", surfaces: QUIET, kind: "state", entity: "ip_scan_host", redRule: "never" },
   { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
   // ลาออกแล้วยังไม่ได้ของคืน — ชิ้นที่ไม่ได้ติ๊กคืนตอนตั้งลาออก (OffboardingDialog) · เรื้อรังแบบ noOwner:
   // ต้องรอคนเอาของมาคืน ทำวันนี้ไม่จบ จึงไม่บวกเลขแดง แต่อยู่ /today ให้กด "ได้รับคืนแล้ว" ที่โปรไฟล์ได้

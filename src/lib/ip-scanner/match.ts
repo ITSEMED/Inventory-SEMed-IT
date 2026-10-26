@@ -212,3 +212,25 @@ export function buildVlanRows(
   for (const r of rows) counts[r.status]++;
   return { rows, counts };
 }
+
+// ── หมวดแจ้งเตือน "เครื่องไม่รู้จักตัวใหม่" (lib/alerts.ts → ipScanNewUnknown) ──
+/** เครื่องที่เห็นครั้งแรกภายในกี่วันถึงนับว่า "ใหม่" */
+export const NEW_UNKNOWN_DAYS = 7;
+/** ชั่วโมงแรกนับจากเริ่มสแกนวงนั้น = ข้อมูลตั้งต้น (เครื่องที่มีอยู่เดิมทั้งหมด) ไม่นับเป็นเครื่องใหม่ */
+export const NEW_UNKNOWN_BASELINE_HOURS = 24;
+
+/**
+ * เครื่องไม่รู้จักที่เพิ่งโผล่ในวง — ไม่นับสุ่ม MAC (มือถือส่วนตัว) และที่ตั้งชื่อว่ารู้จักแล้ว
+ * วงที่ข้อมูลไม่สดคืนว่าง (ไม่เตือนจากข้อมูลเก่า) · baselineStartMs = เวลาที่เห็นเครื่องแรกสุดของวงนั้น
+ */
+export function newUnknownHosts(
+  vlan: { id: number; guest: boolean },
+  hosts: ScanHostInput[],
+  ctx: MatchContext,
+  opts: { freshness: Freshness; baselineStartMs: number | null; nowMs: number },
+): ViewRow[] {
+  if (opts.freshness !== "fresh" || opts.baselineStartMs == null) return [];
+  const since = Math.max(opts.nowMs - NEW_UNKNOWN_DAYS * 86_400_000, opts.baselineStartMs + NEW_UNKNOWN_BASELINE_HOURS * 3_600_000);
+  const { rows } = buildVlanRows(vlan, hosts, ctx, { freshness: opts.freshness, successCount: 0 });
+  return rows.filter((r) => r.status === "unknown" && r.firstSeenAt != null && Date.parse(r.firstSeenAt) >= since);
+}

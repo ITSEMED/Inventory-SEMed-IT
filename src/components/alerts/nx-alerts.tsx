@@ -30,7 +30,7 @@ export type AlertsData = {
   reporterConfirmed: AlertItem[]; reporterReplied: AlertItem[]; pendingAccessRequests: AlertItem[];
   designPendingRequests: AlertItem[]; designOverdue: AlertItem[]; pmOverdue: AlertItem[]; pmDueToday: AlertItem[];
   ispContract: AlertItem[]; contractExpiring: AlertItem[]; componentWarranty: AlertItem[]; overdueLoan: AlertItem[];
-  agentOffline: AlertItem[]; agentEdrMissing: AlertItem[]; agentCriticalChange: AlertItem[];
+  agentOffline: AlertItem[]; agentEdrMissing: AlertItem[]; agentCriticalChange: AlertItem[]; ipScanNewUnknown: AlertItem[];
   m365OrphanLicense: AlertItem[]; m365VanishedAccount: AlertItem[]; kpiPending: AlertItem[];
   projectOverdue: AlertItem[]; projectChangeRequestPending: AlertItem[]; pendingProcurementRequests: AlertItem[];
   pendingLoanRequests: AlertItem[]; procurementStockArrived: AlertItem[];

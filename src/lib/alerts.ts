@@ -24,6 +24,7 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessMinutes } from "@/lib/business-hours";
 import { buildNasAlerts } from "@/lib/nas/nas-alerts";
+import { loadIpScanNewUnknownAlerts } from "@/lib/ip-scanner/alert";
 import { buildPdpaBreachAlerts, buildPdpaRequestAlerts, PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 
 export type AlertItem = {
@@ -84,6 +85,7 @@ export type Alerts = {
   agentOffline: AlertItem[];  // เครื่อง Agent Computers เงียบหายเกิน STALE_OFFLINE_DAYS วัน
   agentEdrMissing: AlertItem[]; // เครื่องที่ไม่พบ EDR
   agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
+  ipScanNewUnknown: AlertItem[]; // เครื่องไม่รู้จักที่เพิ่งโผล่ในวง VLAN 1 (หน้าสแกน IP)
   m365OrphanLicense: AlertItem[]; // พนักงานพ้นสภาพแต่ยังถือ M365 license (เสียค่า seat เปล่า)
   m365VanishedAccount: AlertItem[]; // บัญชี M365 ถูกลบทั้งบัญชีแล้ว แต่พนักงานยังตั้ง active ในระบบ
   kpiPending: AlertItem[];    // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่ได้กรอก (เฉพาะข้อที่กรอกมือ)
@@ -632,6 +634,9 @@ export async function getAlerts(): Promise<Alerts> {
     };
   });
 
+  // สแกน IP — query แยกหลัง Promise.all (ไม่แทรกกลาง destructuring ตามตำแหน่ง) · กติกาอยู่ที่ ip-scanner/match.ts
+  const ipScanNewUnknown = await loadIpScanNewUnknownAlerts(now);
+
   // NAS (ADR 0026) — กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
   const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
 
@@ -741,7 +746,7 @@ export async function getAlerts(): Promise<Alerts> {
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
-    agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
+    agentOffline, agentEdrMissing, agentCriticalChange, ipScanNewUnknown, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, facilityPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
