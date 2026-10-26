@@ -16,7 +16,8 @@ const NEEDS: Record<string, readonly string[]> = {
   agentDevice:    ["01"],
   upsDetails:     ["05"],
   mobileDetails:  ["07", "09"],
-  networkDetails: ["10", "11", "13"],
+  // ชุดเดียวกับ CATEGORY_RELATIONS.networkDetails (หมวดที่ฟอร์มให้กรอก IP) — ไม่งั้นคอลัมน์ IP ไม่ขึ้นในหมวดเหล่านั้น
+  networkDetails: ["01", "06", "07", "09", "10", "11", "12", "13", "14"],
   phoneDetails:   ["06"],
   // ที่ตั้งของทีวีอยู่ในตารางย่อย (AssetTvDetail.locationDesc) ไม่ใช่ Asset.location — ดูกฎข้อ 2 ใน CLAUDE.md
   tvDetails:      ["08"],

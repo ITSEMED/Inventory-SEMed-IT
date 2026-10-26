@@ -15,7 +15,12 @@ export const CATEGORY_RELATIONS = {
   computerSpecs: ["01"],
   upsDetails: ["05"],
   mobileDetails: ["07", "09"],
-  networkDetails: ["10", "11", "13"],
+  /**
+   * ต้องตรงกับหมวดที่ฟอร์มมีส่วน "เครือข่าย" (assetFieldFlags: showIp/showLogin/showHik) — เทสต์ asset-field-flags.test.ts บังคับ
+   * เดิมมีแค่ 10/11/13: หน้าเครื่องพิมพ์/คอม/กล้อง/โทรศัพท์ไม่โหลด IP หน้าต่าง "แก้ไข" เปิดมาช่องว่าง
+   * แล้วบันทึกทับ IP เดิมเป็นค่าว่าง (ผู้ใช้เจอกับเครื่องพิมพ์ 14075, 2569-10-26)
+   */
+  networkDetails: ["01", "06", "07", "09", "10", "11", "12", "13", "14"],
   phoneDetails: ["06"],
   printerDetails: ["14"],
   tvDetails: ["08"],
