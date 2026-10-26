@@ -264,6 +264,11 @@
 .nxas-tscroll { overflow-x: auto; }
 .nxas-tbl .c-x { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nxas-tbl td.c-x { color: var(--nx-soft); }
+/* ค่ายาว (RAM/CPU/หมายเหตุ) ตัดบรรทัดในกรอบ ~26 ตัวอักษร — เดิม nowrap ทั้งช่อง ค่ายาวค่าเดียวทำคอลัมน์กว้าง 500px+
+   ดันสถานะ/ปุ่มตกขอบขวาและบีบคอลัมน์หลัก (ผู้ใช้แจ้ง 2569-10-26) · max-width ใส่ที่ td ไม่ได้ผล จึงห่อ span · วันที่/ราคา (.n) ไม่ตัด */
+.nxas-tbl td.c-x:not(.n) { white-space: normal; }
+.nxas-tbl td.c-x .xv { display: block; min-width: 9ch; max-width: 26ch; overflow-wrap: anywhere; }
+.nxas-tbl td.c-x.n .xv { min-width: 0; max-width: none; }
 .nxas-tbl .c-dev .nxas-exs { display: none; }
 .nasx .nxas-tcard.cards td.c-x { display: none; }
 .nasx .nxas-tcard.cards .c-dev .nxas-exs { display: flex; }

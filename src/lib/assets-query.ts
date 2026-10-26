@@ -138,6 +138,8 @@ const getCachedCategoryAssets = unstable_cache(
     edrInstalled: a.computerSpecs?.edrInstalled ?? null,
     // ISO string (ไม่ใช่ Date) — แถวนี้ผ่าน unstable_cache ซึ่งแปลง Date เป็น string ตอน cache hit
     agentLastSeen: a.agentDevice?.lastHeartbeatAt?.toISOString() ?? null,
+    // ผูก Agent แล้วหรือยัง (แยกจาก agentLastSeen เพราะผูกแล้วแต่ยังไม่เคยรายงานก็ได้) — undefined = หมวดที่ไม่มี Agent
+    hasAgent: needs("agentDevice", code) ? a.agentDevice != null : undefined,
     phoneNumber: a.mobileDetails?.phoneNumber ?? null,
     imei: a.mobileDetails?.imei ?? null,
     numberLabel: a.mobileDetails?.numberLabel ?? null,

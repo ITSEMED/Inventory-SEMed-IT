@@ -1,5 +1,5 @@
 import type { AssetRow } from "./asset-list-table";
-import { ROW_CONFIG, isExpired, type CareRule, type RowVariant } from "./asset-row-config";
+import { AGENT_STALE_DAYS, ROW_CONFIG, agentMissing, isExpired, type CareRule, type RowVariant } from "./asset-row-config";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import { TH_TIME_ZONE, employeeDisplayName, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -97,10 +97,25 @@ export function detailLines(variant: RowVariant, r: AssetRow, nowMs: number): { 
     const out: { text: string; tone: Tone }[] = [{ text: osLabel(r.osLicenseType) ?? "ไม่ระบุ OS", tone: "" }];
     if (r.edrInstalled === true) out.push({ text: "EDR", tone: "ok" });
     else if (r.edrInstalled === false) out.push({ text: "ไม่มี EDR", tone: "warn" });
+    const agent = agentLine(r, nowMs);
+    if (agent) out.push(agent);
     return out;
   }
   const chips = ROW_CONFIG[variant]?.chips(r, nowMs) ?? [];
   return chips.filter((c) => c.label !== r.deviceName && !isBlank(c.label)).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
+}
+
+/**
+ * บรรทัดสถานะ Agent ในคอลัมน์ "ระบบ" — เกณฑ์วันเดียวกับช่อง "Agent ไม่รายงานตัว" (CARE.agentStale)
+ * ไม่มี Agent แต่ไม่จำเป็นต้องมี (Server/Linux/เครื่องยกเลิก) ไม่ขึ้นบรรทัด
+ */
+function agentLine(r: AssetRow, nowMs: number): { text: string; tone: Tone } | null {
+  if (r.hasAgent === true) {
+    if (!r.agentLastSeen) return { text: "Agent ยังไม่รายงาน", tone: "warn" };
+    const days = Math.floor((nowMs - new Date(r.agentLastSeen).getTime()) / 86_400_000);
+    return days > AGENT_STALE_DAYS ? { text: `Agent เงียบ ${days} วัน`, tone: "warn" } : { text: "Agent", tone: "ok" };
+  }
+  return agentMissing(r) ? { text: "ไม่มี Agent", tone: "warn" } : null;
 }
 
 /** เรื่องที่ต้องดูแลของหมวด — กฎเดิม (ROW_CONFIG.care) เปลี่ยนเฉพาะป้ายและโทนให้เข้ากับหน้านี้ */
@@ -212,12 +227,13 @@ export function moreFiltersFor(variant: RowVariant): MoreFilter[] {
   if (variant === "computer") {
     list.push({ key: "os", label: "ระบบปฏิบัติการ", get: (r) => osLabel(r.osLicenseType) });
     list.push({ key: "edr", label: "EDR", get: (r) => (r.edrInstalled === true ? "มี EDR" : r.edrInstalled === false ? "ไม่มี EDR" : null) });
+    list.push({ key: "agent", label: "Agent", get: (r) => (r.hasAgent === true ? "มี Agent" : r.hasAgent === false ? "ไม่มี Agent" : null) });
   }
   list.push({ key: "holder", label: "ผู้ถือครอง", get: (r) => (holderOf(r) ? "มีผู้ถือครอง" : "ไม่มีผู้ถือครอง") });
   return list;
 }
 /** ทุกคีย์ที่อาจมี (ทุกหมวดรวมกัน) — ใช้อ่านค่าจาก URL */
-export const MORE_KEYS = ["dept", "site", "loc", "brand", "kind", "os", "edr", "holder"] as const;
+export const MORE_KEYS = ["dept", "site", "loc", "brand", "kind", "os", "edr", "agent", "holder"] as const;
 const norm = (v: string | null | undefined): string => (isBlank(v) ? "" : v!.trim());
 /** ค่าที่มีจริงเรียงตามตัวอักษร ต่อท้ายด้วย NONE_VALUE เมื่อมีแถวที่ช่องนี้ว่าง */
 export function filterOptions(rows: AssetRow[], f: MoreFilter): string[] {
@@ -269,7 +285,7 @@ export const EXTRAS: Extra[] = [
   { key: "dateAdded", label: "วันที่เพิ่ม", get: (r) => (r.dateAdded ? formatDate(r.dateAdded) : ""), sort: (r) => timeKey(r.dateAdded), kind: "date" },
   { key: "price", label: "ราคา", get: (r) => (r.purchasePrice != null ? formatCurrency(r.purchasePrice) : ""), sort: (r) => (r.purchasePrice != null ? String(Math.round(Number(r.purchasePrice) * 100)).padStart(15, "0") : null) },
   { key: "vendor", label: "ผู้ขาย", get: (r) => r.vendorName ?? "" },
-  { key: "agent", label: "Agent รายงานล่าสุด", get: (r) => (r.agentLastSeen ? formatDate(r.agentLastSeen) : ""), sort: (r) => timeKey(r.agentLastSeen), kind: "date" },
+  { key: "agent", label: "Agent รายงานล่าสุด", get: (r) => (r.agentLastSeen ? formatDate(r.agentLastSeen) : r.hasAgent === true ? "ยังไม่เคยรายงาน" : r.hasAgent === false ? "ไม่มี Agent" : ""), sort: (r) => timeKey(r.agentLastSeen), kind: "date" },
   { key: "remark", label: "หมายเหตุ", get: (r) => r.remark ?? "" },
 ];
 export const extrasFor = (rows: AssetRow[], nowMs: number): Extra[] => EXTRAS.filter((e) => rows.some((r) => !isBlank(e.get(r, nowMs))));
@@ -301,7 +317,7 @@ export function panelFacts(variant: RowVariant, r: AssetRow, nowMs: number): { l
     if (!isBlank(v) && v !== type) out.push({ label: e.label, value: v });
   }
   out.push({ label: "ประกัน", value: war.text, late: war.late });
-  if (variant === "computer") out.push({ label: "Agent รายงานล่าสุด", value: r.agentLastSeen ? formatDate(r.agentLastSeen) : "ไม่ได้ผูก Agent" });
+  if (variant === "computer") out.push({ label: "Agent รายงานล่าสุด", value: r.agentLastSeen ? formatDate(r.agentLastSeen) : r.hasAgent ? "ยังไม่เคยรายงาน" : "ไม่ได้ผูก Agent" });
   const n = r.repairCount ?? 0;
   out.push({ label: "ประวัติซ่อม", value: n > 0 ? `${n} ครั้ง${r.repairCost ? ` · ${formatCurrency(r.repairCost)}` : ""}` : "ยังไม่เคยซ่อม" });
   if (!isBlank(r.remark)) out.push({ label: "หมายเหตุ", value: r.remark! });

@@ -56,6 +56,8 @@ export type AssetRow = {
   edrInstalled?: boolean | null;
   /** heartbeat ล่าสุดของ Agent ที่ผูกกับเครื่องนี้ (null = ไม่มี Agent ผูก) */
   agentLastSeen?: string | null;
+  /** ผูก Agent แล้วหรือยัง — undefined = หมวดที่ไม่มี Agent (ไม่ใช่คอมพิวเตอร์) */
+  hasAgent?: boolean;
   phoneNumber?: string | null;
   imei?: string | null;
   numberLabel?: string | null;

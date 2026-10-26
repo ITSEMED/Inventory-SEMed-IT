@@ -63,6 +63,29 @@ test("คอมพิวเตอร์: SERVER แสดงเป็น Server 
   assert.equal(detailLines("generic", row({ deviceName: "ปริ้นเตอร์หน้าห้อง", serialNo: "SN1" }), NOW).some((l) => l.text === "ปริ้นเตอร์หน้าห้อง"), false);
 });
 
+test("สถานะ Agent: บรรทัดในคอลัมน์ระบบ + ช่อง 'ยังไม่มี Agent' ไม่นับ Server/Linux/เครื่องยกเลิก/หมวดอื่น", () => {
+  const agentOf = (p: Partial<AssetRow>) => detailLines("computer", row(p), NOW).find((l) => l.text.includes("Agent")) ?? null;
+  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-10-06T00:00:00Z" }), { text: "Agent", tone: "ok" });
+  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-09-17T05:00:00Z" }), { text: "Agent เงียบ 20 วัน", tone: "warn" });
+  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: null }), { text: "Agent ยังไม่รายงาน", tone: "warn" });
+  assert.deepEqual(agentOf({ hasAgent: false }), { text: "ไม่มี Agent", tone: "warn" });
+  assert.equal(agentOf({ hasAgent: false, deviceType: "SERVER" }), null);
+  assert.equal(agentOf({ hasAgent: false, osLicenseType: "Linux Ubuntu" }), null);
+  assert.equal(agentOf({ hasAgent: false, status: "retired" }), null);
+
+  const rows = [
+    row({ id: 1, assetId: "A1", hasAgent: false }),
+    row({ id: 2, assetId: "A2", hasAgent: true, agentLastSeen: "2026-10-06T00:00:00Z" }),
+    row({ id: 3, assetId: "A3", hasAgent: false, deviceType: "SERVER" }),
+    row({ id: 4, assetId: "A4", hasAgent: false, status: "lost" }),
+  ];
+  const mix = buildMix(rows, "computer");
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "noAgent" }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, more: { agent: "มี Agent" } }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A2"]);
+  // หมวดอื่นไม่มี hasAgent — ไม่ขึ้น "ไม่มี Agent" และช่องคอลัมน์ Agent ว่าง
+  assert.deepEqual(detailLines("computer", row({}), NOW).some((l) => l.text.includes("Agent")), false);
+});
+
 test("กรอง: ช่องต้องดูแลใช้กฎเดิมของหมวด และค้นหาเจอจากที่ตั้ง", () => {
   const rows = [
     row({ id: 1, assetId: "A1", edrInstalled: false, location: "ห้องประชุมใหญ่" }),
@@ -128,7 +151,7 @@ test("ตัวกรองเพิ่มเติม: ตัวเลือก
     row({ id: 3, assetId: "A3", brand: null, department: null, osLicenseType: null, edrInstalled: null, deviceType: "PC" }),
   ];
   const fs = moreFiltersFor("computer"), by = (k: string) => fs.find((f) => f.key === k)!;
-  assert.deepEqual(fs.map((f) => f.key), ["dept", "site", "loc", "brand", "kind", "os", "edr", "holder"]);
+  assert.deepEqual(fs.map((f) => f.key), ["dept", "site", "loc", "brand", "kind", "os", "edr", "agent", "holder"]);
   assert.deepEqual(filterOptions(rows, by("brand")), ["Dell", NONE_VALUE]);
   assert.deepEqual(filterOptions(rows, by("loc")), ["ชั้น 2", NONE_VALUE]);
   assert.deepEqual(filterOptions(rows, by("kind")), ["Notebook", "PC"]);

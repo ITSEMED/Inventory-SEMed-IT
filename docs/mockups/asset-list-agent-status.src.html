@@ -1,0 +1,100 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สถานะ Agent ในทะเบียน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* หน้ารายการคอมพิวเตอร์ — ผู้ใช้ขอ 2569-10-26: ให้เห็นในตารางว่าเครื่องไหนมี Agent แล้ว
+   + แก้บั๊กเปิดคอลัมน์เพิ่ม (ค่ายาวในช่อง RAM ทำคอลัมน์กว้าง 508px ดันสถานะ/ปุ่มตกขอบขวา)
+   ข้อมูลตัวอย่างจากทะเบียน PC จริง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/assets/nx-assets.css__*/
+.mk { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mk-bar p, .mk-tag { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-narrow { max-width: 360px; }
+.mk-care { border: 1px solid var(--nx-line); border-radius: 18px; }
+.mk-care .nxas-care { border-left: 0; }
+.mk-new { outline: 1px dashed var(--nx-info); outline-offset: -4px; border-radius: 10px; }
+</style>
+
+<div class="nasx"><div class="nxas">
+  <div class="mk">
+    <div class="mk-bar">
+      <p>ทะเบียนคอมพิวเตอร์ · กรอบเส้นประ = ของใหม่ · ตัวเลข 41 เป็นตัวอย่าง ค่าจริงนับจากข้อมูลตอนลงโค้ด</p>
+      <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+    </div>
+
+    <p class="mk-tag"><b>1. ช่อง "ต้องดูแล"</b> · เพิ่ม <b>ยังไม่มี Agent</b> กดแล้วเหลือเฉพาะเครื่องที่ต้องตามไปติดตั้ง · ไม่นับ Server, เครื่อง Linux และเครื่องที่ยกเลิก/สูญหาย/โอนออกแล้ว</p>
+    <div class="mk-care">
+      <div class="nxas-care">
+        <h2>ต้องดูแล เฉพาะ PC · กดเพื่อดูรายการ</h2>
+        <div class="nxas-cells" style="--n:6">
+          <button type="button" class="nxas-cell crit"><span class="n">10</span><span class="k">ประกันหมดอายุ</span><span class="s">15% ของ PC</span></button>
+          <button type="button" class="nxas-cell warn"><span class="n">19</span><span class="k">ไม่มี EDR</span><span class="s">28% ของ PC</span></button>
+          <button type="button" class="nxas-cell warn mk-new"><span class="n">41</span><span class="k">ยังไม่มี Agent</span><span class="s">60% ของ PC</span></button>
+          <div class="nxas-cell zero"><span class="n">0</span><span class="k">Agent ไม่รายงานตัว</span><span class="s">ไม่มี</span></div>
+          <button type="button" class="nxas-cell"><span class="n">30</span><span class="k">ไม่มีผู้ถือครอง</span><span class="s">44% ของ PC</span></button>
+          <div class="nxas-cell zero"><span class="n">0</span><span class="k">กำลังซ่อม</span><span class="s">ไม่มี</span></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="mk-tag"><b>2. คอลัมน์ "ระบบ"</b> · บรรทัดที่สามต่อจาก OS และ EDR: <b>Agent</b> (เขียว รายงานตัวใน 14 วัน) · <b>Agent เงียบ 20 วัน</b> (ส้ม) · <b>ไม่มี Agent</b> (ส้ม) · Server/Linux ที่ไม่มี Agent ไม่ขึ้นบรรทัดนี้ · เมนู "ตัวกรอง" มีช่อง Agent (มี / ไม่มี) ด้วย<br>
+    <b>3. แก้บั๊กคอลัมน์</b> · เปิด RAM แล้วค่ายาวตัดขึ้นบรรทัดใหม่ (กว้างไม่เกิน ~26 ตัวอักษร) สถานะและปุ่มไม่ตกขอบขวาอีก · วันที่และราคายังไม่ตัดบรรทัด</p>
+    <div class="nxas-list">
+      <div class="nx-card nxas-tcard"><div class="nxas-tscroll">
+        <table class="nxas-tbl">
+          <thead><tr>
+            <th class="c-sel"><label class="nxas-ck"><input type="checkbox" aria-label="เลือกทุกรายการ"></label></th>
+            <th class="c-id">ชื่อเครื่อง</th>
+            <th class="c-dev">ยี่ห้อ / รุ่น</th>
+            <th class="c-who">อยู่กับใคร / ที่ไหน</th>
+            <th class="c-sec">ระบบ</th>
+            <th class="c-war">ประกัน</th>
+            <th class="c-x">CPU</th>
+            <th class="c-x">RAM</th>
+            <th class="c-st">สถานะ</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div></div>
+    </div>
+
+    <p class="mk-tag"><b>จอแคบ (การ์ด)</b> · การ์ดไม่มีคอลัมน์ "ระบบ" อยู่แล้ว (เหมือน EDR) ดูสถานะ Agent ได้ในแผงเครื่องเมื่อกดการ์ด · ค่า RAM ยาวตัดบรรทัดเหมือนเดิม</p>
+    <div class="mk-narrow">
+      <div class="nxas-list">
+        <div class="nx-card nxas-tcard"><table class="nxas-tbl"><tbody id="rows2"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+// [ชื่อ, รหัส, รุ่น, ชนิด, ผู้ใช้, ที่ตั้ง, OS, EDR(ok/warn), Agent[ข้อความ, โทน]|null, ประกัน, CPU, RAM, สถานะ, โทนสถานะ]
+const data = [
+  ["PC-10-01", "11001001", "Custom", "PC", "คลัง IT", "ระบบคุณภาพ (ISO)", "ไม่มีลิขสิทธิ์", ["ไม่มี EDR", "warn"], ["ไม่มี Agent", "warn"], "", "intel Core 2 Duo E8200 @ 2.66Ghz", "DDR2 2GB", "ใช้งาน", "ok"],
+  ["PC-10-02", "11001002", "Dell OptiPlex 5000 SFF", "PC", "อนุรักษณ์ วงศ์รัตนมนตรี (เอก)", "อาคาร 115 ชั้น 3 · บริหาร", "Windows OEM", ["EDR", "ok"], ["Agent", "ok"], "หมด 31 ต.ค. 68", "Intel Core i5-12500 @ 3.00GHz", "DDR4 24 GB", "ใช้งาน", "ok"],
+  ["PC-50-01", "11001044", "Dell OptiPlex 7010", "PC", "เทคโนโลยีสารสนเทศ", "อาคาร 115 ชั้น 3", "Windows OEM", ["EDR", "ok"], ["Agent", "ok"], "ถึง มี.ค. 71", "Intel(R) Core(TM) i5-10505 CPU @ 3.20GHz", "40GB รวม — 16GB DDR4 3200MHz + 8GB 3200MHz + 16GB 3200MHz", "ใช้งาน", "ok"],
+  ["PC-33-07", "11001071", "HP ProDesk 400 G7", "PC", "พยาบาล", "อาคาร 111 ชั้น 1", "Windows FPP", ["EDR", "ok"], ["Agent เงียบ 20 วัน", "warn"], "ถึง ส.ค. 70", "Intel Core i5-10500", "DDR4 8 GB", "สำรอง", "info"],
+  ["SRV-HIS", "11001099", "Dell PowerEdge R440", "Server", "ห้องเซิร์ฟเวอร์", "อาคาร 115 ชั้น 2", "Linux Ubuntu", null, null, "ถึง ม.ค. 70", "Xeon Silver 4210R", "64 GB ECC", "ใช้งาน", "ok"],
+];
+const pill = (p) => `<span class="nxas-sub"><span class="nxas-pill ${p[1]}">${p[0]}</span></span>`;
+const row = (d) => `<tr>
+  <td class="c-sel"><label class="nxas-ck"><input type="checkbox" aria-label="เลือก ${d[0]}"></label></td>
+  <td class="c-id"><button type="button" class="nxas-name">${d[0]}</button><span class="nxas-sub">${d[1]}</span></td>
+  <td class="c-dev"><b>${d[2]}</b><span class="nxas-sub">${d[3]}</span><span class="nxas-exs"><span><i>CPU</i> ${d[10]}</span><span><i>RAM</i> ${d[11]}</span></span></td>
+  <td class="c-who"><b>${d[4]}</b><span class="nxas-sub">${d[5]}</span></td>
+  <td class="c-sec"><span class="nxas-line">${d[6]}</span>${d[7] ? pill(d[7]) : ""}${d[8] ? `<span class="mk-new" style="display:block">${pill(d[8])}</span>` : ""}</td>
+  <td class="c-war">${d[9] || '<span class="nxas-dim">ไม่ระบุ</span>'}</td>
+  <td class="c-x"><span class="xv">${d[10]}</span></td>
+  <td class="c-x"><span class="xv">${d[11]}</span></td>
+  <td class="c-st"><span class="nxas-pill ${d[13]}">${d[12]}</span></td>
+</tr>`;
+document.getElementById("rows").innerHTML = data.map(row).join("");
+document.getElementById("rows2").innerHTML = data.slice(0, 4).map(row).join("");
+</script>

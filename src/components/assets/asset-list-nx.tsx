@@ -519,7 +519,8 @@ export function AssetListNx({
                                 ))}
                               </td>
                               <td className={cn("c-war", war.late && "l")}>{war.known ? war.text : <span className="nxas-dim">{war.text}</span>}</td>
-                              {shownExtras.map((e) => { const v = e.get(r, nowMs); return <td key={e.key} className="c-x">{isBlankValue(v) ? <span className="nxas-dim">—</span> : v}</td>; })}
+                              {/* ค่ายาวตัดบรรทัดในกรอบ .xv · วันที่/ราคา (.n) ไม่ตัด — ดู nx-assets.css */}
+                              {shownExtras.map((e) => { const v = e.get(r, nowMs); return <td key={e.key} className={cn("c-x", (e.kind === "date" || e.key === "price") && "n")}>{isBlankValue(v) ? <span className="nxas-dim">—</span> : <span className="xv">{v}</span>}</td>; })}
                               <td className="c-st">
                                 <span className={cn("nxas-pill", STATUS_TONE[r.status])}>{statusLabel(r.status)}</span>
                                 {r.openRepair && (
