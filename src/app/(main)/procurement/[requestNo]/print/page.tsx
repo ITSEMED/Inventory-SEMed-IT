@@ -116,8 +116,9 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     const createdStock = it.createdStockItemId != null ? createdStockById.get(it.createdStockItemId) : undefined;
     // รหัส: ทรัพย์สินที่ออกให้ (+ S/N) ก่อน ไม่มีค่อยใช้รหัสสินค้าคลัง (SKU) ของที่จ่ายหรือของที่ขอ
     const sku = createdStock?.sku ?? it.stockItem?.sku ?? null;
+    // บรรทัดสองของช่องนี้คือ S/N (หัวคอลัมน์บอกแล้ว) — ไม่ใส่คำว่า "S/N " นำหน้า ไม่งั้น S/N ยาว ๆ ตัดเป็น 2 บรรทัด
     const code: FormTableCell = createdAsset
-      ? { text: createdAsset.assetId, bold: true, sub: createdAsset.serialNo ? `S/N ${createdAsset.serialNo}` : undefined }
+      ? { text: createdAsset.assetId, bold: true, sub: createdAsset.serialNo ?? undefined }
       : sku ?? "-";
     const unit = createdStock?.unit ?? it.stockItem?.unit ?? null;
     const withUnit = (n: number) => (unit ? `${n} ${unit}` : String(n));
