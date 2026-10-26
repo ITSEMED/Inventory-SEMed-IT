@@ -23,6 +23,8 @@ describe("mac", () => {
   it("หาผู้ผลิตจาก 6 หลักแรก · MAC สุ่มไม่มีผู้ผลิต", () => {
     assert.equal(vendorOf("90:6c:ac:01:02:03"), "Fortinet");
     assert.equal(vendorOf("00:11:32:01:02:03"), "Synology");
+    // โทรศัพท์ Flyingvoice FIP10P ใน VLAN 100 ใช้ OUI ที่ขึ้นทะเบียนในชื่อ EASY3CALL
+    assert.equal(vendorOf("00:21:F2:11:22:33"), "Flyingvoice");
     assert.equal(vendorOf("DA:11:22:33:44:55"), null);
   });
 });

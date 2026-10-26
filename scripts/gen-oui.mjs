@@ -25,7 +25,7 @@ const BRANDS = [
   ["Ubiquiti", /Ubiquiti/i], ["Ruijie", /Ruijie/i], ["TP-Link", /TP-LINK|TP-Link/i], ["D-Link", /D-Link/i], ["Cisco", /^Cisco/i], ["Aruba", /Aruba/i],
   ["Fortinet", /Fortinet/i], ["MikroTik", /Mikrotik|Routerboard/i], ["Netgear", /Netgear/i], ["Tenda", /Tenda/i], ["ZTE", /^zte/i],
   ["Hikvision", /Hikvision/i], ["Dahua", /Dahua/i], ["EZVIZ", /EZVIZ/i], ["Uniview", /Uniview/i], ["ZKTeco", /ZKTeco/i],
-  ["Yealink", /Yealink/i], ["Grandstream", /Grandstream/i], ["Fanvil", /Fanvil/i], ["Panasonic", /Panasonic/i], ["Polycom", /Polycom/i],
+  ["Yealink", /Yealink/i], ["Grandstream", /Grandstream/i], ["Fanvil", /Fanvil/i], ["Flyingvoice", /Flyingvoice|EASY3CALL/i], ["Panasonic", /Panasonic/i], ["Polycom", /Polycom/i],
   ["Synology", /Synology/i], ["QNAP", /QNAP/i],
   ["Brother", /Brother Industries/i], ["Epson", /Seiko Epson/i], ["Canon", /^Canon/i], ["Ricoh", /Ricoh/i], ["Kyocera", /Kyocera/i], ["Fuji Xerox", /Fuji ?Xerox|FUJIFILM Business/i],
   ["Xerox", /^Xerox/i], ["Zebra", /Zebra Tech/i], ["TSC", /TSC Auto/i], ["Sharp", /^Sharp/i], ["Konica Minolta", /Konica/i],
