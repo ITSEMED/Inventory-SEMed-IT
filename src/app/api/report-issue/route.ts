@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
+import { dailyRequestPrefix, nextRequestSeq } from "@/lib/repair-request-no";
 import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
 import { getRequestStreamByCode } from "@/lib/stream-config";
 import { parseDateInput } from "@/lib/utils";
@@ -40,21 +41,9 @@ interface ReportIssueBody {
   assetToken?: string;
 }
 
-/** prefix ของวันนี้: <STREAM_PREFIX>-YYYYMMDD- — เลขที่ใบแยกสายกันตาม stream (RQ/HIS/CRM) เดินคนละชุด */
-function dailyPrefix(streamPrefix: string, now = new Date()): string {
-  const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  return `${streamPrefix}-${dateStr}-`;
-}
-/** เลขลำดับถัดไปของวันนี้ (อิงเลขสูงสุดที่มี กันช่องว่าง) — suffix 4 หลัก zero-pad → เรียง string = เรียงตัวเลข */
-async function nextSeq(prefix: string): Promise<number> {
-  const last = await prisma.repairRequest.findFirst({
-    where: { requestNo: { startsWith: prefix } },
-    orderBy: { requestNo: "desc" },
-    select: { requestNo: true },
-  });
-  const n = last ? parseInt(last.requestNo.slice(prefix.length), 10) : 0;
-  return (Number.isFinite(n) ? n : 0) + 1;
-}
+// ออกเลขที่ใบ: lib/repair-request-no.ts (ใช้ร่วมกับการย้ายคำขอสิทธิ์ที่ยื่นผิดช่องมาเป็นคำร้อง)
+const dailyPrefix = dailyRequestPrefix;
+const nextSeq = nextRequestSeq;
 
 export async function POST(request: NextRequest) {
   let body: ReportIssueBody;

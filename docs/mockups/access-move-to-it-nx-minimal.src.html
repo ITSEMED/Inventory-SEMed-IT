@@ -1,0 +1,153 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ย้ายคำขอสิทธิ์เป็นคำร้อง IT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /access-requests/[id] — ใบที่ยื่นผิดช่อง (เช่น ใบ 22 "ติดตั้ง driver printer") ย้ายไปเป็นคำร้อง IT support ได้ในคลิกเดียว
+   ผู้ใช้ตัดสิน 2569-10-26: นาฬิกา SLA ของคำร้องใหม่นับจากตอนกดย้าย (ไม่ใช่ตอนยื่นใบเดิม)
+   ทำได้เฉพาะใบ pending ที่ยังไม่มีขั้นไหนตัดสิน · ใบเดิมปิดเป็น "ย้ายไปคำร้อง IT" + ลิงก์อนุมัติใน LINE ใช้ไม่ได้อีก
+   ข้อมูลในจอเป็นข้อมูลตัวอย่าง */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/public/nx-public.css__*/
+
+.nasx.mk-nasx { padding: 16px 16px 48px; min-height: 0; }
+.mk-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; max-width: 1180px; margin: 0 auto; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar h1 { margin: 0; font-size: 20px; font-weight: 500; color: var(--nx-text); }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.mk-sec > h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--nx-text); }
+.mk-sec > p { margin: 0; max-width: 80ch; font-size: 14.5px; line-height: 1.65; color: var(--nx-soft); }
+.mk-row { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+.mk-fig { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; width: 520px; max-width: 100%; }
+.mk-fig.ph { width: 360px; }
+.mk-fig figcaption { display: grid; gap: 3px; font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.mk-fig figcaption b { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+.mk-frame { border-radius: 26px; border: 1px solid var(--nx-line-hi); padding: 18px; display: grid; gap: 16px; background: var(--nx-bg); }
+
+/* หัวหน้าคำขอแบบย่อ */
+.mk-head small { font-size: 13px; color: var(--nx-muted); }
+.mk-head h3 { margin: 4px 0 8px; font-size: 26px; font-weight: 400; color: var(--nx-text); }
+.mk-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-tag { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.mk-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.mk-reason { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); font-size: 14.5px; line-height: 1.6; color: var(--nx-text); }
+.mk-reason span { display: block; font-size: 13px; color: var(--nx-muted); margin-bottom: 4px; }
+
+/* แถวในการ์ด "การจัดการ" */
+.mk-card { border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); padding: 16px 18px; display: grid; gap: 12px; }
+.mk-card > b { font-size: 15px; color: var(--nx-text); }
+.mk-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.mk-set b { display: block; font-size: 14.5px; font-weight: 500; color: var(--nx-text); }
+.mk-set span { font-size: 13.5px; line-height: 1.5; color: var(--nx-soft); }
+.mk-set.hl { margin: 0 -10px; padding: 12px 10px; border-radius: 14px; border-top-color: transparent; background: color-mix(in srgb, var(--nx-info) 8%, transparent); }
+.mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.mk-btn.solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+@container (max-width: 420px) { .mk-set { grid-template-columns: minmax(0, 1fr); } .mk-set .mk-btn { justify-self: start; } }
+.mk-frame { container-type: inline-size; }
+
+/* หน้าต่างยืนยัน */
+.mk-dlg { border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); padding: 22px; display: grid; gap: 14px; }
+.mk-dlg h3 { margin: 0; font-size: 19px; font-weight: 600; color: var(--nx-text); }
+.mk-dlg > p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.mk-f { display: grid; gap: 6px; }
+.mk-f > span { font-size: 14px; font-weight: 500; color: var(--nx-text); }
+.mk-f > span i { font-style: normal; color: var(--nx-crit); }
+.mk-f > small { font-size: 13px; color: var(--nx-muted); }
+.mk-in { min-height: 44px; padding: 10px 14px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); font-size: 15px; line-height: 1.55; color: var(--nx-text); }
+.mk-in.area { min-height: 96px; }
+.mk-seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mk-seg3 span { display: grid; place-items: center; min-height: 44px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); }
+.mk-seg3 span.on { border-color: var(--nx-text); color: var(--nx-text); background: rgb(var(--nx-w) / .08); font-weight: 500; }
+.mk-list { margin: 0; padding: 12px 14px 12px 32px; border-radius: 14px; background: rgb(var(--nx-w) / .04); display: grid; gap: 4px; font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); }
+.mk-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+
+/* แถบบอกว่าย้ายแล้ว (ฝั่งเจ้าหน้าที่) */
+.mk-moved { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-info) 40%, var(--nx-line)); background: color-mix(in srgb, var(--nx-info) 8%, var(--nx-surface)); }
+.mk-moved p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--nx-text); }
+.mk-moved p span { color: var(--nx-soft); font-size: 13.5px; }
+.mk-moved a { justify-self: start; }
+.mk-mono { font-family: var(--nx-mono); letter-spacing: .02em; }
+
+/* หน้าติดตามสาธารณะแบบย่อ */
+.mk-trk { display: grid; gap: 12px; }
+.mk-trk small { font-size: 13px; color: var(--nx-muted); }
+.mk-trk h3 { margin: 0; font-size: 22px; font-weight: 500; color: var(--nx-text); }
+.mk-trk p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); }
+.mk-code { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; border: 1px dashed var(--nx-line-hi); font-family: var(--nx-mono); font-size: 18px; letter-spacing: .12em; color: var(--nx-text); justify-self: start; }
+</style>
+
+<div class="nasx mk-nasx">
+  <div class="mk-page">
+    <div class="mk-bar">
+      <h1>ย้ายคำขอสิทธิ์ที่ยื่นผิดช่อง ไปเป็นคำร้อง IT</h1>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+
+    <section class="mk-sec">
+      <h2>1. ปุ่มในหน้าคำขอ — การ์ด "การจัดการอื่น" แถวแรก</h2>
+      <p>ขึ้นเฉพาะใบที่ "รออนุมัติ" และยังไม่มีขั้นไหนตัดสิน (อนุมัติไปแล้วอย่างน้อย 1 ขั้น = ไม่ใช่ยื่นผิดช่อง) · การ์ดนี้เดิมพับไว้ เปิดเองเมื่อใบยังย้ายได้ เพื่อให้เห็นปุ่มทันที</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-frame">
+          <div class="mk-head"><small>ขอสิทธิ์ใช้งานระบบ · FM-IT-01</small><h3>นางสาวสมใจ ใจดี</h3>
+            <div class="mk-tags"><span class="mk-tag" style="--c:var(--nx-warn)">รออนุมัติ</span><span class="mk-tag">ขั้นที่ 1 จาก 4</span></div></div>
+          <div class="mk-reason"><span>เหตุผล</span>ขอให้ติดตั้ง driver printer ที่เครื่องห้องการเงิน ชั้น 2 พิมพ์ไม่ออก</div>
+          <div class="mk-card"><b>การจัดการอื่น</b>
+            <div class="mk-set hl"><div><b>ย้ายไปเป็นคำร้อง IT</b><span>ใช้เมื่อเรื่องนี้ไม่ใช่การขอสิทธิ์ เช่น ลืมรหัสผ่าน ติดตั้งโปรแกรม เครื่องเสีย — ปิดใบนี้แล้วสร้างคำร้อง IT ให้แทน</span></div><span class="mk-btn">ย้ายไปเป็นคำร้อง IT</span></div>
+            <div class="mk-set"><div><b>แก้ชื่อผู้ขอ</b><span>ใช้เมื่อสะกดชื่อหรือคำนำหน้าผิด</span></div><span class="mk-btn">แก้ชื่อ</span></div>
+            <div class="mk-set"><div><b>ยกเลิกคำขอ</b><span>ใช้เมื่อผู้ขอไม่ต้องการสิทธิ์นี้แล้ว</span></div><span class="mk-btn">ยกเลิกคำขอนี้</span></div>
+          </div>
+        </div></figure>
+      </div>
+    </section>
+
+    <section class="mk-sec">
+      <h2>2. หน้าต่างยืนยัน</h2>
+      <p>เติมรายละเอียดจากใบเดิมให้แล้ว แก้ได้ก่อนยืนยัน · ต้องเลือก "ผลกระทบ" (คำร้องทุกใบต้องมี เพื่อคิดความสำคัญและ SLA) · บอกชัดว่าจะเกิดอะไรบ้าง และนาฬิกา SLA เริ่มนับตอนกดยืนยัน</p>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-dlg">
+          <h3>ย้ายไปเป็นคำร้อง IT</h3>
+          <p>FM-IT-01-0-0022 · นางสาวสมใจ ใจดี · แผนกบัญชี</p>
+          <label class="mk-f"><span>รายละเอียดปัญหา <i>*</i></span><div class="mk-in area">ขอให้ติดตั้ง driver printer ที่เครื่องห้องการเงิน ชั้น 2 พิมพ์ไม่ออก</div><small>คัดมาจากเหตุผลในใบขอสิทธิ์ · ผู้แจ้งเห็นข้อความนี้ในหน้าติดตาม</small></label>
+          <div class="mk-f"><span>ผลกระทบ <i>*</i></span><div class="mk-seg3"><span>ต่ำ</span><span class="on">กลาง</span><span>สูง</span></div></div>
+          <label class="mk-f"><span>สถานที่</span><div class="mk-in">ห้องการเงิน ชั้น 2</div></label>
+          <ul class="mk-list">
+            <li>สร้างคำร้องในช่อง IT support — นาฬิกา SLA เริ่มนับตอนกดยืนยัน</li>
+            <li>ปิดใบขอสิทธิ์นี้เป็น "ย้ายไปคำร้อง IT" — ลิงก์อนุมัติที่ส่งใน LINE ใช้ไม่ได้อีก</li>
+            <li>ผู้ขอใช้รหัสติดตามเดิมได้ หน้าติดตามจะพาไปคำร้องใบใหม่</li>
+          </ul>
+          <div class="mk-acts"><span class="mk-btn">ยกเลิก</span><span class="mk-btn solid">ย้ายไปเป็นคำร้อง IT</span></div>
+        </div></figure>
+      </div>
+    </section>
+
+    <section class="mk-sec">
+      <h2>3. หลังย้าย — ฝั่งเจ้าหน้าที่ และหน้าติดตามของผู้ขอ</h2>
+      <div class="mk-row">
+        <figure class="mk-fig"><div class="mk-frame">
+          <div class="mk-head"><small>ขอสิทธิ์ใช้งานระบบ · FM-IT-01</small><h3>นางสาวสมใจ ใจดี</h3>
+            <div class="mk-tags"><span class="mk-tag" style="--c:var(--nx-info)">ย้ายไปคำร้อง IT</span></div></div>
+          <div class="mk-moved"><p>ย้ายไปเป็นคำร้อง <b class="mk-mono">RQ-20261026-0007</b> แล้ว<br><span>โดย ratchanon · 26 ต.ค. 2569 10:42</span></p><a class="mk-btn">เปิดคำร้อง</a></div>
+        </div><figcaption><b>หน้าคำขอ (เจ้าหน้าที่)</b>ป้ายสถานะขึ้นว่า "ย้ายไปคำร้อง IT" แทน "ยกเลิก" และมีลิงก์ไปคำร้องใบใหม่ · ใบนี้ถือว่าปิดแล้ว เดินสายอนุมัติต่อไม่ได้</figcaption></figure>
+
+        <figure class="mk-fig ph"><div class="mk-frame">
+          <div class="mk-trk"><small>คำขอสิทธิ์ · FM-IT-01-0-0022</small><h3>ย้ายไปเป็นคำร้อง IT แล้ว</h3>
+            <p>เรื่องนี้ไม่ต้องผ่านการอนุมัติสิทธิ์ ฝ่าย IT ย้ายไปเป็นคำร้องแจ้งปัญหาให้แล้ว ติดตามงานและคุยกับเจ้าหน้าที่ต่อได้ที่คำร้องใบใหม่</p>
+            <span class="mk-code">K7P2·M9XQ</span>
+            <a class="mk-btn solid">ติดตามคำร้องใบใหม่</a></div>
+        </div><figcaption><b>หน้าติดตามของผู้ขอ (มือถือ 360)</b>เปิดด้วยรหัสเดิมได้ พร้อมรหัสติดตามใบใหม่และปุ่มไปหน้าติดตามคำร้อง</figcaption></figure>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const R=document.documentElement;
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);document.getElementById("m-dark").setAttribute("aria-pressed",dark);document.getElementById("m-light").setAttribute("aria-pressed",!dark);}
+document.getElementById("m-dark").onclick=()=>mode(true);document.getElementById("m-light").onclick=()=>mode(false);
+mode(new URLSearchParams(location.search).get("mode")!=="light");
+</script>

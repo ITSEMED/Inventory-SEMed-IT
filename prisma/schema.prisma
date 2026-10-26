@@ -2331,6 +2331,8 @@ model RepairRequest {
   systemIncidents SystemIncident[]
   systemChanges   SystemChange[]
   pauses          RepairRequestPause[]
+  /// คำขอสิทธิ์ที่ถูกย้ายมาเป็นคำร้องนี้ (ยื่นผิดช่อง) — ว่าง = แจ้งเข้ามาตรงตามปกติ
+  movedFromAccessRequest AccessRequest? @relation("AccessRequestMovedTo")
 
   rcaCases RcaCase[]
   @@index([status])
@@ -4482,6 +4484,12 @@ model AccessRequest {
   /// ใบที่ยื่นใหม่หลังถูกตีกลับชี้กลับใบเดิม — ใบที่ rejected แล้วห้ามแก้แล้วเดินต่อ (ลายเซ็นที่ประทับ
   /// ไปแล้วจะกลายเป็นการรับรองเนื้อหาที่คนเซ็นไม่เคยเห็น) resubmitAccessRequest สร้างใบใหม่เสมอ
   resubmittedFromId Int? @map("resubmitted_from_id")
+  /// ใบที่ยื่นผิดช่อง (ไม่ใช่การขอสิทธิ์ เช่น ติดตั้ง driver) ที่ IT ย้ายไปเป็นคำร้อง IT support แล้ว —
+  /// status เป็น cancelled + ชี้ไปคำร้องใบใหม่ · หน้าติดตามของผู้ขอพาไปใบใหม่ (moveAccessRequestToItRequest)
+  movedToRequestId Int?           @unique @map("moved_to_request_id")
+  movedAt          DateTime?      @map("moved_at")
+  movedByEmail     String?        @map("moved_by_email") @db.VarChar(120)
+  movedToRequest   RepairRequest? @relation("AccessRequestMovedTo", fields: [movedToRequestId], references: [id], onDelete: SetNull)
 
   // ── ผลลัพธ์ (หน้า 2/2 ของ FM-IT-01 — แบบฟอร์มการแจ้งอนุมัติ) ──
   outcomeApproved     Boolean?  @map("outcome_approved") // null = ยังไม่แจ้งผล

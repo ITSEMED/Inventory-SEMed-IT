@@ -254,3 +254,12 @@
   .nxp-tbtools { margin-left: 0; width: 100%; }
 }
 .nxp-why { color: var(--nx-text); }
+
+/* ย้ายใบที่ยื่นผิดช่องไปเป็นคำร้อง IT — docs/mockups/access-move-to-it-nx-minimal.html (2569-10-26) */
+.nasx .nxr-set.nxp-move { margin: 0 -10px; padding: 12px 10px; border-radius: 14px; background: color-mix(in srgb, var(--nx-info) 8%, transparent); }
+/* หน้าต่างอยู่นอก .nasx — ใช้ token กลางของแอป ไม่ใช่ --nx-* */
+.nxp-move-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nxp-move-seg button { min-height: 44px; border-radius: 12px; border: 1px solid hsl(var(--border-strong)); background: hsl(var(--foreground) / .03); color: hsl(var(--muted-foreground)); font-size: 14px; }
+.nxp-move-seg button[aria-pressed="true"] { border-color: hsl(var(--foreground)); background: hsl(var(--foreground) / .08); color: hsl(var(--foreground)); font-weight: 600; }
+.nxp-move-seg button:focus-visible { outline: 2px solid hsl(var(--foreground)); outline-offset: 2px; }
+.nxp-move-list { margin: 0; padding: 12px 14px 12px 30px; border-radius: 14px; background: hsl(var(--foreground) / .04); display: grid; gap: 4px; list-style: disc; font-size: 13.5px; line-height: 1.55; color: hsl(var(--muted-foreground)); }

@@ -43,6 +43,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       steps: { orderBy: { stepNo: "asc" } },
       tasks: { orderBy: { sortOrder: "asc" } },
       accounts: true,
+      movedToRequest: { select: { id: true, requestNo: true } },
     },
   });
   if (!req) notFound();

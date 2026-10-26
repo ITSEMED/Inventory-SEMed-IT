@@ -21,7 +21,7 @@ import { formatTrackToken } from "@/lib/track-token";
 import {
   decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId,
   linkAccessRequestEmployee, softDeleteAccessRequest, getAccessRequestPulse, updateAccessRequestName,
-  updateAccessRequestSystems,
+  updateAccessRequestSystems, moveAccessRequestToItRequest,
 } from "@/lib/actions/access-requests";
 import { issueApprovalLink, revokeApprovalLink, type ApprovalTokenSummary } from "@/lib/actions/access-approval-links";
 import { AccessStatusBadge } from "@/components/access-requests/access-list-view";
@@ -44,6 +44,7 @@ type Req = AccessRequest & {
   steps: AccessRequestStep[];
   tasks: AccessProvisionTask[];
   accounts: AccessRequestAccount[];
+  movedToRequest: { id: number; requestNo: string } | null;
 };
 
 type SystemOptionWithVariants = AccessSystemOption & { variants: AccessSystemOptionVariant[] };
@@ -62,7 +63,7 @@ function fmtIso(s: string | null): string {
 /** ป้าย KPI M1 — คำนวณไว้แล้วฝั่ง server (page.tsx) ส่งลงมาเป็นข้อมูลสำเร็จรูป */
 export type M1Badge = { approvedAt: string | null; completedAt: string | null; dueAt: string | null; ontime: boolean | null } | null;
 
-type Open = "name" | "employee" | "systems" | "reject" | null;
+type Open = "name" | "employee" | "systems" | "reject" | "move" | null;
 
 /**
  * หน้ารายละเอียดคำขอสิทธิ์ในธีม nx — โครงเดียวกับหน้ารายละเอียดคำร้อง (แถบข้อมูล → สายอนุมัติ + ขั้นถัดไป | ระบบที่ขอ
@@ -122,6 +123,8 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const allApproved = n > 0 && doneCount === n;
   const headMissing = !!activeStepView?.unresolvedDepartmentHead;
   const deptName = req.department?.name ?? req.departmentName;
+  // ยื่นผิดช่อง (ไม่ใช่การขอสิทธิ์) → ย้ายไปเป็นคำร้อง IT ได้ จนกว่าจะมีขั้นไหนตัดสิน (moveAccessRequestToItRequest)
+  const canMove = canIssueLink && isPending && !req.movedToRequestId && steps.every((s) => s.decision === "pending");
 
   // ลิงก์ที่ออกไว้ผูกกับขั้นที่กำลัง active ตอนออกเท่านั้น — พอขั้นถัดไปขยับต้องล้างไว้ ไม่งั้นแอดมินจะ
   // คัดลอกลิงก์ของขั้นก่อนหน้า (ที่ใช้ไปแล้ว) ไปส่งให้ผู้อนุมัติขั้นถัดไปโดยไม่รู้ตัว — บั๊กที่เคยเจอจริง
@@ -228,12 +231,24 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           <small>{accessRequestKindLabel(req.kind)} · {accessDocMetaForKind(req.kind).formCode}</small>
           <h1>{fullName || "-"}</h1>
           <div>
-            <AccessStatusBadge status={req.status} />
+            {req.movedToRequestId
+              ? <span className="nxr-tag sig" style={{ "--c": "var(--nx-info)" } as CSSProperties}>ย้ายไปคำร้อง IT</span>
+              : <AccessStatusBadge status={req.status} />}
             <span className="nxr-tag strong">{isPending && active ? `ขั้นที่ ${active.stepNo} จาก ${n}` : `อนุมัติ ${doneCount} จาก ${n} ขั้น`}</span>
             {m1Tag && <span className="nxr-tag sig" style={{ "--c": m1Tag.c } as CSSProperties} title={m1Tag.full}>{m1Tag.t}</span>}
             {headMissing && <span className="nxr-tag sig" style={{ "--c": "var(--nx-warn)" } as CSSProperties}>ยังไม่ได้ตั้งหัวหน้าแผนก</span>}
           </div>
         </div>
+
+        {req.movedToRequest && (
+          <div className="nx-banner nxp-banner" style={{ "--bc": "var(--nx-info)" } as CSSProperties} role="status">
+            <span>
+              ย้ายไปเป็นคำร้อง <b className="mono" translate="no">{req.movedToRequest.requestNo}</b> แล้ว
+              {req.movedAt && <> · {req.movedByEmail ?? "-"} · {fmt(req.movedAt)}</>}
+            </span>
+            <Link className="nxr-btn nxp-btn44" href={`/repairs/requests/${req.movedToRequest.id}`}>เปิดคำร้อง</Link>
+          </div>
+        )}
 
         <dl className="nxr-info">
           <div><dt>ตำแหน่ง</dt><dd>{req.jobTitle || "-"}</dd></div>
@@ -411,12 +426,19 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
         )}
 
         {(canIssueLink || canRevoke || isPending) && (
-          <details className="nx-card nxr-other">
+          // ใบที่ยังย้ายไปเป็นคำร้อง IT ได้ — กางการ์ดไว้ให้เห็นปุ่มย้ายทันที (mockup access-move-to-it-nx-minimal)
+          <details className="nx-card nxr-other" open={canMove || undefined}>
             <summary>
               <b>การจัดการอื่น</b>
-              <span>{[canIssueLink && "แก้ชื่อผู้ขอ", canRevoke && "ยื่นขอยกเลิกสิทธิ์", isPending && "ยกเลิกคำขอ", canIssueLink && "ลบคำขอ"].filter(Boolean).join(" · ")}</span>
+              <span>{[canMove && "ย้ายไปเป็นคำร้อง IT", canIssueLink && "แก้ชื่อผู้ขอ", canRevoke && "ยื่นขอยกเลิกสิทธิ์", isPending && "ยกเลิกคำขอ", canIssueLink && "ลบคำขอ"].filter(Boolean).join(" · ")}</span>
             </summary>
             <div className="in">
+              {canMove && (
+                <div className="nxr-set nxp-move">
+                  <div><b>ย้ายไปเป็นคำร้อง IT</b><span>ใช้เมื่อเรื่องนี้ไม่ใช่การขอสิทธิ์ เช่น ลืมรหัสผ่าน ติดตั้งโปรแกรม เครื่องเสีย — ปิดใบนี้แล้วสร้างคำร้อง IT ให้แทน</span></div>
+                  <div className="ctl"><button type="button" className="nxr-btn" disabled={pending} onClick={() => setOpen("move")}>ย้ายไปเป็นคำร้อง IT</button></div>
+                </div>
+              )}
               {canIssueLink && (
                 <div className="nxr-set">
                   <div><b>แก้ชื่อผู้ขอ</b><span>ใช้เมื่อสะกดชื่อหรือคำนำหน้าผิด ชื่อนี้จะพิมพ์ลงฟอร์ม</span></div>
@@ -450,6 +472,19 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           </details>
         )}
       </div>
+
+      <Dialog open={open === "move"} onOpenChange={(v) => { if (!v && !pending) setOpen(null); }}>
+        <DialogContent className={NX_DIALOG}>
+          {open === "move" && (
+            <MoveForm req={req} deptName={deptName} pending={pending} onCancel={() => setOpen(null)}
+              onSubmit={(v) => exec("move", () => moveAccessRequestToItRequest({ id: req.id, ...v }), (r) => {
+                toast.success(`ย้ายไปเป็นคำร้อง ${r.requestNo} แล้ว`);
+                setOpen(null);
+                router.refresh();
+              })} />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open === "name"} onOpenChange={(v) => { if (!v) setOpen(null); }}>
         <DialogContent className={NX_DIALOG}>
@@ -514,6 +549,53 @@ function RejectForm({ stepLabel, pending, onSubmit, onCancel }: { stepLabel: str
         <Button type="button" variant="destructive" className="!h-11 px-5" loading={pending}
           onClick={() => { if (!note.trim()) { setError("กรอกเหตุผลที่ไม่อนุมัติ"); return; } onSubmit(note.trim()); }}>บันทึกไม่อนุมัติ</Button>
       </DialogFooter>
+    </>
+  );
+}
+
+/**
+ * หน้าต่างยืนยันการย้ายใบที่ยื่นผิดช่องไปเป็นคำร้อง IT — เติมรายละเอียดจากเหตุผลในใบเดิม (แก้ได้)
+ * ต้องเลือกผลกระทบ เพราะคำร้องทุกใบใช้คิดความสำคัญและเส้นตาย SLA (ADR 0018)
+ */
+function MoveForm({ req, deptName, pending, onSubmit, onCancel }: {
+  req: Req; deptName: string | null; pending: boolean; onCancel: () => void;
+  onSubmit: (v: { description: string; impact: "low" | "medium" | "high"; location: string | null }) => void;
+}) {
+  const fromSystems = req.systems.map((s) => (s.option.isOther && req.otherSystemText ? req.otherSystemText : s.labelSnapshot)).join(", ");
+  const [description, setDescription] = useState(req.reason?.trim() || (fromSystems ? `ยื่นมาทางฟอร์มขอสิทธิ์ ระบบ: ${fromSystems}` : ""));
+  const [impact, setImpact] = useState<"low" | "medium" | "high" | null>(null);
+  const [location, setLocation] = useState("");
+  const [err, setErr] = useState<{ description?: string; impact?: string }>({});
+  const IMPACTS = [["low", "ต่ำ"], ["medium", "กลาง"], ["high", "สูง"]] as const;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>ย้ายไปเป็นคำร้อง IT</DialogTitle>
+        <DialogDescription>{[req.requestNo, `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim(), deptName].filter(Boolean).join(" · ")}</DialogDescription>
+      </DialogHeader>
+      <Field label="รายละเอียดปัญหา" required error={err.description} hint="คัดมาจากเหตุผลในใบขอสิทธิ์ · ผู้แจ้งเห็นข้อความนี้ในหน้าติดตาม">
+        <Textarea value={description} rows={3} onChange={(e) => { setDescription(e.target.value); setErr((x) => ({ ...x, description: undefined })); }} />
+      </Field>
+      <Field label="ผลกระทบ" required error={err.impact} group>
+        <div className="nxp-move-seg" role="group" aria-label="ผลกระทบ">
+          {IMPACTS.map(([v, t]) => (
+            <button key={v} type="button" aria-pressed={impact === v} onClick={() => { setImpact(v); setErr((x) => ({ ...x, impact: undefined })); }}>{t}</button>
+          ))}
+        </div>
+      </Field>
+      <Field label="สถานที่" hint="ไม่บังคับ">
+        <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="เช่น ห้องการเงิน ชั้น 2" />
+      </Field>
+      <ul className="nxp-move-list">
+        <li>สร้างคำร้องในช่อง IT support — นาฬิกา SLA เริ่มนับตอนกดยืนยัน</li>
+        <li>ปิดใบขอสิทธิ์นี้เป็น &quot;ย้ายไปคำร้อง IT&quot; — ลิงก์อนุมัติที่ส่งใน LINE ใช้ไม่ได้อีก</li>
+        <li>ผู้ขอใช้รหัสติดตามเดิมได้ หน้าติดตามจะพาไปคำร้องใบใหม่</li>
+      </ul>
+      <Foot pending={pending} label="ย้ายไปเป็นคำร้อง IT" onCancel={onCancel} onOk={() => {
+        const e = { description: description.trim() ? undefined : "กรอกรายละเอียดปัญหา", impact: impact ? undefined : "เลือกผลกระทบ" };
+        if (e.description || e.impact || !impact) { setErr(e); return; }
+        onSubmit({ description, impact, location: location.trim() || null });
+      }} />
     </>
   );
 }

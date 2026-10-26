@@ -14,6 +14,11 @@ import { applyStepDecision } from "@/lib/access-request-decide";
 import { getClientIp } from "@/lib/client-ip";
 import { decrypt } from "@/lib/crypto";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
+import { getRequestStreamByCode } from "@/lib/stream-config";
+import { dailyRequestPrefix, nextRequestSeq } from "@/lib/repair-request-no";
+import { generateTrackToken } from "@/lib/track-token-server";
+import { computePriority } from "@/lib/request-priority";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 export type { AccessRequestCreateInput };
 
@@ -462,4 +467,92 @@ export async function getAccessRequestPulse(id: number): Promise<{ status: strin
   });
   if (!req) return null;
   return { status: req.status, stepsFingerprint: req.steps.map((s) => `${s.stepNo}:${s.decision}`).join(",") };
+}
+
+/**
+ * ย้ายคำขอสิทธิ์ที่ยื่นผิดช่อง (เช่น "ติดตั้ง driver printer", ลืมรหัสผ่าน) ไปเป็นคำร้อง IT support
+ * mockup: docs/mockups/access-move-to-it-nx-minimal.html (ผู้ใช้อนุมัติ 2569-10-26)
+ * - เฉพาะใบ pending ที่ยังไม่มีขั้นไหนตัดสิน — อนุมัติไปแล้วอย่างน้อย 1 ขั้น = เป็นคำขอสิทธิ์จริง
+ * - คำร้องใหม่ createdAt = ตอนกดย้าย → นาฬิกา SLA/KPI M2 เริ่มนับตอนนี้ (ผู้ใช้เลือก "ก" 2569-10-26)
+ * - ใบเดิม: status cancelled + movedToRequestId · ลิงก์อนุมัติที่ส่ง LINE ไปแล้วถูกเพิกถอน
+ *   (ลิงก์ของใบที่ไม่ใช่ pending ถูกปฏิเสธอยู่แล้วใน access-approval-public.ts — revokedAt ทำให้ข้อมูลชัด)
+ * - ไม่ยิง Discord/popup ของคำร้องใหม่ — คนกดย้ายคือเจ้าหน้าที่ IT เอง
+ */
+export async function moveAccessRequestToItRequest(input: {
+  id: number; description: string; impact: "low" | "medium" | "high"; location?: string | null;
+}): Promise<ActionResult & { requestId?: number; requestNo?: string }> {
+  try {
+    const op = await requireCap("access:update");
+    const description = input.description.trim();
+    if (!description) return { ok: false, error: "กรุณากรอกรายละเอียดปัญหา" };
+    if (!["low", "medium", "high"].includes(input.impact)) return { ok: false, error: "กรุณาเลือกผลกระทบ" };
+    const stream = await getRequestStreamByCode("it_support");
+    if (!stream) return { ok: false, error: "ไม่พบช่องรับงาน IT support" };
+    const autoAssignee = stream.defaultAssigneeEmail?.trim()
+      ? await prisma.appUser.findFirst({ where: { email: stream.defaultAssigneeEmail.trim(), isActive: true }, select: { email: true } })
+      : null;
+
+    const prefix = dailyRequestPrefix(stream.prefix);
+    let created: { id: number; requestNo: string; accessNo: string } | null = null;
+    for (let attempt = 0; attempt < 6 && !created; attempt++) {
+      const requestNo = `${prefix}${String(await nextRequestSeq(prefix)).padStart(4, "0")}`;
+      try {
+        created = await prisma.$transaction(async (tx) => {
+          const req = await tx.accessRequest.findUnique({
+            where: { id: input.id },
+            select: {
+              requestNo: true, status: true, deletedAt: true, movedToRequestId: true,
+              titlePrefix: true, firstName: true, lastName: true, departmentId: true,
+              steps: { select: { decision: true } },
+            },
+          });
+          if (!req || req.deletedAt) throw new Error("ไม่พบคำขอ");
+          if (req.movedToRequestId) throw new Error("คำขอนี้ย้ายไปเป็นคำร้อง IT แล้ว");
+          if (req.status !== "pending") throw new Error("ย้ายได้เฉพาะคำขอที่รออนุมัติ");
+          if (req.steps.some((s) => s.decision !== "pending")) throw new Error("มีขั้นที่ตัดสินไปแล้ว ย้ายไม่ได้ — ใช้ยกเลิกคำขอแทน");
+
+          const rr = await tx.repairRequest.create({
+            data: {
+              requestNo, trackToken: generateTrackToken(),
+              // ฟอร์มแจ้งซ่อมเก็บชื่อ-นามสกุลรวมในช่องเดียว (reporterName) — ทำแบบเดียวกัน
+              reporterName: [req.titlePrefix, req.firstName, req.lastName].filter(Boolean).join(" ").trim().slice(0, 100),
+              problemTypes: [], description, location: (input.location ?? "").trim(),
+              impact: input.impact, priority: computePriority(input.impact, null),
+              extraData: { movedFromAccess: { label: "ย้ายมาจากคำขอสิทธิ์", value: req.requestNo } } as Prisma.InputJsonValue,
+              attachments: [],
+              stream: { connect: { id: stream.id } },
+              ...(autoAssignee ? { assignedToEmail: autoAssignee.email } : {}),
+              ...(req.departmentId ? { department: { connect: { id: req.departmentId } } } : {}),
+            },
+            select: { id: true, requestNo: true },
+          });
+          const now = new Date();
+          await tx.accessRequest.update({
+            where: { id: input.id },
+            data: {
+              status: "cancelled", outcomeReason: `ย้ายไปเป็นคำร้อง IT ${rr.requestNo}`,
+              movedToRequestId: rr.id, movedAt: now, movedByEmail: op.email ?? null,
+            },
+          });
+          await tx.accessApprovalToken.updateMany({ where: { requestId: input.id, usedAt: null, revokedAt: null }, data: { revokedAt: now } });
+          return { id: rr.id, requestNo: rr.requestNo, accessNo: req.requestNo };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (e) {
+        // P2002 = เลขที่ใบ/รหัสติดตามชน → ออกเลขใหม่ · P2034 = มีคนแก้ใบนี้พร้อมกัน → ลองใหม่
+        if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2002" || e.code === "P2034")) continue;
+        throw e;
+      }
+    }
+    if (!created) return { ok: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" };
+
+    await auditReq(input.id, "update", `ย้ายไปเป็นคำร้อง IT ${created.requestNo}`, op.email);
+    await logAudit({ entity: "repair_request", entityId: created.id, entityRef: created.requestNo, action: "create", summary: `สร้างจากคำขอสิทธิ์ ${created.accessNo} (ยื่นผิดช่อง)`, byEmail: op.email });
+    revalidate();
+    revalidatePath("/repairs/requests");
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
+    scheduleRefresh("repair-requests");
+    return { ok: true, requestId: created.id, requestNo: created.requestNo };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }

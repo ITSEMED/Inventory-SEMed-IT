@@ -47,6 +47,8 @@ export type AccessListRow = {
   tasksDone: number;
   tasksTotal: number;
   noticeAt: string | null;
+  /** ย้ายไปเป็นคำร้อง IT แล้ว (ยื่นผิดช่อง) — status เป็น cancelled แต่ป้ายแสดง "ย้ายไปคำร้อง IT" */
+  moved: boolean;
 };
 
 type RowSource = {
@@ -57,6 +59,7 @@ type RowSource = {
   systems: { labelSnapshot: string; option: { code: string; isOther: boolean } }[];
   steps: { stepNo: number; label: string; decision: AccessStepDecision; mode: AccessStepMode; approverKind: AccessApproverKind; printedName: string | null; decidedByName: string | null; note: string | null }[];
   tasks: { doneAt: Date | null }[];
+  movedToRequestId: number | null;
 };
 
 /**
@@ -88,6 +91,7 @@ export function toAccessListRow(r: RowSource, deptHead: Map<number, number | nul
     tasksDone: r.tasks.filter((t) => t.doneAt != null).length,
     tasksTotal: r.tasks.length,
     noticeAt: r.noticeIssuedAt ? r.noticeIssuedAt.toISOString() : null,
+    moved: r.movedToRequestId != null,
   };
 }
 
@@ -99,6 +103,7 @@ export const ACCESS_LIST_SELECT = {
   systems: { select: { labelSnapshot: true, option: { select: { code: true, isOther: true } } } },
   steps: { select: { stepNo: true, label: true, decision: true, mode: true, approverKind: true, printedName: true, decidedByName: true, note: true, capability: true, appUserId: true, employeeId: true } },
   tasks: { select: { doneAt: true } },
+  movedToRequestId: true,
 } as const;
 
 /** ขั้นที่ใบกำลังรออยู่ (สำหรับส่งเข้า loadWaitNames) — null = ไม่ใช่ใบที่รออนุมัติ */

@@ -56,10 +56,11 @@ function writeCols(v: string) {
 }
 const subscribeCols = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 
-export function AccessStatusBadge({ status }: { status: AccessRequestStatus }) {
+export function AccessStatusBadge({ status, moved = false }: { status: AccessRequestStatus; moved?: boolean }) {
+  // ใบที่ย้ายไปเป็นคำร้อง IT เก็บเป็น cancelled — ป้ายบอกตามจริงว่าย้ายไป ไม่ใช่ผู้ขอยกเลิก
   return (
-    <span className="nxr-st" style={{ "--c": ACCESS_STATUS_TONE[status] } as CSSProperties}>
-      <span className="nxr-dot" aria-hidden="true" />{ACCESS_STATUS_LABEL[status]}
+    <span className="nxr-st" style={{ "--c": moved ? "var(--nx-info)" : ACCESS_STATUS_TONE[status] } as CSSProperties}>
+      <span className="nxr-dot" aria-hidden="true" />{moved ? "ย้ายไปคำร้อง IT" : ACCESS_STATUS_LABEL[status]}
     </span>
   );
 }
@@ -349,7 +350,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, canDelete =
                             {r.systemCodes.length > 0 && <small>{r.systemCodes.join(" · ")}</small>}
                           </div>
                         </td>
-                        <td className="c-st"><span className="k">สถานะ</span><AccessStatusBadge status={r.status} /></td>
+                        <td className="c-st"><span className="k">สถานะ</span><AccessStatusBadge status={r.status} moved={r.moved} /></td>
                         <td className="c-ch">
                           <span className="k">สายอนุมัติ</span>
                           <div className="nxp-ch">

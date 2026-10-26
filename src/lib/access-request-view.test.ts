@@ -12,7 +12,16 @@ const step = (stepNo: number, over: Partial<Step> = {}): Step => ({
 const base = (steps: Step[], over: Partial<Parameters<typeof toAccessListRow>[0]> = {}): Parameters<typeof toAccessListRow>[0] => ({
   id: 1, requestNo: "FM-IT-01-0-0001", kind: "grant", status: "pending", firstName: "สมชาย", lastName: "ใจดี",
   departmentName: "บัญชี", departmentId: 5, supervisorEmployeeId: null, createdAt: new Date("2026-10-05T01:00:00Z"), noticeIssuedAt: null,
-  department: { name: "บัญชี" }, systems: [{ labelSnapshot: "HIS", option: { code: "his", isOther: false } }], steps, tasks: [], ...over,
+  department: { name: "บัญชี" }, systems: [{ labelSnapshot: "HIS", option: { code: "his", isOther: false } }], steps, tasks: [],
+  movedToRequestId: null, ...over,
+});
+
+test("toAccessListRow: ใบที่ย้ายไปเป็นคำร้อง IT ติดธง moved (สถานะยังเป็น cancelled)", () => {
+  assert.equal(toAccessListRow(base([step(1)]), new Map(), new Map()).moved, false);
+  const moved = toAccessListRow(base([step(1)], { status: "cancelled", movedToRequestId: 42 }), new Map(), new Map());
+  assert.equal(moved.moved, true);
+  assert.equal(moved.status, "cancelled");
+  assert.equal(moved.current, null);
 });
 
 test("toAccessListRow: ชื่อคนที่รออยู่มาจาก waitNames ก่อนชื่อขั้น", () => {

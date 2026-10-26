@@ -23,6 +23,8 @@ export default async function TrackAccessStatusPage({ params }: { params: Promis
           department: { select: { name: true } },
           systems: { select: { labelSnapshot: true } },
           steps: { orderBy: { stepNo: "asc" }, select: { stepNo: true, label: true, decision: true, decidedAt: true, decidedByName: true } },
+          // ใบที่ IT ย้ายไปเป็นคำร้อง (ยื่นผิดช่อง) — ส่งแค่เลขที่ + รหัสติดตามของใบใหม่ ให้ผู้ขอไปต่อได้ด้วยรหัสเดิม
+          movedToRequest: { select: { requestNo: true, trackToken: true, deletedAt: true } },
         },
       })
     : null;
@@ -44,6 +46,9 @@ export default async function TrackAccessStatusPage({ params }: { params: Promis
         outcomeReason: req.outcomeReason,
         acknowledgedAt: req.acknowledgedAt,
         trackToken: req.trackToken,
+        movedTo: req.movedToRequest && !req.movedToRequest.deletedAt && req.movedToRequest.trackToken
+          ? { requestNo: req.movedToRequest.requestNo, trackToken: req.movedToRequest.trackToken }
+          : null,
       }
     : null;
 

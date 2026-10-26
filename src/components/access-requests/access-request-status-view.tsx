@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { formatTrackToken } from "@/lib/track-token";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { acknowledgeAccessRequest } from "@/lib/actions/access-requests";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -25,6 +27,8 @@ export type AccessReqView = {
   outcomeReason: string | null;
   acknowledgedAt: Date | null;
   trackToken: string | null;
+  /** IT ย้ายใบนี้ไปเป็นคำร้อง IT แล้ว (ยื่นผิดช่อง) — หน้านี้พาไปติดตามคำร้องใบใหม่ */
+  movedTo: { requestNo: string; trackToken: string } | null;
 };
 
 function fmt(d: Date | null): string | null {
@@ -69,6 +73,27 @@ export function AccessRequestStatusView({ req }: { req: AccessReqView }) {
       if (r.ok) setAcked(true);
       else setError("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
     });
+  }
+
+  // ย้ายไปเป็นคำร้อง IT แล้ว — mockup access-move-to-it-nx-minimal.html ข้อ 3 (2569-10-26)
+  if (req.movedTo) {
+    return (
+      <TrackSolo>
+        <TrackHeader
+          service="access"
+          kind={accessRequestKindLabel(req.kind)}
+          heading="ย้ายไปเป็นคำร้อง IT แล้ว"
+          sub="เรื่องนี้ไม่ต้องผ่านการอนุมัติสิทธิ์ ฝ่าย IT ย้ายไปเป็นคำร้องแจ้งปัญหาให้แล้ว ติดตามงานและคุยกับเจ้าหน้าที่ต่อได้ที่คำร้องใบใหม่"
+          requestNo={req.requestNo}
+          trackToken={req.trackToken}
+        />
+        <section className="nxtk-act">
+          <h2>คำร้องใบใหม่ {req.movedTo.requestNo}</h2>
+          <p>รหัสติดตามใบใหม่ <b className="mono" translate="no">{formatTrackToken(req.movedTo.trackToken)}</b> — เก็บไว้ใช้แทนรหัสเดิมได้</p>
+          <Link className="nxsf-send" href={`/track/${req.movedTo.trackToken}`}>ติดตามคำร้องใบใหม่<ArrowRight aria-hidden /></Link>
+        </section>
+      </TrackSolo>
+    );
   }
 
   return (
