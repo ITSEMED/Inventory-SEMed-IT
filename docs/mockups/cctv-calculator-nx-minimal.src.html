@@ -1,0 +1,336 @@
+<title>คำนวณพื้นที่เก็บภาพ CCTV แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/storage/nx-raid-calculator.css__*/
+/*__CSS:src/components/storage/nx-backup-calculator.css__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 82ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__CCTV_START__*/
+/* แบบ A "ผนังจอ NVR" — /tools/cctv-calculator
+   ตั้งต้นจากของจริงที่ IT เห็นทุกวัน: จอ NVR ที่แบ่งเป็นช่องกล้อง — ช่องบนจอคือกล้องที่กรอกไว้ แต่ละกลุ่มมีลายของตัวเอง
+   แถบใต้จอบอกว่ากลุ่มไหนกินพื้นที่/แบนด์วิดท์เท่าไร · ตัวเลขพระเอกเปลี่ยนตามโหมด (เก็บได้กี่วัน / ต้องใช้กี่ TB / แบนด์วิดท์)
+   สูตรและตาราง bitrate ตาม Hikvision Storage and Network Calculator (docs/superpowers/specs/2026-10-26-it-tools-wave1-design.md)
+   ตัวย่อ class: nxcc- · โครงหน้า ปุ่มตัวเลือก แถบสัดส่วน ช่องกรอก ใช้ nxrd-/nxbk- ร่วมกับหน้า RAID และ Backup */
+.nxcc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.nxcc-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
+@container (min-width: 860px) { .nxcc-top { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 4cqi, 64px); } }
+.nxcc-top .nxrd-hero { grid-area: auto; justify-items: start; text-align: left; }
+.nxcc-top .nxrd-hero .nx-num b { font-size: clamp(76px, 13cqi, 124px); }
+.nxcc-ins { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 6px; }
+.nxcc-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); align-items: center; gap: 6px 16px; }
+.nxcc-in > span { font-size: 15px; }
+.nxcc-in small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxcc-keep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.nxcc-hrs { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 14px; }
+.nasx .nxcc-hrs input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--nx-text); }
+@container (max-width: 520px) { .nxcc-in { grid-template-columns: minmax(0, 1fr); } }
+
+/* จอ NVR: สีคงที่ทั้งสองโหมดสี (ภาพของ "ของจริง" แบบหน้า NAS/RAID — ใช้ --nx-d-*) */
+.nxcc-nvr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxcc-scr { position: relative; padding: 12px; border-radius: 18px; background: linear-gradient(180deg, #2b2e35, #15171b); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), var(--nx-sh-2); }
+.nxcc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-family: var(--nx-mono); font-size: 13px; letter-spacing: 0.12em; color: #8a8f99; }
+.nxcc-bar i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-d-crit); box-shadow: 0 0 8px var(--nx-d-crit); animation: nx-breathe 2.4s ease-in-out infinite; }
+.nxcc-bar span { display: inline-flex; align-items: center; gap: 8px; }
+.nxcc-wall { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 10px; background: #050607; }
+.nxcc-tile { position: relative; aspect-ratio: 16 / 9; min-width: 0; border-radius: 4px; overflow: hidden; background: #101216; animation: nxrd-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 18ms); }
+.nxcc-tile::before { content: ""; position: absolute; inset: 0; background: var(--pat); opacity: 0.9; }
+.nxcc-tile b { position: absolute; left: 5px; bottom: 3px; font-family: var(--nx-mono); font-size: 13px; font-weight: 400; color: rgb(255 255 255 / 0.75); text-shadow: 0 1px 2px #000; line-height: 1; }
+.nxcc-tile.more { display: grid; place-items: center; background: #0b0c0f; }
+.nxcc-tile.more::before { display: none; }
+.nxcc-tile.more b { position: static; font-size: 13px; color: #aab0bb; }
+.nxcc-empty { grid-column: 1 / -1; display: grid; place-items: center; min-height: 160px; color: #8a8f99; font-size: 14px; }
+@container (max-width: 420px) { .nxcc-tile b { display: none; } .nxcc-tile.more b { display: block; } }
+/* ลายของแต่ละกลุ่ม (ไม่ใช้สีสถานะ — กลุ่มเป็นหมวด ไม่ใช่สถานะ) */
+.nxcc-p0 { --pat: linear-gradient(160deg, #6f7682, #3c4048); }
+.nxcc-p1 { --pat: repeating-linear-gradient(135deg, #59606b 0 3px, #2a2d33 3px 7px); }
+.nxcc-p2 { --pat: radial-gradient(circle, #7d8490 1.2px, #2a2d33 1.6px) 0 0 / 6px 6px; }
+.nxcc-p3 { --pat: repeating-linear-gradient(0deg, #59606b 0 2px, #2a2d33 2px 6px); }
+.nxcc-p4 { --pat: linear-gradient(160deg, #a4abb6, #5b616b); }
+.nxcc-p5 { --pat: repeating-linear-gradient(90deg, #59606b 0 2px, #2a2d33 2px 6px); }
+.nxcc-sw { flex: none; width: 18px; height: 12px; border-radius: 3px; background: var(--pat); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.nxcc-share { display: flex; gap: 3px; height: 14px; }
+.nxcc-share i { display: block; min-width: 0; border-radius: 4px; background: var(--pat); transition: flex-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxcc-share i:first-child { border-radius: 999px 4px 4px 999px; }
+.nxcc-share i:last-child { border-radius: 4px 999px 999px 4px; }
+.nxcc-share i:only-child { border-radius: 999px; }
+.nxcc-lg { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.nxcc-lg li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; color: var(--nx-soft); }
+.nxcc-lg span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxcc-lg b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* กลุ่มกล้อง */
+.nxcc-gh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nasx .nxcc-gh p { font-size: 13px; color: var(--nx-muted); }
+.nxcc-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; }
+.nxcc-g { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 18px 14px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); animation: nxrd-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.nxcc-g-h { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+.nasx .nxcc-name { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--nx-text); font: inherit; font-size: 16px; font-weight: 500; }
+.nasx .nxcc-name:hover { border-color: var(--nx-line); }
+.nasx .nxcc-name:focus-visible { border-color: var(--nx-line-hi); outline-offset: 1px; }
+.nxcc-step { display: inline-grid; grid-template-columns: 44px 64px 44px; align-items: center; border-radius: 12px; border: 1px solid var(--nx-line-hi); overflow: hidden; }
+.nasx .nxcc-step button { min-height: 44px; font-size: 18px; color: var(--nx-soft); }
+.nasx .nxcc-step button:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxcc-step input { width: 100%; min-height: 44px; border: 0; border-inline: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.nasx .nxcc-del { min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--nx-muted); font-size: 18px; }
+.nasx .nxcc-del:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-crit); }
+.nxcc-f { display: grid; gap: 6px; min-width: 0; }
+.nxcc-f > span { font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxcc-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nasx .nxcc-sel { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 15px; }
+.nasx .nxcc-sel option { background: var(--nx-surface); color: var(--nx-text); }
+.nxcc-br { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.nxcc-br .nxbk-box input { text-align: left; padding-right: 56px; }
+.nxcc-auto { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxcc-reset { min-height: 44px; padding: 0 6px; font-size: 13.5px; color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; }
+.nxcc-g-f { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding-top: 12px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-muted); }
+.nxcc-g-f b { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxcc-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.nxcc-note { font-size: 13.5px; line-height: 1.55; color: var(--nx-soft); }
+@container (max-width: 420px) {
+  .nxcc-g { padding: 14px; }
+  .nxcc-g-h { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .nxcc-g-h .nxcc-step { grid-column: 2; justify-self: start; }
+  .nxcc-g-h .nxcc-del { grid-column: 3; grid-row: 1; }
+  .nxcc-2 { grid-template-columns: minmax(0, 1fr); }
+}
+/*__CCTV_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "ผนังจอ NVR"</b> · ใช้งานได้จริงทั้งหน้า ตัวเลขตรงกับเครื่องคำนวณของ Hikvision · ลองสลับโหมดด้านบน เปลี่ยน fps/codec ดู bitrate เปลี่ยนตาม แก้ bitrate เอง แล้วกด "คืนค่าแนะนำ" · <b>ปุ่ม "ดึงจำนวนกล้องจากทะเบียน" ใช้ข้อมูลจริง:</b> ทะเบียนมีกล้อง 12 รายการ อยู่ลาดกระบังทั้งหมด และไม่มีรายการไหนระบุว่าเป็นกล้องหรือ NVR (ลิงก์ไปหน้า RAID ในแบบนี้กดแล้วไม่ไปไหน)</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxrd">
+      <div class="nxcc nx-enter">
+
+        <div class="nxcc-top">
+          <section class="nxrd-hero nx-hero" aria-labelledby="h-k">
+            <div class="nx-seg" role="group" aria-label="คำนวณอะไร" id="modes">
+              <button type="button" data-mode="days" aria-pressed="true">เก็บได้นานเท่าไร</button>
+              <button type="button" data-mode="disk" aria-pressed="false">ต้องใช้ดิสก์เท่าไร</button>
+              <button type="button" data-mode="bw" aria-pressed="false">แบนด์วิดท์</button>
+            </div>
+            <p class="nx-k" id="h-k">เก็บภาพย้อนหลังได้</p>
+            <p class="nx-num" aria-live="polite"><b id="num-b">—</b><span id="num-u">วัน</span></p>
+            <p class="nx-sub" id="sub"></p>
+            <a class="nxbk-go" id="go" href="#" hidden>ดูว่า RAID ชนิดไหนพอ →</a>
+            <div class="nxcc-ins">
+              <label class="nxcc-in" id="in-disk"><span>พื้นที่ดิสก์ใน NVR<small>รวมทุกลูกที่ใช้เก็บภาพ</small></span>
+                <span class="nxbk-box"><input type="number" inputmode="decimal" min="0" step="0.5" id="disk" value="4"><i>TB</i></span></label>
+              <div class="nxcc-in" id="in-keep" hidden><span id="keep-l">ต้องเก็บภาพย้อนหลัง</span>
+                <div class="nxcc-keep"><span class="nxbk-box"><input type="number" inputmode="numeric" min="1" step="1" id="keep" value="30" aria-labelledby="keep-l"></span>
+                  <div class="nxrd-opts" role="group" aria-label="หน่วย" id="keep-u">
+                    <button type="button" class="nxrd-opt" data-u="1" aria-pressed="true">วัน</button>
+                    <button type="button" class="nxrd-opt" data-u="7" aria-pressed="false">สัปดาห์</button>
+                    <button type="button" class="nxrd-opt" data-u="30" aria-pressed="false">เดือน</button>
+                  </div></div></div>
+              <div class="nxcc-in" id="in-hrs"><span id="hrs-l">บันทึกวันละ<small>24 = ตลอดเวลา</small></span>
+                <div class="nxcc-hrs"><input type="range" min="1" max="24" step="1" value="24" id="hrs-r" aria-labelledby="hrs-l">
+                  <span class="nxbk-box"><input type="number" inputmode="numeric" min="1" max="24" id="hrs" value="24" aria-labelledby="hrs-l"><i>ชม.</i></span></div></div>
+            </div>
+          </section>
+
+          <section class="nxcc-nvr" aria-label="ช่องกล้องบนจอ NVR">
+            <div class="nxcc-scr">
+              <div class="nxcc-bar"><span><i></i>REC</span><span id="wall-cap">16 CH</span></div>
+              <div class="nxcc-wall" id="wall"></div>
+            </div>
+            <div class="nxrd-lvh"><h2 id="share-h">แต่ละกลุ่มกินพื้นที่เท่าไร</h2><p id="share-p">ต่อวัน</p></div>
+            <div class="nxcc-share" id="share" aria-hidden="true"></div>
+            <ul class="nxcc-lg" id="lg"></ul>
+          </section>
+        </div>
+
+        <section class="nxbk-col" aria-labelledby="h-g">
+          <div class="nxcc-gh"><h2 id="h-g">กลุ่มกล้อง</h2><p>กล้องรุ่นเดียวกันตั้งค่าเดียวกัน = 1 กลุ่ม · bitrate เติมให้ตามค่าแนะนำของ Hikvision แก้เองได้</p></div>
+          <div class="nxcc-groups" id="groups"></div>
+          <div class="nxcc-acts">
+            <button type="button" class="nx-chip" id="add">+ เพิ่มกลุ่มกล้อง</button>
+            <button type="button" class="nx-chip" id="pull">ดึงจำนวนกล้องจากทะเบียน</button>
+            <button type="button" class="nx-chip" id="share-link">คัดลอกลิงก์ของชุดนี้</button>
+          </div>
+          <p class="nxcc-note" id="pull-note" hidden></p>
+          <div class="nxrd-foot"><p>bitrate เริ่มต้นมาจากตารางค่าแนะนำของ Hikvision (สตรีมหลัก ระบบภาพ PAL) เป็นค่าประมาณ กล้องจริงใช้มากหรือน้อยกว่านี้ตามความเคลื่อนไหวในภาพ · คิด 1 Kbps = 1,000 บิต/วินาที และ 1 TB = 10¹² ไบต์ แบบเดียวกับ Hikvision · ยังไม่หักพื้นที่ที่ NVR กันไว้เองและพื้นที่ของ RAID</p></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ตรรกะเดียวกับ src/lib/storage-calc/cctv.ts (จะเขียนพร้อมเทสต์) */
+const ANCHORS = [25, 20, 15, 12.5, 10];
+const RES = [
+  ["12mp", "12MP (4000×3000)"], ["8mp", "8MP / 4K (3840×2160)"], ["6mp", "6MP (3072×2048)"], ["5mp", "5MP (2560×1920)"],
+  ["4mp", "4MP (2560×1440)"], ["3mp", "3MP (2048×1536)"], ["2mp", "2MP / 1080P"], ["720p", "720P (1280×720)"],
+];
+const CODECS = ["H.264", "H.264+", "H.265", "H.265+"];
+const T = {
+  "12mp": [[20480,15360,10240,10240,7680],[10240,7680,5120,5120,3840],[10240,7680,5120,5120,3840],[5120,3840,2560,2560,2000]],
+  "8mp":  [[16384,12288,8192,8192,6144],[8192,6144,4096,4096,3072],[8192,6144,4096,4096,3072],[4096,3072,2048,2048,1856]],
+  "6mp":  [[10240,7680,5120,5120,3840],[5120,3840,2560,2560,2000],[5120,3840,2560,2560,1920],[2560,2000,1648,1648,1364]],
+  "5mp":  [[9216,6912,4608,4608,3456],[4608,3456,2304,2304,1928],[4608,3456,2304,2304,1728],[2304,1928,1544,1544,1250]],
+  "4mp":  [[8192,6144,4096,4096,3072],[4096,3072,2048,2048,1856],[4096,3072,2048,2048,1536],[2048,1856,1440,1440,1136]],
+  "3mp":  [[6144,4608,3072,3072,2304],[3072,2304,1856,1856,1544],[3072,2304,1536,1536,1152],[1856,1544,1136,1136,908]],
+  "2mp":  [[4096,3072,2048,2048,1536],[2048,1856,1440,1440,1136],[2048,1536,1024,1024,768],[1440,1136,832,832,648]],
+  "720p": [[2048,1536,1024,1024,768],[1440,1136,832,832,648],[1024,768,512,512,384],[832,648,464,464,354]],
+};
+const FPS = [50, 25, 22, 20, 18, 16, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1];
+function presetKbps(res, codec, fps) {
+  const row = T[res][CODECS.indexOf(codec)];
+  if (fps >= 25) return Math.round(row[0] * fps / 25);
+  if (fps <= 10) return row[4];
+  for (let i = 0; i < ANCHORS.length - 1; i++) {
+    const hi = ANCHORS[i], lo = ANCHORS[i + 1];
+    if (fps <= hi && fps >= lo) return Math.round(row[i + 1] + (fps - lo) / (hi - lo) * (row[i] - row[i + 1]));
+  }
+  return row[4];
+}
+const bytesPerDay = (g, hrs) => g.ch * g.kbps * 1000 / 8 * hrs * 3600;
+
+let seq = 0;
+const mk = (o) => { const g = { id: ++seq, name: "กลุ่ม " + seq, ch: 8, codec: "H.265", res: "4mp", fps: 25, manual: false, ...o }; if (!g.manual) g.kbps = presetKbps(g.res, g.codec, g.fps); return g; };
+const S = { mode: "days", disk: 4, keep: 30, unit: 1, hrs: 24, groups: [mk({ name: "ทางเดิน · ลานจอด", ch: 12, res: "4mp", codec: "H.265" }), mk({ name: "เคาน์เตอร์ · ห้องยา", ch: 4, res: "8mp", codec: "H.265+", fps: 20 })] };
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 2) => n.toLocaleString("th-TH", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function renderGroups() {
+  $("groups").innerHTML = S.groups.map((g, i) => `
+    <article class="nxcc-g" data-id="${g.id}" aria-label="${esc(g.name)}">
+      <div class="nxcc-g-h">
+        <i class="nxcc-sw nxcc-p${i % 6}" aria-hidden="true"></i>
+        <input class="nxcc-name" value="${esc(g.name)}" data-k="name" aria-label="ชื่อกลุ่มกล้อง">
+        <div class="nxcc-step" role="group" aria-label="จำนวนกล้องของ ${esc(g.name)}">
+          <button type="button" data-step="-1" aria-label="ลดกล้อง ${esc(g.name)}">−</button>
+          <input type="number" inputmode="numeric" min="1" max="256" value="${g.ch}" data-k="ch" aria-label="จำนวนกล้อง ${esc(g.name)}">
+          <button type="button" data-step="1" aria-label="เพิ่มกล้อง ${esc(g.name)}">+</button>
+        </div>
+        <button type="button" class="nxcc-del" data-del aria-label="ลบกลุ่ม ${esc(g.name)}">×</button>
+      </div>
+      <div class="nxcc-f"><span>codec</span>
+        <div class="nxrd-opts" role="group" aria-label="codec ของ ${esc(g.name)}">${CODECS.map((c) => `<button type="button" class="nxrd-opt" data-codec="${c}" aria-pressed="${c === g.codec}">${c}</button>`).join("")}</div></div>
+      <div class="nxcc-2">
+        <label class="nxcc-f"><span>ความละเอียด</span><select class="nxcc-sel" data-k="res">${RES.map(([v, l]) => `<option value="${v}"${v === g.res ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="nxcc-f"><span>เฟรมต่อวินาที</span><select class="nxcc-sel" data-k="fps">${FPS.map((f) => `<option value="${f}"${f === g.fps ? " selected" : ""}>${f} fps</option>`).join("")}</select></label>
+      </div>
+      <div class="nxcc-f"><span id="br-${g.id}">bitrate ต่อกล้อง</span>
+        <div class="nxcc-br"><span class="nxbk-box"><input type="number" inputmode="numeric" min="1" value="${g.kbps}" data-k="kbps" aria-labelledby="br-${g.id}"><i>Kbps</i></span>
+          <span data-auto>${g.manual ? `<button type="button" class="nxcc-reset" data-reset>คืนค่าแนะนำ</button>` : `<span class="nxcc-auto">ค่าแนะนำ</span>`}</span></div></div>
+      <div class="nxcc-g-f" data-foot></div>
+    </article>`).join("");
+  renderResults();
+}
+
+function renderResults() {
+  const hrs = S.hrs, gs = S.groups;
+  const daily = gs.reduce((a, g) => a + bytesPerDay(g, hrs), 0);
+  const kbps = gs.reduce((a, g) => a + g.ch * g.kbps, 0);
+  const ch = gs.reduce((a, g) => a + g.ch, 0);
+  // ตัวเลขพระเอก
+  const sub = $("sub"), go = $("go");
+  go.hidden = S.mode !== "disk";
+  $("in-disk").hidden = S.mode !== "days";
+  $("in-keep").hidden = S.mode !== "disk";
+  $("in-hrs").hidden = S.mode === "bw";
+  if (!ch) { $("num-b").textContent = "—"; sub.textContent = "เพิ่มกลุ่มกล้องด้านล่างก่อน"; }
+  else if (S.mode === "days") {
+    $("h-k").textContent = "เก็บภาพย้อนหลังได้";
+    if (!(S.disk > 0)) { $("num-b").textContent = "—"; $("num-u").textContent = "วัน"; sub.innerHTML = `<span class="nxrd-err">ใส่พื้นที่ดิสก์มากกว่า 0 TB</span>`; }
+    else { const d = Math.floor(S.disk * 1e12 / daily); $("num-b").textContent = fmt(d, 0); $("num-u").textContent = "วัน";
+      sub.innerHTML = `≈ ${fmt(Math.floor(d / 7), 0)} สัปดาห์ · ${fmt(Math.floor(d / 30), 0)} เดือน · กล้อง ${ch} ตัว ใช้วันละ <b>${fmt(daily / 1e12, 2)} TB</b>`; }
+  } else if (S.mode === "disk") {
+    $("h-k").textContent = "NVR ต้องมีพื้นที่เก็บภาพ";
+    const days = S.keep * S.unit;
+    if (!(days > 0)) { $("num-b").textContent = "—"; $("num-u").textContent = "TB"; sub.innerHTML = `<span class="nxrd-err">ใส่ระยะเก็บภาพอย่างน้อย 1 วัน</span>`; }
+    else { const tb = daily * days / 1e12; $("num-b").textContent = fmt(tb, 2); $("num-u").textContent = "TB"; sub.innerHTML = `เก็บ ${fmt(days, 0)} วัน · กล้อง ${ch} ตัว · วันละ ${fmt(daily / 1e12, 2)} TB`; }
+  } else {
+    $("h-k").textContent = "แบนด์วิดท์ขาเข้า NVR";
+    $("num-b").textContent = fmt(kbps / 1000, 1); $("num-u").textContent = "Mbps";
+    const caps = [40, 80, 160, 256, 320].find((c) => c >= kbps / 1000);
+    sub.innerHTML = caps ? `ต้องเลือก NVR ที่รับขาเข้าได้อย่างน้อย <b>${caps} Mbps</b> (รุ่นทั่วไปมี 40 / 80 / 160 / 256 / 320)` : `<span class="nxrd-err">เกิน 320 Mbps — ต้องแบ่งกล้องไปหลาย NVR</span>`;
+  }
+  // จอ NVR
+  const cap = 64, shown = Math.min(ch, ch > cap ? cap - 1 : cap);
+  const cols = ch <= 1 ? 1 : ch <= 4 ? 2 : ch <= 9 ? 3 : ch <= 16 ? 4 : ch <= 36 ? 6 : 8;
+  const wall = $("wall"); wall.style.setProperty("--cols", cols);
+  $("wall-cap").textContent = ch + " CH";
+  let tiles = [], n = 0;
+  gs.forEach((g, gi) => { for (let k = 0; k < g.ch && n < shown; k++, n++) tiles.push(`<div class="nxcc-tile nxcc-p${gi % 6}" style="--i:${n}"><b>CH${String(n + 1).padStart(2, "0")}</b></div>`); });
+  if (ch > shown) tiles.push(`<div class="nxcc-tile more"><b>+${ch - shown} ช่อง</b></div>`);
+  wall.innerHTML = tiles.length ? tiles.join("") : `<div class="nxcc-empty">ยังไม่มีกล้อง</div>`;
+  // สัดส่วนต่อกลุ่ม
+  const bw = S.mode === "bw";
+  $("share-h").textContent = bw ? "แต่ละกลุ่มใช้แบนด์วิดท์เท่าไร" : "แต่ละกลุ่มกินพื้นที่เท่าไร";
+  $("share-p").textContent = bw ? "Mbps" : "ต่อวัน";
+  $("share").innerHTML = gs.map((g, i) => `<i class="nxcc-p${i % 6}" style="flex-grow:${g.ch * g.kbps}"></i>`).join("");
+  $("lg").innerHTML = gs.map((g, i) => `<li><i class="nxcc-sw nxcc-p${i % 6}"></i><span>${esc(g.name)} · ${g.ch} ตัว</span><b>${bw ? fmt(g.ch * g.kbps / 1000, 1) + " Mbps" : fmt(bytesPerDay(g, hrs) / 1e9, 0) + " GB/วัน"}</b></li>`).join("");
+  // ท้ายการ์ดแต่ละกลุ่ม
+  for (const el of document.querySelectorAll(".nxcc-g")) {
+    const g = gs.find((x) => x.id === +el.dataset.id);
+    el.querySelector("[data-foot]").innerHTML = `<span>วันละ <b>${fmt(bytesPerDay(g, hrs) / 1e9, 0)} GB</b></span><span>ขาเข้า <b>${fmt(g.ch * g.kbps / 1000, 1)} Mbps</b></span>`;
+  }
+}
+
+const groupOf = (el) => S.groups.find((g) => g.id === +el.closest(".nxcc-g").dataset.id);
+function refreshBitrate(card, g) {
+  if (!g.manual) g.kbps = presetKbps(g.res, g.codec, g.fps);
+  card.querySelector('[data-k="kbps"]').value = g.kbps;
+  card.querySelector("[data-auto]").innerHTML = g.manual ? `<button type="button" class="nxcc-reset" data-reset>คืนค่าแนะนำ</button>` : `<span class="nxcc-auto">ค่าแนะนำ</span>`;
+}
+$("groups").addEventListener("input", (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  const g = groupOf(e.target), card = e.target.closest(".nxcc-g");
+  if (k === "name") g.name = e.target.value;
+  else if (k === "ch") g.ch = Math.max(0, Math.min(256, Math.round(+e.target.value || 0)));
+  else if (k === "kbps") { g.kbps = Math.max(0, +e.target.value || 0); g.manual = true; card.querySelector("[data-auto]").innerHTML = `<button type="button" class="nxcc-reset" data-reset>คืนค่าแนะนำ</button>`; }
+  else { g[k] = k === "fps" ? +e.target.value : e.target.value; g.manual = false; refreshBitrate(card, g); }
+  renderResults();
+});
+$("groups").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const g = groupOf(b), card = b.closest(".nxcc-g");
+  if (b.dataset.del !== undefined) { S.groups = S.groups.filter((x) => x !== g); renderGroups(); return; }
+  if (b.dataset.step) { g.ch = Math.max(1, Math.min(256, g.ch + +b.dataset.step)); card.querySelector('[data-k="ch"]').value = g.ch; }
+  if (b.dataset.codec) { g.codec = b.dataset.codec; g.manual = false; card.querySelectorAll("[data-codec]").forEach((x) => x.setAttribute("aria-pressed", x === b)); refreshBitrate(card, g); }
+  if (b.dataset.reset !== undefined) { g.manual = false; refreshBitrate(card, g); }
+  renderResults();
+});
+$("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.mode = b.dataset.mode; $("modes").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderResults(); });
+$("keep-u").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.unit = +b.dataset.u; $("keep-u").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderResults(); });
+$("disk").addEventListener("input", (e) => { S.disk = +e.target.value; renderResults(); });
+$("keep").addEventListener("input", (e) => { S.keep = +e.target.value; renderResults(); });
+const setHrs = (v) => { S.hrs = Math.max(1, Math.min(24, Math.round(+v || 1))); $("hrs").value = S.hrs; $("hrs-r").value = S.hrs; renderResults(); };
+$("hrs").addEventListener("change", (e) => setHrs(e.target.value));
+$("hrs-r").addEventListener("input", (e) => setHrs(e.target.value));
+$("add").addEventListener("click", () => { S.groups.push(mk({})); renderGroups(); });
+$("pull").addEventListener("click", () => {
+  // ข้อมูลจริงจากทะเบียน (อ่าน 2569-10-26): หมวด 12 ที่ใช้งานอยู่ = ลาดกระบัง 12 รายการ ไม่มีชนิดกำกับ
+  S.groups.push(mk({ name: "ลาดกระบัง (จากทะเบียน)", ch: 12 }));
+  $("pull-note").hidden = false;
+  $("pull-note").textContent = "เพิ่มจากทะเบียน: ลาดกระบัง 12 รายการ · ทะเบียนไม่บอกว่ารายการไหนเป็นกล้องหรือ NVR และไม่มีความละเอียด/codec — ตั้งเป็น 4MP H.265 ไว้ก่อน แก้ให้ตรงของจริง";
+  renderGroups();
+});
+$("share-link").addEventListener("click", (e) => { e.currentTarget.textContent = "คัดลอกแล้ว"; });
+const R = document.documentElement;
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true));
+$("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme");
+mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+renderGroups();
+</script>
