@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { netFieldsFor, showIsp, typeMode, upsNextDue, isRouterType, namePrimary, categoryGroupTitle } from "./asset-form-profile";
+import { adminUrl, netFieldsFor, showIsp, typeMode, upsNextDue, isRouterType, namePrimary, categoryGroupTitle } from "./asset-form-profile";
 import { assetFieldFlags } from "@/components/assets/asset-field-flags";
 
 test("ช่องเครือข่ายต่อหมวด: AP/กล้อง/สวิตช์ มีล็อกอิน · เครื่องพิมพ์ USB ไม่มี IP · ซิมเฉพาะ Router", () => {
@@ -38,6 +38,15 @@ test("ประเภท: ปุ่ม / ช่องค้น / พับ ต�
   assert.equal(namePrimary("01"), true);
   assert.equal(namePrimary("14"), false);
   assert.equal(categoryGroupTitle("08"), null);
+});
+
+test("ลิงก์เปิดหน้าจัดการ: พอร์ต 443 เป็น https · หมวด 10 ไม่ใช้พอร์ต · คอมไม่มีลิงก์", () => {
+  assert.equal(adminUrl("11", "192.168.20.31", null), "http://192.168.20.31");
+  assert.equal(adminUrl("12", "192.168.30.10", 8080), "http://192.168.30.10:8080");
+  assert.equal(adminUrl("13", "192.168.1.1", 443), "https://192.168.1.1");
+  assert.equal(adminUrl("10", "192.168.5.5", 4370), "http://192.168.5.5");
+  assert.equal(adminUrl("01", "192.168.1.9", null), null);
+  assert.equal(adminUrl("14", "printer.local", null), null);
 });
 
 test("วันครบกำหนดเปลี่ยนแบต = +2 ปี", () => {

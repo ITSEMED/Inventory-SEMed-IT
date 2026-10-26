@@ -19,6 +19,7 @@ import { UnlinkButton } from "@/components/assets/unlink-button";
 import { overdueDaysOf } from "@/components/assets/open-repair-chip";
 import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
 import { RevealField } from "@/components/assets/reveal-field";
+import { adminUrl } from "@/lib/assets/asset-form-profile";
 import { DisposalRowActions } from "@/components/assets/disposal-row-actions";
 import { type MovementItem } from "@/components/assets/movement-timeline";
 import { MovementHistoryCard } from "@/components/assets/movement-history-card";
@@ -542,6 +543,8 @@ export default async function AssetDetailPage({ params, searchParams }: { params
 
   // ของเฉพาะหมวด: เครื่องพิมพ์ · มือถือ/แท็บเล็ต · โทรศัพท์ตั้งโต๊ะ · เครือข่าย/access control
   const net = asset.networkDetails, mob = asset.mobileDetails;
+  // ปุ่มเปิดหน้าเว็บตั้งค่าของอุปกรณ์ (AP/NVR/สวิตช์/เครื่องพิมพ์) จาก IP + พอร์ตหน้าจัดการ — ใช้คู่กับรหัสล็อกอินด้านล่าง
+  const webAdmin = adminUrl(asset.category.code, net?.ipAddress, net?.port);
   const catRows = rows([
     ["รุ่นตลับหมึกที่ใช้อยู่", asset.printerDetails?.tonerCartridges],
     mob && ["NO", mob.numberLabel],
@@ -550,7 +553,12 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     mob?.simPackage && ["แพ็คเกจซิม", mob.simPackage,
       mob.simPackagePrice ? `${formatCurrency(Number(mob.simPackagePrice))}${mob.simBillingCycle === "monthly" ? "/เดือน" : mob.simBillingCycle === "yearly" ? "/ปี" : ""}` : null],
     ["เบอร์โทรศัพท์", asset.phoneDetails?.phoneNumber],
-    net && ["Label", net.label], net?.ipAddress && ["IP Address", mono(net.ipAddress)], net?.publicIp && ["Public IP", mono(net.publicIp)],
+    net && ["Label", net.label], net?.ipAddress && ["IP Address", webAdmin ? (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {mono(net.ipAddress)}
+        <a href={webAdmin} target="_blank" rel="noopener noreferrer" className="nxai-btn sm">เปิดหน้าจัดการ ↗</a>
+      </span>
+    ) : mono(net.ipAddress)], net?.publicIp && ["Public IP", mono(net.publicIp)],
     net?.dhcpRange && ["DHCP Range", mono(net.dhcpRange)], net?.macAddress && ["MAC", mono(net.macAddress)],
     net && ["Firmware", net.firmwareVersion], net?.port != null && ["Port", String(net.port)],
     net && ["เบอร์ซิม", net.simNumber], net?.simRenewalDate && ["วันต่ออายุซิม", formatDate(net.simRenewalDate)],

@@ -75,6 +75,19 @@ export function portLabel(code: string): string {
   return code === "10" ? "Port" : "พอร์ตหน้าจัดการ";
 }
 
+/**
+ * ลิงก์ "เปิดหน้าจัดการ" ของอุปกรณ์ที่มีหน้าเว็บตั้งค่า (AP กล้อง/NVR สวิตช์ เครื่องพิมพ์ ระบบเข้าออก โทรศัพท์ IP)
+ * พอร์ต 443 = https · หมวด 10 "Port" คือพอร์ตของเครื่องสแกน ไม่ใช่หน้าเว็บ จึงไม่ใส่ในลิงก์ · คอม/มือถือไม่มีหน้าจัดการ → null
+ */
+export function adminUrl(code: string, ip: string | null | undefined, port: number | null | undefined): string | null {
+  if (!["06", "10", "11", "12", "13", "14"].includes(code)) return null;
+  const host = ip?.trim();
+  if (!host || !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null;
+  const p = code === "10" ? null : port;
+  if (p === 443) return `https://${host}`;
+  return p && p !== 80 ? `http://${host}:${p}` : `http://${host}`;
+}
+
 /** ชื่อกลุ่ม "เฉพาะหมวด" — null = หมวดนี้ไม่มีกลุ่มแยก */
 export function categoryGroupTitle(code: string): string | null {
   switch (code) {
