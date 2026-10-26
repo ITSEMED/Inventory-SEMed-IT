@@ -15,7 +15,7 @@ export function SplitClient() {
   const [status, setStatus] = useState<{ tone: "ok" | "err" | "busy"; text: string } | null>(null);
   const doc = useSinglePdf((pdf) => {
     setRange("1");
-    setName(`${baseName(pdf.file.name)}-หน้าที่เลือก`);
+    setName(`${baseName(pdf.file.name)}-แยก`);
     setStatus(null);
   });
   const total = doc.pdf?.pageCount ?? 0;
@@ -23,11 +23,15 @@ export function SplitClient() {
   const r = parsePageRange(range, Math.max(1, total));
   const picked = new Set(r.ok ? r.pages : []);
 
+  // คิดจากค่าล่าสุดใน setState (แตะหลายหน้าติดกันก่อน React วาดใหม่ต้องไม่ทับกัน)
   function toggle(n: number) {
     if (each) return;
-    const next = new Set(picked);
-    if (next.has(n)) next.delete(n); else next.add(n);
-    setRange(compressPageList([...next]));
+    setRange((prev) => {
+      const cur = parsePageRange(prev, Math.max(1, total));
+      const next = new Set(cur.ok ? cur.pages : []);
+      if (next.has(n)) next.delete(n); else next.add(n);
+      return compressPageList([...next]);
+    });
   }
 
   async function save() {

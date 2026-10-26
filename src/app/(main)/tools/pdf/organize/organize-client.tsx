@@ -30,7 +30,8 @@ export function OrganizeClient() {
   const total = doc.pdf?.pageCount ?? 0;
   const removed = total - pages.length;
   const rotated = pages.filter((p) => p.rot).length;
-  const moved = pages.some((p, i) => p.page !== i) && removed === 0;
+  // สลับลำดับ = มีหน้าที่มาก่อนหน้าเดิมที่เลขน้อยกว่า (นับถูกแม้มีการลบหน้า)
+  const moved = pages.some((p, i) => i > 0 && pages[i - 1].page > p.page);
   const summary = !doc.pdf ? "ยังไม่มีไฟล์" : [removed && `ลบ ${removed} หน้า`, rotated && `หมุน ${rotated} หน้า`, moved && "สลับลำดับแล้ว"].filter(Boolean).join(" · ") || "ยังไม่ได้แก้อะไร";
 
   async function save() {

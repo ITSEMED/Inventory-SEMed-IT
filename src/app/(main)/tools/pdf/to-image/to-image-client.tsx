@@ -26,10 +26,14 @@ export function ToImageClient() {
   const picked = r.ok ? r.pages : [];
   const many = picked.length > 1;
 
+  // คิดจากค่าล่าสุดใน setState · ช่องว่าง (= ทุกหน้า) แตะหน้าแรก = เริ่มเลือกเฉพาะหน้านั้น
   function toggle(n: number) {
-    const next = new Set(all ? [] : picked);
-    if (next.has(n)) next.delete(n); else next.add(n);
-    setRange(compressPageList([...next]));
+    setRange((prev) => {
+      const cur = prev.trim() ? parsePageRange(prev, Math.max(1, total)) : null;
+      const next = new Set(cur?.ok ? cur.pages : []);
+      if (next.has(n)) next.delete(n); else next.add(n);
+      return compressPageList([...next]);
+    });
   }
 
   async function save() {
