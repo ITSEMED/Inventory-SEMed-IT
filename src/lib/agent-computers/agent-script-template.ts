@@ -425,10 +425,12 @@ function Get-FortiConfig {
 function Invoke-FortiGet($Cfg, [string[]]$Paths) {
   Initialize-FortiClient
   [SemedForti]::Pinned = $Cfg.thumbprint
+  # A copied token often carries a trailing newline/space - an HTTP header cannot contain those
+  $token = ([string]$Cfg.token) -replace "[\\x00-\\x20\\x7F]", ""
   $lastError = "no path"
   foreach ($p in $Paths) {
     try {
-      $raw = [SemedForti]::Get(($Cfg.url + $p), $Cfg.token, 15000)
+      $raw = [SemedForti]::Get(($Cfg.url + $p), $token, 15000)
       return ($raw | ConvertFrom-Json)
     } catch {
       $ex = $_.Exception
@@ -673,11 +675,28 @@ function Set-FortiConfig {
     }
     break
   }
-  Write-Host "Step 2 of 2: paste the REST API token (nothing is shown while you type/paste), then press Enter."
-  $secure = Read-Host "REST API token (input hidden)" -AsSecureString
+  # Ctrl+V does NOT paste into a hidden Read-Host - it inserts a literal ^V control character. So the easy
+  # path is: copy the token, press Enter on an empty prompt, and the token is read from the clipboard.
+  Write-Host "Step 2 of 2: copy the REST API token to the clipboard, then just press Enter here."
+  Write-Host "            (or type it - nothing is shown while typing. Ctrl+V does not work in this prompt)"
+  $secure = Read-Host "REST API token" -AsSecureString
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
   try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-  if (-not $token) { Write-Host "No token entered - nothing saved."; return }
+  $token = ([string]$token) -replace "[\\x00-\\x20\\x7F]", ""
+  $fromClipboard = $false
+  if (-not $token) {
+    try { $token = ([string](Get-Clipboard -Raw)) -replace "[\\x00-\\x20\\x7F]", ""; $fromClipboard = $true } catch {}
+  }
+  # FortiGate REST API tokens are ~30 letters/digits - anything much shorter is a paste that did not happen
+  if ($token.Length -lt 20 -or $token -notmatch "^[A-Za-z0-9]+$") {
+    Write-Host "That does not look like a FortiGate API token (expected about 30 letters and digits) - nothing saved."
+    Write-Host "Copy the token again and re-run this command, then press Enter at the token prompt."
+    return
+  }
+  if ($fromClipboard) {
+    try { Set-Clipboard -Value " " } catch {}
+    Write-Host "Token read from the clipboard ($($token.Length) characters) - clipboard cleared."
+  }
   Initialize-FortiClient
   $uri = [Uri]$url
   $port = $uri.Port
