@@ -656,11 +656,24 @@ function Sync-ScannerTasks([bool]$IsScanner) {
 # One-time interactive setup on the scanner machine (Administrator PowerShell):
 #   powershell -ExecutionPolicy Bypass -File C:\\ProgramData\\AgentComputers\\agent-computers-install.ps1 -Mode setup-fortigate
 function Set-FortiConfig {
-  $url = Read-Host "FortiGate address [https://192.168.1.1:10443]"
-  if (-not $url) { $url = "https://192.168.1.1:10443" }
-  $url = $url.TrimEnd("/")
-  # The token is a Bearer header - over plain http it would cross the LAN readable by anyone.
-  if ($url -notlike "https://*") { Write-Host "The address must start with https:// - nothing saved."; return }
+  Write-Host "Step 1 of 2: FortiGate address. Just press Enter for the default. Do NOT paste the token here."
+  while ($true) {
+    $url = (Read-Host "FortiGate address [https://192.168.1.1:10443]").Trim()
+    if (-not $url) { $url = "https://192.168.1.1:10443" }
+    # "192.168.1.1:10443" without a scheme is fine - https is assumed
+    if ($url -notmatch "^[a-zA-Z]+://") { $url = "https://" + $url }
+    $url = $url.TrimEnd("/")
+    # The token is a Bearer header - over plain http it would cross the LAN readable by anyone.
+    if ($url -notlike "https://*") { Write-Host "Only https:// is allowed. Try again."; continue }
+    $hostPart = ""
+    try { $hostPart = ([Uri]$url).Host } catch {}
+    if ($hostPart -notmatch "^[0-9.]+$" -and $hostPart -notmatch "\\.") {
+      Write-Host "That does not look like an address (did you paste the token here?). The token goes in step 2. Try again."
+      continue
+    }
+    break
+  }
+  Write-Host "Step 2 of 2: paste the REST API token (nothing is shown while you type/paste), then press Enter."
   $secure = Read-Host "REST API token (input hidden)" -AsSecureString
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
   try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
