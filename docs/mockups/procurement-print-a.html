@@ -1,0 +1,282 @@
+<title>ใบเบิกอุปกรณ์ IT แบบใหม่</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<style>
+/* layout: กระดาษ A4 จริง (หน่วย pt เท่าตัวเรนเดอร์ react-pdf) ทางซ้าย · รายการแก้ไขที่ปักหมุดทางขวา */
+:root{
+  --bg:#eef1ee; --fg:#1d2420; --muted:#5b665f; --panel:#ffffff; --line:#d5ddd7;
+  --pin:#c2410c; --pin-fg:#ffffff; --ok:#1E8A4C; --ok-soft:#e8f3ec; --warn-soft:#fff4e5; --warn:#9a5b00;
+  --paper:#ffffff; --ink:#1f2933; --pmuted:#5f6b76; --pline:#c9d1d9; --plabel:#f6f8f7;
+  --accent:#1E8A4C; --accent-soft:#e7f3eb; --accent-dark:#165f36;
+  --f-body:"Sarabun","Leelawadee UI","Tahoma",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --fg:#e4ebe6; --muted:#9aa8a0; --panel:#1c2420; --line:#2f3a34;
+  --pin:#fb923c; --pin-fg:#1a1a1a; --ok:#4ade80; --ok-soft:#173022; --warn-soft:#33270f; --warn:#f5c56b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --fg:#e4ebe6; --muted:#9aa8a0; --panel:#1c2420; --line:#2f3a34;
+  --pin:#fb923c; --pin-fg:#1a1a1a; --ok:#4ade80; --ok-soft:#173022; --warn-soft:#33270f; --warn:#f5c56b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1360px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}}
+header.top{max-width:1360px;margin:0 auto 18px}
+header.top h1{font-size:22px;margin:0 0 4px;text-wrap:balance}
+header.top p{margin:0;color:var(--muted);font-size:14px}
+.paper-scroll{overflow-x:auto;min-width:0;padding:14px 14px 6px}
+
+/* ───── กระดาษ (สีขาวเสมอ ไม่ตามธีมจอ เพราะเป็นภาพของกระดาษที่พิมพ์) ───── */
+.paper{position:relative;width:595pt;height:842pt;background:var(--paper);color:var(--ink);
+  padding:32pt 36pt 30pt;font-size:10.5pt;line-height:1.45;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:9pt;border-bottom:2pt solid var(--accent)}
+.brand{display:flex;gap:8pt;align-items:center}
+.logo{width:40pt;height:40pt;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:9pt}
+.org{font-size:15pt;font-weight:700;line-height:1.2}
+.sub{font-size:9pt;color:var(--pmuted)}
+.hd-r{text-align:right}
+.doc-title{font-size:13.5pt;font-weight:700;color:var(--accent-dark)}
+.chip{display:inline-block;margin-top:3pt;border:1pt solid #b9dcc6;background:var(--accent-soft);color:var(--accent-dark);border-radius:5pt;padding:1pt 8pt;font-size:9pt;font-weight:700}
+.hd-date{font-size:9pt;font-weight:600;margin-top:2pt}
+
+.sec{margin-top:13pt;border:1pt solid var(--pline);border-radius:7pt;overflow:hidden}
+.sec-h{background:var(--accent-soft);border-left:3pt solid var(--accent);padding:4pt 8pt;font-weight:700;font-size:10pt}
+.fgrid{display:grid;grid-template-columns:auto 1fr auto 1fr}
+.fgrid > div{padding:5pt 7pt;border-top:1pt solid var(--pline)}
+.fl{background:var(--plabel);color:var(--pmuted);font-weight:700;border-right:1pt solid var(--pline)}
+.fv + .fl{border-left:1pt solid var(--pline)}
+.span3{grid-column:2 / 5}
+
+table.items{width:100%;border-collapse:collapse;font-size:9.5pt}
+table.items th{font-size:9pt;color:var(--pmuted);font-weight:700;padding:5pt 5pt;border-bottom:1pt solid var(--pline);background:var(--plabel);white-space:nowrap}
+table.items td{padding:6pt 5pt;vertical-align:top}
+table.items tr + tr td{border-top:1pt solid var(--pline)}
+.c{text-align:center}
+.code{font-variant-numeric:tabular-nums;font-size:9pt;line-height:1.35}
+.code b{display:block;font-weight:700}
+.code span{color:var(--pmuted);font-size:8.5pt;white-space:nowrap}
+.nowrap{white-space:nowrap}
+.badge{display:inline-block;border:1pt solid #a7f3d0;background:#d1fae5;color:#047857;border-radius:9pt;padding:0 7pt;font-size:8.5pt;font-weight:700;white-space:nowrap}
+
+.grow{flex:1}
+.sigs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16pt;margin-bottom:12pt}
+.sig{border-top:1pt solid var(--pline);padding-top:7pt;display:grid;grid-template-rows:auto 92pt auto auto auto;justify-items:center;text-align:center}
+.sig .role{font-weight:700}
+.sig .space{width:100%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4pt}
+.dots{width:80%;border-top:1pt dotted var(--ink)}
+.sig .nm{font-size:11pt;margin-top:4pt}
+.sig .meta{font-size:9.5pt;color:var(--pmuted);margin-top:3pt}
+.sig.ap .space{align-items:stretch;padding-bottom:0}
+.apbox{width:100%;border:1.5pt solid var(--accent);background:var(--accent-soft);border-radius:8pt;padding:6pt;display:grid;grid-template-columns:auto 1fr;gap:6pt;align-items:center;text-align:left;color:var(--accent-dark)}
+.qr{width:57pt;height:57pt;background:#fff;padding:2pt;border-radius:2pt}
+.aplbl{font-size:8.5pt;font-weight:700;line-height:1.3}
+.apnm{font-size:10.5pt;font-weight:700;line-height:1.5;margin-top:2pt}
+.apmeta{font-size:8.5pt;line-height:1.45}
+.ft{border-top:1pt solid var(--pline);padding-top:5pt;display:flex;justify-content:space-between;gap:10pt;font-size:8pt;color:var(--pmuted)}
+.ft b{color:var(--ink);font-weight:700}
+table.items td{position:relative}
+.ln{display:block;font-size:8.5pt;color:var(--pmuted);line-height:1.4;margin-top:1pt}
+.ln.why{color:#9f1239}
+.badge.rej{border-color:#fecaca;background:#fee2e2;color:#b91c1c}
+tr.ex td{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(194,65,12,.05) 6px 12px)}
+.todo{background:#fff1cc;outline:1pt dashed #c58a00;border-radius:2pt;padding:0 2pt}
+
+/* หมุดเลขข้อ */
+.sec-h,table.items th,.apbox,.sigs,.ft{position:relative}
+.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--pin);color:var(--pin-fg);font:700 12px/22px var(--f-body);text-align:center;box-shadow:0 0 0 3px rgba(194,65,12,.22);z-index:2}
+
+/* ───── แผงรายการแก้ ───── */
+.notes{min-width:0;display:flex;flex-direction:column;gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px}
+.note .n{width:24px;height:24px;border-radius:50%;background:var(--pin);color:var(--pin-fg);font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:1px}
+.note h3{margin:0;font-size:15.5px;line-height:1.4}
+.note p{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.note .body{grid-column:2}
+.ba{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:13.5px;margin-top:6px}
+.ba dt{font-weight:700}
+.ba dt.b{color:var(--muted)} .ba dt.a{color:var(--ok)}
+.ba dd{margin:0}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;margin-top:6px}
+.tag.shared{background:var(--ok-soft);color:var(--ok)}
+.tag.ask{background:var(--warn-soft);color:var(--warn)}
+.note.q{border-color:var(--warn)}
+h2.grp{font-size:14px;color:var(--muted);margin:8px 0 0;letter-spacing:.02em}
+</style>
+
+<header class="top">
+  <h1>ใบเบิกอุปกรณ์ IT · แบบ A (แก้ครบทุกข้อ)</h1>
+  <p>ข้อมูลในกระดาษคือใบจริง PR-20261026-0001 · รหัส/S/N, QR, เครื่องเก่าที่ทดแทน และแถวที่ 2 เป็นค่าตัวอย่าง</p>
+</header>
+
+<div class="wrap">
+  <div class="paper-scroll">
+    <div class="paper" aria-label="ภาพจำลองกระดาษ A4">
+      <div class="hd">
+        <div class="brand">
+          <div class="logo">SEMed</div>
+          <div><div class="org">โรงพยาบาลซีเมดลีฟวิ่งแคร์</div><div class="sub">ฝ่ายเทคโนโลยีสารสนเทศ</div></div>
+        </div>
+        <div class="hd-r">
+          <div class="doc-title">ใบเบิกอุปกรณ์ IT</div>
+          <div class="chip">PR-20261026-0001</div>
+          <div class="hd-date">วันที่: 26 ต.ค. 2569 15:28 น.</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h">รายละเอียดคำขอ<span class="pin" style="right:6px;top:2px">7</span></div>
+        <div class="fgrid">
+          <div class="fl">ผู้ขอเบิก</div><div class="fv">สุภนิดา จงเพ็งกลาง</div>
+          <div class="fl">แผนก</div><div class="fv">การตลาด</div>
+          <div class="fl">เบอร์ติดต่อ</div><div class="fv">-</div>
+          <div class="fl">ต้องการภายใน</div><div class="fv">26 ต.ค. 2569</div>
+          <div class="fl">เหตุผล/ความจำเป็น</div><div class="fv span3">ทดแทนของเสีย</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h">รายการที่ขอเบิก (2)</div>
+        <table class="items">
+          <thead><tr>
+            <th class="c">ลำดับ</th><th style="text-align:left">รหัส / S/N<span class="pin" style="left:62px;top:2px">5</span></th><th style="text-align:left">รายการอุปกรณ์</th>
+            <th class="c">ขอ</th><th class="c">จ่าย</th><th class="c">ประเภท</th><th style="text-align:left">ผู้รับ<span class="pin" style="left:34px;top:2px">4</span></th><th class="c">สถานะ</th>
+          </tr></thead>
+          <tbody><tr>
+            <td class="c">1</td>
+            <td class="code"><b>11030457</b><span>S/N 2410KM230A118</span></td>
+            <td>SET Mouse + Keyboard AOC KM230<span class="ln">แทนเครื่อง 11030212 (คืนของเสียแล้ว)</span><span class="pin" style="left:-16px;top:20px">10</span></td>
+            <td class="c nowrap">1 ชุด<span class="pin" style="left:-2px;top:-12px">9</span></td><td class="c nowrap">1 ชุด</td><td class="c">พนักงาน</td>
+            <td class="nowrap">สุภนิดา จงเพ็งกลาง</td>
+            <td class="c"><span class="badge">จ่ายแล้ว</span></td>
+          </tr>
+          <tr class="ex">
+            <td class="c">2</td>
+            <td class="code">-</td>
+            <td>Headset Logitech H390<span class="ln why">เหตุผล: ใช้ชุดหูฟังกลางของแผนกได้ ไม่ต้องเบิกเพิ่ม</span><span class="pin" style="left:-16px;top:20px">11</span></td>
+            <td class="c nowrap">1 ชิ้น</td><td class="c nowrap">0 ชิ้น</td><td class="c">-</td>
+            <td>-</td>
+            <td class="c"><span class="badge rej">ไม่อนุมัติ</span></td>
+          </tr></tbody>
+        </table>
+      </div>
+
+      <div class="grow"></div>
+
+      <div class="sigs"><span class="pin" style="left:-28px;top:178px">3</span>
+        <div class="sig">
+          <div class="role">ผู้ขอเบิก</div>
+          <div class="space"><div class="dots"></div></div>
+          <div class="nm">( สุภนิดา จงเพ็งกลาง )</div>
+          <div class="meta">แผนก การตลาด</div>
+          <div class="meta">วันที่ ........./........./.............</div>
+        </div>
+        <div class="sig ap">
+          <div class="role">ผู้อนุมัติจ่าย (IT)</div>
+          <div class="space">
+            <div class="apbox"><span class="pin" style="left:-14px;top:-12px">2</span><span class="pin" style="right:-14px;top:22px">1</span>
+              <svg class="qr" id="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="QR ตรวจสอบเอกสาร (ตัวอย่าง)"></svg>
+              <div>
+                <div class="aplbl">✓ อนุมัติอิเล็กทรอนิกส์</div>
+                <div class="apnm">รัชชานนท์ เสือสิงห์</div>
+                <div class="apmeta">เจ้าหน้าที่เทคโนโลยีสารสนเทศ</div>
+                <div class="apmeta">26 ต.ค. 2569 15:32 น.</div>
+              </div>
+            </div>
+          </div>
+          <div class="nm">&nbsp;</div>
+          <div class="meta">สแกน QR เพื่อตรวจสอบ</div>
+          <div class="meta">&nbsp;</div>
+        </div>
+        <div class="sig">
+          <div class="role">ผู้รับของ</div>
+          <div class="space"><div class="dots"></div></div>
+          <div class="nm">( สุภนิดา จงเพ็งกลาง )</div>
+          <div class="meta">แผนก การตลาด</div>
+          <div class="meta">วันที่ ........./........./.............</div>
+        </div>
+      </div>
+
+      <div class="ft"><span class="pin" style="left:-28px;top:0">6</span>
+        <span>วันที่ประกาศใช้ 6/3/2568</span>
+        <span>หน้า 1/1</span>
+        <span><b>FM-IT-03/0</b></span>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="notes">
+    <h2 class="grp">ช่องลายเซ็น · ตัววาดกลาง ใช้ร่วม 10 หน้าพิมพ์</h2>
+    <div class="note"><span class="n">1</span><div class="body">
+      <h3>ชื่อในกรอบอนุมัติไม่ทับตำแหน่งแล้ว</h3>
+      <dl class="ba"><dt class="b">เดิม</dt><dd>ชื่อตัวหนาซ้อนบรรทัดตำแหน่ง เพราะความสูงบรรทัดแค่ 1.3 สระบนล่างของไทยเลยชนกัน</dd>
+      <dt class="a">ใหม่</dt><dd>ความสูงบรรทัด 1.5 ทุกบรรทัด และตัดเลขที่เอกสารออกจากกรอบ เพราะมีอยู่แล้วที่หัวกระดาษกับท้ายกระดาษ</dd></dl>
+      <span class="tag shared">แก้ที่ pdf-signature.tsx · ใบอื่นได้ผลด้วย</span>
+    </div></div>
+    <div class="note"><span class="n">2</span><div class="body">
+      <h3>QR ใหญ่ขึ้นเป็น 20 มม. วางซ้ายในกรอบ</h3>
+      <dl class="ba"><dt class="b">เดิม</dt><dd>36pt ≈ 12.7 มม. อยู่ใต้ข้อความ พิมพ์หรือถ่ายสำเนาแล้วสแกนไม่ค่อยติด</dd>
+      <dt class="a">ใหม่</dt><dd>57pt ≈ 20 มม. อยู่ข้างข้อความ กรอบเลยไม่สูงขึ้น ใต้กรอบเขียนว่า "สแกน QR เพื่อตรวจสอบ" (ทุกใบที่มีลิงก์ track)</dd></dl>
+      <span class="tag shared">ตัววาดกลาง</span>
+    </div></div>
+    <div class="note"><span class="n">3</span><div class="body">
+      <h3>เส้นเซ็นทั้ง 3 ช่องอยู่ระดับเดียวกัน</h3>
+      <dl class="ba"><dt class="b">เดิม</dt><dd>เนื้อหาจัดกึ่งกลางแนวตั้ง ช่องที่มีบรรทัดมากกว่าจึงดันเส้นขึ้นไปสูงกว่าช่องอื่น</dd>
+      <dt class="a">ใหม่</dt><dd>ทุกช่องแบ่งเป็นแถวเท่ากัน คือ หัวช่อง → พื้นที่เซ็น 92pt → ชื่อ → แผนก → วันที่ ช่องไหนไม่มีบรรทัดนั้นก็เว้นไว้ เส้นและชื่อจึงตรงกันเสมอ ผู้รับของได้บรรทัดแผนกเหมือนผู้ขอเบิก</dd></dl>
+      <span class="tag shared">ตัววาดกลาง</span>
+    </div></div>
+
+    <h2 class="grp">ตารางรายการ · เฉพาะใบเบิก</h2>
+    <div class="note"><span class="n">4</span><div class="body">
+      <h3>ชื่อผู้รับไม่ขาดกลางนามสกุล หัวคอลัมน์ไม่ตัดบรรทัด</h3>
+      <dl class="ba"><dt class="b">เดิม</dt><dd>"จำนวน / ออกแล้ว" และคอลัมน์ผู้รับกว้างแค่ 84pt</dd>
+      <dt class="a">ใหม่</dt><dd>หัวคอลัมน์ใช้ "ขอ / จ่าย" ประหยัดที่ได้ราว 30pt ยกไปให้ผู้รับ และตั้งชื่อคนไม่ให้ตัดบรรทัด</dd></dl>
+    </div></div>
+    <div class="note"><span class="n">5</span><div class="body">
+      <h3>คอลัมน์ใหม่ "รหัส / S/N"</h3>
+      <p>รายการที่จ่ายเป็นทรัพย์สินแสดงรหัสทรัพย์สิน และใต้รหัสแสดง S/N ส่วนของสิ้นเปลืองแสดงรหัสสินค้าในคลัง (SKU) ถ้ายังไม่จ่ายหรือไม่มีรหัสจะแสดง "-" ข้อมูลทั้งหมดมีอยู่แล้วในระบบ ไม่ต้องเพิ่มช่องกรอก</p>
+    </div></div>
+
+    <h2 class="grp">หัวและท้ายกระดาษ</h2>
+    <div class="note"><span class="n">6</span><div class="body">
+      <h3>เลขแบบฟอร์มควบคุมที่ท้ายกระดาษ</h3>
+      <p>ซ้าย: วันที่ประกาศใช้ 6/3/2568 · กลาง: เลขหน้า · ขวา: FM-IT-03/0 ค่าเก็บไว้ในไฟล์เดียวแบบ software-register-doc-meta.ts · เลขใบมีที่หัวกระดาษแล้วจึงไม่ซ้ำท้ายกระดาษ ส่วนเวลาย้ายไปต่อท้ายวันที่ที่หัวกระดาษ</p>
+    </div></div>
+    <div class="note"><span class="n">7</span><div class="body">
+      <h3>รายละเอียดคำขอเป็น 2 คู่ต่อแถว</h3>
+      <p>จาก 5 แถวเหลือ 3 แถว และช่องเหตุผลกว้างเต็มแถวเพราะข้อความอาจยาว เป็นตัวเลือกเสริมเฉพาะใบเบิก ใบอื่นยังเป็นแบบเดิม</p>
+    </div></div>
+
+    <h2 class="grp">ข้อมูลสต็อก · เฉพาะใบเบิก</h2>
+    <div class="note"><span class="n">9</span><div class="body">
+      <h3>หน่วยนับต่อท้ายจำนวน</h3>
+      <p>"1" กลายเป็น "1 ชุด" ทั้งช่องขอและช่องจ่าย หน่วยมาจากรายการคลังของสินค้านั้น ถ้าไม่ได้ผูกกับรายการคลังจะแสดงแค่ตัวเลขเหมือนเดิม</p>
+    </div></div>
+    <div class="note"><span class="n">10</span><div class="body">
+      <h3>บอกว่าแทนเครื่องไหน</h3>
+      <p>คำขอแบบทดแทนแสดงบรรทัดเล็กใต้ชื่อรายการว่า "แทนเครื่อง &lt;รหัส&gt;" เพื่อตามของเสียที่คืนเข้าคลังได้ ส่วนคำขอของใหม่จะไม่มีบรรทัดนี้</p>
+    </div></div>
+    <div class="note"><span class="n">11</span><div class="body">
+      <h3>เหตุผลของรายการที่ไม่ได้จ่าย</h3>
+      <p>รายการที่ไม่อนุมัติหรือรอของเข้าแสดงบันทึกเหตุผลของ IT เป็นบรรทัดสีแดงใต้ชื่อรายการ รายการที่จ่ายแล้วไม่แสดงบรรทัดนี้ แถวที่ 2 ที่มีลายขีดเป็นแถวตัวอย่าง ใบจริงมีรายการเดียว</p>
+    </div></div>
+
+    <h2 class="grp">ไม่เห็นบนกระดาษ</h2>
+    <div class="note q"><span class="n">8</span><div class="body">
+      <h3>ข้อความไทยใน PDF ค้นหาและคัดลอกได้ไม่ถูก</h3>
+      <p>ชั้นข้อความของ PDF แยกสระกับวรรณยุกต์ออกจากพยัญชนะ เช่น "ซ เม ดล ี ฟ" แต่ตัวที่พิมพ์ออกมายังถูกต้อง เรื่องนี้เกิดจากวิธีฝังฟอนต์ของ react-pdf จึงเป็นทุก PDF ในระบบ ไม่ใช่เฉพาะใบนี้ ผมจะตรวจหาสาเหตุแยกเป็นอีกงานหนึ่ง และถ้าแก้ไม่ได้โดยไม่กระทบการตัดคำไทย จะแจ้งกลับมา</p>
+    </div></div>
+  </div>
+</div>
+
+<script>
+// QR ตัวอย่าง (ไม่ใช่รหัสจริง) — วาดเครื่องหมายมุม 3 จุด + ลายสุ่มคงที่
+(function(){
+  var s=document.getElementById('qr'),n=25,out='',seed=7;
+  function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
+  function finder(x,y){return '<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="#111"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="#111"/>'}
+  function inF(x,y){return (x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16)}
+  for(var y=0;y<n;y++)for(var x=0;x<n;x++){if(!inF(x,y)&&rnd()>0.52)out+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#111"/>'}
+  s.innerHTML='<rect width="25" height="25" fill="#fff"/>'+out+finder(0,0)+finder(18,0)+finder(0,18);
+})();
+</script>

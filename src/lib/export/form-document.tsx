@@ -13,14 +13,17 @@ import { SignatureRows, type SignatureBlockData } from "./pdf-signature";
 
 registerPdfFonts();
 
-export type FormField = { label: string; value?: string; blank?: boolean };
+/** wide = กินเต็มแถว (ใช้กับ fields แบบ pairs เท่านั้น — ค่ายาวอย่างเหตุผล) */
+export type FormField = { label: string; value?: string; blank?: boolean; wide?: boolean };
 export type FormTableColumn = { key: string; label: string; width?: number; align?: "left" | "center" | "right" };
 export type FormTableBadge = { label: string; bg: string; fg: string; border?: string };
-/** string = ข้อความปกติ · { badge } = ป้ายสี · { text, bold } = ข้อความตัวหนา (เช่น ราคาต่ำสุด — ห้ามใช้ ✓/★ เพราะ Sarabun ไม่มีกลีฟ) */
-export type FormTableCell = string | { badge: FormTableBadge } | { text: string; bold?: boolean };
+/** string = ข้อความปกติ · { badge } = ป้ายสี · { text, bold } = ข้อความตัวหนา (เช่น ราคาต่ำสุด — ห้ามใช้ ✓/★ เพราะ Sarabun ไม่มีกลีฟ)
+ *  sub = บรรทัดเล็กใต้ข้อความหลัก (เช่น S/N ใต้รหัส, "แทนเครื่อง …" ใต้ชื่อรายการ) · subTone "danger" = สีแดง (เหตุผลที่ไม่ได้จ่าย) */
+export type FormTableCell = string | { badge: FormTableBadge } | { text: string; bold?: boolean; sub?: string; subTone?: "muted" | "danger" };
 export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
-  | { type: "fields"; heading?: string; fields: FormField[]; pageBreakBefore?: boolean }
+  // pairs = 2 คู่ label/value ต่อแถว (field ที่ wide กินเต็มแถว) — ไม่ใส่ = 1 คู่ต่อแถวแบบเดิม
+  | { type: "fields"; heading?: string; fields: FormField[]; pairs?: boolean; pageBreakBefore?: boolean }
   // grow = ยืดกินพื้นที่ว่างที่เหลือของหน้า (height เป็นความสูงขั้นต่ำ) — ให้ฟอร์มที่เนื้อหาเกือบเต็มหน้า
   // ไม่ดันบล็อกลายเซ็นไปหน้าใหม่ แต่ยังได้ช่องเขียนใหญ่เท่าที่หน้าเหลือ (ใช้กับ FM-IT-20)
   | { type: "box"; label: string; height?: number; grow?: boolean; pageBreakBefore?: boolean }
@@ -48,6 +51,10 @@ export type FormSpec = {
   sections: FormSection[];
   signatures: FormSignature[];
   footer?: string;
+  /** ท้ายกระดาษแบบเอกสารควบคุม: ซ้าย (เช่น "วันที่ประกาศใช้ …") · กลาง = เลขหน้า · ขวา (รหัสฟอร์ม FM-IT-xx)
+   *  ใส่อย่างใดอย่างหนึ่ง = ใช้แบบนี้แทน `footer` */
+  footerLeft?: string;
+  footerRight?: string;
   /** ข้อความรับรองชิดเหนือบล็อกลายเซ็นของหน้าสุดท้าย (เช่น "ได้ตรวจสอบแล้วว่า…") — ต้องแยกจาก sections
    *  เพราะบล็อกลายเซ็นถูกดันไปก้นหน้า ถ้าเป็น section ธรรมดาจะลอยห่างจากลายเซ็นที่มันรับรอง */
   signatureNote?: string;
@@ -128,13 +135,42 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 2, paddingHorizontal: 7, fontSize: 9 },
 
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
+    footerRow: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, flexDirection: "row", fontSize: 8, color: MUTED },
+    footerCell: { flex: 1 },
+    cellSub: { fontSize: 8.5, lineHeight: 1.4, color: MUTED, marginTop: 1 },
   });
 }
 
 type Styles = ReturnType<typeof buildStyles>;
 
-/** ตาราง label/value — 1 แถวต่อ 1 field, label กว้างคงที่ (34%) value ตัดบรรทัดได้ตามจริง */
-function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles }) {
+/** ตาราง label/value — 1 แถวต่อ 1 field, label กว้างคงที่ (34%) value ตัดบรรทัดได้ตามจริง
+ *  pairs = 2 คู่ต่อแถว (label 21% ของแถว = 42% ของครึ่งแถว — พอให้ "เหตุผล/ความจำเป็น" อยู่บรรทัดเดียว) ทุกคู่วางบน View ที่กว้างครึ่งแถวจริง (flex:1)
+ *  ไม่ใช่ % บน Text ที่ parent ไม่มีความกว้าง (บั๊กเดิมของแบบ 2 คู่ — ดูคอมเมนต์ที่ grid) */
+function FieldsGrid({ fields, styles, pairs }: { fields: FormField[]; styles: Styles; pairs?: boolean }) {
+  if (pairs) {
+    const rows: FormField[][] = [];
+    for (const f of fields) {
+      const last = rows[rows.length - 1];
+      if (!f.wide && last && last.length === 1 && !last[0].wide) last.push(f);
+      else rows.push([f]);
+    }
+    const cell = (f: FormField, i: number, isRight: boolean) => (
+      <View key={i} style={{ flex: 1, flexDirection: "row", borderLeftWidth: isRight ? 1 : 0, borderLeftColor: styles.flabel.borderRightColor }}>
+        <Text style={[styles.flabel, { flexBasis: f.wide ? "21%" : "42%" }]}>{safeText(f.label)}</Text>
+        <Text style={styles.fvalue}>{f.blank ? <Text style={styles.blank}>{DOTS}</Text> : safeText(f.value || "-")}</Text>
+      </View>
+    );
+    return (
+      <View style={styles.grid}>
+        {rows.map((r, ri) => (
+          <View key={ri} style={styles.frow}>
+            {r.map((f, i) => cell(f, i, i === 1))}
+            {r.length === 1 && !r[0].wide ? <View style={{ flex: 1 }} /> : null}
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View style={styles.grid}>
       {fields.map((f, i) => (
@@ -154,7 +190,14 @@ function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles })
 function TableCellView({ cell, styles, align, bold, fontSize }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right"; bold?: boolean; fontSize?: number }) {
   const fs = fontSize ?? styles.td.fontSize;
   if (typeof cell === "object" && "text" in cell) {
-    return <Text style={{ fontSize: fs, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: cell.bold || bold ? "bold" : "normal" }}>{safeText(cell.text || "-")}</Text>;
+    const main = <Text style={{ fontSize: fs, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: cell.bold || bold ? "bold" : "normal" }}>{safeText(cell.text || "-")}</Text>;
+    if (!cell.sub) return main;
+    return (
+      <View>
+        {main}
+        <Text style={[styles.cellSub, { textAlign: align ?? "left" }, cell.subTone === "danger" ? { color: "#b91c1c" } : {}]}>{safeText(cell.sub)}</Text>
+      </View>
+    );
   }
   if (typeof cell === "object" && "badge" in cell) {
     const { label, bg, fg, border } = cell.badge;
@@ -224,7 +267,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
       return (
         <View key={i}>
           {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-          <FieldsGrid fields={sec.fields} styles={st} />
+          <FieldsGrid fields={sec.fields} styles={st} pairs={sec.pairs} />
         </View>
       );
     }
@@ -350,7 +393,16 @@ function FormDoc({ spec }: { spec: FormSpec }) {
             />
           )}
 
-          <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
+          {spec.footerLeft || spec.footerRight ? (
+            <View style={st.footerRow} fixed>
+              <Text style={st.footerCell}>{safeText(spec.footerLeft ?? "")}</Text>
+              {/* render = เลขหน้าจริงของไฟล์ (เนื้อหายาวอาจล้นเป็นหลายหน้าจริงจาก Page เดียว) */}
+              <Text style={[st.footerCell, { textAlign: "center" }]} render={({ pageNumber, totalPages }) => safeText(`หน้า ${pageNumber}/${totalPages}`)} />
+              <Text style={[st.footerCell, { textAlign: "right", fontWeight: "bold" }]}>{safeText(spec.footerRight ?? "")}</Text>
+            </View>
+          ) : (
+            <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
+          )}
         </Page>
       ))}
     </Document>

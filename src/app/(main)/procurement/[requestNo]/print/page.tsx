@@ -5,8 +5,9 @@ import { buildApprovalSignature } from "@/lib/document-signature";
 import { resolveApproverDisplay } from "@/lib/resolve-approver";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PROC_ITEM_TH, type ItemStatus, type IssueMode } from "@/lib/procurement";
-import type { FormSpec } from "@/lib/export/form-document";
-import { ORG, ORG_NAME } from "@/lib/export/pdf-theme";
+import type { FormSpec, FormTableCell } from "@/lib/export/form-document";
+import { ORG_NAME } from "@/lib/export/pdf-theme";
+import { PROCUREMENT_DOC_META } from "@/lib/utils/procurement-doc-meta";
 import { viewGate } from "@/components/layout/require-view";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -20,26 +21,39 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     where: { requestNo },
     include: {
       department: { select: { name: true } },
-      items: { orderBy: { lineNo: "asc" } },
+      items: { orderBy: { lineNo: "asc" }, include: { stockItem: { select: { sku: true, unit: true } } } },
     },
   });
   if (!request || request.deletedAt) notFound();
+
+  // รหัส/S/N, หน่วยนับ และเครื่องเก่าที่ทดแทน (2569-10-26 — ใบเบิกต้องตามของที่จ่ายออกและของเสียที่คืนได้)
+  // createdAssetId/oldAssetId/createdStockItemId เป็น id เปล่าไม่มี relation ใน schema จึงดึงแยก
+  const assetIdsToLoad = [
+    ...request.items.map((it) => it.createdAssetId),
+    ...request.items.map((it) => it.oldAssetId),
+  ].filter((v): v is number => v != null);
+  const createdStockIds = request.items.map((it) => it.createdStockItemId).filter((v): v is number => v != null);
+  const [assetRows, createdStockRows] = await Promise.all([
+    assetIdsToLoad.length
+      ? prisma.asset.findMany({
+          where: { id: { in: assetIdsToLoad } },
+          select: { id: true, assetId: true, serialNo: true, assignedEmployee: { select: { fullName: true, department: { select: { name: true } } } } },
+        })
+      : [],
+    createdStockIds.length
+      ? prisma.stockItem.findMany({ where: { id: { in: createdStockIds } }, select: { id: true, sku: true, unit: true } })
+      : [],
+  ]);
+  const assetById = new Map(assetRows.map((a) => [a.id, a]));
+  const createdStockById = new Map(createdStockRows.map((s) => [s.id, s]));
 
   // ผู้รับจริงหาได้แค่ 2 ทาง (internal/direct_asset) ที่ createdAssetId ผูกกับ Asset.assignedTo ชัดเจน —
   // customer/consumable ไม่มี FK ย้อนกลับไปยัง StockTransaction ที่บันทึก recipientOrg/employeeId ไว้
   // (createdStockItemId เก็บแค่ "ใช้ StockItem คลังไหน" ไม่ใช่ "ธุรกรรมไหน") จึงยังโชว์ชื่อจริงให้ไม่ได้
   // โดยไม่เดา — โชว์แค่ประเภทไปก่อน ดู procurement-requests.ts:394,462 (createdStockItemId) เทียบกับ
   // stock.ts:138-187 (issueStockToCustomer/issueStock ไม่คืน txn id กลับมาให้ผูกเลย)
-  const resolvableAssetIds = request.items
-    .filter((it) => (it.issueMode === "internal" || it.issueMode === "direct_asset") && it.createdAssetId != null)
-    .map((it) => it.createdAssetId as number);
-  const assets = resolvableAssetIds.length
-    ? await prisma.asset.findMany({
-        where: { id: { in: resolvableAssetIds } },
-        select: { id: true, assignedEmployee: { select: { fullName: true } } },
-      })
-    : [];
-  const recipientByAssetId = new Map(assets.map((a) => [a.id, a.assignedEmployee?.fullName ?? null]));
+  const recipientByAssetId = new Map(assetRows.map((a) => [a.id, a.assignedEmployee?.fullName ?? null]));
+  const recipientDeptByAssetId = new Map(assetRows.map((a) => [a.id, a.assignedEmployee?.department?.name ?? null]));
 
   // เลขที่เอกสาร = เลขประจำตัวของ record เอง เลขเดียวทั้งใบ — เดิมใช้ buildDocNo() สร้างเลขรันชุดที่สอง
   // จากวันเวลา (เช่น "PR-20260918-1119") มาแปะหัวกระดาษ/ท้ายกระดาษ ทั้งที่ในตารางก็พิมพ์เลขจริงอยู่แล้ว
@@ -98,11 +112,28 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
   const itemRows = request.items.map((it, i) => {
     const status = (it.status as ItemStatus) ?? "pending";
     const recipient = resolveRecipient(it);
+    const createdAsset = it.createdAssetId != null ? assetById.get(it.createdAssetId) : undefined;
+    const createdStock = it.createdStockItemId != null ? createdStockById.get(it.createdStockItemId) : undefined;
+    // รหัส: ทรัพย์สินที่ออกให้ (+ S/N) ก่อน ไม่มีค่อยใช้รหัสสินค้าคลัง (SKU) ของที่จ่ายหรือของที่ขอ
+    const sku = createdStock?.sku ?? it.stockItem?.sku ?? null;
+    const code: FormTableCell = createdAsset
+      ? { text: createdAsset.assetId, bold: true, sub: createdAsset.serialNo ? `S/N ${createdAsset.serialNo}` : undefined }
+      : sku ?? "-";
+    const unit = createdStock?.unit ?? it.stockItem?.unit ?? null;
+    const withUnit = (n: number) => (unit ? `${n} ${unit}` : String(n));
+    // บรรทัดใต้ชื่อรายการ: เครื่องเก่าที่ทดแทน + เหตุผลของ IT เมื่อไม่ได้จ่าย (ไม่อนุมัติ/รอของเข้า)
+    const oldAsset = it.oldAssetId != null ? assetById.get(it.oldAssetId) : undefined;
+    const replaced = oldAsset
+      ? `แทนเครื่อง ${oldAsset.assetId} (${it.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"})`
+      : null;
+    const reason = (status === "rejected" || status === "awaiting_stock") && it.resolutionNote ? `เหตุผล: ${it.resolutionNote}` : null;
+    const sub = [replaced, reason].filter(Boolean).join(" · ");
     return {
       no: String(i + 1),
-      item: it.itemDescription,
-      qty: String(it.quantity),
-      issuedQty: String(it.issuedQty ?? 0),
+      code,
+      item: sub ? { text: it.itemDescription, sub, subTone: reason ? ("danger" as const) : ("muted" as const) } : it.itemDescription,
+      qty: withUnit(it.quantity),
+      issuedQty: withUnit(it.issuedQty ?? 0),
       mode: it.issueMode ? (ISSUE_MODE_SHORT[it.issueMode as IssueMode] ?? it.issueMode) : "รอดำเนินการ",
       recipient: recipient.label,
       status: { badge: { label: PROC_ITEM_TH[status] ?? status, ...ITEM_STATUS_BADGE[status] } },
@@ -118,50 +149,62 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     issuedItems.length > 0 && recipientKeys.size === 1 && !recipientKeys.has(null)
       ? resolveRecipient(issuedItems[0]).label
       : null;
+  const singleRecipientDept =
+    singleRecipientName && issuedItems[0].createdAssetId != null ? recipientDeptByAssetId.get(issuedItems[0].createdAssetId) ?? undefined : undefined;
 
   const pdfSpec: FormSpec = {
     org: ORG_NAME,
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
     title: "ใบเบิกอุปกรณ์ IT",
     formCode: docNo,
-    date: formatDate(request.createdAt),
+    // วันเวลาที่ยื่นคำขอ (ไม่ใช่เวลาพิมพ์ — พิมพ์ซ้ำกี่ครั้งก็ได้ค่าเดิม) 2569-10-26
+    date: `${formatDateTime(request.createdAt)} น.`,
     logo: true,
     accent: "#1E8A4C",
     sections: [
       {
         type: "fields",
         heading: "รายละเอียดคำขอ",
+        pairs: true,
         fields: [
           { label: "ผู้ขอเบิก", value: request.reporterName },
           { label: "แผนก", value: request.department?.name ?? "-" },
           { label: "เบอร์ติดต่อ", value: request.reporterPhone ?? "-" },
           { label: "ต้องการภายใน", value: request.neededByDate ? formatDate(request.neededByDate) : "-" },
-          { label: "เหตุผล/ความจำเป็น", value: request.reason ?? "-" },
+          { label: "เหตุผล/ความจำเป็น", value: request.reason ?? "-", wide: true },
         ],
       },
       {
         type: "table",
-        heading: `รายการที่ขอเบิก (${request.items.length})`,
+        heading: `รายการที่ขอเบิก (${request.items.length})`, compact: true,
+        // หัวคอลัมน์สั้น "ขอ/จ่าย" (เดิม "จำนวน/ออกแล้ว" ตัดเป็น 2 บรรทัด) แล้วยกความกว้างให้ผู้รับ ไม่ให้ชื่อขาดกลางนามสกุล
         columns: [
-          { key: "no", label: "ลำดับ", width: 26, align: "center" },
+          { key: "no", label: "ลำดับ", width: 24, align: "center" },
+          { key: "code", label: "รหัส / S/N", width: 92 },
           { key: "item", label: "รายการอุปกรณ์" },
-          { key: "qty", label: "จำนวน", width: 36, align: "center" },
-          { key: "issuedQty", label: "ออกแล้ว", width: 36, align: "center" },
-          { key: "mode", label: "ประเภท", width: 56, align: "center" },
-          { key: "recipient", label: "ผู้รับ", width: 84, align: "center" },
-          { key: "status", label: "สถานะ", width: 76, align: "center" },
+          { key: "qty", label: "ขอ", width: 36, align: "center" },
+          { key: "issuedQty", label: "จ่าย", width: 36, align: "center" },
+          { key: "mode", label: "ประเภท", width: 46, align: "center" },
+          { key: "recipient", label: "ผู้รับ", width: 90 },
+          { key: "status", label: "สถานะ", width: 66, align: "center" },
         ],
         rows: itemRows.length
           ? itemRows
-          : [{ no: "-", item: "-", qty: "-", issuedQty: "-", mode: "-", recipient: "-", status: "-" }],
+          : [{ no: "-", code: "-", item: "-", qty: "-", issuedQty: "-", mode: "-", recipient: "-", status: "-" }],
       },
     ],
     signatures: [
       { role: "ผู้ขอเบิก", nameValue: request.reporterName, lines: [{ label: "แผนก", value: request.department?.name ?? undefined }] },
       approverSig,
-      ...(issuedItems.length === 0 ? [{ role: "ผู้รับของ" }] : singleRecipientName ? [{ role: "ผู้รับของ", nameValue: singleRecipientName }] : []),
+      ...(issuedItems.length === 0
+        ? [{ role: "ผู้รับของ", lines: [{ label: "แผนก" }] }]
+        : singleRecipientName
+          ? [{ role: "ผู้รับของ", nameValue: singleRecipientName, lines: [{ label: "แผนก", value: singleRecipientDept }] }]
+          : []),
     ],
-    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
+    // เลขใบอยู่หัวกระดาษแล้ว ท้ายกระดาษเหลือแค่ข้อมูลเอกสารควบคุม (ผู้ใช้สั่ง 2569-10-26)
+    footerLeft: `วันที่ประกาศใช้ ${PROCUREMENT_DOC_META.effectiveDateLabel}`,
+    footerRight: PROCUREMENT_DOC_META.formCode,
   };
 
   return (

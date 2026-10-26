@@ -6,7 +6,7 @@ import { safeText } from "./pdf-fonts";
  * บล็อกลายเซ็นที่ใช้ร่วมกันใน form-document.tsx — 4 สถานะ:
  *
  * 1. ยังไม่มีใครเซ็น (mode ไม่ระบุ/"blank") — เส้นตรงเปล่า (วาดด้วย View ไม่ใช่ Text ดูหมายเหตุด้านล่าง)
- * 2. "eapproval" — กรอบอนุมัติอิเล็กทรอนิกส์: ชื่อ + ตำแหน่ง + วันเวลา + เลขที่เอกสาร (+ QR ถ้ามี)
+ * 2. "eapproval" — กรอบอนุมัติอิเล็กทรอนิกส์: QR (ถ้ามี) + ชื่อ + ตำแหน่ง + วันเวลา
  *    ใช้กับผู้อนุมัติที่กดปุ่มอนุมัติในระบบ ตรวจสอบย้อนหลังได้จาก QR → หน้า track โดยไม่ต้องพึ่งภาพ
  *    ลายเซ็นที่ก็อปปี้ไปแปะที่อื่นได้ (PDF สร้างฝั่งเบราว์เซอร์ผู้ใช้ ใครเปิดเอกสารก็ดึงรูปได้)
  * 3. "receipt" — เหมือน eapproval แต่คำว่า "อนุมัติ" ผิด ใช้กับใบรับแจ้ง (ticket) ที่ยืนยันแค่ว่า
@@ -52,73 +52,88 @@ function buildStyles(ink: string, muted: string, line: string, accent?: FormAcce
   const approvalBg = accent?.accentSoft;
   const approvalText = accent?.accentDark ?? ink;
   return StyleSheet.create({
-    // แต่ละคอลัมน์เป็น View อิสระ สูงเท่ากันเสมอ (minHeight) — เส้น/กรอบของคอลัมน์หนึ่งอยู่ในกรอบเขต
-    // ของ View ตัวเองเท่านั้น ทาบข้ามไปคอลัมน์ข้างเคียงไม่ได้อีกต่อไป
-    col: { flex: 1, minHeight: 116, borderTopWidth: 1, borderTopColor: line, paddingTop: 7, paddingHorizontal: 4, flexDirection: "column" },
+    // แต่ละคอลัมน์เป็น View อิสระ — เส้น/กรอบของคอลัมน์หนึ่งอยู่ในกรอบเขตของ View ตัวเองเท่านั้น
+    // ทาบข้ามไปคอลัมน์ข้างเคียงไม่ได้
+    col: { flex: 1, borderTopWidth: 1, borderTopColor: line, paddingTop: 7, paddingHorizontal: 4, flexDirection: "column", alignItems: "center" },
     role: { fontSize: ROLE_SIZE, fontWeight: "bold", textAlign: "center" },
-    // เนื้อหาการเซ็น (เส้น/ชื่อ หรือกล่องอนุมัติ) ลอยกึ่งกลางแนวตั้งของพื้นที่ใต้ป้ายชื่อ — ให้ทุกคอลัมน์
-    // มี "พื้นที่เซ็น" เท่ากันจริง ไม่ว่าเนื้อหาจะสั้นหรือยาว แทนที่จะชิดขอบบนทันที
-    // gap 5 = ระยะเท่ากันทุกบรรทัด (เส้นเซ็น → ชื่อ → ตำแหน่ง → วันที่) บรรทัดยาวตัดขึ้นบรรทัดใหม่ในคอลัมน์ตัวเอง
-    body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 5 },
+    // 2569-10-26: ทุกคอลัมน์แบ่งเป็นช่องสูงคงที่เรียงเหมือนกัน (พื้นที่เซ็น → ชื่อ → บรรทัดย่อย → วันที่)
+    // เดิมจัดเนื้อหากึ่งกลางแนวตั้ง คอลัมน์ที่มีบรรทัดมากกว่าจึงดันเส้นเซ็นสูงกว่าคอลัมน์ข้าง ๆ (เส้นเซ็น
+    // ผู้ขอเบิกกับผู้รับของบนใบเบิกอยู่คนละระดับ) — ตอนนี้เส้นเซ็นชิดก้นพื้นที่เซ็นเสมอ และ SignatureRows
+    // เติมบรรทัดว่างให้ทุกคอลัมน์ในแถวมีจำนวนบรรทัดย่อยเท่ากัน
+    signArea: { minHeight: SIGN_AREA, width: "100%", alignItems: "center", justifyContent: "flex-end", paddingTop: 4 },
     sigImage: { width: 92, height: 34, objectFit: "contain", marginBottom: 4 },
-    // พื้นที่ว่างจองไว้สำหรับเซ็นสดด้วยปากกาบนกระดาษที่พิมพ์ออกมา (เฉพาะตอนยังไม่มีรูปลายเซ็นจริง) —
-    // เดิมไม่มีพื้นที่นี้ ที่ว่างเหนือเส้นเป็นแค่เศษที่เหลือจาก justifyContent:center ซึ่งแคบเกินจะเซ็นจริง
-    signSpace: { height: 36 },
     // มี accent = เส้นประ (ตามดีไซน์ใหม่), ไม่มี = เส้นตรงทึบเดิม — ยังเป็น View ล้วนเหมือนเดิม (ดูคอมเมนต์
     // บนไฟล์เรื่องบั๊กเส้นล้นคอลัมน์เดิม) แค่เปลี่ยน borderStyle จึงไม่เสี่ยงบั๊กเดิมกลับมา
-    lineRule: { borderTopWidth: 1, borderTopColor: ink, borderStyle: accent ? "dotted" : "solid", width: "80%" },
-    name: { textAlign: "center", fontSize: NAME_SIZE, lineHeight: 1.45, color: ink, width: "100%" },
-    sub: { textAlign: "center", fontSize: META_SIZE, lineHeight: 1.45, color: muted, width: "100%" },
-    approvalBox: { marginTop: 4, borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 9, width: "100%", alignItems: "center" },
-    approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 5 },
-    approvalCheck: { fontSize: META_SIZE, color: "#15803d", fontWeight: "bold" },
-    approvalLabel: { fontSize: META_SIZE, lineHeight: 1.3, fontWeight: "bold", color: accent ? approvalText : undefined },
-    approvalName: { fontSize: NAME_SIZE, lineHeight: 1.3, fontWeight: "bold", color: accent ? approvalText : ink, textAlign: "center", marginTop: 3 },
-    approvalRow: { fontSize: META_SIZE, lineHeight: 1.4, color: accent ? approvalText : muted, textAlign: "center", marginTop: 2 },
-    qr: { width: 36, height: 36, marginTop: 5 },
+    lineRule: { borderTopWidth: 1, borderTopColor: ink, borderStyle: accent ? "dotted" : "solid", width: "80%", marginBottom: 2 },
+    name: { textAlign: "center", fontSize: NAME_SIZE, lineHeight: 1.45, color: ink, width: "100%", minHeight: NAME_SLOT, marginTop: 3 },
+    sub: { textAlign: "center", fontSize: META_SIZE, lineHeight: 1.45, color: muted, width: "100%", minHeight: META_SLOT, marginTop: 2 },
+    // กรอบอนุมัติ: QR ซ้าย (20 มม. — 36pt เดิมเล็กเกินจะสแกนติดหลังพิมพ์/ถ่ายสำเนา) ข้อความขวา
+    // ไม่มี QR = ข้อความกึ่งกลางเต็มกรอบเหมือนเดิม
+    // padding/gap แคบ + ชื่อ 10pt: คอลัมน์ 3 ช่องเหลือที่ข้าง QR ราว 85pt ชื่อ-นามสกุลทั่วไปจะได้อยู่บรรทัดเดียว
+    approvalBox: { borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 8 : 4, padding: 5, width: "100%", flexDirection: "row", alignItems: "center", gap: 5 },
+    approvalText: { flex: 1 },
+    approvalLabel: { fontSize: 8.5, lineHeight: 1.45, fontWeight: "bold", color: accent ? approvalText : undefined },
+    // lineHeight 1.5 — 1.3 เดิมทำให้ชื่อตัวหนาซ้อนกับบรรทัดตำแหน่ง (สระบน/ล่างของไทยชนกัน)
+    approvalName: { fontSize: 10, lineHeight: 1.5, fontWeight: "bold", color: accent ? approvalText : ink, marginTop: 1 },
+    approvalRow: { fontSize: 8.5, lineHeight: 1.5, color: accent ? approvalText : muted },
+    qr: { width: QR_SIZE, height: QR_SIZE },
   });
 }
 
-export function SignatureBlock({ sig, ink, muted, line, accent }: { sig: SignatureBlockData; ink: string; muted: string; line: string; accent?: FormAccentPalette }) {
+/** ความสูงพื้นที่เซ็น (pt) — พอให้เซ็นด้วยปากกาจริง และพอใส่กรอบอนุมัติที่มี QR 20 มม. */
+const SIGN_AREA = 92;
+/** 57pt ≈ 20 มม. — ขนาดต่ำสุดที่สแกนติดเสมอหลังพิมพ์เลเซอร์/ถ่ายสำเนา */
+const QR_SIZE = 57;
+const NAME_SLOT = NAME_SIZE * 1.45;
+const META_SLOT = META_SIZE * 1.45;
+
+/** subRows = จำนวนบรรทัดย่อย (lines) ที่ทุกคอลัมน์ในแถวเดียวกันต้องมี — SignatureRows คำนวณให้ ไม่ใส่ = เท่าที่บล็อกนี้มี */
+export function SignatureBlock({ sig, ink, muted, line, accent, subRows }: { sig: SignatureBlockData; ink: string; muted: string; line: string; accent?: FormAccentPalette; subRows?: number }) {
   const st = buildStyles(ink, muted, line, accent);
   const mode = sig.mode ?? "blank";
+  const isApproval = mode === "eapproval" || mode === "receipt";
+  const own = isApproval ? [] : (sig.lines ?? []);
+  const padRows = Math.max(0, (subRows ?? own.length) - own.length);
 
   return (
-    <View style={st.col}>
+    <View style={isApproval ? [st.col, { paddingHorizontal: 0 }] : st.col}>
       <Text style={st.role}>{safeText(sig.role)}</Text>
-      <View style={st.body}>
+      <View style={st.signArea}>
         {sig.signatureImageUrl ? (
           // eslint-disable-next-line jsx-a11y/alt-text
           <Image src={sig.signatureImageUrl} style={st.sigImage} />
         ) : null}
-
-        {mode === "eapproval" || mode === "receipt" ? (
+        {isApproval ? (
+          // เลขที่เอกสารไม่พิมพ์ในกรอบแล้ว (2569-10-26) — มีอยู่ที่หัวกระดาษ และ QR ชี้ไปหน้าตรวจสอบของใบนี้อยู่แล้ว
           <View style={st.approvalBox}>
-            <View style={st.approvalHead}>
-              <Text style={st.approvalCheck}>✓</Text>
-              <Text style={st.approvalLabel}>{safeText(mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์")}</Text>
-            </View>
-            <Text style={st.approvalName}>{safeText(sig.nameValue ?? "-")}</Text>
-            {sig.jobTitle ? <Text style={st.approvalRow}>{safeText(sig.jobTitle)}</Text> : null}
-            {sig.signedAt ? <Text style={st.approvalRow}>{safeText(sig.signedAt)}</Text> : null}
-            {sig.docNo ? <Text style={st.approvalRow}>{safeText(sig.docNo)}</Text> : null}
             {sig.qrDataUrl ? (
               // eslint-disable-next-line jsx-a11y/alt-text
               <Image src={sig.qrDataUrl} style={st.qr} />
             ) : null}
+            <View style={sig.qrDataUrl ? st.approvalText : [st.approvalText, { alignItems: "center" }]}>
+              {/* ✓ เดิมไม่เคยขึ้นบนกระดาษ — Sarabun ไม่มีกลีฟนี้ (ดูกติกาใน CLAUDE.md หมวดฟอร์มขอสิทธิ์) จึงเอาออก */}
+              <Text style={st.approvalLabel}>{safeText(mode === "receipt" ? "รับแจ้งเข้าระบบแล้ว" : "อนุมัติอิเล็กทรอนิกส์")}</Text>
+              <Text style={st.approvalName}>{safeText(sig.nameValue ?? "-")}</Text>
+              {sig.jobTitle ? <Text style={st.approvalRow}>{safeText(sig.jobTitle)}</Text> : null}
+              {sig.signedAt ? <Text style={st.approvalRow}>{safeText(sig.signedAt)}</Text> : null}
+            </View>
           </View>
         ) : (
-          <>
-            {sig.signatureImageUrl ? null : <View style={st.signSpace} />}
-            <View style={st.lineRule} />
-            <Text style={st.name}>{safeText(`( ${sig.nameValue || "..............................."} )`)}</Text>
-            {(sig.lines ?? []).map((ln, li) => (
-              <Text key={li} style={st.sub}>{safeText(`${ln.label} ${ln.value || "..............................."}`)}</Text>
-            ))}
-            <Text style={st.sub}>{safeText("วันที่ ........./........./.............")}</Text>
-          </>
+          <View style={st.lineRule} />
         )}
       </View>
+      {isApproval ? (
+        <Text style={st.name}>{safeText(sig.qrDataUrl ? "สแกน QR เพื่อตรวจสอบ" : " ")}</Text>
+      ) : (
+        <Text style={st.name}>{safeText(`( ${sig.nameValue || "..............................."} )`)}</Text>
+      )}
+      {own.map((ln, li) => (
+        <Text key={li} style={st.sub}>{safeText(`${ln.label} ${ln.value || "..............................."}`)}</Text>
+      ))}
+      {Array.from({ length: padRows }).map((_, pi) => (
+        <Text key={`pad-${pi}`} style={st.sub}>{" "}</Text>
+      ))}
+      <Text style={st.sub}>{safeText(isApproval ? " " : "วันที่ ........./........./.............")}</Text>
     </View>
   );
 }
@@ -156,7 +171,7 @@ export function SignatureRows({ signatures, ink, muted, line, accent }: { signat
       {rows.map((row, ri) => (
         <View key={ri} style={{ flexDirection: "row", gap: 16, marginTop: 14 }} wrap={false}>
           {row.map((sig, ci) => (
-            <SignatureBlock key={ci} sig={sig} ink={ink} muted={muted} line={line} accent={accent} />
+            <SignatureBlock key={ci} sig={sig} ink={ink} muted={muted} line={line} accent={accent} subRows={Math.max(0, ...row.map((s) => (s.mode === "eapproval" || s.mode === "receipt" ? 0 : (s.lines?.length ?? 0))))} />
           ))}
           {Array.from({ length: perRow - row.length }).map((_, pi) => (
             <View key={`pad-${pi}`} style={{ flex: 1 }} />
