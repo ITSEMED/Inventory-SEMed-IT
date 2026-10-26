@@ -15,7 +15,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale,
+  Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
   HardDrive, DatabaseBackup, ShieldCheck, GitPullRequestArrow,
   Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
 } from "lucide-react";
@@ -158,6 +158,8 @@ const navGroups = [
       // เครื่องคำนวณล้วน ไม่แตะข้อมูลในระบบ — เปิดให้ทุกคนที่ล็อกอิน ไม่มีสิทธิ์โมดูลของตัวเอง
       { href: "/tools/raid-calculator", label: "คำนวณ RAID", icon: HardDrive },
       { href: "/tools/backup-calculator", label: "คำนวณพื้นที่ Backup", icon: DatabaseBackup },
+      // สแกนเครือข่ายเทียบทะเบียน — ผลมาจาก Agent บนเครื่องสแกนในวง LAN (สิทธิ์ network:view เหมือนหมวดเครือข่าย)
+      { href: "/tools/ip-scanner", label: "สแกน IP เครือข่าย", icon: Radar },
     ],
   },
   {

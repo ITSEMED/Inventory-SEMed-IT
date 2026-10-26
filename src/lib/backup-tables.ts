@@ -204,6 +204,8 @@ export const BACKUP_TABLES = [
   { key: "agentDeviceFlags", model: "AgentDeviceFlag" },
   { key: "agentDeviceChanges", model: "AgentDeviceChange" },
   { key: "agentHeartbeatBuckets", model: "AgentHeartbeatBucket" },
+  // หน้าสแกน IP — เก็บเพราะมีชื่อ "รู้จักแล้ว" ที่คนตั้งเอง (สถานะสแกนรายวงอยู่ใน BACKUP_EXCLUDED)
+  { key: "ipScanHosts", model: "IpScanHost" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];
@@ -218,6 +220,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   NasPool: "รายงานรอบถัดไปจาก NAS สร้างใหม่ทั้งชุด",
   AgentSharedSecret: "ความลับที่ใช้ยืนยันตัว Agent หมุนเองทุก 7 วัน — ไม่ควรมีสำเนาในไฟล์ backup",
   ErrorLog: "บันทึก error ชั่วคราวไว้ไล่ปัญหา — ไม่ใช่ข้อมูลธุรกิจ กู้คืนไม่จำเป็น",
+  IpScanVlanState: "สถานะการสแกนล่าสุดของแต่ละวง — การสแกนรอบถัดไป (ทุกชั่วโมง) เขียนใหม่เอง",
 };
 
 /** คอลัมน์ที่ตัดทิ้งก่อนเขียนลงไฟล์ backup/snapshot (และไม่ถูกเติมกลับตอน restore) */

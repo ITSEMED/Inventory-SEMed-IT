@@ -38,6 +38,7 @@ export const VIEW_CAP_BY_PREFIX: { prefix: string; cap: Capability }[] = [
   { prefix: "/pdpa", cap: "pdpa:view" },
   { prefix: "/changes", cap: "change:view" },
   { prefix: "/tools/price-compare", cap: "pricecompare:view" },
+  { prefix: "/tools/ip-scanner", cap: "network:view" },
   { prefix: "/access-requests", cap: "access:view" },
 ];
 

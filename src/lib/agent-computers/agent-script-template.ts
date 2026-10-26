@@ -2,6 +2,7 @@
 // ticket #4) so this file stays small for editor/type-checker speed — same content, just moved.
 import { AGENT_ICON_BASE64 } from "./agent-icon.generated";
 import { AGENT_LHM_DLL_BASE64 } from "./agent-lhm-dll.generated";
+import { SCAN_PORTS, SCAN_SCHEDULE, SCAN_VLANS } from "@/lib/ip-scanner/vlans";
 export type AgentScriptConfig = {
   serverUrl: string; // base URL, e.g. https://inventory.semed.internal
   sharedSecret: string;
@@ -65,16 +66,24 @@ pause >nul
  */
 export function renderAgentScript(config: AgentScriptConfig): string {
   const { serverUrl, sharedSecret, agentVersion } = config;
+  // หน้าสแกน IP: วงที่ดูแล + พอร์ตที่ตรวจ มาจาก lib/ip-scanner/vlans.ts จุดเดียว (ส่งแค่ id/prefix/source ซึ่งเป็น ASCII —
+  // ชื่อวงภาษาไทยห้ามลงไฟล์ .ps1 ดูคำเตือนด้านบน)
+  const scanVlansJson = JSON.stringify(SCAN_VLANS.map((v) => ({ id: v.id, prefix: v.prefix, source: v.source })));
+  // ตารางเวลาสแกนของงานตั้งเวลา — จาก SCAN_SCHEDULE จุดเดียว (หน้าเว็บใช้ค่าเดียวกันคิดว่าข้อมูลสดไหม)
+  const scanDays = SCAN_SCHEDULE.days.map((d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]).join(", ");
+  const scanStart = `${String(SCAN_SCHEDULE.startHour).padStart(2, "0")}:00`;
+  const scanSpanHours = SCAN_SCHEDULE.endHour - SCAN_SCHEDULE.startHour;
 
   return `#Requires -RunAsAdministrator
 <#
   Agent Computers install/report script - SEMed IT
-  Modes: -Mode heartbeat (default) | -Mode fullscan | -Install | -Uninstall
+  Modes: -Mode heartbeat (default) | -Mode fullscan | -Mode ipscan | -Mode setup-fortigate | -Install | -Uninstall
   Install/Uninstall must run as Administrator (creates SYSTEM-level Scheduled Tasks +
   a Control Panel > Programs uninstall entry).
 #>
 param(
   [string]$Mode = "heartbeat",
+  [string]$Trigger = "schedule",
   [switch]$Install,
   [switch]$Uninstall
 )
@@ -103,6 +112,12 @@ $IconBase64 = "${AGENT_ICON_BASE64}"
 # TS source for provenance/verification notes). Written to disk once, reused across fullscans.
 $LhmDllPath   = Join-Path $DataDir "LibreHardwareMonitorLib.dll"
 $LhmDllBase64 = "${AGENT_LHM_DLL_BASE64}"
+
+# IP scanner (only used on the machine the website marks as the network scanner - see Invoke-IpScan)
+$FortiCfgFile  = Join-Path $DataDir "fortigate.json"
+$ScannerFlag   = Join-Path $DataDir "scanner.flag"
+$ScanVlansJson = '${scanVlansJson}'
+$ScanPorts     = @(${SCAN_PORTS.join(", ")})
 
 # Renders $srcBitmap into one square PNG (with real alpha, high-quality resize) at each of $sizes,
 # then hand-assembles a proper multi-resolution .ico: ICONDIR header + one ICONDIRENTRY per size +
@@ -327,6 +342,349 @@ function Send-Heartbeat {
   if ($response.forceFullScan) {
     Write-AgentLog "full scan requested by admin - running now"
     Send-FullScan
+  }
+
+  try { Sync-ScannerTasks ([bool]$response.scanner) } catch { Write-AgentLog "Sync-ScannerTasks failed: $($_.Exception.Message)" }
+  # "Scan now" on the website - run in a separate hidden process so this heartbeat is not held up.
+  if ($response.scanNow) {
+    Write-AgentLog "ip scan requested from the website - starting"
+    Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode ipscan -Trigger manual"
+  }
+}
+
+# ---------------------------------------------------------------------------------------------
+# IP scanner (website page /tools/ip-scanner). Runs ONLY on the one machine the website marks as
+# the network scanner - the heartbeat reply says scanner=true, and Sync-ScannerTasks then registers
+# the hourly scan task (Mon-Sat 08:00-18:00) plus a 5-minute heartbeat so "scan now" is picked up
+# fast. Every other PC receives this code but never runs it.
+# VLAN 1 (wired, same subnet as the scanner): ping sweep + ARP table + reverse DNS + TCP connect to a
+# few well-known ports. VLAN 20/100 (not reachable from the scanner): read the FortiGate ARP table
+# and DHCP leases through its REST API with a read-only token that lives ONLY in fortigate.json on
+# this machine (created with -Mode setup-fortigate, ACL SYSTEM+Administrators, never sent anywhere).
+# ---------------------------------------------------------------------------------------------
+function Protect-LocalFile([string]$Path) {
+  try {
+    if (Test-Path $Path) {
+      & icacls.exe $Path /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
+    }
+  } catch {}
+}
+
+# Compiled C# (not a PowerShell scriptblock) because TLS validation callbacks run on .NET threads
+# where PowerShell scriptblocks fail in Windows PowerShell 5.1. The FortiGate uses a self-signed
+# certificate, so instead of skipping validation we pin its exact SHA-1 thumbprint.
+function Initialize-FortiClient {
+  if ("SemedForti" -as [type]) { return }
+  $src = @'
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+public static class SemedForti {
+  public static string Pinned;
+  public static bool Validate(object s, X509Certificate c, X509Chain ch, SslPolicyErrors e) {
+    return c != null && Pinned != null && string.Equals(c.GetCertHashString(), Pinned, StringComparison.OrdinalIgnoreCase);
+  }
+  public static bool AcceptAll(object s, X509Certificate c, X509Chain ch, SslPolicyErrors e) { return true; }
+  public static string Get(string url, string token, int timeoutMs) {
+    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+    req.Method = "GET";
+    req.Timeout = timeoutMs;
+    req.ReadWriteTimeout = timeoutMs;
+    req.Headers.Add("Authorization", "Bearer " + token);
+    req.ServerCertificateValidationCallback = Validate;
+    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+    using (StreamReader sr = new StreamReader(resp.GetResponseStream())) { return sr.ReadToEnd(); }
+  }
+  public static string Thumbprint(string host, int port) {
+    using (TcpClient tc = new TcpClient()) {
+      tc.Connect(host, port);
+      using (SslStream ss = new SslStream(tc.GetStream(), false, AcceptAll)) {
+        // .NET 4.x defaults SslStream to old TLS versions that FortiOS refuses - ask for TLS 1.2 explicitly
+        ss.AuthenticateAsClient(host, null, SslProtocols.Tls12, false);
+        return new X509Certificate2(ss.RemoteCertificate).Thumbprint;
+      }
+    }
+  }
+}
+'@
+  Add-Type -TypeDefinition $src
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+}
+
+function Get-FortiConfig {
+  if (-not (Test-Path $FortiCfgFile)) { return $null }
+  Protect-LocalFile $FortiCfgFile
+  try { return (Get-Content $FortiCfgFile -Raw | ConvertFrom-Json) } catch { return $null }
+}
+
+# FortiOS changes REST paths between versions - try each candidate, keep the first that answers.
+function Invoke-FortiGet($Cfg, [string[]]$Paths) {
+  Initialize-FortiClient
+  [SemedForti]::Pinned = $Cfg.thumbprint
+  $lastError = "no path"
+  foreach ($p in $Paths) {
+    try {
+      $raw = [SemedForti]::Get(($Cfg.url + $p), $Cfg.token, 15000)
+      return ($raw | ConvertFrom-Json)
+    } catch {
+      $ex = $_.Exception
+      while ($ex.InnerException) { $ex = $ex.InnerException }
+      $lastError = "$p : $($ex.Message)"
+    }
+  }
+  throw $lastError
+}
+
+# Flattens a FortiGate "results" payload into rows that have ip + mac (some versions nest leases
+# under each interface, so look one level down as well).
+function Get-FortiRows($Resp) {
+  $rows = New-Object System.Collections.ArrayList
+  if (-not $Resp) { return $rows }
+  $items = $Resp.results
+  if (-not $items) { $items = $Resp }
+  foreach ($it in @($items)) {
+    if ($it.ip -and $it.mac) { [void]$rows.Add($it); continue }
+    foreach ($k in @("list", "leases", "entries")) {
+      foreach ($sub in @($it.$k)) { if ($sub -and $sub.ip -and $sub.mac) { [void]$rows.Add($sub) } }
+    }
+  }
+  return $rows
+}
+
+function Get-VlanOfIp([string]$Ip, $Vlans) {
+  foreach ($v in $Vlans) { if ($Ip -like ($v.prefix + ".*")) { return $v } }
+  return $null
+}
+
+# Returns @{ ok; error; byVlan = @{ vlanId = list of hosts }; names = @{ MAC = hostname } }.
+# Presence comes from the ARP table only - DHCP leases outlive the device, so they only lend names.
+function Get-FortiHosts($Vlans) {
+  $out = @{ ok = $false; error = $null; byVlan = @{}; names = @{} }
+  $cfg = Get-FortiConfig
+  if (-not $cfg) { $out.error = "FortiGate not configured on the scanner (run -Mode setup-fortigate)"; return $out }
+  try {
+    $arp = Get-FortiRows (Invoke-FortiGet $cfg @("/api/v2/monitor/network/arp", "/api/v2/monitor/system/arp"))
+    try {
+      foreach ($l in (Get-FortiRows (Invoke-FortiGet $cfg @("/api/v2/monitor/system/dhcp")))) {
+        if ($l.hostname) { $out.names[([string]$l.mac).ToUpper().Replace("-", ":")] = [string]$l.hostname }
+      }
+    } catch { Write-AgentLog "fortigate dhcp read failed: $($_.Exception.Message)" }
+    foreach ($a in $arp) {
+      $ip = [string]$a.ip
+      $v = Get-VlanOfIp $ip $Vlans
+      if (-not $v -or $v.source -ne "fortigate") { continue }
+      $mac = ([string]$a.mac).ToUpper().Replace("-", ":")
+      if (-not $out.byVlan.ContainsKey($v.id)) { $out.byVlan[$v.id] = New-Object System.Collections.ArrayList }
+      $sources = @("fg_arp")
+      $name = $out.names[$mac]
+      if ($name) { $sources += "fg_dhcp" }
+      [void]$out.byVlan[$v.id].Add(@{ ip = $ip; mac = $mac; hostname = $name; alive = $false; ports = @(); sources = $sources })
+    }
+    $out.ok = $true
+  } catch {
+    $msg = "$($_.Exception.Message)"
+    if ($msg.Length -gt 250) { $msg = $msg.Substring(0, 250) }
+    $out.error = $msg
+  }
+  return $out
+}
+
+function Get-LocalVlanHosts([string]$Prefix) {
+  $selfIp = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -like ($Prefix + ".*") } | Select-Object -First 1
+  if (-not $selfIp) { throw "scanner is not on $Prefix.0/24" }
+
+  # 1) ping sweep, all 254 at once (async) - mainly to refresh the ARP cache; many Windows PCs drop ICMP
+  $pings = New-Object System.Collections.ArrayList
+  $tasks = New-Object System.Collections.ArrayList
+  for ($i = 1; $i -le 254; $i++) {
+    $p = New-Object System.Net.NetworkInformation.Ping
+    [void]$pings.Add($p)
+    [void]$tasks.Add($p.SendPingAsync(($Prefix + "." + $i), 800))
+  }
+  try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks.ToArray(), 8000) } catch {}
+  $alive = @{}
+  for ($i = 0; $i -lt $tasks.Count; $i++) {
+    $tk = $tasks[$i]
+    if ($tk.Status -eq "RanToCompletion" -and $tk.Result.Status -eq "Success") { $alive[($Prefix + "." + ($i + 1))] = $true }
+    $pings[$i].Dispose()
+  }
+
+  # 2) ARP table = who is really there (answers ARP even with ICMP blocked)
+  $list = New-Object System.Collections.ArrayList
+  $seen = @{}
+  $nbrs = Get-NetNeighbor -AddressFamily IPv4 -InterfaceIndex $selfIp.InterfaceIndex -ErrorAction SilentlyContinue | Where-Object {
+    $_.IPAddress -like ($Prefix + ".*") -and $_.State -notin @("Incomplete", "Unreachable", "Permanent") -and $_.LinkLayerAddress -and
+    $_.LinkLayerAddress -ne "00-00-00-00-00-00" -and $_.LinkLayerAddress -ne "FF-FF-FF-FF-FF-FF"
+  }
+  foreach ($n in $nbrs) {
+    if ($seen.ContainsKey($n.IPAddress)) { continue }
+    $seen[$n.IPAddress] = $true
+    $isAlive = $alive.ContainsKey($n.IPAddress)
+    $sources = @("arp")
+    if ($isAlive) { $sources += "ping" }
+    [void]$list.Add(@{ ip = $n.IPAddress; mac = $n.LinkLayerAddress.Replace("-", ":"); hostname = $null; alive = $isAlive; ports = (New-Object System.Collections.ArrayList); sources = $sources })
+  }
+  # The scanner never appears in its own ARP table
+  $selfMac = (Get-NetAdapter -InterfaceIndex $selfIp.InterfaceIndex -ErrorAction SilentlyContinue).MacAddress
+  if ($selfMac -and -not $seen.ContainsKey($selfIp.IPAddress)) {
+    [void]$list.Add(@{ ip = $selfIp.IPAddress; mac = $selfMac.Replace("-", ":"); hostname = $env:COMPUTERNAME; alive = $true; ports = (New-Object System.Collections.ArrayList); sources = @("self") })
+  }
+
+  # 3) reverse DNS, all at once, 5 s cap - a missing name is fine (FortiGate DHCP may fill it in)
+  $dns = @{}
+  foreach ($h in $list) { if (-not $h.hostname) { try { $dns[$h.ip] = [System.Net.Dns]::GetHostEntryAsync($h.ip) } catch {} } }
+  if ($dns.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($dns.Values), 5000) } catch {} }
+  foreach ($h in $list) {
+    $tk = $dns[$h.ip]
+    if ($tk -and $tk.Status -eq "RanToCompletion") {
+      $name = [string]$tk.Result.HostName
+      if ($name -and $name -ne $h.ip) { $h.hostname = $name.Split(".")[0] }
+    }
+  }
+
+  # 4) TCP connect to the agreed ports, 200 sockets per batch, 600 ms per batch
+  $pairs = New-Object System.Collections.ArrayList
+  foreach ($h in $list) { foreach ($port in $ScanPorts) { [void]$pairs.Add(@{ h = $h; port = $port }) } }
+  for ($b = 0; $b -lt $pairs.Count; $b += 200) {
+    $batch = New-Object System.Collections.ArrayList
+    $last = [Math]::Min($b + 199, $pairs.Count - 1)
+    foreach ($pr in $pairs[$b..$last]) {
+      $c = New-Object System.Net.Sockets.TcpClient
+      try { $ar = $c.BeginConnect($pr.h.ip, $pr.port, $null, $null); [void]$batch.Add(@{ pr = $pr; c = $c; ar = $ar }) } catch { $c.Close() }
+    }
+    $deadline = (Get-Date).AddMilliseconds(600)
+    foreach ($x in $batch) {
+      $left = [int]([Math]::Max(0, ($deadline - (Get-Date)).TotalMilliseconds))
+      [void]$x.ar.AsyncWaitHandle.WaitOne($left)
+      if ($x.c.Connected) { [void]$x.pr.h.ports.Add([int]$x.pr.port) }
+      $x.c.Close()
+    }
+  }
+  return $list
+}
+
+function Invoke-IpScan([string]$Trigger) {
+  $mutex = New-Object System.Threading.Mutex($false, "Global\\SEMedIpScan")
+  # A previous scan process that was killed leaves the mutex "abandoned" - WaitOne then throws, but we do own it.
+  $owned = $false
+  try { $owned = $mutex.WaitOne(0) } catch {
+    # PowerShell wraps .NET method exceptions (MethodInvocationException) - check the inner one
+    $ex = $_.Exception
+    if ($ex -is [System.Threading.AbandonedMutexException] -or $ex.InnerException -is [System.Threading.AbandonedMutexException]) { $owned = $true } else { throw }
+  }
+  if (-not $owned) { Write-AgentLog "ip scan already running - skipped"; $mutex.Dispose(); return }
+  try {
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $vlans = $ScanVlansJson | ConvertFrom-Json
+    $results = New-Object System.Collections.ArrayList
+    $forti = Get-FortiHosts $vlans
+    foreach ($v in $vlans) {
+      if ($v.source -eq "local") {
+        try {
+          $hosts = Get-LocalVlanHosts $v.prefix
+          foreach ($h in $hosts) {
+            if (-not $h.hostname) { $h.hostname = $forti.names[$h.mac] }
+            $h.ports = @($h.ports | Sort-Object)
+          }
+          [void]$results.Add(@{ vlan = $v.id; ok = $true; hosts = @($hosts) })
+        } catch {
+          [void]$results.Add(@{ vlan = $v.id; ok = $false; error = "$($_.Exception.Message)" })
+        }
+      } elseif ($forti.ok) {
+        $hosts = $forti.byVlan[$v.id]
+        if (-not $hosts) { $hosts = @() }
+        [void]$results.Add(@{ vlan = $v.id; ok = $true; hosts = @($hosts) })
+      } else {
+        [void]$results.Add(@{ vlan = $v.id; ok = $false; error = $forti.error })
+      }
+    }
+    $payload = @{
+      deviceUid    = Get-DeviceUid
+      hostname     = $env:COMPUTERNAME
+      agentVersion = $AgentVersion
+      trigger      = $Trigger
+      durationMs   = [int]$watch.ElapsedMilliseconds
+      vlans        = @($results)
+    }
+    $null = Invoke-AgentPost -Path "ip-scan" -Payload $payload
+    Write-AgentLog "ip scan sent ($Trigger, $([int]$watch.Elapsed.TotalSeconds)s)"
+  } finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+  }
+}
+
+# Registers/removes the scanner-only tasks according to the website (heartbeat reply "scanner").
+# Self-update only replaces the .ps1, so tasks have to be managed from here, not from Install-Agent.
+function Sync-ScannerTasks([bool]$IsScanner) {
+  # Non-scanner PCs (all but one) stop here with a single file check - no Task Scheduler queries.
+  if (-not $IsScanner -and -not (Test-Path $ScannerFlag)) { return }
+  $scanTask = Get-ScheduledTask -TaskName "AgentComputers-IpScan" -ErrorAction SilentlyContinue
+  $pollTask = Get-ScheduledTask -TaskName "AgentComputers-IpScanPoll" -ErrorAction SilentlyContinue
+  if (-not $IsScanner) {
+    if ($scanTask -or $pollTask) {
+      Unregister-ScheduledTask -TaskName "AgentComputers-IpScan" -Confirm:$false -ErrorAction SilentlyContinue
+      Unregister-ScheduledTask -TaskName "AgentComputers-IpScanPoll" -Confirm:$false -ErrorAction SilentlyContinue
+      Write-AgentLog "no longer the network scanner - scan tasks removed"
+    }
+    Remove-Item -Path $ScannerFlag -Force -ErrorAction SilentlyContinue
+    return
+  }
+  if (-not $scanTask) {
+    $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek ${scanDays} -At "${scanStart}"
+    # Repeat every ${SCAN_SCHEDULE.everyHours} h for ${scanSpanHours} h = ${scanStart} .. ${SCAN_SCHEDULE.endHour}:00. Never TimeSpan::MaxValue (see Install-Agent).
+    $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At "${scanStart}" -RepetitionInterval (New-TimeSpan -Hours ${SCAN_SCHEDULE.everyHours}) -RepetitionDuration (New-TimeSpan -Hours ${scanSpanHours})).Repetition
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode ipscan"
+    Register-ScheduledTask -TaskName "AgentComputers-IpScan" -Action $action -Trigger $trigger -Settings $settings -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+    Write-AgentLog "network scanner - registered hourly scan task"
+  }
+  if (-not $pollTask) {
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode heartbeat"
+    Register-ScheduledTask -TaskName "AgentComputers-IpScanPoll" -Action $action -Trigger $trigger -Settings $settings -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+    Write-AgentLog "network scanner - registered 5-minute poll task"
+  }
+  if (-not (Test-Path $ScannerFlag)) { Set-Content -Path $ScannerFlag -Value "network scanner (managed by the website)" }
+}
+
+# One-time interactive setup on the scanner machine (Administrator PowerShell):
+#   powershell -ExecutionPolicy Bypass -File C:\\ProgramData\\AgentComputers\\agent-computers-install.ps1 -Mode setup-fortigate
+function Set-FortiConfig {
+  $url = Read-Host "FortiGate address [https://192.168.1.1:10443]"
+  if (-not $url) { $url = "https://192.168.1.1:10443" }
+  $url = $url.TrimEnd("/")
+  # The token is a Bearer header - over plain http it would cross the LAN readable by anyone.
+  if ($url -notlike "https://*") { Write-Host "The address must start with https:// - nothing saved."; return }
+  $secure = Read-Host "REST API token (input hidden)" -AsSecureString
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  if (-not $token) { Write-Host "No token entered - nothing saved."; return }
+  Initialize-FortiClient
+  $uri = [Uri]$url
+  $port = $uri.Port
+  if ($port -le 0) { $port = 443 }
+  $thumb = [SemedForti]::Thumbprint($uri.Host, $port)
+  Write-Host "FortiGate certificate thumbprint: $thumb"
+  Write-Host "(compare it with the certificate shown in the browser for $url before trusting it)"
+  if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
+  # Lock the (still empty) file down first, then write the token - ProgramData is readable by every user,
+  # so writing first and restricting after would leave the token readable for a moment.
+  New-Item -ItemType File -Path $FortiCfgFile -Force | Out-Null
+  Protect-LocalFile $FortiCfgFile
+  @{ url = $url; token = $token; thumbprint = $thumb } | ConvertTo-Json | Set-Content -Path $FortiCfgFile -Encoding ASCII
+  $test = Get-FortiHosts ($ScanVlansJson | ConvertFrom-Json)
+  if ($test.ok) {
+    foreach ($k in $test.byVlan.Keys) { Write-Host ("VLAN {0}: {1} devices in the FortiGate ARP table" -f $k, $test.byVlan[$k].Count) }
+    Write-Host ("DHCP names found: {0}" -f $test.names.Count)
+    Write-Host "Saved to $FortiCfgFile (readable by SYSTEM and Administrators only)."
+  } else {
+    Write-Host "Saved, but the test call failed: $($test.error)"
   }
 }
 
@@ -1113,6 +1471,8 @@ function Install-Agent {
 function Uninstall-Agent {
   Unregister-ScheduledTask -TaskName "AgentComputers-Heartbeat" -Confirm:$false -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName "AgentComputers-FullScan" -Confirm:$false -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName "AgentComputers-IpScan" -Confirm:$false -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName "AgentComputers-IpScanPoll" -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item -Path $UninstallKey -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -Path $DataDir -Recurse -Force -ErrorAction SilentlyContinue
   try {
@@ -1128,6 +1488,8 @@ function Uninstall-Agent {
 try {
   if ($Uninstall) { Uninstall-Agent; exit 0 }
   if ($Install) { Write-VersionFile "install"; Install-Agent; exit 0 }
+  if ($Mode -eq "setup-fortigate") { Set-FortiConfig; exit 0 }
+  if ($Mode -eq "ipscan") { Invoke-IpScan $Trigger; exit 0 }
   # Machines enrolled before this shortcut existed get it added here on their next run after
   # self-update picks up this code - Install-FullScanShortcut already checks Test-Path itself.
   Install-FullScanShortcut

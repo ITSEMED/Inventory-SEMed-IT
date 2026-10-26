@@ -10,6 +10,7 @@ import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { ipv4FormatError } from "@/lib/assets/ip-format";
+import { assertIpFreeForAsset } from "@/lib/assets/network-identity";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { normSerial } from "@/lib/data-quality/predicates";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
@@ -1467,15 +1468,7 @@ export async function updateNetworkDetail(input: {
     const before = await prisma.assetNetworkDetail.findUnique({ where: { assetId: input.assetId } });
     try {
       await prisma.$transaction(async (tx) => {
-        if (rest.ipAddress) {
-          const conflict = await tx.assetNetworkDetail.findFirst({
-            where: { ipAddress: rest.ipAddress, assetId: { not: input.assetId } },
-            include: { asset: { select: { assetId: true, deviceName: true } } },
-          });
-          if (conflict) {
-            throw new Error(`IP ${rest.ipAddress} ถูกใช้อยู่แล้วโดย ${conflict.asset.assetId}${conflict.asset.deviceName ? ` (${conflict.asset.deviceName})` : ""}`);
-          }
-        }
+        await assertIpFreeForAsset(tx, rest.ipAddress, input.assetId);
         await tx.assetNetworkDetail.upsert({
           where: { assetId: input.assetId },
           create: { assetId: input.assetId, ...data },

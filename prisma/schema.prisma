@@ -861,6 +861,12 @@ model AgentDevice {
   // (แทนที่จะรอรอบ 3am) แล้วเคลียร์กลับเป็น null เก็บเป็น timestamp (ไม่ใช่ boolean) เพื่อ debug ได้
   // ว่าเคยถูกหยิบไปใช้จริงเมื่อไหร่ — ดู requestFullScan ใน src/lib/actions/agent-computers.ts
   forceFullScanRequestedAt DateTime? @map("force_full_scan_requested_at")
+  // เครื่องสแกน IP ของหน้า /tools/ip-scanner — มีได้เครื่องเดียว (partial unique index ใน migration ซึ่ง Prisma เขียนไม่ได้)
+  // heartbeat ตอบ scanner:true ให้เครื่องนี้ลงงานตั้งเวลาสแกนเอง · scanRequestedAt = กด "สแกนตอนนี้" (ส่งต่อแล้วล้างแบบเดียวกับ
+  // forceFullScanRequestedAt) · scanDispatchedAt = ส่งคำสั่งให้เครื่องแล้ว รอผล — ล้างเมื่อผลสแกนรอบไหนก็ได้เข้ามา
+  isNetworkScanner Boolean   @default(false) @map("is_network_scanner")
+  scanRequestedAt  DateTime? @map("scan_requested_at")
+  scanDispatchedAt DateTime? @map("scan_dispatched_at")
   // การลงทะเบียน (ผลตรวจ 2569-10-20 ช่วง 9) — เครื่องใหม่ที่รายงานตัวด้วย secret กลางเข้ามาเป็น "pending" ก่อน
   // ไม่เข้าภาพรวม/BOM/รายงานจนกว่าแอดมินกดอนุมัติ · "rejected" = ปฏิเสธ verifyAgentAuth ไม่รับข้อมูลอีก
   // ค่าเริ่มต้นของคอลัมน์เป็น approved ให้แถวเดิมทั้งหมดผ่าน — โค้ดที่สร้างแถวใหม่ต้องใส่ pending เอง (enrollment.ts)
@@ -1174,6 +1180,52 @@ model AgentHeartbeatBucket {
   @@unique([deviceId, hourBucket])
   @@index([hourBucket])
   @@map("agent_heartbeat_buckets")
+}
+
+// ─── IP SCANNER (/tools/ip-scanner) ───────────────────────────────────────────
+
+/// เครื่องที่เจอในการสแกนวง VLAN — ตัวตนคือ (VLAN, MAC) ส่วน IP เปลี่ยนตาม DHCP ได้ (src/lib/ip-scanner/plan.ts)
+/// สถานะ (ตรงทะเบียน/ไม่รู้จัก/ชน ฯลฯ) ไม่เก็บ — คิดตอนเปิดหน้าจากทะเบียนล่าสุด (match.ts)
+/// วงแขกลบเมื่อไม่เห็นเกิน 90 วัน (พ.ร.บ.คอมพิวเตอร์ ม.26) วงอื่นที่ไม่มีชื่อกำกับลบเมื่อเกิน 365 วัน (retention.ts)
+model IpScanHost {
+  id          Int       @id @default(autoincrement())
+  vlanId      Int       @map("vlan_id")
+  mac         String    @db.VarChar(17) // "AA:BB:CC:DD:EE:FF"
+  ip          String?   @db.VarChar(15)
+  prevIp      String?   @map("prev_ip") @db.VarChar(15)
+  ipChangedAt DateTime? @map("ip_changed_at")
+  hostname    String?   @db.VarChar(150)
+  sources     String[] // ping | arp | self | fg_arp | fg_dhcp
+  openPorts   Int[]     @map("open_ports")
+  alive       Boolean   @default(false) // ตอบ ping ในรอบล่าสุดที่เห็น (ไม่ตอบแต่อยู่ใน ARP = ปิด ICMP)
+  isRandomMac Boolean   @default(false) @map("is_random_mac")
+  firstSeenAt DateTime  @map("first_seen_at")
+  lastSeenAt  DateTime  @map("last_seen_at")
+  missedScans Int       @default(0) @map("missed_scans") // รอบที่วงนี้สแกนสำเร็จแต่ไม่เห็นเครื่องนี้ ติดกัน
+  seenCount   Int       @default(1) @map("seen_count")
+  // "รู้จักแล้ว ไม่ใช่ทรัพย์สิน" (เช่น ทีวีของผู้เช่า) — คนตั้งจากหน้าสแกน
+  label       String?   @db.VarChar(100)
+  labelBy     String?   @map("label_by") @db.VarChar(255)
+  labelAt     DateTime? @map("label_at")
+
+  @@unique([vlanId, mac])
+  @@index([vlanId, ip])
+  @@index([lastSeenAt])
+  @@map("ip_scan_hosts")
+}
+
+/// สถานะการสแกนล่าสุดของแต่ละวง — ใช้บอกว่าข้อมูลสดไหม และกันไม่ให้ขึ้น "ไม่ตอบ" ผิดตอนวงนั้นดึงข้อมูลไม่ได้
+model IpScanVlanState {
+  vlanId         Int       @id @map("vlan_id")
+  lastAttemptAt  DateTime? @map("last_attempt_at")
+  lastSuccessAt  DateTime? @map("last_success_at") // เวลาฝั่ง server ตอนรับผล ไม่ใช่นาฬิกาของเครื่องสแกน
+  lastError      String?   @map("last_error") @db.VarChar(255)
+  successCount   Int       @default(0) @map("success_count")
+  lastHostCount  Int?      @map("last_host_count")
+  lastDurationMs Int?      @map("last_duration_ms")
+  suspectLow     Boolean   @default(false) @map("suspect_low")
+
+  @@map("ip_scan_vlan_states")
 }
 
 // ─── UPS BATTERY REPLACEMENT HISTORY ──────────────────────────────────────────

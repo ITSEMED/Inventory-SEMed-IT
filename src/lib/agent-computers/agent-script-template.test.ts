@@ -64,10 +64,12 @@ test("ps1 ต้องไม่ใช้ TimeSpan::MaxValue เป็น Repetit
     !code.includes("[TimeSpan]::MaxValue"),
     "ห้ามใช้ [TimeSpan]::MaxValue — Task Scheduler จะปฏิเสธค่า P99999999DT23H59M59S"
   );
-  assert.ok(
-    !code.includes("-RepetitionDuration"),
-    "ห้ามส่ง -RepetitionDuration — ละไว้เพื่อให้ทำซ้ำแบบไม่มีกำหนด"
-  );
+  // heartbeat ต้องไม่ส่ง -RepetitionDuration (ละไว้ = ทำซ้ำไม่มีกำหนด) · งานสแกน IP ส่งได้เพราะเป็นช่วงจำกัด 10 ชม. ต่อวัน
+  const heartbeatTrigger = code.split("\n").find((l) => l.includes("$triggerHeartbeat = New-ScheduledTaskTrigger")) ?? "";
+  assert.ok(heartbeatTrigger && !heartbeatTrigger.includes("-RepetitionDuration"), "ห้ามส่ง -RepetitionDuration ใน trigger ของ heartbeat");
+  for (const m of code.matchAll(/-RepetitionDuration\s+(\S+)/g)) {
+    assert.ok(m[1].startsWith("(New-TimeSpan"), `RepetitionDuration ต้องเป็นช่วงจำกัดจาก New-TimeSpan: ${m[0]}`);
+  }
   assert.ok(code.includes("-RepetitionInterval"), "ยังต้องมี -RepetitionInterval สำหรับ heartbeat");
 });
 
@@ -75,8 +77,8 @@ test("ps1 สร้าง Scheduled Task ครบทั้ง heartbeat แล�
   const script = renderAgentScript(CONFIG);
   assert.ok(script.includes('-TaskName "AgentComputers-Heartbeat"'));
   assert.ok(script.includes('-TaskName "AgentComputers-FullScan"'));
-  // ต้องรันเป็น SYSTEM ไม่ต้องรอผู้ใช้ล็อกอิน
-  assert.equal((script.match(/-User "SYSTEM"/g) ?? []).length, 2);
+  // ต้องรันเป็น SYSTEM ไม่ต้องรอผู้ใช้ล็อกอิน — 2 งานหลัก + 2 งานของเครื่องสแกน IP (Sync-ScannerTasks)
+  assert.equal((script.match(/-User "SYSTEM"/g) ?? []).length, 4);
 });
 
 // Regression: PowerShell 5.1's ConvertTo-Json serializes [DateTime] as the legacy
@@ -101,4 +103,36 @@ test("install.bat self-elevate ผ่าน UAC แล้วรัน -Install",
   assert.ok(bat.includes("-Verb RunAs"), "ต้องมี Start-Process -Verb RunAs สำหรับขอสิทธิ์ admin");
   assert.ok(bat.includes("-Install"), "ต้องเรียกสคริปต์ด้วย -Install");
   assert.ok(bat.includes("-ExecutionPolicy Bypass"), "ต้อง bypass execution policy เฉพาะ process นี้");
+});
+
+// หน้าสแกน IP (/tools/ip-scanner) — โค้ดสแกนอยู่ในสคริปต์ที่ทุกเครื่องโหลด แต่ต้องทำงานเฉพาะเครื่องสแกน
+test("สคริปต์มีโหมดสแกน IP และงานตั้งเวลาของเครื่องสแกน (ลงเฉพาะเมื่อเว็บตอบ scanner)", () => {
+  const code = stripPsComments(renderAgentScript(CONFIG));
+  assert.ok(code.includes('if ($Mode -eq "ipscan") { Invoke-IpScan $Trigger; exit 0 }'), "ต้องมีโหมด ipscan");
+  assert.ok(code.includes('if ($Mode -eq "setup-fortigate") { Set-FortiConfig; exit 0 }'), "ต้องมีโหมดตั้งค่า FortiGate");
+  assert.ok(code.includes("Sync-ScannerTasks ([bool]$response.scanner)"), "heartbeat ต้องจัดงานตั้งเวลาตามคำตอบของเว็บ");
+  assert.ok(code.includes("if (-not $IsScanner -and -not (Test-Path $ScannerFlag)) { return }"), "เครื่องที่ไม่ใช่เครื่องสแกนต้องจบทันทีโดยไม่ถาม Task Scheduler");
+  assert.ok(code.includes('"Global\\SEMedIpScan"'), "ต้องมี mutex กันสแกนซ้อน");
+  assert.ok(code.includes('Unregister-ScheduledTask -TaskName "AgentComputers-IpScan"'), "ถอนการติดตั้งต้องลบงานสแกนด้วย");
+  // token ของ FortiGate อยู่ในไฟล์บนเครื่องสแกนเท่านั้น — ห้ามติดไปกับข้อมูลที่ส่งขึ้นเว็บ
+  const scanFn = code.slice(code.indexOf("function Invoke-IpScan"), code.indexOf("function Sync-ScannerTasks"));
+  assert.ok(scanFn.length > 0 && !/token/i.test(scanFn), "Invoke-IpScan ต้องไม่แตะ token");
+});
+
+// สคริปต์นี้อัปเดตลงคอมทุกเครื่อง — ไวยากรณ์ผิดตัวเดียว = Agent ทั้งองค์กรหยุด ให้ PowerShell ตัวจริงตรวจ (เฉพาะเครื่อง Windows)
+test("PowerShell แยกวิเคราะห์สคริปต์ได้โดยไม่มี parse error", { skip: process.platform !== "win32" }, async () => {
+  const { writeFileSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { spawnSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "agent-parse-"));
+  try {
+    const file = join(dir, "agent.ps1");
+    writeFileSync(file, renderAgentScript(CONFIG));
+    const ps = `$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('${file}',[ref]$null,[ref]$e); if ($e) { $e | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }; exit 1 }`;
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { encoding: "utf8" });
+    assert.equal(r.status, 0, `parse error:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
