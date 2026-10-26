@@ -6,6 +6,7 @@
  */
 import { fitImageOnPage, type ImageMargin, type ImageOrient } from "./image-fit.pure";
 import { marksForPage, type MarkOptions } from "./watermark.pure";
+import { boxToCanvas, boxToPdf, fitContain, type PlacedBox } from "./placement.pure";
 
 export type LoadedPdf = { file: File; bytes: Uint8Array; pageCount: number };
 export class PdfToolError extends Error {}
@@ -111,6 +112,81 @@ export async function addMarks(src: LoadedPdf, opts: MarkOptions): Promise<Uint8
     }
   });
   return doc.save();
+}
+
+// ── ลายเซ็น / ตรา ──
+/** รูปที่วาง 1 ชิ้น: กล่อง (% ของหน้าที่เห็น) + รูป PNG/JPG — รูปเดียวกันใช้หลายกล่องได้ (ฝังครั้งเดียว) */
+export type StampItem = { box: PlacedBox; image: Uint8Array; type: "png" | "jpg"; imgW: number; imgH: number };
+
+export async function stampImages(src: LoadedPdf, items: readonly StampItem[]): Promise<Uint8Array> {
+  const { PDFDocument, degrees } = await import("pdf-lib");
+  const doc = await PDFDocument.load(src.bytes, { updateMetadata: false });
+  const embedded = new Map<Uint8Array, Awaited<ReturnType<typeof doc.embedPng>>>();
+  const pages = doc.getPages();
+  for (const it of items) {
+    const page = pages[it.box.page];
+    if (!page) continue;
+    let img = embedded.get(it.image);
+    if (!img) {
+      img = it.type === "png" ? await doc.embedPng(it.image) : await doc.embedJpg(it.image);
+      embedded.set(it.image, img);
+    }
+    // ย่อรูปให้พอดีกล่องแบบไม่ยืด คิดในแกนของกล่อง (ก่อนหมุน) แล้ววางที่มุมล่างซ้ายที่เลื่อนตามแกนที่หมุน
+    const r = boxToPdf(it.box, page.getWidth(), page.getHeight(), page.getRotation().angle);
+    const f = fitContain(it.imgW, it.imgH, { x: 0, y: 0, w: r.w, h: r.h });
+    const rad = (r.angle * Math.PI) / 180;
+    page.drawImage(img, {
+      x: r.x + f.x * Math.cos(rad) - f.y * Math.sin(rad),
+      y: r.y + f.x * Math.sin(rad) + f.y * Math.cos(rad),
+      width: f.w,
+      height: f.h,
+      rotate: degrees(r.angle),
+    });
+  }
+  return doc.save();
+}
+
+// ── ปิดทับข้อมูล ──
+/**
+ * หน้าที่มีกล่อง: วาดเป็นรูปที่ dpi แล้วทาดำ แล้วใส่รูปแทนหน้าเดิม — ข้อความใต้กล่องหายจริง (ไม่ใช่แค่ถูกบัง)
+ * หน้าที่ไม่มีกล่องคัดลอกไปตามเดิม (ข้อความยังค้นหาได้) · หน้าที่แปลงแล้วขนาดเท่าหน้าที่เห็นเดิม ไม่มี /Rotate
+ */
+export async function redactPdf(src: LoadedPdf, boxes: readonly PlacedBox[], dpi = 200, onPage?: (done: number, total: number) => void): Promise<Uint8Array> {
+  const { PDFDocument } = await import("pdf-lib");
+  const doc = await PDFDocument.load(src.bytes, { updateMetadata: false });
+  const out = await PDFDocument.create();
+  const pagesWith = [...new Set(boxes.map((b) => b.page))];
+  let done = 0;
+  for (let i = 0; i < src.pageCount; i++) {
+    const mine = boxes.filter((b) => b.page === i);
+    if (mine.length === 0) {
+      const [p] = await out.copyPages(doc, [i]);
+      out.addPage(p);
+      continue;
+    }
+    const p = await (await jsDoc(src)).getPage(i + 1);
+    const vp1 = p.getViewport({ scale: 1 });
+    const vp = p.getViewport({ scale: dpi / 72 });
+    const c = document.createElement("canvas");
+    c.width = Math.round(vp.width);
+    c.height = Math.round(vp.height);
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
+    ctx.fillStyle = "#000000";
+    for (const b of mine) {
+      const r = boxToCanvas(b, c.width, c.height);
+      ctx.fillRect(Math.floor(r.x), Math.floor(r.y), Math.ceil(r.w) + 1, Math.ceil(r.h) + 1);
+    }
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.92));
+    c.width = c.height = 0;
+    if (!blob) throw new PdfToolError(`แปลงหน้า ${i + 1} ไม่สำเร็จ — หน้าอาจใหญ่เกินไป`);
+    const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    out.addPage([vp1.width, vp1.height]).drawImage(img, { x: 0, y: 0, width: vp1.width, height: vp1.height });
+    onPage?.(++done, pagesWith.length);
+  }
+  return out.save();
 }
 
 async function toJpeg(f: File): Promise<Uint8Array> {

@@ -4,7 +4,7 @@ import "@/styles/nx-theme.css";
 import "./nx-pdf-tools.css";
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Combine, Download, FileImage, Images, LayoutGrid, Lock, Scissors, Stamp } from "lucide-react";
+import { Combine, Download, EyeOff, FileImage, Images, LayoutGrid, Lock, PenLine, Scissors, Stamp } from "lucide-react";
 import { PDF_TOOLS, PDF_WARN_BYTES, pdfToolHref, type PdfToolKey } from "@/lib/pdf-tools/tools";
 import { loadPdf, renderThumb, pageSize, type LoadedPdf } from "@/lib/pdf-tools/engine";
 import { takeHandedOffFiles } from "@/lib/pdf-tools/handoff";
@@ -14,7 +14,7 @@ import { takeHandedOffFiles } from "@/lib/pdf-tools/handoff";
  * ทุกหน้าทำงานในเบราว์เซอร์ล้วน (src/lib/pdf-tools/engine.ts) ไฟล์ไม่ขึ้นเซิร์ฟเวอร์ — ข้อความ <SafeNote> บอกผู้ใช้ทุกหน้า
  */
 
-export const PDF_TOOL_ICONS: Record<PdfToolKey, typeof Combine> = { merge: Combine, images: Images, "to-image": FileImage, organize: LayoutGrid, split: Scissors, watermark: Stamp };
+export const PDF_TOOL_ICONS: Record<PdfToolKey, typeof Combine> = { merge: Combine, images: Images, "to-image": FileImage, organize: LayoutGrid, split: Scissors, watermark: Stamp, sign: PenLine, redact: EyeOff };
 
 /** แถบบนหน้าเครื่องมือ: กลับหน้ารวม + เครื่องมือในกลุ่มเดียวกัน (ครบทุกตัวยาวเกินไป) */
 export function PdfToolNav({ current }: { current: PdfToolKey }) {
@@ -169,7 +169,7 @@ export function FileError({ name, message }: { name: string; message: string }) 
  * ภาพย่อหน้า PDF — วาดด้วย pdfjs เมื่อเลื่อนมาใกล้จอ (ไฟล์ 40 หน้าไม่วาดพร้อมกันทั้งหมด)
  * หมุนด้วย CSS (ไม่วาดใหม่) — หน้าที่หมุน 90/270 สลับสัดส่วนกระดาษ แล้ววางภาพเดิมหมุนอยู่กลางกรอบ
  */
-export function PdfPageCanvas({ src, page, rotate = 0 }: { src: LoadedPdf; page: number; rotate?: number }) {
+export function PdfPageCanvas({ src, page, rotate = 0, renderWidth = 260 }: { src: LoadedPdf; page: number; rotate?: number; renderWidth?: number }) {
   const holder = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -190,10 +190,11 @@ export function PdfPageCanvas({ src, page, rotate = 0 }: { src: LoadedPdf; page:
   }, []);
   useEffect(() => {
     if (!visible || !canvasRef.current) return;
-    const job = renderThumb(src, page, canvasRef.current, 260);
+    setDrawn(false);
+    const job = renderThumb(src, page, canvasRef.current, renderWidth);
     job.done.then(() => setDrawn(true)).catch(() => {});
     return () => job.cancel();
-  }, [visible, src, page]);
+  }, [visible, src, page, renderWidth]);
 
   const turned = rotate % 180 !== 0;
   const w = size?.w ?? 595;
