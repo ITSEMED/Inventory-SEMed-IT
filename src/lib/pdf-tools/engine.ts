@@ -1,0 +1,151 @@
+/**
+ * ตัวทำงานของเครื่องมือ PDF — รันในเบราว์เซอร์เท่านั้น ไฟล์ไม่ขึ้นเซิร์ฟเวอร์ (ไม่มี action ไม่มี fetch ไปที่ไหน)
+ * pdf-lib = อ่าน/สร้าง/ตัด/หมุน · pdfjs-dist = วาดภาพหน้า (ภาพย่อ, PDF เป็นรูป) · jszip = รวมหลายไฟล์เป็น .zip
+ * ทุกไลบรารี import แบบ dynamic — ไม่เข้า bundle ของหน้าอื่น และไม่ถูกเรียกตอน server render
+ * worker ของ pdfjs ใช้ static path /pdf.worker.min.mjs แบบเดียวกับตัวแก้ไขพิกัดฟอร์ม (pdf-layout-parts.tsx)
+ */
+import { fitImageOnPage, type ImageMargin, type ImageOrient } from "./image-fit.pure";
+
+export type LoadedPdf = { file: File; bytes: Uint8Array; pageCount: number };
+export class PdfToolError extends Error {}
+
+const ENCRYPTED = "ไฟล์นี้ล็อกรหัสผ่านไว้ — ปลดล็อกก่อน (เปิดด้วยโปรแกรมอ่าน PDF แล้วพิมพ์/บันทึกเป็นไฟล์ใหม่) แล้วค่อยวาง";
+
+export async function loadPdf(file: File): Promise<LoadedPdf> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const { PDFDocument } = await import("pdf-lib");
+  try {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    return { file, bytes, pageCount: doc.getPageCount() };
+  } catch (e) {
+    if (/encrypt/i.test((e as Error).message)) throw new PdfToolError(ENCRYPTED);
+    throw new PdfToolError("เปิดไฟล์นี้ไม่ได้ — ไฟล์อาจเสียหรือไม่ใช่ PDF");
+  }
+}
+
+/** หน้าในไฟล์ผลลัพธ์ 1 หน้า: มาจากไฟล์ไหน (index ใน sources) หน้าไหน (เริ่ม 0) หมุนเพิ่มกี่องศา */
+export type PagePlan = { src: number; page: number; rotate: number };
+
+export async function buildPdf(sources: readonly LoadedPdf[], plan: readonly PagePlan[]): Promise<Uint8Array> {
+  const { PDFDocument, degrees } = await import("pdf-lib");
+  const out = await PDFDocument.create();
+  const docs = new Map<number, Awaited<ReturnType<typeof PDFDocument.load>>>();
+  for (const item of plan) {
+    let src = docs.get(item.src);
+    if (!src) {
+      src = await PDFDocument.load(sources[item.src].bytes, { updateMetadata: false });
+      docs.set(item.src, src);
+    }
+    const [p] = await out.copyPages(src, [item.page]);
+    if (item.rotate) p.setRotation(degrees((((p.getRotation().angle + item.rotate) % 360) + 360) % 360));
+    out.addPage(p);
+  }
+  return out.save();
+}
+
+/** รูป → PDF หน้าละรูป (A4) · JPG/PNG ฝังตรง ๆ ไม่บีบอัดซ้ำ · ชนิดอื่นที่เบราว์เซอร์เปิดได้ (เช่น WebP) แปลงเป็น JPG ก่อน */
+export async function imagesToPdf(files: readonly File[], orient: ImageOrient, margin: ImageMargin): Promise<Uint8Array> {
+  const { PDFDocument } = await import("pdf-lib");
+  const out = await PDFDocument.create();
+  for (const f of files) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let img;
+    try {
+      if (f.type === "image/jpeg" || /\.jpe?g$/i.test(f.name)) img = await out.embedJpg(bytes);
+      else if (f.type === "image/png" || /\.png$/i.test(f.name)) img = await out.embedPng(bytes);
+      else img = await out.embedJpg(await toJpeg(f));
+    } catch {
+      throw new PdfToolError(`เปิดรูป ${f.name} ไม่ได้ — ใช้ได้เฉพาะ JPG, PNG และ WebP (รูป HEIC จาก iPhone ให้ส่งออกเป็น JPG ก่อน)`);
+    }
+    const r = fitImageOnPage({ imgW: img.width, imgH: img.height, orient, margin });
+    out.addPage([r.pageW, r.pageH]).drawImage(img, { x: r.x, y: r.y, width: r.w, height: r.h });
+  }
+  return out.save();
+}
+
+async function toJpeg(f: File): Promise<Uint8Array> {
+  const bmp = await createImageBitmap(f);
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext("2d")!.drawImage(bmp, 0, 0);
+  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.92));
+  if (!blob) throw new Error("แปลงรูปไม่สำเร็จ");
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+// ── วาดภาพหน้าด้วย pdfjs ──
+type PdfJsDoc = Awaited<ReturnType<typeof import("pdfjs-dist")["getDocument"]>["promise"]>;
+const jsDocs = new WeakMap<LoadedPdf, Promise<PdfJsDoc>>();
+
+async function jsDoc(src: LoadedPdf): Promise<PdfJsDoc> {
+  let d = jsDocs.get(src);
+  if (!d) {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+    // pdfjs ย้าย buffer เข้า worker (ของเดิมใช้ต่อไม่ได้) — ส่งสำเนาไป
+    d = pdfjs.getDocument({ data: src.bytes.slice() }).promise;
+    jsDocs.set(src, d);
+  }
+  return d;
+}
+
+/** ขนาดหน้า (pt) รวมการหมุนที่ฝังมาในไฟล์ — ใช้ตั้งสัดส่วนของภาพย่อก่อนวาดเสร็จ */
+export async function pageSize(src: LoadedPdf, page: number): Promise<{ w: number; h: number }> {
+  const vp = (await (await jsDoc(src)).getPage(page + 1)).getViewport({ scale: 1 });
+  return { w: vp.width, h: vp.height };
+}
+
+/** วาดหน้าลง canvas กว้าง widthPx (ภาพย่อ) — คืนตัวยกเลิกสำหรับ effect cleanup */
+export function renderThumb(src: LoadedPdf, page: number, canvas: HTMLCanvasElement, widthPx: number): { done: Promise<void>; cancel: () => void } {
+  let task: { cancel: () => void } | null = null;
+  let cancelled = false;
+  const done = (async () => {
+    const p = await (await jsDoc(src)).getPage(page + 1);
+    if (cancelled) return;
+    const vp = p.getViewport({ scale: widthPx / p.getViewport({ scale: 1 }).width });
+    canvas.width = Math.round(vp.width);
+    canvas.height = Math.round(vp.height);
+    const t = p.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp });
+    task = t;
+    await t.promise;
+  })();
+  return { done, cancel: () => { cancelled = true; task?.cancel(); } };
+}
+
+/** หน้า → รูป ที่ความละเอียด dpi (PDF เป็นรูป) · JPG มีพื้นขาว (หน้าใส ๆ ไม่กลายเป็นดำ) */
+export async function pageToImage(src: LoadedPdf, page: number, dpi: number, format: "jpg" | "png"): Promise<Blob> {
+  const p = await (await jsDoc(src)).getPage(page + 1);
+  const vp = p.getViewport({ scale: dpi / 72 });
+  const c = document.createElement("canvas");
+  c.width = Math.round(vp.width);
+  c.height = Math.round(vp.height);
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  await p.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
+  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, format === "png" ? "image/png" : "image/jpeg", 0.9));
+  c.width = c.height = 0; // คืนหน่วยความจำของ canvas ใหญ่ทันที
+  if (!blob) throw new PdfToolError("แปลงหน้าเป็นรูปไม่สำเร็จ — หน้าอาจใหญ่เกินไป ลองลดความละเอียด");
+  return blob;
+}
+
+export async function zipFiles(files: readonly { name: string; data: Blob | Uint8Array }[]): Promise<Blob> {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  for (const f of files) zip.file(f.name, f.data);
+  return zip.generateAsync({ type: "blob" });
+}
+
+/** ให้เบราว์เซอร์ดาวน์โหลดไฟล์ — สร้าง blob: URL ชั่วคราวแล้วคืนหน่วยความจำ */
+export function downloadFile(data: Blob | Uint8Array, name: string, type = "application/pdf") {
+  const blob = data instanceof Blob ? data : new Blob([data as BlobPart], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}

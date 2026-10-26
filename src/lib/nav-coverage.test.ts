@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ASSET_CATEGORY_ROUTES } from "./asset-category-routes";
 import { REPORT_HUB_HREFS } from "./report-hub";
+import { PDF_TOOLS, pdfToolHref } from "./pdf-tools/tools";
 
 /**
  * ตรวจเมนูทั้งสองทาง หลังยุบเมนูข้างจาก 15 กลุ่ม/71 ลิงก์ → 9 กลุ่ม/29 ลิงก์
@@ -47,6 +48,8 @@ const navHrefs = new Set<string>([
   // sidebar/asset-category-nav อ้าง route ผ่าน ASSET_CATEGORY_ROUTES ไม่ใช่ literal — เติมเอง
   ...Object.values(ASSET_CATEGORY_ROUTES),
   ...REPORT_HUB_HREFS,
+  // หน้ารวม /tools/pdf (อยู่ในเมนูข้าง) เป็นเมนูของเครื่องมือ PDF ทุกตัว — ลิงก์สร้างจาก PDF_TOOLS ไม่ใช่ literal
+  ...PDF_TOOLS.map((t) => pdfToolHref(t.key)),
 ]);
 
 /** เดินหา route ทั้งหมดที่มี page.tsx จริง แปลง path ไฟล์ → path URL */

@@ -1,0 +1,20 @@
+/**
+ * รายการเครื่องมือ PDF (/tools/pdf) — แหล่งเดียวของหน้ารวม แถบลิงก์บนหน้าเครื่องมือ และเมนู
+ * ชุดที่ 2 (ลายน้ำ + เลขหน้า) และชุดที่ 3 (ลายเซ็น / ตรา · ปิดทับข้อมูล) ยังไม่ลงโค้ด — spec: docs/superpowers/specs/2026-10-26-it-tools-wave1-design.md
+ */
+export type PdfToolKey = "merge" | "images" | "to-image" | "organize" | "split";
+
+export const PDF_TOOL_GROUPS = ["รวม · แปลง", "จัดหน้า"] as const;
+
+export const PDF_TOOLS: { key: PdfToolKey; group: 0 | 1; name: string; what: string; example: string }[] = [
+  { key: "merge", group: 0, name: "รวมไฟล์", what: "หลาย PDF → ไฟล์เดียว เรียงลำดับไฟล์ได้", example: "เช่น รวมใบเสนอราคา 3 ร้านแนบใบขอซื้อ" },
+  { key: "images", group: 0, name: "รูปเป็น PDF", what: "รูป JPG/PNG → PDF หน้าละรูป ขนาด A4", example: "เช่น รูปใบเสร็จหรือใบรับประกันที่ถ่ายจากมือถือ" },
+  { key: "to-image", group: 0, name: "PDF เป็นรูป", what: "แต่ละหน้า → JPG/PNG", example: "เช่น ส่งหน้าใบเสนอราคาเป็นรูปทาง LINE" },
+  { key: "organize", group: 1, name: "จัดหน้า", what: "สลับลำดับ หมุน ลบหน้า ของไฟล์เดียว", example: "เช่น หมุนหน้าที่สแกนกลับหัว ลบหน้าว่าง" },
+  { key: "split", group: 1, name: "แยก / ดึงหน้า", what: "เอาเฉพาะบางหน้า หรือแยกทุกหน้าเป็นไฟล์ละหน้า", example: "เช่น ดึงหน้าสเปกเครื่องออกจากแคตตาล็อก 40 หน้า" },
+];
+
+export const pdfToolHref = (key: PdfToolKey) => `/tools/pdf/${key}`;
+
+/** ไฟล์รวมเกินนี้ขึ้นเตือนว่าเครื่องอาจช้า (ทำในหน่วยความจำของเบราว์เซอร์ทั้งหมด) */
+export const PDF_WARN_BYTES = 150 * 1024 * 1024;

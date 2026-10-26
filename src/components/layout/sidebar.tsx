@@ -16,7 +16,7 @@ import {
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
-  HardDrive, DatabaseBackup, Cctv, ShieldCheck, GitPullRequestArrow,
+  HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, GitPullRequestArrow,
   Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
 } from "lucide-react";
 import "@/styles/nx-theme.css";
@@ -153,13 +153,15 @@ const navGroups = [
     icon: SlidersHorizontal,
     items: [
       // เครื่องมือเดี่ยวที่ IT หยิบใช้ ไม่ผูกกับโมดูลอื่น (ADR 0022) — เปรียบเทียบราคา/ใบเสนอราคาก่อนซื้อ
-      // เครื่องมืออื่นในอนาคตมาต่อกลุ่มนี้ (เช่น แปลงรูปเป็น PDF) ไม่ต้องเปิดกลุ่มใหม่
+      // เครื่องมืออื่นในอนาคตมาต่อกลุ่มนี้ ไม่ต้องเปิดกลุ่มใหม่
       { href: "/tools/price-compare", label: "เปรียบเทียบราคา", icon: Scale },
       // เครื่องคำนวณล้วน ไม่แตะข้อมูลในระบบ — เปิดให้ทุกคนที่ล็อกอิน ไม่มีสิทธิ์โมดูลของตัวเอง
       { href: "/tools/raid-calculator", label: "คำนวณ RAID", icon: HardDrive },
       { href: "/tools/backup-calculator", label: "คำนวณพื้นที่ Backup", icon: DatabaseBackup },
       // ปุ่ม "ดึงจำนวนกล้องจากทะเบียน" ในหน้านี้ตรวจสิทธิ์ asset:view เอง — ตัวหน้าเปิดให้ทุกคนที่ล็อกอินแบบเดียวกับ RAID/Backup
       { href: "/tools/cctv-calculator", label: "คำนวณพื้นที่ CCTV", icon: Cctv },
+      // หน้ารวมของเครื่องมือ PDF ทั้งชุด (/tools/pdf/*) — ทำในเบราว์เซอร์ล้วน ไฟล์ไม่ขึ้นเซิร์ฟเวอร์ เปิดให้ทุกคนที่ล็อกอิน
+      { href: "/tools/pdf", label: "เครื่องมือ PDF", icon: FileStack },
       // สแกนเครือข่ายเทียบทะเบียน — ผลมาจาก Agent บนเครื่องสแกนในวง LAN (สิทธิ์ network:view เหมือนหมวดเครือข่าย)
       { href: "/tools/ip-scanner", label: "สแกน IP เครือข่าย", icon: Radar },
     ],

@@ -1,0 +1,559 @@
+<title>เครื่องมือ PDF แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 82ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-views { display: flex; flex-wrap: wrap; gap: 6px; max-width: 1560px; margin: 0 auto 14px; }
+.mk-views button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px dashed var(--nx-line-hi); background: transparent; color: var(--nx-muted); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-views button[aria-pressed="true"] { border-style: solid; color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/*__PDF_START__*/
+/* เครื่องมือ PDF แบบ A "โต๊ะจัดเอกสาร" — /tools/pdf (หน้ารวม) + merge · images · organize · split
+   ตั้งต้นจากงานจริงของ IT: รวมใบเสนอราคาหลายร้านแนบใบขอซื้อ · ถ่ายรูปใบเสร็จ/ใบรับประกันด้วยมือถือแล้วทำเป็น PDF
+   · หมุนหน้าที่สแกนกลับหัว · ดึงเฉพาะหน้าที่ต้องใช้ออกจากไฟล์ใหญ่ — ทุกอย่างทำในเบราว์เซอร์ ไฟล์ไม่ขึ้นเซิร์ฟเวอร์
+   หน้ารวม = พื้นที่วางไฟล์ที่เดาเครื่องมือให้จากไฟล์ที่วาง + รายการเครื่องมือ 4 แถว (ไม่ใช่การ์ด 4 ใบเท่ากัน)
+   หน้าเครื่องมือ = โต๊ะ (ภาพย่อหน้ากระดาษจริง สีขาวทั้งสองโหมดสี แถบสีบอกไฟล์ต้นทาง) + แผงผลลัพธ์ทางขวา ปุ่มทึบปุ่มเดียว = บันทึก
+   ตัวย่อ class: nxpdf- */
+.nxpdf { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.nasx .nxpdf h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxpdf .nx-chip { min-height: 44px; }
+.nxpdf svg { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nxpdf [data-c="0"] { --c: var(--nx-c0); } .nxpdf [data-c="1"] { --c: var(--nx-c1); } .nxpdf [data-c="2"] { --c: var(--nx-c2); } .nxpdf [data-c="3"] { --c: var(--nx-c3); }
+
+/* ความเป็นส่วนตัว — บอกทุกหน้า เพราะเอกสารของโรงพยาบาลมีข้อมูลผู้ป่วย/ราคา */
+.nxpdf-safe { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpdf-safe svg { width: 16px; height: 16px; color: var(--nx-ok); }
+
+/* ── หน้ารวม ── */
+.nxpdf-drop { position: relative; display: grid; justify-items: center; gap: 14px; padding: clamp(32px, 6cqi, 64px) 20px; border-radius: 26px; border: 1.5px dashed var(--nx-line-hi); background: rgb(var(--nx-w) / 0.025); text-align: center; transition: border-color 0.2s, background 0.2s; }
+.nxpdf-drop.over { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxpdf-stack { position: relative; width: 120px; height: 120px; }
+.nxpdf-stack i { position: absolute; left: 30px; top: 6px; width: 64px; height: 90px; border-radius: 6px; background: #fdfdfb; box-shadow: 0 10px 22px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.08); transform-origin: 50% 100%; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxpdf-stack i:nth-child(1) { transform: rotate(-12deg) translateX(-12px); background: #f4f1ea; }
+.nxpdf-stack i:nth-child(2) { transform: rotate(7deg) translateX(10px); background: #eef1f5; }
+.nxpdf-stack i:nth-child(3)::before { content: ""; position: absolute; inset: 14px 10px auto; height: 44px; background: repeating-linear-gradient(180deg, #c9ced6 0 3px, transparent 3px 9px); }
+.nxpdf-drop.over .nxpdf-stack i:nth-child(1) { transform: rotate(-20deg) translateX(-24px); }
+.nxpdf-drop.over .nxpdf-stack i:nth-child(2) { transform: rotate(14deg) translateX(22px); }
+.nxpdf-drop p.big { margin: 0; font-size: clamp(20px, 3cqi, 28px); font-weight: 400; letter-spacing: -0.01em; }
+.nasx .nxpdf-drop p.sub { font-size: 14.5px; color: var(--nx-muted); max-width: 52ch; line-height: 1.6; }
+.nxpdf-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); cursor: pointer; }
+.nxpdf-try { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.nxpdf-try span { font-size: 13px; color: var(--nx-muted); align-self: center; }
+.nxpdf-guess { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 18px; width: min(100%, 620px); padding: 14px 16px 14px 18px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); text-align: left; box-shadow: var(--nx-sh-1); animation: nx-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxpdf-guess b { font-weight: 500; }
+.nasx .nxpdf-guess small { display: block; font-size: 13.5px; color: var(--nx-muted); margin-top: 2px; }
+.nxpdf-list { border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nasx .nxpdf-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 76px; padding: 12px 18px; border-top: 1px solid var(--nx-line); color: inherit; text-decoration: none; transition: background 0.15s; }
+.nasx .nxpdf-row:first-child { border-top: 0; }
+.nasx .nxpdf-row:hover { background: rgb(var(--nx-w) / 0.045); }
+.nasx .nxpdf-row:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.nxpdf-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxpdf-row b { display: block; font-weight: 500; font-size: 16px; }
+.nasx .nxpdf-row small { display: block; font-size: 13.5px; line-height: 1.5; color: var(--nx-muted); }
+.nxpdf-row .go { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+@container (max-width: 520px) { .nxpdf-row .go { display: none; } .nasx .nxpdf-row { grid-template-columns: 44px minmax(0, 1fr); padding: 12px 14px; } }
+
+/* ── หน้าเครื่องมือ ── */
+.nxpdf-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxpdf-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 14px; text-decoration: none; }
+.nasx .nxpdf-nav a:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxpdf-nav a[aria-current="page"] { background: rgb(var(--nx-w) / 0.08); border-color: var(--nx-line-hi); color: var(--nx-text); font-weight: 500; }
+.nxpdf-nav svg { width: 16px; height: 16px; }
+.nxpdf-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+@container (min-width: 900px) { .nxpdf-work { grid-template-columns: minmax(0, 1fr) 340px; } .nxpdf-side { position: sticky; top: 16px; } }
+.nxpdf-desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.nxpdf-dh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.nxpdf-add { display: inline-flex; align-items: center; gap: 8px; }
+
+/* แถบไฟล์ (รวมไฟล์) */
+.nxpdf-files { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nxpdf-file { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px 14px; min-height: 60px; padding: 8px 8px 8px 0; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; }
+.nxpdf-file > i { align-self: stretch; background: var(--c); }
+.nxpdf-file b { display: block; font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nasx .nxpdf-file small { display: block; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxpdf-file .n { font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpdf-mv { display: flex; gap: 2px; }
+.nasx .nxpdf-ib { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--nx-soft); }
+.nasx .nxpdf-ib:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nasx .nxpdf-ib:disabled { opacity: 0.35; cursor: default; }
+.nasx .nxpdf-ib.del:hover { color: var(--nx-crit); }
+.nxpdf-ib svg { width: 18px; height: 18px; }
+@container (max-width: 520px) { .nxpdf-file { grid-template-columns: 6px minmax(0, 1fr) auto auto; gap: 6px 4px; } .nxpdf-file .n { display: none; } .nxpdf-mv { gap: 0; } }
+
+/* ตารางภาพย่อหน้ากระดาษ — กระดาษสีขาวคงที่ทั้งสองโหมดสี (ของจริงบนโต๊ะ) */
+.nxpdf-pages { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 148px), 1fr)); gap: 18px 14px; padding: 18px; border-radius: 22px; background: rgb(var(--nx-w) / 0.035); border: 1px solid var(--nx-line); }
+.nxpdf-pg { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.nasx .nxpdf-sheet { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.414; padding: 0; border-radius: 4px; background: #fdfdfb; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px rgb(0 0 0 / 0.14); overflow: hidden; cursor: grab; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s, opacity 0.2s; }
+.nasx .nxpdf-sheet:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / 0.18), 0 14px 26px rgb(0 0 0 / 0.2); }
+.nasx .nxpdf-sheet:focus-visible { outline-offset: 3px; border-radius: 6px; }
+.nxpdf-sheet::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c, transparent); }
+.nxpdf-ink { position: absolute; inset: 10% 11%; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxpdf-ink .t { height: 7%; width: 62%; border-radius: 2px; background: #2d333c; }
+.nxpdf-ink .l { margin-top: 6%; height: 34%; background: repeating-linear-gradient(180deg, #c6cbd3 0 2px, transparent 2px 8px); }
+.nxpdf-ink .tb { margin-top: 8%; height: 28%; border: 1px solid #c6cbd3; background: repeating-linear-gradient(180deg, transparent 0 9px, #dde1e6 9px 10px), repeating-linear-gradient(90deg, transparent 0 32%, #dde1e6 32% calc(32% + 1px)); }
+.nxpdf-ink .sig { position: absolute; right: 0; bottom: 0; width: 34%; height: 7%; border-bottom: 1px solid #8a919b; }
+.nxpdf-ink.img { inset: 0; display: grid; place-items: center; }
+.nxpdf-photo { width: var(--w, 86%); aspect-ratio: var(--ar, 4 / 3); border-radius: 1px; background: var(--photo); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06); }
+.nxpdf-pg.sel .nxpdf-sheet { box-shadow: 0 0 0 3px var(--nx-info), 0 8px 18px rgb(0 0 0 / 0.14); }
+.nxpdf-pg.dim .nxpdf-sheet { opacity: 0.32; }
+.nxpdf-pg.drag { opacity: 0.4; }
+.nxpdf-pg.drop-before::before { content: ""; position: absolute; left: -9px; top: 0; bottom: 30px; width: 3px; border-radius: 2px; background: var(--nx-info); }
+.nxpdf-cap { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxpdf-cap span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpdf-cap b { color: var(--nx-text); font-weight: 500; }
+.nxpdf-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+.nxpdf-pg:hover .nxpdf-tools, .nxpdf-pg:focus-within .nxpdf-tools, .nxpdf-pg.sel .nxpdf-tools { opacity: 1; }
+@media (hover: none) { .nxpdf-tools { opacity: 1; } }
+.nasx .nxpdf-tools button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(15 20 30 / 0.78); color: #fff; backdrop-filter: blur(6px); }
+.nasx .nxpdf-tools button:hover { background: rgb(15 20 30 / 0.92); }
+.nxpdf-tools svg { width: 18px; height: 18px; }
+.nxpdf-check { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid #8a919b; background: rgb(255 255 255 / 0.9); display: grid; place-items: center; pointer-events: none; }
+.nxpdf-pg.sel .nxpdf-check { background: var(--nx-info); border-color: var(--nx-info); }
+.nxpdf-pg.sel .nxpdf-check::after { content: ""; width: 10px; height: 6px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.nxpdf-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14.5px; }
+.nxpdf-selbar span { flex: 1 1 auto; }
+.nasx .nxpdf-selbar button { min-height: 44px; padding: 0 14px; border-radius: 12px; color: inherit; font-size: 14px; }
+.nasx .nxpdf-selbar button:hover { background: rgb(255 255 255 / 0.12); }
+
+/* แผงผลลัพธ์ */
+.nxpdf-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); }
+.nxpdf-out { display: grid; gap: 4px; }
+.nxpdf-out p.k { margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxpdf-out p.v { margin: 0; font-size: clamp(28px, 4cqi, 36px); font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.nxpdf-out p.v small { font-size: 15px; font-weight: 400; color: var(--nx-muted); margin-left: 6px; }
+.nasx .nxpdf-out p.d { font-size: 13.5px; color: var(--nx-soft); }
+.nxpdf-f { display: grid; gap: 8px; }
+.nxpdf-f > span { font-size: 13px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxpdf-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxpdf-opt { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-soft); font-size: 14px; }
+.nasx .nxpdf-opt:hover { background: rgb(var(--nx-w) / 0.09); }
+.nasx .nxpdf-opt[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.nasx .nxpdf-in { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 15.5px; }
+.nasx .nxpdf-in[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxpdf-err { font-size: 13.5px; color: var(--nx-crit); font-weight: 500; }
+.nasx .nxpdf-hint { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxpdf-name { position: relative; }
+.nxpdf-name i { position: absolute; right: 12px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; color: var(--nx-muted); pointer-events: none; }
+.nxpdf-name .nxpdf-in { padding-right: 56px; }
+.nasx .nxpdf-save { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 15.5px; font-weight: 500; box-shadow: var(--nx-sh-btn); }
+.nasx .nxpdf-save:hover { opacity: 0.92; }
+.nxpdf-save svg { width: 18px; height: 18px; }
+.nxpdf-limits { margin: 0; padding: 14px 0 0; border-top: 1px solid var(--nx-line); list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxpdf-limits li::before { content: "·"; margin-right: 6px; }
+.nxpdf-toast { font-size: 14px; color: var(--nx-ok); font-weight: 500; }
+.nxpdf .nx-chip { display: inline-flex; align-items: center; gap: 8px; justify-self: start; }
+.nxpdf .nx-chip svg { width: 16px; height: 16px; }
+
+/* หน้ารวม: 3 กลุ่ม */
+.nxpdf-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@container (min-width: 1100px) { .nxpdf-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } .nxpdf-groups .nxpdf-row .go { display: none; } .nasx .nxpdf-groups .nxpdf-row { grid-template-columns: 44px minmax(0, 1fr); } }
+
+/* หน้ากระดาษที่ไม่ใช่ปุ่ม (ตัวอย่างลายน้ำ · แถบเลือกหน้า · พื้นที่วางกล่อง) */
+.nxpdf-sheet { container-type: inline-size; }
+.nasx .nxpdf-static, .nasx .nxpdf-bigsheet { cursor: default; }
+.nasx .nxpdf-static:hover, .nasx .nxpdf-bigsheet:hover { transform: none; }
+.nxpdf-big { display: grid; justify-items: center; padding: 22px; border-radius: 22px; background: rgb(var(--nx-w) / 0.035); border: 1px solid var(--nx-line); }
+.nxpdf-big .nxpdf-bigsheet { width: min(100%, 420px); }
+.nxpdf-mini { grid-template-columns: repeat(auto-fill, minmax(min(30%, 104px), 1fr)); }
+
+/* ลายน้ำ · เลขหน้า · หัวกระดาษ — ขนาดเทียบความกว้างกระดาษ (cqi) จึงย่อตามภาพย่อเอง */
+.nxpdf-wm { position: absolute; inset: 0; pointer-events: none; font-family: "Noto Sans Thai", var(--font-geist), sans-serif; color: #b32d2d; }
+.nxpdf-wm-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; white-space: nowrap; font-weight: 600; letter-spacing: 0.02em; }
+.nxpdf-wm-text.diag { rotate: -35deg; }
+.nxpdf-wm-text.corner { left: auto; right: 6%; top: 5%; translate: 0 0; padding: 0.15em 0.5em; border: 0.12em solid currentColor; border-radius: 0.2em; }
+.nxpdf-wm-text.s-s { font-size: 9cqi; } .nxpdf-wm-text.s-m { font-size: 13cqi; } .nxpdf-wm-text.s-l { font-size: 18cqi; }
+.nxpdf-wm-text.corner.s-s { font-size: 4.5cqi; } .nxpdf-wm-text.corner.s-m { font-size: 6cqi; } .nxpdf-wm-text.corner.s-l { font-size: 8cqi; }
+.nxpdf-wm-num { position: absolute; bottom: 3.5%; font-size: 3.6cqi; color: #3a4049; font-variant-numeric: tabular-nums; }
+.nxpdf-wm-num.bc { left: 50%; translate: -50% 0; } .nxpdf-wm-num.br { right: 7%; }
+.nxpdf-wm-head { position: absolute; top: 3%; left: 11%; right: 11%; font-size: 3.4cqi; color: #3a4049; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nasx .nxpdf-range { width: 100%; min-height: 44px; accent-color: var(--nx-text); }
+
+/* ตัวแก้ไขวางกล่อง */
+.nxpdf-ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; border-radius: 22px; background: rgb(var(--nx-w) / 0.035); border: 1px solid var(--nx-line); }
+@container (min-width: 700px) { .nxpdf-ed { grid-template-columns: 96px minmax(0, 1fr); } }
+.nxpdf-strip { list-style: none; display: flex; gap: 10px; overflow-x: auto; padding: 4px; }
+@container (min-width: 700px) { .nxpdf-strip { flex-direction: column; overflow: visible; } }
+.nasx .nxpdf-thumb { display: grid; gap: 4px; justify-items: center; width: 80px; min-height: 44px; padding: 4px; border-radius: 10px; color: var(--nx-muted); font-size: 13px; }
+.nasx .nxpdf-thumb:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxpdf-thumb.on { background: rgb(var(--nx-w) / 0.09); color: var(--nx-text); box-shadow: inset 0 0 0 2px var(--nx-info); }
+.nxpdf-thumb .nxpdf-sheet { width: 64px; }
+.nxpdf-thumb b { font-weight: 500; }
+.nxpdf-canvas { position: relative; justify-self: center; width: min(100%, 560px); touch-action: none; user-select: none; }
+.nxpdf-canvas.draw { cursor: crosshair; }
+.nxpdf-canvas .nxpdf-bigsheet { width: 100%; }
+.nasx .nxpdf-box { position: absolute; display: grid; place-items: center; padding: 0; border-radius: 2px; cursor: move; touch-action: none; }
+.nasx .nxpdf-box.redact { background: #0b0c0e; }
+/* กล่องเตี้ยได้ตามข้อมูลที่ปิด (บรรทัดเดียว ~2% ของหน้า) — ขยายพื้นที่แตะออกไปรอบกล่องแทนการบังคับสูง 44px */
+.nxpdf-box::after { content: ""; position: absolute; inset: -10px; }
+.nasx .nxpdf-box.sig, .nasx .nxpdf-box.stamp { background: transparent; box-shadow: inset 0 0 0 1px rgb(29 95 208 / 0.35); }
+.nasx .nxpdf-box.on, .nasx .nxpdf-box:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxpdf-box svg { width: 100%; height: 100%; stroke: #1b2a6b; stroke-width: 2.2; fill: none; }
+.nxpdf-box img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.nxpdf-stamp { display: grid; place-items: center; width: 100%; height: 100%; border: 0.35em solid #c0392b; border-radius: 50%; color: #c0392b; font-size: 3.2cqi; font-weight: 600; line-height: 1.15; text-align: center; rotate: -10deg; opacity: 0.85; }
+.nxpdf-stamp small { font-size: 0.75em; font-weight: 500; }
+.nxpdf-rz { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--nx-info); border: 2px solid #fff; cursor: nwse-resize; opacity: 0; }
+.nxpdf-box.on .nxpdf-rz, .nxpdf-box:focus-visible .nxpdf-rz { opacity: 1; }
+.nxpdf-box.on .nxpdf-rz::before { content: ""; position: absolute; inset: -13px; }
+.nxpdf-pad { width: 100%; aspect-ratio: 560 / 200; border-radius: 14px; background: #fdfdfb; box-shadow: inset 0 0 0 1px var(--nx-line-hi); touch-action: none; cursor: crosshair; }
+.nxpdf-warn { --bc: var(--nx-warn); }
+.nxpdf .nx-banner { justify-content: flex-start; text-align: left; align-items: flex-start; font-weight: 400; font-size: 14px; line-height: 1.55; }
+/*__PDF_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "โต๊ะจัดเอกสาร"</b> · ของจริงแยกเป็น 9 หน้า (หน้ารวม + 8 เครื่องมือ) — ปุ่มเส้นประด้านล่างสลับดูแต่ละหน้า · ไฟล์เป็นตัวอย่างจำลอง ของจริงอ่านไฟล์ที่คุณวางในเบราว์เซอร์ · <b>/organize</b> ลากสลับ เลือกหลายหน้า หมุน ลบ · <b>/split</b> ลองพิมพ์ <b>3-15</b> · <b>/sign</b> กด "เซ็นใหม่" แล้วเซ็นด้วยเมาส์ ลากลายเซ็นย้ายได้ · <b>/redact</b> ลากบนหน้ากระดาษเพื่อวาดกล่องดำ</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="mk-views" role="group" aria-label="หน้าใน mockup" id="views">
+    <button type="button" data-v="hub" aria-pressed="true">/tools/pdf</button>
+    <button type="button" data-v="merge" aria-pressed="false">/merge</button>
+    <button type="button" data-v="images" aria-pressed="false">/images</button>
+    <button type="button" data-v="organize" aria-pressed="false">/organize</button>
+    <button type="button" data-v="split" aria-pressed="false">/split</button>
+    <button type="button" data-v="toimage" aria-pressed="false">/to-image</button>
+    <button type="button" data-v="watermark" aria-pressed="false">/watermark</button>
+    <button type="button" data-v="sign" aria-pressed="false">/sign</button>
+    <button type="button" data-v="redact" aria-pressed="false">/redact</button>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxpdf nx-enter" id="app"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const P = {
+  merge: "M8 3h8l4 4v6M8 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M16 3v4h4M15 19h6M18 16v6",
+  images: "M4 5h16v14H4zM4 15l4-4 5 5M13 13l2-2 5 5M15 8.5a1.5 1.5 0 1 0 0 .01",
+  organize: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7",
+  split: "M6 3h12M6 21h12M6 9h12M6 15h12M3 12h18",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6",
+  rot: "M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4", del: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+  x: "M6 6l12 12M18 6L6 18", plus: "M12 5v14M5 12h14", save: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  toimage: "M8 3h8l4 4v4M16 3v4h4M4 14h9v7H4zM4 19l3-3 2 2 2-2 2 2",
+  watermark: "M8 3h8l4 4v14H4V3h4M16 3v4h4M8 17l8-8M9 21h6",
+  sign: "M3 17c3-1 4-6 6-6s1 5 3 5 3-3 5-3M3 21h18M16 4l4 4-7 7h-4v-4z",
+  redact: "M8 3h8l4 4v14H4V3h4M7 10h10v3H7zM7 16h6",
+  eraser: "M4 18l9-9 6 6-6 6H8zM12 21h9",
+};
+const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const TOOLS = [
+  { v: "merge", g: 0, name: "รวมไฟล์", what: "หลาย PDF → ไฟล์เดียว เรียงลำดับไฟล์ได้", eg: "เช่น รวมใบเสนอราคา 3 ร้านแนบใบขอซื้อ" },
+  { v: "images", g: 0, name: "รูปเป็น PDF", what: "รูป JPG/PNG → PDF หน้าละรูป ขนาด A4", eg: "เช่น รูปใบเสร็จหรือใบรับประกันที่ถ่ายจากมือถือ" },
+  { v: "toimage", g: 0, name: "PDF เป็นรูป", what: "แต่ละหน้า → JPG/PNG", eg: "เช่น ส่งหน้าใบเสนอราคาเป็นรูปทาง LINE" },
+  { v: "organize", g: 1, name: "จัดหน้า", what: "สลับลำดับ หมุน ลบหน้า ของไฟล์เดียว", eg: "เช่น หมุนหน้าที่สแกนกลับหัว ลบหน้าว่าง" },
+  { v: "split", g: 1, name: "แยก / ดึงหน้า", what: "เอาเฉพาะบางหน้า หรือแยกทุกหน้าเป็นไฟล์ละหน้า", eg: "เช่น ดึงหน้าสเปกเครื่องออกจากแคตตาล็อก 40 หน้า" },
+  { v: "watermark", g: 2, name: "ลายน้ำ + เลขหน้า", what: "ลายน้ำภาษาไทย เลขหน้า หัวกระดาษ", eg: "เช่น ประทับ \"สำเนา\" ก่อนส่งให้ร้าน" },
+  { v: "sign", g: 2, name: "ลายเซ็น / ตรา", what: "วาดลายเซ็นหรือวางรูปตราลงบนหน้า", eg: "เช่น เซ็นรับของในใบส่งของที่ร้านส่งมาเป็น PDF" },
+  { v: "redact", g: 2, name: "ปิดทับข้อมูล", what: "ปิดข้อมูลส่วนบุคคลแบบลบออกจริง", eg: "เช่น ปิดเลขบัตรประชาชนก่อนส่งเอกสารออกนอกองค์กร" },
+];
+const GROUPS = ["รวม · แปลง", "จัดหน้า", "ใส่ลงบนหน้า"];
+const SAFE = `<p class="nxpdf-safe">${ic("lock")}ไฟล์อยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ถูกส่งขึ้นเซิร์ฟเวอร์</p>`;
+
+// ── ตัวอย่างจำลอง ──
+const KINDS = ["doc", "table", "doc", "table", "doc", "doc", "table", "doc"];
+const PHOTOS = [
+  { name: "IMG_2041.jpg", kb: 2840, ar: "3 / 4", photo: "linear-gradient(160deg,#8a6b4e,#5c4532) ", land: false },
+  { name: "IMG_2042.jpg", kb: 3120, ar: "4 / 3", photo: "linear-gradient(200deg,#7d8590,#4b525c)", land: true },
+  { name: "ใบรับประกัน-จอ.png", kb: 910, ar: "3 / 4", photo: "linear-gradient(170deg,#e9e4d8,#cfc6b4)", land: false },
+];
+let S;
+function reset(v) {
+  let pid = 0;
+  const mkPages = (file, n, c) => Array.from({ length: n }, (_, i) => ({ id: ++pid, file, src: i + 1, c, kind: KINDS[(i + c) % KINDS.length], rot: 0 }));
+  if (v === "merge") {
+    const files = [{ id: 1, name: "ใบเสนอราคา-ร้านไอทีซิตี้.pdf", pages: 3, kb: 412, c: 0 }, { id: 2, name: "ใบเสนอราคา-บ.คอมเซ็นเตอร์.pdf", pages: 2, kb: 238, c: 1 }, { id: 3, name: "สเปกเครื่อง-Dell-OptiPlex.pdf", pages: 1, kb: 96, c: 2 }];
+    S = { v, files, sel: new Set(), name: "ใบเสนอราคา-รวม" };
+  } else if (v === "images") {
+    S = { v, imgs: PHOTOS.map((p, i) => ({ ...p, id: i + 1 })), orient: "auto", margin: "s", name: "ใบเสร็จ-26-ต.ค." };
+  } else if (v === "organize") {
+    S = { v, pages: mkPages("สแกน-สัญญาเช่าเครื่องถ่ายเอกสาร.pdf", 6, 3), sel: new Set(), name: "สัญญาเช่าเครื่องถ่ายเอกสาร" };
+    S.pages[2].rot = 180; S.pages[4].kind = "blank";
+  } else if (v === "split") {
+    S = { v, pages: mkPages("แคตตาล็อก-Hikvision-2026.pdf", 12, 1), range: "3-5,8", mode: "one", name: "แคตตาล็อก-หน้าที่เลือก" };
+  } else if (v === "toimage") {
+    S = { v, pages: mkPages("ใบเสนอราคา-ร้านไอทีซิตี้.pdf", 3, 0), fmt: "jpg", dpi: 150, range: "", name: "ใบเสนอราคา-ร้านไอทีซิตี้" };
+  } else if (v === "watermark") {
+    S = { v, pages: mkPages("ใบเสนอราคา-บ.คอมเซ็นเตอร์.pdf", 4, 1), text: "สำเนา", pos: "diag", alpha: 20, size: "l", num: true, numFmt: "full", numPos: "br", skipFirst: false, header: "", name: "ใบเสนอราคา-บ.คอมเซ็นเตอร์-สำเนา" };
+  } else if (v === "sign" || v === "redact") {
+    S = { v, pages: mkPages(v === "sign" ? "ใบส่งของ-ร้านไอทีซิตี้-IV2569-1042.pdf" : "ใบขอใช้สิทธิ์-FM-IT-01-สมชาย.pdf", 3, v === "sign" ? 0 : 2), cur: 0, boxes: [], allPages: false, pad: false, drawn: false, name: v === "sign" ? "ใบส่งของ-IV2569-1042-เซ็นรับ" : "ใบขอใช้สิทธิ์-ปิดข้อมูล" };
+    if (v === "sign") S.boxes.push({ id: 1, page: 0, kind: "sig", x: 58, y: 78, w: 28, h: 7 });
+    else S.boxes.push({ id: 1, page: 0, kind: "redact", x: 20, y: 31, w: 46, h: 4 }, { id: 2, page: 0, kind: "redact", x: 20, y: 40, w: 30, h: 4 });
+  } else S = { v: "hub", guess: null };
+  render();
+}
+
+/** ช่วงหน้า "3-5,8" → เลขหน้า (เริ่ม 1) — ของจริงอยู่ที่ src/lib/pdf-tools/page-range.pure.ts พร้อมเทสต์ */
+function parseRange(text, total) {
+  const out = new Set();
+  const parts = text.split(",").map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return { error: "ใส่เลขหน้า เช่น 1-3,5" };
+  for (const p of parts) {
+    const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(p);
+    if (!m) return { error: `อ่าน "${p}" ไม่ออก — ใช้ตัวเลข ขีด (-) และจุลภาค (,) เท่านั้น` };
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    if (a < 1 || b < 1) return { error: "เลขหน้าเริ่มที่ 1" };
+    if (a > b) return { error: `ช่วง ${p} กลับด้าน — ใส่เลขน้อยก่อน เช่น ${b}-${a}` };
+    if (b > total) return { error: `ไฟล์นี้มี ${total} หน้า แต่ช่วง ${p} ไปถึงหน้า ${b}` };
+    for (let i = a; i <= b; i++) out.add(i);
+  }
+  return { pages: [...out].sort((x, y) => x - y) };
+}
+
+const kb = (n) => (n >= 1024 ? (n / 1024).toLocaleString("th-TH", { maximumFractionDigits: 1 }) + " MB" : n + " KB");
+const sheet = (pg, opts = {}) => {
+  const ink = pg.kind === "blank" ? "" : pg.kind === "table" ? `<div class="t"></div><div class="l" style="height:18%"></div><div class="tb"></div><div class="sig"></div>` : `<div class="t"></div><div class="l"></div><div class="l" style="height:16%"></div><div class="sig"></div>`;
+  return `<button type="button" class="nxpdf-sheet" data-c="${pg.c}" draggable="true" data-page="${pg.id}" aria-label="${esc(opts.label)}" ${opts.pressed != null ? `aria-pressed="${opts.pressed}"` : ""}><span class="nxpdf-ink" style="transform:rotate(${pg.rot}deg)">${ink}</span>${opts.check ? `<span class="nxpdf-check" aria-hidden="true"></span>` : ""}</button>`;
+};
+// แถบบนหน้าเครื่องมือ: กลับหน้ารวม + เครื่องมือในกลุ่มเดียวกัน (ครบ 8 ตัวยาวเกินไป)
+const navHtml = (v) => { const g = TOOLS.find((t) => t.v === v).g; return `<nav class="nxpdf-nav" aria-label="เครื่องมือ PDF"><a href="#" data-go="hub">← เครื่องมือ PDF ทั้งหมด</a>${TOOLS.filter((t) => t.g === g).map((t) => `<a href="#" data-go="${t.v}" ${t.v === v ? 'aria-current="page"' : ""}>${ic(t.v)}${t.name}</a>`).join("")}</nav>`; };
+const saveBtn = (label) => `<button type="button" class="nxpdf-save" id="save">${ic("save")}${label}</button><p class="nxpdf-toast" id="toast" role="status"></p>`;
+const nameField = (suffix = ".pdf") => `<label class="nxpdf-f"><span>ชื่อไฟล์</span><span class="nxpdf-name"><input class="nxpdf-in" id="fname" value="${esc(S.name)}"><i>${suffix}</i></span></label>`;
+const LIMITS = `<ul class="nxpdf-limits"><li>PDF ที่ล็อกรหัสผ่านเปิดไม่ได้ — ปลดล็อกก่อนแล้วค่อยวาง</li><li>ไฟล์รวมเกินราว 150 MB เครื่องอาจช้าหรือค้าง</li><li>เครื่องมือนี้ไม่บีบอัดไฟล์</li></ul>`;
+
+function render() {
+  const app = $("app");
+  if (S.v === "hub") {
+    app.innerHTML = `
+      <section class="nxpdf-drop" id="drop" aria-label="วางไฟล์">
+        <div class="nxpdf-stack" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="big">ลากไฟล์ PDF หรือรูปมาวางที่นี่</p>
+        <p class="sub">ระบบดูจากไฟล์ที่วางแล้วพาไปเครื่องมือที่น่าจะใช้ — หรือเลือกเครื่องมือจากรายการด้านล่างเอง</p>
+        <label class="nxpdf-pick">เลือกไฟล์จากเครื่อง<input type="file" multiple accept="application/pdf,image/*" hidden></label>
+        ${S.guess ? `<div class="nxpdf-guess" role="status"><span><b>${S.guess.found}</b><small>${S.guess.why}</small></span><button type="button" class="nx-chip" data-go="${S.guess.v}">เปิด${TOOLS.find((t) => t.v === S.guess.v).name} →</button></div>` : `<div class="nxpdf-try"><span>ลองวางตัวอย่าง:</span><button type="button" class="nx-chip" data-try="pdfs">PDF 3 ไฟล์</button><button type="button" class="nx-chip" data-try="imgs">รูป 3 รูป</button><button type="button" class="nx-chip" data-try="one">PDF ไฟล์เดียว</button></div>`}
+        ${SAFE}
+      </section>
+      <div class="nxpdf-groups">${GROUPS.map((gl, gi) => `<section aria-labelledby="h-g${gi}" class="nxpdf-desk"><h2 id="h-g${gi}">${gl}</h2>
+        <div class="nxpdf-list">${TOOLS.filter((t) => t.g === gi).map((t) => `<a class="nxpdf-row" href="#" data-go="${t.v}"><span class="nxpdf-ico">${ic(t.v)}</span><span><b>${t.name}</b><small>${t.what} · ${t.eg}</small></span><span class="go">เปิด →</span></a>`).join("")}</div>
+      </section>`).join("")}</div>`;
+    return;
+  }
+  let desk = "", side = "";
+  if (S.v === "merge") {
+    const pages = S.files.flatMap((f) => Array.from({ length: f.pages }, (_, i) => ({ id: f.id * 100 + i, c: f.c, kind: KINDS[(i + f.c) % 8], rot: 0, cap: `${f.name}`, n: i + 1 })));
+    const total = pages.length, size = S.files.reduce((a, f) => a + f.kb, 0);
+    desk = `<div class="nxpdf-dh"><h2>ไฟล์ที่จะรวม เรียงตามลำดับนี้</h2><button type="button" class="nx-chip nxpdf-add">${ic("plus")}เพิ่มไฟล์</button></div>
+      <ol class="nxpdf-files">${S.files.map((f, i) => `<li class="nxpdf-file" data-c="${f.c}"><i aria-hidden="true"></i><span><b>${esc(f.name)}</b><small>${f.pages} หน้า · ${kb(f.kb)}</small></span><span class="nxpdf-mv"><button type="button" class="nxpdf-ib" data-mv="${f.id}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="เลื่อน ${esc(f.name)} ขึ้น">${ic("up")}</button><button type="button" class="nxpdf-ib" data-mv="${f.id}" data-d="1" ${i === S.files.length - 1 ? "disabled" : ""} aria-label="เลื่อน ${esc(f.name)} ลง">${ic("down")}</button></span><button type="button" class="nxpdf-ib del" data-rmf="${f.id}" aria-label="เอา ${esc(f.name)} ออก">${ic("x")}</button></li>`).join("")}</ol>
+      <h2>หน้าในไฟล์ที่ได้</h2>
+      <ol class="nxpdf-pages">${pages.map((p, i) => `<li class="nxpdf-pg">${sheet(p, { label: `หน้า ${i + 1} จาก ${p.cap}` })}<span class="nxpdf-cap"><span>${esc(p.cap)}</span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    side = `<div class="nxpdf-out"><p class="k">ได้ไฟล์เดียว</p><p class="v">${total}<small>หน้า</small></p><p class="d">จาก ${S.files.length} ไฟล์ · ราว ${kb(size)}</p></div>${nameField()}${saveBtn("รวมแล้วบันทึก PDF")}${SAFE}${LIMITS}`;
+  } else if (S.v === "images") {
+    const land = (im) => S.orient === "land" || (S.orient === "auto" && im.land);
+    const pad = { none: "0%", s: "6%", m: "12%" }[S.margin];
+    desk = `<div class="nxpdf-dh"><h2>รูป 1 รูป = 1 หน้า เรียงตามลำดับนี้</h2><button type="button" class="nx-chip nxpdf-add">${ic("plus")}เพิ่มรูป</button></div>
+      <ol class="nxpdf-pages">${S.imgs.map((im, i) => `<li class="nxpdf-pg"><button type="button" class="nxpdf-sheet" draggable="true" data-img="${im.id}" style="aspect-ratio:${land(im) ? "1.414 / 1" : "1 / 1.414"}" aria-label="หน้า ${i + 1}: ${esc(im.name)}"><span class="nxpdf-ink img" style="padding:${pad}"><span class="nxpdf-photo" style="--photo:${im.photo};--ar:${im.ar};--w:${im.land === land(im) ? "100%" : "70%"}"></span></span></button><span class="nxpdf-tools"><button type="button" data-rmi="${im.id}" aria-label="เอารูป ${esc(im.name)} ออก">${ic("del")}</button></span><span class="nxpdf-cap"><span>${esc(im.name)} · ${kb(im.kb)}</span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    side = `<div class="nxpdf-out"><p class="k">ได้ไฟล์เดียว</p><p class="v">${S.imgs.length}<small>หน้า A4</small></p><p class="d">ราว ${kb(S.imgs.reduce((a, x) => a + x.kb, 0))} (เท่าขนาดรูปเดิม ไม่บีบอัด)</p></div>
+      <div class="nxpdf-f"><span>แนวกระดาษ</span><div class="nxpdf-opts" role="group" aria-label="แนวกระดาษ">${[["auto", "ตามรูป"], ["port", "ตั้ง"], ["land", "นอน"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-orient="${k}" aria-pressed="${S.orient === k}">${l}</button>`).join("")}</div></div>
+      <div class="nxpdf-f"><span>ขอบกระดาษ</span><div class="nxpdf-opts" role="group" aria-label="ขอบกระดาษ">${[["none", "ไม่มี"], ["s", "แคบ"], ["m", "ปกติ"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-margin="${k}" aria-pressed="${S.margin === k}">${l}</button>`).join("")}</div><p class="nxpdf-hint">รูปถูกย่อให้พอดีหน้า ไม่ยืดและไม่ตัดขอบ</p></div>
+      ${nameField()}${saveBtn("บันทึกเป็น PDF")}${SAFE}${LIMITS}`;
+  } else if (S.v === "organize") {
+    const n = S.sel.size;
+    desk = `<div class="nxpdf-dh"><h2>${esc(S.pages[0]?.file ?? "")}</h2><span class="nxpdf-hint">ลากเพื่อสลับลำดับ · แตะเพื่อเลือกหลายหน้า</span></div>
+      ${n ? `<div class="nxpdf-selbar" role="toolbar" aria-label="หน้าที่เลือก"><span>เลือก ${n} หน้า</span><button type="button" data-bulk="rot">${"หมุน 90°"}</button><button type="button" data-bulk="del">ลบ</button><button type="button" data-bulk="clear">ยกเลิกเลือก</button></div>` : ""}
+      <ol class="nxpdf-pages">${S.pages.map((p, i) => `<li class="nxpdf-pg${S.sel.has(p.id) ? " sel" : ""}" data-pid="${p.id}">${sheet(p, { label: `หน้า ${i + 1} (เดิมหน้า ${p.src})${p.rot ? ` หมุน ${p.rot}°` : ""}`, pressed: S.sel.has(p.id), check: true })}<span class="nxpdf-tools"><button type="button" data-rot="${p.id}" aria-label="หมุนหน้า ${i + 1}">${ic("rot")}</button><button type="button" data-rmp="${p.id}" aria-label="ลบหน้า ${i + 1}">${ic("del")}</button></span><span class="nxpdf-cap"><span>${p.src !== i + 1 ? `เดิมหน้า ${p.src}` : p.kind === "blank" ? "หน้าว่าง?" : ""}${p.rot ? ` · ${p.rot}°` : ""}</span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    const changed = S.pages.some((p, i) => p.rot || p.src !== i + 1) || S.pages.length !== 6;
+    side = `<div class="nxpdf-out"><p class="k">ไฟล์ที่จะได้</p><p class="v">${S.pages.length}<small>หน้า</small></p><p class="d">${changed ? `เดิม 6 หน้า · ${6 - S.pages.length ? `ลบ ${6 - S.pages.length} หน้า · ` : ""}${S.pages.filter((p) => p.rot).length ? `หมุน ${S.pages.filter((p) => p.rot).length} หน้า` : "สลับลำดับแล้ว"}` : "ยังไม่ได้แก้อะไร"}</p></div>${nameField()}${saveBtn("บันทึก PDF ที่จัดแล้ว")}${SAFE}${LIMITS}`;
+  } else if (S.v === "split") {
+    const r = parseRange(S.range, S.pages.length);
+    const picked = new Set(r.pages ?? []);
+    const all = S.mode === "each";
+    desk = `<div class="nxpdf-dh"><h2>${esc(S.pages[0].file)} · ${S.pages.length} หน้า</h2><span class="nxpdf-hint">แตะหน้าเพื่อเพิ่ม/เอาออกจากช่วง</span></div>
+      <ol class="nxpdf-pages">${S.pages.map((p, i) => `<li class="nxpdf-pg${all || picked.has(i + 1) ? " sel" : r.pages ? " dim" : ""}">${sheet(p, { label: `หน้า ${i + 1}`, pressed: all || picked.has(i + 1), check: true })}<span class="nxpdf-cap"><span></span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    const cnt = all ? S.pages.length : r.pages?.length ?? 0;
+    side = `<div class="nxpdf-out"><p class="k">${all ? "ได้ไฟล์ละหน้า" : "ได้ไฟล์เดียว"}</p><p class="v">${all ? `${cnt}<small>ไฟล์ ใน .zip</small>` : r.error ? "—" : `${cnt}<small>หน้า</small>`}</p><p class="d">${all ? "ชื่อไฟล์ต่อท้ายด้วยเลขหน้า เช่น …-p03.pdf" : r.error ? "แก้ช่วงหน้าก่อน" : `หน้า ${S.range.replace(/\s/g, "")}`}</p></div>
+      <div class="nxpdf-f"><span>ต้องการ</span><div class="nxpdf-opts" role="group" aria-label="แบบที่ต้องการ"><button type="button" class="nxpdf-opt" data-mode="one" aria-pressed="${!all}">เฉพาะหน้าที่เลือก</button><button type="button" class="nxpdf-opt" data-mode="each" aria-pressed="${all}">แยกทุกหน้า</button></div></div>
+      ${all ? "" : `<label class="nxpdf-f"><span>หน้าที่ต้องการ</span><input class="nxpdf-in" id="range" value="${esc(S.range)}" inputmode="numeric" aria-invalid="${!!r.error}" aria-describedby="range-m"><span id="range-m" class="${r.error ? "nxpdf-err" : "nxpdf-hint"}">${r.error ? esc(r.error) : "เช่น 1-3,5 · ใช้ขีดสำหรับช่วง จุลภาคคั่นหลายช่วง"}</span></label>`}
+      ${nameField(all ? ".zip" : ".pdf")}${saveBtn(all ? "แยกแล้วบันทึก .zip" : "บันทึกหน้าที่เลือก")}${SAFE}${LIMITS}`;
+  }
+  if (S.v === "toimage") {
+    const r = S.range.trim() ? parseRange(S.range, S.pages.length) : { pages: S.pages.map((_, i) => i + 1) };
+    const picked = new Set(r.pages ?? []), n = picked.size;
+    const per = (S.fmt === "png" ? 3 : 1) * (S.dpi === 300 ? 900 : 260);
+    desk = `<div class="nxpdf-dh"><h2>${esc(S.pages[0].file)} · ${S.pages.length} หน้า</h2><span class="nxpdf-hint">แตะหน้าเพื่อเลือก · ไม่เลือก = ทุกหน้า</span></div>
+      <ol class="nxpdf-pages">${S.pages.map((p, i) => `<li class="nxpdf-pg${picked.has(i + 1) ? " sel" : " dim"}">${sheet(p, { label: `หน้า ${i + 1}`, pressed: picked.has(i + 1), check: true })}<span class="nxpdf-cap"><span>${picked.has(i + 1) ? `${esc(S.name)}-p${String(i + 1).padStart(2, "0")}.${S.fmt}` : ""}</span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    side = `<div class="nxpdf-out"><p class="k">ได้รูป</p><p class="v">${r.error ? "—" : n}<small>${n > 1 ? `รูป ใน .zip` : "รูป"}</small></p><p class="d">${r.error ? "แก้ช่วงหน้าก่อน" : `ราว ${kb(per * n)} · ${S.dpi} dpi`}</p></div>
+      <div class="nxpdf-f"><span>ชนิดไฟล์</span><div class="nxpdf-opts" role="group" aria-label="ชนิดไฟล์">${[["jpg", "JPG (ไฟล์เล็ก)"], ["png", "PNG (คมกว่า)"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-fmt="${k}" aria-pressed="${S.fmt === k}">${l}</button>`).join("")}</div></div>
+      <div class="nxpdf-f"><span>ความละเอียด</span><div class="nxpdf-opts" role="group" aria-label="ความละเอียด">${[[150, "150 dpi · ส่งแชต"], [300, "300 dpi · พิมพ์"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-dpi="${k}" aria-pressed="${S.dpi === k}">${l}</button>`).join("")}</div></div>
+      <label class="nxpdf-f"><span>หน้าที่ต้องการ</span><input class="nxpdf-in" id="range" value="${esc(S.range)}" placeholder="ทุกหน้า" inputmode="numeric" aria-invalid="${!!r.error}" aria-describedby="range-m"><span id="range-m" class="${r.error ? "nxpdf-err" : "nxpdf-hint"}">${r.error ? esc(r.error) : "เว้นว่าง = ทุกหน้า · เช่น 1,3"}</span></label>
+      ${nameField(n > 1 ? ".zip" : "." + S.fmt)}${saveBtn(n > 1 ? "แปลงแล้วบันทึก .zip" : "แปลงแล้วบันทึกรูป")}${SAFE}${LIMITS}`;
+  } else if (S.v === "watermark") {
+    const total = S.pages.length;
+    const over = (i) => {
+      const num = S.num && !(S.skipFirst && i === 0) ? `<span class="nxpdf-wm-num ${S.numPos}">${S.numFmt === "full" ? `หน้า ${i + 1}/${total}` : i + 1}</span>` : "";
+      return `<span class="nxpdf-wm" aria-hidden="true">${S.header ? `<span class="nxpdf-wm-head">${esc(S.header)}</span>` : ""}${S.text ? `<span class="nxpdf-wm-text ${S.pos} s-${S.size}" style="opacity:${S.alpha / 100}">${esc(S.text)}</span>` : ""}${num}</span>`;
+    };
+    desk = `<div class="nxpdf-dh"><h2>${esc(S.pages[0].file)} · ${total} หน้า</h2><span class="nxpdf-hint">ตัวอย่างหน้าแรก — ทุกหน้าได้แบบเดียวกัน</span></div>
+      <div class="nxpdf-big"><span class="nxpdf-sheet nxpdf-bigsheet" data-c="${S.pages[0].c}">${sheet(S.pages[0], { label: "" }).replace(/^<button[^>]*>|<\/button>$/g, "")}${over(0)}</span></div>
+      <ol class="nxpdf-pages nxpdf-mini">${S.pages.map((p, i) => `<li class="nxpdf-pg"><span class="nxpdf-sheet nxpdf-static" data-c="${p.c}">${sheet(p, { label: "" }).replace(/^<button[^>]*>|<\/button>$/g, "")}${over(i)}</span><span class="nxpdf-cap"><span></span><b>${i + 1}</b></span></li>`).join("")}</ol>`;
+    side = `<div class="nxpdf-out"><p class="k">ใส่ทุกหน้า</p><p class="v">${total}<small>หน้า</small></p><p class="d">${[S.text && `ลายน้ำ "${esc(S.text)}"`, S.num && "เลขหน้า", S.header && "หัวกระดาษ"].filter(Boolean).join(" · ") || "ยังไม่ได้ใส่อะไร"}</p></div>
+      <div class="nxpdf-f"><span id="wm-l">ลายน้ำ</span><div class="nxpdf-opts" role="group" aria-label="ลายน้ำสำเร็จรูป">${["สำเนา", "ใช้ภายในเท่านั้น", "ยกเลิก"].map((t) => `<button type="button" class="nxpdf-opt" data-wm="${t}" aria-pressed="${S.text === t}">${t}</button>`).join("")}</div><input class="nxpdf-in" id="wmtext" value="${esc(S.text)}" placeholder="หรือพิมพ์เอง — เว้นว่าง = ไม่ใส่ลายน้ำ" aria-labelledby="wm-l"></div>
+      <div class="nxpdf-f"><span>ตำแหน่ง · ขนาด</span><div class="nxpdf-opts" role="group" aria-label="ตำแหน่งลายน้ำ">${[["diag", "กลางเฉียง"], ["corner", "มุมบนขวา"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-wpos="${k}" aria-pressed="${S.pos === k}">${l}</button>`).join("")}${[["s", "เล็ก"], ["m", "กลาง"], ["l", "ใหญ่"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-wsize="${k}" aria-pressed="${S.size === k}">${l}</button>`).join("")}</div></div>
+      <label class="nxpdf-f"><span>ความเข้ม ${S.alpha}%</span><input type="range" class="nxpdf-range" id="alpha" min="5" max="60" step="5" value="${S.alpha}"></label>
+      <div class="nxpdf-f"><span>เลขหน้า</span><div class="nxpdf-opts" role="group" aria-label="เลขหน้า"><button type="button" class="nxpdf-opt" data-num="toggle" aria-pressed="${S.num}">${S.num ? "ใส่เลขหน้า" : "ไม่ใส่"}</button>${S.num ? [["full", `หน้า 1/${total}`], ["n", "1"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-nfmt="${k}" aria-pressed="${S.numFmt === k}">${l}</button>`).join("") + [["bc", "ล่างกลาง"], ["br", "ล่างขวา"]].map(([k, l]) => `<button type="button" class="nxpdf-opt" data-npos="${k}" aria-pressed="${S.numPos === k}">${l}</button>`).join("") + `<button type="button" class="nxpdf-opt" data-skip="1" aria-pressed="${S.skipFirst}">ข้ามหน้าแรก</button>` : ""}</div></div>
+      <label class="nxpdf-f"><span>หัวกระดาษ (ถ้ามี)</span><input class="nxpdf-in" id="header" value="${esc(S.header)}" placeholder="เช่น เลขที่ใบขอซื้อ PR2569-0142"></label>
+      ${nameField()}${saveBtn("ใส่แล้วบันทึก PDF")}${SAFE}${LIMITS}`;
+  } else if (S.v === "sign" || S.v === "redact") {
+    const red = S.v === "redact";
+    const onPage = S.boxes.filter((b) => b.page === S.cur || (!red && S.allPages));
+    const pagesWith = [...new Set(S.boxes.map((b) => b.page))].sort((a, b) => a - b);
+    const boxHtml = (b) => `<button type="button" class="nxpdf-box ${b.kind}${b.id === S.selBox ? " on" : ""}" data-box="${b.id}" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%" aria-label="${red ? "กล่องปิดทับ" : b.kind === "stamp" ? "ตรา" : "ลายเซ็น"} ${b.id} — ลูกศรเลื่อน Delete ลบ">${b.kind === "sig" ? (S.sigUrl ? `<img src="${S.sigUrl}" alt="">` : `<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M4 22c8-14 14-16 16-8s-4 12 2 6 10-16 14-10-2 12 4 8 8-10 14-8 4 6 10 2 12-6 18-4M70 26h44"/></svg>`) : b.kind === "stamp" ? `<span class="nxpdf-stamp">ได้รับแล้ว<br><small>IT · SEMed</small></span>` : ""}<span class="nxpdf-rz" data-rz="${b.id}" aria-hidden="true"></span></button>`;
+    desk = `<div class="nxpdf-dh"><h2>${esc(S.pages[0].file)}</h2><span class="nxpdf-hint">${red ? "ลากบนหน้ากระดาษเพื่อวาดกล่อง · ลากกล่องเพื่อย้าย มุมขวาล่างเพื่อย่อขยาย" : "ลากเพื่อย้าย มุมขวาล่างเพื่อย่อขยาย"} · เลือกกล่องแล้วใช้ลูกศรได้</span></div>
+      <div class="nxpdf-ed">
+        <ol class="nxpdf-strip" aria-label="เลือกหน้า">${S.pages.map((p, i) => `<li><button type="button" class="nxpdf-thumb${i === S.cur ? " on" : ""}" data-cur="${i}" aria-label="หน้า ${i + 1}${S.boxes.some((b) => b.page === i) ? (red ? " มีกล่องปิดทับ" : " มีลายเซ็น") : ""}" aria-current="${i === S.cur}"><span class="nxpdf-sheet nxpdf-static" data-c="${p.c}">${sheet(p, { label: "" }).replace(/^<button[^>]*>|<\/button>$/g, "")}</span><b>${i + 1}${S.boxes.some((b) => b.page === i) ? " •" : ""}</b></button></li>`).join("")}</ol>
+        <div class="nxpdf-canvas${red ? " draw" : ""}" id="canvas"><span class="nxpdf-sheet nxpdf-bigsheet" data-c="${S.pages[S.cur].c}">${sheet(S.pages[S.cur], { label: "" }).replace(/^<button[^>]*>|<\/button>$/g, "")}</span>${onPage.map(boxHtml).join("")}</div>
+      </div>`;
+    if (red) {
+      side = `<div class="nxpdf-out"><p class="k">ปิดทับ</p><p class="v">${S.boxes.length}<small>จุด</small></p><p class="d">${pagesWith.length ? `ใน ${pagesWith.length} หน้า (หน้า ${pagesWith.map((x) => x + 1).join(", ")})` : "ยังไม่มีกล่อง"}</p></div>
+        <div class="nx-banner nxpdf-warn"><span>หน้าที่มีกล่อง${pagesWith.length ? ` (หน้า ${pagesWith.map((x) => x + 1).join(", ")})` : ""} จะถูกแปลงเป็นรูป — ข้อความใต้กล่องถูกลบออกจริง คัดลอกหรือค้นหาไม่ได้ และค้นหาข้อความอื่นในหน้านั้นไม่ได้ด้วย · หน้าอื่นคงเดิม</span></div>
+        ${S.selBox ? `<button type="button" class="nx-chip" data-delbox="${S.selBox}">${ic("del")}ลบกล่องที่เลือก</button>` : ""}
+        ${nameField()}${saveBtn("ปิดทับแล้วบันทึก PDF")}${SAFE}${LIMITS}`;
+    } else {
+      side = `<div class="nxpdf-out"><p class="k">วางแล้ว</p><p class="v">${S.boxes.length}<small>จุด</small></p><p class="d">${S.allPages ? `ทุกหน้า (${S.pages.length} หน้า)` : pagesWith.length ? `หน้า ${pagesWith.map((x) => x + 1).join(", ")}` : "ยังไม่ได้วาง"}</p></div>
+        <div class="nxpdf-f"><span>ลายเซ็น</span>
+          ${S.pad ? `<canvas class="nxpdf-pad" id="pad" width="560" height="200" aria-label="แผ่นเซ็นชื่อ — ใช้นิ้วหรือเมาส์เซ็น"></canvas><div class="nxpdf-opts"><button type="button" class="nxpdf-opt" data-pad="clear">ล้าง</button><button type="button" class="nxpdf-opt" data-pad="use" aria-pressed="true">ใช้ลายเซ็นนี้</button><button type="button" class="nxpdf-opt" data-pad="cancel">ยกเลิก</button></div>`
+            : `<div class="nxpdf-opts"><button type="button" class="nxpdf-opt" data-add="sig">+ วางลายเซ็น</button><button type="button" class="nxpdf-opt" data-pad="open">เซ็นใหม่</button><button type="button" class="nxpdf-opt" data-add="stamp">+ วางตรา (รูป PNG)</button></div><p class="nxpdf-hint">ลายเซ็นอยู่แค่ในหน้านี้ ไม่ถูกเก็บไว้ในระบบ</p>`}</div>
+        <div class="nxpdf-f"><span>วางที่</span><div class="nxpdf-opts" role="group" aria-label="วางที่"><button type="button" class="nxpdf-opt" data-all="0" aria-pressed="${!S.allPages}">หน้าที่วางไว้</button><button type="button" class="nxpdf-opt" data-all="1" aria-pressed="${S.allPages}">ทุกหน้า ตำแหน่งเดียวกัน</button></div></div>
+        ${S.selBox ? `<button type="button" class="nx-chip" data-delbox="${S.selBox}">${ic("del")}เอาออก</button>` : ""}
+        ${nameField()}${saveBtn("วางแล้วบันทึก PDF")}${SAFE}${LIMITS}`;
+    }
+  }
+  app.innerHTML = `${navHtml(S.v)}<div class="nxpdf-work"><section class="nxpdf-desk" aria-label="หน้ากระดาษ">${desk}</section><aside class="nxpdf-side" aria-label="ผลลัพธ์">${side}</aside></div>`;
+}
+
+// ── การกด ──
+let dragId = null;
+$("app").addEventListener("click", (e) => {
+  const t = e.target.closest("button, a"); if (!t) return;
+  if (t.dataset.go) { e.preventDefault(); return show(t.dataset.go); }
+  if (t.dataset.try) {
+    const g = { pdfs: { v: "merge", found: "เจอ PDF 3 ไฟล์", why: "หลายไฟล์ PDF — น่าจะอยากรวมเป็นไฟล์เดียว" }, imgs: { v: "images", found: "เจอรูป 3 รูป", why: "รูปภาพ — ทำเป็น PDF หน้าละรูป" }, one: { v: "organize", found: "เจอ PDF 1 ไฟล์ (12 หน้า)", why: "ไฟล์เดียว — จัดหน้า หรือจะดึงบางหน้าออกก็ได้ (แยก / ดึงหน้า)" } }[t.dataset.try];
+    S.guess = g; $("drop").classList.add("over"); setTimeout(() => { render(); }, 260); return;
+  }
+  if (t.dataset.mv) { const i = S.files.findIndex((f) => f.id === +t.dataset.mv), j = i + +t.dataset.d; [S.files[i], S.files[j]] = [S.files[j], S.files[i]]; return render(); }
+  if (t.dataset.rmf) { S.files = S.files.filter((f) => f.id !== +t.dataset.rmf); return render(); }
+  if (t.dataset.rmi) { S.imgs = S.imgs.filter((f) => f.id !== +t.dataset.rmi); return render(); }
+  if (t.dataset.orient) { S.orient = t.dataset.orient; return render(); }
+  if (t.dataset.margin) { S.margin = t.dataset.margin; return render(); }
+  if (t.dataset.mode) { S.mode = t.dataset.mode; return render(); }
+  if (t.dataset.rot) { const p = S.pages.find((x) => x.id === +t.dataset.rot); p.rot = (p.rot + 90) % 360; return render(); }
+  if (t.dataset.rmp) { S.pages = S.pages.filter((x) => x.id !== +t.dataset.rmp); S.sel.delete(+t.dataset.rmp); return render(); }
+  if (t.dataset.bulk) {
+    if (t.dataset.bulk === "rot") S.pages.forEach((p) => { if (S.sel.has(p.id)) p.rot = (p.rot + 90) % 360; });
+    if (t.dataset.bulk === "del") S.pages = S.pages.filter((p) => !S.sel.has(p.id));
+    S.sel.clear(); return render();
+  }
+  if (t.classList.contains("nxpdf-sheet") && t.dataset.page && S.v === "organize") { const id = +t.dataset.page; S.sel.has(id) ? S.sel.delete(id) : S.sel.add(id); return render(); }
+  if (t.classList.contains("nxpdf-sheet") && ((S.v === "split" && S.mode === "one") || S.v === "toimage")) {
+    const n = [...t.closest(".nxpdf-pages").children].indexOf(t.closest(".nxpdf-pg")) + 1;
+    const r = parseRange(S.range, S.pages.length); const set = new Set(S.range.trim() ? r.pages ?? [] : []);
+    set.has(n) ? set.delete(n) : set.add(n);
+    S.range = compress([...set].sort((a, b) => a - b)); return render();
+  }
+  const d = t.dataset;
+  if (d.fmt) { S.fmt = d.fmt; return render(); }
+  if (d.dpi) { S.dpi = +d.dpi; return render(); }
+  if (d.wm) { S.text = d.wm; return render(); }
+  if (d.wpos) { S.pos = d.wpos; return render(); }
+  if (d.wsize) { S.size = d.wsize; return render(); }
+  if (d.num) { S.num = !S.num; return render(); }
+  if (d.nfmt) { S.numFmt = d.nfmt; return render(); }
+  if (d.npos) { S.numPos = d.npos; return render(); }
+  if (d.skip) { S.skipFirst = !S.skipFirst; return render(); }
+  if (d.cur) { S.cur = +d.cur; S.selBox = null; return render(); }
+  if (d.all) { S.allPages = d.all === "1"; return render(); }
+  if (d.delbox) { S.boxes = S.boxes.filter((b) => b.id !== +d.delbox); S.selBox = null; return render(); }
+  if (d.add) { const id = Math.max(0, ...S.boxes.map((b) => b.id)) + 1; S.boxes.push(d.add === "stamp" ? { id, page: S.cur, kind: "stamp", x: 62, y: 62, w: 24, h: 14 } : { id, page: S.cur, kind: "sig", x: 36, y: 70, w: 28, h: 7 }); S.selBox = id; return render(); }
+  if (d.pad === "open") { S.pad = true; render(); return initPad(); }
+  if (d.pad === "cancel") { S.pad = false; return render(); }
+  if (d.pad === "clear") { const c = $("pad"); c.getContext("2d").clearRect(0, 0, c.width, c.height); return; }
+  if (d.pad === "use") { S.sigUrl = $("pad").toDataURL("image/png"); S.pad = false; if (!S.boxes.some((b) => b.kind === "sig")) { S.boxes.push({ id: Math.max(0, ...S.boxes.map((b) => b.id)) + 1, page: S.cur, kind: "sig", x: 36, y: 70, w: 28, h: 7 }); } return render(); }
+  if (t.id === "save") { $("toast").textContent = S.v === "split" && S.mode === "each" ? "บันทึกแล้ว — เบราว์เซอร์ดาวน์โหลด .zip ให้" : "บันทึกแล้ว — เบราว์เซอร์ดาวน์โหลดไฟล์ให้"; }
+});
+function compress(nums) { const out = []; for (let i = 0; i < nums.length; i++) { let j = i; while (nums[j + 1] === nums[j] + 1) j++; out.push(j > i ? `${nums[i]}-${nums[j]}` : `${nums[i]}`); i = j; } return out.join(","); }
+const KEEP = { range: "range", wmtext: "text", header: "header" };
+$("app").addEventListener("input", (e) => {
+  const id = e.target.id;
+  if (KEEP[id]) { S[KEEP[id]] = e.target.value; const pos = e.target.selectionStart; render(); const el = $(id); el.focus(); el.setSelectionRange(pos, pos); }
+  if (id === "alpha") { S.alpha = +e.target.value; render(); $("alpha").focus(); }
+  if (id === "fname") S.name = e.target.value;
+});
+
+// ── ตัวแก้ไขวางกล่อง (ลายเซ็น / ปิดทับ) — พิกัดเป็น % ของหน้า (ของจริง: src/lib/pdf-tools/placement.pure.ts แปลงเป็นพิกัด PDF) ──
+let drag = null;
+const pct = (e, cv) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }; };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+$("app").addEventListener("pointerdown", (e) => {
+  const cv = e.target.closest("#canvas"); if (!cv) return;
+  const p = pct(e, cv);
+  const rz = e.target.closest("[data-rz]"), bx = e.target.closest("[data-box]");
+  if (rz) { const b = S.boxes.find((x) => x.id === +rz.dataset.rz); drag = { type: "rz", b, p0: p, w0: b.w, h0: b.h }; }
+  else if (bx) { const b = S.boxes.find((x) => x.id === +bx.dataset.box); S.selBox = b.id; drag = { type: "mv", b, p0: p, x0: b.x, y0: b.y }; }
+  else if (S.v === "redact") { const id = Math.max(0, ...S.boxes.map((b) => b.id)) + 1; const b = { id, page: S.cur, kind: "redact", x: p.x, y: p.y, w: 0.1, h: 0.1 }; S.boxes.push(b); S.selBox = id; drag = { type: "new", b, p0: p }; render(); }
+  else { S.selBox = null; render(); return; }
+  cv.setPointerCapture(e.pointerId); e.preventDefault();
+});
+$("app").addEventListener("pointermove", (e) => {
+  if (!drag) return; const cv = $("canvas"); const p = pct(e, cv), b = drag.b;
+  if (drag.type === "mv") { b.x = clamp(drag.x0 + p.x - drag.p0.x, 0, 100 - b.w); b.y = clamp(drag.y0 + p.y - drag.p0.y, 0, 100 - b.h); }
+  if (drag.type === "rz") { b.w = clamp(drag.w0 + p.x - drag.p0.x, 3, 100 - b.x); b.h = clamp(drag.h0 + p.y - drag.p0.y, 2, 100 - b.y); }
+  if (drag.type === "new") { b.x = Math.min(p.x, drag.p0.x); b.y = Math.min(p.y, drag.p0.y); b.w = Math.abs(p.x - drag.p0.x); b.h = Math.abs(p.y - drag.p0.y); }
+  const el = cv.querySelector(`[data-box="${b.id}"]`); if (el) Object.assign(el.style, { left: b.x + "%", top: b.y + "%", width: b.w + "%", height: b.h + "%" });
+});
+$("app").addEventListener("pointerup", () => {
+  if (!drag) return;
+  if (drag.type === "new" && (drag.b.w < 2 || drag.b.h < 1)) { S.boxes = S.boxes.filter((x) => x !== drag.b); S.selBox = null; }
+  drag = null; render();
+  const sel = S.selBox && document.querySelector(`[data-box="${S.selBox}"]`); if (sel) sel.focus({ preventScroll: true });
+});
+$("app").addEventListener("keydown", (e) => {
+  const bx = e.target.closest("[data-box]"); if (!bx) return;
+  const b = S.boxes.find((x) => x.id === +bx.dataset.box), step = e.shiftKey ? 5 : 1;
+  const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv) { b.x = clamp(b.x + mv[0], 0, 100 - b.w); b.y = clamp(b.y + mv[1], 0, 100 - b.h); }
+  else if (e.key === "Delete" || e.key === "Backspace") { S.boxes = S.boxes.filter((x) => x !== b); S.selBox = null; }
+  else return;
+  e.preventDefault(); S.selBox = S.boxes.includes(b) ? b.id : null; render();
+  const el = document.querySelector(`[data-box="${b.id}"]`); if (el) el.focus();
+});
+function initPad() {
+  const c = $("pad"), ctx = c.getContext("2d"); let on = false;
+  ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#1b2a6b";
+  const at = (e) => { const r = c.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * c.width, ((e.clientY - r.top) / r.height) * c.height]; };
+  c.addEventListener("pointerdown", (e) => { on = true; c.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...at(e)); });
+  c.addEventListener("pointermove", (e) => { if (!on) return; ctx.lineTo(...at(e)); ctx.stroke(); });
+  c.addEventListener("pointerup", () => { on = false; });
+}
+// ลากสลับลำดับ (จัดหน้า · รูปเป็น PDF) — ของจริงรองรับคีย์บอร์ดด้วย (เลือกหน้าแล้ว Alt+ลูกศร)
+$("app").addEventListener("dragstart", (e) => { const s = e.target.closest(".nxpdf-sheet"); if (!s || !(S.v === "organize" || S.v === "images")) return e.preventDefault(); dragId = s.dataset.page ? +s.dataset.page : +s.dataset.img; s.closest(".nxpdf-pg").classList.add("drag"); e.dataTransfer.effectAllowed = "move"; });
+$("app").addEventListener("dragover", (e) => { const li = e.target.closest(".nxpdf-pg"); if (!li || dragId == null) return; e.preventDefault(); document.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before")); li.classList.add("drop-before"); });
+$("app").addEventListener("drop", (e) => {
+  const li = e.target.closest(".nxpdf-pg"); if (!li || dragId == null) return; e.preventDefault();
+  const list = S.v === "organize" ? S.pages : S.imgs;
+  const to = [...li.parentElement.children].indexOf(li), from = list.findIndex((x) => x.id === dragId);
+  const [m] = list.splice(from, 1); list.splice(from < to ? to - 1 : to, 0, m); dragId = null; render();
+});
+$("app").addEventListener("dragend", () => { dragId = null; document.querySelectorAll(".drag,.drop-before").forEach((x) => x.classList.remove("drag", "drop-before")); });
+
+function show(v) { $("views").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); reset(v); }
+$("views").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.v); });
+const R = document.documentElement;
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true));
+$("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme");
+mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+reset("hub");
+</script>
