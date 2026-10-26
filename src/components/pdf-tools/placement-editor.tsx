@@ -31,7 +31,10 @@ export function PlacementEditor({
 }) {
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const [live, setLive] = useState<PlacedBox | null>(null);
+  const [live, setLiveState] = useState<PlacedBox | null>(null);
+  // ค่าล่าสุดเก็บใน ref ด้วย — ลากเร็วจนปล่อยเมาส์ก่อน React วาดใหม่ up() ต้องเห็นตำแหน่งสุดท้าย ไม่ใช่ของรอบก่อน
+  const liveRef = useRef<PlacedBox | null>(null);
+  const setLive = (b: PlacedBox | null) => { liveRef.current = b; setLiveState(b); };
   const shown = boxes.filter((b) => (showOnPage ? showOnPage(b, page) : b.page === page));
 
   const pct = (e: PointerEvent) => {
@@ -74,8 +77,11 @@ export function PlacementEditor({
       : { ...s, x: Math.min(p.x, d.px), y: Math.min(p.y, d.py), w: Math.abs(p.x - d.px), h: Math.abs(p.y - d.py) };
     setLive(next);
   }
-  function up() {
+  function up(e: PointerEvent<HTMLDivElement>) {
+    // คิดตำแหน่งจากจุดที่ปล่อยด้วย — บางอุปกรณ์ส่งแค่กดกับปล่อย ไม่มี pointermove ระหว่างทาง
+    if (drag.current && e.type === "pointerup") move(e);
     const d = drag.current;
+    const live = liveRef.current;
     drag.current = null;
     if (!d || !live) { setLive(null); return; }
     if (d.kind === "draw") {
