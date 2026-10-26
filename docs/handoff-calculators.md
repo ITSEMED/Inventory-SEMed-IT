@@ -36,3 +36,15 @@
 - กราฟวาดตามความกว้างจริงของกล่อง (`ResizeObserver`) ไม่ย่อด้วย viewBox เพราะตัวอักษรบนแกนจะเล็กกว่า 13px บนจอแคบ
 - ลิงก์ไปหน้า RAID: ปุ่มใต้ตัวเลขส่ง `?need=` · แถวคำแนะนำดิสก์ส่งชุดดิสก์นั้นครบ (`buildRaidShareQuery`: ทนพัง 2 ลูก = RAID 6 · ทนพัง 1 ลูก = RAID 5 หรือ RAID 1 ถ้า 2 ช่อง) · `need` ปัดลง 2 ตำแหน่ง ไม่งั้นชุดที่พอแบบพอดีขึ้นว่าขาด 0.01 TB ที่หน้า RAID
 - สูตร `calcBackup` / `recommendDrives` ตรวจแล้ว ไม่พบจุดผิด (ขนาดสำเนาทุกชุดคิดจากขนาดข้อมูลปลายแผน = เผื่อไว้ทางมาก ตั้งใจ)
+
+## คำนวณพื้นที่เก็บภาพ CCTV — `/tools/cctv-calculator` (แบบ B "แถบเล่นภาพย้อนหลัง" ผู้ใช้เลือก 2569-10-26)
+
+- แบบ: `docs/mockups/cctv-calculator-nx-minimal-b.html` (แบบ A "ผนังจอ NVR" ที่ไม่ได้เลือก: `cctv-calculator-nx-minimal.html`) · spec ระลอก 1 ทั้งชุด: `docs/superpowers/specs/2026-10-26-it-tools-wave1-design.md`
+- ตัวย่อ class `nxcc-` · CSS `src/components/storage/nx-cctv-calculator.css` · import `nx-raid-calculator.css` → `nx-backup-calculator.css` → ไฟล์นี้ (ใช้ `.nxrd`, `.nxrd-opt`, `.nxbk-box`, `.nxbk-go`, `.nxbk-col` ร่วม)
+- ทำตาม Hikvision Storage and Network Calculator ให้ตัวเลขตรงกัน — สูตร `src/lib/storage-calc/cctv.ts` (`presetKbps`, `retentionDays`, `requiredTb`, `nvrIncomingClass`) · เทสต์ใช้ตัวเลขที่อ่านจากหน้า Hikvision จริง **ห้ามแก้ตัวเลขในเทสต์ให้ผ่าน** ถ้าสูตรเปลี่ยนต้องกลับไปเทียบกับ Hikvision ก่อน
+- หน่วยแบบ Hikvision: 1 Kbps = 1,000 บิต/วินาที · 1 TB = 10^12 ไบต์ · วันปัดลง · ที่ 12 fps Hikvision แสดง 37 วัน สูตรได้ 38 (หน้าของเขาเองไม่สอดคล้อง ยอมรับ)
+- ตาราง bitrate `CCTV_BITRATE_PRESETS` คัด 8 ความละเอียด × 4 codec จากตารางของ Hikvision ที่ 25/20/15/12.5/10 fps · PAL อย่างเดียว (ไม่ทำ NTSC)
+- "วันนี้" บนแถบเวลามาจาก server (`todayISOInThailand()`) จัดรูปวันที่ด้วย `timeZone: "UTC"` บนวันที่ที่สร้างจาก ISO — อย่าเปลี่ยนเป็น `new Date()` ฝั่ง client
+- ลิงก์แชร์ `cctv-share.ts`: `m` โหมด · `disk` · `keep` · `ku` หน่วย (1/7/30) · `h` ชั่วโมง · `g` ต่อกลุ่ม `จำนวน~codec~ความละเอียด~fps~bitrate(a = ค่าแนะนำ)~ชื่อ`
+- ปุ่ม "ดึงจำนวนกล้องจากทะเบียน" (`src/lib/actions/cctv-calculator.ts`, `requireCap("asset:view")`, อ่านอย่างเดียว): นับหมวด 12 ที่ active แยกสาขา ตัดรายการที่ `itemType` มีคำว่า NVR — **ทะเบียน ณ 2569-10-26 มี 12 รายการ ลาดกระบังทั้งหมด ไม่มีรายการไหนกรอกชนิด** ผู้ใช้จะเติมข้อมูลกล้องเอง จึงเก็บปุ่มไว้ (เงื่อนไข NOT ต้องคู่กับ `itemType: null` ไม่งั้นแถวที่ไม่กรอกชนิดหายหมด)
+- ทดสอบบน production แล้ว 2569-10-26 (`91336407`): 3 โหมดตัวเลขตรงกับคิดมือ · ปุ่มดึงจากทะเบียนได้ "คลินิกลาดกระบัง 12" · เปิดจากลิงก์แชร์ (2 สัปดาห์, 18 ชม., กลุ่มที่แก้ bitrate เอง) ค่าครบ · จอแคบ 328px ไม่ล้น · โหมดสว่าง · console ไม่มี error · ยังไม่ได้ทดสอบ: ปุ่มคัดลอกลิงก์ (คลิปบอร์ด) · บัญชีไม่มีสิทธิ์ asset:view กดปุ่มดึง · มือถือจริง
