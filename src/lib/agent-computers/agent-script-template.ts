@@ -570,7 +570,10 @@ function Get-LocalVlanHosts([string]$Prefix) {
 }
 
 function Invoke-IpScan([string]$Trigger) {
-  $mutex = New-Object System.Threading.Mutex($false, "Global\\SEMedIpScan")
+  # The scheduled scan runs as SYSTEM; a mutex SYSTEM created cannot be opened by an Administrator's
+  # process (Access denied) - that also means a scan is running right now, so skip quietly.
+  try { $mutex = New-Object System.Threading.Mutex($false, "Global\\SEMedIpScan") }
+  catch { Write-AgentLog "ip scan already running (held by another account) - skipped"; return }
   # A previous scan process that was killed leaves the mutex "abandoned" - WaitOne then throws, but we do own it.
   $owned = $false
   try { $owned = $mutex.WaitOne(0) } catch {
@@ -584,10 +587,14 @@ function Invoke-IpScan([string]$Trigger) {
     $vlans = $ScanVlansJson | ConvertFrom-Json
     $results = New-Object System.Collections.ArrayList
     $forti = Get-FortiHosts $vlans
+    $tForti = $watch.Elapsed.TotalSeconds
+    $tLocal = 0
     foreach ($v in $vlans) {
       if ($v.source -eq "local") {
         try {
+          $t0 = $watch.Elapsed.TotalSeconds
           $hosts = Get-LocalVlanHosts $v.prefix
+          $tLocal = $watch.Elapsed.TotalSeconds - $t0
           foreach ($h in $hosts) {
             if (-not $h.hostname) { $h.hostname = $forti.names[$h.mac] }
             $h.ports = @($h.ports | Sort-Object)
@@ -612,8 +619,9 @@ function Invoke-IpScan([string]$Trigger) {
       durationMs   = [int]$watch.ElapsedMilliseconds
       vlans        = @($results)
     }
+    $tPost = $watch.Elapsed.TotalSeconds
     $null = Invoke-AgentPost -Path "ip-scan" -Payload $payload
-    Write-AgentLog "ip scan sent ($Trigger, $([int]$watch.Elapsed.TotalSeconds)s)"
+    Write-AgentLog ("ip scan sent ({0}, {1:N0}s: fortigate {2:N1}s, local {3:N1}s, upload {4:N1}s)" -f $Trigger, $watch.Elapsed.TotalSeconds, $tForti, $tLocal, ($watch.Elapsed.TotalSeconds - $tPost))
   } finally {
     $mutex.ReleaseMutex()
     $mutex.Dispose()
