@@ -148,7 +148,10 @@
 .nxpdf-mini { grid-template-columns: repeat(auto-fill, minmax(min(30%, 104px), 1fr)); }
 
 /* ลายน้ำ · เลขหน้า · หัวกระดาษ — ขนาดเทียบความกว้างกระดาษ (cqi) จึงย่อตามภาพย่อเอง */
-.nxpdf-wm { position: absolute; inset: 0; pointer-events: none; font-family: "Noto Sans Thai", var(--font-geist), sans-serif; color: #b32d2d; }
+/* ภาพตัวอย่างใช้ Sarabun ตัวเดียวกับที่ฝังลง PDF (engine.ts addMarks) ความกว้างข้อความจึงตรงกับไฟล์จริง */
+@font-face { font-family: "SarabunPdf"; src: url("/fonts/Sarabun-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "SarabunPdf"; src: url("/fonts/Sarabun-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+.nxpdf-wm { position: absolute; inset: 0; pointer-events: none; font-family: "SarabunPdf", "Noto Sans Thai", sans-serif; color: #b32d2d; }
 .nxpdf-wm-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; white-space: nowrap; font-weight: 600; letter-spacing: 0.02em; }
 .nxpdf-wm-text.diag { rotate: -35deg; }
 .nxpdf-wm-text.corner { left: auto; right: 6%; top: 5%; translate: 0 0; padding: 0.15em 0.5em; border: 0.12em solid currentColor; border-radius: 0.2em; }

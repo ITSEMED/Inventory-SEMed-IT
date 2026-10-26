@@ -4,7 +4,7 @@ import "@/styles/nx-theme.css";
 import "./nx-pdf-tools.css";
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Combine, Download, FileImage, Images, LayoutGrid, Lock, Scissors } from "lucide-react";
+import { Combine, Download, FileImage, Images, LayoutGrid, Lock, Scissors, Stamp } from "lucide-react";
 import { PDF_TOOLS, PDF_WARN_BYTES, pdfToolHref, type PdfToolKey } from "@/lib/pdf-tools/tools";
 import { loadPdf, renderThumb, pageSize, type LoadedPdf } from "@/lib/pdf-tools/engine";
 import { takeHandedOffFiles } from "@/lib/pdf-tools/handoff";
@@ -14,7 +14,7 @@ import { takeHandedOffFiles } from "@/lib/pdf-tools/handoff";
  * ทุกหน้าทำงานในเบราว์เซอร์ล้วน (src/lib/pdf-tools/engine.ts) ไฟล์ไม่ขึ้นเซิร์ฟเวอร์ — ข้อความ <SafeNote> บอกผู้ใช้ทุกหน้า
  */
 
-export const PDF_TOOL_ICONS: Record<PdfToolKey, typeof Combine> = { merge: Combine, images: Images, "to-image": FileImage, organize: LayoutGrid, split: Scissors };
+export const PDF_TOOL_ICONS: Record<PdfToolKey, typeof Combine> = { merge: Combine, images: Images, "to-image": FileImage, organize: LayoutGrid, split: Scissors, watermark: Stamp };
 
 /** แถบบนหน้าเครื่องมือ: กลับหน้ารวม + เครื่องมือในกลุ่มเดียวกัน (ครบทุกตัวยาวเกินไป) */
 export function PdfToolNav({ current }: { current: PdfToolKey }) {

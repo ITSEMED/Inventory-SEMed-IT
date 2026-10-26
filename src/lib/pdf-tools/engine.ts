@@ -5,6 +5,7 @@
  * worker ของ pdfjs ใช้ static path /pdf.worker.min.mjs แบบเดียวกับตัวแก้ไขพิกัดฟอร์ม (pdf-layout-parts.tsx)
  */
 import { fitImageOnPage, type ImageMargin, type ImageOrient } from "./image-fit.pure";
+import { marksForPage, type MarkOptions } from "./watermark.pure";
 
 export type LoadedPdf = { file: File; bytes: Uint8Array; pageCount: number };
 export class PdfToolError extends Error {}
@@ -61,6 +62,55 @@ export async function imagesToPdf(files: readonly File[], orient: ImageOrient, m
     out.addPage([r.pageW, r.pageH]).drawImage(img, { x: r.x, y: r.y, width: r.w, height: r.h });
   }
   return out.save();
+}
+
+// ── ลายน้ำ · เลขหน้า · หัวกระดาษ ──
+// ฟอนต์ไทยตัวเดียวกับที่ทั้งระบบฝังลง PDF (pdf-overlay.ts) — ดึงจาก /fonts ครั้งเดียวต่อแท็บ
+// Sarabun ไม่มีกลีฟ checkbox/checkmark (CLAUDE.md โมดูลขอสิทธิ์) — ลายน้ำที่ผู้ใช้พิมพ์เองที่มีอักขระพวกนั้นจะขึ้นเป็นกล่อง
+const fontCache = new Map<string, Promise<Uint8Array>>();
+function fontBytes(file: "Sarabun-Regular.ttf" | "Sarabun-SemiBold.ttf"): Promise<Uint8Array> {
+  let f = fontCache.get(file);
+  if (!f) {
+    f = fetch(`/fonts/${file}`).then(async (r) => {
+      if (!r.ok) throw new PdfToolError("โหลดฟอนต์ภาษาไทยไม่สำเร็จ — ลองรีเฟรชหน้าแล้วกดใหม่");
+      return new Uint8Array(await r.arrayBuffer());
+    });
+    f.catch(() => fontCache.delete(file));
+    fontCache.set(file, f);
+  }
+  return f;
+}
+
+export async function addMarks(src: LoadedPdf, opts: MarkOptions): Promise<Uint8Array> {
+  const { PDFDocument, rgb, degrees } = await import("pdf-lib");
+  const { default: fontkit } = await import("@pdf-lib/fontkit");
+  const doc = await PDFDocument.load(src.bytes, { updateMetadata: false });
+  doc.registerFontkit(fontkit);
+  const [bold, regular] = await Promise.all([
+    doc.embedFont(await fontBytes("Sarabun-SemiBold.ttf"), { subset: true }),
+    doc.embedFont(await fontBytes("Sarabun-Regular.ttf"), { subset: true }),
+  ]);
+  const red = rgb(0.702, 0.176, 0.176); // #b32d2d — สีเดียวกับภาพตัวอย่าง
+  const ink = rgb(0.227, 0.251, 0.286); // #3a4049
+  const pages = doc.getPages();
+  pages.forEach((page, index) => {
+    const marks = marksForPage(opts, { pageW: page.getWidth(), pageH: page.getHeight(), rotation: page.getRotation().angle, index, total: pages.length }, (t, s, kind) =>
+      (kind === "watermark" ? bold : regular).widthOfTextAtSize(t, s),
+    );
+    for (const m of marks) {
+      const font = m.kind === "watermark" ? bold : regular;
+      if (m.box) {
+        page.drawRectangle({ x: m.box.x, y: m.box.y, width: m.box.w, height: m.box.h, borderColor: red, borderWidth: m.size * 0.12, borderOpacity: opts.alpha / 100, rotate: degrees(m.angle) });
+      }
+      page.drawText(m.text, {
+        x: m.x, y: m.y, size: m.size, font,
+        color: m.kind === "watermark" ? red : ink,
+        opacity: m.kind === "watermark" ? opts.alpha / 100 : 1,
+        rotate: degrees(m.angle),
+      });
+    }
+  });
+  return doc.save();
 }
 
 async function toJpeg(f: File): Promise<Uint8Array> {
