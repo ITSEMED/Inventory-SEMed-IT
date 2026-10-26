@@ -53,14 +53,38 @@ export function parseIpv4(raw: unknown): string | null {
   return s;
 }
 
-/** VLAN ของ IP (เทียบ 3 octet แรก) — ไม่อยู่ในวงที่ดูแล หรือเป็น .0/.255 → null */
-export function vlanOfIp(raw: unknown): number | null {
+/** VLAN ของ IP (เทียบ 3 octet แรก) ในชุดวงที่ให้มา (ไม่ส่ง = วงของโรงพยาบาล) — ไม่อยู่ในวงที่ดูแล หรือเป็น .0/.255 → null */
+export function vlanOfIp(raw: unknown, nets: readonly ScanVlan[] = SCAN_VLANS): number | null {
   const ip = parseIpv4(raw);
   if (!ip) return null;
   const cut = ip.lastIndexOf(".");
   const last = Number(ip.slice(cut + 1));
   if (last === 0 || last === 255) return null;
-  return SCAN_VLANS.find((v) => v.prefix === ip.slice(0, cut))?.id ?? null;
+  return nets.find((v) => v.prefix === ip.slice(0, cut))?.id ?? null;
+}
+
+// ── หลายสาขา (2569-10-26) ──
+// SCAN_VLANS ข้างบนคือวงของโรงพยาบาล (สาขา HOSPITAL) · คลินิกสาขา/โรงเรียนเป็นวงเดียวต่อสาขา (ผู้ใช้ยืนยัน)
+// เครื่องสแกนของสาขาจำ 3 octet แรกของวงไว้ที่ AgentDevice.scanPrefix ตอนถูกตั้งเป็นเครื่องสแกน (จาก IP ของเครื่องเอง)
+// เลขวงของสาขา = BRANCH_NET_BASE + Site.id — คงที่แม้เปลี่ยนเครื่องสแกน ประวัติใน ip_scan_hosts จึงไม่ขาด
+// สาขาไม่ดึงข้อมูลจากเราเตอร์ (ผู้ใช้ตกลง) — สแกนเองอย่างเดียว พอร์ตชุดเดียวกับโรงพยาบาล
+
+export const BRANCH_NET_BASE = 1000;
+export const HOSPITAL_SITE_CODE = "HOSPITAL";
+
+export function branchNet(siteId: number, prefix: string): ScanVlan {
+  return { id: BRANCH_NET_BASE + siteId, prefix, label: "วงสาขา", source: "local", guest: false };
+}
+
+/** วงที่เครื่องสแกนเครื่องหนึ่งดูแล — มี scanPrefix = เครื่องของสาขา · ไม่มี = เครื่องของโรงพยาบาล (3 วงเดิม) */
+export function netsForScanner(scanPrefix: string | null | undefined, siteId: number | null | undefined): ScanVlan[] {
+  return scanPrefix && siteId != null ? [branchNet(siteId, scanPrefix)] : [...SCAN_VLANS];
+}
+
+/** 3 octet แรกของ IP (วง /24) — ผิดรูป → null */
+export function prefixOfIp(raw: unknown): string | null {
+  const ip = parseIpv4(raw);
+  return ip ? ip.slice(0, ip.lastIndexOf(".")) : null;
 }
 
 /** ใช้เรียง IP ตามตัวเลขจริง (ไม่ใช่ตามตัวอักษรที่ 192.168.1.10 มาก่อน .2) */

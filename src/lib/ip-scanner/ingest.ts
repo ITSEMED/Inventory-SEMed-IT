@@ -2,20 +2,20 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { planVlanUpdate } from "./plan";
 import type { ParsedScan } from "./payload";
-import { SCAN_VLANS } from "./vlans";
+import type { ScanVlan } from "./vlans";
 
 /**
  * เขียนผลสแกน 1 รอบลงตาราง (เรียกจาก POST /api/agent/ip-scan) — ทั้งรอบใน transaction เดียว
  * วงที่เครื่องสแกนดึงข้อมูลไม่ได้ (เช่น FortiGate ล่ม/token หมดอายุ) อัปเดตแค่สถานะของวง ไม่แตะรายการเครื่อง
  * เพื่อไม่ให้ทั้งวงขึ้น "ไม่ตอบ" เพราะปัญหาฝั่งเครื่องสแกน
  */
-export async function ingestScan(deviceId: number, scan: ParsedScan, now = new Date()) {
+export async function ingestScan(deviceId: number, scan: ParsedScan, nets: readonly ScanVlan[], now = new Date()) {
   return prisma.$transaction(async (tx) => {
     const applied: number[] = [];
     const failed: number[] = [];
     let created = 0;
     for (const v of scan.vlans) {
-      const def = SCAN_VLANS.find((x) => x.id === v.vlan)!;
+      const def = nets.find((x) => x.id === v.vlan)!;
       if (!v.ok) {
         await tx.ipScanVlanState.upsert({
           where: { vlanId: v.vlan },

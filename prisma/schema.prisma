@@ -861,12 +861,16 @@ model AgentDevice {
   // (แทนที่จะรอรอบ 3am) แล้วเคลียร์กลับเป็น null เก็บเป็น timestamp (ไม่ใช่ boolean) เพื่อ debug ได้
   // ว่าเคยถูกหยิบไปใช้จริงเมื่อไหร่ — ดู requestFullScan ใน src/lib/actions/agent-computers.ts
   forceFullScanRequestedAt DateTime? @map("force_full_scan_requested_at")
-  // เครื่องสแกน IP ของหน้า /tools/ip-scanner — มีได้เครื่องเดียว (partial unique index ใน migration ซึ่ง Prisma เขียนไม่ได้)
+  // เครื่องสแกน IP ของหน้า /tools/ip-scanner — สาขาละเครื่อง (partial unique index บน scan_site_id ใน migration ซึ่ง Prisma เขียนไม่ได้)
+  // scanSiteId = สาขาที่เครื่องนี้ดูแล (ตรึงไว้ตอนตั้ง) · scanPrefix = 3 octet แรกของวงสาขา จาก IP ของเครื่อง — null = เครื่องของโรงพยาบาล
+  // (3 วงเดิม VLAN 1/20/100) · ดู netsForScanner ใน src/lib/ip-scanner/vlans.ts
   // heartbeat ตอบ scanner:true ให้เครื่องนี้ลงงานตั้งเวลาสแกนเอง · scanRequestedAt = กด "สแกนตอนนี้" (ส่งต่อแล้วล้างแบบเดียวกับ
   // forceFullScanRequestedAt) · scanDispatchedAt = ส่งคำสั่งให้เครื่องแล้ว รอผล — ล้างเมื่อผลสแกนรอบไหนก็ได้เข้ามา
   isNetworkScanner Boolean   @default(false) @map("is_network_scanner")
   scanRequestedAt  DateTime? @map("scan_requested_at")
   scanDispatchedAt DateTime? @map("scan_dispatched_at")
+  scanSiteId       Int?      @map("scan_site_id")
+  scanPrefix       String?   @map("scan_prefix") @db.VarChar(11)
   // การลงทะเบียน (ผลตรวจ 2569-10-20 ช่วง 9) — เครื่องใหม่ที่รายงานตัวด้วย secret กลางเข้ามาเป็น "pending" ก่อน
   // ไม่เข้าภาพรวม/BOM/รายงานจนกว่าแอดมินกดอนุมัติ · "rejected" = ปฏิเสธ verifyAgentAuth ไม่รับข้อมูลอีก
   // ค่าเริ่มต้นของคอลัมน์เป็น approved ให้แถวเดิมทั้งหมดผ่าน — โค้ดที่สร้างแถวใหม่ต้องใส่ pending เอง (enrollment.ts)

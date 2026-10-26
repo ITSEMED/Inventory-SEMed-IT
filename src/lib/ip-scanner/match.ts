@@ -161,7 +161,7 @@ export type ViewRow = {
 export type StatusCounts = Record<HostStatus, number> & { online: number };
 
 export function buildVlanRows(
-  vlan: { id: number; guest: boolean },
+  vlan: { id: number; guest: boolean; prefix: string },
   hosts: ScanHostInput[],
   ctx: MatchContext,
   state: { freshness: Freshness; successCount: number },
@@ -191,7 +191,8 @@ export function buildVlanRows(
       if (!cur || h.lastSeenAt > cur.lastSeenAt) holderByIp.set(h.ip, h);
     }
     for (const [ip, assets] of ctx.byIp) {
-      if (vlanOfIp(ip) !== vlan.id) continue;
+      // เทียบกับวงของแถวนี้ตรง ๆ (วงของสาขามาจากเครื่องสแกน ไม่ได้อยู่ในรายการวงของโรงพยาบาล)
+      if (vlanOfIp(ip, [{ id: vlan.id, prefix: vlan.prefix, label: "", source: "local", guest: vlan.guest }]) !== vlan.id) continue;
       for (const a of assets) {
         if (seenAssets.has(a.pk)) continue;
         const holder = holderByIp.get(ip);
@@ -224,7 +225,7 @@ export const NEW_UNKNOWN_BASELINE_HOURS = 24;
  * วงที่ข้อมูลไม่สดคืนว่าง (ไม่เตือนจากข้อมูลเก่า) · baselineStartMs = เวลาที่เห็นเครื่องแรกสุดของวงนั้น
  */
 export function newUnknownHosts(
-  vlan: { id: number; guest: boolean },
+  vlan: { id: number; guest: boolean; prefix: string },
   hosts: ScanHostInput[],
   ctx: MatchContext,
   opts: { freshness: Freshness; baselineStartMs: number | null; nowMs: number },

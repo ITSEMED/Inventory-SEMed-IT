@@ -14,11 +14,11 @@ import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { NX_DLG } from "@/styles/nx-fonts";
 import { TH_TIME_ZONE } from "@/lib/utils";
-import type { IpScannerPageData, IpScannerVlanView } from "@/lib/ip-scanner/load";
+import type { IpScannerPageData, IpScannerSiteView, IpScannerVlanView } from "@/lib/ip-scanner/load";
 import type { HostStatus, ViewRow } from "@/lib/ip-scanner/match";
-import { LOCAL_SCAN_VLAN, SCAN_PORTS, SCAN_PORT_NAMES, SCAN_SCHEDULE_LABEL } from "@/lib/ip-scanner/vlans";
+import { BRANCH_NET_BASE, SCAN_PORTS, SCAN_PORT_NAMES, SCAN_SCHEDULE_LABEL, SCAN_VLANS } from "@/lib/ip-scanner/vlans";
 import {
-  bindScanHost, labelScanHost, listScannerCandidates, requestIpScanNow, searchBindableAssets, setNetworkScanner, type BindableAsset,
+  bindScanHost, labelScanHost, listScannerCandidates, requestIpScanNow, searchBindableAssets, setNetworkScanner, type BindableAsset, type ScannerCandidate,
 } from "@/lib/actions/ip-scanner";
 
 /** สี + ชื่อของแต่ละสถานะ — สีมีข้อความกำกับเสมอ (ไม่สื่อด้วยสีอย่างเดียว) */
@@ -69,8 +69,72 @@ function tilesFor(v: IpScannerVlanView): { key: FilterKey; label: string; n: num
   ];
 }
 
+/** ชื่อวงบนแท็บ/หัวตาราง — วงของโรงพยาบาลมีเลข VLAN · วงของสาขาไม่มี (เลขภายในระบบ ไม่ใช่ VLAN จริง) */
+const netTitle = (v: { id: number; label: string }) => (v.id < BRANCH_NET_BASE ? `VLAN ${v.id} · ${v.label}` : v.label);
+
+/**
+ * หลายสาขา (แบบ A ที่ผู้ใช้เลือก 2569-10-26 — docs/mockups/ip-scanner-branches.src.html):
+ * แถบสาขาด้านบน → สาขาที่มีเครื่องสแกนใช้หน้าเดิมทั้งหมด (โรงพยาบาลมีแท็บ VLAN 3 วง สาขาอื่นวงเดียวไม่มีแท็บ)
+ * → สาขาที่ยังไม่มีเครื่องสแกนแสดงวิธีเริ่ม
+ */
 export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpScannerPageData; canUpdate: boolean; canBind: boolean; isAdmin: boolean }) {
+  const [siteId, setSiteId] = useState(data.sites[0]?.siteId ?? 0);
+  const site = data.sites.find((s) => s.siteId === siteId) ?? data.sites[0];
+  const [pickScanner, setPickScanner] = useState(false);
   const router = useRouter();
+  if (!site) return <p className="nxsc-empty">ยังไม่มีสาขาในระบบ</p>;
+  return (
+    <div className="nxsc nx-enter">
+      <div className="nxsc-br" role="tablist" aria-label="สาขา">
+        {data.sites.map((s) => {
+          const online = s.vlans.reduce((n, v) => n + v.counts.online, 0);
+          return (
+            <button key={s.siteId} type="button" role="tab" aria-selected={s.siteId === site.siteId} className={`nxsc-bc ${s.scanner ? "ok" : "none"}`} onClick={() => setSiteId(s.siteId)}>
+              <b><i aria-hidden="true" />{s.name}</b>
+              <span>{s.scanner ? `${s.vlans.length} วง · ออนไลน์ ${online}` : "ยังไม่มีเครื่องสแกน"}</span>
+            </button>
+          );
+        })}
+      </div>
+      {site.scanner || site.isHospital
+        ? <SiteScanner key={site.siteId} site={site} canUpdate={canUpdate} canBind={canBind} isAdmin={isAdmin} onPickScanner={() => setPickScanner(true)} />
+        : <NoScanner site={site} isAdmin={isAdmin} onPickScanner={() => setPickScanner(true)} />}
+      {pickScanner && (
+        <ScannerDialog sites={data.sites} initialSiteId={site.siteId} onClose={() => setPickScanner(false)} onDone={() => { setPickScanner(false); router.refresh(); }} />
+      )}
+    </div>
+  );
+}
+
+/** สาขาที่ยังไม่มีเครื่องสแกน — บอกวิธีเริ่ม (หน้าเว็บสแกน LAN ของสาขาเองไม่ได้ ต้องมีคอมในสาขาที่ติด Agent) */
+function NoScanner({ site, isAdmin, onPickScanner }: { site: IpScannerSiteView; isAdmin: boolean; onPickScanner: () => void }) {
+  return (
+    <section className="nxsc-nosc" aria-label={`${site.name} ยังไม่มีเครื่องสแกน`}>
+      <h2>{site.name} ยังไม่มีเครื่องสแกน</h2>
+      <p>
+        {site.agents > 0 ? `สาขานี้มีคอมที่ติด Agent แล้ว ${site.agents} เครื่อง — เลือกเครื่องหนึ่งเป็นเครื่องสแกนได้เลย`
+          : site.pcs > 0 ? `สาขานี้มีคอมในทะเบียน ${site.pcs} เครื่อง แต่ยังไม่มีเครื่องไหนติด Agent`
+          : "สาขานี้ยังไม่มีคอมในทะเบียน"}
+        {" "}— หน้าเว็บสแกนแลนของสาขาเองไม่ได้ ต้องมีคอมในสาขาที่ติด Agent เป็นตัวสแกนแล้วส่งผลขึ้นระบบทางอินเทอร์เน็ต (ไม่ต้องใช้ VPN)
+      </p>
+      <ol className="nxsc-steps">
+        <li><span><b>ติดตั้ง Agent</b> บนคอมของสาขาที่เปิดทั้งวัน (เช่นเครื่องเคาน์เตอร์) แล้วอนุมัติเครื่องใหม่ และผูกเครื่องกับทะเบียนของสาขานี้</span></li>
+        <li><span><b>ตั้งเป็นเครื่องสแกน</b> — ระบบหาวงของสาขาให้เองจาก IP ของเครื่อง</span></li>
+        <li><span><b>รอรอบแรก</b> — เครื่องรับงานในรอบรายงานถัดไป (ไม่เกิน 20 นาที) แล้วสแกนเอง{SCAN_SCHEDULE_LABEL} · เครื่องที่ไม่รู้จักโผล่ใหม่เข้าศูนย์แจ้งเตือนเหมือนโรงพยาบาล</span></li>
+      </ol>
+      <div className="nxsc-acts">
+        {isAdmin && site.agents > 0 && <button type="button" className="nxsc-go" onClick={onPickScanner}>ตั้งเครื่องสแกน</button>}
+        <Link className="nx-chip" href="/agent-computers">ไปหน้า Agent เก็บข้อมูลเครื่อง</Link>
+      </div>
+    </section>
+  );
+}
+
+function SiteScanner({ site, canUpdate, canBind, isAdmin, onPickScanner }: {
+  site: IpScannerSiteView; canUpdate: boolean; canBind: boolean; isAdmin: boolean; onPickScanner: () => void;
+}) {
+  const router = useRouter();
+  const data = site;
   const [vlanId, setVlanId] = useState(data.vlans[0]?.id ?? 1);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [q, setQ] = useState("");
@@ -79,7 +143,6 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
   const [page, setPage] = useState(1);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [bindRow, setBindRow] = useState<ViewRow | null>(null);
-  const [pickScanner, setPickScanner] = useState(false);
   const [pending, start] = useTransition();
   const { prompt, dialog: promptDialog } = usePrompt();
 
@@ -116,7 +179,7 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
   function switchVlan(id: number) { setVlanId(id); setFilter("all"); setPage(1); setOpenKey(null); }
 
   return (
-    <div className="nxsc nx-enter">
+    <>
       <section className="nxsc-agent" aria-label="เครื่องที่ทำหน้าที่สแกน">
         <div className="nxsc-ag-id">
           <i className={`nxsc-dot${!sc ? " off" : scanBusy ? " busy" : sc.state === "timeout" || local?.freshness !== "fresh" ? " warn" : ""}`} aria-hidden="true" />
@@ -124,6 +187,7 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
             <b>{sc ? `เครื่องสแกน: ${sc.hostname}` : "ยังไม่ได้ตั้งเครื่องสแกน"}</b>
             <span>
               {!sc ? "ต้องเป็นเครื่องที่ติด Agent และต่อสายแลนอยู่วง VLAN 1"
+                : sc.state === "idle" && !site.isHospital ? `วงสาขา ${data.vlans[0]?.prefix}.0/24 (จาก IP ของเครื่องสแกน) · สแกนเอง${SCAN_SCHEDULE_LABEL} · ติดต่อล่าสุด ${t(sc.lastHeartbeatAt)}`
                 : sc.state === "pending" ? "ส่งคำสั่งแล้ว · รอเครื่องรับงาน (ไม่เกิน 5 นาที)"
                 : sc.state === "running" ? "เครื่องรับงานแล้ว · กำลังสแกน"
                 : sc.state === "timeout" ? "สั่งสแกนไปแล้วแต่ผลไม่มาเกิน 10 นาที — ดูว่าเครื่องสแกนเปิดอยู่ไหม แล้วกดใหม่ได้"
@@ -138,24 +202,27 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
           </div>
         )}
         <div className="nxsc-ag-acts">
-          {isAdmin && <button type="button" className="nx-chip" onClick={() => setPickScanner(true)}>{sc ? "เปลี่ยนเครื่องสแกน" : "ตั้งเครื่องสแกน"}</button>}
+          {isAdmin && <button type="button" className="nx-chip" onClick={onPickScanner}>{sc ? "เปลี่ยนเครื่องสแกน" : "ตั้งเครื่องสแกน"}</button>}
           {canUpdate && sc && (
-            <button type="button" className="nxsc-go" disabled={pending || scanBusy} onClick={() => act(requestIpScanNow, "ส่งคำสั่งแล้ว ผลจะขึ้นเองภายในไม่กี่นาที")}>
+            <button type="button" className="nxsc-go" disabled={pending || scanBusy} onClick={() => act(() => requestIpScanNow(site.siteId), "ส่งคำสั่งแล้ว ผลจะขึ้นเองภายในไม่กี่นาที")}>
               {scanBusy ? "กำลังสแกน…" : "สแกนตอนนี้"}
             </button>
           )}
         </div>
       </section>
 
-      <div className="nxsc-vlans" role="tablist" aria-label="วง VLAN">
-        {data.vlans.map((v) => (
-          <button key={v.id} type="button" role="tab" className="nxsc-vl" aria-selected={v.id === vlan.id} onClick={() => switchVlan(v.id)}>
-            <b>VLAN {v.id} · {v.label}</b>
-            <span>{v.prefix}.0/24</span>
-            <em>{v.freshness === "never" ? "ยังไม่มีผลสแกน" : `ออนไลน์ ${v.counts.online} เครื่อง${v.freshness === "stale" ? " · ข้อมูลเก่า" : ""}`}</em>
-          </button>
-        ))}
-      </div>
+      {/* แท็บวงเฉพาะสาขาที่มีหลายวง (โรงพยาบาล) — สาขาอื่นวงเดียว ชื่อวงอยู่ในแถบเครื่องสแกนแล้ว */}
+      {data.vlans.length > 1 && (
+        <div className="nxsc-vlans" role="tablist" aria-label="วง VLAN">
+          {data.vlans.map((v) => (
+            <button key={v.id} type="button" role="tab" className="nxsc-vl" aria-selected={v.id === vlan.id} onClick={() => switchVlan(v.id)}>
+              <b>{netTitle(v)}</b>
+              <span>{v.prefix}.0/24</span>
+              <em>{v.freshness === "never" ? "ยังไม่มีผลสแกน" : `ออนไลน์ ${v.counts.online} เครื่อง${v.freshness === "stale" ? " · ข้อมูลเก่า" : ""}`}</em>
+            </button>
+          ))}
+        </div>
+      )}
 
       <VlanNotes vlan={vlan} />
 
@@ -183,7 +250,7 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
 
       {view === "list" ? (
         <div>
-          <div className="nxsc-list" role="table" aria-label={`เครื่องที่พบใน VLAN ${vlan.id}`}>
+          <div className="nxsc-list" role="table" aria-label={`เครื่องที่พบใน${netTitle(vlan)}`}>
             <div className="nxsc-head" role="row">
               <span role="columnheader"><button type="button" onClick={() => setDesc(!desc)} aria-label={desc ? "เรียง IP จากน้อยไปมาก" : "เรียง IP จากมากไปน้อย"}>IP {desc ? "↓" : "↑"}</button></span>
               <span role="columnheader">ชื่อเครื่อง</span>
@@ -227,16 +294,22 @@ export function NxIpScanner({ data, canUpdate, canBind, isAdmin }: { data: IpSca
         <VlanMap vlan={vlan} />
       )}
 
-      <p className="nxsc-foot">
-        หน้าเว็บอยู่บนคลาวด์ สแกนเครือข่ายในองค์กรเองไม่ได้ — Agent บนเครื่องสแกนจะ ping ทุก IP ในวง VLAN 1 อ่านตาราง ARP หาชื่อเครื่อง และลองเชื่อมต่อพอร์ต {SCAN_PORTS.join(", ")}
-        ส่วน VLAN 20 และ 100 เครื่องสแกนเข้าไม่ถึง จึงอ่านตาราง ARP และ DHCP จาก FortiGate แทน (ไม่ตรวจพอร์ต) · ผู้ผลิตดูจาก 6 หลักแรกของ MAC ·
-        รายชื่อเครื่องในวงแขกเก็บ 90 วันนับจากเห็นครั้งสุดท้าย
-      </p>
+      {site.isHospital ? (
+        <p className="nxsc-foot">
+          หน้าเว็บอยู่บนคลาวด์ สแกนเครือข่ายในองค์กรเองไม่ได้ — Agent บนเครื่องสแกนจะ ping ทุก IP ในวง VLAN 1 อ่านตาราง ARP หาชื่อเครื่อง และลองเชื่อมต่อพอร์ต {SCAN_PORTS.join(", ")}
+          ส่วน VLAN 20 และ 100 เครื่องสแกนเข้าไม่ถึง จึงอ่านตาราง ARP และ DHCP จาก FortiGate แทน (ไม่ตรวจพอร์ต) · ผู้ผลิตดูจาก 6 หลักแรกของ MAC ·
+          รายชื่อเครื่องในวงแขกเก็บ 90 วันนับจากเห็นครั้งสุดท้าย
+        </p>
+      ) : (
+        <p className="nxsc-foot">
+          เครื่องสแกนในสาขานี้ ping ทุก IP ในวงของสาขา อ่านตาราง ARP หาชื่อเครื่อง และลองเชื่อมต่อพอร์ต {SCAN_PORTS.join(", ")} แล้วส่งผลขึ้นระบบทางอินเทอร์เน็ต (ไม่ต้องใช้ VPN)
+          · ไม่ดึงข้อมูลจากเราเตอร์ของสาขา · ผู้ผลิตดูจาก 6 หลักแรกของ MAC
+        </p>
+      )}
 
       {bindRow && <BindDialog row={bindRow} vlanId={vlan.id} onClose={() => setBindRow(null)} onDone={() => { setBindRow(null); router.refresh(); }} />}
-      {pickScanner && <ScannerDialog currentId={sc?.deviceId ?? null} onClose={() => setPickScanner(false)} onDone={() => { setPickScanner(false); router.refresh(); }} />}
       {promptDialog}
-    </div>
+    </>
   );
 }
 
@@ -412,59 +485,110 @@ function BindDialog({ row, vlanId, onClose, onDone }: { row: ViewRow; vlanId: nu
   );
 }
 
-function ScannerDialog({ currentId, onClose, onDone }: { currentId: number | null; onClose: () => void; onDone: () => void }) {
-  const [devices, setDevices] = useState<{ id: number; hostname: string; ipAddress: string | null }[] | null>(null);
-  const [chosen, setChosen] = useState<number | null>(currentId);
+/**
+ * ตั้งเครื่องสแกนทุกสาขาในหน้าต่างเดียว (ผู้ดูแลระบบ) — สาขาละ 1 แถว: เครื่องสแกนตอนนี้ วงที่ดูแล สถานะ
+ * กดแถวเพื่อเลือกเครื่อง (เฉพาะคอมที่ติด Agent และผูกกับทะเบียนของสาขานั้น) · โรงพยาบาลต้องอยู่วง VLAN 1 · สาขาอื่นวงมาจาก IP ของเครื่อง
+ */
+function ScannerDialog({ sites, initialSiteId, onClose, onDone }: { sites: IpScannerSiteView[]; initialSiteId: number; onClose: () => void; onDone: () => void }) {
+  const [openSite, setOpenSite] = useState<number | null>(initialSiteId);
+  const [devices, setDevices] = useState<Record<number, ScannerCandidate[] | undefined>>({});
+  const [chosen, setChosen] = useState<number | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [saving, startSave] = useTransition();
+  const [changed, setChanged] = useState(false);
 
   useEffect(() => {
+    if (openSite == null || devices[openSite]) return;
     let alive = true;
-    void listScannerCandidates().then((r) => {
+    void listScannerCandidates(openSite).then((r) => {
       if (!alive) return;
       if (!r.ok) toast.error(r.error ?? "โหลดรายชื่อเครื่องไม่สำเร็จ");
-      setDevices(r.devices);
+      setDevices((m) => ({ ...m, [openSite]: r.devices }));
     });
     return () => { alive = false; };
-  }, []);
-  const onLocalVlan = (ip: string | null) => !!ip && ip.startsWith(`${LOCAL_SCAN_VLAN.prefix}.`);
+  }, [openSite, devices]);
 
-  function save(id: number | null) {
+  function toggle(siteId: number) {
+    setOpenSite(openSite === siteId ? null : siteId);
+    setChosen(null);
+    setError(undefined);
+  }
 
+  function save(site: IpScannerSiteView, deviceId: number | null) {
     startSave(async () => {
-      const r = await setNetworkScanner(id);
-      if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
-      toast.success(id == null ? "ยกเลิกเครื่องสแกนแล้ว" : "ตั้งเครื่องสแกนแล้ว — เครื่องจะเริ่มสแกนหลังติดต่อรอบถัดไป (ไม่เกิน 20 นาที)");
+      const r = await setNetworkScanner({ siteId: site.siteId, deviceId });
+      if (!r.ok) { setError(r.error ?? "บันทึกไม่สำเร็จ"); return; }
+      toast.success(deviceId == null ? `ยกเลิกเครื่องสแกนของ${site.name}แล้ว` : `ตั้งเครื่องสแกนของ${site.name}แล้ว — เครื่องจะเริ่มสแกนหลังติดต่อรอบถัดไป (ไม่เกิน 20 นาที)`);
+      setChanged(true);
+      setOpenSite(null);
+      setChosen(null);
+      setDevices({});
       onDone();
     });
   }
 
+  const hospitalPrefix = SCAN_VLANS.find((v) => v.source === "local")?.prefix ?? "";
   return (
-    <Dialog open onOpenChange={(v) => { if (!v && !saving) onClose(); }}>
-      <DialogContent className={`${NX_DLG} max-w-lg`}>
+    <Dialog open onOpenChange={(v) => { if (!v && !saving) (changed ? onDone : onClose)(); }}>
+      <DialogContent className={`${NX_DLG} max-w-2xl`}>
         <DialogHeader>
-          <DialogTitle>เครื่องสแกน IP</DialogTitle>
-          <DialogDescription>เลือกเครื่องที่ติด Agent และต่อสายแลนอยู่วง VLAN {LOCAL_SCAN_VLAN.id} ({LOCAL_SCAN_VLAN.prefix}.x) — เครื่องนี้จะสแกนเอง{SCAN_SCHEDULE_LABEL} และอ่านข้อมูลวงอื่นจาก FortiGate</DialogDescription>
+          <DialogTitle>เครื่องสแกน IP — สาขาละ 1 เครื่อง</DialogTitle>
+          <DialogDescription>
+            เลือกได้เฉพาะคอมที่ติด Agent และผูกกับทะเบียนของสาขานั้น · สาขาเป็นวงเดียว ระบบหาวงให้เองจาก IP ของเครื่อง ·
+            โรงพยาบาลต้องเป็นเครื่องที่ต่อสายแลนอยู่วง VLAN 1 ({hospitalPrefix}.x) · ควรเลือกเครื่องที่เปิดทั้งวันและ IP ไม่เปลี่ยน
+          </DialogDescription>
         </DialogHeader>
-        <div className="max-h-72 overflow-y-auto rounded-lg border" role="listbox" aria-label="เครื่องที่เลือกได้">
-          {devices == null ? <p className="p-4 text-sm text-muted-foreground">กำลังโหลด…</p>
-            : devices.length === 0 ? <p className="p-4 text-sm text-muted-foreground">ไม่พบเครื่องที่อนุมัติแล้วและติดต่อมาภายใน 7 วัน</p>
-            : devices.map((dv) => (
-              <button key={dv.id} type="button" role="option" aria-selected={chosen === dv.id} onClick={() => { setChosen(dv.id); setError(undefined); }}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${chosen === dv.id ? "bg-muted font-medium" : ""}`}>
-                <span>{dv.hostname}</span>
-                <span className="text-[13px] text-muted-foreground">{dv.ipAddress ?? "ไม่ทราบ IP"}{onLocalVlan(dv.ipAddress) ? "" : ` · ไม่ได้อยู่ VLAN ${LOCAL_SCAN_VLAN.id}`}</span>
-              </button>
-            ))}
+        <div className="max-h-[60vh] overflow-y-auto rounded-lg border">
+          {sites.map((s) => {
+            const open = openSite === s.siteId;
+            const list = devices[s.siteId];
+            const nets = s.isHospital ? SCAN_VLANS.map((v) => v.prefix).join(" · ") : s.vlans[0] ? `${s.vlans[0].prefix}.0/24` : "—";
+            return (
+              <div key={s.siteId} className="border-b last:border-b-0">
+                <button type="button" aria-expanded={open} onClick={() => toggle(s.siteId)}
+                  className={`grid min-h-12 w-full grid-cols-1 gap-1 px-3 py-2 text-left text-sm hover:bg-muted sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)] sm:items-center sm:gap-3 ${open ? "bg-muted" : ""}`}>
+                  <span className="font-medium">{s.name}</span>
+                  <span className="text-[13px] text-muted-foreground">{s.scanner ? `${s.scanner.hostname} · ${nets}` : s.agents > 0 ? `มี Agent ${s.agents} เครื่อง` : "ยังไม่มีคอมที่ติด Agent"}</span>
+                  <span className="text-[13px]" style={{ color: s.scanner ? "var(--nx-ok, hsl(var(--primary)))" : "hsl(var(--muted-foreground))" }}>
+                    {s.scanner ? "● สแกนอยู่" : s.agents > 0 ? "● ยังไม่ได้เลือกเครื่อง" : "● ต้องติดตั้ง Agent ก่อน"}
+                  </span>
+                </button>
+                {open && (
+                  <div className="grid gap-2 bg-muted/40 px-3 py-3">
+                    <div role="listbox" aria-label={`เครื่องที่เลือกได้ของ${s.name}`} className="overflow-hidden rounded-md border bg-background">
+                      {list == null ? <p className="p-3 text-sm text-muted-foreground">กำลังโหลด…</p>
+                        : list.length === 0 ? <p className="p-3 text-sm text-muted-foreground">ไม่พบคอมของสาขานี้ที่ติด Agent อนุมัติแล้ว และติดต่อมาภายใน 7 วัน (เครื่องต้องผูกกับทะเบียนของสาขานี้)</p>
+                        : list.map((dv) => {
+                          const wrongNet = s.isHospital ? dv.prefix !== hospitalPrefix : SCAN_VLANS.some((v) => v.prefix === dv.prefix);
+                          return (
+                            <button key={dv.id} type="button" role="option" aria-selected={chosen === dv.id} onClick={() => { setChosen(dv.id); setError(undefined); }}
+                              className={`flex min-h-11 w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${chosen === dv.id ? "bg-muted font-medium" : ""}`}>
+                              <span>{dv.hostname}{s.scanner?.deviceId === dv.id ? " (ตอนนี้)" : ""}</span>
+                              <span className="text-[13px] text-muted-foreground">
+                                {dv.ipAddress ?? "ไม่ทราบ IP"}
+                                {wrongNet ? (s.isHospital ? " · ไม่ได้อยู่ VLAN 1" : " · อยู่วงโรงพยาบาล") : !s.isHospital && dv.prefix ? ` · วง ${dv.prefix}.0/24` : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                    {error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {s.scanner && <Button type="button" variant="outline" onClick={() => save(s, null)} disabled={saving}>ยกเลิกเครื่องสแกนของสาขานี้</Button>}
+                      <Button type="button" variant="primary" loading={saving} onClick={() => {
+                        if (chosen == null) { setError("กรุณาเลือกเครื่อง"); return; }
+                        if (chosen === s.scanner?.deviceId) { setError("เครื่องนี้เป็นเครื่องสแกนของสาขานี้อยู่แล้ว"); return; }
+                        save(s, chosen);
+                      }}>ตั้งเป็นเครื่องสแกน</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
-        {error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
-        <DialogFooter className="gap-2">
-          {currentId != null && <Button type="button" variant="outline" onClick={() => save(null)} disabled={saving}>ยกเลิกเครื่องสแกน</Button>}
-          <Button type="button" loading={saving} onClick={() => {
-            if (chosen == null) { setError("กรุณาเลือกเครื่อง"); return; }
-            if (chosen === currentId) { setError("เครื่องนี้เป็นเครื่องสแกนอยู่แล้ว"); return; }
-            save(chosen);
-          }}>ตั้งเป็นเครื่องสแกน</Button>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => (changed ? onDone : onClose)()} disabled={saving}>ปิด</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

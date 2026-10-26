@@ -1,0 +1,169 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สแกน IP หลายสาขา B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "แถบวงของทุกสาขา" — /tools/ip-scanner หลายสาขา (เทียบกับแบบ A: แท็บสาขาเหนือหน้าเดิม)
+   งานของหน้า: IT ดูแล 7 สาขาจากที่เดียว อยากรู้ก่อนว่า "สาขาไหนมีอะไรผิดปกติ" แล้วค่อยลงไปดูทีละเครื่อง
+   โครง: แต่ละสาขาเป็นหนึ่งแถว — ชื่อ + เครื่องสแกน + แถบ 254 ช่องของวง (สีตามสถานะของแต่ละ IP) + ตัวเลขที่ต้องสนใจ
+   กดแถว = กางรายการเครื่องของวงนั้น (ส่วนล่างคือหน้ารายละเอียดเดิมของแบบ A — แสดงย่อในที่นี้)
+   ข้อมูลสมมติ ยกเว้นจำนวนเครื่อง Agent ต่อสาขา (ข้อมูลจริง 2569-10-26) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+[hidden] { display: none !important; }
+::selection { background: rgb(var(--nx-w) / .22); }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 18px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 82ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+
+/* ตัวย่อ class: nxsb- */
+.nxsb { container-type: inline-size; max-width: 1560px; margin: 0 auto; display: grid; gap: 22px; }
+.nxsb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.nxsb-head h1 { margin: 0; font-size: clamp(26px, 3.2vw, 38px); font-weight: 300; letter-spacing: -0.02em; color: var(--nx-text); line-height: 1.15; }
+.nxsb-head h1 b { font-weight: 500; }
+.nxsb-head p { margin: 6px 0 0; font-size: 14px; color: var(--nx-muted); }
+.nxsb-filt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxsb-chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-soft); font-size: 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.nasx .nxsb-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxsb-chip i { font-style: normal; font-variant-numeric: tabular-nums; opacity: .75; }
+
+/* กระดานสาขา */
+.nxsb-board { border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: 0 10px 30px -18px rgb(0 0 0 / .45); overflow: hidden; }
+.nxsb-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 14px 22px; border-bottom: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxsb-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.nxsb-legend span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.nasx .nxsb-row { display: grid; grid-template-columns: 230px minmax(0, 1fr) 210px; gap: 8px 26px; align-items: center; width: 100%; padding: 18px 22px; border: 0; border-top: 1px solid var(--nx-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .18s; }
+.nasx .nxsb-row:first-of-type { border-top: 0; }
+.nasx .nxsb-row:hover { background: rgb(var(--nx-w) / .035); }
+.nasx .nxsb-row[aria-expanded="true"] { background: rgb(var(--nx-w) / .06); }
+.nasx .nxsb-row:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -2px; }
+.nxsb-who b { display: block; font-size: 16px; font-weight: 500; color: var(--nx-text); }
+.nxsb-who span { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 13px; color: var(--nx-muted); }
+.nxsb-who span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--t, var(--nx-muted)); flex: none; }
+.nxsb-row.live { --t: var(--nx-ok); } .nxsb-row.stale { --t: var(--nx-warn); } .nxsb-row.none { --t: var(--nx-line-hi); }
+/* แถบวง: 254 ช่อง = 1 ช่องต่อ IP (.1–.254) */
+.nxsb-nets { display: grid; gap: 8px; min-width: 0; }
+.nxsb-net { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 12px; align-items: center; }
+.nxsb-net em { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxsb-rib { display: grid; grid-template-columns: repeat(254, minmax(0, 1fr)); gap: 1px; height: 26px; border-radius: 6px; overflow: hidden; }
+.nxsb-rib i { background: rgb(var(--nx-w) / .06); }
+.nxsb-rib i.ok { background: color-mix(in srgb, var(--nx-ok) 72%, transparent); }
+.nxsb-rib i.un { background: var(--nx-warn); }
+.nxsb-rib i.off { background: var(--nx-crit); }
+.nxsb-rib i.kn { background: color-mix(in srgb, var(--nx-info) 70%, transparent); }
+.nxsb-rib.ghost { background: repeating-linear-gradient(90deg, rgb(var(--nx-w) / .045) 0 6px, transparent 6px 12px); height: 26px; }
+.nxsb-rib.guest { display: flex; align-items: center; padding: 0 12px; background: rgb(var(--nx-w) / .05); font-size: 13px; color: var(--nx-muted); }
+.nxsb-none { font-size: 13.5px; color: var(--nx-muted); }
+.nxsb-num { display: flex; justify-content: flex-end; gap: 22px; }
+.nxsb-num div { display: grid; justify-items: end; }
+.nxsb-num b { font-size: 26px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxsb-num b.w { color: var(--nx-warn); } .nxsb-num b.c { color: var(--nx-crit); } .nxsb-num b.z { color: var(--nx-muted); }
+.nxsb-num span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nasx .nxsb-act { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font-size: 14px; display: inline-flex; align-items: center; white-space: nowrap; }
+
+/* กางรายละเอียด */
+.nxsb-drawer { border-top: 1px solid var(--nx-line); padding: 18px 22px 22px; display: grid; gap: 14px; background: rgb(var(--nx-w) / .02); }
+.nxsb-dh { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.nxsb-dh p { margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxsb-dh p b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxsb-go { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); border: 0; font-size: 14.5px; font-weight: 500; }
+.nxsb-hosts { display: grid; }
+.nxsb-h { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) 180px; gap: 14px; padding: 11px 0; border-top: 1px solid var(--nx-line); font-size: 14px; align-items: center; }
+.nxsb-h:first-child { border-top: 0; }
+.nxsb-h .ip { font-family: var(--font-geist-mono), monospace; color: var(--nx-text); }
+.nxsb-h .m { color: var(--nx-soft); min-width: 0; overflow-wrap: anywhere; }
+.nxsb-h .s { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; color: var(--nx-soft); }
+.nxsb-h .s::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.nxsb-more { font-size: 13px; color: var(--nx-muted); }
+.nxsb-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); line-height: 1.6; max-width: 72ch; }
+.nxsb-steps b { color: var(--nx-text); font-weight: 500; }
+
+@container (max-width: 980px) {
+  .nasx .nxsb-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who num" "nets nets"; }
+  .nxsb-who { grid-area: who; } .nxsb-nets { grid-area: nets; } .nxsb-num { grid-area: num; }
+}
+@container (max-width: 560px) {
+  .nasx .nxsb-row { padding: 16px; grid-template-areas: "who" "num" "nets"; grid-template-columns: minmax(0, 1fr); }
+  .nxsb-num { justify-content: flex-start; } .nxsb-num div { justify-items: start; }
+  .nxsb-net { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .nxsb-h { grid-template-columns: minmax(0, 1fr) auto; } .nxsb-h .m:nth-of-type(3) { display: none; }
+  .nxsb-drawer { padding: 16px; } .nxsb-legend { padding: 12px 16px; }
+}
+</style>
+
+<div class="mk-bar">
+  <p><b>แบบ B "แถบวงของทุกสาขา"</b> · เห็นทุกสาขาพร้อมกันก่อน แต่ละแถบ = 254 IP ของวงนั้น สีบอกสถานะทีละ IP · กดแถวสาขาเพื่อกางรายการเครื่อง (ส่วนที่กางคือหน้ารายละเอียดเดิม แสดงย่อ) · กดตัวกรองด้านบนได้ · ข้อมูลสมมติ ยกเว้นจำนวนเครื่อง Agent ต่อสาขา</p>
+  <button type="button" class="mk-btn" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+</div>
+<div class="nasx"><div class="nxsb">
+  <div class="nxsb-head">
+    <div>
+      <h1><b>7 สาขา</b> · สแกนอยู่ 2 · ไม่รู้จัก <b id="tot-un">0</b> เครื่อง</h1>
+      <p>เครื่องสแกนในแต่ละสาขาส่งผลขึ้นระบบทางอินเทอร์เน็ต ไม่ต้องใช้ VPN · สแกนเองทุก 1 ชม. จ.–ส. 08:00–18:00</p>
+    </div>
+    <div class="nxsb-filt" role="group" aria-label="กรองสาขา" id="filt"></div>
+  </div>
+  <div class="nxsb-board" id="board" role="list"></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+/* สร้างสถานะ 254 ช่องของวง: n = จำนวนเครื่องออนไลน์ · un/off/kn = ไม่รู้จัก / ในทะเบียนแต่ไม่ตอบ / รู้จักแล้ว */
+function ribbon(n,un,off,kn){const c=new Array(254).fill("");const take=(k,cls,from=1,to=254)=>{let g=0;while(k>0&&g<4000){g++;const i=from+Math.floor(rnd()*(to-from));if(!c[i]){c[i]=cls;k--;}}};
+  take(n-un-kn,"ok",1,140);take(un,"un");take(off,"off",1,140);take(kn,"kn");return c;}
+const BR=[
+  {code:"HOSPITAL",name:"โรงพยาบาล",scanner:"PC-50-01",state:"live",when:"สแกน 10:00 น.",agents:13,
+    nets:[{net:"192.168.1",lab:"VLAN 1",n:98,un:4,off:2,kn:6},{net:"192.168.20",lab:"VLAN 20 แขก",guest:37},{net:"192.168.100",lab:"VLAN 100",n:26,un:0,off:1,kn:0}]},
+  {code:"SCHOOL",name:"โรงเรียน",scanner:"PC-SCH-01",state:"live",when:"สแกน 10:00 น.",agents:1,nets:[{net:"192.168.50",lab:"วงสาขา",n:24,un:3,off:0,kn:1}]},
+  {code:"NAWANAKORN",name:"นวนคร",agents:0,pcs:9},
+  {code:"TIWANON9",name:"เดอะไนน์ติวานนท์",agents:0,pcs:9},
+  {code:"LKB",name:"ลาดกระบัง",agents:0,pcs:4},
+  {code:"RJN",name:"โรจนะ",agents:0,pcs:4},
+  {code:"KINGKAEW",name:"กิ่งแก้ว",agents:0,pcs:0},
+];
+for(const b of BR)for(const n of b.nets??[])if(!n.guest)n.cells=ribbon(n.n,n.un,n.off,n.kn);
+const sum=b=>(b.nets??[]).reduce((a,n)=>({un:a.un+(n.un??0),off:a.off+(n.off??0),on:a.on+(n.n??n.guest??0)}),{un:0,off:0,on:0});
+const st={open:"HOSPITAL",f:"all"};
+const FILT=[{k:"all",l:"ทุกสาขา"},{k:"attn",l:"มีเรื่องต้องดู"},{k:"none",l:"ยังไม่มีเครื่องสแกน"}];
+const vis=b=>st.f==="all"||(st.f==="none"?!b.scanner:(b.scanner&&(sum(b).un+sum(b).off)>0));
+function render(){
+  $("tot-un").textContent=BR.reduce((s,b)=>s+sum(b).un,0);
+  $("filt").innerHTML=FILT.map(f=>`<button type="button" class="nxsb-chip" data-f="${f.k}" aria-pressed="${st.f===f.k}">${f.l} <i>${BR.filter(b=>{const o=st.f;st.f=f.k;const r=vis(b);st.f=o;return r;}).length}</i></button>`).join("");
+  const legend=`<div class="nxsb-legend" aria-hidden="true"><span style="--c:color-mix(in srgb,var(--nx-ok) 72%,transparent)">ตรงทะเบียน</span><span style="--c:var(--nx-warn)">ไม่รู้จัก</span><span style="--c:var(--nx-crit)">ในทะเบียนแต่ไม่ตอบ</span><span style="--c:color-mix(in srgb,var(--nx-info) 70%,transparent)">รู้จักแล้ว</span><span style="--c:rgb(var(--nx-w)/.12)">ว่าง</span></div>`;
+  $("board").innerHTML=legend+BR.filter(vis).map(b=>{
+    const s=sum(b),open=st.open===b.code;
+    const nets=b.scanner?b.nets.map(n=>`<div class="nxsb-net"><em>${n.net} · ${esc(n.lab)}</em>${n.guest?`<div class="nxsb-rib guest">วงแขก — นับอย่างเดียว ${n.guest} เครื่อง</div>`:`<div class="nxsb-rib" role="img" aria-label="${n.net}.0/24 ออนไลน์ ${n.n} ไม่รู้จัก ${n.un} ไม่ตอบ ${n.off}">${n.cells.map(c=>`<i class="${c}"></i>`).join("")}</div>`}</div>`).join("")
+      :`<div class="nxsb-net"><em>ยังไม่รู้วง</em><div class="nxsb-rib ghost" aria-hidden="true"></div></div>`;
+    const num=b.scanner?`<div><b>${s.on}</b><span>ออนไลน์</span></div><div><b class="${s.un?"w":"z"}">${s.un}</b><span>ไม่รู้จัก</span></div><div><b class="${s.off?"c":"z"}">${s.off}</b><span>ไม่ตอบ</span></div>`
+      :`<span class="nxsb-act">ตั้งเครื่องสแกน</span>`;
+    const row=`<button type="button" class="nxsb-row ${b.scanner?b.state:"none"}" role="listitem" aria-expanded="${open}" data-b="${b.code}">
+      <div class="nxsb-who"><b>${esc(b.name)}</b><span>${b.scanner?`${b.scanner} · ${b.when}`:b.pcs?`คอม ${b.pcs} เครื่อง · ยังไม่มี Agent`:"ยังไม่มีคอมในทะเบียน"}</span></div>
+      <div class="nxsb-nets">${nets}</div>
+      <div class="nxsb-num">${num}</div></button>`;
+    return row+(open?drawer(b):"");
+  }).join("");
+}
+function drawer(b){
+  if(!b.scanner)return `<div class="nxsb-drawer"><ol class="nxsb-steps">
+    <li><b>ติดตั้ง Agent</b> บนคอมของ${esc(b.name)}ที่เปิดทั้งวัน (เช่นเครื่องเคาน์เตอร์) แล้วอนุมัติเครื่องใหม่ที่หน้า Agent เก็บข้อมูลเครื่อง</li>
+    <li><b>ตั้งเป็นเครื่องสแกน</b> — เลือกได้เฉพาะคอมที่ติด Agent ในสาขานี้ ระบบหาวงให้เองจาก IP ของเครื่อง</li>
+    <li><b>รอรอบแรก</b> — ไม่เกิน 5 นาที แถบของสาขานี้จะเริ่มมีสี</li></ol>
+    <div><span class="nxsb-act">ไปหน้า Agent เก็บข้อมูลเครื่อง</span></div></div>`;
+  const n=b.nets[0];const pre=n.net;const rows=[];
+  n.cells.forEach((c,i)=>{if(c==="un"||c==="off")rows.push({ip:`${pre}.${i+1}`,c});});
+  const lab={un:["ไม่รู้จัก","var(--nx-warn)"],off:["ในทะเบียนแต่ไม่ตอบ","var(--nx-crit)"]};
+  return `<div class="nxsb-drawer">
+    <div class="nxsb-dh"><p><b>${esc(b.name)}</b> · เรื่องที่ต้องดูในวง ${pre}.0/24 — ไม่รู้จัก ${n.un} · ไม่ตอบ ${n.off} · รายการเต็มทุก IP ของวงนี้ใช้หน้ารายละเอียดเดิม (ค้นหา กรอง ผังวง ผูกทรัพย์สิน)</p><button type="button" class="nxsb-go">สแกนตอนนี้</button></div>
+    <div class="nxsb-hosts">${rows.slice(0,6).map(r=>`<div class="nxsb-h"><span class="ip">${r.ip}</span><span class="m">${r.c==="un"?"ไม่มีชื่อ · สุ่ม MAC":"PC-"+(10+rnd()*80|0)+"-0"+(1+rnd()*8|0)}</span><span class="m">${r.c==="un"?"ยังไม่อยู่ในทะเบียน":"เห็นล่าสุด 22 ต.ค."}</span><span class="s" style="--c:${lab[r.c][1]}">${lab[r.c][0]}</span></div>`).join("")}</div>
+    <span class="nxsb-more">ดูทุก IP ของวงนี้ →</span></div>`;
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.b){st.open=st.open===t.dataset.b?null:t.dataset.b;render();}
+  else if(t.dataset.f){st.f=t.dataset.f;render();}});
+render();
+</script>

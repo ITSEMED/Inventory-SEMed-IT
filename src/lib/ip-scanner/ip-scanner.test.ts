@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { isLocallyAdministered, macKey, normalizeMac, vendorOf } from "./mac";
-import { ipToInt, parseIpv4, vlanOfIp } from "./vlans";
+import { BRANCH_NET_BASE, SCAN_VLANS, branchNet, ipToInt, netsForScanner, parseIpv4, prefixOfIp, vlanOfIp } from "./vlans";
 import { mergeObservations, parseScanPayload, type ScanObservation } from "./payload";
 import { planVlanUpdate, type ExistingHost } from "./plan";
 import { buildMatchContext, buildVlanRows, classifyHost, inScanWindow, newUnknownHosts, vlanFreshness, type AssetRef, type ScanHostInput } from "./match";
@@ -173,21 +173,21 @@ describe("buildVlanRows", () => {
     host(3, "F8:BC:12:00:00:03", "192.168.1.30", { missedScans: 1 }),
   ];
   it("ข้อมูลสด: แถวไม่ตอบของเครื่องที่หายไป 3 รอบ และที่ไม่เคยเห็นเลย", () => {
-    const { rows, counts } = buildVlanRows({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", successCount: 5 });
+    const { rows, counts } = buildVlanRows({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "fresh", successCount: 5 });
     assert.deepEqual(rows.map((r) => [r.ip, r.status]), [["192.168.1.10", "ok"], ["192.168.1.11", "off"], ["192.168.1.12", "off"]]);
     assert.equal(counts.online, 1);
     assert.equal(counts.off, 2);
   });
   it("ข้อมูลเก่า: ไม่เคลมว่าเครื่องไหนไม่ตอบ", () => {
-    const { rows } = buildVlanRows({ id: 1, guest: false }, hosts, ctx, { freshness: "stale", successCount: 5 });
+    const { rows } = buildVlanRows({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "stale", successCount: 5 });
     assert.equal(rows.filter((r) => r.status === "off").length, 0);
   });
   it("สแกนยังไม่ครบ 3 รอบ: เครื่องที่ไม่เคยเห็นยังไม่นับว่าไม่ตอบ", () => {
-    const { rows } = buildVlanRows({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", successCount: 2 });
+    const { rows } = buildVlanRows({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "fresh", successCount: 2 });
     assert.deepEqual(rows.filter((r) => r.status === "off").map((r) => r.ip), ["192.168.1.11"]);
   });
   it("วงแขกไม่มีแถวไม่ตอบ", () => {
-    const { rows } = buildVlanRows({ id: 20, guest: true }, [], ctx, { freshness: "fresh", successCount: 9 });
+    const { rows } = buildVlanRows({ id: 20, guest: true, prefix: "192.168.20" }, [], ctx, { freshness: "fresh", successCount: 9 });
     assert.equal(rows.length, 0);
   });
 });
@@ -223,13 +223,57 @@ describe("newUnknownHosts", () => {
     host(6, "F8:BC:12:00:00:06", "192.168.1.24", { firstSeenAt: at(now - day), missedScans: 2 }), // ไม่ออนไลน์แล้ว
   ];
   it("เฉพาะไม่รู้จัก ออนไลน์ และเห็นครั้งแรกภายใน 7 วัน", () => {
-    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: base, nowMs: now }).map((r) => r.hostId), [2]);
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "fresh", baselineStartMs: base, nowMs: now }).map((r) => r.hostId), [2]);
   });
   it("ไม่นับเครื่องที่เจอใน 24 ชม. แรกของการสแกน (ข้อมูลตั้งต้น)", () => {
-    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: now - 2 * day + 3_600_000, nowMs: now }), []);
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "fresh", baselineStartMs: now - 2 * day + 3_600_000, nowMs: now }), []);
   });
   it("ข้อมูลไม่สด/ยังไม่เคยสแกน = ไม่เตือน", () => {
-    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "stale", baselineStartMs: base, nowMs: now }), []);
-    assert.deepEqual(newUnknownHosts({ id: 1, guest: false }, hosts, ctx, { freshness: "fresh", baselineStartMs: null, nowMs: now }), []);
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "stale", baselineStartMs: base, nowMs: now }), []);
+    assert.deepEqual(newUnknownHosts({ id: 1, guest: false, prefix: "192.168.1" }, hosts, ctx, { freshness: "fresh", baselineStartMs: null, nowMs: now }), []);
+  });
+});
+
+describe("หลายสาขา — วงของเครื่องสแกนแต่ละเครื่อง", () => {
+  it("เครื่องของโรงพยาบาล (ไม่มี scanPrefix) = 3 วงเดิม · เครื่องของสาขา = วงเดียวของสาขา เลขคงที่ตาม Site.id", () => {
+    assert.deepEqual(netsForScanner(null, 14).map((v) => v.id), SCAN_VLANS.map((v) => v.id));
+    const nets = netsForScanner("192.168.50", 11);
+    assert.deepEqual(nets, [branchNet(11, "192.168.50")]);
+    assert.equal(nets[0].id, BRANCH_NET_BASE + 11);
+    assert.equal(nets[0].source, "local");
+    // เลขวงของสาขาไม่ชนกับเลข VLAN ของโรงพยาบาล
+    assert.ok(SCAN_VLANS.every((v) => v.id < BRANCH_NET_BASE));
+  });
+  it("หา 3 octet แรกของ IP", () => {
+    assert.equal(prefixOfIp("192.168.50.17"), "192.168.50");
+    assert.equal(prefixOfIp("192.168.050.17"), null);
+    assert.equal(prefixOfIp(null), null);
+  });
+  it("vlanOfIp ใช้ชุดวงที่ให้มา", () => {
+    const nets = netsForScanner("192.168.50", 11);
+    assert.equal(vlanOfIp("192.168.50.9", nets), BRANCH_NET_BASE + 11);
+    assert.equal(vlanOfIp("192.168.1.9", nets), null);
+    assert.equal(vlanOfIp("192.168.50.9"), null); // ไม่ส่งชุดวง = วงของโรงพยาบาล
+  });
+  it("ผลสแกนของเครื่องสาขา: รับเฉพาะวงของตัวเอง ทิ้ง VLAN ของโรงพยาบาลและ IP นอกวง", () => {
+    const nets = netsForScanner("192.168.50", 11);
+    const id = BRANCH_NET_BASE + 11;
+    const r = parseScanPayload({
+      vlans: [
+        { vlan: 1, ok: true, hosts: [{ ip: "192.168.1.5", mac: "AA:BB:CC:DD:EE:01", alive: true }] },
+        { vlan: id, ok: true, hosts: [
+          { ip: "192.168.50.5", mac: "AA:BB:CC:DD:EE:02", alive: true, ports: [80, 3389, 1234] },
+          { ip: "192.168.1.6", mac: "AA:BB:CC:DD:EE:03", alive: true },
+        ] },
+      ],
+    }, nets);
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.deepEqual(r.value.vlans.map((v) => v.vlan), [id]);
+    const v = r.value.vlans[0];
+    assert.ok(v.ok);
+    if (!v.ok) return;
+    assert.deepEqual(v.hosts.map((h) => h.ip), ["192.168.50.5"]);
+    assert.deepEqual(v.hosts[0].ports, [80, 3389]); // พอร์ตชุดเดียวกับโรงพยาบาล
   });
 });

@@ -6,6 +6,7 @@ import { AGENT_ENROLLMENT } from "@/lib/agent-computers/enrollment";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 import { IP_SCAN_LIMITS, parseScanPayload } from "@/lib/ip-scanner/payload";
 import { ingestScan } from "@/lib/ip-scanner/ingest";
+import { netsForScanner } from "@/lib/ip-scanner/vlans";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 export const runtime = "nodejs";
@@ -40,16 +41,18 @@ export async function POST(request: NextRequest) {
   const auth = await verifyAgentAuth(request, deviceUid);
   if (!auth.ok) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const device = await prisma.agentDevice.findUnique({ where: { deviceUid }, select: { id: true, enrollmentStatus: true, isNetworkScanner: true } });
+  const device = await prisma.agentDevice.findUnique({ where: { deviceUid }, select: { id: true, enrollmentStatus: true, isNetworkScanner: true, scanSiteId: true, scanPrefix: true } });
   if (!device || device.enrollmentStatus !== AGENT_ENROLLMENT.approved || !device.isNetworkScanner) {
     return NextResponse.json({ success: false, error: "not the network scanner" }, { status: 403 });
   }
 
-  const parsed = parseScanPayload(body);
+  // วงที่เครื่องนี้ดูแล (โรงพยาบาล 3 วง / สาขา 1 วง) — เครื่องของสาขาส่งผลของวงอื่นมาก็ถูกทิ้ง
+  const nets = netsForScanner(device.scanPrefix, device.scanSiteId);
+  const parsed = parseScanPayload(body, nets);
   if (!parsed.ok) return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
 
   try {
-    const result = await ingestScan(device.id, parsed.value);
+    const result = await ingestScan(device.id, parsed.value, nets);
     // หน้าไม่ได้ใช้ Data Cache (คิดสถานะสดทุกครั้ง) จึงไม่มี tag ให้ล้าง — แค่เตะหน้าที่เปิดค้างให้โหลดใหม่
     // (PHASE 2: แจ้งเตือนเครื่องไม่รู้จักตัวใหม่ — ต่อจาก result.created ที่นี่ ตามรายการไฟล์ "หมวดแจ้งเตือน" ใน CLAUDE.md)
     scheduleRefresh("ip-scanner");

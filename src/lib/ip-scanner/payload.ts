@@ -1,5 +1,5 @@
 import { normalizeMac } from "./mac";
-import { SCAN_PORTS, SCAN_VLANS, parseIpv4, vlanOfIp, ipToInt } from "./vlans";
+import { SCAN_PORTS, SCAN_VLANS, parseIpv4, vlanOfIp, ipToInt, type ScanVlan } from "./vlans";
 
 /**
  * ตรวจและจัดรูปผลสแกนที่ Agent ส่งมา (POST /api/agent/ip-scan) — ไม่เชื่ออะไรจากเครื่องเลย:
@@ -56,17 +56,18 @@ export function mergeObservations(rows: ScanObservation[]): ScanObservation[] {
   return [...byMac.values()];
 }
 
-export function parseScanPayload(body: unknown): { ok: true; value: ParsedScan } | { ok: false; error: string } {
+export function parseScanPayload(body: unknown, nets: readonly ScanVlan[] = SCAN_VLANS): { ok: true; value: ParsedScan } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "invalid body" };
   const b = body as Record<string, unknown>;
   if (!Array.isArray(b.vlans)) return { ok: false, error: "vlans required" };
 
   const seen = new Set<number>();
   const vlans: ScanVlanResult[] = [];
-  for (const raw of b.vlans.slice(0, SCAN_VLANS.length)) {
+  // เพดานคงที่ (ไม่ใช่จำนวนวงของเครื่อง) — เครื่องสาขามีวงเดียว ถ้าตัดเท่า nets.length รายการแปลกปลอมตัวแรกจะดันวงจริงหลุด
+  for (const raw of b.vlans.slice(0, 16)) {
     if (!raw || typeof raw !== "object") continue;
     const v = raw as Record<string, unknown>;
-    const def = SCAN_VLANS.find((x) => x.id === v.vlan);
+    const def = nets.find((x) => x.id === v.vlan);
     if (!def || seen.has(def.id)) continue;
     seen.add(def.id);
     if (v.ok !== true) {
@@ -79,7 +80,7 @@ export function parseScanPayload(body: unknown): { ok: true; value: ParsedScan }
       const o = h as Record<string, unknown>;
       const ip = parseIpv4(o.ip);
       const mac = normalizeMac(o.mac);
-      if (!ip || !mac || vlanOfIp(ip) !== def.id) continue;
+      if (!ip || !mac || vlanOfIp(ip, nets) !== def.id) continue;
       const ports = def.source === "local" && Array.isArray(o.ports)
         ? [...new Set(o.ports.filter((p): p is number => (SCAN_PORTS as readonly number[]).includes(p as number)))].sort((a, c) => a - c)
         : [];

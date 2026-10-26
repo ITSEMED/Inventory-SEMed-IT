@@ -2,9 +2,19 @@
 
 > เขียนทับไฟล์นี้ทุกรอบ ไม่เล่าประวัติ (git log เก็บแล้ว) · mockup ที่ผู้ใช้อนุมัติ: `docs/mockups/ip-scanner-nx-minimal.src.html` (แบบ A "ทะเบียนเทียบของจริง") · Artifact https://claude.ai/artifact/WBZQTaMXBBdgcx9zHZ4PDf
 
+## หลายสาขา (2569-10-26 — แบบ A ที่ผู้ใช้เลือก: `docs/mockups/ip-scanner-branches.src.html` · แบบ B ที่ไม่เลือก: `ip-scanner-branches-b.src.html`)
+
+- **สาขาละ 1 เครื่องสแกน** — `AgentDevice.scanSiteId` (สาขาที่ดูแล ตรึงไว้ตอนตั้ง) + partial unique index `uq_agent_devices_one_scanner_per_site` (migration `20261026200000_ip_scanner_branches` ลบ index "เครื่องเดียวทั้งระบบ" เดิม)
+- **โรงพยาบาล** (`scanPrefix` = null): 3 วงเดิม VLAN 1/20/100 + FortiGate เหมือนเดิมทุกอย่าง · **สาขาอื่น**: วงเดียว /24 (ผู้ใช้ยืนยัน) ไม่ดึงจากเราเตอร์ (ผู้ใช้ตกลง) · วงมาจาก IP ของเครื่องตอนถูกตั้ง → `scanPrefix` · เลขวง = `BRANCH_NET_BASE (1000) + Site.id` คงที่แม้เปลี่ยนเครื่อง (`netsForScanner`/`branchNet` ใน `vlans.ts`)
+- แต่ละสาขาใช้ gateway คนละวง (ผู้ใช้ยืนยัน) → เช็ก IP ซ้ำทั้งระบบได้ · `setNetworkScanner` ปฏิเสธวงที่ซ้ำวงโรงพยาบาลหรือซ้ำเครื่องสแกนอื่น · เครื่องต้องผูกกับทรัพย์สินของสาขานั้น (`asset.siteId`)
+- **Agent 1.9.0**: heartbeat ตอบ `scanNets` (id/prefix/source) → สคริปต์เก็บ `C:\ProgramData\AgentComputers\scan-nets.json` ให้รอบสแกนตั้งเวลาอ่าน (`Get-ScanNets`) · ไม่มีไฟล์ = ใช้รายการโรงพยาบาลที่ฝังในสคริปต์ · ไม่มีวง fortigate = ไม่เรียก FortiGate · เลิกเป็นเครื่องสแกน = ลบไฟล์
+- หน้าเว็บ: แถบสาขาบนสุด (`data.sites` จาก `getIpScannerPageData`) · สาขาที่มีเครื่องสแกนใช้หน้าเดิม (แท็บ VLAN เฉพาะโรงพยาบาล) · สาขาที่ยังไม่มีขึ้นวิธีเริ่ม 3 ขั้น · "สแกนตอนนี้" สั่งเฉพาะสาขาที่ดู (`requestIpScanNow(siteId)`) · หน้าต่างตั้งเครื่องสแกนแสดงทุกสาขา
+- แจ้งเตือนหมวด 46 นับวงที่สแกนเองของทุกเครื่องสแกน ชื่อสาขานำหน้ารายการของสาขา
+- ข้อมูล ณ วันทำ: Agent ที่ผูกทะเบียนแล้ว — โรงพยาบาล 13 · โรงเรียน 1 · นวนคร/ติวานนท์/ลาดกระบัง/โรจนะ/กิ่งแก้ว 0 (ต้องติดตั้ง Agent ก่อน)
+
 ## ทำงานอย่างไร
 
-- เว็บอยู่บน Vercel สแกน LAN เองไม่ได้ → **Agent บนเครื่องสแกนเครื่องเดียว** (`AgentDevice.isNetworkScanner`, ตอนนี้ PC-50-01 ต่อสายอยู่ VLAN 1 อย่างเดียว) สแกนแล้ว POST `/api/agent/ip-scan` รอบละ 1 คำขอ
+- เว็บอยู่บน Vercel สแกน LAN เองไม่ได้ → **Agent บนเครื่องสแกนของแต่ละสาขา** (`AgentDevice.isNetworkScanner` + `scanSiteId` — โรงพยาบาลคือ PC-50-01 ต่อสายอยู่ VLAN 1 อย่างเดียว) สแกนแล้ว POST `/api/agent/ip-scan` รอบละ 1 คำขอ
 - **VLAN 1** (192.168.1.0/24): ping ทั้งวง + ตาราง ARP + reverse DNS + ลองเชื่อมต่อพอร์ต 22/80/443/445/3389/554/9100 (ชุดที่ผู้ใช้เลือก "ยังปลอดภัยต่อองค์กร")
 - **VLAN 20 (แขก) / 100 (IP Phone)**: เครื่องสแกนเข้าไม่ถึง → อ่าน ARP + DHCP lease จาก **FortiGate 121G (https://192.168.1.1:10443, FortiOS 8.0)** ผ่าน REST API · ARP = มีตัวตนจริง, DHCP ใช้แค่เติมชื่อ (lease ค้างนานกว่าเครื่อง) · ไม่ตรวจพอร์ต
 - ตั้งเวลา: เครื่องสแกนลงงานเองเมื่อ heartbeat ตอบ `scanner:true` — `AgentComputers-IpScan` ทุก 1 ชม. จ.–ส. 08:00–18:00 + `AgentComputers-IpScanPoll` (heartbeat ทุก 5 นาที ให้ปุ่ม "สแกนตอนนี้" รอไม่เกิน 5 นาที) · เครื่องอื่นจบที่การเช็กไฟล์ `scanner.flag` ไฟล์เดียว
@@ -16,7 +26,11 @@
 
 ## ติดตั้งเครื่องสแกน (ทำครั้งเดียว)
 
-1. หน้า `/tools/ip-scanner` → "ตั้งเครื่องสแกน" (ผู้ดูแลระบบ) → เลือก PC-50-01
+**สาขาอื่น** (ไม่มี FortiGate): ติดตั้ง Agent บนคอมที่เปิดทั้งวัน → อนุมัติ → ผูกกับทรัพย์สินของสาขานั้น → หน้า `/tools/ip-scanner` "ตั้งเครื่องสแกน" → แถวของสาขา → เลือกเครื่อง จบ (ไม่ต้องรันสคริปต์เพิ่ม) · เครื่องต้องเป็น Agent 1.9.0 ขึ้นไป (อัปเดตเองตามรอบ heartbeat)
+
+**โรงพยาบาล**:
+
+1. หน้า `/tools/ip-scanner` → "ตั้งเครื่องสแกน" (ผู้ดูแลระบบ) → แถวโรงพยาบาล → เลือก PC-50-01
 2. บน PC-50-01 เปิด PowerShell แบบ Administrator:
    `powershell -ExecutionPolicy Bypass -File C:\ProgramData\AgentComputers\agent-computers-install.ps1 -Mode setup-fortigate`
    ใส่ที่อยู่ (Enter = https://192.168.1.1:10443 — หน้าจัดการ/REST API ของ FortiGate อยู่พอร์ต 10443 ไม่ใช่ 443) และ token แบบอ่านอย่างเดียว (ซ่อนตัวอักษร) → สคริปต์อ่าน thumbprint ใบรับรองมาตรึงไว้ ทดสอบเรียก แล้วเขียน `C:\ProgramData\AgentComputers\fortigate.json` (สิทธิ์ SYSTEM+Administrators เท่านั้น — token ไม่เคยส่งขึ้นเว็บ)

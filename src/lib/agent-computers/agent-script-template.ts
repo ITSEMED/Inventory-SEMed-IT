@@ -11,7 +11,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.8.0";
+export const AGENT_CURRENT_VERSION = "1.9.0";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -116,6 +116,11 @@ $LhmDllBase64 = "${AGENT_LHM_DLL_BASE64}"
 # IP scanner (only used on the machine the website marks as the network scanner - see Invoke-IpScan)
 $FortiCfgFile  = Join-Path $DataDir "fortigate.json"
 $ScannerFlag   = Join-Path $DataDir "scanner.flag"
+# Networks this scanner covers, sent by the website in every heartbeat reply (scanNets) and saved here
+# for the scheduled scan task (a separate process that never sees the heartbeat reply). The hospital
+# scanner covers VLAN 1/20/100; a branch scanner covers its own branch LAN only. $ScanVlansJson below is
+# the fallback for the very first scan before any heartbeat reply has been saved (hospital networks).
+$ScanNetsFile  = Join-Path $DataDir "scan-nets.json"
 $ScanVlansJson = '${scanVlansJson}'
 $ScanPorts     = @(${SCAN_PORTS.join(", ")})
 
@@ -345,6 +350,9 @@ function Send-Heartbeat {
   }
 
   try { Sync-ScannerTasks ([bool]$response.scanner) } catch { Write-AgentLog "Sync-ScannerTasks failed: $($_.Exception.Message)" }
+  if ($response.scanner -and $response.scanNets) {
+    try { Save-ScanNets $response.scanNets } catch { Write-AgentLog "Save-ScanNets failed: $($_.Exception.Message)" }
+  }
   # "Scan now" on the website - run in a separate hidden process so this heartbeat is not held up.
   if ($response.scanNow) {
     Write-AgentLog "ip scan requested from the website - starting"
@@ -569,6 +577,27 @@ function Get-LocalVlanHosts([string]$Prefix) {
   return $list
 }
 
+# Saves the website's network list for this scanner (only rewrites the file when it changed).
+function Save-ScanNets($Nets) {
+  $json = ConvertTo-Json -InputObject @($Nets) -Compress -Depth 3
+  $old = $null
+  if (Test-Path $ScanNetsFile) { $old = Get-Content -Path $ScanNetsFile -Raw -ErrorAction SilentlyContinue }
+  if ($old -and $old.Trim() -eq $json) { return }
+  Set-Content -Path $ScanNetsFile -Value $json -Encoding ASCII
+  Write-AgentLog "scan networks updated: $json"
+}
+
+# Networks to scan: the saved website list if present, else the built-in hospital list.
+function Get-ScanNets {
+  if (Test-Path $ScanNetsFile) {
+    try {
+      $nets = @(Get-Content -Path $ScanNetsFile -Raw | ConvertFrom-Json)
+      if ($nets.Count -gt 0) { return $nets }
+    } catch { Write-AgentLog "scan-nets.json unreadable - using built-in list" }
+  }
+  return @($ScanVlansJson | ConvertFrom-Json)
+}
+
 function Invoke-IpScan([string]$Trigger) {
   # The scheduled scan runs as SYSTEM; a mutex SYSTEM created cannot be opened by an Administrator's
   # process (Access denied) - that also means a scan is running right now, so skip quietly.
@@ -584,9 +613,11 @@ function Invoke-IpScan([string]$Trigger) {
   if (-not $owned) { Write-AgentLog "ip scan already running - skipped"; $mutex.Dispose(); return }
   try {
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $vlans = $ScanVlansJson | ConvertFrom-Json
+    $vlans = Get-ScanNets
     $results = New-Object System.Collections.ArrayList
-    $forti = Get-FortiHosts $vlans
+    # Branch scanners have no FortiGate networks - do not ask a FortiGate that is not configured there
+    $forti = @{ ok = $false; error = "no FortiGate network"; byVlan = @{}; names = @{} }
+    if (@($vlans | Where-Object { $_.source -eq "fortigate" }).Count -gt 0) { $forti = Get-FortiHosts $vlans }
     $tForti = $watch.Elapsed.TotalSeconds
     $tLocal = 0
     foreach ($v in $vlans) {
@@ -642,6 +673,7 @@ function Sync-ScannerTasks([bool]$IsScanner) {
       Write-AgentLog "no longer the network scanner - scan tasks removed"
     }
     Remove-Item -Path $ScannerFlag -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path $ScanNetsFile -Force -ErrorAction SilentlyContinue
     return
   }
   if (-not $scanTask) {

@@ -4,6 +4,26 @@
 .nasx .nxsc h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
 .nxsc .nx-seg button, .nxsc .nx-chip { min-height: 44px; }
 
+/* ── แถบสาขา (หลายสาขา 2569-10-26 · docs/mockups/ip-scanner-branches.src.html) ── */
+.nxsc-br { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.nasx .nxsc-bc { display: grid; gap: 2px; min-width: 0; min-height: 64px; padding: 10px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); text-align: left; cursor: pointer; transition: background 0.18s, border-color 0.18s; }
+.nasx .nxsc-bc:hover { background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxsc-bc[aria-selected="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.08); }
+.nxsc-bc b { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxsc-bc b i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-muted)); }
+.nxsc-bc span { font-size: 13px; color: var(--nx-muted); }
+.nxsc-bc.ok { --t: var(--nx-ok); } .nxsc-bc.none { --t: var(--nx-warn); }
+
+/* ── สาขาที่ยังไม่มีเครื่องสแกน ── */
+.nxsc-nosc { display: grid; gap: 18px; padding: 26px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); }
+.nasx .nxsc-nosc h2 { margin: 0; font-size: 18px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxsc-nosc p { margin: 0; font-size: 14px; color: var(--nx-soft); line-height: 1.6; max-width: 72ch; }
+.nxsc-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.nxsc-steps li { counter-increment: s; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; font-size: 14px; color: var(--nx-soft); line-height: 1.55; }
+.nxsc-steps li::before { content: counter(s); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--nx-line-hi); color: var(--nx-text); font-size: 13.5px; }
+.nxsc-steps b { color: var(--nx-text); font-weight: 500; }
+@container (max-width: 560px) { .nxsc-nosc { padding: 18px; } }
+
 /* ── แถบเครื่องสแกน ── */
 .nxsc-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 16px 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); }
 .nxsc-ag-id { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }

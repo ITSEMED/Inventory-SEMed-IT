@@ -4,7 +4,7 @@ import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { verifyAgentAuth, isAgentRateLimited, canEnrollNewAgentDevice } from "@/lib/agent-computers/auth";
 import { AGENT_ENROLLMENT } from "@/lib/agent-computers/enrollment";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
-import { SCAN_DISPATCH_TIMEOUT_MS } from "@/lib/ip-scanner/vlans";
+import { SCAN_DISPATCH_TIMEOUT_MS, netsForScanner } from "@/lib/ip-scanner/vlans";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
         ...(cpuUsedPercent !== undefined ? { cpuUsedPercent } : {}),
       },
       create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent, enrollmentStatus: AGENT_ENROLLMENT.pending },
-      select: { id: true, forceFullScanRequestedAt: true, enrollmentStatus: true, isNetworkScanner: true, scanRequestedAt: true },
+      select: { id: true, forceFullScanRequestedAt: true, enrollmentStatus: true, isNetworkScanner: true, scanRequestedAt: true, scanSiteId: true, scanPrefix: true },
     });
     if (device.enrollmentStatus !== AGENT_ENROLLMENT.approved) {
       // รออนุมัติ: บันทึกแค่ว่ายังติดต่อมา ไม่นับเข้ากราฟออนไลน์ และไม่สั่ง full scan (full-scan ของเครื่องที่ยังไม่อนุมัติก็เก็บแค่ข้อมูลระบุตัว)
@@ -105,7 +105,12 @@ export async function POST(request: NextRequest) {
     // INSERT … ON CONFLICT DO NOTHING คำสั่งเดียว (upsert ที่ update ว่างอาจกลายเป็นอ่าน+เขียน 2 รอบ)
     await prisma.agentHeartbeatBucket.createMany({ data: [{ deviceId: device.id, hourBucket }], skipDuplicates: true });
 
-    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan, scanner: device.isNetworkScanner, scanNow });
+    // scanNets = วงที่เครื่องสแกนนี้ดูแล (โรงพยาบาล 3 วง / สาขา 1 วง) — สคริปต์ Agent 1.9.0+ เก็บลงไฟล์ให้รอบสแกนตั้งเวลาอ่าน
+    // (เดิมฝังรายการวงในสคริปต์ ใช้ได้แค่โรงพยาบาล) · ส่งเฉพาะ id/prefix/source ซึ่งเป็น ASCII
+    const scanNets = device.isNetworkScanner
+      ? netsForScanner(device.scanPrefix, device.scanSiteId).map((v) => ({ id: v.id, prefix: v.prefix, source: v.source }))
+      : undefined;
+    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan, scanner: device.isNetworkScanner, scanNow, scanNets });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "heartbeat failed" },

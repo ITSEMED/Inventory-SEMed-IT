@@ -18,9 +18,10 @@ export default async function IpScannerPage() {
     hasCap("asset:update"),
     getOperator(),
   ]);
-  const online = data.vlans.reduce((n, v) => n + v.counts.online, 0);
+  const scanning = data.sites.filter((s) => s.scanner);
+  const online = scanning.reduce((n, s) => n + s.vlans.reduce((m, v) => m + v.counts.online, 0), 0);
   return (
-    <PageShell title="สแกน IP เครือข่าย" subtitle={data.scanner ? `ออนไลน์ ${online} เครื่อง ใน ${data.vlans.length} วง VLAN · เทียบกับทะเบียนอุปกรณ์` : "ยังไม่ได้ตั้งเครื่องสแกน"}>
+    <PageShell title="สแกน IP เครือข่าย" subtitle={scanning.length ? `${data.sites.length} สาขา · สแกนอยู่ ${scanning.length} · ออนไลน์ ${online} เครื่อง · เทียบกับทะเบียนอุปกรณ์` : "ยังไม่ได้ตั้งเครื่องสแกน"}>
       <RealtimeRefresh topics={["ip-scanner"]} />
       <div className={nxFontVars}>
         <div className="nasx">

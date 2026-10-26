@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import { APPROVED_AGENT } from "@/lib/agent-computers/enrollment";
 import { assertIpFreeForAsset } from "@/lib/assets/network-identity";
 import { macKey, normalizeMac } from "@/lib/ip-scanner/mac";
-import { SCAN_DISPATCH_TIMEOUT_MS, SCAN_VLANS } from "@/lib/ip-scanner/vlans";
+import { HOSPITAL_SITE_CODE, SCAN_DISPATCH_TIMEOUT_MS, SCAN_VLANS, prefixOfIp } from "@/lib/ip-scanner/vlans";
 import { GONE_ASSET_STATUSES, isGoneAssetStatus } from "@/lib/assets/status-guards";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
@@ -24,12 +24,14 @@ function done(): void {
  * (ทุก 5 นาที) หยิบไปทำ · คำสั่งเดียวแบบ atomic: กดซ้ำ/กดพร้อมกันหลายคนได้ผลครั้งเดียว ระหว่างรอผลกดไม่ได้
  * จนกว่าผลจะเข้าหรือเกิน 10 นาที (ทั้งตอนรอเครื่องรับงาน — เครื่องสแกนอาจดับอยู่ — และตอนรอผล)
  */
-export async function requestIpScanNow(): Promise<Result> {
+export async function requestIpScanNow(siteId: number): Promise<Result> {
   try {
     const { email } = await requireCap("network:update");
+    // สั่งเฉพาะเครื่องสแกนของสาขาที่ดูอยู่ — สาขาอื่นไม่ต้องสแกนตาม
     const { count } = await prisma.agentDevice.updateMany({
       where: {
         isNetworkScanner: true,
+        scanSiteId: siteId,
         AND: [
           { OR: [{ scanRequestedAt: null }, { scanRequestedAt: { lt: new Date(Date.now() - SCAN_DISPATCH_TIMEOUT_MS) } }] },
           { OR: [{ scanDispatchedAt: null }, { scanDispatchedAt: { lt: new Date(Date.now() - SCAN_DISPATCH_TIMEOUT_MS) } }] },
@@ -38,10 +40,11 @@ export async function requestIpScanNow(): Promise<Result> {
       data: { scanRequestedAt: new Date() },
     });
     if (count === 0) {
-      const hasScanner = await prisma.agentDevice.count({ where: { isNetworkScanner: true } });
-      return { ok: false, error: hasScanner ? "มีคำสั่งสแกนรออยู่แล้ว หรือกำลังสแกนอยู่" : "ยังไม่ได้ตั้งเครื่องสแกน" };
+      const hasScanner = await prisma.agentDevice.count({ where: { isNetworkScanner: true, scanSiteId: siteId } });
+      return { ok: false, error: hasScanner ? "มีคำสั่งสแกนรออยู่แล้ว หรือกำลังสแกนอยู่" : "สาขานี้ยังไม่ได้ตั้งเครื่องสแกน" };
     }
-    await logAudit({ entity: "ip_scanner", action: "update", byEmail: email, summary: "สั่งสแกน IP ทันที" });
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { name: true } });
+    await logAudit({ entity: "ip_scanner", entityRef: site?.name ?? null, action: "update", byEmail: email, summary: `สั่งสแกน IP ทันที${site ? ` (${site.name})` : ""}` });
     done();
     return { ok: true };
   } catch (e) {
@@ -49,38 +52,65 @@ export async function requestIpScanNow(): Promise<Result> {
   }
 }
 
-/** เครื่อง Agent ที่ตั้งเป็นเครื่องสแกนได้ — อนุมัติแล้ว และติดต่อมาภายใน 7 วัน */
-export async function listScannerCandidates(): Promise<{ ok: boolean; error?: string; devices: { id: number; hostname: string; ipAddress: string | null }[] }> {
+export type ScannerCandidate = { id: number; hostname: string; ipAddress: string | null; prefix: string | null };
+
+/** เครื่อง Agent ของสาขานี้ที่ตั้งเป็นเครื่องสแกนได้ — อนุมัติแล้ว ผูกกับทรัพย์สินของสาขานี้ และติดต่อมาภายใน 7 วัน */
+export async function listScannerCandidates(siteId: number): Promise<{ ok: boolean; error?: string; devices: ScannerCandidate[] }> {
   try {
     await requireAdmin();
-    const devices = await prisma.agentDevice.findMany({
-      where: { ...APPROVED_AGENT, lastHeartbeatAt: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+    const rows = await prisma.agentDevice.findMany({
+      where: { ...APPROVED_AGENT, lastHeartbeatAt: { gte: new Date(Date.now() - 7 * 86_400_000) }, asset: { siteId } },
       select: { id: true, hostname: true, ipAddress: true },
       orderBy: { hostname: "asc" },
     });
-    return { ok: true, devices };
+    return { ok: true, devices: rows.map((r) => ({ ...r, prefix: prefixOfIp(r.ipAddress) })) };
   } catch (e) {
     return { ok: false, error: (e as Error).message, devices: [] };
   }
 }
 
 /**
- * ตั้ง/ย้าย/ยกเลิกเครื่องสแกน (ผู้ดูแลระบบ) — ต้องต่อสายอยู่วง VLAN 1 เพราะสแกนวงนั้นเอง
- * เครื่องลงงานตั้งเวลาสแกนเองตอน heartbeat รอบถัดไป (heartbeat ตอบ scanner:true) เครื่องเดิมถอนงานเองเช่นกัน
+ * ตั้ง/ย้าย/ยกเลิกเครื่องสแกนของสาขาหนึ่ง (ผู้ดูแลระบบ) — สาขาละเครื่อง (unique index บน scan_site_id)
+ * โรงพยาบาล: ต้องต่อสายอยู่วง VLAN 1 (สแกนวงนั้นเอง อีก 2 วงดึงจาก FortiGate) · สาขาอื่น: วงของสาขา = วงของ IP เครื่องนี้
+ * ตรึงไว้ที่ scanPrefix ตอนตั้ง (DHCP เปลี่ยนเลขท้ายได้ แต่วง /24 ไม่เปลี่ยน — ถ้าย้ายวงจริงให้ตั้งเครื่องใหม่อีกครั้ง)
+ * เครื่องลงงานตั้งเวลาสแกนเองตอน heartbeat รอบถัดไป (heartbeat ตอบ scanner:true + scanNets) เครื่องเดิมถอนงานเองเช่นกัน
  */
-export async function setNetworkScanner(deviceId: number | null): Promise<Result> {
+export async function setNetworkScanner(input: { siteId: number; deviceId: number | null }): Promise<Result> {
   try {
     const { email } = await requireAdmin();
+    const site = await prisma.site.findFirst({ where: { id: input.siteId, kind: "branch" }, select: { id: true, code: true, name: true } });
+    if (!site) return { ok: false, error: "ไม่พบสาขานี้" };
+    const isHospital = site.code === HOSPITAL_SITE_CODE;
     let hostname: string | null = null;
+    let prefix: string | null = null;
     await prisma.$transaction(async (tx) => {
-      await tx.agentDevice.updateMany({ where: { isNetworkScanner: true }, data: { isNetworkScanner: false, scanRequestedAt: null, scanDispatchedAt: null } });
-      if (deviceId == null) return;
-      const d = await tx.agentDevice.findFirst({ where: { id: deviceId, ...APPROVED_AGENT }, select: { hostname: true } });
+      await tx.agentDevice.updateMany({
+        where: { isNetworkScanner: true, scanSiteId: site.id },
+        data: { isNetworkScanner: false, scanSiteId: null, scanPrefix: null, scanRequestedAt: null, scanDispatchedAt: null },
+      });
+      if (input.deviceId == null) return;
+      const d = await tx.agentDevice.findFirst({
+        where: { id: input.deviceId, ...APPROVED_AGENT },
+        select: { hostname: true, ipAddress: true, isNetworkScanner: true, asset: { select: { siteId: true } } },
+      });
       if (!d) throw new Error("ไม่พบเครื่องนี้ หรือเครื่องยังไม่ได้รับอนุมัติ");
+      if (d.asset?.siteId !== site.id) throw new Error(`เครื่องนี้ไม่ได้อยู่${site.name} — ผูกเครื่องกับทะเบียนของสาขานี้ก่อน`);
+      if (d.isNetworkScanner) throw new Error("เครื่องนี้เป็นเครื่องสแกนของสาขาอื่นอยู่");
       hostname = d.hostname;
-      await tx.agentDevice.update({ where: { id: deviceId }, data: { isNetworkScanner: true } });
+      if (!isHospital) {
+        prefix = prefixOfIp(d.ipAddress);
+        if (!prefix) throw new Error("ยังไม่รู้ IP ของเครื่องนี้ — รอให้ Agent รายงานตัวก่อน");
+        // วงของสาขาห้ามซ้ำกับวงอื่นที่ดูแลอยู่ (แต่ละสาขาใช้ gateway คนละวง — ผู้ใช้ยืนยัน) ไม่งั้นผลสแกนปนกัน
+        if (SCAN_VLANS.some((v) => v.prefix === prefix)) throw new Error(`วง ${prefix}.0/24 เป็นวงของโรงพยาบาล — เครื่องนี้ต่ออยู่วงโรงพยาบาล ไม่ใช่วงของ${site.name}`);
+        const clash = await tx.agentDevice.findFirst({ where: { isNetworkScanner: true, scanPrefix: prefix }, select: { hostname: true } });
+        if (clash) throw new Error(`วง ${prefix}.0/24 มีเครื่องสแกน ${clash.hostname} ดูแลอยู่แล้ว`);
+      }
+      await tx.agentDevice.update({ where: { id: input.deviceId }, data: { isNetworkScanner: true, scanSiteId: site.id, scanPrefix: prefix } });
     });
-    await logAudit({ entity: "ip_scanner", entityId: deviceId, entityRef: hostname, action: "update", byEmail: email, summary: hostname ? `ตั้งเครื่องสแกน IP เป็น ${hostname}` : "ยกเลิกเครื่องสแกน IP" });
+    await logAudit({
+      entity: "ip_scanner", entityId: input.deviceId, entityRef: hostname ?? site.name, action: "update", byEmail: email,
+      summary: hostname ? `ตั้งเครื่องสแกน IP ของ${site.name} เป็น ${hostname}${prefix ? ` (วง ${prefix}.0/24)` : ""}` : `ยกเลิกเครื่องสแกน IP ของ${site.name}`,
+    });
     done();
     return { ok: true };
   } catch (e) {
