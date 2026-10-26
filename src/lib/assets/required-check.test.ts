@@ -57,3 +57,18 @@ test("ค่าที่ไม่ใช่สตริง (null/ตัวเล�
   assert.equal(missingRequiredFields({ categoryCode: "01", values: { purchasePrice: "0" }, fieldConfig: c }).length, 0,
     "ราคา 0 คือค่าที่กรอกแล้ว ไม่ใช่ช่องว่าง");
 });
+
+test("ช่องในตารางย่อยที่ตั้งบังคับ: ตรวจเฉพาะเมื่อมีความหมายกับเครื่องนั้น และคืน key เป็นชื่อช่องในฟอร์ม", () => {
+  const c = cfg({ simExpiry: { label: "วันหมดอายุ SIM" }, nextBatteryChangeDate: { label: "วันเปลี่ยนแบต" }, simRenewalDate: { label: "วันต่ออายุ SIM" } });
+  // มือถือที่มีเบอร์ต้องกรอกวันหมดอายุซิม · ไม่มีเบอร์ไม่ต้อง
+  assert.deepEqual(missingRequiredFields({ categoryCode: "09", values: { phoneNumber: "0812345678", simExpiry: "" }, fieldConfig: c }).map((m) => m.key), ["simExpiry"]);
+  assert.equal(missingRequiredFields({ categoryCode: "09", values: { phoneNumber: "" }, fieldConfig: c }).length, 0);
+  // UPS: เฉพาะตอนเพิ่มเครื่อง
+  assert.deepEqual(missingRequiredFields({ categoryCode: "05", values: { upsBatteryNext: "" }, fieldConfig: c, mode: "add" }).map((m) => m.key), ["upsBatteryNext"]);
+  assert.equal(missingRequiredFields({ categoryCode: "05", values: { upsBatteryNext: "" }, fieldConfig: c, mode: "edit" }).length, 0);
+  // เครือข่าย: Router เท่านั้น (คำสะกดผิดที่มีอยู่จริงยังนับ)
+  assert.equal(missingRequiredFields({ categoryCode: "13", values: { itemType: "Rounter 4G", simRenewalDate: "" }, fieldConfig: c }).length, 1);
+  assert.equal(missingRequiredFields({ categoryCode: "13", values: { itemType: "Switch POE", simRenewalDate: "" }, fieldConfig: c }).length, 0);
+  // หมวดอื่นไม่โดน
+  assert.equal(missingRequiredFields({ categoryCode: "01", values: { phoneNumber: "1" }, fieldConfig: c, mode: "add" }).length, 0);
+});

@@ -9,6 +9,7 @@ import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
+import { ipv4FormatError } from "@/lib/assets/ip-format";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { normSerial } from "@/lib/data-quality/predicates";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
@@ -1264,15 +1265,26 @@ export async function updateMobileDetail(input: {
     // นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน (2569-09-16 — ดู A5 ใน
     // vectorized-marinating-thimble.md) registerOrg = หน่วยงานที่จดทะเบียนซิม
     registerOrg?: string | null; softwareVersion?: string | null; mdmEnrolled?: boolean;
+    // วันหมดอายุซิม (ต้นทางแจ้งเตือนกฎข้อ 6) + เครื่องของบริษัท/ส่วนตัว — เดิมกรอกได้เฉพาะหน้าทะเบียนเบอร์โทร (2569-10-26)
+    simExpiry?: string | null; // yyyy-mm-dd · "" หรือ null = ล้าง · undefined = ไม่แตะ
+    companyOwned?: boolean;
   };
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
+    const { simExpiry, ...rest } = input.data;
+    const data = {
+      ...rest,
+      ...(simExpiry !== undefined ? { simExpiry: simExpiry ? parseDateInput(simExpiry) : null } : {}),
+    };
+    const before = await prisma.assetMobileDetail.findUnique({ where: { assetId: input.assetId } });
     await prisma.assetMobileDetail.upsert({
       where: { assetId: input.assetId },
-      create: { assetId: input.assetId, ...input.data },
-      update: input.data,
+      create: { assetId: input.assetId, ...data },
+      update: data,
     });
+    const changes = diffFields(before ?? {}, data, MOBILE_AUDIT_LABELS);
+    if (changes) await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ข้อมูลเบอร์/ซิม: ${changes}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -1280,16 +1292,32 @@ export async function updateMobileDetail(input: {
   }
 }
 
+/** ป้ายของช่องในตารางย่อย สำหรับสรุปการเปลี่ยนแปลงใน audit log (ไม่ใส่ช่องรหัสผ่าน — บันทึกแยกว่า "เปลี่ยนรหัส") */
+const MOBILE_AUDIT_LABELS: Record<string, string> = {
+  phoneNumber: "เบอร์", imei: "IMEI", simPackage: "แพ็กเกจ", simPackagePrice: "ราคาแพ็กเกจ", simBillingCycle: "รอบบิล",
+  numberLabel: "NO", registerOrg: "หน่วยงานจดทะเบียน", softwareVersion: "เวอร์ชัน", mdmEnrolled: "MDM",
+  simExpiry: "วันหมดอายุซิม", companyOwned: "เครื่องของบริษัท",
+};
+const NETWORK_AUDIT_LABELS: Record<string, string> = {
+  ipAddress: "IP", port: "พอร์ต", deviceNumber: "Device No.", label: "ป้าย", macAddress: "MAC", firmwareVersion: "Firmware",
+  loginUser: "Username", publicIp: "Public IP", dhcpRange: "DHCP", simNumber: "เบอร์ซิม", simRenewalDate: "วันต่ออายุซิม",
+  ispProvider: "ค่าย", ispPackage: "แพ็กเกจ", ispMonthlyPrice: "ราคา/เดือน", ispContractMonths: "สัญญา (เดือน)",
+  ispContractEnd: "หมดสัญญา", ispSpeedDown: "ความเร็ว Download", ispSpeedUp: "ความเร็ว Upload",
+};
+
 /** แก้เบอร์โทรศัพท์ตั้งโต๊ะ (หมวด 06) */
 export async function updatePhoneDetail(input: { assetId: number; phoneNumber: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     const phoneNumber = input.phoneNumber?.trim() || null;
+    const before = await prisma.assetPhoneDetail.findUnique({ where: { assetId: input.assetId }, select: { phoneNumber: true } });
     await prisma.assetPhoneDetail.upsert({
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, phoneNumber },
       update: { phoneNumber },
     });
+    const changes = diffFields(before ?? {}, { phoneNumber }, { phoneNumber: "เบอร์โต๊ะ" });
+    if (changes) await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ข้อมูลโทรศัพท์: ${changes}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -1302,14 +1330,17 @@ export async function updatePhoneDetail(input: { assetId: number; phoneNumber: s
  *  PrinterTonerReplacement ที่เป็นประวัติการเปลี่ยนแต่ละครั้ง อันนี้คือ "รุ่นที่ใช้อยู่" แบบคงที่ */
 export async function updatePrinterDetail(input: { assetId: number; printerType?: string | null; tonerCartridges: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     const tonerCartridges = input.tonerCartridges?.trim() || null;
     const printerType = input.printerType?.trim() || null;
+    const before = await prisma.assetPrinterDetail.findUnique({ where: { assetId: input.assetId }, select: { printerType: true, tonerCartridges: true } });
     await prisma.assetPrinterDetail.upsert({
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, printerType, tonerCartridges },
       update: { printerType, tonerCartridges },
     });
+    const changes = diffFields(before ?? {}, { printerType, tonerCartridges }, { printerType: "ชนิดเครื่องพิมพ์", tonerCartridges: "รุ่นตลับหมึก" });
+    if (changes) await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ข้อมูลเครื่องพิมพ์: ${changes}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -1323,14 +1354,39 @@ export async function updatePrinterDetail(input: { assetId: number; printerType?
  *  `sizeInch` (Int) ไม่ได้ต่อสาย — ขนาดหน้าจอทีวีใช้ `Asset.screenSize` (string, generic ร่วมกับจอ) แทน */
 export async function updateTvDetail(input: { assetId: number; locationDesc: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     const locationDesc = input.locationDesc?.trim() || null;
+    const before = await prisma.assetTvDetail.findUnique({ where: { assetId: input.assetId }, select: { locationDesc: true } });
     await prisma.assetTvDetail.upsert({
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, locationDesc },
       update: { locationDesc },
     });
+    const changes = diffFields(before ?? {}, { locationDesc }, { locationDesc: "จุดติดตั้ง" });
+    if (changes) await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ข้อมูลทีวี: ${changes}` });
     revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * เช็ค IP ก่อนกดบันทึกในฟอร์มอุปกรณ์ — รูปแบบ + ซ้ำกับเครื่องอื่น (กติกาเดียวกับ updateNetworkDetail)
+ * ให้ฟอร์มเพิ่มเครื่องรู้ก่อนสร้างเครื่อง ไม่งั้นสร้างไปแล้วค่อยล้มที่ IP = บันทึกได้ครึ่งเดียว
+ */
+export async function checkAssetIp(input: { ipAddress: string; excludeAssetId?: number | null }): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await requireCap("asset:view");
+    const ip = input.ipAddress.trim();
+    const fmt = ipv4FormatError(ip);
+    if (fmt) return { ok: false, error: fmt };
+    if (!ip) return { ok: true };
+    const conflict = await prisma.assetNetworkDetail.findFirst({
+      where: { ipAddress: ip, ...(input.excludeAssetId != null ? { assetId: { not: input.excludeAssetId } } : {}) },
+      select: { asset: { select: { assetId: true, deviceName: true } } },
+    });
+    if (conflict) return { ok: false, error: `IP ${ip} ถูกใช้อยู่แล้วโดย ${conflict.asset.assetId}${conflict.asset.deviceName ? ` (${conflict.asset.deviceName})` : ""}` };
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -1367,7 +1423,7 @@ export async function updateNetworkDetail(input: {
   };
 }): Promise<ActionResult & { warning?: string }> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     const { loginPass, hikconnectPass, ispContractEnd, simRenewalDate, ...rest } = input.data;
 
     // เข้ารหัสรหัส — undefined = ไม่แตะของเดิม; "" = ล้างรหัส
@@ -1397,13 +1453,8 @@ export async function updateNetworkDetail(input: {
     // รูปแบบ IPv4 เท่านั้น — เดิมรับข้อความอะไรก็ได้ (ไม่ใช่แค่ไม่กันชน แต่หน้า IPAM
     // (src/app/(main)/network/ipam/page.tsx) กรอง IP รูปแบบผิดทิ้งเงียบๆ ไม่โผล่ในผังเลย
     // ทำให้อุปกรณ์ที่กรอกผิดหายไปจากผังทั้งที่ต่อเครือข่ายจริงอยู่ — ต้องกันตั้งแต่ต้นทาง)
-    if (rest.ipAddress) {
-      const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-      const m = rest.ipAddress.match(IPV4);
-      if (!m || m.slice(1).some((oct) => Number(oct) > 255)) {
-        return { ok: false, error: `รูปแบบ IP "${rest.ipAddress}" ไม่ถูกต้อง — ต้องเป็น IPv4 เช่น 192.168.1.10` };
-      }
-    }
+    const ipErr = ipv4FormatError(rest.ipAddress);
+    if (ipErr) return { ok: false, error: ipErr };
 
     // กัน IP ชนกัน — เดิมไม่เช็คเลย ทำให้ 2 เครื่องได้ IP เดียวกันได้เงียบๆ (สาเหตุ network outage จริง)
     // ช่องว่าง/null ข้ามได้ (ไม่ใช่ IP จริง ไม่มีอะไรให้ชน) เทียบเฉพาะเครื่องอื่นที่ไม่ใช่ตัวเอง
@@ -1412,6 +1463,8 @@ export async function updateNetworkDetail(input: {
     // สองคนบันทึก IP เดียวกันพร้อมกันผ่าน check ทั้งคู่แล้วชนกันได้จริง (TOCTOU) ทั้งที่ไฟล์นี้เอง
     // (racks.ts: addRackDevice/moveRackDevice) มี pattern Serializable transaction ป้องกันเรื่อง
     // เดียวกันอยู่แล้ว — ใช้ pattern เดียวกันตรงนี้ด้วยเพราะผลของ IP ชนกันจริงคือ network outage
+    // ค่าก่อนแก้ — ไว้สรุปการเปลี่ยนแปลงลง audit (เดิมไม่บันทึกเลย IP ที่ถูกล้างไปจึงย้อนดูไม่ได้ — 2569-10-26)
+    const before = await prisma.assetNetworkDetail.findUnique({ where: { assetId: input.assetId } });
     try {
       await prisma.$transaction(async (tx) => {
         if (rest.ipAddress) {
@@ -1432,6 +1485,12 @@ export async function updateNetworkDetail(input: {
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
+    const changes = [
+      diffFields(before ?? {}, data, NETWORK_AUDIT_LABELS),
+      loginPass !== undefined ? (loginPass ? "เปลี่ยนรหัสล็อกอิน" : "ล้างรหัสล็อกอิน") : "",
+      hikconnectPass !== undefined ? (hikconnectPass ? "เปลี่ยนรหัส Hik-Connect" : "ล้างรหัส Hik-Connect") : "",
+    ].filter(Boolean).join(" · ");
+    if (changes) await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `แก้ข้อมูลเครือข่าย: ${changes}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true, warning };
   } catch (e) {

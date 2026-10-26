@@ -1,0 +1,398 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าต่างเพิ่มอุปกรณ์</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* หน้าต่าง "เพิ่ม / แก้ไขอุปกรณ์" ทุกหมวด — ผู้ใช้ขอ 2569-10-26 หลังเจอ IP เครื่องพิมพ์หาย
+   เดิม: ช่องกลาง ~20 ช่องเรียงยาว ส่วนเฉพาะหมวด (IP/สเปค/ซิม) อยู่ล่างสุด มีช่องซ้ำและช่องที่ไม่เกี่ยวกับหมวด
+   ตัวเลข % = สัดส่วนเครื่องที่กรอกช่องนั้นจริง (ข้อมูล production 2569-10-26 ไม่นับเครื่องยกเลิก/สูญหาย/โอนออก) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+.mk { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mk-p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.65; max-width: 90ch; }
+.mk-p b { color: var(--nx-text); font-weight: 500; }
+.mk-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-btn[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.mk-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-h { margin: 0; font-size: 13px; color: var(--nx-muted); letter-spacing: .02em; }
+
+/* ── โครงหลัก: หน้าต่าง + แผงอธิบายข้างขวา ── */
+.mk-stage { display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .mk-stage { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── หน้าต่าง ── */
+.dlg { border: 1px solid var(--nx-line-hi); border-radius: 22px; background: var(--nx-surface); box-shadow: var(--nx-sh-pop); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 1500px; }
+.dlg-hd { padding: 22px 26px 14px; border-bottom: 1px solid var(--nx-line); display: grid; gap: 4px; }
+.dlg-hd h2 { margin: 0; font-size: 19px; font-weight: 500; color: var(--nx-text); }
+.dlg-hd p { margin: 0; font-size: 13px; color: var(--nx-muted); }
+.dlg-bd { overflow-y: auto; padding: 6px 26px 18px; }
+.dlg-ft { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 26px; border-top: 1px solid var(--nx-line); }
+.b { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.b.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.b.ghost { border-color: transparent; color: var(--nx-soft); }
+
+/* กลุ่ม */
+.sec { padding: 18px 0 4px; border-top: 1px solid var(--nx-line); }
+.sec:first-child { border-top: 0; }
+.sec-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; }
+.sec-h b { font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.sec-h span { font-size: 13px; color: var(--nx-muted); }
+.sec.cat { margin: 4px -14px 0; padding: 16px 14px 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); }
+.sec.cat + .sec { border-top: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.grid .full { grid-column: 1 / -1; }
+@media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } .dlg-hd, .dlg-bd, .dlg-ft { padding-inline: 18px; } .sec.cat { margin-inline: -8px; padding-inline: 8px; } }
+
+/* ช่อง */
+.f { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.f > label, .f > .lb { font-size: 13.5px; color: var(--nx-soft); display: flex; gap: 6px; align-items: baseline; }
+.f > label i, .f > .lb i { font-style: normal; color: var(--nx-crit); }
+.f > label em, .f > .lb em { font-style: normal; color: var(--nx-muted); font-size: 13px; margin-left: auto; }
+.in { min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .02); color: var(--nx-text); font: inherit; font-size: 14.5px; display: flex; align-items: center; }
+.in.ph { color: var(--nx-muted); }
+.in.mono { font-family: var(--font-geist-mono), monospace; }
+.in.err { border-color: var(--nx-crit); }
+.f .hint { font-size: 13px; color: var(--nx-muted); }
+.f .er { font-size: 13px; color: var(--nx-crit); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-soft); font: inherit; font-size: 14px; display: inline-flex; align-items: center; }
+.chip.on { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.ck { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--nx-text); }
+.ck span { width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--nx-line-hi); display: grid; place-items: center; font-size: 13px; }
+.ck span.on { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+
+/* กลุ่มพับ */
+details.fold { border-top: 1px solid var(--nx-line); }
+details.fold > summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--nx-text); }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "›"; display: inline-block; width: 14px; color: var(--nx-muted); transition: rotate .15s; }
+details.fold[open] > summary::before { rotate: 90deg; }
+details.fold > summary span { font-size: 13px; color: var(--nx-muted); }
+details.fold > summary .cnt { margin-left: auto; font-size: 13px; color: var(--nx-muted); }
+details.fold > .grid { padding: 2px 0 16px; }
+
+/* แบบ B: เมนูกลุ่มด้านซ้าย */
+.dlg.b-side .dlg-bd { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; padding-left: 18px; }
+.side { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; padding-top: 14px; }
+.side a { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 12px; border-radius: 12px; font-size: 14px; color: var(--nx-soft); text-decoration: none; }
+.side a.on { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.side a small { font-size: 13px; color: var(--nx-muted); }
+.side a small.ok { color: var(--nx-ok); }
+@media (max-width: 760px) { .dlg.b-side .dlg-bd { grid-template-columns: minmax(0, 1fr); padding-left: 18px; } .side { position: static; grid-auto-flow: column; overflow-x: auto; padding-bottom: 6px; } .side a { white-space: nowrap; } }
+
+/* แผงอธิบาย */
+.note { border: 1px solid var(--nx-line); border-radius: 18px; padding: 18px 20px; display: grid; gap: 14px; }
+.note h3 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
+.note li b { color: var(--nx-text); font-weight: 500; }
+.tag { display: inline-block; font-size: 13px; padding: 1px 8px; border-radius: 8px; margin-right: 4px; }
+.tag.add { background: rgb(var(--nx-w) / .08); color: var(--nx-ok); }
+.tag.mv { background: rgb(var(--nx-w) / .08); color: var(--nx-info); }
+.tag.rm { background: rgb(var(--nx-w) / .08); color: var(--nx-warn); }
+
+/* ตารางสรุปทุกหมวด */
+.sum { border: 1px solid var(--nx-line); border-radius: 18px; overflow-x: auto; }
+.sum table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px; }
+.sum th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 12px 14px; border-bottom: 1px solid var(--nx-line); }
+.sum td { padding: 12px 14px; border-bottom: 1px solid var(--nx-line); vertical-align: top; color: var(--nx-soft); line-height: 1.55; }
+.sum td:first-child { color: var(--nx-text); white-space: nowrap; }
+.sum tr:last-child td { border-bottom: 0; }
+</style>
+
+<div class="nasx"><div class="mk">
+  <div class="mk-bar">
+    <p class="mk-p"><b>หน้าต่างเพิ่ม / แก้ไขอุปกรณ์</b> · ใช้หน้าต่างเดียวทุกหมวด แต่แต่ละหมวดจัดช่องของตัวเอง · เลือกหมวดด้านล่างเพื่อดูหน้าต่างของหมวดนั้น · % ข้างชื่อช่อง = เครื่องที่กรอกช่องนี้จริงในหมวดนั้น</p>
+    <button type="button" class="mk-btn" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+  </div>
+
+  <div class="mk-row" id="cats" role="group" aria-label="หมวด"></div>
+  <div class="mk-row" role="group" aria-label="แบบ">
+    <button type="button" class="mk-btn" data-v="A" aria-pressed="true">แบบ A · ฟอร์มเดียว จัดกลุ่ม + พับส่วนที่ใช้น้อย</button>
+    <button type="button" class="mk-btn" data-v="B" aria-pressed="false">แบบ B · เมนูกลุ่มด้านซ้าย กดข้ามไปกลุ่มได้</button>
+    <button type="button" class="mk-btn" data-v="edit" aria-pressed="false">ดูโหมดแก้ไข (แบบ A)</button>
+  </div>
+
+  <div class="mk-stage">
+    <div id="dlg"></div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <p class="mk-h">ตรวจความครบ — เทียบคอลัมน์ในไฟล์ Excel เดิม (FM-IT-18) และกฎแจ้งเตือน กับสิ่งที่ฟอร์มกรอกได้ตอนนี้</p>
+  <div class="sum"><table><thead><tr><th>หมวด</th><th>ยังขาดในฟอร์ม</th><th>ทำอย่างไรในแบบใหม่</th></tr></thead><tbody id="gap"></tbody></table></div>
+
+  <p class="mk-h">สรุปทุกหมวด — ส่วน "เฉพาะหมวด" ที่ขึ้นเป็นกลุ่มที่ 2 และสิ่งที่เปลี่ยนจากเดิม</p>
+  <div class="sum"><table><thead><tr><th>หมวด</th><th>กลุ่ม "เฉพาะหมวด" (ขึ้นต่อจากตัวเครื่อง)</th><th>ย้าย / ตัด / รวม</th></tr></thead><tbody id="sum"></tbody></table></div>
+</div></div>
+
+<script>
+// ช่อง: [ป้าย, ค่าตัวอย่าง|null, %, ตัวเลือก]  ตัวเลือก: {req, mono, chips:[...], on, full, ck, hint, err, wide}
+const F = (l, v, p, o = {}) => ({ l, v, p, ...o });
+const COMMON_ID = (c) => [
+  F("รหัสอุปกรณ์", c.id, null, { req: true, mono: true, hint: c.idHint }),
+  c.type,
+  F("ยี่ห้อ", c.brand, c.pBrand),
+  F("รุ่น", c.series, c.pSeries),
+  F("Serial No.", c.sn, c.pSn, { req: true, hint: "สแกนบาร์โค้ดได้" }),
+  ...(c.nm ? [c.nm] : []),
+];
+const WHERE = (c) => [
+  F("สาขา", "โรงพยาบาลซีเมดลีฟวิ่งแคร์", null, { req: true }),
+  F("แผนก", c.dept || "เทคโนโลยีสารสนเทศ", null, { hint: c.deptHint }),
+  c.place || F("สถานที่", "อาคาร 115 ชั้น 3", c.pLoc, { req: true }),
+  F("ห้อง (ผังอาคาร)", null, 0, { hint: "ไม่บังคับ" }),
+];
+const BUY = (c) => [
+  F("วันที่ได้มา", "26 ต.ค. 2569", c.pDate),
+  F("ประกันหมด", "26 ต.ค. 2572", c.pWar, { req: true }),
+  F("ราคา (บาท)", null, c.pPrice),
+  F("ผู้ขาย", null, c.pVendor),
+  F("เลข Advice / เลขรับประกันของร้าน", null, c.pAdv),
+  F("วิธีได้มา", "จัดซื้อ", null, { chips: ["จัดซื้อ", "จากคลัง", "บริจาค", "โอนย้าย"], on: "จัดซื้อ", full: true }),
+];
+const OTHER = (c) => [
+  ...(c.nameFold ? [F("ชื่ออุปกรณ์", null, c.nameFold)] : []),
+  F("บาร์โค้ดผู้ผลิต (บนกล่อง)", null, 0),
+  F("สี", null, c.pColor ?? 0),
+  F("ติด Label แล้ว", null, null, { ck: true }),
+];
+const STATUS_F = (c) => [
+  F("สถานะ", null, null, { chips: ["สำรอง", "ใช้งาน", "ส่งซ่อม"], on: c.status || "สำรอง", full: true }),
+  F("หมายเหตุ", c.remark || null, c.pRemark, { full: true, wide: true }),
+];
+
+const CATS = [
+  { code: "14", cn: "เครื่องพิมพ์", id: "14076", brand: "Canon", series: "iR 8786", sn: "XKH01234", pBrand: 100, pSeries: 99, pSn: 76, pLoc: 92, pDate: 32, pWar: 73, pPrice: 9, pVendor: 5, pAdv: 5, pRemark: 1, pColor: 7, nameFold: 7,
+    type: F("ประเภท", null, 100, { chips: ["Laser", "Multifunction Laser", "Multifunction Inkjet", "Barcode / Label", "Dot Matrix", "อื่น ๆ"], on: "Multifunction Laser", full: true, req: true }),
+    catTitle: "เครื่องพิมพ์ & เครือข่าย", catSub: "เครื่องที่ต่อ LAN/Wi-Fi ใส่ IP ไว้ จะขึ้นในผัง IPAM",
+    cat: [
+      F("รุ่นตลับหมึกที่ใช้", "Canon C-EXV 35 Black", 21, { full: true }),
+      F("การเชื่อมต่อ", null, null, { chips: ["USB", "LAN", "Wi-Fi"], on: "LAN", full: true, hint: "ใหม่ — เลือก LAN/Wi-Fi แล้วช่อง IP/MAC ขึ้นให้กรอก" }),
+      F("IP Address", "192.168.10.45", 3, { mono: true, hint: "เช่น 192.168.1.10 · เช็กรูปแบบและ IP ซ้ำก่อนกดบันทึก" }),
+      F("MAC Address", null, 1, { mono: true }),
+      F("Username หน้าจัดการ", null, null, { mono: true, hint: "ไม่บังคับ — เครื่องใหญ่ที่มีหน้าเว็บตั้งค่า" }),
+      F("Password หน้าจัดการ", null, null, { hint: "เข้ารหัส" }),
+    ],
+    changes: [
+      ["add", "Username / Password หน้าจัดการ (ไม่บังคับ) — ขึ้นเมื่อเลือก LAN/Wi-Fi"],
+      ["rm", "ตัดช่อง \"ชนิด/รุ่นเครื่องพิมพ์\" — ค่าเหมือน \"ประเภท\" ทุกเครื่อง (67 จาก 67 เครื่องที่กรอก) บันทึกให้เองจากประเภท"],
+      ["rm", "ตัดช่องเบอร์ซิม/วันต่ออายุซิมออก (เครื่องพิมพ์ไม่มีซิม)"],
+      ["add", "เพิ่ม \"การเชื่อมต่อ\" USB / LAN / Wi-Fi — เลือก USB แล้วไม่ต้องเห็นช่อง IP"],
+      ["mv", "IP ขึ้นมาอยู่กลุ่มที่ 2 (เดิมอยู่ล่างสุดหลังช่องทั่วไป ~20 ช่อง)"],
+      ["mv", "ชื่ออุปกรณ์ (กรอก 7%) สี บาร์โค้ดกล่อง ย้ายเข้า \"อื่น ๆ\" ที่พับไว้"],
+    ] },
+  { code: "01", cn: "คอมพิวเตอร์", id: "11001206", brand: "Dell", series: "OptiPlex 7010", sn: "3K7P4T3", pBrand: 97, pSeries: 51, pSn: 45, pLoc: 96, pDate: 27, pWar: 51, pPrice: 40, pVendor: 27, pAdv: 3, pRemark: 38, pColor: 1,
+    idHint: "เติมให้อัตโนมัติตามแผนกที่เลือก",
+    type: F("ชนิดเครื่อง", null, 99, { chips: ["PC", "Notebook", "AIO", "Mini PC", "Server"], on: "PC", full: true, req: true }),
+    nm: F("ชื่อเครื่อง (Hostname)", "PC-10-07", 94, { mono: true }),
+    catTitle: "สเปค & ระบบ", catSub: "ช่องที่ Agent อ่านจากเครื่องได้จะถูกเติมให้เองหลังติดตั้ง Agent",
+    cat: [
+      F("CPU", "Intel Core i5-12500", null),
+      F("RAM", "DDR4 16 GB", null),
+      F("Storage / SSD", "512 GB NVMe", null),
+      F("การ์ดจอ", null, null),
+      F("OS License", "OEM (ติดมากับเครื่อง)", null),
+      F("AnyDesk ID", null, null, { mono: true }),
+      F("ติดตั้ง EDR แล้ว", null, null, { ck: true }),
+      F("IP Address", null, 0, { mono: true, hint: "ปกติ Agent รายงานให้เอง" }),
+    ],
+    catFold: { t: "ชิ้นส่วนอื่น & รหัสลับ", s: "เมนบอร์ด PSU เคส ชุดระบายความร้อน · Product Key AnyDesk/Ubuntu/OM password (เข้ารหัส)", n: 13 },
+    changes: [
+      ["rm", "รวม \"ประเภท\" กับ \"ชนิด (PC/Notebook/…)\" เป็นช่องเดียว — เดิมกรอกซ้ำสองที่"],
+      ["rm", "ตัดเบอร์ซิม/วันต่ออายุซิม และ MAC (Agent อ่านให้)"],
+      ["mv", "สเปคหลัก 4 ช่อง + OS + EDR ขึ้นกลุ่มที่ 2 · ชิ้นส่วนรอง 6 ช่องและรหัสลับ 8 ช่องพับไว้"],
+      ["mv", "หมายเหตุอื่น ๆ (etcNote) รวมเข้า \"หมายเหตุ\" ช่องเดียว"],
+    ] },
+  { code: "11", cn: "Access Point", id: "11011032", brand: "Ruijie", series: "RG-RAP2260", sn: "G1QH1234", pBrand: 100, pSeries: 100, pSn: 87, pLoc: 87, pDate: 0, pWar: 13, pPrice: 0, pVendor: 0, pAdv: 0, pRemark: 0,
+    type: F("ติดตั้ง", null, 0, { chips: ["Indoor", "Outdoor"], on: "Indoor", full: true, hint: "ใหม่ในฟอร์ม — มีใน Excel เดิม แต่ไม่เคยกรอกได้ (ประเภทว่าง 100%)" }),
+    nm: F("ชื่ออุปกรณ์ (SSID / ชื่อในคอนโทรลเลอร์)", "AP-115-3F-01", 87, { mono: true }),
+    catTitle: "เครือข่าย & ล็อกอิน", catSub: "ใช้เข้าหน้าจัดการของ AP ผ่าน IP",
+    cat: [
+      F("IP Address", "192.168.20.31", 74, { mono: true }),
+      F("MAC Address", null, 3, { mono: true }),
+      F("Username", "admin", 0, { mono: true }),
+      F("Password", "●●●●●●", null, { hint: "เข้ารหัสในฐานข้อมูล · ดูได้ที่หน้าเครื่อง (ต้องมีสิทธิ์ดูรหัส บันทึกว่าใครเปิดดู)" }),
+      F("พอร์ตหน้าจัดการ", "443", null, { mono: true, hint: "ว่าง = 80/443 · หน้าเครื่องมีปุ่ม \"เปิดหน้าจัดการ\" ไปที่ http(s)://IP:พอร์ต" }),
+    ],
+    changes: [
+      ["add", "ประเภทเปลี่ยนเป็นปุ่มเลือก Indoor / Outdoor"],
+      ["add", "Username / Password / พอร์ตหน้าจัดการ อยู่ในกลุ่มที่ 2 (เดิมอยู่ล่างสุด ยังไม่มีใครกรอก)"],
+      ["rm", "ตัดเบอร์ซิม"],
+      ["mv", "ซื้อ/ประกันพับไว้ (ราคา ผู้ขาย วันที่ได้มา กรอก 0%) — ยกเว้น \"ประกันหมด\" ที่ตั้งเป็นช่องบังคับ ยังอยู่นอกส่วนที่พับ"],
+    ] },
+  { code: "13", cn: "อุปกรณ์เครือข่าย", id: "11013019", brand: "Fortinet", series: "FortiGate 60F", sn: "FGT60F123", pBrand: 83, pSeries: 78, pSn: 72, pLoc: 72, pDate: 39, pWar: 56, pPrice: 17, pVendor: 11, pAdv: 17, pRemark: 11,
+    type: F("ประเภท", null, 100, { chips: ["Firewall", "Router", "Router 4G", "Switch POE", "Switch", "Patch Panel", "อื่น ๆ"], on: "Router 4G", full: true, req: true }),
+    nm: F("ชื่ออุปกรณ์", null, 22, { mono: true }),
+    catTitle: "เครือข่าย & ล็อกอิน", catSub: "Switch / Firewall / Router เข้าหน้าจัดการผ่าน IP · ซิมและ ISP ขึ้นเฉพาะ Router",
+    cat: [
+      F("IP Address", "192.168.1.1", 7, { mono: true }),
+      F("MAC Address", null, 7, { mono: true }),
+      F("Username", "admin", 20, { mono: true }),
+      F("Password", "●●●●●●", null, { hint: "เข้ารหัสในฐานข้อมูล" }),
+      F("พอร์ตหน้าจัดการ", null, 7, { mono: true }),
+      F("Firmware", null, 7),
+      F("เบอร์ซิม", "089-xxx-xxxx", 33),
+      F("วันต่ออายุซิม", null, null),
+    ],
+    catFold: { t: "อินเทอร์เน็ต / ISP", s: "ค่าย แพ็กเกจ ราคา/เดือน ระยะสัญญา Public IP DHCP ความเร็ว", n: 9 },
+    changes: [
+      ["add", "ประเภทเป็นปุ่มเลือก (เดิมพิมพ์เอง เจอทั้ง \"Rounter 4G\" 5 เครื่องและ \"Router 4G\" 2 เครื่อง)"],
+      ["mv", "ซิมและ ISP ขึ้นเฉพาะเมื่อเลือก Router/Router 4G · ISP พับไว้"],
+    ] },
+  { code: "09", cn: "มือถือ", id: "11009038", brand: "Samsung", series: "Galaxy A16", sn: "R58X1234", pBrand: 70, pSeries: 65, pSn: 59, pLoc: 8, pDate: 0, pWar: 14, pPrice: 0, pVendor: 0, pAdv: 14, pRemark: 22,
+    type: null,
+    catTitle: "เบอร์ & ซิม", catSub: "",
+    cat: [
+      F("เบอร์โทรศัพท์", "081-234-5678", 92, { mono: true }),
+      F("IMEI", null, 14, { mono: true }),
+      F("แพ็กเกจซิม", "AIS 299", 78),
+      F("ราคาแพ็กเกจ", "299", null),
+      F("รอบบิล", null, null, { chips: ["รายเดือน", "รายปี"], on: "รายเดือน", full: true }),
+      F("วันหมดอายุซิม", null, null, { hint: "ใหม่ในฟอร์ม — ใช้แจ้งเตือนล่วงหน้า 30 วัน (เดิมกรอกได้เฉพาะหน้าทะเบียนเบอร์โทร)" }),
+      F("เครื่องของ", null, null, { chips: ["บริษัท", "ส่วนตัว"], on: "บริษัท", hint: "ใหม่ในฟอร์ม — มีใน Excel เดิม" }),
+    ],
+    place: F("ผู้ถือเครื่อง", null, 57, { hint: "มือถือตามหาจากคนถือ — ช่องสถานที่ (กรอก 8%) ย้ายเข้า \"อื่น ๆ\"" }),
+    changes: [
+      ["add", "เพิ่มวันหมดอายุซิม (กฎแจ้งเตือนข้อ 6) และเครื่องของบริษัท/ส่วนตัว — มีในฐานข้อมูลแล้วแต่ฟอร์มไม่มีช่อง"],
+      ["rm", "ตัด IP / MAC / Username / Password / Hikconnect (กรอก 0% ทุกช่อง)"],
+      ["mv", "สถานที่ย้ายเข้า \"อื่น ๆ\" · ซื้อ/ประกันพับไว้"],
+    ] },
+  { code: "12", cn: "กล้อง / NVR", id: "11012013", brand: "Hikvision", series: "DS-7616NXI-K2", sn: "J12345678", pBrand: 100, pSeries: 100, pSn: 100, pLoc: 0, pDate: 0, pWar: 17, pPrice: 0, pVendor: 0, pAdv: 0, pRemark: 0,
+    type: F("ประเภท", null, 0, { chips: ["NVR", "DVR", "IP Camera", "Analog Camera"], on: "NVR", full: true, req: true, hint: "ปุ่มใหม่ — ตอนนี้ประเภทว่างทุกเครื่อง แยก NVR กับกล้องไม่ได้" }),
+    nm: F("ชื่ออุปกรณ์", "NVR-115-ห้องเซิร์ฟเวอร์", 0, {}),
+    catTitle: "เครือข่าย & ล็อกอิน", catSub: "NVR: เข้าดูภาพ/ตั้งค่าผ่าน IP และแอป Hik-Connect",
+    cat: [
+      F("IP Address", "192.168.30.10", 0, { mono: true }),
+      F("พอร์ตหน้าจัดการ", "80", null, { mono: true }),
+      F("Username", "admin", 0, { mono: true }),
+      F("Password", "●●●●●●", null, { hint: "เข้ารหัส" }),
+      F("รหัส Hik-Connect", "●●●●●●", null, { hint: "เข้ารหัส · แยกจากรหัสหน้าเว็บ" }),
+      F("MAC Address", null, null, { mono: true }),
+      F("จำนวนช่อง", "16", null, { hint: "เฉพาะ NVR/DVR · ช่องที่ผู้ดูแลเพิ่มเอง (ไม่ต้องแก้ฐานข้อมูล)" }),
+      F("ความจุ HDD", "2 × 4 TB", null, { hint: "เฉพาะ NVR/DVR · ช่องที่ผู้ดูแลเพิ่มเอง" }),
+    ],
+    changes: [
+      ["add", "ประเภท NVR / DVR / IP Camera เป็นปุ่ม — เลือก IP Camera แล้วขึ้นช่อง \"ต่อกับ NVR เครื่อง\" แทนจำนวนช่อง/HDD"],
+      ["add", "Username / Password / Hik-Connect / พอร์ต อยู่ในกลุ่มที่ 2 (มีในระบบแล้ว แต่ยังไม่มีใครกรอก)"],
+      ["add", "จำนวนช่องและ HDD ใช้ \"ช่องที่ผู้ดูแลเพิ่มเอง\" ของหมวด (หน้าตั้งค่า) — ตั้งครั้งเดียว ขึ้นในฟอร์มอัตโนมัติ"],
+      ["rm", "ตัดเบอร์ซิม · สถานที่ (กรอก 0%) ยังเป็นช่องบังคับตามหน้าตั้งค่า"],
+    ] },
+  { code: "05", cn: "เครื่องสำรองไฟ", id: "11005067", brand: "APC", series: "BX1100C-MS", sn: "3B2201X12345", pBrand: 92, pSeries: 88, pSn: 80, pLoc: 85, pDate: 74, pWar: 83, pPrice: 6, pVendor: 2, pAdv: 23, pRemark: 79,
+    type: null,
+    catTitle: "แบตเตอรี่", catSub: "ตอนเพิ่มเครื่องใหม่ ระบบสร้างรายการแบตลูกแรกให้ — ประวัติเปลี่ยนแบตยังจัดการที่หน้าเครื่องเหมือนเดิม",
+    cat: [
+      F("S/N แบตเตอรี่", null, null, { mono: true }),
+      F("วันที่ติดตั้ง / เปลี่ยนแบตล่าสุด", "26 ต.ค. 2569", null),
+      F("ครบกำหนดเปลี่ยนถัดไป", "26 ต.ค. 2571", null, { hint: "คิดให้ +2 ปี แก้ได้ · ใช้แจ้งเตือนล่วงหน้า 30 วัน" }),
+    ],
+    changes: [
+      ["add", "เพิ่มกลุ่มแบตเตอรี่ในฟอร์ม — เดิมเพิ่ม UPS ใหม่แล้วไม่มีวันครบกำหนดเปลี่ยนแบต จนกว่าจะไปกดบันทึกเปลี่ยนแบตที่หน้าเครื่อง (แจ้งเตือนกฎข้อ 5 ไม่ทำงาน)"],
+      ["mv", "ประเภท/ชื่อ (6%) ย้ายเข้า อื่น ๆ · หมายเหตุขึ้นเด่น (กรอก 79%)"],
+    ] },
+  { code: "08", cn: "ทีวี", id: "11008022", brand: "Samsung", series: "UA55CU7700", sn: null, pBrand: 100, pSeries: 57, pSn: 19, pLoc: 0, pDate: 0, pWar: 86, pPrice: 0, pVendor: 0, pAdv: 0, pRemark: 0,
+    type: F("ขนาดจอ (นิ้ว)", "55", null, {}),
+    catTitle: "", cat: [],
+    place: F("สถานที่ติดตั้ง", "ห้องรอตรวจ ชั้น 1", 100, { req: true, hint: "ทีวีตามหาตัวจากช่องนี้ (เดิมอยู่ล่างสุดในกลุ่ม \"ทีวี\")" }),
+    changes: [
+      ["mv", "\"สถานที่ติดตั้ง\" ขึ้นมาแทนช่อง \"สถานที่\" ทั่วไปในกลุ่มที่อยู่ — เดิมมีสองช่องซ้อนกัน ช่องทั่วไปกรอก 0%"],
+      ["mv", "ขนาดจอขึ้นมาอยู่กลุ่มตัวเครื่อง"],
+    ] },
+];
+
+let cat = CATS[0], variant = "A";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pct = (p) => (p == null ? "" : `<em>${p}%</em>`);
+function field(f, edit) {
+  if (!f) return "";
+  const cls = f.full ? " full" : "";
+  if (f.ck) return `<div class="f${cls}"><div class="ck"><span class="${f.l.includes("EDR") ? "on" : ""}">${f.l.includes("EDR") ? "✓" : ""}</span>${esc(f.l)}</div></div>`;
+  const lb = `<span class="lb">${esc(f.l)}${f.req ? "<i>*</i>" : ""}${pct(f.p)}</span>`;
+  let body;
+  if (f.chips) body = `<div class="chips">${f.chips.map((c) => `<span class="chip${c === f.on ? " on" : ""}">${esc(c)}</span>`).join("")}</div>`;
+  else {
+    let v = f.v, ph = !v;
+    if (edit && f.l.includes("Password")) { v = "●●●●●● (มีรหัสอยู่แล้ว)"; ph = true; }
+    body = `<div class="in${ph ? " ph" : ""}${f.mono ? " mono" : ""}" ${f.wide ? 'style="min-height:72px;align-items:flex-start;padding-top:11px"' : ""}>${esc(v || (f.l === "ห้อง (ผังอาคาร)" ? "เลือกอาคาร → ชั้น → ห้อง" : "—"))}</div>`;
+  }
+  return `<div class="f${cls}">${lb}${body}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ""}</div>`;
+}
+const grid = (fs, edit) => `<div class="grid">${fs.filter(Boolean).map((f) => field(f, edit)).join("")}</div>`;
+function sections(c, edit) {
+  const id = COMMON_ID(c).filter((f) => !(edit && f && f.l === "รหัสอุปกรณ์"));
+  const out = [];
+  out.push({ key: "id", t: "ตัวเครื่อง", s: edit ? `รหัส ${c.id}` : "", html: grid(id, edit), n: id.filter(Boolean).length });
+  if (c.cat.length) out.push({ key: "cat", t: c.catTitle, s: c.catSub, html: grid(c.cat, edit) + (c.catFold ? `<details class="fold"><summary>${esc(c.catFold.t)} <span>${esc(c.catFold.s)}</span><span class="cnt">${c.catFold.n} ช่อง</span></summary></details>` : ""), n: c.cat.length, cat: true });
+  out.push({ key: "where", t: "อยู่ที่ไหน", s: "", html: grid(WHERE(c), edit), n: 4 });
+  out.push({ key: "st", t: "สถานะ", s: "", html: grid(STATUS_F(c), edit), n: 2 });
+  const buy = BUY(c);
+  const req = buy.filter((f) => f.req);
+  out.push({ key: "buy", t: "ซื้อ & ประกัน", s: "", fold: true, html: grid(buy.filter((f) => !f.req), edit), req: grid(req, edit), n: buy.length });
+  out.push({ key: "oth", t: "อื่น ๆ", s: "ช่องที่แทบไม่มีใครกรอก", fold: true, html: grid(OTHER(c), edit), n: OTHER(c).length });
+  return out;
+}
+function renderDialog() {
+  const edit = variant === "edit";
+  const ss = sections(cat, edit);
+  const title = edit ? `แก้ไข ${cat.cn} ${cat.id}` : `เพิ่ม${cat.cn}`;
+  const sub = edit ? "ช่องรหัสลับ เว้นว่าง = ไม่เปลี่ยน" : "ช่องที่มี * ต้องกรอก · กลุ่มที่พับไว้กดเปิดได้เมื่อมีข้อมูล";
+  const body = ss.map((s) => {
+    if (s.fold) {
+      const reqHtml = s.req && s.req.includes("class=\"f") ? `<div class="sec" style="border-top:0;padding-top:0">${s.req}</div>` : "";
+      return `${s.key === "buy" ? `<div class="sec"><div class="sec-h"><b>ซื้อ & ประกัน</b><span>ช่องบังคับอยู่นอกส่วนที่พับ</span></div>${s.req}</div>` : ""}<details class="fold" id="s-${s.key}"><summary>${s.key === "buy" ? "ข้อมูลการซื้ออื่น ๆ" : esc(s.t)} <span>${s.key === "buy" ? "วันที่ได้มา ราคา ผู้ขาย เลข Advice วิธีได้มา" : esc(s.s)}</span><span class="cnt">${s.key === "buy" ? s.n - 1 : s.n} ช่อง</span></summary>${s.html}</details>`;
+    }
+    return `<section class="sec${s.cat ? " cat" : ""}" id="s-${s.key}"><div class="sec-h"><b>${esc(s.t)}</b>${s.s ? `<span>${esc(s.s)}</span>` : ""}</div>${s.html}</section>`;
+  }).join("");
+  const side = variant === "B" ? `<nav class="side" aria-label="กลุ่ม">${ss.map((s, i) => `<a href="#s-${s.key}" class="${i === 0 ? "on" : ""}">${esc(s.key === "buy" ? "ซื้อ & ประกัน" : s.t)}<small class="${i < 2 ? "ok" : ""}">${i < 2 ? "ครบ" : s.n}</small></a>`).join("")}</nav>` : "";
+  const bd = variant === "B" ? `${side}<div>${body.replace(/<details class="fold"/g, '<details class="fold" open')}</div>` : body;
+  document.getElementById("dlg").innerHTML = `<div class="dlg${variant === "B" ? " b-side" : ""}" role="dialog" aria-label="${esc(title)}">
+    <div class="dlg-hd"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
+    <div class="dlg-bd">${bd}</div>
+    <div class="dlg-ft"><button type="button" class="b ghost">ยกเลิก</button>${edit ? "" : '<button type="button" class="b">บันทึกแล้วเพิ่มอีก</button>'}<button type="button" class="b pri">${edit ? "บันทึก" : "เพิ่ม"}</button></div>
+  </div>`;
+  const tags = { add: "เพิ่ม", mv: "ย้าย", rm: "ตัด/รวม" };
+  document.getElementById("note").innerHTML = `<h3>${esc(cat.cn)} — เปลี่ยนอะไรบ้าง</h3><ul>${cat.changes.map(([k, t]) => `<li><span class="tag ${k}">${tags[k]}</span>${esc(t)}</li>`).join("")}</ul>
+    <h3>ทุกหมวดเหมือนกัน</h3><ul>
+      <li><b>ลำดับกลุ่ม:</b> ตัวเครื่อง → เฉพาะหมวด → อยู่ที่ไหน → สถานะ → ซื้อ & ประกัน → อื่น ๆ</li>
+      <li><b>ช่องบังคับไม่ถูกพับ</b> — ช่องที่ตั้งเป็น "บังคับ" ในหน้าตั้งค่า (ตอนนี้: Serial No., ประกันหมด, สถานที่) ขึ้นนอกส่วนที่พับเสมอ</li>
+      <li><b>กลุ่มที่พับเปิดเองในโหมดแก้ไข</b> ถ้าเครื่องนั้นมีข้อมูลในกลุ่มอยู่แล้ว (ไม่ซ่อนข้อมูลที่มีจริง)</li>
+      <li><b>เช็ก IP ก่อนบันทึก</b> รูปแบบผิดหรือซ้ำเครื่องอื่น ขึ้นข้อความใต้ช่อง ไม่สร้างเครื่องไปครึ่งเดียว</li>
+      <li><b>บันทึกประวัติการแก้ไข</b> ของ IP / ซิม / หมึก (ตอนนี้ไม่ได้บันทึกเลย)</li>
+      <li>ตัวเลือกที่มีไม่กี่ค่า (ประเภท สถานะ วิธีได้มา) เป็นปุ่มกดแทนรายการเลื่อน · "อื่น ๆ" ยังพิมพ์เองได้</li>
+      <li>เพิ่มหลายชิ้นพร้อมกัน / ร่างที่ค้างไว้ / พิมพ์ป้ายหลังเพิ่ม และช่องที่ผู้ดูแลเพิ่มเอง ใช้ได้เหมือนเดิม</li>
+    </ul>`;
+}
+document.getElementById("cats").innerHTML = CATS.map((c, i) => `<button type="button" class="mk-btn" data-c="${i}" aria-pressed="${i === 0}">${c.cn}</button>`).join("");
+document.getElementById("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; cat = CATS[+b.dataset.c]; document.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderDialog(); });
+document.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { variant = b.dataset.v; document.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderDialog(); }));
+const SUM = [
+  ["คอมพิวเตอร์", "ชนิดเครื่อง (ปุ่ม) · CPU RAM Storage การ์ดจอ · OS License · AnyDesk ID · EDR · IP · พับ: ชิ้นส่วนอื่นและรหัสลับ", "รวมประเภทกับชนิดเป็นช่องเดียว · ตัดซิม/MAC · etcNote รวมเข้าหมายเหตุ"],
+  ["จอมอนิเตอร์", "ไม่มีกลุ่มแยก — ขนาดจอ (97%) ขึ้นในกลุ่มตัวเครื่อง · เพิ่ม \"ผูกกับคอมเครื่อง\" ในกลุ่มที่อยู่", "ประเภท (8%) ชื่อ (5%) ย้ายเข้า อื่น ๆ"],
+  ["คีย์บอร์ด/เมาส์", "ไม่มีกลุ่มแยก — ประเภทเป็นปุ่ม Keyboard / Mouse / ชุดคู่", "ราคา (0%) ผู้ขาย (2%) อยู่ในส่วนที่พับ"],
+  ["อุปกรณ์เสริม", "ไม่มีกลุ่มแยก — ประเภทพิมพ์ค้นได้ (มีหลายชนิด) · หมายเหตุขึ้นเด่น (กรอก 96%)", "ชื่อ (3%) ย้ายเข้า อื่น ๆ"],
+  ["เครื่องสำรองไฟ", "แบตเตอรี่: S/N แบต · วันติดตั้ง/เปลี่ยนล่าสุด · ครบกำหนดเปลี่ยน (+2 ปี แก้ได้)", "เพิ่มกลุ่มแบตเตอรี่ (เดิมไม่มี) · ประเภท/ชื่อ (6%) ย้ายเข้า อื่น ๆ"],
+  ["โทรศัพท์ตั้งโต๊ะ", "เบอร์โต๊ะ · IP · Username/Password (โทรศัพท์ IP)", "ตัดซิม · Hikconnect ย้ายเข้า อื่น ๆ"],
+  ["แท็บเล็ต", "NO · เบอร์ · IMEI · แพ็กเกจ/ราคา/รอบบิล · วันหมดอายุซิม · หน่วยงานจดทะเบียน · เวอร์ชัน OS · MDM", "IP/Login/Hikconnect (0%) ย้ายเข้า อื่น ๆ"],
+  ["ทีวี", "ไม่มีกลุ่มแยก — สถานที่ติดตั้งขึ้นแทนสถานที่ทั่วไป · ขนาดจอในกลุ่มตัวเครื่อง", "รวมช่องสถานที่สองช่องเหลือช่องเดียว"],
+  ["มือถือ", "เบอร์ · IMEI · แพ็กเกจ/ราคา/รอบบิล · วันหมดอายุซิม · เครื่องของบริษัท/ส่วนตัว · ผู้ถือเครื่องในกลุ่มที่อยู่", "ตัด IP/MAC/Login/Hikconnect (0%) · สถานที่ (8%) ย้ายเข้า อื่น ๆ"],
+  ["ระบบเข้าออก", "ประเภท (ปุ่ม Access Control / Time Attendance) · ป้ายจุดติดตั้ง · IP · Port · Device No. · Username/Password", "ตัดซิม (0%)"],
+  ["Access Point", "ติดตั้ง Indoor/Outdoor (ปุ่ม) · ชื่ออุปกรณ์ · IP · MAC · Username/Password · พอร์ตหน้าจัดการ", "ตัดซิม"],
+  ["กล้องวงจรปิด", "ประเภท (ปุ่ม NVR / DVR / IP Camera) · IP · พอร์ต · Username/Password · Hik-Connect · NVR: จำนวนช่อง/HDD · กล้อง: ต่อกับ NVR", "ตัดซิม"],
+  ["อุปกรณ์เครือข่าย", "ประเภท (ปุ่ม) · IP · MAC · Username/Password · พอร์ตหน้าจัดการ · Firmware · ซิม (เฉพาะ Router) · พับ: ISP", "ประเภทเป็นปุ่ม แก้คำสะกดที่กรอกไม่ตรงกัน"],
+  ["เครื่องพิมพ์", "ประเภท (ปุ่ม) · รุ่นตลับหมึก · การเชื่อมต่อ USB/LAN/Wi-Fi · IP · MAC · Login หน้าจัดการ (ไม่บังคับ)", "ตัดช่องชนิดเครื่องพิมพ์ที่ซ้ำกับประเภท · ตัดซิม"],
+];
+const GAP = [
+  ["เครื่องสำรองไฟ", "S/N แบต · วันเปลี่ยนแบตล่าสุด · วันครบกำหนดเปลี่ยน — ไม่มีในฟอร์มเลย เพิ่ม UPS ใหม่แล้วแจ้งเตือนแบต (กฎข้อ 5) ไม่ทำงานจนกว่าจะบันทึกเปลี่ยนแบตที่หน้าเครื่อง", "เพิ่มกลุ่ม \"แบตเตอรี่\" · บันทึกแล้วสร้างรายการแบตลูกแรกให้ด้วยระบบประวัติแบตเดิม"],
+  ["มือถือ / แท็บเล็ต", "วันหมดอายุซิม (กฎข้อ 6) · เครื่องของบริษัท/ส่วนตัว — มีในฐานข้อมูล แต่กรอกได้เฉพาะหน้าทะเบียนเบอร์โทร", "เพิ่มสองช่องในกลุ่ม \"เบอร์ & ซิม\" ใช้ข้อมูลชุดเดียวกับหน้าทะเบียนเบอร์โทร"],
+  ["กล้อง / NVR", "แยก NVR กับกล้องไม่ได้ (ประเภทว่าง 12/12) · จำนวนช่อง/HDD ไม่มีที่เก็บ · กล้องต่อกับ NVR ตัวไหน", "ประเภทเป็นปุ่ม · จำนวนช่อง/HDD เป็นช่องที่ผู้ดูแลเพิ่มเอง · กล้องผูก NVR ด้วย \"ผูกกับอุปกรณ์\" ที่มีอยู่แล้ว"],
+  ["Access Point", "Indoor/Outdoor (มีใน Excel เดิม ประเภทว่าง 31/31)", "ปุ่ม Indoor / Outdoor"],
+  ["คอมพิวเตอร์", "เครื่องสำรองไฟที่ใช้ (ups_id) และวันหมดแบตของ UPS นั้น", "ไม่เพิ่มช่องในฟอร์ม — ใช้ \"ผูกกับอุปกรณ์\" ที่หน้าเครื่อง (ผูก UPS เข้ากับคอม) แล้ววันหมดแบตตามมาจาก UPS เอง ไม่กรอกซ้ำ"],
+  ["คีย์บอร์ด/เมาส์ · อุปกรณ์เสริม · มือถือ", "วันที่เบิก / ผู้เบิก / แผนกที่เบิก / วันคืน", "ไม่เพิ่ม — บันทึกผ่านปุ่ม \"เบิก\"/\"คืน\" (ประวัติการเคลื่อนไหว) อยู่แล้ว ถ้ากรอกในฟอร์มจะไม่มีประวัติ"],
+  ["คอมพิวเตอร์", "ผลตรวจประจำปี 2567/2568", "ไม่เพิ่ม — ย้ายไปบันทึกที่แผง \"ตรวจประจำปี\" ในหน้าเครื่องแล้ว (2569-10-19)"],
+  ["ระบบเข้าออก · ทีวี · เครื่องพิมพ์ · จอ · โทรศัพท์ตั้งโต๊ะ · อุปกรณ์เครือข่าย", "—", "ครบตามคอลัมน์เดิมแล้ว"],
+];
+document.getElementById("gap").innerHTML = GAP.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("");
+document.getElementById("sum").innerHTML = SUM.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("");
+renderDialog();
+</script>

@@ -10,6 +10,7 @@ export const IDENTITY_KEYS = [
   "anyDeskId", "macAddress", "ipAddress", "port", "deviceNumber",
   "osProductKey", "msProductKey", "anyDeskPass", "ubuntuPass", "omId", "omPass",
   "loginPass", "hikconnectPass",
+  "simNumber", "upsBatterySerial",
 ] as const satisfies readonly (keyof AssetFormState)[];
 
 /** คืนฟอร์มก้อนใหม่ที่ล้างเฉพาะช่องเอกลักษณ์ — ใช้ก่อนเปิดฟอร์มสำหรับชิ้นถัดไป (คัดลอก/บันทึกแล้วเพิ่มอีก) */

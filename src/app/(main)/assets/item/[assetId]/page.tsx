@@ -721,6 +721,8 @@ export default async function AssetDetailPage({ params, searchParams }: { params
               registerOrg: asset.mobileDetails?.registerOrg ?? null,
               softwareVersion: asset.mobileDetails?.softwareVersion ?? null,
               mdmEnrolled: asset.mobileDetails?.mdmEnrolled ?? false,
+              simExpiry: asset.mobileDetails?.simExpiry ? asset.mobileDetails.simExpiry.toISOString() : null,
+              companyOwned: asset.mobileDetails?.companyOwned ?? true,
               ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
               label: asset.networkDetails?.label ?? null,
               publicIp: asset.networkDetails?.publicIp, dhcpRange: asset.networkDetails?.dhcpRange,

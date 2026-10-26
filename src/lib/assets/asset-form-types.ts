@@ -51,6 +51,10 @@ export type AssetFormState = {
   osProductKey: string; msProductKey: string; anyDeskPass: string; ubuntuPass: string; omId: string; omPass: string;
   // mobile/tablet (07/09) เพิ่มเติม — นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน
   registerOrg: string; softwareVersion: string; mdmEnrolled: boolean;
+  // วันหมดอายุซิม (yyyy-mm-dd — ต้นทางแจ้งเตือนกฎข้อ 6) + เครื่องของบริษัท/ส่วนตัว (2569-10-26)
+  simExpiry: string; companyOwned: boolean;
+  // UPS (05) แบตลูกแรก — เฉพาะตอนเพิ่มเครื่อง ระบบสร้างรายการเปลี่ยนแบตครั้งแรกให้ (ประวัติแบตจัดการที่หน้าเครื่อง)
+  upsBatterySerial: string; upsBatteryDate: string; upsBatteryNext: string;
   // ISP (router)
   publicIp: string; dhcpRange: string; ispProvider: string; ispPackage: string; ispMonthlyPrice: string;
   ispContractMonths: string; ispContractEnd: string; ispSpeedDown: string; ispSpeedUp: string;
@@ -83,6 +87,8 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   inspection2567: "", inspection2568: "", etcNote: "",
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   registerOrg: "", softwareVersion: "", mdmEnrolled: false,
+  simExpiry: "", companyOwned: true,
+  upsBatterySerial: "", upsBatteryDate: "", upsBatteryNext: "",
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
   ispContractMonths: "", ispContractEnd: "", ispSpeedDown: "", ispSpeedUp: "",
   simNumber: "", simRenewalDate: "",

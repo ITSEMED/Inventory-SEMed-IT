@@ -7,9 +7,11 @@ import { Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
-  createAsset, createAssetsBulk, nextAssetId, getAddAssetFormData,
+  createAsset, createAssetsBulk, nextAssetId, getAddAssetFormData, checkAssetIp,
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, updateTvDetail,
 } from "@/lib/actions/assets";
+import { addBatteryReplacement } from "@/lib/actions/ups-battery";
+import { ipv4FormatError } from "@/lib/assets/ip-format";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
@@ -74,7 +76,35 @@ function buildMobileDetailData(f: AssetFormState) {
     simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
     numberLabel: f.numberLabel || null,
     registerOrg: f.registerOrg || null, softwareVersion: f.softwareVersion || null, mdmEnrolled: f.mdmEnrolled,
+    simExpiry: f.simExpiry || null, companyOwned: f.companyOwned,
   };
+}
+
+/**
+ * แบตลูกแรกของ UPS ที่กรอกตอนเพิ่มเครื่อง → บันทึกเป็นรายการเปลี่ยนแบตครั้งแรก (ระบบประวัติแบตตัวเดิม คิดสรุป/แจ้งเตือนให้เอง)
+ * เดิมฟอร์มไม่มีช่องแบตเลย UPS ใหม่จึงไม่มีวันครบกำหนดจนกว่าจะไปกดบันทึกที่หน้าเครื่อง (2569-10-26)
+ * withSerial = false สำหรับชิ้นที่ 2 เป็นต้นไปของการเพิ่มหลายชิ้น (S/N แบตต่างกันทุกลูก ไม่คัดลอก)
+ */
+async function saveFirstUpsBattery(assetId: number, f: AssetFormState, withSerial: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!f.upsBatteryDate) return { ok: true };
+  const serial = withSerial ? f.upsBatterySerial.trim() : "";
+  const r = await addBatteryReplacement({
+    assetId, replacedDate: f.upsBatteryDate, nextDueDate: f.upsBatteryNext || null,
+    batterySerialNo: serial || null, batteries: serial ? [{ serialNo: serial, slot: 1 }] : [],
+    notes: "แบตลูกแรก (บันทึกตอนเพิ่มเครื่อง)",
+  });
+  return { ok: r.success, error: r.error };
+}
+
+/** ตรวจช่องที่ต้องรู้ก่อนสร้างเครื่อง (รูปแบบ IP · แบต UPS) — คืน key → ข้อความ ขึ้นใต้ช่อง */
+function preflightErrors(categoryCode: string, f: AssetFormState, quantity: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  const ipErr = ipv4FormatError(f.ipAddress);
+  if (ipErr) out.ipAddress = ipErr;
+  // IP ห้ามซ้ำกันระหว่างเครื่อง — เพิ่มหลายชิ้นพร้อมกันด้วย IP เดียวกัน ชิ้นที่ 2 จะบันทึกไม่ติด
+  else if (quantity > 1 && f.ipAddress.trim()) out.ipAddress = "เพิ่มหลายชิ้นพร้อมกันใส่ IP ไม่ได้ (IP ห้ามซ้ำกัน) — เว้นว่างไว้แล้วใส่ทีละเครื่องภายหลัง";
+  if (categoryCode === "05" && f.upsBatteryNext && !f.upsBatteryDate) out.upsBatteryDate = "กรุณากรอกวันที่ติดตั้งแบต (ใช้บันทึกประวัติแบต)";
+  return out;
 }
 
 function buildNetworkDetailData(f: AssetFormState, isRouter: boolean) {
@@ -85,6 +115,8 @@ function buildNetworkDetailData(f: AssetFormState, isRouter: boolean) {
     loginUser: f.loginUser || null,
     ...(f.loginPass ? { loginPass: f.loginPass } : {}),
     ...(f.hikconnectPass ? { hikconnectPass: f.hikconnectPass } : {}),
+    // เดิมไม่ส่งสองช่องนี้เลย — ฟอร์มเพิ่มเครื่องมีช่องเบอร์ซิมให้กรอกแต่ไม่ถูกบันทึก (ฟอร์มแก้ไขส่งอยู่แล้ว)
+    simNumber: f.simNumber || null, simRenewalDate: f.simRenewalDate || null,
     ...(isRouter ? {
       publicIp: f.publicIp || null, dhcpRange: f.dhcpRange || null,
       ispProvider: f.ispProvider || null, ispPackage: f.ispPackage || null, ispMonthlyPrice: num(f.ispMonthlyPrice),
@@ -117,6 +149,8 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
   /** ช่องที่ขาดทั้งหมด — เก็บไว้แสดงรวมกัน ไม่ใช่ toast ทีละอันแล้วหายไป */
   const [missing, setMissing] = useState<MissingField[]>([]);
+  /** error ที่ไม่ใช่ "ช่องว่าง" (รูปแบบ IP, IP ซ้ำ, แบต UPS) — ข้อความเฉพาะ ไม่ผ่าน toErrorMap */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
   /** รหัสซ้ำหรือยัง — เช็กขณะพิมพ์ ไม่ต้องรอกดบันทึก */
   const [idTaken, setIdTaken] = useState(false);
@@ -232,6 +266,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
       categoryCode,
       values: f as unknown as Record<string, unknown>,
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+      mode: "add",
     });
     // สาขาอยู่นอกระบบ fieldConfig (เหมือนแผนก) แต่ตอนนี้บังคับเลือกเสมอ — เดาจาก assetId ไม่ได้แล้ว
     // (มี 8 สาขา ถ้าปล่อยว่างจะ fallback ไปเดาแบบเดิมที่รองรับแค่ 3 อาคาร แล้วได้สาขาผิดแบบเงียบๆ)
@@ -240,9 +275,22 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
     // เดิมกันด้วย disabled={!f.assetId.trim()} ล้วนๆ ตอนนี้ปุ่มเปิดเสมอ ต้องขึ้นในกล่องสรุปแทน
     if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
-    if (miss.length > 0) { focusFirstError(toErrorMap(miss), { summaryRef }); return; }
+    const pre = preflightErrors(categoryCode, f, 1);
+    setFieldErrors(pre);
+    const errs = { ...toErrorMap(miss), ...pre };
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     if (idTaken) return;
     start(async () => {
+      // IP ซ้ำต้องรู้ก่อนสร้างเครื่อง — เดิมสร้างไปแล้วค่อยล้มที่ IP = บันทึกได้ครึ่งเดียว
+      if (f.ipAddress.trim()) {
+        const ip = await checkAssetIp({ ipAddress: f.ipAddress });
+        if (!ip.ok) {
+          const e = { ipAddress: ip.error ?? "IP ใช้ไม่ได้" };
+          setFieldErrors(e);
+          focusFirstError(e, { summaryRef });
+          return;
+        }
+      }
       const res = await createAsset({
         assetId: f.assetId.trim(),
         categoryCode,
@@ -279,11 +327,13 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
         results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
       }
       if (categoryCode === "14") {
-        results.push(await updatePrinterDetail({ assetId: id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+        // printerType = ประเภท — ฟอร์มไม่มีช่องแยกแล้ว (ค่าเหมือน itemType ทุกเครื่อง 67/67, 2569-10-26)
+        results.push(await updatePrinterDetail({ assetId: id, printerType: f.itemType || null, tonerCartridges: f.tonerCartridges || null }));
       }
       if (categoryCode === "08") {
         results.push(await updateTvDetail({ assetId: id, locationDesc: f.locationDesc || null }));
       }
+      if (categoryCode === "05") results.push(await saveFirstUpsBattery(id, f, true));
       const failed = results.find((r) => r && !r.ok);
       const createdId = res.assetId ?? f.assetId.trim();
       if (failed) {
@@ -323,11 +373,15 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
       categoryCode,
       values: f as unknown as Record<string, unknown>,
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+      mode: "add",
     });
     if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
     if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
-    if (miss.length > 0) { focusFirstError(toErrorMap(miss), { summaryRef }); return; }
+    const pre = preflightErrors(categoryCode, f, quantity);
+    setFieldErrors(pre);
+    const errs = { ...toErrorMap(miss), ...pre };
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
 
     const items = [
       { assetId: f.assetId.trim(), serialNo: f.serialNo || null, warrantyAdvice: f.warrantyAdvice || null, remark: f.remark || null },
@@ -391,8 +445,9 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
         if (isMobile) results.push(await updateMobileDetail({ assetId: row.id, data: buildMobileDetailData(f) }));
         if (hasNetSection) results.push(await updateNetworkDetail({ assetId: row.id, data: buildNetworkDetailData(f, isRouter) }));
         if (categoryCode === "06") results.push(await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null }));
-        if (categoryCode === "14") results.push(await updatePrinterDetail({ assetId: row.id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+        if (categoryCode === "14") results.push(await updatePrinterDetail({ assetId: row.id, printerType: f.itemType || null, tonerCartridges: f.tonerCartridges || null }));
         if (categoryCode === "08") results.push(await updateTvDetail({ assetId: row.id, locationDesc: f.locationDesc || null }));
+        if (categoryCode === "05") results.push(await saveFirstUpsBattery(row.id, f, row.assetId === items[0].assetId));
         const failed = results.find((r) => r && !r.ok);
         return failed ? { assetId: row.assetId, ok: false as const, error: failed.error } : null;
       }));
@@ -425,7 +480,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
     setBatchCreated([]);
   }
 
-  const errorMap = toErrorMap(missing);
+  const errorMap = { ...toErrorMap(missing), ...fieldErrors };
 
   return (
     <>

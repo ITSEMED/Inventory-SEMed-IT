@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, updateTvDetail, getEditAssetFormData } from "@/lib/actions/assets";
+import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, updateTvDetail, getEditAssetFormData, checkAssetIp } from "@/lib/actions/assets";
+import { ipv4FormatError } from "@/lib/assets/ip-format";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
@@ -53,6 +54,7 @@ type Init = {
   phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   numberLabel?: string | null;
   registerOrg?: string | null; softwareVersion?: string | null; mdmEnrolled?: boolean;
+  simExpiry?: string | null; companyOwned?: boolean;
   // network / access-control
   ipAddress?: string | null; port?: number | null; deviceNumber?: number | null; label?: string | null;
   // เครื่องพิมพ์ (14)
@@ -134,6 +136,8 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
     registerOrg: init.registerOrg ?? "",
     softwareVersion: init.softwareVersion ?? "",
     mdmEnrolled: !!init.mdmEnrolled,
+    simExpiry: toDateInput(init.simExpiry ?? null),
+    companyOwned: init.companyOwned ?? true,
     printerType: init.printerType ?? "",
     tonerCartridges: init.tonerCartridges ?? "",
     locationDesc: init.locationDesc ?? "",
@@ -208,13 +212,26 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
       categoryCode: init.categoryCode,
       values: f as unknown as Record<string, unknown>,
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+      mode: "edit",
     });
-    const errs = Object.fromEntries(
+    const errs: Record<string, string> = Object.fromEntries(
       miss.map((m) => [m.key, `${SELECT_LIKE_KEYS.has(m.key) ? "กรุณาเลือก" : "กรุณากรอก"}${/^[A-Za-z]/.test(m.label) ? " " : ""}${m.label}`])
     );
+    const ipErr = hasNetSection ? ipv4FormatError(f.ipAddress) : null;
+    if (ipErr) errs.ipAddress = ipErr;
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
+      // IP ซ้ำกับเครื่องอื่น — รู้ก่อนบันทึกข้อมูลหลัก ไม่ให้บันทึกได้ครึ่งเดียว
+      if (hasNetSection && f.ipAddress.trim() && f.ipAddress.trim() !== (init.ipAddress ?? "")) {
+        const ip = await checkAssetIp({ ipAddress: f.ipAddress, excludeAssetId: init.id });
+        if (!ip.ok) {
+          const e = { ipAddress: ip.error ?? "IP ใช้ไม่ได้" };
+          setErrors(e);
+          focusFirstError(e, { summaryRef });
+          return;
+        }
+      }
       const r1 = await updateAsset({
         assetId: init.id,
         data: {
@@ -266,6 +283,7 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
           phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
           simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null, numberLabel: f.numberLabel || null,
           registerOrg: f.registerOrg || null, softwareVersion: f.softwareVersion || null, mdmEnrolled: f.mdmEnrolled,
+          simExpiry: f.simExpiry || null, companyOwned: f.companyOwned,
         } }));
       }
       let netWarning: string | undefined;
@@ -295,7 +313,8 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
         detailResults.push(await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null }));
       }
       if (init.categoryCode === "14") {
-        detailResults.push(await updatePrinterDetail({ assetId: init.id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+        // printerType = ประเภท — ฟอร์มไม่มีช่องแยกแล้ว (ค่าเหมือน itemType ทุกเครื่อง 67/67, 2569-10-26)
+        detailResults.push(await updatePrinterDetail({ assetId: init.id, printerType: f.itemType || null, tonerCartridges: f.tonerCartridges || null }));
       }
       if (init.categoryCode === "08") {
         detailResults.push(await updateTvDetail({ assetId: init.id, locationDesc: f.locationDesc || null }));
