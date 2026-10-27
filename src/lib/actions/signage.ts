@@ -10,10 +10,11 @@ import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { thTodayDate } from "@/lib/utils";
-import { requireCap } from "./_session";
+import { hasCap, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { SIGNAGE_TAG, activeOverrideFilter } from "@/lib/signage/signage-server";
 import { resolveHours } from "@/lib/signage/signage-server.pure";
+import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, mediaForScreen, overrideEndsAt } from "@/lib/signage/signage.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, oldPathsToDelete, validateHours, validateMediaInput,
@@ -187,6 +188,27 @@ export async function claimPairing(
   }
 }
 
+/**
+ * ตรวจรหัสผูกจอแบบอ่านอย่างเดียว (หน้าต่างเพิ่มจอขั้น 1 แสดง "พบทีวีแล้ว · ระบบ …") — ไม่แก้ข้อมูล จึงไม่ลง audit
+ * ไม่คืน claimToken/ip · claimPairing ยังตรวจซ้ำเองตอนผูกจริง
+ */
+export async function lookupPairing(code: string): Promise<
+  { ok: true; found: { system: string; openedAt: string; expiresAt: string } } | { ok: false; error: string }
+> {
+  try {
+    await requireCap("signage:create");
+    const c = typeof code === "string" ? code.trim() : "";
+    if (!/^\d{6}$/.test(c)) return { ok: false, error: "รหัสไม่ครบ 6 หลัก" };
+    const p = await prisma.signagePairing.findUnique({ where: { code: c }, select: { expiresAt: true, screenId: true, claimToken: true, userAgent: true, createdAt: true } });
+    if (!p || p.expiresAt <= new Date() || p.screenId !== null || p.claimToken === null) {
+      return { ok: false, error: "ไม่พบรหัสนี้ — รหัสอาจหมดอายุแล้ว ให้กดรีเฟรชบนทีวีเพื่อขอรหัสใหม่" };
+    }
+    return { ok: true, found: { system: systemFromUserAgent(p.userAgent), openedAt: p.createdAt.toISOString(), expiresAt: p.expiresAt.toISOString() } };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
 export async function updateScreen(id: number, input: Partial<ScreenInput>): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
@@ -258,7 +280,8 @@ async function signedTicket(path: string): Promise<Ticket> {
 /** ตั๋วอัปโหลดไฟล์สื่อ (mp4/jpg/png) — เบราว์เซอร์ยิงตรงเข้า Storage (Vercel จำกัด body ~4.5MB) */
 export async function createMediaUploadTicket(slot: "land" | "port", fileName: string, mime: string): Promise<Ticket> {
   try {
-    await requireCap("signage:create");
+    // ลงสื่อใหม่ (create) หรือเปลี่ยนไฟล์ของสื่อเดิม (update) — มีสิทธิ์ใดสิทธิ์หนึ่งก็ขอตั๋วได้ · ไม่มีเลย = requireCap โยน Forbidden
+    if (!(await hasCap("signage:create"))) await requireCap("signage:update");
     if (slot !== "land" && slot !== "port") return { ok: false, error: "แนวไม่ถูกต้อง" };
     if (!(MEDIA_MIMES as readonly string[]).includes(mime)) return { ok: false, error: "รองรับเฉพาะ MP4, JPG, PNG" };
     if (!MIME_EXT[mime].includes(fileExt(fileName))) return { ok: false, error: "นามสกุลไฟล์ไม่ตรงกับชนิดไฟล์" };

@@ -341,7 +341,7 @@ export function SignageUploadDialog({
             {errors.form && <p role="alert" className="nxsn-bad">{errors.form}</p>}
             <div className="nxsn-dcols">
               <div className="nxsn-dform">
-                <Field label="ชนิดสื่อ" group>
+                <Field id="f-kind" label="ชนิดสื่อ" group error={errors.kind}>
                   {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"]], kind, (v) => { setKind(v as "file" | "web"); setDur(v === "web" ? "hold" : "10"); clearErr("file", "url"); })}
                 </Field>
                 {isFile ? (

@@ -123,10 +123,26 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
     if (from < 0 || to < 0 || to >= order.length) return;
     const n = [...order];
     [n[from], n[to]] = [n[to], n[from]];
-    const prev = order;
+    // กดรัว ๆ = ส่งครั้งเดียวหลังหยุดกด ~600ms (เทียบกับลำดับก่อนเริ่มกดชุดนั้น) · โฟกัสตามปุ่มของแถวที่ย้าย
+    if (keyPrev.current === null) keyPrev.current = order;
     setOrder(n);
-    void saveOrder(n, prev);
+    setFocusId(id);
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+    keyTimer.current = setTimeout(() => {
+      const prev = keyPrev.current ?? n;
+      keyPrev.current = null;
+      keyTimer.current = null;
+      void saveOrder(n, prev);
+    }, 600);
   }
+  const keyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyPrev = useRef<number[] | null>(null);
+  const [focusId, setFocusId] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusId === null) return;
+    ganttRef.current?.querySelector<HTMLButtonElement>(`[data-mid="${focusId}"] .nxsn-grip`)?.focus();
+  }, [order, focusId]);
+  useEffect(() => () => { if (keyTimer.current) clearTimeout(keyTimer.current); }, []);
 
   // ── ความครอบคลุม + ช่องว่างข้างหน้า
   const fromWeek = Math.ceil(today);
@@ -248,12 +264,11 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                     <b title={b.name}>{shortBranch(b.name)}</b>
                     <div className="nxsn-cw">
                       {b.coverage.map((n, j) => {
-                        const past = j + 1 <= today ? " past" : "";
                         return n > 0
-                          ? <i key={j} className={past.trim()} style={{ "--n": Math.min(n, 3) } as React.CSSProperties} title={`${n} สื่อ`} />
+                          ? <i key={j} style={{ "--n": Math.min(n, 3) } as React.CSSProperties} title={`${n} สื่อ`} />
                           : (
                             <button
-                              key={j} type="button" className={`gap${past}`}
+                              key={j} type="button" className="gap"
                               aria-label={`${b.name} สัปดาห์ ${labels[j]?.full ?? ""} ไม่มีสื่อ — ลงสื่อให้ช่วงนี้`}
                               onClick={() => can.create ? setUpload({ mode: "new", siteId: b.id, week: j }) : toast.info("ไม่มีสิทธิ์ลงสื่อ")}
                             />

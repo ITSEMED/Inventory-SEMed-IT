@@ -60,7 +60,9 @@ export async function loadSignagePage(): Promise<SignagePageData> {
   const now = new Date();
   const todayISO = todayISOInThailand(now);
   const weekStarts = Array.from({ length: SIGNAGE_WEEKS }, (_, i) => addDaysISO(mondayOf(todayISO), i * 7));
-  const historySince = new Date(now.getTime() - 92 * 86_400_000); // ประวัติ 3 เดือน
+  // ประวัติ: ตั้งแต่วันที่ 1 ของเดือนที่ 3 ก่อนเดือนนี้ (วันไทย) — หน้าต่างประวัติแสดงครบ 4 เดือน (~125 วัน)
+  const [ty, tm] = todayISO.split("-").map(Number);
+  const historySince = new Date(Date.UTC(ty, tm - 1 - 3, 1) - 7 * 3600_000);
 
   const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows, tvRows] = await Promise.all([
     loadBusinessHours(),

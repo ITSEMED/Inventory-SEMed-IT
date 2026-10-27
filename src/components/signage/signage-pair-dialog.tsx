@@ -16,7 +16,8 @@ import type { SignagePageData } from "@/lib/signage/signage-load";
 import { validateHours } from "@/lib/signage/signage-validate";
 import { hoursLabel, mbLabel, thShortDate } from "@/lib/signage/signage-view.pure";
 import { SIGNAGE_APK } from "@/lib/signage/apk";
-import { claimPairing } from "@/lib/actions/signage";
+import { claimPairing, lookupPairing } from "@/lib/actions/signage";
+import { hm } from "./signage-shared";
 
 type Kind = "web" | "app";
 type Draft = {
@@ -48,13 +49,17 @@ export function SignagePairDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [host, setHost] = useState("");
+  // ผลตรวจรหัส (อ่านอย่างเดียว) — ยิงเมื่อพิมพ์ครบหลักที่ 6 · claimPairing ยังตรวจซ้ำตอนผูกจริง
+  const [found, setFound] = useState<{ code: string; system: string; openedAt: string; expiresAt: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const lookSeq = useRef(0);
   const summaryRef = useRef<HTMLDivElement>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const relink = open?.relinkId ? data.screens.find((s) => s.id === open.relinkId) ?? null : null;
 
   useEffect(() => {
     if (!open) return;
-    setD(EMPTY); setErrors({}); setBusy(false);
+    setD(EMPTY); setErrors({}); setBusy(false); setFound(null); setChecking(false); lookSeq.current++;
     setHost(window.location.host);
   }, [open]);
 
@@ -69,6 +74,27 @@ export function SignagePairDialog({
   const tvUrl = `${host || "…"}/tv`;
   const apkUrl = `${host || "…"}/tv.apk`;
 
+  /** ตรวจรหัสกับเซิร์ฟเวอร์ — คืน true ถ้าพบทีวีที่รอผูกอยู่ */
+  async function check(c: string): Promise<boolean> {
+    const my = ++lookSeq.current;
+    setChecking(true);
+    const r = await lookupPairing(c);
+    if (my !== lookSeq.current) return false;
+    setChecking(false);
+    if (!r.ok) { setFound(null); setErrors({ code: r.error }); return false; }
+    setFound({ code: c, ...r.found });
+    setErrors((e) => { if (!e.code) return e; const n = { ...e }; delete n.code; return n; });
+    return true;
+  }
+  function onCode(raw: string) {
+    const v = fmtCode(raw);
+    set("code", v);
+    const c = v.replace(/\D/g, "");
+    if (found && found.code !== c) setFound(null);
+    if (c.length === 6 && found?.code !== c) void check(c);
+    else if (c.length < 6) lookSeq.current++;
+  }
+
   async function claim() {
     if (!open) return;
     setBusy(true);
@@ -82,7 +108,7 @@ export function SignagePairDialog({
     setBusy(false);
     if (!r.ok) {
       const fe = { ...(r.fieldErrors ?? {}) };
-      if (fe.code) { setD((x) => ({ ...x, step: 1 })); setErrors({ code: fe.code }); focusFirstError({ code: fe.code }); return; }
+      if (fe.code) { setD((x) => ({ ...x, step: 1 })); setFound(null); setErrors({ code: fe.code }); focusFirstError({ code: fe.code }); return; }
       if (fe.hoursOverride) { fe.open = fe.hoursOverride; delete fe.hoursOverride; }
       if (!Object.keys(fe).length) fe.form = r.error ?? "ผูกจอไม่สำเร็จ";
       setErrors(fe); focusFirstError(fe, { summaryRef });
@@ -92,11 +118,12 @@ export function SignagePairDialog({
     onPaired();
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     if (d.step === 1) {
       if (code.length < 6) { setErrors({ code: "รหัสไม่ครบ 6 หลัก" }); focusFirstError({ code: "x" }); return; }
+      if (found?.code !== code && !(await check(code))) { focusFirstError({ code: "x" }); return; }
       setErrors({});
       if (relink) { void claim(); return; }
       setD((x) => ({ ...x, step: 2 }));
@@ -151,12 +178,19 @@ export function SignagePairDialog({
                   )}
                 </div>
                 <div className="nxsn-dform">
-                  <Field id="f-code" label="รหัสบนจอทีวี" error={errors.code} hint="รหัสเปลี่ยนทุก 10 นาที — หมดอายุแล้วกดรีเฟรชบนทีวีเพื่อขอรหัสใหม่">
+                  <Field id="f-code" label="รหัสบนจอทีวี" error={errors.code}
+                    hint={checking ? "กำลังตรวจรหัส…" : found?.code === code ? <span className="nxsn-okt">พบทีวีแล้ว</span> : "รหัสเปลี่ยนทุก 10 นาที — หมดอายุแล้วกดรีเฟรชบนทีวีเพื่อขอรหัสใหม่"}>
                     <Input
                       className="nxsn-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="000 000"
-                      value={d.code} onChange={(e) => set("code", fmtCode(e.target.value))}
+                      value={d.code} onChange={(e) => onCode(e.target.value)}
                     />
                   </Field>
+                  {found?.code === code && (
+                    <dl className="nxsn-kv">
+                      <dt>ระบบ</dt><dd>{found.system}</dd>
+                      <dt>เปิดรหัสเมื่อ</dt><dd>{hm(found.openedAt)} น. · รหัสหมดอายุ {hm(found.expiresAt)} น.</dd>
+                    </dl>
+                  )}
                   {d.kind === "app" && (
                     <>
                       <div className="nxsn-apk">

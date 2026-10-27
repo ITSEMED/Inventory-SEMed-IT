@@ -151,12 +151,12 @@ export function SignageScreenDialog({
                 <Field id="f-name" label="ชื่อจอ" required error={errors.name}>
                   <Input value={draft.name} onChange={(e) => set("name", e.target.value)} maxLength={80} />
                 </Field>
-                <Field label="ตำแหน่งเพิ่มเติม">
+                <Field id="f-location" label="ตำแหน่งเพิ่มเติม" error={errors.location}>
                   <Input value={draft.location} onChange={(e) => set("location", e.target.value)} placeholder="เช่น อาคาร 115 ชั้น 1" />
                 </Field>
               </div>
               <div className="nxsn-two">
-                <Field label="แนวการแขวน">
+                <Field id="f-orientation" label="แนวการแขวน" error={errors.orientation}>
                   <Select value={draft.orientation} onChange={(e) => set("orientation", e.target.value as Orientation)}>
                     {ORI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </Select>
@@ -184,12 +184,12 @@ export function SignageScreenDialog({
                   </Field>
                 </>
               )}
-              {can.update && (
+              {(can.update || can.remove || can.create) && (
                 <div className="nxsn-acts-end">
                   {can.remove && <button type="button" className="nx-chip" disabled={busy} onClick={remove}>ลบจอ</button>}
-                  <button type="button" className="nx-chip" disabled={busy} onClick={unpair}>ยกเลิกการผูกจอ</button>
+                  {can.update && <button type="button" className="nx-chip" disabled={busy} onClick={unpair}>ยกเลิกการผูกจอ</button>}
                   {can.create && <button type="button" className="nx-chip" disabled={busy} onClick={() => onRelink(s.id)}>ผูกอุปกรณ์ใหม่…</button>}
-                  <button type="submit" className="nxsn-go" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึก"}</button>
+                  {can.update && <button type="submit" className="nxsn-go" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึก"}</button>}
                 </div>
               )}
             </form>

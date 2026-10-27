@@ -69,10 +69,8 @@
 .nxsn-cr > b { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxsn-cw { position: relative; display: grid; grid-template-columns: repeat(var(--wk), minmax(0, 1fr)); gap: 3px; height: 44px; align-items: center; }
 .nxsn-cw > i { display: block; height: 22px; border-radius: 4px; background: color-mix(in srgb, var(--nx-ok) calc(var(--n) * 22%), rgb(var(--nx-w) / 0.06)); }
-.nxsn-cw > i.past { opacity: 0.35; }
 .nasx .nxsn-cw > button.gap { height: 44px; border-radius: 6px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-warn) 55%, transparent) 0 4px, transparent 4px 8px); background-clip: content-box; padding: 11px 0; outline: 1px solid transparent; }
 .nasx .nxsn-cw > button.gap:hover { outline-color: var(--nx-warn); }
-.nasx .nxsn-cw > button.gap.past { opacity: 0.35; }
 .nxsn-gapnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 8%, transparent); font-size: 13.5px; }
 .nxsn-gapnote b { font-weight: 500; } .nxsn-gapnote span { flex: 1 1 260px; color: var(--nx-soft); }
 .nxsn-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-soft); }
@@ -137,7 +135,9 @@
 /* ── หน้าต่าง ──────────────────────────────────────────────────────────────────────
    หน้าต่างถูก portal ไปนอก .nasx (ไม่มีค่า --nx-*) — .nxsn-dl ตั้งตัวแปร --nx-* ชุดย่อยใหม่ "จาก token กลาง"
    ที่ nx-theme.css ตั้งให้ในกล่องหน้าต่างแล้ว (--foreground, --border …) เพื่อให้ CSS ของหน้าต่างตรงกับ mockup ทุกบรรทัด
-   และ nx-seg / nx-chip ใช้ได้ในหน้าต่าง · สีสถานะคัดลอกค่าเดียวกับ nx-theme.css (สองโหมด) */
+   และ nx-seg / nx-chip ใช้ได้ในหน้าต่าง
+   ค่า hex ของ --nx-ok/warn/crit/info และ --nx-c1…c8 คัดลอกจาก src/styles/nx-theme.css (บล็อก `.nasx, .nxs` = โหมดสว่าง,
+   `.dark .nasx, .dark .nxs` = โหมดมืด) — แก้สีที่นั่นต้องแก้ที่นี่คู่กัน */
 .nxsn-dl {
   --nx-w: 15 20 30;
   --nx-text: hsl(var(--foreground)); --nx-muted: hsl(var(--muted-foreground));
@@ -256,8 +256,10 @@ button.nxsn-slot:hover, .nxsn-slot.over { background: rgb(var(--nx-w) / 0.04); }
 @container (max-width: 520px) { .nxsn-glrow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
 /* ภาพขยาย (หน้าต่างซ้อนบนหน้าต่างลงสื่อ — กล่องหน้าต่างโปร่งใส) */
-body:has(.nasx) .dialog-content.nxsn-lbdc { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto; max-width: calc(100vw - 32px); overflow: visible; }
-.nxsn-lbbox { display: grid; gap: 14px; justify-items: center; max-width: 100%; }
+/* ความกว้างต้องกำหนดเอง: กล่องหน้าต่างหดตามเนื้อหา แต่ .nxsn-dl เป็น container (ขนาดในตัว = 0) → width:auto จะยุบเหลือ 0
+   คลาสซ้ำสองครั้งเพื่อให้ชนะกฎหน้าต่างของ nx-theme.css แน่นอน ไม่ขึ้นกับลำดับไฟล์ใน bundle */
+body:has(.nasx) .dialog-content.nxsn-lbdc.nxsn-lbdc { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; width: min(1100px, calc(100vw - 32px)); max-width: calc(100vw - 32px); overflow: visible; }
+.nxsn-dl.nxsn-lbbox { container-type: normal; display: grid; gap: 14px; justify-items: center; max-width: 100%; }
 .nxsn-lbh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
 .nxsn-lbh .nx-seg button:disabled { opacity: .45; cursor: not-allowed; }
 .nxsn-x { min-width: 44px; min-height: 44px; border-radius: 999px; color: #e5e7eb; font-size: 16px; background: rgb(0 0 0 / 0.4); }
@@ -272,5 +274,6 @@ body:has(.nasx) .dialog-content.nxsn-lbdc { background: transparent !important; 
 @keyframes nxsn-prog { from { width: 0; } to { width: 100%; } }
 .nxsn-lbf { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; color: #d1d5db; font-size: 13.5px; text-align: center; }
 .nxsn-lbf .nx-chip { min-height: 44px; color: #f4f5f7; border-color: rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.08); }
-@media (max-width: 560px) { .nxsn-lbtv { width: min(calc(100vw - 32px), calc((100vh - 270px) * 16 / 9)); } .nxsn-lbtv.port { height: min(calc(100vh - 270px), calc((100vw - 32px) * 16 / 9)); } .nxsn-lbbox { gap: 10px; } }
+@media (max-width: 560px) { .nxsn-lbtv { width: min(calc(100vw - 32px), calc((100vh - 270px) * 16 / 9)); } .nxsn-lbtv.port { height: min(calc(100vh - 270px), calc((100vw - 32px) * 16 / 9)); } .nxsn-dl.nxsn-lbbox { gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .nxsn-lbbar i.run, .nxsn-pbar.ind i, .nxsn-live .nxsn-dot { animation: none; } .nxsn-lbbar i.run { width: 35%; } }
+.nxsn-okt { color: var(--nx-ok); }
