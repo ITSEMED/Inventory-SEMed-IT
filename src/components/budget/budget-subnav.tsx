@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Table2, Receipt, GitCompareArrows, GanttChartSquare, CalendarRange, FilePenLine, Upload, FileBarChart2, History } from "lucide-react";
+import { LayoutDashboard, Table2, RefreshCcw, Receipt, GitCompareArrows, GanttChartSquare, CalendarRange, FilePenLine, Upload, FileBarChart2, History } from "lucide-react";
 import { PageSubnav, type SubnavTab } from "@/components/layout/page-subnav";
 import { Select } from "@/components/ui/select";
 
 const TABS: readonly SubnavTab[] = [
   { href: "/budget", label: "แดชบอร์ด", icon: LayoutDashboard, exact: true },
   { href: "/budget/planning", label: "วางแผนงบ", icon: Table2 },
+  { href: "/budget/replacement", label: "วางแผนเปลี่ยนเครื่อง", icon: RefreshCcw },
   { href: "/budget/expenses", label: "เบิกจ่าย", icon: Receipt },
   { href: "/budget/compare", label: "เปรียบเทียบ", icon: GitCompareArrows },
   { href: "/budget/projects", label: "โครงการ", icon: GanttChartSquare },
