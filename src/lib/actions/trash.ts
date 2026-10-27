@@ -306,6 +306,7 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
         location: (a.location as string | null) ?? null,
         siteId: site?.id ?? null,
         dateAdded: a.dateAdded ? new Date(a.dateAdded as string) : null,
+        purchaseYear: typeof a.purchaseYear === "number" ? a.purchaseYear : null,
         // เดิมตกหล่น — assignedTo ต้องว่างก่อนลบได้จริง (guard ยืนยันแล้ว) แต่ assignedDate (ครั้งล่าสุด
         // ที่เคยถูกเบิก) ไม่ได้ถูกเคลียร์คู่กันเสมอไป กู้คืนแล้วเงียบ ๆ หายไปทั้งที่ snapshot มีอยู่จริง
         assignedDate: a.assignedDate ? new Date(a.assignedDate as string) : null,
