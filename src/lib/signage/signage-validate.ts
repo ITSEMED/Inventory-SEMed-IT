@@ -12,7 +12,10 @@ export function validateFileMeta(meta: FileMeta, slot: "land" | "port"): string 
   const nums = [meta.width, meta.height, meta.bytes];
   if (nums.some((n) => typeof n !== "number" || !Number.isFinite(n) || n <= 0)) return "ข้อมูลไฟล์ไม่ถูกต้อง";
   if (!(MEDIA_MIMES as readonly string[]).includes(meta.mime)) return "รองรับเฉพาะ MP4, JPG, PNG";
-  if (Math.max(meta.width, meta.height) > 1920 || Math.min(meta.width, meta.height) > 1080) {
+  // เพดาน 1080p ใช้กับ "คลิป" เท่านั้น (ตัวถอดรหัสวิดีโอของทีวีรับได้จำกัด) · รูปภาพไม่จำกัดความละเอียด
+  // (ผู้ใช้สั่งปลด 2569-10-27) — เหลือเพดานขนาดไฟล์ 50 MB
+  const isVideo = meta.mime.startsWith("video/");
+  if (isVideo && (Math.max(meta.width, meta.height) > 1920 || Math.min(meta.width, meta.height) > 1080)) {
     return `ความละเอียด ${meta.width}×${meta.height} เกิน 1080p (ไม่เกิน 1920×1080)`;
   }
   if (meta.bytes > MAX_FILE_BYTES) return "ไฟล์เกิน 50 MB";

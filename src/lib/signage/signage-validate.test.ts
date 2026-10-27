@@ -14,7 +14,12 @@ test("validateFileMeta: แนวไม่ตรงช่อง", () => {
 });
 
 test("validateFileMeta: เกิน 1080p / เกิน 50 MB / ชนิดไฟล์", () => {
-  assert.match(validateFileMeta(meta({ width: 3840, height: 2160 }), "land")!, /เกิน 1080p/);
+  assert.match(validateFileMeta(meta({ width: 3840, height: 2160, mime: "video/mp4" }), "land")!, /เกิน 1080p/);
+  assert.match(validateFileMeta(meta({ width: 1080, height: 3840, mime: "video/mp4" }), "port")!, /เกิน 1080p/);
+  // รูปภาพไม่จำกัดความละเอียด (2390×1792 เคยถูกปฏิเสธ)
+  assert.equal(validateFileMeta(meta({ width: 2390, height: 1792 }), "land"), null);
+  assert.equal(validateFileMeta(meta({ width: 3840, height: 2160, mime: "image/jpeg" }), "land"), null);
+  assert.equal(validateFileMeta(meta({ width: 2160, height: 3840 }), "port"), null);
   assert.match(validateFileMeta(meta({ bytes: 52_428_801 }), "land")!, /เกิน 50 MB/);
   assert.equal(validateFileMeta(meta({ bytes: 52_428_800 }), "land"), null);
   assert.ok(validateFileMeta(meta({ mime: "image/gif" }), "land"));

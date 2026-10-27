@@ -346,7 +346,7 @@ export function SignageUploadDialog({
                 </Field>
                 {isFile ? (
                   <>
-                    <Field id="f-file" group label="ไฟล์ — ใส่ได้ทั้งสองแนว จอเลือกไฟล์ที่ตรงแนวของตัวเอง" error={errors.file} hint="ไม่เกิน 1080p · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ">
+                    <Field id="f-file" group label="ไฟล์ — ใส่ได้ทั้งสองแนว จอเลือกไฟล์ที่ตรงแนวของตัวเอง" error={errors.file} hint="คลิปไม่เกิน 1080p · รูปไม่จำกัดความละเอียด · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ">
                       <div className="nxsn-drop">{slotView("land")}{slotView("port")}</div>
                     </Field>
                     {(["land", "port"] as const).map((k) => (
