@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  type FileMeta, type MediaInputLike, isHHMM, isSafeStoragePath, validateFileMeta, validateHours, validateMediaInput,
+} from "./signage-validate";
+
+const meta = (o: Partial<FileMeta> = {}): FileMeta => ({ width: 1920, height: 1080, bytes: 1000, durationSec: null, mime: "image/png", ...o });
+
+test("validateFileMeta: แนวไม่ตรงช่อง", () => {
+  assert.equal(validateFileMeta(meta(), "port"), "ไฟล์นี้เป็นแนวนอน (1920×1080) — ช่องนี้ใส่ได้เฉพาะแนวตั้ง");
+  assert.equal(validateFileMeta(meta({ width: 1080, height: 1920 }), "land"), "ไฟล์นี้เป็นแนวตั้ง (1080×1920) — ช่องนี้ใส่ได้เฉพาะแนวนอน");
+  assert.equal(validateFileMeta(meta(), "land"), null);
+  assert.equal(validateFileMeta(meta({ width: 1080, height: 1920 }), "port"), null);
+});
+
+test("validateFileMeta: เกิน 1080p / เกิน 50 MB / ชนิดไฟล์", () => {
+  assert.match(validateFileMeta(meta({ width: 3840, height: 2160 }), "land")!, /เกิน 1080p/);
+  assert.match(validateFileMeta(meta({ bytes: 52_428_801 }), "land")!, /เกิน 50 MB/);
+  assert.equal(validateFileMeta(meta({ bytes: 52_428_800 }), "land"), null);
+  assert.ok(validateFileMeta(meta({ mime: "image/gif" }), "land"));
+});
+
+const base = (o: Partial<MediaInputLike> = {}): MediaInputLike => ({
+  name: "ประกาศ", kind: "file", landPath: "signage/media/a.png", landMeta: meta(), url: null, durationSec: null,
+  startsOn: "2026-10-27", endsOn: null, targetMode: "all", siteIds: [], screenIds: [], ...o,
+});
+
+test("validateMediaInput: ผ่านเมื่อครบ", () => {
+  assert.deepEqual(validateMediaInput(base()), {});
+});
+
+test("validateMediaInput: ไม่มีไฟล์และไม่ใช่ web", () => {
+  assert.deepEqual(validateMediaInput(base({ landPath: undefined, landMeta: undefined })), { file: "ใส่ไฟล์อย่างน้อย 1 แนว" });
+});
+
+test("validateMediaInput: meta ผิดช่อง/ไม่มี meta", () => {
+  assert.ok(validateMediaInput(base({ portPath: "signage/media/b.png", portMeta: meta() })).port);
+  assert.ok(validateMediaInput(base({ landMeta: undefined })).land);
+});
+
+test("validateMediaInput: web ต้อง https", () => {
+  const w = (url: string) => validateMediaInput(base({ kind: "web", landPath: undefined, landMeta: undefined, url }));
+  assert.ok(w("http://x.com").url);
+  assert.ok(w("").url);
+  assert.deepEqual(w("https://x.com/q"), {});
+});
+
+test("validateMediaInput: ปลายทางและวันที่", () => {
+  assert.ok(validateMediaInput(base({ targetMode: "sites" })).targets);
+  assert.ok(validateMediaInput(base({ targetMode: "screens" })).targets);
+  assert.deepEqual(validateMediaInput(base({ targetMode: "sites", siteIds: [1] })), {});
+  assert.ok(validateMediaInput(base({ endsOn: "2026-10-01" })).endsOn);
+  assert.ok(validateMediaInput(base({ startsOn: "2026-13-40" })).startsOn);
+});
+
+test("isSafeStoragePath / validateHours / isHHMM", () => {
+  assert.ok(isSafeStoragePath("signage/media/a.png", "signage/media/"));
+  assert.ok(!isSafeStoragePath("signage/media/../x.png", "signage/media/"));
+  assert.ok(!isSafeStoragePath("signage\\media/a.png", "signage/media/"));
+  assert.ok(!isSafeStoragePath("other/a.png", "signage/media/"));
+  assert.ok(isHHMM("07:30") && !isHHMM("7:30") && !isHHMM("24:00"));
+  assert.deepEqual(validateHours({ open: "07:30", close: "16:00", days: [1, 2] }), {});
+  assert.ok(validateHours({ open: "16:00", close: "07:30", days: [1] }).close);
+  assert.ok(validateHours({ open: "07:30", close: "16:00", days: [] }).days);
+  assert.ok(validateHours({ open: "07:30", close: "16:00", days: [7] }).days);
+});
