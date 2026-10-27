@@ -435,7 +435,9 @@ function DevicePanel({ d, ctx }: { d: LoginDeviceRow; ctx: PanelCtx }) {
   const [user, setUser] = useState(d.loginUser ?? "admin");
   const [pw, setPw] = useState("");
   const [ip, setIp] = useState("");
-  const [all, setAll] = useState(same.length > 1);
+  // ติ๊กไว้ให้เฉพาะเมื่อเครื่องอื่นในรุ่นยังไม่มีรหัส — มีแล้วต้องให้คนเลือกเอง ไม่งั้นรหัสจริงของเครื่องอื่นถูกเขียนทับเงียบ ๆ
+  const overwrite = same.filter((x) => x.id !== d.id && x.hasPassword).length;
+  const [all, setAll] = useState(same.length > 1 && overwrite === 0);
   const [err, setErr] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   async function save() {
@@ -476,7 +478,7 @@ function DevicePanel({ d, ctx }: { d: LoginDeviceRow; ctx: PanelCtx }) {
           <label className="nxwk-field">ชื่อผู้ใช้<input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" spellCheck={false} aria-invalid={!!err.user} />{err.user && <em>{err.user}</em>}</label>
           <label className="nxwk-field">รหัสผ่าน<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder={d.hasPassword ? "เว้นว่าง = ใช้รหัสเดิม" : ""} aria-invalid={!!err.pw} />{err.pw && <em>{err.pw}</em>}</label>
           {!d.ip && <label className="nxwk-field">IP หน้าตั้งค่า (ไม่บังคับ)<input value={ip} onChange={(e) => setIp(e.target.value)} inputMode="decimal" placeholder="เช่น 192.168.1.30" /></label>}
-          {same.length > 1 && <label className="nxwk-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />ใช้กับ {d.brand} {d.model} ทุกเครื่องใน{ctx.siteShort(d.siteId)} ({same.length} เครื่อง)</label>}
+          {same.length > 1 && <label className="nxwk-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />ใช้กับ {d.brand} {d.model} ทุกเครื่องใน{ctx.siteShort(d.siteId)} ({same.length} เครื่อง){overwrite > 0 && <b className="warn"> · เขียนทับรหัสเดิม {overwrite} เครื่อง</b>}</label>}
           <div className="nxwk-acts">
             <button type="button" className="nx-chip" disabled={saving} onClick={save}>{saving ? "กำลังบันทึก…" : "บันทึกรหัส"}</button>
             {d.hasPassword && <button type="button" className="nx-chip" onClick={() => { setEditing(false); setErr({}); }}>ยกเลิก</button>}

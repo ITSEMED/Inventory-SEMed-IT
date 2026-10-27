@@ -83,7 +83,7 @@
 .nasx a.nxwk-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); font-size: 13.5px; text-decoration: none; overflow-wrap: anywhere; }
 .nxwk-sib { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; }
 .nxwk-sib b { color: var(--nx-text); font-weight: 500; }
-.nxwk-sib b.warn { color: var(--nx-warn); }
+.nxwk-sib b.warn, .nxwk-check b.warn { color: var(--nx-warn); font-weight: 500; }
 .nxwk-hist { display: grid; border-top: 1px solid var(--nx-line); padding-top: 12px; }
 .nxwk-hist ol { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .nxwk-hist li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; font-size: 13.5px; }

@@ -121,7 +121,7 @@ export async function deleteWifiNetwork(id: number): Promise<Result> {
   }
 }
 
-const REVEAL_SUMMARY = { view: "ดูรหัส", copy: "คัดลอกรหัส", qr: "เปิด QR" } as const;
+const REVEAL_SUMMARY = { view: "ดูรหัส", copy: "คัดลอกรหัส", qr: "เปิด QR ของ" } as const;
 
 /** ถอดรหัส WiFi ทีละวง — ลง audit ทุกครั้งพร้อมบอกว่าดู/คัดลอก/เปิด QR */
 export async function revealWifiPassword(id: number, purpose: keyof typeof REVEAL_SUMMARY): Promise<{ ok: boolean; value?: string; error?: string }> {
@@ -130,7 +130,7 @@ export async function revealWifiPassword(id: number, purpose: keyof typeof REVEA
     if (!(purpose in REVEAL_SUMMARY)) return { ok: false, error: "คำขอไม่ถูกต้อง" };
     const row = await prisma.wifiNetwork.findUnique({ where: { id }, select: { ssid: true, passwordEnc: true } });
     if (!row) return { ok: false, error: "ไม่พบวงนี้" };
-    await logAudit({ entity: ENTITY, entityId: id, entityRef: row.ssid, action: "view", byEmail: op.email, summary: `${REVEAL_SUMMARY[purpose]}วง WiFi ${row.ssid}` });
+    await logAudit({ entity: ENTITY, entityId: id, entityRef: row.ssid, action: "view", byEmail: op.email, summary: `${REVEAL_SUMMARY[purpose]} วง WiFi ${row.ssid}` });
     return { ok: true, value: decrypt(row.passwordEnc) ?? "" };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
