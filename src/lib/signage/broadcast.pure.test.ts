@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type BroadcastInputLike, activeBroadcast, broadcastTargetsScreen, broadcastWindow, validateBroadcastInput } from "./broadcast.pure";
+import { type BroadcastInputLike, activeBroadcast, broadcastTargetsScreen, broadcastWindow, broadcastsForManifest, validateBroadcastInput } from "./broadcast.pure";
 import { templateDoc } from "./slide-templates.pure";
 
 const H = { open: "07:30", close: "16:00", days: [1, 2, 3, 4, 5, 6] };
@@ -61,4 +61,21 @@ test("validateBroadcastInput: ตั้งเวลาเอง — สิ้น
   assert.ok(c("2026-10-28T04:00:00.000Z", "2026-12-01T04:00:00.000Z").endsAt);
   assert.ok(c("2026-12-28T04:00:00.000Z", "2026-12-28T05:00:00.000Z").startsAt);
   assert.ok(c("bad", "2026-10-28T05:00:00.000Z").startsAt);
+});
+
+test("broadcastsForManifest: ทิ้งที่ปิดแล้ว/หมดเวลา/ไม่ใช่ปลายทาง/เริ่มเกิน 26 ชม. · คงประกาศจนกดปิด · เรียงตามเวลาเริ่ม", () => {
+  const now = at("2026-10-28T03:00:00Z");
+  const row = (id: number, o: Record<string, unknown>) => ({
+    id, targetMode: "all" as const, siteIds: [] as number[], screenIds: [] as number[],
+    startsAt: new Date("2026-10-28T02:00:00Z"), endsAt: null as Date | null, endedAt: null as Date | null, ...o,
+  });
+  const rows = [
+    row(1, { endedAt: new Date("2026-10-28T02:30:00Z") }),
+    row(2, { endsAt: new Date("2026-10-28T02:59:00Z") }),
+    row(3, { targetMode: "screens", screenIds: [99] }),
+    row(4, { startsAt: new Date("2026-10-29T06:00:00Z") }),
+    row(5, { startsAt: new Date("2026-10-28T05:00:00Z"), endsAt: new Date("2026-10-28T06:00:00Z") }),
+    row(6, { startsAt: new Date("2026-10-20T00:00:00Z") }),
+  ];
+  assert.deepEqual(broadcastsForManifest(rows, { id: 7, siteId: 3 }, now).map((r) => r.id), [6, 5]);
 });

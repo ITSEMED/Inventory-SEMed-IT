@@ -10,7 +10,9 @@ export const BROADCAST_MAX_DAYS = 30;
 const DAY_MS = 86_400_000;
 const TH_OFFSET_MS = 7 * 3600_000;
 
-type Target = { targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[] };
+type TargetMode = "all" | "sites" | "screens";
+/** ปลายทาง — targetMode เป็น string ได้ (แถวจาก DB) ค่าที่ไม่รู้จัก = ทุกจอ (ตรวจตอนบันทึกแล้ว) */
+type Target = { targetMode: string; siteIds: number[]; screenIds: number[] };
 
 export function broadcastTargetsScreen(b: Target, screen: { id: number; siteId: number }): boolean {
   if (b.targetMode === "sites") return b.siteIds.includes(screen.siteId);
@@ -44,7 +46,7 @@ export function broadcastWindow(
   return { startsAt: now, endsAt: new Date(now.getTime() + (when === "now30" ? 30 : 120) * 60_000) };
 }
 
-export type BroadcastInputLike = Target & {
+export type BroadcastInputLike = { targetMode: TargetMode; siteIds: number[]; screenIds: number[] } & {
   title: string;
   /** สไลด์ข้อความ (ค่าดิบจาก client) — มีได้อย่างเดียวกับ mediaId */
   doc?: unknown;
@@ -87,4 +89,17 @@ export function validateBroadcastInput(i: BroadcastInputLike, nowMs: number): Re
     else if (isIso(i.startsAt) && Date.parse(i.endsAt) - Date.parse(i.startsAt) > BROADCAST_MAX_DAYS * DAY_MS) e.endsAt = `ประกาศได้นานไม่เกิน ${BROADCAST_MAX_DAYS} วัน`;
   }
   return e;
+}
+
+/** manifest ส่งประกาศที่จะเริ่มภายในกี่ ชม. — เท่ากับอายุ URL เซ็น (จอออฟไลน์ทั้งคืนยังเริ่มประกาศได้ตามเวลา) */
+export const BROADCAST_LOOKAHEAD_MS = 26 * 3600_000;
+
+/** ประกาศที่ต้องส่งให้จอนี้: ยังไม่ปิด · ยังไม่หมดเวลา · เริ่มภายใน 26 ชม. · จอนี้อยู่ในปลายทาง — เรียงตามเวลาเริ่ม */
+export function broadcastsForManifest<T extends Target & { id: number; startsAt: Date; endsAt: Date | null; endedAt: Date | null }>(
+  rows: T[], screen: { id: number; siteId: number }, nowMs: number,
+): T[] {
+  return rows
+    .filter((r) => r.endedAt === null && (r.endsAt === null || r.endsAt.getTime() > nowMs)
+      && r.startsAt.getTime() < nowMs + BROADCAST_LOOKAHEAD_MS && broadcastTargetsScreen(r, screen))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id - b.id);
 }

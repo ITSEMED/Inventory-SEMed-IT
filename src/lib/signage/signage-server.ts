@@ -6,7 +6,8 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
 import type { Schedule } from "./schedule.pure";
-import { type SlideDoc, docPaths } from "./slide-doc.pure";
+import { type SlideDoc, docPaths, parseSlideDoc } from "./slide-doc.pure";
+import { BROADCAST_LOOKAHEAD_MS, broadcastsForManifest } from "./broadcast.pure";
 import {
   type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
   interpretSignResult, missingSignedPaths, resolveHours, signDocAssets, toManifestItemBase, toMediaLite,
@@ -34,9 +35,13 @@ export type ManifestItem = {
   /** สไลด์ข้อความ: เอกสาร (ตัดชั้นรูปที่ไฟล์หายแล้ว) + URL เซ็นของรูปในเอกสาร (key = path ใช้เป็น key แคชด้วย) */
   doc?: SlideDoc; assets?: Record<string, string>;
 };
+/** ประกาศด่วนของจอนี้ (มีผลอยู่ หรือจะเริ่มภายใน 26 ชม.) — หน้าเล่นตัดสินเวลาเอง ลำดับ: ประกาศ > โหมดแขก > รายการ */
+export type ManifestBroadcast = { id: number; startsAt: string; endsAt: string | null; content: ManifestItem };
 export type Manifest = {
   screen: { id: number; name: string; orientation: Orientation };
   items: ManifestItem[];
+  /** manifest เก่าในเครื่องทีวีไม่มีฟิลด์นี้ = ไม่มีประกาศ */
+  broadcasts?: ManifestBroadcast[];
   override: { url: string; endsAt: string | null } | null;
   idleLogoUrl: string; hours: Hours; etag: string;
   /** เวลาที่ผู้ดูแลกด "สั่งรีโหลดจอ" ล่าสุด (ISO) — จอเทียบกับค่าที่จำไว้ */
@@ -59,6 +64,7 @@ export function overrideUrlForScreen(items: unknown, screenId: number): string |
 // todayISO อยู่ใน key เพราะสื่อมีช่วงวันที่
 type CachedManifest = {
   screen: { id: number; name: string; orientation: Orientation };
+  siteId: number;
   items: ManifestItemBase[];
   override: { url: string; endsAt: string | null } | null;
   idleLogoPath: string | null;
@@ -92,7 +98,7 @@ const loadCachedManifest = unstable_cache(
       if (url) { override = { url, endsAt: o.endsAt ? o.endsAt.toISOString() : null }; break; }
     }
     return {
-      screen: { id: screen.id, name: screen.name, orientation },
+      screen: { id: screen.id, name: screen.name, orientation }, siteId: screen.siteId,
       items, override, idleLogoPath: cfg?.idleLogoPath ?? null,
       hours: resolveHours(screen.hoursOverride, cfg),
       reloadAt: screen.reloadRequestedAt ? screen.reloadRequestedAt.toISOString() : null,
@@ -127,7 +133,20 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   // override ที่หมดเวลาระหว่างอยู่ในแคชต้องไม่ถูกส่งต่อ
   const override = base.override && (base.override.endsAt === null || new Date(base.override.endsAt) > now) ? base.override : null;
 
+  // ประกาศด่วน: query สดทุกครั้ง (ไม่ผ่านแคชรายวัน — ต้องขึ้นจอในรอบถัดไปทันที) · เนื้อหาเป็นสไลด์หรือสื่อเดิม
+  const bcRows = broadcastsForManifest(await prisma.signageBroadcast.findMany({
+    where: { endedAt: null, OR: [{ endsAt: null }, { endsAt: { gt: now } }], startsAt: { lt: new Date(now.getTime() + BROADCAST_LOOKAHEAD_MS) } },
+    include: { media: true },
+  }), { id: base.screen.id, siteId: base.siteId }, now.getTime());
+  const bcBase = bcRows.flatMap((b) => {
+    const content = b.media && !b.media.deletedAt
+      ? toManifestItemBase(b.media, base.screen.orientation)
+      : b.doc ? { id: -b.id, kind: "text" as const, path: null, webUrl: null, durationSec: null, name: b.title, repeat: 1, schedule: null, doc: parseSlideDoc(b.doc) } : null;
+    return content ? [{ id: b.id, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt ? b.endsAt.toISOString() : null, content }] : [];
+  });
+
   const paths = [
+    ...bcBase.flatMap((b) => (b.content.path ? [b.content.path] : b.content.kind === "text" ? docPaths(b.content.doc ?? null) : [])),
     ...base.items.flatMap((i) => (i.path ? [i.path] : [])),
     ...base.items.flatMap((i) => (i.kind === "text" ? docPaths(i.doc ?? null) : [])),
     ...(base.idleLogoPath ? [base.idleLogoPath] : []),
@@ -138,7 +157,7 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   for (const i of base.items) {
     if (i.kind !== "web" && i.kind !== "text" && !(i.path && signed[i.path])) console.error(`signage manifest: media ${i.id} file missing in storage: ${i.path ?? "(no path)"}`);
   }
-  const items = base.items.flatMap((i): ManifestItem[] => {
+  const toItem = (i: ManifestItemBase): ManifestItem[] => {
     if (i.kind === "text") {
       if (!i.doc) return []; // เอกสารเสีย (ไม่น่าเกิด — ตรวจตอนบันทึกแล้ว) = ข้าม
       const { doc, assets } = signDocAssets(i.doc, signed);
@@ -146,11 +165,13 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
     }
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
     return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat, schedule: i.schedule }] : [];
-  });
+  };
+  const items = base.items.flatMap(toItem);
+  const broadcasts: ManifestBroadcast[] = bcBase.flatMap((b) => toItem(b.content).map((content) => ({ id: b.id, startsAt: b.startsAt, endsAt: b.endsAt, content })));
   // etag จากส่วนไม่มี URL เซ็น + id สุดท้าย + bucket 30 นาที → นิ่งในช่วงเดียวกัน แต่จอได้ URL เซ็นสดทุก bucket
-  const etag = computeManifestEtag({ ...base, override }, items.map((i) => i.id), etagBucket(now.getTime()));
+  const etag = computeManifestEtag({ ...base, override, broadcasts: bcBase }, items.map((i) => i.id), etagBucket(now.getTime()));
   return {
-    screen: base.screen, items, override,
+    screen: base.screen, items, broadcasts, override,
     idleLogoUrl: (base.idleLogoPath && signed[base.idleLogoPath]) || SIGNAGE_FALLBACK_LOGO,
     hours: base.hours, etag, reloadAt: base.reloadAt,
   };

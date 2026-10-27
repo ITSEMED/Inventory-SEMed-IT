@@ -8,6 +8,7 @@ import {
   type BootLog, cachePaths, extraPlays, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
+import { activeBroadcast } from "@/lib/signage/broadcast.pure";
 import type { SlideDoc } from "@/lib/signage/slide-doc.pure";
 import type { AssetResolver } from "@/lib/signage/slide-render.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
@@ -96,6 +97,7 @@ export function TvPlayer() {
     let lastId: number | null = null; // ชิ้นที่เล่นล่าสุด — ชิ้นถัดไปหาตาม id เพราะรายการเปลี่ยนตามเวลา (กฎเวลาฉาย)
     let curIds = ""; // รายการที่เล่นได้ ณ ตอนเลือกชิ้นล่าสุด
     let curKind: ManifestItem["kind"] | null = null;
+    let curBroadcast: number | null = null; // ประกาศด่วนที่กำลังแสดง (null = ไม่มี)
     let clockOffset = 0; // เวลาเซิร์ฟเวอร์ − เวลาทีวี (จาก header Date ของ manifest) — กันนาฬิกาทีวีเพี้ยน
     let playGen = 0;
     let playTimer: ReturnType<typeof setTimeout> | null = null;
@@ -148,7 +150,7 @@ export function TvPlayer() {
     const syncCache = (m: Manifest) => {
       syncChain = syncChain.then(async () => {
         if (!store || dead) return;
-        const want = cachePaths(m.items);
+        const want = cachePaths([...m.items, ...(m.broadcasts ?? []).map((b) => b.content)]);
         for (const k of await store.keys()) {
           if (!want.includes(k)) {
             await store.del(k);
@@ -158,9 +160,10 @@ export function TvPlayer() {
         }
         for (const [k, o] of Array.from(urls)) { if (!want.includes(k)) { URL.revokeObjectURL(o); urls.delete(k); } }
         const have = new Set(await store.keys());
-        for (const it of m.items) {
+        for (const it of [...(m.broadcasts ?? []).map((b) => b.content), ...m.items]) {
           if (dead) return;
           if (it.kind !== "web" && it.path && !have.has(it.path)) { await ensure(it.path, it.url); have.add(it.path); }
+          for (const [p, u] of Object.entries(it.assets ?? {})) if (!have.has(p)) { await ensure(p, u); have.add(p); }
         }
       }).catch(() => { /* แคชพังต้องไม่ล้มการเล่น */ });
     };
@@ -171,6 +174,9 @@ export function TvPlayer() {
       if (!o) return false;
       return !o.endsAt || Date.parse(o.endsAt) > Date.now();
     };
+
+    /** ประกาศด่วนที่มีผลตอนนี้ (เวลาเซิร์ฟเวอร์) — ทับโหมดแขกและรายการปกติ */
+    const broadcastNow = (m: Manifest) => activeBroadcast(m.broadcasts ?? [], Date.now() + clockOffset);
 
     const playable = (m: Manifest): ManifestItem[] => {
       const c = thaiClock(Date.now() + clockOffset);
@@ -183,7 +189,10 @@ export function TvPlayer() {
      */
     const scheduleTick = () => {
       const m = manifest;
-      if (dead || !token || !m || overrideActive(m)) return;
+      if (dead || !token || !m) return;
+      // ประกาศด่วนเริ่ม/จบ/เปลี่ยน → ขัดทุกอย่างทันที (รวมคลิปที่กำลังเล่น)
+      if ((broadcastNow(m)?.id ?? null) !== curBroadcast) { lastId = null; next(); return; }
+      if (curBroadcast !== null || overrideActive(m)) return;
       const list = playable(m);
       const ids = list.map((x) => x.id).join();
       if (ids === curIds) return;
@@ -197,12 +206,60 @@ export function TvPlayer() {
       if (!stillIn) { lastId = null; next(); } else curIds = ids;
     };
 
+    /**
+     * แสดงชิ้นเดียวแบบค้าง (ประกาศด่วน): คลิปวนซ้ำ รูป/สไลด์/เว็บค้างไว้ — จบเมื่อ scheduleTick เห็นว่าประกาศเปลี่ยน
+     * (ไม่ใช้กับรายการปกติ ซึ่งมีรอบเล่นซ้ำ/ระยะเวลา/กฎเวลาฉายของตัวเองใน next())
+     */
+    const showContent = (it: ManifestItem, gen: number) => {
+      curKind = it.kind;
+      if (it.kind === "web") {
+        V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
+        if (F.getAttribute("src") !== it.url) F.src = it.url;
+        currentMediaId = null;
+        setView("web");
+        return;
+      }
+      F.removeAttribute("src");
+      if (it.kind === "text") {
+        V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
+        void Promise.all(Object.entries(it.assets ?? {}).map(([p, u]) => ensure(p, u).then((o) => [p, o] as const))).then((pairs) => {
+          if (gen !== playGen || dead || !it.doc) return;
+          currentMediaId = null;
+          setStatus("");
+          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
+          setView("text");
+        });
+        return;
+      }
+      void ensure(it.path ?? `id:${it.id}`, it.url).then((u) => {
+        if (gen !== playGen || dead) return;
+        setStatus("");
+        currentMediaId = null;
+        if (it.kind === "video") {
+          I.removeAttribute("src");
+          V.loop = true;
+          playsLeft = 0;
+          V.src = u;
+          setView("video");
+          const p = V.play();
+          if (p && p.catch) p.catch(() => { /* บล็อก autoplay — ค้างภาพแรกไว้ */ });
+        } else {
+          V.pause(); V.removeAttribute("src");
+          I.src = u;
+          setView("image");
+        }
+      });
+    };
+
     const next = () => {
       if (playTimer) clearTimeout(playTimer);
       playTimer = null;
       const m = manifest;
       if (dead || !token || !m) return;
       const gen = ++playGen;
+      const bc = broadcastNow(m);
+      curBroadcast = bc?.id ?? null;
+      if (bc) { showContent(bc.content, gen); return; }
       if (overrideActive(m)) {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
         if (F.getAttribute("src") !== m.override!.url) F.src = m.override!.url;
@@ -272,6 +329,7 @@ export function TvPlayer() {
     };
     I.onerror = () => { if (!I.getAttribute("src")) return; const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
     V.onended = () => {
+      if (curBroadcast !== null) return; // ประกาศเป็นคลิป = loop อยู่แล้ว
       if (playsLeft > 0) {
         playsLeft--;
         const g = playGen;
@@ -307,7 +365,9 @@ export function TvPlayer() {
           sig = playlistSignature(m.items); lastId = null; next(); void fetchManifest();
         }, wait);
       }
-      const nextSig = (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
+      // ประกาศ: รวมช่วงเวลาและเนื้อหา (ไม่รวม URL เซ็น) — แก้ประกาศที่กำลังแสดงต้องเริ่มแสดงใหม่
+      const bcSig = JSON.stringify((m.broadcasts ?? []).map((b) => [b.id, b.startsAt, b.endsAt, playlistSignature([b.content])]));
+      const nextSig = `B:${bcSig}|` + (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
       if (nextSig !== sig || !m.items.length) {
         sig = nextSig;
         lastId = null;
