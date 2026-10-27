@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Ori, type SlideDoc, type SlideLayer, type TextLayer, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
-import { type Hsv, hexToHsv, hsvToHex } from "@/lib/signage/slide-edit.pure";
+import { type Hsv, hexToHsv, hsvToHex, parseNumInput } from "@/lib/signage/slide-edit.pure";
 import { fontFamily } from "@/lib/signage/slide-render.pure";
 
 // แผงคุณสมบัติ + ถาดสี ของตัวแก้ไขสไลด์ — ยกจาก renderProps/drawCp ใน docs/mockups/signage-editor.src.html
@@ -29,15 +29,22 @@ function Num({ label, value, min, max, step = 1, unit, onLive, onCommit }: {
   label: string; value: number; min: number; max: number; step?: number; unit?: string;
   onLive: (v: number) => void; onCommit: () => void;
 }) {
-  const set = (s: string) => { const v = Number(s); if (Number.isFinite(v)) onLive(Math.min(max, Math.max(min, v))); };
+  // ช่องตัวเลข: เก็บข้อความที่กำลังพิมพ์ไว้เอง เปลี่ยนค่าจริงเมื่ออยู่ในช่วง · ออกจากช่องแล้วค่อยบังคับให้อยู่ในช่วง
+  const [text, setText] = useState<string | null>(null);
+  const set = (s: string) => { const v = parseNumInput(s, min, max); if (v !== null) onLive(v); };
+  const blur = () => {
+    if (text !== null) { const v = Number(text); if (Number.isFinite(v) && text.trim() !== "") onLive(Math.min(max, Math.max(min, v))); }
+    setText(null);
+    onCommit();
+  };
   return (
     <div className="nxsle-f">
       <span>{label}</span>
       <div className="nxsle-num">
         <input type="range" min={min} max={max} step={step} value={value} aria-label={label}
           onChange={(e) => set(e.target.value)} onPointerUp={onCommit} onKeyUp={onCommit} />
-        <input type="number" className="nxsle-inp" min={min} max={max} step={step} value={value} aria-label={unit ? `${label} (${unit})` : label}
-          onChange={(e) => set(e.target.value)} onBlur={onCommit} />
+        <input type="number" className="nxsle-inp" min={min} max={max} step={step} value={text ?? value} aria-label={unit ? `${label} (${unit})` : label}
+          onChange={(e) => { setText(e.target.value); set(e.target.value); }} onBlur={blur} />
       </div>
     </div>
   );

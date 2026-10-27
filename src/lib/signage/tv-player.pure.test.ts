@@ -103,3 +103,22 @@ test("cachePaths รวมรูปในสไลด์ข้อความ ·
   assert.deepEqual(cachePaths([t, { kind: "image", path: "signage/media/b.jpg" }]), ["signage/media/a.png", "signage/media/b.jpg"]);
   assert.notEqual(playlistSignature([t]), playlistSignature([{ ...t, doc: { v: 1, text: "ข" } }]));
 });
+
+test("manifestSignature: ประกาศที่ตั้งเวลาไว้ล่วงหน้าไม่ทำให้เริ่มรายการใหม่ · ประกาศที่มีผลอยู่และเนื้อหาของมันนับ", async () => {
+  const { manifestSignature } = await import("./tv-player.pure");
+  const items = [{ id: 1, kind: "image", path: "a.jpg", url: "u", durationSec: 10 }];
+  const content = { id: 9, kind: "text", path: null, url: "", durationSec: null, doc: { v: 1, t: "ก" } };
+  const base = manifestSignature(items, null, null);
+  assert.equal(manifestSignature(items, null, null), base);
+  assert.notEqual(manifestSignature(items, "https://q", null), base);
+  const active = { id: 5, content };
+  assert.notEqual(manifestSignature(items, null, active), base);
+  assert.notEqual(manifestSignature(items, null, { id: 5, content: { ...content, doc: { v: 1, t: "ข" } } }), manifestSignature(items, null, active));
+});
+
+test("tvSlideScale: ผืนสไลด์พอดีจอทีวี ทั้งจอนอนและจอตั้งที่หมุน", async () => {
+  const { tvSlideScale } = await import("./tv-player.pure");
+  assert.equal(tvSlideScale("land", 1920, 1080), 1);
+  assert.equal(tvSlideScale("port_right", 1920, 1080), 1);
+  assert.equal(tvSlideScale("land", 960, 540), 0.5);
+});

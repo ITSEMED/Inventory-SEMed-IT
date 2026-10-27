@@ -123,3 +123,9 @@ test("signDocAssets: ชั้นรูปที่เซ็นไม่ได�
   assert.equal(miss.doc.layers.filter((l) => l.type === "text").length, doc.layers.filter((l) => l.type === "text").length);
   assert.deepEqual(miss.doc.bg, { kind: "solid", c1: "#000000" });
 });
+
+test("toManifestItemBase: เอกสารที่เก็บไว้แต่ไม่ผ่านการตรวจแล้ว = ไม่ส่งเอกสาร (หน้าเล่นข้ามชิ้นนี้)", () => {
+  const bad = { ...templateDoc("notice"), tpl: "gone" };
+  const it = toManifestItemBase({ id: 9, name: "t", kind: "text", url: null, durationSec: 15, repeatCount: 1, schedule: null, landPath: null, portPath: null, landMeta: null, portMeta: null, doc: bad }, "land");
+  assert.equal(it.doc, null);
+});

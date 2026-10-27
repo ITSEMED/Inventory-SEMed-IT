@@ -5,14 +5,14 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, cachePaths, extraPlays, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision, shouldReload,
+  type BootLog, cachePaths, extraPlays, manifestSignature, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
 import { activeBroadcast } from "@/lib/signage/broadcast.pure";
 import type { SlideDoc } from "@/lib/signage/slide-doc.pure";
 import type { AssetResolver } from "@/lib/signage/slide-render.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
-import { SlideCanvas, useSlideScale } from "@/components/signage/slide-canvas";
+import { SlideCanvas } from "@/components/signage/slide-canvas";
 import "./tv-player.css";
 
 // หน้าเล่นจอประชาสัมพันธ์ — พอร์ตจากชุดทดลอง docs/signage-spike (ทดสอบบนทีวี TCL จริง) กับดักที่คงไว้:
@@ -70,7 +70,14 @@ export function TvPlayer() {
   const slideBoxRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState<Slide | null>(null);
   const slideOri = orientation === "land" ? "land" : "port";
-  const slideScale = useSlideScale(slideBoxRef, slideOri);
+  // สเกลจากขนาดหน้าต่าง (ไม่ใช้ ResizeObserver — WebView ทีวีเก่าอาจไม่มี และกล่องซ่อนอยู่ตอนวัดครั้งแรก)
+  const [slideScale, setSlideScale] = useState(0.5);
+  useEffect(() => {
+    const upd = () => setSlideScale(tvSlideScale(orientation, window.innerWidth, window.innerHeight));
+    upd();
+    window.addEventListener("resize", upd);
+    return () => window.removeEventListener("resize", upd);
+  }, [orientation]);
 
   // จอพัก: นาฬิกา + วันที่ (เวลาไทย) ให้คนเห็นว่าจอไม่ได้ค้าง
   useEffect(() => {
@@ -342,6 +349,9 @@ export function TvPlayer() {
     };
     V.onerror = () => { const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
 
+    /** ลายเซ็นสิ่งที่ต้องแสดงตอนนี้ — ประกาศที่ตั้งเวลาไว้ล่วงหน้าไม่นับ (scheduleTick เปลี่ยนเองเมื่อถึงเวลา) */
+    const sigOf = (m: Manifest) => manifestSignature(m.items, overrideActive(m) ? m.override!.url : null, broadcastNow(m));
+
     const applyManifest = (m: Manifest) => {
       if (shouldReload(m.reloadAt, lsGet(LS_RELOAD))) {
         lsSet(LS_RELOAD, m.reloadAt);
@@ -362,12 +372,10 @@ export function TvPlayer() {
         const wait = Date.parse(m.override.endsAt) - Date.now() + 1500;
         if (wait > 0 && wait < MAX_TIMEOUT) overrideTimer = setTimeout(() => {
           // หมดเวลา override: เลิกแสดงทันทีจากข้อมูลในเครื่อง (ออฟไลน์ก็กลับไปเล่นรายการ) แล้วค่อยถาม manifest ใหม่
-          sig = playlistSignature(m.items); lastId = null; next(); void fetchManifest();
+          sig = sigOf(m); lastId = null; next(); void fetchManifest();
         }, wait);
       }
-      // ประกาศ: รวมช่วงเวลาและเนื้อหา (ไม่รวม URL เซ็น) — แก้ประกาศที่กำลังแสดงต้องเริ่มแสดงใหม่
-      const bcSig = JSON.stringify((m.broadcasts ?? []).map((b) => [b.id, b.startsAt, b.endsAt, playlistSignature([b.content])]));
-      const nextSig = `B:${bcSig}|` + (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
+      const nextSig = sigOf(m);
       if (nextSig !== sig || !m.items.length) {
         sig = nextSig;
         lastId = null;

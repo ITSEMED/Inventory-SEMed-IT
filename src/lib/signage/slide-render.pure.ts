@@ -20,6 +20,7 @@ const cssUrl = (u: string) => `url("${u.replace(/["\\\n\r]/g, (c) => encodeURICo
 export function bgCss(doc: SlideDoc, ori: Ori, resolve: AssetResolver): string {
   const bg = doc.bg;
   if (bg.kind === "tpl") {
+    if (!TEMPLATES[doc.tpl]) return "#000000"; // ข้อมูลเก่าที่แบบถูกเอาออกไปแล้ว — ห้ามทำหน้าเล่นพัง
     const sw = `${Math.round(Math.min(...SLIDE_REF[ori]) * 0.62)}px`;
     return TEMPLATES[doc.tpl].bgCss.replace(/\{\{SW\}\}/g, sw);
   }

@@ -113,3 +113,10 @@ export function newImageLayer(id: number, src: ImageSrc): ImageLayer {
     land: { x: 810, y: 470, w: 300, r: 0 }, port: { x: 390, y: 900, w: 300, r: 0 },
   };
 }
+
+/** ค่าจากช่องตัวเลขระหว่างพิมพ์ — ไม่ใช่ตัวเลข/ยังไม่อยู่ในช่วง = null (ยังไม่เปลี่ยนค่าจริง ไม่บังคับค่าทับสิ่งที่กำลังพิมพ์) */
+export function parseNumInput(text: string, min: number, max: number): number | null {
+  if (!/^-?\d+(\.\d+)?$/.test(text.trim())) return null;
+  const v = Number(text);
+  return v >= min && v <= max ? v : null;
+}

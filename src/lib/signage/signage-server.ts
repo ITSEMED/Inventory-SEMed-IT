@@ -6,7 +6,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
 import type { Schedule } from "./schedule.pure";
-import { type SlideDoc, docPaths, parseSlideDoc } from "./slide-doc.pure";
+import { type SlideDoc, docPaths, parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 import { BROADCAST_LOOKAHEAD_MS, broadcastsForManifest } from "./broadcast.pure";
 import {
   type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
@@ -121,6 +121,12 @@ async function signSignagePaths(paths: string[]): Promise<{ batchOk: boolean; ur
   }
 }
 
+/** เอกสารสไลด์ที่ยังผ่านการตรวจ (ข้อมูลเก่าที่ไม่ผ่านแล้ว = null ข้ามไป ไม่ส่งให้หน้าเล่นพัง) */
+function validDoc(raw: unknown): SlideDoc | null {
+  const d = parseSlideDoc(raw);
+  return d && !validateSlideDoc(d) ? d : null;
+}
+
 /** เซ็นไฟล์ของ manifest ไม่ครบ (Storage สะดุด) — route ต้องตอบ 503 ไม่มี ETag ห้ามส่ง items ที่ขาดไปให้จอ */
 export class ManifestSigningError extends Error {
   constructor(public missing: string[]) { super(`signage manifest: sign failed for ${missing.length} file(s)`); }
@@ -141,7 +147,7 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   const bcBase = bcRows.flatMap((b) => {
     const content = b.media && !b.media.deletedAt
       ? toManifestItemBase(b.media, base.screen.orientation)
-      : b.doc ? { id: -b.id, kind: "text" as const, path: null, webUrl: null, durationSec: null, name: b.title, repeat: 1, schedule: null, doc: parseSlideDoc(b.doc) } : null;
+      : b.doc ? { id: -b.id, kind: "text" as const, path: null, webUrl: null, durationSec: null, name: b.title, repeat: 1, schedule: null, doc: validDoc(b.doc) } : null;
     return content ? [{ id: b.id, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt ? b.endsAt.toISOString() : null, content }] : [];
   });
 

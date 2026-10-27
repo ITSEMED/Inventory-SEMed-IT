@@ -73,3 +73,20 @@ export const RELOAD_RETRY_MS = 10 * 60_000;
 export function reloadDecision(probeOk: boolean): { reload: boolean; retryInMs: number | null } {
   return probeOk ? { reload: true, retryInMs: null } : { reload: false, retryInMs: RELOAD_RETRY_MS };
 }
+
+type SigItem = { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown };
+/**
+ * ลายเซ็นของสิ่งที่จอต้องแสดง — เปลี่ยน = เริ่มรายการใหม่ · นับเฉพาะประกาศด่วนที่ "มีผลอยู่" (และเนื้อหาของมัน)
+ * ประกาศที่ตั้งเวลาไว้ล่วงหน้าไม่นับ (ไม่งั้นทุกจอตัดคลิปทิ้งตอนมีคนตั้งเวลาประกาศพรุ่งนี้) — การเริ่ม/จบให้ scheduleTick จัดการ
+ */
+export function manifestSignature(items: SigItem[], overrideUrl: string | null, active: { id: number; content: SigItem } | null): string {
+  return `${active ? `B:${active.id}:${playlistSignature([active.content])}|` : ""}${overrideUrl ? `O:${overrideUrl}|` : ""}${playlistSignature(items)}`;
+}
+
+/** สเกลของผืนสไลด์บนทีวี จากขนาดหน้าต่าง (จอตั้งหมุน 90° ด้วย CSS → กว้าง/สูงสลับ) — ไม่พึ่ง ResizeObserver (WebView เก่า) */
+export function tvSlideScale(orientation: "land" | "port_right" | "port_left", innerW: number, innerH: number): number {
+  const land = orientation === "land";
+  const [w, h] = land ? [innerW, innerH] : [innerH, innerW];
+  const [rw, rh] = land ? [1920, 1080] : [1080, 1920];
+  return Math.max(0.01, Math.min(w / rw, h / rh));
+}

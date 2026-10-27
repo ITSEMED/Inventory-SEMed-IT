@@ -105,3 +105,11 @@ export function broadcastsForManifest<T extends Target & { id: number; startsAt:
       && r.startsAt.getTime() < nowMs + BROADCAST_LOOKAHEAD_MS && broadcastTargetsScreen(r, screen))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id - b.id);
 }
+
+/** จอในปลายทางที่สื่อไฟล์นี้ขึ้นไม่ได้เพราะไม่มีไฟล์แนวของจอ (เว็บ/สไลด์ = 0) */
+export function broadcastOrientationGap(
+  media: { kind: string; hasLand: boolean; hasPort: boolean }, screens: { orientation: "land" | "port_right" | "port_left" }[],
+): number {
+  if (media.kind !== "file") return 0;
+  return screens.filter((s) => (s.orientation === "land" ? !media.hasLand : !media.hasPort)).length;
+}

@@ -19,7 +19,7 @@ import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
 import { type Schedule, parseSchedule } from "@/lib/signage/schedule.pure";
 import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
-import { type BroadcastInputLike, broadcastTargetsScreen, broadcastWindow, validateBroadcastInput } from "@/lib/signage/broadcast.pure";
+import { type BroadcastInputLike, broadcastOrientationGap, broadcastTargetsScreen, broadcastWindow, validateBroadcastInput } from "@/lib/signage/broadcast.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
@@ -681,13 +681,19 @@ async function prepareBroadcast(input: BroadcastInputLike): Promise<{ error: Res
     return { error: fail("ยังกรอกไม่ครบ", { targets: "มีจอที่ไม่ถูกต้อง" }) };
   }
   const mediaId = input.mediaId ?? null;
-  if (mediaId !== null && !(await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { id: true } }))) {
-    return { error: fail("ยังกรอกไม่ครบ", { content: "ไม่พบสื่อที่เลือก" }) };
-  }
+  const media = mediaId === null ? null : await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { kind: true, landPath: true, portPath: true } });
+  if (mediaId !== null && !media) return { error: fail("ยังกรอกไม่ครบ", { content: "ไม่พบสื่อที่เลือก" }) };
   const doc = mediaId === null ? parseSlideDoc(input.doc) : null;
 
   // เวลาปิดช้าสุดของจอในปลายทาง (ทับเฉพาะจอ → ของสาขา → ค่าเริ่มต้น)
-  const screens = await prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, hoursOverride: true } });
+  const screens = await prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, hoursOverride: true, orientation: true } });
+  // สื่อไฟล์แนวเดียว: จอแนวตรงข้ามในปลายทางจะไม่ขึ้นประกาศ — ไม่ให้ประกาศ "บน N จอ" ทั้งที่บางจอเงียบ
+  if (media) {
+    const inTarget = screens.filter((s) => broadcastTargetsScreen({ targetMode: input.targetMode, siteIds, screenIds }, s));
+    const gap = broadcastOrientationGap({ kind: media.kind, hasLand: !!media.landPath, hasPort: !!media.portPath },
+      inTarget.map((s) => ({ orientation: s.orientation as "land" | "port_right" | "port_left" })));
+    if (gap > 0) return { error: fail("ยังกรอกไม่ครบ", { content: `สื่อนี้ไม่มีไฟล์แนว${media.landPath ? "ตั้ง" : "นอน"} — ${gap} จอในปลายทางจะไม่ขึ้นประกาศ เลือกสื่ออื่น พิมพ์ข้อความแทน หรือเลือกเฉพาะจอที่ตรงแนว` }) };
+  }
   const cfgs = new Map((await prisma.signageSiteConfig.findMany()).map((c) => [c.siteId, c]));
   const hours = screens
     .filter((s) => broadcastTargetsScreen({ targetMode: input.targetMode, siteIds, screenIds }, s))

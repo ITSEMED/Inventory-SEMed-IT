@@ -45,3 +45,8 @@ test("layerBoxStyle: ใช้ตำแหน่งตามแนวจอ", ()
 test("fontFamily: อ้างตัวแปรฟอนต์ที่ฝังในระบบ", () => {
   assert.ok(fontFamily("Noto Serif Thai").includes("--sf-noto-serif-thai"));
 });
+
+test("bgCss: แบบที่ไม่รู้จัก (ข้อมูลเก่า) ไม่ทำให้พัง — ใช้สีดำ", () => {
+  const d = { ...templateDoc("notice"), tpl: "gone" } as unknown as SlideDoc;
+  assert.equal(bgCss(d, "land", resolve), "#000000");
+});

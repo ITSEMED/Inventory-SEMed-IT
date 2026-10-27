@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Hours, type MediaLite, type Orientation, isPortrait } from "./signage.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
-import { type SlideDoc, parseSlideDoc } from "./slide-doc.pure";
+import { type SlideDoc, parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 
 /**
  * เอกสารสไลด์ + URL เซ็นของรูปในเอกสาร — รูปที่เซ็นไม่ได้ (ไฟล์หาย) ตัดเฉพาะชั้นนั้น ไม่ทิ้งทั้งสไลด์
@@ -89,7 +89,9 @@ export type ManifestMediaRow = {
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
 export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation): ManifestItemBase {
   if (m.kind === "text") {
-    return { id: m.id, kind: "text", path: null, webUrl: null, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule), doc: parseSlideDoc(m.doc) };
+    // เอกสารที่เก็บไว้แต่ไม่ผ่านการตรวจแล้ว (เช่นแบบถูกเอาออก) = ไม่ส่ง — buildManifest ข้ามชิ้นนี้ ไม่ให้หน้าเล่นพัง
+    const doc = parseSlideDoc(m.doc);
+    return { id: m.id, kind: "text", path: null, webUrl: null, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule), doc: doc && !validateSlideDoc(doc) ? doc : null };
   }
   if (m.kind === "web") {
     return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule) };

@@ -85,3 +85,11 @@ test("ตั้งวันเวลาเอง แต่เว้นเวล�
   const w = broadcastWindow("custom", new Date(NOW), H, { startsAt: "2026-10-29T01:00:00.000Z", endsAt: null });
   assert.equal(w.endsAt, null);
 });
+
+test("broadcastOrientationGap: สื่อไฟล์แนวเดียวกับจอแนวตรงข้ามในปลายทาง", async () => {
+  const { broadcastOrientationGap } = await import("./broadcast.pure");
+  const screens = [{ orientation: "land" as const }, { orientation: "port_right" as const }];
+  assert.equal(broadcastOrientationGap({ kind: "file", hasLand: true, hasPort: false }, screens), 1);
+  assert.equal(broadcastOrientationGap({ kind: "file", hasLand: true, hasPort: true }, screens), 0);
+  assert.equal(broadcastOrientationGap({ kind: "web", hasLand: false, hasPort: false }, screens), 0);
+});

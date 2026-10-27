@@ -62,3 +62,12 @@ test("newTextLayer/newImageLayer: ชั้นใหม่ผ่านการ�
   d.layers.push(newTextLayer(50), newImageLayer(51, null));
   assert.equal(validateSlideDoc(d), null);
 });
+
+test("parseNumInput: ระหว่างพิมพ์ค่าที่ยังไม่อยู่ในช่วงไม่ถูกบังคับ (คืน null) · ค่าในช่วงคืนตัวเลข", async () => {
+  const { parseNumInput } = await import("./slide-edit.pure");
+  assert.equal(parseNumInput("5", 12, 400), null);
+  assert.equal(parseNumInput("50", 12, 400), 50);
+  assert.equal(parseNumInput("0.", 0.8, 3), null);
+  assert.equal(parseNumInput("0.9", 0.8, 3), 0.9);
+  assert.equal(parseNumInput("", 0, 100), null);
+});
