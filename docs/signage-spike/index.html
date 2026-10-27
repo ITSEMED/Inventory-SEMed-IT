@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signage spike player</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Arial,sans-serif}
+  #stage{position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000}
+  #stage.r90{width:100vh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}
+  #stage.r270{width:100vh;height:100vw;transform-origin:top left;transform:translateY(100vh) rotate(-90deg)}
+  #stage video,#stage img,#stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;object-fit:contain;display:none;background:#000}
+  #idle{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;background:radial-gradient(circle at 50% 40%,#ffffff 0%,#f4f1e8 70%,#ece6d6 100%);color:#2f4a1e;text-align:center}
+  #idle img.logo{position:static;display:block;width:auto;height:auto;max-width:62%;max-height:42%;object-fit:contain;background:none}
+  #idle .clock{font-size:6vmin;font-weight:300;letter-spacing:.04em}
+  #idle .date{font-size:2.6vmin;color:#5b6b4f;margin-top:-2%}
+  #idle .st{font-size:2vmin;color:#8a957f;min-height:1em}
+  #diag{position:fixed;left:1vw;bottom:1vh;max-width:60vw;background:rgba(0,0,0,.78);color:#a7f3d0;font:1.6vmin/1.35 monospace;padding:1vmin 1.4vmin;white-space:pre-wrap;z-index:9;display:none}
+</style></head>
+<body>
+<div id="stage"><div id="idle"><img class="logo" src="/logo.png" alt="SEMed"><div class="clock" id="clk"></div><div class="date" id="dt"></div><div class="st" id="idst"></div></div><video id="v" muted playsinline autoplay></video><img id="i" alt=""><iframe id="f" allow="autoplay; fullscreen"></iframe></div>
+<div id="diag"></div>
+<script src="/config.js"></script>
+<script src="/rt.js"></script>
+<script>
+// THROWAWAY spike player — tests autoplay, rotation, single <video>, IndexedDB blob cache, realtime, iframes, resume after power-on
+var q = {}; location.search.replace(/[?&]([^=&]+)=([^&]*)/g, function (_, k, v) { q[k] = decodeURIComponent(v); });
+var LS = { get: function (k, d) { try { var v = localStorage.getItem("spk:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+           set: function (k, v) { try { localStorage.setItem("spk:" + k, JSON.stringify(v)); } catch (e) {} } };
+if (q.name) LS.set("name", q.name);
+var NAME = LS.get("name", "tv-" + Math.random().toString(36).slice(2, 6)); LS.set("name", NAME);
+var st = { rot: LS.get("rot", 0), playlist: LS.get("playlist", []), web: LS.get("web", null), idx: 0, plays: 0, errors: [],
+           current: "-", started: Date.now(), boots: LS.get("boots", 0) + 1, cacheHits: 0, cacheMiss: 0, rt: "connecting", diag: q.diag === "1" };
+LS.set("boots", st.boots);
+var $ = function (id) { return document.getElementById(id); };
+var V = $("v"), I = $("i"), F = $("f"), D = $("diag");
+window.onerror = function (m) { st.errors.push(String(m).slice(0, 120)); if (st.errors.length > 8) st.errors.shift(); };
+
+// ---------- IndexedDB blob cache ----------
+var db = null;
+function idbOpen(cb) { try { var r = indexedDB.open("spike", 1); r.onupgradeneeded = function () { r.result.createObjectStore("m"); };
+  r.onsuccess = function () { db = r.result; cb(); }; r.onerror = function () { st.errors.push("idb open fail"); cb(); }; } catch (e) { st.errors.push("idb " + e.message); cb(); } }
+function idbGet(k, cb) { if (!db) return cb(null); var t = db.transaction("m").objectStore("m").get(k); t.onsuccess = function () { cb(t.result || null); }; t.onerror = function () { cb(null); }; }
+function idbPut(k, b) { if (!db) return; try { db.transaction("m", "readwrite").objectStore("m").put(b, k); } catch (e) { st.errors.push("idb put " + e.message); } }
+var urls = {};
+function resolve(src, cb) { // cache-first, fetch on miss
+  if (urls[src]) return cb(urls[src]);
+  idbGet(src, function (blob) {
+    if (blob) { st.cacheHits++; urls[src] = URL.createObjectURL(blob); return cb(urls[src]); }
+    st.cacheMiss++; if ($("idle").style.display!=="none") $("idst").textContent="กำลังโหลดสื่อ…";
+    var x = new XMLHttpRequest(); x.open("GET", src); x.responseType = "blob";
+    x.onload = function () { if (x.status === 200) { idbPut(src, x.response); urls[src] = URL.createObjectURL(x.response); cb(urls[src]); } else { st.errors.push("http " + x.status + " " + src); cb(src); } };
+    x.onerror = function () { st.errors.push("net fail " + src); cb(src); };
+    x.send();
+  });
+}
+
+// ---------- playback ----------
+function myOrient() { return st.rot === 0 ? "land" : "port"; }
+function items() { return st.playlist.filter(function (it) { return !it.orient || it.orient === myOrient(); }); }
+function hideAll() { V.style.display = I.style.display = F.style.display = "none"; $("idle").style.display = "none"; }
+var timer = null;
+function next() {
+  clearTimeout(timer);
+  if (st.web) { hideAll(); if (F.getAttribute("src") !== st.web) F.src = st.web; F.style.display = "block"; st.current = "WEB " + st.web; return; }
+  F.removeAttribute("src");
+  var list = items();
+  if (!list.length) { hideAll(); $("idle").style.display = "flex"; $("idst").textContent = ""; st.current = "idle"; return; }
+  var it = list[st.idx % list.length]; st.idx++; st.plays++;
+  resolve(it.src, function (u) {
+    hideAll(); st.current = it.type + " " + it.src;
+    if (it.type === "video") {
+      V.loop = list.length === 1; V.src = u; V.style.display = "block";
+      var p = V.play(); if (p && p.catch) p.catch(function (e) { st.errors.push("play() " + e.name); });
+    } else {
+      V.pause(); V.removeAttribute("src"); I.src = u; I.style.display = "block";
+      if (it.dur > 0) timer = setTimeout(next, it.dur * 1000); // dur 0 = hold
+    }
+  });
+}
+V.onended = next; V.onerror = function () { st.errors.push("video err " + (V.error && V.error.code)); setTimeout(next, 2000); };
+function applyRot() { $("stage").className = st.rot === 90 ? "r90" : st.rot === 270 ? "r270" : ""; }
+
+// ---------- diagnostics ----------
+function status() {
+  return { name: NAME, ua: navigator.userAgent, rot: st.rot, current: st.current, plays: st.plays, boots: st.boots,
+    uptimeMin: Math.round((Date.now() - st.started) / 60000), secure: window.isSecureContext === true, cachesApi: typeof caches !== "undefined",
+    idb: !!db, cacheHits: st.cacheHits, cacheMiss: st.cacheMiss, online: navigator.onLine, view: innerWidth + "x" + innerHeight + "@" + devicePixelRatio,
+    errors: st.errors.slice(-5), quota: st.quota || null, rt: st.rt };
+}
+function est() { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { st.quota = Math.round(e.usage / 1048576) + "/" + Math.round(e.quota / 1048576) + "MB"; }); }
+setInterval(function () { est(); if (st.diag) { D.style.display = "block"; D.textContent = JSON.stringify(status(), null, 1); } else D.style.display = "none"; }, 2000);
+
+// ---------- fullscreen on first remote key ----------
+function fs() { var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen || d.webkitRequestFullScreen; if (f) try { f.call(d); } catch (e) {} }
+document.addEventListener("keydown", fs); document.addEventListener("click", fs);
+
+// ---------- realtime ----------
+var rt = new RT(function (ev, p) {
+  if (ev !== "cmd" || (p.target !== "*" && p.target !== NAME)) return;
+  if (p.cmd === "playlist") { st.playlist = p.items; st.web = null; st.idx = 0; LS.set("playlist", st.playlist); LS.set("web", null); next(); }
+  if (p.cmd === "web") { st.web = p.url || null; LS.set("web", st.web); next(); }
+  if (p.cmd === "rotate") { st.rot = p.deg; LS.set("rot", st.rot); applyRot(); st.idx = 0; next(); }
+  if (p.cmd === "diag") { st.diag = !st.diag; }
+  if (p.cmd === "reload") location.reload();
+  if (p.cmd === "clearcache") { try { indexedDB.deleteDatabase("spike"); } catch (e) {} location.reload(); }
+  rt.broadcast("status", status());
+}, function (s) { st.rt = s; if (s === "connected") rt.broadcast("status", status()); });
+setInterval(function () { rt.broadcast("status", status()); }, 20000);
+
+// จอพัก: นาฬิกา + วันที่ (เวลาไทย) ให้คนเห็นว่าจอไม่ได้ค้าง
+function tick(){var d=new Date();try{$("clk").textContent=d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"});$("dt").textContent=d.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Bangkok"});}catch(e){$("clk").textContent=d.getHours()+":"+("0"+d.getMinutes()).slice(-2);}}
+tick();setInterval(tick,15000);
+applyRot(); idbOpen(next);
+</script>
+</body></html>

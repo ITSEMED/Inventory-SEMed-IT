@@ -1,0 +1,589 @@
+<title>จอประชาสัมพันธ์ แบบ C</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ C "ผังออกอากาศ + ผนังจอ" — /signage (จอประชาสัมพันธ์) · รวมแบบ B (ผัง) กับแบบ A (ผนังจอ) ตามที่ผู้ใช้ขอ 2569-10-26
+   งานของหน้า: (1) เปลี่ยนคลิปตามเทศกาลทุก 1–2 สัปดาห์ โดยเห็นว่าช่วงไหนสาขาไหนจะว่าง (2) ดูแลจอทุกสาขา (3) เปิดโหมดต้อนรับแขก
+   โครง: ตัวเลขพระเอก + ชิปสถานะจอ (กด = เปิดแท็บผนังจอที่กรองแล้ว) → กล่องหลักสองแท็บ: ผังออกอากาศ | จอทั้งหมด
+         แผงขวา: ต้อนรับแขก + จอที่ต้องดูแล · "ลงสื่อใหม่" = หน้าต่างที่เห็นผลก่อนกด (แถบในผัง จำนวนจอ ช่วงว่างที่เติมได้)
+   ข้อมูลในหน้านี้สมมติทั้งหมด */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 82ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+
+/* ตัวย่อ class: nxsn- · @container ที่ราก .nxsn */
+.nxsn { --wk: 11; container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nasx .nxsn h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxsn .nx-seg button, .nxsn .nx-chip { min-height: 44px; }
+.nasx .nxsn-go { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; font-size: 14.5px; box-shadow: var(--nx-sh-btn); white-space: nowrap; }
+.nxsn-card { padding: 18px 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nxsn-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxsn-head p { margin: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-muted)); }
+.nxsn-foot { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+
+/* ── ส่วนบน ── */
+.nxsn-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 24px; }
+.nxsn-top .nx-k { font-size: 14px; color: var(--nx-muted); }
+.nxsn-num { font-size: clamp(44px, 6.5cqi, 72px); font-weight: 200; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nxsn-num small { font-size: 0.4em; color: var(--nx-muted); font-weight: 300; letter-spacing: 0; }
+.nxsn-sub { margin-top: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.nxsn-strip { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.nasx .nxsn-k { display: grid; gap: 2px; min-width: 0; min-height: 64px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); text-align: left; }
+.nasx .nxsn-k:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxsn-k[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.1); }
+.nxsn-k b { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.nxsn-k span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-soft); min-width: 0; }
+.nxsn-k span em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 900px) { .nxsn-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 640px) { .nxsn-top { grid-template-columns: minmax(0, 1fr); } .nxsn-acts { justify-content: flex-start; } .nxsn-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── เลย์เอาต์หลัก ── */
+.nxsn-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; }
+@container (max-width: 1180px) { .nxsn-main { grid-template-columns: minmax(0, 1fr); } }
+.nxsn-side { display: grid; gap: 16px; }
+.nxsn-box { display: grid; gap: 14px; }
+
+/* ── ผังออกอากาศ ── */
+.nxsn-gantt { display: grid; }
+.nxsn-gr { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); align-items: center; gap: 14px; min-height: 58px; border-top: 1px solid var(--nx-line); }
+.nxsn-gr.hd { min-height: 56px; border-top: 0; align-items: end; }
+.nxsn-weeks { position: relative; display: grid; grid-template-columns: repeat(var(--wk), minmax(0, 1fr)); align-items: end; min-height: inherit; }
+.nxsn-weeks .wl { font-size: 13px; color: var(--nx-muted); padding-left: 4px; border-left: 1px solid var(--nx-line); line-height: 30px; white-space: nowrap; overflow: hidden; }
+.nxsn-weeks .wl.mo { color: var(--nx-text); }
+.nxsn-track { position: relative; height: 100%; min-height: inherit; }
+.nxsn-track .gl { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--nx-line); }
+.nxsn-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--nx-info); z-index: 2; pointer-events: none; }
+.nxsn-gr.hd .nxsn-today { top: 24px; }
+.nxsn-today span { position: absolute; top: -26px; left: -18px; padding: 0 6px; border-radius: 999px; background: var(--nx-surface); font-size: 13px; color: var(--nx-info); white-space: nowrap; }
+.nxsn-gn { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.nxsn-gn > span { min-width: 0; display: grid; }
+.nxsn-gn b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-gn em { font-style: normal; font-size: 13px; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-ori { flex: none; display: flex; gap: 3px; align-items: flex-end; height: 26px; }
+.nxsn-ori i { display: block; border-radius: 2px; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+.nxsn-ori i.l { width: 26px; height: 15px; } .nxsn-ori i.p { width: 13px; height: 24px; }
+.nxsn-ori i.miss { background: none; border: 1px dashed var(--nx-line-hi); }
+.nasx .nxsn-bar { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 10px; background: linear-gradient(100deg, var(--c1), var(--c2)); color: #fff; font-size: 13px; font-weight: 500; text-shadow: 0 1px 2px rgb(0 0 0 / 0.45); text-align: left; overflow: hidden; white-space: nowrap; box-shadow: var(--nx-sh-btn); }
+.nasx .nxsn-bar.open-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.nasx .nxsn-bar.new { outline: 2px solid var(--nx-text); outline-offset: 2px; }
+.nxsn-bar .n { overflow: hidden; text-overflow: ellipsis; }
+.nxsn-cov { display: grid; }
+.nxsn-cr { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--nx-line); }
+.nxsn-cr > b { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-cw { position: relative; display: grid; grid-template-columns: repeat(var(--wk), minmax(0, 1fr)); gap: 3px; height: 44px; align-items: center; }
+.nxsn-cw > i { display: block; height: 22px; border-radius: 4px; background: color-mix(in srgb, var(--nx-ok) calc(var(--n) * 22%), rgb(var(--nx-w) / 0.06)); }
+.nxsn-cw > i.past { opacity: 0.35; }
+.nasx .nxsn-cw > button.gap { height: 44px; border-radius: 6px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-warn) 55%, transparent) 0 4px, transparent 4px 8px); background-clip: content-box; padding: 11px 0; outline: 1px solid transparent; }
+.nasx .nxsn-cw > button.gap:hover { outline-color: var(--nx-warn); }
+.nasx .nxsn-cw > button.gap.past { opacity: 0.35; }
+.nxsn-gapnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 8%, transparent); font-size: 13.5px; }
+.nxsn-gapnote b { font-weight: 500; } .nxsn-gapnote span { flex: 1 1 260px; color: var(--nx-soft); }
+.nxsn-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-soft); }
+.nxsn-lgd span { display: inline-flex; align-items: center; gap: 6px; }
+.nxsn-lgd i { width: 18px; height: 10px; border-radius: 3px; display: inline-block; }
+@container (max-width: 760px) {
+  .nxsn-gr, .nxsn-cr { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0; }
+  .nxsn-gr.hd { display: none; }
+  .nxsn-gr .nxsn-track { min-height: 48px; }
+}
+
+/* ── ผนังจอ (จากแบบ A) ── */
+.nxsn-wall { display: flex; flex-wrap: wrap; gap: 12px; }
+.nxsn-branch { flex: 1 1 auto; min-width: 0; padding: 14px 16px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); }
+.nxsn-bh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.nxsn-bh b { font-weight: 500; font-size: 15px; } .nxsn-bh span { font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-screens { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; }
+.nasx .nxsn-scr { display: grid; justify-items: start; gap: 8px; min-width: 0; padding: 8px; margin: -8px; border-radius: 16px; text-align: left; }
+.nasx .nxsn-scr:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxsn-tv { position: relative; display: block; height: 90px; aspect-ratio: 16 / 9; padding: 5px; border-radius: 9px; background: #0b0d10; box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, var(--nx-sh-1); }
+.nxsn-scr[data-o="port"] .nxsn-tv { height: 160px; aspect-ratio: 9 / 16; }
+.nxsn-glass { position: absolute; inset: 5px; display: flex; align-items: flex-end; padding: 8px; border-radius: 5px; overflow: hidden; background: linear-gradient(140deg, var(--c1), var(--c2)); color: #fff; font-size: 13px; font-weight: 500; line-height: 1.25; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.nxsn-glass.off { background: #050607; color: #6b7280; text-shadow: none; align-items: center; justify-content: center; text-align: center; font-weight: 400; }
+.nxsn-glass.web { background: repeating-linear-gradient(0deg, #e5e7eb 0 9px, #f9fafb 9px 18px); color: #111827; text-shadow: none; }
+.nxsn-tag { position: absolute; top: 9px; left: 9px; padding: 1px 7px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 13px; }
+.nxsn-sm { display: grid; gap: 1px; max-width: 200px; min-width: 0; }
+.nxsn-sm b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-sm > span { font-size: 13px; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-text); }
+@container (max-width: 480px) { .nxsn-tv { height: 76px; } .nxsn-scr[data-o="port"] .nxsn-tv { height: 136px; } }
+
+/* ── แผงขวา ── */
+.nxsn-guest { display: grid; gap: 12px; }
+.nxsn-guest.on { border-color: color-mix(in srgb, var(--nx-info) 55%, transparent); }
+.nxsn-sw { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.nxsn-sw b { display: block; font-weight: 500; font-size: 15px; } .nxsn-sw span { font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxsn-tg { flex: none; position: relative; width: 58px; height: 44px; border-radius: 999px; }
+.nasx .nxsn-tg::before { content: ""; position: absolute; inset: 5px 0; border-radius: 999px; background: rgb(var(--nx-w) / 0.14); border: 1px solid var(--nx-line-hi); transition: background .2s; }
+.nasx .nxsn-tg::after { content: ""; position: absolute; top: 9px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--nx-text); transition: transform .2s; }
+.nasx .nxsn-tg[aria-checked="true"]::before { background: var(--nx-info); border-color: transparent; }
+.nasx .nxsn-tg[aria-checked="true"]::after { transform: translateX(24px); background: #fff; }
+.nxsn-gl { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-gl li { display: flex; align-items: center; gap: 8px; min-width: 0; } .nxsn-gl li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-live { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-info); }
+.nxsn-live .nxsn-dot { --t: var(--nx-info); animation: nx-blink 1.2s steps(1) infinite; }
+.nxsn-care { display: grid; gap: 4px; }
+.nasx .nxsn-cv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; min-height: 44px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; text-align: left; }
+.nasx .nxsn-cv:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxsn-cv b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsn-cv span { grid-column: 2; font-size: 13px; color: var(--nx-soft); }
+
+/* ── หน้าต่าง (ในแอปจริงอยู่นอก .nasx — ใช้ token กลาง) ── */
+.nxsn-ov { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.55); }
+.nxsn-dlg { --wk: 11; container-type: inline-size; width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 26px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-bg); box-shadow: var(--nx-sh-pop); display: grid; gap: 18px; }
+.nxsn-dlg h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.nxsn-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.nxsn-pvw span { white-space: nowrap; overflow: visible; }
+.nxsn-f > span { font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-f input, .nxsn-f select { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
+.nxsn-f small { font-size: 13px; color: var(--nx-muted); } .nxsn-f small.err { color: var(--nx-crit); }
+.nxsn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nxsn-drop { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.nasx .nxsn-slot, .nxsn-slot { display: grid; gap: 6px; justify-items: center; align-content: center; min-height: 150px; padding: 12px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); text-align: center; font-size: 13.5px; color: var(--nx-soft); background: none; font: inherit; cursor: pointer; }
+.nxsn-slot:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxsn-slot.ok { border-style: solid; border-color: color-mix(in srgb, var(--nx-ok) 50%, transparent); }
+.nxsn-slot i { display: block; border-radius: 4px; background: linear-gradient(140deg, var(--nx-c5), var(--nx-c2)); }
+.nxsn-slot b { color: var(--nx-text); font-weight: 500; }
+.nxsn-tgt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxsn-pick, .nxsn-pick { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxsn-pick[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxsn-prev { display: grid; gap: 10px; padding: 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxsn-prev .nxsn-track { min-height: 52px; }
+.nxsn-pvw { display: grid; grid-template-columns: repeat(var(--wk), minmax(0, 1fr)); font-size: 13px; color: var(--nx-muted); }
+.nxsn-pvw span:nth-child(even) { visibility: hidden; }
+.nxsn-res { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.nxsn-res li { display: flex; gap: 8px; align-items: baseline; } .nxsn-res li::before { content: "•"; color: var(--nx-muted); }
+.nxsn-res .ok { color: var(--nx-ok); } .nxsn-res .warn { color: var(--nx-warn); }
+.nxsn-acts-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.nxsn-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
+.nxsn-kv dt { color: var(--nx-soft); } .nxsn-kv dd { margin: 0; min-width: 0; }
+.nxsn-pv { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.nxsn-pv figure { margin: 0; display: grid; gap: 6px; font-size: 13px; color: var(--nx-soft); }
+.nxsn-pv i { display: block; border-radius: 6px; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+.nxsn-pv i.miss { background: none; border: 1px dashed var(--nx-line-hi); display: grid; place-items: center; font-style: normal; color: var(--nx-muted); padding: 6px; }
+@container (max-width: 520px) { .nxsn-two, .nxsn-drop { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .nxsn-dlg { padding: 18px; } .nxsn-card { padding: 16px; } }
+
+/* ── หน้าต่างลงสื่อ/เพิ่มจอ (รอบ 2: ฟอร์มซ้าย ผลขวา · แถบปุ่มเกาะขอบล่าง) ── */
+.nxsn-dlg.wide { width: min(1000px, 100%); }
+.nxsn-dlg .nx-seg button { min-height: 44px; }
+.nxsn-dh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nasx .nxsn-x { min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--nx-soft); font-size: 16px; }
+.nasx .nxsn-x:hover { background: rgb(var(--nx-w) / 0.08); }
+.nxsn-dcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 24px; align-items: start; }
+.nxsn-dcols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nxsn-dcols > .nxsn-prev { position: sticky; top: 0; }
+@container (max-width: 760px) { .nxsn-dcols, .nxsn-dcols.even { grid-template-columns: minmax(0, 1fr); } .nxsn-dcols > .nxsn-prev { position: static; } }
+.nxsn-dform { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.nxsn-dfoot { position: sticky; bottom: -26px; margin: 0 -26px -26px; padding: 14px 26px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--nx-line); background: var(--nx-bg); }
+@media (max-width: 560px) { .nxsn-dfoot { bottom: -18px; margin: 0 -18px -18px; padding: 12px 18px; } }
+.nxsn-f small.ok { color: var(--nx-ok); }
+.nxsn-auto { font-style: normal; font-size: 13px; color: var(--nx-info); margin-left: 6px; }
+.nxsn-row2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.nxsn-slot.bad { border-style: solid; border-color: color-mix(in srgb, var(--nx-crit) 55%, transparent); cursor: default; }
+.nxsn-bad { color: var(--nx-crit); font-size: 13px; line-height: 1.5; }
+.nxsn-pbar { display: block; width: 80%; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.12); overflow: hidden; }
+.nxsn-pbar i { display: block; height: 100%; background: var(--nx-info); transition: width .2s linear; }
+.nasx .nxsn-lnk, .nxsn-lnk { min-height: 44px; padding: 0 10px; background: none; border: 0; color: var(--nx-soft); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.nxsn-pick em { font-style: normal; margin-left: 6px; font-size: 13px; opacity: 0.7; }
+.nxsn-scrs { display: grid; gap: 10px; max-height: 260px; overflow: auto; padding-right: 4px; }
+.nxsn-scrpick { display: grid; gap: 6px; } .nxsn-scrpick > span { font-size: 13px; color: var(--nx-muted); }
+.nxsn-prev .nxsn-pk { font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-pv i.web { background: repeating-linear-gradient(0deg, #d1d5db 0 6px, #f3f4f6 6px 12px); }
+.nxsn-res b { font-weight: 500; }
+/* เพิ่มจอ */
+.nxsn-howto { display: grid; gap: 14px; }
+.nxsn-howto ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
+.nxsn-howto ol b { color: var(--nx-text); font-weight: 500; }
+.nxsn-tvdemo { display: grid; justify-items: center; gap: 4px; padding: 18px 12px; aspect-ratio: 16 / 9; align-content: center; border-radius: 12px; background: #0b0d10; border: 6px solid #1a1d22; color: #e5e7eb; }
+.nxsn-tvdemo span { font-size: 13px; color: #9ca3af; }
+.nxsn-tvdemo b { font-family: var(--font-geist-mono), monospace; font-size: 34px; font-weight: 500; letter-spacing: 0.12em; }
+.nxsn-tvdemo em { font-style: normal; font-size: 13px; color: #9ca3af; }
+.nxsn-f input.nxsn-code { font-family: var(--font-geist-mono), monospace; font-size: 28px; letter-spacing: 0.18em; min-height: 60px; text-align: center; }
+.nxsn-ori3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nasx .nxsn-oc, .nxsn-oc { display: grid; justify-items: center; align-content: end; gap: 8px; min-height: 110px; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 13px; text-align: center; cursor: pointer; }
+.nxsn-oc[aria-checked="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.1); }
+.nxsn-ocv { display: grid; place-items: center; border-radius: 4px; background: #0b0d10; border: 3px solid #2a2e35; }
+.nxsn-ocv i { font-style: normal; color: #e5e7eb; font-size: 16px; display: block; }
+.nxsn-grip { flex: none; color: var(--nx-muted); font-size: 16px; cursor: grab; }
+.nxsn-pastrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxsn-pastrow > span:first-child { display: grid; min-width: 0; } .nxsn-pastrow b { font-weight: 500; font-size: 14px; } .nxsn-pastrow em { font-style: normal; font-size: 13px; color: var(--nx-soft); }
+.nasx .nxsn-thumb, .nxsn-thumb { display: grid; gap: 6px; justify-items: start; padding: 0; background: none; border: 0; color: var(--nx-soft); font: inherit; font-size: 13px; text-align: left; cursor: zoom-in; }
+.nxsn-thumb i { position: relative; display: grid; place-items: center; border-radius: 6px; background: linear-gradient(140deg, var(--c1), var(--c2)); box-shadow: 0 0 0 1px rgb(var(--nx-w) / 0.15); transition: box-shadow .15s; }
+.nxsn-thumb:hover i, .nxsn-thumb:focus-visible i { box-shadow: 0 0 0 2px var(--nx-text); }
+.nxsn-thumb em { font-style: normal; color: var(--nx-info); }
+.nxsn-play { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); color: #fff; font-size: 13px; font-style: normal; }
+.nxsn-thumb { min-height: 44px; }
+.nxsn-hint { font-size: 13px; color: var(--nx-muted); }
+.nxsn-lb { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.82); }
+.nxsn-lbbox { display: grid; gap: 14px; justify-items: center; max-width: 100%; }
+.nxsn-lbh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.nxsn-lbh .nx-seg button { min-height: 44px; } .nxsn-lbh .nx-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.nxsn-lbtv { padding: 10px; border-radius: 14px; background: #0b0d10; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 30px 80px rgb(0 0 0 / .6); width: min(1100px, calc(100vw - 32px), calc((100vh - 190px) * 16 / 9)); aspect-ratio: 16 / 9; }
+.nxsn-lbtv.port { width: auto; height: min(calc(100vh - 190px), calc((100vw - 32px) * 16 / 9)); aspect-ratio: 9 / 16; }
+.nxsn-lbscr { position: relative; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(140deg, var(--c1), var(--c2)); color: #fff; text-shadow: 0 2px 6px rgb(0 0 0 / .4); }
+.nxsn-lbscr b { font-size: clamp(18px, 4vmin, 44px); font-weight: 500; text-align: center; padding: 0 6%; }
+.nxsn-lbbar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(255 255 255 / .2); }
+.nxsn-lbbar i { display: block; height: 100%; width: 35%; background: #fff; }
+.nxsn-lbbar i.run { animation: nxsn-prog 10s linear infinite; }
+@keyframes nxsn-prog { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .nxsn-lbbar i.run { animation: none; width: 35%; } }
+.nxsn-lbf .nx-chip { min-height: 44px; }
+@media (max-width: 560px) { .nxsn-lbtv { width: min(calc(100vw - 32px), calc((100vh - 270px) * 16 / 9)); } .nxsn-lbtv.port { height: min(calc(100vh - 270px), calc((100vw - 32px) * 16 / 9)); } .nxsn-lbbox { gap: 10px; } }
+.nxsn-lbf { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; color: #d1d5db; font-size: 13.5px; text-align: center; }
+.nxsn-apk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxsn-apk div { display: grid; min-width: 0; } .nxsn-apk b { font-weight: 500; font-size: 14.5px; } .nxsn-apk span { font-size: 13px; color: var(--nx-soft); }
+.nasx a.nxsn-dl { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.nxsn-idle { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: center; }
+@container (max-width: 520px) { .nxsn-idle { grid-template-columns: minmax(0, 1fr); } }
+.nxsn-idlepv { aspect-ratio: 16 / 9; border-radius: 10px; border: 6px solid #1a1d22; background: radial-gradient(circle at 50% 40%, #fff 0%, #f4f1e8 70%, #ece6d6 100%); display: grid; place-content: center; justify-items: center; gap: 2px; color: #2f4a1e; }
+.nxsn-idlepv b { font-size: 22px; font-weight: 700; letter-spacing: .02em; } .nxsn-idlepv span { font-size: 13px; } .nxsn-idlepv em { font-style: normal; font-size: 13px; color: #5b6b4f; margin-top: 6px; }
+.nxsn-idlebtn { display: grid; gap: 8px; justify-items: start; } .nxsn-idlebtn .nx-chip { min-height: 44px; } .nxsn-idlebtn small { font-size: 13px; color: var(--nx-muted); }
+</style>
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ C "ผังออกอากาศ + ผนังจอ"</b> · ข้อมูลสมมติ · ลองกด: <b>ลงสื่อใหม่</b> (เลือกไฟล์ → ปลายทาง → ช่วงวัน → ดูผลก่อนกด) · ช่องลายส้มในแถบสาขา · ชิปสถานะจอ · แท็บ "จอทั้งหมด" · สวิตช์ต้อนรับแขก</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxsn nx-enter">
+      <section class="nxsn-card nxsn-top" aria-label="สรุป">
+        <div>
+          <div class="nx-k">จอที่เล่นอยู่ตอนนี้</div>
+          <div class="nxsn-num" id="hero-num"></div>
+          <div class="nxsn-sub" id="hero-sub"></div>
+        </div>
+        <div class="nxsn-acts"><button type="button" class="nx-chip" id="btn-pair">+ เพิ่มจอ</button><button type="button" class="nxsn-go" id="btn-up">ลงสื่อใหม่</button></div>
+        <div class="nxsn-strip" id="strip" role="group" aria-label="สถานะจอ — กดเพื่อดูจอในสถานะนั้น"></div>
+      </section>
+
+      <div class="nxsn-main">
+        <section class="nxsn-card nxsn-box" aria-label="ผังออกอากาศและจอ">
+          <div class="nxsn-head">
+            <div class="nx-seg" role="tablist" aria-label="มุมมอง" id="tabs"><button type="button" role="tab" data-t="plan" aria-pressed="true">ผังออกอากาศ</button><button type="button" role="tab" data-t="wall" aria-pressed="false" id="tab-wall">จอทั้งหมด</button></div>
+            <p id="box-note"></p>
+          </div>
+          <div id="v-plan" class="nxsn-box">
+            <div class="nxsn-gantt" id="gantt"></div>
+            <button type="button" class="nx-chip" id="btn-past" style="justify-self:start">ประวัติการออกอากาศ</button>
+            <div class="nxsn-head" style="margin-top:4px"><h2>ความครอบคลุมรายสาขา</h2>
+              <div class="nxsn-lgd"><span><i style="background:color-mix(in srgb,var(--nx-ok) 60%,transparent)"></i>มีสื่อเล่น (เข้ม = หลายสื่อ)</span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--nx-warn) 60%,transparent) 0 3px,transparent 3px 6px)"></i>ว่าง — กดเพื่อลงสื่อให้ช่วงนั้น</span></div></div>
+            <div class="nxsn-cov" id="cov"></div>
+            <div class="nxsn-gapnote" id="gapnote"></div>
+          </div>
+          <div id="v-wall" class="nxsn-wall" hidden></div>
+        </section>
+        <aside class="nxsn-side">
+          <section class="nxsn-card nxsn-guest" id="guest"></section>
+          <section class="nxsn-card nxsn-box" aria-labelledby="h-care"><div class="nxsn-head"><h2 id="h-care">จอที่ต้องดูแล</h2></div><div class="nxsn-care" id="care"></div></section>
+        </aside>
+      </div>
+    </div>
+    <div class="nxsn-lb" id="lb" hidden></div>
+    <div class="nxsn-ov" id="ov" hidden><div class="nxsn-dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h" id="dlg"></div></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ST={on:{label:"เล่นอยู่",t:"var(--nx-ok)"},guest:{label:"โหมดแขก",t:"var(--nx-info)"},down:{label:"หลุดในเวลาเปิด",t:"var(--nx-crit)"},box:{label:"ควรใช้กล่อง",t:"var(--nx-warn)"},empty:{label:"ไม่มีสื่อให้เล่น",t:"var(--nx-warn)"},off:{label:"ปิดตามเวลา",t:"var(--nx-muted)"}};
+const C={p:["var(--nx-c1)","var(--nx-c3)"],k:["var(--nx-c5)","var(--nx-c2)"],v:["var(--nx-c4)","var(--nx-c6)"],h:["var(--nx-c2)","var(--nx-c7)"],d:["var(--nx-c6)","var(--nx-c8)"],s:["var(--nx-c3)","var(--nx-c4)"],n:["var(--nx-c7)","var(--nx-c1)"]};
+/* 11 สัปดาห์ เริ่มจันทร์ 6 ต.ค. 69 · วันนี้ 26 ต.ค. */
+const WEEKS=["6 ต.ค.","13","20","27","3 พ.ย.","10","17","24","1 ธ.ค.","8","15"],WFULL=["6 ต.ค.","13 ต.ค.","20 ต.ค.","27 ต.ค.","3 พ.ย.","10 พ.ย.","17 พ.ย.","24 พ.ย.","1 ธ.ค.","8 ธ.ค.","15 ธ.ค.","22 ธ.ค."],TODAY=2+6/7;
+const BRANCHES=[
+  {b:"โรงพยาบาลซีเมดลีฟวิ่งแคร์",s:"โรงพยาบาล",h:"07:30–16:00 · จ.–ส.",items:[
+    {id:"h1",n:"ล็อบบี้ อาคาร 115 (ซ้าย)",br:"Samsung 55\"",o:"land",s:"on",m:2,seen:"1 นาทีก่อน"},
+    {id:"h2",n:"ล็อบบี้ อาคาร 115 (ขวา)",br:"LG 55\"",o:"land",s:"on",m:1,seen:"2 นาทีก่อน"},
+    {id:"h3",n:"หน้าห้องยา",br:"TCL 43\"",o:"port",s:"on",m:1,seen:"1 นาทีก่อน"},
+    {id:"h4",n:"ห้องรอ OPD ชั้น 1",br:"Toshiba 50\"",o:"land",s:"box",seen:"เมื่อวาน 15:58",why:"เปิดทีวีแล้วหน้าเล่นไม่ขึ้นเอง 3 วันติด"},
+    {id:"h5",n:"ทางเดิน อาคาร 123",br:"Samsung 43\"",o:"port",s:"on",m:1,seen:"3 นาทีก่อน"}]},
+  {b:"คลินิกสาขาโรจนะ",s:"โรจนะ",h:"08:00–17:00 · ทุกวัน",items:[
+    {id:"r1",n:"เคาน์เตอร์ลงทะเบียน",br:"Samsung 50\"",o:"land",s:"on",m:0,seen:"1 นาทีก่อน"},
+    {id:"r2",n:"ห้องรอตรวจ",br:"TCL 43\"",o:"port",s:"on",m:1,seen:"4 นาทีก่อน"}]},
+  {b:"คลินิกสาขาลาดกระบัง",s:"ลาดกระบัง",h:"08:00–17:00 · ทุกวัน",items:[
+    {id:"l1",n:"ห้องรอตรวจ",br:"LG 50\"",o:"land",s:"down",seen:"วันนี้ 08:41",why:"ขาดสัญญาณ 1 ชม. 43 นาที ในเวลาเปิด"},
+    {id:"l2",n:"หน้าคลินิก",br:"Samsung 43\"",o:"port",s:"on",m:1,seen:"2 นาทีก่อน"}]},
+  {b:"คลินิกสาขานวนคร",s:"นวนคร",h:"08:30–16:30 · จ.–ส.",items:[{id:"n1",n:"หน้าห้องตรวจ",br:"Samsung 43\"",o:"port",s:"on",m:1,seen:"1 นาทีก่อน"}]},
+  {b:"คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์",s:"ติวานนท์",h:"10:00–19:00 · ทุกวัน",items:[{id:"t1",n:"ห้องรอตรวจ",br:"LG 43\"",o:"land",s:"on",m:0,seen:"1 นาทีก่อน"}]},
+  {b:"คลินิกสาขากิ่งแก้ว",s:"กิ่งแก้ว",h:"11:00–20:00 · ทุกวัน",items:[{id:"k1",n:"ห้องรอตรวจ",br:"TCL 50\"",o:"land",s:"off",seen:"เมื่อวาน 20:02",why:"ยังไม่ถึงเวลาเปิดของสาขา (11:00)"}]},
+  {b:"โรงเรียนซีเมดการบริบาล",s:"โรงเรียน",h:"08:00–16:00 · จ.–ศ.",items:[{id:"s1",n:"โถงชั้น 1",br:"Toshiba 55\"",o:"land",s:"on",m:1,seen:"5 นาทีก่อน"}]},
+];
+const BR=BRANCHES.map(g=>g.s);
+const MEDIA=[
+  {n:"วัคซีนไข้หวัดใหญ่ 4 สายพันธุ์",k:"รูปนิ่ง · 10 วิ",c:"v",l:1,p:0,a:1.3,b:3.7,br:["โรจนะ","ลาดกระบัง","ติวานนท์"],d:"15 – 31 ต.ค. 69"},
+  {n:"โปรตรวจสุขภาพประจำปี 2570",k:"คลิป 10 วิ",c:"p",l:1,p:1,a:2,b:5,br:["โรงพยาบาล","โรจนะ","ลาดกระบัง","นวนคร","โรงเรียน"],d:"20 ต.ค. – 9 พ.ย. 69"},
+  {n:"แนะนำโรงพยาบาลซีเมดลีฟวิ่งแคร์",k:"คลิป 3:02 นาที · 39 MB",c:"h",l:1,p:0,a:0,b:11,open:1,br:["โรงพยาบาล"],tgNote:"ล็อบบี้ อาคาร 115",d:"ไม่มีวันหมดอายุ"},
+  {n:"ลอยกระทง 2569",k:"คลิป 10 วิ",c:"k",l:1,p:1,a:3.7,b:5.7,br:["โรงพยาบาล","โรจนะ","ลาดกระบัง","นวนคร","กิ่งแก้ว"],d:"1 – 15 พ.ย. 69 (ตั้งเวลาไว้)"},
+  {n:"ตารางแพทย์ออกตรวจ พ.ย.",k:"รูปนิ่ง · ค้างไว้",c:"d",l:0,p:1,a:3.7,b:7.7,br:["นวนคร"],tgNote:"หน้าห้องตรวจ",d:"1 – 30 พ.ย. 69 (ตั้งเวลาไว้)"},
+  {n:"ส่งท้ายปี ตรวจครบ จ่ายน้อย",k:"คลิป 10 วิ",c:"s",l:1,p:1,a:7.7,b:11,open:1,br:BR,d:"1 – 31 ธ.ค. 69 (ตั้งเวลาไว้)"},
+];
+const HIST={"ส.ค. 2569":[{n:"วันแม่ 2569",d:"5 – 15 ส.ค.",tg:"ทุกสาขา ยกเว้นโรงเรียน",sc:12},{n:"โปรฉีดวัคซีน HPV",d:"1 – 31 ส.ค.",tg:"โรงพยาบาล · นวนคร",sc:6}],
+ "ก.ย. 2569":[{n:"เปิดสาขากิ่งแก้ว",d:"1 – 14 ก.ย.",tg:"ทุกจอ",sc:13},{n:"ตรวจสุขภาพพนักงานบริษัท",d:"10 – 30 ก.ย.",tg:"โรจนะ · ลาดกระบัง",sc:4},{n:"ตารางแพทย์ออกตรวจ ก.ย.",d:"1 – 30 ก.ย.",tg:"นวนคร · หน้าห้องตรวจ",sc:1}],
+ "ต.ค. 2569":[{n:"ตารางแพทย์ออกตรวจ ต.ค.",d:"1 – 31 ต.ค.",tg:"นวนคร · หน้าห้องตรวจ",sc:1,live:1},{n:"ออกพรรษา 2569",d:"3 – 10 ต.ค.",tg:"ทุกจอ",sc:13},{n:"วัคซีนไข้หวัดใหญ่ 4 สายพันธุ์",d:"15 – 31 ต.ค.",tg:"โรจนะ · ลาดกระบัง · ติวานนท์",sc:4,live:1},{n:"โปรตรวจสุขภาพประจำปี 2570",d:"20 ต.ค. – 9 พ.ย.",tg:"5 สาขา",sc:11,live:1}]};
+let histM="ก.ย. 2569";
+const MODE={n:"ต้อนรับแขกเยี่ยมชม",lines:[["h1","เว็บองค์กร"],["h2","ClickUp ติดตามงาน"]],on:false};
+let tab="plan",filter=null,newIdx=-1;
+const all=()=>BRANCHES.flatMap(g=>g.items.map(sc=>({...sc,g})));
+const st=sc=>MODE.on&&MODE.lines.some(l=>l[0]===sc.id)&&sc.s==="on"?"guest":sc.s;
+const pct=w=>`${(Math.max(0,Math.min(11,w))/11*100).toFixed(3)}%`;
+const tgText=m=>m.br.length===BR.length?"ทุกจอ":m.br.join(" · ")+(m.tgNote?` · ${m.tgNote}`:"");
+const weekNow=j=>MEDIA.filter(m=>m.a<j+1&&m.b>j);
+function track(m,i,cls=""){return `<button type="button" class="nxsn-bar${m.open?" open-end":""}${cls}" data-i="${i}" style="left:${pct(Math.max(0,m.a))};width:calc(${pct(Math.min(11,m.b)-Math.max(0,m.a))} - 3px);--c1:${C[m.c][0]};--c2:${C[m.c][1]}" aria-label="${esc(m.n)} ${esc(m.d)} — ดูรายละเอียด"><span class="n">${esc(m.n)}</span></button>`}
+const grid=()=>WEEKS.map((_,j)=>`<i class="gl" style="left:${pct(j)}"></i>`).join("")+`<span class="nxsn-today" style="left:${pct(TODAY)}"></span>`;
+const ori=m=>`<span class="nxsn-ori" aria-hidden="true"><i class="l${m.l?"":" miss"}" style="--c1:${C[m.c][0]};--c2:${C[m.c][1]}"></i><i class="p${m.p?"":" miss"}" style="--c1:${C[m.c][0]};--c2:${C[m.c][1]}"></i></span>`;
+function render(){
+  const list=all(),cnt={};list.forEach(sc=>{const s=st(sc);cnt[s]=(cnt[s]||0)+1});
+  const playing=(cnt.on||0)+(cnt.guest||0),expected=list.length-(cnt.off||0);
+  $("hero-num").innerHTML=`${playing}<small> / ${expected} จอที่ควรเปิด</small>`;
+  const live=MEDIA.filter(m=>m.a<=TODAY&&m.b>TODAY).length;
+  $("hero-sub").textContent=`ออกอากาศ ${live} สื่อ · ทั้งหมด ${list.length} จอ ใน ${BRANCHES.length} สาขา · ${cnt.off||0} จอปิดตามเวลาของสาขา`;
+  $("strip").innerHTML=Object.keys(ST).map(k=>`<button type="button" class="nxsn-k" data-k="${k}" aria-pressed="${filter===k}"><b>${cnt[k]||0}</b><span><i class="nxsn-dot" style="--t:${ST[k].t}"></i><em>${ST[k].label}</em></span></button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===tab)));
+  $("tab-wall").textContent=`จอทั้งหมด ${list.length}`;
+  $("v-plan").hidden=tab!=="plan";$("v-wall").hidden=tab!=="wall";
+  $("box-note").textContent=tab==="plan"?"ลำดับแถว = ลำดับการเล่น (ลาก ⋮⋮) · กดแถบเพื่อดู/แก้":filter?`เฉพาะ "${ST[filter].label}" · กดชิปเดิมเพื่อดูทั้งหมด`:"กดจอเพื่อดูรายละเอียด";
+  /* ผัง */
+  $("gantt").innerHTML=`<div class="nxsn-gr hd"><span></span><div class="nxsn-weeks">${WEEKS.map(w=>`<span class="wl${/[ก-๙]/.test(w)?" mo":""}">${w}</span>`).join("")}<span class="nxsn-today" style="left:${pct(TODAY)}"><span>วันนี้</span></span></div></div>`+
+    MEDIA.map((m,i)=>`<div class="nxsn-gr"><div class="nxsn-gn"><span class="nxsn-grip" title="ลากเพื่อเรียงลำดับการเล่น" aria-hidden="true">⋮⋮</span>${ori(m)}<span><b>${esc(m.n)}</b><em>${esc(tgText(m))}</em></span></div><div class="nxsn-track">${grid()}${track(m,i,i===newIdx?" new":"")}</div></div>`).join("");
+  $("cov").innerHTML=BR.map(b=>`<div class="nxsn-cr"><b>${b}</b><div class="nxsn-cw">${WEEKS.map((_,j)=>{const n=weekNow(j).filter(m=>m.br.includes(b)).length,past=j+1<=TODAY?" past":"";
+    return n?`<i class="${past}" style="--n:${Math.min(n,3)}" title="${n} สื่อ"></i>`:`<button type="button" class="gap${past}" data-gb="${b}" data-gw="${j}" aria-label="${b} สัปดาห์ ${WFULL[j]} ไม่มีสื่อ — ลงสื่อให้ช่วงนี้"></button>`}).join("")}<span class="nxsn-today" style="left:${pct(TODAY)}"></span></div></div>`).join("");
+  const gaps=BR.map(b=>{let s=-1;for(let j=Math.ceil(TODAY);j<11;j++){if(!weekNow(j).some(m=>m.br.includes(b))){s=j;break}}return s<0?null:{b,j:s}}).filter(Boolean);
+  $("gapnote").hidden=!gaps.length;
+  if(gaps.length){const g=gaps[0];$("gapnote").innerHTML=`<b>${gaps.length} สาขาจะไม่มีสื่อในช่วงข้างหน้า</b><span>ใกล้สุด: ${g.b} ตั้งแต่สัปดาห์ ${WFULL[g.j]} — จอจะขึ้นโลโก้แทน</span><button type="button" class="nx-chip" data-gb="${g.b}" data-gw="${g.j}">ลงสื่อให้ ${g.b}…</button>`}
+  /* ผนังจอ */
+  $("v-wall").innerHTML=BRANCHES.map(g=>{const items=g.items.filter(sc=>!filter||st(sc)===filter);if(!items.length)return"";const on=g.items.filter(sc=>["on","guest"].includes(st(sc))).length;
+    return `<div class="nxsn-branch"><div class="nxsn-bh"><b>${esc(g.b)}</b><span>เล่นอยู่ ${on}/${g.items.length} · เปิด ${esc(g.h)} <button type="button" class="nxsn-lnk" data-hours="${g.s}" aria-label="ตั้งค่าจอของ${esc(g.b)}">ตั้งค่าสาขา</button></span></div><div class="nxsn-screens">${items.map(tile).join("")}</div></div>`}).join("")||`<p class="nxsn-foot">ไม่มีจอในสถานะนี้</p>`;
+  /* แผงขวา */
+  $("guest").className="nxsn-card nxsn-guest"+(MODE.on?" on":"");
+  $("guest").innerHTML=`<div class="nxsn-sw"><div><b>${MODE.n}</b><span>${MODE.on?"เปิดอยู่ · กลับปกติเอง 12:24 น.":"ปิดอยู่ · เปิดแล้วค้าง 2 ชม."}</span></div><button type="button" class="nxsn-tg" role="switch" aria-checked="${MODE.on}" aria-label="${MODE.n}" id="gsw"></button></div>
+    <ul class="nxsn-gl">${MODE.lines.map(([id,w])=>`<li><i class="nxsn-dot" style="--t:var(--nx-info)"></i><span>${esc(list.find(x=>x.id===id).n)} → ${esc(w)}</span></li>`).join("")}</ul>${MODE.on?"":`<label class="nxsn-f"><span>ค้างไว้นาน</span><select><option>30 นาที</option><option selected>2 ชั่วโมง (ค่าเริ่มต้น)</option><option>ถึงสิ้นเวลาทำการ</option><option>จนกว่าจะกดปิด</option></select></label>`}${MODE.on?`<div class="nxsn-live"><i class="nxsn-dot"></i>จอ 2 เครื่องเปลี่ยนแล้ว</div>`:""}<button type="button" class="nx-chip" style="justify-self:start">ตั้งค่าโหมดเฉพาะกิจ…</button>`;
+  const care=list.filter(sc=>["down","box","empty"].includes(st(sc)));
+  $("care").innerHTML=care.length?care.map(sc=>`<button type="button" class="nxsn-cv" data-id="${sc.id}"><i class="nxsn-dot" style="--t:${ST[st(sc)].t}"></i><b>${esc(sc.n)} · ${esc(sc.g.s)}</b><span>${ST[st(sc)].label} — ${esc(sc.why||"")}</span></button>`).join(""):`<p class="nxsn-foot">ทุกจอปกติ</p>`;
+}
+function tile(sc){
+  const s=st(sc),m=MEDIA[sc.m];let glass;
+  if(s==="guest")glass=`<span class="nxsn-glass web">${esc(MODE.lines.find(l=>l[0]===sc.id)[1])}</span>`;
+  else if(s==="on"&&m)glass=`<span class="nxsn-glass" style="--c1:${C[m.c][0]};--c2:${C[m.c][1]}">${esc(m.n)}</span>`;
+  else glass=`<span class="nxsn-glass off">${s==="off"?"ปิดอยู่":s==="empty"?"จอพัก (โลโก้)":"ไม่มีสัญญาณ"}</span>`;
+  return `<button type="button" class="nxsn-scr" data-o="${sc.o}" data-id="${sc.id}" aria-label="${esc(sc.n)} — ${ST[s].label} ดูรายละเอียด"><span class="nxsn-tv">${glass}${s==="guest"?`<span class="nxsn-tag">แขก</span>`:""}</span><span class="nxsn-sm"><b>${esc(sc.n)}</b><span>${esc(sc.br)} · ${sc.o==="land"?"แนวนอน":"แนวตั้ง"}</span><span class="nxsn-st"><i class="nxsn-dot" style="--t:${ST[s].t}"></i>${ST[s].label} · ${esc(sc.seen)}</span></span></button>`;
+}
+/* ── หน้าต่าง ── */
+function open(html,wide){const d=$("dlg"),first=$("ov").hidden;d.classList.toggle("wide",!!wide);const y=d.scrollTop;d.innerHTML=html;$("ov").hidden=false;if(first){d.scrollTop=0;d.querySelector("input,button:not(.nxsn-x)")?.focus()}else d.scrollTop=y}
+const openW=h=>open(h,true);
+const close=()=>{$("ov").hidden=true;U=null;P=null};
+$("ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-close]"))close()});
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(LB){closeLb();return}close()});
+function histDlg(){const rows=HIST[histM];
+  open(`<div class="nxsn-dh"><h3 id="dlg-h">ประวัติการออกอากาศ</h3><button type="button" class="nxsn-x" data-close aria-label="ปิดประวัติการออกอากาศ">✕</button></div>
+  <div class="nx-seg" role="group" aria-label="เดือน">${Object.keys(HIST).map(k=>`<button type="button" data-hm="${k}" aria-pressed="${k===histM}">${k}</button>`).join("")}</div>
+  <p class="nxsn-foot">เดือน ${histM} ขึ้นจอ ${rows.length} สื่อ · เรียงตามวันเริ่ม</p>
+  <div class="nxsn-care">${rows.map(r=>`<div class="nxsn-pastrow"><span><b>${esc(r.n)}</b><em>${esc(r.d)} · ${esc(r.tg)} · ${r.sc} จอ</em></span>${r.live?`<span class="nxsn-st"><i class="nxsn-dot" style="--t:var(--nx-ok)"></i>ยังออกอากาศ</span>`:`<span class="nxsn-st" style="color:var(--nx-muted)">ไฟล์ลบแล้ว</span>`}</div>`).join("")}</div>
+  <p class="nxsn-foot">ไฟล์ถูกลบทันทีเมื่อสื่อหมดอายุเพื่อคืนพื้นที่ — ประวัติเก็บแค่ชื่อ ช่วงวันที่ และปลายทาง</p>`);}
+function mediaDlg(m){
+  open(`<h3 id="dlg-h">${esc(m.n)}</h3>
+  <div class="nxsn-pv"><figure><i ${m.l?`style="width:192px;height:108px;--c1:${C[m.c][0]};--c2:${C[m.c][1]}"`:`class="miss" style="width:192px;height:108px"`}>${m.l?"":"ไม่มีไฟล์แนวนอน"}</i>แนวนอน</figure><figure><i ${m.p?`style="width:61px;height:108px;--c1:${C[m.c][0]};--c2:${C[m.c][1]}"`:`class="miss" style="width:61px;height:108px"`}>${m.p?"":"ไม่มี"}</i>แนวตั้ง</figure></div>
+  <dl class="nxsn-kv"><dt>ชนิด</dt><dd>${esc(m.k)}</dd><dt>ช่วงที่ใช้</dt><dd>${esc(m.d)}</dd><dt>ปลายทาง</dt><dd>${esc(tgText(m))}</dd><dt>เล่นบน</dt><dd>${playCount(m).txt}</dd></dl>
+  <div class="nxsn-acts-end"><button type="button" class="nx-chip">ลบ</button><button type="button" class="nx-chip">หยุดออกอากาศ</button><button type="button" class="nxsn-go" data-close>แก้ไข</button></div>`);
+}
+function screenDlg(sc){
+  const s=st(sc);
+  open(`<h3 id="dlg-h">${esc(sc.n)}</h3><dl class="nxsn-kv"><dt>สถานะ</dt><dd><span class="nxsn-st"><i class="nxsn-dot" style="--t:${ST[s].t}"></i>${ST[s].label}</span>${sc.why?`<br><span style="color:var(--nx-soft);font-size:13.5px">${esc(sc.why)}</span>`:""}</dd><dt>กำลังเล่น</dt><dd>${s==="on"&&MEDIA[sc.m]?esc(MEDIA[sc.m].n):"—"}</dd><dt>เห็นล่าสุด</dt><dd>${esc(sc.seen)}</dd><dt>สาขา</dt><dd>${esc(sc.g.b)}</dd><dt>ทีวี</dt><dd>${esc(sc.br)} · ทรัพย์สิน 11080007</dd></dl>
+  <div class="nxsn-two"><label class="nxsn-f"><span>ชื่อจอ</span><input value="${esc(sc.n)}"></label><label class="nxsn-f"><span>ตำแหน่งเพิ่มเติม</span><input placeholder="เช่น อาคาร 115 ชั้น 1"></label></div>
+  <div class="nxsn-two"><label class="nxsn-f"><span>แนวการแขวน</span><select><option ${sc.o==="land"?"selected":""}>แนวนอน</option><option ${sc.o==="port"?"selected":""}>แนวตั้ง — หมุนขวา</option><option>แนวตั้ง — หมุนซ้าย</option></select></label><label class="nxsn-f"><span>เวลาเปิดของจอนี้</span><select><option>ตามสาขา (${esc(sc.g.h)})</option><option>กำหนดเอง…</option></select></label></div>
+  <div class="nxsn-acts-end"><button type="button" class="nx-chip">ยกเลิกการผูกจอ</button><button type="button" class="nx-chip">สั่งรีโหลดจอ</button><button type="button" class="nxsn-go" data-close>บันทึก</button></div>`);
+}
+function playCount(m){const sc=all().filter(x=>m.br.includes(x.g.s));const land=sc.filter(x=>x.o==="land").length,port=sc.length-land;
+  const n=(m.l?land:0)+(m.p?port:0),skip=(!m.l?land:0)+(!m.p?port:0);return{n,skip,txt:`${n} จอ${skip?` · <span style="color:var(--nx-warn)">ข้าม ${skip} จอ${!m.p?"แนวตั้ง":"แนวนอน"} เพราะไม่มีไฟล์แนวนั้น</span>`:""}`}}
+/* ── ลงสื่อใหม่ ── state ของหน้าต่าง · ฟอร์มซ้าย / ผลก่อนกดขวา (จอแคบเรียงลง) · แถบปุ่มเกาะขอบล่าง */
+const DATES=[["วันนี้ 26 ต.ค.",2+6/7],["จ. 27 ต.ค.",3],["จ. 3 พ.ย.",4],["จ. 10 พ.ย.",5],["จ. 17 พ.ย.",6],["จ. 24 พ.ย.",7],["จ. 1 ธ.ค.",8]];
+const ENDS=[["1 สัปดาห์",1],["2 สัปดาห์",2],["สิ้นเดือน",null],["ไม่มีวันหมด",-1]];
+let U=null;
+function uploadDlg(pre){
+  const di=pre?Math.max(0,DATES.findIndex(d=>Math.floor(d[1])===pre.j)):0;
+  U={kind:"file",l:null,p:null,n:"",nTouched:false,dur:"10",url:"",urlOk:null,mode:pre?"br":"all",br:new Set(pre?[pre.b]:BR),scr:new Set(),di,end:1,err:{}};drawUp();
+}
+function upEnd(){const a=DATES[U.di][1];if(U.end===-1)return 11;if(ENDS[U.end][1]==null){return a<4?3.7:a<7.7?7.7:11}return Math.min(11,a+ENDS[U.end][1])}
+function upTargets(){if(U.mode==="all")return all();if(U.mode==="br")return all().filter(x=>U.br.has(x.g.s));return all().filter(x=>U.scr.has(x.id))}
+function slot(o){
+  const f=U[o],lbl=o==="l"?"แนวนอน":"แนวตั้ง",box=o==="l"?"width:112px;height:63px":"width:40px;height:71px";
+  if(!f)return `<button type="button" class="nxsn-slot" data-slot="${o}"><span style="font-size:22px" aria-hidden="true">＋</span><b>ไฟล์${lbl}</b>${o==="l"?"ลากมาวาง หรือกดเลือก<br>.mp4 / .jpg / .png":"ถ้ามี — ไม่มีก็ได้"}</button>`;
+  if(f.state==="up")return `<div class="nxsn-slot"><i style="${box};opacity:.5"></i><b>${esc(f.name)}</b>กำลังอัปโหลด ${f.pct}%<span class="nxsn-pbar"><i style="width:${f.pct}%"></i></span></div>`;
+  if(f.state==="bad")return `<div class="nxsn-slot bad"><b>${esc(f.name)}</b><span class="nxsn-bad">${esc(f.msg)}</span><button type="button" class="nxsn-pick" data-slot="${o}">เลือกไฟล์ใหม่</button></div>`;
+  return `<div class="nxsn-slot ok"><i style="${box}"></i><b>${esc(f.name)}</b>${esc(f.meta)} · ผ่าน<button type="button" class="nxsn-lnk" data-rm="${o}" aria-label="เอาไฟล์${lbl}ออก">เอาออก</button></div>`;
+}
+function pickFile(o){
+  /* จำลอง: ช่องแนวตั้งครั้งแรกได้ไฟล์ผิดแนว เพื่อให้เห็นหน้าตาข้อผิดพลาด */
+  if(o==="p"&&!U.pTried){U.pTried=1;U.p={state:"bad",name:"loykrathong-16x9-copy.mp4",msg:"ไฟล์นี้เป็นแนวนอน (1920×1080) — ช่องนี้ใส่ได้เฉพาะแนวตั้ง"};delete U.err.file;return drawUp()}
+  const name=o==="l"?"ลอยกระทง-2569-16x9.mp4":"ลอยกระทง-2569-9x16.mp4";
+  U[o]={state:"up",name,pct:0};delete U.err.file;
+  if(!U.nTouched)U.n=name.replace(/[-_](16x9|9x16).*$/,"").replace(/[-_]/g," ");
+  drawUp();
+  const tick=()=>{if(!U||!U[o]||U[o].state!=="up")return;U[o].pct=Math.min(100,U[o].pct+34);if(U[o].pct>=100){U[o]={state:"ok",name,meta:o==="l"?"1920×1080 · 10 วิ · 6.2 MB":"1080×1920 · 10 วิ · 5.8 MB"}}drawUp();if(U[o].state==="up")setTimeout(tick,220)};
+  setTimeout(tick,220);
+}
+function thumb(o,ok){const land=o==="l",sz=land?"width:128px;height:72px":"width:41px;height:72px",lbl=land?"จอแนวนอน":"จอแนวตั้ง";
+  if(!ok)return `<figure><i class="miss" style="${sz}">ไม่มี</i>${lbl}</figure>`;
+  return `<button type="button" class="nxsn-thumb" data-lb="${o}" aria-label="ขยายดูตัวอย่าง${lbl}"><i style="${sz};--c1:${C.n[0]};--c2:${C.n[1]}"><span class="nxsn-play" aria-hidden="true">▶</span></i><span>${lbl} <em>⤢ ขยาย</em></span></button>`}
+/* ดูตัวอย่างขนาดใหญ่ — ชั้นบนสุด เหนือหน้าต่างลงสื่อ · คลิปเล่นวนแบบปิดเสียงเหมือนบนจอ */
+let LB=null;
+function lightbox(o){LB={o,play:true};drawLb()}
+function drawLb(){const has={l:U?.l?.state==="ok",p:U?.p?.state==="ok"},land=LB.o==="l",f=U[LB.o];
+  $("lb").hidden=false;
+  $("lb").innerHTML=`<div class="nxsn-lbbox" role="dialog" aria-modal="true" aria-label="ตัวอย่างบนจอ">
+   <div class="nxsn-lbh"><div class="nx-seg" role="group" aria-label="แนวจอ">${["l","p"].map(k=>`<button type="button" data-lbo="${k}" aria-pressed="${LB.o===k}" ${has[k]?"":"disabled"}>${k==="l"?"จอแนวนอน":"จอแนวตั้ง"}${has[k]?"":" (ไม่มีไฟล์)"}</button>`).join("")}</div>
+   <button type="button" class="nxsn-x" id="lb-x" aria-label="ปิดตัวอย่าง">✕</button></div>
+   <div class="nxsn-lbtv ${land?"":"port"}"><div class="nxsn-lbscr" style="--c1:${C.n[0]};--c2:${C.n[1]}"><b>${esc(U.n||"สื่อใหม่")}</b><span class="nxsn-lbbar"><i class="${LB.play?"run":""}"></i></span></div></div>
+   <div class="nxsn-lbf"><button type="button" class="nx-chip" id="lb-pp">${LB.play?"หยุดชั่วคราว":"เล่น"}</button><span>${esc(f.name)} · ${esc(f.meta)} · ปิดเสียง วนเล่นเหมือนบนจอ</span></div></div>`;
+  $("lb-x").focus();}
+function closeLb(){LB=null;$("lb").hidden=true;$("lb").innerHTML=""}
+function drawUp(){
+  const isFile=U.kind==="file",lOk=U.l?.state==="ok",pOk=U.p?.state==="ok";
+  const a=DATES[U.di][1],b=upEnd();
+  const m={n:U.n||"สื่อใหม่",c:"n",l:isFile?(lOk?1:0):1,p:isFile?(pOk?1:0):1,a,b,br:[...new Set(upTargets().map(x=>x.g.s))],open:U.end===-1};
+  const tg=upTargets(),land=tg.filter(x=>x.o==="land").length,port=tg.length-land;
+  const plays=(m.l?land:0)+(m.p?port:0),skipP=!m.p&&port,skipL=!m.l&&land;
+  const fill=m.br.filter(bb=>{for(let j=Math.floor(a);j<Math.ceil(b);j++)if(!weekNow(j).some(x=>x.br.includes(bb)))return true;return false});
+  const future=a>TODAY+0.2,goLbl=future?`ตั้งเวลาออกอากาศ ${DATES[U.di][0].replace(/^จ\. /,"")}`:"ลงสื่อและเริ่มเล่นทันที";
+  const size=(lOk?6.2:0)+(pOk?5.8:0);
+  const seg=(name,opts,cur)=>`<div class="nx-seg" role="group" aria-label="${name}">${opts.map(([v,l])=>`<button type="button" data-${name}="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join("")}</div>`;
+  const byBranch=BRANCHES.map(g=>`<div class="nxsn-scrpick"><span>${g.s}</span><div class="nxsn-tgt">${g.items.map(sc=>`<button type="button" class="nxsn-pick" data-us="${sc.id}" aria-pressed="${U.scr.has(sc.id)}">${esc(sc.n)}<em>${sc.o==="land"?"นอน":"ตั้ง"}</em></button>`).join("")}</div></div>`).join("");
+  openW(`<div class="nxsn-dh"><h3 id="dlg-h">ลงสื่อใหม่</h3><button type="button" class="nxsn-x" data-close aria-label="ปิดหน้าต่างลงสื่อใหม่">✕</button></div>
+  <div class="nxsn-dcols">
+   <div class="nxsn-dform">
+    <div class="nxsn-f"><span>ชนิดสื่อ</span>${seg("uk",[["file","คลิป / รูป"],["web","หน้าเว็บ"]],U.kind)}</div>
+    ${isFile?`<div class="nxsn-f"><span>ไฟล์ — ใส่ได้ทั้งสองแนว จอเลือกไฟล์ที่ตรงแนวของตัวเอง</span><div class="nxsn-drop">${slot("l")}${slot("p")}</div>
+      <small>ไม่เกิน 1080p · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ</small>${U.err.file?`<small class="err">${U.err.file}</small>`:""}</div>
+      ${(lOk||pOk)?`<div class="nxsn-f"><span>ระยะเวลา</span><small style="font-size:14px;color:var(--nx-text)">คลิปยาว 10 วิ — เล่นจนจบแล้วไปสื่อชิ้นถัดไป</small></div>`
+      :`<div class="nxsn-f"><span>ถ้าเป็นรูปนิ่ง — แสดงรูปละ</span>${seg("ud",[["10","10 วิ"],["15","15 วิ"],["30","30 วิ"],["hold","ค้างไว้"]],U.dur)}<small>${U.dur==="hold"?"จอค้างอยู่ที่รูปนี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดอายุ":"ใช้กับรูปนิ่งเท่านั้น — คลิปเล่นจนจบเอง"}</small></div>`}`
+    :`<label class="nxsn-f"><span>ลิงก์หน้าเว็บ</span><div class="nxsn-row2"><input id="u-url" value="${esc(U.url)}" placeholder="https://…" inputmode="url"><button type="button" class="nxsn-pick" id="u-try">ทดลองเปิด</button></div>
+      ${U.urlOk===true?`<small class="ok">ฝังในจอได้ — แสดงผลปกติ</small>`:U.urlOk===false?`<small class="err">เว็บนี้ไม่ยอมให้ฝังในหน้าอื่น — ใช้ลิงก์แชร์สาธารณะแทน (เช่น Share → Public link ของ ClickUp)</small>`:`<small>ต้องเป็นหน้าที่เปิดได้โดยไม่ต้องล็อกอิน · คนที่เดินผ่านจอจะเห็นทุกอย่างในหน้านี้</small>`}${U.err.url?`<small class="err">${U.err.url}</small>`:""}</label>
+      <div class="nxsn-f"><span>แสดงนาน</span>${seg("ud",[["30","30 วิ"],["60","1 นาที"],["hold","ค้างไว้"]],U.dur)}</div>`}
+    <label class="nxsn-f"><span>ชื่อสื่อ <em class="nxsn-auto">${U.nTouched||!U.n?"":"ตั้งจากชื่อไฟล์ — แก้ได้"}</em></span><input id="u-n" value="${esc(U.n)}" placeholder="เช่น ลอยกระทง 2569">${U.err.n?`<small class="err">${U.err.n}</small>`:""}</label>
+    <div class="nxsn-f"><span>ปลายทาง</span>${seg("um",[["all","ทุกจอ"],["br","เลือกสาขา"],["scr","เลือกจอ"]],U.mode)}
+      ${U.mode==="br"?`<div class="nxsn-tgt">${BR.map(bb=>`<button type="button" class="nxsn-pick" data-ub="${bb}" aria-pressed="${U.br.has(bb)}">${bb}</button>`).join("")}</div>`:""}
+      ${U.mode==="scr"?`<div class="nxsn-scrs">${byBranch}</div>`:""}${U.err.tg?`<small class="err">${U.err.tg}</small>`:""}</div>
+    <div class="nxsn-two"><label class="nxsn-f"><span>เริ่มฉาย</span><select id="u-a">${DATES.map((d,i)=>`<option value="${i}" ${i===U.di?"selected":""}>${d[0]}</option>`).join("")}</select></label>
+      <div class="nxsn-f"><span>หมดอายุ</span><div class="nxsn-tgt">${ENDS.map((e,i)=>`<button type="button" class="nxsn-pick" data-ue="${i===3?-1:i}" aria-pressed="${U.end===(i===3?-1:i)}">${e[0]}</button>`).join("")}</div></div></div>
+   </div>
+   <aside class="nxsn-prev" aria-label="ผลก่อนกด">
+    <span class="nxsn-pk">ผลก่อนกด</span>
+    <div class="nxsn-pv">${isFile?`${thumb("l",lOk)}${thumb("p",pOk)}`:`<figure><i class="web" style="width:128px;height:72px"></i>หน้าเว็บทุกแนว</figure>`}</div>${isFile&&(lOk||pOk)?`<small class="nxsn-hint">กดภาพเพื่อขยายดูแบบที่จะขึ้นจอจริง</small>`:""}
+    <div class="nxsn-pvw">${WEEKS.map(w=>`<span>${w}</span>`).join("")}</div>
+    <div class="nxsn-track">${grid()}${track(m,-1," new")}</div>
+    <ul class="nxsn-res">
+      <li><b>เล่นบน ${plays} จอ</b>${tg.length?` จาก ${tg.length} จอในปลายทาง`:""}</li>
+      ${isFile&&skipP&&lOk?`<li class="warn">ข้ามจอแนวตั้ง ${port} จอ — ยังไม่มีไฟล์แนวตั้ง</li>`:""}${isFile&&skipL&&pOk?`<li class="warn">ข้ามจอแนวนอน ${land} จอ — ยังไม่มีไฟล์แนวนอน</li>`:""}
+      ${fill.length?`<li class="ok">เติมช่วงว่างของ ${fill.join(" · ")}</li>`:""}
+      <li>${U.end===-1?"ไม่มีวันหมดอายุ":"หมดอายุแล้วหลุดจากจอเอง และไฟล์ถูกลบ (เหลือแค่ชื่อในประวัติ)"}</li>
+      ${isFile?`<li>ใช้พื้นที่ ${size.toFixed(1)} MB · เหลือ 612 MB จาก 1 GB</li>`:""}
+    </ul>
+   </aside>
+  </div>
+  <div class="nxsn-dfoot"><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="button" class="nxsn-go" id="u-go">${goLbl}</button></div>`);
+}
+function submitUp(){
+  U.err={};const isFile=U.kind==="file";
+  if(isFile&&U.l?.state!=="ok"&&U.p?.state!=="ok")U.err.file=[U.l,U.p].some(f=>f?.state==="up")?"รอให้อัปโหลดเสร็จก่อน":"ใส่ไฟล์อย่างน้อย 1 แนว";
+  if(!isFile&&!/^https:\/\//.test(U.url))U.err.url="ลิงก์ต้องขึ้นต้นด้วย https://";
+  if(!U.n.trim())U.err.n="ตั้งชื่อสื่อ เพื่อให้หาเจอในผัง";
+  if(!upTargets().length)U.err.tg=U.mode==="scr"?"เลือกอย่างน้อย 1 จอ":"เลือกอย่างน้อย 1 สาขา";
+  if(Object.keys(U.err).length)return drawUp();
+  const a=DATES[U.di][1],b=upEnd();
+  MEDIA.push({n:U.n.trim(),k:isFile?"คลิป 10 วิ":"หน้าเว็บ",c:"n",l:isFile?(U.l?.state==="ok"?1:0):1,p:isFile?(U.p?.state==="ok"?1:0):1,a,b,open:U.end===-1,br:[...new Set(upTargets().map(x=>x.g.s))],d:`${DATES[U.di][0]} – ${U.end===-1?"ไม่มีวันหมด":ENDS[U.end][0]}`});
+  newIdx=MEDIA.length-1;U=null;close();tab="plan";render();
+}
+
+/* ── เพิ่มจอ ── 2 ขั้น: รหัสบนทีวี → ตั้งค่าจอ */
+const TVS_IN_REG={"โรงพยาบาล":["11080007 · Samsung 55\" · ล็อบบี้ อาคาร 115","11080012 · TCL 43\" · ห้องรอ OPD"],"ติวานนท์":["11080019 · LG 43\" · ห้องรอตรวจ"]};
+let P=null;
+function pairDlg(){P={step:1,kind:"web",code:"",err:"",found:null,n:"",br:"",loc:"",o:"land",hours:"branch",from:"08:00",to:"17:00",asset:""};drawPair()}
+function drawPair(){
+  if(P.step===1){openW(`<div class="nxsn-dh"><h3 id="dlg-h">เพิ่มจอ · 1 จาก 2</h3><button type="button" class="nxsn-x" data-close aria-label="ปิดหน้าต่างเพิ่มจอ">✕</button></div>
+  <div class="nxsn-dcols even">
+    <div class="nxsn-howto"><div class="nxsn-tvdemo" aria-hidden="true"><span>semed.app/tv</span><b>482 913</b><em>กรอกรหัสนี้ในหน้าจัดการจอ</em></div>
+      <div class="nxsn-f"><span>ทีวีเครื่องนี้เป็น</span><div class="nx-seg" role="group" aria-label="ชนิดทีวี">${[["web","Samsung / LG"],["app","Google TV / กล่อง Android"]].map(([v,l])=>`<button type="button" data-pk="${v}" aria-pressed="${P.kind===v}">${l}</button>`).join("")}</div></div>
+      ${P.kind==="web"?`<ol><li>เปิดทีวี แล้วเปิด<b>เบราว์เซอร์</b> (Samsung: Internet · LG: Web Browser)</li><li>พิมพ์ <b>semed.app/tv</b></li><li>จอขึ้นรหัส 6 หลัก — กรอกทางขวา</li></ol>`
+      :`<ol><li>ลงแอป <b>Downloader</b> จาก Play Store บนทีวี แล้วอนุญาต "ติดตั้งแอปที่ไม่รู้จัก"</li><li>ใน Downloader พิมพ์ <b>semed.app/tv.apk</b> → ติดตั้ง <b>SEMed Signage</b></li><li>เปิดแอป → กดปุ่ม MENU → เปิดสิทธิ์ "แสดงทับแอปอื่น" (ให้แอปเปิดเองเมื่อเปิดทีวี)</li><li>จอขึ้นรหัส 6 หลัก — กรอกทางขวา</li></ol>`}</div>
+    <div class="nxsn-dform">
+      <label class="nxsn-f"><span>รหัสบนจอทีวี</span><input id="p-code" class="nxsn-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" value="${esc(P.code)}" placeholder="000 000" aria-describedby="p-code-h">
+      ${P.err?`<small class="err" id="p-code-h">${P.err}</small>`:P.found?`<small class="ok" id="p-code-h">พบทีวีแล้ว</small>`:`<small id="p-code-h">รหัสเปลี่ยนทุก 10 นาที · ลองพิมพ์ 482913</small>`}</label>
+      ${P.kind==="app"?`<div class="nxsn-apk"><div><b>แอป SEMed Signage 0.1.0</b><span>.apk · 29 KB · Android 6 ขึ้นไป · อัปเดต 27 ต.ค. 69</span></div><a class="nx-chip nxsn-dl" href="#" onclick="return false" download>ดาวน์โหลด .apk</a></div><small class="nxsn-hint">หรือดาวน์โหลดลงคอมแล้วคัดลอกใส่ USB · แอปแทบไม่ต้องอัปเดต สื่อและหน้าตาเปลี่ยนจากเว็บทั้งหมด</small>`:""}
+      ${P.found?`<dl class="nxsn-kv"><dt>ระบบ</dt><dd>Samsung Tizen 7 · เบราว์เซอร์ Internet</dd><dt>หน้าจอ</dt><dd>1920×1080 (4K ส่งภาพเป็น 1080p)</dd><dt>เปิดรหัสเมื่อ</dt><dd>1 นาทีก่อน · IP 192.168.20.41</dd></dl>`:""}
+    </div>
+  </div>
+  <div class="nxsn-dfoot"><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="button" class="nxsn-go" id="p-next">ถัดไป</button></div>`);return}
+  const g=BRANCHES.find(x=>x.s===P.br),reg=TVS_IN_REG[P.br]||[];
+  const ORI=[["land","แนวนอน","w:56;h:32"],["right","แนวตั้ง · หมุนขวา","w:32;h:56;r:1"],["left","แนวตั้ง · หมุนซ้าย","w:32;h:56;r:-1"]];
+  open(`<div class="nxsn-dh"><h3 id="dlg-h">เพิ่มจอ · 2 จาก 2</h3><button type="button" class="nxsn-x" data-close aria-label="ปิดหน้าต่างเพิ่มจอ">✕</button></div>
+  <div class="nxsn-dform">
+    <div class="nxsn-two"><label class="nxsn-f"><span>ชื่อจอ</span><input id="p-n" value="${esc(P.n)}" placeholder="เช่น ห้องรอตรวจ">${P.errN?`<small class="err">${P.errN}</small>`:`<small>ชื่อที่จะเห็นบนผนังจอ</small>`}</label>
+      <label class="nxsn-f"><span>สาขา</span><select id="p-br"><option value="">— เลือกสาขา —</option>${BRANCHES.map(x=>`<option value="${x.s}" ${x.s===P.br?"selected":""}>${esc(x.b)}</option>`).join("")}</select>${P.errB?`<small class="err">${P.errB}</small>`:""}</label></div>
+    <label class="nxsn-f"><span>ตำแหน่งเพิ่มเติม (ไม่บังคับ)</span><input id="p-loc" value="${esc(P.loc)}" placeholder="เช่น อาคาร 115 ชั้น 1 ข้างเคาน์เตอร์"></label>
+    <div class="nxsn-f"><span>แนวการแขวน — ทีวีกำลังแสดงลูกศร ↑ ให้ดูว่าตั้งถูก</span><div class="nxsn-ori3" role="radiogroup" aria-label="แนวการแขวน">${ORI.map(([v,l,d])=>{const [w,h,r]=d.split(";").map(x=>x.split(":")[1]);return `<button type="button" role="radio" class="nxsn-oc" data-po="${v}" aria-checked="${P.o===v}"><span class="nxsn-ocv" style="width:${w}px;height:${h}px"><i style="transform:rotate(${r?r*90:0}deg)">↑</i></span>${l}</button>`}).join("")}</div>
+      <small>${P.o==="land"?"จอนี้จะเล่นไฟล์แนวนอน":"จอนี้จะเล่นไฟล์แนวตั้ง — ถ้าลูกศรบนทีวีชี้ลง ให้เลือกอีกทิศ"}</small></div>
+    <div class="nxsn-f"><span>เวลาที่จอควรเปิด (ใช้ตัดสินว่า "หลุด")</span><div class="nxsn-tgt"><button type="button" class="nxsn-pick" data-ph="branch" aria-pressed="${P.hours==="branch"}">ตามสาขา${g?` · ${esc(g.h)}`:""}</button><button type="button" class="nxsn-pick" data-ph="own" aria-pressed="${P.hours==="own"}">กำหนดเอง</button></div>
+      ${P.hours==="own"?`<div class="nxsn-two"><label class="nxsn-f"><span>เปิด</span><input value="${P.from}"></label><label class="nxsn-f"><span>ปิด</span><input value="${P.to}"></label></div>`:""}</div>
+    <label class="nxsn-f"><span>ทีวีในทะเบียนทรัพย์สิน (ไม่บังคับ)</span><select id="p-as" ${P.br?"":"disabled"}><option value="">${P.br?"— ไม่ผูก —":"เลือกสาขาก่อน"}</option>${reg.map(r=>`<option>${esc(r)}</option>`).join("")}</select><small>${P.br?`แสดงเฉพาะหมวด 08-TV ของ${esc(P.br)} ที่ยังไม่ผูกกับจอใด`:"ผูกแล้วหน้าทรัพย์สินจะลิงก์มาที่จอนี้"}</small></label>
+  </div>
+  <div class="nxsn-dfoot"><button type="button" class="nx-chip" id="p-back">ย้อนกลับ</button><button type="button" class="nxsn-go" id="p-save">ผูกจอ</button></div>`);
+}
+function pairNext(){const c=P.code.replace(/\D/g,"");if(c.length<6){P.err="รหัสไม่ครบ 6 หลัก";return drawPair()}if(c!=="482913"){P.err="ไม่พบรหัสนี้ — รหัสอาจหมดอายุแล้ว ให้กดรีเฟรชบนทีวีเพื่อขอรหัสใหม่";P.found=null;return drawPair()}
+  if(!P.found){P.found=true;P.err="";return drawPair()}P.step=2;drawPair()}
+function pairSave(){P.errN=P.n.trim()?"":"ตั้งชื่อจอ";P.errB=P.br?"":"เลือกสาขา";if(P.errN||P.errB)return drawPair();
+  const g=BRANCHES.find(x=>x.s===P.br);g.items.push({id:"new"+Date.now(),n:P.n.trim(),br:"Samsung 55\"",o:P.o==="land"?"land":"port",s:"on",m:1,seen:"เพิ่งผูก"});
+  P=null;close();tab="wall";filter=null;render();}
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="u-n"){U.n=t.value;U.nTouched=true;if(U.err.n&&U.n.trim()){delete U.err.n;t.parentElement.querySelector(".err")?.remove()}}
+  if(t.id==="u-url"){U.url=t.value;U.urlOk=null}
+  if(t.id==="p-code"){const d=t.value.replace(/\D/g,"").slice(0,6);P.code=d.length>3?d.slice(0,3)+" "+d.slice(3):d;t.value=P.code;if(P.err){P.err="";t.parentElement.querySelector(".err")?.remove()}}
+  if(t.id==="p-n"){P.n=t.value} if(t.id==="p-loc"){P.loc=t.value}});
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="u-a"){U.di=+t.value;drawUp()}if(t.id==="p-br"){P.br=t.value;P.errB="";drawPair()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="p-code"){e.preventDefault();pairNext()}});
+document.addEventListener("click",e=>{const t=e.target,ds=x=>t.closest(`[data-${x}]`)?.dataset;
+  if(LB){let d;if(t.closest("#lb-x")||t.id==="lb"){closeLb();return}if(t.closest("#lb-pp")){LB.play=!LB.play;drawLb();return}if((d=ds("lbo"))){LB.o=d.lbo;drawLb();return}return}
+  {const d=ds("lb");if(d&&U){lightbox(d.lb);return}}
+  if(U){let d;
+    if((d=ds("slot"))){pickFile(d.slot);return} if((d=ds("rm"))){U[d.rm]=null;drawUp();return}
+    if((d=ds("uk"))){U.kind=d.uk;U.dur=U.kind==="web"?"hold":"10";drawUp();return} if((d=ds("ud"))){U.dur=d.ud;drawUp();return}
+    if((d=ds("um"))){U.mode=d.um;if(U.mode==="all")U.br=new Set(BR);delete U.err.tg;drawUp();return}
+    if((d=ds("ub"))){U.br.has(d.ub)?U.br.delete(d.ub):U.br.add(d.ub);if(U.br.size)delete U.err.tg;drawUp();return}
+    if((d=ds("us"))){U.scr.has(d.us)?U.scr.delete(d.us):U.scr.add(d.us);if(U.scr.size)delete U.err.tg;drawUp();return}
+    if((d=ds("ue"))){U.end=+d.ue;drawUp();return}
+    if(t.closest("#u-try")){U.urlOk=!/clickup\.com\/(?!share)/.test(U.url)&&/^https:\/\//.test(U.url);if(!U.url)U.urlOk=null;drawUp();return}
+    if(t.closest("#u-go")){submitUp();return}}
+  if(P){let d;
+    if(t.closest("#p-next")){pairNext();return} if(t.closest("#p-back")){P.step=1;drawPair();return} if(t.closest("#p-save")){pairSave();return}
+    if((d=ds("po"))){P.o=d.po;drawPair();return} if((d=ds("pk"))){P.kind=d.pk;drawPair();return} if((d=ds("ph"))){P.hours=d.ph;drawPair();return}}
+  {const d=ds("hm");if(d){histM=d.hm;histDlg();return}}
+  if(t.closest(".nxsn-dlg"))return;
+  const gb=t.closest("[data-gb]");if(gb){uploadDlg({b:gb.dataset.gb,j:+gb.dataset.gw});return}
+  const bar=t.closest(".nxsn-bar");if(bar){mediaDlg(MEDIA[+bar.dataset.i]);return}
+  const k=t.closest(".nxsn-k");if(k){filter=filter===k.dataset.k?null:k.dataset.k;tab="wall";render();return}
+  const tb=t.closest("#tabs button");if(tb){tab=tb.dataset.t;render();return}
+  const sc=t.closest("[data-id]");if(sc){screenDlg(all().find(x=>x.id===sc.dataset.id));return}
+  if(t.closest("#gsw")){MODE.on=!MODE.on;render();return}
+  if(t.closest("#btn-up")){uploadDlg();return}
+  if(t.closest("#btn-pair")){pairDlg();return}
+  const hb=t.closest("[data-hours]");if(hb){const g=BRANCHES.find(x=>x.s===hb.dataset.hours);const days=["จ.","อ.","พ.","พฤ.","ศ.","ส.","อา."];
+    open(`<div class="nxsn-dh"><h3 id="dlg-h">ตั้งค่าจอของสาขา · ${esc(g.b)}</h3><button type="button" class="nxsn-x" data-close aria-label="ปิดหน้าต่างเวลาเปิด">✕</button></div>
+    <div class="nxsn-f"><span>โลโก้จอพัก (แสดงเมื่อไม่มีสื่อให้เล่น)</span><div class="nxsn-idle"><div class="nxsn-idlepv" aria-hidden="true"><b>SEMed</b><span>${esc(g.s)}</span><em>11:51 · วันอังคารที่ 27 ตุลาคม 2569</em></div><div class="nxsn-idlebtn"><button type="button" class="nx-chip">อัปโหลดโลโก้สาขา…</button><button type="button" class="nx-chip">ใช้โลโก้โรงพยาบาล</button><small>PNG พื้นโปร่งใส แนวนอน · ยังไม่อัปโหลด = ใช้โลโก้โรงพยาบาล</small></div></div></div>
+    <div class="nxsn-two"><label class="nxsn-f"><span>เปิด</span><input value="${g.h.slice(0,5)}" inputmode="numeric"></label><label class="nxsn-f"><span>ปิด</span><input value="${g.h.slice(6,11)}" inputmode="numeric"></label></div>
+    <div class="nxsn-f"><span>วันที่เปิด</span><div class="nxsn-tgt">${days.map((d,i)=>`<button type="button" class="nxsn-pick" aria-pressed="${g.h.includes("ทุกวัน")||i<(g.h.includes("จ.–ศ.")?5:6)}">${d}</button>`).join("")}</div></div>
+    <p class="nxsn-foot">ใช้กับทุกจอของสาขานี้ ยกเว้นจอที่ตั้งเวลาเอง · จอที่ไม่ขึ้นภายใน 30 นาทีหลังเวลาเปิดจะถูกนับว่า "หลุด" · วันหยุดองค์กรใช้จากหน้าตั้งค่า Service Desk</p>
+    <div class="nxsn-acts-end"><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="button" class="nxsn-go" data-close>บันทึก</button></div>`);return}
+  if(t.closest("#btn-past")){histDlg();return}
+});
+
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

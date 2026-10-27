@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signage spike control</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;margin:16px;background:#0b1220;color:#e5e7eb}
+  button{margin:3px;padding:8px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e5e7eb;cursor:pointer;min-height:40px}
+  input,select{padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e5e7eb}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:12px}
+  td,th{border-bottom:1px solid #1f2937;padding:6px;text-align:left;vertical-align:top}
+  .muted{color:#94a3b8;font-size:12px} .box{border:1px solid #1f2937;border-radius:10px;padding:12px;margin:10px 0}
+</style></head>
+<body>
+<h2>Signage spike — หน้าควบคุม (ทดลอง)</h2>
+<div class="muted">Realtime: <span id="rts">connecting…</span></div>
+<div class="box"><b>แอปสำหรับทีวี Google TV / Android TV (TCL, Toshiba) และกล่อง Android</b> — Samsung/LG ไม่ต้องใช้ (เปิดหน้าเล่นในเบราว์เซอร์ทีวี)
+  <div style="margin-top:8px"><a href="/semed-signage.apk" download><button type="button">ดาวน์โหลด SEMed Signage 0.1.0 (.apk · 29 KB)</button></a></div>
+  <div class="muted" style="margin-top:6px">บนทีวี: ลงแอป <b>Downloader</b> จาก Play Store → พิมพ์ <b>http://192.168.1.72:8787/semed-signage.apk</b> → ติดตั้ง → เปิดแอป → ปุ่ม MENU → เปิดสิทธิ์ "แสดงทับแอปอื่น"</div></div>
+<div class="box">ส่งถึง: <select id="tgt"><option value="*">ทุกจอ</option></select>
+  <div>
+    <button onclick="pl('mix')">เพลย์ลิสต์ผสม (คลิป 10 วิ + รูป ทั้งสองแนว)</button>
+    <button onclick="pl('long')">คลิป 3 นาที (40 MB)</button>
+    <button onclick="pl('hold')">รูปนิ่งค้างไว้</button>
+    <button onclick="pl('none')">ล้างเพลย์ลิสต์ (จอพัก)</button>
+  </div>
+  <div><input id="url" size="50" placeholder="https://… (เว็บองค์กร / ClickUp public link)"> <button onclick="cmd({cmd:'web',url:$('url').value})">เปิดหน้าเว็บ</button>
+    <button onclick="cmd({cmd:'web',url:null})">กลับเพลย์ลิสต์</button></div>
+  <div><button onclick="cmd({cmd:'rotate',deg:0})">แนวนอน</button><button onclick="cmd({cmd:'rotate',deg:90})">ตั้ง หมุนขวา 90°</button><button onclick="cmd({cmd:'rotate',deg:270})">ตั้ง หมุนซ้าย 270°</button>
+    <button onclick="cmd({cmd:'diag'})">เปิด/ปิดข้อมูลวินิจฉัยบนจอ</button><button onclick="cmd({cmd:'reload'})">รีโหลดจอ</button><button onclick="cmd({cmd:'clearcache'})">ล้างแคชจอ</button></div>
+</div>
+<table><thead><tr><th>จอ</th><th>เห็นล่าสุด</th><th>สถานะ</th><th>เบราว์เซอร์</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="/config.js"></script>
+<script src="/rt.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var P = {
+  mix: [ {type:"video",src:"/media/land-a.mp4",orient:"land"}, {type:"image",src:"/media/still-land.jpg",dur:5,orient:"land"}, {type:"video",src:"/media/land-b.mp4",orient:"land"},
+         {type:"video",src:"/media/port-a.mp4",orient:"port"}, {type:"image",src:"/media/still-port.jpg",dur:5,orient:"port"}, {type:"video",src:"/media/port-b.mp4",orient:"port"} ],
+  long: [ {type:"video",src:"/media/long-3min.mp4"} ],
+  hold: [ {type:"image",src:"/media/still-land.jpg",dur:0,orient:"land"}, {type:"image",src:"/media/still-port.jpg",dur:0,orient:"port"} ],
+  none: []
+};
+var screens = {};
+var rt = new RT(function (ev, p) { if (ev === "status") { p.seen = new Date(); screens[p.name] = p; render(); } }, function (s) { $("rts").textContent = s; });
+function cmd(o) { o.target = $("tgt").value; rt.broadcast("cmd", o); }
+function pl(k) { cmd({ cmd: "playlist", items: P[k] }); }
+function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+function render() {
+  var sel = $("tgt"), cur = sel.value; sel.innerHTML = '<option value="*">ทุกจอ</option>';
+  Object.keys(screens).forEach(function (n) { sel.innerHTML += '<option>' + esc(n) + '</option>'; }); sel.value = cur;
+  $("rows").innerHTML = Object.keys(screens).map(function (n) { var s = screens[n];
+    return "<tr><td><b>" + esc(n) + "</b><br>rot " + s.rot + " · boots " + s.boots + " · up " + s.uptimeMin + " นาที</td><td>" + s.seen.toLocaleTimeString("th-TH") +
+      "</td><td>" + esc(s.current) + "<br>plays " + s.plays + " · cache hit/miss " + s.cacheHits + "/" + s.cacheMiss + " · idb " + s.idb + " · secure " + s.secure +
+      " · caches " + s.cachesApi + " · quota " + s.quota + " · view " + s.view + "<br><span style='color:#fca5a5'>" + esc((s.errors || []).join(" | ")) +
+      "</span></td><td class='muted'>" + esc(s.ua) + "</td></tr>"; }).join("");
+}
+setInterval(render, 5000);
+</script>
+</body></html>
