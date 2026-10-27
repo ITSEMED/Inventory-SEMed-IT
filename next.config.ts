@@ -29,7 +29,7 @@ const SUPABASE_HOST = (() => {
   try { return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host || "*.supabase.co"; } catch { return "*.supabase.co"; }
 })();
 
-const csp = [
+const buildCsp = (o: { frameSrc: string; frameAncestors: string }) => [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${GOOGLE_MAPS.script}${isDev ? " 'unsafe-eval'" : ""}${__impeccableLiveDev}`,
   `style-src 'self' 'unsafe-inline' ${GOOGLE_MAPS.style}`,
@@ -48,16 +48,20 @@ const csp = [
   "worker-src 'self' blob:",
   // ปุ่ม "พิมพ์" โหลด PDF ที่สร้างเสร็จเข้า iframe แบบ blob: (printPdfBlob) — ไม่มี frame-src
   // จะ fallback ไป default-src 'self' ที่ไม่ครอบ blob: ทำให้กดพิมพ์แล้วไม่มีอะไรขึ้นมา
-  "frame-src 'self' blob:",
-  "frame-ancestors 'none'",
+  `frame-src ${o.frameSrc}`,
+  `frame-ancestors ${o.frameAncestors}`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
 ].join("; ");
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
-  { key: "X-Frame-Options", value: "DENY" },
+const csp = buildCsp({ frameSrc: "'self' blob:", frameAncestors: "'none'" });
+// หน้าเล่นจอประชาสัมพันธ์ /tv: สื่อประเภท "เว็บ" และ override ฝังเว็บภายนอกเต็มจอใน <iframe> (ไม่รู้โดเมนล่วงหน้า) จึงต้องเปิด
+// frame-src https: — ไม่เปิดให้ทั้งแอป (กฎรวมด้านล่างยกเว้น /tv) · media-src/img-src/connect-src ของ Supabase (วิดีโอ รูป XHR ดาวน์โหลดเข้าแคช
+// และ wss ของ Realtime) อยู่ในชุดเดิมครบแล้ว · ไม่ส่ง X-Frame-Options (ชุดคู่กับ frame-ancestors 'self' ไว้ฝังพรีวิวจากหน้าเดียวกันได้)
+const tvCsp = buildCsp({ frameSrc: "'self' blob: https:", frameAncestors: "'self'" });
+
+const commonHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // "camera=()" (วงเล็บว่าง) แปลว่า "ปฏิเสธทุก origin รวมทั้งตัวเอง" ไม่ใช่ "ไม่ได้กำหนด" — ค่าเดิมนี้
@@ -67,6 +71,13 @@ const securityHeaders = [
   // HSTS — บังคับ https (มีผลบน prod/https เท่านั้น เบราว์เซอร์เมิน header นี้บน http)
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Frame-Options", value: "DENY" },
+  ...commonHeaders,
+];
+const tvHeaders = [{ key: "Content-Security-Policy", value: tvCsp }, ...commonHeaders];
 
 const nextConfig: NextConfig = {
   // ไม่บอกคนนอกว่าใช้ Next.js (X-Powered-By)
@@ -100,7 +111,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // `(?!tv$)` ยกเว้นเฉพาะ /tv ตัวเดียว (/tv.apk, /tv/x, / และทุกเส้นทางอื่นยังเข้ากฎนี้) — ถ้าใช้ทั้งสองกฎกับ /tv
+      // header CSP จะซ้อนกัน 2 ชุดแล้วเบราว์เซอร์ใช้ชุดที่เข้มกว่า (frame-src https: ก็ไม่มีผล)
+      { source: "/((?!tv$).*)", headers: securityHeaders },
+      { source: "/tv", headers: tvHeaders },
       // โมเดล/ลายผิวของผังอาคาร 3 มิติ (public/models ~150 MB) — ค่าเริ่มต้นของ Vercel คือ max-age=0 ทุกครั้งที่เปิดผัง
       // เบราว์เซอร์จึงถามเซิร์ฟเวอร์ใหม่ทุกไฟล์ · ชื่อไฟล์ไม่มีเลขเวอร์ชัน จึงใช้ 1 วัน + ใช้ของเก่าต่อได้ระหว่างโหลดใหม่ 7 วัน (ไม่ใช่ immutable)
       { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },

@@ -1,0 +1,384 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // type เท่านั้น — ไฟล์นั้น server-only
+import { RtClient } from "@/lib/signage/rt-client";
+import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
+import {
+  type BootLog, cachePaths, msUntilNextReload, playlistSignature, recordFirstBeat,
+} from "@/lib/signage/tv-player.pure";
+import "./tv-player.css";
+
+// หน้าเล่นจอประชาสัมพันธ์ — พอร์ตจากชุดทดลอง docs/signage-spike (ทดสอบบนทีวี TCL จริง) กับดักที่คงไว้:
+// <video> ตัวเดียวสลับ src · ไม่มี fade · ไม่ใช้ Fullscreen API · หมุนด้วย CSS · แคชด้วย path · muted playsinline autoplay
+
+const LS_TOKEN = "semed-tv-token";
+const LS_MANIFEST = "semed-tv-manifest";
+const LS_BOOTLOG = "semed-tv-bootlog";
+const POLL_MS = 5 * 60_000;
+const BEAT_MS = 5 * 60_000;
+const PAIR_POLL_MS = 3_000;
+const MAX_TIMEOUT = 2_000_000_000;
+
+type View = "boot" | "pair" | "idle" | "video" | "image" | "web";
+type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown };
+
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ignore */ } };
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function bridge(): SemedTvBridge | null {
+  return (window as unknown as { SemedTV?: SemedTvBridge }).SemedTV ?? null;
+}
+function callBridge(name: keyof SemedTvBridge): string | null {
+  try { const f = bridge()?.[name]; return typeof f === "function" ? str(f.call(bridge())) : null; } catch { return null; }
+}
+
+export function TvPlayer() {
+  const [view, setView] = useState<View>("boot");
+  const [pairCode, setPairCode] = useState("");
+  const [orientation, setOrientation] = useState<Manifest["screen"]["orientation"]>("land");
+  const [logo, setLogo] = useState("/semed-logo.png");
+  const [status, setStatus] = useState("");
+  const [clock, setClock] = useState({ t: "", d: "" });
+  const [host, setHost] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+
+  // จอพัก: นาฬิกา + วันที่ (เวลาไทย) ให้คนเห็นว่าจอไม่ได้ค้าง
+  useEffect(() => {
+    const tick = () => {
+      const d = new Date();
+      try {
+        setClock({
+          t: d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" }),
+          d: d.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" }),
+        });
+      } catch { setClock({ t: `${d.getHours()}:${("0" + d.getMinutes()).slice(-2)}`, d: "" }); }
+    };
+    tick();
+    const h = setInterval(tick, 15_000);
+    return () => clearInterval(h);
+  }, []);
+
+  useEffect(() => {
+    let dead = false;
+    let token = lsGet(LS_TOKEN);
+    let manifest: Manifest | null = null;
+    let etag: string | null = null;
+    let sig = "";
+    let idx = 0;
+    let playGen = 0;
+    let playTimer: ReturnType<typeof setTimeout> | null = null;
+    let overrideTimer: ReturnType<typeof setTimeout> | null = null;
+    let currentMediaId: number | null = null;
+    let fetching = false;
+    let queued = false;
+    let pairing = false;
+    let store: MediaStore | null = null;
+    const urls = new Map<string, string>(); // path → object URL
+    const inflight = new Map<string, Promise<string>>();
+    let syncChain: Promise<void> = Promise.resolve();
+
+    const V = videoRef.current!, I = imgRef.current!, F = frameRef.current!;
+    setHost(window.location.host);
+
+    const stopMedia = () => {
+      playGen++;
+      if (playTimer) clearTimeout(playTimer);
+      playTimer = null;
+      try { V.pause(); } catch { /* ignore */ }
+      V.removeAttribute("src");
+      I.removeAttribute("src");
+      F.removeAttribute("src");
+      currentMediaId = null;
+    };
+
+    // ---------- แคช (key = path) ----------
+    const ensure = (path: string, url: string): Promise<string> => {
+      const have = urls.get(path);
+      if (have) return Promise.resolve(have);
+      const running = inflight.get(path);
+      if (running) return running;
+      const p = (async () => {
+        let blob = store ? await store.get(path) : null;
+        if (!blob) {
+          blob = await downloadBlob(url);
+          if (blob && store) await store.put(path, blob);
+        }
+        if (!blob) return url; // โหลดเข้าแคชไม่ได้ → เล่นสตรีมตรงจาก URL เซ็น (ดีกว่าจอดำ)
+        const o = URL.createObjectURL(blob);
+        urls.set(path, o);
+        return o;
+      })().finally(() => inflight.delete(path));
+      inflight.set(path, p);
+      return p;
+    };
+
+    const syncCache = (m: Manifest) => {
+      syncChain = syncChain.then(async () => {
+        if (!store || dead) return;
+        const want = cachePaths(m.items);
+        for (const k of await store.keys()) {
+          if (!want.includes(k)) {
+            await store.del(k);
+            const o = urls.get(k);
+            if (o) { URL.revokeObjectURL(o); urls.delete(k); }
+          }
+        }
+        const have = new Set(await store.keys());
+        for (const it of m.items) {
+          if (dead) return;
+          if (it.kind !== "web" && it.path && !have.has(it.path)) { await ensure(it.path, it.url); have.add(it.path); }
+        }
+      }).catch(() => { /* แคชพังต้องไม่ล้มการเล่น */ });
+    };
+
+    // ---------- เล่น ----------
+    const overrideActive = (m: Manifest) => {
+      const o = m.override;
+      if (!o) return false;
+      return !o.endsAt || Date.parse(o.endsAt) > Date.now();
+    };
+
+    const next = () => {
+      if (playTimer) clearTimeout(playTimer);
+      playTimer = null;
+      const m = manifest;
+      if (dead || !token || !m) return;
+      const gen = ++playGen;
+      if (overrideActive(m)) {
+        V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
+        if (F.getAttribute("src") !== m.override!.url) F.src = m.override!.url;
+        currentMediaId = null;
+        setView("web");
+        return;
+      }
+      const items = m.items;
+      if (!items.length) {
+        stopMedia();
+        setStatus("");
+        setView("idle");
+        return;
+      }
+      const it: ManifestItem = items[idx % items.length];
+      idx++;
+      if (it.kind === "web") {
+        V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
+        if (F.getAttribute("src") !== it.url) F.src = it.url;
+        currentMediaId = it.id;
+        setView("web");
+        if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(next, it.durationSec * 1000);
+        return;
+      }
+      F.removeAttribute("src");
+      setStatus("กำลังโหลดสื่อ…");
+      void ensure(it.path ?? `id:${it.id}`, it.url).then((u) => {
+        if (gen !== playGen || dead) return;
+        setStatus("");
+        currentMediaId = it.id;
+        if (it.kind === "video") {
+          I.removeAttribute("src");
+          V.loop = items.length === 1;
+          V.src = u;
+          setView("video");
+          const p = V.play();
+          if (p && p.catch) p.catch(() => { /* บล็อก autoplay → ลองรายการถัดไป */ if (gen === playGen) playTimer = setTimeout(next, 2000); });
+        } else {
+          V.pause(); V.removeAttribute("src");
+          I.src = u;
+          setView("image");
+          if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(next, it.durationSec * 1000); // null = ค้างภาพ
+        }
+      });
+    };
+    V.onended = next;
+    V.onerror = () => { const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
+
+    const applyManifest = (m: Manifest) => {
+      manifest = m;
+      setOrientation(m.screen.orientation);
+      if (m.idleLogoUrl) setLogo(m.idleLogoUrl);
+      syncCache(m);
+      if (overrideTimer) clearTimeout(overrideTimer);
+      overrideTimer = null;
+      if (m.override?.endsAt) {
+        const wait = Date.parse(m.override.endsAt) - Date.now() + 1500;
+        if (wait > 0 && wait < MAX_TIMEOUT) overrideTimer = setTimeout(() => void fetchManifest(), wait);
+      }
+      const nextSig = (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
+      if (nextSig !== sig || !m.items.length) {
+        sig = nextSig;
+        idx = 0;
+        next();
+      }
+    };
+
+    // ---------- เครือข่าย ----------
+    const resetToPairing = () => {
+      token = null; manifest = null; etag = null; sig = "";
+      lsSet(LS_TOKEN, null);
+      lsSet(LS_MANIFEST, null);
+      if (overrideTimer) clearTimeout(overrideTimer);
+      overrideTimer = null;
+      stopMedia();
+      for (const o of urls.values()) URL.revokeObjectURL(o);
+      urls.clear();
+      // จอนี้อาจถูกผูกกับจอใหม่ → ทิ้งไฟล์ในแคชเดิมทั้งหมด
+      syncChain = syncChain.then(async () => { if (store) for (const k of await store.keys()) await store.del(k); }).catch(() => {});
+      void pairLoop();
+    };
+
+    async function fetchManifest(): Promise<void> {
+      if (dead || !token) return;
+      if (fetching) { queued = true; return; }
+      fetching = true;
+      try {
+        const sentToken = token;
+        const r = await fetch("/api/signage/manifest", {
+          headers: { Authorization: `Bearer ${sentToken}`, ...(etag ? { "If-None-Match": etag } : {}) },
+          cache: "no-store",
+        });
+        if (dead || token !== sentToken) return;
+        if (r.status === 401) { resetToPairing(); return; }
+        if (r.status === 304 || !r.ok) return; // 5xx/อื่น ๆ → เล่นของเดิมต่อ ห้ามล้าง token
+        const m = (await r.json()) as Manifest;
+        etag = r.headers.get("ETag") ?? m.etag ?? null;
+        lsSet(LS_MANIFEST, JSON.stringify(m));
+        applyManifest(m);
+      } catch { /* ออฟไลน์ → เล่นของที่แคชไว้ต่อ */ } finally {
+        fetching = false;
+        if (queued) { queued = false; void fetchManifest(); }
+      }
+    }
+
+    async function beat(): Promise<void> {
+      if (dead || !token) return;
+      let bootLog: BootLog = {};
+      try { bootLog = JSON.parse(lsGet(LS_BOOTLOG) ?? "{}") as BootLog; } catch { /* ignore */ }
+      bootLog = recordFirstBeat(bootLog, new Date());
+      lsSet(LS_BOOTLOG, JSON.stringify(bootLog));
+      const autoStart = callBridge("autoStart");
+      const info = { appVersion: callBridge("version"), device: callBridge("device"), autoStart, bootLog };
+      const sentToken = token;
+      try {
+        const r = await fetch("/api/signage/beat", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${sentToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ mediaId: currentMediaId, info }),
+          cache: "no-store",
+        });
+        if (r.status === 401 && token === sentToken && !dead) resetToPairing();
+      } catch { /* ไม่มีเน็ต — รอบหน้า */ }
+    }
+
+    async function pairLoop(): Promise<void> {
+      if (pairing) return;
+      pairing = true;
+      try {
+        while (!dead && !token) {
+          let code = "", claim = "", expires = 0;
+          try {
+            const r = await fetch("/api/signage/pair", { method: "POST", cache: "no-store" });
+            if (!r.ok) { setView("pair"); await sleep(r.status === 429 ? 30_000 : 5_000); continue; }
+            const p = (await r.json()) as { code: string; claim: string; expiresAt: string };
+            code = p.code; claim = p.claim; expires = Date.parse(p.expiresAt);
+          } catch { setView("pair"); await sleep(5_000); continue; }
+          setPairCode(code);
+          setView("pair");
+          while (!dead) {
+            await sleep(PAIR_POLL_MS);
+            if (Date.now() >= expires) break; // หมดอายุ → ขอรหัสใหม่
+            try {
+              const r = await fetch(`/api/signage/pair?code=${encodeURIComponent(code)}&claim=${encodeURIComponent(claim)}`, { cache: "no-store" });
+              if (r.status === 404 || r.status === 410) break; // ทิ้งรหัสนี้ ขอใหม่
+              if (r.ok) {
+                const j = (await r.json()) as { status?: string; token?: string };
+                if (j.status === "paired" && j.token) {
+                  token = j.token;
+                  lsSet(LS_TOKEN, token);
+                  setPairCode("");
+                  setStatus("กำลังโหลดสื่อ…");
+                  setView("idle");
+                  void fetchManifest();
+                  void beat();
+                  return;
+                }
+              }
+            } catch { /* เครือข่ายสะดุด — poll ต่อ */ }
+          }
+        }
+      } finally { pairing = false; }
+    }
+
+    // ---------- เริ่มต้น ----------
+    const timers: ReturnType<typeof setInterval>[] = [];
+    let rt: RtClient | null = null;
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
+    void (async () => {
+      store = await openMediaStore();
+      if (dead) return;
+      if (!token) { setView("pair"); void pairLoop(); return; }
+      setView("idle");
+      // เปิดเครื่อง/ไม่มีเน็ต → เล่นรายการที่แคชไว้ก่อน แล้วค่อยถาม manifest ใหม่
+      try {
+        const saved = lsGet(LS_MANIFEST);
+        if (saved) applyManifest(JSON.parse(saved) as Manifest);
+      } catch { /* ignore */ }
+      void fetchManifest();
+      void beat();
+    })();
+
+    timers.push(setInterval(() => void fetchManifest(), POLL_MS));
+    timers.push(setInterval(() => void beat(), BEAT_MS));
+    reloadTimer = setTimeout(() => window.location.reload(), msUntilNextReload(new Date()));
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (url && key) rt = new RtClient({ url, key }, "signage", () => void fetchManifest());
+
+    return () => {
+      dead = true;
+      for (const t of timers) clearInterval(t);
+      if (reloadTimer) clearTimeout(reloadTimer);
+      if (playTimer) clearTimeout(playTimer);
+      if (overrideTimer) clearTimeout(overrideTimer);
+      rt?.close();
+      for (const o of urls.values()) URL.revokeObjectURL(o);
+    };
+  }, []);
+
+  const stageClass = "tvp-stage" + (orientation === "port_right" ? " r90" : orientation === "port_left" ? " r270" : "");
+
+  return (
+    <div className="tvp-root">
+      <div className={stageClass}>
+        {view === "pair" && (
+          <div className="tvp-screen">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="logo" src="/semed-logo.png" alt="SEMed" />
+            <div className="tvp-pair-title">เชื่อมต่อจอประชาสัมพันธ์</div>
+            <div className="tvp-code">{pairCode || "······"}</div>
+            <div className="tvp-pair-hint">ผู้ดูแลระบบกรอกรหัสนี้ที่เมนู จอประชาสัมพันธ์ ในระบบ SEMed Nexus</div>
+            <div className="tvp-host">{host ? `${host}/tv` : ""}</div>
+          </div>
+        )}
+        {view === "idle" && (
+          <div className="tvp-screen">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="logo" src={logo} alt="SEMed" />
+            <div className="tvp-clock">{clock.t}</div>
+            <div className="tvp-date">{clock.d}</div>
+            <div className="tvp-status">{status}</div>
+          </div>
+        )}
+        <video ref={videoRef} className={view === "video" ? "on" : ""} muted playsInline autoPlay />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={imgRef} className={"tvp-img" + (view === "image" ? " on" : "")} alt="" />
+        <iframe ref={frameRef} className={view === "web" ? "on" : ""} allow="autoplay; fullscreen" title="web" />
+      </div>
+    </div>
+  );
+}

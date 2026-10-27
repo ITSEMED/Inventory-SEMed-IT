@@ -1,0 +1,19 @@
+/* หน้าเล่น /tv — เต็มจอดำ ซ่อนเคอร์เซอร์ · ไม่ใช้ Fullscreen API และไม่มี transition (กับดักจากชุดทดลองบนทีวีจริง)
+   root เป็น fixed + z-index สูงสุด ครอบทุกอย่างที่ root layout ใส่มา (Toaster ฯลฯ) โดยไม่ต้องแตะ <html>/<body> */
+.tvp-root { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; cursor: none; font-family: Arial, "Noto Sans Thai", sans-serif; }
+.tvp-stage { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; }
+.tvp-stage.r90 { width: 100vh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
+.tvp-stage.r270 { width: 100vh; height: 100vw; transform-origin: top left; transform: translateY(100vh) rotate(-90deg); }
+.tvp-stage video, .tvp-stage .tvp-img, .tvp-stage iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; object-fit: contain; display: none; background: #000; }
+.tvp-stage .on { display: block; }
+
+.tvp-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f4f1e8 70%, #ece6d6 100%); color: #2f4a1e; text-align: center; }
+.tvp-screen .logo { display: block; width: auto; height: auto; max-width: 62%; max-height: 42%; object-fit: contain; }
+.tvp-clock { font-size: 6vmin; font-weight: 300; letter-spacing: 0.04em; }
+.tvp-date { font-size: 2.6vmin; color: #5b6b4f; margin-top: -2%; }
+.tvp-status { font-size: 2vmin; color: #8a957f; min-height: 1em; }
+
+.tvp-pair-title { font-size: 3.2vmin; font-weight: 600; }
+.tvp-code { font-size: 14vmin; font-weight: 700; letter-spacing: 0.18em; padding-left: 0.18em; font-variant-numeric: tabular-nums; font-family: "Courier New", monospace; }
+.tvp-pair-hint { font-size: 2.6vmin; color: #5b6b4f; max-width: 80%; line-height: 1.5; }
+.tvp-host { font-size: 2.4vmin; color: #2f4a1e; font-weight: 600; }

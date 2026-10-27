@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { backoffMs, cachePaths, canAutoStart, msUntilNextReload, playlistSignature, recordFirstBeat, thaiDayKey } from "./tv-player.pure";
+
+test("canAutoStart: ใช่เมื่อหน้าแรกของทีวี=ใช่ หรือสิทธิ์แสดงทับ=มี", () => {
+  assert.equal(canAutoStart("หน้าแรกของทีวี=ใช่ · สิทธิ์แสดงทับ=ไม่มี"), true);
+  assert.equal(canAutoStart("หน้าแรกของทีวี=ไม่ใช่ · สิทธิ์แสดงทับ=มี"), true);
+  assert.equal(canAutoStart("หน้าแรกของทีวี=ไม่ใช่ · สิทธิ์แสดงทับ=ไม่มี"), false);
+  assert.equal(canAutoStart(null), false);
+  assert.equal(canAutoStart(undefined), false);
+});
+
+test("thaiDayKey: 17:30 UTC เป็นวันถัดไปในไทย", () => {
+  assert.equal(thaiDayKey(new Date("2026-10-27T17:30:00Z")), "2026-10-28");
+  assert.equal(thaiDayKey(new Date("2026-10-27T16:59:00Z")), "2026-10-27");
+});
+
+test("msUntilNextReload: ก่อน/หลังตี 3 เวลาไทย", () => {
+  // 02:00 ไทย = 19:00 UTC ก่อนหน้า → อีก 1 ชม.
+  assert.equal(msUntilNextReload(new Date("2026-10-26T19:00:00Z")), 3600_000);
+  // 03:00 ไทยพอดี → รอบหน้าอีก 24 ชม.
+  assert.equal(msUntilNextReload(new Date("2026-10-26T20:00:00Z")), 86400_000);
+  // 10:00 ไทย → อีก 17 ชม.
+  assert.equal(msUntilNextReload(new Date("2026-10-27T03:00:00Z")), 17 * 3600_000);
+});
+
+test("recordFirstBeat: เก็บ beat แรกของวัน และตัดเหลือ 3 วัน", () => {
+  let log = recordFirstBeat(null, new Date("2026-10-24T01:00:00Z"));
+  log = recordFirstBeat(log, new Date("2026-10-24T05:00:00Z"));
+  assert.equal(log["2026-10-24"], "2026-10-24T01:00:00.000Z");
+  log = recordFirstBeat(log, new Date("2026-10-25T01:00:00Z"));
+  log = recordFirstBeat(log, new Date("2026-10-26T01:00:00Z"));
+  log = recordFirstBeat(log, new Date("2026-10-27T01:00:00Z"));
+  assert.deepEqual(Object.keys(log).sort(), ["2026-10-25", "2026-10-26", "2026-10-27"]);
+});
+
+test("playlistSignature ไม่ขึ้นกับ url เซ็นของไฟล์ แต่ขึ้นกับ url ของเว็บ", () => {
+  const a = [{ id: 1, kind: "video", path: "p/a.mp4", url: "https://x/a?t=1", durationSec: null }];
+  const b = [{ id: 1, kind: "video", path: "p/a.mp4", url: "https://x/a?t=2", durationSec: null }];
+  assert.equal(playlistSignature(a), playlistSignature(b));
+  const w1 = [{ id: 2, kind: "web", path: null, url: "https://a", durationSec: 10 }];
+  const w2 = [{ id: 2, kind: "web", path: null, url: "https://b", durationSec: 10 }];
+  assert.notEqual(playlistSignature(w1), playlistSignature(w2));
+});
+
+test("cachePaths: ไม่รวมเว็บ ไม่ซ้ำ", () => {
+  assert.deepEqual(cachePaths([
+    { kind: "video", path: "a" }, { kind: "image", path: "a" }, { kind: "web", path: null }, { kind: "image", path: "b" },
+  ]), ["a", "b"]);
+});
+
+test("backoffMs: เพดาน 60 วินาที", () => {
+  assert.equal(backoffMs(0), 5000);
+  assert.equal(backoffMs(2), 20000);
+  assert.equal(backoffMs(10), 60000);
+});

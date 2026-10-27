@@ -20,7 +20,7 @@
  */
 
 /** หัวข้อที่ยิง/ฟังได้ — เพิ่มใหม่ต้องเพิ่มที่นี่ที่เดียว */
-export type RefreshTopic = "repair-requests" | "repair-tickets" | "design-requests" | "ip-scanner";
+export type RefreshTopic = "repair-requests" | "repair-tickets" | "design-requests" | "ip-scanner" | "signage";
 
 /**
  * ชื่อ channel จริงบน Supabase Realtime
