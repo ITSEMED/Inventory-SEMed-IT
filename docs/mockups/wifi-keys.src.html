@@ -1,0 +1,403 @@
+<title>WiFi และรหัสอุปกรณ์ — แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สมุดกุญแจสาขา" — /network/wifi
+   งานของหน้า: IT ไปถึงสาขาแล้วต้องรู้ทันทีว่า "WiFi ที่นี่ชื่ออะไร รหัสอะไร" และ "เข้าหน้าตั้งค่าอุปกรณ์ตัวนี้ด้วย user/รหัสอะไร"
+   โครง: แถบบน (ค้นหาข้ามสาขา + ปุ่มหลัก) → ชิ้นสรุปกดกรอง → ซ้าย: รายชื่อสาขา · ขวา: แผ่นของสาขา (วง WiFi เป็นการ์ด + รหัสเข้าอุปกรณ์จากทะเบียน)
+   วง WiFi = ตารางใหม่ · รหัสเข้าอุปกรณ์ = ช่อง loginUser/loginPassEnc เดิมใน AssetNetworkDetail (ไม่สร้างที่เก็บซ้ำ)
+   รายชื่ออุปกรณ์ = ข้อมูลจริงจากทะเบียน 2569-10-27 · วง WiFi และรหัสทั้งหมด = สมมติ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 90ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ตัวย่อ class: nxwk- · เลย์เอาต์ใช้ @container ที่ราก .nxwk */
+.nxwk { container-type: inline-size; max-width: 1560px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nasx .nxwk h1 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.01em; }
+.nasx .nxwk h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nxwk .nx-seg button, .nxwk .nx-chip { min-height: 44px; }
+
+/* ── แถบบน ── */
+.nxwk-top { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.nxwk-top h1 { flex: 1 1 220px; }
+.nxwk-search { flex: 1 1 300px; display: flex; max-width: 520px; }
+.nasx .nxwk-search input { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxwk-search input::placeholder { color: var(--nx-muted); }
+.nasx .nxwk-solid { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; font-size: 14.5px; box-shadow: var(--nx-sh-btn); white-space: nowrap; }
+
+/* ── ชิ้นสรุป ── */
+.nxwk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.nasx .nxwk-tile { display: grid; gap: 4px; min-width: 0; min-height: 88px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); text-align: left; color: var(--nx-text); box-shadow: inset 0 1px 0 var(--nx-top-hi); }
+.nasx .nxwk-tile[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--nx-text); }
+.nxwk-tile b { font-size: 30px; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.nxwk-tile span { font-size: 13.5px; color: var(--nx-soft); }
+.nxwk-tile.warn b { color: var(--nx-warn); }
+
+/* ── สาขา + แผ่น ── */
+.nxwk-main { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.nxwk-rail { display: grid; gap: 6px; position: sticky; top: 12px; }
+.nasx .nxwk-br { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; min-height: 64px; padding: 10px 16px; border-radius: 16px; border: 1px solid transparent; text-align: left; color: var(--nx-text); }
+.nasx .nxwk-br:hover { background: rgb(var(--nx-w) / 0.05); }
+.nasx .nxwk-br[aria-current="true"] { background: var(--nx-surface); border-color: var(--nx-line-hi); box-shadow: var(--nx-sh-1); }
+.nxwk-br b { font-weight: 500; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxwk-br small { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+.nxwk-br em { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-size: 13px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--nx-warn) 16%, transparent); color: var(--nx-text); }
+@container (max-width: 900px) {
+  .nxwk-main { grid-template-columns: minmax(0, 1fr); }
+  .nxwk-rail { position: static; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .nasx .nxwk-br { flex: none; min-width: 150px; border-color: var(--nx-line); }
+}
+
+.nxwk-sheet { display: grid; gap: 18px; min-width: 0; }
+.nxwk-sheet + .nxwk-sheet { padding-top: 22px; border-top: 1px dashed var(--nx-line-hi); }
+.nxwk-sh-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.nasx .nxwk-sh-head h3 { margin: 0; font-size: 20px; font-weight: 400; }
+.nxwk-sh-head span { font-size: 13.5px; color: var(--nx-muted); font-family: var(--nx-mono); }
+.nxwk-sec-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* การ์ดวง WiFi */
+.nxwk-nets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.nxwk-net { display: grid; gap: 12px; min-width: 0; padding: 18px; border-radius: 20px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); }
+.nxwk-net-top { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; min-width: 0; }
+.nxwk-ssid { min-width: 0; }
+.nxwk-ssid b { display: block; font-family: var(--nx-mono); font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.nxwk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.nxwk-tag { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); white-space: nowrap; }
+.nxwk-tag.guest { border-color: color-mix(in srgb, var(--nx-info) 50%, transparent); background: color-mix(in srgb, var(--nx-info) 12%, transparent); color: var(--nx-text); }
+.nxwk-pw { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 14px; border-radius: 14px; background: rgb(var(--nx-w) / 0.05); border: 1px solid var(--nx-line); }
+.nxwk-pw code { flex: 1 1 auto; min-width: 0; font-family: var(--nx-mono); font-size: 15px; overflow-wrap: anywhere; letter-spacing: 0.02em; }
+.nxwk-pw code.mask { color: var(--nx-muted); letter-spacing: 0.18em; white-space: nowrap; overflow: hidden; }
+.nasx .nxwk-ib { flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 13.5px; color: var(--nx-text); }
+.nasx .nxwk-ib:hover { background: rgb(var(--nx-w) / 0.08); }
+.nxwk-net-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--nx-muted); }
+.nxwk-age { min-width: 0; line-height: 1.5; }
+.nxwk-age.old { color: var(--nx-warn); font-weight: 500; }
+.nxwk-net-foot .nx-chip { flex: none; }
+.nxwk-note { font-size: 13.5px; color: var(--nx-soft); line-height: 1.5; }
+.nasx .nxwk-add { display: grid; place-items: center; min-height: 160px; border-radius: 20px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxwk-add:hover { background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); }
+
+/* รายการอุปกรณ์ */
+.nxwk-filt { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.nxwk-filt .nx-chip { flex: none; }
+.nasx .nxwk-filt .nx-chip[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxwk-list { border-radius: 20px; border: 1px solid var(--nx-line); background: var(--nx-surface); overflow: hidden; box-shadow: var(--nx-sh-1); }
+.nxwk-head, .nxwk-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1.4fr) 92px; gap: 4px 14px; align-items: center; padding: 10px 18px; }
+.nxwk-head { font-size: 13px; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); min-height: 44px; }
+.nxwk-row { min-height: 64px; border-top: 1px solid var(--nx-line); }
+.nxwk-row:first-of-type { border-top: 0; }
+.nxwk-row > span { min-width: 0; }
+.nxwk-two b { display: block; font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxwk-two small { display: block; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxwk-mono { font-family: var(--nx-mono); font-size: 14px; }
+.nasx a.nxwk-ip { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 3px; }
+.nxwk-none { color: var(--nx-muted); font-size: 13.5px; }
+.nxwk-row .nxwk-pw { padding: 2px 2px 2px 10px; border-radius: 12px; }
+.nxwk-row .nxwk-pw code { font-size: 14px; }
+.nxwk-miss { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-warn); }
+.nxwk-miss i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); }
+.nxwk-act { display: flex; justify-content: flex-end; }
+.nxwk-pager { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxwk-empty { padding: 26px 18px; font-size: 14px; color: var(--nx-muted); }
+@container (max-width: 760px) {
+  .nxwk-head { display: none; }
+  .nxwk-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "dev act" "loc loc" "ip user" "pw pw"; gap: 6px 12px; padding: 14px 16px; }
+  .nxwk-row .c-dev { grid-area: dev; } .nxwk-row .c-loc { grid-area: loc; } .nxwk-row .c-ip { grid-area: ip; }
+  .nxwk-row .c-user { grid-area: user; text-align: right; } .nxwk-row .c-pw { grid-area: pw; } .nxwk-row .c-act { grid-area: act; }
+  .c-loc { font-size: 13.5px; color: var(--nx-soft); }
+}
+.nxwk-foot { font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+
+/* ── หน้าต่าง (ในแอปจริงอยู่นอก .nasx ใช้ token กลาง) ── */
+.nxwk-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.55); }
+.nxwk-dlg { width: min(100%, 880px); max-height: calc(100vh - 32px); overflow: auto; border-radius: 24px; background: var(--nx-surface-solid, var(--page-bg)); border: 1px solid var(--nx-line-hi); box-shadow: 0 30px 80px rgb(0 0 0 / 0.45); padding: 26px; display: grid; gap: 18px; }
+.nxwk-dlg.sm { width: min(100%, 520px); }
+.nxwk-dlg-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.nasx .nxwk-dlg h3 { margin: 0; font-size: 19px; font-weight: 500; }
+.nxwk-dlg-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxwk-qr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 720px) { .nxwk-qr-body { grid-template-columns: minmax(0, 1fr); } }
+.nxwk-fields { display: grid; gap: 14px; }
+.nxwk-field { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxwk-field input, .nasx .nxwk-field select, .nasx .nxwk-field textarea { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nasx .nxwk-field textarea { padding: 10px 14px; min-height: 72px; resize: vertical; }
+.nxwk-check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 14px; color: var(--nx-text); }
+.nxwk-check input { width: 20px; height: 20px; }
+.nxwk-check small { color: var(--nx-muted); font-size: 13px; }
+.nxwk-dlg-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; position: sticky; bottom: -26px; margin: 0 -26px -26px; padding: 14px 26px; background: var(--nx-surface-solid, var(--page-bg)); border-top: 1px solid var(--nx-line); }
+.nxwk-hint { font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; }
+
+/* การ์ดพิมพ์ — กระดาษขาวเสมอ (QR ต้องดำบนขาว) */
+.nxwk-card { justify-self: center; width: min(100%, 320px); aspect-ratio: 105 / 148; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 22px 20px; border-radius: 10px; background: #fff; color: #111; box-shadow: 0 8px 30px rgb(0 0 0 / 0.25); font-family: "Noto Sans Thai", "Geist", sans-serif; text-align: center; }
+.nxwk-card.a4 { aspect-ratio: 210 / 297; }
+.nxwk-card h4 { margin: 0; font-size: 19px; font-weight: 600; }
+.nxwk-card .sub { font-size: 13px; color: #555; }
+.nxwk-card svg { width: 78%; justify-self: center; align-self: center; }
+.nxwk-card dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; text-align: left; font-size: 13.5px; }
+.nxwk-card dt { color: #666; } .nxwk-card dd { margin: 0; font-family: "Geist Mono", monospace; overflow-wrap: anywhere; }
+
+.nxwk-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; padding: 12px 18px; border-radius: 14px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); }
+</style>
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A "สมุดกุญแจสาขา"</b> · รายชื่ออุปกรณ์เป็นข้อมูลจริงจากทะเบียน (หมวด 10–13 ที่ใช้งานอยู่ ตัด Patch panel/ที่จัดสายที่ไม่มีหน้าล็อกอินออก) · วง WiFi และรหัสทั้งหมดสมมติ · QR ในแบบเป็นภาพจำลอง ของจริงสแกนเข้า WiFi ได้ · ลองกด: แสดงรหัส · QR · บันทึกรหัสอุปกรณ์ (ติ๊ก "ใช้กับรุ่นเดียวกัน") · ค้นหา "Reyee" หรือ "Guest"</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx mk-wrap">
+    <div class="nxwk nx-enter">
+      <div class="nxwk-top">
+        <h1>WiFi และรหัสอุปกรณ์</h1>
+        <label class="nxwk-search"><span class="nx-sr">ค้นหาทุกสาขา</span><input type="search" id="q" placeholder="ค้นหาทุกสาขา: ชื่อวง WiFi, รุ่น, IP, รหัสทรัพย์สิน"></label>
+        <button type="button" class="nx-chip" id="temp-qr">สร้าง QR ชั่วคราว</button>
+        <button type="button" class="nxwk-solid" id="add-net">เพิ่มวง WiFi</button>
+      </div>
+      <div class="nxwk-sum" id="sum" role="group" aria-label="สรุป กดเพื่อกรอง"></div>
+      <div class="nxwk-main">
+        <nav class="nxwk-rail" id="rail" aria-label="สาขา"></nav>
+        <div id="sheets"></div>
+      </div>
+      <p class="nxwk-foot">กดแสดงหรือคัดลอกรหัสทุกครั้ง ระบบบันทึกชื่อผู้ดูไว้ใน Audit log · ผู้ที่ไม่มีสิทธิ์ดูรหัสจะเห็นเฉพาะชื่อวงและรายชื่ออุปกรณ์ · รหัสที่แสดงจะซ่อนเองใน 30 วินาที</p>
+    </div>
+    <div id="dlg"></div>
+    <div class="nxwk-toast" id="toast" role="status" hidden></div>
+  </div>
+</div>
+<script>
+const R=document.documentElement,$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TODAY=new Date("2026-10-27");
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const thDate=iso=>{const d=new Date(iso);return `${d.getDate()} ${MON[d.getMonth()]} ${String(d.getFullYear()+543).slice(2)}`};
+const months=iso=>{const d=new Date(iso);return (TODAY.getFullYear()-d.getFullYear())*12+TODAY.getMonth()-d.getMonth()};
+const ageTxt=m=>m<1?"ไม่ถึงเดือน":m<12?`${m} เดือน`:`${Math.floor(m/12)} ปี${m%12?` ${m%12} เดือน`:""}`;
+const BR=[
+ {code:"HOSPITAL",name:"โรงพยาบาลซีเมดลีฟวิ่งแคร์",short:"โรงพยาบาล"},
+ {code:"SCHOOL",name:"โรงเรียนซีเมดการบริบาล",short:"โรงเรียน"},
+ {code:"NAWANAKORN",name:"คลินิกสาขานวนคร",short:"นวนคร"},
+ {code:"RJN",name:"คลินิกโรจนะ",short:"โรจนะ"},
+ {code:"LKB",name:"คลินิกลาดกระบัง",short:"ลาดกระบัง"},
+ {code:"TIWANON9",name:"คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์",short:"ติวานนท์"},
+ {code:"KINGKAEW",name:"คลินิกสาขากิ่งแก้ว",short:"กิ่งแก้ว"}];
+let NID=1;
+const NETS=[
+ ["HOSPITAL","SEMED-Staff","WPA2","Sm#Staff2567!",0,0,"2024-11-04","พนักงานทุกอาคาร 111/115/123 · ส่งผ่าน Ruijie Cloud"],
+ ["HOSPITAL","SEMED-Guest","WPA2","welcome2569",1,0,"2026-09-01","ผู้ป่วยและญาติ · เปลี่ยนทุกเดือน ติดป้ายที่เคาน์เตอร์"],
+ ["HOSPITAL","SEMED-IoT","WPA2","iot-8Hq2-Lx",0,1,"2023-05-15","เครื่องสแกนนิ้ว ทีวี เครื่องพิมพ์ฉลาก — ซ่อนชื่อวง"],
+ ["SCHOOL","SEMED-School","WPA2","School@6801",0,0,"2025-06-02",""],
+ ["SCHOOL","SEMED-School-Guest","WPA2","learn2568",1,0,"2025-06-02","ห้องเรียนรวม ชั้น 2"],
+ ["NAWANAKORN","SEMED-NWN","WPA2","Nwn!clinic24",0,0,"2024-02-20",""],
+ ["RJN","SEMED-RJN","WPA3","Rjn-2025-ok",0,0,"2025-01-10",""],
+ ["LKB","SEMED-LKB","WPA2","Lkb#Staff25",0,0,"2025-03-18","AP Reyee 4 ตัว ตั้งผ่าน Reyee app"],
+ ["LKB","SEMED-LKB-Guest","ไม่มีรหัส","",1,0,"2025-03-18","หน้าเคาน์เตอร์ ไม่ต้องใส่รหัส"],
+ ["KINGKAEW","SEMED-KK","WPA2","Kk-clinic-2566",0,0,"2023-08-01",""],
+].map(r=>({id:NID++,br:r[0],ssid:r[1],sec:r[2],pw:r[3],guest:!!r[4],hidden:!!r[5],changed:r[6],note:r[7]}));
+/* อุปกรณ์จริงจากทะเบียน: [สาขา, กลุ่ม, รหัส, ชนิด, ยี่ห้อ, รุ่น, ชื่อ, ที่ตั้ง, IP, มีรหัสแล้ว] */
+const G={fw:"ไฟร์วอลล์ / เราเตอร์",sw:"สวิตช์",ap:"Access Point",ac:"สแกนนิ้ว / ประตู",cam:"กล้อง"};
+const RAW=[
+ ["HOSPITAL","fw","13001","Firewall","Fortinet","FortiGate 121G","","ห้องเซิร์ฟเวอร์ อาคาร 115","192.168.1.1",0],
+ ["HOSPITAL","sw","13002","Switch POE","Ruijie","RG-NBS3100-24GSFP-P","","อาคาร 123 ชั้น 1","192.168.1.56",1],
+ ["HOSPITAL","sw","13003","Switch POE","Ruijie","RG-NBS3100-24GSFP-P","","","",0],
+ ["HOSPITAL","fw","13004","Router 4G","Dlink","DWR-M955X","","หน้างาน","",0],
+ ["HOSPITAL","fw","13005","Router 4G","Dlink","DWR-M955X","","หน้างาน","",0],
+ ["HOSPITAL","fw","13006","Router 4G","Dlink","DWR-M955X","","หน้างาน","",0],
+ ["HOSPITAL","fw","13007","Router 4G","Dlink","DWR-M955X","","หน้างาน","",0],
+ ["HOSPITAL","sw","13008","Switch Non-POE","TP-Link","TL-SG108","","อาคาร 115 ชั้น 4","",0],
+ ["HOSPITAL","fw","13012","Router 4G","TP-Link","ER706W-4G","","อาคาร 115 ชั้น 3","",0],
+ ["HOSPITAL","fw","13016","Router","3BB","","Router 3BB","อาคาร 115 ชั้น 3","",0],
+ ["HOSPITAL","fw","13020","Router 4G","D-Link","DWR-M975X","","อาคาร 111 ชั้น 1","",1],
+ ["HOSPITAL","fw","13021","Router 4G","D-Link","DWR-M975X","","อาคาร 111 ชั้น 1","",1],
+ ...[["1002","MultiBio 800","A303","อาคาร 115 IT","192.168.1.84"],["1003","MultiBio 800","A305","อาคาร 115 ชั้น 3","192.168.1.82"],["1004","MultiBio 800","A304","ห้องเซิร์ฟเวอร์ อาคาร 115","192.168.1.85"],["1006","MultiBio 800","A306","อาคาร 115 FL3(Auto)","192.168.1.83"],["1007","MultiBio 800","A101","อาคาร 115 CCTV","192.168.1.80"],["1008","MultiBio 800","A102","อาคาร 115 ชั้น 1","192.168.1.81"],["1010","F20","A307","อาคาร 111 ชั้น 2","192.168.1.94"],["1011","F20","FG3","อาคาร 115",""],["1012","SF300","Maindoor (111)","อาคาร 111","192.168.1.95"],["1014","SF400","Door (123)","อาคาร 123","192.168.1.90"],["1015","F20","A301","อาคาร 115 MD","192.168.1.93"],["1016","F20","A302","อาคาร 115 Document","192.168.1.88"],["1017","Senseface 4A","LAB Main (111)","อาคาร 111 LAB","192.168.1.96"],["1018","F20","MT","อาคาร 115 ชั้น 5","192.168.1.89"]].map(a=>["HOSPITAL","ac",a[0],"Access Control","ZKTeco",a[1],a[2],a[3],a[4],0]),
+ ...[["11001","AP720-L","111-FL1-01","อาคาร 111 ชั้น 1"],["11002","AP720-L","111-FL1-02","อาคาร 111 ชั้น 1"],["11003","AP720-L","111-FL2-01","อาคาร 111 ชั้น 2"],["11004","AP720-L","111-FL2-02","อาคาร 111 ชั้น 2"],["11005","AP720-L","","อาคาร 123 ชั้น 1"],["11006","AP720-L","","อาคาร 123 ชั้น 1"],["11007","AP130","","อาคาร 123 ชั้น 2"],["11008","AP130","","อาคาร 123 ชั้น 2"]].map(a=>["HOSPITAL","ap",a[0],"Access Point","Ruijie",a[1],a[2],a[3],"",0]),
+ ...Array.from({length:19},(_,i)=>{const n=i+1,fl=n<=5?1:n<=9?2:n<=12?3:n<=15?4:5;return["HOSPITAL","ap",String(11009+i),"Access Point","Reyee","RAP2260(G)",`FL${fl}-${String(n).padStart(2,"0")}`,`อาคาร 115 ชั้น ${fl}`,`192.168.1.${30+i}`,0]}),
+ ["HOSPITAL","ap","11027","Access Point","Reyee","RAP6260(G)","FLR-19","อาคาร 115 ดาดฟ้า","192.168.1.48",0],
+ ["LKB","ac","1019","Access Control","ZKTeco","Senseface 2A","","","192.168.1.9",0],
+ ...[1,2,3,4].map(i=>["LKB","ap",String(11027+i),"Access Point","Reyee","RG-RAP72",`AP-0${i}`,"",`192.168.1.${10+i}`,0]),
+ ...Array.from({length:10},(_,i)=>["LKB","cam",String(12001+i).padStart(5,"0"),"กล้อง","Hik vision","NK42W0H","","","",0]),
+ ["LKB","cam","12011","กล้อง","Tiandy","TC-C35MS","","","",0],["LKB","cam","12012","กล้อง","Tiandy","TC-C35MS","","","",0],
+ ["LKB","sw","13009","Switch Non-POE","Rujie","RG-ES216GC-V2","","","",0],
+ ["LKB","sw","13010","Switch POE","Rujie","RG-NBS3100-8GT2SFP-P-V2","","","",0],
+ ["LKB","sw","13011","Switch POE","Dlink","DES-F1006P-E","","","",0],
+];
+const DEV=RAW.map(r=>({br:r[0],g:r[1],id:r[2],type:r[3],brand:r[4],model:r[5],name:r[6],loc:r[7],ip:r[8],has:!!r[9],user:r[9]?"admin":"",pw:r[9]?"Rj-"+r[2]+"-x7":""}));
+const st={br:"HOSPITAL",q:"",tile:null,g:"all",page:1,shown:new Set(),dlg:null};
+const PER=10;
+const isOld=n=>n.sec!=="ไม่มีรหัส"&&months(n.changed)>=12;
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function reveal(key){st.shown.add(key);toast("แสดงรหัสแล้ว · บันทึกชื่อผู้ดูไว้ใน Audit log");setTimeout(()=>{st.shown.delete(key);render()},30000);render()}
+function match(s){return !st.q||s.toLowerCase().includes(st.q.toLowerCase())}
+const netHit=n=>match([n.ssid,n.note,n.sec].join(" "))&&(st.tile!=="old"||isOld(n));
+const devHit=d=>match([d.id,d.type,d.brand,d.model,d.name,d.loc,d.ip].join(" "))&&(st.tile!=="miss"||!d.has);
+
+function renderSum(){
+  const old=NETS.filter(isOld).length,miss=DEV.filter(d=>!d.has).length;
+  $("sum").innerHTML=[
+    ["all",NETS.length,`วง WiFi ทั้งหมด ${BR.filter(b=>NETS.some(n=>n.br===b.code)).length} สาขา`,""],
+    ["old",old,"รหัส WiFi ใช้มาเกิน 1 ปี","warn"],
+    ["miss",miss,`อุปกรณ์ยังไม่ได้บันทึกรหัส จาก ${DEV.length}`,"warn"],
+  ].map(([k,v,l,c])=>`<button type="button" class="nxwk-tile ${c}" data-tile="${k}" aria-pressed="${st.tile===k||(k==="all"&&!st.tile)}"><b>${v}</b><span>${l}</span></button>`).join("");
+}
+function renderRail(){
+  $("rail").innerHTML=BR.map(b=>{
+    const nets=NETS.filter(n=>n.br===b.code),devs=DEV.filter(d=>d.br===b.code);
+    const hits=st.tile==="old"?nets.filter(isOld).length:st.tile==="miss"?devs.filter(d=>!d.has).length:0;
+    return `<button type="button" class="nxwk-br" data-br="${b.code}" aria-current="${!st.q&&st.br===b.code}"><b>${esc(b.short)}</b><small>${nets.length} วง · ${devs.length} อุปกรณ์</small>${hits?`<em>${hits}</em>`:""}</button>`}).join("");
+}
+function pwBox(key,pw,label){
+  if(!pw)return `<span class="nxwk-none">ไม่มีรหัส</span>`;
+  const on=st.shown.has(key);
+  return `<div class="nxwk-pw"><code class="${on?"":"mask"}">${on?esc(pw):"••••••••"}</code><button type="button" class="nxwk-ib" data-rev="${key}" aria-label="${on?"ซ่อน":"แสดง"}รหัสของ ${esc(label)}">${on?"ซ่อน":"แสดง"}</button><button type="button" class="nxwk-ib" data-copy="${key}" aria-label="คัดลอกรหัสของ ${esc(label)}">คัดลอก</button></div>`;
+}
+function netCard(n){
+  const m=months(n.changed),old=isOld(n);
+  return `<article class="nxwk-net" aria-label="วง ${esc(n.ssid)}">
+    <div class="nxwk-net-top"><div class="nxwk-ssid"><b>${esc(n.ssid)}</b><div class="nxwk-tags"><span class="nxwk-tag">${n.sec}</span>${n.guest?`<span class="nxwk-tag guest">วงแขก</span>`:""}${n.hidden?`<span class="nxwk-tag">ซ่อนชื่อวง</span>`:""}</div></div>
+    <button type="button" class="nxwk-ib" data-edit-net="${n.id}" aria-label="แก้ไขวง ${esc(n.ssid)}">แก้ไข</button></div>
+    ${pwBox("n"+n.id,n.pw,n.ssid)}
+    ${n.note?`<div class="nxwk-note">${esc(n.note)}</div>`:""}
+    <div class="nxwk-net-foot"><span class="nxwk-age ${old?"old":""}">${n.sec==="ไม่มีรหัส"?"วงเปิด":`เปลี่ยนรหัส ${thDate(n.changed)} · ${ageTxt(m)}${old?" — ควรเปลี่ยน":""}`}</span>
+    <button type="button" class="nx-chip" data-qr="${n.id}">QR</button></div></article>`;
+}
+function devRows(list){
+  if(!list.length)return `<div class="nxwk-empty">${st.q||st.tile||st.g!=="all"?"ไม่มีอุปกรณ์ที่ตรงกับตัวกรอง":"ทะเบียนยังไม่มีอุปกรณ์เครือข่ายของสาขานี้ — เพิ่มที่ทะเบียนอุปกรณ์หมวด 10–13 แล้วจะขึ้นที่นี่เอง"}</div>`;
+  return list.map(d=>{const label=`${d.brand} ${d.model||d.name} (${d.id})`;return `<div class="nxwk-row" role="row">
+    <span class="c-dev nxwk-two" role="cell"><b>${esc(d.brand)} ${esc(d.model||d.name)}</b><small>${esc(d.id)} · ${esc(d.type)}${d.name&&d.model?" · "+esc(d.name):""}</small></span>
+    <span class="c-loc" role="cell">${esc(d.loc)||'<span class="nxwk-none">—</span>'}</span>
+    <span class="c-ip" role="cell">${d.ip?`<a class="nxwk-ip nxwk-mono" href="#" aria-label="เปิดหน้าตั้งค่าของ ${esc(label)} ที่ ${d.ip}">${d.ip}</a>`:'<span class="nxwk-none">ไม่มี IP</span>'}</span>
+    <span class="c-user nxwk-mono" role="cell">${d.has?esc(d.user):""}</span>
+    <span class="c-pw" role="cell">${d.has?pwBox("d"+d.id,d.pw,label):`<span class="nxwk-miss"><i aria-hidden="true"></i>ยังไม่ได้บันทึก</span>`}</span>
+    <span class="c-act nxwk-act" role="cell"><button type="button" class="nx-chip" data-dev="${d.id}" aria-label="${d.has?"แก้รหัส":"บันทึกรหัส"}ของ ${esc(label)}">${d.has?"แก้ไข":"บันทึก"}</button></span></div>`}).join("");
+}
+function sheet(b,multi){
+  const nets=NETS.filter(n=>n.br===b.code&&netHit(n));
+  let devs=DEV.filter(d=>d.br===b.code&&devHit(d));
+  const groups=[...new Set(DEV.filter(d=>d.br===b.code).map(d=>d.g))];
+  if(!multi&&st.g!=="all")devs=devs.filter(d=>d.g===st.g);
+  const pages=Math.max(1,Math.ceil(devs.length/PER)),pg=multi?1:Math.min(st.page,pages);
+  const shown=multi?devs:devs.slice((pg-1)*PER,pg*PER);
+  return `<section class="nxwk-sheet" aria-label="${esc(b.name)}">
+    <div class="nxwk-sh-head"><h3>${esc(b.name)}</h3><span>${b.code}</span></div>
+    ${multi&&!nets.length?"":`<div class="nxwk-sec-head"><h2>วง WiFi</h2></div>
+    <div class="nxwk-nets">${nets.map(netCard).join("")}${multi?"":`<button type="button" class="nxwk-add" data-add="${b.code}">+ เพิ่มวง WiFi ของ${esc(b.short)}</button>`}</div>`}
+    ${multi&&!devs.length?"":`<div class="nxwk-sec-head"><h2>รหัสเข้าอุปกรณ์ · จากทะเบียน</h2></div>
+    ${!multi&&groups.length>1?`<div class="nxwk-filt" role="group" aria-label="กลุ่มอุปกรณ์"><button type="button" class="nx-chip" data-g="all" aria-pressed="${st.g==="all"}">ทั้งหมด</button>${groups.map(g=>`<button type="button" class="nx-chip" data-g="${g}" aria-pressed="${st.g===g}">${G[g]}</button>`).join("")}</div>`:""}
+    <div class="nxwk-list" role="table" aria-label="อุปกรณ์ของ${esc(b.short)}">
+      ${devs.length?`<div class="nxwk-head" role="row"><span role="columnheader">อุปกรณ์</span><span role="columnheader">ที่ตั้ง</span><span role="columnheader">IP</span><span role="columnheader">ชื่อผู้ใช้</span><span role="columnheader">รหัสผ่าน</span><span role="columnheader"></span></div>`:""}
+      ${devRows(shown)}
+      ${pages>1?`<div class="nxwk-pager"><span>${(pg-1)*PER+1}–${Math.min(pg*PER,devs.length)} จาก ${devs.length}</span><span style="display:flex;gap:8px"><button type="button" class="nx-chip" data-pg="-1" ${pg<=1?"disabled":""}>ก่อนหน้า</button><button type="button" class="nx-chip" data-pg="1" ${pg>=pages?"disabled":""}>ถัดไป</button></span></div>`:""}
+    </div>`}
+  </section>`;
+}
+function render(){
+  renderSum();renderRail();
+  if(st.q){const bs=BR.filter(b=>NETS.some(n=>n.br===b.code&&netHit(n))||DEV.some(d=>d.br===b.code&&devHit(d)));
+    $("sheets").innerHTML=bs.length?bs.map(b=>sheet(b,true)).join(""):`<div class="nxwk-empty">ไม่พบ "${esc(st.q)}" ในทุกสาขา</div>`;}
+  else $("sheets").innerHTML=sheet(BR.find(b=>b.code===st.br),false);
+  renderDlg();
+}
+/* QR จำลอง (ของจริงใช้ไลบรารี qrcode กับข้อความ WIFI:T:…;S:…;P:…;H:…;;) */
+function qrSvg(text){const n=29;let s=7;for(const c of text)s=(s*31+c.charCodeAt(0))>>>0;const rnd=()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296};let r="";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=(x<8&&y<8)||(x>n-9&&y<8)||(x<8&&y>n-9);if(!f&&rnd()<0.5)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+  const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;
+  return `<svg viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges" role="img" aria-label="QR สำหรับเชื่อมต่อ WiFi"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><g fill="#000">${r}${fin(0,0)}${fin(n-7,0)}${fin(0,n-7)}</g></svg>`}
+function renderDlg(){
+  const d=st.dlg;if(!d){$("dlg").innerHTML="";return}
+  if(d.kind==="qr"){
+    const n=d.temp?d.f:NETS.find(x=>x.id===d.id),br=BR.find(b=>b.code===n.br);
+    $("dlg").innerHTML=`<div class="nxwk-scrim" data-close><div class="nxwk-dlg" role="dialog" aria-modal="true" aria-labelledby="qr-t">
+      <div class="nxwk-dlg-head"><div><h3 id="qr-t">${d.temp?"สร้าง QR ชั่วคราว":"QR ของวง "+esc(n.ssid)}</h3><p>${d.temp?"ไม่บันทึกลงระบบ ใช้ครั้งเดียวแล้วทิ้ง":"การเปิดหน้าต่างนี้นับเป็นการดูรหัส · บันทึกใน Audit log"}</p></div><button type="button" class="nxwk-ib" data-x aria-label="ปิดหน้าต่าง QR">ปิด</button></div>
+      <div class="nxwk-qr-body">
+        <div class="nxwk-fields">
+          ${d.temp?`<label class="nxwk-field">ชื่อวง (SSID)<input id="t-ssid" value="${esc(n.ssid)}"></label>
+          <label class="nxwk-field">ความปลอดภัย<select id="t-sec">${["WPA2","WPA3","ไม่มีรหัส"].map(x=>`<option ${x===n.sec?"selected":""}>${x}</option>`).join("")}</select></label>
+          <label class="nxwk-field">รหัสผ่าน<input id="t-pw" value="${esc(n.pw)}"></label>
+          <label class="nxwk-check"><input type="checkbox" id="t-hid" ${n.hidden?"checked":""}>ซ่อนชื่อวง</label>`:
+          `<div class="nxwk-hint">${esc(br.name)} · ${n.sec}${n.hidden?" · ซ่อนชื่อวง (QR ใส่ H:true ให้มือถือหาเจอ)":""}</div>`}
+          <label class="nxwk-check"><input type="checkbox" id="q-showpw" ${d.showPw?"checked":""}>พิมพ์รหัสบนการ์ดด้วย <small>สำหรับเครื่องที่สแกน QR ไม่ได้</small></label>
+          <div class="nx-seg" role="group" aria-label="ขนาดกระดาษ"><button type="button" data-size="a6" aria-pressed="${d.size==="a6"}">A6 ป้ายตั้งโต๊ะ</button><button type="button" data-size="a4" aria-pressed="${d.size==="a4"}">A4 ติดผนัง</button></div>
+        </div>
+        <div class="nxwk-card ${d.size}"><div><h4>WiFi ${esc(n.ssid)}</h4><div class="sub">สแกนด้วยกล้องมือถือเพื่อเชื่อมต่อ</div></div>${qrSvg(n.ssid+n.pw)}
+          <dl><dt>ชื่อวง</dt><dd>${esc(n.ssid)}</dd>${d.showPw&&n.pw?`<dt>รหัส</dt><dd>${esc(n.pw)}</dd>`:""}</dl></div>
+      </div>
+      <div class="nxwk-dlg-foot"><button type="button" class="nx-chip" data-png>ดาวน์โหลด PNG</button><button type="button" class="nxwk-solid" data-print>พิมพ์การ์ด</button></div>
+    </div></div>`;
+  } else if(d.kind==="dev"){
+    const v=DEV.find(x=>x.id===d.id),same=DEV.filter(x=>x.br===v.br&&x.brand===v.brand&&x.model===v.model&&x.model);
+    $("dlg").innerHTML=`<div class="nxwk-scrim" data-close><div class="nxwk-dlg sm" role="dialog" aria-modal="true" aria-labelledby="dv-t">
+      <div class="nxwk-dlg-head"><div><h3 id="dv-t">รหัสเข้า ${esc(v.brand)} ${esc(v.model||v.name)}</h3><p>${esc(v.id)} · ${esc(v.loc||BR.find(b=>b.code===v.br).short)}${v.ip?" · "+v.ip:""}</p></div><button type="button" class="nxwk-ib" data-x aria-label="ปิดหน้าต่างรหัสอุปกรณ์">ปิด</button></div>
+      <div class="nxwk-fields">
+        <label class="nxwk-field">ชื่อผู้ใช้<input id="d-user" value="${esc(v.user||"admin")}" autocomplete="off"></label>
+        <label class="nxwk-field">รหัสผ่าน<input id="d-pw" type="password" value="${esc(v.pw)}" autocomplete="new-password" placeholder="${v.has?"เว้นว่าง = ใช้รหัสเดิม":""}"></label>
+        <label class="nxwk-field">IP หน้าตั้งค่า<input id="d-ip" value="${esc(v.ip)}" placeholder="เช่น 192.168.1.30"></label>
+        ${same.length>1?`<label class="nxwk-check"><input type="checkbox" id="d-same" checked>ใช้ user/รหัสนี้กับ ${esc(v.brand)} ${esc(v.model)} ทุกเครื่องใน${esc(BR.find(b=>b.code===v.br).short)} <small>${same.length} เครื่อง · IP แยกตามเครื่องเดิม</small></label>`:""}
+        <div class="nxwk-hint">เก็บในช่องรหัสเดิมของทะเบียนอุปกรณ์ (เข้ารหัส) — แก้ที่นี่หรือที่หน้าอุปกรณ์ก็เป็นค่าเดียวกัน</div>
+      </div>
+      <div class="nxwk-dlg-foot"><button type="button" class="nx-chip" data-x>ยกเลิก</button><button type="button" class="nxwk-solid" data-save-dev>บันทึก</button></div>
+    </div></div>`;
+  } else if(d.kind==="net"){
+    const n=d.id?NETS.find(x=>x.id===d.id):{br:d.br||st.br,ssid:"",sec:"WPA2",pw:"",guest:false,hidden:false,note:"",changed:"2026-10-27"};
+    $("dlg").innerHTML=`<div class="nxwk-scrim" data-close><div class="nxwk-dlg sm" role="dialog" aria-modal="true" aria-labelledby="nt-t">
+      <div class="nxwk-dlg-head"><div><h3 id="nt-t">${d.id?"แก้ไขวง "+esc(n.ssid):"เพิ่มวง WiFi"}</h3></div><button type="button" class="nxwk-ib" data-x aria-label="ปิดหน้าต่างวง WiFi">ปิด</button></div>
+      <div class="nxwk-fields">
+        <label class="nxwk-field">สาขา<select id="n-br">${BR.map(b=>`<option value="${b.code}" ${b.code===n.br?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label>
+        <label class="nxwk-field">ชื่อวง (SSID)<input id="n-ssid" value="${esc(n.ssid)}"></label>
+        <label class="nxwk-field">ความปลอดภัย<select id="n-sec">${["WPA2","WPA3","ไม่มีรหัส"].map(x=>`<option ${x===n.sec?"selected":""}>${x}</option>`).join("")}</select></label>
+        <label class="nxwk-field">รหัสผ่าน<input id="n-pw" type="password" value="${esc(n.pw)}" autocomplete="new-password"></label>
+        <label class="nxwk-field">วันที่เปลี่ยนรหัสล่าสุด<input id="n-date" type="date" value="${n.changed}"></label>
+        <label class="nxwk-check"><input type="checkbox" id="n-guest" ${n.guest?"checked":""}>วงแขก</label>
+        <label class="nxwk-check"><input type="checkbox" id="n-hid" ${n.hidden?"checked":""}>ซ่อนชื่อวง</label>
+        <label class="nxwk-field">หมายเหตุ<textarea id="n-note">${esc(n.note)}</textarea></label>
+        ${d.id?`<div class="nxwk-hint">เปลี่ยนรหัสแล้ววันที่จะเป็นวันนี้ให้เอง</div>`:""}
+      </div>
+      <div class="nxwk-dlg-foot">${d.id?`<button type="button" class="nx-chip" data-del-net style="margin-right:auto">ลบวงนี้</button>`:""}<button type="button" class="nx-chip" data-x>ยกเลิก</button><button type="button" class="nxwk-solid" data-save-net>บันทึก</button></div>
+    </div></div>`;
+  }
+}
+document.addEventListener("click",e=>{
+  if(e.target.matches("[data-close]")){st.dlg=null;render();return}
+  const t=e.target.closest("button");if(!t)return;
+  const D=t.dataset;
+  if(D.tile){st.tile=D.tile==="all"||st.tile===D.tile?null:D.tile;st.page=1;if(st.tile==="miss")st.g="all";render()}
+  else if(D.br){st.br=D.br;st.q="";$("q").value="";st.g="all";st.page=1;render()}
+  else if(D.g){st.g=D.g;st.page=1;render()}
+  else if(D.pg){st.page+=+D.pg;render()}
+  else if(D.rev){st.shown.has(D.rev)?(st.shown.delete(D.rev),render()):reveal(D.rev)}
+  else if(D.copy)toast("คัดลอกรหัสแล้ว · บันทึกชื่อผู้ดูไว้ใน Audit log");
+  else if(D.qr){st.dlg={kind:"qr",id:+D.qr,size:"a6",showPw:false};render()}
+  else if(t.id==="temp-qr"){st.dlg={kind:"qr",temp:true,size:"a6",showPw:false,f:{br:st.br,ssid:"Event-Room",sec:"WPA2",pw:"event2569",hidden:false}};render()}
+  else if(t.id==="add-net"||D.add){st.dlg={kind:"net",br:D.add};render()}
+  else if(D.editNet){st.dlg={kind:"net",id:+D.editNet};render()}
+  else if(D.dev){st.dlg={kind:"dev",id:D.dev};render()}
+  else if(D.size){st.dlg.size=D.size;render()}
+  else if("x" in D){st.dlg=null;render()}
+  else if("print" in D)toast("เปิดหน้าพิมพ์การ์ด (ในแบบนี้ยังไม่พิมพ์จริง)");
+  else if("png" in D)toast("ดาวน์โหลด QR-WiFi.png");
+  else if("saveDev" in D){const v=DEV.find(x=>x.id===st.dlg.id),u=$("d-user").value,p=$("d-pw").value||v.pw||"new-pass",same=$("d-same")?.checked;
+    const list=same?DEV.filter(x=>x.br===v.br&&x.brand===v.brand&&x.model===v.model):[v];
+    list.forEach(x=>{x.has=true;x.user=u;x.pw=p});v.ip=$("d-ip").value;st.dlg=null;toast(`บันทึกรหัสแล้ว ${list.length} เครื่อง`);render()}
+  else if("saveNet" in D){const f={br:$("n-br").value,ssid:$("n-ssid").value.trim(),sec:$("n-sec").value,pw:$("n-pw").value,guest:$("n-guest").checked,hidden:$("n-hid").checked,note:$("n-note").value,changed:$("n-date").value};
+    if(!f.ssid){toast("กรอกชื่อวงก่อนบันทึก");return}
+    if(st.dlg.id){const n=NETS.find(x=>x.id===st.dlg.id);if(n.pw!==f.pw)f.changed="2026-10-27";Object.assign(n,f)}else NETS.push({id:NID++,...f});
+    st.br=f.br;st.dlg=null;toast("บันทึกวง WiFi แล้ว");render()}
+  else if("delNet" in D){const i=NETS.findIndex(x=>x.id===st.dlg.id);NETS.splice(i,1);st.dlg=null;toast("ลบวงแล้ว");render()}
+  else if(t.id==="m-light"||t.id==="m-dark")mode(t.id==="m-dark");
+});
+document.addEventListener("change",e=>{
+  const d=st.dlg;if(!d||d.kind!=="qr")return;
+  if(e.target.id==="q-showpw")d.showPw=e.target.checked;
+  if(d.temp){d.f.ssid=$("t-ssid").value;d.f.sec=$("t-sec").value;d.f.pw=$("t-pw").value;d.f.hidden=$("t-hid").checked}
+  render();
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&st.dlg){st.dlg=null;render()}});
+$("q").addEventListener("input",e=>{st.q=e.target.value.trim();render()});
+function mode(d){R.setAttribute("data-theme",d?"dark":"light");R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

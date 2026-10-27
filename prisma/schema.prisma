@@ -281,8 +281,32 @@ model Site {
   racks                 Rack[]
   phoneDirectoryEntries PhoneDirectoryEntry[]
   branchLocations       BranchLocation[]
+  wifiNetworks          WifiNetwork[]
 
   @@map("sites")
+}
+
+/// วง WiFi ของแต่ละสาขา (/network/wifi) — รหัสเข้ารหัสด้วย crypto.ts encrypt() ห้าม select passwordEnc ส่งไป client
+/// (ดูรหัสผ่าน revealWifiPassword เท่านั้น ทุกครั้งลง audit) · ลบจริง ไม่ soft delete (ไม่มีอะไรผูกกับวง)
+/// รหัสเข้าอุปกรณ์ (router/AP/switch) ไม่อยู่ที่นี่ — ใช้ AssetNetworkDetail.loginUser/loginPassEnc เดิม
+model WifiNetwork {
+  id                Int       @id @default(autoincrement())
+  siteId            Int       @map("site_id")
+  ssid              String    @db.VarChar(64)
+  /// WPA2 | WPA3 | OPEN — ดู WIFI_SECURITIES ใน lib/network/wifi.pure.ts
+  security          String    @default("WPA2") @db.VarChar(10)
+  passwordEnc       String?   @map("password_enc")
+  hidden            Boolean   @default(false)
+  isGuest           Boolean   @default(false) @map("is_guest")
+  note              String?
+  /// วันที่เปลี่ยนรหัสล่าสุด — ใช้บอกอายุรหัส (เกิน 12 เดือน = ควรเปลี่ยน) · ตั้งเป็นวันนี้เองเมื่อรหัสเปลี่ยน
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  site              Site      @relation(fields: [siteId], references: [id])
+
+  @@unique([siteId, ssid])
+  @@map("wifi_networks")
 }
 
 /// รายการ "สถานที่" แบบปิดต่อสาขา (kind=branch เท่านั้น) — ดู docs/adr/0005-branch-location-closed-list.md

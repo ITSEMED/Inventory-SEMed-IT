@@ -82,6 +82,7 @@ export const BACKUP_TABLES = [
   { key: "contractAttachments", model: "ContractAttachment" },
   { key: "sims", model: "Sim" },
   { key: "phoneDirectoryEntries", model: "PhoneDirectoryEntry" },
+  { key: "wifiNetworks", model: "WifiNetwork" },
   { key: "assetLoans", model: "AssetLoan" },
   { key: "loanExtensions", model: "LoanExtension" },
   { key: "assetLoanAttachments", model: "AssetLoanAttachment" },

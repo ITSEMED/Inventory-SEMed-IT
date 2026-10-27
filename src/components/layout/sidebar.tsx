@@ -8,7 +8,7 @@ import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 import {
-  LayoutDashboard, Cpu, Phone, Settings,
+  LayoutDashboard, Cpu, Phone, Settings, Wifi,
   Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X,
   KeyRound, Globe, Bot, TrendingDown, Users,
   Inbox, ChevronDown, Layers,
@@ -134,6 +134,8 @@ const navGroups = [
       { href: "/network/nas",             label: "NAS — สถานะที่เก็บข้อมูล", icon: HardDrive },
       { href: "/network/floorplan",       label: "แผนผัง 3D อาคาร",       icon: Layers },
       { href: "/network/phone-directory", label: "ทะเบียนเบอร์โทรภายใน", icon: Phone },
+      // รหัส WiFi ของแต่ละสาขา + user/รหัสเข้าอุปกรณ์เครือข่าย (ดูรหัสต้องมี secret:reveal)
+      { href: "/network/wifi",            label: "WiFi และรหัสอุปกรณ์",   icon: Wifi },
     ],
   },
   {
