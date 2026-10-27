@@ -32,3 +32,15 @@ export function planReplacementLines(i: {
       assetIds: g.assetIds,
     }));
 }
+
+/** เครื่องที่เลือกไว้และยังส่งได้ — ตัดเครื่องที่อยู่ในแผนของปีที่ดูอยู่แล้ว (เปลี่ยนปีหรือคนอื่นส่งไปก่อน)
+ *  ไม่งั้นที่เลือกค้างอยู่ทำให้ปุ่มส่งโดนปฏิเสธซ้ำ ๆ และติ๊กออกไม่ได้เพราะช่องถูกปิด */
+export function selectedSendable<T extends { id: number; inPlanYear: number | null }>(sel: ReadonlySet<number>, rows: T[]): T[] {
+  return rows.filter((r) => sel.has(r.id) && r.inPlanYear == null);
+}
+
+/** ?y= ของหน้า → ปี (พ.ศ.) ที่ใช้ได้ · ไม่ระบุ/ไม่ใช่จำนวนเต็ม/ห่างจากปีนี้เกิน 10 ปี → ปีถัดไป (กัน Prisma Int filter โยน 500) */
+export function resolveBudgetYear(y: string | undefined, nowYear: number): number {
+  const n = Number(y);
+  return Number.isInteger(n) && Math.abs(n - nowYear) <= 10 ? n : nowYear + 1;
+}

@@ -70,6 +70,9 @@ export function cpuReleaseYear(text: string | null | undefined): number | null {
 
 /** วันที่ BIOS ใหม่กว่าปีของ CPU เกินนี้ = น่าจะอัปเดต BIOS ทีหลัง ไม่ใช่วันผลิตเครื่อง */
 const BIOS_AFTER_CPU_MAX_YEARS = 3;
+/** BIOS เก่ากว่าปีของ CPU เกินนี้ = เป็นไปไม่ได้จริง (VM รายงานวันที่ BIOS ตายตัว / BIOS ค่าโรงงาน) — ยอมแค่ 1 ปี
+ *  เพราะ BIOS ของรุ่นใหม่ออกก่อนวันวางขาย CPU ได้ */
+const BIOS_BEFORE_CPU_MAX_YEARS = 1;
 /** เครื่องมักถูกซื้อหลังรุ่น CPU ออกขายราว 1 ปี */
 const CPU_PURCHASE_LAG_YEARS = 1;
 
@@ -89,7 +92,8 @@ export function estimatePurchaseYear(i: {
 }): { year: number | null; source: AgeSource | null } {
   if (i.purchaseYear != null) return { year: i.purchaseYear, source: "manual" };
   const cpu = cpuReleaseYear(i.cpuText);
-  if (i.biosYear != null && (cpu == null || i.biosYear <= cpu + BIOS_AFTER_CPU_MAX_YEARS)) return { year: i.biosYear, source: "bios" };
+  const biosPlausible = i.biosYear != null && (cpu == null || (i.biosYear >= cpu - BIOS_BEFORE_CPU_MAX_YEARS && i.biosYear <= cpu + BIOS_AFTER_CPU_MAX_YEARS));
+  if (biosPlausible) return { year: i.biosYear, source: "bios" };
   if (cpu != null) return { year: cpu + CPU_PURCHASE_LAG_YEARS, source: "cpu" };
   const w = yearOfISO(i.warrantyEndISO);
   if (w != null) return { year: w - i.warrantyYears, source: "warranty" };

@@ -16,6 +16,7 @@ import type { ReplacementConfig } from "@/lib/lifecycle/replacement.pure";
 import type { AgeSource } from "@/lib/lifecycle/age-estimate.pure";
 import type { BudgetDocStatus } from "@prisma/client";
 import { ReplacementConfigDialog } from "@/components/budget/replacement-config-dialog";
+import { selectedSendable } from "@/lib/lifecycle/replacement-plan.pure";
 
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const PER_PAGE = 20;
@@ -103,7 +104,8 @@ export function ReplacementClient(props: {
   const curPage = Math.min(pageNo, pages - 1);
   const shown = list.slice(curPage * PER_PAGE, curPage * PER_PAGE + PER_PAGE);
 
-  const chosen = useMemo(() => rows.filter((r) => sel.has(r.id)), [rows, sel]);
+  // ตัดเครื่องที่อยู่ในแผนของปีนี้แล้ว (เปลี่ยนปี / มีคนส่งไปก่อน) — ไม่งั้นปุ่มส่งโดนปฏิเสธค้าง
+  const chosen = useMemo(() => selectedSendable(sel, rows), [rows, sel]);
   const groups = useMemo(() => {
     const m = new Map<string, ReplacementRow[]>();
     for (const r of chosen) m.set(r.categoryCode, [...(m.get(r.categoryCode) ?? []), r]);
@@ -138,7 +140,10 @@ export function ReplacementClient(props: {
         setSel(new Set());
         setCartOpen(false);
         router.refresh();
-      } else toast.error(res.error ?? "ส่งเข้าแผนงบไม่สำเร็จ");
+      } else {
+        toast.error(res.error ?? "ส่งเข้าแผนงบไม่สำเร็จ");
+        router.refresh(); // สถานะแผน/เครื่องที่คนอื่นเพิ่งส่ง อาจเปลี่ยนไปแล้ว
+      }
     });
   }
   function exportXlsx() {

@@ -141,3 +141,11 @@ test("ageFromYear: ปีในอนาคต → 0 · null → null", () => {
   assert.equal(ageFromYear(2027, "2026-10-27"), 0);
   assert.equal(ageFromYear(null, "2026-10-27"), null);
 });
+
+test("estimatePurchaseYear: BIOS เก่ากว่า CPU (VM/BIOS ค่าโรงงาน) → ไม่เชื่อ BIOS ใช้ CPU + 1", () => {
+  assert.deepEqual(estimatePurchaseYear({ ...base, biosYear: 2012, cpuText: "Intel Xeon Silver 4314 @ 2.40GHz" }), { year: 2022, source: "cpu" });
+});
+
+test("estimatePurchaseYear: BIOS ก่อนปี CPU 1 ปี ยังเชื่อได้ (BIOS ออกก่อนรุ่นวางขาย)", () => {
+  assert.deepEqual(estimatePurchaseYear({ ...base, biosYear: 2017, cpuText: "Intel Core i3 8100" }), { year: 2017, source: "bios" });
+});

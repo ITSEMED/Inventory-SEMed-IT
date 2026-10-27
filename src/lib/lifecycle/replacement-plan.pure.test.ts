@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planReplacementLines, monthKey } from "./replacement-plan.pure";
+import { planReplacementLines, monthKey, selectedSendable, resolveBudgetYear } from "./replacement-plan.pure";
 
 const PC = (assetId: number, price: number) => ({ assetId, categoryCode: "01", categoryNameTh: "เครื่องคอมพิวเตอร์", price });
 const MON = (assetId: number, price: number) => ({ assetId, categoryCode: "02", categoryNameTh: "จอมอนิเตอร์", price });
@@ -34,4 +34,18 @@ test("monthKey: 1 → m01 · 12 → m12 · นอกช่วงโยน", () =
   assert.throws(() => monthKey(0));
   assert.throws(() => monthKey(13));
   assert.throws(() => monthKey(1.5));
+});
+
+test("selectedSendable: ตัดเครื่องที่อยู่ในแผนแล้วออกจากที่เลือก (เปลี่ยนปี/ส่งชนกัน ไม่ติดค้าง)", () => {
+  const rows = [{ id: 1, inPlanYear: null }, { id: 2, inPlanYear: 2570 }, { id: 3, inPlanYear: null }];
+  assert.deepEqual(selectedSendable(new Set([1, 2, 99]), rows).map((r) => r.id), [1]);
+});
+
+test("resolveBudgetYear: ไม่ระบุ/ไม่ใช่จำนวนเต็ม/ไกลเกิน → ปีถัดไป", () => {
+  assert.equal(resolveBudgetYear(undefined, 2569), 2570);
+  assert.equal(resolveBudgetYear("2570.5", 2569), 2570);
+  assert.equal(resolveBudgetYear("abc", 2569), 2570);
+  assert.equal(resolveBudgetYear("99999", 2569), 2570);
+  assert.equal(resolveBudgetYear("2566", 2569), 2566);
+  assert.equal(resolveBudgetYear("2571", 2569), 2571);
 });

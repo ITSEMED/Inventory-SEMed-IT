@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, hasCap, getOperator } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { loadReplacementRows } from "@/lib/lifecycle/candidates";
+import { resolveBudgetYear } from "@/lib/lifecycle/replacement-plan.pure";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { nxFontVars } from "@/styles/nx-fonts";
@@ -15,7 +16,7 @@ export default async function BudgetReplacementPage({ searchParams }: { searchPa
   await requireCap("budget:view");
   const { y } = await searchParams;
   const nowYear = currentBudgetYearBE();
-  const year = Number(y) || nowYear + 1;
+  const year = resolveBudgetYear(y, nowYear);
 
   const [data, budgetCategories, sites, canSend, canEditYear, op] = await Promise.all([
     loadReplacementRows({ budgetYearBE: year }),
