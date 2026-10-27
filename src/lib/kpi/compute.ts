@@ -786,6 +786,7 @@ function computeDesignOntime(input: AutoInput): AutoResult {
       fmtOffenderDateOnly(r.committedDueDate!),
       fmtOffenderDate(effectiveDue),
       pausedMin > 0 ? String(Math.round((pausedMin / 60) * 100) / 100) : "0",
+      String(r.pauses.length),
       r.deliveredAt ? fmtOffenderDate(r.deliveredAt) : null,
     ];
     if (r.deliveredAt) {
@@ -827,7 +828,7 @@ function computeDesignOntime(input: AutoInput): AutoResult {
       countsToward: ["unconfirmed"],
       cells: [
         r.requesterName ?? null, r.departmentName ?? null, r.title ?? null, r.workType ?? null,
-        fmtOffenderDateOnly(r.requestedDueDate), null, null, "0",
+        fmtOffenderDateOnly(r.requestedDueDate), null, null, "0", String(r.pauses.length),
         r.deliveredAt ? fmtOffenderDate(r.deliveredAt) : null,
       ],
     });
@@ -839,7 +840,14 @@ function computeDesignOntime(input: AutoInput): AutoResult {
   // (ย้ายออกจาก inputs เมื่อ 2569-09-08 — ดูคอมเมนต์หัวฟังก์ชัน) ส่งครบทุกตัวเสมอ รวม 0 จริง
   const extras: KpiPeriodResult["extras"] = [
     { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง", value: unconfirmedRows.length },
-    { key: "paused_hours", label: "หยุดนาฬิกา", value: Math.round((pausedMinutesInPeriod / 60) * 100) / 100, hint: "ชั่วโมงที่หยุดนาฬิกาในงวดนี้" },
+    { key: "paused_hours", label: "หยุดนาฬิกา (ชม.)", value: Math.round((pausedMinutesInPeriod / 60) * 100) / 100, hint: "ชั่วโมงที่หยุดนาฬิกาในงวดนี้" },
+    // นับทุกครั้งของงานที่อยู่ในรายการงวดนี้ (เท่ากับผลรวมคอลัมน์ "หยุดนาฬิกา (ครั้ง)") — งานหนึ่งอยู่ได้งวดเดียว
+    // ตามวันส่ง จึงไม่มีครั้งไหนถูกนับซ้ำสองเดือน แม้กดหยุดตั้งแต่เดือนก่อน
+    {
+      key: "pause_count", label: "หยุดนาฬิกา (ครั้ง)",
+      value: [...dueRows, ...unconfirmedRows].reduce((n, r) => n + r.pauses.length, 0),
+      hint: "จำนวนครั้งที่กดหยุดนาฬิกา ของงานที่ครบกำหนดในงวดนี้",
+    },
     { key: "date_negotiated", label: "เลื่อนวันส่ง", value: dateNegotiated, hint: "งานที่ต้องเลื่อนวันส่งจากที่ผู้ขอต้องการเบื้องต้น" },
   ];
   if (waiting) extras.push({ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" });

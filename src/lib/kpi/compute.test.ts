@@ -1183,6 +1183,41 @@ test("G1: ยังไม่ส่งงานและยังไม่เล�
   assert.equal(waitingExtra?.value, 1);
 });
 
+test("G1: นับจำนวนครั้งที่หยุดนาฬิกา รายงาน (คอลัมน์) และรวมทั้งงวด (extras) — รวมงานที่ยังไม่ยืนยันวันส่ง", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      withRecords: true,
+      designRequests: [
+        {
+          id: 1, createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30),
+          deliveredAt: th(2026, 9, 29), status: "delivered",
+          pauses: [
+            { startedAt: th(2026, 8, 28), endedAt: th(2026, 9, 2) }, // กดหยุดตั้งแต่เดือนก่อน ก็ยังเป็นของงานนี้
+            { startedAt: th(2026, 9, 10), endedAt: th(2026, 9, 11) },
+          ],
+        },
+        {
+          id: 2, createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 20), committedDueDate: null,
+          deliveredAt: null, status: "waiting_info",
+          pauses: [{ startedAt: th(2026, 9, 5), endedAt: null }],
+        },
+        {
+          id: 3, createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 25), committedDueDate: th(2026, 9, 25),
+          deliveredAt: th(2026, 9, 24), status: "delivered", pauses: [],
+        },
+      ],
+    })
+  );
+  const col = AUTO_SOURCES.find((s) => s.key === "design_ontime")!.recordColumns!.indexOf("หยุดนาฬิกา (ครั้ง)");
+  assert.ok(col >= 0, "ต้องมีคอลัมน์ หยุดนาฬิกา (ครั้ง)");
+  const countOf = (id: number) => r.records?.find((o) => o.id === id)?.cells[col];
+  assert.equal(countOf(1), "2");
+  assert.equal(countOf(2), "1");
+  assert.equal(countOf(3), "0");
+  assert.equal(r.extras?.find((x) => x.key === "pause_count")?.value, 3);
+});
+
 test("G1: งานที่ยังไม่ยืนยันวันส่ง ไม่เข้าตัวเศษ/ตัวหาร แต่นับใน unconfirmed ตามงวดของ requestedDueDate", () => {
   const r = AUTO_CALCULATORS.design_ontime(
     autoInput({
