@@ -128,21 +128,30 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
     setOrder(n);
     setFocusId(id);
     if (keyTimer.current) clearTimeout(keyTimer.current);
-    keyTimer.current = setTimeout(() => {
-      const prev = keyPrev.current ?? n;
-      keyPrev.current = null;
-      keyTimer.current = null;
-      void saveOrder(n, prev);
-    }, 600);
+    keyPending.current = n;
+    keyTimer.current = setTimeout(flushKeyOrder, 600);
   }
+  /** ส่งลำดับที่ค้างจากการกดลูกศร (เรียกเมื่อครบ 600ms หรือเมื่อออกจากหน้าก่อนครบ — ไม่ทิ้งลำดับที่ย้ายไว้) */
+  function flushKeyOrder() {
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+    const next = keyPending.current;
+    const prev = keyPrev.current ?? next;
+    keyTimer.current = null; keyPending.current = null; keyPrev.current = null;
+    if (next && prev) void saveOrder(next, prev);
+  }
+  const flushRef = useRef(flushKeyOrder);
+  useEffect(() => { flushRef.current = flushKeyOrder; });
+  const keyPending = useRef<number[] | null>(null);
   const keyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyPrev = useRef<number[] | null>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
   useEffect(() => {
     if (focusId === null) return;
     ganttRef.current?.querySelector<HTMLButtonElement>(`[data-mid="${focusId}"] .nxsn-grip`)?.focus();
+    setFocusId(null); // โฟกัสครั้งเดียว — การเปลี่ยนลำดับครั้งหลัง (ลาก/รีเฟรช) ต้องไม่ดึงโฟกัสกลับมา
   }, [order, focusId]);
-  useEffect(() => () => { if (keyTimer.current) clearTimeout(keyTimer.current); }, []);
+  // ออกจากหน้าระหว่างรอหน่วง: ส่งลำดับที่ค้างทันที (ไม่รอผล) แทนการทิ้ง
+  useEffect(() => () => { if (keyTimer.current) flushRef.current(); }, []);
 
   // ── ความครอบคลุม + ช่องว่างข้างหน้า
   const fromWeek = Math.ceil(today);

@@ -92,7 +92,7 @@ export function SignagePairDialog({
     const c = v.replace(/\D/g, "");
     if (found && found.code !== c) setFound(null);
     if (c.length === 6 && found?.code !== c) void check(c);
-    else if (c.length < 6) lookSeq.current++;
+    else if (c.length < 6) { lookSeq.current++; setChecking(false); }
   }
 
   async function claim() {
