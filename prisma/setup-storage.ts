@@ -19,10 +19,12 @@ async function main() {
   const buckets = (await listRes.json()) as { id: string; name: string }[];
 
   // ต้องครอบคลุมทุกชนิดไฟล์ที่ uploadObject() ใน src/lib/actions/media.ts ยอมรับ (ดู IMAGE_TYPES/DOC_TYPES/VIDEO_TYPES)
-  // — คลิปโปรไฟล์ (.mp4) กว้างสุด 20MB (ดู MAX_CLIP_MB ใน profile-clip.tsx) จึงต้องตั้ง fileSizeLimit ให้เผื่อมากกว่านั้น
+  // — คลิปโปรไฟล์ (.mp4) กว้างสุด 20MB (ดู MAX_CLIP_MB ใน profile-clip.tsx) ส่วนสื่อจอประชาสัมพันธ์ (signage/media/…)
+  //   กว้างสุด 50MB ตามสเปก (ดู validateFileMeta ใน signage-validate.ts) — เคยตั้งไว้ 25MB ทำให้อัปคลิป 35MB ไม่ได้
+  //   ("The object exceeded the maximum allowed size") · ขีดจริงของไฟล์อื่นยังคุมที่ฝั่ง client/action ของแต่ละโมดูล
   const config = {
     public: false,
-    file_size_limit: "25MB",
+    file_size_limit: "50MB",
     allowed_mime_types: ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "video/mp4"],
   };
 
