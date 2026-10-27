@@ -282,6 +282,9 @@ model Site {
   phoneDirectoryEntries PhoneDirectoryEntry[]
   branchLocations       BranchLocation[]
   wifiNetworks          WifiNetwork[]
+  signageScreens        SignageScreen[]
+  signageConfig         SignageSiteConfig?
+  signageTargets        SignageMediaTarget[]
 
   @@map("sites")
 }
@@ -680,6 +683,7 @@ model Asset {
 
   rcaCases                RcaCase[]
   replacementItems        BudgetReplacementItem[]
+  signageScreen           SignageScreen?
   @@index([categoryId])
   @@index([departmentId])
   @@index([status])
@@ -5678,4 +5682,157 @@ model SystemChangeApproval {
   @@unique([changeId, stepNo])
   @@index([approverEmployeeId, decision])
   @@map("system_change_approvals")
+}
+
+// ───────────── จอประชาสัมพันธ์ (Digital Signage) ─────────────
+// สเปก: docs/superpowers/specs/2026-10-26-digital-signage-design.md · โทเค็นดิบของจอไม่เก็บที่ไหนเลย เก็บแค่ tokenHash (sha256)
+
+/// จอหนึ่งเครื่อง (กล่อง Android TV) — soft delete (ถังขยะ signage_screen)
+model SignageScreen {
+  id             Int       @id @default(autoincrement())
+  name           String    @db.VarChar(80)
+  siteId         Int       @map("site_id")
+  location       String?
+  /// land | port_right | port_left
+  orientation    String    @db.VarChar(12)
+  assetId        Int?      @unique @map("asset_id")
+  tokenHash      String?   @unique @map("token_hash") @db.VarChar(64)
+  /// เวลาเปิด-ปิดเฉพาะจอ (ทับค่าของสาขา) — null = ใช้ของสาขา
+  hoursOverride  Json?     @map("hours_override")
+  needsBox       Boolean   @default(false) @map("needs_box")
+  lastSeenAt     DateTime? @map("last_seen_at")
+  lastMediaId    Int?      @map("last_media_id")
+  lastInfo       Json?     @map("last_info")
+  pairedAt       DateTime? @map("paired_at")
+  createdByEmail String?   @map("created_by_email")
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  site         Site                 @relation(fields: [siteId], references: [id])
+  asset        Asset?               @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  mediaTargets SignageMediaTarget[]
+  pairings     SignagePairing[]
+
+  @@index([siteId])
+  @@index([deletedAt])
+  @@map("signage_screens")
+}
+
+/// รหัสผูกจอชั่วคราว 6 หลัก อายุ 10 นาที — ไม่ backup
+model SignagePairing {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique @db.VarChar(6)
+  expiresAt  DateTime @map("expires_at")
+  claimToken String?  @map("claim_token") @db.VarChar(80)
+  screenId   Int?     @map("screen_id")
+  ip         String?  @db.VarChar(64)
+  userAgent  String?  @map("user_agent") @db.VarChar(300)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  screen SignageScreen? @relation(fields: [screenId], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+  @@map("signage_pairings")
+}
+
+/// เวลาเปิด-ปิดจอของแต่ละสาขา (1 แถวต่อสาขา) · days = วันในสัปดาห์ 0=อา..6=ส
+model SignageSiteConfig {
+  siteId       Int     @id @map("site_id")
+  open         String  @default("07:30") @db.VarChar(5)
+  close        String  @default("16:00") @db.VarChar(5)
+  days         Int[]   @default([1, 2, 3, 4, 5, 6])
+  idleLogoPath String? @map("idle_logo_path")
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@map("signage_site_configs")
+}
+
+/// สื่อที่เล่นบนจอ — soft delete (ถังขยะ signage_media) · ลบถาวรลบไฟล์ใน Storage ด้วย
+model SignageMedia {
+  id             Int       @id @default(autoincrement())
+  name           String    @db.VarChar(120)
+  /// file | web
+  kind           String    @db.VarChar(8)
+  landPath       String?   @map("land_path")
+  portPath       String?   @map("port_path")
+  landMeta       Json?     @map("land_meta")
+  portMeta       Json?     @map("port_meta")
+  url            String?
+  /// null = ค้างไว้ (รูป/เว็บ) หรือใช้ความยาวคลิป
+  durationSec    Int?      @map("duration_sec")
+  startsOn       DateTime  @map("starts_on") @db.Date
+  endsOn         DateTime? @map("ends_on") @db.Date
+  /// all | sites | screens
+  targetMode     String    @map("target_mode") @db.VarChar(8)
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdByEmail String?   @map("created_by_email")
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  targets SignageMediaTarget[]
+
+  @@index([deletedAt])
+  @@index([startsOn, endsOn])
+  @@map("signage_media")
+}
+
+model SignageMediaTarget {
+  id       Int  @id @default(autoincrement())
+  mediaId  Int  @map("media_id")
+  siteId   Int? @map("site_id")
+  screenId Int? @map("screen_id")
+
+  media  SignageMedia   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  site   Site?          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  screen SignageScreen? @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@index([mediaId])
+  @@index([siteId])
+  @@index([screenId])
+  @@map("signage_media_targets")
+}
+
+/// ชุดเปลี่ยนเนื้อหาชั่วคราว (เช่น เปิดเว็บคิวทุกจอ) — items = [{screenId, url}]
+model SignagePreset {
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(80)
+  items          Json
+  defaultMinutes Int      @default(120) @map("default_minutes")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  overrides SignageOverride[]
+
+  @@map("signage_presets")
+}
+
+model SignageOverride {
+  id             Int       @id @default(autoincrement())
+  presetId       Int       @map("preset_id")
+  startedAt      DateTime  @map("started_at")
+  endsAt         DateTime? @map("ends_at")
+  startedByEmail String?   @map("started_by_email")
+  endedAt        DateTime? @map("ended_at")
+
+  preset SignagePreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
+
+  @@index([presetId])
+  @@map("signage_overrides")
+}
+
+/// ประวัติสื่อที่ลบถาวร/หมดอายุ (สรุปไว้ดูย้อนหลัง)
+model SignageHistory {
+  id           Int       @id @default(autoincrement())
+  name         String
+  kind         String
+  startsOn     DateTime  @map("starts_on") @db.Date
+  endsOn       DateTime? @map("ends_on") @db.Date
+  targetsLabel String    @map("targets_label") @db.VarChar(200)
+  screenCount  Int       @map("screen_count")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("signage_history")
 }

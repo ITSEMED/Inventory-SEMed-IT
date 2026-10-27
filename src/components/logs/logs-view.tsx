@@ -86,6 +86,7 @@ const ENTITY_MORE: Record<string, string> = {
   app_setting: "ค่าตั้งระบบ", backup: "สำรองข้อมูล", session: "เซสชันผู้ใช้", ticket_field: "ฟิลด์ฟอร์มแจ้งปัญหา",
   branch_location: "สถานที่ในสาขา", floor_room: "ห้อง", m365_sync: "เชื่อม Microsoft 365", external_api_key: "API Key",
   request_stream: "ประเภทคำร้อง", design_request: "งานกราฟิก", kpi: "KPI", position: "ตำแหน่งงาน", custom_field: "ช่องเพิ่มเติม",
+  signage_screen: "จอประชาสัมพันธ์", signage_media: "สื่อจอประชาสัมพันธ์",
   idea: "ไอเดียปรับปรุง", rca_case: "เรื่อง RCA", price_comparison: "ใบเปรียบเทียบราคา", pm_batch: "รอบ PM", pm_schedule: "แผน PM รายเครื่อง",
   budget_project_activity: "กิจกรรมของโครงการ (งบ)", budget_project_week: "ผลรายสัปดาห์ของโครงการ (งบ)", idea_support: "เสียงสนับสนุนไอเดีย",
   improvement_idea: "ไอเดียปรับปรุง", kpi_form_template: "แม่แบบฟอร์ม KPI", line_link_code: "รหัสผูกบัญชี LINE", nas_device: "เครื่อง NAS",

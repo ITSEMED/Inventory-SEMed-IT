@@ -28,6 +28,7 @@ const RESTORE_TAGS: Partial<Record<TrashKind, string[]>> = {
   design_request: [PAGE_CACHE_TAGS.design],
   idea: [PAGE_CACHE_TAGS.improvementIdeas],
   contract: [PAGE_CACHE_TAGS.contracts, PAGE_CACHE_TAGS.vendors],
+  // จอประชาสัมพันธ์ไม่มี unstable_cache — หน้าอ่านสดทุกครั้ง ไม่ต้องล้างแท็ก
   pm_schedule: ["dashboard-alerts"],
   pm_batch: ["dashboard-alerts"],
 };
@@ -38,7 +39,7 @@ function revalidateRestored(kind: TrashKind) {
   if (kind === "request") scheduleRefresh("repair-requests");
   if (kind === "design_request") scheduleRefresh("design-requests");
 }
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison" | "signage_screen" | "signage_media";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -55,7 +56,7 @@ export async function listTrash() {
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
-  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases, priceComparisons] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases, priceComparisons, signageScreens, signageMedia] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -160,6 +161,18 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: TRASH_CAP,
     }),
+    prisma.signageScreen.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, name: true, location: true, site: { select: { name: true } }, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
+    prisma.signageMedia.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, name: true, kind: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -201,6 +214,18 @@ export async function listTrash() {
       id: r.id,
       label: r.caseNo,
       sub: r.title,
+      deletedAt: r.deletedAt!.toISOString(),
+    })),
+    signageScreens: signageScreens.map((r) => ({
+      id: r.id,
+      label: r.name,
+      sub: [r.site.name, r.location].filter(Boolean).join(" · "),
+      deletedAt: r.deletedAt!.toISOString(),
+    })),
+    signageMedia: signageMedia.map((r) => ({
+      id: r.id,
+      label: r.name,
+      sub: r.kind === "web" ? "หน้าเว็บ" : "ไฟล์รูป/วิดีโอ",
       deletedAt: r.deletedAt!.toISOString(),
     })),
     priceComparisons: priceComparisons.map((r) => ({
@@ -367,6 +392,8 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "design_request") await prisma.designRequest.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "rca_case") await prisma.rcaCase.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "price_comparison") await prisma.priceComparison.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "signage_screen") await prisma.signageScreen.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "signage_media") await prisma.signageMedia.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "idea") await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_project") await prisma.budgetProject.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });
@@ -387,7 +414,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
     revalidateRestored(kind);
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/tools/price-compare", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/tools/price-compare", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout"); revalidatePath("/signage", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -455,6 +482,14 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
       const files = await prisma.priceQuoteAttachment.findMany({ where: { quote: { comparisonId: id } }, select: { filePath: true } });
       await prisma.priceComparison.delete({ where: { id } });
       await purgeMedia(files.map((f) => f.filePath));
+    }
+    // จอ: ผูกกับ media target (cascade) · รหัสผูกจอ SetNull · ไม่มีไฟล์ใน Storage
+    else if (kind === "signage_screen") await prisma.signageScreen.delete({ where: { id } });
+    // สื่อ: cascade ลบ target — ไฟล์ภาพ/วิดีโอแนวนอน-แนวตั้งใน Storage ต้อง purgeMedia เอง
+    else if (kind === "signage_media") {
+      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true } });
+      await prisma.signageMedia.delete({ where: { id } });
+      await purgeMedia([m?.landPath, m?.portPath]);
     }
     // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
     else if (kind === "expense") await prisma.expense.delete({ where: { id } });

@@ -91,6 +91,7 @@ const PREFIX_LABELS: Record<string, string> = {
   design: "ไฟล์อ้างอิงงานกราฟิก",
   "budget-projects": "ไฟล์แนบโครงการงบประมาณ",
   sites: "รูปสถานที่/ผังพื้นที่",
+  signage: "จอประชาสัมพันธ์",
 };
 
 /**

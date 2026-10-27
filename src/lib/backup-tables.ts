@@ -208,6 +208,14 @@ export const BACKUP_TABLES = [
   { key: "agentHeartbeatBuckets", model: "AgentHeartbeatBucket" },
   // หน้าสแกน IP — เก็บเพราะมีชื่อ "รู้จักแล้ว" ที่คนตั้งเอง (สถานะสแกนรายวงอยู่ใน BACKUP_EXCLUDED)
   { key: "ipScanHosts", model: "IpScanHost" },
+  // จอประชาสัมพันธ์ — ลำดับ: สาขา/ทรัพย์สิน (อยู่ข้างบนแล้ว) → ตั้งค่าสาขา/จอ/ชุดเปลี่ยนเนื้อหา/สื่อ → ตารางลูก
+  { key: "signageSiteConfigs", model: "SignageSiteConfig" },
+  { key: "signageScreens", model: "SignageScreen" },
+  { key: "signagePresets", model: "SignagePreset" },
+  { key: "signageMedia", model: "SignageMedia" },
+  { key: "signageMediaTargets", model: "SignageMediaTarget" },
+  { key: "signageOverrides", model: "SignageOverride" },
+  { key: "signageHistory", model: "SignageHistory" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];
@@ -223,6 +231,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   AgentSharedSecret: "ความลับที่ใช้ยืนยันตัว Agent หมุนเองทุก 7 วัน — ไม่ควรมีสำเนาในไฟล์ backup",
   ErrorLog: "บันทึก error ชั่วคราวไว้ไล่ปัญหา — ไม่ใช่ข้อมูลธุรกิจ กู้คืนไม่จำเป็น",
   IpScanVlanState: "สถานะการสแกนล่าสุดของแต่ละวง — การสแกนรอบถัดไป (ทุกชั่วโมง) เขียนใหม่เอง",
+  SignagePairing: "รหัสผูกจอชั่วคราว อายุ 10 นาที",
 };
 
 /** คอลัมน์ที่ตัดทิ้งก่อนเขียนลงไฟล์ backup/snapshot (และไม่ถูกเติมกลับตอน restore) */
