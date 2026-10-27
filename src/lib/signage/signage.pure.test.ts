@@ -150,3 +150,14 @@ test("weekCoverage: สาขาที่ไม่มีจอ ถอยเป�
   assert.deepEqual(weekCoverage(list, 1, ["2026-10-27"], []), [1]);
   assert.deepEqual(weekCoverage(list, 1, ["2026-10-27"], [sc(21, 2)]), [1]); // จอของสาขาอื่นไม่นับ
 });
+
+test("screenStatus: ประกาศด่วนมาก่อนทุกสถานะเมื่อจอยังส่งสัญญาณ (แม้นอกเวลาเปิด) · จอหลุดยังเป็นหลุด", () => {
+  const base = { hours: HOURS, holidays: NO_HOL, needsBox: false, mediaCount: 3, inGuest: true, inBroadcast: true };
+  const now = new Date("2026-10-27T05:00:00Z");
+  const fresh = new Date(now.getTime() - 5 * 60_000);
+  const stale = new Date(now.getTime() - (SCREEN_FRESH_MINUTES + 10) * 60_000);
+  assert.equal(screenStatus({ ...base, now, lastSeenAt: fresh }), "alert");
+  const night = new Date("2026-10-27T13:00:00Z"); // 20:00 ไทย
+  assert.equal(screenStatus({ ...base, now: night, lastSeenAt: new Date(night.getTime() - 60_000) }), "alert");
+  assert.equal(screenStatus({ ...base, now, lastSeenAt: stale }), "down");
+});

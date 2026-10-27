@@ -5,13 +5,13 @@
 import { type Hours, type MediaLite, type Orientation, type ScreenStatus, canAutoStart, isPortrait } from "./signage.pure";
 import type { FileMeta } from "./signage-validate";
 
-export const STATUS_ORDER: ScreenStatus[] = ["on", "guest", "down", "box", "empty", "off"];
+export const STATUS_ORDER: ScreenStatus[] = ["alert", "on", "guest", "down", "box", "empty", "off"];
 export const STATUS_LABEL: Record<ScreenStatus, string> = {
-  on: "เล่นอยู่", guest: "โหมดแขก", down: "หลุดในเวลาเปิด", box: "ควรใช้กล่อง", empty: "ไม่มีสื่อให้เล่น", off: "ปิดตามเวลา",
+  alert: "ประกาศด่วน", on: "เล่นอยู่", guest: "โหมดแขก", down: "หลุดในเวลาเปิด", box: "ควรใช้กล่อง", empty: "ไม่มีสื่อให้เล่น", off: "ปิดตามเวลา",
 };
 /** สีของจุดสถานะ (ตัวแปรของธีม) — มีข้อความกำกับเสมอ */
 export const STATUS_TONE: Record<ScreenStatus, string> = {
-  on: "var(--nx-ok)", guest: "var(--nx-info)", down: "var(--nx-crit)", box: "var(--nx-warn)", empty: "var(--nx-warn)", off: "var(--nx-muted)",
+  alert: "var(--nx-crit)", on: "var(--nx-ok)", guest: "var(--nx-info)", down: "var(--nx-crit)", box: "var(--nx-warn)", empty: "var(--nx-warn)", off: "var(--nx-muted)",
 };
 
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];

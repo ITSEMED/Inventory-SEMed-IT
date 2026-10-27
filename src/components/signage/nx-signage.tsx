@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { mediaForScreen, type ScreenStatus } from "@/lib/signage/signage.pure";
@@ -8,7 +9,12 @@ import type { SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/s
 import {
   STATUS_LABEL, STATUS_ORDER, barRange, firstGap, hoursLabel, parseInfo, pct, shortBranch, toLite, weekLabels, weekPos,
 } from "@/lib/signage/signage-view.pure";
-import { endOverride, reorderMedia, startOverride } from "@/lib/actions/signage";
+import { endBroadcast, endOverride, reorderMedia, startOverride } from "@/lib/actions/signage";
+import type { SignageBroadcastRow } from "@/lib/signage/signage-load";
+import { slideFontClass } from "@/lib/signage/slide-fonts";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { SlideThumb } from "./slide-canvas";
+import { type BroadcastOpen, SignageBroadcastDialog } from "./signage-broadcast-dialog";
 import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, targetText, thumbVar, urlLabel, hm } from "./signage-shared";
 import { scheduleShort } from "@/lib/signage/schedule.pure";
 import { SignageUploadDialog, type UploadOpen } from "./signage-upload-dialog";
@@ -47,6 +53,7 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
   const [siteId, setSiteId] = useState<number | null>(null);
   const [histOpen, setHistOpen] = useState(false);
   const [guestDlg, setGuestDlg] = useState(false);
+  const [bcDlg, setBcDlg] = useState<BroadcastOpen | null>(null);
 
   const W = data.weekStarts.length;
   const ws0 = data.weekStarts[0];
@@ -207,8 +214,10 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
         </div>
         <div className="nxsn-acts">
           {can.create && <button type="button" className="nx-chip" onClick={() => setPair({ relinkId: null })}>+ เพิ่มจอ</button>}
+          {can.create && <button type="button" className="nxsn-urgent" onClick={() => setBcDlg({ mode: "new" })}>ประกาศด่วน…</button>}
           {can.create && <button type="button" className="nxsn-go" onClick={() => setUpload({ mode: "new" })}>ลงสื่อใหม่</button>}
         </div>
+        {data.broadcasts.map((b) => <BroadcastBar key={b.id} b={b} data={data} can={can} onEdit={() => setBcDlg({ mode: "edit", row: b })} onDone={() => router.refresh()} />)}
         <div className="nxsn-strip" role="group" aria-label="สถานะจอ — กดเพื่อดูจอในสถานะนั้น">
           {STATUS_ORDER.map((k) => (
             <button key={k} type="button" className="nxsn-k" aria-pressed={filter === k} onClick={() => pickChip(k)}>
@@ -380,6 +389,7 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
       />
       <SignageSiteDialog branch={openSite} data={data} onClose={() => setSiteId(null)} onDone={done} />
       <SignageHistoryDialog open={histOpen} data={data} onClose={() => setHistOpen(false)} />
+      <SignageBroadcastDialog open={bcDlg} data={data} onClose={() => setBcDlg(null)} onDone={() => { setBcDlg(null); router.refresh(); }} />
       <SignageGuestDialog open={guestDlg} data={data} onClose={() => setGuestDlg(false)} onDone={() => { setGuestDlg(false); done(); }} />
     </div>
   );
@@ -407,6 +417,53 @@ function Tile({ s, playing, data, onOpen }: { s: SignageScreenRow; playing: Sign
         <span className="nxsn-st"><i className="nxsn-dot" style={statusTone(s.status)} />{STATUS_LABEL[s.status]} · {seenLabel(s.lastSeenAt, data.nowISO)}</span>
       </span>
     </button>
+  );
+}
+
+/** แถบประกาศด่วน (แดง = กำลังประกาศ · ปกติ = ตั้งเวลาไว้) — ตามแบบ docs/mockups/signage-broadcast.src.html ส่วนที่ 3 */
+function BroadcastBar({ b, data, can, onEdit, onDone }: { b: SignageBroadcastRow; data: SignagePageData; can: SignageCan; onEdit: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const where = b.targetMode === "all" ? "ทุกสาขา"
+    : b.targetMode === "sites" ? data.branches.filter((x) => b.siteIds.includes(x.id)).map((x) => shortBranch(x.name)).join(" · ")
+      : data.screens.filter((x) => b.screenIds.includes(x.id)).map((x) => x.name).join(" · ");
+  const day = (iso: string) => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, day: "numeric", month: "short" }).format(new Date(iso));
+  const sameDay = (iso: string) => day(iso) === day(data.nowISO);
+  const t = (iso: string) => `${sameDay(iso) ? "" : `${day(iso)} `}${hm(iso)} น.`;
+  const until = b.endsAt ? `ถึง ${t(b.endsAt)}` : "จนกว่าจะกดปิด";
+  async function end() {
+    if (busy) return;
+    const ok = await confirm({
+      title: b.active ? "ปิดประกาศด่วน?" : "ยกเลิกประกาศที่ตั้งเวลาไว้?",
+      description: b.active ? `จอ ${b.screenCount} จอจะกลับไปเล่นตามเดิมในไม่กี่วินาที` : "ประกาศนี้จะไม่ขึ้นจอตามเวลาที่ตั้งไว้",
+      confirmLabel: b.active ? "ปิดประกาศ" : "ยกเลิกประกาศ", tone: "destructive",
+    });
+    if (!ok) return;
+    setBusy(true);
+    const r = await endBroadcast(b.id);
+    setBusy(false);
+    if (!r.ok) { toast.error(r.error ?? "ไม่สำเร็จ"); return; }
+    toast.success(b.active ? "ปิดประกาศแล้ว — จอกลับไปทำตามเดิม" : "ยกเลิกประกาศแล้ว");
+    onDone();
+  }
+  const resolve = (s: { builtin: "semed-logo" } | { path: string }) => ("builtin" in s ? "/semed-logo.png" : b.docUrls[s.path] ?? null);
+  return (
+    <div className={`nxsn-live-b${b.active ? "" : " soon"}`} role="status">
+      <div className={`nxsn-mini ${slideFontClass}`}>
+        {b.doc ? <SlideThumb doc={b.doc} ori="land" width={112} resolve={resolve} /> : <i className="web" />}
+      </div>
+      <div>
+        <b>{b.active ? `กำลังประกาศด่วนบน ${b.screenCount} จอ` : `ตั้งเวลาประกาศด่วน ${t(b.startsAt)}`} · {where || "ไม่มีจอ"}</b>
+        <span>&quot;{b.title}&quot;{b.mediaName ? ` (สื่อ ${b.mediaName})` : ""} · {b.active ? `เริ่ม ${t(b.startsAt)}` : `${b.screenCount} จอ`} · {until}{b.createdByEmail ? ` · โดย ${b.createdByEmail.split("@")[0]}` : ""}</span>
+      </div>
+      {can.update && (
+        <div className="nxsn-acts">
+          <button type="button" className="nx-chip" onClick={onEdit}>แก้ไข</button>
+          <button type="button" className={`nxsn-go${b.active ? " crit" : ""}`} disabled={busy} onClick={end}>{b.active ? "ปิดประกาศ" : "ยกเลิก"}</button>
+        </div>
+      )}
+      {dialog}
+    </div>
   );
 }
 

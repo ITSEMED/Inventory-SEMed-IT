@@ -3,7 +3,7 @@
 // เวลาไทยแปลงด้วย Intl (Asia/Bangkok, UTC+7 ไม่มี DST) ไม่พึ่ง process.env.TZ
 
 export type Orientation = "land" | "port_right" | "port_left";
-export type ScreenStatus = "on" | "guest" | "down" | "box" | "empty" | "off";
+export type ScreenStatus = "alert" | "on" | "guest" | "down" | "box" | "empty" | "off";
 export type MediaLite = {
   id: number; kind: "file" | "web" | "text"; hasLand: boolean; hasPort: boolean;
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
@@ -63,17 +63,20 @@ export function isOpenNow(h: Hours, now: Date, holidays: ReadonlySet<string>): b
 }
 
 /**
- * ลำดับความสำคัญ: off (นอกเวลา) → guest → down/box → empty → on
+ * ลำดับความสำคัญ: alert (ประกาศด่วน + จอยังส่งสัญญาณ แม้นอกเวลา) → off (นอกเวลา) → guest → down/box → empty → on
  * guest ต้องเห็นจอ (heartbeat ใหม่) เท่านั้น — จอโหมดแขกที่ heartbeat เก่า/ไม่เคยเห็น ยังเป็น down/box
  * เพราะไม่ได้แสดงอะไรอยู่ และ IT ต้องเห็นว่าจอหลุด
  */
 export function screenStatus(args: {
   hours: Hours; now: Date; holidays: ReadonlySet<string>; lastSeenAt: Date | null;
   needsBox: boolean; mediaCount: number; inGuest: boolean;
+  /** มีประกาศด่วนที่มีผลกับจอนี้ตอนนี้ */
+  inBroadcast?: boolean;
 }): ScreenStatus {
-  const { hours, now, holidays, lastSeenAt, needsBox, mediaCount, inGuest } = args;
-  if (!isOpenNow(hours, now, holidays)) return "off";
+  const { hours, now, holidays, lastSeenAt, needsBox, mediaCount, inGuest, inBroadcast } = args;
   const fresh = lastSeenAt !== null && now.getTime() - lastSeenAt.getTime() <= SCREEN_FRESH_MINUTES * 60_000;
+  if (inBroadcast && fresh) return "alert";
+  if (!isOpenNow(hours, now, holidays)) return "off";
   if (fresh) {
     if (inGuest) return "guest";
     return mediaCount === 0 ? "empty" : "on";

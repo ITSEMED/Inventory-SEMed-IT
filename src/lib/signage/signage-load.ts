@@ -10,6 +10,7 @@ import { resolveHours, toMediaLite } from "./signage-server.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
 import { type SlideDoc, docPaths, parseSlideDoc } from "./slide-doc.pure";
 import { activeOverrideFilter, overrideUrlForScreen } from "./signage-server";
+import { activeBroadcast, broadcastTargetsScreen } from "./broadcast.pure";
 
 export const SIGNAGE_WEEKS = 11;
 
@@ -36,6 +37,15 @@ export type SignageBranch = {
   id: number; code: string; name: string; hours: Hours; idleLogoPath: string | null; idleLogoUrl: string | null;
   coverage: number[]; // จำนวนสื่อต่อสัปดาห์ ตรงกับ weekStarts
 };
+/** ประกาศด่วนที่ยังไม่จบ (กำลังประกาศ หรือตั้งเวลาไว้) — แถบแดงบนหน้า /signage */
+export type SignageBroadcastRow = {
+  id: number; title: string; doc: SlideDoc | null; docUrls: Record<string, string>;
+  mediaId: number | null; mediaName: string | null;
+  targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
+  startsAt: string; endsAt: string | null; createdByEmail: string | null;
+  active: boolean; // มีผลอยู่ตอนโหลดหน้า (false = ตั้งเวลาไว้)
+  screenCount: number; // จอในปลายทาง
+};
 /** ทีวีในทะเบียนทรัพย์สิน (หมวด 08) ให้เลือกผูกกับจอ — จอไหนผูกแล้ว UI กรองออกเองจาก screens[].assetId */
 export type SignageTvAsset = { id: number; code: string; label: string; siteId: number | null };
 export type SignagePageData = {
@@ -48,6 +58,7 @@ export type SignagePageData = {
   branches: SignageBranch[];
   presets: { id: number; name: string; items: { screenId: number; url: string }[]; defaultMinutes: number }[];
   override: { id: number; presetId: number; presetName: string; startedAt: string; endsAt: string | null; startedByEmail: string | null } | null;
+  broadcasts: SignageBroadcastRow[];
   history: { id: number; name: string; kind: string; startsOn: string; endsOn: string | null; targetsLabel: string; screenCount: number; createdAt: string }[];
   counts: Record<ScreenStatus, number> & { total: number };
   holidays: string[]; // วันหยุดองค์กร 14 วันข้างหน้า (ผังรายชั่วโมงของจอถือว่าปิดทั้งวัน)
@@ -73,7 +84,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
   const [ty, tm] = todayISO.split("-").map(Number);
   const historySince = new Date(Date.UTC(ty, tm - 1 - 3, 1) - 7 * 3600_000);
 
-  const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows, tvRows] = await Promise.all([
+  const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows, tvRows, bcRows] = await Promise.all([
     loadBusinessHours(),
     prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { id: "asc" } }),
     prisma.signageSiteConfig.findMany(),
@@ -91,7 +102,12 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       select: { id: true, assetId: true, brand: true, series: true, location: true, siteId: true },
       orderBy: { assetId: "asc" },
     }),
+    prisma.signageBroadcast.findMany({
+      where: { endedAt: null, OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+      include: { media: { select: { name: true } } }, orderBy: { startsAt: "asc" },
+    }),
   ]);
+  const bcLite = bcRows.map((b) => ({ ...b, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt ? b.endsAt.toISOString() : null }));
 
   const cfgBySite = new Map(configs.map((c) => [c.siteId, c]));
   const lite = mediaRows.map(toMediaLite);
@@ -104,9 +120,10 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     const mediaCount = mediaForScreen(lite, { id: s.id, siteId: s.siteId, orientation }, todayISO).length;
     // โหมดแขก = มี override ที่ยังมีผลและมีจอนี้อยู่ในชุด (กฎเดียวกับ manifest)
     const inGuest = overrideRows.some((o) => overrideUrlForScreen(o.preset.items, s.id) !== null);
+    const inBroadcast = activeBroadcast(bcLite.filter((b) => broadcastTargetsScreen(b, s)), now.getTime()) !== null;
     return {
       id: s.id, name: s.name, siteId: s.siteId, siteName: s.site.name, location: s.location, orientation,
-      status: screenStatus({ hours, now, holidays, lastSeenAt: s.lastSeenAt, needsBox: s.needsBox, mediaCount, inGuest }),
+      status: screenStatus({ hours, now, holidays, lastSeenAt: s.lastSeenAt, needsBox: s.needsBox, mediaCount, inGuest, inBroadcast }),
       lastSeenAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null, lastInfo: s.lastInfo, needsBox: s.needsBox,
       assetId: s.assetId, assetCode: s.asset?.assetId ?? null,
       hoursOverride: s.hoursOverride ? resolveHours(s.hoursOverride, null) : null, hours, mediaCount,
@@ -116,13 +133,14 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     };
   });
 
-  const counts = { on: 0, guest: 0, down: 0, box: 0, empty: 0, off: 0, total: screens.length };
+  const counts = { alert: 0, on: 0, guest: 0, down: 0, box: 0, empty: 0, off: 0, total: screens.length };
   for (const s of screens) counts[s.status]++;
 
   const signed = await getSignedUrls([
     ...configs.flatMap((c) => (c.idleLogoPath ? [c.idleLogoPath] : [])),
     ...mediaRows.flatMap((m) => (m.thumbPath ? [m.thumbPath] : [])),
     ...mediaRows.flatMap((m) => (m.kind === "text" ? docPaths(parseSlideDoc(m.doc)) : [])),
+    ...bcRows.flatMap((b) => docPaths(parseSlideDoc(b.doc))),
   ]);
   const screenLite = screens.map((s) => ({ id: s.id, siteId: s.siteId, orientation: s.orientation }));
   const branches: SignageBranch[] = sites.map((st) => {
@@ -166,6 +184,17 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       startedAt: override.startedAt.toISOString(), endsAt: override.endsAt ? override.endsAt.toISOString() : null,
       startedByEmail: override.startedByEmail,
     },
+    broadcasts: bcLite.map((b) => {
+      const doc = parseSlideDoc(b.doc);
+      return {
+        id: b.id, title: b.title, doc, docUrls: Object.fromEntries(docPaths(doc).flatMap((p) => (signed[p] ? [[p, signed[p]]] : []))),
+        mediaId: b.mediaId, mediaName: b.media?.name ?? null,
+        targetMode: b.targetMode as SignageBroadcastRow["targetMode"], siteIds: b.siteIds, screenIds: b.screenIds,
+        startsAt: b.startsAt, endsAt: b.endsAt, createdByEmail: b.createdByEmail,
+        active: activeBroadcast([b], now.getTime()) !== null,
+        screenCount: screens.filter((s) => broadcastTargetsScreen(b, s)).length,
+      };
+    }),
     history: historyRows.map((h) => ({
       id: h.id, name: h.name, kind: h.kind, startsOn: dateOnly(h.startsOn), endsOn: h.endsOn ? dateOnly(h.endsOn) : null,
       targetsLabel: h.targetsLabel, screenCount: h.screenCount, createdAt: h.createdAt.toISOString(),

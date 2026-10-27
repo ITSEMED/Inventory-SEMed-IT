@@ -693,7 +693,7 @@ async function prepareBroadcast(input: BroadcastInputLike): Promise<{ error: Res
     .filter((s) => broadcastTargetsScreen({ targetMode: input.targetMode, siteIds, screenIds }, s))
     .map((s) => resolveHours(s.hoursOverride, cfgs.get(s.siteId)))
     .reduce<Hours | null>((best, h) => (!best || h.close > best.close ? h : best), null) ?? resolveHours(null, null);
-  const win = broadcastWindow(input.when, now, hours, input.when === "custom" ? { startsAt: input.startsAt!, endsAt: input.endsAt! } : undefined);
+  const win = broadcastWindow(input.when, now, hours, input.when === "custom" ? { startsAt: input.startsAt!, endsAt: input.endsAt || null } : undefined);
 
   return {
     data: {

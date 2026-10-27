@@ -79,3 +79,9 @@ test("broadcastsForManifest: ทิ้งที่ปิดแล้ว/หม�
   ];
   assert.deepEqual(broadcastsForManifest(rows, { id: 7, siteId: 3 }, now).map((r) => r.id), [6, 5]);
 });
+
+test("ตั้งวันเวลาเอง แต่เว้นเวลาสิ้นสุด = จนกว่าจะกดปิด", () => {
+  assert.deepEqual(validateBroadcastInput(base({ when: "custom", startsAt: "2026-10-29T01:00:00.000Z", endsAt: null }), NOW), {});
+  const w = broadcastWindow("custom", new Date(NOW), H, { startsAt: "2026-10-29T01:00:00.000Z", endsAt: null });
+  assert.equal(w.endsAt, null);
+});

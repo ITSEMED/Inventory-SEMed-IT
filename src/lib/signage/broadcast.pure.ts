@@ -33,9 +33,9 @@ export function activeBroadcast<T extends { startsAt: string; endsAt: string | n
 
 /** ช่วงเวลาจากตัวเลือก — "ถึงสิ้นเวลาทำการ" ที่กดหลังเวลาปิดแล้ว = ถึงเที่ยงคืนวันนั้น (เวลาไทย) */
 export function broadcastWindow(
-  when: BroadcastWhen, now: Date, hours: Hours, custom?: { startsAt: string; endsAt: string },
+  when: BroadcastWhen, now: Date, hours: Hours, custom?: { startsAt: string; endsAt: string | null },
 ): { startsAt: Date; endsAt: Date | null } {
-  if (when === "custom" && custom) return { startsAt: new Date(custom.startsAt), endsAt: new Date(custom.endsAt) };
+  if (when === "custom" && custom) return { startsAt: new Date(custom.startsAt), endsAt: custom.endsAt ? new Date(custom.endsAt) : null };
   if (when === "manual") return { startsAt: now, endsAt: null };
   if (when === "eod") {
     const close = overrideEndsAt("eod", now, hours)!;
@@ -83,7 +83,9 @@ export function validateBroadcastInput(i: BroadcastInputLike, nowMs: number): Re
   else if (i.when === "custom") {
     if (!isIso(i.startsAt)) e.startsAt = "ใส่วันเวลาเริ่ม";
     else if (Date.parse(i.startsAt) > nowMs + BROADCAST_MAX_DAYS * DAY_MS) e.startsAt = `ตั้งล่วงหน้าได้ไม่เกิน ${BROADCAST_MAX_DAYS} วัน`;
-    if (!isIso(i.endsAt)) e.endsAt = "ใส่วันเวลาสิ้นสุด";
+    // เว้นเวลาสิ้นสุด = จนกว่าจะกดปิด
+    if (i.endsAt === null || i.endsAt === undefined || i.endsAt === "") { /* ไม่มีวันสิ้นสุด */ }
+    else if (!isIso(i.endsAt)) e.endsAt = "วันเวลาสิ้นสุดไม่ถูกต้อง";
     else if (Date.parse(i.endsAt) <= nowMs) e.endsAt = "เวลาสิ้นสุดผ่านไปแล้ว";
     else if (isIso(i.startsAt) && Date.parse(i.endsAt) <= Date.parse(i.startsAt)) e.endsAt = "เวลาสิ้นสุดต้องหลังเวลาเริ่ม";
     else if (isIso(i.startsAt) && Date.parse(i.endsAt) - Date.parse(i.startsAt) > BROADCAST_MAX_DAYS * DAY_MS) e.endsAt = `ประกาศได้นานไม่เกิน ${BROADCAST_MAX_DAYS} วัน`;

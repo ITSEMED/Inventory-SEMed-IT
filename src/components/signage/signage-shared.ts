@@ -78,6 +78,7 @@ export function statusWhy(s: SignageScreenRow, nowISO: string): string {
     case "box": return "เปิดทีวีแล้วหน้าเล่นไม่ขึ้นเอง — ควรต่อกล่อง Android";
     case "empty": return "ไม่มีสื่อที่ตรงกับจอนี้ — จอขึ้นโลโก้แทน";
     case "off": return `นอกเวลาเปิดของจอ (${hoursLabel(s.hours)})`;
+    case "alert": return "กำลังแสดงประกาศด่วน (ทับรายการปกติและโหมดแขก)";
     case "guest": return "กำลังแสดงหน้าเว็บของโหมดแขก";
     default: return "";
   }
