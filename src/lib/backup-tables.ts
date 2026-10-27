@@ -143,6 +143,7 @@ export const BACKUP_TABLES = [
   { key: "rackDevices", model: "RackDevice" },
   { key: "networkPorts", model: "NetworkPort" },
   { key: "budgetLines", model: "BudgetLine" },
+  { key: "budgetReplacementItems", model: "BudgetReplacementItem" },
   { key: "expenses", model: "Expense" },
   { key: "auditLogs", model: "AuditLog" },
   { key: "accessSystemOptions", model: "AccessSystemOption" },

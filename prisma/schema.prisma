@@ -598,6 +598,9 @@ model Asset {
   assignedTo        Int?               @map("assigned_to")
   assignedDate      DateTime?          @map("assigned_date") @db.Date
   dateAdded         DateTime?          @map("date_added") @db.Date
+  /// ปีที่ซื้อจริง (ค.ศ.) ที่คนกรอก — dateAdded ของข้อมูลชุดแรกเป็นวันลงทะเบียน ไม่ใช่วันซื้อ
+  /// ใช้เป็นแหล่งอายุลำดับแรกของ src/lib/lifecycle/age-estimate.pure.ts (/budget/replacement, /reports/lifecycle)
+  purchaseYear      Int?               @map("purchase_year")
   acquisitionSource AcquisitionSource? @map("acquisition_source") // วิธีได้มา (nullable — legacy = ไม่ระบุ)
   purchasePrice     Decimal?           @map("purchase_price") @db.Decimal(12, 2)
   vendorId          Int?               @map("vendor_id")
@@ -676,6 +679,7 @@ model Asset {
   stocktakeScans           StocktakeScan[]
 
   rcaCases                RcaCase[]
+  replacementItems        BudgetReplacementItem[]
   @@index([categoryId])
   @@index([departmentId])
   @@index([status])
@@ -3864,10 +3868,37 @@ model BudgetLine {
   deletedAt  DateTime?      @map("deleted_at")
   plan       BudgetPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
   category   BudgetCategory @relation(fields: [categoryId], references: [id])
+  replacementItems BudgetReplacementItem[]
 
   @@index([planId])
   @@index([categoryId])
   @@map("budget_lines")
+}
+
+/// เครื่องที่ส่งเข้าแผนงบจากหน้า /budget/replacement — ผูกเครื่องกับแถวงบ "เปลี่ยน{หมวด}" ที่ยอดของมันอยู่
+/// นับว่า "อยู่ในแผนแล้ว" เฉพาะเมื่อ budgetLine.deletedAt เป็น null (ลบแถวงบ = เครื่องกลับมาเลือกได้ ส่งใหม่เขียนทับแถวนี้)
+/// fiscalYearBE = ปีของหมวดงบ ซึ่งเป็นปีปฏิทิน (currentBudgetYearBE) ไม่ใช่ปีงบ ต.ค.–ก.ย.
+/// สเปก docs/superpowers/specs/2026-10-27-replacement-planner-design.md
+model BudgetReplacementItem {
+  id             Int        @id @default(autoincrement())
+  fiscalYearBE   Int        @map("fiscal_year_be")
+  assetId        Int        @map("asset_id")
+  budgetLineId   Int        @map("budget_line_id")
+  estimatedPrice Decimal    @map("estimated_price") @db.Decimal(12, 2)
+  /// 1–12 = ม.ค.–ธ.ค. (ตรงกับ BudgetLine.m01..m12)
+  month          Int
+  /// คะแนนและเหตุผล ณ ตอนส่ง — เก็บไว้ชี้แจงงบ (null = ไม่ทราบอายุ)
+  score          Int?
+  reasons        String[]   @default([])
+  createdByEmail String     @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime   @default(now()) @map("created_at")
+  asset          Asset      @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  budgetLine     BudgetLine @relation(fields: [budgetLineId], references: [id], onDelete: Cascade)
+
+  @@unique([fiscalYearBE, assetId])
+  @@index([budgetLineId])
+  @@index([assetId])
+  @@map("budget_replacement_items")
 }
 
 /// รายการเบิกจ่าย (PO=จองงบ / ใบแจ้งหนี้=จ่ายจริง) — net = base + vat − wht
