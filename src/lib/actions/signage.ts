@@ -16,7 +16,7 @@ import { SIGNAGE_TAG, activeOverrideFilter } from "@/lib/signage/signage-server"
 import { resolveHours } from "@/lib/signage/signage-server.pure";
 import { type Hours, type Orientation, mediaForScreen, overrideEndsAt } from "@/lib/signage/signage.pure";
 import {
-  type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isSafeStoragePath, validateHours, validateMediaInput,
+  type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
 
 type Result = { ok: boolean; error?: string; fieldErrors?: Record<string, string>; id?: number };
@@ -40,7 +40,13 @@ const EXT_FOR_MIME: Record<string, string> = { "video/mp4": "mp4", "image/jpeg":
 
 // ─── helpers (ไม่ export — ไฟล์ "use server" export ได้เฉพาะ action) ───────────────
 const fail = (error: string, fieldErrors?: Record<string, string>): Result => ({ ok: false, error, fieldErrors });
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** ข้อความที่ส่งกลับเบราว์เซอร์: เฉพาะ error ที่ตั้งใจ (สิทธิ์/UserError) — ที่เหลือ log ฝั่ง server แล้วตอบกลางๆ ไม่รั่วรายละเอียด Prisma */
+const userError = (m: string) => Object.assign(new Error(m), { name: "UserError" });
+function msg(e: unknown): string {
+  if (e instanceof Error && (e.name === "UserError" || e.name === "ForbiddenError")) return e.message;
+  console.error("signage action failed:", e);
+  return "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง";
+}
 const isUniqueViolation = (e: unknown) => (e as { code?: string } | null)?.code === "P2002";
 
 /** ล้างแคช manifest ก่อน แล้วค่อยแจ้งหน้าที่เปิดอยู่ให้รีเฟรช (ลำดับสำคัญ) */
@@ -69,7 +75,7 @@ function isoToDate(s: string): Date {
 }
 
 async function assertBranchSite(siteId: number): Promise<boolean> {
-  if (!Number.isInteger(siteId)) return false;
+  if (!isPosId(siteId)) return false;
   const s = await prisma.site.findFirst({ where: { id: siteId, kind: "branch" }, select: { id: true } });
   return !!s;
 }
@@ -88,7 +94,8 @@ async function validateScreenFields(input: Partial<ScreenInput>, selfId: number 
     const h = validateHours(input.hoursOverride);
     if (Object.keys(h).length) e.hoursOverride = Object.values(h)[0];
   }
-  if (input.assetId !== undefined && input.assetId !== null) {
+  if (input.assetId !== undefined && input.assetId !== null && !isPosId(input.assetId)) e.assetId = "ไม่พบทรัพย์สินนี้";
+  else if (input.assetId !== undefined && input.assetId !== null) {
     const asset = await prisma.asset.findUnique({ where: { id: input.assetId }, select: { id: true } });
     if (!asset) e.assetId = "ไม่พบทรัพย์สินนี้";
     else {
@@ -115,6 +122,7 @@ export async function claimPairing(
 ): Promise<Result> {
   try {
     const { email } = await requireCap("signage:create");
+    if (input.screenId !== undefined && !isPosId(input.screenId)) return fail("ไม่พบจอที่จะผูกใหม่");
     const code = (input.code ?? "").trim();
     if (!/^\d{6}$/.test(code)) return fail("รหัสไม่ถูกต้องหรือหมดอายุ", { code: "รหัสไม่ถูกต้องหรือหมดอายุ" });
 
@@ -139,7 +147,7 @@ export async function claimPairing(
       let s: { id: number; name: string };
       if (relink) {
         const existing = await tx.signageScreen.findFirst({ where: { id: input.screenId, deletedAt: null }, select: { id: true } });
-        if (!existing) throw new Error("ไม่พบจอที่จะผูกใหม่");
+        if (!existing) throw userError("ไม่พบจอที่จะผูกใหม่");
         const data: Prisma.SignageScreenUpdateInput = {};
         if (input.name?.trim()) data.name = input.name.trim();
         if (input.siteId) data.site = { connect: { id: input.siteId } };
@@ -182,6 +190,7 @@ export async function claimPairing(
 export async function updateScreen(id: number, input: Partial<ScreenInput>): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบจอ");
     const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true } });
     if (!cur) return fail("ไม่พบจอ");
     const fe = await validateScreenFields(input, id);
@@ -209,6 +218,7 @@ export async function updateScreen(id: number, input: Partial<ScreenInput>): Pro
 export async function unpairScreen(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบจอ");
     const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
     if (!cur) return fail("ไม่พบจอ");
     await prisma.signageScreen.update({ where: { id }, data: { tokenHash: null, pairedAt: null } });
@@ -224,6 +234,7 @@ export async function unpairScreen(id: number): Promise<Result> {
 export async function deleteScreen(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:delete");
+    if (!isPosId(id)) return fail("ไม่พบจอ");
     const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
     if (!cur) return fail("ไม่พบจอ");
     await prisma.signageScreen.update({ where: { id }, data: { deletedAt: new Date(), tokenHash: null, assetId: null } });
@@ -284,6 +295,9 @@ async function prepareMedia(
       if (other) bad(slot, "ไฟล์นี้ถูกใช้โดยสื่ออื่นแล้ว");
     }
   }
+  if (!web && input.landPath && input.landPath === input.portPath) bad("file", "ไฟล์เดียวกันใส่ได้ช่องเดียว (แนวนอนหรือแนวตั้ง)");
+  if (input.siteIds?.some((x) => !isPosId(x))) bad("targets", "มีสาขาที่ไม่ถูกต้อง");
+  if (input.screenIds?.some((x) => !isPosId(x))) bad("targets", "มีจอที่ไม่ถูกต้อง");
   if (Object.keys(fe).length) return { error: fail("ยังกรอกไม่ครบ", fe) };
 
   // ปลายทาง
@@ -344,6 +358,7 @@ export async function createMedia(input: MediaInput): Promise<Result> {
 export async function updateMedia(id: number, input: MediaInput): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบสื่อ");
     const cur = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { landPath: true, portPath: true } });
     if (!cur) return fail("ไม่พบสื่อ");
     const prep = await prepareMedia(input, id);
@@ -354,10 +369,7 @@ export async function updateMedia(id: number, input: MediaInput): Promise<Result
       prisma.signageMedia.update({ where: { id }, data: { ...d, targets: { create: targetRows } } }),
     ]);
     // ไฟล์ที่ถูกแทนที่/เอาออก ลบจาก Storage (หลัง DB สำเร็จ)
-    await removeObjects([
-      cur.landPath && cur.landPath !== d.landPath ? cur.landPath : null,
-      cur.portPath && cur.portPath !== d.portPath ? cur.portPath : null,
-    ]);
+    await removeObjects(oldPathsToDelete(cur, d)); // ไฟล์ที่ย้ายข้ามช่องยังถูกใช้อยู่ ห้ามลบ
     await logAudit({ entity: "signage_media", entityId: id, entityRef: d.name, action: "update", byEmail: email, summary: `แก้ไขสื่อ "${d.name}"` });
     publish();
     return { ok: true, id };
@@ -369,7 +381,7 @@ export async function updateMedia(id: number, input: MediaInput): Promise<Result
 export async function reorderMedia(ids: number[]): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
-    if (!Array.isArray(ids) || ids.some((i) => !Number.isInteger(i)) || new Set(ids).size !== ids.length) return fail("ลำดับไม่ถูกต้อง");
+    if (!Array.isArray(ids) || ids.some((i) => !isPosId(i)) || new Set(ids).size !== ids.length) return fail("ลำดับไม่ถูกต้อง");
     const rows = await prisma.signageMedia.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true } });
     if (rows.length !== ids.length) return fail("มีสื่อที่ไม่พบ");
     await prisma.$transaction(ids.map((mid, i) => prisma.signageMedia.update({ where: { id: mid }, data: { sortOrder: i + 1 } })));
@@ -385,11 +397,19 @@ export async function reorderMedia(ids: number[]): Promise<Result> {
 export async function stopMedia(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบสื่อ");
     const m = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, include: { targets: true } });
     if (!m) return fail("ไม่พบสื่อ");
     const today = thTodayDate();
     const yesterday = new Date(today.getTime() - 86_400_000);
     if (m.endsOn && m.endsOn < today) return fail("สื่อนี้หยุดไปแล้ว");
+    // ยังไม่ถึงวันเริ่ม = ไม่เคยขึ้นจอ: ตั้ง endsOn = เมื่อวานจะน้อยกว่า startsOn → ลบ (soft) แทน และไม่เขียนประวัติ
+    if (m.startsOn > today) {
+      await prisma.signageMedia.update({ where: { id }, data: { deletedAt: new Date() } });
+      await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `หยุดสื่อ "${m.name}" ที่ยังไม่เริ่มแสดง (ลบ)` });
+      publish();
+      return { ok: true, id };
+    }
 
     // ป้ายปลายทาง + จำนวนจอที่เคยรับสื่อนี้ (นับตามเป้าหมาย + แนวภาพ แบบเดียวกับที่เล่นจริง)
     const screens = await prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, orientation: true } });
@@ -426,6 +446,7 @@ export async function stopMedia(id: number): Promise<Result> {
 export async function deleteMedia(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:delete");
+    if (!isPosId(id)) return fail("ไม่พบสื่อ");
     const m = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
     if (!m) return fail("ไม่พบสื่อ");
     await prisma.signageMedia.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -498,6 +519,7 @@ export async function savePreset(input: {
 }): Promise<Result> {
   try {
     const { email } = await requireCap(input.id ? "signage:update" : "signage:create");
+    if (input.id !== undefined && !isPosId(input.id)) return fail("ไม่พบชุดนี้");
     const fe: Record<string, string> = {};
     const name = (input.name ?? "").trim();
     if (!name) fe.name = "ใส่ชื่อชุด";
@@ -507,6 +529,7 @@ export async function savePreset(input: {
     }
     const items = Array.isArray(input.items) ? input.items : [];
     if (items.length === 0) fe.items = "เลือกจออย่างน้อย 1 จอ";
+    else if (items.some((i) => !isPosId(i.screenId))) fe.items = "มีจอที่ไม่ถูกต้อง";
     else if (new Set(items.map((i) => i.screenId)).size !== items.length) fe.items = "เลือกจอซ้ำกัน";
     else if (items.some((i) => !isHttpsUrl((i.url ?? "").trim()))) fe.items = "ลิงก์ทุกจอต้องขึ้นต้นด้วย https://";
     else {
@@ -540,6 +563,7 @@ export async function savePreset(input: {
 export async function startOverride(presetId: number, choice: "30" | "120" | "eod" | "manual"): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(presetId)) return fail("ไม่พบชุดนี้");
     if (!["30", "120", "eod", "manual"].includes(choice)) return fail("ตัวเลือกเวลาไม่ถูกต้อง", { choice: "ตัวเลือกเวลาไม่ถูกต้อง" });
     const preset = await prisma.signagePreset.findUnique({ where: { id: presetId } });
     if (!preset) return fail("ไม่พบชุดนี้");
@@ -572,6 +596,7 @@ export async function startOverride(presetId: number, choice: "30" | "120" | "eo
 export async function endOverride(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบโหมดแขก");
     const o = await prisma.signageOverride.findUnique({ where: { id }, include: { preset: { select: { name: true } } } });
     if (!o) return fail("ไม่พบโหมดแขก");
     if (o.endedAt) return fail("โหมดแขกนี้จบไปแล้ว");

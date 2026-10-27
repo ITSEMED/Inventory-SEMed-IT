@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  type FileMeta, type MediaInputLike, isHHMM, isSafeStoragePath, validateFileMeta, validateHours, validateMediaInput,
+  type FileMeta, type MediaInputLike, isHHMM, isPosId, isSafeStoragePath, oldPathsToDelete, validateFileMeta, validateHours, validateMediaInput,
 } from "./signage-validate";
 
 const meta = (o: Partial<FileMeta> = {}): FileMeta => ({ width: 1920, height: 1080, bytes: 1000, durationSec: null, mime: "image/png", ...o });
@@ -63,4 +63,18 @@ test("isSafeStoragePath / validateHours / isHHMM", () => {
   assert.ok(validateHours({ open: "16:00", close: "07:30", days: [1] }).close);
   assert.ok(validateHours({ open: "07:30", close: "16:00", days: [] }).days);
   assert.ok(validateHours({ open: "07:30", close: "16:00", days: [7] }).days);
+});
+
+test("oldPathsToDelete: สลับช่อง/ไฟล์เดียวกัน/แทนที่/เอาออก", () => {
+  const n = (landPath: string | null, portPath: string | null) => ({ landPath, portPath });
+  assert.deepEqual(oldPathsToDelete(n("A", null), n(null, "A")), []); // ย้ายช่อง
+  assert.deepEqual(oldPathsToDelete(n("A", "B"), n("B", "A")), []); // สลับ
+  assert.deepEqual(oldPathsToDelete(n("A", "B"), n("A", "C")), ["B"]); // แทนที่
+  assert.deepEqual(oldPathsToDelete(n("A", "B"), n(null, null)), ["A", "B"]);
+  assert.deepEqual(oldPathsToDelete(n("A", "A"), n("A", null)), []);
+  assert.deepEqual(oldPathsToDelete(n("A", "A"), n(null, null)), ["A"]);
+});
+
+test("isPosId", () => {
+  assert.ok(isPosId(1) && !isPosId(0) && !isPosId(-1) && !isPosId(1.5) && !isPosId("1") && !isPosId(NaN));
 });

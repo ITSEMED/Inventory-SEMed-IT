@@ -133,3 +133,20 @@ export function validateHours(h: { open: string; close: string; days: number[] }
   }
   return e;
 }
+
+/** id จาก client ต้องเป็นจำนวนเต็มบวกก่อนถึง Prisma */
+export function isPosId(x: unknown): x is number {
+  return typeof x === "number" && Number.isInteger(x) && x > 0;
+}
+
+/**
+ * path เก่าที่ควรลบจาก Storage หลังแก้สื่อ: เฉพาะที่ไม่อยู่ในช่องใดเลยของค่าใหม่
+ * (ไฟล์ที่ย้ายข้ามช่อง land↔port ยังถูกใช้อยู่ ห้ามลบ)
+ */
+export function oldPathsToDelete(
+  old: { landPath: string | null; portPath: string | null },
+  next: { landPath: string | null; portPath: string | null },
+): string[] {
+  const keep = new Set([next.landPath, next.portPath].filter((p): p is string => !!p));
+  return [...new Set([old.landPath, old.portPath].filter((p): p is string => !!p && !keep.has(p)))];
+}
