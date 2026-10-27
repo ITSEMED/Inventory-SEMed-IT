@@ -45,7 +45,7 @@ test("toManifestItemBase: เลือก path ตามแนวภาพ + kin
   assert.deepEqual([w.kind, w.path, w.webUrl], ["web", null, "https://e.com"]);
 });
 
-import { computeManifestEtag, etagBucket, missingSignedPaths, ETAG_BUCKET_MS } from "./signage-server.pure";
+import { interpretSignResult, computeManifestEtag, etagBucket, missingSignedPaths, ETAG_BUCKET_MS } from "./signage-server.pure";
 
 test("etagBucket: นิ่งในช่วง 30 นาที เปลี่ยนเมื่อข้ามขอบ", () => {
   const t = 10 * ETAG_BUCKET_MS;
@@ -67,4 +67,19 @@ test("missingSignedPaths: ไฟล์ที่เซ็นไม่ได้ต
   assert.deepEqual(missingSignedPaths(items, { a: "u" }), ["b"]);
   assert.deepEqual(missingSignedPaths(items, { a: "u", b: "u" }, "logo"), ["logo"]);
   assert.deepEqual(missingSignedPaths([{ kind: "image", path: null }], {}), ["(ไม่มี path)"]);
+});
+
+test("interpretSignResult: batch ล้ม (error/null/จำนวนไม่ครบ) -> batchOk=false", () => {
+  assert.equal(interpretSignResult(["a"], null).batchOk, false);
+  assert.equal(interpretSignResult(["a"], { data: null }).batchOk, false);
+  assert.equal(interpretSignResult(["a"], { data: [], error: null }).batchOk, false);
+  assert.equal(interpretSignResult(["a"], { data: [{ path: "a", signedUrl: "u" }], error: new Error("x") }).batchOk, false);
+});
+
+test("interpretSignResult: ไฟล์เดียวหาย (signedUrl null) -> batchOk, ตัดเฉพาะตัวนั้น, ETag เปลี่ยนตาม id ที่เหลือ", () => {
+  const r = interpretSignResult(["a", "b"], { data: [{ path: "a", signedUrl: "u" }, { path: "b", signedUrl: null }] });
+  assert.equal(r.batchOk, true);
+  assert.deepEqual(r.urls, { a: "u" });
+  assert.deepEqual(missingSignedPaths([{ kind: "video", path: "a" }, { kind: "image", path: "b" }], r.urls), ["b"]);
+  assert.notEqual(computeManifestEtag({}, [1, 2], 1), computeManifestEtag({}, [1], 1));
 });

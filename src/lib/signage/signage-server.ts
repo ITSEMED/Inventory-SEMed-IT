@@ -7,7 +7,7 @@ import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
 import {
   type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
-  missingSignedPaths, resolveHours, toManifestItemBase, toMediaLite,
+  interpretSignResult, missingSignedPaths, resolveHours, toManifestItemBase, toMediaLite,
 } from "./signage-server.pure";
 
 export { generateScreenToken, hashScreenToken };
@@ -94,17 +94,15 @@ const loadCachedManifest = unstable_cache(
 );
 
 /** เซ็น URL ของสื่อจอประชาสัมพันธ์ด้วย TTL ยาว (26 ชม.) — แยกจาก getSignedUrls (1 ชม.) ที่ใช้ทั้งแอป; ล้มเหลว = {} */
-async function signSignagePaths(paths: string[]): Promise<Record<string, string>> {
+async function signSignagePaths(paths: string[]): Promise<{ batchOk: boolean; urls: Record<string, string> }> {
   const unique = [...new Set(paths.filter(Boolean))];
-  if (unique.length === 0) return {};
+  if (unique.length === 0) return { batchOk: true, urls: {} };
   try {
-    const { data } = await createAdminClient().storage.from(MEDIA_BUCKET).createSignedUrls(unique, SIGNAGE_SIGN_TTL_SEC);
-    const out: Record<string, string> = {};
-    data?.forEach((d) => { if (d.signedUrl && d.path) out[d.path] = d.signedUrl; });
-    return out;
+    const res = await createAdminClient().storage.from(MEDIA_BUCKET).createSignedUrls(unique, SIGNAGE_SIGN_TTL_SEC);
+    return interpretSignResult(unique, res);
   } catch (e) {
     console.error("signSignagePaths failed:", (e as Error).message);
-    return {};
+    return { batchOk: false, urls: {} };
   }
 }
 
@@ -121,9 +119,12 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   const override = base.override && (base.override.endsAt === null || new Date(base.override.endsAt) > now) ? base.override : null;
 
   const paths = [...base.items.flatMap((i) => (i.path ? [i.path] : [])), ...(base.idleLogoPath ? [base.idleLogoPath] : [])];
-  const signed = await signSignagePaths(paths);
-  const missing = missingSignedPaths(base.items, signed);
-  if (missing.length) throw new ManifestSigningError(missing);
+  const { batchOk, urls: signed } = await signSignagePaths(paths);
+  // เฉพาะ "batch ล้ม" เท่านั้นที่ 503 · ไฟล์เดียวหาย (object not found) → ตัดรายการนั้นทิ้ง ส่ง 200 ต่อ (ETag เปลี่ยนตาม id ที่เหลือ)
+  if (!batchOk) throw new ManifestSigningError(paths);
+  for (const i of base.items) {
+    if (i.kind !== "web" && !(i.path && signed[i.path])) console.error(`signage manifest: media ${i.id} file missing in storage: ${i.path ?? "(no path)"}`);
+  }
   const items = base.items.flatMap((i): ManifestItem[] => {
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
     return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name }] : [];

@@ -90,6 +90,20 @@ export function computeManifestEtag(content: unknown, itemIds: number[], bucket:
   return createHash("sha256").update(JSON.stringify({ content, itemIds, bucket })).digest("hex").slice(0, 32);
 }
 
+/**
+ * แปลผล createSignedUrls: "batch ล้ม" (error / exception / data null / จำนวนไม่ครบ) ต่างจาก "ไฟล์เดียวหาย" (signedUrl null รายตัว)
+ * batch ล้ม → route ตอบ 503 · ไฟล์หาย → ตัดรายการนั้นทิ้งแล้วส่ง 200 (ไม่งั้นทุกจอที่เป็นปลายทางจะ 503 ไม่จบ)
+ */
+export function interpretSignResult(
+  requested: string[],
+  res: { data: { path?: string | null; signedUrl?: string | null }[] | null; error?: unknown } | null,
+): { batchOk: boolean; urls: Record<string, string> } {
+  if (!res || res.error || !Array.isArray(res.data) || res.data.length !== requested.length) return { batchOk: false, urls: {} };
+  const urls: Record<string, string> = {};
+  for (const d of res.data) if (d.signedUrl && d.path) urls[d.path] = d.signedUrl;
+  return { batchOk: true, urls };
+}
+
 /** path ของไฟล์ (ไม่ใช่เว็บ) ที่เซ็นไม่สำเร็จ — ถ้ามี manifest นี้ห้ามส่ง (จะลบแคชของจอ) → route ตอบ 503 */
 export function missingSignedPaths(
   items: { kind: string; path: string | null }[],
