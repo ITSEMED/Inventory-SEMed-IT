@@ -7,6 +7,7 @@ import {
   type Hours, type Orientation, type ScreenStatus, mediaForScreen, screenStatus, weekCoverage,
 } from "./signage.pure";
 import { resolveHours, toMediaLite } from "./signage-server.pure";
+import { type Schedule, parseSchedule } from "./schedule.pure";
 import { activeOverrideFilter, overrideUrlForScreen } from "./signage-server";
 
 export const SIGNAGE_WEEKS = 11;
@@ -24,6 +25,7 @@ export type SignageMediaRow = {
   id: number; name: string; kind: "file" | "web"; landPath: string | null; portPath: string | null;
   landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null; repeatCount: number;
   thumbPath: string | null; thumbUrl: string | null; // ภาพย่อ (null = สื่อเก่า/เว็บ → ใช้สี)
+  schedule: Schedule | null; // กฎเวลาฉาย (null = ทั้งวัน)
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };
@@ -45,6 +47,7 @@ export type SignagePageData = {
   override: { id: number; presetId: number; presetName: string; startedAt: string; endsAt: string | null; startedByEmail: string | null } | null;
   history: { id: number; name: string; kind: string; startsOn: string; endsOn: string | null; targetsLabel: string; screenCount: number; createdAt: string }[];
   counts: Record<ScreenStatus, number> & { total: number };
+  holidays: string[]; // วันหยุดองค์กร 14 วันข้างหน้า (ผังรายชั่วโมงของจอถือว่าปิดทั้งวัน)
 };
 
 function addDaysISO(iso: string, n: number): string {
@@ -132,7 +135,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       id: m.id, name: m.name, kind: (m.kind === "web" ? "web" : "file") as "file" | "web",
       landPath: m.landPath, portPath: m.portPath, landMeta: m.landMeta, portMeta: m.portMeta, url: m.url,
       durationSec: m.durationSec, repeatCount: m.repeatCount,
-      thumbPath: m.thumbPath, thumbUrl: m.thumbPath ? signed[m.thumbPath] ?? null : null, startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
+      thumbPath: m.thumbPath, thumbUrl: m.thumbPath ? signed[m.thumbPath] ?? null : null, schedule: parseSchedule(m.schedule), startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
       targetMode: m.targetMode as SignageMediaRow["targetMode"],
       siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
       screenIds: m.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])),
@@ -160,5 +163,6 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       targetsLabel: h.targetsLabel, screenCount: h.screenCount, createdAt: h.createdAt.toISOString(),
     })),
     counts,
+    holidays: [...holidays].filter((d) => d >= todayISO && d <= addDaysISO(todayISO, 14)).sort(),
   };
 }

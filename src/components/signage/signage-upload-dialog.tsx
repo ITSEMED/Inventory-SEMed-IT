@@ -16,11 +16,12 @@ import type { SignageMediaRow, SignagePageData } from "@/lib/signage/signage-loa
 import { type FileMeta, MEDIA_MIMES, isHttpsUrl, validateFileMeta, validateMediaInput } from "@/lib/signage/signage-validate";
 import {
   type EndChoice, barRange, durationLabel, endFor, gapFill, mbLabel, metaLabel, parseMeta, pct, playCount, shortBranch,
-  thDayDate, thShortDate, weekLabels,
+  targetScreens, thDayDate, thShortDate, weekLabels, WEEK_BUTTONS,
 } from "@/lib/signage/signage-view.pure";
 import { createMediaUploadTicket, createMedia, updateMedia } from "@/lib/actions/signage";
 import { NEW_PAIR } from "./signage-shared";
 import { makeThumb, mimeOf, readFileMeta, uploadWithProgress } from "./signage-upload";
+import { type ScheduleRule, dowOf, hm, ruleLabel, toMin } from "@/lib/signage/schedule.pure";
 import { SignagePreview, type PreviewFile } from "./signage-preview";
 
 export type UploadOpen = { mode: "new"; siteId?: number; week?: number } | { mode: "edit"; media: SignageMediaRow };
@@ -31,6 +32,19 @@ type Slot = {
   meta: FileMeta | null; path: string | null; preview: string | null;
   thumb?: string | null; // path ภาพย่อที่อัปโหลดแล้ว (ไม่มี = ใช้สีในหลังบ้าน)
 };
+/** กฎเวลาฉายระหว่างแก้ในฟอร์ม — เก็บทั้งวันในสัปดาห์และวันที่ไว้ สลับแบบได้โดยไม่เสียค่าที่เลือก */
+type RuleDraft = { kind: "week" | "date"; days: number[]; date: string; from: string; to: string };
+const toDraft = (r: ScheduleRule): RuleDraft => ({ kind: r.date ? "date" : "week", days: r.days ?? [1, 2, 3, 4, 5], date: r.date ?? "", from: r.from, to: r.to });
+const fromDraft = (r: RuleDraft): ScheduleRule => (r.kind === "date" ? { date: r.date, from: r.from, to: r.to } : { days: [...r.days].sort(), from: r.from, to: r.to });
+function plusHour(t: string): string {
+  const m = Math.min(toMin(t) + 60, 23 * 60 + 59);
+  return hm(m);
+}
+function addDaysISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
 /** ไฟล์หนึ่งในโหมดหลายไฟล์ — แต่ละไฟล์เป็นสื่อแยก แนวตรวจจากสัดส่วนไฟล์ */
 type BatchItem = Slot & { key: number; title: string; ori: SlotKey | null; error?: string };
 type Mode = "all" | "sites" | "screens";
@@ -84,6 +98,9 @@ export function SignageUploadDialog({
   const [over, setOver] = useState<SlotKey | null>(null);
   const [lb, setLb] = useState<SlotKey | null>(null);
   const [batch, setBatch] = useState<BatchItem[] | null>(null);
+  const [schedOn, setSchedOn] = useState(false);
+  const [rules, setRules] = useState<RuleDraft[]>([]);
+  const [queueNote, setQueueNote] = useState<string | null>(null);
   const batchSeq = useRef(0);
   const keySeed = useRef(0);
   const batchAborts = useRef(new Map<number, () => void>());
@@ -104,7 +121,10 @@ export function SignageUploadDialog({
   useEffect(() => {
     if (!open) return;
     const { todayISO, weekStarts } = dates.current;
-    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null);
+    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null);
+    const sch = open.mode === "edit" ? open.media.schedule : null;
+    setSchedOn(!!sch);
+    setRules(sch ? sch.map(toDraft) : []);
     if (open.mode === "edit") {
       const m = open.media;
       const slotOf = (path: string | null, meta: unknown): Slot | null =>
@@ -260,6 +280,33 @@ export function SignageUploadDialog({
     ? batchOk.reduce((s, it) => s + (it.meta?.bytes ?? 0), 0)
     : (["land", "port"] as const).reduce((s, k) => s + (slots[k]?.state === "ok" && slots[k]!.preview ? slots[k]!.meta?.bytes ?? 0 : 0), 0);
   const future = start > data.todayISO;
+
+  // ── เวลาฉาย: จอในปลายทาง (ใช้เตือนเวลาเปิดจอ และหา "ชิ้นก่อนหน้า" ของปุ่มต่อคิว) · วันที่ให้เลือก = ช่วงฉายของสื่อ (สูงสุด 62 วัน)
+  const formScreens = targetScreens({ targetMode: mode, siteIds, screenIds }, data.screens);
+  const openMin = formScreens.length ? Math.min(...formScreens.map((s) => toMin(s.hours.open))) : null;
+  const closeMin = formScreens.length ? Math.max(...formScreens.map((s) => toMin(s.hours.close))) : null;
+  const dateOpts = Array.from({ length: 62 }, (_, i) => addDaysISO(start, i)).filter((d) => endISO === null || d <= endISO);
+  const dateLabel = (d: string) => `${["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."][dowOf(d)]} ${thShortDate(d)}`;
+  const setRule = (i: number, p: Partial<RuleDraft>) => { touch(); clearErr("schedule"); setRules((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r))); };
+  const newRule = (): RuleDraft => ({ kind: "week", days: [1, 2, 3, 4, 5], date: start, from: "10:00", to: "11:00" });
+
+  /** ต่อคิว: หาช่วงเวลาที่จบช้าสุดของสื่อตั้งเวลาชิ้นอื่นที่ขึ้นจอเดียวกันและช่วงวันทับกัน → เริ่มต่อจากเวลาจบนั้นทันที */
+  function queueAfterPrevious() {
+    const mine = new Set(formScreens.map((s) => s.id));
+    let best: { rule: ScheduleRule; name: string } | null = null;
+    for (const m of data.media) {
+      if (m.id === editing?.id || !m.schedule) continue;
+      if (m.startsOn > (endISO ?? "9999") || (m.endsOn !== null && m.endsOn < start)) continue;
+      if (!targetScreens(m, data.screens).some((s) => mine.has(s.id))) continue;
+      for (const r of m.schedule) if (!best || toMin(r.to) > toMin(best.rule.to)) best = { rule: r, name: m.name };
+    }
+    touch(); clearErr("schedule");
+    if (!best) { setQueueNote("ยังไม่มีสื่อที่ตั้งเวลาไว้ในจอปลายทางเดียวกัน — กรอกเวลาเองได้เลย"); return; }
+    const from = best.rule.to;
+    setSchedOn(true);
+    setRules([{ ...toDraft(best.rule), date: best.rule.date ?? start, from, to: plusHour(from) }]);
+    setQueueNote(`ต่อจาก "${best.name}" (${ruleLabel(best.rule)}) ในจอเดียวกัน — ตั้งเวลาเริ่ม ${from} ให้แล้ว แก้ต่อได้`);
+  }
   const nItems = batch ? ` ${batchOk.length} ชิ้น` : "";
   const goLabel = editing ? "บันทึก" : future ? `ตั้งเวลาออกอากาศ${nItems} ${thShortDate(start)}` : `ลงสื่อ${nItems}และเริ่มเล่นทันที`;
 
@@ -273,6 +320,7 @@ export function SignageUploadDialog({
   const repN = Number(rep) || 1;
 
   const shared = () => ({
+    schedule: schedOn ? rules.map(fromDraft) : null,
     durationSec: dur === "hold" ? null : Number(dur),
     startsOn: start, endsOn: endISO,
     targetMode: mode, siteIds: mode === "sites" ? siteIds : [], screenIds: mode === "screens" ? screenIds : [],
@@ -649,6 +697,72 @@ export function SignageUploadDialog({
                     </div>
                   </Field>
                 </div>
+                <Field id="f-schedule" label="เวลาฉาย" group error={errors.schedule}
+                  hint={schedOn
+                    ? "ในช่วงเวลาที่ตั้ง จอจะเล่นเฉพาะสื่อที่ตั้งเวลาไว้ · นอกช่วงกลับไปเล่นสื่อทั่วไป · คลิปที่เล่นค้างตอนหมดเวลาจะเล่นจนจบชิ้นก่อน"
+                    : "เล่นทุกช่วงเวลาที่จอเปิด วนกับสื่ออื่นตามลำดับในผัง"}>
+                  {seg("เวลาฉาย", [["all", "ทั้งวัน"], ["rule", "กำหนดเวลา"]], schedOn ? "rule" : "all", (v) => {
+                    clearErr("schedule"); setQueueNote(null);
+                    setSchedOn(v === "rule");
+                    if (v === "rule" && rules.length === 0) setRules([newRule()]);
+                  })}
+                  {schedOn && (
+                    <div className="nxsn-rules">
+                      {rules.map((r, i) => {
+                        const late = closeMin !== null && toMin(r.to) > closeMin;
+                        const early = openMin !== null && toMin(r.from) < openMin;
+                        return (
+                          <div key={i} className="nxsn-rule">
+                            <div className="nxsn-rule-h">
+                              <b>ช่วงที่ {i + 1}</b>
+                              <div className="nx-seg" role="group" aria-label={`แบบวันของช่วงที่ ${i + 1}`}>
+                                <button type="button" aria-pressed={r.kind === "week"} onClick={() => setRule(i, { kind: "week" })}>ทุกสัปดาห์</button>
+                                <button type="button" aria-pressed={r.kind === "date"} onClick={() => setRule(i, { kind: "date", date: dateOpts.includes(r.date) ? r.date : dateOpts[0] ?? start })}>เฉพาะวันที่</button>
+                              </div>
+                              {rules.length > 1 && (
+                                <button type="button" className="nxsn-lnk" onClick={() => { touch(); clearErr("schedule"); setRules((rs) => rs.filter((_, j) => j !== i)); }}>เอาออก</button>
+                              )}
+                            </div>
+                            {r.kind === "week" ? (
+                              <div className="nxsn-days" role="group" aria-label={`วันในสัปดาห์ของช่วงที่ ${i + 1}`}>
+                                {WEEK_BUTTONS.map(({ day, label }) => (
+                                  <button key={day} type="button" className="nxsn-pick" aria-pressed={r.days.includes(day)}
+                                    onClick={() => setRule(i, { days: r.days.includes(day) ? r.days.filter((d) => d !== day) : [...r.days, day] })}>{label}</button>
+                                ))}
+                              </div>
+                            ) : (
+                              <Select value={r.date} aria-label={`วันที่ของช่วงที่ ${i + 1}`} onChange={(e) => setRule(i, { date: e.target.value })}>
+                                {!dateOpts.includes(r.date) && r.date && <option value={r.date}>{dateLabel(r.date)} (นอกช่วงฉาย)</option>}
+                                {dateOpts.map((d) => <option key={d} value={d}>{dateLabel(d)}</option>)}
+                              </Select>
+                            )}
+                            <div className="nxsn-time">
+                              <Input type="time" value={r.from} aria-label={`เวลาเริ่มของช่วงที่ ${i + 1}`} onChange={(e) => setRule(i, { from: e.target.value })} />
+                              <span>ถึง</span>
+                              <Input type="time" value={r.to} aria-label={`เวลาจบของช่วงที่ ${i + 1}`} onChange={(e) => setRule(i, { to: e.target.value })} />
+                            </div>
+                            {(late || early) && (
+                              <span className="nxsn-warnl">
+                                อยู่นอกเวลาเปิดจอของปลายทาง ({hm(openMin!)}–{hm(closeMin!)}) — จอที่ปิดตามเวลาจะไม่ได้เล่นช่วงนี้
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                      <div className="nxsn-tgt">
+                        <button type="button" className="nx-chip"
+                          onClick={() => { touch(); clearErr("schedule"); setRules((rs) => { const l = rs[rs.length - 1]; return [...rs, l ? { ...l, from: l.to, to: plusHour(l.to) } : newRule()]; }); }}>
+                          + เพิ่มช่วงเวลา
+                        </button>
+                        <button type="button" className="nx-chip" onClick={queueAfterPrevious}>ต่อคิวจากชิ้นก่อนหน้า</button>
+                      </div>
+                    </div>
+                  )}
+                  {!schedOn && (
+                    <div className="nxsn-tgt"><button type="button" className="nx-chip" onClick={queueAfterPrevious}>ต่อคิวจากชิ้นก่อนหน้า</button></div>
+                  )}
+                  {queueNote && <small className="nxsn-hint">{queueNote}</small>}
+                </Field>
               </div>
 
               <aside className="nxsn-prev" aria-label="ผลก่อนกด">
@@ -676,6 +790,11 @@ export function SignageUploadDialog({
                     ><span className="n">{batch ? `${batchOk.length} สื่อใหม่` : name || "สื่อใหม่"}</span></span>
                   )}
                 </div>
+                {schedOn && rules.length > 0 && (
+                  <ul className="nxsn-sched" aria-label="เวลาฉาย">
+                    {rules.map((r, i) => <li key={i}><i className="nxsn-clock">⏱ {ruleLabel(fromDraft(r))}</i></li>)}
+                  </ul>
+                )}
                 <ul className="nxsn-res">
                   <li><span><b>เล่นบน {pc.plays} จอ</b>{pc.total ? ` จาก ${pc.total} จอในปลายทาง` : ""}</span></li>
                   {batch && lOk && pOk && <li>ไฟล์แนวนอนขึ้นเฉพาะจอแนวนอน · ไฟล์แนวตั้งขึ้นเฉพาะจอแนวตั้ง</li>}

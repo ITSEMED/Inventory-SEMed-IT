@@ -1,5 +1,6 @@
 // ตรวจอินพุตของจอประชาสัมพันธ์ (pure — ใช้ทั้งฟอร์มฝั่ง client และ guard ฝั่ง server ซ้ำ)
 // ข้อความเป็นภาษาไทยพร้อมแสดงใต้ช่อง
+import { type Schedule, validateSchedule } from "./schedule.pure";
 
 export type FileMeta = { width: number; height: number; bytes: number; durationSec: number | null; mime: string };
 
@@ -41,6 +42,8 @@ export type MediaInputLike = {
   repeatCount?: number;
   /** ภาพย่อสำหรับหลังบ้าน (ไม่มีได้) */
   thumbPath?: string | null;
+  /** กฎเวลาฉายในวัน — null/ไม่ส่ง = ทั้งวัน */
+  schedule?: Schedule | null;
   startsOn: string;
   endsOn: string | null;
   targetMode: "all" | "sites" | "screens";
@@ -109,6 +112,8 @@ export function validateMediaInput(input: MediaInputLike): Record<string, string
   }
 
   if (!validISODate(input.startsOn ?? "")) e.startsOn = "วันเริ่มไม่ถูกต้อง";
+  const sched = validateSchedule(input.schedule, input.startsOn ?? "", input.endsOn ?? null);
+  if (sched) e.schedule = sched;
   if (input.endsOn !== null && input.endsOn !== undefined) {
     if (!validISODate(input.endsOn)) e.endsOn = "วันสิ้นสุดไม่ถูกต้อง";
     else if (!e.startsOn && input.endsOn < input.startsOn) e.endsOn = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";

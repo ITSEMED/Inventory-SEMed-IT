@@ -10,6 +10,7 @@ import {
 } from "@/lib/signage/signage-view.pure";
 import { endOverride, reorderMedia, startOverride } from "@/lib/actions/signage";
 import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, targetText, thumbVar, urlLabel, hm } from "./signage-shared";
+import { scheduleShort } from "@/lib/signage/schedule.pure";
 import { SignageUploadDialog, type UploadOpen } from "./signage-upload-dialog";
 import { SignageMediaDialog } from "./signage-media-dialog";
 import { SignageScreenDialog } from "./signage-screen-dialog";
@@ -257,7 +258,7 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                           <i className={`l${hasLand ? (tv ? " img" : "") : " miss"}`} style={hasLand && tv ? tv : col} />
                           <i className={`p${hasPort ? (tv ? " img" : "") : " miss"}`} style={hasPort && tv ? tv : col} />
                         </span>
-                        <span title={m.name}><b>{m.name}</b><em>{targetText(m, data)}</em></span>
+                        <span title={m.name}><b>{m.name}</b><em>{m.schedule && <><i className="nxsn-clock">⏱ {scheduleShort(m.schedule)}</i> · </>}{targetText(m, data)}</em></span>
                       </div>
                       <div className="nxsn-track">
                         {data.weekStarts.map((_, j) => <i key={j} className="gl" style={{ left: pct(j, W) }} />)}

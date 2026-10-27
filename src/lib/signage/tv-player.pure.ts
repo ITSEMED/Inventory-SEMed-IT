@@ -35,8 +35,8 @@ export function recordFirstBeat(log: BootLog | null | undefined, now: Date, keep
 }
 
 /** ลายเซ็นของรายการเล่น — ถ้าไม่เปลี่ยนไม่ต้องเริ่มเล่นใหม่ตอน manifest ใหม่มา (url เซ็นเปลี่ยนทุกครั้ง จึงไม่เอามาเทียบ) */
-export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number }[]): string {
-  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}`).join("|");
+export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown }[]): string {
+  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}:${i.schedule ? JSON.stringify(i.schedule) : ""}`).join("|");
 }
 
 /** คลิปต้องเล่นต่ออีกกี่รอบหลังรอบแรก — manifest เก่าในเครื่องไม่มี repeat = เล่นรอบเดียว */

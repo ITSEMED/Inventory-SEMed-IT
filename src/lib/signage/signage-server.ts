@@ -5,6 +5,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
+import type { Schedule } from "./schedule.pure";
 import {
   type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
   interpretSignResult, missingSignedPaths, resolveHours, toManifestItemBase, toMediaLite,
@@ -28,7 +29,7 @@ export async function screenFromBearer(req: Request): Promise<{ id: number; site
 
 export type ManifestItem = {
   id: number; kind: "video" | "image" | "web"; path: string | null; url: string; durationSec: number | null; name: string;
-  repeat: number;
+  repeat: number; schedule: Schedule | null;
 };
 export type Manifest = {
   screen: { id: number; name: string; orientation: Orientation };
@@ -132,7 +133,7 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   }
   const items = base.items.flatMap((i): ManifestItem[] => {
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
-    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat }] : [];
+    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat, schedule: i.schedule }] : [];
   });
   // etag จากส่วนไม่มี URL เซ็น + id สุดท้าย + bucket 30 นาที → นิ่งในช่วงเดียวกัน แต่จอได้ URL เซ็นสดทุก bucket
   const etag = computeManifestEtag({ ...base, override }, items.map((i) => i.id), etagBucket(now.getTime()));

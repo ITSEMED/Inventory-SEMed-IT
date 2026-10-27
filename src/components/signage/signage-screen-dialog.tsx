@@ -17,6 +17,7 @@ import { validateHours } from "@/lib/signage/signage-validate";
 import { STATUS_LABEL, WEEK_BUTTONS, canAutoStartLabel, hoursLabel, parseInfo } from "@/lib/signage/signage-view.pure";
 import { deleteScreen, requestScreenReload, unpairScreen, updateScreen } from "@/lib/actions/signage";
 import { type SignageCan, seenLabel, statusTone, statusWhy } from "./signage-shared";
+import { SignageDayPlan } from "./signage-day-plan";
 
 const ORI: [Orientation, string][] = [["land", "แนวนอน"], ["port_right", "แนวตั้ง — หมุนขวา"], ["port_left", "แนวตั้ง — หมุนซ้าย"]];
 type Draft = { name: string; location: string; orientation: Orientation; own: boolean; open: string; close: string; days: number[]; needsBox: boolean };
@@ -156,6 +157,7 @@ export function SignageScreenDialog({
                   {auto && <span className="why">{auto}</span>}
                 </dd>
               </dl>
+              <SignageDayPlan screen={s} data={data} />
               <div className="nxsn-two">
                 <Field id="f-name" label="ชื่อจอ" required error={errors.name}>
                   <Input value={draft.name} onChange={(e) => set("name", e.target.value)} maxLength={80} />

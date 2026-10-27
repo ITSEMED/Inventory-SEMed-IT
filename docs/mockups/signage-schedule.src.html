@@ -1,0 +1,191 @@
+<title>จอประชาสัมพันธ์ — ตั้งเวลาฉาย + ผังรายชั่วโมง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup ชุด A (2569-10-27): กฎเวลาฉายต่อสื่อ (หลายข้อ วันในสัปดาห์หรือวันที่ + ช่วงเวลา) · ต่อคิว · ผังรายชั่วโมงของจอ
+   ข้อมูลสมมติทั้งหมด · CSS จริงของหน้าใส่ด้วย __CSS__ ด้านล่าง ส่วนที่เป็นของใหม่อยู่ในบล็อก "ของใหม่" */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1180px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-sec { max-width: 1180px; margin: 0 auto 22px; }
+.mk-sec > h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.mk-dlg { padding: 22px 24px; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); }
+.mk-dlg > h3 { margin: 0 0 14px; font-size: 18px; font-weight: 500; }
+.mk-f { display: grid; gap: 8px; margin: 0 0 14px; border: 0; padding: 0; min-width: 0; }
+.mk-f > legend, .mk-f > .lb { padding: 0; font-size: 13.5px; color: var(--nx-soft); }
+.mk-f > .hint { font-size: 13px; color: var(--nx-muted); line-height: 1.55; }
+.mk-ghost { font-size: 13.5px; color: var(--nx-muted); padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); }
+.mk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .mk-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── ของใหม่: กฎเวลาฉาย ── */
+.nxsn-rules { display: grid; gap: 10px; }
+.nxsn-rule { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxsn-rule-h { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.nxsn-rule-h b { font-size: 13.5px; font-weight: 500; }
+.nxsn-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxsn-days .nxsn-pick { min-width: 44px; padding: 0 10px; }
+.nxsn-time { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; max-width: 360px; }
+.nxsn-time input, .nxsn-rule select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
+.nxsn-time span { font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-warnl { font-size: 13px; color: var(--nx-warn); }
+.nxsn-sched { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; }
+.nxsn-clock { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 13px; color: var(--nx-info); white-space: nowrap; }
+/* ── ของใหม่: ผังรายชั่วโมง ── */
+.nxsn-day { display: grid; gap: 8px; }
+.nxsn-hours { position: relative; display: grid; grid-template-columns: repeat(var(--h), minmax(0, 1fr)); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxsn-hours span { border-left: 1px solid var(--nx-line); padding-left: 4px; }
+.nxsn-lane { position: relative; height: 46px; border-radius: 10px; background: rgb(var(--nx-w) / 0.03); overflow: hidden; }
+.nxsn-lane > i { position: absolute; top: 4px; bottom: 4px; border-radius: 7px; display: flex; align-items: center; padding: 0 8px; font-style: normal; font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+.nxsn-lane > i.gen { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.10) 0 6px, rgb(var(--nx-w) / 0.04) 6px 12px); color: var(--nx-soft); }
+.nxsn-lane > i.off { background: #050607; color: #6b7280; }
+.nxsn-now { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--nx-crit); }
+.nxsn-dayl { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--nx-soft); }
+.nxsn-dayl i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+</style>
+
+<div class="nasx" id="root">
+<div class="mk-bar">
+  <p><b style="color:var(--nx-warn)">ชุด A — ตั้งเวลาฉาย</b> · ข้อมูลสมมติ · ลองกด: <b>ทั้งวัน / กำหนดเวลา</b> · <b>+ เพิ่มช่วงเวลา</b> · สลับ <b>ทุกสัปดาห์ / เฉพาะวันที่</b> · <b>ต่อคิวจากชิ้นก่อนหน้า</b> · วันในผังของจอ</p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" aria-pressed="false" data-th="light">สว่าง</button><button type="button" aria-pressed="true" data-th="dark">มืด</button></div>
+</div>
+
+<section class="mk-sec nxsn">
+  <h2>1 · หน้าต่าง "ลงสื่อใหม่" — ส่วนใหม่ "เวลาฉาย" (อยู่ถัดจาก "เริ่มฉาย / หมดอายุ")</h2>
+  <div class="mk-dlg">
+    <h3>ลงสื่อใหม่</h3>
+    <div class="mk-cols">
+      <div>
+        <div class="mk-ghost">ชนิดสื่อ · ไฟล์ · เล่นซ้ำ · ชื่อสื่อ · ปลายทาง (เหมือนเดิม) — ปลายทางในตัวอย่างนี้: จอโถง OPD (สาขาโรงพยาบาล)</div>
+        <div style="height:12px"></div>
+        <div class="nxsn-two">
+          <label class="nxsn-f"><span>เริ่มฉาย</span><select><option>วันนี้ 28 ต.ค.</option></select></label>
+          <div class="nxsn-f"><span>หมดอายุ</span><div class="nxsn-tgt"><button type="button" class="nxsn-pick" aria-pressed="false">1 สัปดาห์</button><button type="button" class="nxsn-pick" aria-pressed="true">2 สัปดาห์</button><button type="button" class="nxsn-pick" aria-pressed="false">สิ้นเดือน</button></div></div>
+        </div>
+        <div style="height:14px"></div>
+        <fieldset class="mk-f">
+          <legend>เวลาฉาย</legend>
+          <div class="nx-seg" role="group" aria-label="เวลาฉาย"><button type="button" id="m-all" aria-pressed="false">ทั้งวัน</button><button type="button" id="m-rule" aria-pressed="true">กำหนดเวลา</button></div>
+          <div class="hint" id="m-hint"></div>
+          <div class="nxsn-rules" id="rules"></div>
+          <div class="nxsn-tgt" id="rule-acts">
+            <button type="button" class="nx-chip" id="add-rule">+ เพิ่มช่วงเวลา</button>
+            <button type="button" class="nx-chip" id="queue">ต่อคิวจากชิ้นก่อนหน้า</button>
+          </div>
+          <div class="hint" id="queue-note" hidden></div>
+        </fieldset>
+      </div>
+      <aside class="nxsn-prev" aria-label="ผลก่อนกด">
+        <span class="nxsn-pk">ผลก่อนกด</span>
+        <ul class="nxsn-sched" id="sum"></ul>
+        <ul class="nxsn-res" id="res"></ul>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="mk-sec nxsn">
+  <h2>2 · หน้าต่างจอ — ผังวันนี้ของจอ (ส่วนใหม่ ใต้ข้อมูลสถานะ)</h2>
+  <div class="mk-dlg">
+    <h3>จอโถง OPD</h3>
+    <div class="nxsn-day">
+      <div class="nxsn-head">
+        <h2 style="margin:0;font-size:14px;color:var(--nx-muted);font-weight:500">ผังของจอ</h2>
+        <div class="nx-seg" role="group" aria-label="วัน"><button type="button" data-d="0" aria-pressed="true">วันนี้ อ. 28 ต.ค.</button><button type="button" data-d="1" aria-pressed="false">พรุ่งนี้ พ. 29</button><button type="button" data-d="4" aria-pressed="false">ส. 1 พ.ย.</button></div>
+      </div>
+      <div class="nxsn-hours" id="hrs"></div>
+      <div class="nxsn-lane" id="lane"></div>
+      <div class="nxsn-dayl"><span><i style="background:linear-gradient(140deg,var(--nx-c1),var(--nx-c3))"></i>สื่อที่ตั้งเวลา (ช่วงนั้นเล่นเฉพาะชิ้นนี้)</span><span><i style="background:repeating-linear-gradient(135deg,rgb(var(--nx-w)/.1) 0 4px,rgb(var(--nx-w)/.04) 4px 8px)"></i>สื่อทั่วไปวนเล่น</span><span><i style="background:#050607"></i>นอกเวลาเปิดจอ</span></div>
+      <ul class="nxsn-sched" id="dlist"></ul>
+    </div>
+  </div>
+</section>
+
+<section class="mk-sec nxsn">
+  <h2>3 · แถวในผังออกอากาศ — สื่อที่ตั้งเวลามีป้ายนาฬิกาใต้ชื่อ</h2>
+  <div class="nxsn-card">
+    <div class="nxsn-gantt">
+      <div class="nxsn-gr"><div class="nxsn-gn"><button type="button" class="nxsn-grip">⋮⋮</button><span class="nxsn-ori"><i class="l" style="--c1:var(--nx-c1);--c2:var(--nx-c3)"></i><i class="p miss"></i></span><span><b>โปรตรวจสุขภาพ</b><em><i class="nxsn-clock">⏱ จ.–ศ. 10:00–11:00 · +1</i> · จอโถง OPD</em></span></div><div class="nxsn-track"><span class="nxsn-bar" style="--c1:var(--nx-c1);--c2:var(--nx-c3);left:0;width:30%"><span class="n">โปรตรวจสุขภาพ</span></span></div></div>
+      <div class="nxsn-gr"><div class="nxsn-gn"><button type="button" class="nxsn-grip">⋮⋮</button><span class="nxsn-ori"><i class="l" style="--c1:var(--nx-c5);--c2:var(--nx-c2)"></i><i class="p miss"></i></span><span><b>วัคซีนไข้หวัดใหญ่</b><em><i class="nxsn-clock">⏱ ทุกวัน 11:00–12:00</i> · จอโถง OPD</em></span></div><div class="nxsn-track"><span class="nxsn-bar" style="--c1:var(--nx-c5);--c2:var(--nx-c2);left:0;width:30%"><span class="n">วัคซีนไข้หวัดใหญ่</span></span></div></div>
+      <div class="nxsn-gr"><div class="nxsn-gn"><button type="button" class="nxsn-grip">⋮⋮</button><span class="nxsn-ori"><i class="l" style="--c1:var(--nx-c4);--c2:var(--nx-c6)"></i><i class="p" style="--c1:var(--nx-c4);--c2:var(--nx-c6)"></i></span><span><b>แนะนำโรงพยาบาล</b><em>ทุกจอ</em></span></div><div class="nxsn-track"><span class="nxsn-bar open-end" style="--c1:var(--nx-c4);--c2:var(--nx-c6);left:0;width:100%"><span class="n">แนะนำโรงพยาบาล</span></span></div></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DAYS = [["1","จ."],["2","อ."],["3","พ."],["4","พฤ."],["5","ศ."],["6","ส."],["0","อา."]];
+let mode = "rule";
+let rules = [{ kind: "week", days: ["1","2","3","4","5"], date: "2026-10-30", from: "10:00", to: "11:00" }, { kind: "week", days: ["6"], date: "2026-10-30", from: "14:00", to: "15:00" }];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function dayText(r) {
+  if (r.kind === "date") return "เฉพาะ " + new Date(r.date + "T00:00:00").toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short" });
+  if (r.days.length === 7) return "ทุกวัน";
+  const s = r.days.slice().sort();
+  if (s.join() === "1,2,3,4,5") return "จ.–ศ.";
+  return DAYS.filter(([v]) => r.days.includes(v)).map(([, l]) => l).join(" ");
+}
+function render() {
+  $("m-all").setAttribute("aria-pressed", mode === "all"); $("m-rule").setAttribute("aria-pressed", mode === "rule");
+  $("rules").hidden = $("rule-acts").hidden = mode === "all";
+  $("m-hint").textContent = mode === "all" ? "เล่นทุกช่วงเวลาที่จอเปิด วนกับสื่ออื่นตามลำดับในผัง" : "ในช่วงเวลาที่ตั้ง จอจะเล่นเฉพาะสื่อที่ตั้งเวลาไว้ · นอกช่วงกลับไปเล่นสื่อทั่วไป · คลิปที่เล่นค้างตอนหมดเวลาจะเล่นจนจบชิ้นก่อน";
+  $("rules").innerHTML = rules.map((r, i) => `<div class="nxsn-rule">
+    <div class="nxsn-rule-h"><b>ช่วงที่ ${i + 1}</b>
+      <div class="nx-seg" role="group" aria-label="แบบวันของช่วงที่ ${i + 1}"><button type="button" data-k="${i}:week" aria-pressed="${r.kind === "week"}">ทุกสัปดาห์</button><button type="button" data-k="${i}:date" aria-pressed="${r.kind === "date"}">เฉพาะวันที่</button></div>
+      ${rules.length > 1 ? `<button type="button" class="nxsn-lnk" data-rm="${i}">เอาออก</button>` : ""}</div>
+    ${r.kind === "week"
+      ? `<div class="nxsn-days" role="group" aria-label="วันในสัปดาห์">${DAYS.map(([v, l]) => `<button type="button" class="nxsn-pick" data-day="${i}:${v}" aria-pressed="${r.days.includes(v)}">${l}</button>`).join("")}</div>`
+      : `<select aria-label="วันที่ของช่วงที่ ${i + 1}" data-date="${i}"><option value="2026-10-28">อ. 28 ต.ค.</option><option value="2026-10-30" selected>พฤ. 30 ต.ค.</option><option value="2026-11-01">ส. 1 พ.ย.</option></select>`}
+    <div class="nxsn-time"><input type="time" value="${r.from}" aria-label="เริ่ม" data-from="${i}"><span>ถึง</span><input type="time" value="${r.to}" aria-label="จบ" data-to="${i}"></div>
+    ${r.to > "16:00" ? `<span class="nxsn-warnl">เกินเวลาเปิดจอของสาขา (07:30–16:00) — จอที่ปิดตามเวลาจะไม่ได้เล่นช่วงนี้</span>` : ""}
+  </div>`).join("");
+  $("sum").innerHTML = mode === "all" ? "<li>เล่นได้ทั้งวัน</li>" : rules.map((r) => `<li><i class="nxsn-clock">⏱ ${esc(dayText(r))} ${r.from}–${r.to}</i></li>`).join("");
+  $("res").innerHTML = `<li><span><b>เล่นบน 1 จอ</b></span></li>${mode === "rule" ? "<li>ช่วงเวลานั้นจอโถง OPD จะหยุดสื่อทั่วไป 1 ชิ้น (แนะนำโรงพยาบาล)</li>" : ""}<li>หมดอายุหลัง 11 พ.ย. แล้วหลุดจากจอเอง</li>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "m-all") mode = "all"; else if (b.id === "m-rule") mode = "rule";
+  else if (b.id === "add-rule") { const last = rules[rules.length - 1]; rules.push({ kind: "week", days: [...last.days], date: "2026-10-30", from: last.to, to: last.to.replace(/^(\d\d)/, (h) => String(Math.min(23, +h + 1)).padStart(2, "0")) }); }
+  else if (b.id === "queue") { rules = [{ kind: "week", days: ["1","2","3","4","5"], date: "2026-10-30", from: "11:00", to: "12:00" }]; $("queue-note").hidden = false; $("queue-note").textContent = "ต่อจาก \"วัคซีนไข้หวัดใหญ่\" (จ.–ศ. 10:00–11:00) ในจอเดียวกัน — ตั้งเวลาเริ่ม 11:00 ให้แล้ว แก้ต่อได้"; }
+  else if (b.dataset.k) { const [i, k] = b.dataset.k.split(":"); rules[+i].kind = k; }
+  else if (b.dataset.rm) rules.splice(+b.dataset.rm, 1);
+  else if (b.dataset.day) { const [i, d] = b.dataset.day.split(":"); const r = rules[+i]; r.days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d]; }
+  else if (b.dataset.th) { theme(b.dataset.th); return; }
+  else if (b.dataset.d) { document.querySelectorAll("[data-d]").forEach((x) => x.setAttribute("aria-pressed", x === b)); day(+b.dataset.d); return; }
+  else return;
+  render();
+});
+document.addEventListener("change", (e) => { const t = e.target; if (t.dataset.from) rules[+t.dataset.from].from = t.value; if (t.dataset.to) rules[+t.dataset.to].to = t.value; render(); });
+
+/* ผังรายชั่วโมง 07:00–17:00 */
+const H0 = 7, H1 = 17, span = (H1 - H0) * 60;
+const x = (hm) => { const [h, m] = hm.split(":").map(Number); return ((h * 60 + m - H0 * 60) / span) * 100; };
+const DAYDATA = {
+  0: [["gen", "07:30", "10:00", "สื่อทั่วไป"], ["a", "10:00", "11:00", "โปรตรวจสุขภาพ"], ["b", "11:00", "12:00", "วัคซีนไข้หวัดใหญ่"], ["gen", "12:00", "16:00", "สื่อทั่วไป"], ["off", "16:00", "17:00", "ปิดจอ"]],
+  1: [["gen", "07:30", "10:00", "สื่อทั่วไป"], ["a", "10:00", "11:00", "โปรตรวจสุขภาพ"], ["b", "11:00", "12:00", "วัคซีนไข้หวัดใหญ่"], ["gen", "12:00", "16:00", "สื่อทั่วไป"], ["off", "16:00", "17:00", "ปิดจอ"]],
+  4: [["gen", "07:30", "11:00", "สื่อทั่วไป"], ["b", "11:00", "12:00", "วัคซีนไข้หวัดใหญ่"], ["gen", "12:00", "14:00", "สื่อทั่วไป"], ["a", "14:00", "15:00", "โปรตรวจสุขภาพ"], ["gen", "15:00", "16:00", "สื่อทั่วไป"], ["off", "16:00", "17:00", "ปิดจอ"]],
+};
+const COL = { a: "--c1:var(--nx-c1);--c2:var(--nx-c3)", b: "--c1:var(--nx-c5);--c2:var(--nx-c2)" };
+$("hrs").style.setProperty("--h", H1 - H0);
+$("hrs").innerHTML = Array.from({ length: H1 - H0 }, (_, i) => `<span>${String(H0 + i).padStart(2, "0")}</span>`).join("");
+function day(d) {
+  const segs = DAYDATA[d];
+  $("lane").innerHTML = `<i class="off" style="left:0;width:${x("07:30")}%"></i>` + segs.map(([k, a, b, n]) => `<i class="${k === "gen" || k === "off" ? k : ""}" style="${COL[k] ?? ""};left:${x(a)}%;width:${x(b) - x(a)}%" title="${n} ${a}–${b}">${n}</i>`).join("") + (d === 0 ? `<span class="nxsn-now" style="left:${x("10:25")}%" title="ตอนนี้ 10:25"></span>` : "");
+  $("dlist").innerHTML = segs.filter(([k]) => k === "a" || k === "b").map(([, a, b, n]) => `<li><i class="nxsn-clock">⏱ ${a}–${b}</i> ${n}</li>`).join("") + `<li style="color:var(--nx-muted)">ช่วงอื่นในเวลาเปิดจอ: วนสื่อทั่วไป 1 ชิ้น (แนะนำโรงพยาบาล)</li>`;
+}
+/* ธีม nx เลือกโหมดมืดด้วยคลาส .dark ที่บรรพบุรุษของ .nasx */
+function theme(t) {
+  document.documentElement.dataset.theme = t;
+  document.documentElement.classList.toggle("dark", t === "dark");
+  document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t)));
+}
+theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+render(); day(0);
+</script>

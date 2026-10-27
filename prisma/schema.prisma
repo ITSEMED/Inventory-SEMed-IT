@@ -5768,6 +5768,8 @@ model SignageMedia {
   durationSec    Int?      @map("duration_sec")
   /// คลิป: เล่นติดกันกี่รอบก่อนไปสื่อชิ้นถัดไป (รูป/เว็บไม่ใช้)
   repeatCount    Int       @default(1) @map("repeat_count")
+  /// กฎเวลาฉายในวัน (schedule.pure.ts) — null = เล่นทั้งวัน
+  schedule       Json?
   startsOn       DateTime  @map("starts_on") @db.Date
   endsOn         DateTime? @map("ends_on") @db.Date
   /// all | sites | screens

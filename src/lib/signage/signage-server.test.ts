@@ -35,10 +35,12 @@ test("toMediaLite: web เล่นได้ทั้งสองแนว, ไ�
 
 test("toManifestItemBase: เลือก path ตามแนวภาพ + kind จาก mime", () => {
   const m = {
-    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3,
+    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3, schedule: null as unknown,
     landPath: "l.mp4", portPath: "p.jpg", landMeta: { mime: "video/mp4" }, portMeta: { mime: "image/jpeg" },
   };
-  assert.deepEqual(toManifestItemBase(m, "land"), { id: 5, kind: "video", path: "l.mp4", webUrl: null, durationSec: 10, name: "x", repeat: 3 });
+  assert.deepEqual(toManifestItemBase(m, "land"), { id: 5, kind: "video", path: "l.mp4", webUrl: null, durationSec: 10, name: "x", repeat: 3, schedule: null });
+  const sched = [{ days: [1, 2], from: "10:00", to: "11:00" }];
+  assert.deepEqual(toManifestItemBase({ ...m, schedule: sched }, "land").schedule, sched);
   assert.equal(toManifestItemBase(m, "port_left").path, "p.jpg");
   assert.equal(toManifestItemBase(m, "port_right").kind, "image");
   const w = toManifestItemBase({ ...m, kind: "web", url: "https://e.com" }, "land");
@@ -47,7 +49,7 @@ test("toManifestItemBase: เลือก path ตามแนวภาพ + kin
 
 test("toManifestItemBase: รอบเล่นซ้ำใช้เฉพาะคลิป — รูป/เว็บเป็น 1 เสมอ", () => {
   const m = {
-    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3,
+    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3, schedule: null,
     landPath: "l.mp4", portPath: "p.jpg", landMeta: { mime: "video/mp4" }, portMeta: { mime: "image/jpeg" },
   };
   assert.equal(toManifestItemBase(m, "port_left").repeat, 1);

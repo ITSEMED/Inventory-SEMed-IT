@@ -2,6 +2,7 @@
 // แยกจาก signage-server.ts (import "server-only") เพื่อให้เทสต์ได้ตรงๆ
 import { createHash, randomBytes } from "node:crypto";
 import { type Hours, type MediaLite, type Orientation, isPortrait } from "./signage.pure";
+import { type Schedule, parseSchedule } from "./schedule.pure";
 
 /** โทเค็นดิบของจอ — ส่งให้จอครั้งเดียวตอนผูก ไม่เก็บที่ไหนเลย */
 export function generateScreenToken(): string {
@@ -59,24 +60,26 @@ export type ManifestItemBase = {
   durationSec: number | null; name: string;
   /** คลิปเล่นติดกันกี่รอบ (รูป/เว็บ = 1 เสมอ) */
   repeat: number;
+  /** กฎเวลาฉาย — หน้าเล่นคัดเองตามเวลาไทย (manifest แคชทั้งวัน) · null = ทั้งวัน */
+  schedule: Schedule | null;
 };
 
 export type ManifestMediaRow = {
-  id: number; name: string; kind: string; url: string | null; durationSec: number | null; repeatCount: number;
+  id: number; name: string; kind: string; url: string | null; durationSec: number | null; repeatCount: number; schedule: unknown;
   landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
 };
 
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
 export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation): ManifestItemBase {
   if (m.kind === "web") {
-    return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1 };
+    return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule) };
   }
   const port = isPortrait(orientation);
   const path = port ? m.portPath : m.landPath;
   const meta = (port ? m.portMeta : m.landMeta) as { mime?: string } | null;
   const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
   const repeat = kind === "video" ? Math.max(1, m.repeatCount) : 1;
-  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat };
+  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat, schedule: parseSchedule(m.schedule) };
 }
 
 /** URL เซ็นของจอประชาสัมพันธ์อายุ 26 ชม. (เกินรอบรีโหลด 03:00 + เผื่อ) — ไม่แตะ TTL กลางของ media.ts */

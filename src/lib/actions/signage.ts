@@ -17,6 +17,7 @@ import { resolveHours } from "@/lib/signage/signage-server.pure";
 import { describeMediaForHistory, loadHistoryScreens } from "@/lib/signage/signage-history";
 import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
+import { type Schedule, parseSchedule } from "@/lib/signage/schedule.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
@@ -30,7 +31,7 @@ type ScreenInput = {
 type MediaInput = {
   name: string; kind: "file" | "web";
   landPath?: string; portPath?: string; landMeta?: FileMeta; portMeta?: FileMeta; url?: string;
-  durationSec: number | null; repeatCount?: number; thumbPath?: string | null; startsOn: string; endsOn: string | null;
+  durationSec: number | null; repeatCount?: number; thumbPath?: string | null; schedule?: Schedule | null; startsOn: string; endsOn: string | null;
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
 };
 
@@ -318,7 +319,8 @@ async function prepareMedia(
 ): Promise<{ error: Result } | { data: {
   name: string; kind: string; landPath: string | null; portPath: string | null;
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
-  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null; startsOn: Date; endsOn: Date | null; targetMode: string;
+  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null;
+  schedule: Prisma.InputJsonValue | typeof Prisma.DbNull; startsOn: Date; endsOn: Date | null; targetMode: string;
   targetRows: { siteId: number | null; screenId: number | null }[];
 } }> {
   const fe = validateMediaInput(input);
@@ -379,7 +381,10 @@ async function prepareMedia(
       landMeta: web ? Prisma.DbNull : metaJson(input.landMeta, input.landPath),
       portMeta: web ? Prisma.DbNull : metaJson(input.portMeta, input.portPath),
       url: web ? (input.url ?? "").trim() : null,
-      durationSec, repeatCount, thumbPath, startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
+      durationSec, repeatCount, thumbPath,
+      // validateMediaInput ตรวจแล้ว · parse ซ้ำเพื่อเก็บเฉพาะฟิลด์ที่รู้จัก (กันข้อมูลแปลกปลอมจาก client)
+      schedule: (parseSchedule(input.schedule) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+      startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
       targetMode: input.targetMode, targetRows,
     },
   };

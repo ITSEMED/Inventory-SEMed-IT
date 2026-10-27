@@ -7,6 +7,7 @@ import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-
 import {
   type BootLog, cachePaths, extraPlays, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
+import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
 import "./tv-player.css";
 
 // หน้าเล่นจอประชาสัมพันธ์ — พอร์ตจากชุดทดลอง docs/signage-spike (ทดสอบบนทีวี TCL จริง) กับดักที่คงไว้:
@@ -83,7 +84,10 @@ export function TvPlayer() {
     let manifest: Manifest | null = null;
     let etag: string | null = null;
     let sig = "";
-    let idx = 0;
+    let lastId: number | null = null; // ชิ้นที่เล่นล่าสุด — ชิ้นถัดไปหาตาม id เพราะรายการเปลี่ยนตามเวลา (กฎเวลาฉาย)
+    let curIds = ""; // รายการที่เล่นได้ ณ ตอนเลือกชิ้นล่าสุด
+    let curKind: ManifestItem["kind"] | null = null;
+    let clockOffset = 0; // เวลาเซิร์ฟเวอร์ − เวลาทีวี (จาก header Date ของ manifest) — กันนาฬิกาทีวีเพี้ยน
     let playGen = 0;
     let playTimer: ReturnType<typeof setTimeout> | null = null;
     let overrideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,6 +163,31 @@ export function TvPlayer() {
       return !o.endsAt || Date.parse(o.endsAt) > Date.now();
     };
 
+    const playable = (m: Manifest): ManifestItem[] => {
+      const c = thaiClock(Date.now() + clockOffset);
+      return playableNow(m.items, c.dayKey, c.minute);
+    };
+
+    /**
+     * เช็กกฎเวลาฉายทุก 30 วิ: รายการเปลี่ยน → ชิ้นที่กำลังเล่นไม่อยู่ในรายการแล้ว
+     * คลิป = ปล่อยให้เล่นจนจบชิ้นแล้วค่อยไปรายการใหม่ (ผู้ใช้เลือก) · รูป/เว็บ/จอพัก = เปลี่ยนทันที
+     */
+    const scheduleTick = () => {
+      const m = manifest;
+      if (dead || !token || !m || overrideActive(m)) return;
+      const list = playable(m);
+      const ids = list.map((x) => x.id).join();
+      if (ids === curIds) return;
+      const stillIn = currentMediaId !== null && list.some((x) => x.id === currentMediaId);
+      if (curKind === "video" && currentMediaId !== null) {
+        curIds = ids;
+        V.loop = stillIn && list.length === 1;
+        if (!stillIn) playsLeft = 0;
+        return;
+      }
+      if (!stillIn) { lastId = null; next(); } else curIds = ids;
+    };
+
     const next = () => {
       if (playTimer) clearTimeout(playTimer);
       playTimer = null;
@@ -172,15 +201,18 @@ export function TvPlayer() {
         setView("web");
         return;
       }
-      const items = m.items;
-      if (!items.length) {
+      const items = playable(m);
+      curIds = items.map((x) => x.id).join();
+      const it = nextAfter(items, lastId);
+      if (!it) {
         stopMedia();
+        curKind = null;
         setStatus("");
         setView("idle");
         return;
       }
-      const it: ManifestItem = items[idx % items.length];
-      idx++;
+      lastId = it.id;
+      curKind = it.kind;
       if (it.kind === "web") {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
         if (F.getAttribute("src") !== it.url) F.src = it.url;
@@ -193,11 +225,15 @@ export function TvPlayer() {
       setStatus("กำลังโหลดสื่อ…");
       void ensure(it.path ?? `id:${it.id}`, it.url).then((u) => {
         if (gen !== playGen || dead) return;
+        // โหลดไฟล์นานจนข้ามขอบช่วงเวลาฉาย → ชิ้นนี้อาจไม่ควรเล่นแล้ว เลือกใหม่จากรายการปัจจุบัน
+        const nowList = manifest ? playable(manifest) : [];
+        if (!nowList.some((x) => x.id === it.id)) { lastId = null; next(); return; }
+        curIds = nowList.map((x) => x.id).join();
         setStatus("");
         currentMediaId = it.id;
         if (it.kind === "video") {
           I.removeAttribute("src");
-          V.loop = items.length === 1;
+          V.loop = nowList.length === 1;
           playsLeft = extraPlays(it.repeat);
           V.src = u;
           setView("video");
@@ -245,13 +281,13 @@ export function TvPlayer() {
         const wait = Date.parse(m.override.endsAt) - Date.now() + 1500;
         if (wait > 0 && wait < MAX_TIMEOUT) overrideTimer = setTimeout(() => {
           // หมดเวลา override: เลิกแสดงทันทีจากข้อมูลในเครื่อง (ออฟไลน์ก็กลับไปเล่นรายการ) แล้วค่อยถาม manifest ใหม่
-          sig = playlistSignature(m.items); idx = 0; next(); void fetchManifest();
+          sig = playlistSignature(m.items); lastId = null; next(); void fetchManifest();
         }, wait);
       }
       const nextSig = (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
       if (nextSig !== sig || !m.items.length) {
         sig = nextSig;
-        idx = 0;
+        lastId = null;
         next();
       }
     };
@@ -285,6 +321,8 @@ export function TvPlayer() {
           cache: "no-store",
         });
         if (dead || token !== sentToken) return;
+        const serverMs = Date.parse(r.headers.get("Date") ?? "");
+        if (!Number.isNaN(serverMs)) clockOffset = serverMs - Date.now();
         if (r.status === 401) { resetToPairing(); return; }
         if (r.status === 304 || !r.ok) return; // 5xx/อื่น ๆ → เล่นของเดิมต่อ ห้ามล้าง token
         const m = await jsonT<Manifest>(r);
@@ -378,6 +416,7 @@ export function TvPlayer() {
 
     timers.push(setInterval(() => void fetchManifest(), POLL_MS));
     timers.push(setInterval(() => void beat(), BEAT_MS));
+    timers.push(setInterval(scheduleTick, 30_000));
     // รีโหลดตี 3: ลองแตะ /tv ก่อน (ไม่มีเน็ต → ไม่รีโหลด ไม่งั้นเบราว์เซอร์ค้างหน้า error) แล้วลองใหม่ทุก 10 นาที
     const scheduleReload = (ms: number) => {
       reloadTimer = setTimeout(async () => {
