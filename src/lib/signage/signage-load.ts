@@ -16,6 +16,7 @@ export type SignageScreenRow = {
   id: number; name: string; siteId: number; siteName: string; location: string | null; orientation: Orientation;
   status: ScreenStatus; lastSeenAt: string | null; lastInfo: unknown; needsBox: boolean;
   assetId: number | null; assetCode: string | null; hoursOverride: Hours | null; hours: Hours; mediaCount: number;
+  lastMediaId: number | null; // สื่อที่จอรายงานว่ากำลังเล่น (beat ล่าสุด)
 };
 export type SignageMediaRow = {
   id: number; name: string; kind: "file" | "web"; landPath: string | null; portPath: string | null;
@@ -27,8 +28,12 @@ export type SignageBranch = {
   id: number; code: string; name: string; hours: Hours; idleLogoPath: string | null; idleLogoUrl: string | null;
   coverage: number[]; // จำนวนสื่อต่อสัปดาห์ ตรงกับ weekStarts
 };
+/** ทีวีในทะเบียนทรัพย์สิน (หมวด 08) ให้เลือกผูกกับจอ — จอไหนผูกแล้ว UI กรองออกเองจาก screens[].assetId */
+export type SignageTvAsset = { id: number; code: string; label: string; siteId: number | null };
 export type SignagePageData = {
   todayISO: string;
+  nowISO: string; // เวลาเซิร์ฟเวอร์ตอนโหลด — UI ใช้คิด "เห็นล่าสุด N นาทีก่อน" ให้ตรงกันทั้ง server/client
+  tvAssets: SignageTvAsset[];
   weekStarts: string[]; // วันจันทร์ yyyy-mm-dd ของ 11 สัปดาห์ เริ่มสัปดาห์ปัจจุบัน
   screens: SignageScreenRow[];
   media: SignageMediaRow[];
@@ -57,7 +62,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
   const weekStarts = Array.from({ length: SIGNAGE_WEEKS }, (_, i) => addDaysISO(mondayOf(todayISO), i * 7));
   const historySince = new Date(now.getTime() - 92 * 86_400_000); // ประวัติ 3 เดือน
 
-  const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows] = await Promise.all([
+  const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows, tvRows] = await Promise.all([
     loadBusinessHours(),
     prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { id: "asc" } }),
     prisma.signageSiteConfig.findMany(),
@@ -70,6 +75,11 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     prisma.signagePreset.findMany({ orderBy: { id: "asc" } }),
     prisma.signageOverride.findMany({ where: activeOverrideFilter(now), include: { preset: true }, orderBy: { startedAt: "desc" } }),
     prisma.signageHistory.findMany({ where: { createdAt: { gte: historySince } }, orderBy: { createdAt: "desc" } }),
+    prisma.asset.findMany({
+      where: { category: { code: "08" }, status: { notIn: ["retired", "lost", "transferred"] } },
+      select: { id: true, assetId: true, brand: true, series: true, location: true, siteId: true },
+      orderBy: { assetId: "asc" },
+    }),
   ]);
 
   const cfgBySite = new Map(configs.map((c) => [c.siteId, c]));
@@ -89,6 +99,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       lastSeenAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null, lastInfo: s.lastInfo, needsBox: s.needsBox,
       assetId: s.assetId, assetCode: s.asset?.assetId ?? null,
       hoursOverride: s.hoursOverride ? resolveHours(s.hoursOverride, null) : null, hours, mediaCount,
+      lastMediaId: s.lastMediaId,
     };
   });
 
@@ -119,7 +130,11 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
   return {
-    todayISO, weekStarts, screens, media, branches,
+    todayISO, nowISO: now.toISOString(), weekStarts, screens, media, branches,
+    tvAssets: tvRows.map((a) => ({
+      id: a.id, code: a.assetId, siteId: a.siteId,
+      label: [a.assetId, [a.brand, a.series].filter(Boolean).join(" "), a.location].filter(Boolean).join(" · "),
+    })),
     presets: presetRows.map((p) => ({
       id: p.id, name: p.name, defaultMinutes: p.defaultMinutes,
       items: Array.isArray(p.items) ? (p.items as { screenId: number; url: string }[]) : [],

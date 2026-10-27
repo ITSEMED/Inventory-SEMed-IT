@@ -27,6 +27,7 @@ export const VIEW_CAP_BY_PREFIX: { prefix: string; cap: Capability }[] = [
   { prefix: "/vendors", cap: "masterdata:view" },
   { prefix: "/software", cap: "software:view" },
   { prefix: "/network", cap: "network:view" },
+  { prefix: "/signage", cap: "signage:view" },
   { prefix: "/agent-computers", cap: "agent:view" },
   { prefix: "/kb", cap: "kb:view" },
   { prefix: "/performance", cap: "performance:view" },

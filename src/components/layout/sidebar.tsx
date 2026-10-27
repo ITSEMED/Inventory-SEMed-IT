@@ -17,7 +17,7 @@ import {
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
   HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, GitPullRequestArrow,
-  Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
+  Compass, Headset, Monitor, Package, Network, SlidersHorizontal, MonitorPlay,
 } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/styles/nx-shell.css";
@@ -130,6 +130,8 @@ const navGroups = [
     icon: Network,
     items: [
       { href: "/network/ipam",            label: "IPAM — แผนผัง IP",     icon: Globe },
+      // จอประชาสัมพันธ์ (Digital Signage) — ทีวีตามสาขา สื่อ ตารางออกอากาศ โหมดแขก (สิทธิ์ signage:view)
+      { href: "/signage",                 label: "จอประชาสัมพันธ์",      icon: MonitorPlay },
       { href: "/network/racks",           label: "Rack & Port Mapping",   icon: Server },
       { href: "/network/nas",             label: "NAS — สถานะที่เก็บข้อมูล", icon: HardDrive },
       { href: "/network/floorplan",       label: "แผนผัง 3D อาคาร",       icon: Layers },
