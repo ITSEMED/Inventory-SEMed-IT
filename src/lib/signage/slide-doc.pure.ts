@@ -1,0 +1,190 @@
+// เอกสารสไลด์ข้อความของจอประชาสัมพันธ์ (สื่อ kind = "text") — โครงข้อมูล + parse + ตรวจรูปแบบ
+// เอกสารมาจากเบราว์เซอร์ (ไม่น่าเชื่อถือ): parse คัดเฉพาะฟิลด์ที่รู้จัก แล้ว validate ค่าทุกตัว
+// ห้ามเก็บ CSS ดิบ — สีเป็น hex เท่านั้น ฟอนต์จากรายการ พื้นหลังแบบ template อ้างด้วยคีย์ (CSS อยู่ใน slide-templates.pure.ts)
+// ห้าม import server-only/prisma/next ที่นี่ (หน้าเล่นทีวีและตัวแก้ไขใช้ร่วม)
+
+export type Ori = "land" | "port";
+export const SLIDE_REF: Record<Ori, [number, number]> = { land: [1920, 1080], port: [1080, 1920] };
+
+export const SLIDE_FONTS = ["Noto Sans Thai", "Noto Serif Thai", "Sarabun", "Kanit", "Prompt", "Mitr"] as const;
+export type SlideFont = (typeof SLIDE_FONTS)[number];
+
+export const TEMPLATE_KEYS = ["notice", "urgent", "closed", "welcome", "hours", "health", "guest"] as const;
+export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+
+export type Pos = { x: number; y: number; w: number; r: number };
+export type Stroke = { on: boolean; w: number; color: string };
+export type Shadow = { on: boolean; x: number; y: number; blur: number; alpha: number; color: string };
+export type TextBox = { on: boolean; color: string; alpha: number; radius: number; pad: number };
+export type Align = "left" | "center" | "right" | "justify";
+
+type LayerBase = { id: number; name: string; hidden: boolean; locked: boolean; opacity: number; stroke: Stroke; shadow: Shadow; land: Pos; port: Pos };
+export type TextLayer = LayerBase & {
+  type: "text"; text: string; font: SlideFont; size: number; weight: number; italic: boolean; underline: boolean;
+  align: Align; lh: number; ls: number; color: string; box: TextBox;
+};
+/** null = ช่องว่างรอใส่รูป (ตัวแก้ไขวาดกรอบเส้นประ ทีวีไม่วาด) */
+export type ImageSrc = { builtin: "semed-logo" } | { path: string } | null;
+export type ImageLayer = LayerBase & { type: "image"; src: ImageSrc };
+export type SlideLayer = TextLayer | ImageLayer;
+
+export type SlideBg =
+  | { kind: "tpl" }
+  | { kind: "solid"; c1: string }
+  | { kind: "grad"; c1: string; c2: string; angle: number }
+  | { kind: "img"; path: string };
+
+export type SlideDoc = { v: 1; tpl: TemplateKey; bg: SlideBg; layers: SlideLayer[] };
+
+export const MAX_LAYERS = 40;
+export const MAX_TEXT = 2000;
+export const SLIDE_MEDIA_PREFIX = "signage/media/";
+const ALIGNS: readonly Align[] = ["left", "center", "right", "justify"];
+const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+
+// ---------- parse: คัดเฉพาะฟิลด์ที่รู้จัก (ค่าที่ขาดใช้ค่าเริ่มต้นเดียวกับ TXT()/IMGL() ของ mockup) ----------
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
+const num = (x: unknown, d: number) => (typeof x === "number" ? x : d);
+const str = (x: unknown, d: string) => (typeof x === "string" ? x : d);
+const bool = (x: unknown, d: boolean) => (typeof x === "boolean" ? x : d);
+
+function pPos(x: unknown): Pos {
+  const o = isObj(x) ? x : {};
+  return { x: num(o.x, 0), y: num(o.y, 0), w: num(o.w, 600), r: num(o.r, 0) };
+}
+function pStroke(x: unknown): Stroke {
+  const o = isObj(x) ? x : {};
+  return { on: bool(o.on, false), w: num(o.w, 4), color: str(o.color, "#ffffff") };
+}
+function pShadow(x: unknown, d: { y: number; blur: number; alpha: number }): Shadow {
+  const o = isObj(x) ? x : {};
+  return { on: bool(o.on, false), x: num(o.x, 0), y: num(o.y, d.y), blur: num(o.blur, d.blur), alpha: num(o.alpha, d.alpha), color: str(o.color, "#000000") };
+}
+function pBox(x: unknown): TextBox {
+  const o = isObj(x) ? x : {};
+  return { on: bool(o.on, false), color: str(o.color, "#ffffff"), alpha: num(o.alpha, 80), radius: num(o.radius, 16), pad: num(o.pad, 24) };
+}
+function pSrc(x: unknown): ImageSrc {
+  if (!isObj(x)) return null;
+  if (x.builtin === "semed-logo") return { builtin: "semed-logo" };
+  if (typeof x.path === "string") return { path: x.path };
+  return null;
+}
+function pLayer(x: unknown): SlideLayer | null {
+  if (!isObj(x)) return null;
+  const base = {
+    id: num(x.id, 0), name: str(x.name, ""), hidden: bool(x.hidden, false), locked: bool(x.locked, false),
+    opacity: num(x.opacity, 100), stroke: pStroke(x.stroke), land: pPos(x.land), port: pPos(x.port),
+  };
+  if (x.type === "image") return { ...base, type: "image", src: pSrc(x.src), shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }) };
+  if (x.type !== "text") return null;
+  return {
+    ...base, type: "text", shadow: pShadow(x.shadow, { y: 6, blur: 14, alpha: 45 }),
+    text: str(x.text, ""), font: str(x.font, "Noto Sans Thai") as SlideFont, size: num(x.size, 64), weight: num(x.weight, 700),
+    italic: bool(x.italic, false), underline: bool(x.underline, false), align: str(x.align, "center") as Align,
+    lh: num(x.lh, 1.3), ls: num(x.ls, 0), color: str(x.color, "#3e5122"), box: pBox(x.box),
+  };
+}
+function pBg(x: unknown): SlideBg | null {
+  if (!isObj(x)) return null;
+  if (x.kind === "tpl") return { kind: "tpl" };
+  if (x.kind === "solid") return { kind: "solid", c1: str(x.c1, "#000000") };
+  if (x.kind === "grad") return { kind: "grad", c1: str(x.c1, "#000000"), c2: str(x.c2, "#ffffff"), angle: num(x.angle, 180) };
+  if (x.kind === "img" && typeof x.path === "string") return { kind: "img", path: x.path };
+  return null;
+}
+
+/** แปลงค่าดิบเป็น SlideDoc (คัดเฉพาะฟิลด์ที่รู้จัก) — โครงผิด = null · ค่าในช่วงหรือไม่ ให้ validateSlideDoc ตัดสิน */
+export function parseSlideDoc(raw: unknown): SlideDoc | null {
+  if (!isObj(raw) || raw.v !== 1 || typeof raw.tpl !== "string" || !Array.isArray(raw.layers)) return null;
+  const bg = pBg(raw.bg);
+  if (!bg) return null;
+  const layers: SlideLayer[] = [];
+  for (const l of raw.layers) {
+    const p = pLayer(l);
+    if (!p) return null;
+    layers.push(p);
+  }
+  return { v: 1, tpl: raw.tpl as TemplateKey, bg, layers };
+}
+
+// ---------- validate ----------
+const inRange = (n: number, lo: number, hi: number) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
+const isHex = (c: string) => typeof c === "string" && HEX.test(c);
+
+/** path รูปในสไลด์: ใต้ signage/media/ ไม่มี .. หรือ \ และเป็น jpg/png */
+export function isSlideImagePath(p: string): boolean {
+  return typeof p === "string" && p.startsWith(SLIDE_MEDIA_PREFIX) && !p.includes("..") && !p.includes("\\") && /\.(jpe?g|png)$/i.test(p);
+}
+
+function checkPos(p: Pos, label: string): string | null {
+  if (!inRange(p.x, -4000, 6000) || !inRange(p.y, -4000, 6000)) return `${label}: ตำแหน่งเกินขอบเขต`;
+  if (!inRange(p.w, 20, 4000)) return `${label}: ความกว้างต้องอยู่ระหว่าง 20–4000`;
+  if (!inRange(p.r, -360, 360)) return `${label}: มุมหมุนต้องอยู่ระหว่าง -360–360`;
+  return null;
+}
+
+/** คืนข้อความข้อแรกที่ผิด หรือ null ถ้าผ่าน */
+export function validateSlideDoc(doc: SlideDoc): string | null {
+  if (!(TEMPLATE_KEYS as readonly string[]).includes(doc.tpl)) return "แบบสไลด์ไม่ถูกต้อง";
+  const bg = doc.bg;
+  if (bg.kind === "solid" && !isHex(bg.c1)) return "สีพื้นหลังไม่ถูกต้อง";
+  if (bg.kind === "grad") {
+    if (!isHex(bg.c1) || !isHex(bg.c2)) return "สีพื้นหลังไม่ถูกต้อง";
+    if (!inRange(bg.angle, 0, 360)) return "มุมไล่สีต้องอยู่ระหว่าง 0–360";
+  }
+  if (bg.kind === "img" && !isSlideImagePath(bg.path)) return "รูปพื้นหลังไม่ถูกต้อง";
+  if (doc.layers.length > MAX_LAYERS) return `ใส่ได้ไม่เกิน ${MAX_LAYERS} ชั้น`;
+  const ids = new Set<number>();
+  for (const l of doc.layers) {
+    const label = `ชั้น "${l.name || l.id}"`;
+    if (!Number.isInteger(l.id) || l.id < 1 || ids.has(l.id)) return `${label}: รหัสชั้นไม่ถูกต้อง`;
+    ids.add(l.id);
+    if (l.name.length > 60) return `${label}: ชื่อชั้นยาวเกิน 60 ตัวอักษร`;
+    if (!inRange(l.opacity, 0, 100)) return `${label}: ความโปร่งต้องอยู่ระหว่าง 0–100`;
+    if (!isHex(l.stroke.color) || !inRange(l.stroke.w, 0, 40)) return `${label}: เส้นขอบไม่ถูกต้อง`;
+    const s = l.shadow;
+    if (!isHex(s.color) || !inRange(s.x, -200, 200) || !inRange(s.y, -200, 200) || !inRange(s.blur, 0, 200) || !inRange(s.alpha, 0, 100)) return `${label}: เงาไม่ถูกต้อง`;
+    const pe = checkPos(l.land, label) ?? checkPos(l.port, label);
+    if (pe) return pe;
+    if (l.type === "image") {
+      if (l.src && "path" in l.src && !isSlideImagePath(l.src.path)) return `${label}: ไฟล์รูปไม่ถูกต้อง`;
+      continue;
+    }
+    if (l.text.length > MAX_TEXT) return `${label}: ข้อความยาวเกิน ${MAX_TEXT} ตัวอักษร`;
+    if (!(SLIDE_FONTS as readonly string[]).includes(l.font)) return `${label}: ฟอนต์ไม่ถูกต้อง`;
+    if (!inRange(l.size, 8, 600)) return `${label}: ขนาดตัวอักษรต้องอยู่ระหว่าง 8–600`;
+    if (!Number.isInteger(l.weight) || l.weight % 100 !== 0 || !inRange(l.weight, 100, 900)) return `${label}: น้ำหนักตัวอักษรไม่ถูกต้อง`;
+    if (!ALIGNS.includes(l.align)) return `${label}: การจัดวางไม่ถูกต้อง`;
+    if (!inRange(l.lh, 0.8, 3)) return `${label}: ระยะบรรทัดต้องอยู่ระหว่าง 0.8–3`;
+    if (!inRange(l.ls, -20, 100)) return `${label}: ระยะตัวอักษรต้องอยู่ระหว่าง -20–100`;
+    if (!isHex(l.color)) return `${label}: สีตัวอักษรไม่ถูกต้อง`;
+    const b = l.box;
+    if (!isHex(b.color) || !inRange(b.alpha, 0, 100) || !inRange(b.radius, 0, 999) || !inRange(b.pad, 0, 200)) return `${label}: กล่องพื้นหลังไม่ถูกต้อง`;
+  }
+  return null;
+}
+
+/** path ใน Storage ทั้งหมดที่เอกสารใช้ (รูปชั้น + รูปพื้นหลัง) ไม่ซ้ำ */
+export function docPaths(doc: SlideDoc | null): string[] {
+  if (!doc) return [];
+  const out = new Set<string>();
+  if (doc.bg.kind === "img") out.add(doc.bg.path);
+  for (const l of doc.layers) if (l.type === "image" && l.src && "path" in l.src) out.add(l.src.path);
+  return [...out];
+}
+
+/** ข้อความชั้นแรกที่ไม่ว่าง (บรรทัดแรก ≤60 ตัว) — ใช้ตั้งชื่อสื่ออัตโนมัติ */
+export function docSummary(doc: SlideDoc): string {
+  for (const l of doc.layers) {
+    if (l.type !== "text" || l.hidden) continue;
+    const line = l.text.split("\n").map((s) => s.trim()).find(Boolean);
+    if (line && !/^[!\s]*ประกาศด่วน$/.test(line) && line !== "สาระสุขภาพ") return line.slice(0, 60);
+  }
+  return "";
+}
+
+export function nextLayerId(doc: SlideDoc): number {
+  return doc.layers.reduce((m, l) => Math.max(m, l.id), 0) + 1;
+}
