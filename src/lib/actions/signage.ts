@@ -19,6 +19,7 @@ import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
 import { type Schedule, parseSchedule } from "@/lib/signage/schedule.pure";
 import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
+import { type BroadcastInputLike, broadcastTargetsScreen, broadcastWindow, validateBroadcastInput } from "@/lib/signage/broadcast.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
@@ -650,6 +651,106 @@ export async function endOverride(id: number): Promise<Result> {
     if (o.endedAt) return fail("โหมดแขกนี้จบไปแล้ว");
     await prisma.signageOverride.update({ where: { id }, data: { endedAt: new Date() } });
     await logAudit({ entity: "signage_override", entityId: id, entityRef: o.preset.name, action: "update", byEmail: email, summary: `จบโหมดแขก "${o.preset.name}"` });
+    publish();
+    return { ok: true, id };
+  } catch (e) {
+    return fail(msg(e));
+  }
+}
+
+// ─── ประกาศด่วน (ชุด B) ─────────────────────────────────────────────────────────
+// ตรรกะช่วงเวลา/ปลายทาง/ตรวจอินพุตอยู่ที่ broadcast.pure.ts · หน้าเล่นตัดสินเวลาเอง (manifest ส่งประกาศที่มีผล/จะเริ่ม)
+
+/** ตรวจ + เตรียมข้อมูลประกาศ — "ถึงสิ้นเวลาทำการ" ใช้เวลาปิดช้าสุดของจอในปลายทาง */
+async function prepareBroadcast(input: BroadcastInputLike): Promise<{ error: Result } | { data: {
+  title: string; doc: Prisma.InputJsonValue | typeof Prisma.DbNull; docPaths: string[]; mediaId: number | null;
+  targetMode: string; siteIds: number[]; screenIds: number[]; startsAt: Date; endsAt: Date | null;
+} }> {
+  const now = new Date();
+  const fe = validateBroadcastInput(input, now.getTime());
+  if (input.siteIds?.some((x) => !isPosId(x))) fe.targets = "มีสาขาที่ไม่ถูกต้อง";
+  if (input.screenIds?.some((x) => !isPosId(x))) fe.targets = "มีจอที่ไม่ถูกต้อง";
+  if (Object.keys(fe).length) return { error: fail("ยังกรอกไม่ครบ", fe) };
+
+  const siteIds = input.targetMode === "sites" ? [...new Set(input.siteIds)] : [];
+  const screenIds = input.targetMode === "screens" ? [...new Set(input.screenIds)] : [];
+  if (siteIds.length && (await prisma.site.count({ where: { id: { in: siteIds }, kind: "branch" } })) !== siteIds.length) {
+    return { error: fail("ยังกรอกไม่ครบ", { targets: "มีสาขาที่ไม่ถูกต้อง" }) };
+  }
+  if (screenIds.length && (await prisma.signageScreen.count({ where: { id: { in: screenIds }, deletedAt: null } })) !== screenIds.length) {
+    return { error: fail("ยังกรอกไม่ครบ", { targets: "มีจอที่ไม่ถูกต้อง" }) };
+  }
+  const mediaId = input.mediaId ?? null;
+  if (mediaId !== null && !(await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { id: true } }))) {
+    return { error: fail("ยังกรอกไม่ครบ", { content: "ไม่พบสื่อที่เลือก" }) };
+  }
+  const doc = mediaId === null ? parseSlideDoc(input.doc) : null;
+
+  // เวลาปิดช้าสุดของจอในปลายทาง (ทับเฉพาะจอ → ของสาขา → ค่าเริ่มต้น)
+  const screens = await prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, hoursOverride: true } });
+  const cfgs = new Map((await prisma.signageSiteConfig.findMany()).map((c) => [c.siteId, c]));
+  const hours = screens
+    .filter((s) => broadcastTargetsScreen({ targetMode: input.targetMode, siteIds, screenIds }, s))
+    .map((s) => resolveHours(s.hoursOverride, cfgs.get(s.siteId)))
+    .reduce<Hours | null>((best, h) => (!best || h.close > best.close ? h : best), null) ?? resolveHours(null, null);
+  const win = broadcastWindow(input.when, now, hours, input.when === "custom" ? { startsAt: input.startsAt!, endsAt: input.endsAt! } : undefined);
+
+  return {
+    data: {
+      title: input.title.trim(), mediaId, targetMode: input.targetMode, siteIds, screenIds,
+      doc: (doc as unknown as Prisma.InputJsonValue | null) ?? Prisma.DbNull, docPaths: docPaths(doc),
+      startsAt: win.startsAt, endsAt: win.endsAt,
+    },
+  };
+}
+
+export async function createBroadcast(input: BroadcastInputLike): Promise<Result> {
+  try {
+    const { email } = await requireCap("signage:create");
+    const prep = await prepareBroadcast(input);
+    if ("error" in prep) return prep.error;
+    const { docPaths: _dp, ...d } = prep.data;
+    const b = await prisma.signageBroadcast.create({ data: { ...d, createdByEmail: email }, select: { id: true, title: true } });
+    await logAudit({ entity: "signage_broadcast", entityId: b.id, entityRef: b.title, action: "create", byEmail: email, summary: `ประกาศด่วน "${b.title}"` });
+    publish();
+    return { ok: true, id: b.id };
+  } catch (e) {
+    return fail(msg(e));
+  }
+}
+
+export async function updateBroadcast(id: number, input: BroadcastInputLike): Promise<Result> {
+  try {
+    const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบประกาศ");
+    const cur = await prisma.signageBroadcast.findUnique({ where: { id }, select: { doc: true, endedAt: true, endsAt: true } });
+    if (!cur) return fail("ไม่พบประกาศ");
+    if (cur.endedAt || (cur.endsAt && cur.endsAt <= new Date())) return fail("ประกาศนี้จบไปแล้ว");
+    const prep = await prepareBroadcast(input);
+    if ("error" in prep) return prep.error;
+    const { docPaths: newPaths, ...d } = prep.data;
+    await prisma.signageBroadcast.update({ where: { id }, data: d });
+    const keep = new Set(newPaths);
+    await removeObjects(docPaths(parseSlideDoc(cur.doc)).filter((p) => !keep.has(p)));
+    await logAudit({ entity: "signage_broadcast", entityId: id, entityRef: d.title, action: "update", byEmail: email, summary: `แก้ไขประกาศด่วน "${d.title}"` });
+    publish();
+    return { ok: true, id };
+  } catch (e) {
+    return fail(msg(e));
+  }
+}
+
+/** ปิดประกาศ (จอกลับไปทำตามเดิม) — ประกาศที่ยังไม่เริ่มก็ปิดได้ (ยกเลิก) */
+export async function endBroadcast(id: number): Promise<Result> {
+  try {
+    const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบประกาศ");
+    const b = await prisma.signageBroadcast.findUnique({ where: { id }, select: { title: true, endedAt: true, endsAt: true } });
+    if (!b) return fail("ไม่พบประกาศ");
+    const now = new Date();
+    if (b.endedAt || (b.endsAt && b.endsAt <= now)) return fail("ประกาศนี้จบไปแล้ว");
+    await prisma.signageBroadcast.update({ where: { id }, data: { endedAt: now } });
+    await logAudit({ entity: "signage_broadcast", entityId: id, entityRef: b.title, action: "update", byEmail: email, summary: `ปิดประกาศด่วน "${b.title}"` });
     publish();
     return { ok: true, id };
   } catch (e) {

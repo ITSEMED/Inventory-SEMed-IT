@@ -214,6 +214,7 @@ export const BACKUP_TABLES = [
   { key: "signagePresets", model: "SignagePreset" },
   { key: "signageMedia", model: "SignageMedia" },
   { key: "signageMediaTargets", model: "SignageMediaTarget" },
+  { key: "signageBroadcasts", model: "SignageBroadcast" },
   { key: "signageOverrides", model: "SignageOverride" },
   { key: "signageHistory", model: "SignageHistory" },
 ] as const;

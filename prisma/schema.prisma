@@ -5782,11 +5782,36 @@ model SignageMedia {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  targets SignageMediaTarget[]
+  targets    SignageMediaTarget[]
+  broadcasts SignageBroadcast[]
 
   @@index([deletedAt])
   @@index([startsOn, endsOn])
   @@map("signage_media")
+}
+
+/// ประกาศด่วน — ทับทุกอย่างบนจอปลายทาง (รวมโหมดแขก/นอกเวลาเปิดจอ) ช่วง startsAt..endsAt (null = จนกดปิด) · ปิดแล้ว = endedAt
+/// เนื้อหาเป็นสไลด์ข้อความ (doc) หรือสื่อที่มีอยู่ (mediaId) อย่างใดอย่างหนึ่ง — ตรรกะที่ broadcast.pure.ts
+model SignageBroadcast {
+  id             Int       @id @default(autoincrement())
+  title          String    @db.VarChar(120)
+  doc            Json?
+  mediaId        Int?      @map("media_id")
+  /// all | sites | screens
+  targetMode     String    @map("target_mode") @db.VarChar(8)
+  siteIds        Int[]     @default([]) @map("site_ids")
+  screenIds      Int[]     @default([]) @map("screen_ids")
+  startsAt       DateTime  @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  endedAt        DateTime? @map("ended_at")
+  createdByEmail String?   @map("created_by_email")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  media SignageMedia? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+
+  @@index([endedAt, startsAt])
+  @@map("signage_broadcasts")
 }
 
 model SignageMediaTarget {
