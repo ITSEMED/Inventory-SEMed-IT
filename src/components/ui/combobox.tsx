@@ -220,6 +220,10 @@ export function Combobox({
           align="start"
           sideOffset={4}
           avoidCollisions={openDirection === "auto"}
+          // แผง portal เข้าไปใน Dialog ซึ่งมี transform + overflow-y-auto → ส่วนที่เลยขอบล่างของหน้าต่างถูกตัด
+          // (ผู้ใช้แจ้ง 2569-10-27: ช่องตำแหน่งงานในหน้าต่างสั้นที่ /settings/m365-sync แผงจมใต้กรอบ)
+          // ให้วัดที่ว่างจากขอบหน้าต่างแทนขอบจอ แผงจึงพลิกขึ้น/หดความสูงให้พอดีในหน้าต่าง
+          collisionBoundary={portalContainer ?? undefined}
           collisionPadding={8}
           // preventScroll: เหตุผลเดียวกับการเลื่อนรายการด้านบน — focus() ธรรมดาจะเลื่อนหน้าต่างไปหาแผงที่ยังไม่เข้าที่
           onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }); }}
