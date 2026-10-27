@@ -57,23 +57,26 @@ export function toMediaLite(r: MediaRow): MediaLite {
 export type ManifestItemBase = {
   id: number; kind: "video" | "image" | "web"; path: string | null; webUrl: string | null;
   durationSec: number | null; name: string;
+  /** คลิปเล่นติดกันกี่รอบ (รูป/เว็บ = 1 เสมอ) */
+  repeat: number;
 };
 
 export type ManifestMediaRow = {
-  id: number; name: string; kind: string; url: string | null; durationSec: number | null;
+  id: number; name: string; kind: string; url: string | null; durationSec: number | null; repeatCount: number;
   landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
 };
 
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
 export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation): ManifestItemBase {
   if (m.kind === "web") {
-    return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name };
+    return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1 };
   }
   const port = isPortrait(orientation);
   const path = port ? m.portPath : m.landPath;
   const meta = (port ? m.portMeta : m.landMeta) as { mime?: string } | null;
   const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
-  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name };
+  const repeat = kind === "video" ? Math.max(1, m.repeatCount) : 1;
+  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat };
 }
 
 /** URL เซ็นของจอประชาสัมพันธ์อายุ 26 ชม. (เกินรอบรีโหลด 03:00 + เผื่อ) — ไม่แตะ TTL กลางของ media.ts */

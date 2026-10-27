@@ -37,12 +37,16 @@ export type MediaInputLike = {
   portMeta?: FileMeta | null;
   url?: string | null;
   durationSec: number | null;
+  /** คลิปเล่นซ้ำกี่รอบ (ไม่ส่ง = 1) */
+  repeatCount?: number;
   startsOn: string;
   endsOn: string | null;
   targetMode: "all" | "sites" | "screens";
   siteIds: number[];
   screenIds: number[];
 };
+
+export const MAX_REPEAT = 10;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 function validISODate(s: string): boolean {
@@ -97,6 +101,9 @@ export function validateMediaInput(input: MediaInputLike): Record<string, string
     if (!Number.isInteger(input.durationSec) || input.durationSec < 1 || input.durationSec > 3600) {
       e.durationSec = "ระยะเวลาต้องเป็นวินาที 1–3600";
     }
+  }
+  if (input.repeatCount !== undefined && (!Number.isInteger(input.repeatCount) || input.repeatCount < 1 || input.repeatCount > MAX_REPEAT)) {
+    e.repeatCount = `จำนวนรอบต้องเป็น 1–${MAX_REPEAT}`;
   }
 
   if (!validISODate(input.startsOn ?? "")) e.startsOn = "วันเริ่มไม่ถูกต้อง";

@@ -34,6 +34,7 @@ type EndPick = EndChoice | "keep";
 
 const FILE_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["hold", "ค้างไว้"]];
 const WEB_DUR: [string, string][] = [["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
+const REPEATS: [string, string][] = [["1", "1 รอบ"], ["2", "2 รอบ"], ["3", "3 รอบ"], ["5", "5 รอบ"]];
 const ENDS: [EndChoice, string][] = [["1w", "1 สัปดาห์"], ["2w", "2 สัปดาห์"], ["eom", "สิ้นเดือน"], ["none", "ไม่มีวันหมด"]];
 const LABEL: Record<SlotKey, string> = { land: "แนวนอน", port: "แนวตั้ง" };
 
@@ -65,6 +66,7 @@ export function SignageUploadDialog({
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
   const [dur, setDur] = useState("10");
+  const [rep, setRep] = useState("1");
   const [url, setUrl] = useState("");
   const [tried, setTried] = useState(false);
   const [mode, setMode] = useState<Mode>("all");
@@ -100,11 +102,12 @@ export function SignageUploadDialog({
       setSlots({ land: slotOf(m.landPath, m.landMeta), port: slotOf(m.portPath, m.portMeta) });
       setName(m.name); setNameTouched(true);
       setDur(m.durationSec ? String(m.durationSec) : "hold");
+      setRep(String(m.repeatCount || 1));
       setUrl(m.url ?? "");
       setMode(m.targetMode); setSiteIds(m.siteIds); setScreenIds(m.screenIds);
       setStart(m.startsOn); setEnd("keep");
     } else {
-      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setUrl("");
+      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setRep("1"); setUrl("");
       const pre = open.siteId !== undefined;
       setMode(pre ? "sites" : "all"); setSiteIds(pre ? [open.siteId!] : []); setScreenIds([]);
       const w = open.week ?? 0;
@@ -189,6 +192,8 @@ export function SignageUploadDialog({
   const startLabel = (iso: string) => (iso === data.todayISO ? `วันนี้ ${thShortDate(iso)}` : iso < data.todayISO ? `เดิม ${thShortDate(iso)}` : thDayDate(iso));
   const durOpts = isFile ? FILE_DUR : WEB_DUR;
   const durList = durOpts.some(([v]) => v === dur) ? durOpts : [...durOpts, [dur, durationLabel(Number(dur))] as [string, string]];
+  const repList = REPEATS.some(([v]) => v === rep) ? REPEATS : [...REPEATS, [rep, `${rep} รอบ`] as [string, string]];
+  const repN = Number(rep) || 1;
 
   function buildInput() {
     const sl = (k: SlotKey) => (isFile && slots[k]?.state === "ok" ? slots[k]! : null);
@@ -198,6 +203,7 @@ export function SignageUploadDialog({
       landMeta: sl("land")?.meta ?? undefined, portMeta: sl("port")?.meta ?? undefined,
       url: isFile ? undefined : url.trim(),
       durationSec: dur === "hold" ? null : Number(dur),
+      repeatCount: isFile && isVideo ? repN : 1,
       startsOn: start, endsOn: endISO,
       targetMode: mode, siteIds: mode === "sites" ? siteIds : [], screenIds: mode === "screens" ? screenIds : [],
     };
@@ -356,9 +362,15 @@ export function SignageUploadDialog({
                       />
                     ))}
                     {isVideo ? (
-                      <Field label="ระยะเวลา" group hint="เล่นจนจบแล้วไปสื่อชิ้นถัดไป">
-                        <span style={{ fontSize: 14 }}>คลิปยาว {durationLabel(videoSec)}</span>
-                      </Field>
+                      <>
+                        <Field label="ระยะเวลา" group>
+                          <span style={{ fontSize: 14 }}>คลิปยาว {durationLabel(videoSec)}</span>
+                        </Field>
+                        <Field id="f-repeatCount" label="เล่นซ้ำ" group error={errors.repeatCount}
+                          hint={`${repN > 1 ? `เล่นติดกัน ${repN} รอบ (รวม ${durationLabel(videoSec * repN)})` : "เล่นรอบเดียว"} แล้วไปสื่อชิ้นถัดไป · ถ้าจอมีคลิปนี้ชิ้นเดียว วนไปเรื่อย ๆ อยู่แล้ว`}>
+                          {seg("เล่นซ้ำ", repList, rep, (v) => { setRep(v); clearErr("repeatCount"); })}
+                        </Field>
+                      </>
                     ) : (
                       <Field id="f-durationSec" label="ถ้าเป็นรูปนิ่ง — แสดงรูปละ" group error={errors.durationSec}
                         hint={dur === "hold" ? "จอค้างอยู่ที่รูปนี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดอายุ" : "ใช้กับรูปนิ่งเท่านั้น — คลิปเล่นจนจบเอง"}>

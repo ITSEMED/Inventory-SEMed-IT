@@ -17,10 +17,12 @@ export type SignageScreenRow = {
   status: ScreenStatus; lastSeenAt: string | null; lastInfo: unknown; needsBox: boolean;
   assetId: number | null; assetCode: string | null; hoursOverride: Hours | null; hours: Hours; mediaCount: number;
   lastMediaId: number | null; // สื่อที่จอรายงานว่ากำลังเล่น (beat ล่าสุด)
+  paired: boolean; // มีทีวีผูกอยู่ (สั่งรีโหลดได้)
+  reloadRequestedAt: string | null;
 };
 export type SignageMediaRow = {
   id: number; name: string; kind: "file" | "web"; landPath: string | null; portPath: string | null;
-  landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null;
+  landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null; repeatCount: number;
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };
@@ -102,6 +104,8 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       assetId: s.assetId, assetCode: s.asset?.assetId ?? null,
       hoursOverride: s.hoursOverride ? resolveHours(s.hoursOverride, null) : null, hours, mediaCount,
       lastMediaId: s.lastMediaId,
+      paired: s.tokenHash !== null,
+      reloadRequestedAt: s.reloadRequestedAt ? s.reloadRequestedAt.toISOString() : null,
     };
   });
 
@@ -123,7 +127,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     .map((m) => ({
       id: m.id, name: m.name, kind: (m.kind === "web" ? "web" : "file") as "file" | "web",
       landPath: m.landPath, portPath: m.portPath, landMeta: m.landMeta, portMeta: m.portMeta, url: m.url,
-      durationSec: m.durationSec, startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
+      durationSec: m.durationSec, repeatCount: m.repeatCount, startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
       targetMode: m.targetMode as SignageMediaRow["targetMode"],
       siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
       screenIds: m.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])),

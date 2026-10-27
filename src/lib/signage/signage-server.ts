@@ -28,12 +28,15 @@ export async function screenFromBearer(req: Request): Promise<{ id: number; site
 
 export type ManifestItem = {
   id: number; kind: "video" | "image" | "web"; path: string | null; url: string; durationSec: number | null; name: string;
+  repeat: number;
 };
 export type Manifest = {
   screen: { id: number; name: string; orientation: Orientation };
   items: ManifestItem[];
   override: { url: string; endsAt: string | null } | null;
   idleLogoUrl: string; hours: Hours; etag: string;
+  /** เวลาที่ผู้ดูแลกด "สั่งรีโหลดจอ" ล่าสุด (ISO) — จอเทียบกับค่าที่จำไว้ */
+  reloadAt: string | null;
 };
 
 /** override ที่ยังมีผล (ยังไม่จบ และยังไม่ถึงเวลาสิ้นสุด) — ใช้ร่วมกับ loader (inGuest) */
@@ -56,6 +59,7 @@ type CachedManifest = {
   override: { url: string; endsAt: string | null } | null;
   idleLogoPath: string | null;
   hours: Hours;
+  reloadAt: string | null;
 };
 
 const loadCachedManifest = unstable_cache(
@@ -63,7 +67,7 @@ const loadCachedManifest = unstable_cache(
     const now = new Date();
     const screen = await prisma.signageScreen.findFirst({
       where: { id: screenId, deletedAt: null },
-      select: { id: true, name: true, siteId: true, orientation: true, hoursOverride: true },
+      select: { id: true, name: true, siteId: true, orientation: true, hoursOverride: true, reloadRequestedAt: true },
     });
     if (!screen) return null;
     const orientation = screen.orientation as Orientation;
@@ -87,6 +91,7 @@ const loadCachedManifest = unstable_cache(
       screen: { id: screen.id, name: screen.name, orientation },
       items, override, idleLogoPath: cfg?.idleLogoPath ?? null,
       hours: resolveHours(screen.hoursOverride, cfg),
+      reloadAt: screen.reloadRequestedAt ? screen.reloadRequestedAt.toISOString() : null,
     };
   },
   ["signage-manifest"],
@@ -127,13 +132,13 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   }
   const items = base.items.flatMap((i): ManifestItem[] => {
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
-    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name }] : [];
+    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat }] : [];
   });
   // etag จากส่วนไม่มี URL เซ็น + id สุดท้าย + bucket 30 นาที → นิ่งในช่วงเดียวกัน แต่จอได้ URL เซ็นสดทุก bucket
   const etag = computeManifestEtag({ ...base, override }, items.map((i) => i.id), etagBucket(now.getTime()));
   return {
     screen: base.screen, items, override,
     idleLogoUrl: (base.idleLogoPath && signed[base.idleLogoPath]) || SIGNAGE_FALLBACK_LOGO,
-    hours: base.hours, etag,
+    hours: base.hours, etag, reloadAt: base.reloadAt,
   };
 }

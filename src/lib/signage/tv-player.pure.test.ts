@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { backoffMs, cachePaths, canAutoStart, msUntilNextReload, playlistSignature, recordFirstBeat, thaiDayKey } from "./tv-player.pure";
+import {
+  backoffMs, cachePaths, canAutoStart, extraPlays, msUntilNextReload, playlistSignature, recordFirstBeat, shouldReload, thaiDayKey,
+} from "./tv-player.pure";
+
+test("extraPlays: รอบเพิ่มหลังรอบแรก · ไม่มีค่า/ผิด = 0 · เพดาน 10 รอบ", () => {
+  assert.equal(extraPlays(undefined), 0);
+  assert.equal(extraPlays(1), 0);
+  assert.equal(extraPlays(3), 2);
+  assert.equal(extraPlays(0), 0);
+  assert.equal(extraPlays(2.5), 0);
+  assert.equal(extraPlays(99), 9);
+});
+
+test("shouldReload: รีโหลดเมื่อเวลาสั่งใหม่ต่างจากที่จำไว้เท่านั้น", () => {
+  assert.equal(shouldReload(null, null), false);
+  assert.equal(shouldReload(undefined, "2026-10-27T10:00:00.000Z"), false);
+  assert.equal(shouldReload("2026-10-27T10:00:00.000Z", null), true);
+  assert.equal(shouldReload("2026-10-27T10:00:00.000Z", "2026-10-27T10:00:00.000Z"), false);
+  assert.equal(shouldReload("2026-10-27T11:00:00.000Z", "2026-10-27T10:00:00.000Z"), true);
+});
+
+test("playlistSignature เปลี่ยนเมื่อจำนวนรอบเล่นซ้ำเปลี่ยน (manifest เก่าไม่มี repeat = 1)", () => {
+  const base = { id: 1, kind: "video", path: "p/a.mp4", url: "u", durationSec: 30 };
+  assert.equal(playlistSignature([base]), playlistSignature([{ ...base, repeat: 1 }]));
+  assert.notEqual(playlistSignature([base]), playlistSignature([{ ...base, repeat: 2 }]));
+});
 
 test("canAutoStart: ใช่เมื่อหน้าแรกของทีวี=ใช่ หรือสิทธิ์แสดงทับ=มี", () => {
   assert.equal(canAutoStart("หน้าแรกของทีวี=ใช่ · สิทธิ์แสดงทับ=ไม่มี"), true);

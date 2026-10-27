@@ -35,14 +35,24 @@ test("toMediaLite: web เล่นได้ทั้งสองแนว, ไ�
 
 test("toManifestItemBase: เลือก path ตามแนวภาพ + kind จาก mime", () => {
   const m = {
-    id: 5, name: "x", kind: "file", url: null, durationSec: 10,
+    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3,
     landPath: "l.mp4", portPath: "p.jpg", landMeta: { mime: "video/mp4" }, portMeta: { mime: "image/jpeg" },
   };
-  assert.deepEqual(toManifestItemBase(m, "land"), { id: 5, kind: "video", path: "l.mp4", webUrl: null, durationSec: 10, name: "x" });
+  assert.deepEqual(toManifestItemBase(m, "land"), { id: 5, kind: "video", path: "l.mp4", webUrl: null, durationSec: 10, name: "x", repeat: 3 });
   assert.equal(toManifestItemBase(m, "port_left").path, "p.jpg");
   assert.equal(toManifestItemBase(m, "port_right").kind, "image");
   const w = toManifestItemBase({ ...m, kind: "web", url: "https://e.com" }, "land");
   assert.deepEqual([w.kind, w.path, w.webUrl], ["web", null, "https://e.com"]);
+});
+
+test("toManifestItemBase: รอบเล่นซ้ำใช้เฉพาะคลิป — รูป/เว็บเป็น 1 เสมอ", () => {
+  const m = {
+    id: 5, name: "x", kind: "file", url: null, durationSec: 10, repeatCount: 3,
+    landPath: "l.mp4", portPath: "p.jpg", landMeta: { mime: "video/mp4" }, portMeta: { mime: "image/jpeg" },
+  };
+  assert.equal(toManifestItemBase(m, "port_left").repeat, 1);
+  assert.equal(toManifestItemBase({ ...m, kind: "web", url: "https://e.com" }, "land").repeat, 1);
+  assert.equal(toManifestItemBase({ ...m, repeatCount: 0 }, "land").repeat, 1);
 });
 
 import { interpretSignResult, computeManifestEtag, etagBucket, missingSignedPaths, ETAG_BUCKET_MS } from "./signage-server.pure";

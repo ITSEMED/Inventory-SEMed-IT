@@ -15,7 +15,7 @@ import type { Orientation } from "@/lib/signage/signage.pure";
 import type { SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
 import { validateHours } from "@/lib/signage/signage-validate";
 import { STATUS_LABEL, WEEK_BUTTONS, canAutoStartLabel, hoursLabel, parseInfo } from "@/lib/signage/signage-view.pure";
-import { deleteScreen, unpairScreen, updateScreen } from "@/lib/actions/signage";
+import { deleteScreen, requestScreenReload, unpairScreen, updateScreen } from "@/lib/actions/signage";
 import { type SignageCan, seenLabel, statusTone, statusWhy } from "./signage-shared";
 
 const ORI: [Orientation, string][] = [["land", "แนวนอน"], ["port_right", "แนวตั้ง — หมุนขวา"], ["port_left", "แนวตั้ง — หมุนซ้าย"]];
@@ -108,6 +108,14 @@ export function SignageScreenDialog({
     toast.success("ยกเลิกการผูกจอแล้ว");
     onDone();
   }
+  async function reload() {
+    if (!s) return;
+    setBusy(true);
+    const r = await requestScreenReload(s.id);
+    setBusy(false);
+    if (!r.ok) { toast.error(r.error ?? "ไม่สำเร็จ"); return; }
+    toast.success(s.status === "down" ? "สั่งรีโหลดแล้ว — จอนี้ออฟไลน์อยู่ จะรีโหลดเมื่อกลับมาออนไลน์" : "สั่งรีโหลดแล้ว — จอจะรีโหลดภายในไม่กี่วินาที");
+  }
   async function remove() {
     if (!s) return;
     const ok = await confirm({
@@ -196,6 +204,7 @@ export function SignageScreenDialog({
                 <div className="nxsn-acts-end">
                   {can.remove && <button type="button" className="nx-chip" disabled={busy} onClick={remove}>ลบจอ</button>}
                   {can.update && <button type="button" className="nx-chip" disabled={busy} onClick={unpair}>ยกเลิกการผูกจอ</button>}
+                  {can.update && s.paired && <button type="button" className="nx-chip" disabled={busy} onClick={reload}>สั่งรีโหลดจอ</button>}
                   {can.create && <button type="button" className="nx-chip" disabled={busy} onClick={() => onRelink(s.id)}>ผูกอุปกรณ์ใหม่…</button>}
                   {can.update && <button type="submit" className="nxsn-go" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึก"}</button>}
                 </div>

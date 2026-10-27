@@ -5,7 +5,7 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, cachePaths, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision,
+  type BootLog, cachePaths, extraPlays, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import "./tv-player.css";
 
@@ -15,13 +15,14 @@ import "./tv-player.css";
 const LS_TOKEN = "semed-tv-token";
 const LS_MANIFEST = "semed-tv-manifest";
 const LS_BOOTLOG = "semed-tv-bootlog";
+const LS_RELOAD = "semed-tv-reload-at";
 const POLL_MS = 5 * 60_000;
 const BEAT_MS = 5 * 60_000;
 const PAIR_POLL_MS = 3_000;
 const MAX_TIMEOUT = 2_000_000_000;
 
 type View = "boot" | "pair" | "idle" | "video" | "image" | "web";
-type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown };
+type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown; reload?: () => unknown };
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -87,6 +88,7 @@ export function TvPlayer() {
     let playTimer: ReturnType<typeof setTimeout> | null = null;
     let overrideTimer: ReturnType<typeof setTimeout> | null = null;
     let currentMediaId: number | null = null;
+    let playsLeft = 0; // คลิปปัจจุบันต้องเล่นซ้ำอีกกี่รอบ
     let fetching = false;
     let queued = false;
     let pairing = false;
@@ -196,6 +198,7 @@ export function TvPlayer() {
         if (it.kind === "video") {
           I.removeAttribute("src");
           V.loop = items.length === 1;
+          playsLeft = extraPlays(it.repeat);
           V.src = u;
           setView("video");
           const p = V.play();
@@ -209,10 +212,29 @@ export function TvPlayer() {
       });
     };
     I.onerror = () => { if (!I.getAttribute("src")) return; const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
-    V.onended = next;
+    V.onended = () => {
+      if (playsLeft > 0) {
+        playsLeft--;
+        const g = playGen;
+        try { V.currentTime = 0; } catch { /* ignore */ }
+        const p = V.play();
+        if (p && p.catch) p.catch(() => { if (g === playGen) next(); });
+        return;
+      }
+      next();
+    };
     V.onerror = () => { const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
 
     const applyManifest = (m: Manifest) => {
+      if (shouldReload(m.reloadAt, lsGet(LS_RELOAD))) {
+        lsSet(LS_RELOAD, m.reloadAt);
+        lsSet(LS_MANIFEST, JSON.stringify(m));
+        dead = true;
+        // ในแอปใช้ bridge (โหลดลิงก์ใหม่ทั้งหน้า) · เบราว์เซอร์ทั่วไปใช้ location.reload
+        try { const f = bridge()?.reload; if (typeof f === "function") { f.call(bridge()); return; } } catch { /* ignore */ }
+        window.location.reload();
+        return;
+      }
       manifest = m;
       setOrientation(m.screen.orientation);
       if (m.idleLogoUrl) setLogo(m.idleLogoUrl);

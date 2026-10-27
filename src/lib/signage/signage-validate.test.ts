@@ -34,6 +34,12 @@ test("validateMediaInput: ผ่านเมื่อครบ", () => {
   assert.deepEqual(validateMediaInput(base()), {});
 });
 
+test("validateMediaInput: จำนวนรอบเล่นซ้ำ 1–10 (ไม่ส่ง = ผ่าน)", () => {
+  assert.deepEqual(validateMediaInput(base({ repeatCount: 1 })), {});
+  assert.deepEqual(validateMediaInput(base({ repeatCount: 10 })), {});
+  for (const n of [0, 11, 2.5]) assert.equal(validateMediaInput(base({ repeatCount: n })).repeatCount, "จำนวนรอบต้องเป็น 1–10");
+});
+
 test("validateMediaInput: ไม่มีไฟล์และไม่ใช่ web", () => {
   assert.deepEqual(validateMediaInput(base({ landPath: undefined, landMeta: undefined })), { file: "ใส่ไฟล์อย่างน้อย 1 แนว" });
 });

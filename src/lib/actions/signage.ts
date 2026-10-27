@@ -30,7 +30,7 @@ type ScreenInput = {
 type MediaInput = {
   name: string; kind: "file" | "web";
   landPath?: string; portPath?: string; landMeta?: FileMeta; portMeta?: FileMeta; url?: string;
-  durationSec: number | null; startsOn: string; endsOn: string | null;
+  durationSec: number | null; repeatCount?: number; startsOn: string; endsOn: string | null;
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
 };
 
@@ -151,7 +151,7 @@ export async function claimPairing(
       if (relink) {
         const existing = await tx.signageScreen.findFirst({ where: { id: input.screenId, deletedAt: null }, select: { id: true } });
         if (!existing) throw userError("ไม่พบจอที่จะผูกใหม่");
-        const data: Prisma.SignageScreenUpdateInput = {};
+        const data: Prisma.SignageScreenUpdateInput = { reloadRequestedAt: null }; // เครื่องใหม่ไม่ต้องรีโหลดตามคำสั่งของเครื่องเก่า
         if (input.name?.trim()) data.name = input.name.trim();
         if (input.siteId) data.site = { connect: { id: input.siteId } };
         if (input.location !== undefined) data.location = input.location.trim() || null;
@@ -255,6 +255,23 @@ export async function unpairScreen(id: number): Promise<Result> {
   }
 }
 
+/** สั่งรีโหลดหน้าเล่น: ตั้งเวลาใหม่ → manifest เปลี่ยน → จอที่ออนไลน์ได้สัญญาณเรียลไทม์แล้วรีโหลดเอง (ไม่ออนไลน์ = รีโหลดตอนกลับมา) */
+export async function requestScreenReload(id: number): Promise<Result> {
+  try {
+    const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบจอ");
+    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true, tokenHash: true } });
+    if (!cur) return fail("ไม่พบจอ");
+    if (!cur.tokenHash) return fail("จอนี้ยังไม่ได้ผูกกับทีวี");
+    await prisma.signageScreen.update({ where: { id }, data: { reloadRequestedAt: new Date() } });
+    await logAudit({ entity: "signage_screen", entityId: id, entityRef: cur.name, action: "update", byEmail: email, summary: `สั่งรีโหลดจอ "${cur.name}"` });
+    publish();
+    return { ok: true, id };
+  } catch (e) {
+    return fail(msg(e));
+  }
+}
+
 /** ลบจอ (soft) — ล้างโทเค็นและปล่อย assetId (unique) ให้ไปผูกจออื่นได้ */
 export async function deleteScreen(id: number): Promise<Result> {
   try {
@@ -301,7 +318,7 @@ async function prepareMedia(
 ): Promise<{ error: Result } | { data: {
   name: string; kind: string; landPath: string | null; portPath: string | null;
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
-  url: string | null; durationSec: number | null; startsOn: Date; endsOn: Date | null; targetMode: string;
+  url: string | null; durationSec: number | null; repeatCount: number; startsOn: Date; endsOn: Date | null; targetMode: string;
   targetRows: { siteId: number | null; screenId: number | null }[];
 } }> {
   const fe = validateMediaInput(input);
@@ -342,9 +359,13 @@ async function prepareMedia(
 
   // วิดีโอ: ความยาวมาจาก meta ของไฟล์ (เอาค่ามากสุดของสองแนว); รูป/เว็บ: ตามที่กรอก (null = ค้างไว้)
   let durationSec = input.durationSec;
+  let repeatCount = 1; // รูป/เว็บไม่มีรอบ
   if (!web) {
     const vids = [input.landMeta, input.portMeta].flatMap((m, i) => (m && (i === 0 ? input.landPath : input.portPath) && m.mime === "video/mp4" && m.durationSec ? [m.durationSec] : []));
-    if (vids.length) durationSec = Math.ceil(Math.max(...vids));
+    if (vids.length) {
+      durationSec = Math.ceil(Math.max(...vids));
+      repeatCount = input.repeatCount ?? 1;
+    }
   }
   const metaJson = (m: FileMeta | undefined, path: string | undefined) =>
     path && m ? ({ width: m.width, height: m.height, bytes: m.bytes, durationSec: m.durationSec, mime: m.mime } as Prisma.InputJsonValue) : Prisma.DbNull;
@@ -356,7 +377,7 @@ async function prepareMedia(
       landMeta: web ? Prisma.DbNull : metaJson(input.landMeta, input.landPath),
       portMeta: web ? Prisma.DbNull : metaJson(input.portMeta, input.portPath),
       url: web ? (input.url ?? "").trim() : null,
-      durationSec, startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
+      durationSec, repeatCount, startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
       targetMode: input.targetMode, targetRows,
     },
   };
