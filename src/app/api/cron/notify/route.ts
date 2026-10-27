@@ -6,6 +6,7 @@ import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention"
 import { syncM365Licenses } from "@/lib/m365-sync";
 import { deactivateDueResignedLogins } from "@/lib/employees/offboard";
 import { prisma } from "@/lib/prisma";
+import { runSignageDaily } from "@/lib/signage/signage-daily";
 import { ALERT_CATEGORIES } from "@/lib/alerts/registry";
 import { planReap, listsFromAlerts } from "@/lib/alerts/reaper";
 import type { Alerts } from "@/lib/alerts";
@@ -68,6 +69,14 @@ export async function GET(request: NextRequest) {
     await prisma.errorLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 90 * 86400000) } } });
   } catch (e) {
     console.error("error log cleanup failed:", (e as Error).message);
+  }
+
+  // งานรายวันของจอประชาสัมพันธ์ (src/lib/signage/signage-daily.ts): ลบสื่อหมดอายุ+ไฟล์ · ล้างรหัสผูกจอ · ป้ายควรใช้กล่อง · ไฟล์กำพร้า
+  // พังต้องไม่ทำให้ digest ไม่ส่ง
+  try {
+    await runSignageDaily(new Date());
+  } catch (e) {
+    console.error("signage daily failed:", (e as Error).message);
   }
 
   try {

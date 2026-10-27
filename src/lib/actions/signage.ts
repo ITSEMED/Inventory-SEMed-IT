@@ -14,8 +14,9 @@ import { hasCap, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { SIGNAGE_TAG, activeOverrideFilter } from "@/lib/signage/signage-server";
 import { resolveHours } from "@/lib/signage/signage-server.pure";
+import { describeMediaForHistory, loadHistoryScreens } from "@/lib/signage/signage-history";
 import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
-import { type Hours, type Orientation, mediaForScreen, overrideEndsAt } from "@/lib/signage/signage.pure";
+import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
@@ -434,28 +435,13 @@ export async function stopMedia(id: number): Promise<Result> {
       return { ok: true, id };
     }
 
-    // ป้ายปลายทาง + จำนวนจอที่เคยรับสื่อนี้ (นับตามเป้าหมาย + แนวภาพ แบบเดียวกับที่เล่นจริง)
-    const screens = await prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, orientation: true } });
-    const lite = {
-      id: m.id, kind: m.kind === "web" ? "web" as const : "file" as const,
-      hasLand: m.kind === "web" || m.landPath !== null, hasPort: m.kind === "web" || m.portPath !== null,
-      startsOn: "0000-01-01", endsOn: null, targetMode: m.targetMode as "all" | "sites" | "screens",
-      siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
-      screenIds: m.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])), sortOrder: 0,
-    };
-    const screenCount = screens.filter((s) => mediaForScreen([lite], { ...s, orientation: s.orientation as Orientation }, "2000-01-01").length > 0).length;
-    let targetsLabel = "ทุกสาขา";
-    if (lite.targetMode === "sites") {
-      const sites = await prisma.site.findMany({ where: { id: { in: lite.siteIds } }, select: { name: true }, orderBy: { id: "asc" } });
-      targetsLabel = sites.map((s) => s.name).join(", ") || "ไม่ระบุสาขา";
-    } else if (lite.targetMode === "screens") {
-      targetsLabel = `${lite.screenIds.length} จอ`;
-    }
+    // ป้ายปลายทาง + จำนวนจอที่เคยรับสื่อนี้ — ตรรกะอยู่ที่ signage-history.ts (ใช้ร่วมกับงานรายวัน)
+    const { targetsLabel, screenCount } = await describeMediaForHistory(m, await loadHistoryScreens());
 
     await prisma.$transaction([
       prisma.signageMedia.update({ where: { id }, data: { endsOn: yesterday } }),
       prisma.signageHistory.create({
-        data: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: yesterday, targetsLabel: targetsLabel.slice(0, 200), screenCount },
+        data: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: yesterday, targetsLabel, screenCount },
       }),
     ]);
     await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "update", byEmail: email, summary: `หยุดสื่อ "${m.name}"` });

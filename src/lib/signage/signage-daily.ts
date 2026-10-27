@@ -1,0 +1,110 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { purgeMedia } from "@/lib/storage-cleanup";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { thTodayDate, todayISOInThailand } from "@/lib/utils";
+import { describeMediaForHistory, loadHistoryScreens } from "./signage-history";
+import { resolveHours } from "./signage-server.pure";
+import { boxDecision, orphanPaths } from "./signage-daily.pure";
+
+/** ไฟล์กำพร้าต้องเก่ากว่านี้ถึงลบ — กันลบไฟล์ที่เพิ่งอัปโหลดแล้วยังไม่กดบันทึกสื่อ */
+const ORPHAN_MIN_AGE_MS = 24 * 3600_000;
+/** เพดานการลบไฟล์กำพร้าต่อรอบ — เกินนี้รอรอบพรุ่งนี้ */
+const ORPHAN_MAX_PER_RUN = 200;
+const ORPHAN_PREFIXES = ["signage/media/", "signage/logos/"];
+
+export type SignageDailyResult = {
+  expired: number; filesDeleted: number; pairingsPurged: number; boxFlagged: number; boxCleared: number; orphansDeleted: number;
+};
+
+/** list ไฟล์ใต้ prefix ชั้นเดียว (signage/media/, signage/logos/ เป็นโฟลเดอร์แบนราบ) พร้อม paginate */
+async function listFlat(prefix: string): Promise<{ name: string; createdAtMs: number | null }[]> {
+  const admin = createAdminClient();
+  const out: { name: string; createdAtMs: number | null }[] = [];
+  for (let offset = 0; ; ) {
+    const { data, error } = await admin.storage.from(MEDIA_BUCKET).list(prefix.replace(/\/$/, ""), { limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
+    if (error || !data || data.length === 0) break;
+    for (const f of data) {
+      if (!f.metadata) continue; // โฟลเดอร์ย่อย/placeholder
+      const t = f.created_at ? Date.parse(f.created_at) : NaN;
+      out.push({ name: `${prefix}${f.name}`, createdAtMs: Number.isFinite(t) ? t : null });
+    }
+    if (data.length < 1000) break;
+    offset += data.length;
+  }
+  return out;
+}
+
+/**
+ * งานรายวันของจอประชาสัมพันธ์ (เกาะ cron notify — ห้ามเพิ่ม cron ตัวที่ 3)
+ *
+ * 1) สื่อที่ endsOn < วันนี้(ไทย): เขียนประวัติ → ลบไฟล์ใน Storage → soft delete (ล้าง landPath/portPath เพราะไฟล์หายแล้ว)
+ *    กันประวัติซ้ำกับ stopMedia: stopMedia เขียนแถวประวัติที่ (name, kind, startsOn, endsOn) ตรงกับสื่อเป๊ะ
+ *    จึงข้ามการเขียนประวัติเมื่อมีแถวที่ 4 ค่านี้ตรงกันอยู่แล้ว (รันซ้ำก็ไม่ซ้ำ)
+ * 2) ลบรหัสผูกจอที่หมดอายุเกิน 1 วัน
+ * 3) ป้าย needsBox: ตั้ง/ล้างตาม lastInfo (ตรรกะ signage-daily.pure.ts)
+ * 4) กวาดไฟล์กำพร้าใน signage/media/ และ signage/logos/ ที่เก่ากว่า 24 ชม. และไม่มีสื่อ (รวมที่อยู่ถังขยะ) หรือโลโก้สาขาอ้างอยู่
+ */
+export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
+  const result: SignageDailyResult = { expired: 0, filesDeleted: 0, pairingsPurged: 0, boxFlagged: 0, boxCleared: 0, orphansDeleted: 0 };
+
+  // ── 1) สื่อหมดอายุ ──
+  const today = thTodayDate(now);
+  const expiring = await prisma.signageMedia.findMany({ where: { deletedAt: null, endsOn: { lt: today } }, include: { targets: true } });
+  if (expiring.length > 0) {
+    const screens = await loadHistoryScreens();
+    for (const m of expiring) {
+      const hasHistory = await prisma.signageHistory.findFirst({
+        where: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn }, select: { id: true },
+      });
+      const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null } })];
+      if (!hasHistory) {
+        const { targetsLabel, screenCount } = await describeMediaForHistory(m, screens);
+        await prisma.$transaction([
+          ...ops,
+          prisma.signageHistory.create({ data: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn, targetsLabel, screenCount } }),
+        ]);
+      } else {
+        await prisma.$transaction(ops);
+      }
+      result.expired++;
+      // ลบไฟล์หลัง DB สำเร็จ (ลบไฟล์พลาด = กลายเป็นไฟล์กำพร้า ข้อ 4 เก็บให้ทีหลัง)
+      result.filesDeleted += await purgeMedia([m.landPath, m.portPath]);
+    }
+  }
+
+  // ── 2) รหัสผูกจอหมดอายุ ──
+  result.pairingsPurged = (await prisma.signagePairing.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 86_400_000) } } })).count;
+
+  // ── 3) ป้ายควรใช้กล่อง Android ──
+  const [screenRows, configs, bh] = await Promise.all([
+    prisma.signageScreen.findMany({ where: { deletedAt: null }, select: { id: true, siteId: true, needsBox: true, hoursOverride: true, lastInfo: true } }),
+    prisma.signageSiteConfig.findMany(),
+    loadBusinessHours(),
+  ]);
+  const cfgBySite = new Map(configs.map((c) => [c.siteId, c]));
+  const todayKey = todayISOInThailand(now);
+  const toSet: number[] = [], toClear: number[] = [];
+  for (const s of screenRows) {
+    const d = boxDecision({ current: s.needsBox, lastInfo: s.lastInfo, hours: resolveHours(s.hoursOverride, cfgBySite.get(s.siteId)), holidays: bh.config.holidays, todayKey });
+    if (d === "set") toSet.push(s.id);
+    else if (d === "clear") toClear.push(s.id);
+  }
+  if (toSet.length) result.boxFlagged = (await prisma.signageScreen.updateMany({ where: { id: { in: toSet } }, data: { needsBox: true } })).count;
+  if (toClear.length) result.boxCleared = (await prisma.signageScreen.updateMany({ where: { id: { in: toClear } }, data: { needsBox: false } })).count;
+
+  // ── 4) ไฟล์กำพร้า ──
+  const [mediaRefs, logoRefs, ...listings] = await Promise.all([
+    prisma.signageMedia.findMany({ select: { landPath: true, portPath: true } }), // รวมแถวในถังขยะ — กู้คืนได้ ห้ามลบไฟล์
+    prisma.signageSiteConfig.findMany({ select: { idleLogoPath: true } }),
+    ...ORPHAN_PREFIXES.map(listFlat),
+  ]);
+  const referenced = new Set<string>();
+  for (const r of mediaRefs) { if (r.landPath) referenced.add(r.landPath); if (r.portPath) referenced.add(r.portPath); }
+  for (const r of logoRefs) if (r.idleLogoPath) referenced.add(r.idleLogoPath);
+  const orphans = orphanPaths(listings.flat(), referenced, now.getTime(), ORPHAN_MIN_AGE_MS).slice(0, ORPHAN_MAX_PER_RUN);
+  if (orphans.length) result.orphansDeleted = await purgeMedia(orphans);
+
+  return result;
+}
