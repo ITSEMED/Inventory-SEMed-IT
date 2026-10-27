@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEMed Signage TV — ตัวห่อหน้าเล่นจอประชาสัมพันธ์สำหรับ Google TV / Android TV / กล่อง Android
+     เปิดหน้าเล่นบนเว็บเต็มจอ + เปิดตัวเองเมื่อทีวีเปิดหรือตื่นจาก standby (ดู README.md) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="th.co.semed.signage"
+    android:versionCode="6"
+    android:versionName="0.2.0">
+
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 10+ ห้ามแอปเปิดหน้าจอตัวเองจากเบื้องหลัง เว้นแต่ได้สิทธิ์ "แสดงทับแอปอื่น" -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="SEMed Signage"
+        android:icon="@drawable/icon"
+        android:banner="@drawable/banner"
+        android:usesCleartextTraffic="true"
+        android:hardwareAccelerated="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- ทางเข้าแบบ "หน้าแรกของทีวี" (launcher) — TCL Google TV ล้างสิทธิ์แสดงทับแอปอื่นทุกครั้งที่บูต (ทดสอบ 2569-10-27)
+             แอปจึงเปิดตัวเองหลังไฟดับไม่ได้ · ตั้งเป็นหน้าแรกแล้ว Android เปิดให้เองตอนบูต ไม่ต้องใช้สิทธิ์นั้น
+             Google TV ไม่มีเมนูเลือกหน้าแรก ตั้งผ่าน adb: cmd package set-home-activity th.co.semed.signage/.Home -->
+        <activity-alias
+            android:name=".Home"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault" />
+
+        <service android:name=".KeepAliveService" android:exported="false" />
+
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
