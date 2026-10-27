@@ -18,7 +18,7 @@ import { describeMediaForHistory, loadHistoryScreens } from "@/lib/signage/signa
 import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
 import {
-  type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, oldPathsToDelete, validateHours, validateMediaInput,
+  type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
 
 type Result = { ok: boolean; error?: string; fieldErrors?: Record<string, string>; id?: number };
@@ -30,7 +30,7 @@ type ScreenInput = {
 type MediaInput = {
   name: string; kind: "file" | "web";
   landPath?: string; portPath?: string; landMeta?: FileMeta; portMeta?: FileMeta; url?: string;
-  durationSec: number | null; repeatCount?: number; startsOn: string; endsOn: string | null;
+  durationSec: number | null; repeatCount?: number; thumbPath?: string | null; startsOn: string; endsOn: string | null;
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
 };
 
@@ -318,7 +318,7 @@ async function prepareMedia(
 ): Promise<{ error: Result } | { data: {
   name: string; kind: string; landPath: string | null; portPath: string | null;
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
-  url: string | null; durationSec: number | null; repeatCount: number; startsOn: Date; endsOn: Date | null; targetMode: string;
+  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null; startsOn: Date; endsOn: Date | null; targetMode: string;
   targetRows: { siteId: number | null; screenId: number | null }[];
 } }> {
   const fe = validateMediaInput(input);
@@ -339,6 +339,8 @@ async function prepareMedia(
     }
   }
   if (!web && input.landPath && input.landPath === input.portPath) bad("file", "ไฟล์เดียวกันใส่ได้ช่องเดียว (แนวนอนหรือแนวตั้ง)");
+  // ภาพย่อเป็นของประกอบ — path ไม่ถูกต้องแค่ทิ้ง ไม่ทำให้ลงสื่อไม่ได้
+  const thumbPath = !web && input.thumbPath && isThumbPath(input.thumbPath, MEDIA_PREFIX) ? input.thumbPath : null;
   if (input.siteIds?.some((x) => !isPosId(x))) bad("targets", "มีสาขาที่ไม่ถูกต้อง");
   if (input.screenIds?.some((x) => !isPosId(x))) bad("targets", "มีจอที่ไม่ถูกต้อง");
   if (Object.keys(fe).length) return { error: fail("ยังกรอกไม่ครบ", fe) };
@@ -377,7 +379,7 @@ async function prepareMedia(
       landMeta: web ? Prisma.DbNull : metaJson(input.landMeta, input.landPath),
       portMeta: web ? Prisma.DbNull : metaJson(input.portMeta, input.portPath),
       url: web ? (input.url ?? "").trim() : null,
-      durationSec, repeatCount, startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
+      durationSec, repeatCount, thumbPath, startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
       targetMode: input.targetMode, targetRows,
     },
   };
@@ -406,7 +408,7 @@ export async function updateMedia(id: number, input: MediaInput): Promise<Result
   try {
     const { email } = await requireCap("signage:update");
     if (!isPosId(id)) return fail("ไม่พบสื่อ");
-    const cur = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { landPath: true, portPath: true } });
+    const cur = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { landPath: true, portPath: true, thumbPath: true } });
     if (!cur) return fail("ไม่พบสื่อ");
     const prep = await prepareMedia(input, id);
     if ("error" in prep) return prep.error;

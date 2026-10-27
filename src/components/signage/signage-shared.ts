@@ -1,4 +1,5 @@
 // ของที่หน้า /signage และหน้าต่างทุกตัวใช้ร่วมกัน — สีแถบสื่อ, ป้ายปลายทาง/ชนิดสื่อ, "เห็นล่าสุด", เหตุผลของสถานะจอ
+import type { CSSProperties } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { ScreenStatus } from "@/lib/signage/signage.pure";
 import type { SignageBranch, SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
@@ -33,13 +34,18 @@ export function targetText(
 }
 
 /** "คลิป 10 วิ · 6.2 MB" · "รูปนิ่ง · 10 วิ" · "รูปนิ่ง · ค้างไว้" · "หน้าเว็บ · 1 นาที" */
+/** ภาพย่อจริงเป็นตัวแปร CSS (ใช้คู่คลาส .img) — สื่อเก่าที่ไม่มีภาพย่อคืน null ให้ใช้สีเดิม */
+export function thumbVar(m: Pick<SignageMediaRow, "thumbUrl">): CSSProperties | null {
+  return m.thumbUrl ? ({ "--thumb": `url("${m.thumbUrl.replace(/"/g, "%22")}")` } as CSSProperties) : null;
+}
+
 export function kindLabel(m: SignageMediaRow): string {
   const dur = m.durationSec ? durationLabel(m.durationSec) : "ค้างไว้";
   if (m.kind === "web") return `หน้าเว็บ · ${dur}`;
   const metas = [parseMeta(m.landMeta), parseMeta(m.portMeta)].filter((x) => x !== null);
   const bytes = metas.reduce((s, x) => s + x.bytes, 0);
   const video = metas.some((x) => x.mime.startsWith("video/"));
-  if (video) return `คลิป ${dur}${bytes ? ` · ${mbLabel(bytes)}` : ""}`;
+  if (video) return `คลิป ${dur}${m.repeatCount > 1 ? ` · เล่นซ้ำ ${m.repeatCount} รอบ` : ""}${bytes ? ` · ${mbLabel(bytes)}` : ""}`;
   return `รูปนิ่ง · ${dur}`;
 }
 

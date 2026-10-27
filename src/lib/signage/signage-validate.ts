@@ -39,6 +39,8 @@ export type MediaInputLike = {
   durationSec: number | null;
   /** คลิปเล่นซ้ำกี่รอบ (ไม่ส่ง = 1) */
   repeatCount?: number;
+  /** ภาพย่อสำหรับหลังบ้าน (ไม่มีได้) */
+  thumbPath?: string | null;
   startsOn: string;
   endsOn: string | null;
   targetMode: "all" | "sites" | "screens";
@@ -154,9 +156,14 @@ export function isPosId(x: unknown): x is number {
  * (ไฟล์ที่ย้ายข้ามช่อง land↔port ยังถูกใช้อยู่ ห้ามลบ)
  */
 export function oldPathsToDelete(
-  old: { landPath: string | null; portPath: string | null },
-  next: { landPath: string | null; portPath: string | null },
+  old: { landPath: string | null; portPath: string | null; thumbPath?: string | null },
+  next: { landPath: string | null; portPath: string | null; thumbPath?: string | null },
 ): string[] {
-  const keep = new Set([next.landPath, next.portPath].filter((p): p is string => !!p));
-  return [...new Set([old.landPath, old.portPath].filter((p): p is string => !!p && !keep.has(p)))];
+  const keep = new Set([next.landPath, next.portPath, next.thumbPath].filter((p): p is string => !!p));
+  return [...new Set([old.landPath, old.portPath, old.thumbPath].filter((p): p is string => !!p && !keep.has(p)))];
+}
+
+/** ภาพย่อที่รับได้: JPEG ใต้ prefix ของสื่อ (เบราว์เซอร์สร้างเองตอนอัปโหลด) */
+export function isThumbPath(path: string, prefix: string): boolean {
+  return isSafeStoragePath(path, prefix) && /\.jpg$/i.test(path);
 }

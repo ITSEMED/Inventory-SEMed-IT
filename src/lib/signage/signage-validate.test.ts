@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  type FileMeta, type MediaInputLike, isHHMM, isPosId, isSafeStoragePath, oldPathsToDelete, validateFileMeta, validateHours, validateMediaInput,
+  type FileMeta, type MediaInputLike, isHHMM, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateFileMeta, validateHours, validateMediaInput,
 } from "./signage-validate";
 
 const meta = (o: Partial<FileMeta> = {}): FileMeta => ({ width: 1920, height: 1080, bytes: 1000, durationSec: null, mime: "image/png", ...o });
@@ -74,6 +74,20 @@ test("isSafeStoragePath / validateHours / isHHMM", () => {
   assert.ok(validateHours({ open: "16:00", close: "07:30", days: [1] }).close);
   assert.ok(validateHours({ open: "07:30", close: "16:00", days: [] }).days);
   assert.ok(validateHours({ open: "07:30", close: "16:00", days: [7] }).days);
+});
+
+test("oldPathsToDelete: ภาพย่อเก่าถูกลบเมื่อเปลี่ยน · เก็บไว้เมื่อยังใช้อยู่", () => {
+  const o = { landPath: "a.mp4", portPath: null, thumbPath: "t1.jpg" };
+  assert.deepEqual(oldPathsToDelete(o, { landPath: "b.mp4", portPath: null, thumbPath: "t2.jpg" }), ["a.mp4", "t1.jpg"]);
+  assert.deepEqual(oldPathsToDelete(o, { landPath: "a.mp4", portPath: null, thumbPath: "t1.jpg" }), []);
+  assert.deepEqual(oldPathsToDelete({ landPath: "a.mp4", portPath: null }, { landPath: "a.mp4", portPath: null }), []);
+});
+
+test("isThumbPath: เฉพาะ .jpg ใต้ prefix ไม่มี ..", () => {
+  assert.equal(isThumbPath("signage/media/1-x.jpg", "signage/media/"), true);
+  assert.equal(isThumbPath("signage/media/1-x.png", "signage/media/"), false);
+  assert.equal(isThumbPath("signage/logos/1-x.jpg", "signage/media/"), false);
+  assert.equal(isThumbPath("signage/media/../x.jpg", "signage/media/"), false);
 });
 
 test("oldPathsToDelete: สลับช่อง/ไฟล์เดียวกัน/แทนที่/เอาออก", () => {

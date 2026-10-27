@@ -5761,6 +5761,8 @@ model SignageMedia {
   portPath       String?   @map("port_path")
   landMeta       Json?     @map("land_meta")
   portMeta       Json?     @map("port_meta")
+  /// ภาพย่อ JPEG เล็กที่เบราว์เซอร์สร้างตอนอัปโหลด (หลังบ้านใช้แสดง) — ลบตามสื่อเสมอ
+  thumbPath      String?   @map("thumb_path")
   url            String?
   /// null = ค้างไว้ (รูป/เว็บ) หรือใช้ความยาวคลิป
   durationSec    Int?      @map("duration_sec")

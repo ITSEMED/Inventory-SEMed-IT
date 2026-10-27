@@ -8,7 +8,7 @@ import { NX_DLG } from "@/styles/nx-fonts";
 import type { SignageMediaRow, SignagePageData } from "@/lib/signage/signage-load";
 import { playCount, thRange, toLite } from "@/lib/signage/signage-view.pure";
 import { deleteMedia, stopMedia } from "@/lib/actions/signage";
-import { type SignageCan, kindLabel, mediaColors, targetText } from "./signage-shared";
+import { type SignageCan, kindLabel, mediaColors, targetText, thumbVar } from "./signage-shared";
 
 /** รายละเอียดสื่อ (กดแถบในผัง) — ภาพสองแนว · ชนิด ช่วงวัน ปลายทาง จำนวนจอ · ลบ / หยุดออกอากาศ / แก้ไข */
 export function SignageMediaDialog({
@@ -63,7 +63,9 @@ export function SignageMediaDialog({
     onDone();
   }
 
-  const col = m ? mediaColors(m.id) : undefined;
+  const tv = m ? thumbVar(m) : null;
+  const col = tv ?? (m ? mediaColors(m.id) : undefined);
+  const img = tv ? " img" : "";
   const web = m?.kind === "web";
   return (
     <>
@@ -75,12 +77,12 @@ export function SignageMediaDialog({
               <div className="nxsn-pv">
                 <figure>
                   {web ? <i className="web" style={{ width: 192, height: 108 }} />
-                    : m.landPath ? <i style={{ ...col, width: 192, height: 108 }} /> : <i className="miss" style={{ width: 192, height: 108 }}>ไม่มีไฟล์แนวนอน</i>}
+                    : m.landPath ? <i className={img.trim()} style={{ ...col, width: 192, height: 108 }} /> : <i className="miss" style={{ width: 192, height: 108 }}>ไม่มีไฟล์แนวนอน</i>}
                   แนวนอน
                 </figure>
                 <figure>
                   {web ? <i className="web" style={{ width: 61, height: 108 }} />
-                    : m.portPath ? <i style={{ ...col, width: 61, height: 108 }} /> : <i className="miss" style={{ width: 61, height: 108 }}>ไม่มี</i>}
+                    : m.portPath ? <i className={img.trim()} style={{ ...col, width: 61, height: 108 }} /> : <i className="miss" style={{ width: 61, height: 108 }}>ไม่มี</i>}
                   แนวตั้ง
                 </figure>
               </div>

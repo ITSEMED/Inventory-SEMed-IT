@@ -9,7 +9,7 @@ import {
   STATUS_LABEL, STATUS_ORDER, barRange, firstGap, hoursLabel, parseInfo, pct, shortBranch, toLite, weekLabels, weekPos,
 } from "@/lib/signage/signage-view.pure";
 import { endOverride, reorderMedia, startOverride } from "@/lib/actions/signage";
-import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, targetText, urlLabel, hm } from "./signage-shared";
+import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, targetText, thumbVar, urlLabel, hm } from "./signage-shared";
 import { SignageUploadDialog, type UploadOpen } from "./signage-upload-dialog";
 import { SignageMediaDialog } from "./signage-media-dialog";
 import { SignageScreenDialog } from "./signage-screen-dialog";
@@ -30,7 +30,7 @@ import "./nx-signage.css";
 type Tab = "plan" | "wall";
 type GuestChoice = "30" | "120" | "eod" | "manual";
 const GUEST_CHOICES: { v: GuestChoice; label: string }[] = [
-  { v: "30", label: "30 นาที" }, { v: "120", label: "2 ชั่วโมง (ค่าเริ่มต้น)" }, { v: "eod", label: "ถึงสิ้นเวลาทำการ" }, { v: "manual", label: "จนกว่าจะกดปิด" },
+  { v: "30", label: "30 นาที" }, { v: "120", label: "2 ชั่วโมง" }, { v: "eod", label: "ถึงสิ้นเวลาทำการ" }, { v: "manual", label: "จนกว่าจะกดปิด" },
 ];
 const CHOICE_SHORT: Record<GuestChoice, string> = { "30": "30 นาที", "120": "2 ชม.", eod: "ถึงสิ้นเวลาทำการ", manual: "จนกว่าจะกดปิด" };
 
@@ -86,34 +86,41 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
     toast.success("บันทึกลำดับการเล่นแล้ว");
     done();
   }
+  // ref คู่กับ state: pointerup อาจมาก่อน React render ลำดับใหม่ (ลากเร็ว) → อ่านจาก state ใน closure จะได้ลำดับเก่าแล้วไม่บันทึก
+  const dragRef = useRef<number | null>(null);
+  const liveOrder = useRef<number[]>(order);
   function onGripDown(e: React.PointerEvent<HTMLButtonElement>, id: number) {
     if (!can.update || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStart.current = order;
+    liveOrder.current = order;
+    dragRef.current = id;
     setDragId(id);
   }
   function onGripMove(e: React.PointerEvent<HTMLButtonElement>) {
-    if (dragId === null || !ganttRef.current) return;
+    const id = dragRef.current;
+    if (id === null || !ganttRef.current) return;
     const els = [...ganttRef.current.querySelectorAll<HTMLElement>("[data-mid]")];
     let idx = els.length - 1;
     for (let i = 0; i < els.length; i++) {
       const r = els[i].getBoundingClientRect();
       if (e.clientY < r.top + r.height / 2) { idx = i; break; }
     }
-    setOrder((o) => {
-      const from = o.indexOf(dragId);
-      if (from < 0 || from === idx) return o;
-      const n = o.filter((x) => x !== dragId);
-      n.splice(idx, 0, dragId);
-      return n;
-    });
+    const o = liveOrder.current;
+    const from = o.indexOf(id);
+    if (from < 0 || from === idx) return;
+    const n = o.filter((x) => x !== id);
+    n.splice(idx, 0, id);
+    liveOrder.current = n;
+    setOrder(n);
   }
   function onGripUp() {
-    if (dragId === null) return;
+    if (dragRef.current === null) return;
     const prev = dragStart.current ?? order;
+    dragRef.current = null;
     setDragId(null);
     dragStart.current = null;
-    void saveOrder(order, prev);
+    void saveOrder(liveOrder.current, prev);
   }
   function onGripKey(e: React.KeyboardEvent<HTMLButtonElement>, id: number) {
     if (!can.update || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -156,16 +163,20 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
   // ── ความครอบคลุม + ช่องว่างข้างหน้า
   const fromWeek = Math.ceil(today);
   const gaps = data.branches
+    .filter((b) => data.screens.some((s) => s.siteId === b.id)) // สาขาไม่มีจอ ไม่มีอะไรให้ "ว่าง"
     .map((b) => ({ b, j: firstGap(b.coverage, fromWeek) }))
     .filter((g) => g.j >= 0)
     .sort((a, b) => a.j - b.j);
   const nearest = gaps[0];
 
-  // ── ผนังจอ
+  // ── ผนังจอ — สาขาที่ยังไม่มีจอยุบรวมเป็นบรรทัดเดียวท้ายผนัง (ไม่กินที่เป็นการ์ดว่าง)
   const byBranch = data.branches.map((b) => ({ b, all: data.screens.filter((s) => s.siteId === b.id) }));
+  const noScreen = byBranch.filter((g) => g.all.length === 0).map((g) => g.b);
   const wall = byBranch
+    .filter((g) => g.all.length > 0)
     .map((g) => ({ ...g, items: g.all.filter((s) => !filter || s.status === filter) }))
     .filter((g) => (filter ? g.items.length > 0 : true));
+  const covBranches = data.branches.filter((b) => byBranch.some((g) => g.b.id === b.id && g.all.length > 0));
 
   function nowPlaying(s: SignageScreenRow): SignageMediaRow | null {
     if (s.lastMediaId !== null) {
@@ -232,6 +243,7 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                   const r = barRange(m.startsOn, m.endsOn, ws0, W);
                   const hasLand = m.kind === "web" || m.landPath !== null, hasPort = m.kind === "web" || m.portPath !== null;
                   const col = mediaColors(m.id);
+                  const tv = thumbVar(m);
                   return (
                     <div key={m.id} className={`nxsn-gr${dragId === m.id ? " drag" : ""}`} data-mid={m.id}>
                       <div className="nxsn-gn">
@@ -242,9 +254,10 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                           onKeyDown={(e) => onGripKey(e, m.id)}
                         >⋮⋮</button>
                         <span className="nxsn-ori" aria-hidden="true">
-                          <i className={`l${hasLand ? "" : " miss"}`} style={col} /><i className={`p${hasPort ? "" : " miss"}`} style={col} />
+                          <i className={`l${hasLand ? (tv ? " img" : "") : " miss"}`} style={hasLand && tv ? tv : col} />
+                          <i className={`p${hasPort ? (tv ? " img" : "") : " miss"}`} style={hasPort && tv ? tv : col} />
                         </span>
-                        <span><b>{m.name}</b><em>{targetText(m, data)}</em></span>
+                        <span title={m.name}><b>{m.name}</b><em>{targetText(m, data)}</em></span>
                       </div>
                       <div className="nxsn-track">
                         {data.weekStarts.map((_, j) => <i key={j} className="gl" style={{ left: pct(j, W) }} />)}
@@ -268,7 +281,8 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                 </div>
               </div>
               <div className="nxsn-cov">
-                {data.branches.map((b) => (
+                {covBranches.length === 0 && <p className="nxsn-foot">ยังไม่มีสาขาที่มีจอ — กด &quot;+ เพิ่มจอ&quot; ก่อน</p>}
+                {covBranches.map((b) => (
                   <div key={b.id} className="nxsn-cr">
                     <b title={b.name}>{shortBranch(b.name)}</b>
                     <div className="nxsn-cw">
@@ -314,12 +328,16 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
                         {can.update && <button type="button" className="nxsn-lnk" aria-label={`ตั้งค่าจอของ${b.name}`} onClick={() => setSiteId(b.id)}>ตั้งค่าสาขา</button>}
                       </span>
                     </div>
-                    {items.length === 0
-                      ? <p className="nxsn-foot">ยังไม่มีจอในสาขานี้</p>
-                      : <div className="nxsn-screens">{items.map((s) => <Tile key={s.id} s={s} playing={nowPlaying(s)} data={data} onOpen={() => setScreenId(s.id)} />)}</div>}
+                    <div className="nxsn-screens">{items.map((s) => <Tile key={s.id} s={s} playing={nowPlaying(s)} data={data} onOpen={() => setScreenId(s.id)} />)}</div>
                   </div>
                 );
               })}
+              {!filter && noScreen.length > 0 && (
+                <div className="nxsn-none">
+                  <span><b>ยังไม่มีจอ</b> {noScreen.map((b) => shortBranch(b.name)).join(" · ")}</span>
+                  {can.create && <button type="button" className="nx-chip" onClick={() => setPair({ relinkId: null })}>+ เพิ่มจอ</button>}
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -373,7 +391,10 @@ function Tile({ s, playing, data, onOpen }: { s: SignageScreenRow; playing: Sign
   const info = parseInfo(s.lastInfo);
   let glass: React.ReactNode;
   if (s.status === "guest") glass = <span className="nxsn-glass web">{guestUrl ? urlLabel(guestUrl) : "โหมดแขก"}</span>;
-  else if (s.status === "on" && playing) glass = <span className="nxsn-glass" style={mediaColors(playing.id)}>{playing.name}</span>;
+  else if (s.status === "on" && playing) {
+    const tv = thumbVar(playing);
+    glass = <span className={`nxsn-glass${tv ? " img" : ""}`} style={tv ?? mediaColors(playing.id)}>{playing.name}</span>;
+  }
   else glass = <span className="nxsn-glass off">{s.status === "off" ? "ปิดอยู่" : s.status === "empty" ? "จอพัก (โลโก้)" : "ไม่มีสัญญาณ"}</span>;
   const sub = [info.device ?? s.location ?? s.siteName, port ? "แนวตั้ง" : "แนวนอน"].join(" · ");
   return (
@@ -403,7 +424,10 @@ function GuestCard({ data, can, onSettings, onDone }: { data: SignagePageData; c
     else setPresetId((cur) => (cur !== null && data.presets.some((p) => p.id === cur) ? cur : data.presets[0]?.id ?? null));
   }, [ov, data.presets]);
   const preset = data.presets.find((p) => p.id === (ov?.presetId ?? presetId)) ?? null;
-  const [choice, setChoice] = useState<GuestChoice>(preset?.defaultMinutes === 30 ? "30" : "120");
+  const defChoice: GuestChoice = preset?.defaultMinutes === 30 ? "30" : "120";
+  const [choice, setChoice] = useState<GuestChoice>(defChoice);
+  // เปลี่ยนชุด หรือบันทึกค่าเริ่มต้นของชุดใหม่ → กลับไปใช้ค่าเริ่มต้นของชุดนั้น
+  useEffect(() => { setChoice(defChoice); }, [preset?.id, defChoice]);
   const [busy, setBusy] = useState(false);
   const on = !!ov;
 
@@ -440,18 +464,23 @@ function GuestCard({ data, can, onSettings, onDone }: { data: SignagePageData; c
         </ul>
       )}
       {!on && data.presets.length > 1 && (
-        <label className="nxsn-f"><span>ชุด</span>
-          <select value={presetId ?? ""} onChange={(e) => setPresetId(Number(e.target.value))}>
-            {data.presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
+        <div className="nxsn-f" role="group" aria-label="ชุดหน้าเว็บ"><span>ชุด</span>
+          <div className="nxsn-tgt">
+            {data.presets.map((p) => (
+              <button key={p.id} type="button" className="nxsn-pick" aria-pressed={presetId === p.id} onClick={() => setPresetId(p.id)}>{p.name}</button>
+            ))}
+          </div>
+        </div>
       )}
       {!on && preset && (
-        <label className="nxsn-f"><span>ค้างไว้นาน</span>
-          <select value={choice} onChange={(e) => setChoice(e.target.value as GuestChoice)}>
-            {GUEST_CHOICES.map((c) => <option key={c.v} value={c.v}>{c.label}</option>)}
-          </select>
-        </label>
+        <div className="nxsn-f" role="group" aria-label="ค้างไว้นาน"><span>ค้างไว้นาน</span>
+          <div className="nxsn-tgt">
+            {GUEST_CHOICES.map((c) => (
+              <button key={c.v} type="button" className="nxsn-pick" aria-pressed={choice === c.v} onClick={() => setChoice(c.v)}
+                title={c.v === defChoice ? "ค่าเริ่มต้นของชุดนี้" : undefined}>{c.label}</button>
+            ))}
+          </div>
+        </div>
       )}
       {on && <div className="nxsn-live"><i className="nxsn-dot" />จอ {data.counts.guest} เครื่องเปลี่ยนแล้ว</div>}
       {(can.update || can.create) && <button type="button" className="nx-chip" style={{ justifySelf: "start" }} onClick={onSettings}>ตั้งค่าโหมดเฉพาะกิจ…</button>}

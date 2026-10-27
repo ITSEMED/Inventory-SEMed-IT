@@ -154,7 +154,7 @@ export function SignagePairDialog({
             {d.step === 1 ? (
               <div className="nxsn-dcols even">
                 <div className="nxsn-howto">
-                  <div className="nxsn-tvdemo" aria-hidden="true"><span>{tvUrl}</span><b>482 913</b><em>กรอกรหัสนี้ในหน้าจัดการจอ</em></div>
+                  <div className="nxsn-tvdemo" aria-hidden="true"><span>{tvUrl}</span><b>_ _ _ &nbsp;_ _ _</b><em>ตัวเลข 6 หลักที่ขึ้นบนจอทีวี</em></div>
                   <Field label="ทีวีเครื่องนี้เป็น" group>
                     <div className="nx-seg" role="group" aria-label="ชนิดทีวี">
                       {([["web", "Samsung / LG"], ["app", "Google TV / กล่อง Android"]] as [Kind, string][]).map(([v, l]) => (

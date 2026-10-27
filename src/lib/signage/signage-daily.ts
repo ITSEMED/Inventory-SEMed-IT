@@ -60,7 +60,7 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
         const hasHistory = await prisma.signageHistory.findFirst({
           where: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn }, select: { id: true },
         });
-        const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null } })];
+        const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null, thumbPath: null } })];
         if (!hasHistory) {
           const { targetsLabel, screenCount } = await describeMediaForHistory(m, screens);
           await prisma.$transaction([
@@ -72,7 +72,7 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
         }
         result.expired++;
         // ลบไฟล์หลัง DB สำเร็จ (ลบไฟล์พลาด = กลายเป็นไฟล์กำพร้า ข้อ 4 เก็บให้ทีหลัง)
-        result.filesDeleted += await purgeMedia([m.landPath, m.portPath]);
+        result.filesDeleted += await purgeMedia([m.landPath, m.portPath, m.thumbPath]);
       } catch (e) {
         console.error(`signage daily: expire media ${m.id} failed:`, (e as Error).message);
       }
@@ -101,12 +101,12 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
 
   // ── 4) ไฟล์กำพร้า ──
   const [mediaRefs, logoRefs, ...listings] = await Promise.all([
-    prisma.signageMedia.findMany({ select: { landPath: true, portPath: true } }), // รวมแถวในถังขยะ — กู้คืนได้ ห้ามลบไฟล์
+    prisma.signageMedia.findMany({ select: { landPath: true, portPath: true, thumbPath: true } }), // รวมแถวในถังขยะ — กู้คืนได้ ห้ามลบไฟล์
     prisma.signageSiteConfig.findMany({ select: { idleLogoPath: true } }),
     ...ORPHAN_PREFIXES.map(listFlat),
   ]);
   const referenced = new Set<string>();
-  for (const r of mediaRefs) { if (r.landPath) referenced.add(r.landPath); if (r.portPath) referenced.add(r.portPath); }
+  for (const r of mediaRefs) for (const p of [r.landPath, r.portPath, r.thumbPath]) if (p) referenced.add(p);
   for (const r of logoRefs) if (r.idleLogoPath) referenced.add(r.idleLogoPath);
   const orphans = orphanPaths(listings.flat(), referenced, now.getTime(), ORPHAN_MIN_AGE_MS).slice(0, ORPHAN_MAX_PER_RUN);
   if (orphans.length) result.orphansDeleted = await purgeMedia(orphans);

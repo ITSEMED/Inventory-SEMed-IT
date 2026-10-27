@@ -490,9 +490,9 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     else if (kind === "signage_screen") await prisma.signageScreen.delete({ where: { id } });
     // สื่อ: cascade ลบ target — ไฟล์ภาพ/วิดีโอแนวนอน-แนวตั้งใน Storage ต้อง purgeMedia เอง
     else if (kind === "signage_media") {
-      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true } });
+      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true, thumbPath: true } });
       await prisma.signageMedia.delete({ where: { id } });
-      await purgeMedia([m?.landPath, m?.portPath]);
+      await purgeMedia([m?.landPath, m?.portPath, m?.thumbPath]);
     }
     // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
     else if (kind === "expense") await prisma.expense.delete({ where: { id } });

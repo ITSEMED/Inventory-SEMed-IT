@@ -44,6 +44,39 @@ export function readFileMeta(file: File, previewUrl: string): Promise<FileMeta |
   });
 }
 
+const THUMB_MAX = 320;
+
+/** ภาพย่อ JPEG ยาวด้านละไม่เกิน 320px จากรูป หรือเฟรมแรก ๆ ของคลิป — ทำไม่ได้ = null (สื่อยังลงได้ตามปกติ) */
+export function makeThumb(previewUrl: string, mime: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const done = (f: File | null) => { clearTimeout(timer); resolve(f); };
+    const timer = setTimeout(() => done(null), 15_000);
+    const draw = (src: CanvasImageSource, w: number, h: number) => {
+      if (!w || !h) return done(null);
+      const k = Math.min(1, THUMB_MAX / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const ctx = c.getContext("2d");
+      if (!ctx) return done(null);
+      ctx.drawImage(src, 0, 0, c.width, c.height);
+      c.toBlob((b) => done(b ? new File([b], "thumb.jpg", { type: "image/jpeg" }) : null), "image/jpeg", 0.8);
+    };
+    if (mime.startsWith("video/")) {
+      const v = document.createElement("video");
+      v.muted = true; v.preload = "auto"; v.playsInline = true;
+      v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 0) / 2); };
+      v.onseeked = () => draw(v, v.videoWidth, v.videoHeight);
+      v.onerror = () => done(null);
+      v.src = previewUrl;
+    } else {
+      const img = new Image();
+      img.onload = () => draw(img, img.naturalWidth, img.naturalHeight);
+      img.onerror = () => done(null);
+      img.src = previewUrl;
+    }
+  });
+}
+
 /** ส่งไฟล์ด้วยตั๋ว signed upload พร้อมรายงานความคืบหน้า 0–100 — คืนข้อความ error หรือ null ถ้าสำเร็จ */
 export function uploadWithProgress(
   path: string, token: string, file: File, onProgress: (pct: number) => void,
