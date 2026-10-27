@@ -77,6 +77,9 @@ test("dayPlan: ปิด / ทั่วไป / ตั้งเวลา แล�
   assert.deepEqual(p.map((s) => [s.from, s.to, s.kind, s.ids.join()]), [
     [0, 450, "off", ""], [450, 600, "general", "1"], [600, 660, "timed", "2"], [660, 960, "general", "1"], [960, 1440, "off", ""],
   ]);
-  assert.deepEqual(dayPlan(items, "2026-10-28", null).map((s) => s.kind), ["off"]);
+  assert.deepEqual(dayPlan(items, "2026-10-28", null).map((s) => s.kind), ["off", "timed", "off"]);
+  // ช่วงตั้งเวลานอกเวลาเปิดจอ: แสดงเป็น timed + outside (หน้าเล่นไม่ปิดเองตามเวลา)
+  const late = dayPlan([{ id: 1, schedule: null }, { id: 5, schedule: [{ days: [3], from: "22:00", to: "22:30" }] }], "2026-10-28", { from: 450, to: 960 });
+  assert.deepEqual(late.filter((s) => s.kind === "timed").map((s) => [s.from, s.to, s.outside]), [[1320, 1350, true]]);
   assert.deepEqual(dayPlan([{ id: 2, schedule: WD }], "2026-10-31", { from: 450, to: 960 }).map((s) => s.kind), ["off", "empty", "off"]);
 });

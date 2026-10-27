@@ -120,7 +120,8 @@ export function scheduleShort(s: Schedule | null): string | null {
   return ruleLabel(s[0]) + (s.length > 1 ? ` · +${s.length - 1}` : "");
 }
 
-export type DaySeg = { from: number; to: number; kind: "off" | "timed" | "general" | "empty"; ids: number[] };
+/** outside = ช่วงตั้งเวลาที่อยู่นอกเวลาเปิดจอ — หน้าเล่นไม่ปิดเองตามเวลา จึงเล่นจริงถ้าทีวียังเปิดอยู่ */
+export type DaySeg = { from: number; to: number; kind: "off" | "timed" | "general" | "empty"; ids: number[]; outside?: boolean };
 
 /**
  * ผังรายชั่วโมงของจอหนึ่งวัน: ตัดวันเป็นช่วงตามขอบของกฎ + เวลาเปิด-ปิด แล้วรวมช่วงติดกันที่เหมือนกัน
@@ -138,14 +139,18 @@ export function dayPlan(
   for (let k = 0; k < pts.length - 1; k++) {
     const a = pts[k], b = pts[k + 1];
     let seg: DaySeg;
-    if (!open || a < open.from || a >= open.to) seg = { from: a, to: b, kind: "off", ids: [] };
-    else {
+    if (!open || a < open.from || a >= open.to) {
+      const timed = playableNow(items, dayKey, a).filter((x) => x.schedule);
+      seg = timed.length
+        ? { from: a, to: b, kind: "timed", ids: timed.map((x) => x.id), outside: true }
+        : { from: a, to: b, kind: "off", ids: [] };
+    } else {
       const list = playableNow(items, dayKey, a);
       const timed = list.some((x) => x.schedule);
       seg = { from: a, to: b, kind: list.length === 0 ? "empty" : timed ? "timed" : "general", ids: list.map((x) => x.id) };
     }
     const prev = segs[segs.length - 1];
-    if (prev && prev.kind === seg.kind && prev.ids.join() === seg.ids.join()) prev.to = b;
+    if (prev && prev.kind === seg.kind && prev.ids.join() === seg.ids.join() && !!prev.outside === !!seg.outside) prev.to = b;
     else segs.push(seg);
   }
   return segs;

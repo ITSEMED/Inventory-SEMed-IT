@@ -60,14 +60,20 @@ export function SignageDayPlan({ screen, data }: { screen: SignageScreenRow; dat
           const one = s.kind === "timed" && s.ids.length === 1 ? byId.get(s.ids[0]) : undefined;
           const tv = one ? thumbVar(one) : null;
           const style = { left: pos(s.from), width: width(s), ...(s.kind === "timed" ? (tv ?? mediaColors(s.ids[0])) : {}) } as React.CSSProperties;
-          return <i key={s.from} className={s.kind === "timed" ? (tv ? "img" : "") : s.kind === "general" ? "gen" : "off"} style={style} title={`${hm(s.from)}–${hm(s.to)} ${label(s)}`}>{label(s)}</i>;
+          const cls = s.kind === "timed" ? `${tv ? "img" : ""}${s.outside ? " out" : ""}` : s.kind === "general" ? "gen" : "off";
+          return <i key={s.from} className={cls.trim()} style={style} title={`${hm(s.from)}–${hm(s.to)} ${label(s)}${s.outside ? " (นอกเวลาเปิดจอ)" : ""}`}>{label(s)}</i>;
         })}
         {day === data.todayISO && now.minute >= a0 * 60 && now.minute <= a1 * 60 && <span className="nxsn-now" style={{ left: pos(now.minute) }} title={`ตอนนี้ ${hm(now.minute)}`} />}
       </div>
       <ul className="nxsn-sched">
         {holiday && <li>วันหยุดองค์กร — จอปิดทั้งวัน</li>}
         {!holiday && !open && <li>จอนี้ไม่เปิดวันนี้ตามเวลาเปิดจอ</li>}
-        {timed.map((s) => <li key={s.from}><i className="nxsn-clock">⏱ {hm(s.from)}–{hm(s.to)}</i> {label(s)}</li>)}
+        {timed.map((s) => (
+          <li key={s.from}>
+            <i className="nxsn-clock">⏱ {hm(s.from)}–{hm(s.to)}</i> {label(s)}
+            {s.outside && <span className="nxsn-warnl"> · นอกเวลาเปิดจอ — เล่นเฉพาะเมื่อทีวียังเปิดอยู่</span>}
+          </li>
+        ))}
         {open && <li className="nxsn-hint">ช่วงอื่นในเวลาเปิดจอ ({h.open}–{h.close}): {general ? `วนสื่อทั่วไป ${general} ชิ้น` : "จอพัก (โลโก้สาขา) เพราะไม่มีสื่อทั่วไป"}</li>}
       </ul>
     </div>
