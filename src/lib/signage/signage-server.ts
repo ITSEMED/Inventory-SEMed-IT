@@ -1,13 +1,13 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getSignedUrls } from "@/lib/media";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
 import {
-  type ManifestItemBase, generateScreenToken, hashScreenToken, resolveHours, toManifestItemBase, toMediaLite,
+  type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
+  missingSignedPaths, resolveHours, toManifestItemBase, toMediaLite,
 } from "./signage-server.pure";
 
 export { generateScreenToken, hashScreenToken };
@@ -93,21 +93,43 @@ const loadCachedManifest = unstable_cache(
   { tags: [SIGNAGE_TAG], revalidate: 300 },
 );
 
+/** เซ็น URL ของสื่อจอประชาสัมพันธ์ด้วย TTL ยาว (26 ชม.) — แยกจาก getSignedUrls (1 ชม.) ที่ใช้ทั้งแอป; ล้มเหลว = {} */
+async function signSignagePaths(paths: string[]): Promise<Record<string, string>> {
+  const unique = [...new Set(paths.filter(Boolean))];
+  if (unique.length === 0) return {};
+  try {
+    const { data } = await createAdminClient().storage.from(MEDIA_BUCKET).createSignedUrls(unique, SIGNAGE_SIGN_TTL_SEC);
+    const out: Record<string, string> = {};
+    data?.forEach((d) => { if (d.signedUrl && d.path) out[d.path] = d.signedUrl; });
+    return out;
+  } catch (e) {
+    console.error("signSignagePaths failed:", (e as Error).message);
+    return {};
+  }
+}
+
+/** เซ็นไฟล์ของ manifest ไม่ครบ (Storage สะดุด) — route ต้องตอบ 503 ไม่มี ETag ห้ามส่ง items ที่ขาดไปให้จอ */
+export class ManifestSigningError extends Error {
+  constructor(public missing: string[]) { super(`signage manifest: sign failed for ${missing.length} file(s)`); }
+}
+
 export async function buildManifest(screenId: number): Promise<Manifest> {
   const now = new Date();
   const base = await loadCachedManifest(screenId, todayISOInThailand(now));
   if (!base) throw new Error("signage screen not found");
   // override ที่หมดเวลาระหว่างอยู่ในแคชต้องไม่ถูกส่งต่อ
   const override = base.override && (base.override.endsAt === null || new Date(base.override.endsAt) > now) ? base.override : null;
-  // etag จากส่วนไม่มี URL เซ็น → เปลี่ยนเฉพาะเมื่อเนื้อหาเปลี่ยน ไม่ใช่ทุกครั้งที่เซ็นใหม่
-  const etag = createHash("sha256").update(JSON.stringify({ ...base, override })).digest("hex").slice(0, 32);
 
   const paths = [...base.items.flatMap((i) => (i.path ? [i.path] : [])), ...(base.idleLogoPath ? [base.idleLogoPath] : [])];
-  const signed = await getSignedUrls(paths);
+  const signed = await signSignagePaths(paths);
+  const missing = missingSignedPaths(base.items, signed);
+  if (missing.length) throw new ManifestSigningError(missing);
   const items = base.items.flatMap((i): ManifestItem[] => {
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
     return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name }] : [];
   });
+  // etag จากส่วนไม่มี URL เซ็น + id สุดท้าย + bucket 30 นาที → นิ่งในช่วงเดียวกัน แต่จอได้ URL เซ็นสดทุก bucket
+  const etag = computeManifestEtag({ ...base, override }, items.map((i) => i.id), etagBucket(now.getTime()));
   return {
     screen: base.screen, items, override,
     idleLogoUrl: (base.idleLogoPath && signed[base.idleLogoPath]) || SIGNAGE_FALLBACK_LOGO,

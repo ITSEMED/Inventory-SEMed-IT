@@ -342,7 +342,7 @@ export function SignageUploadDialog({
             <div className="nxsn-dcols">
               <div className="nxsn-dform">
                 <Field id="f-kind" label="ชนิดสื่อ" group error={errors.kind}>
-                  {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"]], kind, (v) => { setKind(v as "file" | "web"); setDur(v === "web" ? "hold" : "10"); clearErr("file", "url"); })}
+                  {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"]], kind, (v) => { setKind(v as "file" | "web"); setDur(v === "web" ? "60" : "10"); clearErr("file", "url"); })}
                 </Field>
                 {isFile ? (
                   <>
@@ -377,7 +377,8 @@ export function SignageUploadDialog({
                         <button type="button" className="nxsn-pick" onClick={tryUrl}>ทดลองเปิด</button>
                       </div>
                     </Field>
-                    <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}>{seg("แสดงนาน", durList, dur, setDur)}</Field>
+                    <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}
+                      hint={dur === "hold" ? "จอค้างอยู่ที่หน้านี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดอายุ" : undefined}>{seg("แสดงนาน", durList, dur, setDur)}</Field>
                   </>
                 )}
                 <Field id="f-name" label={<>ชื่อสื่อ {!nameTouched && name ? <em className="nxsn-auto">ตั้งจากชื่อไฟล์ — แก้ได้</em> : null}</>} error={errors.name}>

@@ -28,7 +28,9 @@ const RESTORE_TAGS: Partial<Record<TrashKind, string[]>> = {
   design_request: [PAGE_CACHE_TAGS.design],
   idea: [PAGE_CACHE_TAGS.improvementIdeas],
   contract: [PAGE_CACHE_TAGS.contracts, PAGE_CACHE_TAGS.vendors],
-  // จอประชาสัมพันธ์ไม่มี unstable_cache — หน้าอ่านสดทุกครั้ง ไม่ต้องล้างแท็ก
+  // manifest ของจอประชาสัมพันธ์อยู่ใน unstable_cache (แท็ก signage) — กู้คืนแล้วต้องล้างแท็ก ไม่งั้นจอไม่เห็นของที่กู้
+  signage_screen: [PAGE_CACHE_TAGS.signage],
+  signage_media: [PAGE_CACHE_TAGS.signage],
   pm_schedule: ["dashboard-alerts"],
   pm_batch: ["dashboard-alerts"],
 };
@@ -38,6 +40,7 @@ function revalidateRestored(kind: TrashKind) {
   // กระดานที่เปิดค้างอยู่บนเครื่องอื่นดึงใหม่เอง (หลัง updateTag เสมอ — lib/realtime/topics.ts)
   if (kind === "request") scheduleRefresh("repair-requests");
   if (kind === "design_request") scheduleRefresh("design-requests");
+  if (kind === "signage_screen" || kind === "signage_media") scheduleRefresh("signage");
 }
 export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison" | "signage_screen" | "signage_media";
 
@@ -506,6 +509,7 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     }
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+    if (kind === "signage_screen" || kind === "signage_media") revalidateRestored(kind); // ล้างแท็ก signage + แจ้งจอ (ลบแถวถาวรแล้ว)
     revalidatePath("/settings/trash"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout"); revalidatePath("/tools/price-compare", "layout");
     return { ok: true };
   } catch {

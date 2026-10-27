@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const MAX_PER_IP = 10;
+const MAX_PER_IP = 30; // NAT เดียวทั้งโรงพยาบาล: ติดตั้งหลายจอพร้อมกันต้องไม่ชนเพดาน
 const WINDOW_MS = 10 * 60_000;
 
 function safeEq(a: string, b: string): boolean {

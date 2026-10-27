@@ -5,7 +5,7 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, cachePaths, msUntilNextReload, playlistSignature, recordFirstBeat,
+  type BootLog, cachePaths, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision,
 } from "@/lib/signage/tv-player.pure";
 import "./tv-player.css";
 
@@ -32,6 +32,12 @@ function fetchT(url: string, init: RequestInit = {}, ms = 30_000): Promise<Respo
   let t1: ReturnType<typeof setTimeout>, t2: ReturnType<typeof setTimeout>;
   const guard = new Promise<never>((_, rej) => { t1 = setTimeout(() => { try { ac?.abort(); } catch { /* ignore */ } }, ms); t2 = setTimeout(() => rej(new Error("timeout")), ms + 1000); });
   return Promise.race([fetch(url, ac ? { ...init, signal: ac.signal } : init), guard]).finally(() => { clearTimeout(t1); clearTimeout(t2); });
+}
+// อ่าน body ต้องมีเวลาหมดด้วย (fetchT เคลียร์ timer ตอนได้ header — r.json() ค้างได้ถ้าเน็ตตายกลางทาง)
+function jsonT<T>(r: Response, ms = 30_000): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const guard = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error("timeout")), ms); });
+  return Promise.race([r.json() as Promise<T>, guard]).finally(() => clearTimeout(t));
 }
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -259,7 +265,7 @@ export function TvPlayer() {
         if (dead || token !== sentToken) return;
         if (r.status === 401) { resetToPairing(); return; }
         if (r.status === 304 || !r.ok) return; // 5xx/อื่น ๆ → เล่นของเดิมต่อ ห้ามล้าง token
-        const m = (await r.json()) as Manifest;
+        const m = await jsonT<Manifest>(r);
         etag = r.headers.get("ETag") ?? m.etag ?? null;
         lsSet(LS_MANIFEST, JSON.stringify(m));
         applyManifest(m);
@@ -294,23 +300,23 @@ export function TvPlayer() {
       pairing = true;
       try {
         while (!dead && !token) {
-          let code = "", claim = "", expires = 0;
+          let code = "", claim = "", receivedAt = 0;
           try {
             const r = await fetchT("/api/signage/pair", { method: "POST", cache: "no-store" });
             if (!r.ok) { setView("pair"); await sleep(r.status === 429 ? 30_000 : 5_000); continue; }
-            const p = (await r.json()) as { code: string; claim: string; expiresAt: string };
-            code = p.code; claim = p.claim; expires = Date.parse(p.expiresAt);
+            const p = await jsonT<{ code: string; claim: string; expiresAt: string }>(r);
+            code = p.code; claim = p.claim; receivedAt = Date.now(); // หมดอายุนับในเครื่องจากตอนได้รับรหัส ไม่เชื่อนาฬิกาทีวี
           } catch { setView("pair"); await sleep(5_000); continue; }
           setPairCode(code);
           setView("pair");
           while (!dead) {
             await sleep(PAIR_POLL_MS);
-            if (Date.now() >= expires) break; // หมดอายุ → ขอรหัสใหม่
+            if (pairExpired(receivedAt, Date.now())) break; // หมดอายุ → ขอรหัสใหม่
             try {
               const r = await fetchT(`/api/signage/pair?code=${encodeURIComponent(code)}&claim=${encodeURIComponent(claim)}`, { cache: "no-store" });
               if (r.status === 404 || r.status === 410) break; // ทิ้งรหัสนี้ ขอใหม่
               if (r.ok) {
-                const j = (await r.json()) as { status?: string; token?: string };
+                const j = await jsonT<{ status?: string; token?: string }>(r);
                 if (j.status === "paired" && j.token) {
                   token = j.token;
                   lsSet(LS_TOKEN, token);
@@ -350,7 +356,17 @@ export function TvPlayer() {
 
     timers.push(setInterval(() => void fetchManifest(), POLL_MS));
     timers.push(setInterval(() => void beat(), BEAT_MS));
-    reloadTimer = setTimeout(() => window.location.reload(), msUntilNextReload(new Date()));
+    // รีโหลดตี 3: ลองแตะ /tv ก่อน (ไม่มีเน็ต → ไม่รีโหลด ไม่งั้นเบราว์เซอร์ค้างหน้า error) แล้วลองใหม่ทุก 10 นาที
+    const scheduleReload = (ms: number) => {
+      reloadTimer = setTimeout(async () => {
+        let ok = false;
+        try { ok = (await fetchT("/tv", { method: "HEAD", cache: "no-store" }, 15_000)).ok; } catch { ok = false; }
+        if (dead) return;
+        const d = reloadDecision(ok);
+        if (d.reload) window.location.reload(); else scheduleReload(d.retryInMs!);
+      }, ms);
+    };
+    scheduleReload(msUntilNextReload(new Date()));
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (url && key) rt = new RtClient({ url, key }, "signage", () => void fetchManifest());

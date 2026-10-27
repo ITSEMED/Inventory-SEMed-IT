@@ -44,3 +44,27 @@ test("toManifestItemBase: เลือก path ตามแนวภาพ + kin
   const w = toManifestItemBase({ ...m, kind: "web", url: "https://e.com" }, "land");
   assert.deepEqual([w.kind, w.path, w.webUrl], ["web", null, "https://e.com"]);
 });
+
+import { computeManifestEtag, etagBucket, missingSignedPaths, ETAG_BUCKET_MS } from "./signage-server.pure";
+
+test("etagBucket: นิ่งในช่วง 30 นาที เปลี่ยนเมื่อข้ามขอบ", () => {
+  const t = 10 * ETAG_BUCKET_MS;
+  assert.equal(etagBucket(t), etagBucket(t + ETAG_BUCKET_MS - 1));
+  assert.notEqual(etagBucket(t), etagBucket(t + ETAG_BUCKET_MS));
+});
+
+test("computeManifestEtag: เหมือนเดิมใน bucket เดียว, เปลี่ยนเมื่อ bucket/รายการ/เนื้อหาเปลี่ยน", () => {
+  const a = computeManifestEtag({ x: 1 }, [1, 2], 5);
+  assert.equal(a, computeManifestEtag({ x: 1 }, [1, 2], 5));
+  assert.notEqual(a, computeManifestEtag({ x: 1 }, [1, 2], 6));
+  assert.notEqual(a, computeManifestEtag({ x: 1 }, [1], 5));
+  assert.notEqual(a, computeManifestEtag({ x: 2 }, [1, 2], 5));
+});
+
+test("missingSignedPaths: ไฟล์ที่เซ็นไม่ได้ต้องถูกรายงาน เว็บไม่ต้องเซ็น", () => {
+  const items = [{ kind: "video", path: "a" }, { kind: "image", path: "b" }, { kind: "web", path: null }];
+  assert.deepEqual(missingSignedPaths(items, { a: "u", b: "u" }), []);
+  assert.deepEqual(missingSignedPaths(items, { a: "u" }), ["b"]);
+  assert.deepEqual(missingSignedPaths(items, { a: "u", b: "u" }, "logo"), ["logo"]);
+  assert.deepEqual(missingSignedPaths([{ kind: "image", path: null }], {}), ["(ไม่มี path)"]);
+});

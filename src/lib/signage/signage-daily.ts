@@ -55,22 +55,27 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
   if (expiring.length > 0) {
     const screens = await loadHistoryScreens();
     for (const m of expiring) {
-      const hasHistory = await prisma.signageHistory.findFirst({
-        where: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn }, select: { id: true },
-      });
-      const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null } })];
-      if (!hasHistory) {
-        const { targetsLabel, screenCount } = await describeMediaForHistory(m, screens);
-        await prisma.$transaction([
-          ...ops,
-          prisma.signageHistory.create({ data: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn, targetsLabel, screenCount } }),
-        ]);
-      } else {
-        await prisma.$transaction(ops);
+      // แถวเสียแถวเดียวต้องไม่ทำให้ข้ามรหัสผูกจอ/needsBox/ไฟล์กำพร้า — แถวที่พลาดจะถูกลองใหม่พรุ่งนี้
+      try {
+        const hasHistory = await prisma.signageHistory.findFirst({
+          where: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn }, select: { id: true },
+        });
+        const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null } })];
+        if (!hasHistory) {
+          const { targetsLabel, screenCount } = await describeMediaForHistory(m, screens);
+          await prisma.$transaction([
+            ...ops,
+            prisma.signageHistory.create({ data: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn, targetsLabel, screenCount } }),
+          ]);
+        } else {
+          await prisma.$transaction(ops);
+        }
+        result.expired++;
+        // ลบไฟล์หลัง DB สำเร็จ (ลบไฟล์พลาด = กลายเป็นไฟล์กำพร้า ข้อ 4 เก็บให้ทีหลัง)
+        result.filesDeleted += await purgeMedia([m.landPath, m.portPath]);
+      } catch (e) {
+        console.error(`signage daily: expire media ${m.id} failed:`, (e as Error).message);
       }
-      result.expired++;
-      // ลบไฟล์หลัง DB สำเร็จ (ลบไฟล์พลาด = กลายเป็นไฟล์กำพร้า ข้อ 4 เก็บให้ทีหลัง)
-      result.filesDeleted += await purgeMedia([m.landPath, m.portPath]);
     }
   }
 

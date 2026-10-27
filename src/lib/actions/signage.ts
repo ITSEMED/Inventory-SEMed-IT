@@ -25,6 +25,7 @@ type Result = { ok: boolean; error?: string; fieldErrors?: Record<string, string
 type ScreenInput = {
   name: string; siteId: number; location?: string; orientation: Orientation;
   hoursOverride?: Hours | null; assetId?: number | null;
+  needsBox?: boolean; // ป้าย "ควรใช้กล่อง Android" — ตั้งอัตโนมัติโดยงานรายวัน แก้มือได้ (updateScreen เท่านั้น)
 };
 type MediaInput = {
   name: string; kind: "file" | "web";
@@ -226,6 +227,7 @@ export async function updateScreen(id: number, input: Partial<ScreenInput>): Pro
     if (input.orientation !== undefined) data.orientation = input.orientation;
     if (input.hoursOverride !== undefined) data.hoursOverride = input.hoursOverride ? hoursJson(input.hoursOverride) : Prisma.DbNull;
     if (input.assetId !== undefined) data.asset = input.assetId ? { connect: { id: input.assetId } } : { disconnect: true };
+    if (typeof input.needsBox === "boolean") data.needsBox = input.needsBox;
     const s = await prisma.signageScreen.update({ where: { id }, data, select: { name: true } });
 
     await logAudit({ entity: "signage_screen", entityId: id, entityRef: s.name, action: "update", byEmail: email, summary: `แก้ไขจอ "${s.name}"` });
@@ -427,8 +429,8 @@ export async function stopMedia(id: number): Promise<Result> {
     const today = thTodayDate();
     const yesterday = new Date(today.getTime() - 86_400_000);
     if (m.endsOn && m.endsOn < today) return fail("สื่อนี้หยุดไปแล้ว");
-    // ยังไม่ถึงวันเริ่ม = ไม่เคยขึ้นจอ: ตั้ง endsOn = เมื่อวานจะน้อยกว่า startsOn → ลบ (soft) แทน และไม่เขียนประวัติ
-    if (m.startsOn > today) {
+    // เริ่มวันนี้หรือยังไม่ถึงวันเริ่ม: ตั้ง endsOn = เมื่อวานจะน้อยกว่า startsOn → ลบ (soft) แทน และไม่เขียนประวัติ
+    if (m.startsOn >= today) {
       await prisma.signageMedia.update({ where: { id }, data: { deletedAt: new Date() } });
       await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `หยุดสื่อ "${m.name}" ที่ยังไม่เริ่มแสดง (ลบ)` });
       publish();

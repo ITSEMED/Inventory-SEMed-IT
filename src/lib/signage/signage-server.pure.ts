@@ -75,3 +75,29 @@ export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation
   const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
   return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name };
 }
+
+/** URL เซ็นของจอประชาสัมพันธ์อายุ 26 ชม. (เกินรอบรีโหลด 03:00 + เผื่อ) — ไม่แตะ TTL กลางของ media.ts */
+export const SIGNAGE_SIGN_TTL_SEC = 26 * 3600;
+/** ETag เปลี่ยนทุก 30 นาที เพื่อให้จอได้ URL เซ็นสดอย่างน้อยครึ่งชั่วโมงครั้ง (ไม่งั้น 304 ค้าง URL เก่า) */
+export const ETAG_BUCKET_MS = 30 * 60_000;
+
+export function etagBucket(nowMs: number, bucketMs = ETAG_BUCKET_MS): number {
+  return Math.floor(nowMs / bucketMs);
+}
+
+/** ETag = hash(เนื้อหาที่ไม่มี URL เซ็น + รายการ id สุดท้าย + bucket เวลา) — นิ่งภายใน bucket เดียวกัน */
+export function computeManifestEtag(content: unknown, itemIds: number[], bucket: number): string {
+  return createHash("sha256").update(JSON.stringify({ content, itemIds, bucket })).digest("hex").slice(0, 32);
+}
+
+/** path ของไฟล์ (ไม่ใช่เว็บ) ที่เซ็นไม่สำเร็จ — ถ้ามี manifest นี้ห้ามส่ง (จะลบแคชของจอ) → route ตอบ 503 */
+export function missingSignedPaths(
+  items: { kind: string; path: string | null }[],
+  signed: Record<string, string>,
+  idleLogoPath: string | null = null,
+): string[] {
+  const out: string[] = [];
+  for (const i of items) if (i.kind !== "web" && (!i.path || !signed[i.path])) out.push(i.path ?? "(ไม่มี path)");
+  if (idleLogoPath && !signed[idleLogoPath]) out.push(idleLogoPath);
+  return out;
+}

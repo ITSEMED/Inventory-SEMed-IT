@@ -19,13 +19,13 @@ import { deleteScreen, unpairScreen, updateScreen } from "@/lib/actions/signage"
 import { type SignageCan, seenLabel, statusTone, statusWhy } from "./signage-shared";
 
 const ORI: [Orientation, string][] = [["land", "แนวนอน"], ["port_right", "แนวตั้ง — หมุนขวา"], ["port_left", "แนวตั้ง — หมุนซ้าย"]];
-type Draft = { name: string; location: string; orientation: Orientation; own: boolean; open: string; close: string; days: number[] };
+type Draft = { name: string; location: string; orientation: Orientation; own: boolean; open: string; close: string; days: number[]; needsBox: boolean };
 
 function draftOf(s: SignageScreenRow | null): Draft {
   const h = s?.hoursOverride ?? s?.hours;
   return {
     name: s?.name ?? "", location: s?.location ?? "", orientation: s?.orientation ?? "land",
-    own: !!s?.hoursOverride, open: h?.open ?? "08:00", close: h?.close ?? "17:00", days: h?.days ?? [1, 2, 3, 4, 5, 6],
+    own: !!s?.hoursOverride, open: h?.open ?? "08:00", close: h?.close ?? "17:00", days: h?.days ?? [1, 2, 3, 4, 5, 6], needsBox: s?.needsBox ?? false,
   };
 }
 
@@ -78,6 +78,7 @@ export function SignageScreenDialog({
     const r = await updateScreen(s.id, {
       name: draft.name, location: draft.location, orientation: draft.orientation,
       hoursOverride: draft.own ? { open: draft.open, close: draft.close, days: draft.days } : null,
+      needsBox: draft.needsBox,
     });
     setBusy(false);
     if (!r.ok) {
@@ -184,6 +185,13 @@ export function SignageScreenDialog({
                   </Field>
                 </>
               )}
+              <Field id="f-needsBox" label="ควรใช้กล่อง Android" group
+                hint="ระบบตั้งให้เองเมื่อทีวีเปิดหน้าเล่นช้าทุกเช้า — ติ๊กเองได้ถ้าต้องการเปลี่ยนเป็นกล่อง">
+                <div className="nxsn-tgt">
+                  <button type="button" className="nxsn-pick" aria-pressed={draft.needsBox} disabled={!can.update}
+                    onClick={() => set("needsBox", !draft.needsBox)}>ใช่ ควรใช้กล่อง Android</button>
+                </div>
+              </Field>
               {(can.update || can.remove || can.create) && (
                 <div className="nxsn-acts-end">
                   {can.remove && <button type="button" className="nx-chip" disabled={busy} onClick={remove}>ลบจอ</button>}

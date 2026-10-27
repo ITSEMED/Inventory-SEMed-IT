@@ -48,3 +48,15 @@ export function cachePaths(items: { kind: string; path: string | null }[]): stri
 export function backoffMs(attempt: number): number {
   return Math.min(60_000, 5_000 * 2 ** Math.max(0, attempt));
 }
+
+/** รหัสผูกจออายุในเครื่อง 10 นาที นับจากตอนได้รับรหัส — ไม่เชื่อนาฬิกาของทีวี (อาจเพี้ยน) */
+export const PAIR_LOCAL_TTL_MS = 10 * 60_000;
+export function pairExpired(receivedAtMs: number, nowMs: number, ttlMs = PAIR_LOCAL_TTL_MS): boolean {
+  return nowMs - receivedAtMs >= ttlMs;
+}
+
+/** รีโหลดตี 3: ต้องเช็กว่าเซิร์ฟเวอร์ตอบก่อน ไม่งั้นทีวีเบราว์เซอร์ค้างหน้า error — ไม่ OK → ลองใหม่ใน 10 นาที */
+export const RELOAD_RETRY_MS = 10 * 60_000;
+export function reloadDecision(probeOk: boolean): { reload: boolean; retryInMs: number | null } {
+  return probeOk ? { reload: true, retryInMs: null } : { reload: false, retryInMs: RELOAD_RETRY_MS };
+}

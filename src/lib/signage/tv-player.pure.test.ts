@@ -54,3 +54,21 @@ test("backoffMs: เพดาน 60 วินาที", () => {
   assert.equal(backoffMs(2), 20000);
   assert.equal(backoffMs(10), 60000);
 });
+
+import { pairExpired, reloadDecision, RELOAD_RETRY_MS } from "./tv-player.pure";
+
+test("playlistSignature ไม่ขึ้นกับ url เซ็นของไฟล์ (bucket ใหม่ไม่ทำให้เริ่มเล่นใหม่)", () => {
+  const a = [{ id: 1, kind: "video", path: "p/a.mp4", url: "https://x/a?token=1", durationSec: null }];
+  const b = [{ id: 1, kind: "video", path: "p/a.mp4", url: "https://x/a?token=2", durationSec: null }];
+  assert.equal(playlistSignature(a), playlistSignature(b));
+});
+
+test("pairExpired: นับจากเวลาที่ได้รับรหัส 10 นาที", () => {
+  assert.equal(pairExpired(1000, 1000 + 599_999), false);
+  assert.equal(pairExpired(1000, 1000 + 600_000), true);
+});
+
+test("reloadDecision: probe OK → รีโหลด, ไม่ OK → ลองใหม่ 10 นาที", () => {
+  assert.deepEqual(reloadDecision(true), { reload: true, retryInMs: null });
+  assert.deepEqual(reloadDecision(false), { reload: false, retryInMs: RELOAD_RETRY_MS });
+});
