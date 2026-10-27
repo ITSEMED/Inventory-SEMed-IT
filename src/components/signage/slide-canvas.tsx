@@ -1,0 +1,93 @@
+"use client";
+
+import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
+import { type Ori, type SlideDoc, SLIDE_REF } from "@/lib/signage/slide-doc.pure";
+import {
+  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, layerBoxStyle, strokeStyle, textStyle,
+} from "@/lib/signage/slide-render.pure";
+
+// ตัววาดสไลด์ข้อความตัวเดียว — ตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv ใช้ร่วมกัน
+// วาดที่ขนาดอ้างอิง (1920×1080 / 1080×1920) แล้ว scale ลงตามกล่อง · สไตล์ทั้งหมดเป็น inline (ไม่พึ่งไฟล์ CSS)
+// ต้องมี slideFontClass (src/lib/signage/slide-fonts.ts) ครอบไว้ที่ใดที่หนึ่งด้านบน ไม่งั้นฟอนต์ตกเป็นฟอนต์ระบบ
+
+export function SlideCanvas({
+  doc, ori, resolve, scale = 1, editing = false, onLayerPointerDown, onLayerDoubleClick, className,
+}: {
+  doc: SlideDoc; ori: Ori; resolve: AssetResolver; scale?: number; editing?: boolean; className?: string;
+  onLayerPointerDown?: (id: number, e: ReactPointerEvent<HTMLDivElement>) => void;
+  onLayerDoubleClick?: (id: number) => void;
+}) {
+  const [w, h] = SLIDE_REF[ori];
+  return (
+    <div
+      className={className}
+      style={{
+        position: "absolute", left: 0, top: 0, width: w, height: h, overflow: "hidden",
+        transform: `scale(${scale})`, transformOrigin: "0 0", background: bgCss(doc, ori, resolve),
+      }}
+    >
+      {doc.layers.map((l) => {
+        if (l.hidden) return null;
+        const ev = editing
+          ? { "data-id": l.id, onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => onLayerPointerDown?.(l.id, e), onDoubleClick: () => onLayerDoubleClick?.(l.id) }
+          : {};
+        if (l.type === "image") {
+          const url = l.src ? resolve(l.src) : null;
+          if (!url) {
+            if (!editing) return null;
+            // ช่องว่างรอใส่รูป — เห็นเฉพาะในตัวแก้ไข
+            return (
+              <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), aspectRatio: "3 / 1", border: "4px dashed rgb(0 0 0 / .35)", borderRadius: 12, display: "grid", placeItems: "center", color: "rgb(0 0 0 / .5)", fontSize: Math.max(18, l[ori].w / 14), background: "rgb(255 255 255 / .35)" }}>
+                {l.name || "รูป"} — กดเลือกรูป
+              </div>
+            );
+          }
+          return (
+            <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: imageFilter(l) }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="" draggable={false} style={{ display: "block", width: "100%", height: "auto", pointerEvents: "none", userSelect: "none" }} />
+            </div>
+          );
+        }
+        return (
+          <div key={l.id} {...ev} style={layerBoxStyle(l, ori)}>
+            <div style={textStyle(l)}>
+              {l.stroke.on && <span aria-hidden="true" style={strokeStyle(l)}>{l.text}</span>}
+              <span style={fillStyle(l)}>{l.text}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** สเกลให้ผืนขนาดอ้างอิงพอดีกล่องที่ ref ชี้ (ตามขนาดจริงของกล่อง) */
+export function useSlideScale(ref: RefObject<HTMLElement | null>, ori: Ori, pad = 0): number {
+  const [s, setS] = useState(0.1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const upd = () => setS(fitScale(ori, Math.max(1, el.clientWidth - pad * 2), Math.max(1, el.clientHeight - pad * 2)));
+    upd();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", upd);
+      return () => window.removeEventListener("resize", upd);
+    }
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, ori, pad]);
+  return s;
+}
+
+/** ภาพย่อสไลด์ขนาดคงที่ (หลังบ้าน) — กว้าง width px ตามสัดส่วนแนวจอ */
+export function SlideThumb({ doc, ori, resolve, width }: { doc: SlideDoc; ori: Ori; resolve: AssetResolver; width: number }) {
+  const [rw, rh] = SLIDE_REF[ori];
+  const s = width / rw;
+  return (
+    <span style={{ position: "relative", display: "block", width, height: Math.round(rh * s), overflow: "hidden" }} aria-hidden="true">
+      <SlideCanvas doc={doc} ori={ori} resolve={resolve} scale={s} />
+    </span>
+  );
+}
