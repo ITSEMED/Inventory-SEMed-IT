@@ -28,7 +28,7 @@ export async function screenFromBearer(req: Request): Promise<{ id: number; site
 }
 
 export type ManifestItem = {
-  id: number; kind: "video" | "image" | "web"; path: string | null; url: string; durationSec: number | null; name: string;
+  id: number; kind: "video" | "image" | "web" | "text"; path: string | null; url: string; durationSec: number | null; name: string;
   repeat: number; schedule: Schedule | null;
 };
 export type Manifest = {

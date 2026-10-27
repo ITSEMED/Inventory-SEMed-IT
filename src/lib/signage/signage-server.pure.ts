@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Hours, type MediaLite, type Orientation, isPortrait } from "./signage.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
+import { type SlideDoc, parseSlideDoc } from "./slide-doc.pure";
 
 /** โทเค็นดิบของจอ — ส่งให้จอครั้งเดียวตอนผูก ไม่เก็บที่ไหนเลย */
 export function generateScreenToken(): string {
@@ -40,12 +41,13 @@ function dateOnly(d: Date): string {
 }
 
 export function toMediaLite(r: MediaRow): MediaLite {
-  const web = r.kind === "web";
+  // เว็บและสไลด์ข้อความไม่มีไฟล์ — ขึ้นได้ทุกแนว
+  const anyOri = r.kind === "web" || r.kind === "text";
   return {
     id: r.id,
-    kind: web ? "web" : "file",
-    hasLand: web || r.landPath !== null,
-    hasPort: web || r.portPath !== null,
+    kind: r.kind === "web" || r.kind === "text" ? r.kind : "file",
+    hasLand: anyOri || r.landPath !== null,
+    hasPort: anyOri || r.portPath !== null,
     startsOn: dateOnly(r.startsOn),
     endsOn: r.endsOn ? dateOnly(r.endsOn) : null,
     targetMode: r.targetMode as MediaLite["targetMode"],
@@ -56,8 +58,10 @@ export function toMediaLite(r: MediaRow): MediaLite {
 }
 
 export type ManifestItemBase = {
-  id: number; kind: "video" | "image" | "web"; path: string | null; webUrl: string | null;
+  id: number; kind: "video" | "image" | "web" | "text"; path: string | null; webUrl: string | null;
   durationSec: number | null; name: string;
+  /** เอกสารสไลด์ (เฉพาะ kind=text) — URL รูปในเอกสารเซ็นแยกใน manifest */
+  doc?: SlideDoc | null;
   /** คลิปเล่นติดกันกี่รอบ (รูป/เว็บ = 1 เสมอ) */
   repeat: number;
   /** กฎเวลาฉาย — หน้าเล่นคัดเองตามเวลาไทย (manifest แคชทั้งวัน) · null = ทั้งวัน */
@@ -67,10 +71,14 @@ export type ManifestItemBase = {
 export type ManifestMediaRow = {
   id: number; name: string; kind: string; url: string | null; durationSec: number | null; repeatCount: number; schedule: unknown;
   landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
+  doc?: unknown;
 };
 
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
 export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation): ManifestItemBase {
+  if (m.kind === "text") {
+    return { id: m.id, kind: "text", path: null, webUrl: null, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule), doc: parseSlideDoc(m.doc) };
+  }
   if (m.kind === "web") {
     return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule) };
   }

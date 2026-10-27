@@ -5,7 +5,7 @@
 export type Orientation = "land" | "port_right" | "port_left";
 export type ScreenStatus = "on" | "guest" | "down" | "box" | "empty" | "off";
 export type MediaLite = {
-  id: number; kind: "file" | "web"; hasLand: boolean; hasPort: boolean;
+  id: number; kind: "file" | "web" | "text"; hasLand: boolean; hasPort: boolean;
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };

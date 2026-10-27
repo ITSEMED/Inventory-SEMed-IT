@@ -18,6 +18,7 @@ import { describeMediaForHistory, loadHistoryScreens } from "@/lib/signage/signa
 import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
 import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
 import { type Schedule, parseSchedule } from "@/lib/signage/schedule.pure";
+import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
 import {
   type FileMeta, LOGO_MIMES, MEDIA_MIMES, isHttpsUrl, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateHours, validateMediaInput,
 } from "@/lib/signage/signage-validate";
@@ -29,8 +30,10 @@ type ScreenInput = {
   needsBox?: boolean; // ป้าย "ควรใช้กล่อง Android" — ตั้งอัตโนมัติโดยงานรายวัน แก้มือได้ (updateScreen เท่านั้น)
 };
 type MediaInput = {
-  name: string; kind: "file" | "web";
+  name: string; kind: "file" | "web" | "text";
   landPath?: string; portPath?: string; landMeta?: FileMeta; portMeta?: FileMeta; url?: string;
+  /** เอกสารสไลด์ (kind=text) — ตรวจใน validateMediaInput แล้ว parse ซ้ำก่อนเก็บ */
+  doc?: unknown;
   durationSec: number | null; repeatCount?: number; thumbPath?: string | null; schedule?: Schedule | null; startsOn: string; endsOn: string | null;
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
 };
@@ -321,10 +324,13 @@ async function prepareMedia(
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
   url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null;
   schedule: Prisma.InputJsonValue | typeof Prisma.DbNull; startsOn: Date; endsOn: Date | null; targetMode: string;
+  doc: Prisma.InputJsonValue | typeof Prisma.DbNull; docPaths: string[];
   targetRows: { siteId: number | null; screenId: number | null }[];
 } }> {
   const fe = validateMediaInput(input);
-  const web = input.kind === "web";
+  // เว็บและสไลด์ข้อความไม่มีไฟล์แนวนอน/แนวตั้ง (สไลด์มีรูปในเอกสารแทน)
+  const web = input.kind === "web" || input.kind === "text";
+  const doc = input.kind === "text" ? parseSlideDoc(input.doc) : null;
   const bad = (k: string, m: string) => { fe[k] = m; };
 
   // path ต้องอยู่ใต้ signage/media/ ไม่มี .. หรือ \  และนามสกุลต้องตรงกับชนิดไฟล์ใน meta
@@ -380,12 +386,14 @@ async function prepareMedia(
       landPath: web ? null : input.landPath || null, portPath: web ? null : input.portPath || null,
       landMeta: web ? Prisma.DbNull : metaJson(input.landMeta, input.landPath),
       portMeta: web ? Prisma.DbNull : metaJson(input.portMeta, input.portPath),
-      url: web ? (input.url ?? "").trim() : null,
+      url: input.kind === "web" ? (input.url ?? "").trim() : null,
       durationSec, repeatCount, thumbPath,
       // validateMediaInput ตรวจแล้ว · parse ซ้ำเพื่อเก็บเฉพาะฟิลด์ที่รู้จัก (กันข้อมูลแปลกปลอมจาก client)
       schedule: (parseSchedule(input.schedule) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
       startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
       targetMode: input.targetMode, targetRows,
+      // validateMediaInput ตรวจแล้ว · parse เก็บเฉพาะฟิลด์ที่รู้จัก (ห้ามเก็บค่าดิบจาก client)
+      doc: (doc as unknown as Prisma.InputJsonValue | null) ?? Prisma.DbNull, docPaths: docPaths(doc),
     },
   };
 }
@@ -395,7 +403,7 @@ export async function createMedia(input: MediaInput): Promise<Result> {
     const { email } = await requireCap("signage:create");
     const prep = await prepareMedia(input, null);
     if ("error" in prep) return prep.error;
-    const { targetRows, ...d } = prep.data;
+    const { targetRows, docPaths: _dp, ...d } = prep.data;
     const max = await prisma.signageMedia.aggregate({ where: { deletedAt: null }, _max: { sortOrder: true } });
     const m = await prisma.signageMedia.create({
       data: { ...d, sortOrder: (max._max.sortOrder ?? 0) + 1, createdByEmail: email, targets: { create: targetRows } },
@@ -413,17 +421,18 @@ export async function updateMedia(id: number, input: MediaInput): Promise<Result
   try {
     const { email } = await requireCap("signage:update");
     if (!isPosId(id)) return fail("ไม่พบสื่อ");
-    const cur = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { landPath: true, portPath: true, thumbPath: true } });
+    const cur = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { landPath: true, portPath: true, thumbPath: true, doc: true } });
     if (!cur) return fail("ไม่พบสื่อ");
     const prep = await prepareMedia(input, id);
     if ("error" in prep) return prep.error;
-    const { targetRows, ...d } = prep.data;
+    const { targetRows, docPaths: newDocPaths, ...d } = prep.data;
     await prisma.$transaction([
       prisma.signageMediaTarget.deleteMany({ where: { mediaId: id } }),
       prisma.signageMedia.update({ where: { id }, data: { ...d, targets: { create: targetRows } } }),
     ]);
     // ไฟล์ที่ถูกแทนที่/เอาออก ลบจาก Storage (หลัง DB สำเร็จ)
-    await removeObjects(oldPathsToDelete(cur, d)); // ไฟล์ที่ย้ายข้ามช่องยังถูกใช้อยู่ ห้ามลบ
+    // ไฟล์ที่ย้ายข้ามช่องยังถูกใช้อยู่ ห้ามลบ · รูปในสไลด์ที่เอาออกลบด้วย
+    await removeObjects(oldPathsToDelete({ ...cur, docPaths: docPaths(parseSlideDoc(cur.doc)) }, { ...d, docPaths: newDocPaths }));
     await logAudit({ entity: "signage_media", entityId: id, entityRef: d.name, action: "update", byEmail: email, summary: `แก้ไขสื่อ "${d.name}"` });
     publish();
     return { ok: true, id };

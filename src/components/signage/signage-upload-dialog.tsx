@@ -79,7 +79,7 @@ export function SignageUploadDialog({
   const labels = useMemo(() => weekLabels(data.weekStarts), [data.weekStarts]);
   const editing = open?.mode === "edit" ? open.media : null;
 
-  const [kind, setKind] = useState<"file" | "web">("file");
+  const [kind, setKind] = useState<"file" | "web" | "text">("file");
   const [slots, setSlots] = useState<Record<SlotKey, Slot | null>>({ land: null, port: null });
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);

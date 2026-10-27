@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   type FileMeta, type MediaInputLike, isHHMM, isPosId, isSafeStoragePath, isThumbPath, oldPathsToDelete, validateFileMeta, validateHours, validateMediaInput,
 } from "./signage-validate";
+import { templateDoc } from "./slide-templates.pure";
 
 const meta = (o: Partial<FileMeta> = {}): FileMeta => ({ width: 1920, height: 1080, bytes: 1000, durationSec: null, mime: "image/png", ...o });
 
@@ -102,4 +103,20 @@ test("oldPathsToDelete: สลับช่อง/ไฟล์เดียวก�
 
 test("isPosId", () => {
   assert.ok(isPosId(1) && !isPosId(0) && !isPosId(-1) && !isPosId(1.5) && !isPosId("1") && !isPosId(NaN));
+});
+
+test("validateMediaInput: สื่อข้อความต้องมีเอกสารที่ถูกต้องและระยะเวลา", () => {
+  const text = (o: Partial<MediaInputLike> = {}) => base({ kind: "text", landPath: null, landMeta: null, doc: templateDoc("notice"), durationSec: 15, ...o });
+  assert.deepEqual(validateMediaInput(text()), {});
+  assert.ok(validateMediaInput(text({ doc: undefined })).doc);
+  assert.ok(validateMediaInput(text({ doc: { v: 9 } })).doc);
+  const bad = templateDoc("notice");
+  (bad.layers[1] as { color: string }).color = "red";
+  assert.ok(validateMediaInput(text({ doc: bad })).doc);
+  assert.ok(validateMediaInput(text({ durationSec: null })).durationSec);
+});
+
+test("oldPathsToDelete: รูปในสไลด์ที่เอาออกถูกลบ · ที่ยังใช้อยู่เก็บไว้", () => {
+  const o = { landPath: null, portPath: null, docPaths: ["signage/media/a.png", "signage/media/b.png"] };
+  assert.deepEqual(oldPathsToDelete(o, { landPath: null, portPath: null, docPaths: ["signage/media/b.png"] }), ["signage/media/a.png"]);
 });

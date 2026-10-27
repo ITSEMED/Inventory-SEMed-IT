@@ -1,3 +1,4 @@
+import { templateDoc } from "./slide-templates.pure";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -94,4 +95,16 @@ test("interpretSignResult: ไฟล์เดียวหาย (signedUrl null)
   assert.deepEqual(r.urls, { a: "u" });
   assert.deepEqual(missingSignedPaths([{ kind: "video", path: "a" }, { kind: "image", path: "b" }], r.urls), ["b"]);
   assert.notEqual(computeManifestEtag({}, [1, 2], 1), computeManifestEtag({}, [1], 1));
+});
+
+test("toMediaLite/toManifestItemBase: สื่อข้อความขึ้นได้ทุกแนว ไม่มี path ส่งเอกสารไปด้วย", () => {
+  const doc = templateDoc("notice");
+  const row = { id: 9, kind: "text", landPath: null, portPath: null, startsOn: new Date("2026-10-01T00:00:00Z"), endsOn: null, targetMode: "all", sortOrder: 0, targets: [] };
+  const lite = toMediaLite(row);
+  assert.equal(lite.kind, "text");
+  assert.equal(lite.hasLand && lite.hasPort, true);
+  const it = toManifestItemBase({ id: 9, name: "t", kind: "text", url: null, durationSec: 15, repeatCount: 1, schedule: null, landPath: null, portPath: null, landMeta: null, portMeta: null, doc }, "port_right");
+  assert.equal(it.kind, "text");
+  assert.equal(it.path, null);
+  assert.deepEqual(it.doc, doc);
 });

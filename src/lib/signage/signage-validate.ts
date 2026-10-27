@@ -1,6 +1,7 @@
 // ตรวจอินพุตของจอประชาสัมพันธ์ (pure — ใช้ทั้งฟอร์มฝั่ง client และ guard ฝั่ง server ซ้ำ)
 // ข้อความเป็นภาษาไทยพร้อมแสดงใต้ช่อง
 import { type Schedule, validateSchedule } from "./schedule.pure";
+import { parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 
 export type FileMeta = { width: number; height: number; bytes: number; durationSec: number | null; mime: string };
 
@@ -31,7 +32,7 @@ export function validateFileMeta(meta: FileMeta, slot: "land" | "port"): string 
 
 export type MediaInputLike = {
   name: string;
-  kind: "file" | "web";
+  kind: "file" | "web" | "text";
   landPath?: string | null;
   portPath?: string | null;
   landMeta?: FileMeta | null;
@@ -42,6 +43,8 @@ export type MediaInputLike = {
   repeatCount?: number;
   /** ภาพย่อสำหรับหลังบ้าน (ไม่มีได้) */
   thumbPath?: string | null;
+  /** เอกสารสไลด์ (เฉพาะ kind=text) — ค่าดิบจาก client ตรวจด้วย parseSlideDoc + validateSlideDoc */
+  doc?: unknown;
   /** กฎเวลาฉายในวัน — null/ไม่ส่ง = ทั้งวัน */
   schedule?: Schedule | null;
   startsOn: string;
@@ -98,6 +101,15 @@ export function validateMediaInput(input: MediaInputLike): Record<string, string
         if (m) e.port = m;
       }
     }
+  } else if (input.kind === "text") {
+    const doc = parseSlideDoc(input.doc);
+    if (!doc) e.doc = "สไลด์ไม่ถูกต้อง";
+    else {
+      const m = validateSlideDoc(doc);
+      if (m) e.doc = m;
+    }
+    // สไลด์ไม่มีความยาวในตัว — ต้องกำหนดระยะเวลาแสดงเสมอ
+    if (input.durationSec === null || input.durationSec === undefined) e.durationSec = "ใส่ระยะเวลาแสดง (วินาที)";
   } else {
     e.kind = "ชนิดสื่อไม่ถูกต้อง";
   }
@@ -161,11 +173,11 @@ export function isPosId(x: unknown): x is number {
  * (ไฟล์ที่ย้ายข้ามช่อง land↔port ยังถูกใช้อยู่ ห้ามลบ)
  */
 export function oldPathsToDelete(
-  old: { landPath: string | null; portPath: string | null; thumbPath?: string | null },
-  next: { landPath: string | null; portPath: string | null; thumbPath?: string | null },
+  old: { landPath: string | null; portPath: string | null; thumbPath?: string | null; docPaths?: string[] },
+  next: { landPath: string | null; portPath: string | null; thumbPath?: string | null; docPaths?: string[] },
 ): string[] {
-  const keep = new Set([next.landPath, next.portPath, next.thumbPath].filter((p): p is string => !!p));
-  return [...new Set([old.landPath, old.portPath, old.thumbPath].filter((p): p is string => !!p && !keep.has(p)))];
+  const keep = new Set([next.landPath, next.portPath, next.thumbPath, ...(next.docPaths ?? [])].filter((p): p is string => !!p));
+  return [...new Set([old.landPath, old.portPath, old.thumbPath, ...(old.docPaths ?? [])].filter((p): p is string => !!p && !keep.has(p)))];
 }
 
 /** ภาพย่อที่รับได้: JPEG ใต้ prefix ของสื่อ (เบราว์เซอร์สร้างเองตอนอัปโหลด) */

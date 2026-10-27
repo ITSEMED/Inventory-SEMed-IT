@@ -5755,8 +5755,10 @@ model SignageSiteConfig {
 model SignageMedia {
   id             Int       @id @default(autoincrement())
   name           String    @db.VarChar(120)
-  /// file | web
+  /// file | web | text
   kind           String    @db.VarChar(8)
+  /// เอกสารสไลด์ข้อความ (slide-doc.pure.ts) — เฉพาะ kind=text · รูปในเอกสารลบตามสื่อเสมอ
+  doc            Json?
   landPath       String?   @map("land_path")
   portPath       String?   @map("port_path")
   landMeta       Json?     @map("land_meta")

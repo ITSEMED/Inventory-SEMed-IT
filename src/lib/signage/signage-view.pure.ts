@@ -118,12 +118,12 @@ export function daysLabel(days: number[]): string {
 export const WEEK_BUTTONS: { day: number; label: string }[] = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ day: d, label: TH_DAY[d] }));
 
 type MediaLikeRow = {
-  id: number; kind: "file" | "web"; landPath: string | null; portPath: string | null;
+  id: number; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null;
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };
 export function toLite(m: MediaLikeRow): MediaLite {
-  const web = m.kind === "web";
+  const web = m.kind !== "file"; // เว็บ/สไลด์ข้อความขึ้นได้ทุกแนว
   return {
     id: m.id, kind: m.kind, hasLand: web || m.landPath !== null, hasPort: web || m.portPath !== null,
     startsOn: m.startsOn, endsOn: m.endsOn, targetMode: m.targetMode, siteIds: m.siteIds, screenIds: m.screenIds, sortOrder: m.sortOrder,
@@ -141,13 +141,13 @@ export function targetScreens<S extends ScreenLite>(
 }
 /** สื่อจะขึ้นกี่จอ และข้ามกี่จอเพราะไม่มีไฟล์แนวนั้น (กติกาเดียวกับ mediaForScreen) */
 export function playCount(
-  t: { kind: "file" | "web"; hasLand: boolean; hasPort: boolean; targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[] },
+  t: { kind: "file" | "web" | "text"; hasLand: boolean; hasPort: boolean; targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[] },
   screens: ScreenLite[],
 ): { total: number; plays: number; land: number; port: number; skipLand: number; skipPort: number } {
   const tg = targetScreens(t, screens);
   const port = tg.filter((s) => isPortrait(s.orientation)).length;
   const land = tg.length - port;
-  const web = t.kind === "web";
+  const web = t.kind !== "file";
   const skipLand = web || t.hasLand ? 0 : land;
   const skipPort = web || t.hasPort ? 0 : port;
   return { total: tg.length, plays: tg.length - skipLand - skipPort, land, port, skipLand, skipPort };

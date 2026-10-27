@@ -11,6 +11,7 @@ import { formatCurrency, thTodayDate } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
+import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -490,9 +491,9 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     else if (kind === "signage_screen") await prisma.signageScreen.delete({ where: { id } });
     // สื่อ: cascade ลบ target — ไฟล์ภาพ/วิดีโอแนวนอน-แนวตั้งใน Storage ต้อง purgeMedia เอง
     else if (kind === "signage_media") {
-      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true, thumbPath: true } });
+      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true, thumbPath: true, doc: true } });
       await prisma.signageMedia.delete({ where: { id } });
-      await purgeMedia([m?.landPath, m?.portPath, m?.thumbPath]);
+      await purgeMedia([m?.landPath, m?.portPath, m?.thumbPath, ...docPaths(parseSlideDoc(m?.doc))]);
     }
     // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
     else if (kind === "expense") await prisma.expense.delete({ where: { id } });

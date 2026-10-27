@@ -8,6 +8,7 @@ import {
 } from "./signage.pure";
 import { resolveHours, toMediaLite } from "./signage-server.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
+import { type SlideDoc, docPaths, parseSlideDoc } from "./slide-doc.pure";
 import { activeOverrideFilter, overrideUrlForScreen } from "./signage-server";
 
 export const SIGNAGE_WEEKS = 11;
@@ -22,10 +23,12 @@ export type SignageScreenRow = {
   reloadRequestedAt: string | null;
 };
 export type SignageMediaRow = {
-  id: number; name: string; kind: "file" | "web"; landPath: string | null; portPath: string | null;
+  id: number; name: string; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null;
   landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null; repeatCount: number;
   thumbPath: string | null; thumbUrl: string | null; // ภาพย่อ (null = สื่อเก่า/เว็บ → ใช้สี)
   schedule: Schedule | null; // กฎเวลาฉาย (null = ทั้งวัน)
+  doc: SlideDoc | null; // สไลด์ข้อความ (kind=text)
+  docUrls: Record<string, string>; // URL เซ็นของรูปในสไลด์ (วาดภาพย่อ/แก้ไข)
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };
@@ -119,6 +122,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
   const signed = await getSignedUrls([
     ...configs.flatMap((c) => (c.idleLogoPath ? [c.idleLogoPath] : [])),
     ...mediaRows.flatMap((m) => (m.thumbPath ? [m.thumbPath] : [])),
+    ...mediaRows.flatMap((m) => (m.kind === "text" ? docPaths(parseSlideDoc(m.doc)) : [])),
   ]);
   const screenLite = screens.map((s) => ({ id: s.id, siteId: s.siteId, orientation: s.orientation }));
   const branches: SignageBranch[] = sites.map((st) => {
@@ -131,8 +135,11 @@ export async function loadSignagePage(): Promise<SignagePageData> {
   });
 
   const media: SignageMediaRow[] = mediaRows
-    .map((m) => ({
-      id: m.id, name: m.name, kind: (m.kind === "web" ? "web" : "file") as "file" | "web",
+    .map((m) => {
+      const doc = m.kind === "text" ? parseSlideDoc(m.doc) : null;
+      return {
+      id: m.id, name: m.name, kind: (m.kind === "web" || m.kind === "text" ? m.kind : "file") as SignageMediaRow["kind"],
+      doc, docUrls: Object.fromEntries(docPaths(doc).flatMap((p) => (signed[p] ? [[p, signed[p]]] : []))),
       landPath: m.landPath, portPath: m.portPath, landMeta: m.landMeta, portMeta: m.portMeta, url: m.url,
       durationSec: m.durationSec, repeatCount: m.repeatCount,
       thumbPath: m.thumbPath, thumbUrl: m.thumbPath ? signed[m.thumbPath] ?? null : null, schedule: parseSchedule(m.schedule), startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
@@ -140,7 +147,8 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
       screenIds: m.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])),
       sortOrder: m.sortOrder,
-    }))
+      };
+    })
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
   return {
