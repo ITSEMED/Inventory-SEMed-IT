@@ -1,0 +1,510 @@
+<title>จอประชาสัมพันธ์ — ตัวแก้ไขสไลด์แบบมืออาชีพ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700;800;900&family=Noto+Serif+Thai:wght@400;600;700;800&family=Sarabun:ital,wght@0,300;0,400;0,600;0,700;0,800;1,400;1,700&family=Kanit:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700&family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700&family=Mitr:wght@300;400;500;600;700&display=swap">
+<style>
+/* mockup ตัวแก้ไขสไลด์ (2569-10-27 ดึก) — ผู้ใช้ขอ "ครบที่สุด แบบ Word / Photoshop / Illustrator"
+   โครง: เอกสาร = พื้นหลัง + ชั้น (ข้อความ / รูป-โลโก้) · ขนาดอ้างอิง 1920×1080 (จอตั้ง 1080×1920) หน่วยพิกเซล
+   ตำแหน่ง/ขนาด/หมุน เก็บแยกต่อแนวจอ · รูปแบบตัวอักษรใช้ร่วมกันทั้งสองแนว
+   หน้าเล่นทีวีวาดเอกสารเดียวกันที่ขนาดอ้างอิงแล้วย่อ/ขยายทั้งก้อน (transform: scale) จึงตรงกับที่เห็นในตัวแก้ไขทุกพิกเซล
+   เส้นขอบตัวอักษร = ชั้นซ้อนใต้ด้วย -webkit-text-stroke (ใช้ได้บน WebView ทีวีเก่า) ไม่บังตัวอักษร · ข้อมูลสมมติ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; overflow: hidden; }
+/*__NX_THEME__*/
+[hidden] { display: none !important; }
+.nasx { height: 100dvh; }
+/* ── โครงตัวแก้ไข ── */
+.ed { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.ed-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--nx-line); background: var(--nx-surface); }
+.ed-top h1 { margin: 0 auto 0 4px; font-size: 16px; font-weight: 500; white-space: nowrap; }
+.ed-top .grp { display: flex; gap: 6px; align-items: center; }
+.nasx .ib { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.nasx .ib:hover:not(:disabled) { background: rgb(var(--nx-w) / .08); }
+.nasx .ib:disabled { opacity: .4; }
+.nasx .ib[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nasx .go { min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; font-size: 14.5px; border: 0; }
+.ed-body { display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px; min-height: 0; }
+.ed-left, .ed-right { overflow: auto; background: var(--nx-surface); min-height: 0; }
+.ed-left { border-right: 1px solid var(--nx-line); padding: 12px; display: grid; align-content: start; gap: 14px; }
+.ed-right { border-left: 1px solid var(--nx-line); }
+.ed-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: repeating-conic-gradient(rgb(var(--nx-w) / .05) 0 25%, transparent 0 50%) 0 0 / 22px 22px; }
+.ed-zoom { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 14px; background: var(--nx-surface); border: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-soft); z-index: 5; }
+.ed-hint { position: absolute; right: 12px; bottom: 12px; font-size: 13px; color: var(--nx-muted); background: var(--nx-surface); border: 1px solid var(--nx-line); padding: 8px 12px; border-radius: 12px; z-index: 5; max-width: 420px; }
+@media (max-width: 1180px) { .ed-body { grid-template-columns: 200px minmax(0, 1fr) 300px; } }
+@media (max-width: 900px) {
+  body { overflow: auto; } .nasx { height: auto; }
+  .ed-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 44dvh auto auto; }
+  .ed-stage { order: -1; position: sticky; top: 0; z-index: 4; }
+  .ed-left { border-right: 0; border-bottom: 1px solid var(--nx-line); }
+  .ed-right { border-left: 0; }
+  .ed-hint { display: none; }
+}
+.sec-h { font-size: 13px; font-weight: 500; color: var(--nx-muted); margin: 0 0 6px; letter-spacing: .02em; }
+/* แบบเริ่มต้น */
+.tplg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.nasx .tplb { padding: 3px; border-radius: 10px; border: 1px solid var(--nx-line); background: none; display: grid; gap: 3px; font-size: 12.5px; color: var(--nx-soft); text-align: left; min-height: 44px; }
+.nasx .tplb[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: 0 0 0 1px var(--nx-text); color: var(--nx-text); }
+.tplb .thumb { aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; position: relative; }
+/* รายการชั้น */
+.layers { display: grid; gap: 4px; }
+.lyr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px; align-items: center; border-radius: 10px; border: 1px solid transparent; }
+.lyr.on { border-color: #3b82f6; background: rgb(59 130 246 / .1); }
+.nasx .lyr button { min-height: 44px; border: 0; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; }
+.nasx .lyr .nm { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-text); padding: 0 4px; }
+.lyr .ic { font-size: 15px; }
+.lyr.hid .nm { opacity: .45; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* แผงคุณสมบัติ */
+.pp { border-bottom: 1px solid var(--nx-line); }
+.nasx .pp > button.ph { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border: 0; background: none; color: var(--nx-text); font: inherit; font-size: 14px; font-weight: 500; }
+.pp > .pb { padding: 2px 16px 16px; display: grid; gap: 10px; }
+.pp.closed > .pb { display: none; }
+.pp .chev { transition: transform .15s; color: var(--nx-muted); } .pp.closed .chev { transform: rotate(-90deg); }
+.f { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13.5px; color: var(--nx-soft); }
+.f.full { grid-template-columns: minmax(0, 1fr); }
+.num { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 8px; align-items: center; }
+.nasx .num input[type="number"], .nasx .inp, .nasx select.inp, .nasx textarea.inp { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.nasx textarea.inp { min-height: 88px; padding: 10px; resize: vertical; line-height: 1.5; }
+input[type="range"] { width: 100%; min-height: 44px; accent-color: #3b82f6; margin: 0; }
+.xy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.xy label { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 4px; font-size: 13px; color: var(--nx-muted); }
+.tb { display: flex; flex-wrap: wrap; gap: 4px; }
+.nasx .tb button { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14px; display: grid; place-items: center; }
+.nasx .tb button[aria-pressed="true"] { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.tgl { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--nx-text); }
+.nasx .sw { position: relative; width: 56px; height: 44px; border: 0; background: none; flex: none; }
+.nasx .sw::before { content: ""; position: absolute; left: 2px; top: 7px; width: 52px; height: 30px; border-radius: 99px; background: rgb(var(--nx-w) / .18); transition: background .15s; }
+.nasx .sw::after { content: ""; position: absolute; top: 10px; left: 5px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+.nasx .sw[aria-checked="true"]::before { background: #3b82f6; } .nasx .sw[aria-checked="true"]::after { transform: translateX(22px); }
+.sw-wrap { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; }
+.nasx .chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; border-radius: 10px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; width: 100%; }
+.chip i { width: 30px; height: 30px; border-radius: 7px; flex: none; background-image: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%); background-size: 100% 100%, 10px 10px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.empty { padding: 18px 16px; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+/* ── ผืนงาน ── */
+.cv-wrap { position: absolute; inset: 0; display: grid; place-items: center; }
+.doc { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .2), 0 20px 60px rgb(0 0 0 / .35); }
+.lay { position: absolute; transform-origin: 50% 50%; }
+.lay.hidden { display: none; }
+.tx { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tx .stk { position: absolute; inset: 0; color: transparent; pointer-events: none; }
+.tx .fil { position: relative; }
+.lay img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; }
+.tx[contenteditable="true"] { outline: none; cursor: text; }
+/* กรอบเลือก + มือจับ (ขนาดมือจับคงที่บนหน้าจอ: หารด้วยสเกลของผืนงาน) */
+.sel { position: absolute; pointer-events: none; outline: calc(2px / var(--s)) solid #3b82f6; transform-origin: 50% 50%; z-index: 20; }
+.sel .h { position: absolute; width: calc(14px / var(--s)); height: calc(14px / var(--s)); background: #fff; border: calc(2px / var(--s)) solid #3b82f6; border-radius: calc(3px / var(--s)); pointer-events: auto; box-sizing: border-box; }
+.sel .h.e { right: calc(-7px / var(--s)); top: 50%; translate: 0 -50%; cursor: ew-resize; }
+.sel .h.w { left: calc(-7px / var(--s)); top: 50%; translate: 0 -50%; cursor: ew-resize; }
+.sel .h.se { right: calc(-7px / var(--s)); bottom: calc(-7px / var(--s)); cursor: nwse-resize; }
+.sel .h.nw { left: calc(-7px / var(--s)); top: calc(-7px / var(--s)); cursor: nwse-resize; }
+.sel .h.r { left: 50%; top: calc(-40px / var(--s)); translate: -50% 0; border-radius: 50%; cursor: grab; }
+.sel .h.r::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(2px / var(--s)); height: calc(26px / var(--s)); background: #3b82f6; translate: -50% 0; }
+.sel .tag { position: absolute; left: 0; top: calc(-30px / var(--s)); font: 500 calc(12.5px / var(--s)) "Geist", sans-serif; color: #fff; background: #3b82f6; padding: calc(3px / var(--s)) calc(7px / var(--s)); border-radius: calc(5px / var(--s)); white-space: nowrap; }
+.hov { position: absolute; pointer-events: none; outline: calc(1.5px / var(--s)) dashed #3b82f6; z-index: 19; }
+.guide { position: absolute; background: #ff2fa3; z-index: 21; pointer-events: none; }
+.guide.v { top: 0; bottom: 0; width: calc(1.5px / var(--s)); } .guide.h { left: 0; right: 0; height: calc(1.5px / var(--s)); }
+/* ── ถาดสี ── */
+.cp { position: fixed; z-index: 60; width: 280px; padding: 12px; border-radius: 16px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: 0 18px 50px rgb(0 0 0 / .4); display: grid; gap: 10px; }
+.cp-sv { position: relative; height: 170px; border-radius: 10px; cursor: crosshair; touch-action: none; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--hue) 100% 50%)); }
+.cp-sv i { position: absolute; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); translate: -50% -50%; pointer-events: none; }
+.cp-hue { -webkit-appearance: none; appearance: none; height: 14px; border-radius: 99px; background: linear-gradient(to right, red, #ff0, lime, cyan, blue, #f0f, red); min-height: 14px !important; }
+.cp-a { -webkit-appearance: none; appearance: none; height: 14px; border-radius: 99px; min-height: 14px !important; background: linear-gradient(to right, transparent, var(--solid)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+.cp-hue::-webkit-slider-thumb, .cp-a::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .35); }
+.cp-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 64px 44px; gap: 6px; align-items: center; }
+.cp-now { width: 44px; height: 44px; border-radius: 10px; background-image: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%); background-size: 100% 100%, 10px 10px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); }
+.cp-sws { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.nasx .cp-sws button { aspect-ratio: 1; min-height: 28px; border-radius: 7px; border: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); background-image: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%); background-size: 100% 100%, 8px 8px; }
+.cp small { font-size: 12.5px; color: var(--nx-muted); }
+</style>
+
+<div class="nasx" id="root">
+<div class="ed">
+  <div class="ed-top">
+    <h1>แต่งสไลด์ · ต้อนรับคณะผู้เยี่ยมชม</h1>
+    <div class="grp" role="group" aria-label="แก้ไข">
+      <button type="button" class="ib" id="undo" title="เลิกทำ (Ctrl+Z)" aria-label="เลิกทำ">↶</button>
+      <button type="button" class="ib" id="redo" title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ">↷</button>
+    </div>
+    <div class="grp" role="group" aria-label="แนวจอ"><button type="button" class="ib" data-ori="land" aria-pressed="true">▭ จอนอน</button><button type="button" class="ib" data-ori="port" aria-pressed="false">▯ จอตั้ง</button></div>
+    <div class="grp" role="group" aria-label="โหมดสี"><button type="button" class="ib" data-th="light" aria-pressed="false" aria-label="โหมดสว่าง">☀</button><button type="button" class="ib" data-th="dark" aria-pressed="true" aria-label="โหมดมืด">☾</button></div>
+    <button type="button" class="ib" id="copyLayout" title="คัดลอกตำแหน่งจากอีกแนวจอ">⇄ ใช้ตำแหน่งจากอีกแนว</button>
+    <button type="button" class="go">เสร็จ</button>
+  </div>
+  <div class="ed-body">
+    <aside class="ed-left" aria-label="แบบและชั้น">
+      <div><p class="sec-h">แบบเริ่มต้น</p><div class="tplg" id="tpls"></div></div>
+      <div>
+        <p class="sec-h">เพิ่ม</p>
+        <div class="row2"><button type="button" class="ib" id="addText">＋ ข้อความ</button><button type="button" class="ib" id="addLogo">＋ โลโก้ / รูป</button></div>
+      </div>
+      <div><p class="sec-h">ชั้น (บนสุดอยู่บน)</p><div class="layers" id="layers"></div></div>
+    </aside>
+    <div class="ed-stage" id="stage">
+      <div class="cv-wrap"><div class="doc" id="doc"></div></div>
+      <div class="ed-zoom"><button type="button" class="ib" id="zout" aria-label="ย่อ">−</button><span id="zl">พอดีจอ</span><button type="button" class="ib" id="zin" aria-label="ขยาย">＋</button><button type="button" class="ib" id="zfit">พอดี</button></div>
+      <div class="ed-hint">ลาก = ย้าย · มือจับข้าง = ความกว้าง · มุม = ขยายทั้งชิ้น · วงกลมบน = หมุน (Shift = ทีละ 15°) · ดับเบิลคลิก = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
+    </div>
+    <aside class="ed-right" aria-label="คุณสมบัติ" id="props"></aside>
+  </div>
+</div>
+<div class="cp" id="cp" hidden role="dialog" aria-label="เลือกสี"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const REF = { land: [1920, 1080], port: [1080, 1920] };
+const FONTS = [["Noto Sans Thai", "Noto Sans Thai"], ["Noto Serif Thai", "Noto Serif Thai (มีเชิง)"], ["Sarabun", "Sarabun"], ["Kanit", "Kanit"], ["Prompt", "Prompt"], ["Mitr", "Mitr"]];
+const BRAND = ["#2f7d4a", "#3e5122", "#6aa431", "#e2b84a", "#e0902a", "#b3121b", "#1d3a6b", "#141414", "#ffffff", "#f4f1e6", "#5b5b5b", "#0f9d58", "#1d4ed8", "#ffcc1a", "#dff3ea", "#00000000"];
+let recent = [];
+const svg = (s) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const IMG = {
+  hosp: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60"><rect x="4" y="6" width="48" height="48" rx="12" fill="#2f9d4f"/><path d="M22 16h12v10h10v12H34v10H22V38H12V26h10z" fill="#fff"/><text x="62" y="42" font-family="Arial" font-weight="700" font-size="30" fill="#2f9d4f">SE</text><text x="104" y="42" font-family="Arial" font-weight="700" font-size="30" fill="#e0902a">Med</text></svg>`),
+  guest: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80"><path d="M10 70L40 10h24L34 70z" fill="#0f9d58"/><text x="70" y="62" font-family="Arial Black,Arial" font-weight="900" font-style="italic" font-size="52" fill="#0f9d58">SAMPLE</text></svg>`),
+  partner: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><rect x="2" y="8" width="196" height="44" rx="22" fill="#1d4ed8"/><text x="100" y="38" text-anchor="middle" font-family="Arial" font-weight="700" font-size="22" fill="#fff">PARTNER</text></svg>`),
+};
+const SWOOSH = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cpath d='M0 0H230C150 70 70 180 0 300Z' fill='%23236b16'/%3E%3Cpath d='M0 0H300C200 80 100 210 0 360Z' fill='%236aa431' opacity='.6'/%3E%3Cpath d='M0 0H360C240 90 120 230 0 400Z' fill='%23a9cf6f' opacity='.35'/%3E%3Cpath d='M0 330C80 200 170 90 300 0' fill='none' stroke='%23fff' stroke-width='5' opacity='.9'/%3E%3C/svg%3E")`;
+const SWOOSH2 = SWOOSH.replace("viewBox='0 0 400 400'%3E", "viewBox='0 0 400 400'%3E%3Cg transform='rotate(180 200 200)'%3E").replace("%3C/svg%3E", "%3C/g%3E%3C/svg%3E");
+
+/* ── ค่าเริ่มต้นของชั้น ── */
+let seq = 1;
+const TXT = (o) => ({
+  id: seq++, type: "text", name: o.name ?? "ข้อความ", hidden: false, locked: false, text: o.text ?? "ข้อความ",
+  font: o.font ?? "Noto Sans Thai", size: o.size ?? 64, weight: o.weight ?? 700, italic: false, underline: false,
+  align: o.align ?? "center", lh: o.lh ?? 1.3, ls: 0, color: o.color ?? "#3e5122", opacity: 100,
+  stroke: { on: !!o.stroke, w: o.stroke?.w ?? 4, color: o.stroke?.color ?? "#ffffff" },
+  shadow: { on: !!o.shadow, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000", ...(o.shadow ?? {}) },
+  box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24 },
+  land: o.land, port: o.port,
+});
+const IMGL = (o) => ({ id: seq++, type: "image", name: o.name, hidden: false, locked: false, src: o.src, opacity: 100,
+  stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" }, land: o.land, port: o.port });
+const P = (x, y, w, r = 0) => ({ x, y, w, r });
+
+/* ── แบบเริ่มต้น (template) = พื้นหลัง + ชุดชั้น ── */
+const TEMPLATES = {
+  guest: { n: "ต้อนรับลูกค้า", bg: { kind: "tpl", css: `${SWOOSH} left top / 62vmin 62vmin no-repeat, ${SWOOSH2} right bottom / 62vmin 62vmin no-repeat, linear-gradient(180deg, #fdfdf8 0%, #eceddc 50%, #d4d7b9 100%)` }, layers: () => [
+    IMGL({ name: "โลโก้โรงพยาบาล", src: IMG.hosp, land: P(1530, 50, 330), port: P(560, 60, 460) }),
+    TXT({ name: "หัว", text: "โรงพยาบาลซีเมด ลีฟวิ่งแคร์", size: 76, weight: 800, land: P(360, 150, 1200), port: P(60, 520, 960) }),
+    TXT({ name: "ยินดีต้อนรับ", text: "ยินดีต้อนรับ", size: 58, land: P(560, 250, 800), port: P(140, 620, 800) }),
+    IMGL({ name: "โลโก้ลูกค้า", src: IMG.guest, land: P(660, 390, 600), port: P(140, 820, 800) }),
+    TXT({ name: "ชื่อบริษัท", text: "บริษัท ตัวอย่างอุตสาหกรรม จำกัด", size: 72, color: "#5b5b5b", land: P(260, 680, 1400), port: P(60, 1150, 960) }),
+    TXT({ name: "ข้อความโอกาส", text: "ในโอกาสเยี่ยมชม\nอาคารโรงพยาบาลซีเมด ลีฟวิ่งแคร์\nและห้องปฏิบัติการทางการแพทย์ ด้วยความยินดียิ่ง", size: 44, lh: 1.35, land: P(360, 790, 1200), port: P(60, 1400, 960) }),
+  ] },
+  urgent: { n: "ประกาศด่วน", bg: { kind: "tpl", css: `repeating-linear-gradient(-45deg, rgb(255 255 255 / .06) 0 32px, transparent 32px 64px), #b3121b` }, layers: () => [
+    TXT({ name: "ป้าย", text: "! ประกาศด่วน", size: 40, weight: 800, color: "#b3121b", align: "center", land: P(90, 80, 420), port: P(70, 90, 520) }),
+    TXT({ name: "หัวเรื่อง", text: "ไฟฟ้าดับชั่วคราว อาคาร 115", size: 120, weight: 800, color: "#ffffff", align: "left", lh: 1.12, shadow: { y: 6, blur: 18, alpha: 40 }, land: P(90, 330, 1600), port: P(70, 640, 940) }),
+    TXT({ name: "เนื้อหา", text: "กรุณาใช้บันไดหนีไฟ งดใช้ลิฟต์\nเจ้าหน้าที่กำลังแก้ไข", size: 56, weight: 500, color: "#ffffff", align: "left", land: P(90, 610, 1500), port: P(70, 1180, 940) }),
+    IMGL({ name: "โลโก้โรงพยาบาล", src: IMG.hosp, land: P(90, 940, 260), port: P(70, 1760, 300) }),
+  ] },
+  notice: { n: "ประกาศทั่วไป", bg: { kind: "tpl", css: `radial-gradient(120% 90% at 100% 0%, #2f7d4a 0%, #14432a 55%, #0b2a1a 100%)` }, layers: () => [
+    IMGL({ name: "โลโก้โรงพยาบาล", src: IMG.hosp, land: P(90, 70, 300), port: P(70, 80, 380) }),
+    TXT({ name: "หัวเรื่อง", text: "เปิดรับบริจาคโลหิต", size: 110, weight: 800, color: "#f3f7f1", align: "left", land: P(90, 360, 1500), port: P(70, 700, 940) }),
+    TXT({ name: "เนื้อหา", text: "ทุกวันพุธ 09:00–15:00 น.\nชั้น 1 อาคาร 115", size: 54, weight: 400, color: "#d7e6d9", align: "left", land: P(90, 560, 1400), port: P(70, 1000, 940) }),
+  ] },
+  closed: { n: "งดบริการ", bg: { kind: "tpl", css: `repeating-linear-gradient(-45deg, #141414 0 36px, #ffcc1a 36px 72px) left bottom / 100% 56px no-repeat, #ffcc1a` }, layers: () => [
+    TXT({ name: "หัวเรื่อง", text: "งดจ่ายยาช่วงพักกลางวัน", size: 110, weight: 800, color: "#141414", align: "left", land: P(90, 330, 1700), port: P(70, 700, 940) }),
+    TXT({ name: "เนื้อหา", text: "ห้องยาปิด 12:00–13:00 น.\nขออภัยในความไม่สะดวก", size: 54, weight: 500, color: "#141414", align: "left", land: P(90, 560, 1500), port: P(70, 1060, 940) }),
+  ] },
+  welcome: { n: "ต้อนรับ (ทางการ)", bg: { kind: "tpl", css: `radial-gradient(90% 70% at 50% 30%, #1d3a6b 0%, #0c1a33 70%)` }, layers: () => [
+    TXT({ name: "WELCOME", text: "W E L C O M E", size: 34, weight: 500, color: "#d8b56a", land: P(560, 330, 800), port: P(140, 640, 800) }),
+    TXT({ name: "หัวเรื่อง", text: "ยินดีต้อนรับคณะผู้เยี่ยมชม", size: 104, font: "Noto Serif Thai", weight: 700, color: "#f5f1e6", land: P(260, 400, 1400), port: P(60, 720, 960) }),
+    TXT({ name: "เนื้อหา", text: "กระทรวงสาธารณสุข\n28 ตุลาคม 2569", size: 48, weight: 400, color: "#cfd6e6", land: P(460, 620, 1000), port: P(90, 1080, 900) }),
+  ] },
+  hours: { n: "เวลาทำการ", bg: { kind: "tpl", css: `#f4f6f2` }, layers: () => [
+    TXT({ name: "หัวเรื่อง", text: "เวลาทำการช่วงวันหยุด", size: 92, weight: 700, color: "#1c5a34", align: "left", land: P(180, 320, 1560), port: P(90, 640, 900) }),
+    TXT({ name: "ตาราง", text: "อา. 2 พ.ย.   08:00–16:00\nจ. 3 พ.ย.    หยุดทำการ", size: 60, weight: 500, color: "#13261b", align: "left", lh: 1.5, land: P(180, 500, 1560), port: P(90, 900, 900) }),
+  ] },
+  health: { n: "สาระสุขภาพ", bg: { kind: "tpl", css: `radial-gradient(circle at 92% 8%, #b9e6d3 0 28%, transparent 28.2%), radial-gradient(circle at 4% 104%, #fff3c4 0 16%, transparent 16.2%), #dff3ea` }, layers: () => [
+    TXT({ name: "ป้าย", text: "สาระสุขภาพ", size: 36, weight: 600, color: "#dff3ea", box: true, land: P(90, 260, 300), port: P(70, 560, 360) }),
+    TXT({ name: "หัวเรื่อง", text: "ล้างมือ 7 ขั้นตอน", size: 110, weight: 800, color: "#10372a", align: "left", land: P(90, 360, 1500), port: P(70, 680, 940) }),
+    TXT({ name: "เนื้อหา", text: "ใช้เวลาอย่างน้อย 20 วินาที\nลดการติดเชื้อได้ถึง 50%", size: 54, weight: 400, color: "#24564a", align: "left", land: P(90, 560, 1400), port: P(70, 980, 940) }),
+  ] },
+};
+// ป้าย "สาระสุขภาพ" ใช้กล่องพื้นหลัง
+function tplDoc(k) {
+  const t = TEMPLATES[k]; const layers = t.layers();
+  layers.forEach((l) => { if (l.type === "text" && l.name === "ป้าย" && k === "health") l.box = { on: true, color: "#10372a", alpha: 100, radius: 99, pad: 18 }; if (l.type === "text" && l.name === "ป้าย" && k === "urgent") l.box = { on: true, color: "#ffffff", alpha: 100, radius: 99, pad: 18 }; });
+  return { tpl: k, bg: JSON.parse(JSON.stringify(t.bg)), layers };
+}
+
+/* ── สถานะ + ประวัติ (เลิกทำ/ทำซ้ำ) ── */
+let D = tplDoc("guest"), ORI = "land", SEL = null, Z = null;
+const hist = [], fut = [];
+const snap = () => JSON.stringify({ D, seq });
+function commit() { hist.push(LAST); if (hist.length > 80) hist.shift(); fut.length = 0; LAST = snap(); btns(); }
+let LAST = snap();
+function restore(s) { const o = JSON.parse(s); D = o.D; seq = o.seq; LAST = s; if (!D.layers.some((l) => l.id === SEL)) SEL = null; renderAll(); }
+function undo() { if (!hist.length) return; fut.push(LAST); restore(hist.pop()); btns(); }
+function redo() { if (!fut.length) return; hist.push(LAST); restore(fut.pop()); btns(); }
+function btns() { $("undo").disabled = !hist.length; $("redo").disabled = !fut.length; }
+const L = (id) => D.layers.find((l) => l.id === id);
+
+/* ── วาดผืนงาน ── */
+const rgba = (hex, a) => { const h = hex.replace("#", ""); const n = parseInt(h.slice(0, 6), 16); const al = h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1; return `rgb(${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255} / ${((a ?? 100) / 100) * al})`; };
+function bgCss(bg) {
+  if (bg.kind === "tpl") return bg.css.replace(/62vmin 62vmin/g, `${Math.round(Math.min(...REF[ORI]) * .62)}px ${Math.round(Math.min(...REF[ORI]) * .62)}px`);
+  if (bg.kind === "solid") return bg.c1;
+  if (bg.kind === "grad") return `linear-gradient(${bg.angle}deg, ${bg.c1}, ${bg.c2})`;
+  return bg.c1;
+}
+function layerHtml(l) {
+  const p = l[ORI];
+  const base = `left:${p.x}px;top:${p.y}px;width:${p.w}px;transform:rotate(${p.r}deg);opacity:${l.opacity / 100};`;
+  if (l.type === "image") {
+    const f = [];
+    if (l.stroke.on) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) f.push(`drop-shadow(${(x * l.stroke.w).toFixed(1)}px ${(y * l.stroke.w).toFixed(1)}px 0 ${l.stroke.color})`);
+    if (l.shadow.on) f.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)})`);
+    return `<div class="lay${l.hidden ? " hidden" : ""}" data-id="${l.id}" style="${base}${f.length ? `filter:${f.join(" ")};` : ""}"><img src="${l.src}" alt=""></div>`;
+  }
+  const font = `font-family:'${l.font}';font-size:${l.size}px;font-weight:${l.weight};font-style:${l.italic ? "italic" : "normal"};text-decoration:${l.underline ? "underline" : "none"};line-height:${l.lh};letter-spacing:${l.ls / 100}em;text-align:${l.align};`;
+  const box = l.box.on ? `background:${rgba(l.box.color, l.box.alpha)};border-radius:${l.box.radius}px;padding:${l.box.pad}px;` : "";
+  const sh = l.shadow.on ? `text-shadow:${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)};` : "";
+  const stk = l.stroke.on ? `<span class="stk" aria-hidden="true" style="-webkit-text-stroke:${l.stroke.w * 2}px ${l.stroke.color};${l.box.on ? `padding:${l.box.pad}px;` : ""}${sh}">${esc(l.text)}</span>` : "";
+  return `<div class="lay${l.hidden ? " hidden" : ""}" data-id="${l.id}" style="${base}"><div class="tx" style="${font}${box}">${stk}<span class="fil" style="color:${rgba(l.color)};${l.stroke.on ? "" : sh}">${esc(l.text)}</span></div></div>`;
+}
+function scaleFit() { const st = $("stage").getBoundingClientRect(); const [w, h] = REF[ORI]; return Math.min((st.width - 48) / w, (st.height - 48) / h); }
+function renderDoc() {
+  const [w, h] = REF[ORI]; const s = Z ?? scaleFit();
+  const doc = $("doc"); doc.style.width = w + "px"; doc.style.height = h + "px"; doc.style.background = bgCss(D.bg);
+  const st = $("stage").getBoundingClientRect();
+  doc.style.transform = `translate(${(st.width - w * s) / 2}px, ${(st.height - h * s) / 2}px) scale(${s})`; doc.style.setProperty("--s", s);
+  $("zl").textContent = Z === null ? "พอดีจอ" : Math.round(s * 100) + "%";
+  doc.innerHTML = D.layers.map(layerHtml).join("") + `<div id="guides"></div>` + selHtml();
+}
+function selHtml() {
+  const l = SEL && L(SEL); if (!l || l.hidden) return "";
+  const el = document.querySelector(`.lay[data-id="${l.id}"]`); const p = l[ORI];
+  const hgt = el ? el.offsetHeight : 100;
+  return `<div class="sel" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${hgt}px;transform:rotate(${p.r}deg)"><span class="tag">${esc(l.name)}${l.locked ? " · ล็อก" : ""}</span>${l.locked ? "" : `<span class="h r" data-h="r"></span><span class="h nw" data-h="nw"></span><span class="h w" data-h="w"></span><span class="h e" data-h="e"></span><span class="h se" data-h="se"></span>`}</div>`;
+}
+function renderSel() { const d = $("doc"); d.querySelector(".sel")?.remove(); d.insertAdjacentHTML("beforeend", selHtml()); }
+function renderAll() { renderDoc(); renderSel(); renderLayers(); renderProps(); renderTpls(); }
+
+/* ── แผงซ้าย ── */
+function renderTpls() {
+  $("tpls").innerHTML = Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" class="tplb" data-tpl="${k}" aria-pressed="${D.tpl === k}"><span class="thumb" style="background:${esc(bgCss(t.bg).replace(/\d+px \d+px/g, "40% 70%"))}"></span>${t.n}</button>`).join("");
+}
+function renderLayers() {
+  $("layers").innerHTML = [...D.layers].reverse().map((l) => `<div class="lyr${l.id === SEL ? " on" : ""}${l.hidden ? " hid" : ""}">
+    <button type="button" data-vis="${l.id}" aria-label="${l.hidden ? "แสดง" : "ซ่อน"} ${esc(l.name)}" title="${l.hidden ? "แสดง" : "ซ่อน"}"><span class="ic">${l.hidden ? "◌" : "◉"}</span></button>
+    <button type="button" class="nm" data-pick="${l.id}">${l.type === "text" ? "T" : "▣"}  ${esc(l.name)}</button>
+    <button type="button" data-lock="${l.id}" aria-label="${l.locked ? "ปลดล็อก" : "ล็อก"} ${esc(l.name)}" title="${l.locked ? "ปลดล็อก" : "ล็อก"}"><span class="ic" style="opacity:${l.locked ? 1 : .3}">🔒</span></button>
+    <button type="button" data-up="${l.id}" aria-label="เลื่อน ${esc(l.name)} ขึ้น" title="เลื่อนขึ้น"><span class="ic">↑</span></button>
+  </div>`).join("");
+}
+
+/* ── แผงคุณสมบัติ ── */
+const OPEN = { pos: true, txt: true, fill: true, stroke: true, shadow: true, box: false, bg: true, img: true };
+const sec = (k, title, body) => `<section class="pp${OPEN[k] ? "" : " closed"}"><button type="button" class="ph" data-sec="${k}" aria-expanded="${!!OPEN[k]}">${title}<span class="chev">▾</span></button><div class="pb">${body}</div></section>`;
+const num = (label, k, v, min, max, step = 1, unit = "") => `<div class="f"><span>${label}</span><div class="num"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-k="${k}" aria-label="${label}"><input type="number" min="${min}" max="${max}" step="${step}" value="${v}" data-k="${k}" aria-label="${label}${unit ? ` (${unit})` : ""}"></div></div>`;
+const chip = (label, k, c) => `<div class="f"><span>${label}</span><button type="button" class="chip" data-color="${k}" style="--c:${c}"><i></i>${c.toUpperCase()}</button></div>`;
+const tgl = (label, k, on) => `<div class="tgl"><span>${label}</span><button type="button" class="sw" role="switch" aria-checked="${on}" data-tgl="${k}" aria-label="${label}"></button></div>`;
+function renderProps() {
+  const l = SEL && L(SEL);
+  if (!l) {
+    const bg = D.bg;
+    $("props").innerHTML = `<div class="empty">ยังไม่ได้เลือกชิ้นงาน — คลิกบนผืนงานหรือในรายการชั้น · ตอนนี้แก้ <b>พื้นหลัง</b></div>` + sec("bg", "พื้นหลัง", `
+      <div class="tb" role="group" aria-label="ชนิดพื้นหลัง">${[["tpl", "ตามแบบ"], ["solid", "สีเดียว"], ["grad", "ไล่สี"]].map(([k, n]) => `<button type="button" data-bgk="${k}" aria-pressed="${bg.kind === k}" style="min-width:auto;padding:0 12px">${n}</button>`).join("")}<button type="button" style="min-width:auto;padding:0 12px" title="อัปโหลดรูปพื้นหลัง (ในของจริง)">รูป…</button></div>
+      ${bg.kind === "solid" ? chip("สี", "bg.c1", bg.c1) : bg.kind === "grad" ? chip("สีเริ่ม", "bg.c1", bg.c1) + chip("สีปลาย", "bg.c2", bg.c2) + num("มุม", "bg.angle", bg.angle, 0, 360, 1, "องศา") : `<span style="font-size:13px;color:var(--nx-muted)">ใช้พื้นหลังของแบบ "${TEMPLATES[D.tpl].n}"</span>`}`);
+    return;
+  }
+  const p = l[ORI];
+  const pos = sec("pos", "ตำแหน่งและขนาด", `
+    <div class="xy"><label>X<input class="inp" type="number" value="${Math.round(p.x)}" data-k="p.x"></label><label>Y<input class="inp" type="number" value="${Math.round(p.y)}" data-k="p.y"></label>
+    <label>W<input class="inp" type="number" value="${Math.round(p.w)}" data-k="p.w" min="20"></label><label>⟲<input class="inp" type="number" value="${p.r}" data-k="p.r" min="-180" max="180"></label></div>
+    <div class="f full"><span>จัดวางเทียบกับจอ</span><div class="tb" role="group" aria-label="จัดวางเทียบกับจอ">
+      <button type="button" data-al="l" title="ชิดซ้ายของจอ">⇤</button><button type="button" data-al="cx" title="กึ่งกลางแนวนอน">↔</button><button type="button" data-al="r" title="ชิดขวาของจอ">⇥</button>
+      <button type="button" data-al="t" title="ชิดบน">⤒</button><button type="button" data-al="cy" title="กึ่งกลางแนวตั้ง">↕</button><button type="button" data-al="b" title="ชิดล่าง">⤓</button></div></div>
+    ${num("ความโปร่ง", "opacity", l.opacity, 0, 100, 1, "%")}
+    <div class="row2"><button type="button" class="ib" data-act="dup">⧉ ทำซ้ำ</button><button type="button" class="ib" data-act="del">✕ ลบ</button></div>`);
+  if (l.type === "image") {
+    $("props").innerHTML = pos + sec("img", "รูป / โลโก้", `<div class="f"><span>เปลี่ยนรูป</span><div class="row2"><button type="button" class="ib" data-src="hosp">รพ.</button><button type="button" class="ib" data-src="partner">ผู้สนับสนุน</button></div></div><span style="font-size:13px;color:var(--nx-muted)">ของจริง: อัปโหลด PNG/JPG/SVG หรือเลือกโลโก้สาขา</span>`)
+      + sec("stroke", "เส้นขอบรูป", tgl("เปิดเส้นขอบ", "stroke.on", l.stroke.on) + num("ความหนา", "stroke.w", l.stroke.w, 1, 30, 1, "px") + chip("สีเส้น", "stroke.color", l.stroke.color))
+      + sec("shadow", "เงา", shadowBody(l));
+    return;
+  }
+  $("props").innerHTML = pos + sec("txt", "ข้อความและตัวอักษร", `
+    <textarea class="inp" data-k="text" aria-label="ข้อความ">${esc(l.text)}</textarea>
+    <div class="f"><span>ชื่อชั้น</span><input class="inp" value="${esc(l.name)}" data-k="name"></div>
+    <div class="f"><span>ฟอนต์</span><select class="inp" data-k="font">${FONTS.map(([v, n]) => `<option value="${v}"${l.font === v ? " selected" : ""} style="font-family:'${v}'">${n}</option>`).join("")}</select></div>
+    ${num("ขนาด", "size", l.size, 12, 400, 1, "px")}
+    <div class="f"><span>น้ำหนัก</span><select class="inp" data-k="weight">${[[300, "บาง"], [400, "ปกติ"], [500, "กลาง"], [600, "กึ่งหนา"], [700, "หนา"], [800, "หนามาก"], [900, "ดำ"]].map(([v, n]) => `<option value="${v}"${l.weight == v ? " selected" : ""}>${v} · ${n}</option>`).join("")}</select></div>
+    <div class="f"><span>รูปแบบ</span><div class="tb" role="group" aria-label="รูปแบบตัวอักษร"><button type="button" data-b="weight" aria-pressed="${l.weight >= 700}" title="ตัวหนา" style="font-weight:800">B</button><button type="button" data-b="italic" aria-pressed="${l.italic}" title="ตัวเอียง" style="font-style:italic">I</button><button type="button" data-b="underline" aria-pressed="${l.underline}" title="ขีดเส้นใต้" style="text-decoration:underline">U</button></div></div>
+    <div class="f"><span>จัดย่อหน้า</span><div class="tb" role="group" aria-label="จัดย่อหน้า">${[["left", "⯇≡", "ชิดซ้าย"], ["center", "≡", "กึ่งกลาง"], ["right", "≡⯈", "ชิดขวา"], ["justify", "☰", "เต็มบรรทัด"]].map(([v, ic, t]) => `<button type="button" data-k="align" data-v="${v}" aria-pressed="${l.align === v}" title="${t}" aria-label="${t}">${ic}</button>`).join("")}</div></div>
+    ${num("ระยะบรรทัด", "lh", l.lh, 0.8, 3, 0.05)}
+    ${num("ระยะตัวอักษร", "ls", l.ls, -10, 50, 1, "%")}`)
+    + sec("fill", "สี", chip("สีตัวอักษร", "color", l.color))
+    + sec("stroke", "เส้นขอบตัวอักษร", tgl("เปิดเส้นขอบ", "stroke.on", l.stroke.on) + num("ความหนา", "stroke.w", l.stroke.w, 1, 40, 1, "px") + chip("สีเส้น", "stroke.color", l.stroke.color))
+    + sec("shadow", "เงา", shadowBody(l))
+    + sec("box", "กล่องพื้นหลังข้อความ", tgl("เปิดกล่อง", "box.on", l.box.on) + chip("สีกล่อง", "box.color", l.box.color) + num("ความทึบ", "box.alpha", l.box.alpha, 0, 100, 1, "%") + num("มุมโค้ง", "box.radius", l.box.radius, 0, 200, 1, "px") + num("ระยะขอบใน", "box.pad", l.box.pad, 0, 120, 1, "px"));
+}
+const shadowBody = (l) => tgl("เปิดเงา", "shadow.on", l.shadow.on) + num("ระยะ X", "shadow.x", l.shadow.x, -80, 80, 1, "px") + num("ระยะ Y", "shadow.y", l.shadow.y, -80, 80, 1, "px") + num("ความฟุ้ง", "shadow.blur", l.shadow.blur, 0, 120, 1, "px") + num("ความเข้ม", "shadow.alpha", l.shadow.alpha, 0, 100, 1, "%") + chip("สีเงา", "shadow.color", l.shadow.color);
+
+/* ตั้งค่าตามพาธ เช่น "shadow.blur" · "p.x" = ตำแหน่งของแนวจอปัจจุบัน · "bg.c1" = พื้นหลัง */
+function setK(k, v) {
+  const l = SEL && L(SEL);
+  if (k.startsWith("bg.")) { D.bg[k.slice(3)] = v; return; }
+  if (!l) return;
+  if (k.startsWith("p.")) { l[ORI][k.slice(2)] = v; return; }
+  const [a, b] = k.split("."); if (b) l[a][b] = v; else l[a] = v;
+}
+function getK(k) { const l = SEL && L(SEL); if (k.startsWith("bg.")) return D.bg[k.slice(3)]; if (k.startsWith("p.")) return l[ORI][k.slice(2)]; const [a, b] = k.split("."); return b ? l[a][b] : l[a]; }
+document.addEventListener("input", (e) => {
+  const k = e.target.dataset?.k; if (!k || e.target.closest("#cp")) return;
+  const t = e.target; let v = t.type === "number" || t.type === "range" ? +t.value : t.value;
+  if (k === "weight") v = +v;
+  setK(k, v);
+  // ช่องคู่ (แถบเลื่อน + ตัวเลข) ให้ตรงกัน
+  t.closest(".num")?.querySelectorAll("input").forEach((x) => { if (x !== t) x.value = v; });
+  renderDoc(); renderSel(); if (k === "name") renderLayers();
+});
+document.addEventListener("change", (e) => { if (e.target.dataset?.k && !e.target.closest("#cp")) { commit(); if (e.target.dataset.k === "font" || e.target.dataset.k === "weight") renderProps(); } });
+
+/* ── ลาก/ย่อขยาย/หมุนบนผืนงาน + เส้นนำแนว (snap) ── */
+let act = null;
+const scale = () => +getComputedStyle($("doc")).getPropertyValue("--s") || 1;
+function docPt(e) { const r = $("doc").getBoundingClientRect(); const s = scale(); return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s }; }
+$("stage").addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".ed-zoom, .ed-hint")) return;
+  const h = e.target.closest(".h"); const lay = e.target.closest(".lay");
+  if (document.querySelector(".tx[contenteditable='true']") && e.target.closest(".tx[contenteditable='true']")) return;
+  endEdit();
+  if (!h && !lay) { SEL = null; renderAll(); return; }
+  const id = h ? SEL : +lay.dataset.id; const l = L(id);
+  if (SEL !== id) { SEL = id; renderSel(); renderLayers(); renderProps(); }
+  if (l.locked) return;
+  e.preventDefault();
+  const p = l[ORI]; const pt = docPt(e); const el = document.querySelector(`.lay[data-id="${id}"]`);
+  act = { kind: h ? h.dataset.h : "move", l, start: { ...p }, pt, size: l.size, h: el.offsetHeight, moved: false };
+  $("stage").setPointerCapture(e.pointerId);
+});
+$("stage").addEventListener("pointermove", (e) => {
+  if (!act) { const lay = e.target.closest?.(".lay"); hover(lay ? +lay.dataset.id : null); return; }
+  const pt = docPt(e); const dx = pt.x - act.pt.x, dy = pt.y - act.pt.y; const p = act.l[ORI]; const s0 = act.start;
+  act.moved = true;
+  if (act.kind === "move") {
+    let x = s0.x + dx, y = s0.y + dy; const g = [];
+    const [W, H] = REF[ORI]; const th = 8 / scale(); const w = p.w, hh = act.h;
+    const xs = [[0, "l"], [W / 2, "c"], [W, "r"]]; const ys = [[0, "t"], [H / 2, "c"], [H, "b"]];
+    for (const l2 of D.layers) if (l2 !== act.l && !l2.hidden) { const q = l2[ORI]; xs.push([q.x, "l"], [q.x + q.w / 2, "c"], [q.x + q.w, "r"]); }
+    if (!e.altKey) {
+      for (const [gx] of xs) for (const [ox, f] of [[0, 0], [w / 2, 0], [w, 0]]) if (Math.abs(x + ox - gx) < th) { x = gx - ox; g.push(["v", gx]); }
+      for (const [gy] of ys) for (const ox of [0, hh / 2, hh]) if (Math.abs(y + ox - gy) < th) { y = gy - ox; g.push(["h", gy]); }
+    }
+    p.x = Math.round(x); p.y = Math.round(y);
+    $("guides").innerHTML = g.map(([d, v]) => `<div class="guide ${d}" style="${d === "v" ? `left:${v}px` : `top:${v}px`}"></div>`).join("");
+  } else if (act.kind === "e") p.w = Math.max(40, Math.round(s0.w + dx));
+  else if (act.kind === "w") { const w = Math.max(40, Math.round(s0.w - dx)); p.x = s0.x + (s0.w - w); p.w = w; }
+  else if (act.kind === "se" || act.kind === "nw") {
+    const f = Math.max(0.15, act.kind === "se" ? (s0.w + dx) / s0.w : (s0.w - dx) / s0.w);
+    p.w = Math.round(s0.w * f); if (act.l.type === "text") act.l.size = Math.max(8, Math.round(act.size * f));
+    if (act.kind === "nw") { p.x = Math.round(s0.x + s0.w - p.w); p.y = Math.round(s0.y + act.h - act.h * f); }
+  } else if (act.kind === "r") {
+    const cx = s0.x + s0.w / 2, cy = s0.y + act.h / 2; let a = Math.atan2(pt.y - cy, pt.x - cx) * 180 / Math.PI + 90;
+    if (e.shiftKey) a = Math.round(a / 15) * 15; a = ((a + 540) % 360) - 180; p.r = Math.round(a);
+  }
+  renderDoc(); renderSel();
+  if (act.kind === "move") { /* คงเส้นนำแนวหลังวาดใหม่ */ }
+});
+$("stage").addEventListener("pointerup", () => { if (!act) return; const m = act.moved; act = null; $("guides") && ($("guides").innerHTML = ""); if (m) { commit(); renderProps(); } });
+function hover(id) { const d = $("doc"); d.querySelector(".hov")?.remove(); if (!id || id === SEL) return; const l = L(id); const el = d.querySelector(`.lay[data-id="${id}"]`); if (!el) return; const p = l[ORI]; d.insertAdjacentHTML("beforeend", `<div class="hov" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${el.offsetHeight}px;transform:rotate(${p.r}deg)"></div>`); }
+// ดับเบิลคลิก = พิมพ์บนภาพ
+$("stage").addEventListener("dblclick", (e) => {
+  const lay = e.target.closest(".lay"); if (!lay) return; const l = L(+lay.dataset.id); if (l.type !== "text" || l.locked) return;
+  const fil = lay.querySelector(".fil"); const tx = lay.querySelector(".tx"); tx.querySelector(".stk")?.remove();
+  tx.setAttribute("contenteditable", "true"); fil.focus?.(); tx.focus();
+  const r = document.createRange(); r.selectNodeContents(fil); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  tx.oninput = () => { l.text = tx.innerText.replace(/\n$/, ""); const ta = document.querySelector('#props textarea[data-k="text"]'); if (ta) ta.value = l.text; renderSel(); };
+});
+function endEdit() { const tx = document.querySelector(".tx[contenteditable='true']"); if (!tx) return; tx.removeAttribute("contenteditable"); commit(); renderDoc(); renderSel(); }
+
+/* ── ถาดสี ── */
+let CP = null;
+function hexToHsv(hex) { const h = hex.replace("#", ""); const n = parseInt(h.slice(0, 6), 16); let r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let hh = 0; if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh = Math.round(hh * 60 + 360) % 360; return { h: hh, s: mx ? d / mx : 0, v: mx, a: h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1 }; }
+function hsvToHex({ h, s, v, a }) { const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); }; const x = (n) => n.toString(16).padStart(2, "0"); return "#" + x(f(5)) + x(f(3)) + x(f(1)) + (a < 1 ? x(Math.round(a * 255)) : ""); }
+function openCp(btn) {
+  const k = btn.dataset.color; const hsv = hexToHsv(getK(k));
+  CP = { k, hsv, btn };
+  const r = btn.getBoundingClientRect(); const cp = $("cp"); cp.hidden = false;
+  cp.style.left = Math.max(8, Math.min(innerWidth - 296, r.left - 300)) + "px"; cp.style.top = Math.max(8, Math.min(innerHeight - 440, r.top - 120)) + "px";
+  drawCp();
+}
+function drawCp() {
+  const { h, s, v, a } = CP.hsv; const hex = hsvToHex(CP.hsv);
+  $("cp").innerHTML = `<div class="cp-sv" id="cpsv" style="--hue:${h}" aria-label="ความอิ่มสีและความสว่าง"><i style="left:${s * 100}%;top:${(1 - v) * 100}%"></i></div>
+    <input class="cp-hue" type="range" min="0" max="359" value="${h}" id="cph" aria-label="เฉดสี">
+    <input class="cp-a" type="range" min="0" max="100" value="${Math.round(a * 100)}" id="cpa" aria-label="ความทึบ" style="--solid:${hex.slice(0, 7)}">
+    <div class="cp-row"><span class="cp-now" style="--c:${hex}"></span><input class="inp" id="cphex" value="${hex.toUpperCase()}" aria-label="รหัสสี HEX" spellcheck="false"><input class="inp" id="cpap" type="number" min="0" max="100" value="${Math.round(a * 100)}" aria-label="ความทึบ %"><button type="button" class="ib" id="cpeye" title="ดูดสีจากหน้าจอ" aria-label="ดูดสีจากหน้าจอ"${"EyeDropper" in window ? "" : " disabled"}>⌖</button></div>
+    <small>สีองค์กร</small><div class="cp-sws">${BRAND.map((c) => `<button type="button" data-sw="${c}" style="--c:${c}" title="${c}" aria-label="สี ${c}"></button>`).join("")}</div>
+    ${recent.length ? `<small>ใช้ล่าสุด</small><div class="cp-sws">${recent.map((c) => `<button type="button" data-sw="${c}" style="--c:${c}" title="${c}" aria-label="สี ${c}"></button>`).join("")}</div>` : ""}
+    <button type="button" class="go" id="cpok">เสร็จ</button>`;
+}
+function cpApply(commitNow) { const hex = hsvToHex(CP.hsv); setK(CP.k, hex); CP.btn.style.setProperty("--c", hex); CP.btn.lastChild.textContent = hex.toUpperCase(); renderDoc(); renderSel(); if (commitNow) commit(); }
+function closeCp() { if (!CP) return; const hex = hsvToHex(CP.hsv); recent = [hex, ...recent.filter((c) => c !== hex)].slice(0, 8); commit(); CP = null; $("cp").hidden = true; renderProps(); }
+let svDrag = false;
+document.addEventListener("pointerdown", (e) => {
+  if (e.target.id === "cpsv") { svDrag = true; svMove(e); e.target.setPointerCapture(e.pointerId); }
+  else if (CP && !e.target.closest("#cp") && !e.target.closest("[data-color]")) closeCp();
+});
+function svMove(e) { const r = $("cpsv").getBoundingClientRect(); CP.hsv.s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); CP.hsv.v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)); const i = $("cpsv").firstChild; i.style.left = CP.hsv.s * 100 + "%"; i.style.top = (1 - CP.hsv.v) * 100 + "%"; cpApply(false); syncCp(); }
+function syncCp() { const hex = hsvToHex(CP.hsv); $("cphex").value = hex.toUpperCase(); document.querySelector(".cp-now").style.setProperty("--c", hex); $("cpa").style.setProperty("--solid", hex.slice(0, 7)); }
+document.addEventListener("pointermove", (e) => { if (svDrag && CP) svMove(e); });
+document.addEventListener("pointerup", () => { svDrag = false; });
+document.addEventListener("input", (e) => {
+  if (!CP) return;
+  if (e.target.id === "cph") { CP.hsv.h = +e.target.value; $("cpsv").style.setProperty("--hue", CP.hsv.h); cpApply(false); syncCp(); }
+  if (e.target.id === "cpa" || e.target.id === "cpap") { CP.hsv.a = +e.target.value / 100; $("cpa").value = $("cpap").value = e.target.value; cpApply(false); syncCp(); }
+  if (e.target.id === "cphex" && /^#?[0-9a-f]{6}([0-9a-f]{2})?$/i.test(e.target.value.trim())) { CP.hsv = hexToHsv("#" + e.target.value.trim().replace("#", "")); cpApply(false); drawCp(); $("cphex").focus(); }
+});
+
+/* ── ปุ่มทั้งหมด ── */
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.color) { openCp(b); return; }
+  if (d.sw && CP) { CP.hsv = hexToHsv(d.sw.length === 9 && d.sw.endsWith("00") ? "#ffffff00" : d.sw); cpApply(false); drawCp(); return; }
+  if (b.id === "cpok") { closeCp(); return; }
+  if (b.id === "cpeye") { try { const r = await new EyeDropper().open(); CP.hsv = hexToHsv(r.sRGBHex); cpApply(false); drawCp(); } catch { /* ยกเลิก */ } return; }
+  if (d.sec) { OPEN[d.sec] = !OPEN[d.sec]; renderProps(); return; }
+  if (d.tgl) { setK(d.tgl, b.getAttribute("aria-checked") !== "true"); commit(); renderDoc(); renderSel(); renderProps(); return; }
+  if (d.k && d.v) { setK(d.k, d.v); commit(); renderDoc(); renderSel(); renderProps(); return; }
+  if (d.b) { const l = L(SEL); if (d.b === "weight") l.weight = l.weight >= 700 ? 400 : 700; else l[d.b] = !l[d.b]; commit(); renderDoc(); renderSel(); renderProps(); return; }
+  if (d.al) { const l = L(SEL); const p = l[ORI]; const [W, H] = REF[ORI]; const h = document.querySelector(`.lay[data-id="${SEL}"]`).offsetHeight;
+    if (d.al === "l") p.x = 0; if (d.al === "cx") p.x = Math.round((W - p.w) / 2); if (d.al === "r") p.x = W - p.w; if (d.al === "t") p.y = 0; if (d.al === "cy") p.y = Math.round((H - h) / 2); if (d.al === "b") p.y = H - h;
+    commit(); renderDoc(); renderSel(); renderProps(); return; }
+  if (d.act === "del") { D.layers = D.layers.filter((l) => l.id !== SEL); SEL = null; commit(); renderAll(); return; }
+  if (d.act === "dup") { const l = JSON.parse(JSON.stringify(L(SEL))); l.id = seq++; l.name += " (สำเนา)"; l.land.x += 30; l.land.y += 30; l.port.x += 30; l.port.y += 30; D.layers.push(l); SEL = l.id; commit(); renderAll(); return; }
+  if (d.src) { L(SEL).src = IMG[d.src]; commit(); renderDoc(); renderSel(); return; }
+  if (d.vis) { const l = L(+d.vis); l.hidden = !l.hidden; commit(); renderAll(); return; }
+  if (d.lock) { const l = L(+d.lock); l.locked = !l.locked; commit(); renderAll(); return; }
+  if (d.up) { const i = D.layers.findIndex((l) => l.id === +d.up); if (i < D.layers.length - 1) { [D.layers[i], D.layers[i + 1]] = [D.layers[i + 1], D.layers[i]]; commit(); renderAll(); } return; }
+  if (d.pick) { SEL = +d.pick; renderAll(); return; }
+  if (d.bgk) { D.bg = d.bgk === "tpl" ? JSON.parse(JSON.stringify(TEMPLATES[D.tpl].bg)) : d.bgk === "solid" ? { kind: "solid", c1: "#f4f1e6" } : { kind: "grad", c1: "#fdfdf8", c2: "#d4d7b9", angle: 180 }; commit(); renderAll(); return; }
+  if (d.tpl) { if (d.tpl === D.tpl) return; D = tplDoc(d.tpl); SEL = null; commit(); renderAll(); return; }
+  if (d.ori) { ORI = d.ori; document.querySelectorAll("[data-ori]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderAll(); return; }
+  if (d.th) { theme(d.th); return; }
+  if (b.id === "undo") undo(); if (b.id === "redo") redo();
+  if (b.id === "addText") { const [W, H] = REF[ORI]; const l = TXT({ name: "ข้อความใหม่", text: "พิมพ์ข้อความ", size: 72, land: P(560, 480, 800), port: P(140, 880, 800) }); D.layers.push(l); SEL = l.id; commit(); renderAll(); }
+  if (b.id === "addLogo") { const l = IMGL({ name: "โลโก้ใหม่", src: IMG.partner, land: P(810, 470, 300), port: P(390, 900, 300) }); D.layers.push(l); SEL = l.id; commit(); renderAll(); }
+  if (b.id === "copyLayout") { const other = ORI === "land" ? "port" : "land"; const [W1, H1] = REF[other], [W2, H2] = REF[ORI]; for (const l of D.layers) { const q = l[other]; l[ORI] = { x: Math.round(q.x / W1 * W2), y: Math.round(q.y / H1 * H2), w: Math.round(q.w / W1 * W2), r: q.r }; } commit(); renderAll(); }
+  if (b.id === "zin") { Z = Math.min(2, (Z ?? scaleFit()) * 1.25); renderAll(); } if (b.id === "zout") { Z = Math.max(0.1, (Z ?? scaleFit()) / 1.25); renderAll(); } if (b.id === "zfit") { Z = null; renderAll(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("input, textarea, select, [contenteditable='true']")) { if (e.key === "Escape") endEdit(); return; }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (e.key === "Escape") { if (CP) closeCp(); else { SEL = null; renderAll(); } return; }
+  const l = SEL && L(SEL); if (!l || l.locked) return;
+  if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); document.querySelector('[data-act="dup"]')?.click(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); document.querySelector('[data-act="del"]')?.click(); return; }
+  const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!mv) return;
+  e.preventDefault(); const s = e.shiftKey ? 10 : 1; l[ORI].x += mv[0] * s; l[ORI].y += mv[1] * s; renderDoc(); renderSel(); clearTimeout(window.__nt); window.__nt = setTimeout(() => { commit(); renderProps(); }, 400);
+});
+function theme(t) { document.documentElement.dataset.theme = t; document.documentElement.classList.toggle("dark", t === "dark"); document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t))); }
+addEventListener("resize", () => renderAll());
+theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+SEL = D.layers[4].id;
+document.fonts.ready.then(() => renderAll());
+renderAll(); btns();
+</script>

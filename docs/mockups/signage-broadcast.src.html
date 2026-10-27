@@ -1,0 +1,501 @@
+<title>จอประชาสัมพันธ์ — สไลด์ข้อความ + ประกาศด่วน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=Noto+Serif+Thai:wght@500;700&display=swap">
+<style>
+/* mockup ชุด B (2569-10-27): สไลด์ข้อความ (สื่อชนิดใหม่ ทีวีวาดเอง) + template 6 แบบ + ประกาศด่วนทุกจอ
+   ผู้ใช้ตัดสินแล้ว: ข้อความเป็นสื่อชนิดใหม่ · หัวเรื่อง+เนื้อหา · ประกาศด่วนเลือกปลายทางได้ · ระยะเวลาสำเร็จรูป + ตั้งวันเวลาเริ่ม/จบเอง
+   ทับทุกอย่าง (รวมโหมดแขก) · เนื้อหาเป็นข้อความหรือสื่อที่มีอยู่ · ขอ template ให้สวย
+   CSS ของ template (บล็อก .tpl) คือชุดที่จะใช้จริงบนหน้าเล่น /tv — ขนาดอิง cqw ของกรอบ จึงหน้าตาเดียวกันทุกขนาดจอ · ข้อมูลสมมติ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1180px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-sec { max-width: 1180px; margin: 0 auto 22px; }
+.mk-sec > h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.mk-dlg { padding: 22px 24px; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); }
+.mk-dlg > h3 { margin: 0 0 14px; font-size: 18px; font-weight: 500; }
+.mk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .mk-cols { grid-template-columns: minmax(0, 1fr); } }
+.mk-f { display: grid; gap: 8px; margin: 0 0 14px; border: 0; padding: 0; min-width: 0; }
+.mk-f > legend, .mk-f > .lb { padding: 0; font-size: 13.5px; color: var(--nx-soft); }
+.mk-f > .hint { font-size: 13px; color: var(--nx-muted); line-height: 1.55; }
+.mk-f input, .mk-f textarea, .mk-f select { min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
+.mk-f textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
+.mk-ghost { font-size: 13.5px; color: var(--nx-muted); padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); }
+
+/* ── ของใหม่: แกลเลอรี template ── */
+.nxsn-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.nasx .nxsn-tplb { display: grid; gap: 6px; padding: 6px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); text-align: left; font-size: 13px; color: var(--nx-soft); min-height: 44px; }
+.nasx .nxsn-tplb[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: 0 0 0 1px var(--nx-text); color: var(--nx-text); }
+.nxsn-tplb b { font-weight: 500; padding: 0 4px 2px; }
+.nxsn-pvs { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
+.nxsn-pvs figure { margin: 0; display: grid; gap: 6px; font-size: 13px; color: var(--nx-soft); min-width: 0; flex: none; }
+.nxsn-pvs figure:first-child { flex: 1 1 180px; }
+/* ── ของใหม่: ผลก่อนกดเกาะติด + โหมดแต่งเต็มจอ ── */
+.mk-cols > aside.nxsn-prev { position: sticky; top: 12px; align-self: start; }
+@media (max-width: 900px) { .mk-cols > aside.nxsn-prev { position: static; } }
+.nasx .nxsn-edbtn { justify-self: start; }
+.nxsn-fr .tpl h1, .nxsn-fr .tpl p { cursor: pointer; border-radius: .6cqmin; }
+.nxsn-fr .tpl h1:hover, .nxsn-fr .tpl p:hover { outline: 2px dashed rgb(255 255 255 / .8); outline-offset: .6cqmin; }
+.nxsn-fr .tpl .sel { outline: 2px solid #3b82f6 !important; outline-offset: .6cqmin; }
+.nxsn-ed { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--page-bg); }
+.nxsn-ed-h { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--nx-line); }
+.nxsn-ed-h h3 { margin: 0 auto 0 0; font-size: 18px; font-weight: 500; }
+.nxsn-ed-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); min-height: 0; }
+.nxsn-ed-cv { display: grid; place-items: center; padding: 24px; min-height: 0; background: repeating-conic-gradient(rgb(var(--nx-w) / .05) 0 25%, transparent 0 50%) 0 0 / 24px 24px; }
+.nxsn-ed-cv .nxsn-fr { width: min(100%, calc((100dvh - 140px) * 16 / 9)); }
+.nxsn-ed-cv .nxsn-fr.p { width: auto; height: min(calc(100dvh - 140px), calc((100vw - 480px) * 16 / 9)); aspect-ratio: 9 / 16; }
+.nxsn-ed-p { overflow: auto; padding: 18px 20px 40px; border-left: 1px solid var(--nx-line); background: var(--nx-surface); }
+@media (max-width: 900px) {
+  .nxsn-ed-b { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nxsn-ed-cv { padding: 12px; }
+  .nxsn-ed-cv .nxsn-fr { width: min(100%, calc(38dvh * 16 / 9)); }
+  .nxsn-ed-cv .nxsn-fr.p { width: auto; height: 38dvh; }
+  .nxsn-ed-p { border-left: 0; border-top: 1px solid var(--nx-line); }
+}
+/* ── ของใหม่: แต่งตัวอักษร/โลโก้ ── */
+.nxsn-sty { display: grid; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxsn-strow { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; }
+.nxsn-strow > span { font-size: 13.5px; color: var(--nx-soft); }
+@media (max-width: 520px) { .nxsn-strow { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+.nxsn-strow input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--nx-text); }
+.nxsn-sw { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxsn-sw button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: repeating-conic-gradient(rgb(var(--nx-w) / .1) 0 25%, transparent 0 50%) 0 0 / 10px 10px; color: var(--nx-text); font-weight: 600; font-size: 14px; }
+.nasx .nxsn-sw button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--nx-surface), 0 0 0 4px var(--nx-text); }
+.nxsn-sw1 { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-sw1 input { width: 44px; height: 44px; padding: 2px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: none; }
+/* ── ของใหม่: โลโก้ลากวาง ── */
+.nxsn-lgs { display: grid; gap: 8px; }
+.nxsn-lgr { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); }
+.nxsn-lgr img { width: 56px; height: 36px; object-fit: contain; background: repeating-conic-gradient(rgb(var(--nx-w) / .08) 0 25%, transparent 0 50%) 0 0 / 10px 10px; border-radius: 6px; }
+.nxsn-lgr div { display: grid; gap: 4px; min-width: 0; font-size: 13.5px; }
+.nxsn-lgr input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--nx-text); }
+.tpl .ulogo { position: absolute; z-index: 3; height: auto; object-fit: contain; pointer-events: none; }
+.nxsn-fr .tpl .ulogo { pointer-events: auto; cursor: grab; touch-action: none; border-radius: 4px; }
+.nxsn-fr .tpl .ulogo:hover, .nxsn-fr .tpl .ulogo:focus-visible { outline: 2px dashed #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgb(0 0 0 / .35); }
+.nxsn-fr .tpl .ulogo.drag { cursor: grabbing; }
+#gal { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.nxsn-fr { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--nx-line-hi); }
+.nxsn-fr.p { width: 92px; aspect-ratio: 9 / 16; }
+.nxsn-fr.t { width: 100%; }
+.nxsn-mini { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; }
+/* ── ของใหม่: ประกาศด่วน ── */
+.nasx .nxsn-urgent { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--nx-crit) 60%, transparent); color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 8%, transparent); font-weight: 500; font-size: 14px; }
+.nasx .nxsn-go.crit { background: var(--nx-crit); color: #fff; }
+.nxsn-live-b { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; padding: 14px 18px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--nx-crit) 55%, transparent); background: color-mix(in srgb, var(--nx-crit) 9%, var(--nx-surface)); }
+.nxsn-live-b .nxsn-mini { width: 112px; }
+.nxsn-live-b b { font-weight: 500; }
+.nxsn-live-b span { display: block; font-size: 13.5px; color: var(--nx-soft); margin-top: 2px; }
+@media (max-width: 640px) { .nxsn-live-b { grid-template-columns: minmax(0, 1fr); } }
+.nxsn-dt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 520px; }
+.nxsn-dt label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+@media (max-width: 520px) { .nxsn-dt { grid-template-columns: minmax(0, 1fr); } }
+
+/* ════ template สไลด์ข้อความ (ใช้จริงบนทีวี) — กรอบเป็น container ขนาดตัวอักษรเป็น cqw ════ */
+.tpl { container-type: size; position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Noto Sans Thai", system-ui, sans-serif; display: grid; }
+.tpl .in { position: absolute; inset: 0; display: grid; padding: 6cqmin 7cqmin; }
+.tpl h1 { margin: 0; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.tpl p { margin: 0; white-space: pre-line; line-height: 1.45; overflow-wrap: anywhere; }
+.tpl .ft { font-size: 2.6cqmin; opacity: .8; }
+.tpl .lg { display: inline-flex; align-items: center; gap: 1.2cqmin; font-size: 2.6cqmin; font-weight: 600; letter-spacing: .02em; }
+.tpl .lg i { width: 4cqmin; height: 4cqmin; border-radius: 1.1cqmin; background: currentColor; mask: radial-gradient(circle at 50% 50%, #000 0 30%, transparent 31%), linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* 1 ประกาศทั่วไป — เขียวโรงพยาบาล หัวใหญ่ชิดซ้าย เส้นทองแนวตั้ง */
+.tpl.t-notice { background: radial-gradient(120% 90% at 100% 0%, #2f7d4a 0%, #14432a 55%, #0b2a1a 100%); color: #f3f7f1; }
+.tpl.t-notice .in { grid-template-rows: auto 1fr auto; align-content: stretch; }
+.tpl.t-notice .bd { align-self: center; display: grid; gap: 3cqmin; padding-left: 4cqmin; border-left: 1cqmin solid #e2b84a; }
+.tpl.t-notice h1 { font-size: calc(9cqmin * var(--ts, 1)); }
+.tpl.t-notice p { font-size: calc(4.2cqmin * var(--bs, 1)); color: #d7e6d9; }
+/* 2 ประกาศด่วน — แดง แถบคาดบน ไอคอนเตือน */
+.tpl.t-urgent { background: #b3121b; color: #fff; }
+.tpl.t-urgent::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, rgb(255 255 255 / .06) 0 3cqmin, transparent 3cqmin 6cqmin); }
+.tpl.t-urgent .in { grid-template-rows: auto 1fr auto; }
+.tpl.t-urgent .tag { justify-self: start; display: inline-flex; align-items: center; gap: 1.6cqmin; padding: 1.2cqmin 3cqmin; border-radius: 99cqmin; background: #fff; color: #b3121b; font-weight: 800; font-size: 3.4cqmin; letter-spacing: .04em; }
+.tpl.t-urgent .tag::before { content: "!"; display: grid; place-items: center; width: 4.4cqmin; height: 4.4cqmin; border-radius: 50%; background: #b3121b; color: #fff; font-size: 3.2cqmin; }
+.tpl.t-urgent .bd { align-self: center; display: grid; gap: 3cqmin; }
+.tpl.t-urgent h1 { font-size: calc(10cqmin * var(--ts, 1)); font-weight: 800; }
+.tpl.t-urgent p { font-size: calc(4.6cqmin * var(--bs, 1)); }
+/* 3 งดบริการ/ปิดปรับปรุง — เหลืองดำ ลายทางขอบล่าง */
+.tpl.t-closed { background: #ffcc1a; color: #141414; }
+.tpl.t-closed::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5cqmin; background: repeating-linear-gradient(-45deg, #141414 0 3cqmin, #ffcc1a 3cqmin 6cqmin); }
+.tpl.t-closed .in { grid-template-rows: auto 1fr auto; padding-bottom: 9cqmin; }
+.tpl.t-closed .bd { align-self: center; display: grid; gap: 2.6cqmin; }
+.tpl.t-closed h1 { font-size: calc(9.5cqmin * var(--ts, 1)); font-weight: 800; text-transform: uppercase; }
+.tpl.t-closed p { font-size: calc(4.4cqmin * var(--bs, 1)); font-weight: 500; }
+/* 4 ต้อนรับ — น้ำเงินเข้ม ตัวอักษรมีเชิง กึ่งกลาง เส้นบางทอง */
+.tpl.t-welcome { background: radial-gradient(90% 70% at 50% 30%, #1d3a6b 0%, #0c1a33 70%); color: #f5f1e6; text-align: center; }
+.tpl.t-welcome .in { grid-template-rows: auto 1fr auto; justify-items: center; }
+.tpl.t-welcome .bd { align-self: center; display: grid; gap: 3cqmin; justify-items: center; }
+.tpl.t-welcome .kk { font-size: 3cqmin; letter-spacing: .5em; color: #d8b56a; text-transform: uppercase; }
+.tpl.t-welcome h1 { font-family: "Noto Serif Thai", serif; font-weight: 700; font-size: calc(9cqmin * var(--ts, 1)); }
+.tpl.t-welcome .rule { width: 18cqmin; height: .4cqmin; background: #d8b56a; }
+.tpl.t-welcome p { font-size: calc(4cqmin * var(--bs, 1)); color: #cfd6e6; max-width: 80cqw; }
+/* 5 เวลาทำการ/วันหยุด — ขาวสะอาด การ์ดตัวเลขใหญ่ */
+.tpl.t-hours { background: #f4f6f2; color: #13261b; }
+.tpl.t-hours .in { grid-template-rows: auto 1fr auto; }
+.tpl.t-hours .bd { align-self: center; display: grid; gap: 3cqmin; padding: 5cqmin; border-radius: 3cqmin; background: #fff; box-shadow: 0 1cqmin 4cqmin rgb(0 0 0 / .08); border-top: 1.4cqmin solid #2f7d4a; }
+.tpl.t-hours h1 { font-size: calc(7.6cqmin * var(--ts, 1)); color: #1c5a34; }
+.tpl.t-hours p { font-size: calc(4.6cqmin * var(--bs, 1)); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* 6 สาระสุขภาพ — มิ้นต์พาสเทล วงกลมใหญ่ */
+.tpl.t-health { background: #dff3ea; color: #10372a; }
+.tpl.t-health::before { content: ""; position: absolute; width: 80cqmin; height: 80cqmin; right: -22cqmin; top: -24cqmin; border-radius: 50%; background: #b9e6d3; }
+.tpl.t-health::after { content: ""; position: absolute; width: 36cqmin; height: 36cqmin; left: -10cqmin; bottom: -12cqmin; border-radius: 50%; background: #fff3c4; }
+.tpl.t-health .in { grid-template-rows: auto 1fr auto; z-index: 1; }
+.tpl.t-health .bd { align-self: center; display: grid; gap: 3cqmin; max-width: 92cqw; }
+.tpl.t-health .kk { justify-self: start; padding: 1cqmin 2.6cqmin; border-radius: 99cqmin; background: #10372a; color: #dff3ea; font-size: 3cqmin; font-weight: 600; }
+.tpl.t-health h1 { font-size: calc(8.4cqmin * var(--ts, 1)); }
+.tpl.t-health p { font-size: calc(4.3cqmin * var(--bs, 1)); color: #24564a; }
+/* 7 ต้อนรับลูกค้า — ตามป้ายจริงที่ผู้ใช้ส่งมา: พื้นครีมไล่เขียวอ่อน ลายโค้งเขียวมุมบนซ้าย/ล่างขวา
+   หัว "โรงพยาบาล… / ยินดีต้อนรับ" · ช่องกลางว่างไว้ให้โลโก้ลูกค้า (ลากวางได้) · ชื่อบริษัทสีเทา · ข้อความโอกาส */
+.tpl.t-guest { background: linear-gradient(180deg, #fdfdf8 0%, #eceddc 50%, #d4d7b9 100%); color: #3e5122; text-align: center; }
+.tpl.t-guest .sw { position: absolute; width: 62cqmin; height: 62cqmin; pointer-events: none; background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cpath d='M0 0H230C150 70 70 180 0 300Z' fill='%23236b16'/%3E%3Cpath d='M0 0H300C200 80 100 210 0 360Z' fill='%236aa431' opacity='.6'/%3E%3Cpath d='M0 0H360C240 90 120 230 0 400Z' fill='%23a9cf6f' opacity='.35'/%3E%3Cpath d='M0 330C80 200 170 90 300 0' fill='none' stroke='%23fff' stroke-width='5' opacity='.9'/%3E%3Cpath d='M0 380C110 230 220 110 380 0' fill='none' stroke='%23fff' stroke-width='2.5' opacity='.7'/%3E%3C/svg%3E"); }
+.tpl.t-guest .sw.a { left: 0; top: 0; }
+.tpl.t-guest .sw.b { right: 0; bottom: 0; transform: rotate(180deg); }
+.tpl.t-guest .in { grid-template-rows: auto 1fr auto auto; justify-items: center; align-items: center; gap: 2cqmin; padding-top: 9cqmin; z-index: 1; }
+.tpl.t-guest .hd { display: grid; gap: 1.2cqmin; }
+.tpl.t-guest .hd b { font-size: 6cqmin; font-weight: 800; color: #3e5122; }
+.tpl.t-guest .hd span { font-size: 4.6cqmin; font-weight: 700; color: #3e5122; }
+.tpl.t-guest .slot { width: 46cqmin; height: 20cqmin; border-radius: 2cqmin; border: .4cqmin dashed rgb(62 81 34 / .45); display: grid; place-items: center; font-size: 2.8cqmin; color: rgb(62 81 34 / .7); }
+.tpl.t-guest h1 { font-size: calc(6.4cqmin * var(--ts, 1)); color: #5b5b5b; font-weight: 700; }
+.tpl.t-guest p { font-size: calc(3.8cqmin * var(--bs, 1)); font-weight: 700; color: #3e5122; line-height: 1.35; }
+/* จอตั้ง: เนื้อหากองกลาง ตัวหัวเล็กลงตามความกว้าง */
+@container (orientation: portrait) {
+  .tpl h1 { font-size: calc(11cqw * var(--ts, 1)) !important; }
+  .tpl p { font-size: calc(5.6cqw * var(--bs, 1)) !important; }
+  .tpl.t-notice .bd { padding-left: 4cqw; }
+  .tpl.t-guest .in { padding-top: 32cqw; gap: 4cqw; }
+  .tpl.t-guest .hd b { font-size: 6.2cqw; white-space: nowrap; } .tpl.t-guest .hd span { font-size: 5.6cqw; }
+  .tpl.t-guest h1 { font-size: calc(7.6cqw * var(--ts, 1)) !important; }
+  .tpl.t-guest p { font-size: calc(5.4cqw * var(--bs, 1)) !important; }
+  .tpl.t-guest .slot { width: 70cqw; height: 26cqw; }
+  .tpl.t-guest .sw { width: 70cqw; height: 70cqw; }
+}
+</style>
+
+<div class="nasx" id="root">
+<div class="mk-bar">
+  <p><b style="color:var(--nx-warn)">ชุด B — สไลด์ข้อความ + ประกาศด่วน</b> · ข้อมูลสมมติ · ลองกด: เลือก <b>template</b> · พิมพ์หัวเรื่อง/เนื้อหา (ตัวอย่างเปลี่ยนตาม) · ในหน้าต่างประกาศด่วนสลับ <b>พิมพ์ข้อความ / ใช้สื่อที่มี</b> และ <b>เริ่มทันที / ตั้งวันเวลา</b></p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" data-th="light" aria-pressed="false">สว่าง</button><button type="button" data-th="dark" aria-pressed="true">มืด</button></div>
+</div>
+
+<section class="mk-sec nxsn">
+  <h2>1 · template 6 แบบ (หน้าตาจริงบนทีวี — จอนอน)</h2>
+  <div class="nxsn-card"><div class="nxsn-tpls" id="gal"></div></div>
+</section>
+
+<section class="mk-sec nxsn">
+  <h2>2 · หน้าต่าง "ลงสื่อใหม่" — ชนิดสื่อใหม่ "ข้อความ"</h2>
+  <div class="mk-dlg">
+    <h3>ลงสื่อใหม่</h3>
+    <div class="mk-cols">
+      <div>
+        <fieldset class="mk-f"><legend>ชนิดสื่อ</legend>
+          <div class="nx-seg" role="group" aria-label="ชนิดสื่อ"><button type="button" aria-pressed="false">คลิป / รูป</button><button type="button" aria-pressed="false">หน้าเว็บ</button><button type="button" aria-pressed="true">ข้อความ</button></div>
+        </fieldset>
+        <div id="ed-src1">
+        <fieldset class="mk-f"><legend>แบบ</legend><div class="nxsn-tpls" id="pick1"></div></fieldset>
+        <label class="mk-f"><span class="lb">หัวเรื่อง</span><input id="t1" maxlength="60" value="งดจ่ายยาช่วงพักกลางวัน"></label>
+        <label class="mk-f"><span class="lb">เนื้อหา</span><textarea id="b1" maxlength="240">ห้องยาปิดให้บริการเวลา 12:00–13:00 น.
+ขออภัยในความไม่สะดวก</textarea><span class="hint">ขึ้นบรรทัดใหม่ได้ · ตัวอักษรย่อ/ขยายตามความยาวเอง · ไม่เกิน 240 ตัวอักษร</span></label>
+        <fieldset class="mk-f"><legend>โลโก้ (สูงสุด 2)</legend><div id="lg1" class="nxsn-lgs"></div></fieldset>
+        <fieldset class="mk-f"><legend>แต่งตัวอักษรและโลโก้</legend><div id="st1" class="nxsn-sty"></div></fieldset>
+        </div>
+        <div class="mk-ghost">แสดงนาน · ชื่อสื่อ (ตั้งจากหัวเรื่อง) · ปลายทาง · เริ่มฉาย / หมดอายุ · เวลาฉาย — เหมือนสื่อชนิดอื่น</div>
+      </div>
+      <aside class="nxsn-prev" aria-label="ผลก่อนกด">
+        <span class="nxsn-pk">ผลก่อนกด</span>
+        <div class="nxsn-pvs"><figure><div class="nxsn-fr" id="pv1l"></div>จอแนวนอน</figure><figure><div class="nxsn-fr p" id="pv1p"></div>จอแนวตั้ง</figure></div>
+        <button type="button" class="nx-chip nxsn-edbtn" data-ed="1">⤢ แต่งแบบเต็มจอ</button>
+        <span class="nxsn-hint" style="font-size:13px;color:var(--nx-muted)">คลิกหัวเรื่อง เนื้อหา หรือโลโก้บนภาพ เพื่อเลือกส่วนที่จะแต่ง</span>
+        <ul class="nxsn-res"><li><span><b>ชิ้นเดียวใช้ได้ทั้งสองแนว</b></span></li><li>ไม่มีไฟล์ — ไม่ใช้พื้นที่เก็บ · แก้คำผิดแล้วจอเปลี่ยนในไม่กี่วินาที</li></ul>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="mk-sec nxsn">
+  <h2>3 · หน้า /signage — ปุ่ม "ประกาศด่วน" ข้าง "ลงสื่อใหม่" · ตอนประกาศอยู่มีแถบแดงบนสุด</h2>
+  <div class="nxsn-card" style="display:grid;gap:14px">
+    <div class="nxsn-top" style="padding:0">
+      <div><div class="nx-k">จอที่เล่นอยู่ตอนนี้</div><div class="nxsn-num">12<small> / 12 จอที่ควรเปิด</small></div></div>
+      <div class="nxsn-acts"><button type="button" class="nx-chip">+ เพิ่มจอ</button><button type="button" class="nxsn-urgent" id="open-b">ประกาศด่วน…</button><button type="button" class="nxsn-go">ลงสื่อใหม่</button></div>
+    </div>
+    <div class="nxsn-live-b">
+      <div class="nxsn-mini" id="livepv"></div>
+      <div><b>กำลังประกาศด่วนบน 12 จอ · ทุกสาขา</b><span>"ไฟฟ้าดับชั่วคราว อาคาร 115" · เริ่ม 13:05 น. · จนกว่าจะกดปิด · โดย รัชชานนท์</span></div>
+      <div class="nxsn-acts"><button type="button" class="nx-chip">แก้ไข</button><button type="button" class="nxsn-go crit">ปิดประกาศ</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="mk-sec nxsn">
+  <h2>4 · หน้าต่าง "ประกาศด่วน"</h2>
+  <div class="mk-dlg">
+    <h3>ประกาศด่วน</h3>
+    <div class="mk-cols">
+      <div>
+        <fieldset class="mk-f"><legend>เนื้อหา</legend>
+          <div class="nx-seg" role="group" aria-label="เนื้อหา"><button type="button" id="c-text" aria-pressed="true">พิมพ์ข้อความ</button><button type="button" id="c-media" aria-pressed="false">ใช้สื่อที่มีอยู่</button></div>
+        </fieldset>
+        <div id="c-text-f">
+          <fieldset class="mk-f"><legend>แบบ</legend><div class="nxsn-tpls" id="pick2"></div></fieldset>
+          <label class="mk-f"><span class="lb">หัวเรื่อง</span><input id="t2" maxlength="60" value="ไฟฟ้าดับชั่วคราว อาคาร 115"></label>
+          <label class="mk-f"><span class="lb">เนื้อหา</span><textarea id="b2" maxlength="240">กรุณาใช้บันไดหนีไฟ งดใช้ลิฟต์
+เจ้าหน้าที่กำลังแก้ไข</textarea></label>
+          <fieldset class="mk-f"><legend>โลโก้ (สูงสุด 2)</legend><div id="lg2" class="nxsn-lgs"></div></fieldset>
+          <fieldset class="mk-f"><legend>แต่งตัวอักษรและโลโก้</legend><div id="st2" class="nxsn-sty"></div></fieldset>
+        </div>
+        <div id="c-media-f" hidden>
+          <fieldset class="mk-f"><legend>เลือกสื่อ</legend>
+            <div class="nxsn-tgt"><button type="button" class="nxsn-pick" aria-pressed="true">คลิปซ้อมหนีไฟ</button><button type="button" class="nxsn-pick" aria-pressed="false">โปสเตอร์วัคซีน</button><button type="button" class="nxsn-pick" aria-pressed="false">แนะนำโรงพยาบาล</button></div>
+            <span class="hint">สื่อที่ยังไม่หมดอายุ · จอที่ไม่มีไฟล์แนวตรงกับตัวเองจะขึ้นข้อความแทนไม่ได้ — ระบบเตือนก่อนกด</span>
+          </fieldset>
+        </div>
+        <fieldset class="mk-f"><legend>ปลายทาง</legend>
+          <div class="nx-seg" role="group" aria-label="ปลายทาง"><button type="button" aria-pressed="true">ทุกจอ</button><button type="button" aria-pressed="false">เลือกสาขา</button><button type="button" aria-pressed="false">เลือกจอ</button></div>
+        </fieldset>
+        <fieldset class="mk-f"><legend>เวลา</legend>
+          <div class="nx-seg" role="group" aria-label="เวลา"><button type="button" id="w-now" aria-pressed="true">เริ่มทันที</button><button type="button" id="w-set" aria-pressed="false">ตั้งวันเวลา</button></div>
+          <div id="w-now-f"><div class="nxsn-tgt"><button type="button" class="nxsn-pick" aria-pressed="false">30 นาที</button><button type="button" class="nxsn-pick" aria-pressed="false">2 ชั่วโมง</button><button type="button" class="nxsn-pick" aria-pressed="false">ถึงสิ้นเวลาทำการ</button><button type="button" class="nxsn-pick" aria-pressed="true">จนกว่าจะกดปิด</button></div></div>
+          <div id="w-set-f" hidden><div class="nxsn-dt">
+            <label>เริ่ม<input type="datetime-local" value="2026-10-30T07:30"></label>
+            <label>สิ้นสุด (เว้นว่าง = จนกว่าจะกดปิด)<input type="datetime-local" value="2026-10-30T12:00"></label>
+          </div><span class="hint">ตั้งล่วงหน้าได้ — จอเปลี่ยนเองเมื่อถึงเวลา และกลับปกติเมื่อสิ้นสุด</span></div>
+        </fieldset>
+      </div>
+      <aside class="nxsn-prev" aria-label="ผลก่อนกด">
+        <span class="nxsn-pk">ผลก่อนกด</span>
+        <div class="nxsn-pvs"><figure><div class="nxsn-fr" id="pv2l"></div>จอแนวนอน</figure><figure><div class="nxsn-fr p" id="pv2p"></div>จอแนวตั้ง</figure></div>
+        <button type="button" class="nx-chip nxsn-edbtn" data-ed="2">⤢ แต่งแบบเต็มจอ</button>
+        <ul class="nxsn-res"><li><span><b>ทับทุกอย่างบน 12 จอ</b> รวมโหมดแขกที่เปิดอยู่</span></li><li>ปิดประกาศแล้วจอกลับไปทำตามเดิมเอง</li><li>ขึ้นแม้นอกเวลาเปิดจอ ถ้าทีวียังเปิดอยู่</li></ul>
+        <div style="height:12px"></div>
+        <button type="button" class="nxsn-go crit" style="width:100%">ประกาศบน 12 จอทันที</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- โหมดแต่งแบบเต็มจอ: ภาพจอใหญ่ซ้าย แผงแต่งขวา (จอแคบ: ภาพค้างบน แผงเลื่อนล่าง) — ย้ายช่องกรอกชุดเดิมเข้ามา ไม่สร้างซ้ำ -->
+<div class="nxsn-ed" id="ed" hidden role="dialog" aria-modal="true" aria-labelledby="ed-h">
+  <div class="nxsn-ed-h">
+    <h3 id="ed-h">แต่งสไลด์</h3>
+    <div class="nx-seg" role="group" aria-label="แนวจอ"><button type="button" data-edo="land" aria-pressed="true">จอนอน</button><button type="button" data-edo="port" aria-pressed="false">จอตั้ง</button></div>
+    <button type="button" class="nxsn-go" id="ed-done">เสร็จ</button>
+  </div>
+  <div class="nxsn-ed-b">
+    <div class="nxsn-ed-cv"><div class="nxsn-fr ed" id="edcv"></div></div>
+    <div class="nxsn-ed-p" id="edp"></div>
+  </div>
+</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const TPL = [
+  { k: "notice", n: "ประกาศทั่วไป", t: "เปิดรับบริจาคโลหิต", b: "ทุกวันพุธ 09:00–15:00 น.\nชั้น 1 อาคาร 115" },
+  { k: "urgent", n: "ประกาศด่วน", t: "ไฟฟ้าดับชั่วคราว อาคาร 115", b: "กรุณาใช้บันไดหนีไฟ งดใช้ลิฟต์\nเจ้าหน้าที่กำลังแก้ไข" },
+  { k: "closed", n: "งดบริการ / ปิดปรับปรุง", t: "งดจ่ายยาช่วงพักกลางวัน", b: "ห้องยาปิด 12:00–13:00 น.\nขออภัยในความไม่สะดวก" },
+  { k: "welcome", n: "ต้อนรับ", t: "ยินดีต้อนรับคณะผู้เยี่ยมชม", b: "กระทรวงสาธารณสุข\n28 ตุลาคม 2569" },
+  { k: "hours", n: "เวลาทำการ / วันหยุด", t: "เวลาทำการช่วงวันหยุด", b: "อา. 2 พ.ย.  08:00–16:00\nจ. 3 พ.ย.  หยุดทำการ" },
+  { k: "health", n: "สาระสุขภาพ", t: "ล้างมือ 7 ขั้นตอน", b: "ใช้เวลาอย่างน้อย 20 วินาที\nลดการติดเชื้อได้ถึง 50%" },
+  { k: "guest", n: "ต้อนรับลูกค้า (มีโลโก้ลูกค้า)", t: "บริษัท ตัวอย่างอุตสาหกรรม จำกัด", b: "ในโอกาสเยี่ยมชม\nอาคารโรงพยาบาลซีเมด ลีฟวิ่งแคร์\nและห้องปฏิบัติการทางการแพทย์\nด้วยความยินดียิ่ง" },
+];
+/* template ต้อนรับลูกค้า: ตอนเลือก ระบบวางโลโก้โรงพยาบาลมุมบนขวา + โลโก้ลูกค้ากลางจอให้ (ลากย้ายต่อได้) */
+const GUEST_LOGOS = () => [
+  { key: "hosp", land: { x: 80, y: 4, w: 17 }, port: { x: 54, y: 3, w: 42 } },
+  { key: "guestco", land: { x: 35, y: 33, w: 30 }, port: { x: 14, y: 40, w: 72 } },
+];
+/* โลโก้ตัวอย่าง (SVG ฝังในหน้า) — ของจริง: โลโก้โรงพยาบาล public/semed-logo.png · โลโก้สาขา (ตั้งค่าสาขา) · อัปโหลดเอง */
+const svg = (s) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const LOGOS = {
+  hosp: { name: "โลโก้โรงพยาบาล", src: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60"><rect x="4" y="6" width="48" height="48" rx="12" fill="#2f9d4f"/><path d="M22 16h12v10h10v12H34v10H22V38H12V26h10z" fill="#fff"/><text x="62" y="42" font-family="Arial" font-weight="700" font-size="30" fill="#2f9d4f">SE</text><text x="104" y="42" font-family="Arial" font-weight="700" font-size="30" fill="#e0902a">Med</text></svg>`) },
+  branch: { name: "โลโก้สาขากิ่งแก้ว", src: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><circle cx="30" cy="30" r="24" fill="#e0902a"/><path d="M18 36c8-18 20-20 26-20-2 12-10 22-26 20z" fill="#fff"/><text x="62" y="40" font-family="Arial" font-weight="700" font-size="22" fill="#e0902a">KINGKAEW</text></svg>`) },
+  guestco: { name: "โลโก้ลูกค้า (อัปโหลด)", src: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80"><path d="M10 70L40 10h24L34 70z" fill="#0f9d58"/><text x="70" y="62" font-family="Arial Black,Arial" font-weight="900" font-style="italic" font-size="52" fill="#0f9d58">SAMPLE</text></svg>`) },
+  up: { name: "partner-logo.png (อัปโหลด)", src: svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><rect x="2" y="8" width="196" height="44" rx="22" fill="#1d4ed8"/><text x="100" y="38" text-anchor="middle" font-family="Arial" font-weight="700" font-size="22" fill="#fff">PARTNER</text></svg>`) },
+};
+// ตำแหน่ง/ขนาดเป็น % ของกรอบ — จอนอนกับจอตั้งเก็บแยก (สัดส่วนต่างกันมาก วางที่เดียวกันมักไม่สวยทั้งคู่)
+const L = { 1: [{ key: "hosp", land: { x: 5, y: 6, w: 18 }, port: { x: 8, y: 4, w: 40 } }], 2: [{ key: "hosp", land: { x: 74, y: 7, w: 20 }, port: { x: 52, y: 4, w: 40 } }] };
+const DEF = [{ land: { x: 5, y: 6, w: 18 }, port: { x: 8, y: 4, w: 40 } }, { land: { x: 77, y: 6, w: 18 }, port: { x: 52, y: 4, w: 40 } }];
+/* แต่งตัวอักษร/โลโก้ — เส้นขอบทำด้วย text-shadow 8 ทิศ (ใช้ได้บน WebView ทีวีรุ่นเก่า ไม่พึ่ง -webkit-text-stroke) */
+const TXT0 = () => ({ size: 100, color: "", stroke: 0, strokeColor: "#000000", shadow: 0 });
+const ST = { 1: { part: "title", title: TXT0(), body: TXT0(), logo: { shadow: 0, outline: 0 } }, 2: { part: "title", title: { ...TXT0(), stroke: 1, strokeColor: "#7a0c12" }, body: TXT0(), logo: { shadow: 1, outline: 1 } } };
+const COLORS = ["", "#ffffff", "#141414", "#ffcc1a", "#e2b84a", "#2f7d4a", "#1d4ed8", "#b3121b"];
+const SHADOWS = ["ไม่มี", "อ่อน", "เข้ม", "เรืองแสง"];
+const STROKES = ["ไม่มี", "บาง", "หนา"];
+function textStyle(s, sizeVar) {
+  const parts = [];
+  if (s.stroke) { const w = s.stroke === 1 ? 0.22 : 0.45; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) parts.push(`${(x * w).toFixed(2)}cqmin ${(y * w).toFixed(2)}cqmin 0 ${s.strokeColor}`); }
+  if (s.shadow === 1) parts.push("0 0.35cqmin 0.9cqmin rgb(0 0 0 / .35)");
+  if (s.shadow === 2) parts.push("0 0.6cqmin 1.6cqmin rgb(0 0 0 / .7)");
+  if (s.shadow === 3) parts.push(`0 0 1.8cqmin ${s.color || "#ffffff"}`, `0 0 0.6cqmin ${s.color || "#ffffff"}`);
+  return `${sizeVar}:${s.size / 100};${s.color ? `color:${s.color};` : ""}${parts.length ? `text-shadow:${parts.join(",")};` : ""}`;
+}
+function logoFilter(l) {
+  const f = [];
+  if (l.outline) { const c = l.outline === 1 ? "#ffffff" : "#000000"; for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) f.push(`drop-shadow(${x}px ${y}px 0 ${c})`); }
+  if (l.shadow) f.push(l.shadow === 1 ? "drop-shadow(0 3px 6px rgb(0 0 0 / .35))" : "drop-shadow(0 6px 14px rgb(0 0 0 / .7))");
+  return f.length ? `filter:${f.join(" ")};` : "";
+}
+function styleUI(n) {
+  const S2 = ST[n], p = S2.part;
+  const seg = (lbl, opts, cur, key) => `<div class="nx-seg" role="group" aria-label="${lbl}">${opts.map((o, i) => `<button type="button" data-st="${n}:${key}:${i}" aria-pressed="${cur === i}">${o}</button>`).join("")}</div>`;
+  let body = "";
+  if (p === "logo") {
+    body = `<div class="nxsn-strow"><span>เส้นขอบ</span>${seg("เส้นขอบโลโก้", ["ไม่มี", "ขาว", "ดำ"], S2.logo.outline, "outline")}</div>
+      <div class="nxsn-strow"><span>เงา</span>${seg("เงาโลโก้", ["ไม่มี", "อ่อน", "เข้ม"], S2.logo.shadow, "lshadow")}</div>
+      <span style="font-size:13px;color:var(--nx-muted)">ขนาดของแต่ละโลโก้ปรับที่แถบ "ขนาด" ด้านบน หรือลากบนภาพตัวอย่าง</span>`;
+  } else {
+    const s = S2[p];
+    body = `<div class="nxsn-strow"><span>ขนาด</span><label style="display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center"><input type="range" min="60" max="160" step="5" value="${s.size}" data-stsize="${n}" aria-label="ขนาด${p === "title" ? "หัวเรื่อง" : "เนื้อหา"}"><b style="font-weight:500;font-variant-numeric:tabular-nums">${s.size}%</b></label></div>
+      <div class="nxsn-strow"><span>สีตัวอักษร</span><div class="nxsn-sw" role="group" aria-label="สีตัวอักษร">${COLORS.map((c) => `<button type="button" data-stcolor="${n}:${c}" aria-pressed="${s.color === c}" aria-label="${c || "ตามแบบ"}" title="${c || "ตามแบบ"}" style="${c ? `background:${c}` : ""}">${c ? "" : "A"}</button>`).join("")}</div></div>
+      <div class="nxsn-strow"><span>เส้นขอบ</span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${seg("เส้นขอบตัวอักษร", STROKES, s.stroke, "stroke")}${s.stroke ? `<label class="nxsn-sw1">สีเส้น<input type="color" value="${s.strokeColor}" data-stsc="${n}"></label>` : ""}</div></div>
+      <div class="nxsn-strow"><span>เงา</span>${seg("เงาตัวอักษร", SHADOWS, s.shadow, "shadow")}</div>`;
+  }
+  $("st" + n).innerHTML = `<div class="nx-seg" role="group" aria-label="ส่วนที่จะแต่ง">${[["title", "หัวเรื่อง"], ["body", "เนื้อหา"], ["logo", "โลโก้"]].map(([k, l]) => `<button type="button" data-stpart="${n}:${k}" aria-pressed="${p === k}">${l}</button>`).join("")}</div>${body}
+    <button type="button" class="nxsn-lnk" style="justify-self:start" data-streset="${n}">คืนค่าตามแบบ</button>`;
+}
+function slide(k, t, b, n, ori) {
+  const logos = n ? L[n] : k === "guest" ? GUEST_LOGOS() : [];
+  if (k === "guest") {
+    const st = n ? ST[n] : null;
+    const lf = st ? logoFilter(st.logo) : "";
+    const imgs = logos.map((l, i) => { const p = l[ori || "land"]; return `<img class="ulogo" src="${LOGOS[l.key].src}" alt="${esc(LOGOS[l.key].name)}" ${n ? `tabindex="0" data-lg="${n}:${i}:${ori || "land"}"` : ""} style="left:${p.x}%;top:${p.y}%;width:${p.w}%;${lf}">`; }).join("");
+    const hasGuest = logos.some((l) => l.key !== "hosp");
+    return `<div class="tpl t-guest"><span class="sw a"></span><span class="sw b"></span>${imgs}<div class="in"><div class="hd"><b>โรงพยาบาลซีเมด ลีฟวิ่งแคร์</b><span>ยินดีต้อนรับ</span></div>${hasGuest ? "<span></span>" : `<span class="slot">วางโลโก้ลูกค้าตรงนี้</span>`}<h1 style="${st ? textStyle(st.title, "--ts") : ""}">${esc(t)}</h1><p style="${st ? textStyle(st.body, "--bs") : ""}">${esc(b)}</p></div></div>`;
+  }
+  const logo = logos.length ? "" : `<span class="lg"><i></i>SEMed · กิ่งแก้ว</span>`;
+  const kick = k === "welcome" ? `<span class="kk">Welcome</span>` : k === "health" ? `<span class="kk">สาระสุขภาพ</span>` : "";
+  const top = k === "urgent" ? `<span class="tag">ประกาศด่วน</span>` : logo || "<span></span>";
+  const rule = k === "welcome" ? `<span class="rule"></span>` : "";
+  const st = n ? ST[n] : null;
+  const lf = st ? logoFilter(st.logo) : "";
+  const imgs = logos.map((l, i) => { const p = l[ori || "land"]; return `<img class="ulogo" src="${LOGOS[l.key].src}" alt="${esc(LOGOS[l.key].name)} — ลากเพื่อย้าย ใช้ลูกศรขยับทีละนิด" tabindex="0" data-lg="${n}:${i}:${ori || "land"}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;${lf}">`; }).join("");
+  const tStyle = st ? textStyle(st.title, "--ts") : "", bStyle = st ? textStyle(st.body, "--bs") : "";
+  return `<div class="tpl t-${k}">${imgs}<div class="in">${top}<div class="bd">${kick}<h1 style="${tStyle}">${esc(t)}</h1>${rule}<p style="${bStyle}">${esc(b)}</p></div><span class="ft">${k === "urgent" ? logo : "28 ต.ค. 2569"}</span></div></div>`;
+}
+function logoRows(n) {
+  const rows = L[n].map((l, i) => `<div class="nxsn-lgr"><img src="${LOGOS[l.key].src}" alt=""><div><span>${esc(LOGOS[l.key].name)}</span>
+    <label style="display:grid;gap:2px;color:var(--nx-soft)">ขนาด<input type="range" min="6" max="45" value="${l.land.w}" data-sz="${n}:${i}" aria-label="ขนาด ${esc(LOGOS[l.key].name)}"></label></div>
+    <button type="button" class="nxsn-lnk" data-rmlg="${n}:${i}">เอาออก</button></div>`).join("");
+  const used = new Set(L[n].map((l) => l.key));
+  const add = L[n].length >= 2 ? `<span class="hint" style="font-size:13px;color:var(--nx-muted)">ใส่ครบ 2 โลโก้แล้ว</span>`
+    : `<div class="nxsn-tgt">${["hosp", "branch", "up"].filter((k) => !used.has(k)).map((k) => `<button type="button" class="nx-chip" data-addlg="${n}:${k}">+ ${k === "up" ? "อัปโหลดโลโก้…" : LOGOS[k].name}</button>`).join("")}</div>`;
+  $("lg" + n).innerHTML = rows + add + `<span style="font-size:13px;color:var(--nx-muted)">ลากโลโก้บนภาพตัวอย่างเพื่อวาง · จอนอนกับจอตั้งวางแยกกัน · คลิกโลโก้แล้วกดลูกศรขยับทีละนิด · PNG พื้นโปร่งใสจะดูดีที่สุด</span>`;
+}
+$("gal").innerHTML = TPL.map((x) => `<div><div class="nxsn-mini">${slide(x.k, x.t, x.b)}</div><div style="font-size:13px;color:var(--nx-soft);margin-top:6px">${x.n}</div></div>`).join("");
+const S = { 1: "closed", 2: "urgent" };
+function picks(n) {
+  $("pick" + n).innerHTML = TPL.map((x) => `<button type="button" class="nxsn-tplb" data-p="${n}:${x.k}" aria-pressed="${S[n] === x.k}"><span class="nxsn-mini">${slide(x.k, x.t, "")}</span><b>${x.n}</b></button>`).join("");
+}
+function pv(n) {
+  const t = $("t" + n).value, b = $("b" + n).value;
+  $("pv" + n + "l").innerHTML = slide(S[n], t, b, n, "land"); $("pv" + n + "p").innerHTML = slide(S[n], t, b, n, "port");
+  if (n === 2) { $("livepv").innerHTML = slide(S[2], t, b, 2, "land"); $("livepv").querySelectorAll(".ulogo").forEach((x) => x.removeAttribute("tabindex")); }
+  if (ED && ED.n === n) { $("edcv").className = "nxsn-fr ed" + (ED.ori === "port" ? " p" : ""); $("edcv").innerHTML = slide(S[n], t, b, n, ED.ori); }
+  // ไฮไลต์ส่วนที่กำลังแต่งบนภาพทุกกรอบ
+  document.querySelectorAll(`#pv${n}l, #pv${n}p${ED && ED.n === n ? ", #edcv" : ""}`).forEach((fr) => {
+    const part = ST[n].part;
+    fr.querySelector("h1")?.classList.toggle("sel", part === "title");
+    fr.querySelector(".in p")?.classList.toggle("sel", part === "body");
+  });
+}
+
+/* โหมดแต่งเต็มจอ: ย้ายชุดช่องกรอกเดิม (แบบ หัวเรื่อง เนื้อหา โลโก้ แต่งตัวอักษร) เข้าแผงขวา ปิดแล้วย้ายกลับที่เดิม */
+let ED = null;
+function openEd(n) {
+  const src = $(n === 1 ? "ed-src1" : "c-text-f");
+  ED = { n, ori: "land", src, home: src.parentNode, next: src.nextSibling };
+  $("edp").appendChild(src); src.hidden = false;
+  $("ed").hidden = false; document.body.style.overflow = "hidden";
+  $("ed-h").textContent = n === 1 ? "แต่งสไลด์ข้อความ" : "แต่งข้อความประกาศด่วน";
+  document.querySelectorAll("[data-edo]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.edo === "land")));
+  pv(n); $("ed-done").focus();
+}
+function closeEd() {
+  if (!ED) return;
+  ED.home.insertBefore(ED.src, ED.next);
+  const n = ED.n; ED = null; $("ed").hidden = true; document.body.style.overflow = "";
+  pv(n); document.querySelector(`[data-ed="${n}"]`)?.focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ED) closeEd(); });
+// คลิกบนภาพ = เลือกส่วนที่จะแต่ง (หัวเรื่อง / เนื้อหา / โลโก้)
+document.addEventListener("click", (e) => {
+  const fr = e.target.closest(".nxsn-fr"); if (!fr) return;
+  const id = fr.id; const n = id === "edcv" ? ED?.n : id.startsWith("pv1") ? 1 : id.startsWith("pv2") ? 2 : 0; if (!n) return;
+  const part = e.target.closest("h1") ? "title" : e.target.closest(".in p") ? "body" : e.target.closest(".ulogo") ? "logo" : null; if (!part) return;
+  ST[n].part = part; styleUI(n); pv(n);
+});
+[1, 2].forEach((n) => { picks(n); logoRows(n); styleUI(n); pv(n); $("t" + n).addEventListener("input", () => pv(n)); $("b" + n).addEventListener("input", () => pv(n)); });
+
+/* ลากวางโลโก้ในกรอบตัวอย่าง: pointer events + กันหลุดขอบ · ลูกศร = ขยับ 1% (Shift = 5%) */
+let drag = null;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+document.addEventListener("pointerdown", (e) => {
+  const im = e.target.closest(".nxsn-fr .ulogo"); if (!im) return;
+  e.preventDefault();
+  const [n, i, ori] = im.dataset.lg.split(":"); const fr = im.closest(".tpl").getBoundingClientRect(); const r = im.getBoundingClientRect();
+  drag = { n: +n, i: +i, ori, fr, dx: e.clientX - r.left, dy: e.clientY - r.top, im, hpct: (r.height / fr.height) * 100 };
+  im.classList.add("drag"); im.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const p = L[drag.n][drag.i][drag.ori];
+  p.x = clamp(((e.clientX - drag.dx - drag.fr.left) / drag.fr.width) * 100, 0, 100 - p.w);
+  p.y = clamp(((e.clientY - drag.dy - drag.fr.top) / drag.fr.height) * 100, 0, 100 - drag.hpct);
+  drag.im.style.left = p.x + "%"; drag.im.style.top = p.y + "%";
+});
+document.addEventListener("pointerup", () => { if (!drag) return; drag.im.classList.remove("drag"); const n = drag.n; drag = null; pv(n); });
+document.addEventListener("keydown", (e) => {
+  const im = e.target.closest?.(".nxsn-fr .ulogo"); if (!im) return;
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+  e.preventDefault();
+  const [n, i, ori] = im.dataset.lg.split(":"); const p = L[n][i][ori]; const s = e.shiftKey ? 5 : 1;
+  p.x = clamp(p.x + d[0] * s, 0, 100 - p.w); p.y = clamp(p.y + d[1] * s, 0, 95);
+  pv(+n); document.querySelector(`[data-lg="${n}:${i}:${ori}"]`)?.focus();
+});
+document.addEventListener("input", (e) => {
+  const d = e.target.dataset ?? {};
+  if (d.stsize) { const n = +d.stsize; ST[n][ST[n].part].size = +e.target.value; e.target.nextElementSibling.textContent = e.target.value + "%"; pv(n); return; }
+  if (d.stsc) { const n = +d.stsc; ST[n][ST[n].part].strokeColor = e.target.value; pv(n); return; }
+  const sz = d.sz; if (!sz) return;
+  const [n, i] = sz.split(":"); const l = L[n][i]; const v = +e.target.value;
+  l.land.w = v; l.port.w = clamp(v * 2.2, 10, 90); l.land.x = clamp(l.land.x, 0, 100 - v); l.port.x = clamp(l.port.x, 0, 100 - l.port.w);
+  pv(+n);
+});
+function seg2(a, b, showA, showB) { a.setAttribute("aria-pressed", "true"); b.setAttribute("aria-pressed", "false"); showA.hidden = false; showB.hidden = true; }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.p) {
+    const [n, k] = b.dataset.p.split(":"); S[n] = k;
+    // แบบต้อนรับลูกค้า: วางโลโก้โรงพยาบาล+โลโก้ลูกค้าให้ และเติมข้อความตัวอย่าง (แก้ต่อได้)
+    if (k === "guest") { const g = TPL.find((x) => x.k === "guest"); L[n] = GUEST_LOGOS(); $("t" + n).value = g.t; $("b" + n).value = g.b; logoRows(+n); }
+    picks(+n); pv(+n); return;
+  }
+  if (b.dataset.stpart) { const [n, k] = b.dataset.stpart.split(":"); ST[n].part = k; styleUI(+n); pv(+n); return; }
+  if (b.dataset.ed) { openEd(+b.dataset.ed); return; }
+  if (b.id === "ed-done") { closeEd(); return; }
+  if (b.dataset.edo && ED) { ED.ori = b.dataset.edo; document.querySelectorAll("[data-edo]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); pv(ED.n); return; }
+  if (b.dataset.stcolor !== undefined) { const i = b.dataset.stcolor.indexOf(":"); const n = +b.dataset.stcolor.slice(0, i); ST[n][ST[n].part].color = b.dataset.stcolor.slice(i + 1); styleUI(n); pv(n); return; }
+  if (b.dataset.st) { const [n, key, v] = b.dataset.st.split(":"); const s = ST[n]; if (key === "outline") s.logo.outline = +v; else if (key === "lshadow") s.logo.shadow = +v; else s[s.part][key] = +v; styleUI(+n); pv(+n); return; }
+  if (b.dataset.streset) { const n = +b.dataset.streset; const s = ST[n]; if (s.part === "logo") s.logo = { shadow: 0, outline: 0 }; else s[s.part] = TXT0(); styleUI(n); pv(n); return; }
+  if (b.dataset.addlg) { const [n, k] = b.dataset.addlg.split(":"); const d = DEF[L[n].length]; L[n].push({ key: k, land: { ...d.land }, port: { ...d.port } }); logoRows(+n); pv(+n); return; }
+  if (b.dataset.rmlg) { const [n, i] = b.dataset.rmlg.split(":"); L[n].splice(+i, 1); logoRows(+n); pv(+n); return; }
+  if (b.id === "c-text") seg2(b, $("c-media"), $("c-text-f"), $("c-media-f"));
+  if (b.id === "c-media") seg2(b, $("c-text"), $("c-media-f"), $("c-text-f"));
+  if (b.id === "w-now") seg2(b, $("w-set"), $("w-now-f"), $("w-set-f"));
+  if (b.id === "w-set") seg2(b, $("w-now"), $("w-set-f"), $("w-now-f"));
+  if (b.dataset.th) theme(b.dataset.th);
+  if (b.classList.contains("nxsn-pick") && b.parentElement.classList.contains("nxsn-tgt")) { b.parentElement.querySelectorAll(".nxsn-pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }
+});
+function theme(t) {
+  document.documentElement.dataset.theme = t;
+  document.documentElement.classList.toggle("dark", t === "dark");
+  document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t)));
+}
+theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
