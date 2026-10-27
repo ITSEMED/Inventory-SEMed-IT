@@ -89,6 +89,7 @@ const OFF_MENU_OK = [
   /^\/kb\/(category|grill-with-docs|new)/, // เข้าจากในหน้า /kb เอง (ปุ่ม "เพิ่มเอกสาร")
   /^\/(repairs\/requests|his|crm|facility)\/history$/, // เข้าจากในบอร์ดของ stream นั้นเอง (ลิงก์ "ประวัติคำร้องปิดแล้วทั้งหมด") — หน้าพวกนี้ไม่มี subnav
   /^\/pm\/checklists\/new$/,   // เข้าจากปุ่ม "สร้างแม่แบบ"/"ทำสำเนา" ในหน้า /pm/checklists (ซึ่งเข้าจากเมนู "เครื่องมือ" ของ /pm)
+  /^\/tv$/,                   // หน้าเล่นของทีวีจอประชาสัมพันธ์ (สาธารณะ เปิดจากทีวี/แอป APK) — ไม่ใช่หน้าของเจ้าหน้าที่
   /^\/styleguide$/,              // หน้าอ้างอิงดีไซน์ สำหรับคนพัฒนา ไม่ใช่เมนูผู้ใช้
   /^\/settings\/employees$/,     // stub ที่ redirect ไป /settings (ของเดิมย้ายไปเป็นแท็บแล้ว)
   /^\/settings\/(ticket-system|holidays|request-streams)$/, // stub ที่ redirect ไป /settings/service-desk?tab=… (ADR 0023 — บุ๊กมาร์ก/ลิงก์เก่าต้องไม่ตาย)
