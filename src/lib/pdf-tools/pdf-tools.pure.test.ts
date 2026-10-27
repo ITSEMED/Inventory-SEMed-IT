@@ -24,7 +24,7 @@ test("ย่อรายการหน้ากลับเป็นข้อ�
 });
 
 test("วางรูปบน A4: ตามรูป = รูปแนวนอนได้กระดาษแนวนอน ย่อให้พอดีไม่ยืด อยู่กลางหน้า", () => {
-  const r = fitImageOnPage({ imgW: 4000, imgH: 3000, orient: "auto", margin: "none" });
+  const r = fitImageOnPage({ imgW: 4000, imgH: 3000, orient: "auto", margin: "none", size: "a4" });
   assert.equal(r.pageW, A4_PT.h);
   assert.equal(r.pageH, A4_PT.w);
   assert.ok(Math.abs(r.w / r.h - 4 / 3) < 1e-9);
@@ -33,14 +33,30 @@ test("วางรูปบน A4: ตามรูป = รูปแนวนอ
 });
 
 test("วางรูปบน A4: บังคับแนวตั้ง + ขอบ — รูปอยู่ในขอบ", () => {
-  const r = fitImageOnPage({ imgW: 4000, imgH: 3000, orient: "port", margin: "m" });
+  const r = fitImageOnPage({ imgW: 4000, imgH: 3000, orient: "port", margin: "m", size: "a4" });
   assert.equal(r.pageW, A4_PT.w);
   assert.ok(r.x >= 0 && r.w <= r.pageW - 2 * r.margin + 1e-9);
 });
 
-test("วางรูปบน A4: รูปเล็กไม่ถูกขยายเกินขนาดจริงที่ 96 dpi", () => {
-  const r = fitImageOnPage({ imgW: 200, imgH: 100, orient: "auto", margin: "none" });
-  assert.equal(r.w, 200 * 72 / 96);
+test("วางรูปบน A4: รูปเล็กขยายเต็มกรอบ (ไม่ลอยกลางหน้าขอบขาวเยอะ)", () => {
+  const r = fitImageOnPage({ imgW: 200, imgH: 100, orient: "auto", margin: "none", size: "a4" });
+  assert.ok(Math.abs(r.w - A4_PT.h) < 1e-9);
+});
+
+test("หน้าพอดีรูป: หน้าเท่ารูป + ขอบ ไม่มีพื้นที่ว่างเกิน", () => {
+  const r = fitImageOnPage({ imgW: 1080, imgH: 2400, orient: "land", margin: "s" });
+  assert.ok(Math.abs(r.pageW - (r.w + 36)) < 1e-9 && Math.abs(r.pageH - (r.h + 36)) < 1e-9);
+  assert.equal(r.x, 18);
+  assert.ok(r.h <= A4_PT.h - 36 + 1e-9);
+  assert.ok(Math.abs(r.w / r.h - 1080 / 2400) < 1e-9);
+});
+
+test("หน้าพอดีรูป: รูปเล็กใช้ขนาดจริงที่ 96 dpi · รูปใหญ่ไม่เกิน A4 ตามแนวของรูป", () => {
+  const small = fitImageOnPage({ imgW: 200, imgH: 100, orient: "auto", margin: "none" });
+  assert.equal(small.w, 200 * 72 / 96);
+  assert.equal(small.pageW, small.w);
+  const big = fitImageOnPage({ imgW: 4000, imgH: 3000, orient: "auto", margin: "none" });
+  assert.ok(big.pageW <= A4_PT.h + 1e-9 && big.pageH <= A4_PT.w + 1e-9);
 });
 
 test("เดาเครื่องมือจากไฟล์ที่วาง", () => {

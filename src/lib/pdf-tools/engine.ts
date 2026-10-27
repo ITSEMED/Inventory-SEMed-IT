@@ -4,7 +4,7 @@
  * ทุกไลบรารี import แบบ dynamic — ไม่เข้า bundle ของหน้าอื่น และไม่ถูกเรียกตอน server render
  * worker ของ pdfjs ใช้ static path /pdf.worker.min.mjs แบบเดียวกับตัวแก้ไขพิกัดฟอร์ม (pdf-layout-parts.tsx)
  */
-import { fitImageOnPage, type ImageMargin, type ImageOrient } from "./image-fit.pure";
+import { fitImageOnPage, type ImageMargin, type ImageOrient, type ImagePageSize } from "./image-fit.pure";
 import { marksForPage, type MarkOptions } from "./watermark.pure";
 import { boxToCanvas, boxToPdf, fitContain, type PlacedBox } from "./placement.pure";
 
@@ -46,7 +46,7 @@ export async function buildPdf(sources: readonly LoadedPdf[], plan: readonly Pag
 }
 
 /** รูป → PDF หน้าละรูป (A4) · JPG/PNG ฝังตรง ๆ ไม่บีบอัดซ้ำ · ชนิดอื่นที่เบราว์เซอร์เปิดได้ (เช่น WebP) แปลงเป็น JPG ก่อน */
-export async function imagesToPdf(files: readonly File[], orient: ImageOrient, margin: ImageMargin): Promise<Uint8Array> {
+export async function imagesToPdf(files: readonly File[], orient: ImageOrient, margin: ImageMargin, size: ImagePageSize = "fit"): Promise<Uint8Array> {
   const { PDFDocument } = await import("pdf-lib");
   const out = await PDFDocument.create();
   for (const f of files) {
@@ -59,7 +59,7 @@ export async function imagesToPdf(files: readonly File[], orient: ImageOrient, m
     } catch {
       throw new PdfToolError(`เปิดรูป ${f.name} ไม่ได้ — ใช้ได้เฉพาะ JPG, PNG และ WebP (รูป HEIC จาก iPhone ให้ส่งออกเป็น JPG ก่อน)`);
     }
-    const r = fitImageOnPage({ imgW: img.width, imgH: img.height, orient, margin });
+    const r = fitImageOnPage({ imgW: img.width, imgH: img.height, orient, margin, size });
     out.addPage([r.pageW, r.pageH]).drawImage(img, { x: r.x, y: r.y, width: r.w, height: r.h });
   }
   return out.save();

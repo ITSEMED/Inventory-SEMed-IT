@@ -6,7 +6,7 @@ import { ImagesClient } from "./images-client";
 export default async function PdfImagesPage() {
   await requireAuth();
   return (
-    <PageShell title="รูปเป็น PDF" subtitle="รูป JPG/PNG เป็น PDF หน้าละรูป ขนาด A4 — ทำในเบราว์เซอร์ ไฟล์ไม่ถูกส่งขึ้นเซิร์ฟเวอร์">
+    <PageShell title="รูปเป็น PDF" subtitle="รูป JPG/PNG เป็น PDF หน้าละรูป หน้าพอดีรูปหรือ A4 — ทำในเบราว์เซอร์ ไฟล์ไม่ถูกส่งขึ้นเซิร์ฟเวอร์">
       <div className={nxFontVars}>
         <div className="nasx">
           <ImagesClient />

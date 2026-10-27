@@ -4,21 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { FileDrop, NameField, PdfLimits, PdfToolNav, SafeNote, SaveButton, SizeWarning, fmtBytes, moveItem, useHandedOffFiles, useReorder } from "@/components/pdf-tools/pdf-parts";
 import { downloadFile, imagesToPdf } from "@/lib/pdf-tools/engine";
-import { fitImageOnPage, type ImageMargin, type ImageOrient } from "@/lib/pdf-tools/image-fit.pure";
+import { fitImageOnPage, type ImageMargin, type ImageOrient, type ImagePageSize } from "@/lib/pdf-tools/image-fit.pure";
 import { isImageFile } from "@/lib/pdf-tools/guess.pure";
 import { baseName, outputName } from "@/lib/pdf-tools/file-name.pure";
 
 /**
- * รูปเป็น PDF (/tools/pdf/images) — รูป 1 รูป = 1 หน้า A4 · ตัวอย่างวางรูปด้วยสูตรเดียวกับตอนบันทึก (image-fit.pure.ts)
+ * รูปเป็น PDF (/tools/pdf/images) — รูป 1 รูป = 1 หน้า (พอดีรูป หรือ A4) · ตัวอย่างวางรูปด้วยสูตรเดียวกับตอนบันทึก (image-fit.pure.ts)
  * รูปแสดงจาก blob: URL ของไฟล์ในเครื่อง (CSP img-src มี blob: แล้ว) และคืนหน่วยความจำเมื่อเอารูปออก
  */
 type Img = { id: number; file: File; url: string; w: number; h: number };
 
+const SIZES: [ImagePageSize, string][] = [["fit", "พอดีรูป"], ["a4", "A4"]];
 const ORIENTS: [ImageOrient, string][] = [["auto", "ตามรูป"], ["port", "ตั้ง"], ["land", "นอน"]];
 const MARGINS: [ImageMargin, string][] = [["none", "ไม่มี"], ["s", "แคบ"], ["m", "ปกติ"]];
 
 export function ImagesClient() {
   const [imgs, setImgs] = useState<Img[]>([]);
+  const [size, setSize] = useState<ImagePageSize>("fit");
   const [orient, setOrient] = useState<ImageOrient>("auto");
   const [margin, setMargin] = useState<ImageMargin>("s");
   const [name, setName] = useState("");
@@ -66,7 +68,7 @@ export function ImagesClient() {
     setBusy(true);
     setStatus({ tone: "busy", text: `กำลังทำ PDF ${imgs.length} หน้า…` });
     try {
-      const bytes = await imagesToPdf(imgs.map((x) => x.file), orient, margin);
+      const bytes = await imagesToPdf(imgs.map((x) => x.file), orient, margin, size);
       downloadFile(bytes, outputName(name, "pdf"));
       setStatus({ tone: "ok", text: `บันทึกแล้ว — ${outputName(name, "pdf")} (${imgs.length} หน้า)` });
     } catch (e) {
@@ -88,7 +90,7 @@ export function ImagesClient() {
               <div className="nxpdf-dh"><h2>รูป 1 รูป = 1 หน้า เรียงตามลำดับนี้</h2><span className="nxpdf-hint">ลาก หรือเลือกแล้วกด Alt + ลูกศร เพื่อเลื่อน</span></div>
               <ol className="nxpdf-pages">
                 {imgs.map((im, i) => {
-                  const r = fitImageOnPage({ imgW: im.w, imgH: im.h, orient, margin });
+                  const r = fitImageOnPage({ imgW: im.w, imgH: im.h, orient, margin, size });
                   return (
                     <li key={im.id} className={`nxpdf-pg${overIndex === i ? " drop-before" : ""}`} {...itemProps(i)}>
                       <span className="nxpdf-sheet" tabIndex={0} style={{ aspectRatio: `${r.pageW} / ${r.pageH}` }} aria-label={`หน้า ${i + 1}: ${im.file.name}`}>
@@ -110,22 +112,29 @@ export function ImagesClient() {
         <aside className="nxpdf-side" aria-label="ผลลัพธ์">
           <div className="nxpdf-out">
             <p className="k">ได้ไฟล์เดียว</p>
-            <p className="v">{imgs.length}<small>หน้า A4</small></p>
+            <p className="v">{imgs.length}<small>{size === "a4" ? "หน้า A4" : "หน้า"}</small></p>
             <p className="d">{imgs.length ? `ราว ${fmtBytes(totalBytes)} (เท่าขนาดรูปเดิม ไม่บีบอัด)` : "ยังไม่มีรูป"}</p>
           </div>
           <SizeWarning bytes={totalBytes} />
           <div className="nxpdf-f">
+            <span id="nxpdf-sz">ขนาดหน้า</span>
+            <div className="nxpdf-opts" role="group" aria-labelledby="nxpdf-sz">
+              {SIZES.map(([k, l]) => <button key={k} type="button" className="nxpdf-opt" aria-pressed={size === k} onClick={() => setSize(k)}>{l}</button>)}
+            </div>
+            <p className="nxpdf-hint">{size === "fit" ? "หน้ากระดาษเท่ารูป ไม่มีพื้นที่ว่างเกิน — รูปใหญ่ย่อไม่ให้เกิน A4" : "ทุกหน้าเป็น A4 รูปขยาย/ย่อให้เต็มกรอบ — เหมาะกับพิมพ์หรือส่งเป็นเอกสาร"}</p>
+          </div>
+          {size === "a4" && <div className="nxpdf-f">
             <span id="nxpdf-or">แนวกระดาษ</span>
             <div className="nxpdf-opts" role="group" aria-labelledby="nxpdf-or">
               {ORIENTS.map(([k, l]) => <button key={k} type="button" className="nxpdf-opt" aria-pressed={orient === k} onClick={() => setOrient(k)}>{l}</button>)}
             </div>
-          </div>
+          </div>}
           <div className="nxpdf-f">
             <span id="nxpdf-mg">ขอบกระดาษ</span>
             <div className="nxpdf-opts" role="group" aria-labelledby="nxpdf-mg">
               {MARGINS.map(([k, l]) => <button key={k} type="button" className="nxpdf-opt" aria-pressed={margin === k} onClick={() => setMargin(k)}>{l}</button>)}
             </div>
-            <p className="nxpdf-hint">รูปถูกย่อให้พอดีหน้า ไม่ยืดและไม่ตัดขอบ</p>
+            <p className="nxpdf-hint">รูปไม่ถูกยืดและไม่ตัดขอบ</p>
           </div>
           <NameField id="nxpdf-name" value={name} onChange={setName} ext="pdf" />
           <SaveButton busy={busy} onClick={save} status={status}>บันทึกเป็น PDF</SaveButton>

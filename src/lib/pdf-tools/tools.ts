@@ -8,7 +8,7 @@ export const PDF_TOOL_GROUPS = ["รวม · แปลง", "จัดหน้
 
 export const PDF_TOOLS: { key: PdfToolKey; group: 0 | 1 | 2; name: string; what: string; example: string }[] = [
   { key: "merge", group: 0, name: "รวมไฟล์", what: "หลาย PDF → ไฟล์เดียว เรียงลำดับไฟล์ได้", example: "เช่น รวมใบเสนอราคา 3 ร้านแนบใบขอซื้อ" },
-  { key: "images", group: 0, name: "รูปเป็น PDF", what: "รูป JPG/PNG → PDF หน้าละรูป ขนาด A4", example: "เช่น รูปใบเสร็จหรือใบรับประกันที่ถ่ายจากมือถือ" },
+  { key: "images", group: 0, name: "รูปเป็น PDF", what: "รูป JPG/PNG → PDF หน้าละรูป พอดีรูปหรือ A4", example: "เช่น รูปใบเสร็จหรือใบรับประกันที่ถ่ายจากมือถือ" },
   { key: "to-image", group: 0, name: "PDF เป็นรูป", what: "แต่ละหน้า → JPG/PNG", example: "เช่น ส่งหน้าใบเสนอราคาเป็นรูปทาง LINE" },
   { key: "organize", group: 1, name: "จัดหน้า", what: "สลับลำดับ หมุน ลบหน้า ของไฟล์เดียว", example: "เช่น หมุนหน้าที่สแกนกลับหัว ลบหน้าว่าง" },
   { key: "split", group: 1, name: "แยก / ดึงหน้า", what: "เอาเฉพาะบางหน้า หรือแยกทุกหน้าเป็นไฟล์ละหน้า", example: "เช่น ดึงหน้าสเปกเครื่องออกจากแคตตาล็อก 40 หน้า" },
