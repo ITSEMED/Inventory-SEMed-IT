@@ -119,6 +119,11 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/agent/") ||
     // สถานะ NAS — ตัวส่งในวง LAN ยิงเข้ามาแบบไม่มี session, gate ด้วย token ต่อ NAS ในตัว route เอง (เส้นทางเดียว ใช้ ===)
     request.nextUrl.pathname === "/api/nas/report" ||
+    // จอประชาสัมพันธ์ (Digital Signage) — ทีวีไม่มี session: หน้าเล่น /tv, ไฟล์แอป /tv.apk, API 3 เส้น
+    // ยืนยันตัวด้วย Bearer token ต่อจอในตัว route เอง · ตรงตัวเท่านั้น ห้าม startsWith("/signage") (หลังบ้านต้องล็อกอิน)
+    request.nextUrl.pathname === "/tv" ||
+    request.nextUrl.pathname === "/tv.apk" ||
+    /^\/api\/signage\/(pair|manifest|beat)$/.test(request.nextUrl.pathname) ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
     // ปุ่ม "เข้าสู่ระบบด้วย Microsoft 365" ในหน้า /login — คนกดยังไม่ได้ล็อกอินเสมอ (เดิมไม่อยู่ใน allowlist กดแล้วเด้งกลับ /login)
