@@ -20,18 +20,8 @@ const MONTH_LABEL: Record<MonthKey, string> = {
   m07: "ก.ค.", m08: "ส.ค.", m09: "ก.ย.", m10: "ต.ค.", m11: "พ.ย.", m12: "ธ.ค.",
 };
 
-/** เพดานของคอลัมน์เงินทุกตัวในโมดูลนี้ — Decimal(12,2) ใน schema (สูงสุด 10 หลักก่อนจุด + 2 หลังจุด)
- *  เกินนี้ Postgres จะโยน "numeric field overflow" ดิบใส่ผู้ใช้ — เช็คก่อนคืนข้อความไทยที่อ่านออก
- *  (wayfinder ticket #12 — createExpense/updateExpense/upsertBudgetLine ไม่เคย validate ตัวเลข
- *  ฝั่ง server มาก่อนเลย) */
-const MAX_MONEY_AMOUNT = 9_999_999_999.99;
-
-function validateMoneyAmount(label: string, value: number): string | null {
-  if (!Number.isFinite(value)) return `${label}ต้องเป็นตัวเลข`;
-  if (value < 0) return `${label}ต้องไม่ติดลบ`;
-  if (value > MAX_MONEY_AMOUNT) return `${label}เกินเพดานที่ระบบรองรับ (สูงสุด ${MAX_MONEY_AMOUNT.toLocaleString("th-TH")} บาท)`;
-  return null;
-}
+// เพดานเงิน Decimal(12,2) — createExpense/updateExpense/upsertBudgetLine ไม่เคย validate ตัวเลขฝั่ง server มาก่อน (wayfinder ticket #12)
+import { validateMoneyAmount } from "@/lib/budget-money";
 
 // ─── Categories ──────────────────────────────────────────────────────────────
 export async function listBudgetCategories() {
