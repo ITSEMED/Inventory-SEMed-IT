@@ -102,7 +102,7 @@
 
 - **ฝั่ง server** (`page.tsx`): โหลดเครื่องสถานะ `active`/`spare`/`repair` ในหมวดที่นับ + สเปก CPU + Agent (biosDate, ดิสก์) + `getAssetRepairAggregates` + ค่าตั้ง + รายการ `BudgetReplacementItem` ที่แถวงบยังไม่ถูกลบ + สถานะแผนงบทุกปี · คำนวณคะแนนฝั่ง server ส่งแถวที่คำนวณแล้วลง client (ไม่มี `Date` ในข้อมูลที่ผ่าน `unstable_cache`; ถ้าไม่ใช้แคชก็ส่งเป็นข้อความ yyyy-mm-dd)
 - **ฝั่ง client**: แถบสรุป 4 ช่องกดกรองได้ · ป้ายหมวด · ค้นหา · สาขา · เรียง (คะแนน/อายุ/ราคา) · แบ่งหน้า 20 · ติ๊กเลือก + "เลือกทั้งหน้านี้" · ตะกร้า (จอแคบเป็นแถบเกาะขอบล่าง) · หน้าต่างตั้งเกณฑ์ (อยู่นอก `.nasx` ตามกติกาหน้าต่าง nx)
-- ปีงบที่เลือกได้: ปีงบปัจจุบัน (`currentFiscalYearBE()`) ถึง +2 · เดือนในตะกร้าเรียง ต.ค. → ก.ย. ของปีงบนั้น
+- **ปีงบของหมวดงบเป็นปีปฏิทิน** (`currentBudgetYearBE()` ใน `src/lib/utils/project-weeks.ts` = ปี ค.ศ. + 543 · `BudgetLine.m01`–`m12` = ม.ค.–ธ.ค. ตรงกับหน้าวางแผนงบ) — ห้ามใช้ `currentFiscalYearBE()` (ปีงบ ต.ค.–ก.ย.) ในหน้านี้ · ปีที่เลือกได้: `currentBudgetYearBE()` ถึง +2 ค่าเริ่มต้น = ปีถัดไป · เดือนในตะกร้าเรียง ม.ค. → ธ.ค. (mockup แสดง ต.ค.–ก.ย. ซึ่งผิด)
 - เพิ่มแท็บใน `budget-subnav.tsx` ต่อจาก "วางแผนงบ" · prefix `/budget` มีใน `nav-view-caps.ts` และ `layout.tsx` ครอบ `RequireView` อยู่แล้ว
 
 ### Server actions — `src/lib/actions/budget-replacement.ts` (`"use server"` ทุก export มี guard)
