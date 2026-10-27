@@ -9,6 +9,8 @@ import type { SignageMediaRow, SignagePageData } from "@/lib/signage/signage-loa
 import { playCount, thRange, toLite } from "@/lib/signage/signage-view.pure";
 import { deleteMedia, stopMedia } from "@/lib/actions/signage";
 import { type SignageCan, kindLabel, mediaColors, targetText, thumbVar } from "./signage-shared";
+import { slideFontClass } from "@/lib/signage/slide-fonts";
+import { SlideThumb } from "./slide-canvas";
 
 /** รายละเอียดสื่อ (กดแถบในผัง) — ภาพสองแนว · ชนิด ช่วงวัน ปลายทาง จำนวนจอ · ลบ / หยุดออกอากาศ / แก้ไข */
 export function SignageMediaDialog({
@@ -74,6 +76,12 @@ export function SignageMediaDialog({
           <DialogHeader><DialogTitle>{m?.name}</DialogTitle></DialogHeader>
           {m && pc && (
             <div className="nxsn-dl">
+              {m.kind === "text" && m.doc ? (
+                <div className={`nxsn-pv ${slideFontClass}`}>
+                  <figure><SlideThumb doc={m.doc} ori="land" width={192} resolve={(s) => ("builtin" in s ? "/semed-logo.png" : m.docUrls[s.path] ?? null)} />แนวนอน</figure>
+                  <figure><SlideThumb doc={m.doc} ori="port" width={61} resolve={(s) => ("builtin" in s ? "/semed-logo.png" : m.docUrls[s.path] ?? null)} />แนวตั้ง</figure>
+                </div>
+              ) : (
               <div className="nxsn-pv">
                 <figure>
                   {web ? <i className="web" style={{ width: 192, height: 108 }} />
@@ -86,6 +94,7 @@ export function SignageMediaDialog({
                   แนวตั้ง
                 </figure>
               </div>
+              )}
               <dl className="nxsn-kv">
                 <dt>ชนิด</dt><dd>{kindLabel(m)}</dd>
                 {web && <><dt>ลิงก์</dt><dd>{m.url}</dd></>}

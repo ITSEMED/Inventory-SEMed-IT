@@ -42,6 +42,7 @@ export function thumbVar(m: Pick<SignageMediaRow, "thumbUrl">): CSSProperties | 
 export function kindLabel(m: SignageMediaRow): string {
   const dur = m.durationSec ? durationLabel(m.durationSec) : "ค้างไว้";
   if (m.kind === "web") return `หน้าเว็บ · ${dur}`;
+  if (m.kind === "text") return `สไลด์ข้อความ · ${dur}`;
   const metas = [parseMeta(m.landMeta), parseMeta(m.portMeta)].filter((x) => x !== null);
   const bytes = metas.reduce((s, x) => s + x.bytes, 0);
   const video = metas.some((x) => x.mime.startsWith("video/"));

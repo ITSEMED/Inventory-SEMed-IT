@@ -1,0 +1,115 @@
+// ตรรกะ pure ของตัวแก้ไขสไลด์ — เส้นนำแนว, คัดลอกตำแหน่งข้ามแนว, ลำดับชั้น, จัดวางเทียบจอ, ประวัติเลิกทำ/ทำซ้ำ
+// ยกจาก docs/mockups/signage-editor.src.html (pointermove/copyLayout/data-al/commit) · ห้ามพึ่ง DOM ที่นี่
+import { type ImageLayer, type ImageSrc, type Ori, type Pos, type SlideDoc, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
+
+export type Guide = { v?: number; h?: number };
+
+/**
+ * ดูดตำแหน่งชั้นที่กำลังลากเข้าเส้นนำแนว: แกน X = ซ้าย/กลาง/ขวาของจอ + ของชั้นอื่น · แกน Y = บน/กลาง/ล่างของจอ
+ * ใช้จุดที่ใกล้สุดภายในเกณฑ์ (หน่วยพิกเซลของผืนอ้างอิง)
+ */
+export function snapMove(
+  box: { x: number; y: number; w: number; h: number }, others: Pos[], ori: Ori, th: number,
+): { x: number; y: number; guides: Guide[] } {
+  const [W, H] = SLIDE_REF[ori];
+  const xs = [0, W / 2, W, ...others.flatMap((q) => [q.x, q.x + q.w / 2, q.x + q.w])];
+  const ys = [0, H / 2, H];
+  const best = (pos: number, size: number, targets: number[]) => {
+    let hit: { val: number; at: number; d: number } | null = null;
+    for (const t of targets) for (const off of [0, size / 2, size]) {
+      const d = Math.abs(pos + off - t);
+      if (d <= th && (!hit || d < hit.d)) hit = { val: t - off, at: t, d };
+    }
+    return hit;
+  };
+  const gx = best(box.x, box.w, xs);
+  const gy = best(box.y, box.h, ys);
+  const guides: Guide[] = [];
+  if (gx) guides.push({ v: gx.at });
+  if (gy) guides.push({ h: gy.at });
+  return { x: Math.round(gx ? gx.val : box.x), y: Math.round(gy ? gy.val : box.y), guides };
+}
+
+/** ตำแหน่งของแนวจออีกด้านคิดสัดส่วนจากแนว from (ปุ่ม "ใช้ตำแหน่งจากอีกแนว") */
+export function copyLayout(doc: SlideDoc, from: Ori): SlideDoc {
+  const to: Ori = from === "land" ? "port" : "land";
+  const [W1, H1] = SLIDE_REF[from], [W2, H2] = SLIDE_REF[to];
+  return {
+    ...doc,
+    layers: doc.layers.map((l) => {
+      const q = l[from];
+      return { ...l, [to]: { x: Math.round((q.x / W1) * W2), y: Math.round((q.y / H1) * H2), w: Math.max(20, Math.round((q.w / W1) * W2)), r: q.r } };
+    }),
+  };
+}
+
+/** เลื่อนลำดับชั้น — ท้าย array = บนสุดบนจอ */
+export function moveLayer(doc: SlideDoc, id: number, dir: "up" | "down" | "top" | "bottom"): SlideDoc {
+  const i = doc.layers.findIndex((l) => l.id === id);
+  if (i < 0) return doc;
+  const layers = [...doc.layers];
+  const [l] = layers.splice(i, 1);
+  const j = dir === "top" ? layers.length : dir === "bottom" ? 0 : Math.max(0, Math.min(layers.length, dir === "up" ? i + 1 : i - 1));
+  layers.splice(j, 0, l);
+  return { ...doc, layers };
+}
+
+/** จัดวางชั้นเทียบกับจอ (h = ความสูงที่วาดจริงของชั้น) */
+export function alignToCanvas(p: Pos, h: number, ori: Ori, how: "l" | "cx" | "r" | "t" | "cy" | "b"): Pos {
+  const [W, H] = SLIDE_REF[ori];
+  const x = how === "l" ? 0 : how === "cx" ? Math.round((W - p.w) / 2) : how === "r" ? W - p.w : p.x;
+  const y = how === "t" ? 0 : how === "cy" ? Math.round((H - h) / 2) : how === "b" ? H - h : p.y;
+  return { ...p, x, y };
+}
+
+// ─── ประวัติเลิกทำ/ทำซ้ำ (เก็บสำเนาทั้งเอกสาร — เอกสารเล็ก ≤40 ชั้น) ───
+export const HIST_MAX = 80;
+export type Hist = { past: SlideDoc[]; present: SlideDoc; future: SlideDoc[] };
+export const histInit = (d: SlideDoc): Hist => ({ past: [], present: d, future: [] });
+export function histPush(h: Hist, next: SlideDoc): Hist {
+  if (next === h.present) return h;
+  return { past: [...h.past, h.present].slice(-HIST_MAX), present: next, future: [] };
+}
+export function histUndo(h: Hist): Hist {
+  if (!h.past.length) return h;
+  return { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] };
+}
+export function histRedo(h: Hist): Hist {
+  if (!h.future.length) return h;
+  return { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) };
+}
+
+// ─── ถาดสี (hex ↔ hsv) ───
+export type Hsv = { h: number; s: number; v: number; a: number };
+export function hexToHsv(hex: string): Hsv {
+  const x = hex.replace("#", "");
+  const n = parseInt(x.slice(0, 6), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let hh = 0;
+  if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: Math.round(hh * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx, a: x.length === 8 ? parseInt(x.slice(6), 16) / 255 : 1 };
+}
+export function hsvToHex({ h, s, v, a }: Hsv): string {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  const x = (n: number) => n.toString(16).padStart(2, "0");
+  return "#" + x(f(5)) + x(f(3)) + x(f(1)) + (a < 1 ? x(Math.round(a * 255)) : "");
+}
+
+// ─── ชั้นใหม่ (ปุ่ม "+ ข้อความ" / "+ โลโก้ / รูป") ค่าเริ่มต้นตาม addText/addLogo ของ mockup ───
+export function newTextLayer(id: number): TextLayer {
+  return {
+    id, type: "text", name: "ข้อความใหม่", hidden: false, locked: false, text: "พิมพ์ข้อความ", font: "Noto Sans Thai", size: 72, weight: 700,
+    italic: false, underline: false, align: "center", lh: 1.3, ls: 0, color: "#3e5122", opacity: 100,
+    stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000" },
+    box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24 },
+    land: { x: 560, y: 480, w: 800, r: 0 }, port: { x: 140, y: 880, w: 800, r: 0 },
+  };
+}
+export function newImageLayer(id: number, src: ImageSrc): ImageLayer {
+  return {
+    id, type: "image", name: "โลโก้ / รูปใหม่", hidden: false, locked: false, src, opacity: 100,
+    stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
+    land: { x: 810, y: 470, w: 300, r: 0 }, port: { x: 390, y: 900, w: 300, r: 0 },
+  };
+}

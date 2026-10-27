@@ -23,6 +23,12 @@ import { NEW_PAIR } from "./signage-shared";
 import { makeThumb, mimeOf, readFileMeta, uploadWithProgress } from "./signage-upload";
 import { type ScheduleRule, dowOf, hm, ruleLabel, toMin } from "@/lib/signage/schedule.pure";
 import { SignagePreview, type PreviewFile } from "./signage-preview";
+import { type SlideDoc, TEMPLATE_KEYS, docSummary } from "@/lib/signage/slide-doc.pure";
+import { TEMPLATES, templateDoc } from "@/lib/signage/slide-templates.pure";
+import type { AssetResolver } from "@/lib/signage/slide-render.pure";
+import { slideFontClass } from "@/lib/signage/slide-fonts";
+import { SlideThumb } from "./slide-canvas";
+import { SlideEditor } from "./slide-editor";
 
 export type UploadOpen = { mode: "new"; siteId?: number; week?: number } | { mode: "edit"; media: SignageMediaRow };
 
@@ -52,6 +58,8 @@ type EndPick = EndChoice | "keep";
 
 const FILE_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["hold", "ค้างไว้"]];
 const WEB_DUR: [string, string][] = [["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
+/** สไลด์ข้อความต้องมีระยะเวลาเสมอ (ไม่มี "ค้างไว้" — สไลด์ชิ้นเดียวในจอก็วาดค้างอยู่แล้ว) */
+const TEXT_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["60", "1 นาที"]];
 const REPEATS: [string, string][] = [["1", "1 รอบ"], ["2", "2 รอบ"], ["3", "3 รอบ"], ["5", "5 รอบ"]];
 const ENDS: [EndChoice, string][] = [["1w", "1 สัปดาห์"], ["2w", "2 สัปดาห์"], ["eom", "สิ้นเดือน"], ["none", "ไม่มีวันหมด"]];
 const LABEL: Record<SlotKey, string> = { land: "แนวนอน", port: "แนวตั้ง" };
@@ -101,6 +109,9 @@ export function SignageUploadDialog({
   const [schedOn, setSchedOn] = useState(false);
   const [rules, setRules] = useState<RuleDraft[]>([]);
   const [queueNote, setQueueNote] = useState<string | null>(null);
+  const [doc, setDoc] = useState<SlideDoc | null>(null);
+  const [docUrls, setDocUrls] = useState<Record<string, string>>({});
+  const [editorOpen, setEditorOpen] = useState(false);
   const batchSeq = useRef(0);
   const keySeed = useRef(0);
   const batchAborts = useRef(new Map<number, () => void>());
@@ -121,7 +132,8 @@ export function SignageUploadDialog({
   useEffect(() => {
     if (!open) return;
     const { todayISO, weekStarts } = dates.current;
-    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null);
+    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null); setEditorOpen(false);
+    setDoc(open.mode === "edit" ? open.media.doc : null); setDocUrls(open.mode === "edit" ? open.media.docUrls : {});
     const sch = open.mode === "edit" ? open.media.schedule : null;
     setSchedOn(!!sch);
     setRules(sch ? sch.map(toDraft) : []);
@@ -163,6 +175,20 @@ export function SignageUploadDialog({
     if (!keys.some((k) => e[k])) return e;
     const n = { ...e }; keys.forEach((k) => delete n[k]); return n;
   });
+
+  // ── สไลด์ข้อความ
+  const resolveDoc: AssetResolver = (src) => ("builtin" in src ? "/semed-logo.png" : docUrls[src.path] ?? null);
+  function pickTemplate(k: (typeof TEMPLATE_KEYS)[number]) {
+    const d = templateDoc(k);
+    setDoc(d);
+    if (!nameTouched) setName(docSummary(d));
+  }
+  async function chooseTemplate(k: (typeof TEMPLATE_KEYS)[number]) {
+    if (doc?.tpl === k) { setEditorOpen(true); return; }
+    if (doc && dirty && !(await confirm({ title: `เริ่มใหม่จากแบบ "${TEMPLATES[k].name}"?`, description: "ข้อความและการแต่งของสไลด์ตอนนี้จะถูกแทนด้วยค่าเริ่มต้นของแบบใหม่", confirmLabel: "เริ่มจากแบบนี้" }))) return;
+    touch(); clearErr("doc");
+    pickTemplate(k);
+  }
 
   /**
    * ตรวจ + อัปโหลดไฟล์หนึ่ง (ใช้ทั้งช่องเดี่ยวและโหมดหลายไฟล์) — `want` = แนวของช่อง หรือ null ให้ตรวจจากสัดส่วนไฟล์
@@ -314,7 +340,7 @@ export function SignageUploadDialog({
   const startOpts = [data.todayISO, ...data.weekStarts.slice(1, 7)];
   if (!startOpts.includes(start)) startOpts.unshift(start);
   const startLabel = (iso: string) => (iso === data.todayISO ? `วันนี้ ${thShortDate(iso)}` : iso < data.todayISO ? `เดิม ${thShortDate(iso)}` : thDayDate(iso));
-  const durOpts = isFile ? FILE_DUR : WEB_DUR;
+  const durOpts = kind === "text" ? TEXT_DUR : isFile ? FILE_DUR : WEB_DUR;
   const durList = durOpts.some(([v]) => v === dur) ? durOpts : [...durOpts, [dur, durationLabel(Number(dur))] as [string, string]];
   const repList = REPEATS.some(([v]) => v === rep) ? REPEATS : [...REPEATS, [rep, `${rep} รอบ`] as [string, string]];
   const repN = Number(rep) || 1;
@@ -334,7 +360,8 @@ export function SignageUploadDialog({
       ...shared(), name, kind,
       landPath: sl("land")?.path ?? undefined, portPath: sl("port")?.path ?? undefined,
       landMeta: sl("land")?.meta ?? undefined, portMeta: sl("port")?.meta ?? undefined,
-      url: isFile ? undefined : url.trim(),
+      url: kind === "web" ? url.trim() : undefined,
+      doc: kind === "text" ? doc ?? undefined : undefined,
       repeatCount: isFile && isVideo ? repN : 1,
       thumbPath: isFile ? thumbPath : null,
     };
@@ -562,7 +589,7 @@ export function SignageUploadDialog({
 
   return (
     <>
-      <Dialog open={!!open} onOpenChange={(v) => { if (!saving) void guardClose(v, (x) => { if (!x) onClose(); }); }}>
+      <Dialog open={!!open && !editorOpen} onOpenChange={(v) => { if (!saving) void guardClose(v, (x) => { if (!x) onClose(); }); }}>
         <DialogContent className={`${NX_DLG} nxsn-dc wide`}>
           <DialogHeader><DialogTitle>{editing ? `แก้สื่อ · ${editing.name}` : "ลงสื่อใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="nxsn-dl" noValidate>
@@ -571,12 +598,29 @@ export function SignageUploadDialog({
             <div className="nxsn-dcols">
               <div className="nxsn-dform">
                 <Field id="f-kind" label="ชนิดสื่อ" group error={errors.kind}>
-                  {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"]], kind, (v) => {
-                    if (v === "web" && batch) { batch.forEach((it) => removeBatch(it.key)); }
-                    setKind(v as "file" | "web"); setDur(v === "web" ? "60" : "10"); clearErr("file", "url");
+                  {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"], ["text", "ข้อความ"]], kind, (v) => {
+                    if (v !== "file" && batch) { batch.forEach((it) => removeBatch(it.key)); }
+                    setKind(v as "file" | "web" | "text"); setDur(v === "web" ? "60" : v === "text" ? "15" : "10"); clearErr("file", "url", "doc", "durationSec");
+                    if (v === "text" && !doc) pickTemplate("notice");
                   })}
                 </Field>
-                {isFile ? (
+                {kind === "text" ? (
+                  <>
+                    <Field id="f-doc" label="แบบสไลด์ — กดเพื่อเริ่มจากแบบนั้น แล้วแต่งต่อได้ทุกชิ้น" group error={errors.doc}>
+                      <div className={`nxsn-tpls ${slideFontClass}`}>
+                        {TEMPLATE_KEYS.map((k) => (
+                          <button key={k} type="button" className="nxsn-tplb" aria-pressed={doc?.tpl === k} onClick={() => void chooseTemplate(k)}>
+                            <span className="th"><SlideThumb doc={templateDoc(k)} ori="land" resolve={resolveDoc} width={120} /></span>{TEMPLATES[k].name}
+                          </button>
+                        ))}
+                      </div>
+                      <button type="button" className="nxsn-pick" style={{ justifySelf: "start" }} onClick={() => { if (!doc) pickTemplate("notice"); setEditorOpen(true); }}>
+                        ✎ แต่งสไลด์เต็มจอ — ข้อความ ฟอนต์ สี โลโก้ ตำแหน่ง
+                      </button>
+                    </Field>
+                    <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}>{seg("แสดงนาน", durList, dur, (v) => { setDur(v); clearErr("durationSec"); })}</Field>
+                  </>
+                ) : isFile ? (
                   <>
                     <Field
                       id="f-file" group error={errors.file} hint="คลิปไม่เกิน 1080p · รูปไม่จำกัดความละเอียด · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ"
@@ -775,7 +819,12 @@ export function SignageUploadDialog({
                 ) : (
                   <>
                     <div className="nxsn-pv">
-                      {isFile ? <>{thumb("land")}{thumb("port")}</> : <figure><i className="web" style={{ width: 128, height: 72 }} />หน้าเว็บทุกแนว</figure>}
+                      {kind === "text" && doc ? (
+                        <>
+                          <figure className={slideFontClass}><SlideThumb doc={doc} ori="land" resolve={resolveDoc} width={128} />แนวนอน</figure>
+                          <figure className={slideFontClass}><SlideThumb doc={doc} ori="port" resolve={resolveDoc} width={40} />แนวตั้ง</figure>
+                        </>
+                      ) : isFile ? <>{thumb("land")}{thumb("port")}</> : <figure><i className="web" style={{ width: 128, height: 72 }} />หน้าเว็บทุกแนว</figure>}
                     </div>
                     {isFile && Object.keys(previewFiles).length > 0 && <small className="nxsn-hint">กดภาพเพื่อขยายดูแบบที่จะขึ้นจอจริง</small>}
                   </>
@@ -813,6 +862,13 @@ export function SignageUploadDialog({
           </form>
         </DialogContent>
       </Dialog>
+      {editorOpen && doc && (
+        <SlideEditor
+          title={name || "สไลด์ข้อความ"} initial={doc} initialUrls={docUrls}
+          onCancel={() => setEditorOpen(false)}
+          onDone={(d, u) => { touch(); setDoc(d); setDocUrls(u); setEditorOpen(false); clearErr("doc"); if (!nameTouched) setName(docSummary(d)); }}
+        />
+      )}
       <SignagePreview open={lb !== null} initial={lb ?? "land"} files={previewFiles} title={name || "สื่อใหม่"} imageSec={dur === "hold" ? null : Number(dur)} onClose={() => setLb(null)} />
       {confirmDialog}
     </>

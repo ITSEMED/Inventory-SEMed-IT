@@ -201,6 +201,13 @@ button.nxsn-slot:hover, .nxsn-slot.over { background: rgb(var(--nx-w) / 0.04); }
 .nxsn-pv figure > i { display: block; border-radius: 6px; background: linear-gradient(140deg, var(--c1), var(--c2)); }
 .nxsn-pv figure > i.miss { background: none; border: 1px dashed var(--nx-line-hi); display: grid; place-items: center; font-style: normal; color: var(--nx-muted); padding: 6px; text-align: center; }
 .nxsn-pv figure > i.web { background: repeating-linear-gradient(0deg, #d1d5db 0 6px, #f3f4f6 6px 12px); }
+/* สไลด์ข้อความ (ชุด B): ภาพย่อวาดด้วย SlideThumb · ปุ่มเลือกแบบในหน้าต่างลงสื่อ */
+.nxsn-pv figure > span { border-radius: 6px; box-shadow: 0 0 0 1px var(--nx-line); }
+.nxsn-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.nxsn-dl .nxsn-tplb, .nasx .nxsn-tplb { display: grid; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13px; text-align: left; min-height: 44px; cursor: pointer; }
+.nxsn-dl .nxsn-tplb[aria-pressed="true"], .nasx .nxsn-tplb[aria-pressed="true"] { border-color: var(--nx-text); box-shadow: 0 0 0 1px var(--nx-text); color: var(--nx-text); }
+.nxsn-tplb .th { display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; position: relative; }
+.nxsn-tplb .th > span { width: 100% !important; }
 @container (max-width: 520px) { .nxsn-two, .nxsn-drop { grid-template-columns: minmax(0, 1fr); } }
 
 /* หน้าต่างลงสื่อ/เพิ่มจอ: ฟอร์มซ้าย ผลขวา · แถบปุ่มเกาะขอบล่าง (margin ติดลบเท่า padding ของหน้าต่าง) */

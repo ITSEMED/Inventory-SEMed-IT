@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { validateSlideDoc } from "./slide-doc.pure";
+import { templateDoc } from "./slide-templates.pure";
+import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, moveLayer, snapMove } from "./slide-edit.pure";
+
+test("snapMove: ขอบซ้ายห่างกึ่งกลางจอ ≤ เกณฑ์ → ดูดเข้า พร้อมเส้นนำแนว", () => {
+  const r = snapMove({ x: 955, y: 300, w: 200, h: 100 }, [], "land", 8);
+  assert.equal(r.x, 960);
+  assert.deepEqual(r.guides.filter((g) => g.v !== undefined).map((g) => g.v), [960]);
+  assert.equal(r.y, 300);
+});
+
+test("snapMove: ไกลเกินเกณฑ์ไม่ดูด · ดูดเข้าขอบขวาของชั้นอื่น · ด้านล่างชิดขอบล่างจอ", () => {
+  assert.equal(snapMove({ x: 900, y: 300, w: 200, h: 100 }, [], "land", 8).x, 900);
+  assert.equal(snapMove({ x: 505, y: 300, w: 200, h: 100 }, [{ x: 100, y: 0, w: 400, r: 0 }], "land", 8).x, 500);
+  assert.equal(snapMove({ x: 300, y: 975, w: 200, h: 100 }, [], "land", 8).y, 980);
+});
+
+test("copyLayout: ตำแหน่งแนวตั้งแปลงสัดส่วนจากแนวนอน และยังผ่านการตรวจ", () => {
+  const d = copyLayout(templateDoc("notice"), "land");
+  for (const l of d.layers) {
+    assert.equal(l.port.x, Math.round((l.land.x / 1920) * 1080));
+    assert.equal(l.port.y, Math.round((l.land.y / 1080) * 1920));
+    assert.equal(l.port.w, Math.round((l.land.w / 1920) * 1080));
+  }
+  assert.equal(validateSlideDoc(d), null);
+});
+
+test("moveLayer: top ไปท้าย array (บนสุด) · down เลื่อนลงหนึ่ง · ขอบไม่ล้น", () => {
+  const d = templateDoc("notice");
+  const first = d.layers[0].id;
+  assert.equal(moveLayer(d, first, "top").layers.at(-1)!.id, first);
+  assert.equal(moveLayer(d, first, "down").layers[0].id, first);
+  assert.equal(moveLayer(d, d.layers[1].id, "down").layers[0].id, d.layers[1].id);
+});
+
+test("alignToCanvas: กึ่งกลางแนวนอน/ชิดล่าง", () => {
+  const p = { x: 10, y: 10, w: 400, r: 0 };
+  assert.equal(alignToCanvas(p, 100, "land", "cx").x, 760);
+  assert.equal(alignToCanvas(p, 100, "land", "b").y, 980);
+  assert.equal(alignToCanvas(p, 100, "port", "r").x, 680);
+});
+
+test("ประวัติ: undo กลับสถานะก่อนหน้า redo กลับมา · push ใหม่ล้าง future · เพดานจำนวน", () => {
+  const a = templateDoc("notice"), b = templateDoc("urgent"), c = templateDoc("hours");
+  let h = histPush(histPush(histInit(a), b), c);
+  h = histUndo(histUndo(h));
+  assert.deepEqual(h.present, a);
+  h = histRedo(h);
+  assert.deepEqual(h.present, b);
+  h = histPush(h, a);
+  assert.equal(h.future.length, 0);
+  let big = histInit(a);
+  for (let i = 0; i < HIST_MAX + 10; i++) big = histPush(big, i % 2 ? a : b);
+  assert.equal(big.past.length, HIST_MAX);
+});
+
+test("newTextLayer/newImageLayer: ชั้นใหม่ผ่านการตรวจ", async () => {
+  const { newTextLayer, newImageLayer } = await import("./slide-edit.pure");
+  const d = templateDoc("notice");
+  d.layers.push(newTextLayer(50), newImageLayer(51, null));
+  assert.equal(validateSlideDoc(d), null);
+});

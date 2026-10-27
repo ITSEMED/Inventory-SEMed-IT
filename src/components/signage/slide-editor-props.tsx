@@ -1,0 +1,283 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type Ori, type SlideDoc, type SlideLayer, type TextLayer, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
+import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
+import { type Hsv, hexToHsv, hsvToHex } from "@/lib/signage/slide-edit.pure";
+import { fontFamily } from "@/lib/signage/slide-render.pure";
+
+// แผงคุณสมบัติ + ถาดสี ของตัวแก้ไขสไลด์ — ยกจาก renderProps/drawCp ใน docs/mockups/signage-editor.src.html
+// ค่าเปลี่ยนระหว่างลาก/พิมพ์ = live (ไม่ลงประวัติ) · ปล่อยเมาส์/ออกจากช่อง = commit (ลงประวัติเลิกทำ 1 ขั้น)
+
+export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "bg.c1" | "bg.c2";
+export const BRAND_COLORS = ["#2f7d4a", "#3e5122", "#6aa431", "#e2b84a", "#e0902a", "#b3121b", "#1d3a6b", "#141414", "#ffffff", "#f4f1e6", "#5b5b5b", "#0f9d58", "#1d4ed8", "#ffcc1a", "#dff3ea", "#00000000"];
+const FONT_LABEL: Record<string, string> = { "Noto Serif Thai": "Noto Serif Thai (มีเชิง)" };
+const WEIGHTS: [number, string][] = [[300, "บาง"], [400, "ปกติ"], [500, "กลาง"], [600, "กึ่งหนา"], [700, "หนา"], [800, "หนามาก"], [900, "ดำ"]];
+
+type Patch = (fn: (l: SlideLayer) => SlideLayer) => void;
+
+function Sec({ k, title, open, onToggle, children }: { k: string; title: string; open: boolean; onToggle: (k: string) => void; children: ReactNode }) {
+  return (
+    <section className={`nxsle-pp${open ? "" : " closed"}`}>
+      <button type="button" className="ph" aria-expanded={open} onClick={() => onToggle(k)}>{title}<span className="chev" aria-hidden="true">▾</span></button>
+      {open && <div className="pb">{children}</div>}
+    </section>
+  );
+}
+
+function Num({ label, value, min, max, step = 1, unit, onLive, onCommit }: {
+  label: string; value: number; min: number; max: number; step?: number; unit?: string;
+  onLive: (v: number) => void; onCommit: () => void;
+}) {
+  const set = (s: string) => { const v = Number(s); if (Number.isFinite(v)) onLive(Math.min(max, Math.max(min, v))); };
+  return (
+    <div className="nxsle-f">
+      <span>{label}</span>
+      <div className="nxsle-num">
+        <input type="range" min={min} max={max} step={step} value={value} aria-label={label}
+          onChange={(e) => set(e.target.value)} onPointerUp={onCommit} onKeyUp={onCommit} />
+        <input type="number" className="nxsle-inp" min={min} max={max} step={step} value={value} aria-label={unit ? `${label} (${unit})` : label}
+          onChange={(e) => set(e.target.value)} onBlur={onCommit} />
+      </div>
+    </div>
+  );
+}
+
+function Tgl({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="nxsle-tgl">
+      <span>{label}</span>
+      <button type="button" className="nxsle-sw" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
+    </div>
+  );
+}
+
+function Chip({ label, value, onOpen }: { label: string; value: string; onOpen: (btn: HTMLElement) => void }) {
+  return (
+    <div className="nxsle-f">
+      <span>{label}</span>
+      <button type="button" className="nxsle-chip" style={{ "--c": value } as React.CSSProperties} onClick={(e) => onOpen(e.currentTarget)}>
+        <i aria-hidden="true" />{value.toUpperCase()}
+      </button>
+    </div>
+  );
+}
+
+export function PropsPanel({
+  doc, ori, sel, live, commit, change, patchLayer, openColor, onDelete, onDuplicate, onAlign, onUploadImage, onUploadBg, uploading,
+}: {
+  doc: SlideDoc; ori: Ori; sel: SlideLayer | null;
+  live: (fn: (d: SlideDoc) => SlideDoc) => void; commit: () => void; change: (fn: (d: SlideDoc) => SlideDoc) => void;
+  patchLayer: (live: boolean) => Patch;
+  openColor: (key: ColorKey, btn: HTMLElement) => void;
+  onDelete: () => void; onDuplicate: () => void; onAlign: (how: "l" | "cx" | "r" | "t" | "cy" | "b") => void;
+  onUploadImage: () => void; onUploadBg: () => void; uploading: boolean;
+}) {
+  const [open, setOpen] = useState<Record<string, boolean>>({ pos: true, txt: true, fill: true, stroke: true, shadow: true, box: false, bg: true, img: true });
+  const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const S = (k: string, title: string, children: ReactNode) => <Sec k={k} title={title} open={!!open[k]} onToggle={toggle}>{children}</Sec>;
+
+  if (!sel) {
+    const bg = doc.bg;
+    return (
+      <>
+        <p className="nxsle-empty">ยังไม่ได้เลือกชิ้นงาน — คลิกบนผืนงานหรือในรายการชั้น · ตอนนี้แก้ <b>พื้นหลัง</b></p>
+        {S("bg", "พื้นหลัง", <>
+          <div className="nxsle-tb" role="group" aria-label="ชนิดพื้นหลัง">
+            {([["tpl", "ตามแบบ"], ["solid", "สีเดียว"], ["grad", "ไล่สี"]] as const).map(([k, n]) => (
+              <button key={k} type="button" aria-pressed={bg.kind === k} onClick={() => change((d) => ({
+                ...d, bg: k === "tpl" ? { kind: "tpl" } : k === "solid" ? { kind: "solid", c1: "#f4f1e6" } : { kind: "grad", c1: "#fdfdf8", c2: "#d4d7b9", angle: 180 },
+              }))}>{n}</button>
+            ))}
+            <button type="button" aria-pressed={bg.kind === "img"} onClick={onUploadBg} disabled={uploading}>{uploading ? "กำลังอัปโหลด…" : "รูป…"}</button>
+          </div>
+          {bg.kind === "solid" && <Chip label="สี" value={bg.c1} onOpen={(b) => openColor("bg.c1", b)} />}
+          {bg.kind === "grad" && <>
+            <Chip label="สีเริ่ม" value={bg.c1} onOpen={(b) => openColor("bg.c1", b)} />
+            <Chip label="สีปลาย" value={bg.c2} onOpen={(b) => openColor("bg.c2", b)} />
+            <Num label="มุม" unit="องศา" value={bg.angle} min={0} max={360} onLive={(v) => live((d) => (d.bg.kind === "grad" ? { ...d, bg: { ...d.bg, angle: v } } : d))} onCommit={commit} />
+          </>}
+          {bg.kind === "tpl" && <p className="nxsle-note">ใช้พื้นหลังของแบบ &quot;{TEMPLATES[doc.tpl].name}&quot;</p>}
+          {bg.kind === "img" && <p className="nxsle-note">รูปพื้นหลังเต็มจอ (ตัดขอบให้พอดีจอ) — กด &quot;รูป…&quot; เพื่อเปลี่ยน</p>}
+        </>)}
+      </>
+    );
+  }
+
+  const p = sel[ori];
+  const pl = patchLayer(true);
+  const pc = patchLayer(false);
+  const setPos = (k: "x" | "y" | "w" | "r", v: number) => pl((l) => ({ ...l, [ori]: { ...l[ori], [k]: v } }));
+  const posInput = (k: "x" | "y" | "w" | "r", lbl: string, min?: number, max?: number) => (
+    <label>{lbl}<input className="nxsle-inp" type="number" value={Math.round(p[k])} min={min} max={max}
+      onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) setPos(k, v); }} onBlur={commit} aria-label={lbl === "⟲" ? "มุมหมุน" : lbl} /></label>
+  );
+  const pos = S("pos", "ตำแหน่งและขนาด", <>
+    <div className="nxsle-xy">{posInput("x", "X")}{posInput("y", "Y")}{posInput("w", "W", 20)}{posInput("r", "⟲", -180, 180)}</div>
+    <div className="nxsle-f full"><span>จัดวางเทียบกับจอ</span>
+      <div className="nxsle-tb" role="group" aria-label="จัดวางเทียบกับจอ">
+        {([["l", "⇤", "ชิดซ้ายของจอ"], ["cx", "↔", "กึ่งกลางแนวนอน"], ["r", "⇥", "ชิดขวาของจอ"], ["t", "⤒", "ชิดบน"], ["cy", "↕", "กึ่งกลางแนวตั้ง"], ["b", "⤓", "ชิดล่าง"]] as const).map(([k, ic, t]) => (
+          <button key={k} type="button" title={t} aria-label={t} onClick={() => onAlign(k)}>{ic}</button>
+        ))}
+      </div>
+    </div>
+    <Num label="ความโปร่ง" unit="%" value={sel.opacity} min={0} max={100} onLive={(v) => pl((l) => ({ ...l, opacity: v }))} onCommit={commit} />
+    <div className="nxsle-row2">
+      <button type="button" className="nxsle-ib" onClick={onDuplicate}>⧉ ทำซ้ำ</button>
+      <button type="button" className="nxsle-ib" onClick={onDelete}>✕ ลบ</button>
+    </div>
+  </>);
+
+  const strokeSec = (max: number, title: string) => S("stroke", title, <>
+    <Tgl label="เปิดเส้นขอบ" on={sel.stroke.on} onChange={(v) => pc((l) => ({ ...l, stroke: { ...l.stroke, on: v } }))} />
+    <Num label="ความหนา" unit="px" value={sel.stroke.w} min={1} max={max} onLive={(v) => pl((l) => ({ ...l, stroke: { ...l.stroke, w: v } }))} onCommit={commit} />
+    <Chip label="สีเส้น" value={sel.stroke.color} onOpen={(b) => openColor("stroke.color", b)} />
+  </>);
+  const shadowSec = S("shadow", "เงา", <>
+    <Tgl label="เปิดเงา" on={sel.shadow.on} onChange={(v) => pc((l) => ({ ...l, shadow: { ...l.shadow, on: v } }))} />
+    {(["x", "y"] as const).map((k) => (
+      <Num key={k} label={`ระยะ ${k.toUpperCase()}`} unit="px" value={sel.shadow[k]} min={-80} max={80} onLive={(v) => pl((l) => ({ ...l, shadow: { ...l.shadow, [k]: v } }))} onCommit={commit} />
+    ))}
+    <Num label="ความฟุ้ง" unit="px" value={sel.shadow.blur} min={0} max={120} onLive={(v) => pl((l) => ({ ...l, shadow: { ...l.shadow, blur: v } }))} onCommit={commit} />
+    <Num label="ความเข้ม" unit="%" value={sel.shadow.alpha} min={0} max={100} onLive={(v) => pl((l) => ({ ...l, shadow: { ...l.shadow, alpha: v } }))} onCommit={commit} />
+    <Chip label="สีเงา" value={sel.shadow.color} onOpen={(b) => openColor("shadow.color", b)} />
+  </>);
+
+  if (sel.type === "image") {
+    return (
+      <>
+        {pos}
+        {S("img", "รูป / โลโก้", <>
+          <div className="nxsle-row2">
+            <button type="button" className="nxsle-ib" onClick={onUploadImage} disabled={uploading}>{uploading ? "กำลังอัปโหลด…" : "อัปโหลดรูป…"}</button>
+            <button type="button" className="nxsle-ib" onClick={() => pc((l) => ({ ...l, src: { builtin: "semed-logo" } }) as SlideLayer)}>โลโก้ รพ.</button>
+          </div>
+          <p className="nxsle-note">PNG หรือ JPG ไม่เกิน 50 MB · PNG พื้นโปร่งใสดูดีที่สุดกับโลโก้</p>
+        </>)}
+        {strokeSec(30, "เส้นขอบรูป")}
+        {shadowSec}
+      </>
+    );
+  }
+
+  const t = sel as TextLayer;
+  const pt = (fn: (l: TextLayer) => TextLayer, isLive = false) => (isLive ? pl : pc)((l) => fn(l as TextLayer));
+  return (
+    <>
+      {pos}
+      {S("txt", "ข้อความและตัวอักษร", <>
+        <textarea className="nxsle-inp" aria-label="ข้อความ" value={t.text} maxLength={2000} onChange={(e) => pt((l) => ({ ...l, text: e.target.value }), true)} onBlur={commit} />
+        <div className="nxsle-f"><span>ชื่อชั้น</span><input className="nxsle-inp" value={t.name} maxLength={60} aria-label="ชื่อชั้น" onChange={(e) => pt((l) => ({ ...l, name: e.target.value }), true)} onBlur={commit} /></div>
+        <div className="nxsle-f"><span>ฟอนต์</span>
+          <select className="nxsle-inp" aria-label="ฟอนต์" value={t.font} onChange={(e) => pt((l) => ({ ...l, font: e.target.value as TextLayer["font"] }))}>
+            {SLIDE_FONTS.map((f) => <option key={f} value={f} style={{ fontFamily: fontFamily(f) }}>{FONT_LABEL[f] ?? f}</option>)}
+          </select>
+        </div>
+        <Num label="ขนาด" unit="px" value={t.size} min={12} max={400} onLive={(v) => pt((l) => ({ ...l, size: v }), true)} onCommit={commit} />
+        <div className="nxsle-f"><span>น้ำหนัก</span>
+          <select className="nxsle-inp" aria-label="น้ำหนักตัวอักษร" value={t.weight} onChange={(e) => pt((l) => ({ ...l, weight: Number(e.target.value) }))}>
+            {WEIGHTS.map(([v, n]) => <option key={v} value={v}>{v} · {n}</option>)}
+          </select>
+        </div>
+        <div className="nxsle-f"><span>รูปแบบ</span>
+          <div className="nxsle-tb" role="group" aria-label="รูปแบบตัวอักษร">
+            <button type="button" aria-pressed={t.weight >= 700} title="ตัวหนา" aria-label="ตัวหนา" style={{ fontWeight: 800 }} onClick={() => pt((l) => ({ ...l, weight: l.weight >= 700 ? 400 : 700 }))}>B</button>
+            <button type="button" aria-pressed={t.italic} title="ตัวเอียง" aria-label="ตัวเอียง" style={{ fontStyle: "italic" }} onClick={() => pt((l) => ({ ...l, italic: !l.italic }))}>I</button>
+            <button type="button" aria-pressed={t.underline} title="ขีดเส้นใต้" aria-label="ขีดเส้นใต้" style={{ textDecoration: "underline" }} onClick={() => pt((l) => ({ ...l, underline: !l.underline }))}>U</button>
+          </div>
+        </div>
+        <div className="nxsle-f"><span>จัดย่อหน้า</span>
+          <div className="nxsle-tb" role="group" aria-label="จัดย่อหน้า">
+            {([["left", "⯇≡", "ชิดซ้าย"], ["center", "≡", "กึ่งกลาง"], ["right", "≡⯈", "ชิดขวา"], ["justify", "☰", "เต็มบรรทัด"]] as const).map(([v, ic, n]) => (
+              <button key={v} type="button" aria-pressed={t.align === v} title={n} aria-label={n} onClick={() => pt((l) => ({ ...l, align: v }))}>{ic}</button>
+            ))}
+          </div>
+        </div>
+        <Num label="ระยะบรรทัด" value={t.lh} min={0.8} max={3} step={0.05} onLive={(v) => pt((l) => ({ ...l, lh: v }), true)} onCommit={commit} />
+        <Num label="ระยะตัวอักษร" unit="%" value={t.ls} min={-10} max={50} onLive={(v) => pt((l) => ({ ...l, ls: v }), true)} onCommit={commit} />
+      </>)}
+      {S("fill", "สี", <Chip label="สีตัวอักษร" value={t.color} onOpen={(b) => openColor("color", b)} />)}
+      {strokeSec(40, "เส้นขอบตัวอักษร")}
+      {shadowSec}
+      {S("box", "กล่องพื้นหลังข้อความ", <>
+        <Tgl label="เปิดกล่อง" on={t.box.on} onChange={(v) => pt((l) => ({ ...l, box: { ...l.box, on: v } }))} />
+        <Chip label="สีกล่อง" value={t.box.color} onOpen={(b) => openColor("box.color", b)} />
+        <Num label="ความทึบ" unit="%" value={t.box.alpha} min={0} max={100} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, alpha: v } }), true)} onCommit={commit} />
+        <Num label="มุมโค้ง" unit="px" value={t.box.radius} min={0} max={200} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, radius: v } }), true)} onCommit={commit} />
+        <Num label="ระยะขอบใน" unit="px" value={t.box.pad} min={0} max={120} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, pad: v } }), true)} onCommit={commit} />
+      </>)}
+    </>
+  );
+}
+
+/** ถาดสี: เฉด-ความสว่าง แถบสี ความทึบ HEX หลอดดูดสี สีองค์กร สีล่าสุด */
+export function ColorPicker({ anchor, value, recent, onLive, onClose }: {
+  anchor: DOMRect; value: string; recent: string[]; onLive: (hex: string) => void; onClose: (hex: string) => void;
+}) {
+  const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value));
+  const [hexText, setHexText] = useState(value.toUpperCase());
+  const hsvRef = useRef(hsv);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const svRef = useRef<HTMLDivElement>(null);
+  const apply = (n: Hsv, syncText = true) => {
+    hsvRef.current = n;
+    setHsv(n);
+    const hex = hsvToHex(n);
+    if (syncText) setHexText(hex.toUpperCase());
+    onLive(hex);
+  };
+  // คลิกนอกถาด = ปิด (บันทึกสีล่าสุด)
+  useEffect(() => {
+    const h = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (boxRef.current?.contains(t) || t.closest?.(".nxsle-chip")) return;
+      onClose(hsvToHex(hsvRef.current));
+    };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(hsvToHex(hsvRef.current)); } };
+    document.addEventListener("pointerdown", h, true);
+    document.addEventListener("keydown", k, true);
+    return () => { document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", k, true); };
+  }, [onClose]);
+  const sv = (e: React.PointerEvent) => {
+    const r = svRef.current!.getBoundingClientRect();
+    apply({ ...hsvRef.current, s: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), v: Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)) });
+  };
+  const hex = hsvToHex(hsv);
+  const W = typeof window !== "undefined" ? window.innerWidth : 1200, H = typeof window !== "undefined" ? window.innerHeight : 800;
+  const left = Math.max(8, Math.min(W - 296, anchor.left - 300 < 8 ? anchor.right + 8 : anchor.left - 300));
+  const top = Math.max(8, Math.min(H - 460, anchor.top - 120));
+  const hasEye = typeof window !== "undefined" && "EyeDropper" in window;
+  const sw = (c: string) => (
+    <button key={c} type="button" style={{ "--c": c } as React.CSSProperties} title={c} aria-label={`สี ${c}`} onClick={() => apply(hexToHsv(c))} />
+  );
+  return (
+    <div className="nxsle-cp" role="dialog" aria-label="เลือกสี" ref={boxRef} style={{ left, top }}>
+      <div ref={svRef} className="nxsle-sv" style={{ "--hue": hsv.h } as React.CSSProperties} aria-label="ความอิ่มสีและความสว่าง"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sv(e); }}
+        onPointerMove={(e) => { if (e.buttons) sv(e); }}>
+        <i style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%` }} />
+      </div>
+      <input className="nxsle-hue" type="range" min={0} max={359} value={hsv.h} aria-label="เฉดสี" onChange={(e) => apply({ ...hsvRef.current, h: Number(e.target.value) })} />
+      <input className="nxsle-a" type="range" min={0} max={100} value={Math.round(hsv.a * 100)} aria-label="ความทึบ" style={{ "--solid": hex.slice(0, 7) } as React.CSSProperties}
+        onChange={(e) => apply({ ...hsvRef.current, a: Number(e.target.value) / 100 })} />
+      <div className="nxsle-cprow">
+        <span className="nxsle-now" style={{ "--c": hex } as React.CSSProperties} />
+        <input className="nxsle-inp" value={hexText} aria-label="รหัสสี HEX" spellCheck={false}
+          onChange={(e) => { setHexText(e.target.value); const v = e.target.value.trim().replace("#", ""); if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)) apply(hexToHsv(`#${v}`), false); }} />
+        <input className="nxsle-inp" type="number" min={0} max={100} value={Math.round(hsv.a * 100)} aria-label="ความทึบ %"
+          onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) apply({ ...hsvRef.current, a: Math.max(0, Math.min(100, v)) / 100 }); }} />
+        <button type="button" className="nxsle-ib" title="ดูดสีจากหน้าจอ" aria-label="ดูดสีจากหน้าจอ" disabled={!hasEye}
+          onClick={async () => {
+            try {
+              const r = await new (window as unknown as { EyeDropper: new () => { open: () => Promise<{ sRGBHex: string }> } }).EyeDropper().open();
+              apply(hexToHsv(r.sRGBHex));
+            } catch { /* ยกเลิก */ }
+          }}>⌖</button>
+      </div>
+      <small>สีองค์กร</small>
+      <div className="nxsle-sws">{BRAND_COLORS.map(sw)}</div>
+      {recent.length > 0 && <><small>ใช้ล่าสุด</small><div className="nxsle-sws">{recent.map(sw)}</div></>}
+      <button type="button" className="nxsle-go" onClick={() => onClose(hsvToHex(hsvRef.current))}>เสร็จ</button>
+    </div>
+  );
+}
