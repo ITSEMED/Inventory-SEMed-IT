@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  generateScreenToken, hashScreenToken, resolveHours, toManifestItemBase, toMediaLite,
+} from "./signage-server.pure";
+
+test("hashScreenToken = sha256 hex", () => {
+  assert.equal(hashScreenToken("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+
+test("generateScreenToken ขึ้นต้น tv_ ยาว > 40 และไม่ซ้ำ", () => {
+  const a = generateScreenToken();
+  assert.ok(a.startsWith("tv_") && a.length > 40);
+  assert.notEqual(a, generateScreenToken());
+});
+
+test("resolveHours: override > site > default", () => {
+  const site = { open: "08:00", close: "17:00", days: [0, 1] };
+  assert.deepEqual(resolveHours({ open: "09:00", close: "10:00", days: [2] }, site), { open: "09:00", close: "10:00", days: [2] });
+  assert.deepEqual(resolveHours(null, site), { open: "08:00", close: "17:00", days: [0, 1] });
+  assert.deepEqual(resolveHours(null, null), { open: "07:30", close: "16:00", days: [1, 2, 3, 4, 5, 6] });
+  assert.deepEqual(resolveHours({ bad: 1 }, null).open, "07:30");
+});
+
+test("toMediaLite: web เล่นได้ทั้งสองแนว, ไฟล์ดู path, วันที่เป็น yyyy-mm-dd", () => {
+  const base = {
+    id: 1, startsOn: new Date("2026-10-15T00:00:00Z"), endsOn: null, targetMode: "sites", sortOrder: 2,
+    targets: [{ siteId: 3, screenId: null }, { siteId: null, screenId: 9 }],
+  };
+  const f = toMediaLite({ ...base, kind: "file", landPath: "a", portPath: null });
+  assert.deepEqual([f.kind, f.hasLand, f.hasPort, f.startsOn, f.endsOn, f.siteIds, f.screenIds], ["file", true, false, "2026-10-15", null, [3], [9]]);
+  const w = toMediaLite({ ...base, kind: "web", landPath: null, portPath: null, endsOn: new Date("2026-10-31T00:00:00Z") });
+  assert.deepEqual([w.hasLand, w.hasPort, w.endsOn], [true, true, "2026-10-31"]);
+});
+
+test("toManifestItemBase: เลือก path ตามแนวภาพ + kind จาก mime", () => {
+  const m = {
+    id: 5, name: "x", kind: "file", url: null, durationSec: 10,
+    landPath: "l.mp4", portPath: "p.jpg", landMeta: { mime: "video/mp4" }, portMeta: { mime: "image/jpeg" },
+  };
+  assert.deepEqual(toManifestItemBase(m, "land"), { id: 5, kind: "video", path: "l.mp4", webUrl: null, durationSec: 10, name: "x" });
+  assert.equal(toManifestItemBase(m, "port_left").path, "p.jpg");
+  assert.equal(toManifestItemBase(m, "port_right").kind, "image");
+  const w = toManifestItemBase({ ...m, kind: "web", url: "https://e.com" }, "land");
+  assert.deepEqual([w.kind, w.path, w.webUrl], ["web", null, "https://e.com"]);
+});

@@ -31,4 +31,6 @@ export const PAGE_CACHE_TAGS = {
   // รายงานสุขภาพข้อมูล (/health + การ์ดบน /dashboard) — แคช 10 นาที ล้างเมื่อแก้ asset
   // (getCachedDataQuality ผูกแท็ก assets + dashboard-alerts ไว้ด้วย จุดเขียน asset/stock/loan/masterdata เดิมจึงล้างให้เอง)
   dataQuality: "page:data-quality",
+  // จอประชาสัมพันธ์ (Digital Signage) — manifest ต่อจอ (signage-server.ts) ล้างเมื่อแก้จอ/สื่อ/ตารางเปิด-ปิด/override
+  signage: "signage",
 } as const;

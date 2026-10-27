@@ -1,0 +1,138 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import { getSignedUrls } from "@/lib/media";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { todayISOInThailand } from "@/lib/utils";
+import {
+  type Hours, type Orientation, type ScreenStatus, mediaForScreen, screenStatus, weekCoverage,
+} from "./signage.pure";
+import { resolveHours, toMediaLite } from "./signage-server.pure";
+import { activeOverrideFilter, overrideUrlForScreen } from "./signage-server";
+
+export const SIGNAGE_WEEKS = 11;
+
+// ทุกอย่างในนี้ JSON-serializable (ISO string ไม่มี Date) — UI ฝั่ง /signage ใช้ตรงๆ
+export type SignageScreenRow = {
+  id: number; name: string; siteId: number; siteName: string; location: string | null; orientation: Orientation;
+  status: ScreenStatus; lastSeenAt: string | null; lastInfo: unknown; needsBox: boolean;
+  assetId: number | null; assetCode: string | null; hoursOverride: Hours | null; hours: Hours; mediaCount: number;
+};
+export type SignageMediaRow = {
+  id: number; name: string; kind: "file" | "web"; landPath: string | null; portPath: string | null;
+  landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null;
+  startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
+  siteIds: number[]; screenIds: number[]; sortOrder: number;
+};
+export type SignageBranch = {
+  id: number; code: string; name: string; hours: Hours; idleLogoPath: string | null; idleLogoUrl: string | null;
+  coverage: number[]; // จำนวนสื่อต่อสัปดาห์ ตรงกับ weekStarts
+};
+export type SignagePageData = {
+  todayISO: string;
+  weekStarts: string[]; // วันจันทร์ yyyy-mm-dd ของ 11 สัปดาห์ เริ่มสัปดาห์ปัจจุบัน
+  screens: SignageScreenRow[];
+  media: SignageMediaRow[];
+  branches: SignageBranch[];
+  presets: { id: number; name: string; items: { screenId: number; url: string }[]; defaultMinutes: number }[];
+  override: { id: number; presetId: number; presetName: string; startedAt: string; endsAt: string | null; startedByEmail: string | null } | null;
+  history: { id: number; name: string; kind: string; startsOn: string; endsOn: string | null; targetsLabel: string; screenCount: number; createdAt: string }[];
+  counts: Record<ScreenStatus, number> & { total: number };
+};
+
+function addDaysISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+/** วันจันทร์ของสัปดาห์ที่มี `iso` (เป็นข้อความวันที่ไทยอยู่แล้ว จึงคิดด้วย UTC ได้) */
+function mondayOf(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=อา
+  return addDaysISO(iso, -((dow + 6) % 7));
+}
+const dateOnly = (d: Date) => d.toISOString().slice(0, 10); // คอลัมน์ @db.Date
+
+export async function loadSignagePage(): Promise<SignagePageData> {
+  const now = new Date();
+  const todayISO = todayISOInThailand(now);
+  const weekStarts = Array.from({ length: SIGNAGE_WEEKS }, (_, i) => addDaysISO(mondayOf(todayISO), i * 7));
+  const historySince = new Date(now.getTime() - 92 * 86_400_000); // ประวัติ 3 เดือน
+
+  const [bh, sites, configs, screenRows, mediaRows, presetRows, overrideRows, historyRows] = await Promise.all([
+    loadBusinessHours(),
+    prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { id: "asc" } }),
+    prisma.signageSiteConfig.findMany(),
+    prisma.signageScreen.findMany({
+      where: { deletedAt: null },
+      include: { site: { select: { name: true } }, asset: { select: { assetId: true } } },
+      orderBy: [{ siteId: "asc" }, { id: "asc" }],
+    }),
+    prisma.signageMedia.findMany({ where: { deletedAt: null }, include: { targets: true } }),
+    prisma.signagePreset.findMany({ orderBy: { id: "asc" } }),
+    prisma.signageOverride.findMany({ where: activeOverrideFilter(now), include: { preset: true }, orderBy: { startedAt: "desc" } }),
+    prisma.signageHistory.findMany({ where: { createdAt: { gte: historySince } }, orderBy: { createdAt: "desc" } }),
+  ]);
+
+  const cfgBySite = new Map(configs.map((c) => [c.siteId, c]));
+  const lite = mediaRows.map(toMediaLite);
+  const holidays = bh.config.holidays;
+  const override = overrideRows[0] ?? null;
+
+  const screens: SignageScreenRow[] = screenRows.map((s) => {
+    const orientation = s.orientation as Orientation;
+    const hours = resolveHours(s.hoursOverride, cfgBySite.get(s.siteId));
+    const mediaCount = mediaForScreen(lite, { id: s.id, siteId: s.siteId, orientation }, todayISO).length;
+    // โหมดแขก = มี override ที่ยังมีผลและมีจอนี้อยู่ในชุด (กฎเดียวกับ manifest)
+    const inGuest = overrideRows.some((o) => overrideUrlForScreen(o.preset.items, s.id) !== null);
+    return {
+      id: s.id, name: s.name, siteId: s.siteId, siteName: s.site.name, location: s.location, orientation,
+      status: screenStatus({ hours, now, holidays, lastSeenAt: s.lastSeenAt, needsBox: s.needsBox, mediaCount, inGuest }),
+      lastSeenAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null, lastInfo: s.lastInfo, needsBox: s.needsBox,
+      assetId: s.assetId, assetCode: s.asset?.assetId ?? null,
+      hoursOverride: s.hoursOverride ? resolveHours(s.hoursOverride, null) : null, hours, mediaCount,
+    };
+  });
+
+  const counts = { on: 0, guest: 0, down: 0, box: 0, empty: 0, off: 0, total: screens.length };
+  for (const s of screens) counts[s.status]++;
+
+  const signed = await getSignedUrls(configs.flatMap((c) => (c.idleLogoPath ? [c.idleLogoPath] : [])));
+  const screenLite = screens.map((s) => ({ id: s.id, siteId: s.siteId, orientation: s.orientation }));
+  const branches: SignageBranch[] = sites.map((st) => {
+    const cfg = cfgBySite.get(st.id) ?? null;
+    return {
+      id: st.id, code: st.code, name: st.name, hours: resolveHours(null, cfg),
+      idleLogoPath: cfg?.idleLogoPath ?? null, idleLogoUrl: cfg?.idleLogoPath ? signed[cfg.idleLogoPath] ?? null : null,
+      coverage: weekCoverage(lite, st.id, weekStarts, screenLite),
+    };
+  });
+
+  const media: SignageMediaRow[] = mediaRows
+    .map((m) => ({
+      id: m.id, name: m.name, kind: (m.kind === "web" ? "web" : "file") as "file" | "web",
+      landPath: m.landPath, portPath: m.portPath, landMeta: m.landMeta, portMeta: m.portMeta, url: m.url,
+      durationSec: m.durationSec, startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
+      targetMode: m.targetMode as SignageMediaRow["targetMode"],
+      siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
+      screenIds: m.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])),
+      sortOrder: m.sortOrder,
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+
+  return {
+    todayISO, weekStarts, screens, media, branches,
+    presets: presetRows.map((p) => ({
+      id: p.id, name: p.name, defaultMinutes: p.defaultMinutes,
+      items: Array.isArray(p.items) ? (p.items as { screenId: number; url: string }[]) : [],
+    })),
+    override: override && {
+      id: override.id, presetId: override.presetId, presetName: override.preset.name,
+      startedAt: override.startedAt.toISOString(), endsAt: override.endsAt ? override.endsAt.toISOString() : null,
+      startedByEmail: override.startedByEmail,
+    },
+    history: historyRows.map((h) => ({
+      id: h.id, name: h.name, kind: h.kind, startsOn: dateOnly(h.startsOn), endsOn: h.endsOn ? dateOnly(h.endsOn) : null,
+      targetsLabel: h.targetsLabel, screenCount: h.screenCount, createdAt: h.createdAt.toISOString(),
+    })),
+    counts,
+  };
+}

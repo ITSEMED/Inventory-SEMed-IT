@@ -1,0 +1,77 @@
+// ส่วน pure ของฝั่ง server จอประชาสัมพันธ์ — token จอ + แปลงแถว DB เป็น MediaLite/ManifestItem
+// แยกจาก signage-server.ts (import "server-only") เพื่อให้เทสต์ได้ตรงๆ
+import { createHash, randomBytes } from "node:crypto";
+import { type Hours, type MediaLite, type Orientation, isPortrait } from "./signage.pure";
+
+/** โทเค็นดิบของจอ — ส่งให้จอครั้งเดียวตอนผูก ไม่เก็บที่ไหนเลย */
+export function generateScreenToken(): string {
+  return `tv_${randomBytes(32).toString("base64url")}`;
+}
+
+export function hashScreenToken(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex");
+}
+
+export const DEFAULT_SIGNAGE_HOURS: Hours = { open: "07:30", close: "16:00", days: [1, 2, 3, 4, 5, 6] };
+
+/** เวลาเปิด-ปิดของจอ: ทับเฉพาะจอ → ของสาขา → ค่าเริ่มต้น */
+export function resolveHours(
+  override: unknown,
+  site: { open: string; close: string; days: number[] } | null | undefined,
+): Hours {
+  const o = override as Partial<Hours> | null | undefined;
+  if (o && typeof o.open === "string" && typeof o.close === "string" && Array.isArray(o.days)) {
+    return { open: o.open, close: o.close, days: o.days.map(Number) };
+  }
+  if (site) return { open: site.open, close: site.close, days: [...site.days] };
+  return { ...DEFAULT_SIGNAGE_HOURS, days: [...DEFAULT_SIGNAGE_HOURS.days] };
+}
+
+export type MediaRow = {
+  id: number; kind: string; landPath: string | null; portPath: string | null;
+  startsOn: Date; endsOn: Date | null; targetMode: string; sortOrder: number;
+  targets: { siteId: number | null; screenId: number | null }[];
+};
+
+/** คอลัมน์ @db.Date เป็น UTC เที่ยงคืนของวันนั้น → yyyy-mm-dd ด้วย UTC (ไม่ใช่ "วันนี้" จึงใช้ได้) */
+function dateOnly(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+export function toMediaLite(r: MediaRow): MediaLite {
+  const web = r.kind === "web";
+  return {
+    id: r.id,
+    kind: web ? "web" : "file",
+    hasLand: web || r.landPath !== null,
+    hasPort: web || r.portPath !== null,
+    startsOn: dateOnly(r.startsOn),
+    endsOn: r.endsOn ? dateOnly(r.endsOn) : null,
+    targetMode: r.targetMode as MediaLite["targetMode"],
+    siteIds: r.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),
+    screenIds: r.targets.flatMap((t) => (t.screenId !== null ? [t.screenId] : [])),
+    sortOrder: r.sortOrder,
+  };
+}
+
+export type ManifestItemBase = {
+  id: number; kind: "video" | "image" | "web"; path: string | null; webUrl: string | null;
+  durationSec: number | null; name: string;
+};
+
+export type ManifestMediaRow = {
+  id: number; name: string; kind: string; url: string | null; durationSec: number | null;
+  landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
+};
+
+/** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
+export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation): ManifestItemBase {
+  if (m.kind === "web") {
+    return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name };
+  }
+  const port = isPortrait(orientation);
+  const path = port ? m.portPath : m.landPath;
+  const meta = (port ? m.portMeta : m.landMeta) as { mime?: string } | null;
+  const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
+  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name };
+}
