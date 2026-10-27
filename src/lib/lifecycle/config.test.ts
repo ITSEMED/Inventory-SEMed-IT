@@ -36,3 +36,11 @@ test("usefulLifeYears: ไม่มีใน config → default", () => {
 test("usefulLifeYears: หมวดไม่รู้จัก → fallback 5", () => {
   assert.equal(usefulLifeYears({}, "ZZ"), 5);
 });
+
+test("DEFAULT ตามที่ผู้ใช้ตั้ง 2569-10-27: จอ 7 · UPS 5 · มือถือ 4 (หมวดอื่นคงเดิม)", () => {
+  assert.equal(DEFAULT_USEFUL_LIFE["02"], 7);
+  assert.equal(DEFAULT_USEFUL_LIFE["05"], 5);
+  assert.equal(DEFAULT_USEFUL_LIFE["09"], 4);
+  assert.equal(DEFAULT_USEFUL_LIFE["01"], 5);
+  assert.equal(DEFAULT_USEFUL_LIFE["14"], 5);
+});
