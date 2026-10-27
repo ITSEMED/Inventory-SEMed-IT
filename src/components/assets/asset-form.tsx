@@ -640,6 +640,8 @@ export function AssetForm({
     vis("warrantyEnd") && { key: "warrantyEnd", node: field(lbl("warrantyEnd", "ประกันหมด"), "warrantyEnd", "date", req("warrantyEnd")) },
     vis("dateAdded") && { key: "dateAdded", node: field(ownLbl("dateAdded", "วันที่ได้มา"), "dateAdded", "date", req("dateAdded")) },
     vis("purchasePrice") && { key: "purchasePrice", node: field(lbl("purchasePrice", "ราคา (บาท)"), "purchasePrice", "number", req("purchasePrice")) },
+    // ปีที่ซื้อจริง (พ.ศ.) — แหล่งอายุลำดับแรกของหน้าวางแผนเปลี่ยนเครื่อง/รายงาน lifecycle (วันที่ได้มาของข้อมูลเก่าเป็นวันลงทะเบียน)
+    vis("purchaseYear") && { key: "purchaseYear", node: field(lbl("purchaseYear", "ปีที่ซื้อ (พ.ศ.)"), "purchaseYear", "text", false, { hint: "ใช้ประมาณอายุเครื่องตอนวางแผนเปลี่ยนเครื่อง" }) },
     vis("vendorName") && { key: "vendorName", node: combo(lbl("vendorName", "ผู้ขาย/Vendor"), "vendorName", opts.vendors, undefined, req("vendorName")) },
     vis("warrantyAdvice") && { key: "warrantyAdvice", node: field(lbl("warrantyAdvice", "เลข Advice / เลขรับประกัน (ร้าน)"), "warrantyAdvice") },
     vis("acquisitionSource") && { key: "acquisitionSource", full: true, node: (

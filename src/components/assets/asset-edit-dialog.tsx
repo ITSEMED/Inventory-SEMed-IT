@@ -32,7 +32,7 @@ type Init = {
   manufacturerBarcode?: string | null;
   itemType: string | null; location: string | null;
   floorRoomId?: number | null;
-  dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
+  dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null; purchaseYear?: number | null;
   vendorName: string | null; status: string; remark: string | null; acquisitionSource?: string | null;
   siteId?: number | null;
   warrantyAdvice?: string | null;
@@ -107,6 +107,7 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
     dateAdded: toDateInput(init.dateAdded),
     warrantyEnd: toDateInput(init.warrantyEnd),
     purchasePrice: init.purchasePrice != null ? String(init.purchasePrice) : "",
+    purchaseYear: init.purchaseYear != null ? String(init.purchaseYear + 543) : "",
     vendorName: init.vendorName ?? "",
     status: init.status,
     remark: init.remark ?? "",
@@ -242,6 +243,7 @@ export function AssetEditDialog({ init, triggerClassName, defaultOpen = false }:
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
           warrantyAdvice: f.warrantyAdvice || null,
           purchasePrice: num(f.purchasePrice),
+          purchaseYearBE: f.purchaseYear,
           vendorName: f.vendorName || null,
           siteId: f.siteId ? Number(f.siteId) : null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),

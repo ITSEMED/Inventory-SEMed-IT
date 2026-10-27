@@ -8,7 +8,8 @@ import { getOperator, requireCap, requireAuth } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId, computeNextDeptAssetId, deptAssetIdPrefix, usesDeptAssetId } from "@/lib/asset-id";
-import { parseDateInput, thTodayDate } from "@/lib/utils";
+import { parseDateInput, thTodayDate, todayISOInThailand } from "@/lib/utils";
+import { parsePurchaseYearBE } from "@/lib/lifecycle/purchase-year.pure";
 import { ipv4FormatError } from "@/lib/assets/ip-format";
 import { assertIpFreeForAsset } from "@/lib/assets/network-identity";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
@@ -590,6 +591,8 @@ export type AssetCreateData = {
    *  ไม่ใช่ "สาขา" อีกต่อไปตั้งแต่ 24 ส.ค. 2569 (ดู listBuildingFloorRoomTree ใน asset-room.ts) */
   floorRoomId?: number | null;
   dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
+  /** ปีที่ซื้อ (พ.ศ.) ตามที่คนพิมพ์ — แปลง/ตรวจด้วย parsePurchaseYearBE เก็บเป็น ค.ศ. ใน Asset.purchaseYear */
+  purchaseYearBE?: string | null;
   vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
   /** เลข Advice/เคลมประกันของร้าน — บางร้านออกเลขอ้างอิงประกันของตัวเอง แยกจาก S/N */
   warrantyAdvice?: string | null;
@@ -611,6 +614,12 @@ export type AssetCreateData = {
  * เดาแม่นสุดที่ทำได้ตอนนี้คือส่งไป "HOSPITAL" เป็นค่าเริ่มต้น ไม่เดาอาคาร/คลินิกอื่นอีก */
 function siteCodeFromAssetId(_assetId: string): string {
   return "HOSPITAL";
+}
+
+/** ปีที่ซื้อ พ.ศ. → ค.ศ. (ผู้เรียกตรวจด้วย parsePurchaseYearBE แล้ว — ค่าที่ไม่ผ่านไม่มาถึงที่นี่) */
+function purchaseYearCE(be: string | null | undefined): number | null {
+  const r = parsePurchaseYearBE(be ?? "", todayISOInThailand());
+  return r.ok ? r.yearCE : null;
 }
 
 /**
@@ -640,6 +649,7 @@ async function insertAssetTx(
       warrantyEnd: parseDateInput(d.warrantyEnd),
       warrantyAdvice: d.warrantyAdvice || null,
       purchasePrice: d.purchasePrice ?? null, vendorId,
+      purchaseYear: purchaseYearCE(d.purchaseYearBE),
       status: d.status ?? "spare", remark: d.remark || null,
       screenSize: d.screenSize || null,
       color: d.color || null,
@@ -688,6 +698,8 @@ export async function createAsset(input: {
     ]);
     if (!cf.ok) return { ok: false, error: cf.error };
     if (!rb.ok) return { ok: false, error: rb.error };
+    const py = parsePurchaseYearBE(d.purchaseYearBE ?? "", todayISOInThailand());
+    if (!py.ok) return { ok: false, error: py.error };
     const serialClash = await findActiveSerialClash(d.serialNo);
     if (serialClash) return { ok: false, error: `เลข S/N "${d.serialNo?.trim()}" ซ้ำกับอุปกรณ์ ${serialClash} ที่ใช้งานอยู่แล้ว` };
     // vendor (อาจ create แถวใหม่) กับ site (อ่านอย่างเดียว) ไม่ขึ้นต่อกันเลย — ต้องรอผ่าน validation
@@ -762,6 +774,8 @@ export async function createAssetsBulk(input: {
       if (!cf.ok) return { ok: false, error: `${assetId}: ${cf.error}` };
       const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);
       if (!rb.ok) return { ok: false, error: `${assetId}: ${rb.error}` };
+      const py = parsePurchaseYearBE(d.purchaseYearBE ?? "", todayISOInThailand());
+      if (!py.ok) return { ok: false, error: `${assetId}: ${py.error}` };
       prepared.push({ assetId, d, customData: cf.data });
     }
 
@@ -954,6 +968,8 @@ export async function updateAsset(input: {
     warrantyEnd?: string | null;    // ISO
     warrantyAdvice?: string | null;
     purchasePrice?: number | null;
+    /** ปีที่ซื้อ (พ.ศ.) — undefined = ไม่แตะ · "" = ล้าง */
+    purchaseYearBE?: string;
     vendorName?: string | null;
     /** สาขา/อาคาร — เดิมเลือกได้ตอนเพิ่มครั้งเดียวแล้วแก้ไม่ได้อีกเลย (ย้ายสาขา/คีย์ผิดแก้เองไม่ได้) */
     siteId?: number | null;
@@ -991,6 +1007,9 @@ export async function updateAsset(input: {
         : Promise.resolve(null),
     ]);
     if (!rb.ok) return { ok: false, error: rb.error };
+    const py = d.purchaseYearBE === undefined ? null : parsePurchaseYearBE(d.purchaseYearBE, todayISOInThailand());
+    if (py && !py.ok) return { ok: false, error: py.error };
+    const purchaseYearNext = py && py.ok ? py.yearCE : undefined;
     let customDataToSet: Record<string, string> | undefined;
     if (cf) {
       if (!cf.ok) return { ok: false, error: cf.error };
@@ -1032,6 +1051,7 @@ export async function updateAsset(input: {
           warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
           warrantyAdvice: d.warrantyAdvice,
           purchasePrice: d.purchasePrice,
+          purchaseYear: purchaseYearNext,
           vendorId,
           siteId: d.siteId,
           screenSize: d.screenSize,
@@ -1087,17 +1107,19 @@ export async function updateAsset(input: {
         itemType: before.itemType, location: before.location,
         dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
+        purchaseYear: before.purchaseYear != null ? before.purchaseYear + 543 : null,
         vendorName: before.vendor?.name ?? null, siteName: before.site?.name ?? null, status: before.status, remark: before.remark,
         color: before.color, labelAttached: before.labelAttached, pmRequired: before.pmRequired,
       },
       { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
         warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
-        siteName: d.siteId !== undefined ? afterSiteName : undefined },
+        siteName: d.siteId !== undefined ? afterSiteName : undefined,
+        purchaseYear: purchaseYearNext === undefined ? undefined : purchaseYearNext == null ? null : purchaseYearNext + 543 },
       {
         deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N",
         manufacturerBarcode: "บาร์โค้ดผู้ผลิต", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
-        purchasePrice: "ราคา", vendorName: "ผู้ขาย", siteName: "สาขา", status: "สถานะ", remark: "หมายเหตุ",
+        purchasePrice: "ราคา", purchaseYear: "ปีที่ซื้อ", vendorName: "ผู้ขาย", siteName: "สาขา", status: "สถานะ", remark: "หมายเหตุ",
         color: "สี", labelAttached: "ติด Label แล้ว", pmRequired: "อยู่ในแผน PM ประจำปี",
       },
     ) : "";

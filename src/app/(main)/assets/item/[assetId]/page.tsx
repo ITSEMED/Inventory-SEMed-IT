@@ -600,6 +600,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                                 {asset.dateAdded
                                   ? <Kv label="วันที่รับเข้า" note={ageNote}>{formatDate(asset.dateAdded)}</Kv>
                                   : <KvBlank label="วันที่รับเข้า" note="ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้" />}
+                                {asset.purchaseYear != null && <Kv label="ปีที่ซื้อ">{asset.purchaseYear + 543}</Kv>}
                                 {asset.warrantyEnd
                                   ? <Kv label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} note={warNow.head}>{formatDate(asset.warrantyEnd)}</Kv>
                                   : <KvBlank label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} />}
@@ -704,6 +705,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
               dateAdded: asset.dateAdded ? asset.dateAdded.toISOString() : null,
               warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString() : null,
               purchasePrice: asset.purchasePrice ? Number(asset.purchasePrice) : null,
+              purchaseYear: asset.purchaseYear,
               vendorName: asset.vendor?.name ?? null, status: asset.status, remark: asset.remark,
               acquisitionSource: asset.acquisitionSource ?? null,
               siteId: asset.siteId ?? null,

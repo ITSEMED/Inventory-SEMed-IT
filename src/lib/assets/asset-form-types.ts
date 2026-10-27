@@ -9,7 +9,7 @@ export type AssetFormState = {
   // base
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
   manufacturerBarcode: string;
-  location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
+  location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string; purchaseYear: string;
   /** ห้องบนผังอาคาร (FloorRoom.id) — คนละมิติกับ location/siteId เพราะอาคาร 111/115/123/PERFECT
    *  ไม่ใช่ "สาขา" อีกต่อไป (ดู listBuildingFloorRoomTree) ว่าง = ไม่ระบุห้อง */
   floorRoomId: string;
@@ -68,7 +68,7 @@ export type AssetFormState = {
 export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
   manufacturerBarcode: "",
-  location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
+  location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "", purchaseYear: "",
   floorRoomId: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   warrantyAdvice: "",
