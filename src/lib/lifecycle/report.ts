@@ -2,15 +2,18 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/app-settings-read";
 import { parseUsefulLifeConfig, usefulLifeYears } from "./config";
-import { assetAgeYears, straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
+import { straightLineBookValue, tco, replacementFiscalYearBE } from "./calc";
+import { ageFromYear, type AgeSource } from "./age-estimate.pure";
+import { loadAgeEstimates, USEFUL_LIFE_KEY } from "./candidates";
 import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentFiscalYearBE, todayISOInThailand } from "@/lib/utils";
 
-export const USEFUL_LIFE_KEY = "lifecycle_useful_life";
+export { USEFUL_LIFE_KEY };
 
 export type LifecycleRow = {
   assetId: string; label: string; categoryCode: string; categoryNameTh: string;
-  ageYears: number | null; usefulLifeYears: number;
+  /** อายุจากปีที่ซื้อแบบประมาณ (age-estimate.pure.ts) — ตัวเดียวกับ /budget/replacement · ageSource บอกแหล่ง */
+  ageYears: number | null; ageSource: AgeSource | null; usefulLifeYears: number;
   purchasePrice: number; bookValue: number; repairCost: number; consumableCost: number; tco: number;
   replacementFiscalYearBE: number | null; href: string;
 };
@@ -33,7 +36,7 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
       prisma.asset.findMany({
         where: { status: { in: ["active", "spare"] } },
         select: {
-          id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
+          id: true, assetId: true, deviceName: true, brand: true, purchasePrice: true,
           category: { select: { code: true, nameTh: true } },
         },
         orderBy: { assetId: "asc" },
@@ -42,12 +45,17 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
     const config = parseUsefulLifeConfig(settings[USEFUL_LIFE_KEY]);
 
     // ต้นทุนต่อเครื่อง = ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุสิ้นเปลือง (แบต/หมึก) — แหล่งเดียวกับหน้ารายละเอียด
-    const aggregates = await getAssetRepairAggregates(assets.map((a) => a.id));
+    const [aggregates, ages] = await Promise.all([
+      getAssetRepairAggregates(assets.map((a) => a.id)),
+      loadAgeEstimates(assets.map((a) => a.id)),
+    ]);
+    const todayISO = todayISOInThailand(asOf);
 
     const rows: LifecycleRow[] = assets.map((a) => {
       const price = Number(a.purchasePrice ?? 0);
       const life = usefulLifeYears(config, a.category.code);
-      const ageYears = assetAgeYears(a.dateAdded, asOf);
+      const est = ages.get(a.id) ?? { year: null, source: null };
+      const ageYears = ageFromYear(est.year, todayISO);
       const bookValue = ageYears == null ? price : straightLineBookValue({ price, usefulLifeYears: life, ageYears });
       const agg = aggregates.get(a.id);
       const repairCost = agg?.repairCost ?? 0;       // ซ่อม (ticket + visit)
@@ -58,13 +66,14 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
         categoryCode: a.category.code,
         categoryNameTh: a.category.nameTh,
         ageYears,
+        ageSource: est.source,
         usefulLifeYears: life,
         purchasePrice: price,
         bookValue,
         repairCost,
         consumableCost,
         tco: tco(price, repairCost + consumableCost),
-        replacementFiscalYearBE: replacementFiscalYearBE(a.dateAdded, life),
+        replacementFiscalYearBE: replacementFiscalYearBE(est.year, life),
         href: `/assets/item/${a.assetId}`,
       };
     });

@@ -22,11 +22,12 @@ export function accumulatedDepreciation(input: { price: number; usefulLifeYears:
   return input.price - straightLineBookValue(input);
 }
 
-/** ปีงบ (พ.ศ.) ที่ครบอายุ = ปีงบของ (dateAdded + life ปี); null ถ้าไม่มีวันรับเข้า */
-export function replacementFiscalYearBE(dateAdded: Date | null, usefulLifeYears: number): number | null {
-  if (!dateAdded) return null;
-  const end = new Date(dateAdded.getFullYear() + usefulLifeYears, dateAdded.getMonth(), dateAdded.getDate());
-  return currentFiscalYearBE(end);
+/** ปีงบ (พ.ศ., ต.ค.–ก.ย.) ที่ครบอายุ = ปีงบของ (กลางปีที่ซื้อ + life ปี) · ปีที่ซื้อมาจาก age-estimate.pure.ts
+ *  null ถ้าไม่ทราบปีที่ซื้อ */
+export function replacementFiscalYearBE(purchaseYearCE: number | null, usefulLifeYears: number): number | null {
+  if (purchaseYearCE == null) return null;
+  // กลางปี (1 ก.ค.) ตามเวลาไทย ตรงกับ ageFromYear ที่นับอายุจากกลางปีที่ซื้อ
+  return currentFiscalYearBE(new Date(Date.UTC(purchaseYearCE + usefulLifeYears, 6, 1, 5)));
 }
 
 /** ต้นทุนรวมต่อเครื่อง */

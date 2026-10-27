@@ -31,13 +31,13 @@ test("accumulatedDepreciation = price - bookValue", () => {
   assert.equal(accumulatedDepreciation({ price: 20000, usefulLifeYears: 4, ageYears: 2 }), 10000);
 });
 
-test("replacementFiscalYearBE: null dateAdded → null", () => {
+test("replacementFiscalYearBE: ไม่ทราบปีที่ซื้อ → null", () => {
   assert.equal(replacementFiscalYearBE(null, 5), null);
 });
 
-test("replacementFiscalYearBE: ซื้อ ม.ค. 2024 + life 5 = ครบ ม.ค. 2029 → ปีงบ 2572", () => {
-  // ม.ค. 2029 อยู่ก่อน ต.ค. → ปีงบ = 2029 + 543 = 2572
-  assert.equal(replacementFiscalYearBE(new Date("2024-01-15"), 5), 2572);
+test("replacementFiscalYearBE: ซื้อปี 2024 (นับกลางปี ก.ค.) + life 5 = ครบ ก.ค. 2029 → ปีงบ 2572", () => {
+  // ก.ค. 2029 อยู่ก่อน ต.ค. → ปีงบ = 2029 + 543 = 2572
+  assert.equal(replacementFiscalYearBE(2024, 5), 2572);
 });
 
 test("tco = ราคาซื้อ + ค่าซ่อมสะสม", () => {
