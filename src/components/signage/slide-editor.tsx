@@ -317,10 +317,9 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
                 {[...doc.layers].reverse().map((l) => (
                   <div key={l.id} className={`nxsle-lyr${l.id === sel ? " on" : ""}${l.hidden ? " hid" : ""}`}>
                     <button type="button" aria-label={`${l.hidden ? "แสดง" : "ซ่อน"} ${l.name}`} title={l.hidden ? "แสดง" : "ซ่อน"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, hidden: !x.hidden } : x)) }))}>{l.hidden ? "◌" : "◉"}</button>
-                    <button type="button" className="nm" onClick={() => pick(l.id)}>{l.type === "text" ? "T" : "▣"}  {l.name || "(ไม่มีชื่อ)"}</button>
+                    <button type="button" className="nm" title={l.name} onClick={() => pick(l.id)}>{l.type === "text" ? "T" : "▣"}  {l.name || "(ไม่มีชื่อ)"}</button>
                     <button type="button" aria-label={`${l.locked ? "ปลดล็อก" : "ล็อก"} ${l.name}`} title={l.locked ? "ปลดล็อก" : "ล็อก"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, locked: !x.locked } : x)) }))}><span style={{ opacity: l.locked ? 1 : 0.3 }}>🔒</span></button>
                     <button type="button" aria-label={`เลื่อน ${l.name} ขึ้น`} title="เลื่อนขึ้น" onClick={() => change((d) => moveLayer(d, l.id, "up"))}>↑</button>
-                    <button type="button" aria-label={`เลื่อน ${l.name} ลง`} title="เลื่อนลง" onClick={() => change((d) => moveLayer(d, l.id, "down"))}>↓</button>
                   </div>
                 ))}
               </div>

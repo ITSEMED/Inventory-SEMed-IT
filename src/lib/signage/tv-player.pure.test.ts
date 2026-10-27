@@ -122,3 +122,10 @@ test("tvSlideScale: ผืนสไลด์พอดีจอทีวี ท�
   assert.equal(tvSlideScale("port_right", 1920, 1080), 1);
   assert.equal(tvSlideScale("land", 960, 540), 0.5);
 });
+
+test("tvSlideOffset: ผืนสไลด์อยู่กลางจอเมื่อสัดส่วนจอไม่ใช่ 16:9", async () => {
+  const { tvSlideOffset } = await import("./tv-player.pure");
+  assert.deepEqual(tvSlideOffset("land", 1920, 1080), { x: 0, y: 0 });
+  const o = tvSlideOffset("land", 2400, 1080);
+  assert.deepEqual(o, { x: 240, y: 0 });
+});

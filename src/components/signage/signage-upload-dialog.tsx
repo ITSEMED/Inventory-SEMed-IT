@@ -112,6 +112,7 @@ export function SignageUploadDialog({
   const [doc, setDoc] = useState<SlideDoc | null>(null);
   const [docUrls, setDocUrls] = useState<Record<string, string>>({});
   const [editorOpen, setEditorOpen] = useState(false);
+  const [docEdited, setDocEdited] = useState(false); // แต่งในตัวแก้ไขแล้ว — เปลี่ยนแบบต้องถามก่อน
   const batchSeq = useRef(0);
   const keySeed = useRef(0);
   const batchAborts = useRef(new Map<number, () => void>());
@@ -132,7 +133,7 @@ export function SignageUploadDialog({
   useEffect(() => {
     if (!open) return;
     const { todayISO, weekStarts } = dates.current;
-    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null); setEditorOpen(false);
+    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null); setEditorOpen(false); setDocEdited(open.mode === "edit");
     setDoc(open.mode === "edit" ? open.media.doc : null); setDocUrls(open.mode === "edit" ? open.media.docUrls : {});
     const sch = open.mode === "edit" ? open.media.schedule : null;
     setSchedOn(!!sch);
@@ -185,8 +186,8 @@ export function SignageUploadDialog({
   }
   async function chooseTemplate(k: (typeof TEMPLATE_KEYS)[number]) {
     if (doc?.tpl === k) { setEditorOpen(true); return; }
-    if (doc && dirty && !(await confirm({ title: `เริ่มใหม่จากแบบ "${TEMPLATES[k].name}"?`, description: "ข้อความและการแต่งของสไลด์ตอนนี้จะถูกแทนด้วยค่าเริ่มต้นของแบบใหม่", confirmLabel: "เริ่มจากแบบนี้" }))) return;
-    touch(); clearErr("doc");
+    if (doc && docEdited && !(await confirm({ title: `เริ่มใหม่จากแบบ "${TEMPLATES[k].name}"?`, description: "ข้อความและการแต่งของสไลด์ตอนนี้จะถูกแทนด้วยค่าเริ่มต้นของแบบใหม่", confirmLabel: "เริ่มจากแบบนี้" }))) return;
+    touch(); clearErr("doc"); setDocEdited(false);
     pickTemplate(k);
   }
 
@@ -689,7 +690,7 @@ export function SignageUploadDialog({
                   </>
                 )}
                 {!batch && (
-                  <Field id="f-name" label={<>ชื่อสื่อ {!nameTouched && name ? <em className="nxsn-auto">ตั้งจากชื่อไฟล์ — แก้ได้</em> : null}</>} error={errors.name}>
+                  <Field id="f-name" label={<>ชื่อสื่อ {!nameTouched && name ? <em className="nxsn-auto">{kind === "text" ? "ตั้งจากข้อความในสไลด์ — แก้ได้" : "ตั้งจากชื่อไฟล์ — แก้ได้"}</em> : null}</>} error={errors.name}>
                     <Input value={name} onChange={(e) => { touch(); setName(e.target.value); setNameTouched(true); clearErr("name"); }} placeholder="เช่น ลอยกระทง 2569" maxLength={120} />
                   </Field>
                 )}
@@ -866,7 +867,7 @@ export function SignageUploadDialog({
         <SlideEditor
           title={name || "สไลด์ข้อความ"} initial={doc} initialUrls={docUrls}
           onCancel={() => setEditorOpen(false)}
-          onDone={(d, u) => { touch(); setDoc(d); setDocUrls(u); setEditorOpen(false); clearErr("doc"); if (!nameTouched) setName(docSummary(d)); }}
+          onDone={(d, u) => { touch(); setDocEdited(true); setDoc(d); setDocUrls(u); setEditorOpen(false); clearErr("doc"); if (!nameTouched) setName(docSummary(d)); }}
         />
       )}
       <SignagePreview open={lb !== null} initial={lb ?? "land"} files={previewFiles} title={name || "สื่อใหม่"} imageSec={dur === "hold" ? null : Number(dur)} onClose={() => setLb(null)} />

@@ -90,3 +90,12 @@ export function tvSlideScale(orientation: "land" | "port_right" | "port_left", i
   const [rw, rh] = land ? [1920, 1080] : [1080, 1920];
   return Math.max(0.01, Math.min(w / rw, h / rh));
 }
+
+/** ระยะเลื่อนให้ผืนสไลด์อยู่กลางจอ (จอที่สัดส่วนไม่ใช่ 16:9 / 9:16 เหลือแถบดำสองข้างเท่ากัน) */
+export function tvSlideOffset(orientation: "land" | "port_right" | "port_left", innerW: number, innerH: number): { x: number; y: number } {
+  const land = orientation === "land";
+  const [w, h] = land ? [innerW, innerH] : [innerH, innerW];
+  const [rw, rh] = land ? [1920, 1080] : [1080, 1920];
+  const s = tvSlideScale(orientation, innerW, innerH);
+  return { x: Math.round((w - rw * s) / 2), y: Math.round((h - rh * s) / 2) };
+}

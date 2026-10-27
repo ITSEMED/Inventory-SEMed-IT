@@ -5,7 +5,7 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, cachePaths, extraPlays, manifestSignature, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
+  type BootLog, cachePaths, extraPlays, manifestSignature, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
 import { activeBroadcast } from "@/lib/signage/broadcast.pure";
@@ -72,8 +72,12 @@ export function TvPlayer() {
   const slideOri = orientation === "land" ? "land" : "port";
   // สเกลจากขนาดหน้าต่าง (ไม่ใช้ ResizeObserver — WebView ทีวีเก่าอาจไม่มี และกล่องซ่อนอยู่ตอนวัดครั้งแรก)
   const [slideScale, setSlideScale] = useState(0.5);
+  const [slideOff, setSlideOff] = useState({ x: 0, y: 0 });
   useEffect(() => {
-    const upd = () => setSlideScale(tvSlideScale(orientation, window.innerWidth, window.innerHeight));
+    const upd = () => {
+      setSlideScale(tvSlideScale(orientation, window.innerWidth, window.innerHeight));
+      setSlideOff(tvSlideOffset(orientation, window.innerWidth, window.innerHeight));
+    };
     upd();
     window.addEventListener("resize", upd);
     return () => window.removeEventListener("resize", upd);
@@ -564,7 +568,11 @@ export function TvPlayer() {
         <img ref={imgRef} className={"tvp-img" + (view === "image" ? " on" : "")} alt="" />
         <iframe ref={frameRef} className={view === "web" ? "on" : ""} allow="autoplay; fullscreen" title="web" />
         <div ref={slideBoxRef} className={"tvp-slide" + (view === "text" ? " on" : "")}>
-          {view === "text" && slide && <SlideCanvas doc={slide.doc} ori={slideOri} resolve={resolveAsset} scale={slideScale} />}
+          {view === "text" && slide && (
+            <div style={{ position: "absolute", left: slideOff.x, top: slideOff.y }}>
+              <SlideCanvas doc={slide.doc} ori={slideOri} resolve={resolveAsset} scale={slideScale} />
+            </div>
+          )}
         </div>
       </div>
     </div>
