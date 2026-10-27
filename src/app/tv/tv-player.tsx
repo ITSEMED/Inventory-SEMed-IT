@@ -26,6 +26,13 @@ type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStar
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ignore */ } };
+// fetch ที่มีเวลาหมด (ทีวีค้างเน็ตครึ่ง ๆ กลาง ๆ ต้องไม่ทำให้ flag ใดค้างตลอดไป) — AbortController + race เผื่อเบราว์เซอร์เก่าที่ไม่มี
+function fetchT(url: string, init: RequestInit = {}, ms = 30_000): Promise<Response> {
+  const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let t1: ReturnType<typeof setTimeout>, t2: ReturnType<typeof setTimeout>;
+  const guard = new Promise<never>((_, rej) => { t1 = setTimeout(() => { try { ac?.abort(); } catch { /* ignore */ } }, ms); t2 = setTimeout(() => rej(new Error("timeout")), ms + 1000); });
+  return Promise.race([fetch(url, ac ? { ...init, signal: ac.signal } : init), guard]).finally(() => { clearTimeout(t1); clearTimeout(t2); });
+}
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function bridge(): SemedTvBridge | null {
@@ -128,6 +135,7 @@ export function TvPlayer() {
             if (o) { URL.revokeObjectURL(o); urls.delete(k); }
           }
         }
+        for (const [k, o] of Array.from(urls)) { if (!want.includes(k)) { URL.revokeObjectURL(o); urls.delete(k); } }
         const have = new Set(await store.keys());
         for (const it of m.items) {
           if (dead) return;
@@ -194,6 +202,7 @@ export function TvPlayer() {
         }
       });
     };
+    I.onerror = () => { if (!I.getAttribute("src")) return; const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
     V.onended = next;
     V.onerror = () => { const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
 
@@ -206,7 +215,10 @@ export function TvPlayer() {
       overrideTimer = null;
       if (m.override?.endsAt) {
         const wait = Date.parse(m.override.endsAt) - Date.now() + 1500;
-        if (wait > 0 && wait < MAX_TIMEOUT) overrideTimer = setTimeout(() => void fetchManifest(), wait);
+        if (wait > 0 && wait < MAX_TIMEOUT) overrideTimer = setTimeout(() => {
+          // หมดเวลา override: เลิกแสดงทันทีจากข้อมูลในเครื่อง (ออฟไลน์ก็กลับไปเล่นรายการ) แล้วค่อยถาม manifest ใหม่
+          sig = playlistSignature(m.items); idx = 0; next(); void fetchManifest();
+        }, wait);
       }
       const nextSig = (overrideActive(m) ? `O:${m.override!.url}|` : "") + playlistSignature(m.items);
       if (nextSig !== sig || !m.items.length) {
@@ -228,6 +240,9 @@ export function TvPlayer() {
       urls.clear();
       // จอนี้อาจถูกผูกกับจอใหม่ → ทิ้งไฟล์ในแคชเดิมทั้งหมด
       syncChain = syncChain.then(async () => { if (store) for (const k of await store.keys()) await store.del(k); }).catch(() => {});
+      setPairCode("");
+      setStatus("");
+      setView("pair");
       void pairLoop();
     };
 
@@ -237,7 +252,7 @@ export function TvPlayer() {
       fetching = true;
       try {
         const sentToken = token;
-        const r = await fetch("/api/signage/manifest", {
+        const r = await fetchT("/api/signage/manifest", {
           headers: { Authorization: `Bearer ${sentToken}`, ...(etag ? { "If-None-Match": etag } : {}) },
           cache: "no-store",
         });
@@ -264,7 +279,7 @@ export function TvPlayer() {
       const info = { appVersion: callBridge("version"), device: callBridge("device"), autoStart, bootLog };
       const sentToken = token;
       try {
-        const r = await fetch("/api/signage/beat", {
+        const r = await fetchT("/api/signage/beat", {
           method: "POST",
           headers: { Authorization: `Bearer ${sentToken}`, "Content-Type": "application/json" },
           body: JSON.stringify({ mediaId: currentMediaId, info }),
@@ -281,7 +296,7 @@ export function TvPlayer() {
         while (!dead && !token) {
           let code = "", claim = "", expires = 0;
           try {
-            const r = await fetch("/api/signage/pair", { method: "POST", cache: "no-store" });
+            const r = await fetchT("/api/signage/pair", { method: "POST", cache: "no-store" });
             if (!r.ok) { setView("pair"); await sleep(r.status === 429 ? 30_000 : 5_000); continue; }
             const p = (await r.json()) as { code: string; claim: string; expiresAt: string };
             code = p.code; claim = p.claim; expires = Date.parse(p.expiresAt);
@@ -292,7 +307,7 @@ export function TvPlayer() {
             await sleep(PAIR_POLL_MS);
             if (Date.now() >= expires) break; // หมดอายุ → ขอรหัสใหม่
             try {
-              const r = await fetch(`/api/signage/pair?code=${encodeURIComponent(code)}&claim=${encodeURIComponent(claim)}`, { cache: "no-store" });
+              const r = await fetchT(`/api/signage/pair?code=${encodeURIComponent(code)}&claim=${encodeURIComponent(claim)}`, { cache: "no-store" });
               if (r.status === 404 || r.status === 410) break; // ทิ้งรหัสนี้ ขอใหม่
               if (r.ok) {
                 const j = (await r.json()) as { status?: string; token?: string };
@@ -322,6 +337,7 @@ export function TvPlayer() {
       store = await openMediaStore();
       if (dead) return;
       if (!token) { setView("pair"); void pairLoop(); return; }
+      setStatus("กำลังโหลดสื่อ…"); // จนกว่าจะได้ manifest ครั้งแรก (จอพักแบบไม่มีสื่อจริงจะเงียบ)
       setView("idle");
       // เปิดเครื่อง/ไม่มีเน็ต → เล่นรายการที่แคชไว้ก่อน แล้วค่อยถาม manifest ใหม่
       try {
@@ -361,7 +377,7 @@ export function TvPlayer() {
             <img className="logo" src="/semed-logo.png" alt="SEMed" />
             <div className="tvp-pair-title">เชื่อมต่อจอประชาสัมพันธ์</div>
             <div className="tvp-code">{pairCode || "······"}</div>
-            <div className="tvp-pair-hint">ผู้ดูแลระบบกรอกรหัสนี้ที่เมนู จอประชาสัมพันธ์ ในระบบ SEMed Nexus</div>
+            <div className="tvp-pair-hint">{pairCode ? "ผู้ดูแลระบบกรอกรหัสนี้ที่เมนู จอประชาสัมพันธ์ ในระบบ SEMed Nexus" : "กำลังขอรหัส…"}</div>
             <div className="tvp-host">{host ? `${host}/tv` : ""}</div>
           </div>
         )}

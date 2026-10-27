@@ -62,16 +62,33 @@ export async function openMediaStore(): Promise<MediaStore> {
   return idbStore(await openIdb());
 }
 
-/** ดาวน์โหลดเป็น blob ด้วย XHR (ชุดทดลองบนทีวีจริงใช้ XHR) — ล้มเหลวคืน null */
-export function downloadBlob(url: string): Promise<Blob | null> {
+/** ดาวน์โหลดเป็น blob ด้วย XHR (ชุดทดลองบนทีวีจริงใช้ XHR) — ล้มเหลว/ค้างไม่คืบหน้านาน `stallMs` → abort แล้วคืน null (ไม่มีวันค้างไม่จบ) */
+export function downloadBlob(url: string, stallMs = 60_000): Promise<Blob | null> {
   return new Promise((resolve) => {
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let x: XMLHttpRequest | null = null;
+    const finish = (b: Blob | null) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve(b);
+    };
+    const arm = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { try { x?.abort(); } catch { /* ignore */ } finish(null); }, stallMs);
+    };
     try {
-      const x = new XMLHttpRequest();
+      x = new XMLHttpRequest();
       x.open("GET", url);
       x.responseType = "blob";
-      x.onload = () => resolve(x.status === 200 ? (x.response as Blob) : null);
-      x.onerror = () => resolve(null);
+      x.onprogress = arm;
+      x.onload = () => finish(x!.status === 200 ? (x!.response as Blob) : null);
+      x.onerror = () => finish(null);
+      x.onabort = () => finish(null);
+      x.ontimeout = () => finish(null);
+      arm();
       x.send();
-    } catch { resolve(null); }
+    } catch { finish(null); }
   });
 }
