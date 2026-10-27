@@ -5,6 +5,18 @@ import { type Hours, type MediaLite, type Orientation, isPortrait } from "./sign
 import { type Schedule, parseSchedule } from "./schedule.pure";
 import { type SlideDoc, parseSlideDoc } from "./slide-doc.pure";
 
+/**
+ * เอกสารสไลด์ + URL เซ็นของรูปในเอกสาร — รูปที่เซ็นไม่ได้ (ไฟล์หาย) ตัดเฉพาะชั้นนั้น ไม่ทิ้งทั้งสไลด์
+ * พื้นหลังรูปที่หายกลายเป็นสีดำ · ช่องว่าง/โลโก้ในระบบไม่ต้องเซ็น
+ */
+export function signDocAssets(doc: SlideDoc, signed: Record<string, string>): { doc: SlideDoc; assets: Record<string, string> } {
+  const assets: Record<string, string> = {};
+  const keep = (p: string) => { const u = signed[p]; if (u) assets[p] = u; return !!u; };
+  const bg: SlideDoc["bg"] = doc.bg.kind === "img" && !keep(doc.bg.path) ? { kind: "solid", c1: "#000000" } : doc.bg;
+  const layers = doc.layers.filter((l) => l.type !== "image" || !l.src || !("path" in l.src) || keep(l.src.path));
+  return { doc: { ...doc, bg, layers }, assets };
+}
+
 /** โทเค็นดิบของจอ — ส่งให้จอครั้งเดียวตอนผูก ไม่เก็บที่ไหนเลย */
 export function generateScreenToken(): string {
   return `tv_${randomBytes(32).toString("base64url")}`;

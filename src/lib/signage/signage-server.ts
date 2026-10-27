@@ -6,9 +6,10 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
 import { type Hours, type Orientation, mediaForScreen } from "./signage.pure";
 import type { Schedule } from "./schedule.pure";
+import { type SlideDoc, docPaths } from "./slide-doc.pure";
 import {
   type ManifestItemBase, SIGNAGE_SIGN_TTL_SEC, computeManifestEtag, etagBucket, generateScreenToken, hashScreenToken,
-  interpretSignResult, missingSignedPaths, resolveHours, toManifestItemBase, toMediaLite,
+  interpretSignResult, missingSignedPaths, resolveHours, signDocAssets, toManifestItemBase, toMediaLite,
 } from "./signage-server.pure";
 
 export { generateScreenToken, hashScreenToken };
@@ -30,6 +31,8 @@ export async function screenFromBearer(req: Request): Promise<{ id: number; site
 export type ManifestItem = {
   id: number; kind: "video" | "image" | "web" | "text"; path: string | null; url: string; durationSec: number | null; name: string;
   repeat: number; schedule: Schedule | null;
+  /** สไลด์ข้อความ: เอกสาร (ตัดชั้นรูปที่ไฟล์หายแล้ว) + URL เซ็นของรูปในเอกสาร (key = path ใช้เป็น key แคชด้วย) */
+  doc?: SlideDoc; assets?: Record<string, string>;
 };
 export type Manifest = {
   screen: { id: number; name: string; orientation: Orientation };
@@ -124,14 +127,23 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   // override ที่หมดเวลาระหว่างอยู่ในแคชต้องไม่ถูกส่งต่อ
   const override = base.override && (base.override.endsAt === null || new Date(base.override.endsAt) > now) ? base.override : null;
 
-  const paths = [...base.items.flatMap((i) => (i.path ? [i.path] : [])), ...(base.idleLogoPath ? [base.idleLogoPath] : [])];
+  const paths = [
+    ...base.items.flatMap((i) => (i.path ? [i.path] : [])),
+    ...base.items.flatMap((i) => (i.kind === "text" ? docPaths(i.doc ?? null) : [])),
+    ...(base.idleLogoPath ? [base.idleLogoPath] : []),
+  ];
   const { batchOk, urls: signed } = await signSignagePaths(paths);
   // เฉพาะ "batch ล้ม" เท่านั้นที่ 503 · ไฟล์เดียวหาย (object not found) → ตัดรายการนั้นทิ้ง ส่ง 200 ต่อ (ETag เปลี่ยนตาม id ที่เหลือ)
   if (!batchOk) throw new ManifestSigningError(paths);
   for (const i of base.items) {
-    if (i.kind !== "web" && !(i.path && signed[i.path])) console.error(`signage manifest: media ${i.id} file missing in storage: ${i.path ?? "(no path)"}`);
+    if (i.kind !== "web" && i.kind !== "text" && !(i.path && signed[i.path])) console.error(`signage manifest: media ${i.id} file missing in storage: ${i.path ?? "(no path)"}`);
   }
   const items = base.items.flatMap((i): ManifestItem[] => {
+    if (i.kind === "text") {
+      if (!i.doc) return []; // เอกสารเสีย (ไม่น่าเกิด — ตรวจตอนบันทึกแล้ว) = ข้าม
+      const { doc, assets } = signDocAssets(i.doc, signed);
+      return [{ id: i.id, kind: "text", path: null, url: "", durationSec: i.durationSec, name: i.name, repeat: 1, schedule: i.schedule, doc, assets }];
+    }
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
     return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat, schedule: i.schedule }] : [];
   });

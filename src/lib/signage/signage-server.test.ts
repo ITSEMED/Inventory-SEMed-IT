@@ -2,7 +2,7 @@ import { templateDoc } from "./slide-templates.pure";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  generateScreenToken, hashScreenToken, resolveHours, toManifestItemBase, toMediaLite,
+  generateScreenToken, hashScreenToken, resolveHours, signDocAssets, toManifestItemBase, toMediaLite,
 } from "./signage-server.pure";
 
 test("hashScreenToken = sha256 hex", () => {
@@ -107,4 +107,19 @@ test("toMediaLite/toManifestItemBase: สื่อข้อความขึ้
   assert.equal(it.kind, "text");
   assert.equal(it.path, null);
   assert.deepEqual(it.doc, doc);
+});
+
+test("signDocAssets: ชั้นรูปที่เซ็นไม่ได้ถูกตัด ชั้นข้อความคงอยู่ · พื้นหลังรูปหายเป็นสีดำ", () => {
+  const doc = templateDoc("guest");
+  const imgs = doc.layers.filter((l) => l.type === "image");
+  (imgs[1] as { src: unknown }).src = { path: "signage/media/cust.png" };
+  doc.bg = { kind: "img", path: "signage/media/bg.jpg" };
+  const ok = signDocAssets(doc, { "signage/media/cust.png": "https://s/cust", "signage/media/bg.jpg": "https://s/bg" });
+  assert.deepEqual(ok.assets, { "signage/media/cust.png": "https://s/cust", "signage/media/bg.jpg": "https://s/bg" });
+  assert.equal(ok.doc.layers.length, doc.layers.length);
+  const miss = signDocAssets(doc, {});
+  assert.deepEqual(miss.assets, {});
+  assert.equal(miss.doc.layers.length, doc.layers.length - 1);
+  assert.equal(miss.doc.layers.filter((l) => l.type === "text").length, doc.layers.filter((l) => l.type === "text").length);
+  assert.deepEqual(miss.doc.bg, { kind: "solid", c1: "#000000" });
 });

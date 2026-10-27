@@ -6,6 +6,8 @@
 .tvp-stage.r270 { width: 100vh; height: 100vw; transform-origin: top left; transform: translateY(100vh) rotate(-90deg); }
 .tvp-stage video, .tvp-stage .tvp-img, .tvp-stage iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; object-fit: contain; display: none; background: #000; }
 .tvp-stage .on { display: block; }
+/* สไลด์ข้อความ: SlideCanvas วาดที่ขนาดอ้างอิงแล้ว scale ลง — กล่องนี้เต็ม stage (หมุนตาม stage แล้ว) จัดผืนกลางจอ */
+.tvp-slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; background: #000; overflow: hidden; }
 
 .tvp-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f4f1e8 70%, #ece6d6 100%); color: #2f4a1e; text-align: center; }
 .tvp-screen .logo { display: block; width: auto; height: auto; max-width: 62%; max-height: 42%; object-fit: contain; }

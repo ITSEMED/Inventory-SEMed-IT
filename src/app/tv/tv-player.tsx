@@ -8,6 +8,10 @@ import {
   type BootLog, cachePaths, extraPlays, msUntilNextReload, pairExpired, playlistSignature, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
+import type { SlideDoc } from "@/lib/signage/slide-doc.pure";
+import type { AssetResolver } from "@/lib/signage/slide-render.pure";
+import { slideFontClass } from "@/lib/signage/slide-fonts";
+import { SlideCanvas, useSlideScale } from "@/components/signage/slide-canvas";
 import "./tv-player.css";
 
 // หน้าเล่นจอประชาสัมพันธ์ — พอร์ตจากชุดทดลอง docs/signage-spike (ทดสอบบนทีวี TCL จริง) กับดักที่คงไว้:
@@ -22,7 +26,8 @@ const BEAT_MS = 5 * 60_000;
 const PAIR_POLL_MS = 3_000;
 const MAX_TIMEOUT = 2_000_000_000;
 
-type View = "boot" | "pair" | "idle" | "video" | "image" | "web";
+type View = "boot" | "pair" | "idle" | "video" | "image" | "web" | "text";
+type Slide = { doc: SlideDoc; urls: Record<string, string> };
 type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown; reload?: () => unknown };
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
@@ -61,6 +66,10 @@ export function TvPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const slideBoxRef = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState<Slide | null>(null);
+  const slideOri = orientation === "land" ? "land" : "port";
+  const slideScale = useSlideScale(slideBoxRef, slideOri);
 
   // จอพัก: นาฬิกา + วันที่ (เวลาไทย) ให้คนเห็นว่าจอไม่ได้ค้าง
   useEffect(() => {
@@ -213,6 +222,20 @@ export function TvPlayer() {
       }
       lastId = it.id;
       curKind = it.kind;
+      if (it.kind === "text") {
+        // สไลด์ข้อความ: วาดเองจากเอกสาร · รูปในสไลด์ดึงจากแคช (key = path) ก่อนแสดง ไม่ได้ = ใช้ URL เซ็นตรง
+        V.pause(); V.removeAttribute("src"); I.removeAttribute("src"); F.removeAttribute("src");
+        const assets = it.assets ?? {};
+        void Promise.all(Object.entries(assets).map(([p, u]) => ensure(p, u).then((o) => [p, o] as const))).then((pairs) => {
+          if (gen !== playGen || dead || !it.doc) return;
+          currentMediaId = it.id;
+          setStatus("");
+          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
+          setView("text");
+          playTimer = setTimeout(next, Math.max(1, it.durationSec ?? 15) * 1000);
+        });
+        return;
+      }
       if (it.kind === "web") {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
         if (F.getAttribute("src") !== it.url) F.src = it.url;
@@ -443,10 +466,11 @@ export function TvPlayer() {
     };
   }, []);
 
+  const resolveAsset: AssetResolver = (src) => ("builtin" in src ? "/semed-logo.png" : slide?.urls[src.path] ?? null);
   const stageClass = "tvp-stage" + (orientation === "port_right" ? " r90" : orientation === "port_left" ? " r270" : "");
 
   return (
-    <div className="tvp-root">
+    <div className={`tvp-root ${slideFontClass}`}>
       <div className={stageClass}>
         {view === "pair" && (
           <div className="tvp-screen">
@@ -471,6 +495,9 @@ export function TvPlayer() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={imgRef} className={"tvp-img" + (view === "image" ? " on" : "")} alt="" />
         <iframe ref={frameRef} className={view === "web" ? "on" : ""} allow="autoplay; fullscreen" title="web" />
+        <div ref={slideBoxRef} className={"tvp-slide" + (view === "text" ? " on" : "")}>
+          {view === "text" && slide && <SlideCanvas doc={slide.doc} ori={slideOri} resolve={resolveAsset} scale={slideScale} />}
+        </div>
       </div>
     </div>
   );

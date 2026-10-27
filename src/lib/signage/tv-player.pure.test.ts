@@ -97,3 +97,9 @@ test("reloadDecision: probe OK → รีโหลด, ไม่ OK → ลอ�
   assert.deepEqual(reloadDecision(true), { reload: true, retryInMs: null });
   assert.deepEqual(reloadDecision(false), { reload: false, retryInMs: RELOAD_RETRY_MS });
 });
+
+test("cachePaths รวมรูปในสไลด์ข้อความ · playlistSignature เปลี่ยนเมื่อข้อความในสไลด์เปลี่ยน", () => {
+  const t = { id: 3, kind: "text", path: null, url: "", durationSec: 15, assets: { "signage/media/a.png": "https://s/a" }, doc: { v: 1, text: "ก" } };
+  assert.deepEqual(cachePaths([t, { kind: "image", path: "signage/media/b.jpg" }]), ["signage/media/a.png", "signage/media/b.jpg"]);
+  assert.notEqual(playlistSignature([t]), playlistSignature([{ ...t, doc: { v: 1, text: "ข" } }]));
+});

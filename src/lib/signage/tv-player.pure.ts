@@ -35,8 +35,8 @@ export function recordFirstBeat(log: BootLog | null | undefined, now: Date, keep
 }
 
 /** ลายเซ็นของรายการเล่น — ถ้าไม่เปลี่ยนไม่ต้องเริ่มเล่นใหม่ตอน manifest ใหม่มา (url เซ็นเปลี่ยนทุกครั้ง จึงไม่เอามาเทียบ) */
-export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown }[]): string {
-  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}:${i.schedule ? JSON.stringify(i.schedule) : ""}`).join("|");
+export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown }[]): string {
+  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}:${i.schedule ? JSON.stringify(i.schedule) : ""}${i.doc ? `:${JSON.stringify(i.doc)}` : ""}`).join("|");
 }
 
 /** คลิปต้องเล่นต่ออีกกี่รอบหลังรอบแรก — manifest เก่าในเครื่องไม่มี repeat = เล่นรอบเดียว */
@@ -52,9 +52,9 @@ export function shouldReload(reloadAt: string | null | undefined, remembered: st
   return !!reloadAt && reloadAt !== remembered;
 }
 
-/** path ที่ควรเก็บในแคช (เฉพาะวิดีโอ/รูปที่มี path) */
-export function cachePaths(items: { kind: string; path: string | null }[]): string[] {
-  return Array.from(new Set(items.flatMap((i) => (i.kind !== "web" && i.path ? [i.path] : []))));
+/** path ที่ควรเก็บในแคช (วิดีโอ/รูปที่มี path + รูปในสไลด์ข้อความ) */
+export function cachePaths(items: { kind: string; path: string | null; assets?: Record<string, string> }[]): string[] {
+  return Array.from(new Set(items.flatMap((i) => [...(i.kind !== "web" && i.path ? [i.path] : []), ...Object.keys(i.assets ?? {})])));
 }
 
 /** ระยะ backoff ของ WebSocket: 5s → 10s → … เพดาน 60s */
