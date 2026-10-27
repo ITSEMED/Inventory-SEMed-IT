@@ -3,7 +3,7 @@ import {
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
-  HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar,
+  HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar, MonitorOff,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -33,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host" | "signage";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -76,7 +76,8 @@ export type AlertCategoryKey =
   | "nasLowSpace"
   | "resignedHolding"
   | "pdpaBreachUnreported"
-  | "pdpaRequestDue";
+  | "pdpaRequestDue"
+  | "screenOffline";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -131,6 +132,8 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // PDPA (ทะเบียน /pdpa) — เหตุละเมิดต้องแจ้ง สคส. ภายใน 72 ชม. (ม.37(4)) และคำขอเจ้าของข้อมูลต้องตอบภายใน 30 วัน (ม.30)
   // ทั้งคู่เป็นเส้นตายตามกฎหมาย จึงบวกเลขแดง · รายการมีแค่เลขที่+ชื่อเหตุ/ประเภทคำขอ ไม่มีชื่อเจ้าของข้อมูล (lib/pdpa-alerts.ts)
   { key: "pdpaBreachUnreported", title: "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", digestLabel: "🚨 เหตุละเมิด PDPA ยังไม่แจ้ง สคส. (72 ชม.)", icon: Siren, severity: "critical", empty: "ไม่มีเหตุละเมิดที่ค้างแจ้ง สคส.", href: "/pdpa?tab=breach", surfaces: ALL, kind: "state", entity: "pdpa_breach", redRule: "always" },
+  // จอประชาสัมพันธ์หลุดในเวลาเปิด (หมวดที่ 47) — กติกาที่ signage/signage-alerts.ts · ต้องลงมือวันนี้ (จอเปล่าหน้าผู้ป่วย) จึงบวกเลขแดง
+  { key: "screenOffline", title: "จอประชาสัมพันธ์หลุด", digestLabel: "📺 จอประชาสัมพันธ์หลุดในเวลาเปิด", icon: MonitorOff, severity: "warning", empty: "จอประชาสัมพันธ์ทุกจอทำงานปกติ", href: "/signage", surfaces: ALL, kind: "state", entity: "signage", redRule: "always" },
   { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", digestLabel: "📄 คำขอเจ้าของข้อมูล (PDPA) ใกล้ครบกำหนดตอบ", icon: ScrollText, severity: "warning", empty: "ไม่มีคำขอเจ้าของข้อมูลใกล้ครบกำหนด", href: "/pdpa?tab=dsr", surfaces: ALL, kind: "state", entity: "pdpa_request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง

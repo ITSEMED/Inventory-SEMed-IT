@@ -64,6 +64,7 @@ export default async function AlertsPage() {
           resignedHolding: a.resignedHolding,
           pdpaBreachUnreported: a.pdpaBreachUnreported,
           pdpaRequestDue: a.pdpaRequestDue,
+          screenOffline: a.screenOffline,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

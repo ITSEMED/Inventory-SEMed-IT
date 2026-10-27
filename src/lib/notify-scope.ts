@@ -7,7 +7,7 @@
  */
 import type { PopupCategoryKey } from "@/lib/notify-popup";
 
-export const BELL_SCOPE_KEYS = ["it", "his", "crm", "facility", "design", "access", "repair", "stock", "nas", "expiry", "pdpa", "backlog"] as const;
+export const BELL_SCOPE_KEYS = ["it", "his", "crm", "facility", "design", "access", "repair", "stock", "nas", "expiry", "pdpa", "signage", "backlog"] as const;
 export type BellScopeKey = (typeof BELL_SCOPE_KEYS)[number];
 
 export function isBellScopeKey(v: string): v is BellScopeKey {
@@ -27,6 +27,7 @@ export const BELL_SCOPE_META: { key: BellScopeKey; title: string; desc: string; 
   { key: "nas", title: "NAS", desc: "ดิสก์หรือ RAID ผิดปกติ · ขาดการติดต่อ · พื้นที่เหลือน้อย", menus: [] },
   { key: "expiry", title: "ใกล้หมดอายุ", desc: "ประกัน · SIM · แบต UPS · ลิขสิทธิ์ · สัญญา ที่เหลือไม่เกิน 30 วัน", menus: [] },
   { key: "pdpa", title: "PDPA", desc: "เหตุละเมิดยังไม่แจ้ง สคส. · คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", menus: ["ทะเบียน PDPA"] },
+  { key: "signage", title: "จอประชาสัมพันธ์", desc: "จอหลุดในเวลาเปิด · ควรใช้กล่อง Android", menus: [] },
   { key: "backlog", title: "กองงานสะสม", desc: "ตามหาตัวไม่เจอ · ประกันหมดแล้ว · ของใกล้หมด (ไม่บวกเลขแดง)", menus: [] },
 ];
 
@@ -39,6 +40,7 @@ export const BELL_GROUP_SCOPE: Record<string, BellScopeKey> = {
   nasDegraded: "nas", nasOffline: "nas", nasLowSpace: "nas",
   expirySoon: "expiry",
   pdpaBreach: "pdpa", pdpaRequest: "pdpa",
+  screenOffline: "signage",
   noowner: "backlog", warrantyExpired: "backlog", lowstock: "backlog", expiryLater: "backlog", resignedHolding: "backlog",
 };
 

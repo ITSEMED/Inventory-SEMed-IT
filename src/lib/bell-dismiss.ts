@@ -16,7 +16,7 @@ export type BellAlertLists = Record<
   | "pendingRequests" | "hisPendingRequests" | "crmPendingRequests" | "facilityPendingRequests" | "designPendingRequests" | "designOverdue" | "pendingAccessRequests"
   | "overdueRepair" | "dueTodayRepair" | "pmOverdue" | "pmDueToday" | "outOfStock" | "overdueLoan" | "pendingProcurementRequests" | "pendingLoanRequests"
   | "nasDegraded" | "nasOffline" | "nasLowSpace" | "warranty" | "upsBattery" | "sim" | "software" | "componentWarranty" | "ispContract" | "contractExpiring"
-  | "noOwner" | "warrantyExpired" | "lowStock" | "pdpaBreachUnreported" | "pdpaRequestDue",
+  | "noOwner" | "warrantyExpired" | "lowStock" | "pdpaBreachUnreported" | "pdpaRequestDue" | "screenOffline",
   AlertItem[]
 >;
 
@@ -32,6 +32,7 @@ const COUNTED: Record<Exclude<BellScopeKey, "backlog">, [keyof BellAlertLists, "
   nas: [["nasDegraded"], ["nasOffline"], ["nasLowSpace"]],
   expiry: [["warranty", "red"], ["upsBattery", "red"], ["sim", "red"]],
   pdpa: [["pdpaBreachUnreported"], ["pdpaRequestDue"]],
+  signage: [["screenOffline"]],
 };
 /** หมวดที่แสดงใน popover แต่ไม่บวกเลขแดง (ล้างแล้วซ่อนด้วย) */
 const SHOWN_ONLY: { k: BellScopeKey; cat: keyof BellAlertLists; tier?: "red" | "later" }[] = [

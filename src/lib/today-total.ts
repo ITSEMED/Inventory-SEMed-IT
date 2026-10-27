@@ -13,6 +13,6 @@ export function todayWorkTotal(a: Alerts): number {
     a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length + a.waitingPartsLong.length +
     a.pendingProcurementRequests.length + a.pendingLoanRequests.length + a.procurementStockArrived.length +
     a.nasDegraded.length + a.nasOffline.length + a.nasLowSpace.length + a.resignedHolding.length +
-    a.pdpaBreachUnreported.length + a.pdpaRequestDue.length
+    a.pdpaBreachUnreported.length + a.pdpaRequestDue.length + a.screenOffline.length
   );
 }

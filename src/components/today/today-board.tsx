@@ -47,6 +47,7 @@ export type TodayData = {
   resignedHolding: AlertItem[];
   pdpaBreachUnreported: AlertItem[];
   pdpaRequestDue: AlertItem[];
+  screenOffline: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -66,6 +67,7 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", urgency: "today" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", urgency: "today" },
   { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", urgency: "today", tone: "warn" },
+  { key: "screenOffline", title: "จอประชาสัมพันธ์หลุด", urgency: "today", tone: "warn" },
   { key: "nasDegraded", title: "NAS ดิสก์หรือ RAID ผิดปกติ", urgency: "today", tone: "crit" },
   { key: "nasOffline", title: "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", urgency: "overdue", tone: "crit" },   // ขึ้นกองเกินกำหนด สีแดง (ผู้ใช้ตัดสิน 2569-10-16 — ระบบเฝ้าระวังมองไม่เห็น NAS)
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด", urgency: "backlog", tone: "crit" },

@@ -6,6 +6,7 @@ import { RED_TIER_DAYS } from "@/lib/utils/alert-throttle";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { NAS_LATE_HOURS, NAS_STALE_HOURS } from "@/lib/nas/report-util";
+import { loadSignageOfflineAlerts } from "@/lib/signage/signage-alerts-load";
 import { PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { mobileSimWhere, networkSimWhere, upsBatteryWhere, warrantySoonWhere } from "@/lib/alerts/expiry-where";
@@ -29,6 +30,7 @@ export type SharedPulseCounts = {
   pendingAccessRequests: number; hisPending: number; crmPending: number; facilityPending: number;
   designPendingRequests: number; designOverdue: number; procurementPending: number; loanPending: number;
   nasDegraded: number; nasOffline: number; nasLowSpace: number; pdpaBreachOpen: number; pdpaRequestDue: number;
+  screenOffline: number;
 };
 
 async function loadSharedPulseCounts(): Promise<SharedPulseCounts> {
@@ -44,7 +46,7 @@ async function loadSharedPulseCounts(): Promise<SharedPulseCounts> {
     newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
     warrantySoon, upsSoon, mobileSimSoon, netSimSoon, pendingAccessRequests, hisPending, crmPending, facilityPending,
     designPendingRequests, designOverdue, procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace,
-    pdpaBreachOpen, pdpaRequestDue,
+    pdpaBreachOpen, pdpaRequestDue, screenOffline,
   ] = await Promise.all([
     // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM
     prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
@@ -77,13 +79,15 @@ async function loadSharedPulseCounts(): Promise<SharedPulseCounts> {
     // PDPA 2 หมวด — เงื่อนไขตรงกับ lib/alerts.ts
     prisma.pdpaBreach.count({ where: { closedAt: null, officeNotifiedAt: null, officeNotRequiredReason: null } }),
     prisma.pdpaRequest.count({ where: { status: "open", dueDate: { lte: new Date(todayStart.getTime() + PDPA_REQUEST_ALERT_DAYS * 86400000) } } }),
+    // จอประชาสัมพันธ์หลุด (หมวดที่ 47) — ใช้ตัวโหลดเดียวกับ getAlerts() · ต่อท้ายสุดเสมอ (destructuring ตามตำแหน่ง)
+    loadSignageOfflineAlerts(now).then((r) => r.length),
   ]);
 
   return {
     newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
     warrantySoon, upsSoon, simSoon: mobileSimSoon + netSimSoon, pendingAccessRequests, hisPending, crmPending, facilityPending,
     designPendingRequests, designOverdue, procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace,
-    pdpaBreachOpen, pdpaRequestDue,
+    pdpaBreachOpen, pdpaRequestDue, screenOffline,
   };
 }
 

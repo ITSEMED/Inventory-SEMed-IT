@@ -57,7 +57,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const {
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
-      procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace, pdpaBreachOpen, pdpaRequestDue, facilityPending,
+      procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace, pdpaBreachOpen, pdpaRequestDue, facilityPending, screenOffline,
     } = shared;
 
     // ส่วนที่ผูกผู้ใช้ — นับสดเสมอ (ห้ามย้ายเข้าแคชกลาง): "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" เฉพาะหมวดที่เปิดป๊อปอัปได้
@@ -137,6 +137,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       nas: nasDegraded + nasOffline + nasLowSpace,
       expiry: warrantySoon + upsSoon + simSoon,
       pdpa: pdpaBreachOpen + pdpaRequestDue,
+      signage: screenOffline,
       backlog: 0,
     };
     // รายการที่ผู้ใช้กด "ล้าง" ไว้และยังค้างอยู่ หักออกจากเลขแดงของคนนี้ (bell-dismiss.ts) — รายการใหม่ยังนับสดจากจำนวนข้างบน
@@ -241,6 +242,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", w("nasDegraded", a.nasDegraded)),
       g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", w("nasOffline", a.nasOffline)),
       g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", w("nasLowSpace", a.nasLowSpace)),
+      g("screenOffline", "จอประชาสัมพันธ์หลุดในเวลาเปิด", "amber", "today", "/signage", w("screenOffline", a.screenOffline)),
       g("pdpaBreach", "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", "red", "today", "/pdpa?tab=breach", w("pdpaBreachUnreported", a.pdpaBreachUnreported)),
       g("pdpaRequest", "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", "amber", "today", "/pdpa?tab=dsr", w("pdpaRequestDue", a.pdpaRequestDue)),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง

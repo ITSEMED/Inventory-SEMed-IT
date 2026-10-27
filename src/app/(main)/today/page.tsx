@@ -51,6 +51,7 @@ export default async function TodayPage() {
             resignedHolding: a.resignedHolding,
             pdpaBreachUnreported: a.pdpaBreachUnreported,
             pdpaRequestDue: a.pdpaRequestDue,
+            screenOffline: a.screenOffline,
           }}
         />
       </div>

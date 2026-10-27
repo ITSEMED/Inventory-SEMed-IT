@@ -25,6 +25,7 @@ import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessMinutes } from "@/lib/business-hours";
 import { buildNasAlerts } from "@/lib/nas/nas-alerts";
 import { loadIpScanNewUnknownAlerts } from "@/lib/ip-scanner/alert";
+import { loadSignageOfflineAlerts } from "@/lib/signage/signage-alerts-load";
 import { buildPdpaBreachAlerts, buildPdpaRequestAlerts, PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 
 export type AlertItem = {
@@ -85,6 +86,7 @@ export type Alerts = {
   agentOffline: AlertItem[];  // เครื่อง Agent Computers เงียบหายเกิน STALE_OFFLINE_DAYS วัน
   agentEdrMissing: AlertItem[]; // เครื่องที่ไม่พบ EDR
   agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
+  screenOffline: AlertItem[]; // จอประชาสัมพันธ์ที่หลุดในเวลาเปิด (signage/signage-alerts.ts)
   ipScanNewUnknown: AlertItem[]; // เครื่องไม่รู้จักที่เพิ่งโผล่ในวง VLAN 1 (หน้าสแกน IP)
   m365OrphanLicense: AlertItem[]; // พนักงานพ้นสภาพแต่ยังถือ M365 license (เสียค่า seat เปล่า)
   m365VanishedAccount: AlertItem[]; // บัญชี M365 ถูกลบทั้งบัญชีแล้ว แต่พนักงานยังตั้ง active ในระบบ
@@ -637,6 +639,9 @@ export async function getAlerts(): Promise<Alerts> {
   // สแกน IP — query แยกหลัง Promise.all (ไม่แทรกกลาง destructuring ตามตำแหน่ง) · กติกาอยู่ที่ ip-scanner/match.ts
   const ipScanNewUnknown = await loadIpScanNewUnknownAlerts(now);
 
+  // จอประชาสัมพันธ์หลุด (หมวดที่ 47) — query แยกเหมือนกัน · กติกาที่ signage/signage-alerts.ts
+  const screenOffline = await loadSignageOfflineAlerts(now);
+
   // NAS (ADR 0026) — กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
   const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
 
@@ -751,7 +756,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, facilityPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
-    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue,
+    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline,
   }, now, ackRows);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
