@@ -10,6 +10,8 @@ import { logAudit } from "./audit";
 import { MIN_SKILLS, LEAVE_QUOTAS } from "@/lib/performance/constants";
 import { LEAVE_QUOTA_KEY } from "@/lib/performance/leave-quota-config";
 import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/performance/types";
+import type { RatingRow } from "@/lib/performance/ratings";
+import { isDeclinedRequest } from "@/lib/request-declined";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -56,7 +58,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
 
   const rows = userRows.filter((u): u is typeof u & { employee: NonNullable<(typeof u)["employee"]> } => !!u.employee);
   const paths = rows.flatMap((u) => [u.employee.photoPath, u.photoPath, u.employee.clipPath, u.employee.clipPosterPath]).filter((p): p is string => !!p);
-  const signed = await getSignedUrls(paths);
+  const [signed, ratings] = await Promise.all([getSignedUrls(paths), loadRatings(rows.map((u) => u.email), year)]);
 
   const employees: BoardEmployee[] = rows.map((u) => {
     const photoPath = u.employee.photoPath ?? u.photoPath;
@@ -77,12 +79,76 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
         note: l.note,
         planned: l.planned,
       })),
+      ratings: ratings.rowsByEmail.get(u.email.toLowerCase()) ?? [],
+      ratableClosedCount: ratings.closedByEmail.get(u.email.toLowerCase()) ?? 0,
     };
   });
 
   const skills: BoardSkill[] = skillRows.map((s) => ({ id: s.id, key: s.key, label: s.label, sortOrder: s.sortOrder }));
 
   return { employees, skills };
+}
+
+// ── คะแนนจากผู้แจ้ง (แสดงอย่างเดียว — ดู src/lib/performance/ratings.ts) ──
+// ผู้รับผิดชอบอ้าง AppUser.email (ไม่ใช่ Employee.email) · เทียบแบบตัวพิมพ์เล็กเพราะ assignedToEmail ไม่ได้ normalize ทุกทาง
+// ปีนับตามเวลาไทย: ratedAt ใช้ตัดคะแนน, closedAt/deliveredAt ใช้นับตัวหาร
+// คำร้องในช่องที่ปิดการให้คะแนน (RequestStream.collectRating=false) และใบที่ "ไม่รับดำเนินการ" ให้คะแนนไม่ได้ จึงไม่อยู่ในตัวหาร
+async function loadRatings(emails: string[], year: number) {
+  const roster = new Set(emails.map((e) => e.toLowerCase()));
+  const range = { gte: new Date(`${year}-01-01T00:00:00+07:00`), lt: new Date(`${year + 1}-01-01T00:00:00+07:00`) };
+  const assigned = { not: null } as const;
+
+  const [ratedRequests, ratedDesigns, closedRequests, deliveredDesigns] = await Promise.all([
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, rating: { not: null }, ratedAt: range, assignedToEmail: assigned },
+      select: { id: true, requestNo: true, description: true, rating: true, ratingComment: true, ratedAt: true, assignedToEmail: true, stream: { select: { code: true, name: true } } },
+      orderBy: { ratedAt: "desc" },
+    }),
+    prisma.designRequest.findMany({
+      where: { deletedAt: null, rating: { not: null }, ratedAt: range, assignedToEmail: assigned },
+      select: { id: true, requestNo: true, title: true, rating: true, ratingComment: true, ratedAt: true, assignedToEmail: true },
+      orderBy: { ratedAt: "desc" },
+    }),
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, status: "closed", closedAt: range, assignedToEmail: assigned, stream: { collectRating: true } },
+      select: { assignedToEmail: true, resolutionNote: true },
+    }),
+    prisma.designRequest.findMany({
+      where: { deletedAt: null, status: "delivered", deliveredAt: range, assignedToEmail: assigned },
+      select: { assignedToEmail: true },
+    }),
+  ]);
+
+  const rowsByEmail = new Map<string, RatingRow[]>();
+  const push = (email: string | null, row: RatingRow) => {
+    const key = email?.toLowerCase();
+    if (!key || !roster.has(key)) return;
+    rowsByEmail.set(key, [...(rowsByEmail.get(key) ?? []), row]);
+  };
+  for (const r of ratedRequests) {
+    push(r.assignedToEmail, {
+      kind: "request", id: r.id, requestNo: r.requestNo, topic: r.description.slice(0, 120),
+      channelKey: r.stream?.code ?? "it_support", channelLabel: r.stream?.name ?? "IT Support",
+      rating: r.rating!, comment: r.ratingComment, ratedAt: r.ratedAt!.toISOString(),
+    });
+  }
+  for (const r of ratedDesigns) {
+    push(r.assignedToEmail, {
+      kind: "design", id: r.id, requestNo: r.requestNo, topic: r.title, channelKey: "design", channelLabel: "งานกราฟิก",
+      rating: r.rating!, comment: r.ratingComment, ratedAt: r.ratedAt!.toISOString(),
+    });
+  }
+  for (const list of rowsByEmail.values()) list.sort((a, b) => b.ratedAt.localeCompare(a.ratedAt));
+
+  const closedByEmail = new Map<string, number>();
+  const bump = (email: string | null) => {
+    const key = email?.toLowerCase();
+    if (key && roster.has(key)) closedByEmail.set(key, (closedByEmail.get(key) ?? 0) + 1);
+  };
+  for (const r of closedRequests) if (!isDeclinedRequest({ status: "closed", resolutionNote: r.resolutionNote })) bump(r.assignedToEmail);
+  for (const r of deliveredDesigns) bump(r.assignedToEmail);
+
+  return { rowsByEmail, closedByEmail };
 }
 
 // ── ทักษะ (global) ──

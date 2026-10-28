@@ -46,6 +46,9 @@ export default async function DesignRequestDetailPage({ params }: { params: Prom
             job={{
               ...row,
               trackToken: req.trackToken,
+              rating: req.rating,
+              ratingComment: req.ratingComment,
+              ratedAt: req.ratedAt ? req.ratedAt.toISOString() : null,
               description: req.description,
               sizeSpec: req.sizeSpec,
               quantity: req.quantity,

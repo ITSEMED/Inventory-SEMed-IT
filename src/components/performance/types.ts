@@ -1,4 +1,5 @@
 import type { LeaveType } from "@prisma/client";
+import type { RatingRow } from "@/lib/performance/ratings";
 
 export type BoardLeaveEntry = {
   id: number;
@@ -27,4 +28,8 @@ export type BoardEmployee = {
   clipPosterUrl: string | null;
   skillLevels: Record<number, number>; // skillId -> level 0-5
   leaveEntries: BoardLeaveEntry[];
+  /** คะแนนจากผู้แจ้งที่ให้ในปีที่ดูอยู่ (ใหม่สุดก่อน) — แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม */
+  ratings: RatingRow[];
+  /** งานที่ปิด/ส่งมอบแล้วในปีนั้นที่ผู้แจ้งให้คะแนนได้ — ตัวหารของ "ผู้แจ้งให้คะแนนกี่ %" */
+  ratableClosedCount: number;
 };

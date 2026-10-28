@@ -1,0 +1,174 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คะแนนความพึงพอใจจากผู้แจ้ง — Performance + งานกราฟิก</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup แบบ A — ผู้ใช้ตัดสิน 2569-10-28: คะแนนจากผู้แจ้ง "แสดงอย่างเดียว" ไม่นับเข้าคะแนนรวม/เกรด
+   1) /performance หน้าสถานะ: การ์ดใหม่ "ความพึงพอใจจากผู้แจ้ง" ใต้คลิป+คะแนน (ไม่แตะสูตร ทักษะ 70 + วินัยการลา 30)
+      ที่มา = คำร้อง IT/HIS/CRM/facility + งานกราฟิก ที่ผู้รับผิดชอบ (assignedToEmail = AppUser.email) เป็นคนนั้น ปีที่ดูอยู่ นับตาม ratedAt
+   2) /design/[id]: การ์ด "คะแนนจากผู้ขอ" ในคอลัมน์ข้าง (เดิมเก็บคะแนนไว้แต่ไม่เคยแสดงฝั่งเจ้าหน้าที่)
+   3) /design รายการ: ป้ายดาวข้างสถานะเมื่อมีคะแนน */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/performance/nx-performance.css__*/
+/*__CSS:src/components/design/nx-design.css__*/
+
+/* ---------- ของใหม่: การ์ดความพึงพอใจ (nxpb-sat) ---------- */
+.nxpb-sat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; padding: 20px 24px; }
+.nxpb-sat > h2 { grid-column: 1 / -1; }
+.nxpb-sat-sum { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.nxpb-sat-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.nxpb-sat-big b { font-size: calc(56px * var(--nxpb-fs)); font-weight: 200; line-height: 1; letter-spacing: -0.02em; }
+.nxpb-sat-big span { font-family: var(--nx-mono); font-size: 14px; color: var(--nx-muted); }
+.nxpb-sat-big .st { font-family: inherit; font-size: 20px; letter-spacing: 2px; color: var(--nx-warn); }
+.nxpb-sat-big small { flex-basis: 100%; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-sat-big .few { font-style: normal; color: var(--nx-warn); }
+.nxpb-sat-dist { display: grid; gap: 6px; }
+.nxpb-sat-dist > div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 34px; gap: 10px; align-items: center; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-sat-dist b { font-family: var(--nx-mono); font-weight: 400; text-align: right; color: var(--nx-text); }
+.nxpb-sat-dist i { display: block; height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxpb-sat-dist i::after { content: ""; display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.nxpb-sat-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxpb-sat-ch button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); display: inline-flex; gap: 8px; align-items: center; }
+.nasx .nxpb-sat-ch button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxpb-sat-ch b { font-family: var(--nx-mono); font-weight: 400; }
+.nxpb-sat-list { display: grid; align-content: start; min-width: 0; }
+.nxpb-sat-list > h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxpb-sat-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--nx-line); align-items: baseline; }
+.nxpb-sat-row:first-of-type { border-top: 0; }
+.nxpb-sat-row .st { font-size: 14px; letter-spacing: 1px; color: var(--nx-warn); white-space: nowrap; }
+.nxpb-sat-row a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); font-size: 14px; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; min-width: 0; overflow-wrap: anywhere; }
+.nxpb-sat-row .d { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpb-sat-row q { grid-column: 2 / -1; font-size: 14px; color: var(--nx-soft); quotes: "“" "”"; overflow-wrap: anywhere; }
+.nxpb-sat-row .nc { grid-column: 2 / -1; font-size: 13px; color: var(--nx-muted); }
+.nxpb-sat-foot { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 860px) { .nxpb-sat { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- ของใหม่: งานกราฟิก ---------- */
+.nxg-rate { display: grid; gap: 10px; }
+.nxg-rate .st { font-size: 26px; letter-spacing: 3px; color: var(--nx-warn); line-height: 1; }
+.nxg-rate .st span { color: rgb(var(--nx-w) / 0.18); }
+.nxg-rate .v { font-family: var(--nx-mono); font-size: 14px; color: var(--nx-soft); }
+.nxg-rate q { font-size: 14.5px; color: var(--nx-text); quotes: "“" "”"; line-height: 1.6; overflow-wrap: anywhere; }
+.nxg-rate .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxr-tag.rate { color: var(--nx-warn); }
+
+/* ---------- กรอบ mockup ---------- */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-ctl button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.mk-ph { display: grid; place-items: center; min-height: 120px; border: 1px dashed var(--nx-line-hi); border-radius: 18px; color: var(--nx-muted); font-size: 13.5px; text-align: center; padding: 16px; }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · คะแนนจากผู้แจ้ง <b>แสดงอย่างเดียว ไม่นับเข้าคะแนนรวมและเกรด</b> · นับจากคำร้อง IT/HIS/CRM/facility และงานกราฟิกที่คนนั้นเป็นผู้รับผิดชอบ · สถานะ “ข้อมูลจริง” มาจากฐานข้อมูลจริง (อ่านอย่างเดียว) · สถานะ “ตัวอย่างหลายใบ” เป็นตัวเลขสมมติ ใส่ไว้ดูหน้าตาตอนมีคะแนนเยอะ · ส่วนที่เป็นกรอบเส้นประคือส่วนเดิมของหน้า</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg"></div>
+      <div class="nx-seg" role="group" aria-label="ข้อมูล" id="st"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div><div class="nasx nxr-bg" id="host"></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),copy:I('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),qr:I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 20h1M17 20h1M20 17h1"/>')};
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2400)};
+const stars=n=>"★".repeat(n)+'<span>'+"★".repeat(5-n)+'</span>';
+const starsTxt=n=>"★".repeat(n)+"☆".repeat(5-n);
+
+/* ข้อมูลจริง 2569-10-28 (อ่านอย่างเดียว): รัชชานนท์ — คำร้อง IT ที่ปิดแล้ว 20 ใบ ได้คะแนน 2 ใบ (5★ ทั้งคู่) · วุฒินันท์ — งานกราฟิกส่งมอบแล้ว 6 งาน ยังไม่มีใครให้คะแนน */
+const STATES={
+  real:{name:"รัชชานนท์ เสือสิงห์",title:"เจ้าหน้าที่เทคโนโลยีสารสนเทศ · เทคโนโลยีสารสนเทศ",closed:20,
+    rows:[{s:5,no:"RQ-20261027-0002",topic:"ลืมอีเมลและรหัสเข้าเมลบริษัท",ch:"it",d:"27 ต.ค.",c:null},{s:5,no:"RQ-20261027-0001",topic:"ลืมรหัสเข้าโปรแกรมค่ะ",ch:"it",d:"27 ต.ค.",c:"ช่วยแก้ไขปัญหาได้รวดเร็วมากค่ะ ขอบคุณนะคะ"}]},
+  many:{name:"รัชชานนท์ เสือสิงห์",title:"เจ้าหน้าที่เทคโนโลยีสารสนเทศ · เทคโนโลยีสารสนเทศ",closed:64,sample:true,
+    dist:{5:21,4:9,3:3,2:1,1:1},ch:{it:{n:31,avg:4.4},facility:{n:4,avg:4.0}},
+    rows:[{s:5,no:"RQ-20261028-0003",topic:"เครื่องพิมพ์ชั้น 3 พิมพ์ไม่ออก",ch:"it",d:"28 ต.ค.",c:"มาเร็วมาก อธิบายให้เข้าใจด้วยครับ"},{s:2,no:"RQ-20261024-0011",topic:"Wi-Fi ห้องพักพยาบาลหลุดบ่อย",ch:"it",d:"24 ต.ค.",c:"รอนานเกือบทั้งวันกว่าจะมีคนมาดู"},{s:4,no:"FC-20261022-0002",topic:"ขอเปลี่ยนรหัสบัตรรถ",ch:"facility",d:"22 ต.ค.",c:null},{s:5,no:"RQ-20261020-0007",topic:"ลงโปรแกรม PDF ให้เครื่องบัญชี",ch:"it",d:"20 ต.ค.",c:"ขอบคุณค่ะ"}]},
+  none:{name:"วุฒินันท์ จีนะเทศ",title:"เจ้าหน้าที่ออกแบบกราฟิก · เทคโนโลยีสารสนเทศ",closed:6,rows:[]}
+};
+const CH={it:"IT Support",his:"HIS",crm:"CRM",facility:"รปภ/แม่บ้าน/ยานพาหนะ",design:"งานกราฟิก"};
+let page="perf",state="real",chf=null;
+
+function satCard(S){
+  const rows=S.rows;
+  const n=S.dist?Object.values(S.dist).reduce((a,b)=>a+b,0):rows.length;
+  if(!n) return '<section class="nx-card nx-still nxpb-card"><h2><span>ความพึงพอใจจากผู้แจ้ง 2026 <small>แสดงอย่างเดียว ไม่นับในคะแนนรวม</small></span></h2>'
+    +'<div class="nxdm-empty"><b>ยังไม่มีผู้แจ้งให้คะแนนในปีนี้</b>งานที่ปิดหรือส่งมอบแล้ว '+S.closed+' งาน · ผู้แจ้งให้คะแนนได้จากลิงก์ติดตามงาน หรือสแกน QR ตอนปิดงาน</div></section>';
+  const dist=S.dist||rows.reduce((a,r)=>(a[r.s]=(a[r.s]||0)+1,a),{5:0,4:0,3:0,2:0,1:0});
+  const sum=Object.entries(dist).reduce((a,[k,v])=>a+k*v,0),avg=sum/n;
+  const max=Math.max(...Object.values(dist));
+  const ch=S.ch||rows.reduce((a,r)=>{a[r.ch]=a[r.ch]||{n:0,t:0};a[r.ch].n++;a[r.ch].t+=r.s;a[r.ch].avg=a[r.ch].t/a[r.ch].n;return a},{});
+  const list=rows.filter(r=>!chf||r.ch===chf);
+  return '<section class="nx-card nx-still nxpb-card nxpb-sat"><h2><span>ความพึงพอใจจากผู้แจ้ง 2026 <small>แสดงอย่างเดียว ไม่นับในคะแนนรวม</small></span></h2>'
+   +'<div class="nxpb-sat-sum"><div class="nxpb-sat-big"><b>'+avg.toFixed(1)+'</b><span>/ 5</span><span class="st" aria-hidden="true">'+starsTxt(Math.round(avg))+'</span><small>จาก '+n+' คะแนน · ผู้แจ้งให้คะแนน '+Math.round(n/S.closed*100)+'% ของงานที่ปิดแล้ว ('+n+'/'+S.closed+')'+(n<5?' · <em class="few">ยังน้อย ใช้ดูแนวโน้มไม่ได้</em>':'')+'</small></div>'
+   +'<div class="nxpb-sat-dist" role="img" aria-label="จำนวนคะแนนแยกตามดาว">'+[5,4,3,2,1].map(k=>'<div><span>'+k+' ดาว</span><i style="--p:'+(max?dist[k]/max:0)+'"></i><b>'+dist[k]+'</b></div>').join("")+'</div>'
+   +'<div class="nxpb-sat-ch" role="group" aria-label="กรองตามช่องรับงาน"><button type="button" data-ch="" aria-pressed="'+(!chf)+'">ทุกช่อง <b>'+n+'</b></button>'+Object.entries(ch).map(([k,v])=>'<button type="button" data-ch="'+k+'" aria-pressed="'+(chf===k)+'">'+CH[k]+' <b>'+v.avg.toFixed(1)+'★ · '+v.n+'</b></button>').join("")+'</div></div>'
+   +'<div class="nxpb-sat-list"><h3>คะแนนล่าสุด'+(chf?' · '+CH[chf]:'')+'</h3>'+(list.length?list.map(r=>'<div class="nxpb-sat-row"><span class="st" aria-label="'+r.s+' ดาว">'+starsTxt(r.s)+'</span><a href="#" data-toast="เปิดใบ '+r.no+'">'+esc(r.no)+' · '+esc(r.topic)+'</a><span class="d">'+r.d+'</span>'+(r.c?'<q>'+esc(r.c)+'</q>':'<span class="nc">ไม่มีความเห็น</span>')+'</div>').join(""):'<div class="nxdm-empty"><b>ไม่มีคะแนนในช่องนี้</b></div>')
+   +(S.sample?'<p class="nxpb-sat-foot" style="padding-top:8px">แสดง 4 รายการล่าสุด · <a href="#" data-toast="ไปหน้าประวัติคำร้อง กรองผู้รับผิดชอบคนนี้ + มีคะแนน">ดูทั้งหมด</a></p>':'')+'</div>'
+   +'<p class="nxpb-sat-foot">นับเฉพาะงานที่คนนี้เป็นผู้รับผิดชอบ และผู้แจ้งให้คะแนนในปีที่เลือก · ใบที่ผู้แจ้งไม่ได้ให้คะแนนไม่นับเป็นคะแนนต่ำ</p></section>';
+}
+
+function perfPage(){
+  const S=STATES[state];
+  return '<div class="nxr nxrp nxdm nxpb"><div class="nxr-wrap"><div class="nxrp-title"><div><h1>IT Performance Board</h1><p>คะแนนการทำงาน · ทักษะ · วันลา</p></div></div>'
+   +'<div class="nxpb-st" data-mode="desk">'
+   +'<div class="nxpb-pager"><button type="button" class="nxr-btn" aria-label="ก่อนหน้า">'+ICON.left+'</button><div class="mid"><h2>'+esc(S.name)+'</h2><span class="cnt">04 / 06</span>'+tag("ok","ว่าง พร้อมทำงาน")+'<p>'+esc(S.title)+'</p></div><button type="button" class="nxr-btn" aria-label="ถัดไป">'+ICON.right+'</button></div>'
+   +'<div class="mk-ph">ส่วนเดิม (ไม่เปลี่ยน): แถบเครื่องมือ · ลาวันนี้ · คลิปโปรไฟล์ + คะแนนรวม / บันไดอันดับ / ทักษะ (70) · วินัยการลา (30)</div>'
+   +satCard(S)
+   +'<div class="mk-ph">ส่วนเดิม (ไม่เปลี่ยน): ทักษะ + เรดาร์ · โควตาวันลา · ประวัติการลา</div>'
+   +'</div></div></div>';
+}
+
+function designPage(){
+  const has=state!=="none",s=state==="many"?4:5,c=state==="many"?"ออกแบบสวย ส่งตรงวันที่บอกไว้ แต่ขอแก้สีอีกรอบนึงนะคะ":state==="real"?null:null;
+  const card=has
+    ?'<section class="nx-card"><h2>คะแนนจากผู้ขอ</h2><div class="nxg-rate"><div class="st" role="img" aria-label="'+s+' จาก 5 ดาว">'+stars(s)+'</div><div class="v">'+s+' / 5 · ให้คะแนนเมื่อ 27 ต.ค. 2569 14:12</div>'+(c?'<q>'+esc(c)+'</q>':'<p class="nx-note" style="margin:0">ผู้ขอไม่ได้เขียนความเห็น</p>')+'</div></section>'
+    :'<section class="nx-card"><h2>คะแนนจากผู้ขอ</h2><div class="nxg-rate"><p class="nx-note" style="margin:0">ผู้ขอยังไม่ได้ให้คะแนน · ส่งลิงก์ติดตามงานหรือให้สแกน QR เพื่อให้คะแนนได้</p><div class="acts"><button type="button" class="nxr-btn" data-toast="เปิดหน้าต่าง QR ให้คะแนน (แบบเดียวกับคำร้อง IT)">'+ICON.qr+'QR ให้คะแนน</button><button type="button" class="nxr-btn" data-toast="คัดลอกลิงก์ติดตามงานแล้ว">'+ICON.copy+'คัดลอกลิงก์</button></div></div></section>';
+  return '<div class="nxr nxg"><div class="nxr-wrap nxr-detail">'
+   +'<div class="nxr-title"><div><h1>ป้ายประชาสัมพันธ์ตรวจสุขภาพประจำปี</h1><p>DG-20261020-0004 · ผู้ขอ ฝ่ายการตลาด</p></div><div><span class="nxr-tag strong">ป้ายไวนิล</span> <span class="nxr-tag">ส่งงานแล้ว</span>'+(has?' <span class="nxr-tag rate">★ '+s+'/5</span>':'')+'</div></div>'
+   +'<div class="nxr-dt"><div class="mk-ph" style="min-height:260px">ส่วนเดิม: ขั้นของงาน + ปุ่มขั้นถัดไป</div>'
+   +'<div class="nxr-side nxg-side1" style="grid-template-rows:auto auto">'+card+'<div class="mk-ph">ส่วนเดิม: กำหนดส่งและผู้รับผิดชอบ</div></div></div>'
+   +'<div class="mk-ph" style="margin-top:20px">ส่วนเดิม: รายละเอียดงาน · ไฟล์ · ประวัติหยุดนาฬิกา · ป้ายดาวแบบเดียวกันขึ้นในแถวของหน้ารายการ /design เมื่อมีคะแนน</div>'
+   +'</div></div>';
+}
+
+function render(){
+  $("host").innerHTML=page==="perf"?perfPage():designPage();
+  $("pg").innerHTML=[["perf","Performance"],["design","งานกราฟิก /design/[id]"]].map(p=>'<button type="button" data-pg="'+p[0]+'" aria-pressed="'+(page===p[0])+'">'+p[1]+'</button>').join("");
+  $("st").innerHTML=[["real","ข้อมูลจริง"],["many","ตัวอย่างหลายใบ"],["none","ยังไม่มีคะแนน"]].map(p=>'<button type="button" data-st="'+p[0]+'" aria-pressed="'+(state===p[0])+'">'+p[1]+'</button>').join("");
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-pg],[data-st],[data-ch],[data-toast],#m-light,#m-dark,#fr");if(!t)return;
+  e.preventDefault();
+  if(t.dataset.toast){toast(t.dataset.toast);return}
+  if(t.dataset.pg){page=t.dataset.pg}
+  else if(t.dataset.st){state=t.dataset.st;chf=null}
+  else if(t.dataset.ch!==undefined){chf=t.dataset.ch||null}
+  else if(t.id==="m-light"||t.id==="m-dark"){const d=t.id==="m-dark";R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)}
+  else if(t.id==="fr"){const on=$("frame").classList.toggle("on");t.setAttribute("aria-pressed",on)}
+  render();
+});
+R.classList.add("dark");render();
+</script>

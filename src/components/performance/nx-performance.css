@@ -218,3 +218,34 @@
   .nxpb-pan:not(.cur) .no { display: none; }
   .nxpb-pan:not(.cur) .away { top: 50%; right: 76px; translate: 0 -50%; }
 }
+
+/* ---------- ความพึงพอใจจากผู้แจ้ง (.nxpb-sat) — แสดงอย่างเดียว ไม่นับในคะแนนรวม · docs/mockups/performance-rating.html ---------- */
+.nxpb-sat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; padding: 20px 24px; }
+.nxpb-sat > h2 { grid-column: 1 / -1; }
+.nxpb-sat-sum { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.nxpb-sat-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.nxpb-sat-big b { font-size: calc(56px * var(--nxpb-fs)); font-weight: 200; line-height: 1; letter-spacing: -0.02em; }
+.nxpb-sat-big span { font-family: var(--nx-mono); font-size: 14px; color: var(--nx-muted); }
+.nxpb-sat-big .st { font-family: inherit; font-size: 20px; letter-spacing: 2px; color: var(--nx-warn); }
+.nxpb-sat-big small { flex-basis: 100%; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-sat-big .few { font-style: normal; color: var(--nx-warn); }
+.nxpb-sat-dist { display: grid; gap: 6px; }
+.nxpb-sat-dist > div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 34px; gap: 10px; align-items: center; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-sat-dist b { font-family: var(--nx-mono); font-weight: 400; text-align: right; color: var(--nx-text); }
+.nxpb-sat-dist i { display: block; height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxpb-sat-dist i::after { content: ""; display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.nxpb-sat-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxpb-sat-ch button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); display: inline-flex; gap: 8px; align-items: center; }
+.nasx .nxpb-sat-ch button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxpb-sat-ch b { font-family: var(--nx-mono); font-weight: 400; }
+.nxpb-sat-list { display: grid; align-content: start; min-width: 0; }
+.nxpb-sat-list > h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxpb-sat-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--nx-line); align-items: baseline; }
+.nxpb-sat-row:first-of-type { border-top: 0; }
+.nxpb-sat-row .st { font-size: 14px; letter-spacing: 1px; color: var(--nx-warn); white-space: nowrap; }
+.nxpb-sat-row a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); font-size: 14px; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; min-width: 0; overflow-wrap: anywhere; }
+.nxpb-sat-row .d { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpb-sat-row q { grid-column: 2 / -1; font-size: 14px; color: var(--nx-soft); quotes: "“" "”"; overflow-wrap: anywhere; }
+.nxpb-sat-row .nc { grid-column: 2 / -1; font-size: 13px; color: var(--nx-muted); }
+.nxpb-sat-foot { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 860px) { .nxpb-sat { grid-template-columns: minmax(0, 1fr); } }

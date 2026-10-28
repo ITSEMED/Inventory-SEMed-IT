@@ -140,6 +140,7 @@ export function DesignListView({ rows, staff, currentEmail, todayKey, canEdit }:
                               <code translate="no">{r.requestNo}</code>
                               <span className="nxr-tag">{r.workType}</span>
                               {r.attachmentCount > 0 && <span className="nxr-tag">ไฟล์อ้างอิง {r.attachmentCount}</span>}
+                              {r.rating != null && <span className="nxr-tag rate" aria-label={`ผู้ขอให้คะแนน ${r.rating} จาก 5 ดาว`}>★ {r.rating}/5</span>}
                             </span>
                           </div>
                         </td>

@@ -45,6 +45,8 @@ export type DesignRow = {
   acceptedAt: string | null;
   deliveredAt: string | null;
   attachmentCount: number;
+  /** คะแนนจากผู้ขอ 1–5 (null = ยังไม่ให้) — ป้ายดาวในรายการ */
+  rating: number | null;
 };
 
 type SourceRow = {
@@ -53,6 +55,7 @@ type SourceRow = {
   requestedDueDate: Date | string; committedDueDate: Date | string | null;
   createdAt: Date | string; acceptedAt: Date | string | null; deliveredAt: Date | string | null; closedAt: Date | string | null;
   attachments?: string[] | null;
+  rating?: number | null;
   pauses: { startedAt: Date | string; endedAt: Date | string | null }[];
 };
 
@@ -90,6 +93,7 @@ export function toDesignRow(r: SourceRow, opts: { now: Date; cfg?: BusinessHours
     acceptedAt: r.acceptedAt ? d(r.acceptedAt).toISOString() : null,
     deliveredAt: r.deliveredAt ? d(r.deliveredAt).toISOString() : null,
     attachmentCount: r.attachments?.length ?? 0,
+    rating: r.rating ?? null,
   };
 }
 

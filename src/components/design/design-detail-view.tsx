@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Play, Eye, Send, CirclePause, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, Play, Eye, Send, CirclePause, RotateCcw, QrCode, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,12 +19,17 @@ import { DESIGN_NEXT, DESIGN_STEPS, DESIGN_TONE, dueInfo, isOpenDesignStatus, ty
 import { assignDesignRequest, cancelDesignRequest, deleteDesignRequest, editDesignPause } from "@/lib/actions/design-requests";
 import { NX_DIALOG, useDesignActions, type DesignStaff } from "./design-actions";
 import { StatusBadge } from "./design-list-view";
+import { RequestRatingQrDialog, Stars } from "@/components/service-desk/request-rating-qr-dialog";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "./nx-design.css";
 
 export type DesignDetail = DesignRow & {
   trackToken: string | null;
+  /** คะแนนจากผู้ขอ (ให้ได้ที่ /track-design หลังส่งงาน) — เดิมเก็บไว้แต่ไม่เคยแสดงฝั่งเจ้าหน้าที่ */
+  rating: number | null;
+  ratingComment: string | null;
+  ratedAt: string | null;
   description: string;
   sizeSpec: string | null;
   quantity: number | null;
@@ -55,6 +60,7 @@ export function DesignDetailView({ job, staff, currentEmail, serverNow, canEdit,
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [editPause, setEditPause] = useState<DesignPauseDto | null>(null);
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const open = isOpenDesignStatus(job.status);
   const paused = job.status === "waiting_info";
@@ -183,7 +189,30 @@ export function DesignDetailView({ job, staff, currentEmail, serverNow, canEdit,
             </div>
           </section>
 
-          <div className="nxr-side nxg-side1">
+          <div className={cn("nxr-side nxg-side1", delivered && "nxg-side2")}>
+            {/* คะแนนจากผู้ขอ — แบบ A docs/mockups/performance-rating.html · ให้คะแนนได้เฉพาะงานที่ส่งแล้ว (api/track-design/[token]/rate) */}
+            {delivered && (
+              <section className="nx-card">
+                <h2>คะแนนจากผู้ขอ</h2>
+                {job.rating != null ? (
+                  <div className="nxg-rate">
+                    <Stars value={job.rating} size="lg" />
+                    <div className="v">{job.rating} / 5{job.ratedAt && ` · ให้คะแนนเมื่อ ${formatDateTime(job.ratedAt)}`}</div>
+                    {job.ratingComment ? <q>{job.ratingComment}</q> : <p className="nx-note">ผู้ขอไม่ได้เขียนความเห็น</p>}
+                  </div>
+                ) : (
+                  <div className="nxg-rate">
+                    <p className="nx-note">ผู้ขอยังไม่ได้ให้คะแนน · ส่งลิงก์ติดตามงานหรือให้สแกน QR เพื่อให้คะแนนได้</p>
+                    {job.trackToken && (
+                      <div className="acts">
+                        <button type="button" className="nxr-btn" onClick={() => setQrOpen(true)}><QrCode aria-hidden="true" />QR ให้คะแนน</button>
+                        <button type="button" className="nxr-btn" onClick={copyTrack}><Copy aria-hidden="true" />{copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
             <section className="nx-card">
               <h2>กำหนดส่งและผู้รับผิดชอบ</h2>
               <div className={cn("nxr-slabig", quiet && "quiet")} style={{ "--c": TONE_VAR[di.tone] } as CSSProperties}>{big}</div>
@@ -306,6 +335,11 @@ export function DesignDetailView({ job, staff, currentEmail, serverNow, canEdit,
           )}
         </DialogContent>
       </Dialog>
+      {job.trackToken && (
+        <RequestRatingQrDialog open={qrOpen} onOpenChange={setQrOpen} requestNo={job.requestNo} trackToken={job.trackToken} trackPath="/track-design"
+          reporterFirstName={job.requesterName.trim().split(/\s+/)[0] ?? ""}
+          rating={job.rating != null ? { value: job.rating, comment: job.ratingComment } : null} />
+      )}
       {promptDialog}
       {confirmDialog}
     </div>

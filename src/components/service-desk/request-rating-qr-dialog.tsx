@@ -22,17 +22,19 @@ export interface RequestRating {
  * QR ชี้ไป /track/<token>#rate (หน้าติดตามเลื่อนมาที่ดาวเอง) · เมื่อผู้แจ้งส่งคะแนน API ยิงสัญญาณ realtime
  * หน้าคำร้องรีเฟรช → `rating` เปลี่ยนจาก null → หน้าต่างนี้สลับเป็น "ได้รับคะแนนแล้ว" เอง
  */
-export function RequestRatingQrDialog({ open, onOpenChange, requestNo, trackToken, reporterFirstName, rating }: {
+export function RequestRatingQrDialog({ open, onOpenChange, requestNo, trackToken, reporterFirstName, rating, trackPath = "/track" }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   requestNo: string;
   trackToken: string;
   reporterFirstName: string;
   rating: RequestRating | null;
+  /** หน้าติดตามที่ QR ชี้ไป — งานกราฟิกใช้ "/track-design" (หน้านั้นมี section id="rate" เหมือนกัน) */
+  trackPath?: string;
 }) {
   const [qr, setQr] = useState<string | null>(null);
   // เนื้อหาของ Dialog วาดเฉพาะตอนเปิด (ฝั่ง client เสมอ) — อ่าน window/navigator ตอน render ได้ ไม่กระทบ hydration
-  const url = typeof window === "undefined" ? "" : `${window.location.origin}/track/${trackToken}#rate`;
+  const url = typeof window === "undefined" ? "" : `${window.location.origin}${trackPath}/${trackToken}#rate`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   // ผลของปุ่มที่ทำไม่สำเร็จ — ขึ้นใต้แถวปุ่ม ไม่ใช้ toast (DESIGN.md §7)
   const [note, setNote] = useState<string | null>(null);

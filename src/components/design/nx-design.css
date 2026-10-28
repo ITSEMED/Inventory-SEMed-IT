@@ -7,6 +7,8 @@
 .nxg .nxr-st { white-space: nowrap; }
 .nasx .nxg-dbtn { min-height: 44px; }
 .nxg-side1 { grid-template-rows: minmax(0, 1fr); }
+/* งานที่ส่งแล้วมีการ์ด "คะแนนจากผู้ขอ" อยู่บน — การ์ดกำหนดส่งรับพื้นที่ที่เหลือ */
+.nxg-side1.nxg-side2 { grid-template-rows: auto minmax(0, 1fr); }
 /* ปุ่มขั้นถัดไปไม่ยืดตามความสูงการ์ด — จัดกลุ่มไว้กลางพื้นที่ที่เหลือ */
 .nxg .nxr-dt .nx-card.stage .nxr-acts { grid-auto-rows: auto; align-content: center; }
 .nxg-ctl2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
@@ -114,3 +116,11 @@
 .nxg-job b a { color: inherit; text-decoration: none; }
 .nxg-job b a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .nxg-sk-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+
+/* คะแนนจากผู้ขอ (หน้ารายละเอียด) + ป้ายดาวในรายการ — docs/mockups/performance-rating.html */
+.nxg-rate { display: grid; gap: 10px; }
+.nxg-rate .v { font-family: var(--nx-mono); font-size: 14px; color: var(--nx-soft); }
+.nxg-rate q { font-size: 14.5px; color: var(--nx-text); quotes: "“" "”"; line-height: 1.6; overflow-wrap: anywhere; }
+.nxg-rate .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxg-rate .nx-note { margin: 0; }
+.nxr-tag.rate { color: var(--nx-warn); }

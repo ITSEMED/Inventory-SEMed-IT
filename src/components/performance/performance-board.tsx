@@ -23,6 +23,7 @@ import { SkillEditor } from "./skill-editor";
 import { LeaveLog, LEAVE_TYPE_COLOR } from "./leave-log";
 import { ProfileClip } from "./profile-clip";
 import { AddLeaveDialog } from "./add-leave-dialog";
+import { SatisfactionCard } from "./satisfaction-card";
 import { SkillDialog } from "./skill-dialog";
 import type { BoardEmployee, BoardSkill } from "./types";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -267,6 +268,9 @@ export function PerformanceBoard({
             </p>
           </section>
         </div>
+
+        {/* ── คะแนนจากผู้แจ้ง (แสดงอย่างเดียว ไม่นับในคะแนนรวมด้านบน) ── */}
+        <SatisfactionCard key={me.id} ratings={me.ratings} closedCount={me.ratableClosedCount} year={year} />
 
         {/* ── ทักษะ + เรดาร์ ── */}
         <div className="nxpb-mid">

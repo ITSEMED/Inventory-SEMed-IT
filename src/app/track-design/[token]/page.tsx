@@ -71,6 +71,7 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
 
           {req.status === "delivered" && req.trackToken && (
             <RatingWidget
+              id="rate"
               endpoint={`/api/track-design/${req.trackToken}/rate`}
               existingRating={req.rating}
               existingComment={req.ratingComment}
