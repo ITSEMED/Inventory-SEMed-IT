@@ -350,6 +350,10 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
                       {perSeat && <small>{perSeat}</small>}
                     </span>
                     <span className="pa">
+                      {/* ใบแผนเดียวที่มีแพ็กเสริม: แก้แพ็กหลักได้จากแถวนี้ด้วย (เหมือนแถวแพ็กเสริมด้านล่าง) */}
+                      {!multi && hasAddons && (
+                        <button type="button" className="nxsw-icon" aria-label="แก้ไขแพ็กเกจหลัก" onClick={() => setEditPlan(p)}><Pencil className="nxsw-ic" aria-hidden="true" /></button>
+                      )}
                       {multi && (
                         <>
                           <button type="button" className="nxsw-icon" aria-label={`แก้ไขแผน ${p.name}`} onClick={() => setEditPlan(p)}><Pencil className="nxsw-ic" aria-hidden="true" /></button>
