@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
+import { todayISOInThailand } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
 import { getOperator } from "@/lib/actions/_session";
@@ -31,7 +33,7 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
         },
         licenses: {
           where: { deletedAt: null },
-          select: { softwareName: true, licenseType: true, seatSource: true, totalSeats: true, expiryDate: true },
+          select: { softwareName: true, licenseType: true, seatSource: true, totalSeats: true, expiryDate: true, addons: true },
           orderBy: { id: "asc" },
         },
         attachments: { select: { fileName: true, createdAt: true }, orderBy: { createdAt: "asc" } },
@@ -65,7 +67,8 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
     licenses: contract.licenses.map((l) => ({
       name: l.softwareName ?? "ไม่ระบุชื่อซอฟต์แวร์",
       planLabel: licensePlanLabel(l.seatSource, l.licenseType),
-      totalSeats: l.totalSeats,
+      // สิทธิ์รวมแพ็กเสริมเพิ่มที่นั่ง (สูตรเดียวกับหน้า /software)
+      totalSeats: entitledWithAddons(l.totalSeats, l.expiryDate ? l.expiryDate.toISOString().slice(0, 10) : null, l.addons.map(toAddonRow), todayISOInThailand()),
       expiryDate: l.expiryDate,
     })),
     attachments: contract.attachments,

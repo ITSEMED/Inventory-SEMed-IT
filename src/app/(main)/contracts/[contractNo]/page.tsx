@@ -8,7 +8,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/contracts/nx-contracts.css";
 import { getSignedUrls } from "@/lib/media";
-import { formatDate, formatCurrency, daysUntil } from "@/lib/utils";
+import { formatDate, formatCurrency, daysUntil, todayISOInThailand } from "@/lib/utils";
+import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
@@ -47,7 +48,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
         // จึงดูเหมือนไม่ครอบคลุมอะไร (ดู CONTEXT.md "ขอบเขตของสัญญา")
         licenses: {
           where: { deletedAt: null },
-          select: { id: true, softwareName: true, licenseType: true, seatSource: true, totalSeats: true, expiryDate: true },
+          select: { id: true, softwareName: true, licenseType: true, seatSource: true, totalSeats: true, expiryDate: true, addons: true },
           orderBy: { id: "asc" },
         },
       },
@@ -194,7 +195,11 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
                               <small>{licensePlanLabel(l.seatSource, l.licenseType) ?? "-"}</small>
                             </span>
                             <span>
-                              {l.totalSeats != null ? `${l.totalSeats.toLocaleString("th-TH")} สิทธิ์` : "-"}
+                              {(() => {
+                                // สิทธิ์รวมแพ็กเสริมเพิ่มที่นั่ง — สูตรเดียวกับหน้า /software (lib/software/addons.pure.ts)
+                                const seats = entitledWithAddons(l.totalSeats, l.expiryDate ? l.expiryDate.toISOString().slice(0, 10) : null, l.addons.map(toAddonRow), todayISOInThailand());
+                                return seats != null ? `${seats.toLocaleString("th-TH")} สิทธิ์` : "-";
+                              })()}
                               <small>หมดอายุ {formatDate(l.expiryDate)}</small>
                             </span>
                           </Link>
