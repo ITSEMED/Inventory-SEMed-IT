@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import type { PlayReportData } from "@/lib/signage/play-report-load";
 import {
   type CellKind, type MediaRow, type ScreenRow, type Status,
@@ -40,8 +42,35 @@ export function NxSignageReport({ data, initial, preparedBy }: {
   initial: { view: View; filter: Filter; id: string | null };
   preparedBy: string;
 }) {
-  // ตัวส่งออก (Excel/PDF/ใบยืนยัน) — ต่อใน Task 8 ของแผน 2026-10-28-signage-play-report
-  const exporters = (preparedBy ? null : null) as Exporters | null;
+  // ตัวส่งออก — โหลดไลบรารี PDF/Excel ตอนกดเท่านั้น (ไม่ถ่วงการเปิดหน้า) · ใช้สูตรเดียวกับหน้าจอ
+  const exporters = useMemo<Exporters>(() => {
+    const stamp = () => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date());
+    const siteLabel = data.siteId !== null ? data.sites.find((x) => x.id === data.siteId)?.name ?? "สาขาที่เลือก" : "ทุกสาขา";
+    const args = (a: { view: View; media: MediaRow[]; screens: ScreenRow[] }) => ({
+      ...a, rangeLabel: rangeLabel(data.range), siteLabel, firstDay: data.firstDay, screenList: data.screens, stats: data.stats, generatedAt: stamp(),
+    });
+    const fname = (s: string) => s.replace(/[\/:*?"<>|]+/g, " ").trim().slice(0, 80);
+    const guard = async (f: () => Promise<void>) => {
+      try { await f(); } catch (e) { console.error("signage report export failed", e); toast.error("ส่งออกไม่สำเร็จ: " + (e as Error).message); }
+    };
+    return {
+      xlsx: (a) => guard(async () => {
+        const [{ buildSignagePlayXlsx }, { downloadXlsxAoaStyled }] = await Promise.all([import("@/lib/export/signage-play-spec"), import("@/lib/export/xlsx-styled")]);
+        await downloadXlsxAoaStyled(`รายงานออกอากาศ_${data.range.from}_${data.range.to}.xlsx`, buildSignagePlayXlsx(args(a)));
+      }),
+      pdf: (a) => guard(async () => {
+        const [{ buildSignagePlaySpec }, { downloadReportPdf }] = await Promise.all([import("@/lib/export/signage-play-spec"), import("@/lib/export/report-document")]);
+        await downloadReportPdf(buildSignagePlaySpec(args(a)), `รายงานออกอากาศ_${a.view === "media" ? "ต่อสื่อ" : "ต่อจอ"}_${data.range.from}_${data.range.to}.pdf`);
+      }),
+      proof: (row) => guard(async () => {
+        const [{ buildSignageProofSpec }, { downloadReportPdf }] = await Promise.all([import("@/lib/export/signage-play-spec"), import("@/lib/export/report-document")]);
+        await downloadReportPdf(
+          buildSignageProofSpec({ row, screens: data.screens, rangeLabel: rangeLabel(data.range), preparedBy, generatedAt: stamp() }),
+          `ใบยืนยันการออกอากาศ_${fname(row.name)}_${data.range.from}_${data.range.to}.pdf`,
+        );
+      }),
+    };
+  }, [data, preparedBy]);
   const router = useRouter();
   const [view, setView] = useState<View>(initial.view);
   const [filter, setFilter] = useState<Filter>(initial.filter);
