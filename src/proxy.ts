@@ -123,7 +123,7 @@ export async function proxy(request: NextRequest) {
     // ยืนยันตัวด้วย Bearer token ต่อจอในตัว route เอง · ตรงตัวเท่านั้น ห้าม startsWith("/signage") (หลังบ้านต้องล็อกอิน)
     request.nextUrl.pathname === "/tv" ||
     request.nextUrl.pathname === "/tv.apk" ||
-    /^\/api\/signage\/(pair|manifest|beat)$/.test(request.nextUrl.pathname) ||
+    /^\/api\/signage\/(pair|manifest|beat|plays)$/.test(request.nextUrl.pathname) ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
     // ปุ่ม "เข้าสู่ระบบด้วย Microsoft 365" ในหน้า /login — คนกดยังไม่ได้ล็อกอินเสมอ (เดิมไม่อยู่ใน allowlist กดแล้วเด้งกลับ /login)
