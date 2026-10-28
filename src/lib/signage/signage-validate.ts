@@ -108,8 +108,7 @@ export function validateMediaInput(input: MediaInputLike): Record<string, string
       const m = validateSlideDoc(doc);
       if (m) e.doc = m;
     }
-    // สไลด์ไม่มีความยาวในตัว — ต้องกำหนดระยะเวลาแสดงเสมอ
-    if (input.durationSec === null || input.durationSec === undefined) e.durationSec = "ใส่ระยะเวลาแสดง (วินาที)";
+    // durationSec null = ค้างไว้ (เหมือนรูป)
   } else {
     e.kind = "ชนิดสื่อไม่ถูกต้อง";
   }

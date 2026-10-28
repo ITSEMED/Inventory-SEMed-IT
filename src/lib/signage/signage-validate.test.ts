@@ -105,7 +105,7 @@ test("isPosId", () => {
   assert.ok(isPosId(1) && !isPosId(0) && !isPosId(-1) && !isPosId(1.5) && !isPosId("1") && !isPosId(NaN));
 });
 
-test("validateMediaInput: สื่อข้อความต้องมีเอกสารที่ถูกต้องและระยะเวลา", () => {
+test("validateMediaInput: สื่อข้อความต้องมีเอกสารที่ถูกต้อง · ระยะเวลาว่าง = ค้างไว้", () => {
   const text = (o: Partial<MediaInputLike> = {}) => base({ kind: "text", landPath: null, landMeta: null, doc: templateDoc("notice"), durationSec: 15, ...o });
   assert.deepEqual(validateMediaInput(text()), {});
   assert.ok(validateMediaInput(text({ doc: undefined })).doc);
@@ -113,7 +113,8 @@ test("validateMediaInput: สื่อข้อความต้องมีเ
   const bad = templateDoc("notice");
   (bad.layers[1] as { color: string }).color = "red";
   assert.ok(validateMediaInput(text({ doc: bad })).doc);
-  assert.ok(validateMediaInput(text({ durationSec: null })).durationSec);
+  assert.deepEqual(validateMediaInput(text({ durationSec: null })), {});
+  assert.ok(validateMediaInput(text({ durationSec: 0 })).durationSec);
 });
 
 test("oldPathsToDelete: รูปในสไลด์ที่เอาออกถูกลบ · ที่ยังใช้อยู่เก็บไว้", () => {

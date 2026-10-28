@@ -357,7 +357,8 @@ export function TvPlayer() {
           setStatus("");
           setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
           setView("text");
-          playTimer = setTimeout(doneThenNext, Math.max(1, it.durationSec ?? 15) * 1000);
+          if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(doneThenNext, it.durationSec * 1000);
+          else countPlay(); // null = ค้างสไลด์ ไม่มีจุดจบ → นับครั้งตอนเริ่มแสดง (แบบเดียวกับรูป)
         });
         return;
       }

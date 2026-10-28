@@ -58,8 +58,8 @@ type EndPick = EndChoice | "keep";
 
 const FILE_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["hold", "ค้างไว้"]];
 const WEB_DUR: [string, string][] = [["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
-/** สไลด์ข้อความต้องมีระยะเวลาเสมอ (ไม่มี "ค้างไว้" — สไลด์ชิ้นเดียวในจอก็วาดค้างอยู่แล้ว) */
-const TEXT_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["60", "1 นาที"]];
+/** สไลด์ข้อความ: "ค้างไว้" = จอค้างที่สไลด์นี้เหมือนรูป (นับ 1 ครั้งตอนเริ่มแสดง) */
+const TEXT_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
 const REPEATS: [string, string][] = [["1", "1 รอบ"], ["2", "2 รอบ"], ["3", "3 รอบ"], ["5", "5 รอบ"]];
 const ENDS: [EndChoice, string][] = [["1w", "1 สัปดาห์"], ["2w", "2 สัปดาห์"], ["eom", "สิ้นเดือน"], ["none", "ไม่มีวันหมด"]];
 const LABEL: Record<SlotKey, string> = { land: "แนวนอน", port: "แนวตั้ง" };
@@ -619,7 +619,8 @@ export function SignageUploadDialog({
                         ✎ แต่งสไลด์เต็มจอ — ข้อความ ฟอนต์ สี โลโก้ ตำแหน่ง
                       </button>
                     </Field>
-                    <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}>{seg("แสดงนาน", durList, dur, (v) => { setDur(v); clearErr("durationSec"); })}</Field>
+                    <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}
+                      hint={dur === "hold" ? "จอค้างอยู่ที่สไลด์นี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดอายุ" : undefined}>{seg("แสดงนาน", durList, dur, (v) => { setDur(v); clearErr("durationSec"); })}</Field>
                   </>
                 ) : isFile ? (
                   <>
