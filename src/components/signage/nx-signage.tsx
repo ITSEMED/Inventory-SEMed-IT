@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { mediaForScreen, type ScreenStatus } from "@/lib/signage/signage.pure";
@@ -213,6 +214,7 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
           <div className="nxsn-sub">ออกอากาศ {live} สื่อ · ทั้งหมด {cnt.total} จอ ใน {sitesWithScreens} สาขา · {cnt.off} จอปิดตามเวลาของสาขา</div>
         </div>
         <div className="nxsn-acts">
+          <Link href="/signage/report" className="nx-chip nxsn-reportlink">รายงาน</Link>
           {can.create && <button type="button" className="nx-chip" onClick={() => setPair({ relinkId: null })}>+ เพิ่มจอ</button>}
           {can.create && <button type="button" className="nxsn-urgent" onClick={() => setBcDlg({ mode: "new" })}>ประกาศด่วน…</button>}
           {can.create && <button type="button" className="nxsn-go" onClick={() => setUpload({ mode: "new" })}>ลงสื่อใหม่</button>}

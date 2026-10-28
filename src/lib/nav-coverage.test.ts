@@ -95,6 +95,7 @@ const OFF_MENU_OK = [
   /^\/settings\/(ticket-system|holidays|request-streams)$/, // stub ที่ redirect ไป /settings/service-desk?tab=… (ADR 0023 — บุ๊กมาร์ก/ลิงก์เก่าต้องไม่ตาย)
   /^\/profile$/,                 // อยู่ในเมนูโปรไฟล์ (ProfileMenu ใช้ router ไม่ใช่ <Link href>)
   /^\/kpi\/present$/,            // โหมดนำเสนอ — เข้าจากปุ่ม "นำเสนอ" บน /kpi และบนใบ KPI ทุกข้อ
+  /^\/signage\/report$/,        // รายงานการออกอากาศ — เข้าจากปุ่ม "รายงาน" ในส่วนสรุปของ /signage (ชุด C)
 ];
 
 test("ไม่มีหน้าหาย: ทุกหน้าใน (main) เข้าถึงได้จากเมนู", () => {
