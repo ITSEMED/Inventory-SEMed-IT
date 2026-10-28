@@ -1,0 +1,513 @@
+<title>จอประชาสัมพันธ์ — ผังออกอากาศแบบผสม A+B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<style>
+/* mockup ชุดรวม (2569-10-28 ค่ำ) — ผู้ใช้สั่ง "ใช้ผสมกันเลย" ระหว่าง signage-calendar (A ปฏิทินเดือน) กับ signage-calendar-b (B ผังจอ × วัน)
+   แท็บ "รายสัปดาห์" = ผังจอ × 7 วันของ B (ช่องบอกช่วงเวลาฉายของวันนั้น) + ความครอบคลุมรายสาขา + หมายเหตุช่องว่าง + ประวัติ (ของหน้าเดิม)
+   แท็บ "ปฏิทินเดือน" = ปฏิทินของ A (แถบเขียนเวลาฉาย) · แท็บ "จอทั้งหมด" = ของเดิม ไม่เปลี่ยน
+   กดสื่อที่ไหนก็เปิดแผงควบคุมเดียวกันด้านขวา: ภาพสองแนว · เวลาฉายเต็ม (วัน × ช่วงเวลา) · ช่วงวัน · จอที่เล่น/ข้าม · ลำดับการเล่นแบบลาก ⋮⋮
+   ข้อมูลสมมติ · CSS จริงของหน้าใส่ด้วย __CSS__ · ตัวย่อ nxpg- (ผัง) / nxcal- (ปฏิทิน) / nxin- (แผง) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1360px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1360px; margin: 0 auto; container-type: inline-size; }
+svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── โครง ── */
+.nxpg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 16px; align-items: start; }
+@container (max-width: 1319px) { .nxpg { grid-template-columns: minmax(0, 1fr); } }
+.nxpg-main { display: grid; gap: 14px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nasx .nxpg-main .nx-seg button { min-height: 44px; }
+.nxpg-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.nxpg-top .sp { flex: 1 1 auto; }
+.nxpg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.nxpg-bar h2 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; }
+.nxpg-bar h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; }
+.nxpg-bar .sp { flex: 1 1 auto; }
+.nasx .nxpg-ib { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-text); }
+.nasx .nxpg-ib:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxpg-bar .nx-chip { min-height: 44px; }
+.nxpg-find { position: relative; display: flex; align-items: center; min-width: 0; flex: 0 1 240px; }
+.nxpg-find svg { position: absolute; left: 14px; color: var(--nx-muted); pointer-events: none; }
+.nasx .nxpg-find input { width: 100%; min-height: 44px; padding: 0 14px 0 40px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nasx .nxpg-go { min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; font-size: 14.5px; box-shadow: var(--nx-sh-btn); }
+
+/* ── แท็บรายสัปดาห์: ผังจอ × วัน ── */
+.nxpg-scroll { overflow-x: auto; border: 1px solid var(--nx-line); border-radius: 16px; }
+.nxpg-t { display: grid; grid-template-columns: minmax(136px, 176px) repeat(7, minmax(104px, 1fr)); min-width: 860px; }
+.nxpg-h { padding: 10px 10px 8px; border-bottom: 1px solid var(--nx-line); background: var(--nx-surface); display: grid; gap: 1px; }
+.nxpg-h span { font-size: 13px; color: var(--nx-muted); }
+.nxpg-h b { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpg-h.today b { color: var(--nx-info); }
+.nxpg-h.today { box-shadow: inset 0 -2px 0 var(--nx-info); }
+.nxpg-h.corner { display: flex; align-items: end; color: var(--nx-muted); font-size: 13px; }
+.nxpg-site { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 12px 8px; border-bottom: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+.nxpg-site b { font-weight: 500; font-size: 14.5px; }
+.nxpg-site span { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxpg-scr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-content: start; align-items: center; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--nx-line); border-right: 1px solid var(--nx-line); background: transparent; color: var(--nx-text); text-align: left; min-width: 0; }
+.nxpg-scr .tv { width: 34px; height: 20px; border-radius: 4px; border: 2px solid rgb(var(--nx-w) / 0.35); }
+.nxpg-scr .tv.p { width: 16px; height: 26px; margin-inline: 9px; }
+.nxpg-scr b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxpg-scr em { grid-column: 2; font-style: normal; font-size: 13px; color: var(--nx-muted); display: flex; align-items: center; gap: 6px; }
+.nxpg-scr em i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.nxpg-c { display: grid; gap: 4px; align-content: start; padding: 6px; min-width: 0; border-bottom: 1px solid var(--nx-line); border-right: 1px solid var(--nx-line); }
+.nxpg-c:last-child { border-right: 0; }
+.nxpg-c.today { background: rgb(29 95 208 / 0.07); }
+.nxpg-c.past { opacity: 0.55; }
+.nxpg-c.closed { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.035) 0 6px, transparent 6px 12px); place-items: center; color: var(--nx-muted); font-size: 13px; }
+.nxpg-c.idle { background: repeating-linear-gradient(135deg, rgb(255 179 64 / 0.10) 0 8px, transparent 8px 16px); }
+.nasx .nxpg-it { display: grid; gap: 1px; align-content: center; min-height: 44px; padding: 5px 6px 5px 9px; border-radius: 9px; border: 1px solid transparent; box-shadow: inset 4px 0 0 var(--c1); background: rgb(var(--nx-w) / 0.045); color: var(--nx-text); text-align: left; min-width: 0; }
+.nasx .nxpg-it:hover { background: rgb(var(--nx-w) / 0.09); }
+.nasx .nxpg-it[aria-pressed="true"] { border-color: var(--nx-info); background: rgb(29 95 208 / 0.16); }
+.nasx .nxpg-it.dim { opacity: 0.35; }
+.nxpg-it b { font-size: 13px; font-weight: 500; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+.nxpg-it em { order: -1; font-style: normal; font-size: 13px; letter-spacing: -0.01em; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxpg-it.timed em { color: var(--nx-info); font-weight: 600; }
+.nasx .nxpg-gap { min-height: 44px; border-radius: 9px; border: 1px dashed var(--nx-warn); background: transparent; color: var(--nx-warn); font-size: 13px; }
+.nxpg-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxpg-foot i { display: inline-block; width: 16px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.nxpg-sub { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--nx-line); }
+.nxpg-sub h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.nasx .nxpg-sub .nx-chip { min-height: 44px; justify-self: start; }
+/* จอแคบ */
+.nxpg-days, .nxpg-list { display: none; }
+@container (max-width: 720px) {
+  .nxpg-scroll { display: none; }
+  .nxpg-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .nxpg-list { display: grid; gap: 4px; }
+  .nxpg-main { padding: 16px; }
+  .nxpg-find { flex: 1 1 100%; }
+}
+.nasx .nxpg-day { flex: none; display: grid; justify-items: center; min-width: 52px; min-height: 58px; padding: 6px 4px; border-radius: 14px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-text); }
+.nxpg-day span { font-size: 13px; color: var(--nx-muted); } .nxpg-day b { font-size: 17px; font-weight: 500; }
+.nasx .nxpg-day[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nasx .nxpg-day[aria-pressed="true"] span { color: inherit; opacity: 0.75; }
+.nxpg-lsite { margin: 10px 0 2px; font-size: 13px; color: var(--nx-muted); }
+.nxpg-lrow { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--nx-line); }
+.nxpg-lrow > b { font-weight: 500; font-size: 14px; }
+
+/* ── แท็บปฏิทินเดือน (จากแบบ A) ── */
+.nxcal { display: grid; gap: 12px; }
+.nxcal-grid { border: 1px solid var(--nx-line); border-radius: 16px; overflow: hidden; }
+.nxcal-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+.nxcal-dow span { padding: 8px 10px; font-size: 13px; color: var(--nx-muted); }
+.nxcal-wk { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--nx-line); }
+.nxcal-wk:last-child { border-bottom: 0; }
+.nxcal-d { position: relative; min-width: 0; border-right: 1px solid var(--nx-line); padding: 6px 8px; }
+.nxcal-d:last-child { border-right: 0; }
+.nxcal-d.out { background: rgb(var(--nx-w) / 0.02); }
+.nxcal-d.out .dn { color: var(--nx-muted); opacity: 0.6; }
+.nxcal-d .dn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 999px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.nxcal-d.today .dn { background: var(--nx-info); color: #fff; font-weight: 600; }
+.nxcal-d.today { background: rgb(29 95 208 / 0.06); }
+.nxcal-d.gap { background: repeating-linear-gradient(135deg, rgb(255 179 64 / 0.10) 0 8px, transparent 8px 16px); }
+.nasx .nxcal-add { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: var(--nx-muted); font-size: 20px; opacity: 0; }
+.nxcal-d:hover .nxcal-add, .nasx .nxcal-add:focus-visible { opacity: 1; }
+.nxcal-bars { position: absolute; left: 0; right: 0; top: 42px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 50px; padding: 0 4px; pointer-events: none; }
+.nasx .nxcal-bar { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-width: 0; height: 46px; margin: 0 2px; padding: 0 10px 0 4px; border-radius: 10px; border: 2px solid transparent; background: linear-gradient(100deg, var(--c1), var(--c2)); color: #fff; font-size: 13.5px; font-weight: 500; text-shadow: 0 1px 2px rgb(0 0 0 / 0.45); text-align: left; overflow: hidden; }
+.nasx .nxcal-bar[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--nx-info); }
+.nasx .nxcal-bar.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.nasx .nxcal-bar.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.nxcal-bar .th { flex: none; width: 46px; height: 30px; border-radius: 6px; background-image: var(--thumb, none); background-color: #050607; background-size: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25); display: grid; place-items: center; font-size: 13px; }
+.nxcal-bar .th.slide { background: radial-gradient(120% 100% at 30% 20%, #2f7d4b, #0d3a1f); }
+.nxcal-bar .n { min-width: 0; display: grid; }
+.nxcal-bar .n span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxcal-bar .n small { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.95; }
+.nasx .nxcal-more { pointer-events: auto; min-height: 44px; margin: 0 2px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxcal-agenda { display: none; }
+@container (max-width: 720px) { .nxcal-grid { display: none; } .nxcal-agenda { display: grid; gap: 8px; } }
+.nxcal-ad { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--nx-line); }
+.nxcal-ad .dt { display: grid; justify-items: center; align-content: start; font-size: 13px; color: var(--nx-muted); }
+.nxcal-ad .dt b { font-size: 22px; font-weight: 500; color: var(--nx-text); }
+.nxcal-ad .its { display: grid; gap: 6px; min-width: 0; }
+.nxcal-ad .nxcal-bar { margin: 0; height: auto; min-height: 50px; padding-block: 4px; }
+
+/* ── แผงควบคุมสื่อ ── */
+.nxin { position: sticky; top: 16px; display: grid; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); overflow: hidden; min-width: 0; }
+.nxin-hd { display: flex; align-items: flex-start; gap: 10px; padding: 18px 18px 12px; }
+.nxin-hd > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; }
+.nxin-hd h3 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.nxin-st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-ok); }
+.nxin-st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxin-st.wait { color: var(--nx-soft); }
+.nxin-st.bad { color: var(--nx-crit); }
+.nasx .nxin-x { flex: none; display: none; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: var(--nx-muted); }
+.nxin-stage { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 0 18px; padding: 18px; border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, #1b1f26, #0a0c0f); }
+.nxin-stage figure { margin: 0; display: grid; gap: 6px; justify-items: center; color: #9ca3af; font-size: 13px; }
+.nxin-scr { height: 130px; border-radius: 6px; border: 4px solid #24282f; background-image: var(--thumb, linear-gradient(140deg, var(--c1), var(--c2))); background-size: cover; box-shadow: 0 10px 26px rgb(0 0 0 / 0.5); }
+.nxin-scr.l { aspect-ratio: 16 / 9; } .nxin-scr.p { aspect-ratio: 9 / 16; }
+.nxin-scr.slide { background: radial-gradient(130% 100% at 30% 15%, #2f7d4b, #0d3a1f); display: grid; place-content: center; color: #fff; text-align: center; padding: 6px; font-weight: 600; font-size: 14px; }
+.nxin-scr.p.slide { font-size: 13px; }
+.nxin-scr.miss { background: repeating-linear-gradient(135deg, #15181d 0 8px, #101318 8px 16px); display: grid; place-content: center; text-align: center; color: #8b93a1; font-size: 13px; padding: 4px; }
+.nxin-sec { display: grid; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--nx-line); }
+.nxin-k { font-size: 13px; color: var(--nx-muted); }
+.nxin-v { font-size: 14.5px; overflow-wrap: anywhere; }
+.nxin-v small { display: block; font-size: 13px; color: var(--nx-soft); margin-top: 2px; }
+.nxin-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+/* เวลาฉาย: 7 แถว วัน × ช่วงเวลา */
+.nxin-wk { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 10px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.nxin-wk span { color: var(--nx-muted); }
+.nxin-wk b { font-weight: 500; color: var(--nx-info); }
+.nxin-wk em { font-style: normal; color: var(--nx-muted); }
+.nxin-tl { position: relative; height: 26px; border-radius: 8px; background: rgb(var(--nx-w) / 0.05); overflow: hidden; }
+.nxin-tl .run { position: absolute; top: 4px; bottom: 4px; border-radius: 5px; background: linear-gradient(100deg, var(--c1), var(--c2)); }
+.nxin-tl .now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--nx-info); }
+.nxin-tlx { display: flex; justify-content: space-between; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxin-chips span { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: rgb(var(--nx-w) / 0.06); }
+.nxin-warn { font-size: 13.5px; color: var(--nx-warn); }
+.nxin-crit { font-size: 13.5px; padding: 10px 12px; border-radius: 12px; color: var(--nx-crit); background: rgb(255 93 85 / 0.08); border: 1px solid rgb(255 93 85 / 0.35); }
+.nxin-crit b { display: block; font-weight: 500; }
+/* ลำดับการเล่น: ลาก ⋮⋮ (หรือโฟกัสแล้วกดลูกศรขึ้น/ลง) */
+.nxin-ord { display: grid; gap: 2px; }
+.nxin-o { display: grid; grid-template-columns: 44px 22px 30px minmax(0, 1fr); gap: 6px; align-items: center; min-height: 44px; padding: 0 6px 0 0; border-radius: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxin-o.me { background: rgb(29 95 208 / 0.14); color: var(--nx-text); font-weight: 500; }
+.nxin-o.drag { opacity: 0.5; }
+.nxin-o.over { box-shadow: inset 0 2px 0 var(--nx-info); }
+.nasx .nxin-o .grip { min-height: 44px; border: 0; background: transparent; color: var(--nx-muted); font-size: 16px; cursor: grab; touch-action: none; }
+.nxin-o .n { font-variant-numeric: tabular-nums; color: var(--nx-muted); text-align: right; }
+.nxin-o .t { width: 30px; height: 20px; border-radius: 4px; background-image: var(--thumb, linear-gradient(140deg, var(--c1), var(--c2))); background-size: cover; }
+.nxin-o .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxin-ft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 18px 18px; border-top: 1px solid var(--nx-line); }
+.nxin-ft .sp { flex: 1 1 auto; }
+.nasx .nxin-del { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--nx-crit); font-size: 14px; }
+.nasx .nxin-del:hover { background: rgb(255 93 85 / 0.1); }
+.nasx .nxin-ft .nx-chip { min-height: 44px; }
+.nasx .nxin-edit { min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); font-weight: 500; font-size: 14.5px; }
+/* กรอบแคบกว่า 1320 (แอปจริงที่จอ ≤1680): แผงเลื่อนออกจากขวา ทับผัง · จอแคบกว่า 720: แผ่นจากล่าง */
+@container (max-width: 1319px) {
+  .nxin { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(400px, 100%); max-height: none; overflow: auto; border-radius: 22px 0 0 22px; box-shadow: -20px 0 60px rgb(0 0 0 / 0.5); transform: translateX(105%); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .nxin:not(.open) { visibility: hidden; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.32s; }
+  .nxin.open { transform: none; }
+  .nasx .nxin-x { display: inline-grid; }
+}
+@container (max-width: 720px) {
+  .nxin { top: auto; left: 0; width: auto; max-height: 86vh; border-radius: 22px 22px 0 0; box-shadow: 0 -20px 60px rgb(0 0 0 / 0.5); transform: translateY(105%); }
+  .nxin:not(.open) { visibility: hidden; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.32s; }
+  .nxin.open { transform: none; }
+  .nxin-scr { height: 96px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxin { transition: none; } }
+:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+</style>
+
+<div class="nasx" id="root">
+<div class="mk-bar">
+  <p><b style="color:var(--nx-warn)">ผังออกอากาศแบบผสม A+B</b> · ข้อมูลสมมติ · แท็บ "รายสัปดาห์" (ผังจอ × วัน) กับ "ปฏิทินเดือน" ใช้แผงควบคุมด้านขวาร่วมกัน · ช่องในผังบอก<b>ช่วงเวลาฉายของวันนั้น</b> · ลาก ⋮⋮ ในแผงเพื่อเรียงลำดับ · ลองกด "Halloween" ในปฏิทินเดือน (คลิปแนวตั้งอย่างเดียว แต่จอปลายทางเป็นแนวนอนทั้งหมด — ไม่ขึ้นผังรายสัปดาห์เลย)</p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" aria-pressed="false" data-th="light">สว่าง</button><button type="button" aria-pressed="true" data-th="dark">มืด</button></div>
+</div>
+<div class="mk-wrap">
+  <div class="nxpg">
+    <section class="nxpg-main" aria-label="ผังออกอากาศและจอ">
+      <div class="nxpg-top">
+        <div class="nx-seg" role="group" aria-label="มุมมอง">
+          <button type="button" aria-pressed="true" data-tab="wk">รายสัปดาห์</button>
+          <button type="button" aria-pressed="false" data-tab="mo">ปฏิทินเดือน</button>
+          <button type="button" aria-pressed="false" data-tab="wall">จอทั้งหมด 5</button>
+        </div>
+        <span class="sp"></span>
+        <label class="nxpg-find"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="q" type="search" placeholder="ค้นชื่อสื่อ" aria-label="ค้นชื่อสื่อ"></label>
+        <button type="button" class="nxpg-go">ลงสื่อใหม่</button>
+      </div>
+
+      <div id="v-wk" style="display:grid;gap:14px">
+        <div class="nxpg-bar">
+          <button type="button" class="nxpg-ib" id="prev" aria-label="สัปดาห์ก่อนหน้า"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button type="button" class="nxpg-ib" id="next" aria-label="สัปดาห์ถัดไป"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <h2 id="wkh"></h2>
+          <button type="button" class="nx-chip" id="tod">สัปดาห์นี้</button>
+        </div>
+        <div class="nxpg-days" id="days" role="group" aria-label="เลือกวัน"></div>
+        <div class="nxpg-scroll"><div class="nxpg-t" id="grid"></div></div>
+        <div class="nxpg-list" id="list"></div>
+        <div class="nxpg-foot">
+          <span>เรียงในช่อง = ลำดับที่จอเล่น</span>
+          <span><i style="background:var(--nx-info)"></i>ขอบน้ำเงิน + เวลา = ตั้งเวลาฉาย (ในช่วงนั้นเล่นแทนสื่อทั่วไป)</span>
+          <span><i style="background:repeating-linear-gradient(135deg,rgb(255 179 64/.55) 0 4px,transparent 4px 8px)"></i>เปิดอยู่แต่ไม่มีสื่อ — ขึ้นโลโก้</span>
+          <span><i style="background:repeating-linear-gradient(135deg,rgb(128 128 128/.4) 0 3px,transparent 3px 6px)"></i>สาขาปิด</span>
+        </div>
+        <div class="nxpg-sub">
+          <div class="nxsn-head" style="margin:0"><h3>ความครอบคลุมรายสาขา · 6 สัปดาห์</h3>
+            <div class="nxsn-lgd"><span><i class="ok"></i>มีสื่อเล่น (เข้ม = หลายสื่อ)</span><span><i class="gap"></i>ว่าง — กดเพื่อลงสื่อให้ช่วงนั้น</span></div></div>
+          <div class="nxsn-cov" id="cov"></div>
+          <div class="nxsn-gapnote"><b>1 สาขาจะไม่มีสื่อในช่วงข้างหน้า</b><span>ใกล้สุด: กิ่งแก้ว ตั้งแต่สัปดาห์ 16 พ.ย. — จอจะขึ้นโลโก้แทน</span><button type="button" class="nx-chip">ลงสื่อให้ กิ่งแก้ว…</button></div>
+          <button type="button" class="nx-chip">ประวัติการออกอากาศ</button>
+        </div>
+      </div>
+
+      <div id="v-mo" class="nxcal" hidden></div>
+      <p id="v-wall" class="nxsn-foot" hidden>(แท็บจอทั้งหมด — เหมือนเดิม ไม่เปลี่ยนในรอบนี้)</p>
+    </section>
+    <aside class="nxin" id="ins" aria-label="แผงควบคุมสื่อ"></aside>
+  </div>
+</div>
+</div>
+
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const IC = {
+    play: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
+    text: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8.5 19h7"/></svg>',
+    img: '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20 16l-5-5-8 8"/></svg>',
+    x: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const TODAY = "2026-10-28";
+  const SITES = [
+    { id: "H", name: "โรงพยาบาลซีเมดลีฟวิ่งแคร์", short: "โรงพยาบาล", hours: "08:00–20:00 ทุกวัน", days: [0, 1, 2, 3, 4, 5, 6] },
+    { id: "N", name: "คลินิกสาขานวนคร", short: "นวนคร", hours: "09:00–18:00 จ.–ส.", days: [1, 2, 3, 4, 5, 6] },
+    { id: "K", name: "คลินิกสาขากิ่งแก้ว", short: "กิ่งแก้ว", hours: "09:00–18:00 จ.–ศ.", days: [1, 2, 3, 4, 5] },
+  ];
+  const SCREENS = [
+    { id: 1, site: "H", name: "ห้องรอตรวจ ชั้น 1", o: "l", st: ["ok", "เล่นอยู่"] },
+    { id: 2, site: "H", name: "เคาน์เตอร์ประชาสัมพันธ์", o: "l", st: ["ok", "เล่นอยู่"] },
+    { id: 3, site: "H", name: "หน้าลิฟต์ ชั้น 3", o: "p", st: ["ok", "เล่นอยู่"] },
+    { id: 4, site: "N", name: "ห้องรอ นวนคร", o: "l", st: ["warn", "จอพัก"] },
+    { id: 5, site: "K", name: "ห้องรอ กิ่งแก้ว", o: "l", st: ["crit", "ไม่มีสัญญาณ"] },
+  ];
+  const POSTER = "linear-gradient(140deg,#0e7490,#22c55e)";
+  // sched: กฎแบบเดียวกับ SignageMedia.schedule — days (0=อา.) หรือ date + from/to
+  const MEDIA = [
+    { id: 1, name: "สวัสดีวันพุธ", kind: "text", kl: "สไลด์ข้อความ", dur: "15 วิ", a: "2026-10-28", b: "2026-11-10", c: ["#15803d", "#e06666"], sched: [{ days: [1, 2, 3, 4, 5], from: "13:00", to: "17:00" }, { days: [6], from: "09:00", to: "12:00" }], sites: null, land: true, port: true },
+    { id: 2, name: "โปรตรวจสุขภาพประจำปี 2569", kind: "img", kl: "รูป", dur: "15 วิ", a: "2026-10-20", b: "2026-11-30", c: ["#0e7490", "#22c55e"], thumb: POSTER, sites: ["H", "N"], land: true, port: false },
+    { id: 3, name: "คลิปแนะนำวัคซีนไข้หวัดใหญ่", kind: "play", kl: "คลิป", dur: "1:20 · เล่นซ้ำ 2 รอบ", a: "2026-10-26", b: "2026-11-15", c: ["#2563eb", "#7c3aed"], sched: [{ days: [1, 3, 5], from: "09:00", to: "12:00" }], sites: ["H"], land: true, port: true },
+    { id: 4, name: "วันหยุดเดือนพฤศจิกายน", kind: "text", kl: "สไลด์ข้อความ", dur: "ค้างไว้", a: "2026-11-01", b: "2026-11-06", c: ["#d97706", "#dc2626"], sites: null, land: true, port: true },
+    { id: 5, name: "ลอยกระทง 2569 — ร่วมกิจกรรมกับโรงพยาบาลซีเมด", kind: "img", kl: "รูป", dur: "10 วิ", a: "2026-11-18", b: "2026-11-24", c: ["#db2777", "#9333ea"], sites: null, land: true, port: true },
+    { id: 6, name: "Halloween", kind: "play", kl: "คลิป", dur: "0:30", a: "2026-10-27", b: "2026-10-31", c: ["#ea580c", "#4c1d95"], sites: ["N", "K"], land: false, port: true, sched: [{ date: "2026-10-31", from: "10:00", to: "16:00" }] },
+  ];
+  const SM = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+  const MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+  const DOW = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+  const D = (s) => new Date(s + "T00:00:00Z");
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const thd = (s) => `${D(s).getUTCDate()} ${SM[D(s).getUTCMonth()]}`;
+  const dw = (s) => D(s).getUTCDay();
+  let wk0 = "2026-10-26", sel = 1, day = TODAY, q = "", ym = [2026, 9], tab = "wk";
+  let order = MEDIA.map((m) => m.id);
+  const byOrder = () => order.map((id) => MEDIA.find((m) => m.id === id));
+
+  const siteOf = (sc) => SITES.find((x) => x.id === sc.site);
+  const rulesOn = (m, d) => (m.sched || []).filter((r) => r.date ? r.date === d : r.days.includes(dw(d)));
+  const hasOri = (m, o) => o === "p" ? m.port : m.land;
+  const targets = (m) => SCREENS.filter((sc) => !m.sites || m.sites.includes(sc.site));
+  // สื่อตั้งเวลาขึ้นจอเฉพาะวันที่มีกฎตรงวัน · สื่อทั่วไปขึ้นทุกวันในช่วงวัน
+  function plays(m, sc, d) {
+    if (d < m.a || d > m.b) return false;
+    if (m.sites && !m.sites.includes(sc.site)) return false;
+    if (!hasOri(m, sc.o)) return false;
+    if (m.sched && !rulesOn(m, d).length) return false;
+    return true;
+  }
+  const dayRuleLabel = (r) => r.date ? thd(r.date) : r.days.length === 5 && !r.days.includes(0) && !r.days.includes(6) ? "จ.–ศ." : r.days.map((x) => DOW[x]).join(" ");
+  const ruleText = (m) => (m.sched || []).map((r) => `${dayRuleLabel(r)} ${r.from}–${r.to}`).join(" · ");
+  const thumb = (m) => `--c1:${m.c[0]};--c2:${m.c[1]};${m.thumb ? `--thumb:${m.thumb}` : ""}`;
+
+  function item(m, d, anyTimed) {
+    const hit = !q || m.name.toLowerCase().includes(q.toLowerCase());
+    const rs = rulesOn(m, d);
+    const em = rs.length ? rs.map((r) => `${r.from}–${r.to}`).join(", ") : anyTimed ? "เวลาที่เหลือ" : "ทั้งวัน";
+    return `<button type="button" class="nxpg-it${rs.length ? " timed" : ""}${hit ? "" : " dim"}" style="--c1:${m.c[0]}" data-m="${m.id}" aria-pressed="${m.id === sel}" aria-label="${m.name} ${em} — ควบคุมสื่อ">
+      <b>${m.name}</b><em>${em}</em></button>`;
+  }
+  function cell(sc, d) {
+    const s = siteOf(sc);
+    if (!s.days.includes(dw(d))) return `<div class="nxpg-c closed${d < TODAY ? " past" : ""}">สาขาปิด</div>`;
+    const ms = byOrder().filter((m) => plays(m, sc, d));
+    const timed = ms.filter((m) => m.sched).sort((x, y) => rulesOn(x, d)[0].from.localeCompare(rulesOn(y, d)[0].from));
+    const gen = ms.filter((m) => !m.sched);
+    const cls = `${d === TODAY ? " today" : ""}${d < TODAY ? " past" : ""}${ms.length ? "" : " idle"}`;
+    const body = ms.length ? [...timed, ...gen].map((m) => item(m, d, timed.length > 0)).join("") : d < TODAY ? "" : `<button type="button" class="nxpg-gap" aria-label="${sc.name} ${thd(d)} ไม่มีสื่อ — ลงสื่อ">ว่าง — ลงสื่อ</button>`;
+    return `<div class="nxpg-c${cls}">${body}</div>`;
+  }
+  function week() {
+    const ds = Array.from({ length: 7 }, (_, i) => add(wk0, i));
+    $("#wkh").innerHTML = `${thd(ds[0])} – ${thd(ds[6])} ${D(ds[6]).getUTCFullYear() + 543}<small>${SCREENS.length} จอ ใน ${SITES.length} สาขา · ${MEDIA.filter((m) => m.a <= ds[6] && m.b >= ds[0]).length} สื่อในสัปดาห์นี้</small>`;
+    let h = `<div class="nxpg-h corner">จอ</div>` + ds.map((d) => `<div class="nxpg-h${d === TODAY ? " today" : ""}"><span>${DOW[dw(d)]}${d === TODAY ? " · วันนี้" : ""}</span><b>${D(d).getUTCDate()}</b></div>`).join("");
+    for (const s of SITES) {
+      h += `<div class="nxpg-site"><b>${s.name}</b><span>เปิด ${s.hours}</span></div>`;
+      for (const sc of SCREENS.filter((x) => x.site === s.id)) {
+        h += `<button type="button" class="nxpg-scr" aria-label="จอ ${sc.name} — ดูรายละเอียดจอ"><span class="tv ${sc.o}"></span><b>${sc.name}</b><em><i style="background:var(--nx-${sc.st[0]})"></i>${sc.o === "p" ? "แนวตั้ง · " : ""}${sc.st[1]}</em></button>`;
+        h += ds.map((d) => cell(sc, d)).join("");
+      }
+    }
+    $("#grid").innerHTML = h;
+    if (!ds.includes(day)) day = ds[0];
+    $("#days").innerHTML = ds.map((d) => `<button type="button" class="nxpg-day" data-d="${d}" aria-pressed="${d === day}"><span>${d === TODAY ? "วันนี้" : DOW[dw(d)]}</span><b>${D(d).getUTCDate()}</b></button>`).join("");
+    let l = "";
+    for (const s of SITES) {
+      l += `<p class="nxpg-lsite">${s.name}</p>`;
+      for (const sc of SCREENS.filter((x) => x.site === s.id)) {
+        const c = cell(sc, day).replace(/^<div class="nxpg-c[^"]*">/, "").replace(/<\/div>$/, "");
+        l += `<div class="nxpg-lrow"><b>${sc.name}</b>${c || '<span class="nxpg-foot">—</span>'}</div>`;
+      }
+    }
+    $("#list").innerHTML = l;
+    // ความครอบคลุม 6 สัปดาห์ (ของหน้าเดิม)
+    const w0 = add(wk0, -7);
+    $("#cov").innerHTML = SITES.map((s) => {
+      const cells = Array.from({ length: 6 }, (_, j) => {
+        const a = add(w0, j * 7), b = add(a, 6);
+        const n = MEDIA.filter((m) => m.a <= b && m.b >= a && (!m.sites || m.sites.includes(s.id)) && targets(m).some((sc) => sc.site === s.id && hasOri(m, sc.o))).length;
+        return n ? `<i style="--n:${Math.min(n, 3)}" title="${n} สื่อ"></i>` : `<button type="button" class="gap" aria-label="${s.name} สัปดาห์ ${thd(a)} ไม่มีสื่อ — ลงสื่อให้ช่วงนี้"></button>`;
+      }).join("");
+      return `<div class="nxsn-cr"><b title="${s.name}">${s.short}</b><div class="nxsn-cw" style="--wk:6">${cells}</div></div>`;
+    }).join("");
+    bind();
+  }
+  function month() {
+    const [y, mo] = ym;
+    const first = `${y}-${String(mo + 1).padStart(2, "0")}-01`;
+    const start = add(first, -((dw(first) + 6) % 7));
+    const weeks = [];
+    for (let w = 0; w < 6; w++) { const ds = Array.from({ length: 7 }, (_, i) => add(start, w * 7 + i)); if (w >= 4 && D(ds[0]).getUTCMonth() !== mo) break; weeks.push(ds); }
+    const DW = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."];
+    const bar = (m, cls, style, rng) => `<button type="button" class="nxcal-bar ${cls}" style="${thumb(m)};${style}" data-m="${m.id}" aria-pressed="${m.id === sel}" aria-label="${m.name}${m.sched ? " " + ruleText(m) : ""} — ควบคุมสื่อ">
+      <span class="th${m.kind === "text" ? " slide" : ""}" style="${m.thumb ? `--thumb:${m.thumb}` : `background:linear-gradient(140deg,${m.c[0]},${m.c[1]})`}">${m.kind === "text" ? "Aa" : m.thumb ? "" : "▶"}</span>
+      <span class="n"><span>${m.name}</span>${m.sched || rng ? `<small>${[rng, m.sched ? "⏱ " + ruleText(m) : ""].filter(Boolean).join(" · ")}</small>` : ""}</span></button>`;
+    let h = `<div class="nxpg-bar">
+      <button type="button" class="nxpg-ib" id="mprev" aria-label="เดือนก่อนหน้า"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="nxpg-ib" id="mnext" aria-label="เดือนถัดไป"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <h2>${MONTHS[mo]} ${y + 543}<small>แถบ = ช่วงวันที่ออกอากาศ · ⏱ = ฉายเฉพาะเวลาที่เขียนไว้</small></h2>
+      <button type="button" class="nx-chip" id="mtod">เดือนนี้</button></div>
+      <div class="nxcal-grid"><div class="nxcal-dow">${DW.map((d) => `<span>${d}</span>`).join("")}</div>`;
+    const MAXL = 3;
+    for (const ds of weeks) {
+      const items = byOrder().filter((m) => m.a <= ds[6] && m.b >= ds[0]);
+      const shown = items.slice(0, MAXL), hidden = items.slice(MAXL);
+      const lanes = shown.length + (hidden.length ? 1 : 0);
+      h += `<div class="nxcal-wk" style="min-height:${Math.max(150, 50 + lanes * 50 + 10)}px">`;
+      h += ds.map((d) => {
+        const out = D(d).getUTCMonth() !== mo, past = d < TODAY, gap = !past && !MEDIA.some((m) => m.a <= d && d <= m.b);
+        return `<div class="nxcal-d${out ? " out" : ""}${d === TODAY ? " today" : ""}${gap ? " gap" : ""}"><span class="dn">${D(d).getUTCDate()}</span>${past ? "" : `<button type="button" class="nxcal-add" aria-label="ลงสื่อเริ่ม ${thd(d)}">+</button>`}</div>`;
+      }).join("");
+      h += `<div class="nxcal-bars">`;
+      shown.forEach((m, lane) => {
+        const a = m.a < ds[0] ? 0 : ds.indexOf(m.a), b = m.b > ds[6] ? 6 : ds.indexOf(m.b);
+        h += bar(m, (m.a < ds[0] ? " cl" : "") + (m.b > ds[6] ? " cr" : ""), `grid-column:${a + 1}/${b + 2};grid-row:${lane + 1}`, "");
+      });
+      if (hidden.length) h += `<button type="button" class="nxcal-more" style="grid-column:1/8;grid-row:${MAXL + 1}" data-m="${hidden[0].id}">+${hidden.length} สื่อ: ${hidden.map((m) => m.name).join(" · ")}</button>`;
+      h += `</div></div>`;
+    }
+    h += `</div><div class="nxcal-agenda">`;
+    for (const ds of weeks) {
+      if (ds[6] < TODAY) continue;
+      const its = byOrder().filter((m) => m.a <= ds[6] && m.b >= ds[0]);
+      const rng = (m) => `${thd(m.a < ds[0] ? ds[0] : m.a)}–${thd(m.b > ds[6] ? ds[6] : m.b)}`;
+      h += `<div class="nxcal-ad"><div class="dt">สัปดาห์<b>${D(ds[0]).getUTCDate()}</b>${SM[D(ds[0]).getUTCMonth()]}</div><div class="its">${its.length ? its.map((m) => bar(m, "", "", rng(m))).join("") : `<button type="button" class="nxcal-more" style="border-color:var(--nx-warn);color:var(--nx-warn)">ว่างทั้งสัปดาห์ — ลงสื่อ</button>`}</div></div>`;
+    }
+    $("#v-mo").innerHTML = h + `</div>`;
+    $("#mprev").onclick = () => { ym = ym[1] === 0 ? [ym[0] - 1, 11] : [ym[0], ym[1] - 1]; month(); };
+    $("#mnext").onclick = () => { ym = ym[1] === 11 ? [ym[0] + 1, 0] : [ym[0], ym[1] + 1]; month(); };
+    $("#mtod").onclick = () => { ym = [2026, 9]; month(); };
+    bind();
+  }
+  function bind() {
+    document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { sel = +b.dataset.m; render(); ins(true); });
+    document.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => { day = b.dataset.d; week(); });
+  }
+  function render() { if (tab === "wk") week(); else if (tab === "mo") month(); }
+
+  function ins(open) {
+    const m = MEDIA.find((x) => x.id === sel);
+    const span0 = add(wk0, -14), span1 = add(wk0, 27), tot = (D(span1) - D(span0)) / 864e5;
+    const pos = (s) => Math.max(0, Math.min(100, (D(s) - D(span0)) / 864e5 / tot * 100));
+    const live = m.a <= TODAY && TODAY <= m.b;
+    const total = (D(m.b) - D(m.a)) / 864e5 + 1, done = (D(TODAY) - D(m.a)) / 864e5 + 1;
+    const on = targets(m).filter((sc) => hasOri(m, sc.o));
+    const skip = targets(m).filter((sc) => !hasOri(m, sc.o));
+    const scr = (o) => m.kind === "text" ? `<div class="nxin-scr ${o} slide">${m.name}</div>`
+      : !hasOri(m, o) ? `<div class="nxin-scr ${o} miss">ไม่มีไฟล์<br>${o === "p" ? "แนวตั้ง" : "แนวนอน"}</div>`
+      : `<div class="nxin-scr ${o}" style="${thumb(m)}"></div>`;
+    // เวลาฉาย: วันในสัปดาห์ จ.→อา. + กฎรายวันที่ (date)
+    const wkRows = [1, 2, 3, 4, 5, 6, 0].map((x) => {
+      const rs = (m.sched || []).filter((r) => r.days && r.days.includes(x));
+      return `<span>${DOW[x]}</span>${rs.length ? `<b>${rs.map((r) => `${r.from}–${r.to}`).join(", ")}</b>` : `<em>ไม่ฉาย</em>`}`;
+    }).join("");
+    const dated = (m.sched || []).filter((r) => r.date);
+    const schedHtml = m.sched ? `
+      <div class="nxin-sec">
+        <div class="nxin-k">เวลาฉาย · ${ruleText(m)}</div>
+        ${m.sched.some((r) => r.days) ? `<div class="nxin-wk">${wkRows}</div>` : ""}
+        ${dated.length ? `<div class="nxin-wk">${dated.map((r) => `<span style="grid-column:1/-1;color:var(--nx-text)">เฉพาะ ${thd(r.date)} <b>${r.from}–${r.to}</b></span>`).join("")}</div>` : ""}
+        <div class="nxin-v"><small>ในช่วงเวลานี้จอเล่นสื่อตั้งเวลาแทนสื่อทั่วไป · นอกช่วงนี้สื่อนี้ไม่ขึ้นจอ</small></div>
+      </div>` : `
+      <div class="nxin-sec"><div class="nxin-k">เวลาฉาย</div><div class="nxin-v">ทั้งวันตามเวลาเปิดของสาขา<small>ถ้ามีสื่อตั้งเวลาในช่วงไหน สื่อนี้หยุดให้ก่อน</small></div></div>`;
+    $("#ins").innerHTML = `
+      <div class="nxin-hd"><div>
+        <span class="nxin-st${on.length === 0 ? " bad" : live ? "" : " wait"}"><i></i>${on.length === 0 ? "ไม่ขึ้นจอไหนเลย" : live ? `ออกอากาศอยู่ · วันที่ ${done} จาก ${total}` : TODAY < m.a ? `เริ่ม ${thd(m.a)}` : "หยุดแล้ว"}</span>
+        <h3>${m.name}</h3></div>
+        <button type="button" class="nxin-x" id="inx" aria-label="ปิดแผงควบคุม ${m.name}">${IC.x}</button></div>
+      <div class="nxin-stage"><figure>${scr("l")}แนวนอน</figure><figure>${scr("p")}แนวตั้ง</figure></div>
+      <div class="nxin-sec" style="border-top:0">
+        <div class="nxin-row"><div><div class="nxin-k">ชนิด</div><div class="nxin-v">${m.kl}</div></div><div><div class="nxin-k">แสดงครั้งละ</div><div class="nxin-v">${m.dur}${m.dur === "ค้างไว้" ? "<small>จอค้างที่สื่อนี้จนหมดช่วงวัน</small>" : ""}</div></div></div>
+      </div>
+      ${schedHtml}
+      <div class="nxin-sec">
+        <div class="nxin-k">ช่วงออกอากาศ · ${thd(m.a)} – ${thd(m.b)} (${total} วัน)</div>
+        <div class="nxin-tl" role="img" aria-label="เส้นเวลา 6 สัปดาห์ แสดงช่วงออกอากาศเทียบวันนี้"><span class="run" style="--c1:${m.c[0]};--c2:${m.c[1]};left:${pos(m.a)}%;width:${pos(add(m.b, 1)) - pos(m.a)}%"></span><span class="now" style="left:${pos(TODAY)}%"></span></div>
+        <div class="nxin-tlx"><span>${thd(span0)}</span><span>วันนี้ ${thd(TODAY)}</span><span>${thd(span1)}</span></div>
+      </div>
+      <div class="nxin-sec">
+        <div class="nxin-k">เล่นบน ${on.length} จอ</div>
+        ${on.length ? `<div class="nxin-chips">${on.map((sc) => `<span>${sc.name}</span>`).join("")}</div>` : ""}
+        ${on.length === 0 ? `<div class="nxin-crit"><b>สื่อนี้จะไม่ขึ้นจอไหนเลย</b>จอปลายทางทั้ง ${skip.length} จอเป็น${skip[0].o === "p" ? "แนวตั้ง" : "แนวนอน"} แต่สื่อนี้มีแค่ไฟล์${skip[0].o === "p" ? "แนวนอน" : "แนวตั้ง"} — กด "แก้ไข" เพื่อเพิ่มไฟล์อีกแนว</div>`
+          : skip.length ? `<div class="nxin-warn">ข้าม ${skip.map((s) => s.name).join(", ")} — ไม่มีไฟล์${skip[0].o === "p" ? "แนวตั้ง" : "แนวนอน"}</div>` : ""}
+      </div>
+      <div class="nxin-sec">
+        <div class="nxin-k">ลำดับการเล่น (ใช้ทุกจอ) · ลาก ⋮⋮ หรือโฟกัสแล้วกดลูกศรขึ้น/ลง</div>
+        <div class="nxin-ord" id="ord">${byOrder().map((x, i) => `<div class="nxin-o${x.id === m.id ? " me" : ""}" data-o="${x.id}"><button type="button" class="grip" data-g="${x.id}" aria-label="ย้ายลำดับการเล่นของ ${x.name} — ตอนนี้ลำดับที่ ${i + 1}">⋮⋮</button><span class="n">${i + 1}</span><span class="t" style="${thumb(x)}"></span><span class="nm">${x.name}${x.sched ? ` <span style="color:var(--nx-info)">⏱</span>` : ""}</span></div>`).join("")}</div>
+      </div>
+      <div class="nxin-ft"><button type="button" class="nxin-del">ลบสื่อ</button><span class="sp"></span><button type="button" class="nx-chip">หยุดออกอากาศ</button><button type="button" class="nxin-edit">แก้ไข</button></div>`;
+    if (open) $("#ins").classList.add("open");
+    $("#inx").onclick = () => $("#ins").classList.remove("open");
+    bindOrder();
+  }
+  // ลากเรียงลำดับด้วย pointer (เหมือน onGripDown/Move/Up ของหน้าจริง) + คีย์บอร์ด
+  function bindOrder() {
+    let drag = null;
+    const rows = () => [...document.querySelectorAll("#ord .nxin-o")];
+    const move = (id, to) => { const i = order.indexOf(id); order.splice(i, 1); order.splice(Math.max(0, Math.min(order.length, to)), 0, id); render(); ins(true); };
+    document.querySelectorAll("#ord .grip").forEach((g) => {
+      const id = +g.dataset.g;
+      g.onkeydown = (e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); move(id, order.indexOf(id) + (e.key === "ArrowUp" ? -1 : 1)); document.querySelector(`#ord [data-g="${id}"]`).focus(); } };
+      g.onpointerdown = (e) => { drag = { id, to: order.indexOf(id) }; g.setPointerCapture(e.pointerId); g.closest(".nxin-o").classList.add("drag"); };
+      g.onpointermove = (e) => {
+        if (!drag) return;
+        const rs = rows(); let to = rs.length;
+        for (let i = 0; i < rs.length; i++) { const r = rs[i].getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { to = i; break; } }
+        rs.forEach((r, i) => r.classList.toggle("over", i === to));
+        drag.to = to;
+      };
+      g.onpointerup = () => { if (!drag) return; const d = drag; drag = null; const from = order.indexOf(d.id); move(d.id, d.to > from ? d.to - 1 : d.to); };
+    });
+  }
+  document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("#v-wk").hidden = tab !== "wk"; $("#v-mo").hidden = tab !== "mo"; $("#v-wall").hidden = tab !== "wall";
+    $("#v-wk").style.display = tab === "wk" ? "grid" : "none";
+    render();
+  });
+  $("#prev").onclick = () => { wk0 = add(wk0, -7); week(); };
+  $("#next").onclick = () => { wk0 = add(wk0, 7); week(); };
+  $("#tod").onclick = () => { wk0 = "2026-10-26"; day = TODAY; week(); };
+  $("#q").oninput = (e) => { q = e.target.value.trim(); render(); };
+  function theme(t) {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.toggle("dark", t === "dark");
+    document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t)));
+  }
+  document.querySelectorAll("[data-th]").forEach((x) => x.addEventListener("click", () => theme(x.dataset.th)));
+  theme("dark");
+  if (location.hash === "#halloween") sel = 6;
+  week(); ins(location.hash === "#sheet");
+  if (location.hash === "#month") document.querySelector("[data-tab=mo]").click();
+})();
+</script>
