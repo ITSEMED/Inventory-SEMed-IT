@@ -30,7 +30,8 @@ import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { SlideThumb } from "./slide-canvas";
 import { SlideEditor } from "./slide-editor";
 
-export type UploadOpen = { mode: "new"; siteId?: number; week?: number } | { mode: "edit"; media: SignageMediaRow };
+/** ใหม่: siteId = ปลายทางเริ่มเป็นสาขานี้ · start = วันเริ่ม (กดช่องวันในผัง) · week = ลำดับสัปดาห์ของ weekStarts (กดช่องความครอบคลุม) */
+export type UploadOpen = { mode: "new"; siteId?: number; week?: number; start?: string } | { mode: "edit"; media: SignageMediaRow };
 
 type SlotKey = "land" | "port";
 type Slot = {
@@ -158,7 +159,7 @@ export function SignageUploadDialog({
       const pre = open.siteId !== undefined;
       setMode(pre ? "sites" : "all"); setSiteIds(pre ? [open.siteId!] : []); setScreenIds([]);
       const w = open.week ?? 0;
-      setStart(w > 0 && weekStarts[w] ? weekStarts[w] : todayISO);
+      setStart(open.start && open.start >= todayISO ? open.start : w > 0 && weekStarts[w] ? weekStarts[w] : todayISO);
       setEnd("2w");
     }
   }, [open]);

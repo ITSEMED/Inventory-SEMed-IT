@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { mediaForScreen, type ScreenStatus } from "@/lib/signage/signage.pure";
 import type { SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
 import {
-  STATUS_LABEL, STATUS_ORDER, barRange, firstGap, hoursLabel, parseInfo, pct, shortBranch, toLite, weekLabels, weekPos,
+  STATUS_LABEL, STATUS_ORDER, firstGap, hoursLabel, parseInfo, pct, shortBranch, toLite, weekLabels, weekPos,
 } from "@/lib/signage/signage-view.pure";
 import { endBroadcast, endOverride, reorderMedia, startOverride } from "@/lib/actions/signage";
 import type { SignageBroadcastRow } from "@/lib/signage/signage-load";
@@ -16,10 +16,9 @@ import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SlideThumb } from "./slide-canvas";
 import { type BroadcastOpen, SignageBroadcastDialog } from "./signage-broadcast-dialog";
-import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, targetText, thumbVar, urlLabel, hm } from "./signage-shared";
-import { scheduleShort } from "@/lib/signage/schedule.pure";
+import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, thumbVar, urlLabel, hm } from "./signage-shared";
 import { SignageUploadDialog, type UploadOpen } from "./signage-upload-dialog";
-import { SignageMediaDialog } from "./signage-media-dialog";
+import { MediaPanel, PlanMonth, PlanWeek } from "./signage-plan";
 import { SignageScreenDialog } from "./signage-screen-dialog";
 import { SignagePairDialog } from "./signage-pair-dialog";
 import { SignageSiteDialog } from "./signage-site-dialog";
@@ -35,7 +34,7 @@ import "./nx-signage.css";
  * ตรรกะล้วน: lib/signage/signage-view.pure.ts · สถานะจอคิดฝั่ง server (signage-load.ts) ที่นี่แค่แสดง
  */
 
-type Tab = "plan" | "wall";
+type Tab = "week" | "month" | "wall";
 type GuestChoice = "30" | "120" | "eod" | "manual";
 const GUEST_CHOICES: { v: GuestChoice; label: string }[] = [
   { v: "30", label: "30 นาที" }, { v: "120", label: "2 ชั่วโมง" }, { v: "eod", label: "ถึงสิ้นเวลาทำการ" }, { v: "manual", label: "จนกว่าจะกดปิด" },
@@ -44,9 +43,8 @@ const CHOICE_SHORT: Record<GuestChoice, string> = { "30": "30 นาที", "12
 
 export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCan }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("plan");
+  const [tab, setTab] = useState<Tab>("week");
   const [filter, setFilter] = useState<ScreenStatus | null>(null);
-  const [newId, setNewId] = useState<number | null>(null);
   const [upload, setUpload] = useState<UploadOpen | null>(null);
   const [mediaId, setMediaId] = useState<number | null>(null);
   const [screenId, setScreenId] = useState<number | null>(null);
@@ -63,13 +61,14 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
   const lite = useMemo(() => data.media.map(toLite), [data.media]);
   const screenById = useMemo(() => new Map(data.screens.map((s) => [s.id, s])), [data.screens]);
 
-  // ── ผัง: สื่อที่มีช่วงอยู่ในหน้าต่าง 11 สัปดาห์ · ลำดับแถว = ลำดับการเล่น (ลาก ⋮⋮ เพื่อเรียง)
-  const visible = useMemo(() => data.media.filter((m) => barRange(m.startsOn, m.endsOn, ws0, W).visible), [data.media, ws0, W]);
-  const visKey = visible.map((m) => m.id).join(",");
-  const [order, setOrder] = useState<number[]>(() => visible.map((m) => m.id));
-  useEffect(() => { setOrder(visKey ? visKey.split(",").map(Number) : []); }, [visKey]);
+  // ── ลำดับการเล่น: สื่อที่ยังไม่หมดอายุ (ลากเรียงในแผงควบคุม) · ผัง/ปฏิทินใช้ลำดับเดียวกัน + สื่อที่หมดแล้วต่อท้าย (ดูสัปดาห์ย้อนหลัง)
   const mediaById = useMemo(() => new Map(data.media.map((m) => [m.id, m])), [data.media]);
-  const rows = order.map((id) => mediaById.get(id)).filter((m): m is SignageMediaRow => !!m);
+  const liveKey = data.media.filter((m) => m.endsOn === null || m.endsOn >= data.todayISO).map((m) => m.id).join(",");
+  const [order, setOrder] = useState<number[]>(() => (liveKey ? liveKey.split(",").map(Number) : []));
+  useEffect(() => { setOrder(liveKey ? liveKey.split(",").map(Number) : []); }, [liveKey]);
+  const liveRows = order.map((id) => mediaById.get(id)).filter((m): m is SignageMediaRow => !!m);
+  const ordered = useMemo(() => [...liveRows, ...data.media.filter((m) => !order.includes(m.id))], [liveRows, data.media, order]);
+  const [q, setQ] = useState("");
 
   const cnt = data.counts;
   const playing = cnt.on + cnt.guest;
@@ -82,11 +81,6 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
     setTab("wall");
   }
   const done = () => router.refresh();
-
-  // ── ลากเรียงลำดับ (เมาส์/นิ้วด้วย pointer events · คีย์บอร์ดด้วยลูกศรขึ้น/ลงที่ปุ่ม ⋮⋮)
-  const ganttRef = useRef<HTMLDivElement>(null);
-  const [dragId, setDragId] = useState<number | null>(null);
-  const dragStart = useRef<number[] | null>(null);
   async function saveOrder(next: number[], prev: number[]) {
     if (next.join(",") === prev.join(",")) return;
     const hidden = data.media.filter((m) => !next.includes(m.id)).map((m) => m.id);
@@ -95,79 +89,11 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
     toast.success("บันทึกลำดับการเล่นแล้ว");
     done();
   }
-  // ref คู่กับ state: pointerup อาจมาก่อน React render ลำดับใหม่ (ลากเร็ว) → อ่านจาก state ใน closure จะได้ลำดับเก่าแล้วไม่บันทึก
-  const dragRef = useRef<number | null>(null);
-  const liveOrder = useRef<number[]>(order);
-  function onGripDown(e: React.PointerEvent<HTMLButtonElement>, id: number) {
-    if (!can.update || e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStart.current = order;
-    liveOrder.current = order;
-    dragRef.current = id;
-    setDragId(id);
-  }
-  function onGripMove(e: React.PointerEvent<HTMLButtonElement>) {
-    const id = dragRef.current;
-    if (id === null || !ganttRef.current) return;
-    const els = [...ganttRef.current.querySelectorAll<HTMLElement>("[data-mid]")];
-    let idx = els.length - 1;
-    for (let i = 0; i < els.length; i++) {
-      const r = els[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) { idx = i; break; }
-    }
-    const o = liveOrder.current;
-    const from = o.indexOf(id);
-    if (from < 0 || from === idx) return;
-    const n = o.filter((x) => x !== id);
-    n.splice(idx, 0, id);
-    liveOrder.current = n;
-    setOrder(n);
-  }
-  function onGripUp() {
-    if (dragRef.current === null) return;
-    const prev = dragStart.current ?? order;
-    dragRef.current = null;
-    setDragId(null);
-    dragStart.current = null;
-    void saveOrder(liveOrder.current, prev);
-  }
-  function onGripKey(e: React.KeyboardEvent<HTMLButtonElement>, id: number) {
-    if (!can.update || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-    e.preventDefault();
-    const from = order.indexOf(id);
-    const to = e.key === "ArrowUp" ? from - 1 : from + 1;
-    if (from < 0 || to < 0 || to >= order.length) return;
-    const n = [...order];
-    [n[from], n[to]] = [n[to], n[from]];
-    // กดรัว ๆ = ส่งครั้งเดียวหลังหยุดกด ~600ms (เทียบกับลำดับก่อนเริ่มกดชุดนั้น) · โฟกัสตามปุ่มของแถวที่ย้าย
-    if (keyPrev.current === null) keyPrev.current = order;
-    setOrder(n);
-    setFocusId(id);
-    if (keyTimer.current) clearTimeout(keyTimer.current);
-    keyPending.current = n;
-    keyTimer.current = setTimeout(flushKeyOrder, 600);
-  }
-  /** ส่งลำดับที่ค้างจากการกดลูกศร (เรียกเมื่อครบ 600ms หรือเมื่อออกจากหน้าก่อนครบ — ไม่ทิ้งลำดับที่ย้ายไว้) */
-  function flushKeyOrder() {
-    if (keyTimer.current) clearTimeout(keyTimer.current);
-    const next = keyPending.current;
-    const prev = keyPrev.current ?? next;
-    keyTimer.current = null; keyPending.current = null; keyPrev.current = null;
-    if (next && prev) void saveOrder(next, prev);
-  }
-  const flushRef = useRef(flushKeyOrder);
-  useEffect(() => { flushRef.current = flushKeyOrder; });
-  const keyPending = useRef<number[] | null>(null);
-  const keyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keyPrev = useRef<number[] | null>(null);
-  const [focusId, setFocusId] = useState<number | null>(null);
-  useEffect(() => {
-    if (focusId === null) return;
-    ganttRef.current?.querySelector<HTMLButtonElement>(`[data-mid="${focusId}"] .nxsn-grip`)?.focus();
-    setFocusId(null); // โฟกัสครั้งเดียว — การเปลี่ยนลำดับครั้งหลัง (ลาก/รีเฟรช) ต้องไม่ดึงโฟกัสกลับมา
-  }, [order, focusId]);
-  // ออกจากหน้าระหว่างรอหน่วง: ส่งลำดับที่ค้างทันที (ไม่รอผล) แทนการทิ้ง
-  useEffect(() => () => { if (keyTimer.current) flushRef.current(); }, []);
+  /** ลงสื่อใหม่เริ่มวันที่เลือก (กดช่องว่างของจอ = ปลายทางเป็นสาขาของจอนั้น) */
+  const addFrom = (startISO: string, siteId?: number) => {
+    if (!can.create) { toast.info("ไม่มีสิทธิ์ลงสื่อ"); return; }
+    setUpload({ mode: "new", start: startISO < data.todayISO ? data.todayISO : startISO, ...(siteId !== undefined ? { siteId } : {}) });
+  };
 
   // ── ความครอบคลุม + ช่องว่างข้างหน้า
   const fromWeek = Math.ceil(today);
@@ -197,13 +123,14 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
   }
 
   const care = data.screens.filter((s) => s.status === "down" || s.status === "box" || s.status === "empty");
-  const boxNote = tab === "plan"
-    ? "ลำดับแถว = ลำดับการเล่น (ลาก ⋮⋮) · กดแถบเพื่อดู/แก้"
+  const boxNote = tab === "week" ? "กดสื่อในช่องเพื่อดู/แก้ · ลำดับการเล่นอยู่ในแผงควบคุม"
+    : tab === "month" ? "กดแถบเพื่อดู/แก้ · กด + ในช่องวันเพื่อลงสื่อเริ่มวันนั้น"
     : filter ? `เฉพาะ "${STATUS_LABEL[filter]}" · กดชิปเดิมเพื่อดูทั้งหมด` : "กดจอเพื่อดูรายละเอียด";
 
   const openSite = siteId !== null ? data.branches.find((b) => b.id === siteId) ?? null : null;
   const openScreen = screenId !== null ? screenById.get(screenId) ?? null : null;
   const openMedia = mediaId !== null ? mediaById.get(mediaId) ?? null : null;
+  const planProps = { data, ordered, sel: mediaId, q, can, onPick: setMediaId, onAdd: addFrom, onScreen: setScreenId };
 
   return (
     <div className="nxsn nx-enter">
@@ -234,56 +161,24 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
         <section className="nxsn-card nxsn-box" aria-label="ผังออกอากาศและจอ">
           <div className="nxsn-head">
             <div className="nx-seg" role="group" aria-label="มุมมอง">
-              <button type="button" aria-pressed={tab === "plan"} onClick={() => setTab("plan")}>ผังออกอากาศ</button>
+              <button type="button" aria-pressed={tab === "week"} onClick={() => setTab("week")}>รายสัปดาห์</button>
+              <button type="button" aria-pressed={tab === "month"} onClick={() => setTab("month")}>ปฏิทินเดือน</button>
               <button type="button" aria-pressed={tab === "wall"} onClick={() => setTab("wall")}>จอทั้งหมด {cnt.total}</button>
             </div>
             <p>{boxNote}</p>
+            {tab !== "wall" && (
+              <label className="nxpg-find">
+                <svg className="nxpg-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นชื่อสื่อ" aria-label="ค้นชื่อสื่อในผัง" />
+              </label>
+            )}
           </div>
 
-          {tab === "plan" ? (
+          {tab === "month" ? (
+            <PlanMonth {...planProps} />
+          ) : tab === "week" ? (
             <div className="nxsn-box">
-              <div className="nxsn-gantt" ref={ganttRef}>
-                <div className="nxsn-gr hd">
-                  <span />
-                  <div className="nxsn-weeks">
-                    {labels.map((l, j) => <span key={j} className={`wl${l.mo ? " mo" : ""}`}>{l.short}</span>)}
-                    <span className="nxsn-today" style={{ left: pct(today, W) }}><span>วันนี้</span></span>
-                  </div>
-                </div>
-                {rows.length === 0 && <p className="nxsn-foot" style={{ padding: "14px 0" }}>ยังไม่มีสื่อในช่วง {W} สัปดาห์นี้ — กด &quot;ลงสื่อใหม่&quot; หรือกดช่องลายส้มด้านล่าง</p>}
-                {rows.map((m) => {
-                  const r = barRange(m.startsOn, m.endsOn, ws0, W);
-                  const hasLand = m.kind === "web" || m.landPath !== null, hasPort = m.kind === "web" || m.portPath !== null;
-                  const col = mediaColors(m.id);
-                  const tv = thumbVar(m);
-                  return (
-                    <div key={m.id} className={`nxsn-gr${dragId === m.id ? " drag" : ""}`} data-mid={m.id}>
-                      <div className="nxsn-gn">
-                        <button
-                          type="button" className="nxsn-grip" disabled={!can.update}
-                          title="ลากเพื่อเรียงลำดับการเล่น (หรือกดลูกศรขึ้น/ลง)" aria-label={`ย้ายลำดับการเล่นของ ${m.name} — กดลูกศรขึ้นหรือลง`}
-                          onPointerDown={(e) => onGripDown(e, m.id)} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp}
-                          onKeyDown={(e) => onGripKey(e, m.id)}
-                        >⋮⋮</button>
-                        <span className="nxsn-ori" aria-hidden="true">
-                          <i className={`l${hasLand ? (tv ? " img" : "") : " miss"}`} style={hasLand && tv ? tv : col} />
-                          <i className={`p${hasPort ? (tv ? " img" : "") : " miss"}`} style={hasPort && tv ? tv : col} />
-                        </span>
-                        <span title={m.name}><b>{m.name}</b><em>{m.schedule && <><i className="nxsn-clock">⏱ {scheduleShort(m.schedule)}</i> · </>}{targetText(m, data)}</em></span>
-                      </div>
-                      <div className="nxsn-track">
-                        {data.weekStarts.map((_, j) => <i key={j} className="gl" style={{ left: pct(j, W) }} />)}
-                        <span className="nxsn-today" style={{ left: pct(today, W) }} />
-                        <button
-                          type="button" className={`nxsn-bar${r.openEnd ? " open-end" : ""}${newId === m.id ? " new" : ""}`}
-                          style={{ ...col, left: pct(Math.max(0, r.a), W), width: `calc(${pct(Math.min(W, r.b) - Math.max(0, r.a), W)} - 3px)` }}
-                          aria-label={`${m.name} — ดูรายละเอียด`} onClick={() => setMediaId(m.id)}
-                        ><span className="n">{m.name}</span></button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <PlanWeek {...planProps} />
               <button type="button" className="nx-chip" style={{ justifySelf: "start" }} onClick={() => setHistOpen(true)}>ประวัติการออกอากาศ</button>
               <div className="nxsn-head" style={{ marginTop: 4 }}>
                 <h2>ความครอบคลุมรายสาขา</h2>
@@ -374,10 +269,11 @@ export function NxSignage({ data, can }: { data: SignagePageData; can: SignageCa
 
       <SignageUploadDialog
         open={upload} data={data} onClose={() => setUpload(null)}
-        onSaved={(id, created) => { setUpload(null); setMediaId(null); setTab("plan"); if (created) setNewId(id); done(); }}
+        onSaved={(id) => { setUpload(null); setTab((t) => (t === "wall" ? "week" : t)); setMediaId(id || null); done(); }}
       />
-      <SignageMediaDialog
-        media={openMedia} data={data} can={can} onClose={() => setMediaId(null)}
+      <MediaPanel
+        media={openMedia} data={data} can={can} order={liveRows} onOrderLocal={setOrder} onOrderCommit={(n, p) => void saveOrder(n, p)}
+        onPick={setMediaId} onClose={() => setMediaId(null)}
         onEdit={(m) => { setMediaId(null); setUpload({ mode: "edit", media: m }); }} onDone={() => { setMediaId(null); done(); }}
       />
       <SignageScreenDialog
