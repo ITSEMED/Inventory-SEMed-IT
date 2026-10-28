@@ -43,6 +43,8 @@ export function resolveHours(
 
 export type MediaRow = {
   id: number; kind: string; landPath: string | null; portPath: string | null;
+  /** ไฟล์แนวเดียวเล่นบนจออีกแนวแบบมีขอบดำ (ไม่ส่ง = false) */
+  letterbox?: boolean;
   startsOn: Date; endsOn: Date | null; targetMode: string; sortOrder: number;
   targets: { siteId: number | null; screenId: number | null }[];
 };
@@ -58,8 +60,8 @@ export function toMediaLite(r: MediaRow): MediaLite {
   return {
     id: r.id,
     kind: r.kind === "web" || r.kind === "text" ? r.kind : "file",
-    hasLand: anyOri || r.landPath !== null,
-    hasPort: anyOri || r.portPath !== null,
+    hasLand: anyOri || r.landPath !== null || (!!r.letterbox && r.portPath !== null),
+    hasPort: anyOri || r.portPath !== null || (!!r.letterbox && r.landPath !== null),
     startsOn: dateOnly(r.startsOn),
     endsOn: r.endsOn ? dateOnly(r.endsOn) : null,
     targetMode: r.targetMode as MediaLite["targetMode"],
@@ -84,6 +86,7 @@ export type ManifestMediaRow = {
   id: number; name: string; kind: string; url: string | null; durationSec: number | null; repeatCount: number; schedule: unknown;
   landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
   doc?: unknown;
+  letterbox?: boolean;
 };
 
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
@@ -96,9 +99,11 @@ export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation
   if (m.kind === "web") {
     return { id: m.id, kind: "web", path: null, webUrl: m.url, durationSec: m.durationSec, name: m.name, repeat: 1, schedule: parseSchedule(m.schedule) };
   }
-  const port = isPortrait(orientation);
-  const path = port ? m.portPath : m.landPath;
-  const meta = (port ? m.portMeta : m.landMeta) as { mime?: string } | null;
+  // ไม่มีไฟล์แนวของจอ + letterbox = ใช้ไฟล์อีกแนว (หน้าเล่นวาดแบบ object-fit: contain บนพื้นดำอยู่แล้ว → มีขอบดำเอง)
+  const own = isPortrait(orientation) ? "port" : "land";
+  const use = (own === "port" ? m.portPath : m.landPath) === null && m.letterbox ? (own === "port" ? "land" : "port") : own;
+  const path = use === "port" ? m.portPath : m.landPath;
+  const meta = (use === "port" ? m.portMeta : m.landMeta) as { mime?: string } | null;
   const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
   const repeat = kind === "video" ? Math.max(1, m.repeatCount) : 1;
   return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat, schedule: parseSchedule(m.schedule) };

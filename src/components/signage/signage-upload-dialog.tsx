@@ -93,6 +93,8 @@ export function SignageUploadDialog({
   const [nameTouched, setNameTouched] = useState(false);
   const [dur, setDur] = useState("10");
   const [rep, setRep] = useState("1");
+  /** ไฟล์แนวเดียว → เล่นบนจออีกแนวแบบมีขอบดำ (ผู้ใช้ตกลง 2569-10-28 · ค่าเริ่มต้นของสื่อใหม่ = เปิด) */
+  const [letterbox, setLetterbox] = useState(true);
   const [url, setUrl] = useState("");
   const [tried, setTried] = useState(false);
   const [mode, setMode] = useState<Mode>("all");
@@ -147,11 +149,12 @@ export function SignageUploadDialog({
       setName(m.name); setNameTouched(true);
       setDur(m.durationSec ? String(m.durationSec) : "hold");
       setRep(String(m.repeatCount || 1));
+      setLetterbox(m.letterbox);
       setUrl(m.url ?? "");
       setMode(m.targetMode); setSiteIds(m.siteIds); setScreenIds(m.screenIds);
       setStart(m.startsOn); setEnd("keep");
     } else {
-      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setRep("1"); setUrl("");
+      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setRep("1"); setUrl(""); setLetterbox(true);
       const pre = open.siteId !== undefined;
       setMode(pre ? "sites" : "all"); setSiteIds(pre ? [open.siteId!] : []); setScreenIds([]);
       const w = open.week ?? 0;
@@ -299,7 +302,13 @@ export function SignageUploadDialog({
   const allSiteIds = data.branches.map((b) => b.id);
   const targetSiteIds = mode === "all" ? allSiteIds : mode === "sites" ? siteIds
     : [...new Set(data.screens.filter((s) => screenIds.includes(s.id)).map((s) => s.siteId))];
-  const pc = playCount({ kind, hasLand: !isFile || lOk, hasPort: !isFile || pOk, targetMode: mode, siteIds, screenIds }, data.screens);
+  // แนวเดียว = มีไฟล์แค่แนวนอนหรือแค่แนวตั้ง (โหมดหลายไฟล์: ทุกชิ้นเป็นแนวเดียวเสมอ แต่ละชิ้นเป็นสื่อแยก)
+  const oneOri = isFile && lOk !== pOk;
+  const boxed = oneOri && letterbox;
+  const pc = playCount({ kind, hasLand: !isFile || lOk || boxed, hasPort: !isFile || pOk || boxed, targetMode: mode, siteIds, screenIds }, data.screens);
+  const otherN = oneOri ? (lOk ? playCount({ kind, hasLand: true, hasPort: false, targetMode: mode, siteIds, screenIds }, data.screens).port
+    : playCount({ kind, hasLand: false, hasPort: true, targetMode: mode, siteIds, screenIds }, data.screens).land) : 0;
+  const otherLabel = lOk ? "แนวตั้ง" : "แนวนอน";
   const fill = gapFill(data.branches, targetSiteIds, start, endISO, data.weekStarts)
     .map((id) => shortBranch(data.branches.find((b) => b.id === id)?.name ?? ""));
   const bar = barRange(start, endISO, ws0, W);
@@ -365,6 +374,7 @@ export function SignageUploadDialog({
       doc: kind === "text" ? doc ?? undefined : undefined,
       repeatCount: isFile && isVideo ? repN : 1,
       thumbPath: isFile ? thumbPath : null,
+      letterbox: isFile && letterbox,
     };
   }
   function batchInput(it: BatchItem) {
@@ -374,7 +384,8 @@ export function SignageUploadDialog({
       ...shared(), name: it.title, kind: "file" as const,
       landPath: land ? it.path ?? undefined : undefined, portPath: land ? undefined : it.path ?? undefined,
       landMeta: land ? it.meta ?? undefined : undefined, portMeta: land ? undefined : it.meta ?? undefined,
-      repeatCount: video ? repN : 1, thumbPath: it.thumb ?? null,
+      // มีทั้งไฟล์แนวนอนและแนวตั้งในชุด = แต่ละจอมีไฟล์ตรงแนวอยู่แล้ว ไม่ต้องขอบดำ
+      repeatCount: video ? repN : 1, thumbPath: it.thumb ?? null, letterbox: letterbox && lOk !== pOk,
     };
   }
 
@@ -433,6 +444,12 @@ export function SignageUploadDialog({
     if (isFile && (slots.land?.state === "up" || slots.port?.state === "up")) fe = { ...fe, file: "รอให้อัปโหลดเสร็จก่อน" };
     setErrors(fe);
     if (Object.keys(fe).length) { focusFirstError(fe, { summaryRef }); return; }
+    // ไม่ขึ้นจอไหนเลย (เช่น คลิปแนวตั้งอย่างเดียว ส่งไปจอแนวนอนทั้งหมด แล้วปิดขอบดำ) — ถามก่อน ไม่ปล่อยให้ "ลงแล้วไม่มีอะไรเกิดขึ้น"
+    if (pc.total > 0 && pc.plays === 0 && !(await confirm({
+      title: "สื่อนี้จะไม่ขึ้นจอไหนเลย",
+      description: `จอปลายทางทั้ง ${pc.total} จอเป็น${otherLabel} แต่สื่อนี้ไม่มีไฟล์${otherLabel} และปิด "เล่นแบบมีขอบดำ" ไว้ — บันทึกต่อหรือกลับไปแก้?`,
+      confirmLabel: "บันทึกต่อ", cancelLabel: "กลับไปแก้",
+    }))) return;
     setSaving(true);
     const r = editing ? await updateMedia(editing.id, input) : await createMedia(input);
     setSaving(false);
@@ -849,8 +866,16 @@ export function SignageUploadDialog({
                 <ul className="nxsn-res">
                   <li><span><b>เล่นบน {pc.plays} จอ</b>{pc.total ? ` จาก ${pc.total} จอในปลายทาง` : ""}</span></li>
                   {batch && lOk && pOk && <li>ไฟล์แนวนอนขึ้นเฉพาะจอแนวนอน · ไฟล์แนวตั้งขึ้นเฉพาะจอแนวตั้ง</li>}
-                  {isFile && lOk && !pOk && pc.port > 0 && <li className="warn">ข้ามจอแนวตั้ง {pc.port} จอ — ยังไม่มีไฟล์แนวตั้ง</li>}
-                  {isFile && pOk && !lOk && pc.land > 0 && <li className="warn">ข้ามจอแนวนอน {pc.land} จอ — ยังไม่มีไฟล์แนวนอน</li>}
+                  {oneOri && otherN > 0 && (
+                    <li className={boxed ? "ok" : pc.plays === 0 ? "crit" : "warn"}>
+                      {boxed
+                        ? `จอ${otherLabel} ${otherN} จอเล่นไฟล์นี้แบบมีขอบดำ`
+                        : pc.plays === 0 ? `สื่อนี้จะไม่ขึ้นจอไหนเลย — จอปลายทางทั้ง ${otherN} จอเป็น${otherLabel}` : `ข้ามจอ${otherLabel} ${otherN} จอ — ไม่มีไฟล์${otherLabel}`}
+                      <button type="button" className="nxsn-pick" onClick={() => { touch(); setLetterbox((v) => !v); }}>
+                        {letterbox ? "ไม่เอาขอบดำ — ข้ามจอนั้น" : "เล่นแบบมีขอบดำ"}
+                      </button>
+                    </li>
+                  )}
                   {fill.length > 0 && <li className="ok">เติมช่วงว่างของ {fill.join(" · ")}</li>}
                   <li>{endISO === null ? "ไม่มีวันหมดอายุ" : `หมดอายุหลัง ${thShortDate(endISO)} แล้วหลุดจากจอเอง และไฟล์ถูกลบ (เหลือแค่ชื่อในประวัติ)`}</li>
                   {isFile && newBytes > 0 && <li>ใช้พื้นที่ {mbLabel(newBytes)}</li>}

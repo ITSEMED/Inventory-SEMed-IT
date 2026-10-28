@@ -28,6 +28,9 @@ export function SignageMediaDialog({
   const m = media;
   const lite = m ? toLite(m) : null;
   const pc = lite ? playCount(lite, data.screens) : null;
+  // จอที่ไม่มีไฟล์แนวของตัวเองแต่เล่นแบบมีขอบดำ = จำนวนที่จะถูกข้ามถ้าปิดขอบดำ
+  const raw = m?.letterbox ? playCount(toLite({ ...m, letterbox: false }), data.screens) : null;
+  const boxed = raw ? raw.skipLand + raw.skipPort : 0;
   const ended = !!m?.endsOn && m.endsOn < data.todayISO;
   const notStarted = !!m && m.startsOn > data.todayISO;
 
@@ -103,6 +106,8 @@ export function SignageMediaDialog({
                 <dt>เล่นบน</dt>
                 <dd>
                   {pc.plays} จอ
+                  {boxed > 0 && <span> · {boxed} จอ{raw!.skipPort ? "แนวตั้ง" : "แนวนอน"}เล่นแบบมีขอบดำ</span>}
+                  {pc.total > 0 && pc.plays === 0 && <span style={{ color: "var(--nx-crit)" }}> · ไม่ขึ้นจอไหนเลย</span>}
                   {pc.skipPort > 0 && <span style={{ color: "var(--nx-warn)" }}> · ข้าม {pc.skipPort} จอแนวตั้ง เพราะไม่มีไฟล์แนวนั้น</span>}
                   {pc.skipLand > 0 && <span style={{ color: "var(--nx-warn)" }}> · ข้าม {pc.skipLand} จอแนวนอน เพราะไม่มีไฟล์แนวนั้น</span>}
                 </dd>

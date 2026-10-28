@@ -129,3 +129,20 @@ test("toManifestItemBase: เอกสารที่เก็บไว้แต
   const it = toManifestItemBase({ id: 9, name: "t", kind: "text", url: null, durationSec: 15, repeatCount: 1, schedule: null, landPath: null, portPath: null, landMeta: null, portMeta: null, doc: bad }, "land");
   assert.equal(it.doc, null);
 });
+
+test("letterbox: ไฟล์แนวเดียวขึ้นจออีกแนวด้วยไฟล์เดิม (ทีวีวาดขอบดำเอง) · ไม่ตั้ง = ข้ามจอนั้นเหมือนเดิม", () => {
+  const m = {
+    id: 7, name: "h", kind: "file", url: null, durationSec: 30, repeatCount: 1, schedule: null,
+    landPath: null, portPath: "p.mp4", landMeta: null, portMeta: { mime: "video/mp4" },
+  };
+  assert.equal(toManifestItemBase(m, "land").path, null);
+  const lb = toManifestItemBase({ ...m, letterbox: true }, "land");
+  assert.deepEqual([lb.path, lb.kind], ["p.mp4", "video"]);
+  assert.equal(toManifestItemBase({ ...m, letterbox: true }, "port_right").path, "p.mp4");
+  const base = { id: 7, kind: "file", startsOn: new Date("2026-10-15T00:00:00Z"), endsOn: null, targetMode: "all", sortOrder: 1, targets: [] };
+  const off = toMediaLite({ ...base, landPath: null, portPath: "p.mp4" });
+  const on = toMediaLite({ ...base, landPath: null, portPath: "p.mp4", letterbox: true });
+  assert.deepEqual([off.hasLand, off.hasPort, on.hasLand, on.hasPort], [false, true, true, true]);
+  // ไม่มีไฟล์เลย letterbox ก็ไม่ช่วย
+  assert.deepEqual([toMediaLite({ ...base, landPath: null, portPath: null, letterbox: true }).hasLand], [false]);
+});

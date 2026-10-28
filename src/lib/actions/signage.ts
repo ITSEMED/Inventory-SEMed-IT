@@ -37,6 +37,8 @@ type MediaInput = {
   doc?: unknown;
   durationSec: number | null; repeatCount?: number; thumbPath?: string | null; schedule?: Schedule | null; startsOn: string; endsOn: string | null;
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
+  /** ไฟล์แนวเดียว: เล่นบนจออีกแนวแบบมีขอบดำ (มีไฟล์ครบสองแนว = ไม่มีผล เก็บ false) */
+  letterbox?: boolean;
 };
 
 const MEDIA_PREFIX = "signage/media/";
@@ -323,7 +325,7 @@ async function prepareMedia(
 ): Promise<{ error: Result } | { data: {
   name: string; kind: string; landPath: string | null; portPath: string | null;
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
-  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null;
+  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null; letterbox: boolean;
   schedule: Prisma.InputJsonValue | typeof Prisma.DbNull; startsOn: Date; endsOn: Date | null; targetMode: string;
   doc: Prisma.InputJsonValue | typeof Prisma.DbNull; docPaths: string[];
   targetRows: { siteId: number | null; screenId: number | null }[];
@@ -389,6 +391,7 @@ async function prepareMedia(
       portMeta: web ? Prisma.DbNull : metaJson(input.portMeta, input.portPath),
       url: input.kind === "web" ? (input.url ?? "").trim() : null,
       durationSec, repeatCount, thumbPath,
+      letterbox: !web && !!input.letterbox && !input.landPath !== !input.portPath,
       // validateMediaInput ตรวจแล้ว · parse ซ้ำเพื่อเก็บเฉพาะฟิลด์ที่รู้จัก (กันข้อมูลแปลกปลอมจาก client)
       schedule: (parseSchedule(input.schedule) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
       startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,
@@ -681,7 +684,7 @@ async function prepareBroadcast(input: BroadcastInputLike): Promise<{ error: Res
     return { error: fail("ยังกรอกไม่ครบ", { targets: "มีจอที่ไม่ถูกต้อง" }) };
   }
   const mediaId = input.mediaId ?? null;
-  const media = mediaId === null ? null : await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { kind: true, landPath: true, portPath: true } });
+  const media = mediaId === null ? null : await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { kind: true, landPath: true, portPath: true, letterbox: true } });
   if (mediaId !== null && !media) return { error: fail("ยังกรอกไม่ครบ", { content: "ไม่พบสื่อที่เลือก" }) };
   const doc = mediaId === null ? parseSlideDoc(input.doc) : null;
 
@@ -690,7 +693,7 @@ async function prepareBroadcast(input: BroadcastInputLike): Promise<{ error: Res
   // สื่อไฟล์แนวเดียว: จอแนวตรงข้ามในปลายทางจะไม่ขึ้นประกาศ — ไม่ให้ประกาศ "บน N จอ" ทั้งที่บางจอเงียบ
   if (media) {
     const inTarget = screens.filter((s) => broadcastTargetsScreen({ targetMode: input.targetMode, siteIds, screenIds }, s));
-    const gap = broadcastOrientationGap({ kind: media.kind, hasLand: !!media.landPath, hasPort: !!media.portPath },
+    const gap = broadcastOrientationGap({ kind: media.kind, hasLand: !!media.landPath || (media.letterbox && !!media.portPath), hasPort: !!media.portPath || (media.letterbox && !!media.landPath) },
       inTarget.map((s) => ({ orientation: s.orientation as "land" | "port_right" | "port_left" })));
     if (gap > 0) return { error: fail("ยังกรอกไม่ครบ", { content: `สื่อนี้ไม่มีไฟล์แนว${media.landPath ? "ตั้ง" : "นอน"} — ${gap} จอในปลายทางจะไม่ขึ้นประกาศ เลือกสื่ออื่น พิมพ์ข้อความแทน หรือเลือกเฉพาะจอที่ตรงแนว` }) };
   }

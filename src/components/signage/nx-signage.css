@@ -191,7 +191,9 @@ button.nxsn-slot:hover, .nxsn-slot.over { background: rgb(var(--nx-w) / 0.04); }
 .nxsn-pvw span:nth-child(even) { visibility: hidden; }
 .nxsn-res { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
 .nxsn-res li { display: flex; gap: 8px; align-items: baseline; } .nxsn-res li::before { content: "•"; color: var(--nx-muted); }
-.nxsn-res .ok { color: var(--nx-ok); } .nxsn-res .warn { color: var(--nx-warn); } .nxsn-res b { font-weight: 500; }
+.nxsn-res .ok { color: var(--nx-ok); } .nxsn-res .warn { color: var(--nx-warn); }
+.nxsn-res .crit { color: var(--nx-crit); font-weight: 500; }
+.nxsn-res li:has(> .nxsn-pick) { display: grid; gap: 6px; justify-items: start; } .nxsn-res b { font-weight: 500; }
 .nxsn-acts-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .nxsn-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
 .nxsn-kv dt { color: var(--nx-soft); } .nxsn-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

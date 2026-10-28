@@ -118,14 +118,16 @@ export function daysLabel(days: number[]): string {
 export const WEEK_BUTTONS: { day: number; label: string }[] = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ day: d, label: TH_DAY[d] }));
 
 type MediaLikeRow = {
-  id: number; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null;
+  id: number; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null; letterbox?: boolean;
   startsOn: string; endsOn: string | null; targetMode: "all" | "sites" | "screens";
   siteIds: number[]; screenIds: number[]; sortOrder: number;
 };
 export function toLite(m: MediaLikeRow): MediaLite {
   const web = m.kind !== "file"; // เว็บ/สไลด์ข้อความขึ้นได้ทุกแนว
   return {
-    id: m.id, kind: m.kind, hasLand: web || m.landPath !== null, hasPort: web || m.portPath !== null,
+    id: m.id, kind: m.kind,
+    hasLand: web || m.landPath !== null || (!!m.letterbox && m.portPath !== null),
+    hasPort: web || m.portPath !== null || (!!m.letterbox && m.landPath !== null),
     startsOn: m.startsOn, endsOn: m.endsOn, targetMode: m.targetMode, siteIds: m.siteIds, screenIds: m.screenIds, sortOrder: m.sortOrder,
   };
 }
