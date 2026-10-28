@@ -1,0 +1,310 @@
+<title>จอประชาสัมพันธ์ — ปฏิทินออกอากาศ + หน้าต่างสื่อ (รอบปรับหน้าตา)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<style>
+/* mockup 2569-10-28: (1) แท็บ "ผังออกอากาศ" → ปฏิทินเดือนแบบตารางใหญ่ (แถบสื่อพาดข้ามวันแบบปฏิทินทั่วไป) + แท็บ "ลำดับการเล่น" แยกออกมา (ลาก ⋮⋮ แบบเดิม)
+   (2) หน้าต่างสื่อใหม่: เวทีแสดงภาพสองแนวตามสัดส่วนจริง + ป้ายสถานะ + ช่องข้อมูล 4 ช่อง (ช่วงวันมีแถบความคืบหน้า) + ปุ่มลบแยกซ้าย
+   (3) สไลด์ข้อความมี "ค้างไว้" · ข้อมูลสมมติทั้งหมด · CSS จริงของหน้าใส่ด้วย __CSS__ · ส่วนใหม่ใช้ตัวย่อ nxcal- / nxmd- */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1240px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 18px; container-type: inline-size; }
+.nasx .nxsn-head .nx-seg button { min-height: 44px; }
+.mk-h { margin: 6px 0 0; font-size: 13px; color: var(--nx-muted); }
+
+/* ── (1) ปฏิทินเดือน ── */
+.nxcal { display: grid; gap: 12px; }
+.nxcal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nxcal-nav h3 { margin: 0; font-size: 20px; font-weight: 500; min-width: 0; }
+.nxcal-nav .sp { flex: 1 1 auto; }
+.nasx .nxcal-nav .nx-chip, .nasx .nxcal-ib { min-height: 44px; min-width: 44px; }
+.nasx .nxcal-ib { display: inline-grid; place-items: center; border-radius: 999px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-text); font-size: 18px; }
+.nasx .nxcal-ib:hover { background: rgb(var(--nx-w) / 0.06); }
+.nxcal-lgd { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--nx-muted); }
+.nxcal-lgd i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.nxcal-grid { border: 1px solid var(--nx-line); border-radius: 16px; overflow: hidden; }
+.nxcal-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+.nxcal-dow span { padding: 8px 10px; font-size: 13px; color: var(--nx-muted); }
+.nxcal-wk { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 156px; border-bottom: 1px solid var(--nx-line); }
+.nxcal-wk:last-child { border-bottom: 0; }
+.nxcal-d { position: relative; min-width: 0; border-right: 1px solid var(--nx-line); padding: 6px 8px; }
+.nxcal-d:last-child { border-right: 0; }
+.nxcal-d.out { background: rgb(var(--nx-w) / 0.02); }
+.nxcal-d.out .dn { color: var(--nx-muted); opacity: 0.6; }
+.nxcal-d .dn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 999px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.nxcal-d.today .dn { background: var(--nx-info); color: #fff; font-weight: 600; }
+.nxcal-d.today { background: rgb(29 95 208 / 0.06); }
+.nxcal-d.past::after { content: ""; position: absolute; inset: 0; background: rgb(var(--nx-w) / 0.015); pointer-events: none; }
+/* ชั้นแถบ: วางทับทั้งแถวสัปดาห์ แถวละ 46px */
+.nxcal-bars { position: absolute; left: 0; right: 0; top: 42px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 46px; row-gap: 0; padding: 0 4px; pointer-events: none; }
+.nasx .nxcal-bar { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 44px; margin: 0 2px; padding: 0 10px 0 4px; border-radius: 10px; background: linear-gradient(100deg, var(--c1), var(--c2)); color: #fff; font-size: 13.5px; font-weight: 500; text-shadow: 0 1px 2px rgb(0 0 0 / 0.45); text-align: left; box-shadow: var(--nx-sh-btn); overflow: hidden; }
+.nasx .nxcal-bar.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.nasx .nxcal-bar.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.nasx .nxcal-bar:hover { filter: brightness(1.08); }
+.nxcal-bar .th { flex: none; width: 52px; height: 30px; border-radius: 6px; background: #050607 center / cover no-repeat; background-image: var(--thumb, none); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25); display: grid; place-items: center; font-size: 13px; color: #fff; overflow: hidden; }
+.nxcal-bar .th.slide { background: radial-gradient(120% 100% at 30% 20%, #2f7d4b, #0d3a1f); font-size: 13px; }
+.nxcal-bar .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxcal-bar .ck { flex: none; font-size: 13px; padding: 1px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.35); }
+.nasx .nxcal-more { pointer-events: auto; min-height: 44px; margin: 0 2px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--nx-line); background: transparent; color: var(--nx-soft); font-size: 13.5px; text-align: left; }
+.nasx .nxcal-add { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: var(--nx-muted); font-size: 20px; opacity: 0; }
+.nxcal-d:hover .nxcal-add, .nasx .nxcal-add:focus-visible { opacity: 1; }
+.nasx .nxcal-add:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+/* วันที่ไม่มีสื่อเลย: ลายส้ม + ปุ่มลงสื่อ */
+.nxcal-d.gap { background: repeating-linear-gradient(135deg, rgb(255 179 64 / 0.10) 0 8px, transparent 8px 16px); }
+.nasx .nxcal-gapbtn { position: absolute; left: 8px; right: 8px; bottom: 8px; min-height: 44px; border-radius: 10px; border: 1px dashed var(--nx-warn); background: transparent; color: var(--nx-warn); font-size: 13.5px; }
+/* จอแคบ: เปลี่ยนเป็นรายการรายวัน */
+.nxcal-agenda { display: none; }
+@container (max-width: 720px) {
+  .nxcal-grid { display: none; }
+  .nxcal-agenda { display: grid; gap: 8px; }
+}
+.nxcal-ad { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--nx-line); }
+.nxcal-ad .dt { display: grid; justify-items: center; align-content: start; font-size: 13px; color: var(--nx-muted); }
+.nxcal-ad .dt b { font-size: 22px; font-weight: 500; color: var(--nx-text); }
+.nxcal-ad.today .dt b { color: var(--nx-info); }
+.nxcal-ad .its { display: grid; gap: 6px; min-width: 0; }
+.nxcal-ad .nxcal-bar { margin: 0; }
+
+/* ── ลำดับการเล่น ── */
+.nxord { display: grid; gap: 0; }
+.nxord-r { display: grid; grid-template-columns: 44px 74px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--nx-line); }
+.nxord-r:last-child { border-bottom: 0; }
+.nasx .nxord-r .grip { min-height: 44px; border: 0; background: transparent; color: var(--nx-muted); font-size: 16px; cursor: grab; }
+.nxord-r .th { width: 74px; height: 42px; border-radius: 7px; background: linear-gradient(140deg, var(--c1), var(--c2)) center / cover; background-image: var(--thumb, linear-gradient(140deg, var(--c1), var(--c2))); }
+.nxord-r .nm { min-width: 0; display: grid; }
+.nxord-r .nm b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxord-r .nm em { font-style: normal; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxord-r .no { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── (2) หน้าต่างสื่อ ── */
+.mk-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(3px); overflow: auto; }
+.nxmd { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: 0 30px 80px rgb(0 0 0 / 0.45); display: grid; }
+.nxmd-hd { display: flex; align-items: flex-start; gap: 12px; padding: 22px 24px 14px; }
+.nxmd-hd > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; }
+.nxmd-hd h2 { margin: 0; font-size: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.nxmd-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxmd-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--nx-line); color: var(--nx-soft); }
+.nxmd-tag.live { border-color: transparent; background: rgb(52 211 153 / 0.14); color: var(--nx-ok); }
+.nxmd-tag.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+.nasx .nxmd-x { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: var(--nx-muted); font-size: 20px; }
+.nasx .nxmd-x:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+/* เวที: ภาพสองแนวตามสัดส่วนจริง สูงเท่ากัน */
+.nxmd-stage { display: flex; justify-content: center; align-items: flex-end; gap: 20px; padding: 24px; margin: 0 24px; border-radius: 18px; background: radial-gradient(120% 140% at 50% 0%, #1b1f26, #0a0c0f); }
+.nxmd-stage figure { margin: 0; display: grid; gap: 8px; justify-items: center; min-width: 0; color: #9ca3af; font-size: 13px; }
+.nxmd-scr { position: relative; height: 200px; border-radius: 8px; border: 5px solid #24282f; background: linear-gradient(140deg, var(--c1), var(--c2)) center / cover; background-image: var(--thumb, linear-gradient(140deg, var(--c1), var(--c2))); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); overflow: hidden; }
+.nxmd-scr.l { aspect-ratio: 16 / 9; } .nxmd-scr.p { aspect-ratio: 9 / 16; }
+.nxmd-scr.slide { background: radial-gradient(130% 100% at 30% 15%, #2f7d4b, #0d3a1f); display: grid; place-content: center; text-align: center; color: #fff; padding: 10px; }
+.nxmd-scr.slide b { font-size: 20px; font-weight: 700; } .nxmd-scr.slide span { font-size: 13px; opacity: 0.85; }
+.nxmd-scr.p.slide b { font-size: 13px; } .nxmd-scr.p.slide span { display: none; }
+.nxmd-scr.miss { background: repeating-linear-gradient(135deg, #15181d 0 8px, #101318 8px 16px); display: grid; place-content: center; color: #8b93a1; font-size: 13px; text-align: center; padding: 8px; }
+@media (max-width: 600px) { .nxmd-stage { gap: 12px; padding: 16px; margin: 0 16px; } .nxmd-scr { height: 110px; } }
+.nxmd-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 16px 24px 4px; }
+@media (max-width: 600px) { .nxmd-info { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 4px; } .nxmd-hd { padding: 18px 16px 12px; } }
+.nxmd-c { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); }
+.nxmd-c > span { font-size: 13px; color: var(--nx-muted); }
+.nxmd-c > b { font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; }
+.nxmd-c > em { font-style: normal; font-size: 13px; color: var(--nx-soft); }
+.nxmd-prog { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxmd-prog i { display: block; height: 100%; border-radius: 99px; background: var(--nx-ok); }
+.nxmd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxmd-chips span { padding: 2px 9px; border-radius: 999px; font-size: 13px; background: rgb(var(--nx-w) / 0.06); }
+.nxmd-warn { color: var(--nx-warn); font-size: 13px; }
+.nxmd-ft { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 24px 22px; }
+@media (max-width: 600px) { .nxmd-ft { padding: 16px; } }
+.nxmd-ft .sp { flex: 1 1 auto; }
+.nasx .nxmd-del { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--nx-crit); font-size: 14px; }
+.nasx .nxmd-del:hover { background: rgb(255 93 85 / 0.1); }
+.nasx .nxmd-ft .nx-chip { min-height: 44px; }
+
+/* ── (3) ระยะเวลาแสดงของสไลด์ข้อความ ── */
+.mk-dur { display: grid; gap: 8px; padding: 18px 20px; }
+.mk-dur > b { font-weight: 500; font-size: 14px; }
+.mk-dur p { margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.mk-dur .nx-seg button { min-height: 44px; }
+.nasx .mk-dur .nx-seg button { white-space: nowrap; flex: none; }
+.mk-dur .nx-seg { justify-self: start; max-width: 100%; overflow-x: auto; }
+</style>
+
+<div class="nasx" id="root">
+<div class="mk-bar">
+  <p><b style="color:var(--nx-warn)">ปรับหน้าตา: ปฏิทินออกอากาศ + หน้าต่างสื่อ</b> · ข้อมูลสมมติ · ลองกด ‹ › เปลี่ยนเดือน · กดแถบสื่อเพื่อเปิดหน้าต่างสื่อ · สลับแท็บ "ลำดับการเล่น"</p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" aria-pressed="false" data-th="light">สว่าง</button><button type="button" aria-pressed="true" data-th="dark">มืด</button></div>
+</div>
+<div class="mk-wrap">
+  <section class="nxsn-card nxsn-box" aria-label="ผังออกอากาศ">
+    <div class="nxsn-head">
+      <div class="nx-seg" role="group" aria-label="มุมมอง">
+        <button type="button" aria-pressed="true" data-tab="cal">ปฏิทิน</button>
+        <button type="button" aria-pressed="false" data-tab="ord">ลำดับการเล่น</button>
+        <button type="button" aria-pressed="false" data-tab="wall">จอทั้งหมด 1</button>
+      </div>
+      <p id="tabnote">กดแถบเพื่อดู/แก้ · กด + ในช่องวันเพื่อลงสื่อเริ่มวันนั้น</p>
+    </div>
+    <div id="cal" class="nxcal"></div>
+    <div id="ord" class="nxord" hidden></div>
+    <p id="wall" class="nxsn-foot" hidden>(แท็บจอทั้งหมด — ไม่เปลี่ยนในรอบนี้)</p>
+  </section>
+
+  <p class="mk-h">ส่วนที่ 3 — ช่อง "แสดงนาน" ในหน้าต่างลงสื่อ เมื่อเป็นสไลด์ข้อความ (เพิ่ม "ค้างไว้")</p>
+  <section class="nxsn-card mk-dur" aria-label="ระยะเวลาแสดงของสไลด์">
+    <b>แสดงนาน</b>
+    <div class="nx-seg" role="group" aria-label="แสดงนาน" id="dur">
+      <button type="button" aria-pressed="false">10 วิ</button><button type="button" aria-pressed="true">15 วิ</button><button type="button" aria-pressed="false">30 วิ</button><button type="button" aria-pressed="false">1 นาที</button><button type="button" aria-pressed="false" data-hold>ค้างไว้</button>
+    </div>
+    <p id="durhint">สลับไปสื่อถัดไปเมื่อครบเวลา</p>
+  </section>
+</div>
+
+<div class="mk-scrim" id="scrim" hidden>
+  <div class="nxmd" role="dialog" aria-modal="true" aria-labelledby="md-h" id="md"></div>
+</div>
+</div>
+
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const TODAY = "2026-10-28";
+  const POSTER = "linear-gradient(140deg,#0e7490,#22c55e)";
+  const MEDIA = [
+    { id: 1, name: "สวัสดีวันพุธ", kind: "สไลด์ข้อความ", dur: "15 วิ", slide: true, sub: "ทุกวันพุธ 09:00–15:00 น. · ชั้น 1 อาคาร 115", a: "2026-10-28", b: "2026-11-10", c: ["#15803d", "#e06666"], sched: "จ.–ศ. 13:00–17:00", target: "ทุกจอ", plays: 1, screens: ["ห้องรอตรวจ ชั้น 1"] },
+    { id: 2, name: "โปรตรวจสุขภาพประจำปี 2569", kind: "รูป", dur: "15 วิ", a: "2026-10-20", b: "2026-11-30", c: ["#0e7490", "#22c55e"], thumb: POSTER, target: "โรงพยาบาล · นวนคร", plays: 4, screens: ["ห้องรอตรวจ ชั้น 1", "เคาน์เตอร์ประชาสัมพันธ์", "หน้าลิฟต์ ชั้น 3", "ห้องรอ นวนคร"], skipPort: 1 },
+    { id: 3, name: "คลิปแนะนำวัคซีนไข้หวัดใหญ่", kind: "คลิป", dur: "1:20 · เล่นซ้ำ 2 รอบ", a: "2026-11-02", b: "2026-11-15", c: ["#2563eb", "#7c3aed"], target: "โรงพยาบาล", plays: 3, screens: ["ห้องรอตรวจ ชั้น 1", "เคาน์เตอร์ประชาสัมพันธ์", "หน้าลิฟต์ ชั้น 3"] },
+    { id: 4, name: "วันหยุดเดือนพฤศจิกายน", kind: "สไลด์ข้อความ", dur: "ค้างไว้", slide: true, sub: "ปิดทำการ 5 พ.ย.", a: "2026-11-01", b: "2026-11-06", c: ["#d97706", "#dc2626"], target: "ทุกจอ", plays: 5, screens: ["ทุกจอ 5 เครื่อง"] },
+    { id: 5, name: "ลอยกระทง 2569 — ร่วมกิจกรรมกับโรงพยาบาลซีเมด", kind: "รูป", dur: "10 วิ", a: "2026-11-18", b: "2026-11-24", c: ["#db2777", "#9333ea"], target: "ทุกจอ", plays: 5, screens: ["ทุกจอ 5 เครื่อง"] },
+  ];
+  const MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+  const SM = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+  const DOW = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const D = (s) => new Date(s + "T00:00:00Z");
+  const add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const thd = (s) => { const d = D(s); return `${d.getUTCDate()} ${SM[d.getUTCMonth()]}`; };
+  let ym = [2026, 9], order = MEDIA.map((m) => m.id);
+
+  function thumbHtml(m) {
+    if (m.slide) return `<span class="th slide">Aa</span>`;
+    if (m.thumb) return `<span class="th" style="--thumb:${m.thumb}"></span>`;
+    return `<span class="th" style="background:linear-gradient(140deg,${m.c[0]},${m.c[1]})">▶</span>`;
+  }
+  function bar(m, cls, style) {
+    return `<button type="button" class="nxcal-bar ${cls}" style="--c1:${m.c[0]};--c2:${m.c[1]};${style}" data-m="${m.id}" aria-label="${m.name} — ดูรายละเอียด">${thumbHtml(m)}<span class="n">${m.name}</span>${m.sched ? `<span class="ck">⏱</span>` : ""}</button>`;
+  }
+  function cal() {
+    const [y, mo] = ym;
+    const first = `${y}-${String(mo + 1).padStart(2, "0")}-01`;
+    const dow = (D(first).getUTCDay() + 6) % 7;
+    let start = add(first, -dow);
+    const weeks = [];
+    for (let w = 0; w < 6; w++) { const ds = Array.from({ length: 7 }, (_, i) => add(start, w * 7 + i)); if (w >= 4 && D(ds[0]).getUTCMonth() !== mo) break; weeks.push(ds); }
+    const live = (m, d) => m.a <= d && d <= m.b;
+    let html = `<div class="nxcal-nav">
+      <button type="button" class="nxcal-ib" id="prev" aria-label="เดือนก่อนหน้า">‹</button>
+      <button type="button" class="nxcal-ib" id="next" aria-label="เดือนถัดไป">›</button>
+      <h3>${MONTHS[mo]} ${y + 543}</h3>
+      <button type="button" class="nx-chip" id="tod">วันนี้</button>
+      <span class="sp"></span>
+      <div class="nxcal-lgd"><span><i style="background:linear-gradient(100deg,#15803d,#e06666)"></i>สื่อ (กดดู/แก้)</span><span>⏱ ตั้งเวลาฉายรายวัน</span><span><i style="background:repeating-linear-gradient(135deg,rgb(255 179 64/.5) 0 4px,transparent 4px 8px)"></i>ไม่มีสื่อ — จอขึ้นโลโก้</span></div>
+    </div><div class="nxcal-grid"><div class="nxcal-dow">${DOW.map((d) => `<span>${d}</span>`).join("")}</div>`;
+    for (const ds of weeks) {
+      // จัดแถบเป็นแถว (lane) ต่อสัปดาห์ เรียงตามลำดับการเล่น
+      const items = order.map((id) => MEDIA.find((m) => m.id === id)).filter((m) => m.a <= ds[6] && m.b >= ds[0]);
+      const MAXL = 2;
+      const shown = items.slice(0, MAXL), hidden = items.slice(MAXL);
+      const lanes = shown.length + (hidden.length ? 1 : 0);
+      html += `<div class="nxcal-wk" style="min-height:${Math.max(156, 52 + lanes * 46 + 12)}px">`;
+      html += ds.map((d) => {
+        const out = D(d).getUTCMonth() !== mo, tdy = d === TODAY, past = d < TODAY;
+        const any = MEDIA.some((m) => live(m, d));
+        const gap = !any && !past;
+        return `<div class="nxcal-d${out ? " out" : ""}${tdy ? " today" : ""}${past ? " past" : ""}${gap ? " gap" : ""}"><span class="dn">${D(d).getUTCDate()}</span>${past ? "" : `<button type="button" class="nxcal-add" aria-label="ลงสื่อเริ่ม ${thd(d)}">+</button>`}${gap ? `<button type="button" class="nxcal-gapbtn">ว่าง — ลงสื่อ</button>` : ""}</div>`;
+      }).join("");
+      html += `<div class="nxcal-bars">`;
+      shown.forEach((m, lane) => {
+        const a = Math.max(0, ds.indexOf(m.a) < 0 ? 0 : ds.indexOf(m.a)), b = ds.indexOf(m.b) < 0 ? 6 : ds.indexOf(m.b);
+        const cl = m.a < ds[0] ? " cl" : "", cr = m.b > ds[6] ? " cr" : "";
+        html += bar(m, cl + cr, `grid-column:${a + 1}/${b + 2};grid-row:${lane + 1}`);
+      });
+      if (hidden.length) html += `<button type="button" class="nxcal-more" style="grid-column:1/8;grid-row:${MAXL + 1}" data-more>+${hidden.length} สื่อในสัปดาห์นี้: ${hidden.map((m) => m.name).join(" · ")}</button>`;
+      html += `</div></div>`;
+    }
+    html += `</div><div class="nxcal-agenda">`;
+    // จอแคบ: รายสัปดาห์ (ไม่ใช่รายวัน — รายวันยาว 30 แถว) แต่ละแถบบอกช่วงวันในสัปดาห์นั้น
+    for (const ds of weeks) {
+      if (ds[6] < TODAY) continue;
+      const its = order.map((id) => MEDIA.find((m) => m.id === id)).filter((m) => m.a <= ds[6] && m.b >= ds[0]);
+      const cur = ds[0] <= TODAY && TODAY <= ds[6];
+      const rng = (m) => `${thd(m.a < ds[0] ? ds[0] : m.a)}–${thd(m.b > ds[6] ? ds[6] : m.b)}`;
+      html += `<div class="nxcal-ad${cur ? " today" : ""}"><div class="dt">สัปดาห์<b>${D(ds[0]).getUTCDate()}</b>${SM[D(ds[0]).getUTCMonth()]}</div><div class="its">${its.length ? its.map((m) => bar(m, "", "").replace(`${m.name}</span>`, `${m.name}<br><small style="font-size:13px;font-weight:400;opacity:.85">${rng(m)}</small></span>`)).join("") : `<button type="button" class="nxcal-more" style="border-color:var(--nx-warn);color:var(--nx-warn)">ว่างทั้งสัปดาห์ — จอขึ้นโลโก้ · ลงสื่อ</button>`}</div></div>`;
+    }
+    html += `</div>`;
+    $("#cal").innerHTML = html;
+    $("#prev").onclick = () => { ym = ym[1] === 0 ? [ym[0] - 1, 11] : [ym[0], ym[1] - 1]; cal(); };
+    $("#next").onclick = () => { ym = ym[1] === 11 ? [ym[0] + 1, 0] : [ym[0], ym[1] + 1]; cal(); };
+    $("#tod").onclick = () => { ym = [2026, 9]; cal(); };
+    bindBars();
+  }
+  function ord() {
+    $("#ord").innerHTML = order.map((id, i) => { const m = MEDIA.find((x) => x.id === id); return `
+      <div class="nxord-r">
+        <button type="button" class="grip" aria-label="ย้ายลำดับการเล่นของ ${m.name} — กดลูกศรขึ้นหรือลง" data-up="${id}">⋮⋮</button>
+        <span class="th" style="--c1:${m.c[0]};--c2:${m.c[1]};${m.thumb ? `--thumb:${m.thumb}` : ""}"></span>
+        <span class="nm"><b>${m.name}</b><em>${m.sched ? `⏱ ${m.sched} · ` : ""}${m.kind} · ${m.dur} · ${m.target}</em></span>
+        <span class="no">${thd(m.a)} – ${thd(m.b)}</span>
+      </div>`; }).join("") + `<p class="nxsn-foot" style="padding-top:10px">จอเล่นสื่อตามลำดับนี้วนไป (ลาก ⋮⋮ หรือกดปุ่มแล้วใช้ลูกศรขึ้น/ลง) · สื่อที่ไม่อยู่ในช่วงวันหรือนอกเวลาฉายจะถูกข้าม</p>`;
+    document.querySelectorAll("[data-up]").forEach((b) => b.onclick = () => { const id = +b.dataset.up, i = order.indexOf(id); if (i > 0) { order.splice(i, 1); order.splice(i - 1, 0, id); ord(); } });
+  }
+  function bindBars() { document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => openMd(+b.dataset.m)); }
+
+  function openMd(id) {
+    const m = MEDIA.find((x) => x.id === id);
+    const total = (D(m.b) - D(m.a)) / 864e5 + 1, done = Math.max(0, Math.min(total, (D(TODAY) - D(m.a)) / 864e5 + 1));
+    const st = TODAY < m.a ? ["", `เริ่ม ${thd(m.a)}`] : TODAY > m.b ? ["", "หยุดแล้ว"] : ["live", `ออกอากาศอยู่ · วันที่ ${done} จาก ${total}`];
+    const scr = (o) => m.slide ? `<div class="nxmd-scr ${o} slide"><b>${m.name}</b><span>${m.sub}</span></div>`
+      : (o === "p" && m.skipPort) ? `<div class="nxmd-scr p miss">ไม่มีไฟล์<br>แนวตั้ง</div>`
+      : `<div class="nxmd-scr ${o}" style="--c1:${m.c[0]};--c2:${m.c[1]};${m.thumb ? `--thumb:${m.thumb}` : ""}"></div>`;
+    $("#md").innerHTML = `
+      <div class="nxmd-hd"><div><h2 id="md-h">${m.name}</h2>
+        <div class="nxmd-tags"><span class="nxmd-tag ${st[0]}">${st[0] ? "<i></i>" : ""}${st[1]}</span><span class="nxmd-tag">${m.kind}</span>${m.sched ? `<span class="nxmd-tag">⏱ ${m.sched}</span>` : ""}</div></div>
+        <button type="button" class="nxmd-x" id="mdx" aria-label="ปิดหน้าต่าง ${m.name}">✕</button></div>
+      <div class="nxmd-stage"><figure>${scr("l")}แนวนอน</figure><figure>${scr("p")}แนวตั้ง</figure></div>
+      <div class="nxmd-info">
+        <div class="nxmd-c"><span>แสดงครั้งละ</span><b>${m.dur}</b><em>${m.dur === "ค้างไว้" ? "จอค้างที่สื่อนี้จนหมดช่วงวัน" : "แล้วสลับไปสื่อถัดไปในลำดับ"}</em></div>
+        <div class="nxmd-c"><span>ช่วงออกอากาศ</span><b>${thd(m.a)} – ${thd(m.b)} 69</b><div class="nxmd-prog" role="img" aria-label="ผ่านไป ${done} จาก ${total} วัน"><i style="width:${done / total * 100}%"></i></div><em>${total} วัน · เหลือ ${Math.max(0, total - done)} วัน</em></div>
+        <div class="nxmd-c"><span>ปลายทาง</span><div class="nxmd-chips">${m.target.split(" · ").map((t) => `<span>${t}</span>`).join("")}</div></div>
+        <div class="nxmd-c"><span>เล่นบน ${m.plays} จอ</span><em>${m.screens.join(" · ")}</em>${m.skipPort ? `<span class="nxmd-warn">ข้าม ${m.skipPort} จอแนวตั้ง — ไม่มีไฟล์แนวนั้น</span>` : ""}</div>
+      </div>
+      <div class="nxmd-ft"><button type="button" class="nxmd-del">ลบสื่อ</button><span class="sp"></span><button type="button" class="nx-chip">หยุดออกอากาศ</button><button type="button" class="nxsn-go" style="min-height:44px;padding:0 22px;border-radius:999px;background:var(--nx-inv);color:var(--nx-inv-text);font-weight:500">แก้ไข</button></div>`;
+    $("#scrim").hidden = false;
+    $("#mdx").onclick = () => { $("#scrim").hidden = true; };
+  }
+  $("#scrim").addEventListener("click", (e) => { if (e.target.id === "scrim") $("#scrim").hidden = true; });
+
+  document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    for (const k of ["cal", "ord", "wall"]) $("#" + k).hidden = k !== b.dataset.tab;
+    $("#tabnote").textContent = b.dataset.tab === "ord" ? "ลำดับแถว = ลำดับการเล่น" : "กดแถบเพื่อดู/แก้ · กด + ในช่องวันเพื่อลงสื่อเริ่มวันนั้น";
+    if (b.dataset.tab === "ord") ord();
+  });
+  document.querySelectorAll("#dur button").forEach((b) => b.onclick = () => {
+    document.querySelectorAll("#dur button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("#durhint").textContent = b.hasAttribute("data-hold") ? "จอค้างอยู่ที่สไลด์นี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดช่วงวัน" : "สลับไปสื่อถัดไปเมื่อครบเวลา";
+  });
+  function theme(t) {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.toggle("dark", t === "dark");
+    document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t)));
+  }
+  document.querySelectorAll("[data-th]").forEach((x) => x.addEventListener("click", () => theme(x.dataset.th)));
+  theme("dark");
+  cal();
+  if (location.hash === "#dialog") openMd(2);
+  if (location.hash === "#nov") { ym = [2026, 10]; cal(); }
+  if (location.hash === "#ord") document.querySelector('[data-tab=ord]').click();
+})();
+</script>
