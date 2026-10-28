@@ -4,8 +4,9 @@
  * เดิมสูตรนี้อยู่ในฟอร์มกรอกข้อมูลเท่านั้น (software-form-dialog) — เห็นตอนพิมพ์แล้วหายไป
  * ไม่มีที่ไหนในระบบเอามาแสดงอีกเลย ทั้งที่เป็นตัวเลขที่ใช้ตัดสินใจต่อสัญญา
  *
- * ฐาน = ราคา/seat × จำนวน seat ถ้ากรอกไว้ครบ ไม่งั้นใช้ยอดรวมที่กรอกมา
+ * ฐาน = ราคา/seat × จำนวน seat ถ้ากรอกไว้ครบ ไม่งั้นใช้ยอดรวมที่กรอกมา (= ราคาเหมาทั้งแพ็ก)
  * รอบบิล: monthly ×12 · annual ×1 · perpetual = จ่ายครั้งเดียว (ไม่ใช่ค่าใช้จ่ายรายปี → null)
+ * ยอดที่คืนเป็น "ก่อน VAT" เสมอ — ราคาที่กรอกแบบรวม VAT (includesVat) ถูกหารออกก่อน · ยอดรวม VAT ใช้ withVat()
  * ไม่บันทึกลง DB — คำนวณสดเสมอ
  */
 export type CostInput = {
@@ -13,13 +14,22 @@ export type CostInput = {
   totalSeats: number | null | undefined;
   purchasePrice: number | null | undefined;
   billingCycle: string | null | undefined;
+  /** ราคาที่กรอกรวม VAT แล้ว */
+  includesVat?: boolean | null;
 };
 
-/** ยอดต่อหนึ่งรอบบิล — ราคา/seat × จำนวน seat ถ้าครบ ไม่งั้นใช้ยอดรวมที่กรอกมา (0 = ไม่รู้) */
+/** อัตรา VAT ของไทย */
+export const VAT_RATE = 0.07;
+/** ยอดก่อน VAT ของราคาที่กรอก */
+export const exVat = (amount: number, includesVat: boolean | null | undefined) => (includesVat ? amount / (1 + VAT_RATE) : amount);
+/** ยอดรวม VAT ของยอดก่อน VAT */
+export const withVat = (amount: number) => amount * (1 + VAT_RATE);
+
+/** ยอดต่อหนึ่งรอบบิล ก่อน VAT — ราคา/seat × จำนวน seat ถ้าครบ ไม่งั้นใช้ยอดรวมที่กรอกมา (0 = ไม่รู้) */
 export function costBase(input: CostInput): number {
   const per = Number(input.pricePerSeat) || 0;
   const seats = Number(input.totalSeats) || 0;
-  return per && seats ? per * seats : Number(input.purchasePrice) || 0;
+  return exVat(per && seats ? per * seats : Number(input.purchasePrice) || 0, input.includesVat);
 }
 
 export function annualCost(input: CostInput): number | null {

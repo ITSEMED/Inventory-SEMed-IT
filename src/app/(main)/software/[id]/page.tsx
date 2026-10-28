@@ -7,7 +7,8 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { getSignedUrls } from "@/lib/media";
 import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
-import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { planCost, toAddonRow } from "@/lib/software/addons.pure";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { buildSeatLedger, joinSeatBases, licenseVerdict, termElapsedPct, type LedgerSeat } from "@/lib/software/license-view.pure";
@@ -43,6 +44,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
         registerEntry: { select: { registrationNo: true, name: true, status: true } },
         contract: { select: { contractNo: true, title: true } },
+        addons: { orderBy: { id: "asc" } },
       },
       orderBy: { id: "asc" },
     }),
@@ -72,13 +74,14 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     const consumers = consumersFor(m.id, m.seatSource);
     const price = m.purchasePrice != null ? Number(m.purchasePrice) : null;
     const pricePerSeat = m.pricePerSeat != null ? Number(m.pricePerSeat) : null;
-    const perSeat = pricePerSeat ?? (price != null && m.totalSeats ? price / m.totalSeats : null);
-    const cost = { pricePerSeat, totalSeats: m.totalSeats, purchasePrice: price, billingCycle: m.billingCycle };
-    const perSeatYear = perSeat == null ? null : m.billingCycle === "monthly" ? perSeat * 12 : m.billingCycle === "annual" ? perSeat : null;
+    // ที่นั่ง/ราคารวมแพ็กเสริม — สูตรแหล่งเดียวที่ lib/software/addons.pure.ts
+    const addons = m.addons.map(toAddonRow);
+    const cost = planCost({ pricePerSeat, totalSeats: m.totalSeats, purchasePrice: price, billingCycle: m.billingCycle, includesVat: m.priceIncludesVat, endISO: dateISO(m.expiryDate), addons }, todayISO);
+    const perSeatYear = cost.perSeatYear;
     const planName = multi ? m.version?.trim() || (m.id === root.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง";
     ledgerInput.push({
       name: planName,
-      total: m.totalSeats,
+      total: cost.total,
       perSeatYear,
       seats: consumers.map((c) => ({
         kind: c.kind,
@@ -98,16 +101,25 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       expiryDate: m.expiryDate ? m.expiryDate.toISOString() : null,
       purchasePrice: price, pricePerSeat,
       seatSource: m.seatSource, parentLicenseId: m.parentLicenseId, billingCycle: m.billingCycle,
+      priceIncludesVat: m.priceIncludesVat,
       notes: m.notes, logoUrl: m.logoUrl ? signed[m.logoUrl] ?? null : null,
     };
     return {
       id: m.id,
       name: planName,
       used: consumers.length,
-      total: m.totalSeats,
-      yearly: annualCost(cost),
-      oneTime: m.billingCycle === "perpetual" ? costBase(cost) || null : null,
+      total: cost.total,
+      baseTotal: cost.baseTotal,
+      yearly: cost.yearly,
+      baseYearly: cost.baseYearly,
+      addonYearly: cost.addonYearly,
+      oneTime: cost.oneTime,
       perSeatYear,
+      // ป้ายราคาของแผนเอง: เหมาทั้งแพ็ก (ไม่มีราคาต่อที่นั่ง) หรือราคาต่อที่นั่งที่กรอก
+      priceNote: pricePerSeat == null && price != null && m.totalSeats ? `เหมา ${m.totalSeats} ที่นั่ง` : null,
+      priceIncludesVat: m.priceIncludesVat,
+      endISO: dateISO(m.expiryDate),
+      addons,
       note: m.notes,
       hasLegacyKey: !!m.licenseKey,
       // ไม่ส่งค่าคีย์จริงไป client — ส่งแค่รูปปิดบัง ดูค่าจริงต้องผ่าน revealLicenseKey (secret:reveal)
@@ -143,7 +155,9 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     daysToExpiry,
     elapsedPct: termElapsedPct({ startISO, endISO }, todayISO),
     yearly: sumOrNull(plans.map((p) => p.yearly)),
+    addonYearly: sumOrNull(plans.map((p) => p.addonYearly)),
     oneTime: sumOrNull(plans.map((p) => p.oneTime)),
+    todayISO,
     plans,
     ledger,
     machine: nonManual.length > 0 && nonManual.every((s) => s.kind === "computer"),
@@ -160,7 +174,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       softwareName: root.softwareName, publisher: root.publisher, version: null, licenseType: root.licenseType, hasLicenseKey: false, totalSeats: null,
       vendorName: root.vendorName, vendorContact: root.vendorContact, departmentId: root.departmentId, assignedAsset: null,
       purchaseDate: null, expiryDate: null, purchasePrice: null, pricePerSeat: null, seatSource: null, parentLicenseId: root.id,
-      billingCycle: root.billingCycle, notes: null, logoUrl: null,
+      billingCycle: root.billingCycle, priceIncludesVat: root.priceIncludesVat, notes: null, logoUrl: null,
     },
     groupParentOptions: [{ id: root.id, label: rootLabel }],
     // ตัวเลือก "แผนแม่" ตอนแก้ไข — เฉพาะใบที่ยังไม่มีแผนย่อยของตัวเอง (กันวนเป็นวง/ลึกเกิน 1 ชั้น — ดู validateParentLicense ใน lib/actions/software.ts)

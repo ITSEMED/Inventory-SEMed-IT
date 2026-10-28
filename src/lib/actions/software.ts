@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -35,6 +36,8 @@ export type SoftwareInput = {
   seatSource?: string | null;    // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
   parentLicenseId?: number | null; // แผนแม่ (ถ้าเป็นแผนย่อยของซับสคริปชันเดียวกัน) — null = เป็นแม่ตัวเอง
   billingCycle?: string | null;  // null=ยังไม่ระบุ | "perpetual" | "annual" | "monthly"
+  /** ราคาที่กรอกรวม VAT แล้ว */
+  priceIncludesVat?: boolean;
   notes?: string | null;
 };
 
@@ -60,6 +63,7 @@ function toData(input: SoftwareInput) {
     seatSource: input.seatSource?.trim() || null,
     parentLicenseId: input.parentLicenseId ?? null,
     billingCycle: input.billingCycle?.trim() || null,
+    priceIncludesVat: input.priceIncludesVat ?? false,
     notes: input.notes?.trim() || null,
   };
 }
@@ -240,6 +244,108 @@ export async function addLicenseManualSeat(licenseId: number, label: string, not
     revalidatePath("/software");
     revalidatePath(`/software/${licenseId}`);
     return { ok: true, id: row.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/* ── แพ็กเกจเสริม (SoftwareLicenseAddon) ─────────────────────────────────────
+ * ซื้อเพิ่มจากแพ็กหลัก เช่น PEAK "เพิ่มผู้ใช้งาน 10 คน" — ชนิด seats บวกที่นั่งเข้าแผนที่ผูก ใช้ร่วมกัน
+ * สูตรที่นั่ง/ราคาอยู่ที่ lib/software/addons.pure.ts · ลบจริง (ไม่มีถังขยะ) audit ไว้ที่ entity software ของแผนที่ผูก
+ */
+
+export type AddonInput = {
+  name: string;
+  kind: string;            // "seats" | "other"
+  quantity?: number | null;
+  unit?: string | null;
+  billingCycle: string;    // "free" | "once" | "annual" | "monthly"
+  priceMode: string;       // "flat" | "unit"
+  price?: number | null;
+  priceIncludesVat?: boolean;
+  startDate?: string | null;  // ISO
+  followMainExpiry: boolean;
+  expiryDate?: string | null; // ISO — ใช้เมื่อ followMainExpiry = false
+  notes?: string | null;
+};
+
+/** ตรวจและแปลงเป็นข้อมูลที่บันทึก — คืนข้อความผิดพลาดภาษาไทยถ้าไม่ผ่าน (ฟอร์มเปิดปุ่มไว้เสมอ ด่านจริงอยู่ที่นี่) */
+function addonData(input: AddonInput): { error: string } | { data: Omit<Prisma.SoftwareLicenseAddonUncheckedCreateInput, "licenseId"> } {
+  const name = input.name?.trim();
+  if (!name) return { error: "กรุณาระบุชื่อแพ็กเสริม" };
+  if (input.kind !== "seats" && input.kind !== "other") return { error: "เลือกว่าแพ็กนี้เพิ่มอะไร" };
+  if (!["free", "once", "annual", "monthly"].includes(input.billingCycle)) return { error: "เลือกรอบการจ่าย" };
+  const qty = input.quantity ?? null;
+  if (qty != null && (!Number.isInteger(qty) || qty < 1)) return { error: "จำนวนต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป" };
+  if (input.kind === "seats" && qty == null) return { error: "กรุณาระบุจำนวนที่นั่งที่เพิ่ม" };
+  const priceMode = input.priceMode === "unit" ? "unit" : "flat";
+  const free = input.billingCycle === "free";
+  const price = free ? null : input.price ?? null;
+  if (!free && (price == null || !(price >= 0))) return { error: "กรุณาระบุราคา" };
+  if (!free && priceMode === "unit" && qty == null) return { error: "คิดราคาต่อหน่วยต้องระบุจำนวน" };
+  if (!input.followMainExpiry && !input.expiryDate) return { error: "กรุณาระบุวันหมดอายุของแพ็กเสริม" };
+  return {
+    data: {
+      name,
+      kind: input.kind,
+      quantity: qty,
+      unit: input.kind === "other" ? input.unit?.trim() || null : null,
+      billingCycle: input.billingCycle,
+      priceMode,
+      price,
+      priceIncludesVat: !free && (input.priceIncludesVat ?? false),
+      startDate: input.startDate ? parseDateInput(input.startDate) : null,
+      followMainExpiry: input.followMainExpiry,
+      expiryDate: !input.followMainExpiry && input.expiryDate ? parseDateInput(input.expiryDate) : null,
+      notes: input.notes?.trim() || null,
+    },
+  };
+}
+
+export async function createLicenseAddon(licenseId: number, input: AddonInput): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("software:create");
+    const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { softwareName: true, deletedAt: true, parentLicenseId: true } });
+    if (!lic || lic.deletedAt) return { ok: false, error: "ไม่พบลิขสิทธิ์" };
+    const r = addonData(input);
+    if ("error" in r) return { ok: false, error: r.error };
+    const row = await prisma.softwareLicenseAddon.create({ data: { ...r.data, licenseId } });
+    await logAudit({ entity: "software", entityId: licenseId, action: "update", entityRef: lic.softwareName ?? `#${licenseId}`, summary: `เพิ่มแพ็กเกจเสริม: ${row.name}`, byEmail: email });
+    revalidatePath("/software");
+    revalidatePath(`/software/${lic.parentLicenseId ?? licenseId}`);
+    return { ok: true, id: row.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function updateLicenseAddon(id: number, input: AddonInput): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("software:update");
+    const prev = await prisma.softwareLicenseAddon.findUnique({ where: { id }, select: { licenseId: true, license: { select: { softwareName: true, parentLicenseId: true } } } });
+    if (!prev) return { ok: false, error: "ไม่พบแพ็กเสริม" };
+    const r = addonData(input);
+    if ("error" in r) return { ok: false, error: r.error };
+    const row = await prisma.softwareLicenseAddon.update({ where: { id }, data: r.data });
+    await logAudit({ entity: "software", entityId: prev.licenseId, action: "update", entityRef: prev.license.softwareName ?? `#${prev.licenseId}`, summary: `แก้ไขแพ็กเกจเสริม: ${row.name}`, byEmail: email });
+    revalidatePath("/software");
+    revalidatePath(`/software/${prev.license.parentLicenseId ?? prev.licenseId}`);
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteLicenseAddon(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("software:delete");
+    const row = await prisma.softwareLicenseAddon.findUnique({ where: { id }, select: { name: true, licenseId: true, license: { select: { softwareName: true, parentLicenseId: true } } } });
+    if (!row) return { ok: false, error: "ไม่พบแพ็กเสริม" };
+    await prisma.softwareLicenseAddon.delete({ where: { id } });
+    await logAudit({ entity: "software", entityId: row.licenseId, action: "update", entityRef: row.license.softwareName ?? `#${row.licenseId}`, summary: `ลบแพ็กเกจเสริม: ${row.name}`, byEmail: email });
+    revalidatePath("/software");
+    revalidatePath(`/software/${row.license.parentLicenseId ?? row.licenseId}`);
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

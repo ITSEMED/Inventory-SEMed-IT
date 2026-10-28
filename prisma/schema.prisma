@@ -3342,6 +3342,8 @@ model SoftwareLicense {
   /// ผูกกับสัญญา/ใบสั่งซื้อของ vendor (Contract) ถ้ามี — ให้หน้า /software/[id] ลิงก์ไปดูเอกสารแนบ
   /// (ใบเสนอราคา/ใบส่งของ/ใบกำกับภาษี/เอกสาร license) ที่แนบไว้ที่สัญญาแทน ไม่มีระบบแนบไฟล์แยกของตัวเอง
   contractId      Int?                   @map("contract_id")
+  /// ราคาที่กรอก (ราคาต่อที่นั่ง หรือราคาเหมาทั้งแพ็กใน purchasePrice) รวม VAT แล้วหรือยัง — ระบบแปลงเป็นยอดก่อน VAT ก่อนคิดรวม (lib/software/annual-cost.ts)
+  priceIncludesVat Boolean               @default(false) @map("price_includes_vat")
   notes         String?
   deletedAt     DateTime?              @map("deleted_at") // soft-delete
   createdAt     DateTime               @default(now()) @map("created_at")
@@ -3353,11 +3355,45 @@ model SoftwareLicense {
   manualSeats   LicenseManualSeat[]
   keys          LicenseKey[]
   registerEntry SoftwareRegisterEntry?
+  addons        SoftwareLicenseAddon[]
 
   @@index([departmentId])
   @@index([parentLicenseId])
   @@index([contractId])
   @@map("software_licenses")
+}
+
+/// แพ็กเกจเสริมที่ซื้อเพิ่มจากแพ็กหลัก (เช่น PEAK "เพิ่มผู้ใช้งาน 10 คน") — ผูกกับแผนหนึ่งของใบสิทธิ์
+/// ต่างจากแผนย่อย (parentLicenseId) ที่แยกโควต้ากัน: แพ็กเสริมชนิด "seats" บวกที่นั่งเข้าแผนที่ผูก ใช้ร่วมกัน
+/// สูตรที่นั่ง/ราคาอยู่ที่ lib/software/addons.pure.ts แหล่งเดียว · ลบจริง (ไม่มีถังขยะ) พร้อม audit
+model SoftwareLicenseAddon {
+  id               Int             @id @default(autoincrement())
+  licenseId        Int             @map("license_id")
+  name             String          @db.VarChar(200)
+  /// "seats" = เพิ่มที่นั่ง · "other" = เพิ่มอย่างอื่น (ช่องทาง พื้นที่ โมดูล) ไม่กระทบที่นั่ง
+  kind             String          @db.VarChar(10)
+  /// จำนวนที่นั่ง (seats) หรือจำนวนหน่วย (other) · null = ไม่ระบุ
+  quantity         Int?
+  /// หน่วยของ quantity เมื่อ kind = "other" เช่น "ช่องทาง"
+  unit             String?         @db.VarChar(40)
+  /// "free" | "once" | "annual" | "monthly"
+  billingCycle     String          @map("billing_cycle") @db.VarChar(10)
+  /// "flat" = ราคาทั้งแพ็ก · "unit" = ราคาต่อหน่วย × quantity
+  priceMode        String          @default("flat") @map("price_mode") @db.VarChar(10)
+  price            Decimal?        @db.Decimal(12, 2)
+  priceIncludesVat Boolean         @default(false) @map("price_includes_vat")
+  startDate        DateTime?       @map("start_date") @db.Date
+  /// วันหมดอายุของแพ็กเสริมเอง ใช้เมื่อ followMainExpiry = false
+  expiryDate       DateTime?       @map("expiry_date") @db.Date
+  /// true = หมดอายุพร้อมแผนที่ผูก (เลื่อนตามเมื่อต่ออายุแผนนั้น)
+  followMainExpiry Boolean         @default(true) @map("follow_main_expiry")
+  notes            String?
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  license          SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@index([licenseId])
+  @@map("software_license_addons")
 }
 
 enum LicenseKeyStatus {

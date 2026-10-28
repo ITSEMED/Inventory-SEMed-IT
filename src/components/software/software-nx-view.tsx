@@ -43,6 +43,8 @@ export type LicenseCard = LicenseCore & {
   seatLists: { plan: string; consumers: SeatConsumer[] }[];
   form: SoftwareFormInit;
   hasChildren: boolean;
+  /** แพ็กเสริมที่ยังมีผล (ทุกแผนของใบ) */
+  addons: { name: string; tag: string | null }[];
 };
 
 type Computer = { id: number; assetId: string; deviceName: string | null };
@@ -256,11 +258,15 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                       }
                       const max = Math.max(p.used, p.total, 1) * 1.04;
                       const over = p.used > p.total;
+                      // ส่วนที่แพ็กเสริมเพิ่มเป็นลายขีด + ขีดบางแบ่ง (แบบเดียวกับหน้าใบสิทธิ์)
+                      const split = p.baseTotal != null && p.baseTotal < p.total ? p.baseTotal : null;
                       return (
                         <div key={p.id} className="nxsw-plan">
                           <span className="pn">{dot}{p.name}</span>
-                          <span className="nxsw-meter" role="img" aria-label={`ใช้ ${p.used} จากสิทธิ์ ${p.total}`}>
+                          <span className="nxsw-meter" role="img" aria-label={`ใช้ ${p.used} จากสิทธิ์ ${p.total}${split != null ? ` (แพ็กหลัก ${split} แพ็กเสริม ${p.total - split})` : ""}`}>
+                            {split != null && <b className="ad" style={{ left: `${(split / max) * 100}%`, width: `${((p.total - split) / max) * 100}%` }} />}
                             <i className={planClass(pi) || undefined} style={{ width: `${(Math.min(p.used, p.total) / max) * 100}%` }} />
+                            {split != null && <u className="cut" style={{ left: `${(split / max) * 100}%` }} />}
                             {over && <i className="over" style={{ left: `${(p.total / max) * 100}%`, width: `${((p.used - p.total) / max) * 100}%` }} />}
                             <u style={{ left: `${(p.total / max) * 100}%` }} />
                           </span>
@@ -271,6 +277,12 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                         </div>
                       );
                     })}
+                    {c.addons.length > 0 && (
+                      <p className="nxsw-adsum">
+                        {c.plans.length === 1 && c.plans[0].baseTotal != null && `แพ็กหลัก ${c.plans[0].baseTotal} + `}
+                        <b>แพ็กเสริม {c.addons.length} รายการ</b>: {c.addons.map((a) => a.name).join(" · ")}
+                      </p>
+                    )}
                     {c.seatLists.length > 0 && (
                       <button type="button" className="nxsw-who" onClick={() => setDrill(c)}><Users className="nxsw-ic" aria-hidden="true" />ดูรายชื่อผู้ใช้ที่นั่ง</button>
                     )}

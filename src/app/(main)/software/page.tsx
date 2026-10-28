@@ -9,7 +9,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { getSignedUrls } from "@/lib/media";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
-import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { addonTag, planCost, toAddonRow } from "@/lib/software/addons.pure";
 import { groupLicensePlans, isExpiring, joinSeatBases } from "@/lib/software/license-view.pure";
 import { SoftwareNxView, type LicenseCard } from "@/components/software/software-nx-view";
 import { viewGate } from "@/components/layout/require-view";
@@ -26,6 +27,7 @@ export default async function SoftwarePage() {
       include: {
         department: true,
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+        addons: { orderBy: { id: "asc" } },
       },
       orderBy: { softwareName: "asc" },
     }),
@@ -55,17 +57,22 @@ export default async function SoftwarePage() {
     const multi = children.length > 0;
     const plans = members.map((m) => {
       const consumers = consumersFor(m.id, m.seatSource);
-      const price = m.purchasePrice != null ? Number(m.purchasePrice) : null;
-      const perSeat = m.pricePerSeat != null ? Number(m.pricePerSeat) : price != null && m.totalSeats ? price / m.totalSeats : null;
-      const cost = { pricePerSeat: m.pricePerSeat != null ? Number(m.pricePerSeat) : null, totalSeats: m.totalSeats, purchasePrice: price, billingCycle: m.billingCycle };
+      // ที่นั่ง/ราคารวมแพ็กเสริม — สูตรแหล่งเดียวที่ lib/software/addons.pure.ts (หน้ารายละเอียดใช้ตัวเดียวกัน)
+      const cost = planCost({
+        pricePerSeat: m.pricePerSeat != null ? Number(m.pricePerSeat) : null, totalSeats: m.totalSeats,
+        purchasePrice: m.purchasePrice != null ? Number(m.purchasePrice) : null, billingCycle: m.billingCycle,
+        includesVat: m.priceIncludesVat, endISO: dateISO(m.expiryDate), addons: m.addons.map(toAddonRow),
+      }, todayISO);
       return {
         id: m.id,
         name: multi ? m.version?.trim() || (m.id === parent.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง",
         used: consumers.length,
-        total: m.totalSeats,
-        perSeatYear: perSeat == null ? null : m.billingCycle === "monthly" ? perSeat * 12 : m.billingCycle === "annual" ? perSeat : null,
-        yearly: annualCost(cost),
-        oneTime: m.billingCycle === "perpetual" ? costBase(cost) || null : null,
+        total: cost.total,
+        baseTotal: cost.baseTotal,
+        perSeatYear: cost.perSeatYear,
+        yearly: cost.yearly,
+        oneTime: cost.oneTime,
+        addons: cost.active,
         source: m.seatSource,
         consumers,
       };
@@ -82,7 +89,9 @@ export default async function SoftwarePage() {
       startISO: dateISO(parent.purchaseDate),
       endISO: dateISO(parent.expiryDate),
       daysToExpiry: daysUntil(parent.expiryDate),
-      plans: plans.map(({ id, name: planName, used, total, perSeatYear }) => ({ id, name: planName, used, total, perSeatYear })),
+      plans: plans.map(({ id, name: planName, used, total, baseTotal, perSeatYear }) => ({ id, name: planName, used, total, baseTotal, perSeatYear })),
+      // แพ็กเสริมที่ยังมีผล — การ์ดโชว์บรรทัดสรุป "แพ็กหลัก 10 + แพ็กเสริม 2 รายการ: …"
+      addons: plans.flatMap((p) => p.addons.map((a) => ({ name: a.name, tag: addonTag(a) }))),
       yearly: yearlyParts.length ? yearlyParts.reduce((s, v) => s + v, 0) : null,
       name,
       optionLabel: `${name}${parent.version ? ` (${parent.version})` : ""}`,
@@ -115,6 +124,7 @@ export default async function SoftwarePage() {
         purchasePrice: parent.purchasePrice != null ? Number(parent.purchasePrice) : null,
         pricePerSeat: parent.pricePerSeat != null ? Number(parent.pricePerSeat) : null,
         seatSource: parent.seatSource, parentLicenseId: parent.parentLicenseId, billingCycle: parent.billingCycle,
+        priceIncludesVat: parent.priceIncludesVat,
         notes: parent.notes, logoUrl: parent.logoUrl ? signed[parent.logoUrl] ?? null : null,
       },
       hasChildren: multi,

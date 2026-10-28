@@ -25,6 +25,11 @@ test("ราคา/seat ครบคู่กับ seat ชนะยอดร�
   assert.equal(annualCost({ pricePerSeat: 50, totalSeats: 4, purchasePrice: 999999, billingCycle: "annual" }), 200);
 });
 
+test("ราคาที่กรอกรวม VAT → หาร 1.07 ออกเป็นยอดก่อน VAT", () => {
+  assert.equal(Math.round(annualCost({ ...base, purchasePrice: 12840, billingCycle: "annual", includesVat: true }) ?? 0), 12000);
+  assert.equal(annualCost({ ...base, purchasePrice: 12000, billingCycle: "annual", includesVat: false }), 12000);
+});
+
 test("ข้อมูลไม่พอ → null (ไม่เดา)", () => {
   assert.equal(annualCost(base), null);
   assert.equal(annualCost({ ...base, billingCycle: "annual" }), null);          // ไม่มีราคาเลย

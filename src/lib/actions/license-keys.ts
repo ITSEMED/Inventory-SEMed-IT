@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { encrypt, decrypt } from "@/lib/crypto";
+import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
+import { todayISOInThailand } from "@/lib/utils";
 
 type Result = { ok: boolean; error?: string; added?: number };
 
@@ -18,8 +20,10 @@ function maskTail(key: string): string {
 export async function addLicenseKeys(licenseId: number, keysText: string): Promise<Result> {
   try {
     const { email } = await requireCap("software:create");
-    const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { id: true, softwareName: true, totalSeats: true } });
+    const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, addons: true } });
     if (!lic) return { ok: false, error: "ไม่พบรายการซอฟต์แวร์" };
+    // โควต้า = สิทธิ์รวมแพ็กเสริมที่เพิ่มที่นั่ง (@db.Date ตัดส่วนวันที่ตรง ๆ ได้)
+    const quota = entitledWithAddons(lic.totalSeats, lic.expiryDate ? lic.expiryDate.toISOString().slice(0, 10) : null, lic.addons.map(toAddonRow), todayISOInThailand());
 
     const rawKeys = keysText
       .split(/[\r\n]+/)
@@ -30,10 +34,10 @@ export async function addLicenseKeys(licenseId: number, keysText: string): Promi
     // เพราะ keyEnc เข้ารหัสด้วย random IV ทุกครั้ง เทียบ ciphertext ตรงๆ ไม่ได้อยู่แล้วโดยธรรมชาติ
     const keys = Array.from(new Set(rawKeys));
 
-    if (lic.totalSeats != null) {
+    if (quota != null) {
       const existing = await prisma.licenseKey.count({ where: { licenseId } });
-      if (existing + keys.length > lic.totalSeats) {
-        return { ok: false, error: `เกินโควต้า — ซื้อไว้ ${lic.totalSeats} seat มีในคลังแล้ว ${existing} คีย์ เพิ่มได้อีกไม่เกิน ${Math.max(0, lic.totalSeats - existing)} คีย์` };
+      if (existing + keys.length > quota) {
+        return { ok: false, error: `เกินโควต้า — ซื้อไว้ ${quota} seat มีในคลังแล้ว ${existing} คีย์ เพิ่มได้อีกไม่เกิน ${Math.max(0, quota - existing)} คีย์` };
       }
     }
 

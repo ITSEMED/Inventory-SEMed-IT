@@ -121,6 +121,7 @@ export const BACKUP_TABLES = [
   { key: "softwareLicenses", model: "SoftwareLicense" },
   { key: "licenseKeys", model: "LicenseKey" },
   { key: "licenseManualSeats", model: "LicenseManualSeat" },
+  { key: "softwareLicenseAddons", model: "SoftwareLicenseAddon" },
   { key: "softwareRegisterEntries", model: "SoftwareRegisterEntry" },
   { key: "softwareRegisterAttachments", model: "SoftwareRegisterAttachment" },
   { key: "softwareRegisterDepartments", model: "SoftwareRegisterDepartment" },

@@ -11,6 +11,7 @@ import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { groupLicensePlans } from "@/lib/software/license-view.pure";
+import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
 import { SoftwareComplianceNxView, type ComplianceRow } from "@/components/software/software-compliance-nx-view";
 import { getOperator } from "@/lib/actions/_session";
 import { viewGate } from "@/components/layout/require-view";
@@ -25,7 +26,7 @@ export default async function SoftwareCompliancePage() {
   const [licenses, consumersFor] = await Promise.all([
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
-      include: { registerEntry: { select: { registrationNo: true } }, _count: { select: { keys: true } } },
+      include: { registerEntry: { select: { registrationNo: true } }, _count: { select: { keys: true } }, addons: true },
       orderBy: { softwareName: "asc" },
     }),
     // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — หน้าทะเบียนและหน้ารายละเอียดใช้ตัวเดียวกัน
@@ -33,6 +34,7 @@ export default async function SoftwareCompliancePage() {
   ]);
 
   // ใบสิทธิ์ = ใบแม่ + แผนย่อย (ชุดเดียวกับหน้า /software) · ใบที่ยกเลิกการใช้งานแล้วไม่อยู่ในขอบเขตของรายงาน
+  const todayISO = todayISOInThailand();
   const groups = groupLicensePlans(licenses);
   const active = groups.filter((g) => g.parent.cancelledAt == null);
   const signed = await getSignedUrls(active.map((g) => g.parent.logoUrl).filter((v): v is string => !!v));
@@ -50,7 +52,8 @@ export default async function SoftwareCompliancePage() {
         id: m.id,
         name: multi ? m.version?.trim() || (m.id === parent.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง",
         used: consumersFor(m.id, m.seatSource).length,
-        total: m.totalSeats,
+        // รวมที่นั่งจากแพ็กเสริมที่ยังมีผล (lib/software/addons.pure.ts)
+        total: entitledWithAddons(m.totalSeats, dateISO(m.expiryDate), m.addons.map(toAddonRow), todayISO),
         perSeatYear: null,
       })),
       yearly: null,
@@ -80,7 +83,7 @@ export default async function SoftwareCompliancePage() {
             seatBases={seatBases}
             // "วันนี้" คิดฝั่ง server ตามเวลาไทย แล้วส่งลง client (ห้ามใช้เวลาของเบราว์เซอร์ตอน render)
             asOfLabel={formatDate(new Date())}
-            todayISO={todayISOInThailand()}
+            todayISO={todayISO}
             preparedBy={op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined}
           />
         </div>

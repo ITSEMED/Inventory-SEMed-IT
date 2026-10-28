@@ -317,3 +317,35 @@
 .nxsw-plan .pn i.dot.b { background: rgb(var(--nx-w) / 0.42); }
 .nxsw-plan .pn i.dot.c { background: rgb(var(--nx-w) / 0.24); }
 .nxsw-lrow.over .dn, .nxsw-lrow.over .cn { color: var(--nx-crit); }
+
+/* ── แพ็กเกจเสริม (2569-10-28, docs/mockups/software-addons-nx.html แบบ A) ──
+   แถบสิทธิ์ที่รวมแพ็กเสริม: ส่วนของแพ็กเสริมเป็นลายขีด .ad · ขีดบาง u.cut = เส้นแบ่งแพ็กหลัก/แพ็กเสริม · ขีดหนา u = เพดานสิทธิ์รวม
+   รายการแพ็กเสริมใต้แถวแผน .nxsw-pkh (หัว) + .nxsw-ad (แถว) · ปุ่มเพิ่มเรียงแถวเดียว .nxsw-addrow · บรรทัดสรุปในการ์ดทะเบียน .nxsw-adsum */
+.nxsw-meter b.ad { position: absolute; top: 0; bottom: 0; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.16) 0 3px, transparent 3px 7px); }
+.nxsw-meter u.cut { width: 1px; top: -2px; bottom: -2px; background: var(--nx-soft); }
+.nxsw-pkh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 18px 4px 30px; border-top: 1px solid var(--nx-line); font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxsw-pkh span:last-child { font-weight: 400; font-variant-numeric: tabular-nums; }
+.nxsw-pkh b { color: var(--nx-text); font-weight: 500; }
+.nxsw-ad { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 20px; padding: 10px 18px 10px 30px; border-top: 1px solid var(--nx-line); }
+.nxsw-pkh + .nxsw-ad { border-top: 0; }
+.nxsw-ad.off { opacity: 0.6; }
+.nxsw-ad .an { font-size: 15px; overflow-wrap: anywhere; min-width: 0; }
+.nxsw-ad .an small { display: block; font-size: 13px; color: var(--nx-muted); margin-top: 2px; }
+.nxsw-ad .tag { display: inline-flex; align-items: center; margin-right: 8px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); white-space: nowrap; vertical-align: 1px; }
+.nxsw-ad .tag.seat { color: var(--nx-text); }
+.nxsw-ad .pp { font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxsw-ad .pp small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsw-ad .pa { display: flex; gap: 4px; }
+.nxsw-addrow { display: flex; flex-wrap: wrap; gap: 0 4px; padding: 4px 0 8px; border-top: 1px solid var(--nx-line); }
+.nasx .nxsw-addrow .nxsw-addp { margin: 0 0 0 22px; }
+.nxsw-adsum { margin: 6px 0 0; font-size: 13px; color: var(--nx-muted); }
+.nxsw-adsum b { color: var(--nx-soft); font-weight: 500; }
+.nxsw-money small + small { margin-top: 2px; }
+@container nxr (max-width: 1040px) { .nxsw-pkh, .nxsw-ad { padding-left: 24px; } }
+@container nxr (max-width: 700px) {
+  .nxsw-pkh { padding: 14px 16px 4px 20px; }
+  .nxsw-ad { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 8px 10px 20px; }
+  .nxsw-ad .pp { grid-row: 2; grid-column: 1; text-align: left; }
+  .nxsw-ad .pa { grid-row: 1 / 3; grid-column: 2; }
+  .nasx .nxsw-addrow .nxsw-addp { margin-left: 10px; }
+}

@@ -83,3 +83,16 @@
 .nxsf-link:hover { color: hsl(var(--foreground)); }
 .nxsf-none { border: 1px dashed hsl(var(--border-strong)); border-radius: 16px; }
 .nxsf-tb:disabled { opacity: 0.5; cursor: default; }
+/* ราคานี้รวม VAT แล้ว (ฟอร์มลิขสิทธิ์และแพ็กเสริม) */
+.nxsf-vat { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; border-radius: 14px; border: 1px solid hsl(var(--input)); cursor: pointer; }
+.nxsf-vat input { width: 18px; height: 18px; accent-color: hsl(var(--foreground)); }
+.nxsf-vat span { font-size: 14px; color: hsl(var(--foreground)); }
+.nxsf-vat small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* แพ็กเสริม: ผลต่อสิทธิ์รวม */
+.nxsf-pool { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxsf-pool div { display: grid; gap: 1px; padding: 10px 14px; border-left: 1px solid hsl(var(--border)); }
+.nxsf-pool div:first-child { border-left: 0; }
+.nxsf-pool b { font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; color: hsl(var(--foreground)); }
+.nxsf-pool span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsf-unit { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; }
+@media (max-width: 560px) { .nxsf-unit { grid-template-columns: minmax(0, 1fr) 104px; } .nxsf-pool div { padding: 8px 10px; } }

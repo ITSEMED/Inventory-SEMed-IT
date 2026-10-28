@@ -48,6 +48,8 @@ export type SoftwareFormInit = {
   /** แผนแม่ (ถ้าเป็นแผนย่อยของซับสคริปชันเดียวกัน) — null = ไม่ใช่แผนย่อยของใคร */
   parentLicenseId: number | null;
   billingCycle: string | null;
+  /** ราคาที่กรอกรวม VAT แล้ว */
+  priceIncludesVat: boolean;
   notes: string | null;
   logoUrl?: string | null;
 };
@@ -68,7 +70,7 @@ function toDateInput(v: string | null): string {
 const EMPTY: SoftwareFormInit = {
   softwareName: "", publisher: "", version: "", licenseType: "", hasLicenseKey: false, totalSeats: null,
   vendorName: "", vendorContact: "", departmentId: null, assignedAsset: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
-  pricePerSeat: null, seatSource: "", parentLicenseId: null, billingCycle: "", notes: "",
+  pricePerSeat: null, seatSource: "", parentLicenseId: null, billingCycle: "", priceIncludesVat: false, notes: "",
 };
 
 export function SoftwareFormDialog({
@@ -106,6 +108,8 @@ export function SoftwareFormDialog({
     ...base,
     purchaseDate: toDateInput(base.purchaseDate),
     expiryDate: toDateInput(base.expiryDate),
+    // คิดราคา: ต่อที่นั่ง (pricePerSeat) หรือเหมาทั้งแพ็ก (purchasePrice) — ใบที่มีแต่ยอดรวมเปิดมาเป็นแบบเหมา
+    priceMode: base.pricePerSeat == null && base.purchasePrice != null ? "flat" : "seat",
   }));
   const [initialF] = useState(f);
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
@@ -130,11 +134,13 @@ export function SoftwareFormDialog({
 
   // ค่าใช้จ่ายต่อปีโดยประมาณ — ช่วยให้เห็นผลของ "รายเดือน vs รายปี" ทันทีตอนกรอก
   // สูตรอยู่ที่ lib/software/annual-cost.ts แหล่งเดียว (หน้ารายละเอียดลิขสิทธิ์ใช้ตัวเดียวกัน)
+  const flat = f.priceMode === "flat";
   const costInput = {
-    pricePerSeat: Number(f.pricePerSeat) || null,
+    pricePerSeat: flat ? null : Number(f.pricePerSeat) || null,
     totalSeats: Number(f.totalSeats) || null,
-    purchasePrice: Number(f.purchasePrice) || null,
+    purchasePrice: flat ? Number(f.purchasePrice) || null : null,
     billingCycle: f.billingCycle,
+    includesVat: f.priceIncludesVat,
   };
   const yearlyCost = annualCost(costInput);
   // ซื้อขาดไม่มี "ค่าใช้จ่ายรายปี" แต่ยังอยากบอกยอดที่จ่ายครั้งเดียว
@@ -155,9 +161,11 @@ export function SoftwareFormDialog({
       purchaseDate: f.purchaseDate || null,
       // ซื้อขาดไม่มีวันหมดอายุ — ช่องถูกปิดในฟอร์ม จึงไม่ส่งค่าที่ค้างอยู่ไปบันทึก
       expiryDate: f.billingCycle === "perpetual" ? null : f.expiryDate || null,
-      purchasePrice: num(f.purchasePrice), pricePerSeat: num(f.pricePerSeat), seatSource: f.seatSource || null,
+      // เหมาทั้งแพ็ก: ไม่มีราคาต่อที่นั่ง ยอดรวมคือราคาที่กรอก · ต่อที่นั่ง: server คูณจำนวนที่นั่งให้
+      purchasePrice: flat ? num(f.purchasePrice) : null, pricePerSeat: flat ? null : num(f.pricePerSeat), seatSource: f.seatSource || null,
       parentLicenseId: f.parentLicenseId ? Number(f.parentLicenseId) : null,
       billingCycle: f.billingCycle || null,
+      priceIncludesVat: !!f.priceIncludesVat,
       notes: f.notes,
     };
     start(async () => {
@@ -208,7 +216,8 @@ export function SoftwareFormDialog({
   const hasLogo = !!(logoPreview || init?.logoUrl);
   const seats = Number(f.totalSeats) || 0;
   const perSeat = Number(f.pricePerSeat) || 0;
-  const total = seats * perSeat;
+  // ยอดตามที่กรอก (ยังไม่หัก VAT) — ยอดก่อน VAT อยู่ใน yearlyCost/oneTimeCost
+  const total = flat ? Number(f.purchasePrice) || 0 : seats * perSeat;
   const perpetual = f.billingCycle === "perpetual";
   const baht = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
   const moreSummary = [hasLogo && "มีโลโก้", (f.hasLicenseKey || licenseKeyInput.trim()) && "มีคีย์", f.departmentId && "ระบุแผนกเจ้าของ", f.assignedAsset && "ผูกเครื่อง", f.notes?.trim() && "มีหมายเหตุ"].filter(Boolean).join(" · ") || "ไม่บังคับ";
@@ -298,17 +307,34 @@ export function SoftwareFormDialog({
                 <Field label="วันหมดอายุ" hint={perpetual ? "ซื้อขาด ไม่มีวันหมดอายุ" : undefined}>
                   <DatePicker value={perpetual ? "" : f.expiryDate} onChange={(v) => set("expiryDate", v)} disabled={perpetual} />
                 </Field>
-                <Field label="ราคาต่อที่นั่ง (บาท)" hint={f.billingCycle === "monthly" ? "ราคาต่อเดือน" : f.billingCycle === "annual" ? "ราคาต่อปี" : undefined}>
-                  <Input type="number" min={0} value={f.pricePerSeat ?? ""} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="เช่น 1050" />
+                <Field label="คิดราคา" group>
+                  <div className="nxsf-seg full">
+                    {([["seat", "ต่อที่นั่ง"], ["flat", "เหมาทั้งแพ็ก"]] as const).map(([v, l]) => (
+                      <button key={v} type="button" aria-pressed={f.priceMode === v} onClick={() => set("priceMode", v)}>{l}</button>
+                    ))}
+                  </div>
                 </Field>
+                {flat ? (
+                  <Field label="ราคาทั้งแพ็ก (บาท)" hint={f.billingCycle === "monthly" ? "ต่อเดือน" : f.billingCycle === "annual" ? "ต่อปี" : undefined}>
+                    <Input type="number" min={0} value={f.purchasePrice ?? ""} onChange={(e) => set("purchasePrice", e.target.value)} placeholder="เช่น 12000" />
+                  </Field>
+                ) : (
+                  <Field label="ราคาต่อที่นั่ง (บาท)" hint={f.billingCycle === "monthly" ? "ราคาต่อเดือน" : f.billingCycle === "annual" ? "ราคาต่อปี" : undefined}>
+                    <Input type="number" min={0} value={f.pricePerSeat ?? ""} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="เช่น 1050" />
+                  </Field>
+                )}
               </div>
+              <label className="nxsf-vat">
+                <input type="checkbox" checked={!!f.priceIncludesVat} onChange={(e) => set("priceIncludesVat", e.target.checked)} />
+                <span>ราคานี้รวม VAT แล้ว<small>ระบบหัก VAT 7% ออกก่อนคิดค่าใช้จ่ายต่อปี</small></span>
+              </label>
               {total > 0 && (
                 <div className="nxsf-sum" aria-live="polite">
-                  <span>ยอดรวม <b>{baht(total)}</b> ({seats} ที่นั่ง × {baht(perSeat)})</span>
+                  <span>ยอดรวม <b>{baht(total)}</b> ({flat ? `เหมา${seats ? ` ${seats} ที่นั่ง · เฉลี่ย ${baht(total / seats)} ต่อที่นั่ง` : "ทั้งแพ็ก"}` : `${seats} ที่นั่ง × ${baht(perSeat)}`}){f.priceIncludesVat && " รวม VAT"}</span>
                   {oneTimeCost != null
                     ? <span>จ่ายครั้งเดียว ไม่นับเป็นค่าใช้จ่ายประจำปี</span>
                     : yearlyCost != null
-                      ? <span>ค่าใช้จ่ายต่อปี <b>{baht(yearlyCost)}</b>{f.billingCycle === "monthly" && " (รายเดือน × 12)"}</span>
+                      ? <span>ค่าใช้จ่ายต่อปี <b>{baht(yearlyCost)}</b>{f.billingCycle === "monthly" && " (รายเดือน × 12)"} ก่อน VAT</span>
                       : <span>เลือกรอบการจ่ายเพื่อคิดค่าใช้จ่ายต่อปี</span>}
                 </div>
               )}
