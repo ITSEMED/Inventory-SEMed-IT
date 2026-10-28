@@ -34,7 +34,7 @@ APK ทดลอง (ทิ้งแล้ว ทีวีกลับเป็�
 หน้าเล่น /tv ── ถึงรอบ/มีคำสั่ง ─────┘                                         ▼
                                               POST /api/signage/shot (Bearer token ของจอ)
                                                         │
-                       Storage signage/shots/<screenId>.jpg (upsert) + SignageScreen.shotAt/shotStatus
+                       Storage signage/shots/<screenId>-<ms>.jpg (ไฟล์เดียวต่อจอ) + SignageScreen.shotAt/shotStatus
                                                         │
                        /signage (ผนังจอ + หน้าต่างจอ) อ่านพร้อม URL เซ็น
 ```
@@ -65,7 +65,7 @@ APK ทดลอง (ทิ้งแล้ว ทีวีกลับเป็�
 - ยืนยันตัวด้วย `screenFromBearer` · เพิ่ม `shot` ใน regex allowlist ของ `src/proxy.ts`
 - ภาพ: ต้องขึ้นต้นด้วย `FF D8 FF` และ ≤ 150 KB · ไม่ผ่าน = 422
 - จำกัดถี่: รับเมื่อ `shotAt` เดิมห่าง ≥ 20 วิ (updateMany แบบมีเงื่อนไขเหมือน beat) ไม่งั้น 429
-- `ok`: อัปโหลด `signage/shots/<screenId>.jpg` (`upsert: true`, ถัง `asset-media`) แล้วตั้ง `shotAt = now, shotStatus = "ok"` · อัปโหลดล้ม = 503 ไม่แตะคอลัมน์
+- `ok`: อัปโหลด `signage/shots/<screenId>-<ms>.jpg` (ชื่อใหม่ทุกครั้ง — CDN ของ Supabase แคช path เดิม เขียนทับแล้วอาจได้ภาพเก่า, ถัง `asset-media`) แล้วตั้ง `shotAt = now, shotStatus = "ok", shotPath` และลบไฟล์เก่า · อัปโหลดล้ม = 503 ไม่แตะคอลัมน์
 - `not_visible`/`error`: ตั้ง `shotAt = now, shotStatus` ไม่แตะไฟล์
 - ไม่ revalidate แคชของ manifest · เรียก `scheduleRefresh("signage")` (หัวข้อมีอยู่แล้วใน `src/lib/realtime/topics.ts`) — ถ้ามีคนเปิด `/signage` อยู่ ภาพใหม่ขึ้นเอง
 
@@ -75,9 +75,10 @@ APK ทดลอง (ทิ้งแล้ว ทีวีกลับเป็�
 |---|---|---|
 | `shot_at` | timestamptz null | เวลาที่จอส่งผลถ่ายครั้งล่าสุด |
 | `shot_status` | varchar(16) null | `ok` · `not_visible` · `error` |
+| `shot_path` | text null | ไฟล์ภาพล่าสุด (เปลี่ยนชื่อทุกครั้ง) |
 | `shot_requested_at` | timestamptz null | กด "ถ่ายใหม่ตอนนี้" ล่าสุด |
 
-ไม่มีตารางใหม่ (ไม่ต้องแก้ `backup-tables.ts`) · path ไฟล์คิดจาก id ไม่ต้องเก็บ
+ไม่มีตารางใหม่ (ไม่ต้องแก้ `backup-tables.ts`) 
 
 ### 5. action `requestScreenShot(id)` (`src/lib/actions/signage.ts`)
 
@@ -97,7 +98,7 @@ APK ทดลอง (ทิ้งแล้ว ทีวีกลับเป็�
 
 ### 7. ลบตามจอ
 
-- ลบจอ (`deleteScreen`) และยกเลิกผูก (`unpairScreen`) → ลบไฟล์ `signage/shots/<id>.jpg` + ล้าง 3 คอลัมน์ · ผูกอุปกรณ์ใหม่ (`claimPairing` แบบ relink) → ล้างเช่นกัน (ภาพเป็นของทีวีเครื่องเก่า)
+- ลบจอ (`deleteScreen`) และยกเลิกผูก (`unpairScreen`) → ลบไฟล์ใน `shotPath` + ล้าง 3 คอลัมน์ · ผูกอุปกรณ์ใหม่ (`claimPairing` แบบ relink) → ล้างเช่นกัน (ภาพเป็นของทีวีเครื่องเก่า)
 - งานรายวันไม่ต้องแก้ (กวาดเฉพาะ `signage/media/`, `signage/logos/`) — **ห้ามเพิ่ม `signage/shots/` เข้า `ORPHAN_PREFIXES`** โดยไม่นับไฟล์ของจอที่ยังอยู่เป็น "ใช้อยู่"
 
 ## ข้อผิดพลาดและขอบเขต
