@@ -217,6 +217,7 @@ export const BACKUP_TABLES = [
   { key: "signageBroadcasts", model: "SignageBroadcast" },
   { key: "signageOverrides", model: "SignageOverride" },
   { key: "signageHistory", model: "SignageHistory" },
+  { key: "signagePlayStats", model: "SignagePlayStat" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];
@@ -233,6 +234,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   ErrorLog: "บันทึก error ชั่วคราวไว้ไล่ปัญหา — ไม่ใช่ข้อมูลธุรกิจ กู้คืนไม่จำเป็น",
   IpScanVlanState: "สถานะการสแกนล่าสุดของแต่ละวง — การสแกนรอบถัดไป (ทุกชั่วโมง) เขียนใหม่เอง",
   SignagePairing: "รหัสผูกจอชั่วคราว อายุ 10 นาที",
+  SignagePlayBatch: "กันทีวีส่งชุดยอดการเล่นซ้ำ — อายุ 3 วัน งานรายวันลบทิ้ง",
 };
 
 /** คอลัมน์ที่ตัดทิ้งก่อนเขียนลงไฟล์ backup/snapshot (และไม่ถูกเติมกลับตอน restore) */

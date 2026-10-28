@@ -5715,6 +5715,8 @@ model SignageScreen {
   asset        Asset?               @relation(fields: [assetId], references: [id], onDelete: SetNull)
   mediaTargets SignageMediaTarget[]
   pairings     SignagePairing[]
+  playStats    SignagePlayStat[]
+  playBatches  SignagePlayBatch[]
 
   @@index([siteId])
   @@index([deletedAt])
@@ -5870,4 +5872,37 @@ model SignageHistory {
   createdAt    DateTime  @default(now()) @map("created_at")
 
   @@map("signage_history")
+}
+
+/// ยอดการเล่นจริงรายชั่วโมงที่ทีวีนับเองแล้วส่งเป็นชุด (ชุด C รายงานการออกอากาศ) — บวกเพิ่มด้วย ON CONFLICT ที่ /api/signage/plays
+/// kind: media | bcast | guest | idle · refId = id สื่อ/ประกาศ (ไม่มี FK — สื่อที่ลบถาวรแล้วยังอยู่ในรายงาน) · guest/idle = 0
+model SignagePlayStat {
+  id        Int      @id @default(autoincrement())
+  day       DateTime @db.Date
+  hour      Int      @db.SmallInt
+  screenId  Int      @map("screen_id")
+  kind      String   @db.VarChar(8)
+  refId     Int      @default(0) @map("ref_id")
+  plays     Int      @default(0)
+  seconds   Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  screen SignageScreen @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@unique([day, hour, screenId, kind, refId])
+  @@index([day])
+  @@map("signage_play_stats")
+}
+
+/// ชุดยอดที่รับแล้ว — กันทีวีส่งชุดเดิมซ้ำ (response หาย) · งานรายวันลบที่เก่ากว่า 3 วัน
+model SignagePlayBatch {
+  screenId  Int      @map("screen_id")
+  batchId   String   @map("batch_id") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  screen SignageScreen @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@id([screenId, batchId])
+  @@index([createdAt])
+  @@map("signage_play_batches")
 }

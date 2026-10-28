@@ -81,3 +81,9 @@ export function mergeTally(a: Tally, b: Tally): Tally {
   for (const [k, v] of Object.entries(b)) out = bump(out, k, v.plays, v.sec);
   return out;
 }
+
+/** วันแรกที่ยังเก็บยอดไว้ (yyyy-mm-dd) = วันที่ 1 ของเดือนเมื่อ 13 เดือนก่อน ตามเวลาไทย — งานรายวันลบ stat ที่เก่ากว่านี้ */
+export function playStatCutoff(nowMs: number): string {
+  const [y, m] = thHourParts(nowMs).day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 - 13, 1)).toISOString().slice(0, 10);
+}

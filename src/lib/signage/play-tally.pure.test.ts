@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addPlay, addSpan, capSpan, mergeTally, tallyRows, thHourParts, trimTally, type Tally } from "./play-tally.pure";
+import { addPlay, addSpan, capSpan, mergeTally, playStatCutoff, tallyRows, thHourParts, trimTally, type Tally } from "./play-tally.pure";
 
 // เวลาไทย = UTC+7 · 2026-10-28T03:00Z = 10:00 ไทย
 const th = (hhmmss: string, day = "2026-10-28") => Date.parse(`${day}T${hhmmss}+07:00`);
@@ -57,4 +57,10 @@ test("mergeTally บวกคีย์ซ้ำ", () => {
   const a: Tally = { "2026-10-28|10|media|1": { plays: 1, sec: 10 } };
   const b: Tally = { "2026-10-28|10|media|1": { plays: 2, sec: 5 }, "2026-10-28|11|idle|0": { plays: 0, sec: 60 } };
   assert.deepEqual(mergeTally(a, b), { "2026-10-28|10|media|1": { plays: 3, sec: 15 }, "2026-10-28|11|idle|0": { plays: 0, sec: 60 } });
+});
+
+test("playStatCutoff = วันที่ 1 ของเดือนเมื่อ 13 เดือนก่อน (เวลาไทย)", () => {
+  assert.equal(playStatCutoff(Date.parse("2026-10-28T03:00:00Z")), "2025-09-01");
+  assert.equal(playStatCutoff(Date.parse("2026-01-05T03:00:00Z")), "2024-12-01");
+  assert.equal(playStatCutoff(Date.parse("2026-10-31T18:00:00Z")), "2025-10-01"); // 1 พ.ย. 01:00 ไทย
 });

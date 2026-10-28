@@ -8,6 +8,7 @@ import { describeMediaForHistory, loadHistoryScreens } from "./signage-history";
 import { resolveHours } from "./signage-server.pure";
 import { boxDecision, orphanPaths } from "./signage-daily.pure";
 import { docPaths, parseSlideDoc } from "./slide-doc.pure";
+import { playStatCutoff } from "./play-tally.pure";
 import { Prisma } from "@prisma/client";
 
 /** เก็บรูปในสไลด์ของประกาศด่วนไว้กี่วันหลังประกาศจบ (ไว้ดูย้อนหลัง/ประกาศซ้ำ) */
@@ -21,6 +22,7 @@ const ORPHAN_PREFIXES = ["signage/media/", "signage/logos/"];
 
 export type SignageDailyResult = {
   expired: number; filesDeleted: number; pairingsPurged: number; boxFlagged: number; boxCleared: number; orphansDeleted: number;
+  playStatsPurged: number; playBatchesPurged: number;
 };
 
 /** list ไฟล์ใต้ prefix ชั้นเดียว (signage/media/, signage/logos/ เป็นโฟลเดอร์แบนราบ) พร้อม paginate */
@@ -53,7 +55,9 @@ async function listFlat(prefix: string): Promise<{ name: string; createdAtMs: nu
  *    รูปในสไลด์ของประกาศด่วนนับเป็น "ใช้อยู่" จนประกาศจบเกิน 30 วัน — แล้วข้อ 5 ลบรูปและล้างเอกสาร (เหลือหัวข้อไว้ดูย้อนหลัง)
  */
 export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
-  const result: SignageDailyResult = { expired: 0, filesDeleted: 0, pairingsPurged: 0, boxFlagged: 0, boxCleared: 0, orphansDeleted: 0 };
+  const result: SignageDailyResult = {
+    expired: 0, filesDeleted: 0, pairingsPurged: 0, boxFlagged: 0, boxCleared: 0, orphansDeleted: 0, playStatsPurged: 0, playBatchesPurged: 0,
+  };
 
   // ── 1) สื่อหมดอายุ ──
   const today = thTodayDate(now);
@@ -118,6 +122,15 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
     } catch (e) {
       console.error(`signage daily: clean broadcast ${b.id} failed:`, (e as Error).message);
     }
+  }
+
+  // ── 6) ยอดการเล่น (ชุด C): ชุดกันส่งซ้ำเก่ากว่า 3 วัน · ยอดเก่ากว่า 13 เดือน ──
+  try {
+    result.playBatchesPurged = (await prisma.signagePlayBatch.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 3 * 86_400_000) } } })).count;
+    const cut = new Date(`${playStatCutoff(now.getTime())}T00:00:00Z`);
+    result.playStatsPurged = (await prisma.signagePlayStat.deleteMany({ where: { day: { lt: cut } } })).count;
+  } catch (e) {
+    console.error("signage daily: purge play stats failed:", (e as Error).message);
   }
 
   // ── 4) ไฟล์กำพร้า ──
