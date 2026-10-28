@@ -129,3 +129,40 @@ test("tvSlideOffset: ผืนสไลด์อยู่กลางจอเ�
   const o = tvSlideOffset("land", 2400, 1080);
   assert.deepEqual(o, { x: 240, y: 0 });
 });
+
+import { afterSend, nextBatch } from "./tv-player.pure";
+import type { Tally } from "./play-tally.pure";
+
+const T1: Tally = { "2026-10-28|10|media|1": { plays: 2, sec: 20.4 } };
+
+test("nextBatch: ไม่มีชุดรอส่ง → สร้างชุดใหม่จากยอดทั้งหมดแล้วล้างยอด", () => {
+  const r = nextBatch(null, T1, () => "batch-0000000000001");
+  assert.deepEqual(r.send, { batchId: "batch-0000000000001", rows: [{ day: "2026-10-28", hour: 10, kind: "media", ref: 1, plays: 2, sec: 20 }] });
+  assert.deepEqual(r.pending, r.send);
+  assert.deepEqual(r.tally, {});
+});
+
+test("nextBatch: มีชุดรอส่ง → ส่งชุดเดิม (batchId เดิม) ยอดใหม่ยังอยู่ในเครื่อง", () => {
+  const pending = { batchId: "old-batch-00000001", rows: [{ day: "2026-10-28", hour: 9, kind: "idle" as const, ref: 0, plays: 0, sec: 60 }] };
+  const r = nextBatch(pending, T1, () => "never-used-0000001");
+  assert.equal(r.send, pending);
+  assert.equal(r.pending, pending);
+  assert.deepEqual(r.tally, T1);
+});
+
+test("nextBatch: ยอดว่าง (หรือมีแต่เศษวินาทีที่ปัดเป็นศูนย์) → ไม่ส่ง", () => {
+  const r = nextBatch(null, { "2026-10-28|10|media|1": { plays: 0, sec: 0.3 } }, () => "x-000000000000001");
+  assert.equal(r.send, null);
+  assert.equal(r.pending, null);
+});
+
+test("afterSend: 204/400/422 = clear · 401 = drop-all · 429/5xx/เน็ตหลุด = keep", () => {
+  assert.equal(afterSend(204), "clear");
+  assert.equal(afterSend(400), "clear");
+  assert.equal(afterSend(422), "clear");
+  assert.equal(afterSend(401), "drop-all");
+  assert.equal(afterSend(429), "keep");
+  assert.equal(afterSend(500), "keep");
+  assert.equal(afterSend(503), "keep");
+  assert.equal(afterSend("network"), "keep");
+});

@@ -5,8 +5,9 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, cachePaths, extraPlays, manifestSignature, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
+  type BootLog, type PendingBatch, afterSend, cachePaths, extraPlays, manifestSignature, nextBatch, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
+import { type PlayKind, type Tally, addPlay, addSpan, capSpan, trimTally } from "@/lib/signage/play-tally.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
 import { activeBroadcast } from "@/lib/signage/broadcast.pure";
 import type { SlideDoc } from "@/lib/signage/slide-doc.pure";
@@ -22,6 +23,8 @@ const LS_TOKEN = "semed-tv-token";
 const LS_MANIFEST = "semed-tv-manifest";
 const LS_BOOTLOG = "semed-tv-bootlog";
 const LS_RELOAD = "semed-tv-reload-at";
+const LS_TALLY = "semed-tv-tally"; // ยอดการเล่นที่ยังไม่ได้ส่ง (ชุด C)
+const LS_TALLY_PENDING = "semed-tv-tally-pending"; // ชุดที่ส่งแล้วรอเซิร์ฟเวอร์ยืนยัน — ส่งซ้ำด้วย batchId เดิม
 const POLL_MS = 5 * 60_000;
 const BEAT_MS = 5 * 60_000;
 const PAIR_POLL_MS = 3_000;
@@ -126,7 +129,53 @@ export function TvPlayer() {
     const V = videoRef.current!, I = imgRef.current!, F = frameRef.current!;
     setHost(window.location.host);
 
+    // ---------- ยอดการเล่น (ชุด C — สเปก docs/superpowers/specs/2026-10-28-signage-play-report-design.md ข้อ 1) ----------
+    // ช่วงแสดงผล 1 ช่วง = สิ่งที่อยู่บนจอตอนนี้ · วินาทีนับตามจริงทุกช่วง · ครั้ง +1 เฉพาะชิ้นที่เล่นจนจบ (closeSeg(true))
+    const readJson = <T,>(k: string, fallback: T): T => { try { const s = lsGet(k); return s ? (JSON.parse(s) as T) : fallback; } catch { return fallback; } };
+    let tally: Tally = readJson<Tally>(LS_TALLY, {});
+    let pendingBatch: PendingBatch | null = readJson<PendingBatch | null>(LS_TALLY_PENDING, null);
+    let seg: { kind: PlayKind; ref: number; lastMs: number } | null = null;
+    let hiddenSeg: { kind: PlayKind; ref: number } | null = null;
+    let sendingPlays = false;
+    let loopT = 0; // currentTime ล่าสุดของคลิปที่วนชิ้นเดียว (นับรอบจากเวลาที่ย้อนกลับ)
+    const nowAdj = () => Date.now() + clockOffset;
+    const saveTally = () => lsSet(LS_TALLY, JSON.stringify(tally));
+    /** บวกวินาทีของช่วงที่เปิดอยู่ถึงตอนนี้ — ห่างครั้งก่อนเกิน 90 วิ (แท็บถูกพัก/ทีวีหลับ) นับแค่ 30 วิ */
+    const flushSeg = () => {
+      if (!seg) return;
+      const now = nowAdj();
+      tally = trimTally(addSpan(tally, seg.kind, seg.ref, seg.lastMs, capSpan(seg.lastMs, now)));
+      seg.lastMs = now;
+      saveTally();
+    };
+    const closeSeg = (done: boolean) => {
+      if (!seg) return;
+      flushSeg();
+      if (done) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); }
+      seg = null;
+    };
+    const openSeg = (kind: PlayKind, ref: number) => {
+      closeSeg(false);
+      seg = { kind, ref, lastMs: nowAdj() };
+    };
+    const countPlay = () => { if (seg) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); } };
+    const makeBatchId = () => {
+      try { return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); }
+      catch { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.slice(0, 40); }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenSeg = seg ? { kind: seg.kind, ref: seg.ref } : null;
+        closeSeg(false);
+      } else if (hiddenSeg && !seg) {
+        seg = { ...hiddenSeg, lastMs: nowAdj() };
+        hiddenSeg = null;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     const stopMedia = () => {
+      closeSeg(false);
       playGen++;
       if (playTimer) clearTimeout(playTimer);
       playTimer = null;
@@ -199,6 +248,7 @@ export function TvPlayer() {
      * คลิป = ปล่อยให้เล่นจนจบชิ้นแล้วค่อยไปรายการใหม่ (ผู้ใช้เลือก) · รูป/เว็บ/จอพัก = เปลี่ยนทันที
      */
     const scheduleTick = () => {
+      flushSeg(); // ยอดวินาทีของช่วงที่เปิดอยู่ ลงเครื่องทุก 30 วิ (ไฟดับ = หายไม่เกิน 30 วิ)
       const m = manifest;
       if (dead || !token || !m) return;
       // ประกาศด่วนเริ่ม/จบ/เปลี่ยน → ขัดทุกอย่างทันที (รวมคลิปที่กำลังเล่น)
@@ -269,12 +319,15 @@ export function TvPlayer() {
       if (dead || !token || !m) return;
       const gen = ++playGen;
       const bc = broadcastNow(m);
+      // ประกาศที่แสดงอยู่จบ/ถูกปิด = แสดงครบตามที่ตั้ง → นับ 1 ครั้ง · อย่างอื่นที่ถูกเปลี่ยนกลางคัน = นับแค่วินาที
+      closeSeg(seg?.kind === "bcast" && seg.ref !== (bc?.id ?? null));
       curBroadcast = bc?.id ?? null;
-      if (bc) { showContent(bc.content, gen); return; }
+      if (bc) { openSeg("bcast", bc.id); showContent(bc.content, gen); return; }
       if (overrideActive(m)) {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
         if (F.getAttribute("src") !== m.override!.url) F.src = m.override!.url;
         currentMediaId = null;
+        openSeg("guest", 0);
         setView("web");
         return;
       }
@@ -286,6 +339,7 @@ export function TvPlayer() {
         curKind = null;
         setStatus("");
         setView("idle");
+        openSeg("idle", 0);
         return;
       }
       lastId = it.id;
@@ -297,10 +351,11 @@ export function TvPlayer() {
         void Promise.all(Object.entries(assets).map(([p, u]) => ensure(p, u).then((o) => [p, o] as const))).then((pairs) => {
           if (gen !== playGen || dead || !it.doc) return;
           currentMediaId = it.id;
+          openSeg("media", it.id);
           setStatus("");
           setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
           setView("text");
-          playTimer = setTimeout(next, Math.max(1, it.durationSec ?? 15) * 1000);
+          playTimer = setTimeout(doneThenNext, Math.max(1, it.durationSec ?? 15) * 1000);
         });
         return;
       }
@@ -308,8 +363,10 @@ export function TvPlayer() {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
         if (F.getAttribute("src") !== it.url) F.src = it.url;
         currentMediaId = it.id;
+        openSeg("media", it.id);
         setView("web");
-        if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(next, it.durationSec * 1000);
+        if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(doneThenNext, it.durationSec * 1000);
+        else countPlay(); // ค้างไว้ไม่มีจุดจบ → นับครั้งตอนเริ่มแสดง (สเปกข้อ 1)
         return;
       }
       F.removeAttribute("src");
@@ -322,9 +379,11 @@ export function TvPlayer() {
         curIds = nowList.map((x) => x.id).join();
         setStatus("");
         currentMediaId = it.id;
+        openSeg("media", it.id);
         if (it.kind === "video") {
           I.removeAttribute("src");
           V.loop = nowList.length === 1;
+          loopT = 0;
           playsLeft = extraPlays(it.repeat);
           V.src = u;
           setView("video");
@@ -334,22 +393,32 @@ export function TvPlayer() {
           V.pause(); V.removeAttribute("src");
           I.src = u;
           setView("image");
-          if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(next, it.durationSec * 1000); // null = ค้างภาพ
+          if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(doneThenNext, it.durationSec * 1000);
+          else countPlay(); // null = ค้างภาพ ไม่มีจุดจบ → นับครั้งตอนเริ่มแสดง
         }
       });
     };
+    /** ชิ้นปัจจุบันเล่นจนจบตามที่ตั้ง → นับ 1 ครั้ง แล้วไปชิ้นถัดไป */
+    const doneThenNext = () => { closeSeg(true); next(); };
     I.onerror = () => { if (!I.getAttribute("src")) return; const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
     V.onended = () => {
       if (curBroadcast !== null) return; // ประกาศเป็นคลิป = loop อยู่แล้ว
       if (playsLeft > 0) {
         playsLeft--;
+        countPlay(); // เล่นซ้ำ N รอบ = นับ N ครั้ง (รอบนี้จบครบแล้ว)
         const g = playGen;
         try { V.currentTime = 0; } catch { /* ignore */ }
         const p = V.play();
         if (p && p.catch) p.catch(() => { if (g === playGen) next(); });
         return;
       }
-      next();
+      doneThenNext();
+    };
+    // คลิปที่วนชิ้นเดียว (loop) ไม่มี onended — เวลาย้อนกลับเกิน 1 วิ = จบหนึ่งรอบ (ประกาศนับตอนจบประกาศ ไม่นับรอบ)
+    V.ontimeupdate = () => {
+      const t = V.currentTime;
+      if (V.loop && curBroadcast === null && seg?.kind === "media" && t + 1 < loopT) countPlay();
+      loopT = t;
     };
     V.onerror = () => { const g = playGen; if (playTimer) clearTimeout(playTimer); playTimer = setTimeout(() => { if (g === playGen) next(); }, 2000); };
 
@@ -392,6 +461,10 @@ export function TvPlayer() {
       token = null; manifest = null; etag = null; sig = "";
       lsSet(LS_TOKEN, null);
       lsSet(LS_MANIFEST, null);
+      // จอถูกยกเลิกผูก: ยอดที่ค้างเป็นของจอเดิม ส่งไม่ได้แล้ว
+      seg = null; hiddenSeg = null; tally = {}; pendingBatch = null;
+      lsSet(LS_TALLY, null);
+      lsSet(LS_TALLY_PENDING, null);
       if (overrideTimer) clearTimeout(overrideTimer);
       overrideTimer = null;
       stopMedia();
@@ -446,8 +519,38 @@ export function TvPlayer() {
           body: JSON.stringify({ mediaId: currentMediaId, info }),
           cache: "no-store",
         });
-        if (r.status === 401 && token === sentToken && !dead) resetToPairing();
+        if (r.status === 401 && token === sentToken && !dead) { resetToPairing(); return; }
       } catch { /* ไม่มีเน็ต — รอบหน้า */ }
+      await sendPlays();
+    }
+
+    /** ส่งยอดการเล่นเป็นชุด (ทุก 5 นาทีต่อจาก beat) — ชุดที่ยังไม่ได้ยืนยันส่งซ้ำด้วย batchId เดิม กันนับซ้ำ */
+    async function sendPlays(): Promise<void> {
+      if (dead || !token || sendingPlays) return;
+      flushSeg();
+      const r = nextBatch(pendingBatch, tally, makeBatchId);
+      tally = r.tally; pendingBatch = r.pending;
+      saveTally();
+      lsSet(LS_TALLY_PENDING, pendingBatch ? JSON.stringify(pendingBatch) : null);
+      if (!r.send) return;
+      sendingPlays = true;
+      const sentToken = token;
+      let st: number | "network" = "network";
+      try {
+        const res = await fetchT("/api/signage/plays", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${sentToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(r.send),
+          cache: "no-store",
+        });
+        st = res.status;
+      } catch { /* เน็ตหลุด — ส่งชุดเดิมรอบหน้า */ } finally { sendingPlays = false; }
+      if (dead || token !== sentToken) return;
+      const a = afterSend(st);
+      if (a === "keep") return;
+      pendingBatch = null;
+      lsSet(LS_TALLY_PENDING, null);
+      if (a === "drop-all") { tally = {}; saveTally(); }
     }
 
     async function pairLoop(): Promise<void> {
@@ -529,6 +632,8 @@ export function TvPlayer() {
 
     return () => {
       dead = true;
+      flushSeg();
+      document.removeEventListener("visibilitychange", onVisibility);
       for (const t of timers) clearInterval(t);
       if (reloadTimer) clearTimeout(reloadTimer);
       if (playTimer) clearTimeout(playTimer);

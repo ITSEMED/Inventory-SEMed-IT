@@ -1,6 +1,8 @@
 // ฟังก์ชัน pure ของหน้าเล่น /tv — แยกออกมาเพื่อเทสต์ได้ (ตัวหน้าเล่นเป็น client component ที่ผูกกับ DOM)
 // ห้ามพึ่ง window/DOM ในไฟล์นี้
 
+import { type PlayRow, type Tally, tallyRows } from "./play-tally.pure";
+
 const TH_OFFSET_MS = 7 * 3600_000;
 const DAY_MS = 86400_000;
 
@@ -98,4 +100,23 @@ export function tvSlideOffset(orientation: "land" | "port_right" | "port_left", 
   const [rw, rh] = land ? [1920, 1080] : [1080, 1920];
   const s = tvSlideScale(orientation, innerW, innerH);
   return { x: Math.round((w - rw * s) / 2), y: Math.round((h - rh * s) / 2) };
+}
+
+/** ชุดยอดการเล่นที่ส่งไปแล้วแต่ยังไม่ได้ยืนยัน (ชุด C) — ส่งซ้ำด้วย batchId เดิมจนกว่าเซิร์ฟเวอร์ตอบ */
+export type PendingBatch = { batchId: string; rows: PlayRow[] };
+
+/** เลือกชุดที่จะส่งรอบนี้: มีชุดรอส่ง = ส่งชุดเดิม (ยอดใหม่รอในเครื่อง) · ไม่มี = ย้ายยอดทั้งหมดเป็นชุดใหม่ · ยอดว่าง = ไม่ส่ง */
+export function nextBatch(pending: PendingBatch | null, tally: Tally, makeId: () => string): { send: PendingBatch | null; pending: PendingBatch | null; tally: Tally } {
+  if (pending) return { send: pending, pending, tally };
+  const rows = tallyRows(tally);
+  if (rows.length === 0) return { send: null, pending: null, tally };
+  const b = { batchId: makeId(), rows };
+  return { send: b, pending: b, tally: {} };
+}
+
+/** ผลการส่ง: 204 รับแล้ว / 400-422 ชุดเสีย (ทิ้ง ห้ามส่งซ้ำ) = clear · 401 ยกเลิกผูก = drop-all · อื่น ๆ = keep ส่งชุดเดิมรอบหน้า */
+export function afterSend(status: number | "network"): "clear" | "keep" | "drop-all" {
+  if (status === 401) return "drop-all";
+  if (status === 204 || status === 400 || status === 422) return "clear";
+  return "keep";
 }
