@@ -30,13 +30,18 @@ import android.widget.TextView;
  * (BACK ครั้งเดียวไม่ทำอะไร — กันพนักงานกดหลุดออกจากหน้าเล่นโดยไม่ตั้งใจ)
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0";
-    /** หน้าเล่นอยู่บนจอไหม — บริการใช้ตัดสินว่าต้องดึงขึ้นมาอีกไหมหลังบูต */
+    static final String VERSION = "0.2.1";
+    /** หน้าเล่นอยู่บนจอไหม — บริการใช้ตัดสินว่าต้องดึงขึ้นมาอีกไหมหลังบูต/ตื่นจาก standby */
     static volatile boolean visible = false;
+    /** เวลาที่หน้าเล่นขึ้นจอครั้งล่าสุด (ms) — บริการถือว่า "ขึ้นจอแล้วจริง" เมื่ออยู่ต่อเนื่องนานพอ */
+    static volatile long visibleSince = 0;
     /** เวลาที่ออกจากหน้าเล่นล่าสุด (ms) — บริการใช้นับ "ออกไปเกิน N นาทีแล้วกลับเอง" */
     static volatile long leftAt = 0;
-    /** เคยขึ้นจอแล้วตั้งแต่ process นี้เริ่ม (หลังบูต) — บริการเลิกดึงหน้าเล่นกลับเมื่อเป็น true */
-    static volatile boolean shownSinceBoot = false;
+    /**
+     * เวลาที่คนกดรีโมทในหน้าเล่น หรือเปิดหน้าแอปทั้งหมด ล่าสุด (ms)
+     * บริการเลิกดึงหน้าเล่นกลับเมื่อค่านี้ใหม่กว่าจังหวะที่สั่งเปิด — คนตั้งใจใช้ทีวีทำอย่างอื่น
+     */
+    static volatile long userActedAt = 0;
     private static final long RETRY_MS = 15_000;
 
     private WebView web;
@@ -143,7 +148,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (!visible) Prefs.log(this, "หน้าเล่นขึ้นจอ · " + AutoStart.describe(this));
         visible = true;
-        shownSinceBoot = true;
+        visibleSince = System.currentTimeMillis();
         // เตือนบนจอเมื่อเปิดเองหลังบูตไม่ได้ — คนเดินผ่านแจ้ง IT ได้ (หลังบ้านเห็นจาก SemedTV.autoStart() ด้วย)
         warn.setVisibility(AutoStart.ok(this) ? View.GONE : View.VISIBLE);
         hideSystemUi();
@@ -157,6 +162,15 @@ public class MainActivity extends Activity {
         visible = false;
         leftAt = System.currentTimeMillis();
         web.onPause();
+    }
+
+    // ไม่ใช้ onUserLeaveHint: ทดสอบบน TCL G13 แล้ว Google TV เปิดหน้าหลักทับหลังตื่น (ไม่มี FLAG_ACTIVITY_NO_USER_ACTION)
+    // ก็เรียกตัวนี้ด้วย แยกจากคนกด HOME ไม่ได้ · ปุ่ม HOME ระบบรับไปเอง ไม่ผ่าน dispatchKeyEvent —
+    // คนกด HOME ภายใน ~10 วิแรกหลังเปิดทีวีจะถูกดึงกลับหนึ่งครั้ง หลังจากนั้นบริการหยุดลองซ้ำแล้ว
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        userActedAt = System.currentTimeMillis();
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -178,6 +192,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSettings() {
+        userActedAt = System.currentTimeMillis();
         startActivity(new Intent(this, AppsActivity.class));
     }
 

@@ -16,7 +16,7 @@
 | API ทีวี | `src/app/api/signage/{pair,manifest,beat}` |
 | ข้อมูล/ตรรกะ | `src/lib/signage/` · actions `src/lib/actions/signage.ts` |
 | แจ้งเตือน | หมวดที่ 47 `screenOffline` |
-| แอป Android TV 0.2.0 | `android/signage-tv/` (อ่าน `README.md`) · `/tv.apk` |
+| แอป Android TV 0.2.1 (ดึงหน้าเล่นกลับเมื่อ Google TV เปิดหน้าหลักทับหลังตื่น — สถานะใน README) | `android/signage-tv/` (อ่าน `README.md`) · `/tv.apk` · รุ่นที่หน้าต่างเพิ่มจอแสดง: `src/lib/signage/apk.ts` |
 
 ## ของใหม่รอบ 2569-10-27 ดึก (ทดสอบบน production แล้ว ยกเว้นที่เขียนไว้)
 

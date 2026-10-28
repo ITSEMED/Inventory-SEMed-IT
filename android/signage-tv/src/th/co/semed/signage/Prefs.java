@@ -24,6 +24,8 @@ final class Prefs {
 
     /** บันทึกเหตุการณ์ 30 บรรทัดล่าสุด (เวลาเครื่อง) — ดูในหน้าตั้งค่า ใช้วินิจฉัยว่าทำไมไม่เปิดเองหลังบูต */
     static synchronized void log(Context c, String msg) {
+        // ส่งออก logcat ด้วย — อ่านผ่าน adb ได้ (`adb logcat -s SemedSignage`) เพราะแอปไม่ใช่ debuggable อ่าน prefs ตรงไม่ได้
+        android.util.Log.i("SemedSignage", msg);
         String line = new java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + msg;
         String[] old = sp(c).getString("log", "").split("\n");
         StringBuilder b = new StringBuilder(line);
