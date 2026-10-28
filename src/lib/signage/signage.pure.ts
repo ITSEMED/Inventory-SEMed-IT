@@ -43,7 +43,7 @@ export function isPortrait(o: Orientation): boolean {
 type ScreenLite = { id: number; siteId: number; orientation: Orientation };
 
 /** กติกา "สื่อนี้ขึ้นจอนี้ได้ไหม" (เป้าหมาย + แนวภาพ ไม่รวมวันที่) — ใช้ร่วมกันของ mediaForScreen และ weekCoverage */
-function targetsScreen(m: MediaLite, screen: ScreenLite): boolean {
+export function targetsScreen(m: MediaLite, screen: ScreenLite): boolean {
   if (m.kind === "file" && !(isPortrait(screen.orientation) ? m.hasPort : m.hasLand)) return false;
   if (m.targetMode === "sites") return m.siteIds.includes(screen.siteId);
   if (m.targetMode === "screens") return m.screenIds.includes(screen.id);
