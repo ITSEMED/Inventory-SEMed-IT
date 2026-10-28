@@ -43,7 +43,7 @@ test("sec รวมในชั่วโมงเดียวกันเกิ�
 });
 
 test("guest/idle ที่ ref ≠ 0 → 400 · kind แปลก → 400 · hour 24 → 400 · sec 0 → 400 · plays เกิน → 400", () => {
-  for (const o of [{ kind: "guest", ref: 3 }, { kind: "x" }, { hour: 24 }, { sec: 0 }, { plays: 5001 }, { ref: -1 }]) {
+  for (const o of [{ kind: "guest", ref: 3 }, { kind: "x" }, { hour: 24 }, { sec: 0, plays: 0 }, { plays: 5001 }, { ref: -1 }]) {
     const r = validatePlayBatch({ batchId: ID, rows: [row(o)] }, NOW);
     assert.equal(!r.ok && r.status, 400, JSON.stringify(o));
   }
@@ -57,4 +57,25 @@ test("แถว 2,001 แถว → 400 · แถวว่าง → 400", () =>
 
 test("body ไม่ใช่ object → 400", () => {
   for (const b of [null, "x", 1, []]) assert.equal((validatePlayBatch(b, NOW) as { status?: number }).status, 400);
+});
+
+import { addPlay, addSpan, tallyRows } from "./play-tally.pure";
+import { PLAY_BATCH_KEEP_DAYS, PLAY_MAX_AGE_DAYS } from "./play-batch.pure";
+
+test("ไปกลับ: สิ่งที่ทีวีส่ง (tallyRows) ต้องผ่านการตรวจของเซิร์ฟเวอร์เสมอ — รวมแถวที่เล่นจบแต่วินาทีปัดเป็น 0", () => {
+  const at = Date.parse("2026-10-28T02:59:59.700Z"); // 09:59:59.7 ไทย
+  let t = addSpan({}, "media", 3, at, at + 300); // 0.3 วิ
+  t = addPlay(t, "media", 3, at + 300);
+  t = addSpan(t, "media", 4, at + 300, at + 15_300);
+  const r = validatePlayBatch({ batchId: ID, rows: tallyRows(t) }, NOW);
+  assert.ok(r.ok, JSON.stringify(r));
+});
+
+test("แถวที่ทั้ง plays และ sec เป็น 0 → 400 · plays > 0 กับ sec 0 ผ่าน", () => {
+  assert.equal((validatePlayBatch({ batchId: ID, rows: [row({ plays: 0, sec: 0 })] }, NOW) as { status?: number }).status, 400);
+  assert.ok(validatePlayBatch({ batchId: ID, rows: [row({ plays: 1, sec: 0 })] }, NOW).ok);
+});
+
+test("ชุดกันส่งซ้ำเก็บนานกว่าช่วงที่รับยอด (ส่งชุดเดิมหลังออฟไลน์นานต้องไม่นับซ้ำ)", () => {
+  assert.ok(PLAY_BATCH_KEEP_DAYS > PLAY_MAX_AGE_DAYS);
 });

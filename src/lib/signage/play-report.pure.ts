@@ -75,9 +75,13 @@ export function missingMediaName(kind: "media" | "bcast", refId: number): string
 
 // ───────────── ต่อสื่อ ─────────────
 
-export function mediaReport(args: { stats: StatRow[]; media: ReportMedia[]; screens: ReportScreen[]; range: Range }): MediaRow[] {
+/**
+ * dataFrom = วันแรกที่มียอดในระบบ — วันก่อนหน้านั้น "ยังไม่มีข้อมูล" ไม่ใช่ "ไม่ได้เล่น" (สเปก: ข้อจำกัดที่ยอมรับแล้ว)
+ * จึงไม่นับเป็นวันที่ตั้งไว้ และไม่ตัดสินว่าจอดับ
+ */
+export function mediaReport(args: { stats: StatRow[]; media: ReportMedia[]; screens: ReportScreen[]; range: Range; dataFrom?: string | null }): MediaRow[] {
   const { stats, media, screens, range } = args;
-  const days = listDays(range);
+  const days = listDays(range).filter((d) => !args.dataFrom || d >= args.dataFrom);
   const screenOrder = new Map(screens.map((s, i) => [s.id, i]));
   type Agg = { plays: number; seconds: number; perScreen: Map<number, { plays: number; seconds: number }>; perDay: Map<string, number>; aired: Set<string> };
   const agg = new Map<string, Agg>();
@@ -104,7 +108,7 @@ export function mediaReport(args: { stats: StatRow[]; media: ReportMedia[]; scre
     list.push({ key, kind: k, refId, name: missingMediaName(k, refId), typeLabel: k === "bcast" ? "ประกาศด่วน" : "—", owner: null, thumbUrl: null, startsOn: range.from, endsOn: null, lite: null, bcTargets: null });
   }
 
-  const rows = list.map((m): MediaRow => {
+  const rows = list.flatMap((m): MediaRow[] => {
     const a = agg.get(m.key);
     const targetIds = screens.filter((s) =>
       m.lite ? targetsScreen(m.lite, s) : m.bcTargets ? broadcastTargetsScreen({ targetMode: m.bcTargets.mode, siteIds: m.bcTargets.siteIds, screenIds: m.bcTargets.screenIds }, s) : false,
@@ -112,29 +116,32 @@ export function mediaReport(args: { stats: StatRow[]; media: ReportMedia[]; scre
     const playedIds = a ? [...a.perScreen.entries()].filter(([, v]) => v.seconds > 0 || v.plays > 0).map(([id]) => id).sort((x, y) => screenOrder.get(x)! - screenOrder.get(y)!) : [];
     const daysPlanned = days.filter((d) => d >= m.startsOn && (m.endsOn === null || d <= m.endsOn)).length;
     const seconds = a?.seconds ?? 0;
+    // ไม่มีจอเป้าหมายในรายงานนี้ (กรองสาขาอื่น / แนวภาพไม่ตรงจอใด / จอเป้าหมายถูกลบ) และไม่มียอด = ไม่เกี่ยวกับรายงานนี้
+    if (targetIds.length === 0 && !a) return [];
     const playedSet = new Set(playedIds);
     const status: Status = daysPlanned > 0 && seconds === 0 && (a?.plays ?? 0) === 0 ? "none"
       : daysPlanned > 0 && targetIds.some((id) => !playedSet.has(id)) ? "part" : "ok";
     const ids = [...new Set([...targetIds, ...playedIds])].sort((x, y) => screenOrder.get(x)! - screenOrder.get(y)!);
     const targetSet = new Set(targetIds);
-    return {
+    return [{
       key: m.key, kind: m.kind, refId: m.refId, name: m.name, typeLabel: m.typeLabel, owner: m.owner, thumbUrl: m.thumbUrl,
       plays: a?.plays ?? 0, seconds, daysAired: a?.aired.size ?? 0, daysPlanned, targetIds, playedIds, status,
       perScreen: ids.map((id) => ({ screenId: id, plays: a?.perScreen.get(id)?.plays ?? 0, seconds: a?.perScreen.get(id)?.seconds ?? 0, inTarget: targetSet.has(id) })),
       perDay: days.map((d) => ({ day: d, plays: a?.perDay.get(d) ?? 0 })),
-    };
+    }];
   });
   return rows.sort((x, y) => y.plays - x.plays || y.seconds - x.seconds || x.name.localeCompare(y.name, "th"));
 }
 
 // ───────────── ต่อจอ ─────────────
 
-export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; range: Range; holidays: string[]; nowMs: number }): ScreenRow[] {
+export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; range: Range; holidays: string[]; nowMs: number; dataFrom?: string | null }): ScreenRow[] {
   const { stats, screens, range, nowMs } = args;
   const holidays = new Set(args.holidays);
   const days = listDays(range);
   const todayTh = new Date(nowMs + TH_OFFSET_MS).toISOString().slice(0, 10);
-  const elapsedDays = days.filter((d) => d <= todayTh).length;
+  const before = (d: string) => !!args.dataFrom && d < args.dataFrom; // ก่อนเริ่มเก็บข้อมูล = ยังไม่มีข้อมูล ไม่ตัดสิน
+  const elapsedDays = days.filter((d) => d <= todayTh && !before(d)).length;
   /** ชั่วโมงนี้ยังไม่ตัดสิน (ยังไม่จบ หรือจบไม่ถึง 10 นาที) */
   const pending = (day: string, hour: number) => Date.parse(`${day}T00:00:00Z`) - TH_OFFSET_MS + (hour + 1) * 3600_000 > nowMs - PENDING_MS;
 
@@ -174,7 +181,7 @@ export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; 
         const on = c ? c.media + c.bcast + c.guest + c.idle : 0;
         const playing = c ? c.media + c.bcast + c.guest : 0;
         const exp = expectedMinutes(scr.hours, day, h, holidays);
-        const wait = pending(day, h);
+        const wait = pending(day, h) || before(day);
         onlineSec += on;
         plays += c?.plays ?? 0;
         let kind: CellKind;
@@ -191,7 +198,7 @@ export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; 
         }
       }
       cells[day] = row;
-      gaps.push(...dayGaps(day, judged, scr.hours, dayHasPending));
+      if (!before(day)) gaps.push(...dayGaps(day, judged, scr.hours, dayHasPending));
     }
     const pm = perMedia.get(scr.id) ?? new Map();
     const pct = expMin > 0 ? Math.min(1, coveredSec / (expMin * 60)) : null;

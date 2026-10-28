@@ -166,3 +166,10 @@ test("afterSend: 204/400/422 = clear · 401 = drop-all · 429/5xx/เน็ต�
   assert.equal(afterSend(503), "keep");
   assert.equal(afterSend("network"), "keep");
 });
+
+import { segOnOpen } from "./tv-player.pure";
+
+test("segOnOpen: แท็บซ่อนอยู่ → ไม่เปิดช่วงนับ จำไว้เปิดตอนกลับมา · แสดงอยู่ → เปิดช่วงทันที", () => {
+  assert.deepEqual(segOnOpen(true, "media", 5, 1000), { seg: null, hiddenSeg: { kind: "media", ref: 5 } });
+  assert.deepEqual(segOnOpen(false, "media", 5, 1000), { seg: { kind: "media", ref: 5, lastMs: 1000 }, hiddenSeg: null });
+});

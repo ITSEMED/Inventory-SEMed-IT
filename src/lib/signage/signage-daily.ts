@@ -9,6 +9,7 @@ import { resolveHours } from "./signage-server.pure";
 import { boxDecision, orphanPaths } from "./signage-daily.pure";
 import { docPaths, parseSlideDoc } from "./slide-doc.pure";
 import { playStatCutoff } from "./play-tally.pure";
+import { PLAY_BATCH_KEEP_DAYS } from "./play-batch.pure";
 import { Prisma } from "@prisma/client";
 
 /** เก็บรูปในสไลด์ของประกาศด่วนไว้กี่วันหลังประกาศจบ (ไว้ดูย้อนหลัง/ประกาศซ้ำ) */
@@ -124,9 +125,9 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
     }
   }
 
-  // ── 6) ยอดการเล่น (ชุด C): ชุดกันส่งซ้ำเก่ากว่า 3 วัน · ยอดเก่ากว่า 13 เดือน ──
+  // ── 6) ยอดการเล่น (ชุด C): ชุดกันส่งซ้ำเก่ากว่า PLAY_BATCH_KEEP_DAYS · ยอดเก่ากว่า 13 เดือน ──
   try {
-    result.playBatchesPurged = (await prisma.signagePlayBatch.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 3 * 86_400_000) } } })).count;
+    result.playBatchesPurged = (await prisma.signagePlayBatch.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - PLAY_BATCH_KEEP_DAYS * 86_400_000) } } })).count;
     const cut = new Date(`${playStatCutoff(now.getTime())}T00:00:00Z`);
     result.playStatsPurged = (await prisma.signagePlayStat.deleteMany({ where: { day: { lt: cut } } })).count;
   } catch (e) {

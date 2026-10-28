@@ -102,6 +102,14 @@ export function tvSlideOffset(orientation: "land" | "port_right" | "port_left", 
   return { x: Math.round((w - rw * s) / 2), y: Math.round((h - rh * s) / 2) };
 }
 
+/**
+ * เปิดช่วงนับการเล่น — แท็บซ่อนอยู่ (ทีวี standby/แอปอยู่เบื้องหลัง แต่ timer ยังวิ่งช้า ๆ) ห้ามเริ่มนับ
+ * จำไว้แล้วเริ่มนับตอนกลับมาแสดง (ไม่งั้นเวลาที่ทีวีหลับถูกนับเป็นออนไลน์ — ผลตรวจชุด C)
+ */
+export function segOnOpen<K extends string>(hidden: boolean, kind: K, ref: number, nowMs: number): { seg: { kind: K; ref: number; lastMs: number } | null; hiddenSeg: { kind: K; ref: number } | null } {
+  return hidden ? { seg: null, hiddenSeg: { kind, ref } } : { seg: { kind, ref, lastMs: nowMs }, hiddenSeg: null };
+}
+
 /** ชุดยอดการเล่นที่ส่งไปแล้วแต่ยังไม่ได้ยืนยัน (ชุด C) — ส่งซ้ำด้วย batchId เดิมจนกว่าเซิร์ฟเวอร์ตอบ */
 export type PendingBatch = { batchId: string; rows: PlayRow[] };
 

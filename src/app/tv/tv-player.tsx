@@ -5,7 +5,7 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, type PendingBatch, afterSend, cachePaths, extraPlays, manifestSignature, nextBatch, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
+  type BootLog, type PendingBatch, afterSend, segOnOpen, cachePaths, extraPlays, manifestSignature, nextBatch, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { type PlayKind, type Tally, addPlay, addSpan, capSpan, trimTally } from "@/lib/signage/play-tally.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
@@ -151,14 +151,15 @@ export function TvPlayer() {
     const closeSeg = (done: boolean) => {
       if (!seg) return;
       flushSeg();
-      if (done) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); }
+      if (done && !isHidden()) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); }
       seg = null;
     };
+    const isHidden = () => document.visibilityState === "hidden";
     const openSeg = (kind: PlayKind, ref: number) => {
       closeSeg(false);
-      seg = { kind, ref, lastMs: nowAdj() };
+      ({ seg, hiddenSeg } = segOnOpen(isHidden(), kind, ref, nowAdj()));
     };
-    const countPlay = () => { if (seg) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); } };
+    const countPlay = () => { if (seg && !isHidden()) { tally = addPlay(tally, seg.kind, seg.ref, nowAdj()); saveTally(); } };
     const makeBatchId = () => {
       try { return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); }
       catch { return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.slice(0, 40); }
@@ -167,7 +168,8 @@ export function TvPlayer() {
       if (document.visibilityState === "hidden") {
         hiddenSeg = seg ? { kind: seg.kind, ref: seg.ref } : null;
         closeSeg(false);
-      } else if (hiddenSeg && !seg) {
+      } else if (hiddenSeg) {
+        closeSeg(false);
         seg = { ...hiddenSeg, lastMs: nowAdj() };
         hiddenSeg = null;
       }

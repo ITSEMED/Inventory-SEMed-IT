@@ -114,8 +114,8 @@ model SignagePlayBatch {
 }
 ```
 
-- `backup-tables.ts`: เพิ่ม `signagePlayStats` ส่วน `signagePlayBatches` ใส่ไว้ใน `BACKUP_EXCLUDED` (เหตุผล: ใช้กันส่งซ้ำชั่วคราว ลบทุกวัน)
-- งานรายวัน (`runSignageDaily`): ลบ batch ที่เก่ากว่า 3 วัน และลบ stat ที่ `day` เก่ากว่าวันที่ 1 ของเดือนเมื่อ 13 เดือนก่อน
+- `backup-tables.ts`: เพิ่ม `signagePlayStats` ส่วน `signagePlayBatches` ใส่ไว้ใน `BACKUP_EXCLUDED` (เหตุผล: ใช้กันส่งซ้ำชั่วคราว อายุ 40 วัน)
+- งานรายวัน (`runSignageDaily`): ลบ batch ที่เก่ากว่า 40 วัน (ต้องนานกว่าช่วงรับยอด 35 วัน ไม่งั้นทีวีที่ออฟไลน์นานแล้วส่งชุดเดิมซ้ำจะถูกนับซ้ำ — ผลตรวจรอบสุดท้าย) และลบ stat ที่ `day` เก่ากว่าวันที่ 1 ของเดือนเมื่อ 13 เดือนก่อน
 - ปริมาณ: ราว 1,000 แถวต่อวันที่ 15 จอ ประมาณ 30 MB ต่อปี
 
 ## 4. หน้า `/signage/report` (แบบ A, `nxsrp-`)

@@ -135,3 +135,26 @@ test("screenReport: pct และออนไลน์ต่อวัน · ไ�
   assert.equal(r.status, "ok");
   assert.equal(r.plays, 180);
 });
+
+test("mediaReport: วันก่อนเริ่มเก็บข้อมูล (dataFrom) ไม่นับเป็นวันที่ตั้งไว้", () => {
+  const rows = mediaReport({ stats: [st({ day: "2026-10-27", refId: 1 })], media: [med(1)], screens: [scr(1)], range: R, dataFrom: "2026-10-27" });
+  assert.equal(rows[0].daysPlanned, 1);
+  assert.equal(rows[0].daysAired, 1);
+  assert.deepEqual(rows[0].perDay.map((p) => p.day), ["2026-10-27"]);
+});
+
+test("mediaReport: สื่อที่ไม่มีจอเป้าหมายในรายงาน (เช่น กรองสาขาอื่น) และไม่มียอด ไม่อยู่ในรายงาน", () => {
+  const rows = mediaReport({ stats: [], media: [med(1, { targetMode: "sites", siteIds: [9] })], screens: [scr(1)], range: R });
+  assert.deepEqual(rows, []);
+});
+
+test("screenReport: วันก่อนเริ่มเก็บข้อมูลไม่เป็น down ไม่นับเวลาที่ควรเปิด และไม่มีช่วงผิดปกติ", () => {
+  const hours = [7, 8, 9, 10, 11, 12, 13, 14, 15];
+  const stats = hours.map((h) => st({ day: "2026-10-27", hour: h, seconds: h === 7 ? 1800 : 3600 }));
+  const [r] = screenReport({ stats, screens: [scr(1)], range: R, holidays: [], nowMs: NOW, dataFrom: "2026-10-27" });
+  assert.equal(r.cells["2026-10-26"][9], "closed");
+  assert.deepEqual(r.gaps, []);
+  assert.equal(r.pct, 1);
+  assert.equal(r.status, "ok");
+  assert.equal(r.expectedMinPerDay, 510); // หารเฉพาะวันที่มีข้อมูลแล้ว
+});

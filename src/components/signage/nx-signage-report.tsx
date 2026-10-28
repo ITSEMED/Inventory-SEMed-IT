@@ -81,8 +81,8 @@ export function NxSignageReport({ data, initial, preparedBy }: {
   const customOn = !RANGES.some(([k]) => k === data.rangeKey);
 
   const nowMs = Date.parse(data.nowISO);
-  const mediaRows = useMemo(() => mediaReport({ stats: data.stats, media: data.media, screens: data.screens, range: data.range }), [data]);
-  const screenRows = useMemo(() => screenReport({ stats: data.stats, screens: data.screens, range: data.range, holidays: data.holidays, nowMs }), [data, nowMs]);
+  const mediaRows = useMemo(() => mediaReport({ stats: data.stats, media: data.media, screens: data.screens, range: data.range, dataFrom: data.firstDay }), [data]);
+  const screenRows = useMemo(() => screenReport({ stats: data.stats, screens: data.screens, range: data.range, holidays: data.holidays, nowMs, dataFrom: data.firstDay }), [data, nowMs]);
   const mediaName = useMemo(() => new Map(mediaRows.map((m) => [m.key, m.name])), [mediaRows]);
   const screenName = useMemo(() => new Map(data.screens.map((s) => [s.id, s.name])), [data.screens]);
 

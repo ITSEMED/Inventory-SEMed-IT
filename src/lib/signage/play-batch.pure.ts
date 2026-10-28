@@ -7,6 +7,8 @@ export const PLAY_BATCH_MAX_ROWS = 2000;
 export const PLAY_MAX_AGE_DAYS = 35;
 /** วินาทีรวมทุกชนิดต่อ (วัน, ชั่วโมง) — 3600 + เผื่อนาฬิกาเหลื่อม */
 export const PLAY_HOUR_SEC_CAP = 3900;
+/** เก็บชุดที่รับแล้วกี่วัน (กันส่งซ้ำ) — ต้องนานกว่า PLAY_MAX_AGE_DAYS ไม่งั้นทีวีที่ออฟไลน์นานแล้วส่งชุดเดิมซ้ำจะถูกนับซ้ำ */
+export const PLAY_BATCH_KEEP_DAYS = 40;
 
 const KINDS: readonly PlayKind[] = ["media", "bcast", "guest", "idle"];
 const BATCH_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -35,7 +37,7 @@ export function validatePlayBatch(body: unknown, nowMs: number): Result {
     const kind = r.kind as PlayKind;
     if (typeof r.day !== "string" || !DAY_RE.test(r.day) || addDays(r.day, 0) !== r.day) return { ok: false, status: 400, error: "day" };
     if (!KINDS.includes(kind)) return { ok: false, status: 400, error: "kind" };
-    if (!isInt(r.hour, 0, 23) || !isInt(r.ref, 0, 2_147_483_647) || !isInt(r.plays, 0, 5000) || !isInt(r.sec, 1, 3600)) {
+    if (!isInt(r.hour, 0, 23) || !isInt(r.ref, 0, 2_147_483_647) || !isInt(r.plays, 0, 5000) || !isInt(r.sec, 0, 3600) || (r.plays === 0 && r.sec === 0)) {
       return { ok: false, status: 400, error: "value" };
     }
     if ((kind === "guest" || kind === "idle") && r.ref !== 0) return { ok: false, status: 400, error: "ref" };
