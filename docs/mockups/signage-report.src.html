@@ -1,0 +1,326 @@
+<title>จอประชาสัมพันธ์ — รายงานการออกอากาศ (ชุด C)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup ชุด C (2569-10-28): รายงานการออกอากาศ /signage/report — 2 มุมมอง (ต่อสื่อ ส่งฝ่ายเจ้าของสื่อ · ต่อจอ ให้ IT)
+   ข้อมูลสมมติทั้งหมด · แบบ A "สมุดบันทึกออกอากาศ" (ตาราง + แผงรายละเอียด) · แบบ B "แถบเวลารายชั่วโมง" (ตารางความร้อน วัน × ชั่วโมง)
+   CSS จริงของหน้าใส่ด้วย __CSS__ · ส่วนใหม่ใช้ตัวย่อ nxsrp- */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1180px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1180px; margin: 0 auto; }
+
+/* ── ของใหม่ (ใช้ทั้งสองแบบ) ── */
+.nxsrp { display: grid; gap: 14px; }
+.nxsrp-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
+.nxsrp-ctl > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.nxsrp-ctl .nx-seg { max-width: 100%; overflow-x: auto; }
+.nasx .nxsrp-ctl .nx-seg button { white-space: nowrap; flex: none; }
+.nxsrp-range { font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxsrp-ctl .nx-seg button, .nasx .nxsrp-ctl .nx-chip { min-height: 44px; }
+.nxsrp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@container (max-width: 720px) { .nxsrp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxsrp-tiles .nxsn-k small { font-size: 14px; color: var(--nx-muted); font-weight: 400; }
+.nxsrp-note { margin: 0; font-size: 13px; color: var(--nx-muted); }
+.nxsrp-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.nxsrp-pill i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.nxsrp-pill.ok i { background: var(--nx-ok); } .nxsrp-pill.part i { background: var(--nx-warn); } .nxsrp-pill.none i { background: var(--nx-crit); }
+.nxsrp-thumb { width: 40px; height: 24px; border-radius: 5px; flex: none; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+.nxsrp-pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxsrp-pager button { min-height: 44px; min-width: 44px; }
+
+/* ── แบบ A: สมุดบันทึก ── */
+.nxsrp-a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 14px; align-items: start; }
+@container (max-width: 900px) { .nxsrp-a { grid-template-columns: minmax(0, 1fr); } }
+.nxsrp-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxsrp-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 8px 10px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxsrp-tbl th.n, .nxsrp-tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.nxsrp-tbl td { padding: 0; border-bottom: 1px solid var(--nx-line); vertical-align: middle; }
+.nxsrp-tbl tr.on td { background: rgb(var(--nx-w) / 0.05); }
+.nxsrp-tbl td > .c { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; min-width: 0; }
+.nxsrp-tbl td.n > .c { justify-content: flex-end; }
+.nxsrp-tbl .nm { min-width: 0; display: grid; }
+.nxsrp-tbl .nm b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsrp-tbl .nm em { font-style: normal; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsrp-tbl tbody tr { cursor: pointer; }
+.nxsrp-tbl tbody tr:hover td { background: rgb(var(--nx-w) / 0.035); }
+.nxsrp-tbl tbody tr:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -2px; }
+.nxsrp-scroll { overflow-x: auto; }
+@container (max-width: 640px) {
+  .nxsrp-tbl thead { display: none; }
+  .nxsrp-tbl, .nxsrp-tbl tbody { display: block; }
+  .nxsrp-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--nx-line); padding: 6px 0; }
+  .nxsrp-tbl td { border: 0; }
+  .nxsrp-tbl td:first-child { grid-column: 1 / -1; }
+  .nxsrp-tbl td > .c { min-height: 32px; padding: 2px 10px; }
+  .nxsrp-tbl td.n > .c { justify-content: flex-start; }
+  .nxsrp-tbl td.n > .c::after { content: attr(data-u); margin-left: 4px; color: var(--nx-muted); font-size: 13px; }
+}
+.nxsrp-side { display: grid; gap: 12px; position: sticky; top: 12px; }
+.nxsrp-side h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.nxsrp-side .sub { font-size: 13px; color: var(--nx-muted); }
+.nxsrp-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nxsrp-kv div { padding: 10px 12px; border-radius: 14px; background: rgb(var(--nx-w) / 0.04); display: grid; gap: 2px; }
+.nxsrp-kv b { font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxsrp-kv span { font-size: 13px; color: var(--nx-soft); }
+.nxsrp-bars { display: grid; gap: 6px; }
+.nxsrp-bar { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr) minmax(0, 64px); gap: 8px; align-items: center; font-size: 13px; }
+.nxsrp-bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-soft); }
+.nxsrp-bar > i { height: 12px; border-radius: 6px; background: rgb(var(--nx-w) / 0.06); position: relative; overflow: hidden; }
+.nxsrp-bar > i > s { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--nx-info); }
+.nxsrp-bar > i > s.warn { background: var(--nx-warn); }
+.nxsrp-bar > i > s.crit { background: var(--nx-crit); }
+.nxsrp-bar > em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxsrp-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; align-items: end; height: 64px; }
+.nxsrp-days i { border-radius: 3px 3px 0 0; background: var(--nx-info); min-height: 2px; }
+.nxsrp-days i.z { background: var(--nx-crit); opacity: .5; }
+.nxsrp-daysl { display: flex; justify-content: space-between; font-size: 13px; color: var(--nx-muted); }
+.nxsrp-gaps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; }
+.nxsrp-gaps li { display: flex; gap: 8px; align-items: baseline; }
+.nxsrp-gaps li b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsrp-gaps li span { color: var(--nx-soft); }
+.nxsrp-h4 { margin: 4px 0 0; font-size: 13.5px; font-weight: 400; color: var(--nx-soft); }
+.nxsrp-kv b.sm { font-size: 16px; }
+.nxsrp-side .nxsn-acts { justify-content: flex-start; }
+.nasx .nxsrp-side .nx-chip { min-height: 44px; }
+
+/* ── แบบ B: แถบเวลารายชั่วโมง ── */
+.nxsrp-b { display: grid; gap: 14px; }
+.nxsrp-pickrow { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.nasx .nxsrp-pickrow button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font-size: 14px; max-width: 280px; }
+.nasx .nxsrp-pickrow button[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.08); }
+.nxsrp-pickrow button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsrp-pickrow button small { font-size: 13px; color: var(--nx-muted); }
+.nxsrp-heat { display: grid; grid-template-columns: minmax(0, 92px) minmax(0, 1fr) minmax(0, 72px); gap: 4px 10px; align-items: center; }
+.nxsrp-heat .hh { display: grid; grid-template-columns: repeat(var(--h), minmax(0, 1fr)); font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxsrp-heat .hh span { padding-left: 2px; }
+.nxsrp-heat .dl { font-size: 13px; color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxsrp-heat .dl.we { color: var(--nx-muted); }
+.nxsrp-heat .cells { display: grid; grid-template-columns: repeat(var(--h), minmax(0, 1fr)); gap: 2px; }
+.nxsrp-heat .cells i { height: 26px; border-radius: 4px; background: rgb(var(--nx-w) / 0.05); }
+.nxsrp-heat .cells i.l1 { background: color-mix(in srgb, var(--nx-info) 30%, transparent); }
+.nxsrp-heat .cells i.l2 { background: color-mix(in srgb, var(--nx-info) 60%, transparent); }
+.nxsrp-heat .cells i.l3 { background: var(--nx-info); }
+.nxsrp-heat .cells i.idle { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.14) 0 4px, rgb(var(--nx-w) / 0.04) 4px 8px); }
+.nxsrp-heat .cells i.down { background: color-mix(in srgb, var(--nx-crit) 55%, transparent); }
+.nxsrp-heat .cells i.closed { background: transparent; border: 1px dashed var(--nx-line); }
+.nxsrp-heat .tot { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nxsrp-lg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-soft); }
+.nxsrp-lg i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -3px; margin-right: 5px; }
+.nxsrp-b2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 14px; align-items: start; }
+@container (max-width: 900px) { .nxsrp-b2 { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) { .nxsrp-heat { grid-template-columns: minmax(0, 56px) minmax(0, 1fr); } .nxsrp-heat .tot, .nxsrp-heat .tot-h { display: none; } .nxsrp-heat .hh span:nth-child(even) { visibility: hidden; } }
+.nxsrp-root { container-type: inline-size; }
+</style>
+
+<div class="nasx" id="root">
+<div class="mk-bar">
+  <p><b style="color:var(--nx-warn)">ชุด C — รายงานการออกอากาศ</b> · ข้อมูลสมมติ · เลือกแบบด้านขวา แล้วลองกด <b>ต่อสื่อ / ต่อจอ</b> · ช่วงวัน · ชิปสรุป (กรองได้) · แถวในตาราง หรือปุ่มเลือกจอ/สื่อ</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="nx-seg" role="group" aria-label="แบบ"><button type="button" aria-pressed="true" data-ds="a">แบบ A สมุดบันทึก</button><button type="button" aria-pressed="false" data-ds="b">แบบ B แถบเวลา</button></div>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" aria-pressed="false" data-th="light">สว่าง</button><button type="button" aria-pressed="true" data-th="dark">มืด</button></div>
+  </div>
+</div>
+
+<div class="mk-wrap nxsrp-root">
+<div class="nxsn nxsrp">
+  <section class="nxsn-card nxsn-top" aria-label="สรุป">
+    <div>
+      <div class="nx-k">จอประชาสัมพันธ์ › รายงานการออกอากาศ</div>
+      <div class="nxsn-num" id="hNum"></div>
+      <div class="nxsn-sub" id="hSub"></div>
+    </div>
+    <div class="nxsn-acts">
+      <button type="button" class="nx-chip" id="xls">ส่งออก Excel</button>
+      <button type="button" class="nxsn-go" id="pdf">พิมพ์ PDF</button>
+    </div>
+    <div class="nxsrp-ctl">
+      <div>
+        <div class="nx-seg" role="group" aria-label="มุมมอง"><button type="button" aria-pressed="true" data-v="media">ต่อสื่อ</button><button type="button" aria-pressed="false" data-v="screen">ต่อจอ</button></div>
+        <div class="nx-seg" role="group" aria-label="ช่วงวัน" id="rng"><button type="button" aria-pressed="false" data-r="7">7 วัน</button><button type="button" aria-pressed="true" data-r="14">14 วัน</button><button type="button" aria-pressed="false" data-r="m">เดือนนี้</button><button type="button" aria-pressed="false" data-r="pm">เดือนก่อน</button></div>
+        <button type="button" class="nx-chip">สาขา: ทั้งหมด ▾</button>
+      </div>
+      <span class="nxsrp-range" id="rngTxt">15–28 ต.ค. 2569 · นับเฉพาะเวลาที่ทีวีส่งยอดมาแล้ว</span>
+    </div>
+    <div class="nxsn-strip nxsrp-tiles" role="group" aria-label="สรุป — กดเพื่อกรอง" id="tiles"></div>
+  </section>
+
+  <section class="nxsn-card" id="dsA"></section>
+  <section class="nxsn-card" id="dsB" hidden></section>
+</div>
+</div>
+</div>
+
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const root = $("#root");
+  const COL = [["#2563eb","#7c3aed"],["#059669","#0ea5e9"],["#d97706","#dc2626"],["#db2777","#9333ea"],["#0891b2","#16a34a"],["#4f46e5","#0ea5e9"],["#b45309","#ca8a04"]];
+  const SCREENS = [
+    { id: 1, name: "ห้องรอตรวจ ชั้น 1", site: "รพ. · อาคาร 115", open: 11, on: 10.6, plays: 3210, gaps: [["21 ต.ค.", "10:05–11:40", "ไม่ส่งสัญญาณ 95 นาที"]] },
+    { id: 2, name: "เคาน์เตอร์ประชาสัมพันธ์", site: "รพ. · อาคาร 115", open: 11, on: 11, plays: 3390, gaps: [] },
+    { id: 3, name: "หน้าลิฟต์ ชั้น 3", site: "รพ. · อาคาร 115", open: 11, on: 7.9, plays: 2310, gaps: [["24 ต.ค.", "ทั้งวัน", "ไม่ส่งสัญญาณเลย"], ["25 ต.ค.", "08:00–12:30", "ไม่ส่งสัญญาณ"]] },
+    { id: 4, name: "ห้องรอ คลินิกนวนคร", site: "คลินิกนวนคร", open: 9, on: 8.8, plays: 2650, gaps: [] },
+    { id: 5, name: "โถงหน้า โรงเรียนซีเมด", site: "โรงเรียนซีเมด", open: 8, on: 3.1, plays: 640, gaps: [["ทุกวัน", "12:00–17:00", "เปิดแต่ขึ้นจอพัก (ไม่มีสื่อเล่น)"]] },
+    { id: 6, name: "ห้องรอ คลินิกกิ่งแก้ว", site: "คลินิกกิ่งแก้ว", open: 9, on: 0, plays: 0, gaps: [["15–28 ต.ค.", "ทั้งช่วง", "ไม่เคยส่งยอด — ทีวีอาจปิดอยู่"]] },
+  ];
+  const MEDIA = [
+    { id: 1, name: "โปรตรวจสุขภาพประจำปี 2569", kind: "รูป · 15 วิ", owner: "ฝ่ายการตลาด", target: 6, got: 5, plays: 4820, min: 1205, days: 14, planDays: 14 },
+    { id: 2, name: "วันหยุดเดือนพฤศจิกายน", kind: "สไลด์ข้อความ · 10 วิ", owner: "ฝ่ายบุคคล", target: 6, got: 5, plays: 3960, min: 660, days: 14, planDays: 14 },
+    { id: 3, name: "คลิปแนะนำวัคซีนไข้หวัดใหญ่", kind: "คลิป · 1:20", owner: "ฝ่ายการตลาด", target: 4, got: 3, plays: 1450, min: 1933, days: 12, planDays: 14 },
+    { id: 4, name: "ขั้นตอนลงทะเบียนผู้ป่วยใหม่", kind: "รูป · 20 วิ", owner: "เวชระเบียน", target: 2, got: 2, plays: 1980, min: 660, days: 14, planDays: 14 },
+    { id: 5, name: "ต้อนรับคณะดูงาน บริษัท เอ บี ซี จำกัด (มหาชน) — 22 ต.ค.", kind: "สไลด์ข้อความ · 30 วิ", owner: "ฝ่ายบริหาร", target: 1, got: 1, plays: 96, min: 48, days: 1, planDays: 1 },
+    { id: 6, name: "แคมเปญกายภาพบำบัด ออฟฟิศซินโดรม", kind: "รูป · 15 วิ", owner: "กายภาพบำบัด", target: 3, got: 0, plays: 0, min: 0, days: 0, planDays: 3 },
+    { id: 7, name: "ประกาศด่วน: ไฟฟ้าดับ อาคาร 115", kind: "ประกาศด่วน", owner: "IT", target: 3, got: 3, plays: 3, min: 52, days: 1, planDays: 1 },
+  ];
+  const fmtN = (n) => n.toLocaleString("th-TH");
+  const fmtM = (m) => m >= 60 ? `${Math.floor(m / 60)} ชม. ${m % 60 ? (m % 60) + " น." : ""}`.trim() : `${m} นาที`;
+  const st = (m) => m.plays === 0 ? ["none", "ไม่ได้เล่นเลย"] : m.got < m.target ? ["part", `ขาด ${m.target - m.got} จอ`] : ["ok", "เล่นครบทุกจอ"];
+  const sst = (s) => s.on === 0 ? ["none", "ไม่ส่งยอด"] : s.on / s.open < 0.9 ? ["part", `${Math.round(s.on / s.open * 100)}% ของเวลาเปิด`] : ["ok", `${Math.round(s.on / s.open * 100)}% ของเวลาเปิด`];
+  let view = "media", ds = "a", sel = 1, filter = null, selScreen = 3;
+
+  function header() {
+    const plays = MEDIA.reduce((a, m) => a + m.plays, 0), min = MEDIA.reduce((a, m) => a + m.min, 0);
+    $("#hNum").innerHTML = view === "media" ? `${fmtN(plays)}<small> ครั้งที่เล่น · ${fmtM(min)}</small>` : `${SCREENS.filter((s) => s.on > 0).length}<small> / ${SCREENS.length} จอที่ส่งยอดเข้ามา</small>`;
+    $("#hSub").textContent = view === "media" ? `${MEDIA.length} สื่อ บน ${SCREENS.length} จอ · 6 สาขา` : `เปิดจอรวม ${SCREENS.reduce((a, s) => a + s.on, 0).toFixed(1)} ชม./วันโดยเฉลี่ย จากที่ควรเปิด ${SCREENS.reduce((a, s) => a + s.open, 0)} ชม.`;
+    const T = view === "media"
+      ? [["all", MEDIA.length, "สื่อทั้งหมด", "var(--nx-soft)"], ["ok", MEDIA.filter((m) => st(m)[0] === "ok").length, "เล่นครบทุกจอ", "var(--nx-ok)"], ["part", MEDIA.filter((m) => st(m)[0] === "part").length, "ขาดบางจอ", "var(--nx-warn)"], ["none", MEDIA.filter((m) => st(m)[0] === "none").length, "ไม่ได้เล่นเลย", "var(--nx-crit)"]]
+      : [["all", SCREENS.length, "จอทั้งหมด", "var(--nx-soft)"], ["ok", SCREENS.filter((s) => sst(s)[0] === "ok").length, "เปิดครบ ≥90%", "var(--nx-ok)"], ["part", SCREENS.filter((s) => sst(s)[0] === "part").length, "มีช่วงดับ/ว่าง", "var(--nx-warn)"], ["none", SCREENS.filter((s) => sst(s)[0] === "none").length, "ไม่ส่งยอดเลย", "var(--nx-crit)"]];
+    $("#tiles").innerHTML = T.map(([k, n, l, c]) => `<button type="button" class="nxsn-k" aria-pressed="${(filter ?? "all") === k}" data-f="${k}"><b>${n}</b><span><i class="nxsn-dot" style="background:${c}"></i><em>${l}</em></span></button>`).join("");
+  }
+
+  /* ── แบบ A ── */
+  function A() {
+    const el = $("#dsA");
+    if (view === "media") {
+      const rows = MEDIA.filter((m) => !filter || filter === "all" || st(m)[0] === filter);
+      const m = MEDIA.find((x) => x.id === sel) ?? MEDIA[0];
+      const ss = SCREENS.slice(0, Math.max(m.target, 1));
+      el.innerHTML = `<div class="nxsrp-a">
+        <div style="display:grid;gap:10px;min-width:0">
+          <div class="nxsn-head"><h2>สื่อที่ออกอากาศในช่วงนี้</h2><p>กดแถวเพื่อดูรายจอ — ตัวเลขนับจากทีวีจริง ไม่ใช่จากผังที่ตั้งไว้</p></div>
+          <div class="nxsrp-scroll"><table class="nxsrp-tbl"><thead><tr><th>สื่อ</th><th class="n">ครั้ง</th><th class="n hide-sm">เวลาบนจอ</th><th class="n hide-sm">วันที่ขึ้นจอ</th><th>จอที่เล่นจริง</th></tr></thead><tbody>
+          ${rows.map((r) => { const [k, t] = st(r); const c = COL[(r.id - 1) % COL.length]; return `<tr tabindex="0" data-m="${r.id}" class="${r.id === m.id ? "on" : ""}"><td><div class="c"><i class="nxsrp-thumb" style="--c1:${c[0]};--c2:${c[1]}"></i><span class="nm"><b title="${r.name}">${r.name}</b><em>${r.kind} · ${r.owner}</h4></td><td class="n"><div class="c" data-u="ครั้ง">${fmtN(r.plays)}</div></td><td class="n hide-sm"><div class="c" data-u="บนจอ">${fmtM(r.min)}</div></td><td class="n hide-sm"><div class="c" data-u="วัน">${r.days}/${r.planDays}</div></td><td><div class="c"><span class="nxsrp-pill ${k}"><i></i>${r.got}/${r.target} · ${t}</span></div></td></tr>`; }).join("")}
+          </tbody></table></div>
+          <div class="nxsrp-pager"><span>1–${rows.length} จาก ${rows.length}</span><button type="button" class="nx-chip" disabled aria-label="หน้าก่อนหน้า">‹</button><button type="button" class="nx-chip" disabled aria-label="หน้าถัดไป">›</button></div>
+        </div>
+        <aside class="nxsrp-side" aria-label="รายละเอียดสื่อ">
+          <div><h3>${m.name}</h3><div class="sub">${m.kind} · เจ้าของ ${m.owner}</div></div>
+          <div class="nxsrp-kv"><div><b>${fmtN(m.plays)}</b><span>ครั้ง</span></div><div><b class="sm">${fmtM(m.min)}</b><span>บนจอ</span></div><div><b>${m.got}/${m.target}</b><span>จอ</span></div></div>
+          <h4 class="nxsrp-h4">รายจอ (ครั้ง)</h4>
+          <div class="nxsrp-bars">${ss.map((s, i) => { const v = m.plays === 0 || (i === 2 && m.got < m.target) ? 0 : Math.round(m.plays / m.got * (0.7 + (i % 3) * 0.15)); const p = Math.min(100, v / (m.plays / Math.max(m.got, 1) * 1.1) * 100); return `<div class="nxsrp-bar"><span title="${s.name}">${s.name}</span><i><s class="${v === 0 ? "crit" : ""}" style="width:${v === 0 ? 100 : p}%"></s></i><em>${v === 0 ? "ไม่ได้เล่น" : fmtN(v)}</em></div>`; }).join("")}</div>
+          <h4 class="nxsrp-h4">รายวัน (ครั้ง)</h4>
+          <div class="nxsrp-days">${Array.from({ length: 14 }, (_, i) => { const z = i >= m.days; return `<i class="${z ? "z" : ""}" style="height:${z ? 3 : 35 + ((i * 37) % 60)}%" title="${15 + i} ต.ค."></i>`; }).join("")}</div>
+          <div class="nxsrp-daysl"><span>15 ต.ค.</span><span>28 ต.ค.</span></div>
+          <div class="nxsn-acts"><button type="button" class="nx-chip">พิมพ์ใบยืนยันการออกอากาศ (สื่อนี้)</button></div>
+        </aside></div>`;
+    } else {
+      const rows = SCREENS.filter((s) => !filter || filter === "all" || sst(s)[0] === filter);
+      const s = SCREENS.find((x) => x.id === selScreen) ?? SCREENS[0];
+      el.innerHTML = `<div class="nxsrp-a">
+        <div style="display:grid;gap:10px;min-width:0">
+          <div class="nxsn-head"><h2>จอในช่วงนี้</h2><p>เวลาออนไลน์ = ช่วงที่ทีวีส่งยอดเข้ามา เทียบกับเวลาเปิดจอของสาขา</p></div>
+          <div class="nxsrp-scroll"><table class="nxsrp-tbl"><thead><tr><th>จอ</th><th class="n">ออนไลน์/วัน</th><th class="n hide-sm">ครั้งที่เล่น</th><th>สถานะ</th></tr></thead><tbody>
+          ${rows.map((r) => { const [k, t] = sst(r); return `<tr tabindex="0" data-s="${r.id}" class="${r.id === s.id ? "on" : ""}"><td><div class="c"><span class="nm"><b title="${r.name}">${r.name}</b><em>${r.site}</h4></td><td class="n"><div class="c" data-u="ออนไลน์/วัน">${r.on.toFixed(1)} / ${r.open} ชม.</div></td><td class="n hide-sm"><div class="c" data-u="ครั้ง">${fmtN(r.plays)}</div></td><td><div class="c"><span class="nxsrp-pill ${k}"><i></i>${t}</span></div></td></tr>`; }).join("")}
+          </tbody></table></div>
+        </div>
+        <aside class="nxsrp-side" aria-label="รายละเอียดจอ">
+          <div><h3>${s.name}</h3><div class="sub">${s.site} · เปิดจอ 07:30–18:30</div></div>
+          <div class="nxsrp-kv"><div><b>${s.on.toFixed(1)}</b><span>ชม./วัน</span></div><div><b>${fmtN(s.plays)}</b><span>ครั้ง</span></div><div><b>${s.gaps.length}</b><span>ช่วงผิดปกติ</span></div></div>
+          <h4 class="nxsrp-h4">ช่วงที่ผิดปกติ</h4>
+          ${s.gaps.length ? `<ul class="nxsrp-gaps">${s.gaps.map((g) => `<li><b>${g[0]}</b><b>${g[1]}</b><span>${g[2]}</span></li>`).join("")}</ul>` : `<p class="nxsrp-note">ไม่มี — ส่งยอดครบทุกชั่วโมงที่เปิดจอ</p>`}
+          <h4 class="nxsrp-h4">สื่อที่เล่นบนจอนี้ (ครั้ง)</h4>
+          <div class="nxsrp-bars">${MEDIA.slice(0, 4).map((m, i) => { const v = s.on === 0 ? 0 : Math.round(s.plays * [0.38, 0.31, 0.12, 0.19][i]); return `<div class="nxsrp-bar"><span title="${m.name}">${m.name}</span><i><s style="width:${s.on === 0 ? 0 : [100, 82, 32, 50][i]}%"></s></i><em>${fmtN(v)}</em></div>`; }).join("")}</div>
+          <div class="nxsn-acts"><button type="button" class="nx-chip">ดูจอนี้ในหน้าจอประชาสัมพันธ์</button></div>
+        </aside></div>`;
+    }
+  }
+
+  /* ── แบบ B ── */
+  const HRS = Array.from({ length: 12 }, (_, i) => 7 + i);
+  const DAYS = Array.from({ length: 14 }, (_, i) => ({ d: 15 + i, w: ["พ.", "พฤ.", "ศ.", "ส.", "อา.", "จ.", "อ."][i % 7] }));
+  function cell(sid, di, h) {
+    const s = SCREENS.find((x) => x.id === sid);
+    if (DAYS[di].w === "อา." && sid !== 1 && sid !== 2) return "closed";
+    if (s.on === 0) return "down";
+    if (sid === 3 && (di === 9 || (di === 10 && h < 13))) return "down";
+    if (sid === 1 && di === 6 && h >= 10 && h < 12) return "down";
+    if (sid === 5 && h >= 12) return "idle";
+    if (h < 8 || h > 17) return "";
+    return "l" + (1 + ((sid * 7 + di * 3 + h) % 3));
+  }
+  function B() {
+    const el = $("#dsB");
+    if (view === "screen") {
+      const list = SCREENS.filter((s) => !filter || filter === "all" || sst(s)[0] === filter);
+      const s = list.find((x) => x.id === selScreen) ?? list[0] ?? SCREENS[0];
+      el.innerHTML = `<div class="nxsrp-b">
+        <div class="nxsn-head"><h2>เลือกจอ</h2><p>แต่ละช่อง = 1 ชั่วโมง · เข้ม = เล่นสื่อเต็มชั่วโมง</p></div>
+        <div class="nxsrp-pickrow" role="group" aria-label="จอ">${list.map((x) => { const [k, t] = sst(x); return `<button type="button" aria-pressed="${x.id === s.id}" data-s="${x.id}"><span class="nxsrp-pill ${k}"><i></i></span><span>${x.name}</span><small>${t}</small></button>`; }).join("")}</div>
+        <div class="nxsrp-b2">
+          <div style="display:grid;gap:8px;min-width:0">
+            <div class="nxsrp-heat" style="--h:${HRS.length}">
+              <span></span><div class="hh">${HRS.map((h) => `<span>${String(h).padStart(2, "0")}</span>`).join("")}</div><span class="tot tot-h" style="color:var(--nx-muted)">ออนไลน์</span>
+              ${DAYS.map((d, di) => { const cs = HRS.map((h) => cell(s.id, di, h)); const on = cs.filter((c) => c.startsWith("l") || c === "idle").length; return `<span class="dl${d.w === "อา." ? " we" : ""}">${d.w} ${d.d} ต.ค.</span><div class="cells">${cs.map((c, i) => `<i class="${c}" title="${d.d} ต.ค. ${HRS[i]}:00"></i>`).join("")}</div><span class="tot">${cs.every((c) => c === "closed") ? "ปิด" : on + " ชม."}</span>`; }).join("")}
+            </div>
+            <div class="nxsrp-lg"><span><i style="background:var(--nx-info)"></i>เล่นสื่อ (เข้ม = มาก)</span><span><i style="background:repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.2) 0 4px, transparent 4px 8px)"></i>เปิดแต่ขึ้นจอพัก</span><span><i style="background:color-mix(in srgb, var(--nx-crit) 55%, transparent)"></i>ควรเปิดแต่ไม่ส่งสัญญาณ</span><span><i style="border:1px dashed var(--nx-line-hi)"></i>สาขาปิด</span></div>
+          </div>
+          <aside class="nxsrp-side" aria-label="สรุปจอ">
+            <div><h3>${s.name}</h3><div class="sub">${s.site}</div></div>
+            <div class="nxsrp-kv"><div><b>${s.on.toFixed(1)}</b><span>ชม./วัน</span></div><div><b>${fmtN(s.plays)}</b><span>ครั้ง</span></div><div><b>${s.gaps.length}</b><span>ช่วงผิดปกติ</span></div></div>
+            ${s.gaps.length ? `<ul class="nxsrp-gaps">${s.gaps.map((g) => `<li><b>${g[0]}</b><b>${g[1]}</b><span>${g[2]}</span></li>`).join("")}</ul>` : `<p class="nxsrp-note">ไม่มีช่วงผิดปกติ</p>`}
+          </aside>
+        </div></div>`;
+    } else {
+      const list = MEDIA.filter((m) => !filter || filter === "all" || st(m)[0] === filter);
+      const m = list.find((x) => x.id === sel) ?? list[0] ?? MEDIA[0];
+      const scr = SCREENS.slice(0, Math.max(m.target, 1));
+      el.innerHTML = `<div class="nxsrp-b">
+        <div class="nxsn-head"><h2>เลือกสื่อ</h2><p>แต่ละช่อง = 1 วัน · ตัวเลข = ครั้งที่เล่นบนจอนั้น</p></div>
+        <div class="nxsrp-pickrow" role="group" aria-label="สื่อ">${list.map((x) => { const [k, t] = st(x); const c = COL[(x.id - 1) % COL.length]; return `<button type="button" aria-pressed="${x.id === m.id}" data-m="${x.id}"><i class="nxsrp-thumb" style="--c1:${c[0]};--c2:${c[1]}"></i><span>${x.name}</span><small>${t}</small></button>`; }).join("")}</div>
+        <div class="nxsrp-b2">
+          <div style="display:grid;gap:8px;min-width:0">
+            <div class="nxsrp-heat" style="--h:14">
+              <span></span><div class="hh">${DAYS.map((d) => `<span>${d.d}</span>`).join("")}</div><span class="tot tot-h" style="color:var(--nx-muted)">รวม</span>
+              ${scr.map((s, si) => { const miss = m.plays === 0 || (si === 2 && m.got < m.target); const cs = DAYS.map((d, di) => miss ? "down" : di >= m.days ? "" : d.w === "อา." && s.id > 2 ? "closed" : "l" + (1 + ((si + di) % 3))); const tot = miss ? 0 : Math.round(m.plays / m.got); return `<span class="dl" title="${s.name}">${s.name}</span><div class="cells">${cs.map((c, i) => `<i class="${c}" title="${DAYS[i].d} ต.ค."></i>`).join("")}</div><span class="tot">${miss ? "ไม่ได้เล่น" : fmtN(tot) + " ครั้ง"}</span>`; }).join("")}
+            </div>
+            <div class="nxsrp-lg"><span><i style="background:var(--nx-info)"></i>เล่นแล้ว (เข้ม = หลายครั้ง)</span><span><i style="background:color-mix(in srgb, var(--nx-crit) 55%, transparent)"></i>อยู่ในผังแต่ไม่ได้เล่น</span><span><i style="border:1px dashed var(--nx-line-hi)"></i>สาขาปิด</span></div>
+          </div>
+          <aside class="nxsrp-side" aria-label="สรุปสื่อ">
+            <div><h3>${m.name}</h3><div class="sub">${m.kind} · เจ้าของ ${m.owner}</div></div>
+            <div class="nxsrp-kv"><div><b>${fmtN(m.plays)}</b><span>ครั้ง</span></div><div><b class="sm">${fmtM(m.min)}</b><span>บนจอ</span></div><div><b>${m.got}/${m.target}</b><span>จอ</span></div></div>
+            <div class="nxsn-acts"><button type="button" class="nx-chip">พิมพ์ใบยืนยันการออกอากาศ (สื่อนี้)</button></div>
+          </aside>
+        </div></div>`;
+    }
+  }
+
+  function render() { header(); $("#dsA").hidden = ds !== "a"; $("#dsB").hidden = ds !== "b"; ds === "a" ? A() : B(); }
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("button, tr[data-m], tr[data-s]"); if (!b) return;
+    if (b.dataset.th) { theme(b.dataset.th); return; }
+    if (b.dataset.ds) { ds = b.dataset.ds; b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }
+    else if (b.dataset.v) { view = b.dataset.v; filter = null; b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }
+    else if (b.dataset.r) { b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("#rngTxt").textContent = { "7": "22–28 ต.ค. 2569", "14": "15–28 ต.ค. 2569", m: "1–28 ต.ค. 2569 (ถึงวันนี้)", pm: "1–30 ก.ย. 2569 — ยังไม่มีข้อมูล (เริ่มนับ 28 ต.ค.)" }[b.dataset.r] + " · นับเฉพาะเวลาที่ทีวีส่งยอดมาแล้ว"; return; }
+    else if (b.dataset.f) { filter = filter === b.dataset.f || b.dataset.f === "all" ? null : b.dataset.f; }
+    else if (b.dataset.m) { sel = Number(b.dataset.m); }
+    else if (b.dataset.s) { selScreen = Number(b.dataset.s); }
+    else return;
+    render();
+  });
+  root.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr[data-m], tr[data-s]")) { e.preventDefault(); e.target.click(); } });
+  function theme(t) {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.toggle("dark", t === "dark");
+    document.querySelectorAll("[data-th]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.th === t)));
+  }
+  theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  render();
+})();
+</script>
