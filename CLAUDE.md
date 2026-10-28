@@ -589,7 +589,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | รายงานคำขอสิทธิ์ `/reports/access-requests` (`nxar-`, แบบ B) | ครบ ทดสอบกดจริงบน production แล้ว (ยกเว้นการแบ่งหน้า — ข้อมูลจริงมี 2 ใบ) | `docs/handoff-access-report.md` |
 | หน้าสาธารณะหมวดบริการ 20 หน้า (`/service`, ฟอร์ม 6 ตัว, ติดตาม, อนุมัติสิทธิ์ผ่านลิงก์, KB สาธารณะ) | ครบ | `docs/handoff-service.md` |
 | ทะเบียนอุปกรณ์ (`/assets/*` 14 หมวด, หน้ารายละเอียด, พิมพ์ป้าย) | ครบ ห้ามทำซ้ำ | `docs/handoff-assets.md` |
-| ลิขสิทธิ์ซอฟต์แวร์ (`/software`, `[id]`, `compliance`, `register`, `register/[registrationNo]`, หน้าต่างฟอร์ม 3 ตัว) | ครบ | `docs/handoff-software.md` |
+| ลิขสิทธิ์ซอฟต์แวร์ (`/software`, `[id]`, `compliance`, `register`, `register/[registrationNo]`, หน้าต่างฟอร์ม 3 ตัว) | ครบ · แพ็กเกจเสริม + ราคาเหมา + รวม VAT ลงแล้ว ทดสอบกดจริงบน production แล้ว 2569-10-28 | `docs/handoff-software.md` |
 | Agent เก็บข้อมูลเครื่อง (`/agent-computers` 6 แท็บ + รายละเอียดเครื่อง) | ครบ | `docs/handoff-agent.md` |
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
 | ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงบน production แล้ว | `docs/handoff-stocktake.md` |
