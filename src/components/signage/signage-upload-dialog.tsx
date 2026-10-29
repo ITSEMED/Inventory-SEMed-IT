@@ -665,7 +665,7 @@ export function SignageUploadDialog({
                 ) : isFile ? (
                   <>
                     <Field
-                      id="f-file" group error={errors.file} hint="คลิปไม่เกิน 1080p · รูปไม่จำกัดความละเอียด · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ"
+                      id="f-file" group error={errors.file} hint="ไม่จำกัดความละเอียด · ไฟล์ละไม่เกิน 50 MB · คลิปเล่นแบบปิดเสียงเสมอ"
                       label={batch ? `ไฟล์ ${batch.length} ไฟล์ — แต่ละไฟล์เป็นสื่อแยกกัน แนวตรวจจากขนาดภาพ` : "ไฟล์ — ใส่ได้ทั้งสองแนว จอเลือกไฟล์ที่ตรงแนวของตัวเอง"}
                     >
                       {batch ? batchView : <div className="nxsn-drop">{slotView("land")}{slotView("port")}</div>}

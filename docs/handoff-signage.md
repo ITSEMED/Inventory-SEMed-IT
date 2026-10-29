@@ -95,7 +95,7 @@
 
 **ลงโค้ดครบ + push + deploy แล้ว** (ชุด C + แอป 0.2.1 · `origin/main` = `044ffbc5`) · ข้อมูลทดสอบบน production ลบครบแล้ว (นับแถวเท่าตั้งต้น) · ไม่มี migration ค้าง
 
-**ข้อจำกัดไฟล์**: รูปไม่จำกัดความละเอียด · คลิป ≤1920×1080 · ไฟล์ละ ≤50 MB · MP4/JPG/PNG — ตรวจที่ `validateFileMeta` (`src/lib/signage/signage-validate.ts`) · ถัง `asset-media` 50 MB = เพดาน Supabase free plan (เพิ่มไม่ได้)
+**ข้อจำกัดไฟล์**: รูปและคลิปไม่จำกัดความละเอียด (คลิปปลด 2569-10-29 ตามที่ผู้ใช้สั่ง — คลิปเกิน 1080p เล่นลื่นหรือไม่ขึ้นกับทีวีแต่ละรุ่น ยังไม่ได้ลองบน TCL) · ไฟล์ละ ≤50 MB · MP4/JPG/PNG — ตรวจที่ `validateFileMeta` (`src/lib/signage/signage-validate.ts`) · ถัง `asset-media` 50 MB = เพดาน Supabase free plan (เพิ่มไม่ได้)
 
 | ชิ้น | ที่อยู่ |
 |---|---|
