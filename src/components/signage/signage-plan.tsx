@@ -256,10 +256,7 @@ export function MediaPanel({
   const [busy, setBusy] = useState(false);
   /** กดภาพจอในแผง → ดูไฟล์จริงที่จอแนวนั้นเล่น (URL เซ็นขอตอนกด ไม่โหลดล่วงหน้าทุกสื่อ) */
   const [pv, setPv] = useState<{ ori: "land" | "port"; title: string; imageSec: number | null; files: Partial<Record<"land" | "port", PreviewFile>> } | null>(null);
-  const [pvBusy, setPvBusy] = useState(false);
-  const pvOpen = useRef(false);
-  useEffect(() => { pvOpen.current = pv !== null; });
-  async function openPreview(x: SignageMediaRow, ori: "land" | "port") {
+  const [pvBusy, setPvBusy] = useState(false);  async function openPreview(x: SignageMediaRow, ori: "land" | "port") {
     setPvBusy(true);
     const r = await getMediaPreviewUrls(x.id);
     setPvBusy(false);
@@ -297,8 +294,9 @@ export function MediaPanel({
   }, [openId]);
   useEffect(() => {
     if (openId === null) return;
-    // หน้าต่างตัวอย่างไฟล์ (pvOpen) ปิดตัวเองด้วย Esc ก่อนถึงตรงนี้ — DOM ของมันอาจเป็น closed แล้ว จึงเช็กจาก ref ด้วย ไม่งั้นแผงปิดตามไปด้วย
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy && !pvOpen.current && !document.querySelector('[role="alertdialog"], [role="dialog"][data-state="open"]')) onClose(); };
+    // หน้าต่าง Radix (ตัวอย่างไฟล์ ฯลฯ) ปิดตัวเองด้วย Esc ก่อนถึงตรงนี้ (capture) และ React วาดใหม่ไปแล้ว — DOM เช็กไม่ทัน
+    // แต่ Radix เรียก preventDefault ตอนปิดด้วย Esc เสมอ → defaultPrevented = Esc นี้ใช้ไปแล้ว ไม่ต้องปิดแผงตาม
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !busy && !document.querySelector('[role="alertdialog"], [role="dialog"][data-state="open"]')) onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [openId, busy, onClose]);
