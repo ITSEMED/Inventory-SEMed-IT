@@ -1,0 +1,214 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เทียบ KPI เดือนก่อน–เดือนนี้ (แบบ B)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* โหมดนำเสนอ KPI — แบบ B "ไม้บรรทัดเทียบเป้า" สำหรับสไลด์ KPI เทียบเดือนก่อน (ผู้ใช้ขอแบบที่สอง 2569-10-29)
+   แบบ A (kpi-present-compare.html) เป็นตาราง · แบบ B เป็นการ์ดต่อข้อ: ไม้บรรทัดเดียวต่อข้อ มีเส้นเป้า โซนถึงเป้า
+   จุดกลวง = เดือนก่อน · จุดทึบ = เดือนนี้ · ลูกศรระหว่างสองจุด = ทิศที่ขยับ — เห็นทั้ง "ขยับไปทางไหน" และ "ห่างเป้าเท่าไร" ในภาพเดียว
+   ตัวเลขจริง ปี 2569 · ผลผ่าน/ไม่ผ่านมาจาก loadKpiYear() · สีเขียว/แดง/เหลืองใช้เฉพาะป้ายผล จุดและลูกศรเป็นสีกราฟ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/kpi/nx-kpi.css__*/
+/*__CSS:src/components/kpi/present/nx-kpi-present.css__*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .mk-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-bar button[aria-pressed="true"] { background: rgb(127 127 127 / .16); }
+.mk-tag { margin: 18px 16px 6px; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+.mk-frame { min-height: 640px; border-top: 1px solid var(--nx-line); border-bottom: 1px solid var(--nx-line); }
+.mk-frame .nxpz { grid-template-rows: minmax(0, 1fr); }
+.mk-frame .nasx.nxpz-root { position: relative; inset: auto; z-index: auto; }
+
+/* ── ใหม่: แบบ B (ตัวย่อ nxpz-cr-) ── */
+.nxpz-cr { container-type: inline-size; }
+.nxpz-cr-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(16px, 2.4vw, 40px); align-items: end; }
+.nxpz-cr-score { display: flex; align-items: baseline; gap: clamp(10px, 1.4vw, 22px); }
+.nxpz-cr-score div { display: grid; gap: 4px; }
+.nxpz-cr-score b { font-size: clamp(44px, min(6vw, 11vh), 96px); font-weight: 200; line-height: .95; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxpz-cr-score b small { font-size: max(13px, .4em); color: var(--nx-muted); margin-left: 2px; letter-spacing: 0; }
+.nxpz-cr-score .prev b { color: var(--nx-muted); font-size: clamp(28px, min(3.4vw, 6vh), 52px); }
+.nxpz-cr-score span { font-size: 13.5px; color: var(--nx-muted); }
+.nxpz-cr-score .arw { font-size: clamp(22px, 2.4vw, 36px); color: var(--nx-muted); align-self: center; }
+.nxpz-cr-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.nasx .nxpz-cr-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-soft); font: inherit; font-size: 14.5px; cursor: pointer; }
+.nasx .nxpz-cr-chips button b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxpz-cr-chips button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.1); border-color: var(--nx-info); color: var(--nx-text); }
+.nxpz-cr-team { display: grid; gap: 10px; }
+.nxpz-cr-team > h2 { font-size: clamp(14px, 1.15vw, 16px); font-weight: 500; color: var(--nx-muted); }
+.nxpz-cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.nasx .nxpz-cr-card { display: grid; gap: 12px; align-content: start; text-align: left; padding: 16px 18px 14px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); color: var(--nx-soft); font: inherit; cursor: pointer; min-height: 44px; }
+.nasx .nxpz-cr-card:hover { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+.nxpz-cr-card header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nxpz-cr-card header b { font-size: 15.5px; font-weight: 500; color: var(--nx-text); line-height: 1.35; overflow-wrap: anywhere; }
+.nxpz-cr-card header em { display: block; font-style: normal; font-size: 13px; color: var(--nx-muted); }
+/* ค่าสองเดือน */
+.nxpz-cr-vals { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
+.nxpz-cr-val { display: grid; gap: 4px; justify-items: start; font-variant-numeric: tabular-nums; }
+.nxpz-cr-val span { font-size: 13px; color: var(--nx-muted); }
+.nxpz-cr-val strong { font-size: clamp(26px, 2.4vw, 38px); font-weight: 300; line-height: 1; letter-spacing: -.02em; color: var(--nx-text); }
+.nxpz-cr-val.prev strong { font-size: clamp(20px, 1.8vw, 26px); color: var(--nx-soft); }
+.nxpz-cr-val .nil { font-size: 15px; color: var(--nx-muted); font-weight: 400; letter-spacing: 0; }
+.nxpz-cr-val .nxpz-pill { font-size: 13px; padding: 2px 10px; gap: 6px; }
+.nxpz-cr-mid { display: grid; justify-items: center; gap: 2px; padding-bottom: 6px; text-align: center; }
+.nxpz-cr-mid b { font-size: 16px; font-weight: 500; color: var(--nx-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpz-cr-mid small { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpz-cr-mid[data-d="na"] b, .nxpz-cr-mid[data-d="flat"] b { color: var(--nx-muted); font-weight: 400; }
+/* ไม้บรรทัด */
+.nxpz-cr-rule { position: relative; height: 46px; margin: 2px 6px 0; }
+.nxpz-cr-rule .trk { position: absolute; left: 0; right: 0; top: 14px; height: 10px; border-radius: 5px; background: rgb(var(--nx-w) / 0.07); }
+.nxpz-cr-rule .zone { position: absolute; top: 14px; height: 10px; border-radius: 5px; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.16) 0 4px, rgb(var(--nx-w) / 0.06) 4px 8px); }
+.nxpz-cr-rule .tgt { position: absolute; top: 6px; width: 2px; height: 26px; margin-left: -1px; background: var(--nx-text); border-radius: 1px; }
+.nxpz-cr-rule .tl { position: absolute; top: 32px; transform: translateX(-50%); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpz-cr-rule .tl.end { transform: translateX(-100%); } .nxpz-cr-rule .tl.start { transform: none; }
+.nxpz-cr-rule .mv { position: absolute; top: 18px; height: 2px; background: var(--nx-c1); opacity: .7; }
+.nxpz-cr-rule .dot { position: absolute; top: 19px; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; }
+.nxpz-cr-rule .dot.p { border: 2.5px solid var(--nx-muted); background: var(--nx-surface, var(--page-bg)); }
+.nxpz-cr-rule .dot.n { background: var(--nx-c1); box-shadow: 0 0 0 3px var(--nx-surface, var(--page-bg)); }
+.nxpz-cr-rule .head { position: absolute; top: 13px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: -6px; }
+.nxpz-cr-rule .head.r { border-left: 8px solid var(--nx-c1); } .nxpz-cr-rule .head.l { border-right: 8px solid var(--nx-c1); margin-left: -2px; }
+.nxpz-cr-note { font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; min-height: 20px; }
+.nxpz-cr-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); align-items: center; }
+.nxpz-cr-legend i { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.nxpz-cr-legend .lp { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--nx-muted); }
+.nxpz-cr-legend .ln { width: 14px; height: 14px; border-radius: 50%; background: var(--nx-c1); }
+.nxpz-cr-legend .lt { width: 2px; height: 14px; background: var(--nx-text); }
+.nxpz-cr-legend .lz { width: 22px; height: 10px; border-radius: 5px; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.2) 0 4px, rgb(var(--nx-w) / 0.07) 4px 8px); }
+@container (max-width: 720px) {
+  .nxpz-cr-top { grid-template-columns: minmax(0, 1fr); }
+  .nxpz-cr-chips { justify-content: flex-start; }
+}
+</style>
+
+<div class="mk-bar">
+  <p>โหมดนำเสนอ KPI · <b>แบบ B "ไม้บรรทัดเทียบเป้า"</b> — สไลด์เทียบ KPI แต่ละข้อ เดือนก่อน → เดือนนี้ · ตัวเลขจริงปี 2569 · เทียบกับแบบ A (ตาราง) ได้ที่ลิงก์เดิม</p>
+  <div class="mk-act">
+    <button type="button" data-m="10" aria-pressed="true">นำเสนอ ต.ค.</button>
+    <button type="button" data-m="9" aria-pressed="false">นำเสนอ ก.ย.</button>
+    <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+  </div>
+</div>
+
+<p class="mk-tag"><b>KPI เทียบเดือนก่อน</b> — การ์ดละข้อ เรียงตามทีม (ชื่อทีมอยู่ใต้ชื่อข้อ) ให้ทั้ง 8 ข้อพอดีจอเดียว · ไม้บรรทัด: <b>จุดกลวง = เดือนก่อน · จุดทึบ = เดือนนี้ · เส้นตั้ง = เป้า · ลายทาง = โซนถึงเป้า</b> · ข้อที่มีค่าเดือนเดียวแสดงจุดเดียว · Y1 (เป้ารายปี) เป็นแถบสะสมเทียบเป้าทั้งปี · กดการ์ด = ไปสไลด์ของข้อนั้น · ชิ้นสรุปมุมขวากดกรองการ์ดได้</p>
+<div class="mk-frame"><div class="nasx nxpz-root"><div class="nxr nxkpi nxpz"><div class="nxpz-stage"><div class="nxpz-slide nxpz-cr">
+  <div class="nxpz-eye"><span>เทียบรายเดือน · KPI ทุกข้อ</span><span id="eye"></span></div>
+  <h1 class="nxpz-h1" id="h1"></h1>
+  <div class="nxpz-cr-top">
+    <div class="nxpz-cr-score" id="score"></div>
+    <div class="nxpz-cr-chips" id="chips" role="group" aria-label="กรองการ์ดตามการเปลี่ยนแปลง"></div>
+  </div>
+  <div id="teams" style="display:grid;gap:18px"></div>
+  <div class="nxpz-cr-legend"><span><i class="lp"></i>เดือนก่อน</span><span><i class="ln"></i>เดือนนี้</span><span><i class="lt"></i>เป้า</span><span><i class="lz"></i>โซนถึงเป้า</span></div>
+</div></div></div></div></div>
+
+<script>
+const MS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const MF = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+// ข้อมูลจริง KPI ชุดปัจจุบัน (เริ่ม ก.ย. 2569) — [ค่า, สถานะ] ต่อเดือน · tv = ค่าเป้า · max = ปลายไม้บรรทัด
+const KPI = [
+  { c: "M2", n: "แก้ปัญหาเสร็จภายใน SLA", r: "support", u: "%", d: "higher", tv: 90, t: "≥ 90%", max: 100, p: { 9: [100, "pass"], 10: [100, "pass"] } },
+  { c: "M3", n: "การรับมือเหตุขัดข้องของระบบ", r: "support", u: "นาที", d: "lower", tv: 30, t: "≤ 30 นาที", max: 60, auto: true, p: { 9: [10, "pass"], 10: [null, "empty"] } },
+  { c: "M4", n: "การจัดการมัลแวร์ที่ตรวจพบ", r: "support", u: "%", d: "higher", tv: 100, t: "100%", max: 100, p: { 9: [null, "empty"], 10: [null, "empty"] } },
+  { c: "Q1", n: "การสำรองข้อมูล", r: "support", u: "%", d: "higher", tv: 100, t: "100%", max: 100, p: { 9: [null, "empty"], 10: [null, "empty"] } },
+  { c: "Y1", n: "โครงการปรับปรุงพัฒนางาน", r: "support", u: "โครงการ", d: "higher", tv: 1, t: "≥ 1 โครงการ/ปี", max: 2, year: true, p: { 9: [0, "annual_target"], 10: [0, "annual_target"] } },
+  { c: "P1", n: "ตอบรับคำขอ/บั๊กภายใน SLA", r: "programmer", u: "%", d: "higher", tv: 90, t: "≥ 90%", max: 100, auto: true, p: { 9: [null, "empty"], 10: [80, "fail"] } },
+  { c: "G1", n: "ส่งงานตรงกำหนดที่ยืนยันไว้", r: "graphic", u: "%", d: "higher", tv: 90, t: "≥ 90%", max: 100, auto: true, p: { 9: [null, "empty"], 10: [100, "pass"] } },
+  { c: "G3", n: "จำนวนชิ้นงานที่ผลิต", r: "graphic", u: "ชิ้น", d: "higher", tv: 5, t: "≥ 5 ชิ้น/เดือน", max: 10, p: { 9: [0, "fail"], 10: [6, "pass"] } },
+];
+const TEAM = { support: "ฝ่ายสนับสนุน IT", programmer: "โปรแกรมเมอร์", graphic: "กราฟิก" };
+const PILL = { pass: "✓ ถึงเป้า", fail: "✕ ไม่ถึงเป้า", annual_target: "เป้ารายปี" };
+let M = 10, filter = "all";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, u) => v == null ? "—" : (u === "%" ? `${Math.round(v * 10) / 10}%` : `${v} ${u}`);
+
+function change(k, P) {
+  const a = k.p[P], b = k.p[M];
+  if (!a) return { d: "na", b: "เริ่มเดือนนี้", s: `ไม่มีงวด ${MS[P - 1]}` };
+  if (a[0] == null || b[0] == null) return { d: "na", b: "เทียบไม่ได้", s: a[0] == null && b[0] == null ? "ยังไม่มีผลทั้งสองเดือน" : `${a[0] == null ? MS[P - 1] : MS[M - 1]} ยังไม่มีผล` };
+  const diff = b[0] - a[0];
+  if (diff === 0) return { d: "flat", b: "เท่าเดิม", s: k.year ? "สะสมทั้งปี" : "" };
+  if (k.year) return { d: "better", b: `+${diff}`, s: "สะสมเพิ่ม" };
+  const better = k.d === "higher" ? diff > 0 : diff < 0;
+  return { d: better ? "better" : "worse", b: `${diff > 0 ? "+" : "−"}${Math.abs(Math.round(diff * 10) / 10)}${k.u === "%" ? " จุด" : " " + k.u}`, s: better ? "▲ ดีขึ้น" : "▼ แย่ลง" };
+}
+const pct = (k, v) => Math.max(0, Math.min(100, v / k.max * 100));
+function rule(k, P) {
+  const a = k.p[P]?.[0], b = k.p[M]?.[0], t = pct(k, k.tv);
+  const zone = k.d === "higher" ? `left:${t}%;right:0` : `left:0;width:${t}%`;
+  const tlCls = t > 90 ? "end" : t < 10 ? "start" : "";
+  let h = `<span class="trk"></span><span class="zone" style="${zone}"></span><span class="tgt" style="left:${t}%"></span><span class="tl ${tlCls}" style="left:${t}%">เป้า ${k.year ? k.tv + " /ปี" : fmt(k.tv, k.u)}</span>`;
+  if (a != null && b != null && a !== b) {
+    const x1 = pct(k, a), x2 = pct(k, b);
+    h += `<span class="mv" style="left:${Math.min(x1, x2)}%;width:${Math.abs(x2 - x1)}%"></span>`;
+    h += `<span class="head ${x2 > x1 ? "r" : "l"}" style="left:calc(${x2}% ${x2 > x1 ? "- 8px" : "+ 8px"})"></span>`;
+  }
+  if (a != null) h += `<span class="dot p" style="left:${pct(k, a)}%" title="${MS[P - 1]} ${fmt(a, k.u)}"></span>`;
+  if (b != null) h += `<span class="dot n" style="left:${pct(k, b)}%" title="${MS[M - 1]} ${fmt(b, k.u)}"></span>`;
+  return `<span class="nxpz-cr-rule" aria-hidden="true">${h}</span>`;
+}
+function note(k, P) {
+  const a = k.p[P], b = k.p[M];
+  if (b[0] == null) return k.auto ? `${MS[M - 1]} ไม่มีรายการให้นับ` : `${MS[M - 1]} ยังไม่กรอกผล`;
+  if (k.year) return b[0] >= k.tv ? "ถึงเป้าทั้งปีแล้ว" : `อีก ${k.tv - b[0]} ${k.u} ถึงเป้าทั้งปี`;
+  const gap = k.d === "higher" ? b[0] - k.tv : k.tv - b[0];
+  return gap >= 0 ? `เหนือเป้า ${Math.round(gap * 10) / 10}${k.u === "%" ? " จุด" : " " + k.u}` : `ขาดอีก ${Math.round(-gap * 10) / 10}${k.u === "%" ? " จุด" : " " + k.u} ถึงเป้า`;
+}
+function val(k, m, cls, label) {
+  const p = k.p[m];
+  if (!p) return `<span class="nxpz-cr-val ${cls}"><span>${label}</span><strong><span class="nil">ไม่บังคับใช้</span></strong></span>`;
+  const [v, s] = p;
+  const pill = PILL[s] ? `<span class="nxpz-pill" data-s="${s}">${PILL[s]}</span>` : `<span class="nxpz-pill" data-s="empty">! ${k.auto ? "ไม่มีข้อมูล" : "ยังไม่กรอก"}</span>`;
+  return `<span class="nxpz-cr-val ${cls}"><span>${label}</span><strong>${v == null ? `<span class="nil">—</span>` : (k.year ? `สะสม ${v}` : fmt(v, k.u))}</strong>${pill}</span>`;
+}
+
+function render() {
+  const P = M - 1;
+  $("eye").textContent = `${MF[M - 1]} เทียบ ${MF[P - 1]}`;
+  const rows = KPI.filter((k) => k.p[M]).map((k) => ({ ...k, ch: change(k, P) }));
+  const judged = (m) => rows.filter((k) => k.p[m] && ["pass", "fail"].includes(k.p[m][1]));
+  const pass = (m) => judged(m).filter((k) => k.p[m][1] === "pass").length;
+  const jn = judged(M).length, jp = judged(P).length;
+  $("score").innerHTML = jp
+    ? `<div class="prev"><b>${pass(P)}<small>/${jp}</small></b><span>ถึงเป้า ${MS[P - 1]}</span></div><span class="arw">→</span><div><b>${pass(M)}<small>/${jn}</small></b><span>ถึงเป้า ${MS[M - 1]}</span></div>`
+    : `<div><b>${pass(M)}<small>/${jn}</small></b><span>ถึงเป้า ${MS[M - 1]} · ${MS[P - 1]} เป็น KPI ชุดเดิม</span></div>`;
+  const toPass = rows.filter((k) => k.p[P]?.[1] === "fail" && k.p[M][1] === "pass").map((k) => k.c);
+  const toFail = rows.filter((k) => k.p[M][1] === "fail" && k.p[P]?.[1] !== "fail").map((k) => k.c);
+  const better = rows.filter((k) => k.ch.d === "better"), worse = rows.filter((k) => k.ch.d === "worse");
+  const parts = [];
+  if (toPass.length) parts.push(`${toPass.join(", ")} ขึ้นมาถึงเป้า`);
+  if (toFail.length) parts.push(`${toFail.join(", ")} ไม่ถึงเป้า`);
+  if (!parts.length) parts.push(better.length || worse.length ? `ดีขึ้น ${better.length} ข้อ แย่ลง ${worse.length} ข้อ` : "ผลคงเดิมทุกข้อที่เทียบได้");
+  $("h1").textContent = `${MS[M - 1]} เทียบ ${MS[P - 1]}: ${parts.join(" · ")}`;
+  const groups = [["all", "ทั้งหมด", rows], ["better", "ดีขึ้น", better], ["worse", "แย่ลง", worse], ["flat", "เท่าเดิม", rows.filter((k) => k.ch.d === "flat")], ["na", "เทียบไม่ได้", rows.filter((k) => k.ch.d === "na")]];
+  $("chips").innerHTML = groups.map(([k, l, a]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${l} <b>${a.length}</b></button>`).join("");
+  $("chips").querySelectorAll("button").forEach((b) => b.onclick = () => { filter = filter === b.dataset.f && b.dataset.f !== "all" ? "all" : b.dataset.f; render(); });
+  const shown = new Set(groups.find((g) => g[0] === filter)[2].map((k) => k.c));
+  $("teams").innerHTML = (() => {
+    const ks = rows.filter((k) => shown.has(k.c));
+    if (!ks.length) return "";
+    return `<div class="nxpz-cr-grid">${ks.map((k) => `
+      <button type="button" class="nxpz-cr-card" aria-label="${k.c} ${k.n} ${MS[P - 1]} ${fmt(k.p[P]?.[0], k.u)} ${MS[M - 1]} ${fmt(k.p[M][0], k.u)} ${k.ch.b} — เปิดสไลด์ของข้อนี้">
+        <header><span class="nxkpi-code">${k.c}</span><span><b>${k.n}</b><em>${TEAM[k.r]} · เป้า ${k.t}</em></span></header>
+        <span class="nxpz-cr-vals">
+          ${val(k, P, "prev", MS[P - 1])}
+          <span class="nxpz-cr-mid" data-d="${k.ch.d}"><b>${k.ch.b}</b>${k.ch.s ? `<small>${k.ch.s}</small>` : ""}</span>
+          ${val(k, M, "now", MS[M - 1])}
+        </span>
+        ${rule(k, P)}
+        <span class="nxpz-cr-note">${note(k, P)}</span>
+      </button>`).join("")}</div>`;
+  })() || `<p class="nxpz-cr-note">ไม่มีข้อในกลุ่มนี้</p>`;
+}
+document.querySelectorAll(".mk-bar [data-m]").forEach((b) => b.onclick = () => {
+  M = Number(b.dataset.m); filter = "all";
+  document.querySelectorAll(".mk-bar [data-m]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+render();
+</script>

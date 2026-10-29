@@ -16,8 +16,8 @@ import { Status } from "@/components/kpi/nx-kpi-parts";
 import { getKpiPeriodRecords } from "@/lib/actions/kpi-records";
 import type { KpiRecord, KpiStatus } from "@/lib/kpi/compute";
 import {
-  average, axisMax, buildSlides, chartPeriods, countStatus, deltaVsPrev, donutArcs, emptyLabel, matchReq, REQ_FILTER_DIM, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, teamRequests, workload,
-  type PresentMetric, type PresentRequest, type PresentSlide, type ReqFilter,
+  average, axisMax, buildSlides, chartPeriods, compareMetric, compareTypes, countStatus, deltaVsPrev, donutArcs, emptyLabel, matchReq, REQ_FILTER_DIM, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, rulerMax, teamRequests, workload,
+  type MetricCompare, type PresentMetric, type PresentRequest, type PresentSlide, type ReqFilter,
 } from "@/lib/kpi/present-view.pure";
 import { PresentChart, type PresentChartPoint } from "./present-chart";
 
@@ -25,6 +25,12 @@ type View = "value" | "parts" | "table";
 type Range = "all" | 6 | 3;
 type Overlay = null | { kind: "toc" } | { kind: "help" } | { kind: "records"; key: string } | { kind: "requests"; by: "d" | "w" | "t" | "p" | "s"; key: string; label: string };
 type StatusFilter = "" | "pass" | "fail" | "empty";
+/** กลุ่มของสไลด์ KPI เทียบเดือนก่อน — "na" รวมข้อที่ยังไม่มีค่าเดือนใดเดือนหนึ่งและข้อที่เพิ่งเริ่มใช้ */
+type CmpGroup = "" | "better" | "worse" | "flat" | "na";
+const cmpGroup = (k: MetricCompare["kind"]): CmpGroup => (k === "new" ? "na" : k);
+const CMP_CHIPS: [CmpGroup, string][] = [["", "ทั้งหมด"], ["better", "ดีขึ้น"], ["worse", "แย่ลง"], ["flat", "เท่าเดิม"], ["na", "ยังเทียบไม่ได้"]];
+const gapUnit = (u: PresentMetric["unit"]) => (u === "percent" ? " จุด" : u === "minutes" ? " นาที" : u === "hours" ? " ชม." : "");
+const round1 = (v: number) => Math.round(v * 10) / 10;
 
 const STATUS_CHIPS: [StatusFilter, string][] = [["", "ทั้งหมด"], ["pass", "ถึงเป้า"], ["fail", "ไม่ถึงเป้า"], ["empty", "ยังไม่มีผล"]];
 const PRIORITIES = ["high", "medium", "low"] as const;
@@ -86,6 +92,8 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
   /** ตัวกรองคำร้องที่ใช้ร่วมทุกสไลด์สถิติ — คลิกแท่ง/ชิ้นโดนัทเพื่อกรอง คลิกซ้ำหรือ ✕ เพื่อล้าง (แบบ: docs/mockups/kpi-present-donut.html) */
   const [xf, setXf] = React.useState<ReqFilter | null>(null);
   const [speedGroup, setSpeedGroup] = React.useState<"" | "it" | "prog">("");
+  /** ชิ้นสรุปของสไลด์ "KPI เทียบเดือนก่อน" — กรองการ์ดตามการเปลี่ยนแปลง ("" = ทั้งหมด) */
+  const [cmpFilter, setCmpFilter] = React.useState<CmpGroup>("");
   const [pointer, setPointer] = React.useState(false);
   const [bare, setBare] = React.useState(false);
   const stageRef = React.useRef<HTMLElement>(null);
@@ -507,6 +515,177 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
       </div>
     );
   };
+  // ── เทียบเดือนก่อน (ผู้ใช้ขอ 2569-10-29) ──
+  // ประเภทปัญหา: แบบ A ของ docs/mockups/kpi-present-compare.html — แถวละประเภท เดือนก่อน/เดือนนี้/เปลี่ยนแปลง/แถบ 12 เดือน
+  // กดแถว = ตัวกรองคำร้องร่วม (มิติ t) แบบเดียวกับสไลด์ "แจ้งเรื่องอะไร" · แถวต้นทางของตัวกรองยังแสดงครบ (teamFor)
+  const typesCompare = () => {
+    const src = teamFor("t"), c = compareTypes(src, month), prevM = month - 1;
+    const firstM = src.length ? Math.min(...src.map((r) => r.month)) : month;
+    const mx = Math.max(1, ...c.rows.flatMap((r) => r.months));
+    const here = xf?.by === "t";
+    const named = c.rows.filter((r) => r.key !== "ไม่ระบุ");
+    const fresh = named.filter((r) => r.now && !r.prev).map((r) => r.key);
+    const drop = [...named].filter((r) => r.prev).sort((a, b) => (a.now - a.prev) - (b.now - b.prev))[0];
+    const diff = c.now - c.prev;
+    const head = xf && xf.by !== "t"
+      ? `${REQ_FILTER_DIM[xf.by]} ${xf.label}: ${TM(month)} ${c.now} ใบ · ${TM(prevM)} ${c.prev} ใบ`
+      : `${TM(month)} แจ้ง ${c.now} ใบ ${diff === 0 ? `เท่ากับ ${TM(prevM)}` : `${diff > 0 ? "เพิ่มขึ้น" : "ลดลง"} ${Math.abs(diff)} ใบจาก ${TM(prevM)}`}`;
+    const lead = fresh.length ? `${fresh.join(", ")} เป็นเรื่องใหม่ของเดือนนี้` : drop && drop.now < drop.prev ? `${drop.key} ลดลงมากที่สุด (${drop.prev} → ${drop.now} ใบ)` : null;
+    return (
+      <div className="nxpz-slide nxpz-mc">
+        <div className="nxpz-kh">
+          <div className="nxpz-eye"><span>ประเภทปัญหา เทียบเดือนก่อน</span><span>{TM(month)} เทียบ {TM(prevM)} {be}</span>{teamLabel && <span>{shortRole(teamLabel)}</span>}<span>ข้อมูลประกอบ ไม่ใช่ค่า KPI</span></div>
+          {xfPill && <div className="nxpz-chips">{xfPill}</div>}
+        </div>
+        <h1 className="nxpz-h1">{head}</h1>
+        {lead && <p className="nxpz-lead">{lead}</p>}
+        <section className="nx-card nx-still nxpz-box">
+          <div className="nxpz-kh">
+            <div className="nxpz-mc-tot">
+              <div><b>{c.now}</b><span>ใบ · {TF(month)}</span></div>
+              <div className="prev"><b>{c.prev}</b><span>ใบ · {TF(prevM)}</span></div>
+            </div>
+            <span className="nxpz-aside">กดแถวเพื่อกรองทุกสไลด์สถิติ · หนึ่งใบเลือกได้หลายประเภท ผลรวมของแถวจึงอาจมากกว่าจำนวนใบ</span>
+          </div>
+          {c.rows.length ? (
+            <div>
+              <div className="nxpz-mc-head" aria-hidden="true"><span>ประเภทปัญหา</span><span>{TM(prevM)}</span><span>{TM(month)}</span><span>เปลี่ยนแปลง</span><span>{TM(1)} – {TM(12)}</span></div>
+              <div className={`nxpz-mc-list${here ? " has" : ""}`}>
+                {c.rows.map((r, i) => {
+                  const d = r.now - r.prev, on = here && xf!.key === r.key;
+                  const change = !r.prev ? ["up", "ใหม่", `ไม่มีใน ${TM(prevM)}`] : d === 0 ? ["flat", "เท่าเดิม", ""] : [d > 0 ? "up" : "down", `${d > 0 ? "▲ +" : "▼ −"}${Math.abs(d)}`, `${d > 0 ? "+" : "−"}${Math.round((Math.abs(d) / r.prev) * 100)}%`];
+                  return (
+                    <button key={r.key} type="button" className="nxpz-mc-row" data-c={r.key === "ไม่ระบุ" ? 0 : (i % 8) + 1} aria-pressed={on}
+                      aria-label={`${r.key}: ${TM(prevM)} ${r.prev} ใบ ${TM(month)} ${r.now} ใบ ${change[1]} — ${on ? "ล้างตัวกรอง" : "กรองทุกสไลด์สถิติ"}`} onClick={() => toggleXf("t", r.key, r.key)}>
+                      <span className="nxpz-mc-name"><i /><span><b>{r.key === "ไม่ระบุ" ? "ไม่ระบุประเภท" : r.key}</b>{r.key === "ไม่ระบุ" && <small>รวมใบ HIS/CRM ที่ฟอร์มไม่มีช่องนี้</small>}</span></span>
+                      <span className="nxpz-mc-v prev" data-l={TM(prevM)}><strong>{r.prev}</strong></span>
+                      <span className="nxpz-mc-v now" data-l={TM(month)}><strong>{r.now}</strong></span>
+                      <span className="nxpz-mc-d" data-d={change[0]}><b>{change[1]}</b>{change[2] && <small>{change[2]}</small>}</span>
+                      <span className="nxpz-mc-yrw"><span className="nxpz-mc-yr" aria-hidden="true">
+                        {r.months.map((n, j) => {
+                          const mo = j + 1, off = mo < firstM || mo > month;
+                          return <i key={mo} className={off ? "off" : mo === month ? "cur" : mo === prevM ? "prev" : undefined} style={off ? undefined : { height: `${Math.max(2, (n / mx) * 34)}px` }} title={`${TM(mo)} ${off ? (mo > month ? "ยังไม่ถึง" : "ยังไม่รับคำร้องในระบบ") : `${n} ใบ`}`} />;
+                        })}
+                      </span></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : <p className="nxpz-empty">ไม่มีคำร้องในสองเดือนนี้</p>}
+          <p className="nxpz-aside">แถบขวาสุด: จำนวนใบรายเดือนของประเภทนั้น · แท่งเข้ม = {TM(month)} · เส้นบาง = เดือนที่ยังไม่รับคำร้องในระบบหรือยังไม่ถึง (ไม่ใช่ศูนย์)</p>
+        </section>
+      </div>
+    );
+  };
+
+  // KPI ทุกข้อ: แบบผสมที่ผู้ใช้เลือก (docs/mockups/kpi-present-compare-c.html) — การ์ด + ไม้บรรทัดเทียบเป้า + แถบผล 12 เดือน
+  // ผลผ่าน/ไม่ผ่านมาจากงวด (loadKpiYear) · ดีขึ้น/แย่ลงจาก compareMetric() ตามทิศของเป้า · กดการ์ด = ไปสไลด์ของข้อนั้น
+  const kpiCompare = () => {
+    const prevM = month - 1;
+    const rows = inMonth.map((m) => ({ m, c: compareMetric(m, month) }));
+    const judgedIn = (mo: number) => inMonth.filter((m) => ["pass", "fail"].includes(periodOf(m, mo)?.status ?? ""));
+    const passIn = (mo: number) => judgedIn(mo).filter((m) => periodOf(m, mo)!.status === "pass").length;
+    const jn = judgedIn(month).length, jp = judgedIn(prevM).length, pn = passIn(month), pp = passIn(prevM);
+    const toPass = inMonth.filter((m) => periodOf(m, prevM)?.status === "fail" && periodOf(m, month)!.status === "pass").map((m) => m.code);
+    const toFail = inMonth.filter((m) => periodOf(m, month)!.status === "fail" && periodOf(m, prevM)?.status !== "fail").map((m) => m.code);
+    const rate = (p: number, j: number) => (j ? p / j : 0);
+    const head = !jn ? `${TM(month)} ยังไม่มีข้อที่ตัดสินผล`
+      : jp ? `${TM(month)} ถึงเป้า ${pn} จาก ${jn} ข้อ ${rate(pn, jn) > rate(pp, jp) ? "ดีกว่า" : rate(pn, jn) < rate(pp, jp) ? "น้อยกว่า" : "เท่ากับ"} ${TM(prevM)} (${pp} จาก ${jp})`
+      : `${TM(month)} ถึงเป้า ${pn} จาก ${jn} ข้อ`;
+    const lead = [toPass.length && `${toPass.join(", ")} ขึ้นมาถึงเป้า`, toFail.length && `${toFail.join(", ")} ไม่ถึงเป้า`].filter(Boolean).join(" · ");
+    const shownRows = rows.filter((r) => !cmpFilter || cmpGroup(r.c.kind) === cmpFilter);
+    const showVal = (m: PresentMetric, v: number | null, mo: number) => (v == null ? "—" : m.yearTarget ? `สะสม ${round1(v)}` : periodOf(m, mo)?.valueText ?? String(v));
+    const chgText = (m: PresentMetric, c: MetricCompare) =>
+      c.kind === "new" ? "เพิ่งเริ่มใช้" : c.kind === "na" ? "ยังเทียบไม่ได้" : c.kind === "flat" ? "เท่าเดิม"
+        : m.yearTarget ? `สะสมเพิ่ม ${round1(c.diff!)}` : `${c.kind === "better" ? "▲ ดีขึ้น" : "▼ แย่ลง"} ${Math.abs(round1(c.diff!))}${gapUnit(m.unit)}`;
+    const gapText = (m: PresentMetric, c: MetricCompare) => {
+      if (c.now == null) return m.auto ? `${TM(month)} ไม่มีรายการให้นับ` : `${TM(month)} ยังไม่ได้กรอกผล`;
+      if (m.targetValue == null) return "ข้อนี้ไม่มีเป้า";
+      if (m.yearTarget) return c.now >= m.targetValue ? "ถึงเป้าทั้งปีแล้ว" : `ต้องมีอีก ${round1(m.targetValue - c.now)} ภายในสิ้นปี`;
+      const gap = round1(m.direction === "higher" ? c.now - m.targetValue : m.targetValue - c.now);
+      return gap === 0 ? "พอดีเป้า" : gap > 0 ? `ดีกว่าเป้า ${gap}${gapUnit(m.unit)}` : `ยังขาดอีก ${-gap}${gapUnit(m.unit)} จึงถึงเป้า`;
+    };
+    return (
+      <div className="nxpz-slide nxpz-cr">
+        <div className="nxpz-eye"><span>KPI เทียบเดือนก่อน</span><span>{TF(month)} เทียบ {TF(prevM)} {be}</span>{teamLabel && <span>{shortRole(teamLabel)}</span>}</div>
+        <h1 className="nxpz-h1">{head}</h1>
+        {lead && <p className="nxpz-lead">{lead}</p>}
+        <div className="nxpz-cr-top">
+          <div className="nxpz-cr-score">
+            {jp > 0 && <><div className="prev"><b>{pp}<small>/{jp}</small></b><span>{TM(prevM)} ถึงเป้า</span></div><span className="arw" aria-hidden="true">→</span></>}
+            <div><b>{jn ? pn : "—"}{jn > 0 && <small>/{jn}</small>}</b><span>{TM(month)} ถึงเป้า</span></div>
+          </div>
+          <div className="nxpz-cr-chips" role="group" aria-label="กรองการ์ดตามการเปลี่ยนแปลง">
+            {CMP_CHIPS.map(([g, l]) => (
+              <button key={l} type="button" aria-pressed={cmpFilter === g} onClick={() => setCmpFilter(cmpFilter === g ? "" : g)}>
+                {l} <b>{g ? rows.filter((r) => cmpGroup(r.c.kind) === g).length : rows.length}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+        {shownRows.length ? (
+          <div className="nxpz-cr-grid">
+            {shownRows.map(({ m, c }) => {
+              const p = periodOf(m, month)!, q = periodOf(m, prevM);
+              const max = rulerMax(m, [c.now, c.prev, m.targetValue]);
+              const at = (v: number) => Math.max(0, Math.min(100, (v / max) * 100));
+              const t = m.targetValue != null ? at(m.targetValue) : null;
+              const x1 = c.prev != null ? at(c.prev) : null, x2 = c.now != null ? at(c.now) : null;
+              return (
+                <button key={m.key} type="button" className="nxpz-cr-card" onClick={() => openKpi(m.key)}
+                  aria-label={`${m.code} ${m.name}: ${TM(month)} ${showVal(m, c.now, month)} ${statusText(m, p.status)}, ${chgText(m, c)} — เปิดสไลด์ของข้อนี้`}>
+                  <header><Code m={m} /><span><b>{m.name}</b><em>{shortRole(m.roleLabel)} · เป้า {m.targetText ?? "—"}</em></span></header>
+                  <span className="nxpz-cr-now">
+                    <span className="nxpz-cr-mo">{TM(month)}</span>
+                    <strong>{c.now == null ? <span className="nil">—</span> : showVal(m, c.now, month)}</strong>
+                    <Pill status={p.status}>{statusText(m, p.status)}</Pill>
+                  </span>
+                  <span className="nxpz-cr-prev">
+                    <span className="nxpz-cr-mo">{TM(prevM)}</span>
+                    {q ? <><b>{showVal(m, c.prev, prevM)}</b><i data-s={q.status}>{q.status === "empty" ? emptyLabel(m.auto) : KPI_STATUS_META[q.status].label}</i></> : <span>ข้อนี้ยังไม่ได้ใช้</span>}
+                    <span className="nxpz-cr-chg" data-d={c.kind}>{chgText(m, c)}</span>
+                  </span>
+                  {t != null && (
+                    <span className="nxpz-cr-rule" aria-hidden="true">
+                      <span className="trk" />
+                      <span className="zone" style={m.direction === "higher" ? { left: `${t}%`, right: 0 } : { left: 0, width: `${t}%` }} />
+                      <span className="tgt" style={{ left: `${t}%` }} />
+                      <span className={`tl${t > 88 ? " end" : t < 12 ? " start" : ""}`} style={{ left: `${t}%` }}>เป้า {m.yearTarget ? `${m.targetValue} /ปี` : m.targetText}</span>
+                      {x1 != null && x2 != null && x1 !== x2 && <>
+                        <span className="mv" style={{ left: `${Math.min(x1, x2)}%`, width: `${Math.abs(x2 - x1)}%` }} />
+                        <span className={`head ${x2 > x1 ? "r" : "l"}`} style={{ left: `calc(${x2}% ${x2 > x1 ? "- 8px" : "+ 8px"})` }} />
+                      </>}
+                      {x1 != null && x1 !== x2 && <span className="dot p" style={{ left: `${x1}%` }} />}
+                      {x2 != null && <span className="dot n" style={{ left: `${x2}%` }} />}
+                    </span>
+                  )}
+                  <span className="nxpz-cr-gap">{gapText(m, c)}</span>
+                  <span className="nxpz-cr-yr">
+                    <span>ผลรายเดือนทั้งปี</span>
+                    <span className="nxpz-cr-cells" aria-hidden="true">
+                      {Array.from({ length: 12 }, (_, i) => {
+                        const pr = periodOf(m, i + 1);
+                        return <i key={i} data-s={pr ? pr.status : "not_effective"} className={i + 1 === month ? "cur" : undefined}
+                          title={`${TM(i + 1)} ${pr ? (pr.value != null ? `${pr.valueText} · ` : "") + (pr.status === "empty" ? emptyLabel(m.auto) : KPI_STATUS_META[pr.status].label) : "ยังไม่ได้ใช้ข้อนี้"}`} />;
+                      })}
+                    </span>
+                    <span className="nxpz-cr-ax" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} className={i + 1 === month ? "cur" : undefined}>{i + 1}</span>)}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : <p className="nxpz-empty">ไม่มีข้อในกลุ่มนี้</p>}
+        <div className="nxpz-cr-legend">
+          <span><i className="lp" />เดือนก่อน</span><span><i className="ln" />เดือนนี้</span><span><i className="lt" />เป้า</span><span><i className="lz" />ช่วงที่ถึงเป้า</span>
+          <i className="sep" />
+          {(["pass", "fail", "empty", "annual_target", "future"] as const).map((s) => <span key={s}><i className="ls" data-s={s} />{s === "empty" ? "ยังไม่มีผล" : s === "future" ? "ยังไม่ถึง / ไม่ได้ใช้" : KPI_STATUS_META[s].label}</span>)}
+        </div>
+      </div>
+    );
+  };
+
   const speed = () => {
     const hasIt = scopeReqs.some((r) => !r.programmer), hasProg = scopeReqs.some((r) => r.programmer);
     const g = speedGroup || (hasIt || !hasProg ? "it" : "prog");
@@ -673,7 +852,9 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
       case "work": return work();
       case "who": return who();
       case "types": return types();
+      case "typesCompare": return typesCompare();
       case "speed": return speed();
+      case "kpiCompare": return kpiCompare();
       case "satisfaction": return satisfaction();
       case "kpi": { const m = metrics.find((x) => x.key === s.key); return m && periodOf(m, month) ? kpiSlide(m) : summary(); }
       case "follow": return follow();

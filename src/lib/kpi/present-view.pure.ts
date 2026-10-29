@@ -72,7 +72,7 @@ export type PresentRequest = {
 };
 
 export type PresentSlide =
-  | { type: "cover" | "summary" | "work" | "who" | "types" | "speed" | "satisfaction" | "follow" | "year" | "end"; title: string }
+  | { type: "cover" | "summary" | "work" | "who" | "types" | "typesCompare" | "speed" | "satisfaction" | "kpiCompare" | "follow" | "year" | "end"; title: string }
   | { type: "kpi"; title: string; key: string; code: string; status: KpiStatus };
 
 export const periodOf = (m: PresentMetric, month: number): PresentPeriod | undefined => m.periods.find((p) => p.month === month);
@@ -115,6 +115,11 @@ export function buildSlides(args: { metrics: PresentMetric[]; requests: PresentR
   // ซ่อนสไลด์ความพึงพอใจจนกว่าจะมีคะแนน (ผู้ใช้สั่ง 2569-10-17 — เดิมขึ้นหน้าว่าง "0 จาก 12 ใบ")
   // นับสะสมถึงเดือนที่เลือก: มีคะแนนแม้ใบเดียวก็ขึ้น แล้วสลับ "เฉพาะเดือน/สะสม" ในสไลด์ได้ตามเดิม
   const hasRatings = upTo.some((r) => r.rating != null);
+  // สไลด์เทียบเดือนก่อน (ผู้ใช้ขอ 2569-10-29 · แบบ docs/mockups/kpi-present-compare.html และ kpi-present-compare-c.html)
+  // ขึ้นเมื่อเดือนก่อนมีของให้เทียบจริงเท่านั้น — เดือนแรกที่รับคำร้อง/เดือนแรกของ KPI ชุดใหม่ เทียบได้แต่ "ไม่มี" ทุกแถว ไม่มีประโยชน์
+  // KPI: ไม่ขึ้นเมื่อกรองสถานะอยู่ (ตัวกรองสถานะใช้คัดสไลด์ KPI รายข้อ สไลด์เทียบเป็นภาพรวมทุกข้อ)
+  const hasPrevReqs = upTo.some((r) => r.month === args.month - 1);
+  const hasPrevKpi = !args.status && metricsInMonth(args.metrics, args.month, args.team).some((m) => periodOf(m, args.month - 1));
   return [
     { type: "cover", title: "หน้าปก" },
     { type: "summary", title: "สรุปเดือน" },
@@ -123,11 +128,13 @@ export function buildSlides(args: { metrics: PresentMetric[]; requests: PresentR
           { type: "work", title: "ปริมาณงาน" },
           { type: "who", title: "ใครแจ้งมากที่สุด" },
           { type: "types", title: "แจ้งเรื่องอะไร" },
+          ...(hasPrevReqs ? [{ type: "typesCompare", title: "ประเภทปัญหา เทียบเดือนก่อน" }] : []),
           { type: "speed", title: "ความเร็วในการตอบรับและแก้ไข" },
           ...(hasRatings ? [{ type: "satisfaction", title: "ความพึงพอใจ" }] : []),
         ] as PresentSlide[])
       : []),
     ...shown.map((m): PresentSlide => ({ type: "kpi", title: m.name, key: m.key, code: m.code, status: periodOf(m, args.month)!.status })),
+    ...(hasPrevKpi ? [{ type: "kpiCompare", title: "KPI เทียบเดือนก่อน" } as PresentSlide] : []),
     { type: "follow", title: "ข้อที่ต้องติดตาม" },
     { type: "year", title: "ภาพรวมทั้งปี" },
     { type: "end", title: "คำถามและข้อเสนอแนะ" },
@@ -149,6 +156,58 @@ export function deltaVsPrev(m: PresentMetric, month: number): PresentDelta | nul
   if (!p || !q || p.value == null || q.value == null) return null;
   const diff = Math.round((p.value - q.value) * 100) / 100;
   return { diff, good: diff === 0 ? true : (m.direction === "higher") === diff > 0, prevShort: q.short };
+}
+
+/**
+ * การเปลี่ยนแปลงของ KPI ข้อหนึ่งเทียบเดือนก่อน สำหรับสไลด์ "KPI เทียบเดือนก่อน" — ผลผ่าน/ไม่ผ่านไม่ได้ตัดสินที่นี่ (มาจากงวด)
+ * better/worse คิดตามทิศของเป้า (deltaVsPrev) · new = เดือนก่อนข้อนี้ยังไม่บังคับใช้ · na = เดือนใดเดือนหนึ่งยังไม่มีค่า
+ * เป้ารายปี: ค่าเป็นยอดสะสมตั้งแต่ต้นปีถึงเดือนนั้น (งวดรายเดือนเก็บยอดของเดือน) เปลี่ยนแปลง = ยอดของเดือนนี้
+ */
+export type MetricCompare = { kind: "better" | "worse" | "flat" | "new" | "na"; diff: number | null; now: number | null; prev: number | null };
+export function compareMetric(m: PresentMetric, month: number): MetricCompare {
+  const p = periodOf(m, month), q = periodOf(m, month - 1);
+  if (m.yearTarget) {
+    const now = cumulative(m, month), prev = cumulative(m, month - 1);
+    if (!q) return { kind: "new", diff: null, now, prev: null };
+    const diff = (now ?? 0) - (prev ?? 0);
+    return { kind: diff > 0 ? "better" : "flat", diff, now, prev };
+  }
+  const now = p?.value ?? null, prev = q?.value ?? null;
+  if (!q) return { kind: "new", diff: null, now, prev };
+  const d = deltaVsPrev(m, month);
+  if (!d) return { kind: "na", diff: null, now, prev };
+  return { kind: d.diff === 0 ? "flat" : d.good ? "better" : "worse", diff: d.diff, now, prev };
+}
+/** ยอดสะสมของ KPI เป้ารายปี ตั้งแต่ต้นปีถึงเดือนนั้น — null เมื่อยังไม่มีงวดใดมีค่า */
+export function cumulative(m: PresentMetric, month: number): number | null {
+  const ps = m.periods.filter((p) => p.month <= month && p.value != null);
+  return ps.length ? ps.reduce((a, p) => a + p.value!, 0) : null;
+}
+/** ปลายไม้บรรทัดเทียบเป้า: ร้อยละ = 100 เสมอ · อื่น ๆ เผื่อให้เป้าอยู่ราวกลางและค่าไม่ชนขอบ */
+export function rulerMax(m: PresentMetric, values: (number | null)[]): number {
+  if (m.unit === "percent") return 100;
+  return axisMax(Math.max(1, (m.targetValue ?? 0) * 2, ...values.map((v) => (v ?? 0) * 1.15)));
+}
+
+/**
+ * ประเภทปัญหาเทียบเดือนก่อน (สไลด์ "ประเภทปัญหา เทียบเดือนก่อน") — ข้อมูลประกอบ ไม่ใช่ค่า KPI
+ * นับแบบเดียวกับ rankBy(): ใบที่ไม่เลือกประเภท (เช่น HIS/CRM ที่ฟอร์มไม่มีช่องนี้) รวมเป็น "ไม่ระบุ" และอยู่ท้ายเสมอ
+ * months[i] = จำนวนของเดือน i+1 ทั้งปี (ใช้วาดแถบ 12 เดือน) · แถวที่เป็น 0 ทั้งสองเดือนไม่แสดง
+ */
+export type TypeCompareRow = { key: string; now: number; prev: number; months: number[] };
+export function compareTypes(reqs: PresentRequest[], month: number): { rows: TypeCompareRow[]; now: number; prev: number } {
+  const map = new Map<string, number[]>();
+  for (const r of reqs) {
+    for (const k of r.types.length ? r.types : ["ไม่ระบุ"]) {
+      const a = map.get(k) ?? Array<number>(12).fill(0);
+      a[r.month - 1]++;
+      map.set(k, a);
+    }
+  }
+  const rows = [...map].map(([key, months]) => ({ key, now: months[month - 1] ?? 0, prev: months[month - 2] ?? 0, months }))
+    .filter((r) => r.now || r.prev)
+    .sort((a, b) => Number(a.key === "ไม่ระบุ") - Number(b.key === "ไม่ระบุ") || b.now - a.now || b.prev - a.prev || a.key.localeCompare(b.key, "th"));
+  return { rows, now: reqs.filter((r) => r.month === month).length, prev: reqs.filter((r) => r.month === month - 1).length };
 }
 
 /** จำนวนเดือนที่ไม่ถึงเป้าติดกันย้อนจากเดือนที่เลือก (สถานะอื่นคั่นกลางตัดสาย — กติกาเดียวกับ getConcerningMetrics) */

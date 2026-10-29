@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KpiStatus } from "./compute";
 import {
-  axisMax, buildSlides, donutArcs, matchReq, chartPeriods, countStatus, deltaVsPrev, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
+  axisMax, buildSlides, compareMetric, compareTypes, cumulative, donutArcs, matchReq, chartPeriods, countStatus, deltaVsPrev, rulerMax, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
   type PresentMetric, type PresentRequest,
 } from "./present-view.pure";
 
@@ -136,4 +136,48 @@ test("โดนัท: ชิ้นต่อกันรอบวง ข้า�
   assert.ok(Math.abs(parseFloat(a[0].dash) - (C / 2 - 2)) < 0.01);
   assert.ok(Math.abs(parseFloat(donutArcs([5])[0].dash) - C) < 0.01);
   assert.deepEqual(donutArcs([0, 0]), []);
+});
+
+test("สไลด์เทียบเดือนก่อน: ขึ้นเมื่อเดือนก่อนมีของให้เทียบ · KPI ไม่ขึ้นเมื่อกรองสถานะ", () => {
+  const types = (month: number, R: PresentRequest[]) => buildSlides({ metrics: M, requests: R, month, team: "", status: "" }).map((s) => s.type);
+  assert.ok(types(10, [req({ month: 9 }), req({ month: 10 })]).includes("typesCompare"));
+  assert.ok(!types(9, [req({ month: 9 })]).includes("typesCompare"));
+  assert.ok(types(10, []).includes("kpiCompare"));
+  assert.ok(!types(1, []).includes("kpiCompare"));
+  assert.ok(!buildSlides({ metrics: M, requests: [], month: 10, team: "", status: "fail" }).some((s) => s.type === "kpiCompare"));
+  const order = types(10, [req({ month: 9 })]);
+  assert.equal(order.indexOf("typesCompare"), order.indexOf("types") + 1);
+  assert.equal(order.indexOf("kpiCompare"), order.indexOf("follow") - 1);
+});
+
+test("compareMetric: ทิศของเป้า · ข้อใหม่ · ไม่มีค่า · เป้ารายปีสะสม", () => {
+  assert.deepEqual(compareMetric(M[0], 10), { kind: "worse", diff: -5, now: 95, prev: 100 });
+  assert.deepEqual(compareMetric(M[2], 10).kind, "better");
+  assert.deepEqual(compareMetric(M[1], 10).kind, "na");
+  assert.deepEqual(compareMetric(metric("x", "support", { 10: ["pass", 100] }), 10).kind, "new");
+  const lower = metric("m3", "support", { 9: ["pass", 25], 10: ["pass", 10] }, { direction: "lower", unit: "minutes" });
+  assert.deepEqual(compareMetric(lower, 10), { kind: "better", diff: -15, now: 10, prev: 25 });
+  assert.equal(compareMetric(metric("s", "support", { 9: ["pass", 90], 10: ["pass", 90] }), 10).kind, "flat");
+  const y = metric("y1", "support", { 8: ["annual_target", 1], 9: ["annual_target", 0], 10: ["annual_target", 2] }, { yearTarget: true, unit: "count", targetValue: 1 });
+  assert.deepEqual(compareMetric(y, 10), { kind: "better", diff: 2, now: 3, prev: 1 });
+  assert.deepEqual(compareMetric(y, 9), { kind: "flat", diff: 0, now: 1, prev: 1 });
+  assert.equal(cumulative(y, 7), null);
+});
+
+test("rulerMax: ร้อยละ = 100 · จำนวน/นาทีเผื่อให้เป้าอยู่กลาง", () => {
+  assert.equal(rulerMax(M[0], [100]), 100);
+  assert.equal(rulerMax(M[2], [0, 6]), 12);
+  assert.equal(rulerMax(metric("m3", "support", {}, { unit: "minutes", targetValue: 30 }), [10, 90]), 200);
+});
+
+test("compareTypes: นับต่อเดือน · ไม่ระบุอยู่ท้าย · แถวที่เป็น 0 ทั้งสองเดือนไม่แสดง", () => {
+  const R = [
+    req({ month: 9, types: ["Software", "Hardware"] }), req({ month: 10, types: ["Software"] }), req({ month: 10, types: [] }),
+    req({ month: 10, types: ["ลืมรหัสผ่าน"] }), req({ month: 10, types: ["ลืมรหัสผ่าน"] }), req({ month: 5, types: ["Network"] }),
+  ];
+  const c = compareTypes(R, 10);
+  assert.deepEqual(c.rows.map((r) => [r.key, r.prev, r.now]), [["ลืมรหัสผ่าน", 0, 2], ["Software", 1, 1], ["Hardware", 1, 0], ["ไม่ระบุ", 0, 1]]);
+  assert.deepEqual([c.prev, c.now], [1, 4]);
+  assert.equal(c.rows[1].months[8], 1);
+  assert.equal(c.rows[1].months.length, 12);
 });
