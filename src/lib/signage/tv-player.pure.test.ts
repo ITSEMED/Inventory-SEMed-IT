@@ -27,6 +27,13 @@ test("playlistSignature เปลี่ยนเมื่อจำนวนร�
   assert.notEqual(playlistSignature([base]), playlistSignature([{ ...base, repeat: 2 }]));
 });
 
+test("playlistSignature เปลี่ยนเมื่อวิธีวาดไฟล์อีกแนว (fit) เปลี่ยน — ไม่มี fit = เหมือนเดิม", () => {
+  const base = { id: 1, kind: "video", path: "p/a.mp4", url: "u", durationSec: 30 };
+  assert.notEqual(playlistSignature([base]), playlistSignature([{ ...base, fit: "cw" }]));
+  assert.notEqual(playlistSignature([{ ...base, fit: "cw" }]), playlistSignature([{ ...base, fit: "ccw" }]));
+  assert.equal(playlistSignature([base]), "1:video:p/a.mp4:30:1:");
+});
+
 test("canAutoStart: ใช่เมื่อหน้าแรกของทีวี=ใช่ หรือสิทธิ์แสดงทับ=มี", () => {
   assert.equal(canAutoStart("หน้าแรกของทีวี=ใช่ · สิทธิ์แสดงทับ=ไม่มี"), true);
   assert.equal(canAutoStart("หน้าแรกของทีวี=ไม่ใช่ · สิทธิ์แสดงทับ=มี"), true);

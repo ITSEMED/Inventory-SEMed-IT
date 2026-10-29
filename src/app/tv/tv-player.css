@@ -6,6 +6,14 @@
 .tvp-stage.r270 { width: 100vh; height: 100vw; transform-origin: top left; transform: translateY(100vh) rotate(-90deg); }
 .tvp-stage video, .tvp-stage .tvp-img, .tvp-stage iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; object-fit: contain; display: none; background: #000; }
 .tvp-stage .on { display: block; }
+/* ไฟล์อีกแนว (data-fit จาก manifest): cover = เต็มจอตัดส่วนเกิน · cw/ccw = หมุน 90° ทั้งกล่อง ภาพตะแคงเต็มจอ
+   กล่องหมุนต้องกว้าง = ความสูงของ stage และสูง = ความกว้างของ stage — stage ตรง (100vw×100vh) กับ stage ที่หมุนแล้ว (100vh×100vw) จึงต่างกัน
+   ไม่ใช้ container query units (WebView ของทีวีรุ่นเก่าไม่มี) */
+.tvp-stage [data-fit="cover"] { object-fit: cover; }
+.tvp-stage [data-fit="cw"], .tvp-stage [data-fit="ccw"] { top: 50%; left: 50%; width: 100vh; height: 100vw; }
+.tvp-stage.r90 [data-fit="cw"], .tvp-stage.r90 [data-fit="ccw"], .tvp-stage.r270 [data-fit="cw"], .tvp-stage.r270 [data-fit="ccw"] { width: 100vw; height: 100vh; }
+.tvp-stage [data-fit="cw"] { transform: translate(-50%, -50%) rotate(90deg); }
+.tvp-stage [data-fit="ccw"] { transform: translate(-50%, -50%) rotate(-90deg); }
 /* สไลด์ข้อความ: SlideCanvas วาดที่ขนาดอ้างอิงแล้ว scale ลง — กล่องนี้เต็ม stage (หมุนตาม stage แล้ว) จัดผืนกลางจอ */
 .tvp-slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; background: #000; overflow: hidden; }
 

@@ -4,7 +4,7 @@ import { getSignedUrls } from "@/lib/media";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { todayISOInThailand } from "@/lib/utils";
 import {
-  type Hours, type Orientation, type ScreenStatus, mediaForScreen, screenStatus, weekCoverage,
+  type CrossFit, type Hours, type Orientation, type ScreenStatus, isCrossFit, mediaForScreen, screenStatus, weekCoverage,
 } from "./signage.pure";
 import { resolveHours, toMediaLite } from "./signage-server.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
@@ -27,6 +27,7 @@ export type SignageMediaRow = {
   id: number; name: string; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null;
   landMeta: unknown; portMeta: unknown; url: string | null; durationSec: number | null; repeatCount: number;
   letterbox: boolean; // ไฟล์แนวเดียวเล่นบนจออีกแนวแบบมีขอบดำ
+  crossFit: CrossFit; // วิธีวาดไฟล์อีกแนว (ขอบดำ/หมุน/เต็มจอ) เมื่อ letterbox
   thumbPath: string | null; thumbUrl: string | null; // ภาพย่อ (null = สื่อเก่า/เว็บ → ใช้สี)
   schedule: Schedule | null; // กฎเวลาฉาย (null = ทั้งวัน)
   doc: SlideDoc | null; // สไลด์ข้อความ (kind=text)
@@ -161,6 +162,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       doc, docUrls: Object.fromEntries(docPaths(doc).flatMap((p) => (signed[p] ? [[p, signed[p]]] : []))),
       landPath: m.landPath, portPath: m.portPath, landMeta: m.landMeta, portMeta: m.portMeta, url: m.url,
       durationSec: m.durationSec, repeatCount: m.repeatCount, letterbox: m.letterbox,
+      crossFit: isCrossFit(m.crossFit) ? m.crossFit : "contain",
       thumbPath: m.thumbPath, thumbUrl: m.thumbPath ? signed[m.thumbPath] ?? null : null, schedule: parseSchedule(m.schedule), startsOn: dateOnly(m.startsOn), endsOn: m.endsOn ? dateOnly(m.endsOn) : null,
       targetMode: m.targetMode as SignageMediaRow["targetMode"],
       siteIds: m.targets.flatMap((t) => (t.siteId !== null ? [t.siteId] : [])),

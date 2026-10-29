@@ -40,6 +40,16 @@ export function isPortrait(o: Orientation): boolean {
   return o !== "land";
 }
 
+/**
+ * ไฟล์แนวเดียวเล่นบนจออีกแนว (เมื่อ letterbox = true) วาดแบบไหน — ตั้งต่อสื่อ (คอลัมน์ signage_media.cross_fit)
+ * contain = ย่อพอดีจอ มีขอบดำ (ค่าเดิม) · cw/ccw = หมุน 90° ตามเข็ม/ทวนเข็มให้เต็มจอ (ภาพตะแคง) · cover = ขยายเต็มจอ ตัดส่วนเกิน
+ */
+export const CROSS_FITS = ["contain", "cw", "ccw", "cover"] as const;
+export type CrossFit = (typeof CROSS_FITS)[number];
+export function isCrossFit(v: unknown): v is CrossFit {
+  return typeof v === "string" && (CROSS_FITS as readonly string[]).includes(v);
+}
+
 type ScreenLite = { id: number; siteId: number; orientation: Orientation };
 
 /** กติกา "สื่อนี้ขึ้นจอนี้ได้ไหม" (เป้าหมาย + แนวภาพ ไม่รวมวันที่) — ใช้ร่วมกันของ mediaForScreen และ weekCoverage */

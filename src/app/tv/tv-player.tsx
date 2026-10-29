@@ -273,6 +273,11 @@ export function TvPlayer() {
      * แสดงชิ้นเดียวแบบค้าง (ประกาศด่วน): คลิปวนซ้ำ รูป/สไลด์/เว็บค้างไว้ — จบเมื่อ scheduleTick เห็นว่าประกาศเปลี่ยน
      * (ไม่ใช้กับรายการปกติ ซึ่งมีรอบเล่นซ้ำ/ระยะเวลา/กฎเวลาฉายของตัวเองใน next())
      */
+    /** ไฟล์อีกแนวที่ตั้งให้หมุน/เต็มจอ — CSS อ่าน data-fit (ไม่มี = ขอบดำ/ตรงแนวแบบเดิม) */
+    const setFit = (it: ManifestItem) => {
+      for (const el of [V, I]) { if (it.fit) el.dataset.fit = it.fit; else delete el.dataset.fit; }
+    };
+
     const showContent = (it: ManifestItem, gen: number) => {
       curKind = it.kind;
       if (it.kind === "web") {
@@ -298,6 +303,7 @@ export function TvPlayer() {
         if (gen !== playGen || dead) return;
         setStatus("");
         currentMediaId = null;
+        setFit(it);
         if (it.kind === "video") {
           I.removeAttribute("src");
           V.loop = true;
@@ -383,6 +389,7 @@ export function TvPlayer() {
         setStatus("");
         currentMediaId = it.id;
         openSeg("media", it.id);
+        setFit(it);
         if (it.kind === "video") {
           I.removeAttribute("src");
           V.loop = nowList.length === 1;

@@ -32,6 +32,8 @@ export async function screenFromBearer(req: Request): Promise<{ id: number; site
 export type ManifestItem = {
   id: number; kind: "video" | "image" | "web" | "text"; path: string | null; url: string; durationSec: number | null; name: string;
   repeat: number; schedule: Schedule | null;
+  /** ไฟล์อีกแนววาดแบบหมุน/เต็มจอ (ไม่มี = ขอบดำ/ตรงแนว) — ManifestItemBase.fit */
+  fit?: ManifestItemBase["fit"];
   /** สไลด์ข้อความ: เอกสาร (ตัดชั้นรูปที่ไฟล์หายแล้ว) + URL เซ็นของรูปในเอกสาร (key = path ใช้เป็น key แคชด้วย) */
   doc?: SlideDoc; assets?: Record<string, string>;
 };
@@ -170,7 +172,7 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
       return [{ id: i.id, kind: "text", path: null, url: "", durationSec: i.durationSec, name: i.name, repeat: 1, schedule: i.schedule, doc, assets }];
     }
     const url = i.kind === "web" ? i.webUrl : i.path ? signed[i.path] : null;
-    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat, schedule: i.schedule }] : [];
+    return url ? [{ id: i.id, kind: i.kind, path: i.path, url, durationSec: i.durationSec, name: i.name, repeat: i.repeat, schedule: i.schedule, ...(i.fit ? { fit: i.fit } : {}) }] : [];
   };
   const items = base.items.flatMap(toItem);
   const broadcasts: ManifestBroadcast[] = bcBase.flatMap((b) => toItem(b.content).map((content) => ({ id: b.id, startsAt: b.startsAt, endsAt: b.endsAt, content })));

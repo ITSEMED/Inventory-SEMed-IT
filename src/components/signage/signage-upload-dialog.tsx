@@ -18,6 +18,7 @@ import {
   type EndChoice, barRange, durationLabel, endFor, gapFill, mbLabel, metaLabel, parseMeta, pct, playCount, shortBranch,
   targetScreens, thDayDate, thShortDate, weekLabels, WEEK_BUTTONS,
 } from "@/lib/signage/signage-view.pure";
+import type { CrossFit } from "@/lib/signage/signage.pure";
 import { createMediaUploadTicket, createMedia, updateMedia, checkWebEmbeddable } from "@/lib/actions/signage";
 import { NEW_PAIR } from "./signage-shared";
 import { makeThumb, mimeOf, readFileMeta, uploadWithProgress } from "./signage-upload";
@@ -60,6 +61,14 @@ type EndPick = EndChoice | "keep";
 const FILE_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["hold", "ค้างไว้"]];
 const WEB_DUR: [string, string][] = [["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
 /** สไลด์ข้อความ: "ค้างไว้" = จอค้างที่สไลด์นี้เหมือนรูป (นับ 1 ครั้งตอนเริ่มแสดง) */
+/** ไฟล์แนวเดียวบนจออีกแนว — 5 แบบ (mockup docs/mockups/signage-crossfit.src.html) · "skip" = letterbox ปิด */
+const FIT_OPTS: { f: CrossFit | "skip"; b: string; e: string }[] = [
+  { f: "contain", b: "ขอบดำ", e: "ภาพตรง ย่อพอดีจอ" },
+  { f: "cw", b: "หมุนขวา 90°", e: "เต็มจอ ภาพตะแคง" },
+  { f: "ccw", b: "หมุนซ้าย 90°", e: "เต็มจอ ภาพตะแคง" },
+  { f: "cover", b: "เต็มจอ ตัดส่วนเกิน", e: "ภาพตรง เห็นช่วงกลาง" },
+  { f: "skip", b: "ไม่ขึ้นจอนี้", e: "" },
+];
 const TEXT_DUR: [string, string][] = [["10", "10 วิ"], ["15", "15 วิ"], ["30", "30 วิ"], ["60", "1 นาที"], ["hold", "ค้างไว้"]];
 const REPEATS: [string, string][] = [["1", "1 รอบ"], ["2", "2 รอบ"], ["3", "3 รอบ"], ["5", "5 รอบ"]];
 const ENDS: [EndChoice, string][] = [["1w", "1 สัปดาห์"], ["2w", "2 สัปดาห์"], ["eom", "สิ้นเดือน"], ["none", "ไม่มีวันหมด"]];
@@ -96,6 +105,8 @@ export function SignageUploadDialog({
   const [rep, setRep] = useState("1");
   /** ไฟล์แนวเดียว → เล่นบนจออีกแนวแบบมีขอบดำ (ผู้ใช้ตกลง 2569-10-28 · ค่าเริ่มต้นของสื่อใหม่ = เปิด) */
   const [letterbox, setLetterbox] = useState(true);
+  /** วิธีวาดไฟล์อีกแนวเมื่อ letterbox — ขอบดำ/หมุน/เต็มจอ (ผู้ใช้เลือก "เลือกได้ต่อสื่อ" 2569-10-29) */
+  const [crossFit, setCrossFit] = useState<CrossFit>("contain");
   const [url, setUrl] = useState("");
   const [tried, setTried] = useState(false);
   /** ผลตรวจการฝังเว็บ (E2 ข้อ 2) — ผูกกับ url ที่ตรวจ เพื่อไม่โชว์ผลเก่าค้างเมื่อแก้ลิงก์ */
@@ -152,12 +163,12 @@ export function SignageUploadDialog({
       setName(m.name); setNameTouched(true);
       setDur(m.durationSec ? String(m.durationSec) : "hold");
       setRep(String(m.repeatCount || 1));
-      setLetterbox(m.letterbox);
+      setLetterbox(m.letterbox); setCrossFit(m.crossFit);
       setUrl(m.url ?? "");
       setMode(m.targetMode); setSiteIds(m.siteIds); setScreenIds(m.screenIds);
       setStart(m.startsOn); setEnd("keep");
     } else {
-      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setRep("1"); setUrl(""); setLetterbox(true);
+      setKind("file"); setSlots({ land: null, port: null }); setName(""); setNameTouched(false); setDur("10"); setRep("1"); setUrl(""); setLetterbox(true); setCrossFit("contain");
       const pre = open.siteId !== undefined;
       setMode(pre ? "sites" : "all"); setSiteIds(pre ? [open.siteId!] : []); setScreenIds([]);
       const w = open.week ?? 0;
@@ -377,7 +388,7 @@ export function SignageUploadDialog({
       doc: kind === "text" ? doc ?? undefined : undefined,
       repeatCount: isFile && isVideo ? repN : 1,
       thumbPath: isFile ? thumbPath : null,
-      letterbox: isFile && letterbox,
+      letterbox: isFile && letterbox, crossFit,
     };
   }
   function batchInput(it: BatchItem) {
@@ -388,7 +399,7 @@ export function SignageUploadDialog({
       landPath: land ? it.path ?? undefined : undefined, portPath: land ? undefined : it.path ?? undefined,
       landMeta: land ? it.meta ?? undefined : undefined, portMeta: land ? undefined : it.meta ?? undefined,
       // มีทั้งไฟล์แนวนอนและแนวตั้งในชุด = แต่ละจอมีไฟล์ตรงแนวอยู่แล้ว ไม่ต้องขอบดำ
-      repeatCount: video ? repN : 1, thumbPath: it.thumb ?? null, letterbox: letterbox && lOk !== pOk,
+      repeatCount: video ? repN : 1, thumbPath: it.thumb ?? null, letterbox: letterbox && lOk !== pOk, crossFit,
     };
   }
 
@@ -450,7 +461,7 @@ export function SignageUploadDialog({
     // ไม่ขึ้นจอไหนเลย (เช่น คลิปแนวตั้งอย่างเดียว ส่งไปจอแนวนอนทั้งหมด แล้วปิดขอบดำ) — ถามก่อน ไม่ปล่อยให้ "ลงแล้วไม่มีอะไรเกิดขึ้น"
     if (pc.total > 0 && pc.plays === 0 && !(await confirm({
       title: "สื่อนี้จะไม่ขึ้นจอไหนเลย",
-      description: `จอปลายทางทั้ง ${pc.total} จอเป็น${otherLabel} แต่สื่อนี้ไม่มีไฟล์${otherLabel} และปิด "เล่นแบบมีขอบดำ" ไว้ — บันทึกต่อหรือกลับไปแก้?`,
+      description: `จอปลายทางทั้ง ${pc.total} จอเป็น${otherLabel} แต่สื่อนี้ไม่มีไฟล์${otherLabel} และเลือก "ไม่ขึ้นจอนี้" ไว้ — บันทึกต่อหรือกลับไปแก้?`,
       confirmLabel: "บันทึกต่อ", cancelLabel: "กลับไปแก้",
     }))) return;
     // เว็บที่ตรวจแล้วว่าฝังในจอไม่ได้ (X-Frame-Options/CSP) — เตือนก่อนบันทึก ไม่บล็อก (ตรวจอาจพลาด/ผู้ใช้อาจตั้งใจ)
@@ -577,6 +588,11 @@ export function SignageUploadDialog({
     const s = slots[k];
     if (s?.state === "ok" && s.preview && s.meta) previewFiles[k] = { url: s.preview, name: s.name, meta: s.meta };
   });
+  // ไฟล์แนวเดียว + เล่นบนจออีกแนว → จออีกแนวในตัวอย่างใช้ไฟล์เดียวกันตามแบบที่เลือก (ขอบดำ/หมุน/เต็มจอ)
+  if (oneOri && boxed) {
+    const own = lOk ? "land" : "port", other = lOk ? "port" : "land";
+    if (previewFiles[own] && !previewFiles[other]) previewFiles[other] = { ...previewFiles[own]!, fit: crossFit };
+  }
 
   const batchView = batch && (
     <ul
@@ -898,13 +914,29 @@ export function SignageUploadDialog({
                   <li><span><b>เล่นบน {pc.plays} จอ</b>{pc.total ? ` จาก ${pc.total} จอในปลายทาง` : ""}</span></li>
                   {batch && lOk && pOk && <li>ไฟล์แนวนอนขึ้นเฉพาะจอแนวนอน · ไฟล์แนวตั้งขึ้นเฉพาะจอแนวตั้ง</li>}
                   {oneOri && otherN > 0 && (
-                    <li className={boxed ? "ok" : pc.plays === 0 ? "crit" : "warn"}>
-                      {boxed
-                        ? `จอ${otherLabel} ${otherN} จอเล่นไฟล์นี้แบบมีขอบดำ`
-                        : pc.plays === 0 ? `สื่อนี้จะไม่ขึ้นจอไหนเลย — จอปลายทางทั้ง ${otherN} จอเป็น${otherLabel}` : `ข้ามจอ${otherLabel} ${otherN} จอ — ไม่มีไฟล์${otherLabel}`}
-                      <button type="button" className="nxsn-pick" onClick={() => { touch(); setLetterbox((v) => !v); }}>
-                        {letterbox ? "ไม่เอาขอบดำ — ข้ามจอนั้น" : "เล่นแบบมีขอบดำ"}
-                      </button>
+                    <li className="nxsn-fitli">
+                      <fieldset className="nxsn-fit" data-o={lOk ? "port" : "land"}>
+                        <legend>บนจอ{otherLabel} {otherN} จอ <span>· ไฟล์นี้มีแค่{lOk ? "แนวนอน" : "แนวตั้ง"}</span></legend>
+                        <div className="nxsn-fitg" role="radiogroup" aria-label={`แสดงบนจอ${otherLabel}`}>
+                          {FIT_OPTS.map((o) => {
+                            const on = (boxed ? crossFit : "skip") === o.f;
+                            return (
+                              <button key={o.f} type="button" role="radio" aria-checked={on} className="nxsn-fito" data-f={o.f}
+                                onClick={() => { touch(); if (o.f === "skip") setLetterbox(false); else { setLetterbox(true); setCrossFit(o.f); } }}>
+                                <span className="tv" aria-hidden="true">{o.f === "skip" ? "ไม่ขึ้นจอนี้" : <i />}</span>
+                                <b>{o.b}</b><em>{o.f === "skip" ? `ข้ามจอ${otherLabel}` : o.e}</em>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className={`nxsn-fitn${!boxed ? (pc.plays === 0 ? " crit" : " warn") : crossFit === "contain" ? "" : " warn"}`}>
+                          {!boxed
+                            ? pc.plays === 0 ? `สื่อนี้จะไม่ขึ้นจอไหนเลย — จอปลายทางทั้ง ${otherN} จอเป็น${otherLabel}` : `ข้ามจอ${otherLabel} ${otherN} จอ — ไม่มีไฟล์${otherLabel}`
+                            : crossFit === "contain" ? `จอ${otherLabel} ${otherN} จอเล่นไฟล์นี้แบบมีขอบดำ`
+                            : crossFit === "cover" ? `จอ${otherLabel} ${otherN} จอเล่นเต็มจอ — ส่วนที่เกินจอ (${lOk ? "ซ้ายขวา" : "บนล่าง"}) ถูกตัด ตัวหนังสือชิดขอบจะหายไป`
+                            : `จอ${otherLabel} ${otherN} จอเล่นแบบหมุน — ภาพจะตะแคง เหมาะกับคลิปที่ถ่ายมาตะแคงอยู่แล้วเท่านั้น`}
+                        </p>
+                      </fieldset>
                     </li>
                   )}
                   {fill.length > 0 && <li className="ok">เติมช่วงว่างของ {fill.join(" · ")}</li>}

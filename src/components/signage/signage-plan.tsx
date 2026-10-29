@@ -6,9 +6,13 @@ import { toast } from "sonner";
 import type { SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
 import { type CellItem, addDays, cellItems, dayState, monthWeeks, mondayOf, weekBars, weekDays, weekRuleRows, type PlanMedia } from "@/lib/signage/plan.pure";
 import { ruleLabel } from "@/lib/signage/schedule.pure";
-import { isPortrait } from "@/lib/signage/signage.pure";
-import { daysBetween, hoursLabel, playCount, shortBranch, targetScreens, thShortDate, toLite } from "@/lib/signage/signage-view.pure";
-import { deleteMedia, stopMedia } from "@/lib/actions/signage";
+import { type CrossFit, isPortrait } from "@/lib/signage/signage.pure";
+import { daysBetween, hoursLabel, parseMeta, playCount, shortBranch, targetScreens, thShortDate, toLite } from "@/lib/signage/signage-view.pure";
+import { deleteMedia, getMediaPreviewUrls, stopMedia } from "@/lib/actions/signage";
+import { SignagePreview, type PreviewFile } from "./signage-preview";
+
+/** ป้ายสั้นของวิธีวาดไฟล์อีกแนว (ใต้ภาพจอในแผง) */
+const FIT_SHORT: Record<CrossFit, string> = { contain: "มีขอบดำ", cw: "หมุนขวา", ccw: "หมุนซ้าย", cover: "เต็มจอ ตัดส่วนเกิน" };
 import { useConfirm } from "@/components/ui/use-confirm";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
@@ -250,6 +254,28 @@ export function MediaPanel({
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [busy, setBusy] = useState(false);
+  /** กดภาพจอในแผง → ดูไฟล์จริงที่จอแนวนั้นเล่น (URL เซ็นขอตอนกด ไม่โหลดล่วงหน้าทุกสื่อ) */
+  const [pv, setPv] = useState<{ ori: "land" | "port"; title: string; imageSec: number | null; files: Partial<Record<"land" | "port", PreviewFile>> } | null>(null);
+  const [pvBusy, setPvBusy] = useState(false);
+  async function openPreview(x: SignageMediaRow, ori: "land" | "port") {
+    setPvBusy(true);
+    const r = await getMediaPreviewUrls(x.id);
+    setPvBusy(false);
+    if (!r.ok) { toast.error(r.error ?? "เปิดไฟล์ไม่สำเร็จ"); return; }
+    const own = (o: "land" | "port"): PreviewFile | null => {
+      const url = o === "land" ? r.land : r.port;
+      const meta = parseMeta(o === "land" ? x.landMeta : x.portMeta);
+      return url && meta ? { url, name: x.name, meta } : null;
+    };
+    const files: Partial<Record<"land" | "port", PreviewFile>> = {};
+    for (const o of ["land", "port"] as const) {
+      const f = own(o);
+      if (f) files[o] = f;
+      else if (x.letterbox) { const g = own(o === "land" ? "port" : "land"); if (g) files[o] = { ...g, fit: x.crossFit }; }
+    }
+    if (!files[ori]) { toast.error("เปิดไฟล์ไม่สำเร็จ"); return; }
+    setPv({ ori, title: x.name, imageSec: x.durationSec, files });
+  }
   // portal หลัง mount เท่านั้น (server ไม่มี document · ตอน hydrate ต้องได้ผลเหมือน server)
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -333,13 +359,34 @@ export function MediaPanel({
     const tlEnd = m.endsOn ? addDays(m.endsOn, 1) : addDays(s0, span);
     const resolve = (s: { builtin: "semed-logo" } | { path: string }) => ("builtin" in s ? "/semed-logo.png" : m.docUrls[s.path] ?? null);
     const tv = thumbVar(m);
+    // ขนาดภาพจอในแผง (px ของความสูง) — ผู้ใช้ขอให้ใหญ่ขึ้น 2569-10-29 · CSS ย่อตามจอแคบเอง
     const scr = (o: "land" | "port") => {
-      if (m.kind === "text" && m.doc) return <SlideThumb doc={m.doc} ori={o} width={o === "land" ? 176 : 56} resolve={resolve} />;
+      if (m.kind === "text" && m.doc) return <SlideThumb doc={m.doc} ori={o} width={o === "land" ? 284 : 90} resolve={resolve} />;
       if (m.kind === "web") return <i className={`nxin-scr ${o} web`} />;
       const has = o === "land" ? m.landPath : m.portPath;
-      if (!has) return <i className={`nxin-scr ${o} miss`}>{m.letterbox ? <>ใช้ไฟล์{o === "land" ? "แนวตั้ง" : "แนวนอน"}<br />มีขอบดำ</> : <>ไม่มีไฟล์<br />{o === "land" ? "แนวนอน" : "แนวตั้ง"}</>}</i>;
+      const other = o === "land" ? m.portPath : m.landPath;
+      // ไฟล์อีกแนวที่ตั้งให้เล่นบนจอนี้: วาดภาพย่อตามแบบที่เลือก (ขอบดำ/หมุน/เต็มจอ) เหมือนบนทีวีจริง
+      if (!has && m.letterbox && other) {
+        return (
+          <i className={`nxin-scr ${o} lb`} data-f={m.crossFit}>
+            <b className={tv ? "img" : ""} style={tv ?? mediaColors(m.id)} />
+          </i>
+        );
+      }
+      if (!has) return <i className={`nxin-scr ${o} miss`}>ไม่ขึ้นจอ{o === "land" ? "แนวนอน" : "แนวตั้ง"}<br />(ไม่มีไฟล์)</i>;
       return <i className={`nxin-scr ${o}${tv ? " img" : ""}`} style={tv ?? mediaColors(m.id)} />;
     };
+    /** คำอธิบายใต้ภาพจอ — จอนี้เล่นไฟล์อะไร */
+    const cap = (o: "land" | "port") => {
+      const label = o === "land" ? "จอแนวนอน" : "จอแนวตั้ง";
+      if (m.kind !== "file") return label;
+      const has = o === "land" ? m.landPath : m.portPath;
+      const other = o === "land" ? m.portPath : m.landPath;
+      if (has) return <>{label}<small>ไฟล์{o === "land" ? "แนวนอน" : "แนวตั้ง"}</small></>;
+      if (m.letterbox && other) return <>{label}<small>ไฟล์{o === "land" ? "แนวตั้ง" : "แนวนอน"} · {FIT_SHORT[m.crossFit]}</small></>;
+      return label;
+    };
+    const canPreview = (o: "land" | "port") => m.kind === "file" && !!((o === "land" ? m.landPath : m.portPath) || (m.letterbox && (o === "land" ? m.portPath : m.landPath)));
     const dated = (m.schedule ?? []).filter((r) => r.date !== undefined);
     const weekly = (m.schedule ?? []).some((r) => r.date === undefined);
     const otherLabel = skipped[0] && isPortrait(skipped[0].orientation) ? "แนวตั้ง" : "แนวนอน";
@@ -353,7 +400,17 @@ export function MediaPanel({
           </div>
           <button ref={closeRef} type="button" className="nxin-x" aria-label={`ปิดแผงควบคุม ${m.name}`} onClick={onClose}>{Ic.x}</button>
         </div>
-        <div className={`nxin-stage ${slideFontClass}`}><figure>{scr("land")}แนวนอน</figure><figure>{scr("port")}แนวตั้ง</figure></div>
+        <div className={`nxin-stage ${slideFontClass}`}>
+          {(["land", "port"] as const).map((o) => (
+            <figure key={o}>
+              {canPreview(o)
+                ? <button type="button" className="nxin-scrb" disabled={pvBusy} aria-label={`ดูไฟล์ที่${o === "land" ? "จอแนวนอน" : "จอแนวตั้ง"}เล่น — ${m.name}`} onClick={() => void openPreview(m, o)}>{scr(o)}</button>
+                : scr(o)}
+              <figcaption>{cap(o)}</figcaption>
+            </figure>
+          ))}
+        </div>
+        {m.kind === "file" && <p className="nxin-scrh">กดภาพจอเพื่อดูไฟล์ที่จอนั้นเล่นจริง</p>}
         <div className="nxin-sec nxin-row" style={{ borderTop: 0 }}>
           <div><div className="nxin-k">ชนิด</div><div className="nxin-v">{kindLabel(m)}</div></div>
           <div><div className="nxin-k">ปลายทาง</div><div className="nxin-v">{targetText(m, data)}</div></div>
@@ -384,10 +441,10 @@ export function MediaPanel({
           <div className="nxin-tlx"><span>{thShortDate(s0)}</span><span>วันนี้ {thShortDate(data.todayISO)}</span><span>{thShortDate(addDays(s0, span - 1))}</span></div>
         </div>
         <div className="nxin-sec">
-          <div className="nxin-k">เล่นบน {pc.plays} จอ{boxed > 0 ? ` · ${boxed} จอเล่นแบบมีขอบดำ` : ""}</div>
+          <div className="nxin-k">เล่นบน {pc.plays} จอ{boxed > 0 ? ` · ${boxed} จอใช้ไฟล์อีกแนว (${FIT_SHORT[m.crossFit]})` : ""}</div>
           {on.length > 0 && <div className="nxin-chips">{on.map((s) => <span key={s.id}>{s.name}</span>)}</div>}
           {pc.total > 0 && pc.plays === 0 ? (
-            <div className="nxin-crit"><b>สื่อนี้จะไม่ขึ้นจอไหนเลย</b>จอปลายทางทั้ง {skipped.length} จอเป็น{otherLabel} แต่สื่อนี้ไม่มีไฟล์{otherLabel} — กด &quot;แก้ไข&quot; เพื่อเพิ่มไฟล์ หรือเปิด &quot;เล่นแบบมีขอบดำ&quot;</div>
+            <div className="nxin-crit"><b>สื่อนี้จะไม่ขึ้นจอไหนเลย</b>จอปลายทางทั้ง {skipped.length} จอเป็น{otherLabel} แต่สื่อนี้ไม่มีไฟล์{otherLabel} — กด &quot;แก้ไข&quot; เพื่อเพิ่มไฟล์ หรือเลือกให้เล่นบนจอ{otherLabel} (ขอบดำ/หมุน/เต็มจอ)</div>
           ) : skipped.length > 0 ? (
             <div className="nxin-warn">ข้าม {skipped.map((s) => s.name).join(", ")} — ไม่มีไฟล์{otherLabel}</div>
           ) : null}
@@ -418,6 +475,7 @@ export function MediaPanel({
         document.body,
       )}
       {confirmDialog}
+      <SignagePreview open={pv !== null} initial={pv?.ori ?? "land"} files={pv?.files ?? {}} title={pv?.title ?? ""} imageSec={pv?.imageSec ?? null} onClose={() => setPv(null)} />
     </>
   );
 }

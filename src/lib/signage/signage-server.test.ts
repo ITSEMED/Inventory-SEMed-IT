@@ -146,3 +146,19 @@ test("letterbox: ไฟล์แนวเดียวขึ้นจออีก
   // ไม่มีไฟล์เลย letterbox ก็ไม่ช่วย
   assert.deepEqual([toMediaLite({ ...base, landPath: null, portPath: null, letterbox: true }).hasLand], [false]);
 });
+
+test("crossFit: วิธีวาดไฟล์อีกแนว ส่งไปหน้าเล่นเฉพาะตอนใช้ไฟล์อีกแนวจริง · contain/ค่าแปลก = ไม่ส่ง (ขอบดำแบบเดิม)", () => {
+  const m = {
+    id: 7, name: "h", kind: "file", url: null, durationSec: 30, repeatCount: 1, schedule: null,
+    landPath: null, portPath: "p.mp4", landMeta: null, portMeta: { mime: "video/mp4" }, letterbox: true,
+  };
+  assert.equal(toManifestItemBase({ ...m, crossFit: "cw" }, "land").fit, "cw");
+  assert.equal(toManifestItemBase({ ...m, crossFit: "ccw" }, "land").fit, "ccw");
+  assert.equal(toManifestItemBase({ ...m, crossFit: "cover" }, "land").fit, "cover");
+  assert.equal("fit" in toManifestItemBase({ ...m, crossFit: "contain" }, "land"), false);
+  assert.equal("fit" in toManifestItemBase({ ...m, crossFit: "bogus" }, "land"), false);
+  // จอแนวเดียวกับไฟล์ = เล่นไฟล์ตัวเองตรงๆ ไม่ต้องหมุน
+  assert.equal("fit" in toManifestItemBase({ ...m, crossFit: "cw" }, "port_right"), false);
+  // ปิด letterbox = ไม่ใช้ไฟล์อีกแนวเลย
+  assert.equal("fit" in toManifestItemBase({ ...m, letterbox: false, crossFit: "cw" }, "land"), false);
+});

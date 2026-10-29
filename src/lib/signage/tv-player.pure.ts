@@ -37,8 +37,8 @@ export function recordFirstBeat(log: BootLog | null | undefined, now: Date, keep
 }
 
 /** ลายเซ็นของรายการเล่น — ถ้าไม่เปลี่ยนไม่ต้องเริ่มเล่นใหม่ตอน manifest ใหม่มา (url เซ็นเปลี่ยนทุกครั้ง จึงไม่เอามาเทียบ) */
-export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown }[]): string {
-  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}:${i.schedule ? JSON.stringify(i.schedule) : ""}${i.doc ? `:${JSON.stringify(i.doc)}` : ""}`).join("|");
+export function playlistSignature(items: { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown; fit?: string }[]): string {
+  return items.map((i) => `${i.id}:${i.kind}:${i.kind === "web" ? i.url : i.path ?? ""}:${i.durationSec ?? "-"}:${i.repeat ?? 1}:${i.schedule ? JSON.stringify(i.schedule) : ""}${i.doc ? `:${JSON.stringify(i.doc)}` : ""}${i.fit ? `:f=${i.fit}` : ""}`).join("|");
 }
 
 /** คลิปต้องเล่นต่ออีกกี่รอบหลังรอบแรก — manifest เก่าในเครื่องไม่มี repeat = เล่นรอบเดียว */
@@ -76,7 +76,7 @@ export function reloadDecision(probeOk: boolean): { reload: boolean; retryInMs: 
   return probeOk ? { reload: true, retryInMs: null } : { reload: false, retryInMs: RELOAD_RETRY_MS };
 }
 
-type SigItem = { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown };
+type SigItem = { id: number; kind: string; path: string | null; url: string; durationSec: number | null; repeat?: number; schedule?: unknown; doc?: unknown; fit?: string };
 /**
  * ลายเซ็นของสิ่งที่จอต้องแสดง — เปลี่ยน = เริ่มรายการใหม่ · นับเฉพาะประกาศด่วนที่ "มีผลอยู่" (และเนื้อหาของมัน)
  * ประกาศที่ตั้งเวลาไว้ล่วงหน้าไม่นับ (ไม่งั้นทุกจอตัดคลิปทิ้งตอนมีคนตั้งเวลาประกาศพรุ่งนี้) — การเริ่ม/จบให้ scheduleTick จัดการ

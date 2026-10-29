@@ -5803,6 +5803,8 @@ model SignageMedia {
   portMeta       Json?     @map("port_meta")
   /// ไฟล์แนวเดียว: เล่นไฟล์นั้นบนจออีกแนวด้วยแบบมีขอบดำ (ทีวีย่อให้พอดีจอ) — false = ข้ามจอที่ไม่มีไฟล์แนวของตัวเอง
   letterbox      Boolean   @default(false)
+  /// เมื่อ letterbox = true: วาดไฟล์อีกแนวแบบไหน — contain (ขอบดำ) | cw | ccw (หมุน 90°) | cover (เต็มจอ ตัดส่วนเกิน) · CROSS_FITS ใน signage.pure.ts
+  crossFit       String    @default("contain") @map("cross_fit") @db.VarChar(8)
   /// ภาพย่อ JPEG เล็กที่เบราว์เซอร์สร้างตอนอัปโหลด (หลังบ้านใช้แสดง) — ลบตามสื่อเสมอ
   thumbPath      String?   @map("thumb_path")
   url            String?

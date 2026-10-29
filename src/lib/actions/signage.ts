@@ -16,7 +16,7 @@ import { SIGNAGE_TAG, activeOverrideFilter } from "@/lib/signage/signage-server"
 import { resolveHours } from "@/lib/signage/signage-server.pure";
 import { describeMediaForHistory, loadHistoryScreens } from "@/lib/signage/signage-history";
 import { systemFromUserAgent } from "@/lib/signage/pairing.pure";
-import { type Hours, type Orientation, overrideEndsAt } from "@/lib/signage/signage.pure";
+import { type Hours, type Orientation, isCrossFit, overrideEndsAt } from "@/lib/signage/signage.pure";
 import { type Schedule, parseSchedule } from "@/lib/signage/schedule.pure";
 import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
 import { type BroadcastInputLike, broadcastOrientationGap, broadcastTargetsScreen, broadcastWindow, validateBroadcastInput } from "@/lib/signage/broadcast.pure";
@@ -39,6 +39,8 @@ type MediaInput = {
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
   /** ไฟล์แนวเดียว: เล่นบนจออีกแนวแบบมีขอบดำ (มีไฟล์ครบสองแนว = ไม่มีผล เก็บ false) */
   letterbox?: boolean;
+  /** วิธีวาดไฟล์อีกแนวเมื่อ letterbox (CROSS_FITS) — ค่าแปลก/ไม่ส่ง = contain */
+  crossFit?: string;
 };
 
 const MEDIA_PREFIX = "signage/media/";
@@ -333,6 +335,23 @@ export async function checkWebEmbeddable(url: string): Promise<{ ok: boolean; er
   }
 }
 
+/** URL เซ็น (1 ชม.) ของไฟล์สื่อทั้งสองแนว — ใช้ดูตัวอย่างจากแผงควบคุม (กดภาพจอ) · อ่านอย่างเดียว ไม่ลง audit */
+export async function getMediaPreviewUrls(mediaId: number): Promise<{ ok: boolean; error?: string; land?: string; port?: string }> {
+  try {
+    await requireCap("signage:view");
+    if (!isPosId(mediaId)) return { ok: false, error: "ไม่พบสื่อ" };
+    const m = await prisma.signageMedia.findFirst({ where: { id: mediaId, deletedAt: null, kind: "file" }, select: { landPath: true, portPath: true } });
+    if (!m) return { ok: false, error: "ไม่พบสื่อ" };
+    const { getSignedUrls } = await import("@/lib/media");
+    const s = await getSignedUrls([m.landPath ?? "", m.portPath ?? ""]);
+    const land = m.landPath ? s[m.landPath] : undefined, port = m.portPath ? s[m.portPath] : undefined;
+    if (!land && !port) return { ok: false, error: "เปิดไฟล์ไม่ได้ (ไฟล์หายหรือ Storage สะดุด)" };
+    return { ok: true, land, port };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
 /** ตรวจ + แปลงอินพุตสื่อเป็นข้อมูลพร้อมเขียน DB (ใช้ร่วม create/update) */
 async function prepareMedia(
   input: MediaInput,
@@ -340,7 +359,7 @@ async function prepareMedia(
 ): Promise<{ error: Result } | { data: {
   name: string; kind: string; landPath: string | null; portPath: string | null;
   landMeta: Prisma.InputJsonValue | typeof Prisma.DbNull; portMeta: Prisma.InputJsonValue | typeof Prisma.DbNull;
-  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null; letterbox: boolean;
+  url: string | null; durationSec: number | null; repeatCount: number; thumbPath: string | null; letterbox: boolean; crossFit: string;
   schedule: Prisma.InputJsonValue | typeof Prisma.DbNull; startsOn: Date; endsOn: Date | null; targetMode: string;
   doc: Prisma.InputJsonValue | typeof Prisma.DbNull; docPaths: string[];
   targetRows: { siteId: number | null; screenId: number | null }[];
@@ -407,6 +426,7 @@ async function prepareMedia(
       url: input.kind === "web" ? (input.url ?? "").trim() : null,
       durationSec, repeatCount, thumbPath,
       letterbox: !web && !!input.letterbox && !input.landPath !== !input.portPath,
+      crossFit: isCrossFit(input.crossFit) ? input.crossFit : "contain",
       // validateMediaInput ตรวจแล้ว · parse ซ้ำเพื่อเก็บเฉพาะฟิลด์ที่รู้จัก (กันข้อมูลแปลกปลอมจาก client)
       schedule: (parseSchedule(input.schedule) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
       startsOn: isoToDate(input.startsOn), endsOn: input.endsOn ? isoToDate(input.endsOn) : null,

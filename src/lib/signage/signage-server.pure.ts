@@ -1,7 +1,7 @@
 // ส่วน pure ของฝั่ง server จอประชาสัมพันธ์ — token จอ + แปลงแถว DB เป็น MediaLite/ManifestItem
 // แยกจาก signage-server.ts (import "server-only") เพื่อให้เทสต์ได้ตรงๆ
 import { createHash, randomBytes } from "node:crypto";
-import { type Hours, type MediaLite, type Orientation, isPortrait } from "./signage.pure";
+import { type CrossFit, type Hours, type MediaLite, type Orientation, isCrossFit, isPortrait } from "./signage.pure";
 import { type Schedule, parseSchedule } from "./schedule.pure";
 import { type SlideDoc, parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 
@@ -80,6 +80,8 @@ export type ManifestItemBase = {
   repeat: number;
   /** กฎเวลาฉาย — หน้าเล่นคัดเองตามเวลาไทย (manifest แคชทั้งวัน) · null = ทั้งวัน */
   schedule: Schedule | null;
+  /** ใช้ไฟล์อีกแนวแล้ววาดแบบไม่ใช่ขอบดำ (หมุน/เต็มจอ) — ไม่มีฟิลด์ = ขอบดำ/ไฟล์ตรงแนว (หน้าเล่นรุ่นเก่าไม่รู้จักก็ได้ขอบดำ) */
+  fit?: Exclude<CrossFit, "contain">;
 };
 
 export type ManifestMediaRow = {
@@ -87,6 +89,7 @@ export type ManifestMediaRow = {
   landPath: string | null; portPath: string | null; landMeta: unknown; portMeta: unknown;
   doc?: unknown;
   letterbox?: boolean;
+  crossFit?: string;
 };
 
 /** รายการสื่อแบบยังไม่เซ็น URL — ไฟล์เลือก path ตามแนวภาพของจอ, kind จาก mime */
@@ -106,7 +109,10 @@ export function toManifestItemBase(m: ManifestMediaRow, orientation: Orientation
   const meta = (use === "port" ? m.portMeta : m.landMeta) as { mime?: string } | null;
   const kind = meta?.mime?.startsWith("video/") ? "video" : "image";
   const repeat = kind === "video" ? Math.max(1, m.repeatCount) : 1;
-  return { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat, schedule: parseSchedule(m.schedule) };
+  const item: ManifestItemBase = { id: m.id, kind, path, webUrl: null, durationSec: m.durationSec, name: m.name, repeat, schedule: parseSchedule(m.schedule) };
+  // ใช้ไฟล์อีกแนวจริง + เลือกวาดแบบหมุน/เต็มจอ → ส่งวิธีวาดไปหน้าเล่น
+  if (use !== own && isCrossFit(m.crossFit) && m.crossFit !== "contain") item.fit = m.crossFit;
+  return item;
 }
 
 /** URL เซ็นของจอประชาสัมพันธ์อายุ 26 ชม. (เกินรอบรีโหลด 03:00 + เผื่อ) — ไม่แตะ TTL กลางของ media.ts */
