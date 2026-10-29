@@ -176,6 +176,8 @@ const navGroups = [
     items: [
       // ใบ KPI รายตัว (/kpi/[metricKey]) → กดจากตารางในหน้านี้ ไม่ใช่ลิงก์แยกในเมนู
       { href: "/kpi", label: "ตัวชี้วัด KPI", icon: Target },
+      // เดิมเข้าได้แค่จากการ์ดในศูนย์รายงาน (/reports) ตั้งแต่ยุบเมนู 15→8 กลุ่ม — ผู้ใช้ขอคืนเป็นเมนูตรง 2569-10-29
+      { href: "/performance", label: "IT Performance Board", icon: Radar },
       { href: "/reports", label: "ศูนย์รายงาน", icon: BarChart3 },
       { href: "/pdpa", label: "ทะเบียน PDPA", icon: ShieldCheck },
     ],
