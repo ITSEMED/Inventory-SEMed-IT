@@ -257,6 +257,8 @@ export function MediaPanel({
   /** กดภาพจอในแผง → ดูไฟล์จริงที่จอแนวนั้นเล่น (URL เซ็นขอตอนกด ไม่โหลดล่วงหน้าทุกสื่อ) */
   const [pv, setPv] = useState<{ ori: "land" | "port"; title: string; imageSec: number | null; files: Partial<Record<"land" | "port", PreviewFile>> } | null>(null);
   const [pvBusy, setPvBusy] = useState(false);
+  const pvOpen = useRef(false);
+  useEffect(() => { pvOpen.current = pv !== null; });
   async function openPreview(x: SignageMediaRow, ori: "land" | "port") {
     setPvBusy(true);
     const r = await getMediaPreviewUrls(x.id);
@@ -295,7 +297,8 @@ export function MediaPanel({
   }, [openId]);
   useEffect(() => {
     if (openId === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy && !document.querySelector('[role="alertdialog"], [role="dialog"][data-state="open"]')) onClose(); };
+    // หน้าต่างตัวอย่างไฟล์ (pvOpen) ปิดตัวเองด้วย Esc ก่อนถึงตรงนี้ — DOM ของมันอาจเป็น closed แล้ว จึงเช็กจาก ref ด้วย ไม่งั้นแผงปิดตามไปด้วย
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy && !pvOpen.current && !document.querySelector('[role="alertdialog"], [role="dialog"][data-state="open"]')) onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [openId, busy, onClose]);
@@ -361,7 +364,7 @@ export function MediaPanel({
     const tv = thumbVar(m);
     // ขนาดภาพจอในแผง (px ของความสูง) — ผู้ใช้ขอให้ใหญ่ขึ้น 2569-10-29 · CSS ย่อตามจอแคบเอง
     const scr = (o: "land" | "port") => {
-      if (m.kind === "text" && m.doc) return <SlideThumb doc={m.doc} ori={o} width={o === "land" ? 284 : 90} resolve={resolve} />;
+      if (m.kind === "text" && m.doc) return <SlideThumb doc={m.doc} ori={o} width={o === "land" ? 267 : 84} resolve={resolve} />;
       if (m.kind === "web") return <i className={`nxin-scr ${o} web`} />;
       const has = o === "land" ? m.landPath : m.portPath;
       const other = o === "land" ? m.portPath : m.landPath;

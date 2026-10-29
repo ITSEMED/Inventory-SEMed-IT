@@ -516,8 +516,8 @@ svg.nxpg-ic { width: 18px; height: 18px; flex: none; fill: none; stroke: current
 .nxin-st.bad { color: var(--nx-crit); }
 .nasx .nxin-x { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: var(--nx-muted); cursor: pointer; }
 .nasx .nxin-x:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
-/* ภาพจอในแผง: ขยายจาก 99px เป็น 160px (ผู้ใช้ขอ 2569-10-29) · จอแคบย่อตามความกว้าง และขึ้นบรรทัดใหม่ได้ */
-.nxin-stage { --scr-h: min(160px, calc((100vw - 110px) / 2.4)); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 14px; margin: 0 18px; padding: 18px; border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, #1b1f26, #0a0c0f); }
+/* ภาพจอในแผง: ขยายจาก 99px เป็น 150px (แผง 480px พอดีสองจอในแถวเดียวรวมแถบเลื่อน) (ผู้ใช้ขอ 2569-10-29) · จอแคบย่อตามความกว้าง และขึ้นบรรทัดใหม่ได้ */
+.nxin-stage { --scr-h: min(150px, calc((100vw - 110px) / 2.4)); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 14px; margin: 0 18px; padding: 18px; border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, #1b1f26, #0a0c0f); }
 .nxin-stage figure { margin: 0; display: grid; gap: 6px; justify-items: center; color: #c7ccd4; font-size: 13px; text-align: center; }
 .nxin-stage figcaption { display: grid; gap: 1px; line-height: 1.4; }
 .nxin-stage figcaption small { color: #9ca3af; font-size: 13px; }
