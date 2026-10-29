@@ -82,7 +82,11 @@ export async function getRequestDetail(id: number): Promise<{ success: true; com
  * หมึกปริ้นเตอร์กลายเป็นใบซ่อมทุกรอบ ประวัติเครื่องเพี้ยนสะสม)
  *
  * - เข้าสู่ waiting_parts → เปิดช่วงใหม่ (ถ้ายังไม่มีช่วงที่เปิดค้าง)
- * - ออกจาก waiting_parts ไม่ว่าไปสถานะไหน (รวมปิดงาน/แปลงเป็นใบซ่อม) → ปิดช่วงที่เปิดค้าง
+ * - เข้าสู่ testing **ของคำร้อง IT** → เปิดช่วง reason "testing" (เพิ่ม 2569-10-29 ผู้ใช้เลือกให้หยุดนาฬิกา
+ *   เหมือน HIS) — กดแก้ต่อแล้วนาฬิกาเดินต่อ · ปิดงานจากขั้นนี้ = ช่วงหยุดจบที่ closedAt จึงเท่ากับนับว่าแก้เสร็จ
+ *   ตั้งแต่ส่งทดสอบ — KPI M2/รายงาน/ป้ายเกินกำหนดหักช่วงหยุดอยู่แล้ว ไม่ต้องแก้สูตร
+ *   คำร้อง HIS/CRM ไม่เปิดช่วงหยุด (P1 วัดที่ตอบรับ ใช้ testing เป็นจุดส่งมอบเองอยู่แล้ว) — คงพฤติกรรมเดิม
+ * - ออกจากสถานะข้างบนไม่ว่าไปสถานะไหน (รวมปิดงาน/แปลงเป็นใบซ่อม) → ปิดช่วงที่เปิดค้าง
  *
  * idempotent เสมอ — เรียกซ้ำด้วยสถานะเดิมไม่สร้างช่วงซ้อน (กันเวลาหยุดถูกนับสองเท่า)
  */
@@ -90,18 +94,18 @@ async function syncRequestPause(
   tx: Pick<typeof prisma, "repairRequestPause">,
   requestId: number,
   nextStatus: string,
-  byEmail: string | null
+  byEmail: string | null,
+  itSupport: boolean
 ): Promise<void> {
   const open = await tx.repairRequestPause.findFirst({
     where: { requestId, endedAt: null },
     orderBy: { startedAt: "desc" },
-    select: { id: true },
+    select: { id: true, reason: true },
   });
-  if (nextStatus === "waiting_parts") {
-    if (!open) await tx.repairRequestPause.create({ data: { requestId, startedAt: new Date(), byEmail } });
-    return;
-  }
+  const reason = nextStatus === "waiting_parts" ? "waiting_parts" : nextStatus === "testing" && itSupport ? "testing" : null;
+  if (open && open.reason === reason) return;
   if (open) await tx.repairRequestPause.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+  if (reason) await tx.repairRequestPause.create({ data: { requestId, startedAt: new Date(), byEmail, reason } });
 }
 
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
@@ -116,11 +120,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
       return { success: false, error: "สถานะ \"รออะไหล่\" ใช้ได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
     }
-    // กลับกัน — "รอทดสอบ/ยืนยันกับผู้แจ้ง" เป็นขั้นของบอร์ดโปรแกรมเมอร์ (HIS/CRM) เท่านั้น ไม่มีความหมาย
-    // กับงานซ่อมฮาร์ดแวร์ (ดู PROGRAMMER_COLUMNS ใน src/lib/programmer-workflow.ts)
-    if (status === "testing" && before?.streamId === IT_SUPPORT_STREAM_ID) {
-      return { success: false, error: "สถานะ \"รอทดสอบ/ยืนยันกับผู้แจ้ง\" ใช้ได้เฉพาะคำร้อง HIS/CRM เท่านั้น" };
-    }
+    // "รอทดสอบ" ใช้ได้ทุกช่องรับงานตั้งแต่ 2569-10-29 (ผู้ใช้ขอให้ IT มีด้วย) — IT หยุดนาฬิกาผ่าน syncRequestPause
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen (ไปสถานะใดก็ตามที่ไม่ใช่ closed) → เคลียร์เสมอ
     // ⚠️ converted ไม่ปิดงานแล้ว — "ส่งซ่อมอยู่" คือกำลังทำ ไม่ใช่จบ คำร้องจะปิดตอนใบซ่อมคืนของ
     // เดิม waiting_parts ไม่เคลียร์ closedAt (คิดว่า "คงค่าเดิม") แต่ทำให้เปิดเคสที่ปิดแล้วกลับไป
@@ -148,7 +148,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
       },
     });
     // นาฬิกา SLA หยุด/เดินต่อตามสถานะใหม่ (ดู syncRequestPause)
-    await syncRequestPause(prisma, id, status, op.email);
+    await syncRequestPause(prisma, id, status, op.email, before?.streamId === IT_SUPPORT_STREAM_ID);
     await auditRequest(id, "update", `เปลี่ยนสถานะ ${statusTh(before?.status)} → ${statusTh(status)}`, op.email);
     revalidateRequestPaths();
     return { success: true };
@@ -244,7 +244,7 @@ export async function convertRequestToTicket(input: {
     });
     // ปิดช่วงหยุดนาฬิกาที่ค้างอยู่ (ถ้ามี) — ตั้งแต่จุดนี้นาฬิกาหยุดถาวรด้วย handedOffAt อยู่แล้ว
     // ปล่อยช่วงเปิดค้างไว้จะทำให้เวลาที่หยุดถูกนับซ้ำกับช่วงที่งานอยู่ในมือร้าน
-    await syncRequestPause(prisma, input.requestId, "converted", op.email);
+    await syncRequestPause(prisma, input.requestId, "converted", op.email, true);
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidateRequestPaths();
     revalidatePath("/repairs");
@@ -457,6 +457,8 @@ export async function transferRequestStream(id: number, targetStreamCode: string
       where: { id },
       data: { streamId: target.id, assignedToEmail, ...(status ? { status } : {}) },
     });
+    // ช่วงหยุดนาฬิกาที่เปิดค้างจากสถานะฝั่งเดิม (รออะไหล่/รอทดสอบของ IT) ต้องปิด ไม่งั้นนาฬิกาหยุดค้างตลอดไป
+    if (status) await syncRequestPause(prisma, id, status, op.email, target.id === IT_SUPPORT_STREAM_ID);
     await auditRequest(
       id, "update",
       `ย้ายประเภทคำร้อง ${req.stream.name} → ${target.name}` + (status ? ` (รีเซ็ตสถานะเป็น ${statusTh(status)})` : ""),
@@ -516,11 +518,6 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
       const nonIt = new Set(rows.filter((r) => r.streamId !== IT_SUPPORT_STREAM_ID).map((r) => r.id));
       targets = new Set([...targets].filter((id) => !nonIt.has(id)));
     }
-    // กลับกัน — "รอทดสอบ" เป็นขั้นของบอร์ดโปรแกรมเมอร์เท่านั้น ไม่ใช้กับ it_support
-    if (status === "testing") {
-      const itSupport = new Set(rows.filter((r) => r.streamId === IT_SUPPORT_STREAM_ID).map((r) => r.id));
-      targets = new Set([...targets].filter((id) => !itSupport.has(id)));
-    }
 
     // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน) — เคลียร์เสมอเมื่อไม่ใช่ closed
     const closedAt = status === "closed" ? new Date() : null;
@@ -542,7 +539,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
           ...(status !== "closed" && isDeclinedRequest(r) ? { resolutionNote: null } : {}),
         },
       });
-      await syncRequestPause(prisma, r.id, status, op.email);
+      await syncRequestPause(prisma, r.id, status, op.email, r.streamId === IT_SUPPORT_STREAM_ID);
       // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
       await logAudit({
         entity: "repair_request", entityId: r.id, entityRef: r.requestNo, action: "update",

@@ -4,10 +4,10 @@ import type { KanbanColumn } from "@/components/kanban/kanban-board";
  * ขั้นตอนงานของบอร์ดโปรแกรมเมอร์ (HIS/CRM) — **แยกจาก COLUMNS ของ /repairs/requests โดยเจตนา**
  * (ดู CLAUDE.md — "แยกหน้า HIS/CRM") งานซ่อมฮาร์ดแวร์มี "รออะไหล่"/"ส่งซ่อมอยู่" ที่ไม่มีความหมาย
  * กับบั๊กซอฟต์แวร์เลย ในทางกลับกัน HIS/CRM ก็ไม่มีอะไหล่ ไม่มีร้านซ่อม แต่มีขั้น "รอทดสอบ/ยืนยัน"
- * ที่ฝั่ง IT ไม่มี (โปรแกรมเมอร์แก้เสร็จเองทั้งหมด ไม่มี vendor ภายนอก — ยืนยันกับผู้ใช้แล้ว)
+ * (โปรแกรมเมอร์แก้เสร็จเองทั้งหมด ไม่มี vendor ภายนอก — ยืนยันกับผู้ใช้แล้ว)
  *
- * ใช้ enum ค่า `testing` ใหม่ (migration 20260905150000) — คุมไว้ที่ actions/repair-requests.ts
- * ว่าใช้ได้เฉพาะคำร้อง non-it_support เท่านั้น (กลับด้านกับ guard ของ "waiting_parts")
+ * ใช้ enum ค่า `testing` (migration 20260905150000) — ตั้งแต่ 2569-10-29 บอร์ด IT ก็มีขั้นนี้ด้วย
+ * (ผู้ใช้ขอ — ดู COLUMNS ใน repairs/requests/shared.ts) ต่างกันที่ IT หยุดนาฬิกาด้วยช่วงหยุด reason `testing`
  */
 export type ProgrammerStatus = "new" | "reviewing" | "testing" | "closed";
 

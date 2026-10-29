@@ -88,7 +88,7 @@ const STATUS_TONE: Record<string, Tone | undefined> = { new: "info", reviewing: 
 const PRIORITY_TONE: Record<string, Tone | undefined> = { medium: "warn", high: "bad" };
 
 // ลำดับสถานะสำหรับ dropdown/การ์ดสรุป
-const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "converted", "closed"] as const;
+const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "converted", "testing", "closed"] as const;
 
 const PAGE_SIZE = 25;
 
@@ -153,7 +153,7 @@ export function RepairRequestsReport({
   }, [requests, deptFilter, typeFilter, statusFilter, reporterFilter, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
-    const s = { total: filtered.length, new: 0, reviewing: 0, waiting_parts: 0, converted: 0, closed: 0, high: 0 };
+    const s = { total: filtered.length, new: 0, reviewing: 0, waiting_parts: 0, converted: 0, testing: 0, closed: 0, high: 0 };
     const reporters = new Set<string>();
     for (const r of filtered) {
       s[r.status as keyof typeof s] = (s[r.status as keyof typeof s] ?? 0) + 1;
@@ -348,6 +348,7 @@ export function RepairRequestsReport({
           { label: statusLabel("reviewing"), value: String(stats.reviewing) },
           { label: statusLabel("waiting_parts"), value: String(stats.waiting_parts) },
           { label: statusLabel("converted"), value: String(stats.converted) },
+          { label: statusLabel("testing"), value: String(stats.testing) },
           { label: statusLabel("closed"), value: String(stats.closed) },
           { label: "ความเร่งด่วนสูง", value: String(stats.high) },
           { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },

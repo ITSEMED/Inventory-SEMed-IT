@@ -8,7 +8,7 @@ import {
 import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row } from "./shared";
 import type { RequestWorkflow } from "./workflow";
 
-/** "testing" เป็นคอลัมน์ของกระดานโปรแกรมเมอร์ (HIS/CRM) ไม่ใช่ของบอร์ด IT — ดู workflow.tsx */
+/** "testing" อยู่ใน ColumnKey แล้ว (บอร์ด IT มีขั้นนี้ตั้งแต่ 2569-10-29) — คงไว้ใน union เพื่อความเข้ากันได้ของ URL เดิม */
 export type ListTabKey = "all" | "overdue" | "unassigned" | ColumnKey | "testing";
 export type SortKey = "prio" | "recent";
 

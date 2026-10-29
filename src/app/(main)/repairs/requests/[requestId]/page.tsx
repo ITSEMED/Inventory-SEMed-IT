@@ -38,7 +38,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         convertedTicket: { select: { ticketNo: true, status: true } },
         comments: { orderBy: { createdAt: "asc" } },
         stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true, collectRating: true } },
-        pauses: { select: { startedAt: true, endedAt: true }, orderBy: { startedAt: "asc" } },
+        pauses: { select: { startedAt: true, endedAt: true, reason: true }, orderBy: { startedAt: "asc" } },
       },
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
@@ -88,7 +88,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           currentEmail={operator.email}
           existingIncidentId={existingIncident?.id ?? null}
           streamOptions={streams}
-          hadPause={request.pauses.length > 0}
+          hadPause={request.pauses.some((p) => p.reason === "waiting_parts")}
           rating={request.rating != null ? { value: request.rating, comment: request.ratingComment, ratedAt: request.ratedAt?.toISOString() ?? null } : null}
           collectRating={request.stream?.collectRating ?? false}
         />

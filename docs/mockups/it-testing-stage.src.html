@@ -1,0 +1,95 @@
+<title>คำร้อง IT — เพิ่มขั้น "รอผู้แจ้งทดสอบ"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; }
+.mk-h { max-width: 1560px; margin: 28px auto 10px; font-size: 15px; font-weight: 500; color: var(--nx-muted); }
+.mk-new { outline: 2px dashed var(--nx-info); outline-offset: 3px; }
+.mk-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 1560px; margin: 0 auto; }
+@media (max-width: 900px) { .mk-two { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="nasx">
+<div class="mk-bar">
+  <p>เพิ่มขั้น <b>"รอผู้แจ้งทดสอบ"</b> ให้คำร้อง IT แบบเดียวกับ HIS/CRM — ช่องใหม่อยู่ระหว่าง "ส่งซ่อมอยู่" กับ "ปิดแล้ว" (เส้นประ = ของใหม่) · ระหว่างรอผู้แจ้ง นาฬิกา SLA หยุด ถ้าผู้แจ้งบอกว่ายังไม่หายแล้วกด "กลับไปแก้ต่อ" นาฬิกาเดินต่อ</p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+</div>
+
+<div class="nxr"><div class="nxr-wrap">
+<div class="nxr-board" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,.55fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr)">
+  <section class="nxr-lane" style="--c: var(--nx-crit)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>ใหม่</h2><b>1</b><p>ยังไม่มีใครรับ</p></header>
+    <div class="nxr-lb">
+      <article class="nxr-card"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0181</span></span><span class="nxr-t">เครื่องปริ้นห้องยา พิมพ์ไม่ออก</span><span class="nxr-tags"><span class="nxr-tag">เครื่องพิมพ์</span></span><span class="nxr-who"><b>ตัวอย่าง ก.</b> · เภสัชกรรม · แจ้ง 29 ต.ค.</span></button>
+      <div class="nxr-act"><button type="button" class="nxr-btn pri">รับเรื่อง</button><button type="button" class="nxr-btn">ไม่รับ</button></div></article>
+    </div>
+  </section>
+  <section class="nxr-lane" style="--c: var(--nx-warn)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>กำลังตรวจสอบ</h2><b>1</b><p>กำลังดำเนินการ</p></header>
+    <div class="nxr-lb">
+      <article class="nxr-card"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0176</span></span><span class="nxr-t">เข้าอีเมล Outlook ไม่ได้</span><span class="nxr-tags"><span class="nxr-tag">อีเมล</span></span><span class="nxr-who"><b>ตัวอย่าง ข.</b> · บัญชี · แจ้ง 28 ต.ค.</span></button>
+      <div class="nxr-act"><button type="button" class="nxr-btn pri">ปิดงาน</button><button type="button" class="nxr-btn">เปิดใบซ่อม</button></div></article>
+    </div>
+  </section>
+  <section class="nxr-lane empty" style="--c: var(--nxr-violet)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>รออะไหล่</h2><b class="zero">0</b></header>
+    <div class="nxr-lb"><div class="nxr-void">ว่าง<br>ลากการ์ดมาวางได้</div></div>
+  </section>
+  <section class="nxr-lane" style="--c: var(--nx-info)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>ส่งซ่อมอยู่</h2><b>1</b><p>เปิดใบซ่อมแล้ว ยังไม่ได้คืน</p></header>
+    <div class="nxr-lb">
+      <article class="nxr-card"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0170</span></span><span class="nxr-t">โน้ตบุ๊กเปิดไม่ติด</span><span class="nxr-tags"><span class="nxr-tag sig" style="--c: var(--nx-info)">TK-2569-0088 กำลังซ่อม</span></span><span class="nxr-who"><b>ตัวอย่าง ค.</b> · การตลาด · แจ้ง 27 ต.ค.</span></button>
+      <div class="nxr-act"><a class="nxr-btn pri">ดูใบซ่อม</a></div></article>
+    </div>
+  </section>
+  <section class="nxr-lane mk-new" style="--c: var(--nx-muted)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>รอผู้แจ้งทดสอบ</h2><b>1</b><p>แก้แล้ว รอผู้แจ้งยืนยัน · SLA หยุดนับ</p></header>
+    <div class="nxr-lb">
+      <article class="nxr-card"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0172</span></span><span class="nxr-t">โปรแกรม HOSxP ค้างตอนพิมพ์ใบสั่งยา</span><span class="nxr-tags"><span class="nxr-tag">โปรแกรม</span><span class="nxr-tag sig" style="--c: var(--nx-ok)">ผู้แจ้งยืนยันแล้ว</span></span><span class="nxr-who"><b>ตัวอย่าง ง.</b> · พยาบาล · แจ้ง 28 ต.ค.</span></button>
+      <div class="nxr-act"><button type="button" class="nxr-btn pri">ปิดงาน</button><button type="button" class="nxr-btn">แก้ต่อ</button></div></article>
+    </div>
+  </section>
+  <section class="nxr-lane" style="--c: var(--nx-ok)">
+    <header class="nxr-lh"><span class="nxr-dot"></span><h2>ปิดแล้ว</h2><b>2</b><p>จบงานแล้ว</p></header>
+    <div class="nxr-lb">
+      <article class="nxr-card done"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0168</span><span class="nxr-no end">26 ต.ค.</span></span><span class="nxr-t">ขอติดตั้งเมาส์ใหม่</span><span class="nxr-who">ตัวอย่าง จ. · คลังสินค้า</span></button></article>
+      <article class="nxr-card done"><button type="button" class="nxr-open"><span class="nxr-top"><span class="nxr-no">REQ-2569-0165</span><span class="nxr-no end">25 ต.ค.</span></span><span class="nxr-t">WiFi ชั้น 3 หลุดบ่อย</span><span class="nxr-who">ตัวอย่าง ฉ. · ธุรการ</span></button></article>
+    </div>
+  </section>
+</div>
+
+<p class="mk-h">หน้ารายละเอียดคำร้อง — กล่อง "ขั้นถัดไป"</p>
+<div class="mk-two">
+  <section class="nx-card stage">
+    <h2>ใบที่อยู่ "กำลังตรวจสอบ"</h2>
+    <div class="nxr-acts">
+      <p><b>ขั้นถัดไป</b> กดปุ่มที่ตรงกับสิ่งที่เกิดขึ้นจริง ระบบจะย้ายขั้นของงานให้</p>
+      <button type="button" class="nxr-do pri"><span class="ic">✓</span><span><b>ปิดงาน</b><span class="d">ใช้เมื่อแก้เสร็จแล้ว ผู้แจ้งจะเห็นว่างานเสร็จ เวลา SLA หยุดนับ</span></span><span class="go"></span></button>
+      <button type="button" class="nxr-do"><span class="ic">⚒</span><span><b>เปิดใบซ่อม</b><span class="d">ใช้เมื่อต้องรับเครื่องมาซ่อมหรือส่งร้าน ระบบจะถามอุปกรณ์และให้ผู้แจ้งเซ็นส่งเครื่อง</span></span><span class="go"></span></button>
+      <button type="button" class="nxr-do mk-new"><span class="ic">⧗</span><span><b>ส่งให้ผู้แจ้งทดสอบ</b><span class="d">ใช้เมื่อแก้แล้วแต่อยากให้ผู้แจ้งลองใช้ก่อน เวลา SLA หยุดนับระหว่างรอ</span></span><span class="go"></span></button>
+      <button type="button" class="nxr-do"><span class="ic">Ⅱ</span><span><b>รออะไหล่</b><span class="d">ใช้เมื่อสั่งของแล้วต้องรอ เวลา SLA หยุดนับระหว่างรอ</span></span><span class="go"></span></button>
+    </div>
+  </section>
+  <section class="nx-card stage mk-new">
+    <h2>ใบที่อยู่ "รอผู้แจ้งทดสอบ" (ใหม่)</h2>
+    <div class="nxr-acts">
+      <p><b>ขั้นถัดไป</b> กดปุ่มที่ตรงกับสิ่งที่เกิดขึ้นจริง ระบบจะย้ายขั้นของงานให้</p>
+      <button type="button" class="nxr-do pri"><span class="ic">✓</span><span><b>ปิดงาน</b><span class="d">ใช้เมื่อผู้แจ้งยืนยันว่าใช้งานได้แล้ว</span></span><span class="go"></span></button>
+      <button type="button" class="nxr-do"><span class="ic">↺</span><span><b>กลับไปแก้ต่อ</b><span class="d">ใช้เมื่อผู้แจ้งทดสอบแล้วยังไม่ผ่าน เวลา SLA เริ่มนับต่อ</span></span><span class="go"></span></button>
+    </div>
+  </section>
+</div>
+</div></div>
+</div>
+<script>
+const set = (dark) => { document.documentElement.classList.toggle("dark", dark); document.getElementById("m-dark").setAttribute("aria-pressed", dark); document.getElementById("m-light").setAttribute("aria-pressed", !dark); };
+document.getElementById("m-dark").onclick = () => set(true);
+document.getElementById("m-light").onclick = () => set(false);
+set(true);
+</script>

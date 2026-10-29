@@ -48,7 +48,7 @@ const getCachedItSupportRequests = unstable_cache(
         OR: [
           // งานที่ยังไม่จบต้องเห็นเสมอ ไม่ว่าจะเก่าแค่ไหน — รวม "ส่งซ่อมอยู่" ด้วย
           // (เครื่องค้างที่ร้านเกิน retentionDays เป็นเรื่องที่ต้องเห็น ไม่ใช่เรื่องที่ควรหายไป)
-          { status: { in: ["new", "reviewing", "waiting_parts", "converted", "on_hold"] } },
+          { status: { in: ["new", "reviewing", "waiting_parts", "converted", "testing", "on_hold"] } },
           { status: "closed", createdAt: { gte: closedCutoff } },
         ],
       },

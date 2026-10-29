@@ -27,8 +27,8 @@ function row(p: Partial<Row> & { id: number }): Row {
   };
 }
 
-test("LIST_TABS มี 8 แท็บ เริ่มด้วย all/overdue/unassigned", () => {
-  assert.equal(LIST_TABS.length, 8);
+test("LIST_TABS มี 9 แท็บ เริ่มด้วย all/overdue/unassigned", () => {
+  assert.equal(LIST_TABS.length, 9);
   assert.deepEqual(LIST_TABS.slice(0, 3).map((t) => t.key), ["all", "overdue", "unassigned"]);
 });
 
@@ -176,7 +176,8 @@ test("stepIndexOf: maps each status to its stepper index in order", () => {
   assert.equal(stepIndexOf("reviewing"), 1);
   assert.equal(stepIndexOf("waiting_parts"), 2);
   assert.equal(stepIndexOf("converted"), 3);
-  assert.equal(stepIndexOf("closed"), 4);
+  assert.equal(stepIndexOf("testing"), 4);
+  assert.equal(stepIndexOf("closed"), 5);
 });
 
 test("stepIndexOf: converted (ส่งซ่อมอยู่) is NOT the last step — งานยังไม่จบ", () => {
@@ -191,10 +192,10 @@ test("stepIndexOf: unknown status falls back to first step", () => {
   assert.equal(stepIndexOf("bogus"), 0);
 });
 
-test("WORKFLOW_STEPS: 5 ขั้นเรียงตามเส้นทางจริง", () => {
+test("WORKFLOW_STEPS: 6 ขั้นเรียงตามเส้นทางจริง (รอทดสอบก่อนปิด — 2569-10-29)", () => {
   assert.deepEqual(
     WORKFLOW_STEPS.map((s) => s.key),
-    ["new", "reviewing", "waiting_parts", "converted", "closed"]
+    ["new", "reviewing", "waiting_parts", "converted", "testing", "closed"]
   );
 });
 

@@ -52,9 +52,7 @@ export const STATUS_META: Record<string, { label: string; variant: "active" | "s
   reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
   waiting_parts: { label: "รออะไหล่", variant: "lost" },
   converted: { label: "ส่งซ่อมอยู่", variant: "active" },
-  // เฉพาะคำร้อง his/crm (โปรแกรมเมอร์) — ไม่โผล่ในบอร์ด IT เพราะ EDITABLE_STATUSES/COLUMNS ของ
-  // บอร์ดนี้ไม่มีค่านี้ แต่ยังต้องมีป้ายไว้ให้ statusTh()/audit log ใช้ร่วมกันได้ (ดู
-  // src/lib/programmer-workflow.ts สำหรับคอลัมน์ของบอร์ดโปรแกรมเมอร์จริง)
+  // ใช้ทั้งบอร์ดโปรแกรมเมอร์ (HIS/CRM/facility) และบอร์ด IT (เปิดให้ IT ใช้ 2569-10-29 — ผู้ใช้ขอ)
   testing: { label: "รอทดสอบ/ยืนยันกับผู้แจ้ง", variant: "repair" },
   closed: { label: "ปิดแล้ว", variant: "retired" },
   // เลิกใช้แล้ว แต่ยังต้องมีป้ายกันแถวเก่าที่หลุดรอดมาแสดงผลเป็นค่าดิบ
@@ -87,6 +85,9 @@ export const COLUMNS = [
   { key: "reviewing",     label: "กำลังตรวจสอบ", accent: "amber",   hint: "กำลังดำเนินการ" },
   { key: "waiting_parts", label: "รออะไหล่",     accent: "violet",  hint: "สั่งของแล้ว รอของถึง" },
   { key: "converted",     label: "ส่งซ่อมอยู่",  accent: "sky",     hint: "เปิดใบซ่อมแล้ว ยังไม่ได้คืน" },
+  // เพิ่ม 2569-10-29 (ผู้ใช้ขอ แบบใน docs/mockups/it-testing-stage.src.html) — สีเทาเพราะอีก 5 สีถูกจองหมดแล้ว
+  // (ฟ้าแบบช่องเดียวกันของ HIS จะชน "ส่งซ่อมอยู่") · นาฬิกา SLA หยุดระหว่างรอ ผ่าน RepairRequestPause reason "testing"
+  { key: "testing",       label: "รอผู้แจ้งทดสอบ", accent: "neutral", hint: "แก้แล้ว รอผู้แจ้งยืนยัน · SLA หยุดนับ" },
   { key: "closed",        label: "ปิดแล้ว",      accent: "emerald", hint: "จบงานแล้ว" },
 ] as const;
 
@@ -114,15 +115,14 @@ export const ACCENT: Record<string, { bar: string; dot: string; text: string; ri
 };
 
 /** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป)
- *  "testing" ไม่ควรเกิดกับคำร้อง it_support เลย (คุมที่ actions/repair-requests.ts) แต่ถ้าหลุดมาจริง
- *  ตกไปกอง "ปิดแล้ว" ผ่าน default เหมือนค่าแปลกอื่น ๆ — บอร์ดของโปรแกรมเมอร์ใช้ programmerColumnOf()
- *  แยกต่างหาก (src/lib/programmer-workflow.ts) ไม่ใช้ฟังก์ชันนี้ */
+ *  บอร์ดของโปรแกรมเมอร์ใช้ programmerColumnOf() แยกต่างหาก (src/lib/programmer-workflow.ts) ไม่ใช้ฟังก์ชันนี้ */
 export function columnOf(r: Pick<Row, "status" | "convertedTicket">): ColumnKey {
   switch (r.status) {
     case "new": return "new";
     case "reviewing": return "reviewing";
     case "waiting_parts": return "waiting_parts";
     case "converted": return "converted";
+    case "testing": return "testing";
     case "on_hold": return "reviewing";
     default: return "closed";
   }
@@ -138,7 +138,7 @@ export const OPENISH_STATUSES = ["new", "reviewing", "waiting_parts", "on_hold"]
 export const isOpenish = (status: string) => (OPENISH_STATUSES as readonly string[]).includes(status);
 
 /** สถานะที่แก้จากหน้ารายการได้ — "converted" ตั้งเองไม่ได้ ต้องเลือกอุปกรณ์ผ่านการเปิดใบซ่อม */
-export const EDITABLE_STATUSES = ["new", "reviewing", "waiting_parts", "closed"] as const;
+export const EDITABLE_STATUSES = ["new", "reviewing", "waiting_parts", "testing", "closed"] as const;
 export type EditableStatus = (typeof EDITABLE_STATUSES)[number];
 
 /** ขั้นตอนงาน (stepper) ในหน้ารายละเอียดคำร้อง — เส้นทางจริงตั้งแต่รับเรื่องจนปิด */
@@ -147,6 +147,7 @@ export const WORKFLOW_STEPS: { key: string; label: string }[] = [
   { key: "reviewing", label: "คัดกรอง" },
   { key: "waiting_parts", label: "รออะไหล่" },
   { key: "converted", label: "ส่งซ่อมอยู่" },
+  { key: "testing", label: "รอทดสอบ" },
   { key: "closed", label: "ปิดงาน" },
 ];
 
@@ -168,7 +169,7 @@ export function fmtDue(iso: string) {
 /**
  * triage: เกินกำหนด → ด่วนสูง → เก่าสุดขึ้นบน; งานที่จบแล้วเรียงใหม่สุดก่อน
  * รับ `openish` เข้ามาเพราะแต่ละกระดานนิยาม "ยังต้องลงมือทำ" ไม่เหมือนกัน (บอร์ดโปรแกรมเมอร์หยุด
- * นาฬิกาที่ `testing` ส่วนบอร์ด IT หยุดที่ `converted` — ดู workflow.tsx)
+ * นาฬิกาที่ `testing` ส่วนบอร์ด IT หยุดที่ `converted` และ `testing` — ดู workflow.tsx)
  */
 export function makeTriageSort(openish: (status: string) => boolean) {
   return function triage(a: Row, b: Row) {
