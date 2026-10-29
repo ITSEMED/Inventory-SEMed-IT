@@ -31,6 +31,8 @@ const cmpGroup = (k: MetricCompare["kind"]): CmpGroup => (k === "new" ? "na" : k
 const CMP_CHIPS: [CmpGroup, string][] = [["", "ทั้งหมด"], ["better", "ดีขึ้น"], ["worse", "แย่ลง"], ["flat", "เท่าเดิม"], ["na", "ยังเทียบไม่ได้"]];
 const gapUnit = (u: PresentMetric["unit"]) => (u === "percent" ? " จุด" : u === "minutes" ? " นาที" : u === "hours" ? " ชม." : "");
 const round1 = (v: number) => Math.round(v * 10) / 10;
+/** ป้ายเป้าสั้นใต้ไม้บรรทัด — ตัวเลขล้วน (targetText เต็มอาจยาวเป็นประโยค เช่น "การสำรองข้อมูลที่สำเร็จ 100%" อยู่หัวการ์ดแล้ว) */
+const targetNum = (m: PresentMetric) => `${m.targetValue}${m.unit === "percent" ? "%" : m.unit === "minutes" ? " นาที" : m.unit === "hours" ? " ชม." : ""}${m.yearTarget ? " /ปี" : ""}`;
 
 const STATUS_CHIPS: [StatusFilter, string][] = [["", "ทั้งหมด"], ["pass", "ถึงเป้า"], ["fail", "ไม่ถึงเป้า"], ["empty", "ยังไม่มีผล"]];
 const PRIORITIES = ["high", "medium", "low"] as const;
@@ -651,7 +653,7 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
                       <span className="trk" />
                       <span className="zone" style={m.direction === "higher" ? { left: `${t}%`, right: 0 } : { left: 0, width: `${t}%` }} />
                       <span className="tgt" style={{ left: `${t}%` }} />
-                      <span className={`tl${t > 88 ? " end" : t < 12 ? " start" : ""}`} style={{ left: `${t}%` }}>เป้า {m.yearTarget ? `${m.targetValue} /ปี` : m.targetText}</span>
+                      <span className={`tl${t > 88 ? " end" : t < 12 ? " start" : ""}`} style={{ left: `${t}%` }}>เป้า {targetNum(m)}</span>
                       {x1 != null && x2 != null && x1 !== x2 && <>
                         <span className="mv" style={{ left: `${Math.min(x1, x2)}%`, width: `${Math.abs(x2 - x1)}%` }} />
                         <span className={`head ${x2 > x1 ? "r" : "l"}`} style={{ left: `calc(${x2}% ${x2 > x1 ? "- 8px" : "+ 8px"})` }} />
