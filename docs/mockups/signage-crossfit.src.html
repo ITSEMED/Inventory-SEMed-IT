@@ -1,0 +1,135 @@
+<title>จอประชาสัมพันธ์ — สื่อแนวเดียวบนจออีกแนว (ขอบดำ / หมุน / เต็มจอ)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup 2569-10-29: ผู้ใช้ขอ "คลิปแนวตั้งบนทีวีแนวนอนควรหมุนได้" แล้วเลือก "เลือกได้ต่อสื่อ"
+   แทนปุ่มสลับ "เล่นแบบมีขอบดำ / ไม่เอาขอบดำ" เดิมในแถบสรุปขวาของหน้าต่างลงสื่อ ด้วยตัวเลือก 5 แบบที่มีภาพตัวอย่างบนจอจริง
+   CSS จริงของหน้าใส่ด้วย __CSS__ · ส่วนใหม่ใช้ตัวย่อ nxsn-fit */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/signage/nx-signage.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1080px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1080px; margin: 0 auto; container-type: inline-size; }
+.mk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 16px; align-items: start; }
+@container (max-width: 860px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
+.mk-dlg { padding: 22px 24px; border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: var(--nx-sh-1); display: grid; gap: 14px; min-width: 0; }
+.mk-dlg > h3 { margin: 0; font-size: 18px; font-weight: 500; }
+.mk-cap { font-size: 13px; color: var(--nx-muted); margin: 0; line-height: 1.6; }
+.mk-file { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--nx-line); }
+.mk-file .th { width: 40px; height: 71px; border-radius: 6px; flex: none; background: var(--poster) center / cover; }
+.mk-file b { font-weight: 500; display: block; font-size: 14px; } .mk-file span { font-size: 13px; color: var(--nx-muted); }
+
+/* ── ของใหม่ ── */
+/* โปสเตอร์ตัวอย่าง (แนวตั้ง 9:16) — มีคนยืนและตัวหนังสือ เพื่อให้เห็นว่าหมุนแล้วภาพตะแคง */
+:root { --poster: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 160'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7a18'/%3E%3Cstop offset='1' stop-color='%236a1b9a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='90' height='160' fill='url(%23g)'/%3E%3Crect x='10' y='12' width='70' height='14' rx='3' fill='%23fff' opacity='.92'/%3E%3Ccircle cx='45' cy='62' r='11' fill='%23ffe0b2'/%3E%3Cpath d='M28 128 Q45 74 62 128 Z' fill='%23111'/%3E%3Crect x='14' y='138' width='62' height='9' rx='2' fill='%23fff' opacity='.8'/%3E%3C/svg%3E"); }
+.nxsn-fit { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nxsn-fit legend { padding: 0; margin-bottom: 4px; font-size: 13.5px; color: var(--nx-text); font-weight: 500; }
+.nxsn-fit legend span { color: var(--nx-muted); font-weight: 400; }
+.nxsn-fitg { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.nxsn-fito { position: relative; display: grid; gap: 6px; padding: 8px; min-height: 44px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.nxsn-fito:hover { border-color: var(--nx-muted); }
+.nxsn-fito[aria-checked="true"] { border-color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxsn-fito b { font-weight: 500; font-size: 13.5px; }
+.nxsn-fito em { font-style: normal; color: var(--nx-muted); font-size: 13px; }
+.nxsn-fito .tv { position: relative; aspect-ratio: 16 / 9; border-radius: 4px; border: 3px solid #1a1d22; background: #000; overflow: hidden; }
+.nxsn-fito .tv i { position: absolute; left: 50%; top: 50%; background: var(--poster) center / 100% 100%; }
+/* ขอบดำ: สูงเต็มจอ กว้าง 9/16 ของความสูง */
+.nxsn-fito[data-f="contain"] .tv i { height: 100%; aspect-ratio: 9 / 16; transform: translate(-50%, -50%); }
+/* หมุน: ภาพ 9:16 หมุน 90° จะกลายเป็น 16:9 พอดีจอ */
+.nxsn-fito[data-f="cw"] .tv i, .nxsn-fito[data-f="ccw"] .tv i { width: 56.25%; height: 177.78%; }
+.nxsn-fito[data-f="cw"] .tv i { transform: translate(-50%, -50%) rotate(90deg); }
+.nxsn-fito[data-f="ccw"] .tv i { transform: translate(-50%, -50%) rotate(-90deg); }
+/* เต็มจอ ตัดบนล่าง: กว้างเต็มจอ */
+.nxsn-fito[data-f="cover"] .tv i { width: 100%; aspect-ratio: 9 / 16; transform: translate(-50%, -50%); }
+.nxsn-fito[data-f="skip"] .tv { display: grid; place-content: center; color: #6b7280; font-size: 13px; background: repeating-linear-gradient(135deg, #111317 0 6px, #0b0c0f 6px 12px); }
+.nxsn-fitn { margin: 0; font-size: 13px; line-height: 1.55; color: var(--nx-muted); }
+.nxsn-fitn.warn { color: var(--nx-warn); } .nxsn-fitn.crit { color: var(--nx-crit); font-weight: 500; }
+
+/* ภาพจอใหญ่ (คอลัมน์ซ้าย) — ให้เห็นผลจริงบนจอขนาดเต็ม */
+.mk-big { display: grid; gap: 8px; }
+.mk-big .nxsn-fito { cursor: default; padding: 0; border: 0; background: none; box-shadow: none; }
+.mk-big .tv { border-width: 8px; border-radius: 10px; }
+.mk-big .nxsn-fito[data-f="skip"] .tv { font-size: 15px; }
+.mk-flow { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--nx-muted); }
+.mk-flow b { color: var(--nx-text); font-weight: 500; }
+</style>
+
+<div class="mk-bar">
+  <p><b>สื่อแนวเดียวบนจออีกแนว — เลือกได้ต่อสื่อ</b> · แทนปุ่ม "เล่นแบบมีขอบดำ / ไม่เอาขอบดำ" เดิมในหน้าต่างลงสื่อ · กดตัวเลือกด้านขวาเพื่อดูผลบนจอใหญ่</p>
+  <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" aria-pressed="true" data-theme-btn="dark">มืด</button><button type="button" aria-pressed="false" data-theme-btn="light">สว่าง</button></div>
+</div>
+
+<div class="mk-wrap nasx">
+  <div class="mk-grid">
+    <section class="mk-dlg">
+      <h3>ผลบนทีวี TCL (จอแนวนอน)</h3>
+      <div class="mk-file"><span class="th" aria-hidden="true"></span><div><b>Halloween (1).mp4</b><span>1080×1920 · แนวตั้ง · 15 วิ · 8.4 MB</span></div></div>
+      <div class="mk-big" id="big"></div>
+      <ol class="mk-flow">
+        <li><b>ขอบดำ</b> (ค่าเริ่มต้นเหมือนเดิม) — ภาพตรง เล็กกลางจอ</li>
+        <li><b>หมุนขวา / หมุนซ้าย</b> — เต็มจอ แต่ภาพตะแคง เหมาะกับคลิปที่ถ่ายมือถือแนวตั้งแต่ตั้งใจเป็นภาพแนวนอน หรือจอที่จะหมุนตัวเครื่องทีหลัง</li>
+        <li><b>เต็มจอ ตัดบนล่าง</b> — ภาพตรงเต็มจอ เห็นแค่ช่วงกลางคลิป ~⅓ (หัวเรื่อง/ตัวหนังสือบนล่างหาย)</li>
+        <li><b>ไม่ขึ้นจอนี้</b> — ข้ามจอแนวนอน (เหมือน "ไม่เอาขอบดำ" เดิม) · ถ้าจอปลายทางเป็นแนวนอนทั้งหมดจะเตือน "ไม่ขึ้นจอไหนเลย" เหมือนเดิม</li>
+      </ol>
+      <p class="mk-cap">ผังออกอากาศ/แผงควบคุม: ช่องจอที่เดิมเขียน "ใช้ไฟล์แนวตั้ง มีขอบดำ" จะเขียนตามแบบที่เลือก เช่น "ใช้ไฟล์แนวตั้ง หมุนขวา" · ใช้ได้กลับด้านด้วย (ไฟล์แนวนอนบนจอแนวตั้ง) · ตั้งต่อสื่อ ไม่ใช่ต่อจอ</p>
+    </section>
+
+    <aside class="mk-dlg">
+      <h3>แถบสรุปในหน้าต่างลงสื่อ</h3>
+      <ul class="nxsn-res">
+        <li><span><b>เล่นบน 1 จอ</b> จาก 1 จอในปลายทาง</span></li>
+      </ul>
+      <fieldset class="nxsn-fit">
+        <legend>บนจอแนวนอน 1 จอ <span>· ไฟล์นี้มีแค่แนวตั้ง</span></legend>
+        <div class="nxsn-fitg" role="radiogroup" aria-label="แสดงบนจอแนวนอน" id="opts"></div>
+        <p class="nxsn-fitn" id="note"></p>
+      </fieldset>
+      <ul class="nxsn-res">
+        <li>หมดอายุหลัง 31 ต.ค. แล้วหลุดจากจอเอง และไฟล์ถูกลบ (เหลือแค่ชื่อในประวัติ)</li>
+        <li>ใช้พื้นที่ 8.4 MB</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  const OPTS = [
+    { f: "contain", b: "ขอบดำ", e: "ภาพตรง เล็กกลางจอ" },
+    { f: "cw", b: "หมุนขวา 90°", e: "เต็มจอ ภาพตะแคง" },
+    { f: "ccw", b: "หมุนซ้าย 90°", e: "เต็มจอ ภาพตะแคง" },
+    { f: "cover", b: "เต็มจอ ตัดบนล่าง", e: "เห็นช่วงกลาง ~⅓" },
+    { f: "skip", b: "ไม่ขึ้นจอนี้", e: "ข้ามจอแนวนอน" },
+  ];
+  const NOTE = {
+    contain: ["", "จอแนวนอน 1 จอเล่นไฟล์นี้แบบมีขอบดำซ้ายขวา"],
+    cw: ["warn", "ภาพจะตะแคง — คนดูต้องเอียงคอ เหมาะกับคลิปที่ถ่ายมาตะแคงอยู่แล้วเท่านั้น"],
+    ccw: ["warn", "ภาพจะตะแคง — คนดูต้องเอียงคอ เหมาะกับคลิปที่ถ่ายมาตะแคงอยู่แล้วเท่านั้น"],
+    cover: ["warn", "ตัวหนังสือ/หัวเรื่องที่อยู่บนสุดหรือล่างสุดของคลิปจะหายไป"],
+    skip: ["crit", "สื่อนี้จะไม่ขึ้นจอไหนเลย — จอปลายทางทั้ง 1 จอเป็นแนวนอน"],
+  };
+  let cur = "contain";
+  const tv = (o) => `<span class="tv">${o.f === "skip" ? "ไม่ขึ้นจอนี้" : "<i></i>"}</span>`;
+  const opts = document.getElementById("opts"), big = document.getElementById("big"), note = document.getElementById("note");
+  function render() {
+    opts.innerHTML = OPTS.map((o) => `<button type="button" role="radio" class="nxsn-fito" data-f="${o.f}" aria-checked="${o.f === cur}">${tv(o)}<b>${o.b}</b><em>${o.e}</em></button>`).join("");
+    const o = OPTS.find((x) => x.f === cur);
+    big.innerHTML = `<div class="nxsn-fito" data-f="${o.f}">${tv(o)}</div>`;
+    note.className = "nxsn-fitn " + NOTE[cur][0]; note.textContent = NOTE[cur][1];
+  }
+  opts.addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; cur = b.dataset.f; render(); });
+  function theme(t) {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.toggle("dark", t === "dark");
+    document.querySelectorAll("[data-theme-btn]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.themeBtn === t)));
+  }
+  document.querySelectorAll("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => theme(b.dataset.themeBtn)));
+  theme("dark");
+  render();
+})();
+</script>
