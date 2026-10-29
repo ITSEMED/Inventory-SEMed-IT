@@ -229,7 +229,9 @@
   .nxpb-pips i { width: auto; }
   .nxpb-exp .marks span:not(.on):not(:first-child) { visibility: hidden; }
   .nxpb-res .n { font-size: 26px; }
-  .nxpb-rd text { font-size: 17px; }
+  /* SVG ย่อตามความกว้าง — แคบเรดาร์ลงให้ป้ายด้านข้างไม่ล้นขอบการ์ด แล้วขยายตัวอักษรชดเชยให้ได้จริง ≥12.5px */
+  .nxpb-rd { width: 88%; }
+  .nxpb-rd text { font-size: 19px; }
 }
 
 .nxpb-fig { display: grid; gap: 10px; align-content: start; }
