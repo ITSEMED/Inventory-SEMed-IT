@@ -4,26 +4,26 @@ import { useConfirm } from "@/components/ui/use-confirm";
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { LeaveType } from "@prisma/client";
 import { toast } from "sonner";
 import {
   addLeaveEntry, addSkill, deleteLeaveEntry, deleteSkill, listBoardData, renameSkill, setSkillLevel,
 } from "@/lib/actions/performance";
 import { computeScore, gradeOf, isAwayToday, usedDays } from "@/lib/performance/scoring";
-import { pointsToNextRank, rankLadder } from "@/lib/performance/rank";
+import { pointsToNextRank } from "@/lib/performance/rank";
 import { isRated } from "@/lib/performance/summary";
-import { LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES } from "@/lib/performance/constants";
+import { GRADE_THRESHOLDS, LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES } from "@/lib/performance/constants";
 import { Tag } from "@/components/settings/nx-data-parts";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import { FullscreenButton } from "./fullscreen-button";
-import { SkillRadar } from "./lazy-charts";
+import { SkillRadar } from "./skill-radar";
 import { SkillEditor } from "./skill-editor";
 import { LeaveLog, LEAVE_TYPE_COLOR } from "./leave-log";
 import { ProfileClip } from "./profile-clip";
 import { AddLeaveDialog } from "./add-leave-dialog";
-import { SatisfactionCard } from "./satisfaction-card";
+import { SatisfactionCard, ServiceStars } from "./satisfaction-card";
 import { SkillDialog } from "./skill-dialog";
 import type { BoardEmployee, BoardSkill } from "./types";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -40,9 +40,17 @@ function BoardClock() {
   return <span>{clock}</span>;
 }
 
+/** โหมด TV หมุนไปคนถัดไปทุกกี่มิลลิวินาที (แถบเวลาบนการ์ดหลักใช้ค่าเดียวกัน) */
+const TV_ROTATE_MS = 15_000;
+
+/** ขีดแบ่งขั้นบนแถบ EXP — มาจาก GRADE_THRESHOLDS ที่เดียว เรียงต่ำ → สูง */
+const RANK_MARKS = [...GRADE_THRESHOLDS].reverse();
+
 /**
- * หน้าสถานะของพนักงานหนึ่งคน (แบบ B "แถวยืนเรียง") — หัวเป็นตัวสลับคนซ้าย/ขวา · คลิป + คะแนน + บันไดอันดับ ·
- * ทักษะ (ปุ่ม − +) + เรดาร์ · โควตาวันลา 4 แถบ (กดกรอง) · เส้นเวลาและประวัติการลา
+ * หน้าสถานะของพนักงานหนึ่งคน แบบ "หน้าจอสถานะตัวละคร" (docs/mockups/performance-status-a.html, ผู้ใช้เลือก 2569-10-29)
+ * แถบเครื่องมือรวมของเล็ก (กลับ · ‹ ลำดับ › · ลาวันนี้ · นาฬิกา · Desk/TV · เต็มจอ · ปี) → การ์ดหลัก: คลิปสูงเต็มการ์ด ·
+ * ชื่อ + ดาวจากผู้แจ้ง + LEVEL · แถบ EXP · เรดาร์ + ค่าสถานะ → วันลาคงเหลือ 4 ช่อง (กดกรอง) → ประวัติการลา + ความพึงพอใจ
+ * โหมด TV: ดูอย่างเดียว ตัวใหญ่ ซ่อนส่วนล่างกับปุ่มแก้ไข หมุนคนอัตโนมัติทุก 15 วิ (หยุดได้)
  * คนที่ดูอยู่ (employeeId) มาจาก performance-page-client.tsx — สลับคนไม่ใช่ navigation จริง (ดูคอมเมนต์ที่นั่น)
  */
 export function PerformanceBoard({
@@ -76,6 +84,11 @@ export function PerformanceBoard({
   const [employees, setEmployees] = useState(initialEmployees);
   const [skills, setSkills] = useState(initialSkills);
   const [mode, setMode] = usePersisted<Mode>("pb-mode", "desk");
+  const [rotatePref, setRotatePref] = usePersisted<"on" | "off">("pb-tv-auto", "on");
+  const autoRotate = rotatePref === "on";
+  const tv = mode === "tv";
+  // โหมด TV ดูอย่างเดียว — ซ่อนปุ่มแก้ไขทุกจุด (สิทธิ์จริงยังตรวจฝั่ง server ทุก action)
+  const editable = canEdit && !tv;
   // ปี / ตัวกรองการลา — ต้อง deep-link ได้ (แชร์ลิงก์, back/forward คืนสถานะ) จึงอ่าน/เขียนผ่าน URL query
   const [year, setYear] = useState(() => {
     const fromUrl = Number(searchParams.get("year"));
@@ -136,6 +149,17 @@ export function PerformanceBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employees, me?.id]);
 
+  // โหมด TV: หมุนไปคนถัดไปเอง — เริ่มนับใหม่ทุกครั้งที่เปลี่ยนคน (กด ‹ › หรือลูกศรเองก็นับใหม่)
+  useEffect(() => {
+    if (!tv || !autoRotate || !me || employees.length < 2) return;
+    const t = setTimeout(() => {
+      const i = employees.findIndex((x) => x.id === me.id);
+      switchTo(employees[(i + 1) % employees.length].id);
+    }, TV_ROTATE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv, autoRotate, employees, me?.id]);
+
   // ทั้ง year และ filter อัปเดต URL แค่ให้แชร์ลิงก์/deep-link ได้ — /performance เป็น force-dynamic เดิม
   // router.replace() ทุกครั้งสั่ง re-fetch ทั้งหน้าจากเซิร์ฟเวอร์ใหม่ (page.tsx ไม่ได้อ่าน filter จาก
   // searchParams เลยด้วยซ้ำ ส่วน year ก็ดึงข้อมูลใหม่ฝั่ง client ผ่าน listBoardData() อยู่แล้วใน
@@ -174,6 +198,7 @@ export function PerformanceBoard({
   const rated = isRated(me.skillLevels, skills);
   const grade = gradeOf(scoreBreak.total);
   const next = pointsToNextRank(scoreBreak.total);
+  const nameWords = me.fullName.split(/\s+/).filter(Boolean);
   const idx = employees.findIndex((e) => e.id === me.id);
   const prev = employees[(idx - 1 + employees.length) % employees.length];
   const following = employees[(idx + 1) % employees.length];
@@ -183,49 +208,58 @@ export function PerformanceBoard({
     <>
     <div className="nxpb-st" data-mode={mode}>
 
-        {/* ── แถบเครื่องมือ ── */}
+        {/* ── แถบเครื่องมือ: ของเล็กทั้งหมดรวมไว้แถวเดียว ── */}
         <div className="nxpb-bar">
-          <button type="button" className="nxr-btn" onClick={onBack}>
-            <ArrowLeft aria-hidden /> กลับไปเลือกตัวละคร
-          </button>
-          <span className="nxpb-clock"><i aria-hidden="true" /><BoardClock /></span>
+          {!tv && (
+            <button type="button" className="nxr-btn" onClick={onBack}>
+              <ArrowLeft aria-hidden /> เลือกตัวละคร
+            </button>
+          )}
+          <span className="nxpb-who">
+            <button type="button" className="nxr-btn" onClick={() => switchTo(prev.id)} disabled={employees.length < 2} aria-label={`ก่อนหน้า: ${prev.fullName}`}>
+              <ChevronLeft aria-hidden />
+            </button>
+            <span className="cnt">{String(idx + 1).padStart(2, "0")} / {String(employees.length).padStart(2, "0")}</span>
+            <button type="button" className="nxr-btn" onClick={() => switchTo(following.id)} disabled={employees.length < 2} aria-label={`ถัดไป: ${following.fullName}`}>
+              <ChevronRight aria-hidden />
+            </button>
+          </span>
+          {tv && employees.length > 1 && (
+            <button
+              type="button"
+              className="nxr-btn nxpb-auto"
+              aria-pressed={autoRotate}
+              aria-label={autoRotate ? "หยุดหมุนคนอัตโนมัติ" : "เริ่มหมุนคนอัตโนมัติ"}
+              onClick={() => setRotatePref(autoRotate ? "off" : "on")}
+            >
+              {autoRotate ? <><Pause aria-hidden /> หมุนทุก {TV_ROTATE_MS / 1000} วิ</> : <><Play aria-hidden /> หยุดหมุนอยู่</>}
+            </button>
+          )}
+          <span className="nxpb-away">
+            <Tag tone={away.length ? "warn" : "ok"}>ลาวันนี้</Tag>
+            {away.length ? away.map((x) => x.fullName).join(" · ") : "ไม่มีใครลา — ทีมครบ"}
+          </span>
           <span className="nxpb-sp" />
+          <span className="nxpb-clock"><i aria-hidden="true" /><BoardClock /></span>
           <ModeToggle mode={mode} setMode={setMode} />
           <FullscreenButton />
-          <div className="nxr-selw nxpb-year">
-            <select aria-label="ปี" value={String(year)} onChange={(e) => changeYear(Number(e.target.value))}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
+          {!tv && (
+            <div className="nxr-selw nxpb-year">
+              <select aria-label="ปี" value={String(year)} onChange={(e) => changeYear(Number(e.target.value))}>
+                {years.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+          )}
         </div>
 
-        {/* ── ตัวสลับคน + ชื่อ ── */}
-        <div className="nxpb-pager">
-          <button type="button" className="nxr-btn" onClick={() => switchTo(prev.id)} disabled={employees.length < 2} aria-label={`ก่อนหน้า: ${prev.fullName}`}>
-            <ChevronLeft aria-hidden />
-          </button>
-          <div className="mid" aria-live="polite">
-            <h2>{me.fullName}</h2>
-            <span className="cnt">{String(idx + 1).padStart(2, "0")} / {String(employees.length).padStart(2, "0")}</span>
-            <Tag tone={meAway ? "warn" : "ok"}>{meAway ? "ลาอยู่วันนี้" : "ว่าง พร้อมทำงาน"}</Tag>
-            <p>{me.jobTitle ?? me.departmentName ?? ""}{me.jobTitle && me.departmentName ? ` · ${me.departmentName}` : ""}</p>
-          </div>
-          <button type="button" className="nxr-btn" onClick={() => switchTo(following.id)} disabled={employees.length < 2} aria-label={`ถัดไป: ${following.fullName}`}>
-            <ChevronRight aria-hidden />
-          </button>
-        </div>
-
-        {/* ── Today strip ── */}
-        <div className="nxpb-today">
-          <Tag tone={away.length ? "warn" : "ok"}>ลาวันนี้</Tag>
-          <span>{away.length ? away.map((x) => x.fullName).join(" · ") : "ไม่มีใครลา — ทีมครบ"}</span>
-        </div>
-
-        {/* ── คลิป + คะแนน/อันดับ ── */}
-        <div className="nxpb-top">
+        {/* ── การ์ดหลัก: คลิป | ชื่อ ดาว LEVEL · EXP · เรดาร์ + ค่าสถานะ ── */}
+        <section className="nx-card nx-still nxpb-hero">
+          {tv && employees.length > 1 && (
+            <i key={me.id} className={autoRotate ? "nxpb-rot" : "nxpb-rot paused"} style={{ "--dur": `${TV_ROTATE_MS}ms` } as React.CSSProperties} aria-hidden="true" />
+          )}
           <ProfileClip
             employee={me}
-            canEdit={canEdit}
+            canEdit={editable}
             replaySignal={replaySignal}
             onUploaded={(previewUrl) => {
               setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
@@ -236,80 +270,90 @@ export function PerformanceBoard({
             }}
           />
 
-          <section className="nx-card nx-still nxpb-rank">
-            <div className="nxpb-score">
-              <div className="big">
-                <b>{reducedMotion ? scoreBreak.total : scoreShown}</b>
-                <span>/ 100</span>
-              </div>
-              <div className="gr">
-                {rated ? grade : "ยังไม่จัดอันดับ"}
-                <small>
-                  {!rated ? "ยังไม่ได้ประเมินทักษะ — ให้ระดับทักษะเพื่อเริ่มจัดอันดับ" : next ? `อีก ${next.points} คะแนนถึง ${next.grade}` : "อยู่ขั้นสูงสุดแล้ว"}
-                </small>
-              </div>
-            </div>
-
-            <div className="nxpb-ladder" role="img" aria-label={`บันไดอันดับ คะแนน ${scoreBreak.total} จาก 100${rated ? ` ขั้น ${grade}` : " ยังไม่จัดอันดับ"}`}>
-              {rankLadder(scoreBreak.total).map((s) => (
-                <div key={s.grade} className={rated && s.active ? "on" : undefined}>
-                  <i style={{ "--p": s.fill } as React.CSSProperties} />
-                  <span><b>{s.grade}</b><small>{s.range}</small></span>
+          <div className="nxpb-sheet">
+            <div className="nxpb-head">
+              <div>
+                {/* แยกคำให้ตัดบรรทัดที่ช่องว่างเท่านั้น — ชื่อไทยไม่มีช่องว่างในคำ เบราว์เซอร์ตัดกลางนามสกุลได้ */}
+                <h2 aria-live="polite">{nameWords.map((w, i) => <span key={i} className="w">{w}{i < nameWords.length - 1 ? " " : ""}</span>)}</h2>
+                <div className="rl">
+                  <span>{me.jobTitle ?? me.departmentName ?? ""}{me.jobTitle && me.departmentName ? ` · ${me.departmentName}` : ""}</span>
+                  <Tag tone={meAway ? "warn" : "ok"}>{meAway ? "ลาอยู่วันนี้" : "ว่าง พร้อมทำงาน"}</Tag>
                 </div>
-              ))}
+              </div>
+              <div className="nxpb-badges">
+                <ServiceStars ratings={me.ratings} closedCount={me.ratableClosedCount} />
+                <div className="nxpb-lv">
+                  <span className="k">LEVEL</span>
+                  <span className="v"><b>{reducedMotion ? scoreBreak.total : scoreShown}</b><span>/ 100</span></span>
+                  {rated ? <span className="g">{grade}</span> : <span className="g un">ยังไม่จัดอันดับ</span>}
+                </div>
+              </div>
             </div>
 
-            <div className="nxpb-parts">
-              <div><span>ทักษะ (70)</span><b>{scoreBreak.skillPart} / 70</b><i style={{ "--p": scoreBreak.skillPart / 70 } as React.CSSProperties} /></div>
-              <div><span>วินัยการลา (30)</span><b>{scoreBreak.attendancePart} / 30</b><i style={{ "--p": scoreBreak.attendancePart / 30 } as React.CSSProperties} /></div>
+            {/* แถบ EXP — บันไดอันดับยุบเป็นแถบเดียว ขีดแบ่งตามเกณฑ์จริงใน GRADE_THRESHOLDS */}
+            <div className={rated ? "nxpb-exp" : "nxpb-exp un"}>
+              <div
+                className="track"
+                style={{ "--p": scoreBreak.total / 100 } as React.CSSProperties}
+                role="img"
+                aria-label={`คะแนน ${scoreBreak.total} จาก 100${rated ? ` ขั้น ${grade}` : " ยังไม่จัดอันดับ"}`}
+              >
+                {RANK_MARKS.slice(1).map((t) => <i key={t.grade} style={{ left: `${t.min}%` }} />)}
+              </div>
+              <div className="marks" aria-hidden="true">
+                {RANK_MARKS.map((t) => (
+                  <span key={t.grade} style={{ left: `${t.min}%` }} className={rated && t.grade === grade ? "on" : undefined}>{t.grade}</span>
+                ))}
+              </div>
+              <div className="cap">
+                <span>
+                  {!rated ? "ยังไม่จัดอันดับ — ให้ระดับทักษะเพื่อเริ่มจัดอันดับ" : next ? <>อีก <b>{next.points} คะแนน</b> ถึง {next.grade}</> : "อยู่ขั้นสูงสุดแล้ว"}
+                </span>
+                <span className="parts">
+                  ทักษะ {scoreBreak.skillPart}/70 · วินัยการลา {scoreBreak.attendancePart}/30
+                  {scoreBreak.unplannedDays ? ` · ลาไม่ล่วงหน้า ${scoreBreak.unplannedDays} วัน` : ""}
+                </span>
+              </div>
             </div>
-            <p className="note">
-              {scoreBreak.unplannedDays ? `ลาไม่ล่วงหน้า ${scoreBreak.unplannedDays} วันในปีนี้` : "ไม่มีการลาแบบไม่แจ้งล่วงหน้า"}
-            </p>
-          </section>
-        </div>
 
-        {/* ── คะแนนจากผู้แจ้ง (แสดงอย่างเดียว ไม่นับในคะแนนรวมด้านบน) ── */}
-        <SatisfactionCard key={me.id} ratings={me.ratings} closedCount={me.ratableClosedCount} year={year} />
+            <div className="nxpb-stat">
+              <SkillRadar
+                data={skills.map((s) => ({ key: s.key, label: s.label, level: me.skillLevels[s.id] ?? 0 }))}
+                rated={rated}
+                emptyHint={editable ? "กด + ที่ค่าสถานะด้านข้าง" : "ผู้มีสิทธิ์ยังไม่ได้ให้ระดับ"}
+              />
+              <SkillEditor
+                rated={rated}
+                skills={skills}
+                employee={me}
+                canEdit={editable}
+                onAdd={() => setSkillDialog({ open: true, skill: null })}
+                onRename={(s) => setSkillDialog({ open: true, skill: s })}
+                onDelete={async (skillId) => {
+                  if (!(await confirm({ title: "ลบทักษะนี้?", description: "ข้อมูลระดับทักษะของทุกคนในรายการนี้จะหายไปด้วย" }))) return;
+                  const res = await deleteSkill(skillId);
+                  if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
+                  setSkills((cur) => cur.filter((s) => s.id !== skillId));
+                }}
+                onLevelChange={async (skillId, level) => {
+                  const prevLevel = me.skillLevels[skillId];
+                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: level } } : e)));
+                  const res = await setSkillLevel({ employeeId: me.id, skillId, level });
+                  if (!res.ok) {
+                    toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+                    // เดิมค้างค่าที่บันทึกไม่สำเร็จไว้บนจอ — ต้อง revert กลับค่าจริงไม่งั้นคะแนนที่โชว์ไม่ตรงกับ DB
+                    setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: prevLevel } } : e)));
+                  }
+                }}
+              />
+            </div>
+          </div>
+        </section>
 
-        {/* ── ทักษะ + เรดาร์ ── */}
-        <div className="nxpb-mid">
-          <section className="nx-card nx-still nxpb-card">
-            <SkillEditor
-              unrated={!rated}
-              skills={skills}
-              employee={me}
-              canEdit={canEdit}
-              onAdd={() => setSkillDialog({ open: true, skill: null })}
-              onRename={(s) => setSkillDialog({ open: true, skill: s })}
-              onDelete={async (skillId) => {
-                if (!(await confirm({ title: "ลบทักษะนี้?", description: "ข้อมูลระดับทักษะของทุกคนในรายการนี้จะหายไปด้วย" }))) return;
-                const res = await deleteSkill(skillId);
-                if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
-                setSkills((cur) => cur.filter((s) => s.id !== skillId));
-              }}
-              onLevelChange={async (skillId, level) => {
-                const prevLevel = me.skillLevels[skillId];
-                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: level } } : e)));
-                const res = await setSkillLevel({ employeeId: me.id, skillId, level });
-                if (!res.ok) {
-                  toast.error(res.error ?? "บันทึกไม่สำเร็จ");
-                  // เดิมค้างค่าที่บันทึกไม่สำเร็จไว้บนจอ — ต้อง revert กลับค่าจริงไม่งั้นคะแนนที่โชว์ไม่ตรงกับ DB
-                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, skillLevels: { ...e.skillLevels, [skillId]: prevLevel } } : e)));
-                }
-              }}
-            />
-          </section>
-          <section className="nx-card nx-still nxpb-card">
-            <h2>รูปทรงทักษะ</h2>
-            <SkillRadar data={skills.map((s) => ({ key: s.key, label: s.label, level: me.skillLevels[s.id] ?? 0 }))} />
-          </section>
-        </div>
-
-        {/* ── โควตาวันลา: 4 แถบ กดเพื่อกรองเส้นเวลาและประวัติ ── */}
+        {/* ── วันลาคงเหลือ 4 ช่อง: กดเพื่อกรองเส้นเวลาและประวัติ ── */}
         <section className="nx-card nx-still nxpb-card">
-          <h2><span>โควตาวันลา {year} <small>กดแถวเพื่อกรองเส้นเวลาและประวัติ</small></span></h2>
-          <div className="nxpb-quota" role="group" aria-label="โควตาวันลา">
+          <h2><span>วันลาคงเหลือ {year} <small>กดช่องเพื่อกรองประวัติด้านล่าง</small></span></h2>
+          <div className="nxpb-res" role="group" aria-label="โควตาวันลา">
             {LEAVE_TYPES.map((type) => {
               const quota = leaveQuotas[type];
               const used = usedDays(me.leaveEntries, type, year);
@@ -320,7 +364,6 @@ export function PerformanceBoard({
                 <button
                   key={type}
                   type="button"
-                  className="nxpb-q"
                   aria-pressed={on}
                   style={{ "--p": quota > 0 ? Math.min(1, used / quota) : 0, "--c": LEAVE_TYPE_COLOR[type] } as React.CSSProperties}
                   onClick={() => {
@@ -329,33 +372,38 @@ export function PerformanceBoard({
                     updateUrl({ filter: nextFilter });
                   }}
                 >
-                  <span className="k">{LEAVE_LABELS[type]}</span>
+                  <span className="k">{LEAVE_LABELS[type]}<i aria-hidden="true" /></span>
+                  <span className="n">{left >= 0 ? left : `เกิน ${-left}`}<small>/ {quota} วัน</small></span>
                   <span className="bar" aria-hidden="true" />
-                  <span className="n">
-                    <b>{left >= 0 ? left : `เกิน ${-left}`}</b> {left >= 0 ? "วันคงเหลือ" : "วัน"} · ใช้ {used}/{quota} · {count} ครั้ง
-                  </span>
+                  <span className="u">ใช้ {used} · {count} ครั้ง</span>
                 </button>
               );
             })}
           </div>
         </section>
 
-        {/* ── เส้นเวลา + ประวัติการลา ── */}
-        <section className="nx-card nx-still nxpb-card">
-          <LeaveLog
-            entries={me.leaveEntries}
-            year={year}
-            filter={filter}
-            canEdit={canEdit}
-            onAdd={() => setLeaveDialogOpen(true)}
-            onDelete={async (id) => {
-              if (!(await confirm({ title: "ลบบันทึกการลานี้?", description: "โควตาวันลาคงเหลือจะถูกคำนวณใหม่" }))) return;
-              const res = await deleteLeaveEntry(id);
-              if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
-              setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, leaveEntries: e.leaveEntries.filter((x) => x.id !== id) } : e)));
-            }}
-          />
-        </section>
+        {/* ── ประวัติการลา + ความพึงพอใจ (รายการเต็ม) — โหมด TV ไม่แสดง ── */}
+        {!tv && (
+          <div className="nxpb-low">
+            <section className="nx-card nx-still nxpb-card">
+              <LeaveLog
+                entries={me.leaveEntries}
+                year={year}
+                filter={filter}
+                canEdit={editable}
+                onAdd={() => setLeaveDialogOpen(true)}
+                onDelete={async (id) => {
+                  if (!(await confirm({ title: "ลบบันทึกการลานี้?", description: "โควตาวันลาคงเหลือจะถูกคำนวณใหม่" }))) return;
+                  const res = await deleteLeaveEntry(id);
+                  if (!res.ok) { toast.error(res.error ?? "ลบไม่สำเร็จ"); return; }
+                  setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, leaveEntries: e.leaveEntries.filter((x) => x.id !== id) } : e)));
+                }}
+              />
+            </section>
+            {/* คะแนนจากผู้แจ้ง (แสดงอย่างเดียว ไม่นับในคะแนนรวมด้านบน) */}
+            <SatisfactionCard key={me.id} ratings={me.ratings} closedCount={me.ratableClosedCount} year={year} />
+          </div>
+        )}
 
       <AddLeaveDialog
         open={leaveDialogOpen}

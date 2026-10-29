@@ -12,6 +12,38 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString("th-TH", { day:
 const hrefOf = (r: RatingRow) => (r.kind === "design" ? `/design/${r.id}` : `/repairs/requests/${r.id}`);
 
 /**
+ * ช่องดาวจากผู้แจ้ง บนการ์ดหลักคู่กับ LEVEL (docs/mockups/performance-status-a.html, ผู้ใช้ขอ 2569-10-29 ให้เห็นชัดว่าใครได้คะแนนเยอะ)
+ * แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม/เกรด — ตัวเลขชุดเดียวกับการ์ดด้านล่าง (summarizeRatings)
+ */
+export function ServiceStars({ ratings, closedCount }: { ratings: RatingRow[]; closedCount: number }) {
+  const s = summarizeRatings(ratings, closedCount);
+  if (s.average == null) {
+    return (
+      <div className="nxpb-star none">
+        <span className="k">★ ผู้แจ้งให้คะแนน</span>
+        <span className="v"><b>—</b></span>
+        <span className="c">ยังไม่มีคะแนน{closedCount ? ` · ปิดงานแล้ว ${closedCount} งาน` : ""}</span>
+      </div>
+    );
+  }
+  const full = Math.round(s.average);
+  return (
+    <div className="nxpb-star" role="img" aria-label={`ผู้แจ้งให้คะแนนเฉลี่ย ${s.average.toFixed(1)} จาก 5 ดาว จาก ${s.count} คะแนน`}>
+      <span className="k">★ ผู้แจ้งให้คะแนน</span>
+      <span className="v">
+        <b>{s.average.toFixed(1)}</b>
+        <span>{"★".repeat(full)}<s>{"★".repeat(5 - full)}</s></span>
+      </span>
+      <span className="c">
+        จาก {s.count} คะแนน
+        {s.responseRate != null ? ` · ${Math.round(s.responseRate * 100)}% ของงานที่ปิด` : ""}
+        {s.count < FEW_RATINGS && <> · <em>ยังน้อย</em></>}
+      </span>
+    </div>
+  );
+}
+
+/**
  * การ์ด "ความพึงพอใจจากผู้แจ้ง" ในหน้าสถานะของ /performance (แบบ A — docs/mockups/performance-rating.html)
  * แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม/เกรด (ผู้ใช้ตัดสิน 2569-10-28) · สรุปจาก summarizeRatings() เท่านั้น
  * ผู้เรียกใส่ key={employeeId} ให้ตัวกรองช่องรับงานล้างเองเมื่อสลับคน

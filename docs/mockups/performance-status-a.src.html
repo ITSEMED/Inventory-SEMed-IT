@@ -1,0 +1,351 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Performance — หน้าสถานะแบบ "หน้าจอสถานะตัวละคร" (แบบ A)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup แบบ A (2569-10-29) — /performance?employee=<id> หน้าสถานะ จัดใหม่เป็น "หน้าจอสถานะตัวละคร"
+   ผู้ใช้ขอ: เอากราฟทักษะขึ้นบน ดูง่ายเหมือนสเตตัสตัวละครในเกม · จัดว่าอะไรใหญ่/เล็ก
+   ใหญ่: ชื่อ · เลเวล (คะแนนรวม + ขั้น) · เรดาร์ · ค่าสถานะทักษะ
+   กลาง: แถบ EXP ไปขั้นถัดไป (บันไดอันดับเดิมยุบเป็นแถบเดียว) · ทรัพยากรวันลา 4 ช่อง
+   เล็ก: นาฬิกา ลำดับคน ลาวันนี้ (ย้ายเข้าแถบเครื่องมือ) · ส่วนประกอบคะแนน (ทักษะ/70 · วินัย/30) · หมายเหตุ
+   ฟังก์ชันเดิมครบ: สลับคน ‹ › + ลูกศร · − + ต่อทักษะ · แก้ชื่อ/ลบ/เพิ่มทักษะ (ย้ายเข้าโหมด "จัดการทักษะ") · กรองวันลา · ปี · Desk/TV · เต็มจอ · คลิป */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/performance/nx-performance.css__*/
+
+/* ---------- ของใหม่: หน้าจอสถานะ ---------- */
+.nasx .nxpb .nxr-btn { min-height: 44px; }
+.nxpb-bar .nxpb-who { display: inline-flex; align-items: center; gap: 4px; }
+.nasx .nxpb-who .nxr-btn { width: 44px; min-width: 44px; padding: 0; border-radius: 50%; }
+.nxpb-who .cnt { min-width: 64px; text-align: center; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxpb-bar .nxpb-away { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--nx-soft); }
+
+/* HERO: คลิป | หัวสถานะ (ชื่อ เลเวล EXP) / เรดาร์ + ค่าสถานะ */
+/* กรอบคลิปสูงเต็มการ์ด (ยืดตามความสูงของฝั่งขวา) — คลิปจริงเป็นแนวตั้ง 9:16 ใช้ object-fit: cover */
+.nxpb-hero { position: relative; display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 22px 28px; padding: 24px; align-items: stretch; overflow: hidden; }
+.nxpb-hero > .nxpb-fig { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+.nxpb-hero .nxpb-frame { aspect-ratio: auto; height: 100%; min-height: 440px; }
+.nxpb-hero .nxpb-frame .ini { font-size: 88px; padding-top: 0; }
+.nxpb-hero .nxpb-tools { margin-top: 0; }
+
+/* ---------- โหมด TV: จอติดผนัง ดูจากไกล — ดูอย่างเดียว ตัวใหญ่ หมุนคนอัตโนมัติ ---------- */
+.nxpb-st[data-mode="tv"] { --nxpb-fs: 1.4; gap: 16px; }
+.nxpb-st[data-mode="tv"] .nxpb-hero { min-height: calc(100vh - 150px); grid-template-columns: minmax(300px, 30%) minmax(0, 1fr); padding: 32px; }
+.nxpb-st[data-mode="tv"] .nxpb-hero .nxpb-frame { min-height: 0; }
+.nxpb-st[data-mode="tv"] .nxpb-sheet { align-content: space-between; gap: 28px; }
+.nxpb-st[data-mode="tv"] .nxpb-head .rl { font-size: 20px; }
+.nxpb-st[data-mode="tv"] .nxpb-lv .k, .nxpb-st[data-mode="tv"] .nxpb-lv .v span { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-exp .track { height: 20px; }
+.nxpb-st[data-mode="tv"] .nxpb-exp .marks { height: 24px; font-size: 17px; }
+.nxpb-st[data-mode="tv"] .nxpb-exp .cap, .nxpb-st[data-mode="tv"] .nxpb-exp .cap .parts { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-stat { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px 56px; }
+.nxpb-st[data-mode="tv"] .nxdm-tag, .nxpb-st[data-mode="tv"] .nxpb-star .k, .nxpb-st[data-mode="tv"] .nxpb-st-row.top .nm::after { font-size: 17px; }
+.nxpb-st[data-mode="tv"] .nxpb-star .c { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-card > h2 { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-card > h2 small { display: none; }
+.nxpb-st[data-mode="tv"] .nxpb-rd { max-width: 500px; }
+.nxpb-st[data-mode="tv"] .nxpb-rd text { font-size: 16px; }
+.nxpb-st[data-mode="tv"] .nxpb-stats > h3 { font-size: 17px; }
+.nxpb-st[data-mode="tv"] .nxpb-st-row { min-height: 62px; }
+.nxpb-st[data-mode="tv"] .nxpb-st-row .nm, .nxpb-st[data-mode="tv"] .nxpb-st-row .lv { font-size: 22px; }
+.nxpb-st[data-mode="tv"] .nxpb-pips { gap: 6px; }
+.nxpb-st[data-mode="tv"] .nxpb-pips i { width: 34px; height: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-res .n { font-size: 46px; }
+.nxpb-st[data-mode="tv"] .nxpb-res .k, .nxpb-st[data-mode="tv"] .nxpb-res .u { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-bar .nxpb-away, .nxpb-st[data-mode="tv"] .nxpb-clock { font-size: 18px; }
+.nxpb-st[data-mode="tv"] .nxpb-who .cnt { font-size: 17px; }
+/* แถบเวลาหมุนไปคนถัดไป — เส้นบางบนขอบการ์ด */
+.nxpb-rot { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--nx-text); transform-origin: left; animation: nxpb-rot var(--dur, 15s) linear both; opacity: .7; }
+.nxpb-rot.paused { animation-play-state: paused; }
+@keyframes nxpb-rot { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.nasx .nxpb-auto[aria-pressed="true"] { border-color: var(--nx-text); }
+.nxpb-auto svg { width: 16px; height: 16px; }
+.nxpb-sheet { display: grid; gap: 20px; min-width: 0; }
+.nxpb-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: end; }
+.nxpb-head h2 { margin: 0; font-size: calc(40px * var(--nxpb-fs)); font-weight: 300; line-height: 1.1; letter-spacing: -0.015em; overflow-wrap: break-word; color: var(--nx-text); }
+.nxpb-head h2 .w { display: inline-block; }
+.nxpb-head .rl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; font-size: calc(14.5px * var(--nxpb-fs)); color: var(--nx-soft); }
+.nxpb-lv { display: grid; justify-items: end; text-align: right; }
+.nxpb-lv .k { font-family: var(--nx-mono); font-size: 13px; letter-spacing: .12em; color: var(--nx-muted); }
+.nxpb-lv .v { display: flex; align-items: baseline; gap: 6px; }
+.nxpb-lv .v b { font-size: calc(72px * var(--nxpb-fs)); font-weight: 200; line-height: .95; letter-spacing: -0.03em; }
+.nxpb-lv .v span { font-family: var(--nx-mono); font-size: 14px; color: var(--nx-muted); }
+.nxpb-lv .g { font-size: calc(18px * var(--nxpb-fs)); font-weight: 500; letter-spacing: .1em; }
+.nxpb-lv .g.un { font-size: 15px; letter-spacing: 0; font-weight: 400; color: var(--nx-info); }
+
+/* ช่องดาวจากผู้แจ้ง คู่กับ LEVEL — แสดงอย่างเดียว ไม่นับในคะแนนรวม (ผู้ใช้ตัดสิน 2569-10-28) */
+.nxpb-badges { display: flex; align-items: flex-end; gap: 28px; }
+.nxpb-star { display: grid; justify-items: end; text-align: right; padding-right: 28px; border-right: 1px solid var(--nx-line); }
+.nxpb-star .k { font-size: 13px; color: var(--nx-muted); }
+.nxpb-star .v { display: flex; align-items: baseline; gap: 8px; color: var(--nx-warn); }
+.nxpb-star .v b { font-size: calc(72px * var(--nxpb-fs)); font-weight: 200; line-height: .95; letter-spacing: -0.03em; }
+.nxpb-star .v span { font-size: calc(22px * var(--nxpb-fs)); letter-spacing: 2px; }
+.nxpb-star .v span s { text-decoration: none; color: rgb(var(--nx-w) / 0.18); }
+.nxpb-star .c { font-size: calc(13.5px * var(--nxpb-fs)); color: var(--nx-soft); }
+.nxpb-star .c em { font-style: normal; color: var(--nx-warn); }
+.nxpb-star.none .v { color: var(--nx-muted); }
+.nxpb-star.none .v b { font-size: calc(40px * var(--nxpb-fs)); }
+
+/* แถบ EXP — บันไดอันดับ 4 ขั้นยุบเป็นแถบเดียว ขีดแบ่งตามเกณฑ์จริง 62 · 78 · 90 */
+.nxpb-exp { display: grid; gap: 8px; }
+.nxpb-exp .track { position: relative; height: 14px; border-radius: 4px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxpb-exp.un .track::after { opacity: .45; }
+.nxpb-exp .track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.nxpb-exp .track i { position: absolute; top: 0; bottom: 0; z-index: 1; width: 2px; background: var(--nx-surface); }
+.nxpb-exp .marks { position: relative; height: 18px; font-size: 13px; color: var(--nx-muted); }
+.nxpb-exp .marks span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
+.nxpb-exp .marks span:first-child { translate: 0 0; }
+.nxpb-exp .marks span.on { color: var(--nx-text); font-weight: 500; }
+.nxpb-exp .cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-exp .cap b { font-weight: 500; color: var(--nx-text); }
+.nxpb-exp .cap .parts { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+
+/* เรดาร์ + ค่าสถานะ */
+.nxpb-stat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 28px; align-items: center; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxpb-rd { position: relative; width: 100%; max-width: 400px; justify-self: center; }
+.nxpb-rd svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nxpb-rd .g { fill: none; stroke: var(--nx-line-hi); stroke-width: 1; }
+.nxpb-rd .ax { stroke: var(--nx-line); stroke-width: 1; }
+.nxpb-rd .a { fill: color-mix(in srgb, var(--nx-fill-b) 26%, transparent); stroke: var(--nx-text); stroke-width: 2; stroke-linejoin: round; }
+.nxpb-rd .a.empty { fill: none; stroke: var(--nx-line-hi); stroke-dasharray: 4 5; }
+.nxpb-rd .dot { fill: var(--nx-text); }
+.nxpb-rd text { fill: var(--nx-soft); font-size: 13px; font-family: inherit; }
+.nxpb-rd text.top { fill: var(--nx-text); font-weight: 600; }
+.nxpb-rd text b, .nxpb-rd tspan.n { font-family: var(--nx-mono); fill: var(--nx-muted); }
+.nxpb-rd .msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; font-size: 13.5px; color: var(--nx-soft); pointer-events: none; }
+.nxpb-rd .msg b { font-size: 15px; font-weight: 500; color: var(--nx-info); }
+
+.nxpb-stats { display: grid; gap: 2px; min-width: 0; }
+.nxpb-stats > h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin: 0 0 6px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nasx .nxpb-stats > h3 .nxr-btn { font-weight: 400; }
+.nxpb-st-row { display: grid; grid-template-columns: minmax(84px, 1fr) auto auto; gap: 4px 12px; align-items: center; min-height: 48px; border-top: 1px solid var(--nx-line); }
+.nxpb-st-row:first-of-type { border-top: 0; }
+.nxpb-st-row .nm { font-size: calc(15px * var(--nxpb-fs)); color: var(--nx-text); overflow-wrap: anywhere; }
+.nxpb-st-row.top .nm::after { content: "เด่น"; margin-left: 8px; font-size: 13px; color: var(--nx-ok); }
+.nxpb-pips { display: inline-flex; gap: 4px; }
+.nxpb-pips i { width: 22px; height: 12px; border-radius: 3px; background: rgb(var(--nx-w) / 0.1); }
+.nxpb-pips i.on { background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); }
+.nxpb-st-row .lv { min-width: 30px; text-align: right; font-family: var(--nx-mono); font-size: calc(15px * var(--nxpb-fs)); color: var(--nx-text); }
+.nxpb-st-row .ed { display: inline-flex; align-items: center; gap: 4px; }
+.nasx .nxpb-st-row .ed .nxr-btn { width: 44px; min-width: 44px; padding: 0; border-radius: 50%; }
+.nasx .nxpb-st-row .ed .nxr-btn:disabled { opacity: .35; }
+.nxpb-st-row .ed svg { width: 16px; height: 16px; }
+.nxpb-manage { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+
+/* ทรัพยากรวันลา 4 ช่อง (เดิมเป็น 4 แถวยาว) — กดกรองได้เหมือนเดิม */
+.nxpb-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.nasx .nxpb-res button { display: grid; gap: 8px; min-height: 96px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); text-align: left; background: rgb(var(--nx-w) / 0.02); }
+.nasx .nxpb-res button:hover { background: rgb(var(--nx-w) / 0.05); }
+.nasx .nxpb-res button[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxpb-res .k { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--nx-soft); }
+.nxpb-res .k i { width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--c); }
+.nxpb-res .n { font-size: calc(30px * var(--nxpb-fs)); font-weight: 200; line-height: 1; color: var(--nx-text); }
+.nxpb-res .n small { margin-left: 6px; font-size: 13px; font-family: var(--nx-mono); color: var(--nx-muted); }
+.nxpb-res .bar { display: block; height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxpb-res .bar::after { content: ""; display: block; height: 100%; background: var(--c); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.nxpb-res .u { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+
+.nxpb-low { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+@container nxr (max-width: 1100px) {
+  .nxpb-hero { grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); }
+  .nxpb-hero > .nxpb-fig { align-self: start; }
+  .nxpb-hero .nxpb-frame { height: auto; min-height: 0; aspect-ratio: 9 / 16; }
+  .nxpb-head { grid-template-columns: minmax(0, 1fr); }
+  .nxpb-badges { justify-content: flex-start; }
+  .nxpb-star, .nxpb-lv { justify-items: start; text-align: left; }
+  .nxpb-stat { grid-template-columns: minmax(0, 1fr); }
+  .nxpb-rd { max-width: 380px; }
+  .nxpb-low { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 760px) {
+  .nxpb-hero { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .nxpb-hero > .nxpb-fig { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: end; }
+  .nxpb-hero .nxpb-tools { margin-top: 0; }
+  .nxpb-hero .nxpb-frame { aspect-ratio: 3 / 4; }
+  .nxpb-hero .nxpb-frame .ini { font-size: 40px; }
+  .nxpb-head { grid-template-columns: minmax(0, 1fr); }
+  .nxpb-lv { justify-items: start; text-align: left; }
+  .nxpb-res { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxpb-bar .nxpb-sp { display: none; }
+}
+@container nxr (max-width: 440px) {
+  .nxpb-head h2 { font-size: calc(30px * var(--nxpb-fs)); }
+  .nxpb-lv .v b, .nxpb-star .v b { font-size: calc(52px * var(--nxpb-fs)); }
+  .nxpb-badges { gap: 18px; }
+  .nxpb-star { padding-right: 18px; }
+  .nxpb-star .v span { font-size: 16px; letter-spacing: 1px; }
+  .nxpb-st-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxpb-st-row .nxpb-pips { grid-column: 1 / -1; grid-row: 2; padding-bottom: 8px; }
+  .nxpb-pips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .nxpb-pips i { width: auto; }
+  .nxpb-exp .marks span:not(.on):not(:first-child) { visibility: hidden; }
+  .nxpb-res .n { font-size: 26px; }
+  .nxpb-rd text { font-size: 17px; }
+}
+
+/* ---------- กรอบ mockup ---------- */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 86ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-ctl button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.mk-ph { display: grid; place-items: center; min-height: 160px; border: 1px dashed var(--nx-line-hi); border-radius: 18px; color: var(--nx-muted); font-size: 13.5px; text-align: center; padding: 16px; }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A · หน้าจอสถานะตัวละคร (รอบ 2)</b> — เพิ่มช่อง <b>★ ดาวจากผู้แจ้ง</b> คู่กับ LEVEL (แสดงอย่างเดียว ไม่นับในเลเวล) · กรอบคลิปสูงเต็มการ์ด · <b>กด TV</b> = ดูอย่างเดียว ตัวใหญ่ เต็มจอ หมุนคนอัตโนมัติ (ใน mockup สลับทุก 8 วิ ระหว่างข้อมูล 2 ชุด) · ชื่อ เลเวล เรดาร์ และค่าสถานะทักษะขึ้นมาอยู่บนสุดในการ์ดเดียว · บันไดอันดับยุบเป็นแถบ EXP · วันลาเป็น 4 ช่องทรัพยากร · ความพึงพอใจกับประวัติการลาลงไปด้านล่าง · <b>“ข้อมูลจริง”</b> = ปรเมศวร์ (id 71) จากฐานข้อมูลจริง อ่านอย่างเดียว — ยังไม่ประเมินทักษะ ไม่มีบันทึกการลา · <b>“ตัวอย่างประเมินแล้ว”</b> เป็นตัวเลขสมมติ · กรอบเส้นประคือส่วนเดิมที่ย้ายตำแหน่งเฉยๆ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูล" id="st"></div>
+      <div class="nx-seg" role="group" aria-label="สิทธิ์" id="pm"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div><div class="nasx nxr-bg" id="host"></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),back:I('<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'),minus:I('<path d="M5 12h14"/>'),plus:I('<path d="M5 12h14M12 5v14"/>'),x:I('<path d="M18 6 6 18M6 6l12 12"/>'),full:I('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),pause:I('<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>'),play:I('<path d="m7 4 13 8-13 8z"/>'),gear:I('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')};
+const tag=(tone,t)=>'<span class="nxdm-tag '+(tone||"")+'"><i></i>'+t+'</span>';
+const toast=m=>{const d=document.createElement("div");d.textContent=m;d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:40;padding:12px 18px;border-radius:14px;background:var(--page-fg);color:var(--page-bg);font-size:14px;max-width:calc(100% - 32px)";document.body.append(d);setTimeout(()=>d.remove(),2400)};
+
+/* ทักษะจริง 7 ด้าน (performance_skills) · พนักงานจริง id 71 อ่านอย่างเดียว 2569-10-29 */
+const SKILLS=["Network","Coding","Website","Hardware","Software","Utility","Graphic"];
+const LEAVE=[["annual","ลาพักร้อน",6,"var(--nx-info)"],["personal","ลากิจ",5,"var(--nx-ok)"],["sick","ลาป่วย",30,"var(--nx-crit)"],["other","ลาส่วนตัว",10,"var(--nx-warn)"]];
+const GR=[[0,"DEVELOPING"],[62,"STANDARD"],[78,"ADVANCE"],[90,"MASTER"]];
+const STATES={
+  real:{name:"ปรเมศวร์ พันธ์เรืองฤทธิ์",ini:"ปพ",title:"เจ้าหน้าที่พัฒนาระบบ",dept:"เทคโนโลยีสารสนเทศ",lv:[0,0,0,0,0,0,0],used:{annual:0,personal:0,sick:0,other:0},cnt:{annual:0,personal:0,sick:0,other:0},unplanned:0,stars:[0,0,0,0,0],closed:3},
+  rated:{name:"ปรเมศวร์ พันธ์เรืองฤทธิ์",ini:"ปพ",title:"เจ้าหน้าที่พัฒนาระบบ",dept:"เทคโนโลยีสารสนเทศ",lv:[3,5,4,2,4,3,2],used:{annual:3,personal:1,sick:2,other:0},cnt:{annual:2,personal:1,sick:2,other:0},unplanned:2,stars:[16,4,2,1,0],closed:64}
+};
+let state="real",edit=true,manage=false,filter=null,mode="desk";
+let auto=true,timer=null;const ROT=8;
+const canEd=()=>edit&&mode!=="tv";
+
+function score(S){
+  const avg=S.lv.reduce((a,b)=>a+b,0)/(S.lv.length*5);
+  const sk=Math.round(avg*70),at=Math.round(Math.max(0,1-S.unplanned/8)*30);
+  return {sk,at,total:sk+at};
+}
+const gradeOf=t=>[...GR].reverse().find(g=>t>=g[0])[1];
+
+function radar(S,rated){
+  const n=SKILLS.length,cx=200,cy=190,r=128;
+  const pt=(i,k)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*r*k,cy+Math.sin(a)*r*k]};
+  let g="";
+  for(let k=1;k<=5;k++) g+='<polygon class="g" points="'+SKILLS.map((_,i)=>pt(i,k/5).join(",")).join(" ")+'"/>';
+  const ax=SKILLS.map((_,i)=>'<line class="ax" x1="'+cx+'" y1="'+cy+'" x2="'+pt(i,1)[0]+'" y2="'+pt(i,1)[1]+'"/>').join("");
+  const max=Math.max(...S.lv);
+  const shape=rated
+    ?'<polygon class="a" points="'+S.lv.map((v,i)=>pt(i,v/5).join(",")).join(" ")+'"/>'+S.lv.map((v,i)=>'<circle class="dot" r="3.5" cx="'+pt(i,v/5)[0]+'" cy="'+pt(i,v/5)[1]+'"/>').join("")
+    :"";
+  const lbl=SKILLS.map((s,i)=>{const [x,y]=pt(i,1.2);const anc=Math.abs(x-cx)<8?"middle":x>cx?"start":"end";const top=rated&&S.lv[i]===max;return '<text x="'+x+'" y="'+(y+4)+'" text-anchor="'+anc+'" class="'+(top?"top":"")+'">'+s+' <tspan class="n">'+S.lv[i]+'</tspan></text>'}).join("");
+  return '<div class="nxpb-rd" role="img" aria-label="รูปทรงทักษะ '+SKILLS.map((s,i)=>s+" "+S.lv[i]).join(", ")+'"><svg viewBox="0 0 400 370" aria-hidden="true">'+g+ax+shape+lbl+'</svg>'
+    +(rated?'':'<div class="msg"><b>ยังไม่ประเมิน</b><span>'+(canEd()?"กด + ที่ค่าสถานะด้านข้าง":"ผู้มีสิทธิ์ยังไม่ได้ให้ระดับ")+'</span></div>')+'</div>';
+}
+
+function stats(S,rated){
+  const max=Math.max(...S.lv);
+  return '<div class="nxpb-stats"><h3><span>ค่าสถานะ · ระดับ 0–5</span>'+(canEd()?'<button type="button" class="nxr-btn" data-manage aria-pressed="'+manage+'">'+ICON.gear+(manage?'เสร็จ':'จัดการทักษะ')+'</button>':'')+'</h3>'
+   +SKILLS.map((s,i)=>{const v=S.lv[i];
+     const pips='<span class="nxpb-pips" aria-hidden="true">'+[1,2,3,4,5].map(k=>'<i class="'+(k<=v?"on":"")+'"></i>').join("")+'</span>';
+     const ctl=canEd()
+       ?(manage
+          ?'<span class="ed"><button type="button" class="nxr-btn" style="width:auto;padding:0 14px;border-radius:999px" data-toast="เปิดหน้าต่างแก้ชื่อทักษะ '+s+'">แก้ชื่อ</button><button type="button" class="nxr-btn" aria-label="ลบทักษะ '+s+'" data-toast="ถามยืนยันก่อนลบทักษะ '+s+'">'+ICON.x+'</button></span>'
+          :'<span class="ed" role="group" aria-label="ระดับ '+s+'"><button type="button" class="nxr-btn" aria-label="ลดระดับ '+s+'" data-lv="'+i+'" data-d="-1" '+(v<=0?"disabled":"")+'>'+ICON.minus+'</button><b class="lv">'+v+'</b><button type="button" class="nxr-btn" aria-label="เพิ่มระดับ '+s+'" data-lv="'+i+'" data-d="1" '+(v>=5?"disabled":"")+'>'+ICON.plus+'</button></span>')
+       :'<b class="lv">'+v+'</b>';
+     return '<div class="nxpb-st-row'+(rated&&v===max?" top":"")+'"><span class="nm">'+s+'</span>'+pips+ctl+'</div>'}).join("")
+   +(canEd()&&manage?'<div class="nxpb-manage"><button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างเพิ่มทักษะ">'+ICON.plus+'เพิ่มทักษะ</button></div>':'')
+   +'</div>';
+}
+
+function exp(sc,rated){
+  const t=sc.total,g=gradeOf(t),nextG=GR.find(x=>x[0]>t);
+  return '<div class="nxpb-exp'+(rated?'':' un')+'"><div class="track" style="--p:'+(t/100)+'" role="img" aria-label="คะแนน '+t+' จาก 100">'+[62,78,90].map(m=>'<i style="left:'+m+'%"></i>').join("")+'</div>'
+   +'<div class="marks" aria-hidden="true">'+GR.map(x=>'<span style="left:'+x[0]+'%" class="'+(rated&&x[1]===g?"on":"")+'">'+x[1]+'</span>').join("")+'</div>'
+   +'<div class="cap"><span>'+(!rated?'ยังไม่จัดอันดับ — ให้ระดับทักษะเพื่อเริ่มจัดอันดับ':nextG?'อีก <b>'+(nextG[0]-t)+' คะแนน</b> ถึง '+nextG[1]:'อยู่ขั้นสูงสุดแล้ว')+'</span>'
+   +'<span class="parts">ทักษะ '+sc.sk+'/70 · วินัยการลา '+sc.at+'/30</span></div></div>';
+}
+
+function res(S){
+  return '<section class="nx-card nx-still nxpb-card"><h2><span>วันลาคงเหลือ 2026 <small>กดช่องเพื่อกรองประวัติด้านล่าง</small></span>'+(canEd()?'<button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างบันทึกการลา">'+ICON.plus+'บันทึกการลา</button>':'')+'</h2>'
+   +'<div class="nxpb-res" role="group" aria-label="โควตาวันลา">'+LEAVE.map(([k,l,q,c])=>{const u=S.used[k],left=q-u;
+     return '<button type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'" style="--c:'+c+';--p:'+(u/q)+'"><span class="k">'+l+'<i></i></span><span class="n">'+left+'<small>/ '+q+' วัน</small></span><span class="bar"></span><span class="u">ใช้ '+u+' · '+S.cnt[k]+' ครั้ง</span></button>'}).join("")
+   +'</div></section>';
+}
+
+function starBox(S){
+  const n=S.stars.reduce((a,b)=>a+b,0);
+  if(!n) return '<div class="nxpb-star none"><span class="k">★ ผู้แจ้งให้คะแนน</span><span class="v"><b>—</b></span><span class="c">ยังไม่มีคะแนน · ปิดงานแล้ว '+S.closed+' งาน</span></div>';
+  const avg=S.stars.reduce((a,c,i)=>a+c*(5-i),0)/n,full=Math.round(avg);
+  return '<div class="nxpb-star" role="img" aria-label="ผู้แจ้งให้คะแนนเฉลี่ย '+avg.toFixed(1)+' จาก 5 ดาว จาก '+n+' คะแนน"><span class="k">★ ผู้แจ้งให้คะแนน</span><span class="v" aria-hidden="true"><b>'+avg.toFixed(1)+'</b><span>'+"★".repeat(full)+'<s>'+"★".repeat(5-full)+'</s></span></span><span class="c">จาก '+n+' คะแนน · '+Math.round(n/S.closed*100)+'% ของงานที่ปิด'+(n<5?' · <em>ยังน้อย</em>':'')+'</span></div>';
+}
+function page(){
+  const S=STATES[state],sc=score(S),rated=S.lv.some(v=>v>0),g=gradeOf(sc.total),tv=mode==="tv";
+  return '<div class="nxr nxrp nxdm nxpb"><div class="nxr-wrap"><div class="nxrp-title"><div><h1>IT Performance Board</h1><p>คะแนนการทำงาน · ทักษะ · วันลา</p></div></div>'
+   +'<div class="nxpb-st" data-mode="'+mode+'">'
+   /* แถบเครื่องมือ: ทุกอย่างที่เล็กรวมไว้แถวเดียว */
+   +'<div class="nxpb-bar">'+(tv?'':'<button type="button" class="nxr-btn" data-toast="กลับไปหน้าเลือกตัวละคร">'+ICON.back+'เลือกตัวละคร</button>')
+   +'<span class="nxpb-who"><button type="button" class="nxr-btn" aria-label="ก่อนหน้า: วุฒินันท์" data-toast="สลับไปคนก่อนหน้า (หรือกดลูกศรซ้าย)">'+ICON.left+'</button><span class="cnt">05 / 06</span><button type="button" class="nxr-btn" aria-label="ถัดไป: รัชชานนท์" data-toast="สลับไปคนถัดไป (หรือกดลูกศรขวา)">'+ICON.right+'</button></span>'
+   +(tv?'<button type="button" class="nxr-btn nxpb-auto" data-auto aria-pressed="'+auto+'" aria-label="'+(auto?'หยุดหมุนคนอัตโนมัติ':'เริ่มหมุนคนอัตโนมัติ')+'">'+(auto?ICON.pause+'หมุนทุก 15 วิ':ICON.play+'หยุดหมุนอยู่')+'</button>':'')
+   +'<span class="nxpb-away">'+tag("ok","ลาวันนี้")+'ไม่มีใครลา — ทีมครบ</span>'
+   +'<span class="nxpb-sp"></span><span class="nxpb-clock"><i aria-hidden="true"></i>29 ต.ค. 10:24:08</span>'
+   +'<div class="nxpb-seg" role="radiogroup" aria-label="โหมด"><button type="button" role="radio" aria-checked="'+(mode==="desk")+'" data-md="desk">Desk</button><button type="button" role="radio" aria-checked="'+(mode==="tv")+'" data-md="tv">TV</button></div>'
+   +'<button type="button" class="nxr-btn nxpb-icon" aria-label="เต็มจอ" data-toast="เต็มจอ">'+ICON.full+'</button>'
+   +(tv?'':'<div class="nxr-selw nxpb-year"><select aria-label="ปี"><option>2026</option><option>2025</option></select></div>')+'</div>'
+   /* HERO */
+   +'<section class="nx-card nx-still nxpb-hero">'+(tv?'<i class="nxpb-rot'+(auto?'':' paused')+'" style="--dur:'+ROT+'s" aria-hidden="true"></i>':'')
+   +'<div class="nxpb-fig"><div class="nxpb-frame"><span class="ini">'+S.ini+'</span><span class="nxpb-corner lt"></span><span class="nxpb-corner rt"></span><span class="nxpb-corner lb"></span><span class="nxpb-corner rb"></span></div>'
+   +(canEd()?'<div class="nxpb-tools"><button type="button" class="nxr-btn" data-toast="อัปโหลดคลิปโปรไฟล์">อัปโหลดคลิป</button></div>':'')+'</div>'
+   +'<div class="nxpb-sheet">'
+   +'<div class="nxpb-head"><div><h2>'+S.name.split(" ").map(w=>'<span class="w">'+esc(w)+'</span>').join(" ")+'</h2><div class="rl"><span>'+esc(S.title)+' · '+esc(S.dept)+'</span>'+tag("ok","ว่าง พร้อมทำงาน")+'</div></div>'
+   +'<div class="nxpb-badges">'+starBox(S)+'<div class="nxpb-lv"><span class="k">LEVEL</span><span class="v"><b>'+sc.total+'</b><span>/ 100</span></span>'+(rated?'<span class="g">'+g+'</span>':'<span class="g un">ยังไม่จัดอันดับ</span>')+'</div></div></div>'
+   +exp(sc,rated)
+   +'<div class="nxpb-stat">'+radar(S,rated)+stats(S,rated)+'</div>'
+   +'</div></section>'
+   +res(S)
+   +(tv?'':'<div class="nxpb-low"><div class="mk-ph" style="min-height:260px">ส่วนเดิม (ย้ายลงมา): เส้นเวลา 12 เดือน + ประวัติการลา'+(filter?' · กรอง: '+LEAVE.find(x=>x[0]===filter)[1]:'')+'</div><div class="mk-ph" style="min-height:260px">ส่วนเดิม (ย้ายลงมา): ความพึงพอใจจากผู้แจ้ง (รายการคะแนน + ความเห็น · ตัวเลขสรุปขึ้นไปอยู่บนการ์ดหลักแล้ว)</div></div>')
+   +'</div></div></div>';
+}
+
+function render(){
+  $("host").innerHTML=page();
+  clearTimeout(timer);
+  if(mode==="tv"&&auto) timer=setTimeout(()=>{state=state==="real"?"rated":"real";render()},ROT*1000);
+  $("st").innerHTML=[["real","ข้อมูลจริง (ยังไม่ประเมิน)"],["rated","ตัวอย่างประเมินแล้ว"]].map(p=>'<button type="button" data-st="'+p[0]+'" aria-pressed="'+(state===p[0])+'">'+p[1]+'</button>').join("");
+  $("pm").innerHTML=[[1,"แก้ไขได้"],[0,"ดูอย่างเดียว"]].map(p=>'<button type="button" data-pm="'+p[0]+'" aria-pressed="'+(edit===!!p[0])+'">'+p[1]+'</button>').join("");
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-st],[data-pm],[data-lv],[data-f],[data-manage],[data-md],[data-auto],[data-toast],#m-light,#m-dark,#fr");if(!t)return;
+  e.preventDefault();
+  if(t.dataset.toast){toast(t.dataset.toast);return}
+  if(t.dataset.st){state=t.dataset.st;filter=null}
+  else if(t.dataset.pm!==undefined){edit=t.dataset.pm==="1";manage=false}
+  else if(t.dataset.lv!==undefined){const S=STATES[state],i=+t.dataset.lv;S.lv[i]=Math.max(0,Math.min(5,S.lv[i]+ +t.dataset.d))}
+  else if(t.dataset.f){filter=filter===t.dataset.f?null:t.dataset.f}
+  else if(t.hasAttribute("data-manage")){manage=!manage}
+  else if(t.dataset.md){mode=t.dataset.md;manage=false;filter=null}
+  else if(t.hasAttribute("data-auto")){auto=!auto}
+  else if(t.id==="m-light"||t.id==="m-dark"){const d=t.id==="m-dark";R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)}
+  else if(t.id==="fr"){const on=$("frame").classList.toggle("on");t.setAttribute("aria-pressed",on)}
+  render();
+});
+R.classList.add("dark");render();
+</script>
