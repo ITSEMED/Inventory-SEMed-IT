@@ -231,6 +231,11 @@ button.nxsn-slot:hover, .nxsn-slot.over { background: rgb(var(--nx-w) / 0.04); }
 .nxsn-thumb em { font-style: normal; color: var(--nx-info); }
 .nxsn-play { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); color: #fff; font-size: 13px; font-style: normal; }
 .nxsn-hint { font-size: 13px; color: var(--nx-muted); }
+/* ผลตรวจการฝังเว็บ (E2 ข้อ 2) */
+.nxsn-emb { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.nxsn-emb.checking, .nxsn-emb.unknown { color: var(--nx-muted); }
+.nxsn-emb.ok { color: var(--nx-ok); }
+.nxsn-emb.blocked { color: var(--nx-crit); }
 /* เพิ่มจอ */
 .nxsn-howto { display: grid; gap: 14px; min-width: 0; }
 .nxsn-howto ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); line-height: 1.6; list-style: decimal; }

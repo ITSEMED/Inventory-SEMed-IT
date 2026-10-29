@@ -18,7 +18,7 @@ import {
   type EndChoice, barRange, durationLabel, endFor, gapFill, mbLabel, metaLabel, parseMeta, pct, playCount, shortBranch,
   targetScreens, thDayDate, thShortDate, weekLabels, WEEK_BUTTONS,
 } from "@/lib/signage/signage-view.pure";
-import { createMediaUploadTicket, createMedia, updateMedia } from "@/lib/actions/signage";
+import { createMediaUploadTicket, createMedia, updateMedia, checkWebEmbeddable } from "@/lib/actions/signage";
 import { NEW_PAIR } from "./signage-shared";
 import { makeThumb, mimeOf, readFileMeta, uploadWithProgress } from "./signage-upload";
 import { type ScheduleRule, dowOf, hm, ruleLabel, toMin } from "@/lib/signage/schedule.pure";
@@ -98,6 +98,8 @@ export function SignageUploadDialog({
   const [letterbox, setLetterbox] = useState(true);
   const [url, setUrl] = useState("");
   const [tried, setTried] = useState(false);
+  /** ผลตรวจการฝังเว็บ (E2 ข้อ 2) — ผูกกับ url ที่ตรวจ เพื่อไม่โชว์ผลเก่าค้างเมื่อแก้ลิงก์ */
+  const [embed, setEmbed] = useState<{ url: string; status: "checking" | "ok" | "blocked" | "unknown"; reason?: string | null } | null>(null);
   const [mode, setMode] = useState<Mode>("all");
   const [siteIds, setSiteIds] = useState<number[]>([]);
   const [screenIds, setScreenIds] = useState<number[]>([]);
@@ -136,7 +138,7 @@ export function SignageUploadDialog({
   useEffect(() => {
     if (!open) return;
     const { todayISO, weekStarts } = dates.current;
-    setErrors({}); setDirty(false); setSaving(false); setTried(false); setLb(null); setBatch(null); setQueueNote(null); setEditorOpen(false); setDocEdited(open.mode === "edit");
+    setErrors({}); setDirty(false); setSaving(false); setTried(false); setEmbed(null); setLb(null); setBatch(null); setQueueNote(null); setEditorOpen(false); setDocEdited(open.mode === "edit");
     setDoc(open.mode === "edit" ? open.media.doc : null); setDocUrls(open.mode === "edit" ? open.media.docUrls : {});
     const sch = open.mode === "edit" ? open.media.schedule : null;
     setSchedOn(!!sch);
@@ -451,6 +453,12 @@ export function SignageUploadDialog({
       description: `จอปลายทางทั้ง ${pc.total} จอเป็น${otherLabel} แต่สื่อนี้ไม่มีไฟล์${otherLabel} และปิด "เล่นแบบมีขอบดำ" ไว้ — บันทึกต่อหรือกลับไปแก้?`,
       confirmLabel: "บันทึกต่อ", cancelLabel: "กลับไปแก้",
     }))) return;
+    // เว็บที่ตรวจแล้วว่าฝังในจอไม่ได้ (X-Frame-Options/CSP) — เตือนก่อนบันทึก ไม่บล็อก (ตรวจอาจพลาด/ผู้ใช้อาจตั้งใจ)
+    if (kind === "web" && embed?.status === "blocked" && embed.url === url.trim() && !(await confirm({
+      title: "เว็บนี้อาจไม่ขึ้นจอ",
+      description: `เว็บนี้ไม่อนุญาตให้ฝังในจอ${embed.reason ? ` (${embed.reason})` : ""} — บนจอจะขึ้นเป็น "หน้าเว็บไม่พร้อมใช้งาน" แทน · บันทึกต่อหรือกลับไปแก้ลิงก์?`,
+      confirmLabel: "บันทึกต่อ", cancelLabel: "กลับไปแก้",
+    }))) return;
     setSaving(true);
     const r = editing ? await updateMedia(editing.id, input) : await createMedia(input);
     setSaving(false);
@@ -471,6 +479,20 @@ export function SignageUploadDialog({
     if (!isHttpsUrl(u)) { setErrors((er) => ({ ...er, url: "ลิงก์ต้องขึ้นต้นด้วย https://" })); return; }
     window.open(u, "_blank", "noopener,noreferrer");
     setTried(true);
+    void runEmbedCheck();
+  }
+
+  /** ตรวจฝั่ง server ว่าเว็บฝังในจอได้ไหม (E2 ข้อ 2) — เรียกตอน blur ช่องลิงก์ และตอนกด "ทดลองเปิด"
+   *  ผูกผลกับ url ที่ตรวจ เพื่อกันผลเก่าค้างถ้าผู้ใช้แก้ลิงก์ระหว่างรอ */
+  async function runEmbedCheck() {
+    const u = url.trim();
+    if (kind !== "web" || !isHttpsUrl(u)) { setEmbed(null); return; }
+    if (embed && embed.url === u && embed.status !== "checking") return; // ตรวจ url นี้ไปแล้ว
+    setEmbed({ url: u, status: "checking" });
+    const r = await checkWebEmbeddable(u);
+    if (url.trim() !== u) return; // ผู้ใช้แก้ลิงก์ระหว่างรอ — ทิ้งผลนี้
+    if (!r.ok || !r.status) setEmbed({ url: u, status: "unknown" });
+    else setEmbed({ url: u, status: r.status, reason: r.reason });
   }
 
   const slotView = (k: SlotKey) => {
@@ -619,7 +641,7 @@ export function SignageUploadDialog({
                 <Field id="f-kind" label="ชนิดสื่อ" group error={errors.kind}>
                   {seg("ชนิดสื่อ", [["file", "คลิป / รูป"], ["web", "หน้าเว็บ"], ["text", "ข้อความ"]], kind, (v) => {
                     if (v !== "file" && batch) { batch.forEach((it) => removeBatch(it.key)); }
-                    setKind(v as "file" | "web" | "text"); setDur(v === "web" ? "60" : v === "text" ? "15" : "10"); clearErr("file", "url", "doc", "durationSec");
+                    setKind(v as "file" | "web" | "text"); setDur(v === "web" ? "60" : v === "text" ? "15" : "10"); setEmbed(null); clearErr("file", "url", "doc", "durationSec");
                     if (v === "text" && !doc) pickTemplate("notice");
                   })}
                 </Field>
@@ -700,9 +722,17 @@ export function SignageUploadDialog({
                         ? "เปิดในแท็บใหม่แล้ว — ถ้าหน้าขึ้นปกติโดยไม่ต้องล็อกอิน ใช้กับจอได้ (บางเว็บไม่ยอมให้ฝัง เช่น ClickUp ต้องใช้ลิงก์แชร์สาธารณะ)"
                         : "ต้องเป็นหน้าที่เปิดได้โดยไม่ต้องล็อกอิน · คนที่เดินผ่านจอจะเห็นทุกอย่างในหน้านี้"}>
                       <div className="nxsn-row2">
-                        <Input value={url} onChange={(e) => { touch(); setUrl(e.target.value); setTried(false); clearErr("url"); }} placeholder="https://…" inputMode="url" autoComplete="off" spellCheck={false} />
+                        <Input value={url} onChange={(e) => { touch(); setUrl(e.target.value); setTried(false); setEmbed(null); clearErr("url"); }} onBlur={() => void runEmbedCheck()} placeholder="https://…" inputMode="url" autoComplete="off" spellCheck={false} />
                         <button type="button" className="nxsn-pick" onClick={tryUrl}>ทดลองเปิด</button>
                       </div>
+                      {embed && embed.url === url.trim() && (
+                        <p className={`nxsn-emb ${embed.status}`}>
+                          {embed.status === "checking" ? "กำลังตรวจว่าเว็บนี้แสดงบนจอได้ไหม…"
+                            : embed.status === "ok" ? "✓ เว็บนี้แสดงบนจอได้"
+                            : embed.status === "blocked" ? `เว็บนี้ไม่อนุญาตให้แสดงในจอ${embed.reason ? ` (${embed.reason})` : ""} — จะขึ้นเป็น “หน้าเว็บไม่พร้อมใช้งาน” บนจอ`
+                            : "ตรวจอัตโนมัติไม่ได้ — กด “ทดลองเปิด” ดูเองว่าหน้าขึ้นปกติไหม"}
+                        </p>
+                      )}
                     </Field>
                     <Field id="f-durationSec" label="แสดงนาน" group error={errors.durationSec}
                       hint={dur === "hold" ? "จอค้างอยู่ที่หน้านี้ ไม่สลับไปสื่ออื่นจนกว่าจะหมดอายุ" : undefined}>{seg("แสดงนาน", durList, dur, setDur)}</Field>

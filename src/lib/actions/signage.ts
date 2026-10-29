@@ -318,6 +318,21 @@ export async function createMediaUploadTicket(slot: "land" | "port", fileName: s
   }
 }
 
+/** ตรวจว่าเว็บยอมให้ฝังในจอ (iframe) ไหม — ดึง header X-Frame-Options/CSP ฝั่ง server (กัน SSRF)
+ *  ผลเป็นแค่คำเตือน (unknown = ตรวจไม่ได้ ไม่บล็อก) · เว็บยังเอาไปลงจอได้แม้ขึ้น "blocked" */
+export async function checkWebEmbeddable(url: string): Promise<{ ok: boolean; error?: string; status?: "ok" | "blocked" | "unknown"; reason?: string | null }> {
+  try {
+    if (!(await hasCap("signage:create"))) await requireCap("signage:update");
+    const u = (url ?? "").trim();
+    if (!isHttpsUrl(u)) return { ok: false, error: "ลิงก์ต้องขึ้นต้นด้วย https://" };
+    const { fetchEmbedHeaders } = await import("@/lib/signage/web-embed-fetch");
+    const r = await fetchEmbedHeaders(u);
+    return { ok: true, status: r.status, reason: r.reason };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
 /** ตรวจ + แปลงอินพุตสื่อเป็นข้อมูลพร้อมเขียน DB (ใช้ร่วม create/update) */
 async function prepareMedia(
   input: MediaInput,
