@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/ui/date-picker";
+import { todayISOInThailand } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { IssueAssetExtras, emptyIssueExtras, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
 import { searchItTechnicians } from "@/lib/actions/lookups";
@@ -23,6 +25,8 @@ export type IssueFormValue = {
   deptId: string;
   siteId: string;
   documentNo: string;
+  /** วันที่จ่ายจริง (yyyy-mm-dd) — ว่าง = วันนี้ ใช้ย้อนบันทึกของที่จ่ายไปแล้วแต่เพิ่งมาลงระบบ */
+  txnDate: string;
   /** ผู้อนุมัติ — เดิมเป็นข้อความอิสระเลือกจากรายชื่อ hardcode (IT_APPROVERS) ผูกกลับไปหาคนจริงไม่ได้
    *  (ดู A7 ใน vectorized-marinating-thimble.md) ตอนนี้เลือกจากทะเบียนพนักงาน IT จริงผ่าน searchItTechnicians */
   approverEmp: Emp | null;
@@ -34,7 +38,7 @@ export type IssueFormValue = {
 };
 
 export const EMPTY_ISSUE_FORM: IssueFormValue = {
-  mode: "internal", qty: "", emp: null, deptId: "", siteId: "", documentNo: "",
+  mode: "internal", qty: "", emp: null, deptId: "", siteId: "", documentNo: "", txnDate: "",
   approverEmp: null, note: "", recipientOrg: "", dataCategory: "", receiveQty: "",
   extras: emptyIssueExtras(),
 };
@@ -72,9 +76,11 @@ interface Props {
   canConvertToAsset?: boolean;
   /** จาก validateIssueForm(value) — ผู้เรียกต้อง setState แล้วส่งกลับเข้ามาตอน submit ไม่ผ่าน */
   errors?: Record<string, string>;
+  /** แสดงช่อง "วันที่จ่าย" (ผู้เรียกต้องส่ง value.txnDate ต่อให้ action ด้วย) */
+  showDate?: boolean;
 }
 
-export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true, errors = {} }: Props) {
+export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true, errors = {}, showDate = false }: Props) {
   const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
   // เลือกพนักงานแล้วดึงแผนกมาเติมให้อัตโนมัติ (เหมือนฟอร์มสาธารณะ procurement-request/loan-request) —
   // เดิมช่อง emp กับ deptId เป็นอิสระต่อกันโดยสิ้นเชิง ต้องเลือกแผนกเองซ้ำทุกครั้ง (ผู้ใช้แจ้ง 2569-09-03)
@@ -85,7 +91,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
 
   // ช่องที่เว้นว่างได้และใช้น้อย พับไว้ — เปิดเองเมื่อมีค่ากรอกอยู่แล้ว
   const [moreOpen, setMoreOpen] = useState(false);
-  const showMore = moreOpen || !!value.note || !!value.documentNo || !!value.approverEmp;
+  const showMore = moreOpen || !!value.note || !!value.documentNo || !!value.approverEmp || !!value.txnDate;
   const withDocNo = value.mode !== "customer" || showQty;
   const modeOption = (m: IssueFormValue["mode"], label: string, hint: string, warn?: string) => (
     <button type="button" className="nxqd-opt" role="radio" aria-checked={value.mode === m} onClick={() => set("mode", m)}>
@@ -193,6 +199,11 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
 
       {showMore ? (
         <section className="nxpw-sec">
+          {showDate && (
+            <Field label="วันที่จ่าย" hint="เว้นว่าง = วันนี้ — เลือกย้อนหลังได้ถ้าจ่ายไปก่อนแล้วเพิ่งมาบันทึก">
+              <DatePicker value={value.txnDate} onChange={(d) => set("txnDate", d)} max={todayISOInThailand()} placeholder="วันนี้" />
+            </Field>
+          )}
           {value.mode !== "consumable" && (withDocNo ? (
             <div className="nxpw-g2">
               <Field label="ผู้อนุมัติ">
@@ -220,7 +231,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
         <button type="button" className="nxpw-dis slim" aria-expanded={false} onClick={() => setMoreOpen(true)}>
           <span className="a">
             <b>รายละเอียดเพิ่มเติม</b>
-            <small>{value.mode === "consumable" ? "เลขที่เอกสาร · หมายเหตุ" : withDocNo ? "ผู้อนุมัติ · เลขที่เอกสาร · หมายเหตุ" : "ผู้อนุมัติ · หมายเหตุ"} — เว้นว่างได้</small>
+            <small>{showDate ? "วันที่จ่าย · " : ""}{value.mode === "consumable" ? "เลขที่เอกสาร · หมายเหตุ" : withDocNo ? "ผู้อนุมัติ · เลขที่เอกสาร · หมายเหตุ" : "ผู้อนุมัติ · หมายเหตุ"} — เว้นว่างได้</small>
           </span>
           <ChevronDown className="nxpw-ico" aria-hidden />
         </button>

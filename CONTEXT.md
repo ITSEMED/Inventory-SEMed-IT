@@ -668,18 +668,17 @@ by URL only (`NEXT_PUBLIC_INSPECTION_URL`); it shares no database, no login sess
 this system. Nothing here can read its data or know whether it is actually up.
 _Avoid_: treating it as a module, route, or future feature of this system — it is a sibling product.
 
-**Central Hub** (ระบบคลังทรัพย์สิน IT):
-The name the System Portal uses for *this* system — assets, stock, repairs, budget. Only the portal
-screen uses this label; everywhere inside, the system is just "the system".
-_Avoid_: Hub, Inventory (too easily confused with the stock module specifically).
+**SEMed Nexus** (แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์):
+The name used outside the app for *this* system — assets, stock, repairs, budget and the rest. The
+System Portal uses it; everywhere inside, the system is just "the system". The Daily Check is presented
+beside it as **SEMed Checkpoint**.
+_Avoid_: Central Hub (the earlier name), Hub, Inventory (too easily confused with the stock module).
 
-**System Portal visual identity** (จงใจไม่ตามธีมของระบบ):
-The portal screen deliberately does **not** use the Verdant Console theme that the rest of this system
-uses. It has its own dark indigo/emerald palette and its own typefaces, because it is a doorway that
-belongs to *both* systems equally rather than to either one — each half wears the colours of the system
-it opens, and the badge bridging them wears both. Anyone "fixing" this page to match the app theme
-would destroy the one thing the screen is for: telling two systems apart at a glance.
-_Avoid_: treating a mismatch with the app theme here as a bug.
+**System Portal visual identity**:
+The portal is always dark, whatever mode the app is in, and gives each of the two systems its own pane
+with its own preview, so the two can be told apart at a glance. It is built on the app's nx tokens; the
+always-dark rule is the deliberate exception.
+_Avoid_: making the portal follow the app's light/dark mode.
 
 ### KPI
 

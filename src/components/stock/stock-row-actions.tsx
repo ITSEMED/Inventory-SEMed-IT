@@ -127,7 +127,7 @@ export function StockRowActions({
         stockItemId, quantity: issueQty!,
         employeeId: issueForm.emp?.id ?? null,
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
-        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null, txnDate: issueForm.txnDate || null,
       }), "บันทึกการจ่ายของเรียบร้อย");
     } else if (issueForm.mode === "customer") {
       run(() => issueStockToCustomer({
@@ -137,7 +137,7 @@ export function StockRowActions({
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
         approvedById: issueForm.approverEmp?.id ?? null,
         approverName: issueForm.approverEmp?.fullName ?? null,
-        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null, txnDate: issueForm.txnDate || null,
       }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
     } else {
       const p = buildIssuePayload(issueForm.extras);
@@ -147,7 +147,7 @@ export function StockRowActions({
         siteId: issueForm.siteId ? Number(issueForm.siteId) : null,
         approvedById: issueForm.approverEmp?.id ?? null,
         approverName: issueForm.approverEmp?.fullName ?? null,
-        documentNo: issueForm.documentNo || null, note: issueForm.note || null,
+        documentNo: issueForm.documentNo || null, note: issueForm.note || null, txnDate: issueForm.txnDate || null,
         vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
         returnedOldAssetId: p.returnedOldAssetId,
         returnedOldDisposition: p.returnedOldDisposition,
@@ -329,7 +329,7 @@ export function StockRowActions({
           <form onSubmit={submitIssue} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <IssueStockForm value={issueForm} onChange={(v) => { setIssueForm(v); if (Object.keys(issueErrors).length > 0) setIssueErrors({}); }} departments={departments} sites={sites}
-              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} />
+              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} showDate />
             <StockMath from={onHand} to={issueCut == null ? null : onHand - issueCut} warn
               note={lowStockNote(issueCut == null ? null : onHand - issueCut, info.reorderLevel)} />
             <div className="nxpw-foot">

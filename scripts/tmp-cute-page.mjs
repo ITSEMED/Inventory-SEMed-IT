@@ -1,0 +1,10 @@
+import { chromium } from "playwright";
+import { pathToFileURL } from "node:url";
+const f = process.argv[2], out = process.argv[3];
+const b = await chromium.launch({ args: ["--use-angle=d3d11", "--enable-webgl", "--ignore-gpu-blocklist"] });
+const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+const errs = []; p.on("pageerror", (e) => errs.push(String(e))); p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+await p.goto(pathToFileURL(f).href); await p.waitForTimeout(2500);
+await p.click("#spin"); await p.waitForTimeout(300);
+await p.locator(".live").screenshot({ path: out });
+console.log(JSON.stringify(errs)); await b.close();
