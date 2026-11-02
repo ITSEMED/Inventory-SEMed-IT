@@ -1,0 +1,164 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>งบ: ใช้จ่ายทั่วไปรายเดือน nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /budget/general-spend — แบบ A "สมุดรายเดือน"
+   งานของหน้า: ตอบว่า "เดือนนี้ IT ซื้อของจิปาถะ (ไม่ผูกโครงการ) ไปเท่าไหร่ — จ่ายแล้วเท่าไหร่ จองไว้รอจ่ายเท่าไหร่"
+   อ่านอย่างเดียว ข้อมูลมาจากใบเบิกจ่าย (Expense) ที่ projectId ว่าง · กดเดือนเพื่อกางรายการของเดือนนั้น */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxs .nx-seg button, .nasx .nx-seg button { min-height: 44px; }
+
+.nxgs { max-width: 1560px; margin: 0 auto; color: var(--nx-text); }
+.nxgs-head { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: end; margin-bottom: 18px; }
+.nxgs-head h2 { margin: 0; font-size: 22px; font-weight: 300; letter-spacing: -0.01em; }
+.nxgs-head small { display: block; margin-top: 4px; font-size: 13.5px; color: var(--nx-muted); }
+.nxgs-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.nxgs-chip { text-align: left; padding: 16px 18px; min-height: 88px; border-radius: 16px; border: 1px solid var(--nx-line); background: linear-gradient(160deg, var(--nx-card-a), var(--nx-card-b)); color: inherit; font: inherit; cursor: pointer; }
+.nxgs-chip[aria-pressed="true"] { border-color: var(--nx-info); box-shadow: 0 0 0 1px var(--nx-info) inset; }
+.nxgs-chip span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxgs-chip b { display: block; margin-top: 6px; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.nxgs-chip i { font-style: normal; font-size: 13px; color: var(--nx-muted); }
+.nxgs-book { border: 1px solid var(--nx-line); border-radius: 18px; background: linear-gradient(160deg, var(--nx-card-a), var(--nx-card-b)); overflow: hidden; }
+.nxgs-m { border-top: 1px solid var(--nx-line); }
+.nxgs-m:first-child { border-top: 0; }
+.nxgs-row { width: 100%; display: grid; grid-template-columns: 76px minmax(0, 1fr) 150px 22px; gap: 14px; align-items: center; min-height: 56px; padding: 6px 18px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxgs-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxgs-row .mo { font-size: 14.5px; font-weight: 500; }
+.nxgs-row .mo small { display: block; font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxgs-row .amt { text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nxgs-row .amt small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxgs-row .chev { color: var(--nx-muted); font-size: 13px; transition: transform .2s; }
+.nxgs-m.open .chev { transform: rotate(90deg); }
+.nxgs-row.future { opacity: .45; cursor: default; }
+.nxgs-bar { position: relative; height: 12px; border-radius: 6px; background: rgb(var(--nx-w) / 0.06); overflow: hidden; display: flex; }
+.nxgs-bar .p { background: var(--nx-info); }
+.nxgs-bar .c { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 4px, transparent 4px 8px); opacity: .85; }
+.nxgs-det { padding: 4px 18px 16px 108px; }
+.nxgs-it { display: grid; grid-template-columns: 96px minmax(0, 1fr) 130px 96px 116px; gap: 12px; align-items: center; min-height: 48px; border-top: 1px dashed var(--nx-line); font-size: 14px; }
+.nxgs-it:first-child { border-top: 0; }
+.nxgs-it .t small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxgs-it .n { text-align: right; font-variant-numeric: tabular-nums; }
+.nxgs-tag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--nx-line); }
+.nxgs-tag.paid { color: var(--nx-ok); } .nxgs-tag.committed { color: var(--nx-warn); }
+.nxgs-foot { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 13px; color: var(--nx-muted); }
+.nxgs-foot i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.nxgs-empty { padding: 28px 18px; color: var(--nx-muted); font-size: 14px; }
+.nxgs-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.nxgs-cats button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxgs-cats button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxgs-note { margin-top: 14px; padding: 14px 18px; border-radius: 14px; border: 1px dashed var(--nx-line); font-size: 13.5px; color: var(--nx-muted); line-height: 1.65; }
+@container (max-width: 760px) { }
+@media (max-width: 900px) {
+  .nxgs-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxgs-det { padding-left: 18px; }
+  .nxgs-it { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 8px 0; }
+  .nxgs-it .d, .nxgs-it .s { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+  .nxgs-it .n { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 560px) {
+  .nxgs-row { grid-template-columns: 56px minmax(0, 1fr) 22px; }
+  .nxgs-row .bar { grid-column: 1 / -1; grid-row: 2; }
+  .nxgs-row .amt { grid-column: 2; grid-row: 1; }
+  .nxgs-row .chev { grid-column: 3; grid-row: 1; }
+  .nxgs-row { padding-block: 10px; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A · "สมุดรายเดือน"</b> — หน้าใหม่ <b>/budget/general-spend</b> (แท็บใหม่ท้ายแถบงบ) ตอบคำถามเดียว: <b>เดือนนี้ IT ซื้อของจิปาถะไปเท่าไหร่</b> · กดช่องสรุปเพื่อกรอง กดเดือนเพื่อกางรายการ · อ่านอย่างเดียว</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้ (1 ใบ)</button><button type="button" id="d-full" aria-pressed="false">ตัวอย่างเต็มปี (สมมติ)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="nasx">
+    <div class="nxgs" id="page"></div>
+  </div>
+</div>
+
+<script>
+const R = document.documentElement, $ = (id) => document.getElementById(id);
+const MO = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const baht = (n) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// m = ดัชนีเดือน (0 = ม.ค.) ปีงบของระบบคือปีปฏิทิน · ยอดสุทธิ = ก่อน VAT + VAT - หัก ณ ที่จ่าย (netExpense ใน budget-expense-totals.ts)
+const E = (m, d, no, title, vendor, cat, base, st, proj, wht) => ({ m, d, no, title, vendor, cat, base, vat: Math.round(base * 0.07), wht: wht || 0, st, proj: proj || null });
+const REAL = { year: 2569, now: 10, rows: [E(6, 20, "INV-1", "คอมพิวเตอร์เซิฟเวอร์ DELL", "Secure", "Hardware", 100000, "paid", null, 2000)] };
+// ข้อมูลสมมติทั้งชุด ใช้ดูหน้าตาเท่านั้น · ชื่อหมวดตรงกับ BudgetCategory จริง
+const FULL = { year: 2569, now: 10, rows: [
+  E(0, 8, "INV-6901-001", "สาย LAN CAT6 + หัว RJ45", "ไอทีซัพพลาย", "Hardware", 3000, "paid"),
+  E(0, 21, "INV-6901-004", "ค่าบริการโดเมนรายปี", "เว็บโฮสต์", "ค่าบริการ", 2400, "paid"),
+  E(1, 5, "INV-6902-002", "เมาส์/คีย์บอร์ดสำรอง 6 ชุด", "ไอทีซัพพลาย", "Hardware", 8000, "paid"),
+  E(2, 12, "INV-6903-003", "แบตเตอรี่ UPS 2 ลูก", "พาวเวอร์เทค", "Hardware", 14000, "paid"),
+  E(2, 28, "INV-6903-007", "จอห้องประชุม (เฟส 1)", "AV Pro", "Hardware", 86000, "paid", "ปรับปรุงห้องประชุม"),
+  E(3, 9, "INV-6904-001", "หัวพิมพ์บาร์โค้ด", "ลาเบลเวิลด์", "Hardware", 9200, "paid"),
+  E(4, 17, "INV-6905-005", "Adapter / Hub USB-C", "ไอทีซัพพลาย", "Hardware", 5000, "paid"),
+  E(5, 3, "INV-6906-001", "SSD 512GB ×4", "คอมเซเว่น", "Hardware", 12000, "paid"),
+  E(5, 19, "INV-6906-006", "License โปรแกรมจัดการ PDF", "ซอฟต์มาร์ท", "Software", 7800, "paid"),
+  E(6, 20, "INV-1", "คอมพิวเตอร์เซิฟเวอร์ DELL", "Secure", "Hardware", 100000, "paid", null, 2000),
+  E(7, 6, "INV-6908-002", "ค่าซ่อมเครื่องพิมพ์ (ช่างนอก)", "พริ้นท์แคร์", "ค่าบริการ", 4000, "paid", null, 120),
+  E(8, 11, "INV-6909-003", "กล้องเว็บแคม ×5", "ไอทีซัพพลาย", "Hardware", 6800, "paid"),
+  E(9, 2, "INV-6910-001", "ค่าเช่าเครื่องถ่ายเอกสาร", "ก๊อปปี้เซ็นเตอร์", "ค่าเช่า", 3500, "paid", null, 175),
+  E(9, 25, "INV-6910-009", "สวิตช์ PoE 24 พอร์ต", "เน็ตเวิร์กพลัส", "Hardware", 27000, "paid"),
+  E(10, 3, "PO-6911-012", "Notebook สำรอง ×2", "คอมเซเว่น", "Hardware", 50000, "committed"),
+  E(10, 14, "PO-6911-014", "เครื่องสำรองไฟ 1KVA ×3", "พาวเวอร์เทค", "Hardware", 17400, "committed"),
+] };
+let D = REAL, scope = "general", st = "all", cat = "all", open = new Set();
+const gross = (r) => r.base + r.vat - r.wht; // ยอดสุทธิ
+function visible() {
+  return D.rows.filter((r) => (scope === "all" || !r.proj) && (st === "all" || r.st === st) && (cat === "all" || r.cat === cat));
+}
+function render() {
+  const base = D.rows.filter((r) => scope === "all" || !r.proj);
+  const paid = base.filter((r) => r.st === "paid"), com = base.filter((r) => r.st === "committed");
+  const sum = (a) => a.reduce((s, r) => s + gross(r), 0);
+  const monthsWith = new Set(paid.map((r) => r.m)).size || 1;
+  const cats = [...new Set(base.map((r) => r.cat))];
+  const rows = visible();
+  const by = Array.from({ length: 12 }, (_, m) => rows.filter((r) => r.m === m));
+  const maxM = Math.max(1, ...by.map((a) => sum(a)));
+  const chip = (k, label, val, sub) => `<button type="button" class="nxgs-chip" data-st="${k}" aria-pressed="${st === k}"><span>${label}</span><b>฿${baht(val)}</b><i>${sub}</i></button>`;
+  const months = by.map((a, m) => {
+    const future = m > D.now, p = sum(a.filter((r) => r.st === "paid")), c = sum(a.filter((r) => r.st === "committed"));
+    const isOpen = open.has(m) && a.length;
+    return `<div class="nxgs-m${isOpen ? " open" : ""}"><button type="button" class="nxgs-row${future ? " future" : ""}" data-mo="${m}" aria-expanded="${!!isOpen}" ${future ? 'aria-disabled="true"' : ""}>
+      <span class="mo">${MO[m]}<small>${D.year}</small></span>
+      <span class="bar"><span class="nxgs-bar" role="img" aria-label="${MO[m]} จ่ายแล้ว ${baht(p)} จองไว้ ${baht(c)}"><i class="p" style="width:${p / maxM * 100}%"></i><i class="c" style="width:${c / maxM * 100}%"></i></span></span>
+      <span class="amt">${a.length ? "฿" + baht(p + c) : "–"}<small>${a.length ? a.length + " ใบ" + (c ? " · จอง ฿" + baht(c) : "") : future ? "ยังไม่ถึง" : "ไม่มีรายการ"}</small></span>
+      <span class="chev" aria-hidden="true">▶</span></button>
+      ${isOpen ? `<div class="nxgs-det">${a.map((r) => `<div class="nxgs-it"><span class="d">${r.d} ${MO[m]}</span><span class="t">${esc(r.title)}<small>${esc(r.no)} · ${esc(r.vendor)}${r.proj ? " · โครงการ: " + esc(r.proj) : ""}</small></span><span class="s">${esc(r.cat)}</span><span><span class="nxgs-tag ${r.st}">${r.st === "paid" ? "จ่ายแล้ว" : "จองงบ"}</span></span><span class="n">฿${baht(gross(r))}</span></div>`).join("")}</div>` : ""}</div>`;
+  }).join("");
+  $("page").innerHTML = `
+    <div class="nxgs-head"><div><h2>ใช้จ่ายทั่วไปรายเดือน</h2><small>งบประมาณ IT · ปีงบ ${D.year} · ยอดสุทธิ (รวม VAT หัก ณ ที่จ่าย)${scope === "general" ? " · เฉพาะรายการที่ไม่ผูกโครงการ" : " · รวมรายการของโครงการ"}</small></div>
+      <div class="nx-seg" role="group" aria-label="ขอบเขต"><button type="button" data-sc="general" aria-pressed="${scope === "general"}">ไม่ผูกโครงการ</button><button type="button" data-sc="all" aria-pressed="${scope === "all"}">ทุกรายการ</button></div></div>
+    <div class="nxgs-sum">
+      ${chip("all", "รวมทั้งปี", sum(base), base.length + " ใบ")}
+      ${chip("paid", "จ่ายแล้ว", sum(paid), "เฉลี่ย ฿" + baht(sum(paid) / monthsWith) + " / เดือน")}
+      ${chip("committed", "จองงบ รอจ่าย", sum(com), com.length + " ใบที่ยังไม่ปิด")}
+      <div class="nxgs-chip" style="cursor:default"><span>เดือนที่ใช้มากสุด</span><b>${(() => { const t = Array.from({ length: 12 }, (_, m) => sum(base.filter((r) => r.m === m))); const mx = Math.max(...t); return mx ? MO[t.indexOf(mx)] : "–"; })()}</b><i>ยอดสูงสุดของปีนี้</i></div>
+    </div>
+    ${cats.length > 1 ? `<div class="nxgs-cats" role="group" aria-label="หมวดงบ"><button type="button" data-cat="all" aria-pressed="${cat === "all"}">ทุกหมวด</button>${cats.map((c) => `<button type="button" data-cat="${esc(c)}" aria-pressed="${cat === c}">${esc(c)}</button>`).join("")}</div>` : ""}
+    <div class="nxgs-book">${rows.length ? months : `<div class="nxgs-empty">ไม่มีรายการตามตัวกรองนี้</div>`}</div>
+    <div class="nxgs-foot"><span><i style="background:var(--nx-info)"></i>จ่ายแล้ว (ใบแจ้งหนี้)</span><span><i style="background:repeating-linear-gradient(135deg,var(--nx-warn) 0 3px,transparent 3px 6px)"></i>จองงบ (PO ยังไม่จ่าย)</span><span>ปีงบ ม.ค.–ธ.ค. · ตามวันที่ในใบ</span></div>
+    ${D === REAL ? `<div class="nxgs-note">ข้อมูลจริงตอนนี้มีใบเบิกจ่ายเพียง 1 ใบ หน้านี้จึงยังโล่ง — กด <b>ตัวอย่างเต็มปี (สมมติ)</b> ด้านบนเพื่อดูหน้าตาเมื่อมีข้อมูลสะสม · ใบที่ผูกโครงการจะถูกซ่อนไว้จนกว่าจะกด "ทุกรายการ"</div>` : ""}`;
+  document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { st = st === b.dataset.st ? "all" : b.dataset.st; render(); });
+  document.querySelectorAll("[data-sc]").forEach((b) => b.onclick = () => { scope = b.dataset.sc; cat = "all"; render(); });
+  document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { cat = b.dataset.cat; render(); });
+  document.querySelectorAll("[data-mo]").forEach((b) => b.onclick = () => { const m = +b.dataset.mo; if (m > D.now) return; open.has(m) ? open.delete(m) : open.add(m); render(); });
+}
+const setMode = (dark) => { R.classList.toggle("dark", dark); $("m-dark").setAttribute("aria-pressed", dark); $("m-light").setAttribute("aria-pressed", !dark); };
+$("m-dark").onclick = () => setMode(true); $("m-light").onclick = () => setMode(false);
+const setData = (d) => { D = d; st = "all"; cat = "all"; scope = "general"; open = new Set(d === FULL ? [10] : [6]); $("d-real").setAttribute("aria-pressed", d === REAL); $("d-full").setAttribute("aria-pressed", d === FULL); render(); };
+$("d-real").onclick = () => setData(REAL); $("d-full").onclick = () => setData(FULL);
+setMode(matchMedia("(prefers-color-scheme: dark)").matches); setData(REAL);
+</script>

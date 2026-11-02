@@ -54,6 +54,7 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   budget_plan: { label: "แผนงบ", icon: Wallet },
   budget_project: { label: "โครงการ (งบ)", icon: Wallet },
   expense: { label: "ค่าใช้จ่าย", icon: Receipt },
+  purchase_requisition: { label: "ทะเบียน PR", icon: Receipt },
   contract: { label: "สัญญา", icon: FileSignature },
   user: { label: "ผู้ใช้งาน", icon: User },
   employee: { label: "พนักงาน", icon: User },

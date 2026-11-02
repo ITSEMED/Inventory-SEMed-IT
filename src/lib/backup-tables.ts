@@ -146,6 +146,8 @@ export const BACKUP_TABLES = [
   { key: "budgetLines", model: "BudgetLine" },
   { key: "budgetReplacementItems", model: "BudgetReplacementItem" },
   { key: "expenses", model: "Expense" },
+  { key: "purchaseRequisitions", model: "PurchaseRequisition" },
+  { key: "purchaseRequisitionItems", model: "PurchaseRequisitionItem" },
   { key: "auditLogs", model: "AuditLog" },
   { key: "accessSystemOptions", model: "AccessSystemOption" },
   { key: "accessSystemOptionVariants", model: "AccessSystemOptionVariant" },

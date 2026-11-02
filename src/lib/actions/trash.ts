@@ -43,7 +43,7 @@ function revalidateRestored(kind: TrashKind) {
   if (kind === "design_request") scheduleRefresh("design-requests");
   if (kind === "signage_screen" || kind === "signage_media") scheduleRefresh("signage");
 }
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison" | "signage_screen" | "signage_media";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison" | "signage_screen" | "signage_media" | "purchase_requisition";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -60,7 +60,7 @@ export async function listTrash() {
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
-  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases, priceComparisons, signageScreens, signageMedia] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases, priceComparisons, signageScreens, signageMedia, purchaseRequisitions] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -177,6 +177,12 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: TRASH_CAP,
     }),
+    prisma.purchaseRequisition.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, prNo: true, requestDate: true, deletedAt: true, _count: { select: { items: true } } },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -249,6 +255,12 @@ export async function listTrash() {
       label: p.name,
       sub: [p.team, `ปีงบ ${p.fiscalYearBE}`].filter(Boolean).join(" · "),
       deletedAt: p.deletedAt!.toISOString(),
+    })),
+    purchaseRequisitions: purchaseRequisitions.map((r) => ({
+      id: r.id,
+      label: r.prNo ?? "ใบ PR ไม่มีเลข",
+      sub: `ส่งจัดซื้อ ${r.requestDate.toISOString().slice(0, 10)} · ${r._count.items} รายการ`,
+      deletedAt: r.deletedAt!.toISOString(),
     })),
     expenses: expenses.map((e) => ({
       id: e.id,
@@ -401,6 +413,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "idea") await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_project") await prisma.budgetProject.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "purchase_requisition") await prisma.purchaseRequisition.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_line") await prisma.budgetLine.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "pm_schedule") await prisma.pmSchedule.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "contract") await prisma.contract.update({ where: { id }, data: { deletedAt: null } });
@@ -497,6 +510,7 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     }
     // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
     else if (kind === "expense") await prisma.expense.delete({ where: { id } });
+    else if (kind === "purchase_requisition") await prisma.purchaseRequisition.delete({ where: { id } });
     else if (kind === "budget_line") await prisma.budgetLine.delete({ where: { id } });
     // PM ไม่มีไฟล์แนบให้ purge (checklist/events cascade ลบเอง onDelete: Cascade)
     else if (kind === "pm_schedule") await prisma.pmSchedule.delete({ where: { id } });

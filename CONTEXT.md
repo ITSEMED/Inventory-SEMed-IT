@@ -166,9 +166,11 @@ not a request status — the request shows in the "รอของเข้า" 
 awaiting stock (`procColumnOf`). It ends when IT receives stock at `/stock` and issues the line.
 
 **PR ถึงฝ่ายจัดซื้อ (Purchase requisition to purchasing)**: the paper/e-mail request IT writes to the
-purchasing department to refill the IT stock. **Outside this system** — purchasing issues the PO and buys.
-The system only helps write it: the "ต้องสั่ง" tab in `/stock` sums what is below reorder level plus what
-awaiting-stock lines need (`lib/stock-reorder.ts`) and exports it for attaching to the PR.
+purchasing department (form FM-PC-01). Purchasing issues the PO and buys; the paper itself stays outside the
+system. The "ต้องสั่ง" tab in `/stock` helps write it (`lib/stock-reorder.ts`), and IT then records it in the
+register at `/budget/purchase-reqs`, marking each line received, waiting or rejected with a reason (ADR 0027).
+Received lines (received qty × price, in the month received) feed `/budget/general-spend`. Lines bought through
+a PR must not also be entered in `/budget/expenses`, or the monthly total counts them twice.
 _Avoid_: calling it "ใบเบิก" or the procurement request above — a PR here refills stock for many future
 requests, not one employee's request.
 

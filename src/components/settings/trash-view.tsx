@@ -10,7 +10,7 @@ import { daysUntil, formatDateTime } from "@/lib/utils";
 import { DataPage } from "./nx-data-parts";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[]; ideas: TrashItem[]; budgetProjects: TrashItem[]; expenses: TrashItem[]; budgetLines: TrashItem[]; pmBatches: TrashItem[]; pmSchedules: TrashItem[]; contracts: TrashItem[]; rcaCases: TrashItem[]; priceComparisons: TrashItem[]; signageScreens: TrashItem[]; signageMedia: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[]; ideas: TrashItem[]; budgetProjects: TrashItem[]; expenses: TrashItem[]; budgetLines: TrashItem[]; pmBatches: TrashItem[]; pmSchedules: TrashItem[]; contracts: TrashItem[]; rcaCases: TrashItem[]; priceComparisons: TrashItem[]; signageScreens: TrashItem[]; signageMedia: TrashItem[]; purchaseRequisitions: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", key: "employees" },
@@ -26,6 +26,7 @@ const SECTIONS: { kind: TrashKind; title: string; key: keyof TrashData }[] = [
   { kind: "idea", title: "ไอเดียปรับปรุงพัฒนาระบบ", key: "ideas" },
   { kind: "budget_project", title: "โครงการงบประมาณ", key: "budgetProjects" },
   { kind: "expense", title: "ค่าใช้จ่าย (งบประมาณ)", key: "expenses" },
+  { kind: "purchase_requisition", title: "ใบ PR ถึงฝ่ายจัดซื้อ", key: "purchaseRequisitions" },
   { kind: "budget_line", title: "รายการแผนงบ", key: "budgetLines" },
   { kind: "pm_batch", title: "รอบ PM", key: "pmBatches" },
   { kind: "pm_schedule", title: "แผน PM รายเครื่อง", key: "pmSchedules" },

@@ -3838,6 +3838,7 @@ model BudgetCategory {
   sortOrder Int          @default(0) @map("sort_order")
   lines     BudgetLine[]
   expenses  Expense[]
+  purchaseRequisitions PurchaseRequisition[]
 
   @@map("budget_categories")
 }
@@ -3984,6 +3985,60 @@ model Expense {
   @@index([visitId])
   @@index([vendorId])
   @@map("expenses")
+}
+
+/// ทะเบียนใบเสนอซื้อ (PR) ที่ IT ส่งถึงฝ่ายจัดซื้อ ตามฟอร์ม FM-PC-01 — ดู ADR 0027
+/// คนละอย่างกับ ProcurementRequest (พนักงานขอเบิกจากคลัง IT) · เก็บเฉพาะของ IT จึงไม่มีคอลัมน์หน่วยงาน
+/// ไม่ผูกกับคลังโดยตั้งใจ: ของบางอย่างไม่ได้เข้าคลัง (ผู้ใช้ยืนยัน 2569-11-02)
+model PurchaseRequisition {
+  id           Int       @id @default(autoincrement())
+  /// เลขที่ใบเสนอซื้อ — ว่างได้ และซ้ำได้ เพราะฝ่ายจัดซื้อเป็นคนออกเลข บางใบไม่มีเลขตอนส่ง
+  prNo         String?   @map("pr_no") @db.VarChar(60)
+  requestDate  DateTime  @map("request_date") @db.Date
+  /// goods = สินค้า · service = บริการ/ว่าจ้าง (ช่องติ๊กบนฟอร์ม)
+  kind         String    @default("goods") @db.VarChar(10)
+  categoryId   Int       @map("category_id")
+  fiscalYearBE Int       @map("fiscal_year_be")
+  note         String?
+  createdByEmail String? @map("created_by_email") @db.VarChar(120)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  category BudgetCategory            @relation(fields: [categoryId], references: [id])
+  items    PurchaseRequisitionItem[]
+
+  @@index([fiscalYearBE])
+  @@index([categoryId])
+  @@map("purchase_requisitions")
+}
+
+/// รายการในใบ PR — ราคาไม่มีบนฟอร์ม กรอกตอนได้ของ · เลข PO อยู่รายรายการเพราะใบเดียวแยกหลาย PO ได้
+/// จำนวน: receivedQty + rejectedQty <= quantity ส่วนที่เหลือคือยังรอ (สูตรอยู่ที่ lib/budget/purchase-req.pure.ts)
+model PurchaseRequisitionItem {
+  id            Int       @id @default(autoincrement())
+  requisitionId Int       @map("requisition_id")
+  lineNo        Int       @map("line_no")
+  itemName      String    @map("item_name")
+  quantity      Int       @default(1)
+  /// ว่างได้ — ฟอร์มจริงมีทั้ง ชิ้น/คู่/ไม่ระบุ ปนกันในใบเดียว
+  unit          String?   @db.VarChar(30)
+  receivedQty   Int       @default(0) @map("received_qty")
+  rejectedQty   Int       @default(0) @map("rejected_qty")
+  /// ราคาจริงต่อหน่วย รวม VAT — null = ได้ของแล้วแต่ยังไม่ใส่ราคา (หน้าจอเตือนว่ายอดยังไม่ครบ)
+  unitPrice     Decimal?  @map("unit_price") @db.Decimal(12, 2)
+  /// วันที่ได้ของ — เดือนนี้คือเดือนที่ยอดเข้าสรุปรายเดือน · รับหลายรอบเก็บวันล่าสุด
+  receivedDate  DateTime? @map("received_date") @db.Date
+  poNo          String?   @map("po_no") @db.VarChar(60)
+  rejectReason  String?   @map("reject_reason")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  requisition PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+
+  @@unique([requisitionId, lineNo])
+  @@index([receivedDate])
+  @@map("purchase_requisition_items")
 }
 
 /// โครงการ (Gantt) — งบ/ช่วงเวลา/ความคืบหน้า

@@ -1,0 +1,175 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>งบ: ทะเบียน PR ถึงฝ่ายจัดซื้อ nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /budget/purchase-reqs — แบบ A "แฟ้มติดตาม PR"
+   งานของหน้า: IT ลงว่าส่ง PR อะไรให้จัดซื้อไปบ้าง แล้วกลับมาลงทีละรายการว่าได้แล้ว / ยังไม่ได้ / ถูกปฏิเสธ
+   รายการที่ได้แล้ว (จำนวนที่ได้ × ราคา) ตามวันที่ได้ของ คือตัวเลขที่เข้าหน้า "ใช้จ่ายทั่วไปรายเดือน" */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxs .nx-seg button, .nasx .nx-seg button { min-height: 44px; }
+
+.nxpr { max-width: 1560px; margin: 0 auto; color: var(--nx-text); }
+.nxpr-head { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: end; margin-bottom: 16px; }
+.nxpr-head h2 { margin: 0; font-size: 22px; font-weight: 300; letter-spacing: -0.01em; }
+.nxpr-head small { display: block; margin-top: 4px; font-size: 13.5px; color: var(--nx-muted); }
+.nasx .nxpr-add { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.nxpr-card { border: 1px solid var(--nx-line); border-radius: 18px; background: linear-gradient(160deg, var(--nx-card-a), var(--nx-card-b)); }
+.nxpr-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.nasx .nxpr-chip { min-width: 0; min-height: 84px; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 16px; background: linear-gradient(160deg, var(--nx-card-a), var(--nx-card-b)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nasx .nxpr-chip[aria-pressed="true"] { border-color: var(--nx-info); box-shadow: 0 0 0 1px var(--nx-info) inset; }
+.nxpr-chip span { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxpr-chip b { display: block; margin-top: 4px; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxpr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.nxpr-list { overflow: hidden; }
+.nasx .nxpr-it { display: block; width: 100%; min-height: 72px; padding: 12px 16px; border: 0; border-top: 1px solid var(--nx-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nasx .nxpr-it:first-child { border-top: 0; }
+.nasx .nxpr-it[aria-current="true"] { background: rgb(var(--nx-w) / 0.07); box-shadow: 3px 0 0 var(--nx-info) inset; }
+.nxpr-it .r { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; font-weight: 500; }
+.nxpr-it .r span { min-width: 0; overflow-wrap: anywhere; }
+.nxpr-it .r i { font-style: normal; font-weight: 400; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpr-it small { display: block; margin-top: 3px; font-size: 13px; color: var(--nx-muted); }
+.nxpr-track { display: flex; gap: 2px; height: 6px; margin-top: 8px; border-radius: 3px; overflow: hidden; background: rgb(var(--nx-w) / 0.07); }
+.nxpr-track .g { background: var(--nx-ok); } .nxpr-track .x { background: var(--nx-crit); }
+.nxpr-det { padding: 22px 24px; min-width: 0; overflow: hidden; }
+.nxpr-dh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
+.nxpr-dh h3 { margin: 0; font-size: 19px; font-weight: 400; }
+.nxpr-dh small { display: block; margin-top: 3px; font-size: 13.5px; color: var(--nx-muted); }
+.nxpr-dh .t { text-align: right; font-size: 13.5px; color: var(--nx-muted); }
+.nxpr-dh .t b { display: block; font-size: 22px; font-weight: 300; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxpr-ln { padding: 10px 0; border-top: 1px solid var(--nx-line); margin-top: 14px; }
+.nxpr-ln + .nxpr-ln { margin-top: 0; }
+.nxpr-l1 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14.5px; }
+.nxpr-l1 span { min-width: 0; overflow-wrap: anywhere; }
+.nxpr-l1 small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxpr-tag { justify-self: end; align-self: start; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13px; white-space: nowrap; }
+.nxpr-tag.wait { color: var(--nx-warn); } .nxpr-tag.ok, .nxpr-tag.part { color: var(--nx-ok); } .nxpr-tag.no { color: var(--nx-crit); }
+.nxpr-l2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; margin-top: 10px; }
+.nxpr-f { display: block; min-width: 0; font-size: 13px; color: var(--nx-muted); }
+.nxpr-f input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 10px; background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxpr-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.nxpr-warn { margin-top: 4px; color: var(--nx-warn) !important; }
+.nxpr-warnbox { color: var(--nx-warn); }
+.nxpr-dh small + small { margin-top: 1px; }
+.nasx .nxpr-act button { min-height: 44px; padding: 0 14px; border: 1px solid var(--nx-line); border-radius: 10px; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxpr-rej { margin-top: 10px; }
+.nxpr-why { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: rgb(var(--nx-w) / 0.05); font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxpr-err { margin-top: 4px; font-size: 13px; color: var(--nx-crit); }
+.nxpr-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxpr-foot b { font-weight: 500; color: var(--nx-text); }
+.nxpr-empty { padding: 34px 20px; color: var(--nx-muted); font-size: 14px; text-align: center; }
+@media (max-width: 1000px) { .nxpr-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .nxpr-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxpr-det { padding: 18px 16px; }
+  .nxpr-l2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nasx .nxpr-act button { flex: 1; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A · "แฟ้มติดตาม PR"</b> — ปรับตามฟอร์มจริง FM-PC-01 · ใบแรกใช้<b>รายการจริงจากใบของโรงเรียน</b> แต่สถานะ ราคา และเลข PO เป็น<b>ตัวอย่างสมมติ</b> · ลองใส่ราคาหรือกดปฏิเสธได้เลย</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-full" aria-pressed="true">ตัวอย่าง (สมมติ)</button><button type="button" id="d-none" aria-pressed="false">ตอนยังไม่มีใบ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="nasx"><div class="nxpr" id="page"></div></div>
+</div>
+
+<script>
+const R = document.documentElement, $ = (id) => document.getElementById(id);
+const baht = (n) => Math.round(n).toLocaleString("th-TH");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// ตรงกับฟอร์ม FM-PC-01/0: ไม่มีราคาบนใบ · เลขใบเว้นว่างได้ · เลข PO และวันที่ต้องการอยู่รายรายการ · หน่วยปนกัน (ชิ้น/คู่/ว่าง)
+// price = ราคาจริงต่อหน่วย กรอกตอนได้ของ · got = จำนวนที่ได้ · no = จำนวนที่ถูกปฏิเสธ · ที่เหลือ = ยังรอ
+const L = (name, qty, unit, price, got, gotDate, po, no, why) => ({ name, qty, unit: unit || "", price: price == null ? "" : price, got: got || 0, gotDate: gotDate || "", po: po || "", no: no || 0, why: why || "", ask: false, err: "" });
+const sample = () => [
+  { id: 1, no: "", date: "14 ต.ค. 2569", org: "โรงเรียนซีเมดการบริบาล", kind: "สินค้า", note: "ซื้ออุปกรณ์ที่ยังขาดสำหรับติดตั้งในหอพักนักเรียน", lines: [
+    L("กลอนเรียบมนสเตนเลส ISON รุ่น 148 AC ขนาด 2 นิ้ว สีทองแดงรมดำ", 3, "", 185, 3, "28 ต.ค. 2569", "PO-สมมติ-101"),
+    L("ลูกบิดห้องทั่วไปหัวกลมจานใหญ่ สเตนเลส 201 ISON รุ่น J8812 AC สีทองแดงรมดำ", 1, "", null, 1, "28 ต.ค. 2569", "PO-สมมติ-101"),
+    L("ผ้าม่านตาไก่ หน้าต่าง KASSA HOME รุ่น VIGOUR ขนาด 140 x 160 ซม. สีน้ำตาล", 5, "", 420, 3, "30 ต.ค. 2569", "PO-สมมติ-102"),
+    L("ผ้าม่านตาไก่ ประตู KASSA HOME รุ่น VIGOUR ขนาด 140 x 220 ซม. สีน้ำตาล", 2, "", null, 0, "", "PO-สมมติ-102"),
+    L("รางม่านเดี่ยว ขนาด 19 มม. ความยาว 150 ซม สีทองแดง", 10, "ชิ้น"),
+    L("รางม่านเดี่ยว ขนาด 19 มม. ความยาว 200 ซม สีทองแดง", 2, "ชิ้น"),
+    L("ขาจับราง 1 ชั้น KASSA HOME รุ่น 19.10.651 ขนาด 19 มม. (แพ็ก 2 ชิ้น) สีทองแดง", 12, "คู่"),
+    L("หัวท้ายรางม่าน KASSA HOME รุ่น FINIALS38 ขนาด 19 มม. (ชุด 2 ชิ้น) สีทองแดง", 12, "คู่"),
+    L("สวิตช์ 1 ทาง 1 ช่อง 16 แอมป์ 250 โวลต์ HACO รุ่น SWIFT H40-S111 สีขาว", 1, "", null, 0, "", "", 1, "ตัวอย่างสมมติ: จัดซื้อแจ้งว่ามีของเหลือจากงานซ่อมบำรุงแล้ว"),
+  ] },
+  { id: 2, no: "PR-สมมติ-013", date: "20 ก.ย. 2569", org: "สารสนเทศ", kind: "สินค้า", note: "", lines: [L("สวิตช์ PoE 24 พอร์ต", 1, "ตัว", 28890, 1, "25 ต.ค. 2569", "PO-สมมติ-088"), L("หัว RJ45", 2, "กล่อง", 450, 2, "25 ต.ค. 2569", "PO-สมมติ-088")] },
+  { id: 3, no: "PR-สมมติ-012", date: "2 ก.ย. 2569", org: "สารสนเทศ", kind: "บริการ/ว่าจ้าง", note: "", lines: [L("ค่าซ่อมเครื่องพิมพ์ (ช่างนอก)", 1, "งาน", 4280, 1, "9 ก.ย. 2569", "PO-สมมติ-071")] },
+];
+let D = sample(), sel = 1, f = "all", askAll = false, allErr = "";
+const left = (l) => l.qty - l.got - l.no;
+const unit = (l) => l.unit ? " " + l.unit : "";
+const lineTag = (l) => l.no === l.qty ? ["no", "ถูกปฏิเสธ"] : left(l) === 0 ? (l.no ? ["part", `ได้ ${l.got} ปฏิเสธ ${l.no}`] : ["ok", "ได้ครบแล้ว"]) : l.got ? ["part", `ได้ ${l.got} / ${l.qty}`] : ["wait", "ยังไม่ได้"];
+const money = (l) => l.got * (Number(l.price) || 0);
+const got$ = (p) => p.lines.reduce((s, l) => s + money(l), 0);
+const noPrice = (p) => p.lines.filter((l) => l.got && l.price === "").length;
+const isOpen = (p) => p.lines.some((l) => left(l) > 0);
+const title = (p) => p.no || "ยังไม่มีเลขใบ";
+const count = (p, fn) => p.lines.filter(fn).length;
+function render() {
+  const all = D, opens = all.filter(isOpen);
+  const shown = f === "open" ? opens : f === "done" ? all.filter((p) => !isOpen(p)) : all;
+  const p = shown.find((x) => x.id === sel) || shown[0];
+  const tot = (fn) => all.reduce((s, x) => s + fn(x), 0);
+  const miss = tot(noPrice);
+  const chip = (k, label, val) => `<button type="button" class="nxpr-chip" data-f="${k}" aria-pressed="${f === k}"><span>${label}</span><b>${val}</b></button>`;
+  $("page").innerHTML = `
+    <div class="nxpr-head"><div><h2>ทะเบียน PR ถึงฝ่ายจัดซื้อ</h2><small>ใบเสนอซื้อ FM-PC-01 · ปีงบ 2569 · ลงเองว่าสั่งอะไรไป ได้อะไรมาแล้วบ้าง</small></div><button type="button" class="nxpr-add">+ ลงใบ PR ใหม่</button></div>
+    ${all.length ? `<div class="nxpr-sum">
+      ${chip("all", "ใบ PR ทั้งหมด", all.length + " ใบ")}
+      ${chip("open", "ยังมีของค้าง", opens.length + " ใบ")}
+      ${chip("done", "จบแล้ว", all.length - opens.length + " ใบ")}
+      <div class="nxpr-chip" style="cursor:default"><span>ได้ของแล้วปีนี้ (เข้าสรุปรายเดือน)</span><b>฿${baht(tot(got$))}</b>${miss ? `<span class="nxpr-warn">ยังไม่ใส่ราคา ${miss} รายการ</span>` : ""}</div>
+    </div>
+    <div class="nxpr-body">
+      <div class="nxpr-card nxpr-list">${shown.length ? shown.map((x) => { const n = x.lines.length, g = count(x, (l) => left(l) === 0 && l.got > 0), r = count(x, (l) => l.no === l.qty), w = n - g - r; return `<button type="button" class="nxpr-it" data-p="${x.id}" aria-current="${!!p && p.id === x.id}"><span class="r"><span>${esc(title(x))}</span><i>${isOpen(x) ? "มีของค้าง" : "จบแล้ว"}</i></span><small>${esc(x.date)} · ${esc(x.org)}</small><small>${n} รายการ · ได้ของ ${g} · ค้าง ${w}${r ? " · ปฏิเสธ " + r : ""}</small><span class="nxpr-track" aria-hidden="true"><i class="g" style="width:${g / n * 100}%"></i><i class="x" style="width:${r / n * 100}%"></i></span></button>`; }).join("") : `<div class="nxpr-empty">ไม่มีใบตามตัวกรองนี้</div>`}</div>
+      ${p ? `<div class="nxpr-card nxpr-det">
+        <div class="nxpr-dh"><div><h3>${esc(title(p))}</h3><small>ส่งจัดซื้อ ${esc(p.date)} · ${esc(p.org)} · ${esc(p.kind)}</small>${p.note ? `<small>${esc(p.note)}</small>` : ""}</div><div class="t">ได้ของแล้ว<b>฿${baht(got$(p))}</b></div></div>
+        ${noPrice(p) ? `<div class="nxpr-why nxpr-warnbox">ได้ของแล้ว ${noPrice(p)} รายการแต่ยังไม่ใส่ราคา ยอดนี้จึงยังต่ำกว่าจริง</div>` : ""}
+        ${p.lines.map((l, i) => { const [c, t] = lineTag(l), rest = left(l); return `<div class="nxpr-ln">
+          <div class="nxpr-l1"><span>${i + 1}. ${esc(l.name)}<small>ขอ ${l.qty}${esc(unit(l))}${l.got && l.price !== "" ? ` · ได้ ${l.got} × ฿${baht(l.price)} = ฿${baht(money(l))}` : ""}${l.gotDate ? " · ได้ของ " + esc(l.gotDate) : ""}</small></span><span class="nxpr-tag ${c}">${t}</span></div>
+          ${l.no ? `<div class="nxpr-why">เหตุผลที่ปฏิเสธ: ${esc(l.why)}</div>` : ""}
+          ${l.edit ? `<div class="nxpr-l2"><label class="nxpr-f">จำนวนที่ได้<input inputmode="numeric" data-got="${i}" value="${l.got}"></label><label class="nxpr-f">ราคาต่อหน่วย<input inputmode="decimal" data-price="${i}" value="${esc(l.price)}" placeholder="รวม VAT"></label><label class="nxpr-f">วันที่ได้ของ<input data-date="${i}" value="${esc(l.gotDate)}" placeholder="เลือกวันที่"></label><label class="nxpr-f">เลขที่ PO<input data-po="${i}" value="${esc(l.po)}" placeholder="เว้นว่างได้"></label></div>
+          ` : ""}
+          <div class="nxpr-act"><button type="button" data-ed="${i}" aria-expanded="${!!l.edit}" aria-label="${l.edit ? "พับ" : "ลงผล"}รายการที่ ${i + 1}">${l.edit ? "พับ" : l.got || l.no ? "แก้ผล" : "ลงผล"}</button>${rest > 0 ? `<button type="button" data-all="${i}" aria-label="ได้ครบรายการที่ ${i + 1}">ได้ครบ ${l.qty}</button><button type="button" data-rej="${i}" aria-label="ปฏิเสธรายการที่ ${i + 1}">ปฏิเสธ ${rest}</button>` : ""}</div>
+          ${l.ask ? `<div class="nxpr-rej"><label class="nxpr-f">เหตุผลที่ถูกปฏิเสธ (จำเป็น)<input data-why="${i}" placeholder="เช่น เกินงบ / ของเลิกผลิต / ให้ใช้รุ่นอื่นแทน"></label>${l.err ? `<div class="nxpr-err">${esc(l.err)}</div>` : ""}<div class="nxpr-act" style="margin-top:8px"><button type="button" data-cx="${i}">ยกเลิก</button><button type="button" data-ok="${i}">ยืนยันปฏิเสธ ${rest}${esc(unit(l))}</button></div></div>` : ""}
+        </div>`; }).join("")}
+        ${isOpen(p) ? (askAll ? `<div class="nxpr-rej"><label class="nxpr-f">เหตุผลที่ไม่อนุมัติ ใช้กับทุกรายการที่ยังค้าง (จำเป็น)<input id="whyall" placeholder="เช่น ผู้อนุมัติให้ชะลอไปไตรมาสหน้า"></label>${allErr ? `<div class="nxpr-err">${esc(allErr)}</div>` : ""}<div class="nxpr-act" style="margin-top:8px"><button type="button" id="cxall">ยกเลิก</button><button type="button" id="okall">ยืนยันปฏิเสธ ${count(p, (l) => left(l) > 0)} รายการที่ค้าง</button></div></div>` : `<div class="nxpr-act" style="margin-top:14px"><button type="button" id="rejall">ปฏิเสธทุกรายการที่ค้าง</button></div>`) : ""}
+        <div class="nxpr-foot"><span>ทั้งหมด <b>${p.lines.length} รายการ</b></span><span>ได้ของ <b>${count(p, (l) => left(l) === 0 && l.got > 0)}</b></span><span>ยังค้าง <b>${count(p, (l) => left(l) > 0)}</b></span><span>ถูกปฏิเสธ <b>${count(p, (l) => l.no === l.qty)}</b></span></div>
+      </div>` : ""}
+    </div>` : `<div class="nxpr-card nxpr-empty">ยังไม่มีใบ PR — กด "ลงใบ PR ใหม่" เมื่อส่งใบให้ฝ่ายจัดซื้อ แล้วกลับมาลงว่าได้ของอะไรบ้าง</div>`}`;
+  const on = (s, fn) => document.querySelectorAll(s).forEach(fn);
+  on("[data-f]", (b) => b.onclick = () => { f = b.dataset.f; askAll = false; render(); });
+  on("[data-p]", (b) => b.onclick = () => { sel = +b.dataset.p; askAll = false; render(); });
+  if (!p) return;
+  on("[data-got]", (b) => b.onchange = () => { const l = p.lines[+b.dataset.got], n = Math.max(0, Math.min(l.qty - l.no, parseInt(b.value, 10) || 0)); l.got = n; if (n && !l.gotDate) l.gotDate = "วันนี้"; if (!n) l.gotDate = ""; render(); });
+  on("[data-price]", (b) => b.onchange = () => { p.lines[+b.dataset.price].price = b.value.trim() === "" ? "" : Math.max(0, Number(b.value.replace(/,/g, "")) || 0); render(); });
+  on("[data-date]", (b) => b.onchange = () => { p.lines[+b.dataset.date].gotDate = b.value; render(); });
+  on("[data-po]", (b) => b.onchange = () => { p.lines[+b.dataset.po].po = b.value; render(); });
+  on("[data-ed]", (b) => b.onclick = () => { const l = p.lines[+b.dataset.ed]; l.edit = !l.edit; render(); });
+  on("[data-all]", (b) => b.onclick = () => { const l = p.lines[+b.dataset.all]; l.got = l.qty - l.no; if (!l.gotDate) l.gotDate = "วันนี้"; l.ask = false; render(); });
+  on("[data-rej]", (b) => b.onclick = () => { p.lines[+b.dataset.rej].ask = true; render(); });
+  on("[data-cx]", (b) => b.onclick = () => { const l = p.lines[+b.dataset.cx]; l.ask = false; l.err = ""; render(); });
+  on("[data-ok]", (b) => b.onclick = () => { const i = +b.dataset.ok, l = p.lines[i], v = document.querySelector(`[data-why="${i}"]`).value.trim(); if (!v) { l.err = "กรุณาระบุเหตุผล"; render(); return; } l.no += left(l); l.why = v; l.ask = false; l.err = ""; render(); });
+  if ($("rejall")) $("rejall").onclick = () => { askAll = true; allErr = ""; render(); };
+  if ($("cxall")) $("cxall").onclick = () => { askAll = false; allErr = ""; render(); };
+  if ($("okall")) $("okall").onclick = () => { const v = $("whyall").value.trim(); if (!v) { allErr = "กรุณาระบุเหตุผล"; render(); return; } p.lines.forEach((l) => { if (left(l) > 0) { l.no += left(l); l.why = v; l.ask = false; } }); askAll = false; allErr = ""; render(); };
+}
+const setMode = (dark) => { R.classList.toggle("dark", dark); $("m-dark").setAttribute("aria-pressed", dark); $("m-light").setAttribute("aria-pressed", !dark); };
+$("m-dark").onclick = () => setMode(true); $("m-light").onclick = () => setMode(false);
+$("d-full").onclick = () => { D = sample(); f = "all"; $("d-full").setAttribute("aria-pressed", true); $("d-none").setAttribute("aria-pressed", false); render(); };
+$("d-none").onclick = () => { D = []; f = "all"; $("d-full").setAttribute("aria-pressed", false); $("d-none").setAttribute("aria-pressed", true); render(); };
+setMode(matchMedia("(prefers-color-scheme: dark)").matches); render();
+</script>
