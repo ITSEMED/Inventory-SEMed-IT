@@ -588,3 +588,20 @@ svg.nxpg-ic { width: 18px; height: 18px; flex: none; fill: none; stroke: current
 .nasx .nxin-del:hover { background: rgb(255 93 85 / 0.1); }
 .nasx .nxin-ft .nx-chip { min-height: 44px; }
 .nasx .nxin-edit { min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); font: inherit; font-weight: 500; font-size: 14.5px; cursor: pointer; }
+
+/* ภาพหน้าจอจริง (ชุด D) — แบบ docs/mockups/signage-snapshot.src.html */
+.nxsn-glass.shot { background: #050607 center / cover no-repeat; background-image: var(--thumb); }
+.nxsn-shott { position: absolute; top: 9px; left: 9px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: rgb(0 0 0 / 0.66); color: #f4f5f7; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.nxsn-shott svg { width: 12px; height: 12px; flex: none; }
+.nxsn-glass.warn { background: repeating-linear-gradient(135deg, #2a1d05 0 10px, #1f1604 10px 20px); color: #ffb340; text-shadow: none; align-items: center; justify-content: center; text-align: center; font-weight: 500; }
+.nxsn-sm > span.nxsn-shotn { color: var(--nx-warn); }
+.nxsn-shot { display: grid; gap: 10px; margin: 0; }
+.nxsn-shot .pic { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #050607 center / contain no-repeat; background-image: var(--thumb); border: 6px solid #1a1d22; }
+.nxsn-shot[data-o="port"] .pic { aspect-ratio: 9 / 16; max-height: 360px; margin-inline: auto; width: auto; height: 360px; }
+.nxsn-shot .pic.warn, .nxsn-shot .pic.none { display: grid; place-content: center; gap: 4px; padding: 16px; text-align: center; background: #0b0d10; }
+.nxsn-shot .pic.warn b { color: #ffb340; font-weight: 500; font-size: 15px; } .nxsn-shot .pic.none b { color: #c7ccd4; font-weight: 500; font-size: 15px; }
+.nxsn-shot .pic span { color: #9ca3af; font-size: 13.5px; line-height: 1.5; }
+.nxsn-shot .pic.busy::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); }
+.nxsn-shot figcaption { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--nx-soft); }
+.nxsn-shot figcaption b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxsn-shot .nx-chip { min-height: 44px; }

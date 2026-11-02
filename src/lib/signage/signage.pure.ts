@@ -31,7 +31,7 @@ function thParts(d: Date) {
   };
 }
 
-function hmToMinutes(hm: string): number {
+export function hmToMinutes(hm: string): number {
   const [h, m] = hm.split(":").map(Number);
   return h * 60 + m;
 }

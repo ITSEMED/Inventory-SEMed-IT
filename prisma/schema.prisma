@@ -5797,6 +5797,14 @@ model SignageScreen {
   pairedAt       DateTime? @map("paired_at")
   /// ปุ่ม "สั่งรีโหลดจอ" — ส่งไปใน manifest จอที่จำค่าเดิมไว้ต่างจากนี้จะรีโหลดหน้าเล่นหนึ่งครั้ง
   reloadRequestedAt DateTime? @map("reload_requested_at")
+  /// เวลาที่จอส่งผลถ่ายภาพหน้าจอล่าสุด
+  shotAt         DateTime? @map("shot_at")
+  /// ok | not_visible | error
+  shotStatus     String?   @map("shot_status") @db.VarChar(16)
+  /// ไฟล์ภาพล่าสุดใน Storage — ชื่อใหม่ทุกครั้ง ลบไฟล์เก่าตาม
+  shotPath       String?   @map("shot_path")
+  /// ปุ่ม "ถ่ายใหม่ตอนนี้" — ส่งไปใน manifest เหมือน reloadRequestedAt
+  shotRequestedAt DateTime? @map("shot_requested_at")
   createdByEmail String?   @map("created_by_email")
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")

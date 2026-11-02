@@ -2,8 +2,15 @@
 import type { CSSProperties } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { ScreenStatus } from "@/lib/signage/signage.pure";
+import { type ShotView, shotView } from "@/lib/signage/shot.pure";
 import type { SignageBranch, SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
 import { STATUS_TONE, durationLabel, hoursLabel, mbLabel, parseMeta, shortBranch } from "@/lib/signage/signage-view.pure";
+
+/** สถานะภาพหน้าจอของจอ ณ เวลาที่โหลดหน้า + ชั่วโมงของรอบล่าสุด */
+export function screenShot(s: SignageScreenRow, data: SignagePageData): { view: ShotView; round: string } {
+  const view = shotView({ capable: s.shotCapable, shotAt: s.shotAt, shotStatus: s.shotStatus, hours: s.hours, holidays: new Set(data.holidays), now: new Date(data.nowISO) });
+  return { view, round: `${hm(data.nowISO).slice(0, 2)}:00` };
+}
 
 export type SignageCan = { create: boolean; update: boolean; remove: boolean };
 

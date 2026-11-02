@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
+import type { ShotStatus } from "@/lib/signage/shot.pure";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { todayISOInThailand } from "@/lib/utils";
 import {
@@ -22,6 +23,10 @@ export type SignageScreenRow = {
   lastMediaId: number | null; // สื่อที่จอรายงานว่ากำลังเล่น (beat ล่าสุด)
   paired: boolean; // มีทีวีผูกอยู่ (สั่งรีโหลดได้)
   reloadRequestedAt: string | null;
+  shotAt: string | null; // ภาพหน้าจอล่าสุด (ชุด D)
+  shotStatus: ShotStatus | null;
+  shotUrl: string | null; // เฉพาะ status ok
+  shotCapable: boolean; // แอป ≥ 0.3.0 รายงานใน beat
 };
 export type SignageMediaRow = {
   id: number; name: string; kind: "file" | "web" | "text"; landPath: string | null; portPath: string | null;
@@ -132,6 +137,10 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       lastMediaId: s.lastMediaId,
       paired: s.tokenHash !== null,
       reloadRequestedAt: s.reloadRequestedAt ? s.reloadRequestedAt.toISOString() : null,
+      shotAt: s.shotAt ? s.shotAt.toISOString() : null,
+      shotStatus: s.shotStatus as ShotStatus | null,
+      shotUrl: null,
+      shotCapable: !!s.lastInfo && typeof s.lastInfo === "object" && (s.lastInfo as { shotCapable?: unknown }).shotCapable === true,
     };
   });
 
@@ -143,7 +152,9 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     ...mediaRows.flatMap((m) => (m.thumbPath ? [m.thumbPath] : [])),
     ...mediaRows.flatMap((m) => (m.kind === "text" ? docPaths(parseSlideDoc(m.doc)) : [])),
     ...bcRows.flatMap((b) => docPaths(parseSlideDoc(b.doc))),
+    ...screenRows.flatMap((s) => (s.shotPath ? [s.shotPath] : [])),
   ]);
+  screenRows.forEach((s, i) => { if (s.shotPath && s.shotStatus === "ok") screens[i].shotUrl = signed[s.shotPath] ?? null; });
   const screenLite = screens.map((s) => ({ id: s.id, siteId: s.siteId, orientation: s.orientation }));
   const branches: SignageBranch[] = sites.map((st) => {
     const cfg = cfgBySite.get(st.id) ?? null;

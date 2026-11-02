@@ -14,6 +14,7 @@ import type { SlideDoc } from "@/lib/signage/slide-doc.pure";
 import type { AssetResolver } from "@/lib/signage/slide-render.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { SlideCanvas } from "@/components/signage/slide-canvas";
+import { type CaptureResult, parseCaptureResult, shotDue, shotRequest, shouldShootOnRequest } from "@/lib/signage/shot.pure";
 import "./tv-player.css";
 
 // หน้าเล่นจอประชาสัมพันธ์ — พอร์ตจากชุดทดลอง docs/signage-spike (ทดสอบบนทีวี TCL จริง) กับดักที่คงไว้:
@@ -35,7 +36,18 @@ const MAX_TIMEOUT = 2_000_000_000;
 type View = "boot" | "pair" | "idle" | "video" | "image" | "web" | "text";
 /** gen = รอบการแสดง (เปลี่ยนแล้วการเคลื่อนไหวเล่นใหม่) · exitInMs = null ค้างไว้ */
 type Slide = { doc: SlideDoc; urls: Record<string, string>; gen: number; exitInMs: number | null };
-type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown; reload?: () => unknown };
+type SemedTvBridge = {
+  version?: () => unknown; device?: () => unknown; autoStart?: () => unknown; reload?: () => unknown;
+  /** แอป ≥ 0.3.0: ถ่ายหน้าต่างของแอป ผลกลับทาง window.__semedShot · rot = องศาที่หน้าเล่นหมุนอยู่ */
+  capture?: (id: string, rot: number) => unknown;
+  /** แอป ≥ 0.3.0: เปิดเว็บเป็นหน้าหลักทับหน้าเล่น — เว็บที่ห้ามฝังใน iframe ก็ขึ้นได้ */
+  showWeb?: (url: string, rot: number) => unknown; hideWeb?: () => unknown;
+};
+const LS_SHOT_HOUR = "semed-tv-shot-hour";
+const LS_SHOT_REQ = "semed-tv-shot-req";
+const SHOT_WAIT_MS = 10_000;
+const rotOf = (o: string) => (o === "port_right" ? 90 : o === "port_left" ? -90 : 0);
+const canCapture = () => { try { return typeof bridge()?.capture === "function"; } catch { return false; } };
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -58,7 +70,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 function bridge(): SemedTvBridge | null {
   return (window as unknown as { SemedTV?: SemedTvBridge }).SemedTV ?? null;
 }
-function callBridge(name: keyof SemedTvBridge): string | null {
+function callBridge(name: "version" | "device" | "autoStart"): string | null {
   try { const f = bridge()?.[name]; return typeof f === "function" ? str(f.call(bridge())) : null; } catch { return null; }
 }
 
@@ -88,6 +100,12 @@ export function TvPlayer() {
     window.addEventListener("resize", upd);
     return () => window.removeEventListener("resize", upd);
   }, [orientation]);
+
+  // เว็บที่เปิดในแอป (WebView ตัวที่สองทับหน้าเล่น) ปิดทันทีที่หน้าเล่นเปลี่ยนไปแสดงอย่างอื่น
+  useEffect(() => {
+    if (view === "web") return;
+    try { bridge()?.hideWeb?.(); } catch { /* แอปรุ่นเก่า */ }
+  }, [view]);
 
   // จอพัก: นาฬิกา + วันที่ (เวลาไทย) ให้คนเห็นว่าจอไม่ได้ค้าง
   useEffect(() => {
@@ -281,11 +299,24 @@ export function TvPlayer() {
       for (const el of [V, I]) { if (it.fit) el.dataset.fit = it.fit; else delete el.dataset.fit; }
     };
 
+    /** เว็บ: แอปรุ่นใหม่เปิดเป็นหน้าหลัก (ไม่ติดข้อห้ามฝัง) · เบราว์เซอร์/แอปเก่าใช้ iframe เดิม */
+    const openWeb = (url: string) => {
+      try {
+        const b = bridge();
+        if (typeof b?.showWeb === "function") {
+          F.removeAttribute("src");
+          b.showWeb(url, rotOf(manifest?.screen.orientation ?? "land"));
+          return;
+        }
+      } catch { /* ตกไปใช้ iframe */ }
+      if (F.getAttribute("src") !== url) F.src = url;
+    };
+
     const showContent = (it: ManifestItem, gen: number) => {
       curKind = it.kind;
       if (it.kind === "web") {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
-        if (F.getAttribute("src") !== it.url) F.src = it.url;
+        openWeb(it.url);
         currentMediaId = null;
         setView("web");
         return;
@@ -336,6 +367,7 @@ export function TvPlayer() {
       if (bc) { openSeg("bcast", bc.id); showContent(bc.content, gen); return; }
       if (overrideActive(m)) {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
+        try { bridge()?.hideWeb?.(); } catch { /* แอปรุ่นเก่า */ }
         if (F.getAttribute("src") !== m.override!.url) F.src = m.override!.url;
         currentMediaId = null;
         openSeg("guest", 0);
@@ -373,7 +405,7 @@ export function TvPlayer() {
       }
       if (it.kind === "web") {
         V.pause(); V.removeAttribute("src"); I.removeAttribute("src");
-        if (F.getAttribute("src") !== it.url) F.src = it.url;
+        openWeb(it.url);
         currentMediaId = it.id;
         openSeg("media", it.id);
         setView("web");
@@ -438,6 +470,36 @@ export function TvPlayer() {
     /** ลายเซ็นสิ่งที่ต้องแสดงตอนนี้ — ประกาศที่ตั้งเวลาไว้ล่วงหน้าไม่นับ (scheduleTick เปลี่ยนเองเมื่อถึงเวลา) */
     const sigOf = (m: Manifest) => manifestSignature(m.items, overrideActive(m) ? m.override!.url : null, broadcastNow(m));
 
+    // ── ภาพหน้าจอ (ชุด D): แอปถ่าย → ส่งเซิร์ฟเวอร์ · ล้มเหลวไม่ลองซ้ำ รอรอบถัดไป ──
+    let shooting = false;
+    const shotWaiters = new Map<string, (v: unknown) => void>();
+    (window as unknown as { __semedShot?: (id: string, v: unknown) => void }).__semedShot = (id, v) => { shotWaiters.get(id)?.(v); shotWaiters.delete(id); };
+    const captureShot = (rot: number) => new Promise<CaptureResult>((done) => {
+      const id = String(Math.random()).slice(2);
+      const t = setTimeout(() => { shotWaiters.delete(id); done(parseCaptureResult("error:timeout")); }, SHOT_WAIT_MS);
+      shotWaiters.set(id, (v) => { clearTimeout(t); done(parseCaptureResult(v)); });
+      try { bridge()?.capture?.(id, rot); } catch { clearTimeout(t); shotWaiters.delete(id); done(parseCaptureResult("error:bridge")); }
+    });
+    const sendShot = async () => {
+      if (shooting || !token || !manifest) return;
+      shooting = true;
+      const sentToken = token;
+      try {
+        const r = shotRequest(await captureShot(rotOf(manifest.screen.orientation)));
+        const res = await fetchT("/api/signage/shot", {
+          method: "POST", headers: { Authorization: `Bearer ${sentToken}`, "Content-Type": r.contentType }, body: r.body as BodyInit,
+        });
+        if (res.status === 401 && token === sentToken && !dead) resetToPairing();
+      } catch { /* ไม่มีเน็ต — รอบหน้า */ } finally { shooting = false; }
+    };
+    const shotTick = () => {
+      if (dead || !manifest || !canCapture()) return;
+      const key = shotDue({ now: new Date(Date.now() + clockOffset), hours: manifest.hours, lastHourKey: lsGet(LS_SHOT_HOUR), screenId: manifest.screen.id });
+      if (!key) return;
+      lsSet(LS_SHOT_HOUR, key);
+      void sendShot();
+    };
+
     const applyManifest = (m: Manifest) => {
       if (shouldReload(m.reloadAt, lsGet(LS_RELOAD))) {
         lsSet(LS_RELOAD, m.reloadAt);
@@ -450,6 +512,10 @@ export function TvPlayer() {
       }
       manifest = m;
       setOrientation(m.screen.orientation);
+      if (canCapture() && shouldShootOnRequest(m.shotAt, lsGet(LS_SHOT_REQ))) {
+        lsSet(LS_SHOT_REQ, m.shotAt ?? null);
+        void sendShot();
+      }
       if (m.idleLogoUrl) setLogo(m.idleLogoUrl);
       syncCache(m);
       if (overrideTimer) clearTimeout(overrideTimer);
@@ -474,6 +540,8 @@ export function TvPlayer() {
       token = null; manifest = null; etag = null; sig = "";
       lsSet(LS_TOKEN, null);
       lsSet(LS_MANIFEST, null);
+      lsSet(LS_SHOT_HOUR, null);
+      lsSet(LS_SHOT_REQ, null);
       // จอถูกยกเลิกผูก: ยอดที่ค้างเป็นของจอเดิม ส่งไม่ได้แล้ว
       seg = null; hiddenSeg = null; tally = {}; pendingBatch = null;
       lsSet(LS_TALLY, null);
@@ -523,7 +591,7 @@ export function TvPlayer() {
       bootLog = recordFirstBeat(bootLog, new Date());
       lsSet(LS_BOOTLOG, JSON.stringify(bootLog));
       const autoStart = callBridge("autoStart");
-      const info = { appVersion: callBridge("version"), device: callBridge("device"), autoStart, bootLog };
+      const info = { appVersion: callBridge("version"), device: callBridge("device"), autoStart, bootLog, shotCapable: canCapture() };
       const sentToken = token;
       try {
         const r = await fetchT("/api/signage/beat", {
@@ -628,6 +696,7 @@ export function TvPlayer() {
     timers.push(setInterval(() => void fetchManifest(), POLL_MS));
     timers.push(setInterval(() => void beat(), BEAT_MS));
     timers.push(setInterval(scheduleTick, 30_000));
+    timers.push(setInterval(shotTick, 30_000));
     // รีโหลดตี 3: ลองแตะ /tv ก่อน (ไม่มีเน็ต → ไม่รีโหลด ไม่งั้นเบราว์เซอร์ค้างหน้า error) แล้วลองใหม่ทุก 10 นาที
     const scheduleReload = (ms: number) => {
       reloadTimer = setTimeout(async () => {

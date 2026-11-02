@@ -48,6 +48,8 @@ export type Manifest = {
   idleLogoUrl: string; hours: Hours; etag: string;
   /** เวลาที่ผู้ดูแลกด "สั่งรีโหลดจอ" ล่าสุด (ISO) — จอเทียบกับค่าที่จำไว้ */
   reloadAt: string | null;
+  /** เวลาที่ผู้ดูแลกด "ถ่ายใหม่ตอนนี้" ล่าสุด (ISO) */
+  shotAt?: string | null;
 };
 
 /** override ที่ยังมีผล (ยังไม่จบ และยังไม่ถึงเวลาสิ้นสุด) — ใช้ร่วมกับ loader (inGuest) */
@@ -72,6 +74,7 @@ type CachedManifest = {
   idleLogoPath: string | null;
   hours: Hours;
   reloadAt: string | null;
+  shotAt: string | null;
 };
 
 const loadCachedManifest = unstable_cache(
@@ -79,7 +82,7 @@ const loadCachedManifest = unstable_cache(
     const now = new Date();
     const screen = await prisma.signageScreen.findFirst({
       where: { id: screenId, deletedAt: null },
-      select: { id: true, name: true, siteId: true, orientation: true, hoursOverride: true, reloadRequestedAt: true },
+      select: { id: true, name: true, siteId: true, orientation: true, hoursOverride: true, reloadRequestedAt: true, shotRequestedAt: true },
     });
     if (!screen) return null;
     const orientation = screen.orientation as Orientation;
@@ -104,6 +107,7 @@ const loadCachedManifest = unstable_cache(
       items, override, idleLogoPath: cfg?.idleLogoPath ?? null,
       hours: resolveHours(screen.hoursOverride, cfg),
       reloadAt: screen.reloadRequestedAt ? screen.reloadRequestedAt.toISOString() : null,
+      shotAt: screen.shotRequestedAt ? screen.shotRequestedAt.toISOString() : null,
     };
   },
   ["signage-manifest"],
@@ -181,6 +185,6 @@ export async function buildManifest(screenId: number): Promise<Manifest> {
   return {
     screen: base.screen, items, broadcasts, override,
     idleLogoUrl: (base.idleLogoPath && signed[base.idleLogoPath]) || SIGNAGE_FALLBACK_LOGO,
-    hours: base.hours, etag, reloadAt: base.reloadAt,
+    hours: base.hours, etag, reloadAt: base.reloadAt, shotAt: base.shotAt,
   };
 }

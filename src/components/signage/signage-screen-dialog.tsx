@@ -15,8 +15,8 @@ import type { Orientation } from "@/lib/signage/signage.pure";
 import type { SignageMediaRow, SignagePageData, SignageScreenRow } from "@/lib/signage/signage-load";
 import { validateHours } from "@/lib/signage/signage-validate";
 import { STATUS_LABEL, WEEK_BUTTONS, canAutoStartLabel, hoursLabel, parseInfo } from "@/lib/signage/signage-view.pure";
-import { deleteScreen, requestScreenReload, unpairScreen, updateScreen } from "@/lib/actions/signage";
-import { type SignageCan, seenLabel, statusTone, statusWhy } from "./signage-shared";
+import { deleteScreen, requestScreenReload, requestScreenShot, unpairScreen, updateScreen } from "@/lib/actions/signage";
+import { type SignageCan, hm, screenShot, seenLabel, statusTone, statusWhy } from "./signage-shared";
 import { SignageDayPlan } from "./signage-day-plan";
 
 const ORI: [Orientation, string][] = [["land", "แนวนอน"], ["port_right", "แนวตั้ง — หมุนขวา"], ["port_left", "แนวตั้ง — หมุนซ้าย"]];
@@ -31,6 +31,58 @@ function draftOf(s: SignageScreenRow | null): Draft {
 }
 
 /** หน้าต่างจอ (กดจอบนผนัง/รายการที่ต้องดูแล) — สถานะ + ข้อมูลเครื่อง · แก้ชื่อ ตำแหน่ง แนว เวลาเปิด · ยกเลิกการผูก / ผูกอุปกรณ์ใหม่ / ลบ */
+const SHOT_WAIT_MS = 30_000;
+
+/** ภาพหน้าจอล่าสุด + ปุ่มถ่ายใหม่ — แบบ docs/mockups/signage-snapshot.src.html · รอภาพใหม่จากเรียลไทม์ ครบ 30 วิแล้วปลดปุ่ม */
+function ShotPanel({ s, data, can }: { s: SignageScreenRow; data: SignagePageData; can: SignageCan }) {
+  const { view, round } = screenShot(s, data);
+  const [waitFrom, setWaitFrom] = useState<string | null>(null);
+  const [noReply, setNoReply] = useState(false);
+  const waiting = waitFrom !== null && !(s.shotAt && s.shotAt > waitFrom);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => { setWaitFrom(null); setNoReply(true); }, SHOT_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [waiting]);
+  async function snap() {
+    const from = new Date().toISOString();
+    setNoReply(false);
+    const r = await requestScreenShot(s.id);
+    if (!r.ok) { toast.error(r.error ?? "ไม่สำเร็จ"); return; }
+    setWaitFrom(from);
+  }
+  const at = view.at ? hm(view.at) : "";
+  const ok = view.kind === "ok" && !!s.shotUrl;
+  let pic: React.ReactNode, cap: React.ReactNode = null;
+  if (ok) {
+    pic = <div className={`pic${waiting ? " busy" : ""}`} style={{ "--thumb": `url("${s.shotUrl}")` } as React.CSSProperties} role="img" aria-label={`ภาพจากหน้าจอ ${at} น.`} />;
+    cap = <span><b>ภาพจากจอ {at} น.</b> · {seenLabel(view.at, data.nowISO)}</span>;
+  } else if (view.kind === "not_visible") {
+    pic = <div className="pic warn"><b>แอปไม่ได้อยู่บนจอ</b><span>รอบ {at} น. ทีวีเปิดอยู่ แต่มีแอปอื่นทับหน้าเล่น (เช่น YouTube) หรือสลับไปช่อง HDMI อื่น — แอปจะดึงหน้าเล่นกลับเองเมื่อออกไปเกิน 60 นาที</span></div>;
+    cap = <span><b>ถ่ายเมื่อ {at} น.</b> · ไม่ได้ภาพ</span>;
+  } else if (view.kind === "unsupported") {
+    pic = <div className="pic none"><b>จอนี้ถ่ายภาพไม่ได้</b><span>เปิดหน้าเล่นผ่านเบราว์เซอร์ของทีวี หรือแอปรุ่นเก่า — ต้องใช้แอป SEMed Signage 0.3.0 ขึ้นไป (ติดตั้งจากหน้าต่าง &quot;+ เพิ่มจอ&quot;)</span></div>;
+  } else if (view.kind === "missed") {
+    pic = <div className="pic none"><b>ไม่ได้รับภาพรอบ {round} น.</b><span>ทีวีปิด ไฟดับ หรือเน็ตของสาขาหลุด · ไม่แสดงภาพเก่าเพื่อไม่ให้เข้าใจผิด</span></div>;
+    if (view.at) cap = <span><b>ภาพล่าสุดที่ได้ {at} น.</b></span>;
+  } else {
+    pic = <div className="pic none"><b>ยังไม่มีภาพจากจอนี้</b><span>จอจะส่งภาพทุกชั่วโมงในเวลาเปิดจอ</span></div>;
+  }
+  const canSnap = can.update && s.paired && s.shotCapable;
+  return (
+    <figure className="nxsn-shot" data-o={ok && s.orientation !== "land" ? "port" : "land"}>
+      {pic}
+      {(cap || canSnap) && (
+        <figcaption>
+          {cap ?? <span />}
+          {canSnap && <button type="button" className="nx-chip" disabled={waiting} onClick={() => void snap()}>{waiting ? "กำลังรอภาพจากจอ…" : "ถ่ายใหม่ตอนนี้"}</button>}
+        </figcaption>
+      )}
+      {noReply && <p role="alert" className="nxsn-bad">จอไม่ตอบ — ทีวีอาจปิดอยู่</p>}
+    </figure>
+  );
+}
+
 export function SignageScreenDialog({
   screen, playing, data, can, onClose, onDone, onRelink,
 }: {
@@ -142,6 +194,7 @@ export function SignageScreenDialog({
             <form onSubmit={save} className="nxsn-dl" noValidate>
               <FormErrorSummary ref={summaryRef} errors={errors} />
               {errors.form && <p role="alert" className="nxsn-bad">{errors.form}</p>}
+              {s.paired && <ShotPanel s={s} data={data} can={can} />}
               <dl className="nxsn-kv">
                 <dt>สถานะ</dt>
                 <dd>

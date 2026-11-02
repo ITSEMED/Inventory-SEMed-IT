@@ -747,7 +747,7 @@ export function SignageUploadDialog({
                         <p className={`nxsn-emb ${embed.status}`}>
                           {embed.status === "checking" ? "กำลังตรวจว่าเว็บนี้แสดงบนจอได้ไหม…"
                             : embed.status === "ok" ? "✓ เว็บนี้แสดงบนจอได้"
-                            : embed.status === "blocked" ? `เว็บนี้ไม่อนุญาตให้แสดงในจอ${embed.reason ? ` (${embed.reason})` : ""} — จะขึ้นเป็น “หน้าเว็บไม่พร้อมใช้งาน” บนจอ`
+                            : embed.status === "blocked" ? `เว็บนี้ห้ามฝัง${embed.reason ? ` (${embed.reason})` : ""} ขึ้นได้เฉพาะจอที่ใช้แอปทีวีรุ่น 0.3.0 ขึ้นไป — จะขึ้นเป็น “หน้าเว็บไม่พร้อมใช้งาน” บนจอ`
                             : "ตรวจอัตโนมัติไม่ได้ — กด “ทดลองเปิด” ดูเองว่าหน้าขึ้นปกติไหม"}
                         </p>
                       )}

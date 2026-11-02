@@ -152,6 +152,7 @@ export async function claimPairing(
     if (Object.keys(fe).length) return fail("ยังกรอกไม่ครบ", fe);
 
     const now = new Date();
+    let oldShot: string | null = null;
     const screen = await prisma.$transaction(async (tx) => {
       const p = await tx.signagePairing.findUnique({ where: { code } });
       if (!p || p.expiresAt <= now || p.screenId !== null || p.claimToken === null) return null;
@@ -167,6 +168,9 @@ export async function claimPairing(
         if (input.orientation) data.orientation = input.orientation;
         if (input.hoursOverride !== undefined) data.hoursOverride = input.hoursOverride ? hoursJson(input.hoursOverride) : Prisma.DbNull;
         if (input.assetId !== undefined) data.asset = input.assetId ? { connect: { id: input.assetId } } : { disconnect: true };
+        // ภาพหน้าจอเป็นของทีวีเครื่องเก่า
+        oldShot = (await tx.signageScreen.findUnique({ where: { id: existing.id }, select: { shotPath: true } }))?.shotPath ?? null;
+        Object.assign(data, { shotAt: null, shotStatus: null, shotPath: null, shotRequestedAt: null });
         s = await tx.signageScreen.update({ where: { id: existing.id }, data, select: { id: true, name: true } });
       } else {
         s = await tx.signageScreen.create({
@@ -185,6 +189,7 @@ export async function claimPairing(
       return s;
     });
     if (!screen) return fail("รหัสไม่ถูกต้องหรือหมดอายุ", { code: "รหัสไม่ถูกต้องหรือหมดอายุ" });
+    await removeObjects([oldShot]);
 
     await logAudit({
       entity: "signage_screen", entityId: screen.id, entityRef: screen.name, action: relink ? "update" : "create", byEmail: email,
@@ -253,9 +258,10 @@ export async function unpairScreen(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:update");
     if (!isPosId(id)) return fail("ไม่พบจอ");
-    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
+    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true, shotPath: true } });
     if (!cur) return fail("ไม่พบจอ");
-    await prisma.signageScreen.update({ where: { id }, data: { tokenHash: null, pairedAt: null } });
+    await prisma.signageScreen.update({ where: { id }, data: { tokenHash: null, pairedAt: null, shotAt: null, shotStatus: null, shotPath: null, shotRequestedAt: null } });
+    await removeObjects([cur.shotPath]);
     await logAudit({ entity: "signage_screen", entityId: id, entityRef: cur.name, action: "update", byEmail: email, summary: `ยกเลิกการผูกจอ "${cur.name}"` });
     publish();
     return { ok: true, id };
@@ -281,14 +287,32 @@ export async function requestScreenReload(id: number): Promise<Result> {
   }
 }
 
+/** สั่งถ่ายภาพหน้าจอใหม่: ตั้งเวลาใหม่ → manifest เปลี่ยน → จอที่ออนไลน์ถ่ายแล้วส่งกลับใน ~5 วินาที */
+export async function requestScreenShot(id: number): Promise<Result> {
+  try {
+    const { email } = await requireCap("signage:update");
+    if (!isPosId(id)) return fail("ไม่พบจอ");
+    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true, tokenHash: true } });
+    if (!cur) return fail("ไม่พบจอ");
+    if (!cur.tokenHash) return fail("จอนี้ยังไม่ได้ผูกกับทีวี");
+    await prisma.signageScreen.update({ where: { id }, data: { shotRequestedAt: new Date() } });
+    await logAudit({ entity: "signage_screen", entityId: id, entityRef: cur.name, action: "update", byEmail: email, summary: `สั่งถ่ายภาพหน้าจอ "${cur.name}"` });
+    publish();
+    return { ok: true, id };
+  } catch (e) {
+    return fail(msg(e));
+  }
+}
+
 /** ลบจอ (soft) — ล้างโทเค็นและปล่อย assetId (unique) ให้ไปผูกจออื่นได้ */
 export async function deleteScreen(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:delete");
     if (!isPosId(id)) return fail("ไม่พบจอ");
-    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
+    const cur = await prisma.signageScreen.findFirst({ where: { id, deletedAt: null }, select: { name: true, shotPath: true } });
     if (!cur) return fail("ไม่พบจอ");
-    await prisma.signageScreen.update({ where: { id }, data: { deletedAt: new Date(), tokenHash: null, assetId: null } });
+    await prisma.signageScreen.update({ where: { id }, data: { deletedAt: new Date(), tokenHash: null, assetId: null, shotAt: null, shotStatus: null, shotPath: null, shotRequestedAt: null } });
+    await removeObjects([cur.shotPath]);
     await logAudit({ entity: "signage_screen", entityId: id, entityRef: cur.name, action: "delete", byEmail: email, summary: `ลบจอ "${cur.name}"` });
     publish();
     return { ok: true, id };

@@ -16,7 +16,7 @@ import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SlideThumb } from "./slide-canvas";
 import { type BroadcastOpen, SignageBroadcastDialog } from "./signage-broadcast-dialog";
-import { type SignageCan, mediaColors, seenLabel, statusTone, statusWhy, thumbVar, urlLabel, hm } from "./signage-shared";
+import { type SignageCan, mediaColors, screenShot, seenLabel, statusTone, statusWhy, thumbVar, urlLabel, hm } from "./signage-shared";
 import { SignageUploadDialog, type UploadOpen } from "./signage-upload-dialog";
 import { MediaPanel, PlanMonth, PlanWeek } from "./signage-plan";
 import { SignageScreenDialog } from "./signage-screen-dialog";
@@ -298,8 +298,15 @@ function Tile({ s, playing, data, onOpen }: { s: SignageScreenRow; playing: Sign
   const port = s.orientation !== "land";
   const guestUrl = s.status === "guest" ? guestUrlFor(s.id, data) : null;
   const info = parseInfo(s.lastInfo);
+  const { view: shot, round } = screenShot(s, data);
+  const stamp = shot.at && (shot.kind === "ok" || shot.kind === "not_visible")
+    ? <span className="nxsn-shott"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 5.5h2.5L6 3.5h4l1.5 2H14v7H2z" /><circle cx="8" cy="9" r="2.3" /></svg>{hm(shot.at)}</span>
+    : null;
   let glass: React.ReactNode;
-  if (s.status === "guest") glass = <span className="nxsn-glass web">{guestUrl ? urlLabel(guestUrl) : "โหมดแขก"}</span>;
+  if (shot.kind === "ok" && s.shotUrl) glass = <span className="nxsn-glass shot" style={{ "--thumb": `url("${s.shotUrl}")` } as React.CSSProperties} />;
+  else if (shot.kind === "not_visible") glass = <span className="nxsn-glass warn">แอปไม่ได้อยู่บนจอ</span>;
+  else if (shot.kind === "missed" && s.status !== "off") glass = <span className="nxsn-glass off">ไม่ได้รับภาพ<br />รอบ {round}</span>;
+  else if (s.status === "guest") glass = <span className="nxsn-glass web">{guestUrl ? urlLabel(guestUrl) : "โหมดแขก"}</span>;
   else if (s.status === "on" && playing) {
     const tv = thumbVar(playing);
     glass = <span className={`nxsn-glass${tv ? " img" : ""}`} style={tv ?? mediaColors(playing.id)}>{playing.name}</span>;
@@ -308,10 +315,12 @@ function Tile({ s, playing, data, onOpen }: { s: SignageScreenRow; playing: Sign
   const sub = [info.device ?? s.location ?? s.siteName, port ? "แนวตั้ง" : "แนวนอน"].join(" · ");
   return (
     <button type="button" className="nxsn-scr" data-o={port ? "port" : "land"} aria-label={`${s.name} — ${STATUS_LABEL[s.status]} ดูรายละเอียด`} onClick={onOpen}>
-      <span className="nxsn-tv">{glass}{s.status === "guest" && <span className="nxsn-tag">แขก</span>}</span>
+      <span className="nxsn-tv">{stamp}{glass}{s.status === "guest" && <span className="nxsn-tag">แขก</span>}</span>
       <span className="nxsn-sm">
         <b>{s.name}</b>
         <span>{sub}</span>
+        {shot.kind === "not_visible" && <span className="nxsn-shotn">มีแอปอื่นเปิดทับ</span>}
+        {shot.kind === "unsupported" && s.paired && <span>ถ่ายภาพไม่ได้ · ภาพย่อตามผัง</span>}
         <span className="nxsn-st"><i className="nxsn-dot" style={statusTone(s.status)} />{STATUS_LABEL[s.status]} · {seenLabel(s.lastSeenAt, data.nowISO)}</span>
       </span>
     </button>
