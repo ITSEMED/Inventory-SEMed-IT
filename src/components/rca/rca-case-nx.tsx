@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -205,7 +207,7 @@ export function RcaCaseNx({ data, owners, categories, fileUrls, meEmail, isAdmin
               const url = fileUrls[f.filePath];
               return (
                 <li key={f.id}>
-                  {url ? <a href={url} target="_blank" rel="noreferrer">{f.fileName ?? "ไฟล์แนบ"}</a> : <span>{f.fileName ?? "ไฟล์แนบ"}</span>}
+                  {url ? <ImagePopupLink href={url} images={viewerImages(a.attachments.map((x) => ({ ...x, url: fileUrls[x.filePath] })))}>{f.fileName ?? "ไฟล์แนบ"}</ImagePopupLink> : <span>{f.fileName ?? "ไฟล์แนบ"}</span>}
                   {!locked && (
                     <button type="button" className="nxrc-ib" aria-label={`ลบไฟล์ ${f.fileName ?? ""}`} onClick={async () => {
                       const ok = await confirm({ title: "ลบไฟล์หลักฐานนี้?", description: f.fileName ?? "", confirmLabel: "ลบ", tone: "destructive" });

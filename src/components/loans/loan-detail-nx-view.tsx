@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { Fragment, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -154,12 +156,12 @@ export function LoanDetailNxView({ loan, custody, departments, currentUser }: {
             {x.attachments.length === 0 ? <span className="nxln-lbl">ไม่มีรูป</span> : (
               <div className="nxln-thumbs">
                 {x.attachments.map((a) => (
-                  <a key={a.id} href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={a.fileName ?? "รูปสภาพเครื่อง"}>
+                  <ImagePopupLink key={a.id} href={a.url} images={viewerImages(x.attachments)} aria-label={a.fileName ?? "รูปสภาพเครื่อง"}>
                     {a.contentType === "application/pdf" || !a.url
                       ? (a.contentType === "application/pdf" ? "PDF" : "ไฟล์")
                       // eslint-disable-next-line @next/next/no-img-element
                       : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} />}
-                  </a>
+                  </ImagePopupLink>
                 ))}
               </div>
             )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -51,7 +53,7 @@ export function MovementAttachments({
         const isPdf = a.contentType === "application/pdf";
         return (
           <div key={a.id} className="group relative">
-            <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer"
+            <ImagePopupLink href={a.url} images={viewerImages(attachments)}
               className="block h-14 w-14 overflow-hidden rounded-lg border border-border bg-muted">
               {isPdf || !a.url ? (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground">
@@ -62,7 +64,7 @@ export function MovementAttachments({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />
               )}
-            </a>
+            </ImagePopupLink>
             <button
               onClick={() => onRemove(a.id)}
               disabled={pending}

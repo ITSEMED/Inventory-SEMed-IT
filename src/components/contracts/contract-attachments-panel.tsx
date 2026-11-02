@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -54,12 +56,12 @@ export function ContractAttachmentsPanel({ contractId, attachments }: { contract
               const name = a.fileName ?? "ไฟล์แนบ";
               return (
                 <div key={a.id} className="nxcn-file">
-                  <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={`เปิดไฟล์ ${name}`}>
+                  <ImagePopupLink href={a.url} images={viewerImages(attachments)} aria-label={`เปิดไฟล์ ${name}`}>
                     {isPdf || !a.url
                       ? <span style={{ display: "grid", justifyItems: "center", gap: 4 }}><FileText aria-hidden="true" />{isPdf ? "PDF" : "ไฟล์"}</span>
                       // eslint-disable-next-line @next/next/no-img-element -- signed URL หมดอายุเร็ว
                       : <img src={a.url} alt={name} loading="lazy" />}
-                  </a>
+                  </ImagePopupLink>
                   <p title={name}>{name}</p>
                   <button type="button" onClick={() => onRemove(a)} disabled={pending} aria-label={`ลบไฟล์แนบ ${name}`} title="ลบไฟล์นี้">
                     {removingId === a.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}

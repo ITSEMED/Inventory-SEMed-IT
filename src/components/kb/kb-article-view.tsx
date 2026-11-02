@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -98,12 +100,12 @@ export function KbArticleView({ article, files, tags, publicBaseUrl }: {
                   if (!f.url) return null;
                   const isPdf = f.contentType === "application/pdf";
                   return (
-                    <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className={isPdf ? "nxk-file" : "nxk-file img"} aria-label={f.fileName ?? (isPdf ? "คู่มือ PDF" : "รูปประกอบ")}>
+                    <ImagePopupLink key={f.id} href={f.url} images={viewerImages(files)} className={isPdf ? "nxk-file" : "nxk-file img"} aria-label={f.fileName ?? (isPdf ? "คู่มือ PDF" : "รูปประกอบ")}>
                       {isPdf
                         ? <><FileText aria-hidden="true" /><span>คู่มือ PDF</span></>
                         // eslint-disable-next-line @next/next/no-img-element -- signed URL อายุสั้นจาก Storage ไม่ผ่าน next/image
                         : <img src={f.url} alt={f.fileName ?? "รูปประกอบ"} />}
-                    </a>
+                    </ImagePopupLink>
                   );
                 })}
               </div>

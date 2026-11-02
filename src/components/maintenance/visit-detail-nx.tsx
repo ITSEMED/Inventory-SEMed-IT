@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -317,12 +319,12 @@ export function VisitDetailNx({ visit, where, assetDbId, vendorNames, expenseCon
                     const isPdf = a.contentType === "application/pdf";
                     return (
                       <div key={a.id} className="f">
-                        <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={`เปิดไฟล์ ${a.fileName ?? "แนบ"}`}>
+                        <ImagePopupLink href={a.url} images={viewerImages(visit.attachments)} aria-label={`เปิดไฟล์ ${a.fileName ?? "แนบ"}`}>
                           {isPdf || !a.url
                             ? <><FileText aria-hidden="true" />{isPdf ? "PDF" : "ไฟล์"}</>
                             // eslint-disable-next-line @next/next/no-img-element
                             : <img src={a.url} alt={a.fileName ?? "ไฟล์แนบ"} />}
-                        </a>
+                        </ImagePopupLink>
                         {!closed && <button type="button" className="x" aria-label={`ลบไฟล์แนบ ${a.fileName ?? ""}`} disabled={pending} onClick={() => removeFile(a.id)}><X aria-hidden="true" /></button>}
                       </div>
                     );

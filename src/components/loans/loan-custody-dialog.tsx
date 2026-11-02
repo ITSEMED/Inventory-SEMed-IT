@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -221,7 +223,7 @@ export function LoanCustodyDialog({
                   const isPdf = a.contentType === "application/pdf";
                   return (
                     <div key={a.id} className="group relative">
-                      <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                      <ImagePopupLink href={a.url} images={viewerImages(loan.attachments.filter((f) => f.phase === phase))} className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
                         {isPdf || !a.url
                           ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
                           /* ใช้ <img> โดยตั้งใจ ไม่ใช่ next/image — url เป็น signed URL ของ Supabase
@@ -229,7 +231,7 @@ export function LoanCustodyDialog({
                              ทำให้ได้ภาพที่ลิงก์หมดอายุแล้ว และต้องประกาศ remotePatterns เพิ่มโดยไม่ได้อะไรกลับมา */
                           // eslint-disable-next-line @next/next/no-img-element
                           : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} className="h-full w-full object-cover" />}
-                      </a>
+                      </ImagePopupLink>
                       <button type="button" onClick={() => onRemoveFile(a.id)} disabled={pending} aria-label="ลบรูปนี้"
                         className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                         <X className="h-3 w-3" aria-hidden="true" />

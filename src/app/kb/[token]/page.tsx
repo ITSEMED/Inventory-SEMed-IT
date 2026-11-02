@@ -1,3 +1,5 @@
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import Link from "next/link";
 import { BookOpen, ChevronRight, ExternalLink, FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -112,10 +114,10 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
           <ul className="nxkp-pics">
             {pics.map((a, i) => (
               <li key={a.id}>
-                <a href={a.url} target="_blank" rel="noopener noreferrer">
+                <ImagePopupLink href={a.url} images={viewerImages(pics)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={a.url} alt={a.fileName ?? `รูปประกอบ ${i + 1}`} loading="lazy" />
-                </a>
+                </ImagePopupLink>
               </li>
             ))}
           </ul>

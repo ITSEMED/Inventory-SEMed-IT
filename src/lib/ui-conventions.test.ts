@@ -166,7 +166,7 @@ test("Select/DatePicker trigger ต้องมี min-w-0 คู่กับ tr
 });
 
 test("SignaturePad/ImageLightbox ต้องใช้ createPortal สำหรับ fullscreen overlay (บั๊กจริง ส.ค. 2569: Dialog มี transform ทำให้ position:fixed ถูกขังในกรอบ dialog แทนที่จะเต็มจอจริง)", () => {
-  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/image-lightbox.tsx"];
+  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/image-lightbox.tsx", "src/components/ui/image-popup-link.tsx"];
   const bad = targets.filter((f) => !/from ["']react-dom["']/.test(code(f)) || !/createPortal/.test(code(f)));
   assert.deepEqual(bad, [], "overlay เต็มจอที่ซ้อนอยู่ใน Dialog ต้อง portal ไป document.body:\n  " + bad.join("\n  "));
 });
@@ -174,7 +174,7 @@ test("SignaturePad/ImageLightbox ต้องใช้ createPortal สำหร
 test("overlay ที่ portal ไป document.body ต้องมี pointer-events-auto (บั๊กจริง ส.ค. 2569: Radix Dialog ตั้ง pointer-events:none ทั้ง body ทำให้เซ็นลายเซ็นเต็มจอไม่ได้)", () => {
   // Radix Dialog โหมด modal ตั้ง `pointer-events: none` ที่ <body> แล้วเปิดคืนเฉพาะใน DialogContent
   // overlay ที่ portal ไป body จึงอยู่นอกวงนั้น ต้องประกาศ pointer-events-auto เองเสมอ
-  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/date-picker.tsx"];
+  const targets = ["src/components/repairs/signature-pad.tsx", "src/components/ui/date-picker.tsx", "src/components/ui/image-popup-link.tsx"];
   const bad = targets.filter((f) => !/pointer-events-auto/.test(code(f)));
   assert.deepEqual(bad, [], "เติม pointer-events-auto ที่ตัว overlay:\n  " + bad.join("\n  "));
 });

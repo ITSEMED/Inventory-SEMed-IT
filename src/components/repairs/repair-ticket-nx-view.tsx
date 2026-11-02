@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -612,11 +614,11 @@ function Files({ ticketId, files }: { ticketId: number; files: TicketFile[] }) {
         <div className="nxvt-files">
           {files.map((f) => (
             <span key={f.id} className="nxvt-file">
-              <a href={f.url ?? "#"} target="_blank" rel="noopener noreferrer">
+              <ImagePopupLink href={f.url} images={viewerImages(files.filter((x) => x.isImage).map((x) => ({ url: x.url, fileName: x.name })))}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {f.isImage && f.url ? <img src={f.url} alt="" /> : <Paperclip aria-hidden="true" />}
                 {f.name}
-              </a>
+              </ImagePopupLink>
               <button type="button" className="nxvt-btn quiet" disabled={pending} aria-label={`ลบไฟล์ ${f.name}`} onClick={() => remove(f)}>ลบ</button>
             </span>
           ))}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import React, { useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -61,7 +63,7 @@ export function AssetDocuments({ assetId, docs }: { assetId: number; docs: Asset
             const isImg = (d.contentType ?? "").startsWith("image/");
             return (
               <li key={d.id}>
-                <a className="nxai-doc" href={d.url ?? "#"} target="_blank" rel="noreferrer">
+                <ImagePopupLink className="nxai-doc" href={d.url} images={viewerImages(docs)}>
                   <span className="nxai-thumb">
                     {isImg && d.url
                       // eslint-disable-next-line @next/next/no-img-element
@@ -72,7 +74,7 @@ export function AssetDocuments({ assetId, docs }: { assetId: number; docs: Asset
                     <p>{d.fileName ?? "ไฟล์ไม่มีชื่อ"}</p>
                     <span>{KINDS.find((k) => k.key === d.kind)?.label ?? "เอกสารอื่น"}</span>
                   </span>
-                </a>
+                </ImagePopupLink>
                 <div className="nxai-row">
                   <button type="button" className="nxai-btn sm" onClick={() => remove(d.id)} disabled={pending} aria-label={`ลบไฟล์ ${d.fileName ?? ""}`}>
                     <X aria-hidden="true" />ลบ

@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -267,10 +269,10 @@ export function DesignDetailView({ job, staff, currentEmail, serverNow, canEdit,
                 <h2>ไฟล์อ้างอิงจากผู้ขอ</h2>
                 <div className="nxr-shots" aria-label="ไฟล์อ้างอิง">
                   {job.attachments.map((a, i) => a.url && (
-                    <a key={a.path} href={a.url} target="_blank" rel="noopener noreferrer">
+                    <ImagePopupLink key={a.path} href={a.url} images={viewerImages(job.attachments)}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={a.url} alt={`ไฟล์อ้างอิง ${i + 1}`} />
-                    </a>
+                    </ImagePopupLink>
                   ))}
                 </div>
               </>

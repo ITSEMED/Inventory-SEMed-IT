@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { Fragment, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +59,7 @@ function QuoteTags({ q, r, selected }: { q: PcQuote; r: QuoteResult | undefined;
 }
 
 function FileLinks({ q }: { q: PcQuote }) {
-  return <>{q.attachments.map((a) => <a key={a.id} href={a.url ?? undefined} target="_blank" rel="noopener noreferrer">{a.fileName ?? "ไฟล์แนบ"}</a>)}</>;
+  return <>{q.attachments.map((a) => <ImagePopupLink key={a.id} href={a.url} images={viewerImages(q.attachments)}>{a.fileName ?? "ไฟล์แนบ"}</ImagePopupLink>)}</>;
 }
 
 export function NxPriceCompareSheet({ data, suggestions, defaultWeights, isAdmin }: {

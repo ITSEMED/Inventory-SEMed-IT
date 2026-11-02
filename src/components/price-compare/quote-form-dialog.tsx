@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -422,10 +424,10 @@ function QuoteAttachments({ quote }: { quote: PcQuote }) {
       <ul className="space-y-1.5">
         {quote.attachments.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs">
-            <a href={a.url ?? undefined} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-2 text-primary underline-offset-4 hover:underline">
+            <ImagePopupLink href={a.url} images={viewerImages(quote.attachments)} className="flex min-w-0 items-center gap-2 text-primary underline-offset-4 hover:underline">
               <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 truncate">{a.fileName ?? "ไฟล์แนบ"}</span>
-            </a>
+            </ImagePopupLink>
             <Button type="button" variant="ghost" size="sm" className="h-8 px-2" disabled={busy} aria-label={`ลบไฟล์ ${a.fileName ?? "แนบ"} ของ ${quote.vendorName}`} onClick={() => remove(a.id)}>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>

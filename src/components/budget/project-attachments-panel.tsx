@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -57,13 +59,13 @@ export function ProjectAttachmentsPanel({ projectId, attachments, canWrite }: { 
             return (
               // ปุ่มลบเป็นพี่น้องของลิงก์ ไม่ซ้อนในลิงก์ (ปุ่มใน <a> ผิดสเปก HTML และกดลบแล้วจะเปิดไฟล์ไปด้วย)
               <div key={a.id} className="nxpj-file">
-                <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" title={label}
+                <ImagePopupLink href={a.url} images={viewerImages(attachments)} title={label}
                   className="grid h-full w-full place-items-center content-center gap-1 overflow-hidden rounded-lg">
                   {isPdf || !a.url
                     ? <><FileText aria-hidden /><span className="line-clamp-2">{label}</span></>
                     // eslint-disable-next-line @next/next/no-img-element
                     : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-contain" />}
-                </a>
+                </ImagePopupLink>
                 {canWrite && (
                   <button type="button" onClick={() => onRemove(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? a.id}`}>
                     <i aria-hidden>✕</i>

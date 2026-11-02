@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -212,7 +214,7 @@ export function SoftwareRegisterDetailNxView({ detail, departments, licenses, li
                     const isImage = !!a.url && a.contentType !== "application/pdf";
                     return (
                       <div key={a.id} className="nxsg-file">
-                        <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={`เปิดไฟล์ ${name}`}>
+                        <ImagePopupLink href={a.url} images={viewerImages(detail.attachments)} aria-label={`เปิดไฟล์ ${name}`}>
                           <span className="nxsg-thumb">
                             {isImage
                               // eslint-disable-next-line @next/next/no-img-element
@@ -220,7 +222,7 @@ export function SoftwareRegisterDetailNxView({ detail, departments, licenses, li
                               : a.contentType === "application/pdf" ? "PDF" : "ไฟล์"}
                           </span>
                           <small>{name}</small>
-                        </a>
+                        </ImagePopupLink>
                         <button type="button" className="rm" disabled={pending} aria-label={`ลบไฟล์ ${name}`} onClick={() => void onRemove(a.id, name)}><i><X className="nxsw-ic" aria-hidden="true" /></i></button>
                       </div>
                     );

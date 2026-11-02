@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -286,12 +288,12 @@ export function VisitDetailBody({ visit, vendorNames = [], assetDbId, expenseCon
             const isPdf = a.contentType === "application/pdf";
             return (
               <div key={a.id} className="group relative">
-                <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                <ImagePopupLink href={a.url} images={viewerImages(visit.attachments)} className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
                   {isPdf || !a.url
                     ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
                     // eslint-disable-next-line @next/next/no-img-element
                     : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
-                </a>
+                </ImagePopupLink>
                 {!closed && (
                   <button onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
                     className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">

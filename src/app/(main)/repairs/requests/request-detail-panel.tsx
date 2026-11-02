@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -263,10 +265,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         {attachments.length > 0 && (
           <div className="nxr-shots" aria-label="รูปแนบ">
             {attachments.map((url, i) => (
-              <a key={i} href={url} target="_blank" rel="noopener noreferrer" title="เปิดรูปเต็ม">
+              <ImagePopupLink key={i} href={url} images={viewerImages(attachments)} title="ดูรูปเต็ม">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={url} alt={`รูปแนบ ${i + 1}`} />
-              </a>
+              </ImagePopupLink>
             ))}
           </div>
         )}

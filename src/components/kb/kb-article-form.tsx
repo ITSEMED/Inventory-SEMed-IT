@@ -1,5 +1,7 @@
 "use client";
 
+import { ImagePopupLink } from "@/components/ui/image-popup-link";
+import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -365,12 +367,12 @@ export function KbArticleForm({
                       const isPdf = a.contentType === "application/pdf";
                       return (
                         <div key={a.id} className="nxk-thumb">
-                          <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className={isPdf || !a.url ? "nxk-file" : "nxk-file img"} aria-label={a.fileName ?? "ไฟล์แนบ"}>
+                          <ImagePopupLink href={a.url} images={viewerImages(attachments)} className={isPdf || !a.url ? "nxk-file" : "nxk-file img"} aria-label={a.fileName ?? "ไฟล์แนบ"}>
                             {isPdf || !a.url
                               ? <><FileText aria-hidden="true" /><span>{isPdf ? "PDF" : "ไฟล์"}</span></>
                               // eslint-disable-next-line @next/next/no-img-element -- signed URL อายุสั้นจาก Storage ไม่ผ่าน next/image
                               : <img src={a.url} alt={a.fileName ?? "แนบ"} />}
-                          </a>
+                          </ImagePopupLink>
                           <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? ""}`.trim()}><X aria-hidden="true" /></button>
                         </div>
                       );
