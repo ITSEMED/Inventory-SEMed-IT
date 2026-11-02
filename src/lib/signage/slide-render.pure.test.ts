@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { ENTER_ANIMS, EXIT_ANIMS } from "./slide-doc.pure";
+import { animStyle as animStyle, enterEndMs, hasExit, ledTone } from "./slide-render.pure";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type ImageLayer, type SlideDoc, type TextLayer } from "./slide-doc.pure";
@@ -49,4 +52,29 @@ test("fontFamily: อ้างตัวแปรฟอนต์ที่ฝั�
 test("bgCss: แบบที่ไม่รู้จัก (ข้อมูลเก่า) ไม่ทำให้พัง — ใช้สีดำ", () => {
   const d = { ...templateDoc("notice"), tpl: "gone" } as unknown as SlideDoc;
   assert.equal(bgCss(d, "land", resolve), "#000000");
+});
+
+test("animStyle: ไม่ตั้ง = ไม่ใส่อะไร · ตั้งแล้วได้ชื่อ keyframes ตรงกับ slide-canvas.css", () => {
+  const l = templateDoc("notice").layers[0];
+  assert.deepEqual(animStyle(l, "enter"), {});
+  const set = { ...l, anim: { enter: "pop", exit: "down", delay: 0.3, dur: 1 } } as typeof l;
+  assert.equal(animStyle(set, "enter").animation, "sf-pop 1s ease-out 0.3s both");
+  assert.match(String(animStyle(set, "exit").animation), /^sf-x-down /);
+  const css = readFileSync("src/components/signage/slide-canvas.css", "utf8");
+  for (const k of [...ENTER_ANIMS.filter((x) => x !== "none").map((x) => `sf-${x}`), ...EXIT_ANIMS.filter((x) => x !== "none").map((x) => `sf-x-${x}`)]) assert.ok(css.includes(`@keyframes ${k} `), k);
+});
+
+test("enterEndMs + hasExit: นับเฉพาะชั้นที่แสดงและมีการเคลื่อนไหว", () => {
+  const d = templateDoc("notice"), [a, b] = d.layers;
+  const set = { ...d, layers: [{ ...a, anim: { enter: "up", exit: "none", delay: 1, dur: 1 } }, { ...b, hidden: true, anim: { enter: "up", exit: "fade", delay: 9, dur: 1 } }] } as typeof d;
+  assert.equal(enterEndMs(set), 2000);
+  assert.equal(hasExit(set), false);
+  assert.equal(enterEndMs(d), 0);
+});
+
+test("ledTone: สีเดียว · สามสีเปลี่ยนทุก 20 คอลัมน์ · รุ้งได้ค่า hsl", () => {
+  const c = ["#111111", "#222222", "#333333"] as [string, string, string];
+  assert.equal(ledTone("one", c, 45), "#111111");
+  assert.deepEqual([0, 20, 40, 60].map((q) => ledTone("tri", c, q)), ["#111111", "#222222", "#333333", "#111111"]);
+  assert.match(ledTone("rainbow", c, 10), /^hsl\(40 /);
 });

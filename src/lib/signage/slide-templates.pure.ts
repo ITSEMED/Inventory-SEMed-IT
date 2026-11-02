@@ -1,8 +1,9 @@
 // แบบเริ่มต้น (template) ของสไลด์ข้อความ 7 แบบ — ค่ายกมาจาก docs/mockups/signage-editor.src.html (TEMPLATES/tplDoc)
 // CSS พื้นหลังอยู่ที่นี่ที่เดียว (เอกสารเก็บแค่คีย์) · {{SW}} = ขนาดลายโค้ง ตัววาดแทนเป็นพิกเซลตามแนวจอ
 import {
-  type ImageLayer, type ImageSrc, type Pos, type SlideDoc, type TemplateKey, type TextLayer, IMAGE_FX_DEFAULT, TEMPLATE_KEYS,
+  type ImageLayer, type ImageSrc, type Pos, type SlideDoc, type SlideLayer, type TemplateKey, type TextLayer, ANIM_DEFAULT, IMAGE_FX_DEFAULT, TEMPLATE_KEYS,
 } from "./slide-doc.pure";
+import { newLedLayer } from "./slide-edit.pure";
 
 export { TEMPLATE_KEYS, type TemplateKey };
 
@@ -16,6 +17,7 @@ export const TEMPLATES: Record<TemplateKey, { name: string; bgCss: string }> = {
   welcome: { name: "ต้อนรับ (ทางการ)", bgCss: "radial-gradient(90% 70% at 50% 30%, #1d3a6b 0%, #0c1a33 70%)" },
   hours: { name: "เวลาทำการ", bgCss: "#f4f6f2" },
   health: { name: "สาระสุขภาพ", bgCss: "radial-gradient(circle at 92% 8%, #b9e6d3 0 28%, transparent 28.2%), radial-gradient(circle at 4% 104%, #fff3c4 0 16%, transparent 16.2%), #dff3ea" },
+  led: { name: "ป้ายไฟ LED", bgCss: "#000000" },
   guest: { name: "ต้อนรับลูกค้า", bgCss: `${SWOOSH} left top / {{SW}} {{SW}} no-repeat, ${SWOOSH2} right bottom / {{SW}} {{SW}} no-repeat, linear-gradient(180deg, #fdfdf8 0%, #eceddc 50%, #d4d7b9 100%)` },
 };
 
@@ -34,17 +36,18 @@ function factory() {
     stroke: { on: false, w: 4, color: "#ffffff" },
     shadow: { on: !!o.shadow, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000", ...(o.shadow ?? {}) },
     box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24, bw: 0, bc: "#ffffff", sh: false, d3: 0, d3c: "#000000", ...(o.box ?? {}) },
-    d3: { w: 0, color: "#000000" },
+    d3: { w: 0, color: "#000000" }, mq: { on: false, sec: 12 }, anim: { ...ANIM_DEFAULT },
     land: o.land, port: o.port,
   });
   const IMGL = (name: string, src: ImageSrc, land: Pos, port: Pos): ImageLayer => ({
-    id: seq++, type: "image", name, hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT },
+    id: seq++, type: "image", name, hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT }, anim: { ...ANIM_DEFAULT },
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" }, land, port,
   });
   return { TXT, IMGL };
 }
 
-const LAYERS: Record<TemplateKey, (f: ReturnType<typeof factory>) => (TextLayer | ImageLayer)[]> = {
+const LAYERS: Record<TemplateKey, (f: ReturnType<typeof factory>) => SlideLayer[]> = {
+  led: () => [{ ...newLedLayer(1), text: "ยินดีต้อนรับ", land: { x: 0, y: 0, w: 1920, h: 1080, r: 0 }, port: { x: 0, y: 0, w: 1080, h: 1920, r: 0 } }],
   guest: ({ TXT, IMGL }) => [
     IMGL("โลโก้โรงพยาบาล", LOGO, P(1530, 50, 330), P(560, 60, 460)),
     TXT({ name: "หัว", text: "โรงพยาบาลซีเมด ลีฟวิ่งแคร์", size: 76, weight: 800, land: P(360, 150, 1200), port: P(60, 520, 960) }),

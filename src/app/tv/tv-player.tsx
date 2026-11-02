@@ -31,7 +31,8 @@ const PAIR_POLL_MS = 3_000;
 const MAX_TIMEOUT = 2_000_000_000;
 
 type View = "boot" | "pair" | "idle" | "video" | "image" | "web" | "text";
-type Slide = { doc: SlideDoc; urls: Record<string, string> };
+/** gen = รอบการแสดง (เปลี่ยนแล้วการเคลื่อนไหวเล่นใหม่) · exitInMs = null ค้างไว้ */
+type Slide = { doc: SlideDoc; urls: Record<string, string>; gen: number; exitInMs: number | null };
 type SemedTvBridge = { version?: () => unknown; device?: () => unknown; autoStart?: () => unknown; reload?: () => unknown };
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
@@ -294,7 +295,7 @@ export function TvPlayer() {
           if (gen !== playGen || dead || !it.doc) return;
           currentMediaId = null;
           setStatus("");
-          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
+          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs), gen, exitInMs: null });
           setView("text");
         });
         return;
@@ -361,7 +362,7 @@ export function TvPlayer() {
           currentMediaId = it.id;
           openSeg("media", it.id);
           setStatus("");
-          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs) });
+          setSlide({ doc: it.doc, urls: Object.fromEntries(pairs), gen, exitInMs: it.durationSec && it.durationSec > 0 ? it.durationSec * 1000 : null });
           setView("text");
           if (it.durationSec && it.durationSec > 0) playTimer = setTimeout(doneThenNext, it.durationSec * 1000);
           else countPlay(); // null = ค้างสไลด์ ไม่มีจุดจบ → นับครั้งตอนเริ่มแสดง (แบบเดียวกับรูป)
@@ -685,7 +686,7 @@ export function TvPlayer() {
         <div ref={slideBoxRef} className={"tvp-slide" + (view === "text" ? " on" : "")}>
           {view === "text" && slide && (
             <div style={{ position: "absolute", left: slideOff.x, top: slideOff.y }}>
-              <SlideCanvas doc={slide.doc} ori={slideOri} resolve={resolveAsset} scale={slideScale} />
+              <SlideCanvas key={slide.gen} doc={slide.doc} ori={slideOri} resolve={resolveAsset} scale={slideScale} play={{ exitInMs: slide.exitInMs }} />
             </div>
           )}
         </div>

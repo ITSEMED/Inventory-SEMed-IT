@@ -9,7 +9,7 @@ export const SLIDE_REF: Record<Ori, [number, number]> = { land: [1920, 1080], po
 export const SLIDE_FONTS = ["Noto Sans Thai", "Noto Serif Thai", "Sarabun", "Kanit", "Prompt", "Mitr"] as const;
 export type SlideFont = (typeof SLIDE_FONTS)[number];
 
-export const TEMPLATE_KEYS = ["notice", "urgent", "closed", "welcome", "hours", "health", "guest"] as const;
+export const TEMPLATE_KEYS = ["notice", "urgent", "closed", "welcome", "hours", "health", "guest", "led"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** h ไม่มี = สูงตามเนื้อหา (ข้อความ) หรือตามสัดส่วนไฟล์ (รูป) */
@@ -30,10 +30,17 @@ export const IMAGE_FX_DEFAULT: ImageFx = { radius: 0, zoom: 100, ox: 50, oy: 50,
 export const IMAGE_ADJUST_KEYS = ["bright", "contrast", "satur", "hue", "warm", "gray", "blur", "sharp", "flipX", "flipY"] as const;
 export type Align = "left" | "center" | "right" | "justify";
 
-type LayerBase = { id: number; name: string; hidden: boolean; locked: boolean; opacity: number; stroke: Stroke; shadow: Shadow; land: Pos; port: Pos };
+export const ENTER_ANIMS = ["none", "fade", "up", "left", "zoom", "pop"] as const;
+export const EXIT_ANIMS = ["none", "fade", "down", "zoom"] as const;
+/** การเคลื่อนไหวของชั้น: delay/dur เป็นวินาที · ตอนออกเล่นก่อนสไลด์จบ (สไลด์ค้างไว้ไม่มีตอนออก) */
+export type LayerAnim = { enter: (typeof ENTER_ANIMS)[number]; exit: (typeof EXIT_ANIMS)[number]; delay: number; dur: number };
+export const ANIM_DEFAULT: LayerAnim = { enter: "none", exit: "none", delay: 0, dur: 0.8 };
+type LayerBase = { id: number; name: string; hidden: boolean; locked: boolean; opacity: number; stroke: Stroke; shadow: Shadow; land: Pos; port: Pos; anim: LayerAnim };
 export type TextLayer = LayerBase & {
   type: "text"; text: string; font: SlideFont; size: number; weight: number; italic: boolean; underline: boolean;
   align: Align; lh: number; ls: number; color: string; box: TextBox; d3: Depth;
+  /** ตัวอักษรวิ่ง: sec = วินาทีต่อรอบ */
+  mq: { on: boolean; sec: number };
 };
 /** null = ช่องว่างรอใส่รูป (ตัวแก้ไขวาดกรอบเส้นประ ทีวีไม่วาด) */
 export type ImageSrc = { builtin: "semed-logo" } | { path: string } | null;
@@ -46,7 +53,15 @@ export type ShapeLayer = LayerBase & { type: "shape"; shape: ShapeKind; fill: st
 export type InkStroke = { c: string; w: number; pts: number[] };
 /** ลายเส้นปากกา — เป็นเวกเตอร์ แยกต่อแนวจอ (ผืนจอนอน/จอตั้งคนละขนาด จึงใช้เส้นชุดเดียวกันไม่ได้) */
 export type DrawLayer = LayerBase & { type: "draw"; ink: Record<Ori, InkStroke[]> };
-export type SlideLayer = TextLayer | ImageLayer | ShapeLayer | DrawLayer;
+export const LED_MODES = ["one", "tri", "rainbow"] as const;
+/** ป้ายไฟ LED แบบเม็ด — สีเป็น hex · dot = ขนาดเม็ด · speed = เม็ด/วินาที · fsz = % ของความสูงหนึ่งบรรทัด */
+export type LedLayer = LayerBase & {
+  type: "led"; text: string; font: SlideFont; fsz: number; colors: [string, string, string]; mode: (typeof LED_MODES)[number];
+  glow: number; frame: boolean; bg: string; clear: boolean; dim: boolean; dot: number; scroll: boolean; speed: number;
+};
+export const LED_DEFAULT = { font: "Kanit" as SlideFont, fsz: 78, colors: ["#ff2a1f", "#29e36b", "#2a7bff"] as [string, string, string], mode: "one" as const, glow: 28, frame: false, bg: "#000000", clear: false, dim: true, dot: 16, scroll: true, speed: 20 };
+export const MAX_LED_TEXT = 200;
+export type SlideLayer = TextLayer | ImageLayer | ShapeLayer | DrawLayer | LedLayer;
 
 export type SlideBg =
   | { kind: "tpl" }
@@ -109,15 +124,23 @@ function pSrc(x: unknown): ImageSrc {
   if (typeof x.path === "string") return { path: x.path };
   return null;
 }
+function pMq(x: unknown): TextLayer["mq"] {
+  const o = isObj(x) ? x : {};
+  return { on: bool(o.on, false), sec: num(o.sec, 12) };
+}
 function pInk(x: unknown): InkStroke[] {
   if (!Array.isArray(x)) return [];
   return x.flatMap((s) => (isObj(s) && Array.isArray(s.pts) ? [{ c: str(s.c, "#000000"), w: num(s.w, 10), pts: s.pts.filter((n): n is number => typeof n === "number") }] : []));
+}
+function pAnim(x: unknown): LayerAnim {
+  const o = isObj(x) ? x : {};
+  return { enter: str(o.enter, "none") as LayerAnim["enter"], exit: str(o.exit, "none") as LayerAnim["exit"], delay: num(o.delay, 0), dur: num(o.dur, 0.8) };
 }
 function pLayer(x: unknown): SlideLayer | null {
   if (!isObj(x)) return null;
   const base = {
     id: num(x.id, 0), name: str(x.name, ""), hidden: bool(x.hidden, false), locked: bool(x.locked, false),
-    opacity: num(x.opacity, 100), stroke: pStroke(x.stroke), land: pPos(x.land), port: pPos(x.port),
+    opacity: num(x.opacity, 100), stroke: pStroke(x.stroke), land: pPos(x.land), port: pPos(x.port), anim: pAnim(x.anim),
   };
   if (x.type === "image") return { ...base, type: "image", src: pSrc(x.src), shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }), img: pImageFx(x.img) };
   if (x.type === "shape") {
@@ -130,12 +153,20 @@ function pLayer(x: unknown): SlideLayer | null {
     const ink = isObj(x.ink) ? x.ink : {};
     return { ...base, type: "draw", ink: { land: pInk(ink.land), port: pInk(ink.port) }, shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }) };
   }
+  if (x.type === "led") {
+    const c = Array.isArray(x.colors) ? x.colors : [], d = LED_DEFAULT;
+    return {
+      ...base, type: "led", shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }), text: str(x.text, ""), font: str(x.font, d.font) as SlideFont, fsz: num(x.fsz, d.fsz),
+      colors: [str(c[0], d.colors[0]), str(c[1], d.colors[1]), str(c[2], d.colors[2])], mode: str(x.mode, d.mode) as LedLayer["mode"], glow: num(x.glow, d.glow), frame: bool(x.frame, d.frame),
+      bg: str(x.bg, d.bg), clear: bool(x.clear, d.clear), dim: bool(x.dim, d.dim), dot: num(x.dot, d.dot), scroll: bool(x.scroll, d.scroll), speed: num(x.speed, d.speed),
+    };
+  }
   if (x.type !== "text") return null;
   return {
     ...base, type: "text", shadow: pShadow(x.shadow, { y: 6, blur: 14, alpha: 45 }),
     text: str(x.text, ""), font: str(x.font, "Noto Sans Thai") as SlideFont, size: num(x.size, 64), weight: num(x.weight, 700),
     italic: bool(x.italic, false), underline: bool(x.underline, false), align: str(x.align, "center") as Align,
-    lh: num(x.lh, 1.3), ls: num(x.ls, 0), color: str(x.color, "#3e5122"), box: pBox(x.box), d3: pDepth(x.d3),
+    lh: num(x.lh, 1.3), ls: num(x.ls, 0), color: str(x.color, "#3e5122"), box: pBox(x.box), d3: pDepth(x.d3), mq: pMq(x.mq),
   };
 }
 function pBg(x: unknown): SlideBg | null {
@@ -201,6 +232,8 @@ export function validateSlideDoc(doc: SlideDoc): string | null {
     if (!isHex(s.color) || !inRange(s.x, -200, 200) || !inRange(s.y, -200, 200) || !inRange(s.blur, 0, 200) || !inRange(s.alpha, 0, 100)) return `${label}: เงาไม่ถูกต้อง`;
     const pe = checkPos(l.land, label) ?? checkPos(l.port, label);
     if (pe) return pe;
+    if (!(ENTER_ANIMS as readonly string[]).includes(l.anim.enter) || !(EXIT_ANIMS as readonly string[]).includes(l.anim.exit)
+      || !inRange(l.anim.delay, 0, 10) || !inRange(l.anim.dur, 0.1, 5)) return `${label}: การเคลื่อนไหวไม่ถูกต้อง`;
     if (l.type === "image") {
       if (l.src && "path" in l.src && !isSlideImagePath(l.src.path)) return `${label}: ไฟล์รูปไม่ถูกต้อง`;
       const m = l.img;
@@ -213,6 +246,14 @@ export function validateSlideDoc(doc: SlideDoc): string | null {
       if (!(SHAPE_KINDS as readonly string[]).includes(l.shape)) return `${label}: ชนิดรูปทรงไม่ถูกต้อง`;
       if (l.land.h === undefined || l.port.h === undefined) return `${label}: รูปทรงต้องมีความสูง`;
       if (!isHex(l.fill) || !inRange(l.radius, 0, 999) || !isHex(l.d3.color) || !inRange(l.d3.w, 0, MAX_DEPTH)) return `${label}: ค่ารูปทรงไม่ถูกต้อง`;
+      continue;
+    }
+    if (l.type === "led") {
+      if (l.land.h === undefined || l.port.h === undefined) return `${label}: ป้าย LED ต้องมีความสูง`;
+      if (l.text.length > MAX_LED_TEXT) return `${label}: ข้อความบนป้ายยาวเกิน ${MAX_LED_TEXT} ตัวอักษร`;
+      if (!(SLIDE_FONTS as readonly string[]).includes(l.font) || !(LED_MODES as readonly string[]).includes(l.mode)) return `${label}: ฟอนต์หรือรูปแบบสีไม่ถูกต้อง`;
+      if (!l.colors.every(isHex) || !isHex(l.bg)) return `${label}: สีป้ายไม่ถูกต้อง`;
+      if (!inRange(l.fsz, 30, 120) || !inRange(l.dot, 6, 40) || !inRange(l.glow, 0, 100) || !inRange(l.speed, 2, 60)) return `${label}: ค่าป้าย LED ไม่ถูกต้อง`;
       continue;
     }
     if (l.type === "draw") {
@@ -232,6 +273,7 @@ export function validateSlideDoc(doc: SlideDoc): string | null {
     if (!inRange(l.lh, 0.8, 3)) return `${label}: ระยะบรรทัดต้องอยู่ระหว่าง 0.8–3`;
     if (!inRange(l.ls, -20, 100)) return `${label}: ระยะตัวอักษรต้องอยู่ระหว่าง -20–100`;
     if (!isHex(l.color)) return `${label}: สีตัวอักษรไม่ถูกต้อง`;
+    if (!inRange(l.mq.sec, 3, 60)) return `${label}: ความเร็วตัวอักษรวิ่งไม่ถูกต้อง`;
     const b = l.box;
     if (!isHex(b.color) || !inRange(b.alpha, 0, 100) || !inRange(b.radius, 0, 999) || !inRange(b.pad, 0, 200)) return `${label}: กล่องพื้นหลังไม่ถูกต้อง`;
     if (!isHex(b.bc) || !inRange(b.bw, 0, 60) || !isHex(b.d3c) || !inRange(b.d3, 0, MAX_DEPTH)) return `${label}: เส้นขอบหรือยกนูนของกล่องไม่ถูกต้อง`;
@@ -252,7 +294,7 @@ export function docPaths(doc: SlideDoc | null): string[] {
 /** ข้อความชั้นแรกที่ไม่ว่าง (บรรทัดแรก ≤60 ตัว) — ใช้ตั้งชื่อสื่ออัตโนมัติ */
 export function docSummary(doc: SlideDoc): string {
   for (const l of doc.layers) {
-    if (l.type !== "text" || l.hidden) continue;
+    if ((l.type !== "text" && l.type !== "led") || l.hidden) continue;
     const line = l.text.split("\n").map((s) => s.trim()).find(Boolean);
     if (line && !/^[!\s]*ประกาศด่วน$/.test(line) && line !== "สาระสุขภาพ") return line.slice(0, 60);
   }

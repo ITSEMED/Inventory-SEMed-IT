@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ImageFx, type ImageLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
+import { type ImageFx, type ImageLayer, type LayerAnim, type LedLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, ENTER_ANIMS, EXIT_ANIMS, MAX_LED_TEXT, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
 import { type Hsv, hexToHsv, hsvToHex, parseNumInput } from "@/lib/signage/slide-edit.pure";
 import { fontFamily } from "@/lib/signage/slide-render.pure";
@@ -9,7 +9,7 @@ import { fontFamily } from "@/lib/signage/slide-render.pure";
 // แผงคุณสมบัติ + ถาดสี ของตัวแก้ไขสไลด์ — ยกจาก renderProps/drawCp ใน docs/mockups/signage-editor.src.html
 // ค่าเปลี่ยนระหว่างลาก/พิมพ์ = live (ไม่ลงประวัติ) · ปล่อยเมาส์/ออกจากช่อง = commit (ลงประวัติเลิกทำ 1 ขั้น)
 
-export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "box.bc" | "box.d3c" | "d3.color" | "fill" | "pen" | "bg.c1" | "bg.c2";
+export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "box.bc" | "box.d3c" | "d3.color" | "fill" | "pen" | "led.0" | "led.1" | "led.2" | "led.bg" | "bg.c1" | "bg.c2";
 export const BRAND_COLORS = ["#2f7d4a", "#3e5122", "#6aa431", "#e2b84a", "#e0902a", "#b3121b", "#1d3a6b", "#141414", "#ffffff", "#f4f1e6", "#5b5b5b", "#0f9d58", "#1d4ed8", "#ffcc1a", "#dff3ea", "#00000000"];
 const FONT_LABEL: Record<string, string> = { "Noto Serif Thai": "Noto Serif Thai (มีเชิง)" };
 const WEIGHTS: [number, string][] = [[300, "บาง"], [400, "ปกติ"], [500, "กลาง"], [600, "กึ่งหนา"], [700, "หนา"], [800, "หนามาก"], [900, "ดำ"]];
@@ -67,6 +67,48 @@ function Chip({ label, value, onOpen }: { label: string; value: string; onOpen: 
         <i aria-hidden="true" />{value.toUpperCase()}
       </button>
     </div>
+  );
+}
+
+const ENTER_LABEL: Record<LayerAnim["enter"], string> = { none: "ไม่มี", fade: "ค่อย ๆ ปรากฏ", up: "ลอยขึ้น", left: "เลื่อนจากขวา", zoom: "ขยายเข้า", pop: "เด้ง" };
+const EXIT_LABEL: Record<LayerAnim["exit"], string> = { none: "ไม่มี", fade: "ค่อย ๆ จาง", down: "เลื่อนลง", zoom: "ย่อหาย" };
+
+/** แท็บการเคลื่อนไหว: ตอนเข้า/ออกของชั้น + ตัวอักษรวิ่ง */
+export function MotionPanel({ sel, live, commit }: { sel: SlideLayer | null; live: Patch; commit: () => void }) {
+  if (!sel) return <p className="nxsle-empty">เลือกชิ้นงานบนผืนงานหรือในรายการชั้นเพื่อตั้งการเคลื่อนไหว</p>;
+  const a = sel.anim;
+  const set = (p: Partial<LayerAnim>) => live((l) => ({ ...l, anim: { ...l.anim, ...p } }));
+  return (
+    <>
+      <section className="nxsle-pp"><div className="pb" style={{ paddingTop: 14 }}>
+        <div className="nxsle-f"><span>ตอนเข้า</span>
+          <select className="nxsle-inp" aria-label="ตอนเข้า" value={a.enter} onChange={(e) => { set({ enter: e.target.value as LayerAnim["enter"] }); commit(); }}>
+            {ENTER_ANIMS.map((k) => <option key={k} value={k}>{ENTER_LABEL[k]}</option>)}
+          </select>
+        </div>
+        <Num label="เริ่มหลัง" unit="วินาที" value={a.delay} min={0} max={10} step={0.1} onLive={(v) => set({ delay: v })} onCommit={commit} />
+        <Num label="นาน" unit="วินาที" value={a.dur} min={0.1} max={5} step={0.1} onLive={(v) => set({ dur: v })} onCommit={commit} />
+        <div className="nxsle-f"><span>ตอนออก</span>
+          <select className="nxsle-inp" aria-label="ตอนออก" value={a.exit} onChange={(e) => { set({ exit: e.target.value as LayerAnim["exit"] }); commit(); }}>
+            {EXIT_ANIMS.map((k) => <option key={k} value={k}>{EXIT_LABEL[k]}</option>)}
+          </select>
+        </div>
+        <p className="nxsle-note">ตอนออกเล่นก่อนสไลด์นี้จบ — สไลด์ &quot;ค้างไว้&quot; ไม่มีตอนออก</p>
+      </div></section>
+      {sel.type === "text" && (
+        <section className="nxsle-pp"><div className="pb" style={{ paddingTop: 14 }}>
+          <Tgl label="ตัวอักษรวิ่งแบบป้ายไฟ" on={sel.mq.on} onChange={(v) => { live((l) => ({ ...(l as TextLayer), mq: { ...(l as TextLayer).mq, on: v } })); commit(); }} />
+          {sel.mq.on && <Num label="รอบละ" unit="วินาที" value={sel.mq.sec} min={3} max={60} onLive={(v) => live((l) => ({ ...(l as TextLayer), mq: { ...(l as TextLayer).mq, sec: v } }))} onCommit={commit} />}
+        </div></section>
+      )}
+      {sel.type === "led" && (
+        <section className="nxsle-pp"><div className="pb" style={{ paddingTop: 14 }}>
+          <Tgl label="วิ่งวนตลอดเวลา" on={sel.scroll} onChange={(v) => { live((l) => ({ ...(l as LedLayer), scroll: v })); commit(); }} />
+          <Num label="ความเร็ว" unit="เม็ด/วินาที" value={sel.speed} min={2} max={60} onLive={(v) => live((l) => ({ ...(l as LedLayer), speed: v }))} onCommit={commit} />
+          <p className="nxsle-note">วนเองไม่มีสิ้นสุดจนกว่าสไลด์จะจบ — สไลด์ค้างไว้ก็วนตลอด · ปิด = ข้อความนิ่งกลางป้าย</p>
+        </div></section>
+      )}
+    </>
   );
 }
 
@@ -206,6 +248,52 @@ export function PropsPanel({
         </>)}
         {strokeSec(30, "เส้นขอบรูป")}
         {shadowSec}
+      </>
+    );
+  }
+
+  if (sel.type === "led") {
+    const m = sel as LedLayer;
+    const pm = (fn: (l: LedLayer) => LedLayer, isLive = true) => (isLive ? pl : pc)((l) => fn(l as LedLayer));
+    return (
+      <>
+        {pos}
+        {S("txt", "ป้าย LED แบบเม็ด", <>
+          <textarea className="nxsle-inp" aria-label="ข้อความบนป้าย" value={m.text} maxLength={MAX_LED_TEXT} onChange={(e) => pm((l) => ({ ...l, text: e.target.value }))} onBlur={commit} />
+          <div className="nxsle-f"><span>ฟอนต์</span>
+            <select className="nxsle-inp" aria-label="ฟอนต์" value={m.font} onChange={(e) => pm((l) => ({ ...l, font: e.target.value as LedLayer["font"] }), false)}>
+              {SLIDE_FONTS.map((f) => <option key={f} value={f}>{FONT_LABEL[f] ?? f}</option>)}
+            </select>
+          </div>
+          <div className="nxsle-tb" role="group" aria-label="รูปแบบสีไฟ">
+            {([["one", "สีเดียว"], ["tri", "สามสี"], ["rainbow", "ไล่สีรุ้ง"]] as const).map(([v, n]) => (
+              <button key={v} type="button" aria-pressed={m.mode === v} onClick={() => pm((l) => ({ ...l, mode: v }), false)}>{n}</button>
+            ))}
+          </div>
+          {m.mode !== "rainbow" && <Chip label={m.mode === "tri" ? "สีที่ 1" : "สีเม็ดไฟ"} value={m.colors[0]} onOpen={(b) => openColor("led.0", b)} />}
+          {m.mode === "tri" && <>
+            <Chip label="สีที่ 2" value={m.colors[1]} onOpen={(b) => openColor("led.1", b)} />
+            <Chip label="สีที่ 3" value={m.colors[2]} onOpen={(b) => openColor("led.2", b)} />
+          </>}
+          <Num label="ขนาดตัวอักษร" unit="%" value={m.fsz} min={30} max={120} onLive={(v) => pm((l) => ({ ...l, fsz: v }))} onCommit={commit} />
+          <Num label="ขนาดเม็ด" unit="px" value={m.dot} min={6} max={40} onLive={(v) => pm((l) => ({ ...l, dot: v }))} onCommit={commit} />
+          <Num label="แสงเรือง" unit="%" value={m.glow} min={0} max={100} onLive={(v) => pm((l) => ({ ...l, glow: v }))} onCommit={commit} />
+          <Tgl label="กรอบนีออน" on={m.frame} onChange={(v) => pm((l) => ({ ...l, frame: v }), false)} />
+          <p className="nxsle-note">100% = เต็มความสูงหนึ่งบรรทัดของป้าย เกินนั้นหัวหรือหางตัวอักษรอาจถูกตัด · เม็ดเล็กลง = ตัวอักษรคมขึ้น</p>
+        </>)}
+        {S("bg", "พื้นป้าย", <>
+          <Tgl label="พื้นโปร่งใส" on={m.clear} onChange={(v) => pm((l) => ({ ...l, clear: v }), false)} />
+          {!m.clear && <>
+            <Chip label="สีพื้น" value={m.bg} onOpen={(b) => openColor("led.bg", b)} />
+            <div className="nxsle-tb" role="group" aria-label="สีพื้นสำเร็จรูป">
+              {([["#000000", "ดำสนิท"], ["#3a0a0a", "แดงเข้ม"], ["#0b1f4d", "กรมท่า"], ["#0c3320", "เขียวเข้ม"], ["#3a2a06", "น้ำตาลทอง"], ["#f4f1e6", "ครีม"]] as const).map(([c, n]) => (
+                <button key={c} type="button" aria-pressed={m.bg === c} onClick={() => pm((l) => ({ ...l, bg: c }), false)}>{n}</button>
+              ))}
+            </div>
+          </>}
+          <Tgl label="แสดงเม็ดไฟที่ดับ" on={m.dim} onChange={(v) => pm((l) => ({ ...l, dim: v }), false)} />
+          <p className="nxsle-note">เม็ดที่ดับเป็นเทาเข้มตามสีพื้น · ปิดสวิตช์นี้ = เห็นเฉพาะเม็ดที่ติด</p>
+        </>)}
       </>
     );
   }

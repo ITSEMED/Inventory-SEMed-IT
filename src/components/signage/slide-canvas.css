@@ -1,0 +1,11 @@
+/* การเคลื่อนไหวของชั้นในสไลด์ข้อความ — ใช้ร่วมกันทั้งตัวแก้ไขและหน้าเล่น /tv
+   ใช้ translate/scale แยกจาก transform เพราะ transform ถูกใช้หมุนชั้นอยู่แล้ว */
+@keyframes sf-fade { from { opacity: 0; } }
+@keyframes sf-up { from { opacity: 0; translate: 0 120px; } }
+@keyframes sf-left { from { opacity: 0; translate: 200px 0; } }
+@keyframes sf-zoom { from { opacity: 0; scale: .5; } }
+@keyframes sf-pop { 0% { opacity: 0; scale: .3; } 70% { opacity: 1; scale: 1.1; } 100% { scale: 1; } }
+@keyframes sf-x-fade { to { opacity: 0; } }
+@keyframes sf-x-down { to { opacity: 0; translate: 0 120px; } }
+@keyframes sf-x-zoom { to { opacity: 0; scale: .5; } }
+@keyframes sf-mq { from { transform: translateX(var(--mq-w)); } to { transform: translateX(-100%); } }

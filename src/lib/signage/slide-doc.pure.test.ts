@@ -117,3 +117,12 @@ test("ความสูงและค่าปรับรูปนอกช�
   const ok = { ...base, land: { x: 0, y: 0, w: 100, r: 0, h: 50 }, img: { bright: 999 } };
   assert.match(checkDoc(parseDoc({ v: 1, tpl: "notice", bg: { kind: "tpl" }, layers: [ok] })!)!, /ปรับแสงสี/);
 });
+
+test("แบบป้ายไฟ LED ผ่าน validate · parse คืนเดิม · ค่าผิดไม่ผ่าน · เอกสารเก่าได้ anim ค่าเริ่มต้น", () => {
+  const d = templateDoc("led");
+  assert.equal(checkDoc(d), null);
+  assert.deepEqual(parseDoc(JSON.parse(JSON.stringify(d))), d);
+  const led = d.layers[0];
+  assert.match(checkDoc({ ...d, layers: [{ ...led, dot: 1 } as typeof led] })!, /ป้าย LED/);
+  assert.match(checkDoc({ ...d, layers: [{ ...led, anim: { ...led.anim, enter: "spin" } } as unknown as typeof led] })!, /การเคลื่อนไหว/);
+});

@@ -1,10 +1,12 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
 import { type DrawLayer, type Ori, type ShapeLayer, type SlideDoc, SLIDE_REF } from "@/lib/signage/slide-doc.pure";
 import {
-  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, imageFrameStyle, imageStyle, layerBoxStyle, rgba, shapeFilter, shapePoints, sharpFilterId, sharpKernel, strokeStyle, textStyle,
+  type AssetResolver, EXIT_SEC, animStyle, bgCss, fillStyle, fitScale, imageFilter, imageFrameStyle, imageStyle, layerBoxStyle, rgba, shapeFilter, shapePoints, sharpFilterId, sharpKernel, strokeStyle, textStyle,
 } from "@/lib/signage/slide-render.pure";
+import { LedBoard } from "./slide-led";
+import "./slide-canvas.css";
 
 // ตัววาดสไลด์ข้อความตัวเดียว — ตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv ใช้ร่วมกัน
 // วาดที่ขนาดอ้างอิง (1920×1080 / 1080×1920) แล้ว scale ลงตามกล่อง · สไตล์ทั้งหมดเป็น inline (ไม่พึ่งไฟล์ CSS)
@@ -23,23 +25,33 @@ function ShapeArt({ l, ori }: { l: ShapeLayer; ori: Ori }) {
   );
 }
 
-function InkArt({ l, ori }: { l: DrawLayer; ori: Ori }) {
+function InkArt({ l, ori, fx }: { l: DrawLayer; ori: Ori; fx?: CSSProperties }) {
   const [w, h] = SLIDE_REF[ori];
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, opacity: l.opacity / 100, pointerEvents: "none" }}>
+    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, opacity: l.opacity / 100, pointerEvents: "none", ...fx }}>
       {l.ink[ori].map((s, i) => <polyline key={i} points={s.pts.join(" ")} fill="none" stroke={rgba(s.c)} strokeWidth={s.w} strokeLinecap="round" strokeLinejoin="round" />)}
     </svg>
   );
 }
 
 export function SlideCanvas({
-  doc, ori, resolve, scale = 1, editing = false, onLayerPointerDown, onLayerDoubleClick, className,
+  doc, ori, resolve, scale = 1, editing = false, play, onLayerPointerDown, onLayerDoubleClick, className,
 }: {
   doc: SlideDoc; ori: Ori; resolve: AssetResolver; scale?: number; editing?: boolean; className?: string;
+  /** เล่นการเคลื่อนไหว (ทีวี/ปุ่มเล่นตัวอย่าง) — exitInMs = อีกกี่มิลลิวินาทีสไลด์จบ · null = ค้างไว้ไม่มีตอนออก · เปลี่ยนรอบให้เปลี่ยน key ของคอมโพเนนต์ */
+  play?: { exitInMs: number | null };
   onLayerPointerDown?: (id: number, e: ReactPointerEvent<HTMLDivElement>) => void;
   onLayerDoubleClick?: (id: number) => void;
 }) {
   const [w, h] = SLIDE_REF[ori];
+  const [exiting, setExiting] = useState(false);
+  const exitInMs = play?.exitInMs ?? null;
+  useEffect(() => {
+    if (exitInMs === null) return;
+    const t = setTimeout(() => setExiting(true), Math.max(0, exitInMs - EXIT_SEC * 1000));
+    return () => clearTimeout(t);
+  }, [exitInMs]);
+  const live = editing || !!play; // ภาพย่อหลังบ้านไม่วิ่ง
   return (
     <div
       className={className}
@@ -50,11 +62,13 @@ export function SlideCanvas({
     >
       {doc.layers.map((l) => {
         if (l.hidden) return null;
+        const fx = play ? animStyle(l, exiting ? "exit" : "enter") : undefined;
         const ev = editing
           ? { "data-id": l.id, onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => onLayerPointerDown?.(l.id, e), onDoubleClick: () => onLayerDoubleClick?.(l.id) }
           : {};
-        if (l.type === "draw") return <InkArt key={l.id} l={l} ori={ori} />; // ไม่รับคลิก เลือกจากรายการชั้นเท่านั้น (ไม่งั้นบังทุกชิ้นด้านล่าง)
-        if (l.type === "shape") return <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: shapeFilter(l) }}><ShapeArt l={l} ori={ori} /></div>;
+        if (l.type === "draw") return <InkArt key={l.id} l={l} ori={ori} fx={fx} />; // ไม่รับคลิก เลือกจากรายการชั้นเท่านั้น (ไม่งั้นบังทุกชิ้นด้านล่าง)
+        if (l.type === "shape") return <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: shapeFilter(l), ...fx }}><ShapeArt l={l} ori={ori} /></div>;
+        if (l.type === "led") return <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), ...fx }}><LedBoard l={l} ori={ori} live={live} /></div>;
         if (l.type === "image") {
           const url = l.src ? resolve(l.src) : null;
           if (!url) {
@@ -67,7 +81,7 @@ export function SlideCanvas({
             );
           }
           return (
-            <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: imageFilter(l) }}>
+            <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: imageFilter(l), ...fx }}>
               {l.img.sharp > 0 && (
                 <svg width={0} height={0} aria-hidden="true" style={{ position: "absolute" }}>
                   <filter id={sharpFilterId(l.img.sharp)}><feConvolveMatrix order={3} preserveAlpha kernelMatrix={sharpKernel(l.img.sharp)} /></filter>
@@ -80,12 +94,15 @@ export function SlideCanvas({
             </div>
           );
         }
+        const mq = l.mq.on && live;
         return (
-          <div key={l.id} {...ev} style={layerBoxStyle(l, ori)}>
+          <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), ...fx }}>
             <div style={textStyle(l)}>
-              <div style={{ position: "relative", width: "100%" }}>
-                {l.stroke.on && <span aria-hidden="true" style={strokeStyle(l)}>{l.text}</span>}
-                <span style={fillStyle(l)}>{l.text}</span>
+              <div style={{ position: "relative", width: "100%", ...(mq ? { overflow: "hidden" } : {}) }}>
+                <div style={mq ? ({ position: "relative", width: "max-content", whiteSpace: "nowrap", animation: `sf-mq ${l.mq.sec}s linear infinite`, "--mq-w": `${l[ori].w}px` } as CSSProperties) : { position: "relative" }}>
+                  {l.stroke.on && <span aria-hidden="true" style={strokeStyle(l)}>{l.text}</span>}
+                  <span style={fillStyle(l)}>{l.text}</span>
+                </div>
               </div>
             </div>
           </div>

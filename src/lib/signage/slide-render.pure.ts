@@ -1,7 +1,7 @@
 // สูตรสไตล์ของสไลด์ข้อความ (pure) — ใช้ร่วมกันโดย SlideCanvas ในตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv
 // ตรงกับ layerHtml/bgCss ของ docs/mockups/signage-editor.src.html · ห้ามพึ่ง DOM ที่นี่
 import type { CSSProperties } from "react";
-import { type ImageLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideFont, type SlideLayer, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
+import { type ImageLayer, type LedLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideFont, type SlideLayer, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
 import { TEMPLATES } from "./slide-templates.pure";
 
 /** แปลงที่อยู่รูปเป็น URL ที่วาดได้ — null = ข้ามชั้นนั้น (ไฟล์หาย/ยังไม่โหลด) */
@@ -87,6 +87,28 @@ export function imageFilter(l: ImageLayer): string | undefined {
   if (l.stroke.on) for (const [x, y] of DIRS) f.push(`drop-shadow(${(x * l.stroke.w).toFixed(1)}px ${(y * l.stroke.w).toFixed(1)}px 0 ${l.stroke.color})`);
   if (l.shadow.on) f.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)})`);
   return f.length ? f.join(" ") : undefined;
+}
+
+/** วินาทีของการเล่นตอนออก (เท่ากันทุกแบบ) */
+export const EXIT_SEC = 0.7;
+const hasFx = (x: string) => x !== "none";
+/** สไตล์การเคลื่อนไหวของชั้น — ไม่มีการเคลื่อนไหวในช่วงนั้น = ไม่ใส่อะไร */
+export function animStyle(l: SlideLayer, phase: "enter" | "exit"): CSSProperties {
+  const a = l.anim;
+  if (phase === "enter") return hasFx(a.enter) ? { animation: `sf-${a.enter} ${a.dur}s ease-out ${a.delay}s both` } : {};
+  return hasFx(a.exit) ? { animation: `sf-x-${a.exit} ${EXIT_SEC}s ease-in both` } : {};
+}
+/** เวลาที่ชั้นทั้งหมดเข้าจอครบ (มิลลิวินาที) — ใช้กับปุ่มเล่นตัวอย่าง */
+export function enterEndMs(doc: SlideDoc): number {
+  return Math.round(Math.max(0, ...doc.layers.filter((l) => !l.hidden && hasFx(l.anim.enter)).map((l) => l.anim.delay + l.anim.dur)) * 1000);
+}
+export const hasExit = (doc: SlideDoc) => doc.layers.some((l) => !l.hidden && hasFx(l.anim.exit));
+
+/** สีเม็ดไฟ ณ คอลัมน์ q ของข้อความ — สีผูกกับตัวอักษร จึงวิ่งไปพร้อมข้อความ */
+export function ledTone(mode: LedLayer["mode"], colors: LedLayer["colors"], q: number): string {
+  if (mode === "rainbow") return `hsl(${(q * 4) % 360} 100% 58%)`;
+  if (mode === "tri") return colors[Math.floor((q % 60) / 20)];
+  return colors[0];
 }
 
 /** จุดของรูปทรงเหลี่ยมในกรอบ w×h (rect/circle/line วาดด้วยธาตุ SVG ของมันเอง) */

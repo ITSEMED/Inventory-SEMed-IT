@@ -1,6 +1,6 @@
 // ตรรกะ pure ของตัวแก้ไขสไลด์ — เส้นนำแนว, คัดลอกตำแหน่งข้ามแนว, ลำดับชั้น, จัดวางเทียบจอ, ประวัติเลิกทำ/ทำซ้ำ
 // ยกจาก docs/mockups/signage-editor.src.html (pointermove/copyLayout/data-al/commit) · ห้ามพึ่ง DOM ที่นี่
-import { type DrawLayer, type ImageLayer, type ImageSrc, type InkStroke, type Ori, type Pos, type ShapeKind, type ShapeLayer, type SlideDoc, type TextLayer, IMAGE_FX_DEFAULT, SLIDE_REF } from "./slide-doc.pure";
+import { type DrawLayer, type ImageLayer, type ImageSrc, type InkStroke, type LedLayer, type Ori, type Pos, type ShapeKind, type ShapeLayer, type SlideDoc, type TextLayer, ANIM_DEFAULT, IMAGE_FX_DEFAULT, LED_DEFAULT, SLIDE_REF } from "./slide-doc.pure";
 
 export type Guide = { v?: number; h?: number };
 
@@ -126,12 +126,13 @@ export function newTextLayer(id: number): TextLayer {
     italic: false, underline: false, align: "center", lh: 1.3, ls: 0, color: "#3e5122", opacity: 100,
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000" },
     box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24, bw: 0, bc: "#ffffff", sh: false, d3: 0, d3c: "#000000" }, d3: { w: 0, color: "#000000" },
+    mq: { on: false, sec: 12 }, anim: { ...ANIM_DEFAULT },
     land: { x: 560, y: 480, w: 800, r: 0 }, port: { x: 140, y: 880, w: 800, r: 0 },
   };
 }
 export function newImageLayer(id: number, src: ImageSrc): ImageLayer {
   return {
-    id, type: "image", name: "โลโก้ / รูปใหม่", hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT },
+    id, type: "image", name: "โลโก้ / รูปใหม่", hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT }, anim: { ...ANIM_DEFAULT },
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
     land: { x: 810, y: 470, w: 300, r: 0 }, port: { x: 390, y: 900, w: 300, r: 0 },
   };
@@ -141,14 +142,21 @@ const SHAPE_NAME: Record<ShapeKind, string> = { rect: "สี่เหลี่�
 export function newShapeLayer(id: number, shape: ShapeKind): ShapeLayer {
   const land = shape === "line" ? { w: 400, h: 60 } : shape === "arrow" ? { w: 400, h: 200 } : { w: 280, h: 280 };
   return {
-    id, type: "shape", shape, name: SHAPE_NAME[shape], hidden: false, locked: false, opacity: 100, fill: "#1d4ed8", radius: 0, d3: { w: 0, color: "#000000" },
+    id, type: "shape", shape, name: SHAPE_NAME[shape], hidden: false, locked: false, opacity: 100, fill: "#1d4ed8", radius: 0, d3: { w: 0, color: "#000000" }, anim: { ...ANIM_DEFAULT },
     stroke: { on: shape === "line", w: 12, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
     land: { x: 820, y: 420, r: 0, ...land }, port: { x: 400, y: 820, r: 0, ...land },
   };
 }
+export function newLedLayer(id: number): LedLayer {
+  return {
+    id, type: "led", name: "ป้าย LED", hidden: false, locked: false, opacity: 100, text: "ยินดีต้อนรับ", ...LED_DEFAULT, colors: [...LED_DEFAULT.colors], anim: { ...ANIM_DEFAULT },
+    stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
+    land: { x: 260, y: 300, w: 1400, h: 480, r: 0 }, port: { x: 60, y: 700, w: 960, h: 520, r: 0 },
+  };
+}
 export function newDrawLayer(id: number): DrawLayer {
   return {
-    id, type: "draw", name: "ลายเส้น", hidden: false, locked: false, opacity: 100, ink: { land: [], port: [] },
+    id, type: "draw", name: "ลายเส้น", hidden: false, locked: false, opacity: 100, ink: { land: [], port: [] }, anim: { ...ANIM_DEFAULT },
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
     land: { x: 0, y: 0, w: 1920, h: 1080, r: 0 }, port: { x: 0, y: 0, w: 1080, h: 1920, r: 0 },
   };
