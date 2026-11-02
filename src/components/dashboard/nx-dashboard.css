@@ -33,18 +33,29 @@
 @keyframes nxd-marquee { to { transform: translateX(-50%); } }
 
 /* ── ต้องดำเนินการ ── */
-.nxd-pods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1100px) { .nxd-pods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.nxd-pod { position: relative; overflow: hidden; padding: 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-card-edge); display: grid; gap: 6px; align-content: start; min-width: 0; color: inherit; text-decoration: none; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s; }
-.nxd-pod:hover, .nxd-pod:focus-visible { transform: translateY(-3px); border-color: var(--nx-line-hi); }
+/* --cols ตั้งจากจำนวนการ์ดจริงใน nx-dashboard.tsx (podColumns) · ใช้ flex เพื่อให้แถวล่างที่ไม่เต็มยืดเต็มความกว้าง ไม่เหลือใบตกแถว */
+.nxd-pods { --cols: 4; --pod-gap: 14px; display: flex; flex-wrap: wrap; gap: var(--pod-gap); }
+@media (max-width: 1100px) { .nxd-pods { --cols: 2 !important; } }
+/* มิติ: แสงตกจากมุมซ้ายบน · ขอบบนสว่าง ขอบล่างจม · เงาทิ้งตัวจาก --nx-sh-2 · ค่าที่ต่างกันต่อโหมดสี/ระดับอยู่ในตัวแปร --pod-* */
+.nxd-pod { --pod-sheen: rgb(255 255 255 / 0.75); --pod-top: rgb(255 255 255 / 0.9); --pod-foot: rgb(15 20 30 / 0.05); --pod-lift: 0 3px 6px rgb(15 20 30 / 0.1), 0 28px 52px -20px rgb(15 20 30 / 0.4); --pod-tint: 0 0 #0000; --pod-wash: transparent; position: relative; overflow: hidden; box-sizing: border-box; flex: 1 1 calc((100% - (var(--cols) - 1) * var(--pod-gap)) / var(--cols)); padding: 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(155deg, var(--pod-wash), transparent 62%), linear-gradient(155deg, var(--pod-sheen), transparent 58%), linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--pod-top), inset 0 -1px 0 var(--pod-foot), var(--nx-sh-2), var(--pod-tint); display: grid; gap: 6px; align-content: start; min-width: 0; color: inherit; text-decoration: none; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.6s ease-out, border-color 0.6s ease-out; }
+.dark .nxd-pod { --pod-sheen: rgb(255 255 255 / 0.065); --pod-top: rgb(255 255 255 / 0.13); --pod-foot: rgb(0 0 0 / 0.4); --pod-lift: 0 3px 6px rgb(0 0 0 / 0.4), 0 34px 60px -20px rgb(0 0 0 / 1); }
+.nxd-pod.c-crit { --pod-wash: color-mix(in srgb, var(--nx-crit) 11%, transparent); --pod-tint: 0 20px 42px -22px color-mix(in srgb, var(--nx-crit) 45%, transparent); --pod-top: color-mix(in srgb, var(--nx-crit) 30%, rgb(255 255 255 / 0.13)); border-color: color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); }
+/* ชี้เมาส์: แสงจากขอบบนค่อย ๆ สว่างขึ้นใน 0.3 วิ แล้วจางหายช้ากว่าใน 0.6 วิตอนเอาเมาส์ออก (transition ที่ตัว :hover = ขาเข้า · ที่ตัวการ์ด = ขาออก) */
+.nxd-pod::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%); opacity: 0; pointer-events: none; transition: opacity 0.6s ease-out; }
+.nxd-pod:hover, .nxd-pod:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 55%, var(--nx-line-hi)); box-shadow: inset 0 1px 0 var(--pod-top), inset 0 -1px 0 var(--pod-foot), var(--pod-lift), var(--pod-tint); transition-duration: 0.3s; }
+.nxd-pod:hover::after, .nxd-pod:focus-visible::after { opacity: 1; transition-duration: 0.3s; }
 .nxd-pod:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
-.nxd-pod::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 35%, transparent), transparent); opacity: 0.7; pointer-events: none; }
 .nxd-pod .k { display: flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
-.nxd-pod .k::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); animation: nx-breathe 2.6s ease-in-out infinite; }
+.nxd-pod .k::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.nxd-pod.c-crit .k { color: var(--nx-text); }
+.nxd-pod.c-crit .k::before { animation: nx-breathe 2.6s ease-in-out infinite; }
+.nxd-pod.c-crit .v { color: var(--nx-crit); font-weight: 300; }
+/* จอที่แถวเดียวมีการ์ดหลายใบจนชื่อยาวตัดบรรทัด — จองความสูง 2 บรรทัดให้เลขทุกใบอยู่ระดับเดียวกัน */
+@media (min-width: 1101px) and (max-width: 1720px) { .nxd-pod .k { align-items: flex-start; min-height: 40px; } .nxd-pod .k::before { margin-top: 6px; } }
 .nxd-pod .v { font-weight: 200; font-size: clamp(44px, 6vw, 60px); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .nxd-pod .s { color: var(--nx-soft); font-size: 13px; overflow-wrap: anywhere; }
 .nxd-pod .mini { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; margin-top: 4px; }
-.nxd-pod .mini i { display: block; height: 100%; border-radius: inherit; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.nxd-pod .mini i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
 .nxd-pod.zero .v { color: var(--nx-muted); }
 .c-ok { --c: var(--nx-ok); } .c-warn { --c: var(--nx-warn); } .c-crit { --c: var(--nx-crit); } .c-info { --c: var(--nx-info); }
 
@@ -148,7 +159,7 @@
 .nxd .nx-wrap { max-width: 1560px; }
 .nxd.bal .nx-wrap { gap: 30px; }
 .nxd.bal .nxd-name, .nxd.bal .nxd-time { font-size: clamp(24px, 3vw, 34px); }
-.nxd.bal .nxd-pods { gap: 16px; }
+.nxd.bal .nxd-pods { --pod-gap: 16px; }
 .nxd.bal .nxd-pod { padding: 18px 20px; gap: 4px; border-radius: 20px; }
 .nxd.bal .nxd-pod .v { font-size: 50px; }
 .nxd.bal .nxd-pod .k { font-size: 13px; }
@@ -210,6 +221,6 @@
   .nxd-tick { overflow-x: auto; }
   .nxd-tick-track { animation: none; }
   .nxd-tick-set + .nxd-tick-set { display: none; }
-  .nxd-bar .t i, .nxd-pod .k::before { animation: none !important; }
-  .nxd-pod { transition: none; }
+  .nxd-bar .t i, .nxd-pod.c-crit .k::before { animation: none !important; }
+  .nxd-pod, .nxd-pod::after { transition: none; }
 }

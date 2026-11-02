@@ -1,0 +1,51 @@
+<title>Nexus — การ์ดต้องดำเนินการ แดชบอร์ด</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: monospace; }
+body { font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/dashboard/nx-dashboard.css__*/
+
+/* ── ของใหม่ (จะย้ายลง nx-dashboard.css) ── */
+.mk-page { min-height: 100vh; padding: 28px clamp(16px, 3vw, 40px); box-sizing: border-box; background: var(--nx-bg); color: var(--nx-text); }
+.mk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; color: var(--nx-soft); font-size: 13.5px; }
+.mk-bar button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-soft); font: inherit; cursor: pointer; }
+.mk-bar button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+
+</style>
+
+<div class="nasx nxd bal mk-page" id="mk-root">
+  <div class="mk-bar">
+    <span>mockup: จำนวนการ์ด</span>
+    <button type="button" data-n="4" aria-pressed="false">4</button>
+    <button type="button" data-n="5" aria-pressed="true">5</button>
+    <button type="button" data-n="6" aria-pressed="false">6</button>
+    <button type="button" data-n="7" aria-pressed="false">7</button>
+    <span>5 ใบแรกใช้ตัวเลขจากภาพของคุณ · ใบที่ 6–7 เป็นข้อมูลสมมติ</span>
+  </div>
+
+  <section class="nxd-pods" id="mk-pods" aria-label="ต้องดำเนินการ">
+    <a href="#" class="nxd-pod c-crit"><span class="k">NAS ต้องตรวจสอบ</span><span class="v">1</span><span class="s">ดิสก์หรือ RAID ผิดปกติ</span></a>
+    <a href="#" class="nxd-pod c-crit"><span class="k">ของสิ้นเปลืองใกล้หมด</span><span class="v">2</span><span class="s">หมดแล้ว 5 รายการ</span></a>
+    <a href="#" class="nxd-pod c-warn"><span class="k">ประกัน / แบต UPS / SIM ใกล้หมด</span><span class="v">4</span><span class="s">ภายใน 30 วัน</span></a>
+    <a href="#" class="nxd-pod c-warn"><span class="k">กำลังซ่อม / เคลม</span><span class="v">1</span></a>
+    <a href="#" class="nxd-pod c-info"><span class="k">คำร้องแจ้งปัญหา รอดำเนินการ</span><span class="v">3</span><span class="s">ดำเนินการแล้ว 20 จาก 23</span><span class="mini" aria-hidden="true"><i style="width:87%"></i></span></a>
+    <a href="#" class="nxd-pod c-warn" hidden><span class="k">PM เกินกำหนด / ครบวันนี้</span><span class="v">2</span></a>
+    <a href="#" class="nxd-pod c-warn" hidden><span class="k">จอประชาสัมพันธ์หลุด</span><span class="v">1</span></a>
+  </section>
+</div>
+
+<script>
+(function () {
+  var pods = document.getElementById("mk-pods"), items = [].slice.call(pods.children);
+  var btns = [].slice.call(document.querySelectorAll(".mk-bar button"));
+  function set(n) {
+    items.forEach(function (el, i) { el.hidden = n === 4 ? i === 1 || i > 4 : i >= n; });
+    pods.style.setProperty("--cols", n <= 5 ? n : Math.ceil(n / 2));
+    btns.forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.n === n)); });
+  }
+  btns.forEach(function (b) { b.addEventListener("click", function () { set(+b.dataset.n); }); });
+  items.forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+  set(5);
+})();
+</script>

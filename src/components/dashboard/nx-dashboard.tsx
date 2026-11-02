@@ -32,6 +32,13 @@ export type NxDashboardData = {
 type Density = "bal" | "full";
 const DENSITY_KEY = "dashboard:density";
 const toneVar = (t: NxTone) => `var(--nx-${t})`;
+
+/** 5 ใบลงไม่เกินแถวเดียว · มากกว่านั้นแบ่งสองแถวใกล้เคียงกัน */
+const podColumns = (n: number) => (n <= 5 ? Math.max(n, 1) : Math.ceil(n / 2));
+const POD_RANK: Partial<Record<NxTone, number>> = { crit: 0, warn: 1, info: 2 };
+/** การ์ดที่ด่วนกว่าขึ้นก่อน · การ์ดที่นับได้ 0 ไปท้ายสุด · ระดับเดียวกันคงลำดับเดิม */
+const sortPods = <T extends { count: number; tone: NxTone }>(pods: T[]) =>
+  [...pods].sort((a, b) => (a.count > 0 ? POD_RANK[a.tone] ?? 3 : 4) - (b.count > 0 ? POD_RANK[b.tone] ?? 3 : 4));
 const fmt = (n: number) => n.toLocaleString("en-US");
 const MONTH_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 
@@ -198,8 +205,8 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
             </nav>
           )}
 
-          <section className="nxd-pods nx-rv" style={{ "--i": 1 } as React.CSSProperties} aria-label="ต้องดำเนินการ">
-            {data.actions.map((a) => (
+          <section className="nxd-pods nx-rv" style={{ "--i": 1, "--cols": podColumns(data.actions.length) } as React.CSSProperties} aria-label="ต้องดำเนินการ">
+            {sortPods(data.actions).map((a) => (
               <Link key={a.href + a.label} href={a.href} className={`nxd-pod c-${a.count > 0 ? a.tone : "ok"}${a.count === 0 ? " zero" : ""}`}>
                 <span className="k">{a.label}</span>
                 <span className="v">{fmt(a.count)}</span>
